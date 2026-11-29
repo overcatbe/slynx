@@ -1,143 +1,108 @@
-# slynxsys: the system app
+# slynxsys: the settings and system program
 
-**One window for the whole machine:** how the desktop looks and feels, the AI on it, what runs,
-how safe it is, and what it serves. slynx is an X11 desktop ready for AI, servers and security,
-and slynxsys is where you see and change all of that.
+slynxsys is the single place where slynx is configured: how the desktop looks and behaves, the
+hardware, the network, security, the server side and local AI. slynx programs have no settings
+windows of their own; their settings are pages in slynxsys.
 
-slynxsys is the only settings app slynx has. The bridges that hand settings on (theme, GTK,
-Xresources, keyboard, menu, autostart) live in `apps/bridges/`.
+The bridges that pass settings on to other programs (theme, GTK, Qt, fontconfig, Xresources,
+keyboard) live in `apps/bridges/`; see [design.md](design.md).
 
 ## The window
 
 ```
 ┌──────────────────┬──────────────────────────────────────────────────┐
-│ [ search…      ] │  Models                                          │
-│                  │  ──────────────────────────────────────────────  │
-│ DESKTOP          │                                                  │
-│   Appearance     │   (the page, scrolls when it is long)            │
-│   Fonts          │                                                  │
-│   Keyboard…      │                                                  │
+│ [ search…      ] │  Security                                        │
+│                  │  Open ports · SSH · Browsers · Firewall · …      │
+│ Appearance       │  ──────────────────────────────────────────────  │
+│ Programs         │                                                  │
+│ System           │   (the page; it scrolls when it is long)         │
+│ Tools            │                                                  │
 │ AI               │                                                  │
-│ ▸ Models         │                                                  │
-│   Pictures       │                                                  │
-│   Voice          │                                                  │
-│ SERVICES         │                                                  │
-│ SECURITY         │  ──────────────────────────────────────────────  │
-│ SERVER           │  status line                    [Revert] [Apply] │
+│ ▸ Security       │                                                  │
+│ Server           │                                                  │
+│ Documentation    │  ──────────────────────────────────────────────  │
+│                  │  status line                    [Revert] [Apply] │
 └──────────────────┴──────────────────────────────────────────────────┘
 ```
 
-- **Sidebar:** the areas as headings, their pages below. One click shows a page.
-- **Search** at the top of the sidebar finds pages *and* single settings ("dpi", "port", "ssh"):
-  every page lists the words it answers to; a hit opens the page and marks the setting.
-- **The page** scrolls when it is longer than the window. Nothing is squeezed.
-- **Apply / Revert** at the bottom, per page. Where a change can be seen at once (colours, fonts,
-  keyboard), it is live while you try, and Apply makes it stay; Revert reads the files again.
-  Pages that only show things (open ports, what runs) have no Apply.
-- **Leaving a page with changes** asks: Apply, Revert, or stay.
-- **Deep links:** `slynxsys --page ai/models` opens a page, so other programs (the menu, AIcove,
-  the panel) can send you straight there. `slynxsys --apply` at login restores what has to be
-  set again each session (keyboard, input), as `slynxsys --apply` does today.
-
-## A page
-
-Every page is its own file in `apps/slynxsys/pages/`, with one small table that says what it is:
-
-```c
-const SysPage page_models = {
-    .area = "AI", .name = "Models", .id = "ai/models",
-    .words = "model llama gguf gpu layers context download hugging face",
-    .build = models_build,      /* makes its widgets */
-    .load = models_load,        /* reads the files into the widgets */
-    .apply = models_apply,      /* writes them; NULL = nothing to apply */
-    .dirty = models_dirty,      /* changed since load? */
-};
-```
-
-The app knows only this table: adding a page is adding a file and one line in the list.
-A page never touches another page's files.
-
-## Where settings live
-
-Plain text, always, so everything can also be changed in an editor and kept in git.
-
-- **slynx's own:** `~/.config/slynx/` (theme, input, nav.conf, autostart, as now).
-- **Other programs' formats** are written by bridges, as described in [design.md](design.md):
-  GTK's settings.ini and gtk.css, Xresources, Qt colour schemes, XSETTINGS.
-- **AI:** slynxsys does not keep its own copy. It reads and writes **AIcove's files** in
-  `~/.config/aicove/`: `launchers/*.txt` (one model each: `name`, `model`, `options`, …),
-  `tools/*.txt` (one program each: `start`, `stop`, `address`, buttons) and `config.toml`
-  (model folder, llama-server, GPU, port). AIcove stays their owner and keeps reading them;
-  both programs see the same files, nothing has to run in between. Unknown keys are kept as they
-  are, comments too, so neither program loses what the other wrote.
-- `config.toml` needs a small reader for the part of TOML AIcove uses (strings, numbers,
-  booleans, lists of strings, comments). No TOML library.
-
-## Root
-
-slynxsys always runs as you. Some things need root (system services, the firewall, updates).
-For those there is **one small helper**, `slynx-roothelper` (all of slynx's root jobs), started through polkit (`pkexec`) for
-**one action at a time**:
-
-- The helper knows a **fixed list of actions** (start/stop/enable a service, add or remove a
-  firewall rule, …), each with checked arguments. It never runs a command it is handed.
-- Before asking for the password, the page says exactly what will happen.
-- Every action has its own polkit action id (`org.slynx.root.services`, `org.slynx.root.disk`, …, all for slynx-roothelper), so a copy in
-  `/etc/polkit-1/actions/` can loosen or tighten each one.
-- What root did is logged (`~/.local/state/slynx/slynxsys.log`).
-
-Nothing in slynxsys ever runs as root as a whole program.
+- **Sidebar:** eight areas. An area with several pages shows them as tabs under its title.
+- **Search** above the sidebar finds pages and single settings ("dpi", "port", "ssh"): every page
+  lists the words it answers to.
+- **Pages scroll** when they are longer than the window; nothing is squeezed.
+- **Apply and Revert** per page. Where a change is visible at once (colours, fonts, keyboard) it
+  applies live while you try it; Apply keeps it, Revert reads the files again. Pages that only
+  show information have no Apply.
+- **Deep links:** `slynxsys --page security/ssh` opens a page directly, so other programs can link
+  to it. `slynxsys --apply` restores at login what has to be set again each session (keyboard,
+  input, screens).
 
 ## The areas
 
-What each area is for; the pages are a first list, not a promise.
+| Area | Pages |
+| --- | --- |
+| Appearance | Themes, Edit (colours, harmony, shape, scale), Fonts, Screen (monitors, shadows and fades), Touch, Language |
+| Programs | Default programs, and the settings of slynxnav, slynxcontrol, slynxbar, slynxterm, millerSX, slynxedit, slynxshot |
+| System | Input, Sound, Network (with Bluetooth), Power, Hardware, Sensors, Monitor, Startup |
+| Tools | the local services and helpers you run (sites, servers, AI helpers): state, start, stop, logs |
+| AI | Models, Pictures, Voice, Search |
+| Security | Open ports, SSH, Browsers, Firewall, Updates, Passwords & keyring |
+| Server | Web, WireGuard, Remote machines |
+| Documentation | Getting started, Keys, Programs, slynxsys, Themes, Icons |
 
-**Desktop**: how it looks and feels. Appearance, Fonts, Keyboard & mouse, Menu, Autostart, Screen,
-Default apps, later the Panel. (The old app's pages, carried over.)
+## A page
 
-**System**: the machine's sound and network. Changes take effect at once, no Apply.
-- *Sound* (built): output and input with volume and mute, every program playing with its own
-  volume, mute and output. libpulse (plain C, no GLib), which PipeWire's pipewire-pulse answers;
-  the sound server keeps the settings.
-- *Network* (built): the connections with their address, Wi-Fi on/off, the networks around,
-  connect (a saved one, or a new one with its password), disconnect, look again; refreshes every
-  few seconds. NetworkManager's D-Bus interface spoken directly with libdbus (libnm is GLib);
-  NetworkManager keeps networks and passwords, polkit decides who may change them.
+Every page is one file in `apps/slynxsys/pages/`, described by one table:
 
-**AI**: everything AI on this machine, shared with AIcove.
-- *Models*: the launchers: model file, context, GPU layers, options; which model files are on
-  disk and how big; start/stop a model; download from Hugging Face.
-- *Pictures*: the image server, LoRA folder, unload when idle.
-- *Voice*: text to speech (voxcpm-voices or any server with `voices`/`speak`), later speech input.
-- *Search*: the web search the AIs use (SearXNG address).
-- *GPU*: what the card has and what is used, the budget AIcove counts with.
+```c
+const SysPage page_ssh = {
+    .area = N_("Security"), .name = N_("SSH"), .id = "security/ssh",
+    .words = "ssh keys authorized_keys login remote phone code",
+    .about = "...",
+    .build = ssh_build,         /* makes its widgets with the form_* calls */
+    .load = ssh_load,           /* reads its files into them */
+    .apply = ssh_apply,         /* writes them; NULL: nothing to apply */
+};
+```
 
-**Services**: what runs.
-- *Tools*: AIcove's tools (local sites, servers, the AI helpers): running or not,
-  start/stop, logs, the extra buttons.
-- *System*: Slackware's `/etc/rc.d/rc.*` services: on/off at boot, start/stop now (through the
-  helper).
+slynxsys knows nothing else about a page: adding one means adding a file and one line in
+`pages/pages.c`. A group (an area with tabs) lists its pages in a `SysTab` table. A page never
+touches another page's files.
 
-**Security**: how open the machine is.
-- *Open ports*: what listens, on which address, which program (`ss`); this machine only or the
-  network.
-- *SSH*: your keys, `authorized_keys`, the server's main settings.
-- *Firewall*: the rules, and a simple "nothing in from the network except …".
-- *Updates*: what slackpkg would update, security fixes first.
-- *Passwords & keyring*: the password store (pass + GnuPG), shared with AIcove, and **slynx-keyring**
-  (see below): which programs have stored secrets, lock/unlock, what is in it.
+## Where settings live
 
-**Server**: what the machine serves.
-- *Web*: local sites (Apache/PHP, wwwdev-style), ports, logs.
-- *WireGuard*: tunnels, up/down.
-- *Remote machines*: SSH hosts you work with.
+Plain text throughout, so everything can also be changed in an editor and kept under version
+control.
+
+- **slynx's own:** `~/.config/slynx/` (the theme, and one file per program: input, nav.conf,
+  autostart, miller, …).
+- **Other programs' formats** are written by the bridges: GTK's settings.ini and gtk.css,
+  Xresources, Qt's colour scheme, fontconfig, XSETTINGS.
+- **AI:** slynxsys keeps no copy of its own. It reads and writes AIcove's files in
+  `~/.config/aicove/` (`launchers/*.txt`, `tools/*.txt`, `config.toml`), so both programs see the
+  same configuration. Unknown keys and comments are preserved. Without AIcove, the pages still
+  show plain model files and other local servers.
+
+## Privileged actions
+
+slynxsys always runs as the user. Actions that need root (services, the firewall, updates, the SSH
+server, disks, the charge limit) go through **one small helper**, `slynx-roothelper`, started
+through polkit (`pkexec`) for one action at a time.
+
+- The helper knows a **fixed list of actions**, each with checked arguments. It never runs a
+  command it is handed.
+- Before asking for the password, the page states exactly what will happen.
+- Every action has its own polkit id (`org.slynx.root.services`, `org.slynx.root.firewall`,
+  `org.slynx.root.sshd`, `org.slynx.root.disk` …), so a copy in `/etc/polkit-1/actions/` can
+  loosen or tighten each one separately.
+
+No part of slynxsys runs as root as a whole program.
 
 ## slynx-keyring
 
 Programs keep their secrets (Chromium's password key, Signal's key, mail and chat logins) in a
-keyring, through the freedesktop **Secret Service** on D-Bus. XFCE has none of its own and borrows
-gnome-keyring, which asks for its password whenever the login didn't unlock it. slynx brings its
-own:
+keyring, through the freedesktop **Secret Service** on D-Bus. Desktops without their own usually
+borrow gnome-keyring, which asks for its password whenever the login did not unlock it. slynx
+brings its own:
 
 - **slynx-keyring** (`apps/keyring/`): a C program that answers as the Secret Service
   (`org.freedesktop.secrets`) on the session bus: collections, items, search, aliases ("default"
@@ -163,7 +128,7 @@ own:
   window asks for them once ("Remember it" keeps them). Registered on the system bus as
   org.slynx.keyring; only NetworkManager (root) may ask, and the system bus's own rules keep the
   rest out before it. Kept as libsecret keeps them (connection-uuid, setting-name, setting-key),
-  in XFCE nm-applet did this with gnome-keyring.
+  as nm-applet does with gnome-keyring on other desktops.
 - **Moving over from gnome-keyring**: while it still runs and is unlocked, `slynx-keyring
   --import` reads every collection and item from it as a client and writes them into the new
   store; gnome-keyring's files are left as they are. Only after checking that Chromium and Signal
@@ -181,7 +146,7 @@ switching off (step 6).
 2. As root, three lines in `/etc/pam.d/system-auth` (all "optional": a problem never stops a
    login). auth and password go **before** `pam_unix`: Slackware has it "sufficient", which ends
    the stack when it succeeds, so nothing after it runs (that's why pam_gnome_keyring, after it,
-   never gets the password and gnome-keyring asks later). Our module asks for the password itself
+   never gets the password and gnome-keyring asks later). The slynx module asks for the password itself
    ("Password:"), and pam_unix takes the same one (try_first_pass): typed once. The password
    line goes after pam_pwquality (which asks for the new one) and before pam_unix. It only acts
    for logins (login, xdm, sddm …), never for root or for su/sudo.
@@ -224,55 +189,13 @@ switching off (step 6).
    every login): `sed -i '/pam_gnome_keyring.so/d' /etc/pam.d/system-auth`.
    Chromium and Electron programs (Signal …) choose their keyring by the desktop's name, and
    don't know "slynx": they need `--password-store=gnome-libsecret` in their launcher (a copy
-   in `~/.local/share/applications/`; Chromium has it in `/etc/chromium/`). We don't pretend to
-   be another desktop (`slynx:XFCE`) for it.
+   in `~/.local/share/applications/`; Chromium has it in `/etc/chromium/`). slynx does not
+   pretend to be another desktop to avoid this.
 5. Check: Chromium shows its saved passwords; Signal starts with its chats.
 6. Going back: `slynx-keyring --disable` (and the pam_gnome_keyring lines back), log out and in:
    gnome-keyring answers again, as before.
 
-Tested (all with test secrets, a private D-Bus and a PAM stack of our own through
-`pam_start_confdir`, never the real keyring): store, look up, replace, search, delete with
-libsecret's `secret-tool` over the encrypted (DH) session; the password window, wrong and right;
-the PAM module's hand-over, password change and a password changed elsewhere; the import twice
-over from another Secret Service.
-
-## What libslynx needs for it
-
-In the order the pages need them:
-
-1. **Scroll view**: a page taller than the window.
-2. **Sidebar with headings**: the list, with group headings that can't be selected.
-3. **Search field** with a clear button (the entry plus an icon).
-4. **Table**: rows with columns (models, ports, services), sortable, one row selected.
-5. **Text view, read-only, monospace**: logs, with "follow the end".
-6. **Images** through stb_image: model and persona pictures, icons.
-7. **File picker**: model files, folders.
-8. **Dialog**: "Apply, Revert or stay", "this will run as root: …".
-
-## The road
-
-1. This document. Read, changed, agreed.
-2. The skeleton: window, sidebar with the five areas, search over page names, an empty page
-   with Apply/Revert. Scroll view and sidebar headings in libslynx.
-3. **AI → Models**, the first real page: reads and writes AIcove's launchers and config.toml.
-   Table in libslynx.
-4. **Services → Tools**: AIcove's tools, start/stop/logs. Text view in libslynx.
-5. **Desktop**.
-   Done: Appearance (automatic themes from one colour and a harmony, or every
-   colour your own; desktop colour or gradient; shape; scale), with a Saved themes tab (yours and the ones that come with slynx,
-   with previews: use, delete, new), Fonts, Terminal, Menu, Keyboard & mouse, Autostart.
-   Pages that set theme variables are built from bound controls (`bind.c`: form_theme_color,
-   _number, _choice, _check, _font), so a page is a list and all of them behave the same.
-6. **Security**: Open ports (read only first), then SSH, then the rest.
-7. **slynx-keyring**, and the Passwords & keyring page.
-8. **Root helper** with the first actions, then System services, Firewall, Updates.
-9. **Server**.
-
-## Open questions
-
-- Does AIcove keep its own settings windows when it runs outside slynx? (Probably yes, simplified;
-  on slynx its 🤖 button opens `slynxsys --page ai/models`.)
-- Start/stop of models: slynxsys starts llama-server itself, or asks AIcove? (Starting itself is
-  simpler and works without AIcove; AIcove must then notice a model that is already running.)
-- Remote machines (models on another PC through an SSH tunnel, as AIcove's `omen-*` launchers do):
-  in Models, or in Server?
+Tested with test secrets, a private D-Bus and a separate PAM stack (`pam_start_confdir`):
+store, look up, replace, search and delete with libsecret's `secret-tool` over the encrypted (DH)
+session; the password window; the PAM module's hand-over, a password change, a password changed
+elsewhere; repeated imports from another Secret Service.

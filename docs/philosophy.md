@@ -1,12 +1,11 @@
 # slynx: one place for the settings
 
-Other desktops are scattered ("zerstreut"): every program has its own settings, somewhere. In its
-own menu, in the desktop's settings, in a config file, in a dconf key. The hard part isn't that a
-setting is missing; it's finding it.
+On most desktops, settings are scattered: every program keeps its own, in its own menu, in the
+desktop's settings, in a config file, in a dconf key. The difficulty is rarely that a setting is
+missing; it is finding it.
 
 slynx does it the other way round: **you set things once, properly, in one place: slynxsys. Then
-you just use the system.** That's why slynxterm has no menu. Want to change something? Change it in
-slynxsys.
+you just use the system.** This is why slynxterm has no menu bar: its settings are in slynxsys.
 
 ## Why
 
@@ -28,8 +27,8 @@ slynxsys.
    programs are chosen in slynxsys. slynx's own world is all in slynxsys; others are handled where
    they meet it. Settings for such a program may come into slynxsys later, if it's needed and widely
    used.
-2. **slynxsys mustn't become a monster.** "Set it once" only works with good defaults, so that most
-   people hardly need it, and with clear names and a search for the rest.
+2. **slynxsys must stay manageable.** "Set it once" only works with good defaults, so that most
+   people rarely need it, and with clear names and a search for the rest.
 3. **What you change all the time isn't a setting.** Volume, brightness, a terminal's font size for a
    moment: those belong on keys and on the bar, at hand, not in a window.
 

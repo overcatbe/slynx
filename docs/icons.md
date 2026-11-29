@@ -6,7 +6,7 @@ script, `tools/icons/draw.py`; change a shape there and run it again:
 
     python3 tools/icons/draw.py
 
-## The style: "wider, more square, geometric, stylish"
+## The style
 
 - **Straight lines, 45° cuts, sharp corners.** `stroke-linejoin="miter"`, `stroke-linecap="square"`.
   Round only where the thing itself is round: note heads, the sun in a picture, a disc.
@@ -14,7 +14,7 @@ script, `tools/icons/draw.py`; change a shape there and run it again:
   corner folded at 45°, packages as a box seen at 45°.
 - **Outlines only**, transparent inside; the letters a–z, 0–9 are the exception: filled (they read better solid).
 - **Letters are Orbitron Bold's own outlines** (Matt McInerney, The League of Moveable Type, SIL
-  Open Font License 1.1: `tools/icons/OFL-Orbitron.txt`; the user's font). `tools/icons/ttf.py` reads
+  Open Font License 1.1: `tools/icons/OFL-Orbitron.txt`). `tools/icons/ttf.py` reads
   them out of `Orbitron-Bold.ttf` into path data, nothing else needed. Wide and square: PDF, M↓,
   PY, JS, ZIP, TGZ …, S on the Slackware package, Aa on fonts, the letters a–z and 0–9.
 - **A gradient from harmony colour 1 into colour 2**, top left to bottom right, so it follows
@@ -49,7 +49,7 @@ One icon per slynxsys area and group page, `slynxsys-<page>`: appearance (three 
 harmony), programs, system (a chip), tools, ai (a spark), security (a shield), server (a rack),
 documentation (a book), input, sound, network, power, hardware, sensors (a thermometer),
 startup (a rocket), web, wireguard (a tunnel), remote. Shown big and faint (10 %) behind the page
-it belongs to, bottom right (small in the sidebar, they only made it busier).
+it belongs to, bottom right. The sidebar itself carries no icons.
 
 ## Families
 
@@ -67,8 +67,8 @@ One shape per kind of thing, a word on it for what exactly:
 
 ## Other people's programs
 
-`OTHERS` in `draw.py` covers the programs in the user's menu; `COMMON` covers the everyday programs
-other people will have (terminals, file managers, editors, players, mail, chat, calculators,
+`OTHERS` in `draw.py` covers less common programs; `COMMON` covers the everyday programs most
+systems have (terminals, file managers, editors, players, mail, chat, calculators,
 keys, printers …). Their names are the `Icon=` lines of Slackware's own `.desktop` files, never
 guessed. Each one shows what the program *does* in our style, never a copy of its logo; programs
 of one kind share a shape, with a letter where they need telling apart (players, music, chat,
