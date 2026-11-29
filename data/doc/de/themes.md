@@ -32,7 +32,7 @@ Farbe ist der Akzent (was gewählt ist, der Hauptknopf), Farbe 2 der Tastaturfok
 - **Desktop**: eine Farbe (Einfarbig) oder ein Verlauf (↕ oder ↔) von einer Farbe zur anderen.
 - **Bild**: ein Hintergrundbild darüber. **Wählen…** öffnet millerSX zum Aussuchen, oder Rechtsklick
   auf ein Bild in millerSX → **Als Hintergrundbild**. **Stärke** unter 100 % lässt die Farbe oder den
-  Verlauf durchscheinen. Bilder auf einem Server gehen nicht: zuerst auf diesen Rechner kopieren.
+  Verlauf durchscheinen, **✕** nimmt das Bild wieder weg. Bilder auf einem Server gehen nicht: zuerst auf diesen Rechner kopieren.
 - **Fenster → Tönung**: graue Fenster, oder ein Hauch von Farbe 1, 2 oder 3.
 
 ## Die Farben

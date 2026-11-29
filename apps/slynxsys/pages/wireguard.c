@@ -28,7 +28,7 @@ static struct {
     int up[MAXT], n, picked;
     char text[MAXT][120];
     const char *rows[MAXT];
-    SxWidget *head, *find, *list, *title, *toggle, *details, *out, *find2, *create;
+    SxWidget *head, *find, *list, *title, *toggle, *details, *out, *find2, *create, *create2;
 } P;
 
 static struct {
@@ -350,7 +350,7 @@ static void open_new(void)
 static void on_button(SxWidget *w, void *d)
 {
     (void) d;
-    if (w == P.create) {
+    if (w == P.create || w == P.create2) {
         open_new();
         return;
     }
@@ -413,8 +413,10 @@ static void build(SysForm *f)
     P.head = sx_label_new(win, "", SX_LABEL_HEADING);
     P.find = sx_button_new(win, _("Find tunnels"), SX_BUTTON_NORMAL);
     sx_widget_on_change(P.find, on_button, NULL);
-    SxWidget *top[] = { P.find };
-    form_item(f, P.head, top, 1);
+    P.create2 = sx_button_new(win, _("Create new"), SX_BUTTON_NORMAL);     /* always there, not only when empty */
+    sx_widget_on_change(P.create2, on_button, NULL);
+    SxWidget *top[] = { P.create2, P.find };
+    form_item(f, P.head, top, 2);
     P.list = sx_list_new(win, NULL, 0, -1);
     sx_widget_on_change(P.list, on_pick, NULL);
     sx_list_on_action(P.list, on_action, NULL);
@@ -428,4 +430,5 @@ const SysPage page_wireguard = {
     .about = "Tunnels to your other machines.",
 
     .build = build, .load = load,
+    .wide = 1,                          /* the whole width: the heading and its two buttons fit */
 };

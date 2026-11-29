@@ -141,6 +141,17 @@ static void choose_picture(SxWidget *w, void *data)
         CHOOSING = 1;
 }
 
+/* ✕: no wallpaper any more (the file stays where it is); saved with Save like the rest */
+static void clear_picture(SxWidget *w, void *data)
+{
+    (void) data;
+    sx_theme_set(w->win->app, "desktop-picture", "");
+    form_theme_refresh(FORM);
+    form_changed(FORM);
+    if (PREVIEW)
+        sx_widget_redraw(PREVIEW);
+}
+
 static void work_out(SysForm *f, int set_theme);
 static SxWidget *HARMONY_OWN;           /* ↺ by your colour: everything worked out again from it */
 
@@ -999,10 +1010,12 @@ static void build(SysForm *f)
         form_group(f, 0);
     }
     {                                   /* the wallpaper over it, and how strongly */
-        SxWidget *line[2] = { form_theme_text_field(f, "desktop-picture", N_("none")), NULL };
+        SxWidget *line[3] = { form_theme_text_field(f, "desktop-picture", N_("none")), NULL, NULL };
         line[1] = sx_button_new(win, _("Choose…"), SX_BUTTON_NORMAL);
         sx_widget_on_change(line[1], choose_picture, NULL);
-        form_line(f, N_("Picture"), line, 2);
+        line[2] = sx_button_new(win, "✕", SX_BUTTON_NORMAL);       /* no picture */
+        sx_widget_on_change(line[2], clear_picture, NULL);
+        form_line(f, N_("Picture"), line, 3);
         form_theme_slider(f, N_("Strength"), "desktop-picture-strength", 0, 100, "%");
     }
 
