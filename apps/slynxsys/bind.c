@@ -327,6 +327,17 @@ static void on_text(SxWidget *w, void *data)
     set(data, sx_entry_get(w));
 }
 
+SxWidget *form_theme_text_field(SysForm *f, const char *var, const char *placeholder)
+{
+    Bind *b = new_bind(f, B_TEXT, var);
+    if (!b)
+        return NULL;
+    b->entry = sx_entry_new(form_window(f), "", placeholder && *placeholder ? _(placeholder) : placeholder);
+    sx_entry_live(b->entry, 1);
+    sx_widget_on_change(b->entry, on_text, b);
+    return b->entry;
+}
+
 void form_theme_text(SysForm *f, const char *label, const char *var, const char *placeholder)
 {
     Bind *b = new_bind(f, B_TEXT, var);

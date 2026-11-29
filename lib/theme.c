@@ -51,6 +51,8 @@ static const char *DEFAULTS[][2] = {
     { "desktop-mode", "color" },        /* color, or gradient: from desktop to desktop-to */
     { "desktop-to", "$sidebar" },       /* the gradient's other end */
     { "desktop-direction", "vertical" },/* vertical (top to bottom) or horizontal (left to right) */
+    { "desktop-picture", "" },          /* a picture over it (PNG, JPEG, WebP), filling each screen; empty: none */
+    { "desktop-picture-strength", "100" },  /* how strongly: 100 covers, less lets the colour through */
     { "foreground", "#e4e4e7" },        /* text */
     { "dim", "#8b8d96" },               /* quieter text */
     { "disabled", "#55575e" },

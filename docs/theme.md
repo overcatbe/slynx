@@ -54,6 +54,8 @@ that plays it changes with it.
 | `desktop-mode` | `color` | `color`, or `gradient`: from `desktop` to `desktop-to` |
 | `desktop-to` | `$sidebar` | the gradient's other end |
 | `desktop-direction` | `vertical` | `vertical` (top to bottom) or `horizontal` (left to right) |
+| `desktop-picture` | (empty) | a wallpaper over the colour or gradient: the path to a PNG, JPEG, WebP or SVG on this machine. It fills each screen, keeps its shape and is cut off evenly where it doesn't fit. A missing file leaves the colour |
+| `desktop-picture-strength` | `100` | how strongly the picture covers, 0 … 100: below 100 the colour or gradient shows through |
 | `foreground` | `#e4e4e7` | text |
 | `dim` | `#8b8d96` | quieter text: hints, details |
 | `disabled` | `#55575e` | things that can't be used right now |

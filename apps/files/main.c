@@ -933,7 +933,8 @@ static void extract_to(char **paths, int n)
 }
 
 enum { CM_OPEN, CM_WINDOW, CM_CUT, CM_COPY, CM_PASTE, CM_RENAME, CM_TRASH, CM_DELETE, CM_NEWDIR, CM_NEWFILE,
-       CM_PATH, CM_TERMINAL, CM_BOOKMARK, CM_PROPS, CM_COMPARE, CM_EXTRACT, CM_EXTRACT_DIR, CM_EXTRACT_TO, CM_COMPRESS, CM_ROOT, CM_SUMS };
+       CM_PATH, CM_TERMINAL, CM_BOOKMARK, CM_PROPS, CM_COMPARE, CM_EXTRACT, CM_EXTRACT_DIR, CM_EXTRACT_TO, CM_COMPRESS, CM_ROOT, CM_SUMS,
+       CM_WALLPAPER };
 
 
 static void context_do(SxMenu *m, int item, void *d)
@@ -1018,6 +1019,10 @@ static void context_do(SxMenu *m, int item, void *d)
         break;
     }
     case CM_SUMS: sums_open(M.app, p); break;
+    case CM_WALLPAPER:                  /* into the theme: slynx-wm paints it at once */
+        sx_theme_set(M.app, "desktop-picture", p);
+        sx_theme_save(M.app);
+        break;
     case CM_PROPS: {
         char **v;
         int n = files_selected_paths(&v);
@@ -1317,6 +1322,9 @@ static void context_menu(int on_item)
             sx_menu_add_sub(m, _("Open with"), openwith_menu(M.app, p));
             if (marked_count() <= 1)
                 sx_menu_add_sub(m, _("Set default"), setdefault_menu(M.app, p));
+            /* a picture of this machine (never one on a server: slynx-wm would wait for it) */
+            if (marked_count() <= 1 && sx_pic_is_picture(p) && !sx_path_on_network(p))
+                CM(_("Set as wallpaper"), CM_WALLPAPER);
         }
         sx_menu_add_separator(m);
         CM(_("Cut\tCtrl+X"), CM_CUT);

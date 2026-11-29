@@ -65,6 +65,7 @@ void form_column(SysForm *f, int col);              /* FORM_TOP: a row across bo
 void form_per_line(SysForm *f, int n);              /* the line just added: n side by side, then the next line */
 /* a number bound to the theme, its field only (for a line of your own, form_line_left) */
 SxWidget *form_theme_number_field(SysForm *f, const char *var, int min, int max);
+SxWidget *form_theme_text_field(SysForm *f, const char *var, const char *placeholder);  /* for form_line */
 int form_theme_color_parts(SysForm *f, const char *var, SxWidget *out[2]);   /* field + box, for a grid */
 int form_theme_choice_parts(SysForm *f, const char *var, const char *const *values, const char *const *names,
                             int n, SxWidget **out);                         /* its radio buttons */

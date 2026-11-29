@@ -120,7 +120,7 @@ slynxtraffic_exe = executable('slynxtraffic', 'apps/traffic/main.c', dependencie
 slynx_wm_exe = executable('slynx-wm', 'apps/wm/wm.c', 'apps/wm/comp.c', 'apps/wm/media.c', 'apps/bridges/xft.c', 'apps/bridges/fontconfig.c',
   'apps/bridges/util.c', 'apps/bridges/gtk.c', 'apps/bridges/qt.c', 'apps/bridges/xsettings.c',
   dependencies : [slynx, dependency('xcomposite'), dependency('xdamage'), dependency('xfixes'),
-                  dependency('xpresent'), dependency('xext'), dependency('xtst')], install : true)
+                  dependency('xpresent'), dependency('xext'), dependency('xtst'), dependency('xrandr')], install : true)
 slynxterm_exe = executable('slynxterm', 'apps/term/term.c', dependencies : slynx, install : true)
 slynxcontrol_exe = executable('slynxcontrol', 'apps/control/control.c', 'apps/control/tray.c', 'apps/control/launchers.c',
   'apps/nav/conf.c', 'apps/bar/status.c', 'apps/slynxsys/net.c',     # the bar's status: told, not polled

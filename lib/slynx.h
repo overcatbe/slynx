@@ -225,6 +225,9 @@ SxImage *sx_image_new(SxApp *app, const uint32_t *argb, int w, int h);
 void sx_image_draw(SxCanvas *c, SxImage *im, int x, int y, int w, int h);
 void sx_image_draw_faded(SxCanvas *c, SxImage *im, int x, int y, int w, int h, int percent);  /* 0 … 100 */
 void sx_image_free(SxImage *im);
+void sx_image_cover(SxImage *im, Picture dst, int x, int y, int w, int h, int percent);  /* fills, cut evenly (a wallpaper) */
+SxImage *sx_image_load_cover(SxApp *app, const char *path, int w, int h);  /* read for that: PNG, JPEG, WebP, SVG */
+int sx_path_on_network(const char *path);  /* NFS, SMB, FUSE (sshfs): never a wallpaper */
 SxImage *sx_image_load(SxApp *app, const char *path, int size);   /* .svg (drawn at size) or .png */
 
 /* pictures read (pic.c), no X in it (background workers use it): JPEG (shrunk while decoding, turned

@@ -6,10 +6,14 @@
  * wallpaper read from a file) hands them over as 0xAARRGGBB, one 32-bit number per pixel, rows
  * top to bottom; the picture keeps them on the X server as a 32-bit pixmap, premultiplied the way
  * XRender wants. Drawing scales it smoothly (bilinear; a box filter would be finer for big
- * shrinks, later) and keeps its shape: it fits inside the box, centred. */
+ * shrinks, later) and keeps its shape: it fits inside the box, centred. sx_image_cover fills the
+ * box instead (a wallpaper): it keeps its shape too, and what sticks out is cut off evenly. */
 #include "slynx.h"
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <sys/vfs.h>
 
 SxImage *sx_image_new(SxApp *app, const uint32_t *argb, int w, int h)
 {
@@ -87,4 +91,69 @@ void sx_image_free(SxImage *im)
     XRenderFreePicture(im->dpy, im->pic);
     XFreePixmap(im->dpy, im->pix);
     free(im);
+}
+
+/* the box filled, the shape kept, the overhang cut off evenly; percent 0 … 100 of its strength */
+void sx_image_cover(SxImage *im, Picture dst, int x, int y, int w, int h, int percent)
+{
+    if (!im || w < 1 || h < 1 || percent <= 0)
+        return;
+    double s = (double) w / im->w > (double) h / im->h ? (double) w / im->w : (double) h / im->h;
+    int ox = (int) ((im->w * s - w) / 2), oy = (int) ((im->h * s - h) / 2);
+    XTransform t = { { { XDoubleToFixed(1 / s), 0, 0 }, { 0, XDoubleToFixed(1 / s), 0 }, { 0, 0, XDoubleToFixed(1) } } };
+    XRenderSetPictureTransform(im->dpy, im->pic, &t);
+    Picture mask = None;
+    if (percent < 100) {
+        XRenderColor alpha = { 0, 0, 0, (unsigned short) (0xffff * percent / 100) };
+        mask = XRenderCreateSolidFill(im->dpy, &alpha);
+    }
+    XRenderComposite(im->dpy, PictOpOver, im->pic, mask, dst, ox, oy, 0, 0, x, y, (unsigned) w, (unsigned) h);
+    if (mask)
+        XRenderFreePicture(im->dpy, mask);
+}
+
+/* on a network disk (NFS, SMB, FUSE: sshfs, slynx-mount's places)? A wallpaper may not be: when the
+ * server goes, reading it would make the window manager wait */
+int sx_path_on_network(const char *path)
+{
+    struct statfs fs;
+    if (!path || statfs(path, &fs) != 0)
+        return 0;
+    switch ((unsigned long) fs.f_type) {
+    case 0x6969UL:                      /* NFS */
+    case 0x517BUL:                      /* SMB */
+    case 0xFF534D42UL:                  /* CIFS */
+    case 0xFE534D42UL:                  /* SMB2 */
+    case 0x65735546UL:                  /* FUSE */
+    case 0x73757245UL:                  /* Coda */
+    case 0x5346414FUL:                  /* AFS */
+        return 1;
+    }
+    return 0;
+}
+
+/* a picture read to fill a box of w × h (a wallpaper): only the kinds we read ourselves (PNG, JPEG,
+ * WebP, SVG; never a helper program), a plain file, shrunk to what the box needs (a box filter:
+ * fine even from a 50-megapixel photo); NULL: no such file, not a picture, or no memory */
+SxImage *sx_image_load_cover(SxApp *app, const char *path, int w, int h)
+{
+    struct stat st;
+    if (!path || !*path || w < 1 || h < 1 || !sx_pic_is_picture(path) ||
+        stat(path, &st) != 0 || !S_ISREG(st.st_mode) || sx_path_on_network(path))
+        return NULL;
+    int box = 2 * (w > h ? w : h), W = 0, H = 0;
+    if (box > 8192)
+        box = 8192;
+    uint32_t *px = sx_pic_pixels(path, box, &W, &H);
+    if (!px || W < 1 || H < 1) {
+        free(px);
+        return NULL;
+    }
+    double s = (double) w / W > (double) h / H ? (double) w / W : (double) h / H;
+    if (s < 1)                          /* bigger than needed: down to the size it's shown at */
+        px = sx_pic_fit(px, &W, &H, (int) ceil((W > H ? W : H) * s));
+    px = sx_pic_fit(px, &W, &H, 8192);
+    SxImage *im = sx_image_new(app, px, W, H);
+    free(px);
+    return im;
 }

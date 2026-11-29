@@ -89,6 +89,58 @@ static void on_bg(SxWidget *w, void *data)
         sx_widget_redraw(PREVIEW);
 }
 
+/* Choose… for the wallpaper: millerSX picks it (--choose file, starting where the picture is now,
+ * else ~/Pictures, else home); the path goes into the theme like any value, saved with Apply */
+static int CHOOSING;
+
+static void picture_chosen(SxApp *a, int code, const char *out, void *d)
+{
+    (void) d;
+    CHOOSING = 0;
+    char path[1024] = "";
+    if (code == 0 && out)
+        snprintf(path, sizeof path, "%.*s", (int) strcspn(out, "\n"), out);
+    if (!*path || !sys_form_is(FORM, FORM_TOKEN) || TAB != TAB_THEME)
+        return;
+    if (!sx_pic_is_picture(path)) {
+        sys_status(_("That isn't a picture slynx reads (PNG, JPEG, WebP, SVG)."));
+        return;
+    }
+    if (sx_path_on_network(path)) {
+        sys_status(_("That picture is on a server: copy it to this machine first."));
+        return;
+    }
+    sx_theme_set(a, "desktop-picture", path);
+    form_theme_refresh(FORM);
+    form_changed(FORM);
+    if (PREVIEW)
+        sx_widget_redraw(PREVIEW);
+}
+
+static void choose_picture(SxWidget *w, void *data)
+{
+    (void) data;
+    if (CHOOSING)
+        return;
+    char start[1024];
+    const char *now = sx_theme_get("desktop-picture");
+    const char *home = getenv("HOME");
+    struct stat st;
+    if (now && *now) {
+        snprintf(start, sizeof start, "%s", now);
+        char *sl = strrchr(start, '/');
+        if (sl)
+            *(sl == start ? sl + 1 : sl) = 0;
+    } else {
+        snprintf(start, sizeof start, "%s/Pictures", home ? home : "");
+        if (stat(start, &st) != 0 || !S_ISDIR(st.st_mode))
+            snprintf(start, sizeof start, "%s", home ? home : "/");
+    }
+    char *argv[] = { "millersx", "--choose", "file", start, NULL };
+    if (sx_run_async(w->win->app, argv, NULL, NULL, SX_RUN_QUIET, picture_chosen, NULL) >= 0)
+        CHOOSING = 1;
+}
+
 static void work_out(SysForm *f, int set_theme);
 static SxWidget *HARMONY_OWN;           /* ↺ by your colour: everything worked out again from it */
 
@@ -173,7 +225,8 @@ static void on_set(SysForm *f, const char *var)
         if (strcmp(var, "desktop-mode") && strcmp(var, "desktop-direction") &&
             (strstr(var, "colo") || !strcmp(var, "background") || !strcmp(var, "surface") ||
              !strcmp(var, "background-dark") || !strcmp(var, "foreground") || !strcmp(var, "dim") ||
-             !strcmp(var, "danger") || !strcmp(var, "ok") || !strncmp(var, "desktop", 7)))
+             !strcmp(var, "danger") || !strcmp(var, "ok") ||
+             (!strncmp(var, "desktop", 7) && strncmp(var, "desktop-picture", 15))))
             sx_theme_set(a, "theme-mode", "custom");
     }
     if (PREVIEW)
@@ -944,6 +997,13 @@ static void build(SysForm *f)
         SxWidget *line[5] = { from[0], from[1], sx_label_new(win, _("→"), SX_LABEL_DIM), to[0], to[1] };
         form_line_left(f, line, 5);
         form_group(f, 0);
+    }
+    {                                   /* the wallpaper over it, and how strongly */
+        SxWidget *line[2] = { form_theme_text_field(f, "desktop-picture", N_("none")), NULL };
+        line[1] = sx_button_new(win, _("Choose…"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(line[1], choose_picture, NULL);
+        form_line(f, N_("Picture"), line, 2);
+        form_theme_slider(f, N_("Strength"), "desktop-picture-strength", 0, 100, "%");
     }
 
     /* the right column: the theme as it looks, then the windows: tint, colours, shape; icons */

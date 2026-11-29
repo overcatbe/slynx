@@ -2,15 +2,19 @@
  * Copyright (C) 2026 overcatbe */
 /* A theme preview: a theme, small. A desktop (its colour or gradient), a window on it with title
  * bar, sidebar, a field with the keyboard focus, buttons, text and quieter text, danger and fine,
- * and a terminal. It shows the live theme (and changes the moment a colour does), or a saved one
+ * and a terminal; the wallpaper over the desktop, as strong as the theme says. It shows the live theme (and changes the moment a colour does), or a saved one
  * (sx_preview_set_file). */
 #include "slynx.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 typedef struct {
     SxWidget base;
     SxThemeFile *file;              /* a saved theme, or NULL: the live one */
+    SxImage *wall;                  /* its wallpaper, read for this size; again when path or size change */
+    char wall_path[1024];
+    int wall_w, wall_h;
 } Preview;
 
 static const char *get(Preview *pv, const char *name)
@@ -68,6 +72,20 @@ static void paint(SxWidget *w, SxCanvas *c)
         XRenderFreePicture(d, g);
     } else {
         XRenderFillRectangle(d, PictOpSrc, c->pic, &from, w->x, w->y, (unsigned) w->w, (unsigned) w->h);
+    }
+    {                               /* the wallpaper over it */
+        const char *wp = get(pv, "desktop-picture"), *sv = get(pv, "desktop-picture-strength");
+        int strength = sv && *sv ? atoi(sv) : 100;
+        if (!wp)
+            wp = "";
+        if (strcmp(wp, pv->wall_path) || pv->wall_w != w->w || pv->wall_h != w->h) {
+            if (pv->wall)
+                sx_image_free(pv->wall);
+            pv->wall = *wp ? sx_image_load_cover(a, wp, w->w, w->h) : NULL;
+            snprintf(pv->wall_path, sizeof pv->wall_path, "%s", wp);
+            pv->wall_w = w->w, pv->wall_h = w->h;
+        }
+        sx_image_cover(pv->wall, c->pic, w->x, w->y, w->w, w->h, strength > 100 ? 100 : strength);
     }
 
     /* a window */
@@ -135,6 +153,8 @@ static void size(SxWidget *w, int *width, int *height)
 static void destroy(SxWidget *w)
 {
     sx_theme_file_free(((Preview *) w)->file);
+    if (((Preview *) w)->wall)
+        sx_image_free(((Preview *) w)->wall);
 }
 
 static const SxClass PREVIEW = { .name = "theme preview", .paint = paint, .size = size, .destroy = destroy };

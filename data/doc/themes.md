@@ -30,6 +30,9 @@ colour is the accent (what's chosen, the main button), colour 2 the keyboard foc
 - Drag a dot round the wheel to choose colour 2 or 3 yourself.
 - **↺** beside Your colour works everything out from it again.
 - **Desktop**: one colour (Solid) or a gradient (↕ or ↔) from one colour to another.
+- **Picture**: a wallpaper over it. **Choose…** opens millerSX to pick one, or right-click a picture
+  in millerSX → **Set as wallpaper**. **Strength** below 100 % lets the colour or gradient show
+  through. Pictures on a server can't be used: copy them to this machine first.
 - **Windows → Tint**: grey windows, or a hint of colour 1, 2 or 3.
 
 ## The colours

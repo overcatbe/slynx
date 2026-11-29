@@ -32,6 +32,7 @@
 #include <time.h>
 #include <sys/stat.h>
 #include <X11/extensions/XTest.h>
+#include <X11/extensions/Xrandr.h>
 #include <sys/select.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -1757,9 +1758,79 @@ static XRenderColor theme_render_color(const char *name, const XftColor *fallbac
  * "desktop" to "desktop-to", top to bottom or left to right (desktop-mode, desktop-direction).
  * It is the root window's background (what X shows when nobody composites), it is announced as
  * _XROOTPMAP_ID (how X programs find the desktop picture), and the compositor puts it under the
- * windows. A wallpaper later goes into the same picture. */
+ * windows. The wallpaper goes into the same picture, over the colour: desktop-picture fills each
+ * screen (its shape kept, the overhang cut off evenly), desktop-picture-strength says how strongly
+ * (100 covers; 60 lets the colour or gradient through). A picture that can't be read (moved, a
+ * stick pulled out) leaves the colour. */
 static Pixmap DESK_PIX;
 static Picture DESK_PIC;
+
+/* the screens (monitors) as rectangles; one, the whole screen, when XRandR doesn't say */
+#define MAX_MONS 8
+static int monitors(XRectangle *r, int sw, int sh)
+{
+    int n = 0, ev, er;
+    if (XRRQueryExtension(D, &ev, &er)) {
+        XRRMonitorInfo *m = XRRGetMonitors(D, ROOT, True, &n);
+        if (m) {
+            for (int i = 0; i < n && i < MAX_MONS; i++)
+                r[i] = (XRectangle) { (short) m[i].x, (short) m[i].y, (unsigned short) m[i].width, (unsigned short) m[i].height };
+            XRRFreeMonitors(m);
+        }
+        if (n > MAX_MONS)
+            n = MAX_MONS;
+    }
+    if (n < 1) {
+        r[0] = (XRectangle) { 0, 0, (unsigned short) sw, (unsigned short) sh };
+        n = 1;
+    }
+    return n;
+}
+
+/* the wallpaper, read once: again only when the file, its time or the screens' size change */
+static struct {
+    char path[1024];
+    time_t mtime;
+    int w, h;
+    SxImage *im;
+} WALL;
+
+static void paint_wallpaper(Picture pic, int sw, int sh)
+{
+    const char *path = sx_theme_get("desktop-picture");
+    const char *sv = sx_theme_get("desktop-picture-strength");
+    int strength = sv && *sv ? atoi(sv) : 100;
+    if (strength > 100)
+        strength = 100;
+    XRectangle mon[MAX_MONS];
+    int n = monitors(mon, sw, sh), bw = 0, bh = 0;
+    for (int i = 0; i < n; i++) {       /* read for the biggest screen; smaller ones shrink it on the way */
+        if (mon[i].width > bw)
+            bw = mon[i].width;
+        if (mon[i].height > bh)
+            bh = mon[i].height;
+    }
+    struct stat st;
+    int have = path && *path && stat(path, &st) == 0;
+    if (!have || strength <= 0) {
+        if (WALL.im)
+            sx_image_free(WALL.im);
+        memset(&WALL, 0, sizeof WALL);
+        return;
+    }
+    if (!WALL.im || strcmp(WALL.path, path) || WALL.mtime != st.st_mtime || WALL.w != bw || WALL.h != bh) {
+        if (WALL.im)
+            sx_image_free(WALL.im);
+        memset(&WALL, 0, sizeof WALL);
+        WALL.im = sx_image_load_cover(A, path, bw, bh);
+        if (!WALL.im)
+            return;
+        snprintf(WALL.path, sizeof WALL.path, "%s", path);
+        WALL.mtime = st.st_mtime, WALL.w = bw, WALL.h = bh;
+    }
+    for (int i = 0; i < n; i++)
+        sx_image_cover(WALL.im, pic, mon[i].x, mon[i].y, mon[i].width, mon[i].height, strength);
+}
 
 static void paint_desktop(void)
 {
@@ -1782,6 +1853,7 @@ static void paint_desktop(void)
     } else {
         XRenderFillRectangle(D, PictOpSrc, pic, &from, 0, 0, (unsigned) sw, (unsigned) sh);
     }
+    paint_wallpaper(pic, sw, sh);
     XSetWindowBackgroundPixmap(D, ROOT, pix);
     XClearWindow(D, ROOT);
     Atom xr = XInternAtom(D, "_XROOTPMAP_ID", False), es = XInternAtom(D, "ESETROOT_PMAP_ID", False);
