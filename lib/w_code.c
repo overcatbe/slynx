@@ -554,6 +554,8 @@ static int tokenize(Code *c, int l, int st, unsigned char *kinds)
     const char *s = c->line[l];
     int n = c->len[l], i = 0;
     memset(kinds, T_TEXT, (size_t) n);
+    if (c->lang == L_NONE)              /* plain text: no colours (an apostrophe in "that's" isn't a string) */
+        return 0;
     if (c->lang == L_DIFF) {            /* a whole line by its first character: + new, - gone, @@ where */
         int k = !n ? T_TEXT : !strncmp(s, "@@", 2) ? T_KEYWORD : !strncmp(s, "+++", 3) || !strncmp(s, "---", 3) ||
                                                                   !strncmp(s, "diff ", 5) ? T_PREPROC
