@@ -80,42 +80,22 @@ GTK programs take colours, font, icons and cursor; their shapes come from a plai
 
 ## The road
 
-Done:
-1. Lesson 1: a window with text in it (`examples/hello.c`)
-2. The window: back buffer, resizing, scale, theme (`lib/`)
-3. Theme variables (`$name`), colour roles, three fonts
-4. Drawing with XRender (smooth sharp corners, circles, lines) and the elements: label, button,
-   check box, radio button, slider, text field (with X's input method: dead keys, compose),
-   list, dropdown (a popup)
-5. slynxsys with a real Appearance page: accent, corners, scale, font change everything
-   live; Apply writes the theme file, Revert reads it again
-6. **slynx-wm**, first version (see below)
-
-7. **slynxnav**, the menu (no GTK): see below
-
-8. **slynxterm**, the terminal: see below
-
-Also in: slynxsys's **Keyboard & mouse** page (one page: layout, key repeat, mouse speed,
-touchpad on/off, tap to click, natural scrolling, touchpad speed; live, Apply saves to
-`~/.config/slynx/input`, the session applies it with `slynxsys --apply`), and
-`data/Xresources` for old X programs (xterm in Terminus 20 px, white on black).
-
-And the **Menu** page: the categories as sections that fold open one at a time, the programs as
-tick boxes in columns (no scrolling), search, and for a program: its category (also a new one you
-name) and "on top of the menu". Apply writes `~/.config/slynx/nav.conf`, which slynxnav reads
-*Menu settings…* in slynxnav opens this page. No GTK left in the menu.
-
-And the **Autostart** page: what starts when you log in, top to bottom, each with a tick (off
-but kept) and Remove; add a program from your menu or type any command. Apply writes
-`~/.config/slynx/autostart` (one command per line, `off:` in front = skipped), the session runs
-the lines from `~` with `sh -c`. Only this file counts: other desktops' `/etc/xdg/autostart` is
-ignored. No file yet: a terminal in ~/Desktop, as before. slynxsys → Desktop → Autostart.
+Where it stands:
+- **libslynx**: the toolkit, every element drawn from the theme, with input methods (dead keys,
+  compose), touch, HiDPI scaling, translations
+- **the desktop**: slynx-wm with its own compositor, slynxbar, slynxcontrol (Super), slynxnav,
+  slynxnote with the tray, slynxclip, slynxlock, slynx-power, slynxhandle for touch screens
+- **slynxsys**: every setting in one place, the bridges that hand the theme to GTK, Qt and X
+  programs, the system, network, security, server and AI pages
+- **security**: slynx-roothelper with polkit, the firewall and the traffic guard, slynx-keyring,
+  SSH with keys or a phone code
+- **programs**: millerSX, slynxterm, slynxedit, slynxview, slynxshot, slynxsvg
 
 Next:
-9. More settings pages, each with the bridge it needs (GTK, XSETTINGS, Xresources, Qt); the
-   menu's tick list
-10. The panel
-11. millerX and AIcove move onto libslynx; small tools (image viewer, editor, player …)
+- slynxdisk: an ISO onto a USB stick, a stick formatted (the root side is in slynx-roothelper)
+- speech-to-text (Whisper) next to the AI pages
+- an on-screen keyboard for touch screens
+- tested beyond the first machine: Slackware 15.0, other distributions, NVIDIA
 
 ## The elements
 
