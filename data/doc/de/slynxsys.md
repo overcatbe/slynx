@@ -1,0 +1,91 @@
+# slynxsys
+
+Ein Fenster für den ganzen Rechner: jede Einstellung, die slynx hat, an einem Ort, einmal eingestellt. Die Seitenleiste
+hat die Bereiche, ein Bereich mit mehreren Seiten zeigt sie als Tabs oder als zweite Spalte. Die Suche
+oben findet eine Seite nach ihrem Namen und nach dem, was darauf steht. Seiten, die speichern, haben unten Übernehmen und Zurücksetzen;
+was nur der Administrator ändern darf, fragt nach dem Passwort, wenn du es tust, nie vorher.
+Ein farbiger Name ist hier ein Link: Ein Klick öffnet diese Seite.
+
+## Aussehen: wie alles aussieht
+
+- [Themen](page:desktop/appearance/Themes): deine gespeicherten Themen, und ein eigenes machen.
+- [Bearbeiten](page:desktop/appearance/Edit): ein Thema, aus einer Farbe errechnet (ihre Harmonie), oder jede
+  Farbe nach deinem Geschmack; der Desktop, die Fenster, die Symbole.
+- [Schriften](page:desktop/appearance/Fonts): die Schriften für alles, auch für GTK- und Qt-Programme.
+- [Bildschirm](page:desktop/appearance/Screen): die Bildschirme und ihre Größen, die Leiste unten
+  (slynxbar), weiche Schatten und einblendende Fenster (beides aus, bis du es einschaltest), und die
+  Arbeitsflächen.
+- [Touch](page:desktop/appearance/Touch): der Touch-Modus (größere Zeilen und Knöpfe für Finger), das
+  lange Drücken, der Griff in einer unteren Ecke, und Fenster, die an einer Bildschirmhälfte einrasten.
+- [Sprache](page:desktop/appearance/Language): welche Sprache jedes slynx-Programm spricht.
+
+Änderungen zeigen sich sofort in jedem slynx-Programm.
+
+## Programme: die eigenen Programme von slynx
+
+- [Standards](page:desktop/programs/defaults): welches Programm was öffnet (Text, das Web, Mail, Ordner,
+  Bilder, Videos, Musik, PDF).
+- [slynxnav](page:desktop/slynxnav): das Menü, wie es aussehen wird. Hak Programme an oder zieh sie hinein, sortiere es
+  durch Ziehen, Rechtsklick für Kategorien; ein Stern markiert Programme, die seit deinem letzten Blick installiert wurden.
+- [slynxcontrol](page:desktop/slynxcontrol): die Programme, die an die Super-Taste angeheftet sind, in deiner Reihenfolge.
+- [slynxterm](page:desktop/terminal): Schrift und Farben des Terminals und was die Maus tut.
+- [millerSX](page:desktop/programs/millersx): der Dateimanager: versteckte Dateien, die Spalten, die
+  Galerie, seine Helfer und der Vorschaubild-Cache.
+- [slynxedit](page:desktop/programs/slynxedit): die Tab-Taste, Leerzeichen, lange Zeilen umbrechen.
+- [slynxshot](page:desktop/programs/slynxshot): was die Ausschnitt- und die Print-Taste aufnehmen, und wohin es geht.
+- [slynxclip](page:desktop/programs/slynxclip): Was du kopiert hast, bleibt, wenn sein Programm schließt; ein
+  Verlauf kopierter Texte, wenn du einen willst.
+
+## System: der Rechner
+
+- [Eingabe](page:system/input): Tastaturbelegungen und wie man sie wechselt, deine eigenen Belegungen, die Maus
+  und das Touchpad.
+- [Ton](page:system/sound): wo Ton abgespielt und aufgenommen wird, wie laut, jedes Programm, das abspielt oder
+  aufnimmt, und wie jede Soundkarte genutzt wird.
+- [Netzwerk](page:system/network): WLAN, deine gespeicherten Verbindungen (auch VPNs) und die Geräte; und
+  [Bluetooth](page:system/network/Bluetooth): Geräte, Koppeln, Sperren, Sichtbarkeit.
+- [Energie](page:system/power): der Akku, die Helligkeit des Bildschirms, und was passiert, wenn du den
+  Computer in Ruhe lässt, den Deckel schließt oder die Einschalttaste drückst.
+- [Hardware](page:system/hardware): Prozessor, Speicher, Grafik (und wer ihren Speicher belegt), Platten.
+- [Sensoren](page:system/sensors): jede Temperatur und jeder Lüfter, mit den eigenen Grenzwerten des Chips.
+- [Monitor](page:system/monitor): die letzte Minute von CPU, Speicher, Netzwerk, die höchste Temperatur und jede
+  Grafikkarte, die sagt, wie beschäftigt sie ist (AMD, NVIDIA), und
+  jeder laufende Prozess (der fleißigste zuerst): ■ bittet einen aufzuhören, ⊘ stoppt ihn sofort. Die Anzeigen in slynxcontrol
+  öffnen ihn.
+- [Autostart](page:system/startup): was [beim Anmelden](page:system/autostart) startet, welche Programme
+  [bei Bedarf](page:system/startup/On demand) geweckt werden dürfen, und die [Dienste beim Booten](page:system/services) des Systems.
+
+## Werkzeuge: was du hier laufen lässt
+
+[Werkzeuge](page:tools): lokale Seiten, Server und die KI-Helfer, die du auf diesem Rechner laufen lässt: starten, stoppen,
+ihre Logs. Dieselbe Liste wie die Werkzeuge von AIcove.
+
+## KI: die Modelle und ihre Helfer
+
+- [Modelle](page:ai/models): die Sprachmodelle auf diesem Rechner: sie starten, ihre Einstellungen, löschen,
+  was du nicht brauchst; Modelle suchen lädt neue von Hugging Face herunter.
+- [Bilder](page:ai/pictures), [Stimme](page:ai/voice), [Suchen](page:ai/search): die Bildserver,
+  die Stimme und die Websuche, die die KIs nutzen.
+
+## Sicherheit: was diesen Rechner erreichen kann
+
+- [Offene Ports](page:security/ports): was hier lauscht, und wer es erreichen kann.
+- [SSH](page:security/ssh): deine Schlüssel, und wer sich hier anmelden darf.
+- [Browser](page:security/browsers): jede Erweiterung in deinen Browsern: wer sie dort hingesetzt hat, was sie
+  darf, sie für immer sperren.
+- [Firewall](page:security/firewall): was aus dem Netzwerk hereinkommen darf.
+- [Updates](page:security/updates): auf Slackware, was slackpkg aktualisieren würde, Sicherheitskorrekturen zuerst;
+  anderswo das eigene Update-Programm des Systems.
+- [Passwörter & Schlüsselbund](page:security/keyring): dein Passwortspeicher: zeigen, kopieren, bearbeiten, importieren und
+  exportieren.
+
+## Server: was dieser Rechner anbietet und erreicht
+
+- [Web](page:server/web): deine wwwdev-Seiten, Apache oder nginx: starten, stoppen, ihre Seiten und Dateien.
+- [WireGuard](page:server/wireguard): Tunnel zu deinen anderen Rechnern.
+- [Entfernte Rechner](page:server/remote): die Rechner, mit denen du arbeitest, ob sie antworten, ein Terminal
+  zu jedem.
+
+## Dokumentation: diese Seiten
+
+Wie slynx funktioniert, jede Taste, jedes Programm, diese Seite, die Themen, und jedes Symbol, das slynx mitbringt.

@@ -1,0 +1,43 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 overcatbe
+#
+# Runs after every `meson install` (meson.build: meson.add_install_script):
+#
+#  1. old names go: programs slynx had under another name, their menu entries and icons
+#     (a rename otherwise leaves the old one in the menu: smillerx and millerxs)
+#  2. the menu cache other programs read (mimeinfo.cache, for millerX, Thunar, browsers' "open
+#     with") is made again; slynx itself reads the menu entries fresh every time, it has no cache
+#
+# Into a package folder (DESTDIR set: a SlackBuild, a .deb) only step 1 runs, inside it; the
+# package's own install script refreshes the cache on the machine.
+
+prefix="${MESON_INSTALL_DESTDIR_PREFIX:-${MESON_INSTALL_PREFIX:-/usr/local}}"
+
+# slynx's programs that are gone or have a new name (add a line when one is renamed)
+OLD="smillerx millerxs slynx-settings"
+
+for name in $OLD; do
+    for f in "$prefix/bin/$name" \
+             "$prefix/share/applications/$name.desktop" \
+             "$prefix/share/icons/slynx/scalable/apps/$name.svg" \
+             "$prefix/share/icons/slynx/scalable-light/apps/$name.svg"; do
+        if [ -e "$f" ]; then
+            rm -f "$f" && echo "slynx: removed the old $f"
+        fi
+    done
+done
+
+# root helpers that went into slynx-roothelper, and their polkit rules
+for f in "$prefix/libexec/slynxsys-root" "$prefix/libexec/slynx-power-helper" \
+         "${DESTDIR}/usr/share/polkit-1/actions/org.slynx.sys.policy" \
+         "${DESTDIR}/usr/share/polkit-1/actions/org.slynx.power.policy"; do
+    if [ -e "$f" ]; then
+        rm -f "$f" && echo "slynx: removed the old $f"
+    fi
+done
+
+if [ -z "$DESTDIR" ] && command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database "$prefix/share/applications" && echo "slynx: menu cache refreshed"
+fi
+exit 0

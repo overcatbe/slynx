@@ -1,0 +1,15 @@
+# slynx: the console's keyboard the same as X's us_at layout, so it's right before X starts too.
+# Loaded on top of the plain US map:  loadkeys us.map /usr/local/share/kbd/keymaps/us_at.map
+# (in /etc/rc.d/rc.keymap). Only what differs from US:
+#   the Y and Z keys swapped (Austrian positions), ü ö ä ß € with the right Alt key (AltGr).
+#   Ü Ö Ä: CapsLock, then AltGr (the US map has no Shift+AltGr level on the console).
+# The left Alt stays Alt on the console: Alt+F1 … F6 switch consoles.
+
+keycode 21 = +z
+keycode 44 = +y
+
+altgr keycode 26 = +udiaeresis
+altgr keycode 39 = +odiaeresis
+altgr keycode 40 = +adiaeresis
+altgr keycode 31 = ssharp
+altgr keycode 4  = U+20AC

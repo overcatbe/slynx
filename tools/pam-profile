@@ -1,0 +1,27 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 overcatbe
+#
+# Runs after every `meson install` (meson.build): on Debian and Ubuntu, the keyring's PAM lines
+# through their own tool. /usr/share/pam-configs/slynx-keyring (data/pam-configs) says what goes
+# in, "Additional" and "optional" (where pam_gnome_keyring sits there: after pam_unix, which has
+# read the password by then); pam-auth-update puts the lines into common-auth, common-password and
+# common-session in the right places and keeps them there through updates.
+#
+# Only where pam-auth-update is (Debian, Ubuntu and theirs); anywhere else nothing at all, Slackware
+# included: there the three lines are added by hand (docs/slynxsys.md). Into a package folder
+# (DESTDIR): the file only; the package's postinst runs pam-auth-update --package.
+
+src="$1"
+command -v pam-auth-update >/dev/null 2>&1 || exit 0
+dir="${DESTDIR}/usr/share/pam-configs"
+mkdir -p "$dir" || exit 1
+if [ -L "$dir/slynx-keyring" ]; then
+    echo "slynx: $dir/slynx-keyring is a link, left alone"
+    exit 0
+fi
+cp "$src" "$dir/slynx-keyring.slynx-new" && chmod 644 "$dir/slynx-keyring.slynx-new" && \
+    mv -f "$dir/slynx-keyring.slynx-new" "$dir/slynx-keyring" || exit 1
+[ -n "$DESTDIR" ] && exit 0
+pam-auth-update --package && echo "slynx: the login password opens slynx-keyring (pam-auth-update: slynx-keyring)"
+exit 0

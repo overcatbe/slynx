@@ -1,0 +1,47 @@
+#!/bin/sh
+# Start/stop/restart the slynx traffic guard (slynx-guardd: who connects where).
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 overcatbe
+#
+# On at boot while this file is executable: rc.local starts it, rc.local_shutdown stops it (the
+# slynx install adds both lines). slynxtraffic's Start and Stop switch that too, as does
+# slynxsys → Services. The never list (/etc/slynx-guard/never) is read again at every start.
+
+GUARDD=@LIBEXECDIR@/slynx-guardd
+
+guard_running() {
+  pidof slynx-guardd >/dev/null 2>&1
+}
+
+case "$1" in
+  start)
+    if [ -x "$GUARDD" ]; then
+      echo "Starting the slynx traffic guard:  $GUARDD"
+      "$GUARDD"
+    fi
+    ;;
+  stop)
+    echo "Stopping the slynx traffic guard."
+    "$GUARDD" --stop
+    ;;
+  restart)
+    "$GUARDD" --stop
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+      guard_running || break
+      sleep 0.5
+    done
+    "$GUARDD"
+    ;;
+  status)
+    if guard_running; then
+      echo "slynx-guardd is running."
+    else
+      echo "slynx-guardd is not running."
+      exit 1
+    fi
+    ;;
+  *)
+    echo "usage: $0 start|stop|restart|status"
+    exit 1
+    ;;
+esac

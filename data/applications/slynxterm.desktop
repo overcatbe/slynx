@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=slynxterm
+GenericName=Terminal
+Comment=The slynx terminal: copy with Ctrl+Shift+C, paste with Ctrl+Shift+V
+Exec=slynxterm
+Icon=slynxterm
+Categories=System;TerminalEmulator;
+Terminal=false

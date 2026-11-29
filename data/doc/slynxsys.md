@@ -1,0 +1,91 @@
+# slynxsys
+
+One window for the whole machine: every setting slynx has, in one place, set once. The sidebar
+has the areas, an area with several pages shows them as tabs or as a second column. The search
+on top finds a page by its name and by what is on it. Pages that save have Apply and Revert at the
+bottom; what only the administrator may change asks for the password when you do it, never before.
+A name in colour here is a link: a click opens that page.
+
+## Appearance: how everything looks
+
+- [Themes](page:desktop/appearance/Themes): your saved themes, and making one of your own.
+- [Edit](page:desktop/appearance/Edit): a theme worked out from one colour (its harmony), or every
+  colour your own; the desktop, the windows, the icons.
+- [Fonts](page:desktop/appearance/Fonts): the fonts for everything, also for GTK and Qt programs.
+- [Screen](page:desktop/appearance/Screen): the screens and their sizes, the bar at the bottom
+  (slynxbar), soft shadows and fading windows (both off unless you switch them on), and the
+  workspaces.
+- [Touch](page:desktop/appearance/Touch): touch mode (bigger rows and buttons for fingers), the
+  long-press, the handle in a bottom corner, and windows snapping to half the screen.
+- [Language](page:desktop/appearance/Language): which language every slynx program speaks.
+
+Changes show at once in every slynx program.
+
+## Programs: slynx's own programs
+
+- [Defaults](page:desktop/programs/defaults): which program opens what (text, the web, mail, folders,
+  pictures, videos, music, PDF).
+- [slynxnav](page:desktop/slynxnav): the menu as it will look. Tick or drag programs into it, sort it
+  by dragging, right click for categories; a star marks programs installed since you last looked.
+- [slynxcontrol](page:desktop/slynxcontrol): the programs pinned to the Super key, in your order.
+- [slynxterm](page:desktop/terminal): the terminal's font, colours and what the mouse does.
+- [millerSX](page:desktop/programs/millersx): the file manager: hidden files, the columns, the
+  gallery, its helpers and the thumbnail cache.
+- [slynxedit](page:desktop/programs/slynxedit): the Tab key, spaces, wrapping long lines.
+- [slynxshot](page:desktop/programs/slynxshot): what the snip and Print keys take, and where it goes.
+- [slynxclip](page:desktop/programs/slynxclip): what you copied stays when its program closes; a
+  history of copied texts, if you want one.
+
+## System: the machine
+
+- [Input](page:system/input): keyboard layouts and how to switch them, your own layouts, the mouse
+  and the touchpad.
+- [Sound](page:system/sound): where sound plays and is heard, how loud, every program playing or
+  recording, and how each sound card is used.
+- [Network](page:system/network): Wi-Fi, your saved connections (VPNs too) and the devices; and
+  [Bluetooth](page:system/network/Bluetooth): devices, pairing, blocking, being visible.
+- [Power](page:system/power): the battery, the screen's brightness, and what happens when you leave
+  the computer alone, close the lid or press the power button.
+- [Hardware](page:system/hardware): processor, memory, graphics (and who holds its memory), disks.
+- [Sensors](page:system/sensors): every temperature and fan, with the chip's own limits.
+- [Monitor](page:system/monitor): the last minute of CPU, memory, network, the hottest temperature and each
+  graphics card that says how busy it is (AMD, NVIDIA), and
+  every running process (busiest first): ■ asks one to stop, ⊘ stops it at once. slynxcontrol's meters
+  open it.
+- [Startup](page:system/startup): what starts [at login](page:system/autostart), what programs may wake
+  [on demand](page:system/startup/On demand), and the system's [services at boot](page:system/services).
+
+## Tools: what you run here
+
+[Tools](page:tools): local sites, servers and the AI helpers you run on this machine: start, stop,
+their logs. The same list as AIcove's tools.
+
+## AI: the models and their helpers
+
+- [Models](page:ai/models): the language models on this machine: start them, their settings, delete
+  what you don't need; Find models downloads new ones from Hugging Face.
+- [Pictures](page:ai/pictures), [Voice](page:ai/voice), [Search](page:ai/search): the image servers,
+  the voice and the web search the AIs use.
+
+## Security: what can reach this machine
+
+- [Open ports](page:security/ports): what listens here, and who can reach it.
+- [SSH](page:security/ssh): your keys, and who may log in here.
+- [Browsers](page:security/browsers): every extension in your browsers: who put it there, what it may
+  do, block it for good.
+- [Firewall](page:security/firewall): what may come in from the network.
+- [Updates](page:security/updates): on Slackware what slackpkg would update, security fixes first;
+  elsewhere the system's own updater.
+- [Passwords & keyring](page:security/keyring): your password store: show, copy, edit, import and
+  export.
+
+## Server: what this machine serves and reaches
+
+- [Web](page:server/web): your wwwdev sites, Apache or nginx: start, stop, their sites and files.
+- [WireGuard](page:server/wireguard): tunnels to your other machines.
+- [Remote machines](page:server/remote): the machines you work with, whether they answer, a terminal
+  to each.
+
+## Documentation: these pages
+
+How slynx works, every key, every program, this page, the themes, and every icon slynx brings.

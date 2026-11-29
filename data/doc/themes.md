@@ -1,0 +1,59 @@
+# Themes
+
+Everything slynx draws comes from one theme: colours, fonts, sizes, corners, spacing. Change it
+in [slynxsys → Appearance](page:desktop/appearance), and every slynx program follows at once. Programs that aren't
+slynx's (GTK and Qt programs, browsers) get the fonts and as much of the look as they allow.
+
+## Choosing and making themes
+
+Appearance has six tabs: **Themes**, **Edit**, **Fonts**, **Screen**, **Touch** and **Language**.
+
+- [Themes](page:desktop/appearance/Themes) lists your themes and the ones that come with slynx. **Use** switches to
+  one, **Edit** opens it on the Edit tab, **Delete** removes one of yours (click it twice).
+- [Edit](page:desktop/appearance/Edit) shows at the top which theme you're editing. **Save** keeps your changes.
+  To make a new theme instead, type a name under **or create new** (or let 🎲 think of one) and
+  then Save. **↺** beside the name brings the theme back as it was last saved.
+- [Fonts](page:desktop/appearance/Fonts): the fonts, and how text is drawn. They're the same in every theme:
+  Apply writes them into all your saved themes, so switching themes never changes your fonts.
+- [Screen](page:desktop/appearance/Screen): the screens and their sizes, slynxbar (a bar at the bottom, if you
+  want one), how fullscreen games are shown, shadows and fades, the workspaces.
+- [Touch](page:desktop/appearance/Touch): bigger rows and buttons for fingers, the long-press, the handle in a
+  bottom corner, and snapping windows to half the screen.
+- [Language](page:desktop/appearance/Language): which language slynx speaks.
+
+## One colour, worked out
+
+A theme starts from **Tone** (Dark or Light) and **Your colour**. The **Harmony** picks two more
+colours from yours on the wheel: Mono, Analogous, Complementary, Split, Triadic or Tetradic. Your
+colour is the accent (what's chosen, the main button), colour 2 the keyboard focus.
+
+- Drag a dot round the wheel to choose colour 2 or 3 yourself.
+- **↺** beside Your colour works everything out from it again.
+- **Desktop**: one colour (Solid) or a gradient (↕ or ↔) from one colour to another.
+- **Windows → Tint**: grey windows, or a hint of colour 1, 2 or 3.
+
+## The colours
+
+The harmony works out every colour, so they're folded away. Open **Colours** (under Windows) to set
+one yourself:
+
+| Colour | Where |
+|---|---|
+| Background | the windows |
+| Dark background | sidebars, the editor |
+| Fields, lines | text fields, buttons, borders and the lines between rows |
+| Text, Quieter text | words, and quieter words |
+| Danger | warnings, things that delete |
+| Fine | good news, strings in code |
+
+Below them: **Corners**, **Borders**, **Padding** and **Spacing** in px, the **GTK theme** that GTK
+programs get, and the **Icons**: slynx's own, slynx's with another theme as a backup, or one of your own.
+
+## Fonts
+
+**Normal** for everything and **Headings** for headings. Small text takes the normal font, a bit
+smaller. The terminal's font is on [slynxsys → Programs → slynxterm](page:desktop/terminal). Any installed font works;
+pt sizes grow with the scale, px sizes stay exact, so bitmap fonts like Terminus stay sharp.
+
+On the right, how text is drawn: smooth edges (antialiasing), hinting, and the subpixel order (None
+draws grey edges, the others colour them for your screen's pixel layout).

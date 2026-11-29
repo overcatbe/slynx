@@ -1,0 +1,191 @@
+# Programs
+
+The programs that come with slynx. None of them has a settings menu: their settings are in
+slynxsys.
+
+## slynxsys: one place for every setting
+
+The whole machine in one window: how slynx looks, its programs, the system (keyboard, sound,
+network, power, hardware, sensors, what starts), the AI on it, how safe it is and what it serves.
+None of slynx's programs has a settings menu of its own: you set things here, once.
+
+The search at the top left finds every page by what is on it. A page with something to save has
+Apply and Revert at the bottom.
+
+`slynxsys --page system/sound` opens straight at a page; `slynxsys --list` shows every page's name.
+
+## slynxnav: the menu
+
+A right click on the empty desktop opens it, at the mouse: slynxsys at the top, your programs in
+your categories, a terminal here, Create folder / file / launcher, Lock, Log out, Restart and Shut
+down (the last three ask first).
+
+What it shows and in which order is set in [slynxsys → Programs → slynxnav](page:desktop/slynxnav): tick or drag programs
+into your menu, sort it by dragging, right click there for categories. Show all, in the menu,
+shows every program for a moment.
+
+## slynxcontrol: everything on the Super key
+
+Tap Super (the Windows key), or the round handle in touch mode, and it takes the whole screen over
+a darkened desktop: your computer's name, under it your pinned programs (big enough for fingers),
+**All apps** (every program, A to Z, page by page) and **Settings**; under them every open window
+as a live picture, whichever workspace it is on (a small W2 says where, when you have more than
+one; minimised windows wait here too). On the right the date and time, battery, volume, network,
+the tray and the last three messages. Super again, Esc, a tap on empty space or choosing something
+closes it.
+
+Which programs are pinned to it: [slynxsys → Programs → slynxcontrol](page:desktop/slynxcontrol).
+
+## slynxbar: a bar, if you want one
+
+slynx doesn't need a panel, but if you'd like one: [slynxsys → Programs → slynxbar](page:desktop/programs/slynxbar) switches it on.
+At the bottom, left to right: the menu, your pinned programs and the open windows of this workspace
+(a click brings one to the front, a click on the one in front minimises it, × closes it). On the
+right: the tray, the workspaces' numbers (when there is more than one: a click or the wheel
+changes), the network, the sound, the clipboard and the date and time.
+
+- Network: cable or Wi-Fi with its strength, a small lock while a VPN is up. A click opens
+  [Network](page:system/network), a right click lists your VPNs to switch on or off.
+- Sound: a click opens a small window with a volume slider, mute and the way to [Sound](page:system/sound);
+  the wheel makes it louder or quieter, a middle click mutes.
+- Clipboard: shown while slynxclip runs; a click shows what you copied before (when its history is on).
+
+It can hide until the mouse touches the bottom edge. What it shows, and the clock (time, date and
+time, with seconds): its own page. It reads nothing over and over: the network, the sound and the
+clipboard tell it when they change.
+
+## slynx-wm: the windows
+
+Draws the windows' frames and title bars and puts them on the screen without tearing. Drag a
+title bar to move a window. A right click on the desktop opens the menu, a tap on Super opens
+slynxcontrol.
+
+Workspaces: one to start with, up to four ([slynxsys → Appearance → Screen](page:desktop/appearance/Screen)). Ctrl+Alt+← and → or
+Ctrl+Alt+1 … 4 change between them; with Shift the window you're in goes along.
+
+## slynxterm: the terminal
+
+One window, one shell, no tabs. Colours, font and what the right click does are set in
+[slynxsys → Programs → slynxterm](page:desktop/terminal). It understands everything a modern terminal program needs
+(vim, mc, htop and the like, colours, the mouse), keeps 5000 lines to scroll back, and copies and
+pastes like other X programs: select with the mouse, paste with the middle button, or use
+Ctrl+Shift+C and Ctrl+Shift+V.
+
+`slynxterm -d folder` starts in that folder, `slynxterm -e command` runs a command in it.
+
+## millerSX: the file manager
+
+Your files in Miller columns: every folder from `/` down to where you are sits in its own column,
+and what you pick is shown on the right: a picture fitted to the pane, page 1 of a PDF, a frame
+of a video, a music file's cover, the start of a text file, what's in an archive, and the details
+(size, date, permissions, owner). A folder shows its pictures as a gallery.
+
+Along the top: Up, Home, `/` (Computer: your disks, USB sticks and shares, with mount and safe
+remove), Bookmarks, the location (type a path, Enter goes there), Search and the menu (new window,
+settings, search, open as root, hidden files).
+
+- Bookmarks are the same ones millerX, Thunar and the file dialogs show. The menu bookmarks the
+  folder you're in (Ctrl+D) or removes it, and opens the trash.
+- The trash opens in a window of its own (close it and you are where you were), with everything in
+  the trash from every disk, by name, deleted, original place or size: Put back (Enter) returns it
+  where it was, Delete for good (Delete) and Empty trash ask first.
+- Drag a column's right edge to make it wider or narrower; a double click on the edge puts it back.
+
+- Arrows move through the columns, Enter opens (a file with its program), typing jumps to a name.
+- Nothing runs without asking: a program says it is one (whatever its name), a launcher shows the
+  command it would run, a script asks whether to run it or read it.
+- Copy and paste work with other file managers too (Thunar, millerX, file dialogs). A picked
+  folder receives what you paste. Drag and drop too: Ctrl copies, Shift moves, both link, Alt or
+  dragging with the right button asks.
+- Delete puts things in the trash (the same trash other file managers use), Shift+Delete deletes
+  for good after asking. When something is already there, you choose: Skip, Keep both, Replace or
+  Merge. Copying and moving run in the background.
+- The right-click menu: Open with (your programs for it, Other application…, Check file type),
+  Set default, archives (Extract here, Extract to…, Compress…), Compare two, Checksums, Copy path,
+  Open terminal here, Properties (Alt+Enter, permissions too) and Open as root.
+- Columns follow changes on the disk by themselves.
+- Search (Ctrl+F) finds names containing what you type, in the folder you're in and every folder
+  below it. Pick a find to see it on the right, Enter opens it in the columns, Escape goes back.
+- More columns than fit: the older ones move off to the left. The bar under the columns,
+  Shift+wheel or tilting the wheel scroll them smoothly; picking something shows the newest again.
+- As root (Open as root) no pictures, videos, PDFs or archives are read for the preview: only
+  their details.
+
+Its settings: [slynxsys → Programs → millerSX](page:desktop/programs/millersx) (also Ctrl+,).
+`millersx folder` opens there.
+
+## slynxedit: the editor
+
+For code and text. On the left: the folder you work in, which you choose in the field above it
+(it's remembered). Files open as tabs; a • on a tab means it isn't saved. Save, Reload and Close
+are at the right of the tabs.
+
+- Colours by language: C, shell, Python, PHP, JavaScript, CSS, HTML, Lua, Markdown, JSON and
+  config files. The colours come from your theme.
+- A file another program changes on the disk (an AI, a script, git) is reloaded by itself. If you
+  changed it too and haven't saved, slynxedit doesn't overwrite your work: it tells you, and
+  Reload takes the disk's version.
+- It never closes an unsaved file without asking.
+
+`slynxedit folder` opens that folder, `slynxedit file …` opens files.
+
+## slynxview: pictures
+
+Opens a picture fitted to the window, never bigger than it is: JPEG, PNG, WebP, SVG, and with
+ffmpeg also AVIF, HEIC, TIFF and GIF.
+
+- ← and → (Space, Backspace) go to the next and the one before in the same folder.
+- The wheel or + and − zoom around the mouse, 1 shows it as big as it is, 0 fits it again; drag
+  to move a big one around.
+- F full screen, R and L turn it, a right click has Open with, Show in millerSX and the rest.
+
+`slynxview picture` or `slynxview folder` opens there.
+
+## slynxshot: pictures of the screen
+
+The snip key (Super+Shift+S, on many laptops Fn+F6) and the Print key take a picture at once: a
+region, a window or the whole screen, as set in [slynxsys → Programs → slynxshot](page:desktop/programs/slynxshot). For a region the
+screen stands still: drag a frame, click a window for just it, Enter for all of it, Esc for
+nothing.
+
+Then a small window: Save (to your Pictures folder), Copy, or Open with another program. In
+slynxsys it can be left out: then it's saved and copied straight away.
+
+## slynxtraffic: who talks to where
+
+Every outgoing connection, by program: which program connected, to which name and address.
+
+- **Live**: the newest connections first.
+- **By program**: every program, how often, to how many places; choose one to see where.
+- **Never**: places nobody on this machine may reach. **Never** on a connection adds it; a name
+  like `*.example.com` covers everything below it. **Allow again** takes it off.
+
+It needs slynx's watcher running (Start, with the administrator's password). The watcher only
+writes down and lets everything through, except your Never list.
+
+## slynxclip: what you copied stays
+
+Works in the background, without a window. Copy something and close the program you copied
+from: in other desktops it's gone, here slynxclip keeps it, texts, pictures and files alike.
+Passwords never stay: what a password manager marks as one goes with its program.
+
+If you want, it remembers the last copied texts, in memory only, never on disk: switch it on in
+[slynxsys → Programs → slynxclip](page:desktop/programs/slynxclip). slynxcontrol then shows them,
+a click copies one again.
+
+## slynx-keyring: your programs' secrets
+
+Works in the background, without a window: where Chromium, Signal and other programs keep their
+passwords and keys (the Secret Service). It starts when you log in and is opened by your login
+password, so it never asks. Only if it didn't get the password at login does a small window ask
+for it, once.
+
+What it keeps, and your password store: [slynxsys → Security → Passwords & keyring](page:security/keyring).
+
+## slynxlock: the locked screen
+
+Lock screen in the menu. Your password opens it again.
+
+## slynxnote: notifications
+
+Shows what programs announce, top right. You don't start it: the session does.

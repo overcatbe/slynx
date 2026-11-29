@@ -1,0 +1,5 @@
+#!/bin/sh
+# slynx: start the slynx desktop from the console, as startx starts the one xwmconfig chose.
+# Another startx (for a newer X server, for example): SLYNX_STARTX=/path/to/it slynx
+here=$(cd "$(dirname "$0")" && pwd)
+exec "${SLYNX_STARTX:-startx}" "$here/slynx-session" "$@"

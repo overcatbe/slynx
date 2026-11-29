@@ -1,0 +1,42 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 overcatbe */
+/* slynxnav: the slynx menu. */
+#ifndef NAV_H
+#define NAV_H
+
+/* the installed programs: libslynx's (lib/apps.c, SxProgram) */
+#include "slynx.h"
+
+/* ---- the settings: ~/.config/slynx/nav.conf, written by slynxsys (conf.c) ---- */
+enum { ACT_LOCK, ACT_LOGOUT, ACT_REBOOT, ACT_POWEROFF, N_ACTIONS };
+typedef struct {
+    char *name;
+    char **ids;             /* its programs, in your order */
+    int n;
+} NavCat;
+
+typedef struct {
+    char **shown;           /* desktop ids you use */
+    char **pinned;          /* on top, in this order */
+    char **custom_name, **custom_cmd;   /* your own entries */
+    int n_shown, n_pinned, n_custom;
+    char *cmd[N_ACTIONS];   /* "auto" or a command */
+    int show[N_ACTIONS];
+    char **cat_id, **cat_name;  /* your own category for a program: [categories] firefox.desktop=Web */
+    int n_cat;
+    /* the menu as you sorted it (slynxsys): when there, it's the whole menu and
+     * pinned / categories above are only kept for older slynxnavs */
+    int has_layout;
+    char **top;             /* programs on their own, on top, in order */
+    int n_top;
+    NavCat *cats;           /* the categories in order, each its programs (an empty one isn't shown) */
+    int n_cats;
+} Conf;
+
+void conf_load(Conf *c);
+int conf_is_shown(const Conf *c, const char *id);
+const char *conf_category(const Conf *c, const SxProgram *a);    /* yours, or the one from its .desktop file */
+int conf_save(const Conf *c);                               /* to ~/.config/slynx/nav.conf */
+const char *conf_file(void);   /* the file that was read */
+
+#endif

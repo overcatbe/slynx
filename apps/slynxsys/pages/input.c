@@ -1,0 +1,396 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 overcatbe */
+/* Desktop → Input: keyboard, mouse and touchpad, as tabs.
+ *
+ * What X has now is read through XKB and xinput (../input.c); a change takes effect at once, so
+ * you feel it while you try; Apply keeps it in ~/.config/slynx/input, and the session sets it at
+ * every login. Revert goes back to what was kept. */
+#include "../sys.h"
+#include "../input.h"
+#include "../xkb.h"
+#include "../xkbdlg.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define ROWS 4                      /* layouts to switch between */
+#define OWN 8                       /* your own layouts listed */
+enum { G_ROW = 1, G_SWITCH = G_ROW + ROWS, G_OWN, G_NOOWN = G_OWN + OWN };
+
+enum { TAB_KEYBOARD = 1, TAB_MOUSE = 2, TAB_TOUCHPAD = 3 };
+static int TAB = TAB_KEYBOARD;
+
+static struct {
+    SysForm *form;
+    Input in;
+    SxWidget *tabs, *delay, *rate, *mspeed, *tp_on, *tp_tap, *tp_nat, *tspeed;
+    /* the layouts: rows, each a layout and its variant */
+    XkbLayout *all;
+    int n_all;
+    const char **all_names;
+    char lay[ROWS][32], var[ROWS][48];
+    int n_rows;
+    XkbVariant vars[ROWS][XKB_MAX_VARIANTS];
+    int n_vars[ROWS];
+    const char *var_names[ROWS][XKB_MAX_VARIANTS];
+    SxWidget *l_dd[ROWS], *v_dd[ROWS], *up[ROWS], *down[ROWS], *rm[ROWS], *add, *sw;
+    /* your own layouts */
+    char own[OWN][32];
+    int n_own;
+    char deleting[32];
+    SxWidget *o_name[OWN], *o_edit[OWN], *o_del[OWN], *o_new;
+} P;
+
+static void show_own(void)
+{
+    P.n_own = xkb_own(P.own, OWN);
+    for (int k = 0; k < OWN; k++) {
+        int on = k < P.n_own;
+        form_show_group(P.form, G_OWN + k, on);
+        if (!on)
+            continue;
+        sx_label_set(P.o_name[k], P.own[k]);
+        sx_button_set_text(P.o_del[k], !strcmp(P.deleting, P.own[k]) ? _("Really delete?") : _("Delete"));
+    }
+    form_show_group(P.form, G_NOOWN, P.n_own == 0);
+}
+
+static void on_own(SxWidget *w, void *data)
+{
+    (void) data;
+    if (w == P.o_new) {
+        xkb_new_open();
+        return;
+    }
+    for (int k = 0; k < P.n_own; k++) {
+        if (w == P.o_edit[k]) {
+            P.deleting[0] = 0;
+            xkb_edit_open(P.own[k]);
+        } else if (w == P.o_del[k]) {
+            if (strcmp(P.deleting, P.own[k])) {
+                snprintf(P.deleting, sizeof P.deleting, "%s", P.own[k]);
+                sys_status(_("Press \"Really delete?\" to delete the file."));
+            } else {
+                char msg[200];
+                snprintf(msg, sizeof msg, xkb_remove(P.own[k]) ? _("%s deleted.") : _("Couldn't delete %s."), P.own[k]);
+                sys_status(msg);
+                P.deleting[0] = 0;
+                sys_go("desktop/input");        /* the lists without it */
+            }
+        }
+    }
+    show_own();
+}
+
+/* "us_at,us_at" and ",game" into rows, and back */
+static void split(void)
+{
+    char l[128], v[128];
+    snprintf(l, sizeof l, "%s", P.in.layout);
+    snprintf(v, sizeof v, "%s", P.in.variant);
+    P.n_rows = 0;
+    char *lp = l, *vp = v;
+    while (lp && P.n_rows < ROWS) {
+        char *lc = strchr(lp, ','), *vc = vp ? strchr(vp, ',') : NULL;
+        if (lc)
+            *lc = 0;
+        if (vc)
+            *vc = 0;
+        snprintf(P.lay[P.n_rows], sizeof P.lay[0], "%.31s", lp);
+        snprintf(P.var[P.n_rows], sizeof P.var[0], "%.47s", vp ? vp : "");
+        if (*P.lay[P.n_rows])
+            P.n_rows++;
+        lp = lc ? lc + 1 : NULL;
+        vp = vc ? vc + 1 : NULL;
+    }
+    if (!P.n_rows) {
+        snprintf(P.lay[0], sizeof P.lay[0], "us");
+        P.var[0][0] = 0;
+        P.n_rows = 1;
+    }
+}
+
+static void join(void)
+{
+    size_t a = 0, b = 0;
+    P.in.layout[0] = P.in.variant[0] = 0;
+    int any_var = 0;
+    for (int i = 0; i < P.n_rows; i++) {
+        a += (size_t) snprintf(P.in.layout + a, sizeof P.in.layout - a, "%s%s", i ? "," : "", P.lay[i]);
+        b += (size_t) snprintf(P.in.variant + b, sizeof P.in.variant - b, "%s%s", i ? "," : "", P.var[i]);
+        any_var |= P.var[i][0] != 0;
+    }
+    if (!any_var)
+        P.in.variant[0] = 0;
+}
+
+/* the entry for a layout and its variant: yours have one per variant, X's one per layout */
+static int layout_index(const char *name, const char *variant)
+{
+    int first = -1;
+    for (int i = 0; i < P.n_all; i++)
+        if (!strcmp(P.all[i].name, name)) {
+            if (!strcmp(P.all[i].variant, variant))
+                return i;
+            if (first < 0 && !P.all[i].variant[0])
+                first = i;
+        }
+    return first;
+}
+
+/* the rows show P.lay / P.var */
+static void show_rows(void)
+{
+    for (int k = 0; k < ROWS; k++) {
+        int on = k < P.n_rows;
+        form_show_group(P.form, G_ROW + k, on);
+        if (!on)
+            continue;
+        int li = layout_index(P.lay[k], P.var[k]);
+        sx_dropdown_set(P.l_dd[k], li < 0 ? 0 : li);
+        P.n_vars[k] = xkb_variants(P.lay[k], P.vars[k], XKB_MAX_VARIANTS);
+        int vi = 0;
+        for (int i = 0; i < P.n_vars[k]; i++) {
+            P.var_names[k][i] = P.vars[k][i].desc;
+            if (!strcmp(P.vars[k][i].name, P.var[k]))
+                vi = i;
+        }
+        sx_dropdown_set_items(P.v_dd[k], P.var_names[k], P.n_vars[k], vi);
+        sx_widget_disable(P.up[k], k == 0);
+        sx_widget_disable(P.down[k], k == P.n_rows - 1);
+        sx_widget_disable(P.rm[k], P.n_rows == 1);
+    }
+    sx_widget_disable(P.add, P.n_rows >= ROWS);
+    form_show_group(P.form, G_SWITCH, P.n_rows > 1);
+    int si = 0;
+    for (int i = 0; i < XKB_N_SWITCH; i++)
+        if (!strcmp(XKB_SWITCH[i], P.in.switch_key))
+            si = i;
+    sx_dropdown_set(P.sw, si);
+}
+
+static Display *dpy(void)
+{
+    return form_window(P.form)->app->dpy;
+}
+
+/* the controls show P.in */
+static void show(void)
+{
+    split();
+    show_rows();
+    show_own();
+    sx_slider_set(P.delay, P.in.repeat_delay);
+    sx_slider_set(P.rate, P.in.repeat_rate);
+    sx_slider_set(P.mspeed, P.in.mouse_speed);
+    if (P.tp_on) {
+        sx_check_set(P.tp_on, P.in.touchpad);
+        sx_check_set(P.tp_tap, P.in.tap);
+        sx_check_set(P.tp_nat, P.in.natural);
+        sx_slider_set(P.tspeed, P.in.touchpad_speed);
+    }
+}
+
+/* every change at once: you feel it while you try */
+static void on_change(SxWidget *w, void *data)
+{
+    (void) data;
+    int layouts = 0;
+    for (int k = 0; k < ROWS; k++) {
+        char t[48];
+        if (w == P.l_dd[k] && sx_dropdown_get(w) < P.n_all) {
+            snprintf(P.lay[k], sizeof P.lay[0], "%s", P.all[sx_dropdown_get(w)].name);
+            /* yours carry their part ("game"); X's start with the main one */
+            snprintf(P.var[k], sizeof P.var[0], "%s", P.all[sx_dropdown_get(w)].variant);
+            layouts = 1;
+        } else if (w == P.v_dd[k] && sx_dropdown_get(w) < P.n_vars[k]) {
+            snprintf(P.var[k], sizeof P.var[0], "%s", P.vars[k][sx_dropdown_get(w)].name);
+            layouts = 1;
+        } else if ((w == P.up[k] && k > 0) || (w == P.down[k] && k < P.n_rows - 1)) {
+            int o = w == P.up[k] ? k - 1 : k + 1;       /* the two swap places */
+            memcpy(t, P.lay[o], sizeof P.lay[0]);
+            memcpy(P.lay[o], P.lay[k], sizeof P.lay[0]);
+            memcpy(P.lay[k], t, sizeof P.lay[0]);
+            memcpy(t, P.var[o], sizeof P.var[0]);
+            memcpy(P.var[o], P.var[k], sizeof P.var[0]);
+            memcpy(P.var[k], t, sizeof P.var[0]);
+            layouts = 1;
+        } else if (w == P.rm[k] && P.n_rows > 1) {
+            for (int i = k; i < P.n_rows - 1; i++) {
+                memcpy(P.lay[i], P.lay[i + 1], sizeof P.lay[0]);
+                memcpy(P.var[i], P.var[i + 1], sizeof P.var[0]);
+            }
+            P.n_rows--;
+            layouts = 1;
+        }
+    }
+    if (w == P.add && P.n_rows < ROWS) {
+        memcpy(P.lay[P.n_rows], P.lay[P.n_rows - 1], sizeof P.lay[0]);     /* like the last, to change */
+        P.var[P.n_rows][0] = 0;
+        P.n_rows++;
+        if (!*P.in.switch_key)
+            snprintf(P.in.switch_key, sizeof P.in.switch_key, "%s", XKB_SWITCH[1]);   /* Win + Space */
+        layouts = 1;
+    } else if (w == P.sw) {
+        snprintf(P.in.switch_key, sizeof P.in.switch_key, "%s", XKB_SWITCH[sx_dropdown_get(w)]);
+        layouts = 1;
+    }
+    if (layouts) {
+        join();
+        input_apply_layout(dpy(), &P.in);
+        show_rows();
+    } else if (w == P.delay || w == P.rate) {
+        P.in.repeat_delay = sx_slider_get(P.delay);
+        P.in.repeat_rate = sx_slider_get(P.rate);
+        input_apply_keyboard(dpy(), &P.in);
+    } else {
+        P.in.mouse_speed = sx_slider_get(P.mspeed);
+        if (P.tp_on) {
+            P.in.touchpad = sx_check_get(P.tp_on);
+            P.in.tap = sx_check_get(P.tp_tap);
+            P.in.natural = sx_check_get(P.tp_nat);
+            P.in.touchpad_speed = sx_slider_get(P.tspeed);
+        }
+        int was_off = w == P.tp_on && P.in.touchpad;
+        input_apply_pointers(&P.in);
+        if (was_off) {              /* just switched on: now X shows its tap, scrolling and speed */
+            Input now;
+            input_read(dpy(), &now);
+            P.in.tap = now.tap, P.in.natural = now.natural, P.in.touchpad_speed = now.touchpad_speed;
+            show();
+        }
+    }
+    form_changed(P.form);
+}
+
+static void on_tab(SxWidget *w, void *data)
+{
+    (void) data;
+    TAB = sx_tabs_get(w) + 1;
+    form_show_tab(P.form, TAB);
+}
+
+static void build(SysForm *f)
+{
+    SxWindow *win = form_window(f);
+    memset(&P, 0, sizeof P);
+    P.form = f;
+    input_read(win->app->dpy, &P.in);
+    static const char *const TABS[] = { N_("Keyboard"), N_("Mouse"), N_("Touchpad") };
+    TAB = sys_page_tab_index(TABS, 3, TAB - 1) + 1;          /* a link to one of them (the docs) */
+    P.tabs = sx_tabs_new(win, TABS, 3, TAB - 1);
+    sx_widget_on_change(P.tabs, on_tab, NULL);
+    form_header(f, P.tabs);         /* the tabs stay put; what's under them scrolls */
+
+    form_tab(f, TAB_KEYBOARD);
+    form_heading(f, N_("Layouts"));
+    P.all = calloc(XKB_MAX_LAYOUTS, sizeof *P.all);
+    P.n_all = xkb_layouts(P.all, XKB_MAX_LAYOUTS);
+    P.all_names = calloc((size_t) P.n_all + 1, sizeof *P.all_names);
+    for (int i = 0; i < P.n_all; i++)
+        P.all_names[i] = P.all[i].desc;
+    static const char *const NTH[ROWS] = { "First", "Second", "Third", "Fourth" };
+    for (int k = 0; k < ROWS; k++) {
+        form_group(f, G_ROW + k);
+        P.l_dd[k] = sx_dropdown_new(win, P.all_names, P.n_all, 0);
+        P.v_dd[k] = sx_dropdown_new(win, NULL, 0, 0);
+        P.up[k] = sx_button_new(win, _("↑"), SX_BUTTON_NORMAL);
+        P.down[k] = sx_button_new(win, _("↓"), SX_BUTTON_NORMAL);
+        P.rm[k] = sx_button_new(win, _("Remove"), SX_BUTTON_NORMAL);
+        SxWidget *row[] = { P.l_dd[k], P.v_dd[k], P.up[k], P.down[k], P.rm[k] };
+        form_line(f, NTH[k], row, 5);
+        for (int i = 0; i < 5; i++)
+            sx_widget_on_change(row[i], on_change, NULL);
+    }
+    form_group(f, 0);
+    P.add = sx_button_new(win, _("Add a layout"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(P.add, on_change, NULL);
+    form_row(f, NULL, P.add);
+    form_group(f, G_SWITCH);
+    P.sw = sx_dropdown_new(win, XKB_SWITCH_NAMES, XKB_N_SWITCH, 0);
+    sx_widget_on_change(P.sw, on_change, NULL);
+    form_row(f, N_("Switch with"), P.sw);
+    form_group(f, 0);
+    form_heading(f, N_("Your own layouts"));
+    for (int k = 0; k < OWN; k++) {
+        form_group(f, G_OWN + k);
+        P.o_name[k] = sx_label_new(win, "", SX_LABEL_NORMAL);
+        P.o_edit[k] = sx_button_new(win, _("Edit"), SX_BUTTON_NORMAL);
+        P.o_del[k] = sx_button_new(win, _("Really delete?"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(P.o_edit[k], on_own, NULL);
+        sx_widget_on_change(P.o_del[k], on_own, NULL);
+        SxWidget *b[] = { P.o_edit[k], P.o_del[k] };
+        form_item(f, P.o_name[k], b, 2);
+    }
+    form_group(f, G_NOOWN);
+    form_text(f, N_("None yet. Your own start as another layout, and you change the keys you want."));
+    form_group(f, 0);
+    P.o_new = sx_button_new(win, _("New layout…"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(P.o_new, on_own, NULL);
+    form_row(f, NULL, P.o_new);
+    form_column(f, 1);                  /* the right column, as in Appearance */
+    form_heading(f, N_("Typing"));
+    P.delay = sx_slider_new(win, 150, 1000, 660, "ms");
+    form_row(f, N_("Repeat after"), P.delay);
+    P.rate = sx_slider_new(win, 5, 60, 25, "/s");
+    form_row(f, N_("Repeat speed"), P.rate);
+    form_row(f, NULL, sx_entry_new(win, "", _("try it here: hold a key, ä ö ü …")));
+    form_text(f, N_("Several layouts: the switch key goes to the next one, in every program (X does it). "
+                 "Your own layouts live in ~/.config/xkb/symbols and are listed first."));
+
+    form_column(f, 0);
+    form_tab(f, TAB_MOUSE);
+    P.mspeed = sx_slider_new(win, -100, 100, 0, "");
+    form_row(f, N_("Speed"), P.mspeed);
+    form_text(f, N_("-100 slow … 0 as it comes … 100 fast (libinput's acceleration)."));
+
+    form_tab(f, TAB_TOUCHPAD);
+    if (P.in.has_touchpad) {
+        P.tp_on = sx_check_new(win, _("On"), 1);
+        P.tp_tap = sx_check_new(win, _("Tap to click"), 1);
+        P.tp_nat = sx_check_new(win, _("Natural scrolling (the page follows your fingers)"), 0);
+        P.tspeed = sx_slider_new(win, -100, 100, 0, "");
+        form_row(f, NULL, P.tp_on);
+        form_row(f, NULL, P.tp_tap);
+        form_row(f, NULL, P.tp_nat);
+        form_row(f, N_("Speed"), P.tspeed);
+    } else {
+        form_text(f, N_("No touchpad here."));
+    }
+    form_tab(f, 0);
+
+    SxWidget *live[] = { P.delay, P.rate, P.mspeed, P.tp_on, P.tp_tap, P.tp_nat, P.tspeed };
+    for (size_t i = 0; i < sizeof live / sizeof live[0]; i++)
+        if (live[i])
+            sx_widget_on_change(live[i], on_change, NULL);
+}
+
+/* opening the page: what X has, with what was kept over it; Revert: that again, and set it */
+static void load(SysForm *f)
+{
+    int reverting = form_dirty(f);
+    input_read(dpy(), &P.in);
+    input_load(&P.in);
+    if (reverting)
+        input_apply(dpy(), &P.in);
+    show();
+    form_show_tab(f, TAB);
+}
+
+static int apply(SysForm *f, char *msg, int len)
+{
+    (void) f;
+    int ok = input_save(&P.in);
+    snprintf(msg, (size_t) len, "%s", ok ? _("Kept in ~/.config/slynx/input, and set again at every login.")
+                                          : _("Couldn't write ~/.config/slynx/input."));
+    return ok;
+}
+
+const SysPage page_input = {
+    .area = N_("System"), .name = N_("Input"), .id = "system/input",
+    .words = "keyboard layout xkb repeat mouse speed touchpad trackpad tap natural scrolling input",
+    .about = "Keyboard, mouse and touchpad. Changes take effect at once; Apply keeps them.",
+
+    .build = build, .load = load, .apply = apply,
+    .own_tabs = 1,
+};

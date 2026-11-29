@@ -1,0 +1,25 @@
+#!/bin/sh
+# Try slynx-wm in a window of its own (Xephyr), next to your normal desktop.
+# Closing the Xephyr window ends everything that ran inside it.
+#   tools/try-wm            1600x1000
+#   tools/try-wm 1280x800
+cd "$(dirname "$0")/.." || exit 1
+SIZE=${1:-1600x1000}
+D=:2
+while [ -e /tmp/.X11-unix/X${D#:} ]; do D=":$(( ${D#:} + 1 ))"; done   # a free display number
+
+Xephyr $D -screen "$SIZE" -title "slynx on $D" -no-host-grab 2>/dev/null &
+XEPHYR=$!
+# wait until it takes connections (a few tenths of a second)
+i=0
+until [ -e /tmp/.X11-unix/X${D#:} ] && DISPLAY=$D xprop -root >/dev/null 2>&1; do
+    i=$((i + 1)); [ $i -gt 50 ] && { echo "Xephyr didn't start"; kill $XEPHYR 2>/dev/null; exit 1; }
+    sleep 0.1
+done
+
+DISPLAY=$D ./build/slynx-wm &
+sleep 0.3
+DISPLAY=$D ./build/slynxsys &
+DISPLAY=$D xterm &
+echo "slynx-wm is running on $D. Close the Xephyr window to stop it."
+wait $XEPHYR

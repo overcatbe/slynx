@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=slynxedit
+GenericName=Code editor
+Comment=Edit code and text: a folder on the left, colours by language
+Exec=slynxedit %F
+Icon=slynxedit
+Categories=Development;TextEditor;Utility;
+MimeType=text/plain;text/x-csrc;text/x-chdr;text/x-c++src;text/x-shellscript;application/x-shellscript;text/x-python;text/x-python3;application/x-php;text/javascript;application/javascript;text/css;text/html;text/markdown;text/x-markdown;application/json;application/xml;text/xml;text/x-log;text/x-makefile;text/x-diff;text/x-patch;application/x-yaml;application/toml;application/x-zerosize;
+Terminal=false

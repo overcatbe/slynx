@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=slynxsys
+GenericName=System settings
+Comment=One window for the whole machine: desktop, AI, services, security, server
+Exec=slynxsys
+Icon=slynxsys
+Categories=Settings;System;
+Terminal=false

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=slynxsvg
+Comment=Pull the points of a simple SVG by hand: icons, logos
+Exec=slynxsvg %f
+Icon=slynxsvg
+Terminal=false
+Categories=Graphics;VectorGraphics;
+MimeType=image/svg+xml;

@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The slynx traffic guard (slynx-guardd: who connects where; slynxtraffic shows it), on systems with
+# systemd. Installed and enabled by the slynx install (tools/guard-boot) the first time; slynxtraffic's
+# Start and Stop enable and disable it (Stop: off at boot too). On Slackware: rc.slynx-guard instead.
+[Unit]
+Description=slynx traffic guard: who connects where
+After=network-pre.target
+
+[Service]
+Type=simple
+# in the foreground: systemd keeps it (it ends on SIGTERM, its rules with it)
+ExecStart=@LIBEXECDIR@/slynx-guardd -f
+
+[Install]
+WantedBy=multi-user.target

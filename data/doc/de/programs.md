@@ -1,0 +1,191 @@
+# Programme
+
+Die Programme, die mit slynx kommen. Keins davon hat ein Einstellungsmenü: Ihre Einstellungen sind in
+slynxsys.
+
+## slynxsys: ein Ort für jede Einstellung
+
+Der ganze Rechner in einem Fenster: wie slynx aussieht, seine Programme, das System (Tastatur, Ton,
+Netzwerk, Energie, Hardware, Sensoren, was startet), die KI darauf, wie sicher er ist und was er anbietet.
+Keins der slynx-Programme hat ein eigenes Einstellungsmenü: Du stellst die Dinge hier ein, einmal.
+
+Die Suche oben links findet jede Seite nach dem, was darauf steht. Eine Seite mit etwas zum Speichern hat
+unten Übernehmen und Zurücksetzen.
+
+`slynxsys --page system/sound` öffnet direkt eine Seite; `slynxsys --list` zeigt die Namen aller Seiten.
+
+## slynxnav: das Menü
+
+Ein Rechtsklick auf den leeren Desktop öffnet es, an der Maus: slynxsys ganz oben, deine Programme in
+deinen Kategorien, ein Terminal hier, Ordner / Datei / Starter anlegen, Bildschirm sperren, Abmelden, Neu starten und
+Herunterfahren (die letzten drei fragen erst).
+
+Was es zeigt und in welcher Reihenfolge, stellst du in [slynxsys → Programme → slynxnav](page:desktop/slynxnav) ein: Hak Programme an oder zieh
+sie in dein Menü, sortiere es durch Ziehen, Rechtsklick dort für Kategorien. Alle zeigen im Menü
+zeigt kurz jedes Programm.
+
+## slynxcontrol: alles auf der Super-Taste
+
+Tipp Super an (die Windows-Taste) oder im Touch-Modus den runden Griff, und es nimmt den ganzen Bildschirm ein, über
+einem abgedunkelten Desktop: der Name deines Computers, darunter deine angehefteten Programme (groß genug für Finger),
+**Alle Programme** (jedes Programm, A bis Z, Seite für Seite) und **Einstellungen**; darunter jedes offene Fenster
+als Livebild, egal auf welcher Arbeitsfläche (ein kleines W2 sagt, wo, wenn du mehr als
+eine hast; minimierte Fenster warten auch hier). Rechts Datum und Uhrzeit, Akku, Lautstärke, Netzwerk,
+das Tray und die letzten drei Meldungen. Noch einmal Super, Esc, ein Tippen auf freie Fläche oder eine Auswahl
+schließt es.
+
+Welche Programme daran angeheftet sind: [slynxsys → Programme → slynxcontrol](page:desktop/slynxcontrol).
+
+## slynxbar: eine Leiste, wenn du eine willst
+
+slynx braucht keine Leiste, aber wenn du eine möchtest: [slynxsys → Programme → slynxbar](page:desktop/programs/slynxbar) schaltet sie ein.
+Unten, von links nach rechts: das Menü, deine angehefteten Programme und die offenen Fenster dieser Arbeitsfläche
+(ein Klick holt eins nach vorn, ein Klick auf das vorderste minimiert es, × schließt es). Rechts:
+das Tray, die Nummern der Arbeitsflächen (wenn es mehr als eine gibt: ein Klick oder das Mausrad
+wechselt), das Netzwerk, der Ton, die Zwischenablage und Datum und Uhrzeit.
+
+- Netzwerk: Kabel oder WLAN mit seiner Stärke, ein kleines Schloss, solange ein VPN läuft. Ein Klick öffnet
+  [Netzwerk](page:system/network), ein Rechtsklick listet deine VPNs zum Ein- oder Ausschalten.
+- Ton: Ein Klick öffnet ein kleines Fenster mit einem Lautstärkeregler, Stumm und dem Weg zu [Ton](page:system/sound);
+  das Mausrad macht lauter oder leiser, ein Mittelklick schaltet stumm.
+- Zwischenablage: wird gezeigt, solange slynxclip läuft; ein Klick zeigt, was du vorher kopiert hast (wenn der Verlauf an ist).
+
+Sie kann sich verstecken, bis die Maus den unteren Rand berührt. Was sie zeigt, und die Uhr (Uhrzeit, Datum und
+Uhrzeit, mit Sekunden): ihre eigene Seite. Sie fragt nichts ständig neu ab: Netzwerk, Ton und
+Zwischenablage sagen ihr Bescheid, wenn sie sich ändern.
+
+## slynx-wm: die Fenster
+
+Zeichnet die Rahmen und Titelleisten der Fenster und bringt sie ohne Tearing auf den Bildschirm. Zieh an einer
+Titelleiste, um ein Fenster zu verschieben. Ein Rechtsklick auf den Desktop öffnet das Menü, ein Antippen von Super öffnet
+slynxcontrol.
+
+Arbeitsflächen: eine zu Beginn, bis zu vier ([slynxsys → Aussehen → Bildschirm](page:desktop/appearance/Screen)). Strg+Alt+← und → oder
+Strg+Alt+1 … 4 wechseln zwischen ihnen; mit Umschalt kommt das Fenster, in dem du bist, mit.
+
+## slynxterm: das Terminal
+
+Ein Fenster, eine Shell, keine Tabs. Farben, Schrift und was der Rechtsklick tut, stellst du ein in
+[slynxsys → Programme → slynxterm](page:desktop/terminal). Es versteht alles, was ein modernes Terminalprogramm braucht
+(vim, mc, htop und Ähnliche, Farben, die Maus), behält 5000 Zeilen zum Zurückblättern und kopiert und
+fügt ein wie andere X-Programme: mit der Maus auswählen, mit der mittleren Taste einfügen, oder
+Strg+Umschalt+C und Strg+Umschalt+V.
+
+`slynxterm -d folder` startet in diesem Ordner, `slynxterm -e command` führt darin einen Befehl aus.
+
+## millerSX: der Dateimanager
+
+Deine Dateien in Miller-Spalten: Jeder Ordner von `/` bis dorthin, wo du bist, steht in einer eigenen Spalte,
+und was du wählst, wird rechts gezeigt: ein Bild, an den Bereich angepasst, Seite 1 eines PDFs, ein Einzelbild
+eines Videos, das Cover einer Musikdatei, der Anfang einer Textdatei, was in einem Archiv ist, und die Details
+(Größe, Datum, Rechte, Besitzer). Ein Ordner zeigt seine Bilder als Galerie.
+
+Oben entlang: Hoch, Persönlicher Ordner, `/` (Computer: deine Platten, USB-Sticks und Freigaben, mit Einhängen und sicherem
+Entfernen), Lesezeichen, der Ort (tipp einen Pfad, Eingabe geht hin), Suchen und das Menü (neues Fenster,
+Einstellungen, Suchen, als root öffnen, versteckte Dateien).
+
+- Die Lesezeichen sind dieselben, die millerX, Thunar und die Dateidialoge zeigen. Das Menü setzt ein Lesezeichen
+  für den Ordner, in dem du bist (Strg+D), oder entfernt es, und öffnet den Papierkorb.
+- Der Papierkorb öffnet sich in einem eigenen Fenster (schließ es, und du bist, wo du warst), mit allem im
+  Papierkorb von jeder Platte, nach Name, Löschdatum, ursprünglichem Ort oder Größe: Zurücklegen (Eingabe) bringt es zurück,
+  wo es war, Endgültig löschen (Entf) und Papierkorb leeren fragen erst.
+- Zieh am rechten Rand einer Spalte, um sie breiter oder schmaler zu machen; ein Doppelklick auf den Rand stellt sie zurück.
+
+- Pfeiltasten bewegen durch die Spalten, Eingabe öffnet (eine Datei mit ihrem Programm), Tippen springt zu einem Namen.
+- Nichts läuft, ohne zu fragen: Ein Programm sagt, dass es eins ist (egal wie es heißt), ein Starter zeigt den
+  Befehl, den er ausführen würde, ein Skript fragt, ob es laufen soll oder ob du es lesen willst.
+- Kopieren und Einfügen klappt auch mit anderen Dateimanagern (Thunar, millerX, Dateidialoge). Ein gewählter
+  Ordner bekommt, was du einfügst. Ziehen und Ablegen auch: Strg kopiert, Umschalt verschiebt, beide verknüpfen, Alt oder
+  Ziehen mit der rechten Taste fragt.
+- Entf legt Dinge in den Papierkorb (denselben Papierkorb, den andere Dateimanager nutzen), Umschalt+Entf löscht
+  endgültig, nachdem es gefragt hat. Wenn schon etwas da ist, wählst du: Überspringen, Beide behalten, Ersetzen oder
+  Zusammenführen. Kopieren und Verschieben laufen im Hintergrund.
+- Das Rechtsklick-Menü: Öffnen mit (deine Programme dafür, Anderes Programm…, Dateityp prüfen),
+  Als Standard festlegen, Archive (Hier entpacken, Entpacken nach…, Packen …), Zwei vergleichen, Prüfsummen, Pfad kopieren,
+  Terminal hier öffnen, Eigenschaften (Alt+Eingabe, auch die Rechte) und Als root öffnen.
+- Die Spalten folgen Änderungen auf der Platte von selbst.
+- Suchen (Strg+F) findet Namen, die enthalten, was du tippst, in dem Ordner, in dem du bist, und in jedem Ordner
+  darunter. Wähl einen Fund, um ihn rechts zu sehen, Eingabe öffnet ihn in den Spalten, Escape geht zurück.
+- Mehr Spalten als hineinpassen: Die älteren rutschen nach links weg. Die Leiste unter den Spalten,
+  Umschalt+Mausrad oder Kippen des Mausrads blättern sie sanft; eine Auswahl zeigt wieder die neueste.
+- Als root (Als root öffnen) werden für die Vorschau keine Bilder, Videos, PDFs oder Archive gelesen: nur
+  ihre Details.
+
+Seine Einstellungen: [slynxsys → Programme → millerSX](page:desktop/programs/millersx) (auch Strg+,).
+`millersx folder` öffnet dort.
+
+## slynxedit: der Editor
+
+Für Code und Text. Links: der Ordner, in dem du arbeitest, den du im Feld darüber wählst
+(er wird gemerkt). Dateien öffnen sich als Tabs; ein • auf einem Tab heißt, sie ist nicht gespeichert. Speichern, Neu laden und Schließen
+sind rechts von den Tabs.
+
+- Farben je nach Sprache: C, Shell, Python, PHP, JavaScript, CSS, HTML, Lua, Markdown, JSON und
+  Konfigurationsdateien. Die Farben kommen aus deinem Thema.
+- Eine Datei, die ein anderes Programm auf der Platte ändert (eine KI, ein Skript, git), wird von selbst neu geladen. Wenn du
+  sie auch geändert und nicht gespeichert hast, überschreibt slynxedit deine Arbeit nicht: Es sagt es dir, und
+  Neu laden nimmt die Fassung von der Platte.
+- Es schließt nie eine ungespeicherte Datei, ohne zu fragen.
+
+`slynxedit folder` öffnet diesen Ordner, `slynxedit file …` öffnet Dateien.
+
+## slynxview: Bilder
+
+Öffnet ein Bild, an das Fenster angepasst, nie größer, als es ist: JPEG, PNG, WebP, SVG, und mit
+ffmpeg auch AVIF, HEIC, TIFF und GIF.
+
+- ← und → (Space, Backspace) gehen zum nächsten und zum vorigen im selben Ordner.
+- Das Mausrad oder + und − zoomen um die Maus herum, 1 zeigt es so groß, wie es ist, 0 passt es wieder an; zieh,
+  um ein großes herumzuschieben.
+- F Vollbild, R und L drehen es, ein Rechtsklick hat Öffnen mit, In millerSX zeigen und den Rest.
+
+`slynxview picture` oder `slynxview folder` öffnet dort.
+
+## slynxshot: Bilder vom Bildschirm
+
+Die Ausschnitt-Taste (Super+Umschalt+S, auf vielen Laptops Fn+F6) und die Print-Taste machen sofort ein Bild: einen
+Bereich, ein Fenster oder den ganzen Bildschirm, wie eingestellt in [slynxsys → Programme → slynxshot](page:desktop/programs/slynxshot). Für einen Bereich
+steht der Bildschirm still: Zieh einen Rahmen, klick ein Fenster für nur dieses, Eingabe für alles, Esc für
+nichts.
+
+Dann ein kleines Fenster: Speichern (in deinen Bilder-Ordner), Kopieren, oder Öffnen mit einem anderen Programm. In
+slynxsys lässt es sich weglassen: Dann wird sofort gespeichert und kopiert.
+
+## slynxtraffic: wer wohin spricht
+
+Jede ausgehende Verbindung, nach Programm: welches Programm sich verbunden hat, mit welchem Namen und welcher Adresse.
+
+- **Live**: die neuesten Verbindungen zuerst.
+- **Nach Programm**: jedes Programm, wie oft, zu wie vielen Orten; wähl eins, um zu sehen, wohin.
+- **Nie**: Orte, die niemand auf diesem Rechner erreichen darf. **Nie** bei einer Verbindung fügt sie hinzu; ein Name
+  wie `*.example.com` deckt alles darunter ab. **Wieder erlauben** nimmt ihn wieder heraus.
+
+Es braucht den laufenden Wächter von slynx (Starten, mit dem Administratorpasswort). Der Wächter schreibt nur
+mit und lässt alles durch, außer deiner Nie-Liste.
+
+## slynxclip: was du kopiert hast, bleibt
+
+Arbeitet im Hintergrund, ohne Fenster. Kopier etwas und schließ das Programm, aus dem du kopiert
+hast: Auf anderen Desktops ist es weg, hier behält slynxclip es, Texte, Bilder und Dateien gleichermaßen.
+Passwörter bleiben nie: Was ein Passwortmanager als Passwort markiert, geht mit seinem Programm.
+
+Wenn du willst, merkt es sich die zuletzt kopierten Texte, nur im Speicher, nie auf der Platte: Schalte das ein in
+[slynxsys → Programme → slynxclip](page:desktop/programs/slynxclip). slynxcontrol zeigt sie dann,
+ein Klick kopiert einen wieder.
+
+## slynx-keyring: die Geheimnisse deiner Programme
+
+Arbeitet im Hintergrund, ohne Fenster: Dort bewahren Chromium, Signal und andere Programme ihre
+Passwörter und Schlüssel auf (der Secret Service). Es startet beim Anmelden und wird mit deinem
+Login-Passwort geöffnet, also fragt es nie. Nur wenn es beim Anmelden das Passwort nicht bekommen hat, fragt ein kleines Fenster
+danach, einmal.
+
+Was es aufbewahrt, und dein Passwortspeicher: [slynxsys → Sicherheit → Passwörter & Schlüsselbund](page:security/keyring).
+
+## slynxlock: der gesperrte Bildschirm
+
+Bildschirm sperren im Menü. Dein Passwort öffnet ihn wieder.
+
+## slynxnote: Benachrichtigungen
+
+Zeigt, was Programme melden, oben rechts. Du startest es nicht: Das macht die Sitzung.

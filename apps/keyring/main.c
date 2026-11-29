@@ -1,0 +1,412 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 overcatbe */
+/* slynx-keyring: where programs keep their secrets (the freedesktop Secret Service).
+ *
+ * slynx-session starts it. At login the PAM module (pam/pam_slynx_keyring.c) put the login
+ * password into the user's kernel keyring for a few minutes, under "slynx-keyring:login:<folder>" (kr_kernel_name); we take
+ * it from there, open the store with it (or make the store, the first time) and remove it at once.
+ * Once open, the master key itself waits in the kernel keyring ("slynx-keyring:master") for as long
+ * as the login lasts: slynx can be left and started again from the same console without being
+ * asked again. The PAM module removes it when the login ends; it is never written to disk.
+ * Then we answer as org.freedesktop.secrets on the session bus (service.c).
+ *
+ * If the password wasn't there (another way of logging in) or doesn't fit (the password was
+ * changed somewhere the PAM module didn't see), a slynx window asks for it at once, when the
+ * session starts, before any program wants a secret; dismissed, it asks again when one does.
+ * After that it stays open until logout.
+ *
+ *   slynx-keyring              the service
+ *   slynx-keyring --replace    the service, taking the name from another keyring (gnome-keyring)
+ *   slynx-keyring --import     copy everything from the keyring that runs now into ours (import.c)
+ *   slynx-keyring --list       what is kept, for which program: names only, never a secret
+ *   slynx-keyring --enable     use it from now on (and never gnome-keyring), --disable: back
+ *
+ * --enable writes ~/.config/slynx/keyring ("use = yes", which slynx-session reads) and the
+ * user's own D-Bus service files in ~/.local/share/dbus-1/services, which win over the system's:
+ * org.freedesktop.secrets starts slynx-keyring when a program calls and nobody answers (outside
+ * slynx too), org.gnome.keyring and the Secret portal's gnome-keyring backend start nothing. So
+ * gnome-keyring is never started by a call. --disable removes them and writes "use = no".
+ * --import and --list ask in the terminal for the password if the login's has gone already.
+ *
+ * slynx-session starts it only when ~/.config/slynx/keyring says "use = yes" (after the move from
+ * gnome-keyring); "use = no" (or no file) leaves the Secret Service to whoever had it.
+ */
+#include "slynx.h"
+#include "service.h"
+#include "store.h"
+#include <keyutils.h>
+#include <stdio.h>
+#include <sys/stat.h>
+#include <termios.h>
+#include <unistd.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define NAME "org.freedesktop.secrets"
+#define KERNEL_KEY kr_kernel_name("login")
+#define KERNEL_MASTER kr_kernel_name("master")
+
+int kr_import(const char *password);    /* import.c */
+
+static SxApp *A;
+static DBusConnection *BUS;
+
+/* the login password the PAM module left in the kernel keyring: taken, and gone from there */
+static char *password_from_login(void)
+{
+    key_serial_t k = keyctl_search(KEY_SPEC_USER_KEYRING, "user", KERNEL_KEY, 0);
+    if (k < 0)
+        return NULL;
+    void *buf = NULL;
+    long n = keyctl_read_alloc(k, &buf);
+    keyctl_unlink(k, KEY_SPEC_USER_KEYRING);
+    keyctl_revoke(k);
+    if (n <= 0) {
+        free(buf);
+        return NULL;
+    }
+    return buf;                         /* keyctl_read_alloc ends it with a 0 */
+}
+
+/* the master key, kept for the login (the PAM module removes it at the end) */
+static void keep_master(void)
+{
+    unsigned char m[32];
+    if (!kr_master_copy(m))
+        return;
+    add_key("user", KERNEL_MASTER, m, sizeof m, KEY_SPEC_USER_KEYRING);
+    kr_wipe(m, sizeof m);
+}
+
+/* this login opened the keyring before (slynx started again from the same console) */
+static int master_from_login(void)
+{
+    key_serial_t k = keyctl_search(KEY_SPEC_USER_KEYRING, "user", KERNEL_MASTER, 0);
+    if (k < 0)
+        return 0;
+    void *buf = NULL;
+    long n = keyctl_read_alloc(k, &buf);
+    int ok = n == 32 && kr_unlock_master(buf);
+    if (buf) {
+        kr_wipe(buf, (size_t) (n > 0 ? n : 0));
+        free(buf);
+    }
+    if (!ok)                            /* not this store's (another one, or old): gone */
+        keyctl_unlink(k, KEY_SPEC_USER_KEYRING);
+    return ok;
+}
+
+static void forget(char *pw)
+{
+    if (pw) {
+        kr_wipe(pw, strlen(pw));
+        free(pw);
+    }
+}
+
+/* ---- switching it on and off ---- */
+static const char *const SERVICES[][2] = {
+    { "org.freedesktop.secrets", NULL },   /* this program itself, --replace */
+    { "org.gnome.keyring", "/bin/false" },
+    { "org.freedesktop.impl.portal.Secret", "/bin/false" },
+};
+
+static void user_path(char *out, size_t n, const char *xdg, const char *fallback, const char *rest)
+{
+    const char *x = getenv(xdg), *home = getenv("HOME");
+    if (x && *x)
+        snprintf(out, n, "%s/%s", x, rest);
+    else
+        snprintf(out, n, "%s/%s/%s", home ? home : "", fallback, rest);
+}
+
+static int enable(int on)
+{
+    char p[1024], self[1024] = "/usr/local/bin/slynx-keyring";
+    ssize_t l = readlink("/proc/self/exe", self, sizeof self - 1);
+    if (l > 0)
+        self[l] = 0;
+    user_path(p, sizeof p, "XDG_CONFIG_HOME", ".config", "slynx/keyring");
+    sx_mkdirs_for(p, 0755);
+    FILE *f = fopen(p, "w");
+    if (!f)
+        return 0;
+    fprintf(f, "# slynx: who keeps the secrets (slynx-keyring --enable / --disable writes this)\nuse = %s\n",
+            on ? "yes" : "no");
+    fclose(f);
+    for (size_t i = 0; i < sizeof SERVICES / sizeof SERVICES[0]; i++) {
+        char rest[256];
+        snprintf(rest, sizeof rest, "dbus-1/services/%s.service", SERVICES[i][0]);
+        user_path(p, sizeof p, "XDG_DATA_HOME", ".local/share", rest);
+        if (!on) {
+            unlink(p);
+            continue;
+        }
+        sx_mkdirs_for(p, 0755);
+        f = fopen(p, "w");
+        if (!f)
+            return 0;
+        char exec[1100];
+        snprintf(exec, sizeof exec, "%s --replace", self);
+        fprintf(f, "# slynx-keyring --enable: wins over the system's file of the same name; --disable removes it\n"
+                   "[D-BUS Service]\nName=%s\nExec=%s\n",
+                SERVICES[i][0], i == 0 ? exec : SERVICES[i][1]);
+        fclose(f);
+    }
+    printf(on ? "slynx-keyring keeps the secrets from the next login on; gnome-keyring isn't started by calls any more.\n"
+              : "Back to whoever had the Secret Service before (gnome-keyring), from the next login on.\n");
+    return 1;
+}
+
+/* in the terminal, without showing it */
+static char *password_from_terminal(const char *prompt)
+{
+    FILE *tty = fopen("/dev/tty", "r+");
+    if (!tty)
+        return NULL;
+    struct termios old, quiet;
+    int fd = fileno(tty), have = tcgetattr(fd, &old) == 0;
+    if (have) {
+        quiet = old;
+        quiet.c_lflag &= ~(tcflag_t) ECHO;
+        tcsetattr(fd, TCSAFLUSH, &quiet);
+    }
+    fputs(prompt, tty);
+    fflush(tty);
+    char buf[512];
+    char *pw = NULL;
+    if (fgets(buf, sizeof buf, tty)) {
+        buf[strcspn(buf, "\r\n")] = 0;
+        pw = strdup(buf);
+    }
+    kr_wipe(buf, sizeof buf);
+    if (have)
+        tcsetattr(fd, TCSAFLUSH, &old);
+    fputs("\n", tty);
+    fclose(tty);
+    return pw;
+}
+
+/* --list: collections and items, names and programs, no secrets */
+static int list(void)
+{
+    char names[16][64];
+    int n = kr_collections(names, 16);
+    for (int i = 0; i < n; i++) {
+        KrCollection c;
+        if (!kr_load(names[i], &c)) {
+            printf("%s: can't be read\n", names[i]);
+            continue;
+        }
+        printf("%s (%s): %d items\n", c.name, c.label ? c.label : "", c.n_items);
+        for (int k = 0; k < c.n_items; k++) {
+            const KrItem *it = &c.items[k];
+            const char *app = kr_get_attr(it, "application"), *schema = kr_get_attr(it, "xdg:schema");
+            printf("  %-40s %s%s%s\n", it->label ? it->label : "", app ? app : "", app && schema ? "  " : "",
+                   schema ? schema : "");
+        }
+        kr_free(&c);
+    }
+    return 1;
+}
+
+/* ---- the window that asks, once ---- */
+static struct {
+    SxWindow *win;
+    SxWidget *text, *pass, *again, *status, *cancel, *go;
+    int creating;                       /* no store yet: choose a password (twice) */
+    int done;
+} W;
+
+static void ask_layout(SxWindow *w, void *data)
+{
+    (void) data;
+    int pad = sx_px(A, 18), ch = sx_control_height(A), gap = sx_px(A, 10), bw, bh, y = pad;
+    int th = sx_para_height(W.text, w->w - 2 * pad);
+    sx_widget_place(W.text, pad, y, w->w - 2 * pad, th);
+    y += th + gap;
+    sx_widget_place(W.pass, pad, y, w->w - 2 * pad, ch);
+    y += ch + gap;
+    if (W.creating) {
+        sx_widget_place(W.again, pad, y, w->w - 2 * pad, ch);
+        y += ch + gap;
+    }
+    sx_widget_place(W.status, pad, y, w->w - 2 * pad, ch);
+    sx_widget_size(W.go, &bw, &bh);
+    int by = w->h - pad - ch;
+    sx_widget_place(W.go, w->w - pad - bw, by, bw, ch);
+    int cw;
+    sx_widget_size(W.cancel, &cw, &bh);
+    sx_widget_place(W.cancel, w->w - pad - bw - gap - cw, by, cw, ch);
+}
+
+static void ask_gone(SxWindow *w, void *data)
+{
+    (void) w; (void) data;
+    if (!W.done)
+        kr_service_dismissed();
+    memset(&W, 0, sizeof W);
+}
+
+static void on_go(SxWidget *wd, void *data)
+{
+    (void) wd; (void) data;
+    const char *pw = sx_entry_get(W.pass);
+    if (!*pw)
+        return;
+    int ok;
+    if (W.creating) {
+        if (strcmp(pw, sx_entry_get(W.again))) {
+            sx_label_set(W.status, _("The two don't match."));
+            return;
+        }
+        ok = kr_create(pw);
+    } else {
+        ok = kr_unlock(pw);
+    }
+    sx_entry_set(W.pass, "");           /* it doesn't stay in the field */
+    if (W.again)
+        sx_entry_set(W.again, "");
+    if (!ok) {
+        sx_label_set(W.status, _("That wasn't it."));
+        sx_window_focus(W.win, W.pass);
+        return;
+    }
+    W.done = 1;
+    keep_master();                      /* asked once for this login: not again */
+    kr_service_unlocked();
+    sx_window_close(W.win);
+}
+
+static void on_cancel(SxWidget *wd, void *data)
+{
+    (void) wd; (void) data;
+    sx_window_close(W.win);             /* ask_gone tells the program: dismissed */
+}
+
+static void ask(void)
+{
+    if (W.win || !A)
+        return;
+    W.creating = !kr_exists();
+    W.win = sx_window_new(A, _("slynx-keyring"), 440, W.creating ? 250 : 200, 380, 180, NULL, NULL, NULL);
+    W.text = sx_para_new(W.win, W.creating
+                                    ? _("A program wants to keep a secret, and there is no keyring yet. Choose its "
+                                        "password: best the one you log in with, then it opens by itself at login.")
+                                    : _("A program wants a secret from your keyring. Its password (the one you log "
+                                        "in with), once: it stays open until you log out."),
+                         SX_LABEL_NORMAL);
+    W.pass = sx_entry_new(W.win, "", _("password"));
+    sx_entry_secret(W.pass, 1);
+    sx_widget_on_change(W.pass, on_go, NULL);
+    if (W.creating) {
+        W.again = sx_entry_new(W.win, "", _("the same again"));
+        sx_entry_secret(W.again, 1);
+        sx_widget_on_change(W.again, on_go, NULL);
+    }
+    W.status = sx_label_new(W.win, "", SX_LABEL_DIM);
+    W.cancel = sx_button_new(W.win, _("Not now"), SX_BUTTON_NORMAL);
+    W.go = sx_button_new(W.win, W.creating ? _("Make it") : _("Unlock"), SX_BUTTON_ACCENT);
+    sx_widget_on_change(W.cancel, on_cancel, NULL);
+    sx_widget_on_change(W.go, on_go, NULL);
+    W.win->on_destroy = ask_gone;
+    W.win->layout = ask_layout;         /* now that its widgets are there */
+    sx_window_relayout(W.win);
+    sx_window_focus(W.win, W.pass);
+}
+
+/* ---- the bus ---- */
+int main(int argc, char **argv)
+{
+    int replace = 0, import = 0, listing = 0;
+    if (argc == 2 && (!strcmp(argv[1], "--enable") || !strcmp(argv[1], "--disable")))
+        return enable(!strcmp(argv[1], "--enable")) ? 0 : 1;
+    for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--replace"))
+            replace = 1;
+        else if (!strcmp(argv[i], "--import"))
+            import = 1;
+        else if (!strcmp(argv[i], "--list"))
+            listing = 1;
+        else {
+            fprintf(stderr, "usage: slynx-keyring [--replace | --import | --list | --enable | --disable]\n");
+            return 2;
+        }
+    }
+
+    /* the login's password: open the store with it, or make the store with it; else the master
+     * key this login kept (slynx started again from the same console) */
+    char *pw = password_from_login();
+    if (pw) {
+        int ok = kr_exists() ? kr_unlock(pw) : kr_create(pw);
+        if (!ok)
+            fprintf(stderr, "slynx-keyring: the login password doesn't open the keyring; it asks when needed\n");
+    }
+    if (!kr_unlocked())
+        master_from_login();
+    if (kr_unlocked() && !import && !listing)
+        keep_master();
+    if (import || listing) {
+        if (!kr_unlocked()) {                   /* the login's password has gone: ask here */
+            forget(pw);
+            int first = !kr_exists();
+            pw = password_from_terminal(first ? "No slynx keyring yet. Its password (best: your login password): "
+                                              : "The slynx keyring's password (your login password): ");
+            if (first && pw) {
+                char *again = password_from_terminal("The same again: ");
+                int same = again && !strcmp(pw, again);
+                forget(again);
+                if (!same) {
+                    fprintf(stderr, "They don't match.\n");
+                    forget(pw);
+                    return 1;
+                }
+            }
+            if (!pw || !(first ? kr_create(pw) : kr_unlock(pw))) {
+                fprintf(stderr, "That didn't open it.\n");
+                forget(pw);
+                return 1;
+            }
+        }
+        forget(pw);
+        return (import ? kr_import(NULL) : list()) ? 0 : 1;
+    }
+    forget(pw);
+
+    A = sx_open();                      /* the window that may ask; without X, it just stays locked */
+    if (A)
+        A->stay = 1;
+    DBusError err;
+    dbus_error_init(&err);
+    BUS = dbus_bus_get(DBUS_BUS_SESSION, &err);
+    if (!BUS) {
+        fprintf(stderr, "slynx-keyring: no session bus: %s\n", err.message);
+        return 1;
+    }
+    unsigned flags = DBUS_NAME_FLAG_DO_NOT_QUEUE | (replace ? DBUS_NAME_FLAG_REPLACE_EXISTING : 0);
+    int r = dbus_bus_request_name(BUS, NAME, flags, &err);
+    if (r != DBUS_REQUEST_NAME_REPLY_PRIMARY_OWNER) {
+        fprintf(stderr, "slynx-keyring: another keyring has %s (gnome-keyring?); --replace takes it over\n", NAME);
+        return 1;
+    }
+    if (!kr_service_start(BUS, A ? ask : NULL)) {     /* no X: nothing can ask, so nothing waits */
+        fprintf(stderr, "slynx-keyring: couldn't register on the bus\n");
+        return 1;
+    }
+    if (A) {
+        int nm_agent_start(SxApp *app);
+        nm_agent_start(A);              /* NetworkManager's passwords (VPN, Wi-Fi): nmagent.c */
+        int pk_agent_start(SxApp *app);
+        pk_agent_start(A);              /* the administrator's password, for polkit: polagent.c */
+        sx_dbus_watch(A, BUS, NULL);
+        if (!kr_unlocked())
+            ask();                      /* the login didn't open it: ask now, at the session's start,
+                                         * before any program wants a secret */
+        sx_main(A);
+    } else {
+        while (dbus_connection_read_write_dispatch(BUS, -1))
+            ;
+    }
+    kr_lock();
+    return 0;
+}

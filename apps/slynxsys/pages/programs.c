@@ -1,0 +1,733 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 overcatbe */
+/* Desktop → Programs: the settings of slynx's own programs, one tab each (they all
+ * carry the slynx name, so they sit together). Each tab is a page of its own, shown whole:
+ *
+ *   slynxnav       menu.c         slynxcontrol   control.c      slynxterm   terminal.c
+ *   millerSX    here: ~/.config/slynx/miller (hidden, folders, columns, gallery, helpers)
+ *   slynxedit      here: ~/.config/slynx/edit (tab width, spaces)
+ *   slynxshot      here: ~/.config/slynx/shot (folder, the keys, what happens after)
+ *
+ * millerSX's and slynxedit's are their own settings (~/.config/slynx/miller, …/edit: what a
+ * program does, not the theme's look), bound to their controls (form_setting_*); Apply writes the
+ * file and the open program takes them over at once. A program's own
+ * "Settings…" opens slynxsys here, on its tab (slynxsys --page desktop/programs/millersx). */
+#include "../sys.h"
+#include "../../files/trust.h"
+#include <ctype.h>
+#include <dirent.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+/* ---- millerSX's extras, as millerX's settings have them ---- */
+static char THUMBS[1024];               /* ~/.cache/thumbnails */
+
+static void thumbs_dir(void)
+{
+    const char *c = getenv("XDG_CACHE_HOME"), *h = getenv("HOME");
+    if (c && *c)
+        snprintf(THUMBS, sizeof THUMBS, "%s/thumbnails", c);
+    else
+        snprintf(THUMBS, sizeof THUMBS, "%s/.cache/thumbnails", h ? h : "/tmp");
+}
+
+/* the shared thumbnail cache: how big, and its .png files (only those, only in its size folders) */
+static long long cache_walk(int remove)
+{
+    static const char *const DIRS[] = { "normal", "large", "x-large", "xx-large", "fail" };
+    long long sum = 0;
+    for (int i = 0; i < 5; i++) {
+        char d[1100];
+        snprintf(d, sizeof d, "%s/%s", THUMBS, DIRS[i]);
+        DIR *dir = opendir(d);
+        struct dirent *e;
+        while (dir && (e = readdir(dir))) {
+            if (e->d_name[0] == '.')
+                continue;
+            char p[1400];
+            snprintf(p, sizeof p, "%s/%s", d, e->d_name);
+            struct stat st;
+            if (lstat(p, &st) != 0)
+                continue;
+            if (S_ISDIR(st.st_mode) && i == 4) {    /* fail/<program>/ */
+                DIR *sub = opendir(p);
+                struct dirent *e2;
+                while (sub && (e2 = readdir(sub))) {
+                    size_t l = strlen(e2->d_name);
+                    char q[1700];
+                    snprintf(q, sizeof q, "%s/%s", p, e2->d_name);
+                    struct stat s2;
+                    if (l > 4 && !strcmp(e2->d_name + l - 4, ".png") && lstat(q, &s2) == 0 && S_ISREG(s2.st_mode)) {
+                        sum += s2.st_size;
+                        if (remove)
+                            unlink(q);
+                    }
+                }
+                if (sub)
+                    closedir(sub);
+                continue;
+            }
+            size_t l = strlen(e->d_name);
+            if (S_ISREG(st.st_mode) && l > 4 && !strcmp(e->d_name + l - 4, ".png")) {
+                sum += st.st_size;
+                if (remove)
+                    unlink(p);
+            }
+        }
+        if (dir)
+            closedir(dir);
+    }
+    return sum;
+}
+
+static SxWidget *CACHE_NOW;
+
+static void cache_show(void)
+{
+    char s[64];
+    long long b = cache_walk(0);
+    if (b >= 1000000)
+        snprintf(s, sizeof s, _("Now: %.0f MB"), b / 1e6);
+    else
+        snprintf(s, sizeof s, _("Now: %lld KB"), b / 1000);
+    sx_label_set(CACHE_NOW, s);
+}
+
+static void cache_answer(int button, void *data)
+{
+    (void) data;
+    if (button == 1) {
+        cache_walk(1);
+        cache_show();
+    }
+}
+
+static void on_cache_clear(SxWidget *w, void *d)
+{
+    (void) d;
+    const char *const B[] = { _("Cancel"), _("Clear") };
+    sx_ask(w->win->app, w->win, _("Clear the thumbnails"),
+           _("Delete every thumbnail in ~/.cache/thumbnails? They're made again when folders are shown "
+           "(millerX, Thunar and the file dialogs use them too)."), B, 2, cache_answer, NULL);
+}
+
+/* folders sorted their own way: millerSX's list (~/.config/slynx/miller-sorting.conf) */
+static char SORT_PATHS[64][1024];
+static int N_SORT;
+static SxWidget *SORT_LIST, *SORT_DEL;
+
+static void sort_file(char *out, size_t n)
+{
+    sx_config_path("slynx/miller-sorting.conf", out, n);
+}
+
+/* the trusted programs (millerSX's question → Trusted), each with ✕ to forget it */
+static SxWidget *TRUST_LIST;
+static char **TRUSTED;
+static int N_TRUSTED;
+
+static void trust_read(void)
+{
+    for (int i = 0; i < N_TRUSTED; i++)
+        free(TRUSTED[i]);
+    free(TRUSTED);
+    N_TRUSTED = trust_paths(&TRUSTED);
+    if (!N_TRUSTED) {
+        const char *none[] = { _("Nothing trusted yet: the question's Trusted button adds one") };
+        sx_list_set_items(TRUST_LIST, none, 1, -1);
+        return;
+    }
+    sx_list_set_items(TRUST_LIST, (const char *const *) TRUSTED, N_TRUSTED, -1);
+    static const char *const icon[] = { "edit-delete" }, *const tip[] = { N_("Forget: it asks again") };
+    for (int i = 0; i < N_TRUSTED; i++)
+        sx_list_row_actions(TRUST_LIST, i, icon, tip, 1);
+}
+
+static void on_trust_action(SxWidget *w, int row, int action, void *data)
+{
+    (void) w; (void) action; (void) data;
+    if (row < 0 || row >= N_TRUSTED)
+        return;
+    trust_remove(TRUSTED[row]);
+    trust_read();
+}
+
+/* the servers from ~/.ssh/config kept out of millerSX's Computer column, each with Show */
+static SxWidget *HIDDEN_LIST;
+static char HIDDEN[64][128];
+static int N_HIDDEN;
+
+static void hidden_read(void)
+{
+    char names[64][128], where[64][256];
+    static char rows[64][420];
+    const char *r[64];
+    int n = sx_ssh_servers(names, where, 64);
+    N_HIDDEN = 0;
+    for (int i = 0; i < n; i++)
+        if (sx_server_hidden(names[i], where[i])) {
+            snprintf(HIDDEN[N_HIDDEN], sizeof HIDDEN[0], "%.127s", names[i]);
+            snprintf(rows[N_HIDDEN], sizeof rows[0], "%.127s\t%.255s%s", names[i], where[i],
+                     sx_server_git_host(names[i], where[i]) ? _("   (git only)") : "");
+            r[N_HIDDEN] = rows[N_HIDDEN];
+            N_HIDDEN++;
+        }
+    if (!N_HIDDEN) {
+        const char *none[] = { _("None: every server in ~/.ssh/config is listed") };
+        sx_list_set_items(HIDDEN_LIST, none, 1, -1);
+        return;
+    }
+    sx_list_set_items(HIDDEN_LIST, r, N_HIDDEN, -1);
+    static const char *const icon[] = { "view-reveal" }, *const tip[] = { N_("Show it in millerSX again") };
+    for (int i = 0; i < N_HIDDEN; i++)
+        sx_list_row_actions(HIDDEN_LIST, i, icon, tip, 1);
+}
+
+static void on_hidden_action(SxWidget *w, int row, int action, void *data)
+{
+    (void) w; (void) action; (void) data;
+    if (row < 0 || row >= N_HIDDEN)
+        return;
+    sx_server_set_hidden(HIDDEN[row], 0);
+    hidden_read();
+}
+
+/* network bookmarks (sftp://, smb://, rsh://) in the shared bookmarks file (~/.config/gtk-3.0/
+ * bookmarks: millerSX's menu, millerX, Thunar), one list per kind, each with ✕; added by hand below */
+enum { NK_SFTP, NK_SMB, NK_RSH, NK_N };
+static const char *const NK_PREFIX[NK_N] = { "sftp://", "smb://", "rsh://" };
+static SxWidget *NB_LIST[NK_N], *NB_ADDR, *NB_NAME, *NB_SAID;
+static char NB_LINE[NK_N][32][1200];
+static int N_NB[NK_N];
+
+static void nb_file(char *out, size_t n)
+{
+    sx_config_path("gtk-3.0/bookmarks", out, n);
+}
+
+static void nb_decode(const char *in, char *out, size_t n)
+{
+    size_t o = 0;
+    for (const char *p = in; *p && o + 1 < n; p++) {
+        unsigned v;
+        if (*p == '%' && isxdigit((unsigned char) p[1]) && isxdigit((unsigned char) p[2]) && sscanf(p + 1, "%2x", &v) == 1 && v) {
+            out[o++] = (char) v;
+            p += 2;
+        } else {
+            out[o++] = *p;
+        }
+    }
+    out[o] = 0;
+}
+
+static void nb_read(void)
+{
+    char fn[1024], line[1200];
+    nb_file(fn, sizeof fn);
+    FILE *f = fopen(fn, "r");
+    static char shown[NK_N][32][1300];
+    const char *rows[NK_N][32];
+    for (int k = 0; k < NK_N; k++)
+        N_NB[k] = 0;
+    while (f && fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\r\n")] = 0;
+        for (int k = 0; k < NK_N; k++) {
+            if (strncmp(line, NK_PREFIX[k], strlen(NK_PREFIX[k])) || N_NB[k] >= 32)
+                continue;
+            int i = N_NB[k]++;
+            snprintf(NB_LINE[k][i], sizeof NB_LINE[k][i], "%s", line);
+            char uri[1200], plain[1200];
+            snprintf(uri, sizeof uri, "%s", line);
+            char *sp = strchr(uri, ' ');
+            if (sp)
+                *sp++ = 0;
+            nb_decode(uri, plain, sizeof plain);
+            snprintf(shown[k][i], sizeof shown[k][i], "%s\t%s", sp && *sp ? sp : "", plain);
+            rows[k][i] = shown[k][i];
+        }
+    }
+    if (f)
+        fclose(f);
+    static const char *const icon[] = { "edit-delete" }, *const tip[] = { N_("Remove the bookmark") };
+    for (int k = 0; k < NK_N; k++) {
+        if (!N_NB[k]) {
+            const char *none[] = { _("None yet") };
+            sx_list_set_items(NB_LIST[k], none, 1, -1);
+            continue;
+        }
+        sx_list_set_items(NB_LIST[k], rows[k], N_NB[k], -1);
+        for (int i = 0; i < N_NB[k]; i++)
+            sx_list_row_actions(NB_LIST[k], i, icon, tip, 1);
+    }
+}
+
+/* the file again: without the line drop (or with add at the end) */
+static int nb_write(const char *drop, const char *add)
+{
+    char fn[1024], tmp[1100], line[1200];
+    nb_file(fn, sizeof fn);
+    snprintf(tmp, sizeof tmp, "%s.new", fn);
+    sx_mkdirs_for(fn, 0755);
+    FILE *in = fopen(fn, "r"), *out = fopen(tmp, "w");
+    if (!out) {
+        if (in)
+            fclose(in);
+        return 0;
+    }
+    while (in && fgets(line, sizeof line, in)) {
+        char l[1200];
+        snprintf(l, sizeof l, "%s", line);
+        l[strcspn(l, "\r\n")] = 0;
+        if (drop && !strcmp(l, drop))
+            continue;
+        fputs(line, out);
+        if (!strchr(line, '\n'))
+            fputc('\n', out);
+    }
+    if (in)
+        fclose(in);
+    if (add)
+        fprintf(out, "%s\n", add);
+    if (fclose(out) != 0 || rename(tmp, fn) != 0) {
+        remove(tmp);
+        return 0;
+    }
+    return 1;
+}
+
+static void on_nb_action(SxWidget *w, int row, int action, void *data)
+{
+    (void) w; (void) action;
+    int k = (int) (intptr_t) data;
+    if (row < 0 || row >= N_NB[k])
+        return;
+    nb_write(NB_LINE[k][row], NULL);
+    nb_read();
+}
+
+static void on_nb_add(SxWidget *w, void *d)
+{
+    (void) w; (void) d;
+    char addr[1000], name[200];
+    snprintf(addr, sizeof addr, "%s", sx_entry_get(NB_ADDR));
+    snprintf(name, sizeof name, "%s", sx_entry_get(NB_NAME));
+    for (char *e = addr + strlen(addr); e > addr && isspace((unsigned char) e[-1]); )
+        *--e = 0;
+    int k = -1;
+    for (int i = 0; i < NK_N; i++)
+        if (!strncmp(addr, NK_PREFIX[i], strlen(NK_PREFIX[i])) && addr[strlen(NK_PREFIX[i])])
+            k = i;
+    if (k < 0 || strpbrk(addr, "\n\r")) {
+        sx_label_set(NB_SAID, _("An address starting with sftp://, smb:// or rsh://, like sftp://server/folder."));
+        return;
+    }
+    if (k == NK_SMB && !strchr(addr + 6, '/')) {
+        sx_label_set(NB_SAID, _("An smb address needs the share too: smb://server/share."));
+        return;
+    }
+    char line[1300];                    /* written as GTK writes them: spaces and such %-written */
+    size_t o = 0;
+    for (const unsigned char *p = (const unsigned char *) addr; *p && o + 4 < sizeof line; p++)
+        o += (size_t) ((isalnum(*p) || strchr("-._~/!$&'()*+,;=:@%", *p)) ? snprintf(line + o, sizeof line - o, "%c", *p)
+                                                                           : snprintf(line + o, sizeof line - o, "%%%02X", *p));
+    for (char *c = name; *c; c++)
+        if (*c == '\n' || *c == '\r')
+            *c = ' ';
+    if (*name)
+        snprintf(line + o, sizeof line - o, " %s", name);
+    if (!nb_write(NULL, line)) {
+        sx_label_set(NB_SAID, _("Couldn't write the bookmarks."));
+        return;
+    }
+    sx_entry_set(NB_ADDR, "");
+    sx_entry_set(NB_NAME, "");
+    sx_label_set(NB_SAID, _("Added: it's in millerSX's bookmarks now."));
+    nb_read();
+}
+
+static void sort_read(void)
+{
+    N_SORT = 0;
+    char f[1024], line[1200];
+    sort_file(f, sizeof f);
+    FILE *fp = fopen(f, "r");
+    const char *rows[64];
+    static char shown[64][1100];
+    while (fp && fgets(line, sizeof line, fp) && N_SORT < 64) {
+        line[strcspn(line, "\n")] = 0;
+        if (!*line || line[0] == '#')
+            continue;
+        char *t1 = strchr(line, '\t'), *t2 = t1 ? strchr(t1 + 1, '\t') : NULL;
+        if (!t2)
+            continue;
+        *t1 = 0;
+        snprintf(SORT_PATHS[N_SORT], sizeof SORT_PATHS[0], "%s", t2 + 1);
+        /* TRANSLATORS: a folder sorted its own way: "<folder>\tby <name|size|…>[, reversed]"; keep the tab */
+        snprintf(shown[N_SORT], sizeof shown[0], _("%s\tby %s%s"), t2 + 1, line, t1[1] == '1' ? _(", reversed") : "");
+        rows[N_SORT] = shown[N_SORT];
+        N_SORT++;
+    }
+    if (fp)
+        fclose(fp);
+    sx_list_set_items(SORT_LIST, rows, N_SORT, N_SORT ? 0 : -1);
+    sx_widget_disable(SORT_DEL, !N_SORT);
+}
+
+static void on_sort_del(SxWidget *w, void *d)
+{
+    (void) w; (void) d;
+    int i = sx_list_get(SORT_LIST);
+    if (i < 0 || i >= N_SORT)
+        return;
+    char f[1024], tmp[1100], line[1200];
+    sort_file(f, sizeof f);
+    snprintf(tmp, sizeof tmp, "%s.new", f);
+    FILE *in = fopen(f, "r"), *out = fopen(tmp, "w");
+    if (!in || !out) {
+        if (in)
+            fclose(in);
+        if (out)
+            fclose(out);
+        return;
+    }
+    while (fgets(line, sizeof line, in)) {      /* every line but that folder's */
+        char *t1 = strchr(line, '\t'), *t2 = t1 ? strchr(t1 + 1, '\t') : NULL;
+        char path[1100] = "";
+        if (t2) {
+            snprintf(path, sizeof path, "%s", t2 + 1);
+            path[strcspn(path, "\n")] = 0;
+        }
+        if (line[0] != '#' && t2 && !strcmp(path, SORT_PATHS[i]))
+            continue;
+        fputs(line, out);
+    }
+    fclose(in);
+    if (fclose(out) == 0)
+        rename(tmp, f);
+    sort_read();
+}
+
+/* a helper: there or not, said beside it */
+static const char *have(const char *prog, const char *what, char *buf, size_t n)
+{
+    snprintf(buf, n, "%s%s", _(what), sx_in_path(prog) ? "" : _("   (not installed)"));
+    return buf;
+}
+
+/* the page in folds, as millerX's Settings has its tabs ("folds, absolutely
+ * folds"): one open at a time, Look first */
+enum { MF_LOOK, MF_UNLEASH, MF_THUMBS, MF_FOLDERS, MF_PROGRAMS, MF_TOOLS, MF_NETWORK, MF_N };
+#define MF_GROUP(i) (40 + (i))
+static SxWidget *MF[MF_N];
+static SysForm *MFORM;
+
+static void miller_folds_show(void)
+{
+    for (int i = 0; i < MF_N; i++)
+        if (MF[i])
+            form_show_group(MFORM, MF_GROUP(i), sx_check_get(MF[i]));
+}
+
+static void on_miller_fold(SxWidget *w, void *data)
+{
+    int k = (int) (intptr_t) data;
+    if (sx_check_get(w))                /* one open: the others close */
+        for (int i = 0; i < MF_N; i++)
+            if (i != k && MF[i])
+                sx_check_set(MF[i], 0);
+    miller_folds_show();
+    sx_window_relayout(w->win);
+}
+
+static void miller_fold(SysForm *f, int i, const char *title)
+{
+    form_group(f, 0);
+    MF[i] = sx_fold_header_new(form_window(f), _(title), i == MF_LOOK);   /* titles: N_ below */
+    sx_widget_on_change(MF[i], on_miller_fold, (void *) (intptr_t) i);
+    form_line_left(f, &MF[i], 1);
+    form_group(f, MF_GROUP(i));
+}
+
+static void build_miller(SysForm *f)
+{
+    MFORM = f;
+    SxWindow *win = form_window(f);
+
+    miller_fold(f, MF_LOOK, N_("Look"));
+    form_setting_check(f, N_("Show hidden files when it opens"), "miller", "hidden", 0);
+    form_setting_check(f, N_("Folders above files"), "miller", "folders-first", 1);
+    form_setting_number(f, N_("Column width"), "miller", "column-width", 120, 600, N_("px"), 230);
+    form_setting_number(f, N_("Preview at least"), "miller", "preview-min", 150, 900, N_("px wide"), 280);
+
+    miller_fold(f, MF_UNLEASH, N_("Unleash"));
+    {
+        static const char *const CL[] = { "touch", "classic", "unleashed" },
+                                 *const CL_NAMES[] = { N_("As touch mode: Classic with it, Unleashed without"),
+                                                       N_("Classic: right click selects"),
+                                                       N_("Unleashed: right click and drag only hold") };
+        form_setting_choice(f, N_("Clicks and drags"), "miller", "clicks", CL, CL_NAMES, 3, "touch");
+    }
+    form_text(f, N_("Unleashed: a right click or a drag holds a file without selecting it, so the columns stay; "
+                 "a folder held still under a drag opens. As in millerX."));
+    form_setting_check(f, N_("Offer a restart when millerSX was updated"), "miller", "update-notice", 1);
+    form_text(f, N_("The window comes back in the same folder. Off: the new version starts next time."));
+
+    miller_fold(f, MF_THUMBS, N_("Thumbnails"));
+    static const char *const SHOW[] = { "always", "local", "never" },
+                             *const SHOW_NAMES[] = { N_("Always"), N_("Not on network disks"), N_("Never") };
+    form_setting_choice(f, N_("Thumbnails"), "miller", "thumbnails", SHOW, SHOW_NAMES, 3, "local");
+    static const char *const SIZE[] = { "tiny", "small", "medium", "large" },
+                             *const SIZE_NAMES[] = { N_("Tiny (64)"), N_("Small (100)"), N_("Medium (200)"), N_("Large (400)") };
+    form_setting_choice(f, N_("Size"), "miller", "thumbnail-size", SIZE, SIZE_NAMES, 4, "medium");
+    form_setting_check(f, N_("A name under each thumbnail"), "miller", "thumbnail-names", 1);
+    char hb[2][200];
+    form_setting_check(f, have("ffmpeg", N_("ffmpeg (videos, covers, HEIC)"), hb[0], sizeof hb[0]), "miller",
+                       "use-ffmpeg", 1);
+    form_setting_check(f, have("pdftoppm", N_("pdftoppm (PDF)"), hb[1], sizeof hb[1]), "miller", "use-pdftoppm", 1);
+    static char bl[200];                /* Blender's helper is often in /opt/blender*: say so */
+    const char *bp = sx_pic_blender_path();
+    snprintf(bl, sizeof bl, "%s", bp ? _("blender-thumbnailer (.blend pictures)") : _("blender-thumbnailer (.blend): not installed"));
+    form_setting_check(f, bl, "miller", "use-blender", 1);
+    form_text(f, N_("The cache is shared with millerX and Thunar."));
+    form_setting_check(f, N_("Tidy the cache once a day"), "miller", "cache-clean", 1);
+    form_setting_number(f, N_("Largest"), "miller", "cache-max-mb", 50, 100000, N_("MB"), 1024);
+    form_setting_number(f, N_("Unused for"), "miller", "cache-max-days", 7, 3650, N_("days, then it goes"), 180);
+    thumbs_dir();
+    CACHE_NOW = sx_label_new(win, "", SX_LABEL_NORMAL);
+    SxWidget *clear = sx_button_new(win, _("Clear…"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(clear, on_cache_clear, NULL);
+    SxWidget *cl[] = { CACHE_NOW, clear };
+    form_line(f, N_("Its size"), cl, 2);
+    cache_show();
+
+    miller_fold(f, MF_FOLDERS, N_("Folders"));
+    form_text(f, N_("Folders you sorted their own way (in millerSX: right click → Sort). The rest go by name."));
+    SORT_LIST = sx_list_new(win, NULL, 0, -1);
+    form_tall(f, SORT_LIST, 120);
+    SORT_DEL = sx_button_new(win, _("Sort by name again"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(SORT_DEL, on_sort_del, NULL);
+    form_row(f, NULL, SORT_DEL);
+    sort_read();
+
+    miller_fold(f, MF_PROGRAMS, N_("Programs"));
+    static const char *const REC[] = { "name", "content" },
+                             *const REC_NAMES[] = { N_("By name, like other file managers"), N_("By content too") };
+    form_setting_choice(f, N_("Recognise files"), "miller", "recognise", REC, REC_NAMES, 2, "name");
+    form_text(f, N_("By content: a “holiday.jpg” that is really a program shows and opens as what it is. "
+                 "Not a virus scanner."));
+    form_setting_check(f, N_("Ask before running programs, scripts and launchers"), "miller", "ask-programs", 1);
+    form_setting_check(f, N_("Trust system programs (owned by root)"), "miller", "trust-system", 1);
+    form_text(f, N_("Trusted ones run without asking while they stay the same file (SHA-256); changed, it asks "
+                 "again. Your own files, sticks and network shares always ask."));
+    TRUST_LIST = sx_list_new(win, NULL, 0, -1);
+    sx_list_on_action(TRUST_LIST, on_trust_action, NULL);
+    form_tall(f, TRUST_LIST, 100);
+    trust_read();
+    char pk[200];
+    form_setting_check(f, have("pkexec", N_("pkexec (Open as root)"), pk, sizeof pk), "miller", "use-pkexec", 1);
+    form_setting_text(f, N_("Compare with"), "miller", "compare", N_("auto: meld, kdiff3, kompare or diffuse"), "auto");
+
+    miller_fold(f, MF_TOOLS, N_("Tools"));
+    form_setting_check(f, N_("Git actions in the right-click menu, inside a repository"), "miller", "git", 0);
+    form_setting_check(f, N_("Colour file names by their Git state"), "miller", "git-colours", 0);
+    form_text(f, N_("New files green, changed ones red. Never as root."));
+    form_setting_check(f, N_("Automount: a stick plugged in mounts itself and opens a window"), "miller", "automount", 0);
+    form_text(f, N_("Off: you're told what was plugged in, with a button to mount it. Encrypted ones always wait for you."));
+
+    miller_fold(f, MF_NETWORK, N_("Network"));
+    form_text(f, N_("Your ~/.ssh/config servers are listed in the Computer column. Hidden ones (right click → "
+                 "Hide; git hosts from the start) can still be typed in: sftp://name/."));
+    HIDDEN_LIST = sx_list_new(win, NULL, 0, -1);
+    sx_list_on_action(HIDDEN_LIST, on_hidden_action, NULL);
+    form_tall(f, HIDDEN_LIST, 80);
+    hidden_read();
+    form_text(f, N_("Bookmarks: a click in millerSX's bookmark menu connects. Ctrl+D inside one adds it."));
+    static const char *const NK_TITLE[NK_N] = { N_("sftp (ssh)"), N_("smb (Windows, NAS)"), N_("rsh (no encryption)") };
+    for (int k = 0; k < NK_N; k++) {
+        form_text(f, NK_TITLE[k]);
+        NB_LIST[k] = sx_list_new(win, NULL, 0, -1);
+        sx_list_on_action(NB_LIST[k], on_nb_action, (void *) (intptr_t) k);
+        form_tall(f, NB_LIST[k], 70);
+    }
+    NB_ADDR = sx_entry_new(win, "", _("sftp://server/folder, smb://nas/share, rsh://host"));
+    NB_NAME = sx_entry_new(win, "", _("Name (or empty)"));
+    SxWidget *add = sx_button_new(win, _("Add"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(add, on_nb_add, NULL);
+    SxWidget *line[] = { NB_ADDR, NB_NAME, add };
+    form_line(f, N_("Add"), line, 3);
+    NB_SAID = sx_label_new(win, "", SX_LABEL_NORMAL);
+    form_row(f, NULL, NB_SAID);
+    nb_read();
+    form_group(f, 0);
+    miller_folds_show();
+}
+
+const SysPage page_miller = {
+    .area = N_("Desktop"), .name = N_("millerSX"), .id = "desktop/programs/millersx",
+    .words = "millersx files file manager miller columns hidden folders first sort width thumbnails gallery "
+             "size names ffmpeg pdftoppm pdf video compare meld diff unleash git automount network servers "
+             "bookmarks sftp smb rsh trusted",
+    .about = "The file manager: what it shows when it opens.",
+    .build = build_miller, .load = form_theme_load, .apply = form_theme_apply,
+};
+
+static void build_edit(SysForm *f)
+{
+    form_heading(f, N_("At start"));
+    {                                   /* a new document; the folder after */
+        static const char *const V[] = { "new", "last" };
+        static const char *const N[] = { N_("A new document"), N_("What was open last time") };
+        form_setting_choice(f, N_("Opens with"), "edit", "start", V, N, 2, "new");
+    }
+    form_heading(f, N_("Tab key"));
+    form_setting_number(f, N_("Width"), "edit", "tab-width", 1, 16, N_("spaces"), 4);
+    form_setting_check(f, N_("Tab types spaces"), "edit", "spaces", 1);
+    form_column(f, 1);
+    form_heading(f, N_("Spaces"));
+    form_setting_check(f, N_("Show spaces and tabs"), "edit", "show-spaces", 0);
+    form_setting_check(f, N_("Trim line ends on save"), "edit", "trim-trailing", 1);
+    form_setting_check(f, N_("Wrap long lines"), "edit", "wrap", 1);
+}
+
+const SysPage page_edit = {
+    .area = N_("Desktop"), .name = N_("slynxedit"), .id = "desktop/programs/slynxedit",
+    .words = "slynxedit editor code text tab width spaces indent whitespace trailing trim show start session last time new document",
+    .about = "The text editor: what the Tab key types.",
+    .build = build_edit, .load = form_theme_load, .apply = form_theme_apply,
+};
+
+static void build_shot(SysForm *f)
+{
+    static const char *const AREA[] = { "screen", "window", "region" },
+                             *const AREA_NAMES[] = { N_("Entire screen"), N_("Active window"), N_("Select a region") };
+    form_heading(f, N_("Keys"));
+    form_setting_choice(f, N_("Snip key"), "shot", "snip", AREA, AREA_NAMES, 3, "region");
+    form_setting_choice(f, N_("Print key"), "shot", "print", AREA, AREA_NAMES, 3, "screen");
+    static const char *const AFTER[] = { "ask", "both", "save", "copy" },
+                             *const AFTER_NAMES[] = { N_("Show it"), N_("Save + copy"),
+                                                      N_("Save"), N_("Copy") };
+    form_setting_choice(f, N_("After a key"), "shot", "after", AFTER, AFTER_NAMES, 4, "ask");
+    form_column(f, 1);                  /* the keys left, the menu's way right */
+    form_heading(f, N_("From the menu"));
+    form_setting_choice(f, N_("Area"), "shot", "area", AREA, AREA_NAMES, 3, "screen");
+    form_setting_check(f, N_("The mouse pointer in the picture"), "shot", "pointer", 0);
+    form_setting_number(f, N_("Delay"), "shot", "delay", 0, 60, N_("seconds"), 0);
+    form_heading(f, N_("Saved in"));
+    form_setting_text(f, N_("Folder"), "shot", "folder", N_("your Pictures folder"), "");
+}
+
+const SysPage page_shot = {
+    .area = N_("Desktop"), .name = N_("slynxshot"), .id = "desktop/programs/slynxshot",
+    .words = "slynxshot screenshot screen shot picture snip print key region window clipboard crop pen blur",
+    .about = "Pictures of the screen: what the keys take, and where they go.",
+    .build = build_shot, .load = form_theme_load, .apply = form_theme_apply,
+};
+
+/* slynxclip: the clipboard keeper; its history, off unless switched on */
+static void build_clip(SysForm *f)
+{
+    form_heading(f, N_("History"));
+    form_setting_check(f, N_("Remember copied texts"), "clip", "history", 0);
+    form_setting_number(f, N_("Keep"), "clip", "keep", 5, 100, N_("texts"), 20);
+    form_text(f, N_("In memory only, never on disk; slynxcontrol shows the last ones, a click copies one again. "
+                 "Switched off, they are forgotten at once."));
+    form_column(f, 1);
+    form_heading(f, N_("Always"));
+    form_text(f, N_("What you copy stays when the program you copied from closes. Passwords never stay: what a "
+                 "password manager marks as one goes with its program."));
+}
+
+const SysPage page_clip = {
+    .area = N_("Desktop"), .name = N_("slynxclip"), .id = "desktop/programs/slynxclip",
+    .words = "slynxclip clipboard copy paste history keep manager",
+    .about = "The clipboard keeper: what you copied stays; its history, if you want one.",
+    .build = build_clip, .load = form_theme_load, .apply = form_theme_apply,
+};
+
+/* slynxbar: the bar at the bottom, if you want one; what its right side shows */
+static void build_bar(SysForm *f)
+{
+    form_heading(f, N_("Bar"));
+    form_setting_check(f, N_("Show the bar"), "bar", "show", 0);
+    form_setting_check(f, N_("Hide it until the mouse comes to the bottom edge"), "bar", "autohide", 1);
+    form_heading(f, N_("Clock"));
+    static const char *const CLOCK[] = { "time", "date", "seconds" },
+                             *const CLOCK_NAMES[] = { N_("Time (14:05)"), N_("Date and time (Fri 27 Nov  14:05)"),
+                                                      N_("With seconds (14:05:09)") };
+    form_setting_choice(f, N_("Shows"), "bar", "clock", CLOCK, CLOCK_NAMES, 3, "date");
+    form_column(f, 1);
+    form_heading(f, N_("On the right"));
+    form_setting_check(f, N_("Workspaces (when there is more than one)"), "bar", "workspaces", 1);
+    form_setting_check(f, N_("Network (a lock while a VPN is up)"), "bar", "network", 1);
+    form_setting_check(f, N_("Sound"), "bar", "sound", 1);
+    form_setting_check(f, N_("Clipboard (while slynxclip runs)"), "bar", "clipboard", 1);
+    form_text(f, N_("Network: a click opens its page, a right click switches VPNs on or off. Sound: a click "
+                 "shows a volume slider, the wheel makes it louder or quieter, a middle click mutes. Clipboard: a "
+                 "click shows what you copied before."));
+}
+
+/* saved like every program's; switched on, it is started (once); off, it goes by itself */
+static int apply_bar(SysForm *f, char *msg, int len)
+{
+    int ok = form_theme_apply(f, msg, len);
+    if (ok && sx_setting_bool("bar", "show", 0) && !sx_proc_running("slynxbar")) {
+        if (sx_in_path("slynxbar")) {
+            char *argv[] = { "slynxbar", NULL };
+            sys_spawn(argv);
+        } else {
+            snprintf(msg, (size_t) len, "%s", _("Saved, but slynxbar isn't installed."));
+        }
+    }
+    return ok;
+}
+
+const SysPage page_bar = {
+    .area = N_("Desktop"), .name = N_("slynxbar"), .id = "desktop/programs/slynxbar",
+    .words = "slynxbar bar panel taskbar tray clock date time seconds workspaces network wifi vpn sound volume "
+             "clipboard autohide hide bottom",
+    .about = "The bar at the bottom, if you want one: what it shows on the right.",
+    .build = build_bar, .load = form_theme_load, .apply = apply_bar,
+};
+
+extern const SysPage page_menu, page_control, page_terminal, page_defaults;
+
+static const SysTab PROGRAM_TABS[] = {
+    { N_("Defaults"), &page_defaults, NULL },
+    { "slynxnav", &page_menu, NULL },
+    { "slynxcontrol", &page_control, NULL },
+    { "slynxbar", &page_bar, NULL },
+    { "slynxterm", &page_terminal, NULL },
+    { "millersx", &page_miller, NULL },
+    { "slynxedit", &page_edit, NULL },
+    { "slynxshot", &page_shot, NULL },
+    { "slynxclip", &page_clip, NULL },
+};
+
+const SysPage page_programs = {
+    .area = N_("Programs"), .name = N_("Programs"), .id = "desktop/programs",
+    .words = "programs slynx apps menu overview terminal file manager editor",
+    .about = "slynx's own programs, one tab each.",
+    .tabs = PROGRAM_TABS, .n_tabs = sizeof PROGRAM_TABS / sizeof PROGRAM_TABS[0],
+};
+
+/* System → Startup: what starts by itself, and when ("logically"): at your login, when a
+ * program asks for it (on demand), and the system's own services at boot */
+extern const SysPage page_autostart, page_services;
+
+static const SysTab STARTUP_TABS[] = {
+    { N_("At login"), &page_autostart, "login" },
+    { N_("On demand"), &page_autostart, "demand" },
+    { N_("Services at boot"), &page_services, "services" },
+
+};
+
+const SysPage page_startup = {
+    .area = N_("System"), .name = N_("Startup"), .id = "system/startup",
+    .words = "startup autostart login boot services on demand d-bus daemons start",
+    .about = "What starts by itself: at your login, when a program asks, and at boot.",
+    .tabs = STARTUP_TABS, .n_tabs = sizeof STARTUP_TABS / sizeof STARTUP_TABS[0],
+};

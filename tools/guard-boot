@@ -1,0 +1,79 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 overcatbe
+#
+# Runs after every `meson install` (meson.build): the traffic guard on at boot.
+#
+# With systemd (/run/systemd/system is there: systemd's own test that it runs):
+#  - slynx-guard.service and slynx-firewall.service into /etc/systemd/system (the place for what the
+#    administrator installs), renewed each time; the guard's enabled the first time it comes (on, as
+#    on Slackware); after that, enabled or not stays as it was (slynxtraffic's Stop). The firewall's
+#    is only enabled by its page's "On at boot".
+#
+# Slackware's way (rc.d):
+#  1. /etc/rc.d/rc.slynx-guard: put there executable (on) the first time. When it is already there,
+#     only its text is renewed: on or off stays what it was (slynxtraffic's Stop, or chmod -x).
+#  2. rc.local starts it and rc.local_shutdown stops it: the lines are added once, if they are
+#     missing; nothing else in those files is touched.
+#
+# Into a package folder (DESTDIR set: a SlackBuild) only step 1 runs, inside it; the package's
+# doinst.sh adds the rc.local lines on the machine. Neither systemd nor Slackware: nothing.
+
+src="$1"
+guard_unit="$2"
+firewall_unit="$3"
+etc="${DESTDIR}/etc/rc.d"
+
+if [ -z "$DESTDIR" ] && [ -d /run/systemd/system ] && [ -n "$guard_unit" ]; then
+    udir=/etc/systemd/system
+    first=1
+    [ -e "$udir/slynx-guard.service" ] && first=0
+    for u in "$guard_unit" "$firewall_unit"; do
+        dst="$udir/$(basename "$u")"
+        if [ -L "$dst" ]; then
+            echo "slynx: $dst is a link, left alone"
+        else
+            cp "$u" "$dst.slynx-new" && chmod 644 "$dst.slynx-new" && mv -f "$dst.slynx-new" "$dst"
+        fi
+    done
+    systemctl daemon-reload
+    if [ $first = 1 ] && systemctl enable slynx-guard.service >/dev/null 2>&1; then
+        echo "slynx: the traffic guard starts at boot (slynx-guard.service)"
+    fi
+    exit 0
+fi
+
+if [ -z "$DESTDIR" ] && [ ! -e /etc/rc.d/rc.M ]; then
+    echo "slynx: neither systemd nor Slackware's rc.d: the traffic guard isn't set up to start at boot"
+    exit 0
+fi
+mkdir -p "$etc" || exit 1
+dst="$etc/rc.slynx-guard"
+if [ -L "$dst" ]; then
+    echo "slynx: $dst is a link, left alone"
+elif [ -e "$dst" ]; then
+    cat "$src" > "$dst"                 # the same file, its mode (on/off) kept
+else
+    cp "$src" "$dst" && chmod 755 "$dst" && echo "slynx: the traffic guard starts at boot ($dst)"
+fi
+
+[ -n "$DESTDIR" ] && exit 0
+
+# $1 file, $2 start|stop
+hook() {
+    f="$1"
+    if [ -L "$f" ]; then
+        echo "slynx: $f is a link, left alone"
+        return
+    fi
+    grep -q "rc.slynx-guard" "$f" 2>/dev/null && return
+    if [ ! -e "$f" ]; then
+        printf '#!/bin/sh\n' > "$f" && chmod 755 "$f"
+    fi
+    printf '\n# the slynx traffic guard (on while rc.slynx-guard is executable)\nif [ -x /etc/rc.d/rc.slynx-guard ]; then\n  /etc/rc.d/rc.slynx-guard %s\nfi\n' "$2" >> "$f" \
+        && echo "slynx: $f now ${2}s the traffic guard"
+    [ -x "$f" ] || echo "slynx: $f isn't executable, so the system doesn't run it (chmod +x it for the guard at boot)"
+}
+hook /etc/rc.d/rc.local start
+hook /etc/rc.d/rc.local_shutdown stop
+exit 0

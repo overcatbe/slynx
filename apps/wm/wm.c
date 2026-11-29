@@ -1,0 +1,2147 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 overcatbe */
+/* slynx-wm: the slynx window manager.
+ *
+ * Every window gets a frame: a 1 px border and a title bar, drawn from the slynx theme. Drag the
+ * title to move, the invisible edge just outside the frame to resize (or Alt + left / right drag
+ * anywhere), double-click the title or use □ to maximise, × to close. Click to focus.
+ * Fullscreen for games and videos, no frame for docks, splashes and windows that ask for none.
+ * A right-click on the empty desktop opens slynxnav, the menu. Alt+Tab, Alt+F4.
+ * The desktop's colour: "desktop" in the theme. kill -HUP restarts it in place (for updates).
+ *
+ * How a window manager works, in short: it asks X to send it every "map", "move", "resize"
+ * request of every window (SubstructureRedirect on the root window). Only one program may do that,
+ * so starting a second window manager fails. When a program wants its window shown, X asks us
+ * instead; we build a frame, put the window inside it (reparenting) and show both.
+ *
+ * slynx-wm is also the compositor (comp.c): it puts the screen together from all windows and shows
+ * whole frames at the screen's refresh. */
+#include "comp.h"
+#include "media.h"
+#include "../bridges/bridges.h"
+#include "slynx.h"
+#include <X11/Xatom.h>
+#include <X11/cursorfont.h>
+#include <X11/keysym.h>
+#include <X11/XKBlib.h>
+#include <signal.h>
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <sys/stat.h>
+#include <X11/extensions/XTest.h>
+#include <sys/select.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+static SxApp *A;
+static Display *D;
+static Window ROOT;
+
+/* ---- the atoms: names X programs use to talk about windows (ICCCM, EWMH) ---- */
+enum {
+    WM_PROTOCOLS, WM_DELETE, WM_TAKE_FOCUS, WM_STATE, UTF8, NET_SUPPORTED, NET_CHECK, NET_WM_NAME,
+    NET_ACTIVE, NET_CLIENT_LIST, NET_STATE, NET_FULLSCREEN, NET_MAX_V, NET_MAX_H, NET_TYPE, NET_TYPE_DOCK,
+    NET_TYPE_DESKTOP, NET_TYPE_SPLASH, NET_TYPE_NOTIFICATION, NET_TYPE_TOOLTIP, NET_TYPE_DROPDOWN,
+    NET_TYPE_POPUP, NET_TYPE_DIALOG, NET_CLOSE, NET_EXTENTS, MOTIF_HINTS, WM_CHANGE, NET_HIDDEN, NET_WM_ICON,
+    NET_STRUT, NET_STRUT_PARTIAL, NET_WORKAREA, NET_N_DESKTOPS, NET_CUR_DESKTOP, NET_WM_DESKTOP,
+    NET_DESKTOP_NAMES, N_ATOMS
+};
+static const char *ATOM_NAMES[N_ATOMS] = {
+    "WM_PROTOCOLS", "WM_DELETE_WINDOW", "WM_TAKE_FOCUS", "WM_STATE", "UTF8_STRING", "_NET_SUPPORTED",
+    "_NET_SUPPORTING_WM_CHECK", "_NET_WM_NAME", "_NET_ACTIVE_WINDOW", "_NET_CLIENT_LIST", "_NET_WM_STATE",
+    "_NET_WM_STATE_FULLSCREEN", "_NET_WM_STATE_MAXIMIZED_VERT", "_NET_WM_STATE_MAXIMIZED_HORZ",
+    "_NET_WM_WINDOW_TYPE", "_NET_WM_WINDOW_TYPE_DOCK", "_NET_WM_WINDOW_TYPE_DESKTOP",
+    "_NET_WM_WINDOW_TYPE_SPLASH", "_NET_WM_WINDOW_TYPE_NOTIFICATION", "_NET_WM_WINDOW_TYPE_TOOLTIP",
+    "_NET_WM_WINDOW_TYPE_DROPDOWN_MENU", "_NET_WM_WINDOW_TYPE_POPUP_MENU", "_NET_WM_WINDOW_TYPE_DIALOG",
+    "_NET_CLOSE_WINDOW", "_NET_FRAME_EXTENTS", "_MOTIF_WM_HINTS", "WM_CHANGE_STATE", "_NET_WM_STATE_HIDDEN", "_NET_WM_ICON",
+    "_NET_WM_STRUT", "_NET_WM_STRUT_PARTIAL", "_NET_WORKAREA", "_NET_NUMBER_OF_DESKTOPS",
+    "_NET_CURRENT_DESKTOP", "_NET_WM_DESKTOP", "_NET_DESKTOP_NAMES",
+};
+static Atom AT[N_ATOMS];
+
+/* ---- a managed window ---- */
+typedef struct Client {
+    Window win;                 /* the program's window */
+    Window frame;               /* ours: border + title bar, the program's window inside */
+    Window grip;                /* invisible, a little bigger than the frame and just below it: the resize edge */
+    SxCanvas canvas;
+    int x, y, w, h;             /* the frame, on the screen */
+    int b, t;                   /* border width and title height for this one (0 when it has no frame) */
+    char title[256];
+    SxImage *icon;              /* its own icon (_NET_WM_ICON), for the title bar if the theme wants it */
+    char letter[2];             /* "slynx icons only" and none drawn yet: its letter, written */
+    int decorated, maximized, fullscreen, minimized;
+    int sx, sy, sw, sh;         /* where it was before maximising / fullscreen */
+    int min_w, min_h;
+    int ignore_unmap;           /* unmaps we caused ourselves (reparenting) */
+    int hot, down;              /* title button under the mouse / pressed: 0 none, 1 close, 2 maximise, 3 minimise */
+    int can_delete, take_focus, wants_input;
+    int argb;                   /* a see-through program: its frame is 32 bits too, so the alpha survives */
+    int desk;                   /* its workspace (0 …), -1 on all of them */
+    int away;                   /* hidden because its workspace isn't the one shown */
+    struct Client *next;        /* most recently focused first */
+} Client;
+
+static Client *CLIENTS;
+static Client *FOCUS;
+static Cursor CUR_NORMAL, CUR_MOVE, CUR_SIZE[9];
+
+/* ---- dragging ---- */
+enum { DRAG_NONE, DRAG_MOVE, DRAG_RESIZE };
+enum { E_LEFT = 1, E_RIGHT = 2, E_TOP = 4, E_BOTTOM = 8 };
+static struct {
+    int mode, edges;
+    Client *c;
+    int px, py;                 /* where the pointer started */
+    int x, y, w, h;             /* the frame when it started */
+} DRAG;
+
+static Time LAST_TITLE_CLICK;
+static Client *LAST_TITLE_CLIENT;
+
+/* ---- sizes from the theme ---- */
+static int border_px(void)
+{
+    int b = sx_px(A, A->theme.border_width);
+    return b > 0 ? b : (A->theme.border_width > 0);
+}
+
+static int title_px(void)
+{
+    return sx_font_height(A->font) + 2 * sx_px(A, A->theme.spacing) - sx_px(A, 4);
+}
+
+/* touch mode (slynxsys → Appearance → Touch): the edge you resize by is wide enough for a finger.
+ * The title bar and its buttons grow by themselves: they come from the theme's spacing, which
+ * touch mode doubles (lib/theme.c). A double-tap on the title is the double-click that maximises. */
+static int TOUCH;
+/* snapping (Appearance → Touch, off unless switched on): a window let go at
+ * the left or right edge takes that half of the screen, at the top the whole of it */
+static int SNAP;
+
+static int grip_px(void)
+{
+    return sx_px(A, TOUCH ? 24 : 6);
+}
+
+/* ---- X errors: windows vanish while we talk about them; that's normal for a WM ---- */
+static int OTHER_WM;
+static int on_error_start(Display *d, XErrorEvent *e)
+{
+    (void) d;
+    if (e->error_code == BadAccess)
+        OTHER_WM = 1;
+    return 0;
+}
+
+static int on_error(Display *d, XErrorEvent *e)
+{
+    (void) d;
+    comp_x_error(e);
+    return 0;
+}
+
+static Client *find(Window w)
+{
+    for (Client *c = CLIENTS; c; c = c->next)
+        if (c->win == w || c->frame == w || c->grip == w)
+            return c;
+    return NULL;
+}
+
+/* the WM's own settings (~/.config/slynx/wm, slynxsys → Appearance): what it does, not the
+ * theme's look; a theme from before that still says it counts while the file says nothing */
+static int fs_setting(const char *key)
+{
+    return sx_setting_bool("wm", key, sx_theme_bool(key, 1));
+}
+
+/* ---- properties ---- */
+/* _NET_WM_ICON: sizes one after another, each width, height, then its pixels as 0xAARRGGBB in
+ * 32-bit CARDINALs (which Xlib hands out as longs); we keep the one nearest the title's height */
+/* slynx icons only: ours for its class, else our letter for it, else the letter written */
+static void read_our_icon(Client *c)
+{
+    int want = sx_font_height(A->font);
+    XClassHint ch = { 0 };
+    char name[128] = "";
+    if (XGetClassHint(D, c->win, &ch)) {
+        const char *tries[] = { ch.res_name, ch.res_class };
+        for (int k = 0; k < 2 && !c->icon; k++) {
+            if (!tries[k] || strchr(tries[k], '/') || tries[k][0] == '.')   /* a name, never a path */
+                continue;
+            snprintf(name, sizeof name, "%s", tries[k]);
+            for (char *p = name; *p; p++)
+                *p = (char) tolower((unsigned char) *p);
+            c->icon = sx_icon_load(A, name, want);
+        }
+        if (ch.res_class)                       /* the letter: the program's name, not its window's */
+            snprintf(name, sizeof name, "%s", ch.res_class);
+        XFree(ch.res_name);
+        XFree(ch.res_class);
+    }
+    if (!c->icon)
+        c->icon = sx_icon_letter(A, *name ? name : c->title, want, c->letter);
+}
+
+static void read_icon(Client *c)
+{
+    sx_image_free(c->icon);
+    c->icon = NULL;
+    c->letter[0] = 0;
+    if (sx_icons_ours_only()) {
+        read_our_icon(c);
+        return;
+    }
+    {                               /* ours first (slynx draws it): the program's own picture only after */
+        XClassHint ch = { 0 };
+        if (XGetClassHint(D, c->win, &ch)) {
+            const char *tries[] = { ch.res_name, ch.res_class };
+            for (int k = 0; k < 2 && !c->icon; k++)
+                if (tries[k] && !strchr(tries[k], '/') && tries[k][0] != '.')
+                    c->icon = sx_icon_load_ours(A, tries[k], sx_font_height(A->font));
+            XFree(ch.res_name);
+            XFree(ch.res_class);
+        }
+        if (c->icon)
+            return;
+    }
+    Atom type;
+    int format;
+    unsigned long n, after;
+    unsigned char *data = NULL;
+    if (XGetWindowProperty(D, c->win, AT[NET_WM_ICON], 0, 4 << 20, False, XA_CARDINAL, &type, &format, &n, &after,
+                           &data) != Success || !data || format != 32 || n < 3) {
+        if (data)
+            XFree(data);
+        data = NULL;
+        n = 0;
+    }
+    long *v = data ? (long *) data : NULL;
+    int want = sx_font_height(A->font), bw = 0, bh = 0;
+    long *best = NULL;
+    for (unsigned long i = 0; i + 2 < n;) {
+        long w = v[i] & 0xffffffff, h = v[i + 1] & 0xffffffff;
+        if (w < 1 || h < 1 || w > 1024 || h > 1024 || (unsigned long) (w * h) > n - i - 2)
+            break;
+        /* better: none yet; or it reaches `want` and is smaller; or the best is too small and it's bigger */
+        if (!best || (w >= want && (bw < want || w < bw)) || (bw < want && w > bw))
+            best = v + i + 2, bw = (int) w, bh = (int) h;
+        i += 2 + (unsigned long) (w * h);
+    }
+    if (!best) {                    /* none of its own: its class's icon from the icon theme (firefox, steam) */
+        if (data)
+            XFree(data);
+        XClassHint ch = { 0 };
+        if (XGetClassHint(D, c->win, &ch)) {
+            char name[128];
+            const char *tries[] = { ch.res_name, ch.res_class };
+            for (int k = 0; k < 2 && !c->icon; k++) {
+                if (!tries[k] || strchr(tries[k], '/') || tries[k][0] == '.')   /* a name, never a path */
+                    continue;
+                snprintf(name, sizeof name, "%s", tries[k]);
+                for (char *p = name; *p; p++)
+                    *p = (char) tolower((unsigned char) *p);
+                c->icon = sx_icon_load(A, name, want);
+            }
+            XFree(ch.res_name);
+            XFree(ch.res_class);
+        }
+        return;
+    }
+    if (best) {
+        uint32_t *px = malloc((size_t) bw * (size_t) bh * 4);
+        for (int i = 0; px && i < bw * bh; i++)
+            px[i] = (uint32_t) best[i];
+        if (px)
+            c->icon = sx_image_new(A, px, bw, bh);
+        free(px);
+    }
+    XFree(data);
+}
+
+static int icons_in_titles(void)
+{
+    const char *v = sx_theme_get("window-icons");
+    return v && (!strcmp(v, "on") || !strcmp(v, "yes") || !strcmp(v, "true") || !strcmp(v, "1"));
+}
+
+static void read_title(Client *c)
+{
+    XTextProperty tp;
+    c->title[0] = 0;
+    if ((XGetTextProperty(D, c->win, &tp, AT[NET_WM_NAME]) && tp.nitems) ||
+        (XGetWMName(D, c->win, &tp) && tp.nitems)) {
+        char **list = NULL;
+        int n = 0;
+        if (Xutf8TextPropertyToTextList(D, &tp, &list, &n) >= Success && n > 0 && list) {
+            snprintf(c->title, sizeof c->title, "%s", list[0]);
+            XFreeStringList(list);
+        } else {
+            snprintf(c->title, sizeof c->title, "%s", (char *) tp.value);
+        }
+        XFree(tp.value);
+    }
+}
+
+static void read_hints(Client *c)
+{
+    XSizeHints sh;
+    long supplied;
+    c->min_w = c->min_h = sx_px(A, 60);
+    if (XGetWMNormalHints(D, c->win, &sh, &supplied) && (sh.flags & PMinSize)) {
+        if (sh.min_width > c->min_w)
+            c->min_w = sh.min_width;
+        if (sh.min_height > c->min_h)
+            c->min_h = sh.min_height;
+    }
+    Atom *protos;
+    int n;
+    c->can_delete = c->take_focus = 0;
+    if (XGetWMProtocols(D, c->win, &protos, &n)) {
+        for (int i = 0; i < n; i++) {
+            if (protos[i] == AT[WM_DELETE])
+                c->can_delete = 1;
+            if (protos[i] == AT[WM_TAKE_FOCUS])
+                c->take_focus = 1;
+        }
+        XFree(protos);
+    }
+    c->wants_input = 1;
+    XWMHints *wh = XGetWMHints(D, c->win);
+    if (wh) {
+        if (wh->flags & InputHint)
+            c->wants_input = wh->input;
+        XFree(wh);
+    }
+}
+
+static Atom window_type(Window w)
+{
+    Atom type, *val = NULL;
+    int fmt;
+    unsigned long n, after;
+    Atom result = None;
+    if (XGetWindowProperty(D, w, AT[NET_TYPE], 0, 8, False, XA_ATOM, &type, &fmt, &n, &after,
+                           (unsigned char **) &val) == Success && val) {
+        if (n)
+            result = val[0];
+        XFree(val);
+    }
+    return result;
+}
+
+/* Motif's old way to say "no frame, please": games and splash screens still use it */
+static int wants_frame(Window w)
+{
+    Atom type;
+    int fmt;
+    unsigned long n, after;
+    long *val = NULL;
+    int yes = 1;
+    if (XGetWindowProperty(D, w, AT[MOTIF_HINTS], 0, 5, False, AT[MOTIF_HINTS], &type, &fmt, &n, &after,
+                           (unsigned char **) &val) == Success && val) {
+        if (n >= 3 && (val[0] & 2) && val[2] == 0)     /* flags has DECORATIONS, decorations = none */
+            yes = 0;
+        XFree(val);
+    }
+    return yes;
+}
+
+static void set_wm_state(Window w, long state)
+{
+    long data[2] = { state, None };
+    XChangeProperty(D, w, AT[WM_STATE], AT[WM_STATE], 32, PropModeReplace, (unsigned char *) data, 2);
+}
+
+static void update_client_list(void)
+{
+    Window list[512];
+    int n = 0;
+    for (Client *c = CLIENTS; c && n < 512; c = c->next)
+        list[n++] = c->win;
+    XChangeProperty(D, ROOT, AT[NET_CLIENT_LIST], XA_WINDOW, 32, PropModeReplace, (unsigned char *) list, n);
+}
+
+static void set_net_state(Client *c)
+{
+    Atom s[4];
+    int n = 0;
+    if (c->minimized)
+        s[n++] = AT[NET_HIDDEN];
+    if (c->fullscreen)
+        s[n++] = AT[NET_FULLSCREEN];
+    if (c->maximized) {
+        s[n++] = AT[NET_MAX_V];
+        s[n++] = AT[NET_MAX_H];
+    }
+    XChangeProperty(D, c->win, AT[NET_STATE], XA_ATOM, 32, PropModeReplace, (unsigned char *) s, n);
+}
+
+/* ---- drawing the frame ---- */
+static void button_box(Client *c, int which, int *x, int *y, int *w, int *h)
+{
+    int s = c->t;
+    *w = s + sx_px(A, 8);
+    *h = s;
+    *x = c->w - c->b - which * *w;
+    *y = c->b;
+}
+
+static void draw_frame(Client *c)
+{
+    if (!c->b && !c->t)
+        return;
+    SxTheme *t = &A->theme;
+    SxCanvas *cv = &c->canvas;
+    sx_canvas_resize(cv, A, c->frame, c->w, c->t + 2 * c->b);
+    int focused = c == FOCUS;
+    sx_fill(cv, &t->border, 0, 0, c->w, cv->h);
+    const XftColor *bar = focused ? &t->surface : &t->bg;
+    sx_fill(cv, bar, c->b, c->b, c->w - 2 * c->b, c->t);
+    if (c->t) {
+        /* the three buttons on the right: × close, □ maximise, – minimise (to slynxcontrol) */
+        for (int which = 1; which <= 3; which++) {
+            int bx, by, bw, bh;
+            button_box(c, which, &bx, &by, &bw, &bh);
+            if (c->hot == which) {
+                XftColor hl;
+                if (which == 1)
+                    hl = t->danger;
+                else
+                    sx_color_mix(A, bar, &t->fg, c->down == which ? t->pressed : t->hover, &hl);
+                sx_fill(cv, &hl, bx, by, bw, bh);
+            }
+            const XftColor *ink = c->hot == which && which == 1 ? &t->fg : focused ? &t->fg : &t->dim;
+            double cx = bx + bw / 2.0, cy = by + bh / 2.0, s = sx_px(A, 5), lw = sx_px(A, 1) > 0 ? sx_px(A, 1) : 1;
+            if (which == 1) {
+                sx_line(cv, ink, cx - s, cy - s, cx + s, cy + s, lw * 1.2);
+                sx_line(cv, ink, cx - s, cy + s, cx + s, cy - s, lw * 1.2);
+            } else if (which == 3) {
+                double h = s * 0.9;
+                sx_fill(cv, ink, (int) (cx - h), (int) (cy + h - lw), (int) (2 * h), (int) (lw * 1.2 + 0.5));
+            } else {
+                double h = s * 0.9;
+                sx_fill(cv, ink, (int) (cx - h), (int) (cy - h), (int) (2 * h), (int) lw);
+                sx_fill(cv, ink, (int) (cx - h), (int) (cy + h - lw), (int) (2 * h), (int) lw);
+                sx_fill(cv, ink, (int) (cx - h), (int) (cy - h), (int) lw, (int) (2 * h));
+                sx_fill(cv, ink, (int) (cx + h - lw), (int) (cy - h), (int) lw, (int) (2 * h));
+                if (c->maximized)   /* a second square behind: "restore" */
+                    sx_fill(cv, ink, (int) (cx - h + 2 * lw), (int) (cy - h - 2 * lw), (int) (2 * h), (int) lw);
+            }
+        }
+        /* the title, cut short before the buttons */
+        int bx, by, bw, bh;
+        button_box(c, 3, &bx, &by, &bw, &bh);
+        int pad = sx_px(A, t->padding), tx = c->b + pad;
+        if ((c->icon || c->letter[0]) && icons_in_titles()) {   /* tiny: as tall as the title's letters */
+            int is = sx_font_height(A->font);
+            if (c->icon)
+                sx_image_draw(cv, c->icon, tx, c->b + (c->t - is) / 2, is, is);
+            else                                /* our letter isn't drawn yet: written, in the text colour */
+                sx_text(cv, A->font, focused ? &t->fg : &t->dim, tx + (is - sx_text_width(A, A->font, c->letter)) / 2,
+                        c->b + (c->t - is) / 2, c->letter);
+            tx += is + sx_px(A, 6);
+        }
+        int room = bx - pad - tx;
+        XRectangle clip = { (short) tx, (short) c->b, (unsigned short) (room > 0 ? room : 0), (unsigned short) c->t };
+        XftDrawSetClipRectangles(cv->xft, 0, 0, &clip, 1);
+        sx_text(cv, A->font, focused ? &t->fg : &t->dim, tx, c->b + (c->t - sx_font_height(A->font)) / 2, c->title);
+        XftDrawSetClip(cv->xft, None);
+    }
+    /* the canvas covers the top; the sides and bottom are just the border colour */
+    sx_canvas_show(cv, c->frame);
+    XSetWindowBackground(D, c->frame, c->argb ? sx_argb_pixel(&t->border) : t->border.pixel);
+}
+
+/* ---- geometry ---- */
+static void send_configure(Client *c)
+{
+    /* tell the program where its window really is on the screen (ICCCM wants this) */
+    XConfigureEvent ce = {
+        .type = ConfigureNotify, .display = D, .event = c->win, .window = c->win,
+        .x = c->x + c->b, .y = c->y + c->b + c->t, .width = c->w - 2 * c->b, .height = c->h - 2 * c->b - c->t,
+        .border_width = 0, .above = None, .override_redirect = False,
+    };
+    XSendEvent(D, c->win, False, StructureNotifyMask, (XEvent *) &ce);
+}
+
+static void place_grip(Client *c)
+{
+    int g = c->fullscreen || c->maximized ? 0 : grip_px();
+    if (!g) {
+        XUnmapWindow(D, c->grip);
+        return;
+    }
+    XMoveResizeWindow(D, c->grip, c->x - g, c->y - g, c->w + 2 * g, c->h + 2 * g);
+    XMapWindow(D, c->grip);
+    Window order[2] = { c->frame, c->grip };      /* the grip right below its frame */
+    XRestackWindows(D, order, 2);
+}
+
+static void apply_geometry(Client *c)
+{
+    int cw = c->w - 2 * c->b, ch = c->h - 2 * c->b - c->t;
+    if (cw < 1)
+        cw = 1;
+    if (ch < 1)
+        ch = 1;
+    XMoveResizeWindow(D, c->frame, c->x, c->y, c->w, c->h);
+    XMoveResizeWindow(D, c->win, c->b, c->b + c->t, cw, ch);
+    place_grip(c);
+    long ext[4] = { c->b, c->b, c->b + c->t, c->b };   /* left, right, top, bottom */
+    XChangeProperty(D, c->win, AT[NET_EXTENTS], XA_CARDINAL, 32, PropModeReplace, (unsigned char *) ext, 4);
+    send_configure(c);
+    draw_frame(c);
+}
+
+static void screen_size(int *w, int *h)
+{
+    *w = DisplayWidth(D, A->screen);
+    *h = DisplayHeight(D, A->screen);
+}
+
+/* ---- docks (a bar, a panel): no frame, on top, and the room they keep at an edge ---- */
+#define MAX_DOCKS 8
+static struct {
+    Window w;
+    long left, right, top, bottom;      /* the room it keeps (_NET_WM_STRUT_PARTIAL / _STRUT) */
+} DOCKS[MAX_DOCKS];
+static int N_DOCKS;
+
+static void read_strut(int i)
+{
+    Atom type;
+    int format;
+    unsigned long n, after;
+    unsigned char *data = NULL;
+    DOCKS[i].left = DOCKS[i].right = DOCKS[i].top = DOCKS[i].bottom = 0;
+    Atom names[2] = { AT[NET_STRUT_PARTIAL], AT[NET_STRUT] };
+    for (int k = 0; k < 2; k++) {
+        if (XGetWindowProperty(D, DOCKS[i].w, names[k], 0, 12, False, XA_CARDINAL, &type, &format, &n, &after,
+                               &data) == Success && data && n >= 4 && format == 32) {
+            long *v = (long *) data;
+            DOCKS[i].left = v[0], DOCKS[i].right = v[1], DOCKS[i].top = v[2], DOCKS[i].bottom = v[3];
+            XFree(data);
+            return;
+        }
+        if (data)
+            XFree(data);
+        data = NULL;
+    }
+}
+
+/* the screen without the docks' room: where windows are maximised and put */
+static void work_area(int *x, int *y, int *w, int *h)
+{
+    int sw, sh;
+    screen_size(&sw, &sh);
+    long l = 0, r = 0, t = 0, b = 0;
+    for (int i = 0; i < N_DOCKS; i++) {
+        if (DOCKS[i].left > l) l = DOCKS[i].left;
+        if (DOCKS[i].right > r) r = DOCKS[i].right;
+        if (DOCKS[i].top > t) t = DOCKS[i].top;
+        if (DOCKS[i].bottom > b) b = DOCKS[i].bottom;
+    }
+    *x = (int) l, *y = (int) t, *w = sw - (int) (l + r), *h = sh - (int) (t + b);
+}
+
+static void publish_workarea(void)
+{
+    int x, y, w, h;
+    work_area(&x, &y, &w, &h);
+    long v[4] = { x, y, w, h };
+    XChangeProperty(D, ROOT, AT[NET_WORKAREA], XA_CARDINAL, 32, PropModeReplace, (unsigned char *) v, 4);
+}
+
+static int dock_index(Window w)
+{
+    for (int i = 0; i < N_DOCKS; i++)
+        if (DOCKS[i].w == w)
+            return i;
+    return -1;
+}
+
+static void docks_on_top(void);
+static void refit_maximized(void);
+
+static void add_dock(Window w)
+{
+    if (dock_index(w) >= 0 || N_DOCKS == MAX_DOCKS)
+        return;
+    DOCKS[N_DOCKS].w = w;
+    XSelectInput(D, w, PropertyChangeMask | StructureNotifyMask);
+    read_strut(N_DOCKS++);
+    publish_workarea();
+    refit_maximized();
+    docks_on_top();
+}
+
+static void remove_dock(Window w)
+{
+    int i = dock_index(w);
+    if (i < 0)
+        return;
+    DOCKS[i] = DOCKS[--N_DOCKS];
+    publish_workarea();
+    refit_maximized();
+}
+
+/* ---- focus and stacking ---- */
+static void raise_client(Client *c)
+{
+    XRaiseWindow(D, c->frame);
+    place_grip(c);
+    if (!c->fullscreen)
+        docks_on_top();             /* a bar stays over windows; a fullscreen game stays over it */
+}
+
+static void focus(Client *c)
+{
+    Client *old = FOCUS;
+    FOCUS = c;
+    if (c) {
+        /* most recently focused first in the list: that's the Alt+Tab order */
+        Client **pp = &CLIENTS;
+        while (*pp && *pp != c)
+            pp = &(*pp)->next;
+        if (*pp) {
+            *pp = c->next;
+            c->next = CLIENTS;
+            CLIENTS = c;
+        }
+        if (c->wants_input)
+            XSetInputFocus(D, c->win, RevertToPointerRoot, CurrentTime);
+        if (c->take_focus) {
+            XEvent ev = { .xclient = { .type = ClientMessage, .window = c->win, .message_type = AT[WM_PROTOCOLS],
+                                       .format = 32, .data.l = { (long) AT[WM_TAKE_FOCUS], CurrentTime } } };
+            XSendEvent(D, c->win, False, NoEventMask, &ev);
+        }
+        XChangeProperty(D, ROOT, AT[NET_ACTIVE], XA_WINDOW, 32, PropModeReplace, (unsigned char *) &c->win, 1);
+        draw_frame(c);
+    } else {
+        XSetInputFocus(D, PointerRoot, RevertToPointerRoot, CurrentTime);
+        XDeleteProperty(D, ROOT, AT[NET_ACTIVE]);
+    }
+    if (old && old != c)
+        draw_frame(old);
+    update_client_list();
+}
+
+static void close_client(Client *c)
+{
+    if (c->can_delete) {        /* ask nicely: the program may want to save first */
+        XEvent ev = { .xclient = { .type = ClientMessage, .window = c->win, .message_type = AT[WM_PROTOCOLS],
+                                   .format = 32, .data.l = { (long) AT[WM_DELETE], CurrentTime } } };
+        XSendEvent(D, c->win, False, NoEventMask, &ev);
+    } else {
+        XKillClient(D, c->win);
+    }
+}
+
+static int on_this_desk(const struct Client *c);
+static void read_n_desks(void);
+
+/* ---- minimised: no panel to go to; the window waits in slynxcontrol (Super) ---- */
+static void end_drag(int cancel, Time t, const char *why);
+
+static void minimize(Client *c)
+{
+    if (c->minimized)
+        return;
+    /* being dragged (Chromium minimised itself mid-resize, 26 + 29 Nov): the drag ends with it,
+     * else the mouse stays held for a window no one sees */
+    if (DRAG.c == c && DRAG.mode)
+        end_drag(0, CurrentTime, "its window was minimised");
+    c->minimized = 1;
+    c->hot = c->down = 0;
+    XUnmapWindow(D, c->grip);
+    XUnmapWindow(D, c->frame);          /* the program's window stays mapped inside: no Unmap for it */
+    set_wm_state(c->win, IconicState);
+    set_net_state(c);
+    if (FOCUS == c) {                   /* the focus goes to the one used before that is still there */
+        Client *next = NULL;
+        for (Client *o = CLIENTS; o && !next; o = o->next)
+            if (o != c && !o->minimized && on_this_desk(o))
+                next = o;
+        FOCUS = NULL;
+        focus(next);
+        if (next)
+            raise_client(next);
+    }
+}
+
+static void restore(Client *c)
+{
+    if (!c->minimized)
+        return;
+    c->minimized = 0;
+    if (!on_this_desk(c)) {             /* its workspace isn't shown: it comes when that one does */
+        c->away = 1;
+        set_wm_state(c->win, NormalState);
+        set_net_state(c);
+        return;
+    }
+    XMapWindow(D, c->frame);
+    place_grip(c);
+    set_wm_state(c->win, NormalState);
+    set_net_state(c);
+}
+
+/* ---- workspaces: 1 to start, up to 4 (~/.config/slynx/wm: workspaces, set in
+ * slynxsys). A window belongs to one; switching hides the others' windows as minimising does (the
+ * frame unmapped, the program notices nothing). EWMH, so pagers and tools understand them:
+ * _NET_NUMBER_OF_DESKTOPS, _NET_CURRENT_DESKTOP, _NET_WM_DESKTOP; asked by message, they switch.
+ * Keys: Ctrl+Alt+←/→ the one before / after, Ctrl+Alt+1 … 4 that one, with Shift the active
+ * window goes along. Alt+Tab stays on the workspace shown. ---- */
+#define MAX_DESKS 4
+static int N_DESKS = 1, CUR_DESK;
+
+static int on_this_desk(const Client *c)
+{
+    return c->desk < 0 || c->desk == CUR_DESK;
+}
+
+static void set_wm_desktop(Client *c)
+{
+    long d = c->desk < 0 ? 0xFFFFFFFFL : c->desk;
+    XChangeProperty(D, c->win, AT[NET_WM_DESKTOP], XA_CARDINAL, 32, PropModeReplace, (unsigned char *) &d, 1);
+}
+
+static void publish_desks(void)
+{
+    long n = N_DESKS, cur = CUR_DESK;
+    XChangeProperty(D, ROOT, AT[NET_N_DESKTOPS], XA_CARDINAL, 32, PropModeReplace, (unsigned char *) &n, 1);
+    XChangeProperty(D, ROOT, AT[NET_CUR_DESKTOP], XA_CARDINAL, 32, PropModeReplace, (unsigned char *) &cur, 1);
+    char names[64];
+    int len = 0;
+    for (int i = 0; i < N_DESKS; i++)
+        len += snprintf(names + len, sizeof names - (size_t) len, "%d", i + 1) + 1;   /* "1\0" "2\0" … */
+    XChangeProperty(D, ROOT, AT[NET_DESKTOP_NAMES], AT[UTF8], 8, PropModeReplace, (unsigned char *) names, len);
+}
+
+/* each window shown or hidden as its workspace is the one shown or not */
+static void show_desk(void)
+{
+    for (Client *c = CLIENTS; c; c = c->next) {
+        int here = on_this_desk(c);
+        if (!here && !c->away && !c->minimized) {
+            c->away = 1;
+            XUnmapWindow(D, c->grip);
+            XUnmapWindow(D, c->frame);
+        } else if (here && c->away) {
+            c->away = 0;
+            if (!c->minimized) {
+                XMapWindow(D, c->frame);
+                place_grip(c);
+            }
+        } else if (!here) {
+            c->away = 1;
+        }
+    }
+}
+
+static void go_desk(int d)
+{
+    if (d < 0 || d >= N_DESKS || d == CUR_DESK)
+        return;
+    CUR_DESK = d;
+    show_desk();
+    publish_desks();
+    Client *next = NULL;                /* the one last used there */
+    for (Client *c = CLIENTS; c && !next; c = c->next)
+        if (on_this_desk(c) && !c->minimized)
+            next = c;
+    FOCUS = NULL;
+    focus(next);                        /* not raised: the stacking is as it was there, and slynxcontrol
+                                         * (open while you pick a workspace) stays on top */
+}
+
+static void move_to_desk(Client *c, int d)
+{
+    if (!c || d < 0 || d >= N_DESKS)
+        return;
+    c->desk = d;
+    set_wm_desktop(c);
+    show_desk();
+}
+
+/* how many there are (the setting; fewer: the windows of those gone come to the last one left) */
+static void set_n_desks(int n)
+{
+    if (n < 1)
+        n = 1;
+    if (n > MAX_DESKS)
+        n = MAX_DESKS;
+    N_DESKS = n;
+    for (Client *c = CLIENTS; c; c = c->next)
+        if (c->desk >= N_DESKS) {
+            c->desk = N_DESKS - 1;
+            set_wm_desktop(c);
+        }
+    if (CUR_DESK >= N_DESKS)
+        CUR_DESK = N_DESKS - 1;
+    show_desk();
+    publish_desks();
+}
+
+static void read_n_desks(void)
+{
+    set_n_desks(sx_setting_int("wm", "workspaces", 1, 1, MAX_DESKS));
+}
+
+/* you go to another window (Alt+Tab, slynxcontrol): a fullscreen one you leave is minimised, as
+ * it covers the whole desktop (and the right click on it); going back brings it back fullscreen.
+ * Only when you switch: a game opening a window of its own keeps its place. */
+static void switch_to(Client *c)
+{
+    Client *from = FOCUS;
+    if (!on_this_desk(c))               /* on another workspace: we go there */
+        go_desk(c->desk);
+    restore(c);
+    focus(c);
+    raise_client(c);
+    if (from && from != c && from->fullscreen && !from->minimized &&
+        fs_setting("fullscreen-minimise"))
+        minimize(from);
+}
+
+/* round corners (the theme's radius; the compositor cuts them): a framed window, not maximised or
+ * fullscreen, where a round corner would only look broken; and what a slynx program marks
+ * _SLYNX_ROUND (its menus, lists, notes: the value is their border's width) */
+/* the program in one of our frames (comp: shows a new frame once that has drawn) */
+static Window client_of(Window frame)
+{
+    Client *c = find(frame);
+    return c && c->frame == frame ? c->win : None;
+}
+
+static int wants_round(Window id, int *ring)
+{
+    *ring = 0;
+    Client *c = find(id);
+    if (c) {
+        *ring = c->b;
+        return c->frame == id && c->decorated && !c->maximized && !c->fullscreen;
+    }
+    Atom type;
+    int format;
+    unsigned long n, after;
+    unsigned char *data = NULL;
+    int on = 0;
+    if (XGetWindowProperty(D, id, XInternAtom(D, "_SLYNX_ROUND", False), 0, 1, False, XA_CARDINAL, &type, &format,
+                           &n, &after, &data) == Success && data && n == 1 && format == 32) {
+        on = 1;
+        *ring = (int) *(long *) data;
+    }
+    if (data)
+        XFree(data);
+    return on;
+}
+
+static void update_round(Client *c)
+{
+    int ring;
+    int on = wants_round(c->frame, &ring);
+    comp_set_round(c->frame, on, ring);
+}
+
+/* the border's colour for the compositor's rings round the corners */
+static void border_to_comp(void)
+{
+    XRenderColor rc = A->theme.border.color;
+    comp_set_border_color(rc);
+}
+
+static void set_maximized(Client *c, int on)
+{
+    if (c->fullscreen || on == c->maximized)
+        return;
+    if (on) {
+        c->sx = c->x, c->sy = c->y, c->sw = c->w, c->sh = c->h;
+        work_area(&c->x, &c->y, &c->w, &c->h);
+    } else {
+        c->x = c->sx, c->y = c->sy, c->w = c->sw, c->h = c->sh;
+    }
+    c->maximized = on;
+    set_net_state(c);
+    apply_geometry(c);
+    update_round(c);
+}
+
+static void set_fullscreen(Client *c, int on)
+{
+    if (on == c->fullscreen)
+        return;
+    if (on) {
+        if (!c->maximized)
+            c->sx = c->x, c->sy = c->y, c->sw = c->w, c->sh = c->h;
+        c->b = c->t = 0;
+        c->x = c->y = 0;
+        screen_size(&c->w, &c->h);
+        raise_client(c);
+    } else {
+        c->b = c->decorated ? border_px() : 0;
+        c->t = c->decorated ? title_px() : 0;
+        if (c->maximized) {
+            work_area(&c->x, &c->y, &c->w, &c->h);
+        } else {
+            c->x = c->sx, c->y = c->sy, c->w = c->sw, c->h = c->sh;
+        }
+    }
+    c->fullscreen = on;
+    set_net_state(c);
+    apply_geometry(c);
+    update_round(c);
+}
+
+/* docks over the windows; but a fullscreen window in front (a game) stays over everything */
+static void docks_on_top(void)
+{
+    for (Client *c = CLIENTS; c; c = c->next)
+        if (c == FOCUS && c->fullscreen && !c->minimized)
+            return;
+    for (int i = 0; i < N_DOCKS; i++)
+        XRaiseWindow(D, DOCKS[i].w);
+}
+
+/* a dock came, went or changed its room: maximised windows fit what is left */
+static void refit_maximized(void)
+{
+    for (Client *c = CLIENTS; c; c = c->next)
+        if (c->maximized && !c->fullscreen) {
+            work_area(&c->x, &c->y, &c->w, &c->h);
+            apply_geometry(c);
+        }
+}
+
+/* ---- taking a window in, letting it go ---- */
+static void manage(Window w)
+{
+    XWindowAttributes wa;
+    if (find(w) || !XGetWindowAttributes(D, w, &wa) || wa.override_redirect)
+        return;
+    Atom type = window_type(w);
+    if (type == AT[NET_TYPE_DOCK] || type == AT[NET_TYPE_DESKTOP] || type == AT[NET_TYPE_SPLASH] ||
+        type == AT[NET_TYPE_NOTIFICATION] || type == AT[NET_TYPE_TOOLTIP] || type == AT[NET_TYPE_DROPDOWN] ||
+        type == AT[NET_TYPE_POPUP]) {
+        XMapWindow(D, w);       /* these keep no frame and aren't ours to move */
+        if (type == AT[NET_TYPE_DOCK])
+            add_dock(w);        /* a bar: the room it keeps, and on top */
+        return;
+    }
+    Client *c = calloc(1, sizeof *c);
+    c->win = w;
+    c->decorated = wants_frame(w);
+    c->b = c->decorated ? border_px() : 0;
+    c->t = c->decorated ? title_px() : 0;
+    read_title(c);
+    read_icon(c);
+    read_hints(c);
+
+    /* where: where it asked, or in the middle (over its parent, for a dialog) */
+    int sw, sh;
+    screen_size(&sw, &sh);
+    c->w = wa.width + 2 * c->b;
+    c->h = wa.height + 2 * c->b + c->t;
+    Window parent = None;
+    XGetTransientForHint(D, w, &parent);
+    Client *pc = parent ? find(parent) : NULL;
+    XSizeHints sh_hints;
+    long supplied;
+    int asked = XGetWMNormalHints(D, w, &sh_hints, &supplied) && (sh_hints.flags & (USPosition | PPosition));
+    if (wa.map_state == IsViewable) {
+        /* already on the screen (we just started, or restarted): the frame goes around it, so the
+         * window itself stays exactly where it is */
+        c->x = wa.x - c->b;
+        c->y = wa.y - c->b - c->t;
+    } else if (pc) {
+        c->x = pc->x + (pc->w - c->w) / 2;
+        c->y = pc->y + (pc->h - c->h) / 2;
+    } else if (asked && (wa.x || wa.y)) {
+        c->x = wa.x;
+        c->y = wa.y;
+    } else {                        /* in the middle of what the docks leave */
+        int ax, ay, aw, ah;
+        work_area(&ax, &ay, &aw, &ah);
+        c->x = ax + (aw - c->w) / 2;
+        c->y = ay + (ah - c->h) / 2;
+        (void) sw, (void) sh;
+    }
+    if (c->x < 0)
+        c->x = 0;
+    if (c->y < 0)
+        c->y = 0;
+
+    XSetWindowAttributes at = {
+        .background_pixel = A->theme.border.pixel,
+        .event_mask = SubstructureRedirectMask | SubstructureNotifyMask | ExposureMask | ButtonPressMask |
+                      ButtonReleaseMask | PointerMotionMask | LeaveWindowMask,
+        .cursor = CUR_NORMAL,
+    };
+    /* a see-through program (32 bits with alpha) gets a 32-bit frame: in a 24-bit one its alpha
+     * would be lost. The frame itself stays solid (alpha all on). */
+    c->argb = wa.depth == 32 && sx_argb_visual(A) && comp_active();
+    if (c->argb) {
+        at.background_pixel = sx_argb_pixel(&A->theme.border);
+        at.border_pixel = 0;
+        at.colormap = A->argb_cmap;
+        c->canvas.argb = 1;
+        c->frame = XCreateWindow(D, ROOT, c->x, c->y, c->w, c->h, 0, 32, InputOutput, A->argb_visual,
+                                 CWBackPixel | CWBorderPixel | CWColormap | CWEventMask | CWCursor, &at);
+    } else {
+        c->frame = XCreateWindow(D, ROOT, c->x, c->y, c->w, c->h, 0, A->depth, InputOutput, A->visual,
+                                 CWBackPixel | CWEventMask | CWCursor, &at);
+    }
+    XSetWindowAttributes ga = { .event_mask = ButtonPressMask | ButtonReleaseMask | PointerMotionMask,
+                                .cursor = CUR_SIZE[8] };
+    c->grip = XCreateWindow(D, ROOT, 0, 0, 1, 1, 0, 0, InputOnly, CopyFromParent, CWEventMask | CWCursor, &ga);
+
+    XAddToSaveSet(D, w);                /* if we crash, X puts the window back on the root */
+    XSetWindowBorderWidth(D, w, 0);
+    if (wa.map_state == IsViewable)
+        c->ignore_unmap++;              /* reparenting a shown window unmaps it once */
+    XReparentWindow(D, w, c->frame, c->b, c->b + c->t);
+    XSelectInput(D, w, PropertyChangeMask);
+    /* clicks on the window come to us first (to focus and raise), then go on to the program */
+    XGrabButton(D, AnyButton, AnyModifier, w, False, ButtonPressMask, GrabModeSync, GrabModeAsync, None, None);
+
+    c->desk = CUR_DESK;                 /* a new window: on the workspace shown; after a restart: its own */
+    {
+        Atom ty;
+        int fm;
+        unsigned long nn, af;
+        long *dv = NULL;
+        if (XGetWindowProperty(D, w, AT[NET_WM_DESKTOP], 0, 1, False, XA_CARDINAL, &ty, &fm, &nn, &af,
+                               (unsigned char **) &dv) == Success && dv) {
+            if (nn == 1)
+                c->desk = (unsigned long) dv[0] == 0xFFFFFFFFUL ? -1 : dv[0] < N_DESKS ? (int) dv[0] : N_DESKS - 1;
+            XFree(dv);
+        }
+    }
+    set_wm_desktop(c);
+    c->next = CLIENTS;
+    CLIENTS = c;
+    apply_geometry(c);
+    XMapWindow(D, w);
+    XMapWindow(D, c->frame);
+    set_wm_state(w, NormalState);
+    raise_client(c);
+    focus(c);
+
+    /* a window that starts out fullscreen or maximised (games, video players) */
+    Atom t2;
+    int fmt;
+    unsigned long n, after;
+    Atom *st = NULL;
+    if (XGetWindowProperty(D, w, AT[NET_STATE], 0, 8, False, XA_ATOM, &t2, &fmt, &n, &after,
+                           (unsigned char **) &st) == Success && st) {
+        for (unsigned long i = 0; i < n; i++) {
+            if (st[i] == AT[NET_FULLSCREEN])
+                set_fullscreen(c, 1);
+            if (st[i] == AT[NET_MAX_V] || st[i] == AT[NET_MAX_H])
+                set_maximized(c, 1);
+        }
+        XFree(st);
+    }
+}
+
+static void end_drag(int cancel, Time t, const char *why);
+
+static void unmanage(Client *c, int destroyed)
+{
+    if (!destroyed) {
+        XGrabServer(D);
+        XUngrabButton(D, AnyButton, AnyModifier, c->win);
+        XReparentWindow(D, c->win, ROOT, c->x + c->b, c->y + c->b + c->t);
+        XRemoveFromSaveSet(D, c->win);
+        set_wm_state(c->win, WithdrawnState);
+        XUngrabServer(D);
+    }
+    sx_canvas_free(&c->canvas);
+    sx_image_free(c->icon);
+    XDestroyWindow(D, c->frame);
+    XDestroyWindow(D, c->grip);
+    Client **pp = &CLIENTS;
+    while (*pp && *pp != c)
+        pp = &(*pp)->next;
+    if (*pp)
+        *pp = c->next;
+    if (DRAG.c == c && DRAG.mode)
+        end_drag(0, CurrentTime, "its window went away");
+    if (FOCUS == c) {
+        FOCUS = NULL;
+        focus(CLIENTS);         /* the one used before it */
+        if (CLIENTS)
+            raise_client(CLIENTS);
+    }
+    free(c);
+    update_client_list();
+}
+
+/* ---- the root menu: a right-click on the empty desktop ---- */
+static char MENU[4096] = "slynxnav";
+static char CONTROL[4096] = "slynxcontrol";   /* the same way: next to us, else from PATH */
+
+/* slynxnav from the same folder as this program (the build folder while developing), else from PATH */
+static void find_menu(void)
+{
+    char self[3900];
+    ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1);
+    if (n <= 0)
+        return;
+    self[n] = 0;
+    char *slash = strrchr(self, '/');
+    if (!slash)
+        return;
+    *slash = 0;
+    char path[4000];
+    snprintf(path, sizeof path, "%s/slynxnav", self);
+    if (access(path, X_OK) == 0)
+        sx_sh_quote(path, MENU, sizeof MENU);
+    snprintf(path, sizeof path, "%s/slynxcontrol", self);
+    snprintf(CONTROL, sizeof CONTROL, "%s", access(path, X_OK) == 0 ? path : "slynxcontrol");
+}
+
+
+/* ---- dragging ---- */
+static int edges_at(Client *c, int rx, int ry)
+{
+    int e = 0, g = grip_px() + sx_px(A, 10);    /* corners are generous */
+    if (rx < c->x + g)
+        e |= E_LEFT;
+    else if (rx >= c->x + c->w - g)
+        e |= E_RIGHT;
+    if (ry < c->y + g)
+        e |= E_TOP;
+    else if (ry >= c->y + c->h - g)
+        e |= E_BOTTOM;
+    return e ? e : E_RIGHT | E_BOTTOM;
+}
+
+static Cursor cursor_for(int e)
+{
+    int i = (e & E_LEFT ? 0 : e & E_RIGHT ? 2 : 1) + 3 * (e & E_TOP ? 0 : e & E_BOTTOM ? 2 : 1);
+    return CUR_SIZE[i];
+}
+
+static void start_drag(Client *c, int mode, int edges, int rx, int ry, Time t)
+{
+    if (c->fullscreen || (c->maximized && mode == DRAG_RESIZE))
+        return;
+    /* the mouse is ours until it's let go; if another program holds it (a menu just closing),
+     * there is no drag: we'd never hear the release */
+    if (XGrabPointer(D, ROOT, False, ButtonReleaseMask | PointerMotionMask, GrabModeAsync, GrabModeAsync, None,
+                     mode == DRAG_MOVE ? CUR_MOVE : cursor_for(edges), t) != GrabSuccess)
+        return;
+    DRAG = (typeof(DRAG)) { mode, edges, c, rx, ry, c->x, c->y, c->w, c->h };
+    /* when and where it began, for a drag that won't end (26 Nov: a resize held mouse and keyboard
+     * after Chromium was minimised, and the log only said that it ended) */
+    char when[16];
+    time_t now = time(NULL);
+    strftime(when, sizeof when, "%H:%M:%S", localtime(&now));
+    fprintf(stderr, "slynx-wm %s: a %s began on \"%s\" (%s%s%s%s at %d,%d)\n", when,
+            mode == DRAG_MOVE ? "move" : "resize", c->title, mode == DRAG_MOVE ? "title bar" : "edge",
+            edges & E_LEFT ? " left" : edges & E_RIGHT ? " right" : "", edges & E_TOP ? " top" : edges & E_BOTTOM ? " bottom" : "",
+            "", rx, ry);
+    /* the keyboard too, for Escape: a drag can always be ended from the keyboard */
+    XGrabKeyboard(D, ROOT, False, GrabModeAsync, GrabModeAsync, t);
+}
+
+/* the drag is over: let go of the mouse and the keyboard; cancelled (Escape): back where it was */
+static void apply_geometry(Client *c);
+static void end_drag(int cancel, Time t, const char *why)
+{
+    if (!DRAG.mode)
+        return;
+    if (why)
+    {
+        char when[16];
+        time_t now = time(NULL);
+        strftime(when, sizeof when, "%H:%M:%S", localtime(&now));
+        fprintf(stderr, "slynx-wm %s: a %s ended: %s\n", when, DRAG.mode == DRAG_MOVE ? "move" : "resize", why);
+    }
+    if (cancel && DRAG.c) {
+        Client *c = DRAG.c;
+        c->x = DRAG.x, c->y = DRAG.y, c->w = DRAG.w, c->h = DRAG.h;
+        apply_geometry(c);
+    }
+    DRAG.mode = DRAG_NONE;
+    XUngrabPointer(D, t);
+    XUngrabKeyboard(D, t);
+}
+
+static void drag_to(int rx, int ry)
+{
+    Client *c = DRAG.c;
+    int dx = rx - DRAG.px, dy = ry - DRAG.py;
+    if (DRAG.mode == DRAG_MOVE && c->maximized) {
+        /* pulling a maximised window away: once the pointer has really moved, it comes back to
+         * its own size, under the pointer at the same spot of the title */
+        if (abs(dx) < sx_px(A, 8) && abs(dy) < sx_px(A, 8))
+            return;
+        double f = (double) (DRAG.px - c->x) / c->w;
+        set_maximized(c, 0);
+        DRAG.x = DRAG.px - (int) (f * c->w);
+        DRAG.y = DRAG.py - c->t / 2 - c->b;
+    }
+    if (DRAG.mode == DRAG_MOVE) {
+        c->x = DRAG.x + dx;
+        c->y = DRAG.y + dy;
+        XMoveWindow(D, c->frame, c->x, c->y);
+        place_grip(c);
+        send_configure(c);
+        return;
+    }
+    int x = DRAG.x, y = DRAG.y, w = DRAG.w, h = DRAG.h;
+    int minw = c->min_w + 2 * c->b, minh = c->min_h + 2 * c->b + c->t;
+    if (DRAG.edges & E_RIGHT)
+        w = DRAG.w + dx;
+    if (DRAG.edges & E_BOTTOM)
+        h = DRAG.h + dy;
+    if (DRAG.edges & E_LEFT) {
+        w = DRAG.w - dx;
+        if (w < minw)
+            w = minw;
+        x = DRAG.x + DRAG.w - w;
+    }
+    if (DRAG.edges & E_TOP) {
+        h = DRAG.h - dy;
+        if (h < minh)
+            h = minh;
+        y = DRAG.y + DRAG.h - h;
+    }
+    c->x = x, c->y = y;
+    c->w = w < minw ? minw : w;
+    c->h = h < minh ? minh : h;
+    apply_geometry(c);
+}
+
+/* ---- events ---- */
+static void on_button_press(XButtonEvent *e)
+{
+    Client *c = find(e->window);
+    if (!c) {
+        if (e->window == ROOT && e->button == Button3) {
+            sx_spawn_sh(MENU, NULL);
+            XUngrabPointer(D, e->time);         /* the menu takes the mouse; let go of it */
+        }
+        else
+            XAllowEvents(D, ReplayPointer, e->time);    /* never leave the pointer frozen */
+        return;
+    }
+    if (e->window == c->win) {
+        /* a click into a program's window: focus and raise it, and with Alt: move / resize */
+        int alt = e->state & Mod1Mask;
+        if (c != FOCUS) {
+            /* a first click that gets lost shows up here: did it reach us, and was it passed on? */
+            fprintf(stderr, "slynx-wm: first click into \"%s\" (button %u): focused, passed on to it\n",
+                    c->title, e->button);
+            focus(c);
+        }
+        raise_client(c);
+        if (alt && (e->button == Button1 || e->button == Button3)) {
+            XAllowEvents(D, AsyncPointer, e->time);
+            start_drag(c, e->button == Button1 ? DRAG_MOVE : DRAG_RESIZE, edges_at(c, e->x_root, e->y_root),
+                       e->x_root, e->y_root, e->time);
+        } else {
+            XAllowEvents(D, ReplayPointer, e->time);    /* the program gets its click */
+        }
+        return;
+    }
+    if (e->window == c->grip && e->button != Button1) {
+        /* the edge just outside a window is the desktop for any other button: the right click
+         * there opens the menu, as anywhere on the desktop */
+        if (e->button == Button3)
+            sx_spawn_sh(MENU, NULL);
+        return;
+    }
+    focus(c);
+    raise_client(c);
+    if (e->window == c->grip) {
+        start_drag(c, DRAG_RESIZE, edges_at(c, e->x_root, e->y_root), e->x_root, e->y_root, e->time);
+        return;
+    }
+    /* the frame: a title button, or the title bar to drag */
+    if (e->button != Button1)
+        return;
+    for (int which = 1; which <= 3; which++) {
+        int bx, by, bw, bh;
+        button_box(c, which, &bx, &by, &bw, &bh);
+        if (e->x >= bx && e->x < bx + bw && e->y >= by && e->y < by + bh) {
+            c->down = which;
+            draw_frame(c);
+            return;
+        }
+    }
+    if (c == LAST_TITLE_CLIENT && e->time - LAST_TITLE_CLICK < 400) {    /* double-click */
+        LAST_TITLE_CLIENT = NULL;
+        set_maximized(c, !c->maximized);
+        return;
+    }
+    LAST_TITLE_CLICK = e->time;
+    LAST_TITLE_CLIENT = c;
+    start_drag(c, DRAG_MOVE, 0, e->x_root, e->y_root, e->time);
+}
+
+static void snap(Client *c, int rx, int ry)
+{
+    int sw, sh, edge = sx_px(A, TOUCH ? 12 : 2);     /* a finger stops a little short of the edge */
+    screen_size(&sw, &sh);
+    if (c->fullscreen || c->maximized)
+        return;
+    if (ry <= edge) {
+        set_maximized(c, 1);
+        return;
+    }
+    if (rx > edge && rx < sw - 1 - edge)
+        return;
+    int x, y, w, h;
+    work_area(&x, &y, &w, &h);
+    c->x = rx <= edge ? x : x + w - w / 2;
+    c->y = y;
+    c->w = w / 2;
+    c->h = h;
+    apply_geometry(c);
+    update_round(c);
+}
+
+static void on_button_release(XButtonEvent *e)
+{
+    if (DRAG.mode) {
+        if (DRAG.mode == DRAG_MOVE && SNAP && DRAG.c)
+            snap(DRAG.c, e->x_root, e->y_root);
+        end_drag(0, e->time, "the button was let go");     /* logged too: a drag that never ends shows */
+        return;
+    }
+    Client *c = find(e->window);
+    if (!c || !c->down)
+        return;
+    int which = c->down;
+    c->down = 0;
+    if (c->hot == which) {
+        if (which == 1)
+            close_client(c);
+        else if (which == 2)
+            set_maximized(c, !c->maximized);
+        else {
+            minimize(c);
+            return;
+        }
+    }
+    draw_frame(c);
+}
+
+static void on_motion(XMotionEvent *e)
+{
+    if (DRAG.mode) {
+        /* is a button really still held? Asked of X itself, not taken from the event (a mouse
+         * with extra buttons, a release that went elsewhere): none held, the drag is over */
+        Window r, ch;
+        int rx, ry, wx, wy;
+        unsigned mask = 0;
+        XQueryPointer(D, ROOT, &r, &ch, &rx, &ry, &wx, &wy, &mask);
+        if (!(mask & (Button1Mask | Button2Mask | Button3Mask)) ||
+            !(e->state & (Button1Mask | Button2Mask | Button3Mask))) {
+            char why[96];
+            snprintf(why, sizeof why, "no button held (event state %#x, pointer %#x)", e->state, mask);
+            if (DRAG.mode == DRAG_MOVE && SNAP && DRAG.c)    /* let go: the release came first */
+                snap(DRAG.c, rx, ry);
+            end_drag(0, e->time, why);
+            return;
+        }
+    }
+    /* only the newest position matters */
+    XEvent next;
+    while (XCheckTypedEvent(D, MotionNotify, &next))
+        e = &next.xmotion;
+    if (DRAG.mode) {
+        drag_to(e->x_root, e->y_root);
+        return;
+    }
+    Client *c = find(e->window);
+    if (!c)
+        return;
+    if (e->window == c->grip) {
+        XDefineCursor(D, c->grip, cursor_for(edges_at(c, e->x_root, e->y_root)));
+        return;
+    }
+    if (e->window != c->frame)
+        return;
+    int hot = 0;
+    for (int which = 1; which <= 3; which++) {
+        int bx, by, bw, bh;
+        button_box(c, which, &bx, &by, &bw, &bh);
+        if (e->x >= bx && e->x < bx + bw && e->y >= by && e->y < by + bh)
+            hot = which;
+    }
+    if (hot != c->hot) {
+        c->hot = hot;
+        draw_frame(c);
+    }
+}
+
+static void on_configure_request(XConfigureRequestEvent *e)
+{
+    Client *c = find(e->window);
+    if (!c || c->win != e->window) {
+        /* not ours (yet): just do what it asks */
+        XWindowChanges wc = { e->x, e->y, e->width, e->height, e->border_width, e->above, e->detail };
+        XConfigureWindow(D, e->window, e->value_mask, &wc);
+        return;
+    }
+    if (c->fullscreen || c->maximized) {
+        send_configure(c);      /* it stays as it is, but it hears where it is */
+        return;
+    }
+    if (e->value_mask & CWWidth)
+        c->w = e->width + 2 * c->b;
+    if (e->value_mask & CWHeight)
+        c->h = e->height + 2 * c->b + c->t;
+    if (e->value_mask & CWX)
+        c->x = e->x - c->b;
+    if (e->value_mask & CWY)
+        c->y = e->y - c->b - c->t;
+    apply_geometry(c);
+}
+
+static void start_control(void);
+
+static void on_client_message(XClientMessageEvent *e)
+{
+    if (e->window == ROOT) {            /* a pager, slynxcontrol: another workspace, or how many */
+        if (e->message_type == XInternAtom(D, "_SLYNX_CONTROL", False))   /* slynxhandle's tap: as Super */
+            start_control();
+        else if (e->message_type == AT[NET_CUR_DESKTOP])
+            go_desk((int) e->data.l[0]);
+        else if (e->message_type == AT[NET_N_DESKTOPS])
+            set_n_desks((int) e->data.l[0]);
+        return;
+    }
+    Client *c = find(e->window);
+    if (!c)
+        return;
+    if (e->message_type == AT[NET_WM_DESKTOP]) {
+        move_to_desk(c, (unsigned long) e->data.l[0] == 0xFFFFFFFFUL ? -1 : (int) e->data.l[0]);
+        if (c->desk < 0)
+            show_desk();
+        return;
+    }
+    if (e->message_type == AT[NET_STATE]) {
+        /* data.l[0]: 0 remove, 1 add, 2 toggle; l[1], l[2]: which states */
+        for (int i = 1; i <= 2; i++) {
+            Atom s = (Atom) e->data.l[i];
+            int act = (int) e->data.l[0];
+            if (s == AT[NET_FULLSCREEN])
+                set_fullscreen(c, act == 2 ? !c->fullscreen : act);
+            else if (s == AT[NET_MAX_V] || s == AT[NET_MAX_H])
+                set_maximized(c, act == 2 ? !c->maximized : act);
+        }
+    } else if (e->message_type == AT[NET_ACTIVE]) {
+        if (e->data.l[0] == 2)          /* you chose it (slynxcontrol, a pager) */
+            switch_to(c);
+        else {                          /* the program itself asks */
+            restore(c);
+            focus(c);
+            raise_client(c);
+        }
+    } else if (e->message_type == AT[WM_CHANGE] && e->data.l[0] == IconicState) {
+        minimize(c);                    /* the program asks (ICCCM) */
+    } else if (e->message_type == AT[NET_CLOSE]) {
+        close_client(c);
+    }
+}
+
+/* ---- slynxcontrol, on the Super key: a tap alone opens it ----
+ * Super is grabbed passively, so while it is held the keyboard is ours and we see whether another
+ * key comes along (Super + something: kept for shortcuts). Released alone: slynxcontrol starts;
+ * it takes the keyboard itself and closes on Super or Esc. */
+static int SUPER_DOWN, SUPER_OTHER;
+static pid_t CONTROL_PID;
+
+static void start_control(void)
+{
+    if (CONTROL_PID > 0 && kill(CONTROL_PID, 0) == 0)
+        return;                         /* it's open: it closes itself */
+    pid_t p = fork();
+    if (p == 0) {
+        setsid();
+        signal(SIGCHLD, SIG_DFL);
+        execlp(CONTROL, CONTROL, (char *) NULL);
+        _exit(127);
+    }
+    CONTROL_PID = p;
+}
+
+/* touch mode (slynxsys → Appearance → Touch): its handle, slynxhandle, is there; it leaves by itself
+ * when touch mode goes off, and only one runs */
+static void start_handle(void)
+{
+    if (!sx_setting_bool("touch", "mode", 0))
+        return;
+    char path[4096];
+    snprintf(path, sizeof path, "%s", CONTROL);
+    char *slash = strrchr(path, '/');
+    if (slash)
+        snprintf(slash + 1, sizeof path - (size_t) (slash + 1 - path), "slynxhandle");
+    else
+        snprintf(path, sizeof path, "slynxhandle");
+    pid_t p = fork();
+    if (p == 0) {
+        setsid();
+        signal(SIGCHLD, SIG_DFL);
+        execlp(path, path, (char *) NULL);
+        _exit(127);
+    }
+}
+
+/* slynxshot (a picture of the screen) */
+static void start_shot(const char *how)
+{
+    sx_spawn((char *const[]) { "slynxshot", (char *) how, NULL }, NULL);
+}
+
+static void on_key_release(XKeyEvent *e)
+{
+    KeySym ks = XLookupKeysym(e, 0);
+    if ((ks == XK_Super_L || ks == XK_Super_R) && SUPER_DOWN) {
+        SUPER_DOWN = 0;
+        if (!SUPER_OTHER)
+            start_control();
+    }
+}
+
+/* the real slynxlock: its program file (not only its name, which any program can give itself
+ * with prctl and so keep the grab breaker away) is slynxlock, root's, writable only by root */
+static int is_our_locker(int pid)
+{
+    char link[64], exe[PATH_MAX];
+    snprintf(link, sizeof link, "/proc/%d/exe", pid);
+    ssize_t k = readlink(link, exe, sizeof exe - 1);
+    if (k <= 0)
+        return 0;
+    exe[k] = 0;
+    const char *b = strrchr(exe, '/');
+    struct stat st;
+    return b && !strcmp(b + 1, "slynxlock") && stat(exe, &st) == 0 && st.st_uid == 0 && !(st.st_mode & 022);
+}
+
+/* ---- Ctrl+Alt+Escape: the mouse or the keyboard is held by someone and won't let go ----
+ * X knows who: with the keyboard option grab:debug (slynxsys sets it), Ctrl+Alt+KP_Multiply makes
+ * it write the active grabs into its log, with the holder's pid. We press that (XTest: there's no
+ * number pad on a laptop), read the log, and end the holder; never slynxlock (holding them is its
+ * job), and when it's us (a stuck move), we let go ourselves. What happened goes in the session
+ * log, so the next time we know who did it. The bare "break all grabs" X also has stays off: it
+ * would open a locked screen too. */
+static void xorg_log(char *out, size_t n)
+{
+    const char *disp = getenv("DISPLAY"), *home = getenv("HOME"), *st = getenv("XDG_STATE_HOME");
+    int num = disp && strchr(disp, ':') ? atoi(strchr(disp, ':') + 1) : 0;
+    char cand[4][600];
+    snprintf(cand[0], sizeof cand[0], "%s/xorg/Xorg.%d.log", st && *st ? st : "", num);
+    snprintf(cand[1], sizeof cand[1], "%s/.local/state/xorg/Xorg.%d.log", home ? home : "", num);
+    snprintf(cand[2], sizeof cand[2], "%s/.local/share/xorg/Xorg.%d.log", home ? home : "", num);
+    snprintf(cand[3], sizeof cand[3], "/var/log/Xorg.%d.log", num);
+    time_t best = 0;
+    *out = 0;
+    for (int i = 0; i < 4; i++) {
+        struct stat sb;
+        if ((i || (st && *st)) && stat(cand[i], &sb) == 0 && sb.st_mtime >= best) {
+            best = sb.st_mtime;
+            snprintf(out, n, "%s", cand[i]);
+        }
+    }
+}
+
+static void press(KeySym ks, int down)
+{
+    KeyCode kc = XKeysymToKeycode(D, ks);
+    if (kc)
+        XTestFakeKeyEvent(D, kc, down, CurrentTime);
+}
+
+static void rescue(void)
+{
+    if (DRAG.mode) {                    /* it's us: a move or resize that never ended */
+        end_drag(1, CurrentTime, "Ctrl+Alt+Escape");
+        return;
+    }
+    char log[600];
+    xorg_log(log, sizeof log);
+    struct stat sb;
+    off_t from = *log && stat(log, &sb) == 0 ? sb.st_size : 0;
+    /* Ctrl+Alt+the number pad's star: pressed whole by us (the real Ctrl and Alt may be up by now) */
+    press(XK_Control_L, True);
+    press(XK_Alt_L, True);
+    press(XK_KP_Multiply, True);
+    press(XK_KP_Multiply, False);
+    press(XK_Alt_L, False);
+    press(XK_Control_L, False);
+    XSync(D, False);
+    usleep(300000);                     /* X writes its log */
+    FILE *f = *log ? fopen(log, "r") : NULL;
+    int ended = 0, seen = 0;
+    if (f) {
+        fseek(f, from, SEEK_SET);
+        /* whole lines (getline): X logs the holder's command line after its pid, and a long one
+         * read in 512-byte pieces could bring a "client pid N" of its own choosing */
+        char *line = NULL;
+        size_t cap = 0;
+        while (getline(&line, &cap, f) >= 0) {
+            char *c = strstr(line, "client pid ");
+            if (!c)
+                continue;
+            seen = 1;
+            int pid = atoi(c + 11);
+            char comm[64] = "?", path[64];
+            snprintf(path, sizeof path, "/proc/%d/comm", pid);
+            FILE *cf = fopen(path, "r");
+            if (cf) {
+                if (fgets(comm, sizeof comm, cf))
+                    comm[strcspn(comm, "\n")] = 0;
+                fclose(cf);
+            }
+            if (pid <= 1 || pid == getpid()) {
+                fprintf(stderr, "slynx-wm: Ctrl+Alt+Escape: slynx-wm held it; let go\n");
+                XUngrabPointer(D, CurrentTime);
+                XUngrabKeyboard(D, CurrentTime);
+            } else if (is_our_locker(pid)) {
+                fprintf(stderr, "slynx-wm: Ctrl+Alt+Escape: slynxlock holds it (the screen is locked); left alone\n");
+            } else {
+                fprintf(stderr, "slynx-wm: Ctrl+Alt+Escape: %s (pid %d) held the mouse or keyboard; ended it\n",
+                        comm, pid);
+                kill(pid, SIGTERM);
+                ended = 1;
+            }
+        }
+        free(line);
+        fclose(f);
+    }
+    if (!seen)
+        fprintf(stderr, "slynx-wm: Ctrl+Alt+Escape: X's log names nobody (%s; is the keyboard option grab:debug "
+                        "on?)\n", *log ? log : "no X log found");
+    (void) ended;
+    XFlush(D);
+}
+
+static void on_key(XKeyEvent *e)
+{
+    KeySym ks = XLookupKeysym(e, 0);
+    if (ks == XK_Escape && (e->state & ControlMask) && (e->state & Mod1Mask)) {
+        rescue();                       /* Ctrl+Alt+Escape: whoever holds mouse or keyboard */
+        return;
+    }
+    if (DRAG.mode) {                    /* during a drag the keyboard is ours: Escape cancels it */
+        if (ks == XK_Escape)
+            end_drag(1, e->time, "Escape");
+        return;
+    }
+    if (ks == XK_Super_L || ks == XK_Super_R) {
+        if (!SUPER_DOWN)
+            SUPER_OTHER = 0;
+        SUPER_DOWN = 1;
+        return;
+    }
+    if (media_key(ks))                  /* volume, microphone, touchpad: media.c */
+        return;
+    if (SUPER_DOWN) {                   /* Super + a key: a shortcut, not slynxcontrol */
+        SUPER_OTHER = 1;
+        if ((ks == XK_s || ks == XK_S) && (e->state & ShiftMask))
+            start_shot("--snip");       /* Super+Shift+S: a laptop's snip key (TUF: Fn+F6) */
+        return;
+    }
+    if (ks == XK_Print) {               /* Print: slynxshot, the part slynxsys says */
+        start_shot("--print");
+        return;
+    }
+    if ((e->state & ControlMask) && (e->state & Mod1Mask)) {   /* workspaces */
+        int to = ks == XK_Left ? CUR_DESK - 1 : ks == XK_Right ? CUR_DESK + 1
+               : ks >= XK_1 && ks <= XK_4 ? (int) (ks - XK_1) : -1;
+        if (to < 0 || to >= N_DESKS)
+            return;
+        if ((e->state & ShiftMask) && FOCUS)
+            move_to_desk(FOCUS, to);    /* the active window goes along */
+        go_desk(to);
+        if (e->state & ShiftMask)
+            for (Client *c = CLIENTS; c; c = c->next)
+                if (c->desk == to && !c->minimized) {
+                    switch_to(c);
+                    break;
+                }
+        return;
+    }
+    if (ks == XK_F4 && FOCUS)
+        close_client(FOCUS);
+    else if (ks == XK_Tab && CLIENTS && CLIENTS->next) {
+        /* the one used before; the next press goes further back (the list keeps the order) */
+        Client *c = NULL, *last = NULL;     /* on the workspace shown only */
+        for (Client *o = CLIENTS->next; o; o = o->next)
+            if (on_this_desk(o)) {
+                if (!c)
+                    c = o;
+                last = o;
+            }
+        if (e->state & ShiftMask)
+            c = last;
+        if (c)
+            switch_to(c);
+    }
+}
+
+static void grab_keys(void)
+{
+    unsigned mods[] = { 0, LockMask, Mod2Mask, LockMask | Mod2Mask };      /* with Caps / Num Lock too */
+    KeySym keys[] = { XK_F4, XK_Tab };
+    for (size_t k = 0; k < 2; k++)
+        for (size_t m = 0; m < 4; m++) {
+            KeyCode kc = XKeysymToKeycode(D, keys[k]);
+            XGrabKey(D, kc, Mod1Mask | mods[m], ROOT, True, GrabModeAsync, GrabModeAsync);
+            XGrabKey(D, kc, Mod1Mask | ShiftMask | mods[m], ROOT, True, GrabModeAsync, GrabModeAsync);
+        }
+    /* Ctrl+Alt (+Shift) ←, →, 1 … 4: workspaces */
+    KeySym desk_keys[] = { XK_Left, XK_Right, XK_1, XK_2, XK_3, XK_4 };
+    for (size_t k = 0; k < 6; k++)
+        for (size_t m = 0; m < 4; m++) {
+            KeyCode kc = XKeysymToKeycode(D, desk_keys[k]);
+            XGrabKey(D, kc, ControlMask | Mod1Mask | mods[m], ROOT, True, GrabModeAsync, GrabModeAsync);
+            XGrabKey(D, kc, ControlMask | Mod1Mask | ShiftMask | mods[m], ROOT, True, GrabModeAsync, GrabModeAsync);
+        }
+    /* Ctrl+Alt+Escape: the rescue when something holds the mouse */
+    KeyCode esc = XKeysymToKeycode(D, XK_Escape);
+    for (size_t m = 0; m < 4; m++)
+        XGrabKey(D, esc, ControlMask | Mod1Mask | mods[m], ROOT, True, GrabModeAsync, GrabModeAsync);
+    /* Print: slynxshot */
+    KeyCode prt = XKeysymToKeycode(D, XK_Print);
+    for (size_t m = 0; prt && m < 4; m++)
+        XGrabKey(D, prt, mods[m], ROOT, True, GrabModeAsync, GrabModeAsync);
+    /* Super alone: slynxcontrol */
+    KeySym supers[] = { XK_Super_L, XK_Super_R };
+    for (size_t k = 0; k < 2; k++)
+        for (size_t m = 0; m < 4; m++) {
+            KeyCode kc = XKeysymToKeycode(D, supers[k]);
+            if (kc) {
+                XGrabKey(D, kc, mods[m], ROOT, True, GrabModeAsync, GrabModeAsync);
+                /* with Shift already down too: a laptop's snip key sends Shift first, then Super, S */
+                XGrabKey(D, kc, ShiftMask | mods[m], ROOT, True, GrabModeAsync, GrabModeAsync);
+            }
+        }
+    /* a held key repeats as press, release, press …: no, only presses (the release is real) */
+    XkbSetDetectableAutoRepeat(D, True, NULL);
+}
+
+/* ---- the desktop's colour, from the theme ---- */
+static XftColor desktop_color(void)
+{
+    const char *v = sx_theme_get("desktop");
+    XftColor c;
+    if (!v || !XftColorAllocName(D, A->visual, A->cmap, v, &c))
+        c = A->theme.bg;
+    return c;
+}
+
+static XRenderColor theme_render_color(const char *name, const XftColor *fallback)
+{
+    const char *v = sx_theme_get(name);
+    XftColor c;
+    if (!v || !XftColorAllocName(D, A->visual, A->cmap, v, &c))
+        c = *fallback;
+    XRenderColor rc = c.color;
+    rc.alpha = 0xffff;
+    return rc;
+}
+
+/* The desktop, painted once as a picture the size of the screen: one colour, or a gradient from
+ * "desktop" to "desktop-to", top to bottom or left to right (desktop-mode, desktop-direction).
+ * It is the root window's background (what X shows when nobody composites), it is announced as
+ * _XROOTPMAP_ID (how X programs find the desktop picture), and the compositor puts it under the
+ * windows. A wallpaper later goes into the same picture. */
+static Pixmap DESK_PIX;
+static Picture DESK_PIC;
+
+static void paint_desktop(void)
+{
+    int sw, sh;
+    screen_size(&sw, &sh);
+    Pixmap pix = XCreatePixmap(D, ROOT, (unsigned) sw, (unsigned) sh, (unsigned) A->depth);
+    Picture pic = XRenderCreatePicture(D, pix, A->format, 0, NULL);
+    XRenderColor from = theme_render_color("desktop", &A->theme.bg);
+    const char *mode = sx_theme_get("desktop-mode");
+    if (mode && !strcmp(mode, "gradient")) {
+        XRenderColor to = theme_render_color("desktop-to", &A->theme.sidebar);
+        const char *dir = sx_theme_get("desktop-direction");
+        int across = dir && !strcmp(dir, "horizontal");
+        XLinearGradient lg = { { 0, 0 }, { XDoubleToFixed(across ? sw : 0), XDoubleToFixed(across ? 0 : sh) } };
+        XFixed stops[2] = { XDoubleToFixed(0), XDoubleToFixed(1) };
+        XRenderColor colors[2] = { from, to };
+        Picture grad = XRenderCreateLinearGradient(D, &lg, stops, colors, 2);
+        XRenderComposite(D, PictOpSrc, grad, None, pic, 0, 0, 0, 0, 0, 0, (unsigned) sw, (unsigned) sh);
+        XRenderFreePicture(D, grad);
+    } else {
+        XRenderFillRectangle(D, PictOpSrc, pic, &from, 0, 0, (unsigned) sw, (unsigned) sh);
+    }
+    XSetWindowBackgroundPixmap(D, ROOT, pix);
+    XClearWindow(D, ROOT);
+    Atom xr = XInternAtom(D, "_XROOTPMAP_ID", False), es = XInternAtom(D, "ESETROOT_PMAP_ID", False);
+    XChangeProperty(D, ROOT, xr, XA_PIXMAP, 32, PropModeReplace, (unsigned char *) &pix, 1);
+    XChangeProperty(D, ROOT, es, XA_PIXMAP, 32, PropModeReplace, (unsigned char *) &pix, 1);
+    comp_set_desktop_picture(pic);
+    if (DESK_PIC)                   /* the old one: nobody uses it any more */
+        XRenderFreePicture(D, DESK_PIC);
+    if (DESK_PIX)
+        XFreePixmap(D, DESK_PIX);
+    DESK_PIX = pix;
+    DESK_PIC = pic;
+}
+
+/* the theme was saved (slynxsys): new fonts, sizes, colours, at once */
+static void theme_saved(void)
+{
+    sx_theme_reload(A);
+    media_theme_changed();
+    comp_set_radius(sx_px(A, A->theme.radius));
+    border_to_comp();
+    for (Client *c = CLIENTS; c; c = c->next)
+        read_icon(c);               /* our icons take the theme's colours as they're read; and the setting may have changed */
+    comp_allow_direct(fs_setting("fullscreen-direct"));
+    for (Client *c = CLIENTS; c; c = c->next) {
+        if (c->decorated && !c->fullscreen) {
+            /* the window's own size stays; the frame grows or shrinks around it */
+            int cw = c->w - 2 * c->b, ch = c->h - 2 * c->b - c->t;
+            c->b = border_px();
+            c->t = title_px();
+            c->w = cw + 2 * c->b;
+            c->h = ch + 2 * c->b + c->t;
+        }
+        apply_geometry(c);
+        update_round(c);                /* its border's width may be new: the corners' ring too */
+    }
+    paint_desktop();
+    bridge_all(A);                      /* GTK, Qt, fontconfig, Xft follow the theme too */
+}
+
+/* ---- restarting in place: kill -HUP slynx-wm ----
+ * The window manager is the session (when it ends, X ends), so it must never just quit for an
+ * update. On SIGHUP it lets go of X (the windows go back to the desktop, unharmed) and starts its
+ * own program file again, under the same process number: the session never notices. */
+static volatile sig_atomic_t RESTART, REDRAW;
+
+/* SIGUSR1: the compositor sets itself up again and draws everything (the screen looks wrong) */
+static void on_usr1(int sig)
+{
+    (void) sig;
+    REDRAW = 1;
+}
+
+static void on_hup(int sig)
+{
+    (void) sig;
+    RESTART = 1;
+}
+
+/* our program file, noted at the start: after a rebuild /proc/self/exe reads ".../slynx-wm (deleted)"
+ * (the running copy is the old file), but the new file is there under the same name */
+static char SELF[4096];
+
+static void note_self(void)
+{
+    ssize_t n = readlink("/proc/self/exe", SELF, sizeof SELF - 1);
+    SELF[n > 0 ? n : 0] = 0;
+    const char *tail = " (deleted)";
+    size_t len = strlen(SELF), tl = strlen(tail);
+    if (len > tl && strcmp(SELF + len - tl, tail) == 0)
+        SELF[len - tl] = 0;
+}
+
+static void restart(void)
+{
+    RESTART = 0;
+    /* look first, let go of X only then: a missing file must not end the session */
+    if (!SELF[0] || access(SELF, X_OK) != 0) {
+        fprintf(stderr, "slynx-wm: can't restart: %s is not there; carrying on\n", SELF[0] ? SELF : "my program file");
+        return;
+    }
+    XCloseDisplay(D);
+    char *argv[] = { SELF, NULL };
+    execv(SELF, argv);
+    _exit(1);                   /* only if exec fails after all; X is gone, nothing else is safe */
+}
+
+/* a drag, looked at while no events come: the release can get lost (a window minimised mid-drag),
+ * and without a mouse move on_motion never asks. No button held: the drag is over */
+static void drag_check(void)
+{
+    if (!DRAG.mode)
+        return;
+    Window r, ch;
+    int rx, ry, wx, wy;
+    unsigned mask = 0;
+    if (!XQueryPointer(D, ROOT, &r, &ch, &rx, &ry, &wx, &wy, &mask) ||
+        (mask & (Button1Mask | Button2Mask | Button3Mask)))
+        return;
+    if (DRAG.mode == DRAG_MOVE && SNAP && DRAG.c)
+        snap(DRAG.c, rx, ry);
+    char why[64];
+    snprintf(why, sizeof why, "no button held (pointer %#x, seen while waiting)", mask);
+    end_drag(0, CurrentTime, why);
+}
+
+/* wait for the next X event, or a SIGHUP. When nothing is waiting, the compositor draws a
+ * frame (if something changed): all events first, then the picture. */
+static void next_event(XEvent *ev)
+{
+    while (!XPending(D)) {
+        drag_check();
+        if (XPending(D))
+            break;
+        if (RESTART)
+            restart();
+        if (REDRAW) {
+            REDRAW = 0;
+            comp_redraw_all();
+        }
+        comp_paint();
+        if (XPending(D))        /* this also sends what comp_paint asked X for */
+            break;
+        media_tick();
+        fd_set rd;
+        FD_ZERO(&rd);
+        FD_SET(ConnectionNumber(D), &rd);
+        int mfd = media_fd(), top = ConnectionNumber(D);
+        if (mfd >= 0) {
+            FD_SET(mfd, &rd);
+            if (mfd > top)
+                top = mfd;
+        }
+        int ms = comp_timeout_ms(), mms = media_timeout_ms();
+        if (mms >= 0 && (ms < 0 || mms < ms))
+            ms = mms;
+        if (DRAG.mode && (ms < 0 || ms > 250))     /* a drag: looked at again within 250 ms */
+            ms = 250;
+        struct timeval tv = { ms / 1000, (ms % 1000) * 1000 };
+        if (select(top + 1, &rd, NULL, NULL, ms < 0 ? NULL : &tv) > 0 && mfd >= 0 && FD_ISSET(mfd, &rd))
+            media_ready();              /* a signal wakes it too */
+    }
+    XNextEvent(D, ev);
+}
+
+/* a window's WM_STATE (ICCCM): NormalState, IconicState, or -1 when it has none */
+static long wm_state(Window w)
+{
+    Atom type;
+    int format;
+    unsigned long n, after;
+    unsigned char *data = NULL;
+    long st = -1;
+    if (XGetWindowProperty(D, w, AT[WM_STATE], 0, 2, False, AT[WM_STATE], &type, &format, &n, &after, &data) ==
+            Success && data && n >= 1 && format == 32)
+        st = *(long *) data;
+    if (data)
+        XFree(data);
+    return st;
+}
+
+int main(void)
+{
+    A = sx_open();
+    if (!A)
+        return 1;
+    D = A->dpy;
+    ROOT = A->root;
+    signal(SIGCHLD, SIG_IGN);           /* programs we start are not our children to wait for */
+    while (waitpid(-1, NULL, WNOHANG) > 0)
+        ;                               /* the session's helpers that ended before that: gone too */
+    note_self();
+    TOUCH = sx_setting_bool("touch", "mode", 0);   /* before the first frame: its sizes */
+    SNAP = sx_setting_bool("touch", "snap", 0);
+    find_menu();
+    struct sigaction sa = { .sa_handler = on_hup };   /* no SA_RESTART: select must wake up */
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGHUP, &sa, NULL);
+    struct sigaction su = { .sa_handler = on_usr1 };
+    sigemptyset(&su.sa_mask);
+    sigaction(SIGUSR1, &su, NULL);
+
+    /* become the window manager, if nobody else is */
+    XSetErrorHandler(on_error_start);
+    XSelectInput(D, ROOT, SubstructureRedirectMask | SubstructureNotifyMask | StructureNotifyMask | ButtonPressMask |
+                          PropertyChangeMask);
+    XSync(D, False);
+    if (OTHER_WM) {
+        fprintf(stderr, "slynx-wm: another window manager is running on this display.\n"
+                        "To try slynx-wm next to your desktop: Xephyr :2 & DISPLAY=:2 slynx-wm\n");
+        return 1;
+    }
+    XSetErrorHandler(on_error);
+
+    for (int i = 0; i < N_ATOMS; i++)
+        AT[i] = XInternAtom(D, ATOM_NAMES[i], False);
+    CUR_NORMAL = XCreateFontCursor(D, XC_left_ptr);
+    CUR_MOVE = XCreateFontCursor(D, XC_fleur);
+    static const unsigned SHAPES[9] = { XC_top_left_corner, XC_top_side, XC_top_right_corner, XC_left_side,
+                                        XC_bottom_right_corner, XC_right_side, XC_bottom_left_corner,
+                                        XC_bottom_side, XC_bottom_right_corner };
+    for (int i = 0; i < 9; i++)
+        CUR_SIZE[i] = XCreateFontCursor(D, SHAPES[i]);
+    XDefineCursor(D, ROOT, CUR_NORMAL);
+
+    /* say who we are (EWMH): a small hidden window carries our name */
+    Window check = XCreateSimpleWindow(D, ROOT, -1, -1, 1, 1, 0, 0, 0);
+    XChangeProperty(D, ROOT, AT[NET_CHECK], XA_WINDOW, 32, PropModeReplace, (unsigned char *) &check, 1);
+    XChangeProperty(D, check, AT[NET_CHECK], XA_WINDOW, 32, PropModeReplace, (unsigned char *) &check, 1);
+    XChangeProperty(D, check, AT[NET_WM_NAME], AT[UTF8], 8, PropModeReplace, (unsigned char *) "slynx", 5);
+    Atom supported[] = { AT[NET_SUPPORTED], AT[NET_CHECK], AT[NET_WM_NAME], AT[NET_ACTIVE], AT[NET_CLIENT_LIST],
+                         AT[NET_STATE], AT[NET_FULLSCREEN], AT[NET_MAX_V], AT[NET_MAX_H], AT[NET_TYPE],
+                         AT[NET_CLOSE], AT[NET_EXTENTS], AT[NET_STRUT], AT[NET_STRUT_PARTIAL],
+                         AT[NET_WORKAREA], AT[NET_N_DESKTOPS], AT[NET_CUR_DESKTOP], AT[NET_WM_DESKTOP],
+                         AT[NET_DESKTOP_NAMES] };
+    XChangeProperty(D, ROOT, AT[NET_SUPPORTED], XA_ATOM, 32, PropModeReplace, (unsigned char *) supported,
+                    sizeof supported / sizeof supported[0]);
+    publish_workarea();
+    read_n_desks();                     /* before the windows there are are taken in */
+    grab_keys();
+    media_start(A);
+
+    /* the compositor first, so it knows every window from the start */
+    comp_start(D, A->screen, desktop_color().color);
+    comp_allow_direct(fs_setting("fullscreen-direct"));
+    comp_set_effects(sx_setting_bool("wm", "shadows", 0), sx_setting_bool("wm", "fades", 0));   /* off unless switched on */
+    comp_round_query(wants_round);
+    comp_client_query(client_of);
+    comp_set_radius(sx_px(A, A->theme.radius));
+    border_to_comp();
+    paint_desktop();                    /* after: the compositor takes the picture */
+    bridge_xsettings_start(A);          /* GTK programs follow the theme live (unless another desktop's manager runs) */
+    bridge_all(A);
+
+    /* windows that were already there (after a restart, all of them: X shows every window again
+     * when a window manager goes). One that was minimised says so in its WM_STATE (Iconic): it
+     * stays minimised, not shown empty. */
+    Window r, p, *kids;
+    unsigned n;
+    if (XQueryTree(D, ROOT, &r, &p, &kids, &n)) {
+        for (unsigned i = 0; i < n; i++) {
+            XWindowAttributes wa;
+            if (!XGetWindowAttributes(D, kids[i], &wa) || wa.override_redirect)
+                continue;
+            long state = wm_state(kids[i]);
+            if (wa.map_state != IsViewable && state != IconicState)
+                continue;
+            manage(kids[i]);
+            Client *c = find(kids[i]);
+            if (c && state == IconicState)
+                minimize(c);
+        }
+        XFree(kids);
+    }
+    start_handle();                     /* touch mode: its handle (slynxhandle; nothing when it's off) */
+
+    for (;;) {
+        XEvent ev;
+        next_event(&ev);
+        comp_event(&ev);
+        Client *c;
+        switch (ev.type) {
+        case MapRequest:
+            if ((c = find(ev.xmaprequest.window)))
+                XMapWindow(D, c->win);
+            else
+                manage(ev.xmaprequest.window);
+            break;
+        case UnmapNotify:
+            remove_dock(ev.xunmap.window);
+            c = find(ev.xunmap.window);
+            if (c && c->win == ev.xunmap.window) {
+                if (c->ignore_unmap > 0)
+                    c->ignore_unmap--;
+                else
+                    unmanage(c, 0);
+            }
+            break;
+        case DestroyNotify:
+            remove_dock(ev.xdestroywindow.window);
+            c = find(ev.xdestroywindow.window);
+            if (c && c->win == ev.xdestroywindow.window)
+                unmanage(c, 1);
+            break;
+        case ConfigureNotify:
+            if (ev.xconfigure.window == ROOT)
+                paint_desktop();        /* the screen changed size (xrandr): a desktop to fit */
+            break;
+        case ConfigureRequest:
+            on_configure_request(&ev.xconfigurerequest);
+            break;
+        case PropertyNotify:
+            if (sx_theme_event(A, &ev)) {
+                theme_saved();
+                break;
+            }
+            char prog[64];
+            if (sx_settings_event(A, &ev, prog, sizeof prog)) {   /* its own saved: fullscreen */
+                if (!strcmp(prog, "touch")) {
+                    TOUCH = sx_setting_bool("touch", "mode", 0);
+                    SNAP = sx_setting_bool("touch", "snap", 0);
+                    theme_saved();          /* titles, buttons and the resize edge: their sizes */
+                    start_handle();         /* touch mode on: its handle (it leaves itself when off) */
+                }
+                if (!strcmp(prog, "wm")) {
+                    comp_allow_direct(fs_setting("fullscreen-direct"));
+                    comp_set_effects(sx_setting_bool("wm", "shadows", 0), sx_setting_bool("wm", "fades", 0));
+                    read_n_desks();
+                }
+                break;
+            }
+            if ((ev.xproperty.atom == AT[NET_STRUT] || ev.xproperty.atom == AT[NET_STRUT_PARTIAL]) &&
+                dock_index(ev.xproperty.window) >= 0) {
+                read_strut(dock_index(ev.xproperty.window));
+                publish_workarea();
+                refit_maximized();
+                break;
+            }
+            if ((c = find(ev.xproperty.window)) && c->win == ev.xproperty.window) {
+                if (ev.xproperty.atom == XA_WM_NAME || ev.xproperty.atom == AT[NET_WM_NAME]) {
+                    read_title(c);
+                    draw_frame(c);
+                } else if (ev.xproperty.atom == AT[NET_WM_ICON]) {
+                    read_icon(c);
+                    draw_frame(c);
+                } else if (ev.xproperty.atom == XA_WM_NORMAL_HINTS || ev.xproperty.atom == XA_WM_HINTS ||
+                           ev.xproperty.atom == AT[WM_PROTOCOLS]) {
+                    read_hints(c);
+                }
+            }
+            break;
+        case Expose:
+            if (ev.xexpose.count == 0 && (c = find(ev.xexpose.window)) && ev.xexpose.window == c->frame)
+                draw_frame(c);
+            break;
+        case ButtonPress:
+            on_button_press(&ev.xbutton);
+            break;
+        case ButtonRelease:
+            on_button_release(&ev.xbutton);
+            break;
+        case MotionNotify:
+            on_motion(&ev.xmotion);
+            break;
+        case LeaveNotify:
+            if ((c = find(ev.xcrossing.window)) && ev.xcrossing.window == c->frame && c->hot && !c->down) {
+                c->hot = 0;
+                draw_frame(c);
+            }
+            break;
+        case ClientMessage:
+            if (!media_message(&ev.xclient))
+                on_client_message(&ev.xclient);
+            break;
+        case KeyPress:
+            on_key(&ev.xkey);
+            break;
+        case KeyRelease:
+            on_key_release(&ev.xkey);
+            break;
+        }
+    }
+}

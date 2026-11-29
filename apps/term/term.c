@@ -1,0 +1,1866 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 overcatbe */
+/* slynxterm: the slynx terminal. One window, one shell, no tabs. Black background, white text.
+ *
+ * A terminal is two things:
+ *   - a pseudo-terminal (pty): a pair of connected files; the shell sits on one end and thinks it
+ *     talks to a real terminal, we sit on the other and read what it writes, write what you type;
+ *   - an emulator: the shell's output is text mixed with escape sequences ("ESC [ 2 J" = clear the
+ *     screen, "ESC [ 31 m" = red). We keep a grid of cells and change it as the sequences say, then
+ *     draw the grid. We speak enough of xterm's language that TERM=xterm-256color is true.
+ *
+ * Keys: Ctrl+Shift+C copy, Ctrl+Shift+V paste, middle click pastes the selection,
+ * Shift+PgUp/PgDn and the wheel scroll back. Select with the mouse; a double click takes a word.
+ * A program that asks for the mouse (vim, mc, htop, tmux …: xterm's modes 1000/1002/1003,
+ * coordinates the SGR way with 1006) gets clicks, drags and the wheel; on the alternate screen
+ * without that (less, man) the wheel becomes ↑/↓ (mode 1007). Hold Shift and the mouse is ours
+ * again: select, scroll back, the menu. Focus in and out are told with mode 1004.
+ * Right click: a menu with Copy, Paste, Select all, New window, Terminal settings (or, if the
+ * theme says terminal-right-click = paste: paste, and Shift + right click for the menu).
+ * Font, colours and behaviour come from the theme (font-mono, terminal-background,
+ * terminal-foreground, terminal-opacity (its look); what it does is its own (~/.config/slynx/term:
+ * copy-on-select, right-click);
+ * slynxsys → Desktop → Terminal) and follow it at once when it is saved.
+ *
+ *   slynxterm                  your $SHELL
+ *   slynxterm -e cmd args …    run that instead
+ *   slynxterm -d dir           start in dir */
+#define _XOPEN_SOURCE 700
+#include "slynx.h"
+#include <X11/Xatom.h>
+#include <X11/keysym.h>
+#include <errno.h>
+#include <poll.h>
+#include <fcntl.h>
+#include <pwd.h>
+#include <signal.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <termios.h>
+#include <unistd.h>
+#include <wchar.h>
+
+/* ---- a cell: one character and how it looks ---- */
+enum { A_BOLD = 1, A_ITALIC = 2, A_UNDER = 4, A_REVERSE = 8, A_DIM = 16, A_STRIKE = 32 };
+#define COL_DEFAULT 0x01000000u     /* the terminal's own fg / bg */
+#define COL_RGB 0x02000000u         /* | 0xRRGGBB */
+/* otherwise 0 … 255: the xterm palette */
+
+typedef struct {
+    uint32_t ch;                    /* a Unicode code point; 0 = empty; WIDE_TAIL = 2nd half of a wide one */
+    uint32_t fg, bg;
+    uint8_t attr;
+    uint32_t comb;                  /* a combining mark on it (é as e + ◌́), drawn over it; 0 none */
+} Cell;
+#define WIDE_TAIL 0xFFFFFFFFu
+
+typedef struct {
+    int x, y;
+    uint32_t fg, bg;
+    uint8_t attr;
+} Pen;                              /* where we write and in which colours */
+
+#define SCROLLBACK 5000
+
+typedef struct {
+    SxApp *app;
+    SxWindow *win;
+    SxWidget *view;
+    XftFont *font, *font_bold, *font_italic;
+    FcPattern *pattern;             /* the font as asked for: the start for finding fallbacks */
+    int cw, ch;                     /* a cell's size in pixels */
+    int pad;
+    int cols, rows;
+    Cell *screen, *alt;             /* the main screen and the alternate one (vim, less, htop) */
+    int on_alt;
+    Cell **sb;                      /* scrollback: lines that left the top of the main screen */
+    int sb_n, sb_head, sb_cols;
+    int view_off;                   /* how many lines we're looking back */
+    Pen cur, saved, saved_alt;
+    int wrapnext;                   /* the cursor sits past the last column: the next char wraps */
+    int top, bot;                   /* the scroll region */
+    int mode_appcursor, mode_wrap, mode_cursor, mode_bpaste, mode_insert, mode_origin;
+    int mouse;                      /* the program wants the mouse: 9, 1000, 1002 or 1003; 0 not */
+    int mouse_sgr, alt_scroll, focus_report;
+    int mouse_btn, mouse_cx, mouse_cy;  /* the button held for the program (-1 none), its last cell */
+    uint8_t *tabs;
+    /* the parser */
+    int state;
+    char csi[256];
+    int csi_len;
+    char osc[1024];
+    int osc_len;
+    uint32_t utf8;                  /* a character being put together, and how many bytes are missing */
+    int utf8_need;
+    /* the shell */
+    int pty;
+    pid_t child;
+    /* selection, in screen rows counted from the top of the scrollback (absolute) */
+    int sel_active, sel_x0, sel_y0, sel_x1, sel_y1, selecting;
+    char *clip_primary;             /* what we offer when someone pastes the selection (middle click) */
+    char *clip_clipboard;           /* … or the clipboard (Ctrl+V somewhere else) */
+    Atom a_clipboard, a_utf8, a_targets, a_paste;
+    Time last_click;
+    uint32_t def_fg, def_bg;        /* 0xRRGGBB */
+    int focused;
+    /* from the theme */
+    int opacity;                    /* the background, 10 … 100 percent (needs a compositor) */
+    int copy_on_select;             /* selecting copies to the clipboard too */
+    int right_paste;                /* right click pastes; Shift + right click: the menu */
+} Term;
+
+static Term T;
+
+/* ---- the xterm palette ---- */
+static uint32_t palette(int i)
+{
+    static const uint32_t base[16] = {
+        0x000000, 0xcd3131, 0x0dbc79, 0xe5e510, 0x2472c8, 0xbc3fbc, 0x11a8cd, 0xe5e5e5,
+        0x666666, 0xf14c4c, 0x23d18b, 0xf5f543, 0x3b8eea, 0xd670d6, 0x29b8db, 0xffffff,
+    };
+    if (i < 16)
+        return base[i];
+    if (i < 232) {                  /* the 6×6×6 cube */
+        i -= 16;
+        static const int lv[6] = { 0, 95, 135, 175, 215, 255 };
+        return (uint32_t) (lv[i / 36] << 16 | lv[(i / 6) % 6] << 8 | lv[i % 6]);
+    }
+    int g = 8 + (i - 232) * 10;     /* the grey ramp */
+    return (uint32_t) (g << 16 | g << 8 | g);
+}
+
+static uint32_t rgb_of(uint32_t c, int fg)
+{
+    if (c & COL_DEFAULT)
+        return fg ? T.def_fg : T.def_bg;
+    if (c & COL_RGB)
+        return c & 0xffffff;
+    return palette((int) (c & 0xff));
+}
+
+/* ---- the grid ---- */
+static Cell *line(int y)
+{
+    return (T.on_alt ? T.alt : T.screen) + (size_t) y * T.cols;
+}
+
+static Cell blank(void)
+{
+    return (Cell) { 0, T.cur.fg & COL_DEFAULT ? COL_DEFAULT : T.cur.fg, T.cur.bg, 0, 0 };
+}
+
+static void clear_cells(Cell *c, int n)
+{
+    Cell b = blank();
+    b.fg = COL_DEFAULT;
+    for (int i = 0; i < n; i++)
+        c[i] = b;
+}
+
+static void sb_push(Cell *l)
+{
+    if (T.on_alt)
+        return;
+    int slot = (T.sb_head + T.sb_n) % SCROLLBACK;
+    if (T.sb_n == SCROLLBACK) {
+        slot = T.sb_head;
+        T.sb_head = (T.sb_head + 1) % SCROLLBACK;
+    } else {
+        T.sb_n++;
+    }
+    free(T.sb[slot]);
+    /* cell 0 keeps the line's width: after a resize old lines are narrower or wider */
+    T.sb[slot] = malloc(sizeof(Cell) * (T.cols + 1));
+    T.sb[slot][0].ch = (uint32_t) T.cols;
+    memcpy(T.sb[slot] + 1, l, sizeof(Cell) * T.cols);
+    if (T.view_off)                 /* keep looking at the same lines while output scrolls */
+        T.view_off = T.view_off + 1 > T.sb_n ? T.sb_n : T.view_off + 1;
+}
+
+/* move lines top … bot up by n (new blank lines at the bottom) */
+static void scroll_up(int top, int bot, int n)
+{
+    if (n > bot - top + 1)
+        n = bot - top + 1;
+    for (int i = 0; i < n; i++) {
+        if (top == 0)
+            sb_push(line(top));
+        memmove(line(top), line(top + 1), sizeof(Cell) * T.cols * (bot - top));
+        clear_cells(line(bot), T.cols);
+    }
+}
+
+static void scroll_down(int top, int bot, int n)
+{
+    if (n > bot - top + 1)
+        n = bot - top + 1;
+    for (int i = 0; i < n; i++) {
+        memmove(line(top + 1), line(top), sizeof(Cell) * T.cols * (bot - top));
+        clear_cells(line(top), T.cols);
+    }
+}
+
+static void clamp_cursor(void)
+{
+    if (T.cur.x < 0)
+        T.cur.x = 0;
+    if (T.cur.x >= T.cols)
+        T.cur.x = T.cols - 1;
+    if (T.cur.y < 0)
+        T.cur.y = 0;
+    if (T.cur.y >= T.rows)
+        T.cur.y = T.rows - 1;
+}
+
+static void newline(void)
+{
+    if (T.cur.y == T.bot)
+        scroll_up(T.top, T.bot, 1);
+    else if (T.cur.y < T.rows - 1)
+        T.cur.y++;
+}
+
+static void put_char(uint32_t ch)
+{
+    /* never a control character in a cell: an overlong UTF-8 form (C0 9B is ESC) would sit there
+     * unseen and go along with a copy of the line, into a paste. Surrogates and beyond Unicode: � */
+    if (ch < 0x20 || (ch >= 0x7f && ch < 0xA0) || (ch >= 0xD800 && ch <= 0xDFFF) || ch > 0x10FFFF)
+        ch = 0xFFFD;
+    int w = wcwidth((wchar_t) ch);
+    if (w < 0)
+        w = 1;
+    if (w == 0) {                   /* a combining mark: onto the character just written, one per cell */
+        if (ch < 0x300)
+            return;                     /* control-ish zero widths: nothing to draw */
+        int x = T.wrapnext ? T.cur.x : T.cur.x - 1;
+        if (x < 0)
+            return;
+        Cell *l = line(T.cur.y);
+        if (x > 0 && l[x].ch == WIDE_TAIL)
+            x--;                        /* a wide one: the mark belongs to its first half */
+        if (l[x].ch && !l[x].comb && (ch < 0x200B || ch > 0x200F) && ch != 0xFEFF)
+            l[x].comb = ch;             /* not the zero-width spaces and joiners: they stay invisible */
+        return;
+    }
+    if (T.wrapnext && T.mode_wrap) {
+        T.cur.x = 0;
+        newline();
+    }
+    T.wrapnext = 0;
+    if (T.cur.x + w > T.cols) {     /* a wide char that doesn't fit: next line */
+        if (T.mode_wrap) {
+            T.cur.x = 0;
+            newline();
+        } else {
+            T.cur.x = T.cols - w;
+        }
+    }
+    Cell *l = line(T.cur.y);
+    if (T.mode_insert)
+        memmove(&l[T.cur.x + w], &l[T.cur.x], sizeof(Cell) * (T.cols - T.cur.x - w));
+    l[T.cur.x] = (Cell) { ch, T.cur.fg, T.cur.bg, T.cur.attr, 0 };
+    if (w == 2)
+        l[T.cur.x + 1] = (Cell) { WIDE_TAIL, T.cur.fg, T.cur.bg, T.cur.attr, 0 };
+    if (T.cur.x + w >= T.cols)
+        T.wrapnext = 1;
+    else
+        T.cur.x += w;
+    T.view_off = 0;
+}
+
+static void erase(int y, int x0, int x1)
+{
+    Cell *l = line(y), b = blank();
+    for (int x = x0; x < x1 && x < T.cols; x++)
+        l[x] = b;
+}
+
+static void reset(void)
+{
+    T.cur = (Pen) { 0, 0, COL_DEFAULT, COL_DEFAULT, 0 };
+    T.saved = T.saved_alt = T.cur;
+    T.top = 0;
+    T.bot = T.rows - 1;
+    T.mode_wrap = T.mode_cursor = 1;
+    T.mode_appcursor = T.mode_bpaste = T.mode_insert = T.mode_origin = 0;
+    T.mouse = T.mouse_sgr = T.focus_report = 0;
+    T.alt_scroll = 1;               /* like most terminals: less and man scroll with the wheel */
+    T.mouse_btn = -1;
+    T.wrapnext = 0;
+    for (int x = 0; x < T.cols; x++)
+        T.tabs[x] = x % 8 == 0;
+    for (int y = 0; y < T.rows; y++)
+        erase(y, 0, T.cols);
+}
+
+/* ---- talking back to the shell ---- */
+static void send(const char *s, size_t n)
+{
+    int waited = 0;
+    while (n > 0) {
+        ssize_t w = write(T.pty, s, n);
+        if (w < 0 && errno == EINTR)
+            continue;
+        if (w < 0 && errno == EAGAIN) {
+            /* the program doesn't read (a raw-mode one flooded with answers, a huge paste): wait
+             * for room, 2 s at most, then the rest is dropped (it spun for ever and froze us) */
+            struct pollfd pf = { T.pty, POLLOUT, 0 };
+            if (waited >= 2000 || poll(&pf, 1, 100) < 0)
+                return;
+            waited += 100;
+            continue;
+        }
+        if (w <= 0)
+            return;
+        s += w;
+        n -= (size_t) w;
+    }
+}
+
+static void sendf(const char *fmt, int a, int b)
+{
+    char buf[64];
+    int n = snprintf(buf, sizeof buf, fmt, a, b);
+    send(buf, (size_t) n);
+}
+
+/* ---- the escape sequences ---- */
+enum { S_GROUND, S_ESC, S_CSI, S_OSC, S_OSC_ESC, S_SKIP1, S_DCS, S_DCS_ESC };
+
+static void set_title(const char *t)
+{
+    sx_set_title(T.app, T.win->win, t);
+}
+
+static void osc(void)
+{
+    T.osc[T.osc_len] = 0;
+    int num = atoi(T.osc);
+    char *arg = strchr(T.osc, ';');
+    arg = arg ? arg + 1 : (char *) "";
+    if (num == 0 || num == 2) {
+        set_title(arg);
+    } else if ((num == 10 || num == 11) && !strcmp(arg, "?")) {
+        /* programs ask for our colours (to pick theirs): answer like xterm */
+        uint32_t c = num == 10 ? T.def_fg : T.def_bg;
+        char buf[80];
+        int r = c >> 16 & 0xff, g = c >> 8 & 0xff, b = c & 0xff;
+        int n = snprintf(buf, sizeof buf, "\033]%d;rgb:%02x%02x/%02x%02x/%02x%02x\033\\", num, r, r, g, g, b, b);
+        send(buf, (size_t) n);
+    }
+}
+
+/* SGR: colours and looks. "38;5;n" / "38;2;r;g;b" are 256 / true colour. */
+static void sgr(int *p, int n)
+{
+    if (n == 0) {
+        p[0] = 0;
+        n = 1;
+    }
+    for (int i = 0; i < n; i++) {
+        int v = p[i];
+        if (v == 0) {
+            T.cur.fg = T.cur.bg = COL_DEFAULT;
+            T.cur.attr = 0;
+        } else if (v == 1) T.cur.attr |= A_BOLD;
+        else if (v == 2) T.cur.attr |= A_DIM;
+        else if (v == 3) T.cur.attr |= A_ITALIC;
+        else if (v == 4) T.cur.attr |= A_UNDER;
+        else if (v == 7) T.cur.attr |= A_REVERSE;
+        else if (v == 9) T.cur.attr |= A_STRIKE;
+        else if (v == 22) T.cur.attr &= ~(A_BOLD | A_DIM);
+        else if (v == 23) T.cur.attr &= ~A_ITALIC;
+        else if (v == 24) T.cur.attr &= ~A_UNDER;
+        else if (v == 27) T.cur.attr &= ~A_REVERSE;
+        else if (v == 29) T.cur.attr &= ~A_STRIKE;
+        else if (v >= 30 && v <= 37) T.cur.fg = (uint32_t) (v - 30);
+        else if (v == 39) T.cur.fg = COL_DEFAULT;
+        else if (v >= 40 && v <= 47) T.cur.bg = (uint32_t) (v - 40);
+        else if (v == 49) T.cur.bg = COL_DEFAULT;
+        else if (v >= 90 && v <= 97) T.cur.fg = (uint32_t) (v - 90 + 8);
+        else if (v >= 100 && v <= 107) T.cur.bg = (uint32_t) (v - 100 + 8);
+        else if ((v == 38 || v == 48) && i + 1 < n) {
+            uint32_t col = COL_DEFAULT;
+            if (p[i + 1] == 5 && i + 2 < n) {
+                col = (uint32_t) (p[i + 2] & 0xff);
+                i += 2;
+            } else if (p[i + 1] == 2 && i + 4 < n) {
+                col = COL_RGB | (uint32_t) ((p[i + 2] & 0xff) << 16 | (p[i + 3] & 0xff) << 8 | (p[i + 4] & 0xff));
+                i += 4;
+            }
+            if (v == 38)
+                T.cur.fg = col;
+            else
+                T.cur.bg = col;
+        }
+    }
+}
+
+static void switch_alt(int on)
+{
+    if (on == T.on_alt)
+        return;
+    T.on_alt = on;
+    if (on)
+        for (int y = 0; y < T.rows; y++)
+            erase(y, 0, T.cols);
+    T.view_off = 0;
+}
+
+static void private_mode(int m, int on)
+{
+    switch (m) {
+    case 1: T.mode_appcursor = on; break;
+    case 6: T.mode_origin = on; T.cur.x = 0; T.cur.y = on ? T.top : 0; break;
+    case 7: T.mode_wrap = on; break;
+    case 25: T.mode_cursor = on; break;
+    case 47: case 1047: switch_alt(on); break;
+    case 1048: if (on) T.saved = T.cur; else T.cur = T.saved; break;
+    case 1049:              /* the alternate screen, with the cursor saved */
+        if (on) {
+            T.saved_alt = T.cur;
+            switch_alt(1);
+        } else {
+            switch_alt(0);
+            T.cur = T.saved_alt;
+        }
+        break;
+    case 2004: T.mode_bpaste = on; break;
+    case 9: case 1000: case 1002: case 1003: T.mouse = on ? m : 0; T.mouse_btn = -1; break;
+    case 1006: T.mouse_sgr = on; break;
+    case 1007: T.alt_scroll = on; break;
+    case 1004: T.focus_report = on; break;
+    default: break;          /* synchronised output, urxvt's mouse coordinates …: not in this version */
+    }
+}
+
+static void csi(void)
+{
+    T.csi[T.csi_len] = 0;
+    char final = T.csi[T.csi_len - 1];
+    char *s = T.csi;
+    char priv = 0;
+    if (*s == '?' || *s == '>' || *s == '=' || *s == '<')
+        priv = *s++;
+    int p[32], n = 0;
+    memset(p, 0, sizeof p);
+    while (*s && n < 32 && (s < T.csi + T.csi_len - 1)) {
+        if (*s >= '0' && *s <= '9') {
+            /* at most 65535: a longer number would wrap to a negative one, and a negative count
+             * moves memory outside the screen (ESC[4294867296@ crashed it: security review) */
+            p[n] = p[n] * 10 + (*s - '0');
+            if (p[n] > 65535)
+                p[n] = 65535;
+        } else if (*s == ';' || *s == ':') {
+            n++;
+        } else {
+            break;                  /* an intermediate like " " in "CSI 2 q": ignored */
+        }
+        s++;
+    }
+    if (s > T.csi + (priv ? 1 : 0) && n < 32)     /* 32 at most: p has no 33rd */
+        n++;
+    int a = n > 0 && p[0] ? p[0] : 1;   /* the usual "missing or 0 means 1" */
+    T.wrapnext = 0;
+    switch (final) {
+    case '@': {                         /* insert blank characters */
+        Cell *l = line(T.cur.y);
+        int k = a > T.cols - T.cur.x ? T.cols - T.cur.x : a;
+        memmove(&l[T.cur.x + k], &l[T.cur.x], sizeof(Cell) * (T.cols - T.cur.x - k));
+        erase(T.cur.y, T.cur.x, T.cur.x + k);
+        break;
+    }
+    case 'A': T.cur.y -= a; if (T.cur.y < T.top && T.cur.y + a >= T.top) T.cur.y = T.top; break;
+    case 'B': case 'e': T.cur.y += a; if (T.cur.y > T.bot && T.cur.y - a <= T.bot) T.cur.y = T.bot; break;
+    case 'C': case 'a': T.cur.x += a; break;
+    case 'D': T.cur.x -= a; break;
+    case 'E': T.cur.y += a; T.cur.x = 0; break;
+    case 'F': T.cur.y -= a; T.cur.x = 0; break;
+    case 'G': case '`': T.cur.x = a - 1; break;
+    case 'H': case 'f':
+        T.cur.y = (n > 0 && p[0] ? p[0] : 1) - 1 + (T.mode_origin ? T.top : 0);
+        T.cur.x = (n > 1 && p[1] ? p[1] : 1) - 1;
+        break;
+    case 'I': for (int i = 0; i < a && i < T.cols && T.cur.x < T.cols - 1; i++) do T.cur.x++; while (T.cur.x < T.cols - 1 && !T.tabs[T.cur.x]); break;
+    case 'Z': for (int i = 0; i < a && i < T.cols && T.cur.x > 0; i++) do T.cur.x--; while (T.cur.x > 0 && !T.tabs[T.cur.x]); break;
+    case 'J': {
+        int m = n ? p[0] : 0;
+        if (m == 0) {
+            erase(T.cur.y, T.cur.x, T.cols);
+            for (int y = T.cur.y + 1; y < T.rows; y++)
+                erase(y, 0, T.cols);
+        } else if (m == 1) {
+            erase(T.cur.y, 0, T.cur.x + 1);
+            for (int y = 0; y < T.cur.y; y++)
+                erase(y, 0, T.cols);
+        } else if (m == 2 || m == 3) {
+            for (int y = 0; y < T.rows; y++)
+                erase(y, 0, T.cols);
+            if (m == 3 && !T.on_alt)
+                T.sb_n = 0, T.view_off = 0;
+        }
+        break;
+    }
+    case 'K': {
+        int m = n ? p[0] : 0;
+        if (m == 0) erase(T.cur.y, T.cur.x, T.cols);
+        else if (m == 1) erase(T.cur.y, 0, T.cur.x + 1);
+        else erase(T.cur.y, 0, T.cols);
+        break;
+    }
+    case 'L': if (T.cur.y >= T.top && T.cur.y <= T.bot) scroll_down(T.cur.y, T.bot, a); break;
+    case 'M':                           /* delete lines: they don't go to the scrollback */
+        if (T.cur.y >= T.top && T.cur.y <= T.bot)
+            for (int i = 0; i < a && i <= T.bot - T.cur.y; i++) {
+                memmove(line(T.cur.y), line(T.cur.y + 1), sizeof(Cell) * T.cols * (T.bot - T.cur.y));
+                clear_cells(line(T.bot), T.cols);
+            }
+        break;
+    case 'P': {                         /* delete characters */
+        Cell *l = line(T.cur.y);
+        int k = a > T.cols - T.cur.x ? T.cols - T.cur.x : a;
+        memmove(&l[T.cur.x], &l[T.cur.x + k], sizeof(Cell) * (T.cols - T.cur.x - k));
+        erase(T.cur.y, T.cols - k, T.cols);
+        break;
+    }
+    case 'S': if (!priv) scroll_up(T.top, T.bot, a); break;
+    case 'T': if (!priv) scroll_down(T.top, T.bot, a); break;
+    case 'X': erase(T.cur.y, T.cur.x, T.cur.x + a); break;
+    case 'b': {                         /* repeat the last character: rare, skipped */
+        break;
+    }
+    case 'c':
+        if (priv == '>')
+            send("\033[>1;10;0c", 10);
+        else if (!priv)
+            send("\033[?62;22c", 9);
+        break;
+    case 'd': T.cur.y = a - 1; break;
+    case 'g': if (n && p[0] == 3) memset(T.tabs, 0, T.cols); else T.tabs[T.cur.x] = 0; break;
+    case 'h': case 'l':
+        for (int i = 0; i < (n ? n : 1); i++) {
+            if (priv == '?')
+                private_mode(p[i], final == 'h');
+            else if (p[i] == 4)
+                T.mode_insert = final == 'h';
+        }
+        break;
+    case 'm': if (!priv) sgr(p, n); break;
+    case 'n':
+        if (n && p[0] == 5)
+            send("\033[0n", 4);
+        else if (n && p[0] == 6)
+            sendf("\033[%d;%dR", T.cur.y + 1, T.cur.x + 1);
+        break;
+    case 'r':
+        if (!priv) {
+            int t = n > 0 && p[0] ? p[0] - 1 : 0, b = n > 1 && p[1] ? p[1] - 1 : T.rows - 1;
+            if (t < b && b < T.rows) {
+                T.top = t;
+                T.bot = b;
+            }
+            T.cur.x = 0;
+            T.cur.y = T.mode_origin ? T.top : 0;
+        }
+        break;
+    case 's': if (!priv) T.saved = T.cur; break;
+    case 'u': if (!priv) T.cur = T.saved; break;
+    case 'p':
+        if (strchr(T.csi, '!')) {       /* soft reset */
+            T.mode_insert = T.mode_origin = T.mode_appcursor = 0;
+            T.mode_wrap = T.mode_cursor = 1;
+            T.top = 0, T.bot = T.rows - 1;
+            T.cur.attr = 0, T.cur.fg = T.cur.bg = COL_DEFAULT;
+        }
+        break;
+    default: break;                     /* window ops, cursor shapes …: not needed */
+    }
+    clamp_cursor();
+}
+
+static void esc(unsigned char c)
+{
+    T.state = S_GROUND;
+    switch (c) {
+    case '[': T.state = S_CSI; T.csi_len = 0; break;
+    case ']': T.state = S_OSC; T.osc_len = 0; break;
+    case 'P': T.state = S_DCS; break;                   /* device control strings: skipped */
+    case '(': case ')': case '*': case '+': case '#': case '%': T.state = S_SKIP1; break;
+    case '7': T.saved = T.cur; break;
+    case '8': T.cur = T.saved; clamp_cursor(); break;
+    case 'D': newline(); break;
+    case 'E': T.cur.x = 0; newline(); break;
+    case 'H': T.tabs[T.cur.x] = 1; break;
+    case 'M':                                           /* reverse index: up, scrolling down at the top */
+        if (T.cur.y == T.top)
+            scroll_down(T.top, T.bot, 1);
+        else if (T.cur.y > 0)
+            T.cur.y--;
+        break;
+    case 'c': switch_alt(0); reset(); break;
+    default: break;                                     /* ESC = ESC >: keypad modes, not needed */
+    }
+}
+
+static void control(unsigned char c)
+{
+    switch (c) {
+    case '\a': break;
+    case '\b': if (T.cur.x > 0) T.cur.x--; T.wrapnext = 0; break;
+    case '\t':
+        do T.cur.x++; while (T.cur.x < T.cols - 1 && !T.tabs[T.cur.x]);
+        clamp_cursor();
+        break;
+    case '\n': case '\v': case '\f': newline(); T.wrapnext = 0; break;
+    case '\r': T.cur.x = 0; T.wrapnext = 0; break;
+    case 0x1b: T.state = S_ESC; break;
+    default: break;
+    }
+}
+
+static void feed(const unsigned char *buf, size_t n)
+{
+    for (size_t i = 0; i < n; i++) {
+        unsigned char c = buf[i];
+        switch (T.state) {
+        case S_ESC: esc(c); continue;
+        case S_SKIP1: T.state = S_GROUND; continue;
+        case S_CSI:
+            if (c == 0x1b) { T.state = S_ESC; continue; }
+            if (c < 0x20) { control(c); continue; }
+            if (T.csi_len < (int) sizeof T.csi - 1)
+                T.csi[T.csi_len++] = (char) c;
+            if (c >= 0x40 && c <= 0x7e) {
+                csi();
+                T.state = S_GROUND;
+            }
+            continue;
+        case S_OSC:
+            if (c == '\a') { osc(); T.state = S_GROUND; }
+            else if (c == 0x1b) T.state = S_OSC_ESC;
+            else if (T.osc_len < (int) sizeof T.osc - 1) T.osc[T.osc_len++] = (char) c;
+            continue;
+        case S_OSC_ESC: osc(); T.state = S_GROUND; if (c != '\\') esc(c); continue;
+        case S_DCS: if (c == 0x1b) T.state = S_DCS_ESC; continue;
+        case S_DCS_ESC: T.state = c == '\\' ? S_GROUND : S_DCS; continue;
+        default: break;
+        }
+        /* ground: text, UTF-8 put together byte by byte */
+        if (T.utf8_need) {
+            if ((c & 0xC0) == 0x80) {
+                T.utf8 = T.utf8 << 6 | (c & 0x3F);
+                if (--T.utf8_need == 0)
+                    put_char(T.utf8);
+                continue;
+            }
+            T.utf8_need = 0;
+            put_char(0xFFFD);           /* a broken sequence: the replacement character */
+        }
+        if (c < 0x20 || c == 0x7f)
+            control(c);
+        else if (c < 0x80)
+            put_char(c);
+        else if ((c & 0xE0) == 0xC0) T.utf8 = c & 0x1F, T.utf8_need = 1;
+        else if ((c & 0xF0) == 0xE0) T.utf8 = c & 0x0F, T.utf8_need = 2;
+        else if ((c & 0xF8) == 0xF0) T.utf8 = c & 0x07, T.utf8_need = 3;
+        else put_char(0xFFFD);
+    }
+}
+
+/* ---- the pty and the shell ---- */
+static void tell_size(void)
+{
+    struct winsize ws = { (unsigned short) T.rows, (unsigned short) T.cols, (unsigned short) (T.cols * T.cw),
+                          (unsigned short) (T.rows * T.ch) };
+    ioctl(T.pty, TIOCSWINSZ, &ws);
+}
+
+static int start_shell(char **cmd, const char *dir)
+{
+    int master = posix_openpt(O_RDWR | O_NOCTTY);
+    if (master < 0 || grantpt(master) || unlockpt(master))
+        return -1;
+    char *slave_name = ptsname(master);
+    T.child = fork();
+    if (T.child < 0)
+        return -1;
+    if (T.child == 0) {
+        setsid();
+        int slave = open(slave_name, O_RDWR);
+        if (slave < 0)
+            _exit(127);
+        ioctl(slave, TIOCSCTTY, 0);
+        dup2(slave, 0), dup2(slave, 1), dup2(slave, 2);
+        if (slave > 2)
+            close(slave);
+        close(master);
+        setenv("TERM", "xterm-256color", 1);
+        setenv("COLORTERM", "truecolor", 1);
+        unsetenv("COLUMNS"), unsetenv("LINES");
+        char wid[32];
+        snprintf(wid, sizeof wid, "%lu", (unsigned long) T.win->win);
+        setenv("WINDOWID", wid, 1);
+        signal(SIGCHLD, SIG_DFL), signal(SIGPIPE, SIG_DFL), signal(SIGINT, SIG_DFL);
+        if (dir && chdir(dir)) {
+        }
+        if (cmd) {
+            execvp(cmd[0], cmd);
+        } else {
+            const char *sh = getenv("SHELL");
+            struct passwd *pw = getpwuid(getuid());
+            if (!sh || !*sh)
+                sh = pw && pw->pw_shell && *pw->pw_shell ? pw->pw_shell : "/bin/sh";
+            /* a login-less interactive shell, named "-sh"-style only by login; plain is right here */
+            execl(sh, sh, (char *) NULL);
+        }
+        _exit(127);
+    }
+    T.pty = master;
+    fcntl(master, F_SETFL, fcntl(master, F_GETFL) | O_NONBLOCK);
+    tell_size();
+    return 0;
+}
+
+/* --hold (slynxsys's ssh to a machine): when the program ends, the window stays
+ * with a line saying so and how it ended, until Enter or Escape; so an error can be read. Without
+ * it, the window goes with its program, as always. */
+static int HOLD, HELD;
+
+static void hold_after_end(SxApp *app)
+{
+    HELD = 1;
+    sx_unwatch(app, T.pty);
+    int st = 0, code = -1;
+    for (int i = 0; i < 50 && T.child > 0; i++) {     /* it has just ended: a moment to collect it */
+        pid_t r = waitpid(T.child, &st, WNOHANG);
+        if (r == T.child) {
+            code = WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
+            break;
+        }
+        nanosleep(&(struct timespec) { 0, 10000000 }, NULL);
+    }
+    char how[32] = "";
+    if (code > 0)
+        snprintf(how, sizeof how, _(" (exit %d)"), code);
+    char line[140], msg[160];
+    /* TRANSLATORS: shown dim in the terminal when its program ended; %s: " (exit 1)" or nothing */
+    snprintf(line, sizeof line, _("— it ended%s: Enter or Esc closes the window."), how);
+    snprintf(msg, sizeof msg, "\r\n\033[2m%s\033[0m", line);
+    feed((const unsigned char *) msg, strlen(msg));
+    sx_window_redraw(T.win);
+}
+
+static void on_pty(SxApp *app, void *data)
+{
+    (void) data;
+    unsigned char buf[65536];
+    for (int rounds = 0; rounds < 16; rounds++) {
+        ssize_t n = read(T.pty, buf, sizeof buf);
+        if (n > 0) {
+            feed(buf, (size_t) n);
+            sx_window_redraw(T.win);
+            continue;
+        }
+        if (n < 0 && (errno == EAGAIN || errno == EINTR))
+            break;
+        if (HOLD)
+            hold_after_end(app);    /* --hold: the window stays, saying how it ended */
+        else
+            app->quit = 1;          /* the shell has gone: so do we */
+        break;
+    }
+}
+
+/* ---- size ---- */
+static void resize_grid(int cols, int rows)
+{
+    if (cols < 2)
+        cols = 2;
+    if (rows < 1)
+        rows = 1;
+    if (cols == T.cols && rows == T.rows)
+        return;
+    Cell *ns = calloc((size_t) cols * rows, sizeof(Cell)), *na = calloc((size_t) cols * rows, sizeof(Cell));
+    for (int i = 0; i < cols * rows; i++)
+        ns[i] = na[i] = (Cell) { 0, COL_DEFAULT, COL_DEFAULT, 0, 0 };
+    if (T.screen) {
+        /* keep the bottom of the old screen (where the cursor usually is); lines that fall off the
+         * top go to the scrollback */
+        int shift = T.cur.y - (rows - 1);
+        if (shift < 0)
+            shift = 0;
+        for (int y = 0; y < shift && !T.on_alt; y++)
+            sb_push(T.screen + (size_t) y * T.cols);
+        int keep_c = cols < T.cols ? cols : T.cols;
+        for (int y = 0; y < rows && y + shift < T.rows; y++) {
+            memcpy(ns + (size_t) y * cols, T.screen + (size_t) (y + shift) * T.cols, sizeof(Cell) * keep_c);
+            memcpy(na + (size_t) y * cols, T.alt + (size_t) (y + shift) * T.cols, sizeof(Cell) * keep_c);
+        }
+        T.cur.y -= shift;
+        free(T.screen), free(T.alt), free(T.tabs);
+    }
+    T.screen = ns;
+    T.alt = na;
+    T.tabs = calloc(cols, 1);
+    for (int x = 0; x < cols; x++)
+        T.tabs[x] = x % 8 == 0;
+    /* scrollback lines keep their old width; drawn cut or padded */
+    T.cols = cols;
+    T.rows = rows;
+    T.top = 0;
+    T.bot = rows - 1;
+    clamp_cursor();
+    if (T.pty > 0)
+        tell_size();
+}
+
+static void layout(SxWindow *w, void *data)
+{
+    (void) data;
+    sx_widget_place(T.view, 0, 0, w->w, w->h);
+    resize_grid((w->w - 2 * T.pad) / T.cw, (w->h - 2 * T.pad) / T.ch);
+}
+
+/* ---- fonts: a character the font doesn't have comes from one that does ---- */
+#define MAX_FALLBACK 32
+static struct { XftFont *font; } FALLBACK[MAX_FALLBACK];
+static int N_FALLBACK;
+
+/* Which font draws a character is looked up once and remembered: the first time costs a fontconfig
+ * search, every paint after that is one table lookup. Before, a character no font had (or one
+ * the found font lacked as well) was searched again on every paint, opening a new font each
+ * time, until 32 were open, and then every such cell was checked against all 32: with a
+ * program's spinner symbols that was most of the time spent drawing. */
+#define CACHE 4096                         /* a power of two */
+static struct { uint32_t ch; uint8_t style; XftFont *font; } CACHED[CACHE];
+static int N_CACHED;
+
+static XftFont *base_font(uint8_t attr)
+{
+    return attr & A_BOLD ? T.font_bold : attr & A_ITALIC ? T.font_italic : T.font;
+}
+
+/* a font that has ch, from the fallbacks we have or a new one fontconfig finds; NULL if none has it */
+static XftFont *find_fallback(uint32_t ch)
+{
+    for (int i = 0; i < N_FALLBACK; i++)
+        if (XftCharExists(T.app->dpy, FALLBACK[i].font, ch))
+            return FALLBACK[i].font;
+    if (N_FALLBACK == MAX_FALLBACK)
+        return NULL;
+    FcPattern *p = FcPatternDuplicate(T.pattern);
+    FcCharSet *cs = FcCharSetCreate();
+    FcCharSetAddChar(cs, ch);
+    FcPatternAddCharSet(p, FC_CHARSET, cs);
+    FcPatternDel(p, FC_FAMILY);             /* any family; spacing and size stay */
+    FcConfigSubstitute(NULL, p, FcMatchPattern);
+    XftDefaultSubstitute(T.app->dpy, T.app->screen, p);
+    FcResult r;
+    FcPattern *m = FcFontMatch(NULL, p, &r);
+    FcCharSetDestroy(cs);
+    FcPatternDestroy(p);
+    if (!m)
+        return NULL;
+    /* the best match may not have it either (then nobody has): don't open it for nothing */
+    FcCharSet *has = NULL;
+    if (FcPatternGetCharSet(m, FC_CHARSET, 0, &has) != FcResultMatch || !FcCharSetHasChar(has, ch)) {
+        FcPatternDestroy(m);
+        return NULL;
+    }
+    XftFont *nf = XftFontOpenPattern(T.app->dpy, m);
+    if (!nf) {
+        FcPatternDestroy(m);
+        return NULL;
+    }
+    FALLBACK[N_FALLBACK++].font = nf;
+    return nf;
+}
+
+static XftFont *font_for(uint32_t ch, uint8_t attr)
+{
+    uint8_t style = attr & (A_BOLD | A_ITALIC);
+    unsigned h = (ch * 2654435761u ^ style) & (CACHE - 1);
+    for (int k = 0; k < CACHE; k++, h = (h + 1) & (CACHE - 1)) {
+        if (!CACHED[h].font)
+            break;
+        if (CACHED[h].ch == ch && CACHED[h].style == style)
+            return CACHED[h].font;
+    }
+    XftFont *f = base_font(attr);
+    if (!XftCharExists(T.app->dpy, f, ch)) {
+        if (XftCharExists(T.app->dpy, T.font, ch))
+            f = T.font;
+        else {
+            XftFont *fb = find_fallback(ch);
+            f = fb ? fb : T.font;           /* nobody has it: the font's own box, remembered too */
+        }
+    }
+    if (N_CACHED < CACHE * 3 / 4) {          /* full enough: just don't remember more */
+        CACHED[h].ch = ch;
+        CACHED[h].style = style;
+        CACHED[h].font = f;
+        N_CACHED++;
+    }
+    return f;
+}
+
+/* ---- drawing ---- */
+static XftColor color(uint32_t rgb)
+{
+    XRenderColor rc = { (unsigned short) ((rgb >> 16 & 0xff) * 257), (unsigned short) ((rgb >> 8 & 0xff) * 257),
+                        (unsigned short) ((rgb & 0xff) * 257), 0xffff };
+    XftColor c;
+    XftColorAllocValue(T.app->dpy, T.app->visual, T.app->cmap, &rc, &c);
+    return c;
+}
+
+/* the line shown in row y of the window, counting the scrollback we're looking at */
+static const Cell *shown_line(int y, int *width)
+{
+    int back = T.view_off - y;      /* > 0: from the scrollback */
+    if (!T.on_alt && back > 0) {
+        Cell *l = T.sb[(T.sb_head + T.sb_n - back) % SCROLLBACK];
+        *width = (int) l[0].ch;
+        return l + 1;
+    }
+    *width = T.cols;
+    return line(y - T.view_off);
+}
+
+static int in_selection(int x, int y_abs)
+{
+    if (!T.sel_active)
+        return 0;
+    int x0 = T.sel_x0, y0 = T.sel_y0, x1 = T.sel_x1, y1 = T.sel_y1;
+    if (y0 > y1 || (y0 == y1 && x0 > x1)) {
+        int t;
+        t = x0, x0 = x1, x1 = t;
+        t = y0, y0 = y1, y1 = t;
+    }
+    if (y_abs < y0 || y_abs > y1)
+        return 0;
+    if (y_abs == y0 && x < x0)
+        return 0;
+    if (y_abs == y1 && x > x1)
+        return 0;
+    return 1;
+}
+
+/* absolute row: 0 is the oldest scrollback line */
+static int abs_row(int window_row)
+{
+    return (T.on_alt ? 0 : T.sb_n) - T.view_off + window_row;
+}
+
+static void paint(SxWindow *w, SxCanvas *c, void *data)
+{
+    (void) data;
+    XftColor bg0 = color(T.def_bg);
+    if (c->argb && T.opacity < 100) {
+        /* see-through: Render wants the colour premultiplied by its alpha */
+        XRenderColor rc = bg0.color;
+        rc.red = (unsigned short) (rc.red * T.opacity / 100);
+        rc.green = (unsigned short) (rc.green * T.opacity / 100);
+        rc.blue = (unsigned short) (rc.blue * T.opacity / 100);
+        rc.alpha = (unsigned short) (0xffff * T.opacity / 100);
+        XftColorAllocValue(T.app->dpy, T.app->visual, T.app->cmap, &rc, &bg0);
+    }
+    sx_fill(c, &bg0, 0, 0, w->w, w->h);
+    for (int y = 0; y < T.rows; y++) {
+        int width;
+        const Cell *l = shown_line(y, &width);
+        if (!l)
+            continue;
+        int py = T.pad + y * T.ch, ay = abs_row(y);
+        /* The row in runs: neighbours with the same colours, font and lines are drawn together,
+         * one background fill and one text call per run (not one per character). Each character
+         * still gets its own x, so wide ones and fallback fonts stay on the grid. */
+        XftCharSpec spec[512];
+        int x = 0;
+        while (x < T.cols && x < width) {
+            uint32_t fg = 0, bg = 0;
+            XftFont *font = NULL;
+            int lines = 0, start = x, n = 0, end = x;
+            for (; x < T.cols && x < width; x++) {
+                const Cell *cell = &l[x];
+                if (cell->ch == WIDE_TAIL)
+                    continue;
+                uint32_t cfg = rgb_of(cell->fg, 1), cbg = rgb_of(cell->bg, 0);
+                if (cell->attr & A_BOLD && !(cell->fg & (COL_DEFAULT | COL_RGB)) && (cell->fg & 0xff) < 8)
+                    cfg = palette((int) (cell->fg & 0xff) + 8);   /* bold brightens the 8 base colours */
+                int rev = !!(cell->attr & A_REVERSE) ^ in_selection(x, ay);
+                int is_cursor = T.mode_cursor && T.view_off == 0 && y == T.cur.y && x == T.cur.x && T.focused;
+                if (rev ^ is_cursor) {
+                    uint32_t t = cfg;
+                    cfg = cbg, cbg = t;
+                }
+                if (cell->attr & A_DIM)
+                    cfg = (cfg >> 1) & 0x7f7f7f;
+                int ink = cell->ch && cell->ch != ' ';
+                XftFont *cf = ink ? font_for(cell->ch, cell->attr) : NULL;
+                int cl = cell->attr & (A_UNDER | A_STRIKE);
+                if (x > start) {
+                    /* a blank cell joins any run with its background; ink must match the run's */
+                    int same = cbg == bg && cl == lines && (!ink || !font || (cf == font && cfg == fg));
+                    if (!same || n == (int) (sizeof spec / sizeof spec[0]))
+                        break;
+                }
+                if (x == start || (ink && !font)) {
+                    fg = cfg;
+                    if (ink)
+                        font = cf;
+                }
+                bg = cbg;
+                lines = cl;
+                if (ink) {
+                    spec[n].ucs4 = cell->ch;
+                    spec[n].x = (short) (T.pad + x * T.cw);
+                    spec[n].y = (short) (py + T.font->ascent);
+                    n++;
+                    if (cell->comb && n < (int) (sizeof spec / sizeof spec[0])) {   /* its mark, on it */
+                        spec[n] = spec[n - 1];
+                        spec[n].ucs4 = cell->comb;
+                        n++;
+                    }
+                }
+                end = x + ((x + 1 < width && l[x + 1].ch == WIDE_TAIL) ? 2 : 1);
+            }
+            int px = T.pad + start * T.cw, pw = (end - start) * T.cw;
+            if (bg != T.def_bg) {
+                XftColor b = color(bg);
+                sx_fill(c, &b, px, py, pw, T.ch);
+            }
+            if (n || lines) {
+                XftColor f = color(fg);
+                if (n)
+                    XftDrawCharSpec(c->xft, &f, font, spec, n);
+                if (lines & A_UNDER)
+                    sx_fill(c, &f, px, py + T.font->ascent + 1, pw, 1);
+                if (lines & A_STRIKE)
+                    sx_fill(c, &f, px, py + T.ch / 2, pw, 1);
+            }
+            if (x == start)
+                x++;                                /* a lone wide tail: never stuck */
+        }
+    }
+    /* unfocused: a hollow cursor */
+    if (T.mode_cursor && T.view_off == 0 && !T.focused) {
+        XftColor f = color(T.def_fg);
+        int px = T.pad + T.cur.x * T.cw, py = T.pad + T.cur.y * T.ch;
+        sx_fill(c, &f, px, py, T.cw, 1);
+        sx_fill(c, &f, px, py + T.ch - 1, T.cw, 1);
+        sx_fill(c, &f, px, py, 1, T.ch);
+        sx_fill(c, &f, px + T.cw - 1, py, 1, T.ch);
+    }
+    /* scrolled back: where we are, a thin bar on the right edge (the whole height is the
+     * scrollback plus the screen; the bar is the part in view) */
+    if (T.view_off > 0 && T.sb_n > 0) {
+        SxApp *a = w->app;
+        int total = T.sb_n + T.rows, bw = sx_px(a, 4) > 3 ? sx_px(a, 4) : 3, m = sx_px(a, 2);
+        int track = w->h - 2 * m;
+        int bh = track * T.rows / total, top = track * (T.sb_n - T.view_off) / total;
+        if (bh < sx_px(a, 24))
+            bh = sx_px(a, 24);
+        if (top + bh > track)
+            top = track - bh;
+        sx_rrect(c, &a->theme.border, w->w - bw - m, m, bw, track, bw / 2);
+        sx_rrect(c, &a->theme.accent, w->w - bw - m, m + top, bw, bh, bw / 2);
+    }
+}
+
+/* ---- the clipboard: we own PRIMARY (the selection) and CLIPBOARD (Ctrl+Shift+C) ---- */
+static int cell_utf8(uint32_t ch, char *out)
+{
+    if (ch < 0x80) { out[0] = (char) ch; return 1; }
+    if (ch < 0x800) { out[0] = (char) (0xC0 | ch >> 6); out[1] = (char) (0x80 | (ch & 0x3F)); return 2; }
+    if (ch < 0x10000) {
+        out[0] = (char) (0xE0 | ch >> 12); out[1] = (char) (0x80 | (ch >> 6 & 0x3F)); out[2] = (char) (0x80 | (ch & 0x3F));
+        return 3;
+    }
+    out[0] = (char) (0xF0 | ch >> 18); out[1] = (char) (0x80 | (ch >> 12 & 0x3F));
+    out[2] = (char) (0x80 | (ch >> 6 & 0x3F)); out[3] = (char) (0x80 | (ch & 0x3F));
+    return 4;
+}
+
+static const Cell *line_abs(int ay, int *width)
+{
+    int sbn = T.on_alt ? 0 : T.sb_n;
+    *width = T.cols;
+    if (ay < sbn) {
+        Cell *l = T.sb[(T.sb_head + ay) % SCROLLBACK];
+        *width = (int) l[0].ch;
+        return l + 1;
+    }
+    if (ay - sbn < T.rows)
+        return line(ay - sbn);
+    return NULL;
+}
+
+static char *selection_text(void)
+{
+    int x0 = T.sel_x0, y0 = T.sel_y0, x1 = T.sel_x1, y1 = T.sel_y1;
+    if (y0 > y1 || (y0 == y1 && x0 > x1)) {
+        int t;
+        t = x0, x0 = x1, x1 = t;
+        t = y0, y0 = y1, y1 = t;
+    }
+    size_t cap = 4096, len = 0;
+    char *s = malloc(cap);
+    for (int y = y0; y <= y1; y++) {
+        int lw;
+        const Cell *l = line_abs(y, &lw);
+        if (!l)
+            continue;
+        int from = y == y0 ? x0 : 0, to = y == y1 ? x1 : lw - 1, last = from - 1;
+        for (int x = from; x <= to && x < lw; x++)          /* trailing blanks don't count */
+            if (l[x].ch && l[x].ch != ' ' && l[x].ch != WIDE_TAIL)
+                last = x;
+        for (int x = from; x <= last; x++) {
+            if (len + 16 > cap)
+                s = realloc(s, cap *= 2);
+            if (l[x].ch == WIDE_TAIL)
+                continue;
+            len += (size_t) cell_utf8(l[x].ch ? l[x].ch : ' ', s + len);
+            if (l[x].comb)                  /* its mark comes along (é stays é) */
+                len += (size_t) cell_utf8(l[x].comb, s + len);
+        }
+        if (y < y1) {
+            if (len + 2 > cap)
+                s = realloc(s, cap *= 2);
+            s[len++] = '\n';
+        }
+    }
+    s[len] = 0;
+    return s;
+}
+
+static void own(Atom which)
+{
+    char **buf = which == XA_PRIMARY ? &T.clip_primary : &T.clip_clipboard;
+    free(*buf);
+    *buf = selection_text();
+    XSetSelectionOwner(T.app->dpy, which, T.win->win, CurrentTime);
+}
+
+static Atom PASTE_FROM, PASTE_AS;           /* what the paste asked for (UTF-8 first, then STRING) */
+
+static void paste(Atom which)
+{
+    PASTE_FROM = which;
+    PASTE_AS = T.a_utf8;
+    XConvertSelection(T.app->dpy, which, T.a_utf8, T.a_paste, T.win->win, CurrentTime);
+}
+
+static void paste_text(const char *s, size_t n)
+{
+    if (T.mode_bpaste)
+        send("\033[200~", 6);
+    /* newlines as Enter (CR), like every terminal. Escape and the other control characters (but
+     * tab) are left out: a copied "command" from a web page or a file could carry ESC[201~ and end
+     * the bracketed paste early, the rest then running as typed */
+    for (size_t i = 0; i < n; i++) {
+        unsigned char u = (unsigned char) s[i];
+        if ((u < 0x20 && u != '\n' && u != '\r' && u != '\t') || u == 0x7f)
+            continue;
+        char c = s[i] == '\n' ? '\r' : s[i];
+        send(&c, 1);
+    }
+    if (T.mode_bpaste)
+        send("\033[201~", 6);
+    T.view_off = 0;
+}
+
+static void on_xevent(SxWindow *w, XEvent *ev, void *data)
+{
+    (void) data;
+    Display *d = w->app->dpy;
+    if (ev->type == SelectionRequest) {
+        /* someone pastes what we selected */
+        XSelectionRequestEvent *r = &ev->xselectionrequest;
+        XSelectionEvent reply = { .type = SelectionNotify, .display = d, .requestor = r->requestor,
+                                  .selection = r->selection, .target = r->target, .property = None,
+                                  .time = r->time };
+        Atom prop = r->property ? r->property : r->target;
+        if (r->target == T.a_targets) {
+            Atom t[] = { T.a_targets, T.a_utf8, XA_STRING };
+            XChangeProperty(d, r->requestor, prop, XA_ATOM, 32, PropModeReplace, (unsigned char *) t, 3);
+            reply.property = prop;
+        } else if ((r->target == T.a_utf8 || r->target == XA_STRING) &&
+                   (r->selection == XA_PRIMARY ? T.clip_primary : T.clip_clipboard)) {
+            const char *clip = r->selection == XA_PRIMARY ? T.clip_primary : T.clip_clipboard;
+            char *l1 = r->target == XA_STRING ? sx_utf8_to_latin1(clip) : NULL;   /* an old program */
+            const char *give = l1 ? l1 : clip;
+            XChangeProperty(d, r->requestor, prop, r->target, 8, PropModeReplace, (const unsigned char *) give,
+                            (int) strlen(give));
+            free(l1);
+            reply.property = prop;
+        }
+        XSendEvent(d, r->requestor, False, 0, (XEvent *) &reply);
+    } else if (ev->type == SelectionNotify && ev->xselection.property == T.a_paste) {
+        /* what we asked to paste has arrived */
+        Atom type;
+        int fmt;
+        unsigned long n, after;
+        unsigned char *val = NULL;
+        if (XGetWindowProperty(d, w->win, T.a_paste, 0, 1 << 24, True, AnyPropertyType, &type, &fmt, &n, &after,
+                               &val) == Success && val) {
+            char *u = type == XA_STRING ? sx_latin1_to_utf8((char *) val, n) : NULL;    /* Latin-1 → ours */
+            if (u)
+                paste_text(u, strlen(u));
+            else
+                paste_text((char *) val, n);
+            free(u);
+            XFree(val);
+        }
+    } else if (ev->type == SelectionNotify && ev->xselection.property == None && PASTE_AS == T.a_utf8) {
+        /* an old program without UTF-8: ask for STRING */
+        PASTE_AS = XA_STRING;
+        XConvertSelection(d, PASTE_FROM, XA_STRING, T.a_paste, w->win, CurrentTime);
+    } else if (ev->type == SelectionClear) {
+        if (ev->xselectionclear.selection == XA_PRIMARY) {
+            T.sel_active = 0;
+            sx_window_redraw(w);
+        }
+    } else if (ev->type == FocusIn || ev->type == FocusOut) {
+        T.focused = ev->type == FocusIn;
+        if (T.focus_report)
+            send(T.focused ? "\033[I" : "\033[O", 3);
+        sx_window_redraw(w);
+    }
+}
+
+/* ---- keys ---- */
+static void zoom(int step);              /* further down, with the theme */
+
+static int view_key(SxWidget *wd, KeySym ks, const char *text, unsigned state)
+{
+    (void) wd;
+    if (HELD) {                     /* --hold and the program has ended: Enter or Escape closes */
+        if (ks == XK_Return || ks == XK_KP_Enter || ks == XK_Escape)
+            T.app->quit = 1;
+        return 1;
+    }
+    int ctrl = state & ControlMask, shift = state & ShiftMask, alt = state & Mod1Mask;
+    if (ctrl && !alt) {                 /* zoom: Ctrl + Plus (= too), Minus, 0 */
+        if (ks == XK_plus || ks == XK_equal || ks == XK_KP_Add) {
+            zoom(1);
+            return 1;
+        }
+        if (ks == XK_minus || ks == XK_underscore || ks == XK_KP_Subtract) {
+            zoom(-1);
+            return 1;
+        }
+        if (ks == XK_0 || ks == XK_KP_0 || ks == XK_KP_Insert) {
+            zoom(0);
+            return 1;
+        }
+    }
+    if (ctrl && shift && (ks == XK_C || ks == XK_c)) {
+        if (T.sel_active)
+            own(T.a_clipboard);
+        return 1;
+    }
+    if (ctrl && shift && (ks == XK_V || ks == XK_v)) {
+        paste(T.a_clipboard);
+        return 1;
+    }
+    if (shift && ks == XK_Insert) {
+        paste(XA_PRIMARY);
+        return 1;
+    }
+    if (shift && (ks == XK_Prior || ks == XK_Next)) {
+        int page = T.rows - 1;
+        T.view_off += ks == XK_Prior ? page : -page;
+        if (T.view_off > T.sb_n)
+            T.view_off = T.sb_n;
+        if (T.view_off < 0)
+            T.view_off = 0;
+        sx_window_redraw(T.win);
+        return 1;
+    }
+    /* xterm's way to say which modifiers are held: 1 + shift + 2·alt + 4·ctrl */
+    int mod = 1 + (shift ? 1 : 0) + (alt ? 2 : 0) + (ctrl ? 4 : 0);
+    const char *seq = NULL;
+    char buf[32];
+    struct { KeySym ks; char fin; } CURSOR[] = {
+        { XK_Up, 'A' }, { XK_Down, 'B' }, { XK_Right, 'C' }, { XK_Left, 'D' }, { XK_Home, 'H' }, { XK_End, 'F' },
+        { XK_KP_Up, 'A' }, { XK_KP_Down, 'B' }, { XK_KP_Right, 'C' }, { XK_KP_Left, 'D' }, { XK_KP_Home, 'H' },
+        { XK_KP_End, 'F' },
+    };
+    for (size_t i = 0; i < sizeof CURSOR / sizeof CURSOR[0]; i++)
+        if (ks == CURSOR[i].ks) {
+            if (mod > 1)
+                snprintf(buf, sizeof buf, "\033[1;%d%c", mod, CURSOR[i].fin);
+            else
+                snprintf(buf, sizeof buf, "\033%c%c", T.mode_appcursor ? 'O' : '[', CURSOR[i].fin);
+            seq = buf;
+        }
+    struct { KeySym ks; int n; } TILDE[] = {
+        { XK_Insert, 2 }, { XK_Delete, 3 }, { XK_Prior, 5 }, { XK_Next, 6 }, { XK_KP_Insert, 2 },
+        { XK_KP_Delete, 3 }, { XK_KP_Prior, 5 }, { XK_KP_Next, 6 }, { XK_F5, 15 }, { XK_F6, 17 }, { XK_F7, 18 },
+        { XK_F8, 19 }, { XK_F9, 20 }, { XK_F10, 21 }, { XK_F11, 23 }, { XK_F12, 24 },
+    };
+    for (size_t i = 0; !seq && i < sizeof TILDE / sizeof TILDE[0]; i++)
+        if (ks == TILDE[i].ks) {
+            if (mod > 1)
+                snprintf(buf, sizeof buf, "\033[%d;%d~", TILDE[i].n, mod);
+            else
+                snprintf(buf, sizeof buf, "\033[%d~", TILDE[i].n);
+            seq = buf;
+        }
+    if (!seq && ks >= XK_F1 && ks <= XK_F4) {
+        if (mod > 1)
+            snprintf(buf, sizeof buf, "\033[1;%d%c", mod, (char) ('P' + (ks - XK_F1)));
+        else
+            snprintf(buf, sizeof buf, "\033O%c", (char) ('P' + (ks - XK_F1)));
+        seq = buf;
+    }
+    if (!seq && ks == XK_BackSpace)
+        seq = alt ? "\033\177" : ctrl ? "\b" : "\177";
+    if (!seq && ks == XK_ISO_Left_Tab)
+        seq = "\033[Z";
+    if (!seq && (ks == XK_Return || ks == XK_KP_Enter))
+        seq = alt ? "\033\r" : "\r";
+    if (seq) {
+        send(seq, strlen(seq));
+        T.view_off = 0;
+        return 1;
+    }
+    size_t n = strlen(text);
+    if (n) {
+        if (alt)
+            send("\033", 1);            /* Alt+x = ESC x, like xterm with metaSendsEscape */
+        send(text, n);
+        T.view_off = 0;
+        if (T.sel_active && !shift) {
+            /* typing doesn't drop the selection, but it stops looking like one in the scrollback */
+        }
+        return 1;
+    }
+    return 1;                           /* everything else stays with us (no Tab focus moving) */
+}
+
+/* ---- the mouse: select, paste, scroll ---- */
+static void cell_at(int px, int py, int *cx, int *cy)
+{
+    *cx = (px - T.pad) / T.cw;
+    *cy = (py - T.pad) / T.ch;
+    if (*cx < 0) *cx = 0;
+    if (*cx >= T.cols) *cx = T.cols - 1;
+    if (*cy < 0) *cy = 0;
+    if (*cy >= T.rows) *cy = T.rows - 1;
+}
+
+static int is_word(uint32_t ch)
+{
+    return ch && ch != ' ' && !strchr("\"'`()[]{}<>|;,", (int) (ch < 128 ? ch : 'a'));
+}
+
+static void show_menu(void);            /* the right-click menu, further down */
+
+/* the modifiers held now (the widget calls don't carry them) */
+static unsigned held(void)
+{
+    Window r, ch;
+    int rx, ry, wx, wy;
+    unsigned mask = 0;
+    XQueryPointer(T.app->dpy, T.win->win, &r, &ch, &rx, &ry, &wx, &wy, &mask);
+    return mask;
+}
+
+/* the mouse for the program: code 0 1 2 left middle right, 64 65 wheel, +32 moving; a cell,
+ * pressed or let go. SGR (1006): ESC [ < code ; col ; row M/m; else xterm's old bytes (cells up
+ * to 223 only), where letting go is code 3 */
+static void report(int code, int cx, int cy, int release, unsigned mask)
+{
+    if (T.mouse != 9)               /* X10 knows no modifiers */
+        code += (mask & ShiftMask ? 4 : 0) + (mask & Mod1Mask ? 8 : 0) + (mask & ControlMask ? 16 : 0);
+    char buf[48];
+    int n;
+    if (T.mouse_sgr) {
+        n = snprintf(buf, sizeof buf, "\033[<%d;%d;%d%c", code, cx + 1, cy + 1, release ? 'm' : 'M');
+    } else {
+        if (release)
+            code = (code & ~3) | 3;
+        if (cx > 222) cx = 222;
+        if (cy > 222) cy = 222;
+        n = snprintf(buf, sizeof buf, "\033[M%c%c%c", 32 + code, 33 + cx, 33 + cy);
+    }
+    send(buf, (size_t) n);
+}
+
+static void view_press(SxWidget *wd, int x, int y, int button)
+{
+    (void) wd;
+    unsigned mask = held();
+    int shift = mask & ShiftMask;
+    if ((button == Button4 || button == Button5) && (mask & ControlMask)) {   /* Ctrl + wheel: zoom */
+        zoom(button == Button4 ? 1 : -1);
+        return;
+    }
+    if (T.mouse && !shift && button >= Button1 && button <= Button5) {   /* the program's */
+        int cx, cy;
+        cell_at(x, y, &cx, &cy);
+        int code = button <= Button3 ? button - Button1 : 64 + (button - Button4);
+        if (T.mouse == 9 && button > Button3)
+            return;                 /* X10 has no wheel */
+        report(code, cx, cy, 0, mask);
+        if (button <= Button3)
+            T.mouse_btn = code, T.mouse_cx = cx, T.mouse_cy = cy;
+        return;
+    }
+    if ((button == Button4 || button == Button5) && T.on_alt && T.alt_scroll && !shift) {
+        /* less, man: the wheel is the arrow keys */
+        const char *k = button == Button4 ? (T.mode_appcursor ? "\033OA" : "\033[A")
+                                          : (T.mode_appcursor ? "\033OB" : "\033[B");
+        for (int i = 0; i < 3; i++)
+            send(k, 3);
+        return;
+    }
+    if (button == Button4 || button == Button5) {
+        T.view_off += button == Button4 ? 3 : -3;
+        if (T.view_off > (T.on_alt ? 0 : T.sb_n))
+            T.view_off = T.on_alt ? 0 : T.sb_n;
+        if (T.view_off < 0)
+            T.view_off = 0;
+        sx_window_redraw(T.win);
+        return;
+    }
+    if (button == Button2) {
+        paste(XA_PRIMARY);
+        return;
+    }
+    if (button == Button3) {
+        if (T.right_paste && !shift)
+            paste(T.a_clipboard);
+        else
+            show_menu();
+        return;
+    }
+    if (button != Button1)
+        return;
+    int cx, cy;
+    cell_at(x, y, &cx, &cy);
+    int ay = abs_row(cy);
+    Time now = T.win->last_click;           /* this click; T.last_click is the one before */
+    if (now - T.last_click < 400 && T.sel_y0 == ay && abs(T.sel_x0 - cx) <= 1) {
+        /* a double click: the word under the mouse */
+        int lw;
+        const Cell *l = line_abs(ay, &lw);
+        int a = cx, b = cx;
+        if (a > lw)                         /* a scrollback line kept narrower than the window now */
+            a = b = lw;
+        while (l && a > 0 && is_word(l[a - 1].ch))
+            a--;
+        while (l && b < lw - 1 && is_word(l[b + 1].ch))
+            b++;
+        T.sel_active = 1;
+        T.sel_x0 = a, T.sel_x1 = b, T.sel_y0 = T.sel_y1 = ay;
+        T.selecting = 0;
+        own(XA_PRIMARY);
+        if (T.copy_on_select)
+            own(T.a_clipboard);
+    } else {
+        T.sel_active = 0;
+        T.selecting = 1;
+        T.sel_x0 = T.sel_x1 = cx;
+        T.sel_y0 = T.sel_y1 = ay;
+    }
+    T.last_click = now;
+    sx_window_redraw(T.win);
+}
+
+static void view_drag(SxWidget *wd, int x, int y)
+{
+    (void) wd;
+    if (T.mouse_btn >= 0) {             /* held for the program: it hears the moves if it asked */
+        int cx, cy;
+        cell_at(x, y, &cx, &cy);
+        if ((T.mouse == 1002 || T.mouse == 1003) && (cx != T.mouse_cx || cy != T.mouse_cy)) {
+            report(T.mouse_btn + 32, cx, cy, 0, held());
+            T.mouse_cx = cx, T.mouse_cy = cy;
+        }
+        return;
+    }
+    if (!T.selecting)
+        return;
+    int cx, cy;
+    cell_at(x, y, &cx, &cy);
+    T.sel_x1 = cx;
+    T.sel_y1 = abs_row(cy);
+    T.sel_active = T.sel_x1 != T.sel_x0 || T.sel_y1 != T.sel_y0;
+    sx_window_redraw(T.win);
+}
+
+static void view_release(SxWidget *wd, int x, int y, int inside)
+{
+    (void) wd; (void) inside;
+    if (T.mouse_btn >= 0) {
+        int cx, cy;
+        cell_at(x, y, &cx, &cy);
+        if (T.mouse && T.mouse != 9)    /* X10 tells presses only */
+            report(T.mouse_btn, cx, cy, 1, held());
+        T.mouse_btn = -1;
+        return;
+    }
+    if (T.selecting && T.sel_active) {
+        own(XA_PRIMARY);                /* selected = copied to PRIMARY, the X way */
+        if (T.copy_on_select)
+            own(T.a_clipboard);         /* and to the clipboard, if you want it so */
+    }
+    T.selecting = 0;
+}
+
+/* the mouse moving with no button held: told to a program that asked for every move (1003) */
+static void view_motion(SxWidget *wd, int x, int y)
+{
+    (void) wd;
+    if (T.mouse != 1003 || T.mouse_btn >= 0)
+        return;
+    int cx, cy;
+    cell_at(x, y, &cx, &cy);
+    if (cx == T.mouse_cx && cy == T.mouse_cy)
+        return;
+    T.mouse_cx = cx, T.mouse_cy = cy;
+    report(32 + 3, cx, cy, 0, held());     /* moving (32), no button (3) */
+}
+
+static const SxClass VIEW = { .name = "terminal", .press = view_press, .drag = view_drag,
+                              .release = view_release, .motion = view_motion, .key = view_key };
+
+/* ---- the theme: font and colours ---- */
+static uint32_t theme_rgb(const char *name, uint32_t fallback)
+{
+    const char *v = sx_theme_get(name);
+    if (!v || v[0] != '#' || strlen(v) != 7)
+        return fallback;
+    return (uint32_t) strtoul(v + 1, NULL, 16);
+}
+
+/* the theme's font-mono, drawn the way the theme says; again when the theme changes (then the
+ * remembered fallbacks go too: they were found for the old font) */
+/* Ctrl + Plus / Minus / 0, Ctrl + wheel (as in xfce4-terminal): this window's font
+ * bigger or smaller, a point a step; not saved (the font is set in slynxsys) */
+static int ZOOM;
+
+/* the theme's mono font with the zoom in it: "Terminus:size=14" two steps up → size=16 */
+static void zoomed(const char *mono, char *out, size_t n)
+{
+    snprintf(out, n, "%s", mono);
+    if (!ZOOM)
+        return;
+    FcPattern *p = FcNameParse((const FcChar8 *) mono);
+    if (!p)
+        return;
+    double sz;
+    if (FcPatternGetDouble(p, FC_PIXEL_SIZE, 0, &sz) == FcResultMatch) {
+        sz += 2 * ZOOM;
+        FcPatternDel(p, FC_PIXEL_SIZE);
+        FcPatternAddDouble(p, FC_PIXEL_SIZE, sz < 7 ? 7 : sz);
+    } else {
+        if (FcPatternGetDouble(p, FC_SIZE, 0, &sz) != FcResultMatch)
+            sz = 11;
+        sz += ZOOM;
+        FcPatternDel(p, FC_SIZE);
+        FcPatternAddDouble(p, FC_SIZE, sz < 5 ? 5 : sz);
+    }
+    FcChar8 *name = FcNameUnparse(p);
+    if (name) {
+        snprintf(out, n, "%s", (const char *) name);
+        free(name);
+    }
+    FcPatternDestroy(p);
+}
+
+static void load_fonts(void)
+{
+    SxApp *a = T.app;
+    if (T.font) {
+        if (T.font_bold != T.font)
+            XftFontClose(a->dpy, T.font_bold);
+        if (T.font_italic != T.font)
+            XftFontClose(a->dpy, T.font_italic);
+        XftFontClose(a->dpy, T.font);
+        for (int i = 0; i < N_FALLBACK; i++)
+            XftFontClose(a->dpy, FALLBACK[i].font);
+        N_FALLBACK = 0;
+        memset(CACHED, 0, sizeof CACHED);
+        N_CACHED = 0;
+        FcPatternDestroy(T.pattern);
+    }
+    const char *theme_mono = sx_theme_get("font-mono");
+    char mono[400], spec[500], name[700];
+    zoomed(theme_mono ? theme_mono : "monospace:size=11", mono, sizeof mono);
+    T.font = sx_font_open(a, mono);
+    snprintf(spec, sizeof spec, "%s:weight=bold", mono);
+    T.font_bold = sx_font_open(a, spec);
+    if (!T.font_bold)
+        T.font_bold = T.font;
+    snprintf(spec, sizeof spec, "%s:slant=italic", mono);
+    T.font_italic = sx_font_open(a, spec);
+    if (!T.font_italic)
+        T.font_italic = T.font;
+    sx_font_name(a, mono, name, sizeof name);
+    T.pattern = FcNameParse((const FcChar8 *) name);
+    XGlyphInfo g;
+    XftTextExtentsUtf8(a->dpy, T.font, (const FcChar8 *) "M", 1, &g);
+    T.cw = g.xOff > 0 ? g.xOff : T.font->max_advance_width;
+    T.ch = T.font->ascent + T.font->descent;
+}
+
+/* the window manager resizes in whole cells */
+static void set_hints(void)
+{
+    XSizeHints *h = XAllocSizeHints();
+    h->flags = PResizeInc | PBaseSize | PMinSize;
+    h->width_inc = T.cw;
+    h->height_inc = T.ch;
+    h->base_width = h->base_height = 2 * T.pad;
+    h->min_width = 20 * T.cw + 2 * T.pad;
+    h->min_height = 5 * T.ch + 2 * T.pad;
+    XSetWMNormalHints(T.app->dpy, T.win->win, h);
+    XFree(h);
+}
+
+static int theme_on(const char *name)
+{
+    const char *v = sx_theme_get(name);
+    return v && (!strcmp(v, "on") || !strcmp(v, "yes") || !strcmp(v, "true"));
+}
+
+/* colours and behaviour from the theme */
+static void read_theme(void)
+{
+    T.def_bg = theme_rgb("terminal-background", 0x000000);
+    T.def_fg = theme_rgb("terminal-foreground", 0xffffff);
+    const char *o = sx_theme_get("terminal-opacity");
+    T.opacity = o ? atoi(o) : 100;
+    if (T.opacity < 10 || T.opacity > 100)
+        T.opacity = 100;
+    /* what it does: its own settings (~/.config/slynx/term), not the theme; the theme's old
+     * entries still count when its file says nothing */
+    T.copy_on_select = sx_setting_bool("term", "copy-on-select", theme_on("terminal-copy-on-select"));
+    const char *rc = sx_setting_get("term", "right-click");
+    if (!rc)
+        rc = sx_theme_get("terminal-right-click");
+    T.right_paste = rc && !strcmp(rc, "paste");
+}
+
+/* its settings were saved in slynxsys: the same as a saved theme (only behaviour changes) */
+static void settings_saved(SxApp *a, const char *prog, void *data)
+{
+    (void) a; (void) data;
+    if (!strcmp(prog, "term"))
+        read_theme();
+}
+
+/* the theme was saved: new font and colours; the window keeps its columns and rows */
+static void on_theme(SxApp *a, void *data)
+{
+    (void) data;
+    read_theme();
+    int cols = T.cols, rows = T.rows;
+    load_fonts();
+    set_hints();
+    XResizeWindow(a->dpy, T.win->win, (unsigned) (cols * T.cw + 2 * T.pad), (unsigned) (rows * T.ch + 2 * T.pad));
+    sx_window_relayout(T.win);
+    sx_window_redraw(T.win);
+}
+
+/* the zoom: step +1 / -1, 0 back to the theme's size; the window keeps its columns and rows */
+static void zoom(int step)
+{
+    int was = ZOOM;
+    ZOOM = step ? ZOOM + step : 0;
+    if (ZOOM < -8)
+        ZOOM = -8;
+    if (ZOOM > 24)
+        ZOOM = 24;
+    if (ZOOM == was)
+        return;
+    int cols = T.cols, rows = T.rows;
+    load_fonts();
+    set_hints();
+    XResizeWindow(T.app->dpy, T.win->win, (unsigned) (cols * T.cw + 2 * T.pad), (unsigned) (rows * T.ch + 2 * T.pad));
+    sx_window_relayout(T.win);
+    sx_window_redraw(T.win);
+}
+
+/* ---- the right-click menu ---- */
+/* a program of ours, from next to this one (the build folder while developing), else from PATH;
+ * twice forked, so it's nobody's child to wait for */
+static void start_ours(const char *prog, const char *arg1, const char *arg2)
+{
+    char self[4096], path[4200];
+    ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1);
+    snprintf(path, sizeof path, "%s", prog);
+    if (n > 0) {
+        self[n] = 0;
+        char *del = strstr(self, " (deleted)");
+        if (del)
+            *del = 0;
+        char *slash = strrchr(self, '/');
+        if (slash) {
+            *slash = 0;
+            snprintf(path, sizeof path, "%s/%s", self, prog);
+            if (access(path, X_OK))
+                snprintf(path, sizeof path, "%s", prog);
+        }
+    }
+    pid_t p = fork();
+    if (p == 0) {
+        if (fork() == 0) {
+            setsid();
+            signal(SIGCHLD, SIG_DFL), signal(SIGPIPE, SIG_DFL);
+            char *argv[] = { path, (char *) arg1, (char *) arg2, NULL };
+            execvp(path, argv);
+            _exit(127);
+        }
+        _exit(0);
+    }
+    if (p > 0)
+        waitpid(p, NULL, 0);
+}
+
+static void on_copy(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item; (void) data;
+    if (T.sel_active)
+        own(T.a_clipboard);
+}
+
+static void on_paste(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item; (void) data;
+    paste(T.a_clipboard);
+}
+
+static void on_select_all(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item; (void) data;
+    T.sel_x0 = 0, T.sel_y0 = 0;
+    T.sel_x1 = T.cols - 1, T.sel_y1 = (T.on_alt ? 0 : T.sb_n) + T.rows - 1;
+    T.sel_active = 1;
+    own(XA_PRIMARY);
+    if (T.copy_on_select)
+        own(T.a_clipboard);
+    sx_window_redraw(T.win);
+}
+
+/* a new window, in the folder the shell is in now */
+static void on_new_window(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item; (void) data;
+    char link[64], cwd[4096];
+    snprintf(link, sizeof link, "/proc/%d/cwd", (int) T.child);
+    ssize_t n = readlink(link, cwd, sizeof cwd - 1);
+    if (n > 0) {
+        cwd[n] = 0;
+        start_ours("slynxterm", "-d", cwd);
+    } else {
+        start_ours("slynxterm", NULL, NULL);
+    }
+}
+
+static void on_settings(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item; (void) data;
+    start_ours("slynxsys", "--page", "desktop/programs/slynxterm");
+}
+
+static SxMenu *MENU;
+
+static void show_menu(void)
+{
+    if (!MENU) {                    /* made once, shown again and again */
+        MENU = sx_menu_new(T.app);
+        sx_menu_add(MENU, _("Copy"), on_copy, NULL);
+        sx_menu_add(MENU, _("Paste"), on_paste, NULL);
+        sx_menu_add(MENU, _("Select all"), on_select_all, NULL);
+        sx_menu_add_separator(MENU);
+        sx_menu_add(MENU, _("New window"), on_new_window, NULL);
+        sx_menu_add_separator(MENU);
+        sx_menu_add(MENU, _("Terminal settings…"), on_settings, NULL);
+    }
+    sx_menu_popup_at_pointer(MENU, 1);
+}
+
+/* ---- start ---- */
+
+int main(int argc, char **argv)
+{
+    char **cmd = NULL;
+    const char *dir = NULL;
+    unsigned long into = 0;             /* --into WINDOW: inside another program's window (slynxedit) */
+    for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--into") && i + 1 < argc) {
+            into = strtoul(argv[++i], NULL, 0);
+        } else if (!strcmp(argv[i], "-e") && i + 1 < argc) {
+            cmd = &argv[i + 1];
+            break;
+        } else if (!strcmp(argv[i], "-d") && i + 1 < argc) {
+            dir = argv[++i];
+        } else if (!strcmp(argv[i], "--hold")) {
+            HOLD = 1;
+        } else {
+            printf("usage: slynxterm [-d dir] [--into window] [--hold] [-e command args …]\n"
+                   "  --hold   when the command ends, the window stays (Enter or Esc closes it)\n");
+            return strcmp(argv[i], "-h") && strcmp(argv[i], "--help") ? 2 : 0;
+        }
+    }
+    signal(SIGPIPE, SIG_IGN);
+    T.app = sx_open();
+    if (!T.app)
+        return 1;
+    SxApp *a = T.app;
+    /* black and white unless the theme says otherwise (terminal-background / terminal-foreground) */
+    read_theme();
+    a->embed = (Window) into;
+    if (!into)
+        sx_use_argb(a);                 /* the window can be see-through (terminal-opacity) */
+    load_fonts();
+    T.pad = sx_px(a, 4);
+    T.sb = calloc(SCROLLBACK, sizeof *T.sb);
+    T.focused = 1;
+
+    int cols = 100, rows = 30;
+    double s = a->scale;
+    T.win = sx_window_new(a, _("slynxterm"), (int) ((cols * T.cw + 2 * T.pad) / s), (int) ((rows * T.ch + 2 * T.pad) / s),
+                          (int) ((20 * T.cw) / s), (int) ((5 * T.ch) / s), paint, NULL, NULL);
+    sx_window_main(T.win);
+    set_hints();
+    a->on_theme = on_theme;
+    a->on_settings = settings_saved;
+    XClassHint ch = { "slynxterm", "slynxterm" };
+    XSetClassHint(a->dpy, T.win->win, &ch);
+    T.a_clipboard = XInternAtom(a->dpy, "CLIPBOARD", False);
+    T.a_utf8 = XInternAtom(a->dpy, "UTF8_STRING", False);
+    T.a_targets = XInternAtom(a->dpy, "TARGETS", False);
+    T.a_paste = XInternAtom(a->dpy, "SLYNXTERM_PASTE", False);
+    T.win->on_xevent = on_xevent;
+
+    T.view = calloc(1, sizeof *T.view);
+    T.view->cls = &VIEW;
+    T.view->visible = T.view->focusable = 1;
+    sx_window_add(T.win, T.view);
+    sx_window_focus(T.win, T.view);
+    resize_grid(cols, rows);
+    reset();
+    T.win->layout = layout;
+    sx_window_relayout(T.win);          /* the view gets its size now, not only on the first resize */
+    if (start_shell(cmd, dir)) {
+        fprintf(stderr, "slynxterm: no pseudo-terminal\n");
+        return 1;
+    }
+    sx_watch(a, T.pty, on_pty, NULL);
+    sx_main(a);
+    if (T.child > 0)
+        kill(T.child, SIGHUP);
+    sx_close(a);
+    return 0;
+}

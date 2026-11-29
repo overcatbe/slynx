@@ -1,0 +1,52 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 overcatbe */
+/* millerSX, the slynx file manager: what its parts share */
+#pragma once
+#include "slynx.h"
+#include <limits.h>
+#include <stdint.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <time.h>
+
+/* the settings (~/.config/slynx/miller, slynxsys → Programs → millerSX), read on the main
+ * thread at start and at every Apply (main.c), only read elsewhere: the workers use them too */
+typedef struct {
+    int column_width;               /* px at scale 1 */
+    int thumbs;                     /* 0 always, 1 local disks only, 2 never */
+    int tile;                       /* a gallery tile's wish size, px at scale 1 */
+    int names;                      /* names under thumbnails */
+    int ffmpeg, pdftoppm;           /* may use them */
+} MillerSettings;
+extern MillerSettings SET;
+
+/* pictures: libslynx (lib/pic.c, sx_pic_*) */
+
+/* thumb.c: the shared thumbnail cache (~/.cache/thumbnails) */
+int thumb_uri(const char *path, char *out, size_t n);
+int thumb_cached(const char *path, int size, char *out, size_t n);
+int thumb_make(const char *path, int size, char *out, size_t n, int *temp);   /* workers only */
+
+/* preview.c: the right side */
+const char *icon_by_name(const char *path);         /* the icon for a file by its name, NULL: none */
+SxWidget *preview_new(SxWindow *win);
+void preview_show(SxWidget *w, const char *path);  /* NULL: empty */
+void preview_many(SxWidget *w, char *const *paths, int n);   /* several picked: how many, how big */
+void files_preview_width(int real_px);       /* main.c: the preview this wide (0: as it was) */
+int files_window_width(void);
+void preview_detail(SxWidget *w, const char *label, const char *value);   /* one more row */
+
+/* sort.c: folders sorted their own way (~/.config/slynx/miller-sorting.conf) */
+enum { SORT_NAME, SORT_DATE, SORT_SIZE, SORT_TYPE };
+typedef struct {
+    int by, reverse;
+} FolderSort;
+FolderSort sort_get(const char *path);              /* by name unless the folder has its own */
+void sort_set(const char *path, FolderSort s);
+const char *sort_describe(FolderSort s);            /* "date, newest first" */
+
+/* util.c */
+int nat_cmp(const char *a, const char *b);          /* file2 before file10, case alike */
+void mime_describe(const char *mime, char *out, size_t n);
+int fm1_serve(const char *self);                    /* fm1.c: millerSX --dbus (FileManager1) */   /* "PNG image" (shared-mime-info), else mime */
+void human_size(char *out, size_t n, long long bytes);

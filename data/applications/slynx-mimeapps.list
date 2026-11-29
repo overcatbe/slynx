@@ -1,0 +1,37 @@
+# slynx's own defaults (only in a slynx session; what you chose yourself in ~/.config/mimeapps.list
+# always wins). Change them in slynxsys → Default programs, or millerSX's "Set default".
+[Default Applications]
+text/plain=slynxedit.desktop
+text/x-csrc=slynxedit.desktop
+text/x-chdr=slynxedit.desktop
+text/x-c++src=slynxedit.desktop
+text/x-shellscript=slynxedit.desktop
+application/x-shellscript=slynxedit.desktop
+text/x-python=slynxedit.desktop
+text/x-python3=slynxedit.desktop
+application/x-php=slynxedit.desktop
+text/javascript=slynxedit.desktop
+application/javascript=slynxedit.desktop
+text/css=slynxedit.desktop
+text/markdown=slynxedit.desktop
+text/x-markdown=slynxedit.desktop
+application/json=slynxedit.desktop
+application/xml=slynxedit.desktop
+text/xml=slynxedit.desktop
+text/x-log=slynxedit.desktop
+text/x-makefile=slynxedit.desktop
+text/x-diff=slynxedit.desktop
+text/x-patch=slynxedit.desktop
+application/x-yaml=slynxedit.desktop
+application/toml=slynxedit.desktop
+application/x-zerosize=slynxedit.desktop
+image/png=slynxview.desktop
+image/jpeg=slynxview.desktop
+image/gif=slynxview.desktop
+image/webp=slynxview.desktop
+image/bmp=slynxview.desktop
+image/tiff=slynxview.desktop
+image/avif=slynxview.desktop
+image/heif=slynxview.desktop
+image/heic=slynxview.desktop
+image/jxl=slynxview.desktop

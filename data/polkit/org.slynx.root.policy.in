@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- slynx-roothelper: everything slynx needs root for, one program. polkit picks the rule by its first
+     argument (exec.argv1): the battery's limit without a password (harmless: a number 50 … 100),
+     the rest with the administrator's, kept a few minutes (several in a row ask once). -->
+<policyconfig>
+  <vendor>slynx</vendor>
+  <action id="org.slynx.root.charge-limit">
+    <description>Set how far the battery charges</description>
+    <message>Setting the battery's charge limit needs the administrator.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@LIBEXECDIR@/slynx-roothelper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">charge-limit</annotate>
+  </action>
+  <action id="org.slynx.root.disk">
+    <description>Write an image onto a USB stick or SD card</description>
+    <message>Writing onto a USB stick or SD card needs the administrator.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@LIBEXECDIR@/slynx-roothelper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">disk-write</annotate>
+  </action>
+  <action id="org.slynx.root.disk-format">
+    <description>Format a USB stick or SD card</description>
+    <message>Formatting a USB stick or SD card needs the administrator.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@LIBEXECDIR@/slynx-roothelper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">disk-format</annotate>
+  </action>
+  <action id="org.slynx.root.services">
+    <description>Start, stop, switch on or off a system service</description>
+    <message>Changing a system service needs the administrator.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@LIBEXECDIR@/slynx-roothelper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">service</annotate>
+  </action>
+  <action id="org.slynx.root.browsers">
+    <description>Block or unblock a browser extension for everyone</description>
+    <message>Changing the browsers' policies needs the administrator.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@LIBEXECDIR@/slynx-roothelper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">browser</annotate>
+  </action>
+  <action id="org.slynx.root.firewall">
+    <description>Change the firewall</description>
+    <message>Changing the firewall needs the administrator.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@LIBEXECDIR@/slynx-roothelper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">firewall</annotate>
+  </action>
+  <action id="org.slynx.root.sshd">
+    <description>Change who may log in over SSH, and how</description>
+    <message>Changing the SSH logins needs the administrator.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@LIBEXECDIR@/slynx-roothelper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">sshd</annotate>
+  </action>
+  <action id="org.slynx.root.wireguard">
+    <description>Look at or change WireGuard</description>
+    <message>WireGuard needs the administrator.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@LIBEXECDIR@/slynx-roothelper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">wireguard</annotate>
+  </action>
+  <action id="org.slynx.root.ports">
+    <description>See which programs hold open ports</description>
+    <message>Naming root's programs needs the administrator.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@LIBEXECDIR@/slynx-roothelper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">ports</annotate>
+  </action>
+  <!-- smb shares (slynx-mount, apps/roothelper/cifs.c): only into the user's own
+       /run/user/UID/slynx/net, owned by them, nosuid, nodev: like a stick through udisks, no password
+       in the active session -->
+  <action id="org.slynx.root.cifs-mount">
+    <description>Connect a network share (smb) as a folder of yours</description>
+    <message>Connecting a network share needs permission.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@LIBEXECDIR@/slynx-roothelper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">cifs-mount</annotate>
+  </action>
+  <action id="org.slynx.root.cifs-unmount">
+    <description>Disconnect a network share (smb) of yours</description>
+    <message>Disconnecting a network share needs permission.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@LIBEXECDIR@/slynx-roothelper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">cifs-unmount</annotate>
+  </action>
+  <action id="org.slynx.root.proc-end">
+    <description>End a process that isn't yours</description>
+    <message>Ending a process of another user or of the system needs the administrator.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@LIBEXECDIR@/slynx-roothelper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">proc-end</annotate>
+  </action>
+  <action id="org.slynx.root.updates">
+    <description>Refresh the list of updates</description>
+    <message>Refreshing the updates' list needs the administrator.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@LIBEXECDIR@/slynx-roothelper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">updates</annotate>
+  </action>
+</policyconfig>

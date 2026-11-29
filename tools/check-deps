@@ -1,0 +1,26 @@
+#!/bin/sh
+# check-deps: slynx's own programs use no GNOME, KDE or Wayland library, directly or by calling
+# its functions. Libraries further down the system's stack (FreeType built with HarfBuzz, which
+# brings GLib on some systems) are the system's business: slynx calls none of them.
+#
+#   tools/check-deps build/slynx-wm build/slynxsys …      (meson test runs it on every program)
+#
+# QRcode_* is libqrencode (plain C, slynxsys's phone-code QR), not Qt: let through by name.
+FORBIDDEN='libglib|libgobject|libgio|libgmodule|libgthread|libgtk|libgdk|libpango|libatk|libdconf|libgnome|libsoup|libQt|libKF|libwayland|libharfbuzz-gobject'
+status=0
+for prog in "$@"; do
+    name=$(basename "$prog")
+    direct=$(readelf -d "$prog" 2>/dev/null | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p')
+    bad=$(printf '%s\n' "$direct" | grep -E "$FORBIDDEN")
+    if [ -n "$bad" ]; then
+        echo "$name links $(echo $bad): slynx doesn't use GNOME, KDE or Wayland libraries" >&2
+        status=1
+    fi
+    calls=$(nm -D --undefined-only "$prog" 2>/dev/null | awk '{print $2}' | grep -E '^(g_|gtk_|gdk_|pango_|gio_|dbus_g_|wl_|Q[A-Z])' | grep -v '^QRcode_' | head -5)
+    if [ -n "$calls" ]; then
+        echo "$name calls $(echo $calls) …: those belong to GNOME, KDE or Wayland" >&2
+        status=1
+    fi
+done
+[ $status = 0 ] && echo "slynx: no GNOME, KDE or Wayland in $# programs"
+exit $status

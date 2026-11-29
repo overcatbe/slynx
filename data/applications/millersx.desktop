@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=millerSX
+GenericName=File manager
+Comment=Your files in Miller columns, with a preview
+Exec=millersx %f
+Icon=millersx
+Categories=System;FileTools;FileManager;Utility;
+MimeType=inode/directory;
+Terminal=false

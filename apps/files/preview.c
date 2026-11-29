@@ -1,0 +1,1410 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 overcatbe */
+/* millerSX's preview, the rest of the window right of the columns (millerX's way):
+ *
+ *   the name       a title across the top
+ *   a picture      fitted into the pane (never blown up past twice its size), read for the pane's
+ *                  size (pic.c)
+ *   a PDF, video,  page 1, a frame, the cover, other pictures (AVIF, HEIC…): made by pdftoppm or
+ *   music          ffmpeg in the background; the type's icon until it's there
+ *   an archive     what's in it (libarchive, in the background): zip, tar.*, 7z, rar, iso, txz…
+ *   a text file    its first lines in the monospace font (a file with a 0 byte isn't text)
+ *   anything else  its type's icon, big (the type from `file`, in the background)
+ *   a folder       a gallery of its files, a moment after it was picked: thumbnails of what has a
+ *                  picture (from the shared cache, made in the background when missing), the
+ *                  type's icon for the rest, the name under each. The wheel scrolls it, a click
+ *                  marks one, a double click goes to it in the columns.
+ *   the details    at the bottom: size, modified, permissions, owner, type, where a link points
+ *
+ * Everything slow runs in one child process at a time (a "job"): it writes lines into a pipe and
+ * the window reads them as they come, so it never waits. A new pick kills the old job. */
+#define _GNU_SOURCE
+#include "files.h"
+#include <sys/vfs.h>
+#include "ops.h"
+#include <archive.h>
+#include <archive_entry.h>
+#include <dirent.h>
+#include <fcntl.h>
+#include <grp.h>
+#include <pwd.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/time.h>
+#include <unistd.h>
+#include <ftw.h>
+#include <pthread.h>
+
+#define TEXT_LINES 400
+#define DETAILS 10
+#define ARCHIVE_LINES 1000          /* an archive's list shows that many names */
+#define TILE SET.tile               /* a gallery tile's wish size (px at scale 1, slynxsys); 3 across at least */
+#define GALLERY_DELAY 150           /* ms: stepping through folders with the keys loads nothing */
+#define MEDIA_TIMEOUT 8000
+
+enum { JOB_NONE, JOB_MEDIA, JOB_ARCHIVE, JOB_TYPE, JOB_GALLERY };
+enum { T_WAIT, T_READY, T_NONE };   /* a tile: thumbnail coming, there, none (the icon) */
+
+typedef struct {
+    char *name;
+    int kind;                       /* PIC_* */
+    int state;                      /* T_* */
+    char *thumb;                    /* its thumbnail's file */
+    int temp;                       /* thumb is a temporary file (not the cache's) */
+    SxImage *img;
+    SxImage *icon;                  /* the type's (owned by the icon cache) */
+} Tile;
+
+typedef struct {
+    SxWidget base;
+    char path[PATH_MAX];
+    int has, is_dir;
+    ino_t ino;                      /* what it was when shown: the same again changes nothing */
+    time_t mtime;
+    off_t size;
+    SxImage *img;
+    int img_box;                    /* the size it was read for */
+    int picture;                    /* the file is a picture we read (read when painted) */
+    char *text;                     /* a text file's start or an archive's list, lines split by \n */
+    size_t text_len;
+    SxImage *icon;                  /* the type's icon (owned by the icon cache) */
+    char detail[DETAILS][2][300];   /* label, value */
+    int n_detail;
+    XftFont *mono;
+    /* the job */
+    int job;
+    pid_t pid;
+    int fd;
+    char buf[PATH_MAX * 2];
+    size_t got;
+    /* the gallery */
+    Tile *tile;
+    int n_tile, sel, top;           /* top: pixels scrolled */
+    int gallery_timer, restart_timer;
+    int next;                       /* the tile the gallery job does next */
+    int cols, tw, rows_h;           /* as last painted: columns, tile width, a row's height */
+    int gx, gy, gw, gh;             /* the gallery's area as last painted */
+    struct timeval last_click;
+    int last_tile;
+    int press_tile, press_x, press_y, dragged;  /* button 1 down on a tile: a drag may start */
+    int text_top;                   /* text: the first line shown (the wheel scrolls it) */
+    struct Count *count;            /* a folder's (or several items') size, counted in a thread */
+    int count_timer;
+    int many;                       /* several items picked: their count and size, nothing else */
+    int sizing;                     /* its left edge is being dragged: the preview's width */
+    struct timeval edge_click;
+} Prev;
+
+/* ---- sizes counted in the background: a folder with everything in it, several items together ---- */
+typedef struct Count {
+    int refs, stop, done;
+    char **paths;
+    int n;
+    long long bytes;
+    long files, dirs;
+} Count;
+
+static __thread Count *COUNTING;
+
+static int count_one(const char *path, const struct stat *st, int flag, struct FTW *f)
+{
+    (void) path; (void) f;
+    Count *c = COUNTING;
+    if (__atomic_load_n(&c->stop, __ATOMIC_RELAXED))
+        return 1;                   /* not wanted any more: nftw stops */
+    if (flag == FTW_F) {
+        __atomic_add_fetch(&c->bytes, st->st_size, __ATOMIC_RELAXED);
+        __atomic_add_fetch(&c->files, 1, __ATOMIC_RELAXED);
+    } else if (flag == FTW_D) {
+        __atomic_add_fetch(&c->dirs, 1, __ATOMIC_RELAXED);
+    }
+    return 0;
+}
+
+static void count_unref(Count *c)
+{
+    if (__atomic_sub_fetch(&c->refs, 1, __ATOMIC_ACQ_REL))
+        return;
+    for (int i = 0; i < c->n; i++)
+        free(c->paths[i]);
+    free(c->paths);
+    free(c);
+}
+
+static void *count_thread(void *d)
+{
+    Count *c = d;
+    COUNTING = c;
+    for (int i = 0; i < c->n && !c->stop; i++)
+        nftw(c->paths[i], count_one, 32, FTW_PHYS);
+    __atomic_store_n(&c->done, 1, __ATOMIC_RELEASE);
+    count_unref(c);
+    return NULL;
+}
+
+static void add_detail(Prev *p, const char *label, const char *value);
+
+static void count_show(Prev *p)
+{
+    Count *c = p->count;
+    char s[64], v[200];
+    human_size(s, sizeof s, __atomic_load_n(&c->bytes, __ATOMIC_RELAXED));
+    long files = __atomic_load_n(&c->files, __ATOMIC_RELAXED), dirs = __atomic_load_n(&c->dirs, __ATOMIC_RELAXED);
+    if (!p->many)
+        dirs--;                     /* the folder itself */
+    snprintf(v, sizeof v, ngettext("%s · %ld file", "%s · %ld files", (unsigned long) files), s, files);
+    if (dirs > 0)
+        snprintf(v + strlen(v), sizeof v - strlen(v), ngettext(", %ld folder", ", %ld folders", (unsigned long) dirs), dirs);
+    if (!__atomic_load_n(&c->done, __ATOMIC_ACQUIRE))
+        snprintf(v + strlen(v), sizeof v - strlen(v), "%s", _(" … counting"));
+    add_detail(p, p->many ? _("Size") : _("In all"), v);
+}
+
+static void count_tick(SxApp *a, void *d)
+{
+    Prev *p = d;
+    p->count_timer = 0;
+    if (!p->count)
+        return;
+    count_show(p);
+    sx_widget_redraw(&p->base);
+    if (!__atomic_load_n(&p->count->done, __ATOMIC_ACQUIRE))
+        p->count_timer = sx_after(a, 300, count_tick, p);
+}
+
+static void count_stop(Prev *p)
+{
+    if (p->count_timer)
+        sx_after_cancel(p->base.win->app, p->count_timer);
+    p->count_timer = 0;
+    if (p->count) {
+        __atomic_store_n(&p->count->stop, 1, __ATOMIC_RELEASE);
+        count_unref(p->count);
+        p->count = NULL;
+    }
+}
+
+static void count_start(Prev *p, char *const *paths, int n)
+{
+    count_stop(p);
+    Count *c = calloc(1, sizeof *c);
+    c->refs = 2;
+    c->paths = calloc((size_t) n, sizeof *c->paths);
+    for (int i = 0; i < n; i++)
+        c->paths[c->n++] = strdup(paths[i]);
+    p->count = c;
+    pthread_t th;
+    if (pthread_create(&th, NULL, count_thread, c) == 0) {
+        pthread_detach(th);
+    } else {
+        c->done = 1;
+        count_unref(c);
+    }
+    p->count_timer = sx_after(p->base.win->app, 200, count_tick, p);
+}
+
+
+/* ---- icons by name, kept: the same few are asked for again and again ---- */
+typedef struct {
+    char name[96];
+    int size;
+    SxImage *img;
+} Icon;
+static Icon ICONS[64];
+static int N_ICONS;
+
+static SxImage *icon_get(SxApp *a, const char *name, int size)
+{
+    for (int i = 0; i < N_ICONS; i++)
+        if (ICONS[i].size == size && !strcmp(ICONS[i].name, name))
+            return ICONS[i].img;
+    SxImage *im = sx_icon_load(a, name, size);
+    if (N_ICONS == 64) {            /* full: the oldest goes */
+        if (ICONS[0].img)
+            sx_image_free(ICONS[0].img);
+        memmove(ICONS, ICONS + 1, sizeof ICONS[0] * 63);
+        N_ICONS--;
+    }
+    snprintf(ICONS[N_ICONS].name, sizeof ICONS[0].name, "%s", name);
+    ICONS[N_ICONS].size = size;
+    ICONS[N_ICONS].img = im;
+    N_ICONS++;
+    return im;
+}
+
+/* ---- types: by the name's ending, and what `file` says ---- */
+static const char *const ARCHIVES[] = { "zip", "jar", "apk", "xpi", "cbz", "epub", "tar", "tgz", "tbz", "tbz2",
+                                        "txz", "tzst", "tlz", "7z", "rar", "cbr", "iso", "cpio", "deb", "rpm",
+                                        "xar", "pkg", "lha", "lzh", "cab", "ar", NULL };
+static const char *const COMPRESSED_TAR[] = { ".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst", ".tar.lz", ".tar.lzma",
+                                              ".tar.Z", NULL };
+
+static int is_archive(const char *path)
+{
+    const char *e = sx_pic_ext(path);
+    for (int i = 0; ARCHIVES[i]; i++)
+        if (!strcasecmp(e, ARCHIVES[i]))
+            return 1;
+    size_t n = strlen(path);
+    for (int i = 0; COMPRESSED_TAR[i]; i++) {
+        size_t k = strlen(COMPRESSED_TAR[i]);
+        if (n > k && !strcasecmp(path + n - k, COMPRESSED_TAR[i]))
+            return 1;
+    }
+    return 0;
+}
+
+/* an icon name for a file by its ending (the gallery's tiles; the preview asks `file` too) */
+const char *icon_by_name(const char *path)
+{
+    return sx_icon_for_file(path, 0);   /* libslynx: the same as slynxcontrol's desktop */
+}
+
+/* the first icon there is of: the type (image/png → image-png), its family's (image-x-generic),
+ * the fallbacks */
+static SxImage *icon_for(SxApp *a, const char *mime, const char *byname, int size)
+{
+    char n[96];
+    SxImage *im = NULL;
+    if (byname)
+        im = icon_get(a, byname, size);
+    if (!im && mime && *mime) {
+        snprintf(n, sizeof n, "%s", mime);
+        for (char *s = n; *s; s++)
+            if (*s == '/')
+                *s = '-';
+        im = icon_get(a, n, size);
+        if (!im) {
+            const char *slash = strchr(mime, '/');
+            snprintf(n, sizeof n, "%.*s-x-generic", slash ? (int) (slash - mime) : (int) strlen(mime), mime);
+            im = icon_get(a, n, size);
+        }
+        if (!im && !strcmp(mime, "application/x-executable"))
+            im = icon_get(a, "application-x-executable", size);
+    }
+    if (!im)
+        im = icon_get(a, "unknown", size);
+    if (!im)
+        im = icon_get(a, "text-x-generic", size);
+    return im;
+}
+
+/* ---- jobs: one child process, lines down a pipe ---- */
+static void job_stop(Prev *p)
+{
+    if (p->fd >= 0) {
+        sx_unwatch(p->base.win->app, p->fd);
+        close(p->fd);
+        p->fd = -1;
+    }
+    if (p->pid > 0) {
+        kill(-p->pid, SIGKILL);     /* it and what it started (ffmpeg…) */
+        kill(p->pid, SIGKILL);
+        p->pid = 0;                 /* SIGCHLD is ignored: it's reaped by itself */
+    }
+    p->job = JOB_NONE;
+    p->got = 0;
+}
+
+static void job_line(Prev *p, char *l);
+
+static void on_job(SxApp *a, void *d)
+{
+    (void) a;
+    Prev *p = d;
+    ssize_t k = read(p->fd, p->buf + p->got, sizeof p->buf - p->got - 1);
+    if (k <= 0) {
+        int was = p->job;
+        job_stop(p);
+        if (was == JOB_GALLERY)     /* what never came has no picture */
+            for (int i = 0; i < p->n_tile; i++)
+                if (p->tile[i].state == T_WAIT)
+                    p->tile[i].state = T_NONE;
+        sx_widget_redraw(&p->base);
+        return;
+    }
+    p->got += (size_t) k;
+    char *s = p->buf, *nl;
+    while ((nl = memchr(s, '\n', p->got - (size_t) (s - p->buf)))) {
+        *nl = 0;
+        job_line(p, s);
+        if (p->fd < 0)              /* the line ended the job */
+            return;
+        s = nl + 1;
+    }
+    p->got -= (size_t) (s - p->buf);
+    memmove(p->buf, s, p->got);
+    if (p->got >= sizeof p->buf - 1)
+        p->got = 0;
+    sx_widget_redraw(&p->base);
+}
+
+/* starts a child that runs work(p, out): it may not touch X (it only reads files and runs programs) */
+static void job_start(Prev *p, int kind, void (*work)(Prev *p, FILE *out))
+{
+    job_stop(p);
+    int fds[2];
+    if (pipe2(fds, O_CLOEXEC) != 0)
+        return;
+    pid_t pid = fork();
+    if (pid == 0) {
+        setpgid(0, 0);
+        signal(SIGCHLD, SIG_DFL);   /* it waits for its own programs */
+        signal(SIGPIPE, SIG_DFL);   /* the window stopped listening: gone */
+        close(fds[0]);
+        close(ConnectionNumber(p->base.win->app->dpy));
+        FILE *out = fdopen(fds[1], "w");
+        if (out) {
+            setvbuf(out, NULL, _IOLBF, 0);
+            work(p, out);
+            fclose(out);
+        }
+        _exit(0);
+    }
+    close(fds[1]);
+    if (pid < 0) {
+        close(fds[0]);
+        return;
+    }
+    setpgid(pid, pid);
+    p->pid = pid;
+    p->fd = fds[0];
+    p->job = kind;
+    p->got = 0;
+    sx_watch(p->base.win->app, p->fd, on_job, p);
+}
+
+/* -- the workers (in the child) -- */
+static int media_box(Prev *p)
+{
+    int b = p->base.w > p->base.h ? p->base.w : p->base.h;
+    return b < 256 ? 256 : b > 1600 ? 1600 : b;
+}
+
+static void work_media(Prev *p, FILE *out)
+{
+    int w, h;
+    uint32_t *px = sx_pic_media(p->path, sx_pic_kind(p->path), media_box(p), MEDIA_TIMEOUT, &w, &h);
+    if (!px)
+        return;
+    char png[PATH_MAX];
+    if (sx_pic_tmp_png(png, sizeof png)) {
+        if (sx_pic_save_png(png, px, w, h, NULL, NULL, 0))
+            fprintf(out, "P%s\n", png);
+        else
+            unlink(png);
+    }
+    free(px);
+}
+
+/* one line to the window: its kind, then the text. A name from outside (an archive's entries, its
+ * error text) may hold line breaks, and the next "line" would be one the window obeys ("P…": a
+ * file deleted): they become '?' */
+static void put_line(FILE *out, char kind, const char *text)
+{
+    fputc(kind, out);
+    for (const char *c = text; *c; c++)
+        fputc(*c == '\n' || *c == '\r' ? '?' : *c, out);
+    fputc('\n', out);
+}
+
+static void work_archive(Prev *p, FILE *out)
+{
+    struct archive *ar = archive_read_new();
+    archive_read_support_filter_all(ar);
+    archive_read_support_format_all(ar);
+    if (archive_read_open_filename(ar, p->path, 65536) != ARCHIVE_OK) {
+        char m[1024];
+        snprintf(m, sizeof m, _("Can't be read: %s"), archive_error_string(ar) ? archive_error_string(ar) : _("unknown format"));
+        put_line(out, 'E', m);
+        archive_read_free(ar);
+        return;
+    }
+    struct archive_entry *e;
+    long n = 0, files = 0;
+    long long total = 0;
+    struct timeval t0, now;
+    gettimeofday(&t0, NULL);
+    while (archive_read_next_header(ar, &e) == ARCHIVE_OK) {
+        const char *name = archive_entry_pathname(e);
+        int dir = archive_entry_filetype(e) == AE_IFDIR;
+        long long sz = archive_entry_size_is_set(e) ? (long long) archive_entry_size(e) : 0;
+        if (!dir) {
+            files++;
+            total += sz;
+        }
+        if (n < ARCHIVE_LINES) {
+            char s[32] = "";
+            if (!dir)
+                human_size(s, sizeof s, sz);
+            char l[PATH_MAX + 64];
+            snprintf(l, sizeof l, "%s%s%s", name ? name : "?", *s ? "   " : "", s);
+            put_line(out, 'L', l);
+        }
+        n++;
+        archive_read_data_skip(ar);
+        gettimeofday(&now, NULL);
+        if (now.tv_sec - t0.tv_sec > 10)    /* a huge compressed one: enough counted */
+            break;
+    }
+    char ts[32];
+    human_size(ts, sizeof ts, total);
+    fputc('N', out);                    /* the line's kind, then its text */
+    fprintf(out, _("%ld files, %s unpacked%s"), files, ts, n > ARCHIVE_LINES ? _(" (the first names shown)") : "");
+    fputc('\n', out);
+    archive_read_free(ar);
+}
+
+static void work_type(Prev *p, FILE *out)
+{
+    char *argv[] = { "file", "--mime-type", "-b", "-L", p->path, NULL }, *said = NULL;
+    if (sx_run(argv, NULL, NULL, 0, &said) == 0 && *said)
+        fprintf(out, "M%.*s\n", (int) strcspn(said, "\n"), said);
+    sx_run_free(said);
+}
+
+static int tile_size(Prev *p)
+{
+    int s = p->tw > 0 ? p->tw : sx_px(p->base.win->app, TILE);
+    return s;
+}
+
+/* the gallery's thumbnails, from p->next on, round to the start; what's done is left */
+static void work_gallery(Prev *p, FILE *out)
+{
+    int size = tile_size(p);
+    for (int k = 0; k < p->n_tile; k++) {
+        int i = (p->next + k) % p->n_tile;
+        Tile *t = &p->tile[i];
+        if (t->state != T_WAIT)
+            continue;
+        char full[PATH_MAX], th[PATH_MAX];
+        snprintf(full, sizeof full, "%s/%s", strcmp(p->path, "/") ? p->path : "", t->name);
+        int temp = 0;
+        if (thumb_make(full, size, th, sizeof th, &temp))
+            fprintf(out, "T%d\t%d\t%s\n", i, temp, th);
+        else
+            fprintf(out, "F%d\n", i);
+    }
+}
+
+/* -- the lines (in the window) -- */
+static void text_add(Prev *p, const char *l)
+{
+    size_t k = strlen(l);
+    char *t = realloc(p->text, p->text_len + k + 2);
+    if (!t)
+        return;
+    p->text = t;
+    memcpy(p->text + p->text_len, l, k);
+    p->text_len += k;
+    p->text[p->text_len++] = '\n';
+    p->text[p->text_len] = 0;
+}
+
+static void add_detail(Prev *p, const char *label, const char *value);
+
+static void job_line(Prev *p, char *l)
+{
+    SxApp *a = p->base.win->app;
+    /* each kind of line only from the job that makes it: a picture to load and delete (P) only
+     * from the media job, tiles (T, F: a temp thumbnail is deleted later) only from the gallery's,
+     * so a line slipped into another job's output can't delete a file */
+    int ok = l[0] == 'P' ? p->job == JOB_MEDIA
+           : l[0] == 'T' || l[0] == 'F' ? p->job == JOB_GALLERY
+           : l[0] == 'L' || l[0] == 'N' || l[0] == 'E' ? p->job == JOB_ARCHIVE
+           : l[0] == 'M' ? p->job == JOB_TYPE : 0;
+    if (!ok)
+        return;
+    switch (l[0]) {
+    case 'P':                       /* the media picture: read, the file goes */
+        if (p->img)
+            sx_image_free(p->img);
+        p->img = sx_pic_load(a, l + 1, 0);
+        unlink(l + 1);
+        break;
+    case 'L':
+        text_add(p, l + 1);
+        break;
+    case 'N':
+    case 'E':
+        add_detail(p, _("Contents"), l + 1);
+        break;
+    case 'M':
+        add_detail(p, _("Type"), l + 1);
+        if (!p->text)
+            p->icon = icon_for(a, l + 1, icon_by_name(p->path), sx_px(a, 128));
+        break;
+    case 'T': {
+        int i = atoi(l + 1), temp = 0;
+        char *tab = strchr(l, '\t'), *tab2 = tab ? strchr(tab + 1, '\t') : NULL;
+        if (i < 0 || i >= p->n_tile || !tab2)
+            break;
+        temp = atoi(tab + 1);
+        Tile *t = &p->tile[i];
+        free(t->thumb);
+        t->thumb = strdup(tab2 + 1);
+        t->temp = temp;
+        t->state = T_READY;
+        p->next = i + 1;
+        break;
+    }
+    case 'F': {
+        int i = atoi(l + 1);
+        if (i >= 0 && i < p->n_tile) {
+            p->tile[i].state = T_NONE;
+            p->next = i + 1;
+        }
+        break;
+    }
+    }
+}
+
+/* ---- the gallery ---- */
+static void gallery_clear(Prev *p)
+{
+    for (int i = 0; i < p->n_tile; i++) {
+        Tile *t = &p->tile[i];
+        if (t->img)
+            sx_image_free(t->img);
+        if (t->temp && t->thumb)
+            unlink(t->thumb);
+        free(t->thumb);
+        free(t->name);
+    }
+    free(p->tile);
+    p->tile = NULL;
+    p->n_tile = 0;
+    p->sel = -1;
+    p->top = 0;
+    p->next = 0;
+}
+
+static int tile_cmp(const void *a, const void *b)
+{
+    return nat_cmp(((const Tile *) a)->name, ((const Tile *) b)->name);
+}
+
+/* the folder's files (not its folders: a tile of the same folder icon only pushes the files
+ * you're looking for further down), sorted, then the job that makes the thumbnails */
+/* thumbnails in this folder? the setting: always, never, or not on a network disk (there making
+ * them means reading every file over the wire) */
+/* a folder on a network disk: reading all of it goes over the wire, and while it does, everything
+ * else waits for the same connection (the window too) */
+static int on_network(const char *path)
+{
+    struct statfs fs;
+    if (statfs(path, &fs) != 0)
+        return 0;
+    switch ((unsigned long) fs.f_type) {
+    case 0x6969UL:                      /* NFS */
+    case 0x517BUL:                      /* SMB */
+    case 0xFF534D42UL:                  /* CIFS */
+    case 0xFE534D42UL:                  /* SMB2 */
+    case 0x65735546UL:                  /* FUSE: sshfs, rclone … */
+    case 0x73757245UL:                  /* Coda */
+    case 0x5346414FUL:                  /* AFS */
+        return 1;
+    }
+    return 0;
+}
+
+static int thumbs_allowed(const char *path)
+{
+    if (SET.thumbs == 0)
+        return 1;
+    if (SET.thumbs == 2)
+        return 0;
+    return !on_network(path);
+}
+
+static void gallery_start(SxApp *a, void *d)
+{
+    (void) a;
+    Prev *p = d;
+    p->gallery_timer = 0;
+    int thumbs_here = thumbs_allowed(p->path);
+    DIR *dir = opendir(p->path);
+    if (!dir)
+        return;
+    int cap = 0, hidden = files_hidden_shown();
+    struct dirent *e;
+    while ((e = readdir(dir))) {
+        if (e->d_name[0] == '.' && (!hidden || !strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")))
+            continue;
+        int isdir = e->d_type == DT_DIR;
+        if (e->d_type == DT_LNK || e->d_type == DT_UNKNOWN) {
+            char full[PATH_MAX];
+            struct stat st;
+            snprintf(full, sizeof full, "%s/%s", strcmp(p->path, "/") ? p->path : "", e->d_name);
+            isdir = stat(full, &st) == 0 && S_ISDIR(st.st_mode);
+        }
+        if (isdir)
+            continue;
+        if (p->n_tile == cap) {
+            cap = cap ? cap * 2 : 64;
+            p->tile = realloc(p->tile, sizeof *p->tile * (size_t) cap);
+        }
+        Tile *t = &p->tile[p->n_tile++];
+        memset(t, 0, sizeof *t);
+        t->name = strdup(e->d_name);
+    }
+    closedir(dir);
+    if (p->n_tile > 1)              /* an empty folder has no list at all (NULL) */
+        qsort(p->tile, (size_t) p->n_tile, sizeof *p->tile, tile_cmp);   /* all of them: only what's in
+                                                                         * view is drawn and kept */
+    int any = 0;
+    for (int i = 0; i < p->n_tile; i++) {
+        Tile *t = &p->tile[i];
+        t->kind = sx_pic_kind(t->name);
+        t->state = t->kind != SX_PIC_NONE && thumbs_here ? T_WAIT : T_NONE;
+        any |= t->state == T_WAIT;
+    }
+    p->next = 0;
+    if (any)
+        job_start(p, JOB_GALLERY, work_gallery);
+    sx_widget_redraw(&p->base);
+}
+
+/* scrolled to tiles still waiting while the job is busy elsewhere: it starts again from there */
+static void gallery_restart(SxApp *a, void *d)
+{
+    (void) a;
+    Prev *p = d;
+    p->restart_timer = 0;
+    if (!p->is_dir || !p->n_tile || !p->cols)
+        return;
+    int first = p->top / (p->rows_h ? p->rows_h : 1) * p->cols;
+    int last = first + (p->gh / (p->rows_h ? p->rows_h : 1) + 2) * p->cols;
+    int wait = -1;
+    for (int i = first; i < last && i < p->n_tile; i++)
+        if (p->tile[i].state == T_WAIT) {
+            wait = i;
+            break;
+        }
+    if (wait < 0)
+        return;
+    if (p->job == JOB_GALLERY && p->next <= wait && wait < p->next + (last - first))
+        return;                     /* it's coming */
+    p->next = wait;
+    job_start(p, JOB_GALLERY, work_gallery);
+}
+
+static void gallery_paint(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
+{
+    SxApp *a = p->base.win->app;
+    SxTheme *t = &a->theme;
+    int gap = sx_px(a, 6), want = sx_px(a, TILE);
+    int cols = (bw + gap) / (want + gap);
+    if (cols < 3)
+        cols = 3;
+    int tw = (bw - (cols - 1) * gap) / cols;
+    if (tw < 16)
+        return;
+    XftFont *f = a->font_small ? a->font_small : a->font;
+    int nh = SET.names ? sx_font_height(f) + sx_px(a, 4) : 0, rh = tw + nh + gap;
+    p->cols = cols, p->tw = tw, p->rows_h = rh;
+    p->gx = x, p->gy = y, p->gw = bw, p->gh = bh;
+    int rows = (p->n_tile + cols - 1) / cols, content = rows * rh - gap;
+    if (p->top > content - bh)
+        p->top = content - bh;
+    if (p->top < 0)
+        p->top = 0;
+    sx_canvas_clip(c, x, y, bw, bh);
+    int first_row = p->top / rh, last_row = (p->top + bh) / rh;
+    char **marked_names;                /* the marked ones (few): asked once a paint */
+    int n_marked = files_marked_names(p->path, &marked_names);
+    for (int i = 0; i < p->n_tile; i++) {
+        int r = i / cols, col = i % cols;
+        Tile *tl = &p->tile[i];
+        if (r < first_row - 2 || r > last_row + 2) {   /* far off: its picture can go */
+            if (tl->img && !tl->temp) {
+                sx_image_free(tl->img);
+                tl->img = NULL;
+            }
+            continue;
+        }
+        if (r < first_row || r > last_row)
+            continue;
+        int tx = x + col * (tw + gap), ty = y + r * rh - p->top;
+        int marked = 0;
+        for (int k = 0; k < n_marked; k++)
+            if (!strcmp(marked_names[k], tl->name))
+                marked = 1;
+        if (i == p->sel || marked) {    /* marked: stronger, as in the columns */
+            XftColor m;
+            sx_color_mix(a, &t->bg, &t->accent, marked ? 60 : 35, &m);
+            sx_fill(c, &m, tx - sx_px(a, 2), ty - sx_px(a, 2), tw + sx_px(a, 4), tw + nh + sx_px(a, 2));
+        }
+        if (tl->state == T_READY && !tl->img && tl->thumb)
+            tl->img = sx_pic_load(a, tl->thumb, tw);
+        SxImage *im = tl->img;
+        if (im) {
+            int iw = im->w, ih = im->h;     /* fitted into the tile, never blown up */
+            if (iw > tw)
+                ih = ih * tw / iw, iw = tw;
+            if (ih > tw)
+                iw = iw * tw / ih, ih = tw;
+            sx_image_draw(c, im, tx + (tw - iw) / 2, ty + (tw - ih) / 2, iw, ih);
+        } else {
+            if (!tl->icon)              /* the type's icon, filling most of the tile (millerX 0.8.4) */
+                tl->icon = icon_for(a, NULL, icon_by_name(tl->name), tw * 3 / 4);
+            if (tl->icon) {
+                int is = tw * 3 / 4;
+                sx_image_draw(c, tl->icon, tx + (tw - is) / 2, ty + (tw - is) / 2, is, is);
+            }
+        }
+        if (SET.names) {
+            char fit[NAME_MAX + 8];
+            sx_text_fit_middle(a, f, tl->name, tw, fit, sizeof fit);   /* the ending stays */
+            int lw = sx_text_width(a, f, fit);
+            sx_text(c, f, i == p->sel || marked ? &t->fg : &t->dim, tx + (tw - lw) / 2, ty + tw + sx_px(a, 2), fit);
+        }
+    }
+    for (int k = 0; k < n_marked; k++)
+        free(marked_names[k]);
+    free(marked_names);
+    sx_canvas_unclip(c);
+    /* a thin bar on the right when there's more */
+    if (content > bh) {
+        int th = bh * bh / content, ty = y + (bh - th) * p->top / (content - bh);
+        sx_fill(c, &t->border, x + bw + sx_px(a, 4), ty, sx_px(a, 3), th);
+    }
+}
+
+static int gallery_at(Prev *p, int wx, int wy)
+{
+    if (!p->cols || !p->rows_h || wx < p->gx || wy < p->gy || wx >= p->gx + p->gw || wy >= p->gy + p->gh)
+        return -1;
+    int gap = sx_px(p->base.win->app, 6);
+    int col = (wx - p->gx) / (p->tw + gap), r = (wy - p->gy + p->top) / p->rows_h;
+    if (col >= p->cols || (wx - p->gx) % (p->tw + gap) > p->tw)
+        return -1;
+    int i = r * p->cols + col;
+    return i < p->n_tile ? i : -1;
+}
+
+/* ---- showing something ---- */
+static void clear(Prev *p)
+{
+    job_stop(p);
+    count_stop(p);
+    p->text_top = 0;
+    p->many = 0;
+    if (p->gallery_timer)
+        sx_after_cancel(p->base.win->app, p->gallery_timer);
+    if (p->restart_timer)
+        sx_after_cancel(p->base.win->app, p->restart_timer);
+    p->gallery_timer = p->restart_timer = 0;
+    gallery_clear(p);
+    if (p->img)
+        sx_image_free(p->img);
+    p->img = NULL;
+    p->img_box = 0;
+    free(p->text);
+    p->text = NULL;
+    p->text_len = 0;
+    p->icon = NULL;
+    p->n_detail = 0;
+    p->picture = 0;
+    p->has = 0;
+    p->is_dir = 0;
+    p->cols = 0;
+}
+
+static void add_detail(Prev *p, const char *label, const char *value)
+{
+    for (int i = 0; i < p->n_detail; i++)
+        if (!strcmp(p->detail[i][0], label)) {      /* again: the newer value */
+            snprintf(p->detail[i][1], sizeof p->detail[0][1], "%.299s", value);
+            return;
+        }
+    if (p->n_detail >= DETAILS)
+        return;
+    snprintf(p->detail[p->n_detail][0], sizeof p->detail[0][0], "%s", label);
+    snprintf(p->detail[p->n_detail][1], sizeof p->detail[0][1], "%.299s", value);
+    p->n_detail++;
+}
+
+static char *read_text(const char *path, off_t size)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f)
+        return NULL;
+    size_t want = size < 256 * 1024 ? (size_t) size : 256 * 1024;
+    char *b = malloc(want + 1);
+    size_t got = b ? fread(b, 1, want, f) : 0;
+    fclose(f);
+    if (!b)
+        return NULL;
+    b[got] = 0;
+    if (memchr(b, 0, got)) {        /* a 0 byte: not text */
+        free(b);
+        return NULL;
+    }
+    return b;
+}
+
+void preview_show(SxWidget *w, const char *path)
+{
+    Prev *p = (Prev *) w;
+    SxApp *a = w->win->app;
+    struct stat now;
+    if (path && p->has && !strcmp(path, p->path) && stat(path, &now) == 0 && now.st_ino == p->ino &&
+        now.st_mtime == p->mtime && now.st_size == p->size)
+        return;                     /* the same, unchanged (the columns were read again): as it is */
+    clear(p);
+    sx_widget_redraw(w);
+    if (!path)
+        return;
+    snprintf(p->path, sizeof p->path, "%s", path);
+    struct stat ls, st;
+    if (lstat(path, &ls) != 0)
+        return;
+    p->has = 1;
+    int ok = stat(path, &st) == 0;
+    if (!ok)
+        st = ls;
+    p->ino = st.st_ino, p->mtime = st.st_mtime, p->size = st.st_size;
+    char v[300];
+    if (S_ISDIR(st.st_mode)) {
+        p->is_dir = 1;
+        int n = 0, hidden = 0;
+        DIR *d = opendir(path);
+        if (d) {
+            struct dirent *e;
+            while ((e = readdir(d)))
+                if (strcmp(e->d_name, ".") && strcmp(e->d_name, ".."))
+                    e->d_name[0] == '.' ? hidden++ : n++;
+            closedir(d);
+            snprintf(v, sizeof v, ngettext("%d item", "%d items", (unsigned long) n), n);
+            if (hidden)
+                snprintf(v + strlen(v), sizeof v - strlen(v), _(" (and %d hidden)"), hidden);
+            p->gallery_timer = sx_after(a, GALLERY_DELAY, gallery_start, p);  /* as root too: lib/pic.c reads as root never */
+        } else {
+            snprintf(v, sizeof v, "%s", _("can't be opened (no permission)"));
+        }
+        add_detail(p, _("Folder"), v);
+        if (d && on_network(path)) {    /* not over the wire: Properties counts, when asked */
+            add_detail(p, _("In all"), _("not counted on a network folder (Properties counts it)"));
+        } else if (d) {                 /* how big with everything in it: counted meanwhile */
+            char *one[] = { (char *) path };
+            count_start(p, one, 1);
+            add_detail(p, _("In all"), _("… counting"));
+        }
+    } else {
+        human_size(v, sizeof v, (long long) st.st_size);
+        /* TRANSLATORS: a row name in the preview: how big it is */
+        add_detail(p, _("Size"), v);
+        if (S_ISREG(st.st_mode)) {      /* "PNG image", as people say it */
+            char mime[128];
+            sx_mime_type(path, mime, sizeof mime);
+            if (*mime && strcmp(mime, "application/octet-stream")) {
+                mime_describe(mime, v, sizeof v);
+                add_detail(p, _("Type"), v);
+            }
+        }
+        int kind = S_ISREG(st.st_mode) ? sx_pic_kind(path) : SX_PIC_NONE;
+        const char *byname = icon_by_name(path);
+        /* As root, an archive listing would be read with uid 0 by libarchive, a parser of outside
+         * data: only the details and the type icon (millerX 0.8.6, rizitis, #5). Pictures, video
+         * and PDFs are shown: libslynx reads them as root never (lib/pic.c, not_as_root: the
+         * file's owner or nobody does it). Text stays: our own code reads it. */
+        int root_guard = geteuid() == 0 && S_ISREG(st.st_mode) && kind == SX_PIC_NONE && is_archive(path);
+        if (root_guard) {
+            p->icon = icon_for(a, NULL, byname, sx_px(a, 128));
+        } else if (kind == SX_PIC_OWN) {
+            p->picture = 1;
+        } else if (kind != SX_PIC_NONE) {
+            p->icon = icon_for(a, NULL, byname, sx_px(a, 128));    /* until the picture's there */
+            job_start(p, JOB_MEDIA, work_media);
+        } else if (S_ISREG(st.st_mode) && is_archive(path)) {
+            p->icon = icon_for(a, NULL, "package-x-generic", sx_px(a, 128));
+            job_start(p, JOB_ARCHIVE, work_archive);
+        } else if (S_ISREG(st.st_mode) && st.st_size > 0 && (p->text = read_text(path, st.st_size))) {
+            p->text_len = strlen(p->text);
+        } else {
+            p->icon = icon_for(a, NULL, byname, sx_px(a, 128));
+            if (S_ISREG(st.st_mode))
+                job_start(p, JOB_TYPE, work_type);
+        }
+    }
+    struct tm tm;
+    localtime_r(&st.st_mtime, &tm);
+    strftime(v, sizeof v, "%Y-%m-%d %H:%M", &tm);
+    add_detail(p, _("Modified"), v);
+    {                                   /* where it is: its folder (~ for your home) */
+        char dir[PATH_MAX];
+        snprintf(dir, sizeof dir, "%s", path);
+        char *sl = strrchr(dir, '/');
+        if (sl)
+            *(sl == dir ? sl + 1 : sl) = 0;
+        const char *home = getenv("HOME");
+        size_t hl = home ? strlen(home) : 0;
+        char addr[PATH_MAX];
+        if (net_address(dir, addr, sizeof addr))      /* on a server: sftp://biz/var, not /run/… */
+            snprintf(v, sizeof v, "%s", addr);
+        else if (hl > 1 && !strncmp(dir, home, hl) && (dir[hl] == '/' || !dir[hl]))
+            snprintf(v, sizeof v, "~%s", dir + hl);
+        else
+            snprintf(v, sizeof v, "%s", dir);
+        if (strcmp(path, "/"))
+            add_detail(p, _("Where"), v);
+    }
+    char perm[11] = "----------";
+    mode_t m = st.st_mode;
+    perm[0] = S_ISDIR(m) ? 'd' : S_ISLNK(ls.st_mode) ? 'l' : '-';
+    const char *rwx = "rwxrwxrwx";
+    for (int i = 0; i < 9; i++)
+        if (m & (1 << (8 - i)))
+            perm[1 + i] = rwx[i];
+    if (m & S_ISUID)                    /* setuid, setgid, sticky: as ls shows them */
+        perm[3] = perm[3] == 'x' ? 's' : 'S';
+    if (m & S_ISGID)
+        perm[6] = perm[6] == 'x' ? 's' : 'S';
+    if (m & S_ISVTX)
+        perm[9] = perm[9] == 'x' ? 't' : 'T';
+    snprintf(v, sizeof v, "%s   %04o", perm, (unsigned) (m & 07777));
+    add_detail(p, _("Permissions"), v);
+    struct passwd *pw = getpwuid(st.st_uid);
+    struct group *gr = getgrgid(st.st_gid);
+    snprintf(v, sizeof v, _("%s, group %s"), pw ? pw->pw_name : "?", gr ? gr->gr_name : "?");
+    add_detail(p, _("Owner"), v);
+    if (S_ISLNK(ls.st_mode)) {
+        char to[PATH_MAX];
+        ssize_t k = readlink(path, to, sizeof to - 1);
+        if (k >= 0) {
+            to[k] = 0;
+            snprintf(v, sizeof v, "%.280s%s", to, ok ? "" : _(" (missing)"));
+            add_detail(p, _("Points to"), v);
+        }
+    }
+}
+
+static void draw_lines(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
+{
+    SxApp *a = p->base.win->app;
+    int mh = sx_font_height(p->mono) + sx_px(a, 2), bottom = y + bh;
+    sx_canvas_clip(c, x, y, bw, bh);
+    const char *s = p->text;
+    for (int skip = 0; skip < p->text_top && *s; skip++) {   /* scrolled: from there */
+        const char *nl = strchr(s, '\n');
+        s = nl ? nl + 1 : s + strlen(s);
+    }
+    char line[1024];
+    for (int i = 0; i < TEXT_LINES + ARCHIVE_LINES && *s && y + mh <= bottom; i++) {
+        const char *nl = strchr(s, '\n');
+        int n = nl ? (int) (nl - s) : (int) strlen(s);
+        int o = 0;
+        for (int k = 0; k < n && o < (int) sizeof line - 8; k++) {
+            if (s[k] == '\t') {
+                do
+                    line[o++] = ' ';
+                while (o % 4);
+            } else if (s[k] != '\r') {
+                line[o++] = s[k];
+            }
+        }
+        line[o] = 0;
+        sx_text(c, p->mono, &a->theme.fg, x, y, line);
+        y += mh;
+        s = nl ? nl + 1 : s + n;
+    }
+    sx_canvas_unclip(c);
+}
+
+static void paint(SxWidget *w, SxCanvas *c)
+{
+    Prev *p = (Prev *) w;
+    SxApp *a = w->win->app;
+    SxTheme *t = &a->theme;
+    sx_fill(c, &t->bg, w->x, w->y, w->w, w->h);
+    sx_fill(c, p->sizing ? &t->accent : &t->border, w->x, w->y, 1, w->h);   /* the edge to drag */
+    if (!p->has)
+        return;
+    int pad = sx_px(a, 16), x = w->x + pad, room = w->w - 2 * pad, y = w->y + pad;
+    /* the name */
+    const char *name = strrchr(p->path, '/') ? strrchr(p->path, '/') + 1 : p->path;
+    char fit[600];
+    sx_text_fit(a, a->font_heading, *name ? name : "/", room, fit, sizeof fit);
+    sx_text(c, a->font_heading, &t->fg, x, y, fit);
+    y += sx_font_height(a->font_heading) + pad;
+    /* the details at the bottom */
+    int lh = sx_font_height(a->font) + sx_px(a, 4);
+    int dy = w->y + w->h - pad - p->n_detail * lh, lw = 0;
+    for (int i = 0; i < p->n_detail; i++) {
+        int k = sx_text_width(a, a->font, p->detail[i][0]);
+        if (k > lw)
+            lw = k;
+    }
+    sx_fill(c, &t->border, x, dy - pad / 2, room, 1);
+    for (int i = 0; i < p->n_detail; i++) {
+        sx_text(c, a->font, &t->dim, x, dy + i * lh, p->detail[i][0]);
+        sx_text_fit(a, a->font, p->detail[i][1], room - lw - pad, fit, sizeof fit);
+        sx_text(c, a->font, &t->fg, x + lw + pad, dy + i * lh, fit);
+    }
+    int bottom = dy - pad;
+    int bw = room, bh = bottom - y;
+    if (bh < 20)
+        return;
+    /* a folder: its gallery */
+    if (p->is_dir) {
+        if (p->n_tile)
+            gallery_paint(p, c, x, y, bw - sx_px(a, 10), bh);
+        else if (!p->gallery_timer) {
+            SxImage *fi = icon_for(a, NULL, "folder", sx_px(a, 128));
+            int is = sx_px(a, 128) < bh ? sx_px(a, 128) : bh;
+            if (fi)
+                sx_image_draw(c, fi, x + (bw - is) / 2, y + (bh - is) / 2, is, is);
+        }
+        return;
+    }
+    /* a picture we read ourselves: for this size (again when the pane got much bigger) */
+    if (p->picture) {
+        int box = bw > bh ? bw : bh;
+        if (!p->img || box > p->img_box * 5 / 4) {
+            if (p->img)
+                sx_image_free(p->img);
+            p->img = sx_pic_load(a, p->path, box);
+            p->img_box = box;
+            if (!p->img) {          /* unreadable: the icon and the details */
+                p->picture = 0;
+                p->icon = icon_for(a, NULL, "image-x-generic", sx_px(a, 128));
+            }
+        }
+    }
+    if (p->img) {
+        int iw = p->img->w * 2, ih = p->img->h * 2;   /* small ones: at most twice their size */
+        if (iw > bw)
+            ih = ih * bw / iw, iw = bw;
+        if (ih > bh)
+            iw = iw * bh / ih, ih = bh;
+        sx_image_draw(c, p->img, x + (bw - iw) / 2, y + (bh - ih) / 2, iw, ih);
+        return;
+    }
+    /* text, or an archive's list (its icon small above it) */
+    if (p->text) {
+        if (p->job == JOB_ARCHIVE || (p->icon && !p->picture)) {
+            int is = sx_px(a, 48);
+            if (p->icon)
+                sx_image_draw(c, p->icon, x, y, is, is);
+            y += is + pad / 2;
+            bh -= is + pad / 2;
+        }
+        if (bh > 0)
+            draw_lines(p, c, x, y, bw, bh);
+        return;
+    }
+    /* the type's icon, big */
+    if (p->icon) {
+        int is = sx_px(a, 128) < bh ? sx_px(a, 128) : bh;
+        sx_image_draw(c, p->icon, x + (bw - is) / 2, y + (bh - is) / 2, is, is);
+    }
+}
+
+static int scroll(SxWidget *w, int x, int y, int dir)
+{
+    (void) x; (void) y;
+    Prev *p = (Prev *) w;
+    if (p->text) {                      /* text, an archive's list: three lines a notch */
+        int lines = 0;
+        for (const char *s = p->text; *s; s++)
+            lines += *s == '\n';
+        int was = p->text_top;
+        p->text_top += dir * 3;
+        if (p->text_top > lines - 3)
+            p->text_top = lines - 3;
+        if (p->text_top < 0)
+            p->text_top = 0;
+        sx_widget_redraw(w);
+        return p->text_top != was;
+    }
+    if (!p->is_dir || !p->n_tile || !p->rows_h)
+        return 0;
+    int was = p->top;
+    p->top += dir * p->rows_h / 2;
+    if (p->top < 0)
+        p->top = 0;
+    sx_widget_redraw(w);            /* paint keeps it inside the content */
+    if (p->restart_timer)
+        sx_after_cancel(w->win->app, p->restart_timer);
+    p->restart_timer = sx_after(w->win->app, 120, gallery_restart, p);
+    return p->top != was || dir > 0;
+}
+
+static void press(SxWidget *w, int x, int y, int button)
+{
+    Prev *p = (Prev *) w;
+    if (button == 1 && x < sx_px(w->win->app, 6)) {    /* its left edge: drag it; twice: as it was */
+        struct timeval now;
+        gettimeofday(&now, NULL);
+        long ms = (now.tv_sec - p->edge_click.tv_sec) * 1000 + (now.tv_usec - p->edge_click.tv_usec) / 1000;
+        p->edge_click = now;
+        if (ms < 400) {
+            files_preview_width(0);
+            return;
+        }
+        p->sizing = 1;
+        return;
+    }
+    if (!p->is_dir || (button != 1 && button != 3))
+        return;
+    int i = gallery_at(p, w->x + x, w->y + y);
+    if (button == 3) {              /* the same menu as in the columns (main.c) */
+        if (i >= 0) {
+            p->sel = i;
+            sx_widget_redraw(w);
+        }
+        files_gallery_menu(p->path, i >= 0 ? p->tile[i].name : NULL);
+        return;
+    }
+    if (i < 0)
+        return;
+    unsigned mods = 0;
+    {
+        Window r, ch;
+        int rx, ry, wx, wy;
+        XQueryPointer(w->win->app->dpy, w->win->win, &r, &ch, &rx, &ry, &wx, &wy, &mods);
+    }
+    if (mods & (ControlMask | ShiftMask)) {    /* several, as in the columns: their marks */
+        if (mods & ShiftMask) {         /* from the one clicked before to here */
+            int from = p->sel >= 0 ? p->sel : i, a = from < i ? from : i, b = from < i ? i : from;
+            for (int k = a; k <= b; k++)
+                files_mark_name(p->path, p->tile[k].name, 1);
+        } else {                        /* this one in or out; the one clicked before joins the first time */
+            char **v;
+            int n = files_marked_names(p->path, &v);
+            for (int k = 0; k < n; k++)
+                free(v[k]);
+            free(v);
+            if (!n && p->sel >= 0 && p->sel != i)
+                files_mark_name(p->path, p->tile[p->sel].name, 1);
+            files_mark_name(p->path, p->tile[i].name, -1);
+        }
+        p->sel = i;
+        p->last_tile = -1;
+        sx_widget_redraw(w);
+        return;
+    }
+    p->press_tile = i, p->press_x = x, p->press_y = y, p->dragged = 0;
+    sx_window_focus(w->win, w);         /* the keys come here now: arrows, Enter, Delete … */
+    char **mv;                          /* on a marked one: they stay (a drag of all of them may start) */
+    int nmk = files_marked_names(p->path, &mv), on_marked = 0;
+    for (int k = 0; k < nmk; k++) {
+        on_marked |= !strcmp(mv[k], p->tile[i].name);
+        free(mv[k]);
+    }
+    free(mv);
+    if (!on_marked)
+        files_clear_marks_in(p->path);  /* a plain click: just this one */
+    files_gallery_pick(p->path, p->tile[i].name);
+    struct timeval now;
+    gettimeofday(&now, NULL);
+    long ms = (now.tv_sec - p->last_click.tv_sec) * 1000 + (now.tv_usec - p->last_click.tv_usec) / 1000;
+    int twice = ms < 400 && i == p->last_tile;
+    p->last_click = now;
+    p->last_tile = twice ? -1 : i;
+    p->sel = i;
+    sx_widget_redraw(w);
+    if (twice) {                    /* there, in the columns */
+        char full[PATH_MAX];
+        snprintf(full, sizeof full, "%s/%s", strcmp(p->path, "/") ? p->path : "", p->tile[i].name);
+        files_go(full);
+    }
+}
+
+/* the tiles a drag or a key acts on: the marked ones if this is among them, else this one */
+static int tile_paths(Prev *p, int i, char ***out)
+{
+    char **mv;
+    int n = files_marked_names(p->path, &mv), on = 0;
+    for (int k = 0; k < n; k++)
+        on |= !strcmp(mv[k], p->tile[i].name);
+    if (!on) {
+        for (int k = 0; k < n; k++)
+            free(mv[k]);
+        free(mv);
+        mv = malloc(sizeof *mv);
+        mv[0] = strdup(p->tile[i].name);
+        n = 1;
+    }
+    for (int k = 0; k < n; k++) {       /* names into full paths */
+        char full[PATH_MAX];
+        snprintf(full, sizeof full, "%s/%s", strcmp(p->path, "/") ? p->path : "", mv[k]);
+        free(mv[k]);
+        mv[k] = strdup(full);
+    }
+    *out = mv;
+    return n;
+}
+
+/* tiles dragged out: to another folder, another program (as from the columns) */
+static void drag(SxWidget *w, int x, int y)
+{
+    Prev *p = (Prev *) w;
+    if (p->sizing) {                    /* the preview as wide as from here to the window's right */
+        files_preview_width(files_window_width() - (w->x + x));
+        return;
+    }
+    if (!p->is_dir || p->press_tile < 0 || p->press_tile >= p->n_tile || p->dragged)
+        return;
+    if (abs(x - p->press_x) + abs(y - p->press_y) < sx_px(w->win->app, 8))
+        return;
+    p->dragged = 1;
+    char **v;
+    int n = tile_paths(p, p->press_tile, &v);
+    sx_drag_files(w->win, v, n);
+    for (int k = 0; k < n; k++)
+        free(v[k]);
+    free(v);
+    p->press_tile = -1;
+}
+
+static void release(SxWidget *w, int x, int y, int inside)
+{
+    (void) x; (void) y; (void) inside;
+    ((Prev *) w)->press_tile = -1;
+    ((Prev *) w)->sizing = 0;
+}
+
+/* the gallery's tile in view (after the keys moved to it) */
+static void tile_in_view(Prev *p)
+{
+    if (p->sel < 0 || !p->cols || !p->rows_h)
+        return;
+    int r = p->sel / p->cols, y = r * p->rows_h;
+    if (y < p->top)
+        p->top = y;
+    else if (y + p->rows_h > p->top + p->gh)
+        p->top = y + p->rows_h - p->gh;
+    if (p->top < 0)
+        p->top = 0;
+}
+
+/* the keys in the gallery (it has them after a click): arrows move, Enter shows it in its column,
+ * Ctrl+A marks them all; Delete, F2, Ctrl+C/X, Menu, Alt+Enter … act as in the columns */
+static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
+{
+    (void) text;
+    Prev *p = (Prev *) w;
+    if (!p->is_dir || !p->n_tile)
+        return 0;
+    int i = p->sel < 0 ? 0 : p->sel, to = -1;
+    switch (ks) {
+    case XK_Left: to = i - 1; break;
+    case XK_Right: to = i + 1; break;
+    case XK_Up: to = i - (p->cols ? p->cols : 1); break;
+    case XK_Down: to = i + (p->cols ? p->cols : 1); break;
+    case XK_Home: to = 0; break;
+    case XK_End: to = p->n_tile - 1; break;
+    case XK_Escape:                     /* back to the columns */
+        files_clear_marks_in(p->path);
+        p->sel = -1;
+        sx_widget_redraw(w);
+        return 0;
+    }
+    if (to >= 0 || ks == XK_Left || ks == XK_Up) {
+        to = to < 0 ? 0 : to >= p->n_tile ? p->n_tile - 1 : to;
+        if (state & ShiftMask) {        /* a range, from where it was */
+            int a = i < to ? i : to, b = i < to ? to : i;
+            for (int k = a; k <= b; k++)
+                files_mark_name(p->path, p->tile[k].name, 1);
+        } else {
+            files_clear_marks_in(p->path);
+        }
+        p->sel = to;
+        tile_in_view(p);
+        files_gallery_pick(p->path, p->tile[to].name);
+        sx_widget_redraw(w);
+        return 1;
+    }
+    if ((state & ControlMask) && (ks == XK_a || ks == XK_A)) {
+        for (int k = 0; k < p->n_tile; k++)
+            files_mark_name(p->path, p->tile[k].name, 1);
+        sx_widget_redraw(w);
+        return 1;
+    }
+    if ((ks == XK_Return || ks == XK_KP_Enter) && !(state & Mod1Mask) && p->sel >= 0) {
+        char full[PATH_MAX];            /* there, in the columns */
+        snprintf(full, sizeof full, "%s/%s", strcmp(p->path, "/") ? p->path : "", p->tile[p->sel].name);
+        files_go(full);
+        return 1;
+    }
+    if (p->sel >= 0 && p->sel < p->n_tile) {
+        int r = files_gallery_key(p->path, p->tile[p->sel].name, ks, state);
+        sx_widget_redraw(w);
+        return r;
+    }
+    return 0;
+}
+
+static void destroy(SxWidget *w)
+{
+    clear((Prev *) w);
+    sx_pic_tmp_done();
+}
+
+static const SxClass PREVIEW = { .name = "preview", .paint = paint, .press = press, .scroll = scroll,
+                                 .drag = drag, .release = release, .key = key, .destroy = destroy };
+
+SxWidget *preview_new(SxWindow *win)
+{
+    Prev *p = calloc(1, sizeof *p);
+    p->base.cls = &PREVIEW;
+    p->base.visible = 1;
+    p->fd = -1;
+    p->sel = -1;
+    p->last_tile = -1;
+    p->press_tile = -1;
+    p->base.focusable = 1;              /* the gallery takes the keys after a click */
+    sx_pic_tmp_init();
+    const char *mono = sx_theme_get("font-mono");
+    p->mono = sx_font_open(win->app, mono && *mono ? mono : "monospace:size=10");
+    if (!p->mono)
+        p->mono = win->app->font;
+    sx_window_add(win, &p->base);
+    return &p->base;
+}
+
+/* several items picked: how many, of which kind, how big together (millerX) */
+void preview_many(SxWidget *w, char *const *paths, int n)
+{
+    Prev *p = (Prev *) w;
+    clear(p);
+    p->has = 1;
+    p->many = 1;
+    snprintf(p->path, sizeof p->path, _("%d items selected"), n);
+    p->ino = 0;
+    int files = 0, dirs = 0;
+    for (int i = 0; i < n; i++) {
+        struct stat st;
+        if (stat(paths[i], &st) == 0 && S_ISDIR(st.st_mode))
+            dirs++;
+        else
+            files++;
+    }
+    char v[120];
+    char fs[60], ds[60];               /* each its own plural (ngettext): "3 Dateien, 1 Ordner" */
+    snprintf(fs, sizeof fs, ngettext("%d file", "%d files", (unsigned long) files), files);
+    snprintf(ds, sizeof ds, ngettext("%d folder", "%d folders", (unsigned long) dirs), dirs);
+    /* TRANSLATORS: "3 files, 2 folders": the two counts, each already in its plural */
+    snprintf(v, sizeof v, _("%s, %s"), fs, ds);
+    add_detail(p, _("Selected"), v);
+    int far = n > 0 && on_network(paths[0]);
+    add_detail(p, _("Size"), far ? _("not counted on a network folder (Properties counts it)") : _("… counting"));
+    p->icon = icon_for(w->win->app, NULL, "edit-select-all", sx_px(w->win->app, 128));
+    if (!p->icon)
+        p->icon = icon_for(w->win->app, NULL, "folder", sx_px(w->win->app, 128));
+    if (!far)
+        count_start(p, paths, n);
+    sx_widget_redraw(w);
+}
+
+void preview_detail(SxWidget *w, const char *label, const char *value)
+{
+    add_detail((Prev *) w, label, value);
+    sx_widget_redraw(w);
+}

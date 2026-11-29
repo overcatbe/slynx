@@ -1,0 +1,499 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 overcatbe */
+/* slynx-roothelper, slynxsys's jobs (the roothelper's main.c hands them over; its other jobs: power.c,
+ * disk.c):
+ *
+ *   slynx-roothelper service start|stop|restart|enable|disable NAME
+ *   slynx-roothelper browser block|unblock BROWSER ID
+ *                            an extension into (or out of) ExtensionInstallBlocklist in slynx.json in
+ *                            the browser's managed policies (/etc/chromium/policies/managed …); other
+ *                            files there are never touched
+ *   slynx-roothelper firewall apply      a firewall.conf on stdin: checked, kept in /etc/slynx, loaded
+ *   slynx-roothelper firewall load       /etc/slynx/firewall.conf loaded (at boot: rc.firewall)
+ *   slynx-roothelper firewall boot on|off   Slackware's /etc/rc.d/rc.firewall: ours made and switched
+ *                            on or off; one that isn't ours is never touched. On systemd:
+ *                            slynx-firewall.service enabled or disabled
+ *   slynx-roothelper wireguard create NAME   a new tunnel's config on stdin: checked line by line,
+ *                            written to /etc/wireguard/NAME.conf (root's alone); never over one
+ *   slynx-roothelper wireguard list|up NAME|down NAME|show NAME
+ *                            the tunnels in /etc/wireguard (names only), wg-quick up/down, wg show
+ *                            (wg never shows the private key)
+ *   slynx-roothelper updates refresh
+ *                            slackpkg's list of packages fetched anew from the mirror (slackpkg
+ *                            update); nothing is installed
+ *   slynx-roothelper ports      which program holds which socket ("INODE PROGRAM" lines): read only,
+ *                            for Security → Open ports, which can't look into root's processes
+ *
+ * Run through pkexec (data/polkit/org.slynx.root.policy, an action per job: root's password,
+ * remembered for a few minutes). The service must exist; it is handed to the system's own tool, never a shell:
+ *
+ *   Slackware  /etc/rc.d/rc.NAME start|stop|restart; enable/disable = chmod +x / -x
+ *   SysV       service NAME …; update-rc.d NAME enable|disable (or chkconfig NAME on|off)
+ *   OpenRC     rc-service NAME …; rc-update add|del NAME default
+ *   runit      sv up|down|restart NAME; a link in /var/service (or /run/runit/service)
+ *   s6         s6-rc -u|-d change NAME; s6-service add|delete default NAME
+ *   FreeBSD    service NAME …; sysrc NAME_enable=YES|NO
+ *   OpenBSD    rcctl start|stop|restart|enable|disable NAME
+ *   systemd    systemctl start|stop|restart|enable|disable NAME */
+#define _GNU_SOURCE
+#include "svc.h"
+#include "browsers.h"
+#include "fw.h"
+#include <time.h>
+#include <json-c/json.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+#include <dirent.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+static void mkdirs(const char *path)
+{
+    char p[400];
+    snprintf(p, sizeof p, "%s", path);
+    for (char *s = p + 1; *s; s++)
+        if (*s == '/') {
+            *s = 0;
+            mkdir(p, 0755);
+            *s = '/';
+        }
+    mkdir(p, 0755);
+}
+
+static int browser(const char *act, const char *key, const char *id)
+{
+    const Browser *b = browser_by_key(key);
+    int block = !strcmp(act, "block");
+    if (!b || (!block && strcmp(act, "unblock")) || !ext_valid_id(id)) {
+        fprintf(stderr, "slynx-roothelper: not a browser, an action or an extension id\n");
+        return 2;
+    }
+    char path[400], tmp[420];
+    snprintf(path, sizeof path, "%s/slynx.json", b->policy);
+    json_object *o = json_object_from_file(path), *arr = NULL;
+    if (!o || !json_object_is_type(o, json_type_object)) {
+        if (o)
+            json_object_put(o);
+        o = json_object_new_object();
+    }
+    if (!json_object_object_get_ex(o, "ExtensionInstallBlocklist", &arr) || !json_object_is_type(arr, json_type_array)) {
+        arr = json_object_new_array();
+        json_object_object_add(o, "ExtensionInstallBlocklist", arr);
+    }
+    json_object *keep = json_object_new_array();
+    int had = 0;
+    for (size_t i = 0; i < json_object_array_length(arr); i++) {
+        const char *s = json_object_get_string(json_object_array_get_idx(arr, i));
+        if (s && !strcmp(s, id)) {
+            had = 1;
+            continue;
+        }
+        if (s)
+            json_object_array_add(keep, json_object_new_string(s));
+    }
+    if (block)
+        json_object_array_add(keep, json_object_new_string(id));
+    json_object_object_add(o, "ExtensionInstallBlocklist", keep);   /* replaces (and frees) the old */
+    mkdirs(b->policy);
+    snprintf(tmp, sizeof tmp, "%s.new", path);
+    int ok = json_object_to_file_ext(tmp, o, JSON_C_TO_STRING_PRETTY) == 0 && chmod(tmp, 0644) == 0 &&
+             rename(tmp, path) == 0;
+    json_object_put(o);
+    if (!ok) {
+        fprintf(stderr, "slynx-roothelper: couldn't write %s\n", path);
+        return 1;
+    }
+    printf("%s %s in %s\n", block ? "blocked" : had ? "unblocked" : "wasn't blocked", id, path);
+    return 0;
+}
+
+static int execute(char *const argv[]);
+
+/* ---- WireGuard ---- */
+static int wg_name_ok(const char *n)
+{
+    size_t k = strlen(n);
+    if (k < 1 || k > 15)
+        return 0;
+    for (const char *c = n; *c; c++)
+        if (!((*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || strchr("_=+.-", *c)))
+            return 0;
+    char p[64];
+    snprintf(p, sizeof p, "/etc/wireguard/%s.conf", n);
+    return access(p, F_OK) == 0;
+}
+
+/* a tunnel config as slynxsys writes it: these sections and keys only, values without anything a
+ * shell or wg-quick's PostUp could use */
+static int wg_config_ok(const char *text)
+{
+    static const char *const KEYS[] = { "PrivateKey", "Address", "ListenPort", "DNS", "PublicKey", "Endpoint",
+                                        "AllowedIPs", "PersistentKeepalive", NULL };
+    char *t = strdup(text), *save = NULL;
+    int ok = 1, interface = 0;
+    for (char *l = strtok_r(t, "\n", &save); l && ok; l = strtok_r(NULL, "\n", &save)) {
+        if (!*l || *l == '#')
+            continue;
+        if (!strcmp(l, "[Interface]")) {
+            interface++;
+            continue;
+        }
+        if (!strcmp(l, "[Peer]"))
+            continue;
+        char *eq = strstr(l, " = ");
+        if (!eq) {
+            ok = 0;
+            break;
+        }
+        *eq = 0;
+        int known = 0;
+        for (int i = 0; KEYS[i]; i++)
+            known |= !strcmp(l, KEYS[i]);
+        for (const char *v = eq + 3; *v && known; v++)
+            if (!((*v >= 'a' && *v <= 'z') || (*v >= 'A' && *v <= 'Z') || (*v >= '0' && *v <= '9') || strchr("+/=.:,[]- ", *v)))
+                known = 0;
+        ok = known;
+    }
+    free(t);
+    return ok && interface == 1;
+}
+
+static int wireguard(int argc, char **argv)
+{
+    if (argc == 4 && !strcmp(argv[2], "create")) {
+        const char *n = argv[3];
+        size_t k = strlen(n);
+        int name_ok = k >= 1 && k <= 15;
+        for (const char *c = n; *c && name_ok; c++)
+            name_ok = (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || strchr("_=+.-", *c);
+        static char buf[8192];
+        size_t got = fread(buf, 1, sizeof buf - 1, stdin);
+        buf[got] = 0;
+        if (!name_ok || !wg_config_ok(buf)) {
+            fprintf(stderr, "slynx-roothelper: not a tunnel name or not a tunnel config slynx makes\n");
+            return 2;
+        }
+        char p[64];
+        snprintf(p, sizeof p, "/etc/wireguard/%s.conf", n);
+        mkdir("/etc/wireguard", 0700);
+        int fd = open(p, O_WRONLY | O_CREAT | O_EXCL, 0600);
+        if (fd < 0) {
+            fprintf(stderr, "slynx-roothelper: %s is there already\n", p);
+            return 1;
+        }
+        int ok = write(fd, buf, got) == (ssize_t) got;
+        ok &= close(fd) == 0;
+        printf("%s\n", ok ? "made" : "writing failed");
+        return ok ? 0 : 1;
+    }
+    if (argc == 3 && !strcmp(argv[2], "list")) {
+        DIR *d = opendir("/etc/wireguard");
+        if (!d)
+            return 0;
+        struct dirent *e;
+        while ((e = readdir(d))) {
+            size_t k = strlen(e->d_name);
+            if (k > 5 && !strcmp(e->d_name + k - 5, ".conf"))
+                printf("%.*s\n", (int) (k - 5), e->d_name);
+        }
+        closedir(d);
+        return 0;
+    }
+    if (argc == 4 && wg_name_ok(argv[3])) {
+        if (!strcmp(argv[2], "up") || !strcmp(argv[2], "down")) {
+            char *v[] = { "wg-quick", argv[2], argv[3], NULL };
+            return execute(v);
+        }
+        if (!strcmp(argv[2], "show")) {
+            char *v[] = { "wg", "show", argv[3], NULL };
+            return execute(v);
+        }
+    }
+    fprintf(stderr, "use: slynx-roothelper wireguard list|up NAME|down NAME|show NAME\n");
+    return 2;
+}
+
+/* ---- the firewall ---- */
+#define RC_FIREWALL "/etc/rc.d/rc.firewall"
+#define FW_UNIT "/etc/systemd/system/slynx-firewall.service"   /* on systemd (tools/guard-boot) */
+#define FW_MARK "# slynx firewall"
+
+/* One nft run, so one transaction: nft takes a file all or nothing. "add table" first (never fails:
+ * it makes an empty one when there's none), so "delete table" can't fail on a first start; then the
+ * new table. When anything in it fails, nothing changes: the rules that were there stay (security
+ * review: it used to delete in one run and load in a second, so a failed load left no firewall). */
+static int fw_load(const Fw *f)
+{
+    static char nft[32768];
+    int k = snprintf(nft, sizeof nft, "add table inet slynx_fw\ndelete table inet slynx_fw\n");
+    if (f->on)
+        fw_nft(f, nft + k, sizeof nft - (size_t) k);
+    FILE *p = popen("nft -f - 2>&1", "w");
+    if (!p)
+        return 0;
+    fputs(nft, p);
+    int ok = pclose(p) == 0;
+    FILE *st = fopen(FW_STATE, "w");
+    if (st) {
+        fprintf(st, "%s %ld\n", !ok ? "failed" : f->on ? "on" : "off", (long) time(NULL));
+        fclose(st);
+    }
+    return ok;
+}
+
+static int firewall(int argc, char **argv)
+{
+    static Fw f;
+    if (argc == 3 && !strcmp(argv[2], "apply")) {
+        static char buf[16384];
+        size_t n = fread(buf, 1, sizeof buf - 1, stdin);
+        buf[n] = 0;
+        if (!fw_parse(&f, buf)) {
+            fprintf(stderr, "slynx-roothelper: that firewall.conf isn't valid\n");
+            return 2;
+        }
+        static char text[16384];
+        fw_text(&f, text, sizeof text);
+        mkdir("/etc/slynx", 0755);
+        FILE *o = fopen(FW_CONF ".new", "w");
+        if (!o || fputs(text, o) < 0 || fclose(o) != 0 || chmod(FW_CONF ".new", 0644) || rename(FW_CONF ".new", FW_CONF)) {
+            fprintf(stderr, "slynx-roothelper: couldn't write %s\n", FW_CONF);
+            return 1;
+        }
+        if (!fw_load(&f)) {
+            fprintf(stderr, "slynx-roothelper: nft didn't take the rules\n");
+            return 1;
+        }
+        printf("firewall %s\n", f.on ? "on" : "off");
+        return 0;
+    }
+    if (argc == 3 && !strcmp(argv[2], "load")) {
+        if (!fw_read(&f, FW_CONF))
+            return 0;                   /* nothing kept: nothing to load */
+        return fw_load(&f) ? 0 : 1;
+    }
+    if (argc == 4 && !strcmp(argv[2], "boot")) {
+        int on = !strcmp(argv[3], "on");
+        /* systemd with our unit (tools/guard-boot put it there): enabled or not, nothing else */
+        if (access("/run/systemd/system", F_OK) == 0 && access(FW_UNIT, F_OK) == 0) {
+            pid_t pid = fork();
+            if (pid == 0) {
+                execlp("systemctl", "systemctl", "--quiet", on ? "enable" : "disable", "slynx-firewall.service", (char *) NULL);
+                _exit(127);
+            }
+            int st = 0;
+            if (pid < 0 || waitpid(pid, &st, 0) != pid || !WIFEXITED(st) || WEXITSTATUS(st) != 0) {
+                fprintf(stderr, "slynx-roothelper: systemctl couldn't %s slynx-firewall.service\n", on ? "enable" : "disable");
+                return 1;
+            }
+            printf("at boot: %s\n", on ? "on" : "off");
+            return 0;
+        }
+        /* someone else's rc.firewall: left alone */
+        FILE *r = fopen(RC_FIREWALL, "r");
+        if (r) {
+            char l[200] = "";
+            int ours = 0;
+            while (fgets(l, sizeof l, r))
+                ours |= !strncmp(l, FW_MARK, strlen(FW_MARK));
+            fclose(r);
+            if (!ours) {
+                fprintf(stderr, "slynx-roothelper: %s is someone else's; left alone\n", RC_FIREWALL);
+                return 3;
+            }
+        }
+        FILE *o = fopen(RC_FIREWALL ".new", "w");
+        if (!o)
+            return 1;
+        fprintf(o, "#!/bin/sh\n" FW_MARK ": what may come in (slynxsys → security → firewall). Made by slynx-roothelper;\n"
+                   "# replace it with your own and slynx leaves it alone.\n"
+                   "case \"$1\" in\n"
+                   "  stop) nft delete table inet slynx_fw 2>/dev/null ;;\n"
+                   "  *) %s/slynx-roothelper firewall load ;;\n"
+                   "esac\n", LIBEXECDIR);
+        if (fclose(o) != 0 || chmod(RC_FIREWALL ".new", on ? 0755 : 0644) || rename(RC_FIREWALL ".new", RC_FIREWALL))
+            return 1;
+        printf("at boot: %s\n", on ? "on" : "off");
+        return 0;
+    }
+    fprintf(stderr, "use: slynx-roothelper firewall apply|load|boot on|off\n");
+    return 2;
+}
+
+/* every socket's inode and the program holding it */
+static int ports(void)
+{
+    DIR *d = opendir("/proc");
+    if (!d)
+        return 1;
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        if (!isdigit((unsigned char) e->d_name[0]))
+            continue;
+        char fdd[300], comm[64] = "", cp[300];
+        snprintf(cp, sizeof cp, "/proc/%s/comm", e->d_name);
+        FILE *c = fopen(cp, "r");
+        if (c) {
+            if (fgets(comm, sizeof comm, c))
+                comm[strcspn(comm, "\n")] = 0;
+            fclose(c);
+        }
+        snprintf(fdd, sizeof fdd, "/proc/%s/fd", e->d_name);
+        DIR *f = opendir(fdd);
+        if (!f)
+            continue;
+        struct dirent *g;
+        while ((g = readdir(f))) {
+            char link[600], to[128];
+            snprintf(link, sizeof link, "%s/%s", fdd, g->d_name);
+            ssize_t k = readlink(link, to, sizeof to - 1);
+            if (k <= 0)
+                continue;
+            to[k] = 0;
+            unsigned long ino;
+            if (sscanf(to, "socket:[%lu]", &ino) == 1)
+                printf("%lu %s\n", ino, comm);
+        }
+        closedir(f);
+    }
+    closedir(d);
+    return 0;
+}
+
+static int execute(char *const argv[])
+{
+    execvp(argv[0], argv);
+    fprintf(stderr, "slynx-roothelper: %s isn't there\n", argv[0]);
+    return 127;
+}
+
+static int known(const char *what, const char *name)
+{
+    char p[300];
+    snprintf(p, sizeof p, what, name);
+    return access(p, F_OK) == 0;
+}
+
+int sys_root(int argc, char **argv)
+{
+    if (argc == 2 && !strcmp(argv[1], "ports"))
+        return ports();
+    if (argc >= 3 && !strcmp(argv[1], "wireguard"))
+        return wireguard(argc, argv);
+    if (argc >= 3 && !strcmp(argv[1], "firewall"))
+        return firewall(argc, argv);
+    if (argc == 3 && !strcmp(argv[1], "updates") && !strcmp(argv[2], "refresh")) {
+        char *v[] = { "slackpkg", "-batch=on", "-default_answer=y", "update", NULL };
+        return execute(v);
+    }
+    if (argc == 5 && !strcmp(argv[1], "browser"))
+        return browser(argv[2], argv[3], argv[4]);
+    if (argc != 4 || strcmp(argv[1], "service")) {
+        fprintf(stderr, "use: slynx-roothelper service start|stop|restart|reload|enable|disable NAME\n");
+        return 2;
+    }
+    const char *act = argv[2], *name = argv[3];
+    static const char *const ACTS[] = { "start", "stop", "restart", "enable", "disable", "reload", NULL };
+    int a = -1;
+    for (int i = 0; ACTS[i]; i++)
+        if (!strcmp(act, ACTS[i]))
+            a = i;
+    if (a < 0 || !svc_valid_name(name)) {
+        fprintf(stderr, "slynx-roothelper: not an action or not a service name\n");
+        return 2;
+    }
+    int on = a == 3, runact = a <= 2 || a == 5;     /* reload (5): read the config again, keep running */
+    char nm[128], *n = nm;
+    snprintf(nm, sizeof nm, "%s", name);
+    switch (svc_system()) {
+    case SVC_SLACKWARE: {
+        char p[300];
+        snprintf(p, sizeof p, "/etc/rc.d/%s", name);
+        struct stat st;
+        if (strncmp(name, "rc.", 3) || stat(p, &st) != 0 || !S_ISREG(st.st_mode)) {
+            fprintf(stderr, "slynx-roothelper: no %s\n", p);
+            return 1;
+        }
+        if (!runact)
+            return chmod(p, on ? (st.st_mode | 0755) : (st.st_mode & ~0111)) == 0 ? 0 : 1;
+        /* Slackware's rc.httpd calls reloading "graceful" */
+        const char *sa = a == 5 && !strcmp(name, "rc.httpd") ? "graceful" : act;
+        char *v[] = { "/bin/sh", p, (char *) sa, NULL };
+        return execute(v);
+    }
+    case SVC_SYSV:
+        if (!known("/etc/init.d/%s", name))
+            return 1;
+        if (runact) {
+            char *v[] = { "service", n, (char *) act, NULL };
+            return execute(v);
+        }
+        if (access("/usr/sbin/update-rc.d", X_OK) == 0) {
+            char *v[] = { "update-rc.d", n, on ? "enable" : "disable", NULL };
+            return execute(v);
+        } else {
+            char *v[] = { "chkconfig", n, on ? "on" : "off", NULL };
+            return execute(v);
+        }
+    case SVC_OPENRC:
+        if (!known("/etc/init.d/%s", name))
+            return 1;
+        if (runact) {
+            char *v[] = { "rc-service", n, (char *) act, NULL };
+            return execute(v);
+        } else {
+            char *v[] = { "rc-update", on ? "add" : "del", n, "default", NULL };
+            return execute(v);
+        }
+    case SVC_RUNIT: {
+        const char *avail = access("/etc/sv", F_OK) == 0 ? "/etc/sv" : "/etc/runit/sv";
+        const char *active = access("/var/service", F_OK) == 0 ? "/var/service" : "/run/runit/service";
+        char src[300], dst[300];
+        snprintf(src, sizeof src, "%s/%s", avail, name);
+        snprintf(dst, sizeof dst, "%s/%s", active, name);
+        if (access(src, F_OK) != 0)
+            return 1;
+        if (a == 3)
+            return symlink(src, dst) == 0 ? 0 : 1;
+        if (a == 4)
+            return unlink(dst) == 0 ? 0 : 1;
+        char *v[] = { "sv", a == 0 ? "up" : a == 1 ? "down" : a == 5 ? "reload" : "restart", n, NULL };
+        return execute(v);
+    }
+    case SVC_S6:
+        if (runact && a != 2 && a != 5) {
+            char *v[] = { "s6-rc", a == 0 ? "-u" : "-d", "change", n, NULL };
+            return execute(v);
+        } else if (a == 2 || a == 5) {          /* s6-rc has no reload: a restart */
+            char *v[] = { "sh", "-c", "s6-rc -d change \"$1\" && s6-rc -u change \"$1\"", "sh", n, NULL };
+            return execute(v);
+        } else {
+            char *v[] = { "s6-service", on ? "add" : "delete", "default", n, NULL };
+            return execute(v);
+        }
+    case SVC_FREEBSD:
+        if (runact) {
+            char *v[] = { "service", n, (char *) act, NULL };
+            return execute(v);
+        } else {
+            char kv[160];
+            snprintf(kv, sizeof kv, "%s_enable=%s", name, on ? "YES" : "NO");
+            char *v[] = { "sysrc", kv, NULL };
+            return execute(v);
+        }
+    case SVC_OPENBSD: {
+        char *v[] = { "rcctl", (char *) act, n, NULL };
+        return execute(v);
+    }
+    case SVC_SYSTEMD: {
+        char *v[] = { "systemctl", (char *) act, n, NULL };
+        return execute(v);
+    }
+    }
+    fprintf(stderr, "slynx-roothelper: this system's services aren't known to slynx\n");
+    return 1;
+}

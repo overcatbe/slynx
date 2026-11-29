@@ -1,0 +1,109 @@
+# Tasten
+
+slynx-Programme legen, was du oft tust, auf Tasten. Hier ist die Liste.
+
+## Überall
+
+| Tasten | Was |
+|---|---|
+| Super | slynxcontrol: angeheftete Programme, alle Programme, jedes Fenster, das System |
+| Alt+Tab | das nächste Fenster |
+| Alt+F4 | das Fenster schließen |
+| Alt + Ziehen mit links | ein Fenster verschieben |
+| Alt + Ziehen mit rechts | die Größe eines Fensters ändern |
+| Strg+Alt+Escape | etwas hält die Maus fest und lässt nicht los: sie wird befreit |
+
+## Das Menü
+
+| Tasten | Was |
+|---|---|
+| Up / Down | darin bewegen |
+| Right / Left | ein Untermenü öffnen / schließen |
+| Eingabe | wählen |
+| Esc | schließen |
+
+## slynxterm (das Terminal)
+
+| Tasten | Was |
+|---|---|
+| Strg+Umschalt+C | die Auswahl kopieren |
+| Strg+Umschalt+V | einfügen |
+| Umschalt+Insert, Mittelklick | das Ausgewählte einfügen |
+| Umschalt+PgUp / Umschalt+PgDn, das Mausrad | zurück und vor blättern |
+| Maus | auswählen; ein Doppelklick nimmt ein Wort |
+| Umschalt + Maus | wenn ein Programm die Maus nutzt (vim, mc, htop): trotzdem auswählen und blättern |
+| Rechtsklick | Kopieren, Einfügen, Alles auswählen, Neues Fenster |
+
+## Die Kommandozeile (bash und die meisten Shells)
+
+| Tasten | Was |
+|---|---|
+| Strg+A, Home | an den Anfang der Zeile |
+| Strg+E, End | ans Ende der Zeile |
+| Strg+Left / Strg+Right | ein Wort zurück / vor |
+| Strg+U | alles vor dem Cursor löschen |
+| Strg+K | alles nach dem Cursor löschen |
+| Strg+W | das Wort vor dem Cursor löschen |
+| Strg+Y | das gerade Gelöschte zurückholen |
+| Up / Down | die Befehle davor (Verlauf) |
+| Strg+R | im Verlauf suchen |
+| Strg+L | den Bildschirm leeren |
+| Strg+C | stoppen, was läuft |
+| Strg+D | Ende (in einer leeren Zeile: die Shell schließen) |
+| Tab | einen Namen vervollständigen; zweimal: die Möglichkeiten zeigen |
+
+## millerSX (der Dateimanager)
+
+| Tasten | Was |
+|---|---|
+| Left / Right | die Spalte davor / in den gewählten Ordner |
+| Up / Down, PgUp / PgDn, Home / End | in der Spalte bewegen |
+| Backspace, Alt+Up | eine Ebene höher |
+| Eingabe, Doppelklick | öffnen (ein Programm oder ein Starter fragt erst) |
+| Strg+A | alles in dieser Spalte |
+| Menütaste, Umschalt+F10 | das Rechtsklick-Menü |
+| Alt+Eingabe | Eigenschaften |
+| Strg+, | seine Einstellungen (in slynxsys) |
+| Tippen | zum Namen springen, der so anfängt |
+| Strg+C, Strg+X, Strg+V | kopieren, ausschneiden, einfügen |
+| Entf, Umschalt+Entf | in den Papierkorb, endgültig löschen |
+| F2 | umbenennen |
+| Strg+Umschalt+N | neuer Ordner |
+| Strg+H | versteckte Dateien |
+| Strg+F | in diesem Ordner und darunter suchen (Escape: zurück) |
+| Strg+L | einen Ort eintippen (Escape: zurück) |
+| Strg+D | Lesezeichen für diesen Ordner |
+| Umschalt+Mausrad, Mausrad kippen | die Spalten seitwärts blättern |
+| Ziehen mit der rechten Taste | fragt beim Ablegen: kopieren, verschieben oder verknüpfen |
+| F5 | neu laden |
+| Strg+N, Mittelklick auf einen Ordner | ein neues Fenster |
+| Alt+Home, Alt+/ | dein persönlicher Ordner, Computer (Platten, Sticks, Freigaben) |
+| Strg+W, Strg+Q | schließen |
+
+## Textfelder (überall in slynx)
+
+| Tasten | Was |
+|---|---|
+| Umschalt + Pfeiltasten, Home, End | auswählen |
+| Strg+A | alles auswählen |
+| Strg+C, Strg+X, Strg+V | kopieren, ausschneiden, einfügen |
+| Strg+Left / Strg+Right | ein Wort zurück / vor |
+
+## slynxedit (der Editor)
+
+| Tasten | Was |
+|---|---|
+| Strg+S | speichern |
+| Strg+R | neu von der Platte laden |
+| Strg+W | die Datei schließen |
+| Strg+F | suchen; Eingabe: der nächste, Umschalt+Eingabe: der davor, Esc: fertig |
+| Strg+G | zu einer Zeile gehen |
+| Strg+Tab / Strg+Umschalt+Tab | die nächste / die Datei davor |
+| Strg+Z, Strg+Y | rückgängig, wiederholen |
+| Strg+C, Strg+X, Strg+V, Strg+A | kopieren, ausschneiden, einfügen, alles auswählen |
+| Home | das erste Zeichen der Zeile; noch einmal: ganz an ihren Anfang |
+| Strg+Home / Strg+End | Anfang / Ende der Datei |
+| Strg+Left / Strg+Right | ein Wort zurück / vor |
+| Umschalt + jede Bewegung | auswählen |
+| Tab / Umschalt+Tab | einrücken / ausrücken (auch eine ganze Auswahl) |
+| Doppelklick, Dreifachklick | ein Wort auswählen, die Zeile |

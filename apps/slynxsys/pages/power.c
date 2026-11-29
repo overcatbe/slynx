@@ -1,0 +1,307 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 overcatbe */
+/* System → power: the battery, the screen's brightness, and what happens when you leave the
+ * computer alone (dim, screen off, lock, sleep: plugged in and on battery each their own), when
+ * the lid closes, when the power button is pressed, when the battery runs low.
+ *
+ * The battery is read every few seconds; the brightness changes at once. The rest is saved with
+ * Apply into ~/.config/slynx/power (../../power/powerconf.c), and slynx-power, which does it all,
+ * reads it again by itself. */
+#include "../sys.h"
+#include "power.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { G_BAT = 1, G_NOBAT, G_RATE, G_LIGHT, G_ACPID };
+
+/* minutes to choose from */
+static const int MINUTES[] = { 0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180 };
+#define N_MIN ((int) (sizeof MINUTES / sizeof MINUTES[0]))
+static const int DIM_TO[] = { 10, 20, 30, 50, 70 };
+static const int WARN[] = { 5, 10, 15, 20, 25 };
+static const int LOW[] = { 0, 2, 3, 5, 10 };
+static const int LIMIT[] = { 0, 100, 90, 80, 70, 60 };
+
+static struct {
+    SysForm *form;
+    PowerConf c;
+    SxWidget *charge, *energy, *rate, *limit, *light;
+    SxWidget *dim[2], *off[2], *lock[2], *sleep[2], *lid[2];
+    SxWidget *dim_to, *button, *warn, *low, *lock_sleep, *limit_dd;
+    const char *min_names[N_MIN + 1];
+    char min_text[N_MIN + 1][32];
+    int light_max;
+} P;
+
+static const char *minutes_text(int m, char *out, size_t n)
+{
+    if (!m)
+        snprintf(out, n, "%s", _("never"));
+    else if (m % 60 == 0)
+        snprintf(out, n, ngettext("1 hour", "%d hours", (unsigned long) (m / 60)), m / 60);
+    else if (m == 90)
+        snprintf(out, n, "%s", _("1½ hours"));
+    else
+        snprintf(out, n, ngettext("1 minute", "%d minutes", (unsigned long) m), m);
+    return out;
+}
+
+/* the minutes as a dropdown's names (and a value the list doesn't have, at the end) */
+static int min_index(int m)
+{
+    for (int i = 0; i < N_MIN; i++)
+        if (MINUTES[i] == m)
+            return i;
+    return -1;
+}
+
+static void set_minutes(SxWidget *dd, int m)
+{
+    int i = min_index(m), n = N_MIN;
+    static char extra[32];
+    if (i < 0) {                        /* written by hand in the file: shown as it is */
+        P.min_names[N_MIN] = minutes_text(m, extra, sizeof extra);
+        i = N_MIN;
+        n = N_MIN + 1;
+    }
+    sx_dropdown_set_items(dd, P.min_names, n, i);
+}
+
+static int get_minutes(SxWidget *dd, int was)
+{
+    int i = sx_dropdown_get(dd);
+    return i >= 0 && i < N_MIN ? MINUTES[i] : was;
+}
+
+static int pick(const int *vals, int n, int v)
+{
+    for (int i = 0; i < n; i++)
+        if (vals[i] == v)
+            return i;
+    return 0;
+}
+
+/* ---- the battery, every few seconds ---- */
+static void show_battery(void)
+{
+    Battery b;
+    int has = battery_read(&b);
+    form_show_group(P.form, G_BAT, has);
+    form_show_group(P.form, G_NOBAT, !has);
+    if (!has)
+        return;
+    char s[200];
+    snprintf(s, sizeof s, "%d %%  ·  %s", b.percent,
+             b.full ? _("full") : b.charging ? _("charging") : b.plugged ? _("plugged in, not charging") : _("on battery"));
+    sx_label_set(P.charge, s);
+    if (b.design_wh > 0)
+        snprintf(s, sizeof s, _("%.1f of %.1f Wh  ·  health %d %% (of %.0f Wh new)"), b.now_wh, b.full_wh,
+                 (int) (100 * b.full_wh / b.design_wh + 0.5), b.design_wh);
+    else
+        snprintf(s, sizeof s, _("%.1f of %.1f Wh"), b.now_wh, b.full_wh);
+    sx_label_set(P.energy, s);
+    int rate = b.watts > 0.1 && !b.full;
+    form_show_group(P.form, G_RATE, rate);
+    if (rate) {
+        /* TRANSLATORS: the power flowing in (charging) or out of the battery: "12.3 W in" */
+        int n = snprintf(s, sizeof s, "%.1f W %s", b.watts, b.charging ? _("in") : _("out"));
+        if (b.minutes >= 0)
+            /* TRANSLATORS: "  ·  2 h 05 min to full" or "… left" */
+            snprintf(s + n, sizeof s - (size_t) n, _("  ·  %d h %02d min %s"), b.minutes / 60, b.minutes % 60,
+                     b.charging ? _("to full") : _("left"));
+        sx_label_set(P.rate, s);
+    }
+    if (b.limit > 0)
+        snprintf(s, sizeof s, b.limit < 100 ? _("charges up to %d %%") : _("charges up to %d %% (no limit)"), b.limit);
+    else
+        snprintf(s, sizeof s, "%s", _("this battery has no charge limit"));
+    sx_label_set(P.limit, s);
+}
+
+static void tick(SysForm *f)
+{
+    show_battery();
+    form_after(f, 5000, tick);
+}
+
+/* ---- the brightness: at once, no Apply ---- */
+static void on_light(SxWidget *w, void *data)
+{
+    (void) data;
+    int pct = sx_slider_get(w);
+    if (pct < 1)
+        pct = 1;                        /* never all dark by the slider */
+    if (!backlight_set((int) ((long) P.light_max * pct / 100)))
+        sys_status(_("elogind didn't set the brightness."));
+}
+
+/* Slackware's acpid shuts down on the power key by itself (/etc/acpi/acpi_handler.sh: "power)
+ * /sbin/init 0"), past elogind and us: the button can't ask, and a laptop that sends a power key
+ * as it wakes shuts down after every sleep */
+static int acpid_shuts_down(void)
+{
+    FILE *f = fopen("/etc/acpi/acpi_handler.sh", "r");
+    if (!f)
+        return 0;
+    char line[256];
+    int yes = 0;
+    while (fgets(line, sizeof line, f))
+        if (strstr(line, "power)") && strstr(line, "init 0") && !strchr(line, '#'))
+            yes = 1;
+    fclose(f);
+    return yes && sx_proc_running("acpid");
+}
+
+static void on_change(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    form_changed(P.form);
+}
+
+static void load(SysForm *f)
+{
+    power_conf_load(&P.c);
+    for (int k = 0; k < 2; k++) {
+        set_minutes(P.dim[k], P.c.dim[k]);
+        set_minutes(P.off[k], P.c.off[k]);
+        set_minutes(P.lock[k], P.c.lock[k]);
+        set_minutes(P.sleep[k], P.c.sleep[k]);
+        sx_dropdown_set(P.lid[k], P.c.lid[k]);
+    }
+    sx_dropdown_set(P.dim_to, pick(DIM_TO, 5, P.c.dim_to));
+    sx_dropdown_set(P.button, P.c.button);
+    sx_dropdown_set(P.warn, pick(WARN, 5, P.c.low_warn));
+    sx_dropdown_set(P.low, pick(LOW, 5, P.c.low_sleep));
+    sx_check_set(P.lock_sleep, P.c.lock_sleep);
+    form_show_group(f, G_ACPID, acpid_shuts_down());
+    sx_dropdown_set(P.limit_dd, pick(LIMIT, 6, P.c.charge_limit));
+    int now, max;
+    int has = backlight_get(&now, &max);
+    form_show_group(f, G_LIGHT, has);
+    if (has) {
+        P.light_max = max;
+        sx_slider_set(P.light, (int) ((long) now * 100 / max));
+    }
+    show_battery();
+    form_after(f, 5000, tick);
+}
+
+static int apply(SysForm *f, char *msg, int len)
+{
+    (void) f;
+    for (int k = 0; k < 2; k++) {
+        P.c.dim[k] = get_minutes(P.dim[k], P.c.dim[k]);
+        P.c.off[k] = get_minutes(P.off[k], P.c.off[k]);
+        P.c.lock[k] = get_minutes(P.lock[k], P.c.lock[k]);
+        P.c.sleep[k] = get_minutes(P.sleep[k], P.c.sleep[k]);
+        P.c.lid[k] = sx_dropdown_get(P.lid[k]);
+    }
+    P.c.dim_to = DIM_TO[sx_dropdown_get(P.dim_to)];
+    P.c.button = sx_dropdown_get(P.button);
+    P.c.low_warn = WARN[sx_dropdown_get(P.warn)];
+    P.c.low_sleep = LOW[sx_dropdown_get(P.low)];
+    P.c.lock_sleep = sx_check_get(P.lock_sleep);
+    P.c.charge_limit = LIMIT[sx_dropdown_get(P.limit_dd)];
+    int ok = power_conf_save(&P.c);
+    snprintf(msg, (size_t) len, "%s", ok ? _("Saved: slynx-power goes by it at once.")
+                                          : _("Couldn't write ~/.config/slynx/power."));
+    return ok;
+}
+
+static SxWidget *dropdown(SxWindow *win, const char *const *names, int n)
+{
+    SxWidget *d = sx_dropdown_new(win, names, n, 0);
+    sx_widget_on_change(d, on_change, NULL);
+    return d;
+}
+
+static void build(SysForm *f)
+{
+    SxWindow *win = form_window(f);
+    memset(&P, 0, sizeof P);
+    P.form = f;
+    for (int i = 0; i < N_MIN; i++)
+        P.min_names[i] = minutes_text(MINUTES[i], P.min_text[i], sizeof P.min_text[i]);
+
+    form_heading(f, N_("Battery"));
+    form_group(f, G_NOBAT);
+    form_text(f, N_("No battery here."));
+    form_group(f, G_BAT);
+    P.charge = sx_label_new(win, "", SX_LABEL_NORMAL);
+    form_row(f, N_("Charge"), P.charge);
+    P.energy = sx_label_new(win, "", SX_LABEL_NORMAL);
+    form_row(f, N_("Energy"), P.energy);
+    form_group(f, G_RATE);
+    P.rate = sx_label_new(win, "", SX_LABEL_NORMAL);
+    form_row(f, N_("Now"), P.rate);
+    form_group(f, G_BAT);
+    P.limit = sx_label_new(win, "", SX_LABEL_NORMAL);
+    form_row(f, N_("Now"), P.limit);
+    static const char *const LIMIT_N[] = { N_("as it is"), N_("100 % (full)"), "90 %", "80 %", "70 %", "60 %" };
+    P.limit_dd = dropdown(win, LIMIT_N, 6);
+    form_row(f, N_("Charge up to"), P.limit_dd);
+    form_text(f, N_("A battery lasts longest between about 20 and 80 %: kept at 100 % on the charger for days, "
+                 "and warm, it ages fastest; emptying it often doesn't help."));
+
+    form_group(f, G_LIGHT);
+    form_heading(f, N_("Screen"));
+    P.light = sx_slider_new(win, 1, 100, 50, "%");
+    sx_widget_on_change(P.light, on_light, NULL);
+    form_row(f, N_("Brightness"), P.light);
+    form_group(f, 0);
+
+    form_column(f, 1);                  /* the right column, as in Appearance */
+    static const char *const WHERE[] = { N_("Plugged in"), N_("On battery") };
+    for (int k = 0; k < 2; k++) {
+        form_heading(f, WHERE[k]);
+        P.dim[k] = dropdown(win, P.min_names, N_MIN);
+        form_row(f, N_("Dim the screen after"), P.dim[k]);
+        P.off[k] = dropdown(win, P.min_names, N_MIN);
+        form_row(f, N_("Screen off after"), P.off[k]);
+        P.lock[k] = dropdown(win, P.min_names, N_MIN);
+        form_row(f, N_("Lock after"), P.lock[k]);
+        P.sleep[k] = dropdown(win, P.min_names, N_MIN);
+        form_row(f, N_("Sleep after"), P.sleep[k]);
+        static const char *const LID[] = { N_("sleep"), N_("lock, screen off"), N_("nothing") };
+        P.lid[k] = dropdown(win, LID, 3);
+        form_row(f, N_("Closing the lid"), P.lid[k]);
+    }
+    form_text(f, N_("The times count from the last key or mouse movement. A video playing or a game running "
+                 "fullscreen keeps the screen on."));
+
+    form_column(f, 0);
+    form_heading(f, N_("More"));
+    static const char *const DIM_N[] = { "10 %", "20 %", "30 %", "50 %", "70 %" };
+    P.dim_to = dropdown(win, DIM_N, 5);
+    form_row(f, N_("Dimmed to"), P.dim_to);
+    static const char *const BTN[] = { N_("ask what to do"), N_("sleep"), N_("shut down") };
+    P.button = dropdown(win, BTN, 3);
+    form_row(f, N_("Power button"), P.button);
+    form_group(f, G_ACPID);
+    form_text(f, N_("acpid shuts the computer down on the power key by itself (Slackware's /etc/acpi/acpi_handler.sh), "
+                 "so this setting can't work, and a laptop that presses its own power key when it wakes shuts "
+                 "down after every sleep. To leave the key to slynx, as root, in acpi_handler.sh: the line "
+                 "\"power) /sbin/init 0\" becomes \"power) logger power key\"; then /etc/rc.d/rc.acpid restart."));
+    form_group(f, 0);
+    static const char *const WARN_N[] = { "5 %", "10 %", "15 %", "20 %", "25 %" };
+    P.warn = dropdown(win, WARN_N, 5);
+    form_row(f, N_("Battery low: a warning at"), P.warn);
+    static const char *const LOW_N[] = { N_("never"), "2 %", "3 %", "5 %", "10 %" };
+    P.low = dropdown(win, LOW_N, 5);
+    form_row(f, N_("Sleep by itself at"), P.low);
+    P.lock_sleep = sx_check_new(win, _("Lock the screen before every sleep"), 1);
+    sx_widget_on_change(P.lock_sleep, on_change, NULL);
+    form_row(f, NULL, P.lock_sleep);
+    form_group(f, 0);
+}
+
+const SysPage page_power = {
+    .area = N_("System"), .name = N_("Power"), .id = "system/power",
+    .words = "power battery energy brightness screen sleep suspend lock lid button idle dim charge limit "
+             "laptop backlight",
+    .about = "The battery, the screen's brightness, and what happens when you leave the computer alone, "
+                "close the lid or press the power button.",
+
+    .build = build, .load = load, .apply = apply,
+};

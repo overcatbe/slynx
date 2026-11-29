@@ -1,0 +1,37 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 overcatbe */
+/* The browsers' extensions: what they are, who put them there, what they may do (browsers.c). */
+#ifndef SYS_BROWSERS_H
+#define SYS_BROWSERS_H
+
+#define EXT_MAX 200
+#define EXT_WHAT 12
+
+typedef struct {
+    const char *key;                /* "chromium": for slynx-roothelper */
+    const char *name;               /* "Chromium" */
+    const char *config;             /* under ~/.config */
+    const char *policy;             /* the folder of its managed policies (root's) */
+    const char *external[4];        /* folders a package can put an extension into */
+} Browser;
+
+typedef struct {
+    const Browser *b;
+    char profile[64];               /* "Default", "Profile 1" */
+    char id[40], name[128], version[32];
+    char by[800];                   /* "" yours; else what put it there ("the package …") */
+    int blocked;
+    int off;                        /* switched off in the browser: 1 by you, 2 for another reason */
+    char blocked_in[300];           /* the policy file that blocks it */
+    char what[EXT_WHAT][120];       /* what it may do, in words, the risky first */
+    int n_what;
+    int risky;                      /* reads every page, starts programs, records the screen … */
+} Ext;
+
+extern const Browser BROWSERS[];
+int browser_count(void);
+const Browser *browser_by_key(const char *key);
+int ext_valid_id(const char *id);   /* 32 letters a–p */
+int ext_list(Ext *out, int max);    /* every browser and profile */
+
+#endif

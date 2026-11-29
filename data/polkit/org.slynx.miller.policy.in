@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- millerSX as root ("Open as root…", as millerX has it): only this program, the administrator's
+     password every time, only for who sits at this computer; allow_gui keeps the display. -->
+<policyconfig>
+  <vendor>slynx</vendor>
+  <action id="org.slynx.miller">
+    <description>Run millerSX as root</description>
+    <message>Running the file manager as root needs the administrator.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@BINDIR@/millersx</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

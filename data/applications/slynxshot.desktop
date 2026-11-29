@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=slynxshot
+GenericName=Screenshot
+Comment=A picture of the screen, a window or a part: crop, pen, marker, blur, then save, copy or open
+Exec=slynxshot
+Icon=slynxshot
+Categories=Graphics;Utility;
+Terminal=false

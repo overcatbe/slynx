@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=slynxview
+GenericName=Picture viewer
+Comment=Pictures fitted to the window; the others of its folder with the arrow keys; zoom, turn, full screen
+Exec=slynxview %f
+Icon=slynxview
+Categories=Graphics;Viewer;
+MimeType=image/png;image/jpeg;image/gif;image/webp;image/bmp;image/tiff;image/avif;image/heif;image/heic;image/svg+xml;image/x-portable-pixmap;image/x-portable-graymap;image/x-portable-bitmap;image/x-tga;image/x-icon;image/vnd.microsoft.icon;image/jxl;image/qoi;
+Terminal=false

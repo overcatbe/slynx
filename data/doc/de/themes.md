@@ -1,0 +1,59 @@
+# Themen
+
+Alles, was slynx zeichnet, kommt aus einem Thema: Farben, Schriften, Größen, Ecken, Abstände. Ändere es
+in [slynxsys → Aussehen](page:desktop/appearance), und jedes slynx-Programm folgt sofort. Programme, die nicht
+von slynx sind (GTK- und Qt-Programme, Browser), bekommen die Schriften und so viel vom Look, wie sie zulassen.
+
+## Themen wählen und machen
+
+Aussehen hat sechs Tabs: **Themen**, **Bearbeiten**, **Schriften**, **Bildschirm**, **Touch** und **Sprache**.
+
+- [Themen](page:desktop/appearance/Themes) listet deine Themen und die, die mit slynx kommen. **Benutzen** wechselt zu
+  einem, **Bearbeiten** öffnet es im Tab Bearbeiten, **Löschen** entfernt eins von deinen (zweimal klicken).
+- [Bearbeiten](page:desktop/appearance/Edit) zeigt oben, welches Thema du gerade bearbeitest. **Speichern** behält deine Änderungen.
+  Willst du stattdessen ein neues Thema, tipp unter **oder neu anlegen** einen Namen ein (oder lass 🎲 einen erfinden) und
+  dann Speichern. **↺** neben dem Namen holt das Thema so zurück, wie es zuletzt gespeichert war.
+- [Schriften](page:desktop/appearance/Fonts): die Schriften, und wie Text gezeichnet wird. Sie sind in jedem Thema gleich:
+  Übernehmen schreibt sie in alle deine gespeicherten Themen, also ändert ein Themenwechsel nie deine Schriften.
+- [Bildschirm](page:desktop/appearance/Screen): die Bildschirme und ihre Größen, slynxbar (eine Leiste unten, wenn du
+  eine willst), wie Spiele im Vollbild gezeigt werden, Schatten und Einblenden, die Arbeitsflächen.
+- [Touch](page:desktop/appearance/Touch): größere Zeilen und Knöpfe für Finger, das lange Drücken, der Griff in einer
+  unteren Ecke, und Fenster, die an einer Bildschirmhälfte einrasten.
+- [Sprache](page:desktop/appearance/Language): welche Sprache slynx spricht.
+
+## Eine Farbe, durchgerechnet
+
+Ein Thema beginnt mit **Ton** (Dunkel oder Hell) und **Deine Farbe**. Die **Harmonie** sucht dazu zwei weitere
+Farben auf dem Farbkreis: Mono, Analog, Komplementär, Teilen, Triadisch oder Tetradisch. Deine
+Farbe ist der Akzent (was gewählt ist, der Hauptknopf), Farbe 2 der Tastaturfokus.
+
+- Zieh einen Punkt über den Farbkreis, um Farbe 2 oder 3 selbst zu wählen.
+- **↺** neben „Deine Farbe“ rechnet alles neu aus ihr aus.
+- **Desktop**: eine Farbe (Einfarbig) oder ein Verlauf (↕ oder ↔) von einer Farbe zur anderen.
+- **Fenster → Tönung**: graue Fenster, oder ein Hauch von Farbe 1, 2 oder 3.
+
+## Die Farben
+
+Die Harmonie errechnet jede Farbe, darum sind sie eingeklappt. Öffne **Farben** (unter Fenster), um
+eine selbst zu setzen:
+
+| Farbe | Wo |
+|---|---|
+| Hintergrund | die Fenster |
+| Dunkler Hintergrund | Seitenleisten, der Editor |
+| Felder, Linien | Textfelder, Knöpfe, Ränder und die Linien zwischen Zeilen |
+| Text, Leiserer Text | Wörter, und leisere Wörter |
+| Gefahr | Warnungen, Dinge, die löschen |
+| Alles gut | gute Nachrichten, Zeichenketten im Code |
+
+Darunter: **Ecken**, **Ränder**, **Innenabstand** und **Abstand** in px, das **GTK-Thema**, das GTK-Programme
+bekommen, und die **Symbole**: die von slynx, die von slynx mit einem anderen Thema als Reserve, oder eigene.
+
+## Schriften
+
+**Normal** für alles und **Überschriften** für Überschriften. Kleiner Text nimmt die normale Schrift, etwas
+kleiner. Die Schrift des Terminals steht unter [slynxsys → Programme → slynxterm](page:desktop/terminal). Jede installierte
+Schrift geht; pt-Größen wachsen mit der Skalierung, px-Größen bleiben genau, so bleiben Bitmap-Schriften wie Terminus scharf.
+
+Rechts, wie Text gezeichnet wird: glatte Kanten (Antialiasing), Hinting und die Subpixel-Reihenfolge (Keine
+zeichnet graue Kanten, die anderen färben sie passend zur Pixelanordnung deines Bildschirms).

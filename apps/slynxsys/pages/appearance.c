@@ -1,0 +1,1131 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 overcatbe */
+/* Desktop → Appearance: how everything looks.
+ *
+ * Theme: worked out from your colour and its harmony; any colour can then be changed by hand.
+ *   Automatic: dark or light, one colour and a colour harmony (theme-tone, theme-base,
+ *   theme-harmony); libslynx works out every colour from them (sx_palette_make: tinted greys,
+ *   contrast checked, the harmony's hues for focus and the desktop), live.
+ *   Custom: every colour by its role, as you set it. Going from Automatic to Custom keeps the
+ *   worked-out colours, so you can fine-tune from there.
+ * Both: the desktop as one colour or a gradient and its direction, corners and borders, the scale.
+ * The preview shows the theme as it is now (and so does this whole window).
+ *
+ * Two tabs: Theme (all of the above, and Save as theme) and Saved themes: yours from
+ * ~/.config/slynx/themes and the ones that come with slynx, each shown small, to use or (yours)
+ * to delete. */
+#define _GNU_SOURCE                     /* nftw */
+#include "../sys.h"
+#include <ctype.h>
+#include <dirent.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
+#include <string.h>
+#include <strings.h>
+#include <ftw.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+
+enum { G_ONE = 1, G_VERT = 2, G_CUSTOM = 3, G_COLOURS = 4 };   /* the desktop: one colour, or from → to; custom icons */
+/* Themes: the saved ones, Use / Edit / Delete / New; Edit: the one being changed, saved there;
+ * Fonts and Screen: Apply at the bottom, as every page */
+enum { TAB_SAVED = 1, TAB_THEME = 2, TAB_FONTS = 3, TAB_SCREEN = 4, TAB_TOUCH = 5, TAB_LANGUAGE = 6 };
+static int TAB = TAB_SAVED;            /* stays when the page is built again (after Use, Delete) */
+static SxWidget *TABS;
+static SysForm *FORM;
+static unsigned FORM_TOKEN;     /* form_token: still this page? (sys_form_is) */
+static SxWidget *PREVIEW;
+static SxWidget *BG_RADIO[3];           /* the desktop: solid, gradient ↕, gradient ↔ */
+static SxWidget *ICON_RADIO[3];         /* slynx only / slynx with backup / custom */
+static SxWidget *COLOURS_FOLD;          /* ▸ Colours: the window colours, closed unless opened */
+static SxWidget *ICON_PICK, *ICON_PATH;  /* custom: which icon theme; an archive to add */
+static void show_icons(SysForm *f);
+static SxWidget *WHEEL;                /* the harmony's three colours, on the colour wheel */
+
+static int is_auto(void)
+{
+    const char *m = sx_theme_get("theme-mode");
+    return m && !strcmp(m, "auto");
+}
+
+/* the desktop's colours as its background is: one, top and bottom, or left and right */
+static void show_mode(SysForm *f)
+{
+    const char *m = sx_theme_get("desktop-mode"), *d = sx_theme_get("desktop-direction");
+    int grad = m && !strcmp(m, "gradient"), horz = d && !strcmp(d, "horizontal");
+    form_show_group(f, G_ONE, !grad);
+    form_show_group(f, G_VERT, grad);       /* from → to, either way round */
+    int on = !grad ? 0 : horz ? 2 : 1;
+    for (int i = 0; i < 3; i++)
+        if (BG_RADIO[i])
+            sx_check_set(BG_RADIO[i], i == on);
+    show_icons(f);
+    form_show_group(f, G_COLOURS, COLOURS_FOLD && sx_check_get(COLOURS_FOLD));
+}
+
+static void on_colours_fold(SxWidget *w, void *data)
+{
+    (void) data;
+    form_show_group(FORM, G_COLOURS, sx_check_get(w));
+    sx_window_relayout(w->win);
+}
+
+/* Solid, Gradient ↕, Gradient ↔: desktop-mode and desktop-direction in one choice */
+static void on_bg(SxWidget *w, void *data)
+{
+    if (!sx_check_get(w))
+        return;
+    int i = (int) (intptr_t) data;
+    SxApp *a = w->win->app;
+    sx_theme_set(a, "desktop-mode", i ? "gradient" : "color");
+    if (i)
+        sx_theme_set(a, "desktop-direction", i == 2 ? "horizontal" : "vertical");
+    show_mode(FORM);
+    form_changed(FORM);
+    if (PREVIEW)
+        sx_widget_redraw(PREVIEW);
+}
+
+static void work_out(SysForm *f, int set_theme);
+static SxWidget *HARMONY_OWN;           /* ↺ by your colour: everything worked out again from it */
+
+static void own_reset(SxWidget *w, void *data)
+{
+    (void) data;
+    sx_theme_set(w->win->app, "theme-color2", "");
+    sx_theme_set(w->win->app, "theme-color3", "");
+    work_out(FORM, 1);
+}
+
+/* a dot dragged round the wheel: yours is your colour, 2 and 3 become colours of their own */
+static void on_wheel(SxWidget *w, void *data)
+{
+    (void) data;
+    int which;
+    char hex[8];
+    if (!sx_wheel_moved(w, &which, hex))
+        return;
+    sx_theme_put(which == 0 ? "theme-base" : which == 1 ? "theme-color2" : "theme-color3", hex);
+    sx_theme_put("theme-mode", "auto");
+    work_out(FORM, 1);                      /* shows it all, once */
+    form_changed(FORM);
+}
+
+/* Automatic: every colour from the one colour, the tone and the harmony */
+static void work_out(SysForm *f, int set_theme)
+{
+    const char *tone = sx_theme_get("theme-tone"), *hv = sx_theme_get("theme-harmony");
+    int harmony = 2;
+    for (int i = 0; i < SX_N_HARMONIES; i++)
+        if (hv && !strcmp(hv, SX_HARMONIES[i]))
+            harmony = i;
+    const char *tv = sx_theme_get("theme-tint");
+    int tint = tv && tv[0] >= '1' && tv[0] <= '3' ? tv[0] - '1' : -1;
+    const char *dv = sx_theme_get("theme-depth");
+    SxPalette p;
+    const char *own[2] = { sx_theme_get("theme-color2"), sx_theme_get("theme-color3") };
+    if (!sx_palette_make(sx_theme_get("theme-base"), own, tone && !strcmp(tone, "light"), harmony, tint,
+                         dv ? atoi(dv) : 70, &p))
+        return;
+    if (WHEEL)
+        sx_wheel_set(WHEEL, (const char (*)[8]) p.colors);
+    if (!set_theme)
+        return;
+    SxApp *a = form_window(f)->app;
+    const struct { const char *var, *value; } SET[] = {
+        { "background", p.background }, { "surface", p.surface }, { "background-dark", p.sidebar },
+        { "border", p.surface }, { "foreground", p.foreground }, { "dim", p.dim }, { "disabled", p.dim },
+        { "accent", p.accent }, { "focus", p.focus }, { "danger", p.danger }, { "ok", p.ok },
+        { "desktop", p.desktop }, { "desktop-to", p.desktop_to },
+    };
+    for (size_t i = 0; i < sizeof SET / sizeof SET[0]; i++)
+        sx_theme_put(SET[i].var, SET[i].value);
+    sx_theme_apply_now(a);                  /* once, not for each of the 13 (the wheel drags smoothly) */
+    form_theme_refresh(f);          /* the Custom fields show it too, ready for fine-tuning */
+    if (PREVIEW)
+        sx_widget_redraw(PREVIEW);
+}
+
+/* No Automatic or Custom: your colour, the tone, the harmony and the tint work
+ * every colour out again; a colour changed by hand stays as it is, until one of them is touched
+ * again. theme-mode only tells the icons whether the harmony's colours still hold. Fields and
+ * lines are one colour, quieter text and switched off too: the theme keeps both names (GTK, Qt
+ * and slynx read them), set to the same. */
+static void on_set(SysForm *f, const char *var)
+{
+    SxApp *a = form_window(f)->app;
+    if (!strncmp(var, "theme-", 6) && strcmp(var, "theme-name") && strcmp(var, "theme-mode")) {
+        if (!strcmp(var, "theme-harmony"))     /* a harmony again: its own colours 2 and 3 */
+            for (int i = 0; i < 2; i++)
+                sx_theme_set(a, i ? "theme-color3" : "theme-color2", "");
+        sx_theme_set(a, "theme-mode", "auto");
+        work_out(f, 1);
+    } else if (!strcmp(var, "desktop-mode") || !strcmp(var, "desktop-direction")) {
+        show_mode(f);
+    } else if (strcmp(var, "theme-name")) {    /* a colour by hand */
+        if (!strcmp(var, "surface"))
+            sx_theme_set(a, "border", sx_theme_get("surface"));
+        else if (!strcmp(var, "dim"))
+            sx_theme_set(a, "disabled", sx_theme_get("dim"));
+        if (strcmp(var, "desktop-mode") && strcmp(var, "desktop-direction") &&
+            (strstr(var, "colo") || !strcmp(var, "background") || !strcmp(var, "surface") ||
+             !strcmp(var, "background-dark") || !strcmp(var, "foreground") || !strcmp(var, "dim") ||
+             !strcmp(var, "danger") || !strcmp(var, "ok") || !strncmp(var, "desktop", 7)))
+            sx_theme_set(a, "theme-mode", "custom");
+    }
+    if (PREVIEW)
+        sx_widget_redraw(PREVIEW);
+}
+
+/* a theme's name in words ("Midnight Lemon"): a mood from its tone, a colour from
+ * the hue of its base colour (a custom theme's accent). Our own word lists, nothing downloaded.
+ * roll 0: the same name for the same theme; else another pairing (the dice) */
+static const struct { double upto; const char *word[2]; } HUES[] = {
+    { 15, { "Cherry", "Ruby" } },    { 40, { "Coral", "Peach" } },     { 55, { "Amber", "Honey" } },
+    { 70, { "Lemon", "Citrus" } },   { 100, { "Lime", "Fern" } },      { 150, { "Mint", "Jade" } },
+    { 185, { "Teal", "Lagoon" } },   { 215, { "Sky", "Azure" } },      { 245, { "Cobalt", "Sapphire" } },
+    { 280, { "Violet", "Iris" } },   { 320, { "Plum", "Orchid" } },    { 345, { "Rose", "Blossom" } },
+    { 361, { "Cherry", "Ruby" } },
+};
+static SxWidget *NAME_FIELD;            /* the Name field (with the others further down) */
+static const char *const DARK_MOODS[] = { "Midnight", "Dusk", "Velvet", "Neon" };
+static const char *const LIGHT_MOODS[] = { "Dawn", "Frost" };
+
+static int name_words(char *out, size_t n, int roll)
+{
+    const char *hex = is_auto() ? sx_theme_get("theme-base") : sx_theme_get("accent");
+    const char *tone = sx_theme_get("theme-tone"), *harmony = sx_theme_get("theme-harmony");
+    double hue;
+    if (!hex || !sx_color_hue(hex, &hue))
+        return 0;
+    int light = tone && !strcmp(tone, "light");
+    const char *const *moods = light ? LIGHT_MOODS : DARK_MOODS;
+    int nm = light ? 2 : 4, k = 0;
+    while (HUES[k].upto < hue && HUES[k + 1].upto <= 361)
+        k++;
+    int mood = (int) (harmony ? strlen(harmony) : 0) % nm, syn = 0;
+    if (roll) {                         /* the dice: another mood, maybe the colour's other word */
+        mood = (mood + 1 + rand() % nm) % nm;
+        syn = rand() % 2;
+    }
+    snprintf(out, n, "%s %s", moods[mood], HUES[k].word[syn]);
+    return 1;
+}
+
+static void on_dice(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    static int seeded;
+    if (!seeded++)
+        srand((unsigned) time(NULL) ^ (unsigned) getpid());
+    char name[64];
+    if (NAME_FIELD && name_words(name, sizeof name, 1))
+        sx_entry_set(NAME_FIELD, name);
+}
+
+/* a name when you gave none: its name in words ("Midnight Lemon"), else the colour, the harmony
+ * and the tone ("d4ff02 triadic dark"), or for a custom theme its accent */
+static void made_up_name(char *out, size_t n)
+{
+    if (name_words(out, n, 0))
+        return;
+    const char *base = sx_theme_get("theme-base"), *acc = sx_theme_get("accent");
+    if (is_auto())
+        snprintf(out, n, "%s %s %s", base && base[0] == '#' ? base + 1 : "theme", sx_theme_get("theme-harmony"),
+                 sx_theme_get("theme-tone"));
+    else
+        snprintf(out, n, "custom %s", acc && acc[0] == '#' ? acc + 1 : "theme");
+}
+
+/* only what makes a good file name: letters, digits, space, - _ . (a / would be a folder) */
+static void file_name(char *s)
+{
+    for (char *p = s; *p; p++)
+        if (!isalnum((unsigned char) *p) && !strchr(" -_.", *p) && !((unsigned char) *p & 0x80))
+            *p = '-';
+    while (*s == '.')
+        *s++ = '-';                 /* no hidden files, no ".." */
+}
+
+/* the Name field: empty, for a new name; beside it the one in use. Saving under a name that is
+ * taken asks first (the button says "Replace …?"), a second click replaces it. */
+static SxWidget *NAME_FIELD, *NAME_NOW, *SAVE_BUTTON, *SAVE_THIS;
+static char ARMED[128];                 /* "Replace …?" was asked for this name */
+
+static void show_name(void)
+{
+    const char *now = sx_theme_get("theme-name");
+    char s[160];
+    snprintf(s, sizeof s, now && *now ? _("Editing \"%s\"") : _("A new theme (not saved yet)"), now);
+    if (NAME_NOW)
+        sx_label_set(NAME_NOW, s);
+    if (SAVE_BUTTON)
+        sx_button_set_text(SAVE_BUTTON, _("Save"));
+    if (SAVE_THIS)
+        sx_widget_disable(SAVE_THIS, !(now && *now));
+    ARMED[0] = 0;
+}
+
+static int theme_taken(const char *name)
+{
+    char dir[1024], path[1200];
+    sx_themes_dir(dir, sizeof dir);
+    snprintf(path, sizeof path, "%s/%s", dir, name);
+    return access(path, F_OK) == 0;
+}
+
+static void on_name(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    if (*ARMED) {                       /* a new name: the question is off */
+        ARMED[0] = 0;
+        sx_button_set_text(SAVE_BUTTON, _("Save"));
+    }
+}
+
+/* Save: the changes under the theme's own name */
+static void on_save_this(SxWidget *w, void *data)
+{
+    (void) data;
+    SxApp *a = w->win->app;
+    const char *now = sx_theme_get("theme-name");
+    if (!now || !*now)
+        return;
+    char name[128];
+    snprintf(name, sizeof name, "%s", now);
+    if (!sx_theme_save(a) || !sx_theme_save_as(name)) {
+        sys_status(_("Couldn't save the theme."));
+        return;
+    }
+    form_clean(FORM);
+    char msg[200];
+    snprintf(msg, sizeof msg, _("\"%s\" saved, and in use."), name);
+    sys_status(msg);
+}
+
+static void on_save(SxWidget *w, void *data)
+{
+    (void) data;
+    SxApp *a = w->win->app;
+    char name[128];
+    const char *given = NAME_FIELD ? sx_entry_get(NAME_FIELD) : "";
+    if (*given)
+        snprintf(name, sizeof name, "%s", given);
+    else
+        made_up_name(name, sizeof name);
+    file_name(name);
+    if (theme_taken(name) && strcmp(ARMED, name)) {
+        snprintf(ARMED, sizeof ARMED, "%s", name);
+        char t[200];
+        snprintf(t, sizeof t, _("Replace %.60s?"), name);
+        sx_button_set_text(SAVE_BUTTON, t);
+        sys_status(_("A theme of yours has that name: click again to replace it, or give another name."));
+        return;
+    }
+    sx_theme_set(a, "theme-name", name);        /* the theme knows its own name */
+    form_theme_refresh(FORM);
+    if (!sx_theme_save(a) || !sx_theme_save_as(name)) {
+        sys_status(_("Couldn't save the theme."));
+        return;
+    }
+    form_clean(FORM);
+    if (NAME_FIELD)
+        sx_entry_set(NAME_FIELD, "");
+    show_name();
+    char msg[200];
+    snprintf(msg, sizeof msg, _("Saved as \"%s\" (the Saved themes tab), and in use now."), name);
+    sys_status(msg);
+}
+
+/* ↺ by the name: the whole theme back as it was last saved (colours, windows, corners,
+ * icons, all of it), not as slynx ships it: that's Themes → slynx → Use */
+static void on_back_to_saved(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    form_theme_load(FORM);
+    show_mode(FORM);
+    work_out(FORM, 0);
+    show_name();
+    form_clean(FORM);
+    sys_status(_("Back to how it was last saved."));
+}
+
+/* the one Save: a name typed, or a theme with no name yet: a new one; else this one */
+static void on_save_any(SxWidget *w, void *data)
+{
+    const char *now = sx_theme_get("theme-name"), *given = NAME_FIELD ? sx_entry_get(NAME_FIELD) : "";
+    if (*given || !now || !*now)
+        on_save(w, data);
+    else
+        on_save_this(w, data);
+}
+
+/* the GTK themes on this machine: folders with a gtk-3.0 inside (system and your own) */
+#define MAX_GTK 64
+static char GTK_NAMES[MAX_GTK][256];
+static const char *GTK_VALUES[MAX_GTK + 1], *GTK_LABELS[MAX_GTK + 1];
+
+/* ---- Icons: slynx only (a letter where it has none), slynx with a backup (the GTK theme's
+ * icons, libslynx's sx_gtk_icon_theme, fill in what it lacks), or custom: any icon theme on this
+ * computer, and one of your own added from an archive (a path, or dropped on the window). The
+ * theme variables behind it: icons-ours-only, icon-theme, icon-backup. ---- */
+#define MAX_ICONS 64
+static char ICON_NAMES[MAX_ICONS][256];
+static const char *ICON_LIST[MAX_ICONS];
+static int N_ICONS;
+
+/* every icon theme here (a folder with an index.theme that has a Directories line: cursor themes
+ * have an index.theme too, but no icons); not slynx's own, that's the first choice */
+static void icon_themes(void)
+{
+    N_ICONS = 0;
+    const char *home = getenv("HOME");
+    char dirs[4][1024];
+    snprintf(dirs[0], sizeof dirs[0], "%s/.local/share/icons", home ? home : "");
+    snprintf(dirs[1], sizeof dirs[1], "%s/.icons", home ? home : "");
+    snprintf(dirs[2], sizeof dirs[2], "/usr/local/share/icons");
+    snprintf(dirs[3], sizeof dirs[3], "/usr/share/icons");
+    for (int k = 0; k < 4; k++) {
+        DIR *d = opendir(dirs[k]);
+        struct dirent *e;
+        while (d && (e = readdir(d)) && N_ICONS < MAX_ICONS) {
+            if (e->d_name[0] == '.' || !strcmp(e->d_name, "default") || !strcmp(e->d_name, "slynx") ||
+                !strcmp(e->d_name, "hicolor"))
+                continue;
+            char p[1400], line[512];
+            snprintf(p, sizeof p, "%s/%s/index.theme", dirs[k], e->d_name);
+            FILE *f = fopen(p, "r");
+            int icons = 0;
+            while (f && !icons && fgets(line, sizeof line, f))
+                icons = !strncmp(line, "Directories=", 12);
+            if (f)
+                fclose(f);
+            int seen = 0;
+            for (int i = 0; i < N_ICONS; i++)
+                seen |= !strcmp(ICON_NAMES[i], e->d_name);
+            if (!icons || seen)
+                continue;
+            snprintf(ICON_NAMES[N_ICONS], sizeof ICON_NAMES[0], "%s", e->d_name);
+            ICON_LIST[N_ICONS] = ICON_NAMES[N_ICONS];
+            N_ICONS++;
+        }
+        if (d)
+            closedir(d);
+    }
+}
+
+static int icon_mode(void)
+{
+    const char *t = sx_theme_get("icon-theme");
+    if (sx_theme_bool("icons-ours-only", 0))
+        return 0;
+    return t && *t && strcmp(t, "auto") && strcmp(t, "slynx") && strcmp(t, "gtk") ? 2 : 1;
+}
+
+static void show_icons(SysForm *f)
+{
+    if (!ICON_RADIO[0])
+        return;
+    int mode = icon_mode();
+    for (int i = 0; i < 3; i++)
+        sx_check_set(ICON_RADIO[i], i == mode);
+    const char *t = sx_theme_get("icon-theme");
+    for (int i = 0; i < N_ICONS; i++)
+        if (t && !strcmp(t, ICON_NAMES[i]))
+            sx_dropdown_set(ICON_PICK, i);
+    form_show_group(f, G_CUSTOM, mode == 2);
+}
+
+static void icons_to_theme(SxApp *a, int mode)
+{
+    sx_theme_put("icons-ours-only", mode == 0 ? "on" : "off");
+    sx_theme_put("icon-theme", mode == 2 && N_ICONS ? ICON_NAMES[sx_dropdown_get(ICON_PICK)] : "auto");
+    sx_theme_put("icon-backup", mode == 1 ? "gtk" : "");
+    sx_theme_apply_now(a);
+    form_show_group(FORM, G_CUSTOM, mode == 2);
+    form_changed(FORM);
+    if (PREVIEW)
+        sx_widget_redraw(PREVIEW);
+}
+
+static void on_icon_radio(SxWidget *w, void *data)
+{
+    if (sx_check_get(w))
+        icons_to_theme(w->win->app, (int) (intptr_t) data);
+}
+
+static void on_icon_pick(SxWidget *w, void *data)
+{
+    (void) data;
+    icons_to_theme(w->win->app, 2);
+}
+
+/* ---- your own icon theme from an archive: unpacked into ~/.local/share/icons ---- */
+static int rm_one(const char *p, const struct stat *st, int flag, struct FTW *ftw)
+{
+    (void) st; (void) flag; (void) ftw;
+    return remove(p);
+}
+
+/* argv run and waited for, output to the session log; 1 when it went fine */
+static int run_wait(char *const argv[])
+{
+    return sx_run(argv, NULL, NULL, 0, NULL) == 0;
+}
+
+/* the icon themes in dir and one level down: moved into icons/; the first one's name into name */
+static int take_themes(const char *dir, const char *icons, char *name, size_t n, int depth)
+{
+    int got = 0;
+    DIR *d = opendir(dir);
+    struct dirent *e;
+    while (d && (e = readdir(d))) {
+        /* a theme's name goes into slynx's and Qt's settings files: letters, digits, ._ +- only
+         * (security review: a folder name with a line break added lines of its own) */
+        if (e->d_name[0] == '.' ||
+            strspn(e->d_name, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._ +-") != strlen(e->d_name))
+            continue;
+        char p[2048], idx[2100], line[512];
+        snprintf(p, sizeof p, "%s/%s", dir, e->d_name);
+        snprintf(idx, sizeof idx, "%s/index.theme", p);
+        FILE *f = fopen(idx, "r");
+        int icons_here = 0;
+        while (f && !icons_here && fgets(line, sizeof line, f))
+            icons_here = !strncmp(line, "Directories=", 12);
+        if (f)
+            fclose(f);
+        if (icons_here) {
+            char to[2048];
+            snprintf(to, sizeof to, "%s/%s", icons, e->d_name);
+            if (access(to, F_OK) == 0 || rename(p, to) != 0)
+                continue;               /* one of that name is there: it stays as it is */
+            if (!got++)
+                snprintf(name, n, "%s", e->d_name);
+        } else if (depth < 1) {
+            struct stat st;
+            if (stat(p, &st) == 0 && S_ISDIR(st.st_mode))
+                got += take_themes(p, icons, got ? (char[256]) { 0 } : name, got ? 256 : n, depth + 1);
+        }
+    }
+    if (d)
+        closedir(d);
+    return got;
+}
+
+static void add_icon_theme(SxApp *a, const char *archive)
+{
+    if (!archive || !*archive)
+        return;
+    if (access(archive, R_OK) != 0) {
+        sys_status(_("That file isn't there."));
+        return;
+    }
+    const char *home = getenv("HOME");
+    char icons[1024], tmp[1100];
+    snprintf(icons, sizeof icons, "%s/.local/share/icons", home ? home : "");
+    sx_mkdirs(icons, 0755);
+    snprintf(tmp, sizeof tmp, "%s/.slynx-adding-XXXXXX", icons);
+    if (!mkdtemp(tmp)) {
+        sys_status(_("Couldn't make a folder in ~/.local/share/icons."));
+        return;
+    }
+    size_t l = strlen(archive);
+    int zip = l > 4 && !strcasecmp(archive + l - 4, ".zip");
+    /* GNU tar and unzip both refuse names that climb out (/, ..): what's packed stays in tmp */
+    char *tar[] = { "tar", "-xf", (char *) archive, "-C", tmp, "--no-same-owner", NULL },
+         *unz[] = { "unzip", "-q", "-o", (char *) archive, "-d", tmp, NULL };
+    int ok = run_wait(zip ? unz : tar);
+    char name[256] = "";
+    int got = ok ? take_themes(tmp, icons, name, sizeof name, 0) : 0;
+    nftw(tmp, rm_one, 16, FTW_DEPTH | FTW_PHYS);
+    if (!ok) {
+        sys_status(zip ? _("Couldn't unpack it (is unzip installed?).") : _("Couldn't unpack it."));
+        return;
+    }
+    if (!got) {
+        sys_status(_("No icon theme in it (or one of that name is there already)."));
+        return;
+    }
+    icon_themes();
+    int sel = 0;
+    for (int i = 0; i < N_ICONS; i++)
+        if (!strcmp(ICON_NAMES[i], name))
+            sel = i;
+    sx_dropdown_set_items(ICON_PICK, ICON_LIST, N_ICONS, sel);
+    sx_check_set(ICON_RADIO[2], 1);
+    icons_to_theme(a, 2);
+    if (ICON_PATH)
+        sx_entry_set(ICON_PATH, "");
+    char msg[400];
+    snprintf(msg, sizeof msg, _("\"%s\" added and in use: Save keeps it in the theme."), name);
+    sys_status(msg);
+}
+
+static void on_icon_add(SxWidget *w, void *data)
+{
+    (void) data;
+    add_icon_theme(w->win->app, sx_entry_get(ICON_PATH));
+}
+
+/* an archive dropped on the window, while Edit is shown */
+static void on_drop(SxWindow *w, char **paths, int n, void *data)
+{
+    (void) data;
+    if (n < 1 || !sys_form_is(FORM, FORM_TOKEN) || TAB != TAB_THEME || !ICON_PICK)
+        return;
+    add_icon_theme(w->app, paths[0]);
+}
+
+static int gtk_themes(void)
+{
+    int n = 0;
+    GTK_VALUES[n] = "", GTK_LABELS[n] = N_("Adwaita (light or dark, as the theme is)");
+    n++;
+    const char *home = getenv("HOME");
+    char dirs[3][1024];
+    snprintf(dirs[0], sizeof dirs[0], "/usr/share/themes");
+    snprintf(dirs[1], sizeof dirs[1], "%s/.themes", home ? home : "");
+    snprintf(dirs[2], sizeof dirs[2], "%s/.local/share/themes", home ? home : "");
+    for (int k = 0; k < 3; k++) {
+        DIR *d = opendir(dirs[k]);
+        struct dirent *e;
+        while (d && (e = readdir(d)) && n < MAX_GTK) {
+            if (e->d_name[0] == '.')
+                continue;
+            char p[1400];
+            snprintf(p, sizeof p, "%s/%s/gtk-3.0", dirs[k], e->d_name);
+            DIR *g = opendir(p);
+            if (!g)
+                continue;
+            closedir(g);
+            int seen = 0;
+            for (int i = 1; i < n; i++)
+                seen |= !strcmp(GTK_NAMES[i], e->d_name);
+            if (seen)
+                continue;
+            snprintf(GTK_NAMES[n], sizeof GTK_NAMES[0], "%s", e->d_name);
+            GTK_VALUES[n] = GTK_LABELS[n] = GTK_NAMES[n];
+            n++;
+        }
+        if (d)
+            closedir(d);
+    }
+    return n;
+}
+
+/* ---- Saved themes: yours, then the ones that come with slynx ---- */
+#define MAX_SAVED 64
+static struct {
+    char name[MAX_SAVED][256];
+    char path[MAX_SAVED][1400];
+    int system[MAX_SAVED];
+    int n, armed;                   /* armed: Delete clicked once, waiting for the second (-1 none) */
+    SxWidget *del[MAX_SAVED];
+} SAVED;
+
+static int by_name(const void *a, const void *b)
+{
+    return strcasecmp(a, b);
+}
+
+static void read_dir(const char *dir, int system)
+{
+    char names[MAX_SAVED][256];
+    int n = 0;
+    DIR *d = opendir(dir);
+    struct dirent *e;
+    while (d && (e = readdir(d)) && n < MAX_SAVED)
+        if (e->d_name[0] != '.' && !strstr(e->d_name, ".new"))
+            snprintf(names[n++], sizeof names[0], "%s", e->d_name);
+    if (d)
+        closedir(d);
+    qsort(names, (size_t) n, sizeof names[0], by_name);
+    for (int i = 0; i < n && SAVED.n < MAX_SAVED; i++) {
+        int seen = 0;               /* one of yours with the same name wins */
+        for (int k = 0; k < SAVED.n; k++)
+            seen |= !strcmp(SAVED.name[k], names[i]);
+        if (seen)
+            continue;
+        snprintf(SAVED.name[SAVED.n], sizeof SAVED.name[0], "%s", names[i]);
+        snprintf(SAVED.path[SAVED.n], sizeof SAVED.path[0], "%s/%s", dir, names[i]);
+        SAVED.system[SAVED.n++] = system;
+    }
+}
+
+static void on_use(SxWidget *w, void *data)
+{
+    int i = (int) (long) data;
+    char msg[400];
+    if (sx_theme_use_file(w->win->app, SAVED.path[i]))
+        snprintf(msg, sizeof msg, _("\"%s\" is the theme now."), SAVED.name[i]);
+    else
+        snprintf(msg, sizeof msg, _("Couldn't use \"%s\"."), SAVED.name[i]);
+    sys_status(msg);
+    sys_go("desktop/appearance");   /* again: the Theme tab shows it, "in use" moves */
+}
+
+static void on_delete(SxWidget *w, void *data)
+{
+    int i = (int) (long) data;
+    char msg[400];
+    if (SAVED.armed != i) {         /* the first click: ask */
+        if (SAVED.armed >= 0)
+            sx_button_set_text(SAVED.del[SAVED.armed], _("Delete"));
+        SAVED.armed = i;
+        sx_button_set_text(w, _("Really delete?"));
+        snprintf(msg, sizeof msg, _("Click again to delete \"%s\"."), SAVED.name[i]);
+        sys_status(msg);
+        return;
+    }
+    if (unlink(SAVED.path[i]) == 0)
+        snprintf(msg, sizeof msg, _("\"%s\" is deleted."), SAVED.name[i]);
+    else
+        snprintf(msg, sizeof msg, _("Couldn't delete \"%s\"."), SAVED.name[i]);
+    sys_status(msg);
+    sys_go("desktop/appearance");
+}
+
+int screen_changed(void);              /* screen.c: the screens were changed, not applied yet */
+
+static void on_tab(SxWidget *w, void *data)
+{
+    (void) data;
+    int from = TAB;
+    TAB = sx_tabs_get(w) + 1;
+    if (from == TAB_THEME && TAB != TAB_THEME && form_dirty(FORM)) {
+        /* left without saving: the theme as it was */
+        form_theme_load(FORM);
+        show_mode(FORM);
+        work_out(FORM, 0);
+        form_clean(FORM);
+        sys_status(_("Not saved: the theme is as it was."));
+    }
+    form_show_tab(FORM, TAB);
+    form_show_apply(FORM, TAB == TAB_FONTS || TAB == TAB_TOUCH || TAB == TAB_LANGUAGE || (TAB == TAB_SCREEN && screen_changed()));   /* Screen: only for the screens */
+}
+
+/* Edit: that theme in use, and the Edit tab */
+static void on_edit(SxWidget *w, void *data)
+{
+    TAB = TAB_THEME;
+    on_use(w, data);
+}
+
+static void build_saved(SysForm *f)
+{
+    SxWindow *win = form_window(f);
+    memset(&SAVED, 0, sizeof SAVED);
+    SAVED.armed = -1;
+    /* no New theme button: Edit any of them and "or save as new" makes the new one */
+    char dir[1024];
+    sx_themes_dir(dir, sizeof dir);
+    read_dir(dir, 0);
+    sx_themes_system_dir(dir, sizeof dir);
+    read_dir(dir, 1);
+    if (!SAVED.n)
+        form_text(f, N_("No saved themes yet: on the Edit tab, give it a name and click Save."));
+    const char *current = sx_theme_get("theme-name");
+    /* two columns, left and right in turn: its name and buttons on top, the preview under */
+    for (int i = 0; i < SAVED.n; i++) {
+        form_column(f, i % 2);
+        if (i >= 2)
+            form_gap(f);
+        int in_use = current && !strcmp(current, SAVED.name[i]);
+        SxWidget *use = sx_button_new(win, in_use ? _("In use") : _("Use"), in_use ? SX_BUTTON_NORMAL : SX_BUTTON_ACCENT);
+        sx_widget_disable(use, in_use);
+        sx_widget_on_change(use, on_use, (void *) (long) i);
+        SxWidget *edit = sx_button_new(win, _("Edit"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(edit, on_edit, (void *) (long) i);
+        SxWidget *line[3] = { use, edit, NULL };
+        if (SAVED.system[i]) {
+            line[2] = sx_label_new(win, _("comes with slynx"), SX_LABEL_DIM);
+        } else {
+            line[2] = SAVED.del[i] = sx_button_new(win, _("Delete"), SX_BUTTON_DANGER);
+            sx_widget_on_change(SAVED.del[i], on_delete, (void *) (long) i);
+        }
+        form_item(f, sx_label_new(win, SAVED.name[i], SX_LABEL_BOLD), line, 3);
+        SxWidget *pv = sx_preview_new(win);
+        sx_preview_set_file(pv, SAVED.path[i]);
+        form_tall(f, pv, 200);
+    }
+    form_column(f, 0);
+}
+
+/* ---- Screen: filled in screen.c ---- */
+void screen_build(SysForm *f);
+int screen_changed(void);
+int screen_apply(SxApp *app, char *msg, int len);
+
+/* Apply: the theme (fonts and all), and a changed screen */
+static int apply(SysForm *f, char *msg, int len)
+{
+    int ok = form_theme_apply(f, msg, len);
+    if (ok && TAB == TAB_FONTS) {           /* the fonts are the same in every theme */
+        int failed = sx_themes_fonts_everywhere();
+        if (failed)
+            snprintf(msg, (size_t) len, ngettext("Saved, but %d of your themes couldn't be changed.",
+                                                 "Saved, but %d of your themes couldn't be changed.",
+                                                 (unsigned long) failed), failed);
+        else
+            snprintf(msg, (size_t) len, "%s", _("Saved, in all your themes too: every slynx program changes now."));
+    }
+    if (ok && screen_changed())
+        ok = screen_apply(form_window(f)->app, msg, len);
+    return ok;
+}
+/* ---- the bar at the bottom: its settings are its own now, Programs → slynxbar ---- */
+static void on_bar_page(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    sys_go("desktop/programs/slynxbar");
+}
+
+/* ---- fullscreen: the window manager's own settings (~/.config/slynx/wm), not the theme's;
+ * saved at once like the bar's (this tab has no Apply), the WM takes them over at once ---- */
+static SxWidget *FS_DIRECT, *FS_MINIMISE;
+
+static void on_fullscreen(SxWidget *w, void *data)
+{
+    (void) data;
+    sx_setting_put("wm", "fullscreen-direct", sx_check_get(FS_DIRECT) ? "on" : "off");
+    sx_setting_put("wm", "fullscreen-minimise", sx_check_get(FS_MINIMISE) ? "on" : "off");
+    sys_status(sx_settings_save(w->win->app, "wm") ? _("Saved: the window manager changes now.")
+                                                    : _("Couldn't write ~/.config/slynx/wm."));
+}
+
+/* ---- the compositor's effects: shadows, fades, off unless switched on; the WM's
+ * own setting, saved at once ---- */
+static SxWidget *FX_SHADOWS, *FX_FADES;
+
+static void on_effects(SxWidget *w, void *data)
+{
+    (void) data;
+    sx_setting_put("wm", "shadows", sx_check_get(FX_SHADOWS) ? "on" : "off");
+    sx_setting_put("wm", "fades", sx_check_get(FX_FADES) ? "on" : "off");
+    sys_status(sx_settings_save(w->win->app, "wm") ? _("Saved: the window manager changes now.")
+                                                    : _("Couldn't write ~/.config/slynx/wm."));
+}
+
+/* ---- workspaces: how many (1 … 4), the WM's own setting, saved at once ---- */
+static SxWidget *DESK_RADIO[4];
+
+static void on_desks(SxWidget *w, void *data)
+{
+    if (!sx_check_get(w))
+        return;
+    char n[4];
+    snprintf(n, sizeof n, "%d", (int) (intptr_t) data + 1);
+    sx_setting_put("wm", "workspaces", n);
+    sys_status(sx_settings_save(w->win->app, "wm") ? _("Saved: the window manager changes now.")
+                                                    : _("Couldn't write ~/.config/slynx/wm."));
+}
+
+static void build_screen(SysForm *f)
+{
+    screen_build(f);
+    SxWindow *win = form_window(f);
+    /* the right column: the tray and fullscreen, switches, few words */
+    form_column(f, 1);
+    form_heading(f, N_("Bar"));
+    SxWidget *bar = sx_button_new(win, _("slynxbar settings …"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(bar, on_bar_page, NULL);
+    form_line_left(f, &bar, 1);
+    form_heading(f, N_("Fullscreen"));
+    FS_DIRECT = sx_toggle_new(win, _("Games draw straight to the screen"),
+                              sx_setting_bool("wm", "fullscreen-direct", sx_theme_bool("fullscreen-direct", 1)));
+    sx_widget_on_change(FS_DIRECT, on_fullscreen, NULL);
+    form_line_left(f, &FS_DIRECT, 1);
+    form_text(f, N_("The compositor stands aside while a game (or a video) is fullscreen: no extra frame of "
+                 "delay, its own frame rate, FreeSync where the screen has it. Every other window stays "
+                 "composited."));
+    FS_MINIMISE = sx_toggle_new(win, _("Switching away minimises it"),
+                                sx_setting_bool("wm", "fullscreen-minimise", sx_theme_bool("fullscreen-minimise", 1)));
+    sx_widget_on_change(FS_MINIMISE, on_fullscreen, NULL);
+    form_line_left(f, &FS_MINIMISE, 1);
+
+    form_heading(f, N_("Effects"));
+    FX_SHADOWS = sx_toggle_new(win, _("Soft shadows under windows"), sx_setting_bool("wm", "shadows", 0));
+    sx_widget_on_change(FX_SHADOWS, on_effects, NULL);
+    form_line_left(f, &FX_SHADOWS, 1);
+    FX_FADES = sx_toggle_new(win, _("Windows fade in and out"), sx_setting_bool("wm", "fades", 0));
+    sx_widget_on_change(FX_FADES, on_effects, NULL);
+    form_line_left(f, &FX_FADES, 1);
+    form_heading(f, N_("Workspaces"));
+    {
+        static const char *const N[4] = { "1", "2", "3", "4" };
+        int now = sx_setting_int("wm", "workspaces", 1, 1, 4);
+        for (int i = 0; i < 4; i++) {
+            DESK_RADIO[i] = sx_radio_new(win, N[i], 97, i + 1 == now);
+            sx_widget_on_change(DESK_RADIO[i], on_desks, (void *) (intptr_t) i);
+        }
+        form_line_left(f, DESK_RADIO, 4);
+        form_text(f, N_("Ctrl+Alt+← → or 1 … 4 switches; with Shift the window goes along."));
+    }
+    form_column(f, 0);
+}
+
+static void build(SysForm *f)
+{
+    FORM = f;
+    FORM_TOKEN = form_token(f);
+    HARMONY_OWN = WHEEL = ICON_RADIO[0] = COLOURS_FOLD = NULL;   /* the last page's are gone */
+    BG_RADIO[0] = BG_RADIO[1] = BG_RADIO[2] = NULL;
+    SxWindow *win = form_window(f);
+    form_theme_on_set(f, on_set);
+    static const char *const TAB_NAMES[] = { N_("Themes"), N_("Edit"), N_("Fonts"), N_("Screen"), N_("Touch"), N_("Language") };
+    TAB = sys_page_tab_index(TAB_NAMES, 6, TAB - 1) + 1;     /* a link to one of them (the docs) */
+    TABS = sx_tabs_new(win, TAB_NAMES, 6, TAB - 1);
+    sx_widget_on_change(TABS, on_tab, NULL);
+    form_header(f, TABS);           /* the tabs stay put; what's under them scrolls */
+    form_tab(f, TAB_THEME);
+
+    /* across the top: which theme, a new name if wanted, one Save */
+    form_column(f, FORM_TOP);
+    NAME_NOW = sx_label_new(win, "", SX_LABEL_BOLD);
+    NAME_FIELD = sx_entry_new(win, "", _("a name"));
+    sx_entry_chars(NAME_FIELD, 30);
+    sx_entry_live(NAME_FIELD, 1);
+    sx_widget_on_change(NAME_FIELD, on_name, NULL);
+    SAVE_BUTTON = sx_button_new(win, _("Save"), SX_BUTTON_ACCENT);
+    sx_widget_on_change(SAVE_BUTTON, on_save_any, NULL);
+    SxWidget *back = sx_button_new(win, _("↺"), SX_BUTTON_NORMAL);   /* as the one at your colour */
+    sx_widget_on_change(back, on_back_to_saved, NULL);
+    SxWidget *dice = sx_button_new(win, _("🎲"), SX_BUTTON_NORMAL);   /* a name in words, another each time */
+    sx_widget_on_change(dice, on_dice, NULL);
+    SxWidget *nl[] = { NAME_NOW, back, sx_label_new(win, _("or create new"), SX_LABEL_DIM), NAME_FIELD, dice,
+                       SAVE_BUTTON };
+    form_line_left(f, nl, 6);
+
+    /* the left column: where the colours come from, and the desktop */
+    form_column(f, 0);
+    static const char *const TONES[] = { "dark", "light" }, *const TONE_NAMES[] = { N_("Dark"), N_("Light") };
+    form_theme_choice(f, N_("Tone"), "theme-tone", TONES, TONE_NAMES, 2);
+    {                                   /* your colour, and ↺: everything from it again */
+        SxWidget *two[2] = { NULL, NULL };
+        form_theme_color_parts(f, "theme-base", two);
+        HARMONY_OWN = sx_button_new(win, _("↺"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(HARMONY_OWN, own_reset, NULL);
+        SxWidget *line[3] = { two[0], two[1], HARMONY_OWN };
+        form_line(f, N_("Your colour"), line, 3);
+    }
+
+    form_heading(f, N_("Harmony"));
+    {                                   /* the wheel, the harmonies beside it */
+        static const char *const HARMONY_NAMES[SX_N_HARMONIES] = {
+            N_("Mono"), N_("Analogous"), N_("Complementary"), N_("Split"), N_("Triadic"), N_("Tetradic"),
+        };
+        SxWidget *radios[SX_N_HARMONIES];
+        int n = form_theme_choice_parts(f, "theme-harmony", SX_HARMONIES, HARMONY_NAMES, SX_N_HARMONIES, radios);
+        WHEEL = sx_wheel_new(win);
+        sx_widget_on_change(WHEEL, on_wheel, NULL);
+        form_beside(f, WHEEL, radios, n);
+    }
+
+    form_heading(f, N_("Desktop"));
+    {                                   /* one choice for mode and direction */
+        static const char *const BG_NAMES[] = { N_("Solid"), N_("Gradient ↕"), N_("Gradient ↔") };
+        for (int i = 0; i < 3; i++) {
+            BG_RADIO[i] = sx_radio_new(win, BG_NAMES[i], 99, i == 0);
+            sx_widget_on_change(BG_RADIO[i], on_bg, (void *) (intptr_t) i);
+        }
+        form_line_left(f, BG_RADIO, 3);
+    }
+    {                                   /* its colour, or from → to; no names needed */
+        SxWidget *one[2] = { NULL, NULL }, *from[2] = { NULL, NULL }, *to[2] = { NULL, NULL };
+        form_group(f, G_ONE);
+        form_theme_color_parts(f, "desktop", one);
+        form_line_left(f, one, 2);
+        form_group(f, G_VERT);
+        form_theme_color_parts(f, "desktop", from);
+        form_theme_color_parts(f, "desktop-to", to);
+        SxWidget *line[5] = { from[0], from[1], sx_label_new(win, _("→"), SX_LABEL_DIM), to[0], to[1] };
+        form_line_left(f, line, 5);
+        form_group(f, 0);
+    }
+
+    /* the right column: the theme as it looks, then the windows: tint, colours, shape; icons */
+    form_column(f, 1);
+    PREVIEW = sx_preview_new(win);
+    form_tall(f, PREVIEW, 240);
+
+    form_heading(f, N_("Windows"));
+    static const char *const TINTS[] = { "none", "1", "2", "3" },
+                             *const TINT_NAMES[] = { N_("None (grey)"), N_("Colour 1"), N_("Colour 2"), N_("Colour 3") };
+    form_theme_choice(f, N_("Tint"), "theme-tint", TINTS, TINT_NAMES, 4);
+    /* the window colours: worked out by the harmony, so closed (tint and colours 1 2 3 are
+     * enough for most); a click opens them */
+    COLOURS_FOLD = sx_fold_header_new(win, _("Colours"), 0);
+    sx_widget_on_change(COLOURS_FOLD, on_colours_fold, NULL);
+    form_line_left(f, &COLOURS_FOLD, 1);
+    form_group(f, G_COLOURS);
+    {                                   /* two by two; accent and focus are your colour and colour 2 */
+        static const char *const NAMES[] = { N_("Background"), N_("Dark background"), N_("Fields, lines"), N_("Text"),
+                                             N_("Quieter text"), N_("Danger"), N_("Fine") },
+                                 *const VARS[] = { "background", "background-dark", "surface", "foreground",
+                                                   "dim", "danger", "ok" };
+        SxWidget *grid[21];
+        int n = 0;
+        for (int i = 0; i < 7; i++) {
+            SxWidget *two[2] = { NULL, NULL };
+            grid[n++] = sx_label_new(win, NAMES[i], SX_LABEL_NORMAL);
+            form_theme_color_parts(f, VARS[i], two);
+            grid[n++] = two[0];
+            grid[n++] = two[1];
+        }
+        form_line_left(f, grid, n);
+        form_per_line(f, 6);
+    }
+    form_group(f, 0);
+    {                                   /* two by two: Corners  Borders / Padding  Spacing */
+        static const char *const NAMES[] = { N_("Corners"), N_("Borders"), N_("Padding"), N_("Spacing") },
+                                 *const VARS[] = { "radius", "border-width", "padding", "spacing" };
+        static const int MAX[] = { 24, 4, 32, 24 };   /* corners: up to 24, where they really show */
+        SxWidget *grid[12];
+        for (int i = 0; i < 4; i++) {
+            grid[3 * i] = sx_label_new(win, NAMES[i], SX_LABEL_NORMAL);
+            grid[3 * i + 1] = form_theme_number_field(f, VARS[i], 0, MAX[i]);
+            grid[3 * i + 2] = sx_label_new(win, _("px"), SX_LABEL_DIM);
+        }
+        form_line_left(f, grid, 12);
+        form_per_line(f, 6);
+    }
+
+    form_theme_dropdown(f, N_("GTK theme"), "gtk-theme", GTK_VALUES, GTK_LABELS, gtk_themes());
+
+    /* Icons: a block of its own, on the left under the desktop */
+    form_column(f, 0);
+    form_heading(f, N_("Icons"));
+    form_theme_toggle(f, N_("Icons in title bars"), "window-icons");
+    {                                   /* slynx only / with a backup / custom */
+        static const char *const NAMES[] = { N_("slynx only"), N_("slynx with backup"), N_("Custom") };
+        for (int i = 0; i < 3; i++) {
+            ICON_RADIO[i] = sx_radio_new(win, NAMES[i], 98, i == 0);
+            sx_widget_on_change(ICON_RADIO[i], on_icon_radio, (void *) (intptr_t) i);
+        }
+        form_line_left(f, ICON_RADIO, 3);
+        icon_themes();
+        ICON_PICK = sx_dropdown_new(win, ICON_LIST, N_ICONS, 0);
+        sx_widget_on_change(ICON_PICK, on_icon_pick, NULL);
+        ICON_PATH = sx_entry_new(win, "", _("your own: an archive's path, or drop it here"));
+        sx_entry_chars(ICON_PATH, 34);
+        SxWidget *add = sx_button_new(win, _("Add"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(add, on_icon_add, NULL);
+        form_group(f, G_CUSTOM);
+        form_line_left(f, &ICON_PICK, 1);
+        SxWidget *al[2] = { ICON_PATH, add };
+        form_line_left(f, al, 2);
+        form_group(f, 0);
+        sx_window_take_drops(win, on_drop, NULL);
+    }
+    form_column(f, 0);
+
+    form_tab(f, TAB_SAVED);
+    build_saved(f);
+
+    /* fonts: the four of the theme and how text is drawn */
+    form_tab(f, TAB_FONTS);
+    form_heading(f, N_("Fonts"));
+    form_theme_font(f, N_("Normal"), "font");
+    form_theme_font(f, N_("Headings"), "font-heading");
+    form_text(f, N_("Small text (labels, hints) takes the normal font, a bit smaller. The terminal's font "
+                 "is on Desktop → Terminal."));
+    form_column(f, 1);                  /* how it's drawn on the right */
+    form_heading(f, N_("How text is drawn"));
+    form_theme_check(f, NULL, N_("Smooth edges (antialiasing)"), "font-antialias");
+    static const char *const HINT[] = { "none", "slight", "medium", "full" },
+                             *const HINT_NAMES[] = { N_("None"), N_("Slight"), N_("Medium"), N_("Full") };
+    form_theme_choice(f, N_("Hinting"), "font-hinting", HINT, HINT_NAMES, 4);
+    static const char *const SUB[] = { "none", "rgb", "bgr", "vrgb", "vbgr" },
+                             *const SUB_NAMES[] = { N_("None"), N_("RGB"), N_("BGR"), N_("Vertical RGB"), N_("Vertical BGR") };
+    form_theme_choice(f, N_("Subpixel order"), "font-subpixel", SUB, SUB_NAMES, 5);
+    form_text(f, N_("pt sizes grow with the scale; px sizes stay exact, so bitmap fonts like Terminus stay "
+                 "crisp. Subpixel order: None draws grey edges, the others colour them for your screen's "
+                 "pixel layout. Every program follows (when it starts; GTK ones live): slynx hands it on "
+                 "through fontconfig, Xft, GTK's and Qt's settings."));
+
+    /* the screen */
+    form_column(f, 0);
+    form_tab(f, TAB_SCREEN);
+    build_screen(f);
+
+    /* touch screens: all of it in one place */
+    form_column(f, 0);
+    form_tab(f, TAB_TOUCH);
+    form_heading(f, N_("Touch screen"));
+    form_setting_check(f, N_("Touch mode: bigger rows and buttons, for fingers"), "touch", "mode", 0);
+    form_setting_number(f, N_("Long-press"), "touch", "longpress", 200, 2000, N_("ms"), 500);
+    {
+        static const char *const CORNERS[] = { "bottom-right", "bottom-left" };
+        static const char *const CORNER_NAMES[] = { N_("Bottom right"), N_("Bottom left") };
+        form_setting_choice(f, N_("Handle"), "touch", "handle", CORNERS, CORNER_NAMES, 2, "bottom-right");
+    }
+    form_setting_check(f, N_("Two-finger tap: a middle-click (open in a new window …)"), "touch", "twofinger", 1);
+    form_heading(f, N_("Windows"));
+    form_setting_check(f, N_("Snap: a window let go at the left or right edge takes that half, at the top all"),
+                       "touch", "snap", 0);
+    form_text(f, N_("Also with the mouse. Off unless you switch it on."));
+    form_text(f, N_("A finger always works in slynx: a tap is a click, a swipe scrolls (and glides on), holding a "
+                 "finger still gives what a right-click gives, its menu, when you lift it; hold and move to "
+                 "drag. Long-press: how long a finger has to stay still for that. Touch mode makes every "
+                 "slynx program roomier, so fingers hit what they aim at; the mouse works as before. "
+                 "In touch mode a round handle sits in a bottom corner, over every window: tap it for "
+                 "slynxcontrol (what the Super key opens), hold it for slynxbar."));
+
+    /* the language every slynx program speaks (lib/app.c: sx_language_init; po/) */
+    form_column(f, 0);
+    form_tab(f, TAB_LANGUAGE);
+    form_heading(f, N_("Language"));
+    {
+        /* each in its own language, so it can be found by someone who can't read the others; what is
+         * installed (de, el, and the fun ones with -Dfun_languages=true: sx_languages) */
+        static const struct { const char *code, *name; } KNOWN[] = {
+            { "de", "Deutsch" }, { "el", "Ελληνικά" }, { "pirate", "Pirate" },
+            { "pirate-salty", "Pirate (salty)" }, { "wizard", "Wizard" },
+            { "wienerisch", "Wienerisch" }, { "lolcat", "LOLCAT" }, { "enterprise", "USS Enterprise" },
+        };
+        static char found[16][32];
+        static const char *langs[20], *names[20];
+        int n = 0;
+        langs[n] = "en", names[n++] = "English";     /* slynx is the system: no "as the system" */
+        int nf = sx_languages(found, 16);
+        for (int i = 0; i < nf && n < 20; i++) {
+            langs[n] = found[i];
+            names[n] = found[i];        /* one nobody named here: its code */
+            for (size_t k = 0; k < sizeof KNOWN / sizeof KNOWN[0]; k++)
+                if (!strcmp(found[i], KNOWN[k].code))
+                    names[n] = KNOWN[k].name;
+            n++;
+        }
+        form_setting_choice(f, N_("slynx speaks"), "language", "lang", langs, names, n, "en");
+    }
+    form_text(f, N_("Every slynx program, from when it starts next; the programs you start from slynx follow it "
+                 "too. Where a text has no translation yet, it stays in English. The fun ones (Pirate, Wizard, "
+                 "Wienerisch, LOLCAT, USS Enterprise) are here when slynx was built with -Dfun_languages=true."));
+    form_tab(f, 0);
+}
+
+static void load(SysForm *f)
+{
+    form_theme_load(f);
+    show_mode(f);
+    work_out(f, 0);                 /* the three colours shown; the theme stays as saved */
+    show_name();
+    form_show_tab(f, TAB);
+    form_show_apply(f, TAB == TAB_FONTS || TAB == TAB_TOUCH || TAB == TAB_LANGUAGE || (TAB == TAB_SCREEN && screen_changed()));
+}
+
+const SysPage page_appearance = {
+    .area = N_("Appearance"), .name = N_("Appearance"), .id = "desktop/appearance",
+    .words = "theme themes saved automatic custom harmony palette dark light colour color accent highlight "
+             "corners radius scale desktop background gradient border padding complementary triadic analogous "
+             "font fonts size bitmap terminus hinting antialiasing smoothing subpixel monospace "
+             "screen monitor display resolution refresh rate xrandr dpi",
+    .about = "How everything looks: a theme worked out from one colour, or every colour your own; "
+                "your saved themes; the fonts; the screen.",
+
+    .build = build, .load = load, .apply = apply,
+    .own_tabs = 1,
+};

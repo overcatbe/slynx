@@ -1,0 +1,7 @@
+! X resources the slynx session loads (xrdb -merge): the look of old X programs.
+! xterm: Terminus at 20 px, white on black
+XTerm*font:        -xos4-terminus-medium-r-normal--20-*-*-*-*-*-iso10646-1
+XTerm*boldFont:    -xos4-terminus-bold-r-normal--20-*-*-*-*-*-iso10646-1
+XTerm*background:  black
+XTerm*foreground:  white
+XTerm*metaSendsEscape: true

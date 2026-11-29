@@ -1,0 +1,164 @@
+# The slynx theme
+
+One file decides how everything looks: `~/.config/slynx/theme`
+(or `$XDG_CONFIG_HOME/slynx/theme`).
+
+It is plain text, one variable per line, like CSS custom properties:
+
+```ini
+# a comment
+yellow      = #d4ff02          # your own name ...
+accent      = $yellow          # ... used here: $name is the value of another variable
+focus       = $accent          # chains work too
+radius      = 3
+font        = sans-serif:size=11
+```
+
+- The built-in defaults come first, your file second: **whatever your file sets wins**,
+  everything else keeps its default. A theme file only needs the lines it changes.
+- `$name` refers to another variable. Order doesn't matter: a variable may be used before the
+  line that sets it. Loops (`a = $b`, `b = $a`) are caught and reported.
+- You may invent your own names (`yellow`, `ink` …) to use in `$references`.
+- `#` at the start of a line, or after a space, starts a comment. A value's own first `#` is a
+  colour (`accent = #d4ff02`).
+- Unknown names are kept and ignored, so a newer theme file still works in an older slynx.
+
+Ready-made themes are in `data/themes/`. To use one:
+
+```sh
+mkdir -p ~/.config/slynx
+cp data/themes/yellow ~/.config/slynx/theme
+```
+
+## The variables
+
+### Colours, by role
+
+Widgets never use a colour directly; they ask for a role. Change the role, and every widget
+that plays it changes with it.
+
+| Variable | Default | What it is for |
+| --- | --- | --- |
+| `background` | `#1d1f24` | the window |
+| `surface` | `#26282e` | things on it: fields, buttons, cards |
+| `sidebar` | `#16181c` | the sidebar |
+| `desktop` | `$background` | the desktop behind all windows (slynx-wm paints it) |
+| `theme-mode` | `custom` | `auto`: slynxsys works out every colour above from the next three (and writes them); `custom`: as set |
+| `theme-tone` | `dark` | `dark` or `light` (automatic) |
+| `theme-base` | `#5c9cf5` | the one colour (automatic) |
+| `theme-harmony` | `complementary` | `monochromatic`, `analogous`, `complementary`, `split-complementary`, `triadic`, `tetradic`: three colours: 1 yours (accent), 2 focus and the gradient's start, 3 its end (automatic) |
+| `theme-tint` | `none` | the greys: `none` (pure grey), or `1`, `2`, `3`: a hint of the harmony's colour 1, 2 or 3 (automatic) |
+| `theme-depth` | `70` | how far the desktop gradient goes towards black (dark) or white (light), 0 … 100 (automatic) |
+| `theme-name` | (empty) | the theme's name; slynxsys keeps saved themes as `~/.config/slynx/themes/<name>` |
+| `gtk-theme` | (empty) | the GTK theme for GTK programs' shapes (Breeze-Dark, Greybird …); empty: Adwaita, dark or light as `background` is. Their colours come from this theme either way |
+| `desktop-mode` | `color` | `color`, or `gradient`: from `desktop` to `desktop-to` |
+| `desktop-to` | `$sidebar` | the gradient's other end |
+| `desktop-direction` | `vertical` | `vertical` (top to bottom) or `horizontal` (left to right) |
+| `foreground` | `#e4e4e7` | text |
+| `dim` | `#8b8d96` | quieter text: hints, details |
+| `disabled` | `#55575e` | things that can't be used right now |
+| `accent` | `#5c9cf5` | selection, the main button, what stands out |
+| `accent-text` | `auto` | text on the accent; `auto` = dark or white, whichever reads better |
+| `border` | `#34363d` | lines that separate things |
+| `focus` | `$accent` | the ring around what the keyboard is on |
+| `danger` | `#e5534b` | delete, shut down |
+| `ok` | `#57ab5a` | done, fine |
+
+Colours are anything X11 understands: `#rrggbb`, `#rgb`, or names like `steelblue`.
+
+### Type
+
+| Variable | Default |
+| --- | --- |
+| `font` | `sans-serif:size=11` |
+| `font-heading` | `sans-serif:size=14:weight=bold` |
+| `font-small` | `auto`: the normal font's family, about 85 % of its size (labels, hints); or a fontconfig name of its own |
+| `font-fallback` | `DejaVu Sans Mono`: where a character the fonts lack comes from (✳, ⠋, arrows, emoji …), in every slynx text, as big as the text around it; what it lacks too comes from any font that has it |
+| `font-mono` | `monospace:size=11` (the terminal's; `Terminus:pixelsize=16` for crisp bitmaps) |
+
+Fonts are fontconfig names, so any installed font works (`fc-list` shows them):
+`DejaVu Sans:size=11`, `Inter:size=10:weight=medium`, `Terminus:pixelsize=16` …
+
+`size=` is in points and grows with the scale. `pixelsize=` is exact pixels and does not:
+that is how bitmap fonts like Terminus stay crisp.
+
+How text is drawn, for slynx and (through the bridges) for every other program:
+
+| Variable | Default | |
+| --- | --- | --- |
+| `font-antialias` | `on` | smooth edges; `off` = hard pixels |
+| `font-hinting` | `slight` | `none`, `slight`, `medium`, `full`: how hard outlines are pulled onto the pixel grid |
+| `font-subpixel` | `none` | `none`, `rgb`, `bgr`, `vrgb`, `vbgr`: the screen's pixel order, for coloured edges |
+
+slynx programs put these into every font they open (`sx_font_open`), so they win over the
+system's fontconfig rules (Slackware's `/etc/fonts` turns antialiasing on for everything). Every
+other program gets them through `~/.config/fontconfig/conf.d/50-slynx.conf`
+(`apps/bridges/fontconfig.c`: fontconfig's own rules, which win over the system's, in every session,
+XFCE too; delete the file to give the drawing back to the system) and as `Xft.*` X resources
+(`apps/bridges/xft.c`). slynxsys → Desktop → Fonts sets all of this.
+
+### When the theme is saved
+
+When slynxsys saves it, it sets `_SLYNX_THEME` on the root window, and every
+running slynx program reads the theme again at once: slynx-wm's title bars, the desktop colour,
+every slynx window. slynx-wm then runs every bridge (`apps/bridges/`), so other programs follow too:
+
+| Bridge | Writes | Who reads it |
+| --- | --- | --- |
+| fontconfig | `~/.config/fontconfig/conf.d/50-slynx.conf` | every program: how text is drawn |
+| Xft | `Xft.*` X resources (xrdb) | X programs that draw with Xft |
+| GTK | a marked block at the end of `~/.config/gtk-3.0/gtk.css` and `gtk-4.0/gtk.css`: the named colours (GTK's own, Breeze's, libadwaita's) | GTK 3 and 4 programs, when they start |
+| Qt | colour groups and fonts in `~/.config/kdeglobals` | Qt and KDE programs through KDE's platform plugin (the session sets `QT_QPA_PLATFORMTHEME=kde`), when they start |
+| XSETTINGS | slynx-wm is the XSETTINGS manager: theme name, font, how text is drawn | GTK programs, live |
+
+Everything else in those files stays as it was (millerX's highlight block in gtk.css, a file
+dialog's settings in kdeglobals …). They hold in every session, XFCE too.
+
+### The terminal
+
+| Variable | Default |
+| --- | --- |
+| `terminal-background` | `#000000` |
+| `terminal-foreground` | `#ffffff` |
+| `terminal-opacity` | `100` (the background in percent, 10 … 100; below 100 it is see-through, with slynx-wm's compositor) |
+| `terminal-copy-on-select` | `off` (`on`: selecting copies to the clipboard too, not only for a middle click) |
+| `terminal-right-click` | `menu` (`paste`: right click pastes the clipboard, Shift + right click opens the menu) |
+
+### Shape and space
+
+All in pixels at scale 1.
+
+| Variable | Default | |
+| --- | --- | --- |
+| `radius` | `3` | corner rounding. slynx is sharp by design: 2–4 looks right, 0 is square |
+| `border-width` | `1` | |
+| `padding` | `12` | space inside things |
+| `spacing` | `8` | space between things |
+
+### States
+
+Hover and pressed colours are not set by hand: they are made from the base colours, so every
+theme gets them right for free.
+
+| Variable | Default | |
+| --- | --- | --- |
+| `hover` | `8` | percent a colour moves toward the text colour under the mouse |
+| `pressed` | `16` | percent it moves when pressed |
+
+### Scale
+
+| Variable | Default | |
+| --- | --- | --- |
+| `scale` | `auto` | `auto` = the desktop's `Xft.dpi` divided by 96, or 1 when nothing is set. Or a factor: `1.5`, `2` |
+
+slynx never guesses the scale from the monitor's physical size: plenty of people run a sharp
+screen unscaled on purpose.
+
+## For programmers
+
+`sx_open()` loads the theme into `app->theme` (see `lib/slynx.h`): the colours as `XftColor`,
+the fonts opened at the scale as `app->font`, `app->font_heading`, `app->font_small`.
+Sizes from the theme are at scale 1: pass them through `sx_px(app, n)`.
+
+`sx_color_mix(app, a, b, pct, &out)` makes in-between colours (hover, pressed).
+`sx_theme_get("name")` returns any variable's final value, also your own ones.

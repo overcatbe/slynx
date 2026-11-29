@@ -1,0 +1,12 @@
+Name: slynx-keyring: the login password opens the slynx keyring
+Default: yes
+Priority: 0
+Auth-Type: Additional
+Auth:
+	optional	@PAMDIR@/pam_slynx_keyring.so
+Password-Type: Additional
+Password:
+	optional	@PAMDIR@/pam_slynx_keyring.so
+Session-Type: Additional
+Session:
+	optional	@PAMDIR@/pam_slynx_keyring.so

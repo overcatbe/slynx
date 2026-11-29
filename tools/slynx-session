@@ -1,0 +1,96 @@
+#!/bin/sh
+# The slynx session: what startx runs instead of XFCE. Started by ~/bin/slynx.
+# When slynx-wm ends, the session ends and you're back on the console.
+
+# a D-Bus session: sound, browsers and many programs need one. slynx's own bus: it looks into
+# ~/.local/share/slynx/dbus-services first, where slynxsys → autostart → On demand puts what's
+# blocked; then everything as usual (the standard config is included). Other sessions (XFCE …)
+# start their bus without this, so slynx's choices never reach them.
+if [ -z "$DBUS_SESSION_BUS_ADDRESS" ]; then
+    blocks="${XDG_DATA_HOME:-$HOME/.local/share}/slynx/dbus-services"
+    conf="${XDG_STATE_HOME:-$HOME/.local/state}/slynx/dbus-session.conf"
+    mkdir -p "$blocks" "$(dirname "$conf")"
+    printf '%s\n' \
+        '<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"' \
+        ' "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">' \
+        '<busconfig>' \
+        "  <servicedir>$blocks</servicedir>" \
+        '  <include>/usr/share/dbus-1/session.conf</include>' \
+        '</busconfig>' > "$conf"
+    exec dbus-run-session --config-file="$conf" -- "$0" "$@"
+fi
+
+# What slynx-wm and the programs started here say goes to a log, not to the console it was started
+# from (where nobody sees it once X is up): ~/.local/state/slynx/session.log, the session
+# before as session.log.old. Something went wrong? It's in there.
+logdir="${XDG_STATE_HOME:-$HOME/.local/state}/slynx"
+mkdir -p "$logdir"
+[ -f "$logdir/session.log" ] && mv -f "$logdir/session.log" "$logdir/session.log.old"
+exec >>"$logdir/session.log" 2>&1
+echo "slynx session started $(date '+%F %T')"
+
+# Where the programs and their files are: next to this script when slynx is installed
+# (/usr/local/bin/slynx-session → /usr/local/share/slynx), or the fresh build when it runs from
+# the source tree (tools/slynx-session → build/, data/).
+here=$(cd "$(dirname "$0")" && pwd)
+if [ -x "$here/../build/slynx-wm" ] && [ -d "$here/../data" ]; then
+    BIN=$here/../build
+    DATA=$here/../data
+else
+    BIN=$here
+    DATA=$here/../share/slynx
+fi
+# other toolkits follow the slynx theme (apps/bridges/): GTK through slynx-wm's XSETTINGS and
+# gtk.css (no GTK_THEME here: it would win over XSETTINGS), Qt through KDE's platform plugin,
+# which reads the colours slynx writes into ~/.config/kdeglobals
+export XDG_CURRENT_DESKTOP=slynx
+for d in /usr/lib64/qt6/plugins /usr/lib/qt6/plugins /usr/lib64/qt5/plugins /usr/lib/qt5/plugins; do
+    if ls "$d"/platformthemes/KDEPlasmaPlatformTheme*.so >/dev/null 2>&1; then
+        export QT_QPA_PLATFORMTHEME=kde
+        break
+    fi
+done
+export TERMINAL="$BIN/slynxterm"                    # copy: Ctrl+Shift+C, paste: Ctrl+Shift+V
+# D-Bus services a package added since the last login: blocked until you decide, before anything
+# can ask for them (slynxsys → autostart → On demand); the first time, everything there is allowed
+new_services=$("$BIN/slynxsys" --guard)
+[ -x /usr/bin/pipewire-start ] && /usr/bin/pipewire-start &   # sound
+
+# Settings go to the X server once slynx-wm is connected: an X server with no clients may reset
+# itself to its defaults, and what was set before would be gone.
+(
+    sleep 1
+    xrdb -merge "$DATA/Xresources"                  # old X programs: xterm's font and colours
+    # No driver-specific switches here (TearFree and the like stay at the driver's default, as in
+    # any other session): slynx is for X11, not for one kind of graphics card.
+    # No compositor to start either: slynx-wm is the compositor (see docs/design.md).
+    # keyboard and touchpad as slynxsys saved them (~/.config/slynx/input); nothing saved yet: X's own
+    "$BIN/slynxsys" --apply                         # keyboard, mouse, screens, fonts, as kept
+    # the keyring, before any program wants a secret: only once it's switched on (after the move
+    # from gnome-keyring, see docs/slynxsys.md); it takes the login password the PAM module left
+    if grep -qs '^use *= *yes' "${XDG_CONFIG_HOME:-$HOME/.config}/slynx/keyring"; then
+        "$BIN/slynx-keyring" --replace &
+    fi
+    "$BIN/slynxnote" &                              # notifications as bubbles (and their history)
+    "$BIN/slynxclip" &                              # what you copied stays when its program closes
+    if [ -n "$new_services" ] && command -v notify-send >/dev/null; then
+        (sleep 2; notify-send "New services blocked" \
+            "$new_services D-Bus service(s) came with a package and can't be started until you tick them: slynxsys → autostart → On demand") &
+    fi
+    "$BIN/slynx-power" &                            # idle, lid, power key, battery (System → power)
+    if grep -qsE '^show *= *(yes|on|true|1) *$' "${XDG_CONFIG_HOME:-$HOME/.config}/slynx/bar"; then
+        "$BIN/slynxbar" &                           # the bar at the bottom, if wanted (Programs → slynxbar)
+    fi
+    # what slynxsys → Autostart lists: one command per line, "off:" lines skipped.
+    # No file yet: a terminal in ~/Desktop.
+    autostart="${XDG_CONFIG_HOME:-$HOME/.config}/slynx/autostart"
+    cd "$HOME" || exit
+    if [ ! -f "$autostart" ]; then
+        cd "$HOME/Desktop" && exec $TERMINAL
+    fi
+    while IFS= read -r line; do
+        case "$line" in ''|'#'*|'off:'*) continue ;; esac
+        sh -c "$line" &
+    done < "$autostart"
+) &
+exec "$BIN/slynx-wm"                                # right-click on the desktop: the menu

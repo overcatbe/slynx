@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=slynx
+Comment=A desktop for X11: one look, one settings place, nothing running you didn't ask for
+Exec=slynx-session
+TryExec=slynx-session

@@ -1,0 +1,691 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 overcatbe */
+/* slynx-power: does what System → power says (~/.config/slynx/power, read again when it changes).
+ *
+ *   left alone        dim the screen, turn it off (DPMS), lock (slynxlock), sleep: from the last
+ *                     key or mouse movement (X's idle time), each plugged in and on battery its
+ *                     own; not while a game runs fullscreen (slynx-wm's _SLYNX_DIRECT) or a
+ *                     program asks to keep the screen on (a video playing:
+ *                     org.freedesktop.ScreenSaver.Inhibit, which we answer on the session bus)
+ *   the charger       a notification when it's plugged in or out; a warning when the battery is
+ *                     low, and sleep at the very end
+ *   lid, power key    elogind leaves them to us (a "block" inhibitor), we do as set: the lid
+ *                     from LidClosed, the power key as X's XF86PowerOff (ask: a window)
+ *   before a sleep    a "delay" inhibitor: elogind waits for us to lock first
+ *
+ * Sleep, restart and shut down go through elogind (org.freedesktop.login1): no root needed for
+ * the session in front of the screen. */
+#define _GNU_SOURCE
+#include "slynx.h"
+#include "power.h"
+#include <X11/XF86keysym.h>
+#include <X11/Xatom.h>
+#include <X11/extensions/dpms.h>
+#include <X11/extensions/scrnsaver.h>
+#include <dbus/dbus.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+
+#define LOGIN "org.freedesktop.login1"
+#define LOGIN_PATH "/org/freedesktop/login1"
+#define TICK_MS 2000
+#define MAX_INHIBIT 16
+
+static SxApp *A;
+static DBusConnection *SYS, *SES;
+static PowerConf C;
+static time_t CONF_MTIME;
+
+/* what we did, so it can be undone */
+static int DIMMED, DIM_FROM;            /* the brightness before dimming */
+static int OFF, LOCKED_BY_IDLE, SLEPT_BY_IDLE;
+static int WAS_PLUGGED = -1, WARNED, LOW_SLEPT;
+static int BLOCK_FD = -1, DELAY_FD = -1;   /* elogind inhibitors (held open: closing one ends it) */
+static int LID_CLOSED;
+static struct timespec WOKE;            /* when it last woke from sleep */
+
+/* programs asking to keep the screen on (org.freedesktop.ScreenSaver.Inhibit) */
+static struct {
+    dbus_uint32_t cookie;
+    char owner[64];                     /* its name on the bus: gone, the ask goes too */
+} INH[MAX_INHIBIT];
+static int N_INH;
+static dbus_uint32_t NEXT_COOKIE = 1;
+
+/* started on its own (a grandchild: nothing left for us to wait for, no zombie when it ends) */
+
+/* ---- telling: a notification (slynxnote shows it) ---- */
+static void notify(const char *summary, const char *body, int urgent)
+{
+    if (!SES)
+        return;
+    DBusMessage *m = dbus_message_new_method_call("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+                                                  "org.freedesktop.Notifications", "Notify");
+    const char *app = "slynx-power", *icon = "battery";
+    dbus_uint32_t replaces = 0;
+    dbus_int32_t timeout = urgent ? 0 : 6000;
+    DBusMessageIter it, arr, d, e, v;
+    dbus_message_iter_init_append(m, &it);
+    dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &app);
+    dbus_message_iter_append_basic(&it, DBUS_TYPE_UINT32, &replaces);
+    dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &icon);
+    dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &summary);
+    dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &body);
+    dbus_message_iter_open_container(&it, DBUS_TYPE_ARRAY, "s", &arr);
+    dbus_message_iter_close_container(&it, &arr);
+    dbus_message_iter_open_container(&it, DBUS_TYPE_ARRAY, "{sv}", &d);
+    if (urgent) {
+        const char *k = "urgency";
+        unsigned char u = 2;
+        dbus_message_iter_open_container(&d, DBUS_TYPE_DICT_ENTRY, NULL, &e);
+        dbus_message_iter_append_basic(&e, DBUS_TYPE_STRING, &k);
+        dbus_message_iter_open_container(&e, DBUS_TYPE_VARIANT, "y", &v);
+        dbus_message_iter_append_basic(&v, DBUS_TYPE_BYTE, &u);
+        dbus_message_iter_close_container(&e, &v);
+        dbus_message_iter_close_container(&d, &e);
+    }
+    dbus_message_iter_close_container(&it, &d);
+    dbus_message_iter_append_basic(&it, DBUS_TYPE_INT32, &timeout);
+    dbus_message_set_no_reply(m, TRUE);
+    dbus_connection_send(SES, m, NULL);
+    dbus_message_unref(m);
+    dbus_connection_flush(SES);
+}
+
+/* ---- elogind ---- */
+static void login_call(const char *method, int interactive)
+{
+    if (!SYS)
+        return;
+    DBusMessage *m = dbus_message_new_method_call(LOGIN, LOGIN_PATH, LOGIN ".Manager", method);
+    dbus_bool_t ask = interactive ? TRUE : FALSE;
+    dbus_message_append_args(m, DBUS_TYPE_BOOLEAN, &ask, DBUS_TYPE_INVALID);
+    DBusError e;
+    dbus_error_init(&e);
+    DBusMessage *r = dbus_connection_send_with_reply_and_block(SYS, m, 5000, &e);
+    dbus_message_unref(m);
+    if (r)
+        dbus_message_unref(r);
+    else {
+        fprintf(stderr, "slynx-power: %s: %s\n", method, e.message);
+        dbus_error_free(&e);
+    }
+}
+
+/* an inhibitor: "what" (handle-lid-switch:handle-power-key, or sleep), mode block or delay */
+static int inhibit(const char *what, const char *why, const char *mode)
+{
+    if (!SYS)
+        return -1;
+    DBusMessage *m = dbus_message_new_method_call(LOGIN, LOGIN_PATH, LOGIN ".Manager", "Inhibit");
+    const char *who = "slynx-power";
+    dbus_message_append_args(m, DBUS_TYPE_STRING, &what, DBUS_TYPE_STRING, &who, DBUS_TYPE_STRING, &why,
+                             DBUS_TYPE_STRING, &mode, DBUS_TYPE_INVALID);
+    DBusError e;
+    dbus_error_init(&e);
+    DBusMessage *r = dbus_connection_send_with_reply_and_block(SYS, m, 3000, &e);
+    dbus_message_unref(m);
+    int fd = -1;
+    if (r) {
+        dbus_message_get_args(r, NULL, DBUS_TYPE_UNIX_FD, &fd, DBUS_TYPE_INVALID);
+        dbus_message_unref(r);
+    } else {
+        fprintf(stderr, "slynx-power: elogind won't let us %s: %s\n", what, e.message);
+        dbus_error_free(&e);
+    }
+    return fd;
+}
+
+static int lid_closed(void)
+{
+    DBusMessage *m = dbus_message_new_method_call(LOGIN, LOGIN_PATH, "org.freedesktop.DBus.Properties", "Get");
+    const char *iface = LOGIN ".Manager", *prop = "LidClosed";
+    dbus_message_append_args(m, DBUS_TYPE_STRING, &iface, DBUS_TYPE_STRING, &prop, DBUS_TYPE_INVALID);
+    DBusMessage *r = dbus_connection_send_with_reply_and_block(SYS, m, 2000, NULL);
+    dbus_message_unref(m);
+    dbus_bool_t b = FALSE;
+    if (r) {
+        DBusMessageIter it, v;
+        if (dbus_message_iter_init(r, &it) && dbus_message_iter_get_arg_type(&it) == DBUS_TYPE_VARIANT) {
+            dbus_message_iter_recurse(&it, &v);
+            if (dbus_message_iter_get_arg_type(&v) == DBUS_TYPE_BOOLEAN)
+                dbus_message_iter_get_basic(&v, &b);
+        }
+        dbus_message_unref(r);
+    }
+    return b;
+}
+
+/* ---- locking ---- */
+static int locker_running(void)
+{
+    return sx_proc_running("slynxlock");
+}
+
+static void lock_now(void)
+{
+    if (!locker_running())
+        sx_spawn_sh("slynxlock", NULL);
+}
+
+/* slynxlock holds keyboard and mouse: it says so with _SLYNX_LOCKED (its pid) on the root window,
+ * removed when the right password opens it. 0: not set */
+static long lock_pid(void)
+{
+    Atom type;
+    int format;
+    unsigned long n, after;
+    unsigned char *data = NULL;
+    long pid = 0;
+    if (XGetWindowProperty(A->dpy, A->root, XInternAtom(A->dpy, "_SLYNX_LOCKED", False), 0, 1, False, XA_CARDINAL,
+                           &type, &format, &n, &after, &data) == Success && data && n == 1 && format == 32)
+        pid = *(long *) data;
+    if (data)
+        XFree(data);
+    return pid;
+}
+
+static int lock_is_up(void)
+{
+    long pid = lock_pid();
+    return pid > 0 && kill((pid_t) pid, 0) == 0;
+}
+
+/* the watchdog, every second: locked, but slynxlock is gone without the password (killed, crashed,
+ * its X connection cut): the property is still there with a dead pid, so it locks again at once */
+static void lock_watch(SxApp *app, void *data)
+{
+    (void) data;
+    long pid = lock_pid();
+    if (pid > 0 && kill((pid_t) pid, 0) != 0 && !locker_running()) {
+        fprintf(stderr, "slynx-power: slynxlock (pid %ld) ended without the password: locked again\n", pid);
+        sx_spawn_sh("slynxlock", NULL);
+    }
+    sx_after(app, 1000, lock_watch, NULL);
+}
+
+/* before the lid's dark screen and before sleeping: locked for real, not a fixed guess. slynxlock
+ * that couldn't take the keyboard (another program held it) ends: started again, three times at
+ * most; at most ms long, then it goes on either way (elogind waits only so long) */
+static void lock_and_wait(int ms)
+{
+    int tries = 0, started = -1000;
+    for (int t = 0; t < ms; t += 50) {
+        if (lock_is_up())
+            return;
+        if (!locker_running() && t - started >= 400 && tries < 3) {
+            sx_spawn_sh("slynxlock", NULL);
+            started = t;
+            tries++;
+        }
+        usleep(50000);
+    }
+    fprintf(stderr, "slynx-power: the screen didn't lock in time\n");
+}
+
+/* the screen off now (DPMS); any key or movement turns it on again */
+static void screen_off(void)
+{
+    int ev, err;
+    if (DPMSQueryExtension(A->dpy, &ev, &err)) {
+        DPMSEnable(A->dpy);
+        DPMSForceLevel(A->dpy, DPMSModeOff);
+        XFlush(A->dpy);
+    }
+    OFF = 1;
+}
+
+static void go_to_sleep(void)
+{
+    /* the lock comes from PrepareForSleep (elogind waits for us), so the screen is locked when
+     * it wakes up again */
+    login_call("Suspend", 0);
+}
+
+/* ---- idle ---- */
+static int screen_kept_on(void)
+{
+    if (N_INH > 0)
+        return 1;
+    Atom type;
+    int format;
+    unsigned long n, after;
+    unsigned char *data = NULL;
+    long direct = 0;
+    if (XGetWindowProperty(A->dpy, A->root, XInternAtom(A->dpy, "_SLYNX_DIRECT", False), 0, 1, False, XA_CARDINAL,
+                           &type, &format, &n, &after, &data) == Success && data && n == 1)
+        direct = *(long *) data;
+    if (data)
+        XFree(data);
+    return direct == 1;
+}
+
+/* the brightness before dimming, written down: if we die while dimmed (killed, a crash, the power
+ * button held), the next start puts it back, instead of leaving the screen dark for good */
+static const char *dim_file(void)
+{
+    static char p[1024];
+    const char *x = getenv("XDG_STATE_HOME"), *h = getenv("HOME");
+    if (x && *x)
+        snprintf(p, sizeof p, "%s/slynx/dimmed-from", x);
+    else
+        snprintf(p, sizeof p, "%s/.local/state/slynx/dimmed-from", h ? h : ".");
+    return p;
+}
+
+static void undim(void)
+{
+    if (DIMMED) {
+        backlight_set(DIM_FROM);
+        DIMMED = 0;
+    }
+    unlink(dim_file());
+}
+
+/* started after a death while dimmed: the brightness from before */
+static void undim_left_over(void)
+{
+    FILE *f = fopen(dim_file(), "r");
+    if (!f)
+        return;
+    int v = 0;
+    if (fscanf(f, "%d", &v) == 1 && v > 0) {
+        backlight_set(v);
+        fprintf(stderr, "slynx-power: the screen was left dimmed; brightness %d again\n", v);
+    }
+    fclose(f);
+    unlink(dim_file());
+}
+
+/* SIGTERM, SIGINT, SIGHUP: brightness back first, then gone */
+static volatile sig_atomic_t QUIT;
+static void on_quit(int sig)
+{
+    (void) sig;
+    QUIT = 1;
+}
+
+static void idle_tick(int where)
+{
+    XScreenSaverInfo *info = XScreenSaverAllocInfo();
+    if (!info)
+        return;
+    XScreenSaverQueryInfo(A->dpy, A->root, info);
+    long idle_s = (long) (info->idle / 1000);
+    XFree(info);
+    if (idle_s < TICK_MS / 1000 + 1) {  /* someone's there: everything back */
+        undim();
+        OFF = LOCKED_BY_IDLE = SLEPT_BY_IDLE = 0;
+        return;
+    }
+    if (screen_kept_on())
+        return;
+    int dim = C.dim[where] * 60, off = C.off[where] * 60, lock = C.lock[where] * 60, sleep = C.sleep[where] * 60;
+    if (dim && idle_s >= dim && !DIMMED && !OFF) {
+        int now, max;
+        if (backlight_get(&now, &max) && now > 0) {
+            DIM_FROM = now;
+            FILE *df = fopen(dim_file(), "w");
+            if (df) {
+                fprintf(df, "%d\n", now);
+                fclose(df);
+            }
+            int to = now * C.dim_to / 100;
+            backlight_set(to > 0 ? to : 1);
+            DIMMED = 1;
+        }
+    }
+    if (off && idle_s >= off && !OFF)
+        screen_off();
+    if (lock && idle_s >= lock && !LOCKED_BY_IDLE) {
+        lock_now();
+        LOCKED_BY_IDLE = 1;
+    }
+    if (sleep && idle_s >= sleep && !SLEPT_BY_IDLE) {
+        SLEPT_BY_IDLE = 1;
+        go_to_sleep();
+    }
+}
+
+/* ---- the battery ---- */
+static void battery_tick(Battery *b)
+{
+    if (!b->present)
+        return;
+    if (WAS_PLUGGED >= 0 && b->plugged != WAS_PLUGGED) {
+        char body[160] = "";
+        if (b->plugged)
+            snprintf(body, sizeof body, _("%d %%, charging"), b->percent);
+        else if (b->minutes >= 0)
+            snprintf(body, sizeof body, _("%d %%, about %d h %02d min left"), b->percent, b->minutes / 60,
+                     b->minutes % 60);
+        else
+            snprintf(body, sizeof body, "%d %%", b->percent);
+        notify(b->plugged ? _("Plugged in") : _("On battery"), body, 0);
+        WARNED = LOW_SLEPT = 0;
+    }
+    WAS_PLUGGED = b->plugged;
+    if (b->plugged || b->charging)
+        return;
+    if (C.low_warn && b->percent <= C.low_warn && !WARNED) {
+        char body[160];
+        snprintf(body, sizeof body, C.low_sleep ? _("%d %% left. Plug the charger in soon; it goes to sleep by itself at the very end.")
+                                                : _("%d %% left. Plug the charger in soon."), b->percent);
+        notify(_("Battery low"), body, 1);
+        WARNED = 1;
+    }
+    if (C.low_sleep && b->percent <= C.low_sleep && !LOW_SLEPT) {
+        LOW_SLEPT = 1;
+        notify(_("Battery empty"), _("Going to sleep now, so nothing is lost."), 1);
+        go_to_sleep();
+    }
+}
+
+/* the charge limit as set (the kernel forgets it at every start): through pkexec and slynx-roothelper,
+ * which polkit lets the person at the computer run without a password */
+static void charge_limit(void)
+{
+    Battery b;
+    if (!C.charge_limit || !battery_read(&b) || !b.limit || b.limit == C.charge_limit)
+        return;
+    char cmd[256];
+    snprintf(cmd, sizeof cmd, "pkexec %s/slynx-roothelper charge-limit %d", LIBEXECDIR, C.charge_limit);
+    sx_spawn_sh(cmd, NULL);
+}
+
+static void conf_tick(void)
+{
+    struct stat st;
+    time_t m = stat(power_conf_path(), &st) == 0 ? st.st_mtime : 0;
+    if (m != CONF_MTIME) {
+        CONF_MTIME = m;
+        power_conf_load(&C);
+        charge_limit();
+    }
+}
+
+static void tick(SxApp *app, void *data)
+{
+    (void) data;
+    if (QUIT) {
+        undim();
+        app->quit = 1;
+        return;
+    }
+    conf_tick();
+    Battery b;
+    int has = battery_read(&b);
+    if (has)
+        battery_tick(&b);
+    idle_tick(has && !b.plugged ? PW_BAT : PW_AC);
+    sx_after(A, TICK_MS, tick, NULL);
+}
+
+/* ---- the lid ---- */
+static void lid_changed(int closed)
+{
+    if (closed == LID_CLOSED)
+        return;
+    LID_CLOSED = closed;
+    if (!closed)
+        return;
+    Battery b;
+    int where = battery_read(&b) && !b.plugged ? PW_BAT : PW_AC;
+    switch (C.lid[where]) {
+    case LID_SLEEP: go_to_sleep(); break;
+    case LID_LOCK:                      /* as XFCE does: locked, the screen dark, the computer awake */
+        lock_and_wait(2000);            /* the lock up first */
+        screen_off();
+        break;
+    default: break;
+    }
+}
+
+/* ---- the power key: ask (sx_ask_full: Shut down red, the keyboard on Cancel), sleep or shut down ---- */
+static SxWindow *ASK;
+
+static void on_choice(int button, const char *text, int ticked, void *data)
+{
+    (void) text; (void) ticked; (void) data;
+    ASK = NULL;
+    if (button == 1)
+        go_to_sleep();
+    else if (button == 2)
+        login_call("Reboot", 1);
+    else if (button == 3)
+        login_call("PowerOff", 1);
+}
+
+static void power_key(void)
+{
+    /* some laptops (AMD, ASUS) send a power key press as they wake up: not you pressing it */
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    if (WOKE.tv_sec && now.tv_sec - WOKE.tv_sec < 4)
+        return;
+    if (C.button == BTN_SLEEP) {
+        go_to_sleep();
+        return;
+    }
+    if (C.button == BTN_OFF) {
+        login_call("PowerOff", 1);
+        return;
+    }
+    if (ASK) {
+        XRaiseWindow(A->dpy, ASK->win);
+        return;
+    }
+    const char *const B[] = { _("Cancel"), _("Sleep"), _("Restart"), _("Shut down") };
+    SxAskOpts o = { .danger = 1 };
+    ASK = sx_ask_full(A, NULL, _("Power"), _("What now?"), B, 4, &o, on_choice, NULL);
+}
+
+/* the screen brightness keys: 5 % a press (never quite dark), through elogind; slynx-wm shows it
+ * (_SLYNX_OSD on the root window, its media.c) */
+static void brightness_key(int up)
+{
+    int now, max;
+    if (!backlight_get(&now, &max))
+        return;
+    int step = max / 20 > 0 ? max / 20 : 1, to = now + (up ? step : -step);
+    to = to > max ? max : to < 1 ? 1 : to;
+    if (to != now && !backlight_set(to))
+        return;
+    XEvent e = { 0 };
+    e.xclient.type = ClientMessage;
+    e.xclient.window = A->root;
+    e.xclient.message_type = XInternAtom(A->dpy, "_SLYNX_OSD", False);
+    e.xclient.format = 32;
+    e.xclient.data.l[0] = 'b';
+    e.xclient.data.l[1] = (long) ((to * 100L + max / 2) / max);
+    XSendEvent(A->dpy, A->root, False, SubstructureRedirectMask, &e);
+    XFlush(A->dpy);
+}
+
+static void on_x(SxApp *app, XEvent *ev, void *data)
+{
+    (void) app; (void) data;
+    if (ev->type != KeyPress)
+        return;
+    KeySym ks = XLookupKeysym(&ev->xkey, 0);
+    if (ks == XF86XK_PowerOff)
+        power_key();
+    else if (ks == XF86XK_MonBrightnessUp || ks == XF86XK_MonBrightnessDown)
+        brightness_key(ks == XF86XK_MonBrightnessUp);
+}
+
+/* ---- the system bus: elogind's signals ---- */
+static DBusHandlerResult sys_filter(DBusConnection *c, DBusMessage *m, void *data)
+{
+    (void) c; (void) data;
+    if (dbus_message_is_signal(m, LOGIN ".Manager", "PrepareForSleep")) {
+        dbus_bool_t going = FALSE;
+        dbus_message_get_args(m, NULL, DBUS_TYPE_BOOLEAN, &going, DBUS_TYPE_INVALID);
+        if (going) {
+            if (C.lock_sleep)
+                lock_and_wait(2000);    /* locked for real before it goes dark */
+            if (DELAY_FD >= 0) {
+                close(DELAY_FD);        /* we're ready: elogind may go on */
+                DELAY_FD = -1;
+            }
+        } else {
+            clock_gettime(CLOCK_MONOTONIC, &WOKE);
+            undim();
+            OFF = 0;
+            DELAY_FD = inhibit("sleep", "lock the screen first", "delay");
+        }
+    } else if (dbus_message_is_signal(m, "org.freedesktop.DBus.Properties", "PropertiesChanged")) {
+        lid_changed(lid_closed());
+    } else if (dbus_message_is_signal(m, LOGIN ".Session", "Lock")) {
+        lock_now();                     /* loginctl lock-session */
+    }
+    return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
+}
+
+/* ---- the session bus: org.freedesktop.ScreenSaver, for programs that want the screen on ---- */
+static void drop_owner(const char *owner)
+{
+    for (int i = 0; i < N_INH;)
+        if (!strcmp(INH[i].owner, owner))
+            INH[i] = INH[--N_INH];
+        else
+            i++;
+}
+
+static DBusHandlerResult ses_handle(DBusConnection *c, DBusMessage *m, void *data)
+{
+    (void) data;
+    if (dbus_message_is_signal(m, "org.freedesktop.DBus", "NameOwnerChanged")) {
+        /* from the bus itself only: a fake "the player quit" would drop its keep-awake */
+        if (!(dbus_message_get_sender(m) && !strcmp(dbus_message_get_sender(m), "org.freedesktop.DBus")))
+            return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
+        const char *name, *old, *new;
+        if (dbus_message_get_args(m, NULL, DBUS_TYPE_STRING, &name, DBUS_TYPE_STRING, &old, DBUS_TYPE_STRING, &new,
+                                  DBUS_TYPE_INVALID) && name[0] == ':' && !*new)
+            drop_owner(name);           /* a program gone: its ask goes with it */
+        return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
+    }
+    if (dbus_message_get_type(m) != DBUS_MESSAGE_TYPE_METHOD_CALL ||
+        strcmp(dbus_message_get_interface(m) ? dbus_message_get_interface(m) : "", "org.freedesktop.ScreenSaver"))
+        return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
+    const char *member = dbus_message_get_member(m);
+    DBusMessage *r = NULL;
+    if (!strcmp(member, "Inhibit")) {
+        if (N_INH < MAX_INHIBIT) {
+            INH[N_INH].cookie = NEXT_COOKIE++;
+            snprintf(INH[N_INH].owner, sizeof INH[0].owner, "%s", dbus_message_get_sender(m));
+            r = dbus_message_new_method_return(m);
+            dbus_message_append_args(r, DBUS_TYPE_UINT32, &INH[N_INH].cookie, DBUS_TYPE_INVALID);
+            N_INH++;
+        } else {
+            r = dbus_message_new_error(m, DBUS_ERROR_LIMITS_EXCEEDED, "too many");
+        }
+    } else if (!strcmp(member, "UnInhibit")) {
+        dbus_uint32_t cookie = 0;
+        dbus_message_get_args(m, NULL, DBUS_TYPE_UINT32, &cookie, DBUS_TYPE_INVALID);
+        for (int i = 0; i < N_INH; i++)
+            if (INH[i].cookie == cookie) {
+                INH[i] = INH[--N_INH];
+                break;
+            }
+        r = dbus_message_new_method_return(m);
+    } else if (!strcmp(member, "SimulateUserActivity")) {
+        XResetScreenSaver(A->dpy);
+        XFlush(A->dpy);
+        r = dbus_message_new_method_return(m);
+    } else if (!strcmp(member, "GetActive")) {
+        dbus_bool_t on = locker_running();
+        r = dbus_message_new_method_return(m);
+        dbus_message_append_args(r, DBUS_TYPE_BOOLEAN, &on, DBUS_TYPE_INVALID);
+    } else if (!strcmp(member, "Lock")) {
+        lock_now();
+        r = dbus_message_new_method_return(m);
+    } else {
+        r = dbus_message_new_error(m, DBUS_ERROR_UNKNOWN_METHOD, member);
+    }
+    dbus_connection_send(c, r, NULL);
+    dbus_message_unref(r);
+    return DBUS_HANDLER_RESULT_HANDLED;
+}
+
+static void start_buses(void)
+{
+    SYS = dbus_bus_get_private(DBUS_BUS_SYSTEM, NULL);
+    if (SYS) {
+        dbus_connection_set_exit_on_disconnect(SYS, FALSE);
+        dbus_bus_add_match(SYS, "type='signal',interface='" LOGIN ".Manager',member='PrepareForSleep'", NULL);
+        dbus_bus_add_match(SYS, "type='signal',interface='org.freedesktop.DBus.Properties',"
+                                "path='" LOGIN_PATH "',arg0='" LOGIN ".Manager'", NULL);
+        dbus_bus_add_match(SYS, "type='signal',interface='" LOGIN ".Session',member='Lock'", NULL);
+        dbus_connection_add_filter(SYS, sys_filter, NULL, NULL);
+        BLOCK_FD = inhibit("handle-lid-switch:handle-power-key", "slynx decides (System → power)", "block");
+        DELAY_FD = inhibit("sleep", "lock the screen first", "delay");
+        LID_CLOSED = lid_closed();
+        sx_dbus_watch(A, SYS, NULL);
+    }
+    SES = dbus_bus_get_private(DBUS_BUS_SESSION, NULL);
+    if (SES) {
+        dbus_connection_set_exit_on_disconnect(SES, FALSE);
+        int r = dbus_bus_request_name(SES, "org.freedesktop.ScreenSaver", DBUS_NAME_FLAG_DO_NOT_QUEUE, NULL);
+        if (r != DBUS_REQUEST_NAME_REPLY_PRIMARY_OWNER)
+            fprintf(stderr, "slynx-power: someone else answers org.freedesktop.ScreenSaver\n");
+        static const DBusObjectPathVTable vt = { .message_function = ses_handle };
+        dbus_connection_register_object_path(SES, "/ScreenSaver", &vt, NULL);
+        dbus_connection_register_object_path(SES, "/org/freedesktop/ScreenSaver", &vt, NULL);
+        dbus_bus_add_match(SES, "type='signal',sender='org.freedesktop.DBus',interface='org.freedesktop.DBus',"
+                                "member='NameOwnerChanged'", NULL);
+        dbus_connection_add_filter(SES, ses_handle, NULL, NULL);
+        sx_dbus_watch(A, SES, NULL);
+    }
+}
+
+int main(void)
+{
+    struct sigaction sq = { .sa_handler = on_quit };   /* no SA_RESTART: the wait wakes up */
+    sigaction(SIGTERM, &sq, NULL);
+    sigaction(SIGINT, &sq, NULL);
+    sigaction(SIGHUP, &sq, NULL);
+    {
+        char d[1024];
+        snprintf(d, sizeof d, "%s", dim_file());
+        char *slash = strrchr(d, '/');
+        if (slash) {
+            *slash = 0;
+            mkdir(d, 0755);
+        }
+    }
+    A = sx_open();
+    if (!A) {
+        fprintf(stderr, "slynx-power: no X display\n");
+        return 1;
+    }
+    A->stay = 1;
+    int ev, err;
+    if (!XScreenSaverQueryExtension(A->dpy, &ev, &err))
+        fprintf(stderr, "slynx-power: X has no MIT-SCREEN-SAVER: no idle times\n");
+    /* the power key: ours (elogind leaves it to us) */
+    /* and the screen brightness keys */
+    static const KeySym OURS[] = { XF86XK_PowerOff, XF86XK_MonBrightnessUp, XF86XK_MonBrightnessDown };
+    for (int i = 0; i < 3; i++) {
+        KeyCode kc = XKeysymToKeycode(A->dpy, OURS[i]);
+        if (kc)
+            XGrabKey(A->dpy, kc, AnyModifier, A->root, True, GrabModeAsync, GrabModeAsync);
+    }
+    A->on_other = on_x;
+    power_conf_load(&C);
+    struct stat st;
+    CONF_MTIME = stat(power_conf_path(), &st) == 0 ? st.st_mtime : 0;
+    undim_left_over();
+    start_buses();
+    charge_limit();
+    tick(A, NULL);
+    sx_after(A, 1000, lock_watch, NULL);
+    sx_main(A);
+    return 0;
+}

@@ -1,0 +1,659 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 overcatbe */
+/* Desktop → Appearance → Screen: your screens, and the scale.
+ *
+ * The screens as a picture (as XFCE has it): each a rectangle, sized and placed as
+ * they are, its name and size in it; a click picks one (its settings under the picture), dragging
+ * moves it, let go and it snaps edge to edge with the nearest other one (no gaps, no overlaps).
+ * Rotated, its rectangle turns too.
+ *
+ * Test without the screens (one screen here): SLYNXSYS_FAKE_SCREENS="eDP-1:2560x1600@165+0+0*,
+ * HDMI-1:1920x1080@60+2560+0,DP-2:1280x1024@75:off" makes them up (* the main one, :off off);
+ * Apply then only says what xrandr would get.
+ *
+ * What there is comes from XRandR (X.Org's extension for screens): every connected output, its
+ * modes (size and refresh rate), which one is the main one. A change goes through xrandr, X.Org's
+ * own tool, on Apply. Then it asks "Keep this?" and goes back by itself after 15 seconds if nobody
+ * answers: a mode the screen can't show leaves you looking at black. Kept, it goes into
+ * ~/.config/slynx/screen, and the session sets it again at login. */
+#include "../sys.h"
+#include <X11/extensions/Xrandr.h>
+#include <ctype.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define MAX_OUT 8
+#define MAX_MODES 64
+#define REVERT_SECONDS 15
+#define G_KEEP 31                   /* the "Keep it?" row: a form group of its own, shown while asking */
+
+typedef struct {
+    char name[64];
+    int n_modes;
+    char modes[MAX_MODES][32];      /* "2560x1600" */
+    double rates[MAX_MODES];
+    char labels[MAX_MODES][48];     /* "2560 × 1600, 165 Hz" */
+    const char *label_ptr[MAX_MODES];
+    int cur, want;                  /* the mode now, the mode chosen */
+    int on, want_on, primary, want_primary;
+    int x, y, want_x, want_y;       /* where it is on the desktop (pixels) */
+    int rot, want_rot;              /* 0 normal, 1 left, 2 upside down, 3 right */
+    SxWidget *dd, *on_w, *primary_w, *rot_w[4];
+} Out;
+
+static struct {
+    SysForm *form;
+    Out out[MAX_OUT];
+    int n;
+    SxWidget *keep, *keep_text;
+    int timer, seconds;
+    char undo[1024];                /* the xrandr arguments that bring the old one back */
+    int fake;                       /* made-up screens (SLYNXSYS_FAKE_SCREENS): only say what it'd do */
+    int sel;                        /* the screen picked in the picture */
+    SxWidget *pic;
+} S;
+
+#define G_OUT 40                    /* the picked screen's settings: form group G_OUT + its index */
+static const char *const ROT_XR[4] = { "normal", "left", "inverted", "right" };
+
+/* a screen's size on the desktop: its mode, turned when it's on its side */
+static void out_size(const Out *u, int wanted, int *w, int *h)
+{
+    int m = wanted ? u->want : u->cur, rot = wanted ? u->want_rot : u->rot;
+    unsigned mw = 1920, mh = 1080;
+    sscanf(u->modes[m], "%ux%u", &mw, &mh);
+    *w = (int) (rot & 1 ? mh : mw);
+    *h = (int) (rot & 1 ? mw : mh);
+}
+
+/* made-up screens for a test: "name:WxH@Hz+X+Y[*][:off]," */
+static int read_fake(void)
+{
+    const char *spec = getenv("SLYNXSYS_FAKE_SCREENS");
+    if (!spec || !*spec)
+        return 0;
+    char buf[1024];
+    snprintf(buf, sizeof buf, "%s", spec);
+    S.n = 0;
+    for (char *save, *t = strtok_r(buf, ",", &save); t && S.n < MAX_OUT; t = strtok_r(NULL, ",", &save)) {
+        Out *u = &S.out[S.n];
+        memset(u, 0, sizeof *u);
+        unsigned w = 1920, h = 1080;
+        double hz = 60;
+        int x = 0, y = 0;
+        char name[64] = "";
+        if (sscanf(t, " %63[^:]:%ux%u@%lf+%d+%d", name, &w, &h, &hz, &x, &y) < 3)
+            continue;
+        snprintf(u->name, sizeof u->name, "%s", name);
+        static const unsigned SIZES[][2] = { { 0, 0 }, { 1920, 1080 }, { 1280, 1024 }, { 1024, 768 } };
+        for (int k = 0; k < 4; k++) {   /* its own, and a few smaller ones */
+            unsigned mw = k ? SIZES[k][0] : w, mh = k ? SIZES[k][1] : h;
+            if (k && mw >= w)
+                continue;
+            int j = u->n_modes++;
+            snprintf(u->modes[j], sizeof u->modes[0], "%ux%u", mw, mh);
+            u->rates[j] = k ? 60 : hz;
+            snprintf(u->labels[j], sizeof u->labels[0], "%u × %u, %.0f Hz%s", mw, mh, u->rates[j], k ? "" : _("  (its own)"));
+            u->label_ptr[j] = u->labels[j];
+        }
+        u->on = u->want_on = !strstr(t, ":off");
+        u->primary = u->want_primary = strchr(t, '*') != NULL;
+        u->x = u->want_x = x, u->y = u->want_y = y;
+        S.n++;
+    }
+    return 1;
+}
+
+/* ---- what there is ---- */
+static double rate_of(const XRRModeInfo *m)
+{
+    double v = m->vTotal;
+    if (m->modeFlags & RR_DoubleScan)
+        v *= 2;
+    if (m->modeFlags & RR_Interlace)
+        v /= 2;
+    return m->hTotal && v ? (double) m->dotClock / (m->hTotal * v) : 0;
+}
+
+static const XRRModeInfo *mode_info(XRRScreenResources *r, RRMode id)
+{
+    for (int i = 0; i < r->nmode; i++)
+        if (r->modes[i].id == id)
+            return &r->modes[i];
+    return NULL;
+}
+
+static void read_screens(Display *d)
+{
+    S.n = 0;
+    if ((S.fake = read_fake()))
+        return;
+    XRRScreenResources *r = XRRGetScreenResourcesCurrent(d, DefaultRootWindow(d));
+    if (!r)
+        return;
+    RROutput primary = XRRGetOutputPrimary(d, DefaultRootWindow(d));
+    for (int i = 0; i < r->noutput && S.n < MAX_OUT; i++) {
+        XRROutputInfo *o = XRRGetOutputInfo(d, r, r->outputs[i]);
+        if (!o)
+            continue;
+        if (o->connection != RR_Connected) {
+            XRRFreeOutputInfo(o);
+            continue;
+        }
+        Out *u = &S.out[S.n++];
+        memset(u, 0, sizeof *u);
+        snprintf(u->name, sizeof u->name, "%s", o->name);
+        RRMode cur = 0;
+        if (o->crtc) {
+            XRRCrtcInfo *c = XRRGetCrtcInfo(d, r, o->crtc);
+            if (c) {
+                cur = c->mode;
+                u->x = u->want_x = c->x;
+                u->y = u->want_y = c->y;
+                u->rot = u->want_rot = c->rotation & RR_Rotate_90 ? 1 : c->rotation & RR_Rotate_180 ? 2
+                                     : c->rotation & RR_Rotate_270 ? 3 : 0;
+                XRRFreeCrtcInfo(c);
+            }
+        }
+        u->on = u->want_on = cur != 0;
+        u->primary = u->want_primary = r->outputs[i] == primary;
+        u->cur = -1;
+        for (int k = 0; k < o->nmode && u->n_modes < MAX_MODES; k++) {
+            const XRRModeInfo *m = mode_info(r, o->modes[k]);
+            if (!m)
+                continue;
+            double hz = rate_of(m);
+            int dup = -1;               /* the same size and rate twice: once */
+            for (int j = 0; j < u->n_modes; j++)
+                if (!strcmp(u->modes[j], m->name) && fabs(u->rates[j] - hz) < 0.05)
+                    dup = j;
+            if (dup >= 0) {
+                if (m->id == cur)
+                    u->cur = dup;
+                continue;
+            }
+            int j = u->n_modes++;
+            snprintf(u->modes[j], sizeof u->modes[0], "%ux%u", m->width, m->height);
+            u->rates[j] = hz;
+            snprintf(u->labels[j], sizeof u->labels[0], "%u × %u, %.0f Hz%s", m->width, m->height, hz,
+                     k < o->npreferred ? _("  (its own)") : "");
+            u->label_ptr[j] = u->labels[j];
+            if (m->id == cur)
+                u->cur = j;
+        }
+        if (u->cur < 0)
+            u->cur = 0;
+        u->want = u->cur;
+        XRRFreeOutputInfo(o);
+    }
+    XRRFreeScreenResources(r);
+}
+
+/* ---- the controls ---- */
+static void snap(int i);
+static void on_mode(SxWidget *w, void *data)
+{
+    Out *u = data;
+    u->want = sx_dropdown_get(w);
+    snap((int) (u - S.out));            /* another size: still edge to edge */
+    if (S.pic)
+        sx_widget_redraw(S.pic);
+    form_show_apply(S.form, 1);     /* the screens changed: Apply / Revert, only now */
+    form_changed(S.form);
+}
+
+static void on_on(SxWidget *w, void *data)
+{
+    Out *u = data;
+    u->want_on = sx_check_get(w);
+    if (S.pic)
+        sx_widget_redraw(S.pic);
+    form_show_apply(S.form, 1);     /* the screens changed: Apply / Revert, only now */
+    form_changed(S.form);
+}
+
+/* the main screen: one of them always; switching one on switches the others off */
+static void on_primary(SxWidget *w, void *data)
+{
+    Out *u = data;
+    if (!sx_check_get(w)) {
+        sx_check_set(w, 1);             /* one stays the main one: pick another instead */
+        return;
+    }
+    for (int i = 0; i < S.n; i++) {
+        S.out[i].want_primary = &S.out[i] == u;
+        if (S.out[i].primary_w && &S.out[i] != u)
+            sx_check_set(S.out[i].primary_w, 0);
+    }
+    if (S.pic)
+        sx_widget_redraw(S.pic);
+    form_show_apply(S.form, 1);     /* the screens changed: Apply / Revert, only now */
+    form_changed(S.form);
+}
+
+/* ---- the picture: the screens as rectangles, dragged into place ---- */
+typedef struct {
+    SxWidget base;
+    double sc;                      /* desktop pixels → picture pixels, kept while dragging */
+    int ox, oy, bx, by;             /* the picture's origin, the desktop's corner it shows there */
+    int dragging, grab_x, grab_y, from_x, from_y;
+} Pic;
+
+static void layout_map(Pic *p)
+{
+    int minx = 1 << 30, miny = 1 << 30, maxx = -(1 << 30), maxy = -(1 << 30);
+    for (int i = 0; i < S.n; i++) {
+        int w, h;
+        out_size(&S.out[i], 1, &w, &h);
+        Out *u = &S.out[i];
+        if (u->want_x < minx) minx = u->want_x;
+        if (u->want_y < miny) miny = u->want_y;
+        if (u->want_x + w > maxx) maxx = u->want_x + w;
+        if (u->want_y + h > maxy) maxy = u->want_y + h;
+    }
+    if (!S.n)
+        minx = miny = 0, maxx = maxy = 1;
+    int m = sx_px(p->base.win->app, 16), aw = p->base.w - 2 * m, ah = p->base.h - 2 * m;
+    double bw = maxx - minx, bh = maxy - miny;
+    p->sc = fmin(aw / bw, ah / bh) * 0.85;
+    p->bx = minx, p->by = miny;
+    p->ox = p->base.x + (p->base.w - (int) (bw * p->sc)) / 2;
+    p->oy = p->base.y + (p->base.h - (int) (bh * p->sc)) / 2;
+}
+
+static void pic_paint(SxWidget *w, SxCanvas *c)
+{
+    Pic *p = (Pic *) w;
+    SxApp *a = w->win->app;
+    SxTheme *t = &a->theme;
+    sx_rrect(c, &t->sidebar, w->x, w->y, w->w, w->h, sx_px(a, t->radius));
+    if (!p->dragging)
+        layout_map(p);
+    XftFont *bold = a->font_bold ? a->font_bold : a->font, *small = a->font_small ? a->font_small : a->font;
+    for (int k = 0; k <= S.n; k++) {    /* the picked one last: on top */
+        int i = k < S.n ? (k == S.sel ? -1 : k) : S.sel;
+        if (i < 0 || i >= S.n)
+            continue;
+        Out *u = &S.out[i];
+        int ww, hh;
+        out_size(u, 1, &ww, &hh);
+        int x = p->ox + (int) ((u->want_x - p->bx) * p->sc), y = p->oy + (int) ((u->want_y - p->by) * p->sc);
+        int rw = (int) (ww * p->sc), rh = (int) (hh * p->sc);
+        XftColor fill;
+        if (i == S.sel)
+            sx_color_mix(a, &t->surface, &t->accent, 30, &fill);
+        else
+            fill = t->surface;
+        sx_rrect_border(c, &fill, i == S.sel ? &t->accent : &t->border, x, y, rw, rh, sx_px(a, t->radius),
+                        sx_px(a, i == S.sel ? 2 : 1));
+        char size[32];
+        snprintf(size, sizeof size, "%d × %d", ww, hh);
+        const XftColor *tc = u->want_on ? &t->fg : &t->disabled;
+        int lh = sx_font_height(bold), sh = sx_font_height(small), room = rw - sx_px(a, 6);
+        int ty = y + (rh - lh - sh) / 2;
+        char fit[96];                   /* a narrow one (turned on its side): cut with "…" */
+        sx_text_fit(a, bold, u->name, room > 1 ? room : 1, fit, sizeof fit);
+        sx_text(c, bold, tc, x + (rw - sx_text_width(a, bold, fit)) / 2, ty, fit);
+        sx_text_fit(a, small, u->want_on ? size : _("off"), room > 1 ? room : 1, fit, sizeof fit);
+        sx_text(c, small, &t->dim, x + (rw - sx_text_width(a, small, fit)) / 2, ty + lh, fit);
+        if (u->want_primary && S.n > 1)
+            sx_text(c, small, &t->accent, x + sx_px(a, 6), y + sx_px(a, 4), _("main"));
+    }
+}
+
+static void pic_size(SxWidget *w, int *width, int *height)
+{
+    *width = sx_px(w->win->app, 400);
+    *height = sx_px(w->win->app, 220);
+}
+
+static void show_sel(void)
+{
+    for (int i = 0; i < S.n; i++)
+        form_show_group(S.form, G_OUT + i, i == S.sel);
+    if (S.pic)
+        sx_window_relayout(S.pic->win);
+}
+
+static void pic_press(SxWidget *w, int x, int y, int button)
+{
+    Pic *p = (Pic *) w;
+    if (button != Button1)
+        return;
+    layout_map(p);
+    int mx = x + w->x, my = y + w->y, hit = -1;
+    for (int k = 0; k <= S.n; k++) {    /* the topmost under the mouse: the picked one first */
+        int i = k == 0 ? S.sel : k - 1;
+        if (k && i == S.sel)
+            continue;
+        if (i < 0 || i >= S.n)
+            continue;
+        int ww, hh;
+        out_size(&S.out[i], 1, &ww, &hh);
+        int rx = p->ox + (int) ((S.out[i].want_x - p->bx) * p->sc), ry = p->oy + (int) ((S.out[i].want_y - p->by) * p->sc);
+        if (mx >= rx && my >= ry && mx < rx + (int) (ww * p->sc) && my < ry + (int) (hh * p->sc)) {
+            hit = i;
+            break;
+        }
+    }
+    if (hit < 0)
+        return;
+    if (hit != S.sel) {
+        S.sel = hit;
+        show_sel();
+    }
+    p->dragging = S.n > 1;
+    p->grab_x = mx, p->grab_y = my;
+    p->from_x = S.out[hit].want_x, p->from_y = S.out[hit].want_y;
+    sx_widget_redraw(w);
+}
+
+static void pic_drag(SxWidget *w, int x, int y)
+{
+    Pic *p = (Pic *) w;
+    if (!p->dragging)
+        return;
+    Out *u = &S.out[S.sel];
+    u->want_x = p->from_x + (int) ((x + w->x - p->grab_x) / p->sc);
+    u->want_y = p->from_y + (int) ((y + w->y - p->grab_y) / p->sc);
+    sx_widget_redraw(w);
+}
+
+static int overlaps(int i, int x, int y, int w, int h)
+{
+    for (int j = 0; j < S.n; j++) {
+        if (j == i || !S.out[j].want_on)
+            continue;
+        int ow, oh;
+        out_size(&S.out[j], 1, &ow, &oh);
+        if (x < S.out[j].want_x + ow && x + w > S.out[j].want_x && y < S.out[j].want_y + oh && y + h > S.out[j].want_y)
+            return 1;
+    }
+    return 0;
+}
+
+/* let go: edge to edge with the nearest other screen (no gap, no overlap), lined up when close */
+static void snap(int i)
+{
+    Out *m = &S.out[i];
+    int mw, mh;
+    out_size(m, 1, &mw, &mh);
+    long best = -1;
+    int bx = 0, by = 0, thr = (mw > mh ? mw : mh) / 8;
+    for (int j = 0; j < S.n; j++) {
+        Out *o = &S.out[j];
+        if (j == i || !o->want_on)
+            continue;
+        int ow, oh;
+        out_size(o, 1, &ow, &oh);
+        int cand[4][2];
+        for (int side = 0; side < 4; side++) {
+            int x, y;
+            if (side < 2) {             /* right of it, left of it */
+                x = side == 0 ? o->want_x + ow : o->want_x - mw;
+                y = m->want_y < o->want_y - mh + 1 ? o->want_y - mh + 1 : m->want_y > o->want_y + oh - 1 ? o->want_y + oh - 1 : m->want_y;
+                if (abs(y - o->want_y) < thr)
+                    y = o->want_y;
+                else if (abs(y + mh - o->want_y - oh) < thr)
+                    y = o->want_y + oh - mh;
+            } else {                    /* under it, above it */
+                y = side == 2 ? o->want_y + oh : o->want_y - mh;
+                x = m->want_x < o->want_x - mw + 1 ? o->want_x - mw + 1 : m->want_x > o->want_x + ow - 1 ? o->want_x + ow - 1 : m->want_x;
+                if (abs(x - o->want_x) < thr)
+                    x = o->want_x;
+                else if (abs(x + mw - o->want_x - ow) < thr)
+                    x = o->want_x + ow - mw;
+            }
+            cand[side][0] = x, cand[side][1] = y;
+        }
+        for (int side = 0; side < 4; side++) {
+            int x = cand[side][0], y = cand[side][1];
+            if (overlaps(i, x, y, mw, mh))
+                continue;
+            long d = (long) (x - m->want_x) * (x - m->want_x) + (long) (y - m->want_y) * (y - m->want_y);
+            if (best < 0 || d < best)
+                best = d, bx = x, by = y;
+        }
+    }
+    if (best >= 0)                      /* alone (or every place taken): it stays where it was let go */
+        m->want_x = bx, m->want_y = by;
+    /* the desktop starts at 0, 0 */
+    int minx = 1 << 30, miny = 1 << 30;
+    for (int j = 0; j < S.n; j++)
+        if (S.out[j].want_on) {
+            if (S.out[j].want_x < minx) minx = S.out[j].want_x;
+            if (S.out[j].want_y < miny) miny = S.out[j].want_y;
+        }
+    for (int j = 0; minx < (1 << 30) && j < S.n; j++)
+        S.out[j].want_x -= minx, S.out[j].want_y -= miny;
+}
+
+static void pic_release(SxWidget *w, int x, int y, int inside)
+{
+    (void) x; (void) y; (void) inside;
+    Pic *p = (Pic *) w;
+    if (!p->dragging)
+        return;
+    p->dragging = 0;
+    snap(S.sel);
+    sx_widget_redraw(w);
+    form_show_apply(S.form, 1);     /* the screens changed: Apply / Revert, only now */
+    form_changed(S.form);
+}
+
+static const SxClass PIC = { .name = "screens", .paint = pic_paint, .size = pic_size, .press = pic_press,
+                             .drag = pic_drag, .release = pic_release };
+
+static SxWidget *pic_new(SxWindow *win)
+{
+    Pic *p = calloc(1, sizeof *p);
+    p->base.cls = &PIC;
+    p->base.visible = 1;
+    sx_window_add(win, &p->base);
+    return &p->base;
+}
+
+static void on_rot(SxWidget *w, void *data)
+{
+    if (!sx_check_get(w))
+        return;
+    Out *u = &S.out[S.sel];
+    u->want_rot = (int) (intptr_t) data;
+    snap(S.sel);                        /* turned, it may touch another now */
+    sx_widget_redraw(S.pic);
+    form_show_apply(S.form, 1);     /* the screens changed: Apply / Revert, only now */
+    form_changed(S.form);
+}
+
+/* only names xrandr can take on a command line without quoting surprises */
+static int safe(const char *s)
+{
+    for (; *s; s++)
+        if (!isalnum((unsigned char) *s) && !strchr("-_.x", *s))
+            return 0;
+    return 1;
+}
+
+static void args(char *out, size_t n, int wanted)
+{
+    size_t len = 0;
+    out[0] = 0;
+    for (int i = 0; i < S.n && len < n; i++) {
+        Out *u = &S.out[i];
+        int on = wanted ? u->want_on : u->on, m = wanted ? u->want : u->cur, pr = wanted ? u->want_primary : u->primary;
+        if (!safe(u->name) || !safe(u->modes[m]))
+            continue;
+        int x = wanted ? u->want_x : u->x, y = wanted ? u->want_y : u->y, rot = wanted ? u->want_rot : u->rot;
+        char rate[32] = "";
+        if (u->rates[m] > 1)            /* none known (a virtual screen): xrandr picks */
+            snprintf(rate, sizeof rate, " --rate %.2f", u->rates[m]);
+        if (!on)
+            len += (size_t) snprintf(out + len, n - len, " --output %s --off", u->name);
+        else
+            len += (size_t) snprintf(out + len, n - len, " --output %s --mode %s%s --pos %dx%d --rotate %s%s", u->name,
+                                     u->modes[m], rate, x, y, ROT_XR[rot & 3], pr ? " --primary" : "");
+    }
+}
+
+static int run_xrandr(const char *a)
+{
+    char cmd[1200];
+    snprintf(cmd, sizeof cmd, "xrandr%s 2>/dev/null", a);
+    return system(cmd) == 0;
+}
+
+static void save(void)
+{
+    char path[1100];
+    sx_config_path("slynx/screen", path, sizeof path);
+    FILE *f = fopen(path, "w");
+    if (!f)
+        return;
+    char a[1024];
+    args(a, sizeof a, 1);
+    fprintf(f, "# slynx: the screens, as xrandr takes them (slynxsys → Appearance → Screen writes this;\n"
+               "# the session sets them at login)\nxrandr%s\n", a);
+    fclose(f);
+}
+
+/* ---- keep it, or back it goes ---- */
+static void show_keep(int on)
+{
+    form_show_group(S.form, G_KEEP, on);
+}
+
+static void tick(SxApp *app, void *data)
+{
+    (void) data;
+    if (--S.seconds <= 0) {
+        S.timer = 0;
+        run_xrandr(S.undo);
+        show_keep(0);
+        sys_status(_("The screen went back to how it was."));
+        sys_go("desktop/appearance");
+        return;
+    }
+    char t[96];
+    snprintf(t, sizeof t, ngettext("Keep this? It goes back in %d s.", "Keep this? It goes back in %d s.",
+                                   (unsigned long) S.seconds), S.seconds);
+    sx_label_set(S.keep_text, t);
+    S.timer = sx_after(app, 1000, tick, NULL);
+}
+
+static void on_keep(SxWidget *w, void *data)
+{
+    (void) data;
+    if (S.timer)
+        sx_after_cancel(w->win->app, S.timer);
+    S.timer = 0;
+    save();
+    show_keep(0);
+    sys_status(_("Kept, and set again at every login."));
+    sys_go("desktop/appearance");
+}
+
+int screen_changed(void)
+{
+    for (int i = 0; i < S.n; i++) {
+        Out *u = &S.out[i];
+        if (u->want != u->cur || u->want_on != u->on || u->want_primary != u->primary || u->want_x != u->x ||
+            u->want_y != u->y || u->want_rot != u->rot)
+            return 1;
+    }
+    return 0;
+}
+
+/* Apply on the Screen tab: the new one now, and 15 seconds to say yes */
+int screen_apply(SxApp *app, char *msg, int len)
+{
+    int any = 0;
+    for (int i = 0; i < S.n; i++)
+        any |= S.out[i].want_on;
+    if (!any) {
+        snprintf(msg, (size_t) len, "%s", _("At least one screen stays on."));
+        return 0;
+    }
+    char a[1024];
+    args(S.undo, sizeof S.undo, 0);
+    args(a, sizeof a, 1);
+    if (S.fake) {                       /* made-up screens: only say it, take it as done */
+        fprintf(stderr, "slynxsys (test screens): xrandr%s\n", a);
+        for (int i = 0; i < S.n; i++) {
+            Out *u = &S.out[i];
+            u->cur = u->want, u->on = u->want_on, u->primary = u->want_primary;
+            u->x = u->want_x, u->y = u->want_y, u->rot = u->want_rot;
+        }
+        snprintf(msg, (size_t) len, "Test screens: xrandr%.200s", a);
+        return 1;
+    }
+    if (!run_xrandr(a)) {
+        snprintf(msg, (size_t) len, "%s", _("xrandr couldn't set it; nothing changed."));
+        return 0;
+    }
+    S.seconds = REVERT_SECONDS + 1;
+    tick(app, NULL);
+    show_keep(1);
+    snprintf(msg, (size_t) len, "%s", _("The screen changed. Keep it, or it goes back by itself."));
+    return 1;
+}
+
+void screen_build(SysForm *f)
+{
+    SxWindow *win = form_window(f);
+    S.form = f;
+    if (S.timer)                    /* the page is built again while asking: stop asking */
+        sx_after_cancel(win->app, S.timer);
+    S.timer = 0;
+    read_screens(win->app->dpy);
+    S.sel = 0;
+    for (int i = 0; i < S.n; i++)
+        if (S.out[i].primary)
+            S.sel = i;
+    form_heading(f, S.n > 1 ? N_("Screens") : N_("Screen"));
+
+    S.pic = pic_new(win);
+    form_tall(f, S.pic, 220);
+    for (int i = 0; i < S.n; i++) {     /* the picked one's settings under the picture */
+        Out *u = &S.out[i];
+        form_group(f, G_OUT + i);
+        SxWidget *name = sx_label_new(win, u->name, SX_LABEL_BOLD);
+        form_line_left(f, &name, 1);
+        if (S.n > 1) {
+            u->on_w = sx_toggle_new(win, _("On"), u->on);
+            u->primary_w = sx_toggle_new(win, _("Main screen"), u->primary);
+            sx_widget_on_change(u->on_w, on_on, u);
+            sx_widget_on_change(u->primary_w, on_primary, u);
+            SxWidget *line[2] = { u->on_w, u->primary_w };
+            form_line_left(f, line, 2);
+        }
+        u->dd = sx_dropdown_new(win, u->label_ptr, u->n_modes, u->cur);
+        sx_widget_on_change(u->dd, on_mode, u);
+        form_row(f, N_("Mode"), u->dd);
+        static const char *const ROT_NAMES[4] = { N_("Normal"), N_("Left"), N_("Upside down"), N_("Right") };
+        for (int k = 0; k < 4; k++) {
+            u->rot_w[k] = sx_radio_new(win, ROT_NAMES[k], 50 + i, k == u->rot);
+            sx_widget_on_change(u->rot_w[k], on_rot, (void *) (intptr_t) k);
+        }
+        form_line(f, N_("Rotation"), u->rot_w, 4);
+    }
+    form_group(f, 0);
+    if (!S.n)
+        form_text(f, N_("XRandR shows no connected screen here."));
+    S.keep_text = sx_label_new(win, "", SX_LABEL_NORMAL);
+    S.keep = sx_button_new(win, _("Keep it"), SX_BUTTON_ACCENT);
+    sx_widget_on_change(S.keep, on_keep, NULL);
+    SxWidget *kl[2] = { S.keep, S.keep_text };
+    form_group(f, G_KEEP);
+    form_line(f, NULL, kl, 2);
+    form_group(f, 0);
+    show_keep(0);
+    show_sel();
+
+    form_heading(f, N_("Size"));
+    static const char *const SCALES[] = { "auto", "1", "1.5", "2" }, *const SCALE_NAMES[] = { N_("Auto"), N_("1×"), N_("1.5×"), N_("2×") };
+    form_theme_choice(f, N_("Scale"), "scale", SCALES, SCALE_NAMES, 4);
+    form_text(f, N_("Auto takes the screen's Xft.dpi (96 = 1×)."));
+}

@@ -1,0 +1,8 @@
+# where xwmconfig and startx look for desktops (Slackware, and most systems with startx);
+# a package may put it elsewhere
+option('xinitdir', type : 'string', value : '/etc/X11/xinit',
+       description : 'folder for xinitrc.slynx (startx, xwmconfig)')
+# the fun languages (extras/languages: Pirate, Pirate (salty), Wizard, Wienerisch, LOLCAT): not
+# installed unless asked, as millerX keeps them out of its package
+option('fun_languages', type : 'boolean', value : false,
+       description : 'also install the fun languages from extras/languages')

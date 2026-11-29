@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=slynxtraffic
+GenericName=Outgoing traffic
+Comment=Who talks to where: every outgoing connection, by program
+Exec=slynxtraffic
+Icon=slynxtraffic
+Categories=System;Security;Network;
+Terminal=false
