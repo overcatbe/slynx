@@ -142,6 +142,10 @@ ninja -C build uninstall
 That leaves what the install scripts made on the machine: delete `/etc/rc.d/rc.slynx-guard` and
 the slynx block in `rc.local` and `rc.local_shutdown` by hand.
 
+## Contributing
+
+Pull requests are welcome, no issue needed first: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Documentation
 
 - [docs/design.md](docs/design.md): what slynx is, how it's built, the decisions, the road
