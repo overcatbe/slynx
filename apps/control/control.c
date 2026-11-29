@@ -25,6 +25,8 @@
 #include "sysinfo.h"                    /* the meters: the same code as slynxsys → Monitor */
 #include "gpu.h"
 #include <X11/Xatom.h>
+#include <X11/Xutil.h>
+#include <stdint.h>
 #include <X11/keysym.h>
 #include <ctype.h>
 #include <dirent.h>
@@ -824,17 +826,87 @@ static void on_other(SxApp *a, XEvent *ev, void *data)
     status_xevent(a, ev);               /* XFixes: slynxclip came or went (status.c) */
 }
 
+/* ---- glass: the screen as it was when Super was pressed, blurred, under a veil of the theme ----
+ * One picture, taken before our own window shows (not live: what moves behind it stays still,
+ * which nobody minds for the few seconds this is open). Read at a quarter of the size, blurred
+ * there (three box passes each way look like a soft Gaussian), drawn stretched back over the
+ * screen; Xrender's bilinear filter smooths the rest. Fails quietly: then the plain dark veil. */
+#define GLASS_STEP 4                    /* read every 4th pixel each way: a sixteenth of the work */
+#define GLASS_RADIUS 6                  /* in quarter pixels: about 24 on the screen */
+static SxImage *GLASS;
+
+static void box_pass(uint32_t *src, uint32_t *dst, int w, int h, int r, int horizontal)
+{
+    int n = horizontal ? w : h, lines = horizontal ? h : w;
+    for (int l = 0; l < lines; l++) {
+        unsigned sum[3] = { 0, 0, 0 };
+        #define PX(i) src[horizontal ? (size_t) l * (size_t) w + (size_t) (i) : (size_t) (i) * (size_t) w + (size_t) l]
+        #define OUT(i) dst[horizontal ? (size_t) l * (size_t) w + (size_t) (i) : (size_t) (i) * (size_t) w + (size_t) l]
+        for (int i = -r; i <= r; i++) {
+            uint32_t p = PX(i < 0 ? 0 : i >= n ? n - 1 : i);
+            sum[0] += (p >> 16) & 0xff, sum[1] += (p >> 8) & 0xff, sum[2] += p & 0xff;
+        }
+        unsigned d = (unsigned) (2 * r + 1);
+        for (int i = 0; i < n; i++) {
+            OUT(i) = 0xff000000u | (sum[0] / d) << 16 | (sum[1] / d) << 8 | sum[2] / d;
+            uint32_t in = PX(i + r + 1 >= n ? n - 1 : i + r + 1), out = PX(i - r < 0 ? 0 : i - r);
+            sum[0] += ((in >> 16) & 0xff) - ((out >> 16) & 0xff);
+            sum[1] += ((in >> 8) & 0xff) - ((out >> 8) & 0xff);
+            sum[2] += (in & 0xff) - (out & 0xff);
+        }
+        #undef PX
+        #undef OUT
+    }
+}
+
+static void glass_take(SxApp *a, int W, int H)
+{
+    XImage *im = XGetImage(a->dpy, a->root, 0, 0, (unsigned) W, (unsigned) H, AllPlanes, ZPixmap);
+    if (!im)
+        return;
+    int w = W / GLASS_STEP, h = H / GLASS_STEP;
+    uint32_t *px = w > 0 && h > 0 ? malloc((size_t) w * (size_t) h * 4) : NULL;
+    uint32_t *tmp = px ? malloc((size_t) w * (size_t) h * 4) : NULL;
+    if (px && tmp) {
+        /* the usual 24/32-bit TrueColor read straight from the bytes; anything else through XGetPixel */
+        int fast = im->bits_per_pixel == 32 && im->red_mask == 0xff0000 && im->green_mask == 0xff00
+                   && im->blue_mask == 0xff && im->byte_order == LSBFirst;
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                int sx = x * GLASS_STEP + GLASS_STEP / 2, sy = y * GLASS_STEP + GLASS_STEP / 2;
+                uint32_t p = fast ? *(uint32_t *) (im->data + (size_t) sy * (size_t) im->bytes_per_line + (size_t) sx * 4)
+                                  : (uint32_t) XGetPixel(im, sx, sy);
+                px[(size_t) y * (size_t) w + (size_t) x] = 0xff000000u | (p & 0xffffff);
+            }
+        for (int k = 0; k < 3; k++) {
+            box_pass(px, tmp, w, h, GLASS_RADIUS, 1);
+            box_pass(tmp, px, w, h, GLASS_RADIUS, 0);
+        }
+        GLASS = sx_image_new(a, px, w, h);
+    }
+    free(px);
+    free(tmp);
+    XDestroyImage(im);
+}
+
 /* ---- drawing and placing ---- */
 static void paint(SxWindow *w, SxCanvas *c, void *data)
 {
     (void) data;
     SxApp *a = w->app;
     SxTheme *t = &a->theme;
-    /* the whole desktop, darkened: the theme's window colour, mostly covering (premultiplied) */
+    /* glass: the blurred screen, the theme's window colour over it half see-through; without it the
+     * desktop darkened, the theme's window colour mostly covering (premultiplied) */
     double al = 0.95;
+    if (GLASS) {
+        XRenderColor clear = { 0, 0, 0, 0 };
+        XRenderFillRectangle(a->dpy, PictOpSrc, c->pic, &clear, 0, 0, (unsigned) w->w, (unsigned) w->h);
+        sx_image_draw(c, GLASS, 0, 0, w->w, w->h);
+        al = 0.62;
+    }
     XRenderColor dim = { (unsigned short) (t->bg.color.red * al), (unsigned short) (t->bg.color.green * al),
                          (unsigned short) (t->bg.color.blue * al), (unsigned short) (0xffff * al) };
-    XRenderFillRectangle(a->dpy, PictOpSrc, c->pic, &dim, 0, 0, (unsigned) w->w, (unsigned) w->h);
+    XRenderFillRectangle(a->dpy, GLASS ? PictOpOver : PictOpSrc, c->pic, &dim, 0, 0, (unsigned) w->w, (unsigned) w->h);
     /* the tray icon under the mouse (or chosen with Tab): its name, under the row */
     for (int i = 0; i < C.n_tray; i++)
         if (C.tray_cells[i]->hover || C.tray_cells[i]->focus) {
@@ -986,6 +1058,7 @@ int main(void)
     sx_use_argb(a);                     /* see-through: the desktop shows, darkened */
     a->on_theme = on_theme;
     int W = DisplayWidth(a->dpy, a->screen), H = DisplayHeight(a->dpy, a->screen);
+    glass_take(a, W, H);                /* before our window is there: the screen as it is now */
     C.win = sx_popup_new(a, 0, 0, W, H, paint, NULL, NULL);
     if (!C.win)
         return 1;
