@@ -1,101 +1,100 @@
-# slynx: what it is and how it's built
+# slynx: design
 
-**S**lackware in front, **X** at the end, a lynx in the middle.
+slynx is a desktop environment for X11, and for X11 only. GNOME has become Wayland-only, KDE
+Plasma has dropped its X11 session, and GTK has deprecated its X11 backend ahead of GTK 5. slynx
+is built for users who stay on X11 and want a complete, modern desktop there: written in plain C,
+configured in plain text, and free of GNOME, KDE and Wayland components.
 
-slynx is a desktop for X11, and only X11. GNOME is Wayland-only, KDE Plasma drops its X11
-session, GTK has deprecated its X11 backend and plans to remove it in GTK 5. slynx is for
-everyone who wants to stay on X11: modern-looking, light, plain C, plain text config, and
-nothing from GNOME, KDE or Wayland inside.
-
-## The layers
+## Architecture
 
 ```
-slynx programs   settings · menu · window manager · panel · millerX · AIcove …
-                 ────────────────────────────────────────────────────────────
-libslynx         our widgets, the theme, scaling, layout
-                 ────────────────────────────────────────────────────────────
-X11 base         libX11 · XRender · Xft / fontconfig / freetype
-                 ────────────────────────────────────────────────────────────
-X server         Xorg (or any X server: XLibre, Xephyr …)
+slynx programs   window manager · panel · overview · menu · settings · file manager · tools
+                 ────────────────────────────────────────────────────────────────────────
+libslynx         widgets, theme, scaling, layout, input, touch, translations
+                 ────────────────────────────────────────────────────────────────────────
+X11 base         libX11 · XRender · Xft / fontconfig / freetype · X extensions
+                 ────────────────────────────────────────────────────────────────────────
+X server         Xorg, or any X server (XLibre, Xephyr …)
 ```
 
-- **We don't write an X server.** X.Org does that, and slynx relies on it. The client libraries
-  (libX11, Xft, fontconfig, freetype) are needed by every X program, also through XWayland,
-  so they will be kept alive for a long time.
-- **No GTK, no GLib, no Qt.** slynx draws its own widgets on Xlib and Xft. The toolkit grows one
-  element at a time, exactly as the slynx programs need them.
-- **Freedesktop conventions are fine**: `.desktop` files, icon themes, XDG folders. They are
-  plain files and folders that every desktop shares, not code we depend on.
-- Planned extras, built in instead of linked: stb_image (PNG, JPEG) and nanosvg (SVG icons),
-  each a single file. No librsvg (that's GNOME).
+- **The X server is not part of slynx.** slynx relies on X.Org. The client libraries it uses
+  (libX11, Xft, fontconfig, freetype) are required by every X program, including those running
+  under XWayland, and will remain maintained for the foreseeable future.
+- **No GTK, GLib or Qt.** slynx draws its own widgets on Xlib and Xft. The toolkit grows with the
+  needs of the slynx programs.
+- **Freedesktop conventions are used where they are plain files:** `.desktop` entries, icon
+  themes, XDG directories, the thumbnail cache. They are shared between desktops; slynx depends
+  on no code behind them.
+- **Bundled code is limited to single-file libraries:** NanoSVG for SVG icons. Pictures are read
+  with the system's libpng, libjpeg and libwebp.
 
-## Decisions so far
+## Principles
 
-- **No GNOME, KDE or Wayland, checked:** slynx's programs link X.Org's libraries, fontconfig and
-  libc, nothing else, and call no GLib, GTK, Pango, Qt or Wayland function. `meson test` runs
-  `tools/check-deps` on every program and fails if one ever does. What the system's own libraries
-  bring further down (FreeType built with HarfBuzz, which some systems build with GLib) is the
-  system's business: slynx calls none of it.
-
-- **Language:** C (C11), built with meson. POSIX only, so the BSDs can build it too.
-- **Licence:** GPL-3.0-or-later (fits with millerX, GPL-2.0-or-later, and AIcove, GPL-3.0-or-later).
-- **Look:** sharp corners (radius 2–4 px), flat colours, depth (shadows, later blur) from slynx's
-  own compositor rather than painted bevels. Everything comes from one theme file: see [theme.md](theme.md).
-- **Font:** a setting like the colours. Any font works; bitmap fonts stay crisp at their native
+- **Verified independence.** slynx programs link only X.Org's libraries, fontconfig, the libraries
+  listed in the README, and libc. They call no GLib, GTK, Pango, Qt or Wayland function. `meson
+  test` runs `tools/check-deps` on every program and fails if that ever changes. Dependencies
+  pulled in further down by the system's own libraries (for example FreeType built with HarfBuzz)
+  are outside slynx's scope.
+- **Language and build:** C11, meson, POSIX interfaces wherever possible.
+- **Licence:** GPL-3.0-or-later.
+- **Look:** sharp corners (radius 2–4 px) and flat colours. Depth (shadows, fades, the glass of the
+  overview) comes from slynx's own compositor, not from painted bevels. All of it is defined in
+  one theme file: see [theme.md](theme.md).
+- **Fonts** are a setting like colours. Any font works; bitmap fonts are drawn crisp at their native
   sizes.
-- **Scale:** from the desktop's `Xft.dpi`, or set in the theme. Never guessed from the monitor.
-- **Window frames:** drawn by the slynx window manager (the X11 way), not by each program
-  (no client-side decorations).
+- **Scale** comes from the desktop's `Xft.dpi` or from the theme, never from the monitor's
+  reported size.
+- **Window frames** are drawn by the window manager (server-side decorations), not by each program.
+- **Settings live in slynxsys.** Programs have no settings windows of their own; their files are
+  `~/.config/slynx/<program>`, written by slynxsys.
 
 ## Names
 
-Every program of ours starts with **slynx**: it says at once that it is ours, built on libslynx,
-without GTK, GLib or Qt (`meson test` checks all of them). Two kinds:
+Every slynx program starts with **slynx**. Two forms:
 
-- **Programs you open** (a window you start: menu, Super, the bar): one word, no hyphen:
-  slynxsys, slynxterm, slynxedit, millerSX, slynxsvg, slynxtraffic, slynxcontrol, slynxnav,
-  slynxbar, slynxlock, slynxnote.
-- **Background parts** (they run on their own, you never start them): with a hyphen:
-  slynx-wm, slynx-keyring, slynx-power, slynx-guardd, slynx-roothelper.
+- **Programs a user opens** are one word: slynxsys, slynxterm, slynxedit, slynxsvg, slynxview,
+  slynxshot, slynxtraffic, slynxcontrol, slynxnav, slynxbar, slynxlock, slynxnote. The file
+  manager, millerSX, is the one exception.
+- **Background components** carry a hyphen: slynx-wm, slynx-keyring, slynx-power, slynx-guardd,
+  slynx-roothelper, slynx-mount.
 
-A new one gets its name by that rule. Its settings, if any, live in slynxsys (never a settings
-window of its own); its file is `~/.config/slynx/<short name>` (edit, miller, power …).
+## One theme for every program
 
-## One control system for everything
+One theme file and one settings program decide how every program looks, not only slynx's own.
+For the others, slynx writes their native formats:
 
-One theme file and one settings program decide how *everything* looks, not only slynx's own
-programs. For the others, slynx writes their formats:
-
-| Who | How |
+| Programs | Mechanism |
 | --- | --- |
-| slynx programs, the slynx window manager | read the theme file directly |
-| GTK 3 programs (Firefox, Thunderbird, GIMP …) | `~/.config/gtk-3.0/settings.ini` + a generated `gtk.css` with the colours |
-| GTK 4 programs | `~/.config/gtk-4.0/gtk.css` (they listen only partly) |
-| live changes | a small slynx XSETTINGS daemon (the X11 standard GTK programs follow) |
-| Qt programs | a qt5ct / qt6ct colour scheme |
-| old X11 programs (xterm, xpdf, Motif) | `~/.Xresources` |
-| cursor, icon theme, fonts | handed to all of the above |
+| slynx programs, slynx-wm | read the theme file directly |
+| GTK 3 (Firefox, Thunderbird, GIMP …) | `~/.config/gtk-3.0/settings.ini` and a generated block in `gtk.css` |
+| GTK 4 | a generated block in `~/.config/gtk-4.0/gtk.css` (partly honoured) |
+| live changes | XSETTINGS, served by slynx-wm |
+| Qt | the colour scheme in `kdeglobals` |
+| fonts for every program | a user fontconfig file |
+| classic X11 programs (xterm, xpdf, Motif) | `~/.Xresources` |
 
-GTK programs take colours, font, icons and cursor; their shapes come from a plain base GTK theme.
+GTK programs take colours, font, icons and cursor from slynx; widget shapes come from a plain
+base GTK theme.
 
-## The road
+## Status
 
-Where it stands:
-- **libslynx**: the toolkit, every element drawn from the theme, with input methods (dead keys,
-  compose), touch, HiDPI scaling, translations
-- **the desktop**: slynx-wm with its own compositor, slynxbar, slynxcontrol (Super), slynxnav,
-  slynxnote with the tray, slynxclip, slynxlock, slynx-power, slynxhandle for touch screens
-- **slynxsys**: every setting in one place, the bridges that hand the theme to GTK, Qt and X
-  programs, the system, network, security, server and AI pages
-- **security**: slynx-roothelper with polkit, the firewall and the traffic guard, slynx-keyring,
-  SSH with keys or a phone code
+Complete and in daily use:
+- **libslynx**: the toolkit, with input methods (dead keys, compose), touch input, HiDPI scaling
+  and translations
+- **the desktop**: slynx-wm with its compositor and workspaces, slynxbar, slynxcontrol,
+  slynxnav, slynxnote with the system tray, slynxclip, slynxlock, slynx-power, slynxhandle
+- **slynxsys**: all settings, the theme bridges, and the system, network, security, server and
+  AI pages
+- **security**: slynx-roothelper with polkit, the firewall and traffic guard, slynx-keyring, SSH
+  access with keys or a time-based one-time code
 - **programs**: millerSX, slynxterm, slynxedit, slynxview, slynxshot, slynxsvg
 
-Next:
-- slynxdisk: an ISO onto a USB stick, a stick formatted (the root side is in slynx-roothelper)
-- speech-to-text (Whisper) next to the AI pages
+Planned:
+- slynxdisk: writing disk images to USB sticks and formatting them (the privileged side already
+  exists in slynx-roothelper)
+- speech-to-text (Whisper) alongside the AI pages
 - an on-screen keyboard for touch screens
-- tested beyond the first machine: Slackware 15.0, other distributions, NVIDIA
+- testing beyond the development machine: Slackware 15.0, other distributions, NVIDIA graphics
 
 ## The elements
 
@@ -122,8 +121,7 @@ ring while you use the keyboard (Tab moves between them, like everywhere else).
 | colour chooser | `sx_color_pick`: a small window with a saturation/brightness square, a hue strip, `#rrggbb`, the theme's colours and some more; every change at once | type in the field; Esc or a click outside closes |
 | swatch (a box in one colour) | `sx_swatch_new`, `sx_swatch_set` | |
 
-Built to be used again: a program that needs a font, a list of words to pick from or a number
-takes these, it doesn't build its own. See-through windows: `sx_use_argb` before making them
+Every element exists once, in the library: programs reuse them rather than build their own. See-through windows: `sx_use_argb` before making them
 (32 bits with alpha, the canvas draws with alpha; `sx_argb_visual`, `sx_argb_pixel`); slynx-wm
 gives such a window a 32-bit frame so the alpha survives, with a solid title bar.
 Colours from one colour: `sx_palette_make` (dark or light, a colour harmony; tinted greys, contrast
@@ -134,168 +132,117 @@ drawn (scale, smoothing, hinting, subpixel order). `sx_widget_raise` and floatin
 themselves under their field and are drawn over everything, scroll regions too) are there for
 anything that has to lie over a page.
 
-Not yet: selecting text and the clipboard in the text field, scrolling long lists.
-
-## Installing and starting
-
-```
-meson setup build && ninja -C build
-ninja -C build install            # as root: /usr/local (meson setup --prefix=… for elsewhere)
-```
-
-Three ways in, all ending in `slynx-session`:
-
-- `slynx` on the console: `startx` with `slynx-session`, whatever `xwmconfig` chose (another
-  startx: `SLYNX_STARTX=/path/to/it slynx`).
-- `xwmconfig`: it lists `xinitrc.slynx` with the other desktops; chosen, plain `startx` starts slynx.
-- A login manager (SDDM, LightDM …): "slynx" in its list of sessions (`share/xsessions/slynx.desktop`).
-
-Installed: the programs, `slynx` and `slynx-session` in `bin/`, `xinitrc.slynx` in
-`/etc/X11/xinit/` (the meson option `xinitdir` for elsewhere: `meson setup -Dxinitdir=…`),
-`share/xsessions/slynx.desktop`, the `.desktop` files for the slynx programs (so menus find them),
-and `share/slynx/` (Xresources, themes, the console keymap). Installing changes nobody's startup:
-it only adds slynx to the choices. `ninja -C build uninstall` takes it all away again.
-
-Working on slynx from inside it: build and try in `build/` (risky things in Xephyr), install
-when it's good, then `kill -HUP` slynx-wm: the new one takes over, the windows stay.
-`tools/slynx-session` run from the source tree uses the fresh build instead of the installed one.
 
 ## slynx-wm
 
-The window manager: a frame around every window, drawn from the same theme.
+The window manager frames every window, drawn from the same theme.
 
-- 1 px border, a flat title bar; the focused window's bar is lighter and its title brighter
-- drag the title to move; the invisible edge just outside the frame resizes (the cursor shows
-  which way); Alt + left drag moves and Alt + right drag resizes from anywhere in a window
-- □ or a double-click on the title: maximise and back; pulling a maximised window away
-  restores it under the pointer
-- × asks the program to close (it may want to save first); programs that can't be asked are closed
-- click to focus; Alt+Tab goes back to the window used before, Alt+F4 closes
-- fullscreen for games and videos (EWMH `_NET_WM_STATE_FULLSCREEN`)
-- no frame for docks, splashes, notifications, menus, and windows that ask for none (Motif hints)
-- right-click on the empty desktop starts slynxnav
-- if it stops or crashes, X hands the windows back; start it again and it frames them again
-- paints the desktop in the theme's `desktop` colour
-- **is the compositor** (`apps/wm/comp.c`), like xfwm4 has one built in. No picom, no xcompmgr:
-  only X.Org's own extensions (Composite, Damage, XFixes, Render, Present, Shape). Every window
-  draws into its own hidden picture; slynx-wm puts the screen together (desktop, then the windows
-  bottom to top, see-through ones blended, shaped ones cut to shape) and Present shows it at the
-  next vertical blank: whole frames, no tearing. Two back buffers take turns; each redraws only
-  what changed since it was last on the screen. If Present fails or stops answering, it says so
-  and goes on without vsync instead of freezing. If another compositor already runs, slynx-wm
-  doesn't composite and says why.
-- why a compositor at all: without one, programs draw straight into the visible picture. Laptop
-  panels that save power when nothing changes (Panel Self Refresh) may then not notice the
-  drawing, and the screen froze for minutes. An earlier version switched the AMD
-  driver's TearFree off; that made it worse and is gone: slynx sets no driver-specific options.
-- `kill -HUP` restarts it in place (same process, so the session goes on): that's how a new
-  slynx-wm is put to use without logging out. It notes its program file at the start, so a
-  rebuilt file is found; if the file is missing it stays and says so. Windows keep their place.
+- 1 px border and a flat title bar; the focused window's bar is lighter.
+- Move by the title bar, resize from the invisible edge outside the frame; Alt + left drag moves
+  and Alt + right drag resizes from anywhere in a window.
+- Maximise by button or by double-clicking the title; dragging a maximised window restores it
+  under the pointer.
+- Close asks the program first (`WM_DELETE_WINDOW`); programs that cannot be asked are closed.
+- Click to focus; Alt+Tab returns to the previous window, Alt+F4 closes.
+- Workspaces (one to four), fullscreen (`_NET_WM_STATE_FULLSCREEN`), reserved space for docks
+  (`_NET_WM_STRUT`), optional edge snapping.
+- No frame for docks, splash screens, notifications, menus, and windows that request none
+  (Motif hints).
+- If slynx-wm exits, X returns the windows; on restart they are framed again in place.
+  `kill -HUP` restarts it within the same process, so a new build takes over without logging out.
 
-Not yet: several desktops, snapping to edges, docks' reserved space.
-Fullscreen games draw straight to the screen: when the top window covers the screen and is
-fullscreen or asks for it (`_NET_WM_BYPASS_COMPOSITOR` = 1), the compositor gives back the
-redirection and the overlay until it's gone (bypass = 2 keeps one composited); `fullscreen-direct`
-= off in the theme (Appearance → Screen) switches it off; `_SLYNX_DIRECT` on the root says when.
-Compositor, not yet: shadows and fades from the theme, window opacity (`_NET_WM_WINDOW_OPACITY`),
-a desktop picture.
+**The compositor** (`apps/wm/comp.c`) is part of slynx-wm and uses only X.Org's extensions:
+Composite, Damage, XFixes, Render, Present and Shape. Every window draws into its own offscreen
+picture; slynx-wm assembles the screen (desktop, then windows from bottom to top, translucent ones
+blended, shaped ones clipped) and Present shows it at the next vertical blank. Two back buffers
+alternate, each redrawing only what changed since it was last shown. If Present fails, the
+compositor reports it and continues without vsync rather than freezing. Shadows and fades are
+optional (Appearance → Screen). Fullscreen windows that cover the screen, or that request it with
+`_NET_WM_BYPASS_COMPOSITOR`, are shown directly, so games run uncomposited. If another compositor
+is already running, slynx-wm does not composite and says why.
+
+A compositor is required on some laptops: without one, programs draw straight to the visible
+screen, and panels with Panel Self Refresh may not notice the change and stop updating. slynx
+sets no driver-specific options.
 
 ## slynxcontrol
 
-No panels: the desktop stays free. Tap **Super** (alone) and slynxcontrol comes up in the middle of
-the screen over the darkened desktop; Super again, Esc or a click beside it closes it; choosing
-something closes it too. Drawn from the theme like every slynx program.
+slynx has no permanent panel requirement: the desktop stays free. Tapping **Super** (or the touch
+handle) opens slynxcontrol over the whole screen.
 
-- a search: type, and windows and programs narrow down; Enter takes the first
-- the programs pinned to it (its own list: ~/.config/slynx/control.conf, set in slynxsys →
-  Desktop → slynxcontrol; slynxnav's pins are separate), up to 12
-- the clock and date; battery (`/sys/class/power_supply`), volume (PipeWire's `wpctl`), the
-  network (the default route, its Wi-Fi name through `iw`); a click on volume or network opens
-  its page in slynxsys (System → Sound, System → Network): no windows of their own
-- **windows** as live pictures (the compositor's, `sx_draw_window`), most recently used first,
-  the last one marked; minimised ones wait here (slynx-wm minimises with the title bar's – or
-  when a program asks); a click brings one back (`_NET_ACTIVE_WINDOW`)
-- pinned programs (slynxnav's), or what the search finds among your menu's programs
-- what lies in `~/Desktop` (there are no icons on the desktop), opened with `xdg-open`
-- the recent notifications (slynxnote's history)
-- the tray, top right: the icons programs gave slynx's watcher (StatusNotifierItem, the D-Bus
-  protocol Electron, Chromium, Qt and libappindicator programs speak; its names say org.kde, the
-  code is ours). slynxnote's process keeps the list (apps/note/tray.c), so programs can register
-  while slynxcontrol is closed; slynxcontrol asks for it when it opens (apps/control/tray.c).
-  Pixels a program sends are drawn (sx_image); an icon given only by name shows its first letter
-  until icon themes come. Click: Activate; middle: SecondaryActivate; right: ContextMenu.
-  Icons by name come from the icon theme (lib/icon.c). A program's own menu
-  (com.canonical.dbusmenu) is drawn as our menu. Old-style XEmbed icons (Wine/Proton) are
-  docked by slynxnote (apps/note/xembed.c: it holds _NET_SYSTEM_TRAY_S0, keeps each icon in a
-  box off the screen) and offered as StatusNotifierItems, so they show with the rest; clicks go
-  to them as mouse presses.
+- The screen behind it is shown as frosted glass: captured once on opening, blurred, and tinted
+  with the theme's background colour.
+- Top left: the machine's name, the pinned programs, **All apps** and **Settings**.
+- Below them, every open window as a live picture from the compositor (`sx_draw_window`), on any
+  workspace, marked with its workspace when there is more than one. Choosing one sends
+  `_NET_ACTIVE_WINDOW`.
+- Top right: date and time, meters for CPU, memory, disk, temperature and GPU, the system
+  (battery, sound, network), the tray and the latest notifications.
+- Super again, Esc, or a click on empty space closes it.
 
-slynx-wm grabs Super passively: while it is held the keyboard is the WM's, so it knows whether
-Super was alone (slynxcontrol) or part of a shortcut (kept for later).
+**The tray** implements StatusNotifierItem (the D-Bus protocol of Electron, Chromium, Qt and
+libappindicator programs) including their menus (com.canonical.dbusmenu). slynxnote keeps the list,
+so programs can register while slynxcontrol is closed. Legacy XEmbed icons (Wine, Proton) are
+docked by slynxnote and offered as StatusNotifierItems.
+
+slynx-wm grabs Super passively, so it can tell a single tap (slynxcontrol) from a key combination.
 
 ## slynxnote
 
-Notifications as bubbles, top right, newest on top, drawn from the theme: the program's name, the
-summary, the text, its buttons. It is the freedesktop.org notification service
-(`org.freedesktop.Notifications` on the session D-Bus, through libdbus), so Firefox, Thunderbird,
-Signal, Steam and `notify-send` show their notifications without knowing slynx. A bubble goes
-after six seconds (or the time the program asks); a critical one (battery, errors) stays, framed
-in the danger colour, until clicked. A click is its default action, a button its own; both close
-it. The last 50 are kept in `~/.cache/slynx/notifications`; slynxcontrol shows the recent ones.
-The session starts it.
+Notifications as bubbles at the top right, newest first, drawn from the theme. slynxnote is the
+freedesktop.org notification service (`org.freedesktop.Notifications`, via libdbus), so Firefox,
+Thunderbird, Signal, Steam and `notify-send` work unchanged. Bubbles close after six seconds or
+the time a program requests; critical ones stay until clicked. The last 50 are kept in
+`~/.cache/slynx/notifications` and shown in slynxcontrol.
 
 ## slynxnav
 
-The menu. slynx-wm opens it on a right-click on the empty desktop, at the mouse.
+The menu, opened by a right-click on the empty desktop.
 
-- your pinned programs and own entries on top, then the categories with the programs you use
-  (AI, Accessories, Development … Other); **Show all** shows everything installed, until the menu
-  closes
-- Open terminal here (`$TERMINAL`, else xterm) · Create folder / file / launcher on the desktop
-  (asks for a name, never overwrites)
-- Lock screen (slock, xsecurelock, i3lock, xlock, xscreensaver … whatever is installed), Log out
-  (in the slynx session: ends slynx-wm), Restart, Shut down (loginctl); the last three ask first
-- keys: ↑ ↓, → opens a submenu, ← closes it, Enter, Esc
-- reads `.desktop` files itself (Desktop Entry spec: Name in your language, TryExec, OnlyShowIn,
-  NoDisplay, Terminal, field codes), no GLib
-- settings: `~/.config/slynx/nav.conf` (slynxsys → Desktop → slynxnav writes it)
-- categories: the freedesktop main categories under their usual names, plus AI, plus your own
-  (`[categories] program.desktop=Name` moves a program, also into a new category)
-
-Not yet: icons (needs PNG/SVG loading).
+- Pinned programs and entries on top, then categories (the freedesktop main categories, AI, and
+  user-defined ones); **Show all** lists every installed program.
+- Open a terminal here; create a folder, file or launcher on the desktop.
+- Lock (slynxlock, or whatever locker is installed), log out, restart, shut down; the last three
+  ask for confirmation.
+- Keyboard: ↑ ↓, → opens a submenu, ← closes it, Enter, Esc.
+- `.desktop` files are read by slynxnav itself (names in the user's language, TryExec,
+  OnlyShowIn, NoDisplay, Terminal, field codes).
+- Layout and categories are kept in `~/.config/slynx/nav.conf`, edited in slynxsys.
 
 ## slynxterm
 
-The terminal. One window, one shell, no tabs. Black background, white text (theme:
-`terminal-background`, `terminal-foreground`, `font-mono`).
+The terminal: one window, one shell, no tabs, no menu bar (copy, paste and zoom on the right-click menu). Colours and font come from the theme
+(`terminal-background`, `terminal-foreground`, `font-mono`).
 
-- its own VT parser, no libvterm: speaks enough xterm that `TERM=xterm-256color` is true:
-  16 / 256 / true colours, bold, italic, underline, reverse, strike, cursor movement, scroll
-  regions, insert / delete lines and characters, the alternate screen (vim, less, htop, mc),
-  bracketed paste, application cursor keys, modifiers on arrows and F keys, answers to colour and
-  cursor-position questions, the window title
-- UTF-8, wide characters (日本語), and a character the font lacks comes from one that has it
-  (fontconfig), like GTK terminals do
-- 5000 lines of scrollback: Shift+PgUp / PgDn, the mouse wheel
-- select with the mouse (a double click takes a word): that's the X selection, middle click pastes
-  it; Ctrl+Shift+C / V for the clipboard; Shift+Insert pastes the selection
-- the window manager resizes it in whole cells
-- `slynxterm -d dir`, `slynxterm -e command args …`
+- Its own VT parser, compatible with `TERM=xterm-256color`: 16, 256 and true colours, text
+  attributes, scroll regions, the alternate screen, bracketed paste, application cursor keys,
+  modified arrow and function keys, mouse reporting, window titles.
+- UTF-8, wide characters and combining accents; glyphs missing from the font come from a
+  fallback font through fontconfig.
+- 5000 lines of scrollback (Shift+PgUp/PgDn, mouse wheel); zoom with Ctrl+Plus/Minus.
+- Selection with the mouse (double click selects a word) as the X primary selection;
+  Ctrl+Shift+C/V for the clipboard.
+- `slynxterm -d dir`, `slynxterm -e command args …`.
 
-Not yet: mouse reporting to programs (mc and vim mouse modes), combining accents drawn on their
-letter, blinking, very long pastes from other programs (INCR).
+## Installation
 
-## Developing
+See the [README](../README.md): dependencies, build, installation, and what the installation
+changes on the system.
+
+## Development
 
 ```sh
 meson setup build && ninja -C build
-./build/slynxsys
+meson test -C build
 ```
 
-The window manager will be tried in a nested X server, without leaving your desktop:
+The desktop can be tried in a nested X server without leaving the current session:
 
 ```sh
 Xephyr :2 -screen 1280x800 &
 DISPLAY=:2 ./build/slynx-wm &
 DISPLAY=:2 ./build/slynxsys
 ```
+
+Run from the source tree, `tools/slynx-session` uses the fresh build instead of the installed
+programs. After installing, `kill -HUP` on slynx-wm replaces it in place; the windows stay.
