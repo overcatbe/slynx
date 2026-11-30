@@ -763,6 +763,10 @@ int sx_run(char *const argv[], const char *input, const char *dir, int flags, ch
 pid_t sx_run_async(SxApp *app, char *const argv[], const char *input, const char *dir, int flags,
                    SxRunDone done, void *data);              /* its group (kill(-pid)), or -1 */
 void sx_run_free(char *out);                                 /* wiped, then freed */
+/* every file this process has open from fd up closed: in a child after fork, before exec (safe
+ * there). closefrom/close_range came with glibc 2.34; Slackware 15.0 has 2.33, so: the kernel's
+ * close_range itself, else one by one */
+void sx_close_from(int fd);
 int sx_next_line(const char **pos, char *line, size_t n);    /* through out a line at a time; 0 at the end */
 int sx_proc_running(const char *name);
 

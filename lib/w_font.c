@@ -9,6 +9,7 @@
  * ":weight=bold" for bold. pt grows with the scale; px is exact pixels (crisp bitmap fonts).
  * The size is typed, and taken once it is a sensible number (6 … 72): typing "16" doesn't
  * show a 1 px font on the way. */
+#define _GNU_SOURCE                     /* strcasestr */
 #include "slynx.h"
 #include <fontconfig/fontconfig.h>
 #include <stdio.h>

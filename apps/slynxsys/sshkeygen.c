@@ -229,7 +229,7 @@ static Job *job_start(char *const argv[], const char *pass_old, const char *pass
             tcsetattr(slave, TCSANOW, &tio);
         }
         dup2(slave, 0), dup2(slave, 1), dup2(slave, 2);
-        closefrom(3);
+        sx_close_from(3);
         signal(SIGPIPE, SIG_DFL), signal(SIGINT, SIG_DFL), signal(SIGCHLD, SIG_DFL);
         setenv("LC_ALL", "C", 1);       /* its prompts as we read them */
         unsetenv("SSH_ASKPASS"), unsetenv("SSH_ASKPASS_REQUIRE"), unsetenv("DISPLAY");

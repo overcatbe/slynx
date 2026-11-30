@@ -35,6 +35,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -97,6 +98,19 @@ static void feed(int fd, const char *input)
 
 /* every file of ours closed in the middle process but these three (it lives as long as the program:
  * our X connection, inotify, other jobs' pipes must not stay open through it) */
+void sx_close_from(int fd)
+{
+#ifdef SYS_close_range
+    if (syscall(SYS_close_range, (unsigned) fd, ~0U, 0) == 0)
+        return;
+#endif
+    long max = sysconf(_SC_OPEN_MAX);   /* a kernel without close_range (before 5.9): one by one */
+    if (max < 0 || max > 65536)
+        max = 65536;
+    for (long i = fd; i < max; i++)
+        close((int) i);
+}
+
 static void close_all_but(int a, int b, int c)
 {
     DIR *d = opendir("/proc/self/fd");
@@ -137,7 +151,7 @@ static void middle(char *const argv[], const int in[2], int out_w, int code_w, c
             dup2(rel[1], 2);
         else if ((flags & SX_RUN_QUIET) && nul >= 0)
             dup2(nul, 2);
-        closefrom(3);                       /* nothing of ours (the X connection) */
+        sx_close_from(3);                   /* nothing of ours (the X connection) */
         if (dir && chdir(dir) != 0)
             _exit(127);
         execvp(argv[0], argv);

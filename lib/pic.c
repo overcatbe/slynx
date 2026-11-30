@@ -872,7 +872,7 @@ static uint32_t *not_as_root(const char *path, int kind, int box, int timeout_ms
         if (hp < 0 || ho < 0 || hd < 0 || hn < 0 || dup2(hn, 0) < 0 || dup2(hn, 1) < 0 || dup2(hp, FD_PIC) < 0
             || dup2(hd, FD_DIR) < 0 || dup2(ho, FD_OUT) < 0)
             _exit(2);
-        close_range(FD_OUT + 1, ~0U, 0);
+        sx_close_from(FD_OUT + 1);
         fcntl(FD_PIC, F_SETFD, 0);       /* ffmpeg and pdftoppm get it (dup2 has no CLOEXEC) */
         fcntl(FD_DIR, F_SETFD, 0);
         fcntl(FD_OUT, F_SETFD, FD_CLOEXEC);
