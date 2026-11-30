@@ -7,7 +7,7 @@ Build-Depends: debhelper-compat (= 13), meson, ninja-build, pkgconf, gettext, li
  libxrandr-dev, libxkbfile-dev, libxfixes-dev, libxdamage-dev, libxpresent-dev, libxext-dev,
  libxtst-dev, libxss-dev, libpng-dev, libjpeg-dev, libwebp-dev, libdbus-1-dev, libpulse-dev,
  libsqlite3-dev, libssl-dev, libjson-c-dev, libqrencode-dev, libparted-dev,
- libnetfilter-queue-dev, libpam0g-dev, libkeyutils-dev, libarchive-dev
+ libnetfilter-queue-dev, libpam0g-dev, libaudit-dev, libkeyutils-dev, libarchive-dev
 Standards-Version: 4.7.0
 Homepage: https://github.com/overcatbe/slynx
 Rules-Requires-Root: no
