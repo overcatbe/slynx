@@ -39,8 +39,8 @@
 #include "svc.h"
 #include "browsers.h"
 #include "fw.h"
+#include "json.h"
 #include <time.h>
-#include <json-c/json.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -74,35 +74,30 @@ static int browser(const char *act, const char *key, const char *id)
     }
     char path[400], tmp[420];
     snprintf(path, sizeof path, "%s/slynx.json", b->policy);
-    json_object *o = json_object_from_file(path), *arr = NULL;
-    if (!o || !json_object_is_type(o, json_type_object)) {
-        if (o)
-            json_object_put(o);
-        o = json_object_new_object();
+    SxJson *o = sx_json_read_file(path, NULL);
+    if (!sx_json_is(o, SX_JSON_OBJECT)) {
+        sx_json_free(o);
+        o = sx_json_new_object();
     }
-    if (!json_object_object_get_ex(o, "ExtensionInstallBlocklist", &arr) || !json_object_is_type(arr, json_type_array)) {
-        arr = json_object_new_array();
-        json_object_object_add(o, "ExtensionInstallBlocklist", arr);
-    }
-    json_object *keep = json_object_new_array();
+    SxJson *arr = sx_json_get(o, "ExtensionInstallBlocklist");    /* not an array: as good as empty */
+    SxJson *keep = sx_json_new_array();
     int had = 0;
-    for (size_t i = 0; i < json_object_array_length(arr); i++) {
-        const char *s = json_object_get_string(json_object_array_get_idx(arr, i));
+    for (size_t i = 0; i < sx_json_len(arr); i++) {
+        const char *s = sx_json_str(sx_json_at(arr, i));
         if (s && !strcmp(s, id)) {
             had = 1;
             continue;
         }
         if (s)
-            json_object_array_add(keep, json_object_new_string(s));
+            sx_json_push(keep, sx_json_new_string(s));
     }
     if (block)
-        json_object_array_add(keep, json_object_new_string(id));
-    json_object_object_add(o, "ExtensionInstallBlocklist", keep);   /* replaces (and frees) the old */
+        sx_json_push(keep, sx_json_new_string(id));
+    sx_json_set(o, "ExtensionInstallBlocklist", keep);   /* replaces (and frees) the old */
     mkdirs(b->policy);
     snprintf(tmp, sizeof tmp, "%s.new", path);
-    int ok = json_object_to_file_ext(tmp, o, JSON_C_TO_STRING_PRETTY) == 0 && chmod(tmp, 0644) == 0 &&
-             rename(tmp, path) == 0;
-    json_object_put(o);
+    int ok = o && sx_json_write_file(tmp, o, 1) == 0 && chmod(tmp, 0644) == 0 && rename(tmp, path) == 0;
+    sx_json_free(o);
     if (!ok) {
         fprintf(stderr, "slynx-roothelper: couldn't write %s\n", path);
         return 1;

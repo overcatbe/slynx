@@ -6,7 +6,7 @@
  *            unencrypted on the disk) or from a CSV export (Chromium, Firefox, Bitwarden …): a list
  *            by type with ticks (the ones the store has already unticked), then the ticked ones in;
  *            a CSV is shredded afterwards if you say so
- *   Export   every entry into a CSV (Chromium's columns, Firefox and AIcove read it too): GnuPG asks
+ *   Export   every entry into a CSV (Chromium's columns, Firefox reads it too): GnuPG asks
  *            for the passphrase once; a clear warning, and Shred it when you're done with the file */
 #include "sys.h"
 #include "passio.h"
@@ -240,7 +240,7 @@ void pass_export_open(void)
     ex->app = sys_app();
     ex->names = calloc(PASS_MAX, sizeof *ex->names);
     ex->items = calloc(PASSIO_MAX, sizeof *ex->items);
-    const char *about = N_("Every entry into one CSV file, as Chromium, Firefox and AIcove read it. The file holds "
+    const char *about = N_("Every entry into one CSV file, as Chromium and Firefox read it. The file holds "
                            "every password UNENCRYPTED: import it where you need it, then Shred it.");
     ex->d = sys_dialog_new(_("Export passwords"), about, 640, 330, exp_gone, ex);
     if (!ex->d) {

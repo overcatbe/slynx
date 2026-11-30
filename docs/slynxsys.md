@@ -77,10 +77,10 @@ control.
   autostart, miller, …).
 - **Other programs' formats** are written by the bridges: GTK's settings.ini and gtk.css,
   Xresources, Qt's colour scheme, fontconfig, XSETTINGS.
-- **AI:** slynxsys keeps no copy of its own. It reads and writes AIcove's files in
-  `~/.config/aicove/` (`launchers/*.txt`, `tools/*.txt`, `config.toml`), so both programs see the
-  same configuration. Unknown keys and comments are preserved. Without AIcove, the pages still
-  show plain model files and other local servers.
+- **AI:** slynx's own, nothing shared with any other program. `~/.config/slynx/models/*.txt` (a model's
+  settings: file, eyes, GPU layers, options), `~/.config/slynx/tools/*.txt` (the tools),
+  `~/.config/slynx/ai` (models folder, llama-server, LoRA folder). Unknown keys and comments are
+  preserved. llama-server is started by slynxsys itself on 127.0.0.1:8080, where chat programs talk to it.
 
 ## Privileged actions
 

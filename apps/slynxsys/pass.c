@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* The password store, as "pass" lays it out (and AIcove keeps it):
+/* The password store, as "pass" lays it out:
  *
  *   ~/.password-store/.gpg-id       the key everything is encrypted for
  *   <type>/<name>.gpg               line 1 the password, then "user: …", "url: …", then notes;
  *                                   the top folder is the type (web, mail, server …)
  *   .git/                           every change a commit; Sync pulls and pushes
  *
- * GnuPG does the work (the same options as AIcove's passwords.py), in the background: it may
+ * GnuPG does the work, in the background: it may
  * ask for the passphrase in its own window (pinentry), and gpg-agent remembers it for a while.
  * We never write a password anywhere but into gpg's pipe; buffers that held one are wiped. */
 #define _GNU_SOURCE
@@ -144,7 +144,7 @@ void pass_generate(char *out, int len)
     explicit_bzero(r, sizeof r);
 }
 
-/* letters, digits, . _ @ + - and spaces, folders with /: as AIcove allows */
+/* letters, digits, . _ @ + - and spaces, folders with / */
 int pass_valid_name(const char *s)
 {
     if (!*s || *s == '/' || s[strlen(s) - 1] == '/' || strstr(s, "//") || strstr(s, ".."))

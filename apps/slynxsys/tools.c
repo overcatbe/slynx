@@ -1,11 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* Tools: slynx's, read and run here; AIcove reads the same files (it kept them first, in its own
- * folder: they were moved here once, with a link left behind, tools_move_from_aicove):
+/* Tools: slynx's own, read and run here:
  *
  *   ~/.config/slynx/tools/<id>.txt      name, description, group, start, stop, folder, address,
  *                                       terminal, not_with, button: Label | command; lines we
- *                                       don't know (AIcove's stop_everything …) are kept as they are
+ *                                       don't know are kept as they are
  *   ~/.cache/slynx/tools/<id>.pid|log   a tool with a start and no stop is kept running by us:
  *                                       its own session (setsid), its pid and its output there
  *
@@ -50,50 +49,6 @@ static const char *run_dir(void)
     else
         snprintf(d, sizeof d, "%s/.cache/slynx/tools", home());
     return d;
-}
-
-/* one folder from AIcove's place to ours, a link back: only when it's a real folder there and
- * nothing is here yet. 1 moved, 0 nothing to do, -1 failed (msg) */
-static int move_one(const char *from, const char *to, char *msg, int len)
-{
-    struct stat a, b;
-    if (lstat(from, &a) != 0 || !S_ISDIR(a.st_mode) || lstat(to, &b) == 0)
-        return 0;
-    char parent[1100];
-    snprintf(parent, sizeof parent, "%s", to);
-    char *sl = strrchr(parent, '/');
-    if (sl) {
-        *sl = 0;
-        sx_mkdirs(parent, 0755);
-    }
-    if (rename(from, to) != 0) {
-        snprintf(msg, (size_t) len, _("Couldn't move %s to %s: %s"), from, to, strerror(errno));
-        return -1;
-    }
-    if (symlink(to, from) != 0)         /* AIcove still finds them where it looks */
-        snprintf(msg, (size_t) len, _("Moved to %s, but the link for AIcove couldn't be made: %s"), to, strerror(errno));
-    return 1;
-}
-
-int tools_move_from_aicove(char *msg, int len)
-{
-    char from[1100], from_run[1100];
-    *msg = 0;
-    snprintf(from, sizeof from, "%s/.config/aicove/tools", home());
-    snprintf(from_run, sizeof from_run, "%s/.cache/aicove/tools", home());
-    int a = move_one(from, tools_dir(), msg, len);
-    if (a < 0)
-        return 0;
-    char m2[600] = "";
-    int b = move_one(from_run, run_dir(), m2, sizeof m2);
-    if (b < 0) {
-        snprintf(msg, (size_t) len, "%s", m2);
-        return 0;
-    }
-    if (a > 0 && !*msg)
-        snprintf(msg, (size_t) len, _("Your tools moved from AIcove's folder to %s (AIcove still finds them there)."),
-                 tools_dir());
-    return 1;
 }
 
 static int read_tool(const char *path, Tool *t)
@@ -266,13 +221,19 @@ static void expand(const char *in, char *out, size_t n)    /* ~ at the start */
         snprintf(out, n, "%s", in);
 }
 
+/* the LoRA folder (AI → Pictures; ~/.config/slynx/ai "loras", ~/loras by default) for the tools'
+ * start lines: --lora-model-dir "$SLYNX_LORAS" */
+void tools_loras_dir(char *out, size_t n)
+{
+    const char *v = sx_setting_get("ai", "loras");
+    expand(v && *v ? v : "~/loras", out, n);
+}
+
 static void loras_env(void)
 {
-    if (!getenv("AICOVE_LORAS")) {
-        char p[1024];
-        snprintf(p, sizeof p, "%s/AIcove/loras", home());
-        setenv("AICOVE_LORAS", p, 1);
-    }
+    char p[1024];
+    tools_loras_dir(p, sizeof p);
+    setenv("SLYNX_LORAS", p, 1);
 }
 
 /* a program on its own: forked twice, so it's nobody's child here (no zombie when it ends, and

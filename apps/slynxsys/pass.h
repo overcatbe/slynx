@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* The password store (pass.c): the layout of "pass", as AIcove keeps it too. */
+/* The password store (pass.c): the layout of "pass". */
 #ifndef SYS_PASS_H
 #define SYS_PASS_H
 

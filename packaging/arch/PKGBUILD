@@ -8,7 +8,7 @@ url="https://github.com/overcatbe/slynx"
 license=('GPL-3.0-or-later')
 depends=('libx11' 'libxi' 'libxft' 'libxrender' 'fontconfig' 'libxcomposite' 'libxrandr' 'libxkbfile'
          'libxfixes' 'libxdamage' 'libxpresent' 'libxext' 'libxtst' 'libxss' 'libpng' 'libjpeg-turbo'
-         'libwebp' 'dbus' 'libpulse' 'sqlite' 'openssl' 'json-c' 'qrencode' 'parted' 'libnetfilter_queue'
+         'libwebp' 'dbus' 'libpulse' 'sqlite' 'openssl' 'qrencode' 'parted' 'libnetfilter_queue'
          'pam' 'keyutils' 'libarchive' 'polkit' 'xorg-xrdb')
 makedepends=('meson' 'ninja' 'gettext')
 optdepends=('nftables: the firewall (slynxsys → Security → Firewall)'

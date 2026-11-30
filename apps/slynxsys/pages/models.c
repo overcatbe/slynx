@@ -2,22 +2,22 @@
  * Copyright (C) 2026 overcatbe */
 /* AI → Models: the language models on this machine, found by themselves, in one list:
  *
- *   AIcove's launchers  (~/.config/aicove/launchers/NAME.txt: name, description, model, host for
- *                       another machine's), whether the model file is there (models_dir from its
- *                       config.toml); Start through aicove itself, so it's the same as in AIcove
- *   model files         every GGUF in AIcove's models_dir and the usual places (~/models, llama.cpp's
- *                       and LM Studio's caches) that no launcher uses yet; without AIcove they're
- *                       started with llama-server directly (port 8080, this machine only)
+ *   your models         ~/.config/slynx/models/NAME.txt: name, description, model file, eyes, GPU layers,
+ *                       options (../llama.c); whether the model file is there; Start / Stop, Settings
+ *   model files         every GGUF in the models folder and the usual places (~/models, llama.cpp's
+ *                       and LM Studio's caches) that none of your models uses yet: Start as they are,
+ *                       or + to make one of your models from it
  *   Ollama's models     (ollama list / ps): Run in a terminal, Stop
  *
- * Above the list: what runs (aicove status, or llama-server, or Ollama's loaded ones), Stop, and
- * Open AIcove (its window), and Find models: a window that searches Hugging Face for GGUF models
+ * llama-server is started by slynx itself, on 127.0.0.1:8080 (where chat programs talk to it). Above the
+ * list: what runs, Stop, and Find models: a window that searches Hugging Face for GGUF models
  * (anonymously, most downloaded first), shows a model's files with their sizes, and downloads the
- * ticked ones into the models folder: through "aicove fetch" when AIcove is there (in the
- * background, resuming after a broken connection, seen in AIcove's window too), else with curl
- * (resuming as well). Downloads in progress show above the list. Nothing found: "such empty". */
+ * ticked ones into the models folder with curl (resuming after a broken connection). Downloads in
+ * progress show above the list. Under it: the models folder and llama-server. Nothing found: "such
+ * empty". */
 #define _GNU_SOURCE
 #include "../sys.h"
+#include "../llama.h"
 #include <ctype.h>
 #include <dirent.h>
 #include <fcntl.h>
@@ -28,7 +28,6 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
-#include <json-c/json.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -36,11 +35,6 @@
 #define MAXF 256
 #define MAXO 64
 enum { G_NONE = 1, G_PICKED };
-
-typedef struct {
-    char id[96], name[128], desc[300], model[300], host[64], eyes[300];
-    int present;
-} Launcher;
 
 typedef struct {
     char path[600], name[200];
@@ -56,12 +50,11 @@ typedef struct {
 static struct {
     SysForm *form;
     unsigned token;             /* form_token: still this page? (sys_form_is) */
-    char aicove[600], ollama[600], llama_server[600], models_dir[600];
-    /* AIcove */
+    char ollama[600], llama_server[1024], models_dir[1024];
+    /* your models */
     Launcher l[MAXL];
     int nl;
-    char status[600];
-    SxWidget *head, *stop, *open, *find, *list, *title, *desc, *downloads;
+    SxWidget *head, *stop, *find, *list, *title, *desc, *downloads;
     int idx_kind[MAXL + MAXF + MAXO], idx[MAXL + MAXF + MAXO], n_rows, picked;
     int act[MAXL + MAXF + MAXO][3]; /* what each row's icons do (M_*) */
     char text[MAXL + MAXF + MAXO][400];
@@ -128,86 +121,9 @@ static void last_line(char *out, char *buf, size_t n)
 
 /* ---- finding things ---- */
 
-static void expand(const char *in, char *out, size_t n)
-{
-    if (in[0] == '~' && getenv("HOME"))
-        snprintf(out, n, "%s%s", getenv("HOME"), in + 1);
-    else
-        snprintf(out, n, "%s", in);
-}
-
-/* AIcove's config.toml: models_dir and llama_server */
-static void read_aicove_config(void)
-{
-    char p[600];
-    snprintf(p, sizeof p, "%s/.config/aicove/config.toml", getenv("HOME") ? getenv("HOME") : "");
-    FILE *f = fopen(p, "r");
-    if (!f)
-        return;
-    char l[700], v[600];
-    while (fgets(l, sizeof l, f)) {
-        if (sscanf(l, " models_dir = \"%599[^\"]\"", v) == 1)
-            expand(v, P.models_dir, sizeof P.models_dir);
-        else if (sscanf(l, " llama_server = \"%599[^\"]\"", v) == 1 && access(v, X_OK) == 0)
-            snprintf(P.llama_server, sizeof P.llama_server, "%s", v);
-    }
-    fclose(f);
-}
-
-static int by_lname(const void *a, const void *b)
-{
-    const Launcher *x = a, *y = b;
-    if (!!*x->host != !!*y->host)
-        return *x->host ? 1 : -1;       /* this machine's first */
-    return strcasecmp(x->name, y->name);
-}
-
 static void read_launchers(void)
 {
-    P.nl = 0;
-    char pat[600];
-    snprintf(pat, sizeof pat, "%s/.config/aicove/launchers/*.txt", getenv("HOME") ? getenv("HOME") : "");
-    glob_t g;
-    if (glob(pat, 0, NULL, &g) != 0)
-        return;
-    for (size_t i = 0; i < g.gl_pathc && P.nl < MAXL; i++) {
-        FILE *f = fopen(g.gl_pathv[i], "r");
-        if (!f)
-            continue;
-        Launcher *x = &P.l[P.nl];
-        memset(x, 0, sizeof *x);
-        const char *b = strrchr(g.gl_pathv[i], '/') + 1;
-        snprintf(x->id, sizeof x->id, "%.*s", (int) (strlen(b) - 4), b);
-        char l[700], k[32], v[600];
-        while (fgets(l, sizeof l, f)) {
-            if (sscanf(l, "%31[a-z_]: %599[^\n]", k, v) != 2)
-                continue;
-            if (!strcmp(k, "name"))
-                snprintf(x->name, sizeof x->name, "%.127s", v);
-            else if (!strcmp(k, "description"))
-                snprintf(x->desc, sizeof x->desc, "%.299s", v);
-            else if (!strcmp(k, "model"))
-                snprintf(x->model, sizeof x->model, "%.299s", v);
-            else if (!strcmp(k, "host"))
-                snprintf(x->host, sizeof x->host, "%.63s", v);
-            else if (!strcmp(k, "eyes"))
-                snprintf(x->eyes, sizeof x->eyes, "%.299s", v);
-        }
-        fclose(f);
-        if (!*x->name)
-            memcpy(x->name, x->id, strlen(x->id) + 1);         /* id (96) fits name (128) */
-        if (*x->model) {
-            char full[1000];
-            if (x->model[0] == '/' || x->model[0] == '~')
-                expand(x->model, full, sizeof full);
-            else
-                snprintf(full, sizeof full, "%s/%s", P.models_dir, x->model);
-            x->present = access(full, R_OK) == 0;
-        }
-        P.nl++;
-    }
-    globfree(&g);
-    qsort(P.l, (size_t) P.nl, sizeof *P.l, by_lname);
+    P.nl = llama_launchers_load(P.l, MAXL);
 }
 
 static int by_fname(const void *a, const void *b)
@@ -270,46 +186,8 @@ static void read_files(void)
 /* a llama-server of yours that runs: its pid and its model */
 static void find_llama(void)
 {
-    P.llama_pid = 0;
-    P.running_model[0] = 0;
-    DIR *d = opendir("/proc");
-    if (!d)
-        return;
-    struct dirent *e;
-    while ((e = readdir(d))) {
-        if (!isdigit((unsigned char) e->d_name[0]))
-            continue;
-        char p[300], comm[32] = "";
-        snprintf(p, sizeof p, "/proc/%s/comm", e->d_name);
-        FILE *f = fopen(p, "r");
-        if (!f)
-            continue;
-        if (fgets(comm, sizeof comm, f))
-            comm[strcspn(comm, "\n")] = 0;
-        fclose(f);
-        if (strcmp(comm, "llama-server"))
-            continue;
-        snprintf(p, sizeof p, "/proc/%s/cmdline", e->d_name);
-        f = fopen(p, "r");
-        if (!f)
-            continue;
-        char buf[4096];
-        size_t n = fread(buf, 1, sizeof buf - 1, f);
-        fclose(f);
-        buf[n] = 0;
-        for (size_t i = 0; i < n;) {
-            const char *arg = buf + i;
-            size_t al = strlen(arg);
-            if (!strcmp(arg, "-m") && i + al + 1 < n)
-                snprintf(P.running_model, sizeof P.running_model, "%s", arg + al + 1);
-            i += al + 1;
-        }
-        P.llama_pid = atoi(e->d_name);
-        break;
-    }
-    closedir(d);
+    P.llama_pid = llama_running(P.running_model, sizeof P.running_model);
 }
-
 
 /* ---- filling ---- */
 enum { K_LAUNCHER, K_FILE, K_OLLAMA };
@@ -329,15 +207,28 @@ static void open_settings(int launcher, int file);
 static void launcher_file(const Launcher *x, const char *f, char *out, size_t n)
 {
     (void) x;
-    if (f[0] == '/' || f[0] == '~')
-        expand(f, out, n);
-    else
-        snprintf(out, n, "%.500s/%.400s", P.models_dir, f);
+    llama_file(f, out, n);
 }
 
 static void launcher_path(const char *id, char *out, size_t n)
 {
-    snprintf(out, n, "%s/.config/aicove/launchers/%.90s.txt", getenv("HOME") ? getenv("HOME") : "", id);
+    llama_launcher_path(id, out, n);
+}
+
+/* the launcher whose model runs now, -1 none */
+static int running_launcher(void)
+{
+    if (!*P.running_model)
+        return -1;
+    for (int i = 0; i < P.nl; i++) {
+        char full[1100];
+        if (*P.l[i].host || !*P.l[i].model)
+            continue;
+        llama_file(P.l[i].model, full, sizeof full);
+        if (!strcmp(full, P.running_model))
+            return i;
+    }
+    return -1;
 }
 
 /* a file a local launcher already uses */
@@ -360,24 +251,25 @@ static void fill(void)
     find_llama();
     P.n_rows = 0;
     char s[32];
-    if (*P.aicove)
-        for (int i = 0; i < P.nl; i++) {
-            Launcher *x = &P.l[i];
-            int k = P.n_rows++;
-            P.idx_kind[k] = K_LAUNCHER, P.idx[k] = i;
-            /* TRANSLATORS: "on " goes before a machine's name: the model runs on that machine */
-            snprintf(P.text[k], sizeof P.text[0], "%.100s\t%s%.150s\t%.140s", x->name, *x->host ? _("on ") : "",
-                     *x->host ? x->host : x->present ? x->model : _("the model file is missing"), x->desc);
-        }
+    int rl = running_launcher();
+    for (int i = 0; i < P.nl; i++) {
+        Launcher *x = &P.l[i];
+        int k = P.n_rows++;
+        P.idx_kind[k] = K_LAUNCHER, P.idx[k] = i;
+        /* TRANSLATORS: "on " goes before a machine's name: the model runs on that machine */
+        snprintf(P.text[k], sizeof P.text[0], "%s%.100s\t%s%.150s\t%.140s", i == rl ? "● " : "", x->name,
+                 *x->host ? _("on ") : "", *x->host ? x->host : x->present ? x->model : _("the model file is missing"),
+                 x->desc);
+    }
     for (int i = 0; i < P.nf; i++) {
         File *x = &P.f[i];
-        if (x->eyes || (*P.aicove && used_by_launcher(x)))
+        if (x->eyes || used_by_launcher(x))
             continue;
         int k = P.n_rows++, runs = *P.running_model && !strcmp(P.running_model, x->path);
         P.idx_kind[k] = K_FILE, P.idx[k] = i;
         snprintf(s, sizeof s, "%.1f GB", x->size / 1073741824.0);
         snprintf(P.text[k], sizeof P.text[0], "%s%s\t%s\t%s", runs ? "● " : "", x->name, s,
-                 *P.aicove ? _("not set up") : runs ? _("running") : _("model file"));
+                 runs ? _("running") : _("model file"));
     }
     for (int i = 0; i < P.no; i++) {
         int k = P.n_rows++;
@@ -387,15 +279,15 @@ static void fill(void)
     }
     for (int k = 0; k < P.n_rows; k++)
         P.rows[k] = P.text[k];
-    form_show_group(P.form, G_NONE, P.n_rows == 0 && !*P.aicove);
+    form_show_group(P.form, G_NONE, P.n_rows == 0);
     sx_list_set_items(P.list, P.rows, P.n_rows, P.picked < P.n_rows ? P.picked : -1);
     /* what runs */
     char h[700];
     int loaded = 0;
     for (int i = 0; i < P.no; i++)
         loaded += P.o[i].loaded;
-    if (*P.aicove)
-        snprintf(h, sizeof h, "%s", *P.status ? P.status : _("Asking AIcove what runs …"));
+    if (P.llama_pid && rl >= 0)
+        snprintf(h, sizeof h, _("llama-server runs: %s"), P.l[rl].name);
     else if (P.llama_pid)
         snprintf(h, sizeof h, _("llama-server runs: %s"), strrchr(P.running_model, '/') ? strrchr(P.running_model, '/') + 1
                                                                                   : P.running_model);
@@ -405,23 +297,19 @@ static void fill(void)
     else
         snprintf(h, sizeof h, "%s", _("Nothing runs."));
     sx_para_set(P.head, h);
-    int running = *P.aicove ? (*P.status && !strstr(P.status, "not running")) : P.llama_pid != 0;
-    sx_widget_disable(P.stop, !running);
-    sx_widget_show(P.open, *P.aicove != 0);
+    sx_widget_disable(P.stop, P.llama_pid == 0);
     show_downloads();
     /* each row's icons */
     for (int k = 0; k < P.n_rows; k++) {
         int kind = P.idx_kind[k], i = P.idx[k], n = 0, *a = P.act[k];
         if (kind == K_LAUNCHER) {
-            a[n++] = M_START;
-            if (!*P.l[i].host)          /* another machine's: AIcove brings it back, nothing to set here */
-                a[n++] = M_SETTINGS, a[n++] = M_DELETE;
+            if (!*P.l[i].host)          /* another machine's: listed, nothing to start or set here */
+                a[n++] = i == rl ? M_STOP : M_START, a[n++] = M_SETTINGS, a[n++] = M_DELETE;
         } else if (kind == K_FILE) {
             int runs = *P.running_model && !strcmp(P.running_model, P.f[i].path);
-            if (!*P.aicove && *P.llama_server)
+            if (*P.llama_server)
                 a[n++] = runs ? M_STOP : M_START;
-            if (*P.aicove)
-                a[n++] = M_NEW;
+            a[n++] = M_NEW;
             a[n++] = M_DELETE;
         } else {
             a[n++] = P.o[i].loaded ? M_STOP : M_START;
@@ -433,35 +321,6 @@ static void fill(void)
         sx_list_row_actions(P.list, k, icons, tips, n);
     }
     sx_window_relayout(form_window(P.form));
-}
-
-/* ---- AIcove ---- */
-static void status_done(int code, char *out)
-{
-    (void) code;
-    char *e = out + strlen(out);
-    while (e > out && e[-1] == '\n')
-        *--e = 0;
-    snprintf(P.status, sizeof P.status, "%s", *out ? out : _("AIcove didn't answer."));
-    fill();
-}
-
-static void ask_status(void)
-{
-    char *argv[] = { P.aicove, "status", NULL };
-    run(argv, status_done);
-}
-
-static void action_done(int code, char *out)
-{
-    char m[400], last[300];
-    last_line(last, out, sizeof last);
-    snprintf(m, sizeof m, code == 0 ? "%.300s" : _("Not done: %.290s"), *last ? last : code == 0 ? _("Done.") : _("it didn't work"));
-    sys_status(m);
-    if (here()) {
-        ask_status();
-        fill();
-    }
 }
 
 /* ---- Ollama ---- */
@@ -540,24 +399,14 @@ static void ollama_done(int code, char *out)
 static void on_button(SxWidget *w, void *d)
 {
     (void) d;
-    if (w == P.open) {
-        char *argv[] = { P.aicove, NULL };
-        sys_spawn(argv);
-        return;
-    }
     if (w == P.find) {
         open_find();
         return;
     }
     if (w == P.stop) {
-        if (*P.aicove) {
-            char *argv[] = { P.aicove, "stop", NULL };
-            if (run(argv, action_done))
-                sys_status(_("Stopping …"));
-        } else if (P.llama_pid) {
-            kill(P.llama_pid, SIGTERM);
-            sys_status(_("Stopped."));
-        }
+        char m[300];
+        llama_stop(m, sizeof m);
+        sys_status(m);
         fill();
         return;
     }
@@ -683,39 +532,23 @@ static void on_action(SxWidget *w, int row, int act, void *data)
         ask_delete(kind, i);
         break;
     case M_START:
-        if (kind == K_LAUNCHER) {
-            if (JOBS[0].pid || JOBS[1].pid) {
-                sys_status(_("AIcove is still busy with the last one: a moment."));
-            } else if (!*P.l[i].host && !P.l[i].present) {
-                sys_status(_("Its model file is missing."));
-            } else {
-                char *argv[] = { P.aicove, "start", P.l[i].id, NULL };
-                if (run(argv, action_done))
-                    sys_status(_("Starting … (a big model takes a moment)"));
-            }
-        } else if (kind == K_FILE) {
-            if (P.llama_pid) {
-                sys_status(_("llama-server runs another model: stop that first (Stop, at the top)."));
-            } else {
-                /* llama-server on its own, logged to ~/.cache/slynx/llama-server.log */
-                char dir[600], log[700];
-                snprintf(dir, sizeof dir, "%s/.cache/slynx", getenv("HOME") ? getenv("HOME") : "");
-                mkdir(dir, 0755);
-                snprintf(log, sizeof log, "%s/llama-server.log", dir);
-                char *argv[] = { "sh", "-c", "exec \"$0\" -m \"$1\" --host 127.0.0.1 --port 8080 -ngl 999 >\"$2\" 2>&1",
-                                 P.llama_server, P.f[i].path, log, NULL };
-                sys_spawn(argv);
-                sys_status(_("Started: http://127.0.0.1:8080 (log: ~/.cache/slynx/llama-server.log)"));
-            }
+        if (kind == K_LAUNCHER || kind == K_FILE) {
+            char m[600];
+            if (kind == K_LAUNCHER)
+                llama_start(&P.l[i], m, sizeof m);
+            else
+                llama_start_file(P.f[i].path, m, sizeof m);
+            sys_status(m);
         } else {
             char *argv[] = { "slynxterm", "-e", P.ollama, "run", P.o[i].name, NULL };
             sys_spawn(argv);
         }
         break;
     case M_STOP:
-        if (kind == K_FILE && P.llama_pid) {
-            kill(P.llama_pid, SIGTERM);
-            sys_status(_("Stopped."));
+        if (kind == K_FILE || kind == K_LAUNCHER) {
+            char m[300];
+            llama_stop(m, sizeof m);
+            sys_status(m);
         } else if (kind == K_OLLAMA) {
             char *argv[] = { P.ollama, "stop", P.o[i].name, NULL };
             run(argv, ollama_done);
@@ -734,30 +567,25 @@ static void on_pick(SxWidget *w, void *d)
 
 static void tick(SysForm *f)
 {
-    if (!JOBS[0].pid && !JOBS[1].pid && !JOBS[2].pid) {
-        if (*P.aicove)
-            ask_status();
-        else if (*P.ollama)
-            ask_ollama();
-    }
+    if (!JOBS[0].pid && !JOBS[1].pid && !JOBS[2].pid && *P.ollama)
+        ask_ollama();
     fill();
     form_after(f, 5000, tick);
 }
 
 static void load(SysForm *f)
 {
-    if (*P.aicove)
-        ask_status();
+    form_theme_load(f);             /* the models folder and llama-server fields */
     if (*P.ollama)
         ask_ollama();
     fill();
     form_after(f, 5000, tick);
 }
 
-/* ---- downloads in progress: AIcove's jobs (the .json files in ~/.cache/aicove/downloads), ours too ---- */
+/* ---- downloads in progress: our jobs (the .json files in ~/.cache/slynx/downloads) ---- */
 static void job_dir(char *out, size_t n)
 {
-    snprintf(out, n, "%s/.cache/aicove/downloads", getenv("HOME") ? getenv("HOME") : "");
+    snprintf(out, n, "%s/.cache/slynx/downloads", getenv("HOME") ? getenv("HOME") : "");
 }
 
 static void show_downloads(void)
@@ -775,26 +603,25 @@ static void show_downloads(void)
                 continue;
             char p[1200];
             snprintf(p, sizeof p, "%s/%s", dir, e->d_name);
-            json_object *o = json_object_from_file(p), *files;
+            SxJson *o = sx_json_read_file(p, NULL), *files = sx_json_get(o, "files");
             if (!o)
                 continue;
-            if (json_object_object_get_ex(o, "files", &files) && json_object_is_type(files, json_type_array)) {
+            if (sx_json_is(files, SX_JSON_ARRAY)) {
                 jobs++;
-                for (size_t i = 0; i < json_object_array_length(files); i++) {
-                    json_object *it = json_object_array_get_idx(files, i), *v;
-                    if (json_object_object_get_ex(it, "size", &v))
-                        total += json_object_get_int64(v);
-                    if (json_object_object_get_ex(it, "dest", &v)) {
+                for (size_t i = 0; i < sx_json_len(files); i++) {
+                    SxJson *it = sx_json_at(files, i);
+                    total += sx_json_int(sx_json_get(it, "size"), 0);
+                    const char *dest = sx_json_str(sx_json_get(it, "dest"));
+                    if (dest) {
                         struct stat st;
                         char part[1100];
-                        const char *dest = json_object_get_string(v);
                         snprintf(part, sizeof part, "%s.part", dest);
                         if (stat(dest, &st) == 0 || stat(part, &st) == 0)
                             have += st.st_size;
                     }
                 }
             }
-            json_object_put(o);
+            sx_json_free(o);
         }
         closedir(d);
     }
@@ -857,15 +684,16 @@ static void results_done(int code, char *out)
         return;
     f->n = 0;
     f->picked = -1;
-    json_object *o = code == 0 ? json_tokener_parse(out) : NULL;
-    if (o && json_object_is_type(o, json_type_array))
-        for (size_t i = 0; i < json_object_array_length(o) && f->n < FIND_MAX; i++) {
-            json_object *m = json_object_array_get_idx(o, i), *v;
-            if (!json_object_object_get_ex(m, "id", &v))
+    SxJson *o = code == 0 ? sx_json_parse(out, (size_t) -1, NULL) : NULL;
+    if (sx_json_is(o, SX_JSON_ARRAY))
+        for (size_t i = 0; i < sx_json_len(o) && f->n < FIND_MAX; i++) {
+            SxJson *m = sx_json_at(o, i);
+            const char *id = sx_json_str(sx_json_get(m, "id"));
+            if (!id || !*id)
                 continue;
-            snprintf(f->repo[f->n], sizeof f->repo[0], "%.159s", json_object_get_string(v));
-            f->downloads[f->n] = json_object_object_get_ex(m, "downloads", &v) ? json_object_get_int64(v) : 0;
-            f->likes[f->n] = json_object_object_get_ex(m, "likes", &v) ? json_object_get_int(v) : 0;
+            snprintf(f->repo[f->n], sizeof f->repo[0], "%.159s", id);
+            f->downloads[f->n] = sx_json_int(sx_json_get(m, "downloads"), 0);
+            f->likes[f->n] = (int) sx_json_int(sx_json_get(m, "likes"), 0);
             long long dl = f->downloads[f->n];
             char ds[32];
             snprintf(ds, sizeof ds, dl >= 1000000 ? "%.1f M" : dl >= 1000 ? "%.0f k" : "%.0f",
@@ -877,8 +705,7 @@ static void results_done(int code, char *out)
             f->rows[f->n] = f->text[f->n];
             f->n++;
         }
-    if (o)
-        json_object_put(o);
+    sx_json_free(o);
     sx_list_set_items(f->results, f->rows, f->n, -1);
     sx_fold_clear(f->files);
     char m[120];
@@ -915,25 +742,25 @@ static void files_done(int code, char *out)
         return;
     f->nf = 0;
     sx_fold_clear(f->files);
-    json_object *o = code == 0 ? json_tokener_parse(out) : NULL;
+    SxJson *o = code == 0 ? sx_json_parse(out, (size_t) -1, NULL) : NULL;
     int sec_m = -1, sec_e = -1;
-    if (o && json_object_is_type(o, json_type_array))
-        for (size_t i = 0; i < json_object_array_length(o) && f->nf < FILE_MAX; i++) {
-            json_object *e = json_object_array_get_idx(o, i), *v;
-            if (!json_object_object_get_ex(e, "type", &v) || strcmp(json_object_get_string(v), "file"))
+    if (sx_json_is(o, SX_JSON_ARRAY))
+        for (size_t i = 0; i < sx_json_len(o) && f->nf < FILE_MAX; i++) {
+            SxJson *e = sx_json_at(o, i);
+            if (strcmp(sx_json_str_or(sx_json_get(e, "type"), ""), "file"))
                 continue;
-            if (!json_object_object_get_ex(e, "path", &v))
+            const char *p = sx_json_str(sx_json_get(e, "path"));
+            if (!p)
                 continue;
-            const char *p = json_object_get_string(v);
             size_t l = strlen(p);
             if (l < 6 || strcasecmp(p + l - 5, ".gguf"))
                 continue;
             int k = f->nf++;
             snprintf(f->path[k], sizeof f->path[0], "%.299s", p);
-            json_object *lfs;
-            f->size[k] = json_object_object_get_ex(e, "size", &v) ? json_object_get_int64(v) : 0;
-            if (json_object_object_get_ex(e, "lfs", &lfs) && json_object_object_get_ex(lfs, "size", &v))
-                f->size[k] = json_object_get_int64(v);
+            f->size[k] = sx_json_int(sx_json_get(e, "size"), 0);
+            SxJson *lfs_size = sx_json_get(sx_json_get(e, "lfs"), "size");
+            if (lfs_size)
+                f->size[k] = sx_json_int(lfs_size, 0);
             int eyes = strcasestr(p, "mmproj") != NULL;
             snprintf(f->ftext[k], sizeof f->ftext[0], "%-60.60s %6.1f GB%s", p, f->size[k] / 1073741824.0,
                      split_part(p) ? _("   (part)") : "");
@@ -943,8 +770,7 @@ static void files_done(int code, char *out)
                 sec_m = sx_fold_section(f->files, _("The model, in sizes (Q4 smaller and rougher, Q8 bigger and finer)"));
             sx_fold_item(f->files, eyes ? sec_e : sec_m, f->ftext[k], 0, (void *) (long) k);
         }
-    if (o)
-        json_object_put(o);
+    sx_json_free(o);
     sys_dialog_status(f->d, code ? _("Hugging Face doesn't show its files (it may need a login).")
                                  : f->nf ? _("Tick what you want, then Download.") : _("No GGUF files in it."));
 }
@@ -972,13 +798,10 @@ static void find_download(SxWidget *w, void *data)
     Find *f = sys_dialog_data(data);
     if (f->picked < 0)
         return;
-    char dest_dir[700];
-    if (*P.models_dir)
-        snprintf(dest_dir, sizeof dest_dir, "%s", P.models_dir);
-    else
-        snprintf(dest_dir, sizeof dest_dir, "%s/models", getenv("HOME") ? getenv("HOME") : "");
-    mkdir(dest_dir, 0755);
-    json_object *job = json_object_new_object(), *files = json_object_new_array();
+    char dest_dir[1024];
+    llama_models_dir(dest_dir, sizeof dest_dir);
+    sx_mkdirs(dest_dir, 0755);
+    SxJson *job = sx_json_new_object(), *files = sx_json_new_array();
     int n = 0;
     long long total = 0;
     for (int i = 0; i < sx_fold_count(f->files); i++) {
@@ -988,7 +811,7 @@ static void find_download(SxWidget *w, void *data)
         if (k < 0 || k >= f->nf)
             continue;
         const char *base = strrchr(f->path[k], '/') ? strrchr(f->path[k], '/') + 1 : f->path[k];
-        char url[700], dest[1100], ppart[600];
+        char url[700], dest[1400], ppart[600];
         url_part(f->path[k], ppart, sizeof ppart);
         /* the path's slashes stay slashes */
         for (char *c; (c = strstr(ppart, "%2F"));) {
@@ -997,27 +820,24 @@ static void find_download(SxWidget *w, void *data)
         }
         snprintf(url, sizeof url, "https://huggingface.co/%.159s/resolve/main/%.500s", f->repo[f->picked], ppart);
         snprintf(dest, sizeof dest, "%s/%s", dest_dir, base);
-        json_object *it = json_object_new_object();
-        json_object_object_add(it, "url", json_object_new_string(url));
-        json_object_object_add(it, "dest", json_object_new_string(dest));
-        json_object_object_add(it, "size", json_object_new_int64(f->size[k]));
-        json_object_array_add(files, it);
+        SxJson *it = sx_json_new_object();
+        sx_json_set(it, "url", sx_json_new_string(url));
+        sx_json_set(it, "dest", sx_json_new_string(dest));
+        sx_json_set(it, "size", sx_json_new_int(f->size[k]));
+        sx_json_push(files, it);
         total += f->size[k];
         n++;
     }
     if (!n) {
-        json_object_put(job);
-        json_object_put(files);
+        sx_json_free(job);
+        sx_json_free(files);
         sys_dialog_status(f->d, _("Tick a file first."));
         return;
     }
-    json_object_object_add(job, "files", files);
+    sx_json_set(job, "files", files);
     char dir[600], base[700], name[200];
     job_dir(dir, sizeof dir);
-    char mk[700];
-    snprintf(mk, sizeof mk, "%s/.cache/aicove", getenv("HOME") ? getenv("HOME") : "");
-    mkdir(mk, 0755);
-    mkdir(dir, 0755);
+    sx_mkdirs(dir, 0755);
     snprintf(name, sizeof name, "%.150s", f->repo[f->picked]);
     for (char *c = name; *c; c++)
         if (*c == '/')
@@ -1025,37 +845,37 @@ static void find_download(SxWidget *w, void *data)
     snprintf(base, sizeof base, "%.400s/%.150s-%ld", dir, name, (long) time(NULL));
     char jpath[800];
     snprintf(jpath, sizeof jpath, "%s.json", base);
-    if (json_object_to_file(jpath, job) != 0) {
-        json_object_put(job);
+    if (sx_json_write_file(jpath, job, 0) != 0) {
+        sx_json_free(job);
         sys_dialog_status(f->d, _("Couldn't write the download job."));
         return;
     }
-    if (*P.aicove) {
-        /* aicove fetch: in the background, resuming, seen in AIcove's window too */
-        char log[800];
-        snprintf(log, sizeof log, "%s.log", base);
-        char *argv[] = { "sh", "-c", "exec \"$0\" fetch \"$1\" >>\"$2\" 2>&1", P.aicove, jpath, log, NULL };
-        sys_spawn(argv);
-    } else {
-        /* without AIcove: curl, file by file, resuming; the job file goes when all is there */
-        static char script[16384];
-        size_t k = (size_t) snprintf(script, sizeof script, "set -e\n");
-        for (size_t i = 0; i < json_object_array_length(files); i++) {
-            json_object *it = json_object_array_get_idx(files, i), *u, *dd;
-            json_object_object_get_ex(it, "url", &u);
-            json_object_object_get_ex(it, "dest", &dd);
-            char qd[2100], qu[2100];        /* from a downloaded list: quoted, whatever it says */
-            sx_sh_quote(json_object_get_string(dd), qd, sizeof qd);
-            sx_sh_quote(json_object_get_string(u), qu, sizeof qu);
-            k += (size_t) snprintf(script + k, sizeof script - k,
-                                   "curl -L -f -C - -A slynx/1.0 -o %s.part %s\nmv %s.part %s\n", qd, qu, qd, qd);
-        }
-        char qj[2100];
-        snprintf(script + k, sizeof script - k, "rm -f %s\n", sx_sh_quote(jpath, qj, sizeof qj));
-        char *argv[] = { "sh", "-c", script, NULL };
-        sys_spawn(argv);
+    /* curl, file by file, resuming; the job file goes when all is there */
+    /* as long as it needs to be: a script cut short could end inside a quote */
+    char *script = NULL;
+    size_t size = 0;
+    FILE *sf = open_memstream(&script, &size);
+    if (!sf) {
+        sx_json_free(job);
+        sys_dialog_status(f->d, _("Couldn't start the download."));
+        return;
     }
-    json_object_put(job);
+    fputs("set -e\n", sf);
+    for (size_t i = 0; i < sx_json_len(files); i++) {
+        SxJson *it = sx_json_at(files, i);
+        char qd[2100], qu[2100];        /* from a downloaded list: quoted, whatever it says */
+        sx_sh_quote(sx_json_str_or(sx_json_get(it, "dest"), ""), qd, sizeof qd);
+        sx_sh_quote(sx_json_str_or(sx_json_get(it, "url"), ""), qu, sizeof qu);
+        fprintf(sf, "curl -L -f -C - -A slynx/1.0 -o %s.part %s\nmv %s.part %s\n", qd, qu, qd, qd);
+    }
+    char qj[2100];
+    fprintf(sf, "rm -f %s\n", sx_sh_quote(jpath, qj, sizeof qj));
+    if (fclose(sf) == 0 && script) {
+        char *argv[] = { "sh", "-c", script, NULL };
+        sys_spawn(argv);                /* forks at once: the script can go after it */
+    }
+    free(script);
+    sx_json_free(job);
     char m[300];
     snprintf(m, sizeof m, ngettext("Downloading %d file, %.1f GB, into %.150s. It goes on when this window closes.",
                                    "Downloading %d files, %.1f GB, into %.150s. It goes on when this window closes.",
@@ -1110,9 +930,9 @@ static void open_find(void)
     sys_dialog_status(f->d, _("Searches Hugging Face for GGUF models, the most downloaded first."));
 }
 
-/* ---- a launcher's settings (or a new one): the same file AIcove reads ---- */
-/* the writing style a model starts with; a persona's own values (its persona.txt) win, AIcove sends
- * them with every message: the same names on both sides */
+/* ---- a model's settings (or a new one): ~/.config/slynx/models/<id>.txt (../llama.c) ---- */
+/* the writing style a model starts with; a chat program's own values win when it sends them with a
+ * message: the same names on both sides */
 #define N_SAMP 10
 static const struct { const char *flag, *alt, *label, *hint; } SAMP[N_SAMP] = {
     { "--temp", "--temperature", N_("Temperature"), N_("how free it writes: 0.3 careful … 1.0 lively (empty: 0.8)") },
@@ -1229,8 +1049,8 @@ static void ls_save(SxWidget *w, void *data)
         fclose(old);
     }
     char dir[700];
-    snprintf(dir, sizeof dir, "%s/.config/aicove/launchers", getenv("HOME") ? getenv("HOME") : "");
-    mkdir(dir, 0755);
+    llama_launchers_dir(dir, sizeof dir);
+    sx_mkdirs(dir, 0755);
     snprintf(tmp, sizeof tmp, "%s.new", path);
     FILE *f = fopen(tmp, "w");
     if (!f) {
@@ -1313,7 +1133,7 @@ static void ls_save(SxWidget *w, void *data)
         return;
     }
     snprintf(l->id, sizeof l->id, "%s", id);
-    sys_dialog_status(l->d, _("Saved. AIcove sees it too."));
+    sys_dialog_status(l->d, _("Saved."));
     if (here()) {
         read_launchers();
         fill();
@@ -1442,7 +1262,7 @@ static void open_settings(int launcher, int file)
         snprintf(name, sizeof name, "%.*s", (int) (strlen(P.f[file].name) - 5), P.f[file].name);
         snprintf(ctx, sizeof ctx, "32768");
     }
-    l->name = sx_entry_new(win, name, _("what AIcove's chat calls it"));
+    l->name = sx_entry_new(win, name, _("what the chat calls it"));
     l->desc = sx_entry_new(win, desc, _("one line, optional"));
     l->model = sx_dropdown_new(win, l->model_names, l->n_models, m_sel);
     l->eyes = sx_dropdown_new(win, l->eye_names, l->n_eyes, e_sel);
@@ -1485,8 +1305,8 @@ static void open_settings(int launcher, int file)
     form_row(fo, N_("Batch"), l->batch);
     form_row(fo, N_("Micro-batch"), l->ubatch);
     form_heading(fo, N_("Writing style"));
-    form_text(fo, N_("What this model starts with. A persona's own values (in its persona.txt) win: AIcove sends "
-                  "them with every message."));
+    form_text(fo, N_("What this model starts with. A chat program can send its own values with every message; "
+                  "those win."));
     for (int i = 0; i < N_SAMP; i++) {
         l->samp[i] = sx_entry_new(win, samp[i], _(SAMP[i].hint));
         sx_entry_chars(l->samp[i], 56);
@@ -1507,31 +1327,24 @@ static void build(SysForm *f)
     P.form = f;
     P.token = form_token(f);
     P.picked = -1;
-    read_aicove_config();
-    char lpath[700];
-    snprintf(lpath, sizeof lpath, "%s/.config/aicove/launchers", getenv("HOME") ? getenv("HOME") : "");
-    if (!sx_which("aicove", P.aicove, sizeof P.aicove) || access(lpath, R_OK) != 0)
-        P.aicove[0] = 0;
+    llama_models_dir(P.models_dir, sizeof P.models_dir);
+    llama_server_path(P.llama_server, sizeof P.llama_server);
     sx_which("ollama", P.ollama, sizeof P.ollama);
-    if (!*P.llama_server)
-        sx_which("llama-server", P.llama_server, sizeof P.llama_server);
     read_launchers();
     read_files();
     form_full_width(f);
     form_group(f, G_NONE);
     form_heading(f, N_("such empty"));
-    form_text(f, N_("The language models on this machine. slynx finds them by itself: AIcove's models, "
-                 "Ollama, or GGUF files (in ~/models, for example) with llama.cpp's llama-server to run them."));
+    form_text(f, N_("The language models on this machine. slynx finds them by itself: your models, Ollama, or "
+                 "GGUF files (in ~/models, for example) with llama.cpp's llama-server to run them."));
     form_group(f, 0);
     P.head = sx_para_new(win, "", SX_LABEL_NORMAL);
     P.stop = sx_button_new(win, _("Stop"), SX_BUTTON_NORMAL);
-    P.open = sx_button_new(win, _("Open AIcove"), SX_BUTTON_NORMAL);
     P.find = sx_button_new(win, _("Find models…"), SX_BUTTON_ACCENT);
     sx_widget_on_change(P.stop, on_button, NULL);
-    sx_widget_on_change(P.open, on_button, NULL);
     sx_widget_on_change(P.find, on_button, NULL);
-    SxWidget *top[] = { P.stop, P.open, P.find };
-    form_item(f, P.head, top, 3);
+    SxWidget *top[] = { P.stop, P.find };
+    form_item(f, P.head, top, 2);
     P.downloads = sx_label_new(win, "", SX_LABEL_DIM);
     form_wide(f, P.downloads);
     P.list = sx_list_new(win, NULL, 0, -1);
@@ -1539,12 +1352,16 @@ static void build(SysForm *f)
     sx_list_on_action(P.list, on_action, NULL);
     form_fill(f, P.list, 200, 20);      /* what each one is: its columns; what to do: its icons */
     form_group(f, 0);
+    form_gap(f);
+    form_setting_text(f, N_("Models folder"), "ai", "models-dir", N_("~/models: where downloads go, searched first"),
+                      "~/models");
+    form_setting_text(f, N_("llama-server"), "ai", "llama-server", N_("empty: the one in your PATH"), "");
 }
 
 const SysPage page_models = {
     .area = N_("AI"), .name = N_("Models"), .id = "ai/models",
-    .words = "models llm language llama gguf ollama aicove launcher start stop huggingface lm studio",
+    .words = "models llm language llama gguf ollama launcher start stop huggingface lm studio llama-server folder",
     .about = "The language models on this machine.",
 
-    .build = build, .load = load,
+    .build = build, .load = load, .apply = form_theme_apply,
 };

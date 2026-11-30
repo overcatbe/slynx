@@ -61,7 +61,7 @@ Changez show at once in evry slynx program.
 ## TOOLZ: wat u run here
 
 [TOOLZ](page:tools): local sitez, servrz an teh AI helprz u run on dis machine: START, STAHP,
-their LOGZ. Teh same list as AIcove's toolz.
+their LOGZ.
 
 ## AI: teh modelz an their helprz
 

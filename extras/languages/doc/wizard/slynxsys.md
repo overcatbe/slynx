@@ -59,7 +59,7 @@ Changes show at once in every slynx golem.
 ## Artefacts: what thou runnest here
 
 [Artefacts](page:tools): local sites, towers and the AI helpers thou runnest on this machine:
-awaken, cease, their logs. The same list as AIcove's tools.
+awaken, cease, their logs.
 
 ## Oracles: the models and their helpers
 

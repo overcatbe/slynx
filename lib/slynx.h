@@ -743,6 +743,7 @@ int sx_settings_event(SxApp *app, const XEvent *ev, char *prog, size_t n);  /* s
 
 /* a file in your config folder ($XDG_CONFIG_HOME, else ~/.config): rel like "slynx/bar" (theme.c) */
 void sx_config_path(const char *rel, char *out, size_t n);
+#include "json.h"                                /* JSON, slynx's own (json.c) */
 /* str.c: small text things, once for all (see there) */
 char *sx_trim(char *s);                                       /* both ends, in place; s */
 void sx_pct_decode(const char *s, char *out, size_t n);       /* %20 → space */

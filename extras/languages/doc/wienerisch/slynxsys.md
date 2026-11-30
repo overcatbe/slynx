@@ -64,7 +64,7 @@ A Nam in Farb is do a Link: a Klick mocht de Seitn auf.
 ## Werkzeug: wos'd do rennen lasst
 
 [Werkzeug](page:tools): lokale Seitn, Server und de KI-Helferlein, de'st auf dem Kastl rennen
-lasst: startn, obstelln, eanare Logs. De gleiche Listn wia de Werkzeuge vom AIcove.
+lasst: startn, obstelln, eanare Logs.
 
 ## KI: de Modelle und eanare Helferlein
 

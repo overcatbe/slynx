@@ -19,10 +19,10 @@
  * What it may do is said in words, the risky things first ("reads and changes every page"). */
 #define _GNU_SOURCE
 #include "browsers.h"
+#include "json.h"
 #include <dirent.h>
 #include <fcntl.h>
 #include <glob.h>
-#include <json-c/json.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -139,21 +139,18 @@ static void package_of(const char *path, char *out, size_t n)
         package_of_rpm(path, out, n);
 }
 
-static json_object *read_json(const char *path)
+static SxJson *read_json(const char *path)
 {
-    return json_object_from_file(path);
+    return sx_json_read_file(path, NULL);
 }
 
-static const char *jstr(json_object *o, const char *key)
+static const char *jstr(SxJson *o, const char *key)
 {
-    json_object *v;
-    if (o && json_object_object_get_ex(o, key, &v) && json_object_is_type(v, json_type_string))
-        return json_object_get_string(v);
-    return NULL;
+    return sx_json_str(sx_json_get(o, key));
 }
 
 /* "__MSG_extName__" → the text from _locales (en, en_US or the default one) */
-static void message(const char *dir, json_object *man, const char *text, char *out, size_t n)
+static void message(const char *dir, SxJson *man, const char *text, char *out, size_t n)
 {
     snprintf(out, n, "%s", text ? text : "");
     if (!text || strncmp(text, "__MSG_", 6))
@@ -172,20 +169,22 @@ static void message(const char *dir, json_object *man, const char *text, char *o
             continue;
         char p[1200];
         snprintf(p, sizeof p, "%s/_locales/%s/messages.json", dir, locs[i]);
-        json_object *m = read_json(p);
-        if (!m)
+        SxJson *m = read_json(p);
+        if (!sx_json_is(m, SX_JSON_OBJECT)) {    /* missing, broken or not {…}: the next one */
+            sx_json_free(m);
             continue;
-        json_object_object_foreach(m, k, v) {
-            if (!strcasecmp(k, key)) {
-                const char *s = jstr(v, "message");
+        }
+        for (size_t k = 0; k < sx_json_len(m); k++) {
+            if (!strcasecmp(sx_json_key_at(m, k), key)) {
+                const char *s = jstr(sx_json_at(m, k), "message");
                 if (s) {
                     snprintf(out, n, "%s", s);
-                    json_object_put(m);
+                    sx_json_free(m);
                     return;
                 }
             }
         }
-        json_object_put(m);
+        sx_json_free(m);
     }
 }
 
@@ -248,12 +247,12 @@ static int all_sites(const char *m)
            !strcmp(m, "https://*/*");
 }
 
-static void sites(Ext *e, json_object *arr, char *some, size_t n)
+static void sites(Ext *e, SxJson *arr, char *some, size_t n)
 {
-    if (!arr || !json_object_is_type(arr, json_type_array))
+    if (!sx_json_is(arr, SX_JSON_ARRAY))
         return;
-    for (size_t i = 0; i < json_object_array_length(arr); i++) {
-        const char *m = json_object_get_string(json_object_array_get_idx(arr, i));
+    for (size_t i = 0; i < sx_json_len(arr); i++) {
+        const char *m = sx_json_str(sx_json_at(arr, i));
         if (!m)
             continue;
         if (all_sites(m)) {
@@ -270,18 +269,18 @@ static void sites(Ext *e, json_object *arr, char *some, size_t n)
     }
 }
 
-static void permissions(Ext *e, json_object *man)
+static void permissions(Ext *e, SxJson *man)
 {
     char some[110] = "";
-    json_object *arr;
+    SxJson *arr;
     const char *lists[] = { "permissions", "optional_permissions", "host_permissions" };
     for (int l = 0; l < 3; l++) {
-        if (!json_object_object_get_ex(man, lists[l], &arr) || !json_object_is_type(arr, json_type_array))
+        if (!sx_json_is(arr = sx_json_get(man, lists[l]), SX_JSON_ARRAY))
             continue;
         if (l != 1)
             sites(e, arr, some, sizeof some);
-        for (size_t i = 0; i < json_object_array_length(arr); i++) {
-            const char *p = json_object_get_string(json_object_array_get_idx(arr, i));
+        for (size_t i = 0; i < sx_json_len(arr); i++) {
+            const char *p = sx_json_str(sx_json_at(arr, i));
             for (size_t w = 0; p && w < sizeof WORDS / sizeof WORDS[0]; w++)
                 if (!strcmp(p, WORDS[w].perm)) {
                     char t[120];
@@ -290,13 +289,10 @@ static void permissions(Ext *e, json_object *man)
                 }
         }
     }
-    json_object *cs;
-    if (json_object_object_get_ex(man, "content_scripts", &cs) && json_object_is_type(cs, json_type_array))
-        for (size_t i = 0; i < json_object_array_length(cs); i++) {
-            json_object *m;
-            if (json_object_object_get_ex(json_object_array_get_idx(cs, i), "matches", &m))
-                sites(e, m, some, sizeof some);
-        }
+    SxJson *cs = sx_json_get(man, "content_scripts");
+    if (sx_json_is(cs, SX_JSON_ARRAY))
+        for (size_t i = 0; i < sx_json_len(cs); i++)
+            sites(e, sx_json_get(sx_json_at(cs, i), "matches"), some, sizeof some);
     if (*some) {
         char t[140];
         snprintf(t, sizeof t, "works on %s", some);
@@ -314,39 +310,36 @@ static void blocked_by(const Browser *b, const char *id, char *out, size_t n)
     if (glob(pat, 0, NULL, &g) != 0)
         return;
     for (size_t i = 0; i < g.gl_pathc && !*out; i++) {
-        json_object *o = read_json(g.gl_pathv[i]), *arr;
-        if (o && json_object_object_get_ex(o, "ExtensionInstallBlocklist", &arr) &&
-            json_object_is_type(arr, json_type_array))
-            for (size_t k = 0; k < json_object_array_length(arr); k++) {
-                const char *s = json_object_get_string(json_object_array_get_idx(arr, k));
-                if (s && (!strcmp(s, id) || !strcmp(s, "*")))
-                    snprintf(out, n, "%s", g.gl_pathv[i]);
-            }
-        if (o)
-            json_object_put(o);
+        SxJson *o = read_json(g.gl_pathv[i]), *arr = sx_json_get(o, "ExtensionInstallBlocklist");
+        for (size_t k = 0; k < sx_json_len(arr) && sx_json_is(arr, SX_JSON_ARRAY); k++) {
+            const char *s = sx_json_str(sx_json_at(arr, k));
+            if (s && (!strcmp(s, id) || !strcmp(s, "*")))
+                snprintf(out, n, "%s", g.gl_pathv[i]);
+        }
+        sx_json_free(o);
     }
     globfree(&g);
 }
 
 /* from <profile>/Preferences: 0 on, 1 off by you, 2 off for another reason */
-static int off_state(json_object *prefs, const char *id)
+static int off_state(SxJson *prefs, const char *id)
 {
-    json_object *x, *set, *e, *r;
-    if (!prefs || !json_object_object_get_ex(prefs, "extensions", &x) ||
-        !json_object_object_get_ex(x, "settings", &set) || !json_object_object_get_ex(set, id, &e))
+    SxJson *e = sx_json_get(sx_json_get(sx_json_get(prefs, "extensions"), "settings"), id), *r;
+    if (!e)
         return 0;
-    if (json_object_object_get_ex(e, "disable_reasons", &r)) {
-        if (json_object_is_type(r, json_type_array)) {
-            int n = (int) json_object_array_length(r), user = 0;
-            for (int i = 0; i < n; i++)
-                user |= json_object_get_int(json_object_array_get_idx(r, i)) == 1;
+    if ((r = sx_json_get(e, "disable_reasons"))) {
+        if (sx_json_is(r, SX_JSON_ARRAY)) {
+            size_t n = sx_json_len(r);
+            int user = 0;
+            for (size_t i = 0; i < n; i++)
+                user |= sx_json_int(sx_json_at(r, i), 0) == 1;
             return n == 0 ? 0 : user ? 1 : 2;
         }
-        int bits = json_object_get_int(r);
+        long long bits = sx_json_int(r, 0);
         return bits == 0 ? 0 : bits & 1 ? 1 : 2;
     }
-    if (json_object_object_get_ex(e, "state", &r))        /* the oldest way: 1 on, 0 off */
-        return json_object_get_int(r) == 0 ? 1 : 0;
+    if ((r = sx_json_get(e, "state")))                    /* the oldest way: 1 on, 0 off */
+        return sx_json_int(r, 0) == 0 ? 1 : 0;
     return 0;
 }
 
@@ -369,12 +362,12 @@ static void one(const Browser *b, const char *profile, const char *extdir, const
         char dir[1200];
         snprintf(dir, sizeof dir, "%s", man_path);
         *strrchr(dir, '/') = 0;
-        json_object *man = read_json(man_path);
+        SxJson *man = read_json(man_path);
         if (man) {
             message(dir, man, jstr(man, "name"), e->name, sizeof e->name);
             snprintf(e->version, sizeof e->version, "%s", jstr(man, "version") ? jstr(man, "version") : "");
             permissions(e, man);
-            json_object_put(man);
+            sx_json_free(man);
         }
     }
     globfree(&g);
@@ -423,15 +416,14 @@ int ext_list(Ext *out, int max)
             if (!x2)
                 continue;
             snprintf(pf, sizeof pf, "%s/%s/Preferences", root, p->d_name);
-            json_object *prefs = read_json(pf);
+            SxJson *prefs = read_json(pf);
             struct dirent *q;
             while ((q = readdir(x2)) && n < max)
                 if (ext_valid_id(q->d_name)) {
                     one(&BROWSERS[b], p->d_name, ed, q->d_name, &out[n]);
                     out[n++].off = off_state(prefs, q->d_name);
                 }
-            if (prefs)
-                json_object_put(prefs);
+            sx_json_free(prefs);
             closedir(x2);
         }
         closedir(d);

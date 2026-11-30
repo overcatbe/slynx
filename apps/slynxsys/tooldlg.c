@@ -303,7 +303,7 @@ void tool_window_open(const Tool *t, const Tool *all, int n, void (*done)(void))
         form_line(f, NAMES[b], line, 3);
     }
     if (t && *t->extra)
-        form_text(f, _("Its file has more lines slynx doesn't show (AIcove's settings): they stay as they are."));
+        form_text(f, _("Its file has more lines slynx doesn't show: they stay as they are."));
 
     if (t) {
         w->del = sys_dialog_button(w->d, _("Delete"), SX_BUTTON_DANGER, on_delete);

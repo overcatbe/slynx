@@ -66,7 +66,7 @@ Changes show at once in every slynx program.
 ## Shuttlebay: what you run here (Tools)
 
 [Shuttlebay](page:tools): local sites, servers and the AI helpers you run on this ship: engage,
-full stop, their logs. The same list as AIcove's tools.
+full stop, their logs.
 
 ## Ship's computer: the models and their helpers (AI)
 

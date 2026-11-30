@@ -44,7 +44,7 @@ static struct {
     int act[MAXS][4];               /* what each row's icons do (D_*) */
 } D;
 
-/* a site's icons (as in AIcove): ▶ or ■, ↗ open, ⟳ sync with the server (when it
+/* a site's icons: ▶ or ■, ↗ open, ⟳ sync with the server (when it
  * came from one), 📄 its logs */
 enum { D_RUN, D_OPEN, D_SYNC, D_LOGS };
 

@@ -5,9 +5,7 @@
  * (Logs, From server, …), the log of what we keep running, Edit. New tool… makes one
  * (../tooldlg.c, the same window as Edit).
  *
- * Read again every time the page opens, the state every few seconds. ../tools.c does the work;
- * AIcove reads the same files, so a tool started here is running there too. The first time,
- * the tools AIcove kept in its own folder move here (a link left for it). */
+ * Read again every time the page opens, the state every few seconds. ../tools.c does the work. */
 #include "../sys.h"
 #include "../tools.h"
 #include "../tooldlg.h"
@@ -109,7 +107,7 @@ static void on_tool(SxWidget *w, void *data)
             snprintf(cmd, sizeof cmd, "tail -n 300 -f %s", sx_sh_quote(path, q, sizeof q));
             tool_terminal(cmd, "");
         } else {
-            snprintf(msg, sizeof msg, _("%s has no log yet (it's written while slynx or AIcove keeps it running)."), t->title);
+            snprintf(msg, sizeof msg, _("%s has no log yet (it's written while slynx keeps it running)."), t->title);
         }
     } else {
         for (int b = 0; b < t->n_buttons; b++)
@@ -140,9 +138,6 @@ static void build(SysForm *f)
     SxWindow *win = form_window(f);
     memset(&P, 0, sizeof P);
     P.form = f;
-    char moved[700];
-    if (!tools_move_from_aicove(moved, sizeof moved) || *moved)
-        sys_status(moved);
     P.n = tools_load(P.t, TOOL_MAX);
     SxWidget *add = sx_button_new(win, _("New tool…"), SX_BUTTON_ACCENT);
     sx_widget_on_change(add, on_new, NULL);
@@ -204,14 +199,14 @@ static void build(SysForm *f)
     }
     form_tab(f, 0);
     char s[1300];
-    snprintf(s, sizeof s, _("Your tools are files in %s; AIcove uses the same ones: started here, they run there "
-                            "too. Commands marked \"terminal\" (asking for a password) open in a terminal window."), shown_dir());
+    snprintf(s, sizeof s, _("Your tools are files in %s. Commands marked \"terminal\" (asking for a password) "
+                            "open in a terminal window. A LoRA folder in a start line: \"$SLYNX_LORAS\"."), shown_dir());
     form_text(f, s);
 }
 
 const SysPage page_tools = {
     .area = N_("Tools"), .name = N_("Tools"), .id = "tools",
-    .words = "tools programs servers running start stop logs sites local aicove new edit category actions",
+    .words = "tools programs servers running start stop logs sites local new edit category actions",
     .about = "What you run on this machine: local sites, servers, the AI helpers. New tool… makes one, Edit changes it.",
 
     .build = build, .load = load,

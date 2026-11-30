@@ -60,7 +60,7 @@ Changes show at once in every slynx program.
 [Tools](page:tools): local sites, servers and the AI helpers you run on this machine: start, stop,
 their logs. **New tool…** makes one and **Edit** changes one: its commands, its folder and address,
 its category (a tab), and up to five actions of its own; **Try** runs a command before you save it.
-They're files in ~/.config/slynx/tools, and AIcove uses the same ones.
+They're files in ~/.config/slynx/tools.
 
 ## AI: the models and their helpers
 

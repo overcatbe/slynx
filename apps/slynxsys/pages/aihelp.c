@@ -2,11 +2,12 @@
  * Copyright (C) 2026 overcatbe */
 /* AI → Pictures, Voice, Search: the servers the AIs use, one page each, built the same way:
  *
- *   AIcove's tools of that kind (~/.config/aicove/tools: pictures*, voice*, searxng*): running or
- *   not, Start / Stop (../tools.c: the same as the Tools page and AIcove), Open
+ *   your tools of that kind (~/.config/slynx/tools: pictures*, voice*, searxng*): running or
+ *   not, Start / Stop (../tools.c: the same as the Tools page), Open
  *   what else runs on the ports such servers use (ComfyUI 8188, AUTOMATIC1111 / Forge 7860, Fooocus
  *   7865; SearXNG 8888; …), found in the kernel's socket tables (../ports.c), with Open
- *   Pictures also counts the LoRA folder (AIcove's loras_dir, ~/AIcove/loras by default)
+ *   Pictures also sets the LoRA folder (~/.config/slynx/ai "loras", ~/loras by default; the tools get
+ *   it as $SLYNX_LORAS) and counts the faces in it
  *
  * Nothing at all: "such empty" and what the page is for. */
 #define _GNU_SOURCE
@@ -22,7 +23,7 @@
 enum { G_NONE = 1, G_LIST, G_PICKED };
 
 typedef struct {
-    const char *prefixes[4];        /* AIcove tool ids starting with these */
+    const char *prefixes[4];        /* tool ids starting with these */
     struct { int port; const char *name; } known[6];    /* other servers, by their usual port */
     int loras;                      /* count the LoRA folder */
     const char *empty;              /* what the page is for */
@@ -32,21 +33,22 @@ static const Kind PICTURES = {
     { "pictures", "image", "sd-", NULL },
     { { 8188, "ComfyUI" }, { 7860, N_("AUTOMATIC1111 / Forge, or sd-server") }, { 7865, "Fooocus" }, { 0, NULL } },
     1,
-    N_("The image servers the AIs paint with: stable-diffusion.cpp's sd-server (in AIcove's tools), ComfyUI, "
-       "AUTOMATIC1111 or Forge. Running ones are found by themselves; AIcove's are started and stopped here."),
+    N_("The image servers the AIs paint with: stable-diffusion.cpp's sd-server (as one of your tools), ComfyUI, "
+       "AUTOMATIC1111 or Forge. Running ones are found by themselves; your tools are started and stopped here."),
 };
 static const Kind VOICE = {
     { "voice", "tts", "speech", NULL },
     { { 5002, "Coqui TTS" }, { 8880, "Kokoro" }, { 0, NULL } },
     0,
-    N_("What reads answers aloud (text to speech): AIcove's voice server (VoxCPM2), or another one running here."),
+    N_("What reads answers aloud (text to speech): a voice server among your tools (VoxCPM2 …), or another one "
+       "running here."),
 };
 static const Kind SEARCH = {
     { "searxng", "search", NULL, NULL },
     { { 8888, "SearXNG" }, { 0, NULL } },
     0,
-    N_("The web search the AIs use: a SearXNG of your own, on this machine only. AIcove's is started and "
-       "stopped here."),
+    N_("The web search the AIs use: a SearXNG of your own, on this machine only. As one of your tools it is "
+       "started and stopped here."),
 };
 
 typedef struct {
@@ -69,7 +71,7 @@ static struct {
     SxWidget *head, *list, *title, *desc;
 } P;
 
-/* a row's icons: AIcove's ▶ or ■ and ↗; another program's server only ↗ */
+/* a row's icons: a tool's ▶ or ■ and ↗; another program's server only ↗ */
 enum { K_START, K_STOP, K_OPEN };
 static const char *const K_ICON[] = { "media-playback-start", "media-playback-stop", "go-jump" };
 static const char *const K_TIP[] = { "Start", "Stop", "Open" };
@@ -95,23 +97,8 @@ static int mine(const Tool *t)
 
 static int lora_count(void)
 {
-    char dir[700] = "", p[700];
-    snprintf(p, sizeof p, "%s/.config/aicove/config.toml", getenv("HOME") ? getenv("HOME") : "");
-    FILE *f = fopen(p, "r");
-    if (f) {
-        char l[700], v[600];
-        while (fgets(l, sizeof l, f))
-            if (sscanf(l, " loras_dir = \"%599[^\"]\"", v) == 1)
-                snprintf(dir, sizeof dir, "%s", v);
-        fclose(f);
-    }
-    if (!*dir)
-        snprintf(dir, sizeof dir, "~/AIcove/loras");
-    char full[800];
-    if (dir[0] == '~')
-        snprintf(full, sizeof full, "%s%s", getenv("HOME") ? getenv("HOME") : "", dir + 1);
-    else
-        snprintf(full, sizeof full, "%s", dir);
+    char full[1024];
+    tools_loras_dir(full, sizeof full);
     DIR *d = opendir(full);
     if (!d)
         return -1;
@@ -143,7 +130,7 @@ static void fill(void)
             P.rows[P.n] = P.text[P.n];
             P.n++;
         }
-    /* other servers on their usual ports, unless one of AIcove's runs there */
+    /* other servers on their usual ports, unless one of the tools runs there */
     static Port ports[512];
     int np = ports_read(ports, 512);
     for (int k = 0; k < 6 && P.k->known[k].port && P.n < MAXR; k++) {
@@ -272,6 +259,15 @@ static void build_kind(SysForm *f, const Kind *k)
 static void build_pictures(SysForm *f)
 {
     build_kind(f, &PICTURES);
+    form_gap(f);
+    form_setting_text(f, N_("LoRA folder"), "ai", "loras",
+                      N_("~/loras: the faces (.safetensors); tools get it as $SLYNX_LORAS"), "~/loras");
+}
+
+static void load_pictures(SysForm *f)
+{
+    form_theme_load(f);             /* the LoRA folder field */
+    load(f);
 }
 
 static void build_voice(SysForm *f)
@@ -288,7 +284,7 @@ const SysPage page_pictures = {
     .area = N_("AI"), .name = N_("Pictures"), .id = "ai/pictures",
     .words = "pictures images stable diffusion sd-server comfyui automatic1111 forge lora image server",
     .about = "The image servers the AIs paint with.",
-    .build = build_pictures, .load = load,
+    .build = build_pictures, .load = load_pictures, .apply = form_theme_apply,
 };
 const SysPage page_voice = {
     .area = N_("AI"), .name = N_("Voice"), .id = "ai/voice",

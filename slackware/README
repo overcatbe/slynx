@@ -17,7 +17,7 @@ in your login manager.
 
 It needs Slackware -current: on 15.0 it doesn't build (OpenSSL 1.1.1 there; the keyring needs 3.2
 or newer). Everything slynx links comes with Slackware -current: qrencode, libnetfilter_queue,
-json-c, keyutils, parted, libXpresent, libarchive, libwebp and the X libraries.
+keyutils, parted, libXpresent, libarchive, libwebp and the X libraries.
 
 Installed from source before (meson install, under /usr/local)? Remove that first, in the source
 folder: ninja -C build uninstall. Otherwise there are two copies, and /usr/local's comes first.

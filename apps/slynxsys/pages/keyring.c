@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* Security → Passwords & keyring: the password store (pass's layout, shared with AIcove).
+/* Security → Passwords & keyring: the password store (pass's layout).
  *
  * The list is every entry ("web/example.com"), found as you type, the whole width. Each row has
  * its icons: show, copy the password (on the clipboard for 45 seconds, then it
@@ -518,7 +518,7 @@ static void build(SysForm *f)
 
     form_group(f, G_NOSTORE);
     form_text(f, N_("No password store yet (~/.password-store with a .gpg-id: the GnuPG key it's encrypted "
-                 "for). AIcove's Passwords tab makes one, so does \"pass init\"."));
+                 "for). \"pass init\" makes one."));
 
     form_full_width(f);
     form_group(f, G_STORE);
@@ -540,7 +540,7 @@ static void build(SysForm *f)
     form_fill(f, P.list, 280, 60);      /* the window's height: Show and Edit open windows of their own */
 
     form_group(f, G_STORE);
-    form_text(f, N_("The store is pass's layout and AIcove's too: either can be used, they see the same entries. "
+    form_text(f, N_("The store is pass's layout: pass itself sees the same entries. "
                  "Every change is a git commit; Sync brings it in step with the server."));
     form_group(f, 0);
 }
@@ -548,7 +548,7 @@ static void build(SysForm *f)
 const SysPage page_keyring = {
     .area = N_("Security"), .name = N_("Passwords & keyring"), .id = "security/keyring",
     .words = "passwords keyring pass gnupg gpg secret password manager login",
-    .about = "Your passwords: the password store (pass + GnuPG), shared with AIcove.",
+    .about = "Your passwords: the password store (pass + GnuPG).",
 
     .build = build, .load = load,
     .wide = 1,                          /* the whole width, not Security's 2/3 */

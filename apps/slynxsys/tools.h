@@ -2,9 +2,10 @@
  * Copyright (C) 2026 overcatbe */
 /* Tools: the things of this machine you start and stop (local sites, servers, AI helpers): one
  * small text file each in ~/.config/slynx/tools, read and run here (tools.c), made and edited in
- * the Tool window (tooldlg.c). AIcove reads the same files. */
+ * the Tool window (tooldlg.c). */
 #ifndef SYS_TOOLS_H
 #define SYS_TOOLS_H
+#include <stddef.h>
 
 #define TOOL_MAX 48
 #define TOOL_BUTTONS 5
@@ -17,16 +18,13 @@ typedef struct {
     char button_label[TOOL_BUTTONS][48], button_cmd[TOOL_BUTTONS][512];
     int n_buttons;
     char not_with[256];             /* other tools stopped before this one starts */
-    char extra[2048];               /* lines we don't know (AIcove's stop_everything …): kept as they are */
+    char extra[2048];               /* lines we don't know: kept as they are */
 } Tool;
 
 enum { TOOL_UNKNOWN, TOOL_STOPPED, TOOL_STARTING, TOOL_RUNNING };
 
 const char *tools_dir(void);                    /* ~/.config/slynx/tools */
-/* the tools from where AIcove kept them (~/.config/aicove/tools, its run state in ~/.cache/aicove/tools)
- * moved here, a link left there for AIcove; once, when there's nothing here yet. msg: what happened
- * ("" nothing to do); 0 when something couldn't be moved */
-int tools_move_from_aicove(char *msg, int len);
+void tools_loras_dir(char *out, size_t n);      /* the LoRA folder, ~ expanded ($SLYNX_LORAS) */
 int tools_load(Tool *t, int max);               /* by group, then title */
 /* written into its file, t->id (empty: a new one, its id made from the name and set; a new name
  * later keeps the file, so its run state stays its own). 1 done, else msg says why */
@@ -37,7 +35,7 @@ int tool_start(const Tool *all, int n, const Tool *t, char *msg, int len);
 int tool_stop(const Tool *t, char *msg, int len);
 void tool_button(const Tool *t, int i);         /* its extra button: in a terminal window */
 void tool_open(const Tool *t);                  /* its address, in the browser */
-int tool_log(const Tool *t, char *path, int len);   /* 1: it has one (AIcove's run folder) */
+int tool_log(const Tool *t, char *path, int len);   /* 1: it has one */
 void tool_terminal(const char *script, const char *folder);   /* a terminal window running it, kept until Enter */
 
 #endif

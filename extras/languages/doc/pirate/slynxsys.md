@@ -62,7 +62,7 @@ Changes show at once in every slynx program.
 ## Tools: what ye run here
 
 [Tools](page:tools): local sites, servers and the AI helpers ye run on this ship: set sail, avast,
-their logs. The same list as AIcove's tools.
+their logs.
 
 ## AI: the models and their helpers
 

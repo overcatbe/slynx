@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* Passwords in and out of the store, the way AIcove does it (cove/passwords.py), so both name the
- * entries alike:
+/* Passwords in and out of the store:
  *
  *   a CSV export     the first line names the columns (Chromium's name,url,username,password,note;
  *                    Firefox's url,username,password,…; Bitwarden's login_uri,login_username, …)
@@ -14,8 +13,8 @@
  *                    a name taken twice gets " 2"; one the store has already is marked, not ticked
  *
  * Into the store: encrypted for its key one by one (gpg needs no passphrase for that), then one git
- * commit. Out: every entry decrypted (gpg asks for the passphrase once), into a CSV Chromium,
- * Firefox and AIcove can read; the page offers to shred it. Passwords live in memory only as long
+ * commit. Out: every entry decrypted (gpg asks for the passphrase once), into a CSV Chromium and
+ * Firefox can read; the page offers to shred it. Passwords live in memory only as long
  * as needed and are wiped. */
 #define _GNU_SOURCE
 #include "slynx.h"
@@ -32,7 +31,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-/* ---- the type a site belongs to (AIcove's SITE_TYPES) ---- */
+/* ---- the type a site belongs to ---- */
 static const struct { const char *type; const char *marks; } TYPES[] = {
     { "mail", "mail. gmail. accounts.google.com outlook. hotmail. live.com proton.me protonmail. gmx. web.de "
               "yahoo. icloud.com zoho. tutanota. tuta. posteo." },

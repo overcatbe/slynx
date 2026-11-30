@@ -55,7 +55,7 @@ jobs:
             libx11-dev libxi-dev libxft-dev libxrender-dev libfontconfig-dev libxcomposite-dev \
             libxrandr-dev libxkbfile-dev libxfixes-dev libxdamage-dev libxpresent-dev libxext-dev \
             libxtst-dev libxss-dev libpng-dev libjpeg-dev libwebp-dev libdbus-1-dev libpulse-dev \
-            libsqlite3-dev libssl-dev libjson-c-dev libqrencode-dev libparted-dev \
+            libsqlite3-dev libssl-dev libqrencode-dev libparted-dev \
             libnetfilter-queue-dev libpam0g-dev libaudit-dev libkeyutils-dev libarchive-dev
       - uses: actions/checkout@v4
       - name: Build the .deb
@@ -82,7 +82,7 @@ jobs:
           pacman -Syu --noconfirm --needed base-devel git meson ninja gettext \
             libx11 libxi libxft libxrender fontconfig libxcomposite libxrandr libxkbfile libxfixes \
             libxdamage libxpresent libxext libxtst libxss libpng libjpeg-turbo libwebp dbus libpulse \
-            sqlite openssl json-c qrencode parted libnetfilter_queue pam keyutils libarchive polkit xorg-xrdb
+            sqlite openssl qrencode parted libnetfilter_queue pam keyutils libarchive polkit xorg-xrdb
       - uses: actions/checkout@v4
       - name: Build the Arch package
         shell: bash

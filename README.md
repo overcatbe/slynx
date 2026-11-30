@@ -61,7 +61,7 @@ To build (all stock Slackware packages):
 - X: `libX11` `libXext` `libXi` `libXrender` `libXft` `libXcomposite` `libXdamage` `libXfixes`
   `libXpresent` `libXrandr` `libXtst` `libXScrnSaver` `libxkbfile` `fontconfig`
 - pictures: `libpng` `libjpeg-turbo` `libwebp`
-- the rest: `dbus` `pulseaudio` (its library), `sqlite` `openssl` `json-c` `qrencode` `parted`
+- the rest: `dbus` `pulseaudio` (its library), `sqlite` `openssl` `qrencode` `parted`
   `libarchive` `keyutils` `libnetfilter_queue` `pam`
 - and `meson`, `ninja`, `gcc`, `gettext` to build it
 
