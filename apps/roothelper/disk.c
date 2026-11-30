@@ -27,7 +27,6 @@
 #include <pwd.h>
 #include <fcntl.h>
 #include <limits.h>
-#include <linux/fs.h>
 #include <parted/parted.h>
 #include <poll.h>
 #include <stdarg.h>
@@ -35,7 +34,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
-#include <sys/mount.h>
+#include <sys/mount.h>                  /* BLKGETSIZE64, BLKFLSBUF too (not linux/fs.h: on glibc 2.33 the two clash) */
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <time.h>
