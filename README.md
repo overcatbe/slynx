@@ -114,6 +114,22 @@ system only looks for in its own places:
 
 Back to your old desktop: `xwmconfig` again.
 
+### Try it with a test user first
+
+Every desktop writes its settings into your home folder when it runs, and slynx does too: its
+colours go into GTK's and Qt's files and its font rules into fontconfig's, so the programs of your
+other desktop would wear them as well. To look around first and keep your own home as it is, try it
+as a new user (as root):
+
+```sh
+useradd -m -G audio,video slynxtest
+passwd slynxtest
+```
+
+Then log in as `slynxtest` on another console (Ctrl+Alt+F2 from your desktop) and type `slynx`. It
+starts on the next free display; your own desktop keeps running. Done: log out of slynx, `exit`, and
+as root `userdel -r slynxtest`. Don't want slynx at all: the steps under Remove.
+
 ### Optional, by hand
 
 These change how you log in, so slynx never does them by itself:
@@ -132,6 +148,14 @@ ninja -C build uninstall
 
 That leaves what the install scripts made on the machine: delete `/etc/rc.d/rc.slynx-guard` and
 the slynx block in `rc.local` and `rc.local_shutdown` by hand.
+
+In your home folder, slynx's colours stay in GTK's files and its font rules in fontconfig's. Your
+own colours and fonts back (as you, with slynx not running):
+
+```sh
+sed -i '/^\/\* slynx theme: start/,/^\/\* slynx theme: end \*\//d' ~/.config/gtk-3.0/gtk.css ~/.config/gtk-4.0/gtk.css
+rm -f ~/.config/fontconfig/conf.d/50-slynx.conf
+```
 
 ### A Slackware package
 
