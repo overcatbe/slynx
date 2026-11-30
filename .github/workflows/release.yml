@@ -36,7 +36,7 @@ jobs:
       - name: Errors
         if: failure()
         run: |
-          grep -n -E -A 12 "FAILED:|error:|undefined reference" out/build.log | head -600 || echo "no error lines found"
+          grep -n -E -B 3 -A 12 "FAILED:|error:|ERROR:|found: NO|undefined reference" out/build.log | head -600 || echo "no error lines found"
       - uses: actions/upload-artifact@v4
         with: { name: slackware, path: out/*.txz }
 
@@ -67,7 +67,7 @@ jobs:
       - name: Errors
         if: failure()
         run: |
-          grep -n -E -A 12 "FAILED:|error:|undefined reference|dpkg-[a-z]*: error" out/build.log | head -600 || echo "no error lines found"
+          grep -n -E -B 3 -A 12 "FAILED:|error:|ERROR:|found: NO|undefined reference|dpkg-[a-z]*: error" out/build.log | head -600 || echo "no error lines found"
       - uses: actions/upload-artifact@v4
         with: { name: deb, path: out/*.deb }
 
@@ -99,7 +99,7 @@ jobs:
       - name: Errors
         if: failure()
         run: |
-          grep -n -E -A 12 "FAILED:|error:|undefined reference|==> ERROR" out/build.log | head -600 || echo "no error lines found"
+          grep -n -E -B 3 -A 12 "FAILED:|error:|ERROR:|found: NO|undefined reference|==> ERROR" out/build.log | head -600 || echo "no error lines found"
       - uses: actions/upload-artifact@v4
         with: { name: arch, path: out/*.pkg.tar.zst }
 
