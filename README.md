@@ -124,18 +124,6 @@ These change how you log in, so slynx never does them by itself:
   outside" sets it up and says what it changes.
 - **the firewall at boot**: slynxsys → Security → Firewall → "On at boot".
 
-### Try it without installing
-
-In a window of its own, without leaving your desktop:
-
-```sh
-Xephyr :2 -screen 1280x800 &
-until xdpyinfo -display :2 >/dev/null 2>&1; do sleep 0.2; done   # wait until Xephyr is up
-DISPLAY=:2 ./build/slynx-wm &
-DISPLAY=:2 ./build/slynxsys &
-DISPLAY=:2 xterm &
-```
-
 ### Remove (as root)
 
 ```sh

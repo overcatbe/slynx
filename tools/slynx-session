@@ -69,6 +69,11 @@ fi
 # itself to its defaults, and what was set before would be gone.
 (
     sleep 1
+    # yours first (startx's xinitrc would load them; ours goes straight here), then slynx's on top:
+    # what slynx sets wins, the rest (Xft.dpi, other programs' lines) stays yours
+    for f in "$HOME/.Xdefaults" "$HOME/.Xresources"; do
+        [ -r "$f" ] && xrdb -merge "$f"
+    done
     xrdb -merge "$DATA/Xresources"                  # old X programs: xterm's font and colours
     # No driver-specific switches here (TearFree and the like stay at the driver's default, as in
     # any other session): slynx is for X11, not for one kind of graphics card.
@@ -87,8 +92,8 @@ fi
             "$new_services D-Bus service(s) came with a package and can't be started until you tick them: slynxsys → autostart → On demand") &
     fi
     "$BIN/slynx-power" &                            # idle, lid, power key, battery (System → power)
-    if grep -qsE '^show *= *(yes|on|true|1) *$' "${XDG_CONFIG_HOME:-$HOME/.config}/slynx/bar"; then
-        "$BIN/slynxbar" &                           # the bar at the bottom, if wanted (Programs → slynxbar)
+    if ! grep -qsE '^show *= *(no|off|false|0) *$' "${XDG_CONFIG_HOME:-$HOME/.config}/slynx/bar"; then
+        "$BIN/slynxbar" &                           # the bar at the bottom, unless switched off (Programs → slynxbar)
     fi
     # what slynxsys → Autostart lists: one command per line, "off:" lines skipped.
     # No file yet: a terminal in ~/Desktop.

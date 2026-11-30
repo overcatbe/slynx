@@ -695,7 +695,7 @@ const SysPage page_clip = {
 static void build_bar(SysForm *f)
 {
     form_heading(f, N_("Bar"));
-    form_setting_check(f, N_("Show the bar"), "bar", "show", 0);
+    form_setting_check(f, N_("Show the bar"), "bar", "show", 1);
     form_setting_check(f, N_("Hide it until the mouse comes to the bottom edge"), "bar", "autohide", 1);
     form_heading(f, N_("Clock"));
     static const char *const CLOCK[] = { "time", "date", "seconds" },
@@ -717,7 +717,7 @@ static void build_bar(SysForm *f)
 static int apply_bar(SysForm *f, char *msg, int len)
 {
     int ok = form_theme_apply(f, msg, len);
-    if (ok && sx_setting_bool("bar", "show", 0) && !sx_proc_running("slynxbar")) {
+    if (ok && sx_setting_bool("bar", "show", 1) && !sx_proc_running("slynxbar")) {
         if (sx_in_path("slynxbar")) {
             char *argv[] = { "slynxbar", NULL };
             sys_spawn(argv);
