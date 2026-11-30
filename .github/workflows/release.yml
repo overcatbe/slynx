@@ -1,0 +1,61 @@
+# On every version tag (v0.0.2, …): the source tarball (and its MD5, for slackware/slynx.info),
+# the Slackware build files and a Slackware package, attached to a GitHub release.
+# Run by hand (Actions → release → Run workflow) it only builds, as a test: no release.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  slackware:
+    # Built on Slackware 15.0 (the unofficial image by an SBo admin), so the package runs on 15.0
+    # and on -current; with our own SlackBuild, run the way a user runs it. Something slynx needs
+    # isn't in 15.0: the build stops there, nothing half-made gets out.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the .txz in Slackware 15.0
+        run: |
+          ver=$(sed -n "s/^  version : '\(.*\)',/\1/p" meson.build)
+          git archive --prefix=slynx-$ver/ -o slackware/slynx-$ver.tar.gz HEAD
+          mkdir -p out
+          docker run --rm -v "$PWD:/src" -e VERSION=$ver aclemons/slackware:15.0-full bash -ec '
+            # slynx needs meson 0.60 or newer: 15.0 came with 0.59, its patches bring a newer one
+            if [ "$(printf "0.60\n%s\n" "$(meson --version)" | sort -V | head -1)" != 0.60 ]; then
+              echo "https://mirrors.slackware.com/slackware/slackware64-15.0/" > /etc/slackpkg/mirrors
+              slackpkg -batch=on -default_answer=y update gpg
+              slackpkg -batch=on -default_answer=y update
+              slackpkg -batch=on -default_answer=y upgrade meson python3
+            fi
+            meson --version
+            cd /src/slackware
+            PKGTYPE=txz OUTPUT=/src/out ./slynx.SlackBuild
+          '
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with: { name: slackware, path: out/*.txz }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [slackware]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - name: Source, its MD5, the Slackware build files
+        run: |
+          ver=${GITHUB_REF_NAME#v}
+          git archive --prefix=slynx-$ver/ -o dist/slynx-$ver.tar.gz HEAD
+          (cd dist && md5sum slynx-$ver.tar.gz > slynx-$ver.tar.gz.md5)
+          tar czf dist/slynx-$ver.SlackBuild.tar.gz --transform 's,^slackware,slynx,' slackware
+          ls -l dist
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
