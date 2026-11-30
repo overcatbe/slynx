@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 00:39+0200\n"
+"POT-Creation-Date: 2026-11-30 06:24+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: Greek\n"
@@ -367,7 +367,7 @@ msgstr "Το «%s» υπάρχει ήδη. Αντικατάσταση;"
 #: apps/slynxsys/pages/models.c:665 apps/slynxsys/pages/monitor.c:363
 #: apps/slynxsys/pages/network.c:232 apps/slynxsys/pages/network.c:611
 #: apps/slynxsys/pages/network.c:625 apps/slynxsys/pages/programs.c:112
-#: apps/slynxsys/pages/ssh.c:803
+#: apps/slynxsys/pages/ssh.c:842
 msgid "Cancel"
 msgstr "Ακύρωση"
 
@@ -418,7 +418,7 @@ msgid "One"
 msgstr "Ένα"
 
 #: apps/edit/main.c:791 apps/edit/main.c:1755
-#: apps/slynxsys/pages/appearance.c:971
+#: apps/slynxsys/pages/appearance.c:984
 msgid "Split"
 msgstr "Διαίρεση"
 
@@ -460,8 +460,8 @@ msgstr "Κλείσιμο χωρίς αποθήκευση"
 #. TRANSLATORS: a button: take the chosen file or folder
 #: apps/edit/main.c:951 apps/edit/main.c:1753 apps/files/main.c:3974
 #: apps/shot/shot.c:1319 apps/slynxsys/conndlg.c:427
-#: apps/slynxsys/pages/appearance.c:319 apps/slynxsys/pages/appearance.c:338
-#: apps/slynxsys/pages/appearance.c:945 apps/slynxsys/pages/keyring.c:345
+#: apps/slynxsys/pages/appearance.c:330 apps/slynxsys/pages/appearance.c:349
+#: apps/slynxsys/pages/appearance.c:958 apps/slynxsys/pages/keyring.c:345
 #: apps/slynxsys/pages/models.c:1499 apps/slynxsys/pages/programs.c:612
 #: apps/slynxsys/xkbdlg.c:94
 msgid "Save"
@@ -935,10 +935,10 @@ msgstr "Ιστορικό"
 msgid "Diff"
 msgstr "Διαφορές"
 
-#: apps/files/git.c:571 apps/slynxsys/pages/appearance.c:1074
+#: apps/files/git.c:571 apps/slynxsys/pages/appearance.c:1089
 #: apps/slynxsys/pages/autostart.c:267 apps/slynxsys/pages/programs.c:558
-#: apps/slynxsys/pages/programs.c:561 apps/slynxsys/pages/remote.c:330
-#: apps/slynxsys/pages/ssh.c:880
+#: apps/slynxsys/pages/programs.c:561 apps/slynxsys/pages/remote.c:394
+#: apps/slynxsys/pages/ssh.c:1080
 msgid "Add"
 msgstr "Προσθήκη"
 
@@ -1012,8 +1012,8 @@ msgstr "Οι διαδρομές αντιγράφηκαν."
 #: apps/files/main.c:1060 apps/files/main.c:1246 apps/files/main.c:4029
 #: apps/files/props.c:226 apps/nav/main.c:255 apps/slynxsys/pages/keyring.c:332
 #: apps/slynxsys/pages/models.c:1470 apps/slynxsys/pages/network.c:605
-#: apps/slynxsys/pages/remote.c:324 apps/slynxsys/pages/wireguard.c:333
-#: apps/slynxsys/xkbdlg.c:160
+#: apps/slynxsys/pages/remote.c:388 apps/slynxsys/pages/wireguard.c:333
+#: apps/slynxsys/sshkeygen.c:867 apps/slynxsys/xkbdlg.c:160
 msgid "Name"
 msgstr "Όνομα"
 
@@ -1038,7 +1038,7 @@ msgid "Size, smallest first"
 msgstr "Μέγεθος, μικρότερα πρώτα"
 
 #: apps/files/main.c:1063 apps/files/preview.c:537 apps/files/preview.c:907
-#: apps/slynxsys/pages/keyring.c:330
+#: apps/slynxsys/pages/keyring.c:330 apps/slynxsys/sshkeygen.c:855
 msgid "Type"
 msgstr "Τύπος"
 
@@ -1510,10 +1510,11 @@ msgstr "Συνδέθηκε το %s (%s)."
 #: apps/files/main.c:3185 apps/files/main.c:3551 apps/files/ops.c:316
 #: apps/files/props.c:332 apps/files/sums.c:241 apps/slynxsys/conndlg.c:426
 #: apps/slynxsys/dialog.c:195 apps/slynxsys/pages/models.c:1106
-#: apps/slynxsys/pages/models.c:1498 apps/slynxsys/pages/remote.c:329
+#: apps/slynxsys/pages/models.c:1498 apps/slynxsys/pages/remote.c:393
 #: apps/slynxsys/pages/wireguard.c:343 apps/slynxsys/passdlg.c:149
-#: apps/slynxsys/passdlg.c:258 apps/slynxsys/xkbdlg.c:93
-#: apps/slynxsys/xkbdlg.c:163
+#: apps/slynxsys/passdlg.c:258 apps/slynxsys/sshkeygen.c:464
+#: apps/slynxsys/sshkeygen.c:944 apps/slynxsys/sshkeygen.c:1151
+#: apps/slynxsys/xkbdlg.c:93 apps/slynxsys/xkbdlg.c:163
 msgid "Close"
 msgstr "Κλείσιμο"
 
@@ -2001,7 +2002,7 @@ msgid "Delete these %d items for good? They don't go to the trash."
 msgstr "Οριστική διαγραφή αυτών των %d στοιχείων; Δεν πηγαίνουν στον κάδο."
 
 #: apps/files/ops.c:960 apps/files/ops.c:986 apps/files/trash.c:357
-#: apps/slynxsys/pages/appearance.c:729 apps/slynxsys/pages/appearance.c:799
+#: apps/slynxsys/pages/appearance.c:742 apps/slynxsys/pages/appearance.c:812
 #: apps/slynxsys/pages/input.c:53 apps/slynxsys/pages/keyring.c:53
 #: apps/slynxsys/pages/keyring.c:421 apps/slynxsys/pages/models.c:322
 #: apps/slynxsys/pages/models.c:665 apps/slynxsys/pages/models.c:667
@@ -2168,6 +2169,7 @@ msgid "can't be opened (no permission)"
 msgstr "δεν μπορεί να ανοίξει (χωρίς δικαίωμα)"
 
 #: apps/files/preview.c:890 apps/slynxsys/pages/programs.c:620
+#: apps/slynxsys/sshkeygen.c:874
 msgid "Folder"
 msgstr "Φάκελος"
 
@@ -3068,6 +3070,7 @@ msgid "Run in a terminal"
 msgstr "Εκτέλεση σε τερματικό"
 
 #: apps/nav/main.c:265 apps/slynxsys/pages/menu.c:256
+#: apps/slynxsys/sshkeygen.c:945
 msgid "Create"
 msgstr "Δημιουργία"
 
@@ -3319,7 +3322,7 @@ msgid "Static key"
 msgstr "Στατικό κλειδί"
 
 #: apps/slynxsys/conndlg.c:41 apps/slynxsys/conndlg.c:49
-#: apps/slynxsys/pages/appearance.c:1002 apps/slynxsys/pages/hardware.c:99
+#: apps/slynxsys/pages/appearance.c:1015 apps/slynxsys/pages/hardware.c:99
 #: apps/slynxsys/pages/hardware.c:118 apps/slynxsys/pages/models.c:1342
 #: apps/slynxsys/pages/web.c:183 apps/slynxsys/xkb.c:29
 msgid "none"
@@ -3342,8 +3345,8 @@ msgid "tun (the usual)"
 msgstr "tun (το συνηθισμένο)"
 
 #: apps/slynxsys/conndlg.c:55 apps/slynxsys/pages/pages.c:96
-#: apps/slynxsys/pages/remote.c:418 apps/slynxsys/pages/web.c:635
-#: apps/slynxsys/pages/wireguard.c:426
+#: apps/slynxsys/pages/remote.c:484 apps/slynxsys/pages/web.c:635
+#: apps/slynxsys/pages/wireguard.c:428
 msgid "Server"
 msgstr "Διακομιστής"
 
@@ -3352,8 +3355,8 @@ msgid "vpn.example.com (several: a, b)"
 msgstr "vpn.example.com (πολλοί: a, b)"
 
 #. TRANSLATORS: the port the SSH server listens on
-#: apps/slynxsys/conndlg.c:56 apps/slynxsys/pages/remote.c:327
-#: apps/slynxsys/pages/ssh.c:223
+#: apps/slynxsys/conndlg.c:56 apps/slynxsys/pages/remote.c:391
+#: apps/slynxsys/pages/ssh.c:228
 msgid "Port"
 msgstr "Θύρα"
 
@@ -3400,7 +3403,7 @@ msgstr "Αλγόριθμος κρυπτογράφησης"
 #: apps/slynxsys/conndlg.c:65 apps/slynxsys/pages/browsers.c:227
 #: apps/slynxsys/pages/firewall.c:313 apps/slynxsys/pages/keyring.c:549
 #: apps/slynxsys/pages/pages.c:92 apps/slynxsys/pages/ports.c:221
-#: apps/slynxsys/pages/ssh.c:936 apps/slynxsys/pages/updates.c:333
+#: apps/slynxsys/pages/ssh.c:1136 apps/slynxsys/pages/updates.c:333
 msgid "Security"
 msgstr "Ασφάλεια"
 
@@ -3430,7 +3433,7 @@ msgstr "Συσκευή"
 
 #: apps/slynxsys/conndlg.c:143 apps/slynxsys/conndlg.c:147
 #: apps/slynxsys/pages/keyring.c:203 apps/slynxsys/pages/keyring.c:342
-#: apps/slynxsys/pages/remote.c:325 apps/slynxsys/pages/wireguard.c:334
+#: apps/slynxsys/pages/remote.c:389 apps/slynxsys/pages/wireguard.c:334
 #: apps/slynxsys/pages/wireguard.c:338
 msgid "Address"
 msgstr "Διεύθυνση"
@@ -3739,7 +3742,7 @@ msgid "%s isn't running: start it first."
 msgstr "Το %s δεν τρέχει: ξεκινήστε το πρώτα."
 
 #: apps/slynxsys/pages/aihelp.c:260 apps/slynxsys/pages/models.c:1522
-#: apps/slynxsys/pages/remote.c:398 apps/slynxsys/pages/web.c:598
+#: apps/slynxsys/pages/remote.c:462 apps/slynxsys/pages/web.c:598
 #: apps/slynxsys/pages/wireguard.c:402
 msgid "such empty"
 msgstr "τόσο άδειο"
@@ -3765,33 +3768,34 @@ msgstr "Αυτή δεν είναι εικόνα που διαβάζει το sly
 
 #: apps/slynxsys/pages/appearance.c:110
 msgid "That picture is on a server: copy it to this machine first."
-msgstr "Η εικόνα είναι σε διακομιστή: αντιγράψτε τη πρώτα σε αυτόν τον υπολογιστή."
+msgstr ""
+"Η εικόνα είναι σε διακομιστή: αντιγράψτε τη πρώτα σε αυτόν τον υπολογιστή."
 
-#: apps/slynxsys/pages/appearance.c:315
+#: apps/slynxsys/pages/appearance.c:326
 #, c-format
 msgid "Editing \"%s\""
 msgstr "Επεξεργασία «%s»"
 
-#: apps/slynxsys/pages/appearance.c:315
+#: apps/slynxsys/pages/appearance.c:326
 #, c-format
 msgid "A new theme (not saved yet)"
 msgstr "Νέο θέμα (δεν έχει αποθηκευτεί ακόμα)"
 
-#: apps/slynxsys/pages/appearance.c:353 apps/slynxsys/pages/appearance.c:384
+#: apps/slynxsys/pages/appearance.c:364 apps/slynxsys/pages/appearance.c:396
 msgid "Couldn't save the theme."
 msgstr "Δεν ήταν δυνατή η αποθήκευση του θέματος."
 
-#: apps/slynxsys/pages/appearance.c:358
+#: apps/slynxsys/pages/appearance.c:369
 #, c-format
 msgid "\"%s\" saved, and in use."
 msgstr "Το «%s» αποθηκεύτηκε και χρησιμοποιείται."
 
-#: apps/slynxsys/pages/appearance.c:376
+#: apps/slynxsys/pages/appearance.c:388
 #, c-format
 msgid "Replace %.60s?"
 msgstr "Αντικατάσταση του %.60s;"
 
-#: apps/slynxsys/pages/appearance.c:378
+#: apps/slynxsys/pages/appearance.c:390
 msgid ""
 "A theme of yours has that name: click again to replace it, or give another "
 "name."
@@ -3799,144 +3803,144 @@ msgstr ""
 "Ένα θέμα σας έχει αυτό το όνομα: κάντε ξανά κλικ για αντικατάσταση, ή δώστε "
 "άλλο όνομα."
 
-#: apps/slynxsys/pages/appearance.c:392
+#: apps/slynxsys/pages/appearance.c:404
 #, c-format
 msgid "Saved as \"%s\" (the Saved themes tab), and in use now."
 msgstr ""
 "Αποθηκεύτηκε ως «%s» (καρτέλα Αποθηκευμένα θέματα) και χρησιμοποιείται τώρα."
 
-#: apps/slynxsys/pages/appearance.c:406
+#: apps/slynxsys/pages/appearance.c:419
 msgid "Back to how it was last saved."
 msgstr "Πίσω σε ό,τι ήταν στην τελευταία αποθήκευση."
 
-#: apps/slynxsys/pages/appearance.c:576
+#: apps/slynxsys/pages/appearance.c:589
 msgid "That file isn't there."
 msgstr "Αυτό το αρχείο δεν υπάρχει."
 
-#: apps/slynxsys/pages/appearance.c:585
+#: apps/slynxsys/pages/appearance.c:598
 msgid "Couldn't make a folder in ~/.local/share/icons."
 msgstr "Δεν ήταν δυνατή η δημιουργία φακέλου στο ~/.local/share/icons."
 
-#: apps/slynxsys/pages/appearance.c:598
+#: apps/slynxsys/pages/appearance.c:611
 msgid "Couldn't unpack it (is unzip installed?)."
 msgstr "Δεν ήταν δυνατή η αποσυμπίεση (είναι εγκατεστημένο το unzip;)."
 
-#: apps/slynxsys/pages/appearance.c:598
+#: apps/slynxsys/pages/appearance.c:611
 msgid "Couldn't unpack it."
 msgstr "Δεν ήταν δυνατή η αποσυμπίεση."
 
-#: apps/slynxsys/pages/appearance.c:602
+#: apps/slynxsys/pages/appearance.c:615
 msgid "No icon theme in it (or one of that name is there already)."
 msgstr "Δεν περιέχει θέμα εικονιδίων (ή υπάρχει ήδη ένα με αυτό το όνομα)."
 
-#: apps/slynxsys/pages/appearance.c:616
+#: apps/slynxsys/pages/appearance.c:629
 #, c-format
 msgid "\"%s\" added and in use: Save keeps it in the theme."
 msgstr ""
 "Το «%s» προστέθηκε και χρησιμοποιείται: η Αποθήκευση το κρατά στο θέμα."
 
-#: apps/slynxsys/pages/appearance.c:638
+#: apps/slynxsys/pages/appearance.c:651
 msgid "Adwaita (light or dark, as the theme is)"
 msgstr "Adwaita (ανοιχτό ή σκούρο, όπως το θέμα)"
 
-#: apps/slynxsys/pages/appearance.c:716
+#: apps/slynxsys/pages/appearance.c:729
 #, c-format
 msgid "\"%s\" is the theme now."
 msgstr "Το «%s» είναι τώρα το θέμα."
 
-#: apps/slynxsys/pages/appearance.c:718
+#: apps/slynxsys/pages/appearance.c:731
 #, c-format
 msgid "Couldn't use \"%s\"."
 msgstr "Δεν ήταν δυνατή η χρήση του «%s»."
 
-#: apps/slynxsys/pages/appearance.c:731 apps/slynxsys/pages/input.c:53
+#: apps/slynxsys/pages/appearance.c:744 apps/slynxsys/pages/input.c:53
 #: apps/slynxsys/pages/input.c:319
 msgid "Really delete?"
 msgstr "Σίγουρα διαγραφή;"
 
-#: apps/slynxsys/pages/appearance.c:732
+#: apps/slynxsys/pages/appearance.c:745
 #, c-format
 msgid "Click again to delete \"%s\"."
 msgstr "Κάντε ξανά κλικ για να διαγραφεί το «%s»."
 
-#: apps/slynxsys/pages/appearance.c:737
+#: apps/slynxsys/pages/appearance.c:750
 #, c-format
 msgid "\"%s\" is deleted."
 msgstr "Το «%s» διαγράφηκε."
 
-#: apps/slynxsys/pages/appearance.c:739
+#: apps/slynxsys/pages/appearance.c:752
 #, c-format
 msgid "Couldn't delete \"%s\"."
 msgstr "Δεν ήταν δυνατή η διαγραφή του «%s»."
 
-#: apps/slynxsys/pages/appearance.c:757
+#: apps/slynxsys/pages/appearance.c:770
 msgid "Not saved: the theme is as it was."
 msgstr "Δεν αποθηκεύτηκε: το θέμα έμεινε όπως ήταν."
 
-#: apps/slynxsys/pages/appearance.c:782
+#: apps/slynxsys/pages/appearance.c:795
 msgid "No saved themes yet: on the Edit tab, give it a name and click Save."
 msgstr ""
 "Κανένα αποθηκευμένο θέμα ακόμα: στην καρτέλα Επεξεργασία δώστε του ένα όνομα "
 "και κάντε κλικ στο Αποθήκευση."
 
-#: apps/slynxsys/pages/appearance.c:790 apps/slynxsys/pages/hardware.c:217
+#: apps/slynxsys/pages/appearance.c:803 apps/slynxsys/pages/hardware.c:217
 msgid "In use"
 msgstr "Σε χρήση"
 
-#: apps/slynxsys/pages/appearance.c:790
+#: apps/slynxsys/pages/appearance.c:803
 msgid "Use"
 msgstr "Χρήση"
 
-#: apps/slynxsys/pages/appearance.c:793 apps/slynxsys/pages/appearance.c:931
+#: apps/slynxsys/pages/appearance.c:806 apps/slynxsys/pages/appearance.c:944
 #: apps/slynxsys/pages/input.c:318 apps/slynxsys/pages/keyring.c:53
 #: apps/slynxsys/pages/keyring.c:208
 msgid "Edit"
 msgstr "Επεξεργασία"
 
-#: apps/slynxsys/pages/appearance.c:797
+#: apps/slynxsys/pages/appearance.c:810
 msgid "comes with slynx"
 msgstr "έρχεται με το slynx"
 
-#: apps/slynxsys/pages/appearance.c:822
+#: apps/slynxsys/pages/appearance.c:835
 #, c-format
 msgid "Saved, but %d of your themes couldn't be changed."
 msgid_plural "Saved, but %d of your themes couldn't be changed."
 msgstr[0] "Αποθηκεύτηκε, αλλά %d από τα θέματά σας δεν μπόρεσε να αλλάξει."
 msgstr[1] "Αποθηκεύτηκε, αλλά %d από τα θέματά σας δεν μπόρεσαν να αλλάξουν."
 
-#: apps/slynxsys/pages/appearance.c:826
+#: apps/slynxsys/pages/appearance.c:839
 msgid "Saved, in all your themes too: every slynx program changes now."
 msgstr ""
 "Αποθηκεύτηκε, και σε όλα τα θέματά σας: όλα τα προγράμματα του slynx "
 "αλλάζουν τώρα."
 
-#: apps/slynxsys/pages/appearance.c:848 apps/slynxsys/pages/appearance.c:861
-#: apps/slynxsys/pages/appearance.c:875
+#: apps/slynxsys/pages/appearance.c:861 apps/slynxsys/pages/appearance.c:874
+#: apps/slynxsys/pages/appearance.c:888
 msgid "Saved: the window manager changes now."
 msgstr "Αποθηκεύτηκε: ο διαχειριστής παραθύρων αλλάζει τώρα."
 
-#: apps/slynxsys/pages/appearance.c:849 apps/slynxsys/pages/appearance.c:862
-#: apps/slynxsys/pages/appearance.c:876
+#: apps/slynxsys/pages/appearance.c:862 apps/slynxsys/pages/appearance.c:875
+#: apps/slynxsys/pages/appearance.c:889
 msgid "Couldn't write ~/.config/slynx/wm."
 msgstr "Δεν ήταν δυνατή η εγγραφή του ~/.config/slynx/wm."
 
-#: apps/slynxsys/pages/appearance.c:885 apps/slynxsys/pages/programs.c:654
+#: apps/slynxsys/pages/appearance.c:898 apps/slynxsys/pages/programs.c:654
 msgid "Bar"
 msgstr "Γραμμή"
 
-#: apps/slynxsys/pages/appearance.c:886
+#: apps/slynxsys/pages/appearance.c:899
 msgid "slynxbar settings …"
 msgstr "Ρυθμίσεις slynxbar …"
 
-#: apps/slynxsys/pages/appearance.c:889
+#: apps/slynxsys/pages/appearance.c:902
 msgid "Fullscreen"
 msgstr "Πλήρης οθόνη"
 
-#: apps/slynxsys/pages/appearance.c:890
+#: apps/slynxsys/pages/appearance.c:903
 msgid "Games draw straight to the screen"
 msgstr "Τα παιχνίδια ζωγραφίζουν κατευθείαν στην οθόνη"
 
-#: apps/slynxsys/pages/appearance.c:894
+#: apps/slynxsys/pages/appearance.c:907
 msgid ""
 "The compositor stands aside while a game (or a video) is fullscreen: no "
 "extra frame of delay, its own frame rate, FreeSync where the screen has it. "
@@ -3946,111 +3950,111 @@ msgstr ""
 "κανένα επιπλέον καρέ καθυστέρησης, δικός του ρυθμός καρέ, FreeSync όπου η "
 "οθόνη το έχει. Όλα τα άλλα παράθυρα συνεχίζουν να συντίθενται."
 
-#: apps/slynxsys/pages/appearance.c:897
+#: apps/slynxsys/pages/appearance.c:910
 msgid "Switching away minimises it"
 msgstr "Η εναλλαγή σε άλλο το ελαχιστοποιεί"
 
-#: apps/slynxsys/pages/appearance.c:902
+#: apps/slynxsys/pages/appearance.c:915
 msgid "Effects"
 msgstr "Εφέ"
 
-#: apps/slynxsys/pages/appearance.c:903
+#: apps/slynxsys/pages/appearance.c:916
 msgid "Soft shadows under windows"
 msgstr "Απαλές σκιές κάτω από τα παράθυρα"
 
-#: apps/slynxsys/pages/appearance.c:906
+#: apps/slynxsys/pages/appearance.c:919
 msgid "Windows fade in and out"
 msgstr "Τα παράθυρα εμφανίζονται και εξαφανίζονται σταδιακά"
 
-#: apps/slynxsys/pages/appearance.c:909
+#: apps/slynxsys/pages/appearance.c:922
 msgid "Workspaces"
 msgstr "Χώροι εργασίας"
 
-#: apps/slynxsys/pages/appearance.c:918
+#: apps/slynxsys/pages/appearance.c:931
 msgid "Ctrl+Alt+← → or 1 … 4 switches; with Shift the window goes along."
 msgstr ""
 "Ctrl+Alt+← → ή 1 … 4 για εναλλαγή· με Shift πηγαίνει μαζί και το παράθυρο."
 
-#: apps/slynxsys/pages/appearance.c:931 apps/slynxsys/pages/docs.c:873
+#: apps/slynxsys/pages/appearance.c:944 apps/slynxsys/pages/docs.c:873
 #: apps/slynxsys/pages/pages.c:79
 msgid "Themes"
 msgstr "Θέματα"
 
-#: apps/slynxsys/pages/appearance.c:931 apps/slynxsys/pages/appearance.c:1090
+#: apps/slynxsys/pages/appearance.c:944 apps/slynxsys/pages/appearance.c:1105
 #: lib/w_preview.c:102
 msgid "Fonts"
 msgstr "Γραμματοσειρές"
 
-#: apps/slynxsys/pages/appearance.c:931 apps/slynxsys/pages/power.c:248
+#: apps/slynxsys/pages/appearance.c:944 apps/slynxsys/pages/power.c:248
 #: apps/slynxsys/pages/screen.c:615
 msgid "Screen"
 msgstr "Οθόνη"
 
-#: apps/slynxsys/pages/appearance.c:931
+#: apps/slynxsys/pages/appearance.c:944
 msgid "Touch"
 msgstr "Αφή"
 
-#: apps/slynxsys/pages/appearance.c:931 apps/slynxsys/pages/appearance.c:1140
+#: apps/slynxsys/pages/appearance.c:944 apps/slynxsys/pages/appearance.c:1155
 msgid "Language"
 msgstr "Γλώσσα"
 
-#: apps/slynxsys/pages/appearance.c:941
+#: apps/slynxsys/pages/appearance.c:954
 msgid "a name"
 msgstr "ένα όνομα"
 
-#: apps/slynxsys/pages/appearance.c:947 apps/slynxsys/pages/appearance.c:962
+#: apps/slynxsys/pages/appearance.c:960 apps/slynxsys/pages/appearance.c:975
 msgid "↺"
 msgstr "↺"
 
-#: apps/slynxsys/pages/appearance.c:949
+#: apps/slynxsys/pages/appearance.c:962
 msgid "🎲"
 msgstr "🎲"
 
-#: apps/slynxsys/pages/appearance.c:951
+#: apps/slynxsys/pages/appearance.c:964
 msgid "or create new"
 msgstr "ή δημιουργία νέου"
 
-#: apps/slynxsys/pages/appearance.c:957
+#: apps/slynxsys/pages/appearance.c:970
 msgid "Dark"
 msgstr "Σκούρο"
 
-#: apps/slynxsys/pages/appearance.c:957
+#: apps/slynxsys/pages/appearance.c:970
 msgid "Light"
 msgstr "Ανοιχτό"
 
-#: apps/slynxsys/pages/appearance.c:958
+#: apps/slynxsys/pages/appearance.c:971
 msgid "Tone"
 msgstr "Τόνος"
 
-#: apps/slynxsys/pages/appearance.c:965
+#: apps/slynxsys/pages/appearance.c:978
 msgid "Your colour"
 msgstr "Το χρώμα σας"
 
-#: apps/slynxsys/pages/appearance.c:968
+#: apps/slynxsys/pages/appearance.c:981
 msgid "Harmony"
 msgstr "Αρμονία"
 
-#: apps/slynxsys/pages/appearance.c:971
+#: apps/slynxsys/pages/appearance.c:984
 msgid "Mono"
 msgstr "Μονόχρωμο"
 
-#: apps/slynxsys/pages/appearance.c:971
+#: apps/slynxsys/pages/appearance.c:984
 msgid "Analogous"
 msgstr "Ανάλογο"
 
-#: apps/slynxsys/pages/appearance.c:971
+#: apps/slynxsys/pages/appearance.c:984
 msgid "Complementary"
 msgstr "Συμπληρωματικό"
 
-#: apps/slynxsys/pages/appearance.c:971
+#: apps/slynxsys/pages/appearance.c:984
 msgid "Triadic"
 msgstr "Τριαδικό"
 
-#: apps/slynxsys/pages/appearance.c:971
+#: apps/slynxsys/pages/appearance.c:984
 msgid "Tetradic"
 msgstr "Τετραδικό"
 
-#: apps/slynxsys/pages/appearance.c:980 apps/slynxsys/pages/control.c:202
+#: apps/slynxsys/pages/appearance.c:993 apps/slynxsys/pages/control.c:202
 #: apps/slynxsys/pages/defaults.c:124 apps/slynxsys/pages/menu.c:531
 #: apps/slynxsys/pages/programs.c:570 apps/slynxsys/pages/programs.c:597
 #: apps/slynxsys/pages/programs.c:624 apps/slynxsys/pages/programs.c:645
@@ -4058,148 +4062,148 @@ msgstr "Τετραδικό"
 msgid "Desktop"
 msgstr "Επιφάνεια εργασίας"
 
-#: apps/slynxsys/pages/appearance.c:982
+#: apps/slynxsys/pages/appearance.c:995
 msgid "Solid"
 msgstr "Συμπαγές"
 
-#: apps/slynxsys/pages/appearance.c:982
+#: apps/slynxsys/pages/appearance.c:995
 msgid "Gradient ↕"
 msgstr "Διαβάθμιση ↕"
 
-#: apps/slynxsys/pages/appearance.c:982
+#: apps/slynxsys/pages/appearance.c:995
 msgid "Gradient ↔"
 msgstr "Διαβάθμιση ↔"
 
-#: apps/slynxsys/pages/appearance.c:997
+#: apps/slynxsys/pages/appearance.c:1010
 msgid "→"
 msgstr "→"
 
-#: apps/slynxsys/pages/appearance.c:1003
+#: apps/slynxsys/pages/appearance.c:1016 apps/slynxsys/sshkeygen.c:871
 msgid "Choose…"
 msgstr "Επιλογή…"
 
-#: apps/slynxsys/pages/appearance.c:1005
+#: apps/slynxsys/pages/appearance.c:1020
 msgid "Picture"
 msgstr "Εικόνα"
 
-#: apps/slynxsys/pages/appearance.c:1006
+#: apps/slynxsys/pages/appearance.c:1021
 msgid "Strength"
 msgstr "Ένταση"
 
-#: apps/slynxsys/pages/appearance.c:1014 apps/slynxsys/pages/appearance.c:1126
+#: apps/slynxsys/pages/appearance.c:1029 apps/slynxsys/pages/appearance.c:1141
 msgid "Windows"
 msgstr "Παράθυρα"
 
-#: apps/slynxsys/pages/appearance.c:1016
+#: apps/slynxsys/pages/appearance.c:1031
 msgid "None (grey)"
 msgstr "Κανένα (γκρι)"
 
-#: apps/slynxsys/pages/appearance.c:1016
+#: apps/slynxsys/pages/appearance.c:1031
 msgid "Colour 1"
 msgstr "Χρώμα 1"
 
-#: apps/slynxsys/pages/appearance.c:1016
+#: apps/slynxsys/pages/appearance.c:1031
 msgid "Colour 2"
 msgstr "Χρώμα 2"
 
-#: apps/slynxsys/pages/appearance.c:1016
+#: apps/slynxsys/pages/appearance.c:1031
 msgid "Colour 3"
 msgstr "Χρώμα 3"
 
-#: apps/slynxsys/pages/appearance.c:1017
+#: apps/slynxsys/pages/appearance.c:1032
 msgid "Tint"
 msgstr "Απόχρωση"
 
-#: apps/slynxsys/pages/appearance.c:1020 apps/slynxsys/pages/terminal.c:19
+#: apps/slynxsys/pages/appearance.c:1035 apps/slynxsys/pages/terminal.c:19
 msgid "Colours"
 msgstr "Χρώματα"
 
-#: apps/slynxsys/pages/appearance.c:1025 apps/slynxsys/pages/terminal.c:20
+#: apps/slynxsys/pages/appearance.c:1040 apps/slynxsys/pages/terminal.c:20
 msgid "Background"
 msgstr "Φόντο"
 
-#: apps/slynxsys/pages/appearance.c:1025
+#: apps/slynxsys/pages/appearance.c:1040
 msgid "Dark background"
 msgstr "Σκούρο φόντο"
 
-#: apps/slynxsys/pages/appearance.c:1025
+#: apps/slynxsys/pages/appearance.c:1040
 msgid "Fields, lines"
 msgstr "Πεδία, γραμμές"
 
-#: apps/slynxsys/pages/appearance.c:1025 apps/slynxsys/pages/terminal.c:21
+#: apps/slynxsys/pages/appearance.c:1040 apps/slynxsys/pages/terminal.c:21
 msgid "Text"
 msgstr "Κείμενο"
 
-#: apps/slynxsys/pages/appearance.c:1026
+#: apps/slynxsys/pages/appearance.c:1041
 msgid "Quieter text"
 msgstr "Πιο διακριτικό κείμενο"
 
-#: apps/slynxsys/pages/appearance.c:1026
+#: apps/slynxsys/pages/appearance.c:1041
 msgid "Danger"
 msgstr "Κίνδυνος"
 
-#: apps/slynxsys/pages/appearance.c:1026
+#: apps/slynxsys/pages/appearance.c:1041
 msgid "Fine"
 msgstr "Εντάξει"
 
-#: apps/slynxsys/pages/appearance.c:1043
+#: apps/slynxsys/pages/appearance.c:1058
 msgid "Corners"
 msgstr "Γωνίες"
 
-#: apps/slynxsys/pages/appearance.c:1043
+#: apps/slynxsys/pages/appearance.c:1058
 msgid "Borders"
 msgstr "Περιγράμματα"
 
-#: apps/slynxsys/pages/appearance.c:1043
+#: apps/slynxsys/pages/appearance.c:1058
 msgid "Padding"
 msgstr "Εσωτερικό περιθώριο"
 
-#: apps/slynxsys/pages/appearance.c:1043
+#: apps/slynxsys/pages/appearance.c:1058
 msgid "Spacing"
 msgstr "Απόσταση"
 
-#: apps/slynxsys/pages/appearance.c:1050 apps/slynxsys/pages/programs.c:463
+#: apps/slynxsys/pages/appearance.c:1065 apps/slynxsys/pages/programs.c:463
 msgid "px"
 msgstr "px"
 
-#: apps/slynxsys/pages/appearance.c:1056
+#: apps/slynxsys/pages/appearance.c:1071
 msgid "GTK theme"
 msgstr "Θέμα GTK"
 
-#: apps/slynxsys/pages/appearance.c:1060 apps/slynxsys/pages/docs.c:838
+#: apps/slynxsys/pages/appearance.c:1075 apps/slynxsys/pages/docs.c:838
 #: apps/slynxsys/pages/pages.c:79
 msgid "Icons"
 msgstr "Εικονίδια"
 
-#: apps/slynxsys/pages/appearance.c:1061
+#: apps/slynxsys/pages/appearance.c:1076
 msgid "Icons in title bars"
 msgstr "Εικονίδια στις γραμμές τίτλου"
 
-#: apps/slynxsys/pages/appearance.c:1063
+#: apps/slynxsys/pages/appearance.c:1078
 msgid "slynx only"
 msgstr "Μόνο slynx"
 
-#: apps/slynxsys/pages/appearance.c:1063
+#: apps/slynxsys/pages/appearance.c:1078
 msgid "slynx with backup"
 msgstr "slynx με εφεδρικό"
 
-#: apps/slynxsys/pages/appearance.c:1063
+#: apps/slynxsys/pages/appearance.c:1078
 msgid "Custom"
 msgstr "Προσαρμοσμένο"
 
-#: apps/slynxsys/pages/appearance.c:1072
+#: apps/slynxsys/pages/appearance.c:1087
 msgid "your own: an archive's path, or drop it here"
 msgstr "δικό σας: η διαδρομή ενός αρχείου συμπίεσης, ή αφήστε το εδώ"
 
-#: apps/slynxsys/pages/appearance.c:1091 apps/slynxsys/pages/screen.c:635
+#: apps/slynxsys/pages/appearance.c:1106 apps/slynxsys/pages/screen.c:635
 msgid "Normal"
 msgstr "Κανονική"
 
-#: apps/slynxsys/pages/appearance.c:1092
+#: apps/slynxsys/pages/appearance.c:1107
 msgid "Headings"
 msgstr "Επικεφαλίδες"
 
-#: apps/slynxsys/pages/appearance.c:1093
+#: apps/slynxsys/pages/appearance.c:1108
 msgid ""
 "Small text (labels, hints) takes the normal font, a bit smaller. The "
 "terminal's font is on Desktop → Terminal."
@@ -4208,55 +4212,55 @@ msgstr ""
 "λίγο μικρότερη. Η γραμματοσειρά του τερματικού είναι στο Επιφάνεια εργασίας "
 "→ Τερματικό."
 
-#: apps/slynxsys/pages/appearance.c:1096
+#: apps/slynxsys/pages/appearance.c:1111
 msgid "How text is drawn"
 msgstr "Πώς σχεδιάζεται το κείμενο"
 
-#: apps/slynxsys/pages/appearance.c:1097
+#: apps/slynxsys/pages/appearance.c:1112
 msgid "Smooth edges (antialiasing)"
 msgstr "Λείες άκρες (εξομάλυνση)"
 
-#: apps/slynxsys/pages/appearance.c:1099 apps/slynxsys/pages/appearance.c:1102
+#: apps/slynxsys/pages/appearance.c:1114 apps/slynxsys/pages/appearance.c:1117
 msgid "None"
 msgstr "Κανένα"
 
-#: apps/slynxsys/pages/appearance.c:1099
+#: apps/slynxsys/pages/appearance.c:1114
 msgid "Slight"
 msgstr "Ελαφρύ"
 
-#: apps/slynxsys/pages/appearance.c:1099
+#: apps/slynxsys/pages/appearance.c:1114
 msgid "Medium"
 msgstr "Μέτριο"
 
-#: apps/slynxsys/pages/appearance.c:1099
+#: apps/slynxsys/pages/appearance.c:1114
 msgid "Full"
 msgstr "Πλήρες"
 
-#: apps/slynxsys/pages/appearance.c:1100
+#: apps/slynxsys/pages/appearance.c:1115
 msgid "Hinting"
 msgstr "Hinting"
 
-#: apps/slynxsys/pages/appearance.c:1102
+#: apps/slynxsys/pages/appearance.c:1117
 msgid "RGB"
 msgstr "RGB"
 
-#: apps/slynxsys/pages/appearance.c:1102
+#: apps/slynxsys/pages/appearance.c:1117
 msgid "BGR"
 msgstr "BGR"
 
-#: apps/slynxsys/pages/appearance.c:1102
+#: apps/slynxsys/pages/appearance.c:1117
 msgid "Vertical RGB"
 msgstr "Κάθετο RGB"
 
-#: apps/slynxsys/pages/appearance.c:1102
+#: apps/slynxsys/pages/appearance.c:1117
 msgid "Vertical BGR"
 msgstr "Κάθετο BGR"
 
-#: apps/slynxsys/pages/appearance.c:1103
+#: apps/slynxsys/pages/appearance.c:1118
 msgid "Subpixel order"
 msgstr "Σειρά υποεικονοστοιχείων"
 
-#: apps/slynxsys/pages/appearance.c:1104
+#: apps/slynxsys/pages/appearance.c:1119
 msgid ""
 "pt sizes grow with the scale; px sizes stay exact, so bitmap fonts like "
 "Terminus stay crisp. Subpixel order: None draws grey edges, the others "
@@ -4271,39 +4275,39 @@ msgstr ""
 "ακολουθούν (όταν ξεκινούν· τα GTK αμέσως): το slynx το μεταδίδει μέσω "
 "fontconfig, Xft και των ρυθμίσεων του GTK και του Qt."
 
-#: apps/slynxsys/pages/appearance.c:1117
+#: apps/slynxsys/pages/appearance.c:1132
 msgid "Touch screen"
 msgstr "Οθόνη αφής"
 
-#: apps/slynxsys/pages/appearance.c:1118
+#: apps/slynxsys/pages/appearance.c:1133
 msgid "Touch mode: bigger rows and buttons, for fingers"
 msgstr "Λειτουργία αφής: μεγαλύτερες γραμμές και κουμπιά, για δάχτυλα"
 
-#: apps/slynxsys/pages/appearance.c:1119
+#: apps/slynxsys/pages/appearance.c:1134
 msgid "Long-press"
 msgstr "Παρατεταμένο πάτημα"
 
-#: apps/slynxsys/pages/appearance.c:1119
+#: apps/slynxsys/pages/appearance.c:1134
 msgid "ms"
 msgstr "ms"
 
-#: apps/slynxsys/pages/appearance.c:1122
+#: apps/slynxsys/pages/appearance.c:1137
 msgid "Bottom right"
 msgstr "Κάτω δεξιά"
 
-#: apps/slynxsys/pages/appearance.c:1122
+#: apps/slynxsys/pages/appearance.c:1137
 msgid "Bottom left"
 msgstr "Κάτω αριστερά"
 
-#: apps/slynxsys/pages/appearance.c:1123
+#: apps/slynxsys/pages/appearance.c:1138
 msgid "Handle"
 msgstr "Λαβή"
 
-#: apps/slynxsys/pages/appearance.c:1125
+#: apps/slynxsys/pages/appearance.c:1140
 msgid "Two-finger tap: a middle-click (open in a new window …)"
 msgstr "Πάτημα με δύο δάχτυλα: μεσαίο κλικ (άνοιγμα σε νέο παράθυρο …)"
 
-#: apps/slynxsys/pages/appearance.c:1127
+#: apps/slynxsys/pages/appearance.c:1142
 msgid ""
 "Snap: a window let go at the left or right edge takes that half, at the top "
 "all"
@@ -4311,11 +4315,11 @@ msgstr ""
 "Προσκόλληση: ένα παράθυρο που αφήνεται στην αριστερή ή δεξιά άκρη παίρνει "
 "εκείνο το μισό, στην πάνω άκρη όλη την οθόνη"
 
-#: apps/slynxsys/pages/appearance.c:1129
+#: apps/slynxsys/pages/appearance.c:1144
 msgid "Also with the mouse. Off unless you switch it on."
 msgstr "Και με το ποντίκι. Ανενεργό αν δεν το ενεργοποιήσετε."
 
-#: apps/slynxsys/pages/appearance.c:1130
+#: apps/slynxsys/pages/appearance.c:1145
 msgid ""
 "A finger always works in slynx: a tap is a click, a swipe scrolls (and "
 "glides on), holding a finger still gives what a right-click gives, its menu, "
@@ -4335,11 +4339,11 @@ msgstr ""
 "βρίσκεται σε μια κάτω γωνία, πάνω από κάθε παράθυρο: πατήστε την για το "
 "slynxcontrol (ό,τι ανοίγει το πλήκτρο Super), κρατήστε την για το slynxbar."
 
-#: apps/slynxsys/pages/appearance.c:1162
+#: apps/slynxsys/pages/appearance.c:1177
 msgid "slynx speaks"
 msgstr "Το slynx μιλά"
 
-#: apps/slynxsys/pages/appearance.c:1164
+#: apps/slynxsys/pages/appearance.c:1179
 msgid ""
 "Every slynx program, from when it starts next; the programs you start from "
 "slynx follow it too. Where a text has no translation yet, it stays in "
@@ -4352,7 +4356,7 @@ msgstr ""
 "LOLCAT, USS Enterprise) υπάρχουν όταν το slynx έχει χτιστεί με "
 "-Dfun_languages=true."
 
-#: apps/slynxsys/pages/appearance.c:1181 lib/w_preview.c:102
+#: apps/slynxsys/pages/appearance.c:1196 lib/w_preview.c:102
 #: lib/w_preview.c:115
 msgid "Appearance"
 msgstr "Εμφάνιση"
@@ -4386,9 +4390,9 @@ msgid "Find… (a name, a program)"
 msgstr "Εύρεση… (ένα όνομα, ένα πρόγραμμα)"
 
 #: apps/slynxsys/pages/autostart.c:258 apps/slynxsys/pages/input.c:299
-#: apps/slynxsys/pages/ssh.c:317 apps/slynxsys/pages/ssh.c:334
-#: apps/slynxsys/pages/ssh.c:842 apps/slynxsys/pages/ssh.c:881
-#: apps/slynxsys/pages/ssh.c:916
+#: apps/slynxsys/pages/ssh.c:356 apps/slynxsys/pages/ssh.c:373
+#: apps/slynxsys/pages/ssh.c:881 apps/slynxsys/pages/ssh.c:1081
+#: apps/slynxsys/pages/ssh.c:1116
 msgid "Remove"
 msgstr "Αφαίρεση"
 
@@ -4615,11 +4619,11 @@ msgstr "Πλήκτρα"
 msgid "Blocked"
 msgstr "Αποκλεισμένο"
 
-#: apps/slynxsys/pages/firewall.c:25 apps/slynxsys/pages/ssh.c:369
+#: apps/slynxsys/pages/firewall.c:25 apps/slynxsys/pages/ssh.c:408
 msgid "Your network"
 msgstr "Το δίκτυό σας"
 
-#: apps/slynxsys/pages/firewall.c:25 apps/slynxsys/pages/ssh.c:369
+#: apps/slynxsys/pages/firewall.c:25 apps/slynxsys/pages/ssh.c:408
 msgid "Everyone"
 msgstr "Όλοι"
 
@@ -4658,14 +4662,14 @@ msgid "Write it as tcp 8080 or udp 5000."
 msgstr "Γράψτε το ως tcp 8080 ή udp 5000."
 
 #: apps/slynxsys/pages/firewall.c:229 apps/slynxsys/pages/services.c:103
-#: apps/slynxsys/pages/ssh.c:521 apps/slynxsys/pages/ssh.c:702
-#: apps/slynxsys/pages/ssh.c:761 apps/slynxsys/pages/ssh.c:927
+#: apps/slynxsys/pages/ssh.c:560 apps/slynxsys/pages/ssh.c:741
+#: apps/slynxsys/pages/ssh.c:800 apps/slynxsys/pages/ssh.c:1127
 #: apps/slynxsys/pages/web.c:356 apps/slynxsys/pages/wireguard.c:134
 msgid "Done"
 msgstr "Έγινε"
 
 #: apps/slynxsys/pages/firewall.c:229 apps/slynxsys/pages/services.c:103
-#: apps/slynxsys/pages/ssh.c:521 apps/slynxsys/pages/web.c:356
+#: apps/slynxsys/pages/ssh.c:560 apps/slynxsys/pages/web.c:356
 #: apps/slynxsys/pages/wireguard.c:134
 msgid "Not done"
 msgstr "Δεν έγινε"
@@ -4676,11 +4680,11 @@ msgstr "Δεν έγινε"
 msgid "Done."
 msgstr "Έγινε."
 
-#: apps/slynxsys/pages/firewall.c:256 apps/slynxsys/pages/ssh.c:533
+#: apps/slynxsys/pages/firewall.c:256 apps/slynxsys/pages/ssh.c:572
 msgid "Still busy with the last one."
 msgstr "Ακόμα απασχολημένο με το προηγούμενο."
 
-#: apps/slynxsys/pages/firewall.c:270 apps/slynxsys/pages/ssh.c:557
+#: apps/slynxsys/pages/firewall.c:270 apps/slynxsys/pages/ssh.c:596
 msgid "Applying … (the administrator's password may be asked)"
 msgstr "Εφαρμογή … (μπορεί να ζητηθεί ο κωδικός του διαχειριστή)"
 
@@ -5024,7 +5028,7 @@ msgid "This one has no user name."
 msgstr "Αυτό δεν έχει όνομα χρήστη."
 
 #: apps/slynxsys/pages/keyring.c:201 apps/slynxsys/pages/keyring.c:340
-#: apps/slynxsys/pages/remote.c:326
+#: apps/slynxsys/pages/remote.c:390 apps/slynxsys/sshkeygen.c:922
 msgid "User"
 msgstr "Χρήστης"
 
@@ -5792,8 +5796,8 @@ msgstr "Τερματίστηκε βίαια"
 msgid "Asked to end"
 msgstr "Ζητήθηκε τερματισμός"
 
-#: apps/slynxsys/pages/monitor.c:335 apps/slynxsys/pages/ssh.c:585
-#: apps/slynxsys/pages/ssh.c:828 apps/traffic/main.c:374
+#: apps/slynxsys/pages/monitor.c:335 apps/slynxsys/pages/ssh.c:624
+#: apps/slynxsys/pages/ssh.c:867 apps/traffic/main.c:374
 msgid "Asking for the administrator's password …"
 msgstr "Ζητείται ο κωδικός του διαχειριστή …"
 
@@ -6006,7 +6010,7 @@ msgstr "Να επιτραπεί στο %s να συνδεθεί;"
 msgid "Type %s on %s, then Enter there."
 msgstr "Πληκτρολογήστε %s στο %s και μετά Enter εκεί."
 
-#: apps/slynxsys/pages/network.c:322
+#: apps/slynxsys/pages/network.c:322 apps/slynxsys/sshkeygen.c:925
 msgid "PIN"
 msgstr "PIN"
 
@@ -6014,7 +6018,7 @@ msgstr "PIN"
 msgid "the number"
 msgstr "ο αριθμός"
 
-#: apps/slynxsys/pages/network.c:328 apps/slynxsys/pages/ssh.c:373
+#: apps/slynxsys/pages/network.c:328 apps/slynxsys/pages/ssh.c:412
 msgid "No"
 msgstr "Όχι"
 
@@ -6212,7 +6216,7 @@ msgstr "Τι θα υπάρχει εδώ"
 msgid "Open ports"
 msgstr "Ανοιχτές θύρες"
 
-#: apps/slynxsys/pages/pages.c:72 apps/slynxsys/pages/ssh.c:936
+#: apps/slynxsys/pages/pages.c:72 apps/slynxsys/pages/ssh.c:1136
 msgid "SSH"
 msgstr "SSH"
 
@@ -6224,11 +6228,11 @@ msgstr "Ενημερώσεις"
 msgid "Web"
 msgstr "Ιστός"
 
-#: apps/slynxsys/pages/pages.c:75 apps/slynxsys/pages/wireguard.c:426
+#: apps/slynxsys/pages/pages.c:75 apps/slynxsys/pages/wireguard.c:428
 msgid "WireGuard"
 msgstr "WireGuard"
 
-#: apps/slynxsys/pages/pages.c:76 apps/slynxsys/pages/remote.c:418
+#: apps/slynxsys/pages/pages.c:76 apps/slynxsys/pages/remote.c:484
 msgid "Remote machines"
 msgstr "Απομακρυσμένοι υπολογιστές"
 
@@ -7100,32 +7104,32 @@ msgstr "Προεπιλογές"
 msgid "Services at boot"
 msgstr "Υπηρεσίες στην εκκίνηση"
 
-#: apps/slynxsys/pages/remote.c:92
+#: apps/slynxsys/pages/remote.c:94
 msgid "checking …"
 msgstr "έλεγχος …"
 
-#: apps/slynxsys/pages/remote.c:95
+#: apps/slynxsys/pages/remote.c:97
 msgid "answers (under 1 ms)"
 msgstr "απαντά (κάτω από 1 ms)"
 
-#: apps/slynxsys/pages/remote.c:97
+#: apps/slynxsys/pages/remote.c:99
 #, c-format
 msgid "answers (%d ms)"
 msgstr "απαντά (%d ms)"
 
-#: apps/slynxsys/pages/remote.c:100
+#: apps/slynxsys/pages/remote.c:102
 msgid "doesn't answer pings"
 msgstr "δεν απαντά σε ping"
 
-#: apps/slynxsys/pages/remote.c:114
+#: apps/slynxsys/pages/remote.c:116
 msgid "ssh's default key"
 msgstr "το προεπιλεγμένο κλειδί του ssh"
 
-#: apps/slynxsys/pages/remote.c:118
+#: apps/slynxsys/pages/remote.c:120
 msgid "Terminal (ssh)"
 msgstr "Τερματικό (ssh)"
 
-#: apps/slynxsys/pages/remote.c:124
+#: apps/slynxsys/pages/remote.c:126
 #, c-format
 msgid "%d machine"
 msgid_plural "%d machines"
@@ -7133,76 +7137,77 @@ msgstr[0] "%d υπολογιστής"
 msgstr[1] "%d υπολογιστές"
 
 #. TRANSLATORS: %s is "3 machines"; then how many answer pings and how many don't
-#: apps/slynxsys/pages/remote.c:126
+#: apps/slynxsys/pages/remote.c:128
 #, c-format
 msgid "%s   ·   %d answers pings, %d don't"
 msgid_plural "%s   ·   %d answer pings, %d don't"
 msgstr[0] "%s   ·   %d απαντά σε ping, %d όχι"
 msgstr[1] "%s   ·   %d απαντούν σε ping, %d όχι"
 
-#: apps/slynxsys/pages/remote.c:237
+#: apps/slynxsys/pages/remote.c:239
 msgid "A name: letters, digits, . _ - (like vps or homeserver)."
 msgstr "Ένα όνομα: γράμματα, ψηφία, . _ - (π.χ. vps ή homeserver)."
 
-#: apps/slynxsys/pages/remote.c:241
+#: apps/slynxsys/pages/remote.c:243
 msgid "The address: a host name or an IP address."
 msgstr "Η διεύθυνση: ένα όνομα host ή μια διεύθυνση IP."
 
-#: apps/slynxsys/pages/remote.c:245
+#: apps/slynxsys/pages/remote.c:247
 msgid "The user: letters, digits, . _ -"
 msgstr "Ο χρήστης: γράμματα, ψηφία, . _ -"
 
-#: apps/slynxsys/pages/remote.c:250
+#: apps/slynxsys/pages/remote.c:252
 msgid "The port: a number (22 if you leave it empty)."
 msgstr "Η θύρα: ένας αριθμός (22 αν την αφήσετε κενή)."
 
-#: apps/slynxsys/pages/remote.c:255
+#: apps/slynxsys/pages/remote.c:257
 msgid "There's a machine with that name already."
 msgstr "Υπάρχει ήδη υπολογιστής με αυτό το όνομα."
 
-#: apps/slynxsys/pages/remote.c:265
+#: apps/slynxsys/pages/remote.c:318 apps/slynxsys/pages/remote.c:338
+#: apps/slynxsys/pages/ssh.c:1018
 msgid "Couldn't write ~/.ssh/config."
 msgstr "Δεν ήταν δυνατή η εγγραφή του ~/.ssh/config."
 
-#: apps/slynxsys/pages/remote.c:283
+#: apps/slynxsys/pages/remote.c:347
 msgid "Added to ~/.ssh/config."
 msgstr "Προστέθηκε στο ~/.ssh/config."
 
-#: apps/slynxsys/pages/remote.c:289
+#: apps/slynxsys/pages/remote.c:353
 msgid "New machine"
 msgstr "Νέος υπολογιστής"
 
-#: apps/slynxsys/pages/remote.c:296
+#: apps/slynxsys/pages/remote.c:360
 msgid "a short name, used as: ssh <name>"
 msgstr "ένα σύντομο όνομα, για χρήση ως: ssh <name>"
 
-#: apps/slynxsys/pages/remote.c:297
+#: apps/slynxsys/pages/remote.c:361
 msgid "its host name or IP address"
 msgstr "το όνομα host ή η διεύθυνση IP του"
 
-#: apps/slynxsys/pages/remote.c:298
+#: apps/slynxsys/pages/remote.c:362
 msgid "your user there (empty: the same as here)"
 msgstr "ο χρήστης σας εκεί (κενό: ο ίδιος με εδώ)"
 
-#: apps/slynxsys/pages/remote.c:299
+#: apps/slynxsys/pages/remote.c:363
 msgid "22"
 msgstr "22"
 
-#: apps/slynxsys/pages/remote.c:304 apps/slynxsys/pages/remote.c:358
+#: apps/slynxsys/pages/remote.c:368 apps/slynxsys/pages/remote.c:422
 msgid "ssh's default"
 msgstr "η προεπιλογή του ssh"
 
-#: apps/slynxsys/pages/remote.c:328
+#: apps/slynxsys/pages/remote.c:392
 msgid "Key"
 msgstr "Κλειδί"
 
 #. TRANSLATORS: the first line in the terminal: "ssh vps → user@example.org:22 · key ~/.ssh/id_ed25519"
-#: apps/slynxsys/pages/remote.c:357
+#: apps/slynxsys/pages/remote.c:421
 #, c-format
 msgid "ssh %s → %s%s%s:%d · key %s"
 msgstr "ssh %s → %s%s%s:%d · κλειδί %s"
 
-#: apps/slynxsys/pages/remote.c:399
+#: apps/slynxsys/pages/remote.c:463
 msgid ""
 "The other machines you work with: the hosts in ~/.ssh/config. Each one is "
 "pinged to see whether it answers, and its terminal icon opens ssh to it. "
@@ -7212,12 +7217,13 @@ msgstr ""
 "Σε κάθε έναν στέλνεται ping για να φανεί αν απαντά, και το εικονίδιο "
 "τερματικού του ανοίγει ssh προς αυτόν. Το Δημιουργία νέου προσθέτει έναν."
 
-#: apps/slynxsys/pages/remote.c:401 apps/slynxsys/pages/web.c:611
-#: apps/slynxsys/pages/wireguard.c:407
+#: apps/slynxsys/pages/remote.c:465 apps/slynxsys/pages/remote.c:472
+#: apps/slynxsys/pages/web.c:611 apps/slynxsys/pages/wireguard.c:407
+#: apps/slynxsys/pages/wireguard.c:416
 msgid "Create new"
 msgstr "Δημιουργία νέου"
 
-#: apps/slynxsys/pages/remote.c:406
+#: apps/slynxsys/pages/remote.c:470
 msgid "Check again"
 msgstr "Έλεγχος ξανά"
 
@@ -7446,7 +7452,7 @@ msgstr "Ένταση"
 msgid "Balance"
 msgstr "Ισορροπία"
 
-#: apps/slynxsys/pages/sound.c:207 apps/slynxsys/pages/ssh.c:224
+#: apps/slynxsys/pages/sound.c:207 apps/slynxsys/pages/ssh.c:229
 msgid "Listens on"
 msgstr "Ακούει σε"
 
@@ -7492,55 +7498,55 @@ msgstr ""
 "Πάνω από 100 % είναι πιο δυνατά απ' όσο φτάνει η ίδια η συσκευή, και μπορεί "
 "να τρίζει. Οι αλλαγές ισχύουν αμέσως· ο διακομιστής ήχου τις κρατά."
 
-#: apps/slynxsys/pages/ssh.c:86
+#: apps/slynxsys/pages/ssh.c:91
 #, c-format
 msgid "%s  (%s bits)"
 msgstr "%s  (%s bit)"
 
-#: apps/slynxsys/pages/ssh.c:154
+#: apps/slynxsys/pages/ssh.c:159
 msgid "(no name)"
 msgstr "(χωρίς όνομα)"
 
-#: apps/slynxsys/pages/ssh.c:155
+#: apps/slynxsys/pages/ssh.c:160
 msgid "with options"
 msgstr "με επιλογές"
 
-#: apps/slynxsys/pages/ssh.c:224
+#: apps/slynxsys/pages/ssh.c:229
 msgid "every address"
 msgstr "κάθε διεύθυνση"
 
-#: apps/slynxsys/pages/ssh.c:225 apps/slynxsys/pages/ssh.c:911
+#: apps/slynxsys/pages/ssh.c:230 apps/slynxsys/pages/ssh.c:1111
 msgid "Root may log in"
 msgstr "Το root μπορεί να συνδεθεί"
 
-#: apps/slynxsys/pages/ssh.c:226
+#: apps/slynxsys/pages/ssh.c:231
 msgid "Passwords allowed"
 msgstr "Επιτρέπονται κωδικοί"
 
-#: apps/slynxsys/pages/ssh.c:227
+#: apps/slynxsys/pages/ssh.c:232
 msgid "Keyboard-interactive"
 msgstr "Keyboard-interactive"
 
-#: apps/slynxsys/pages/ssh.c:228
+#: apps/slynxsys/pages/ssh.c:233
 msgid "Keys allowed"
 msgstr "Επιτρέπονται κλειδιά"
 
-#: apps/slynxsys/pages/ssh.c:288
+#: apps/slynxsys/pages/ssh.c:293
 msgid "   (the default)"
 msgstr "   (προεπιλογή)"
 
-#: apps/slynxsys/pages/ssh.c:309
+#: apps/slynxsys/pages/ssh.c:315 apps/slynxsys/sshkeygen.c:431
 msgid ""
 "The public key is on the clipboard: paste it where it should let you in."
 msgstr ""
 "Το δημόσιο κλειδί είναι στο πρόχειρο: επικολλήστε το εκεί όπου πρέπει να σας "
 "αφήσει να μπείτε."
 
-#: apps/slynxsys/pages/ssh.c:329 apps/slynxsys/pages/ssh.c:836
+#: apps/slynxsys/pages/ssh.c:368 apps/slynxsys/pages/ssh.c:875
 msgid "Remove it?"
 msgstr "Αφαίρεση;"
 
-#: apps/slynxsys/pages/ssh.c:330
+#: apps/slynxsys/pages/ssh.c:369
 msgid ""
 "That key can't log in here any more once it's removed. Click again to remove "
 "it."
@@ -7548,7 +7554,7 @@ msgstr ""
 "Αυτό το κλειδί δεν θα μπορεί πια να συνδεθεί εδώ μόλις αφαιρεθεί. Κάντε ξανά "
 "κλικ για να αφαιρεθεί."
 
-#: apps/slynxsys/pages/ssh.c:336
+#: apps/slynxsys/pages/ssh.c:375
 msgid ""
 "That line is too long to remove here: open ~/.ssh/authorized_keys in an "
 "editor."
@@ -7556,15 +7562,15 @@ msgstr ""
 "Αυτή η γραμμή είναι πολύ μεγάλη για να αφαιρεθεί από εδώ: ανοίξτε το ~/.ssh/"
 "authorized_keys σε έναν επεξεργαστή κειμένου."
 
-#: apps/slynxsys/pages/ssh.c:339
+#: apps/slynxsys/pages/ssh.c:378
 msgid "Removed."
 msgstr "Αφαιρέθηκε."
 
-#: apps/slynxsys/pages/ssh.c:339 apps/slynxsys/pages/ssh.c:363
+#: apps/slynxsys/pages/ssh.c:378 apps/slynxsys/pages/ssh.c:402
 msgid "Couldn't write ~/.ssh/authorized_keys."
 msgstr "Δεν ήταν δυνατή η εγγραφή του ~/.ssh/authorized_keys."
 
-#: apps/slynxsys/pages/ssh.c:353
+#: apps/slynxsys/pages/ssh.c:392
 msgid ""
 "That isn't a public key: it starts with ssh-ed25519 (or ssh-rsa, ecdsa-…) "
 "and a long code."
@@ -7572,47 +7578,47 @@ msgstr ""
 "Αυτό δεν είναι δημόσιο κλειδί: ξεκινά με ssh-ed25519 (ή ssh-rsa, ecdsa-…) "
 "και έναν μακρύ κωδικό."
 
-#: apps/slynxsys/pages/ssh.c:360
+#: apps/slynxsys/pages/ssh.c:399
 msgid "That key may log in here already."
 msgstr "Αυτό το κλειδί μπορεί ήδη να συνδεθεί εδώ."
 
-#: apps/slynxsys/pages/ssh.c:363
+#: apps/slynxsys/pages/ssh.c:402
 msgid "Added: that key may log in here now."
 msgstr "Προστέθηκε: αυτό το κλειδί μπορεί πλέον να συνδεθεί εδώ."
 
-#: apps/slynxsys/pages/ssh.c:369
+#: apps/slynxsys/pages/ssh.c:408
 msgid "Nobody"
 msgstr "Κανείς"
 
-#: apps/slynxsys/pages/ssh.c:371
+#: apps/slynxsys/pages/ssh.c:410
 msgid "Keys only"
 msgstr "Μόνο κλειδιά"
 
-#: apps/slynxsys/pages/ssh.c:371
+#: apps/slynxsys/pages/ssh.c:410
 msgid "Keys or password"
 msgstr "Κλειδιά ή κωδικός"
 
-#: apps/slynxsys/pages/ssh.c:371
+#: apps/slynxsys/pages/ssh.c:410
 msgid "Keys, or password + phone code"
 msgstr "Κλειδιά, ή κωδικός + κωδικός κινητού"
 
-#: apps/slynxsys/pages/ssh.c:373
+#: apps/slynxsys/pages/ssh.c:412
 msgid "With a key only"
 msgstr "Μόνο με κλειδί"
 
-#: apps/slynxsys/pages/ssh.c:438
+#: apps/slynxsys/pages/ssh.c:477
 msgid "Your network: "
 msgstr "Το δίκτυό σας: "
 
-#: apps/slynxsys/pages/ssh.c:443
+#: apps/slynxsys/pages/ssh.c:482
 msgid "none yet"
 msgstr "κανένα ακόμα"
 
-#: apps/slynxsys/pages/ssh.c:445
+#: apps/slynxsys/pages/ssh.c:484
 msgid "   (taken anew when you Apply)"
 msgstr "   (θα ληφθεί ξανά με την Εφαρμογή)"
 
-#: apps/slynxsys/pages/ssh.c:450
+#: apps/slynxsys/pages/ssh.c:489
 msgid ""
 "The firewall isn't set up: everyone on the network can reach SSH (Security → "
 "Firewall)."
@@ -7620,33 +7626,33 @@ msgstr ""
 "Το τείχος προστασίας δεν έχει ρυθμιστεί: όλοι στο δίκτυο μπορούν να φτάσουν "
 "στο SSH (Ασφάλεια → Τείχος προστασίας)."
 
-#: apps/slynxsys/pages/ssh.c:452
+#: apps/slynxsys/pages/ssh.c:491
 msgid "The firewall is off: everyone on the network can reach SSH."
 msgstr ""
 "Το τείχος προστασίας είναι ανενεργό: όλοι στο δίκτυο μπορούν να φτάσουν στο "
 "SSH."
 
-#: apps/slynxsys/pages/ssh.c:456
+#: apps/slynxsys/pages/ssh.c:495
 msgid "Only devices whose key is under “May log in here”."
 msgstr ""
 "Μόνο συσκευές των οποίων το κλειδί βρίσκεται στο «Μπορούν να συνδεθούν εδώ»."
 
-#: apps/slynxsys/pages/ssh.c:457
+#: apps/slynxsys/pages/ssh.c:496
 msgid "A key, or your password: anyone who can reach SSH may try passwords."
 msgstr ""
 "Ένα κλειδί ή ο κωδικός σας: όποιος φτάνει στο SSH μπορεί να δοκιμάσει "
 "κωδικούς."
 
-#: apps/slynxsys/pages/ssh.c:458
+#: apps/slynxsys/pages/ssh.c:497
 msgid "A key, or your password together with the code from your phone."
 msgstr "Ένα κλειδί, ή ο κωδικός σας μαζί με τον κωδικό από το κινητό σας."
 
-#: apps/slynxsys/pages/ssh.c:462
+#: apps/slynxsys/pages/ssh.c:501
 msgid "  Root may log in with a password now: choose and Apply."
 msgstr ""
 "  Το root μπορεί τώρα να συνδεθεί με κωδικό: επιλέξτε και πατήστε Εφαρμογή."
 
-#: apps/slynxsys/pages/ssh.c:465
+#: apps/slynxsys/pages/ssh.c:504
 msgid ""
 "This computer's clock isn't kept right (no NTP): phone codes need the right "
 "time."
@@ -7654,42 +7660,42 @@ msgstr ""
 "Το ρολόι αυτού του υπολογιστή δεν συγχρονίζεται (χωρίς NTP): οι κωδικοί "
 "κινητού χρειάζονται τη σωστή ώρα."
 
-#: apps/slynxsys/pages/ssh.c:467
+#: apps/slynxsys/pages/ssh.c:506
 msgid "Set up for you."
 msgstr "Ρυθμισμένο για εσάς."
 
-#: apps/slynxsys/pages/ssh.c:467
+#: apps/slynxsys/pages/ssh.c:506
 msgid "Not set up."
 msgstr "Δεν έχει ρυθμιστεί."
 
-#: apps/slynxsys/pages/ssh.c:468
+#: apps/slynxsys/pages/ssh.c:507
 msgid "Set up again…"
 msgstr "Νέα ρύθμιση…"
 
-#: apps/slynxsys/pages/ssh.c:468 apps/slynxsys/pages/ssh.c:915
+#: apps/slynxsys/pages/ssh.c:507 apps/slynxsys/pages/ssh.c:1115
 msgid "Set up…"
 msgstr "Ρύθμιση…"
 
-#: apps/slynxsys/pages/ssh.c:476
+#: apps/slynxsys/pages/ssh.c:515
 #, c-format
 msgid "Open: passwords work for %lld:%02lld more."
 msgstr "Ανοιχτό: οι κωδικοί λειτουργούν για ακόμα %lld:%02lld."
 
-#: apps/slynxsys/pages/ssh.c:479
+#: apps/slynxsys/pages/ssh.c:518
 msgid "A new computer can copy its key here (ssh-copy-id) with your password."
 msgstr ""
 "Ένας νέος υπολογιστής μπορεί να αντιγράψει εδώ το κλειδί του (ssh-copy-id) "
 "με τον κωδικό σας."
 
-#: apps/slynxsys/pages/ssh.c:480
+#: apps/slynxsys/pages/ssh.c:519
 msgid "Apply “Keys only” first."
 msgstr "Εφαρμόστε πρώτα το «Μόνο κλειδιά»."
 
-#: apps/slynxsys/pages/ssh.c:481
+#: apps/slynxsys/pages/ssh.c:520
 msgid "Only needed with “Keys only”."
 msgstr "Χρειάζεται μόνο με το «Μόνο κλειδιά»."
 
-#: apps/slynxsys/pages/ssh.c:538
+#: apps/slynxsys/pages/ssh.c:577
 msgid ""
 "“Keys only” needs a key under “May log in here” first: otherwise nobody "
 "could log in."
@@ -7697,15 +7703,15 @@ msgstr ""
 "Το «Μόνο κλειδιά» χρειάζεται πρώτα ένα κλειδί στο «Μπορούν να συνδεθούν "
 "εδώ»: αλλιώς κανείς δεν θα μπορούσε να συνδεθεί."
 
-#: apps/slynxsys/pages/ssh.c:542
+#: apps/slynxsys/pages/ssh.c:581
 msgid "Set up your phone code first (below)."
 msgstr "Ρυθμίστε πρώτα τον κωδικό κινητού σας (παρακάτω)."
 
-#: apps/slynxsys/pages/ssh.c:554
+#: apps/slynxsys/pages/ssh.c:593
 msgid "slynx-roothelper couldn't be started."
 msgstr "Το slynx-roothelper δεν μπόρεσε να ξεκινήσει."
 
-#: apps/slynxsys/pages/ssh.c:694
+#: apps/slynxsys/pages/ssh.c:733
 msgid ""
 "Your phone code is set up. Choose “Keys, or password + phone code” and Apply "
 "to use it."
@@ -7713,33 +7719,33 @@ msgstr ""
 "Ο κωδικός κινητού σας ρυθμίστηκε. Επιλέξτε «Κλειδιά, ή κωδικός + κωδικός "
 "κινητού» και πατήστε Εφαρμογή για να τον χρησιμοποιήσετε."
 
-#: apps/slynxsys/pages/ssh.c:700
+#: apps/slynxsys/pages/ssh.c:739
 msgid "That code isn't right: wait for the next one."
 msgstr "Αυτός ο κωδικός δεν είναι σωστός: περιμένετε τον επόμενο."
 
-#: apps/slynxsys/pages/ssh.c:702
+#: apps/slynxsys/pages/ssh.c:741
 msgid "Not set up"
 msgstr "Δεν ρυθμίστηκε"
 
-#: apps/slynxsys/pages/ssh.c:720
+#: apps/slynxsys/pages/ssh.c:759
 msgid "The code is the 6 digits the app shows now."
 msgstr "Ο κωδικός είναι τα 6 ψηφία που δείχνει τώρα η εφαρμογή."
 
-#: apps/slynxsys/pages/ssh.c:761
+#: apps/slynxsys/pages/ssh.c:800
 msgid "No phone code made"
 msgstr "Δεν δημιουργήθηκε κωδικός κινητού"
 
-#: apps/slynxsys/pages/ssh.c:785 apps/slynxsys/pages/ssh.c:913
+#: apps/slynxsys/pages/ssh.c:824 apps/slynxsys/pages/ssh.c:1113
 msgid "Phone code"
 msgstr "Κωδικός κινητού"
 
-#: apps/slynxsys/pages/ssh.c:785
+#: apps/slynxsys/pages/ssh.c:824
 msgid ""
 "For SSH logins with a password: the password and the code from your phone."
 msgstr ""
 "Για συνδέσεις SSH με κωδικό: ο κωδικός και ο κωδικός από το κινητό σας."
 
-#: apps/slynxsys/pages/ssh.c:789
+#: apps/slynxsys/pages/ssh.c:828
 msgid ""
 "1. In your authenticator app (Google Authenticator, Aegis, FreeOTP, 2FAS …) "
 "add an account and scan this:"
@@ -7747,14 +7753,14 @@ msgstr ""
 "1. Στην εφαρμογή επαλήθευσης (Google Authenticator, Aegis, FreeOTP, 2FAS …) "
 "προσθέστε έναν λογαριασμό και σαρώστε αυτό:"
 
-#: apps/slynxsys/pages/ssh.c:794
+#: apps/slynxsys/pages/ssh.c:833
 #, c-format
 msgid "Can't scan it? Type this key into the app instead (time-based): %s"
 msgstr ""
 "Δεν μπορείτε να το σαρώσετε; Πληκτρολογήστε αυτό το κλειδί στην εφαρμογή "
 "(βάσει χρόνου): %s"
 
-#: apps/slynxsys/pages/ssh.c:796
+#: apps/slynxsys/pages/ssh.c:835
 msgid ""
 "2. Write these rescue codes down and keep them away from the phone. Each "
 "works once, in place of a phone code (a lost phone, a flat battery):"
@@ -7763,19 +7769,19 @@ msgstr ""
 "από το κινητό. Ο καθένας λειτουργεί μία φορά, στη θέση ενός κωδικού κινητού "
 "(χαμένο κινητό, άδεια μπαταρία):"
 
-#: apps/slynxsys/pages/ssh.c:800
+#: apps/slynxsys/pages/ssh.c:839
 msgid "3. Type the code the app shows now:"
 msgstr "3. Πληκτρολογήστε τον κωδικό που δείχνει τώρα η εφαρμογή:"
 
-#: apps/slynxsys/pages/ssh.c:801
+#: apps/slynxsys/pages/ssh.c:840
 msgid "6 digits"
 msgstr "6 ψηφία"
 
-#: apps/slynxsys/pages/ssh.c:804
+#: apps/slynxsys/pages/ssh.c:843
 msgid "Confirm"
 msgstr "Επιβεβαίωση"
 
-#: apps/slynxsys/pages/ssh.c:837
+#: apps/slynxsys/pages/ssh.c:876
 msgid ""
 "Without it, your password logins over SSH stop working (keys still do). "
 "Click again to remove it."
@@ -7783,47 +7789,125 @@ msgstr ""
 "Χωρίς αυτόν, οι συνδέσεις σας μέσω SSH με κωδικό σταματούν να λειτουργούν "
 "(τα κλειδιά λειτουργούν ακόμα). Κάντε ξανά κλικ για να αφαιρεθεί."
 
-#: apps/slynxsys/pages/ssh.c:838
+#: apps/slynxsys/pages/ssh.c:877
 msgid "Click again to remove your phone code."
 msgstr "Κάντε ξανά κλικ για να αφαιρεθεί ο κωδικός κινητού σας."
 
-#: apps/slynxsys/pages/ssh.c:863
+#: apps/slynxsys/pages/ssh.c:983
+#, c-format
+msgid "An agent runs now, with 1 key in it."
+msgstr "Ένας agent τρέχει τώρα, με 1 κλειδί."
+
+#: apps/slynxsys/pages/ssh.c:983
+#, c-format
+msgid "An agent runs now, with %d keys in it."
+msgstr "Ένας agent τρέχει τώρα, με %d κλειδιά."
+
+#: apps/slynxsys/pages/ssh.c:985
+msgid "An agent is set for this session, but it doesn't answer."
+msgstr "Για αυτή τη συνεδρία έχει οριστεί agent, αλλά δεν απαντά."
+
+#: apps/slynxsys/pages/ssh.c:987
+msgid "No agent runs in this session now."
+msgstr "Σε αυτή τη συνεδρία δεν τρέχει τώρα agent."
+
+#: apps/slynxsys/pages/ssh.c:995
+msgid "Add keys to it on first use (set by you in ~/.ssh/config)"
+msgstr ""
+"Προσθήκη κλειδιών στην πρώτη χρήση (ορισμένο από εσάς στο ~/.ssh/config)"
+
+#: apps/slynxsys/pages/ssh.c:1004
+msgid "Couldn't save it."
+msgstr "Δεν ήταν δυνατή η αποθήκευση."
+
+#: apps/slynxsys/pages/ssh.c:1007
+msgid "From your next login on, an ssh-agent starts with the session."
+msgstr "Από την επόμενη σύνδεσή σας, ένας ssh-agent ξεκινά με τη συνεδρία."
+
+#: apps/slynxsys/pages/ssh.c:1008
+msgid "From your next login on, no ssh-agent starts with the session."
+msgstr "Από την επόμενη σύνδεσή σας, δεν ξεκινά ssh-agent με τη συνεδρία."
+
+#: apps/slynxsys/pages/ssh.c:1022
+msgid ""
+"A key goes into the agent the first time ssh uses it: one passphrase per "
+"login."
+msgstr ""
+"Ένα κλειδί μπαίνει στον agent την πρώτη φορά που το χρησιμοποιεί το ssh: μία "
+"φράση πρόσβασης ανά σύνδεση."
+
+#: apps/slynxsys/pages/ssh.c:1023
+msgid "Keys go into the agent only when you add them."
+msgstr "Τα κλειδιά μπαίνουν στον agent μόνο όταν τα προσθέτετε εσείς."
+
+#: apps/slynxsys/pages/ssh.c:1044
 msgid "Your keys"
 msgstr "Τα κλειδιά σας"
 
-#: apps/slynxsys/pages/ssh.c:868 apps/slynxsys/pages/wireguard.c:345
+#: apps/slynxsys/pages/ssh.c:1049 apps/slynxsys/pages/wireguard.c:345
+#: apps/slynxsys/sshkeygen.c:465
 msgid "Copy public key"
 msgstr "Αντιγραφή δημόσιου κλειδιού"
 
-#: apps/slynxsys/pages/ssh.c:875
+#: apps/slynxsys/pages/ssh.c:1054
+msgid "Create new…"
+msgstr "Δημιουργία νέου…"
+
+#: apps/slynxsys/pages/ssh.c:1056
+msgid "Change passphrase…"
+msgstr "Αλλαγή φράσης πρόσβασης…"
+
+#: apps/slynxsys/pages/ssh.c:1062
+msgid "The agent"
+msgstr "Ο agent"
+
+#: apps/slynxsys/pages/ssh.c:1063
+msgid ""
+"ssh-agent keeps your unlocked keys while you're logged in: you type a key's "
+"passphrase once, not at every connection. Only worth it for keys with a "
+"passphrase."
+msgstr ""
+"Ο ssh-agent κρατά τα ξεκλείδωτα κλειδιά σας όσο είστε συνδεδεμένοι: "
+"πληκτρολογείτε τη φράση πρόσβασης ενός κλειδιού μία φορά, όχι σε κάθε "
+"σύνδεση. Αξίζει μόνο για κλειδιά με φράση πρόσβασης."
+
+#: apps/slynxsys/pages/ssh.c:1065
+msgid "Start ssh-agent when you log in"
+msgstr "Εκκίνηση ssh-agent κατά τη σύνδεση"
+
+#: apps/slynxsys/pages/ssh.c:1068
+msgid "Add keys to it on first use"
+msgstr "Προσθήκη κλειδιών στην πρώτη χρήση"
+
+#: apps/slynxsys/pages/ssh.c:1075
 msgid "May log in here"
 msgstr "Μπορούν να συνδεθούν εδώ"
 
-#: apps/slynxsys/pages/ssh.c:879
+#: apps/slynxsys/pages/ssh.c:1079
 msgid "Paste a public key (ssh-ed25519 AAAA… name)"
 msgstr "Επικολλήστε ένα δημόσιο κλειδί (ssh-ed25519 AAAA… name)"
 
-#: apps/slynxsys/pages/ssh.c:888
+#: apps/slynxsys/pages/ssh.c:1088
 msgid "Logging in from outside"
 msgstr "Σύνδεση από έξω"
 
-#: apps/slynxsys/pages/ssh.c:895
+#: apps/slynxsys/pages/ssh.c:1095
 msgid "Who can reach it"
 msgstr "Ποιος μπορεί να φτάσει"
 
-#: apps/slynxsys/pages/ssh.c:898
+#: apps/slynxsys/pages/ssh.c:1098
 msgid "Use the network I'm on now"
 msgstr "Χρήση του δικτύου όπου βρίσκομαι τώρα"
 
-#: apps/slynxsys/pages/ssh.c:906
+#: apps/slynxsys/pages/ssh.c:1106
 msgid "How"
 msgstr "Τρόπος"
 
-#: apps/slynxsys/pages/ssh.c:924
+#: apps/slynxsys/pages/ssh.c:1124
 msgid "A new device"
 msgstr "Νέα συσκευή"
 
-#: apps/slynxsys/pages/ssh.c:926
+#: apps/slynxsys/pages/ssh.c:1126
 msgid "Let a new device in (10 minutes)"
 msgstr "Είσοδος νέας συσκευής (10 λεπτά)"
 
@@ -8502,6 +8586,463 @@ msgstr "Η εγγραφή του %s απέτυχε."
 #: apps/slynxsys/sound.c:93
 msgid " (nothing plugged in)"
 msgstr " (τίποτα συνδεδεμένο)"
+
+#: apps/slynxsys/sshkeygen.c:427
+msgid "Couldn't read the public key."
+msgstr "Δεν ήταν δυνατή η ανάγνωση του δημόσιου κλειδιού."
+
+#: apps/slynxsys/sshkeygen.c:438
+msgid "Your new key"
+msgstr "Το νέο σας κλειδί"
+
+#: apps/slynxsys/sshkeygen.c:449
+#, c-format
+msgid ""
+"%s: the private half. Only you can read it; it never leaves this machine.\n"
+"%s: the public half. That's the one you give to servers and GitHub."
+msgstr ""
+"%s: το ιδιωτικό μισό. Μόνο εσείς μπορείτε να το διαβάσετε· δεν φεύγει ποτέ "
+"από αυτό το μηχάνημα.\n"
+"%s: το δημόσιο μισό. Αυτό δίνετε σε διακομιστές και στο GitHub."
+
+#: apps/slynxsys/sshkeygen.c:457
+#, c-format
+msgid "Fingerprint: %s"
+msgstr "Αποτύπωμα: %s"
+
+#: apps/slynxsys/sshkeygen.c:459
+msgid ""
+"Its picture (randomart): the same key always draws the same one, so two of "
+"them are easy to compare by eye."
+msgstr ""
+"Η εικόνα του (randomart): το ίδιο κλειδί σχεδιάζει πάντα την ίδια, έτσι δύο "
+"κλειδιά συγκρίνονται εύκολα με το μάτι."
+
+#: apps/slynxsys/sshkeygen.c:483
+msgid "Ed25519"
+msgstr "Ed25519"
+
+#: apps/slynxsys/sshkeygen.c:484
+msgid ""
+"Short, fast and safe: the right choice almost everywhere (OpenSSH 6.5 and "
+"newer, GitHub, GitLab)."
+msgstr ""
+"Σύντομο, γρήγορο και ασφαλές: η σωστή επιλογή σχεδόν παντού (OpenSSH 6.5 και "
+"νεότερο, GitHub, GitLab)."
+
+#: apps/slynxsys/sshkeygen.c:485
+msgid "ECDSA"
+msgstr "ECDSA"
+
+#: apps/slynxsys/sshkeygen.c:486
+msgid ""
+"The NIST curves: for servers and devices that want them and don't know "
+"Ed25519."
+msgstr ""
+"Οι καμπύλες NIST: για διακομιστές και συσκευές που τις θέλουν και δεν ξέρουν "
+"Ed25519."
+
+#: apps/slynxsys/sshkeygen.c:487
+msgid "RSA"
+msgstr "RSA"
+
+#: apps/slynxsys/sshkeygen.c:488
+msgid ""
+"For old servers and devices that know nothing newer. 3072 bits is enough; "
+"bigger is slower to use and only a little safer."
+msgstr ""
+"Για παλιούς διακομιστές και συσκευές που δεν ξέρουν κάτι νεότερο. Τα 3072 "
+"bit αρκούν· μεγαλύτερο είναι πιο αργό και ελάχιστα πιο ασφαλές."
+
+#: apps/slynxsys/sshkeygen.c:490
+msgid "Ed25519 on a security key"
+msgstr "Ed25519 σε κλειδί ασφαλείας"
+
+#: apps/slynxsys/sshkeygen.c:491
+msgid ""
+"The private key stays inside the security key: each login needs it plugged "
+"in and a touch. The server needs OpenSSH 8.2 or newer."
+msgstr ""
+"Το ιδιωτικό κλειδί μένει μέσα στο κλειδί ασφαλείας: κάθε σύνδεση το θέλει "
+"συνδεδεμένο και ένα άγγιγμα. Ο διακομιστής θέλει OpenSSH 8.2 ή νεότερο."
+
+#: apps/slynxsys/sshkeygen.c:493
+msgid "ECDSA on a security key"
+msgstr "ECDSA σε κλειδί ασφαλείας"
+
+#: apps/slynxsys/sshkeygen.c:494
+msgid ""
+"The same, for security keys that don't do Ed25519 (older ones often don't)."
+msgstr ""
+"Το ίδιο, για κλειδιά ασφαλείας χωρίς Ed25519 (τα παλαιότερα συχνά δεν το "
+"έχουν)."
+
+#: apps/slynxsys/sshkeygen.c:498
+msgid "OpenSSH (the default)"
+msgstr "OpenSSH (προεπιλογή)"
+
+#: apps/slynxsys/sshkeygen.c:498
+msgid "PEM"
+msgstr "PEM"
+
+#: apps/slynxsys/sshkeygen.c:498
+msgid "PKCS8"
+msgstr "PKCS8"
+
+#: apps/slynxsys/sshkeygen.c:500
+msgid "Until you log out"
+msgstr "Μέχρι να αποσυνδεθείτε"
+
+#: apps/slynxsys/sshkeygen.c:500
+msgid "For an hour"
+msgstr "Για μία ώρα"
+
+#: apps/slynxsys/sshkeygen.c:500
+msgid "For 8 hours"
+msgstr "Για 8 ώρες"
+
+#: apps/slynxsys/sshkeygen.c:500
+msgid "For a day"
+msgstr "Για μία μέρα"
+
+#: apps/slynxsys/sshkeygen.c:583
+msgid "That many: unlocking the key will take a few seconds each time."
+msgstr "Τόσοι πολλοί: το ξεκλείδωμα θα παίρνει μερικά δευτερόλεπτα κάθε φορά."
+
+#: apps/slynxsys/sshkeygen.c:584
+msgid ""
+"How slow guessing the passphrase is (and unlocking it: a moment). 16 is "
+"ssh's default."
+msgstr ""
+"Πόσο αργό είναι το μάντεμα της φράσης πρόσβασης (και το ξεκλείδωμα: μια "
+"στιγμή). Το 16 είναι η προεπιλογή του ssh."
+
+#: apps/slynxsys/sshkeygen.c:649
+msgid "It's in the agent now: ssh uses it without asking for the passphrase."
+msgstr ""
+"Είναι τώρα στον agent: το ssh το χρησιμοποιεί χωρίς να ζητά τη φράση "
+"πρόσβασης."
+
+#: apps/slynxsys/sshkeygen.c:651
+#, c-format
+msgid "It isn't in the agent (%s). The key itself is made."
+msgstr "Δεν μπήκε στον agent (%s). Το ίδιο το κλειδί δημιουργήθηκε."
+
+#: apps/slynxsys/sshkeygen.c:666
+msgid "The security key's PIN isn't right (or it wants one: type it above)."
+msgstr ""
+"Το PIN του κλειδιού ασφαλείας δεν είναι σωστό (ή θέλει ένα: πληκτρολογήστε "
+"το παραπάνω)."
+
+#: apps/slynxsys/sshkeygen.c:668
+#, c-format
+msgid "ssh-keygen asked something unexpected: %s"
+msgstr "Το ssh-keygen ρώτησε κάτι απρόσμενο: %s"
+
+#: apps/slynxsys/sshkeygen.c:670
+msgid "The security key wants its PIN: type it above."
+msgstr "Το κλειδί ασφαλείας θέλει το PIN του: πληκτρολογήστε το παραπάνω."
+
+#: apps/slynxsys/sshkeygen.c:672
+#, c-format
+msgid "No key made: %s"
+msgstr "Δεν δημιουργήθηκε κλειδί: %s"
+
+#: apps/slynxsys/sshkeygen.c:672 apps/slynxsys/sshkeygen.c:1004
+msgid "ssh-keygen didn't start"
+msgstr "Το ssh-keygen δεν ξεκίνησε"
+
+#: apps/slynxsys/sshkeygen.c:689
+msgid "Into the agent …"
+msgstr "Στον agent …"
+
+#: apps/slynxsys/sshkeygen.c:694
+msgid "It isn't in the agent (ssh-add didn't start). The key itself is made."
+msgstr ""
+"Δεν μπήκε στον agent (το ssh-add δεν ξεκίνησε). Το ίδιο το κλειδί "
+"δημιουργήθηκε."
+
+#: apps/slynxsys/sshkeygen.c:704
+msgid "Touch your security key now."
+msgstr "Αγγίξτε τώρα το κλειδί ασφαλείας σας."
+
+#: apps/slynxsys/sshkeygen.c:717
+msgid ""
+"The name: letters, digits, . _ - @ + (not starting with a dot, not ending "
+"in .pub)."
+msgstr ""
+"Το όνομα: γράμματα, ψηφία, . _ - @ + (όχι τελεία στην αρχή, όχι .pub στο "
+"τέλος)."
+
+#: apps/slynxsys/sshkeygen.c:722
+msgid "That path is too long."
+msgstr "Αυτή η διαδρομή είναι πολύ μεγάλη."
+
+#: apps/slynxsys/sshkeygen.c:727
+msgid "There's a file by that name already: pick another name."
+msgstr "Υπάρχει ήδη αρχείο με αυτό το όνομα: διαλέξτε άλλο όνομα."
+
+#: apps/slynxsys/sshkeygen.c:731
+msgid "The comment: one line, up to 200 characters."
+msgstr "Το σχόλιο: μία γραμμή, έως 200 χαρακτήρες."
+
+#: apps/slynxsys/sshkeygen.c:735
+msgid "The two passphrases aren't the same."
+msgstr "Οι δύο φράσεις πρόσβασης δεν είναι ίδιες."
+
+#: apps/slynxsys/sshkeygen.c:739 apps/slynxsys/sshkeygen.c:1035
+msgid "A passphrase needs 5 characters at least (or none at all)."
+msgstr "Μια φράση πρόσβασης θέλει τουλάχιστον 5 χαρακτήρες (ή καθόλου)."
+
+#: apps/slynxsys/sshkeygen.c:745 apps/slynxsys/sshkeygen.c:1040
+msgid "The rounds: 1 to 1000 (16 is ssh's default)."
+msgstr "Οι γύροι: 1 έως 1000 (το 16 είναι η προεπιλογή του ssh)."
+
+#: apps/slynxsys/sshkeygen.c:749
+msgid "The application name starts with ssh: (like ssh:work)."
+msgstr "Το όνομα εφαρμογής αρχίζει με ssh: (όπως ssh:work)."
+
+#: apps/slynxsys/sshkeygen.c:753
+msgid "The application and the user: one word each, up to 64 characters."
+msgstr "Η εφαρμογή και ο χρήστης: μία λέξη το καθένα, έως 64 χαρακτήρες."
+
+#: apps/slynxsys/sshkeygen.c:800 apps/slynxsys/sshkeygen.c:1056
+msgid "ssh-keygen didn't start: is OpenSSH installed?"
+msgstr "Το ssh-keygen δεν ξεκίνησε: είναι εγκατεστημένο το OpenSSH;"
+
+#: apps/slynxsys/sshkeygen.c:805
+msgid "Making the key: your security key may blink, touch it then."
+msgstr ""
+"Δημιουργία κλειδιού: το κλειδί ασφαλείας ίσως αναβοσβήνει, τότε αγγίξτε το."
+
+#: apps/slynxsys/sshkeygen.c:806
+msgid "Making the key …"
+msgstr "Δημιουργία κλειδιού …"
+
+#: apps/slynxsys/sshkeygen.c:835
+msgid "New SSH key"
+msgstr "Νέο κλειδί SSH"
+
+#: apps/slynxsys/sshkeygen.c:835
+msgid "A key of your own, to log in to servers and GitHub without a password."
+msgstr ""
+"Ένα δικό σας κλειδί, για σύνδεση σε διακομιστές και στο GitHub χωρίς κωδικό "
+"πρόσβασης."
+
+#: apps/slynxsys/sshkeygen.c:852
+msgid "The key"
+msgstr "Το κλειδί"
+
+#: apps/slynxsys/sshkeygen.c:859
+msgid ""
+"A security key (YubiKey, Nitrokey, SoloKey …) plugged in: its two types show "
+"here too (close this window and open it again)."
+msgstr ""
+"Με συνδεδεμένο κλειδί ασφαλείας (YubiKey, Nitrokey, SoloKey …) εμφανίζονται "
+"εδώ και οι δύο τύποι του (κλείστε αυτό το παράθυρο και ανοίξτε το ξανά)."
+
+#: apps/slynxsys/sshkeygen.c:863
+msgid "Size (bits)"
+msgstr "Μέγεθος (bit)"
+
+#: apps/slynxsys/sshkeygen.c:865
+msgid "its file name"
+msgstr "το όνομα αρχείου του"
+
+#: apps/slynxsys/sshkeygen.c:879
+msgid "a label: you@this-machine, work laptop …"
+msgstr "μια ετικέτα: εσείς@αυτό-το-μηχάνημα, laptop δουλειάς …"
+
+#: apps/slynxsys/sshkeygen.c:881
+msgid "Comment"
+msgstr "Σχόλιο"
+
+#: apps/slynxsys/sshkeygen.c:882
+msgid ""
+"The comment goes into the public key as it is: it's how you tell your keys "
+"apart on a server or on GitHub."
+msgstr ""
+"Το σχόλιο μπαίνει όπως είναι στο δημόσιο κλειδί: έτσι ξεχωρίζετε τα κλειδιά "
+"σας σε έναν διακομιστή ή στο GitHub."
+
+#: apps/slynxsys/sshkeygen.c:885
+msgid "Protection"
+msgstr "Προστασία"
+
+#: apps/slynxsys/sshkeygen.c:886 apps/slynxsys/sshkeygen.c:1130
+msgid "empty: no passphrase"
+msgstr "κενό: χωρίς φράση πρόσβασης"
+
+#: apps/slynxsys/sshkeygen.c:888
+msgid "Passphrase"
+msgstr "Φράση πρόσβασης"
+
+#: apps/slynxsys/sshkeygen.c:891 apps/slynxsys/sshkeygen.c:1135
+msgid "Again"
+msgstr "Ξανά"
+
+#: apps/slynxsys/sshkeygen.c:892
+msgid ""
+"With a passphrase, a copy of the file is no use to anyone without it. "
+"Without one, whoever gets the file can use the key."
+msgstr ""
+"Με φράση πρόσβασης, ένα αντίγραφο του αρχείου δεν χρησιμεύει σε κανέναν "
+"χωρίς αυτήν. Χωρίς, όποιος πάρει το αρχείο μπορεί να χρησιμοποιήσει το "
+"κλειδί."
+
+#: apps/slynxsys/sshkeygen.c:897 apps/slynxsys/sshkeygen.c:1140
+msgid "Format"
+msgstr "Μορφή"
+
+#: apps/slynxsys/sshkeygen.c:898
+msgid "PEM and PKCS8: only for old tools that can't read OpenSSH's own format."
+msgstr ""
+"PEM και PKCS8: μόνο για παλιά εργαλεία που δεν διαβάζουν τη δική μορφή του "
+"OpenSSH."
+
+#: apps/slynxsys/sshkeygen.c:904 apps/slynxsys/sshkeygen.c:1148
+msgid "Rounds"
+msgstr "Γύροι"
+
+#: apps/slynxsys/sshkeygen.c:909
+msgid "Security key"
+msgstr "Κλειδί ασφαλείας"
+
+#: apps/slynxsys/sshkeygen.c:910
+msgid ""
+"Keep it on the security key (resident): take the key to another computer and "
+"get it back with ssh-keygen -K"
+msgstr ""
+"Αποθήκευση στο κλειδί ασφαλείας (resident): πάρτε το κλειδί σε άλλον "
+"υπολογιστή και ανακτήστε το εκεί με ssh-keygen -K"
+
+#: apps/slynxsys/sshkeygen.c:913
+msgid "Ask for the security key's PIN at every login (verify-required)"
+msgstr ""
+"Ζήτηση του PIN του κλειδιού ασφαλείας σε κάθε σύνδεση (verify-required)"
+
+#: apps/slynxsys/sshkeygen.c:915
+msgid ""
+"No touch needed to log in (no-touch-required; the server has to allow it)"
+msgstr ""
+"Σύνδεση χωρίς άγγιγμα (no-touch-required· πρέπει να το επιτρέπει ο "
+"διακομιστής)"
+
+#: apps/slynxsys/sshkeygen.c:917
+msgid "ssh: (the default), or ssh:something"
+msgstr "ssh: (προεπιλογή) ή ssh:κάτι"
+
+#: apps/slynxsys/sshkeygen.c:919
+msgid "Application"
+msgstr "Εφαρμογή"
+
+#: apps/slynxsys/sshkeygen.c:920
+msgid "for several resident keys on one security key"
+msgstr "για πολλά αποθηκευμένα κλειδιά σε ένα κλειδί ασφαλείας"
+
+#: apps/slynxsys/sshkeygen.c:923
+msgid "if the security key has one"
+msgstr "αν το κλειδί ασφαλείας έχει"
+
+#: apps/slynxsys/sshkeygen.c:928
+msgid "After making it"
+msgstr "Μετά"
+
+#: apps/slynxsys/sshkeygen.c:930
+msgid "Add it to the agent (ssh-agent): no passphrase to type until then"
+msgstr "Προσθήκη στον agent (ssh-agent): χωρίς φράση πρόσβασης ως τότε"
+
+#: apps/slynxsys/sshkeygen.c:933
+msgid "In the agent"
+msgstr "Στον agent"
+
+#: apps/slynxsys/sshkeygen.c:939
+msgid "No ssh-agent runs in this session, so there's no agent to add it to."
+msgstr ""
+"Σε αυτή τη συνεδρία δεν τρέχει ssh-agent, οπότε δεν υπάρχει agent για να "
+"μπει."
+
+#: apps/slynxsys/sshkeygen.c:941
+msgid ""
+"Then a window with its fingerprint and Copy public key. Sending it to a "
+"server is up to you (paste it there, or ssh-copy-id)."
+msgstr ""
+"Μετά ένα παράθυρο με το αποτύπωμά του και «Αντιγραφή δημόσιου κλειδιού». Η "
+"αποστολή του σε διακομιστή είναι δική σας δουλειά (επικόλληση εκεί, ή ssh-"
+"copy-id)."
+
+#: apps/slynxsys/sshkeygen.c:1002
+msgid "The old passphrase isn't right: nothing changed."
+msgstr "Η παλιά φράση πρόσβασης δεν είναι σωστή: δεν άλλαξε τίποτα."
+
+#: apps/slynxsys/sshkeygen.c:1004
+#, c-format
+msgid "Nothing changed: %s"
+msgstr "Δεν άλλαξε τίποτα: %s"
+
+#: apps/slynxsys/sshkeygen.c:1013
+msgid "The passphrase is changed."
+msgstr "Η φράση πρόσβασης άλλαξε."
+
+#: apps/slynxsys/sshkeygen.c:1027
+msgid "Type the old passphrase first."
+msgstr "Πληκτρολογήστε πρώτα την παλιά φράση πρόσβασης."
+
+#: apps/slynxsys/sshkeygen.c:1031
+msgid "The two new passphrases aren't the same."
+msgstr "Οι δύο νέες φράσεις πρόσβασης δεν είναι ίδιες."
+
+#: apps/slynxsys/sshkeygen.c:1061
+msgid "Changing it …"
+msgstr "Γίνεται αλλαγή …"
+
+#: apps/slynxsys/sshkeygen.c:1095
+msgid ""
+"Its private half isn't next to it: there's no passphrase to change here."
+msgstr ""
+"Το ιδιωτικό του μισό δεν βρίσκεται δίπλα του: δεν υπάρχει εδώ φράση "
+"πρόσβασης για αλλαγή."
+
+#: apps/slynxsys/sshkeygen.c:1113
+#, c-format
+msgid "The key: %s"
+msgstr "Το κλειδί: %s"
+
+#: apps/slynxsys/sshkeygen.c:1114
+msgid "Change passphrase"
+msgstr "Αλλαγή φράσης πρόσβασης"
+
+#: apps/slynxsys/sshkeygen.c:1126
+msgid "Old passphrase"
+msgstr "Παλιά φράση πρόσβασης"
+
+#: apps/slynxsys/sshkeygen.c:1128
+msgid "This key has no passphrase now."
+msgstr "Αυτό το κλειδί δεν έχει τώρα φράση πρόσβασης."
+
+#: apps/slynxsys/sshkeygen.c:1132
+msgid "New passphrase"
+msgstr "Νέα φράση πρόσβασης"
+
+#: apps/slynxsys/sshkeygen.c:1136
+msgid "Without a passphrase, whoever gets the file can use the key."
+msgstr ""
+"Χωρίς φράση πρόσβασης, όποιος πάρει το αρχείο μπορεί να χρησιμοποιήσει το "
+"κλειδί."
+
+#: apps/slynxsys/sshkeygen.c:1141
+msgid "It's in this format now and stays so, unless you pick another."
+msgstr "Είναι τώρα σε αυτή τη μορφή και μένει έτσι, εκτός αν διαλέξετε άλλη."
+
+#: apps/slynxsys/sshkeygen.c:1149
+msgid "How slow guessing the passphrase is. 16 is ssh's default."
+msgstr ""
+"Πόσο αργό είναι το μάντεμα της φράσης πρόσβασης. Το 16 είναι η προεπιλογή "
+"του ssh."
+
+#: apps/slynxsys/sshkeygen.c:1152
+msgid "Change"
+msgstr "Αλλαγή"
 
 #: apps/slynxsys/tools.c:321
 #, c-format

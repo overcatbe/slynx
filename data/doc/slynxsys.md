@@ -70,7 +70,11 @@ their logs. The same list as AIcove's tools.
 ## Security: what can reach this machine
 
 - [Open ports](page:security/ports): what listens here, and who can reach it.
-- [SSH](page:security/ssh): your keys, and who may log in here.
+- [SSH](page:security/ssh): your keys, and who may log in here. **Create new…** makes a key with
+  every choice ssh-keygen has (type, size, passphrase, format, a security key's options);
+  **Change passphrase…** changes the passphrase of the key you picked. Passphrases never go on a
+  command line. **The agent**: ssh-agent started with your session (off at first), and keys added to
+  it the first time ssh uses them.
 - [Browsers](page:security/browsers): every extension in your browsers: who put it there, what it may
   do, block it for good.
 - [Firewall](page:security/firewall): what may come in from the network.

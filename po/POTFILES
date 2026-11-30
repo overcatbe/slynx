@@ -70,6 +70,7 @@ apps/slynxsys/pass.c
 apps/slynxsys/passdlg.c
 apps/slynxsys/passio.c
 apps/slynxsys/sound.c
+apps/slynxsys/sshkeygen.c
 apps/slynxsys/tools.c
 apps/slynxsys/xkb.c
 apps/slynxsys/xkbdlg.c

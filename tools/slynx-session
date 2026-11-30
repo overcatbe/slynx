@@ -56,6 +56,15 @@ export TERMINAL="$BIN/slynxterm"                    # copy: Ctrl+Shift+C, paste:
 new_services=$("$BIN/slynxsys" --guard)
 [ -x /usr/bin/pipewire-start ] && /usr/bin/pipewire-start &   # sound
 
+# ssh-agent, if slynxsys → Security → SSH says so (~/.config/slynx/ssh: agent = yes) and none runs
+# yet (one a keyring or the login brought): started before everything else so every program here
+# knows it, ended with the session
+agent_pid=
+if [ -z "$SSH_AUTH_SOCK" ] && grep -qsE '^agent *= *(yes|on|true|1) *$' "${XDG_CONFIG_HOME:-$HOME/.config}/slynx/ssh" \
+   && command -v ssh-agent >/dev/null; then
+    eval "$(ssh-agent -s)" >/dev/null && agent_pid=$SSH_AGENT_PID
+fi
+
 # Settings go to the X server once slynx-wm is connected: an X server with no clients may reset
 # itself to its defaults, and what was set before would be gone.
 (
@@ -93,4 +102,10 @@ new_services=$("$BIN/slynxsys" --guard)
         sh -c "$line" &
     done < "$autostart"
 ) &
-exec "$BIN/slynx-wm"                                # right-click on the desktop: the menu
+if [ -z "$agent_pid" ]; then
+    exec "$BIN/slynx-wm"                            # right-click on the desktop: the menu
+fi
+"$BIN/slynx-wm"                                     # the same, then the agent we started goes too
+status=$?
+kill "$agent_pid" 2>/dev/null
+exit $status

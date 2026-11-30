@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 00:39+0200\n"
+"POT-Creation-Date: 2026-11-30 06:24+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: German\n"
@@ -366,7 +366,7 @@ msgstr "„%s“ gibt es schon. Ersetzen?"
 #: apps/slynxsys/pages/models.c:665 apps/slynxsys/pages/monitor.c:363
 #: apps/slynxsys/pages/network.c:232 apps/slynxsys/pages/network.c:611
 #: apps/slynxsys/pages/network.c:625 apps/slynxsys/pages/programs.c:112
-#: apps/slynxsys/pages/ssh.c:803
+#: apps/slynxsys/pages/ssh.c:842
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -417,7 +417,7 @@ msgid "One"
 msgstr "Eins"
 
 #: apps/edit/main.c:791 apps/edit/main.c:1755
-#: apps/slynxsys/pages/appearance.c:971
+#: apps/slynxsys/pages/appearance.c:984
 msgid "Split"
 msgstr "Teilen"
 
@@ -458,8 +458,8 @@ msgstr "Ohne Speichern schließen"
 #. TRANSLATORS: a button: take the chosen file or folder
 #: apps/edit/main.c:951 apps/edit/main.c:1753 apps/files/main.c:3974
 #: apps/shot/shot.c:1319 apps/slynxsys/conndlg.c:427
-#: apps/slynxsys/pages/appearance.c:319 apps/slynxsys/pages/appearance.c:338
-#: apps/slynxsys/pages/appearance.c:945 apps/slynxsys/pages/keyring.c:345
+#: apps/slynxsys/pages/appearance.c:330 apps/slynxsys/pages/appearance.c:349
+#: apps/slynxsys/pages/appearance.c:958 apps/slynxsys/pages/keyring.c:345
 #: apps/slynxsys/pages/models.c:1499 apps/slynxsys/pages/programs.c:612
 #: apps/slynxsys/xkbdlg.c:94
 msgid "Save"
@@ -934,10 +934,10 @@ msgstr "Log"
 msgid "Diff"
 msgstr "Diff"
 
-#: apps/files/git.c:571 apps/slynxsys/pages/appearance.c:1074
+#: apps/files/git.c:571 apps/slynxsys/pages/appearance.c:1089
 #: apps/slynxsys/pages/autostart.c:267 apps/slynxsys/pages/programs.c:558
-#: apps/slynxsys/pages/programs.c:561 apps/slynxsys/pages/remote.c:330
-#: apps/slynxsys/pages/ssh.c:880
+#: apps/slynxsys/pages/programs.c:561 apps/slynxsys/pages/remote.c:394
+#: apps/slynxsys/pages/ssh.c:1080
 msgid "Add"
 msgstr "Hinzufügen"
 
@@ -1011,8 +1011,8 @@ msgstr "Pfade kopiert."
 #: apps/files/main.c:1060 apps/files/main.c:1246 apps/files/main.c:4029
 #: apps/files/props.c:226 apps/nav/main.c:255 apps/slynxsys/pages/keyring.c:332
 #: apps/slynxsys/pages/models.c:1470 apps/slynxsys/pages/network.c:605
-#: apps/slynxsys/pages/remote.c:324 apps/slynxsys/pages/wireguard.c:333
-#: apps/slynxsys/xkbdlg.c:160
+#: apps/slynxsys/pages/remote.c:388 apps/slynxsys/pages/wireguard.c:333
+#: apps/slynxsys/sshkeygen.c:867 apps/slynxsys/xkbdlg.c:160
 msgid "Name"
 msgstr "Name"
 
@@ -1037,7 +1037,7 @@ msgid "Size, smallest first"
 msgstr "Größe, kleinste zuerst"
 
 #: apps/files/main.c:1063 apps/files/preview.c:537 apps/files/preview.c:907
-#: apps/slynxsys/pages/keyring.c:330
+#: apps/slynxsys/pages/keyring.c:330 apps/slynxsys/sshkeygen.c:855
 msgid "Type"
 msgstr "Typ"
 
@@ -1508,10 +1508,11 @@ msgstr "%s eingesteckt (%s)."
 #: apps/files/main.c:3185 apps/files/main.c:3551 apps/files/ops.c:316
 #: apps/files/props.c:332 apps/files/sums.c:241 apps/slynxsys/conndlg.c:426
 #: apps/slynxsys/dialog.c:195 apps/slynxsys/pages/models.c:1106
-#: apps/slynxsys/pages/models.c:1498 apps/slynxsys/pages/remote.c:329
+#: apps/slynxsys/pages/models.c:1498 apps/slynxsys/pages/remote.c:393
 #: apps/slynxsys/pages/wireguard.c:343 apps/slynxsys/passdlg.c:149
-#: apps/slynxsys/passdlg.c:258 apps/slynxsys/xkbdlg.c:93
-#: apps/slynxsys/xkbdlg.c:163
+#: apps/slynxsys/passdlg.c:258 apps/slynxsys/sshkeygen.c:464
+#: apps/slynxsys/sshkeygen.c:944 apps/slynxsys/sshkeygen.c:1151
+#: apps/slynxsys/xkbdlg.c:93 apps/slynxsys/xkbdlg.c:163
 msgid "Close"
 msgstr "Schließen"
 
@@ -1997,7 +1998,7 @@ msgstr ""
 "Diese %d Einträge endgültig löschen? Sie kommen nicht in den Papierkorb."
 
 #: apps/files/ops.c:960 apps/files/ops.c:986 apps/files/trash.c:357
-#: apps/slynxsys/pages/appearance.c:729 apps/slynxsys/pages/appearance.c:799
+#: apps/slynxsys/pages/appearance.c:742 apps/slynxsys/pages/appearance.c:812
 #: apps/slynxsys/pages/input.c:53 apps/slynxsys/pages/keyring.c:53
 #: apps/slynxsys/pages/keyring.c:421 apps/slynxsys/pages/models.c:322
 #: apps/slynxsys/pages/models.c:665 apps/slynxsys/pages/models.c:667
@@ -2163,6 +2164,7 @@ msgid "can't be opened (no permission)"
 msgstr "kann nicht geöffnet werden (keine Berechtigung)"
 
 #: apps/files/preview.c:890 apps/slynxsys/pages/programs.c:620
+#: apps/slynxsys/sshkeygen.c:874
 msgid "Folder"
 msgstr "Ordner"
 
@@ -3052,6 +3054,7 @@ msgid "Run in a terminal"
 msgstr "In einem Terminal ausführen"
 
 #: apps/nav/main.c:265 apps/slynxsys/pages/menu.c:256
+#: apps/slynxsys/sshkeygen.c:945
 msgid "Create"
 msgstr "Anlegen"
 
@@ -3302,7 +3305,7 @@ msgid "Static key"
 msgstr "Statischer Schlüssel"
 
 #: apps/slynxsys/conndlg.c:41 apps/slynxsys/conndlg.c:49
-#: apps/slynxsys/pages/appearance.c:1002 apps/slynxsys/pages/hardware.c:99
+#: apps/slynxsys/pages/appearance.c:1015 apps/slynxsys/pages/hardware.c:99
 #: apps/slynxsys/pages/hardware.c:118 apps/slynxsys/pages/models.c:1342
 #: apps/slynxsys/pages/web.c:183 apps/slynxsys/xkb.c:29
 msgid "none"
@@ -3325,8 +3328,8 @@ msgid "tun (the usual)"
 msgstr "tun (üblich)"
 
 #: apps/slynxsys/conndlg.c:55 apps/slynxsys/pages/pages.c:96
-#: apps/slynxsys/pages/remote.c:418 apps/slynxsys/pages/web.c:635
-#: apps/slynxsys/pages/wireguard.c:426
+#: apps/slynxsys/pages/remote.c:484 apps/slynxsys/pages/web.c:635
+#: apps/slynxsys/pages/wireguard.c:428
 msgid "Server"
 msgstr "Server"
 
@@ -3335,8 +3338,8 @@ msgid "vpn.example.com (several: a, b)"
 msgstr "vpn.example.com (mehrere: a, b)"
 
 #. TRANSLATORS: the port the SSH server listens on
-#: apps/slynxsys/conndlg.c:56 apps/slynxsys/pages/remote.c:327
-#: apps/slynxsys/pages/ssh.c:223
+#: apps/slynxsys/conndlg.c:56 apps/slynxsys/pages/remote.c:391
+#: apps/slynxsys/pages/ssh.c:228
 msgid "Port"
 msgstr "Port"
 
@@ -3383,7 +3386,7 @@ msgstr "Chiffre"
 #: apps/slynxsys/conndlg.c:65 apps/slynxsys/pages/browsers.c:227
 #: apps/slynxsys/pages/firewall.c:313 apps/slynxsys/pages/keyring.c:549
 #: apps/slynxsys/pages/pages.c:92 apps/slynxsys/pages/ports.c:221
-#: apps/slynxsys/pages/ssh.c:936 apps/slynxsys/pages/updates.c:333
+#: apps/slynxsys/pages/ssh.c:1136 apps/slynxsys/pages/updates.c:333
 msgid "Security"
 msgstr "Sicherheit"
 
@@ -3413,7 +3416,7 @@ msgstr "Gerät"
 
 #: apps/slynxsys/conndlg.c:143 apps/slynxsys/conndlg.c:147
 #: apps/slynxsys/pages/keyring.c:203 apps/slynxsys/pages/keyring.c:342
-#: apps/slynxsys/pages/remote.c:325 apps/slynxsys/pages/wireguard.c:334
+#: apps/slynxsys/pages/remote.c:389 apps/slynxsys/pages/wireguard.c:334
 #: apps/slynxsys/pages/wireguard.c:338
 msgid "Address"
 msgstr "Adresse"
@@ -3722,7 +3725,7 @@ msgid "%s isn't running: start it first."
 msgstr "%s läuft nicht: Starte es zuerst."
 
 #: apps/slynxsys/pages/aihelp.c:260 apps/slynxsys/pages/models.c:1522
-#: apps/slynxsys/pages/remote.c:398 apps/slynxsys/pages/web.c:598
+#: apps/slynxsys/pages/remote.c:462 apps/slynxsys/pages/web.c:598
 #: apps/slynxsys/pages/wireguard.c:402
 msgid "such empty"
 msgstr "so leer"
@@ -3750,31 +3753,31 @@ msgstr "Das ist kein Bild, das slynx liest (PNG, JPEG, WebP, SVG)."
 msgid "That picture is on a server: copy it to this machine first."
 msgstr "Das Bild liegt auf einem Server: zuerst auf diesen Rechner kopieren."
 
-#: apps/slynxsys/pages/appearance.c:315
+#: apps/slynxsys/pages/appearance.c:326
 #, c-format
 msgid "Editing \"%s\""
 msgstr "Bearbeite „%s“"
 
-#: apps/slynxsys/pages/appearance.c:315
+#: apps/slynxsys/pages/appearance.c:326
 #, c-format
 msgid "A new theme (not saved yet)"
 msgstr "Ein neues Thema (noch nicht gespeichert)"
 
-#: apps/slynxsys/pages/appearance.c:353 apps/slynxsys/pages/appearance.c:384
+#: apps/slynxsys/pages/appearance.c:364 apps/slynxsys/pages/appearance.c:396
 msgid "Couldn't save the theme."
 msgstr "Das Thema konnte nicht gespeichert werden."
 
-#: apps/slynxsys/pages/appearance.c:358
+#: apps/slynxsys/pages/appearance.c:369
 #, c-format
 msgid "\"%s\" saved, and in use."
 msgstr "„%s“ gespeichert und in Gebrauch."
 
-#: apps/slynxsys/pages/appearance.c:376
+#: apps/slynxsys/pages/appearance.c:388
 #, c-format
 msgid "Replace %.60s?"
 msgstr "%.60s ersetzen?"
 
-#: apps/slynxsys/pages/appearance.c:378
+#: apps/slynxsys/pages/appearance.c:390
 msgid ""
 "A theme of yours has that name: click again to replace it, or give another "
 "name."
@@ -3782,142 +3785,142 @@ msgstr ""
 "Eines deiner Themen heißt schon so: Klick noch einmal, um es zu ersetzen, "
 "oder gib einen anderen Namen."
 
-#: apps/slynxsys/pages/appearance.c:392
+#: apps/slynxsys/pages/appearance.c:404
 #, c-format
 msgid "Saved as \"%s\" (the Saved themes tab), and in use now."
 msgstr "Gespeichert als „%s“ (Tab Gespeicherte Themen) und jetzt in Gebrauch."
 
-#: apps/slynxsys/pages/appearance.c:406
+#: apps/slynxsys/pages/appearance.c:419
 msgid "Back to how it was last saved."
 msgstr "Zurück zum zuletzt gespeicherten Stand."
 
-#: apps/slynxsys/pages/appearance.c:576
+#: apps/slynxsys/pages/appearance.c:589
 msgid "That file isn't there."
 msgstr "Diese Datei gibt es nicht."
 
-#: apps/slynxsys/pages/appearance.c:585
+#: apps/slynxsys/pages/appearance.c:598
 msgid "Couldn't make a folder in ~/.local/share/icons."
 msgstr "Konnte keinen Ordner in ~/.local/share/icons anlegen."
 
-#: apps/slynxsys/pages/appearance.c:598
+#: apps/slynxsys/pages/appearance.c:611
 msgid "Couldn't unpack it (is unzip installed?)."
 msgstr "Konnte es nicht entpacken (ist unzip installiert?)."
 
-#: apps/slynxsys/pages/appearance.c:598
+#: apps/slynxsys/pages/appearance.c:611
 msgid "Couldn't unpack it."
 msgstr "Konnte es nicht entpacken."
 
-#: apps/slynxsys/pages/appearance.c:602
+#: apps/slynxsys/pages/appearance.c:615
 msgid "No icon theme in it (or one of that name is there already)."
 msgstr "Kein Symbolthema darin (oder eines mit diesem Namen gibt es schon)."
 
-#: apps/slynxsys/pages/appearance.c:616
+#: apps/slynxsys/pages/appearance.c:629
 #, c-format
 msgid "\"%s\" added and in use: Save keeps it in the theme."
 msgstr "„%s“ hinzugefügt und in Gebrauch: Speichern behält es im Thema."
 
-#: apps/slynxsys/pages/appearance.c:638
+#: apps/slynxsys/pages/appearance.c:651
 msgid "Adwaita (light or dark, as the theme is)"
 msgstr "Adwaita (hell oder dunkel, wie das Thema)"
 
-#: apps/slynxsys/pages/appearance.c:716
+#: apps/slynxsys/pages/appearance.c:729
 #, c-format
 msgid "\"%s\" is the theme now."
 msgstr "„%s“ ist jetzt das Thema."
 
-#: apps/slynxsys/pages/appearance.c:718
+#: apps/slynxsys/pages/appearance.c:731
 #, c-format
 msgid "Couldn't use \"%s\"."
 msgstr "„%s“ konnte nicht benutzt werden."
 
-#: apps/slynxsys/pages/appearance.c:731 apps/slynxsys/pages/input.c:53
+#: apps/slynxsys/pages/appearance.c:744 apps/slynxsys/pages/input.c:53
 #: apps/slynxsys/pages/input.c:319
 msgid "Really delete?"
 msgstr "Wirklich löschen?"
 
-#: apps/slynxsys/pages/appearance.c:732
+#: apps/slynxsys/pages/appearance.c:745
 #, c-format
 msgid "Click again to delete \"%s\"."
 msgstr "Klick noch einmal, um „%s“ zu löschen."
 
-#: apps/slynxsys/pages/appearance.c:737
+#: apps/slynxsys/pages/appearance.c:750
 #, c-format
 msgid "\"%s\" is deleted."
 msgstr "„%s“ ist gelöscht."
 
-#: apps/slynxsys/pages/appearance.c:739
+#: apps/slynxsys/pages/appearance.c:752
 #, c-format
 msgid "Couldn't delete \"%s\"."
 msgstr "„%s“ konnte nicht gelöscht werden."
 
-#: apps/slynxsys/pages/appearance.c:757
+#: apps/slynxsys/pages/appearance.c:770
 msgid "Not saved: the theme is as it was."
 msgstr "Nicht gespeichert: Das Thema ist wie vorher."
 
-#: apps/slynxsys/pages/appearance.c:782
+#: apps/slynxsys/pages/appearance.c:795
 msgid "No saved themes yet: on the Edit tab, give it a name and click Save."
 msgstr ""
 "Noch keine gespeicherten Themen: Gib ihm im Tab Bearbeiten einen Namen und "
 "klick auf Speichern."
 
-#: apps/slynxsys/pages/appearance.c:790 apps/slynxsys/pages/hardware.c:217
+#: apps/slynxsys/pages/appearance.c:803 apps/slynxsys/pages/hardware.c:217
 msgid "In use"
 msgstr "In Gebrauch"
 
-#: apps/slynxsys/pages/appearance.c:790
+#: apps/slynxsys/pages/appearance.c:803
 msgid "Use"
 msgstr "Benutzen"
 
-#: apps/slynxsys/pages/appearance.c:793 apps/slynxsys/pages/appearance.c:931
+#: apps/slynxsys/pages/appearance.c:806 apps/slynxsys/pages/appearance.c:944
 #: apps/slynxsys/pages/input.c:318 apps/slynxsys/pages/keyring.c:53
 #: apps/slynxsys/pages/keyring.c:208
 msgid "Edit"
 msgstr "Bearbeiten"
 
-#: apps/slynxsys/pages/appearance.c:797
+#: apps/slynxsys/pages/appearance.c:810
 msgid "comes with slynx"
 msgstr "kommt mit slynx"
 
-#: apps/slynxsys/pages/appearance.c:822
+#: apps/slynxsys/pages/appearance.c:835
 #, c-format
 msgid "Saved, but %d of your themes couldn't be changed."
 msgid_plural "Saved, but %d of your themes couldn't be changed."
 msgstr[0] "Gespeichert, aber %d deiner Themen konnte nicht geändert werden."
 msgstr[1] "Gespeichert, aber %d deiner Themen konnten nicht geändert werden."
 
-#: apps/slynxsys/pages/appearance.c:826
+#: apps/slynxsys/pages/appearance.c:839
 msgid "Saved, in all your themes too: every slynx program changes now."
 msgstr ""
 "Gespeichert, auch in all deinen Themen: Jedes slynx-Programm ändert sich "
 "jetzt."
 
-#: apps/slynxsys/pages/appearance.c:848 apps/slynxsys/pages/appearance.c:861
-#: apps/slynxsys/pages/appearance.c:875
+#: apps/slynxsys/pages/appearance.c:861 apps/slynxsys/pages/appearance.c:874
+#: apps/slynxsys/pages/appearance.c:888
 msgid "Saved: the window manager changes now."
 msgstr "Gespeichert: Der Fenstermanager ändert sich jetzt."
 
-#: apps/slynxsys/pages/appearance.c:849 apps/slynxsys/pages/appearance.c:862
-#: apps/slynxsys/pages/appearance.c:876
+#: apps/slynxsys/pages/appearance.c:862 apps/slynxsys/pages/appearance.c:875
+#: apps/slynxsys/pages/appearance.c:889
 msgid "Couldn't write ~/.config/slynx/wm."
 msgstr "~/.config/slynx/wm konnte nicht geschrieben werden."
 
-#: apps/slynxsys/pages/appearance.c:885 apps/slynxsys/pages/programs.c:654
+#: apps/slynxsys/pages/appearance.c:898 apps/slynxsys/pages/programs.c:654
 msgid "Bar"
 msgstr "Leiste"
 
-#: apps/slynxsys/pages/appearance.c:886
+#: apps/slynxsys/pages/appearance.c:899
 msgid "slynxbar settings …"
 msgstr "slynxbar-Einstellungen …"
 
-#: apps/slynxsys/pages/appearance.c:889
+#: apps/slynxsys/pages/appearance.c:902
 msgid "Fullscreen"
 msgstr "Vollbild"
 
-#: apps/slynxsys/pages/appearance.c:890
+#: apps/slynxsys/pages/appearance.c:903
 msgid "Games draw straight to the screen"
 msgstr "Spiele zeichnen direkt auf den Bildschirm"
 
-#: apps/slynxsys/pages/appearance.c:894
+#: apps/slynxsys/pages/appearance.c:907
 msgid ""
 "The compositor stands aside while a game (or a video) is fullscreen: no "
 "extra frame of delay, its own frame rate, FreeSync where the screen has it. "
@@ -3927,110 +3930,110 @@ msgstr ""
 "Vollbild läuft: kein zusätzliches Bild Verzögerung, seine eigene Bildrate, "
 "FreeSync, wo der Bildschirm es kann. Alle anderen Fenster bleiben composited."
 
-#: apps/slynxsys/pages/appearance.c:897
+#: apps/slynxsys/pages/appearance.c:910
 msgid "Switching away minimises it"
 msgstr "Wegwechseln minimiert es"
 
-#: apps/slynxsys/pages/appearance.c:902
+#: apps/slynxsys/pages/appearance.c:915
 msgid "Effects"
 msgstr "Effekte"
 
-#: apps/slynxsys/pages/appearance.c:903
+#: apps/slynxsys/pages/appearance.c:916
 msgid "Soft shadows under windows"
 msgstr "Weiche Schatten unter Fenstern"
 
-#: apps/slynxsys/pages/appearance.c:906
+#: apps/slynxsys/pages/appearance.c:919
 msgid "Windows fade in and out"
 msgstr "Fenster blenden ein und aus"
 
-#: apps/slynxsys/pages/appearance.c:909
+#: apps/slynxsys/pages/appearance.c:922
 msgid "Workspaces"
 msgstr "Arbeitsflächen"
 
-#: apps/slynxsys/pages/appearance.c:918
+#: apps/slynxsys/pages/appearance.c:931
 msgid "Ctrl+Alt+← → or 1 … 4 switches; with Shift the window goes along."
 msgstr "Strg+Alt+← → oder 1 … 4 wechselt; mit Umschalt kommt das Fenster mit."
 
-#: apps/slynxsys/pages/appearance.c:931 apps/slynxsys/pages/docs.c:873
+#: apps/slynxsys/pages/appearance.c:944 apps/slynxsys/pages/docs.c:873
 #: apps/slynxsys/pages/pages.c:79
 msgid "Themes"
 msgstr "Themen"
 
-#: apps/slynxsys/pages/appearance.c:931 apps/slynxsys/pages/appearance.c:1090
+#: apps/slynxsys/pages/appearance.c:944 apps/slynxsys/pages/appearance.c:1105
 #: lib/w_preview.c:102
 msgid "Fonts"
 msgstr "Schriften"
 
-#: apps/slynxsys/pages/appearance.c:931 apps/slynxsys/pages/power.c:248
+#: apps/slynxsys/pages/appearance.c:944 apps/slynxsys/pages/power.c:248
 #: apps/slynxsys/pages/screen.c:615
 msgid "Screen"
 msgstr "Bildschirm"
 
-#: apps/slynxsys/pages/appearance.c:931
+#: apps/slynxsys/pages/appearance.c:944
 msgid "Touch"
 msgstr "Touch"
 
-#: apps/slynxsys/pages/appearance.c:931 apps/slynxsys/pages/appearance.c:1140
+#: apps/slynxsys/pages/appearance.c:944 apps/slynxsys/pages/appearance.c:1155
 msgid "Language"
 msgstr "Sprache"
 
-#: apps/slynxsys/pages/appearance.c:941
+#: apps/slynxsys/pages/appearance.c:954
 msgid "a name"
 msgstr "ein Name"
 
-#: apps/slynxsys/pages/appearance.c:947 apps/slynxsys/pages/appearance.c:962
+#: apps/slynxsys/pages/appearance.c:960 apps/slynxsys/pages/appearance.c:975
 msgid "↺"
 msgstr "↺"
 
-#: apps/slynxsys/pages/appearance.c:949
+#: apps/slynxsys/pages/appearance.c:962
 msgid "🎲"
 msgstr "🎲"
 
-#: apps/slynxsys/pages/appearance.c:951
+#: apps/slynxsys/pages/appearance.c:964
 msgid "or create new"
 msgstr "oder neu anlegen"
 
-#: apps/slynxsys/pages/appearance.c:957
+#: apps/slynxsys/pages/appearance.c:970
 msgid "Dark"
 msgstr "Dunkel"
 
-#: apps/slynxsys/pages/appearance.c:957
+#: apps/slynxsys/pages/appearance.c:970
 msgid "Light"
 msgstr "Hell"
 
-#: apps/slynxsys/pages/appearance.c:958
+#: apps/slynxsys/pages/appearance.c:971
 msgid "Tone"
 msgstr "Ton"
 
-#: apps/slynxsys/pages/appearance.c:965
+#: apps/slynxsys/pages/appearance.c:978
 msgid "Your colour"
 msgstr "Deine Farbe"
 
-#: apps/slynxsys/pages/appearance.c:968
+#: apps/slynxsys/pages/appearance.c:981
 msgid "Harmony"
 msgstr "Harmonie"
 
-#: apps/slynxsys/pages/appearance.c:971
+#: apps/slynxsys/pages/appearance.c:984
 msgid "Mono"
 msgstr "Mono"
 
-#: apps/slynxsys/pages/appearance.c:971
+#: apps/slynxsys/pages/appearance.c:984
 msgid "Analogous"
 msgstr "Analog"
 
-#: apps/slynxsys/pages/appearance.c:971
+#: apps/slynxsys/pages/appearance.c:984
 msgid "Complementary"
 msgstr "Komplementär"
 
-#: apps/slynxsys/pages/appearance.c:971
+#: apps/slynxsys/pages/appearance.c:984
 msgid "Triadic"
 msgstr "Triadisch"
 
-#: apps/slynxsys/pages/appearance.c:971
+#: apps/slynxsys/pages/appearance.c:984
 msgid "Tetradic"
 msgstr "Tetradisch"
 
-#: apps/slynxsys/pages/appearance.c:980 apps/slynxsys/pages/control.c:202
+#: apps/slynxsys/pages/appearance.c:993 apps/slynxsys/pages/control.c:202
 #: apps/slynxsys/pages/defaults.c:124 apps/slynxsys/pages/menu.c:531
 #: apps/slynxsys/pages/programs.c:570 apps/slynxsys/pages/programs.c:597
 #: apps/slynxsys/pages/programs.c:624 apps/slynxsys/pages/programs.c:645
@@ -4038,148 +4041,148 @@ msgstr "Tetradisch"
 msgid "Desktop"
 msgstr "Desktop"
 
-#: apps/slynxsys/pages/appearance.c:982
+#: apps/slynxsys/pages/appearance.c:995
 msgid "Solid"
 msgstr "Einfarbig"
 
-#: apps/slynxsys/pages/appearance.c:982
+#: apps/slynxsys/pages/appearance.c:995
 msgid "Gradient ↕"
 msgstr "Verlauf ↕"
 
-#: apps/slynxsys/pages/appearance.c:982
+#: apps/slynxsys/pages/appearance.c:995
 msgid "Gradient ↔"
 msgstr "Verlauf ↔"
 
-#: apps/slynxsys/pages/appearance.c:997
+#: apps/slynxsys/pages/appearance.c:1010
 msgid "→"
 msgstr "→"
 
-#: apps/slynxsys/pages/appearance.c:1003
+#: apps/slynxsys/pages/appearance.c:1016 apps/slynxsys/sshkeygen.c:871
 msgid "Choose…"
 msgstr "Wählen…"
 
-#: apps/slynxsys/pages/appearance.c:1005
+#: apps/slynxsys/pages/appearance.c:1020
 msgid "Picture"
 msgstr "Bild"
 
-#: apps/slynxsys/pages/appearance.c:1006
+#: apps/slynxsys/pages/appearance.c:1021
 msgid "Strength"
 msgstr "Stärke"
 
-#: apps/slynxsys/pages/appearance.c:1014 apps/slynxsys/pages/appearance.c:1126
+#: apps/slynxsys/pages/appearance.c:1029 apps/slynxsys/pages/appearance.c:1141
 msgid "Windows"
 msgstr "Fenster"
 
-#: apps/slynxsys/pages/appearance.c:1016
+#: apps/slynxsys/pages/appearance.c:1031
 msgid "None (grey)"
 msgstr "Keine (grau)"
 
-#: apps/slynxsys/pages/appearance.c:1016
+#: apps/slynxsys/pages/appearance.c:1031
 msgid "Colour 1"
 msgstr "Farbe 1"
 
-#: apps/slynxsys/pages/appearance.c:1016
+#: apps/slynxsys/pages/appearance.c:1031
 msgid "Colour 2"
 msgstr "Farbe 2"
 
-#: apps/slynxsys/pages/appearance.c:1016
+#: apps/slynxsys/pages/appearance.c:1031
 msgid "Colour 3"
 msgstr "Farbe 3"
 
-#: apps/slynxsys/pages/appearance.c:1017
+#: apps/slynxsys/pages/appearance.c:1032
 msgid "Tint"
 msgstr "Tönung"
 
-#: apps/slynxsys/pages/appearance.c:1020 apps/slynxsys/pages/terminal.c:19
+#: apps/slynxsys/pages/appearance.c:1035 apps/slynxsys/pages/terminal.c:19
 msgid "Colours"
 msgstr "Farben"
 
-#: apps/slynxsys/pages/appearance.c:1025 apps/slynxsys/pages/terminal.c:20
+#: apps/slynxsys/pages/appearance.c:1040 apps/slynxsys/pages/terminal.c:20
 msgid "Background"
 msgstr "Hintergrund"
 
-#: apps/slynxsys/pages/appearance.c:1025
+#: apps/slynxsys/pages/appearance.c:1040
 msgid "Dark background"
 msgstr "Dunkler Hintergrund"
 
-#: apps/slynxsys/pages/appearance.c:1025
+#: apps/slynxsys/pages/appearance.c:1040
 msgid "Fields, lines"
 msgstr "Felder, Linien"
 
-#: apps/slynxsys/pages/appearance.c:1025 apps/slynxsys/pages/terminal.c:21
+#: apps/slynxsys/pages/appearance.c:1040 apps/slynxsys/pages/terminal.c:21
 msgid "Text"
 msgstr "Text"
 
-#: apps/slynxsys/pages/appearance.c:1026
+#: apps/slynxsys/pages/appearance.c:1041
 msgid "Quieter text"
 msgstr "Leiserer Text"
 
-#: apps/slynxsys/pages/appearance.c:1026
+#: apps/slynxsys/pages/appearance.c:1041
 msgid "Danger"
 msgstr "Gefahr"
 
-#: apps/slynxsys/pages/appearance.c:1026
+#: apps/slynxsys/pages/appearance.c:1041
 msgid "Fine"
 msgstr "Alles gut"
 
-#: apps/slynxsys/pages/appearance.c:1043
+#: apps/slynxsys/pages/appearance.c:1058
 msgid "Corners"
 msgstr "Ecken"
 
-#: apps/slynxsys/pages/appearance.c:1043
+#: apps/slynxsys/pages/appearance.c:1058
 msgid "Borders"
 msgstr "Ränder"
 
-#: apps/slynxsys/pages/appearance.c:1043
+#: apps/slynxsys/pages/appearance.c:1058
 msgid "Padding"
 msgstr "Innenabstand"
 
-#: apps/slynxsys/pages/appearance.c:1043
+#: apps/slynxsys/pages/appearance.c:1058
 msgid "Spacing"
 msgstr "Abstand"
 
-#: apps/slynxsys/pages/appearance.c:1050 apps/slynxsys/pages/programs.c:463
+#: apps/slynxsys/pages/appearance.c:1065 apps/slynxsys/pages/programs.c:463
 msgid "px"
 msgstr "px"
 
-#: apps/slynxsys/pages/appearance.c:1056
+#: apps/slynxsys/pages/appearance.c:1071
 msgid "GTK theme"
 msgstr "GTK-Thema"
 
-#: apps/slynxsys/pages/appearance.c:1060 apps/slynxsys/pages/docs.c:838
+#: apps/slynxsys/pages/appearance.c:1075 apps/slynxsys/pages/docs.c:838
 #: apps/slynxsys/pages/pages.c:79
 msgid "Icons"
 msgstr "Symbole"
 
-#: apps/slynxsys/pages/appearance.c:1061
+#: apps/slynxsys/pages/appearance.c:1076
 msgid "Icons in title bars"
 msgstr "Symbole in Titelleisten"
 
-#: apps/slynxsys/pages/appearance.c:1063
+#: apps/slynxsys/pages/appearance.c:1078
 msgid "slynx only"
 msgstr "nur slynx"
 
-#: apps/slynxsys/pages/appearance.c:1063
+#: apps/slynxsys/pages/appearance.c:1078
 msgid "slynx with backup"
 msgstr "slynx mit Ersatz"
 
-#: apps/slynxsys/pages/appearance.c:1063
+#: apps/slynxsys/pages/appearance.c:1078
 msgid "Custom"
 msgstr "Eigene"
 
-#: apps/slynxsys/pages/appearance.c:1072
+#: apps/slynxsys/pages/appearance.c:1087
 msgid "your own: an archive's path, or drop it here"
 msgstr "deine eigenen: Pfad zu einem Archiv, oder hier ablegen"
 
-#: apps/slynxsys/pages/appearance.c:1091 apps/slynxsys/pages/screen.c:635
+#: apps/slynxsys/pages/appearance.c:1106 apps/slynxsys/pages/screen.c:635
 msgid "Normal"
 msgstr "Normal"
 
-#: apps/slynxsys/pages/appearance.c:1092
+#: apps/slynxsys/pages/appearance.c:1107
 msgid "Headings"
 msgstr "Überschriften"
 
-#: apps/slynxsys/pages/appearance.c:1093
+#: apps/slynxsys/pages/appearance.c:1108
 msgid ""
 "Small text (labels, hints) takes the normal font, a bit smaller. The "
 "terminal's font is on Desktop → Terminal."
@@ -4187,55 +4190,55 @@ msgstr ""
 "Kleiner Text (Beschriftungen, Hinweise) nimmt die normale Schrift, etwas "
 "kleiner. Die Schrift des Terminals ist unter Desktop → Terminal."
 
-#: apps/slynxsys/pages/appearance.c:1096
+#: apps/slynxsys/pages/appearance.c:1111
 msgid "How text is drawn"
 msgstr "Wie Text gezeichnet wird"
 
-#: apps/slynxsys/pages/appearance.c:1097
+#: apps/slynxsys/pages/appearance.c:1112
 msgid "Smooth edges (antialiasing)"
 msgstr "Glatte Kanten (Antialiasing)"
 
-#: apps/slynxsys/pages/appearance.c:1099 apps/slynxsys/pages/appearance.c:1102
+#: apps/slynxsys/pages/appearance.c:1114 apps/slynxsys/pages/appearance.c:1117
 msgid "None"
 msgstr "Keine"
 
-#: apps/slynxsys/pages/appearance.c:1099
+#: apps/slynxsys/pages/appearance.c:1114
 msgid "Slight"
 msgstr "Leicht"
 
-#: apps/slynxsys/pages/appearance.c:1099
+#: apps/slynxsys/pages/appearance.c:1114
 msgid "Medium"
 msgstr "Mittel"
 
-#: apps/slynxsys/pages/appearance.c:1099
+#: apps/slynxsys/pages/appearance.c:1114
 msgid "Full"
 msgstr "Voll"
 
-#: apps/slynxsys/pages/appearance.c:1100
+#: apps/slynxsys/pages/appearance.c:1115
 msgid "Hinting"
 msgstr "Hinting"
 
-#: apps/slynxsys/pages/appearance.c:1102
+#: apps/slynxsys/pages/appearance.c:1117
 msgid "RGB"
 msgstr "RGB"
 
-#: apps/slynxsys/pages/appearance.c:1102
+#: apps/slynxsys/pages/appearance.c:1117
 msgid "BGR"
 msgstr "BGR"
 
-#: apps/slynxsys/pages/appearance.c:1102
+#: apps/slynxsys/pages/appearance.c:1117
 msgid "Vertical RGB"
 msgstr "RGB senkrecht"
 
-#: apps/slynxsys/pages/appearance.c:1102
+#: apps/slynxsys/pages/appearance.c:1117
 msgid "Vertical BGR"
 msgstr "BGR senkrecht"
 
-#: apps/slynxsys/pages/appearance.c:1103
+#: apps/slynxsys/pages/appearance.c:1118
 msgid "Subpixel order"
 msgstr "Subpixel-Reihenfolge"
 
-#: apps/slynxsys/pages/appearance.c:1104
+#: apps/slynxsys/pages/appearance.c:1119
 msgid ""
 "pt sizes grow with the scale; px sizes stay exact, so bitmap fonts like "
 "Terminus stay crisp. Subpixel order: None draws grey edges, the others "
@@ -4249,39 +4252,39 @@ msgstr ""
 "Bildschirms. Jedes Programm folgt (beim Start; GTK-Programme sofort): slynx "
 "gibt es über fontconfig, Xft und die Einstellungen von GTK und Qt weiter."
 
-#: apps/slynxsys/pages/appearance.c:1117
+#: apps/slynxsys/pages/appearance.c:1132
 msgid "Touch screen"
 msgstr "Touchscreen"
 
-#: apps/slynxsys/pages/appearance.c:1118
+#: apps/slynxsys/pages/appearance.c:1133
 msgid "Touch mode: bigger rows and buttons, for fingers"
 msgstr "Touch-Modus: größere Zeilen und Knöpfe, für Finger"
 
-#: apps/slynxsys/pages/appearance.c:1119
+#: apps/slynxsys/pages/appearance.c:1134
 msgid "Long-press"
 msgstr "Langes Drücken"
 
-#: apps/slynxsys/pages/appearance.c:1119
+#: apps/slynxsys/pages/appearance.c:1134
 msgid "ms"
 msgstr "ms"
 
-#: apps/slynxsys/pages/appearance.c:1122
+#: apps/slynxsys/pages/appearance.c:1137
 msgid "Bottom right"
 msgstr "Unten rechts"
 
-#: apps/slynxsys/pages/appearance.c:1122
+#: apps/slynxsys/pages/appearance.c:1137
 msgid "Bottom left"
 msgstr "Unten links"
 
-#: apps/slynxsys/pages/appearance.c:1123
+#: apps/slynxsys/pages/appearance.c:1138
 msgid "Handle"
 msgstr "Griff"
 
-#: apps/slynxsys/pages/appearance.c:1125
+#: apps/slynxsys/pages/appearance.c:1140
 msgid "Two-finger tap: a middle-click (open in a new window …)"
 msgstr "Tippen mit zwei Fingern: ein Mittelklick (in neuem Fenster öffnen …)"
 
-#: apps/slynxsys/pages/appearance.c:1127
+#: apps/slynxsys/pages/appearance.c:1142
 msgid ""
 "Snap: a window let go at the left or right edge takes that half, at the top "
 "all"
@@ -4289,11 +4292,11 @@ msgstr ""
 "Einrasten: Ein Fenster, am linken oder rechten Rand losgelassen, nimmt diese "
 "Hälfte, oben alles"
 
-#: apps/slynxsys/pages/appearance.c:1129
+#: apps/slynxsys/pages/appearance.c:1144
 msgid "Also with the mouse. Off unless you switch it on."
 msgstr "Auch mit der Maus. Aus, bis du es einschaltest."
 
-#: apps/slynxsys/pages/appearance.c:1130
+#: apps/slynxsys/pages/appearance.c:1145
 msgid ""
 "A finger always works in slynx: a tap is a click, a swipe scrolls (and "
 "glides on), holding a finger still gives what a right-click gives, its menu, "
@@ -4312,11 +4315,11 @@ msgstr ""
 "über jedem Fenster: Tippen öffnet slynxcontrol (was die Super-Taste öffnet), "
 "Halten slynxbar."
 
-#: apps/slynxsys/pages/appearance.c:1162
+#: apps/slynxsys/pages/appearance.c:1177
 msgid "slynx speaks"
 msgstr "slynx spricht"
 
-#: apps/slynxsys/pages/appearance.c:1164
+#: apps/slynxsys/pages/appearance.c:1179
 msgid ""
 "Every slynx program, from when it starts next; the programs you start from "
 "slynx follow it too. Where a text has no translation yet, it stays in "
@@ -4328,7 +4331,7 @@ msgstr ""
 "bleibt er Englisch. Die lustigen (Pirate, Wizard, Wienerisch, LOLCAT, USS "
 "Enterprise) sind da, wenn slynx mit -Dfun_languages=true gebaut wurde."
 
-#: apps/slynxsys/pages/appearance.c:1181 lib/w_preview.c:102
+#: apps/slynxsys/pages/appearance.c:1196 lib/w_preview.c:102
 #: lib/w_preview.c:115
 msgid "Appearance"
 msgstr "Aussehen"
@@ -4363,9 +4366,9 @@ msgid "Find… (a name, a program)"
 msgstr "Suchen … (ein Name, ein Programm)"
 
 #: apps/slynxsys/pages/autostart.c:258 apps/slynxsys/pages/input.c:299
-#: apps/slynxsys/pages/ssh.c:317 apps/slynxsys/pages/ssh.c:334
-#: apps/slynxsys/pages/ssh.c:842 apps/slynxsys/pages/ssh.c:881
-#: apps/slynxsys/pages/ssh.c:916
+#: apps/slynxsys/pages/ssh.c:356 apps/slynxsys/pages/ssh.c:373
+#: apps/slynxsys/pages/ssh.c:881 apps/slynxsys/pages/ssh.c:1081
+#: apps/slynxsys/pages/ssh.c:1116
 msgid "Remove"
 msgstr "Entfernen"
 
@@ -4591,11 +4594,11 @@ msgstr "Tasten"
 msgid "Blocked"
 msgstr "Gesperrt"
 
-#: apps/slynxsys/pages/firewall.c:25 apps/slynxsys/pages/ssh.c:369
+#: apps/slynxsys/pages/firewall.c:25 apps/slynxsys/pages/ssh.c:408
 msgid "Your network"
 msgstr "Dein Netz"
 
-#: apps/slynxsys/pages/firewall.c:25 apps/slynxsys/pages/ssh.c:369
+#: apps/slynxsys/pages/firewall.c:25 apps/slynxsys/pages/ssh.c:408
 msgid "Everyone"
 msgstr "Alle"
 
@@ -4635,14 +4638,14 @@ msgid "Write it as tcp 8080 or udp 5000."
 msgstr "Schreib es als tcp 8080 oder udp 5000."
 
 #: apps/slynxsys/pages/firewall.c:229 apps/slynxsys/pages/services.c:103
-#: apps/slynxsys/pages/ssh.c:521 apps/slynxsys/pages/ssh.c:702
-#: apps/slynxsys/pages/ssh.c:761 apps/slynxsys/pages/ssh.c:927
+#: apps/slynxsys/pages/ssh.c:560 apps/slynxsys/pages/ssh.c:741
+#: apps/slynxsys/pages/ssh.c:800 apps/slynxsys/pages/ssh.c:1127
 #: apps/slynxsys/pages/web.c:356 apps/slynxsys/pages/wireguard.c:134
 msgid "Done"
 msgstr "Erledigt"
 
 #: apps/slynxsys/pages/firewall.c:229 apps/slynxsys/pages/services.c:103
-#: apps/slynxsys/pages/ssh.c:521 apps/slynxsys/pages/web.c:356
+#: apps/slynxsys/pages/ssh.c:560 apps/slynxsys/pages/web.c:356
 #: apps/slynxsys/pages/wireguard.c:134
 msgid "Not done"
 msgstr "Nicht erledigt"
@@ -4653,11 +4656,11 @@ msgstr "Nicht erledigt"
 msgid "Done."
 msgstr "Erledigt."
 
-#: apps/slynxsys/pages/firewall.c:256 apps/slynxsys/pages/ssh.c:533
+#: apps/slynxsys/pages/firewall.c:256 apps/slynxsys/pages/ssh.c:572
 msgid "Still busy with the last one."
 msgstr "Noch mit dem letzten beschäftigt."
 
-#: apps/slynxsys/pages/firewall.c:270 apps/slynxsys/pages/ssh.c:557
+#: apps/slynxsys/pages/firewall.c:270 apps/slynxsys/pages/ssh.c:596
 msgid "Applying … (the administrator's password may be asked)"
 msgstr "Übernehme … (vielleicht wird nach dem Administratorpasswort gefragt)"
 
@@ -5003,7 +5006,7 @@ msgid "This one has no user name."
 msgstr "Dieser Eintrag hat keinen Benutzernamen."
 
 #: apps/slynxsys/pages/keyring.c:201 apps/slynxsys/pages/keyring.c:340
-#: apps/slynxsys/pages/remote.c:326
+#: apps/slynxsys/pages/remote.c:390 apps/slynxsys/sshkeygen.c:922
 msgid "User"
 msgstr "Benutzer"
 
@@ -5767,8 +5770,8 @@ msgstr "Abgeschossen"
 msgid "Asked to end"
 msgstr "Zum Beenden aufgefordert"
 
-#: apps/slynxsys/pages/monitor.c:335 apps/slynxsys/pages/ssh.c:585
-#: apps/slynxsys/pages/ssh.c:828 apps/traffic/main.c:374
+#: apps/slynxsys/pages/monitor.c:335 apps/slynxsys/pages/ssh.c:624
+#: apps/slynxsys/pages/ssh.c:867 apps/traffic/main.c:374
 msgid "Asking for the administrator's password …"
 msgstr "Frage nach dem Administratorpasswort …"
 
@@ -5979,7 +5982,7 @@ msgstr "Darf %s sich verbinden?"
 msgid "Type %s on %s, then Enter there."
 msgstr "Tippe %s auf %s, dann dort Enter."
 
-#: apps/slynxsys/pages/network.c:322
+#: apps/slynxsys/pages/network.c:322 apps/slynxsys/sshkeygen.c:925
 msgid "PIN"
 msgstr "PIN"
 
@@ -5987,7 +5990,7 @@ msgstr "PIN"
 msgid "the number"
 msgstr "die Zahl"
 
-#: apps/slynxsys/pages/network.c:328 apps/slynxsys/pages/ssh.c:373
+#: apps/slynxsys/pages/network.c:328 apps/slynxsys/pages/ssh.c:412
 msgid "No"
 msgstr "Nein"
 
@@ -6184,7 +6187,7 @@ msgstr "Was hier kommen wird"
 msgid "Open ports"
 msgstr "Offene Ports"
 
-#: apps/slynxsys/pages/pages.c:72 apps/slynxsys/pages/ssh.c:936
+#: apps/slynxsys/pages/pages.c:72 apps/slynxsys/pages/ssh.c:1136
 msgid "SSH"
 msgstr "SSH"
 
@@ -6196,11 +6199,11 @@ msgstr "Updates"
 msgid "Web"
 msgstr "Web"
 
-#: apps/slynxsys/pages/pages.c:75 apps/slynxsys/pages/wireguard.c:426
+#: apps/slynxsys/pages/pages.c:75 apps/slynxsys/pages/wireguard.c:428
 msgid "WireGuard"
 msgstr "WireGuard"
 
-#: apps/slynxsys/pages/pages.c:76 apps/slynxsys/pages/remote.c:418
+#: apps/slynxsys/pages/pages.c:76 apps/slynxsys/pages/remote.c:484
 msgid "Remote machines"
 msgstr "Entfernte Rechner"
 
@@ -7069,32 +7072,32 @@ msgstr "Standards"
 msgid "Services at boot"
 msgstr "Dienste beim Booten"
 
-#: apps/slynxsys/pages/remote.c:92
+#: apps/slynxsys/pages/remote.c:94
 msgid "checking …"
 msgstr "prüfe …"
 
-#: apps/slynxsys/pages/remote.c:95
+#: apps/slynxsys/pages/remote.c:97
 msgid "answers (under 1 ms)"
 msgstr "antwortet (unter 1 ms)"
 
-#: apps/slynxsys/pages/remote.c:97
+#: apps/slynxsys/pages/remote.c:99
 #, c-format
 msgid "answers (%d ms)"
 msgstr "antwortet (%d ms)"
 
-#: apps/slynxsys/pages/remote.c:100
+#: apps/slynxsys/pages/remote.c:102
 msgid "doesn't answer pings"
 msgstr "antwortet nicht auf Pings"
 
-#: apps/slynxsys/pages/remote.c:114
+#: apps/slynxsys/pages/remote.c:116
 msgid "ssh's default key"
 msgstr "Standardschlüssel von ssh"
 
-#: apps/slynxsys/pages/remote.c:118
+#: apps/slynxsys/pages/remote.c:120
 msgid "Terminal (ssh)"
 msgstr "Terminal (ssh)"
 
-#: apps/slynxsys/pages/remote.c:124
+#: apps/slynxsys/pages/remote.c:126
 #, c-format
 msgid "%d machine"
 msgid_plural "%d machines"
@@ -7102,76 +7105,77 @@ msgstr[0] "%d Rechner"
 msgstr[1] "%d Rechner"
 
 #. TRANSLATORS: %s is "3 machines"; then how many answer pings and how many don't
-#: apps/slynxsys/pages/remote.c:126
+#: apps/slynxsys/pages/remote.c:128
 #, c-format
 msgid "%s   ·   %d answers pings, %d don't"
 msgid_plural "%s   ·   %d answer pings, %d don't"
 msgstr[0] "%s   ·   %d antwortet auf Pings, %d nicht"
 msgstr[1] "%s   ·   %d antworten auf Pings, %d nicht"
 
-#: apps/slynxsys/pages/remote.c:237
+#: apps/slynxsys/pages/remote.c:239
 msgid "A name: letters, digits, . _ - (like vps or homeserver)."
 msgstr "Ein Name: Buchstaben, Ziffern, . _ - (etwa vps oder homeserver)."
 
-#: apps/slynxsys/pages/remote.c:241
+#: apps/slynxsys/pages/remote.c:243
 msgid "The address: a host name or an IP address."
 msgstr "Die Adresse: ein Hostname oder eine IP-Adresse."
 
-#: apps/slynxsys/pages/remote.c:245
+#: apps/slynxsys/pages/remote.c:247
 msgid "The user: letters, digits, . _ -"
 msgstr "Der Benutzer: Buchstaben, Ziffern, . _ -"
 
-#: apps/slynxsys/pages/remote.c:250
+#: apps/slynxsys/pages/remote.c:252
 msgid "The port: a number (22 if you leave it empty)."
 msgstr "Der Port: eine Zahl (22, wenn du ihn leer lässt)."
 
-#: apps/slynxsys/pages/remote.c:255
+#: apps/slynxsys/pages/remote.c:257
 msgid "There's a machine with that name already."
 msgstr "Es gibt schon einen Rechner mit diesem Namen."
 
-#: apps/slynxsys/pages/remote.c:265
+#: apps/slynxsys/pages/remote.c:318 apps/slynxsys/pages/remote.c:338
+#: apps/slynxsys/pages/ssh.c:1018
 msgid "Couldn't write ~/.ssh/config."
 msgstr "~/.ssh/config konnte nicht geschrieben werden."
 
-#: apps/slynxsys/pages/remote.c:283
+#: apps/slynxsys/pages/remote.c:347
 msgid "Added to ~/.ssh/config."
 msgstr "Zu ~/.ssh/config hinzugefügt."
 
-#: apps/slynxsys/pages/remote.c:289
+#: apps/slynxsys/pages/remote.c:353
 msgid "New machine"
 msgstr "Neuer Rechner"
 
-#: apps/slynxsys/pages/remote.c:296
+#: apps/slynxsys/pages/remote.c:360
 msgid "a short name, used as: ssh <name>"
 msgstr "ein kurzer Name, benutzt als: ssh <name>"
 
-#: apps/slynxsys/pages/remote.c:297
+#: apps/slynxsys/pages/remote.c:361
 msgid "its host name or IP address"
 msgstr "sein Hostname oder seine IP-Adresse"
 
-#: apps/slynxsys/pages/remote.c:298
+#: apps/slynxsys/pages/remote.c:362
 msgid "your user there (empty: the same as here)"
 msgstr "dein Benutzer dort (leer: derselbe wie hier)"
 
-#: apps/slynxsys/pages/remote.c:299
+#: apps/slynxsys/pages/remote.c:363
 msgid "22"
 msgstr "22"
 
-#: apps/slynxsys/pages/remote.c:304 apps/slynxsys/pages/remote.c:358
+#: apps/slynxsys/pages/remote.c:368 apps/slynxsys/pages/remote.c:422
 msgid "ssh's default"
 msgstr "Standard von ssh"
 
-#: apps/slynxsys/pages/remote.c:328
+#: apps/slynxsys/pages/remote.c:392
 msgid "Key"
 msgstr "Schlüssel"
 
 #. TRANSLATORS: the first line in the terminal: "ssh vps → user@example.org:22 · key ~/.ssh/id_ed25519"
-#: apps/slynxsys/pages/remote.c:357
+#: apps/slynxsys/pages/remote.c:421
 #, c-format
 msgid "ssh %s → %s%s%s:%d · key %s"
 msgstr "ssh %s → %s%s%s:%d · Schlüssel %s"
 
-#: apps/slynxsys/pages/remote.c:399
+#: apps/slynxsys/pages/remote.c:463
 msgid ""
 "The other machines you work with: the hosts in ~/.ssh/config. Each one is "
 "pinged to see whether it answers, and its terminal icon opens ssh to it. "
@@ -7181,12 +7185,13 @@ msgstr ""
 "Jeder wird angepingt, um zu sehen, ob er antwortet, und sein Terminalsymbol "
 "öffnet ssh zu ihm. Neu anlegen fügt einen hinzu."
 
-#: apps/slynxsys/pages/remote.c:401 apps/slynxsys/pages/web.c:611
-#: apps/slynxsys/pages/wireguard.c:407
+#: apps/slynxsys/pages/remote.c:465 apps/slynxsys/pages/remote.c:472
+#: apps/slynxsys/pages/web.c:611 apps/slynxsys/pages/wireguard.c:407
+#: apps/slynxsys/pages/wireguard.c:416
 msgid "Create new"
 msgstr "Neu anlegen"
 
-#: apps/slynxsys/pages/remote.c:406
+#: apps/slynxsys/pages/remote.c:470
 msgid "Check again"
 msgstr "Erneut prüfen"
 
@@ -7417,7 +7422,7 @@ msgstr "Lautstärke"
 msgid "Balance"
 msgstr "Balance"
 
-#: apps/slynxsys/pages/sound.c:207 apps/slynxsys/pages/ssh.c:224
+#: apps/slynxsys/pages/sound.c:207 apps/slynxsys/pages/ssh.c:229
 msgid "Listens on"
 msgstr "Hört auf"
 
@@ -7463,55 +7468,55 @@ msgstr ""
 "Über 100 % ist lauter, als das Gerät selbst kann, und kann knistern. "
 "Änderungen wirken sofort; der Soundserver behält sie."
 
-#: apps/slynxsys/pages/ssh.c:86
+#: apps/slynxsys/pages/ssh.c:91
 #, c-format
 msgid "%s  (%s bits)"
 msgstr "%s  (%s Bit)"
 
-#: apps/slynxsys/pages/ssh.c:154
+#: apps/slynxsys/pages/ssh.c:159
 msgid "(no name)"
 msgstr "(kein Name)"
 
-#: apps/slynxsys/pages/ssh.c:155
+#: apps/slynxsys/pages/ssh.c:160
 msgid "with options"
 msgstr "mit Optionen"
 
-#: apps/slynxsys/pages/ssh.c:224
+#: apps/slynxsys/pages/ssh.c:229
 msgid "every address"
 msgstr "jede Adresse"
 
-#: apps/slynxsys/pages/ssh.c:225 apps/slynxsys/pages/ssh.c:911
+#: apps/slynxsys/pages/ssh.c:230 apps/slynxsys/pages/ssh.c:1111
 msgid "Root may log in"
 msgstr "root darf sich anmelden"
 
-#: apps/slynxsys/pages/ssh.c:226
+#: apps/slynxsys/pages/ssh.c:231
 msgid "Passwords allowed"
 msgstr "Passwörter erlaubt"
 
-#: apps/slynxsys/pages/ssh.c:227
+#: apps/slynxsys/pages/ssh.c:232
 msgid "Keyboard-interactive"
 msgstr "Keyboard-interactive"
 
-#: apps/slynxsys/pages/ssh.c:228
+#: apps/slynxsys/pages/ssh.c:233
 msgid "Keys allowed"
 msgstr "Schlüssel erlaubt"
 
-#: apps/slynxsys/pages/ssh.c:288
+#: apps/slynxsys/pages/ssh.c:293
 msgid "   (the default)"
 msgstr "   (Standard)"
 
-#: apps/slynxsys/pages/ssh.c:309
+#: apps/slynxsys/pages/ssh.c:315 apps/slynxsys/sshkeygen.c:431
 msgid ""
 "The public key is on the clipboard: paste it where it should let you in."
 msgstr ""
 "Der öffentliche Schlüssel ist in der Zwischenablage: Füg ihn dort ein, wo er "
 "dich hineinlassen soll."
 
-#: apps/slynxsys/pages/ssh.c:329 apps/slynxsys/pages/ssh.c:836
+#: apps/slynxsys/pages/ssh.c:368 apps/slynxsys/pages/ssh.c:875
 msgid "Remove it?"
 msgstr "Entfernen?"
 
-#: apps/slynxsys/pages/ssh.c:330
+#: apps/slynxsys/pages/ssh.c:369
 msgid ""
 "That key can't log in here any more once it's removed. Click again to remove "
 "it."
@@ -7519,7 +7524,7 @@ msgstr ""
 "Ist dieser Schlüssel entfernt, kann er sich hier nicht mehr anmelden. Klick "
 "noch einmal, um ihn zu entfernen."
 
-#: apps/slynxsys/pages/ssh.c:336
+#: apps/slynxsys/pages/ssh.c:375
 msgid ""
 "That line is too long to remove here: open ~/.ssh/authorized_keys in an "
 "editor."
@@ -7527,15 +7532,15 @@ msgstr ""
 "Diese Zeile ist zu lang, um sie hier zu entfernen: Öffne ~/.ssh/"
 "authorized_keys in einem Editor."
 
-#: apps/slynxsys/pages/ssh.c:339
+#: apps/slynxsys/pages/ssh.c:378
 msgid "Removed."
 msgstr "Entfernt."
 
-#: apps/slynxsys/pages/ssh.c:339 apps/slynxsys/pages/ssh.c:363
+#: apps/slynxsys/pages/ssh.c:378 apps/slynxsys/pages/ssh.c:402
 msgid "Couldn't write ~/.ssh/authorized_keys."
 msgstr "~/.ssh/authorized_keys konnte nicht geschrieben werden."
 
-#: apps/slynxsys/pages/ssh.c:353
+#: apps/slynxsys/pages/ssh.c:392
 msgid ""
 "That isn't a public key: it starts with ssh-ed25519 (or ssh-rsa, ecdsa-…) "
 "and a long code."
@@ -7543,47 +7548,47 @@ msgstr ""
 "Das ist kein öffentlicher Schlüssel: Der beginnt mit ssh-ed25519 (oder ssh-"
 "rsa, ecdsa-…) und einem langen Code."
 
-#: apps/slynxsys/pages/ssh.c:360
+#: apps/slynxsys/pages/ssh.c:399
 msgid "That key may log in here already."
 msgstr "Dieser Schlüssel darf sich hier schon anmelden."
 
-#: apps/slynxsys/pages/ssh.c:363
+#: apps/slynxsys/pages/ssh.c:402
 msgid "Added: that key may log in here now."
 msgstr "Hinzugefügt: Dieser Schlüssel darf sich jetzt hier anmelden."
 
-#: apps/slynxsys/pages/ssh.c:369
+#: apps/slynxsys/pages/ssh.c:408
 msgid "Nobody"
 msgstr "Niemand"
 
-#: apps/slynxsys/pages/ssh.c:371
+#: apps/slynxsys/pages/ssh.c:410
 msgid "Keys only"
 msgstr "Nur Schlüssel"
 
-#: apps/slynxsys/pages/ssh.c:371
+#: apps/slynxsys/pages/ssh.c:410
 msgid "Keys or password"
 msgstr "Schlüssel oder Passwort"
 
-#: apps/slynxsys/pages/ssh.c:371
+#: apps/slynxsys/pages/ssh.c:410
 msgid "Keys, or password + phone code"
 msgstr "Schlüssel, oder Passwort + Handy-Code"
 
-#: apps/slynxsys/pages/ssh.c:373
+#: apps/slynxsys/pages/ssh.c:412
 msgid "With a key only"
 msgstr "Nur mit Schlüssel"
 
-#: apps/slynxsys/pages/ssh.c:438
+#: apps/slynxsys/pages/ssh.c:477
 msgid "Your network: "
 msgstr "Dein Netz: "
 
-#: apps/slynxsys/pages/ssh.c:443
+#: apps/slynxsys/pages/ssh.c:482
 msgid "none yet"
 msgstr "noch keins"
 
-#: apps/slynxsys/pages/ssh.c:445
+#: apps/slynxsys/pages/ssh.c:484
 msgid "   (taken anew when you Apply)"
 msgstr "   (wird beim Übernehmen neu ermittelt)"
 
-#: apps/slynxsys/pages/ssh.c:450
+#: apps/slynxsys/pages/ssh.c:489
 msgid ""
 "The firewall isn't set up: everyone on the network can reach SSH (Security → "
 "Firewall)."
@@ -7591,30 +7596,30 @@ msgstr ""
 "Die Firewall ist nicht eingerichtet: Jeder im Netz kann SSH erreichen "
 "(Sicherheit → Firewall)."
 
-#: apps/slynxsys/pages/ssh.c:452
+#: apps/slynxsys/pages/ssh.c:491
 msgid "The firewall is off: everyone on the network can reach SSH."
 msgstr "Die Firewall ist aus: Jeder im Netz kann SSH erreichen."
 
-#: apps/slynxsys/pages/ssh.c:456
+#: apps/slynxsys/pages/ssh.c:495
 msgid "Only devices whose key is under “May log in here”."
 msgstr "Nur Geräte, deren Schlüssel unter „Dürfen sich hier anmelden“ steht."
 
-#: apps/slynxsys/pages/ssh.c:457
+#: apps/slynxsys/pages/ssh.c:496
 msgid "A key, or your password: anyone who can reach SSH may try passwords."
 msgstr ""
 "Ein Schlüssel oder dein Passwort: Jeder, der SSH erreicht, kann Passwörter "
 "ausprobieren."
 
-#: apps/slynxsys/pages/ssh.c:458
+#: apps/slynxsys/pages/ssh.c:497
 msgid "A key, or your password together with the code from your phone."
 msgstr ""
 "Ein Schlüssel, oder dein Passwort zusammen mit dem Code von deinem Handy."
 
-#: apps/slynxsys/pages/ssh.c:462
+#: apps/slynxsys/pages/ssh.c:501
 msgid "  Root may log in with a password now: choose and Apply."
 msgstr "  root darf sich jetzt mit Passwort anmelden: Wähle und übernimm."
 
-#: apps/slynxsys/pages/ssh.c:465
+#: apps/slynxsys/pages/ssh.c:504
 msgid ""
 "This computer's clock isn't kept right (no NTP): phone codes need the right "
 "time."
@@ -7622,42 +7627,42 @@ msgstr ""
 "Die Uhr dieses Computers wird nicht gestellt (kein NTP): Handy-Codes "
 "brauchen die richtige Zeit."
 
-#: apps/slynxsys/pages/ssh.c:467
+#: apps/slynxsys/pages/ssh.c:506
 msgid "Set up for you."
 msgstr "Für dich eingerichtet."
 
-#: apps/slynxsys/pages/ssh.c:467
+#: apps/slynxsys/pages/ssh.c:506
 msgid "Not set up."
 msgstr "Nicht eingerichtet."
 
-#: apps/slynxsys/pages/ssh.c:468
+#: apps/slynxsys/pages/ssh.c:507
 msgid "Set up again…"
 msgstr "Neu einrichten…"
 
-#: apps/slynxsys/pages/ssh.c:468 apps/slynxsys/pages/ssh.c:915
+#: apps/slynxsys/pages/ssh.c:507 apps/slynxsys/pages/ssh.c:1115
 msgid "Set up…"
 msgstr "Einrichten…"
 
-#: apps/slynxsys/pages/ssh.c:476
+#: apps/slynxsys/pages/ssh.c:515
 #, c-format
 msgid "Open: passwords work for %lld:%02lld more."
 msgstr "Offen: Passwörter gehen noch %lld:%02lld."
 
-#: apps/slynxsys/pages/ssh.c:479
+#: apps/slynxsys/pages/ssh.c:518
 msgid "A new computer can copy its key here (ssh-copy-id) with your password."
 msgstr ""
 "Ein neuer Computer kann seinen Schlüssel hierher kopieren (ssh-copy-id), mit "
 "deinem Passwort."
 
-#: apps/slynxsys/pages/ssh.c:480
+#: apps/slynxsys/pages/ssh.c:519
 msgid "Apply “Keys only” first."
 msgstr "Übernimm zuerst „Nur Schlüssel“."
 
-#: apps/slynxsys/pages/ssh.c:481
+#: apps/slynxsys/pages/ssh.c:520
 msgid "Only needed with “Keys only”."
 msgstr "Nur nötig bei „Nur Schlüssel“."
 
-#: apps/slynxsys/pages/ssh.c:538
+#: apps/slynxsys/pages/ssh.c:577
 msgid ""
 "“Keys only” needs a key under “May log in here” first: otherwise nobody "
 "could log in."
@@ -7665,15 +7670,15 @@ msgstr ""
 "„Nur Schlüssel“ braucht zuerst einen Schlüssel unter „Dürfen sich hier "
 "anmelden“: Sonst könnte sich niemand mehr anmelden."
 
-#: apps/slynxsys/pages/ssh.c:542
+#: apps/slynxsys/pages/ssh.c:581
 msgid "Set up your phone code first (below)."
 msgstr "Richte zuerst deinen Handy-Code ein (unten)."
 
-#: apps/slynxsys/pages/ssh.c:554
+#: apps/slynxsys/pages/ssh.c:593
 msgid "slynx-roothelper couldn't be started."
 msgstr "slynx-roothelper konnte nicht gestartet werden."
 
-#: apps/slynxsys/pages/ssh.c:694
+#: apps/slynxsys/pages/ssh.c:733
 msgid ""
 "Your phone code is set up. Choose “Keys, or password + phone code” and Apply "
 "to use it."
@@ -7681,33 +7686,33 @@ msgstr ""
 "Dein Handy-Code ist eingerichtet. Wähle „Schlüssel, oder Passwort + Handy-"
 "Code“ und übernimm, um ihn zu nutzen."
 
-#: apps/slynxsys/pages/ssh.c:700
+#: apps/slynxsys/pages/ssh.c:739
 msgid "That code isn't right: wait for the next one."
 msgstr "Dieser Code stimmt nicht: Warte auf den nächsten."
 
-#: apps/slynxsys/pages/ssh.c:702
+#: apps/slynxsys/pages/ssh.c:741
 msgid "Not set up"
 msgstr "Nicht eingerichtet"
 
-#: apps/slynxsys/pages/ssh.c:720
+#: apps/slynxsys/pages/ssh.c:759
 msgid "The code is the 6 digits the app shows now."
 msgstr "Der Code sind die 6 Ziffern, die die App gerade zeigt."
 
-#: apps/slynxsys/pages/ssh.c:761
+#: apps/slynxsys/pages/ssh.c:800
 msgid "No phone code made"
 msgstr "Kein Handy-Code erstellt"
 
-#: apps/slynxsys/pages/ssh.c:785 apps/slynxsys/pages/ssh.c:913
+#: apps/slynxsys/pages/ssh.c:824 apps/slynxsys/pages/ssh.c:1113
 msgid "Phone code"
 msgstr "Handy-Code"
 
-#: apps/slynxsys/pages/ssh.c:785
+#: apps/slynxsys/pages/ssh.c:824
 msgid ""
 "For SSH logins with a password: the password and the code from your phone."
 msgstr ""
 "Für SSH-Anmeldungen mit Passwort: das Passwort und der Code von deinem Handy."
 
-#: apps/slynxsys/pages/ssh.c:789
+#: apps/slynxsys/pages/ssh.c:828
 msgid ""
 "1. In your authenticator app (Google Authenticator, Aegis, FreeOTP, 2FAS …) "
 "add an account and scan this:"
@@ -7715,14 +7720,14 @@ msgstr ""
 "1. Füge in deiner Authenticator-App (Google Authenticator, Aegis, FreeOTP, "
 "2FAS …) ein Konto hinzu und scanne das hier:"
 
-#: apps/slynxsys/pages/ssh.c:794
+#: apps/slynxsys/pages/ssh.c:833
 #, c-format
 msgid "Can't scan it? Type this key into the app instead (time-based): %s"
 msgstr ""
 "Kannst du es nicht scannen? Tippe stattdessen diesen Schlüssel in die App "
 "(zeitbasiert): %s"
 
-#: apps/slynxsys/pages/ssh.c:796
+#: apps/slynxsys/pages/ssh.c:835
 msgid ""
 "2. Write these rescue codes down and keep them away from the phone. Each "
 "works once, in place of a phone code (a lost phone, a flat battery):"
@@ -7731,19 +7736,19 @@ msgstr ""
 "auf. Jeder funktioniert einmal, anstelle eines Handy-Codes (Handy verloren, "
 "Akku leer):"
 
-#: apps/slynxsys/pages/ssh.c:800
+#: apps/slynxsys/pages/ssh.c:839
 msgid "3. Type the code the app shows now:"
 msgstr "3. Tippe den Code ein, den die App gerade zeigt:"
 
-#: apps/slynxsys/pages/ssh.c:801
+#: apps/slynxsys/pages/ssh.c:840
 msgid "6 digits"
 msgstr "6 Ziffern"
 
-#: apps/slynxsys/pages/ssh.c:804
+#: apps/slynxsys/pages/ssh.c:843
 msgid "Confirm"
 msgstr "Bestätigen"
 
-#: apps/slynxsys/pages/ssh.c:837
+#: apps/slynxsys/pages/ssh.c:876
 msgid ""
 "Without it, your password logins over SSH stop working (keys still do). "
 "Click again to remove it."
@@ -7751,47 +7756,125 @@ msgstr ""
 "Ohne ihn gehen deine Passwort-Anmeldungen über SSH nicht mehr (Schlüssel "
 "schon). Klick noch einmal, um ihn zu entfernen."
 
-#: apps/slynxsys/pages/ssh.c:838
+#: apps/slynxsys/pages/ssh.c:877
 msgid "Click again to remove your phone code."
 msgstr "Klick noch einmal, um deinen Handy-Code zu entfernen."
 
-#: apps/slynxsys/pages/ssh.c:863
+#: apps/slynxsys/pages/ssh.c:983
+#, c-format
+msgid "An agent runs now, with 1 key in it."
+msgstr "Ein Agent läuft jetzt, mit 1 Schlüssel."
+
+#: apps/slynxsys/pages/ssh.c:983
+#, c-format
+msgid "An agent runs now, with %d keys in it."
+msgstr "Ein Agent läuft jetzt, mit %d Schlüsseln."
+
+#: apps/slynxsys/pages/ssh.c:985
+msgid "An agent is set for this session, but it doesn't answer."
+msgstr "Für diese Sitzung ist ein Agent eingetragen, aber er antwortet nicht."
+
+#: apps/slynxsys/pages/ssh.c:987
+msgid "No agent runs in this session now."
+msgstr "In dieser Sitzung läuft gerade kein Agent."
+
+#: apps/slynxsys/pages/ssh.c:995
+msgid "Add keys to it on first use (set by you in ~/.ssh/config)"
+msgstr ""
+"Schlüssel beim ersten Gebrauch aufnehmen (von dir in ~/.ssh/config gesetzt)"
+
+#: apps/slynxsys/pages/ssh.c:1004
+msgid "Couldn't save it."
+msgstr "Konnte nicht gespeichert werden."
+
+#: apps/slynxsys/pages/ssh.c:1007
+msgid "From your next login on, an ssh-agent starts with the session."
+msgstr "Ab deiner nächsten Anmeldung startet ein ssh-agent mit der Sitzung."
+
+#: apps/slynxsys/pages/ssh.c:1008
+msgid "From your next login on, no ssh-agent starts with the session."
+msgstr "Ab deiner nächsten Anmeldung startet kein ssh-agent mit der Sitzung."
+
+#: apps/slynxsys/pages/ssh.c:1022
+msgid ""
+"A key goes into the agent the first time ssh uses it: one passphrase per "
+"login."
+msgstr ""
+"Ein Schlüssel kommt in den Agent, sobald ssh ihn zum ersten Mal nutzt: eine "
+"Passphrase pro Anmeldung."
+
+#: apps/slynxsys/pages/ssh.c:1023
+msgid "Keys go into the agent only when you add them."
+msgstr "Schlüssel kommen nur in den Agent, wenn du sie hinzufügst."
+
+#: apps/slynxsys/pages/ssh.c:1044
 msgid "Your keys"
 msgstr "Deine Schlüssel"
 
-#: apps/slynxsys/pages/ssh.c:868 apps/slynxsys/pages/wireguard.c:345
+#: apps/slynxsys/pages/ssh.c:1049 apps/slynxsys/pages/wireguard.c:345
+#: apps/slynxsys/sshkeygen.c:465
 msgid "Copy public key"
 msgstr "Öffentlichen Schlüssel kopieren"
 
-#: apps/slynxsys/pages/ssh.c:875
+#: apps/slynxsys/pages/ssh.c:1054
+msgid "Create new…"
+msgstr "Neu anlegen…"
+
+#: apps/slynxsys/pages/ssh.c:1056
+msgid "Change passphrase…"
+msgstr "Passphrase ändern…"
+
+#: apps/slynxsys/pages/ssh.c:1062
+msgid "The agent"
+msgstr "Der Agent"
+
+#: apps/slynxsys/pages/ssh.c:1063
+msgid ""
+"ssh-agent keeps your unlocked keys while you're logged in: you type a key's "
+"passphrase once, not at every connection. Only worth it for keys with a "
+"passphrase."
+msgstr ""
+"ssh-agent hält deine entsperrten Schlüssel, solange du angemeldet bist: Du "
+"tippst die Passphrase eines Schlüssels einmal, nicht bei jeder Verbindung. "
+"Lohnt sich nur für Schlüssel mit Passphrase."
+
+#: apps/slynxsys/pages/ssh.c:1065
+msgid "Start ssh-agent when you log in"
+msgstr "ssh-agent bei der Anmeldung starten"
+
+#: apps/slynxsys/pages/ssh.c:1068
+msgid "Add keys to it on first use"
+msgstr "Schlüssel beim ersten Gebrauch aufnehmen"
+
+#: apps/slynxsys/pages/ssh.c:1075
 msgid "May log in here"
 msgstr "Dürfen sich hier anmelden"
 
-#: apps/slynxsys/pages/ssh.c:879
+#: apps/slynxsys/pages/ssh.c:1079
 msgid "Paste a public key (ssh-ed25519 AAAA… name)"
 msgstr "Einen öffentlichen Schlüssel einfügen (ssh-ed25519 AAAA… name)"
 
-#: apps/slynxsys/pages/ssh.c:888
+#: apps/slynxsys/pages/ssh.c:1088
 msgid "Logging in from outside"
 msgstr "Anmelden von außen"
 
-#: apps/slynxsys/pages/ssh.c:895
+#: apps/slynxsys/pages/ssh.c:1095
 msgid "Who can reach it"
 msgstr "Wer es erreicht"
 
-#: apps/slynxsys/pages/ssh.c:898
+#: apps/slynxsys/pages/ssh.c:1098
 msgid "Use the network I'm on now"
 msgstr "Das Netz nehmen, in dem ich gerade bin"
 
-#: apps/slynxsys/pages/ssh.c:906
+#: apps/slynxsys/pages/ssh.c:1106
 msgid "How"
 msgstr "Wie"
 
-#: apps/slynxsys/pages/ssh.c:924
+#: apps/slynxsys/pages/ssh.c:1124
 msgid "A new device"
 msgstr "Ein neues Gerät"
 
-#: apps/slynxsys/pages/ssh.c:926
+#: apps/slynxsys/pages/ssh.c:1126
 msgid "Let a new device in (10 minutes)"
 msgstr "Ein neues Gerät hereinlassen (10 Minuten)"
 
@@ -8474,6 +8557,462 @@ msgstr "Schreiben von %s fehlgeschlagen."
 #: apps/slynxsys/sound.c:93
 msgid " (nothing plugged in)"
 msgstr " (nichts eingesteckt)"
+
+#: apps/slynxsys/sshkeygen.c:427
+msgid "Couldn't read the public key."
+msgstr "Der öffentliche Schlüssel ließ sich nicht lesen."
+
+#: apps/slynxsys/sshkeygen.c:438
+msgid "Your new key"
+msgstr "Dein neuer Schlüssel"
+
+#: apps/slynxsys/sshkeygen.c:449
+#, c-format
+msgid ""
+"%s: the private half. Only you can read it; it never leaves this machine.\n"
+"%s: the public half. That's the one you give to servers and GitHub."
+msgstr ""
+"%s: die private Hälfte. Nur du kannst sie lesen; sie verlässt diesen Rechner "
+"nie.\n"
+"%s: die öffentliche Hälfte. Die gibst du Servern und GitHub."
+
+#: apps/slynxsys/sshkeygen.c:457
+#, c-format
+msgid "Fingerprint: %s"
+msgstr "Fingerabdruck: %s"
+
+#: apps/slynxsys/sshkeygen.c:459
+msgid ""
+"Its picture (randomart): the same key always draws the same one, so two of "
+"them are easy to compare by eye."
+msgstr ""
+"Sein Bild (Randomart): Derselbe Schlüssel zeichnet immer dasselbe, so lassen "
+"sich zwei leicht mit bloßem Auge vergleichen."
+
+#: apps/slynxsys/sshkeygen.c:483
+msgid "Ed25519"
+msgstr "Ed25519"
+
+#: apps/slynxsys/sshkeygen.c:484
+msgid ""
+"Short, fast and safe: the right choice almost everywhere (OpenSSH 6.5 and "
+"newer, GitHub, GitLab)."
+msgstr ""
+"Kurz, schnell und sicher: fast überall die richtige Wahl (OpenSSH 6.5 und "
+"neuer, GitHub, GitLab)."
+
+#: apps/slynxsys/sshkeygen.c:485
+msgid "ECDSA"
+msgstr "ECDSA"
+
+#: apps/slynxsys/sshkeygen.c:486
+msgid ""
+"The NIST curves: for servers and devices that want them and don't know "
+"Ed25519."
+msgstr ""
+"Die NIST-Kurven: für Server und Geräte, die sie verlangen und Ed25519 nicht "
+"kennen."
+
+#: apps/slynxsys/sshkeygen.c:487
+msgid "RSA"
+msgstr "RSA"
+
+#: apps/slynxsys/sshkeygen.c:488
+msgid ""
+"For old servers and devices that know nothing newer. 3072 bits is enough; "
+"bigger is slower to use and only a little safer."
+msgstr ""
+"Für alte Server und Geräte, die nichts Neueres kennen. 3072 Bit reichen; "
+"größer ist langsamer und kaum sicherer."
+
+#: apps/slynxsys/sshkeygen.c:490
+msgid "Ed25519 on a security key"
+msgstr "Ed25519 auf einem Sicherheitsschlüssel"
+
+#: apps/slynxsys/sshkeygen.c:491
+msgid ""
+"The private key stays inside the security key: each login needs it plugged "
+"in and a touch. The server needs OpenSSH 8.2 or newer."
+msgstr ""
+"Der private Schlüssel bleibt im Sicherheitsschlüssel: Jede Anmeldung braucht "
+"ihn eingesteckt und eine Berührung. Der Server braucht OpenSSH 8.2 oder "
+"neuer."
+
+#: apps/slynxsys/sshkeygen.c:493
+msgid "ECDSA on a security key"
+msgstr "ECDSA auf einem Sicherheitsschlüssel"
+
+#: apps/slynxsys/sshkeygen.c:494
+msgid ""
+"The same, for security keys that don't do Ed25519 (older ones often don't)."
+msgstr ""
+"Dasselbe, für Sicherheitsschlüssel ohne Ed25519 (ältere haben es oft nicht)."
+
+#: apps/slynxsys/sshkeygen.c:498
+msgid "OpenSSH (the default)"
+msgstr "OpenSSH (Standard)"
+
+#: apps/slynxsys/sshkeygen.c:498
+msgid "PEM"
+msgstr "PEM"
+
+#: apps/slynxsys/sshkeygen.c:498
+msgid "PKCS8"
+msgstr "PKCS8"
+
+#: apps/slynxsys/sshkeygen.c:500
+msgid "Until you log out"
+msgstr "Bis du dich abmeldest"
+
+#: apps/slynxsys/sshkeygen.c:500
+msgid "For an hour"
+msgstr "Eine Stunde lang"
+
+#: apps/slynxsys/sshkeygen.c:500
+msgid "For 8 hours"
+msgstr "8 Stunden lang"
+
+#: apps/slynxsys/sshkeygen.c:500
+msgid "For a day"
+msgstr "Einen Tag lang"
+
+#: apps/slynxsys/sshkeygen.c:583
+msgid "That many: unlocking the key will take a few seconds each time."
+msgstr "So viele: Das Entsperren dauert dann jedes Mal ein paar Sekunden."
+
+#: apps/slynxsys/sshkeygen.c:584
+msgid ""
+"How slow guessing the passphrase is (and unlocking it: a moment). 16 is "
+"ssh's default."
+msgstr ""
+"Wie langsam das Erraten der Passphrase ist (und das Entsperren: ein Moment). "
+"16 ist der Standard von ssh."
+
+#: apps/slynxsys/sshkeygen.c:649
+msgid "It's in the agent now: ssh uses it without asking for the passphrase."
+msgstr ""
+"Er ist jetzt im Agent: ssh nutzt ihn, ohne nach der Passphrase zu fragen."
+
+#: apps/slynxsys/sshkeygen.c:651
+#, c-format
+msgid "It isn't in the agent (%s). The key itself is made."
+msgstr "Er ist nicht im Agent (%s). Der Schlüssel selbst ist angelegt."
+
+#: apps/slynxsys/sshkeygen.c:666
+msgid "The security key's PIN isn't right (or it wants one: type it above)."
+msgstr ""
+"Die PIN des Sicherheitsschlüssels stimmt nicht (oder er will eine: Gib sie "
+"oben ein)."
+
+#: apps/slynxsys/sshkeygen.c:668
+#, c-format
+msgid "ssh-keygen asked something unexpected: %s"
+msgstr "ssh-keygen hat etwas Unerwartetes gefragt: %s"
+
+#: apps/slynxsys/sshkeygen.c:670
+msgid "The security key wants its PIN: type it above."
+msgstr "Der Sicherheitsschlüssel will seine PIN: Gib sie oben ein."
+
+#: apps/slynxsys/sshkeygen.c:672
+#, c-format
+msgid "No key made: %s"
+msgstr "Kein Schlüssel angelegt: %s"
+
+#: apps/slynxsys/sshkeygen.c:672 apps/slynxsys/sshkeygen.c:1004
+msgid "ssh-keygen didn't start"
+msgstr "ssh-keygen ist nicht gestartet"
+
+#: apps/slynxsys/sshkeygen.c:689
+msgid "Into the agent …"
+msgstr "In den Agent …"
+
+#: apps/slynxsys/sshkeygen.c:694
+msgid "It isn't in the agent (ssh-add didn't start). The key itself is made."
+msgstr ""
+"Er ist nicht im Agent (ssh-add ist nicht gestartet). Der Schlüssel selbst "
+"ist angelegt."
+
+#: apps/slynxsys/sshkeygen.c:704
+msgid "Touch your security key now."
+msgstr "Berühre jetzt deinen Sicherheitsschlüssel."
+
+#: apps/slynxsys/sshkeygen.c:717
+msgid ""
+"The name: letters, digits, . _ - @ + (not starting with a dot, not ending "
+"in .pub)."
+msgstr ""
+"Der Name: Buchstaben, Ziffern, . _ - @ + (nicht mit einem Punkt am Anfang, "
+"nicht mit .pub am Ende)."
+
+#: apps/slynxsys/sshkeygen.c:722
+msgid "That path is too long."
+msgstr "Dieser Pfad ist zu lang."
+
+#: apps/slynxsys/sshkeygen.c:727
+msgid "There's a file by that name already: pick another name."
+msgstr "Eine Datei mit diesem Namen gibt es schon: Wähl einen anderen Namen."
+
+#: apps/slynxsys/sshkeygen.c:731
+msgid "The comment: one line, up to 200 characters."
+msgstr "Der Kommentar: eine Zeile, bis zu 200 Zeichen."
+
+#: apps/slynxsys/sshkeygen.c:735
+msgid "The two passphrases aren't the same."
+msgstr "Die beiden Passphrasen sind nicht gleich."
+
+#: apps/slynxsys/sshkeygen.c:739 apps/slynxsys/sshkeygen.c:1035
+msgid "A passphrase needs 5 characters at least (or none at all)."
+msgstr "Eine Passphrase braucht mindestens 5 Zeichen (oder gar keine)."
+
+#: apps/slynxsys/sshkeygen.c:745 apps/slynxsys/sshkeygen.c:1040
+msgid "The rounds: 1 to 1000 (16 is ssh's default)."
+msgstr "Die Runden: 1 bis 1000 (16 ist der Standard von ssh)."
+
+#: apps/slynxsys/sshkeygen.c:749
+msgid "The application name starts with ssh: (like ssh:work)."
+msgstr "Der Anwendungsname beginnt mit ssh: (etwa ssh:work)."
+
+#: apps/slynxsys/sshkeygen.c:753
+msgid "The application and the user: one word each, up to 64 characters."
+msgstr "Anwendung und Benutzer: je ein Wort, bis zu 64 Zeichen."
+
+#: apps/slynxsys/sshkeygen.c:800 apps/slynxsys/sshkeygen.c:1056
+msgid "ssh-keygen didn't start: is OpenSSH installed?"
+msgstr "ssh-keygen ist nicht gestartet: Ist OpenSSH installiert?"
+
+#: apps/slynxsys/sshkeygen.c:805
+msgid "Making the key: your security key may blink, touch it then."
+msgstr ""
+"Schlüssel wird angelegt: Dein Sicherheitsschlüssel blinkt vielleicht, dann "
+"berühre ihn."
+
+#: apps/slynxsys/sshkeygen.c:806
+msgid "Making the key …"
+msgstr "Schlüssel wird angelegt …"
+
+#: apps/slynxsys/sshkeygen.c:835
+msgid "New SSH key"
+msgstr "Neuer SSH-Schlüssel"
+
+#: apps/slynxsys/sshkeygen.c:835
+msgid "A key of your own, to log in to servers and GitHub without a password."
+msgstr ""
+"Ein eigener Schlüssel, um dich ohne Passwort bei Servern und GitHub "
+"anzumelden."
+
+#: apps/slynxsys/sshkeygen.c:852
+msgid "The key"
+msgstr "Der Schlüssel"
+
+#: apps/slynxsys/sshkeygen.c:859
+msgid ""
+"A security key (YubiKey, Nitrokey, SoloKey …) plugged in: its two types show "
+"here too (close this window and open it again)."
+msgstr ""
+"Ist ein Sicherheitsschlüssel (YubiKey, Nitrokey, SoloKey …) eingesteckt, "
+"erscheinen hier auch seine zwei Typen (dieses Fenster schließen und neu "
+"öffnen)."
+
+#: apps/slynxsys/sshkeygen.c:863
+msgid "Size (bits)"
+msgstr "Größe (Bit)"
+
+#: apps/slynxsys/sshkeygen.c:865
+msgid "its file name"
+msgstr "sein Dateiname"
+
+#: apps/slynxsys/sshkeygen.c:879
+msgid "a label: you@this-machine, work laptop …"
+msgstr "eine Bezeichnung: du@dieser-rechner, Arbeitslaptop …"
+
+#: apps/slynxsys/sshkeygen.c:881
+msgid "Comment"
+msgstr "Kommentar"
+
+#: apps/slynxsys/sshkeygen.c:882
+msgid ""
+"The comment goes into the public key as it is: it's how you tell your keys "
+"apart on a server or on GitHub."
+msgstr ""
+"Der Kommentar landet so im öffentlichen Schlüssel: Daran erkennst du deine "
+"Schlüssel auf einem Server oder bei GitHub."
+
+#: apps/slynxsys/sshkeygen.c:885
+msgid "Protection"
+msgstr "Schutz"
+
+#: apps/slynxsys/sshkeygen.c:886 apps/slynxsys/sshkeygen.c:1130
+msgid "empty: no passphrase"
+msgstr "leer: keine Passphrase"
+
+#: apps/slynxsys/sshkeygen.c:888
+msgid "Passphrase"
+msgstr "Passphrase"
+
+#: apps/slynxsys/sshkeygen.c:891 apps/slynxsys/sshkeygen.c:1135
+msgid "Again"
+msgstr "Noch einmal"
+
+#: apps/slynxsys/sshkeygen.c:892
+msgid ""
+"With a passphrase, a copy of the file is no use to anyone without it. "
+"Without one, whoever gets the file can use the key."
+msgstr ""
+"Mit Passphrase nützt eine Kopie der Datei niemandem ohne sie. Ohne kann "
+"jeder, der die Datei bekommt, den Schlüssel benutzen."
+
+#: apps/slynxsys/sshkeygen.c:897 apps/slynxsys/sshkeygen.c:1140
+msgid "Format"
+msgstr "Format"
+
+#: apps/slynxsys/sshkeygen.c:898
+msgid "PEM and PKCS8: only for old tools that can't read OpenSSH's own format."
+msgstr ""
+"PEM und PKCS8: nur für alte Werkzeuge, die das eigene Format von OpenSSH "
+"nicht lesen können."
+
+#: apps/slynxsys/sshkeygen.c:904 apps/slynxsys/sshkeygen.c:1148
+msgid "Rounds"
+msgstr "Runden"
+
+#: apps/slynxsys/sshkeygen.c:909
+msgid "Security key"
+msgstr "Sicherheitsschlüssel"
+
+#: apps/slynxsys/sshkeygen.c:910
+msgid ""
+"Keep it on the security key (resident): take the key to another computer and "
+"get it back with ssh-keygen -K"
+msgstr ""
+"Auf dem Sicherheitsschlüssel speichern (resident): Nimm den Schlüssel an "
+"einen anderen Rechner mit und hol ihn dort mit ssh-keygen -K zurück"
+
+#: apps/slynxsys/sshkeygen.c:913
+msgid "Ask for the security key's PIN at every login (verify-required)"
+msgstr ""
+"Bei jeder Anmeldung die PIN des Sicherheitsschlüssels verlangen (verify-"
+"required)"
+
+#: apps/slynxsys/sshkeygen.c:915
+msgid ""
+"No touch needed to log in (no-touch-required; the server has to allow it)"
+msgstr ""
+"Anmelden ohne Berühren (no-touch-required; der Server muss es erlauben)"
+
+#: apps/slynxsys/sshkeygen.c:917
+msgid "ssh: (the default), or ssh:something"
+msgstr "ssh: (Standard) oder ssh:irgendwas"
+
+#: apps/slynxsys/sshkeygen.c:919
+msgid "Application"
+msgstr "Anwendung"
+
+#: apps/slynxsys/sshkeygen.c:920
+msgid "for several resident keys on one security key"
+msgstr "für mehrere gespeicherte Schlüssel auf einem Sicherheitsschlüssel"
+
+#: apps/slynxsys/sshkeygen.c:923
+msgid "if the security key has one"
+msgstr "falls der Sicherheitsschlüssel eine hat"
+
+#: apps/slynxsys/sshkeygen.c:928
+msgid "After making it"
+msgstr "Danach"
+
+#: apps/slynxsys/sshkeygen.c:930
+msgid "Add it to the agent (ssh-agent): no passphrase to type until then"
+msgstr "In den Agent (ssh-agent) aufnehmen: bis dahin keine Passphrase tippen"
+
+#: apps/slynxsys/sshkeygen.c:933
+msgid "In the agent"
+msgstr "Im Agent"
+
+#: apps/slynxsys/sshkeygen.c:939
+msgid "No ssh-agent runs in this session, so there's no agent to add it to."
+msgstr ""
+"In dieser Sitzung läuft kein ssh-agent, also gibt es keinen Agent, in den er "
+"könnte."
+
+#: apps/slynxsys/sshkeygen.c:941
+msgid ""
+"Then a window with its fingerprint and Copy public key. Sending it to a "
+"server is up to you (paste it there, or ssh-copy-id)."
+msgstr ""
+"Dann ein Fenster mit seinem Fingerabdruck und „Öffentlichen Schlüssel "
+"kopieren“. Ihn auf einen Server zu bringen, ist deine Sache (dort einfügen, "
+"oder ssh-copy-id)."
+
+#: apps/slynxsys/sshkeygen.c:1002
+msgid "The old passphrase isn't right: nothing changed."
+msgstr "Die alte Passphrase stimmt nicht: Nichts geändert."
+
+#: apps/slynxsys/sshkeygen.c:1004
+#, c-format
+msgid "Nothing changed: %s"
+msgstr "Nichts geändert: %s"
+
+#: apps/slynxsys/sshkeygen.c:1013
+msgid "The passphrase is changed."
+msgstr "Die Passphrase ist geändert."
+
+#: apps/slynxsys/sshkeygen.c:1027
+msgid "Type the old passphrase first."
+msgstr "Gib zuerst die alte Passphrase ein."
+
+#: apps/slynxsys/sshkeygen.c:1031
+msgid "The two new passphrases aren't the same."
+msgstr "Die beiden neuen Passphrasen sind nicht gleich."
+
+#: apps/slynxsys/sshkeygen.c:1061
+msgid "Changing it …"
+msgstr "Wird geändert …"
+
+#: apps/slynxsys/sshkeygen.c:1095
+msgid ""
+"Its private half isn't next to it: there's no passphrase to change here."
+msgstr ""
+"Seine private Hälfte liegt nicht daneben: Hier gibt es keine Passphrase zu "
+"ändern."
+
+#: apps/slynxsys/sshkeygen.c:1113
+#, c-format
+msgid "The key: %s"
+msgstr "Der Schlüssel: %s"
+
+#: apps/slynxsys/sshkeygen.c:1114
+msgid "Change passphrase"
+msgstr "Passphrase ändern"
+
+#: apps/slynxsys/sshkeygen.c:1126
+msgid "Old passphrase"
+msgstr "Alte Passphrase"
+
+#: apps/slynxsys/sshkeygen.c:1128
+msgid "This key has no passphrase now."
+msgstr "Dieser Schlüssel hat jetzt keine Passphrase."
+
+#: apps/slynxsys/sshkeygen.c:1132
+msgid "New passphrase"
+msgstr "Neue Passphrase"
+
+#: apps/slynxsys/sshkeygen.c:1136
+msgid "Without a passphrase, whoever gets the file can use the key."
+msgstr ""
+"Ohne Passphrase kann jeder, der die Datei bekommt, den Schlüssel benutzen."
+
+#: apps/slynxsys/sshkeygen.c:1141
+msgid "It's in this format now and stays so, unless you pick another."
+msgstr ""
+"Er ist jetzt in diesem Format und bleibt es, außer du wählst ein anderes."
+
+#: apps/slynxsys/sshkeygen.c:1149
+msgid "How slow guessing the passphrase is. 16 is ssh's default."
+msgstr ""
+"Wie langsam das Erraten der Passphrase ist. 16 ist der Standard von ssh."
+
+#: apps/slynxsys/sshkeygen.c:1152
+msgid "Change"
+msgstr "Ändern"
 
 #: apps/slynxsys/tools.c:321
 #, c-format

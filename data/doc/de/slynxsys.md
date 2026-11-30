@@ -70,7 +70,11 @@ ihre Logs. Dieselbe Liste wie die Werkzeuge von AIcove.
 ## Sicherheit: was diesen Rechner erreichen kann
 
 - [Offene Ports](page:security/ports): was hier lauscht, und wer es erreichen kann.
-- [SSH](page:security/ssh): deine Schlüssel, und wer sich hier anmelden darf.
+- [SSH](page:security/ssh): deine Schlüssel, und wer sich hier anmelden darf. **Neu anlegen…**
+  macht einen Schlüssel mit allem, was ssh-keygen anbietet (Typ, Größe, Passphrase, Format, die
+  Optionen eines Sicherheitsschlüssels); **Passphrase ändern…** ändert die Passphrase des gewählten
+  Schlüssels. Passphrasen landen nie auf einer Befehlszeile. **Der Agent**: ssh-agent mit deiner
+  Sitzung starten (anfangs aus), und Schlüssel aufnehmen, sobald ssh sie zum ersten Mal nutzt.
 - [Browser](page:security/browsers): jede Erweiterung in deinen Browsern: wer sie dort hingesetzt hat, was sie
   darf, sie für immer sperren.
 - [Firewall](page:security/firewall): was aus dem Netzwerk hereinkommen darf.

@@ -3,8 +3,9 @@
 /* Security → SSH: your keys, who may log in here, and what the SSH server allows.
  *
  *   Your keys        every .pub in ~/.ssh: type, comment, fingerprint (ssh-keygen -lf); Copy puts the
- *                    public key on the clipboard (to paste on a server or GitHub). The private halves
- *                    are never read.
+ *                    public key on the clipboard (to paste on a server or GitHub). Create new… and
+ *                    Change passphrase… are windows of their own (../sshkeygen.c, ssh-keygen on a pty).
+ *                    The private halves are never read here.
  *   May log in here  ~/.ssh/authorized_keys, one row per key; Add takes a pasted public key, Remove
  *                    asks with a second click. The file stays yours only (0600).
  *   Logging in from outside   who can reach the SSH server (the firewall's row for its port), how
@@ -18,7 +19,10 @@
 #include "../sys.h"
 #include "../fw.h"
 #include "../../totp/totp.h"
+#include "../sshkeygen.h"
 #include <ctype.h>
+#include <errno.h>
+#include <limits.h>
 #include <dirent.h>
 #include <fcntl.h>
 #include <glob.h>
@@ -50,7 +54,8 @@ static struct {
     char armed[1200];               /* Remove asked once for this line */
     const char *rows_k[MAXK], *rows_a[MAXK];
     char text_k[MAXK][260], text_a[MAXK][260];
-    SxWidget *keys_list, *copy, *key_fp, *auth_list, *add_entry, *add, *remove, *server[8];
+    SxWidget *agent_on, *agent_add, *agent_state;
+    SxWidget *keys_list, *copy, *keygen, *newpass, *key_fp, *auth_list, *add_entry, *add, *remove, *server[8];
     /* logging in from outside */
     SxWidget *who, *how, *root, *nets, *nets_now, *fw_note, *clock_note, *code_state, *code_set, *code_remove,
         *newdev, *newdev_done, *newdev_state, *how_note;
@@ -297,6 +302,7 @@ static void on_pick_key(SxWidget *w, void *data)
     P.picked_key = sx_list_get(w);
     int ok = P.picked_key >= 0 && P.picked_key < P.n_keys;
     sx_widget_disable(P.copy, !ok);
+    sx_widget_disable(P.newpass, !ok);
     sx_label_set(P.key_fp, ok ? P.keys[P.picked_key].fp : "");
 }
 
@@ -307,6 +313,39 @@ static void on_copy(SxWidget *w, void *data)
         return;
     sx_clip_set(form_window(P.form)->app, P.keys[P.picked_key].line, 0);
     sys_status(_("The public key is on the clipboard: paste it where it should let you in."));
+}
+
+/* a key made or changed (sshkey_*_open): the list again, that one picked; only while this page is up */
+static void key_made(const char *pub)
+{
+    if (!sys_form_is(P.form, P.token))
+        return;
+    const char *name = strrchr(pub, '/');
+    name = name ? name + 1 : pub;
+    read_keys();
+    for (int i = 0; i < P.n_keys; i++)
+        if (!strcmp(P.keys[i].file, name)) {
+            P.picked_key = i;
+            sx_list_set_items(P.keys_list, P.rows_k, P.n_keys, i);
+            on_pick_key(P.keys_list, NULL);
+            break;
+        }
+}
+
+static void on_keygen(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    sshkey_new_open(key_made);
+}
+
+static void on_newpass(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    if (P.picked_key < 0 || P.picked_key >= P.n_keys)
+        return;
+    char p[1100];
+    ssh_path(p, sizeof p, P.keys[P.picked_key].file);
+    sshkey_pass_open(p, key_made);
 }
 
 static void on_pick_auth(SxWidget *w, void *data)
@@ -843,9 +882,151 @@ static void on_code_remove(SxWidget *w, void *d)
     root_job("code-remove", NULL);
 }
 
+/* ---- the agent: started with the session (tools/slynx-session reads ~/.config/slynx/ssh), and
+ * keys into it on first use: one line of ours at the top of ~/.ssh/config, before any Host (there it
+ * counts for every machine; ssh takes the first value it finds) ---- */
+#define ADD_MARK "# slynxsys: keys go into the agent the first time they're used"
+
+/* ~/.ssh/config: 1 our line is there, 2 your own AddKeysToAgent (left alone), 0 neither */
+static int add_keys_state(void)
+{
+    char p[1100], l[600];
+    ssh_path(p, sizeof p, "config");
+    FILE *f = fopen(p, "r");
+    if (!f)
+        return 0;
+    int st = 0, ours = 0;
+    while (fgets(l, sizeof l, f)) {
+        const char *s = l;
+        while (isspace((unsigned char) *s))
+            s++;
+        if (!strncmp(s, ADD_MARK, strlen(ADD_MARK))) {
+            ours = 1;
+            continue;
+        }
+        if (!strncasecmp(s, "AddKeysToAgent", 14) && (isspace((unsigned char) s[14]) || s[14] == '='))
+            st = ours ? 1 : 2;
+        ours = 0;
+    }
+    fclose(f);
+    return st;
+}
+
+/* our line in (on) or out (off): written as a new file and renamed over, its mode kept (a config
+ * kept as a link: its target) */
+static int add_keys_write(int on)
+{
+    char dir[1100], path[1100], real[PATH_MAX], tmp[PATH_MAX + 8];
+    ssh_path(dir, sizeof dir, "");
+    mkdir(dir, 0700);
+    ssh_path(path, sizeof path, "config");
+    if (!realpath(path, real))
+        snprintf(real, sizeof real, "%s", path);
+    snprintf(tmp, sizeof tmp, "%s.new", real);
+    int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
+    FILE *out = fd >= 0 ? fdopen(fd, "w") : NULL;
+    if (!out) {
+        if (fd >= 0)
+            close(fd);
+        return 0;
+    }
+    if (on)
+        fprintf(out, "%s\nAddKeysToAgent yes\n\n", ADD_MARK);
+    FILE *in = fopen(real, "r");
+    char l[4096];
+    int skip = 0;
+    while (in && fgets(l, sizeof l, in)) {
+        const char *s = l;
+        while (isspace((unsigned char) *s))
+            s++;
+        if (!strncmp(s, ADD_MARK, strlen(ADD_MARK))) {
+            skip = 2;                   /* ours: the mark, its line, the blank line after */
+            continue;
+        }
+        if (skip == 2 && !strncasecmp(s, "AddKeysToAgent", 14)) {
+            skip = 1;
+            continue;
+        }
+        if (skip == 1 && !*s) {
+            skip = 0;
+            continue;
+        }
+        skip = 0;
+        fputs(l, out);
+    }
+    struct stat st;
+    if (in) {
+        if (fstat(fileno(in), &st) == 0)
+            fchmod(fileno(out), st.st_mode & 07777);
+        fclose(in);
+    }
+    int ok = fflush(out) == 0 && fsync(fileno(out)) == 0;
+    ok &= fclose(out) == 0;
+    ok = ok && rename(tmp, real) == 0;
+    if (!ok)
+        unlink(tmp);
+    return ok;
+}
+
+static void show_agent(void)
+{
+    const char *sock = getenv("SSH_AUTH_SOCK");
+    char s[300];
+    if (sock && *sock) {
+        char *argv[] = { "ssh-add", "-l", NULL }, *said = NULL;
+        int code = sx_run(argv, NULL, NULL, SX_RUN_QUIET, &said);
+        int n = 0;
+        for (const char *c = said ? said : ""; code == 0 && *c; c++)
+            n += *c == '\n';
+        sx_run_free(said);
+        if (code == 0 || code == 1)     /* 1: it runs, with no keys in it */
+            snprintf(s, sizeof s, n == 1 ? _("An agent runs now, with 1 key in it.") : _("An agent runs now, with %d keys in it."), n);
+        else
+            snprintf(s, sizeof s, "%s", _("An agent is set for this session, but it doesn't answer."));
+    } else {
+        snprintf(s, sizeof s, "%s", _("No agent runs in this session now."));
+    }
+    sx_label_set(P.agent_state, s);
+    sx_check_set(P.agent_on, sx_setting_bool("ssh", "agent", 0));
+    int add = add_keys_state();
+    sx_check_set(P.agent_add, add != 0);
+    sx_widget_disable(P.agent_add, add == 2);
+    if (add == 2)
+        sx_check_set_text(P.agent_add, _("Add keys to it on first use (set by you in ~/.ssh/config)"));
+}
+
+static void on_agent_on(SxWidget *w, void *data)
+{
+    (void) data;
+    int on = sx_check_get(w);
+    sx_setting_put("ssh", "agent", on ? "yes" : "no");
+    if (!sx_settings_save(form_window(P.form)->app, "ssh")) {
+        sys_status(_("Couldn't save it."));
+        return;
+    }
+    sys_status(on ? _("From your next login on, an ssh-agent starts with the session.")
+                  : _("From your next login on, no ssh-agent starts with the session."));
+}
+
+static void on_agent_add(SxWidget *w, void *data)
+{
+    (void) data;
+    int on = sx_check_get(w);
+    if (add_keys_state() == 2)
+        return;
+    if (!add_keys_write(on)) {
+        sys_status(_("Couldn't write ~/.ssh/config."));
+        show_agent();
+        return;
+    }
+    sys_status(on ? _("A key goes into the agent the first time ssh uses it: one passphrase per login.")
+                  : _("Keys go into the agent only when you add them."));
+}
+
 static void load(SysForm *f)
 {
     (void) f;
+    show_agent();
     read_keys();
     read_auth();
     read_server();
@@ -870,6 +1051,25 @@ static void build(SysForm *f)
     sx_widget_on_change(P.copy, on_copy, NULL);
     SxWidget *kr[] = { P.copy };
     form_item(f, P.key_fp, kr, 1);
+    P.keygen = sx_button_new(win, _("Create new…"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(P.keygen, on_keygen, NULL);
+    P.newpass = sx_button_new(win, _("Change passphrase…"), SX_BUTTON_NORMAL);
+    sx_widget_disable(P.newpass, 1);
+    sx_widget_on_change(P.newpass, on_newpass, NULL);
+    SxWidget *gr[] = { P.keygen, P.newpass };
+    form_line_left(f, gr, 2);
+
+    form_heading(f, N_("The agent"));
+    form_text(f, _("ssh-agent keeps your unlocked keys while you're logged in: you type a key's passphrase once, "
+                   "not at every connection. Only worth it for keys with a passphrase."));
+    P.agent_on = sx_toggle_new(win, _("Start ssh-agent when you log in"), 0);
+    sx_widget_on_change(P.agent_on, on_agent_on, NULL);
+    form_wide(f, P.agent_on);
+    P.agent_add = sx_toggle_new(win, _("Add keys to it on first use"), 0);
+    sx_widget_on_change(P.agent_add, on_agent_add, NULL);
+    form_wide(f, P.agent_add);
+    P.agent_state = sx_label_new(win, "", SX_LABEL_DIM);
+    form_wide(f, P.agent_state);
 
     form_column(f, 1);                  /* your keys left; who may come in, and the server, right */
     form_heading(f, N_("May log in here"));
@@ -934,7 +1134,7 @@ static void build(SysForm *f)
 
 const SysPage page_ssh = {
     .area = N_("Security"), .name = N_("SSH"), .id = "security/ssh",
-    .words = "ssh keys authorized_keys sshd login public key server password phone code totp two-factor 2fa remote",
+    .words = "ssh keys authorized_keys sshd login public key server password phone code totp two-factor 2fa remote keygen new key passphrase ed25519 rsa security key yubikey",
     .about = "Your SSH keys and who may log in here.",
 
     .build = build, .load = load, .apply = apply,
