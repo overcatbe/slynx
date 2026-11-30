@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* Tools, read and run as AIcove does (cove/tools.py), so either program can start what the
- * other stopped and both see the same:
+/* Tools: slynx's, read and run here; AIcove reads the same files (it kept them first, in its own
+ * folder: they were moved here once, with a link left behind, tools_move_from_aicove):
  *
- *   ~/.config/aicove/tools/<id>.txt     name, description, group, start, stop, folder, address,
- *                                       terminal, not_with, button: Label | command
- *   ~/.cache/aicove/tools/<id>.pid|log  a tool with a start and no stop is kept running by us:
+ *   ~/.config/slynx/tools/<id>.txt      name, description, group, start, stop, folder, address,
+ *                                       terminal, not_with, button: Label | command; lines we
+ *                                       don't know (AIcove's stop_everything …) are kept as they are
+ *   ~/.cache/slynx/tools/<id>.pid|log   a tool with a start and no stop is kept running by us:
  *                                       its own session (setsid), its pid and its output there
  *
  * Running or not: kept ones by their pid (still the leader of its session), anything with an
@@ -36,23 +37,63 @@ static const char *home(void)
 const char *tools_dir(void)
 {
     static char d[1024];
-    const char *c = getenv("AICOVE_CONFIG");
-    if (c && *c)
-        snprintf(d, sizeof d, "%s/tools", c);
-    else
-        snprintf(d, sizeof d, "%s/.config/aicove/tools", home());
+    sx_config_path("slynx/tools", d, sizeof d);
     return d;
 }
 
 static const char *run_dir(void)
 {
     static char d[1024];
-    const char *s = getenv("AICOVE_STATE");
-    if (s && *s)
-        snprintf(d, sizeof d, "%s/tools", s);
+    const char *c = getenv("XDG_CACHE_HOME");
+    if (c && *c == '/')
+        snprintf(d, sizeof d, "%s/slynx/tools", c);
     else
-        snprintf(d, sizeof d, "%s/.cache/aicove/tools", home());
+        snprintf(d, sizeof d, "%s/.cache/slynx/tools", home());
     return d;
+}
+
+/* one folder from AIcove's place to ours, a link back: only when it's a real folder there and
+ * nothing is here yet. 1 moved, 0 nothing to do, -1 failed (msg) */
+static int move_one(const char *from, const char *to, char *msg, int len)
+{
+    struct stat a, b;
+    if (lstat(from, &a) != 0 || !S_ISDIR(a.st_mode) || lstat(to, &b) == 0)
+        return 0;
+    char parent[1100];
+    snprintf(parent, sizeof parent, "%s", to);
+    char *sl = strrchr(parent, '/');
+    if (sl) {
+        *sl = 0;
+        sx_mkdirs(parent, 0755);
+    }
+    if (rename(from, to) != 0) {
+        snprintf(msg, (size_t) len, _("Couldn't move %s to %s: %s"), from, to, strerror(errno));
+        return -1;
+    }
+    if (symlink(to, from) != 0)         /* AIcove still finds them where it looks */
+        snprintf(msg, (size_t) len, _("Moved to %s, but the link for AIcove couldn't be made: %s"), to, strerror(errno));
+    return 1;
+}
+
+int tools_move_from_aicove(char *msg, int len)
+{
+    char from[1100], from_run[1100];
+    *msg = 0;
+    snprintf(from, sizeof from, "%s/.config/aicove/tools", home());
+    snprintf(from_run, sizeof from_run, "%s/.cache/aicove/tools", home());
+    int a = move_one(from, tools_dir(), msg, len);
+    if (a < 0)
+        return 0;
+    char m2[600] = "";
+    int b = move_one(from_run, run_dir(), m2, sizeof m2);
+    if (b < 0) {
+        snprintf(msg, (size_t) len, "%s", m2);
+        return 0;
+    }
+    if (a > 0 && !*msg)
+        snprintf(msg, (size_t) len, _("Your tools moved from AIcove's folder to %s (AIcove still finds them there)."),
+                 tools_dir());
+    return 1;
 }
 
 static int read_tool(const char *path, Tool *t)
@@ -63,7 +104,12 @@ static int read_tool(const char *path, Tool *t)
     char line[2048];
     while (fgets(line, sizeof line, f)) {
         char *colon = strchr(line, ':');
-        if (!colon || line[0] == '#')
+        if (line[0] == '#') {           /* a comment: kept, as it is */
+            size_t used = strlen(t->extra);
+            snprintf(t->extra + used, sizeof t->extra - used, "%s%s", line, strchr(line, '\n') ? "" : "\n");
+            continue;
+        }
+        if (!colon)
             continue;
         *colon = 0;
         char *k = line, *v = colon + 1;
@@ -78,10 +124,8 @@ static int read_tool(const char *path, Tool *t)
         else if (!strcmp(k, "address")) snprintf(t->address, sizeof t->address, "%s", v);
         else if (!strcmp(k, "terminal")) t->terminal = !strcasecmp(v, "yes") || !strcmp(v, "true") || !strcmp(v, "1");
         else if (!strcmp(k, "not_with")) snprintf(t->not_with, sizeof t->not_with, "%s", v);
-        else if (!strcmp(k, "button") && t->n_buttons < TOOL_BUTTONS) {
+        else if (!strcmp(k, "button") && t->n_buttons < TOOL_BUTTONS && strchr(v, '|')) {
             char *bar = strchr(v, '|');
-            if (!bar)
-                continue;
             *bar = 0;
             char *label = v, *cmd = bar + 1;
             sx_trim(label);
@@ -89,6 +133,9 @@ static int read_tool(const char *path, Tool *t)
             snprintf(t->button_label[t->n_buttons], sizeof t->button_label[0], "%s", label);
             snprintf(t->button_cmd[t->n_buttons], sizeof t->button_cmd[0], "%s", cmd);
             t->n_buttons++;
+        } else {                        /* not ours (or one button too many): back as it was */
+            size_t used = strlen(t->extra);
+            snprintf(t->extra + used, sizeof t->extra - used, "%s: %s\n", k, v);
         }
     }
     fclose(f);
@@ -405,4 +452,98 @@ int tool_log(const Tool *t, char *path, int len)
 {
     snprintf(path, (size_t) len, "%s/%s.log", run_dir(), t->id);
     return kept(t) && access(path, R_OK) == 0;
+}
+
+/* ---- made and changed in the Tool window ---- */
+/* the file's name from the tool's name: "Local example.org" → local-example-org; another one there:
+ * -2, -3 … */
+static void make_id(const char *name, char *id, size_t n)
+{
+    size_t k = 0;
+    int dash = 0;
+    for (const char *c = name; *c && k + 1 < n && k < 60; c++) {
+        unsigned char u = (unsigned char) *c;
+        if ((u >= 'a' && u <= 'z') || (u >= '0' && u <= '9')) {
+            if (dash && k)
+                id[k++] = '-';
+            id[k++] = (char) u;
+            dash = 0;
+        } else if (u >= 'A' && u <= 'Z') {
+            if (dash && k)
+                id[k++] = '-';
+            id[k++] = (char) (u - 'A' + 'a');
+            dash = 0;
+        } else {
+            dash = 1;
+        }
+    }
+    id[k] = 0;
+    if (!k)
+        snprintf(id, n, "tool");
+    char base[100], path[1300];
+    snprintf(base, sizeof base, "%s", id);
+    for (int i = 2; i < 1000; i++) {
+        snprintf(path, sizeof path, "%s/%s.txt", tools_dir(), id);
+        if (access(path, F_OK) != 0)
+            return;
+        snprintf(id, n, "%.80s-%d", base, i);
+    }
+}
+
+/* one line of the file: a value never runs over into the next */
+static void put(FILE *f, const char *key, const char *v)
+{
+    if (!v || !*v)
+        return;
+    fprintf(f, "%s: ", key);
+    for (const char *c = v; *c; c++)
+        fputc(*c == '\n' || *c == '\r' ? ' ' : *c, f);
+    fputc('\n', f);
+}
+
+int tool_save(Tool *t, char *msg, int len)
+{
+    sx_mkdirs(tools_dir(), 0755);
+    if (!*t->id)
+        make_id(t->title, t->id, sizeof t->id);
+    char path[1300], tmp[1400];
+    snprintf(path, sizeof path, "%s/%s.txt", tools_dir(), t->id);
+    snprintf(tmp, sizeof tmp, "%s.new", path);
+    FILE *f = fopen(tmp, "w");
+    if (!f) {
+        snprintf(msg, (size_t) len, _("Couldn't write %s: %s"), tmp, strerror(errno));
+        return 0;
+    }
+    put(f, "name", t->title);
+    put(f, "description", t->desc);
+    put(f, "group", t->group);
+    put(f, "start", t->start);
+    put(f, "stop", t->stop);
+    put(f, "folder", t->folder);
+    put(f, "address", t->address);
+    if (t->terminal)
+        put(f, "terminal", "yes");
+    put(f, "not_with", t->not_with);
+    for (int b = 0; b < t->n_buttons; b++)
+        if (*t->button_label[b] && *t->button_cmd[b]) {
+            char v[600];
+            snprintf(v, sizeof v, "%s | %s", t->button_label[b], t->button_cmd[b]);
+            put(f, "button", v);
+        }
+    fputs(t->extra, f);
+    int ok = fflush(f) == 0 && fsync(fileno(f)) == 0;
+    ok &= fclose(f) == 0;
+    if (!ok || rename(tmp, path) != 0) {
+        unlink(tmp);
+        snprintf(msg, (size_t) len, _("Couldn't write %s: %s"), path, strerror(errno));
+        return 0;
+    }
+    return 1;
+}
+
+int tool_delete(const Tool *t)
+{
+    char path[1300];
+    snprintf(path, sizeof path, "%s/%s.txt", tools_dir(), t->id);
+    return unlink(path) == 0;
 }

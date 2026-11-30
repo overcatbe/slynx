@@ -58,7 +58,9 @@ Ein farbiger Name ist hier ein Link: Ein Klick öffnet diese Seite.
 ## Werkzeuge: was du hier laufen lässt
 
 [Werkzeuge](page:tools): lokale Seiten, Server und die KI-Helfer, die du auf diesem Rechner laufen lässt: starten, stoppen,
-ihre Logs. Dieselbe Liste wie die Werkzeuge von AIcove.
+ihre Logs. **Neues Werkzeug…** legt eins an, **Bearbeiten** ändert eins: seine Befehle, Ordner und
+Adresse, seine Kategorie (ein Tab) und bis zu fünf eigene Aktionen; **Testen** führt einen Befehl
+aus, bevor du speicherst. Sie sind Dateien in ~/.config/slynx/tools, und AIcove nutzt dieselben.
 
 ## KI: die Modelle und ihre Helfer
 

@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 06:24+0200\n"
+"POT-Creation-Date: 2026-11-30 06:32+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: Greek\n"
@@ -463,7 +463,7 @@ msgstr "Κλείσιμο χωρίς αποθήκευση"
 #: apps/slynxsys/pages/appearance.c:330 apps/slynxsys/pages/appearance.c:349
 #: apps/slynxsys/pages/appearance.c:958 apps/slynxsys/pages/keyring.c:345
 #: apps/slynxsys/pages/models.c:1499 apps/slynxsys/pages/programs.c:612
-#: apps/slynxsys/xkbdlg.c:94
+#: apps/slynxsys/tooldlg.c:312 apps/slynxsys/xkbdlg.c:94
 msgid "Save"
 msgstr "Αποθήκευση"
 
@@ -927,7 +927,7 @@ msgstr "Επαναφορά στην τελευταία υποβολή;"
 msgid "Status"
 msgstr "Κατάσταση"
 
-#: apps/files/git.c:568 apps/slynxsys/pages/tools.c:152
+#: apps/files/git.c:568 apps/slynxsys/pages/tools.c:191
 msgid "Log"
 msgstr "Ιστορικό"
 
@@ -1013,7 +1013,8 @@ msgstr "Οι διαδρομές αντιγράφηκαν."
 #: apps/files/props.c:226 apps/nav/main.c:255 apps/slynxsys/pages/keyring.c:332
 #: apps/slynxsys/pages/models.c:1470 apps/slynxsys/pages/network.c:605
 #: apps/slynxsys/pages/remote.c:388 apps/slynxsys/pages/wireguard.c:333
-#: apps/slynxsys/sshkeygen.c:867 apps/slynxsys/xkbdlg.c:160
+#: apps/slynxsys/sshkeygen.c:867 apps/slynxsys/tooldlg.c:250
+#: apps/slynxsys/xkbdlg.c:160
 msgid "Name"
 msgstr "Όνομα"
 
@@ -1415,7 +1416,7 @@ msgstr ""
 
 #: apps/files/main.c:2426 apps/files/main.c:2457 apps/files/main.c:3177
 #: apps/files/main.c:3963 apps/files/main.c:3974 apps/files/openwith.c:62
-#: apps/files/openwith.c:153 apps/slynxsys/pages/tools.c:155
+#: apps/files/openwith.c:153 apps/slynxsys/pages/tools.c:194
 #: apps/slynxsys/pages/web.c:143
 msgid "Open"
 msgstr "Άνοιγμα"
@@ -1514,7 +1515,8 @@ msgstr "Συνδέθηκε το %s (%s)."
 #: apps/slynxsys/pages/wireguard.c:343 apps/slynxsys/passdlg.c:149
 #: apps/slynxsys/passdlg.c:258 apps/slynxsys/sshkeygen.c:464
 #: apps/slynxsys/sshkeygen.c:944 apps/slynxsys/sshkeygen.c:1151
-#: apps/slynxsys/xkbdlg.c:93 apps/slynxsys/xkbdlg.c:163
+#: apps/slynxsys/tooldlg.c:311 apps/slynxsys/xkbdlg.c:93
+#: apps/slynxsys/xkbdlg.c:163
 msgid "Close"
 msgstr "Κλείσιμο"
 
@@ -2006,6 +2008,7 @@ msgstr "Οριστική διαγραφή αυτών των %d στοιχείω�
 #: apps/slynxsys/pages/input.c:53 apps/slynxsys/pages/keyring.c:53
 #: apps/slynxsys/pages/keyring.c:421 apps/slynxsys/pages/models.c:322
 #: apps/slynxsys/pages/models.c:665 apps/slynxsys/pages/models.c:667
+#: apps/slynxsys/tooldlg.c:309
 msgid "Delete"
 msgstr "Διαγραφή"
 
@@ -2169,7 +2172,7 @@ msgid "can't be opened (no permission)"
 msgstr "δεν μπορεί να ανοίξει (χωρίς δικαίωμα)"
 
 #: apps/files/preview.c:890 apps/slynxsys/pages/programs.c:620
-#: apps/slynxsys/sshkeygen.c:874
+#: apps/slynxsys/sshkeygen.c:874 apps/slynxsys/tooldlg.c:277
 msgid "Folder"
 msgstr "Φάκελος"
 
@@ -2400,9 +2403,9 @@ msgstr "Μέρος του ονόματος"
 
 #: apps/files/search.c:432 apps/slynxsys/pages/models.c:322
 #: apps/slynxsys/pages/models.c:1527 apps/slynxsys/pages/services.c:70
-#: apps/slynxsys/pages/tools.c:38 apps/slynxsys/pages/tools.c:157
+#: apps/slynxsys/pages/tools.c:41 apps/slynxsys/pages/tools.c:196
 #: apps/slynxsys/pages/web.c:142 apps/slynxsys/pages/web.c:522
-#: apps/traffic/main.c:592
+#: apps/slynxsys/tooldlg.c:271 apps/traffic/main.c:592
 msgid "Stop"
 msgstr "Διακοπή"
 
@@ -3070,7 +3073,7 @@ msgid "Run in a terminal"
 msgstr "Εκτέλεση σε τερματικό"
 
 #: apps/nav/main.c:265 apps/slynxsys/pages/menu.c:256
-#: apps/slynxsys/sshkeygen.c:945
+#: apps/slynxsys/sshkeygen.c:945 apps/slynxsys/tooldlg.c:312
 msgid "Create"
 msgstr "Δημιουργία"
 
@@ -3434,7 +3437,7 @@ msgstr "Συσκευή"
 #: apps/slynxsys/conndlg.c:143 apps/slynxsys/conndlg.c:147
 #: apps/slynxsys/pages/keyring.c:203 apps/slynxsys/pages/keyring.c:342
 #: apps/slynxsys/pages/remote.c:389 apps/slynxsys/pages/wireguard.c:334
-#: apps/slynxsys/pages/wireguard.c:338
+#: apps/slynxsys/pages/wireguard.c:338 apps/slynxsys/tooldlg.c:280
 msgid "Address"
 msgstr "Διεύθυνση"
 
@@ -3702,7 +3705,7 @@ msgstr ""
 "αυτόν τον υπολογιστή. Αυτό του AIcove ξεκινά και σταματά εδώ."
 
 #: apps/slynxsys/pages/aihelp.c:141 apps/slynxsys/pages/models.c:380
-#: apps/slynxsys/pages/services.c:37 apps/slynxsys/pages/tools.c:31
+#: apps/slynxsys/pages/services.c:37 apps/slynxsys/pages/tools.c:34
 #: apps/slynxsys/pages/web.c:133 apps/slynxsys/pages/web.c:150
 #: apps/slynxsys/pages/web.c:183
 msgid "running"
@@ -3713,7 +3716,7 @@ msgid "starting …"
 msgstr "εκκίνηση …"
 
 #: apps/slynxsys/pages/aihelp.c:141 apps/slynxsys/pages/services.c:37
-#: apps/slynxsys/pages/tools.c:31 apps/slynxsys/pages/web.c:133
+#: apps/slynxsys/pages/tools.c:34 apps/slynxsys/pages/web.c:133
 #: apps/slynxsys/pages/web.c:150 apps/slynxsys/pages/web.c:183
 msgid "stopped"
 msgstr "σταματημένο"
@@ -3854,7 +3857,7 @@ msgid "Couldn't use \"%s\"."
 msgstr "Δεν ήταν δυνατή η χρήση του «%s»."
 
 #: apps/slynxsys/pages/appearance.c:744 apps/slynxsys/pages/input.c:53
-#: apps/slynxsys/pages/input.c:319
+#: apps/slynxsys/pages/input.c:319 apps/slynxsys/tooldlg.c:166
 msgid "Really delete?"
 msgstr "Σίγουρα διαγραφή;"
 
@@ -3863,7 +3866,7 @@ msgstr "Σίγουρα διαγραφή;"
 msgid "Click again to delete \"%s\"."
 msgstr "Κάντε ξανά κλικ για να διαγραφεί το «%s»."
 
-#: apps/slynxsys/pages/appearance.c:750
+#: apps/slynxsys/pages/appearance.c:750 apps/slynxsys/tooldlg.c:175
 #, c-format
 msgid "\"%s\" is deleted."
 msgstr "Το «%s» διαγράφηκε."
@@ -3893,7 +3896,7 @@ msgstr "Χρήση"
 
 #: apps/slynxsys/pages/appearance.c:806 apps/slynxsys/pages/appearance.c:944
 #: apps/slynxsys/pages/input.c:318 apps/slynxsys/pages/keyring.c:53
-#: apps/slynxsys/pages/keyring.c:208
+#: apps/slynxsys/pages/keyring.c:208 apps/slynxsys/pages/tools.c:199
 msgid "Edit"
 msgstr "Επεξεργασία"
 
@@ -4079,6 +4082,7 @@ msgid "→"
 msgstr "→"
 
 #: apps/slynxsys/pages/appearance.c:1016 apps/slynxsys/sshkeygen.c:871
+#: apps/slynxsys/tooldlg.c:274
 msgid "Choose…"
 msgstr "Επιλογή…"
 
@@ -5159,7 +5163,7 @@ msgstr ""
 msgid "Passwords & keyring"
 msgstr "Κωδικοί & κλειδοθήκη"
 
-#: apps/slynxsys/pages/menu.c:257
+#: apps/slynxsys/pages/menu.c:257 apps/slynxsys/tooldlg.c:260
 msgid "New category"
 msgstr "Νέα κατηγορία"
 
@@ -5191,6 +5195,7 @@ msgid "Remove from the menu"
 msgstr "Αφαίρεση από το μενού"
 
 #: apps/slynxsys/pages/menu.c:338 apps/slynxsys/pages/menu.c:463
+#: apps/slynxsys/tooldlg.c:245
 msgid "New category…"
 msgstr "Νέα κατηγορία…"
 
@@ -5216,9 +5221,9 @@ msgid "slynxnav"
 msgstr "slynxnav"
 
 #: apps/slynxsys/pages/models.c:322 apps/slynxsys/pages/services.c:70
-#: apps/slynxsys/pages/tools.c:38 apps/slynxsys/pages/tools.c:159
+#: apps/slynxsys/pages/tools.c:41 apps/slynxsys/pages/tools.c:198
 #: apps/slynxsys/pages/web.c:142 apps/slynxsys/pages/web.c:521
-#: apps/traffic/main.c:591
+#: apps/slynxsys/tooldlg.c:268 apps/traffic/main.c:591
 msgid "Start"
 msgstr "Έναρξη"
 
@@ -5656,7 +5661,7 @@ msgstr "Ανάγνωση του αρχείου στη μνήμη αντί για
 msgid "The model"
 msgstr "Το μοντέλο"
 
-#: apps/slynxsys/pages/models.c:1471
+#: apps/slynxsys/pages/models.c:1471 apps/slynxsys/tooldlg.c:253
 msgid "Description"
 msgstr "Περιγραφή"
 
@@ -6836,7 +6841,7 @@ msgstr "Σύγκριση με"
 msgid "auto: meld, kdiff3, kompare or diffuse"
 msgstr "auto: meld, kdiff3, kompare ή diffuse"
 
-#: apps/slynxsys/pages/programs.c:534 apps/slynxsys/pages/tools.c:173
+#: apps/slynxsys/pages/programs.c:534 apps/slynxsys/pages/tools.c:213
 msgid "Tools"
 msgstr "Εργαλεία"
 
@@ -7939,11 +7944,11 @@ msgstr "Δεξί κλικ"
 msgid "Terminal"
 msgstr "Τερματικό"
 
-#: apps/slynxsys/pages/tools.c:31
+#: apps/slynxsys/pages/tools.c:34
 msgid "starting…"
 msgstr "εκκίνηση…"
 
-#: apps/slynxsys/pages/tools.c:81
+#: apps/slynxsys/pages/tools.c:112
 #, c-format
 msgid ""
 "%s has no log yet (it's written while slynx or AIcove keeps it running)."
@@ -7951,26 +7956,27 @@ msgstr ""
 "Το %s δεν έχει ακόμα καταγραφή (γράφεται όσο το slynx ή το AIcove το κρατά "
 "σε λειτουργία)."
 
-#. TRANSLATORS: the words after the colon are the file's keys: keep them in English
-#: apps/slynxsys/pages/tools.c:116
-#, c-format
-msgid ""
-"No tools yet. Each one is a small text file in %s (AIcove's Tools tab makes "
-"them too): name, group, start, stop, address, button: Label | command."
-msgstr ""
-"Κανένα εργαλείο ακόμα. Το καθένα είναι ένα μικρό αρχείο κειμένου στο %s (τα "
-"φτιάχνει και η καρτέλα Tools του AIcove): name, group, start, stop, address, "
-"button: Label | command."
+#: apps/slynxsys/pages/tools.c:147
+msgid "New tool…"
+msgstr "Νέο εργαλείο…"
 
-#: apps/slynxsys/pages/tools.c:167
+#: apps/slynxsys/pages/tools.c:151
+#, c-format
+msgid "No tools yet: New tool… makes one. Each is a small text file in %s."
+msgstr ""
+"Δεν υπάρχουν ακόμα εργαλεία: το «Νέο εργαλείο…» φτιάχνει ένα. Το καθένα "
+"είναι ένα μικρό αρχείο κειμένου στο %s."
+
+#: apps/slynxsys/pages/tools.c:207
 #, c-format
 msgid ""
-"The same tools as AIcove's (%s): started here, they run there too. Commands "
-"marked \"terminal\" (asking for a password) open in a terminal window."
+"Your tools are files in %s; AIcove uses the same ones: started here, they "
+"run there too. Commands marked \"terminal\" (asking for a password) open in "
+"a terminal window."
 msgstr ""
-"Τα ίδια εργαλεία με του AIcove (%s): όταν ξεκινούν εδώ, τρέχουν και εκεί. Οι "
-"εντολές με σήμανση \"terminal\" (που ζητούν κωδικό) ανοίγουν σε παράθυρο "
-"τερματικού."
+"Τα εργαλεία σας είναι αρχεία στο %s· το AIcove χρησιμοποιεί τα ίδια: όταν "
+"ξεκινούν εδώ, τρέχουν κι εκεί. Οι εντολές με «terminal» (που ζητούν κωδικό) "
+"ανοίγουν σε παράθυρο τερματικού."
 
 #: apps/slynxsys/pages/updates.c:151
 msgid "held back (your blacklist)"
@@ -9044,40 +9050,255 @@ msgstr ""
 msgid "Change"
 msgstr "Αλλαγή"
 
-#: apps/slynxsys/tools.c:321
+#: apps/slynxsys/tooldlg.c:50
+msgid "Nothing to try: the command is empty."
+msgstr "Τίποτα για δοκιμή: η εντολή είναι κενή."
+
+#: apps/slynxsys/tooldlg.c:54
+msgid "It runs in a terminal window: Enter closes it when it's done."
+msgstr "Τρέχει σε παράθυρο τερματικού: το Enter το κλείνει όταν τελειώσει."
+
+#: apps/slynxsys/tooldlg.c:122
+msgid "An action needs both: what its button says and its command."
+msgstr ""
+"Μια ενέργεια θέλει και τα δύο: τι γράφει το κουμπί της και την εντολή της."
+
+#: apps/slynxsys/tooldlg.c:126
+msgid "An action's button can't have a | in it (the file uses it)."
+msgstr ""
+"Το κουμπί μιας ενέργειας δεν μπορεί να έχει | (το χρησιμοποιεί το αρχείο)."
+
+#: apps/slynxsys/tooldlg.c:134
+msgid "It needs a name."
+msgstr "Χρειάζεται όνομα."
+
+#: apps/slynxsys/tooldlg.c:138
+msgid "Give the new category a name."
+msgstr "Δώστε όνομα στη νέα κατηγορία."
+
+#: apps/slynxsys/tooldlg.c:142
+msgid "It needs something to do: a start command, an address or an action."
+msgstr ""
+"Χρειάζεται κάτι να κάνει: μια εντολή εκκίνησης, μια διεύθυνση ή μια ενέργεια."
+
+#: apps/slynxsys/tooldlg.c:151
+#, c-format
+msgid "\"%s\" is a new tool now."
+msgstr "Το «%s» είναι τώρα νέο εργαλείο."
+
+#: apps/slynxsys/tooldlg.c:151
+#, c-format
+msgid "\"%s\" is saved."
+msgstr "Το «%s» αποθηκεύτηκε."
+
+#: apps/slynxsys/tooldlg.c:167
+msgid ""
+"Click again to delete this tool (its file goes; what it started keeps "
+"running)."
+msgstr ""
+"Κάντε ξανά κλικ για να διαγραφεί αυτό το εργαλείο (φεύγει το αρχείο του· "
+"ό,τι ξεκίνησε συνεχίζει να τρέχει)."
+
+#: apps/slynxsys/tooldlg.c:172
+msgid "Couldn't delete it."
+msgstr "Δεν ήταν δυνατή η διαγραφή."
+
+#: apps/slynxsys/tooldlg.c:200 apps/slynxsys/tooldlg.c:298
+msgid "Try"
+msgstr "Δοκιμή"
+
+#: apps/slynxsys/tooldlg.c:219
+msgid "Edit tool"
+msgstr "Επεξεργασία εργαλείου"
+
+#: apps/slynxsys/tooldlg.c:219
+msgid "New tool"
+msgstr "Νέο εργαλείο"
+
+#: apps/slynxsys/tooldlg.c:220
+msgid ""
+"Something you start and stop here: a local site, a server, a tunnel, an AI "
+"helper …"
+msgstr ""
+"Κάτι που ξεκινάτε και σταματάτε εδώ: ένας τοπικός ιστότοπος, ένας "
+"διακομιστής, ένα τούνελ, ένας βοηθός AI …"
+
+#: apps/slynxsys/tooldlg.c:247
+msgid "The tool"
+msgstr "Το εργαλείο"
+
+#: apps/slynxsys/tooldlg.c:248
+msgid "what it's called in the list"
+msgstr "πώς λέγεται στη λίστα"
+
+#: apps/slynxsys/tooldlg.c:251
+msgid "a line under it (optional)"
+msgstr "μια γραμμή από κάτω (προαιρετικά)"
+
+#: apps/slynxsys/tooldlg.c:256
+msgid "Category"
+msgstr "Κατηγορία"
+
+#: apps/slynxsys/tooldlg.c:258
+msgid "its name: a tab on the Tools page"
+msgstr "το όνομά της: μια καρτέλα στη σελίδα Εργαλεία"
+
+#: apps/slynxsys/tooldlg.c:263
+msgid "Starting and stopping"
+msgstr "Εκκίνηση και διακοπή"
+
+#: apps/slynxsys/tooldlg.c:264
+msgid ""
+"Commands for the shell (sh -c), run in the folder below. A start command "
+"with no stop command is kept running by slynx: Stop ends it, Log shows what "
+"it says."
+msgstr ""
+"Εντολές για το κέλυφος (sh -c), που τρέχουν στον φάκελο παρακάτω. Μια εντολή "
+"εκκίνησης χωρίς εντολή διακοπής την κρατά σε λειτουργία το slynx: η Διακοπή "
+"τη σταματά, το Log δείχνει τι λέει."
+
+#: apps/slynxsys/tooldlg.c:266
+msgid "e.g. python3 -m http.server 8000"
+msgstr "π.χ. python3 -m http.server 8000"
+
+#: apps/slynxsys/tooldlg.c:269
+msgid "empty: slynx stops what it started"
+msgstr "κενό: το slynx σταματά ό,τι ξεκίνησε"
+
+#: apps/slynxsys/tooldlg.c:272
+msgid "where they run (empty: your home)"
+msgstr "πού τρέχουν (κενό: ο προσωπικός σας φάκελος)"
+
+#: apps/slynxsys/tooldlg.c:278
+msgid "http://localhost:8000, or host:port (Open, and whether it runs)"
+msgstr "http://localhost:8000, ή host:port (Άνοιγμα, και αν τρέχει)"
+
+#: apps/slynxsys/tooldlg.c:281
+msgid ""
+"Start and stop in a terminal window (for sudo, or when it asks something)"
+msgstr ""
+"Εκκίνηση και διακοπή σε παράθυρο τερματικού (για sudo, ή όταν ρωτά κάτι)"
+
+#: apps/slynxsys/tooldlg.c:284
+msgid "file names of other tools, with commas"
+msgstr "ονόματα αρχείων άλλων εργαλείων, με κόμματα"
+
+#: apps/slynxsys/tooldlg.c:286
+msgid "Stop first"
+msgstr "Διακοπή πρώτα"
+
+#: apps/slynxsys/tooldlg.c:287
+msgid ""
+"Those are stopped before this one starts (two that want the same port or the "
+"GPU)."
+msgstr ""
+"Αυτά σταματούν πριν ξεκινήσει αυτό (δύο που θέλουν την ίδια θύρα ή την GPU)."
+
+#: apps/slynxsys/tooldlg.c:289
+msgid "Actions"
+msgstr "Ενέργειες"
+
+#: apps/slynxsys/tooldlg.c:290
+msgid ""
+"Buttons of its own on its row (Logs, Deploy, Back up …): each runs its "
+"command in a terminal window."
+msgstr ""
+"Δικά του κουμπιά στη γραμμή του (Logs, Deploy, Αντίγραφο …): το καθένα "
+"τρέχει την εντολή του σε παράθυρο τερματικού."
+
+#: apps/slynxsys/tooldlg.c:294
+msgid "its button"
+msgstr "το κουμπί της"
+
+#: apps/slynxsys/tooldlg.c:296
+msgid "its command"
+msgstr "η εντολή της"
+
+#: apps/slynxsys/tooldlg.c:301
+msgid "Action 1"
+msgstr "Ενέργεια 1"
+
+#: apps/slynxsys/tooldlg.c:301
+msgid "Action 2"
+msgstr "Ενέργεια 2"
+
+#: apps/slynxsys/tooldlg.c:301
+msgid "Action 3"
+msgstr "Ενέργεια 3"
+
+#: apps/slynxsys/tooldlg.c:301
+msgid "Action 4"
+msgstr "Ενέργεια 4"
+
+#: apps/slynxsys/tooldlg.c:302
+msgid "Action 5"
+msgstr "Ενέργεια 5"
+
+#: apps/slynxsys/tooldlg.c:306
+msgid ""
+"Its file has more lines slynx doesn't show (AIcove's settings): they stay as "
+"they are."
+msgstr ""
+"Το αρχείο του έχει κι άλλες γραμμές που το slynx δεν δείχνει (ρυθμίσεις του "
+"AIcove): μένουν όπως είναι."
+
+#: apps/slynxsys/tools.c:70
+#, c-format
+msgid "Couldn't move %s to %s: %s"
+msgstr "Δεν ήταν δυνατή η μεταφορά του %s στο %s: %s"
+
+#: apps/slynxsys/tools.c:74
+#, c-format
+msgid "Moved to %s, but the link for AIcove couldn't be made: %s"
+msgstr "Μεταφέρθηκε στο %s, αλλά ο σύνδεσμος για το AIcove δεν έγινε: %s"
+
+#: apps/slynxsys/tools.c:94
+#, c-format
+msgid ""
+"Your tools moved from AIcove's folder to %s (AIcove still finds them there)."
+msgstr ""
+"Τα εργαλεία σας μεταφέρθηκαν από τον φάκελο του AIcove στο %s (το AIcove τα "
+"βρίσκει ακόμα εκεί)."
+
+#: apps/slynxsys/tools.c:368
 #, c-format
 msgid "Stopping %s …"
 msgstr "Διακοπή του %s …"
 
-#: apps/slynxsys/tools.c:326
+#: apps/slynxsys/tools.c:373
 #, c-format
 msgid "%s isn't running here."
 msgstr "Το %s δεν τρέχει εδώ."
 
-#: apps/slynxsys/tools.c:337
+#: apps/slynxsys/tools.c:384
 #, c-format
 msgid "%s stopped."
 msgstr "Το %s σταμάτησε."
 
-#: apps/slynxsys/tools.c:344
+#: apps/slynxsys/tools.c:391
 #, c-format
 msgid "%s has no start command."
 msgstr "Το %s δεν έχει εντολή εκκίνησης."
 
-#: apps/slynxsys/tools.c:358
+#: apps/slynxsys/tools.c:405
 #, c-format
 msgid "%s is already running."
 msgstr "Το %s τρέχει ήδη."
 
-#: apps/slynxsys/tools.c:363
+#: apps/slynxsys/tools.c:410
 #, c-format
 msgid "Couldn't start %s."
 msgstr "Δεν ήταν δυνατή η εκκίνηση του %s."
 
-#: apps/slynxsys/tools.c:373 apps/slynxsys/tools.c:380
+#: apps/slynxsys/tools.c:420 apps/slynxsys/tools.c:427
 #, c-format
 msgid "Starting %s …"
 msgstr "Εκκίνηση του %s …"
+
+#: apps/slynxsys/tools.c:514 apps/slynxsys/tools.c:538
+#, c-format
+msgid "Couldn't write %s: %s"
+msgstr "Δεν ήταν δυνατή η εγγραφή του %s: %s"
 
 #: apps/slynxsys/xkb.c:29
 msgid "Win + Space"
@@ -9439,6 +9660,16 @@ msgstr "απενεργοποιημένο"
 #: lib/w_tree.c:507
 msgid "empty: drag programs here"
 msgstr "κενό: σύρετε προγράμματα εδώ"
+
+#, c-format
+#~ msgid ""
+#~ "No tools yet. Each one is a small text file in %s (AIcove's Tools tab "
+#~ "makes them too): name, group, start, stop, address, button: Label | "
+#~ "command."
+#~ msgstr ""
+#~ "Κανένα εργαλείο ακόμα. Το καθένα είναι ένα μικρό αρχείο κειμένου στο %s "
+#~ "(τα φτιάχνει και η καρτέλα Tools του AIcove): name, group, start, stop, "
+#~ "address, button: Label | command."
 
 #~ msgid "As the system (LANG)"
 #~ msgstr "Όπως το σύστημα (LANG)"

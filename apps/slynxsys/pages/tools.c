@@ -1,13 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* Services → Tools: what you run on this machine (local sites, servers, the AI helpers, …):
- * AIcove's tools, one tab per group. Each one a row: running or not, Start / Stop, Open (its
- * address), its own buttons (Logs, From server, …), the log of what we keep running.
+/* Tools: what you run on this machine (local sites, servers, the AI helpers, …), one tab per
+ * category. Each one a row: running or not, Start / Stop, Open (its address), its own actions
+ * (Logs, From server, …), the log of what we keep running, Edit. New tool… makes one
+ * (../tooldlg.c, the same window as Edit).
  *
- * Read again every time the page opens, the state every few seconds. ../tools.c does the work,
- * the same way AIcove does: a tool started here is running there too. */
+ * Read again every time the page opens, the state every few seconds. ../tools.c does the work;
+ * AIcove reads the same files, so a tool started here is running there too. The first time,
+ * the tools AIcove kept in its own folder move here (a link left for it). */
 #include "../sys.h"
 #include "../tools.h"
+#include "../tooldlg.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,7 +25,7 @@ static struct {
     const char *group_names[MAX_GROUPS];
     int n_groups, tab;
     SxWidget *tabs;
-    SxWidget *state[TOOL_MAX], *run[TOOL_MAX], *stop[TOOL_MAX], *open[TOOL_MAX], *log[TOOL_MAX];
+    SxWidget *state[TOOL_MAX], *run[TOOL_MAX], *stop[TOOL_MAX], *open[TOOL_MAX], *log[TOOL_MAX], *edit[TOOL_MAX];
     SxWidget *button[TOOL_MAX][TOOL_BUTTONS];
 } P;
 
@@ -55,6 +58,31 @@ static void on_tab(SxWidget *w, void *data)
     show();
 }
 
+/* the tools' folder as you'd write it: ~/.config/slynx/tools */
+static const char *shown_dir(void)
+{
+    static char d[1100];
+    const char *h = getenv("HOME"), *t = tools_dir();
+    size_t hl = h ? strlen(h) : 0;
+    if (hl && !strncmp(t, h, hl) && t[hl] == '/')
+        snprintf(d, sizeof d, "~%s", t + hl);
+    else
+        snprintf(d, sizeof d, "%s", t);
+    return d;
+}
+
+/* saved or deleted in the Tool window: the page again, as the files are now */
+static void tools_changed(void)
+{
+    sys_go("tools");
+}
+
+static void on_new(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    tool_window_open(NULL, P.t, P.n, tools_changed);
+}
+
 static void on_tool(SxWidget *w, void *data)
 {
     int i = (int) (long) data;
@@ -69,6 +97,9 @@ static void on_tool(SxWidget *w, void *data)
             tool_start(P.t, P.n, t, msg, sizeof msg);
     } else if (w == P.stop[i]) {
         tool_stop(t, msg, sizeof msg);
+    } else if (w == P.edit[i]) {
+        tool_window_open(t, P.t, P.n, tools_changed);
+        return;
     } else if (w == P.open[i]) {
         tool_open(t);
     } else if (w == P.log[i]) {
@@ -109,13 +140,18 @@ static void build(SysForm *f)
     SxWindow *win = form_window(f);
     memset(&P, 0, sizeof P);
     P.form = f;
+    char moved[700];
+    if (!tools_move_from_aicove(moved, sizeof moved) || *moved)
+        sys_status(moved);
     P.n = tools_load(P.t, TOOL_MAX);
+    SxWidget *add = sx_button_new(win, _("New tool…"), SX_BUTTON_ACCENT);
+    sx_widget_on_change(add, on_new, NULL);
     if (!P.n) {
         char s[1300];
-        /* TRANSLATORS: the words after the colon are the file's keys: keep them in English */
-        snprintf(s, sizeof s, _("No tools yet. Each one is a small text file in %s (AIcove's Tools tab makes "
-                                "them too): name, group, start, stop, address, button: Label | command."), tools_dir());
+        snprintf(s, sizeof s, _("No tools yet: New tool… makes one. Each is a small text file in %s."), shown_dir());
         form_text(f, s);
+        SxWidget *only[] = { add };
+        form_line_left(f, only, 1);
         return;
     }
     for (int i = 0; i < P.n; i++) {
@@ -132,6 +168,9 @@ static void build(SysForm *f)
     P.tabs = sx_tabs_new(win, P.group_names, P.n_groups, 0);
     sx_widget_on_change(P.tabs, on_tab, NULL);
     form_header(f, P.tabs);         /* the tabs stay put; what's under them scrolls */
+    form_tab(f, 0);                 /* on every tab */
+    SxWidget *top[] = { add };
+    form_line_left(f, top, 1);
     for (int i = 0; i < P.n; i++) {
         Tool *t = &P.t[i];
         int tab = 1;
@@ -140,7 +179,7 @@ static void build(SysForm *f)
                 tab = g + 1;
         form_tab(f, tab);
         SxWidget *name = sx_label_new(win, t->title, SX_LABEL_NORMAL);
-        SxWidget *row[4 + TOOL_BUTTONS + 1];
+        SxWidget *row[5 + TOOL_BUTTONS + 1];
         int k = 0;
         P.state[i] = sx_label_new(win, "", SX_LABEL_DIM);
         row[k++] = P.state[i];
@@ -157,6 +196,7 @@ static void build(SysForm *f)
             row[k++] = P.stop[i] = button(win, _("Stop"), i);
         if (*t->start)
             row[k++] = P.run[i] = button(win, _("Start"), i);
+        row[k++] = P.edit[i] = button(win, _("Edit"), i);
         form_item(f, name, row, k);
         if (*t->desc)
             form_text(f, t->desc);
@@ -164,15 +204,15 @@ static void build(SysForm *f)
     }
     form_tab(f, 0);
     char s[1300];
-    snprintf(s, sizeof s, _("The same tools as AIcove's (%s): started here, they run there too. Commands marked "
-                            "\"terminal\" (asking for a password) open in a terminal window."), tools_dir());
+    snprintf(s, sizeof s, _("Your tools are files in %s; AIcove uses the same ones: started here, they run there "
+                            "too. Commands marked \"terminal\" (asking for a password) open in a terminal window."), shown_dir());
     form_text(f, s);
 }
 
 const SysPage page_tools = {
     .area = N_("Tools"), .name = N_("Tools"), .id = "tools",
-    .words = "tools programs servers running start stop logs sites local aicove",
-    .about = "What you run on this machine: local sites, servers, the AI helpers. Shared with AIcove's tools.",
+    .words = "tools programs servers running start stop logs sites local aicove new edit category actions",
+    .about = "What you run on this machine: local sites, servers, the AI helpers. New tool… makes one, Edit changes it.",
 
     .build = build, .load = load,
     .own_tabs = 1,

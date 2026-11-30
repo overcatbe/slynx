@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 06:24+0200\n"
+"POT-Creation-Date: 2026-11-30 06:32+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -458,7 +458,7 @@ msgstr ""
 #: apps/slynxsys/pages/appearance.c:330 apps/slynxsys/pages/appearance.c:349
 #: apps/slynxsys/pages/appearance.c:958 apps/slynxsys/pages/keyring.c:345
 #: apps/slynxsys/pages/models.c:1499 apps/slynxsys/pages/programs.c:612
-#: apps/slynxsys/xkbdlg.c:94
+#: apps/slynxsys/tooldlg.c:312 apps/slynxsys/xkbdlg.c:94
 msgid "Save"
 msgstr ""
 
@@ -909,7 +909,7 @@ msgstr ""
 msgid "Status"
 msgstr ""
 
-#: apps/files/git.c:568 apps/slynxsys/pages/tools.c:152
+#: apps/files/git.c:568 apps/slynxsys/pages/tools.c:191
 msgid "Log"
 msgstr ""
 
@@ -995,7 +995,8 @@ msgstr ""
 #: apps/files/props.c:226 apps/nav/main.c:255 apps/slynxsys/pages/keyring.c:332
 #: apps/slynxsys/pages/models.c:1470 apps/slynxsys/pages/network.c:605
 #: apps/slynxsys/pages/remote.c:388 apps/slynxsys/pages/wireguard.c:333
-#: apps/slynxsys/sshkeygen.c:867 apps/slynxsys/xkbdlg.c:160
+#: apps/slynxsys/sshkeygen.c:867 apps/slynxsys/tooldlg.c:250
+#: apps/slynxsys/xkbdlg.c:160
 msgid "Name"
 msgstr ""
 
@@ -1376,7 +1377,7 @@ msgstr ""
 
 #: apps/files/main.c:2426 apps/files/main.c:2457 apps/files/main.c:3177
 #: apps/files/main.c:3963 apps/files/main.c:3974 apps/files/openwith.c:62
-#: apps/files/openwith.c:153 apps/slynxsys/pages/tools.c:155
+#: apps/files/openwith.c:153 apps/slynxsys/pages/tools.c:194
 #: apps/slynxsys/pages/web.c:143
 msgid "Open"
 msgstr ""
@@ -1467,7 +1468,8 @@ msgstr ""
 #: apps/slynxsys/pages/wireguard.c:343 apps/slynxsys/passdlg.c:149
 #: apps/slynxsys/passdlg.c:258 apps/slynxsys/sshkeygen.c:464
 #: apps/slynxsys/sshkeygen.c:944 apps/slynxsys/sshkeygen.c:1151
-#: apps/slynxsys/xkbdlg.c:93 apps/slynxsys/xkbdlg.c:163
+#: apps/slynxsys/tooldlg.c:311 apps/slynxsys/xkbdlg.c:93
+#: apps/slynxsys/xkbdlg.c:163
 msgid "Close"
 msgstr ""
 
@@ -1930,6 +1932,7 @@ msgstr ""
 #: apps/slynxsys/pages/input.c:53 apps/slynxsys/pages/keyring.c:53
 #: apps/slynxsys/pages/keyring.c:421 apps/slynxsys/pages/models.c:322
 #: apps/slynxsys/pages/models.c:665 apps/slynxsys/pages/models.c:667
+#: apps/slynxsys/tooldlg.c:309
 msgid "Delete"
 msgstr ""
 
@@ -2092,7 +2095,7 @@ msgid "can't be opened (no permission)"
 msgstr ""
 
 #: apps/files/preview.c:890 apps/slynxsys/pages/programs.c:620
-#: apps/slynxsys/sshkeygen.c:874
+#: apps/slynxsys/sshkeygen.c:874 apps/slynxsys/tooldlg.c:277
 msgid "Folder"
 msgstr ""
 
@@ -2316,9 +2319,9 @@ msgstr ""
 
 #: apps/files/search.c:432 apps/slynxsys/pages/models.c:322
 #: apps/slynxsys/pages/models.c:1527 apps/slynxsys/pages/services.c:70
-#: apps/slynxsys/pages/tools.c:38 apps/slynxsys/pages/tools.c:157
+#: apps/slynxsys/pages/tools.c:41 apps/slynxsys/pages/tools.c:196
 #: apps/slynxsys/pages/web.c:142 apps/slynxsys/pages/web.c:522
-#: apps/traffic/main.c:592
+#: apps/slynxsys/tooldlg.c:271 apps/traffic/main.c:592
 msgid "Stop"
 msgstr ""
 
@@ -2937,7 +2940,7 @@ msgid "Run in a terminal"
 msgstr ""
 
 #: apps/nav/main.c:265 apps/slynxsys/pages/menu.c:256
-#: apps/slynxsys/sshkeygen.c:945
+#: apps/slynxsys/sshkeygen.c:945 apps/slynxsys/tooldlg.c:312
 msgid "Create"
 msgstr ""
 
@@ -3295,7 +3298,7 @@ msgstr ""
 #: apps/slynxsys/conndlg.c:143 apps/slynxsys/conndlg.c:147
 #: apps/slynxsys/pages/keyring.c:203 apps/slynxsys/pages/keyring.c:342
 #: apps/slynxsys/pages/remote.c:389 apps/slynxsys/pages/wireguard.c:334
-#: apps/slynxsys/pages/wireguard.c:338
+#: apps/slynxsys/pages/wireguard.c:338 apps/slynxsys/tooldlg.c:280
 msgid "Address"
 msgstr ""
 
@@ -3540,7 +3543,7 @@ msgid ""
 msgstr ""
 
 #: apps/slynxsys/pages/aihelp.c:141 apps/slynxsys/pages/models.c:380
-#: apps/slynxsys/pages/services.c:37 apps/slynxsys/pages/tools.c:31
+#: apps/slynxsys/pages/services.c:37 apps/slynxsys/pages/tools.c:34
 #: apps/slynxsys/pages/web.c:133 apps/slynxsys/pages/web.c:150
 #: apps/slynxsys/pages/web.c:183
 msgid "running"
@@ -3551,7 +3554,7 @@ msgid "starting …"
 msgstr ""
 
 #: apps/slynxsys/pages/aihelp.c:141 apps/slynxsys/pages/services.c:37
-#: apps/slynxsys/pages/tools.c:31 apps/slynxsys/pages/web.c:133
+#: apps/slynxsys/pages/tools.c:34 apps/slynxsys/pages/web.c:133
 #: apps/slynxsys/pages/web.c:150 apps/slynxsys/pages/web.c:183
 msgid "stopped"
 msgstr ""
@@ -3687,7 +3690,7 @@ msgid "Couldn't use \"%s\"."
 msgstr ""
 
 #: apps/slynxsys/pages/appearance.c:744 apps/slynxsys/pages/input.c:53
-#: apps/slynxsys/pages/input.c:319
+#: apps/slynxsys/pages/input.c:319 apps/slynxsys/tooldlg.c:166
 msgid "Really delete?"
 msgstr ""
 
@@ -3696,7 +3699,7 @@ msgstr ""
 msgid "Click again to delete \"%s\"."
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:750
+#: apps/slynxsys/pages/appearance.c:750 apps/slynxsys/tooldlg.c:175
 #, c-format
 msgid "\"%s\" is deleted."
 msgstr ""
@@ -3724,7 +3727,7 @@ msgstr ""
 
 #: apps/slynxsys/pages/appearance.c:806 apps/slynxsys/pages/appearance.c:944
 #: apps/slynxsys/pages/input.c:318 apps/slynxsys/pages/keyring.c:53
-#: apps/slynxsys/pages/keyring.c:208
+#: apps/slynxsys/pages/keyring.c:208 apps/slynxsys/pages/tools.c:199
 msgid "Edit"
 msgstr ""
 
@@ -3904,6 +3907,7 @@ msgid "→"
 msgstr ""
 
 #: apps/slynxsys/pages/appearance.c:1016 apps/slynxsys/sshkeygen.c:871
+#: apps/slynxsys/tooldlg.c:274
 msgid "Choose…"
 msgstr ""
 
@@ -4929,7 +4933,7 @@ msgstr ""
 msgid "Passwords & keyring"
 msgstr ""
 
-#: apps/slynxsys/pages/menu.c:257
+#: apps/slynxsys/pages/menu.c:257 apps/slynxsys/tooldlg.c:260
 msgid "New category"
 msgstr ""
 
@@ -4961,6 +4965,7 @@ msgid "Remove from the menu"
 msgstr ""
 
 #: apps/slynxsys/pages/menu.c:338 apps/slynxsys/pages/menu.c:463
+#: apps/slynxsys/tooldlg.c:245
 msgid "New category…"
 msgstr ""
 
@@ -4985,9 +4990,9 @@ msgid "slynxnav"
 msgstr ""
 
 #: apps/slynxsys/pages/models.c:322 apps/slynxsys/pages/services.c:70
-#: apps/slynxsys/pages/tools.c:38 apps/slynxsys/pages/tools.c:159
+#: apps/slynxsys/pages/tools.c:41 apps/slynxsys/pages/tools.c:198
 #: apps/slynxsys/pages/web.c:142 apps/slynxsys/pages/web.c:521
-#: apps/traffic/main.c:591
+#: apps/slynxsys/tooldlg.c:268 apps/traffic/main.c:591
 msgid "Start"
 msgstr ""
 
@@ -5410,7 +5415,7 @@ msgstr ""
 msgid "The model"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1471
+#: apps/slynxsys/pages/models.c:1471 apps/slynxsys/tooldlg.c:253
 msgid "Description"
 msgstr ""
 
@@ -6524,7 +6529,7 @@ msgstr ""
 msgid "auto: meld, kdiff3, kompare or diffuse"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:534 apps/slynxsys/pages/tools.c:173
+#: apps/slynxsys/pages/programs.c:534 apps/slynxsys/pages/tools.c:213
 msgid "Tools"
 msgstr ""
 
@@ -7550,29 +7555,31 @@ msgstr ""
 msgid "Terminal"
 msgstr ""
 
-#: apps/slynxsys/pages/tools.c:31
+#: apps/slynxsys/pages/tools.c:34
 msgid "starting…"
 msgstr ""
 
-#: apps/slynxsys/pages/tools.c:81
+#: apps/slynxsys/pages/tools.c:112
 #, c-format
 msgid ""
 "%s has no log yet (it's written while slynx or AIcove keeps it running)."
 msgstr ""
 
-#. TRANSLATORS: the words after the colon are the file's keys: keep them in English
-#: apps/slynxsys/pages/tools.c:116
-#, c-format
-msgid ""
-"No tools yet. Each one is a small text file in %s (AIcove's Tools tab makes "
-"them too): name, group, start, stop, address, button: Label | command."
+#: apps/slynxsys/pages/tools.c:147
+msgid "New tool…"
 msgstr ""
 
-#: apps/slynxsys/pages/tools.c:167
+#: apps/slynxsys/pages/tools.c:151
+#, c-format
+msgid "No tools yet: New tool… makes one. Each is a small text file in %s."
+msgstr ""
+
+#: apps/slynxsys/pages/tools.c:207
 #, c-format
 msgid ""
-"The same tools as AIcove's (%s): started here, they run there too. Commands "
-"marked \"terminal\" (asking for a password) open in a terminal window."
+"Your tools are files in %s; AIcove uses the same ones: started here, they "
+"run there too. Commands marked \"terminal\" (asking for a password) open in "
+"a terminal window."
 msgstr ""
 
 #: apps/slynxsys/pages/updates.c:151
@@ -8561,39 +8568,236 @@ msgstr ""
 msgid "Change"
 msgstr ""
 
-#: apps/slynxsys/tools.c:321
+#: apps/slynxsys/tooldlg.c:50
+msgid "Nothing to try: the command is empty."
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:54
+msgid "It runs in a terminal window: Enter closes it when it's done."
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:122
+msgid "An action needs both: what its button says and its command."
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:126
+msgid "An action's button can't have a | in it (the file uses it)."
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:134
+msgid "It needs a name."
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:138
+msgid "Give the new category a name."
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:142
+msgid "It needs something to do: a start command, an address or an action."
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:151
+#, c-format
+msgid "\"%s\" is a new tool now."
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:151
+#, c-format
+msgid "\"%s\" is saved."
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:167
+msgid ""
+"Click again to delete this tool (its file goes; what it started keeps "
+"running)."
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:172
+msgid "Couldn't delete it."
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:200 apps/slynxsys/tooldlg.c:298
+msgid "Try"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:219
+msgid "Edit tool"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:219
+msgid "New tool"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:220
+msgid ""
+"Something you start and stop here: a local site, a server, a tunnel, an AI "
+"helper …"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:247
+msgid "The tool"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:248
+msgid "what it's called in the list"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:251
+msgid "a line under it (optional)"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:256
+msgid "Category"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:258
+msgid "its name: a tab on the Tools page"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:263
+msgid "Starting and stopping"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:264
+msgid ""
+"Commands for the shell (sh -c), run in the folder below. A start command "
+"with no stop command is kept running by slynx: Stop ends it, Log shows what "
+"it says."
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:266
+msgid "e.g. python3 -m http.server 8000"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:269
+msgid "empty: slynx stops what it started"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:272
+msgid "where they run (empty: your home)"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:278
+msgid "http://localhost:8000, or host:port (Open, and whether it runs)"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:281
+msgid ""
+"Start and stop in a terminal window (for sudo, or when it asks something)"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:284
+msgid "file names of other tools, with commas"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:286
+msgid "Stop first"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:287
+msgid ""
+"Those are stopped before this one starts (two that want the same port or the "
+"GPU)."
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:289
+msgid "Actions"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:290
+msgid ""
+"Buttons of its own on its row (Logs, Deploy, Back up …): each runs its "
+"command in a terminal window."
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:294
+msgid "its button"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:296
+msgid "its command"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:301
+msgid "Action 1"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:301
+msgid "Action 2"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:301
+msgid "Action 3"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:301
+msgid "Action 4"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:302
+msgid "Action 5"
+msgstr ""
+
+#: apps/slynxsys/tooldlg.c:306
+msgid ""
+"Its file has more lines slynx doesn't show (AIcove's settings): they stay as "
+"they are."
+msgstr ""
+
+#: apps/slynxsys/tools.c:70
+#, c-format
+msgid "Couldn't move %s to %s: %s"
+msgstr ""
+
+#: apps/slynxsys/tools.c:74
+#, c-format
+msgid "Moved to %s, but the link for AIcove couldn't be made: %s"
+msgstr ""
+
+#: apps/slynxsys/tools.c:94
+#, c-format
+msgid ""
+"Your tools moved from AIcove's folder to %s (AIcove still finds them there)."
+msgstr ""
+
+#: apps/slynxsys/tools.c:368
 #, c-format
 msgid "Stopping %s …"
 msgstr ""
 
-#: apps/slynxsys/tools.c:326
+#: apps/slynxsys/tools.c:373
 #, c-format
 msgid "%s isn't running here."
 msgstr ""
 
-#: apps/slynxsys/tools.c:337
+#: apps/slynxsys/tools.c:384
 #, c-format
 msgid "%s stopped."
 msgstr ""
 
-#: apps/slynxsys/tools.c:344
+#: apps/slynxsys/tools.c:391
 #, c-format
 msgid "%s has no start command."
 msgstr ""
 
-#: apps/slynxsys/tools.c:358
+#: apps/slynxsys/tools.c:405
 #, c-format
 msgid "%s is already running."
 msgstr ""
 
-#: apps/slynxsys/tools.c:363
+#: apps/slynxsys/tools.c:410
 #, c-format
 msgid "Couldn't start %s."
 msgstr ""
 
-#: apps/slynxsys/tools.c:373 apps/slynxsys/tools.c:380
+#: apps/slynxsys/tools.c:420 apps/slynxsys/tools.c:427
 #, c-format
 msgid "Starting %s …"
+msgstr ""
+
+#: apps/slynxsys/tools.c:514 apps/slynxsys/tools.c:538
+#, c-format
+msgid "Couldn't write %s: %s"
 msgstr ""
 
 #: apps/slynxsys/xkb.c:29
