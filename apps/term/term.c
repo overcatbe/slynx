@@ -957,9 +957,29 @@ static int abs_row(int window_row)
     return (T.on_alt ? 0 : T.sb_n) - T.view_off + window_row;
 }
 
+/* A see-through window (32 bits, for terminal-opacity) whose background is fully opaque says so
+ * (_NET_WM_OPAQUE_REGION): the compositor then copies it straight, like any other window, instead of
+ * blending it and drawing everything under it again. Said again when the size or opacity changes. */
+static void tell_opaque(SxWindow *w, int argb)
+{
+    static int last_w = -1, last_h = -1, last_opaque = -1;
+    int opaque = argb && T.opacity >= 100;
+    if (w->w == last_w && w->h == last_h && opaque == last_opaque)
+        return;
+    last_w = w->w, last_h = w->h, last_opaque = opaque;
+    Atom a = XInternAtom(T.app->dpy, "_NET_WM_OPAQUE_REGION", False);
+    if (opaque) {
+        long r[4] = { 0, 0, w->w, w->h };
+        XChangeProperty(T.app->dpy, w->win, a, XA_CARDINAL, 32, PropModeReplace, (unsigned char *) r, 4);
+    } else {
+        XDeleteProperty(T.app->dpy, w->win, a);
+    }
+}
+
 static void paint(SxWindow *w, SxCanvas *c, void *data)
 {
     (void) data;
+    tell_opaque(w, c->argb);
     XftColor bg0 = color(T.def_bg);
     if (c->argb && T.opacity < 100) {
         /* see-through: Render wants the colour premultiplied by its alpha */

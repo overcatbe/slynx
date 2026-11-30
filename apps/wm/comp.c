@@ -56,10 +56,13 @@
 #include <X11/extensions/Xdamage.h>
 #include <X11/extensions/Xfixes.h>
 #include <X11/extensions/Xpresent.h>
+#include <X11/extensions/Xrandr.h>
 #include <X11/extensions/dpms.h>
 #include <X11/extensions/shape.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <strings.h>
 #include <time.h>
 
 #define NBUF 2
@@ -83,7 +86,16 @@ typedef struct CWin {
     /* where it is on the screen (its rectangle or shape) and its body (that without the round
      * corners), kept until it moves, changes size or shape: made for k* */
     XserverRegion ext_c, body_c;
-    int kx, ky, kw, kh, kr, kshape;
+    int kx, ky, kw, kh, kr, kshape, koreg;
+    /* a see-through (ARGB) program that says which of it is opaque anyway (_NET_WM_OPAQUE_REGION,
+     * as xfwm4 reads it): that part, relative to this window; None: all of it may be see-through */
+    XserverRegion oreg;
+    int oreg_serial;
+    XserverRegion opq_c;        /* that part on the screen, inside the body (made with the above) */
+    /* a slow program (comp_set_slow): what it drew, held back until its turn comes */
+    int slow;
+    XserverRegion held;
+    struct timespec shown;      /* when its drawing was last let through */
     XserverRegion clip;         /* while a frame is drawn: what of it no opaque window above hides */
     /* a WM frame just shown: hidden until its program has drawn (or WAIT_MS went by) */
     Window client;              /* the program's window in it, while waiting; None otherwise */
@@ -134,11 +146,59 @@ static int PENDING;             /* a frame was handed to Present, not on the scr
 static struct timespec PENDING_SINCE;
 static unsigned PRESENT_SERIAL;
 static Picture OVERLAY_PICTURE; /* only without Present */
+/* Without Present nothing waits for the screen: frames are copied at most once per refresh
+ * (FRAME_MS, from the fastest screen XRandR knows; 60 Hz if it doesn't say), never more often
+ * than the screen can show them. A busy browser would otherwise get hundreds a second. */
+static int FRAME_MS = 16;
+static struct timespec LAST_COPY;
+/* Slow programs (wm: slow = steam): some redraw all of their window 60 times a second doing
+ * nothing (the Steam client does). What they draw is shown at most SLOW_MS_FOCUS apart while they
+ * have the focus, SLOW_MS_BEHIND apart while they don't; in between it's collected, nothing lost. */
+static char SLOW_LIST[512];
+/* programs that go straight to the screen whenever they're the top window, windowed too
+ * (wm: direct = <WM_CLASS names>): games that want no vsync and no compositing */
+static char DIRECT_LIST[512];
+static int SLOW_MS_FOCUS = 33, SLOW_MS_BEHIND = 100;
+static Window FOCUS_FRAME;
 static int DIRECT;              /* a fullscreen game draws to the screen itself: we stand aside */
 static int ALLOW_DIRECT = 1;
-static Atom NET_STATE, NET_FULLSCREEN, BYPASS;
+static Atom NET_STATE, NET_FULLSCREEN, BYPASS, OPAQUE_REGION, NET_HIDDEN, WM_STATE_ATOM;
 
 static void comp_resize(int w, int h);
+
+/* the fastest refresh of the screens that are on, as ms per frame */
+static void read_refresh(void)
+{
+    int ev, err;
+    double hz = 0;
+    if (XRRQueryExtension(D, &ev, &err)) {
+        XRRScreenResources *r = XRRGetScreenResourcesCurrent(D, ROOT);
+        for (int i = 0; r && i < r->ncrtc; i++) {
+            XRRCrtcInfo *c = XRRGetCrtcInfo(D, r, r->crtcs[i]);
+            for (int m = 0; c && c->mode && m < r->nmode; m++) {
+                XRRModeInfo *mi = &r->modes[m];
+                if (mi->id != c->mode || !mi->hTotal || !mi->vTotal)
+                    continue;
+                double v = (double) mi->dotClock / ((double) mi->hTotal * mi->vTotal);
+                if (mi->modeFlags & RR_DoubleScan)
+                    v /= 2;
+                if (mi->modeFlags & RR_Interlace)
+                    v *= 2;
+                if (v > hz)
+                    hz = v;
+            }
+            if (c)
+                XRRFreeCrtcInfo(c);
+        }
+        if (r)
+            XRRFreeScreenResources(r);
+    }
+    if (hz < 20 || hz > 1000)
+        hz = 60;
+    FRAME_MS = (int) (1000.0 / hz);
+    if (FRAME_MS < 1)
+        FRAME_MS = 1;
+}
 
 /* ---- X errors while we set up ---- */
 static int TRAPPED;
@@ -357,12 +417,15 @@ static void regions(CWin *w)
 {
     int ww = w->w + 2 * w->bw, hh = w->h + 2 * w->bw, r = corner_r(w);
     if (w->ext_c && w->kx == w->x && w->ky == w->y && w->kw == ww && w->kh == hh && w->kr == r &&
-        w->kshape == w->shape_serial)
+        w->kshape == w->shape_serial && w->koreg == w->oreg_serial)
         return;
     if (w->ext_c)
         XFixesDestroyRegion(D, w->ext_c);
     if (w->body_c)
         XFixesDestroyRegion(D, w->body_c);
+    if (w->opq_c)
+        XFixesDestroyRegion(D, w->opq_c);
+    w->opq_c = None;
     w->ext_c = extents(w);
     w->body_c = XFixesCreateRegion(D, NULL, 0);
     XFixesCopyRegion(D, w->body_c, w->ext_c);
@@ -377,7 +440,14 @@ static void regions(CWin *w)
         XFixesSubtractRegion(D, w->body_c, w->body_c, cr);
         XFixesDestroyRegion(D, cr);
     }
+    if (w->oreg) {              /* the part it says is opaque, on the screen, never past its body */
+        w->opq_c = XFixesCreateRegion(D, NULL, 0);
+        XFixesCopyRegion(D, w->opq_c, w->oreg);
+        XFixesTranslateRegion(D, w->opq_c, w->x + w->bw, w->y + w->bw);
+        XFixesIntersectRegion(D, w->opq_c, w->opq_c, w->body_c);
+    }
     w->kx = w->x, w->ky = w->y, w->kw = ww, w->kh = hh, w->kr = r, w->kshape = w->shape_serial;
+    w->koreg = w->oreg_serial;
 }
 
 static void free_regions(CWin *w)
@@ -386,17 +456,72 @@ static void free_regions(CWin *w)
         XFixesDestroyRegion(D, w->ext_c);
     if (w->body_c)
         XFixesDestroyRegion(D, w->body_c);
-    w->ext_c = w->body_c = None;
+    if (w->opq_c)
+        XFixesDestroyRegion(D, w->opq_c);
+    if (w->oreg)
+        XFixesDestroyRegion(D, w->oreg);
+    w->ext_c = w->body_c = w->opq_c = w->oreg = None;
 }
 
-/* what of it hides everything below: its body, when it's shown, has drawn, is no see-through
- * kind (ARGB) and isn't fading; else None */
+/* what of it hides everything below, when it's shown, has drawn and isn't fading: its body, or for
+ * a see-through kind (ARGB) the part it says is opaque; else None */
 static XserverRegion opaque_of(CWin *w)
 {
-    if (!w->mapped || !w->damaged || w->input_only || w->argb || w->fade || w->ghost)
+    if (!w->mapped || !w->damaged || w->input_only || w->fade || w->ghost)
+        return None;
+    if (w->argb && !w->oreg)
         return None;
     regions(w);
-    return w->body_c;
+    return w->argb ? w->opq_c : w->body_c;
+}
+
+static Window (*CLIENT_Q)(Window frame);   /* set by comp_client_query, below */
+static void read_slow(struct CWin *w);
+static void drop_held(struct CWin *w);
+
+/* _NET_WM_OPAQUE_REGION: on the program's window in a frame (where it is in the frame counted
+ * in), on the window itself otherwise. Only see-through windows need it. */
+static void read_opaque(CWin *w)
+{
+    if (w->oreg)
+        XFixesDestroyRegion(D, w->oreg);
+    w->oreg = None;
+    w->oreg_serial++;
+    if (!w->argb || w->input_only || w->ghost)
+        return;
+    Window src = w->framed && CLIENT_Q ? CLIENT_Q(w->id) : w->id;
+    if (!src)
+        return;
+    int (*old)(Display *, XErrorEvent *) = XSetErrorHandler(trap);     /* the program may be gone */
+    TRAPPED = 0;
+    Atom type;
+    int fmt;
+    unsigned long n = 0, after;
+    unsigned char *data = NULL;
+    int ox = 0, oy = 0;
+    if (src != w->id) {
+        XWindowAttributes wa;
+        if (XGetWindowAttributes(D, src, &wa))
+            ox = wa.x + wa.border_width, oy = wa.y + wa.border_width;
+    }
+    if (XGetWindowProperty(D, src, OPAQUE_REGION, 0, 4 * 256, False, XA_CARDINAL, &type, &fmt, &n, &after,
+                           &data) == Success && data && fmt == 32 && n >= 4 && !TRAPPED) {
+        long *v = (long *) data;
+        int nr = (int) (n / 4);
+        XRectangle *rc = calloc((size_t) nr, sizeof *rc);
+        for (int i = 0; rc && i < nr; i++) {
+            rc[i].x = (short) (v[4 * i] + ox);
+            rc[i].y = (short) (v[4 * i + 1] + oy);
+            rc[i].width = (unsigned short) (v[4 * i + 2] > 0 ? v[4 * i + 2] : 0);
+            rc[i].height = (unsigned short) (v[4 * i + 3] > 0 ? v[4 * i + 3] : 0);
+        }
+        if (rc)
+            w->oreg = XFixesCreateRegion(D, rc, nr);
+        free(rc);
+    }
+    if (data)
+        XFree(data);
+    XSetErrorHandler(old);
 }
 
 /* a window's shadow: its outline (round corners too) blurred, as alpha, SHADOW_R larger all round;
@@ -510,8 +635,11 @@ void comp_client_query(Window (*q)(Window frame))
 {
     CLIENT_Q = q;
     for (CWin *w = BOTTOM; w; w = w->above)      /* the windows there before it was told */
-        if (!w->input_only && !w->ghost)
+        if (!w->input_only && !w->ghost) {
             w->framed = CLIENT_Q && CLIENT_Q(w->id) != None;
+            read_opaque(w);                     /* now its program's window can be found */
+            read_slow(w);
+        }
 }
 
 void comp_round_query(int (*q)(Window id, int *ring))
@@ -578,6 +706,8 @@ static void add_win(Window id, Window sibling, int on_top)
         link_above(w, sibling);
     if (wa.map_state == IsViewable) {
         w->mapped = 1;
+        read_opaque(w);
+        read_slow(w);
         w->damaged = 1;         /* windows that were there before us: show what they have */
         if (!w->input_only)
             add_damage(area(w));
@@ -600,9 +730,95 @@ static void remove_win(CWin *w, int destroyed)
         XDamageDestroy(D, w->damage);   /* a destroyed window takes its Damage with it */
     free_picture(w);
     free_regions(w);
+    drop_held(w);
     free_shadow(w);
     unlink_win(w);
     free(w);
+}
+
+/* ---- slow programs ---- */
+static int class_in(const char *list, const char *cls)
+{
+    if (!cls || !*cls)
+        return 0;
+    const char *p = list;
+    size_t n = strlen(cls);
+    while (*p) {
+        while (*p == ',' || *p == ' ')
+            p++;
+        size_t k = strcspn(p, ", ");
+        if (k == n && !strncasecmp(p, cls, n))
+            return 1;
+        p += k;
+    }
+    return 0;
+}
+
+/* its program's class (WM_CLASS, either half) in the list? */
+static void read_slow(CWin *w)
+{
+    w->slow = 0;
+    if (!*SLOW_LIST || w->input_only || w->ghost)
+        return;
+    Window src = w->framed && CLIENT_Q ? CLIENT_Q(w->id) : w->id;
+    if (!src)
+        return;
+    int (*old)(Display *, XErrorEvent *) = XSetErrorHandler(trap);
+    XClassHint ch = { NULL, NULL };
+    if (XGetClassHint(D, src, &ch)) {
+        w->slow = class_in(SLOW_LIST, ch.res_class) || class_in(SLOW_LIST, ch.res_name);
+        XFree(ch.res_name);
+        XFree(ch.res_class);
+    }
+    XSetErrorHandler(old);
+}
+
+static void drop_held(CWin *w)
+{
+    if (w->held)
+        XFixesDestroyRegion(D, w->held);
+    w->held = None;
+}
+
+/* held drawing whose turn has come goes to the screen; ms until the next one is due, or -1 */
+static int slow_due(void)
+{
+    int next = -1;
+    for (CWin *w = BOTTOM; w; w = w->above) {
+        if (!w->held)
+            continue;
+        int every = w->id == FOCUS_FRAME ? SLOW_MS_FOCUS : SLOW_MS_BEHIND;
+        long ms = ms_since(&w->shown);
+        if (ms >= every) {
+            add_damage(w->held);        /* takes the region */
+            w->held = None;
+            clock_gettime(CLOCK_MONOTONIC, &w->shown);
+            continue;
+        }
+        int left = (int) (every - ms);
+        if (next < 0 || left < next)
+            next = left;
+    }
+    return next;
+}
+
+void comp_set_slow(const char *classes, int fps_focus, int fps_behind)
+{
+    snprintf(SLOW_LIST, sizeof SLOW_LIST, "%s", classes ? classes : "");
+    SLOW_MS_FOCUS = 1000 / (fps_focus > 0 ? fps_focus : 30);
+    SLOW_MS_BEHIND = 1000 / (fps_behind > 0 ? fps_behind : 10);
+    for (CWin *w = BOTTOM; w; w = w->above) {
+        read_slow(w);
+        if (!w->slow && w->held) {
+            add_damage(w->held);
+            w->held = None;
+        }
+    }
+}
+
+void comp_set_focus(Window frame)
+{
+    FOCUS_FRAME = frame;
 }
 
 /* ---- a new frame waits for its program ---- */
@@ -663,6 +879,9 @@ static void on_map(Window id)
     w->fade = 0;                /* shown again while fading out: from the start */
     free_picture(w);
     read_shape(w);
+    read_opaque(w);
+    read_slow(w);
+    drop_held(w);
     wait_stop(w);
     wait_start(w);              /* a WM frame: until its program has drawn too */
 }
@@ -674,6 +893,7 @@ static void on_unmap(Window id)
         return;
     wait_stop(w);
     w->mapped = 0;
+    drop_held(w);               /* its whole area is drawn anew below anyway */
     if (!w->input_only && w->damaged)
         add_damage(area(w));
     /* it fades out from its last picture, kept until then: only while its program is still in
@@ -745,6 +965,16 @@ static void on_damage(XDamageNotifyEvent *e)
         XserverRegion o = opaque_of(x);
         if (o)
             XFixesSubtractRegion(D, parts, parts, o);
+    }
+    if (w->slow) {              /* a slow program: kept until its turn (slow_due) */
+        if (w->held) {
+            XFixesUnionRegion(D, w->held, w->held, parts);
+            XFixesDestroyRegion(D, parts);
+        } else {
+            w->held = parts;
+        }
+        slow_due();
+        return;
     }
     add_damage(parts);
 }
@@ -916,6 +1146,52 @@ static int wants_direct(Window top)
     return said;
 }
 
+/* minimised: WM_STATE Iconic or _NET_WM_STATE_HIDDEN on the program's window. Wine maps its
+ * windows again and says fullscreen again by itself while minimised (Dune, WoW): such a window
+ * never gets the screen. */
+static int is_minimised(Window w)
+{
+    Atom type;
+    int format;
+    unsigned long n, after;
+    unsigned char *data = NULL;
+    int yes = 0;
+    if (XGetWindowProperty(D, w, WM_STATE_ATOM, 0, 2, False, WM_STATE_ATOM, &type, &format, &n, &after, &data) ==
+            Success && data && format == 32 && n >= 1)
+        yes = ((long *) data)[0] == IconicState;
+    if (data)
+        XFree(data);
+    data = NULL;
+    if (!yes && XGetWindowProperty(D, w, NET_STATE, 0, 32, False, XA_ATOM, &type, &format, &n, &after, &data) ==
+                    Success && data && format == 32)
+        for (unsigned long i = 0; i < n; i++)
+            yes |= ((Atom *) data)[i] == NET_HIDDEN;
+    if (data)
+        XFree(data);
+    return yes;
+}
+
+/* the program's window: inside slynx-wm's frame, or the window itself */
+static Window program_of(CWin *w)
+{
+    Window c = w->framed && CLIENT_Q ? CLIENT_Q(w->id) : None;
+    return c ? c : w->id;
+}
+
+static int in_direct_list(Window w)
+{
+    if (!*DIRECT_LIST)
+        return 0;
+    XClassHint ch = { NULL, NULL };
+    int yes = 0;
+    if (XGetClassHint(D, w, &ch)) {
+        yes = class_in(DIRECT_LIST, ch.res_class) || class_in(DIRECT_LIST, ch.res_name);
+        XFree(ch.res_name);
+        XFree(ch.res_class);
+    }
+    return yes;
+}
+
 /* into the session log: when a game went straight to the screen and when the desktop came back
  * (with the window, so a screen that stayed dark can be told apart from one that never switched) */
 static Window DIRECT_WIN;
@@ -1055,7 +1331,12 @@ static void go_direct(int on)
     long v = on;
     XChangeProperty(D, ROOT, XInternAtom(D, "_SLYNX_DIRECT", False), XA_CARDINAL, 32, PropModeReplace,
                     (unsigned char *) &v, 1);
+    XFlush(D);                          /* switched from the timer, right before the main loop waits */
 }
+
+#define DIRECT_DELAY_MS 500
+static Window DIRECT_CAND;      /* would go straight to the screen: since DIRECT_CAND_SINCE */
+static struct timespec DIRECT_CAND_SINCE;
 
 /* after anything that could change it: the top window, its size, its state */
 static void check_direct(void)
@@ -1068,12 +1349,45 @@ static void check_direct(void)
             break;
         }
     int direct = 0;
-    if (ALLOW_DIRECT && top && !top->argb && !top->shaped && top->x <= 0 && top->y <= 0 &&
-        top->x + top->w + 2 * top->bw >= SW && top->y + top->h + 2 * top->bw >= SH)
-        direct = wants_direct(top->id) == 1;
-    if (direct && !DIRECT)
-        DIRECT_WIN = top->id;
-    go_direct(direct);
+    if (ALLOW_DIRECT && top && !top->argb && !top->shaped) {
+        int (*old)(Display *, XErrorEvent *) = XSetErrorHandler(trap);     /* the program may be gone */
+        Window prog = program_of(top);
+        if (!is_minimised(prog)) {
+            if (top->x <= 0 && top->y <= 0 && top->x + top->w + 2 * top->bw >= SW &&
+                top->y + top->h + 2 * top->bw >= SH)
+                direct = wants_direct(top->id) == 1;
+            if (!direct && in_direct_list(prog) && wants_direct(top->id) != 0)
+                direct = 1;     /* wm: direct = …, windowed too (unless it asks never to be) */
+        }
+        XSetErrorHandler(old);
+    }
+    if (!direct) {              /* back to compositing: at once */
+        DIRECT_CAND = None;
+        go_direct(0);
+        return;
+    }
+    if (DIRECT)
+        return;
+    /* to the screen only once it has stayed so for DIRECT_DELAY_MS (as picom's
+     * unredir-if-possible-delay): a game flipping its fullscreen on and off, or Wine mapping a
+     * minimised window again, doesn't make the screen switch back and forth */
+    if (DIRECT_CAND != top->id) {
+        DIRECT_CAND = top->id;
+        clock_gettime(CLOCK_MONOTONIC, &DIRECT_CAND_SINCE);
+        return;
+    }
+    if (ms_since(&DIRECT_CAND_SINCE) < DIRECT_DELAY_MS)
+        return;
+    DIRECT_CAND = None;
+    DIRECT_WIN = top->id;
+    go_direct(1);
+}
+
+void comp_set_direct_list(const char *classes)
+{
+    snprintf(DIRECT_LIST, sizeof DIRECT_LIST, "%s", classes ? classes : "");
+    if (ACTIVE)
+        check_direct();
 }
 
 void comp_allow_direct(int allow)
@@ -1101,6 +1415,15 @@ void comp_event(XEvent *ev)
     case PropertyNotify:
         if (ev->xproperty.atom == NET_STATE || ev->xproperty.atom == BYPASS)
             check_direct();
+        if (ev->xproperty.atom == OPAQUE_REGION)
+            for (CWin *w = BOTTOM; w; w = w->above)
+                if (w->argb && !w->input_only && !w->ghost &&
+                    (w->id == ev->xproperty.window || (w->framed && CLIENT_Q && CLIENT_Q(w->id) == ev->xproperty.window))) {
+                    read_opaque(w);
+                    if (w->mapped && w->damaged)
+                        add_damage(area(w));
+                    break;
+                }
         break;
     }
 }
@@ -1176,8 +1499,11 @@ void comp_paint(void)
         rebuild();
     if (comp_fading())
         fades_tick();
+    slow_due();
     if (!WANT_FRAME)
         return;
+    if (!USE_PRESENT && ms_since(&LAST_COPY) < FRAME_MS)
+        return;                 /* no vsync: not more often than the screen shows (comp_timeout_ms) */
     if (USE_PRESENT && (PENDING || BUF[CUR].busy))
         return;                 /* the screen isn't ready for the next frame yet */
     Picture back = BUF[CUR].picture;
@@ -1242,8 +1568,11 @@ void comp_paint(void)
             XRenderColor k = { 0, 0, 0, (unsigned short) (0xffff * level) };
             alpha = XRenderCreateSolidFill(D, &k);
         }
-        if (!body) {            /* see-through or fading: its body blended over what's below */
+        if (body != w->body_c) {    /* see-through or fading: its body blended over what's below,
+                                     * but for the part it says is opaque (copied in step 1) */
             XFixesIntersectRegion(D, part, w->clip, w->body_c);
+            if (body)
+                XFixesSubtractRegion(D, part, part, body);
             XFixesSetPictureClipRegion(D, back, 0, 0, part);
             XRenderComposite(D, PictOpOver, p, alpha, back, 0, 0, 0, 0, w->x, w->y,
                              (unsigned) (w->w + 2 * w->bw), (unsigned) (w->h + 2 * w->bw));
@@ -1304,6 +1633,7 @@ void comp_paint(void)
     } else {
         XFixesSetPictureClipRegion(D, OVERLAY_PICTURE, 0, 0, todo);
         XRenderComposite(D, PictOpSrc, back, None, OVERLAY_PICTURE, 0, 0, 0, 0, 0, 0, (unsigned) SW, (unsigned) SH);
+        clock_gettime(CLOCK_MONOTONIC, &LAST_COPY);
     }
     XFixesSetRegion(D, todo, NULL, 0);
     WANT_FRAME = 0;
@@ -1342,18 +1672,39 @@ int comp_timeout_ms(void)
 {
     if (!ACTIVE || DIRECT)
         return -1;
+    int cand = -1;
+    if (DIRECT_CAND) {          /* a window waiting to go straight to the screen */
+        long left = DIRECT_DELAY_MS - ms_since(&DIRECT_CAND_SINCE);
+        if (left <= 0) {
+            check_direct();
+            if (DIRECT)
+                return -1;
+        }
+        if (DIRECT_CAND) {
+            left = DIRECT_DELAY_MS - ms_since(&DIRECT_CAND_SINCE);
+            cand = (int) (left > 0 ? left : 1);
+        }
+    }
     int wait = WAITING ? waits_due() : -1;
     int t = comp_timeout_inner();
-    return wait >= 0 && (t < 0 || wait < t) ? wait : t;
+    t = wait >= 0 && (t < 0 || wait < t) ? wait : t;
+    int slow = slow_due();
+    t = slow >= 0 && (t < 0 || slow < t) ? slow : t;
+    return cand >= 0 && (t < 0 || cand < t) ? cand : t;
 }
 
 static int comp_timeout_inner(void)
 {
     if (!USE_PRESENT) {                         /* copying since present_off: try Present again */
+        int next = -1;                          /* a frame waiting for its turn (FRAME_MS) */
+        if (WANT_FRAME || comp_fading()) {      /* a fade needs its next step too, nothing else wakes us */
+            long left = FRAME_MS - ms_since(&LAST_COPY);
+            next = left > 0 ? (int) left : 0;
+        }
         if (!HAS_PRESENT || getenv("SLYNX_NO_PRESENT"))
-            return -1;
+            return next;
         if (ms_since(&PRESENT_OFF_SINCE) < 10000 || screen_off())
-            return 1000;
+            return next >= 0 && next < 1000 ? next : 1000;
         USE_PRESENT = 1;
         NBUF_USED = NBUF;
         BROKEN = 3;                             /* comp_paint sets it up with Present again */
@@ -1424,6 +1775,7 @@ static void comp_resize(int w, int h)
     if (w == SW && h == SH)
         return;
     SW = w, SH = h;
+    read_refresh();     /* another screen or mode may have come with it */
     make_buffers();     /* the overlay follows the root window's size by itself */
 }
 
@@ -1438,6 +1790,7 @@ int comp_start(Display *dpy, int screen, XRenderColor desktop)
     SH = DisplayHeight(D, screen);
     DEPTH = DefaultDepth(D, screen);
     ROOT_FORMAT = XRenderFindVisualFormat(D, DefaultVisual(D, screen));
+    read_refresh();
 
     int ev, err, maj = 0, min = 0;
     if (!XCompositeQueryExtension(D, &ev, &err) || (XCompositeQueryVersion(D, &maj, &min), maj == 0 && min < 3)) {
@@ -1461,6 +1814,9 @@ int comp_start(Display *dpy, int screen, XRenderColor desktop)
     NET_STATE = XInternAtom(D, "_NET_WM_STATE", False);
     NET_FULLSCREEN = XInternAtom(D, "_NET_WM_STATE_FULLSCREEN", False);
     BYPASS = XInternAtom(D, "_NET_WM_BYPASS_COMPOSITOR", False);
+    OPAQUE_REGION = XInternAtom(D, "_NET_WM_OPAQUE_REGION", False);
+    NET_HIDDEN = XInternAtom(D, "_NET_WM_STATE_HIDDEN", False);
+    WM_STATE_ATOM = XInternAtom(D, "WM_STATE", False);
 
     /* only one compositor per screen: whoever owns _NET_WM_CM_S<n> is it */
     char name[32];

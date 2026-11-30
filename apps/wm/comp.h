@@ -46,6 +46,13 @@ void comp_round_query(int (*q)(Window id, int *ring));   /* asked for each new o
 void comp_set_border_color(XRenderColor c);
 /* shadows under framed windows, fading windows in and out (slynxsys → Appearance → Screen) */
 void comp_set_effects(int shadows, int fades);
+/* slow programs (wm: slow, a list of WM_CLASS names; slow-fps, slow-fps-behind): what they draw is
+ * shown at most fps_focus times a second while they have the focus, fps_behind times otherwise */
+void comp_set_slow(const char *classes, int fps_focus, int fps_behind);
+void comp_set_focus(Window frame);  /* the focused window's frame (None: none) */
+/* programs (WM_CLASS names) that go straight to the screen whenever they're the top window,
+ * windowed too (wm: direct) */
+void comp_set_direct_list(const char *classes);
 int comp_fading(void);   /* the theme's border colour, for those rings */
 /* the program's window inside a frame of the WM's (None: it isn't one): a new frame is shown once
  * that program has drawn, not with the frame's empty inside (black) a moment before */

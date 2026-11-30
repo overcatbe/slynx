@@ -600,10 +600,25 @@ static void raise_client(Client *c)
         docks_on_top();             /* a bar stays over windows; a fullscreen game stays over it */
 }
 
+/* programs that redraw nonstop doing nothing (Steam: its whole window 60 times a second) are
+ * shown less often: wm → slow (WM_CLASS names; default steam, "none" for none), slow-fps while
+ * focused (30), slow-fps-behind while not (10) */
+static void slow_setting(void)
+{
+    const char *list = sx_setting_get("wm", "slow");
+    if (!list)
+        list = "steam";
+    else if (!strcmp(list, "none"))
+        list = "";
+    comp_set_slow(list, sx_setting_int("wm", "slow-fps", 30, 1, 240), sx_setting_int("wm", "slow-fps-behind", 10, 1, 240));
+    comp_set_direct_list(sx_setting_get("wm", "direct"));   /* games straight to the screen, windowed too */
+}
+
 static void focus(Client *c)
 {
     Client *old = FOCUS;
     FOCUS = c;
+    comp_set_focus(c ? c->frame : None);
     if (c) {
         /* most recently focused first in the list: that's the Alt+Tab order */
         Client **pp = &CLIENTS;
@@ -2080,6 +2095,7 @@ int main(void)
     comp_start(D, A->screen, desktop_color().color);
     comp_allow_direct(fs_setting("fullscreen-direct"));
     comp_set_effects(sx_setting_bool("wm", "shadows", 0), sx_setting_bool("wm", "fades", 0));   /* off unless switched on */
+    slow_setting();
     comp_round_query(wants_round);
     comp_client_query(client_of);
     comp_set_radius(sx_px(A, A->theme.radius));
@@ -2161,6 +2177,7 @@ int main(void)
                 if (!strcmp(prog, "wm")) {
                     comp_allow_direct(fs_setting("fullscreen-direct"));
                     comp_set_effects(sx_setting_bool("wm", "shadows", 0), sx_setting_bool("wm", "fades", 0));
+                    slow_setting();
                     read_n_desks();
                 }
                 break;
