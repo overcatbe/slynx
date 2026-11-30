@@ -87,6 +87,7 @@ slynx-Programme legen, was du oft tust, auf Tasten. Hier ist die Liste.
 | Umschalt + Pfeiltasten, Home, End | auswählen |
 | Strg+A | alles auswählen |
 | Strg+C, Strg+X, Strg+V | kopieren, ausschneiden, einfügen |
+| Mittelklick | das Ausgewählte einfügen, aus jedem Programm (wie unter X üblich); Passwortfelder geben ihres nie her |
 | Strg+Left / Strg+Right | ein Wort zurück / vor |
 
 ## slynxedit (der Editor)
@@ -101,6 +102,7 @@ slynx-Programme legen, was du oft tust, auf Tasten. Hier ist die Liste.
 | Strg+Tab / Strg+Umschalt+Tab | die nächste / die Datei davor |
 | Strg+Z, Strg+Y | rückgängig, wiederholen |
 | Strg+C, Strg+X, Strg+V, Strg+A | kopieren, ausschneiden, einfügen, alles auswählen |
+| Mittelklick | das Ausgewählte (von hier oder aus einem anderen Programm) dort einfügen, wo du klickst |
 | Home | das erste Zeichen der Zeile; noch einmal: ganz an ihren Anfang |
 | Strg+Home / Strg+End | Anfang / Ende der Datei |
 | Strg+Left / Strg+Right | ein Wort zurück / vor |

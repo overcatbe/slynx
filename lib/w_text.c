@@ -177,9 +177,11 @@ static void size(SxWidget *w, int *width, int *height)
     *height = t->rows * line_h(a) + 2 * pad(a);
 }
 
+static void middle_pasted(const char *text, void *data);
+
 static void press(SxWidget *w, int x, int y, int button)
 {
-    if (button != Button1)
+    if (button != Button1 && button != Button2)
         return;
     Text *t = (Text *) w;
     SxApp *a = w->win->app;
@@ -189,6 +191,8 @@ static void press(SxWidget *w, int x, int y, int button)
     int s = start_of_line(t, t->top + row);
     t->cursor = at_x(t, s, x - pad(a) + t->left);
     t->want_x = -1;
+    if (button == Button2)              /* middle click: the selection (PRIMARY) goes in here */
+        sx_primary_get(a, middle_pasted, t);
     sx_widget_redraw(w);
 }
 
@@ -289,8 +293,29 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
     return 1;
 }
 
+/* the selection another program (or field) offers, in at the cursor; \r left out */
+static void middle_pasted(const char *text, void *data)
+{
+    Text *t = data;
+    if (!text || !*text)
+        return;
+    char *c = strdup(text), *o = c;
+    if (!c)
+        return;
+    for (const char *p = text; *p; p++)
+        if (*p != '\r')
+            *o++ = *p;
+    *o = 0;
+    insert(t, c, (int) strlen(c));
+    free(c);
+    follow(t);
+    sx_widget_redraw(&t->base);
+    sx_widget_changed(&t->base);
+}
+
 static void destroy(SxWidget *w)
 {
+    sx_primary_release(w);              /* a middle-click paste on its way here goes nowhere */
     free(((Text *) w)->text);
 }
 

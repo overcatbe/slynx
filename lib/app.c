@@ -479,8 +479,13 @@ void sx_main(SxApp *app)
             continue;
         if (sx_touch_mark(app, &ev))        /* this pointer event: from a finger? (sx_finger) */
             continue;
-        if (sx_clip_event(app, &ev))        /* someone pastes what we copied */
+        if (sx_clip_event(app, &ev)) {      /* someone pastes what we copied, or our paste came */
+            /* a paste that came changed a field: shown now, not at the next mouse move */
+            if (!XPending(app->dpy))
+                for (int i = 0; i < app->n_windows; i++)
+                    sx_window_flush(app->windows[i]);
             continue;
+        }
         char prog[64];
         if (sx_settings_event(app, &ev, prog, sizeof prog)) {   /* a program's settings were saved */
             if (!strcmp(prog, "touch")) {   /* touch mode on or off: every program's sizes (theme.c) */

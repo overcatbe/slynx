@@ -162,6 +162,12 @@ char *sx_latin1_to_utf8(const char *s, size_t n);
 void sx_clip_set_files(SxApp *app, const char *const *paths, int n, int cut);
 void sx_clip_get_files(SxApp *app, void (*cb)(const char *files, void *data), void *data);
 int sx_clip_event(SxApp *app, XEvent *ev);  /* 1: it was the clipboard's business */
+/* the selection (PRIMARY), the X way: select = offered, middle click = paste. A widget with a
+ * selection claims it; text() gives its selected text (malloc'd, NULL: none), only when someone
+ * asks. Its destroy calls sx_primary_release. Never for a password field. */
+void sx_primary_claim(SxWidget *w, char *(*text)(SxWidget *w));
+void sx_primary_release(SxWidget *w);
+void sx_primary_get(SxApp *app, void (*cb)(const char *text, void *data), void *data);  /* NULL: none */
 int sx_after(SxApp *app, int ms, void (*cb)(SxApp *app, void *data), void *data);   /* once, in ms; an id */
 void sx_after_cancel(SxApp *app, int id);
 

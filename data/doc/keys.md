@@ -87,6 +87,7 @@ slynx programs keep what you do often on keys. This is the list.
 | Shift + arrows, Home, End | select |
 | Ctrl+A | select all |
 | Ctrl+C, Ctrl+X, Ctrl+V | copy, cut, paste |
+| middle click | paste what's selected, in any program (the X way); password fields never offer theirs |
 | Ctrl+Left / Ctrl+Right | a word back / forward |
 
 ## slynxedit (the editor)
@@ -101,6 +102,7 @@ slynx programs keep what you do often on keys. This is the list.
 | Ctrl+Tab / Ctrl+Shift+Tab | the next / the file before |
 | Ctrl+Z, Ctrl+Y | undo, redo |
 | Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+A | copy, cut, paste, select all |
+| middle click | paste what's selected (here or in any other program) where you click |
 | Home | the line's first character; again: its very start |
 | Ctrl+Home / Ctrl+End | the start / the end of the file |
 | Ctrl+Left / Ctrl+Right | a word back / forward |

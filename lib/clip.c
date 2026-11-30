@@ -21,7 +21,14 @@
  * Files (sx_clip_set_files): offered as x-special/gnome-copied-files ("copy" or "cut", then a
  * file:// URI per line: what Thunar, Nautilus, GTK's dialogs and millerX speak), text/uri-list,
  * and as text (the paths, for a terminal). sx_clip_get_files asks for the first, and hands over
- * the paths decoded. */
+ * the paths decoded.
+ *
+ * The selection (PRIMARY), the X way: what you select is offered to the others at once, and a
+ * middle click pastes it. A widget with a selection claims it (sx_primary_claim, with a function
+ * that gives its selected text); the text is only taken when someone asks, so a long drag costs
+ * nothing. Another program selecting something takes it over; the widget going away (its destroy:
+ * sx_primary_release) gives it up. A password field never claims it. sx_primary_get is Paste for
+ * it: ours at once, another program's the usual way. */
 #include "slynx.h"
 #include <X11/Xatom.h>
 #include <stdlib.h>
@@ -29,6 +36,9 @@
 
 static Atom CLIPBOARD, UTF8, TARGETS, TEXT, PASTE, INCR, GNOME_FILES, URI_LIST, SECRET;
 static Atom PASTE_TARGET;           /* what the paste asked for */
+static Atom PASTE_SEL;              /* and from which selection: CLIPBOARD or PRIMARY */
+static SxWidget *PRIMARY_W;         /* the widget whose selection is PRIMARY now (NULL: none of ours) */
+static char *(*PRIMARY_TEXT)(SxWidget *w);   /* its selected text, malloc'd (NULL: nothing) */
 static void (*PASTE_CB)(const char *text, void *data);
 static void *PASTE_DATA;
 static int PASTE_TIMER;
@@ -86,6 +96,7 @@ void sx_clip_get(SxApp *a, void (*cb)(const char *text, void *data), void *data)
     PASTE_CB = cb;
     PASTE_DATA = data;
     PASTE_TARGET = UTF8;
+    PASTE_SEL = CLIPBOARD;
     XConvertSelection(a->dpy, CLIPBOARD, UTF8, PASTE, a->clip_win, CurrentTime);
     PASTE_TIMER = sx_after(a, 2000, paste_timeout, NULL);
     XFlush(a->dpy);
@@ -258,9 +269,94 @@ void sx_clip_get_files(SxApp *a, void (*cb)(const char *files, void *data), void
     PASTE_CB = files_got;
     PASTE_DATA = NULL;
     PASTE_TARGET = GNOME_FILES;
+    PASTE_SEL = CLIPBOARD;
     XConvertSelection(a->dpy, CLIPBOARD, GNOME_FILES, PASTE, a->clip_win, CurrentTime);
     PASTE_TIMER = sx_after(a, 2000, paste_timeout, NULL);
     XFlush(a->dpy);
+}
+
+/* ---- the selection (PRIMARY) ---- */
+void sx_primary_claim(SxWidget *w, char *(*text)(SxWidget *w))
+{
+    SxApp *a = w->win->app;
+    atoms(a);
+    if (!a->clip_win)
+        a->clip_win = XCreateSimpleWindow(a->dpy, a->root, -10, -10, 1, 1, 0, 0, 0);
+    PRIMARY_TEXT = text;
+    if (PRIMARY_W == w)
+        return;                         /* ours already (a drag goes on): nothing to tell X */
+    PRIMARY_W = w;
+    XSetSelectionOwner(a->dpy, XA_PRIMARY, a->clip_win, CurrentTime);
+    XFlush(a->dpy);
+}
+
+void sx_primary_release(SxWidget *w)
+{
+    if (PASTE_CB && PASTE_DATA == w)    /* a middle-click paste on its way to it: it goes nowhere */
+        PASTE_CB = NULL;
+    if (PRIMARY_W != w)
+        return;
+    SxApp *a = w->win->app;
+    PRIMARY_W = NULL;
+    PRIMARY_TEXT = NULL;
+    if (a->clip_win && XGetSelectionOwner(a->dpy, XA_PRIMARY) == a->clip_win)
+        XSetSelectionOwner(a->dpy, XA_PRIMARY, None, CurrentTime);
+}
+
+void sx_primary_get(SxApp *a, void (*cb)(const char *text, void *data), void *data)
+{
+    atoms(a);
+    if (!a->clip_win)
+        a->clip_win = XCreateSimpleWindow(a->dpy, a->root, -10, -10, 1, 1, 0, 0, 0);
+    Window owner = XGetSelectionOwner(a->dpy, XA_PRIMARY);
+    if (owner == a->clip_win) {         /* our own selection */
+        char *t = PRIMARY_W && PRIMARY_TEXT ? PRIMARY_TEXT(PRIMARY_W) : NULL;
+        cb(t, data);
+        if (t) {
+            explicit_bzero(t, strlen(t));
+            free(t);
+        }
+        return;
+    }
+    if (owner == None) {
+        cb(NULL, data);
+        return;
+    }
+    if (PASTE_CB)
+        paste_done(a, NULL);
+    PASTE_CB = cb;
+    PASTE_DATA = data;
+    PASTE_TARGET = UTF8;
+    PASTE_SEL = XA_PRIMARY;
+    XConvertSelection(a->dpy, XA_PRIMARY, UTF8, PASTE, a->clip_win, CurrentTime);
+    PASTE_TIMER = sx_after(a, 2000, paste_timeout, NULL);
+    XFlush(a->dpy);
+}
+
+/* someone asked for our selection: its text, now */
+static void primary_request(SxApp *a, XSelectionRequestEvent *rq, XSelectionEvent *out, Atom prop)
+{
+    char *t = PRIMARY_W && PRIMARY_TEXT ? PRIMARY_TEXT(PRIMARY_W) : NULL;
+    if (!t)
+        return;
+    if (rq->target == TARGETS) {
+        Atom list[] = { TARGETS, UTF8, XA_STRING, TEXT };
+        XChangeProperty(a->dpy, rq->requestor, prop, XA_ATOM, 32, PropModeReplace, (unsigned char *) list, 4);
+        out->property = prop;
+    } else if (rq->target == UTF8 || rq->target == TEXT) {
+        XChangeProperty(a->dpy, rq->requestor, prop, UTF8, 8, PropModeReplace, (unsigned char *) t, (int) strlen(t));
+        out->property = prop;
+    } else if (rq->target == XA_STRING) {
+        char *l1 = sx_utf8_to_latin1(t);
+        if (l1) {
+            XChangeProperty(a->dpy, rq->requestor, prop, XA_STRING, 8, PropModeReplace, (unsigned char *) l1,
+                            (int) strlen(l1));
+            free(l1);
+            out->property = prop;
+        }
+    }
+    explicit_bzero(t, strlen(t));
+    free(t);
 }
 
 int sx_clip_event(SxApp *a, XEvent *ev)
@@ -268,7 +364,12 @@ int sx_clip_event(SxApp *a, XEvent *ev)
     if (!a->clip_win)
         return 0;
     if (ev->type == SelectionClear && ev->xselectionclear.window == a->clip_win) {
-        forget(a);                      /* someone else copied: ours is gone */
+        if (ev->xselectionclear.selection == XA_PRIMARY) {
+            PRIMARY_W = NULL;           /* another program selected something: theirs now */
+            PRIMARY_TEXT = NULL;
+        } else {
+            forget(a);                  /* someone else copied: ours is gone */
+        }
         return 1;
     }
     if (ev->type == SelectionNotify && ev->xselection.requestor == a->clip_win) {
@@ -276,7 +377,7 @@ int sx_clip_event(SxApp *a, XEvent *ev)
         if (ev->xselection.property == None) {
             if (PASTE_TARGET == UTF8) {     /* an old program: it may have it as STRING (Latin-1) */
                 PASTE_TARGET = XA_STRING;
-                XConvertSelection(a->dpy, CLIPBOARD, XA_STRING, PASTE, a->clip_win, CurrentTime);
+                XConvertSelection(a->dpy, PASTE_SEL ? PASTE_SEL : CLIPBOARD, XA_STRING, PASTE, a->clip_win, CurrentTime);
                 XFlush(a->dpy);
                 return 1;
             }
@@ -314,7 +415,9 @@ int sx_clip_event(SxApp *a, XEvent *ev)
                             .selection = rq->selection, .target = rq->target, .time = rq->time,
                             .property = None };
     Atom prop = rq->property ? rq->property : rq->target;     /* very old programs give none */
-    if (a->clip_text && rq->selection == CLIPBOARD) {
+    if (rq->selection == XA_PRIMARY)
+        primary_request(a, rq, &out, prop);
+    else if (a->clip_text && rq->selection == CLIPBOARD) {
         if (rq->target == TARGETS) {
             Atom list[] = { TARGETS, UTF8, XA_STRING, TEXT, GNOME_FILES, URI_LIST };
             if (a->clip_timer && !a->clip_files)

@@ -48,6 +48,7 @@ typedef struct {
     int *len, *cap, n, max;
     int cl, cc;                     /* the cursor: line, byte */
     int al, ac;                     /* the selection's other end (= the cursor: none) */
+    int mid_l, mid_c;               /* where a middle click pastes (once the selection's text came) */
     int want;                       /* the column up / down keeps */
     int top, left;                  /* the first line shown; pixels scrolled sideways */
     XftFont *font;
@@ -1124,12 +1125,16 @@ static int bracket_pair(Code *c, int *l1, int *c1, int *l2, int *c2)
 }
 
 /* ---- the keys ---- */
+static char *selected_text(SxWidget *w);
+
 static void move_to(Code *c, int l, int col, int select)
 {
     c->cl = l;
     c->cc = col;
     if (!select)
         c->al = l, c->ac = col;
+    else if (has_sel(c))                    /* mouse, Shift+keys, Ctrl+A: offered as the selection */
+        sx_primary_claim(&c->base, selected_text);
     c->last_kind = 0;
     follow(c);
     sx_widget_redraw(&c->base);
@@ -1196,6 +1201,34 @@ static void copy_sel(Code *c)
     char *s = range_text(c, l1, c1, l2, c2);
     sx_clip_set(c->base.win->app, s, 0);
     free(s);
+}
+
+/* the selection, for a middle click elsewhere (PRIMARY) */
+static char *selected_text(SxWidget *w)
+{
+    Code *c = (Code *) w;
+    if (!has_sel(c))
+        return NULL;
+    int l1, c1, l2, c2;
+    sel_range(c, &l1, &c1, &l2, &c2);
+    return range_text(c, l1, c1, l2, c2);
+}
+
+static void pasted(const char *text, void *data);
+
+/* a middle click: the selection goes in where it was clicked, whatever was selected stays text */
+static void pasted_mid(const char *text, void *data)
+{
+    Code *c = data;
+    if (!text)
+        return;
+    int l = c->mid_l < c->n ? c->mid_l : c->n - 1;
+    int col = c->mid_c <= c->len[l] ? c->mid_c : c->len[l];
+    char *t = strdup(text);                 /* the text may be our own: taken before anything moves */
+    move_to(c, l, col, 0);
+    c->want = column(c, c->cl, c->cc);
+    pasted(t, c);
+    free(t);
 }
 
 static void pasted(const char *text, void *data)
@@ -1487,6 +1520,14 @@ static void place_at(Code *c, int x, int y, int *l, int *col)
 static void press(SxWidget *w, int x, int y, int button)
 {
     Code *c = (Code *) w;
+    if (button == 2) {                      /* middle click: the selection (PRIMARY) goes in here */
+        if (sb_shown(c) && x >= w->w - sb_width(w))
+            return;
+        place_at(c, x, y, &c->mid_l, &c->mid_c);
+        sx_window_focus(w->win, w);
+        sx_primary_get(w->win->app, pasted_mid, c);   /* the text first: it may be our own selection */
+        return;
+    }
     if (button != 1)
         return;
     if (sb_shown(c) && x >= w->w - sb_width(w)) {   /* the scroll bar */
@@ -1581,6 +1622,7 @@ static void size(SxWidget *w, int *width, int *height)
 static void destroy(SxWidget *w)
 {
     Code *c = (Code *) w;
+    sx_primary_release(w);                  /* also a paste still on its way here goes nowhere */
     for (int i = 0; i < c->n; i++)
         free(c->line[i]);
     free(c->line);

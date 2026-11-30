@@ -271,8 +271,10 @@ static int word_right(const char *s, int i)
     return i;
 }
 
-/* a paste arrives later: to the field that asked, if it's still there */
+/* a paste arrives later: to the field that asked, if it's still there. Ctrl+V replaces what's
+ * selected; a middle click (the selection, PRIMARY) goes in where you clicked and leaves it */
 static Entry *PASTE_TO;
+static int PASTE_KEEPS, PASTE_AT;          /* a middle click: where it goes (after the text is taken) */
 
 static void pasted(const char *text, void *data)
 {
@@ -286,15 +288,36 @@ static void pasted(const char *text, void *data)
     for (const char *p = text; *p && k < ENTRY_MAX - 1; p++)
         one[k++] = *p == '\n' || *p == '\r' || *p == '\t' ? ' ' : *p;
     one[k] = 0;
-    sel_delete(e);
+    if (!PASTE_KEEPS)
+        sel_delete(e);
+    else if (PASTE_AT <= (int) strlen(e->text))
+        e->cursor = e->anchor = PASTE_AT;   /* now: its own selection may be the text that came */
     insert_text(e, one);
     sx_widget_redraw(&e->base);
     if (e->live)
         sx_widget_changed(&e->base);
 }
 
+/* the selection, for another program's middle click (never a password's) */
+static char *selected_text(SxWidget *w)
+{
+    Entry *e = (Entry *) w;
+    int from, to;
+    sel_range(e, &from, &to);
+    return from == to || e->secret ? NULL : strndup(e->text + from, (size_t) (to - from));
+}
+
+static void claim(Entry *e)
+{
+    int from, to;
+    sel_range(e, &from, &to);
+    if (from != to && !e->secret)
+        sx_primary_claim(&e->base, selected_text);
+}
+
 static void entry_destroy(SxWidget *w)
 {
+    sx_primary_release(w);
     if (PASTE_TO == (Entry *) w)
         PASTE_TO = NULL;
     if (((Entry *) w)->secret)          /* a password doesn't stay behind in freed memory */
@@ -394,11 +417,11 @@ static void entry_size(SxWidget *w, int *width, int *height)
 static void entry_press(SxWidget *w, int x, int y, int button)
 {
     (void) y;
-    if (button != Button1)
+    if (button != Button1 && button != Button2)
         return;
     Entry *e = (Entry *) w;
     SxApp *a = w->win->app;
-    if (e->spin && x >= w->w - spin_w(a)) {
+    if (button == Button1 && e->spin && x >= w->w - spin_w(a)) {
         spin_step(e, y < w->h / 2 ? 1 : -1);
         return;
     }
@@ -411,6 +434,14 @@ static void entry_press(SxWidget *w, int x, int y, int button)
         }
         if (!e->text[i])
             break;
+    }
+    if (button == Button2) {            /* the selection (PRIMARY) goes in here, where you clicked */
+        PASTE_TO = e;
+        PASTE_KEEPS = 1;
+        PASTE_AT = best;
+        sx_primary_get(a, pasted, NULL);
+        sx_widget_redraw(w);
+        return;
     }
     e->cursor = e->anchor = best;
     sx_widget_redraw(w);
@@ -431,6 +462,7 @@ static void entry_drag(SxWidget *w, int x, int y)
             break;
     }
     e->cursor = best;
+    claim(e);
     sx_widget_redraw(w);
 }
 
@@ -450,6 +482,7 @@ static int entry_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
         case XK_a: case XK_A:
             e->anchor = 0;
             e->cursor = n;
+            claim(e);
             sx_widget_redraw(w);
             return 1;
         case XK_c: case XK_C: case XK_x: case XK_X:
@@ -466,18 +499,21 @@ static int entry_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
             return 1;
         case XK_v: case XK_V:
             PASTE_TO = e;
+            PASTE_KEEPS = 0;
             sx_clip_get(w->win->app, pasted, NULL);
             return 1;
         case XK_Left:
             e->cursor = word_left(e->text, e->cursor);
             if (!shift)
                 e->anchor = e->cursor;
+            claim(e);
             sx_widget_redraw(w);
             return 1;
         case XK_Right:
             e->cursor = word_right(e->text, e->cursor);
             if (!shift)
                 e->anchor = e->cursor;
+            claim(e);
             sx_widget_redraw(w);
             return 1;
         }
@@ -533,6 +569,8 @@ static int entry_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
         break;
     }
     }
+    if (shift)
+        claim(e);                       /* Shift+arrows, Home, End: a selection made by keys */
     sx_widget_redraw(w);
     if (e->live && (ks == XK_BackSpace || ks == XK_Delete || ks == XK_KP_Delete || *text))
         sx_widget_changed(w);
