@@ -10,6 +10,8 @@ Appearance has six tabs: **Themes**, **Edit**, **Fonts**, **Screen**, **Touch** 
 
 - [Themes](page:desktop/appearance/Themes) lists your themes and the ones that come with slynx. **Use** switches to
   one, **Edit** opens it on the Edit tab, **Delete** removes one of yours (click it twice).
+  slynx comes with **mars** (dark: the one you start with), **sunny** (light) and **slynx**. A
+  theme you save is in the list straight away.
 - [Edit](page:desktop/appearance/Edit) shows at the top which theme you're editing. **Save** keeps your changes.
   To make a new theme instead, type a name under **or create new** (or let 🎲 think of one) and
   then Save. **↺** beside the name brings the theme back as it was last saved.

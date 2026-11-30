@@ -1,0 +1,37 @@
+# sunny: a slynx theme that comes with slynx; light, blue on soft grey, the desktop a gradient from
+# peach into lilac.
+# slynxsys → Appearance → Themes uses it; Edit makes your own from it.
+
+theme-name      = sunny
+theme-mode      = custom
+theme-tone      = light
+theme-base      = #0084da
+theme-harmony   = tetradic
+theme-tint      = 2
+theme-depth     = 38
+
+# the desktop behind all windows
+desktop-mode    = gradient
+desktop         = #e3c1ab
+desktop-to      = #e2cae8
+
+# the colours
+background      = #eaeaea
+surface         = #bababa
+background-dark = #dfd7d2
+border          = #bababa
+foreground      = #2d2825
+dim             = #766960
+disabled        = #766960
+accent          = #0084da
+focus           = #da5600
+danger          = #ca2c21
+ok              = #388a43
+
+# corners
+radius          = 3
+
+# GTK programs: Breeze shapes, slynx colours on top; slynx's own icons
+gtk-theme       = Breeze
+icons-ours-only = on
+window-icons    = on

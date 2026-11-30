@@ -368,6 +368,7 @@ static void on_save_this(SxWidget *w, void *data)
     char msg[200];
     snprintf(msg, sizeof msg, _("\"%s\" saved, and in use."), name);
     sys_status(msg);
+    sys_go("desktop/appearance");       /* Themes shows it as saved now, not after a restart */
 }
 
 static void on_save(SxWidget *w, void *data)
@@ -402,6 +403,7 @@ static void on_save(SxWidget *w, void *data)
     char msg[200];
     snprintf(msg, sizeof msg, _("Saved as \"%s\" (the Saved themes tab), and in use now."), name);
     sys_status(msg);
+    sys_go("desktop/appearance");       /* the new one in Themes now, not after a restart */
 }
 
 /* ↺ by the name: the whole theme back as it was last saved (colours, windows, corners,

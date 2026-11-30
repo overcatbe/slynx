@@ -127,10 +127,28 @@ static const char *var_get(const char *name)
 
 static char *theme_path(char *out, size_t n);
 
+/* the theme a new user starts with: no theme file of your own yet, this one is read instead, and
+ * the first Save writes it into yours with the change */
+#define FIRST_THEME "mars"
+
+static FILE *first_theme(void)
+{
+    char dir[1024], path[1100];
+    sx_themes_system_dir(dir, sizeof dir);
+    snprintf(path, sizeof path, "%s/" FIRST_THEME, dir);
+    FILE *f = fopen(path, "r");
+#ifdef SLYNX_SOURCE_THEMES
+    if (!f)                             /* an older install without it: the source tree's */
+        f = fopen(SLYNX_SOURCE_THEMES "/" FIRST_THEME, "r");
+#endif
+    return f;
+}
+
 static FILE *theme_file(void)
 {
     char path[1024];
-    return fopen(theme_path(path, sizeof path), "r");
+    FILE *f = fopen(theme_path(path, sizeof path), "r");
+    return f || errno != ENOENT ? f : first_theme();
 }
 
 static void read_file(void)
@@ -381,9 +399,19 @@ int sx_theme_save(SxApp *app)
     FILE *out = fopen(tmp, "w");
     if (!out)
         return 0;
+    /* yours; none yet: the first theme's lines (not its comments), and from now on it's yours */
     FILE *in = fopen(path, "r");
+    int from_first = 0;
+    if (!in && errno == ENOENT && (in = first_theme())) {
+        from_first = 1;
+        fprintf(out, "# your theme; it started as " FIRST_THEME ", the one slynx comes with\n");
+    }
     char line[512];
     while (in && fgets(line, sizeof line, in)) {
+        char probe[512];
+        snprintf(probe, sizeof probe, "%s", line);
+        if (from_first && *sx_trim(probe) == '#')
+            continue;
         char copy[512], *l, *eq;
         snprintf(copy, sizeof copy, "%s", line);
         l = sx_trim(copy);
@@ -547,13 +575,19 @@ void sx_theme_file_free(SxThemeFile *tf)
     free(tf);
 }
 
-/* the themes that come with slynx (installed with it) */
+/* the themes that come with slynx (installed with it); not installed (tried from the build
+ * folder, README "Try it without installing"): the ones in the source tree it was built from */
 void sx_themes_system_dir(char *out, size_t n)
 {
 #ifdef SLYNX_DATADIR
     snprintf(out, n, "%s/themes", SLYNX_DATADIR);
 #else
     snprintf(out, n, "/usr/local/share/slynx/themes");
+#endif
+#ifdef SLYNX_SOURCE_THEMES
+    struct stat st;
+    if (stat(out, &st) != 0 || !S_ISDIR(st.st_mode))
+        snprintf(out, n, "%s", SLYNX_SOURCE_THEMES);
 #endif
 }
 

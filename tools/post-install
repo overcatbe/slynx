@@ -21,7 +21,8 @@ for name in $OLD; do
     for f in "$prefix/bin/$name" \
              "$prefix/share/applications/$name.desktop" \
              "$prefix/share/icons/slynx/scalable/apps/$name.svg" \
-             "$prefix/share/icons/slynx/scalable-light/apps/$name.svg"; do
+             "$prefix/share/icons/slynx/scalable-light/apps/$name.svg" \
+             "$prefix/share/icons/hicolor/scalable/apps/$name.svg"; do
         if [ -e "$f" ]; then
             rm -f "$f" && echo "slynx: removed the old $f"
         fi

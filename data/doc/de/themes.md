@@ -10,6 +10,8 @@ Aussehen hat sechs Tabs: **Themen**, **Bearbeiten**, **Schriften**, **Bildschirm
 
 - [Themen](page:desktop/appearance/Themes) listet deine Themen und die, die mit slynx kommen. **Benutzen** wechselt zu
   einem, **Bearbeiten** öffnet es im Tab Bearbeiten, **Löschen** entfernt eins von deinen (zweimal klicken).
+  slynx bringt **mars** (dunkel: damit fängst du an), **sunny** (hell) und **slynx** mit. Ein
+  Thema, das du speicherst, steht sofort in der Liste.
 - [Bearbeiten](page:desktop/appearance/Edit) zeigt oben, welches Thema du gerade bearbeitest. **Speichern** behält deine Änderungen.
   Willst du stattdessen ein neues Thema, tipp unter **oder neu anlegen** einen Namen ein (oder lass 🎲 einen erfinden) und
   dann Speichern. **↺** neben dem Namen holt das Thema so zurück, wie es zuletzt gespeichert war.

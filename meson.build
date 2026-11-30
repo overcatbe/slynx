@@ -28,6 +28,9 @@ add_project_link_arguments(cc.get_supported_link_arguments('-Wl,-z,relro', '-Wl,
 # where the installed files are (the theme that comes with slynx …)
 add_project_arguments('-DSLYNX_DATADIR="' + (get_option('prefix') / get_option('datadir') / 'slynx') + '"',
   language : 'c')
+# not installed (tried from the build folder): the themes from the source tree (lib/theme.c)
+add_project_arguments('-DSLYNX_SOURCE_THEMES="' + (meson.project_source_root() / 'data' / 'themes') + '"',
+  language : 'c')
 
 # the translations (po/): every slynx program reads them from here
 add_project_arguments('-DSLYNX_LOCALEDIR="' + (get_option('prefix') / get_option('localedir')) + '"',
@@ -171,10 +174,20 @@ install_data('data/Xresources', install_dir : slynx_data)
 # slynx as a choice: startx / xwmconfig (xinitrc.slynx), and login managers (SDDM, LightDM …)
 install_data('data/xinitrc.slynx', install_dir : get_option('xinitdir'), install_mode : 'rwxr-xr-x')
 install_data('data/xsession/slynx.desktop', install_dir : get_option('datadir') / 'xsessions')
-install_data('data/themes/slynx', install_dir : slynx_data / 'themes')   # the theme that comes with slynx
+install_data('data/themes/mars', 'data/themes/sunny', 'data/themes/slynx', install_dir : slynx_data / 'themes')   # the themes that come with slynx (mars: the first one, lib/theme.c)
 install_data('data/console/us_at.map', install_dir : slynx_data / 'console')
 # slynx's own icon theme (docs/icons.md)
 install_subdir('data/icons/slynx', install_dir : get_option('datadir') / 'icons')
+# the programs' icons for other desktops too (XFCE's menu, KDE …): they don't know the slynx icon theme
+# and look in hicolor, the one every icon theme falls back to. Ours colour themselves from the theme
+# (currentColor); these copies have the slynx blue in them instead
+sed = find_program('sed')
+foreach app : ['slynxterm', 'slynxsys', 'slynxtraffic', 'slynxedit', 'millersx', 'slynxsvg', 'slynxshot', 'slynxview']
+  custom_target('hicolor-' + app, input : 'data/icons/slynx/scalable/apps/' + app + '.svg', output : app + '.svg',
+    command : [sed, '-e', 's/class="slynx-1" stop-color="currentColor"/stop-color="#5c9cf5"/',
+                    '-e', 's/class="slynx-2" stop-color="currentColor"/stop-color="#5ce9f5"/', '@INPUT@'],
+    capture : true, install : true, install_dir : get_option('datadir') / 'icons' / 'hicolor' / 'scalable' / 'apps')
+endforeach
 # so menus find them
 install_data('data/applications/slynxterm.desktop', 'data/applications/slynxsys.desktop', 'data/applications/slynxtraffic.desktop', 'data/applications/slynxedit.desktop', 'data/applications/millersx.desktop', 'data/applications/slynxsvg.desktop', 'data/applications/slynxshot.desktop', 'data/applications/slynxview.desktop', 'data/applications/slynx-mimeapps.list',
   install_dir : get_option('datadir') / 'applications')
