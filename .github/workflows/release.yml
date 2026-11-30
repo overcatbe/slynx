@@ -35,9 +35,16 @@ jobs:
             fi
             meson --version
             cd /src/slackware
-            PKGTYPE=txz OUTPUT=/src/out ./slynx.SlackBuild
+            # every file that fails, not only the first (-k 0); the whole output kept for "Errors"
+            set -o pipefail
+            PKGTYPE=txz OUTPUT=/src/out NINJAFLAGS="-k 0" ./slynx.SlackBuild 2>&1 | tee /src/out/build.log
           '
           ls -l out
+      - name: Errors
+        # only when the build failed: what went wrong, without the warnings around it
+        if: failure()
+        run: |
+          grep -n -E -A 12 "FAILED:|error:|undefined reference" out/build.log | head -600 || echo "no error lines found"
       - uses: actions/upload-artifact@v4
         with: { name: slackware, path: out/*.txz }
 

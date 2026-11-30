@@ -66,7 +66,8 @@ meson setup \
   -Dxinitdir=/etc/X11/xinit \
   -Dfun_languages=false \
   build
-ninja -C build
+# NINJAFLAGS: extra flags for ninja (the release workflow: -k 0, every broken file in one run)
+ninja -C build $NINJAFLAGS
 # into the package folder: the install scripts see DESTDIR and leave the machine alone (no
 # rc.local, no menu cache, no systemd): that's doinst.sh's job on the machine it's installed on
 DESTDIR=$PKG meson install -C build --no-rebuild
