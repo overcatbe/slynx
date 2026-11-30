@@ -105,6 +105,8 @@ void form_setting_number(SysForm *f, const char *label, const char *prog, const 
                          const char *unit, int dflt);
 void form_setting_text(SysForm *f, const char *label, const char *prog, const char *key, const char *placeholder,
                        const char *dflt);
+SxWidget *form_setting_text_field(SysForm *f, const char *prog, const char *key, const char *placeholder,
+                                  const char *dflt);         /* the field alone, for form_line */
 void form_setting_choice(SysForm *f, const char *label, const char *prog, const char *key,
                          const char *const *values, const char *const *names, int n, const char *dflt);
 /* after a bound control set its variable: the page may do more (work out a whole palette …) */

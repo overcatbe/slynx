@@ -33,9 +33,21 @@ typedef struct {
     int brand;                      /* "slynxterm": slynx as the rest, "term" bold in the accent (sx_tabs_brand) */
 } Tabs;
 
-static int branded(Tabs *t, int i)      /* a slynx program's name, drawn in two colours */
+int sx_brand_split(const char *name)
 {
-    return t->brand && !strncmp(t->names[i], "slynx", 5) && t->names[i][5];
+    size_t n = strlen(name);
+    if (n > 5 && !strncmp(name, "slynx", 5))
+        return 5;
+    if (n > 2 && !strcmp(name + n - 2, "SX"))
+        return (int) n - 2;
+    return -1;
+}
+
+/* a slynx program's name, drawn in two colours: where the accent part starts, else 0 */
+static int branded(Tabs *t, int i)
+{
+    int k = t->brand ? sx_brand_split(t->names[i]) : -1;
+    return k > 0 ? k : 0;
 }
 
 static int x_w(SxWidget *w)          /* the room the × takes at a tab's right */
@@ -52,8 +64,9 @@ static int natural_w(SxWidget *w, int i)
 {
     SxApp *a = w->win->app;
     Tabs *t = (Tabs *) w;
-    int tw = branded(t, i) ? sx_text_width_n(a, a->font, t->names[i], 5) + sx_text_width(a, a->font_bold, t->names[i] + 5)
-                           : sx_text_width(a, a->font, t->names[i]);
+    int k = branded(t, i);
+    int tw = k ? sx_text_width_n(a, a->font, t->names[i], k) + sx_text_width(a, a->font_bold, t->names[i] + k)
+               : sx_text_width(a, a->font, t->names[i]);
     return tw + 2 * pad(a) + x_w(w);
 }
 
@@ -136,11 +149,12 @@ static void paint(SxWidget *w, SxCanvas *c)
         char fit[512];                  /* narrower than its name: cut in the middle with "…" */
         int room = tw - 2 * pad(a) - x_w(w);
         int ty = w->y + (w->h - bar - sx_font_height(a->font)) / 2;
-        int whole = sx_text_width_n(a, a->font, t->names[i], 5) + sx_text_width(a, a->font_bold, t->names[i] + 5);
-        if (branded(t, i) && whole <= room) {   /* slynx as the rest, its own part bold in the accent */
-            sx_text_n(c, a->font, ink, x + pad(a), ty, t->names[i], 5);
+        int k = branded(t, i);
+        int whole = sx_text_width_n(a, a->font, t->names[i], k) + sx_text_width(a, a->font_bold, t->names[i] + k);
+        if (k && whole <= room) {       /* slynx (miller) as the rest, its own part bold in the accent */
+            sx_text_n(c, a->font, ink, x + pad(a), ty, t->names[i], k);
             sx_text(c, a->font_bold, w->disabled ? &th->disabled : &th->accent,
-                    x + pad(a) + sx_text_width_n(a, a->font, t->names[i], 5), ty, t->names[i] + 5);
+                    x + pad(a) + sx_text_width_n(a, a->font, t->names[i], k), ty, t->names[i] + k);
         } else {
             fit_middle(a, t->names[i], room > 1 ? room : 1, fit, sizeof fit);
             sx_text(c, a->font, ink, x + pad(a), ty, fit);

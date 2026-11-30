@@ -398,9 +398,11 @@ static int is_row(int kind)
     return kind == R_ROW || kind == R_LINE || kind == R_ITEM;
 }
 
-/* one layout of the rows; every growing list gets extra pixels over its least height; the height
- * it all took */
-static int layout_pass(SysForm *f, int x, int width, int extra, int *n_fill)
+/* one layout of the rows; every growing list gets extra pixels over its least height, by its
+ * column (extra[col]: the top row 2, the left 0, the right 1; -1 that column scrolls anyway); the
+ * growing lists in each column counted, and where each column ended; *two: side by side. The
+ * height it all took */
+static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_fill[3], int col_end[3], int *two_out)
 {
     SxApp *a = f->win->app;
     int pad = sx_px(a, a->theme.padding), gap = sx_px(a, a->theme.spacing), ch = sx_control_height(a);
@@ -529,15 +531,16 @@ static int layout_pass(SysForm *f, int x, int width, int extra, int *n_fill)
                     sx_widget_size(r->control, &w, &h);
                 if (r->fill_room) {             /* a growing list */
                     int natural = h, least = sx_px(a, r->height);   /* natural: what its rows need (0: it doesn't say) */
-                    if (extra < 0) {            /* the page scrolls anyway: all its rows, no box in a box */
+                    int ex = extra[r->col];
+                    if (ex < 0) {               /* the page scrolls anyway: all its rows, no box in a box */
                         int most = f->view_h * 2 / 3;
                         h = natural > ch ? (natural < most ? natural : most) : least;
                     } else {                    /* the page fits: least, plus its share of what's left */
-                        h = least + extra;
+                        h = least + ex;
                         if (natural > ch && natural < h)
                             h = natural > least ? natural : least;
                     }
-                    (*n_fill)++;
+                    n_fill[r->col]++;
                 } else if (r->height) {
                     h = sx_px(a, r->height);
                 }
@@ -679,6 +682,7 @@ static int layout_pass(SysForm *f, int x, int width, int extra, int *n_fill)
                 }
             }
         }
+        col_end[pass] = y + 2 * pad;
         if (pass == 2)
             top_y = bottom = top_here ? y + pad : 2 * pad;   /* the columns start under it */
         else if (two)
@@ -687,6 +691,7 @@ static int layout_pass(SysForm *f, int x, int width, int extra, int *n_fill)
             bottom = y;
     }
     sx_scroll_content(f->scroll, bottom + 2 * pad);
+    *two_out = two;
     return bottom + 2 * pad;
 }
 
@@ -694,11 +699,18 @@ static int layout_pass(SysForm *f, int x, int width, int extra, int *n_fill)
  * shared, so a page fills the window instead of scrolling inside a small box */
 void form_layout(SysForm *f, int x, int width)
 {
-    int n_fill = 0, used = layout_pass(f, x, width, 0, &n_fill), dummy = 0;
-    if (!n_fill || !f->view_h)
+    int none[3] = { 0, 0, 0 }, n_fill[3] = { 0, 0, 0 }, end[3] = { 0, 0, 0 }, two = 0, d1[3] = { 0, 0, 0 }, d2[3] = { 0, 0, 0 }, d3 = 0;
+    int used = layout_pass(f, x, width, none, n_fill, end, &two);
+    int all = n_fill[0] + n_fill[1] + n_fill[2];
+    if (!all || !f->view_h)
         return;
-    if (f->view_h > used)               /* room left: the lists share it */
-        layout_pass(f, x, width, (f->view_h - used) / n_fill, &dummy);
-    else                                /* the page scrolls anyway: every list shows all its rows */
-        layout_pass(f, x, width, -1, &dummy);
+    int extra[3];
+    /* the page as one: the lists share what's left under all of it (the page scrolls: all rows) */
+    int shared = f->view_h > used ? (f->view_h - used) / all : -1;
+    extra[0] = extra[1] = extra[2] = shared;
+    if (two && shared >= 0)             /* side by side: each column shares what's left under it */
+        for (int c = 0; c < 2; c++)
+            if (n_fill[c])
+                extra[c] = f->view_h > end[c] ? (f->view_h - end[c]) / n_fill[c] : -1;
+    layout_pass(f, x, width, extra, d1, d2, &d3);
 }

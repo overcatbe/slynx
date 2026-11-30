@@ -249,9 +249,10 @@ typedef struct {
     char name[64];
 } ProgName;
 
-static int name_split(const char *n)    /* where its own part starts ("slynxterm" → 5) */
+static int name_split(const char *n)    /* where its own part starts ("slynxterm" → 5, "millerSX" → 6) */
 {
-    return strncmp(n, "slynx", 5) ? 0 : 5;
+    int k = sx_brand_split(n);
+    return k > 0 ? k : 0;
 }
 
 static void prog_name_paint(SxWidget *w, SxCanvas *c)

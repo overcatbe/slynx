@@ -516,6 +516,9 @@ void sx_tabs_set(SxWidget *w, int selected);
 void sx_tabs_closable(SxWidget *w, void (*on_close)(SxWidget *w, int i, void *data), void *data);
 void sx_tabs_mark(SxWidget *w, int i, int on);
 void sx_tabs_brand(SxWidget *w, int on);    /* "slynxterm": "term" bold in the accent colour */
+/* a slynx program's name in two colours: where its own part (in the accent) starts: "slynxterm" → 5
+ * ("term"), "millerSX" → 6 ("SX"); -1: not one of ours */
+int sx_brand_split(const char *name);
 
 /* a question in a small window of its own over parent (ask.c): the text, buttons left to right
  * (the last is Enter's and is drawn as the main one; Escape or the window's × is button 0, so put

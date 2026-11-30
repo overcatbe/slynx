@@ -600,6 +600,44 @@ const SysPage page_edit = {
     .build = build_edit, .load = form_theme_load, .apply = form_theme_apply,
 };
 
+
+/* slynxshot's folder: Choose… asks millerSX for one, starting where it is now (else Pictures) */
+static SxWidget *SHOT_FOLDER;
+static int SHOT_CHOOSING;
+
+static void shot_chosen(SxApp *a, int code, const char *out, void *data)
+{
+    (void) a; (void) data;
+    SHOT_CHOOSING = 0;
+    char p[1024] = "";
+    if (code == 0 && out)
+        snprintf(p, sizeof p, "%.*s", (int) strcspn(out, "\n"), out);
+    struct stat st;
+    if (!*p || !SHOT_FOLDER || stat(p, &st) != 0 || !S_ISDIR(st.st_mode))
+        return;
+    sx_entry_set(SHOT_FOLDER, p);
+    sx_widget_changed(SHOT_FOLDER);     /* as if typed: kept, and Apply knows */
+}
+
+static void shot_choose(SxWidget *w, void *data)
+{
+    (void) data;
+    if (SHOT_CHOOSING)
+        return;
+    char start[1024];
+    const char *now = sx_entry_get(SHOT_FOLDER), *home = getenv("HOME");
+    struct stat st;
+    if (*now)
+        snprintf(start, sizeof start, "%s", now);
+    else
+        snprintf(start, sizeof start, "%s/Pictures", home ? home : "");
+    if (stat(start, &st) != 0 || !S_ISDIR(st.st_mode))
+        snprintf(start, sizeof start, "%s", home ? home : "/");
+    char *argv[] = { "millersx", "--choose", "folder", start, NULL };
+    if (sx_run_async(w->win->app, argv, NULL, NULL, SX_RUN_QUIET, shot_chosen, NULL) >= 0)
+        SHOT_CHOOSING = 1;
+}
+
 static void build_shot(SysForm *f)
 {
     static const char *const AREA[] = { "screen", "window", "region" },
@@ -617,7 +655,12 @@ static void build_shot(SysForm *f)
     form_setting_check(f, N_("The mouse pointer in the picture"), "shot", "pointer", 0);
     form_setting_number(f, N_("Delay"), "shot", "delay", 0, 60, N_("seconds"), 0);
     form_heading(f, N_("Saved in"));
-    form_setting_text(f, N_("Folder"), "shot", "folder", N_("your Pictures folder"), "");
+    SHOT_FOLDER = form_setting_text_field(f, "shot", "folder", N_("your Pictures folder"), "");
+    sx_entry_chars(SHOT_FOLDER, 18);    /* Choose… beside it, in the half the column has */
+    SxWidget *choose = sx_button_new(form_window(f), _("Choose…"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(choose, shot_choose, NULL);
+    SxWidget *line[] = { SHOT_FOLDER, choose };
+    form_line(f, N_("Folder"), line, 2);
 }
 
 const SysPage page_shot = {
@@ -701,7 +744,7 @@ static const SysTab PROGRAM_TABS[] = {
     { "slynxcontrol", &page_control, NULL },
     { "slynxbar", &page_bar, NULL },
     { "slynxterm", &page_terminal, NULL },
-    { "millersx", &page_miller, NULL },
+    { "millerSX", &page_miller, NULL },
     { "slynxedit", &page_edit, NULL },
     { "slynxshot", &page_shot, NULL },
     { "slynxclip", &page_clip, NULL },

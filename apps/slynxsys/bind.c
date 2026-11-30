@@ -492,6 +492,15 @@ void form_setting_text(SysForm *f, const char *label, const char *prog, const ch
     own(f, prog, dflt);
 }
 
+/* the field alone, for a line of your own (a folder and Choose…) */
+SxWidget *form_setting_text_field(SysForm *f, const char *prog, const char *key, const char *placeholder,
+                                  const char *dflt)
+{
+    SxWidget *e = form_theme_text_field(f, key, placeholder);
+    own(f, prog, dflt);
+    return e;
+}
+
 void form_setting_choice(SysForm *f, const char *label, const char *prog, const char *key,
                          const char *const *values, const char *const *names, int n, const char *dflt)
 {
