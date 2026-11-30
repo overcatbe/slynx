@@ -1,3 +1,12 @@
+slynx (0.0.4) unstable; urgency=medium
+
+  * Compositor: every changed pixel drawn once, nothing drawn under opaque windows,
+    round corners nearly free (a small iGPU no longer runs at full load at idle).
+  * The bar starts by default; your own X resources are loaded under slynx's.
+  * slynx's own JSON reader instead of json-c; slynxsys starts and stops the models itself.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Mon, 30 Nov 2026 22:00:00 +0200
+
 slynx (0.0.3) unstable; urgency=medium
 
   * Middle-click paste: what you select is offered, a middle click pastes it.
