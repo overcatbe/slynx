@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 06:43+0200\n"
+"POT-Creation-Date: 2026-11-30 06:45+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: German\n"
@@ -1693,7 +1693,7 @@ msgid "Search"
 msgstr "Suchen"
 
 #: apps/files/main.c:3999 apps/files/main.c:4007
-#: apps/slynxsys/pages/terminal.c:27
+#: apps/slynxsys/pages/terminal.c:44
 msgid "Menu"
 msgstr "Menü"
 
@@ -4040,7 +4040,7 @@ msgstr "Tetradisch"
 #: apps/slynxsys/pages/defaults.c:124 apps/slynxsys/pages/menu.c:531
 #: apps/slynxsys/pages/programs.c:570 apps/slynxsys/pages/programs.c:597
 #: apps/slynxsys/pages/programs.c:667 apps/slynxsys/pages/programs.c:688
-#: apps/slynxsys/pages/programs.c:732 apps/slynxsys/pages/terminal.c:32
+#: apps/slynxsys/pages/programs.c:732 apps/slynxsys/pages/terminal.c:49
 msgid "Desktop"
 msgstr "Desktop"
 
@@ -4097,11 +4097,11 @@ msgstr "Farbe 3"
 msgid "Tint"
 msgstr "Tönung"
 
-#: apps/slynxsys/pages/appearance.c:1035 apps/slynxsys/pages/terminal.c:19
+#: apps/slynxsys/pages/appearance.c:1035 apps/slynxsys/pages/terminal.c:33
 msgid "Colours"
 msgstr "Farben"
 
-#: apps/slynxsys/pages/appearance.c:1040 apps/slynxsys/pages/terminal.c:20
+#: apps/slynxsys/pages/appearance.c:1040 apps/slynxsys/pages/terminal.c:34
 msgid "Background"
 msgstr "Hintergrund"
 
@@ -4113,7 +4113,7 @@ msgstr "Dunkler Hintergrund"
 msgid "Fields, lines"
 msgstr "Felder, Linien"
 
-#: apps/slynxsys/pages/appearance.c:1040 apps/slynxsys/pages/terminal.c:21
+#: apps/slynxsys/pages/appearance.c:1040 apps/slynxsys/pages/terminal.c:35
 msgid "Text"
 msgstr "Text"
 
@@ -4876,7 +4876,7 @@ msgstr "%s konnte nicht gelöscht werden."
 msgid "Keyboard"
 msgstr "Tastatur"
 
-#: apps/slynxsys/pages/input.c:279 apps/slynxsys/pages/terminal.c:24
+#: apps/slynxsys/pages/input.c:279 apps/slynxsys/pages/terminal.c:41
 msgid "Mouse"
 msgstr "Maus"
 
@@ -7883,31 +7883,35 @@ msgstr "Ein neues Gerät"
 msgid "Let a new device in (10 minutes)"
 msgstr "Ein neues Gerät hereinlassen (10 Minuten)"
 
-#: apps/slynxsys/pages/terminal.c:18
+#: apps/slynxsys/pages/terminal.c:32
 msgid "Font"
 msgstr "Schrift"
 
-#: apps/slynxsys/pages/terminal.c:22
+#: apps/slynxsys/pages/terminal.c:36
+msgid "Theme colours"
+msgstr "Farben des Themas"
+
+#: apps/slynxsys/pages/terminal.c:39
 msgid "Opacity"
 msgstr "Deckkraft"
 
-#: apps/slynxsys/pages/terminal.c:22
+#: apps/slynxsys/pages/terminal.c:39
 msgid "%"
 msgstr "%"
 
-#: apps/slynxsys/pages/terminal.c:25
+#: apps/slynxsys/pages/terminal.c:42
 msgid "Copy on select"
 msgstr "Beim Auswählen kopieren"
 
-#: apps/slynxsys/pages/terminal.c:27 apps/term/term.c:1783
+#: apps/slynxsys/pages/terminal.c:44 apps/term/term.c:1783
 msgid "Paste"
 msgstr "Einfügen"
 
-#: apps/slynxsys/pages/terminal.c:28
+#: apps/slynxsys/pages/terminal.c:45
 msgid "Right click"
 msgstr "Rechtsklick"
 
-#: apps/slynxsys/pages/terminal.c:32 lib/w_preview.c:102
+#: apps/slynxsys/pages/terminal.c:49 lib/w_preview.c:102
 msgid "Terminal"
 msgstr "Terminal"
 

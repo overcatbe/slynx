@@ -3,8 +3,8 @@
 /* Desktop → Terminal: slynxterm's font, colours and what the mouse does.
  *
  *   font-mono                 the terminal's font (the same one as on the Fonts page)
- *   terminal-background       #rrggbb
- *   terminal-foreground       #rrggbb
+ *   terminal-background       #rrggbb, or $background: the theme's (Theme colours sets both so)
+ *   terminal-foreground       #rrggbb, or $foreground
  *   terminal-opacity          the background, 10 … 100 percent
  *   terminal-copy-on-select   on / off: selecting copies to the clipboard too
  *   terminal-right-click      menu / paste (then Shift + right click opens the menu)
@@ -13,12 +13,29 @@
  * takes it over at once, keeping its columns and rows. */
 #include "../sys.h"
 
+static SysForm *FORM;
+
+/* Theme colours: the terminal follows the theme's window colours (another theme, it follows too);
+ * picking one by hand afterwards makes that one your own again */
+static void on_theme_colours(SxWidget *w, void *data)
+{
+    (void) data;
+    sx_theme_set(w->win->app, "terminal-background", "$background");
+    sx_theme_set(w->win->app, "terminal-foreground", "$foreground");
+    form_theme_refresh(FORM);
+    form_changed(FORM);
+}
+
 static void build(SysForm *f)
 {
+    FORM = f;
     form_theme_font(f, N_("Font"), "font-mono");
     form_heading(f, N_("Colours"));
     form_theme_color(f, N_("Background"), "terminal-background");
     form_theme_color(f, N_("Text"), "terminal-foreground");
+    SxWidget *tc = sx_button_new(form_window(f), _("Theme colours"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(tc, on_theme_colours, NULL);
+    form_row(f, NULL, tc);
     form_theme_slider(f, N_("Opacity"), "terminal-opacity", 10, 100, N_("%"));
     form_column(f, 1);                  /* the look left, the mouse right */
     form_heading(f, N_("Mouse"));

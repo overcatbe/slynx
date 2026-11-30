@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 06:43+0200\n"
+"POT-Creation-Date: 2026-11-30 06:45+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: Greek\n"
@@ -1697,7 +1697,7 @@ msgid "Search"
 msgstr "Αναζήτηση"
 
 #: apps/files/main.c:3999 apps/files/main.c:4007
-#: apps/slynxsys/pages/terminal.c:27
+#: apps/slynxsys/pages/terminal.c:44
 msgid "Menu"
 msgstr "Μενού"
 
@@ -4061,7 +4061,7 @@ msgstr "Τετραδικό"
 #: apps/slynxsys/pages/defaults.c:124 apps/slynxsys/pages/menu.c:531
 #: apps/slynxsys/pages/programs.c:570 apps/slynxsys/pages/programs.c:597
 #: apps/slynxsys/pages/programs.c:667 apps/slynxsys/pages/programs.c:688
-#: apps/slynxsys/pages/programs.c:732 apps/slynxsys/pages/terminal.c:32
+#: apps/slynxsys/pages/programs.c:732 apps/slynxsys/pages/terminal.c:49
 msgid "Desktop"
 msgstr "Επιφάνεια εργασίας"
 
@@ -4118,11 +4118,11 @@ msgstr "Χρώμα 3"
 msgid "Tint"
 msgstr "Απόχρωση"
 
-#: apps/slynxsys/pages/appearance.c:1035 apps/slynxsys/pages/terminal.c:19
+#: apps/slynxsys/pages/appearance.c:1035 apps/slynxsys/pages/terminal.c:33
 msgid "Colours"
 msgstr "Χρώματα"
 
-#: apps/slynxsys/pages/appearance.c:1040 apps/slynxsys/pages/terminal.c:20
+#: apps/slynxsys/pages/appearance.c:1040 apps/slynxsys/pages/terminal.c:34
 msgid "Background"
 msgstr "Φόντο"
 
@@ -4134,7 +4134,7 @@ msgstr "Σκούρο φόντο"
 msgid "Fields, lines"
 msgstr "Πεδία, γραμμές"
 
-#: apps/slynxsys/pages/appearance.c:1040 apps/slynxsys/pages/terminal.c:21
+#: apps/slynxsys/pages/appearance.c:1040 apps/slynxsys/pages/terminal.c:35
 msgid "Text"
 msgstr "Κείμενο"
 
@@ -4900,7 +4900,7 @@ msgstr "Δεν ήταν δυνατή η διαγραφή του %s."
 msgid "Keyboard"
 msgstr "Πληκτρολόγιο"
 
-#: apps/slynxsys/pages/input.c:279 apps/slynxsys/pages/terminal.c:24
+#: apps/slynxsys/pages/input.c:279 apps/slynxsys/pages/terminal.c:41
 msgid "Mouse"
 msgstr "Ποντίκι"
 
@@ -7916,31 +7916,35 @@ msgstr "Νέα συσκευή"
 msgid "Let a new device in (10 minutes)"
 msgstr "Είσοδος νέας συσκευής (10 λεπτά)"
 
-#: apps/slynxsys/pages/terminal.c:18
+#: apps/slynxsys/pages/terminal.c:32
 msgid "Font"
 msgstr "Γραμματοσειρά"
 
-#: apps/slynxsys/pages/terminal.c:22
+#: apps/slynxsys/pages/terminal.c:36
+msgid "Theme colours"
+msgstr "Χρώματα θέματος"
+
+#: apps/slynxsys/pages/terminal.c:39
 msgid "Opacity"
 msgstr "Αδιαφάνεια"
 
-#: apps/slynxsys/pages/terminal.c:22
+#: apps/slynxsys/pages/terminal.c:39
 msgid "%"
 msgstr "%"
 
-#: apps/slynxsys/pages/terminal.c:25
+#: apps/slynxsys/pages/terminal.c:42
 msgid "Copy on select"
 msgstr "Αντιγραφή με την επιλογή"
 
-#: apps/slynxsys/pages/terminal.c:27 apps/term/term.c:1783
+#: apps/slynxsys/pages/terminal.c:44 apps/term/term.c:1783
 msgid "Paste"
 msgstr "Επικόλληση"
 
-#: apps/slynxsys/pages/terminal.c:28
+#: apps/slynxsys/pages/terminal.c:45
 msgid "Right click"
 msgstr "Δεξί κλικ"
 
-#: apps/slynxsys/pages/terminal.c:32 lib/w_preview.c:102
+#: apps/slynxsys/pages/terminal.c:49 lib/w_preview.c:102
 msgid "Terminal"
 msgstr "Τερματικό"
 
