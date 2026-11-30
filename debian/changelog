@@ -1,3 +1,12 @@
+slynx (0.0.4.1) unstable; urgency=medium
+
+  * Compositor: slow programs (Steam) shown at most 30 times a second focused, 10 behind.
+  * A fullscreen game goes straight to the screen only after 500 ms, never while minimised;
+    direct = <class> sends a game straight to the screen windowed too.
+  * _NET_WM_OPAQUE_REGION read; at most one frame per refresh without vsync.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Mon, 30 Nov 2026 22:45:00 +0200
+
 slynx (0.0.4) unstable; urgency=medium
 
   * Compositor: every changed pixel drawn once, nothing drawn under opaque windows,
