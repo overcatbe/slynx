@@ -41,8 +41,10 @@ jobs:
         with: { name: slackware, path: out/*.txz }
 
   deb:
-    # Debian 13 (trixie): OpenSSL 3.5. Ubuntu 24.04 has 3.0, too old
+    # Debian 13 (trixie): OpenSSL 3.5. Ubuntu 24.04 has 3.0, too old. Not finished yet: it runs,
+    # but a failure doesn't hold back the release (needs: below)
     runs-on: ubuntu-24.04
+    continue-on-error: true
     container: debian:trixie
     steps:
       - name: Tools
@@ -104,7 +106,8 @@ jobs:
         with: { name: arch, path: out/*.pkg.tar.zst }
 
   release:
-    if: startsWith(github.ref, 'refs/tags/')
+    # after the others; a .deb is attached when its build worked (not required yet)
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') && needs.slackware.result == 'success' && needs.arch.result == 'success' }}
     needs: [slackware, deb, arch]
     runs-on: ubuntu-24.04
     steps:
