@@ -11,8 +11,11 @@
  *              of the screen ("redirection"). X also gives us the "overlay": a window over
  *              everything, where we show our result. Clicks go through it (empty input shape).
  *   Damage     X tells us which part of which window changed.
- *   Render     we put the screen together: desktop colour, then every window bottom to top,
- *              see-through ones (ARGB) blended over what's below, shaped ones cut to their shape.
+ *   Render     we put the screen together, every changed pixel once (as xfwm4 does): opaque
+ *              windows copied straight top to bottom, each taking its part off what's left, then
+ *              the desktop in what's still left, then shadows, round corners and see-through
+ *              windows (ARGB) blended bottom to top. Shaped ones are cut to their shape. What
+ *              changes under an opaque window isn't drawn at all (on_damage).
  *   Present    the finished frame goes to the screen at the next vertical blank (vsync): no
  *              tearing, whole frames only, and at most one frame per refresh.
  *   XFixes     regions (sets of rectangles) to say what needs redrawing.
@@ -76,9 +79,12 @@ typedef struct CWin {
     Picture picture;
     int round;                  /* the WM says: its corners round (a framed window, not maximised) */
     int ring;                   /* its border's width: drawn round those corners too (0: none) */
-    Picture mask;               /* those corners cut out (alpha), made for mask_w × mask_h at mask_r */
-    Picture ring_mask;          /* the border's curve in the corners (alpha) */
-    int mask_w, mask_h, mask_r, mask_ring;
+    int shape_serial;           /* counts its shape changes (read_shape), for the regions below */
+    /* where it is on the screen (its rectangle or shape) and its body (that without the round
+     * corners), kept until it moves, changes size or shape: made for k* */
+    XserverRegion ext_c, body_c;
+    int kx, ky, kw, kh, kr, kshape;
+    XserverRegion clip;         /* while a frame is drawn: what of it no opaque window above hides */
     /* a WM frame just shown: hidden until its program has drawn (or WAIT_MS went by) */
     Window client;              /* the program's window in it, while waiting; None otherwise */
     Damage client_damage;
@@ -151,8 +157,12 @@ static long ms_since(const struct timespec *t)
 }
 
 /* ---- damage: what has to be drawn again ---- */
+static XserverRegion SCREEN_REGION;   /* the whole screen: what's outside it is never drawn */
+
 static void add_damage(XserverRegion r)
 {
+    if (SCREEN_REGION)
+        XFixesIntersectRegion(D, r, r, SCREEN_REGION);
     for (int i = 0; i < NBUF_USED; i++)
         XFixesUnionRegion(D, BUF[i].todo, BUF[i].todo, r);
     XFixesDestroyRegion(D, r);
@@ -236,15 +246,6 @@ static void link_above(CWin *w, Window sibling)
 static int RADIUS;              /* the theme's corners, in pixels (0: square) */
 static Picture BORDER_FILL;     /* the theme's border colour, for the corners' curve */
 
-static void free_mask(CWin *w)
-{
-    if (w->mask)
-        XRenderFreePicture(D, w->mask);
-    if (w->ring_mask)
-        XRenderFreePicture(D, w->ring_mask);
-    w->mask = w->ring_mask = None;
-}
-
 void comp_set_border_color(XRenderColor c)
 {
     if (BORDER_FILL)
@@ -253,73 +254,149 @@ void comp_set_border_color(XRenderColor c)
     damage_screen();
 }
 
-/* a window's shape with round corners, as alpha: opaque inside, the corners' outside clear, their
- * edge smooth (how much of each pixel lies inside the circle) */
-static Picture corner_mask(CWin *w)
+/* Round corners, cheap: a window's body (all of it but the four corner squares) is copied
+ * straight, like any square window; only the corner squares are blended, through one small
+ * picture shared by every window: a disc 2r × 2r (opaque inside the circle, clear outside, its edge
+ * smooth), each quarter of it one corner. The border's curve round the corners comes from a ring of
+ * the same size. Made once per radius and border width. */
+static struct {
+    int r, ring;
+    Picture disc, ring_pic;
+} DISC[4];
+static int DISC_NEXT;
+
+static void free_discs(void)
 {
+    for (int i = 0; i < 4; i++) {
+        if (DISC[i].disc)
+            XRenderFreePicture(D, DISC[i].disc);
+        if (DISC[i].ring_pic)
+            XRenderFreePicture(D, DISC[i].ring_pic);
+        DISC[i].disc = DISC[i].ring_pic = None;
+        DISC[i].r = 0;
+    }
+}
+
+static Picture disc_of(int r, int ring, Picture *ring_pic)
+{
+    if (ring > r)
+        ring = r;
+    for (int i = 0; i < 4; i++)
+        if (DISC[i].disc && DISC[i].r == r && DISC[i].ring == ring) {
+            *ring_pic = DISC[i].ring_pic;
+            return DISC[i].disc;
+        }
+    int i = DISC_NEXT;
+    DISC_NEXT = (DISC_NEXT + 1) % 4;
+    if (DISC[i].disc)
+        XRenderFreePicture(D, DISC[i].disc);
+    if (DISC[i].ring_pic)
+        XRenderFreePicture(D, DISC[i].ring_pic);
+    DISC[i].disc = DISC[i].ring_pic = None;
+    *ring_pic = None;
+    int n = 2 * r;
+    char *px = malloc((size_t) n * (size_t) n), *rpx = malloc((size_t) n * (size_t) n);
+    if (!px || !rpx) {
+        free(px);
+        free(rpx);
+        return None;
+    }
+    for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++) {
+            /* the pixel's centre against the circle's (r, r) */
+            double cx = x + 0.5 - r, cy = y + 0.5 - r;
+            double d = __builtin_sqrt(cx * cx + cy * cy), a = r - d + 0.5, b = (r - ring) - d + 0.5;
+            a = a <= 0 ? 0 : a >= 1 ? 1 : a;
+            b = b <= 0 ? 0 : b >= 1 ? 1 : b;
+            px[y * n + x] = (char) (int) (a * 255);
+            rpx[y * n + x] = (char) (int) ((a - b) * 255);
+        }
+    XRenderPictFormat *a8 = XRenderFindStandardFormat(D, PictStandardA8);
+    Visual *vis = DefaultVisual(D, DefaultScreen(D));
+    Picture made[2] = { None, None };
+    char *src[2] = { px, rpx };
+    for (int k = 0; k < (ring > 0 ? 2 : 1); k++) {
+        Pixmap pm = XCreatePixmap(D, ROOT, (unsigned) n, (unsigned) n, 8);
+        GC gc = XCreateGC(D, pm, 0, NULL);
+        XImage *im = XCreateImage(D, vis, 8, ZPixmap, 0, src[k], (unsigned) n, (unsigned) n, 8, n);
+        if (im) {
+            XPutImage(D, pm, gc, im, 0, 0, 0, 0, (unsigned) n, (unsigned) n);
+            im->data = NULL;            /* ours, freed below */
+            XDestroyImage(im);
+            made[k] = XRenderCreatePicture(D, pm, a8, 0, NULL);
+        }
+        XFreeGC(D, gc);
+        XFreePixmap(D, pm);             /* the picture keeps it */
+    }
+    free(px);
+    free(rpx);
+    DISC[i].r = r, DISC[i].ring = ring;
+    DISC[i].disc = made[0];
+    DISC[i].ring_pic = made[1];
+    *ring_pic = made[1];
+    return made[0];
+}
+
+/* its corners' radius in pixels: 0 for square ones */
+static int corner_r(CWin *w)
+{
+    if (!w->round || RADIUS <= 0)
+        return 0;
     int ww = w->w + 2 * w->bw, hh = w->h + 2 * w->bw, r = RADIUS;
     if (r > ww / 2)
         r = ww / 2;
     if (r > hh / 2)
         r = hh / 2;
-    if (w->mask && w->mask_w == ww && w->mask_h == hh && w->mask_r == r && w->mask_ring == w->ring)
-        return w->mask;
-    free_mask(w);
-    if (r < 1 || ww < 1 || hh < 1)
+    return r < 1 ? 0 : r;
+}
+
+static XserverRegion extents(CWin *w);
+
+/* its place on the screen and its body, made again only when one of them changed */
+static void regions(CWin *w)
+{
+    int ww = w->w + 2 * w->bw, hh = w->h + 2 * w->bw, r = corner_r(w);
+    if (w->ext_c && w->kx == w->x && w->ky == w->y && w->kw == ww && w->kh == hh && w->kr == r &&
+        w->kshape == w->shape_serial)
+        return;
+    if (w->ext_c)
+        XFixesDestroyRegion(D, w->ext_c);
+    if (w->body_c)
+        XFixesDestroyRegion(D, w->body_c);
+    w->ext_c = extents(w);
+    w->body_c = XFixesCreateRegion(D, NULL, 0);
+    XFixesCopyRegion(D, w->body_c, w->ext_c);
+    if (r) {
+        XRectangle c[4] = {
+            { (short) w->x, (short) w->y, (unsigned short) r, (unsigned short) r },
+            { (short) (w->x + ww - r), (short) w->y, (unsigned short) r, (unsigned short) r },
+            { (short) w->x, (short) (w->y + hh - r), (unsigned short) r, (unsigned short) r },
+            { (short) (w->x + ww - r), (short) (w->y + hh - r), (unsigned short) r, (unsigned short) r },
+        };
+        XserverRegion cr = XFixesCreateRegion(D, c, 4);
+        XFixesSubtractRegion(D, w->body_c, w->body_c, cr);
+        XFixesDestroyRegion(D, cr);
+    }
+    w->kx = w->x, w->ky = w->y, w->kw = ww, w->kh = hh, w->kr = r, w->kshape = w->shape_serial;
+}
+
+static void free_regions(CWin *w)
+{
+    if (w->ext_c)
+        XFixesDestroyRegion(D, w->ext_c);
+    if (w->body_c)
+        XFixesDestroyRegion(D, w->body_c);
+    w->ext_c = w->body_c = None;
+}
+
+/* what of it hides everything below: its body, when it's shown, has drawn, is no see-through
+ * kind (ARGB) and isn't fading; else None */
+static XserverRegion opaque_of(CWin *w)
+{
+    if (!w->mapped || !w->damaged || w->input_only || w->argb || w->fade || w->ghost)
         return None;
-    XRenderPictFormat *a8 = XRenderFindStandardFormat(D, PictStandardA8);
-    Pixmap pm = XCreatePixmap(D, ROOT, (unsigned) ww, (unsigned) hh, 8);
-    GC gc = XCreateGC(D, pm, 0, NULL);
-    XSetForeground(D, gc, 0xff);
-    XFillRectangle(D, pm, gc, 0, 0, (unsigned) ww, (unsigned) hh);
-    /* the border's curve: a ring between r and r − ring, only in the corners (the straight parts are
-     * the window's own) */
-    int ring = w->ring > r ? r : w->ring;
-    Pixmap rp = ring > 0 ? XCreatePixmap(D, ROOT, (unsigned) ww, (unsigned) hh, 8) : None;
-    if (rp) {
-        XSetForeground(D, gc, 0);
-        XFillRectangle(D, rp, gc, 0, 0, (unsigned) ww, (unsigned) hh);
-    }
-    char *px = malloc((size_t) r * (size_t) r), *rpx = malloc((size_t) r * (size_t) r);
-    Visual *vis = DefaultVisual(D, DefaultScreen(D));
-    XImage *im = px ? XCreateImage(D, vis, 8, ZPixmap, 0, px, (unsigned) r, (unsigned) r, 8, r) : NULL;
-    XImage *rim = rpx ? XCreateImage(D, vis, 8, ZPixmap, 0, rpx, (unsigned) r, (unsigned) r, 8, r) : NULL;
-    if (im && rim) {
-        for (int corner = 0; corner < 4; corner++) {
-            int right = corner & 1, bottom = corner >> 1;
-            for (int y = 0; y < r; y++)
-                for (int x = 0; x < r; x++) {
-                    /* the pixel's centre against the circle's (at r, r for the top left corner) */
-                    double cx = (right ? x + 0.5 : r - x - 0.5), cy = (bottom ? y + 0.5 : r - y - 0.5);
-                    double d = __builtin_sqrt(cx * cx + cy * cy), a = r - d + 0.5, b = (r - ring) - d + 0.5;
-                    a = a <= 0 ? 0 : a >= 1 ? 1 : a;
-                    b = b <= 0 ? 0 : b >= 1 ? 1 : b;
-                    px[y * r + x] = (char) (int) (a * 255);
-                    rpx[y * r + x] = (char) (int) ((a - b) * 255);
-                }
-            int ox = right ? ww - r : 0, oy = bottom ? hh - r : 0;
-            XPutImage(D, pm, gc, im, 0, 0, ox, oy, (unsigned) r, (unsigned) r);
-            if (rp)
-                XPutImage(D, rp, gc, rim, 0, 0, ox, oy, (unsigned) r, (unsigned) r);
-        }
-    }
-    if (im)
-        XDestroyImage(im);              /* frees px */
-    else
-        free(px);
-    if (rim)
-        XDestroyImage(rim);
-    else
-        free(rpx);
-    XFreeGC(D, gc);
-    w->mask = XRenderCreatePicture(D, pm, a8, 0, NULL);
-    XFreePixmap(D, pm);                 /* the picture keeps it */
-    if (rp) {
-        w->ring_mask = XRenderCreatePicture(D, rp, a8, 0, NULL);
-        XFreePixmap(D, rp);
-    }
-    w->mask_w = ww, w->mask_h = hh, w->mask_r = r, w->mask_ring = w->ring;
-    return w->mask;
+    regions(w);
+    return w->body_c;
 }
 
 /* a window's shadow: its outline (round corners too) blurred, as alpha, SHADOW_R larger all round;
@@ -468,6 +545,7 @@ static void read_shape(CWin *w)
     int bs = 0, cs = 0, xb, yb, xc, yc;
     unsigned wb, hb, wc, hc;
     w->shaped = 0;
+    w->shape_serial++;
     if (SHAPE_EV && !w->input_only && XShapeQueryExtents(D, w->id, &bs, &xb, &yb, &wb, &hb, &cs, &xc, &yc, &wc, &hc))
         w->shaped = bs;
 }
@@ -521,7 +599,7 @@ static void remove_win(CWin *w, int destroyed)
     if (w->damage && !destroyed)
         XDamageDestroy(D, w->damage);   /* a destroyed window takes its Damage with it */
     free_picture(w);
-    free_mask(w);
+    free_regions(w);
     free_shadow(w);
     unlink_win(w);
     free(w);
@@ -650,15 +728,24 @@ static void on_damage(XDamageNotifyEvent *e)
         w->first_seen = 1;
         return;
     }
+    XserverRegion parts;
     if (!w->damaged) {          /* its first drawing since it was shown: all of it */
         w->damaged = 1;
         XDamageSubtract(D, w->damage, None, None);
-        add_damage(area(w));
-        return;
+        parts = area(w);
+    } else {
+        parts = XFixesCreateRegion(D, NULL, 0);
+        XDamageSubtract(D, w->damage, None, parts);     /* what changed, and start counting afresh */
+        XFixesTranslateRegion(D, parts, w->x + w->bw, w->y + w->bw);
     }
-    XserverRegion parts = XFixesCreateRegion(D, NULL, 0);
-    XDamageSubtract(D, w->damage, None, parts);     /* what changed, and start counting afresh */
-    XFixesTranslateRegion(D, parts, w->x + w->bw, w->y + w->bw);
+    /* what opaque windows above it hide, nobody sees: not drawn (a browser or Steam drawing away
+     * under another window costs nothing). Its picture stays up to date, so whatever uncovers it
+     * later (moving, closing, minimising the one on top) draws it from that. */
+    for (CWin *x = w->above; x; x = x->above) {
+        XserverRegion o = opaque_of(x);
+        if (o)
+            XFixesSubtractRegion(D, parts, parts, o);
+    }
     add_damage(parts);
 }
 
@@ -870,6 +957,9 @@ void comp_x_error(const XErrorEvent *e)
     for (int i = 0; i < NBUF; i++)
         if (id == BUF[i].pixmap || id == BUF[i].picture)
             BROKEN = 1;
+    for (int i = 0; i < 4; i++)
+        if (DISC[i].disc && (id == DISC[i].disc || id == DISC[i].ring_pic))
+            BROKEN = 1;
     for (CWin *w = BOTTOM; w; w = w->above)
         if (w->picture && (id == w->picture || id == w->pixmap)) {
             w->picture = w->pixmap = None;  /* already gone at the server: made anew when drawn */
@@ -901,10 +991,10 @@ static void rebuild(void)
     OVERLAY_PICTURE = None;
     for (CWin *w = BOTTOM; w; w = w->above) {
         free_picture(w);
-        free_mask(w);
         if (w->mapped)
             w->damaged = 1;
     }
+    free_discs();
     XCompositeReleaseOverlayWindow(D, ROOT);        /* ours only once: a game must still get it */
     OVERLAY = XCompositeGetOverlayWindow(D, ROOT);
     XserverRegion none = XFixesCreateRegion(D, NULL, 0);
@@ -1093,22 +1183,52 @@ void comp_paint(void)
     Picture back = BUF[CUR].picture;
     XserverRegion todo = BUF[CUR].todo;
 
-    XFixesSetPictureClipRegion(D, back, 0, 0, todo);
-    if (DESKTOP_PIC)
-        XRenderComposite(D, PictOpSrc, DESKTOP_PIC, None, back, 0, 0, 0, 0, 0, 0, (unsigned) SW, (unsigned) SH);
-    else
-        XRenderFillRectangle(D, PictOpSrc, back, &DESKTOP, 0, 0, (unsigned) SW, (unsigned) SH);
-    for (CWin *w = BOTTOM; w; w = w->above) {
+    /* As xfwm4 does it: every pixel that changed is drawn once, by whoever is on top there.
+     * 1. Top to bottom: each opaque window's body is copied straight (no blending) into what is
+     *    still left to draw, and taken off it: nothing below draws there any more.
+     * 2. The desktop, only where no opaque window was.
+     * 3. Bottom to top, each in what no opaque window above it hides: shadows, the round corners
+     *    (blended, four small squares), see-through windows and fading ones (blended). */
+    XserverRegion left = XFixesCreateRegion(D, NULL, 0), part = XFixesCreateRegion(D, NULL, 0);
+    XFixesCopyRegion(D, left, todo);
+    for (CWin *w = TOP; w; w = w->below) {
+        w->clip = None;
         if ((!w->mapped && w->fade >= 0) || !w->damaged || w->input_only)
             continue;           /* hidden (but one fading out is drawn till it's gone) */
         if (w->x >= SW || w->y >= SH || w->x + w->w + 2 * w->bw <= 0 || w->y + w->h + 2 * w->bw <= 0)
             continue;           /* off the screen */
         if (w->ghost && !w->picture)
             continue;
+        w->clip = XFixesCreateRegion(D, NULL, 0);
+        XFixesCopyRegion(D, w->clip, left);
+        XserverRegion body = opaque_of(w);
+        if (body) {
+            XFixesIntersectRegion(D, part, left, body);
+            XFixesSetPictureClipRegion(D, back, 0, 0, part);
+            XRenderComposite(D, PictOpSrc, window_picture(w), None, back, 0, 0, 0, 0, w->x, w->y,
+                             (unsigned) (w->w + 2 * w->bw), (unsigned) (w->h + 2 * w->bw));
+            XFixesSubtractRegion(D, left, left, body);
+        }
+    }
+    XFixesSetPictureClipRegion(D, back, 0, 0, left);
+    if (DESKTOP_PIC)
+        XRenderComposite(D, PictOpSrc, DESKTOP_PIC, None, back, 0, 0, 0, 0, 0, 0, (unsigned) SW, (unsigned) SH);
+    else
+        XRenderFillRectangle(D, PictOpSrc, back, &DESKTOP, 0, 0, (unsigned) SW, (unsigned) SH);
+    for (CWin *w = BOTTOM; w; w = w->above) {
+        if (!w->clip)
+            continue;
+        XserverRegion body = opaque_of(w);
+        regions(w);
         double level = fade_level(w);
-        if (SHADOWS && w->framed && w->round) {     /* its shadow first, under it */
+        int r = corner_r(w);
+        if (SHADOWS && w->framed && w->round) {     /* its shadow first, under it (not under its body) */
             Picture sp = shadow_of(w);
             if (sp) {
+                XFixesCopyRegion(D, part, w->clip);
+                if (body)
+                    XFixesSubtractRegion(D, part, part, body);
+                XFixesSetPictureClipRegion(D, back, 0, 0, part);
                 XRenderColor k = { 0, 0, 0, (unsigned short) (0xffff * SHADOW_ALPHA * level) };
                 Picture ink = XRenderCreateSolidFill(D, &k);
                 XRenderComposite(D, PictOpOver, ink, sp, back, 0, 0, 0, 0, w->x - SHADOW_R,
@@ -1117,42 +1237,58 @@ void comp_paint(void)
             }
         }
         Picture p = window_picture(w);
-        if (level < 1) {        /* fading: drawn see-through, corners cut first when it has them */
-            Picture mask = w->round && RADIUS > 0 ? corner_mask(w) : None;
-            int ww = w->w + 2 * w->bw, hh = w->h + 2 * w->bw;
+        Picture alpha = None;
+        if (level < 1) {
             XRenderColor k = { 0, 0, 0, (unsigned short) (0xffff * level) };
-            Picture alpha = XRenderCreateSolidFill(D, &k);
-            if (mask) {
-                XRenderPictFormat *argb = XRenderFindStandardFormat(D, PictStandardARGB32);
-                Pixmap tp = XCreatePixmap(D, ROOT, (unsigned) ww, (unsigned) hh, 32);
-                Picture tmp = XRenderCreatePicture(D, tp, argb, 0, NULL);
-                XRenderColor clear = { 0, 0, 0, 0 };
-                XRenderFillRectangle(D, PictOpSrc, tmp, &clear, 0, 0, (unsigned) ww, (unsigned) hh);
-                XRenderComposite(D, PictOpOver, p, mask, tmp, 0, 0, 0, 0, 0, 0, (unsigned) ww, (unsigned) hh);
-                XRenderComposite(D, PictOpOver, tmp, alpha, back, 0, 0, 0, 0, w->x, w->y, (unsigned) ww, (unsigned) hh);
+            alpha = XRenderCreateSolidFill(D, &k);
+        }
+        if (!body) {            /* see-through or fading: its body blended over what's below */
+            XFixesIntersectRegion(D, part, w->clip, w->body_c);
+            XFixesSetPictureClipRegion(D, back, 0, 0, part);
+            XRenderComposite(D, PictOpOver, p, alpha, back, 0, 0, 0, 0, w->x, w->y,
+                             (unsigned) (w->w + 2 * w->bw), (unsigned) (w->h + 2 * w->bw));
+        }
+        if (r) {                /* the corners: its own pixels inside the curve, blended */
+            XFixesIntersectRegion(D, part, w->clip, w->ext_c);
+            XFixesSubtractRegion(D, part, part, w->body_c);
+            XFixesSetPictureClipRegion(D, back, 0, 0, part);
+            Picture ring_pic, disc = disc_of(r, w->ring, &ring_pic);
+            int ww = w->w + 2 * w->bw, hh = w->h + 2 * w->bw;
+            Pixmap tp = None;
+            Picture tmp = None;
+            if (disc && alpha) {    /* fading: the corner cut out first, then made see-through */
+                tp = XCreatePixmap(D, ROOT, (unsigned) r, (unsigned) r, 32);
+                tmp = XRenderCreatePicture(D, tp, XRenderFindStandardFormat(D, PictStandardARGB32), 0, NULL);
+            }
+            for (int c = 0; disc && c < 4; c++) {
+                int right = c & 1, bottom = c >> 1;
+                int sx = right ? ww - r : 0, sy = bottom ? hh - r : 0, mx = right ? r : 0, my = bottom ? r : 0;
+                if (tmp) {
+                    XRenderColor clear = { 0, 0, 0, 0 };
+                    XRenderFillRectangle(D, PictOpSrc, tmp, &clear, 0, 0, (unsigned) r, (unsigned) r);
+                    XRenderComposite(D, PictOpOver, p, disc, tmp, sx, sy, mx, my, 0, 0, (unsigned) r, (unsigned) r);
+                    XRenderComposite(D, PictOpOver, tmp, alpha, back, 0, 0, 0, 0, w->x + sx, w->y + sy,
+                                     (unsigned) r, (unsigned) r);
+                    continue;
+                }
+                XRenderComposite(D, PictOpOver, p, disc, back, sx, sy, mx, my, w->x + sx, w->y + sy,
+                                 (unsigned) r, (unsigned) r);
+                if (ring_pic && BORDER_FILL)    /* the border round the corner too */
+                    XRenderComposite(D, PictOpOver, BORDER_FILL, ring_pic, back, 0, 0, mx, my, w->x + sx,
+                                     w->y + sy, (unsigned) r, (unsigned) r);
+            }
+            if (tmp) {
                 XRenderFreePicture(D, tmp);
                 XFreePixmap(D, tp);
-            } else {
-                XRenderComposite(D, PictOpOver, p, alpha, back, 0, 0, 0, 0, w->x, w->y, (unsigned) ww, (unsigned) hh);
             }
+        }
+        if (alpha)
             XRenderFreePicture(D, alpha);
-            continue;
-        }
-        if (w->shaped) {        /* cut to its shape: draw only where it really is */
-            XserverRegion clip = extents(w);
-            XFixesIntersectRegion(D, clip, clip, todo);
-            XFixesSetPictureClipRegion(D, back, 0, 0, clip);
-            XFixesDestroyRegion(D, clip);
-        }
-        Picture mask = w->round && RADIUS > 0 ? corner_mask(w) : None;   /* round corners: cut out */
-        XRenderComposite(D, w->argb || mask ? PictOpOver : PictOpSrc, p, mask, back, 0, 0, 0, 0, w->x, w->y,
-                         (unsigned) (w->w + 2 * w->bw), (unsigned) (w->h + 2 * w->bw));
-        if (mask && w->ring_mask && BORDER_FILL)    /* the border round the corners too */
-            XRenderComposite(D, PictOpOver, BORDER_FILL, w->ring_mask, back, 0, 0, 0, 0, w->x, w->y,
-                             (unsigned) (w->w + 2 * w->bw), (unsigned) (w->h + 2 * w->bw));
-        if (w->shaped)
-            XFixesSetPictureClipRegion(D, back, 0, 0, todo);
+        XFixesDestroyRegion(D, w->clip);
+        w->clip = None;
     }
+    XFixesDestroyRegion(D, left);
+    XFixesDestroyRegion(D, part);
     XFixesSetPictureClipRegion(D, back, 0, 0, None);
 
     if (USE_PRESENT) {
@@ -1273,6 +1409,11 @@ static void make_buffers(void)
             BUF[i].todo = XFixesCreateRegion(D, NULL, 0);
         BUF[i].busy = 0;
     }
+    XRectangle all = { 0, 0, (unsigned short) SW, (unsigned short) SH };
+    if (SCREEN_REGION)
+        XFixesSetRegion(D, SCREEN_REGION, &all, 1);
+    else
+        SCREEN_REGION = XFixesCreateRegion(D, &all, 1);
     CUR = 0;
     PENDING = 0;
     damage_screen();
