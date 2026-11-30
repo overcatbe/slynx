@@ -1,3 +1,10 @@
+slynx (0.0.3) unstable; urgency=medium
+
+  * Middle-click paste: what you select is offered, a middle click pastes it.
+  * Builds the .deb (libaudit-dev).
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Mon, 30 Nov 2026 12:00:00 +0200
+
 slynx (0.0.2) unstable; urgency=medium
 
   * Packages for Slackware -current, Debian 13 and Arch; OpenSSL 3.2 or newer required.
