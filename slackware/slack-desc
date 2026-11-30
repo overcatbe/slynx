@@ -1,0 +1,19 @@
+# HOW TO EDIT THIS FILE:
+# The "handy ruler" below makes it easier to edit a package description.
+# Line up the first '|' above the ':' following the base package name, and
+# the '|' on the right side marks the last column you can put a character in.
+# You must make exactly 11 lines for the formatting to be correct.  It's also
+# customary to leave one space after the ':' except on otherwise blank lines.
+
+     |-----handy-ruler------------------------------------------------------|
+slynx: slynx (a light X11 desktop)
+slynx:
+slynx: slynx is a desktop for X11 written in C with its own toolkit: the
+slynx: window manager and compositor slynx-wm, the settings program slynxsys,
+slynx: the file manager millerSX, the terminal slynxterm, an editor, a bar,
+slynx: screenshots, notifications, a keyring and a traffic guard. One theme
+slynx: for every program; GTK and Qt programs follow it.
+slynx:
+slynx: Start it with startx (xwmconfig lists it) or a login manager.
+slynx:
+slynx: Homepage: https://github.com/overcatbe/slynx

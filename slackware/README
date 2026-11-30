@@ -1,0 +1,28 @@
+slynx is a light desktop for X11, written in C with its own toolkit: the window manager and
+compositor slynx-wm, the settings program slynxsys, the file manager millerSX, the terminal
+slynxterm, an editor, a bar, screenshots, notifications, a keyring and a traffic guard. One theme
+for every program; GTK and Qt programs follow it.
+
+Build the package (as root):
+
+  ./slynx.SlackBuild
+
+It needs slynx-0.0.1.tar.gz next to it. Until there's a release to download, make it from a
+checkout of the repository (in its top folder):
+
+  git archive --prefix=slynx-0.0.1/ -o slackware/slynx-0.0.1.tar.gz HEAD
+
+Then installpkg the package from /tmp. Start slynx with startx (xwmconfig lists it) or pick it
+in your login manager.
+
+Everything slynx links comes with Slackware (tested on -current): qrencode, libnetfilter_queue,
+json-c, keyutils, parted, libXpresent, libarchive, libwebp and the X libraries.
+
+Installed from source before (meson install, under /usr/local)? Remove that first, in the source
+folder: ninja -C build uninstall. Otherwise there are two copies, and /usr/local's comes first.
+
+The traffic guard: /etc/rc.d/rc.slynx-guard (on while it's executable: chmod -x switches it off).
+doinst.sh adds its start and stop lines to rc.local and rc.local_shutdown, once. removepkg takes
+the whole package away, rc.slynx-guard included; the lines in rc.local and rc.local_shutdown stay
+(they do nothing without rc.slynx-guard): delete the block starting "# the slynx traffic guard"
+by hand if you like. Your own settings stay in ~/.config/slynx.

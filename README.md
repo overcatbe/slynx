@@ -143,6 +143,11 @@ ninja -C build uninstall
 That leaves what the install scripts made on the machine: delete `/etc/rc.d/rc.slynx-guard` and
 the slynx block in `rc.local` and `rc.local_shutdown` by hand.
 
+### A Slackware package
+
+`slackware/` has a SlackBuild: it builds a package under `/usr`, and `removepkg` takes all of it
+away again, `rc.slynx-guard` included. See [slackware/README](slackware/README).
+
 ## Contributing
 
 Pull requests are welcome, no issue needed first: see [CONTRIBUTING.md](CONTRIBUTING.md).
