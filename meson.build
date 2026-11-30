@@ -12,6 +12,11 @@ xrender = dependency('xrender')
 fontconfig = dependency('fontconfig')    # font families, font names (Xft uses it anyway)
 xcomposite = dependency('xcomposite')    # other windows' pictures (sx_draw_window)
 libpng = dependency('libpng')            # PNG icons (the system's: it gets its fixes there)
+# the keyring's Argon2id (apps/keyring/store.c) came with OpenSSL 3.2: older systems (Slackware 15.0
+# has 1.1.1) can't build slynx; one clear sentence instead of a page of compiler errors
+if not dependency('libcrypto', version : '>=3.2', required : false).found()
+  error('slynx needs OpenSSL 3.2 or newer (Slackware -current, Debian 13, Arch). Slackware 15.0 and Debian 12 have older ones.')
+endif
 
 cc = meson.get_compiler('c')
 m = cc.find_library('m', required : false)
@@ -90,10 +95,12 @@ configure_file(input : 'data/polkit/org.slynx.guard.policy.in', output : 'org.sl
 guard_rc = configure_file(input : 'data/rc.slynx-guard.in', output : 'rc.slynx-guard',
   configuration : { 'LIBEXECDIR' : libexecdir })
 # and on systemd: the guard's and the firewall's units (tools/guard-boot installs them only there)
+# -Dinit=systemd (a package): straight into /usr/lib/systemd/system, the package enables them
+units_dir = get_option('init') == 'systemd' ? get_option('prefix') / 'lib' / 'systemd' / 'system' : ''
 guard_unit = configure_file(input : 'data/slynx-guard.service.in', output : 'slynx-guard.service',
-  configuration : { 'LIBEXECDIR' : libexecdir })
+  configuration : { 'LIBEXECDIR' : libexecdir }, install : units_dir != '', install_dir : units_dir)
 firewall_unit = configure_file(input : 'data/slynx-firewall.service.in', output : 'slynx-firewall.service',
-  configuration : { 'LIBEXECDIR' : libexecdir })
+  configuration : { 'LIBEXECDIR' : libexecdir }, install : units_dir != '', install_dir : units_dir)
 # Debian/Ubuntu: the keyring's PAM lines through pam-auth-update (tools/pam-profile; elsewhere nothing)
 pam_profile = configure_file(input : 'data/pam-configs/slynx-keyring.in', output : 'slynx-keyring.pam-config',
   configuration : { 'PAMDIR' : get_option('prefix') / get_option('libdir') / 'security' })
@@ -194,7 +201,9 @@ install_data('data/applications/slynxterm.desktop', 'data/applications/slynxsys.
 
 # after every install: old names away, the menu cache other programs read made again
 meson.add_install_script('tools/post-install')
-meson.add_install_script('tools/guard-boot', guard_rc, guard_unit, firewall_unit)
+if get_option('init') == 'auto'         # a package (-Dinit=systemd) has its units and turns them on itself
+  meson.add_install_script('tools/guard-boot', guard_rc, guard_unit, firewall_unit)
+endif
 meson.add_install_script('tools/pam-profile', pam_profile)
 
 # the rule, checked: no GNOME, KDE or Wayland library in slynx's own programs (meson test)

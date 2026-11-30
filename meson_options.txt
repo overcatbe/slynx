@@ -4,5 +4,10 @@ option('xinitdir', type : 'string', value : '/etc/X11/xinit',
        description : 'folder for xinitrc.slynx (startx, xwmconfig)')
 # the fun languages (extras/languages: Pirate, Pirate (salty), Wizard, Wienerisch, LOLCAT): not
 # installed unless asked, as millerX keeps them out of its package
+# how the traffic guard starts at boot: auto (the install looks: systemd's units, or Slackware's
+# rc.slynx-guard and rc.local), or systemd (a package: the units go into /usr/lib/systemd/system, the
+# package turns them on; nothing in /etc/rc.d)
+option('init', type : 'combo', choices : ['auto', 'systemd'], value : 'auto',
+       description : 'auto (the install decides) or systemd (packages: units in /usr/lib/systemd/system)')
 option('fun_languages', type : 'boolean', value : false,
        description : 'also install the fun languages from extras/languages')

@@ -1,0 +1,5 @@
+post_install() {
+  echo "slynx: the traffic guard (who connects where, shown in slynxtraffic) is off until you switch it on:"
+  echo "         systemctl enable --now slynx-guard"
+  echo "       The firewall goes on at boot from slynxsys → Security → Firewall → \"On at boot\"."
+}

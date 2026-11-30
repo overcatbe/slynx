@@ -1,0 +1,12 @@
+#!/usr/bin/make -f
+# the traffic guard and the firewall as systemd units (meson -Dinit=systemd): the guard on after
+# install, as Debian does with services; the firewall only when its page says "On at boot"
+%:
+	dh $@
+
+override_dh_auto_configure:
+	dh_auto_configure -- -Dinit=systemd
+
+override_dh_installsystemd:
+	dh_installsystemd slynx-guard.service
+	dh_installsystemd --no-enable --no-start slynx-firewall.service

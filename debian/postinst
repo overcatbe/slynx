@@ -1,0 +1,8 @@
+#!/bin/sh
+# the keyring's PAM lines (the login password opens slynx-keyring): pam-auth-update puts them into
+# common-auth, common-password and common-session (/usr/share/pam-configs/slynx-keyring)
+set -e
+if [ "$1" = configure ]; then
+    pam-auth-update --package
+fi
+#DEBHELPER#

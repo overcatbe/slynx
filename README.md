@@ -50,7 +50,9 @@ Early days. What is there:
 ## Install on Slackware
 
 Made and used on **Slackware-current**. Everything it needs is stock Slackware, nothing from
-SlackBuilds.org. 15.0 hasn't been tried yet: tell us how it goes.
+SlackBuilds.org. **It doesn't build on Slackware 15.0:** the keyring's Argon2id needs OpenSSL 3.2
+or newer, and 15.0 has 1.1.1 (meson stops with that sentence). The same goes for Debian 12 and
+Ubuntu 24.04; Debian 13 and Arch are fine.
 
 ### What it needs
 
@@ -147,6 +149,13 @@ the slynx block in `rc.local` and `rc.local_shutdown` by hand.
 
 `slackware/` has a SlackBuild: it builds a package under `/usr`, and `removepkg` takes all of it
 away again, `rc.slynx-guard` included. See [slackware/README](slackware/README).
+
+### Packages
+
+Every release has ready packages for **Slackware -current** (`.txz`), **Debian 13** (`.deb`) and
+**Arch** (`.pkg.tar.zst`), built by GitHub from this repository. On Debian the traffic guard is on
+after installing and the keyring's login lines come in through `pam-auth-update`; on Arch the
+guard waits for `systemctl enable --now slynx-guard`.
 
 ## Contributing
 
