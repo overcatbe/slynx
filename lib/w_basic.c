@@ -120,6 +120,8 @@ static void button_paint(SxWidget *w, SxCanvas *c)
     sx_state_color(w, base, &fill);
     int r = sx_px(a, t->radius), bw = b->kind == SX_BUTTON_NORMAL ? sx_px(a, t->border_width) : 0;
     sx_rrect_border(c, &fill, &t->border, w->x, w->y, w->w, w->h, r, bw);
+    sx_bevel(c, a, &fill, w->x + bw, w->y + bw, w->w - 2 * bw, w->h - 2 * bw, r > bw ? r - bw : 0,
+             w->pressed);               /* 3D (theme "bevel"): raised; pressed: sunk */
     SxImage *im = button_icon(b);
     if (im) {
         int s = b->im_size;
@@ -295,6 +297,8 @@ static void check_paint(SxWidget *w, SxCanvas *c)
         } else {
             sx_state_color(w, &t->surface, &fill);
             sx_rrect_border(c, &fill, &t->border, x, y, s, s, r, sx_px(a, t->border_width));
+            int cb = sx_px(a, t->border_width);
+            sx_bevel(c, a, &fill, x + cb, y + cb, s - 2 * cb, s - 2 * cb, r > cb ? r - cb : 0, 1);   /* sunk */
         }
     }
     /* one line, never wrapped: what doesn't fit the room it was given ends in "…" (a narrow column must not have it drawn over its neighbour) */

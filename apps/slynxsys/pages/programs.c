@@ -696,7 +696,11 @@ static void build_bar(SysForm *f)
 {
     form_heading(f, N_("Bar"));
     form_setting_check(f, N_("Show the bar"), "bar", "show", 1);
-    form_setting_check(f, N_("Hide it until the mouse comes to the bottom edge"), "bar", "autohide", 1);
+    static const char *const HIDE[] = { "no", "smart", "yes" },
+                             *const HIDE_NAMES[] = { N_("Always visible"),
+                                                     N_("Intelligent (hides while a window lies over it)"),
+                                                     N_("Auto (shows when the mouse comes to the bottom edge)") };
+    form_setting_choice(f, N_("Hiding"), "bar", "autohide", HIDE, HIDE_NAMES, 3, "yes");
     form_heading(f, N_("Clock"));
     static const char *const CLOCK[] = { "time", "date", "seconds" },
                              *const CLOCK_NAMES[] = { N_("Time (14:05)"), N_("Date and time (Fri 27 Nov  14:05)"),
@@ -731,7 +735,7 @@ static int apply_bar(SysForm *f, char *msg, int len)
 const SysPage page_bar = {
     .area = N_("Desktop"), .name = N_("slynxbar"), .id = "desktop/programs/slynxbar",
     .words = "slynxbar bar panel taskbar tray clock date time seconds workspaces network wifi vpn sound volume "
-             "clipboard autohide hide bottom",
+             "clipboard autohide hide bottom smart intelligent auto visible",
     .about = "The bar at the bottom, if you want one: what it shows on the right.",
     .build = build_bar, .load = form_theme_load, .apply = apply_bar,
 };

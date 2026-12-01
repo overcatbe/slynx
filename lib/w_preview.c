@@ -2,12 +2,14 @@
  * Copyright (C) 2026 overcatbe */
 /* A theme preview: a theme, small. A desktop (its colour or gradient), a window on it with title
  * bar, sidebar, a field with the keyboard focus, buttons, text and quieter text, danger and fine,
- * and a terminal; the wallpaper over the desktop, as strong as the theme says. It shows the live theme (and changes the moment a colour does), or a saved one
+ * and a terminal; the wallpaper over the desktop, as strong as the theme says; the window's shadow when
+ * the theme has shadows on (fades can't show in a still picture). It shows the live theme (and changes the moment a colour does), or a saved one
  * (sx_preview_set_file). */
 #include "slynx.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 typedef struct {
     SxWidget base;
@@ -93,6 +95,29 @@ static void paint(SxWidget *w, SxCanvas *c)
     int fh = sx_font_height(f), pad = sx_px(a, 8);
     int wx = w->x + w->w / 14, wy = w->y + w->h / 9, ww = w->w * 9 / 14, wh = w->h * 7 / 9;
     int th = fh + pad;
+    {                               /* its shadow, when the theme has them: like slynx-wm's, small */
+        const char *sv = get(pv, "shadows");
+        if (sv && (!strcasecmp(sv, "on") || !strcasecmp(sv, "yes") || !strcasecmp(sv, "true") ||
+                   !strcmp(sv, "1"))) {
+            /* rings a pixel apart, the inner ones darker: together they fade out from the window's
+             * edge the way slynx-wm's does (smoothstep, to nothing), corners rounded off by leaving
+             * them out. dark(e): how dark it is e pixels out. */
+            int R = sx_px(a, 10) > 3 ? sx_px(a, 10) : 3, dy = sx_px(a, 2);
+            int x0 = wx - u, y0 = wy - u + dy, x1 = wx + ww + u, y1 = wy + wh + u + dy;
+            for (int e = R; e >= 1; e--) {
+                double t0 = 1 - (double) (e - 1) / R, t1 = 1 - (double) e / R;
+                double d0 = 0.22 * t0 * t0 * (3 - 2 * t0), d1 = 0.22 * t1 * t1 * (3 - 2 * t1);
+                double k = 1 - (1 - d0) / (1 - d1);     /* this ring's share, over the ones outside it */
+                XRenderColor ink = { 0, 0, 0, (unsigned short) (0xffff * k) };
+                int cr = e / 2 + 1;     /* the ring's outline, its corners cut: three parts, no overlap */
+                unsigned wide = (unsigned) (x1 - x0 + 2 * e), narrow = (unsigned) (x1 - x0 + 2 * (e - cr));
+                XRenderFillRectangle(d, PictOpOver, c->pic, &ink, x0 - e + cr, y0 - e, narrow, (unsigned) cr);
+                XRenderFillRectangle(d, PictOpOver, c->pic, &ink, x0 - e, y0 - e + cr, wide,
+                                     (unsigned) (y1 - y0 + 2 * (e - cr)));
+                XRenderFillRectangle(d, PictOpOver, c->pic, &ink, x0 - e + cr, y1 + e - cr, narrow, (unsigned) cr);
+            }
+        }
+    }
     sx_fill(c, &border, wx - u, wy - u, ww + 2 * u, wh + 2 * u);
     sx_fill(c, &surface, wx, wy, ww, th);                           /* title bar */
     sx_text(c, f, &fg, wx + pad, wy + pad / 2, "slynxsys");

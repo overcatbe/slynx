@@ -84,6 +84,11 @@ static const char *DEFAULTS[][2] = {
     /* how much hover and pressed change a colour, in percent */
     { "hover", "8" },
     { "pressed", "16" },
+    /* the 3D look, "bevel": how strong in percent, 0 = flat. Not in here: a theme without it gets it
+     * from the older bevel-style / bevel-strength (legacy_bevel), else 0 */
+    /* the compositor's effects, off unless the theme switches them on (they cost a little) */
+    { "shadows", "off" },               /* soft shadows under windows */
+    { "fades", "off" },                 /* windows fade in and out */
     /* auto = the desktop's Xft.dpi / 96 (1 when it sets none), or a factor like 1.5 */
     { "scale", "auto" },
 };
@@ -190,6 +195,13 @@ static int number(const char *name)
     return v ? atoi(v) : 0;
 }
 
+/* themes from before the one slider: bevel-style flat (or none) = 0, soft or glow = bevel-strength */
+static int legacy_bevel(void)
+{
+    const char *bs = var_get("bevel-style");
+    return bs && (!strcmp(bs, "soft") || !strcmp(bs, "glow")) ? number("bevel-strength") : 0;
+}
+
 static void text(char *out, size_t n, const char *name)
 {
     const char *v = var_get(name);
@@ -276,6 +288,11 @@ static void apply(SxApp *app)
     }
     t->hover = number("hover");
     t->pressed = number("pressed");
+    t->bevel = var_get("bevel") ? number("bevel") : legacy_bevel();
+    if (t->bevel < 0)
+        t->bevel = 0;
+    if (t->bevel > 60)
+        t->bevel = 60;
     const char *sc = var_get("scale");
     t->scale = sc && strcmp(sc, "auto") ? atof(sc) : 0;
 }
@@ -287,6 +304,11 @@ void sx_theme_load(SxApp *app)
     for (size_t i = 0; i < sizeof DEFAULTS / sizeof DEFAULTS[0]; i++)
         var_set(DEFAULTS[i][0], DEFAULTS[i][1]);
     read_file();
+    if (!var_get("bevel")) {            /* an older theme: its 3D look as the one number */
+        char v[16];
+        snprintf(v, sizeof v, "%d", legacy_bevel());
+        var_set("bevel", v);
+    }
     apply(app);
 }
 

@@ -41,9 +41,10 @@
  * a maximised one (a still panel freezes without a compositor, see above). The theme variable
  * compositor-fullscreen = composite switches direct mode off.
  *
- * Shadows and fades (off unless switched on in slynxsys → Appearance → Screen,
- * ~/.config/slynx/wm: shadows, fades): a framed window (not maximised) gets a soft shadow under it,
- * made once for its size (a blurred copy of its outline, A8) and drawn in black, a little lower.
+ * Shadows and fades (theme variables shadows, fades: off unless the theme switches them on, in
+ * slynxsys → Appearance → Edit; slynx-wm reads them at start and on every theme change): a framed window (not maximised) gets a soft shadow under it,
+ * made once for its size (a blurred copy of its outline, eased off to nothing, A8) and drawn in
+ * black, a little lower. While slynxsys tries them out unsaved, its window's note decides (wm.c).
  * A framed window fades in when it's shown, and out when it's minimised or left on another workspace
  * (FADE_MS): for that the compositor keeps its last picture after it was hidden, even destroyed
  * meanwhile (a "ghost"), until the fade is over. Closed, it just goes: by then its program's window
@@ -114,7 +115,7 @@ typedef struct CWin {
 
 #define FADE_MS 150
 static int SHADOWS, FADES;      /* switched on (comp_set_effects) */
-static int SHADOW_R = 16, SHADOW_DY = 6;    /* blur radius, offset down; px */
+static int SHADOW_R = 24, SHADOW_DY = 6;    /* blur radius, offset down; px */
 #define SHADOW_ALPHA 0.42
 
 #define WAIT_MS 300
@@ -581,6 +582,16 @@ static Picture shadow_of(CWin *w)
             blur_line(a + x, H, W, br, tmp);
     }
     free(tmp);
+    /* eased: as dark as before right at the window, but the far end thins out gently to nothing
+     * instead of stopping (smoothstep, 3t² − 2t³) */
+    static unsigned char EASE[256];
+    if (!EASE[255])
+        for (int i = 0; i < 256; i++) {
+            double t = i / 255.0;
+            EASE[i] = (unsigned char) (255 * t * t * (3 - 2 * t) + 0.5);
+        }
+    for (size_t i = 0; i < (size_t) W * (size_t) H; i++)
+        a[i] = EASE[a[i]];
     Pixmap pm = XCreatePixmap(D, ROOT, (unsigned) W, (unsigned) H, 8);
     GC gc = XCreateGC(D, pm, 0, NULL);
     XImage *im = XCreateImage(D, DefaultVisual(D, DefaultScreen(D)), 8, ZPixmap, 0, (char *) a, (unsigned) W,

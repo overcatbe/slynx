@@ -71,6 +71,12 @@ static int key(SxWindow *w, KeySym ks, unsigned state, void *data)
         done(q, q->closed);
         return 1;
     }
+    /* a field with suggestions is live (they follow every key), so its on_change is theirs, not
+     * Enter's: Enter is seen here instead */
+    if (q->suggest && (ks == XK_Return || ks == XK_KP_Enter)) {
+        done(q, q->n - 1);
+        return 1;
+    }
     return 0;
 }
 
@@ -151,8 +157,9 @@ SxWindow *sx_ask_full(SxApp *app, SxWindow *parent, const char *title, const cha
         if (o->suggest && o->n_suggest > 0) {   /* the list goes with the window, its words with q */
             q->suggest = sx_suggest_new(q->win, o->suggest, o->n_suggest);
             sx_suggest_attach(q->suggest, q->entry, NULL, NULL);
+        } else {
+            sx_widget_on_change(q->entry, entered, q);  /* with suggestions: Enter in key() */
         }
-        sx_widget_on_change(q->entry, entered, q);
     }
     if (o->tick)
         q->check = sx_check_new(q->win, o->tick, 0);
@@ -160,6 +167,18 @@ SxWindow *sx_ask_full(SxApp *app, SxWindow *parent, const char *title, const cha
         int style = i < q->n - 1 ? SX_BUTTON_NORMAL : o->danger || o->red ? SX_BUTTON_DANGER : SX_BUTTON_ACCENT;
         q->btn[i] = sx_button_new(q->win, sx_tr(buttons[i]), style);   /* N_() at the caller is enough */
         sx_widget_on_change(q->btn[i], clicked, q);
+    }
+    {   /* the guess above from the text widths can fall short (five buttons: Ctrl+Alt+Delete's):
+         * as wide as the buttons really are, with the gaps and the edges */
+        int need = 2 * sx_px(app, 16), bw, bh;
+        for (int i = 0; i < q->n; i++) {
+            sx_widget_size(q->btn[i], &bw, &bh);
+            need += bw + (i ? sx_px(app, 8) : 0);
+        }
+        if (need > q->win->w) {
+            XResizeWindow(app->dpy, q->win->win, (unsigned) need, (unsigned) q->win->h);
+            q->win->w = need;
+        }
     }
     {   /* as tall as its text needs (millerX 0.8.6's warnings are longer than 150 px allow) */
         int pad = sx_px(app, 16), ch = sx_control_height(app), wpx = sx_px(app, w);

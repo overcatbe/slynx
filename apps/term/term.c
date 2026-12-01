@@ -95,6 +95,13 @@ typedef struct {
     int csi_len;
     char osc[1024];
     int osc_len;
+    /* the title: what runs in front ("ssh user@host", "mc /mnt/hd"), or the title set with OSC */
+    int title_prog;                 /* the setting: show the program in front (on unless switched off) */
+    char shell_title[256];          /* OSC 0/2 while the shell itself was in front ("" none yet) */
+    char prog_title[256];           /* OSC 0/2 from the program in front, … */
+    pid_t prog_title_pg;            /* … whose process group that was */
+    pid_t shown_pg;                 /* the group the title was worked out for (-1: work it out again) */
+    char shown[256];
     uint32_t utf8;                  /* a character being put together, and how many bytes are missing */
     int utf8_need;
     /* the shell */
@@ -334,7 +341,74 @@ enum { S_GROUND, S_ESC, S_CSI, S_OSC, S_OSC_ESC, S_SKIP1, S_DCS, S_DCS_ESC };
 
 static void set_title(const char *t)
 {
-    sx_set_title(T.app, T.win->win, t);
+    if (strcmp(t, T.shown)) {
+        snprintf(T.shown, sizeof T.shown, "%s", t);
+        sx_set_title(T.app, T.win->win, t);
+    }
+}
+
+/* who is in front in the terminal: the shell (0) or another program's process group */
+static pid_t front_pg(void)
+{
+    if (T.pty <= 0)
+        return 0;
+    pid_t pg = tcgetpgrp(T.pty);
+    return pg > 0 && pg != T.child ? pg : 0;
+}
+
+/* a program's command line, as typed: "ssh user@host" (/proc/PID/cmdline, its 0s as spaces) */
+static int cmdline_of(pid_t pid, char *out, size_t n)
+{
+    char path[64];
+    snprintf(path, sizeof path, "/proc/%d/cmdline", (int) pid);
+    FILE *f = fopen(path, "r");
+    if (!f)
+        return 0;
+    size_t len = fread(out, 1, n - 1, f);
+    fclose(f);
+    while (len && !out[len - 1])
+        len--;
+    for (size_t i = 0; i < len; i++)
+        if (!out[i] || out[i] == '\n' || out[i] == '\t')
+            out[i] = ' ';
+    out[len] = 0;
+    if (!len)
+        return 0;
+    /* the program's own name without its folder: /usr/bin/mc → mc */
+    char *sp = strchr(out, ' '), *sl = NULL;
+    for (char *c = out; *c && (!sp || c < sp); c++)
+        if (*c == '/')
+            sl = c;
+    if (sl)
+        memmove(out, sl + 1, strlen(sl + 1) + 1);
+    return 1;
+}
+
+/* the window's title now: the program in front, else what the shell said, else slynxterm */
+static void update_title(void)
+{
+    pid_t pg = T.title_prog ? front_pg() : 0;
+    if (pg && pg == T.prog_title_pg && T.prog_title[0]) {
+        set_title(T.prog_title);        /* it named itself (ssh's far shell, tmux, mc): its words */
+    } else if (pg) {
+        if (pg != T.shown_pg) {
+            char line[256];
+            if (cmdline_of(pg, line, sizeof line))
+                set_title(line);
+        }
+    } else {
+        set_title(T.shell_title[0] ? T.shell_title : "slynxterm");
+    }
+    T.shown_pg = pg;
+}
+
+/* once a second as well: a program that starts and says nothing (sleep, a build) */
+static void title_tick(SxApp *a, void *data)
+{
+    (void) data;
+    if (T.title_prog)
+        update_title();
+    sx_after(a, 1000, title_tick, NULL);
 }
 
 static void osc(void)
@@ -344,7 +418,15 @@ static void osc(void)
     char *arg = strchr(T.osc, ';');
     arg = arg ? arg + 1 : (char *) "";
     if (num == 0 || num == 2) {
-        set_title(arg);
+        pid_t pg = front_pg();
+        if (T.title_prog && pg) {
+            snprintf(T.prog_title, sizeof T.prog_title, "%s", arg);
+            T.prog_title_pg = pg;
+        } else {
+            snprintf(T.shell_title, sizeof T.shell_title, "%s", arg);
+        }
+        T.shown_pg = -1;
+        update_title();
     } else if ((num == 10 || num == 11) && !strcmp(arg, "?")) {
         /* programs ask for our colours (to pick theirs): answer like xterm */
         uint32_t c = num == 10 ? T.def_fg : T.def_bg;
@@ -764,6 +846,8 @@ static void on_pty(SxApp *app, void *data)
         if (n > 0) {
             feed(buf, (size_t) n);
             sx_window_redraw(T.win);
+            if (T.title_prog && front_pg() != T.shown_pg)
+                update_title();         /* a program came or went: the title at once */
             continue;
         }
         if (n < 0 && (errno == EAGAIN || errno == EINTR))
@@ -1669,6 +1753,10 @@ static void read_theme(void)
     if (!rc)
         rc = sx_theme_get("terminal-right-click");
     T.right_paste = rc && !strcmp(rc, "paste");
+    T.title_prog = sx_setting_bool("term", "title-program", 1);
+    T.shown_pg = -1;
+    if (T.win && T.app)
+        update_title();
 }
 
 /* its settings were saved in slynxsys: the same as a saved theme (only behaviour changes) */
@@ -1878,6 +1966,7 @@ int main(int argc, char **argv)
         return 1;
     }
     sx_watch(a, T.pty, on_pty, NULL);
+    sx_after(a, 1000, title_tick, NULL);
     sx_main(a);
     if (T.child > 0)
         kill(T.child, SIGHUP);

@@ -6,7 +6,9 @@
  *   show = yes          the bar
  *   autohide = yes      hidden until the mouse comes to the bottom edge (5 px), gone again when it
  *                       leaves; it keeps no room then. "no": always there, and maximised windows
- *                       end above it (_NET_WM_STRUT_PARTIAL, slynx-wm keeps it free)
+ *                       end above it (_NET_WM_STRUT_PARTIAL, slynx-wm keeps it free). "smart": there
+ *                       while no window lies over it, else as "yes" (slynx-wm tells us:
+ *                       _SLYNX_BAR_ZONE / _SLYNX_BAR_COVERED); it keeps no room either
  *   workspaces, network, sound, clipboard = yes     each shown or not
  *   clock = date        "time" (14:05), "date" (Fri 27 Nov  14:05), "seconds" (… 14:05:09)
  *
@@ -28,6 +30,7 @@
 #include <stdint.h>
 #include <X11/Xatom.h>
 #include <signal.h>
+#include <strings.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -54,12 +57,14 @@ typedef struct {
 } Cell;
 
 enum { K_S, K_PIN, K_TASK, K_TRAY, K_DESK, K_NET, K_SND, K_CLIP };
+enum { HIDE_NEVER, HIDE_MOUSE, HIDE_SMART };
 #define MAX_DESKS 4
 
 static struct {
     SxApp *a;
     SxWindow *win;
-    int show, autohide, up;
+    int show, hide, up;                 /* hide: HIDE_NEVER, HIDE_MOUSE, HIDE_SMART */
+    int covered;                        /* slynx-wm: a window lies over our strip */
     int sh_desks, sh_net, sh_snd, sh_clip;      /* what the right side shows */
     char clock_mode[16];                /* time, date, seconds */
     int clock_timer;
@@ -119,7 +124,8 @@ static int on_x(SxWidget *w, int x)     /* x inside the widget */
 static void conf_read(void)
 {
     B.show = sx_setting_bool("bar", "show", 1);
-    B.autohide = sx_setting_bool("bar", "autohide", 1);
+    const char *h = sx_setting_get("bar", "autohide");
+    B.hide = h && !strcasecmp(h, "smart") ? HIDE_SMART : sx_setting_bool("bar", "autohide", 1) ? HIDE_MOUSE : HIDE_NEVER;
     B.sh_desks = sx_setting_bool("bar", "workspaces", 1);
     B.sh_net = sx_setting_bool("bar", "network", 1);
     B.sh_snd = sx_setting_bool("bar", "sound", 1);
@@ -929,6 +935,24 @@ static void cell_release(SxWidget *w, int x, int y, int inside)
     }
 }
 
+/* ---- "smart": slynx-wm watches our strip for us ----
+ * we say how tall it is (0: don't watch), it says whether a window lies over it */
+static void publish_zone(void)
+{
+    long z = B.show && B.hide == HIDE_SMART ? bar_h() : 0;
+    XChangeProperty(B.a->dpy, B.a->root, atom("_SLYNX_BAR_ZONE"), XA_CARDINAL, 32, PropModeReplace,
+                    (unsigned char *) &z, 1);
+}
+
+static void read_covered(void)
+{
+    unsigned long n;
+    long *d = prop(B.a->root, atom("_SLYNX_BAR_COVERED"), XA_CARDINAL, &n);
+    B.covered = d && n && d[0] == 1;
+    if (d)
+        XFree(d);
+}
+
 /* ---- where everything goes ---- */
 static void place(void)
 {
@@ -936,7 +960,7 @@ static void place(void)
     sx_window_move(B.win, 0, sh - h, sw, h);
     /* the room it keeps: none when it hides itself */
     long strut[12] = { 0 };
-    if (!B.autohide) {
+    if (B.hide == HIDE_NEVER) {
         strut[3] = h;                   /* bottom */
         strut[11] = sw - 1;             /* bottom_end_x */
     }
@@ -1092,7 +1116,8 @@ static int game_in_front(void)
 static void poll(SxApp *a, void *data)
 {
     (void) data;
-    if (!B.autohide) {
+    if (B.hide == HIDE_NEVER || (B.hide == HIDE_SMART && !B.covered)) {
+        B.left_at = 0;
         set_up(!game_in_front());
     } else {
         Window r, ch;
@@ -1134,6 +1159,10 @@ static void on_other(SxApp *a, XEvent *ev, void *data)
     if (ev->type != PropertyNotify)
         return;
     Atom p = ev->xproperty.atom;
+    if (p == atom("_SLYNX_BAR_COVERED")) {
+        read_covered();                 /* poll() shows or hides */
+        return;
+    }
     if (p == atom("_NET_NUMBER_OF_DESKTOPS") || p == atom("_NET_CURRENT_DESKTOP")) {
         read_desks();                   /* another workspace: its numbers, and its windows */
         read_tasks();
@@ -1169,6 +1198,7 @@ static void on_settings(SxApp *a, const char *prog, void *data)
     if (strcmp(prog, "bar"))
         return;
     conf_read();
+    publish_zone();                     /* switched off or not smart: slynx-wm stops watching */
     if (!B.show) {
         a->quit = 1;                    /* switched off: gone */
         return;
@@ -1192,11 +1222,14 @@ int main(void)
     if (!B.show)
         return 0;
     int sw = DisplayWidth(B.a->dpy, B.a->screen), sh = DisplayHeight(B.a->dpy, B.a->screen);
-    B.win = sx_window_new(B.a, _("slynxbar"), sw, bar_h(), 100, 10, paint, NULL, NULL);
+    /* a dock before anyone sees it: mapped first and named after, slynx-wm could take it for a
+     * window and frame it (it did, at a login). It shows when it should (poll). */
+    B.win = sx_window_new_hidden(B.a, _("slynxbar"), sw, bar_h(), 100, 10, paint, NULL, NULL);
     Atom dock = atom("_NET_WM_WINDOW_TYPE_DOCK");
     XChangeProperty(B.a->dpy, B.win->win, atom("_NET_WM_WINDOW_TYPE"), XA_ATOM, 32, PropModeReplace,
                     (unsigned char *) &dock, 1);
-    XUnmapWindow(B.a->dpy, B.win->win);         /* it shows when it should (poll) */
+    publish_zone();
+    read_covered();
     (void) sh;
     B.apps = sx_programs_load(&B.n_apps);
     B.s = cell_new(K_S, 0);

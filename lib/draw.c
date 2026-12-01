@@ -144,6 +144,102 @@ void sx_rrect_border(SxCanvas *c, const XftColor *fill, const XftColor *border, 
     sx_rrect(c, fill, x + bw, y + bw, w - 2 * bw, h - 2 * bw, r > bw ? r - bw : 0);
 }
 
+/* a rounded rectangle's outline as points (the same shape sx_rrect fills) */
+static int rrect_points(XPointDouble *pts, double x, double y, double w, double h, double r)
+{
+    enum { STEPS = 6 };
+    const double cx[4] = { x + w - r, x + w - r, x + r, x + r };
+    const double cy[4] = { y + r, y + h - r, y + h - r, y + r };
+    int n = 0;
+    for (int k = 0; k < 4; k++) {
+        double a0 = -M_PI / 2 + k * M_PI / 2;
+        for (int i = 0; i <= STEPS; i++) {
+            double a = a0 + (M_PI / 2) * i / STEPS;
+            pts[n].x = cx[k] + r * cos(a);
+            pts[n].y = cy[k] + r * sin(a);
+            n++;
+        }
+    }
+    return n;
+}
+
+/* top to bottom, from one colour to the other (each with its own alpha), in a rounded rectangle */
+static void vgradient(SxCanvas *c, XRenderColor top, XRenderColor bottom, int x, int y, int w, int h, int r)
+{
+    if (w <= 0 || h <= 0)
+        return;
+    if (r > w / 2)
+        r = w / 2;
+    if (r > h / 2)
+        r = h / 2;
+    if (r < 0)
+        r = 0;
+    Display *dpy = c->app->dpy;
+    /* a polygon's source lines up with its top edge (Render's trapezoids), so the gradient runs
+     * from 0 to h, not from y */
+    XLinearGradient g = { { 0, 0 }, { 0, XDoubleToFixed(h) } };
+    XFixed stops[2] = { 0, XDoubleToFixed(1) };
+    XRenderColor cols[2] = { top, bottom };
+    Picture src = XRenderCreateLinearGradient(dpy, &g, stops, cols, 2);
+    XPointDouble pts[4 * 7];
+    int n = rrect_points(pts, x, y, w, h, r);
+    XRenderCompositeDoublePoly(dpy, PictOpOver, src, c->pic, XRenderFindStandardFormat(dpy, PictStandardA8),
+                               0, 0, 0, 0, pts, n, 0);
+    XRenderFreePicture(dpy, src);
+}
+
+/* the theme's own lightest and darkest colours (they carry its tint): where 3D edges lean to */
+static void theme_ends(SxApp *app, XRenderColor *light, XRenderColor *dark)
+{
+    SxTheme *t = &app->theme;
+    const XftColor *all[] = { &t->bg, &t->surface, &t->sidebar, &t->fg, &t->border };
+    long best_l = -1, best_d = 1L << 30;
+    for (size_t i = 0; i < sizeof all / sizeof all[0]; i++) {
+        const XRenderColor *k = &all[i]->color;
+        long lum = 299L * k->red + 587L * k->green + 114L * k->blue;
+        if (lum > best_l)
+            best_l = lum, *light = *k;
+        if (lum < best_d)
+            best_d = lum, *dark = *k;
+    }
+    /* a little further than the theme goes, so dark themes still get a highlight */
+    light->red = (unsigned short) (light->red + (0xffff - light->red) / 3);
+    light->green = (unsigned short) (light->green + (0xffff - light->green) / 3);
+    light->blue = (unsigned short) (light->blue + (0xffff - light->blue) / 3);
+    dark->red = (unsigned short) (dark->red * 2 / 3);
+    dark->green = (unsigned short) (dark->green * 2 / 3);
+    dark->blue = (unsigned short) (dark->blue * 2 / 3);
+}
+
+static XRenderColor toward(const XRenderColor *a, const XRenderColor *b, int pm, unsigned short alpha)
+{
+    XRenderColor o = {
+        .red = (unsigned short) (a->red + ((int) b->red - a->red) * pm / 1000),
+        .green = (unsigned short) (a->green + ((int) b->green - a->green) * pm / 1000),
+        .blue = (unsigned short) (a->blue + ((int) b->blue - a->blue) * pm / 1000),
+        .alpha = alpha,
+    };
+    return o;
+}
+
+/* the 3D look, soft and tinted (theme "bevel", in percent; nothing at 0, flat): the area inside a
+ * control's border gets a gentle gradient, lighter at the top for a raised one (a button), the
+ * other way round for a sunken one (a field, a pressed button). Just the gradient: an edge line
+ * along the top only thickened the control's own border (same colour, right next to it). */
+void sx_bevel(SxCanvas *c, SxApp *app, const XftColor *base, int x, int y, int w, int h, int r, int sunken)
+{
+    int pct = app->theme.bevel;
+    if (pct <= 0 || w <= 0 || h <= 0)
+        return;
+    /* per mille of the way to the theme's ends: the strength's percent × 0.6 (toned down 60 %
+     * from the first try, as the old glow) */
+    int pm = pct * 6;
+    XRenderColor L, D, b = base->color;
+    theme_ends(app, &L, &D);
+    XRenderColor hi = toward(&b, &L, pm, 0xffff), lo = toward(&b, &D, pm, 0xffff);
+    vgradient(c, sunken ? lo : hi, sunken ? hi : lo, x, y, w, h, r);
+}
+
 void sx_triangle(SxCanvas *c, const XftColor *col, double x1, double y1, double x2, double y2, double x3, double y3)
 {
     XPointDouble pts[3] = { { x1, y1 }, { x2, y2 }, { x3, y3 } };

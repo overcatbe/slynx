@@ -16,6 +16,7 @@
  * to delete. */
 #define _GNU_SOURCE                     /* nftw */
 #include "../sys.h"
+#include <X11/Xatom.h>
 #include <ctype.h>
 #include <dirent.h>
 #include <stdio.h>
@@ -217,10 +218,30 @@ static void work_out(SysForm *f, int set_theme)
  * again. theme-mode only tells the icons whether the harmony's colours still hold. Fields and
  * lines are one colour, quieter text and switched off too: the theme keeps both names (GTK, Qt
  * and slynx read them), set to the same. */
+/* Shadows and fades are slynx-wm's to draw, so the live theme in here can't show them on real
+ * windows. While they're changed and not saved, this window says how they'd be
+ * (_SLYNX_PREVIEW_EFFECTS: shadows, fades) and slynx-wm shows that; saved, dropped, or this window
+ * gone (even crashed), the note goes and slynx-wm follows the saved theme again. */
+static void effects_note(SysForm *f, int on)
+{
+    SxWindow *w = form_window(f);
+    Display *d = w->app->dpy;
+    Atom note = XInternAtom(d, "_SLYNX_PREVIEW_EFFECTS", False);
+    if (on) {
+        long v[2] = { sx_theme_bool("shadows", 0), sx_theme_bool("fades", 0) };
+        XChangeProperty(d, w->win, note, XA_CARDINAL, 32, PropModeReplace, (unsigned char *) v, 2);
+    } else {
+        XDeleteProperty(d, w->win, note);
+    }
+    XFlush(d);
+}
+
 static void on_set(SysForm *f, const char *var)
 {
     SxApp *a = form_window(f)->app;
-    if (!strncmp(var, "theme-", 6) && strcmp(var, "theme-name") && strcmp(var, "theme-mode")) {
+    if (!strcmp(var, "shadows") || !strcmp(var, "fades"))
+        effects_note(f, 1);             /* real windows show it too, until saved or dropped */
+    else if (!strncmp(var, "theme-", 6) && strcmp(var, "theme-name") && strcmp(var, "theme-mode")) {
         if (!strcmp(var, "theme-harmony"))     /* a harmony again: its own colours 2 and 3 */
             for (int i = 0; i < 2; i++)
                 sx_theme_set(a, i ? "theme-color3" : "theme-color2", "");
@@ -767,6 +788,7 @@ static void on_tab(SxWidget *w, void *data)
         show_mode(FORM);
         work_out(FORM, 0);
         form_clean(FORM);
+        effects_note(FORM, 0);
         sys_status(_("Not saved: the theme is as it was."));
     }
     form_show_tab(FORM, TAB);
@@ -862,19 +884,6 @@ static void on_fullscreen(SxWidget *w, void *data)
                                                     : _("Couldn't write ~/.config/slynx/wm."));
 }
 
-/* ---- the compositor's effects: shadows, fades, off unless switched on; the WM's
- * own setting, saved at once ---- */
-static SxWidget *FX_SHADOWS, *FX_FADES;
-
-static void on_effects(SxWidget *w, void *data)
-{
-    (void) data;
-    sx_setting_put("wm", "shadows", sx_check_get(FX_SHADOWS) ? "on" : "off");
-    sx_setting_put("wm", "fades", sx_check_get(FX_FADES) ? "on" : "off");
-    sys_status(sx_settings_save(w->win->app, "wm") ? _("Saved: the window manager changes now.")
-                                                    : _("Couldn't write ~/.config/slynx/wm."));
-}
-
 /* ---- workspaces: how many (1 … 4), the WM's own setting, saved at once ---- */
 static SxWidget *DESK_RADIO[4];
 
@@ -912,13 +921,6 @@ static void build_screen(SysForm *f)
     sx_widget_on_change(FS_MINIMISE, on_fullscreen, NULL);
     form_line_left(f, &FS_MINIMISE, 1);
 
-    form_heading(f, N_("Effects"));
-    FX_SHADOWS = sx_toggle_new(win, _("Soft shadows under windows"), sx_setting_bool("wm", "shadows", 0));
-    sx_widget_on_change(FX_SHADOWS, on_effects, NULL);
-    form_line_left(f, &FX_SHADOWS, 1);
-    FX_FADES = sx_toggle_new(win, _("Windows fade in and out"), sx_setting_bool("wm", "fades", 0));
-    sx_widget_on_change(FX_FADES, on_effects, NULL);
-    form_line_left(f, &FX_FADES, 1);
     form_heading(f, N_("Workspaces"));
     {
         static const char *const N[4] = { "1", "2", "3", "4" };
@@ -1067,6 +1069,12 @@ static void build(SysForm *f)
         form_line_left(f, grid, 12);
         form_per_line(f, 6);
     }
+    /* a 3D look for buttons, fields and title bars: 0 is flat (the default), more a gradient and
+     * an edge in the border colour */
+    form_theme_slider(f, N_("3D look"), "bevel", 0, 40, "%");
+    /* the compositor's effects: part of the theme's look; off unless it switches them on */
+    form_theme_check(f, NULL, N_("Soft shadows under windows"), "shadows");
+    form_theme_check(f, NULL, N_("Windows fade in and out"), "fades");
 
     form_theme_dropdown(f, N_("GTK theme"), "gtk-theme", GTK_VALUES, GTK_LABELS, gtk_themes());
 
@@ -1184,6 +1192,7 @@ static void build(SysForm *f)
 
 static void load(SysForm *f)
 {
+    effects_note(f, 0);                 /* the saved theme again (opened, reverted, left, saved) */
     form_theme_load(f);
     show_mode(f);
     work_out(f, 0);                 /* the three colours shown; the theme stays as saved */
@@ -1194,7 +1203,7 @@ static void load(SysForm *f)
 
 const SysPage page_appearance = {
     .area = N_("Appearance"), .name = N_("Appearance"), .id = "desktop/appearance",
-    .words = "theme themes saved automatic custom harmony palette dark light colour color accent highlight "
+    .words = "theme themes 3d bevel raised sunken edges shadows shadow fades fade effects saved automatic custom harmony palette dark light colour color accent highlight "
              "corners radius scale desktop background gradient border padding complementary triadic analogous "
              "font fonts size bitmap terminus hinting antialiasing smoothing subpixel monospace "
              "screen monitor display resolution refresh rate xrandr dpi",

@@ -43,13 +43,15 @@ static void build(SysForm *f)
     static const char *const RC[] = { "menu", "paste" },
                              *const RC_NAMES[] = { N_("Menu"), N_("Paste") };
     form_setting_choice(f, N_("Right click"), "term", "right-click", RC, RC_NAMES, 2, "menu");
+    form_heading(f, N_("Title"));
+    form_setting_check(f, N_("Show the program that runs (ssh user@host, mc, tmux)"), "term", "title-program", 1);
 }
 
 const SysPage page_terminal = {
     .area = N_("Desktop"), .name = N_("Terminal"), .id = "desktop/terminal",
     .words = "terminal slynxterm console shell font colours colors background foreground monospace "
-             "transparent transparency opacity clipboard copy paste right click",
-    .about = "slynxterm's font, colours and what the mouse does.",
+             "transparent transparency opacity clipboard copy paste right click title ssh session program",
+    .about = "slynxterm's font, colours, what the mouse does and what the title shows.",
 
     .build = build, .load = form_theme_load, .apply = form_theme_apply,
 };

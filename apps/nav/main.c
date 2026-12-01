@@ -3,12 +3,17 @@
 /* slynxnav: the slynx menu. slynx-wm starts it on a right-click on the empty desktop; it opens at
  * the mouse and ends when the menu (and any window it opened) closes.
  *
+ * slynx-wm's keys (slynxsys → Keys) start it too, for what it already knows: --run (Alt+F2: a
+ * command), --session (Ctrl+Alt+Delete: lock, log out, restart, shut down), --lock, --files (your
+ * file manager) and --window ID X Y (Alt+Space: that window's menu).
+ *
  * In it: your pinned programs and own entries, then the categories with the programs you use
  * (all of them with "Show all"); sorted in slynxsys ([layout] in nav.conf), exactly in that order, the desktop's own items (a terminal here, create a folder, a file,
  * a launcher), lock / log out / restart / shut down (the last three ask first), and the settings. */
 #include "slynx.h"
 #include "nav.h"
 #include <dirent.h>
+#include <X11/Xatom.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -308,6 +313,13 @@ static void spawn_slynx(const char *prog, const char *args)
     sx_spawn_sh(cmd, getenv("HOME"));
 }
 
+/* Run…: the same box as Alt+F2, its own slynxnav (this one ends with the menu) */
+static void on_run(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item; (void) data;
+    spawn_slynx("slynxnav", "--run");
+}
+
 static void on_settings(SxMenu *m, int item, void *data)
 {
     (void) m; (void) item; (void) data;
@@ -452,6 +464,7 @@ static SxMenu *build(void)
         sx_menu_add(root, _("Nothing picked yet: Menu settings…"), on_settings, NULL);
 rest:
     sx_menu_add_separator(root);
+    sx_menu_add(root, _("Run…"), on_run, NULL);
     sx_menu_add(root, _("Open terminal here"), on_terminal, NULL);
     sx_menu_add(root, _("Create folder…"), on_make, (void *) MAKE_FOLDER);
     sx_menu_add(root, _("Create file…"), on_make, (void *) MAKE_FILE);
@@ -470,11 +483,316 @@ rest:
     return root;
 }
 
+
+/* ---- Alt+F2: a command, run as from a terminal (through sh); what you ran last is offered
+ * first, then the programs in $PATH. Tick "In a terminal" for one that needs it (top, mc). ---- */
+#define RUN_HISTORY 20
+static char HIST[RUN_HISTORY][512];
+static int N_HIST;
+
+static void history_path(char *out, size_t n)
+{
+    const char *st = getenv("XDG_STATE_HOME");
+    if (st && *st == '/')
+        snprintf(out, n, "%s/slynx/run-history", st);
+    else
+        snprintf(out, n, "%s/.local/state/slynx/run-history", getenv("HOME") ? getenv("HOME") : "");
+}
+
+static void history_load(void)
+{
+    char path[1024], line[512];
+    history_path(path, sizeof path);
+    FILE *f = fopen(path, "r");
+    if (!f)
+        return;
+    while (N_HIST < RUN_HISTORY && fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\n")] = 0;
+        if (*line)
+            snprintf(HIST[N_HIST++], sizeof HIST[0], "%s", line);
+    }
+    fclose(f);
+}
+
+/* the newest first, each once */
+static void history_add(const char *cmd)
+{
+    char path[1024];
+    history_path(path, sizeof path);
+    if (sx_mkdirs_for(path, 0700))
+        return;
+    FILE *f = fopen(path, "w");
+    if (!f)
+        return;
+    fprintf(f, "%s\n", cmd);
+    for (int i = 0, n = 1; i < N_HIST && n < RUN_HISTORY; i++)
+        if (strcmp(HIST[i], cmd))
+            fprintf(f, "%s\n", HIST[i]), n++;
+    fclose(f);
+}
+
+static int cmp_str(const void *a, const void *b)
+{
+    return strcmp(*(char *const *) a, *(char *const *) b);
+}
+
+/* every program in $PATH, sorted, each name once */
+static char **path_programs(int *n)
+{
+    int cap = 1024, k = 0;
+    char **v = malloc(sizeof *v * (size_t) cap);
+    char path[4096];
+    snprintf(path, sizeof path, "%s", getenv("PATH") ? getenv("PATH") : "/usr/bin:/bin");
+    for (char *dir = strtok(path, ":"); dir && v; dir = strtok(NULL, ":")) {
+        DIR *d = opendir(dir);
+        if (!d)
+            continue;
+        struct dirent *e;
+        while ((e = readdir(d))) {
+            if (e->d_name[0] == '.')
+                continue;
+            char full[4400];
+            snprintf(full, sizeof full, "%s/%s", dir, e->d_name);
+            struct stat st;
+            if (stat(full, &st) || !S_ISREG(st.st_mode) || access(full, X_OK))
+                continue;
+            if (k == cap) {
+                char **nv = realloc(v, sizeof *v * (size_t) (cap *= 2));
+                if (!nv)
+                    break;
+                v = nv;
+            }
+            v[k++] = strdup(e->d_name);
+        }
+        closedir(d);
+    }
+    if (!v) {
+        *n = 0;
+        return NULL;
+    }
+    qsort(v, (size_t) k, sizeof *v, cmp_str);
+    int u = 0;
+    for (int i = 0; i < k; i++) {
+        if (u && !strcmp(v[u - 1], v[i]))
+            free(v[i]);
+        else
+            v[u++] = v[i];
+    }
+    *n = u;
+    return v;
+}
+
+static void run_answer(int button, const char *text, int ticked, void *data)
+{
+    (void) data;
+    while (text && *text == ' ')
+        text++;
+    if (button != 1 || !text || !*text)
+        return;
+    fprintf(stderr, "slynxnav: run%s: %s\n", ticked ? " (in a terminal)" : "", text);
+    if (ticked)
+        sx_spawn_terminal((char *const[]) { "sh", "-c", (char *) text, NULL }, getenv("HOME"));
+    else
+        sx_spawn_sh(text, getenv("HOME"));
+    history_add(text);
+}
+
+static void run_box(void)
+{
+    history_load();
+    int np = 0;
+    char **progs = path_programs(&np);
+    const char **words = malloc(sizeof *words * (size_t) (N_HIST + np + 1));
+    int nw = 0;
+    for (int i = 0; words && i < N_HIST; i++)
+        words[nw++] = HIST[i];
+    for (int i = 0; words && i < np; i++)
+        words[nw++] = progs[i];
+    const char *B[] = { _("Cancel"), _("Run") };
+    SxAskOpts o = { .value = "", .select_to = -1, .tick = _("In a terminal"), .suggest = words, .n_suggest = nw };
+    sx_ask_full(A, NULL, _("Run a command"), _("A program or a command, as you'd type it in a terminal."), B, 2, &o,
+                run_answer, NULL);
+    sx_main(A);
+    free(words);
+    for (int i = 0; i < np; i++)
+        free(progs[i]);
+    free(progs);
+}
+
+/* ---- Super+E: your file manager (the default for folders), in your home ---- */
+static void open_files(void)
+{
+    char id[256] = "";
+    sx_default_program("inode/directory", id, sizeof id);
+    const char *home = getenv("HOME") ? getenv("HOME") : "/";
+    if (*id) {
+        int n = 0;
+        SxProgram **all = sx_programs_load(&n);
+        for (int i = 0; i < n; i++)
+            if (!strcmp(all[i]->id, id)) {
+                sx_program_run(all[i], home);
+                sx_programs_free(all, n);
+                return;
+            }
+        sx_programs_free(all, n);
+    }
+    char q[2048];
+    spawn_slynx("millersx", sx_sh_quote(home, q, sizeof q));
+}
+
+/* ---- Ctrl+Alt+Delete: what now? The keyboard starts on Cancel ---- */
+static int SESSION_ACT[N_ACTIONS];
+
+static void session_answer(int button, const char *text, int ticked, void *data)
+{
+    (void) text; (void) ticked; (void) data;
+    if (button < 1 || button > N_ACTIONS)
+        return;
+    int act = SESSION_ACT[button - 1];
+    char *cmd = session_command(act);
+    fprintf(stderr, "slynxnav: %s chosen (Ctrl+Alt+Delete): %s\n", ACTION_LABEL[act], cmd ? cmd : "no command");
+    if (cmd)
+        sx_spawn_sh(cmd, getenv("HOME"));
+    free(cmd);
+}
+
+static void session_box(void)
+{
+    const char *B[N_ACTIONS + 1] = { _("Cancel") };
+    int n = 1;
+    for (int act = 0; act < N_ACTIONS; act++) {
+        char *cmd = session_command(act);
+        if (cmd) {
+            SESSION_ACT[n - 1] = act;
+            B[n++] = _(ACTION_LABEL[act]);
+        }
+        free(cmd);
+    }
+    SxAskOpts o = { .danger = 1 };
+    sx_ask_full(A, NULL, _("Session"), _("Lock the screen, log out, restart or shut down?"), B, n, &o,
+                session_answer, NULL);
+    sx_main(A);
+}
+
+/* ---- Alt+Space: a window's menu; each item is a request to slynx-wm (EWMH), as a pager's ---- */
+static Window WIN;
+
+static void to_wm(const char *type, long a, long b, long c, long d)
+{
+    XEvent ev = { 0 };
+    ev.xclient.type = ClientMessage;
+    ev.xclient.window = WIN;
+    ev.xclient.message_type = XInternAtom(A->dpy, type, False);
+    ev.xclient.format = 32;
+    ev.xclient.data.l[0] = a, ev.xclient.data.l[1] = b, ev.xclient.data.l[2] = c, ev.xclient.data.l[3] = d;
+    XSendEvent(A->dpy, A->root, False, SubstructureRedirectMask | SubstructureNotifyMask, &ev);
+    XFlush(A->dpy);
+}
+
+static Atom at(const char *n)
+{
+    return XInternAtom(A->dpy, n, False);
+}
+
+static void win_item(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item;
+    long what = (long) data;
+    switch (what) {
+    case 0: to_wm("WM_CHANGE_STATE", IconicState, 0, 0, 0); break;
+    case 1: to_wm("_NET_WM_STATE", 2, (long) at("_NET_WM_STATE_MAXIMIZED_VERT"), (long) at("_NET_WM_STATE_MAXIMIZED_HORZ"), 1); break;
+    case 2: to_wm("_NET_WM_STATE", 2, (long) at("_NET_WM_STATE_FULLSCREEN"), 0, 1); break;
+    case 3: to_wm("_NET_WM_MOVERESIZE", 0, 0, 10, 0); break;      /* 10: move, from the keyboard */
+    case 4: to_wm("_NET_WM_MOVERESIZE", 0, 0, 9, 0); break;       /* 9: size, from the keyboard */
+    case 5: to_wm("_NET_CLOSE_WINDOW", 0, 2, 0, 0); break;
+    default: to_wm("_NET_WM_DESKTOP", what - 100, 2, 0, 0); break; /* 100 + n: to workspace n */
+    }
+}
+
+/* does the window say it is in that state? */
+static int has_state(const char *name)
+{
+    Atom type;
+    int format, yes = 0;
+    unsigned long n, after;
+    unsigned char *data = NULL;
+    if (XGetWindowProperty(A->dpy, WIN, at("_NET_WM_STATE"), 0, 32, False, XA_ATOM, &type, &format, &n, &after,
+                           &data) == Success && data) {
+        for (unsigned long i = 0; i < n; i++)
+            if (((Atom *) data)[i] == at(name))
+                yes = 1;
+    }
+    if (data)
+        XFree(data);
+    return yes;
+}
+
+static long root_card(const char *name, long dflt)
+{
+    Atom type;
+    int format;
+    unsigned long n, after;
+    unsigned char *data = NULL;
+    long v = dflt;
+    if (XGetWindowProperty(A->dpy, A->root, at(name), 0, 1, False, XA_CARDINAL, &type, &format, &n, &after,
+                           &data) == Success && data && n == 1)
+        v = ((long *) data)[0];
+    if (data)
+        XFree(data);
+    return v;
+}
+
+static void window_menu(Window w, int x, int y)
+{
+    WIN = w;
+    SxMenu *m = sx_menu_new(A);
+    sx_menu_add(m, _("Minimise"), win_item, (void *) 0L);
+    sx_menu_add(m, has_state("_NET_WM_STATE_MAXIMIZED_VERT") ? _("Restore") : _("Maximise"), win_item, (void *) 1L);
+    sx_menu_add_check(m, _("Fullscreen"), has_state("_NET_WM_STATE_FULLSCREEN"), win_item, (void *) 2L);
+    sx_menu_add(m, _("Move"), win_item, (void *) 3L);
+    sx_menu_add(m, _("Resize"), win_item, (void *) 4L);
+    long desks = root_card("_NET_NUMBER_OF_DESKTOPS", 1), cur = root_card("_NET_CURRENT_DESKTOP", 0);
+    if (desks > 1) {
+        SxMenu *sub = sx_menu_new(A);
+        for (long d = 0; d < desks && d < 16; d++)
+            if (d != cur) {
+                char label[32];
+                snprintf(label, sizeof label, _("Workspace %ld"), d + 1);
+                sx_menu_add(sub, label, win_item, (void *) (100 + d));
+            }
+        sx_menu_add_sub(m, _("To workspace"), sub);
+    }
+    sx_menu_add_separator(m);
+    sx_menu_add(m, _("Close"), win_item, (void *) 5L);
+    sx_menu_popup(m, x, y, 0);
+    sx_main(A);
+}
+
 int main(int argc, char **argv)
 {
-    (void) argv;
     if (argc > 1) {
-        printf("usage: slynxnav\n  opens the slynx menu at the mouse (slynx-wm: right-click on the desktop)\n");
+        A = sx_open();
+        signal(SIGCHLD, SIG_IGN);
+        if (!A)
+            return 1;
+        conf_load(&CONF);
+        if (!strcmp(argv[1], "--run"))
+            run_box();
+        else if (!strcmp(argv[1], "--files"))
+            open_files();
+        else if (!strcmp(argv[1], "--session"))
+            session_box();
+        else if (!strcmp(argv[1], "--lock")) {
+            char *cmd = session_command(ACT_LOCK);
+            if (cmd)
+                sx_spawn_sh(cmd, getenv("HOME"));
+            free(cmd);
+        } else if (!strcmp(argv[1], "--window") && argc == 5)
+            window_menu((Window) strtoul(argv[2], NULL, 0), atoi(argv[3]), atoi(argv[4]));
+        else
+            printf("usage: slynxnav [--run | --session | --lock | --files | --window ID X Y]\n"
+                   "  without: the slynx menu at the mouse (slynx-wm: right-click on the desktop)\n");
+        sx_close(A);
         return 0;
     }
     A = sx_open();                      /* first: it sets SIGCHLD back to normal */

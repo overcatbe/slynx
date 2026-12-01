@@ -4,11 +4,29 @@ slynx programs keep what you do often on keys. This is the list.
 
 ## Everywhere
 
+Most of these can be changed (or switched off) in slynxsys → System → Keys.
+
 | Keys | What |
 |---|---|
 | Super | slynxcontrol: pinned programs, all apps, every window, the system |
-| Alt+Tab | the next window |
+| Alt+Tab, Alt+Shift+Tab | the window before; and back |
+| Alt+F2 | run a command (also "Run…" in the menu) |
+| Alt+F1, Ctrl+Escape | the menu |
+| Ctrl+Alt+T | a terminal |
+| Super+E | the file manager |
+| Super+L, Ctrl+Alt+L | lock the screen |
+| Ctrl+Alt+Delete | lock, log out, restart or shut down |
 | Alt+F4 | close the window |
+| Alt+Space | the window's menu |
+| Super+D | show the desktop; again: the windows come back |
+| Super+Up | maximise |
+| Super+Down | restore; then minimise |
+| Super+Left / Super+Right | the left / right half of the screen |
+| Alt+F10 | maximise or restore |
+| Alt+F11 | fullscreen or back |
+| Alt+F7 / Alt+F8 | move / resize with the keyboard: the mouse or the arrows (Shift: a pixel), a click or Enter ends it, Escape puts it back |
+| Ctrl+Alt+Left / Right, Ctrl+Alt+1 … 4 | workspaces; with Shift the window goes along |
+| Print, Super+Shift+S | a picture of the screen; of a part |
 | Alt + left drag | move a window |
 | Alt + right drag | resize a window |
 | Ctrl+Alt+Escape | something holds the mouse and won't let go: it's freed |

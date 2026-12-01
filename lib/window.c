@@ -116,8 +116,8 @@ void sx_title_of(Display *dpy, Window win, char *out, size_t n)
     XFree(tp.value);
 }
 
-SxWindow *sx_window_new(SxApp *app, const char *title, int width, int height, int min_w, int min_h,
-                        SxPaint paint, SxLayout layout, void *data)
+static SxWindow *window_new(SxApp *app, const char *title, int width, int height, int min_w, int min_h,
+                            SxPaint paint, SxLayout layout, void *data, int map)
 {
     SxWindow *w = create(app, 0, 0, sx_px(app, width), sx_px(app, height), 0, paint, layout, data);
     if (!w)
@@ -132,9 +132,24 @@ SxWindow *sx_window_new(SxApp *app, const char *title, int width, int height, in
     XSetWMProtocols(app->dpy, w->win, &app->wm_delete, 1);
     if (layout)
         layout(w, data);
-    XMapWindow(app->dpy, w->win);
+    if (map)
+        XMapWindow(app->dpy, w->win);
     w->dirty = 1;
     return w;
+}
+
+SxWindow *sx_window_new(SxApp *app, const char *title, int width, int height, int min_w, int min_h,
+                        SxPaint paint, SxLayout layout, void *data)
+{
+    return window_new(app, title, width, height, min_w, min_h, paint, layout, data, 1);
+}
+
+/* the same, not shown yet: for a window that must say what it is (a dock) before the window manager
+ * first sees it; XMapWindow it after */
+SxWindow *sx_window_new_hidden(SxApp *app, const char *title, int width, int height, int min_w, int min_h,
+                               SxPaint paint, SxLayout layout, void *data)
+{
+    return window_new(app, title, width, height, min_w, min_h, paint, layout, data, 0);
 }
 
 SxWindow *sx_popup_new(SxApp *app, int x, int y, int width, int height, SxPaint paint, SxLayout layout,

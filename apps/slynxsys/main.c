@@ -5,7 +5,8 @@
  *
  * The sidebar has the areas as headings and their pages below, with a search on top. The page
  * on the right is built when it is opened (and its widgets go when another page opens), scrolls
- * when it's long, and has Apply and Revert at the bottom when it has something to apply.
+ * when it's long, and has Apply and Revert at the bottom when it has something to apply. What isn't
+ * applied when you leave the page (or close the window) is dropped, and the status line says so.
  *
  *   slynxsys                 the window, first page
  *   slynxsys --page ai/models   straight to a page; with a tab: --page desktop/programs/millersx.
@@ -306,14 +307,28 @@ static void open_page(Sys *s, int i)
     sx_window_relayout(s->win);
 }
 
-/* another tab or another page in the column: like another page (not with changes left on this one) */
+/* Leaving a page with changes not applied: they're dropped, as Revert would (what the files say,
+ * and set again where the page had tried them out live), and the status line says so. Not saved
+ * means not kept: no wall of "Apply or Revert first". */
+static void drop_changes(Sys *s)
+{
+    if (!s->form || !form_dirty(s->form)) {
+        sx_label_set(s->status, "");    /* you went elsewhere: the last page's news are old */
+        return;
+    }
+    const SysPage *p = form_page(s->form);
+    if (p->load)
+        p->load(s->form);
+    form_clean(s->form);
+    char msg[256];
+    snprintf(msg, sizeof msg, _("%s: changes not kept."), _(p->name));
+    sx_label_set(s->status, msg);
+}
+
+/* another tab or another page in the column: like another page */
 static int may_leave(Sys *s)
 {
-    if (s->form && form_dirty(s->form)) {
-        sx_label_set(s->status, _("This page has changes: Apply or Revert them first."));
-        return 0;
-    }
-    sx_label_set(s->status, "");
+    drop_changes(s);
     return 1;
 }
 
@@ -365,13 +380,7 @@ static void on_page(SxWidget *w, void *data)
     int i = sx_sidebar_get(w);
     if (i < 0 || i == s->page)
         return;
-    if (s->form && form_dirty(s->form)) {
-        /* leaving a page with changes: not without deciding (a dialog will ask here later) */
-        sx_sidebar_set(w, s->page);
-        sx_label_set(s->status, _("This page has changes: Apply or Revert them first."));
-        return;
-    }
-    sx_label_set(s->status, "");        /* you went elsewhere: the last page's news are old */
+    drop_changes(s);
     open_page(s, i);
 }
 
@@ -597,13 +606,21 @@ static void on_xevent(SxWindow *w, XEvent *ev, void *data)
             }
         }
         if (i >= 0 && i < N_PAGES) {
-            if (s->form && form_dirty(s->form) && i != s->page)
-                sx_label_set(s->status, _("This page has changes: Apply or Revert them first."));
-            else
-                open_page(s, i);
+            if (i != s->page)
+                drop_changes(s);
+            open_page(s, i);
         }
         XMapRaised(s->win->app->dpy, s->win->win);
     }
+}
+
+/* the window closed: what wasn't applied is dropped first (a mouse speed tried out goes back) */
+static void on_close(SxWindow *w, void *data)
+{
+    (void) data;
+    if (SYS)
+        drop_changes(SYS);
+    sx_window_close(w);
 }
 
 /* ---- the session, at login: put what was kept to use, no window ---- */
@@ -743,6 +760,7 @@ int main(int argc, char **argv)
     s.win->layout = layout;
     s.go = XInternAtom(app->dpy, "SLYNXSYS_GO", False);
     s.win->on_xevent = on_xevent;
+    s.win->on_close = on_close;
     XSetSelectionOwner(app->dpy, running, s.win->win, CurrentTime);
     SYS = &s;
     open_page(&s, start);

@@ -335,6 +335,9 @@ static void entry_paint(SxWidget *w, SxCanvas *c)
     if (w->focus)
         fill = t->surface;          /* typing: calm, no hover tint */
     sx_rrect_border(c, &fill, w->focus ? &t->focus : &t->border, w->x, w->y, w->w, w->h, r, bw);
+    if (!w->focus)
+        sx_bevel(c, a, &fill, w->x + bw, w->y + bw, w->w - 2 * bw, w->h - 2 * bw, r > bw ? r - bw : 0,
+                 1);                    /* a field to type in: sunk (theme "bevel") */
     entry_scroll(e);
     int pad = inner_pad(a), ty = w->y + (w->h - sx_font_height(a->font)) / 2;
     /* draw only inside the field: clip the text to it */

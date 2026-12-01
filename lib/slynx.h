@@ -35,6 +35,7 @@ typedef struct {
     /* shape and space, in pixels at scale 1 */
     int radius, border_width, padding, spacing;
     int hover, pressed;                     /* percent a colour changes on hover / when pressed */
+    int bevel;                              /* 3D look: how strong, in percent; 0 flat (the default) */
     double scale;                           /* 0 = auto */
 } SxTheme;
 
@@ -279,6 +280,9 @@ void sx_rrect_border(SxCanvas *c, const XftColor *fill, const XftColor *border, 
 void sx_circle(SxCanvas *c, const XftColor *col, double cx, double cy, double radius);
 void sx_triangle(SxCanvas *c, const XftColor *col, double x1, double y1, double x2, double y2, double x3, double y3);
 void sx_line(SxCanvas *c, const XftColor *col, double x1, double y1, double x2, double y2, double width);
+/* the 3D look (theme "bevel": 0 … 40 %, 0 = flat, the default): a soft gradient in the theme's own
+ * tint inside a control's border, raised or sunken; nothing at 0 */
+void sx_bevel(SxCanvas *c, SxApp *app, const XftColor *base, int x, int y, int w, int h, int r, int sunken);
 /* only draw inside this from now on, and inside any clip already there (a scroll region's);
  * every clip needs its unclip, which goes back to the clip before */
 void sx_canvas_clip(SxCanvas *c, int x, int y, int w, int h);
@@ -692,6 +696,8 @@ enum { SX_POPUP_NONE, SX_POPUP_LIST, SX_POPUP_MENU, SX_POPUP_SUBMENU, SX_POPUP_B
 void sx_window_main(SxWindow *w);     /* the program's main window: closed, the program ends */
 SxWindow *sx_window_new(SxApp *app, const char *title, int width, int height, int min_w, int min_h,
                         SxPaint paint, SxLayout layout, void *data);
+SxWindow *sx_window_new_hidden(SxApp *app, const char *title, int width, int height, int min_w, int min_h,
+                               SxPaint paint, SxLayout layout, void *data);   /* not shown yet */
 SxWindow *sx_popup_new(SxApp *app, int x, int y, int width, int height, SxPaint paint, SxLayout layout,
                        void *data);   /* x, y, sizes in real pixels */
 /* a bubble: no frame like a popup, but it takes neither mouse nor keyboard (a notification) */

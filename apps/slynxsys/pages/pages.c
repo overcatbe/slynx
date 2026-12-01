@@ -26,6 +26,7 @@ __attribute__((unused)) static void plan_build(SysForm *f)     /* for pages stil
 extern const SysPage page_appearance;   /* appearance.c */
 extern const SysPage page_terminal;     /* terminal.c */
 extern const SysPage page_input;        /* input.c */
+extern const SysPage page_keys;         /* keys.c */
 extern const SysPage page_menu;         /* menu.c */
 extern const SysPage page_control;      /* control.c: slynxcontrol */
 extern const SysPage page_autostart;    /* autostart.c (a tab of Startup) */
@@ -78,7 +79,7 @@ static const SysTab DOC_TABS[] = { TAB(N_("Getting started"), page_doc_start), T
                                    TAB(N_("Programs"), page_doc_programs), TAB(N_("slynxsys"), page_doc_slynxsys),
                                    TAB(N_("Themes"), page_doc_themes), TAB(N_("Icons"), page_doc_icons) };
 #define N(a) (int) (sizeof a / sizeof a[0])
-static const SysTab SYSTEM_TABS[] = { TAB(N_("Input"), page_input), TAB(N_("Sound"), page_sound), TAB(N_("Network"), page_network),
+static const SysTab SYSTEM_TABS[] = { TAB(N_("Input"), page_input), TAB(N_("Keys"), page_keys), TAB(N_("Sound"), page_sound), TAB(N_("Network"), page_network),
                                       TAB(N_("Power"), page_power), TAB(N_("Hardware"), page_hardware),
                                       TAB(N_("Sensors"), page_sensors), TAB(N_("Monitor"), page_monitor),
                                       TAB(N_("Startup"), page_startup) };
