@@ -18,8 +18,9 @@
  * request goes straight through as without this module. Switched off, slynx-wm takes them away.
  *
  * Loaded by /etc/X11/xorg.conf.d/50-slynxcap.conf (Section "Module", Load "slynxcap"). Built for
- * xorg-server 21.1 (extension ABI 10); a server with another ABI refuses to load it. Every 30 s it logs
- * per program how many frames it saw and held back, while it holds any back. */
+ * the xorg-server it's compiled against (21.1: extension ABI 10, 26: ABI 11); a server with another ABI
+ * refuses to load it. It logs only "ready". The 30 s line per program (frames seen and held back) was
+ * for testing and is off; build with -DSLYNXCAP_FRAME_LOG to have it again. */
 #ifdef HAVE_XORG_CONFIG_H
 #include <xorg-config.h>
 #endif
@@ -41,7 +42,9 @@
 #include <stdint.h>
 #include <string.h>
 
+#ifdef SLYNXCAP_FRAME_LOG
 #define FRAME_LOG_MS 30000
+#endif
 
 static int PRESENT_BASE = -1;
 static int (*ORIG_PROC) (ClientPtr);
@@ -64,7 +67,9 @@ static struct {
     CARD64 next;                /* µs (GetTimeInMicros), 0 = free */
 } WIN[N_WIN];
 
+#ifdef SLYNXCAP_FRAME_LOG
 static OsTimerPtr LOG_TIMER;
+#endif
 
 /* the window's budget: _SLYNX_FPS on it or a parent (a program draws into a child of its window,
  * Chromium does); 0 = none */
@@ -189,6 +194,7 @@ static void client_state(CallbackListPtr *list, void *closure, void *data)
             WIN[i].next = 0;
 }
 
+#ifdef SLYNXCAP_FRAME_LOG
 /* every 30 s: who showed how many frames, how many were held back (only while something is held) */
 static CARD32 log_tick(OsTimerPtr timer, CARD32 time, void *arg)
 {
@@ -206,6 +212,7 @@ static CARD32 log_tick(OsTimerPtr timer, CARD32 time, void *arg)
     }
     return FRAME_LOG_MS;
 }
+#endif
 
 /* SLYNXCAP: an extension with no requests, only there to be found (XQueryExtension): slynxsys
  * tells from it whether the module is loaded */
@@ -228,7 +235,9 @@ static void slynxcap_init(void)
     SwappedProcVector[PRESENT_BASE] = sproc_present;
     FPS_ATOM = MakeAtom("_SLYNX_FPS", strlen("_SLYNX_FPS"), TRUE);
     AddCallback(&ClientStateCallback, client_state, NULL);
+#ifdef SLYNXCAP_FRAME_LOG
     LOG_TIMER = TimerSet(LOG_TIMER, 0, FRAME_LOG_MS, log_tick, NULL);
+#endif
     AddExtension("SLYNXCAP", 0, 0, no_request, no_request, NULL, StandardMinorOpcode);
     LogMessage(X_INFO, "slynxcap: ready; windows with _SLYNX_FPS show at most that many frames a second\n");
 }
