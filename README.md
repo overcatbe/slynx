@@ -17,69 +17,71 @@ polkit, nothing setuid. A firewall, and a traffic guard that shows which program
 Its own keyring and polkit agent. SSH from outside with keys only, or a password plus a code from
 your phone. A security review has been through all of it; more eyes are welcome.
 
-> **New in 0.0.4.2:** **the usual keys**: Alt+F2 runs a command (with a history), Super+L locks,
-> Super+arrows tile and maximise, Alt+F7/F8 move and resize from the keyboard, Ctrl+Alt+Delete
-> asks how to leave; all of them set your way in **slynxsys → System → Keys** · **Steam** (and
-> other programs that draw their own header) can be **dragged** · the bar hides **intelligently**:
-> it steps aside only while a window lies over it · **slynxterm's title** shows what runs in it
-> (ssh, mc, tmux) · a **3D look** slider, and **shadows and fades** in the theme, shown live
-> before you save · window borders follow a theme change at once · **slynxsys** no longer stops
-> you leaving a page: what you didn't apply is simply dropped · **millerSX**: **zip with a
-> password** (AES-256), a Compress window with Save in and a level, **type the permission
-> number** (755), owner and group in the info panel, and **Everything inside…** a folder at once
-> (thanks, SCerovec, brobr and random_guy).
+> **New in 0.0.4.2:**
+>
+> - **The usual keys**: Alt+F2 runs a command (with a history), Super+L locks, Super+arrows tile
+>   and maximise, Alt+F7/F8 move and resize from the keyboard, Ctrl+Alt+Delete asks how to leave;
+>   all of them set your way in **slynxsys → System → Keys**
+> - **Steam** (and other programs that draw their own header) can be **dragged**
+> - The bar hides **intelligently**: it steps aside only while a window lies over it
+> - **slynxterm's title** shows what runs in it (ssh, mc, tmux)
+> - A **3D look** slider, and **shadows and fades** in the theme, shown live before you save
+> - Window borders follow a theme change at once
+> - **slynxsys** no longer stops you leaving a page: what you didn't apply is simply dropped
+> - **millerSX**: **zip with a password** (AES-256), a Compress window with Save in and a level,
+>   **type the permission number** (755), owner and group in the info panel, and
+>   **Everything inside…** a folder at once
+>
+> Thanks, SCerovec, brobr and random_guy.
 
----
-
-### 0.0.4.2 experimental: a frame rate limit inside the X server
-
-**Not the normal release.** A separate download on the Releases page, marked *experimental*, for
-the adventurous. Everything in 0.0.4.2, plus this:
-
-**The problem.** Some programs redraw far more than anyone looks at. The Steam client redraws
-its window 100 times a second and more under XFCE, about 200 under XFCE and slynx alike while you
-click through it, and 57 just for an animated banner, even when it sits behind other windows. On a laptop whose
-graphics chip shares power and cooling with the processor, every one of those pictures costs heat
-and CPU clock. A compositor can only skip showing them, but by then they're already drawn.
-
-![Steam redrawing its window, frames a second: slynx and XFCE side by side](docs/steam-redraws.png)
-
-We're still fiddling with slynx's compositor itself, too: we want it fast, and we want it to cook
-your PC less.
-
-**What we're trying.** Stop the drawing *before* it happens. Every program hands its finished
-frames to the X server ("show this", a Present request). slynx's small Xorg module, **slynxcap**,
-stands at that door: a window that wants its next frame too early has to wait for its turn, and
-while it waits it can't start drawing the one after. Nothing is thrown away and nothing tears;
-the program just draws fewer pictures, like with vsync, only stricter. The X server holds
-programs back like that already for other things; we use the same mechanism.
-
-- **The window you work in:** at most 60 frames a second (a slider, 20–144).
-- **Windows behind it:** at most 20 (a slider, 5–60).
-- **Games** (fullscreen, or in the `direct =` list) are left alone, unless you tick "Games too".
-- Switched in **slynxsys → Appearance → Screen → Frame rate limit**. **Off** unless you switch it on.
-
-**As far as we could find, nobody has done this in the X server before:** not in X.Org, not in
-XLibre, not as a proposal. slynx is trying it first.
-
-**Switching it on** (as root), then log in again:
-
-    cp /usr/doc/slynx-0.0.4.2_experimental/50-slynxcap.conf /etc/X11/xorg.conf.d/
-
-Without that file, Xorg doesn't even load the module.
-**Seeing it work:** `grep slynxcap /var/log/Xorg.0.log` lists every 30 s which program drew how
-many frames and how many had to wait.
-
-**Getting rid of it completely:**
-1. `rm /etc/X11/xorg.conf.d/50-slynxcap.conf` and log in again: Xorg is exactly as before.
-2. Back to the normal 0.0.4.2: `upgradepkg` the normal package. That also takes the module
-   (`/usr/lib64/xorg/modules/extensions/libslynxcap.so`) away.
-   Or `removepkg slynx` for everything.
-
-Found something? An issue with your graphics chip, what you did, and the `slynxcap` lines from
-Xorg.0.log.
-
----
+> ### 0.0.4.2 experimental: a frame rate limit inside the X server
+>
+> **Not the normal release.** A separate download on the Releases page, marked *experimental*,
+> for the adventurous. Everything in 0.0.4.2, plus this:
+>
+> **The problem.** Some programs redraw far more than anyone looks at. The Steam client redraws
+> its window 100 times a second and more under XFCE, about 200 under XFCE and slynx alike while
+> you click through it, and 57 just for an animated banner, even when it sits behind other
+> windows. On a laptop whose graphics chip shares power and cooling with the processor, every one
+> of those pictures costs heat and CPU clock. A compositor can only skip showing them, but by then
+> they're already drawn.
+>
+> ![Steam redrawing its window, frames a second: slynx and XFCE side by side](docs/steam-redraws.png)
+>
+> We're still fiddling with slynx's compositor itself, too: we want it fast, and we want it to
+> cook your PC less.
+>
+> **What we're trying.** Stop the drawing *before* it happens. Every program hands its finished
+> frames to the X server ("show this", a Present request). slynx's small Xorg module,
+> **slynxcap**, stands at that door: a window that wants its next frame too early has to wait for
+> its turn, and while it waits it can't start drawing the one after. Nothing is thrown away and
+> nothing tears; the program just draws fewer pictures, like with vsync, only stricter. The X
+> server holds programs back like that already for other things; we use the same mechanism.
+>
+> - **The window you work in:** at most 60 frames a second (a slider, 20–144)
+> - **Windows behind it:** at most 20 (a slider, 5–60)
+> - **Games** (fullscreen, or in the `direct =` list) are left alone, unless you tick "Games too"
+> - Switched in **slynxsys → Appearance → Screen → Frame rate limit**. **Off** unless you switch it on
+>
+> **As far as we could find, nobody has done this in the X server before:** not in X.Org, not in
+> XLibre, not as a proposal. slynx is trying it first.
+>
+> **Switching it on** (as root), then log in again:
+>
+>     cp /usr/doc/slynx-0.0.4.2_experimental/50-slynxcap.conf /etc/X11/xorg.conf.d/
+>
+> Without that file, Xorg doesn't even load the module.
+> **Seeing it work:** `grep slynxcap /var/log/Xorg.0.log` lists every 30 s which program drew how
+> many frames and how many had to wait.
+>
+> **Getting rid of it completely:**
+>
+> 1. `rm /etc/X11/xorg.conf.d/50-slynxcap.conf` and log in again: Xorg is exactly as before.
+> 2. Back to the normal 0.0.4.2: `upgradepkg` the normal package. That also takes the module
+>    (`/usr/lib64/xorg/modules/extensions/libslynxcap.so`) away. Or `removepkg slynx` for everything.
+>
+> Found something? An issue with your graphics chip, what you did, and the `slynxcap` lines from
+> Xorg.0.log.
 
 Early days. What is there:
 
