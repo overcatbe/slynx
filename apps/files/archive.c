@@ -9,7 +9,12 @@
  * Nothing lands outside where it's unpacked: no names from /, none with "..", no links that lead
  * out (libarchive's SECURE flags, and our own look at each name). What's there is never
  * overwritten: unpacked into a folder, the folder gets a free name ("name (2)"); unpacked here, a
- * file that's there stays and counts as not done. */
+ * file that's there stays and counts as not done.
+ *
+ * An encrypted zip: the job is a child of ours and can't ask halfway, so the asking comes first.
+ * Each archive is looked at before the job starts; an encrypted zip gets its own password question,
+ * tried on its first encrypted file (a wrong one asks again, Cancel leaves that archive out). An
+ * encrypted 7z or rar libarchive can't open: one clear sentence, that archive left out. */
 #define _GNU_SOURCE
 #include "files.h"
 #include "ops.h"
@@ -105,11 +110,13 @@ static int copy_data(struct archive *in, struct archive *out)
     return r == ARCHIVE_EOF ? 0 : -1;
 }
 
-static int extract_one(const char *archive, const char *dir)
+static int extract_one(const char *archive, const char *dir, const char *password)
 {
     struct archive *in = archive_read_new(), *out = archive_write_disk_new();
     archive_read_support_format_all(in);
     archive_read_support_filter_all(in);
+    if (password)
+        archive_read_add_passphrase(in, password);
     archive_write_disk_set_options(out, ARCHIVE_EXTRACT_TIME | ARCHIVE_EXTRACT_PERM | ARCHIVE_EXTRACT_NO_OVERWRITE |
                                             ARCHIVE_EXTRACT_SECURE_NODOTDOT | ARCHIVE_EXTRACT_SECURE_SYMLINKS |
                                             ARCHIVE_EXTRACT_SECURE_NOABSOLUTEPATHS);
@@ -155,6 +162,8 @@ done:
 typedef struct {
     char **paths;
     char **dirs;                    /* where each goes */
+    char **pw;                      /* its password (NULL: none); wiped in the parent once the child has them */
+    int *skip;                      /* left out: Cancel at its password, or locked in a way we can't open */
     int n;
 } Unpack;
 
@@ -163,13 +172,173 @@ static int unpack_job(void *data)
     Unpack *u = data;
     int failed = 0;
     for (int i = 0; i < u->n; i++) {
+        if (u->skip[i])
+            continue;
         if (ops_mkdirs(u->dirs[i]) != 0) {
             failed++;
             continue;
         }
-        failed += extract_one(u->paths[i], u->dirs[i]) != 0;
+        failed += extract_one(u->paths[i], u->dirs[i], u->pw[i]) != 0;
+        if (u->pw[i])
+            explicit_bzero(u->pw[i], strlen(u->pw[i]));
     }
     return failed;
+}
+
+static void ask_next(Unpack *u, int i);
+/* ---- before the job: which archives are locked ---- */
+enum { PROBE_PLAIN, PROBE_ZIP_LOCKED, PROBE_LOCKED_ELSEWHERE };
+
+static int probe(const char *path)
+{
+    struct archive *a = archive_read_new();
+    archive_read_support_format_all(a);
+    archive_read_support_filter_all(a);
+    int kind = PROBE_PLAIN;
+    if (archive_read_open_filename(a, path, 65536) != ARCHIVE_OK) {
+        archive_read_free(a);
+        return PROBE_PLAIN;             /* not readable at all: the job says so */
+    }
+    struct archive_entry *e;
+    int r;
+    while ((r = archive_read_next_header(a, &e)) == ARCHIVE_OK) {
+        if (archive_entry_is_encrypted(e)) {
+            kind = (archive_format(a) & ARCHIVE_FORMAT_BASE_MASK) == ARCHIVE_FORMAT_ZIP ? PROBE_ZIP_LOCKED
+                                                                                   : PROBE_LOCKED_ELSEWHERE;
+            break;
+        }
+    }
+    if (kind == PROBE_PLAIN && r != ARCHIVE_EOF && (archive_format(a) & ARCHIVE_FORMAT_BASE_MASK) != ARCHIVE_FORMAT_ZIP) {
+        const char *s = archive_error_string(a);    /* 7z with its names locked too: only the error says it */
+        if (archive_read_has_encrypted_entries(a) > 0 || (s && strstr(s, "ncrypt")))
+            kind = PROBE_LOCKED_ELSEWHERE;
+    }
+    archive_read_free(a);
+    return kind;
+}
+
+/* the password opens it: its first encrypted file read to the end (ZipCrypto's own check is one
+ * byte, so a wrong password can pass it; the file's checksum at the end can't) */
+static int password_works(const char *path, const char *pw)
+{
+    struct archive *a = archive_read_new();
+    archive_read_support_format_all(a);
+    archive_read_support_filter_all(a);
+    archive_read_add_passphrase(a, pw);
+    int ok = 0;
+    if (archive_read_open_filename(a, path, 65536) == ARCHIVE_OK) {
+        struct archive_entry *e;
+        while (archive_read_next_header(a, &e) == ARCHIVE_OK) {
+            if (!archive_entry_is_data_encrypted(e))
+                continue;
+            char buf[65536];
+            la_ssize_t k;
+            while ((k = archive_read_data(a, buf, sizeof buf)) > 0)
+                ;
+            ok = k == 0;
+            explicit_bzero(buf, sizeof buf);
+            break;
+        }
+    }
+    archive_read_free(a);
+    return ok;
+}
+
+static void start_unpack(Unpack *u)
+{
+    int left = 0, first = -1;
+    for (int i = 0; i < u->n; i++)
+        if (!u->skip[i])
+            left++, first = first < 0 ? i : first;
+    if (left) {
+        char what[300];
+        if (left == 1)
+            snprintf(what, sizeof what, _("Extracting %s"), base_of(u->paths[first]));
+        else
+            snprintf(what, sizeof what, _("Extracting %d archives"), left);
+        ops_start_fn(what, unpack_job, u);      /* the child has its own copy of all of it */
+    }
+    for (int i = 0; i < u->n; i++) {
+        if (u->pw[i]) {
+            explicit_bzero(u->pw[i], strlen(u->pw[i]));
+            free(u->pw[i]);
+        }
+        free(u->paths[i]);
+        free(u->dirs[i]);
+    }
+    free(u->pw);
+    free(u->skip);
+    free(u->paths);
+    free(u->dirs);
+    free(u);
+}
+
+typedef struct {
+    Unpack *u;
+    int i;
+} Asking;
+
+static void ask_password(Unpack *u, int i, int wrong);
+
+static void password_answer(int button, const char *text, int ticked, void *data)
+{
+    (void) ticked;
+    Asking *q = data;
+    Unpack *u = q->u;
+    int i = q->i;
+    free(q);
+    if (button != 1) {                  /* Cancel, Escape, ×: nothing of this one is unpacked */
+        u->skip[i] = 1;
+        ask_next(u, i + 1);
+        return;
+    }
+    if (!text || !*text || !password_works(u->paths[i], text)) {
+        ask_password(u, i, 1);
+        return;
+    }
+    u->pw[i] = strdup(text);            /* ask.c wipes its own copy */
+    ask_next(u, i + 1);
+}
+
+static void ask_password(Unpack *u, int i, int wrong)
+{
+    Asking *q = malloc(sizeof *q);
+    q->u = u, q->i = i;
+    char t[NAME_MAX + 200];
+    if (wrong)
+        /* TRANSLATORS: %s is the archive's file name */
+        snprintf(t, sizeof t, _("That password is wrong for %s. Try again:"), base_of(u->paths[i]));
+    else
+        /* TRANSLATORS: %s is the archive's file name */
+        snprintf(t, sizeof t, _("%s is encrypted.\nEnter its password:"), base_of(u->paths[i]));
+    static const char *const B[] = { N_("Cancel"), N_("Extract") };
+    SxAskOpts o = { .value = "", .select_to = -1, .secret = 1 };
+    SxWindow *parent = files_window();
+    sx_ask_full(parent->app, parent, _("Password"), t, B, 2, &o, password_answer, q);
+}
+
+/* the archives from i on: plain ones pass, a locked zip asks (and comes back here), one we can't
+ * open is said and left out; past the last, the job starts */
+static void ask_next(Unpack *u, int i)
+{
+    for (; i < u->n; i++) {
+        int k = probe(u->paths[i]);
+        if (k == PROBE_ZIP_LOCKED) {
+            ask_password(u, i, 0);
+            return;
+        }
+        if (k == PROBE_LOCKED_ELSEWHERE) {
+            u->skip[i] = 1;
+            char t[NAME_MAX + 300];
+            /* TRANSLATORS: %s is the archive's file name (a 7z or rar with a password) */
+            snprintf(t, sizeof t, _("%s is encrypted, and millerSX opens only encrypted zip files. Open it with "
+                                    "7-Zip or another archive program (Open with…)."), base_of(u->paths[i]));
+            static const char *const B[] = { N_("Close") };
+            SxWindow *parent = files_window();
+            sx_ask(parent->app, parent, _("Can't open it"), t, B, 1, NULL, NULL);
+        }
+    }
+    start_unpack(u);
 }
 
 static void extract(char **paths, int n, int own_folder, const char *into);
@@ -189,9 +358,11 @@ static void extract(char **paths, int n, int own_folder, const char *into)
 {
     if (n <= 0)
         return;
-    Unpack *u = calloc(1, sizeof *u);       /* the child has its copy; ours stays (small, once) */
+    Unpack *u = calloc(1, sizeof *u);       /* the child has its copy; ours goes once it's started */
     u->paths = calloc((size_t) n, sizeof *u->paths);
     u->dirs = calloc((size_t) n, sizeof *u->dirs);
+    u->pw = calloc((size_t) n, sizeof *u->pw);
+    u->skip = calloc((size_t) n, sizeof *u->skip);
     u->n = n;
     for (int i = 0; i < n; i++) {
         char dir[PATH_MAX], name[NAME_MAX + 1], to[PATH_MAX];
@@ -207,14 +378,7 @@ static void extract(char **paths, int n, int own_folder, const char *into)
         u->paths[i] = strdup(paths[i]);
         u->dirs[i] = strdup(to);
     }
-    char what[300];
-    if (n == 1) {
-        const char *b = strrchr(paths[0], '/');
-        snprintf(what, sizeof what, _("Extracting %s"), b ? b + 1 : paths[0]);
-    } else {
-        snprintf(what, sizeof what, _("Extracting %d archives"), n);
-    }
-    ops_start_fn(what, unpack_job, u);
+    ask_next(u, 0);
 }
 
 /* ---- packing (in the child) ---- */
