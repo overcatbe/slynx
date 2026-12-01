@@ -125,3 +125,6 @@ jobs:
         with:
           files: dist/*
           generate_release_notes: true
+          # v…_experimental: a pre-release, never "the latest"
+          prerelease: ${{ contains(github.ref_name, 'experimental') }}
+          make_latest: ${{ !contains(github.ref_name, 'experimental') }}

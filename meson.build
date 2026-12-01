@@ -1,5 +1,5 @@
 project('slynx', 'c',
-  version : '0.0.4.2',
+  version : '0.0.4.2_experimental',
   license : 'GPL-3.0-or-later',
   meson_version : '>= 0.60',
   default_options : ['c_std=gnu11', 'warning_level=2', 'b_pie=true'])
@@ -168,6 +168,17 @@ pam_slynx_totp_mod = shared_module('pam_slynx_totp', 'apps/totp/pam_slynx_totp.c
 # slynx-mount: network places as folders (sftp through sshfs; apps/mount), ssh's questions as slynx windows
 slynx_mount_exe = executable('slynx-mount', 'apps/mount/mount.c', dependencies : slynx, install : true,
   c_args : ['-DLIBEXECDIR="' + libexecdir + '"'])
+# slynxcap: the frame rate limit, an Xorg module (apps/framecap; only where Xorg's SDK is installed).
+# Into Xorg's own module folder, whatever slynx's prefix (Xorg looks only there).
+xorg_server = dependency('xorg-server', required : false)
+if xorg_server.found()
+  shared_module('slynxcap', 'apps/framecap/slynxcap.c', dependencies : xorg_server, name_prefix : 'lib',
+    c_args : ['-fvisibility=hidden', '-Wno-unused-parameter', '-Wno-sign-compare', '-Wno-missing-field-initializers'],
+    install : true, install_dir : xorg_server.get_variable(pkgconfig : 'moduledir') / 'extensions')
+  # not loaded unless you want it: the conf goes with the docs; copied into /etc/X11/xorg.conf.d
+  # (as root) and logged in again, Xorg loads the module (README: the frame rate limit)
+  install_data('data/xorg/50-slynxcap.conf', install_dir : get_option('datadir') / 'doc' / 'slynx')
+endif
 slynxnav_exe = executable('slynxnav', 'apps/nav/main.c', 'apps/nav/conf.c', dependencies : slynx, install : true)
 
 # lesson 1: a window with text in it
