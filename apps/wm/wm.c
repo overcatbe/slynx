@@ -1497,11 +1497,29 @@ static void on_client_message(XClientMessageEvent *e)
     } else if (e->message_type == AT[NET_CLOSE]) {
         close_client(c);
     } else if (e->message_type == XInternAtom(D, "_NET_WM_MOVERESIZE", False)) {
-        /* from the keyboard (EWMH 10 move, 9 size): slynxnav's window menu, Move and Resize */
-        if (e->data.l[2] == 10)
-            key_drag(c, DRAG_MOVE);
-        else if (e->data.l[2] == 9)
+        long dir = e->data.l[2];
+        if (dir == 10)                  /* from the keyboard (EWMH 10 move, 9 size): slynxnav's */
+            key_drag(c, DRAG_MOVE);     /* window menu, Move and Resize */
+        else if (dir == 9)
             key_drag(c, DRAG_RESIZE);
+        else if (dir == 11)             /* the program changed its mind (button let go early) */
+            end_drag(0, CurrentTime, "the program cancelled it");
+        else if (dir >= 0 && dir <= 8 && !DRAG.mode) {
+            /* With the mouse: a program that draws its own header (Steam, CSD) is dragged there and
+             * asks us to take over: 8 move, 0-7 resize from a corner/edge, clockwise from top
+             * left. Only while that button is really still held: a late or stray message must not
+             * start a drag that nothing ends (the 26 Nov stuck resize). */
+            static const int EDGES[8] = { E_LEFT | E_TOP, E_TOP, E_RIGHT | E_TOP, E_RIGHT,
+                                          E_RIGHT | E_BOTTOM, E_BOTTOM, E_LEFT | E_BOTTOM, E_LEFT };
+            Window r, ch;
+            int rx, ry, wx, wy;
+            unsigned mask;
+            long button = e->data.l[3];
+            unsigned held = button >= 1 && button <= 5 ? (Button1Mask << (button - 1))
+                                                       : (Button1Mask | Button2Mask | Button3Mask);
+            if (XQueryPointer(D, ROOT, &r, &ch, &rx, &ry, &wx, &wy, &mask) && (mask & held))
+                start_drag(c, dir == 8 ? DRAG_MOVE : DRAG_RESIZE, dir == 8 ? 0 : EDGES[dir], rx, ry, CurrentTime);
+        }
     }
 }
 
@@ -2410,7 +2428,8 @@ int main(void)
                          AT[NET_STATE], AT[NET_FULLSCREEN], AT[NET_MAX_V], AT[NET_MAX_H], AT[NET_TYPE],
                          AT[NET_CLOSE], AT[NET_EXTENTS], AT[NET_STRUT], AT[NET_STRUT_PARTIAL],
                          AT[NET_WORKAREA], AT[NET_N_DESKTOPS], AT[NET_CUR_DESKTOP], AT[NET_WM_DESKTOP],
-                         AT[NET_DESKTOP_NAMES] };
+                         AT[NET_DESKTOP_NAMES], AT[NET_HIDDEN],
+                         XInternAtom(D, "_NET_WM_MOVERESIZE", False) };
     XChangeProperty(D, ROOT, AT[NET_SUPPORTED], XA_ATOM, 32, PropModeReplace, (unsigned char *) supported,
                     sizeof supported / sizeof supported[0]);
     publish_workarea();
