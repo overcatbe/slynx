@@ -103,6 +103,18 @@ Einstellungen, Suchen, als root öffnen, versteckte Dateien).
 - Das Rechtsklick-Menü: Öffnen mit (deine Programme dafür, Anderes Programm…, Dateityp prüfen),
   Als Standard festlegen, Archive (Hier entpacken, Entpacken nach…, Packen …), Zwei vergleichen, Prüfsummen, Pfad kopieren,
   Terminal hier öffnen, Eigenschaften (Alt+Eingabe, auch die Rechte) und Als root öffnen.
+- Packen … öffnet ein Fenster: Name und Art (zip, tar.gz, tar.xz, tar.zst, 7z), wo es gespeichert
+  wird (Wählen… nimmt einen anderen Ordner), wie stark gepackt wird (Keine, Schnell, Normal, Am
+  besten) und, bei zip, ein Passwort (mindestens 12 Zeichen, zweimal getippt; AES-256 oder
+  ZipCrypto). Kein Passwort: ein normales zip.
+- Ein verschlüsseltes zip fragt beim Entpacken zuerst nach seinem Passwort; ein falsches fragt
+  noch einmal. Verschlüsselte 7z- oder rar-Archive öffnet 7-Zip oder ein anderes Archivprogramm
+  (Öffnen mit …).
+- Eigenschaften zeigt die Rechte als Zahl (755), die du tippen kannst: Eingabe oder das Schließen
+  des Fensters wendet sie an, auch auf mehrere Einträge auf einmal. Die Häkchen folgen ihr.
+- Eigenschaften eines Ordners: Alles darin … setzt eine Zahl für alle Dateien darin und eine für
+  alle Ordner, so tief es geht. Links wird nicht gefolgt, andere darin eingehängte Laufwerke
+  bleiben unberührt, und was sich nicht ändern ließ, steht am Ende in einer Liste.
 - Die Spalten folgen Änderungen auf der Platte von selbst.
 - Suchen (Strg+F) findet Namen, die enthalten, was du tippst, in dem Ordner, in dem du bist, und in jedem Ordner
   darunter. Wähl einen Fund, um ihn rechts zu sehen, Eingabe öffnet ihn in den Spalten, Escape geht zurück.

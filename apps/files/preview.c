@@ -967,11 +967,16 @@ void preview_show(SxWidget *w, const char *path)
         perm[6] = perm[6] == 'x' ? 's' : 'S';
     if (m & S_ISVTX)
         perm[9] = perm[9] == 'x' ? 't' : 'T';
-    snprintf(v, sizeof v, "%s   %04o", perm, (unsigned) (m & 07777));
+    /* The number as ls and chmod say it: 755, four digits only with setuid, setgid or sticky */
+    snprintf(v, sizeof v, (m & 07000) ? "%s   %04o" : "%s   %03o", perm, (unsigned) (m & 07777));
     add_detail(p, _("Permissions"), v);
+    /* No name for an id (NFS, a stick from another machine): its number, as ls does */
     struct passwd *pw = getpwuid(st.st_uid);
     struct group *gr = getgrgid(st.st_gid);
-    snprintf(v, sizeof v, _("%s, group %s"), pw ? pw->pw_name : "?", gr ? gr->gr_name : "?");
+    char uid[24], gid[24];
+    snprintf(uid, sizeof uid, "%u", (unsigned) st.st_uid);
+    snprintf(gid, sizeof gid, "%u", (unsigned) st.st_gid);
+    snprintf(v, sizeof v, _("%s, group %s"), pw ? pw->pw_name : uid, gr ? gr->gr_name : gid);
     add_detail(p, _("Owner"), v);
     if (S_ISLNK(ls.st_mode)) {
         char to[PATH_MAX];

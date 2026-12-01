@@ -103,6 +103,16 @@ settings, search, open as root, hidden files).
 - The right-click menu: Open with (your programs for it, Other application…, Check file type),
   Set default, archives (Extract here, Extract to…, Compress…), Compare two, Checksums, Copy path,
   Open terminal here, Properties (Alt+Enter, permissions too) and Open as root.
+- Compress… opens a window: the name and kind (zip, tar.gz, tar.xz, tar.zst, 7z), where it is
+  saved (Choose… picks another folder), how hard it packs (None, Fast, Normal, Best) and, for zip,
+  a password (at least 12 characters, typed twice; AES-256 or ZipCrypto). No password: a normal zip.
+- Extracting an encrypted zip asks for its password first; a wrong one asks again. Encrypted 7z or
+  rar archives open in 7-Zip or another archive program (Open with…).
+- Properties shows the permissions as a number (755) you can type: Enter or closing the window
+  applies it, to several items at once too. The ticks follow it.
+- Properties of a folder: Everything inside… sets one number for all the files in it and one for
+  all the folders, as deep as it goes. Links are not followed, other disks mounted inside are left
+  alone, and what couldn't be changed is listed at the end.
 - Columns follow changes on the disk by themselves.
 - Search (Ctrl+F) finds names containing what you type, in the folder you're in and every folder
   below it. Pick a find to see it on the right, Enter opens it in the columns, Escape goes back.
