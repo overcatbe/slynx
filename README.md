@@ -66,8 +66,8 @@ your phone. A security review has been through all of it; more eyes are welcome.
 > - **Games** (fullscreen, or in the `direct =` list) are left alone, unless you tick "Games too"
 > - Switched in **slynxsys → Appearance → Screen → Frame rate limit**. **Off** unless you switch it on
 >
-> **As far as we could find, nobody has done this in the X server before:** not in X.Org, not in
-> XLibre, not as a proposal. slynx is trying it first.
+> $\color{#d4ff02}{\textsf{\textbf{As far as we could find, nobody has done this in the X server before:}}}$
+> $\color{#d4ff02}{\textsf{not in X.Org, not in XLibre, not as a proposal. slynx is trying it first.}}$
 >
 > **Switching it on** (as root), then log in again:
 >
