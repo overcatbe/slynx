@@ -74,8 +74,9 @@ your phone. A security review has been through all of it; more eyes are welcome.
 >     cp /usr/doc/slynx-0.0.4.2_experimental/50-slynxcap.conf /etc/X11/xorg.conf.d/
 >
 > Without that file, Xorg doesn't even load the module.
-> **Seeing it work:** `grep slynxcap /var/log/Xorg.0.log` lists every 30 s which program drew how
-> many frames and how many had to wait.
+> **Seeing it work:** `grep slynxcap /var/log/Xorg.0.log` says **ready** when the module is loaded.
+> Want to see it at work? Build slynx with `meson setup build -Dc_args=-DSLYNXCAP_FRAME_LOG` and the
+> log lists every 30 s which program drew how many frames and how many had to wait.
 >
 > **Getting rid of it completely:**
 >
