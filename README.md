@@ -53,12 +53,13 @@ your phone. A security review has been through all of it; more eyes are welcome.
 > We're still fiddling with slynx's compositor itself, too: we want it fast, and we want it to
 > cook your PC less.
 >
-> **What we're trying.** Stop the drawing *before* it happens. Every program hands its finished
-> frames to the X server ("show this", a Present request). slynx's small Xorg module,
-> **slynxcap**, stands at that door: a window that wants its next frame too early has to wait for
-> its turn, and while it waits it can't start drawing the one after. Nothing is thrown away and
-> nothing tears; the program just draws fewer pictures, like with vsync, only stricter. The X
-> server holds programs back like that already for other things; we use the same mechanism.
+> **What we're trying.** Make programs draw less, instead of throwing away what they drew. When a
+> program has finished a frame, it asks the X server to show it (a Present request). slynx's small
+> Xorg module, **slynxcap**, stands at that door: a frame that comes too early waits for its turn,
+> and the program can't start the next one until then. So the extra frames are never drawn at all:
+> instead of 200 pictures a second it draws 60, and not one of them is wasted. Like vsync, only
+> stricter. The X server already holds programs back like that for other things; we use the same
+> mechanism.
 >
 > - **The window you work in:** at most 60 frames a second (a slider, 20–144)
 > - **Windows behind it:** at most 20 (a slider, 5–60)
