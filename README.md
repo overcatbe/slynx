@@ -90,11 +90,15 @@ Early days. What is there:
 
 - `lib/`: **libslynx**, the toolkit, growing one element at a time
 - `apps/slynxsys/`: **slynxsys**, the one place for all settings: desktop, AI, security, server
-- `apps/wm/`: **slynx-wm**, the window manager with its own compositor
-- `apps/nav/`: **slynxnav**, the menu: right-click on the empty desktop
-- `apps/bar/`: **slynxbar**, the panel with the window buttons
+- `apps/wm/`: **slynx-wm**, the window manager with its own compositor, and the usual keys (Alt+F2,
+  Super+L, Super+arrows …), set in System → Keys
+- `apps/nav/`: **slynxnav**, the menu: right-click on the empty desktop; also the run box (Alt+F2),
+  the window menu (Alt+Space) and log out / shut down (Ctrl+Alt+Delete)
+- `apps/bar/`: **slynxbar**, the panel with the window buttons; always there, hiding intelligently,
+  or only at the bottom edge
 - `apps/control/`: **slynxcontrol**, quick controls (sound, network, screen)
-- `apps/term/`: **slynxterm**, the terminal: one window, no tabs, black and white, its own VT parser
+- `apps/term/`: **slynxterm**, the terminal: one window, no tabs, black and white, its own VT parser;
+  its title shows what runs in it (ssh, mc, tmux)
 - `apps/files/`: **millerSX**, the file manager
 - `apps/edit/`: **slynxedit**, the text editor
 - `apps/view/`: **slynxview**, the picture viewer
