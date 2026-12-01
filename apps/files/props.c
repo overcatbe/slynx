@@ -5,10 +5,15 @@
  * where, when last changed, whose, the free space on its disk, and the permissions as ticks.
  *
  * A tick is on when every item has that permission; when only some have it, its text says
- * "(some)". A click sets it for all of them at once (chmod), right away. */
+ * "(some)". A click sets it for all of them at once (chmod), right away.
+ *
+ * Under the ticks the number as chmod knows it (755, 4755), to type: Enter or closing the window
+ * applies it to every item. Not when the field loses focus: switching windows halfway through
+ * "4755" must not apply "475". Several items with different modes: the field is empty ("mixed"). */
 #define _GNU_SOURCE
 #include "files.h"
 #include "ops.h"
+#include <errno.h>
 #include <ftw.h>
 #include <grp.h>
 #include <pthread.h>
@@ -31,7 +36,8 @@ typedef struct {
     int n;
     SxWidget *key[ROWS], *val[ROWS];
     SxWidget *who[3], *perm[3][3];      /* owner, group, others × read, write, run */
-    SxWidget *mode;                     /* "rwxr-xr-x  0755" under the ticks */
+    SxWidget *octal, *letters;          /* the number to type (755) and "rwxr-xr-x" beside it */
+    char shown[8];                      /* the number the field got from the files ("" = mixed) */
     int mine;                           /* all of them yours (or we're root): the ticks can change */
     SxWidget *close;
     /* the size count, done by a thread; the window asks it now and then */
@@ -96,6 +102,108 @@ static void tick(SxApp *a, void *d)
 }
 
 /* ---- the permissions ---- */
+static void read_perms(Props *p);
+
+/* "755", "4755": a number chmod knows (3 or 4 digits, 0 to 7) */
+static int parse_octal(const char *t, mode_t *m)
+{
+    size_t n = strlen(t);
+    if ((n != 3 && n != 4) || strspn(t, "01234567") != n)
+        return 0;
+    *m = (mode_t) strtoul(t, NULL, 8);
+    return 1;
+}
+
+/* the field and the letters beside it, from the files: the number (as ls and chmod say it: four
+ * digits only with setuid, setgid or sticky) when all have the same mode, else empty ("mixed").
+ * note: a line to show instead of the letters (a number that wasn't taken), or NULL */
+static void show_number(Props *p, const char *note)
+{
+    if (!p->octal)
+        return;
+    int same = 1, any = 0;
+    mode_t mode = 0;
+    for (int i = 0; i < p->n; i++) {
+        struct stat st;
+        if (stat(p->paths[i], &st) != 0)
+            continue;
+        if (any && (st.st_mode & 07777) != mode)
+            same = 0;
+        mode = st.st_mode & 07777, any = 1;
+    }
+    char t[300];
+    if (any && same) {
+        snprintf(p->shown, sizeof p->shown, (mode & 07000) ? "%04o" : "%03o", (unsigned) mode);
+        char m[10] = "---------";
+        const char *rwx = "rwxrwxrwx";
+        for (int i = 0; i < 9; i++)
+            if (mode & (1 << (8 - i)))
+                m[i] = rwx[i];
+        if (mode & S_ISUID)
+            m[2] = m[2] == 'x' ? 's' : 'S';
+        if (mode & S_ISGID)
+            m[5] = m[5] == 'x' ? 's' : 'S';
+        if (mode & S_ISVTX)
+            m[8] = m[8] == 'x' ? 't' : 'T';
+        snprintf(t, sizeof t, "%s", m);
+    } else {
+        p->shown[0] = 0;
+        /* TRANSLATORS: Properties of several items whose permissions differ */
+        snprintf(t, sizeof t, "%s", _("they differ"));
+    }
+    if (!p->mine)
+        snprintf(t + strlen(t), sizeof t - strlen(t), "%s", _("   (not yours: read only)"));
+    sx_entry_set(p->octal, p->shown);
+    sx_widget_disable(p->octal, !p->mine);
+    sx_label_set(p->letters, note ? note : t);
+}
+
+/* Enter, or the window closing: a valid number goes to every item. quiet: the window is going,
+ * a number that isn't one is simply dropped. 1: something was chmodded */
+static int apply_number(Props *p, int quiet)
+{
+    const char *t = sx_entry_get(p->octal);
+    if (!p->mine || !*t || !strcmp(t, p->shown))
+        return 0;
+    mode_t mode;
+    if (!parse_octal(t, &mode)) {
+        if (!quiet) {
+            char note[200];
+            /* TRANSLATORS: %s is what was typed into the permissions number field */
+            snprintf(note, sizeof note, _("%s isn't a permission number (3 or 4 digits, 0 to 7)"), t);
+            show_number(p, note);
+        }
+        return 0;
+    }
+    int failed = 0, why = 0, changed = 0;
+    for (int i = 0; i < p->n; i++) {
+        struct stat st;
+        if (stat(p->paths[i], &st) != 0 || (st.st_mode & 07777) == mode)
+            continue;
+        if (chmod(p->paths[i], mode) == 0)
+            changed = 1;
+        else
+            failed++, why = errno;
+    }
+    if (failed) {
+        char msg[300];
+        snprintf(msg, sizeof msg, ngettext("%d item wasn't changed: %s", "%d items weren't changed: %s",
+                                           (unsigned long) failed), failed, strerror(why));
+        files_message(msg);
+    }
+    if (!quiet) {
+        read_perms(p);
+        files_reload_all();
+    }
+    return changed;
+}
+
+static void on_number(SxWidget *w, void *d)
+{
+    (void) w;
+    apply_number(d, 0);
+}
+
 static void read_perms(Props *p)
 {
     int dirs = 0, files = 0;
@@ -118,24 +226,7 @@ static void read_perms(Props *p)
             sx_check_set(p->perm[r][c], have == p->n);
             sx_widget_disable(p->perm[r][c], !p->mine);
         }
-    struct stat st;                     /* the first one's mode, as ls and chmod say it */
-    if (p->mode && stat(p->paths[0], &st) == 0) {
-        char m[11] = "---------";
-        const char *rwx = "rwxrwxrwx";
-        for (int i = 0; i < 9; i++)
-            if (st.st_mode & (1 << (8 - i)))
-                m[i] = rwx[i];
-        if (st.st_mode & S_ISUID)
-            m[2] = m[2] == 'x' ? 's' : 'S';
-        if (st.st_mode & S_ISGID)
-            m[5] = m[5] == 'x' ? 's' : 'S';
-        if (st.st_mode & S_ISVTX)
-            m[8] = m[8] == 'x' ? 't' : 'T';
-        char t[64];
-        snprintf(t, sizeof t, "%s   %04o%s", m, (unsigned) (st.st_mode & 07777),
-                 p->mine ? "" : _("   (not yours: read only)"));
-        sx_label_set(p->mode, t);
-    }
+    show_number(p, NULL);
 }
 
 static void on_perm(SxWidget *w, void *d)
@@ -182,7 +273,9 @@ static void layout(SxWindow *w, void *d)
             sx_widget_place(p->perm[r][c], pad + kw + c * cw, y, cw, lh);
         y += lh + sx_px(a, 4);
     }
-    sx_widget_place(p->mode, pad + kw, y, w->w - 2 * pad - kw, lh);
+    int ow = sx_px(a, 80), gap = sx_px(a, 12);
+    sx_widget_place(p->octal, pad + kw, y, ow, lh);
+    sx_widget_place(p->letters, pad + kw + ow + gap, y, w->w - 2 * pad - kw - ow - gap, lh);
     int bw, bh;
     sx_widget_size(p->close, &bw, &bh);
     sx_widget_place(p->close, w->w - pad - bw, w->h - pad - lh, bw, lh);
@@ -208,6 +301,9 @@ static void gone(SxWindow *w, void *d)
 {
     (void) w;
     Props *p = d;
+    /* a number typed but not applied yet: closing applies it (not when the whole app is quitting) */
+    if (!w->app->quit && apply_number(p, 1))
+        files_reload_all();
     p->alive = 0;
     if (p->timer)
         sx_after_cancel(w->app, p->timer);
@@ -290,7 +386,10 @@ void props_open(SxApp *a, char **paths, int n)
         }
         struct passwd *pw = getpwuid(st.st_uid);
         struct group *gr = getgrgid(st.st_gid);
-        snprintf(t, sizeof t, _("%s, group %s"), pw ? pw->pw_name : "?", gr ? gr->gr_name : "?");
+        char uid[24], gid[24];          /* no name for an id (NFS, a stick from elsewhere): its number */
+        snprintf(uid, sizeof uid, "%u", (unsigned) st.st_uid);
+        snprintf(gid, sizeof gid, "%u", (unsigned) st.st_gid);
+        snprintf(t, sizeof t, _("%s, group %s"), pw ? pw->pw_name : uid, gr ? gr->gr_name : gid);
         sx_label_set(p->val[7], t);
     }
     p->mine = 1;                        /* the ticks change only what's yours (root: anything) */
@@ -327,7 +426,10 @@ void props_open(SxApp *a, char **paths, int n)
             sx_widget_on_change(p->perm[r][c], on_perm, p);
         }
     }
-    p->mode = sx_label_new(p->win, "", SX_LABEL_DIM);
+    p->octal = sx_entry_new(p->win, "", _("mixed"));
+    sx_entry_digits(p->octal, 1);
+    sx_widget_on_change(p->octal, on_number, p);        /* not live: on_change is Enter */
+    p->letters = sx_label_new(p->win, "", SX_LABEL_DIM);
     read_perms(p);
     p->close = sx_button_new(p->win, _("Close"), SX_BUTTON_ACCENT);
     sx_widget_on_change(p->close, on_close, p);
