@@ -75,6 +75,10 @@ int ops_to_trash(const char *path);                 /* 0: done */
 int ops_mkdirs(const char *path);
 void ops_delete_paths(const char *what, char *const *paths, int n);   /* rm -rf, in the background */
 void ops_start_fn(const char *what, int (*fn)(void *data), void *data);  /* fn in a child: returns failures */
+void ops_start_fn_why(const char *what, const char *why, int (*fn)(void *data), void *data);  /* why: a static text */
+/* for fn, in the child: this one didn't work (shown in "Some didn't work"); how far (the bar) */
+void ops_child_fail(const char *path);
+void ops_child_step(long i, long n);
 void ops_transfer(char *const *paths, int n, const char *dest, int move);   /* a drop: as a paste */
 void ops_link_into(char *const *paths, int n, const char *dest);           /* Ctrl+Shift drop: links */
 void ops_free_name(char *out, size_t n, const char *dir, const char *name);   /* "name (2).ext" when taken */

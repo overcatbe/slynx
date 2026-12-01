@@ -485,8 +485,29 @@ static void start_job(const char *what, Step *steps, int n)
     files_message(m);
 }
 
+/* in the child of ops_start_fn: the job's pipe, for ops_child_fail and ops_child_step */
+static int CHILD_FD = -1;
+
+void ops_child_fail(const char *path)
+{
+    if (CHILD_FD >= 0)
+        say(CHILD_FD, "f:%s", path);
+}
+
+void ops_child_step(long i, long n)
+{
+    if (CHILD_FD >= 0)
+        say(CHILD_FD, "s:%ld/%ld", i, n);
+}
+
 /* a job that is a function of ours (archive.c), in a child: what it returns is how many failed */
 void ops_start_fn(const char *what, int (*fn)(void *data), void *data)
+{
+    ops_start_fn_why(what, _("unreadable, a name leading outside, or a file that's there already"), fn, data);
+}
+
+/* the same, with the guess shown when some didn't work */
+void ops_start_fn_why(const char *what, const char *why, int (*fn)(void *data), void *data)
 {
     int pp[2];
     if (pipe(pp))
@@ -496,6 +517,7 @@ void ops_start_fn(const char *what, int (*fn)(void *data), void *data)
         close(pp[0]);
         setpgid(0, 0);                  /* Cancel stops it */
         signal(SIGCHLD, SIG_DFL);
+        CHILD_FD = pp[1];
         int failed = fn(data);
         if (failed < 0)
             failed = 1;
@@ -513,7 +535,7 @@ void ops_start_fn(const char *what, int (*fn)(void *data), void *data)
     setpgid(p, p);
     fcntl(pp[0], F_SETFD, FD_CLOEXEC);
     Job *j = job_new(what, pp[0], p);
-    j->why = _("unreadable, a name leading outside, or a file that's there already");   /* archives */
+    j->why = why;
     char m[260];
     snprintf(m, sizeof m, "%s…", what);
     files_message(m);

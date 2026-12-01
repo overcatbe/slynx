@@ -9,10 +9,15 @@
  *
  * Under the ticks the number as chmod knows it (755, 4755), to type: Enter or closing the window
  * applies it to every item. Not when the field loses focus: switching windows halfway through
- * "4755" must not apply "475". Several items with different modes: the field is empty ("mixed"). */
+ * "4755" must not apply "475". Several items with different modes: the field is empty ("mixed").
+ *
+ * One folder: "Everything inside…" sets one number for all files in it and one for all folders,
+ * as deep as it goes (a job of ours, ops_start_fn). Links are never followed nor changed, other
+ * disks mounted inside are left alone; what fails is listed at the end. */
 #define _GNU_SOURCE
 #include "files.h"
 #include "ops.h"
+#include <dirent.h>
 #include <errno.h>
 #include <ftw.h>
 #include <grp.h>
@@ -39,6 +44,7 @@ typedef struct {
     SxWidget *octal, *letters;          /* the number to type (755) and "rwxr-xr-x" beside it */
     char shown[8];                      /* the number the field got from the files ("" = mixed) */
     int mine;                           /* all of them yours (or we're root): the ticks can change */
+    SxWidget *inside;                   /* "Everything inside…" (one folder only) */
     SxWidget *close;
     /* the size count, done by a thread; the window asks it now and then */
     pthread_t th;
@@ -252,6 +258,362 @@ static void on_perm(SxWidget *w, void *d)
     files_reload_all();
 }
 
+/* ---- Everything inside… ----
+ * The walk: by fds only (openat, fstatat, fchmodat, all without following links), never a path
+ * string twice, so a file swapped for a link meanwhile is refused, not followed. Regular files get
+ * the files number, folders the folders number, anything else (links, devices, fifos) is left.
+ * A folder on another disk (st_dev) isn't entered. Order: a folder we can't enter as it is gets
+ * its number first, then its contents; any other folder after its contents. So locking a tree
+ * (755 → 600) and repairing one (600 → 755) both reach everything. */
+typedef struct {
+    int count_only;                     /* the window's count (a thread): nothing changes */
+    volatile int *alive;                /* count_only: 0 stops it (the window closed) */
+    int do_files, do_dirs;
+    mode_t fmode, dmode;
+    dev_t dev;
+    volatile long files, dirs;          /* met so far */
+    long total, done;                   /* the job: steps for the bar */
+    int failed, listed;
+    char path[PATH_MAX];                /* where we are, for the "Some didn't work" list */
+} Walk;
+
+static void walk_fail(Walk *w)
+{
+    if (w->count_only)
+        return;
+    w->failed++;
+    if (w->listed++ < 2000)             /* the list shows 20 and "… and N more"; enough */
+        ops_child_fail(w->path);
+}
+
+static void walk_step(Walk *w)
+{
+    if (w->count_only)
+        return;
+    w->done++;
+    if (w->done > w->total)
+        w->total = w->done;
+    if (w->done % 200 == 0)
+        ops_child_step(w->done, w->total);
+}
+
+/* dfd: a folder opened by us (taken: closed here); plen: where its path ends in w->path */
+static void walk_dir(Walk *w, int dfd, size_t plen)
+{
+    DIR *d = fdopendir(dfd);
+    if (!d) {
+        close(dfd);
+        return;
+    }
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        if (w->alive && !*w->alive)
+            break;
+        const char *nm = e->d_name;
+        if (!strcmp(nm, ".") || !strcmp(nm, ".."))
+            continue;
+        int fd = dirfd(d);
+        size_t nl = plen + (size_t) snprintf(w->path + plen, sizeof w->path - plen, "/%s", nm);
+        if (nl >= sizeof w->path)
+            nl = sizeof w->path - 1;
+        struct stat st;
+        if (fstatat(fd, nm, &st, AT_SYMLINK_NOFOLLOW) != 0) {
+            walk_fail(w);
+            continue;
+        }
+        if (S_ISREG(st.st_mode)) {
+            w->files++;
+            if (!w->count_only && w->do_files && (st.st_mode & 07777) != w->fmode
+                && fchmodat(fd, nm, w->fmode, AT_SYMLINK_NOFOLLOW) != 0)
+                walk_fail(w);
+            walk_step(w);
+        } else if (S_ISDIR(st.st_mode)) {
+            if (st.st_dev != w->dev)
+                continue;               /* another disk mounted inside: left alone */
+            w->dirs++;
+            int change = !w->count_only && w->do_dirs && (st.st_mode & 07777) != w->dmode;
+            if (change && faccessat(fd, nm, R_OK | X_OK, AT_EACCESS) != 0) {
+                change = 0;             /* can't enter it as it is: its number first */
+                if (fchmodat(fd, nm, w->dmode, AT_SYMLINK_NOFOLLOW) != 0)
+                    walk_fail(w);
+            }
+            int sub = openat(fd, nm, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+            struct stat s2;
+            if (sub >= 0 && fstat(sub, &s2) == 0 && s2.st_dev == st.st_dev && s2.st_ino == st.st_ino) {
+                walk_dir(w, sub, nl);
+            } else {                    /* can't be entered (or swapped meanwhile): its contents not reached */
+                if (sub >= 0)
+                    close(sub);
+                w->path[nl] = 0;
+                walk_fail(w);
+            }
+            w->path[nl] = 0;
+            if (change && fchmodat(fd, nm, w->dmode, AT_SYMLINK_NOFOLLOW) != 0)
+                walk_fail(w);           /* any other folder: after its contents */
+            walk_step(w);
+        }
+        w->path[plen] = 0;
+    }
+    closedir(d);
+}
+
+/* the folder at w->path, not itself: what's inside it. 0: it couldn't be opened */
+static int walk_top(Walk *w)
+{
+    int fd = open(w->path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    struct stat st;
+    if (fd < 0 || fstat(fd, &st) != 0) {
+        if (fd >= 0)
+            close(fd);
+        walk_fail(w);
+        return 0;
+    }
+    w->dev = st.st_dev;
+    walk_dir(w, fd, strlen(w->path));
+    return 1;
+}
+
+/* the job, in a child of ours (ops_start_fn): what it returns is how many failed */
+static int tree_job(void *data)
+{
+    Walk *w = data;
+    walk_top(w);
+    ops_child_step(w->done, w->total);
+    return w->failed;
+}
+
+typedef struct {
+    SxWindow *win;
+    char path[PATH_MAX], name[256];
+    mode_t own;                         /* the folder's own mode (the defaults come from it) */
+    SxWidget *head, *tick[2], *num[2], *letters[2], *count, *root, *note[3], *cancel, *change;
+    Walk w;                             /* the count */
+    pthread_t th;
+    volatile int alive, done;
+    int timer;
+} Tree;
+
+static void *tree_count_thread(void *d)
+{
+    Tree *t = d;
+    walk_top(&t->w);
+    t->done = 1;
+    return NULL;
+}
+
+/* the letters for a number in a field, or why it isn't one; 1: a number chmod knows */
+static int tree_number(Tree *t, int i, mode_t *m)
+{
+    const char *s = sx_entry_get(t->num[i]);
+    if (!parse_octal(s, m)) {
+        sx_label_set(t->letters[i], *s ? _("isn't a permission number (3 or 4 digits, 0 to 7)") : "");
+        return 0;
+    }
+    char l[10] = "---------";
+    const char *rwx = "rwxrwxrwx";
+    for (int k = 0; k < 9; k++)
+        if (*m & (1 << (8 - k)))
+            l[k] = rwx[k];
+    if (*m & S_ISUID)
+        l[2] = l[2] == 'x' ? 's' : 'S';
+    if (*m & S_ISGID)
+        l[5] = l[5] == 'x' ? 's' : 'S';
+    if (*m & S_ISVTX)
+        l[8] = l[8] == 'x' ? 't' : 'T';
+    sx_label_set(t->letters[i], l);
+    return 1;
+}
+
+/* Change only when counted, at least one row ticked and every ticked number valid */
+static void tree_refresh(Tree *t)
+{
+    int ok = t->done, any = 0;
+    for (int i = 0; i < 2; i++) {
+        mode_t m;
+        int valid = tree_number(t, i, &m), on = sx_check_get(t->tick[i]);
+        sx_widget_disable(t->num[i], !on);
+        any |= on;
+        if (on && !valid)
+            ok = 0;
+    }
+    sx_widget_disable(t->change, !(ok && any));
+}
+
+static void tree_changed(SxWidget *w, void *d)
+{
+    (void) w;
+    tree_refresh(d);
+}
+
+static void tree_tick(SxApp *a, void *d)
+{
+    Tree *t = d;
+    t->timer = 0;
+    char fs[60], ds[60], line[200];
+    long files = t->w.files, dirs = t->w.dirs;
+    snprintf(fs, sizeof fs, ngettext("%ld file", "%ld files", (unsigned long) files), files);
+    snprintf(ds, sizeof ds, ngettext("%ld folder", "%ld folders", (unsigned long) dirs), dirs);
+    if (t->done)
+        /* TRANSLATORS: "Inside: 1284 files and 37 folders." (each count already in its plural) */
+        snprintf(line, sizeof line, _("Inside: %s and %s."), fs, ds);
+    else
+        /* TRANSLATORS: while counting: "Counting… 1284 files and 37 folders so far" */
+        snprintf(line, sizeof line, _("Counting… %s and %s so far"), fs, ds);
+    sx_label_set(t->count, line);
+    tree_refresh(t);
+    if (!t->done)
+        t->timer = sx_after(a, 250, tree_tick, t);
+}
+
+static void tree_layout(SxWindow *w, void *d)
+{
+    Tree *t = d;
+    if (!t->change)
+        return;
+    SxApp *a = w->app;
+    int pad = sx_px(a, 16), lh = sx_control_height(a), kw = sx_px(a, 110), nw = sx_px(a, 80),
+        gap = sx_px(a, 12), y = pad, cw = w->w - 2 * pad;
+    sx_widget_place(t->head, pad, y, cw, lh);
+    y += lh + sx_px(a, 8);
+    for (int i = 0; i < 2; i++) {
+        sx_widget_place(t->tick[i], pad, y, kw, lh);
+        sx_widget_place(t->num[i], pad + kw, y, nw, lh);
+        sx_widget_place(t->letters[i], pad + kw + nw + gap, y, cw - kw - nw - gap, lh);
+        y += lh + sx_px(a, 4);
+    }
+    y += sx_px(a, 6);
+    sx_widget_place(t->count, pad, y, cw, lh);
+    y += lh;
+    if (t->root) {
+        sx_widget_place(t->root, pad, y, cw, lh);
+        y += lh;
+    }
+    for (int i = 0; i < 3; i++)
+        if (t->note[i]) {
+            sx_widget_place(t->note[i], pad, y, cw, lh);
+            y += lh;
+        }
+    int bw, bh, x = w->w - pad;
+    sx_widget_size(t->change, &bw, &bh);
+    x -= bw;
+    sx_widget_place(t->change, x, w->h - pad - lh, bw, lh);
+    sx_widget_size(t->cancel, &bw, &bh);
+    x -= bw + sx_px(a, 8);
+    sx_widget_place(t->cancel, x, w->h - pad - lh, bw, lh);
+}
+
+static void tree_cancel(SxWidget *w, void *d)
+{
+    (void) d;
+    sx_window_close(w->win);
+}
+
+static void tree_go(SxWidget *wd, void *d)
+{
+    Tree *t = d;
+    Walk *w = calloc(1, sizeof *w);
+    snprintf(w->path, sizeof w->path, "%s", t->path);
+    w->do_files = sx_check_get(t->tick[0]);
+    w->do_dirs = sx_check_get(t->tick[1]);
+    mode_t m;
+    if (!t->done || (!w->do_files && !w->do_dirs) || (w->do_files && !parse_octal(sx_entry_get(t->num[0]), &m))
+        || (w->do_dirs && !parse_octal(sx_entry_get(t->num[1]), &m))) {
+        free(w);
+        return;
+    }
+    if (w->do_files)
+        parse_octal(sx_entry_get(t->num[0]), &w->fmode);
+    if (w->do_dirs)
+        parse_octal(sx_entry_get(t->num[1]), &w->dmode);
+    w->total = (w->do_files ? t->w.files : 0) + (w->do_dirs ? t->w.dirs : 0);
+    char what[300];
+    /* TRANSLATORS: the job's name in the bar: "Changing permissions in photos" */
+    snprintf(what, sizeof what, _("Changing permissions in %s"), t->name);
+    ops_start_fn_why(what, _("not yours, a folder that can't be opened, or a disk that can't be written"), tree_job, w);
+    free(w);                            /* the child has its own copy */
+    sx_window_close(wd->win);
+}
+
+static int tree_key(SxWindow *w, KeySym ks, unsigned state, void *d)
+{
+    (void) state; (void) d;
+    if (ks == XK_Escape) {
+        sx_window_close(w);
+        return 1;
+    }
+    return 0;
+}
+
+static void tree_gone(SxWindow *w, void *d)
+{
+    Tree *t = d;
+    t->alive = 0;
+    if (t->timer)
+        sx_after_cancel(w->app, t->timer);
+    pthread_join(t->th, NULL);
+    free(t);
+}
+
+static void tree_open(SxWidget *wd, void *d)
+{
+    Props *p = d;
+    SxApp *a = wd->win->app;
+    struct stat st;
+    if (p->n != 1 || lstat(p->paths[0], &st) != 0 || !S_ISDIR(st.st_mode))
+        return;
+    Tree *t = calloc(1, sizeof *t);
+    snprintf(t->path, sizeof t->path, "%s", p->paths[0]);
+    const char *b = strrchr(t->path, '/');
+    snprintf(t->name, sizeof t->name, "%.250s", b && b[1] ? b + 1 : t->path);
+    t->own = st.st_mode & 07777;
+    t->alive = 1;
+    t->w.count_only = 1, t->w.alive = &t->alive;
+    snprintf(t->w.path, sizeof t->w.path, "%s", t->path);
+    int root = geteuid() == 0;
+    t->win = sx_window_new(a, _("Permissions inside"), 560, root ? 370 : 350, 480, 330, NULL, tree_layout, t);
+    XSetTransientForHint(a->dpy, t->win->win, p->win->win);
+    char line[400];
+    /* TRANSLATORS: the heading of the "Everything inside…" window; %s is the folder's name */
+    snprintf(line, sizeof line, _("Permissions inside \"%s\""), t->name);
+    t->head = sx_label_new(t->win, line, SX_LABEL_BOLD);
+    /* defaults from the folder: folders get its mode as it is, files the same without x and
+     * without setuid, setgid, sticky (750 → files 640, folders 750) */
+    mode_t def[2] = { t->own & 0666, t->own };
+    static const char *ROW[2] = { N_("Files"), N_("Folders") };
+    for (int i = 0; i < 2; i++) {
+        t->tick[i] = sx_check_new(t->win, _(ROW[i]), 1);
+        sx_widget_on_change(t->tick[i], tree_changed, t);
+        char n[8];
+        snprintf(n, sizeof n, (def[i] & 07000) ? "%04o" : "%03o", (unsigned) def[i]);
+        t->num[i] = sx_entry_new(t->win, n, "");
+        sx_entry_digits(t->num[i], 1);
+        sx_entry_live(t->num[i], 1);    /* checked as it's typed; nothing changes before Change */
+        sx_widget_on_change(t->num[i], tree_changed, t);
+        t->letters[i] = sx_label_new(t->win, "", SX_LABEL_DIM);
+    }
+    t->count = sx_label_new(t->win, _("Counting…"), SX_LABEL_NORMAL);
+    if (root)
+        t->root = sx_label_new(t->win, _("You are root: files of other users and of the system change too."),
+                               SX_LABEL_BOLD);
+    t->note[0] = sx_label_new(t->win, _("The folder itself stays as it is (the ticks in Properties are for that)."),
+                              SX_LABEL_DIM);
+    t->note[1] = sx_label_new(t->win, _("Links are not followed, other disks mounted inside are left alone."),
+                              SX_LABEL_DIM);
+    if (!root)
+        t->note[2] = sx_label_new(t->win, _("What isn't yours is listed at the end."), SX_LABEL_DIM);
+    t->cancel = sx_button_new(t->win, _("Cancel"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(t->cancel, tree_cancel, t);
+    t->change = sx_button_new(t->win, _("Change"), SX_BUTTON_DANGER);
+    sx_widget_on_change(t->change, tree_go, t);
+    t->win->on_key = tree_key;
+    t->win->on_destroy = tree_gone;
+    tree_refresh(t);
+    sx_window_relayout(t->win);
+    sx_window_focus(t->win, t->cancel); /* changes much, for good: the keyboard starts on Cancel */
+    pthread_create(&t->th, NULL, tree_count_thread, t);
+    tree_tick(a, t);
+}
+
 /* ---- the window ---- */
 static void layout(SxWindow *w, void *d)
 {
@@ -279,6 +641,10 @@ static void layout(SxWindow *w, void *d)
     int bw, bh;
     sx_widget_size(p->close, &bw, &bh);
     sx_widget_place(p->close, w->w - pad - bw, w->h - pad - lh, bw, lh);
+    if (p->inside) {
+        sx_widget_size(p->inside, &bw, &bh);
+        sx_widget_place(p->inside, pad, w->h - pad - lh, bw, lh);
+    }
 }
 
 static void on_close(SxWidget *w, void *d)
@@ -316,7 +682,9 @@ void props_open(SxApp *a, char **paths, int n)
 {
     Props *p = calloc(1, sizeof *p);
     p->paths = paths, p->n = n, p->alive = 1;
-    p->win = sx_window_new(a, _("Properties"), 640, 520, 520, 480, NULL, layout, p);
+    struct stat ds;                     /* one real folder: room for "Everything inside…" under the number */
+    int folder = n == 1 && lstat(paths[0], &ds) == 0 && S_ISDIR(ds.st_mode);
+    p->win = sx_window_new(a, _("Properties"), 640, folder ? 570 : 520, 520, folder ? 530 : 480, NULL, layout, p);
     XSetTransientForHint(a->dpy, p->win->win, files_window()->win);
     /* TRANSLATORS: row names in the Properties window (Size: how big; Where: the folder it's in; Free: room on its disk) */
     static const char *KEYS[ROWS] = { N_("Name"), N_("Kind"), N_("Size"), N_("Where"), N_("Modified"), N_("Accessed"),
@@ -431,6 +799,11 @@ void props_open(SxApp *a, char **paths, int n)
     sx_widget_on_change(p->octal, on_number, p);        /* not live: on_change is Enter */
     p->letters = sx_label_new(p->win, "", SX_LABEL_DIM);
     read_perms(p);
+    if (n == 1 && !link && ok && S_ISDIR(st.st_mode)) {
+        p->inside = sx_button_new(p->win, _("Everything inside…"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(p->inside, tree_open, p);
+        sx_widget_disable(p->inside, !p->mine);
+    }
     p->close = sx_button_new(p->win, _("Close"), SX_BUTTON_ACCENT);
     sx_widget_on_change(p->close, on_close, p);
     p->win->on_key = on_key;
