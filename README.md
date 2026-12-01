@@ -37,10 +37,15 @@ your phone. A security review has been through all of it; more eyes are welcome.
 the adventurous. Everything in 0.0.4.2, plus this:
 
 **The problem.** Some programs redraw far more than anyone looks at. The Steam client redraws
-its window 57 times a second just for an animated banner, and 200 times a second while you click
-through it, even when it sits behind other windows. On a laptop whose graphics chip shares power
-and cooling with the processor, every one of those pictures costs heat and CPU clock.
-A compositor can only skip showing them, but by then they're already drawn.
+its window 100 times a second and more under XFCE, about 200 under slynx while you click through
+it, and 57 just for an animated banner, even when it sits behind other windows. On a laptop whose
+graphics chip shares power and cooling with the processor, every one of those pictures costs heat
+and CPU clock. A compositor can only skip showing them, but by then they're already drawn.
+
+![Steam redrawing its window, frames a second: slynx and XFCE side by side](docs/steam-redraws.png)
+
+We're still fiddling with slynx's compositor itself, too: we want it fast, and we want it to cook
+your PC less.
 
 **What we're trying.** Stop the drawing *before* it happens. Every program hands its finished
 frames to the X server ("show this", a Present request). slynx's small Xorg module, **slynxcap**,
@@ -56,12 +61,6 @@ programs back like that already for other things; we use the same mechanism.
 
 **As far as we could find, nobody has done this in the X server before:** not in X.Org, not in
 XLibre, not as a proposal. slynx is trying it first.
-
-**What's tested:** Xorg 21.1.26 with the dummy driver. Budgets are kept exactly (60, 30, 20 and
-144 frames a second), a capped program doesn't slow the others, and programs killed while
-waiting leave the server unharmed.
-**What isn't yet:** real graphics chips with real screens. That's what the experimental package
-is for. NVIDIA-rendered games aren't the target.
 
 **Switching it on** (as root), then log in again:
 
