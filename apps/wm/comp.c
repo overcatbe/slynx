@@ -1203,6 +1203,11 @@ static int in_direct_list(Window w)
     return yes;
 }
 
+int comp_is_direct(Window program)
+{
+    return in_direct_list(program);
+}
+
 /* into the session log: when a game went straight to the screen and when the desktop came back
  * (with the window, so a screen that stayed dark can be told apart from one that never switched) */
 static Window DIRECT_WIN;

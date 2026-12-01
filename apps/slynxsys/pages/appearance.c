@@ -884,6 +884,25 @@ static void on_fullscreen(SxWidget *w, void *data)
                                                     : _("Couldn't write ~/.config/slynx/wm."));
 }
 
+/* ---- the frame rate limit: slynx-wm hands each window a budget, slynxcap (an Xorg module) holds
+ * its frames back to it before they're drawn. The WM's own settings, saved at once; off unless
+ * switched on ---- */
+static SxWidget *CAP_ON, *CAP_FPS, *CAP_BEHIND, *CAP_GAMES;
+
+static void on_framecap(SxWidget *w, void *data)
+{
+    (void) data;
+    char n[16];
+    sx_setting_put("wm", "framecap", sx_check_get(CAP_ON) ? "on" : "off");
+    snprintf(n, sizeof n, "%d", sx_slider_get(CAP_FPS));
+    sx_setting_put("wm", "framecap-fps", n);
+    snprintf(n, sizeof n, "%d", sx_slider_get(CAP_BEHIND));
+    sx_setting_put("wm", "framecap-behind", n);
+    sx_setting_put("wm", "framecap-games", sx_check_get(CAP_GAMES) ? "on" : "off");
+    sys_status(sx_settings_save(w->win->app, "wm") ? _("Saved: the window manager changes now.")
+                                                    : _("Couldn't write ~/.config/slynx/wm."));
+}
+
 /* ---- workspaces: how many (1 … 4), the WM's own setting, saved at once ---- */
 static SxWidget *DESK_RADIO[4];
 
@@ -920,6 +939,29 @@ static void build_screen(SysForm *f)
                                 sx_setting_bool("wm", "fullscreen-minimise", sx_theme_bool("fullscreen-minimise", 1)));
     sx_widget_on_change(FS_MINIMISE, on_fullscreen, NULL);
     form_line_left(f, &FS_MINIMISE, 1);
+
+    form_heading(f, N_("Frame rate limit"));
+    CAP_ON = sx_toggle_new(win, _("Limit how often windows draw"), sx_setting_bool("wm", "framecap", 0));
+    sx_widget_on_change(CAP_ON, on_framecap, NULL);
+    form_line_left(f, &CAP_ON, 1);
+    CAP_FPS = sx_slider_new(win, 20, 144, sx_setting_int("wm", "framecap-fps", 60, 20, 144), _("/s"));
+    sx_widget_on_change(CAP_FPS, on_framecap, NULL);
+    form_row(f, N_("The window you work in"), CAP_FPS);
+    CAP_BEHIND = sx_slider_new(win, 5, 60, sx_setting_int("wm", "framecap-behind", 20, 5, 60), _("/s"));
+    sx_widget_on_change(CAP_BEHIND, on_framecap, NULL);
+    form_row(f, N_("Windows behind it"), CAP_BEHIND);
+    CAP_GAMES = sx_check_new(win, _("Games too (fullscreen, and the direct list)"), sx_setting_bool("wm", "framecap-games", 0));
+    sx_widget_on_change(CAP_GAMES, on_framecap, NULL);
+    form_line_left(f, &CAP_GAMES, 1);
+    {
+        int major, event, error;
+        int loaded = XQueryExtension(win->app->dpy, "SLYNXCAP", &major, &event, &error);
+        form_text(f, loaded ? N_("Programs wait for their turn before they draw, so the graphics chip and "
+                                 "the processor stay cooler. Nothing is lost, only fewer pictures.")
+                            : N_("Not loaded: copy 50-slynxcap.conf from slynx's documentation folder "
+                                 "(/usr/doc/slynx-…) to /etc/X11/xorg.conf.d as root, then log in again. "
+                                 "Delete it there to take it away."));
+    }
 
     form_heading(f, N_("Workspaces"));
     {
@@ -1206,7 +1248,7 @@ const SysPage page_appearance = {
     .words = "theme themes 3d bevel raised sunken edges shadows shadow fades fade effects saved automatic custom harmony palette dark light colour color accent highlight "
              "corners radius scale desktop background gradient border padding complementary triadic analogous "
              "font fonts size bitmap terminus hinting antialiasing smoothing subpixel monospace "
-             "screen monitor display resolution refresh rate xrandr dpi",
+             "screen monitor display resolution refresh rate xrandr dpi frame rate limit fps cap cooler steam",
     .about = "How everything looks: a theme worked out from one colour, or every colour your own; "
                 "your saved themes; the fonts; the screen.",
 

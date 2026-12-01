@@ -88,6 +88,7 @@ typedef struct Client {
     int ux, uy, uw, uh;         /* … where it was before (Super+↓ brings it back) */
     int for_desktop;            /* minimised by "show the desktop": it comes back with the next press */
     int fx_note;                /* slynxsys trying out shadows (1) and fades (2) unsaved; -1 none */
+    unsigned fps;               /* the frame budget it has (_SLYNX_FPS, for slynxcap); 0 none */
     struct Client *next;        /* most recently focused first */
 } Client;
 
@@ -622,6 +623,35 @@ static void slow_setting(void)
     comp_set_direct_list(sx_setting_get("wm", "direct"));   /* games straight to the screen, windowed too */
 }
 
+/* ---- the frame rate limit (slynxsys → Appearance → Screen; the work is done by slynxcap, an Xorg
+ * module that holds a window's frames back to its budget before they're drawn) ----
+ * wm: framecap = off (the default) / on, framecap-fps (the focused window, 60), framecap-behind
+ * (every other window, 20), framecap-games = off (fullscreen windows and the direct = list keep no
+ * limit). Each program's window gets _SLYNX_FPS; switched off, they all lose it at once. */
+static Atom FPS_ATOM;
+
+static void budgets(void)
+{
+    if (!FPS_ATOM)
+        FPS_ATOM = XInternAtom(D, "_SLYNX_FPS", False);
+    int on = sx_setting_bool("wm", "framecap", 0), games = sx_setting_bool("wm", "framecap-games", 0);
+    unsigned front = (unsigned) sx_setting_int("wm", "framecap-fps", 60, 5, 500),
+             behind = (unsigned) sx_setting_int("wm", "framecap-behind", 20, 1, 500);
+    for (Client *c = CLIENTS; c; c = c->next) {
+        unsigned want = !on ? 0 : !games && (c->fullscreen || comp_is_direct(c->win)) ? 0
+                      : c == FOCUS ? front : behind;
+        if (want == c->fps)
+            continue;
+        if (want) {
+            long v = want;
+            XChangeProperty(D, c->win, FPS_ATOM, XA_CARDINAL, 32, PropModeReplace, (unsigned char *) &v, 1);
+        } else {
+            XDeleteProperty(D, c->win, FPS_ATOM);
+        }
+        c->fps = want;
+    }
+}
+
 static void focus(Client *c)
 {
     Client *old = FOCUS;
@@ -653,6 +683,7 @@ static void focus(Client *c)
     if (old && old != c)
         draw_frame(old);
     update_client_list();
+    budgets();                  /* the focused one gets the front budget at once */
 }
 
 static void close_client(Client *c)
@@ -921,6 +952,7 @@ static void set_fullscreen(Client *c, int on)
     set_net_state(c);
     apply_geometry(c);
     update_round(c);
+    budgets();                  /* a fullscreen game: no limit unless "games too" */
 }
 
 /* docks over the windows; but a fullscreen window in front (a game) stays over everything */
@@ -2531,6 +2563,7 @@ int main(void)
                 if (!strcmp(prog, "wm")) {
                     comp_allow_direct(fs_setting("fullscreen-direct"));
                     slow_setting();
+                    budgets();          /* the frame rate limit switched or changed */
                     read_n_desks();
                 }
                 break;
