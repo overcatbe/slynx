@@ -37,8 +37,8 @@ your phone. A security review has been through all of it; more eyes are welcome.
 the adventurous. Everything in 0.0.4.2, plus this:
 
 **The problem.** Some programs redraw far more than anyone looks at. The Steam client redraws
-its window 100 times a second and more under XFCE, about 200 under slynx while you click through
-it, and 57 just for an animated banner, even when it sits behind other windows. On a laptop whose
+its window 100 times a second and more under XFCE, about 200 under XFCE and slynx alike while you
+click through it, and 57 just for an animated banner, even when it sits behind other windows. On a laptop whose
 graphics chip shares power and cooling with the processor, every one of those pictures costs heat
 and CPU clock. A compositor can only skip showing them, but by then they're already drawn.
 
