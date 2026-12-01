@@ -1,3 +1,20 @@
+slynx (0.0.4.2) unstable; urgency=medium
+
+  * Keys: the usual shortcuts (Alt+F2 run, Alt+F1 menu, Ctrl+Alt+T, Super+E, Super+L, Super+D,
+    Super+arrows, Alt+F4/F7/F8/F10/F11, Alt+Space, Ctrl+Alt+Delete), settable in System → Keys.
+  * slynxnav: a run box with history, the session dialog, the window menu.
+  * slynxbar: Hiding = Always visible / Intelligent / Auto; no longer framed at a login.
+  * slynxterm: the title shows the program running (ssh, mc, tmux).
+  * Theme: a 3D look slider (0 = flat); shadows and fades are theme values, shown live while unsaved;
+    softer shadows. Borders follow a theme change at once.
+  * slynx-wm: programs that draw their own header (Steam) can be dragged and resized
+    (_NET_WM_MOVERESIZE).
+  * slynxsys: leaving a page drops what wasn't applied, instead of "Apply or Revert first".
+  * millerSX: archives with passwords (zip AES-256), Compress window, permission numbers,
+    owner and group, Everything inside.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Tue, 01 Dec 2026 11:07:39 +0200
+
 slynx (0.0.4.1) unstable; urgency=medium
 
   * Compositor: slow programs (Steam) shown at most 30 times a second focused, 10 behind.
