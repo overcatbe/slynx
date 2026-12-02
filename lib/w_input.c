@@ -13,6 +13,7 @@ typedef struct {
     SxWidget base;
     int min, max, value;
     char unit[16];
+    int quiet;                      /* no value of its own beside it (a number box shows it) */
 } Slider;
 
 /* the track runs from here to there, leaving room for the value on the right */
@@ -22,7 +23,9 @@ static void track(SxWidget *w, int *x0, int *x1)
     /* the same room for the value on every slider, so sliders under each other line up */
     int knob = sx_px(a, 8);
     *x0 = w->x + knob;
-    *x1 = w->x + w->w - sx_text_width(a, a->font, "-8888 ms") - sx_px(a, a->theme.spacing) - knob;
+    *x1 = w->x + w->w - knob;
+    if (!((Slider *) w)->quiet)
+        *x1 -= sx_text_width(a, a->font, "-8888 ms") + sx_px(a, a->theme.spacing);
     if (*x1 <= *x0)
         *x1 = *x0 + 1;
 }
@@ -46,8 +49,9 @@ static void slider_paint(SxWidget *w, SxCanvas *c)
     sx_circle(c, w->disabled ? &t->disabled : &knob, kx, cy, kr);
     char val[48];
     snprintf(val, sizeof val, "%d %s", s->value, s->unit);
-    sx_text(c, a->font, &t->dim, x1 + (int) kr + sx_px(a, t->spacing), w->y + (w->h - sx_font_height(a->font)) / 2,
-            val);
+    if (!s->quiet)
+        sx_text(c, a->font, &t->dim, x1 + (int) kr + sx_px(a, t->spacing), w->y + (w->h - sx_font_height(a->font)) / 2,
+                val);
     sx_focus_ring(w, c, x0 - (int) kr, cy - (int) kr, x1 - x0 + 2 * (int) kr, 2 * (int) kr);
 }
 
@@ -125,6 +129,12 @@ SxWidget *sx_slider_new(SxWindow *win, int min, int max, int value, const char *
 int sx_slider_get(SxWidget *w)
 {
     return ((Slider *) w)->value;
+}
+
+void sx_slider_quiet(SxWidget *w, int on)
+{
+    ((Slider *) w)->quiet = on;
+    sx_widget_redraw(w);
 }
 
 void sx_slider_set(SxWidget *w, int value)

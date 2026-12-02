@@ -23,6 +23,9 @@
  * and as text (the paths, for a terminal). sx_clip_get_files asks for the first, and hands over
  * the paths decoded.
  *
+ * A picture (sx_clip_set_image): offered as image/png (what GIMP, browsers and office programs
+ * take; a JPEG is made into a PNG for it), as its own JPEG too when it is one, and its path as text.
+ *
  * The selection (PRIMARY), the X way: what you select is offered to the others at once, and a
  * middle click pastes it. A widget with a selection claims it (sx_primary_claim, with a function
  * that gives its selected text); the text is only taken when someone asks, so a long drag costs
@@ -33,8 +36,12 @@
 #include <X11/Xatom.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
-static Atom CLIPBOARD, UTF8, TARGETS, TEXT, PASTE, INCR, GNOME_FILES, URI_LIST, SECRET;
+static Atom CLIPBOARD, UTF8, TARGETS, TEXT, PASTE, INCR, GNOME_FILES, URI_LIST, SECRET, PNG, JPEG, HTML;
+static char *CLIP_HTML;             /* copied as a web page too (sx_clip_set_html; NULL: text only) */
+static unsigned char *IMG_PNG, *IMG_JPEG;    /* a copied picture: as PNG, and its own JPEG (NULL: none) */
+static size_t IMG_PNG_LEN, IMG_JPEG_LEN;
 static Atom PASTE_TARGET;           /* what the paste asked for */
 static Atom PASTE_SEL;              /* and from which selection: CLIPBOARD or PRIMARY */
 static SxWidget *PRIMARY_W;         /* the widget whose selection is PRIMARY now (NULL: none of ours) */
@@ -56,6 +63,9 @@ static void atoms(SxApp *a)
     GNOME_FILES = XInternAtom(a->dpy, "x-special/gnome-copied-files", False);
     URI_LIST = XInternAtom(a->dpy, "text/uri-list", False);
     SECRET = XInternAtom(a->dpy, "x-kde-passwordManagerHint", False);
+    PNG = XInternAtom(a->dpy, "image/png", False);
+    JPEG = XInternAtom(a->dpy, "image/jpeg", False);
+    HTML = XInternAtom(a->dpy, "text/html", False);
 }
 
 static void paste_done(SxApp *a, const char *text)
@@ -106,6 +116,12 @@ static void forget(SxApp *a)
 {
     free(a->clip_files);
     a->clip_files = NULL;
+    free(IMG_PNG);
+    free(IMG_JPEG);
+    IMG_PNG = IMG_JPEG = NULL;
+    free(CLIP_HTML);
+    CLIP_HTML = NULL;
+    IMG_PNG_LEN = IMG_JPEG_LEN = 0;
     if (a->clip_text) {
         explicit_bzero(a->clip_text, strlen(a->clip_text));
         free(a->clip_text);
@@ -138,6 +154,82 @@ void sx_clip_set(SxApp *a, const char *text, int clear_ms)
     if (clear_ms > 0)
         a->clip_timer = sx_after(a, clear_ms, expired, NULL);
     XFlush(a->dpy);
+}
+
+/* formatted text: a program that takes HTML gets html, the others text */
+void sx_clip_set_html(SxApp *a, const char *html, const char *text)
+{
+    sx_clip_set(a, text ? text : html, 0);
+    CLIP_HTML = strdup(html ? html : "");
+}
+
+/* ---- a picture ---- */
+static unsigned char *read_file(const char *path, size_t *len)
+{
+    FILE *f = fopen(path, "rbe");
+    if (!f)
+        return NULL;
+    unsigned char *buf = NULL;
+    size_t n = 0, cap = 0, got;
+    for (;;) {
+        if (n == cap) {
+            unsigned char *t = realloc(buf, cap = cap ? cap * 2 : 65536);
+            if (!t) {
+                free(buf);
+                fclose(f);
+                return NULL;
+            }
+            buf = t;
+        }
+        if (!(got = fread(buf + n, 1, cap - n, f)))
+            break;
+        n += got;
+    }
+    fclose(f);
+    *len = n;
+    return buf;
+}
+
+int sx_clip_set_image(SxApp *a, const char *path)
+{
+    size_t len = 0;
+    unsigned char *own = read_file(path, &len);
+    if (!own || len < 8) {
+        free(own);
+        return 0;
+    }
+    unsigned char *png = NULL, *jpeg = NULL;
+    size_t png_len = 0, jpeg_len = 0;
+    if (!memcmp(own, "\x89PNG", 4)) {
+        png = own;
+        png_len = len;
+    } else {                        /* another kind (a JPEG …): a PNG made of it, the JPEG kept too */
+        if (own[0] == 0xff && own[1] == 0xd8) {
+            jpeg = own;
+            jpeg_len = len;
+        } else {
+            free(own);
+        }
+        int w, h;
+        uint32_t *px = sx_pic_pixels(path, 8192, &w, &h);
+        char tmp[] = "/tmp/slynx-clip-XXXXXX";
+        int fd = px ? mkstemp(tmp) : -1;
+        if (fd >= 0) {
+            close(fd);
+            if (sx_pic_save_png(tmp, px, w, h, NULL, NULL, 0))
+                png = read_file(tmp, &png_len);
+            unlink(tmp);
+        }
+        free(px);
+        if (!png && !jpeg)
+            return 0;
+    }
+    sx_clip_set(a, path, 0);        /* the path as text (a terminal, a file manager) */
+    IMG_PNG = png;
+    IMG_PNG_LEN = png_len;
+    IMG_JPEG = jpeg;
+    IMG_JPEG_LEN = jpeg_len;
+    return 1;
 }
 
 /* ---- files ---- */
@@ -359,8 +451,155 @@ static void primary_request(SxApp *a, XSelectionRequestEvent *rq, XSelectionEven
     free(t);
 }
 
+/* ---- a picture pasted: image/png (else image/jpeg), also in pieces (INCR) ---- */
+static Atom PASTE_IMG;
+static void (*IMG_CB)(const unsigned char *bytes, size_t len, const char *ext, void *data);
+static void *IMG_DATA;
+static Atom IMG_TARGET;
+static unsigned char *IMG_BUF;
+static size_t IMG_LEN, IMG_CAP;
+static int IMG_INCR, IMG_TIMER;
+
+static void img_done(SxApp *a, int ok)
+{
+    void (*cb)(const unsigned char *, size_t, const char *, void *) = IMG_CB;
+    void *data = IMG_DATA;
+    IMG_CB = NULL;
+    IMG_INCR = 0;
+    if (IMG_TIMER) {
+        sx_after_cancel(a, IMG_TIMER);
+        IMG_TIMER = 0;
+    }
+    if (cb)
+        cb(ok ? IMG_BUF : NULL, ok ? IMG_LEN : 0, ok ? (IMG_TARGET == PNG ? ".png" : ".jpg") : NULL, data);
+    free(IMG_BUF);
+    IMG_BUF = NULL;
+    IMG_LEN = IMG_CAP = 0;
+}
+
+static void img_timeout(SxApp *a, void *data)
+{
+    (void) data;
+    IMG_TIMER = 0;
+    img_done(a, 0);
+}
+
+static int img_add(const unsigned char *p, size_t n)
+{
+    if (IMG_LEN + n > 64u * 1024 * 1024)        /* a picture, not a film */
+        return 0;
+    if (IMG_LEN + n > IMG_CAP) {
+        size_t cap = IMG_CAP ? IMG_CAP : 65536;
+        while (cap < IMG_LEN + n)
+            cap *= 2;
+        unsigned char *b = realloc(IMG_BUF, cap);
+        if (!b)
+            return 0;
+        IMG_BUF = b;
+        IMG_CAP = cap;
+    }
+    memcpy(IMG_BUF + IMG_LEN, p, n);
+    IMG_LEN += n;
+    return 1;
+}
+
+void sx_clip_get_image(SxApp *a, void (*cb)(const unsigned char *bytes, size_t len, const char *ext, void *data),
+                       void *data)
+{
+    atoms(a);
+    if (!PASTE_IMG)
+        PASTE_IMG = XInternAtom(a->dpy, "SX_PASTE_IMG", False);
+    if (!a->clip_win)
+        a->clip_win = XCreateSimpleWindow(a->dpy, a->root, -10, -10, 1, 1, 0, 0, 0);
+    if (XGetSelectionOwner(a->dpy, CLIPBOARD) == None) {
+        cb(NULL, 0, NULL, data);
+        return;
+    }
+    if (IMG_CB)
+        img_done(a, 0);
+    IMG_CB = cb;
+    IMG_DATA = data;
+    IMG_TARGET = PNG;
+    XSelectInput(a->dpy, a->clip_win, PropertyChangeMask);     /* the pieces come as property changes */
+    XConvertSelection(a->dpy, CLIPBOARD, PNG, PASTE_IMG, a->clip_win, CurrentTime);
+    IMG_TIMER = sx_after(a, 5000, img_timeout, NULL);
+    XFlush(a->dpy);
+}
+
+/* our picture paste's answers: 1 when it was one */
+static int img_event(SxApp *a, XEvent *ev)
+{
+    if (!IMG_CB || !PASTE_IMG)
+        return 0;
+    if (ev->type == SelectionNotify && ev->xselection.requestor == a->clip_win &&
+        (ev->xselection.property == PASTE_IMG || (ev->xselection.property == None && ev->xselection.target == IMG_TARGET))) {
+        if (ev->xselection.property == None) {
+            if (IMG_TARGET == PNG) {    /* no PNG: perhaps a JPEG */
+                IMG_TARGET = JPEG;
+                XConvertSelection(a->dpy, CLIPBOARD, JPEG, PASTE_IMG, a->clip_win, CurrentTime);
+                XFlush(a->dpy);
+            } else
+                img_done(a, 0);
+            return 1;
+        }
+        Atom type;
+        int format;
+        unsigned long n, left;
+        unsigned char *got = NULL;
+        if (XGetWindowProperty(a->dpy, a->clip_win, PASTE_IMG, 0, 64 * 1024 * 1024 / 4, True, AnyPropertyType, &type,
+                               &format, &n, &left, &got) != Success) {
+            img_done(a, 0);
+            return 1;
+        }
+        if (type == INCR) {             /* in pieces: deleting it (done above) asks for the first */
+            IMG_INCR = 1;
+            if (got)
+                XFree(got);
+            XFlush(a->dpy);
+            return 1;
+        }
+        int ok = got && format == 8 && img_add(got, n);
+        if (got)
+            XFree(got);
+        img_done(a, ok && IMG_LEN);
+        return 1;
+    }
+    if (IMG_INCR && ev->type == PropertyNotify && ev->xproperty.window == a->clip_win &&
+        ev->xproperty.atom == PASTE_IMG && ev->xproperty.state == PropertyNewValue) {
+        Atom type;
+        int format;
+        unsigned long n, left;
+        unsigned char *got = NULL;
+        if (XGetWindowProperty(a->dpy, a->clip_win, PASTE_IMG, 0, 64 * 1024 * 1024 / 4, True, AnyPropertyType, &type,
+                               &format, &n, &left, &got) != Success) {
+            img_done(a, 0);
+            return 1;
+        }
+        if (!n) {                       /* the empty piece: that was all */
+            if (got)
+                XFree(got);
+            img_done(a, IMG_LEN > 0);
+            return 1;
+        }
+        int ok = got && img_add(got, n);
+        if (got)
+            XFree(got);
+        if (!ok)
+            img_done(a, 0);
+        else if (IMG_TIMER) {           /* still coming: more time */
+            sx_after_cancel(a, IMG_TIMER);
+            IMG_TIMER = sx_after(a, 5000, img_timeout, NULL);
+        }
+        XFlush(a->dpy);
+        return 1;
+    }
+    return 0;
+}
+
 int sx_clip_event(SxApp *a, XEvent *ev)
 {
+    if (img_event(a, ev))
+        return 1;
     if (!a->clip_win)
         return 0;
     if (ev->type == SelectionClear && ev->xselectionclear.window == a->clip_win) {
@@ -418,7 +657,33 @@ int sx_clip_event(SxApp *a, XEvent *ev)
     if (rq->selection == XA_PRIMARY)
         primary_request(a, rq, &out, prop);
     else if (a->clip_text && rq->selection == CLIPBOARD) {
-        if (rq->target == TARGETS) {
+        if (rq->target == TARGETS && CLIP_HTML) {          /* a web page's piece, and its text */
+            Atom list[] = { TARGETS, HTML, UTF8, XA_STRING, TEXT };
+            XChangeProperty(a->dpy, rq->requestor, prop, XA_ATOM, 32, PropModeReplace, (unsigned char *) list, 5);
+            out.property = prop;
+        } else if (rq->target == HTML && CLIP_HTML) {
+            XChangeProperty(a->dpy, rq->requestor, prop, HTML, 8, PropModeReplace, (unsigned char *) CLIP_HTML,
+                            (int) strlen(CLIP_HTML));
+            out.property = prop;
+        } else if (rq->target == TARGETS && (IMG_PNG || IMG_JPEG)) {     /* a picture, and its path */
+            Atom list[6];
+            int n = 0;
+            list[n++] = TARGETS;
+            if (IMG_PNG)
+                list[n++] = PNG;
+            if (IMG_JPEG)
+                list[n++] = JPEG;
+            list[n++] = UTF8;
+            list[n++] = XA_STRING;
+            list[n++] = TEXT;
+            XChangeProperty(a->dpy, rq->requestor, prop, XA_ATOM, 32, PropModeReplace, (unsigned char *) list, n);
+            out.property = prop;
+        } else if ((rq->target == PNG && IMG_PNG) || (rq->target == JPEG && IMG_JPEG)) {
+            int png = rq->target == PNG;
+            XChangeProperty(a->dpy, rq->requestor, prop, rq->target, 8, PropModeReplace, png ? IMG_PNG : IMG_JPEG,
+                            (int) (png ? IMG_PNG_LEN : IMG_JPEG_LEN));
+            out.property = prop;
+        } else if (rq->target == TARGETS) {
             Atom list[] = { TARGETS, UTF8, XA_STRING, TEXT, GNOME_FILES, URI_LIST };
             if (a->clip_timer && !a->clip_files)
                 list[4] = SECRET;           /* a password: "don't keep me" */

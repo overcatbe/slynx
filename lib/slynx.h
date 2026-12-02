@@ -161,6 +161,13 @@ void sx_clip_get(SxApp *app, void (*cb)(const char *text, void *data), void *dat
 char *sx_utf8_to_latin1(const char *s);
 char *sx_latin1_to_utf8(const char *s, size_t n);
 void sx_clip_set_files(SxApp *app, const char *const *paths, int n, int cut);
+/* formatted text: html for programs that take text/html, text (NULL: the html itself) for the others */
+void sx_clip_set_html(SxApp *app, const char *html, const char *text);
+int sx_clip_set_image(SxApp *app, const char *path);      /* a picture to paste (PNG, its JPEG, its path); 0: unreadable */
+/* a picture on the clipboard (image/png, else image/jpeg; big ones in pieces): cb(its bytes, how
+ * many, ".png"/".jpg", data), or cb(NULL, 0, NULL, data) when there's none */
+void sx_clip_get_image(SxApp *app, void (*cb)(const unsigned char *bytes, size_t len, const char *ext, void *data),
+                       void *data);
 void sx_clip_get_files(SxApp *app, void (*cb)(const char *files, void *data), void *data);
 int sx_clip_event(SxApp *app, XEvent *ev);  /* 1: it was the clipboard's business */
 /* the selection (PRIMARY), the X way: select = offered, middle click = paste. A widget with a
@@ -336,13 +343,16 @@ struct SxWidget {
     SxScroll *scroll;               /* inside a scroll region: placed by sx_scroll_place, else NULL */
     int cy;                         /* its top in the region's content (y moves as it scrolls) */
     int above;                      /* drawn after everything, scroll regions too (a floating list) */
+    char *tip;                      /* sx_widget_tip: shown when the pointer rests on it (malloc'd) */
 };
 
+void sx_window_present(SxWindow *w);    /* to the front, also from minimized (the window manager asked) */
 void sx_widget_place(SxWidget *w, int x, int y, int width, int height);
 void sx_widget_size(SxWidget *w, int *width, int *height);
 void sx_widget_show(SxWidget *w, int visible);
 void sx_widget_disable(SxWidget *w, int disabled);
 void sx_widget_on_change(SxWidget *w, SxCallback cb, void *data);
+void sx_widget_tip(SxWidget *w, const char *text);   /* a tooltip on any widget (NULL: none) */
 void sx_widget_changed(SxWidget *w);        /* for widgets: call the on_change */
 void sx_widget_redraw(SxWidget *w);
 void sx_widget_destroy(SxWidget *w);        /* takes it off its window and frees it */
@@ -388,6 +398,7 @@ void sx_check_set_text(SxWidget *w, const char *text);
 SxWidget *sx_slider_new(SxWindow *win, int min, int max, int value, const char *unit);
 int sx_slider_get(SxWidget *w);
 void sx_slider_set(SxWidget *w, int value);
+void sx_slider_quiet(SxWidget *w, int on);    /* no value beside it: a number box shows it */
 
 /* a text of several lines to edit (w_text.c): rows = how high it likes to be; on_change after
  * every edit. Enter makes a new line, Tab goes on to the next field. */

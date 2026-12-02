@@ -5,6 +5,8 @@
  * A widget is a struct that starts with an SxWidget, plus a class: a table of what it does
  * when it is painted, pressed, dragged, typed at. The window does the rest (window.c). */
 #include "slynx.h"
+#include <stdlib.h>
+#include <string.h>
 
 void sx_widget_place(SxWidget *w, int x, int y, int width, int height)
 {
@@ -40,6 +42,12 @@ void sx_widget_on_change(SxWidget *w, SxCallback cb, void *data)
 {
     w->on_change = cb;
     w->data = data;
+}
+
+void sx_widget_tip(SxWidget *w, const char *text)
+{
+    free(w->tip);
+    w->tip = text && *text ? strdup(text) : NULL;
 }
 
 void sx_widget_changed(SxWidget *w)

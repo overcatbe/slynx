@@ -138,6 +138,25 @@ static SxWindow *window_new(SxApp *app, const char *title, int width, int height
     return w;
 }
 
+/* a window of ours to the front, also when it was minimized: the window manager is asked
+ * (_NET_ACTIVE_WINDOW, as the program: restored, focused, raised); without one it's mapped and raised */
+void sx_window_present(SxWindow *w)
+{
+    if (!w)
+        return;
+    SxApp *a = w->app;
+    XMapRaised(a->dpy, w->win);
+    XEvent e = { 0 };
+    e.xclient.type = ClientMessage;
+    e.xclient.window = w->win;
+    e.xclient.message_type = XInternAtom(a->dpy, "_NET_ACTIVE_WINDOW", False);
+    e.xclient.format = 32;
+    e.xclient.data.l[0] = 1;            /* a program's own request */
+    e.xclient.data.l[1] = CurrentTime;
+    XSendEvent(a->dpy, a->root, False, SubstructureRedirectMask | SubstructureNotifyMask, &e);
+    XFlush(a->dpy);
+}
+
 SxWindow *sx_window_new(SxApp *app, const char *title, int width, int height, int min_w, int min_h,
                         SxPaint paint, SxLayout layout, void *data)
 {
@@ -317,6 +336,7 @@ void sx_widget_destroy(SxWidget *wd)
     }
     if (wd->cls->destroy)
         wd->cls->destroy(wd);
+    free(wd->tip);
     free(wd);
 }
 
@@ -498,6 +518,8 @@ void sx_window_event(SxWindow *w, XEvent *ev)
             set_hover(w, wd);
             if (wd && wd->cls->motion && !wd->disabled)
                 wd->cls->motion(wd, x - wd->x, y - wd->y);
+            if (wd && wd->tip)              /* its tooltip (sx_widget_tip) */
+                sx_tip(wd, wd->x, wd->y, wd->w, wd->h, wd->tip);
         }
         break;
     }
