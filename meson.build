@@ -220,6 +220,8 @@ test('no GNOME, KDE or Wayland', find_program('tools/check-deps'),
           pam_slynx_keyring_mod, pam_slynx_totp_mod])
 
 # slynx's logo (tools/icons/logo.py): for the README, the website, slides
+# AIcoveSX's starting personas (besides Buddy): copied into ~/AIcoveSX/personas the first time
+install_subdir('data/aicovesx/personas', install_dir : slynx_data / 'aicovesx')
 install_data('data/logo/slynx-logo.svg', 'data/logo/slynx-logo-wide.svg', install_dir : get_option('datadir') / 'slynx' / 'logo')
 
 subdir('po')                            # the translations

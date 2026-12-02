@@ -21,7 +21,8 @@
  *   picture.png                        its face
  *
  * Lines it doesn't know are kept as they are when it saves. No persona at all: Buddy is
- * made, with a name only; his words are yours. */
+ * made: the personas slynx ships (<datadir>/slynx/aicovesx/personas: Buddy, Balthazar) are copied
+ * in, Buddy first in the bar (not installed: Buddy with a name only). */
 #define _GNU_SOURCE
 #include "persona.h"
 #include <ctype.h>
@@ -314,9 +315,47 @@ int personas_save_order(const char *const *ids, int n)
     return 0;
 }
 
-/* the folder empty or not there: Buddy, a name and nothing else */
+static int copy_file(const char *from, const char *to);
+
+/* the personas slynx ships: copied in as they are (never over one that is there) */
+static void copy_shipped(const char *dir)
+{
+#ifdef SLYNX_DATADIR
+    const char *from = SLYNX_DATADIR "/aicovesx/personas";
+    DIR *d = opendir(from);
+    struct dirent *e;
+    while (d && (e = readdir(d))) {
+        if (e->d_name[0] == '.')
+            continue;
+        char src[1200], dst[1200];
+        snprintf(src, sizeof src, "%s/%s", from, e->d_name);
+        snprintf(dst, sizeof dst, "%s/%s", dir, e->d_name);
+        struct stat st;
+        if (stat(src, &st) || !S_ISDIR(st.st_mode) || access(dst, F_OK) == 0 || sx_mkdirs(dst, 0755))
+            continue;
+        DIR *pd = opendir(src);
+        struct dirent *f;
+        while (pd && (f = readdir(pd))) {
+            char a[2400], b[2400];
+            snprintf(a, sizeof a, "%s/%s", src, f->d_name);
+            snprintf(b, sizeof b, "%s/%s", dst, f->d_name);
+            if (f->d_name[0] != '.' && stat(a, &st) == 0 && S_ISREG(st.st_mode))
+                copy_file(a, b);
+        }
+        if (pd)
+            closedir(pd);
+    }
+    if (d)
+        closedir(d);
+#else
+    (void) dir;
+#endif
+}
+
+/* the folder empty or not there: the shipped ones; Buddy with a name only when he isn't among them */
 static void make_buddy(const char *dir)
 {
+    copy_shipped(dir);
     char path[1200];
     snprintf(path, sizeof path, "%s/buddy/persona.txt", dir);
     if (sx_mkdirs_for(path, 0755))
@@ -324,6 +363,13 @@ static void make_buddy(const char *dir)
     FILE *f = fopen(path, "wx");     /* never over one that is there */
     if (f) {
         fputs("name: Buddy\n\n", f);
+        fclose(f);
+    }
+    char order[1100];                   /* Buddy first: he greets you */
+    order_path(order, sizeof order);
+    f = access(order, F_OK) == 0 ? NULL : fopen(order, "wx");
+    if (f) {
+        fputs("buddy\n", f);
         fclose(f);
     }
 }
