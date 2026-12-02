@@ -1,3 +1,17 @@
+slynx (0.0.5) unstable; urgency=medium
+
+  * AIcoveSX: AIcove ported from Python to C as a slynx system program: personas, chats with titles,
+    pictures and voice, jobs with notices, Writing (chapters, talk, changes, templates, story memory),
+    Export. Starts with Buddy and Balthazar the Unsupervised.
+  * The frame rate limit (from 0.0.4.2 experimental) is in the normal release; its Xorg module,
+    slynxcap, is an extra built for your own Xorg (apps/framecap, /usr/doc/slynx-*/framecap).
+  * slynxsys → AI: models on other machines (ssh), stopping models nobody uses, sliders with
+    tooltips, Choose… for the models and LoRA folders and llama-server.
+  * libslynx: wrapping text boxes, code editor marks, tooltips on any widget, raising minimized
+    windows, HTML and pictures on the clipboard.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Wed, 02 Dec 2026 13:00:00 +0200
+
 slynx (0.0.4.2) unstable; urgency=medium
 
   * Keys: the usual shortcuts (Alt+F2 run, Alt+F1 menu, Ctrl+Alt+T, Super+E, Super+L, Super+D,

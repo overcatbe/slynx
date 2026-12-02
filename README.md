@@ -17,29 +17,25 @@ polkit, nothing setuid. A firewall, and a traffic guard that shows which program
 Its own keyring and polkit agent. SSH from outside with keys only, or a password plus a code from
 your phone. A security review has been through all of it; more eyes are welcome.
 
-> **New in 0.0.4.2:**
+> **New in 0.0.5:**
 >
-> - **The usual keys**: Alt+F2 runs a command (with a history), Super+L locks, Super+arrows tile
->   and maximise, Alt+F7/F8 move and resize from the keyboard, Ctrl+Alt+Delete asks how to leave;
->   all of them set your way in **slynxsys → System → Keys**
-> - **Steam** (and other programs that draw their own header) can be **dragged**
-> - The bar hides **intelligently**: it steps aside only while a window lies over it
-> - **slynxterm's title** shows what runs in it (ssh, mc, tmux)
-> - A **3D look** slider, and **shadows and fades** in the theme, shown live before you save
-> - Window borders follow a theme change at once
-> - **slynxsys** no longer stops you leaving a page: what you didn't apply is simply dropped
-> - **millerSX**: **zip with a password** (AES-256), a Compress window with Save in and a level,
->   **type the permission number** (755), owner and group in the info panel, and
->   **Everything inside…** a folder at once
->
-> Thanks, SCerovec, brobr and random_guy.
+> - **AIcoveSX**: we ported AIcove, our AI program, from Python to C. It's now a native slynx
+>   system program, on the models slynxsys runs: personas with their own prompt, model and face,
+>   chats you can title and find again, pictures and voice when those helpers run, jobs that run on
+>   their own and tell you when they're done, and a Writing window for stories: chapters, a
+>   persona to talk about them with, changes to take or leave, and a story memory. It starts with
+>   two personas: **Buddy**, a friendly assistant who doesn't make things up, and **Balthazar the
+>   Unsupervised**, an ancient, grumpy and savage wizard. AIcove's personas and stories open in it
+>   as they are.
+> - **The experimental branch is merged:** the frame rate limit is part of the normal release now.
+>   Its Xorg module, **slynxcap**, became an extra you build for your own Xorg (below)
+> - **slynxsys → AI**: models on your other machines (over ssh), models nobody uses stop by
+>   themselves, sliders with a tooltip for every setting, and **Choose…** for the models and LoRA
+>   folders
+> - Text boxes can wrap and grow; tooltips on any widget; minimized windows come to the front when
+>   asked
 
-> ### 0.0.4.2 experimental: a frame rate limit inside the X server
->
-> **Not the normal release.** A separate download on the Releases page, marked *experimental*,
-> for the adventurous. Everything in 0.0.4.2, plus this:
->
-> **Try this at your own risk, or better: don't ;)**
+> ### A frame rate limit inside the X server
 >
 > **The problem.** Some programs redraw far more than anyone looks at. The Steam client redraws
 > its window 100 times a second and more under XFCE, about 200 under XFCE and slynx alike while
@@ -92,6 +88,7 @@ Early days. What is there:
 - `apps/control/`: **slynxcontrol**, quick controls (sound, network, screen)
 - `apps/term/`: **slynxterm**, the terminal: one window, no tabs, black and white, its own VT parser;
   its title shows what runs in it (ssh, mc, tmux)
+- `apps/aicovesx/`: **AIcoveSX**, personas to chat and write with, on your own AI models
 - `apps/files/`: **millerSX**, the file manager
 - `apps/edit/`: **slynxedit**, the text editor
 - `apps/view/`: **slynxview**, the picture viewer
