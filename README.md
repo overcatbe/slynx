@@ -70,10 +70,14 @@ your phone. A security review has been through all of it; more eyes are welcome.
 > $\color{#d4ff02}{\textsf{not in X.Org, not in XLibre, not as a proposal. slynx is trying it first.}}$
 >
 > **Trying it:** slynxcap is an extra, built for the Xorg you run (Xorg 21.1 and Xorg 26 need their
-> own builds). In `apps/framecap` (the Slackware package has it in `/usr/doc/slynx-*/framecap`):
-> `make`, then as root `make install` and `cp 50-slynxcap.conf /etc/X11/xorg.conf.d/`, and log in
-> again. Without slynxcap the setting does nothing, and nothing breaks. All of it, how to see it at
-> work and how to take it away again: [apps/framecap/README.md](apps/framecap/README.md).
+> own builds). The Slackware package has its source in `/usr/doc/slynx-*/framecap` (from git:
+> `apps/framecap`). As root:
+>
+>     cd /usr/doc/slynx-*/framecap && make && make install
+>     cp 50-slynxcap.conf /etc/X11/xorg.conf.d/
+>
+> and log in again. Without slynxcap the setting does nothing, and nothing breaks. All of it, how to
+> see it at work and how to take it away again: [apps/framecap/README.md](apps/framecap/README.md).
 
 Early days. What is there:
 
