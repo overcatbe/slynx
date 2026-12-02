@@ -393,8 +393,12 @@ void sx_slider_set(SxWidget *w, int value);
  * every edit. Enter makes a new line, Tab goes on to the next field. */
 SxWidget *sx_textbox_new(SxWindow *win, const char *text, int rows);
 const char *sx_textbox_get(SxWidget *w);
-void sx_textbox_set(SxWidget *w, const char *text);
+void sx_textbox_set(SxWidget *w, const char *text);   /* the cursor at the start */
+void sx_textbox_cursor_end(SxWidget *w);            /* …and after the last character */
 void sx_textbox_chars(SxWidget *w, int chars);      /* as wide as this many characters */
+void sx_textbox_wrap(SxWidget *w, int on);          /* long lines go on in the next row (off: run on to the right) */
+int sx_textbox_rows_for(SxWidget *w, int width);    /* how many rows its text takes at this width (to grow it) */
+int sx_textbox_row_height(SxWidget *w);             /* one row, in pixels */
 
 /* a code editor (w_code.c): line numbers, selection, undo, the clipboard, colours by language */
 SxWidget *sx_code_new(SxWindow *win);
