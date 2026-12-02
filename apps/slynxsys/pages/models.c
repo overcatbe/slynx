@@ -1382,6 +1382,11 @@ static void build(SysForm *f)
     form_setting_text(f, N_("Models folder"), "ai", "models-dir", N_("~/models: where downloads go, searched first"),
                       "~/models");
     form_setting_text(f, N_("llama-server"), "ai", "llama-server", N_("empty: the one in your PATH"), "");
+    static const char *const IDLE[] = { "5", "10", "30", "60", "never" },
+                             *const IDLE_N[] = { N_("after 5 minutes"), N_("after 10 minutes"), N_("after 30 minutes"),
+                                                 N_("after an hour"), N_("never") };
+    form_setting_choice(f, N_("Stop a model nobody uses"), "ai", "idle-stop", IDLE, IDLE_N, 5, "10");
+    form_setting_text(f, N_("Other machines"), "ai", "machines", N_("box, laptop: names from ~/.ssh/config"), "");
 }
 
 const SysPage page_models = {

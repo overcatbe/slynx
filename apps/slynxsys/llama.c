@@ -13,6 +13,9 @@
  *                                     lines it doesn't know stay as they are when it's saved
  *   ~/.config/slynx/ai                models-dir (~/models), llama-server (else the one in PATH), loras
  *   ~/.cache/slynx/llama-server.log   what the running one says
+ *   ~/.cache/slynx/llama-used         touched whenever a model is used (llama_used): the idle stop
+ *                                     ends a model nobody used for the ai idle-stop minutes (10;
+ *                                     "never": it runs until it's stopped)
  *
  * llama-server is started without a shell, its arguments split the way a shell would ("quotes"
  * and 'quotes' and \ escapes), listening on 127.0.0.1:8080 only. "all" GPU layers is sent as 999
@@ -261,6 +264,78 @@ static int has(const Argv *a, const char *x, const char *y, const char *z)
     return 0;
 }
 
+/* ---- the idle stop ---- */
+int llama_idle_watch = 1;
+static void cache_file(const char *name, char *out, size_t n)
+{
+    const char *c = getenv("XDG_CACHE_HOME");
+    if (c && *c == '/')
+        snprintf(out, n, "%s/slynx/%s", c, name);
+    else
+        snprintf(out, n, "%s/.cache/slynx/%s", home(), name);
+}
+
+void llama_used(void)
+{
+    char path[1100];
+    cache_file("llama-used", path, sizeof path);
+    sx_mkdirs_for(path, 0755);
+    int fd = open(path, O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
+    if (fd >= 0) {
+        futimens(fd, NULL);         /* now */
+        close(fd);
+    }
+}
+
+int llama_idle_minutes(void)
+{
+    const char *v = sx_setting_get("ai", "idle-stop");
+    if (v && !strcasecmp(v, "never"))
+        return 0;
+    int m = v && *v ? atoi(v) : 10;
+    return m > 0 ? m : 10;
+}
+
+/* a process of its own beside the model: every 30 s, has nobody used it for the idle minutes? Then
+ * it's stopped. It ends with the model it was started for (another start has its own). */
+static void watch_idle(void)
+{
+    pid_t p = fork();
+    if (p != 0) {
+        if (p > 0)
+            while (waitpid(p, NULL, 0) < 0 && errno == EINTR)
+                ;
+        return;
+    }
+    if (fork() != 0)
+        _exit(0);
+    setsid();
+    sx_close_from(0);
+    pid_t model = 0;
+    for (int i = 0; i < 40 && !model; i++) {    /* the model it watches: the one just started */
+        sleep(1);
+        model = llama_running(NULL, 0);
+    }
+    char stamp[1100];
+    cache_file("llama-used", stamp, sizeof stamp);
+    while (model) {
+        sleep(30);
+        char p_[64];
+        snprintf(p_, sizeof p_, "/proc/%d", (int) model);
+        if (access(p_, F_OK) != 0 || llama_running(NULL, 0) != model)
+            break;                  /* stopped, or another one runs (with its own watcher) */
+        int m = llama_idle_minutes();
+        struct stat st;
+        if (m <= 0 || stat(stamp, &st) != 0)
+            continue;
+        if (time(NULL) - st.st_mtime >= (time_t) m * 60) {
+            kill(model, SIGTERM);
+            break;
+        }
+    }
+    _exit(0);
+}
+
 /* on its own: its own session, nobody's child here, its output into the log */
 static int launch(Argv *a, char *msg, int len)
 {
@@ -297,6 +372,9 @@ static int launch(Argv *a, char *msg, int len)
     }
     while (waitpid(p, NULL, 0) < 0 && errno == EINTR)
         ;
+    llama_used();                   /* just started: it counts as used */
+    if (llama_idle_watch)           /* (started for another machine: that one stops it) */
+        watch_idle();
     snprintf(msg, (size_t) len, _("Starting … (a big model takes a moment; its log: %s)"), log);
     return 1;
 }

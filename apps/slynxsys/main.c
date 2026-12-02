@@ -16,6 +16,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include "sys.h"
+#include "remote.h"
 #include <strings.h>
 #include "guard.h"
 #include <ctype.h>
@@ -688,6 +689,29 @@ int main(int argc, char **argv)
                 }
             }
             return 0;
+        }
+        if (!strcmp(argv[i], "--ai") && i + 1 < argc) {     /* another machine asks (over ssh) */
+            const char *what = argv[i + 1];
+            char msg[600] = "";
+            if (!strcmp(what, "info")) {
+                char *json = remote_info_json();
+                printf("%s\n", json ? json : "{}");
+                free(json);
+                return 0;
+            }
+            int keep = i + 2 < argc && !strcmp(argv[i + 2], "--keep"), at = i + 2 + keep;
+            if (at < argc && !strcmp(what, "start")) {
+                int ok = remote_local_start(argv[at], !keep, msg, sizeof msg);
+                printf("%s\n", msg);
+                return ok ? 0 : 1;
+            }
+            if (at < argc && !strcmp(what, "stop")) {
+                int ok = remote_local_stop(argv[at], msg, sizeof msg);
+                printf("%s\n", msg);
+                return ok ? 0 : 1;
+            }
+            fprintf(stderr, "usage: slynxsys --ai info | start [--keep] ID | stop ID\n");
+            return 1;
         }
         if (!strcmp(argv[i], "--page") && i + 1 < argc) {
             start = page_and_tab(argv[++i]);
