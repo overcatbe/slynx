@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/stat.h>
 
 enum { B_COLOR, B_NUMBER, B_CHOICE, B_CHECK, B_FONT, B_SLIDER, B_TEXT, B_DROPDOWN };
 #define MAX_BINDS 64
@@ -501,6 +502,82 @@ SxWidget *form_setting_text_field(SysForm *f, const char *prog, const char *key,
     return e;
 }
 
+/* ---- a folder or a file: its field, and Choose… asking millerSX for one (millersx --choose) ---- */
+#define MAX_PATHS 8
+static struct {
+    SxWidget *field;
+    int file;                               /* 1: a file, 0: a folder */
+    int choosing;
+} PATHS[MAX_PATHS];
+static int N_PATHS, PATHS_GEN;              /* the page's; GEN counts pages (an answer for one gone: dropped) */
+
+static void path_chosen(SxApp *a, int code, const char *out, void *data)
+{
+    (void) a;
+    long v = (long) data;
+    int i = (int) (v & 0xff);
+    if ((int) (v >> 8) != PATHS_GEN || i >= N_PATHS || !PATHS[i].field)
+        return;
+    PATHS[i].choosing = 0;
+    char p[1024] = "";
+    if (code == 0 && out)
+        snprintf(p, sizeof p, "%.*s", (int) strcspn(out, "\n"), out);
+    struct stat st;
+    if (!*p || stat(p, &st) != 0 || (PATHS[i].file ? !S_ISREG(st.st_mode) : !S_ISDIR(st.st_mode)))
+        return;
+    const char *h = getenv("HOME");
+    size_t hl = h ? strlen(h) : 0;
+    char shown[1100];                       /* ~/… as the setting's own default writes it */
+    if (hl > 1 && !strncmp(p, h, hl) && (p[hl] == '/' || !p[hl]))
+        snprintf(shown, sizeof shown, "~%s", p + hl);
+    else
+        snprintf(shown, sizeof shown, "%s", p);
+    sx_entry_set(PATHS[i].field, shown);
+    sx_widget_changed(PATHS[i].field);      /* as if typed: kept, and Apply knows */
+}
+
+static void path_choose(SxWidget *w, void *data)
+{
+    int i = (int) (long) data;
+    if (i >= N_PATHS || PATHS[i].choosing)
+        return;
+    const char *now = sx_entry_get(PATHS[i].field), *h = getenv("HOME");
+    char start[1100];
+    if (*now == '~')
+        snprintf(start, sizeof start, "%s%s", h ? h : "", now + 1);
+    else
+        snprintf(start, sizeof start, "%s", now);
+    struct stat st;
+    if (PATHS[i].file && *start && stat(start, &st) == 0 && S_ISREG(st.st_mode)) {     /* its folder */
+        char *slash = strrchr(start, '/');
+        if (slash && slash != start)
+            *slash = 0;
+    }
+    if (!*start || stat(start, &st) != 0 || !S_ISDIR(st.st_mode))
+        snprintf(start, sizeof start, "%s", h ? h : "/");
+    char *argv[] = { "millersx", "--choose", PATHS[i].file ? "file" : "folder", start, NULL };
+    if (sx_run_async(w->win->app, argv, NULL, NULL, SX_RUN_QUIET, path_chosen, (void *) (long) (PATHS_GEN << 8 | i)) >= 0)
+        PATHS[i].choosing = 1;
+}
+
+void form_setting_path(SysForm *f, const char *label, const char *prog, const char *key, const char *placeholder,
+                       const char *dflt, int file)
+{
+    SxWidget *e = form_setting_text_field(f, prog, key, placeholder, dflt);
+    SxWidget *choose = sx_button_new(form_window(f), _("Choose…"), SX_BUTTON_NORMAL);
+    if (N_PATHS < MAX_PATHS) {
+        PATHS[N_PATHS].field = e;
+        PATHS[N_PATHS].file = file;
+        PATHS[N_PATHS].choosing = 0;
+        sx_widget_on_change(choose, path_choose, (void *) (long) N_PATHS);
+        N_PATHS++;
+    } else {
+        sx_widget_disable(choose, 1);
+    }
+    SxWidget *line[] = { e, choose };
+    form_line(f, label, line, 2);
+}
+
 void form_setting_choice(SysForm *f, const char *label, const char *prog, const char *key,
                          const char *const *values, const char *const *names, int n, const char *dflt)
 {
@@ -524,6 +601,8 @@ void form_theme_free(SysForm *f)
         sx_font_chooser_free(BINDS[i].fc);
     }
     N_BINDS = 0;
+    N_PATHS = 0;                            /* a Choose… still open answers into nothing */
+    PATHS_GEN = (PATHS_GEN + 1) & 0xffffff;
     ON_SET = NULL;
     sx_suggest_free(FAMILIES);
     FAMILIES = NULL;

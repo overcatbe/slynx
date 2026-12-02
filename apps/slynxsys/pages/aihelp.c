@@ -260,8 +260,8 @@ static void build_pictures(SysForm *f)
 {
     build_kind(f, &PICTURES);
     form_gap(f);
-    form_setting_text(f, N_("LoRA folder"), "ai", "loras",
-                      N_("~/loras: the faces (.safetensors); tools get it as $SLYNX_LORAS"), "~/loras");
+    form_setting_path(f, N_("LoRA folder"), "ai", "loras",
+                      N_("~/loras: the faces (.safetensors); tools get it as $SLYNX_LORAS"), "~/loras", 0);
 }
 
 static void load_pictures(SysForm *f)

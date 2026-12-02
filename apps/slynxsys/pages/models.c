@@ -1379,9 +1379,9 @@ static void build(SysForm *f)
     form_fill(f, P.list, 200, 20);      /* what each one is: its columns; what to do: its icons */
     form_group(f, 0);
     form_gap(f);
-    form_setting_text(f, N_("Models folder"), "ai", "models-dir", N_("~/models: where downloads go, searched first"),
-                      "~/models");
-    form_setting_text(f, N_("llama-server"), "ai", "llama-server", N_("empty: the one in your PATH"), "");
+    form_setting_path(f, N_("Models folder"), "ai", "models-dir", N_("~/models: where downloads go, searched first"),
+                      "~/models", 0);
+    form_setting_path(f, N_("llama-server"), "ai", "llama-server", N_("empty: the one in your PATH"), "", 1);
     static const char *const IDLE[] = { "5", "10", "30", "60", "never" },
                              *const IDLE_N[] = { N_("after 5 minutes"), N_("after 10 minutes"), N_("after 30 minutes"),
                                                  N_("after an hour"), N_("never") };
