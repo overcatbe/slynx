@@ -7,6 +7,17 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* form_knob: a slider and a number box that follow each other */
+struct FormKnob {
+    SxWidget *slider, *box;
+    double min, step, rest;
+    int decimals, busy;
+    SxCallback cb;
+    void *data;
+    struct FormKnob *next;
+};
+
+
 enum { R_HEADING, R_TEXT, R_ROW, R_WIDE, R_GAP, R_LINE, R_ITEM, R_BESIDE };
 
 #define MAX_LINE 24
@@ -18,6 +29,8 @@ typedef struct {
     int n_line;
     int height;                     /* R_WIDE: this tall (pixels at scale 1); 0 = as it asks */
     int fill_room;                  /* R_WIDE from form_fill: shares what's left down to the window's bottom */
+    SxWidget *grip;                 /* form_grow: the bar under it, dragged: its height */
+    int fixed;                      /* form_grow: the height it was dragged to (px at scale 1; 0 growing) */
     int group;                      /* 0: always there; else shown with its group (form_show_group) */
     int tab;                        /* 0: on every tab; else only on that tab (form_show_tab) */
     int out;                        /* hidden right now */
@@ -44,9 +57,13 @@ struct SysForm {
     SxWidget *header;               /* stays above the scrolling content (a page's tabs) */
     int full_width;                 /* a page of lists: as wide as the window, not a reading width */
     int view_h;                     /* how tall the page's visible part is (form_fill rows use it) */
+    int grow_h;                     /* the same for form_grow rows only (a dialog's) */
     void (*on_change)(void *data);
     void *data;
     unsigned token;                 /* this page's own number: a new page at the same address has another */
+    struct FormKnob *knobs;         /* form_knob: freed with the page */
+    void (*on_resize)(SxWidget *control, int height, void *data);   /* a form_grow box dragged */
+    void *resize_data;
     struct FormTimer {              /* form_after: timers that end with the page */
         SysForm *f;
         void (*cb)(SysForm *f);
@@ -104,9 +121,16 @@ void form_free(SysForm *f)
             sx_widget_destroy(f->rows[i].line[k]);
         if (f->rows[i].rule)
             sx_widget_destroy(f->rows[i].rule);
+        if (f->rows[i].grip)
+            sx_widget_destroy(f->rows[i].grip);
     }
     if (f->header)                      /* the tabs above it go with the page */
         sx_widget_destroy(f->header);
+    while (f->knobs) {
+        struct FormKnob *k = f->knobs;
+        f->knobs = k->next;
+        free(k);
+    }
     free(f->state);
     free(f);
 }
@@ -146,6 +170,77 @@ void form_heading(SysForm *f, const char *text)
 void form_text(SysForm *f, const char *text)
 {
     add(f, R_TEXT, sx_para_new(f->win, _(text), SX_LABEL_DIM), NULL);
+}
+
+/* ---- a number setting: a slider and a box for the exact value, following each other ---- */
+static void knob_slid(SxWidget *w, void *data)
+{
+    (void) w;
+    struct FormKnob *k = data;
+    if (k->busy)
+        return;
+    char t[32];
+    snprintf(t, sizeof t, "%.*f", k->decimals, k->min + sx_slider_get(k->slider) * k->step);
+    k->busy = 1;
+    sx_entry_set(k->box, t);
+    k->busy = 0;
+    if (k->cb)
+        k->cb(k->box, k->data);
+}
+
+static void knob_follow(struct FormKnob *k)    /* the slider where the box says (empty: at rest) */
+{
+    const char *t = sx_entry_get(k->box);
+    char *end;
+    double v = strtod(t, &end);
+    if (!*t || *end)
+        v = k->rest;
+    sx_slider_set(k->slider, (int) ((v - k->min) / k->step + (v >= k->min ? 0.5 : -0.5)));
+}
+
+static void knob_typed(SxWidget *w, void *data)
+{
+    (void) w;
+    struct FormKnob *k = data;
+    if (k->busy)
+        return;
+    knob_follow(k);
+    if (k->cb)
+        k->cb(k->box, k->data);
+}
+
+SxWidget *form_knob(SysForm *f, double min, double max, double step, double rest, SxCallback cb, void *data,
+                    SxWidget **slider)
+{
+    struct FormKnob *k = calloc(1, sizeof *k);
+    k->min = min;
+    k->step = step;
+    k->rest = rest;
+    k->cb = cb;
+    k->data = data;
+    for (double s = step; k->decimals < 4 && s - (long) s > 1e-9; s *= 10)
+        k->decimals++;
+    k->slider = sx_slider_new(f->win, 0, (int) ((max - min) / step + 0.5), 0, "");
+    sx_slider_quiet(k->slider, 1);
+    k->box = sx_entry_new(f->win, "", _("not set"));
+    sx_entry_live(k->box, 1);
+    sx_entry_chars(k->box, 8);
+    sx_widget_on_change(k->slider, knob_slid, k);
+    sx_widget_on_change(k->box, knob_typed, k);
+    knob_follow(k);
+    k->next = f->knobs;
+    f->knobs = k;
+    *slider = k->slider;
+    return k->box;
+}
+
+void form_knob_set(SxWidget *box, const char *text)
+{
+    struct FormKnob *k = box->data;
+    k->busy = 1;
+    sx_entry_set(box, text);
+    k->busy = 0;
+    knob_follow(k);
 }
 
 void form_row(SysForm *f, const char *label, SxWidget *control)
@@ -316,6 +411,157 @@ void form_fill(SysForm *f, SxWidget *control, int least, int room)
     }
 }
 
+/* ---- the bar under a growing box: dragged, the box is as tall as you pull it; a double click:
+ * growing again ---- */
+#include <X11/cursorfont.h>
+#include <sys/time.h>
+typedef struct {
+    SxWidget base;
+    SysForm *f;
+    Row *r;
+    int from_y, from_h;
+    long last_ms;
+    Cursor arrows;
+} FormGrip;
+
+static void grip_paint(SxWidget *w, SxCanvas *c)
+{
+    FormGrip *g = (FormGrip *) w;
+    SxApp *a = w->win->app;
+    if (!g->arrows)
+        g->arrows = XCreateFontCursor(a->dpy, XC_sb_v_double_arrow);
+    if (w->hover || w->pressed)     /* the pointer: ↕ while it's on the bar */
+        XDefineCursor(a->dpy, w->win->win, g->arrows);
+    else
+        XUndefineCursor(a->dpy, w->win->win);
+    int bw = sx_px(a, 36), bh = sx_px(a, 3);
+    sx_rrect(c, w->hover || w->pressed ? &a->theme.accent : &a->theme.border, w->x + (w->w - bw) / 2,
+             w->y + (w->h - bh) / 2, bw, bh, bh / 2);
+}
+
+static void grip_size(SxWidget *w, int *width, int *height)
+{
+    *width = sx_px(w->win->app, 100);
+    *height = sx_px(w->win->app, 10);
+}
+
+static void grip_told(FormGrip *g)
+{
+    if (g->f->on_resize)
+        g->f->on_resize(g->r->control, g->r->fixed, g->f->resize_data);
+}
+
+static void grip_press(SxWidget *w, int x, int y, int button)
+{
+    (void) x;
+    FormGrip *g = (FormGrip *) w;
+    if (button != 1)
+        return;
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    long ms = tv.tv_sec * 1000L + tv.tv_usec / 1000;
+    if (ms - g->last_ms < 400) {    /* a double click: growing with the window again */
+        g->last_ms = 0;
+        g->r->fixed = 0;
+        g->from_h = -1;
+        sx_window_relayout(w->win);
+        grip_told(g);
+        return;
+    }
+    g->last_ms = ms;
+    g->from_y = w->y + y;
+    g->from_h = g->r->control->h;
+}
+
+static void grip_drag(SxWidget *w, int x, int y)
+{
+    (void) x;
+    FormGrip *g = (FormGrip *) w;
+    if (g->from_h < 0)
+        return;
+    SxApp *a = w->win->app;
+    int h = g->from_h + (w->y + y - g->from_y), least = sx_px(a, 60);
+    if (h < least)
+        h = least;
+    g->r->fixed = (int) ((long) h * 1000 / sx_px(a, 1000));
+    sx_window_relayout(w->win);
+}
+
+static void grip_release(SxWidget *w, int x, int y, int inside)
+{
+    (void) x; (void) y; (void) inside;
+    FormGrip *g = (FormGrip *) w;
+    if (g->from_h >= 0)
+        grip_told(g);
+}
+
+static void grip_destroy(SxWidget *w)
+{
+    FormGrip *g = (FormGrip *) w;
+    if (g->arrows) {
+        XUndefineCursor(w->win->app->dpy, w->win->win);
+        XFreeCursor(w->win->app->dpy, g->arrows);
+    }
+}
+
+static const SxClass GRIP = { .name = "grip", .paint = grip_paint, .size = grip_size, .press = grip_press,
+                              .drag = grip_drag, .release = grip_release, .destroy = grip_destroy };
+
+/* a text box: at least `least` tall, plus its share of what's left: down to the window's bottom,
+ * and beside a longer column down to that one's end; a bar under it to pull it taller or shorter */
+void form_grow(SysForm *f, SxWidget *control, int least)
+{
+    Row *r = add(f, R_WIDE, NULL, control);
+    if (!r)
+        return;
+    r->height = least;
+    r->fill_room = 2;
+    FormGrip *g = calloc(1, sizeof *g);
+    if (!g)
+        return;
+    g->base.cls = &GRIP;
+    g->base.visible = 1;
+    g->f = f;
+    g->r = r;
+    g->from_h = -1;
+    sx_window_add(f->win, &g->base);
+    sx_widget_tip(&g->base, _("Drag: taller or shorter. Double click: with the window again."));
+    r->grip = &g->base;
+}
+
+/* a form_grow box's height as it was dragged before (px at scale 1; 0: growing) */
+void form_grow_size(SysForm *f, SxWidget *control, int height)
+{
+    for (int i = 0; i < f->n; i++)
+        if (f->rows[i].control == control && f->rows[i].fill_room == 2)
+            f->rows[i].fixed = height > 0 ? height : 0;
+}
+
+void form_on_resize(SysForm *f, void (*cb)(SxWidget *control, int height, void *data), void *data)
+{
+    f->on_resize = cb;
+    f->resize_data = data;
+}
+
+/* a tooltip on the row just added: its name and all its controls */
+void form_tip(SysForm *f, const char *text)
+{
+    if (!f->n)
+        return;
+    Row *r = &f->rows[f->n - 1];
+    if (r->label)
+        sx_widget_tip(r->label, _(text));
+    if (r->control)
+        sx_widget_tip(r->control, _(text));
+    for (int k = 0; k < r->n_line; k++)
+        sx_widget_tip(r->line[k], _(text));
+}
+
+void form_grow_height(SysForm *f, int h)
+{
+    f->grow_h = h;
+}
+
 void form_view_height(SysForm *f, int h)
 {
     f->view_h = h;
@@ -402,7 +648,7 @@ static int is_row(int kind)
  * column (extra[col]: the top row 2, the left 0, the right 1; -1 that column scrolls anyway); the
  * growing lists in each column counted, and where each column ended; *two: side by side. The
  * height it all took */
-static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_fill[3], int col_end[3], int *two_out)
+static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_fill[3], int n_grow[3], int col_end[3], int *two_out)
 {
     SxApp *a = f->win->app;
     int pad = sx_px(a, a->theme.padding), gap = sx_px(a, a->theme.spacing), ch = sx_control_height(a);
@@ -532,7 +778,13 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
                 if (r->fill_room) {             /* a growing list */
                     int natural = h, least = sx_px(a, r->height);   /* natural: what its rows need (0: it doesn't say) */
                     int ex = extra[r->col];
-                    if (ex < 0) {               /* the page scrolls anyway: all its rows, no box in a box */
+                    if (r->fill_room == 2 && r->fixed) {     /* a text box dragged: as tall as pulled */
+                        h = sx_px(a, r->fixed);
+                        n_fill[r->col]--;   /* it takes no share */
+                    } else if (r->fill_room == 2) {    /* a text box: never less than least */
+                        h = least + (ex > 0 ? ex : 0);
+                        n_grow[r->col]++;
+                    } else if (ex < 0) {               /* the page scrolls anyway: all its rows, no box in a box */
                         int most = f->view_h * 2 / 3;
                         h = natural > ch ? (natural < most ? natural : most) : least;
                     } else {                    /* the page fits: least, plus its share of what's left */
@@ -545,6 +797,11 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
                     h = sx_px(a, r->height);
                 }
                 sx_scroll_place(f->scroll, r->control, x, y, width, h);
+                if (r->grip) {              /* its bar, right under it */
+                    int gh = sx_px(a, 10);
+                    sx_scroll_place(f->scroll, r->grip, x, y + h, width, gh);
+                    y += gh;
+                }
                 y += h + gap;
                 break;
             case R_LINE: {
@@ -699,12 +956,28 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
  * shared, so a page fills the window instead of scrolling inside a small box */
 void form_layout(SysForm *f, int x, int width)
 {
-    int none[3] = { 0, 0, 0 }, n_fill[3] = { 0, 0, 0 }, end[3] = { 0, 0, 0 }, two = 0, d1[3] = { 0, 0, 0 }, d2[3] = { 0, 0, 0 }, d3 = 0;
-    int used = layout_pass(f, x, width, none, n_fill, end, &two);
+    int none[3] = { 0, 0, 0 }, n_fill[3] = { 0, 0, 0 }, n_grow[3] = { 0, 0, 0 }, end[3] = { 0, 0, 0 }, two = 0;
+    int d1[3] = { 0, 0, 0 }, d2[3] = { 0, 0, 0 }, d4[3] = { 0, 0, 0 }, d3 = 0;
+    int used = layout_pass(f, x, width, none, n_fill, n_grow, end, &two);
     int all = n_fill[0] + n_fill[1] + n_fill[2];
+    int extra[3];
+    if (all && all == n_grow[0] + n_grow[1] + n_grow[2]) {
+        /* only text boxes grow: down to the window's bottom, and beside a longer column to its end */
+        int bottom = f->view_h ? f->view_h : f->grow_h;
+        extra[0] = extra[1] = extra[2] = bottom > used ? (bottom - used) / all : 0;
+        if (two) {
+            int target = bottom > end[0] ? bottom : end[0];
+            if (end[1] > target)
+                target = end[1];
+            for (int c = 0; c < 2; c++)
+                extra[c] = n_fill[c] && target > end[c] ? (target - end[c]) / n_fill[c] : 0;
+            extra[2] = 0;
+        }
+        layout_pass(f, x, width, extra, d1, d4, d2, &d3);
+        return;
+    }
     if (!all || !f->view_h)
         return;
-    int extra[3];
     /* the page as one: the lists share what's left under all of it (the page scrolls: all rows) */
     int shared = f->view_h > used ? (f->view_h - used) / all : -1;
     extra[0] = extra[1] = extra[2] = shared;
@@ -712,5 +985,5 @@ void form_layout(SysForm *f, int x, int width)
         for (int c = 0; c < 2; c++)
             if (n_fill[c])
                 extra[c] = f->view_h > end[c] ? (f->view_h - end[c]) / n_fill[c] : -1;
-    layout_pass(f, x, width, extra, d1, d2, &d3);
+    layout_pass(f, x, width, extra, d1, d4, d2, &d3);
 }

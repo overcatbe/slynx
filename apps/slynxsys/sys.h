@@ -81,6 +81,18 @@ void form_full_width(SysForm *f);
 /* a list as tall as the window allows (with `room` left under it), at least `least` px */
 void form_fill(SysForm *f, SxWidget *control, int least, int room);
 void form_view_height(SysForm *f, int h);           /* main.c: the page's visible height */
+void form_grow(SysForm *f, SxWidget *control, int least);   /* a text box: least, plus what's left */
+void form_grow_height(SysForm *f, int h);
+/* a number setting: a slider (into *slider) and the box it returns (read it with sx_entry_get, set
+ * it with form_knob_set); the box empty: not set, the slider resting at `rest`; cb after a change */
+SxWidget *form_knob(SysForm *f, double min, double max, double step, double rest, SxCallback cb, void *data,
+                    SxWidget **slider);
+void form_knob_set(SxWidget *box, const char *text);
+/* a form_grow box: the height it was dragged to before (px at scale 1; 0 growing), and told when
+ * it's dragged anew (0: double-clicked back to growing) */
+void form_grow_size(SysForm *f, SxWidget *control, int height);
+void form_on_resize(SysForm *f, void (*cb)(SxWidget *control, int height, void *data), void *data);
+void form_tip(SysForm *f, const char *text);       /* a tooltip on the row just added */
 int form_is_full_width(SysForm *f);
 SxWidget *form_get_header(SysForm *f);
 int form_apply_shown(SysForm *f);

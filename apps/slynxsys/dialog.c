@@ -46,8 +46,9 @@ static void layout(SxWindow *w, void *data)
     int top = 3 * pad + bh;
     sx_scroll_area(d->scroll, 0, top, w->w, w->h - bar - top);
     int width = right - x;
-    if (width > sx_px(a, 820))
+    if (width > sx_px(a, 820) && !form_is_full_width(d->form))     /* two columns: the whole width */
         width = sx_px(a, 820);
+    form_grow_height(d->form, w->h - bar - top);
     form_layout(d->form, x, width);
     /* the buttons at the right, in the order they were added, left to right: Close first, the
      * action last, rightmost (as in every slynx window); the status takes what's left */
@@ -140,8 +141,7 @@ void sys_dialog_status(SysDialog *d, const char *text)
 
 void sys_dialog_raise(SysDialog *d)
 {
-    XRaiseWindow(d->win->app->dpy, d->win->win);
-    XSetInputFocus(d->win->app->dpy, d->win->win, RevertToParent, CurrentTime);
+    sx_window_present(d->win);       /* also from minimized */
 }
 
 /* by the mouse (the row just clicked), on the screen: a row's own window opens where you look

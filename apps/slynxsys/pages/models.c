@@ -257,7 +257,8 @@ static void fill(void)
         int k = P.n_rows++;
         P.idx_kind[k] = K_LAUNCHER, P.idx[k] = i;
         /* TRANSLATORS: "on " goes before a machine's name: the model runs on that machine */
-        snprintf(P.text[k], sizeof P.text[0], "%s%.100s\t%s%.150s\t%.140s", i == rl ? "● " : "", x->name,
+        snprintf(P.text[k], sizeof P.text[0], "%s%.100s%s\t%s%.150s\t%.140s", i == rl ? "● " : "", x->name,
+                 *x->eyes ? "  👁" : "",       /* it sees: an eyes file (mmproj) */
                  *x->host ? _("on ") : "", *x->host ? x->host : x->present ? x->model : _("the model file is missing"),
                  x->desc);
     }
@@ -934,18 +935,32 @@ static void open_find(void)
 /* the writing style a model starts with; a chat program's own values win when it sends them with a
  * message: the same names on both sides */
 #define N_SAMP 10
-static const struct { const char *flag, *alt, *label, *hint; } SAMP[N_SAMP] = {
-    { "--temp", "--temperature", N_("Temperature"), N_("how free it writes: 0.3 careful … 1.0 lively (empty: 0.8)") },
-    { "--min-p", NULL, "Min-P", N_("cuts unlikely words, good with a high temperature: 0.05") },
-    { "--top-p", NULL, "Top-P", N_("only the likeliest words adding up to this: 0.95") },
-    { "--top-k", NULL, "Top-K", N_("only this many likeliest words: 40") },
-    { "--repeat-penalty", NULL, N_("Repeat penalty"), N_("against saying the same again: 1.1") },
-    { "--dry-multiplier", NULL, "DRY", N_("against repeated phrases: 0.8 (0 off)") },
-    { "--xtc-probability", NULL, N_("XTC probability"), N_("now and then skips the obvious word: 0.5 (0 off)") },
-    { "--xtc-threshold", NULL, N_("XTC threshold"), N_("which words count as obvious: 0.1") },
-    { "-n", "--n-predict", N_("Answer length"), N_("at most this many tokens (empty: no limit)") },
+/* the sliders: from, to, one step, where it rests while empty (llama-server's own default) */
+static const struct { const char *flag, *alt, *label, *hint; double min, max, step, rest; } SAMP[N_SAMP] = {
+    { "--temp", "--temperature", N_("Temperature"), N_("how free it writes: 0.3 careful … 1.0 lively (empty: 0.8)"), 0, 2, 0.05, 0.8 },
+    { "--min-p", NULL, "Min-P", N_("cuts unlikely words, good with a high temperature: 0.05"), 0, 1, 0.01, 0.05 },
+    { "--top-p", NULL, "Top-P", N_("only the likeliest words adding up to this: 0.95"), 0, 1, 0.01, 0.95 },
+    { "--top-k", NULL, "Top-K", N_("only this many likeliest words: 40"), 0, 200, 1, 40 },
+    { "--repeat-penalty", NULL, N_("Repeat penalty"), N_("against saying the same again: 1.1"), 1, 2, 0.01, 1 },
+    { "--dry-multiplier", NULL, "DRY", N_("against repeated phrases: 0.8 (0 off)"), 0, 2, 0.05, 0 },
+    { "--xtc-probability", NULL, N_("XTC probability"), N_("now and then skips the obvious word: 0.5 (0 off)"), 0, 1, 0.01, 0 },
+    { "--xtc-threshold", NULL, N_("XTC threshold"), N_("which words count as obvious: 0.1"), 0, 0.5, 0.01, 0.1 },
+    { "-n", "--n-predict", N_("Answer length"), N_("at most this many tokens (empty: no limit)"), 0, 0, 0, 0 },
     /* TRANSLATORS: the random seed a model starts from */
-    { "--seed", NULL, N_("Seed"), N_("the same seed, the same answer (empty: different each time)") },
+    { "--seed", NULL, N_("Seed"), N_("the same seed, the same answer (empty: different each time)"), 0, 0, 0, 0 },
+};
+/* what each does, for newcomers (tooltips), in SAMP's order */
+static const char *const SAMP_TIPS[N_SAMP] = {
+    N_("How adventurous each word choice is. 0.3 careful, 0.7–0.9 normal, 1.0–1.2 lively, above 1.5 it rambles."),
+    N_("Drops words much less likely than the best one. 0.05 is a good start, and it goes well with a high temperature."),
+    N_("Keeps only the likeliest words that together make up this share. Usually 0.95; 1 means off. With Min-p set, leave it at 1."),
+    N_("Keeps only this many of the likeliest words. Usually 40; 0 means off."),
+    N_("Makes words it already used less likely. 1.0 is off, 1.05–1.1 is mild, and higher makes the text odd."),
+    N_("Stops repeated phrases and loops. 0 is off, 0.8 is usual."),
+    N_("How often it skips the most obvious word for a less common one. 0 is off; 0.5 for creative writing."),
+    N_("Which words count as obvious enough to skip. Usually 0.1; higher means fewer get skipped."),
+    N_("The answer stops after this many tokens (a token is about ¾ of a word). Empty: no limit."),
+    N_("The same number with the same chat gives the same answer. Empty: different each time."),
 };
 typedef struct {
     SysDialog *d;
@@ -1308,9 +1323,20 @@ static void open_settings(int launcher, int file)
     form_text(fo, N_("What this model starts with. A chat program can send its own values with every message; "
                   "those win."));
     for (int i = 0; i < N_SAMP; i++) {
+        if (SAMP[i].step > 0) {         /* a slider and the exact number; the hint under them */
+            SxWidget *slider;
+            l->samp[i] = form_knob(fo, SAMP[i].min, SAMP[i].max, SAMP[i].step, SAMP[i].rest, NULL, NULL, &slider);
+            form_knob_set(l->samp[i], samp[i]);
+            SxWidget *line[] = { slider, l->samp[i] };
+            form_line(fo, SAMP[i].label, line, 2);
+            form_tip(fo, SAMP_TIPS[i]);
+            form_text(fo, SAMP[i].hint);
+            continue;
+        }
         l->samp[i] = sx_entry_new(win, samp[i], _(SAMP[i].hint));
         sx_entry_chars(l->samp[i], 56);
         form_row(fo, SAMP[i].label, l->samp[i]);
+        form_tip(fo, SAMP_TIPS[i]);
     }
     form_heading(fo, N_("More"));
     form_row(fo, NULL, l->jinja);
