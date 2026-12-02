@@ -35,6 +35,38 @@ your phone. A security review has been through all of it; more eyes are welcome.
 > - Text boxes can wrap and grow; tooltips on any widget; minimized windows come to the front when
 >   asked
 
+## Screenshots
+
+Click one to see it big.
+
+<p>
+<a href="docs/screens/aicovesx-buddy-mars.png"><img src="docs/screens/aicovesx-buddy-mars.png" width="49%" alt="AIcoveSX: Buddy paints a sunset on Mars"></a>
+<a href="docs/screens/aicovesx-balthazar-well.png"><img src="docs/screens/aicovesx-balthazar-well.png" width="49%" alt="AIcoveSX: Balthazar the Unsupervised and the burning well"></a>
+</p>
+
+slynxsys → Appearance in the three themes that come with slynx: mars, slynx and sunny.
+
+<p>
+<a href="docs/screens/slynxsys-appearance-mars.png"><img src="docs/screens/slynxsys-appearance-mars.png" width="32%" alt="slynxsys in mars"></a>
+<a href="docs/screens/slynxsys-appearance-slynx.png"><img src="docs/screens/slynxsys-appearance-slynx.png" width="32%" alt="slynxsys in slynx"></a>
+<a href="docs/screens/slynxsys-appearance-sunny.png"><img src="docs/screens/slynxsys-appearance-sunny.png" width="32%" alt="slynxsys in sunny"></a>
+</p>
+
+**Your menu, your way:** slynxnav (a right-click on the desktop) next to slynxsys → Programs →
+slynxnav, where you pick the programs, sort them and make your own categories.
+
+<a href="docs/screens/slynxnav-edit.png"><img src="docs/screens/slynxnav-edit.png" alt="slynxnav and its menu editor in slynxsys"></a>
+
+<p>
+<a href="docs/screens/slynxcontrol.png"><img src="docs/screens/slynxcontrol.png" width="49%" alt="slynxcontrol on the Super key: pinned programs, live windows, the system"></a>
+<a href="docs/screens/slynxbar.png"><img src="docs/screens/slynxbar.png" width="49%" alt="slynxbar, the bar for who wants one"></a>
+</p>
+
+<p>
+<a href="docs/screens/millersx.png"><img src="docs/screens/millersx.png" width="64%" alt="millerSX: a gallery of holiday photos"></a>
+<a href="docs/screens/slynxshot.png"><img src="docs/screens/slynxshot.png" width="30%" alt="slynxshot: a blur, a pen circle and some writing"></a>
+</p>
+
 > ### A frame rate limit inside the X server
 >
 > **The problem.** Some programs redraw far more than anyone looks at. The Steam client redraws
