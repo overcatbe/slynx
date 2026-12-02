@@ -958,9 +958,8 @@ static void build_screen(SysForm *f)
         int loaded = XQueryExtension(win->app->dpy, "SLYNXCAP", &major, &event, &error);
         form_text(f, loaded ? N_("Programs wait for their turn before they draw, so the graphics chip and "
                                  "the processor stay cooler. Nothing is lost, only fewer pictures.")
-                            : N_("Not loaded: copy 50-slynxcap.conf from slynx's documentation folder "
-                                 "(/usr/doc/slynx-…) to /etc/X11/xorg.conf.d as root, then log in again. "
-                                 "Delete it there to take it away."));
+                            : N_("Not loaded: slynxcap is an extra, built for your Xorg. "
+                                 "Its README says how (apps/framecap; the package: /usr/doc/slynx-…/framecap)."));
     }
 
     form_heading(f, N_("Workspaces"));

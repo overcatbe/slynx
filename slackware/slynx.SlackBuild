@@ -85,11 +85,8 @@ find $PKG -print0 | xargs -0 file | grep -e "executable" -e "shared object" | gr
 mkdir -p $PKG/usr/doc/$PRGNAM-$VERSION
 cp -a README.md CONTRIBUTING.md COPYING docs $PKG/usr/doc/$PRGNAM-$VERSION 2>/dev/null || true
 cat $CWD/$PRGNAM.SlackBuild > $PKG/usr/doc/$PRGNAM-$VERSION/$PRGNAM.SlackBuild
-# the frame rate limit's Xorg conf: with the docs, not active (README: copy it to switch it on)
-if [ -e $PKG/usr/share/doc/slynx/50-slynxcap.conf ]; then
-  mv $PKG/usr/share/doc/slynx/50-slynxcap.conf $PKG/usr/doc/$PRGNAM-$VERSION/
-  rmdir --ignore-fail-on-non-empty $PKG/usr/share/doc/slynx $PKG/usr/share/doc
-fi
+# the frame rate limit's Xorg module: an extra, its source with the docs (framecap/README.md: make)
+cp -a apps/framecap $PKG/usr/doc/$PRGNAM-$VERSION/framecap
 
 mkdir -p $PKG/install
 cat $CWD/slack-desc > $PKG/install/slack-desc

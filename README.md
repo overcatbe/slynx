@@ -69,23 +69,11 @@ your phone. A security review has been through all of it; more eyes are welcome.
 > $\color{#d4ff02}{\textsf{\textbf{As far as we could find, nobody has done this in the X server before:}}}$
 > $\color{#d4ff02}{\textsf{not in X.Org, not in XLibre, not as a proposal. slynx is trying it first.}}$
 >
-> **Switching it on** (as root), then log in again:
->
->     cp /usr/doc/slynx-0.0.4.2_experimental/50-slynxcap.conf /etc/X11/xorg.conf.d/
->
-> Without that file, Xorg doesn't even load the module.
-> **Seeing it work:** `grep slynxcap /var/log/Xorg.0.log` says **ready** when the module is loaded.
-> Want to see it at work? Build slynx with `meson setup build -Dc_args=-DSLYNXCAP_FRAME_LOG` and the
-> log lists every 30 s which program drew how many frames and how many had to wait.
->
-> **Getting rid of it completely:**
->
-> 1. `rm /etc/X11/xorg.conf.d/50-slynxcap.conf` and log in again: Xorg is exactly as before.
-> 2. Back to the normal 0.0.4.2: `upgradepkg` the normal package. That also takes the module
->    (`/usr/lib64/xorg/modules/extensions/libslynxcap.so`) away. Or `removepkg slynx` for everything.
->
-> Found something? An issue with your graphics chip, what you did, and the `slynxcap` lines from
-> Xorg.0.log.
+> **Trying it:** slynxcap is an extra, built for the Xorg you run (Xorg 21.1 and Xorg 26 need their
+> own builds). In `apps/framecap` (the Slackware package has it in `/usr/doc/slynx-*/framecap`):
+> `make`, then as root `make install` and `cp 50-slynxcap.conf /etc/X11/xorg.conf.d/`, and log in
+> again. Without slynxcap the setting does nothing, and nothing breaks. All of it, how to see it at
+> work and how to take it away again: [apps/framecap/README.md](apps/framecap/README.md).
 
 Early days. What is there:
 
