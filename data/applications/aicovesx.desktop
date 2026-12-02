@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=AIcoveSX
+GenericName=AI chat
+Comment=Chat with your personas on the model slynxsys runs
+Exec=aicovesx
+Icon=aicove
+Categories=Utility;
+Terminal=false

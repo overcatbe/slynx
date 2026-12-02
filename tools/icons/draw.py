@@ -11,6 +11,7 @@ Orbitron Bold's own outlines (SIL Open Font License, OFL-Orbitron.txt), read by 
 Two weights: scalable/ (stroke 1.5, used up to 48 px) and scalable-light/ (stroke 1.0, from 49 px),
 so big icons keep a thin line. The gradient runs from harmony colour 1 into 2 (slynx-1, slynx-2).
 """
+import math
 import os
 import sys
 
@@ -438,6 +439,15 @@ ACTIONS = {
     'network-connect': 'M11 3 V9 M21 3 V9 M7 9 H25 V16 L19 22 H13 L7 16 Z M16 22 V29',  # a plug
     'network-disconnect': 'M11 3 V9 M21 3 V9 M7 9 H25 V16 L19 22 H13 L7 16 Z M16 22 V29 M4 28 L28 4',
     'system-shutdown': 'M16 3 V14 M10 7 A11 11 0 1 0 22 7',                             # on at boot (round)
+    'appointment-soon': circle(16, 16, 12) + ' M16 9 V16 H22',                          # a clock: jobs (round)
+    'edit-copy': 'M11 10 H27 V29 H11 Z M6 23 V3 H21 V7',                               # copy: two pages
+    'starred': 'M' + ' L'.join(f'{16 + (12 if i % 2 == 0 else 5) * math.sin(i * math.pi / 5):.2f} '
+                               f'{17 - (12 if i % 2 == 0 else 5) * math.cos(i * math.pi / 5):.2f}'
+                               for i in range(10)) + ' Z',                                      # keep: a star
+    'rating-up': 'M4 14 H9 V28 H4 Z M9 15 L15 4 H18 V12 H27 V17 L24 28 H9',            # good: a thumb up
+    'rating-down': 'M4 18 H9 V4 H4 Z M9 17 L15 28 H18 V20 H27 V15 L24 4 H9',           # bad: a thumb down
+    'audio-volume-high': 'M4 12 H10 L17 6 V26 L10 20 H4 Z M21 11 Q24 16 21 21 M24.5 7.5 Q30 16 24.5 24.5',  # listen: a speaker, two waves
+    'system-run': 'M16 3 L23 10 V18 L28 29 H4 L9 18 V10 Z M12 12 L16 9 L20 12 V18 L16 21 L12 18 Z M14 15 H15 M17 15 H18',  # an agent: hood, cloak, eyes in the shadow
     # a file manager's toolbar (millerSX)
     'go-up': 'M16 27 V6 M7 15 L16 6 L25 15',                                            # the folder above
     'edit-find': circle(13, 13, 8) + ' M19 19 L27 27',                                  # search (a lens is round)

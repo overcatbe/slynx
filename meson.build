@@ -171,6 +171,10 @@ slynx_mount_exe = executable('slynx-mount', 'apps/mount/mount.c', dependencies :
 # slynxcap, the frame rate limit's Xorg module, is an extra built on its own (apps/framecap: make),
 # as it only loads into the Xorg it was built for
 slynxnav_exe = executable('slynxnav', 'apps/nav/main.c', 'apps/nav/conf.c', dependencies : slynx, install : true)
+# AIcoveSX: personas and the chat with them, on the model slynxsys runs (apps/aicovesx)
+aicovesx_exe = executable('aicovesx', 'apps/aicovesx/main.c', 'apps/aicovesx/persona.c', 'apps/aicovesx/stream.c', 'apps/aicovesx/chat.c',
+  'apps/aicovesx/editor.c', 'apps/aicovesx/face.c', 'apps/aicovesx/history.c', 'apps/aicovesx/log.c', 'apps/aicovesx/jobs.c', 'apps/aicovesx/jobwin.c', 'apps/aicovesx/aitools.c', 'apps/aicovesx/picwin.c', 'apps/aicovesx/plist.c', 'apps/aicovesx/notice.c', 'apps/aicovesx/md.c', 'apps/aicovesx/voice.c', 'apps/aicovesx/longchat.c', 'apps/aicovesx/knowledge.c', 'apps/aicovesx/files.c', 'apps/aicovesx/writing.c', 'apps/aicovesx/writewin.c', 'apps/aicovesx/never.c', 'apps/aicovesx/export.c', 'apps/aicovesx/talk.c', 'apps/aicovesx/suggest.c', 'apps/aicovesx/memory.c', 'apps/aicovesx/memwin.c', 'apps/slynxsys/form.c', 'apps/slynxsys/dialog.c', 'apps/slynxsys/llama.c', 'apps/slynxsys/tools.c', 'apps/slynxsys/remote.c',
+  dependencies : [slynx, dependency('dbus-1')], install : true)
 
 # lesson 1: a window with text in it
 executable('hello', 'examples/hello.c', dependencies : [x11, xft])
@@ -199,7 +203,7 @@ foreach app : ['slynxterm', 'slynxsys', 'slynxtraffic', 'slynxedit', 'millersx',
     capture : true, install : true, install_dir : get_option('datadir') / 'icons' / 'hicolor' / 'scalable' / 'apps')
 endforeach
 # so menus find them
-install_data('data/applications/slynxterm.desktop', 'data/applications/slynxsys.desktop', 'data/applications/slynxtraffic.desktop', 'data/applications/slynxedit.desktop', 'data/applications/millersx.desktop', 'data/applications/slynxsvg.desktop', 'data/applications/slynxshot.desktop', 'data/applications/slynxview.desktop', 'data/applications/slynx-mimeapps.list',
+install_data('data/applications/slynxterm.desktop', 'data/applications/slynxsys.desktop', 'data/applications/slynxtraffic.desktop', 'data/applications/slynxedit.desktop', 'data/applications/millersx.desktop', 'data/applications/slynxsvg.desktop', 'data/applications/slynxshot.desktop', 'data/applications/slynxview.desktop', 'data/applications/aicovesx.desktop', 'data/applications/slynx-mimeapps.list',
   install_dir : get_option('datadir') / 'applications')
 
 # after every install: old names away, the menu cache other programs read made again
@@ -212,7 +216,7 @@ meson.add_install_script('tools/pam-profile', pam_profile)
 # the rule, checked: no GNOME, KDE or Wayland library in slynx's own programs (meson test)
 test('no GNOME, KDE or Wayland', find_program('tools/check-deps'),
   args : [slynx_wm_exe, slynxsys_exe, slynxterm_exe, slynxcontrol_exe, slynxnav_exe, slynxnote_exe, slynx_keyring_exe, slynx_power_exe, slynxlock_exe, slynxbar_exe, slynxhandle_exe, slynxsvg_exe,
-          millersx_exe, slynxedit_exe, slynxshot_exe, slynxview_exe, slynxtraffic_exe, slynx_roothelper_exe, slynx_guardd_exe,
+          millersx_exe, slynxedit_exe, slynxshot_exe, slynxview_exe, slynxtraffic_exe, aicovesx_exe, slynx_roothelper_exe, slynx_guardd_exe,
           pam_slynx_keyring_mod, pam_slynx_totp_mod])
 
 # slynx's logo (tools/icons/logo.py): for the README, the website, slides
