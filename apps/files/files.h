@@ -36,13 +36,15 @@ void files_preview_width(int real_px);       /* main.c: the preview this wide (0
 int files_window_width(void);
 void preview_detail(SxWidget *w, const char *label, const char *value);   /* one more row */
 
-/* sort.c: folders sorted their own way (~/.config/slynx/miller-sorting.conf) */
+/* sort.c: folders sorted (and shown) their own way (~/.config/slynx/miller-sorting.conf) */
 enum { SORT_NAME, SORT_DATE, SORT_SIZE, SORT_TYPE };
 typedef struct {
     int by, reverse;
+    int details;                                    /* the preview shows its files as a list, not a gallery */
 } FolderSort;
-FolderSort sort_get(const char *path);              /* by name unless the folder has its own */
+FolderSort sort_get(const char *path);              /* by name, gallery, unless the folder has its own */
 void sort_set(const char *path, FolderSort s);
+void preview_redo(SxWidget *w);                     /* preview.c: the shown folder again (its order or view changed) */
 const char *sort_describe(FolderSort s);            /* "date, newest first" */
 
 /* util.c */

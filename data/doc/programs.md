@@ -78,7 +78,10 @@ Ctrl+Shift+C and Ctrl+Shift+V.
 Your files in Miller columns: every folder from `/` down to where you are sits in its own column,
 and what you pick is shown on the right: a picture fitted to the pane, page 1 of a PDF, a frame
 of a video, a music file's cover, the start of a text file, what's in an archive, and the details
-(size, date, permissions, owner). A folder shows its pictures as a gallery.
+(size, date, permissions, owner); a double click on a picture opens it. A folder shows its
+pictures as a gallery, or, if you like, as a list with size, type, date, permissions and owner:
+right click → Show "…" → View → Details, per folder, next to its own order (a click on a header
+sorts it).
 
 Along the top: Up, Home, `/` (Computer: your disks, USB sticks and shares, with mount and safe
 remove), Bookmarks, the location (type a path, Enter goes there), Search and the menu (new window,

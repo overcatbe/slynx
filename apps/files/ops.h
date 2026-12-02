@@ -137,6 +137,8 @@ void files_mark_name(const char *folder, const char *name, int how);
 void files_clear_marks_in(const char *folder);
 int files_marked_names(const char *folder, char ***out);
 void files_preview(const char *path);              /* show this on the right (NULL: nothing) */
+void files_open_path(const char *path);            /* open it as a double click in a column does */
+void files_sorting_changed(const char *folder);    /* its order or view changed: columns, preview */
 int files_hidden_shown(void);
 void files_search_closed(void);                    /* the columns are back */
 

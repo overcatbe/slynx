@@ -78,7 +78,10 @@ Strg+Umschalt+C und Strg+Umschalt+V.
 Deine Dateien in Miller-Spalten: Jeder Ordner von `/` bis dorthin, wo du bist, steht in einer eigenen Spalte,
 und was du wählst, wird rechts gezeigt: ein Bild, an den Bereich angepasst, Seite 1 eines PDFs, ein Einzelbild
 eines Videos, das Cover einer Musikdatei, der Anfang einer Textdatei, was in einem Archiv ist, und die Details
-(Größe, Datum, Rechte, Besitzer). Ein Ordner zeigt seine Bilder als Galerie.
+(Größe, Datum, Rechte, Besitzer); ein Doppelklick auf ein Bild öffnet es. Ein Ordner zeigt seine
+Bilder als Galerie oder, wenn du willst, als Liste mit Größe, Typ, Datum, Rechten und Besitzer:
+Rechtsklick → „…“ anzeigen → Ansicht → Details, pro Ordner, neben seiner eigenen Reihenfolge (ein Klick
+auf eine Spaltenüberschrift sortiert ihn).
 
 Oben entlang: Hoch, Persönlicher Ordner, `/` (Computer: deine Platten, USB-Sticks und Freigaben, mit Einhängen und sicherem
 Entfernen), Lesezeichen, der Ort (tipp einen Pfad, Eingabe geht hin), Suchen und das Menü (neues Fenster,

@@ -264,6 +264,13 @@ void files_preview(const char *path)
     preview_show(M.preview, path);
 }
 
+/* the preview's double click on a picture: as a double click on the file in its column */
+static void open_path(const char *p);
+void files_open_path(const char *path)
+{
+    open_path(path);
+}
+
 void files_current_folder(char *out, size_t n)
 {
     snprintf(out, n, "%s", M.col[M.ac]->path);
@@ -546,11 +553,11 @@ static int row_h(SxApp *a)
     return sx_font_height(a->font) + 2 * sx_px(a, a->theme.spacing);
 }
 
-/* a folder with a sorting of its own: a bar on top says how, its ✕ goes back to by name (millerX) */
+/* a folder with a sorting or view of its own: a bar on top says how, its ✕ goes back to normal (millerX) */
 static int sorted_own(const char *path)
 {
     FolderSort s = sort_get(path);
-    return *path && (s.by != SORT_NAME || s.reverse);
+    return *path && (s.by != SORT_NAME || s.reverse || s.details);
 }
 
 static int bar_h(Col *c)
@@ -717,8 +724,14 @@ static void col_paint(SxWidget *w, SxCanvas *cv)
         sx_color_mix(a, &t->sidebar, &t->fg, 8, &band);
         sx_fill(cv, &band, w->x, w->y, w->w - 1, sb);
         XftFont *sf = a->font_small ? a->font_small : a->font;
-        char s[96], fit[96];
-        snprintf(s, sizeof s, _("sorted by %s"), sort_describe(sort_get(c->path)));
+        char s[160], fit[160];
+        FolderSort fs = sort_get(c->path);
+        *s = 0;
+        if (fs.by != SORT_NAME || fs.reverse)
+            snprintf(s, sizeof s, _("sorted by %s"), sort_describe(fs));
+        if (fs.details)                 /* "sorted by size, largest first · details" */
+            /* TRANSLATORS: on the bar above a column: the folder's files show as a list with details */
+            snprintf(s + strlen(s), sizeof s - strlen(s), "%s%s", *s ? " · " : "", _("details"));
         int xw = sx_text_width(a, a->font, "✕");
         sx_text_fit(a, sf, s, w->w - 3 * pad - xw, fit, sizeof fit);
         sx_text(cv, sf, &t->dim, w->x + pad, w->y + (sb - sx_font_height(sf)) / 2, fit);
@@ -1039,22 +1052,53 @@ static void show_state(void);
 
 static char SORT_FOLDER[PATH_MAX];
 
+/* a folder's order or view changed (the menu, the bar, a header of the Details list): its columns
+ * and the preview showing it follow */
+void files_sorting_changed(const char *folder)
+{
+    char f[PATH_MAX];
+    snprintf(f, sizeof f, "%s", folder);
+    for (int i = 0; i < M.n; i++)
+        if (!strcmp(M.col[i]->path, f))
+            load(M.col[i]);
+    show_state();
+    preview_redo(M.preview);
+}
+
 static void sort_chosen(SxMenu *m, int item, void *d)
 {
     (void) m; (void) item;
     int code = (int) (intptr_t) d;
-    sort_set(SORT_FOLDER, (FolderSort) { code / 2, code % 2 });
-    for (int i = 0; i < M.n; i++)
-        if (!strcmp(M.col[i]->path, SORT_FOLDER))
-            load(M.col[i]);
-    show_state();
+    FolderSort s = sort_get(SORT_FOLDER);
+    s.by = code / 2, s.reverse = code % 2;
+    sort_set(SORT_FOLDER, s);
+    files_sorting_changed(SORT_FOLDER);
 }
 
+static void view_chosen(SxMenu *m, int item, void *d)
+{
+    (void) m; (void) item;
+    FolderSort s = sort_get(SORT_FOLDER);
+    s.details = (int) (intptr_t) d;
+    sort_set(SORT_FOLDER, s);
+    files_sorting_changed(SORT_FOLDER);
+}
+
+static void sort_normal(SxMenu *m, int item, void *d)
+{
+    (void) m; (void) item; (void) d;
+    sort_set(SORT_FOLDER, (FolderSort) { SORT_NAME, 0, 0 });
+    files_sorting_changed(SORT_FOLDER);
+}
+
+/* "Show “folder” ▸": its order, its view in the preview (gallery or details), back to normal */
 static SxMenu *sort_menu(void)
 {
     files_current_folder(SORT_FOLDER, sizeof SORT_FOLDER);
     FolderSort now = sort_get(SORT_FOLDER);
     SxMenu *sub = sx_menu_new(M.app);
+    /* TRANSLATORS: a heading in the Show submenu, over the orders */
+    sx_menu_add(sub, _("Sort by"), NULL, NULL);
     static const struct { const char *label; int by, rev; } O[] = {
         /* TRANSLATORS: entries of the Sort submenu: how a folder is sorted */
         { N_("Name"), SORT_NAME, 0 }, { N_("Name, Z to A"), SORT_NAME, 1 },
@@ -1065,6 +1109,18 @@ static SxMenu *sort_menu(void)
     for (size_t i = 0; i < sizeof O / sizeof O[0]; i++)
         sx_menu_add_check(sub, _(O[i].label), now.by == O[i].by && now.reverse == O[i].rev, sort_chosen,
                           (void *) (intptr_t) (O[i].by * 2 + O[i].rev));
+    sx_menu_add_separator(sub);
+    /* TRANSLATORS: a heading in the Show submenu: how the preview shows the folder's files */
+    sx_menu_add(sub, _("View"), NULL, NULL);
+    /* TRANSLATORS: the folder's files as thumbnails in the preview */
+    sx_menu_add_check(sub, _("Gallery"), !now.details, view_chosen, (void *) (intptr_t) 0);
+    /* TRANSLATORS: the folder's files as a list with size, type, date, permissions and owner */
+    sx_menu_add_check(sub, _("Details"), now.details, view_chosen, (void *) (intptr_t) 1);
+    if (now.by != SORT_NAME || now.reverse || now.details) {
+        sx_menu_add_separator(sub);
+        /* TRANSLATORS: by name and as a gallery again */
+        sx_menu_add(sub, _("Back to normal"), sort_normal, NULL);
+    }
     return sub;
 }
 static void cut_after(int ci);
@@ -1396,8 +1452,8 @@ static void context_menu(int on_item)
         char f[PATH_MAX], l[NAME_MAX + 32];
         files_current_folder(f, sizeof f);
         const char *b = strrchr(f, '/');
-        /* TRANSLATORS: a submenu: sort this folder, %s is its name */
-        snprintf(l, sizeof l, _("Sort \u201c%s\u201d"), b && b[1] ? b + 1 : "/");
+        /* TRANSLATORS: a submenu: how this folder is sorted and shown, %s is its name */
+        snprintf(l, sizeof l, _("Show \u201c%s\u201d"), b && b[1] ? b + 1 : "/");
         sx_menu_add_sub(m, l, sort_menu());
     }
     sx_menu_add_check(m, _("Hidden files\tCtrl+H"), M.hidden, menu_hidden, NULL);
@@ -1578,11 +1634,13 @@ static void col_press(SxWidget *w, int x, int y, int button)
         c->vgrab = y - ty;
         return;
     }
-    if (y < bar_h(c)) {                 /* the sorting bar: a click goes back to by name */
+    if (y < bar_h(c)) {                 /* the bar: a click goes back to normal (by name, gallery) */
         if (button == 1) {
-            sort_set(c->path, (FolderSort) { SORT_NAME, 0 });
-            load(c);
-            files_message(_("Sorted by name again."));
+            char path[PATH_MAX];
+            snprintf(path, sizeof path, "%s", c->path);
+            sort_set(path, (FolderSort) { SORT_NAME, 0, 0 });
+            files_sorting_changed(path);
+            files_message(_("Back to normal: by name, as a gallery."));
             sx_window_relayout(M.win);
         }
         return;

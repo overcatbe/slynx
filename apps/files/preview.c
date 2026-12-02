@@ -13,7 +13,9 @@
  *   a folder       a gallery of its files, a moment after it was picked: thumbnails of what has a
  *                  picture (from the shared cache, made in the background when missing), the
  *                  type's icon for the rest, the name under each. The wheel scrolls it, a click
- *                  marks one, a double click goes to it in the columns.
+ *                  marks one, a double click goes to it in the columns. A folder whose view is
+ *                  Details (Show "…" → View) lists its files instead, one row each: name, size,
+ *                  type, modified, permissions, owner; a click on a header sorts the folder.
  *   the details    at the bottom: size, modified, permissions, owner, type, where a link points
  *
  * Everything slow runs in one child process at a time (a "job"): it writes lines into a pipe and
@@ -56,6 +58,13 @@ typedef struct {
     int temp;                       /* thumb is a temporary file (not the cache's) */
     SxImage *img;
     SxImage *icon;                  /* the type's (owned by the icon cache) */
+    /* for the Details list (read only for a folder shown that way) */
+    long long size;
+    time_t mtime;
+    mode_t mode;
+    int link;
+    char *owner;
+    char *desc;                     /* its type in words, found when the row is first shown */
 } Tile;
 
 typedef struct {
@@ -86,6 +95,9 @@ typedef struct {
     int gallery_timer, restart_timer;
     int next;                       /* the tile the gallery job does next */
     int cols, tw, rows_h;           /* as last painted: columns, tile width, a row's height */
+    int details;                    /* the folder's view is Details: a list, not tiles */
+    FolderSort fsort;               /* the folder's order, as it was read */
+    int hx[6], hw[6], hby[6], nh, head_h;   /* the Details list's headers as last painted */
     int gx, gy, gw, gh;             /* the gallery's area as last painted */
     struct timeval last_click;
     int last_tile;
@@ -574,6 +586,8 @@ static void gallery_clear(Prev *p)
             unlink(t->thumb);
         free(t->thumb);
         free(t->name);
+        free(t->owner);
+        free(t->desc);
     }
     free(p->tile);
     p->tile = NULL;
@@ -586,6 +600,30 @@ static void gallery_clear(Prev *p)
 static int tile_cmp(const void *a, const void *b)
 {
     return nat_cmp(((const Tile *) a)->name, ((const Tile *) b)->name);
+}
+
+/* the Details list: the folder's own order, as its column has it (main.c, ent_cmp) */
+static FolderSort LIST_SORT;
+
+static const char *ext_of(const char *name)
+{
+    const char *d = strrchr(name, '.');
+    return d && d != name ? d + 1 : "";
+}
+
+static int list_cmp(const void *a, const void *b)
+{
+    const Tile *x = a, *y = b;
+    int r = 0;
+    switch (LIST_SORT.by) {
+    case SORT_DATE: r = x->mtime > y->mtime ? -1 : x->mtime < y->mtime; break;
+    case SORT_SIZE: r = x->size > y->size ? -1 : x->size < y->size; break;
+    case SORT_TYPE: r = strcasecmp(ext_of(x->name), ext_of(y->name)); break;
+    default: r = nat_cmp(x->name, y->name); break;
+    }
+    if (LIST_SORT.reverse)
+        r = -r;
+    return r ? r : nat_cmp(x->name, y->name);
 }
 
 /* the folder's files (not its folders: a tile of the same folder icon only pushes the files
@@ -653,9 +691,46 @@ static void gallery_start(SxApp *a, void *d)
         t->name = strdup(e->d_name);
     }
     closedir(dir);
-    if (p->n_tile > 1)              /* an empty folder has no list at all (NULL) */
+    p->fsort = sort_get(p->path);
+    p->details = p->fsort.details;
+    if (p->details) {               /* the list: size, date, permissions, owner of each, its own order */
+        char who[64][2][64];        /* the owners seen, by number (a folder has few) */
+        int nwho = 0;
+        for (int i = 0; i < p->n_tile; i++) {
+            Tile *t = &p->tile[i];
+            char full[PATH_MAX];
+            struct stat st, ls;
+            snprintf(full, sizeof full, "%s/%s", strcmp(p->path, "/") ? p->path : "", t->name);
+            t->link = lstat(full, &ls) == 0 && S_ISLNK(ls.st_mode);
+            if (stat(full, &st) != 0)
+                st = ls;
+            t->size = st.st_size, t->mtime = st.st_mtime, t->mode = st.st_mode;
+            char num[24];
+            snprintf(num, sizeof num, "%u", (unsigned) st.st_uid);
+            const char *name = NULL;
+            for (int k = 0; k < nwho && !name; k++)
+                if (!strcmp(who[k][0], num))
+                    name = who[k][1];
+            if (!name) {
+                struct passwd *pw = getpwuid(st.st_uid);
+                if (nwho < 64) {
+                    snprintf(who[nwho][0], sizeof who[0][0], "%s", num);
+                    snprintf(who[nwho][1], sizeof who[0][1], "%s", pw ? pw->pw_name : num);
+                    name = who[nwho++][1];
+                } else {
+                    name = pw ? pw->pw_name : num;
+                }
+            }
+            t->owner = strdup(name);
+        }
+        LIST_SORT = p->fsort;
+        if (p->n_tile > 1)
+            qsort(p->tile, (size_t) p->n_tile, sizeof *p->tile, list_cmp);
+        thumbs_here = 0;            /* rows have small icons: no thumbnails to make */
+    } else if (p->n_tile > 1) {     /* an empty folder has no list at all (NULL) */
         qsort(p->tile, (size_t) p->n_tile, sizeof *p->tile, tile_cmp);   /* all of them: only what's in
                                                                          * view is drawn and kept */
+    }
     int any = 0;
     for (int i = 0; i < p->n_tile; i++) {
         Tile *t = &p->tile[i];
@@ -773,6 +848,186 @@ static void gallery_paint(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
         int th = bh * bh / content, ty = y + (bh - th) * p->top / (content - bh);
         sx_fill(c, &t->border, x + bw + sx_px(a, 4), ty, sx_px(a, 3), th);
     }
+}
+
+/* ---- the Details list: one row per file, headers on top (millerX 0.9.5, random_guy) ---- */
+static void perm_text(mode_t m, int link, char out[11])
+{
+    static const char rwx[] = "rwxrwxrwx";
+    out[0] = link ? 'l' : '-';
+    for (int i = 0; i < 9; i++)
+        out[i + 1] = m & (1u << (8 - i)) ? rwx[i] : '-';
+    out[10] = 0;
+}
+
+/* a type in words ("JPEG image"), the few seen kept: a folder has few kinds */
+static const char *type_words(const char *full)
+{
+    static char mime[32][96], words[32][96];
+    static int n, next;
+    char m[96];
+    sx_mime_type(full, m, sizeof m);
+    for (int i = 0; i < n; i++)
+        if (!strcmp(mime[i], m))
+            return words[i];
+    int k = n < 32 ? n++ : next++ % 32;
+    snprintf(mime[k], sizeof mime[k], "%s", m);
+    mime_describe(m, words[k], sizeof words[k]);
+    return words[k];
+}
+
+static void list_paint(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
+{
+    SxApp *a = p->base.win->app;
+    SxTheme *t = &a->theme;
+    XftFont *f = a->font;
+    int pad = sx_px(a, 8), rh = sx_font_height(f) + 2 * sx_px(a, 4), is = sx_px(a, 16);
+    /* the columns: Name takes what's left; when the pane is narrow, Owner goes first, then
+     * Permissions, Type, Modified and Size (from the right) */
+    /* TRANSLATORS: the headers of the Details list in the preview */
+    const char *title[6] = { _("Name"), _("Size"), _("Type"), _("Modified"), _("Permissions"), _("Owner") };
+    int by[6] = { SORT_NAME, SORT_SIZE, SORT_TYPE, SORT_DATE, -1, -1 };
+    int want[6] = { 0 };
+    want[1] = sx_text_width(a, f, "999.9 MB");
+    want[2] = sx_px(a, 140);
+    want[3] = sx_text_width(a, f, "2026-12-31 23:59");
+    want[4] = sx_text_width(a, f, "-rwxrwxrwx");
+    want[5] = sx_text_width(a, f, "user");
+    for (int i = 0; i < p->n_tile; i++)
+        if (p->tile[i].owner) {
+            int k = sx_text_width(a, f, p->tile[i].owner);
+            if (k > want[5])
+                want[5] = k;
+        }
+    for (int k = 1; k < 6; k++) {
+        int hwid = sx_text_width(a, f, title[k]) + sx_text_width(a, f, " ▲");
+        if (hwid > want[k])
+            want[k] = hwid;
+        want[k] += pad;
+    }
+    /* a narrow pane: Owner gives way first, then Permissions, Type, Modified, Size */
+    static const int give_way[5] = { 5, 4, 2, 3, 1 };
+    int shown[6] = { 1, 1, 1, 1, 1, 1 }, name_min = sx_px(a, 140);
+    for (int g = 0;; g++) {
+        int used = 0;
+        for (int k = 1; k < 6; k++)
+            used += shown[k] ? want[k] : 0;
+        if (bw - used >= name_min || g == 5) {
+            want[0] = bw - used;
+            break;
+        }
+        shown[give_way[g]] = 0;
+    }
+    int col[6], n = 0;                  /* the shown ones, in their order */
+    for (int k = 0; k < 6; k++)
+        if (shown[k])
+            col[n++] = k;
+    p->nh = n;
+    for (int j = 0, cx = x; j < n; j++) {
+        p->hx[j] = cx, p->hw[j] = want[col[j]], p->hby[j] = by[col[j]];
+        cx += want[col[j]];
+    }
+    /* the header row: a click sorts the folder by it; the one it's sorted by has its arrow (up: A to
+     * Z, oldest, smallest first) */
+    p->head_h = rh;
+    XftColor band;
+    sx_color_mix(a, &t->bg, &t->fg, 8, &band);
+    sx_fill(c, &band, x, y, bw, rh);
+    int down = (p->fsort.by == SORT_DATE || p->fsort.by == SORT_SIZE) != p->fsort.reverse;
+    for (int j = 0; j < n; j++) {
+        int k = col[j];
+        char h[96], fit[96];
+        snprintf(h, sizeof h, "%s%s", title[k], by[k] == p->fsort.by ? (down ? " ▼" : " ▲") : "");
+        sx_text_fit(a, f, h, p->hw[j] - pad, fit, sizeof fit);
+        sx_text(c, f, by[k] == p->fsort.by ? &t->fg : &t->dim, p->hx[j] + pad / 2, y + sx_px(a, 4), fit);
+    }
+    sx_fill(c, &t->border, x, y + rh - 1, bw, 1);
+    int ly = y + rh, lh = bh - rh;
+    p->cols = 1, p->tw = bw, p->rows_h = rh;
+    p->gx = x, p->gy = ly, p->gw = bw, p->gh = lh;
+    int content = p->n_tile * rh;
+    if (p->top > content - lh)
+        p->top = content - lh;
+    if (p->top < 0)
+        p->top = 0;
+    sx_canvas_clip(c, x, ly, bw, lh);
+    char **marked_names;
+    int n_marked = files_marked_names(p->path, &marked_names);
+    for (int i = p->top / rh; i < p->n_tile && i * rh - p->top < lh; i++) {
+        Tile *tl = &p->tile[i];
+        int ry = ly + i * rh - p->top, ty = ry + sx_px(a, 4);
+        int marked = 0;
+        for (int k = 0; k < n_marked; k++)
+            if (!strcmp(marked_names[k], tl->name))
+                marked = 1;
+        if (i == p->sel || marked) {
+            XftColor m;
+            sx_color_mix(a, &t->bg, &t->accent, marked ? 60 : 35, &m);
+            sx_fill(c, &m, x, ry, bw, rh);
+        }
+        const XftColor *fg = i == p->sel || marked ? &t->fg : &t->fg, *dim = i == p->sel || marked ? &t->fg : &t->dim;
+        char full[PATH_MAX], v[128], fit[NAME_MAX + 8];
+        snprintf(full, sizeof full, "%s/%s", strcmp(p->path, "/") ? p->path : "", tl->name);
+        SxImage *ic = icon_for(a, NULL, icon_by_name(tl->name), is);
+        if (ic)
+            sx_image_draw(c, ic, p->hx[0] + pad / 2, ry + (rh - is) / 2, is, is);
+        sx_text_fit_middle(a, f, tl->name, p->hw[0] - is - pad * 2, fit, sizeof fit);   /* the ending stays */
+        sx_text(c, f, tl->link ? dim : fg, p->hx[0] + is + pad, ty, fit);
+        for (int j = 1; j < n; j++) {
+            int k = col[j];
+            switch (k) {
+            case 1: human_size(v, sizeof v, tl->size); break;
+            case 2:
+                if (!tl->desc)
+                    tl->desc = strdup(type_words(full));
+                snprintf(v, sizeof v, "%s", tl->desc);
+                break;
+            case 3: {
+                struct tm tm;
+                localtime_r(&tl->mtime, &tm);
+                strftime(v, sizeof v, "%Y-%m-%d %H:%M", &tm);
+                break;
+            }
+            case 4: perm_text(tl->mode, tl->link, v); break;
+            default: snprintf(v, sizeof v, "%s", tl->owner ? tl->owner : ""); break;
+            }
+            sx_text_fit(a, f, v, p->hw[j] - pad, fit, sizeof fit);
+            int tx = p->hx[j] + pad / 2;
+            if (k == 1)                 /* sizes line up on the right */
+                tx = p->hx[j] + p->hw[j] - pad / 2 - sx_text_width(a, f, fit);
+            sx_text(c, f, k == 1 || k == 3 ? fg : dim, tx, ty, fit);
+        }
+    }
+    for (int k = 0; k < n_marked; k++)
+        free(marked_names[k]);
+    free(marked_names);
+    sx_canvas_unclip(c);
+    if (content > lh) {                 /* a thin bar on the right when there's more */
+        int th = lh * lh / content, by2 = ly + (lh - th) * p->top / (content - lh);
+        sx_fill(c, &t->border, x + bw + sx_px(a, 4), by2, sx_px(a, 3), th);
+    }
+}
+
+/* a click on a header of the Details list (window coordinates): the folder sorted by it, the same
+ * one again turns it round. 1: it was on the headers */
+static int list_header_click(Prev *p, int wx, int wy)
+{
+    if (!p->details || !p->head_h || wy < p->gy - p->head_h || wy >= p->gy)
+        return 0;
+    for (int k = 0; k < p->nh; k++)
+        if (wx >= p->hx[k] && wx < p->hx[k] + p->hw[k]) {
+            if (p->hby[k] < 0)
+                return 1;               /* Permissions, Owner: only shown */
+            char path[PATH_MAX];
+            snprintf(path, sizeof path, "%s", p->path);
+            FolderSort s = sort_get(path);
+            s.reverse = s.by == p->hby[k] ? !s.reverse : 0;
+            s.by = p->hby[k];
+            sort_set(path, s);
+            files_sorting_changed(path);
+            return 1;
+        }
+    return 1;
 }
 
 static int gallery_at(Prev *p, int wx, int wy)
@@ -1057,7 +1312,9 @@ static void paint(SxWidget *w, SxCanvas *c)
         return;
     /* a folder: its gallery */
     if (p->is_dir) {
-        if (p->n_tile)
+        if (p->n_tile && p->details)
+            list_paint(p, c, x, y, bw - sx_px(a, 10), bh);
+        else if (p->n_tile)
             gallery_paint(p, c, x, y, bw - sx_px(a, 10), bh);
         else if (!p->gallery_timer) {
             SxImage *fi = icon_for(a, NULL, "folder", sx_px(a, 128));
@@ -1130,7 +1387,7 @@ static int scroll(SxWidget *w, int x, int y, int dir)
     if (!p->is_dir || !p->n_tile || !p->rows_h)
         return 0;
     int was = p->top;
-    p->top += dir * p->rows_h / 2;
+    p->top += p->details ? dir * p->rows_h * 3 : dir * p->rows_h / 2;   /* the list: three rows a notch */
     if (p->top < 0)
         p->top = 0;
     sx_widget_redraw(w);            /* paint keeps it inside the content */
@@ -1155,7 +1412,20 @@ static void press(SxWidget *w, int x, int y, int button)
         p->sizing = 1;
         return;
     }
+    if (!p->is_dir && button == 1 && p->img) {     /* a picture (a frame, a cover, a page): twice opens it */
+        struct timeval now;
+        gettimeofday(&now, NULL);
+        long ms = (now.tv_sec - p->last_click.tv_sec) * 1000 + (now.tv_usec - p->last_click.tv_usec) / 1000;
+        int twice = ms < 400 && p->last_tile == -2;
+        p->last_click = now;
+        p->last_tile = twice ? -1 : -2;
+        if (twice)
+            files_open_path(p->path);
+        return;
+    }
     if (!p->is_dir || (button != 1 && button != 3))
+        return;
+    if (button == 1 && list_header_click(p, w->x + x, w->y + y))
         return;
     int i = gallery_at(p, w->x + x, w->y + y);
     if (button == 3) {              /* the same menu as in the columns (main.c) */
@@ -1344,6 +1614,18 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
         return r;
     }
     return 0;
+}
+
+/* the folder shown again, read anew (its order or view changed) */
+void preview_redo(SxWidget *w)
+{
+    Prev *p = (Prev *) w;
+    if (!p->has)
+        return;
+    char path[PATH_MAX];
+    snprintf(path, sizeof path, "%s", p->path);
+    p->has = 0;                         /* not "the same, unchanged" */
+    preview_show(w, path);
 }
 
 static void destroy(SxWidget *w)
