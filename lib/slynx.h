@@ -414,6 +414,20 @@ int sx_code_lines(SxWidget *w);
 void sx_code_show_space(SxWidget *w, int on);   /* spaces as ·, tabs as → */
 void sx_code_zoom(SxWidget *w, int points);     /* bigger / smaller than font-mono, in points */
 void sx_code_wrap(SxWidget *w, int on);         /* long lines go on in the next row */
+int sx_code_selection(SxWidget *w, size_t *from, size_t *to);   /* bytes in its text; 0: none (the cursor) */
+/* marks: ranges of its text shown otherwise, moved along as it's edited (typing at a mark's edge
+ * stays outside it); old: dim with a line through, new: on a faint accent ground, note: dotted under.
+ * Lines with a mark get an accent bar in the margin; the current one is stronger. */
+enum { SX_MARK_OLD = 1, SX_MARK_NEW, SX_MARK_NOTE };
+typedef struct {
+    size_t from, to;                    /* bytes in sx_code_get's text */
+    int kind;
+} SxCodeMark;
+void sx_code_marks(SxWidget *w, const SxCodeMark *marks, int n);
+int sx_code_marks_get(SxWidget *w, SxCodeMark *out, int max);     /* how many there are; as they are now */
+void sx_code_mark_current(SxWidget *w, int i);                     /* -1: none */
+void sx_code_select_bytes(SxWidget *w, size_t from, size_t to);    /* selected (or the cursor), in view */
+void sx_code_replace_bytes(SxWidget *w, size_t from, size_t to, const char *text);   /* one undo step */
 int sx_code_trim(SxWidget *w);                  /* trailing spaces away (one undo step); lines changed */
 SxWidget *sx_entry_new(SxWindow *win, const char *text, const char *placeholder);
 const char *sx_entry_get(SxWidget *w);

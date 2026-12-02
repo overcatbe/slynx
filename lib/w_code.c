@@ -66,8 +66,22 @@ typedef struct {
     int clicks;
     int show_ws;                    /* spaces as ·, tabs as → (quiet) */
     int wrap;                       /* long lines go on in the next row (no sideways scrolling) */
+    int top_row;                    /* wrapping: the view starts this many rows down into line top */
     int zoom;                       /* points more (or less) than the theme's font-mono */
+    SxCodeMark *marks;              /* sx_code_marks: ranges shown otherwise, moved with every edit */
+    int n_marks, cap_marks, cur_mark;
 } Code;
+
+#define MK_BASE 200                 /* a byte's kind from MK_BASE on: a mark's (kind | 8: the current one) */
+
+/* a place (line, byte) as a byte in the whole text */
+static size_t off_of(Code *c, int l, int col)
+{
+    size_t o = 0;
+    for (int i = 0; i < l && i < c->n; i++)
+        o += (size_t) c->len[i] + 1;
+    return o + (size_t) col;
+}
 
 /* ---- the lines ---- */
 static void reserve(Code *c, int lines)
@@ -132,6 +146,16 @@ static void remove_lines(Code *c, int at, int count)
 /* the two primitives every change is made of; both return where the cursor goes */
 static void raw_insert(Code *c, int l, int col, const char *s, int *el, int *ec)
 {
+    if (c->n_marks) {                   /* the marks after it move on; typed at a mark's edge stays outside */
+        size_t pos = off_of(c, l, col), k = strlen(s);
+        for (int i = 0; i < c->n_marks; i++) {
+            SxCodeMark *m = &c->marks[i];
+            if (pos <= m->from)
+                m->from += k;
+            if (pos < m->to)
+                m->to += k;
+        }
+    }
     /* the line's rest is put after the inserted text */
     int restn = c->len[l] - col;
     char *rest = malloc((size_t) restn + 1);
@@ -184,6 +208,14 @@ static char *range_text(Code *c, int l1, int c1, int l2, int c2)
 
 static void raw_delete(Code *c, int l1, int c1, int l2, int c2)
 {
+    if (c->n_marks) {                   /* the marks move back; one inside what goes shrinks */
+        size_t a = off_of(c, l1, c1), b = off_of(c, l2, c2), d = b - a;
+        for (int i = 0; i < c->n_marks; i++) {
+            SxCodeMark *m = &c->marks[i];
+            m->from = m->from <= a ? m->from : m->from >= b ? m->from - d : a;
+            m->to = m->to <= a ? m->to : m->to >= b ? m->to - d : a;
+        }
+    }
     int tail = c->len[l2] - c2;
     line_room(c, l1, c1 + tail);
     memmove(c->line[l1] + c1, c->line[l2] + c2, (size_t) tail);
@@ -419,6 +451,49 @@ static int line_rows(Code *c, int l)
     return row_starts(c, l, st);
 }
 
+/* wrapping counts rows, not lines: all of them, how far down the view starts, the view from there */
+static int all_rows(Code *c)
+{
+    if (!c->wrap)
+        return c->n;
+    int s = 0;
+    for (int l = 0; l < c->n; l++)
+        s += line_rows(c, l);
+    return s;
+}
+
+static int view_row(Code *c)
+{
+    if (!c->wrap)
+        return c->top;
+    int s = c->top_row;
+    for (int l = 0; l < c->top && l < c->n; l++)
+        s += line_rows(c, l);
+    return s;
+}
+
+static void row_line(Code *c, int row, int *l, int *r)     /* which line's which row */
+{
+    int ln = 0;
+    if (row < 0)
+        row = 0;
+    while (ln < c->n - 1 && row >= line_rows(c, ln))
+        row -= line_rows(c, ln++);
+    int lr = line_rows(c, ln);
+    *l = ln;
+    *r = row < lr ? row : lr - 1;
+}
+
+static void view_to(Code *c, int row)
+{
+    if (!c->wrap) {
+        c->top = row;
+        c->top_row = 0;
+        return;
+    }
+    row_line(c, row, &c->top, &c->top_row);
+}
+
 /* a screen column of line l: its row and its column in that row (st, n: row_starts) */
 static void col_row(const int *st, int n, int col, int *row, int *x)
 {
@@ -434,16 +509,15 @@ static void follow(Code *c)                         /* the cursor in view */
     if (c->wrap) {                      /* rows, not lines: the cursor's row in view */
         int r = rows(c), st[MAX_ROWS], nst = row_starts(c, c->cl, st), crow, cx;
         col_row(st, nst, column(c, c->cl, c->cc), &crow, &cx);
-        if (c->cl < c->top)
+        if (c->cl < c->top || (c->cl == c->top && crow < c->top_row)) {
             c->top = c->cl;
-        for (;;) {
-            int used = crow + 1;
-            for (int l = c->top; l < c->cl; l++)
-                used += line_rows(c, l);
-            if (used <= r || c->top >= c->cl)
-                break;
-            c->top++;
+            c->top_row = crow;
         }
+        int used = crow + 1 - c->top_row;   /* rows from the view's top down to the cursor's */
+        for (int l = c->top; l < c->cl; l++)
+            used += line_rows(c, l);
+        if (used > r)
+            view_to(c, view_row(c) + used - r);
         c->left = 0;
         return;
     }
@@ -724,21 +798,21 @@ static int sb_width(SxWidget *w)
 
 static int sb_shown(Code *c)
 {
-    return c->n > rows(c);
+    return all_rows(c) > rows(c);
 }
 
 /* its thumb: where (y, from the widget's top) and how tall */
 static void sb_thumb(Code *c, int *ty, int *th)
 {
     SxWidget *w = &c->base;
-    int h = w->h, r = rows(c), least = sx_px(w->win->app, 28);
-    *th = c->n > 0 ? (int) ((long) h * r / c->n) : h;
+    int h = w->h, r = rows(c), least = sx_px(w->win->app, 28), n = all_rows(c);
+    *th = n > 0 ? (int) ((long) h * r / n) : h;
     if (*th < least)
         *th = least;
     if (*th > h)
         *th = h;
-    int span = c->n - r / 2 > 0 ? c->n - r / 2 : 1;   /* as far as the wheel goes */
-    *ty = (int) ((long) (h - *th) * c->top / span);
+    int span = n - r / 2 > 0 ? n - r / 2 : 1;   /* as far as the wheel goes */
+    *ty = (int) ((long) (h - *th) * view_row(c) / span);
     if (*ty > h - *th)
         *ty = h - *th;
 }
@@ -748,14 +822,14 @@ static void sb_to(Code *c, int y)       /* the thumb's top at y: the lines follo
     SxWidget *w = &c->base;
     int ty, th;
     sb_thumb(c, &ty, &th);
-    int span = c->n - rows(c) / 2 > 0 ? c->n - rows(c) / 2 : 1;
+    int n = all_rows(c), span = n - rows(c) / 2 > 0 ? n - rows(c) / 2 : 1;
     int top = w->h - th > 0 ? (int) ((long) y * span / (w->h - th)) : 0;
     if (top > span)
         top = span;
     if (top < 0)
         top = 0;
-    if (top != c->top) {
-        c->top = top;
+    if (top != view_row(c)) {
+        view_to(c, top);
         sx_widget_redraw(w);
     }
 }
@@ -799,22 +873,31 @@ static void paint(SxWidget *w, SxCanvas *cv)
     int nrst = 1;
 #define RX(col) (x0 + rcol(rst, nrst, col, 0) * c->cw)
 #define RY(col) (y + rcol(rst, nrst, col, 1) * c->lh)
-    int yrow = 0;
-    for (int l = c->top; l < c->n && yrow < r; l++) {
+    if (!c->wrap)
+        c->top_row = 0;
+    else if (c->top < c->n && c->top_row >= line_rows(c, c->top))   /* narrower now: fewer rows */
+        c->top_row = line_rows(c, c->top) - 1;
+    int yrow = -c->top_row;             /* wrapping: the top line's first rows above the view */
+    size_t line_off = off_of(c, c->top, 0);     /* where each line begins in the whole text */
+    for (int l = c->top; l < c->n && yrow < r; line_off += (size_t) c->len[l] + 1, l++) {
         nrst = c->wrap ? row_starts(c, l, rst) : (rst[0] = 0, 1);
         int nr = nrst, y = w->y + yrow * c->lh;
         yrow += nr;
         int base0 = (c->lh - c->font->height) / 2;     /* the text's top inside a row */
         /* the cursor's line, quietly */
-        if (l == c->cl && !sel_on)
-            sx_fill(cv, &lineh, w->x + g - c->cw / 2, y, w->w - g + c->cw / 2, c->lh * nr);
+        if (l == c->cl && !sel_on) {
+            int fy = y < w->y ? w->y : y;
+            sx_fill(cv, &lineh, w->x + g - c->cw / 2, fy, w->w - g + c->cw / 2, y + c->lh * nr - fy);
+        }
         /* its number (on its first row) */
         char num[16];
         snprintf(num, sizeof num, "%d", l + 1);
         int nw = (int) strlen(num) * c->cw;
-        sx_canvas_clip(cv, w->x, y, g, c->lh);
-        sx_text_draw(cv, c->font, l == c->cl ? &t->fg : &t->dim, w->x + g - c->cw - nw, y + base0, num, (int) strlen(num));
-        sx_canvas_unclip(cv);
+        if (y >= w->y) {                /* its first row in view */
+            sx_canvas_clip(cv, w->x, y, g, c->lh);
+            sx_text_draw(cv, c->font, l == c->cl ? &t->fg : &t->dim, w->x + g - c->cw - nw, y + base0, num, (int) strlen(num));
+            sx_canvas_unclip(cv);
+        }
         sx_canvas_clip(cv, w->x + g, w->y, w->w - g, w->h);
         int x0 = w->x + g - c->left;
         /* the selection on this line (row by row when it wraps) */
@@ -837,6 +920,26 @@ static void paint(SxWidget *w, SxCanvas *cv)
         if (l + 1 < c->n && c->state_ok > l + 1 && c->state[l + 1] != next)
             c->state_ok = l + 1;            /* what follows changed: worked out again */
         st = next;
+        /* marks over it (sx_code_marks): their kinds over the colours; an accent bar in the margin */
+        int marked = 0;
+        for (int i = 0; i < c->n_marks; i++) {
+            SxCodeMark *m = &c->marks[i];
+            size_t ls = line_off, le = line_off + (size_t) c->len[l];
+            if (m->to <= m->from || m->from > le || m->to <= ls)
+                continue;
+            if (m->from == le && m->to > le)    /* starts at the line's end: the next line's */
+                continue;
+            marked = 1;
+            size_t ma = m->from > ls ? m->from - ls : 0, mz = m->to - ls < (size_t) c->len[l] ? m->to - ls : (size_t) c->len[l];
+            for (size_t k = ma; k < mz; k++)
+                kinds[k] = (unsigned char) (MK_BASE + m->kind + (i == c->cur_mark ? 8 : 0));
+        }
+        if (marked) {
+            int bw2 = sx_px(a, 3) > 2 ? sx_px(a, 3) : 2, fy = y < w->y ? w->y : y;
+            sx_canvas_unclip(cv);
+            sx_fill(cv, &t->accent, w->x + g - c->cw / 2 - bw2, fy, bw2, y + c->lh * nr - fy);
+            sx_canvas_clip(cv, w->x + g, w->y, w->w - g, w->h);
+        }
         int col = 0;
         for (int b = 0; b < c->len[l];) {
             int e = b, kind = kinds[b];
@@ -857,8 +960,28 @@ static void paint(SxWidget *w, SxCanvas *cv)
             int px = RX(col);
             if (px + cols * c->cw >= w->x + g && px < w->x + w->w) {
                 XftColor col_k;
-                colour_of(a, kind, &col_k);
+                int mk = kind >= MK_BASE ? (kind - MK_BASE) & 7 : 0, now = kind >= MK_BASE && (kind - MK_BASE) & 8;
+                if (mk == SX_MARK_NEW) {        /* new: on a faint accent ground (stronger: the one you're on) */
+                    XftColor ground;
+                    sx_color_mix(a, &t->sidebar, &t->accent, now ? 34 : 16, &ground);
+                    sx_fill(cv, &ground, px, RY(col), cols * c->cw, c->lh);
+                }
+                if (mk == SX_MARK_OLD)
+                    col_k = t->dim;
+                else if (mk)
+                    col_k = t->fg;
+                else
+                    colour_of(a, kind, &col_k);
                 sx_text_draw(cv, c->font, &col_k, px, RY(col) + base0, c->line[l] + b, e - b);
+                if (mk == SX_MARK_OLD) {        /* old: a thin line through it */
+                    int sw = sx_px(a, 1) > 0 ? sx_px(a, 1) : 1;
+                    sx_fill(cv, now ? &t->accent : &t->dim, px, RY(col) + c->lh / 2, cols * c->cw, sw);
+                }
+                if (mk == SX_MARK_NOTE) {       /* a note: a dotted line under it */
+                    int sw = sx_px(a, 2) > 0 ? sx_px(a, 2) : 1;
+                    for (int dx = 0; dx < cols * c->cw; dx += 3 * sw)
+                        sx_fill(cv, now ? &t->accent : &t->focus, px + dx, RY(col) + c->lh - sw - 1, sw * 2, sw);
+                }
             }
             col += cols;
             b = e;
@@ -1331,12 +1454,35 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
             c->want = st[tr] + x;
             return 1;
         }
+        if (c->wrap) {                  /* a page of rows: the view and the cursor go down as far */
+            int st[MAX_ROWS], n = row_starts(c, c->cl, st), row, x, all = all_rows(c);
+            col_row(st, n, column(c, c->cl, c->cc), &row, &x);
+            x = c->want - st[row] >= 0 ? c->want - st[row] : x;
+            int at = row, to;
+            for (int l = 0; l < c->cl; l++)
+                at += line_rows(c, l);
+            to = view_row(c) + d;
+            if (to > all - r)
+                to = all - r;
+            view_to(c, to < 0 ? 0 : to);
+            at += d;
+            if (at >= all)
+                at = all - 1;
+            int l, tr;
+            row_line(c, at, &l, &tr);
+            n = row_starts(c, l, st);
+            int end = tr + 1 < n ? st[tr + 1] - 1 : 1 << 30, want = st[tr] + x;
+            move_to(c, l, byte_at(c, l, want > end ? end : want), shift);
+            c->want = st[tr] + x;
+            return 1;
+        }
         int l = c->cl + d;
         if (l < 0)
             l = 0;
         if (l >= c->n)
             l = c->n - 1;
         if (ks == XK_Page_Up || ks == XK_Page_Down) {
+            c->top_row = 0;
             c->top += d;
             if (c->top > c->n - r)
                 c->top = c->n - r;
@@ -1493,7 +1639,7 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
 static void place_at(Code *c, int x, int y, int *l, int *col)
 {
     if (c->wrap) {                      /* which line's which row */
-        int row = c->lh ? y / c->lh : 0, ln = c->top, st[MAX_ROWS], n;
+        int row = (c->lh ? y / c->lh : 0) + c->top_row, ln = c->top, st[MAX_ROWS], n;
         while (ln < c->n - 1 && row >= line_rows(c, ln))
             row -= line_rows(c, ln++);
         *l = ln;
@@ -1602,14 +1748,14 @@ static int scroll(SxWidget *w, int x, int y, int dir)
 {
     (void) x; (void) y;
     Code *c = (Code *) w;
-    int was = c->top;
-    c->top += dir * 3;
-    if (c->top > c->n - rows(c) / 2)
-        c->top = c->n - rows(c) / 2;
-    if (c->top < 0)
-        c->top = 0;
+    int was = view_row(c), to = was + dir * 3, n = all_rows(c);
+    if (to > n - rows(c) / 2)
+        to = n - rows(c) / 2;
+    if (to < 0)
+        to = 0;
+    view_to(c, to);
     sx_widget_redraw(w);
-    return c->top != was;
+    return to != was;
 }
 
 static void size(SxWidget *w, int *width, int *height)
@@ -1622,6 +1768,7 @@ static void size(SxWidget *w, int *width, int *height)
 static void destroy(SxWidget *w)
 {
     Code *c = (Code *) w;
+    free(c->marks);
     sx_primary_release(w);                  /* also a paste still on its way here goes nowhere */
     for (int i = 0; i < c->n; i++)
         free(c->line[i]);
@@ -1644,6 +1791,8 @@ static const SxClass CODE = { .name = "code", .paint = paint, .size = size, .pre
 SxWidget *sx_code_new(SxWindow *win)
 {
     Code *c = calloc(1, sizeof *c);
+    if (c)
+        c->cur_mark = -1;               /* no mark is the current one */
     c->base.cls = &CODE;
     c->base.visible = 1;
     c->base.focusable = 1;
@@ -1672,6 +1821,8 @@ SxWidget *sx_code_new(SxWindow *win)
 void sx_code_set(SxWidget *w, const char *text)
 {
     Code *c = (Code *) w;
+    c->n_marks = 0;                     /* a new text: its marks are set anew */
+    c->cur_mark = -1;
     for (int i = 0; i < c->n; i++)
         free(c->line[i]);
     c->n = 0;
@@ -1697,7 +1848,7 @@ void sx_code_set(SxWidget *w, const char *text)
         free(c->undo[i].text);
     c->n_undo = 0;
     clear_redo(c);
-    c->cl = c->cc = c->al = c->ac = c->top = c->left = c->want = 0;
+    c->cl = c->cc = c->al = c->ac = c->top = c->top_row = c->left = c->want = 0;
     c->state_ok = 0;
     c->modified = 0;
     c->saved_at = 0;                    /* as read: this is how it is on the disk */
@@ -1717,6 +1868,7 @@ void sx_code_reload(SxWidget *w, const char *text)
         c->cc--;                            /* the start of a character */
     c->al = c->cl, c->ac = c->cc;
     c->top = top < c->n ? top : 0;
+    c->top_row = 0;
     c->left = left;
     c->want = column(c, c->cl, c->cc);
     sx_widget_redraw(w);
@@ -1796,6 +1948,7 @@ void sx_code_goto(SxWidget *w, int line)
         line = c->n;
     move_to(c, line - 1, 0, 0);
     c->top = c->cl - rows(c) / 3 < 0 ? 0 : c->cl - rows(c) / 3;
+    c->top_row = 0;
     c->want = 0;
 }
 
@@ -1823,8 +1976,11 @@ int sx_code_find(SxWidget *w, const char *needle, int back)
         if (hit) {
             c->al = l, c->ac = (int) (hit - s);
             move_to(c, l, (int) (hit - s) + nl, 1);
-            if (c->cl < c->top || c->cl >= c->top + rows(c))
+            if (c->cl < c->top || c->cl >= c->top + rows(c)) {
                 c->top = c->cl - rows(c) / 3 < 0 ? 0 : c->cl - rows(c) / 3;
+                c->top_row = 0;
+                follow(c);              /* wrapping: the found text really in view */
+            }
             return 1;
         }
     }
@@ -1880,6 +2036,30 @@ int sx_code_replace_all(SxWidget *w, const char *needle, const char *repl)
     follow(c);
     sx_widget_redraw(w);
     return n;
+}
+
+/* bytes from … to of its text replaced by text (one undo step; marks move along) */
+void sx_code_replace_bytes(SxWidget *w, size_t from, size_t to, const char *text)
+{
+    Code *c = (Code *) w;
+    int l1 = 0, l2;
+    size_t o = 0;
+    while (l1 < c->n - 1 && o + (size_t) c->len[l1] + 1 <= from)
+        o += (size_t) c->len[l1++] + 1;
+    int c1 = (int) (from - o) < c->len[l1] ? (int) (from - o) : c->len[l1];
+    l2 = l1;
+    while (l2 < c->n - 1 && o + (size_t) c->len[l2] + 1 <= to)
+        o += (size_t) c->len[l2++] + 1;
+    int c2 = (int) (to - o) < c->len[l2] ? (int) (to - o) : c->len[l2];
+    c->last_kind = 0;
+    if (l1 != l2 || c1 != c2)
+        do_delete(c, l1, c1, l2, c2, 96);
+    if (text && *text)
+        do_insert(c, l1, c1, text, 96);
+    c->last_kind = 0;
+    c->al = c->cl, c->ac = c->cc;
+    follow(c);
+    sx_widget_redraw(w);
 }
 
 int sx_code_lines(SxWidget *w)
@@ -1958,11 +2138,92 @@ int sx_code_trim(SxWidget *w)
     return changed_lines;
 }
 
+/* marks: ranges of the text shown otherwise (old, new, a note), moved along with every edit */
+void sx_code_marks(SxWidget *w, const SxCodeMark *marks, int n)
+{
+    Code *c = (Code *) w;
+    if (n > c->cap_marks) {
+        SxCodeMark *t = realloc(c->marks, sizeof *t * (size_t) n);
+        if (!t)
+            return;
+        c->marks = t;
+        c->cap_marks = n;
+    }
+    if (n)
+        memcpy(c->marks, marks, sizeof *marks * (size_t) n);
+    c->n_marks = n;
+    if (c->cur_mark >= n)
+        c->cur_mark = -1;
+    sx_widget_redraw(w);
+}
+
+int sx_code_marks_get(SxWidget *w, SxCodeMark *out, int max)
+{
+    Code *c = (Code *) w;
+    int n = c->n_marks < max ? c->n_marks : max;
+    if (n > 0)
+        memcpy(out, c->marks, sizeof *out * (size_t) n);
+    return c->n_marks;
+}
+
+void sx_code_mark_current(SxWidget *w, int i)
+{
+    Code *c = (Code *) w;
+    c->cur_mark = i;
+    sx_widget_redraw(w);
+}
+
+/* bytes from … to of its text selected (from == to: the cursor there), in view */
+void sx_code_select_bytes(SxWidget *w, size_t from, size_t to)
+{
+    Code *c = (Code *) w;
+    int l = 0;
+    size_t o = 0;
+    while (l < c->n - 1 && o + (size_t) c->len[l] + 1 <= from)
+        o += (size_t) c->len[l++] + 1;
+    c->al = l;
+    c->ac = (int) (from - o) < c->len[l] ? (int) (from - o) : c->len[l];
+    int l2 = l;
+    size_t o2 = o;
+    while (l2 < c->n - 1 && o2 + (size_t) c->len[l2] + 1 <= to)
+        o2 += (size_t) c->len[l2++] + 1;
+    int col = (int) (to - o2) < c->len[l2] ? (int) (to - o2) : c->len[l2];
+    move_to(c, l2, col, 1);
+    c->want = column(c, c->cl, c->cc);
+    sx_widget_redraw(w);
+}
+
+/* the selection as byte places in sx_code_get's text: 1 there is one; 0 none (both: the cursor) */
+int sx_code_selection(SxWidget *w, size_t *from, size_t *to)
+{
+    Code *c = (Code *) w;
+    int l1, c1, l2, c2;
+    sel_range(c, &l1, &c1, &l2, &c2);
+    size_t a = 0, b = 0;
+    for (int l = 0; l < c->n; l++) {
+        if (l < l1)
+            a += (size_t) c->len[l] + 1;
+        if (l < l2)
+            b += (size_t) c->len[l] + 1;
+    }
+    *from = a + (size_t) c1;
+    *to = b + (size_t) c2;
+    if (!has_sel(c)) {                  /* the cursor */
+        size_t k = 0;
+        for (int l = 0; l < c->cl; l++)
+            k += (size_t) c->len[l] + 1;
+        *from = *to = k + (size_t) c->cc;
+        return 0;
+    }
+    return 1;
+}
+
 /* long lines go on in the next row (no sideways scrolling) */
 void sx_code_wrap(SxWidget *w, int on)
 {
     Code *c = (Code *) w;
     c->wrap = on;
+    c->top_row = 0;
     if (on)
         c->left = 0;
     follow(c);
