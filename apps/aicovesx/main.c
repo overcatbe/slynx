@@ -25,6 +25,7 @@
 #include "voice.h"
 #include "longchat.h"
 #include "knowledge.h"
+#include "knowwin.h"
 #include "files.h"
 #include "writewin.h"
 #include "never.h"
@@ -2646,7 +2647,7 @@ static void know_tip(int who)
     int n = knowledge_count(&A.p[who], &tokens);
     char how[300], num[32];
     if (!n)
-        snprintf(how, sizeof how, "%s", _("None yet. Put text, Markdown, PDF, EPUB or Word files into the folder this opens."));
+        snprintf(how, sizeof how, "%s", _("None yet: Add… text, Markdown, PDF, EPUB or Word files in the window this opens."));
     else {
         commas((int) tokens, num, sizeof num);
         snprintf(how, sizeof how, _("%d file(s), about %s tokens. Up to a quarter of the model's context goes into every "
@@ -2665,14 +2666,7 @@ static void know_clicked(SxWidget *w, void *d)
     (void) d;
     if (!A.np || !A.chosen)
         return;
-    char dir[1100];
-    knowledge_dir(&A.p[A.cur], dir, sizeof dir);
-    if (sx_mkdirs(dir, 0755) != 0) {
-        tell(_("Can't make %s"), dir);
-        return;
-    }
-    char *argv[] = { "millersx", dir, NULL };
-    sx_spawn(argv, NULL);
+    knowledge_window(A.app, &A.p[A.cur], "millersx");     /* its files, Add… (millerSX picks), the trash */
 }
 
 static void never_clicked(SxWidget *w, void *d)
