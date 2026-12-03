@@ -190,6 +190,7 @@ install_data('data/Xresources', install_dir : slynx_data)
 install_data('data/xinitrc.slynx', install_dir : get_option('xinitdir'), install_mode : 'rwxr-xr-x')
 install_data('data/xsession/slynx.desktop', install_dir : get_option('datadir') / 'xsessions')
 install_data('data/themes/mars', 'data/themes/sunny', 'data/themes/slynx', install_dir : slynx_data / 'themes')   # the themes that come with slynx (mars: the first one, lib/theme.c)
+install_data('data/wallpapers/slynx.svg', install_dir : slynx_data / 'wallpapers')   # the one wallpaper that comes with slynx: the logo, white, in the theme's colours
 install_data('data/console/us_at.map', install_dir : slynx_data / 'console')
 # slynx's own icon theme (docs/icons.md)
 install_subdir('data/icons/slynx', install_dir : get_option('datadir') / 'icons')

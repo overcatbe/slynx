@@ -83,7 +83,9 @@ static void paint(SxWidget *w, SxCanvas *c)
         if (strcmp(wp, pv->wall_path) || pv->wall_w != w->w || pv->wall_h != w->h) {
             if (pv->wall)
                 sx_image_free(pv->wall);
-            pv->wall = *wp ? sx_image_load_cover(a, wp, w->w, w->h) : NULL;
+            char file[1100];                /* a name only: from a wallpapers folder */
+            sx_wallpaper_path(wp, file, sizeof file);
+            pv->wall = *file ? sx_image_load_cover(a, file, w->w, w->h) : NULL;
             snprintf(pv->wall_path, sizeof pv->wall_path, "%s", wp);
             pv->wall_w = w->w, pv->wall_h = w->h;
         }

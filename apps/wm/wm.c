@@ -2156,7 +2156,9 @@ static struct {
 
 static void paint_wallpaper(Picture pic, int sw, int sh)
 {
-    const char *path = sx_theme_get("desktop-picture");
+    char file[1024];                    /* a name only ("slynx.svg"): from a wallpapers folder */
+    sx_wallpaper_path(sx_theme_get("desktop-picture"), file, sizeof file);
+    const char *path = file;
     const char *sv = sx_theme_get("desktop-picture-strength");
     int strength = sv && *sv ? atoi(sv) : 100;
     if (strength > 100)

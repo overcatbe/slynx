@@ -14,6 +14,9 @@ theme-depth     = 38
 desktop-mode    = gradient
 desktop         = #772722
 desktop-to      = #351c49
+# over it, faint: the slynx logo (data/wallpapers/slynx.svg, white on nothing: it takes these colours)
+desktop-picture = slynx.svg
+desktop-picture-strength = 30
 
 # the colours
 background      = #1b1520

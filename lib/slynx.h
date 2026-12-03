@@ -202,6 +202,7 @@ const char *sx_theme_file_get(SxThemeFile *tf, const char *name);   /* final val
 void sx_theme_file_free(SxThemeFile *tf);
 void sx_themes_dir(char *out, size_t n);                    /* yours: ~/.config/slynx/themes */
 void sx_themes_system_dir(char *out, size_t n);             /* the ones that come with slynx */
+void sx_wallpaper_path(const char *value, char *out, size_t n);   /* desktop-picture as a file ("" none) */
 int sx_theme_save_as(const char *name);                     /* the theme file as it is, under a name */
 int sx_themes_fonts_everywhere(void);       /* the fonts as they are now into every saved theme of yours;
                                              * the number that couldn't be written */
