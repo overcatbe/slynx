@@ -126,14 +126,12 @@ static void sort_file(char *out, size_t n)
     sx_config_path("slynx/miller-sorting.conf", out, n);
 }
 
-/* what follows "by <tab> reversed <tab>": the folder, after the view if there is one (details: 1) */
-static const char *sort_folder(const char *rest, int *details)
+/* what follows "by <tab> reversed <tab>": the folder (an old view field before it, slynx 0.0.5.1: passed over) */
+static const char *sort_folder(const char *rest)
 {
-    *details = 0;
     if (rest[0] == '/')
         return rest;
     const char *tab = strchr(rest, '\t');
-    *details = !strncmp(rest, "details\t", 8);
     return tab ? tab + 1 : rest;
 }
 
@@ -377,14 +375,10 @@ static void sort_read(void)
         if (!t2)
             continue;
         *t1 = 0;
-        int details;
-        const char *folder = sort_folder(t2 + 1, &details);
+        const char *folder = sort_folder(t2 + 1);
         snprintf(SORT_PATHS[N_SORT], sizeof SORT_PATHS[0], "%s", folder);
         /* TRANSLATORS: a folder sorted its own way: "<folder>\tby <name|size|…>[, reversed]"; keep the tab */
         snprintf(shown[N_SORT], sizeof shown[0], _("%s\tby %s%s"), folder, line, t1[1] == '1' ? _(", reversed") : "");
-        if (details)
-            /* TRANSLATORS: after "by size, reversed" in the list of folders: shown as a list with details */
-            snprintf(shown[N_SORT] + strlen(shown[N_SORT]), sizeof shown[0] - strlen(shown[N_SORT]), "%s", _(", details"));
         rows[N_SORT] = shown[N_SORT];
         N_SORT++;
     }
@@ -415,8 +409,7 @@ static void on_sort_del(SxWidget *w, void *d)
         char *t1 = strchr(line, '\t'), *t2 = t1 ? strchr(t1 + 1, '\t') : NULL;
         char path[1100] = "";
         if (t2) {
-            int details;
-            snprintf(path, sizeof path, "%s", sort_folder(t2 + 1, &details));
+            snprintf(path, sizeof path, "%s", sort_folder(t2 + 1));
             path[strcspn(path, "\n")] = 0;
         }
         if (line[0] != '#' && t2 && !strcmp(path, SORT_PATHS[i]))
@@ -495,6 +488,9 @@ static void build_miller(SysForm *f)
     form_text(f, N_("The window comes back in the same folder. Off: the new version starts next time."));
 
     miller_fold(f, MF_THUMBS, N_("Thumbnails"));
+    /* the same as Gallery | Details on top of a folder's preview in millerSX */
+    static const char *const VIEW[] = { "off", "on" }, *const VIEW_NAMES[] = { N_("Gallery"), N_("Details") };
+    form_setting_choice(f, N_("Folders show"), "miller", "folder-details", VIEW, VIEW_NAMES, 2, "off");
     static const char *const SHOW[] = { "always", "local", "never" },
                              *const SHOW_NAMES[] = { N_("Always"), N_("Not on network disks"), N_("Never") };
     form_setting_choice(f, N_("Thumbnails"), "miller", "thumbnails", SHOW, SHOW_NAMES, 3, "local");
@@ -523,11 +519,10 @@ static void build_miller(SysForm *f)
     cache_show();
 
     miller_fold(f, MF_FOLDERS, N_("Folders"));
-    form_text(f, N_("Folders you sorted or showed their own way (in millerSX: right click → Show). The rest go by name, "
-                    "as a gallery."));
+    form_text(f, N_("Folders you sorted their own way (in millerSX: right click → Sort). The rest go by name."));
     SORT_LIST = sx_list_new(win, NULL, 0, -1);
     form_tall(f, SORT_LIST, 120);
-    SORT_DEL = sx_button_new(win, _("Back to normal"), SX_BUTTON_NORMAL);
+    SORT_DEL = sx_button_new(win, _("Sort by name again"), SX_BUTTON_NORMAL);
     sx_widget_on_change(SORT_DEL, on_sort_del, NULL);
     form_row(f, NULL, SORT_DEL);
     sort_read();

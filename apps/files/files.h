@@ -17,6 +17,8 @@ typedef struct {
     int tile;                       /* a gallery tile's wish size, px at scale 1 */
     int names;                      /* names under thumbnails */
     int ffmpeg, pdftoppm;           /* may use them */
+    int folder_details;             /* folders show their files as a list with details, not a gallery (the
+                                     * bar on top of a folder's preview, slynxsys → Programs → millerSX) */
 } MillerSettings;
 extern MillerSettings SET;
 
@@ -40,7 +42,7 @@ void preview_detail(SxWidget *w, const char *label, const char *value);   /* one
 enum { SORT_NAME, SORT_DATE, SORT_SIZE, SORT_TYPE };
 typedef struct {
     int by, reverse;
-    int details;                                    /* the preview shows its files as a list, not a gallery */
+    int details;                                    /* the preview shows folders as a list (all: SET.folder_details) */
 } FolderSort;
 FolderSort sort_get(const char *path);              /* by name, gallery, unless the folder has its own */
 void sort_set(const char *path, FolderSort s);

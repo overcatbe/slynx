@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 18:33+0200\n"
+"POT-Creation-Date: 2026-12-03 09:54+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,7 +18,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: apps/aicovesx/chat.c:238 apps/aicovesx/main.c:2516 apps/aicovesx/main.c:3481
+#: apps/aicovesx/chat.c:238 apps/aicovesx/main.c:2569 apps/aicovesx/main.c:3535
 #: apps/aicovesx/persona.c:40
 msgid "Thinking"
 msgstr ""
@@ -81,7 +81,7 @@ msgstr ""
 
 #: apps/aicovesx/editor.c:36 apps/aicovesx/writewin.c:1705
 #: apps/control/control.c:775 apps/control/control.c:778
-#: apps/slynxsys/pages/hardware.c:216 apps/slynxsys/pages/models.c:1309
+#: apps/slynxsys/pages/hardware.c:216 apps/slynxsys/pages/models.c:1347
 msgid "Memory"
 msgstr ""
 
@@ -96,7 +96,7 @@ msgstr ""
 
 #: apps/aicovesx/editor.c:36 apps/aicovesx/jobwin.c:477
 #: apps/aicovesx/jobwin.c:845 apps/control/control.c:1109
-#: apps/slynxsys/pages/firewall.c:287 apps/slynxsys/pages/models.c:200
+#: apps/slynxsys/pages/firewall.c:287 apps/slynxsys/pages/models.c:204
 #: apps/slynxsys/pages/network.c:647 lib/apps.c:31
 msgid "Settings"
 msgstr ""
@@ -139,7 +139,7 @@ msgid "Couldn't save: %s"
 msgstr ""
 
 #: apps/aicovesx/editor.c:452 apps/slynxsys/net.c:828 apps/slynxsys/net.c:938
-#: apps/slynxsys/net.c:941 apps/slynxsys/pages/models.c:1151
+#: apps/slynxsys/net.c:941 apps/slynxsys/pages/models.c:1189
 msgid "Saved."
 msgstr ""
 
@@ -163,13 +163,13 @@ msgstr ""
 #: apps/aicovesx/editor.c:492 apps/aicovesx/editor.c:756
 #: apps/aicovesx/editor.c:952 apps/aicovesx/history.c:872
 #: apps/aicovesx/jobwin.c:444 apps/aicovesx/jobwin.c:799
-#: apps/aicovesx/main.c:1237 apps/aicovesx/main.c:1278
+#: apps/aicovesx/main.c:1290 apps/aicovesx/main.c:1331
 #: apps/aicovesx/memwin.c:318 apps/aicovesx/memwin.c:388
 #: apps/aicovesx/never.c:267 apps/edit/main.c:951 apps/edit/main.c:1753
-#: apps/files/main.c:4032 apps/shot/shot.c:1319 apps/slynxsys/conndlg.c:427
+#: apps/files/main.c:4005 apps/shot/shot.c:1319 apps/slynxsys/conndlg.c:427
 #: apps/slynxsys/pages/appearance.c:351 apps/slynxsys/pages/appearance.c:370
 #: apps/slynxsys/pages/appearance.c:1001 apps/slynxsys/pages/keyring.c:345
-#: apps/slynxsys/pages/models.c:1345 apps/slynxsys/pages/programs.c:669
+#: apps/slynxsys/pages/models.c:1383 apps/slynxsys/pages/programs.c:664
 #: apps/slynxsys/tooldlg.c:312 apps/slynxsys/xkbdlg.c:94
 msgid "Save"
 msgstr ""
@@ -253,10 +253,10 @@ msgstr ""
 #. TRANSLATORS: the trash window's sort order choices
 #. TRANSLATORS: the headers of the Details list in the preview
 #. TRANSLATORS: row names in the Properties window (Size: how big; Where: the folder it's in; Free: room on its disk)
-#: apps/aicovesx/editor.c:786 apps/aicovesx/jobwin.c:739 apps/files/main.c:1104
-#: apps/files/main.c:1302 apps/files/main.c:4087 apps/files/preview.c:888
+#: apps/aicovesx/editor.c:786 apps/aicovesx/jobwin.c:739 apps/files/main.c:1086
+#: apps/files/main.c:1272 apps/files/main.c:4060 apps/files/preview.c:889
 #: apps/files/props.c:690 apps/nav/main.c:260 apps/slynxsys/pages/keyring.c:332
-#: apps/slynxsys/pages/models.c:1305 apps/slynxsys/pages/network.c:605
+#: apps/slynxsys/pages/models.c:1343 apps/slynxsys/pages/network.c:605
 #: apps/slynxsys/pages/remote.c:388 apps/slynxsys/pages/wireguard.c:333
 #: apps/slynxsys/sshkeygen.c:867 apps/slynxsys/tooldlg.c:250
 #: apps/slynxsys/xkbdlg.c:160
@@ -264,7 +264,7 @@ msgid "Name"
 msgstr ""
 
 #: apps/aicovesx/editor.c:788 apps/files/archive.c:841 apps/slynxsys/bind.c:567
-#: apps/slynxsys/pages/appearance.c:1059 apps/slynxsys/pages/programs.c:679
+#: apps/slynxsys/pages/appearance.c:1059 apps/slynxsys/pages/programs.c:674
 #: apps/slynxsys/sshkeygen.c:871 apps/slynxsys/tooldlg.c:274
 msgid "Choose…"
 msgstr ""
@@ -294,8 +294,8 @@ msgid "LoRA"
 msgstr ""
 
 #: apps/aicovesx/editor.c:831 apps/aicovesx/jobwin.c:776
-#: apps/aicovesx/main.c:2516 apps/aicovesx/main.c:3481
-#: apps/slynxsys/pages/aihelp.c:290 apps/slynxsys/pages/pages.c:71
+#: apps/aicovesx/main.c:2569 apps/aicovesx/main.c:3535
+#: apps/slynxsys/pages/aihelp.c:334 apps/slynxsys/pages/pages.c:72
 msgid "Voice"
 msgstr ""
 
@@ -339,7 +339,7 @@ msgstr ""
 msgid "One memory per line."
 msgstr ""
 
-#: apps/aicovesx/editor.c:870 apps/aicovesx/main.c:518
+#: apps/aicovesx/editor.c:870 apps/aicovesx/main.c:526
 msgid "No models (slynxsys → AI → Models)"
 msgstr ""
 
@@ -382,7 +382,7 @@ msgid "Persona"
 msgstr ""
 
 #: apps/aicovesx/editor.c:951 apps/aicovesx/jobwin.c:801 apps/files/git.c:544
-#: apps/slynxsys/main.c:778 lib/w_preview.c:151 lib/w_preview.c:153
+#: apps/slynxsys/main.c:781 lib/w_preview.c:151 lib/w_preview.c:153
 msgid "Revert"
 msgstr ""
 
@@ -433,9 +433,9 @@ msgstr ""
 #. TRANSLATORS: buttons: don't open it; open it, and from now on without asking (while it is the
 #. * same file); open it this once
 #. TRANSLATORS: a button: open the script (to read it), not run it
-#: apps/aicovesx/history.c:872 apps/aicovesx/main.c:1240
-#: apps/aicovesx/main.c:2407 apps/aicovesx/main.c:2907
-#: apps/aicovesx/main.c:2945 apps/aicovesx/main.c:2982
+#: apps/aicovesx/history.c:872 apps/aicovesx/main.c:1293
+#: apps/aicovesx/main.c:2460 apps/aicovesx/main.c:2956
+#: apps/aicovesx/main.c:2994 apps/aicovesx/main.c:3031
 #: apps/aicovesx/talk.c:1040 apps/aicovesx/writewin.c:455
 #: apps/aicovesx/writewin.c:481 apps/aicovesx/writewin.c:715
 #: apps/aicovesx/writewin.c:752 apps/aicovesx/writewin.c:1020
@@ -444,10 +444,10 @@ msgstr ""
 #: apps/edit/main.c:594 apps/edit/main.c:951 apps/edit/main.c:1375
 #: apps/edit/main.c:1381 apps/edit/main.c:1390 apps/edit/main.c:1575
 #: apps/files/archive.c:314 apps/files/archive.c:860 apps/files/git.c:413
-#: apps/files/git.c:544 apps/files/main.c:2299 apps/files/main.c:2388
-#: apps/files/main.c:2393 apps/files/main.c:2484 apps/files/main.c:2515
-#: apps/files/main.c:3405 apps/files/main.c:3954 apps/files/main.c:4030
-#: apps/files/main.c:4075 apps/files/openwith.c:151 apps/files/ops.c:703
+#: apps/files/git.c:544 apps/files/main.c:2272 apps/files/main.c:2361
+#: apps/files/main.c:2366 apps/files/main.c:2457 apps/files/main.c:2488
+#: apps/files/main.c:3378 apps/files/main.c:3927 apps/files/main.c:4003
+#: apps/files/main.c:4048 apps/files/openwith.c:151 apps/files/ops.c:703
 #: apps/files/ops.c:704 apps/files/ops.c:888 apps/files/ops.c:945
 #: apps/files/ops.c:955 apps/files/ops.c:982 apps/files/ops.c:1008
 #: apps/files/ops.c:1017 apps/files/ops.c:1031 apps/files/props.c:604
@@ -458,7 +458,7 @@ msgstr ""
 #: apps/nav/main.c:661 apps/power/main.c:484 apps/shot/shot.c:736
 #: apps/shot/shot.c:1349 apps/slynxsys/pages/keyring.c:346
 #: apps/slynxsys/pages/keyring.c:421 apps/slynxsys/pages/menu.c:256
-#: apps/slynxsys/pages/menu.c:304 apps/slynxsys/pages/models.c:515
+#: apps/slynxsys/pages/menu.c:304 apps/slynxsys/pages/models.c:544
 #: apps/slynxsys/pages/monitor.c:363 apps/slynxsys/pages/network.c:232
 #: apps/slynxsys/pages/network.c:611 apps/slynxsys/pages/network.c:625
 #: apps/slynxsys/pages/programs.c:112 apps/slynxsys/pages/ssh.c:842
@@ -474,15 +474,15 @@ msgid "A title for this chat (empty: none):"
 msgstr ""
 
 #: apps/aicovesx/history.c:911 apps/aicovesx/jobwin.c:621
-#: apps/aicovesx/main.c:2407 apps/aicovesx/main.c:2412
-#: apps/aicovesx/main.c:2982 apps/aicovesx/main.c:2987
+#: apps/aicovesx/main.c:2460 apps/aicovesx/main.c:2465
+#: apps/aicovesx/main.c:3031 apps/aicovesx/main.c:3036
 #: apps/aicovesx/writewin.c:752 apps/aicovesx/writewin.c:755
 #: apps/aicovesx/writewin.c:1066 apps/aicovesx/writewin.c:1673
 #: apps/files/ops.c:982 apps/files/ops.c:1008 apps/files/trash.c:357
 #: apps/slynxsys/pages/appearance.c:763 apps/slynxsys/pages/appearance.c:834
 #: apps/slynxsys/pages/input.c:53 apps/slynxsys/pages/keyring.c:53
-#: apps/slynxsys/pages/keyring.c:421 apps/slynxsys/pages/models.c:200
-#: apps/slynxsys/pages/models.c:515 apps/slynxsys/pages/models.c:517
+#: apps/slynxsys/pages/keyring.c:421 apps/slynxsys/pages/models.c:204
+#: apps/slynxsys/pages/models.c:544 apps/slynxsys/pages/models.c:546
 #: apps/slynxsys/tooldlg.c:309
 msgid "Delete"
 msgstr ""
@@ -493,7 +493,7 @@ msgstr ""
 msgid "Chats with %s"
 msgstr ""
 
-#: apps/aicovesx/history.c:989 apps/aicovesx/jobwin.c:837 apps/files/main.c:716
+#: apps/aicovesx/history.c:989 apps/aicovesx/jobwin.c:837 apps/files/main.c:717
 msgid "Empty"
 msgstr ""
 
@@ -577,15 +577,15 @@ msgstr ""
 msgid "The model didn't answer in time"
 msgstr ""
 
-#: apps/aicovesx/jobs.c:783
+#: apps/aicovesx/jobs.c:784
 msgid "No answer"
 msgstr ""
 
-#: apps/aicovesx/jobs.c:783
+#: apps/aicovesx/jobs.c:784
 msgid "The model didn't answer"
 msgstr ""
 
-#: apps/aicovesx/jobs.c:834
+#: apps/aicovesx/jobs.c:835
 msgid "Couldn't save the answer"
 msgstr ""
 
@@ -648,7 +648,7 @@ msgstr ""
 msgid "Pause"
 msgstr ""
 
-#: apps/aicovesx/jobwin.c:519 apps/aicovesx/main.c:615
+#: apps/aicovesx/jobwin.c:519 apps/aicovesx/main.c:623
 #, c-format
 msgid "%s runs"
 msgstr ""
@@ -735,19 +735,19 @@ msgstr ""
 msgid "Every"
 msgstr ""
 
-#: apps/aicovesx/jobwin.c:776 apps/aicovesx/main.c:2516
-#: apps/aicovesx/main.c:3481 apps/slynxsys/pages/pages.c:76
+#: apps/aicovesx/jobwin.c:776 apps/aicovesx/main.c:2569
+#: apps/aicovesx/main.c:3535 apps/slynxsys/pages/pages.c:77
 #: apps/slynxsys/pages/web.c:635
 msgid "Web"
 msgstr ""
 
-#: apps/aicovesx/jobwin.c:776 apps/aicovesx/main.c:2516
-#: apps/aicovesx/main.c:3481 apps/slynxsys/pages/aihelp.c:284
-#: apps/slynxsys/pages/defaults.c:40 apps/slynxsys/pages/pages.c:71
+#: apps/aicovesx/jobwin.c:776 apps/aicovesx/main.c:2569
+#: apps/aicovesx/main.c:3535 apps/slynxsys/pages/aihelp.c:328
+#: apps/slynxsys/pages/defaults.c:40 apps/slynxsys/pages/pages.c:72
 msgid "Pictures"
 msgstr ""
 
-#: apps/aicovesx/jobwin.c:781 apps/slynxsys/pages/programs.c:553
+#: apps/aicovesx/jobwin.c:781 apps/slynxsys/pages/programs.c:548
 #: apps/slynxsys/pages/tools.c:208
 msgid "Tools"
 msgstr ""
@@ -770,8 +770,8 @@ msgstr ""
 msgid "Task"
 msgstr ""
 
-#: apps/aicovesx/jobwin.c:824 apps/aicovesx/main.c:3423
-#: apps/aicovesx/main.c:3429
+#: apps/aicovesx/jobwin.c:824 apps/aicovesx/main.c:3477
+#: apps/aicovesx/main.c:3483
 msgid "Jobs"
 msgstr ""
 
@@ -793,18 +793,18 @@ msgstr ""
 msgid "Copy all"
 msgstr ""
 
-#: apps/aicovesx/longchat.c:159 apps/aicovesx/main.c:806
-#: apps/aicovesx/stream.c:155
+#: apps/aicovesx/longchat.c:159 apps/aicovesx/main.c:859
+#: apps/aicovesx/stream.c:175
 msgid "No model runs."
 msgstr ""
 
 #. TRANSLATORS: tokens the next message takes; the model's context; the share
-#: apps/aicovesx/main.c:290
+#: apps/aicovesx/main.c:298
 #, c-format
 msgid "Context %s of %s (%.0f%%)"
 msgstr ""
 
-#: apps/aicovesx/main.c:337
+#: apps/aicovesx/main.c:345
 #, c-format
 msgid ""
 "The next message takes about %s of the model's %s tokens of context: the "
@@ -812,47 +812,47 @@ msgid ""
 "oldest messages are summarised (\"So far\" above the chat)."
 msgstr ""
 
-#: apps/aicovesx/main.c:506
+#: apps/aicovesx/main.c:514
 msgid "thinking …"
 msgstr ""
 
-#: apps/aicovesx/main.c:508
+#: apps/aicovesx/main.c:516
 #, c-format
 msgid "Switching to %s …"
 msgstr ""
 
-#: apps/aicovesx/main.c:510 apps/slynxsys/tools.c:381 apps/slynxsys/tools.c:388
+#: apps/aicovesx/main.c:518 apps/slynxsys/tools.c:410 apps/slynxsys/tools.c:417
 #, c-format
 msgid "Starting %s …"
 msgstr ""
 
-#: apps/aicovesx/main.c:513
+#: apps/aicovesx/main.c:521
 #, c-format
 msgid "Loading %s …"
 msgstr ""
 
-#: apps/aicovesx/main.c:515
+#: apps/aicovesx/main.c:523
 msgid "Loading …"
 msgstr ""
 
-#: apps/aicovesx/main.c:517
+#: apps/aicovesx/main.c:525
 msgid "No model runs"
 msgstr ""
 
 #. TRANSLATORS: the model that runs; the persona's name; the models it likes
-#: apps/aicovesx/main.c:545
+#: apps/aicovesx/main.c:553
 #, c-format
 msgid "runs: %s   ·   %s prefers %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:548
+#: apps/aicovesx/main.c:556
 #, c-format
 msgid "runs: %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:570 apps/aicovesx/main.c:931 apps/aicovesx/memwin.c:397
+#: apps/aicovesx/main.c:578 apps/aicovesx/main.c:984 apps/aicovesx/memwin.c:397
 #: apps/aicovesx/talk.c:1295 apps/files/search.c:432
-#: apps/slynxsys/pages/models.c:200 apps/slynxsys/pages/models.c:1368
+#: apps/slynxsys/pages/models.c:204 apps/slynxsys/pages/models.c:1406
 #: apps/slynxsys/pages/services.c:70 apps/slynxsys/pages/tools.c:39
 #: apps/slynxsys/pages/tools.c:191 apps/slynxsys/pages/web.c:142
 #: apps/slynxsys/pages/web.c:522 apps/slynxsys/tooldlg.c:271
@@ -860,262 +860,279 @@ msgstr ""
 msgid "Stop"
 msgstr ""
 
-#: apps/aicovesx/main.c:570 apps/aicovesx/main.c:3457
-#: apps/slynxsys/pages/models.c:200 apps/slynxsys/pages/services.c:70
+#: apps/aicovesx/main.c:578 apps/aicovesx/main.c:3511
+#: apps/slynxsys/pages/models.c:204 apps/slynxsys/pages/services.c:70
 #: apps/slynxsys/pages/tools.c:39 apps/slynxsys/pages/tools.c:193
 #: apps/slynxsys/pages/web.c:142 apps/slynxsys/pages/web.c:521
 #: apps/slynxsys/tooldlg.c:268 apps/traffic/main.c:591
 msgid "Start"
 msgstr ""
 
+#. TRANSLATORS: where pictures / voice are made: this computer
+#. TRANSLATORS: in search results, where a find is: in the searched folder itself
+#: apps/aicovesx/main.c:658 apps/aicovesx/main.c:684 apps/aicovesx/main.c:3541
+#: apps/files/search.c:171
+msgid "here"
+msgstr ""
+
+#: apps/aicovesx/main.c:683
+#, c-format
+msgid "Voice: from %s now"
+msgstr ""
+
+#: apps/aicovesx/main.c:683
+#, c-format
+msgid "Pictures: made %s now"
+msgstr ""
+
 #. TRANSLATORS: a model; the machine it runs on
-#: apps/aicovesx/main.c:658
+#: apps/aicovesx/main.c:710
 #, c-format
 msgid "%s (on %s)"
 msgstr ""
 
-#: apps/aicovesx/main.c:660
+#: apps/aicovesx/main.c:712
 #, c-format
 msgid "%s (its file is missing)"
 msgstr ""
 
-#: apps/aicovesx/main.c:671
+#: apps/aicovesx/main.c:723
 msgid " (unavailable)"
 msgstr ""
 
-#: apps/aicovesx/main.c:688
+#: apps/aicovesx/main.c:741
 #, c-format
 msgid "%s is available"
 msgstr ""
 
-#: apps/aicovesx/main.c:688
+#: apps/aicovesx/main.c:741
 #, c-format
 msgid "%s is unavailable"
 msgstr ""
 
-#: apps/aicovesx/main.c:750
+#: apps/aicovesx/main.c:803
 #, c-format
 msgid "Starting %s on %s …"
 msgstr ""
 
-#: apps/aicovesx/main.c:760
+#: apps/aicovesx/main.c:813
 #, c-format
 msgid "Starting %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:778
+#: apps/aicovesx/main.c:831
 msgid "The running model doesn't stop."
 msgstr ""
 
-#: apps/aicovesx/main.c:789
+#: apps/aicovesx/main.c:842
 #, c-format
 msgid "%s stopped while starting (~/.cache/slynx/llama-server.log)"
 msgstr ""
 
-#: apps/aicovesx/main.c:825
+#: apps/aicovesx/main.c:878 apps/slynxsys/pages/models.c:312
 #, c-format
 msgid "%s runs on %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:841
+#: apps/aicovesx/main.c:894
 #, c-format
 msgid "Stopping the running model for %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:878
+#: apps/aicovesx/main.c:931
 #, c-format
 msgid "Stopping %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:931 apps/aicovesx/main.c:3480 apps/aicovesx/talk.c:1293
+#: apps/aicovesx/main.c:984 apps/aicovesx/main.c:3534 apps/aicovesx/talk.c:1293
 msgid "Send"
 msgstr ""
 
-#: apps/aicovesx/main.c:1090
+#: apps/aicovesx/main.c:1143
 msgid "No voice."
 msgstr ""
 
-#: apps/aicovesx/main.c:1095
+#: apps/aicovesx/main.c:1148
 msgid "Nothing to play it with (mpv, ffplay)."
 msgstr ""
 
-#: apps/aicovesx/main.c:1114
+#: apps/aicovesx/main.c:1167
 #, c-format
 msgid "%s: the voice is being made …"
 msgstr ""
 
-#: apps/aicovesx/main.c:1154
+#: apps/aicovesx/main.c:1207
 #, c-format
 msgid "Remembered: %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:1156
+#: apps/aicovesx/main.c:1209
 msgid "Couldn't write the memory."
 msgstr ""
 
-#: apps/aicovesx/main.c:1187
+#: apps/aicovesx/main.c:1240
 msgid "Message changed"
 msgstr ""
 
-#: apps/aicovesx/main.c:1227
+#: apps/aicovesx/main.c:1280
 msgid "Edit the summary"
 msgstr ""
 
-#: apps/aicovesx/main.c:1240
+#: apps/aicovesx/main.c:1293
 msgid "Drop"
 msgstr ""
 
-#: apps/aicovesx/main.c:1245
+#: apps/aicovesx/main.c:1298
 msgid "Drop the summary"
 msgstr ""
 
-#: apps/aicovesx/main.c:1246
+#: apps/aicovesx/main.c:1299
 msgid ""
 "Drop the summary? The persona sees the whole chat again; if it is too long "
 "for the model, the next message makes a new summary."
 msgstr ""
 
-#: apps/aicovesx/main.c:1261 apps/aicovesx/talk.c:1243
+#: apps/aicovesx/main.c:1314 apps/aicovesx/talk.c:1243
 msgid "Copied"
 msgstr ""
 
-#: apps/aicovesx/main.c:1268
+#: apps/aicovesx/main.c:1321
 msgid "Message"
 msgstr ""
 
-#: apps/aicovesx/main.c:1288 apps/aicovesx/main.c:2347
-#: apps/aicovesx/main.c:2380 apps/aicovesx/main.c:2398
-#: apps/aicovesx/main.c:2459 apps/aicovesx/main.c:2976
+#: apps/aicovesx/main.c:1341 apps/aicovesx/main.c:2400
+#: apps/aicovesx/main.c:2433 apps/aicovesx/main.c:2451
+#: apps/aicovesx/main.c:2512 apps/aicovesx/main.c:3025
 msgid "Stop the answer first."
 msgstr ""
 
-#: apps/aicovesx/main.c:1310
+#: apps/aicovesx/main.c:1363
 msgid "Kept in best-of.txt"
 msgstr ""
 
-#: apps/aicovesx/main.c:1331
+#: apps/aicovesx/main.c:1384
 msgid "No picture."
 msgstr ""
 
-#: apps/aicovesx/main.c:1339 apps/aicovesx/main.c:1374
+#: apps/aicovesx/main.c:1392 apps/aicovesx/main.c:1427
 #, c-format
 msgid "Picture: %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:1417 apps/aicovesx/writewin.c:1689
+#: apps/aicovesx/main.c:1470 apps/aicovesx/writewin.c:1689
 #: apps/slynxsys/pages/network.c:328 apps/slynxsys/pages/ssh.c:412
 msgid "No"
 msgstr ""
 
-#: apps/aicovesx/main.c:1417
+#: apps/aicovesx/main.c:1470
 msgid "Yes, write it"
 msgstr ""
 
-#: apps/aicovesx/main.c:1451 apps/aicovesx/main.c:2318
+#: apps/aicovesx/main.c:1504 apps/aicovesx/main.c:2371
 msgid "No model answers."
 msgstr ""
 
-#: apps/aicovesx/main.c:1627
+#: apps/aicovesx/main.c:1680
 #, c-format
 msgid "%s: %d tokens, %.1f a second"
 msgstr ""
 
 #. TRANSLATORS: the picture's name, its width and height
-#: apps/aicovesx/main.c:1867
+#: apps/aicovesx/main.c:1920
 #, c-format
 msgid "📎 %.200s (%d×%d) goes with your next message · remove"
 msgstr ""
 
-#: apps/aicovesx/main.c:1880
+#: apps/aicovesx/main.c:1933
 #, c-format
 msgid "Can't read %s as a picture."
 msgstr ""
 
-#: apps/aicovesx/main.c:1993
+#: apps/aicovesx/main.c:2046
 msgid "pasted picture"
 msgstr ""
 
-#: apps/aicovesx/main.c:2075 apps/slynxsys/pages/web.c:419
+#: apps/aicovesx/main.c:2128 apps/slynxsys/pages/web.c:419
 #: apps/slynxsys/pages/web.c:475
 msgid "Stopping …"
 msgstr ""
 
-#: apps/aicovesx/main.c:2086
+#: apps/aicovesx/main.c:2139
 #, c-format
 msgid "Waiting for %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:2107
+#: apps/aicovesx/main.c:2160
 msgid "Couldn't keep the picture."
 msgstr ""
 
-#: apps/aicovesx/main.c:2179
+#: apps/aicovesx/main.c:2232
 #, c-format
 msgid "Couldn't summarise the older messages (%s)."
 msgstr ""
 
-#: apps/aicovesx/main.c:2184
+#: apps/aicovesx/main.c:2237
 msgid "Stopped"
 msgstr ""
 
-#: apps/aicovesx/main.c:2285
+#: apps/aicovesx/main.c:2338
 msgid "Summarising the older messages…"
 msgstr ""
 
-#: apps/aicovesx/main.c:2323
+#: apps/aicovesx/main.c:2376
 #, c-format
 msgid "%s is answering"
 msgstr ""
 
-#: apps/aicovesx/main.c:2350
+#: apps/aicovesx/main.c:2403
 #, c-format
 msgid "New chat with %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:2382
+#: apps/aicovesx/main.c:2435
 msgid "Couldn't move the chat to the trash"
 msgstr ""
 
-#: apps/aicovesx/main.c:2384
+#: apps/aicovesx/main.c:2437
 msgid "Chat moved to the trash"
 msgstr ""
 
-#: apps/aicovesx/main.c:2404
+#: apps/aicovesx/main.c:2457
 #, c-format
 msgid "Delete the chat \"%s\"? It goes into the trash."
 msgstr ""
 
-#: apps/aicovesx/main.c:2406
+#: apps/aicovesx/main.c:2459
 msgid "Delete this chat? It goes into the trash."
 msgstr ""
 
-#: apps/aicovesx/main.c:2465
+#: apps/aicovesx/main.c:2518
 #, c-format
 msgid "Couldn't open that chat: %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:2472
+#: apps/aicovesx/main.c:2525
 #, c-format
 msgid "Chat opened: %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:2517
+#: apps/aicovesx/main.c:2570
 #, c-format
 msgid "%s on for this chat"
 msgstr ""
 
-#: apps/aicovesx/main.c:2517
+#: apps/aicovesx/main.c:2570
 #, c-format
 msgid "%s off for this chat"
 msgstr ""
 
-#: apps/aicovesx/main.c:2594
+#: apps/aicovesx/main.c:2650
 msgid ""
-"None yet. Put text, Markdown, PDF, EPUB or Word files into the folder this "
+"None yet: Add… text, Markdown, PDF, EPUB or Word files in the window this "
 "opens."
 msgstr ""
 
-#: apps/aicovesx/main.c:2597
+#: apps/aicovesx/main.c:2653
 #, c-format
 msgid ""
 "%d file(s), about %s tokens. Up to a quarter of the model's context goes "
@@ -1123,238 +1140,233 @@ msgid ""
 "it."
 msgstr ""
 
-#: apps/aicovesx/main.c:2602
+#: apps/aicovesx/main.c:2658
 #, c-format
 msgid "Knowledge (%d): material this persona works from. %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:2604
+#: apps/aicovesx/main.c:2660
 #, c-format
 msgid "Knowledge: material this persona works from. %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:2616
-#, c-format
-msgid "Can't make %s"
-msgstr ""
-
-#: apps/aicovesx/main.c:2666
+#: apps/aicovesx/main.c:2715
 msgid "The title couldn't be saved"
 msgstr ""
 
-#: apps/aicovesx/main.c:2672
+#: apps/aicovesx/main.c:2721
 #, c-format
 msgid "Title: %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:2672
+#: apps/aicovesx/main.c:2721
 msgid "Title removed"
 msgstr ""
 
-#: apps/aicovesx/main.c:2781 apps/aicovesx/main.c:3467
+#: apps/aicovesx/main.c:2830 apps/aicovesx/main.c:3521
 #, c-format
 msgid "Say hello to %s."
 msgstr ""
 
-#: apps/aicovesx/main.c:2816 apps/aicovesx/main.c:3414
+#: apps/aicovesx/main.c:2865 apps/aicovesx/main.c:3468
 msgid "Choose a persona"
 msgstr ""
 
-#: apps/aicovesx/main.c:2816 apps/aicovesx/main.c:3414
+#: apps/aicovesx/main.c:2865 apps/aicovesx/main.c:3468
 msgid "No personas"
 msgstr ""
 
-#: apps/aicovesx/main.c:2843
+#: apps/aicovesx/main.c:2892
 msgid "The order couldn't be saved"
 msgstr ""
 
-#: apps/aicovesx/main.c:2850
+#: apps/aicovesx/main.c:2899
 #, c-format
 msgid "Saved %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:2897
+#: apps/aicovesx/main.c:2946
 msgid "Couldn't make the persona"
 msgstr ""
 
-#: apps/aicovesx/main.c:2901
+#: apps/aicovesx/main.c:2950
 #, c-format
 msgid "Made %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:2907 apps/edit/main.c:1375 apps/files/ops.c:945
+#: apps/aicovesx/main.c:2956 apps/edit/main.c:1375 apps/files/ops.c:945
 #: apps/files/ops.c:955
 msgid "Make"
 msgstr ""
 
-#: apps/aicovesx/main.c:2909
+#: apps/aicovesx/main.c:2958
 msgid "New persona"
 msgstr ""
 
-#: apps/aicovesx/main.c:2909 apps/slynxsys/pages/menu.c:257
+#: apps/aicovesx/main.c:2958 apps/slynxsys/pages/menu.c:257
 #: apps/slynxsys/pages/menu.c:305
 msgid "Its name:"
 msgstr ""
 
-#: apps/aicovesx/main.c:2932
+#: apps/aicovesx/main.c:2981
 msgid "Couldn't copy the persona"
 msgstr ""
 
 #. TRANSLATORS: the name a copy of a persona gets first
-#: apps/aicovesx/main.c:2944
+#: apps/aicovesx/main.c:2993
 #, c-format
 msgid "%s (copy)"
 msgstr ""
 
-#: apps/aicovesx/main.c:2945 apps/files/sums.c:231
-#: apps/slynxsys/pages/programs.c:669 apps/term/term.c:1890
+#: apps/aicovesx/main.c:2994 apps/files/sums.c:231
+#: apps/slynxsys/pages/programs.c:664 apps/term/term.c:1890
 msgid "Copy"
 msgstr ""
 
-#: apps/aicovesx/main.c:2949
+#: apps/aicovesx/main.c:2998
 msgid "Duplicate"
 msgstr ""
 
-#: apps/aicovesx/main.c:2949
+#: apps/aicovesx/main.c:2998
 msgid "The copy's name:"
 msgstr ""
 
-#: apps/aicovesx/main.c:2962
+#: apps/aicovesx/main.c:3011
 msgid "Couldn't move it to the trash"
 msgstr ""
 
-#: apps/aicovesx/main.c:2964
+#: apps/aicovesx/main.c:3013
 #, c-format
 msgid "Deleted %s (in the trash)"
 msgstr ""
 
-#: apps/aicovesx/main.c:2980
+#: apps/aicovesx/main.c:3029
 #, c-format
 msgid "Delete %s? It goes into the trash."
 msgstr ""
 
-#: apps/aicovesx/main.c:3010 apps/aicovesx/writewin.c:1690
+#: apps/aicovesx/main.c:3059 apps/aicovesx/writewin.c:1690
 msgid "Edit…"
 msgstr ""
 
-#: apps/aicovesx/main.c:3011
+#: apps/aicovesx/main.c:3060
 msgid "Duplicate…"
 msgstr ""
 
-#: apps/aicovesx/main.c:3013
+#: apps/aicovesx/main.c:3062
 msgid "Delete…"
 msgstr ""
 
-#: apps/aicovesx/main.c:3015
+#: apps/aicovesx/main.c:3064
 msgid "New persona…"
 msgstr ""
 
-#: apps/aicovesx/main.c:3330
+#: apps/aicovesx/main.c:3384
 msgid "A model is starting already."
 msgstr ""
 
-#: apps/aicovesx/main.c:3347
+#: apps/aicovesx/main.c:3401
 msgid "No model to start (slynxsys → AI → Models)."
 msgstr ""
 
-#: apps/aicovesx/main.c:3353
+#: apps/aicovesx/main.c:3407
 msgid "the model couldn't be started (the chat window says why)"
 msgstr ""
 
-#: apps/aicovesx/main.c:3412
+#: apps/aicovesx/main.c:3466
 msgid "+ New"
 msgstr ""
 
-#: apps/aicovesx/main.c:3415
+#: apps/aicovesx/main.c:3469
 msgid "Untitled chat (a title: type, Enter)"
 msgstr ""
 
-#: apps/aicovesx/main.c:3418
+#: apps/aicovesx/main.c:3472
 msgid "Personas"
 msgstr ""
 
-#: apps/aicovesx/main.c:3420 apps/slynxsys/pages/appearance.c:828
+#: apps/aicovesx/main.c:3474 apps/slynxsys/pages/appearance.c:828
 #: apps/slynxsys/pages/appearance.c:987 apps/slynxsys/pages/input.c:318
 #: apps/slynxsys/pages/keyring.c:53 apps/slynxsys/pages/keyring.c:208
 #: apps/slynxsys/pages/tools.c:194
 msgid "Edit"
 msgstr ""
 
-#: apps/aicovesx/main.c:3422
+#: apps/aicovesx/main.c:3476
 msgid "AI settings (slynxsys)"
 msgstr ""
 
-#: apps/aicovesx/main.c:3424 apps/aicovesx/writewin.c:1656
+#: apps/aicovesx/main.c:3478 apps/aicovesx/writewin.c:1656
 msgid "Writing"
 msgstr ""
 
-#: apps/aicovesx/main.c:3426 apps/aicovesx/never.c:252
+#: apps/aicovesx/main.c:3480 apps/aicovesx/never.c:252
 msgid "Never write"
 msgstr ""
 
-#: apps/aicovesx/main.c:3432
+#: apps/aicovesx/main.c:3486
 msgid "Chats"
 msgstr ""
 
-#: apps/aicovesx/main.c:3433
+#: apps/aicovesx/main.c:3487
 msgid "Knowledge"
 msgstr ""
 
-#: apps/aicovesx/main.c:3449
+#: apps/aicovesx/main.c:3503
 msgid "AIcoveSX started"
 msgstr ""
 
-#: apps/aicovesx/main.c:3460
+#: apps/aicovesx/main.c:3514
 msgid "New chat"
 msgstr ""
 
-#: apps/aicovesx/main.c:3462
+#: apps/aicovesx/main.c:3516
 msgid "Delete this chat"
 msgstr ""
 
-#: apps/aicovesx/main.c:3486
+#: apps/aicovesx/main.c:3546
 msgid "Length"
 msgstr ""
 
-#: apps/aicovesx/main.c:3486
+#: apps/aicovesx/main.c:3546
 msgid "Short"
 msgstr ""
 
-#: apps/aicovesx/main.c:3486 apps/slynxsys/pages/appearance.c:1163
+#: apps/aicovesx/main.c:3546 apps/slynxsys/pages/appearance.c:1163
 msgid "Medium"
 msgstr ""
 
-#: apps/aicovesx/main.c:3486
+#: apps/aicovesx/main.c:3546
 msgid "Long"
 msgstr ""
 
-#: apps/aicovesx/main.c:3487
+#: apps/aicovesx/main.c:3547
 msgid "Style"
 msgstr ""
 
-#: apps/aicovesx/main.c:3487
+#: apps/aicovesx/main.c:3547
 msgid "Factual"
 msgstr ""
 
-#: apps/aicovesx/main.c:3487
+#: apps/aicovesx/main.c:3547
 msgid "Creative"
 msgstr ""
 
-#: apps/aicovesx/main.c:3487
+#: apps/aicovesx/main.c:3547
 msgid "Story"
 msgstr ""
 
-#: apps/aicovesx/main.c:3493
+#: apps/aicovesx/main.c:3553
 msgid ""
 "A picture with your message (a model with eyes sees it). Pasting or dropping "
 "one works too."
 msgstr ""
 
-#: apps/aicovesx/main.c:3501
+#: apps/aicovesx/main.c:3561
 msgid "Summarise"
 msgstr ""
 
-#: apps/aicovesx/main.c:3507
+#: apps/aicovesx/main.c:3567
 #, c-format
 msgid "No personas in %s"
 msgstr ""
@@ -1367,7 +1379,7 @@ msgstr ""
 msgid "Cast"
 msgstr ""
 
-#: apps/aicovesx/memory.c:31 apps/slynxsys/pages/models.c:1319
+#: apps/aicovesx/memory.c:31 apps/slynxsys/pages/models.c:1357
 msgid "Threads"
 msgstr ""
 
@@ -1544,14 +1556,14 @@ msgstr ""
 msgid "in tokens"
 msgstr ""
 
-#: apps/aicovesx/persona.c:41 apps/slynxsys/pages/models.c:962
+#: apps/aicovesx/persona.c:41 apps/slynxsys/pages/models.c:1000
 msgid ""
 "The answer stops after this many tokens (a token is about ¾ of a word). "
 "Empty: no limit."
 msgstr ""
 
 #: apps/aicovesx/persona.c:43 apps/slynxsys/pages/hardware.c:215
-#: apps/slynxsys/pages/models.c:940
+#: apps/slynxsys/pages/models.c:978
 msgid "Temperature"
 msgstr ""
 
@@ -1559,7 +1571,7 @@ msgstr ""
 msgid "higher: freer"
 msgstr ""
 
-#: apps/aicovesx/persona.c:43 apps/slynxsys/pages/models.c:954
+#: apps/aicovesx/persona.c:43 apps/slynxsys/pages/models.c:992
 msgid ""
 "How adventurous each word choice is. 0.3 careful, 0.7–0.9 normal, 1.0–1.2 "
 "lively, above 1.5 it rambles."
@@ -1573,7 +1585,7 @@ msgstr ""
 msgid "drops unlikely words"
 msgstr ""
 
-#: apps/aicovesx/persona.c:44 apps/slynxsys/pages/models.c:955
+#: apps/aicovesx/persona.c:44 apps/slynxsys/pages/models.c:993
 msgid ""
 "Drops words much less likely than the best one. 0.05 is a good start, and it "
 "goes well with a high temperature."
@@ -1587,7 +1599,7 @@ msgstr ""
 msgid "likeliest words up to this share"
 msgstr ""
 
-#: apps/aicovesx/persona.c:45 apps/slynxsys/pages/models.c:956
+#: apps/aicovesx/persona.c:45 apps/slynxsys/pages/models.c:994
 msgid ""
 "Keeps only the likeliest words that together make up this share. Usually "
 "0.95; 1 means off. With Min-p set, leave it at 1."
@@ -1601,11 +1613,11 @@ msgstr ""
 msgid "only this many words"
 msgstr ""
 
-#: apps/aicovesx/persona.c:46 apps/slynxsys/pages/models.c:957
+#: apps/aicovesx/persona.c:46 apps/slynxsys/pages/models.c:995
 msgid "Keeps only this many of the likeliest words. Usually 40; 0 means off."
 msgstr ""
 
-#: apps/aicovesx/persona.c:47 apps/slynxsys/pages/models.c:944
+#: apps/aicovesx/persona.c:47 apps/slynxsys/pages/models.c:982
 msgid "Repeat penalty"
 msgstr ""
 
@@ -1613,7 +1625,7 @@ msgstr ""
 msgid "above 1: repeats less"
 msgstr ""
 
-#: apps/aicovesx/persona.c:47 apps/slynxsys/pages/models.c:958
+#: apps/aicovesx/persona.c:47 apps/slynxsys/pages/models.c:996
 msgid ""
 "Makes words it already used less likely. 1.0 is off, 1.05–1.1 is mild, and "
 "higher makes the text odd."
@@ -1627,7 +1639,7 @@ msgstr ""
 msgid "against repeated phrases"
 msgstr ""
 
-#: apps/aicovesx/persona.c:48 apps/slynxsys/pages/models.c:959
+#: apps/aicovesx/persona.c:48 apps/slynxsys/pages/models.c:997
 msgid "Stops repeated phrases and loops. 0 is off, 0.8 is usual."
 msgstr ""
 
@@ -1639,13 +1651,13 @@ msgstr ""
 msgid "skips likeliest words"
 msgstr ""
 
-#: apps/aicovesx/persona.c:49 apps/slynxsys/pages/models.c:960
+#: apps/aicovesx/persona.c:49 apps/slynxsys/pages/models.c:998
 msgid ""
 "How often it skips the most obvious word for a less common one. 0 is off; "
 "0.5 for creative writing."
 msgstr ""
 
-#: apps/aicovesx/persona.c:50 apps/slynxsys/pages/models.c:947
+#: apps/aicovesx/persona.c:50 apps/slynxsys/pages/models.c:985
 msgid "XTC threshold"
 msgstr ""
 
@@ -1653,7 +1665,7 @@ msgstr ""
 msgid "skippable above this"
 msgstr ""
 
-#: apps/aicovesx/persona.c:50 apps/slynxsys/pages/models.c:961
+#: apps/aicovesx/persona.c:50 apps/slynxsys/pages/models.c:999
 msgid ""
 "Which words count as obvious enough to skip. Usually 0.1; higher means fewer "
 "get skipped."
@@ -1661,7 +1673,7 @@ msgstr ""
 
 #. TRANSLATORS: the random seed a model starts from
 #: apps/aicovesx/persona.c:51 apps/aicovesx/picwin.c:152
-#: apps/slynxsys/pages/models.c:950
+#: apps/slynxsys/pages/models.c:988
 msgid "Seed"
 msgstr ""
 
@@ -1669,7 +1681,7 @@ msgstr ""
 msgid "same number, same answer"
 msgstr ""
 
-#: apps/aicovesx/persona.c:51 apps/slynxsys/pages/models.c:963
+#: apps/aicovesx/persona.c:51 apps/slynxsys/pages/models.c:1001
 msgid ""
 "The same number with the same chat gives the same answer. Empty: different "
 "each time."
@@ -1728,33 +1740,33 @@ msgstr ""
 msgid "Again"
 msgstr ""
 
-#: apps/aicovesx/stream.c:157
+#: apps/aicovesx/stream.c:177
 msgid "curl isn't installed: AIcoveSX talks to the model through it."
 msgstr ""
 
-#: apps/aicovesx/stream.c:159
+#: apps/aicovesx/stream.c:179
 msgid "The model took too long to answer."
 msgstr ""
 
-#: apps/aicovesx/stream.c:161
+#: apps/aicovesx/stream.c:181
 msgid "The model stopped in the middle (it may have run out of memory)."
 msgstr ""
 
-#: apps/aicovesx/stream.c:165
+#: apps/aicovesx/stream.c:185
 #, c-format
 msgid "The model's server says: %.300s"
 msgstr ""
 
-#: apps/aicovesx/stream.c:168
+#: apps/aicovesx/stream.c:188
 #, c-format
 msgid "Talking to the model failed (curl %d)."
 msgstr ""
 
-#: apps/aicovesx/stream.c:170
+#: apps/aicovesx/stream.c:190
 msgid "The model gave no answer."
 msgstr ""
 
-#: apps/aicovesx/stream.c:190
+#: apps/aicovesx/stream.c:210
 msgid "The model's server sent something far too long."
 msgstr ""
 
@@ -1846,10 +1858,10 @@ msgstr ""
 msgid "%s over %d passages: → %d changes put into the text%s%s"
 msgstr ""
 
-#: apps/aicovesx/talk.c:887 apps/slynxsys/pages/aihelp.c:128
-#: apps/slynxsys/pages/services.c:37 apps/slynxsys/pages/tools.c:32
-#: apps/slynxsys/pages/web.c:133 apps/slynxsys/pages/web.c:150
-#: apps/slynxsys/pages/web.c:183
+#: apps/aicovesx/talk.c:887 apps/slynxsys/pages/aihelp.c:133
+#: apps/slynxsys/pages/aihelp.c:185 apps/slynxsys/pages/services.c:37
+#: apps/slynxsys/pages/tools.c:32 apps/slynxsys/pages/web.c:133
+#: apps/slynxsys/pages/web.c:150 apps/slynxsys/pages/web.c:183
 msgid "stopped"
 msgstr ""
 
@@ -1881,8 +1893,8 @@ msgstr ""
 msgid "Go"
 msgstr ""
 
-#: apps/aicovesx/talk.c:1263 apps/files/main.c:2299 apps/files/main.c:2393
-#: apps/files/main.c:2515 apps/files/props.c:228 apps/nav/main.c:611
+#: apps/aicovesx/talk.c:1263 apps/files/main.c:2272 apps/files/main.c:2366
+#: apps/files/main.c:2488 apps/files/props.c:228 apps/nav/main.c:611
 msgid "Run"
 msgstr ""
 
@@ -2042,7 +2054,7 @@ msgstr ""
 
 #: apps/aicovesx/writewin.c:715 apps/files/git.c:571
 #: apps/slynxsys/pages/appearance.c:1138 apps/slynxsys/pages/autostart.c:267
-#: apps/slynxsys/pages/programs.c:577 apps/slynxsys/pages/programs.c:580
+#: apps/slynxsys/pages/programs.c:572 apps/slynxsys/pages/programs.c:575
 #: apps/slynxsys/pages/remote.c:394 apps/slynxsys/pages/ssh.c:1080
 msgid "Add"
 msgstr ""
@@ -2256,8 +2268,8 @@ msgstr ""
 msgid "Project"
 msgstr ""
 
-#: apps/aicovesx/writewin.c:1665 apps/files/preview.c:1145
-#: apps/slynxsys/pages/programs.c:682 apps/slynxsys/sshkeygen.c:874
+#: apps/aicovesx/writewin.c:1665 apps/files/preview.c:1146
+#: apps/slynxsys/pages/programs.c:677 apps/slynxsys/sshkeygen.c:874
 #: apps/slynxsys/tooldlg.c:277
 msgid "Folder"
 msgstr ""
@@ -2389,7 +2401,7 @@ msgstr ""
 msgid "Sound settings …"
 msgstr ""
 
-#: apps/bar/bar.c:1227 apps/slynxsys/pages/programs.c:755
+#: apps/bar/bar.c:1227 apps/slynxsys/pages/programs.c:750
 msgid "slynxbar"
 msgstr ""
 
@@ -2603,7 +2615,7 @@ msgstr ""
 msgid "Replace"
 msgstr ""
 
-#: apps/edit/main.c:595 apps/edit/main.c:1008 apps/files/main.c:4027
+#: apps/edit/main.c:595 apps/edit/main.c:1008 apps/files/main.c:4000
 msgid "Save as"
 msgstr ""
 
@@ -2740,7 +2752,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: apps/edit/main.c:1283 apps/edit/main.c:1314 apps/files/archive.c:605
-#: apps/files/main.c:2133
+#: apps/files/main.c:2106
 msgid "A name without / is needed."
 msgstr ""
 
@@ -2796,15 +2808,15 @@ msgstr ""
 msgid "Move to trash"
 msgstr ""
 
-#: apps/edit/main.c:1391 apps/files/main.c:1981 apps/files/main.c:4085
+#: apps/edit/main.c:1391 apps/files/main.c:1954 apps/files/main.c:4058
 msgid "Trash"
 msgstr ""
 
-#: apps/edit/main.c:1396 apps/files/main.c:984 apps/files/main.c:1181
+#: apps/edit/main.c:1396 apps/files/main.c:982 apps/files/main.c:1151
 msgid "Path copied."
 msgstr ""
 
-#: apps/edit/main.c:1423 apps/files/main.c:1442
+#: apps/edit/main.c:1423 apps/files/main.c:1412
 msgid "New file…"
 msgstr ""
 
@@ -2812,7 +2824,7 @@ msgstr ""
 msgid "New folder…"
 msgstr ""
 
-#: apps/edit/main.c:1430 apps/files/main.c:1223 apps/files/main.c:1446
+#: apps/edit/main.c:1430 apps/files/main.c:1193 apps/files/main.c:1416
 msgid "Copy path"
 msgstr ""
 
@@ -2820,7 +2832,7 @@ msgstr ""
 msgid "Show in millerSX"
 msgstr ""
 
-#: apps/edit/main.c:1434 apps/files/main.c:1222 apps/files/main.c:1444
+#: apps/edit/main.c:1434 apps/files/main.c:1192 apps/files/main.c:1414
 #: apps/nav/main.c:468
 msgid "Open terminal here"
 msgstr ""
@@ -2844,7 +2856,7 @@ msgstr[1] ""
 msgid "Save all"
 msgstr ""
 
-#: apps/edit/main.c:1739 apps/slynxsys/pages/programs.c:616
+#: apps/edit/main.c:1739 apps/slynxsys/pages/programs.c:611
 msgid "slynxedit"
 msgstr ""
 
@@ -2933,10 +2945,10 @@ msgid ""
 "Zip or another archive program (Open with…)."
 msgstr ""
 
-#: apps/files/archive.c:336 apps/files/main.c:3243 apps/files/main.c:3609
+#: apps/files/archive.c:336 apps/files/main.c:3216 apps/files/main.c:3582
 #: apps/files/ops.c:316 apps/files/props.c:807 apps/files/sums.c:241
 #: apps/nav/main.c:766 apps/slynxsys/conndlg.c:426 apps/slynxsys/dialog.c:195
-#: apps/slynxsys/pages/models.c:927 apps/slynxsys/pages/models.c:1344
+#: apps/slynxsys/pages/models.c:965 apps/slynxsys/pages/models.c:1382
 #: apps/slynxsys/pages/remote.c:393 apps/slynxsys/pages/wireguard.c:343
 #: apps/slynxsys/passdlg.c:149 apps/slynxsys/passdlg.c:258
 #: apps/slynxsys/sshkeygen.c:464 apps/slynxsys/sshkeygen.c:944
@@ -3256,116 +3268,86 @@ msgid "Git"
 msgstr ""
 
 #. TRANSLATORS: shown in a column whose folder has nothing in it
-#: apps/files/main.c:716 apps/files/ops.c:889
+#: apps/files/main.c:717 apps/files/ops.c:889
 msgid "No permission"
 msgstr ""
 
-#: apps/files/main.c:731
+#: apps/files/main.c:732 apps/files/preview.c:1315
 #, c-format
 msgid "sorted by %s"
 msgstr ""
 
-#. TRANSLATORS: on the bar above a column: the folder's files show as a list with details
-#: apps/files/main.c:734
-msgid "details"
-msgstr ""
-
-#: apps/files/main.c:774
+#: apps/files/main.c:772
 msgid "not mounted"
 msgstr ""
 
-#: apps/files/main.c:776
+#: apps/files/main.c:774
 msgid "encrypted"
 msgstr ""
 
 #. TRANSLATORS: a server in the Computer column while ssh still tries to reach it
-#: apps/files/main.c:780 apps/slynxsys/net.c:659
+#: apps/files/main.c:778 apps/slynxsys/net.c:659
 #: apps/slynxsys/pages/network.c:391
 msgid "connecting…"
 msgstr ""
 
 #. TRANSLATORS: a server in the Computer column that slynx-mount has connected
-#: apps/files/main.c:783
+#: apps/files/main.c:781
 msgid "● connected"
 msgstr ""
 
 #. TRANSLATORS: a disk in the Computer column that is a network share
-#: apps/files/main.c:786
+#: apps/files/main.c:784
 msgid "network"
 msgstr ""
 
-#: apps/files/main.c:788 apps/slynxsys/net.c:662
+#: apps/files/main.c:786 apps/slynxsys/net.c:662
 msgid "not connected"
 msgstr ""
 
 #. TRANSLATORS: free space on a disk, e.g. "12.3 GB free"
-#: apps/files/main.c:793
+#: apps/files/main.c:791
 #, c-format
 msgid "%s free"
 msgstr ""
 
-#: apps/files/main.c:984
+#: apps/files/main.c:982
 msgid "Paths copied."
 msgstr ""
 
-#. TRANSLATORS: a heading in the Show submenu, over the orders
-#: apps/files/main.c:1101
-msgid "Sort by"
-msgstr ""
-
-#: apps/files/main.c:1104
+#: apps/files/main.c:1086
 msgid "Name, Z to A"
 msgstr ""
 
-#: apps/files/main.c:1105
+#: apps/files/main.c:1087
 msgid "Date, newest first"
 msgstr ""
 
-#: apps/files/main.c:1105
+#: apps/files/main.c:1087
 msgid "Date, oldest first"
 msgstr ""
 
-#: apps/files/main.c:1106
+#: apps/files/main.c:1088
 msgid "Size, largest first"
 msgstr ""
 
-#: apps/files/main.c:1106
+#: apps/files/main.c:1088
 msgid "Size, smallest first"
 msgstr ""
 
-#: apps/files/main.c:1107 apps/files/preview.c:549 apps/files/preview.c:888
-#: apps/files/preview.c:1162 apps/slynxsys/pages/keyring.c:330
+#: apps/files/main.c:1089 apps/files/preview.c:550 apps/files/preview.c:889
+#: apps/files/preview.c:1163 apps/slynxsys/pages/keyring.c:330
 #: apps/slynxsys/sshkeygen.c:855
 msgid "Type"
 msgstr ""
 
-#. TRANSLATORS: a heading in the Show submenu: how the preview shows the folder's files
-#: apps/files/main.c:1114
-msgid "View"
-msgstr ""
-
-#. TRANSLATORS: the folder's files as thumbnails in the preview
-#: apps/files/main.c:1116
-msgid "Gallery"
-msgstr ""
-
-#. TRANSLATORS: the folder's files as a list with size, type, date, permissions and owner
-#: apps/files/main.c:1118
-msgid "Details"
-msgstr ""
-
-#. TRANSLATORS: by name and as a gallery again
-#: apps/files/main.c:1122 apps/slynxsys/pages/programs.c:530
-msgid "Back to normal"
-msgstr ""
-
 #. TRANSLATORS: %s is a server's name
-#: apps/files/main.c:1187
+#: apps/files/main.c:1157
 #, c-format
 msgid "%.120s is hidden (slynxsys → millerSX → Hidden servers shows it again)."
 msgstr ""
 
-#: apps/files/main.c:1213 apps/files/main.c:3405 apps/keyring/nmagent.c:324
+#: apps/files/main.c:1183 apps/files/main.c:3378 apps/keyring/nmagent.c:324
 #: apps/mount/mount.c:456 apps/mount/mount.c:462 apps/mount/mount.c:463
 #: apps/mount/mount.c:566 apps/slynxsys/pages/network.c:120
 #: apps/slynxsys/pages/network.c:387 apps/slynxsys/pages/network.c:401
@@ -3375,276 +3357,276 @@ msgid "Connect"
 msgstr ""
 
 #. TRANSLATORS: a server in the Computer column: not listed any more (slynxsys shows it again)
-#: apps/files/main.c:1215 apps/slynxsys/pages/keyring.c:196
+#: apps/files/main.c:1185 apps/slynxsys/pages/keyring.c:196
 msgid "Hide"
 msgstr ""
 
-#: apps/files/main.c:1217 apps/files/main.c:3241
+#: apps/files/main.c:1187 apps/files/main.c:3214
 msgid "Mount"
 msgstr ""
 
-#: apps/files/main.c:1219 apps/files/main.c:3238
+#: apps/files/main.c:1189 apps/files/main.c:3211
 msgid "Unlock…"
 msgstr ""
 
-#: apps/files/main.c:1221 apps/files/main.c:1372
+#: apps/files/main.c:1191 apps/files/main.c:1342
 msgid "Open\tEnter"
 msgstr ""
 
-#: apps/files/main.c:1227
+#: apps/files/main.c:1197
 msgid "Unmount"
 msgstr ""
 
-#: apps/files/main.c:1232
+#: apps/files/main.c:1202
 msgid "Safe to remove"
 msgstr ""
 
-#: apps/files/main.c:1236 apps/slynxsys/pages/network.c:120
+#: apps/files/main.c:1206 apps/slynxsys/pages/network.c:120
 #: apps/slynxsys/pages/network.c:387 apps/slynxsys/pages/network.c:401
 #: apps/slynxsys/pages/network.c:646 apps/slynxsys/pages/network.c:675
 msgid "Disconnect"
 msgstr ""
 
-#: apps/files/main.c:1239 apps/files/main.c:1358
+#: apps/files/main.c:1209 apps/files/main.c:1328
 msgid "Connect to server…"
 msgstr ""
 
-#: apps/files/main.c:1294 apps/files/trash.c:289
+#: apps/files/main.c:1264 apps/files/trash.c:289
 msgid "Put back"
 msgstr ""
 
-#: apps/files/main.c:1295
+#: apps/files/main.c:1265
 msgid "Delete permanently…\tDelete"
 msgstr ""
 
-#: apps/files/main.c:1298 apps/files/main.c:4092
+#: apps/files/main.c:1268 apps/files/main.c:4065
 msgid "Empty trash…"
 msgstr ""
 
 #. TRANSLATORS: entries of the trash's Sort submenu
-#: apps/files/main.c:1302
+#: apps/files/main.c:1272
 msgid "Newest first"
 msgstr ""
 
-#: apps/files/main.c:1302
+#: apps/files/main.c:1272
 msgid "Oldest first"
 msgstr ""
 
 #. TRANSLATORS: a row name in the preview: how big it is
-#: apps/files/main.c:1302 apps/files/main.c:4087 apps/files/preview.c:175
-#: apps/files/preview.c:888 apps/files/preview.c:1156 apps/files/preview.c:1684
-#: apps/files/props.c:690 apps/slynxsys/pages/programs.c:503
+#: apps/files/main.c:1272 apps/files/main.c:4060 apps/files/preview.c:176
+#: apps/files/preview.c:889 apps/files/preview.c:1157 apps/files/preview.c:1767
+#: apps/files/props.c:690 apps/slynxsys/pages/programs.c:499
 #: apps/slynxsys/pages/screen.c:655
 msgid "Size"
 msgstr ""
 
-#: apps/files/main.c:1302 apps/files/main.c:4087
+#: apps/files/main.c:1272 apps/files/main.c:4060
 msgid "Original place"
 msgstr ""
 
 #. TRANSLATORS: a menu entry (a submenu): sort the trash
-#: apps/files/main.c:1306
+#: apps/files/main.c:1276
 msgid "Sort"
 msgstr ""
 
-#: apps/files/main.c:1329
+#: apps/files/main.c:1299
 msgid "Trash: right click to put back or delete; folders open to the right."
 msgstr ""
 
-#: apps/files/main.c:1330 apps/files/trash.c:366
+#: apps/files/main.c:1300 apps/files/trash.c:366
 msgid "The trash is empty."
 msgstr ""
 
-#: apps/files/main.c:1374
+#: apps/files/main.c:1344
 msgid "Open in new window\tMiddle click"
 msgstr ""
 
-#: apps/files/main.c:1378 apps/shot/shot.c:1321 apps/view/view.c:312
+#: apps/files/main.c:1348 apps/shot/shot.c:1321 apps/view/view.c:312
 msgid "Open with"
 msgstr ""
 
-#: apps/files/main.c:1380
+#: apps/files/main.c:1350
 msgid "Set default"
 msgstr ""
 
-#: apps/files/main.c:1383
+#: apps/files/main.c:1353
 msgid "Set as wallpaper"
 msgstr ""
 
-#: apps/files/main.c:1386
+#: apps/files/main.c:1356
 msgid "Cut\tCtrl+X"
 msgstr ""
 
-#: apps/files/main.c:1387
+#: apps/files/main.c:1357
 msgid "Copy\tCtrl+C"
 msgstr ""
 
-#: apps/files/main.c:1392
+#: apps/files/main.c:1362
 #, c-format
 msgid "Paste into “%.60s”\tCtrl+V"
 msgstr ""
 
-#: apps/files/main.c:1395 apps/files/main.c:1438
+#: apps/files/main.c:1365 apps/files/main.c:1408
 msgid "Paste\tCtrl+V"
 msgstr ""
 
-#: apps/files/main.c:1404
+#: apps/files/main.c:1374
 msgid "Extract here"
 msgstr ""
 
-#: apps/files/main.c:1416
+#: apps/files/main.c:1386
 #, c-format
 msgid "Extract to “%s/”"
 msgstr ""
 
-#: apps/files/main.c:1419
+#: apps/files/main.c:1389
 msgid "Extract each to its own folder"
 msgstr ""
 
-#: apps/files/main.c:1421
+#: apps/files/main.c:1391
 msgid "Extract to…"
 msgstr ""
 
-#: apps/files/main.c:1423
+#: apps/files/main.c:1393
 msgid "Compress…"
 msgstr ""
 
-#: apps/files/main.c:1425 apps/files/sums.c:236
+#: apps/files/main.c:1395 apps/files/sums.c:236
 msgid "Compare"
 msgstr ""
 
-#: apps/files/main.c:1427
+#: apps/files/main.c:1397
 msgid "Checksums…"
 msgstr ""
 
-#: apps/files/main.c:1431
+#: apps/files/main.c:1401
 msgid "Rename…\tF2"
 msgstr ""
 
-#: apps/files/main.c:1434
+#: apps/files/main.c:1404
 msgid "Move to trash\tDelete"
 msgstr ""
 
-#: apps/files/main.c:1435
+#: apps/files/main.c:1405
 msgid "Delete permanently…\tShift+Delete"
 msgstr ""
 
-#: apps/files/main.c:1441
+#: apps/files/main.c:1411
 msgid "New folder…\tCtrl+Shift+N"
 msgstr ""
 
-#: apps/files/main.c:1447
+#: apps/files/main.c:1417
 msgid "Add to bookmarks\tCtrl+D"
 msgstr ""
 
-#: apps/files/main.c:1449 apps/files/ops.c:888
+#: apps/files/main.c:1419 apps/files/ops.c:888
 msgid "Open as root…"
 msgstr ""
 
-#. TRANSLATORS: a submenu: how this folder is sorted and shown, %s is its name
-#: apps/files/main.c:1456
+#. TRANSLATORS: a submenu: how this folder is sorted, %s is its name
+#: apps/files/main.c:1429
 #, c-format
-msgid "Show “%s”"
+msgid "Sort “%s”"
 msgstr ""
 
-#: apps/files/main.c:1459 apps/files/main.c:3625
+#: apps/files/main.c:1432 apps/files/main.c:3598
 msgid "Hidden files\tCtrl+H"
 msgstr ""
 
-#: apps/files/main.c:1469
+#: apps/files/main.c:1442
 msgid "Properties…\tAlt+Return"
 msgstr ""
 
-#: apps/files/main.c:1643
+#: apps/files/main.c:1616
 msgid "Back to normal: by name, as a gallery."
 msgstr ""
 
-#: apps/files/main.c:1982
+#: apps/files/main.c:1955
 msgid "Computer"
 msgstr ""
 
 #. TRANSLATORS: "/Trash" and "/Computer" go into the window title; keep the leading slash
-#: apps/files/main.c:1984
+#: apps/files/main.c:1957
 msgid "/Trash"
 msgstr ""
 
-#: apps/files/main.c:1985
+#: apps/files/main.c:1958
 msgid "/Computer"
 msgstr ""
 
-#: apps/files/main.c:2009
+#: apps/files/main.c:1982
 msgid "root: "
 msgstr ""
 
-#: apps/files/main.c:2010
+#: apps/files/main.c:1983
 msgid "Choose a file: "
 msgstr ""
 
-#: apps/files/main.c:2010
+#: apps/files/main.c:1983
 msgid "Choose a folder: "
 msgstr ""
 
-#: apps/files/main.c:2011
+#: apps/files/main.c:1984
 msgid "Save as: "
 msgstr ""
 
-#: apps/files/main.c:2011
+#: apps/files/main.c:1984
 msgid "Open: "
 msgstr ""
 
-#: apps/files/main.c:2019 apps/files/preview.c:1138
+#: apps/files/main.c:1992 apps/files/preview.c:1139
 #, c-format
 msgid "%d item"
 msgid_plural "%d items"
 msgstr[0] ""
 msgstr[1] ""
 
-#: apps/files/main.c:2021
+#: apps/files/main.c:1994
 #, c-format
 msgid "   ·   %s free"
 msgstr ""
 
-#: apps/files/main.c:2024
+#: apps/files/main.c:1997
 #, c-format
 msgid "   ·   sorted by %s"
 msgstr ""
 
-#: apps/files/main.c:2029
+#: apps/files/main.c:2002
 #, c-format
 msgid "   ·   %d selected"
 msgid_plural "   ·   %d selected"
 msgstr[0] ""
 msgstr[1] ""
 
-#: apps/files/main.c:2031
+#: apps/files/main.c:2004
 #, c-format
 msgid "   ·   hidden files shown"
 msgstr ""
 
-#: apps/files/main.c:2094
+#: apps/files/main.c:2067
 msgid "Deleted from"
 msgstr ""
 
 #. TRANSLATORS: a detail label in the preview: when it went to the trash
-#: apps/files/main.c:2099 apps/files/main.c:4087
+#: apps/files/main.c:2072 apps/files/main.c:4060
 msgid "Deleted"
 msgstr ""
 
-#: apps/files/main.c:2142
+#: apps/files/main.c:2115
 msgid "Choose a file (a folder opens with a click)."
 msgstr ""
 
-#: apps/files/main.c:2269
+#: apps/files/main.c:2242
 msgid ""
 "You trusted this file, but it has changed since then (another file, or an "
 "update)."
 msgstr ""
 
-#: apps/files/main.c:2277
+#: apps/files/main.c:2250
 msgid "It couldn't be added to the trusted programs."
 msgstr ""
 
-#: apps/files/main.c:2295
+#: apps/files/main.c:2268
 #, c-format
 msgid ""
 "“%s” is a program. Whatever its name says, this file is a program. It runs "
@@ -3652,20 +3634,20 @@ msgid ""
 "it came from."
 msgstr ""
 
-#: apps/files/main.c:2299 apps/files/main.c:2393 apps/files/main.c:2484
-#: apps/files/main.c:2515
+#: apps/files/main.c:2272 apps/files/main.c:2366 apps/files/main.c:2457
+#: apps/files/main.c:2488
 msgid "Trusted"
 msgstr ""
 
-#: apps/files/main.c:2300
+#: apps/files/main.c:2273
 msgid "A program"
 msgstr ""
 
-#: apps/files/main.c:2346
+#: apps/files/main.c:2319
 msgid "(no command given)"
 msgstr ""
 
-#: apps/files/main.c:2382
+#: apps/files/main.c:2355
 #, c-format
 msgid ""
 "“%s” is a launcher. It calls itself “%s” and runs:\n"
@@ -3675,21 +3657,21 @@ msgid ""
 "Run it only if you trust where it came from."
 msgstr ""
 
-#: apps/files/main.c:2386
+#: apps/files/main.c:2359
 msgid ""
 "Its command is too long to show in full, so it isn't run from here: open it "
 "as text to read all of it."
 msgstr ""
 
-#: apps/files/main.c:2388 apps/files/main.c:2393
+#: apps/files/main.c:2361 apps/files/main.c:2366
 msgid "Open as text"
 msgstr ""
 
-#: apps/files/main.c:2389 apps/files/main.c:2394
+#: apps/files/main.c:2362 apps/files/main.c:2367
 msgid "A launcher"
 msgstr ""
 
-#: apps/files/main.c:2474
+#: apps/files/main.c:2447
 #, c-format
 msgid ""
 "“%s” is a Java program. Opening it runs it (through Java, when it's "
@@ -3697,7 +3679,7 @@ msgid ""
 "you trust where it came from."
 msgstr ""
 
-#: apps/files/main.c:2478
+#: apps/files/main.c:2451
 #, c-format
 msgid ""
 "“%s” is a Windows program. Opening it runs it (through Wine, when it's "
@@ -3705,150 +3687,150 @@ msgid ""
 "you trust where it came from."
 msgstr ""
 
-#: apps/files/main.c:2484 apps/files/main.c:2515 apps/files/main.c:3235
-#: apps/files/main.c:4021 apps/files/main.c:4032 apps/files/openwith.c:62
+#: apps/files/main.c:2457 apps/files/main.c:2488 apps/files/main.c:3208
+#: apps/files/main.c:3994 apps/files/main.c:4005 apps/files/openwith.c:62
 #: apps/files/openwith.c:153 apps/slynxsys/pages/tools.c:189
 #: apps/slynxsys/pages/web.c:143
 msgid "Open"
 msgstr ""
 
-#: apps/files/main.c:2485
+#: apps/files/main.c:2458
 msgid "A Java program"
 msgstr ""
 
-#: apps/files/main.c:2485
+#: apps/files/main.c:2458
 msgid "A Windows program"
 msgstr ""
 
-#: apps/files/main.c:2512
+#: apps/files/main.c:2485
 #, c-format
 msgid "“%s” is a script. Run it, or open it to read what it does?"
 msgstr ""
 
-#: apps/files/main.c:2515
+#: apps/files/main.c:2488
 msgid "Run in terminal"
 msgstr ""
 
-#: apps/files/main.c:2516
+#: apps/files/main.c:2489
 msgid "A script"
 msgstr ""
 
-#: apps/files/main.c:2712
+#: apps/files/main.c:2685
 #, c-format
 msgid "Jump: %s"
 msgstr ""
 
-#: apps/files/main.c:2717
+#: apps/files/main.c:2690
 #, c-format
 msgid "Jump: %s (no match)"
 msgstr ""
 
-#: apps/files/main.c:2770
+#: apps/files/main.c:2743
 msgid "In the trash: Put back first (right click)."
 msgstr ""
 
-#: apps/files/main.c:3073
+#: apps/files/main.c:3046
 msgid ""
 "Not now: files are still being copied, moved or packed. Restart when that is "
 "done."
 msgstr ""
 
-#: apps/files/main.c:3086
+#: apps/files/main.c:3059
 msgid ""
 "The new millerSX couldn't be started: close this window and open it again."
 msgstr ""
 
-#: apps/files/main.c:3102
+#: apps/files/main.c:3075
 msgid "Later"
 msgstr ""
 
-#: apps/files/main.c:3102
+#: apps/files/main.c:3075
 msgid "Restart now"
 msgstr ""
 
-#: apps/files/main.c:3104
+#: apps/files/main.c:3077
 msgid "millerSX was updated"
 msgstr ""
 
-#: apps/files/main.c:3105
+#: apps/files/main.c:3078
 msgid ""
 "millerSX was updated. Restart to use the new version (this window comes back "
 "where it is)."
 msgstr ""
 
-#: apps/files/main.c:3234
+#: apps/files/main.c:3207
 #, c-format
 msgid "%s (%s) is mounted at %s"
 msgstr ""
 
-#: apps/files/main.c:3237
+#: apps/files/main.c:3210
 #, c-format
 msgid "%s plugged in (%s). It is encrypted."
 msgstr ""
 
-#: apps/files/main.c:3240
+#: apps/files/main.c:3213
 #, c-format
 msgid "%s plugged in (%s)."
 msgstr ""
 
-#: apps/files/main.c:3243 apps/slynxsys/pages/keyring.c:53
+#: apps/files/main.c:3216 apps/slynxsys/pages/keyring.c:53
 msgid "Show"
 msgstr ""
 
-#: apps/files/main.c:3245
+#: apps/files/main.c:3218
 msgid "A stick was plugged in"
 msgstr ""
 
-#: apps/files/main.c:3276
+#: apps/files/main.c:3249
 msgid ""
 "Computer: click a disk to open it; a stick mounts with a click, right click "
 "removes it safely."
 msgstr ""
 
-#: apps/files/main.c:3343 apps/files/main.c:3380
+#: apps/files/main.c:3316 apps/files/main.c:3353
 msgid "Network places need slynx-mount, which isn't installed."
 msgstr ""
 
-#: apps/files/main.c:3345 apps/mount/mount.c:654 apps/mount/mount.c:719
+#: apps/files/main.c:3318 apps/mount/mount.c:654 apps/mount/mount.c:719
 #: apps/mount/mount.c:801
 msgid "It couldn't be connected."
 msgstr ""
 
-#: apps/files/main.c:3352
+#: apps/files/main.c:3325
 #, c-format
 msgid "Connecting to %s…"
 msgstr ""
 
-#: apps/files/main.c:3419
+#: apps/files/main.c:3392
 msgid "Connect to server"
 msgstr ""
 
-#: apps/files/main.c:3420
+#: apps/files/main.c:3393
 msgid ""
 "The address: sftp://you@server/folder (your ssh keys and ~/.ssh/config work "
 "as they are), smb://server/share, or rsh://server (no encryption: only on "
 "networks you trust)."
 msgstr ""
 
-#: apps/files/main.c:3430 apps/slynxsys/pages/network.c:434
+#: apps/files/main.c:3403 apps/slynxsys/pages/network.c:434
 #: apps/slynxsys/pages/network.c:498
 msgid "Disconnected."
 msgstr ""
 
-#: apps/files/main.c:3430
+#: apps/files/main.c:3403
 msgid "It couldn't be disconnected."
 msgstr ""
 
-#: apps/files/main.c:3453
+#: apps/files/main.c:3426
 #, c-format
 msgid "There's no %s."
 msgstr ""
 
-#: apps/files/main.c:3610 apps/files/main.c:3627
+#: apps/files/main.c:3583 apps/files/main.c:3600
 msgid "About millerSX"
 msgstr ""
 
-#: apps/files/main.c:3611
+#: apps/files/main.c:3584
 msgid ""
 "millerSX: the file manager of slynx, Miller columns from / to where you are. "
 "millerX's way, on slynx's own toolkit, without GTK.\n"
@@ -3856,49 +3838,49 @@ msgid ""
 "GPL-3.0-or-later · overcatbe"
 msgstr ""
 
-#: apps/files/main.c:3619
+#: apps/files/main.c:3592
 msgid "New window\tCtrl+N"
 msgstr ""
 
-#: apps/files/main.c:3620
+#: apps/files/main.c:3593
 msgid "Settings…\tCtrl+,"
 msgstr ""
 
-#: apps/files/main.c:3621
+#: apps/files/main.c:3594
 msgid "Search here…\tCtrl+F"
 msgstr ""
 
-#: apps/files/main.c:3623
+#: apps/files/main.c:3596
 msgid "Open this folder as root…"
 msgstr ""
 
-#: apps/files/main.c:3932
+#: apps/files/main.c:3905
 #, c-format
 msgid "%d in the trash."
 msgid_plural "%d in the trash."
 msgstr[0] ""
 msgstr[1] ""
 
-#: apps/files/main.c:3933
+#: apps/files/main.c:3906
 #, c-format
 msgid "Only %d of them went to the trash."
 msgid_plural "Only %d of them went to the trash."
 msgstr[0] ""
 msgstr[1] ""
 
-#: apps/files/main.c:3950
+#: apps/files/main.c:3923
 msgid "Copy here"
 msgstr ""
 
-#: apps/files/main.c:3950
+#: apps/files/main.c:3923
 msgid "Move here"
 msgstr ""
 
-#: apps/files/main.c:3950
+#: apps/files/main.c:3923
 msgid "Link here"
 msgstr ""
 
-#: apps/files/main.c:3978
+#: apps/files/main.c:3951
 msgid ""
 "usage: millersx [FOLDER | FILE]\n"
 "  the slynx file manager: Miller columns from / to there\n"
@@ -3906,74 +3888,74 @@ msgid ""
 "  choose one for another program: its path on stdout\n"
 msgstr ""
 
-#: apps/files/main.c:4020
+#: apps/files/main.c:3993
 msgid "Choose a file"
 msgstr ""
 
-#: apps/files/main.c:4020
+#: apps/files/main.c:3993
 msgid "Choose a folder"
 msgstr ""
 
-#: apps/files/main.c:4025
+#: apps/files/main.c:3998
 msgid "You are root: every change here is made as administrator."
 msgstr ""
 
-#: apps/files/main.c:4027
+#: apps/files/main.c:4000
 msgid "Choose a file: double click it, or Open"
 msgstr ""
 
-#: apps/files/main.c:4028
+#: apps/files/main.c:4001
 msgid "Choose a folder: pick it, then Open"
 msgstr ""
 
-#: apps/files/main.c:4029
+#: apps/files/main.c:4002
 msgid "A folder or a file: pick it, then Open"
 msgstr ""
 
-#: apps/files/main.c:4034
+#: apps/files/main.c:4007
 msgid "the file's name"
 msgstr ""
 
-#: apps/files/main.c:4045 apps/slynxsys/pages/wireguard.c:99
+#: apps/files/main.c:4018 apps/slynxsys/pages/wireguard.c:99
 msgid "Up"
 msgstr ""
 
-#: apps/files/main.c:4047
+#: apps/files/main.c:4020
 msgid "Home"
 msgstr ""
 
-#: apps/files/main.c:4053
+#: apps/files/main.c:4026
 msgid "A folder or file, then Enter"
 msgstr ""
 
-#: apps/files/main.c:4055 apps/slynxsys/pages/aihelp.c:296
+#: apps/files/main.c:4028 apps/slynxsys/pages/aihelp.c:340
 #: apps/slynxsys/pages/network.c:90 apps/slynxsys/pages/network.c:694
-#: apps/slynxsys/pages/pages.c:72
+#: apps/slynxsys/pages/pages.c:73
 msgid "Search"
 msgstr ""
 
-#: apps/files/main.c:4057 apps/files/main.c:4065
+#: apps/files/main.c:4030 apps/files/main.c:4038
 #: apps/slynxsys/pages/terminal.c:44
 msgid "Menu"
 msgstr ""
 
-#: apps/files/main.c:4060
+#: apps/files/main.c:4033
 msgid "Up: the folder above (Alt+Up)"
 msgstr ""
 
-#: apps/files/main.c:4061
+#: apps/files/main.c:4034
 msgid "Home (Alt+Home)"
 msgstr ""
 
-#: apps/files/main.c:4062
+#: apps/files/main.c:4035
 msgid "Computer: disks, USB sticks (Alt+/)"
 msgstr ""
 
-#: apps/files/main.c:4063
+#: apps/files/main.c:4036
 msgid "Places and bookmarks (Ctrl+D adds this folder)"
 msgstr ""
 
-#: apps/files/main.c:4064
+#: apps/files/main.c:4037
 msgid "Search here (Ctrl+F)"
 msgstr ""
 
@@ -4294,7 +4276,7 @@ msgid "click just one first"
 msgstr ""
 
 #: apps/files/places.c:149 apps/files/places.c:182
-#: apps/slynxsys/pages/programs.c:355
+#: apps/slynxsys/pages/programs.c:353
 msgid "Couldn't write the bookmarks."
 msgstr ""
 
@@ -4350,109 +4332,118 @@ msgstr[1] ""
 msgid "Trash\tempty"
 msgstr ""
 
-#: apps/files/preview.c:170
+#: apps/files/preview.c:171
 #, c-format
 msgid "%s · %ld file"
 msgid_plural "%s · %ld files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: apps/files/preview.c:172 apps/files/props.c:94
+#: apps/files/preview.c:173 apps/files/props.c:94
 #, c-format
 msgid ", %ld folder"
 msgid_plural ", %ld folders"
 msgstr[0] ""
 msgstr[1] ""
 
-#: apps/files/preview.c:174
+#: apps/files/preview.c:175
 msgid " … counting"
 msgstr ""
 
-#: apps/files/preview.c:175 apps/files/preview.c:1147 apps/files/preview.c:1151
+#: apps/files/preview.c:176 apps/files/preview.c:1148 apps/files/preview.c:1152
 msgid "In all"
 msgstr ""
 
-#: apps/files/preview.c:433
+#: apps/files/preview.c:434
 #, c-format
 msgid "Can't be read: %s"
 msgstr ""
 
-#: apps/files/preview.c:433
+#: apps/files/preview.c:434
 msgid "unknown format"
 msgstr ""
 
-#: apps/files/preview.c:468
+#: apps/files/preview.c:469
 #, c-format
 msgid "%ld files, %s unpacked%s"
 msgstr ""
 
-#: apps/files/preview.c:468
+#: apps/files/preview.c:469
 msgid " (the first names shown)"
 msgstr ""
 
-#: apps/files/preview.c:546
+#: apps/files/preview.c:547
 msgid "Contents"
 msgstr ""
 
-#: apps/files/preview.c:888 apps/files/preview.c:1193 apps/files/props.c:690
+#: apps/files/preview.c:889 apps/files/preview.c:1194 apps/files/props.c:690
 msgid "Modified"
 msgstr ""
 
-#: apps/files/preview.c:888 apps/files/preview.c:1227
+#: apps/files/preview.c:889 apps/files/preview.c:1228
 msgid "Permissions"
 msgstr ""
 
-#: apps/files/preview.c:888 apps/files/preview.c:1235 apps/files/props.c:691
+#: apps/files/preview.c:889 apps/files/preview.c:1236 apps/files/props.c:691
 msgid "Owner"
 msgstr ""
 
-#: apps/files/preview.c:1140
+#: apps/files/preview.c:1141
 #, c-format
 msgid " (and %d hidden)"
 msgstr ""
 
-#: apps/files/preview.c:1143
+#: apps/files/preview.c:1144
 msgid "can't be opened (no permission)"
 msgstr ""
 
-#: apps/files/preview.c:1147 apps/files/preview.c:1684
+#: apps/files/preview.c:1148 apps/files/preview.c:1767
 msgid "not counted on a network folder (Properties counts it)"
 msgstr ""
 
-#: apps/files/preview.c:1151 apps/files/preview.c:1684 apps/files/props.c:97
+#: apps/files/preview.c:1152 apps/files/preview.c:1767 apps/files/props.c:97
 msgid "… counting"
 msgstr ""
 
-#: apps/files/preview.c:1210 apps/files/props.c:690
+#: apps/files/preview.c:1211 apps/files/props.c:690
 msgid "Where"
 msgstr ""
 
-#: apps/files/preview.c:1234 apps/files/props.c:760
+#: apps/files/preview.c:1235 apps/files/props.c:760
 #, c-format
 msgid "%s, group %s"
 msgstr ""
 
-#: apps/files/preview.c:1241
+#: apps/files/preview.c:1242
 msgid " (missing)"
 msgstr ""
 
-#: apps/files/preview.c:1242
+#: apps/files/preview.c:1243
 msgid "Points to"
 msgstr ""
 
-#: apps/files/preview.c:1666
+#. TRANSLATORS: the bar on top of a folder's preview: its files as thumbnails, or as a list
+#: apps/files/preview.c:1298 apps/slynxsys/pages/programs.c:492
+msgid "Gallery"
+msgstr ""
+
+#: apps/files/preview.c:1298 apps/slynxsys/pages/programs.c:492
+msgid "Details"
+msgstr ""
+
+#: apps/files/preview.c:1749
 #, c-format
 msgid "%d items selected"
 msgstr ""
 
-#: apps/files/preview.c:1678 apps/files/props.c:728
+#: apps/files/preview.c:1761 apps/files/props.c:728
 #, c-format
 msgid "%d file"
 msgid_plural "%d files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: apps/files/preview.c:1679 apps/files/props.c:729
+#: apps/files/preview.c:1762 apps/files/props.c:729
 #, c-format
 msgid "%d folder"
 msgid_plural "%d folders"
@@ -4460,12 +4451,12 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. TRANSLATORS: "3 files, 2 folders": the two counts, each already in its plural
-#: apps/files/preview.c:1681 apps/files/props.c:731
+#: apps/files/preview.c:1764 apps/files/props.c:731
 #, c-format
 msgid "%s, %s"
 msgstr ""
 
-#: apps/files/preview.c:1682
+#: apps/files/preview.c:1765
 msgid "Selected"
 msgstr ""
 
@@ -4575,7 +4566,7 @@ msgid "Permissions inside \"%s\""
 msgstr ""
 
 #: apps/files/props.c:582 apps/slynxsys/pages/defaults.c:39
-#: apps/slynxsys/pages/programs.c:525
+#: apps/slynxsys/pages/programs.c:521
 msgid "Folders"
 msgstr ""
 
@@ -4700,11 +4691,6 @@ msgstr ""
 msgid "Asking for the administrator's password…"
 msgstr ""
 
-#. TRANSLATORS: in search results, where a find is: in the searched folder itself
-#: apps/files/search.c:171
-msgid "here"
-msgstr ""
-
 #: apps/files/search.c:312
 #, c-format
 msgid "%d found, %d folders looked into…"
@@ -4733,35 +4719,35 @@ msgid "Back"
 msgstr ""
 
 #. TRANSLATORS: these follow "sorted by" in the status line
-#: apps/files/sort.c:131
+#: apps/files/sort.c:128
 msgid "date, oldest first"
 msgstr ""
 
-#: apps/files/sort.c:131
+#: apps/files/sort.c:128
 msgid "date, newest first"
 msgstr ""
 
-#: apps/files/sort.c:132
+#: apps/files/sort.c:129
 msgid "size, smallest first"
 msgstr ""
 
-#: apps/files/sort.c:132
+#: apps/files/sort.c:129
 msgid "size, largest first"
 msgstr ""
 
-#: apps/files/sort.c:133
+#: apps/files/sort.c:130
 msgid "type, Z to A"
 msgstr ""
 
-#: apps/files/sort.c:133
+#: apps/files/sort.c:130
 msgid "type"
 msgstr ""
 
-#: apps/files/sort.c:134
+#: apps/files/sort.c:131
 msgid "name, Z to A"
 msgstr ""
 
-#: apps/files/sort.c:134
+#: apps/files/sort.c:131
 msgid "name"
 msgstr ""
 
@@ -4927,7 +4913,7 @@ msgstr ""
 msgid "KB"
 msgstr ""
 
-#: apps/files/util.c:42 apps/slynxsys/pages/programs.c:515
+#: apps/files/util.c:42 apps/slynxsys/pages/programs.c:511
 msgid "MB"
 msgstr ""
 
@@ -5110,7 +5096,7 @@ msgstr ""
 msgid "rsh always uses its own port; an rsh:// address has none."
 msgstr ""
 
-#: apps/mount/mount.c:155 apps/slynxsys/pages/programs.c:341
+#: apps/mount/mount.c:155 apps/slynxsys/pages/programs.c:339
 msgid "An smb address needs the share too: smb://server/share."
 msgstr ""
 
@@ -5333,7 +5319,7 @@ msgid "Nothing picked yet: Menu settings…"
 msgstr ""
 
 #: apps/nav/main.c:422 apps/slynxsys/pages/docs.c:867
-#: apps/slynxsys/pages/pages.c:79
+#: apps/slynxsys/pages/pages.c:80
 msgid "slynxsys"
 msgstr ""
 
@@ -5460,7 +5446,7 @@ msgstr ""
 msgid "Sleep"
 msgstr ""
 
-#: apps/power/main.c:486 apps/slynxsys/pages/pages.c:83
+#: apps/power/main.c:486 apps/slynxsys/pages/pages.c:84
 #: apps/slynxsys/pages/power.c:300
 msgid "Power"
 msgstr ""
@@ -5481,15 +5467,15 @@ msgstr ""
 msgid "Area to capture"
 msgstr ""
 
-#: apps/shot/shot.c:723 apps/slynxsys/pages/programs.c:663
+#: apps/shot/shot.c:723 apps/slynxsys/pages/programs.c:658
 msgid "Entire screen"
 msgstr ""
 
-#: apps/shot/shot.c:723 apps/slynxsys/pages/programs.c:663
+#: apps/shot/shot.c:723 apps/slynxsys/pages/programs.c:658
 msgid "Active window"
 msgstr ""
 
-#: apps/shot/shot.c:723 apps/slynxsys/pages/programs.c:663
+#: apps/shot/shot.c:723 apps/slynxsys/pages/programs.c:658
 msgid "Select a region"
 msgstr ""
 
@@ -5501,11 +5487,11 @@ msgstr ""
 msgid "Capture the mouse pointer"
 msgstr ""
 
-#: apps/shot/shot.c:728 apps/slynxsys/pages/programs.c:675
+#: apps/shot/shot.c:728 apps/slynxsys/pages/programs.c:670
 msgid "Delay"
 msgstr ""
 
-#: apps/shot/shot.c:735 apps/slynxsys/pages/programs.c:675
+#: apps/shot/shot.c:735 apps/slynxsys/pages/programs.c:670
 msgid "seconds"
 msgstr ""
 
@@ -5628,7 +5614,7 @@ msgstr ""
 
 #: apps/slynxsys/conndlg.c:41 apps/slynxsys/conndlg.c:49
 #: apps/slynxsys/pages/appearance.c:1058 apps/slynxsys/pages/hardware.c:99
-#: apps/slynxsys/pages/hardware.c:118 apps/slynxsys/pages/models.c:1177
+#: apps/slynxsys/pages/hardware.c:118 apps/slynxsys/pages/models.c:1215
 #: apps/slynxsys/pages/web.c:183 apps/slynxsys/xkb.c:29
 msgid "none"
 msgstr ""
@@ -5649,7 +5635,7 @@ msgstr ""
 msgid "tun (the usual)"
 msgstr ""
 
-#: apps/slynxsys/conndlg.c:55 apps/slynxsys/pages/pages.c:97
+#: apps/slynxsys/conndlg.c:55 apps/slynxsys/pages/pages.c:98
 #: apps/slynxsys/pages/remote.c:484 apps/slynxsys/pages/web.c:635
 #: apps/slynxsys/pages/wireguard.c:428
 msgid "Server"
@@ -5707,7 +5693,7 @@ msgstr ""
 
 #: apps/slynxsys/conndlg.c:65 apps/slynxsys/pages/browsers.c:227
 #: apps/slynxsys/pages/firewall.c:313 apps/slynxsys/pages/keyring.c:549
-#: apps/slynxsys/pages/pages.c:93 apps/slynxsys/pages/ports.c:221
+#: apps/slynxsys/pages/pages.c:94 apps/slynxsys/pages/ports.c:221
 #: apps/slynxsys/pages/ssh.c:1136 apps/slynxsys/pages/updates.c:333
 msgid "Security"
 msgstr ""
@@ -5834,26 +5820,26 @@ msgstr ""
 msgid "Nothing to show."
 msgstr ""
 
-#: apps/slynxsys/main.c:325
+#: apps/slynxsys/main.c:326
 #, c-format
 msgid "%s: changes not kept."
 msgstr ""
 
-#: apps/slynxsys/main.c:407
+#: apps/slynxsys/main.c:408
 msgid "Back to what the files say."
 msgstr ""
 
-#: apps/slynxsys/main.c:575
+#: apps/slynxsys/main.c:576
 #, c-format
 msgid ""
 "%s: no permission (the password window was closed, or pkexec is missing)."
 msgstr ""
 
-#: apps/slynxsys/main.c:756
+#: apps/slynxsys/main.c:759
 msgid "Search settings…"
 msgstr ""
 
-#: apps/slynxsys/main.c:779 lib/w_preview.c:148 lib/w_preview.c:150
+#: apps/slynxsys/main.c:782 lib/w_preview.c:148 lib/w_preview.c:150
 msgid "Apply"
 msgstr ""
 
@@ -5953,80 +5939,96 @@ msgstr ""
 msgid "Saved: it takes effect when it connects again."
 msgstr ""
 
-#: apps/slynxsys/pages/aihelp.c:34
+#: apps/slynxsys/pages/aihelp.c:35
 msgid "AUTOMATIC1111 / Forge, or sd-server"
 msgstr ""
 
-#: apps/slynxsys/pages/aihelp.c:36
+#: apps/slynxsys/pages/aihelp.c:37
 msgid ""
 "The image servers the AIs paint with: stable-diffusion.cpp's sd-server (as "
 "one of your tools), ComfyUI, AUTOMATIC1111 or Forge. Running ones are found "
 "by themselves; your tools are started and stopped here."
 msgstr ""
 
-#: apps/slynxsys/pages/aihelp.c:43
+#: apps/slynxsys/pages/aihelp.c:44
 msgid ""
 "What reads answers aloud (text to speech): a voice server among your tools "
 "(VoxCPM2 …), or another one running here."
 msgstr ""
 
-#: apps/slynxsys/pages/aihelp.c:50
+#: apps/slynxsys/pages/aihelp.c:51
 msgid ""
 "The web search the AIs use: a SearXNG of your own, on this machine only. As "
 "one of your tools it is started and stopped here."
 msgstr ""
 
-#: apps/slynxsys/pages/aihelp.c:128 apps/slynxsys/pages/models.c:273
+#: apps/slynxsys/pages/aihelp.c:133 apps/slynxsys/pages/models.c:277
 #: apps/slynxsys/pages/services.c:37 apps/slynxsys/pages/tools.c:32
 #: apps/slynxsys/pages/web.c:133 apps/slynxsys/pages/web.c:150
 #: apps/slynxsys/pages/web.c:183
 msgid "running"
 msgstr ""
 
-#: apps/slynxsys/pages/aihelp.c:128
+#: apps/slynxsys/pages/aihelp.c:133
 msgid "starting …"
 msgstr ""
 
 #. TRANSLATORS: a list row; the tabs separate its columns, keep them
-#: apps/slynxsys/pages/aihelp.c:154
+#: apps/slynxsys/pages/aihelp.c:160
 #, c-format
 msgid "● %s\trunning\thttp://127.0.0.1:%d\tstarted by another program"
 msgstr ""
 
-#: apps/slynxsys/pages/aihelp.c:164
+#: apps/slynxsys/pages/aihelp.c:185 apps/slynxsys/pages/models.c:300
+msgid "running there"
+msgstr ""
+
+#: apps/slynxsys/pages/aihelp.c:186
+msgid "on another machine, used here through ssh"
+msgstr ""
+
+#: apps/slynxsys/pages/aihelp.c:186 apps/slynxsys/pages/models.c:300
+msgid "that machine doesn't answer"
+msgstr ""
+
+#: apps/slynxsys/pages/aihelp.c:195
 #, c-format
 msgid "%d running   ·   %d LoRA (faces) in the LoRA folder"
 msgid_plural "%d running   ·   %d LoRAs (faces) in the LoRA folder"
 msgstr[0] ""
 msgstr[1] ""
 
-#: apps/slynxsys/pages/aihelp.c:168
+#: apps/slynxsys/pages/aihelp.c:199
 #, c-format
 msgid "%d running"
 msgstr ""
 
-#: apps/slynxsys/pages/aihelp.c:201
+#: apps/slynxsys/pages/aihelp.c:233 apps/slynxsys/pages/models.c:567
+msgid "Starting it there …"
+msgstr ""
+
+#: apps/slynxsys/pages/aihelp.c:245
 #, c-format
 msgid "%s isn't running: start it first."
 msgstr ""
 
-#: apps/slynxsys/pages/aihelp.c:247 apps/slynxsys/pages/models.c:1363
+#: apps/slynxsys/pages/aihelp.c:291 apps/slynxsys/pages/models.c:1401
 #: apps/slynxsys/pages/remote.c:462 apps/slynxsys/pages/web.c:598
 #: apps/slynxsys/pages/wireguard.c:402
 msgid "such empty"
 msgstr ""
 
-#: apps/slynxsys/pages/aihelp.c:263
+#: apps/slynxsys/pages/aihelp.c:307
 msgid "LoRA folder"
 msgstr ""
 
-#: apps/slynxsys/pages/aihelp.c:264
+#: apps/slynxsys/pages/aihelp.c:308
 msgid "~/loras: the faces (.safetensors); tools get it as $SLYNX_LORAS"
 msgstr ""
 
-#: apps/slynxsys/pages/aihelp.c:284 apps/slynxsys/pages/aihelp.c:290
-#: apps/slynxsys/pages/aihelp.c:296 apps/slynxsys/pages/models.c:1393
-#: apps/slynxsys/pages/pages.c:90 lib/apps.c:30
+#: apps/slynxsys/pages/aihelp.c:328 apps/slynxsys/pages/aihelp.c:334
+#: apps/slynxsys/pages/aihelp.c:340 apps/slynxsys/pages/models.c:1440
+#: apps/slynxsys/pages/pages.c:91 lib/apps.c:30
 msgid "AI"
 msgstr ""
 
@@ -6177,7 +6179,7 @@ msgstr ""
 msgid "Couldn't write ~/.config/slynx/wm."
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:926 apps/slynxsys/pages/programs.c:716
+#: apps/slynxsys/pages/appearance.c:926 apps/slynxsys/pages/programs.c:711
 msgid "Bar"
 msgstr ""
 
@@ -6245,7 +6247,7 @@ msgid "Ctrl+Alt+← → or 1 … 4 switches; with Shift the window goes along."
 msgstr ""
 
 #: apps/slynxsys/pages/appearance.c:987 apps/slynxsys/pages/docs.c:874
-#: apps/slynxsys/pages/pages.c:80
+#: apps/slynxsys/pages/pages.c:81
 msgid "Themes"
 msgstr ""
 
@@ -6325,9 +6327,9 @@ msgstr ""
 
 #: apps/slynxsys/pages/appearance.c:1036 apps/slynxsys/pages/control.c:202
 #: apps/slynxsys/pages/defaults.c:124 apps/slynxsys/pages/menu.c:531
-#: apps/slynxsys/pages/programs.c:589 apps/slynxsys/pages/programs.c:616
-#: apps/slynxsys/pages/programs.c:686 apps/slynxsys/pages/programs.c:707
-#: apps/slynxsys/pages/programs.c:755 apps/slynxsys/pages/terminal.c:51
+#: apps/slynxsys/pages/programs.c:584 apps/slynxsys/pages/programs.c:611
+#: apps/slynxsys/pages/programs.c:681 apps/slynxsys/pages/programs.c:702
+#: apps/slynxsys/pages/programs.c:750 apps/slynxsys/pages/terminal.c:51
 msgid "Desktop"
 msgstr ""
 
@@ -6423,7 +6425,7 @@ msgstr ""
 msgid "Spacing"
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:1108 apps/slynxsys/pages/programs.c:481
+#: apps/slynxsys/pages/appearance.c:1108 apps/slynxsys/pages/programs.c:474
 msgid "px"
 msgstr ""
 
@@ -6444,7 +6446,7 @@ msgid "GTK theme"
 msgstr ""
 
 #: apps/slynxsys/pages/appearance.c:1124 apps/slynxsys/pages/docs.c:839
-#: apps/slynxsys/pages/pages.c:80
+#: apps/slynxsys/pages/pages.c:81
 msgid "Icons"
 msgstr ""
 
@@ -6613,11 +6615,11 @@ msgstr ""
 msgid "   (a file of your own decides)"
 msgstr ""
 
-#: apps/slynxsys/pages/autostart.c:242 apps/slynxsys/pages/programs.c:788
+#: apps/slynxsys/pages/autostart.c:242 apps/slynxsys/pages/programs.c:783
 msgid "At login"
 msgstr ""
 
-#: apps/slynxsys/pages/autostart.c:242 apps/slynxsys/pages/programs.c:789
+#: apps/slynxsys/pages/autostart.c:242 apps/slynxsys/pages/programs.c:784
 msgid "On demand"
 msgstr ""
 
@@ -6675,15 +6677,15 @@ msgstr ""
 #: apps/slynxsys/pages/autostart.c:368 apps/slynxsys/pages/hardware.c:207
 #: apps/slynxsys/pages/hardware.c:246 apps/slynxsys/pages/input.c:390
 #: apps/slynxsys/pages/monitor.c:417 apps/slynxsys/pages/network.c:724
-#: apps/slynxsys/pages/pages.c:86 apps/slynxsys/pages/power.c:300
-#: apps/slynxsys/pages/programs.c:795 apps/slynxsys/pages/sensors.c:223
+#: apps/slynxsys/pages/pages.c:87 apps/slynxsys/pages/power.c:300
+#: apps/slynxsys/pages/programs.c:790 apps/slynxsys/pages/sensors.c:223
 #: apps/slynxsys/pages/services.c:194 apps/slynxsys/pages/sound.c:292
 #: lib/apps.c:31
 msgid "System"
 msgstr ""
 
-#: apps/slynxsys/pages/autostart.c:368 apps/slynxsys/pages/pages.c:85
-#: apps/slynxsys/pages/programs.c:795
+#: apps/slynxsys/pages/autostart.c:368 apps/slynxsys/pages/pages.c:86
+#: apps/slynxsys/pages/programs.c:790
 msgid "Startup"
 msgstr ""
 
@@ -6704,7 +6706,7 @@ msgstr ""
 msgid "Find… (a name, a browser, \"system\")"
 msgstr ""
 
-#: apps/slynxsys/pages/browsers.c:227 apps/slynxsys/pages/pages.c:74
+#: apps/slynxsys/pages/browsers.c:227 apps/slynxsys/pages/pages.c:75
 msgid "Browsers"
 msgstr ""
 
@@ -6729,8 +6731,8 @@ msgid "Nothing pinned yet: tick programs on the left."
 msgstr ""
 
 #: apps/slynxsys/pages/control.c:182 apps/slynxsys/pages/docs.c:860
-#: apps/slynxsys/pages/menu.c:446 apps/slynxsys/pages/pages.c:79
-#: apps/slynxsys/pages/programs.c:535 apps/slynxsys/pages/programs.c:777
+#: apps/slynxsys/pages/menu.c:446 apps/slynxsys/pages/pages.c:80
+#: apps/slynxsys/pages/programs.c:530 apps/slynxsys/pages/programs.c:772
 msgid "Programs"
 msgstr ""
 
@@ -6823,16 +6825,16 @@ msgstr ""
 #: apps/slynxsys/pages/docs.c:839 apps/slynxsys/pages/docs.c:846
 #: apps/slynxsys/pages/docs.c:853 apps/slynxsys/pages/docs.c:860
 #: apps/slynxsys/pages/docs.c:867 apps/slynxsys/pages/docs.c:874
-#: apps/slynxsys/pages/pages.c:100
+#: apps/slynxsys/pages/pages.c:101
 msgid "Documentation"
 msgstr ""
 
-#: apps/slynxsys/pages/docs.c:846 apps/slynxsys/pages/pages.c:78
+#: apps/slynxsys/pages/docs.c:846 apps/slynxsys/pages/pages.c:79
 msgid "Getting started"
 msgstr ""
 
-#: apps/slynxsys/pages/docs.c:853 apps/slynxsys/pages/pages.c:78
-#: apps/slynxsys/pages/pages.c:82 apps/slynxsys/pages/programs.c:664
+#: apps/slynxsys/pages/docs.c:853 apps/slynxsys/pages/pages.c:79
+#: apps/slynxsys/pages/pages.c:83 apps/slynxsys/pages/programs.c:659
 msgid "Keys"
 msgstr ""
 
@@ -6884,7 +6886,7 @@ msgstr ""
 msgid "Not done"
 msgstr ""
 
-#: apps/slynxsys/pages/firewall.c:238 apps/slynxsys/pages/models.c:394
+#: apps/slynxsys/pages/firewall.c:238 apps/slynxsys/pages/models.c:420
 #: apps/slynxsys/pages/network.c:147
 #, c-format
 msgid "Done."
@@ -6918,7 +6920,7 @@ msgstr ""
 msgid "Another port: tcp 8080 or udp 5000, then Enter"
 msgstr ""
 
-#: apps/slynxsys/pages/firewall.c:313 apps/slynxsys/pages/pages.c:74
+#: apps/slynxsys/pages/firewall.c:313 apps/slynxsys/pages/pages.c:75
 msgid "Firewall"
 msgstr ""
 
@@ -7027,7 +7029,7 @@ msgid "Cores"
 msgstr ""
 
 #: apps/slynxsys/pages/hardware.c:212 apps/slynxsys/pages/input.c:344
-#: apps/slynxsys/pages/input.c:356 apps/slynxsys/pages/models.c:1316
+#: apps/slynxsys/pages/input.c:356 apps/slynxsys/pages/models.c:1354
 msgid "Speed"
 msgstr ""
 
@@ -7076,7 +7078,7 @@ msgstr ""
 msgid "Disks"
 msgstr ""
 
-#: apps/slynxsys/pages/hardware.c:246 apps/slynxsys/pages/pages.c:83
+#: apps/slynxsys/pages/hardware.c:246 apps/slynxsys/pages/pages.c:84
 msgid "Hardware"
 msgstr ""
 
@@ -7178,7 +7180,7 @@ msgstr ""
 msgid "Couldn't write ~/.config/slynx/input."
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:390 apps/slynxsys/pages/pages.c:82
+#: apps/slynxsys/pages/input.c:390 apps/slynxsys/pages/pages.c:83
 #: apps/slynxsys/pages/sound.c:205
 msgid "Input"
 msgstr ""
@@ -7328,7 +7330,7 @@ msgid ""
 "is a git commit; Sync brings it in step with the server."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:549 apps/slynxsys/pages/pages.c:75
+#: apps/slynxsys/pages/keyring.c:549 apps/slynxsys/pages/pages.c:76
 msgid "Passwords & keyring"
 msgstr ""
 
@@ -7384,156 +7386,160 @@ msgstr ""
 msgid "slynxnav"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:200
+#: apps/slynxsys/pages/models.c:204
 msgid "Add as a model"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:262
+#: apps/slynxsys/pages/models.c:266
 msgid "on "
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:262
+#: apps/slynxsys/pages/models.c:266
 msgid "the model file is missing"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:273
+#: apps/slynxsys/pages/models.c:277
 msgid "model file"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:279
+#: apps/slynxsys/pages/models.c:283
 msgid ", loaded"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:291 apps/slynxsys/pages/models.c:293
+#: apps/slynxsys/pages/models.c:300
+msgid "on another machine"
+msgstr ""
+
+#: apps/slynxsys/pages/models.c:314 apps/slynxsys/pages/models.c:316
 #, c-format
 msgid "llama-server runs: %s"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:296
+#: apps/slynxsys/pages/models.c:319
 #, c-format
 msgid "Ollama has %d model loaded"
 msgid_plural "Ollama has %d models loaded"
 msgstr[0] ""
 msgstr[1] ""
 
-#: apps/slynxsys/pages/models.c:299
+#: apps/slynxsys/pages/models.c:322
 msgid "Nothing runs."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:394
+#: apps/slynxsys/pages/models.c:420
 msgid "Ollama said no."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:477
+#: apps/slynxsys/pages/models.c:506
 #, c-format
 msgid "Couldn't delete the model %s."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:481
+#: apps/slynxsys/pages/models.c:510
 msgid "Removing it from Ollama …"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:502
+#: apps/slynxsys/pages/models.c:531
 #, c-format
 msgid ""
 "Delete the model %.200s and its file %.300s (%.1f GB)%s? This can't be "
 "undone."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:503
+#: apps/slynxsys/pages/models.c:532
 msgid ", with its eyes file if no other model uses it"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:506
+#: apps/slynxsys/pages/models.c:535
 #, c-format
 msgid "Delete the model %.200s? Its file isn't there."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:509
+#: apps/slynxsys/pages/models.c:538
 #, c-format
 msgid "Delete %.300s (%.1f GB)? This can't be undone."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:513
+#: apps/slynxsys/pages/models.c:542
 #, c-format
 msgid "Remove %.300s (%s) from Ollama?"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:631
+#: apps/slynxsys/pages/models.c:669
 #, c-format
 msgid "Downloading: %.1f of %.1f GB   (%lld%%)"
 msgstr ""
 
 #. TRANSLATORS: a list row (a model found); the tabs separate its columns, keep them
-#: apps/slynxsys/pages/models.c:703
+#: apps/slynxsys/pages/models.c:741
 #, c-format
 msgid "%s\t%s downloads\t%d likes"
 msgid_plural "%s\t%s downloads\t%d likes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: apps/slynxsys/pages/models.c:713
+#: apps/slynxsys/pages/models.c:751
 #, c-format
 msgid "Hugging Face can't be reached."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:714
+#: apps/slynxsys/pages/models.c:752
 #, c-format
 msgid "%d found. Choose one to see its files."
 msgid_plural "%d found. Choose one to see its files."
 msgstr[0] ""
 msgstr[1] ""
 
-#: apps/slynxsys/pages/models.c:716
+#: apps/slynxsys/pages/models.c:754
 #, c-format
 msgid "Nothing found."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:730 apps/slynxsys/pages/network.c:96
+#: apps/slynxsys/pages/models.c:768 apps/slynxsys/pages/network.c:96
 msgid "Searching …"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:767
+#: apps/slynxsys/pages/models.c:805
 msgid "   (part)"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:769
+#: apps/slynxsys/pages/models.c:807
 msgid "Eyes (for models that see pictures)"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:771
+#: apps/slynxsys/pages/models.c:809
 msgid "The model, in sizes (Q4 smaller and rougher, Q8 bigger and finer)"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:775
+#: apps/slynxsys/pages/models.c:813
 msgid "Hugging Face doesn't show its files (it may need a login)."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:776
+#: apps/slynxsys/pages/models.c:814
 msgid "Tick what you want, then Download."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:776
+#: apps/slynxsys/pages/models.c:814
 msgid "No GGUF files in it."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:793
+#: apps/slynxsys/pages/models.c:831
 msgid "Looking at its files …"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:835
+#: apps/slynxsys/pages/models.c:873
 msgid "Tick a file first."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:851
+#: apps/slynxsys/pages/models.c:889
 msgid "Couldn't write the download job."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:861
+#: apps/slynxsys/pages/models.c:899
 msgid "Couldn't start the download."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:881
+#: apps/slynxsys/pages/models.c:919
 #, c-format
 msgid ""
 "Downloading %d file, %.1f GB, into %.150s. It goes on when this window "
@@ -7544,324 +7550,321 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: apps/slynxsys/pages/models.c:893
+#: apps/slynxsys/pages/models.c:931
 msgid "Choose a model first."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:911
+#: apps/slynxsys/pages/models.c:949
 msgid "Find models"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:919
+#: apps/slynxsys/pages/models.c:957
 msgid "a name: qwen, gemma, llama … then Enter"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:928
+#: apps/slynxsys/pages/models.c:966
 msgid "Download"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:929
+#: apps/slynxsys/pages/models.c:967
 msgid "Hugging Face page"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:931
+#: apps/slynxsys/pages/models.c:969
 msgid "Searches Hugging Face for GGUF models, the most downloaded first."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:940
+#: apps/slynxsys/pages/models.c:978
 msgid "how free it writes: 0.3 careful … 1.0 lively (empty: 0.8)"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:941
+#: apps/slynxsys/pages/models.c:979
 msgid "cuts unlikely words, good with a high temperature: 0.05"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:942
+#: apps/slynxsys/pages/models.c:980
 msgid "only the likeliest words adding up to this: 0.95"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:943
+#: apps/slynxsys/pages/models.c:981
 msgid "only this many likeliest words: 40"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:944
+#: apps/slynxsys/pages/models.c:982
 msgid "against saying the same again: 1.1"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:945
+#: apps/slynxsys/pages/models.c:983
 msgid "against repeated phrases: 0.8 (0 off)"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:946
+#: apps/slynxsys/pages/models.c:984
 msgid "XTC probability"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:946
+#: apps/slynxsys/pages/models.c:984
 msgid "now and then skips the obvious word: 0.5 (0 off)"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:947
+#: apps/slynxsys/pages/models.c:985
 msgid "which words count as obvious: 0.1"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:948
+#: apps/slynxsys/pages/models.c:986
 msgid "Answer length"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:948
+#: apps/slynxsys/pages/models.c:986
 msgid "at most this many tokens (empty: no limit)"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:950
+#: apps/slynxsys/pages/models.c:988
 msgid "the same seed, the same answer (empty: different each time)"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1004
+#: apps/slynxsys/pages/models.c:1042
 msgid "A name, please."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1009
+#: apps/slynxsys/pages/models.c:1047
 msgid "Choose its model file."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1015
+#: apps/slynxsys/pages/models.c:1053
 msgid "The context: a number of tokens, like 32768."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1019
+#: apps/slynxsys/pages/models.c:1057
 msgid "GPU layers: all, auto, or a number."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1072 apps/slynxsys/pages/models.c:1147
+#: apps/slynxsys/pages/models.c:1110 apps/slynxsys/pages/models.c:1185
 msgid "Couldn't save the model's settings."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1101
+#: apps/slynxsys/pages/models.c:1139
 msgid "Parallel, threads and the batches: numbers, or empty."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1134
+#: apps/slynxsys/pages/models.c:1172
 #, c-format
 msgid "%s: a number, or empty."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1169
+#: apps/slynxsys/pages/models.c:1207
 msgid "Model settings"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1169
+#: apps/slynxsys/pages/models.c:1207
 msgid "New model"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1280
+#: apps/slynxsys/pages/models.c:1318
 msgid "what the chat calls it"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1281
+#: apps/slynxsys/pages/models.c:1319
 msgid "one line, optional"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1284
+#: apps/slynxsys/pages/models.c:1322
 msgid "tokens it remembers, like 32768"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1285
+#: apps/slynxsys/pages/models.c:1323
 msgid "all (everything on the graphics card), auto, or a number"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1286
+#: apps/slynxsys/pages/models.c:1324
 msgid "anything else for llama-server, as on its command line"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1287
+#: apps/slynxsys/pages/models.c:1325
 msgid "chats at the same time (empty: llama-server decides)"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1288
+#: apps/slynxsys/pages/models.c:1326
 msgid "processor threads (empty: llama-server decides)"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1289
+#: apps/slynxsys/pages/models.c:1327
 msgid "tokens read in one go (empty: 2048)"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1290
+#: apps/slynxsys/pages/models.c:1328
 msgid "the same, per step on the card (empty: 512)"
 msgstr ""
 
 #. TRANSLATORS: flash attention: on, off, or automatic
-#: apps/slynxsys/pages/models.c:1292
+#: apps/slynxsys/pages/models.c:1330
 msgid "llama-server decides"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1292 apps/slynxsys/pages/web.c:183
+#: apps/slynxsys/pages/models.c:1330 apps/slynxsys/pages/web.c:183
 msgid "on"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1292 apps/slynxsys/pages/screen.c:300
+#: apps/slynxsys/pages/models.c:1330 apps/slynxsys/pages/screen.c:300
 #: apps/slynxsys/pages/web.c:183
 msgid "off"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1292
+#: apps/slynxsys/pages/models.c:1330
 msgid "auto"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1293
+#: apps/slynxsys/pages/models.c:1331
 msgid "llama-server decides (f16)"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1293
+#: apps/slynxsys/pages/models.c:1331
 msgid "f16: full"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1293
+#: apps/slynxsys/pages/models.c:1331
 msgid "q8_0: half the memory"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1294
+#: apps/slynxsys/pages/models.c:1332
 msgid "q4_0: a quarter, a bit rougher"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1298
+#: apps/slynxsys/pages/models.c:1336
 msgid "The model's own chat template (Jinja): needed for tools and thinking"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1299
+#: apps/slynxsys/pages/models.c:1337
 msgid "Keep it in memory (never swapped out)"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1300
+#: apps/slynxsys/pages/models.c:1338
 msgid "Read the file into memory instead of mapping it"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1304
+#: apps/slynxsys/pages/models.c:1342
 msgid "The model"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1306 apps/slynxsys/tooldlg.c:253
+#: apps/slynxsys/pages/models.c:1344 apps/slynxsys/tooldlg.c:253
 msgid "Description"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1307
+#: apps/slynxsys/pages/models.c:1345
 msgid "Model file"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1308
+#: apps/slynxsys/pages/models.c:1346
 msgid "Eyes"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1310
+#: apps/slynxsys/pages/models.c:1348
 msgid "Context"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1311
+#: apps/slynxsys/pages/models.c:1349
 msgid "GPU layers"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1312
+#: apps/slynxsys/pages/models.c:1350
 msgid "KV cache, keys"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1313
+#: apps/slynxsys/pages/models.c:1351
 msgid "KV cache, values"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1317
+#: apps/slynxsys/pages/models.c:1355
 msgid "Flash attention"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1318
+#: apps/slynxsys/pages/models.c:1356
 msgid "Parallel"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1320
+#: apps/slynxsys/pages/models.c:1358
 msgid "Batch"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1321
+#: apps/slynxsys/pages/models.c:1359
 msgid "Micro-batch"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1322
+#: apps/slynxsys/pages/models.c:1360
 msgid "Writing style"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1323
+#: apps/slynxsys/pages/models.c:1361
 msgid ""
 "What this model starts with. A chat program can send its own values with "
 "every message; those win."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1341 apps/slynxsys/pages/power.c:274
+#: apps/slynxsys/pages/models.c:1379 apps/slynxsys/pages/power.c:274
 msgid "More"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1343
+#: apps/slynxsys/pages/models.c:1381
 msgid "Other options"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1364
+#: apps/slynxsys/pages/models.c:1402
 msgid ""
 "The language models on this machine. slynx finds them by itself: your "
 "models, Ollama, or GGUF files (in ~/models, for example) with llama.cpp's "
 "llama-server to run them."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1369
+#: apps/slynxsys/pages/models.c:1407
 msgid "Find models…"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1382
-msgid "Models folder"
+#: apps/slynxsys/pages/models.c:1424 apps/slynxsys/pages/models.c:1428
+#, c-format
+msgid "empty: %s (found)"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1382
+#: apps/slynxsys/pages/models.c:1426
 msgid "~/models: where downloads go, searched first"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1384
+#: apps/slynxsys/pages/models.c:1430
+msgid "not found: install llama.cpp, or choose it"
+msgstr ""
+
+#: apps/slynxsys/pages/models.c:1431
+msgid "Models folder"
+msgstr ""
+
+#: apps/slynxsys/pages/models.c:1432
 msgid "llama-server"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1384
-msgid "empty: the one in your PATH"
-msgstr ""
-
-#: apps/slynxsys/pages/models.c:1386
+#: apps/slynxsys/pages/models.c:1434
 msgid "after 5 minutes"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1386
+#: apps/slynxsys/pages/models.c:1434
 msgid "after 10 minutes"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1386
+#: apps/slynxsys/pages/models.c:1434
 msgid "after 30 minutes"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1387
+#: apps/slynxsys/pages/models.c:1435
 msgid "after an hour"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1387 apps/slynxsys/pages/power.c:40
+#: apps/slynxsys/pages/models.c:1435 apps/slynxsys/pages/power.c:40
 #: apps/slynxsys/pages/power.c:290
 msgid "never"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1388
+#: apps/slynxsys/pages/models.c:1436
 msgid "Stop a model nobody uses"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1389
-msgid "Other machines"
-msgstr ""
-
-#: apps/slynxsys/pages/models.c:1389
-msgid "box, laptop: names from ~/.ssh/config"
-msgstr ""
-
-#: apps/slynxsys/pages/models.c:1393 apps/slynxsys/pages/pages.c:71
+#: apps/slynxsys/pages/models.c:1440 apps/slynxsys/pages/pages.c:72
 msgid "Models"
 msgstr ""
 
@@ -7956,7 +7959,7 @@ msgid ""
 "Another user's or the system's needs the administrator's password."
 msgstr ""
 
-#: apps/slynxsys/pages/monitor.c:417 apps/slynxsys/pages/pages.c:84
+#: apps/slynxsys/pages/monitor.c:417 apps/slynxsys/pages/pages.c:85
 msgid "Monitor"
 msgstr ""
 
@@ -8284,8 +8287,8 @@ msgstr ""
 msgid "Visible to others (3 minutes)"
 msgstr ""
 
-#: apps/slynxsys/pages/network.c:724 apps/slynxsys/pages/pages.c:82
-#: apps/slynxsys/pages/programs.c:560
+#: apps/slynxsys/pages/network.c:724 apps/slynxsys/pages/pages.c:83
+#: apps/slynxsys/pages/programs.c:555
 msgid "Network"
 msgstr ""
 
@@ -8293,32 +8296,36 @@ msgstr ""
 msgid "What will be here"
 msgstr ""
 
-#: apps/slynxsys/pages/pages.c:73 apps/slynxsys/pages/ports.c:221
+#: apps/slynxsys/pages/pages.c:72
+msgid "Machines"
+msgstr ""
+
+#: apps/slynxsys/pages/pages.c:74 apps/slynxsys/pages/ports.c:221
 msgid "Open ports"
 msgstr ""
 
-#: apps/slynxsys/pages/pages.c:73 apps/slynxsys/pages/ssh.c:1136
+#: apps/slynxsys/pages/pages.c:74 apps/slynxsys/pages/ssh.c:1136
 msgid "SSH"
 msgstr ""
 
-#: apps/slynxsys/pages/pages.c:75 apps/slynxsys/pages/updates.c:333
+#: apps/slynxsys/pages/pages.c:76 apps/slynxsys/pages/updates.c:333
 msgid "Updates"
 msgstr ""
 
-#: apps/slynxsys/pages/pages.c:76 apps/slynxsys/pages/wireguard.c:428
+#: apps/slynxsys/pages/pages.c:77 apps/slynxsys/pages/wireguard.c:428
 msgid "WireGuard"
 msgstr ""
 
-#: apps/slynxsys/pages/pages.c:77 apps/slynxsys/pages/remote.c:484
+#: apps/slynxsys/pages/pages.c:78 apps/slynxsys/pages/remote.c:484
 msgid "Remote machines"
 msgstr ""
 
-#: apps/slynxsys/pages/pages.c:82 apps/slynxsys/pages/programs.c:732
+#: apps/slynxsys/pages/pages.c:83 apps/slynxsys/pages/programs.c:727
 #: apps/slynxsys/pages/sound.c:292
 msgid "Sound"
 msgstr ""
 
-#: apps/slynxsys/pages/pages.c:84 apps/slynxsys/pages/sensors.c:223
+#: apps/slynxsys/pages/pages.c:85 apps/slynxsys/pages/sensors.c:223
 msgid "Sensors"
 msgstr ""
 
@@ -8622,509 +8629,512 @@ msgid ""
 "folders are shown (millerX, Thunar and the file dialogs use them too)."
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:152
+#: apps/slynxsys/pages/programs.c:150
 msgid "Nothing trusted yet: the question's Trusted button adds one"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:157
+#: apps/slynxsys/pages/programs.c:155
 msgid "Forget: it asks again"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:187
+#: apps/slynxsys/pages/programs.c:185
 msgid "   (git only)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:192
+#: apps/slynxsys/pages/programs.c:190
 msgid "None: every server in ~/.ssh/config is listed"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:197
+#: apps/slynxsys/pages/programs.c:195
 msgid "Show it in millerSX again"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:267
+#: apps/slynxsys/pages/programs.c:265
 msgid "Remove the bookmark"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:270
+#: apps/slynxsys/pages/programs.c:268
 msgid "None yet"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:337
+#: apps/slynxsys/pages/programs.c:335
 msgid ""
 "An address starting with sftp://, smb:// or rsh://, like sftp://server/"
 "folder."
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:360
+#: apps/slynxsys/pages/programs.c:358
 msgid "Added: it's in millerSX's bookmarks now."
 msgstr ""
 
 #. TRANSLATORS: a folder sorted its own way: "<folder>\tby <name|size|…>[, reversed]"; keep the tab
-#: apps/slynxsys/pages/programs.c:384
+#: apps/slynxsys/pages/programs.c:381
 #, c-format
 msgid "%s\tby %s%s"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:384
+#: apps/slynxsys/pages/programs.c:381
 msgid ", reversed"
 msgstr ""
 
-#. TRANSLATORS: after "by size, reversed" in the list of folders: shown as a list with details
-#: apps/slynxsys/pages/programs.c:387
-msgid ", details"
-msgstr ""
-
-#: apps/slynxsys/pages/programs.c:435
+#: apps/slynxsys/pages/programs.c:428
 msgid "   (not installed)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:478
+#: apps/slynxsys/pages/programs.c:471
 msgid "Look"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:479
+#: apps/slynxsys/pages/programs.c:472
 msgid "Show hidden files when it opens"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:480
+#: apps/slynxsys/pages/programs.c:473
 msgid "Folders above files"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:481
+#: apps/slynxsys/pages/programs.c:474
 msgid "Column width"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:482
+#: apps/slynxsys/pages/programs.c:475
 msgid "Preview at least"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:482
+#: apps/slynxsys/pages/programs.c:475
 msgid "px wide"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:484
+#: apps/slynxsys/pages/programs.c:477
 msgid "Unleash"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:487
+#: apps/slynxsys/pages/programs.c:480
 msgid "As touch mode: Classic with it, Unleashed without"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:488
+#: apps/slynxsys/pages/programs.c:481
 msgid "Classic: right click selects"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:489
+#: apps/slynxsys/pages/programs.c:482
 msgid "Unleashed: right click and drag only hold"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:490
+#: apps/slynxsys/pages/programs.c:483
 msgid "Clicks and drags"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:492
+#: apps/slynxsys/pages/programs.c:485
 msgid ""
 "Unleashed: a right click or a drag holds a file without selecting it, so the "
 "columns stay; a folder held still under a drag opens. As in millerX."
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:494
+#: apps/slynxsys/pages/programs.c:487
 msgid "Offer a restart when millerSX was updated"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:495
+#: apps/slynxsys/pages/programs.c:488
 msgid ""
 "The window comes back in the same folder. Off: the new version starts next "
 "time."
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:497 apps/slynxsys/pages/programs.c:500
+#: apps/slynxsys/pages/programs.c:490 apps/slynxsys/pages/programs.c:496
 msgid "Thumbnails"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:499 apps/slynxsys/pages/programs.c:701
+#: apps/slynxsys/pages/programs.c:493
+msgid "Folders show"
+msgstr ""
+
+#: apps/slynxsys/pages/programs.c:495 apps/slynxsys/pages/programs.c:696
 msgid "Always"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:499
+#: apps/slynxsys/pages/programs.c:495
 msgid "Not on network disks"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:499 apps/traffic/main.c:598
+#: apps/slynxsys/pages/programs.c:495 apps/traffic/main.c:598
 #: apps/traffic/main.c:613 apps/traffic/main.c:614
 msgid "Never"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:502
+#: apps/slynxsys/pages/programs.c:498
 msgid "Tiny (64)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:502
+#: apps/slynxsys/pages/programs.c:498
 msgid "Small (100)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:502
+#: apps/slynxsys/pages/programs.c:498
 msgid "Medium (200)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:502
+#: apps/slynxsys/pages/programs.c:498
 msgid "Large (400)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:504
+#: apps/slynxsys/pages/programs.c:500
 msgid "A name under each thumbnail"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:506
+#: apps/slynxsys/pages/programs.c:502
 msgid "ffmpeg (videos, covers, HEIC)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:508
+#: apps/slynxsys/pages/programs.c:504
 msgid "pdftoppm (PDF)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:511
+#: apps/slynxsys/pages/programs.c:507
 msgid "blender-thumbnailer (.blend pictures)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:511
+#: apps/slynxsys/pages/programs.c:507
 msgid "blender-thumbnailer (.blend): not installed"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:513
+#: apps/slynxsys/pages/programs.c:509
 msgid "The cache is shared with millerX and Thunar."
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:514
+#: apps/slynxsys/pages/programs.c:510
 msgid "Tidy the cache once a day"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:515
+#: apps/slynxsys/pages/programs.c:511
 msgid "Largest"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:516
+#: apps/slynxsys/pages/programs.c:512
 msgid "Unused for"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:516
+#: apps/slynxsys/pages/programs.c:512
 msgid "days, then it goes"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:519
+#: apps/slynxsys/pages/programs.c:515
 msgid "Clear…"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:522
+#: apps/slynxsys/pages/programs.c:518
 msgid "Its size"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:526
+#: apps/slynxsys/pages/programs.c:522
 msgid ""
-"Folders you sorted or showed their own way (in millerSX: right click → "
-"Show). The rest go by name, as a gallery."
+"Folders you sorted their own way (in millerSX: right click → Sort). The rest "
+"go by name."
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:537
+#: apps/slynxsys/pages/programs.c:525
+msgid "Sort by name again"
+msgstr ""
+
+#: apps/slynxsys/pages/programs.c:532
 msgid "By name, like other file managers"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:537
+#: apps/slynxsys/pages/programs.c:532
 msgid "By content too"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:538
+#: apps/slynxsys/pages/programs.c:533
 msgid "Recognise files"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:539
+#: apps/slynxsys/pages/programs.c:534
 msgid ""
 "By content: a “holiday.jpg” that is really a program shows and opens as what "
 "it is. Not a virus scanner."
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:541
+#: apps/slynxsys/pages/programs.c:536
 msgid "Ask before running programs, scripts and launchers"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:542
+#: apps/slynxsys/pages/programs.c:537
 msgid "Trust system programs (owned by root)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:543
+#: apps/slynxsys/pages/programs.c:538
 msgid ""
 "Trusted ones run without asking while they stay the same file (SHA-256); "
 "changed, it asks again. Your own files, sticks and network shares always ask."
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:550
+#: apps/slynxsys/pages/programs.c:545
 msgid "pkexec (Open as root)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:551
+#: apps/slynxsys/pages/programs.c:546
 msgid "Compare with"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:551
+#: apps/slynxsys/pages/programs.c:546
 msgid "auto: meld, kdiff3, kompare or diffuse"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:554
+#: apps/slynxsys/pages/programs.c:549
 msgid "Git actions in the right-click menu, inside a repository"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:555
+#: apps/slynxsys/pages/programs.c:550
 msgid "Colour file names by their Git state"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:556
+#: apps/slynxsys/pages/programs.c:551
 msgid "New files green, changed ones red. Never as root."
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:557
+#: apps/slynxsys/pages/programs.c:552
 msgid "Automount: a stick plugged in mounts itself and opens a window"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:558
+#: apps/slynxsys/pages/programs.c:553
 msgid ""
 "Off: you're told what was plugged in, with a button to mount it. Encrypted "
 "ones always wait for you."
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:561
+#: apps/slynxsys/pages/programs.c:556
 msgid ""
 "Your ~/.ssh/config servers are listed in the Computer column. Hidden ones "
 "(right click → Hide; git hosts from the start) can still be typed in: sftp://"
 "name/."
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:567
+#: apps/slynxsys/pages/programs.c:562
 msgid ""
 "Bookmarks: a click in millerSX's bookmark menu connects. Ctrl+D inside one "
 "adds it."
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:568
+#: apps/slynxsys/pages/programs.c:563
 msgid "sftp (ssh)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:568
+#: apps/slynxsys/pages/programs.c:563
 msgid "smb (Windows, NAS)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:568
+#: apps/slynxsys/pages/programs.c:563
 msgid "rsh (no encryption)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:575
+#: apps/slynxsys/pages/programs.c:570
 msgid "sftp://server/folder, smb://nas/share, rsh://host"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:576
+#: apps/slynxsys/pages/programs.c:571
 msgid "Name (or empty)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:589
+#: apps/slynxsys/pages/programs.c:584
 msgid "millerSX"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:599
+#: apps/slynxsys/pages/programs.c:594
 msgid "At start"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:602
+#: apps/slynxsys/pages/programs.c:597
 msgid "A new document"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:602
+#: apps/slynxsys/pages/programs.c:597
 msgid "What was open last time"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:603
+#: apps/slynxsys/pages/programs.c:598
 msgid "Opens with"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:605
+#: apps/slynxsys/pages/programs.c:600
 msgid "Tab key"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:606
+#: apps/slynxsys/pages/programs.c:601
 msgid "Width"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:606
+#: apps/slynxsys/pages/programs.c:601
 msgid "spaces"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:607
+#: apps/slynxsys/pages/programs.c:602
 msgid "Tab types spaces"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:609
+#: apps/slynxsys/pages/programs.c:604
 msgid "Spaces"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:610
+#: apps/slynxsys/pages/programs.c:605
 msgid "Show spaces and tabs"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:611
+#: apps/slynxsys/pages/programs.c:606
 msgid "Trim line ends on save"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:612
+#: apps/slynxsys/pages/programs.c:607
 msgid "Wrap long lines"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:665
+#: apps/slynxsys/pages/programs.c:660
 msgid "Snip key"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:666
+#: apps/slynxsys/pages/programs.c:661
 msgid "Print key"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:668
+#: apps/slynxsys/pages/programs.c:663
 msgid "Show it"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:668
+#: apps/slynxsys/pages/programs.c:663
 msgid "Save + copy"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:670
+#: apps/slynxsys/pages/programs.c:665
 msgid "After a key"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:672
+#: apps/slynxsys/pages/programs.c:667
 msgid "From the menu"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:673
+#: apps/slynxsys/pages/programs.c:668
 msgid "Area"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:674
+#: apps/slynxsys/pages/programs.c:669
 msgid "The mouse pointer in the picture"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:676
+#: apps/slynxsys/pages/programs.c:671
 msgid "Saved in"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:677
+#: apps/slynxsys/pages/programs.c:672
 msgid "your Pictures folder"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:686
+#: apps/slynxsys/pages/programs.c:681
 msgid "slynxshot"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:695
+#: apps/slynxsys/pages/programs.c:690
 msgid "History"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:696
+#: apps/slynxsys/pages/programs.c:691
 msgid "Remember copied texts"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:697
+#: apps/slynxsys/pages/programs.c:692
 msgid "Keep"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:697
+#: apps/slynxsys/pages/programs.c:692
 msgid "texts"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:698
+#: apps/slynxsys/pages/programs.c:693
 msgid ""
 "In memory only, never on disk; slynxcontrol shows the last ones, a click "
 "copies one again. Switched off, they are forgotten at once."
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:702
+#: apps/slynxsys/pages/programs.c:697
 msgid ""
 "What you copy stays when the program you copied from closes. Passwords never "
 "stay: what a password manager marks as one goes with its program."
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:707
+#: apps/slynxsys/pages/programs.c:702
 msgid "slynxclip"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:717
+#: apps/slynxsys/pages/programs.c:712
 msgid "Show the bar"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:719
+#: apps/slynxsys/pages/programs.c:714
 msgid "Always visible"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:720
+#: apps/slynxsys/pages/programs.c:715
 msgid "Intelligent (hides while a window lies over it)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:721
+#: apps/slynxsys/pages/programs.c:716
 msgid "Auto (shows when the mouse comes to the bottom edge)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:722
+#: apps/slynxsys/pages/programs.c:717
 msgid "Hiding"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:723
+#: apps/slynxsys/pages/programs.c:718
 msgid "Clock"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:725
+#: apps/slynxsys/pages/programs.c:720
 msgid "Time (14:05)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:725
+#: apps/slynxsys/pages/programs.c:720
 msgid "Date and time (Fri 27 Nov  14:05)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:726
+#: apps/slynxsys/pages/programs.c:721
 msgid "With seconds (14:05:09)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:727
+#: apps/slynxsys/pages/programs.c:722
 msgid "Shows"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:729
+#: apps/slynxsys/pages/programs.c:724
 msgid "On the right"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:730
+#: apps/slynxsys/pages/programs.c:725
 msgid "Workspaces (when there is more than one)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:731
+#: apps/slynxsys/pages/programs.c:726
 msgid "Network (a lock while a VPN is up)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:733
+#: apps/slynxsys/pages/programs.c:728
 msgid "Clipboard (while slynxclip runs)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:734
+#: apps/slynxsys/pages/programs.c:729
 msgid ""
 "Network: a click opens its page, a right click switches VPNs on or off. "
 "Sound: a click shows a volume slider, the wheel makes it louder or quieter, "
 "a middle click mutes. Clipboard: a click shows what you copied before."
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:748
+#: apps/slynxsys/pages/programs.c:743
 msgid "Saved, but slynxbar isn't installed."
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:765
+#: apps/slynxsys/pages/programs.c:760
 msgid "Defaults"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:790 apps/slynxsys/pages/services.c:194
+#: apps/slynxsys/pages/programs.c:785 apps/slynxsys/pages/services.c:194
 msgid "Services at boot"
 msgstr ""
 
@@ -11073,37 +11083,46 @@ msgstr ""
 msgid "Its file has more lines slynx doesn't show: they stay as they are."
 msgstr ""
 
-#: apps/slynxsys/tools.c:329
+#: apps/slynxsys/tools.c:340
+msgid "Nothing runs there."
+msgstr ""
+
+#: apps/slynxsys/tools.c:350
 #, c-format
 msgid "Stopping %s …"
 msgstr ""
 
-#: apps/slynxsys/tools.c:334
+#: apps/slynxsys/tools.c:355
 #, c-format
 msgid "%s isn't running here."
 msgstr ""
 
-#: apps/slynxsys/tools.c:345
+#: apps/slynxsys/tools.c:366
 #, c-format
 msgid "%s stopped."
 msgstr ""
 
-#: apps/slynxsys/tools.c:352
+#: apps/slynxsys/tools.c:375
+#, c-format
+msgid "%s isn't known on %s any more."
+msgstr ""
+
+#: apps/slynxsys/tools.c:381
 #, c-format
 msgid "%s has no start command."
 msgstr ""
 
-#: apps/slynxsys/tools.c:366
+#: apps/slynxsys/tools.c:395
 #, c-format
 msgid "%s is already running."
 msgstr ""
 
-#: apps/slynxsys/tools.c:371
+#: apps/slynxsys/tools.c:400
 #, c-format
 msgid "Couldn't start %s."
 msgstr ""
 
-#: apps/slynxsys/tools.c:475 apps/slynxsys/tools.c:499
+#: apps/slynxsys/tools.c:504 apps/slynxsys/tools.c:528
 #, c-format
 msgid "Couldn't write %s: %s"
 msgstr ""

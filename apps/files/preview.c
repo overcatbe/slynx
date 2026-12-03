@@ -97,6 +97,7 @@ typedef struct {
     int cols, tw, rows_h;           /* as last painted: columns, tile width, a row's height */
     int details;                    /* the folder's view is Details: a list, not tiles */
     FolderSort fsort;               /* the folder's order, as it was read */
+    int bar[3][4];                  /* a folder's bar on top: Gallery, Details, ✕ (x, y, w, h; w 0: none) */
     int hx[6], hw[6], hby[6], nh, head_h;   /* the Details list's headers as last painted */
     int gx, gy, gw, gh;             /* the gallery's area as last painted */
     struct timeval last_click;
@@ -1276,6 +1277,80 @@ static void draw_lines(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
     sx_canvas_unclip(c);
 }
 
+/* ---- the bar on top of a folder's preview (random_guy, LQ; as millerX's):
+ *   Gallery | Details   how every folder shows its files (slynxsys → Programs → millerSX too)
+ *   then, when the folder is sorted its own way, how, as its column's bar says
+ *   ✕                   that folder by name again ---- */
+static void rect_line(SxCanvas *c, const XftColor *col, int x, int y, int w, int h)
+{
+    sx_fill(c, col, x, y, w, 1);
+    sx_fill(c, col, x, y + h - 1, w, 1);
+    sx_fill(c, col, x, y, 1, h);
+    sx_fill(c, col, x + w - 1, y, 1, h);
+}
+
+static int folder_bar(Prev *p, SxCanvas *c, int x, int y, int room)
+{
+    SxApp *a = p->base.win->app;
+    SxTheme *t = &a->theme;
+    int bh = sx_control_height(a), in = sx_px(a, 12), fh = sx_font_height(a->font), bx = x;
+    /* TRANSLATORS: the bar on top of a folder's preview: its files as thumbnails, or as a list */
+    const char *lab[2] = { _("Gallery"), _("Details") };
+    for (int k = 0; k < 2; k++) {
+        int tw = sx_text_width(a, a->font, lab[k]) + 2 * in, on = (k == 1) == (SET.folder_details != 0);
+        XftColor fill;
+        sx_color_mix(a, &t->bg, on ? &t->accent : &t->fg, on ? 30 : 6, &fill);
+        sx_fill(c, &fill, bx, y, tw, bh);
+        rect_line(c, &t->border, bx, y, tw, bh);
+        sx_text(c, a->font, on ? &t->fg : &t->dim, bx + in, y + (bh - fh) / 2, lab[k]);
+        p->bar[k][0] = bx, p->bar[k][1] = y, p->bar[k][2] = tw, p->bar[k][3] = bh;
+        bx += tw - 1;
+    }
+    p->bar[2][2] = 0;
+    FolderSort fs = p->fsort;
+    if (fs.by != SORT_NAME || fs.reverse) {     /* "sorted by date, newest first   ✕" */
+        XftFont *sf = a->font_small ? a->font_small : a->font;
+        int xw = sx_text_width(a, a->font, "✕"), tx = bx + in, xx = x + room - xw;
+        char s[200], fit[200];
+        snprintf(s, sizeof s, _("sorted by %s"), sort_describe(fs));
+        if (xx - in > tx) {
+            sx_text_fit(a, sf, s, xx - in - tx, fit, sizeof fit);
+            sx_text(c, sf, &t->dim, tx, y + (bh - sx_font_height(sf)) / 2, fit);
+        }
+        sx_text(c, a->font, &t->fg, xx, y + (bh - fh) / 2, "✕");
+        p->bar[2][0] = xx - in / 2, p->bar[2][1] = y, p->bar[2][2] = xw + in, p->bar[2][3] = bh;
+    }
+    return y + bh;
+}
+
+/* a click on the bar: 0 Gallery, 1 Details, 2 ✕; -1 not on it */
+static int bar_at(Prev *p, int ax, int ay)
+{
+    for (int k = 0; k < 3; k++)
+        if (p->bar[k][2] && ax >= p->bar[k][0] && ax < p->bar[k][0] + p->bar[k][2] && ay >= p->bar[k][1] &&
+            ay < p->bar[k][1] + p->bar[k][3])
+            return k;
+    return -1;
+}
+
+static void bar_pick(Prev *p, int k)
+{
+    SxApp *a = p->base.win->app;
+    char path[PATH_MAX];
+    snprintf(path, sizeof path, "%s", p->path);
+    if (k == 2) {                   /* this folder by name again */
+        sort_set(path, (FolderSort) { SORT_NAME, 0, SET.folder_details });
+        files_sorting_changed(path);
+        return;
+    }
+    if (k == SET.folder_details)
+        return;
+    SET.folder_details = k;         /* every folder: kept, and every millerSX hears it (settings_saved) */
+    sx_setting_put("miller", "folder-details", k ? "on" : "off");
+    sx_settings_save(a, "miller");
+    files_sorting_changed(path);
+}
+
 static void paint(SxWidget *w, SxCanvas *c)
 {
     Prev *p = (Prev *) w;
@@ -1286,6 +1361,8 @@ static void paint(SxWidget *w, SxCanvas *c)
     if (!p->has)
         return;
     int pad = sx_px(a, 16), x = w->x + pad, room = w->w - 2 * pad, y = w->y + pad;
+    if (p->is_dir)                  /* Gallery | Details for all folders, its own order, ✕ (as millerX) */
+        y = folder_bar(p, c, x, y, room) + pad;
     /* the name */
     const char *name = strrchr(p->path, '/') ? strrchr(p->path, '/') + 1 : p->path;
     char fit[600];
@@ -1425,6 +1502,12 @@ static void press(SxWidget *w, int x, int y, int button)
     }
     if (!p->is_dir || (button != 1 && button != 3))
         return;
+    int on_bar = bar_at(p, w->x + x, w->y + y);
+    if (on_bar >= 0) {
+        if (button == 1)
+            bar_pick(p, on_bar);
+        return;
+    }
     if (button == 1 && list_header_click(p, w->x + x, w->y + y))
         return;
     int i = gallery_at(p, w->x + x, w->y + y);

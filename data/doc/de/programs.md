@@ -80,8 +80,9 @@ und was du wählst, wird rechts gezeigt: ein Bild, an den Bereich angepasst, Sei
 eines Videos, das Cover einer Musikdatei, der Anfang einer Textdatei, was in einem Archiv ist, und die Details
 (Größe, Datum, Rechte, Besitzer); ein Doppelklick auf ein Bild öffnet es. Ein Ordner zeigt seine
 Bilder als Galerie oder, wenn du willst, als Liste mit Größe, Typ, Datum, Rechten und Besitzer:
-Rechtsklick → „…“ anzeigen → Ansicht → Details, pro Ordner, neben seiner eigenen Reihenfolge (ein Klick
-auf eine Spaltenüberschrift sortiert ihn).
+die Leiste oben in der Vorschau eines Ordners schaltet alle Ordner zwischen Galerie und Details um
+(ebenso slynxsys → Programme → millerSX → Ordner zeigen); ein Klick auf eine Spaltenüberschrift
+sortiert den Ordner. Rechtsklick → „…“ sortieren gibt einem Ordner seine eigene Reihenfolge.
 
 Oben entlang: Hoch, Persönlicher Ordner, `/` (Computer: deine Platten, USB-Sticks und Freigaben, mit Einhängen und sicherem
 Entfernen), Lesezeichen, der Ort (tipp einen Pfad, Eingabe geht hin), Suchen und das Menü (neues Fenster,
