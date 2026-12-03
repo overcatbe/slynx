@@ -23,7 +23,17 @@ Installed from source before (meson install, under /usr/local)? Remove that firs
 folder: ninja -C build uninstall. Otherwise there are two copies, and /usr/local's comes first.
 
 The traffic guard: /etc/rc.d/rc.slynx-guard (on while it's executable: chmod -x switches it off).
-doinst.sh adds its start and stop lines to rc.local and rc.local_shutdown, once. removepkg takes
-the whole package away, rc.slynx-guard included; the lines in rc.local and rc.local_shutdown stay
-(they do nothing without rc.slynx-guard): delete the block starting "# the slynx traffic guard"
-by hand if you like. Your own settings stay in ~/.config/slynx.
+doinst.sh adds its start and stop lines to rc.local and rc.local_shutdown, once.
+
+Removing slynx: removepkg takes the package away. What stays, as with any Slackware package:
+- /etc/rc.d/rc.slynx-guard: it comes as a .new config file, so removepkg doesn't count it as
+  the package's. Left alone it does nothing (without slynx-guardd it neither starts nor stops).
+- /var/log/slynx-guard.log (and .old): logs stay.
+- the "# the slynx traffic guard" blocks in rc.local and rc.local_shutdown (they only run while
+  rc.slynx-guard is executable).
+- each user's ~/.config/slynx, ~/.cache/slynx, ~/.local/share/slynx and ~/.local/state/slynx.
+To clean up, as root:
+
+  rm -f /etc/rc.d/rc.slynx-guard /var/log/slynx-guard.log /var/log/slynx-guard.log.old
+
+then delete those blocks from rc.local and rc.local_shutdown by hand.

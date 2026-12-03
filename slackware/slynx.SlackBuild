@@ -3,8 +3,9 @@
 # Copyright (C) 2026 overcatbe
 #
 # Slackware build script for slynx: the desktop (slynx-wm, slynxsys, millerSX, slynxterm …).
-# The package goes under /usr; removepkg takes all of it away again, the traffic guard's
-# /etc/rc.d/rc.slynx-guard included. What doinst.sh adds to rc.local stays (README).
+# The package goes under /usr; removepkg takes it away again. The traffic guard's
+# /etc/rc.d/rc.slynx-guard (a .new config file), its log and what doinst.sh adds to rc.local stay
+# (README: Removing slynx).
 
 cd $(dirname $0) ; CWD=$(pwd)
 

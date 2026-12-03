@@ -21,10 +21,13 @@ case "$1" in
     fi
     ;;
   stop)
-    echo "Stopping the slynx traffic guard."
-    "$GUARDD" --stop
+    if [ -x "$GUARDD" ]; then           # slynx removed, this file left: nothing to stop
+      echo "Stopping the slynx traffic guard."
+      "$GUARDD" --stop
+    fi
     ;;
   restart)
+    [ -x "$GUARDD" ] || exit 0
     "$GUARDD" --stop
     for i in 1 2 3 4 5 6 7 8 9 10; do
       guard_running || break

@@ -207,9 +207,11 @@ static int nft(const char *script)
     return pclose(p) == 0;
 }
 
+/* our table away; "add" first (nothing if it's there), so the delete can't fail on a first start
+ * after boot (it printed "Could not process rule" on the console there: brobr, LQ 2026-12-03) */
 static void rules_off(void)
 {
-    nft("delete table inet slynx_guard\n");
+    nft("add table inet slynx_guard\ndelete table inet slynx_guard\n");
 }
 
 static void log_open(void)
