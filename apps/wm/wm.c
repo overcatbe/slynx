@@ -49,7 +49,7 @@ enum {
     NET_TYPE_DESKTOP, NET_TYPE_SPLASH, NET_TYPE_NOTIFICATION, NET_TYPE_TOOLTIP, NET_TYPE_DROPDOWN,
     NET_TYPE_POPUP, NET_TYPE_DIALOG, NET_CLOSE, NET_EXTENTS, MOTIF_HINTS, WM_CHANGE, NET_HIDDEN, NET_WM_ICON,
     NET_STRUT, NET_STRUT_PARTIAL, NET_WORKAREA, NET_N_DESKTOPS, NET_CUR_DESKTOP, NET_WM_DESKTOP,
-    NET_DESKTOP_NAMES, N_ATOMS
+    NET_DESKTOP_NAMES, NET_ABOVE, N_ATOMS
 };
 static const char *ATOM_NAMES[N_ATOMS] = {
     "WM_PROTOCOLS", "WM_DELETE_WINDOW", "WM_TAKE_FOCUS", "WM_STATE", "UTF8_STRING", "_NET_SUPPORTED",
@@ -60,7 +60,7 @@ static const char *ATOM_NAMES[N_ATOMS] = {
     "_NET_WM_WINDOW_TYPE_DROPDOWN_MENU", "_NET_WM_WINDOW_TYPE_POPUP_MENU", "_NET_WM_WINDOW_TYPE_DIALOG",
     "_NET_CLOSE_WINDOW", "_NET_FRAME_EXTENTS", "_MOTIF_WM_HINTS", "WM_CHANGE_STATE", "_NET_WM_STATE_HIDDEN", "_NET_WM_ICON",
     "_NET_WM_STRUT", "_NET_WM_STRUT_PARTIAL", "_NET_WORKAREA", "_NET_NUMBER_OF_DESKTOPS",
-    "_NET_CURRENT_DESKTOP", "_NET_WM_DESKTOP", "_NET_DESKTOP_NAMES",
+    "_NET_CURRENT_DESKTOP", "_NET_WM_DESKTOP", "_NET_DESKTOP_NAMES", "_NET_WM_STATE_ABOVE",
 };
 static Atom AT[N_ATOMS];
 
@@ -76,10 +76,11 @@ typedef struct Client {
     SxImage *icon;              /* its own icon (_NET_WM_ICON), for the title bar if the theme wants it */
     char letter[2];             /* "slynx icons only" and none drawn yet: its letter, written */
     int decorated, maximized, fullscreen, minimized;
+    int above;                  /* pinned: always on top of the others (the pin, _NET_WM_STATE_ABOVE) */
     int sx, sy, sw, sh;         /* where it was before maximising / fullscreen */
     int min_w, min_h;
     int ignore_unmap;           /* unmaps we caused ourselves (reparenting) */
-    int hot, down;              /* title button under the mouse / pressed: 0 none, 1 close, 2 maximise, 3 minimise */
+    int hot, down;              /* title button under the mouse / pressed: 0 none, 1 close, 2 maximise, 3 minimise, 4 pin */
     int can_delete, take_focus, wants_input;
     int argb;                   /* a see-through program: its frame is 32 bits too, so the alpha survives */
     int desk;                   /* its workspace (0 …), -1 on all of them */
@@ -377,7 +378,7 @@ static void update_client_list(void)
 
 static void set_net_state(Client *c)
 {
-    Atom s[4];
+    Atom s[5];
     int n = 0;
     if (c->minimized)
         s[n++] = AT[NET_HIDDEN];
@@ -387,10 +388,24 @@ static void set_net_state(Client *c)
         s[n++] = AT[NET_MAX_V];
         s[n++] = AT[NET_MAX_H];
     }
+    if (c->above)
+        s[n++] = AT[NET_ABOVE];
     XChangeProperty(D, c->win, AT[NET_STATE], XA_ATOM, 32, PropModeReplace, (unsigned char *) s, n);
 }
 
 /* ---- drawing the frame ---- */
+#define N_BUTTONS 4                     /* × close, □ maximise, – minimise, the pin (always on top) */
+
+/* the pin: a pushpin's round head and its needle, slanted; pinned: filled in the accent */
+static void draw_pin(SxCanvas *cv, const XftColor *ink, const XftColor *fill, const XftColor *bar, double cx,
+                     double cy, double s, double lw)
+{
+    double hx = cx + s * 0.35, hy = cy - s * 0.35, r = s * 0.55;
+    sx_line(cv, fill ? fill : ink, hx - r * 0.7, hy + r * 0.7, cx - s, cy + s, lw * 1.3);   /* the needle */
+    sx_circle(cv, fill ? fill : ink, hx, hy, r);
+    if (!fill)                          /* not pinned: the head a ring */
+        sx_circle(cv, bar, hx, hy, r - lw * 1.3);
+}
 static void button_box(Client *c, int which, int *x, int *y, int *w, int *h)
 {
     int s = c->t;
@@ -413,8 +428,8 @@ static void draw_frame(Client *c)
     sx_fill(cv, bar, c->b, c->b, c->w - 2 * c->b, c->t);
     sx_bevel(cv, A, bar, c->b, c->b, c->w - 2 * c->b, c->t, 0, 0);   /* 3D (theme "bevel"): a soft gradient */
     if (c->t) {
-        /* the three buttons on the right: × close, □ maximise, – minimise (to slynxcontrol) */
-        for (int which = 1; which <= 3; which++) {
+        /* the buttons on the right: × close, □ maximise, – minimise (to slynxcontrol), the pin */
+        for (int which = 1; which <= N_BUTTONS; which++) {
             int bx, by, bw, bh;
             button_box(c, which, &bx, &by, &bw, &bh);
             if (c->hot == which) {
@@ -433,6 +448,8 @@ static void draw_frame(Client *c)
             } else if (which == 3) {
                 double h = s * 0.9;
                 sx_fill(cv, ink, (int) (cx - h), (int) (cy + h - lw), (int) (2 * h), (int) (lw * 1.2 + 0.5));
+            } else if (which == 4) {
+                draw_pin(cv, ink, c->above ? &t->accent : NULL, bar, cx, cy, s * 0.9, lw);
             } else {
                 double h = s * 0.9;
                 sx_fill(cv, ink, (int) (cx - h), (int) (cy - h), (int) (2 * h), (int) lw);
@@ -445,7 +462,7 @@ static void draw_frame(Client *c)
         }
         /* the title, cut short before the buttons */
         int bx, by, bw, bh;
-        button_box(c, 3, &bx, &by, &bw, &bh);
+        button_box(c, N_BUTTONS, &bx, &by, &bw, &bh);
         int pad = sx_px(A, t->padding), tx = c->b + pad;
         if ((c->icon || c->letter[0]) && icons_in_titles()) {   /* tiny: as tall as the title's letters */
             int is = sx_font_height(A->font);
@@ -605,8 +622,27 @@ static void raise_client(Client *c)
 {
     XRaiseWindow(D, c->frame);
     place_grip(c);
-    if (!c->fullscreen)
-        docks_on_top();             /* a bar stays over windows; a fullscreen game stays over it */
+    if (c->fullscreen)
+        return;                     /* a fullscreen game stays over everything */
+    /* the pinned ones stay over the others: up again, unless this is one of them */
+    if (!c->above)
+        for (Client *p = CLIENTS; p; p = p->next)
+            if (p->above && p != c && !p->minimized && !p->away) {
+                XRaiseWindow(D, p->frame);
+                place_grip(p);
+            }
+    docks_on_top();                 /* a bar stays over windows */
+}
+
+/* pinned or not: on top of the others from now on (several may be) */
+static void set_above(Client *c, int on)
+{
+    if (c->above == !!on)
+        return;
+    c->above = !!on;
+    set_net_state(c);
+    draw_frame(c);
+    raise_client(c);
 }
 
 /* programs that redraw nonstop doing nothing (Steam: its whole window 60 times a second) are
@@ -1108,6 +1144,8 @@ static void manage(Window w)
                 set_fullscreen(c, 1);
             if (st[i] == AT[NET_MAX_V] || st[i] == AT[NET_MAX_H])
                 set_maximized(c, 1);
+            if (st[i] == AT[NET_ABOVE])
+                set_above(c, 1);
         }
         XFree(st);
     }
@@ -1341,7 +1379,7 @@ static void on_button_press(XButtonEvent *e)
     /* the frame: a title button, or the title bar to drag */
     if (e->button != Button1)
         return;
-    for (int which = 1; which <= 3; which++) {
+    for (int which = 1; which <= N_BUTTONS; which++) {
         int bx, by, bw, bh;
         button_box(c, which, &bx, &by, &bw, &bh);
         if (e->x >= bx && e->x < bx + bw && e->y >= by && e->y < by + bh) {
@@ -1400,6 +1438,8 @@ static void on_button_release(XButtonEvent *e)
     if (c->hot == which) {
         if (which == 1)
             close_client(c);
+        else if (which == 4)
+            set_above(c, !c->above);        /* the pin */
         else if (which == 2)
             set_maximized(c, !c->maximized);
         else {
@@ -1447,7 +1487,7 @@ static void on_motion(XMotionEvent *e)
     if (e->window != c->frame)
         return;
     int hot = 0;
-    for (int which = 1; which <= 3; which++) {
+    for (int which = 1; which <= N_BUTTONS; which++) {
         int bx, by, bw, bh;
         button_box(c, which, &bx, &by, &bw, &bh);
         if (e->x >= bx && e->x < bx + bw && e->y >= by && e->y < by + bh)
@@ -1515,6 +1555,8 @@ static void on_client_message(XClientMessageEvent *e)
                 set_fullscreen(c, act == 2 ? !c->fullscreen : act);
             else if (s == AT[NET_MAX_V] || s == AT[NET_MAX_H])
                 set_maximized(c, act == 2 ? !c->maximized : act);
+            else if (s == AT[NET_ABOVE])     /* a program pins itself (a video's picture-in-picture), or a menu */
+                set_above(c, act == 2 ? !c->above : act);
         }
     } else if (e->message_type == AT[NET_ACTIVE]) {
         if (e->data.l[0] == 2)          /* you chose it (slynxcontrol, a pager) */
@@ -2492,7 +2534,7 @@ int main(void)
                          AT[NET_STATE], AT[NET_FULLSCREEN], AT[NET_MAX_V], AT[NET_MAX_H], AT[NET_TYPE],
                          AT[NET_CLOSE], AT[NET_EXTENTS], AT[NET_STRUT], AT[NET_STRUT_PARTIAL],
                          AT[NET_WORKAREA], AT[NET_N_DESKTOPS], AT[NET_CUR_DESKTOP], AT[NET_WM_DESKTOP],
-                         AT[NET_DESKTOP_NAMES], AT[NET_HIDDEN],
+                         AT[NET_DESKTOP_NAMES], AT[NET_HIDDEN], AT[NET_ABOVE],
                          XInternAtom(D, "_NET_WM_MOVERESIZE", False) };
     XChangeProperty(D, ROOT, AT[NET_SUPPORTED], XA_ATOM, 32, PropModeReplace, (unsigned char *) supported,
                     sizeof supported / sizeof supported[0]);
