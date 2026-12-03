@@ -1030,10 +1030,24 @@ static void context_do(SxMenu *m, int item, void *d)
         break;
     }
     case CM_SUMS: sums_open(M.app, p); break;
-    case CM_WALLPAPER:                  /* into the theme: slynx-wm paints it at once */
-        sx_theme_set(M.app, "desktop-picture", p);
-        sx_theme_save(M.app);
+    case CM_WALLPAPER: {                /* handed to slynxsys (settings are its): a note with the
+                                         * picture, and Appearance → Edit, where you see it and Save */
+        char note[PATH_MAX];
+        const char *xdg = getenv("XDG_CACHE_HOME"), *home = getenv("HOME");
+        if (xdg && *xdg == '/')
+            snprintf(note, sizeof note, "%s/slynx/wallpaper-set", xdg);
+        else
+            snprintf(note, sizeof note, "%s/.cache/slynx/wallpaper-set", home ? home : "");
+        sx_mkdirs_for(note, 0755);
+        FILE *f = fopen(note, "w");
+        if (f) {
+            fprintf(f, "%s\n", p);
+            fclose(f);
+            char *argv[] = { "slynxsys", "--page", "desktop/appearance/Edit", NULL };
+            sx_spawn(argv, NULL);
+        }
         break;
+    }
     case CM_PROPS: {
         char **v;
         int n = files_selected_paths(&v);
@@ -1351,7 +1365,7 @@ static void context_menu(int on_item)
                 sx_menu_add_sub(m, _("Set default"), setdefault_menu(M.app, p));
             /* a picture of this machine (never one on a server: slynx-wm would wait for it) */
             if (marked_count() <= 1 && sx_pic_is_picture(p) && !sx_path_on_network(p))
-                CM(_("Set as wallpaper"), CM_WALLPAPER);
+                CM(_("Set as wallpaper…"), CM_WALLPAPER);
         }
         sx_menu_add_separator(m);
         CM(_("Cut\tCtrl+X"), CM_CUT);

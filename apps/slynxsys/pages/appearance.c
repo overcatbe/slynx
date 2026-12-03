@@ -123,20 +123,17 @@ static void choose_picture(SxWidget *w, void *data)
     (void) data;
     if (CHOOSING)
         return;
+    /* the wallpapers folder (~/.local/share/slynx/wallpapers: imported themes put their pictures
+     * there, yours may live there too), made if it isn't there; millerSX shows them as pictures,
+     * and from there you go anywhere else */
     char start[1024];
-    const char *now = sx_theme_get("desktop-picture");
-    const char *home = getenv("HOME");
-    struct stat st;
-    if (now && *now) {
-        snprintf(start, sizeof start, "%s", now);
-        char *sl = strrchr(start, '/');
-        if (sl)
-            *(sl == start ? sl + 1 : sl) = 0;
-    } else {
-        snprintf(start, sizeof start, "%s/Pictures", home ? home : "");
-        if (stat(start, &st) != 0 || !S_ISDIR(st.st_mode))
-            snprintf(start, sizeof start, "%s", home ? home : "/");
-    }
+    const char *home = getenv("HOME"), *xdg = getenv("XDG_DATA_HOME");
+    if (xdg && *xdg == '/')
+        snprintf(start, sizeof start, "%s/slynx/wallpapers", xdg);
+    else
+        snprintf(start, sizeof start, "%s/.local/share/slynx/wallpapers", home ? home : "");
+    if (sx_mkdirs(start, 0755) != 0)
+        snprintf(start, sizeof start, "%s", home ? home : "/");
     char *argv[] = { "millersx", "--choose", "file", start, NULL };
     if (sx_run_async(w->win->app, argv, NULL, NULL, SX_RUN_QUIET, picture_chosen, NULL) >= 0)
         CHOOSING = 1;
@@ -1518,6 +1515,32 @@ static void load(SysForm *f)
     show_name();
     form_show_tab(f, TAB);
     form_show_apply(f, TAB == TAB_FONTS || TAB == TAB_TOUCH || TAB == TAB_LANGUAGE || (TAB == TAB_SCREEN && screen_changed()));
+    /* millerSX's "Set as wallpaper…": its note (~/.cache/slynx/wallpaper-set, the picture's path)
+     * taken: the picture set here, in the preview, for you to Save (or not) */
+    char note[1024], path[1024] = "";
+    const char *xdg = getenv("XDG_CACHE_HOME"), *home = getenv("HOME");
+    if (xdg && *xdg == '/')
+        snprintf(note, sizeof note, "%s/slynx/wallpaper-set", xdg);
+    else
+        snprintf(note, sizeof note, "%s/.cache/slynx/wallpaper-set", home ? home : "");
+    FILE *nf = fopen(note, "r");
+    if (nf) {
+        if (fgets(path, sizeof path, nf))
+            path[strcspn(path, "\n")] = 0;
+        fclose(nf);
+        unlink(note);
+    }
+    if (*path && TAB == TAB_THEME && sx_pic_is_picture(path) && !sx_path_on_network(path)) {
+        sx_theme_set(form_window(f)->app, "desktop-picture", path);
+        form_theme_refresh(f);
+        form_changed(f);
+        if (PREVIEW)
+            sx_widget_redraw(PREVIEW);
+        const char *base = strrchr(path, '/') ? strrchr(path, '/') + 1 : path;
+        char msg[600];
+        snprintf(msg, sizeof msg, _("%s is the desktop picture here now: Save keeps it."), base);
+        sys_status(msg);
+    }
 }
 
 const SysPage page_appearance = {
