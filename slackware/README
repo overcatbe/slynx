@@ -37,3 +37,9 @@ To clean up, as root:
   rm -f /etc/rc.d/rc.slynx-guard /var/log/slynx-guard.log /var/log/slynx-guard.log.old
 
 then delete those blocks from rc.local and rc.local_shutdown by hand.
+
+Or let extras/slynx-clean (in the source tarball) do all of it: `sh slynx-clean` shows what it
+would take away, `--do` takes it, as you for your home (the slynx blocks in GTK's gtk.css,
+fontconfig's 50-slynx.conf, slynx's colours in kdeglobals) and as root for the system (the guard,
+slynx's rc.firewall, its SSH and PAM lines, the browsers' slynx.json). `--own` also removes
+slynx's own folders, after asking (the slynx keyring is in them).
