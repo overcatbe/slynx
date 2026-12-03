@@ -795,6 +795,263 @@ static void on_tab(SxWidget *w, void *data)
     form_show_apply(FORM, TAB == TAB_FONTS || TAB == TAB_TOUCH || TAB == TAB_LANGUAGE || (TAB == TAB_SCREEN && screen_changed()));   /* Screen: only for the screens */
 }
 
+/* ---- Import… and Export…: a theme is one small text file; its wallpaper travels beside it ----
+ * Import: a theme file you picked goes into ~/.config/slynx/themes (another name if one is there
+ * already: "lynx 2"); if it names a picture (desktop-picture: its file name counts, the path
+ * doesn't) and that picture lies next to the theme file, it goes into ~/.local/share/slynx/wallpapers
+ * and the theme points there. From the internet, so checked: only "key = value" lines and comments,
+ * at most 64 KB; the picture a real one (PNG, JPEG, WebP, SVG), at most 32 MB.
+ * Export: the theme file and its picture (the file name only in the copy) into a folder you pick. */
+#define THEME_MAX (64 * 1024)
+#define PICTURE_MAX (32L * 1024 * 1024)
+
+static int copy_file(const char *from, const char *to)
+{
+    FILE *in = fopen(from, "rb"), *out = in ? fopen(to, "wbx") : NULL;
+    char buf[65536];
+    size_t n;
+    int ok = in && out;
+    while (ok && (n = fread(buf, 1, sizeof buf, in)) > 0)
+        ok = fwrite(buf, 1, n, out) == n;
+    if (in)
+        fclose(in);
+    if (out && fclose(out) != 0)
+        ok = 0;
+    if (!ok && out)
+        unlink(to);
+    return ok;
+}
+
+/* a name for a file: letters, digits, space . _ - ; not starting with a dot */
+static int clean_name(const char *in, char *out, size_t n)
+{
+    size_t k = 0;
+    for (const char *s = in; *s && k + 1 < n; s++)
+        if (isalnum((unsigned char) *s) || strchr(" ._-", *s) || (unsigned char) *s >= 0x80)
+            out[k++] = *s;
+    out[k] = 0;
+    while (out[0] == '.' || out[0] == ' ')
+        memmove(out, out + 1, strlen(out));
+    return *out != 0;
+}
+
+/* dir/name, or dir/name 2 … when taken; 0: none free */
+static int free_path(const char *dir, const char *name, const char *ext, char *out, size_t n)
+{
+    struct stat st;
+    for (int i = 1; i < 100; i++) {
+        if (i == 1)
+            snprintf(out, n, "%s/%s%s", dir, name, ext);
+        else
+            snprintf(out, n, "%s/%s %d%s", dir, name, i, ext);
+        if (lstat(out, &st) != 0)
+            return 1;
+    }
+    return 0;
+}
+
+static int theme_line_ok(const char *line)
+{
+    const char *s = line + strspn(line, " \t");
+    if (!*s || *s == '\n' || *s == '#')
+        return 1;
+    size_t k = strspn(s, "abcdefghijklmnopqrstuvwxyz0123456789-");
+    if (!k)
+        return 0;
+    s += k;
+    s += strspn(s, " \t");
+    return *s == '=';
+}
+
+static void import_theme(const char *path)
+{
+    struct stat st;
+    if (stat(path, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size > THEME_MAX) {
+        sys_status(_("Not imported: that isn't a theme file (too big, or not a file)."));
+        return;
+    }
+    FILE *f = fopen(path, "r");
+    if (!f)
+        return;
+    char *text = calloc(1, (size_t) st.st_size + 1), line[2048], pic[512] = "";
+    size_t k = 0;
+    int ok = 1, lines = 0;
+    while (ok && fgets(line, sizeof line, f)) {
+        ok = theme_line_ok(line);
+        char key[64], val[1024];
+        if (sscanf(line, " %63[a-z0-9-] = %1023[^\n]", key, val) == 2 && !strcmp(key, "desktop-picture")) {
+            const char *base = strrchr(val, '/') ? strrchr(val, '/') + 1 : val;
+            snprintf(pic, sizeof pic, "%s", base);
+            continue;                   /* written anew below */
+        }
+        if (sscanf(line, " %63[a-z0-9-] =", key) == 1 && !strcmp(key, "theme-name"))
+            continue;                   /* its name is the one it gets here */
+        size_t l = strlen(line);
+        if (k + l <= (size_t) st.st_size) {
+            memcpy(text + k, line, l);
+            k += l;
+        }
+        lines++;
+    }
+    fclose(f);
+    if (!ok || !lines) {
+        free(text);
+        sys_status(_("Not imported: that isn't a slynx theme (only \"name = value\" lines belong in one)."));
+        return;
+    }
+    /* its name: the file's, cleaned */
+    const char *fbase = strrchr(path, '/') ? strrchr(path, '/') + 1 : path;
+    char name[200], dir[1024], dest[1400];
+    if (!clean_name(fbase, name, sizeof name))
+        snprintf(name, sizeof name, "imported");
+    sx_themes_dir(dir, sizeof dir);
+    sx_mkdirs(dir, 0755);
+    if (!free_path(dir, name, "", dest, sizeof dest)) {
+        free(text);
+        return;
+    }
+    const char *final_name = strrchr(dest, '/') + 1;
+    /* its picture: next to the theme file, a real picture, not too big */
+    char wp[1400] = "", from[1400], cleaned[400];
+    int pic_missing = 0;
+    if (*pic && clean_name(pic, cleaned, sizeof cleaned)) {
+        if (fbase > path)               /* the theme file's folder, and the picture's name in it */
+            snprintf(from, sizeof from, "%.*s/%s", (int) (fbase - path - 1), path, pic);
+        else
+            snprintf(from, sizeof from, "%s", pic);
+        struct stat ps;
+        if (stat(from, &ps) == 0 && S_ISREG(ps.st_mode) && ps.st_size <= PICTURE_MAX && sx_pic_is_picture(from)) {
+            char wdir[1024];
+            const char *home = getenv("HOME");
+            const char *xdg = getenv("XDG_DATA_HOME");
+            if (xdg && *xdg == '/')
+                snprintf(wdir, sizeof wdir, "%s/slynx/wallpapers", xdg);
+            else
+                snprintf(wdir, sizeof wdir, "%s/.local/share/slynx/wallpapers", home ? home : "");
+            sx_mkdirs(wdir, 0755);
+            char stem[400], *ext = strrchr(cleaned, '.');
+            snprintf(stem, sizeof stem, "%.*s", ext ? (int) (ext - cleaned) : (int) strlen(cleaned), cleaned);
+            if (!free_path(wdir, stem, ext ? ext : "", wp, sizeof wp) || !copy_file(from, wp))
+                wp[0] = 0;
+        }
+        pic_missing = !*wp;
+    }
+    FILE *out = fopen(dest, "wx");
+    int written = out != NULL;
+    if (out) {
+        fprintf(out, "theme-name = %s\n", final_name);
+        if (*wp)
+            fprintf(out, "desktop-picture = %s\n", wp);
+        written = fwrite(text, 1, k, out) == k;
+        written &= fclose(out) == 0;
+    }
+    free(text);
+    char msg[600];
+    if (!written)
+        snprintf(msg, sizeof msg, _("Couldn't write %s."), dest);
+    else if (pic_missing)
+        snprintf(msg, sizeof msg, _("Imported \"%s\", without its picture (%s wasn't next to it, or isn't a picture)."),
+                 final_name, pic);
+    else
+        snprintf(msg, sizeof msg, *wp ? _("Imported \"%s\", with its picture.") : _("Imported \"%s\"."), final_name);
+    sys_status(msg);
+    sys_go("desktop/appearance");
+}
+
+static int PICKING;
+
+static void import_chosen(SxApp *a, int code, const char *out, void *d)
+{
+    (void) a; (void) d;
+    PICKING = 0;
+    char path[1024] = "";
+    if (code == 0 && out)
+        snprintf(path, sizeof path, "%.*s", (int) strcspn(out, "\n"), out);
+    if (*path && sys_form_is(FORM, FORM_TOKEN))
+        import_theme(path);
+}
+
+static void on_import(SxWidget *w, void *data)
+{
+    (void) data;
+    if (PICKING)
+        return;
+    char start[1024];
+    const char *home = getenv("HOME");
+    struct stat st;
+    snprintf(start, sizeof start, "%s/Downloads", home ? home : "");
+    if (stat(start, &st) != 0 || !S_ISDIR(st.st_mode))
+        snprintf(start, sizeof start, "%s", home ? home : "/");
+    char *argv[] = { "millersx", "--choose", "file", start, NULL };
+    if (sx_run_async(w->win->app, argv, NULL, NULL, SX_RUN_QUIET, import_chosen, NULL) >= 0)
+        PICKING = 1;
+}
+
+static int EXPORTING = -1;              /* the saved theme being exported */
+
+static void export_chosen(SxApp *a, int code, const char *out, void *d)
+{
+    (void) a; (void) d;
+    PICKING = 0;
+    int i = EXPORTING;
+    EXPORTING = -1;
+    char dir[1024] = "";
+    if (code == 0 && out)
+        snprintf(dir, sizeof dir, "%.*s", (int) strcspn(out, "\n"), out);
+    if (!*dir || i < 0 || !sys_form_is(FORM, FORM_TOKEN))
+        return;
+    FILE *in = fopen(SAVED.path[i], "r");
+    char dest[1400], line[2048], pic[1024] = "";
+    if (!in || !free_path(dir, SAVED.name[i], "", dest, sizeof dest)) {
+        if (in)
+            fclose(in);
+        sys_status(_("Couldn't read the theme."));
+        return;
+    }
+    FILE *o = fopen(dest, "wx");
+    int ok = o != NULL;
+    while (ok && fgets(line, sizeof line, in)) {
+        char key[64], val[1024];
+        if (sscanf(line, " %63[a-z0-9-] = %1023[^\n]", key, val) == 2 && !strcmp(key, "desktop-picture") && *val) {
+            snprintf(pic, sizeof pic, "%s", val);
+            const char *base = strrchr(val, '/') ? strrchr(val, '/') + 1 : val;
+            fprintf(o, "desktop-picture = %s\n", base);   /* the copy names it only: it lies beside */
+            continue;
+        }
+        ok = fputs(line, o) >= 0;
+    }
+    fclose(in);
+    if (o && fclose(o) != 0)
+        ok = 0;
+    int pic_ok = 1;
+    if (ok && *pic) {
+        const char *base = strrchr(pic, '/') ? strrchr(pic, '/') + 1 : pic;
+        char to[1400];
+        snprintf(to, sizeof to, "%s/%s", dir, base);
+        struct stat st;
+        pic_ok = lstat(to, &st) == 0 || copy_file(pic, to);   /* there already (an earlier export): left */
+    }
+    char msg[1600];
+    if (!ok)
+        snprintf(msg, sizeof msg, _("Couldn't write %s."), dest);
+    else if (!pic_ok)
+        snprintf(msg, sizeof msg, _("Exported to %s, but its picture couldn't be copied."), dest);
+    else
+        snprintf(msg, sizeof msg, *pic ? _("Exported to %s, its picture beside it.") : _("Exported to %s."), dest);
+    sys_status(msg);
+}
+
+static void on_export(SxWidget *w, void *data)
+{
+    if (PICKING)
+        return;
+    EXPORTING = (int) (long) data;
+    const char *home = getenv("HOME");
+    char *argv[] = { "millersx", "--choose", "folder", (char *) (home ? home : "/"), NULL };
+    if (sx_run_async(w->win->app, argv, NULL, NULL, SX_RUN_QUIET, export_chosen, NULL) >= 0)
+        PICKING = 1;
+}
+
 /* Edit: that theme in use, and the Edit tab */
 static void on_edit(SxWidget *w, void *data)
 {
@@ -813,6 +1070,12 @@ static void build_saved(SysForm *f)
     read_dir(dir, 0);
     sx_themes_system_dir(dir, sizeof dir);
     read_dir(dir, 1);
+    SxWidget *imp = sx_button_new(win, _("Import…"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(imp, on_import, NULL);
+    form_column(f, FORM_TOP);
+    form_line_left(f, &imp, 1);
+    form_text(f, N_("Import…: a theme file someone shared (its picture beside it comes along). Export…: a theme "
+                 "and its picture into a folder, to share."));
     if (!SAVED.n)
         form_text(f, N_("No saved themes yet: on the Edit tab, give it a name and click Save."));
     const char *current = sx_theme_get("theme-name");
@@ -827,14 +1090,16 @@ static void build_saved(SysForm *f)
         sx_widget_on_change(use, on_use, (void *) (long) i);
         SxWidget *edit = sx_button_new(win, _("Edit"), SX_BUTTON_NORMAL);
         sx_widget_on_change(edit, on_edit, (void *) (long) i);
-        SxWidget *line[3] = { use, edit, NULL };
+        SxWidget *exp = sx_button_new(win, _("Export…"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(exp, on_export, (void *) (long) i);
+        SxWidget *line[4] = { use, edit, exp, NULL };
         if (SAVED.system[i]) {
-            line[2] = sx_label_new(win, _("comes with slynx"), SX_LABEL_DIM);
+            line[3] = sx_label_new(win, _("comes with slynx"), SX_LABEL_DIM);
         } else {
-            line[2] = SAVED.del[i] = sx_button_new(win, _("Delete"), SX_BUTTON_DANGER);
+            line[3] = SAVED.del[i] = sx_button_new(win, _("Delete"), SX_BUTTON_DANGER);
             sx_widget_on_change(SAVED.del[i], on_delete, (void *) (long) i);
         }
-        form_item(f, sx_label_new(win, SAVED.name[i], SX_LABEL_BOLD), line, 3);
+        form_item(f, sx_label_new(win, SAVED.name[i], SX_LABEL_BOLD), line, 4);
         SxWidget *pv = sx_preview_new(win);
         sx_preview_set_file(pv, SAVED.path[i]);
         form_tall(f, pv, 200);
