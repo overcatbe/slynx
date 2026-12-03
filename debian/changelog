@@ -1,3 +1,27 @@
+slynx (0.0.6) unstable; urgency=medium
+
+  * slynxsys → AI → Machines: every Host in ~/.ssh/config, what each has or why it didn't answer;
+    Add a machine… (key checked, slynx's key put there with the password asked once). Servers that
+    run there by themselves (llama-server, LM Studio, Ollama, sd-server, SearXNG …) are found over
+    ssh and used through a tunnel, each on a port of its own.
+  * AIcoveSX: Pictures and Voice here or on another machine; the knowledge in a window of its own
+    (files, about how many tokens, Add…, drop files in); the model's name for servers that want
+    one; llama-server and the models folder found by themselves.
+  * millerSX: Gallery or Details for all folders, a bar on top of a folder's preview with its own
+    order; Show and Sort act on the right-clicked folder; sorting only refills the preview.
+  * The slynx keyring for everyone: new users get it at their first login. Anyone still on
+    gnome-keyring sees a yellow line in slynxsys and a "!" on Security; Passwords & keyring →
+    Move to the slynx keyring… brings everything over and lets the login open it.
+    Back to gnome-keyring stays possible.
+  * polkit's agent always runs, keyring or not: without it, slynxsys' root actions, millerSX's
+    Open as root, the disks and the guard were refused.
+  * The usual home folders (Desktop, Documents, Downloads …) are made at login if missing
+    (xdg-user-dirs-update), as other desktops do.
+  * Snap moved to Appearance → Screen (Windows). "Create launcher…" is gone from the desktop
+    menu: slynx shows no desktop icons, and programs bring their own .desktop files.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Thu, 03 Dec 2026 12:30:32 +0200
+
 slynx (0.0.5.1) unstable; urgency=medium
 
   * Bugfix: picking a menu item could crash the program when the mouse moved on right away (the
