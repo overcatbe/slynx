@@ -17,6 +17,10 @@ polkit, nothing setuid. A firewall, and a traffic guard that shows which program
 Its own keyring and polkit agent. SSH from outside with keys only, or a password plus a code from
 your phone. A security review has been through all of it; more eyes are welcome.
 
+> **0.0.5.1, a bugfix:** picking an item from a menu could crash the program when the mouse moved
+> on right away (Copy picture in AIcoveSX, but any slynx menu could). Also in it: **millerSX's
+> Details view**, per folder (Show → View), and a double click on the preview opens the file.
+
 > **New in 0.0.5:**
 >
 > - **AIcoveSX**: we ported AIcove, our AI program, from Python to C. It's now a native slynx

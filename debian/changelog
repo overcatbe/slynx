@@ -1,3 +1,13 @@
+slynx (0.0.5.1) unstable; urgency=medium
+
+  * Bugfix: picking a menu item could crash the program when the mouse moved on right away (the
+    menu was freed while its window still took events): Copy picture in AIcoveSX, and any menu
+    whose owner frees it when it closes.
+  * millerSX: a Details view per folder (Show → View: Gallery or Details), sortable by its column
+    headings; a double click on the preview opens the file.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Thu, 03 Dec 2026 08:00:00 +0200
+
 slynx (0.0.5) unstable; urgency=medium
 
   * AIcoveSX: AIcove ported from Python to C as a slynx system program: personas, chats with titles,

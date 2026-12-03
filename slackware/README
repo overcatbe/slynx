@@ -7,10 +7,10 @@ Build the package (as root):
 
   ./slynx.SlackBuild
 
-It needs slynx-0.0.5.tar.gz next to it (from the release page). Until there's a release to download, make it from a
+It needs slynx-0.0.5.1.tar.gz next to it (from the release page). Until there's a release to download, make it from a
 checkout of the repository (in its top folder):
 
-  git archive --prefix=slynx-0.0.5/ -o slackware/slynx-0.0.5.tar.gz HEAD
+  git archive --prefix=slynx-0.0.5.1/ -o slackware/slynx-0.0.5.1.tar.gz HEAD
 
 Then installpkg the package from /tmp. Start slynx with startx (xwmconfig lists it) or pick it
 in your login manager.
