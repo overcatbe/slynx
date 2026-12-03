@@ -884,6 +884,17 @@ static void on_fullscreen(SxWidget *w, void *data)
                                                     : _("Couldn't write ~/.config/slynx/wm."));
 }
 
+/* snap: kept in ~/.config/slynx/touch as before; saved at once, slynx-wm reads it on that save */
+static SxWidget *SNAP;
+
+static void on_snap(SxWidget *w, void *data)
+{
+    (void) data;
+    sx_setting_put("touch", "snap", sx_check_get(SNAP) ? "on" : "off");
+    sys_status(sx_settings_save(w->win->app, "touch") ? _("Saved: the window manager changes now.")
+                                                       : _("Couldn't write ~/.config/slynx/touch."));
+}
+
 /* ---- the frame rate limit: slynx-wm hands each window a budget, slynxcap (an Xorg module) holds
  * its frames back to it before they're drawn. The WM's own settings, saved at once; off unless
  * switched on ---- */
@@ -927,6 +938,11 @@ static void build_screen(SysForm *f)
     SxWidget *bar = sx_button_new(win, _("slynxbar settings …"), SX_BUTTON_NORMAL);
     sx_widget_on_change(bar, on_bar_page, NULL);
     form_line_left(f, &bar, 1);
+    form_heading(f, N_("Windows"));
+    SNAP = sx_toggle_new(win, _("Snap: a window let go at the left or right edge takes that half, at the top all"),
+                         sx_setting_bool("touch", "snap", 0));
+    sx_widget_on_change(SNAP, on_snap, NULL);
+    form_line_left(f, &SNAP, 1);
     form_heading(f, N_("Fullscreen"));
     FS_DIRECT = sx_toggle_new(win, _("Games draw straight to the screen"),
                               sx_setting_bool("wm", "fullscreen-direct", sx_theme_bool("fullscreen-direct", 1)));
@@ -1187,10 +1203,6 @@ static void build(SysForm *f)
         form_setting_choice(f, N_("Handle"), "touch", "handle", CORNERS, CORNER_NAMES, 2, "bottom-right");
     }
     form_setting_check(f, N_("Two-finger tap: a middle-click (open in a new window …)"), "touch", "twofinger", 1);
-    form_heading(f, N_("Windows"));
-    form_setting_check(f, N_("Snap: a window let go at the left or right edge takes that half, at the top all"),
-                       "touch", "snap", 0);
-    form_text(f, N_("Also with the mouse. Off unless you switch it on."));
     form_text(f, N_("A finger always works in slynx: a tap is a click, a swipe scrolls (and glides on), holding a "
                  "finger still gives what a right-click gives, its menu, when you lift it; hold and move to "
                  "drag. Long-press: how long a finger has to stay still for that. Touch mode makes every "
