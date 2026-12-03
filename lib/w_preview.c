@@ -17,6 +17,7 @@ typedef struct {
     SxImage *wall;                  /* its wallpaper, read for this size; again when path or size change */
     char wall_path[1024];
     int wall_w, wall_h;
+    unsigned long wall_tint;        /* in the theme's colours: accent and focus packed; 0 its own */
 } Preview;
 
 static const char *get(Preview *pv, const char *name)
@@ -80,14 +81,23 @@ static void paint(SxWidget *w, SxCanvas *c)
         int strength = sv && *sv ? atoi(sv) : 100;
         if (!wp)
             wp = "";
-        if (strcmp(wp, pv->wall_path) || pv->wall_w != w->w || pv->wall_h != w->h) {
+        /* in the theme's colours (desktop-picture-tint): accent → focus, as slynx-wm does it */
+        const char *tv = get(pv, "desktop-picture-tint");
+        unsigned long tint = 0;
+        if (tv && (!strcmp(tv, "on") || !strcmp(tv, "yes") || !strcmp(tv, "true")))
+            tint = 1ul | (unsigned long) (accent.color.red >> 8) << 8 | (unsigned long) (accent.color.green >> 8) << 16 |
+                   (unsigned long) (accent.color.blue >> 8) << 24 | (unsigned long) (focus.color.red >> 8) << 32 |
+                   (unsigned long) (focus.color.green >> 8) << 40 | (unsigned long) (focus.color.blue >> 8) << 48;
+        if (strcmp(wp, pv->wall_path) || pv->wall_w != w->w || pv->wall_h != w->h || pv->wall_tint != tint) {
             if (pv->wall)
                 sx_image_free(pv->wall);
             char file[1100];                /* a name only: from a wallpapers folder */
             sx_wallpaper_path(wp, file, sizeof file);
-            pv->wall = *file ? sx_image_load_cover(a, file, w->w, w->h) : NULL;
+            pv->wall = !*file ? NULL
+                     : tint ? sx_image_load_cover_tinted(a, file, w->w, w->h, &accent, &focus)
+                            : sx_image_load_cover(a, file, w->w, w->h);
             snprintf(pv->wall_path, sizeof pv->wall_path, "%s", wp);
-            pv->wall_w = w->w, pv->wall_h = w->h;
+            pv->wall_w = w->w, pv->wall_h = w->h, pv->wall_tint = tint;
         }
         sx_image_cover(pv->wall, c->pic, w->x, w->y, w->w, w->h, strength > 100 ? 100 : strength);
     }

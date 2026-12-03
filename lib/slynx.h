@@ -242,6 +242,9 @@ void sx_image_draw_faded(SxCanvas *c, SxImage *im, int x, int y, int w, int h, i
 void sx_image_free(SxImage *im);
 void sx_image_cover(SxImage *im, Picture dst, int x, int y, int w, int h, int percent);  /* fills, cut evenly (a wallpaper) */
 SxImage *sx_image_load_cover(SxApp *app, const char *path, int w, int h);  /* read for that: PNG, JPEG, WebP, SVG */
+/* the same, the picture only its shape, filled with a gradient from → to (a wallpaper in the theme's colours) */
+SxImage *sx_image_load_cover_tinted(SxApp *app, const char *path, int w, int h, const XftColor *from,
+                                    const XftColor *to);
 int sx_path_on_network(const char *path);  /* NFS, SMB, FUSE (sshfs): never a wallpaper */
 SxImage *sx_image_load(SxApp *app, const char *path, int size);   /* .svg (drawn at size) or .png */
 

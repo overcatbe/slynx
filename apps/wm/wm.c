@@ -2146,13 +2146,27 @@ static int monitors(XRectangle *r, int sw, int sh)
     return n;
 }
 
-/* the wallpaper, read once: again only when the file, its time or the screens' size change */
+/* the wallpaper, read once: again only when the file, its time, the screens' size or (in the
+ * theme's colours: desktop-picture-tint) those colours change */
 static struct {
     char path[1024];
     time_t mtime;
     int w, h;
+    unsigned long tint;                 /* 0 its own colours; else accent and focus, packed */
     SxImage *im;
 } WALL;
+
+/* in the theme's colours: accent → focus, packed into one number to see a change; 0 off */
+static unsigned long wall_tint(void)
+{
+    const char *v = sx_theme_get("desktop-picture-tint");
+    if (!v || (strcmp(v, "on") && strcmp(v, "yes") && strcmp(v, "true")))
+        return 0;
+    XRenderColor a = A->theme.accent.color, f = A->theme.focus.color;
+    return 1ul | (unsigned long) (a.red >> 8) << 8 | (unsigned long) (a.green >> 8) << 16 |
+           (unsigned long) (a.blue >> 8) << 24 | (unsigned long) (f.red >> 8) << 32 |
+           (unsigned long) (f.green >> 8) << 40 | (unsigned long) (f.blue >> 8) << 48;
+}
 
 static void paint_wallpaper(Picture pic, int sw, int sh)
 {
@@ -2179,15 +2193,18 @@ static void paint_wallpaper(Picture pic, int sw, int sh)
         memset(&WALL, 0, sizeof WALL);
         return;
     }
-    if (!WALL.im || strcmp(WALL.path, path) || WALL.mtime != st.st_mtime || WALL.w != bw || WALL.h != bh) {
+    unsigned long tint = wall_tint();
+    if (!WALL.im || strcmp(WALL.path, path) || WALL.mtime != st.st_mtime || WALL.w != bw || WALL.h != bh ||
+        WALL.tint != tint) {
         if (WALL.im)
             sx_image_free(WALL.im);
         memset(&WALL, 0, sizeof WALL);
-        WALL.im = sx_image_load_cover(A, path, bw, bh);
+        WALL.im = tint ? sx_image_load_cover_tinted(A, path, bw, bh, &A->theme.accent, &A->theme.focus)
+                       : sx_image_load_cover(A, path, bw, bh);
         if (!WALL.im)
             return;
         snprintf(WALL.path, sizeof WALL.path, "%s", path);
-        WALL.mtime = st.st_mtime, WALL.w = bw, WALL.h = bh;
+        WALL.mtime = st.st_mtime, WALL.w = bw, WALL.h = bh, WALL.tint = tint;
     }
     for (int i = 0; i < n; i++)
         sx_image_cover(WALL.im, pic, mon[i].x, mon[i].y, mon[i].width, mon[i].height, strength);

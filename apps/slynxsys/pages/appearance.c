@@ -1341,6 +1341,7 @@ static void build(SysForm *f)
         sx_widget_on_change(line[2], clear_picture, NULL);
         form_line(f, N_("Picture"), line, 3);
         form_theme_slider(f, N_("Strength"), "desktop-picture-strength", 0, 100, "%");
+        form_theme_check(f, NULL, N_("In the theme's colours (the picture only its shape, accent → focus)"), "desktop-picture-tint");
     }
 
     /* the right column: the theme as it looks, then the windows: tint, colours, shape; icons */

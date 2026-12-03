@@ -135,7 +135,23 @@ int sx_path_on_network(const char *path)
 /* a picture read to fill a box of w × h (a wallpaper): only the kinds we read ourselves (PNG, JPEG,
  * WebP, SVG; never a helper program), a plain file, shrunk to what the box needs (a box filter:
  * fine even from a 50-megapixel photo); NULL: no such file, not a picture, or no memory */
+static SxImage *load_cover(SxApp *app, const char *path, int w, int h, const XftColor *from, const XftColor *to);
+
 SxImage *sx_image_load_cover(SxApp *app, const char *path, int w, int h)
+{
+    return load_cover(app, path, w, h, NULL, NULL);
+}
+
+/* the same, but the picture only its shape: filled with a gradient from → to, top left to bottom
+ * right (a wallpaper in the theme's colours: "desktop-picture-tint"). Coloured once, here: drawing it
+ * costs no more than any picture */
+SxImage *sx_image_load_cover_tinted(SxApp *app, const char *path, int w, int h, const XftColor *from,
+                                    const XftColor *to)
+{
+    return load_cover(app, path, w, h, from, to);
+}
+
+static SxImage *load_cover(SxApp *app, const char *path, int w, int h, const XftColor *from, const XftColor *to)
 {
     struct stat st;
     if (!path || !*path || w < 1 || h < 1 || !sx_pic_is_picture(path) ||
@@ -153,6 +169,19 @@ SxImage *sx_image_load_cover(SxApp *app, const char *path, int w, int h)
     if (s < 1)                          /* bigger than needed: down to the size it's shown at */
         px = sx_pic_fit(px, &W, &H, (int) ceil((W > H ? W : H) * s));
     px = sx_pic_fit(px, &W, &H, 8192);
+    if (from && to) {                   /* its shape kept (alpha), its colours the gradient's */
+        int r0 = from->color.red >> 8, g0 = from->color.green >> 8, b0 = from->color.blue >> 8;
+        int r1 = to->color.red >> 8, g1 = to->color.green >> 8, b1 = to->color.blue >> 8;
+        long span = (long) W + H - 2 > 0 ? (long) W + H - 2 : 1;
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++) {
+                uint32_t *p = &px[(size_t) y * (size_t) W + (size_t) x];
+                long t = x + y;         /* 0 top left … span bottom right */
+                uint32_t r = (uint32_t) (r0 + (r1 - r0) * t / span), g = (uint32_t) (g0 + (g1 - g0) * t / span),
+                         b = (uint32_t) (b0 + (b1 - b0) * t / span);
+                *p = (*p & 0xff000000u) | (r << 16) | (g << 8) | b;
+            }
+    }
     SxImage *im = sx_image_new(app, px, W, H);
     free(px);
     return im;
