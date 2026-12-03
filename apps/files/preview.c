@@ -1700,6 +1700,27 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
 }
 
 /* the folder shown again, read anew (its order or view changed) */
+/* the folder shown got another order: only its gallery or list again; the title, the details and
+ * the size count stay as they are (a header click or Sort no longer reloads the whole pane, as
+ * millerX 0.9.6). 0: nothing of a folder's shown, the caller shows it all */
+int preview_resort(SxWidget *w)
+{
+    Prev *p = (Prev *) w;
+    if (!p->has || !p->is_dir)
+        return 0;
+    SxApp *a = w->win->app;
+    job_stop(p);                        /* the thumbnails being made: for the old order */
+    if (p->gallery_timer)
+        sx_after_cancel(a, p->gallery_timer);
+    if (p->restart_timer)
+        sx_after_cancel(a, p->restart_timer);
+    p->gallery_timer = p->restart_timer = 0;
+    gallery_clear(p);
+    p->top = 0;
+    gallery_start(a, p);
+    return 1;
+}
+
 void preview_redo(SxWidget *w)
 {
     Prev *p = (Prev *) w;

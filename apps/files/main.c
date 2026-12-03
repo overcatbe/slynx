@@ -1060,7 +1060,8 @@ void files_sorting_changed(const char *folder)
         if (!strcmp(M.col[i]->path, f))
             load(M.col[i]);
     show_state();
-    preview_redo(M.preview);
+    if (!preview_resort(M.preview))     /* only the files again, the pane stays */
+        preview_redo(M.preview);
 }
 
 static void sort_chosen(SxMenu *m, int item, void *d)

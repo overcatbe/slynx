@@ -47,6 +47,7 @@ typedef struct {
 FolderSort sort_get(const char *path);              /* by name, gallery, unless the folder has its own */
 void sort_set(const char *path, FolderSort s);
 void preview_redo(SxWidget *w);                     /* preview.c: the shown folder again (its order or view changed) */
+int preview_resort(SxWidget *w);                   /* preview.c: only a folder's gallery or list again (its order changed) */
 const char *sort_describe(FolderSort s);            /* "date, newest first" */
 
 /* util.c */
