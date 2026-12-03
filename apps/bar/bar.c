@@ -127,25 +127,46 @@ static int standing(void)
     return B.edge == E_LEFT || B.edge == E_RIGHT;
 }
 
-/* how thick the bar is: its height, or standing its width */
+/* how thick the bar is: its height, or standing its width. Size set: exactly that many pixels
+ * (20 at least), everything on it follows; 0: as the font asks */
+#define MIN_BAR 20
 static int bar_h(void)
 {
-    int dflt = sx_control_height(B.a) + 2 * sx_px(B.a, 4);
-    if (B.size <= 0)
-        return dflt;
-    int t = sx_px(B.a, B.size);
-    return t < dflt ? dflt : t;
+    if (B.size > 0)
+        return B.size < MIN_BAR ? MIN_BAR : B.size;
+    return sx_control_height(B.a) + 2 * sx_px(B.a, 4);
+}
+
+/* the room round the cells, across the bar: a tenth of its thickness when its size is set */
+static int bar_pad(void)
+{
+    if (B.size > 0) {
+        int p = bar_h() / 10;
+        return p < 1 ? 1 : p;
+    }
+    return sx_px(B.a, 4);
 }
 
 /* a cell's side across the bar (the bar less its padding) */
 static int cell_px(void)
 {
-    return bar_h() - 2 * sx_px(B.a, 4);
+    return bar_h() - 2 * bar_pad();
 }
 
+/* an icon in a cell: a fifth of the cell round it (the auto size: as before) */
 static int icon_px(void)
 {
+    if (B.size > 0) {
+        int c = cell_px(), m = c / 5 < 2 ? 2 : c / 5;
+        return c - m;
+    }
     return cell_px() - sx_px(B.a, 8);
+}
+
+/* the text on the bar: the normal font where it fits, else the small one */
+static XftFont *bar_font(void)
+{
+    return sx_font_height(B.a->font) + 2 <= cell_px() ? B.a->font : B.a->font_small;
 }
 
 /* a window's ×, at its right: the room it takes, none when the button is too narrow for it */
@@ -388,9 +409,9 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
             sx_color_mix(a, &t->surface, &t->fg, w->pressed ? t->pressed : t->hover, &bg);
             sx_rrect(c, &bg, w->x, w->y, w->w, w->h, sx_px(a, t->radius));
         }
-        int tw = sx_text_width(a, a->font, k->text);
-        sx_text(c, a->font, k->active ? &t->accent_text : &t->dim, w->x + (w->w - tw) / 2,
-                w->y + (w->h - sx_font_height(a->font)) / 2, k->text);
+        int tw = sx_text_width(a, bar_font(), k->text);
+        sx_text(c, bar_font(), k->active ? &t->accent_text : &t->dim, w->x + (w->w - tw) / 2,
+                w->y + (w->h - sx_font_height(bar_font())) / 2, k->text);
         return;
     }
     if (k->active) {
@@ -401,7 +422,7 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
         sx_color_mix(a, &t->surface, &t->fg, w->pressed ? t->pressed : t->hover, &bg);
         sx_rrect_border(c, &bg, &bg, w->x, w->y, w->w, w->h, sx_px(a, t->radius), 1);
     }
-    int px = icon_px(), ix = w->x + sx_px(a, 4), iy = w->y + (w->h - px) / 2;
+    int px = icon_px(), ix = w->x + (w->h - px) / 2, iy = w->y + (w->h - px) / 2;   /* as far in as down */
     if (k->img)
         sx_image_draw(c, k->img, ix, iy, px, px);
     else if (k->letter[0]) {
@@ -433,8 +454,8 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
         char fit[200];
         int tx = ix + px + sx_px(a, 6), room = w->x + w->w - tx - sx_px(a, 6) - xr;
         if (room > 0) {
-            sx_text_fit(a, a->font, k->text, room, fit, sizeof fit);
-            sx_text(c, a->font, k->minimized ? &t->dim : &t->fg, tx, w->y + (w->h - sx_font_height(a->font)) / 2, fit);
+            sx_text_fit(a, bar_font(), k->text, room, fit, sizeof fit);
+            sx_text(c, bar_font(), k->minimized ? &t->dim : &t->fg, tx, w->y + (w->h - sx_font_height(bar_font())) / 2, fit);
         }
     }
     if (xr) {                           /* the ×: closes the window (as its own × would: it may ask first) */
@@ -1417,7 +1438,7 @@ static void place_ent(int i, int pos, int len, int cs, int gap, int thick)
 static void layout(SxWindow *w, void *data)
 {
     (void) data;
-    int pad = sx_px(B.a, 4), gap = sx_px(B.a, 3), step = 3 * gap, cs = cell_px();
+    int pad = bar_pad(), gap = sx_px(B.a, 3), step = 3 * gap, cs = cell_px();
     int thick = standing() ? w->w : w->h, full = standing() ? w->h : w->w;
     /* what shows (the rest is hidden: an entry not on this bar, a cell of none) */
     sx_widget_show(&B.s->base, B.sh_s);
@@ -1771,7 +1792,7 @@ int main(int argc, char **argv)
     if (!B.s->img)
         B.s->img = sx_icon_letter(B.a, "s", icon_px(), B.s->letter);
     read_pins();
-    B.clock = sx_label_new(B.win, _("00:00"), standing() ? SX_LABEL_SMALL : SX_LABEL_NORMAL);
+    B.clock = sx_label_new(B.win, _("00:00"), standing() || bar_font() != B.a->font ? SX_LABEL_SMALL : SX_LABEL_NORMAL);
     B.clock2 = sx_label_new(B.win, "", SX_LABEL_SMALL);
     B.net = cell_new(K_NET, 0);
     B.snd = cell_new(K_SND, 0);
