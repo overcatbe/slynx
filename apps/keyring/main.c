@@ -20,6 +20,8 @@
  *   slynx-keyring --import     copy everything from the keyring that runs now into ours (import.c)
  *   slynx-keyring --list       what is kept, for which program: names only, never a secret
  *   slynx-keyring --enable     use it from now on (and never gnome-keyring), --disable: back
+ *   slynx-keyring --polkit-only   only polkit's agent (the administrator's password), no keyring:
+ *                              slynx-session starts it while the keyring is off
  *
  * --enable writes ~/.config/slynx/keyring ("use = yes", which slynx-session reads) and the
  * user's own D-Bus service files in ~/.local/share/dbus-1/services, which win over the system's:
@@ -315,12 +317,58 @@ static void ask(void)
     sx_window_focus(W.win, W.pass);
 }
 
+/* ---- polkit's agent alone (--polkit-only): the keyring is off, but slynxsys, millerSX's Open as
+ * root, the disks and the guard still need someone to ask for the administrator's password. It
+ * holds AGENT_NAME; the full keyring takes that name over when it starts, and this one leaves
+ * polkit to it ---- */
+#define AGENT_NAME "org.slynx.PolkitAgent"
+void pk_agent_stop(void);
+
+static DBusHandlerResult agent_lost(DBusConnection *bus, DBusMessage *m, void *data)
+{
+    (void) bus; (void) data;
+    const char *name;
+    if (dbus_message_is_signal(m, "org.freedesktop.DBus", "NameLost") &&
+        dbus_message_get_args(m, NULL, DBUS_TYPE_STRING, &name, DBUS_TYPE_INVALID) && !strcmp(name, AGENT_NAME)) {
+        pk_agent_stop();
+        exit(0);
+    }
+    return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
+}
+
+static int polkit_only(void)
+{
+    A = sx_open();
+    if (!A)
+        return 1;                       /* it asks in windows: not without X */
+    A->stay = 1;
+    DBusError err;
+    dbus_error_init(&err);
+    BUS = dbus_bus_get(DBUS_BUS_SESSION, &err);
+    if (!BUS) {
+        fprintf(stderr, "slynx-keyring: no session bus: %s\n", err.message);
+        return 1;
+    }
+    if (dbus_bus_request_name(BUS, AGENT_NAME, DBUS_NAME_FLAG_DO_NOT_QUEUE | DBUS_NAME_FLAG_ALLOW_REPLACEMENT, &err)
+        != DBUS_REQUEST_NAME_REPLY_PRIMARY_OWNER)
+        return 0;                       /* an agent runs already (the keyring, or another of these) */
+    dbus_connection_add_filter(BUS, agent_lost, NULL, NULL);
+    int pk_agent_start(SxApp *app);
+    if (!pk_agent_start(A))
+        return 1;
+    sx_dbus_watch(A, BUS, NULL);
+    sx_main(A);
+    return 0;
+}
+
 /* ---- the bus ---- */
 int main(int argc, char **argv)
 {
     int replace = 0, import = 0, listing = 0;
     if (argc == 2 && (!strcmp(argv[1], "--enable") || !strcmp(argv[1], "--disable")))
         return enable(!strcmp(argv[1], "--enable")) ? 0 : 1;
+    if (argc == 2 && !strcmp(argv[1], "--polkit-only"))
+        return polkit_only();
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--replace"))
             replace = 1;
@@ -329,7 +377,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--list"))
             listing = 1;
         else {
-            fprintf(stderr, "usage: slynx-keyring [--replace | --import | --list | --enable | --disable]\n");
+            fprintf(stderr, "usage: slynx-keyring [--replace | --import | --list | --enable | --disable | --polkit-only]\n");
             return 2;
         }
     }
@@ -397,6 +445,8 @@ int main(int argc, char **argv)
         int nm_agent_start(SxApp *app);
         nm_agent_start(A);              /* NetworkManager's passwords (VPN, Wi-Fi): nmagent.c */
         int pk_agent_start(SxApp *app);
+        /* polkit's agent is ours now: the --polkit-only one (keyring was off) leaves */
+        dbus_bus_request_name(BUS, AGENT_NAME, DBUS_NAME_FLAG_DO_NOT_QUEUE | DBUS_NAME_FLAG_REPLACE_EXISTING, NULL);
         pk_agent_start(A);              /* the administrator's password, for polkit: polagent.c */
         sx_dbus_watch(A, BUS, NULL);
         if (!kr_unlocked())

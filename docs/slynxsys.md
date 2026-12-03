@@ -123,6 +123,10 @@ brings its own:
   the login lasts: leaving slynx and starting it again from the same console asks nothing. The
   PAM module removes it when the login ends; it never touches the disk.
 - **root stays out**: root has its own password (polkit asks for it); the keyring is the user's.
+- **polkit's agent** (`apps/keyring/polagent.c`) asks for that root password: slynxsys, millerSX's
+  Open as root, the disks, the guard. It always runs, keyring or not: with the keyring off,
+  slynx-session starts `slynx-keyring --polkit-only`, the agent alone. Switching the keyring on
+  takes it over (D-Bus name `org.slynx.PolkitAgent`); the agent-only one leaves polkit and quits.
 - **NetworkManager's secret agent** too (`apps/keyring/nmagent.c`): VPN and Wi-Fi passwords that a
   connection leaves to an agent (flags 1, or 2: asked each time) come from the keyring, or a slynx
   window asks for them once ("Remember it" keeps them). Registered on the system bus as

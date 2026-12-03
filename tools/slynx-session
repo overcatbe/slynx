@@ -51,6 +51,9 @@ for d in /usr/lib64/qt6/plugins /usr/lib/qt6/plugins /usr/lib64/qt5/plugins /usr
     fi
 done
 export TERMINAL="$BIN/slynxterm"                    # copy: Ctrl+Shift+C, paste: Ctrl+Shift+V
+# the usual home folders (Desktop, Documents, Downloads …) and ~/.config/user-dirs.dirs, as other
+# desktops do through /etc/xdg/autostart: only what is missing, nothing moved or renamed
+command -v xdg-user-dirs-update >/dev/null && xdg-user-dirs-update
 # D-Bus services a package added since the last login: blocked until you decide, before anything
 # can ask for them (slynxsys → autostart → On demand); the first time, everything there is allowed
 new_services=$("$BIN/slynxsys" --guard)
@@ -84,6 +87,10 @@ fi
     # from gnome-keyring, see docs/slynxsys.md); it takes the login password the PAM module left
     if grep -qs '^use *= *yes' "${XDG_CONFIG_HOME:-$HOME/.config}/slynx/keyring"; then
         "$BIN/slynx-keyring" --replace &
+    else
+        # polkit's agent anyway: without it every "administrator's password?" (slynxsys, Open as
+        # root, the disks, the guard) is refused. Only the agent, no keyring
+        "$BIN/slynx-keyring" --polkit-only &
     fi
     "$BIN/slynxnote" &                              # notifications as bubbles (and their history)
     "$BIN/slynxclip" &                              # what you copied stays when its program closes

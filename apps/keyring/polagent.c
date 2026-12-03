@@ -393,28 +393,31 @@ static DBusHandlerResult handle(DBusConnection *bus, DBusMessage *m, void *data)
 
 /* RegisterAuthenticationAgent(subject (sa{sv}) = ("unix-session", {"session-id": id}), locale,
  * object path) */
-static void do_register(void)
+/* this login's session id; 0: none */
+static int session_id(char *id, size_t n)
 {
     const char *sid = getenv("XDG_SESSION_ID");
-    char id[64];
     if (sid && *sid) {
-        snprintf(id, sizeof id, "%s", sid);
-    } else {                            /* the kernel's audit session id: logind's too */
-        FILE *f = fopen("/proc/self/sessionid", "r");
-        if (!f || !fgets(id, sizeof id, f)) {
-            if (f)
-                fclose(f);
-            fprintf(stderr, "slynx-keyring: no login session; not polkit's agent\n");
-            return;
-        }
-        fclose(f);
-        id[strcspn(id, "\n")] = 0;
+        snprintf(id, n, "%s", sid);
+        return 1;
     }
-    DBusMessage *m = dbus_message_new_method_call(PK, PK_PATH, PK ".Authority", "RegisterAuthenticationAgent");
-    DBusMessageIter it, st, d, e, v;
-    dbus_message_iter_init_append(m, &it);
-    dbus_message_iter_open_container(&it, DBUS_TYPE_STRUCT, NULL, &st);
+    FILE *f = fopen("/proc/self/sessionid", "r");   /* the kernel's audit session id: logind's too */
+    if (!f || !fgets(id, (int) n, f)) {
+        if (f)
+            fclose(f);
+        return 0;
+    }
+    fclose(f);
+    id[strcspn(id, "\n")] = 0;
+    return 1;
+}
+
+/* the subject both calls name: unix-session {session-id: id} */
+static void append_subject(DBusMessageIter *it, const char *id)
+{
+    DBusMessageIter st, d, e, v;
     const char *kind = "unix-session", *key = "session-id", *val = id;
+    dbus_message_iter_open_container(it, DBUS_TYPE_STRUCT, NULL, &st);
     dbus_message_iter_append_basic(&st, DBUS_TYPE_STRING, &kind);
     dbus_message_iter_open_container(&st, DBUS_TYPE_ARRAY, "{sv}", &d);
     dbus_message_iter_open_container(&d, DBUS_TYPE_DICT_ENTRY, NULL, &e);
@@ -424,7 +427,30 @@ static void do_register(void)
     dbus_message_iter_close_container(&e, &v);
     dbus_message_iter_close_container(&d, &e);
     dbus_message_iter_close_container(&st, &d);
-    dbus_message_iter_close_container(&it, &st);
+    dbus_message_iter_close_container(it, &st);
+}
+
+/* polkit takes one agent per session: while the one we take over (slynx-keyring --polkit-only)
+ * is still leaving, ours is refused; so a few more tries, 300 ms apart */
+static int REG_TRIES;
+static void do_register(void);
+static void register_again(SxApp *app, void *data)
+{
+    (void) app; (void) data;
+    do_register();
+}
+
+static void do_register(void)
+{
+    char id[64];
+    if (!session_id(id, sizeof id)) {
+        fprintf(stderr, "slynx-keyring: no login session; not polkit's agent\n");
+        return;
+    }
+    DBusMessage *m = dbus_message_new_method_call(PK, PK_PATH, PK ".Authority", "RegisterAuthenticationAgent");
+    DBusMessageIter it;
+    dbus_message_iter_init_append(m, &it);
+    append_subject(&it, id);
     const char *locale = getenv("LANG") ? getenv("LANG") : "C", *path = AGENT_PATH;
     dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &locale);
     dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &path);
@@ -432,12 +458,35 @@ static void do_register(void)
     dbus_error_init(&err);
     DBusMessage *r = dbus_connection_send_with_reply_and_block(SYS, m, 3000, &err);
     dbus_message_unref(m);
-    if (r)
+    if (r) {
         dbus_message_unref(r);
-    else {
+        REG_TRIES = 0;
+    } else if (REG_TRIES++ < 10) {
+        dbus_error_free(&err);
+        sx_after(A, 300, register_again, NULL);
+    } else {
         fprintf(stderr, "slynx-keyring: polkit didn't take us as its agent: %s\n", err.message);
         dbus_error_free(&err);
+        REG_TRIES = 0;
     }
+}
+
+/* no longer polkit's agent (slynx-keyring --polkit-only, before it leaves for the full keyring) */
+void pk_agent_stop(void)
+{
+    char id[64];
+    if (!SYS || !session_id(id, sizeof id))
+        return;
+    DBusMessage *m = dbus_message_new_method_call(PK, PK_PATH, PK ".Authority", "UnregisterAuthenticationAgent");
+    DBusMessageIter it;
+    dbus_message_iter_init_append(m, &it);
+    append_subject(&it, id);
+    const char *path = AGENT_PATH;
+    dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &path);
+    DBusMessage *r = dbus_connection_send_with_reply_and_block(SYS, m, 3000, NULL);
+    dbus_message_unref(m);
+    if (r)
+        dbus_message_unref(r);
 }
 
 /* polkitd started again: register again */
