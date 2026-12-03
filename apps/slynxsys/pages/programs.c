@@ -1098,8 +1098,10 @@ static void build_one_bar(SysForm *f, int n)
                              *const EDGE_NAMES[] = { N_("Bottom"), N_("Top"), N_("Left"), N_("Right") };
     form_setting_choice(f, N_("Edge"), P, "edge", EDGE, EDGE_NAMES, 4, "bottom");
     form_setting_number(f, N_("Size"), P, "size", 0, 200, N_("px"), 0);
-    form_text(f, N_("Size: its height, or its width at the left or right; 0 as the font asks. Left and right: "
-                 "a standing bar, icons only unless it is wide."));
+    form_setting_check(f, N_("Full length (else as long as what is on it, centred)"), P, "full", n == 1);
+    form_text(f, N_("One edge, one bar: an edge another bar is on can't be this one's. Size: its height, or its "
+                 "width at the left or right; 0 as the font asks. Left and right: a standing bar, icons only "
+                 "unless it is wide."));
     form_column(f, 1);
     static const char *const HIDE[] = { "no", "smart", "yes" },
                              *const HIDE_NAMES[] = { N_("Always visible"),
@@ -1219,6 +1221,20 @@ static int bar_running(int n)
  * itself */
 static int apply_bar(SysForm *f, char *msg, int len)
 {
+    /* one edge, one bar: two bars that are on, on the same edge, aren't saved */
+    for (int a = 1; a <= MAX_BARS; a++)
+        for (int b = a + 1; b <= MAX_BARS; b++) {
+            if (!sx_setting_bool(bar_prog(a), "show", a == 1) || !sx_setting_bool(bar_prog(b), "show", 0))
+                continue;
+            const char *ea = sx_setting_get(bar_prog(a), "edge"), *eb = sx_setting_get(bar_prog(b), "edge");
+            if (strcmp(ea ? ea : "bottom", eb ? eb : "bottom"))
+                continue;
+            const char *edge = !ea || !strcmp(ea, "bottom") ? _("Bottom") : !strcmp(ea, "top") ? _("Top")
+                             : !strcmp(ea, "left") ? _("Left") : _("Right");
+            snprintf(msg, (size_t) len, _("Not saved: bar %d and bar %d are both on one edge (%s). One edge, one bar."),
+                     a, b, edge);
+            return 0;
+        }
     tree_to_layout();
     for (int n = 1; n <= MAX_BARS; n++)
         layout_put(bar_prog(n), BP.lay[n - 1], BP.n_lay[n - 1]);

@@ -79,6 +79,9 @@ static struct {
     int n;                              /* which bar: 1 … MAX_BARS */
     char prog[8];                       /* its settings: "bar", "bar2" … */
     int edge, size;                     /* E_*; how thick (px at scale 1), 0: as the font asks */
+    int full;                           /* the whole length of its edge (bar 1 at first); else as long as
+                                         * its items, centred on its edge, like a dock */
+    int len;                            /* its length along the edge now */
     int bx, by, bw, bh;                 /* where it is on the screen (place) */
     int show, hide, up;                 /* hide: HIDE_NEVER, HIDE_MOUSE, HIDE_SMART */
     int covered;                        /* slynx-wm: a window lies over our strip */
@@ -169,9 +172,9 @@ static void conf_read(void)
     B.edge = !e ? E_BOTTOM : !strcmp(e, "top") ? E_TOP : !strcmp(e, "left") ? E_LEFT
            : !strcmp(e, "right") ? E_RIGHT : E_BOTTOM;
     B.size = sx_setting_int(P, "size", 0, 0, 200);
+    B.full = sx_setting_bool(P, "full", B.n == 1);
     const char *h = sx_setting_get(P, "autohide");
     B.hide = h && !strcasecmp(h, "smart") ? HIDE_SMART : sx_setting_bool(P, "autohide", 1) ? HIDE_MOUSE : HIDE_NEVER;
-    int one = B.n == 1;
     /* what is on it: its layout (no layout line yet: one from the older switches, layout.c) */
     B.n_ent = layout_read(P, B.n, B.ent, LAYOUT_MAX);
     int has[L_KINDS] = { 0 };
@@ -189,7 +192,7 @@ static void conf_read(void)
     const char *c = sx_setting_get(P, "clock");
     snprintf(B.clock_mode, sizeof B.clock_mode, "%s",
              c && (!strcmp(c, "time") || !strcmp(c, "seconds") || !strcmp(c, "none") || !strcmp(c, "date")) ? c
-             : one ? "date" : "none");
+             : "date");                        /* whether there is a clock: the layout says */
 }
 
 /* ---- the status icons, drawn in the theme's colours (no icon theme has them all, and these
@@ -1255,30 +1258,39 @@ static void read_covered(void)
         XFree(d);
 }
 
-/* ---- where everything goes ---- */
+/* ---- where everything goes ----
+ * One bar to an edge (slynxsys sees to it): the whole length of its edge ("full", bar 1 at first),
+ * or as long as its items, centred on its edge, like a dock. No bar depends on another. */
 static void place(void)
 {
     int sw = DisplayWidth(B.a->dpy, B.a->screen), sh = DisplayHeight(B.a->dpy, B.a->screen), t = bar_h();
     long strut[12] = { 0 };             /* left, right, top, bottom, then each one's start and end */
+    int edge_len = standing() ? sh : sw;
+    int l = B.full || B.len <= 0 || B.len > edge_len ? edge_len : B.len, s = (edge_len - l) / 2;
     switch (B.edge) {
     case E_TOP:
-        B.bx = 0, B.by = 0, B.bw = sw, B.bh = t;
-        strut[2] = t, strut[8] = 0, strut[9] = sw - 1;
+        B.bx = s, B.by = 0, B.bw = l, B.bh = t;
+        strut[2] = t, strut[8] = s, strut[9] = s + l - 1;
         break;
     case E_LEFT:
-        B.bx = 0, B.by = 0, B.bw = t, B.bh = sh;
-        strut[0] = t, strut[4] = 0, strut[5] = sh - 1;
+        B.bx = 0, B.by = s, B.bw = t, B.bh = l;
+        strut[0] = t, strut[4] = s, strut[5] = s + l - 1;
         break;
     case E_RIGHT:
-        B.bx = sw - t, B.by = 0, B.bw = t, B.bh = sh;
-        strut[1] = t, strut[6] = 0, strut[7] = sh - 1;
+        B.bx = sw - t, B.by = s, B.bw = t, B.bh = l;
+        strut[1] = t, strut[6] = s, strut[7] = s + l - 1;
         break;
     default:
-        B.bx = 0, B.by = sh - t, B.bw = sw, B.bh = t;
-        strut[3] = t, strut[10] = 0, strut[11] = sw - 1;
+        B.bx = s, B.by = sh - t, B.bw = l, B.bh = t;
+        strut[3] = t, strut[10] = s, strut[11] = s + l - 1;
         break;
     }
     sx_window_move(B.win, B.bx, B.by, B.bw, B.bh);
+    if (B.win->w != B.bw || B.win->h != B.bh) {  /* its own idea of its size too: laid out for that */
+        B.win->w = B.bw;
+        B.win->h = B.bh;
+        sx_window_relayout(B.win);
+    }
     if (B.hide != HIDE_NEVER)           /* the room it keeps: none when it hides itself */
         memset(strut, 0, sizeof strut);
     XChangeProperty(B.a->dpy, B.win->win, atom("_NET_WM_STRUT_PARTIAL"), XA_CARDINAL, 32, PropModeReplace,
@@ -1379,6 +1391,7 @@ static void place_ent(int i, int pos, int len, int cs, int gap, int thick)
             put(&B.tray[k]->base, pos, cs, cs, thick);
         break;
     case L_CLOCK:
+        if (getenv("SLYNXBAR_DEBUG")) { int a1, a2; sx_widget_size(B.clock, &a1, &a2); fprintf(stderr, "DBG clock pos=%d len=%d vis=%d win=%dx%d label=%dx%d at %d,%d\n", pos, len, B.clock->visible, B.win->w, B.win->h, a1, a2, B.clock->x, B.clock->y); }
         if (standing()) {               /* each line centred */
             int room = thick - sx_px(B.a, 2);
             sx_widget_size(B.clock, &cw, &chh);
@@ -1427,6 +1440,23 @@ static void layout(SxWindow *w, void *data)
         if (len[i]) {
             used += len[i];
             shown++;
+        }
+    }
+    /* not full length: as long as its items (the windows at their own width), centred on its
+     * edge; another length than now: placed anew (which lays it out again) */
+    if (!B.full) {
+        int wl = 0;
+        if (win >= 0 && B.n_tasks)
+            wl = B.n_tasks * (standing() ? cs : sx_px(B.a, 190)) + (B.n_tasks - 1) * gap;
+        int want = 2 * pad + sx_px(B.a, 4) + used + wl + (shown > 1 ? (shown - 1) * step : 0);
+        if (want < cs + 2 * pad)
+            want = cs + 2 * pad;
+        if (want != B.len) {
+            B.len = want;
+            int before = full;
+            place();
+            if ((standing() ? B.win->h : B.win->w) != before)
+                return;                 /* laid out again at its new length */
         }
     }
     int left = full - 2 * pad - sx_px(B.a, 4) - used - (shown > 1 ? (shown - 1) * step : 0);
@@ -1652,9 +1682,9 @@ static void on_settings(SxApp *a, const char *prog, void *data)
     (void) data;
     if (strcmp(prog, B.prog))
         return;
-    int edge = B.edge, size = B.size;
+    int edge = B.edge, size = B.size, full = B.full;
     conf_read();
-    if (B.show && (edge != B.edge || size != B.size)) {
+    if (B.show && (edge != B.edge || size != B.size || full != B.full)) {
         restart();                      /* another edge or size: everything at its new size */
         return;
     }
@@ -1699,8 +1729,11 @@ int main(int argc, char **argv)
         return 0;                       /* it runs already */
     int sw = DisplayWidth(B.a->dpy, B.a->screen), sh = DisplayHeight(B.a->dpy, B.a->screen);
     /* a dock before anyone sees it: mapped first and named after, slynx-wm could take it for a
-     * window and frame it (it did, at a login). It shows when it should (poll). */
-    B.win = sx_window_new_hidden(B.a, _("slynxbar"), sw, bar_h(), 100, 10, paint, NULL, NULL);
+     * window and frame it (it did, at a login). It shows when it should (poll). Made at its own
+     * size from the start (standing: its width, the screen's height): never resized after */
+    int ww = standing() ? bar_h() : sw, wh = standing() ? sh : bar_h();
+    int k = sx_px(B.a, 1000);           /* sizes as at scale 1 */
+    B.win = sx_window_new_hidden(B.a, _("slynxbar"), ww * 1000 / k, wh * 1000 / k, 10, 10, paint, NULL, NULL);
     Atom dock = atom("_NET_WM_WINDOW_TYPE_DOCK");
     XChangeProperty(B.a->dpy, B.win->win, atom("_NET_WM_WINDOW_TYPE"), XA_ATOM, 32, PropModeReplace,
                     (unsigned char *) &dock, 1);
