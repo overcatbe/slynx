@@ -20,6 +20,9 @@
  *   slynx-keyring --import     copy everything from the keyring that runs now into ours (import.c)
  *   slynx-keyring --list       what is kept, for which program: names only, never a secret
  *   slynx-keyring --enable     use it from now on (and never gnome-keyring), --disable: back
+ *   slynx-keyring --move       the login password on stdin: our store opened (or made),
+ *                              gnome-keyring's secrets imported if it has any, then --enable
+ *                              (slynxsys → Passwords & keyring)
  *   slynx-keyring --polkit-only   only polkit's agent (the administrator's password), no keyring:
  *                              slynx-session starts it while the keyring is off
  *
@@ -36,6 +39,7 @@
 #include "slynx.h"
 #include "service.h"
 #include "store.h"
+#include <dirent.h>
 #include <keyutils.h>
 #include <stdio.h>
 #include <sys/stat.h>
@@ -158,6 +162,55 @@ static int enable(int on)
     printf(on ? "slynx-keyring keeps the secrets from the next login on; gnome-keyring isn't started by calls any more.\n"
               : "Back to whoever had the Secret Service before (gnome-keyring), from the next login on.\n");
     return 1;
+}
+
+/* gnome-keyring keeps something here: ~/.local/share/keyrings/<name>.keyring */
+static int other_keyring(void)
+{
+    char p[1024];
+    user_path(p, sizeof p, "XDG_DATA_HOME", ".local/share", "keyrings");
+    DIR *d = opendir(p);
+    if (!d)
+        return 0;
+    struct dirent *e;
+    int found = 0;
+    while (!found && (e = readdir(d))) {
+        size_t n = strlen(e->d_name);
+        found = n > 8 && !strcmp(e->d_name + n - 8, ".keyring");
+    }
+    closedir(d);
+    return found;
+}
+
+/* --move (slynxsys → Passwords & keyring, Move): the login password on stdin opens our store
+ * (or makes it), gnome-keyring's secrets come over if it has any, and ours is switched on. The
+ * master key waits in the kernel keyring, so the service started next asks nothing */
+static void forget(char *pw);
+static void keep_master(void);
+static int move_in(void)
+{
+    char buf[1024];
+    if (!fgets(buf, sizeof buf, stdin)) {
+        fprintf(stderr, "No password given.\n");
+        return 2;
+    }
+    buf[strcspn(buf, "\n")] = 0;
+    char *pw = strdup(buf);
+    explicit_bzero(buf, sizeof buf);
+    if (!pw)
+        return 1;
+    int ok = kr_exists() ? kr_unlock(pw) : kr_create(pw);
+    forget(pw);
+    if (!ok) {
+        fprintf(stderr, "That password doesn't open the slynx keyring.\n");
+        return 3;
+    }
+    keep_master();
+    if (other_keyring() && !kr_import(NULL)) {
+        fprintf(stderr, "gnome-keyring's secrets didn't come over; nothing was switched.\n");
+        return 4;
+    }
+    return enable(1) ? 0 : 1;
 }
 
 /* in the terminal, without showing it */
@@ -369,6 +422,8 @@ int main(int argc, char **argv)
         return enable(!strcmp(argv[1], "--enable")) ? 0 : 1;
     if (argc == 2 && !strcmp(argv[1], "--polkit-only"))
         return polkit_only();
+    if (argc == 2 && !strcmp(argv[1], "--move"))
+        return move_in();
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--replace"))
             replace = 1;
@@ -377,7 +432,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--list"))
             listing = 1;
         else {
-            fprintf(stderr, "usage: slynx-keyring [--replace | --import | --list | --enable | --disable | --polkit-only]\n");
+            fprintf(stderr, "usage: slynx-keyring [--replace | --import | --list | --enable | --disable | --move | --polkit-only]\n");
             return 2;
         }
     }

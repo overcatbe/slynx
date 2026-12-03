@@ -86,7 +86,7 @@ static struct passwd *caller(void)
 }
 
 /* a whole small file into memory (NULL: not there, "" for an empty one); *len its size */
-static char *slurp(const char *path, size_t max)
+char *rh_slurp(const char *path, size_t max)
 {
     int fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0)
@@ -108,7 +108,7 @@ static char *slurp(const char *path, size_t max)
 }
 
 /* written beside and renamed over: the file is either the old or the new one, never half */
-static int put(const char *path, const char *text, mode_t mode)
+int rh_put(const char *path, const char *text, mode_t mode)
 {
     char tmp[256];
     snprintf(tmp, sizeof tmp, "%s.slynx-new", path);
@@ -129,7 +129,7 @@ static int put(const char *path, const char *text, mode_t mode)
 static void restore(const char *path, const char *old, mode_t mode)
 {
     if (old)
-        put(path, old, mode);
+        rh_put(path, old, mode);
     else
         unlink(path);
 }
@@ -406,7 +406,7 @@ static int apply(void)
         if (!have)
             return fail("Set up your phone code first.");
     }
-    char *cfg = slurp(SSHD_CONFIG, 1 << 20), *old_ours = slurp(SLYNX_CONF, 1 << 16), *pam = slurp(PAM_SSHD, 1 << 16);
+    char *cfg = rh_slurp(SSHD_CONFIG, 1 << 20), *old_ours = rh_slurp(SLYNX_CONF, 1 << 16), *pam = rh_slurp(PAM_SSHD, 1 << 16);
     if (!cfg)
         return fail("%s can't be read", SSHD_CONFIG);
     if (login == 2 && !pam)
@@ -433,7 +433,7 @@ static int apply(void)
         return fail("%s isn't a file slynx understands", new_cfg ? PAM_SSHD : SSHD_CONFIG);
     }
     unlink(NEW_DEVICE);                 /* a new choice: an open new-device window closes */
-    int ok = put(SLYNX_CONF, ours, 0644) && put(SSHD_CONFIG, new_cfg, 0644) && (!pam || put(PAM_SSHD, new_pam, 0644));
+    int ok = rh_put(SLYNX_CONF, ours, 0644) && rh_put(SSHD_CONFIG, new_cfg, 0644) && (!pam || rh_put(PAM_SSHD, new_pam, 0644));
     char why[2048] = "";
     if (ok)
         ok = sshd_ok(why, sizeof why);
@@ -465,7 +465,7 @@ static int new_device(const char *what)
     }
     if (strcmp(what, "on"))
         return fail("new-device on|off");
-    char *ours = slurp(SLYNX_CONF, 1 << 16);
+    char *ours = rh_slurp(SLYNX_CONF, 1 << 16);
     int mode = mode_of(ours);
     free(ours);
     if (mode != 0)
@@ -477,7 +477,7 @@ static int new_device(const char *what)
     snprintf(text, sizeof text, "# slynx: \"Let a new device in\", until %lld (then this file goes)\nPasswordAuthentication yes\n",
              until);
     char why[2048];
-    if (!put(NEW_DEVICE, text, 0644) || !sshd_ok(why, sizeof why)) {
+    if (!rh_put(NEW_DEVICE, text, 0644) || !sshd_ok(why, sizeof why)) {
         unlink(NEW_DEVICE);
         return fail("sshd didn't take it. %s", why);
     }
@@ -494,7 +494,7 @@ static int new_device(const char *what)
             dup2(nul, 0), dup2(nul, 1), dup2(nul, 2);
         while ((long long) time(NULL) < until)
             sleep(5);
-        char *now = slurp(NEW_DEVICE, 4096);
+        char *now = rh_slurp(NEW_DEVICE, 4096);
         if (now && !strcmp(now, text)) {   /* still ours, the same window: closed */
             unlink(NEW_DEVICE);
             sshd_reload();
@@ -558,7 +558,7 @@ static int code(int argc, char **argv)
             unlinkat(dfd, pw->pw_name, 0);
             close(dfd);
         }
-        char *ours = slurp(SLYNX_CONF, 1 << 16);
+        char *ours = rh_slurp(SLYNX_CONF, 1 << 16);
         printf("%s\n", mode_of(ours) == 2 ? "removed; password logins for you fail now (keys still work)" : "removed");
         free(ours);
         rc = 0;

@@ -78,7 +78,7 @@ slynxsys_exe = executable('slynxsys', 'apps/slynxsys/main.c', 'apps/slynxsys/for
 # everything slynx needs root for, in one program: slynx-roothelper, through pkexec; polkit tells its jobs
 # apart by the first argument (data/polkit/org.slynx.root.policy)
 slynx_roothelper_exe = executable('slynx-roothelper', 'apps/roothelper/main.c', 'apps/roothelper/power.c', 'apps/roothelper/proc.c',
-  'apps/roothelper/cifs.c', 'apps/roothelper/sshd.c', 'apps/totp/totp.c',
+  'apps/roothelper/cifs.c', 'apps/roothelper/sshd.c', 'apps/roothelper/pam.c', 'apps/totp/totp.c',
   'apps/roothelper/disk.c', 'apps/slynxsys/svcroot.c', 'apps/slynxsys/svc.c', 'apps/slynxsys/browsers.c',
   'apps/slynxsys/fw.c', 'lib/json.c', include_directories : include_directories('lib'),
   dependencies : [dependency('libparted'), dependency('libcrypto')], install : true,

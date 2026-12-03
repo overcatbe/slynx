@@ -13,6 +13,7 @@ typedef struct {
     int hidden;
     char *icon;             /* its icon's name (sx_sidebar_item_icon), NULL none */
     SxImage *im;            /* loaded on the first paint */
+    int mark;               /* a small yellow "!" at its right end (sx_sidebar_item_mark) */
 } Row;
 
 #define ICON_PX 18          /* an item's icon, px at scale 1 */
@@ -116,6 +117,18 @@ static void sidebar_paint(SxWidget *w, SxCanvas *c)
             tx += isz + sx_px(a, t->spacing) + sx_px(a, 4);
         }
         sx_text(c, a->font, &t->fg, tx, yy + (h - sx_font_height(a->font)) / 2, r->text);
+        if (r->mark) {                      /* something wants a look: a yellow dot with "!" */
+            XftColor yellow;
+            sx_color_mix(a, &t->ok, &t->danger, 50, &yellow);
+            int d = sx_font_height(a->font_small) + sx_px(a, 2);
+            int cx = w->x + w->w - pad - d / 2, cy = yy + h / 2;
+            sx_circle(c, &yellow, cx, cy, d / 2.0);
+            int ew = sx_text_width(a, a->font_bold, "!");
+            /* dark on the yellow in every theme: the darker of the text and the background */
+            const XftColor *ink = (t->fg.color.red + t->fg.color.green + t->fg.color.blue <
+                                   t->bg.color.red + t->bg.color.green + t->bg.color.blue) ? &t->fg : &t->bg;
+            sx_text(c, a->font_bold, ink, cx - ew / 2, cy - sx_font_height(a->font_bold) / 2, "!");
+        }
         if (i == b->selected && w->focus)
             sx_focus_ring(w, c, w->x + sx_px(a, 2), yy + sx_px(a, 2), w->w - sx_px(a, 4), h - sx_px(a, 4));
         yy += h;
@@ -235,7 +248,7 @@ static void add_row(SxWidget *w, const char *text, int id)
         b->cap = b->cap ? 2 * b->cap : 16;
         b->rows = realloc(b->rows, b->cap * sizeof *b->rows);
     }
-    b->rows[b->n++] = (Row) { strdup(text), id, 0, NULL, NULL };
+    b->rows[b->n++] = (Row) { strdup(text), id, 0, NULL, NULL, 0 };
     sx_widget_redraw(w);
 }
 
@@ -278,6 +291,17 @@ void sx_sidebar_item_icon(SxWidget *w, int id, const char *icon)
             b->rows[i].im = NULL;
         }
     sx_widget_redraw(w);
+}
+
+/* a small yellow "!" at the item's right end: something there wants a look (0: gone) */
+void sx_sidebar_item_mark(SxWidget *w, int id, int on)
+{
+    Sidebar *b = (Sidebar *) w;
+    for (int i = 0; i < b->n; i++)
+        if (b->rows[i].id == id && b->rows[i].mark != !!on) {
+            b->rows[i].mark = !!on;
+            sx_widget_redraw(w);
+        }
 }
 
 void sx_sidebar_show_item(SxWidget *w, int id, int visible)

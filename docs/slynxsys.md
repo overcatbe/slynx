@@ -139,6 +139,14 @@ brings its own:
   still find their keys does slynx-keyring take the name.
 - slynxsys' *Passwords & keyring* page shows what is stored for which program, and removes secrets
   of programs that are gone.
+- **slynx wants its own keyring in use.** A new user (no `~/.config/slynx/keyring`, no
+  gnome-keyring files) gets it at the first login by itself. Anyone else keeps what they have,
+  and slynxsys shows a yellow line over every page and a "!" on Security until they move:
+  Security → Passwords & keyring → *Move to the slynx keyring…* asks for the login password
+  (`slynx-keyring --move`: our store opened or made, gnome-keyring's secrets imported, switched
+  on), then for the administrator's to let the login open it (`slynx-roothelper keyring-pam on`:
+  the three lines below, or pam-auth-update on Debian; authselect systems by hand), and starts
+  it. gnome-keyring's files stay; *Back to gnome-keyring* is always there.
 
 ### Moving over from gnome-keyring, step by step
 

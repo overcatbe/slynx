@@ -36,9 +36,100 @@ typedef struct {
     int tabs_level;                 /* which level the tab bar picks: 1 the group's, 2 a group in it */
     int last_tab[64], last_tab2[64];   /* each group's tab when it was left; its inner group's */
     Atom go;                        /* "open this page": sent to ourselves (sys_go) */
+    SxWidget *alert;                /* a yellow line above the title: the slynx keyring isn't in use */
 } Sys;
 
 static Sys *SYS;
+
+/* ---- the alert line: one yellow line over every page while the slynx keyring isn't in use;
+ * a click opens Security → Passwords & keyring. Not on that page itself (its own section says it) */
+typedef struct {
+    SxWidget base;
+    char *text;
+} Alert;
+
+static void alert_paint(SxWidget *w, SxCanvas *c)
+{
+    Alert *al = (Alert *) w;
+    SxApp *a = w->win->app;
+    SxTheme *t = &a->theme;
+    XftColor yellow, tint;
+    sx_color_mix(a, &t->ok, &t->danger, 50, &yellow);
+    sx_color_mix(a, &t->bg, &yellow, w->hover ? 34 : 22, &tint);
+    int r = sx_px(a, 4), pad = sx_px(a, t->padding);
+    sx_rrect(c, &tint, w->x, w->y, w->w, w->h, r);
+    sx_fill(c, &yellow, w->x, w->y + r, sx_px(a, 3), w->h - 2 * r);
+    char fit[512];
+    sx_text_fit(a, a->font, al->text, w->w - 3 * pad, fit, sizeof fit);
+    sx_text(c, a->font, &t->fg, w->x + 2 * pad, w->y + (w->h - sx_font_height(a->font)) / 2, fit);
+}
+
+static void alert_size(SxWidget *w, int *width, int *height)
+{
+    SxApp *a = w->win->app;
+    *width = sx_text_width(a, a->font, ((Alert *) w)->text) + 3 * sx_px(a, a->theme.padding);
+    *height = sx_control_height(a);
+}
+
+static void alert_release(SxWidget *w, int x, int y, int inside)
+{
+    (void) x; (void) y;
+    if (inside)
+        sys_go("security/keyring");
+    (void) w;
+}
+
+static void alert_destroy(SxWidget *w)
+{
+    free(((Alert *) w)->text);
+}
+
+static const SxClass ALERT = { .name = "alert", .paint = alert_paint, .size = alert_size,
+                               .release = alert_release, .destroy = alert_destroy };
+
+static SxWidget *alert_new(SxWindow *win)
+{
+    Alert *al = calloc(1, sizeof *al);
+    al->base.cls = &ALERT;
+    al->text = strdup("");
+    sx_window_add(win, &al->base);
+    return &al->base;
+}
+
+static void alert_set(SxWidget *w, const char *text)
+{
+    Alert *al = (Alert *) w;
+    free(al->text);
+    al->text = strdup(text);
+    sx_widget_redraw(w);
+}
+
+static int keyring_page_shown(void)
+{
+    return SYS && SYS->form && !strcmp(form_page(SYS->form)->id, "security/keyring");
+}
+
+/* the alert line and the sidebar's "!" as things are now (at the start, a page opened, a move) */
+void sys_keyring_marks(void)
+{
+    if (!SYS || !SYS->alert)
+        return;
+    int ours = sys_keyring_ours(), sec = -1;
+    for (int i = 0; i < N_PAGES; i++)
+        if (!strcmp(PAGES[i]->id, "security"))
+            sec = i;
+    if (sec >= 0)
+        sx_sidebar_item_mark(SYS->sidebar, sec, !ours);
+    if (!ours)
+        alert_set(SYS->alert, sys_keyring_other()
+                                  ? _("You're still using gnome-keyring. Change to the slynx keyring here →")
+                                  : _("The slynx keyring isn't switched on. Switch it on here →"));
+    int show = !ours && !keyring_page_shown();
+    if (SYS->alert->visible != show) {
+        sx_widget_show(SYS->alert, show);
+        sx_window_relayout(SYS->win);
+    }
+}
 /* the tab a page was asked for ("desktop/programs/millersx": millerSX), "" none; the page
  * reads it while it's built (sys_page_tab); EMBEDDED: it is shown as a group's tab */
 static char TAB_WANTED[128];
@@ -157,9 +248,14 @@ static void layout(SxWindow *w, void *data)
     int x = side + 1 + col + 3 * pad, right = w->w - 3 * pad;
     SxWidget *header = s->form ? form_get_header(s->form) : NULL;
     int top;                        /* tabs and page: the whole width of the window */
+    int ty = 2 * pad;
+    if (s->alert && s->alert->visible) {    /* the keyring's alert line, above the title */
+        sx_widget_place(s->alert, x, ty, right - x, ch);
+        ty += ch + 2 * pad;
+    }
     sx_widget_size(s->title, &bw, &bh);
-    sx_widget_place(s->title, x, 2 * pad, right - x, bh);
-    top = 3 * pad + bh;
+    sx_widget_place(s->title, x, ty, right - x, bh);
+    top = ty + pad + bh;
     if (s->group_tabs) {            /* a group: its tabs under the title, the page's own under them */
         sx_widget_size(s->group_tabs, &bw, &bh);
         int hw = right - x;
@@ -305,6 +401,7 @@ static void open_page(Sys *s, int i)
     sx_label_set(s->title, _(title));    /* a group with a column: the page picked in it */
     sx_sidebar_set(s->sidebar, i);
     buttons(s);
+    sys_keyring_marks();                /* the alert line: on every page but the keyring's own */
     sx_scroll_to(s->scroll, 0);
     sx_window_relayout(s->win);
 }
@@ -776,6 +873,8 @@ int main(int argc, char **argv)
         sx_sidebar_item(s.sidebar, small(_(PAGES[i]->name)), i);
     }
     sx_widget_on_change(s.sidebar, on_page, &s);
+    s.alert = alert_new(s.win);
+    s.alert->visible = 0;
     s.title = sx_label_new(s.win, "", SX_LABEL_HEADING);
     s.status = sx_label_new(s.win, "", SX_LABEL_DIM);
     s.revert = sx_button_new(s.win, _("Revert"), SX_BUTTON_NORMAL);

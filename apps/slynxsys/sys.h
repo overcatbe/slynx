@@ -150,6 +150,12 @@ void sys_go(const char *id);                        /* open another page (right 
 const char *sys_page_tab(void);                     /* the tab the page was asked for ("" none) */
 int sys_page_tab_index(const char *const *names, int n, int dflt);   /* its index in names, else dflt */
 int sys_embedded(void);                             /* shown as a group's tab: no tab bar of its own */
+/* the slynx keyring (pages/keyring.c): switched on (~/.config/slynx/keyring "use = yes"); does
+ * gnome-keyring keep something (~/.local/share/keyrings); does the login open ours (PAM) */
+int sys_keyring_ours(void);
+int sys_keyring_other(void);
+int sys_keyring_pam(void);
+void sys_keyring_marks(void);                       /* main.c: the alert line and the sidebar's "!" anew */
 
 /* for main.c */
 SysForm *form_new(SxWindow *win, SxScroll *scroll, const SysPage *page);

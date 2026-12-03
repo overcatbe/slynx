@@ -84,7 +84,13 @@ fi
     # keyboard and touchpad as slynxsys saved them (~/.config/slynx/input); nothing saved yet: X's own
     "$BIN/slynxsys" --apply                         # keyboard, mouse, screens, fonts, as kept
     # the keyring, before any program wants a secret: only once it's switched on (after the move
-    # from gnome-keyring, see docs/slynxsys.md); it takes the login password the PAM module left
+    # from gnome-keyring, see docs/slynxsys.md); it takes the login password the PAM module left.
+    # A new user (never decided, no gnome-keyring files): ours from the start, nothing to lose.
+    # With gnome-keyring's files nothing changes by itself: slynxsys offers the move
+    kr_conf="${XDG_CONFIG_HOME:-$HOME/.config}/slynx/keyring"
+    if [ ! -e "$kr_conf" ] && ! ls "${XDG_DATA_HOME:-$HOME/.local/share}"/keyrings/*.keyring >/dev/null 2>&1; then
+        "$BIN/slynx-keyring" --enable >/dev/null
+    fi
     if grep -qs '^use *= *yes' "${XDG_CONFIG_HOME:-$HOME/.config}/slynx/keyring"; then
         "$BIN/slynx-keyring" --replace &
     else

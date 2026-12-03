@@ -650,6 +650,7 @@ int sx_sidebar_get(SxWidget *w);                    /* the picked item's id, -1 
 void sx_sidebar_set(SxWidget *w, int id);           /* pick it, without on_change */
 void sx_sidebar_show_item(SxWidget *w, int id, int visible);   /* a heading hides with all its items */
 void sx_sidebar_item_icon(SxWidget *w, int id, const char *icon);  /* an icon in front of it */
+void sx_sidebar_item_mark(SxWidget *w, int id, int on);   /* a small yellow "!" at its right end */
 
 /* ---- scrolling: a region of the window whose widgets move together (scroll.c) ----
  * Widgets placed with sx_scroll_place keep a position in the content; the window moves, clips and

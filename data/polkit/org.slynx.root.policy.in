@@ -83,6 +83,17 @@
     <annotate key="org.freedesktop.policykit.exec.path">@LIBEXECDIR@/slynx-roothelper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">sshd</annotate>
   </action>
+  <action id="org.slynx.root.keyring-pam">
+    <description>Let the login open the slynx keyring</description>
+    <message>Letting the login open the slynx keyring needs the administrator.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@LIBEXECDIR@/slynx-roothelper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">keyring-pam</annotate>
+  </action>
   <action id="org.slynx.root.wireguard">
     <description>Look at or change WireGuard</description>
     <message>WireGuard needs the administrator.</message>

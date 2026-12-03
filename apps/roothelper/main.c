@@ -12,6 +12,8 @@
  *   cifs-mount HOST PORT SHARE USER, cifs-unmount NAME   slynx-mount: an smb share (cifs.c)
  *   sshd apply | new-device on|off | code-new | code-confirm CODE | code-remove
  *                                         slynxsys → Security → SSH: logins over SSH (sshd.c)
+ *   keyring-pam on                        slynxsys → Passwords & keyring: the login opens
+ *                                         the slynx keyring (pam.c)
  *   service ACT NAME, browser …, firewall …, wireguard …, ports, updates refresh
  *                                         slynxsys (../slynxsys/svcroot.c) */
 #include "roothelper.h"
@@ -30,6 +32,8 @@ int main(int argc, char **argv)
         return cifs(argc, argv);
     if (argc >= 2 && !strcmp(argv[1], "sshd"))
         return sshd_root(argc, argv);
+    if (argc >= 2 && !strcmp(argv[1], "keyring-pam"))
+        return keyring_pam(argc, argv);
     if (argc >= 2)
         return sys_root(argc, argv);
     fprintf(stderr, "use: slynx-roothelper charge-limit | disk-write | disk-format | service | browser | firewall | "
