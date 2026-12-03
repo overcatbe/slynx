@@ -16,6 +16,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include "sys.h"
+#include "askpass.h"
 #include "remote.h"
 #include <strings.h>
 #include "guard.h"
@@ -690,6 +691,8 @@ int main(int argc, char **argv)
             }
             return 0;
         }
+        if (!strcmp(argv[i], "--askpass"))      /* ssh's password question (AI → Machines, askpass.c) */
+            return askpass_main(argc - i + 1, argv + i - 1);
         if (!strcmp(argv[i], "--ai") && i + 1 < argc) {     /* another machine asks (over ssh) */
             const char *what = argv[i + 1];
             char msg[600] = "";

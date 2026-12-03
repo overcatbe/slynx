@@ -11,6 +11,7 @@
 #include "voice.h"
 #include "md.h"
 #include "../slynxsys/tools.h"
+#include "../slynxsys/remote.h"
 #include "json.h"
 #include <dirent.h>
 #include <signal.h>
@@ -27,6 +28,9 @@ static const char *const KIND[] = { "voice", "tts", "speech", NULL };
 /* "voice" itself, else a running one of the kind, else the first (one with an address) */
 static int find_voice(Tool *out)
 {
+    const char *from = sx_setting_get("ai", "voice-from");     /* the chat's dropdown: another machine's */
+    if (from && *from && strcmp(from, "here"))
+        return remote_helper_tool_on(KIND, from, out);
     static Tool t[TOOL_MAX];
     int nt = tools_load(t, TOOL_MAX), first = -1, running = -1;
     for (int i = 0; i < nt; i++) {
@@ -47,8 +51,8 @@ static int find_voice(Tool *out)
             running = i;
     }
     int k = running >= 0 ? running : first;
-    if (k < 0)
-        return 0;
+    if (k < 0)                      /* none here: another machine's (remote.c), through a tunnel */
+        return remote_helper_tool(KIND, out);
     *out = t[k];
     return 1;
 }
@@ -322,6 +326,7 @@ void voice_say(SxApp *app, const char *dir, const char *profile, const char *tex
         return;
     }
     snprintf(s->base, sizeof s->base, "%s", s->tool.address);
+    remote_tool_used(&s->tool);
     size_t bl = strlen(s->base);
     while (bl && s->base[bl - 1] == '/')
         s->base[--bl] = 0;

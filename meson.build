@@ -63,7 +63,7 @@ slynx = declare_dependency(link_with : libslynx, include_directories : inc,
   dependencies : [x11, xi, xft, xrender, fontconfig, xcomposite, libpng, dependency('libjpeg'), dependency('libwebp'), m])
 
 libexecdir = get_option('prefix') / get_option('libexecdir')
-slynxsys_exe = executable('slynxsys', 'apps/slynxsys/main.c', 'apps/slynxsys/form.c', 'apps/slynxsys/dialog.c', 'apps/slynxsys/conndlg.c', 'apps/slynxsys/pages/pages.c',
+slynxsys_exe = executable('slynxsys', 'apps/slynxsys/main.c', 'apps/slynxsys/form.c', 'apps/slynxsys/dialog.c', 'apps/slynxsys/conndlg.c', 'apps/slynxsys/pages/pages.c', 'apps/slynxsys/pages/machines.c', 'apps/slynxsys/askpass.c',
   'apps/slynxsys/bind.c', 'apps/slynxsys/pages/screen.c', 'apps/slynxsys/pages/terminal.c',
   'apps/slynxsys/pages/appearance.c', 'apps/slynxsys/pages/menu.c', 'apps/slynxsys/pages/input.c', 'apps/slynxsys/pages/keys.c', 'apps/slynxsys/pages/autostart.c',
   'apps/slynxsys/input.c', 'apps/slynxsys/xkb.c', 'apps/slynxsys/xkbdlg.c', 'apps/slynxsys/pages/sound.c', 'apps/slynxsys/sound.c',

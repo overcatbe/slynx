@@ -41,6 +41,7 @@ extern const SysPage page_hardware;     /* hardware.c */
 extern const SysPage page_sensors;      /* sensors.c */
 extern const SysPage page_monitor;      /* monitor.c */
 extern const SysPage page_models;       /* models.c */
+extern const SysPage page_machines;     /* machines.c */
 extern const SysPage page_pictures;     /* aihelp.c */
 extern const SysPage page_voice;        /* aihelp.c */
 extern const SysPage page_search;       /* aihelp.c */
@@ -68,7 +69,7 @@ extern const SysPage page_doc_start, page_doc_keys, page_doc_programs, page_doc_
 
 /* the areas that are one page, their pages as tabs (a calmer sidebar) */
 #define TAB(label, p) { label, &(p), NULL }
-static const SysTab AI_TABS[] = { TAB(N_("Models"), page_models), TAB(N_("Pictures"), page_pictures), TAB(N_("Voice"), page_voice),
+static const SysTab AI_TABS[] = { TAB(N_("Models"), page_models), TAB(N_("Machines"), page_machines), TAB(N_("Pictures"), page_pictures), TAB(N_("Voice"), page_voice),
                                   TAB(N_("Search"), page_search) };
 static const SysTab SECURITY_TABS[] = { TAB(N_("Open ports"), page_ports), TAB(N_("SSH"), page_ssh),
                                         TAB(N_("Browsers"), page_browsers), TAB(N_("Firewall"), page_firewall),
