@@ -81,6 +81,8 @@ aus, bevor du speicherst. Sie sind Dateien in ~/.config/slynx/tools.
 - [Browser](page:security/browsers): jede Erweiterung in deinen Browsern: wer sie dort hingesetzt hat, was sie
   darf, sie für immer sperren.
 - [Firewall](page:security/firewall): was aus dem Netzwerk hereinkommen darf.
+- [Verkehr](page:security/traffic): wer sich wohin verbindet (slynxtraffic), und ob der Wächter beim
+  Hochfahren startet (aus, bis du ihn einschaltest).
 - [Updates](page:security/updates): auf Slackware, was slackpkg aktualisieren würde, Sicherheitskorrekturen zuerst;
   anderswo das eigene Update-Programm des Systems.
 - [Passwörter & Schlüsselbund](page:security/keyring): dein Passwortspeicher: zeigen, kopieren, bearbeiten, importieren und

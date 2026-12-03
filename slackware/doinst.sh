@@ -22,7 +22,7 @@ preserve_perms() {
   config $NEW
 }
 
-# the traffic guard: on (executable) the first time; after that on or off stays as it was
+# the traffic guard: off (not executable) the first time; after that on or off stays as it was
 [ -e etc/rc.d/rc.slynx-guard.new ] && preserve_perms etc/rc.d/rc.slynx-guard.new
 
 # rc.local starts it and rc.local_shutdown stops it: the lines are added once, if they're missing;

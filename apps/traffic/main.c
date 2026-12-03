@@ -14,7 +14,8 @@
  * shows here with ✕.
  *
  * Start and Stop run slynx-guardd through pkexec (the administrator's password, remembered a few
- * minutes). The window reads /run/slynx-guard.sock (root and the "users" group may): the last 2000
+ * minutes): for now only; on or off at boot is slynxsys → Security → Traffic, which shows this
+ * window inside its tab (slynxtraffic --into WINDOW). The window reads /run/slynx-guard.sock (root and the "users" group may): the last 2000
  * on connecting, then each new one. The guard goes on when the window closes; nothing is lost.
  * SLYNX_GUARD_SOCK: another socket (for trying it out). */
 #define _GNU_SOURCE
@@ -493,7 +494,7 @@ static void on_start(SxWidget *w, void *d)
 static void on_stop(SxWidget *w, void *d)
 {
     (void) w; (void) d;
-    run_guard("--off");                 /* stopped, and off at boot too */
+    run_guard("--stop");                /* now only: at boot is slynxsys → Security → Traffic */
 }
 
 static void on_find(SxWidget *w, void *d)
@@ -572,13 +573,18 @@ static void paint(SxWindow *w, SxCanvas *c, void *d)
     sx_fill(c, &w->app->theme.bg, 0, 0, w->w, w->h);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    unsigned long into = 0;             /* --into WINDOW: inside slynxsys → Security → Traffic */
+    for (int i = 1; i < argc; i++)
+        if (!strcmp(argv[i], "--into") && i + 1 < argc)
+            into = strtoul(argv[++i], NULL, 0);
     SxApp *a = sx_open();
     if (!a) {
         fprintf(stderr, "slynxtraffic: no X display\n");
         return 1;
     }
+    a->embed = (Window) into;
     T.app = a;
     T.fd = -1;
     T.picked = -1;

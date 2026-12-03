@@ -6,13 +6,12 @@
 #
 # With systemd (/run/systemd/system is there: systemd's own test that it runs):
 #  - slynx-guard.service and slynx-firewall.service into /etc/systemd/system (the place for what the
-#    administrator installs), renewed each time; the guard's enabled the first time it comes (on, as
-#    on Slackware); after that, enabled or not stays as it was (slynxtraffic's Stop). The firewall's
-#    is only enabled by its page's "On at boot".
+#    administrator installs), renewed each time; neither is enabled here: the guard's by slynxsys →
+#    Security → Traffic → On at boot, the firewall's by its page's "On at boot".
 #
 # Slackware's way (rc.d):
-#  1. /etc/rc.d/rc.slynx-guard: put there executable (on) the first time. When it is already there,
-#     only its text is renewed: on or off stays what it was (slynxtraffic's Stop, or chmod -x).
+#  1. /etc/rc.d/rc.slynx-guard: put there not executable (off) the first time. When it is already
+#     there, only its text is renewed: on or off stays what it was (slynxsys → Security → Traffic).
 #  2. rc.local starts it and rc.local_shutdown stops it: the lines are added once, if they are
 #     missing; nothing else in those files is touched.
 #
@@ -37,9 +36,7 @@ if [ -z "$DESTDIR" ] && [ -d /run/systemd/system ] && [ -n "$guard_unit" ]; then
         fi
     done
     systemctl daemon-reload
-    if [ $first = 1 ] && systemctl enable slynx-guard.service >/dev/null 2>&1; then
-        echo "slynx: the traffic guard starts at boot (slynx-guard.service)"
-    fi
+    [ $first = 1 ] && echo "slynx: the traffic guard is off at boot (slynxsys → Security → Traffic switches it on)"
     exit 0
 fi
 
@@ -54,7 +51,7 @@ if [ -L "$dst" ]; then
 elif [ -e "$dst" ]; then
     cat "$src" > "$dst"                 # the same file, its mode (on/off) kept
 else
-    cp "$src" "$dst" && chmod 755 "$dst" && echo "slynx: the traffic guard starts at boot ($dst)"
+    cp "$src" "$dst" && chmod 644 "$dst" && echo "slynx: the traffic guard is off at boot (slynxsys → Security → Traffic switches it on)"
 fi
 
 [ -n "$DESTDIR" ] && exit 0

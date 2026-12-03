@@ -81,6 +81,8 @@ They're files in ~/.config/slynx/tools.
 - [Browsers](page:security/browsers): every extension in your browsers: who put it there, what it may
   do, block it for good.
 - [Firewall](page:security/firewall): what may come in from the network.
+- [Traffic](page:security/traffic): who connects where (slynxtraffic), and whether the traffic
+  guard starts at boot (off unless you switch it on).
 - [Updates](page:security/updates): on Slackware what slackpkg would update, security fixes first;
   elsewhere the system's own updater.
 - [Passwords & keyring](page:security/keyring): your password store: show, copy, edit, import and

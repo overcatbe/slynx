@@ -53,6 +53,7 @@ extern const SysPage page_ssh;          /* ssh.c */
 extern const SysPage page_browsers;     /* browsers.c */
 extern const SysPage page_updates;      /* updates.c */
 extern const SysPage page_firewall;     /* firewall.c */
+extern const SysPage page_traffic;      /* traffic.c */
 extern const SysPage page_web;          /* web.c */
 extern const SysPage page_wireguard;    /* wireguard.c */
 extern const SysPage page_remote;       /* remote.c */
@@ -73,6 +74,7 @@ static const SysTab AI_TABS[] = { TAB(N_("Models"), page_models), TAB(N_("Machin
                                   TAB(N_("Search"), page_search) };
 static const SysTab SECURITY_TABS[] = { TAB(N_("Open ports"), page_ports), TAB(N_("SSH"), page_ssh),
                                         TAB(N_("Browsers"), page_browsers), TAB(N_("Firewall"), page_firewall),
+                                        TAB(N_("Traffic"), page_traffic),
                                         TAB(N_("Updates"), page_updates), TAB(N_("Passwords & keyring"), page_keyring) };
 static const SysTab SERVER_TABS[] = { TAB(N_("Web"), page_web), TAB(N_("WireGuard"), page_wireguard),
                                       TAB(N_("Remote machines"), page_remote) };

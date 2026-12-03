@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 21:31+0200\n"
+"POT-Creation-Date: 2026-12-03 21:51+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -296,7 +296,7 @@ msgstr ""
 
 #: apps/aicovesx/editor.c:831 apps/aicovesx/jobwin.c:776
 #: apps/aicovesx/main.c:2569 apps/aicovesx/main.c:3535
-#: apps/slynxsys/pages/aihelp.c:334 apps/slynxsys/pages/pages.c:72
+#: apps/slynxsys/pages/aihelp.c:334 apps/slynxsys/pages/pages.c:73
 msgid "Voice"
 msgstr ""
 
@@ -739,14 +739,14 @@ msgid "Every"
 msgstr ""
 
 #: apps/aicovesx/jobwin.c:776 apps/aicovesx/main.c:2569
-#: apps/aicovesx/main.c:3535 apps/slynxsys/pages/pages.c:77
+#: apps/aicovesx/main.c:3535 apps/slynxsys/pages/pages.c:79
 #: apps/slynxsys/pages/web.c:635
 msgid "Web"
 msgstr ""
 
 #: apps/aicovesx/jobwin.c:776 apps/aicovesx/main.c:2569
 #: apps/aicovesx/main.c:3535 apps/slynxsys/pages/aihelp.c:328
-#: apps/slynxsys/pages/defaults.c:40 apps/slynxsys/pages/pages.c:72
+#: apps/slynxsys/pages/defaults.c:40 apps/slynxsys/pages/pages.c:73
 msgid "Pictures"
 msgstr ""
 
@@ -859,7 +859,7 @@ msgstr ""
 #: apps/slynxsys/pages/services.c:70 apps/slynxsys/pages/tools.c:39
 #: apps/slynxsys/pages/tools.c:191 apps/slynxsys/pages/web.c:142
 #: apps/slynxsys/pages/web.c:522 apps/slynxsys/tooldlg.c:271
-#: apps/traffic/main.c:592
+#: apps/traffic/main.c:598
 msgid "Stop"
 msgstr ""
 
@@ -867,7 +867,7 @@ msgstr ""
 #: apps/slynxsys/pages/models.c:204 apps/slynxsys/pages/services.c:70
 #: apps/slynxsys/pages/tools.c:39 apps/slynxsys/pages/tools.c:193
 #: apps/slynxsys/pages/web.c:142 apps/slynxsys/pages/web.c:521
-#: apps/slynxsys/tooldlg.c:268 apps/traffic/main.c:591
+#: apps/slynxsys/tooldlg.c:268 apps/traffic/main.c:597
 msgid "Start"
 msgstr ""
 
@@ -3944,7 +3944,7 @@ msgstr ""
 
 #: apps/files/main.c:4043 apps/slynxsys/pages/aihelp.c:340
 #: apps/slynxsys/pages/network.c:90 apps/slynxsys/pages/network.c:694
-#: apps/slynxsys/pages/pages.c:73
+#: apps/slynxsys/pages/pages.c:74
 msgid "Search"
 msgstr ""
 
@@ -5313,7 +5313,7 @@ msgid "Nothing picked yet: Menu settings…"
 msgstr ""
 
 #: apps/nav/main.c:394 apps/slynxsys/pages/docs.c:867
-#: apps/slynxsys/pages/pages.c:80
+#: apps/slynxsys/pages/pages.c:82
 msgid "slynxsys"
 msgstr ""
 
@@ -5446,7 +5446,7 @@ msgstr ""
 msgid "Sleep"
 msgstr ""
 
-#: apps/power/main.c:486 apps/slynxsys/pages/pages.c:84
+#: apps/power/main.c:486 apps/slynxsys/pages/pages.c:86
 #: apps/slynxsys/pages/power.c:300
 msgid "Power"
 msgstr ""
@@ -5635,7 +5635,7 @@ msgstr ""
 msgid "tun (the usual)"
 msgstr ""
 
-#: apps/slynxsys/conndlg.c:55 apps/slynxsys/pages/pages.c:98
+#: apps/slynxsys/conndlg.c:55 apps/slynxsys/pages/pages.c:100
 #: apps/slynxsys/pages/remote.c:484 apps/slynxsys/pages/web.c:635
 #: apps/slynxsys/pages/wireguard.c:428
 msgid "Server"
@@ -5691,10 +5691,11 @@ msgstr ""
 msgid "Cipher"
 msgstr ""
 
-#: apps/slynxsys/conndlg.c:65 apps/slynxsys/pages/browsers.c:227
-#: apps/slynxsys/pages/firewall.c:313 apps/slynxsys/pages/keyring.c:853
-#: apps/slynxsys/pages/pages.c:94 apps/slynxsys/pages/ports.c:221
-#: apps/slynxsys/pages/ssh.c:1136 apps/slynxsys/pages/updates.c:333
+#: apps/slynxsys/conndlg.c:65 apps/slynxsys/pages/traffic.c:139
+#: apps/slynxsys/pages/browsers.c:227 apps/slynxsys/pages/firewall.c:313
+#: apps/slynxsys/pages/keyring.c:853 apps/slynxsys/pages/pages.c:96
+#: apps/slynxsys/pages/ports.c:221 apps/slynxsys/pages/ssh.c:1136
+#: apps/slynxsys/pages/updates.c:333
 msgid "Security"
 msgstr ""
 
@@ -6036,7 +6037,7 @@ msgstr ""
 
 #: apps/slynxsys/pages/aihelp.c:328 apps/slynxsys/pages/aihelp.c:334
 #: apps/slynxsys/pages/aihelp.c:340 apps/slynxsys/pages/models.c:1440
-#: apps/slynxsys/pages/pages.c:91 lib/apps.c:31
+#: apps/slynxsys/pages/pages.c:93 lib/apps.c:31
 msgid "AI"
 msgstr ""
 
@@ -6321,7 +6322,7 @@ msgid ""
 msgstr ""
 
 #: apps/slynxsys/pages/appearance.c:1231 apps/slynxsys/pages/docs.c:874
-#: apps/slynxsys/pages/pages.c:81
+#: apps/slynxsys/pages/pages.c:83
 msgid "Themes"
 msgstr ""
 
@@ -6527,7 +6528,7 @@ msgid "GTK theme"
 msgstr ""
 
 #: apps/slynxsys/pages/appearance.c:1369 apps/slynxsys/pages/docs.c:839
-#: apps/slynxsys/pages/pages.c:81
+#: apps/slynxsys/pages/pages.c:83
 msgid "Icons"
 msgstr ""
 
@@ -6780,6 +6781,33 @@ msgstr ""
 msgid "Remove template …"
 msgstr ""
 
+#: apps/slynxsys/pages/traffic.c:53
+msgid "Not changed (no password, or it was refused)."
+msgstr ""
+
+#: apps/slynxsys/pages/traffic.c:54
+msgid "On at boot: the guard starts with the machine."
+msgstr ""
+
+#: apps/slynxsys/pages/traffic.c:55
+msgid "Off at boot: start it in slynxtraffic when you want it."
+msgstr ""
+
+#: apps/slynxsys/pages/traffic.c:66 apps/slynxsys/pages/keyring.c:643
+#: apps/slynxsys/pages/monitor.c:335 apps/slynxsys/pages/ssh.c:624
+#: apps/slynxsys/pages/ssh.c:867 apps/traffic/main.c:375
+msgid "Asking for the administrator's password …"
+msgstr ""
+
+#: apps/slynxsys/pages/traffic.c:127 apps/slynxsys/pages/firewall.c:290
+#: apps/slynxsys/pages/web.c:547
+msgid "On at boot"
+msgstr ""
+
+#: apps/slynxsys/pages/traffic.c:139 apps/slynxsys/pages/pages.c:77
+msgid "Traffic"
+msgstr ""
+
 #: apps/slynxsys/pages/autostart.c:54
 msgid "New since your last login: not started until you tick them"
 msgstr ""
@@ -6855,14 +6883,14 @@ msgstr ""
 #: apps/slynxsys/pages/autostart.c:368 apps/slynxsys/pages/hardware.c:207
 #: apps/slynxsys/pages/hardware.c:246 apps/slynxsys/pages/input.c:390
 #: apps/slynxsys/pages/monitor.c:417 apps/slynxsys/pages/network.c:724
-#: apps/slynxsys/pages/pages.c:87 apps/slynxsys/pages/power.c:300
+#: apps/slynxsys/pages/pages.c:89 apps/slynxsys/pages/power.c:300
 #: apps/slynxsys/pages/programs.c:1300 apps/slynxsys/pages/sensors.c:223
 #: apps/slynxsys/pages/services.c:194 apps/slynxsys/pages/sound.c:292
 #: lib/apps.c:32
 msgid "System"
 msgstr ""
 
-#: apps/slynxsys/pages/autostart.c:368 apps/slynxsys/pages/pages.c:86
+#: apps/slynxsys/pages/autostart.c:368 apps/slynxsys/pages/pages.c:88
 #: apps/slynxsys/pages/programs.c:1300
 msgid "Startup"
 msgstr ""
@@ -6884,7 +6912,7 @@ msgstr ""
 msgid "Find… (a name, a browser, \"system\")"
 msgstr ""
 
-#: apps/slynxsys/pages/browsers.c:227 apps/slynxsys/pages/pages.c:75
+#: apps/slynxsys/pages/browsers.c:227 apps/slynxsys/pages/pages.c:76
 msgid "Browsers"
 msgstr ""
 
@@ -6909,7 +6937,7 @@ msgid "Nothing pinned yet: tick programs on the left."
 msgstr ""
 
 #: apps/slynxsys/pages/control.c:182 apps/slynxsys/pages/docs.c:860
-#: apps/slynxsys/pages/menu.c:446 apps/slynxsys/pages/pages.c:80
+#: apps/slynxsys/pages/menu.c:446 apps/slynxsys/pages/pages.c:82
 #: apps/slynxsys/pages/programs.c:531 apps/slynxsys/pages/programs.c:1282
 msgid "Programs"
 msgstr ""
@@ -7003,16 +7031,16 @@ msgstr ""
 #: apps/slynxsys/pages/docs.c:839 apps/slynxsys/pages/docs.c:846
 #: apps/slynxsys/pages/docs.c:853 apps/slynxsys/pages/docs.c:860
 #: apps/slynxsys/pages/docs.c:867 apps/slynxsys/pages/docs.c:874
-#: apps/slynxsys/pages/pages.c:101
+#: apps/slynxsys/pages/pages.c:103
 msgid "Documentation"
 msgstr ""
 
-#: apps/slynxsys/pages/docs.c:846 apps/slynxsys/pages/pages.c:79
+#: apps/slynxsys/pages/docs.c:846 apps/slynxsys/pages/pages.c:81
 msgid "Getting started"
 msgstr ""
 
-#: apps/slynxsys/pages/docs.c:853 apps/slynxsys/pages/pages.c:79
-#: apps/slynxsys/pages/pages.c:83 apps/slynxsys/pages/programs.c:660
+#: apps/slynxsys/pages/docs.c:853 apps/slynxsys/pages/pages.c:81
+#: apps/slynxsys/pages/pages.c:85 apps/slynxsys/pages/programs.c:660
 msgid "Keys"
 msgstr ""
 
@@ -7086,10 +7114,6 @@ msgstr ""
 msgid "Answer pings"
 msgstr ""
 
-#: apps/slynxsys/pages/firewall.c:290 apps/slynxsys/pages/web.c:547
-msgid "On at boot"
-msgstr ""
-
 #: apps/slynxsys/pages/firewall.c:297
 msgid "Allowed in"
 msgstr ""
@@ -7098,7 +7122,7 @@ msgstr ""
 msgid "Another port: tcp 8080 or udp 5000, then Enter"
 msgstr ""
 
-#: apps/slynxsys/pages/firewall.c:313 apps/slynxsys/pages/pages.c:75
+#: apps/slynxsys/pages/firewall.c:313 apps/slynxsys/pages/pages.c:76
 msgid "Firewall"
 msgstr ""
 
@@ -7256,7 +7280,7 @@ msgstr ""
 msgid "Disks"
 msgstr ""
 
-#: apps/slynxsys/pages/hardware.c:246 apps/slynxsys/pages/pages.c:84
+#: apps/slynxsys/pages/hardware.c:246 apps/slynxsys/pages/pages.c:86
 msgid "Hardware"
 msgstr ""
 
@@ -7358,7 +7382,7 @@ msgstr ""
 msgid "Couldn't write ~/.config/slynx/input."
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:390 apps/slynxsys/pages/pages.c:83
+#: apps/slynxsys/pages/input.c:390 apps/slynxsys/pages/pages.c:85
 #: apps/slynxsys/pages/sound.c:205
 msgid "Input"
 msgstr ""
@@ -7506,12 +7530,6 @@ msgstr ""
 msgid "pkexec can't be started."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:643 apps/slynxsys/pages/monitor.c:335
-#: apps/slynxsys/pages/ssh.c:624 apps/slynxsys/pages/ssh.c:867
-#: apps/traffic/main.c:374
-msgid "Asking for the administrator's password …"
-msgstr ""
-
 #: apps/slynxsys/pages/keyring.c:658
 #, c-format
 msgid "Not moved: %.*s"
@@ -7632,7 +7650,7 @@ msgid ""
 "is a git commit; Sync brings it in step with the server."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:853 apps/slynxsys/pages/pages.c:76
+#: apps/slynxsys/pages/keyring.c:853 apps/slynxsys/pages/pages.c:78
 msgid "Passwords & keyring"
 msgstr ""
 
@@ -8166,7 +8184,7 @@ msgstr ""
 msgid "Stop a model nobody uses"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1440 apps/slynxsys/pages/pages.c:72
+#: apps/slynxsys/pages/models.c:1440 apps/slynxsys/pages/pages.c:73
 msgid "Models"
 msgstr ""
 
@@ -8256,7 +8274,7 @@ msgid ""
 "Another user's or the system's needs the administrator's password."
 msgstr ""
 
-#: apps/slynxsys/pages/monitor.c:417 apps/slynxsys/pages/pages.c:85
+#: apps/slynxsys/pages/monitor.c:417 apps/slynxsys/pages/pages.c:87
 msgid "Monitor"
 msgstr ""
 
@@ -8584,7 +8602,7 @@ msgstr ""
 msgid "Visible to others (3 minutes)"
 msgstr ""
 
-#: apps/slynxsys/pages/network.c:724 apps/slynxsys/pages/pages.c:83
+#: apps/slynxsys/pages/network.c:724 apps/slynxsys/pages/pages.c:85
 #: apps/slynxsys/pages/programs.c:556 apps/slynxsys/pages/programs.c:744
 msgid "Network"
 msgstr ""
@@ -8593,36 +8611,36 @@ msgstr ""
 msgid "What will be here"
 msgstr ""
 
-#: apps/slynxsys/pages/pages.c:72
+#: apps/slynxsys/pages/pages.c:73
 msgid "Machines"
 msgstr ""
 
-#: apps/slynxsys/pages/pages.c:74 apps/slynxsys/pages/ports.c:221
+#: apps/slynxsys/pages/pages.c:75 apps/slynxsys/pages/ports.c:221
 msgid "Open ports"
 msgstr ""
 
-#: apps/slynxsys/pages/pages.c:74 apps/slynxsys/pages/ssh.c:1136
+#: apps/slynxsys/pages/pages.c:75 apps/slynxsys/pages/ssh.c:1136
 msgid "SSH"
 msgstr ""
 
-#: apps/slynxsys/pages/pages.c:76 apps/slynxsys/pages/updates.c:333
+#: apps/slynxsys/pages/pages.c:78 apps/slynxsys/pages/updates.c:333
 msgid "Updates"
 msgstr ""
 
-#: apps/slynxsys/pages/pages.c:77 apps/slynxsys/pages/wireguard.c:428
+#: apps/slynxsys/pages/pages.c:79 apps/slynxsys/pages/wireguard.c:428
 msgid "WireGuard"
 msgstr ""
 
-#: apps/slynxsys/pages/pages.c:78 apps/slynxsys/pages/remote.c:484
+#: apps/slynxsys/pages/pages.c:80 apps/slynxsys/pages/remote.c:484
 msgid "Remote machines"
 msgstr ""
 
-#: apps/slynxsys/pages/pages.c:83 apps/slynxsys/pages/programs.c:745
+#: apps/slynxsys/pages/pages.c:85 apps/slynxsys/pages/programs.c:745
 #: apps/slynxsys/pages/sound.c:292
 msgid "Sound"
 msgstr ""
 
-#: apps/slynxsys/pages/pages.c:85 apps/slynxsys/pages/sensors.c:223
+#: apps/slynxsys/pages/pages.c:87 apps/slynxsys/pages/sensors.c:223
 msgid "Sensors"
 msgstr ""
 
@@ -9054,8 +9072,8 @@ msgstr ""
 msgid "Not on network disks"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:496 apps/traffic/main.c:598
-#: apps/traffic/main.c:613 apps/traffic/main.c:614
+#: apps/slynxsys/pages/programs.c:496 apps/traffic/main.c:604
+#: apps/traffic/main.c:619 apps/traffic/main.c:620
 msgid "Never"
 msgstr ""
 
@@ -11678,72 +11696,72 @@ msgid "slynxterm"
 msgstr ""
 
 #. TRANSLATORS: a list row, columns split by tabs: place, :port, how often, when last (hh:mm)
-#: apps/traffic/main.c:157
+#: apps/traffic/main.c:158
 #, c-format
 msgid "%s\t:%d\t%d×\tlast %02d:%02d"
 msgstr ""
 
-#: apps/traffic/main.c:271
+#: apps/traffic/main.c:272
 #, c-format
 msgid "(unknown)"
 msgstr ""
 
-#: apps/traffic/main.c:310
+#: apps/traffic/main.c:311
 msgid "The guard has stopped: nothing is being watched."
 msgstr ""
 
-#: apps/traffic/main.c:338
+#: apps/traffic/main.c:339
 msgid ""
 "The guard runs, but you may not read it (you need to be in the \"users\" "
 "group)."
 msgstr ""
 
-#: apps/traffic/main.c:339
+#: apps/traffic/main.c:340
 msgid "The guard isn't running: Start watches every outgoing connection."
 msgstr ""
 
-#: apps/traffic/main.c:347
+#: apps/traffic/main.c:348
 msgid "Watching every new outgoing connection. Everything goes through."
 msgstr ""
 
-#: apps/traffic/main.c:420
+#: apps/traffic/main.c:421
 #, c-format
 msgid "Choose a place to keep everything away from it."
 msgstr ""
 
-#: apps/traffic/main.c:422
+#: apps/traffic/main.c:423
 #, c-format
 msgid ""
 "%.150s: no name known (an address only), so it can't go on the never list."
 msgstr ""
 
-#: apps/traffic/main.c:435
+#: apps/traffic/main.c:436
 #, c-format
 msgid "Never %.200s"
 msgstr ""
 
-#: apps/traffic/main.c:438
+#: apps/traffic/main.c:439
 #, c-format
 msgid "Never *.%.200s"
 msgstr ""
 
-#: apps/traffic/main.c:588
+#: apps/traffic/main.c:594
 msgid "slynxtraffic"
 msgstr ""
 
-#: apps/traffic/main.c:595
+#: apps/traffic/main.c:601
 msgid "Find… (a program, a name, an address)"
 msgstr ""
 
-#: apps/traffic/main.c:598
+#: apps/traffic/main.c:604
 msgid "Live"
 msgstr ""
 
-#: apps/traffic/main.c:598
+#: apps/traffic/main.c:604
 msgid "By program"
 msgstr ""
 
-#: apps/traffic/main.c:615
+#: apps/traffic/main.c:621
 msgid "Allow again"
 msgstr ""
 

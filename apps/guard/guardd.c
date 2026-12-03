@@ -5,9 +5,10 @@
  *
  *   slynx-guardd                  start (as root: pkexec from slynxtraffic, or at boot); to the background
  *   slynx-guardd --stop           the running one ends, its rules go (rc.slynx-guard stop: at shutdown)
- *   slynx-guardd --off            the same, and off at boot too (slynxtraffic's Stop); a start is on
- *                                 at boot again: /etc/rc.d/rc.slynx-guard executable or not; on systemd
- *                                 slynx-guard.service enabled or not, and started and stopped by systemd
+ *   slynx-guardd --off            the same, and off at boot too
+ *   slynx-guardd --boot on|off    on or off at boot only (slynxsys → Security → Traffic):
+ *                                 /etc/rc.d/rc.slynx-guard executable or not; on systemd
+ *                                 slynx-guard.service enabled or not. A start or stop never changes it
  *   slynx-guardd --never PLACE    PLACE onto the never list (a host, or *.domain for it and all below)
  *   slynx-guardd --allow PLACE    off it again
  *   slynx-guardd -f               stays in the foreground (for trying it out)
@@ -490,6 +491,14 @@ int main(int argc, char **argv)
             rules_off();                /* left over from a crash: away */
         return 0;
     }
+    if (argc > 2 && !strcmp(argv[1], "--boot")) {
+        if (geteuid() != 0) {
+            fprintf(stderr, "slynx-guardd: needs root\n");
+            return 1;
+        }
+        at_boot(!strcmp(argv[2], "on"));
+        return 0;
+    }
     if (argc > 2 && (!strcmp(argv[1], "--never") || !strcmp(argv[1], "--allow"))) {
         if (geteuid() != 0) {
             fprintf(stderr, "slynx-guardd: needs root\n");
@@ -501,8 +510,6 @@ int main(int argc, char **argv)
         fprintf(stderr, "slynx-guardd: needs root (slynxtraffic starts it with pkexec)\n");
         return 1;
     }
-    if (!fg)
-        at_boot(1);                     /* started: on at boot as well, until a Stop */
     /* on systemd, started by hand (slynxtraffic's Start): systemd starts it, so it knows and keeps
      * it (the unit runs us again with -f, INVOCATION_ID set) */
     if (!fg && by_systemd() && !getenv("INVOCATION_ID"))

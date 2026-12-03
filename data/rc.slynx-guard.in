@@ -3,9 +3,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 overcatbe
 #
-# On at boot while this file is executable: rc.local starts it, rc.local_shutdown stops it (the
-# slynx install adds both lines). slynxtraffic's Start and Stop switch that too, as does
-# slynxsys → Services. The never list (/etc/slynx-guard/never) is read again at every start.
+# On at boot while this file is executable (off unless you switch it on: slynxsys → Security →
+# Traffic → On at boot, or chmod +x): rc.local starts it, rc.local_shutdown stops it (the slynx
+# install adds both lines). The never list (/etc/slynx-guard/never) is read again at every start.
 
 GUARDD=@LIBEXECDIR@/slynx-guardd
 

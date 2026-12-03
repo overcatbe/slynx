@@ -193,8 +193,10 @@ Every outgoing connection, by program: which program connected, to which name an
 - **Never**: places nobody on this machine may reach. **Never** on a connection adds it; a name
   like `*.example.com` covers everything below it. **Allow again** takes it off.
 
-It needs slynx's watcher running (Start, with the administrator's password). The watcher only
-writes down and lets everything through, except your Never list.
+It needs slynx's watcher running (Start, with the administrator's password; Stop ends it). The
+watcher only writes down and lets everything through, except your Never list. It's off at boot
+unless you switch it on: [slynxsys → Security → Traffic](page:security/traffic), which shows
+slynxtraffic inside the tab too.
 
 ## slynxclip: what you copied stays
 

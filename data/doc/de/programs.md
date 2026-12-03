@@ -196,8 +196,9 @@ Jede ausgehende Verbindung, nach Programm: welches Programm sich verbunden hat, 
 - **Nie**: Orte, die niemand auf diesem Rechner erreichen darf. **Nie** bei einer Verbindung fügt sie hinzu; ein Name
   wie `*.example.com` deckt alles darunter ab. **Wieder erlauben** nimmt ihn wieder heraus.
 
-Es braucht den laufenden Wächter von slynx (Starten, mit dem Administratorpasswort). Der Wächter schreibt nur
-mit und lässt alles durch, außer deiner Nie-Liste.
+Es braucht den laufenden Wächter von slynx (Starten, mit dem Administratorpasswort; Stopp beendet ihn). Der
+Wächter schreibt nur mit und lässt alles durch, außer deiner Nie-Liste. Beim Hochfahren ist er aus, bis du
+ihn einschaltest: [slynxsys → Sicherheit → Verkehr](page:security/traffic), dort läuft slynxtraffic auch im Reiter.
 
 ## slynxclip: was du kopiert hast, bleibt
 
