@@ -115,6 +115,8 @@ void form_theme_load(SysForm *f);                   /* the theme file again, and
 void form_setting_check(SysForm *f, const char *text, const char *prog, const char *key, int dflt);
 void form_setting_number(SysForm *f, const char *label, const char *prog, const char *key, int min, int max,
                          const char *unit, int dflt);
+void form_setting_slider(SysForm *f, const char *label, const char *prog, const char *key, int min, int max,
+                         const char *unit, int dflt);
 void form_setting_text(SysForm *f, const char *label, const char *prog, const char *key, const char *placeholder,
                        const char *dflt);
 SxWidget *form_setting_text_field(SysForm *f, const char *prog, const char *key, const char *placeholder,

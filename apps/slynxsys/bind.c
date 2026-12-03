@@ -486,6 +486,15 @@ void form_setting_number(SysForm *f, const char *label, const char *prog, const 
     own(f, prog, d);
 }
 
+void form_setting_slider(SysForm *f, const char *label, const char *prog, const char *key, int min, int max,
+                         const char *unit, int dflt)
+{
+    char d[16];
+    snprintf(d, sizeof d, "%d", dflt);
+    form_theme_slider(f, label, key, min, max, unit);
+    own(f, prog, d);
+}
+
 void form_setting_text(SysForm *f, const char *label, const char *prog, const char *key, const char *placeholder,
                        const char *dflt)
 {
