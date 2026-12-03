@@ -2,7 +2,7 @@
   <!-- slynx wallpaper: the logo in white on nothing, at the golden section (61.8 %), nearly as
        tall as the screen; slynx-wm draws it over the theme's desktop colour, at the theme's strength
        (desktop-picture-strength), so it takes the theme's colours. From data/logo/slynx-logo.svg -->
-  <g transform="translate(672 30) scale(18.6667)">
+  <g transform="translate(672 151) scale(18.6667)">
     <path d="M5 14 L8 6 L13 11 H19 L24 6 L27 14 L29 21 L23 23 L16 29 L9 23 L3 21 Z M8 6 L7 3 M24 6 L25 3 M9.5 16 L13 17.5 M22.5 16 L19 17.5 M14.5 21 H17.5 L16 22.5 Z" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="miter" stroke-linecap="square" stroke-miterlimit="10" transform="translate(1.00 0)"/>
   </g>
 </svg>
