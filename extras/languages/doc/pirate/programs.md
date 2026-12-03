@@ -17,7 +17,7 @@ Make it so and Turn back at the bottom.
 ## slynxnav: the menu
 
 A right click on the empty deck opens her, right at the mouse: slynxsys at the top, yer programs
-in yer categories, a terminal here, Build a chest… / Write a scroll… / Build a launcher…, Lock
+in yer categories, a terminal here, Build a chest… / Write a scroll…, Lock
 screen, Log out, Set sail again and Shut down (the last three ask first, so no one abandons ship by
 accident).
 

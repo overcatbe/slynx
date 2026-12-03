@@ -21,7 +21,7 @@ The desktop is empty on purpose. Two things open everything:
   your pinned programs, the clock, battery, sound, network, recent notifications and the tray.
   Super again, Esc or a click beside it closes it.
 - **A right click on the empty desktop**: the **menu**. Your programs by category, Open terminal
-  here, Create folder / file / launcher, Lock screen, Log out, Restart, Shut down.
+  here, Create folder / file, Lock screen, Log out, Restart, Shut down.
 
 If you'd like a bar at the bottom anyway, switch on **slynxbar** in [slynxsys → Programs → slynxbar](page:desktop/programs/slynxbar).
 

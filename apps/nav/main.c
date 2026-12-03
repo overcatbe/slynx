@@ -8,8 +8,8 @@
  * file manager) and --window ID X Y (Alt+Space: that window's menu).
  *
  * In it: your pinned programs and own entries, then the categories with the programs you use
- * (all of them with "Show all"); sorted in slynxsys ([layout] in nav.conf), exactly in that order, the desktop's own items (a terminal here, create a folder, a file,
- * a launcher), lock / log out / restart / shut down (the last three ask first), and the settings. */
+ * (all of them with "Show all"); sorted in slynxsys ([layout] in nav.conf), exactly in that order, the desktop's own items (a terminal here, create a folder, a file),
+ * lock / log out / restart / shut down (the last three ask first), and the settings. */
 #include "slynx.h"
 #include "nav.h"
 #include <dirent.h>
@@ -156,11 +156,11 @@ static void on_terminal(SxMenu *m, int item, void *data)
     sx_spawn_terminal(NULL, dir);
 }
 
-enum { MAKE_FOLDER, MAKE_FILE, MAKE_LAUNCHER };
+enum { MAKE_FOLDER, MAKE_FILE };
 typedef struct {
     int kind;
     SxWindow *win;
-    SxWidget *where, *l_name, *name, *l_cmd, *cmd, *term, *status, *cancel, *create;
+    SxWidget *where, *l_name, *name, *status, *cancel, *create;
 } Make;
 
 static void make_layout(SxWindow *w, void *data)
@@ -172,14 +172,6 @@ static void make_layout(SxWindow *w, void *data)
     y += ch + gap;
     sx_widget_place(k->l_name, pad, y, lw, ch);
     sx_widget_place(k->name, pad + lw, y, w->w - 2 * pad - lw, ch);
-    if (k->cmd) {
-        y += ch + gap;
-        sx_widget_place(k->l_cmd, pad, y, lw, ch);
-        sx_widget_place(k->cmd, pad + lw, y, w->w - 2 * pad - lw, ch);
-        y += ch + gap;
-        sx_widget_size(k->term, &bw, &bh);
-        sx_widget_place(k->term, pad + lw, y, bw, ch);
-    }
     sx_widget_size(k->create, &bw, &bh);
     sx_widget_place(k->create, w->w - pad - bw, w->h - pad - ch, bw, ch);
     int cx = w->w - pad - bw - gap;
@@ -199,10 +191,7 @@ static void make_it(SxWidget *w, void *data)
     }
     char dir[1024], path[2048];
     desktop_dir(dir, sizeof dir);
-    int launcher = k->kind == MAKE_LAUNCHER;
-    size_t nl = strlen(name);
-    snprintf(path, sizeof path, "%s/%s%s", dir, name,
-             launcher && (nl < 8 || strcmp(name + nl - 8, ".desktop")) ? ".desktop" : "");
+    snprintf(path, sizeof path, "%s/%s", dir, name);
     struct stat st;
     if (!lstat(path, &st)) {                    /* never overwrite anything */
         sx_label_set(k->status, _("Something with that name is already there."));
@@ -212,20 +201,9 @@ static void make_it(SxWidget *w, void *data)
     if (k->kind == MAKE_FOLDER) {
         ok = mkdir(path, 0755) == 0;
     } else {
-        const char *cmd = launcher ? sx_entry_get(k->cmd) : "";
-        if (launcher && !*cmd) {
-            sx_label_set(k->status, _("A launcher needs a command."));
-            return;
-        }
         FILE *f = fopen(path, "wx");            /* x: fails if it appeared meanwhile */
-        if (f) {
-            if (launcher)
-                fprintf(f, "[Desktop Entry]\nType=Application\nName=%s\nExec=%s\nTerminal=%s\n", name, cmd,
-                        sx_check_get(k->term) ? "true" : "false");
+        if (f)
             ok = fclose(f) == 0;
-            if (ok && launcher)
-                chmod(path, 0755);              /* file managers only start launchers that may run */
-        }
     }
     if (ok)
         sx_window_close(k->win);
@@ -248,23 +226,16 @@ static void make_gone(SxWindow *w, void *data)
 static void on_make(SxMenu *m, int item, void *data)
 {
     (void) m; (void) item;
-    static const char *TITLES[] = { N_("Create folder"), N_("Create file"), N_("Create launcher") };
+    static const char *TITLES[] = { N_("Create folder"), N_("Create file") };
     Make *k = calloc(1, sizeof *k);
     k->kind = (int) (long) data;
-    int launcher = k->kind == MAKE_LAUNCHER;
-    k->win = sx_window_new(A, _(TITLES[k->kind]), 480, launcher ? 250 : 160, 400, launcher ? 230 : 150, NULL, NULL, k);
+    k->win = sx_window_new(A, _(TITLES[k->kind]), 480, 160, 400, 150, NULL, NULL, k);
     char dir[1024], where[1100];
     desktop_dir(dir, sizeof dir);
     snprintf(where, sizeof where, _("On the desktop (%s):"), dir);
     k->where = sx_label_new(k->win, where, SX_LABEL_DIM);
     k->l_name = sx_label_new(k->win, _("Name"), SX_LABEL_NORMAL);
     k->name = sx_entry_new(k->win, "", NULL);
-    if (launcher) {
-        k->l_cmd = sx_label_new(k->win, _("Command"), SX_LABEL_NORMAL);
-        k->cmd = sx_entry_new(k->win, "", _("e.g. firefox --private-window"));
-        k->term = sx_check_new(k->win, _("Run in a terminal"), 0);
-        sx_widget_on_change(k->cmd, make_it, k);
-    }
     k->status = sx_label_new(k->win, "", SX_LABEL_DIM);
     k->cancel = sx_button_new(k->win, _("Cancel"), SX_BUTTON_NORMAL);
     k->create = sx_button_new(k->win, _("Create"), SX_BUTTON_ACCENT);
@@ -468,7 +439,6 @@ rest:
     sx_menu_add(root, _("Open terminal here"), on_terminal, NULL);
     sx_menu_add(root, _("Create folder…"), on_make, (void *) MAKE_FOLDER);
     sx_menu_add(root, _("Create file…"), on_make, (void *) MAKE_FILE);
-    sx_menu_add(root, _("Create launcher…"), on_make, (void *) MAKE_LAUNCHER);
     sx_menu_add_separator(root);
     sx_menu_add_check(root, _("Show all"), SHOW_ALL, on_show_all, NULL);
     sx_menu_add_separator(root);

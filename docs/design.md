@@ -201,7 +201,7 @@ The menu, opened by a right-click on the empty desktop.
 
 - Pinned programs and entries on top, then categories (the freedesktop main categories, AI, and
   user-defined ones); **Show all** lists every installed program.
-- Open a terminal here; create a folder, file or launcher on the desktop.
+- Open a terminal here; create a folder or file on the desktop.
 - Lock (slynxlock, or whatever locker is installed), log out, restart, shut down; the last three
   ask for confirmation.
 - Keyboard: ↑ ↓, → opens a submenu, ← closes it, Enter, Esc.

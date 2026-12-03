@@ -19,7 +19,7 @@ vo olle Seitn.
 ## slynxnav: as Menü
 
 A Rechtsklick auf'n laarn Desktop mocht's auf, dort wo de Maus is: obn slynxsys, deine Programme
-in deine Kategorien, Terminal do aufmochn, Ordna mochn… / Ding mochn… / Starter mochn…,
+in deine Kategorien, Terminal do aufmochn, Ordna mochn… / Ding mochn…,
 **Bildschirm zuasperrn**, **Abmeldn**, **Neich startn** und **Owedrahn** (de letztn drei frogn vurher, weil
 irgendwer druckt imma daneben).
 

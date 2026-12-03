@@ -17,7 +17,7 @@ Apply and Revert at the bottom.
 ## slynxnav: the menu
 
 A right click on the empty desktop opens it, at the mouse: slynxsys at the top, your programs in
-your categories, a terminal here, Create folder / file / launcher, Lock, Log out, Restart and Shut
+your categories, a terminal here, Create folder / file, Lock, Log out, Restart and Shut
 down (the last three ask first).
 
 What it shows and in which order is set in [slynxsys → Programs → slynxnav](page:desktop/slynxnav): tick or drag programs

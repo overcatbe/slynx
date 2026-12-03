@@ -18,7 +18,7 @@ The scan at the top left finds every page by what is on it. A page with somethin
 ## slynxnav: the ops panel (the menu)
 
 A right click on the empty bridge opens it, at the mouse: slynxsys at the top, your programs in
-your categories, **Open console here**, **Create bay…** / **Create record…** / **Create launcher…**,
+your categories, **Open console here**, **Create bay…** / **Create record…**,
 **Lock out the bridge**, **Leave the bridge**, **Cold restart** and **Power down** (the last three ask for confirmation
 first; no one powers down the warp core by accident on this ship).
 

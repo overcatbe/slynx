@@ -22,7 +22,7 @@ Da Desktop is laar, und des is Absicht, ned Faulheit. Zwa Sachn mochn olles auf:
   Fensta, deine aungheftn Programme, de Uhr, an Akku, an Ton, as Netzwerk, de letztn
   Meldungen und as Tray. Nomoi Super, Esc oder a Klick daneben, und's is wieda weg.
 - **A Rechtsklick auf'n laarn Desktop**: as **Menü**. Deine Programme noch Kategorie,
-  Terminal do aufmochn, Ordna mochn… / Ding mochn… / Starter mochn…, **Bildschirm zuasperrn**,
+  Terminal do aufmochn, Ordna mochn… / Ding mochn…, **Bildschirm zuasperrn**,
   **Abmeldn**, **Neich startn**, **Owedrahn**.
 
 Wann'st trotzdem a Leistn untn wüllst, bitte: drah **slynxbar** auf, in [slynxsys → Programme → slynxbar](page:desktop/programs/slynxbar).

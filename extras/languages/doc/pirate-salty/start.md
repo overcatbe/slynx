@@ -23,7 +23,7 @@ everythin':
   yer nailed programs, the ship's clock, battery, racket (sound), network, recent notifications
   and the tray. Super again, Esc or a click beside her tells her to piss off.
 - **A right click on the empty deck**: the **menu**. Yer programs by category, Open the
-  quarterdeck here, Build a hold… / Draw a chart… / Forge a launcher…, Lock screen, Log out,
+  quarterdeck here, Build a hold… / Draw a chart…, Lock screen, Log out,
   Restart, Shut down.
 
 If ye can't live without a bar at the bottom, fine, switch on **slynxbar** in [slynxsys → The crew → slynxbar](page:desktop/programs/slynxbar).

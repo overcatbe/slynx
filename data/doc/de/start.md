@@ -21,7 +21,7 @@ Der Desktop ist mit Absicht leer. Zwei Dinge öffnen alles:
   deine angehefteten Programme, die Uhr, Akku, Ton, Netzwerk, die letzten Benachrichtigungen und das Tray.
   Noch einmal Super, Esc oder ein Klick daneben schließt es.
 - **Ein Rechtsklick auf den leeren Desktop**: das **Menü**. Deine Programme nach Kategorien, Terminal hier
-  öffnen, Ordner / Datei / Starter anlegen, Bildschirm sperren, Abmelden, Neu starten, Herunterfahren.
+  öffnen, Ordner / Datei anlegen, Bildschirm sperren, Abmelden, Neu starten, Herunterfahren.
 
 Wenn du trotzdem eine Leiste unten haben willst, schalte **slynxbar** ein, in [slynxsys → Programme → slynxbar](page:desktop/programs/slynxbar).
 

@@ -22,7 +22,7 @@ The deck be swabbed clean on purpose. Two things open everythin':
   the latest notifications and the tray.
   Super again, Esc or a click beside her sends her below.
 - **A right click on the empty deck**: the **menu**. Yer programs by category, Open a terminal
-  here, Build a chest… / Write a scroll… / Build a launcher…, Lock screen, Log out, Set sail
+  here, Build a chest… / Write a scroll…, Lock screen, Log out, Set sail
   again, Shut down.
 
 If ye'd fancy a bar along the bottom anyway, switch on **slynxbar** in [slynxsys → Programs → slynxbar](page:desktop/programs/slynxbar).

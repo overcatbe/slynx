@@ -17,7 +17,7 @@ Make it so and Revert at the bottom.
 ## slynxnav: the menu
 
 A right click on the empty deck opens it, right at the mouse: slynxsys at the top, yer programs in
-yer categories, a quarterdeck (terminal) here, Build a hold… / Draw a chart… / Forge a launcher…,
+yer categories, a quarterdeck (terminal) here, Build a hold… / Draw a chart…,
 Lock screen, Log out, Restart and Shut down (the last three ask first, so ye don't scuttle the
 ship with a fat finger).
 

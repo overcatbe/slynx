@@ -26,7 +26,7 @@ everything:
   subspace comms, recent hails and the auxiliary panel (the tray).
   Super again, Esc or a click beside it dismisses it.
 - **A right click on the empty bridge**: the **ops panel** (the menu). Your programs by category,
-  **Open console here**, **Create bay…** / **Create record…** / **Create launcher…**,
+  **Open console here**, **Create bay…** / **Create record…**,
   **Lock out the bridge**, **Leave the bridge**, **Cold restart**, **Power down**.
 
 If you'd like a status display along the bottom after all, switch on **slynxbar** in [slynxsys → Crew roster → slynxbar](page:desktop/programs/slynxbar). Make it so.
