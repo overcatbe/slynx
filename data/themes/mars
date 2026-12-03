@@ -16,7 +16,7 @@ desktop         = #772722
 desktop-to      = #351c49
 # over it, faint: the slynx logo (data/wallpapers/slynx.svg), in the theme's colours (accent → focus)
 desktop-picture = slynx.svg
-desktop-picture-strength = 30
+desktop-picture-strength = 10
 desktop-picture-tint = on
 
 # the colours
@@ -33,7 +33,11 @@ danger          = #e25950
 ok              = #51b85f
 
 # corners
-radius          = 3
+radius          = 2
+border-width    = 1
+shadows         = off
+bevel-strength  = 39
+bevel-style     = flat
 
 # GTK programs: Breeze shapes, slynx colours on top; slynx's own icons
 gtk-theme       = Breeze-Dark
