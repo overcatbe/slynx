@@ -617,6 +617,12 @@ SxWidget *sx_tree_new(SxWindow *win);
 int sx_tree_add_group(SxWidget *w, const char *label, void *data);       /* at the end; its row */
 int sx_tree_add_item(SxWidget *w, int group, const char *label, void *data);   /* group -1: on its own */
 int sx_tree_insert_group(SxWidget *w, int after, const char *label, void *data);  /* after -1: at the end; kept while empty */
+/* three levels (slynxsys → slynxbar): fixed sections, in them items and groups (drawers), in a group
+ * its items; a group never goes into another */
+void sx_tree_sections(SxWidget *w, int on);
+int sx_tree_add_section(SxWidget *w, const char *label, void *data);    /* at the end, open; its row */
+int sx_tree_add_drawer(SxWidget *w, int section, const char *label, void *data, int keep_empty);
+int sx_tree_is_fixed(SxWidget *w, int row);             /* a section */
 /* rows always there, above and below (dimmed, a lock; never moved); NULL: none */
 void sx_tree_set_fixed(SxWidget *w, const char *top, const char *bottom);
 void sx_tree_remove(SxWidget *w, int row);              /* a group with its items; an emptied group goes */

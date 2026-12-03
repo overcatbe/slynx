@@ -32,6 +32,7 @@
 #include "slynx.h"
 #include "nav.h"
 #include "launchers.h"
+#include "layout.h"
 #include "tray.h"
 #include "status.h"
 #include "net.h"
@@ -49,7 +50,7 @@
 #include <unistd.h>
 
 #define MAX_TASKS 24
-#define MAX_PINS 12
+#define MAX_PINS 32                     /* launchers and drawers on one bar */
 #define EDGE 5                          /* px from the bottom that bring it up */
 #define POLL_MS 200                     /* the mouse, for hiding (200 ms is fine) */
 
@@ -63,9 +64,10 @@ typedef struct {
     int active, minimized;
     int hot_x, on_x_press;              /* a window's ×: the mouse on it, pressed on it */
     int pressed_button;                 /* which one went down (a release doesn't say) */
+    int count;                          /* a grouped window button: how many windows it stands for */
 } Cell;
 
-enum { K_S, K_PIN, K_TASK, K_TRAY, K_DESK, K_NET, K_SND, K_CLIP };
+enum { K_S, K_PIN, K_TASK, K_TRAY, K_DESK, K_NET, K_SND, K_CLIP, K_DRAWER };
 enum { HIDE_NEVER, HIDE_MOUSE, HIDE_SMART };
 enum { E_BOTTOM, E_TOP, E_LEFT, E_RIGHT };
 #define MAX_DESKS 8
@@ -80,19 +82,24 @@ static struct {
     int bx, by, bw, bh;                 /* where it is on the screen (place) */
     int show, hide, up;                 /* hide: HIDE_NEVER, HIDE_MOUSE, HIDE_SMART */
     int covered;                        /* slynx-wm: a window lies over our strip */
-    int sh_s, sh_pins, sh_tasks, sh_tray;       /* what it shows */
-    int sh_desks, sh_net, sh_snd, sh_clip;
+    LayoutEnt ent[LAYOUT_MAX];          /* what it shows, in its order (layout.c) */
+    int n_ent;
+    int sh_s, sh_tasks, sh_tray;        /* … so each is on it or not */
+    int sh_desks, sh_net, sh_snd, sh_clip, sh_clock;
+    int grouping;                       /* the windows: one button per program */
     char clock_mode[16];                /* time, date, seconds, none */
     int clock_timer;
     SxWidget *clock2;                   /* standing: the date under the time */
     SxProgram **apps;
     int n_apps;
     Cell *s;
-    Cell *pin[MAX_PINS];
-    SxProgram *pin_app[MAX_PINS];
+    Cell *pin[MAX_PINS];                /* launchers and drawers */
+    SxProgram *pin_app[MAX_PINS];       /* a launcher's program; a drawer's face */
+    int pin_ent[MAX_PINS];              /* its entry in ent */
     int n_pins;
     Cell *task[MAX_TASKS];
-    Window task_win[MAX_TASKS];
+    Window task_win[MAX_TASKS];         /* grouped: the program's first window */
+    char task_class[MAX_TASKS][64];     /* its program (WM_CLASS), for grouping */
     int n_tasks;
     Cell *desk[MAX_DESKS];              /* the workspaces, when there are more than one */
     int n_desks, cur_desk;
@@ -142,7 +149,7 @@ static int x_room(SxWidget *w)
 {
     Cell *k = (Cell *) w;
     int r = sx_px(B.a, 22);
-    return k->kind == K_TASK && w->w >= icon_px() + sx_px(B.a, 8) + r ? r : 0;
+    return k->kind == K_TASK && k->count <= 1 && w->w >= icon_px() + sx_px(B.a, 8) + r ? r : 0;
 }
 
 static int on_x(SxWidget *w, int x)     /* x inside the widget */
@@ -164,15 +171,21 @@ static void conf_read(void)
     B.size = sx_setting_int(P, "size", 0, 0, 200);
     const char *h = sx_setting_get(P, "autohide");
     B.hide = h && !strcasecmp(h, "smart") ? HIDE_SMART : sx_setting_bool(P, "autohide", 1) ? HIDE_MOUSE : HIDE_NEVER;
-    int one = B.n == 1;                 /* bar 1: everything, as before; a new bar: its launchers */
-    B.sh_s = sx_setting_bool(P, "menu", one);
-    B.sh_pins = sx_setting_bool(P, "launchers", 1);
-    B.sh_tasks = sx_setting_bool(P, "windows", one);
-    B.sh_tray = sx_setting_bool(P, "tray", one);
-    B.sh_desks = sx_setting_bool(P, "workspaces", one);
-    B.sh_net = sx_setting_bool(P, "network", one);
-    B.sh_snd = sx_setting_bool(P, "sound", one);
-    B.sh_clip = sx_setting_bool(P, "clipboard", one);
+    int one = B.n == 1;
+    /* what is on it: its layout (no layout line yet: one from the older switches, layout.c) */
+    B.n_ent = layout_read(P, B.n, B.ent, LAYOUT_MAX);
+    int has[L_KINDS] = { 0 };
+    for (int i = 0; i < B.n_ent; i++)
+        has[B.ent[i].kind] = 1;
+    B.sh_s = has[L_MENU];
+    B.sh_tasks = has[L_WINDOWS];
+    B.sh_tray = has[L_TRAY];
+    B.sh_desks = has[L_DESKS];
+    B.sh_net = has[L_NET];
+    B.sh_snd = has[L_SND];
+    B.sh_clip = has[L_CLIP];
+    B.sh_clock = has[L_CLOCK];
+    B.grouping = sx_setting_bool(P, "group", 0);
     const char *c = sx_setting_get(P, "clock");
     snprintf(B.clock_mode, sizeof B.clock_mode, "%s",
              c && (!strcmp(c, "time") || !strcmp(c, "seconds") || !strcmp(c, "none") || !strcmp(c, "date")) ? c
@@ -391,6 +404,25 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
         sx_text(c, a->font_heading, &t->fg, ix + (px - lw) / 2, w->y + (w->h - sx_font_height(a->font_heading)) / 2,
                 k->letter);
     }
+    if (k->kind == K_DRAWER) {          /* a drawer: a small triangle in the corner, pointing away from the edge */
+        double s = w->w * 0.13, m = sx_px(a, 2);
+        double cx = w->x + w->w - m - s, cy = B.edge == E_TOP ? w->y + w->h - m - s : w->y + m + s;
+        const XftColor *col = &t->fg;
+        switch (B.edge) {
+        case E_TOP:   sx_triangle(c, col, cx - s, cy - s / 2, cx + s, cy - s / 2, cx, cy + s / 2); break;
+        case E_LEFT:  sx_triangle(c, col, cx - s / 2, cy - s, cx - s / 2, cy + s, cx + s / 2, cy); break;
+        case E_RIGHT: sx_triangle(c, col, cx + s / 2, cy - s, cx + s / 2, cy + s, cx - s / 2, cy); break;
+        default:      sx_triangle(c, col, cx - s, cy + s / 2, cx + s, cy + s / 2, cx, cy - s / 2); break;
+        }
+    }
+    if (k->count > 1) {                 /* a grouped window button: how many windows */
+        char num[12];
+        snprintf(num, sizeof num, "%d", k->count);
+        int nw = sx_text_width(a, a->font_small, num) + sx_px(a, 6), nh = sx_font_height(a->font_small);
+        int nx = ix + px - nw / 2, ny = iy - sx_px(a, 2);
+        sx_rrect(c, &t->accent, nx, ny, nw, nh, nh / 2);
+        sx_text(c, a->font_small, &t->accent_text, nx + sx_px(a, 3), ny, num);
+    }
     int xr = x_room(w);
     if (k->text[0]) {
         char fit[200];
@@ -524,6 +556,20 @@ static void title_of(Window w, char *out, size_t n)
     sx_title_of(B.a->dpy, w, out, n);
 }
 
+/* the program a window belongs to (WM_CLASS's class: "Chromium", "slynxterm"), "" none */
+static void class_of(Window w, char *out, size_t n)
+{
+    XClassHint ch = { 0 };
+    out[0] = 0;
+    if (!XGetClassHint(B.a->dpy, w, &ch))
+        return;
+    snprintf(out, n, "%s", ch.res_class ? ch.res_class : ch.res_name ? ch.res_name : "");
+    if (ch.res_name)
+        XFree(ch.res_name);
+    if (ch.res_class)
+        XFree(ch.res_class);
+}
+
 static int minimized(Window w)
 {
     unsigned long n;
@@ -597,13 +643,32 @@ static void read_tasks(void)
     for (unsigned long i = 0; i < n && B.n_tasks < MAX_TASKS; i++) {
         if (!on_this_desk(list[i]))
             continue;                   /* on another workspace: not here */
+        XSelectInput(B.a->dpy, list[i], PropertyChangeMask);    /* its title and state */
+        char cls[64];
+        class_of(list[i], cls, sizeof cls);
+        int min = minimized(list[i]), act_here = list[i] == active && !min;
+        if (B.grouping && *cls) {       /* grouped: one more of a program already there */
+            int g = -1;
+            for (int t = 0; t < B.n_tasks && g < 0; t++)
+                if (!strcmp(B.task_class[t], cls))
+                    g = t;
+            if (g >= 0) {
+                Cell *k = B.task[g];
+                k->count++;
+                k->active |= act_here;
+                k->minimized &= min;    /* dim only when all of them are */
+                snprintf(k->text, sizeof k->text, "%s", cls);   /* several: the program's name */
+                continue;
+            }
+        }
         Cell *k = cell_new(K_TASK, B.n_tasks);
         title_of(list[i], k->text, sizeof k->text);
-        k->minimized = minimized(list[i]);
-        k->active = list[i] == active && !k->minimized;
+        k->minimized = min;
+        k->active = act_here;
+        k->count = 1;
         k->img = icon_of(list[i], k->letter, k->text);
-        XSelectInput(B.a->dpy, list[i], PropertyChangeMask);    /* its title and state */
         B.task_win[B.n_tasks] = list[i];
+        snprintf(B.task_class[B.n_tasks], sizeof B.task_class[0], "%s", cls);
         B.task[B.n_tasks++] = k;
     }
     if (act)
@@ -924,12 +989,72 @@ static void sound_popup(SxWidget *cell)
 }
 
 /* ---- clicks ---- */
+static void launch(SxProgram *p)
+{
+    char **argv = p ? sx_program_argv(p, NULL) : NULL;
+    if (argv)
+        sx_spawn(argv, NULL);
+    sx_strv_free(argv);
+}
+
+static void on_drawer_pick(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item;
+    launch(data);
+}
+
+/* a drawer's programs, beside the bar at it */
+static void drawer_menu(SxWidget *w)
+{
+    Cell *k = (Cell *) w;
+    if (k->index >= B.n_pins)
+        return;
+    LayoutEnt *e = &B.ent[B.pin_ent[k->index]];
+    SxMenu *m = menu_new();
+    for (int a = 0; a < e->n_apps; a++)
+        for (int p = 0; p < B.n_apps; p++)
+            if (!strcmp(B.apps[p]->id, e->apps[a])) {
+                sx_menu_add(m, B.apps[p]->name, on_drawer_pick, B.apps[p]);
+                break;
+            }
+    menu_show(m, w);
+}
+
 static void send_wm(Window w, Atom type, long l0)
 {
     XEvent ev = { .xclient = { .type = ClientMessage, .window = w, .message_type = type, .format = 32,
                                .data.l = { l0, CurrentTime, 0 } } };
     XSendEvent(B.a->dpy, B.a->root, False, SubstructureRedirectMask | SubstructureNotifyMask, &ev);
     XFlush(B.a->dpy);
+}
+
+static void on_group_pick(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item;
+    send_wm((Window) (uintptr_t) data, atom("_NET_ACTIVE_WINDOW"), 2);     /* to the front */
+}
+
+/* a grouped button: its program's windows on this workspace, to pick one */
+static void group_menu(SxWidget *w)
+{
+    Cell *k = (Cell *) w;
+    if (k->index >= B.n_tasks)
+        return;
+    const char *cls = B.task_class[k->index];
+    unsigned long n;
+    Window *got = prop(B.a->root, atom("_NET_CLIENT_LIST"), XA_WINDOW, &n);
+    SxMenu *m = menu_new();
+    for (unsigned long i = 0; got && i < n; i++) {
+        char c[64], title[160];
+        class_of(got[i], c, sizeof c);
+        if (strcmp(c, cls) || !on_this_desk(got[i]))
+            continue;
+        title_of(got[i], title, sizeof title);
+        sx_menu_add(m, *title ? title : cls, on_group_pick, (void *) (uintptr_t) got[i]);
+    }
+    if (got)
+        XFree(got);
+    menu_show(m, w);
 }
 
 static void cell_press(SxWidget *w, int x, int y, int button)
@@ -959,6 +1084,14 @@ static void cell_press(SxWidget *w, int x, int y, int button)
         vpn_menu(w);
         return;
     }
+    if (k->kind == K_DRAWER && button == Button3) {     /* a right click: the drawer opens too */
+        drawer_menu(w);
+        return;
+    }
+    if (k->kind == K_TASK && k->count > 1 && button == Button1) {   /* grouped: its windows to pick */
+        group_menu(w);
+        return;
+    }
     if (k->kind == K_TRAY && k->index < B.n_tray) {
         TrayItem *it = &B.tray_items[k->index];
         int rx, ry;                     /* the bar's inner edge by this icon */
@@ -978,7 +1111,6 @@ static void cell_press(SxWidget *w, int x, int y, int button)
 
 static void cell_release(SxWidget *w, int x, int y, int inside)
 {
-    (void) y;
     Cell *k = (Cell *) w;
     if (!inside)
         return;
@@ -995,12 +1127,19 @@ static void cell_release(SxWidget *w, int x, int y, int inside)
     } else if (k->kind == K_S) {
         char *argv[] = { "slynxnav", NULL };     /* the menu, where the mouse is */
         sx_spawn(argv, NULL);
+    } else if (k->kind == K_DRAWER && k->index < B.n_pins && k->pressed_button == Button1) {
+        /* on the triangle's corner: the drawer opens; elsewhere: its face starts */
+        int top_corner = B.edge != E_TOP;
+        int in_corner = x > w->w * 55 / 100 && (top_corner ? y < w->h * 45 / 100 : y > w->h * 55 / 100);
+        if (in_corner)
+            drawer_menu(w);
+        else
+            launch(B.pin_app[k->index]);
     } else if (k->kind == K_PIN && k->index < B.n_pins) {
-        char **argv = sx_program_argv(B.pin_app[k->index], NULL);
-        if (argv)
-            sx_spawn(argv, NULL);
-        sx_strv_free(argv);
+        launch(B.pin_app[k->index]);
     } else if (k->kind == K_TASK && k->index < B.n_tasks) {
+        if (k->count > 1)
+            return;                     /* grouped: its list opened at the press */
         Window win = B.task_win[k->index];
         if (k->on_x_press) {            /* pressed and let go on its ×: closed */
             k->on_x_press = 0;
@@ -1091,90 +1230,153 @@ static void put(SxWidget *wd, int pos, int len, int across, int thick)
         sx_widget_place(wd, pos, off, len, across);
 }
 
+/* the launcher or drawer cell of layout entry i, NULL: none (its program isn't installed) */
+static Cell *ent_cell(int i)
+{
+    for (int k = 0; k < B.n_pins; k++)
+        if (B.pin_ent[k] == i)
+            return B.pin[k];
+    return NULL;
+}
+
+/* how long entry i is along the bar, 0 when it shows nothing now; the windows take what is left
+ * (0 here) */
+static int ent_len(int i, int cs, int gap)
+{
+    int cw, chh;
+    switch (B.ent[i].kind) {
+    case L_MENU:    return cs;
+    case L_APP:
+    case L_DRAWER:  return ent_cell(i) ? cs : 0;
+    case L_NET:     return B.net->base.visible ? cs : 0;
+    case L_SND:     return B.snd->base.visible ? cs : 0;
+    case L_CLIP:    return B.clip->base.visible ? cs : 0;
+    case L_DESKS:   return B.n_desks ? B.n_desks * cs + (B.n_desks - 1) * gap : 0;
+    case L_TRAY:    return B.n_tray ? B.n_tray * cs + (B.n_tray - 1) * gap : 0;
+    case L_CLOCK:
+        if (!B.clock->visible)
+            return 0;
+        if (standing()) {               /* the time, the date under it */
+            int h = 0;
+            sx_widget_size(B.clock, &cw, &chh);
+            h += chh;
+            if (B.clock2->visible) {
+                sx_widget_size(B.clock2, &cw, &chh);
+                h += chh;
+            }
+            return h;
+        }
+        sx_widget_size(B.clock, &cw, &chh);
+        return cw;
+    default:        return 0;
+    }
+}
+
+/* the windows in their room: lying, each as wide as it likes, narrower when there are many;
+ * standing, square, smaller when there are too many */
+static void place_tasks(int pos, int room, int cs, int gap, int thick)
+{
+    int n = B.n_tasks;
+    if (!n)
+        return;
+    int each = standing() ? cs : sx_px(B.a, 190), least = standing() ? sx_px(B.a, 16) : cs;
+    if (each * n + gap * (n - 1) > room)
+        each = (room - gap * (n - 1)) / n;
+    if (each < least)
+        each = least;
+    for (int i = 0; i < n; i++) {
+        put(&B.task[i]->base, pos, each, cs, thick);
+        pos += each + gap;
+    }
+}
+
+/* entry i at pos, len long (the windows: their room) */
+static void place_ent(int i, int pos, int len, int cs, int gap, int thick)
+{
+    int cw, chh;
+    switch (B.ent[i].kind) {
+    case L_MENU:    put(&B.s->base, pos, cs, cs, thick); break;
+    case L_APP:
+    case L_DRAWER:  put(&ent_cell(i)->base, pos, cs, cs, thick); break;
+    case L_NET:     put(&B.net->base, pos, cs, cs, thick); break;
+    case L_SND:     put(&B.snd->base, pos, cs, cs, thick); break;
+    case L_CLIP:    put(&B.clip->base, pos, cs, cs, thick); break;
+    case L_WINDOWS: place_tasks(pos, len, cs, gap, thick); break;
+    case L_DESKS:
+        for (int k = 0; k < B.n_desks; k++, pos += cs + gap)
+            put(&B.desk[k]->base, pos, cs, cs, thick);
+        break;
+    case L_TRAY:
+        for (int k = 0; k < B.n_tray; k++, pos += cs + gap)
+            put(&B.tray[k]->base, pos, cs, cs, thick);
+        break;
+    case L_CLOCK:
+        if (standing()) {               /* each line centred */
+            int room = thick - sx_px(B.a, 2);
+            sx_widget_size(B.clock, &cw, &chh);
+            put(B.clock, pos, chh, cw < room ? cw : room, thick);
+            if (B.clock2->visible) {
+                int h1 = chh;
+                sx_widget_size(B.clock2, &cw, &chh);
+                put(B.clock2, pos + h1, chh, cw < room ? cw : room, thick);
+            }
+        } else {
+            sx_widget_size(B.clock, &cw, &chh);
+            put(B.clock, pos, cw, cs, thick);
+        }
+        break;
+    }
+}
+
+/* The bar's entries in their order: the left side (top) from the start, the right side (bottom)
+ * ending at the far end. The windows, wherever they are, take the room left over; without them
+ * that room lies between the sides. */
 static void layout(SxWindow *w, void *data)
 {
     (void) data;
-    int pad = sx_px(B.a, 4), gap = sx_px(B.a, 3), cs = cell_px(), cw, chh;
-    int thick = standing() ? w->w : w->h, full = standing() ? w->h : w->w, pos = pad;
-    /* the start: the S, the launchers */
+    int pad = sx_px(B.a, 4), gap = sx_px(B.a, 3), step = 3 * gap, cs = cell_px();
+    int thick = standing() ? w->w : w->h, full = standing() ? w->h : w->w;
+    /* what shows (the rest is hidden: an entry not on this bar, a cell of none) */
     sx_widget_show(&B.s->base, B.sh_s);
-    if (B.sh_s) {
-        put(&B.s->base, pos, cs, cs, thick);
-        pos += cs + 3 * gap;
-    }
-    for (int i = 0; i < B.n_pins; i++) {
-        sx_widget_show(&B.pin[i]->base, B.sh_pins);
-        if (B.sh_pins) {
-            put(&B.pin[i]->base, pos, cs, cs, thick);
-            pos += cs + gap;
-        }
-    }
-    if (B.sh_pins && B.n_pins)
-        pos += 2 * gap;
-    /* the far end, from the edge in: the date and time, slynxclip, the sound, the network, the
-     * workspaces, the tray (the workspaces by the time) */
-    int end = full - pad - sx_px(B.a, 4);
-    int clock_on = strcmp(B.clock_mode, "none") != 0;
-    sx_widget_show(B.clock, clock_on);
-    sx_widget_show(B.clock2, clock_on && standing() && strcmp(B.clock_mode, "time"));
-    if (clock_on) {
-        if (standing()) {               /* the time, the date under it: each line centred */
-            int room = thick - sx_px(B.a, 2);
-            if (B.clock2->visible) {
-                sx_widget_size(B.clock2, &cw, &chh);
-                end -= chh;
-                put(B.clock2, end, chh, cw < room ? cw : room, thick);
-            }
-            sx_widget_size(B.clock, &cw, &chh);
-            end -= chh;
-            put(B.clock, end, chh, cw < room ? cw : room, thick);
-        } else {
-            sx_widget_size(B.clock, &cw, &chh);
-            end -= cw;
-            put(B.clock, end, cw, cs, thick);
-        }
-        end -= 3 * gap;
-    }
-    Cell *st[] = { B.clip, B.snd, B.net };
-    for (int i = 0; i < 3; i++)
-        if (st[i] && st[i]->base.visible) {
-            end -= cs;
-            put(&st[i]->base, end, cs, cs, thick);
-            end -= gap;
-        }
-    if (B.n_desks) {
-        end -= 2 * gap;
-        for (int i = B.n_desks - 1; i >= 0; i--) {
-            end -= cs;
-            put(&B.desk[i]->base, end, cs, cs, thick);
-            end -= gap;
-        }
-    }
     for (int i = 0; i < B.n_tray; i++)
         sx_widget_show(&B.tray[i]->base, B.sh_tray);
-    if (B.sh_tray && B.n_tray) {
-        end -= 2 * gap;
-        for (int i = B.n_tray - 1; i >= 0; i--) {
-            end -= cs;
-            put(&B.tray[i]->base, end, cs, cs, thick);
-            end -= gap;
-        }
-    }
-    end -= 3 * gap;
-    /* the windows in what's between: lying, each as wide as it likes, narrower when there are many;
-     * standing, square, smaller when there are too many */
     for (int i = 0; i < B.n_tasks; i++)
         sx_widget_show(&B.task[i]->base, B.sh_tasks);
-    if (B.sh_tasks && B.n_tasks) {
-        int room = end - pos, n = B.n_tasks;
-        int each = standing() ? cs : sx_px(B.a, 190), least = standing() ? sx_px(B.a, 16) : cs;
-        if (each * n + gap * (n - 1) > room)
-            each = (room - gap * (n - 1)) / n;
-        if (each < least)
-            each = least;
-        for (int i = 0; i < n; i++) {
-            put(&B.task[i]->base, pos, each, cs, thick);
-            pos += each + gap;
+    int clock_on = B.sh_clock && strcmp(B.clock_mode, "none") != 0;
+    sx_widget_show(B.clock, clock_on);
+    sx_widget_show(B.clock2, clock_on && standing() && strcmp(B.clock_mode, "time"));
+    /* how much the fixed ones take, and so how much is left */
+    int used = 0, shown = 0, win = -1;
+    int len[LAYOUT_MAX];
+    for (int i = 0; i < B.n_ent; i++) {
+        if (B.ent[i].kind == L_WINDOWS) {
+            win = i;
+            len[i] = 0;
+            shown++;
+            continue;
+        }
+        len[i] = ent_len(i, cs, gap);
+        if (len[i]) {
+            used += len[i];
+            shown++;
+        }
+    }
+    int left = full - 2 * pad - sx_px(B.a, 4) - used - (shown > 1 ? (shown - 1) * step : 0);
+    if (left < 0)
+        left = 0;
+    if (win >= 0)
+        len[win] = left;
+    /* the left side from the start; the right side follows it (the windows on it) or ends at the
+     * far end (else) */
+    int pos = pad;
+    for (int side = 0; side < 2; side++) {
+        if (side == 1 && win < 0)
+            pos += left;                /* no windows: the free room between the sides */
+        for (int i = 0; i < B.n_ent; i++) {
+            if (B.ent[i].side != side || !len[i])
+                continue;
+            place_ent(i, pos, len[i], cs, gap, thick);
+            pos += len[i] + step;
         }
     }
 }
@@ -1197,19 +1399,30 @@ static void read_pins(void)
     for (int i = 0; i < B.n_pins; i++)
         cell_free(B.pin[i]);
     B.n_pins = 0;
-    char ids[MAX_LAUNCHERS][256];
-    int n = launchers_load(ids, MAX_LAUNCHERS);
-    for (int i = 0; i < n && B.n_pins < MAX_PINS; i++)
-        for (int k = 0; k < B.n_apps; k++)
-            if (!strcmp(B.apps[k]->id, ids[i])) {
-                Cell *c = cell_new(K_PIN, B.n_pins);
-                if (B.apps[k]->icon && *B.apps[k]->icon)   /* ours only, if so set: sx_icon_load sees to it */
-                    c->img = sx_icon_load(B.a, B.apps[k]->icon, icon_px());
-                if (!c->img)
-                    c->img = sx_icon_letter(B.a, B.apps[k]->name, icon_px(), c->letter);
-                B.pin_app[B.n_pins] = B.apps[k];
-                B.pin[B.n_pins++] = c;
-            }
+    /* each launcher and each drawer of the layout: a drawer's face is its first program that is
+     * installed; a program that isn't (any more) is left out */
+    for (int i = 0; i < B.n_ent && B.n_pins < MAX_PINS; i++) {
+        LayoutEnt *e = &B.ent[i];
+        if (e->kind != L_APP && e->kind != L_DRAWER)
+            continue;
+        SxProgram *face = NULL;
+        for (int a = 0; !face && a < (e->kind == L_APP ? 1 : e->n_apps); a++) {
+            const char *id = e->kind == L_APP ? e->id : e->apps[a];
+            for (int k = 0; k < B.n_apps && !face; k++)
+                if (!strcmp(B.apps[k]->id, id))
+                    face = B.apps[k];
+        }
+        if (!face)
+            continue;
+        Cell *c = cell_new(e->kind == L_APP ? K_PIN : K_DRAWER, B.n_pins);
+        if (face->icon && *face->icon)  /* ours only, if so set: sx_icon_load sees to it */
+            c->img = sx_icon_load(B.a, face->icon, icon_px());
+        if (!c->img)
+            c->img = sx_icon_letter(B.a, face->name, icon_px(), c->letter);
+        B.pin_app[B.n_pins] = face;
+        B.pin_ent[B.n_pins] = i;
+        B.pin[B.n_pins++] = c;
+    }
 }
 
 static void clock_tick(SxApp *a, void *data)
@@ -1384,6 +1597,7 @@ static void on_settings(SxApp *a, const char *prog, void *data)
     }
     if (B.up)
         place();                        /* hiding or not: the room it keeps */
+    read_pins();                        /* its layout: launchers and drawers anew */
     read_desks();
     read_tasks();
     status_show();

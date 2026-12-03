@@ -22,7 +22,13 @@
  *
  * Something from another widget can be dropped in too: sx_tree_drop_hint while it is dragged
  * over (a line shows where it would go), sx_tree_drop_new when it's let go.
- * Every change by the mouse or the keys calls on_change. */
+ * Every change by the mouse or the keys calls on_change.
+ *
+ * Sections (sx_tree_sections, slynxsys → slynxbar: "Left side", "Right side"): three levels.
+ * Level 0 the sections themselves (sx_tree_add_section): fixed, never moved, removed or emptied
+ * away; everything else lives in one. Level 1 items and groups (a bar's drawers,
+ * sx_tree_add_drawer), in any order; level 2 a group's items. A group moves like an item, but
+ * never into another group. */
 #include "slynx.h"
 #include <X11/keysym.h>
 #include <stdio.h>
@@ -37,6 +43,7 @@ typedef struct {
     int keep_empty;             /* a group made empty on purpose: stays until something was in it */
     int marked;                 /* one of several chosen (Ctrl / Shift + click) */
     void *data;
+    int fixed;                  /* a section (sections mode): never moved, removed or pruned */
 } Node;
 
 enum { V_TOP = -2, V_BOTTOM = -3 };     /* the fixed rows in the visible list */
@@ -63,6 +70,7 @@ typedef struct {
     int menu_row;               /* the node a right click was on (-1: elsewhere) */
     SxCallback on_menu;
     void *menu_data;
+    int sections;               /* three levels: fixed sections, items and groups, a group's items */
 } Tree;
 
 /* ---- the model ---- */
@@ -80,22 +88,23 @@ static int first_group(Tree *t)
     return t->count;
 }
 
-static int group_end(Tree *t, int g)            /* the node after group g's last item */
+static int group_end(Tree *t, int g)            /* the node after group g's last item (deeper ones) */
 {
     int i = g + 1;
-    while (i < t->count && t->n[i].depth == 1)
+    while (i < t->count && t->n[i].depth > t->n[g].depth)
         i++;
     return i;
 }
 
 static int group_of(Tree *t, int i)             /* the group a node belongs to (or is), -1 none */
 {
-    for (; i >= 0 && i < t->count; i--) {
-        if (t->n[i].group)
-            return i;
-        if (t->n[i].depth == 0)
-            return -1;
-    }
+    if (i < 0 || i >= t->count)
+        return -1;
+    if (t->n[i].group)
+        return i;
+    for (int j = i - 1; j >= 0; j--)
+        if (t->n[j].depth < t->n[i].depth)
+            return t->n[j].group ? j : -1;
     return -1;
 }
 
@@ -156,7 +165,7 @@ static void remove_nodes(Tree *t, int row)      /* a group with its items */
 static void prune(Tree *t)
 {
     for (int i = 0; i < t->count; i++) {
-        if (!t->n[i].group)
+        if (!t->n[i].group || t->n[i].fixed)
             continue;
         if (group_end(t, i) > i + 1) {
             t->n[i].keep_empty = 0;
@@ -179,16 +188,53 @@ static void unfold_for(Tree *t, int node)       /* the chosen one inside a folde
 int sx_tree_add_group(SxWidget *w, const char *label, void *data)     /* folded, like the menu */
 {
     Tree *t = (Tree *) w;
-    Node nd = { strdup(label), 1, 0, 1, 0, 0, data };
+    Node nd = { strdup(label), 1, 0, 1, 0, 0, data, 0 };
     insert_nodes(t, t->count, &nd, 1);
     sx_widget_redraw(w);
     return t->count - 1;
 }
 
+/* ---- sections mode ---- */
+void sx_tree_sections(SxWidget *w, int on)
+{
+    ((Tree *) w)->sections = on;
+}
+
+/* a section at the end: open, fixed */
+int sx_tree_add_section(SxWidget *w, const char *label, void *data)
+{
+    Tree *t = (Tree *) w;
+    Node nd = { strdup(label), 1, 0, 0, 1, 0, data, 1 };
+    insert_nodes(t, t->count, &nd, 1);
+    sx_widget_redraw(w);
+    return t->count - 1;
+}
+
+/* a group (a drawer) at the end of a section, open; kept while empty if made empty on purpose */
+int sx_tree_add_drawer(SxWidget *w, int section, const char *label, void *data, int keep_empty)
+{
+    Tree *t = (Tree *) w;
+    if (section < 0 || section >= t->count || !t->n[section].fixed)
+        return -1;
+    int at = group_end(t, section);
+    Node nd = { strdup(label), 1, 1, 0, keep_empty, 0, data, 0 };
+    insert_nodes(t, at, &nd, 1);
+    if (t->sel >= at)
+        t->sel++;
+    sx_widget_redraw(w);
+    return at;
+}
+
+int sx_tree_is_fixed(SxWidget *w, int row)
+{
+    Tree *t = (Tree *) w;
+    return row >= 0 && row < t->count && t->n[row].fixed;
+}
+
 int sx_tree_add_item(SxWidget *w, int group, const char *label, void *data)
 {
     Tree *t = (Tree *) w;
-    Node nd = { strdup(label), 0, group >= 0, 0, 0, 0, data };
+    Node nd = { strdup(label), 0, group >= 0 ? t->n[group].depth + 1 : 0, 0, 0, 0, data, 0 };
     int at = group >= 0 ? group_end(t, group) : first_group(t);
     insert_nodes(t, at, &nd, 1);
     if (t->sel >= at)
@@ -204,7 +250,7 @@ int sx_tree_insert_group(SxWidget *w, int after, const char *label, void *data)
 {
     Tree *t = (Tree *) w;
     int at = after >= 0 && after < t->count && t->n[after].group ? group_end(t, after) : t->count;
-    Node nd = { strdup(label), 1, 0, 0, 1, 0, data };
+    Node nd = { strdup(label), 1, 0, 0, 1, 0, data, 0 };
     insert_nodes(t, at, &nd, 1);
     if (t->sel >= at)
         t->sel++;
@@ -215,7 +261,7 @@ int sx_tree_insert_group(SxWidget *w, int after, const char *label, void *data)
 void sx_tree_remove(SxWidget *w, int row)
 {
     Tree *t = (Tree *) w;
-    if (row < 0 || row >= t->count)
+    if (row < 0 || row >= t->count || t->n[row].fixed)     /* a section stays */
         return;
     remove_nodes(t, row);
     prune(t);
@@ -262,6 +308,9 @@ int sx_tree_remove_marked(SxWidget *w, int row)
     int gone = 0;
     if (!n_marked(t) && row >= 0 && row < t->count)
         t->n[row].marked = 1;
+    for (int i = 0; i < t->count; i++)          /* a section stays, with what is in it */
+        if (t->n[i].fixed)
+            t->n[i].marked = 0;
     for (int i = t->count - 1; i >= 0; i--)     /* from the end: a group's items before the group */
         if (i < t->count && t->n[i].marked) {
             gone += t->n[i].group ? group_end(t, i) - i - 1 : 1;
@@ -351,8 +400,57 @@ void sx_tree_on_menu(SxWidget *w, SxCallback cb, void *data)
 /* For an item: from the node under the pointer and which half of it, the place it goes (before
  * node *at) and its depth. For a group: always between groups (*at is a group's node or the end).
  * node -1: over the fixed top row (before everything); count: under everything. */
+/* sections mode: an item goes into a section (level 1) or a group (level 2); a group only into a
+ * section, never into another group */
+static void place_sections(Tree *t, int node, int lower, int moving_group, int *at, int *depth)
+{
+    int deepest = moving_group ? 1 : 2;
+    if (node < 0 || !t->count) {                /* above everything: the first section's first */
+        *at = t->count ? 1 : 0;
+        *depth = 1;
+        return;
+    }
+    if (node >= t->count) {                     /* under everything: the last section's end */
+        *at = t->count;
+        *depth = 1;
+        return;
+    }
+    Node *r = &t->n[node];
+    if (r->fixed) {                             /* a section's header */
+        if (lower || node == 0) {               /* into it, first (folded: at its end) */
+            *at = r->folded ? group_end(t, node) : node + 1;
+        } else {                                /* the upper half: the end of the section above */
+            *at = node;
+        }
+        *depth = 1;
+        return;
+    }
+    if (r->group) {                             /* a group's header (level 1) */
+        if (lower && deepest >= 2) {            /* into it, first (folded: at its end) */
+            *at = r->folded ? group_end(t, node) : node + 1;
+            *depth = 2;
+        } else {                                /* before it, or (a group carried) after it */
+            *at = lower ? group_end(t, node) : node;
+            *depth = 1;
+        }
+        return;
+    }
+    if (r->depth > deepest) {                   /* a group carried onto an item inside a group */
+        int g = group_of(t, node);
+        *at = lower ? group_end(t, g) : g;
+        *depth = 1;
+        return;
+    }
+    *at = lower ? node + 1 : node;
+    *depth = r->depth;
+}
+
 static void place_for(Tree *t, int node, int lower, int moving_group, int *at, int *depth)
 {
+    if (t->sections) {
+        place_sections(t, node, lower, moving_group, at, depth);
+        return;
+    }
     int fg = first_group(t);
     if (node < 0) {                             /* the fixed top row: nothing goes above it */
         *at = moving_group ? fg : 0;
@@ -677,7 +775,7 @@ static void drag(SxWidget *w, int x, int y)
 {
     (void) x;
     Tree *t = (Tree *) w;
-    if (t->press_node < 0)
+    if (t->press_node < 0 || t->n[t->press_node].fixed)    /* a section stays where it is */
         return;
     if (!t->dragging && abs(y - t->press_y) < sx_px(w->win->app, 6))
         return;
@@ -769,6 +867,22 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
         return 1;
     }
     int from = t->sel, at, depth;
+    if (t->sections) {                          /* a section stays; an item or a group: one place on */
+        if (t->n[from].fixed)
+            return 1;
+        int k = t->n[from].group ? group_end(t, from) - from : 1;
+        int nb = down ? (from + k < t->count ? from + k : -1) : vis_node(t, v - 1);
+        if (nb < 0)
+            return 1;
+        if (!down && t->n[nb].depth > t->n[from].depth && t->n[from].group)
+            nb = group_of(t, nb);               /* a group going up passes a whole group above */
+        place_for(t, nb, down, t->n[from].group, &at, &depth);
+        if (down && t->n[nb].group && !t->n[nb].fixed && t->n[nb].folded && !t->n[from].group)
+            at = nb + 1;                        /* Alt+↓ onto a folded group: its first */
+        sx_tree_select(w, move_rows(t, from, k, at, depth));
+        sx_widget_changed(w);
+        return 1;
+    }
     if (t->n[from].group) {                     /* a group: past the next group, or before the one above */
         int k = group_end(t, from) - from;
         if (down) {
@@ -865,7 +979,7 @@ int sx_tree_drop_new(SxWidget *w, int wx, int wy, const char *label, void *data)
         return -1;
     int lower, n = node_at(t, y, &lower), at, depth;
     place_for(t, n, lower, 0, &at, &depth);
-    Node nd = { strdup(label), 0, depth, 0, 0, 0, data };
+    Node nd = { strdup(label), 0, depth, 0, 0, 0, data, 0 };
     insert_nodes(t, at, &nd, 1);
     prune(t);                                   /* the group it went into is a real one now */
     t->sel = sx_tree_find(w, data);

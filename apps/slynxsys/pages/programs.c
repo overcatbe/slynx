@@ -14,6 +14,7 @@
  * "Settings…" opens slynxsys here, on its tab (slynxsys --page desktop/programs/millersx). */
 #include "../sys.h"
 #include "../../files/trust.h"
+#include "layout.h"
 #include <ctype.h>
 #include <dirent.h>
 #include <stdint.h>
@@ -706,12 +707,48 @@ const SysPage page_clip = {
 };
 
 /* slynxbar: up to four bars, all alike (bar 1 is only the one there from the start), each at an
- * edge, each with what it shows. Settings: ~/.config/slynx/bar, bar2, bar3, bar4 (apps/bar/bar.c).
- * "Bar 1 … 4" on top picks which one the page shows; Apply saves all four. */
+ * edge, each with what it shows. Settings: ~/.config/slynx/bar, bar2, bar3, bar4 (apps/bar/bar.c),
+ * what each shows in its layout line (apps/bar/layout.c).
+ *
+ * "Bar 1 … 4" on top picks the bar: its settings above, its layout below. Left, everything that can
+ * be on a bar: the widgets (menu, open windows, tray, workspaces, network, sound, clipboard, clock)
+ * and every installed program; ticked = on this bar. Right, this bar as it will be: two sections
+ * that never go ("Left side", "Right side"; "Top", "Bottom" for a standing bar), in them launchers,
+ * widgets and drawers, in a drawer its programs (the first on its face). Drag from the left or within,
+ * Alt+↑ ↓, right click: New drawer…, Rename…, Remove. "Open windows" is on one bar only: put on
+ * another, it leaves the one it was on. Apply saves all four. Nothing is set on the bar itself. */
 #define MAX_BARS 4
-static SxWidget *BAR_PICK[MAX_BARS];
-static SysForm *BAR_FORM;
-static int BAR_SHOWN = 1;               /* the one picked, kept while slynxsys runs */
+static struct {
+    SysForm *form;
+    unsigned token;
+    SxWidget *pick[MAX_BARS];
+    int shown;                          /* the bar shown: 1 … 4 (kept while slynxsys runs) */
+    LayoutEnt lay[MAX_BARS][LAYOUT_MAX];    /* each bar's layout, as the page has it now */
+    int n_lay[MAX_BARS];
+    SxWidget *fold, *tree, *search;
+    SxProgram **apps;
+    int n_apps;
+    int menu_row;
+} BP = { .shown = 1 };
+
+/* the widgets, each its own address for the tree's data */
+static const int WIDGETS[] = { L_MENU, L_WINDOWS, L_TRAY, L_DESKS, L_NET, L_SND, L_CLIP, L_CLOCK };
+#define N_WIDGETS ((int) (sizeof WIDGETS / sizeof WIDGETS[0]))
+static const char *widget_name(int kind)
+{
+    switch (kind) {
+    case L_MENU:    return _("Menu (the S)");
+    case L_WINDOWS: return _("Open windows");
+    case L_TRAY:    return _("Tray");
+    case L_DESKS:   return _("Workspaces");
+    case L_NET:     return _("Network");
+    case L_SND:     return _("Sound");
+    case L_CLIP:    return _("Clipboard");
+    case L_CLOCK:   return _("Clock");
+    default:        return "";
+    }
+}
+static int DRAWER_MARK;                 /* a drawer's data in the tree */
 
 static const char *bar_prog(int n)
 {
@@ -719,11 +756,329 @@ static const char *bar_prog(int n)
     return P[n - 1];
 }
 
+static SxProgram *bp_app(const char *id)
+{
+    for (int i = 0; i < BP.n_apps; i++)
+        if (!strcmp(BP.apps[i]->id, id))
+            return BP.apps[i];
+    return NULL;
+}
+
+static int is_widget(void *data)
+{
+    return data >= (void *) &WIDGETS[0] && data < (void *) &WIDGETS[N_WIDGETS];
+}
+
+/* ---- the tree ⇄ the layout ---- */
+static int standing_bar(int n)
+{
+    const char *e = sx_setting_get(bar_prog(n), "edge");
+    return e && (!strcmp(e, "left") || !strcmp(e, "right"));
+}
+
+/* the row of section k (0 the left side, 1 the right side) */
+static int nth_section(int k)
+{
+    for (int r = 0, seen = 0; r < sx_tree_count(BP.tree); r++)
+        if (sx_tree_is_fixed(BP.tree, r) && seen++ == k)
+            return r;
+    return -1;
+}
+
+static void fill_tree(void)
+{
+    int n = BP.shown;
+    sx_tree_clear(BP.tree);
+    sx_tree_add_section(BP.tree, standing_bar(n) ? _("Top") : _("Left side"), NULL);
+    sx_tree_add_section(BP.tree, standing_bar(n) ? _("Bottom") : _("Right side"), NULL);
+    for (int side = 0; side < 2; side++)
+        for (int i = 0; i < BP.n_lay[n - 1]; i++) {
+            LayoutEnt *e = &BP.lay[n - 1][i];
+            if (e->side != side)
+                continue;
+            int s = nth_section(side);
+            if (e->kind == L_APP) {
+                SxProgram *a = bp_app(e->id);
+                if (a && sx_tree_find(BP.tree, a) < 0)
+                    sx_tree_add_item(BP.tree, s, a->name, a);
+            } else if (e->kind == L_DRAWER) {
+                int d = sx_tree_add_drawer(BP.tree, s, e->id, &DRAWER_MARK, 1);
+                for (int a = 0; d >= 0 && a < e->n_apps; a++) {
+                    SxProgram *p = bp_app(e->apps[a]);
+                    if (p && sx_tree_find(BP.tree, p) < 0)
+                        sx_tree_add_item(BP.tree, d, p->name, p);
+                }
+            } else {
+                for (int k = 0; k < N_WIDGETS; k++)
+                    if (WIDGETS[k] == e->kind && sx_tree_find(BP.tree, (void *) &WIDGETS[k]) < 0)
+                        sx_tree_add_item(BP.tree, s, widget_name(e->kind), (void *) &WIDGETS[k]);
+            }
+        }
+}
+
+/* the tree as the shown bar's layout; a widget put into a drawer comes out after it */
+static void tree_to_layout(void)
+{
+    int n = BP.shown, cnt = 0, side = -1;
+    LayoutEnt *out = BP.lay[n - 1];
+    LayoutEnt *drawer = NULL;
+    for (int r = 0; r < sx_tree_count(BP.tree) && cnt < LAYOUT_MAX; r++) {
+        if (sx_tree_is_fixed(BP.tree, r)) {
+            side++;
+            drawer = NULL;
+            continue;
+        }
+        void *d = sx_tree_data(BP.tree, r);
+        int depth = sx_tree_depth(BP.tree, r);
+        if (depth < 2)
+            drawer = NULL;
+        if (sx_tree_is_group(BP.tree, r)) {
+            memset(&out[cnt], 0, sizeof out[cnt]);
+            out[cnt].kind = L_DRAWER;
+            out[cnt].side = side > 0;
+            snprintf(out[cnt].id, sizeof out[cnt].id, "%s", sx_tree_label(BP.tree, r));
+            drawer = &out[cnt++];
+            continue;
+        }
+        if (depth == 2 && drawer && !is_widget(d)) {
+            if (drawer->n_apps < DRAWER_MAX)
+                snprintf(drawer->apps[drawer->n_apps++], sizeof drawer->apps[0], "%s", ((SxProgram *) d)->id);
+            continue;
+        }
+        memset(&out[cnt], 0, sizeof out[cnt]);
+        out[cnt].side = side > 0;
+        if (is_widget(d)) {
+            out[cnt].kind = *(const int *) d;
+        } else {
+            out[cnt].kind = L_APP;
+            snprintf(out[cnt].id, sizeof out[cnt].id, "%s", ((SxProgram *) d)->id);
+        }
+        cnt++;
+    }
+    BP.n_lay[n - 1] = cnt;
+}
+
+/* on this bar: ticked on the left */
+static void ticks_follow(void)
+{
+    for (int i = 0; i < sx_fold_count(BP.fold); i++)
+        sx_fold_set_checked(BP.fold, i, sx_tree_find(BP.tree, sx_fold_data(BP.fold, i)) >= 0);
+}
+
+/* "Open windows" is on one bar only: on this one, it leaves the others */
+static void windows_here_only(void)
+{
+    if (sx_tree_find(BP.tree, (void *) &WIDGETS[1]) < 0)
+        return;
+    for (int b = 1; b <= MAX_BARS; b++) {
+        if (b == BP.shown)
+            continue;
+        int k = 0;
+        for (int i = 0; i < BP.n_lay[b - 1]; i++)
+            if (BP.lay[b - 1][i].kind != L_WINDOWS)
+                BP.lay[b - 1][k++] = BP.lay[b - 1][i];
+        if (k != BP.n_lay[b - 1]) {
+            char msg[160];
+            snprintf(msg, sizeof msg, _("Open windows moved here from bar %d."), b);
+            sys_status(msg);
+        }
+        BP.n_lay[b - 1] = k;
+    }
+}
+
+/* after every change: a widget in a drawer comes out of it, the left side's ticks follow */
+static void tree_changed(void)
+{
+    int fix = 0;
+    for (int r = 0; r < sx_tree_count(BP.tree); r++)
+        fix |= sx_tree_depth(BP.tree, r) == 2 && is_widget(sx_tree_data(BP.tree, r));
+    if (fix) {
+        tree_to_layout();
+        fill_tree();
+    }
+    windows_here_only();
+    ticks_follow();
+    form_changed(BP.form);
+}
+
+static void on_tree(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    tree_changed();
+}
+
+/* ticked on the left: at the end of its side (the menu and the windows left, the rest right;
+ * programs left); unticked: off the bar */
+static void on_tick(SxWidget *w, void *data)
+{
+    (void) data;
+    int k = sx_fold_last_changed(w);
+    for (int i = 0; i < sx_fold_count(w); i++) {
+        if (k >= 0 ? i != k : sx_fold_item_section(w, i) != -1 - k)
+            continue;
+        void *d = sx_fold_data(w, i);
+        int r = sx_tree_find(BP.tree, d);
+        if (sx_fold_checked(w, i) && r < 0) {
+            int right = is_widget(d) && *(const int *) d != L_MENU && *(const int *) d != L_WINDOWS;
+            int sec = nth_section(right);
+            sx_tree_add_item(BP.tree, sec, is_widget(d) ? widget_name(*(const int *) d) : ((SxProgram *) d)->name, d);
+        } else if (!sx_fold_checked(w, i) && r >= 0) {
+            sx_tree_remove(BP.tree, r);
+        }
+    }
+    tree_changed();
+}
+
+/* dragged from the left: a line shows where; let go, it goes there */
+static void on_drag(SxWidget *w, int item, int wx, int wy, int drop, void *data)
+{
+    (void) data;
+    void *d = sx_fold_data(w, item);
+    const char *label = is_widget(d) ? widget_name(*(const int *) d) : ((SxProgram *) d)->name;
+    if (!drop) {
+        sx_tree_drop_hint(BP.tree, wx, wy, label);
+        return;
+    }
+    int r = sx_tree_find(BP.tree, d);
+    if (r >= 0)
+        sx_tree_drop_move(BP.tree, r, wx, wy);
+    else
+        sx_tree_drop_new(BP.tree, wx, wy, label, d);
+}
+
+static void on_search(SxWidget *w, void *data)
+{
+    (void) data;
+    sx_fold_filter(BP.fold, sx_entry_get(w));
+}
+
+/* ---- drawers: new, rename; remove ---- */
+static int drawer_name_ok(char *name)   /* trimmed in place; no , ; [ ] | = (the layout line's own) */
+{
+    char *n = name + strspn(name, " ");
+    memmove(name, n, strlen(n) + 1);
+    for (char *e = name + strlen(name); e > name && e[-1] == ' ';)
+        *--e = 0;
+    return *name && !strpbrk(name, ",;[]|=\n\r");
+}
+
+static int section_of(int row)          /* the section a row is in (or is); the first if none */
+{
+    for (int r = row; r >= 0 && r < sx_tree_count(BP.tree); r--)
+        if (sx_tree_is_fixed(BP.tree, r))
+            return r;
+    return 0;
+}
+
+static void new_drawer_answer(int button, const char *text, void *data)
+{
+    (void) data;
+    if (button != 1 || !sys_form_is(BP.form, BP.token))
+        return;
+    char name[64];
+    snprintf(name, sizeof name, "%s", text ? text : "");
+    if (!drawer_name_ok(name)) {
+        sys_status(_("A drawer's name can't be empty or have , ; [ ] | = in it."));
+        return;
+    }
+    int d = sx_tree_add_drawer(BP.tree, section_of(BP.menu_row), name, &DRAWER_MARK, 1);
+    sx_tree_select(BP.tree, d);
+    tree_changed();
+}
+
+static void rename_answer(int button, const char *text, void *data)
+{
+    (void) data;
+    if (button != 1 || !sys_form_is(BP.form, BP.token))
+        return;
+    char name[64];
+    snprintf(name, sizeof name, "%s", text ? text : "");
+    int r = BP.menu_row;
+    if (r < 0 || r >= sx_tree_count(BP.tree) || !sx_tree_is_group(BP.tree, r) || sx_tree_is_fixed(BP.tree, r))
+        return;
+    if (!drawer_name_ok(name)) {
+        sys_status(_("A drawer's name can't be empty or have , ; [ ] | = in it."));
+        return;
+    }
+    sx_tree_set_label(BP.tree, r, name);
+    tree_changed();
+}
+
+enum { BA_NEW, BA_RENAME, BA_REMOVE };
+
+static void bp_menu_free_later(SxApp *a, void *m)
+{
+    (void) a;
+    sx_menu_free(m);
+}
+
+static void bp_menu_done(SxMenu *m, void *data)
+{
+    (void) data;
+    sx_after(sys_app(), 0, bp_menu_free_later, m);  /* "done" comes before the action runs */
+}
+
+static void bp_menu_do(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item;
+    if (!sys_form_is(BP.form, BP.token))
+        return;
+    const char *const NEW_B[] = { _("Cancel"), _("Create") }, *const REN_B[] = { _("Cancel"), _("Rename") };
+    switch ((int) (long) data) {
+    case BA_NEW:
+        sx_ask_text(sys_app(), form_window(BP.form), _("New drawer"),
+                    _("Its name (drag programs into it; the first is on its face):"), "", -1, NEW_B, 2,
+                    new_drawer_answer, NULL);
+        break;
+    case BA_RENAME:
+        sx_ask_text(sys_app(), form_window(BP.form), _("Rename drawer"), _("Its name:"),
+                    sx_tree_label(BP.tree, BP.menu_row), -1, REN_B, 2, rename_answer, NULL);
+        break;
+    case BA_REMOVE:
+        sx_tree_remove_marked(BP.tree, BP.menu_row);
+        tree_changed();
+        break;
+    }
+}
+
+static void on_tree_menu(SxWidget *w, void *data)
+{
+    (void) data;
+    BP.menu_row = sx_tree_menu_at(w);
+    int r = BP.menu_row;
+    SxMenu *m = sx_menu_new(sys_app());
+    if (r >= 0 && !sx_tree_is_fixed(w, r)) {
+        if (sx_tree_is_group(w, r))
+            sx_menu_add(m, _("Rename…"), bp_menu_do, (void *) BA_RENAME);
+        sx_menu_add(m, sx_tree_is_group(w, r) ? _("Remove the drawer, with its programs") : _("Remove from this bar"),
+                    bp_menu_do, (void *) BA_REMOVE);
+        sx_menu_add_separator(m);
+    }
+    sx_menu_add(m, _("New drawer…"), bp_menu_do, (void *) BA_NEW);
+    sx_menu_on_done(m, bp_menu_done, NULL);
+    sx_menu_popup_at_pointer(m, 1);
+}
+
+static void on_new_drawer(SxWidget *w, void *data)
+{
+    (void) w;
+    BP.menu_row = sx_tree_selected(BP.tree);
+    bp_menu_do(NULL, 0, (void *) BA_NEW);
+    (void) data;
+}
+
+/* ---- the page ---- */
 static void bar_show(int n)
 {
-    BAR_SHOWN = n;
+    if (BP.tree && n != BP.shown)
+        tree_to_layout();               /* the one shown before keeps what was done to it */
+    BP.shown = n;
     for (int i = 1; i <= MAX_BARS; i++)
-        form_show_group(BAR_FORM, i, i == n);
+        form_show_group(BP.form, i, i == n);
+    if (BP.tree) {
+        fill_tree();
+        ticks_follow();
+    }
 }
 
 static void on_bar_pick(SxWidget *w, void *data)
@@ -736,59 +1091,98 @@ static void on_bar_pick(SxWidget *w, void *data)
 static void build_one_bar(SysForm *f, int n)
 {
     const char *P = bar_prog(n);
-    int one = n == 1;                   /* bar 1: everything, as before; a new bar: its launchers */
     form_group(f, n);
     form_column(f, 0);
-    form_heading(f, N_("Bar"));
-    form_setting_check(f, N_("Show this bar"), P, "show", one);
+    form_setting_check(f, N_("Show this bar"), P, "show", n == 1);
     static const char *const EDGE[] = { "bottom", "top", "left", "right" },
                              *const EDGE_NAMES[] = { N_("Bottom"), N_("Top"), N_("Left"), N_("Right") };
     form_setting_choice(f, N_("Edge"), P, "edge", EDGE, EDGE_NAMES, 4, "bottom");
     form_setting_number(f, N_("Size"), P, "size", 0, 200, N_("px"), 0);
     form_text(f, N_("Size: its height, or its width at the left or right; 0 as the font asks. Left and right: "
                  "a standing bar, icons only unless it is wide."));
+    form_column(f, 1);
     static const char *const HIDE[] = { "no", "smart", "yes" },
                              *const HIDE_NAMES[] = { N_("Always visible"),
                                                      N_("Intelligent (hides while a window lies over it)"),
                                                      N_("Auto (shows when the mouse comes to its edge)") };
     form_setting_choice(f, N_("Hiding"), P, "autohide", HIDE, HIDE_NAMES, 3, "yes");
-    form_heading(f, N_("Clock"));
-    static const char *const CLOCK[] = { "none", "time", "date", "seconds" },
-                             *const CLOCK_NAMES[] = { N_("None"), N_("Time (14:05)"),
-                                                      N_("Date and time (Fri 27 Nov  14:05)"),
+    static const char *const CLOCK[] = { "time", "date", "seconds" },
+                             *const CLOCK_NAMES[] = { N_("Time (14:05)"), N_("Date and time (Fri 27 Nov  14:05)"),
                                                       N_("With seconds (14:05:09)") };
-    form_setting_choice(f, N_("Shows"), P, "clock", CLOCK, CLOCK_NAMES, 4, one ? "date" : "none");
-    form_column(f, 1);
-    form_heading(f, N_("On this bar"));
-    form_setting_check(f, N_("Menu (the S)"), P, "menu", one);
-    form_setting_check(f, N_("Launchers"), P, "launchers", 1);
-    form_setting_check(f, N_("Open windows"), P, "windows", one);
-    form_setting_check(f, N_("Tray"), P, "tray", one);
-    form_setting_check(f, N_("Workspaces (when there is more than one)"), P, "workspaces", one);
-    form_setting_check(f, N_("Network (a lock while a VPN is up)"), P, "network", one);
-    form_setting_check(f, N_("Sound"), P, "sound", one);
-    form_setting_check(f, N_("Clipboard (while slynxclip runs)"), P, "clipboard", one);
-    form_text(f, N_("Network: a click opens its page, a right click switches VPNs on or off. Sound: a click "
-                 "shows a volume slider, the wheel makes it louder or quieter, a middle click mutes. Clipboard: a "
-                 "click shows what you copied before."));
+    form_setting_choice(f, N_("Clock"), P, "clock", CLOCK, CLOCK_NAMES, 3, "date");
+    form_setting_check(f, N_("Open windows: one button per program"), P, "group", 0);
 }
 
 static void build_bar(SysForm *f)
 {
-    BAR_FORM = f;
+    BP.form = f;
+    BP.token = form_token(f);
+    BP.tree = NULL;
+    BP.menu_row = -1;
     SxWindow *win = form_window(f);
     form_column(f, FORM_TOP);
     static const char *const NAMES[MAX_BARS] = { N_("Bar 1"), N_("Bar 2"), N_("Bar 3"), N_("Bar 4") };
     for (int i = 0; i < MAX_BARS; i++) {
-        BAR_PICK[i] = sx_radio_new(win, _(NAMES[i]), 98, i + 1 == BAR_SHOWN);
-        sx_widget_on_change(BAR_PICK[i], on_bar_pick, (void *) (intptr_t) (i + 1));
+        BP.pick[i] = sx_radio_new(win, _(NAMES[i]), 98, i + 1 == BP.shown);
+        sx_widget_on_change(BP.pick[i], on_bar_pick, (void *) (intptr_t) (i + 1));
     }
-    form_line_left(f, BAR_PICK, MAX_BARS);
+    form_line_left(f, BP.pick, MAX_BARS);
     for (int n = 1; n <= MAX_BARS; n++)
         build_one_bar(f, n);
+    /* what it shows: everything on the left, this bar on the right */
     form_group(f, 0);
     form_column(f, 0);
-    bar_show(BAR_SHOWN);
+    form_heading(f, N_("What can be on a bar"));
+    BP.search = sx_entry_new(win, "", _("Find…"));
+    sx_entry_live(BP.search, 1);
+    sx_widget_on_change(BP.search, on_search, NULL);
+    form_wide(f, BP.search);
+    BP.fold = sx_fold_new(win);
+    sx_widget_on_change(BP.fold, on_tick, NULL);
+    sx_fold_on_drag(BP.fold, on_drag, NULL);
+    form_fill(f, BP.fold, 360, 0);
+    form_column(f, 1);
+    form_heading(f, N_("This bar"));
+    BP.tree = sx_tree_new(win);
+    sx_tree_sections(BP.tree, 1);
+    sx_widget_on_change(BP.tree, on_tree, NULL);
+    sx_tree_on_menu(BP.tree, on_tree_menu, NULL);
+    form_fill(f, BP.tree, 360, 60);
+    SxWidget *nd = sx_button_new(win, _("New drawer…"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(nd, on_new_drawer, NULL);
+    form_row(f, NULL, nd);
+    form_column(f, 0);
+    for (int i = 1; i <= MAX_BARS; i++)
+        form_show_group(f, i, i == BP.shown);
+}
+
+static void load_bar(SysForm *f)
+{
+    form_theme_load(f);                 /* the settings, read anew */
+    if (BP.apps)
+        sx_programs_free(BP.apps, BP.n_apps);
+    BP.apps = sx_programs_load(&BP.n_apps);
+    for (int n = 1; n <= MAX_BARS; n++)
+        BP.n_lay[n - 1] = layout_read(bar_prog(n), n, BP.lay[n - 1], LAYOUT_MAX);
+    /* the left side: the widgets, then the programs by category */
+    sx_fold_clear(BP.fold);
+    int ws = sx_fold_section(BP.fold, _("Widgets"));
+    for (int k = 0; k < N_WIDGETS; k++)
+        sx_fold_item(BP.fold, ws, widget_name(WIDGETS[k]), 0, (void *) &WIDGETS[k]);
+    int section[64];
+    for (int c = 0; c < SX_N_CATEGORIES && c < 64; c++) {
+        section[c] = -1;
+        for (int i = 0; i < BP.n_apps; i++)
+            if (BP.apps[i]->cat == c) {
+                section[c] = sx_fold_section(BP.fold, SX_CATEGORIES[c]);
+                break;
+            }
+    }
+    for (int i = 0; i < BP.n_apps; i++)
+        if (BP.apps[i]->cat >= 0 && BP.apps[i]->cat < 64 && section[BP.apps[i]->cat] >= 0)
+            sx_fold_item(BP.fold, section[BP.apps[i]->cat], BP.apps[i]->name, 0, BP.apps[i]);
+    fill_tree();
+    ticks_follow();
 }
 
 /* is bar n running? each holds its selection (_SLYNXBAR_S<n>) */
@@ -800,9 +1194,13 @@ static int bar_running(int n)
     return XGetSelectionOwner(d, XInternAtom(d, sel, False)) != None;
 }
 
-/* saved like every program's; a bar switched on is started (once); off, it goes by itself */
+/* all four saved (their layouts with them); a bar switched on is started (once); off, it goes by
+ * itself */
 static int apply_bar(SysForm *f, char *msg, int len)
 {
+    tree_to_layout();
+    for (int n = 1; n <= MAX_BARS; n++)
+        layout_put(bar_prog(n), BP.lay[n - 1], BP.n_lay[n - 1]);
     int ok = form_theme_apply(f, msg, len);
     for (int n = 1; ok && n <= MAX_BARS; n++) {
         if (!sx_setting_bool(bar_prog(n), "show", n == 1) || bar_running(n))
@@ -825,7 +1223,7 @@ const SysPage page_bar = {
              "clipboard autohide hide bottom top left right edge size height width standing smart intelligent "
              "auto visible menu launchers windows several second",
     .about = "Up to four bars, each at an edge of the screen, each with what it shows.",
-    .build = build_bar, .load = form_theme_load, .apply = apply_bar,
+    .build = build_bar, .load = load_bar, .apply = apply_bar,
 };
 
 extern const SysPage page_menu, page_control, page_terminal, page_defaults;

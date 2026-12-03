@@ -68,10 +68,10 @@ slynxsys_exe = executable('slynxsys', 'apps/slynxsys/main.c', 'apps/slynxsys/for
   'apps/slynxsys/pages/appearance.c', 'apps/slynxsys/pages/menu.c', 'apps/slynxsys/pages/input.c', 'apps/slynxsys/pages/keys.c', 'apps/slynxsys/pages/autostart.c',
   'apps/slynxsys/input.c', 'apps/slynxsys/xkb.c', 'apps/slynxsys/xkbdlg.c', 'apps/slynxsys/pages/sound.c', 'apps/slynxsys/sound.c',
   'apps/slynxsys/pages/network.c', 'apps/slynxsys/net.c', 'apps/slynxsys/pages/power.c', 'apps/slynxsys/pages/keyring.c', 'apps/slynxsys/pass.c', 'apps/slynxsys/passio.c', 'apps/slynxsys/guard.c', 'apps/slynxsys/upd.c', 'apps/slynxsys/fw.c', 'apps/slynxsys/webdet.c', 'apps/slynxsys/bt.c', 'apps/slynxsys/pages/hardware.c', 'apps/slynxsys/pages/sensors.c', 'apps/slynxsys/pages/monitor.c', 'apps/slynxsys/pages/models.c', 'apps/slynxsys/llama.c', 'apps/slynxsys/remote.c', 'apps/slynxsys/pages/aihelp.c', 'apps/slynxsys/pages/updates.c', 'apps/slynxsys/pages/firewall.c', 'apps/slynxsys/pages/web.c', 'apps/slynxsys/pages/wireguard.c', 'apps/slynxsys/pages/remote.c', 'apps/slynxsys/pages/docs.c', 'apps/slynxsys/browsers.c', 'apps/slynxsys/pages/browsers.c', 'apps/slynxsys/ports.c', 'apps/slynxsys/pages/ports.c', 'apps/slynxsys/pages/ssh.c', 'apps/slynxsys/sshkeygen.c', 'apps/slynxsys/passdlg.c', 'apps/slynxsys/pages/tools.c', 'apps/slynxsys/pages/programs.c', 'apps/slynxsys/pages/defaults.c', 'apps/slynxsys/tools.c', 'apps/slynxsys/tooldlg.c', 'apps/slynxsys/pages/services.c', 'apps/slynxsys/svc.c', 'apps/power/powerconf.c', 'apps/power/battery.c', 'apps/slynxsys/pages/control.c',
-  'apps/control/launchers.c', 'apps/files/trust.c', 'apps/totp/totp.c',
+  'apps/control/launchers.c', 'apps/bar/layout.c', 'apps/files/trust.c', 'apps/totp/totp.c',
   'apps/bridges/xft.c', 'apps/bridges/fontconfig.c', 'apps/bridges/util.c',
   'apps/bridges/gtk.c', 'apps/bridges/qt.c', 'apps/bridges/xsettings.c', 'apps/nav/conf.c',
-  include_directories : include_directories('apps/nav', 'apps/control', 'apps/power'),
+  include_directories : include_directories('apps/nav', 'apps/control', 'apps/power', 'apps/bar'),
   c_args : ['-DLIBEXECDIR="' + libexecdir + '"'],
   dependencies : [slynx, dependency('xrandr'), dependency('xkbfile'), dependency('libpulse'), dependency('dbus-1'),
                   dependency('sqlite3'), dependency('libcrypto'), dependency('libqrencode')], install : true)
@@ -147,7 +147,7 @@ slynx_keyring_exe = executable('slynx-keyring', 'apps/keyring/main.c', 'apps/key
 slynx_power_exe = executable('slynx-power', 'apps/power/main.c', 'apps/power/powerconf.c', 'apps/power/battery.c',
   c_args : ['-DLIBEXECDIR="' + libexecdir + '"'],
   dependencies : [slynx, dependency('dbus-1'), dependency('xscrnsaver'), dependency('xext')], install : true)
-slynxbar_exe = executable('slynxbar', 'apps/bar/bar.c', 'apps/bar/status.c', 'apps/control/tray.c',
+slynxbar_exe = executable('slynxbar', 'apps/bar/bar.c', 'apps/bar/status.c', 'apps/bar/layout.c', 'apps/control/tray.c',
   'apps/control/launchers.c', 'apps/nav/conf.c',
   'apps/slynxsys/net.c',              # the VPNs, up and down: the Network page's own code
   include_directories : include_directories('apps/nav', 'apps/control', 'apps/slynxsys'),

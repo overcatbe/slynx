@@ -1,0 +1,184 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 overcatbe */
+/* A bar's layout: the line in its settings, read and written (layout.h says what it looks like). */
+#include "layout.h"
+#include "launchers.h"
+#include "slynx.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static const char *const WORDS[L_KINDS] = { "menu", "app", "drawer", "windows", "tray", "workspaces",
+                                            "network", "sound", "clipboard", "clock" };
+
+const char *layout_word(int kind)
+{
+    return kind >= 0 && kind < L_KINDS ? WORDS[kind] : "";
+}
+
+static void trim(char *s)
+{
+    char *p = s + strspn(s, " \t");
+    memmove(s, p, strlen(p) + 1);
+    size_t n = strlen(s);
+    while (n && (s[n - 1] == ' ' || s[n - 1] == '\t'))
+        s[--n] = 0;
+}
+
+/* one entry from "menu", "app:x.desktop", "drawer:Name[a.desktop;b.desktop]" */
+static int parse_one(char *tok, int side, LayoutEnt *e)
+{
+    trim(tok);
+    if (!*tok)
+        return 0;
+    memset(e, 0, sizeof *e);
+    e->side = side;
+    if (!strncmp(tok, "app:", 4)) {
+        e->kind = L_APP;
+        snprintf(e->id, sizeof e->id, "%s", tok + 4);
+        trim(e->id);
+        return *e->id != 0;
+    }
+    if (!strncmp(tok, "drawer:", 7)) {
+        e->kind = L_DRAWER;
+        char *open = strchr(tok, '['), *close = open ? strchr(open, ']') : NULL;
+        if (open)
+            *open = 0;
+        snprintf(e->id, sizeof e->id, "%s", tok + 7);
+        trim(e->id);
+        if (open && close) {
+            *close = 0;
+            char *save = NULL;
+            for (char *a = strtok_r(open + 1, ";", &save); a && e->n_apps < DRAWER_MAX; a = strtok_r(NULL, ";", &save)) {
+                trim(a);
+                if (*a)
+                    snprintf(e->apps[e->n_apps++], sizeof e->apps[0], "%s", a);
+            }
+        }
+        return *e->id != 0;
+    }
+    for (int k = 0; k < L_KINDS; k++)
+        if (k != L_APP && k != L_DRAWER && !strcmp(tok, WORDS[k])) {
+            e->kind = k;
+            return 1;
+        }
+    return 0;                           /* a word we don't know: left out */
+}
+
+/* split at commas that aren't inside a drawer's [ … ] */
+static int parse_side(char *s, int side, LayoutEnt *out, int n, int max)
+{
+    int depth = 0;
+    char *start = s;
+    for (char *p = s;; p++) {
+        if (*p == '[')
+            depth++;
+        else if (*p == ']' && depth)
+            depth--;
+        if ((*p == ',' && !depth) || !*p) {
+            int end = !*p;
+            *p = 0;
+            if (n < max && parse_one(start, side, &out[n]))
+                n++;
+            if (end)
+                break;
+            start = p + 1;
+        }
+    }
+    return n;
+}
+
+/* no layout line yet: the older switches, slynxcontrol's launchers */
+static int from_switches(const char *prog, int bar, LayoutEnt *out, int max)
+{
+    int one = bar == 1, n = 0;
+    struct { const char *key; int kind, side, dflt; } S[] = {
+        { "menu", L_MENU, 0, one },       { "launchers", L_APP, 0, 1 },     { "windows", L_WINDOWS, 0, one },
+        { "tray", L_TRAY, 1, one },       { "workspaces", L_DESKS, 1, one }, { "network", L_NET, 1, one },
+        { "sound", L_SND, 1, one },       { "clipboard", L_CLIP, 1, one },   { "clock", L_CLOCK, 1, one },
+    };
+    for (size_t i = 0; i < sizeof S / sizeof S[0] && n < max; i++) {
+        if (S[i].kind == L_CLOCK) {
+            const char *c = sx_setting_get(prog, "clock");
+            if (c ? !strcmp(c, "none") : !S[i].dflt)
+                continue;
+        } else if (!sx_setting_bool(prog, S[i].key, S[i].dflt)) {
+            continue;
+        }
+        if (S[i].kind == L_APP) {       /* slynxcontrol's, each its own launcher */
+            static char ids[MAX_LAUNCHERS][256];
+            int k = launchers_load(ids, MAX_LAUNCHERS);
+            for (int j = 0; j < k && n < max; j++) {
+                memset(&out[n], 0, sizeof out[n]);
+                out[n].kind = L_APP;
+                snprintf(out[n].id, sizeof out[n].id, "%.127s", ids[j]);
+                n++;
+            }
+            continue;
+        }
+        memset(&out[n], 0, sizeof out[n]);
+        out[n].kind = S[i].kind;
+        out[n].side = S[i].side;
+        n++;
+    }
+    return n;
+}
+
+int layout_read(const char *prog, int bar, LayoutEnt *out, int max)
+{
+    const char *v = sx_setting_get(prog, "layout");
+    if (!v)
+        return from_switches(prog, bar, out, max);
+    char *s = strdup(v);
+    if (!s)
+        return 0;
+    char *bar_at = NULL;
+    int depth = 0;
+    for (char *p = s; *p; p++) {        /* the "|" between the sides, not one inside [ … ] */
+        if (*p == '[')
+            depth++;
+        else if (*p == ']' && depth)
+            depth--;
+        else if (*p == '|' && !depth) {
+            bar_at = p;
+            break;
+        }
+    }
+    if (bar_at)
+        *bar_at = 0;
+    int n = parse_side(s, 0, out, 0, max);
+    if (bar_at)
+        n = parse_side(bar_at + 1, 1, out, n, max);
+    free(s);
+    return n;
+}
+
+void layout_put(const char *prog, const LayoutEnt *e, int count)
+{
+    char line[8192];
+    size_t k = 0;
+    line[0] = 0;
+    for (int side = 0; side < 2; side++) {
+        if (side)
+            k += (size_t) snprintf(line + k, sizeof line - k, "%s|", k ? " " : "");
+        int first = 1;
+        for (int i = 0; i < count && k < sizeof line - 1; i++) {
+            if (e[i].side != side)
+                continue;
+            const char *sep = first ? (side ? " " : "") : ", ";
+            first = 0;
+            if (e[i].kind == L_APP)
+                k += (size_t) snprintf(line + k, sizeof line - k, "%sapp:%s", sep, e[i].id);
+            else if (e[i].kind == L_DRAWER) {
+                k += (size_t) snprintf(line + k, sizeof line - k, "%sdrawer:%s[", sep, e[i].id);
+                for (int a = 0; a < e[i].n_apps && k < sizeof line - 1; a++)
+                    k += (size_t) snprintf(line + k, sizeof line - k, "%s%s", a ? ";" : "", e[i].apps[a]);
+                k += (size_t) snprintf(line + k, sizeof line - k, "]");
+            } else
+                k += (size_t) snprintf(line + k, sizeof line - k, "%s%s", sep, layout_word(e[i].kind));
+            if (k >= sizeof line)
+                k = sizeof line - 1;
+        }
+    }
+    sx_setting_put(prog, "layout", line);
+}
