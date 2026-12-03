@@ -1099,6 +1099,7 @@ static void build_one_bar(SysForm *f, int n)
     form_setting_choice(f, N_("Edge"), P, "edge", EDGE, EDGE_NAMES, 4, "bottom");
     form_setting_number(f, N_("Size"), P, "size", 0, 200, N_("px"), 0);
     form_setting_check(f, N_("Full length (else as long as what is on it, centred)"), P, "full", n == 1);
+    form_setting_number(f, N_("Background"), P, "opacity", 10, 100, N_("%"), 100);
     form_text(f, N_("One edge, one bar: an edge another bar is on can't be this one's. Size: its height, or its "
                  "width at the left or right; 0 as the font asks. Left and right: a standing bar, icons only "
                  "unless it is wide."));

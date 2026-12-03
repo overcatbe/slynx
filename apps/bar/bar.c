@@ -79,6 +79,7 @@ static struct {
     int n;                              /* which bar: 1 … MAX_BARS */
     char prog[8];                       /* its settings: "bar", "bar2" … */
     int edge, size;                     /* E_*; how thick (px at scale 1), 0: as the font asks */
+    int opacity;                        /* its background, 10 … 100 %: below 100 a see-through window */
     int full;                           /* the whole length of its edge (bar 1 at first); else as long as
                                          * its items, centred on its edge, like a dock */
     int len;                            /* its length along the edge now */
@@ -173,6 +174,7 @@ static void conf_read(void)
            : !strcmp(e, "right") ? E_RIGHT : E_BOTTOM;
     B.size = sx_setting_int(P, "size", 0, 0, 200);
     B.full = sx_setting_bool(P, "full", B.n == 1);
+    B.opacity = sx_setting_int(P, "opacity", 100, 10, 100);
     const char *h = sx_setting_get(P, "autohide");
     B.hide = h && !strcasecmp(h, "smart") ? HIDE_SMART : sx_setting_bool(P, "autohide", 1) ? HIDE_MOUSE : HIDE_NEVER;
     /* what is on it: its layout (no layout line yet: one from the older switches, layout.c) */
@@ -1479,16 +1481,34 @@ static void layout(SxWindow *w, void *data)
     }
 }
 
+/* a colour at the bar's opacity (Render wants it premultiplied by its alpha); as it is at 100 % or
+ * on a window that can't be see-through */
+static XftColor see_through(SxCanvas *c, const XftColor *col)
+{
+    if (!c->argb || B.opacity >= 100)
+        return *col;
+    XRenderColor rc = col->color;
+    rc.red = (unsigned short) (rc.red * B.opacity / 100);
+    rc.green = (unsigned short) (rc.green * B.opacity / 100);
+    rc.blue = (unsigned short) (rc.blue * B.opacity / 100);
+    rc.alpha = (unsigned short) (0xffff * B.opacity / 100);
+    XftColor out;
+    XftColorAllocValue(B.a->dpy, B.a->visual, B.a->cmap, &rc, &out);
+    return out;
+}
+
 static void paint(SxWindow *w, SxCanvas *c, void *data)
 {
     (void) data;
     SxTheme *t = &B.a->theme;
-    sx_fill(c, &t->sidebar, 0, 0, w->w, w->h);
+    /* the background and its line: at the bar's opacity; what is on it stays solid */
+    XftColor bg = see_through(c, &t->sidebar), line = see_through(c, &t->border);
+    sx_fill(c, &bg, 0, 0, w->w, w->h);
     switch (B.edge) {                   /* a line on the side towards the windows */
-    case E_TOP:   sx_fill(c, &t->border, 0, w->h - 1, w->w, 1); break;
-    case E_LEFT:  sx_fill(c, &t->border, w->w - 1, 0, 1, w->h); break;
-    case E_RIGHT: sx_fill(c, &t->border, 0, 0, 1, w->h);        break;
-    default:      sx_fill(c, &t->border, 0, 0, w->w, 1);        break;
+    case E_TOP:   sx_fill(c, &line, 0, w->h - 1, w->w, 1); break;
+    case E_LEFT:  sx_fill(c, &line, w->w - 1, 0, 1, w->h); break;
+    case E_RIGHT: sx_fill(c, &line, 0, 0, 1, w->h);        break;
+    default:      sx_fill(c, &line, 0, 0, w->w, 1);        break;
     }
 }
 
@@ -1682,9 +1702,9 @@ static void on_settings(SxApp *a, const char *prog, void *data)
     (void) data;
     if (strcmp(prog, B.prog))
         return;
-    int edge = B.edge, size = B.size, full = B.full;
+    int edge = B.edge, size = B.size, full = B.full, opacity = B.opacity;
     conf_read();
-    if (B.show && (edge != B.edge || size != B.size || full != B.full)) {
+    if (B.show && (edge != B.edge || size != B.size || full != B.full || opacity != B.opacity)) {
         restart();                      /* another edge or size: everything at its new size */
         return;
     }
@@ -1732,6 +1752,8 @@ int main(int argc, char **argv)
      * window and frame it (it did, at a login). It shows when it should (poll). Made at its own
      * size from the start (standing: its width, the screen's height): never resized after */
     int ww = standing() ? bar_h() : sw, wh = standing() ? sh : bar_h();
+    if (B.opacity < 100)                /* see-through: a 32-bit window, blended by the compositor */
+        sx_use_argb(B.a);
     int k = sx_px(B.a, 1000);           /* sizes as at scale 1 */
     B.win = sx_window_new_hidden(B.a, _("slynxbar"), ww * 1000 / k, wh * 1000 / k, 10, 10, paint, NULL, NULL);
     Atom dock = atom("_NET_WM_WINDOW_TYPE_DOCK");
