@@ -3062,7 +3062,19 @@ int main(void)
     XChangeProperty(D, ROOT, AT[NET_SUPPORTED], XA_ATOM, 32, PropModeReplace, (unsigned char *) supported,
                     sizeof supported / sizeof supported[0]);
     publish_workarea();
-    read_n_desks();                     /* before the windows there are are taken in */
+    {                                   /* after a restart: the workspace you were on (still on the root) */
+        Atom type;
+        int fmt;
+        unsigned long nn, after;
+        unsigned char *cur = NULL;
+        if (XGetWindowProperty(D, ROOT, AT[NET_CUR_DESKTOP], 0, 1, False, XA_CARDINAL, &type, &fmt, &nn, &after,
+                               &cur) == Success && cur) {
+            if (nn == 1 && *(long *) cur >= 0 && *(long *) cur < MAX_DESKS)
+                CUR_DESK = (int) *(long *) cur;
+            XFree(cur);
+        }
+    }
+    read_n_desks();                     /* before the windows there are are taken in (fewer: the last) */
     tiling_load();                      /* the workspaces' templates, too */
     grab_keys();
     load_keys();
@@ -3103,6 +3115,14 @@ int main(void)
             if (c && state == IconicState)
                 minimize(c);
         }
+        /* every window is back on its own workspace: only the one you were on is shown */
+        show_desk();
+        Client *f = NULL;
+        for (Client *c = CLIENTS; c && !f; c = c->next)
+            if (on_this_desk(c) && !c->minimized && !c->behind)
+                f = c;
+        FOCUS = NULL;
+        focus(f);
         XFree(kids);
     }
     effects_now();                      /* a slynxsys trying effects out, found just now */
