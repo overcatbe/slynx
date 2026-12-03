@@ -103,7 +103,16 @@ static void wait_fired(SxApp *a, void *data)
     XQueryPointer(a->dpy, a->root, &r, &ch, &rx, &ry, &wx, &wy, &mask);
     int pad = sx_px(a, a->theme.spacing);
     int bw = sx_text_width(a, a->font_small, T.text) + 2 * pad, bh = sx_font_height(a->font_small) + pad;
-    T.bubble = sx_bubble_new(a, rx + sx_px(a, 12), ry + sx_px(a, 18), bw, bh, paint, NULL, NULL);
+    /* below and right of the pointer; no room there on its monitor (less the margin): to its left,
+     * above it; never under the pointer, never past the edge */
+    int ax, ay, aw, ah, x = rx + sx_px(a, 12), y = ry + sx_px(a, 18);
+    sx_screen_area(a, rx, ry, &ax, &ay, &aw, &ah);
+    if (x + bw > ax + aw)
+        x = rx - sx_px(a, 12) - bw;
+    if (y + bh > ay + ah)
+        y = ry - sx_px(a, 6) - bh;
+    sx_fit_on_screen(a, rx, ry, &x, &y, bw, bh);
+    T.bubble = sx_bubble_new(a, x, y, bw, bh, paint, NULL, NULL);
     if (T.bubble)
         T.bubble->on_destroy = bubble_gone;
     T.poll = sx_after(a, TIP_POLL_MS, poll_fired, NULL);

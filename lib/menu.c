@@ -298,9 +298,10 @@ static void open_child(SxMenu *m, int i)
     measure(m, &w, &h);
     int cw, ch;
     measure(it->sub, &cw, &ch);
-    int sw = DisplayWidth(m->app->dpy, m->app->screen);
+    int ax, ay, aw, ah;         /* its monitor, less the margin */
+    sx_screen_area(m->app, m->x, m->y, &ax, &ay, &aw, &ah);
     int x = m->x + m->win->w - 1;
-    if (x + cw > sw)            /* no room on the right: open to the left */
+    if (x + cw > ax + aw)       /* no room on the right: open to the left */
         x = m->x - cw + 1;
     open_at(it->sub, m, x, m->y + item_y(m, i) - 1, CurrentTime);
 }
@@ -440,13 +441,9 @@ static void open_at(SxMenu *m, SxMenu *parent, int x, int y, Time t)
     SxApp *a = m->app;
     int w, h;
     measure(m, &w, &h);
-    int sw = DisplayWidth(a->dpy, a->screen), sh = DisplayHeight(a->dpy, a->screen);
-    if (x + w > sw)
-        x = sw - w;
-    if (y + h > sh)
-        y = sh - h;
-    m->x = x < 0 ? 0 : x;
-    m->y = y < 0 ? 0 : y;
+    sx_fit_on_screen(a, x, y, &x, &y, w, h);    /* on its monitor, off the edge */
+    m->x = x;
+    m->y = y;
     m->parent = parent;
     m->child = NULL;
     if (parent)

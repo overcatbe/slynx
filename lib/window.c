@@ -5,6 +5,8 @@
 #define _GNU_SOURCE                    /* program_invocation_short_name */
 #include "slynx.h"
 #include <X11/Xatom.h>
+#include <X11/extensions/Xrandr.h>
+#include <limits.h>
 #include <errno.h>
 #include <X11/keysym.h>
 #include <stdlib.h>
@@ -171,16 +173,55 @@ SxWindow *sx_window_new_hidden(SxApp *app, const char *title, int width, int hei
     return window_new(app, title, width, height, min_w, min_h, paint, layout, data, 0);
 }
 
+/* ---- where a popup or a tooltip may be: the monitor it opens on, less a margin all round (the
+ * theme's window border, at least 4 px), so nothing touches the screen's edge or runs past it, and
+ * nothing lands across the seam of two monitors or in the dead corner of unequal ones ---- */
+void sx_screen_area(SxApp *app, int px, int py, int *x, int *y, int *w, int *h)
+{
+    *x = *y = 0;
+    *w = DisplayWidth(app->dpy, app->screen);
+    *h = DisplayHeight(app->dpy, app->screen);
+    int ev, er, n = 0;
+    if (XRRQueryExtension(app->dpy, &ev, &er)) {
+        XRRMonitorInfo *m = XRRGetMonitors(app->dpy, app->root, True, &n);
+        long best = LONG_MAX;               /* the one the point is on, else the nearest */
+        for (int i = 0; m && i < n; i++) {
+            long dx = px < m[i].x ? m[i].x - px : px >= m[i].x + m[i].width ? px - (m[i].x + m[i].width - 1) : 0;
+            long dy = py < m[i].y ? m[i].y - py : py >= m[i].y + m[i].height ? py - (m[i].y + m[i].height - 1) : 0;
+            if (dx * dx + dy * dy < best) {
+                best = dx * dx + dy * dy;
+                *x = m[i].x, *y = m[i].y, *w = m[i].width, *h = m[i].height;
+            }
+        }
+        if (m)
+            XRRFreeMonitors(m);
+    }
+    int g = sx_px(app, app->theme.border_width), least = sx_px(app, 4);
+    if (g < least)
+        g = least;
+    *x += g, *y += g, *w -= 2 * g, *h -= 2 * g;
+}
+
+/* x, y moved so that a width × height box at it lies in that area (at its left / top if too big) */
+void sx_fit_on_screen(SxApp *app, int px, int py, int *x, int *y, int width, int height)
+{
+    int ax, ay, aw, ah;
+    sx_screen_area(app, px, py, &ax, &ay, &aw, &ah);
+    if (*x + width > ax + aw)
+        *x = ax + aw - width;
+    if (*y + height > ay + ah)
+        *y = ay + ah - height;
+    if (*x < ax)
+        *x = ax;
+    if (*y < ay)
+        *y = ay;
+}
+
 SxWindow *sx_popup_new(SxApp *app, int x, int y, int width, int height, SxPaint paint, SxLayout layout,
                        void *data)
 {
-    /* keep it on the screen */
-    int sw = DisplayWidth(app->dpy, app->screen), sh = DisplayHeight(app->dpy, app->screen);
-    if (x + width > sw)
-        x = sw - width;
-    if (y + height > sh)
-        y = sh - height;
-    SxWindow *w = create(app, x < 0 ? 0 : x, y < 0 ? 0 : y, width, height, SX_POPUP_LIST, paint, layout, data);
+    sx_fit_on_screen(app, x, y, &x, &y, width, height);     /* on its monitor, off the edge */
+    SxWindow *w = create(app, x, y, width, height, SX_POPUP_LIST, paint, layout, data);
     if (!w)
         return NULL;
     if (layout)

@@ -735,7 +735,11 @@ SxWindow *sx_window_new(SxApp *app, const char *title, int width, int height, in
 SxWindow *sx_window_new_hidden(SxApp *app, const char *title, int width, int height, int min_w, int min_h,
                                SxPaint paint, SxLayout layout, void *data);   /* not shown yet */
 SxWindow *sx_popup_new(SxApp *app, int x, int y, int width, int height, SxPaint paint, SxLayout layout,
-                       void *data);   /* x, y, sizes in real pixels */
+                       void *data);   /* x, y, sizes in real pixels; kept on its monitor, off the edge */
+/* where popups and tooltips may be: the monitor at (px, py), less a margin (the theme's border, at
+ * least 4 px); and a box moved into it */
+void sx_screen_area(SxApp *app, int px, int py, int *x, int *y, int *w, int *h);
+void sx_fit_on_screen(SxApp *app, int px, int py, int *x, int *y, int width, int height);
 /* a bubble: no frame like a popup, but it takes neither mouse nor keyboard (a notification) */
 SxWindow *sx_bubble_new(SxApp *app, int x, int y, int width, int height, SxPaint paint, SxLayout layout,
                         void *data);
