@@ -705,43 +705,116 @@ const SysPage page_clip = {
     .build = build_clip, .load = form_theme_load, .apply = form_theme_apply,
 };
 
-/* slynxbar: the bar at the bottom, if you want one; what its right side shows */
-static void build_bar(SysForm *f)
+/* slynxbar: up to four bars, all alike (bar 1 is only the one there from the start), each at an
+ * edge, each with what it shows. Settings: ~/.config/slynx/bar, bar2, bar3, bar4 (apps/bar/bar.c).
+ * "Bar 1 … 4" on top picks which one the page shows; Apply saves all four. */
+#define MAX_BARS 4
+static SxWidget *BAR_PICK[MAX_BARS];
+static SysForm *BAR_FORM;
+static int BAR_SHOWN = 1;               /* the one picked, kept while slynxsys runs */
+
+static const char *bar_prog(int n)
 {
+    static const char *const P[MAX_BARS] = { "bar", "bar2", "bar3", "bar4" };
+    return P[n - 1];
+}
+
+static void bar_show(int n)
+{
+    BAR_SHOWN = n;
+    for (int i = 1; i <= MAX_BARS; i++)
+        form_show_group(BAR_FORM, i, i == n);
+}
+
+static void on_bar_pick(SxWidget *w, void *data)
+{
+    if (sx_check_get(w))
+        bar_show((int) (intptr_t) data);
+}
+
+/* one bar's settings, into group n */
+static void build_one_bar(SysForm *f, int n)
+{
+    const char *P = bar_prog(n);
+    int one = n == 1;                   /* bar 1: everything, as before; a new bar: its launchers */
+    form_group(f, n);
+    form_column(f, 0);
     form_heading(f, N_("Bar"));
-    form_setting_check(f, N_("Show the bar"), "bar", "show", 1);
+    form_setting_check(f, N_("Show this bar"), P, "show", one);
+    static const char *const EDGE[] = { "bottom", "top", "left", "right" },
+                             *const EDGE_NAMES[] = { N_("Bottom"), N_("Top"), N_("Left"), N_("Right") };
+    form_setting_choice(f, N_("Edge"), P, "edge", EDGE, EDGE_NAMES, 4, "bottom");
+    form_setting_number(f, N_("Size"), P, "size", 0, 200, N_("px"), 0);
+    form_text(f, N_("Size: its height, or its width at the left or right; 0 as the font asks. Left and right: "
+                 "a standing bar, icons only unless it is wide."));
     static const char *const HIDE[] = { "no", "smart", "yes" },
                              *const HIDE_NAMES[] = { N_("Always visible"),
                                                      N_("Intelligent (hides while a window lies over it)"),
-                                                     N_("Auto (shows when the mouse comes to the bottom edge)") };
-    form_setting_choice(f, N_("Hiding"), "bar", "autohide", HIDE, HIDE_NAMES, 3, "yes");
+                                                     N_("Auto (shows when the mouse comes to its edge)") };
+    form_setting_choice(f, N_("Hiding"), P, "autohide", HIDE, HIDE_NAMES, 3, "yes");
     form_heading(f, N_("Clock"));
-    static const char *const CLOCK[] = { "time", "date", "seconds" },
-                             *const CLOCK_NAMES[] = { N_("Time (14:05)"), N_("Date and time (Fri 27 Nov  14:05)"),
+    static const char *const CLOCK[] = { "none", "time", "date", "seconds" },
+                             *const CLOCK_NAMES[] = { N_("None"), N_("Time (14:05)"),
+                                                      N_("Date and time (Fri 27 Nov  14:05)"),
                                                       N_("With seconds (14:05:09)") };
-    form_setting_choice(f, N_("Shows"), "bar", "clock", CLOCK, CLOCK_NAMES, 3, "date");
+    form_setting_choice(f, N_("Shows"), P, "clock", CLOCK, CLOCK_NAMES, 4, one ? "date" : "none");
     form_column(f, 1);
-    form_heading(f, N_("On the right"));
-    form_setting_check(f, N_("Workspaces (when there is more than one)"), "bar", "workspaces", 1);
-    form_setting_check(f, N_("Network (a lock while a VPN is up)"), "bar", "network", 1);
-    form_setting_check(f, N_("Sound"), "bar", "sound", 1);
-    form_setting_check(f, N_("Clipboard (while slynxclip runs)"), "bar", "clipboard", 1);
+    form_heading(f, N_("On this bar"));
+    form_setting_check(f, N_("Menu (the S)"), P, "menu", one);
+    form_setting_check(f, N_("Launchers"), P, "launchers", 1);
+    form_setting_check(f, N_("Open windows"), P, "windows", one);
+    form_setting_check(f, N_("Tray"), P, "tray", one);
+    form_setting_check(f, N_("Workspaces (when there is more than one)"), P, "workspaces", one);
+    form_setting_check(f, N_("Network (a lock while a VPN is up)"), P, "network", one);
+    form_setting_check(f, N_("Sound"), P, "sound", one);
+    form_setting_check(f, N_("Clipboard (while slynxclip runs)"), P, "clipboard", one);
     form_text(f, N_("Network: a click opens its page, a right click switches VPNs on or off. Sound: a click "
                  "shows a volume slider, the wheel makes it louder or quieter, a middle click mutes. Clipboard: a "
                  "click shows what you copied before."));
 }
 
-/* saved like every program's; switched on, it is started (once); off, it goes by itself */
+static void build_bar(SysForm *f)
+{
+    BAR_FORM = f;
+    SxWindow *win = form_window(f);
+    form_column(f, FORM_TOP);
+    static const char *const NAMES[MAX_BARS] = { N_("Bar 1"), N_("Bar 2"), N_("Bar 3"), N_("Bar 4") };
+    for (int i = 0; i < MAX_BARS; i++) {
+        BAR_PICK[i] = sx_radio_new(win, _(NAMES[i]), 98, i + 1 == BAR_SHOWN);
+        sx_widget_on_change(BAR_PICK[i], on_bar_pick, (void *) (intptr_t) (i + 1));
+    }
+    form_line_left(f, BAR_PICK, MAX_BARS);
+    for (int n = 1; n <= MAX_BARS; n++)
+        build_one_bar(f, n);
+    form_group(f, 0);
+    form_column(f, 0);
+    bar_show(BAR_SHOWN);
+}
+
+/* is bar n running? each holds its selection (_SLYNXBAR_S<n>) */
+static int bar_running(int n)
+{
+    char sel[32];
+    snprintf(sel, sizeof sel, "_SLYNXBAR_S%d", n);
+    Display *d = sys_app()->dpy;
+    return XGetSelectionOwner(d, XInternAtom(d, sel, False)) != None;
+}
+
+/* saved like every program's; a bar switched on is started (once); off, it goes by itself */
 static int apply_bar(SysForm *f, char *msg, int len)
 {
     int ok = form_theme_apply(f, msg, len);
-    if (ok && sx_setting_bool("bar", "show", 1) && !sx_proc_running("slynxbar")) {
-        if (sx_in_path("slynxbar")) {
-            char *argv[] = { "slynxbar", NULL };
-            sys_spawn(argv);
-        } else {
+    for (int n = 1; ok && n <= MAX_BARS; n++) {
+        if (!sx_setting_bool(bar_prog(n), "show", n == 1) || bar_running(n))
+            continue;
+        if (!sx_in_path("slynxbar")) {
             snprintf(msg, (size_t) len, "%s", _("Saved, but slynxbar isn't installed."));
+            break;
         }
+        char num[4];
+        snprintf(num, sizeof num, "%d", n);
+        char *argv[] = { "slynxbar", "--bar", num, NULL };
+        sys_spawn(argv);
     }
     return ok;
 }
@@ -749,8 +822,9 @@ static int apply_bar(SysForm *f, char *msg, int len)
 const SysPage page_bar = {
     .area = N_("Desktop"), .name = N_("slynxbar"), .id = "desktop/programs/slynxbar",
     .words = "slynxbar bar panel taskbar tray clock date time seconds workspaces network wifi vpn sound volume "
-             "clipboard autohide hide bottom smart intelligent auto visible",
-    .about = "The bar at the bottom, if you want one: what it shows on the right.",
+             "clipboard autohide hide bottom top left right edge size height width standing smart intelligent "
+             "auto visible menu launchers windows several second",
+    .about = "Up to four bars, each at an edge of the screen, each with what it shows.",
     .build = build_bar, .load = form_theme_load, .apply = apply_bar,
 };
 

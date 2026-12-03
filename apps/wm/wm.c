@@ -2312,43 +2312,75 @@ static void drag_check(void)
     end_drag(0, CurrentTime, why);
 }
 
-/* ---- the bar's "intelligent" hiding: is a window lying over it? ----
- * slynxbar says how tall its strip at the bottom is (_SLYNX_BAR_ZONE on the root, 0 or none when
- * it doesn't ask); we say whether a window shown on this workspace reaches into that strip
- * (_SLYNX_BAR_COVERED), only when that changes. Worked out from what we know anyway, when the
- * events are done: nothing asked of X, nothing polled. */
-static Atom BAR_ZONE_ATOM, BAR_COVERED_ATOM;
-static long BAR_ZONE;
-static int BAR_COVERED = -1;
+/* ---- the bars' "intelligent" hiding: is a window lying over one? ----
+ * each slynxbar (up to 4) says how thick its strip is and at which edge (_SLYNX_BAR_ZONE on the
+ * root for bar 1, _SLYNX_BAR_ZONE2 … 4 for the others: thickness, edge 0 bottom 1 top 2 left
+ * 3 right; 0 or none when it doesn't ask); we say whether a window shown on this workspace reaches
+ * into that strip (_SLYNX_BAR_COVERED, …2 … 4), only when that changes. Worked out from what we
+ * know anyway, when the events are done: nothing asked of X, nothing polled. */
+#define MAX_BARS 4
+static Atom BAR_ZONE_ATOM[MAX_BARS], BAR_COVERED_ATOM[MAX_BARS];
+static long BAR_ZONE[MAX_BARS], BAR_EDGE[MAX_BARS];
+static int BAR_COVERED[MAX_BARS] = { -1, -1, -1, -1 };
 
-static void read_bar_zone(void)
+static void bar_atoms(void)
+{
+    for (int i = 0; i < MAX_BARS; i++) {
+        char z[40], c[40];
+        snprintf(z, sizeof z, i ? "_SLYNX_BAR_ZONE%d" : "_SLYNX_BAR_ZONE", i + 1);
+        snprintf(c, sizeof c, i ? "_SLYNX_BAR_COVERED%d" : "_SLYNX_BAR_COVERED", i + 1);
+        BAR_ZONE_ATOM[i] = XInternAtom(D, z, False);
+        BAR_COVERED_ATOM[i] = XInternAtom(D, c, False);
+    }
+}
+
+static int bar_of_zone_atom(Atom a)
+{
+    for (int i = 0; i < MAX_BARS; i++)
+        if (BAR_ZONE_ATOM[i] == a)
+            return i;
+    return -1;
+}
+
+static void read_bar_zone(int i)
 {
     Atom type;
     int format;
     unsigned long n, after;
     unsigned char *data = NULL;
-    BAR_ZONE = 0;
-    if (XGetWindowProperty(D, ROOT, BAR_ZONE_ATOM, 0, 1, False, XA_CARDINAL, &type, &format, &n, &after,
-                           &data) == Success && data && n == 1 && format == 32)
-        BAR_ZONE = ((long *) data)[0];
+    BAR_ZONE[i] = BAR_EDGE[i] = 0;
+    if (XGetWindowProperty(D, ROOT, BAR_ZONE_ATOM[i], 0, 2, False, XA_CARDINAL, &type, &format, &n, &after,
+                           &data) == Success && data && n >= 1 && format == 32) {
+        BAR_ZONE[i] = ((long *) data)[0];
+        BAR_EDGE[i] = n >= 2 ? ((long *) data)[1] : 0;    /* an older bar: at the bottom */
+    }
     if (data)
         XFree(data);
 }
 
 static void bar_cover_check(void)
 {
-    int covered = 0;
-    if (BAR_ZONE > 0) {
-        int top = DisplayHeight(D, A->screen) - (int) BAR_ZONE;
-        for (Client *c = CLIENTS; c && !covered; c = c->next)
-            if (on_this_desk(c) && !c->minimized && !c->away && c->y + c->h > top)
-                covered = 1;
+    int sw = DisplayWidth(D, A->screen), sh = DisplayHeight(D, A->screen);
+    for (int i = 0; i < MAX_BARS; i++) {
+        int covered = 0;
+        long z = BAR_ZONE[i];
+        if (z > 0)
+            for (Client *c = CLIENTS; c && !covered; c = c->next) {
+                if (!on_this_desk(c) || c->minimized || c->away)
+                    continue;
+                switch (BAR_EDGE[i]) {
+                case 1:  covered = c->y < z;            break;     /* top */
+                case 2:  covered = c->x < z;            break;     /* left */
+                case 3:  covered = c->x + c->w > sw - z; break;    /* right */
+                default: covered = c->y + c->h > sh - z; break;    /* bottom */
+                }
+            }
+        if (covered == BAR_COVERED[i])
+            continue;
+        BAR_COVERED[i] = covered;
+        long v = covered;
+        XChangeProperty(D, ROOT, BAR_COVERED_ATOM[i], XA_CARDINAL, 32, PropModeReplace, (unsigned char *) &v, 1);
     }
-    if (covered == BAR_COVERED)
-        return;
-    BAR_COVERED = covered;
-    long v = covered;
-    XChangeProperty(D, ROOT, BAR_COVERED_ATOM, XA_CARDINAL, 32, PropModeReplace, (unsigned char *) &v, 1);
 }
 
 /* wait for the next X event, or a SIGHUP. When nothing is waiting, the compositor draws a
@@ -2469,10 +2501,10 @@ int main(void)
     grab_keys();
     load_keys();
     media_start(A);
-    BAR_ZONE_ATOM = XInternAtom(D, "_SLYNX_BAR_ZONE", False);
-    BAR_COVERED_ATOM = XInternAtom(D, "_SLYNX_BAR_COVERED", False);
+    bar_atoms();
     PREVIEW_FX_ATOM = XInternAtom(D, "_SLYNX_PREVIEW_EFFECTS", False);
-    read_bar_zone();
+    for (int i = 0; i < MAX_BARS; i++)
+        read_bar_zone(i);
 
     /* the compositor first, so it knows every window from the start */
     comp_start(D, A->screen, desktop_color().color);
@@ -2575,8 +2607,8 @@ int main(void)
                 refit_maximized();
                 break;
             }
-            if (ev.xproperty.window == ROOT && ev.xproperty.atom == BAR_ZONE_ATOM) {
-                read_bar_zone();
+            if (ev.xproperty.window == ROOT && bar_of_zone_atom(ev.xproperty.atom) >= 0) {
+                read_bar_zone(bar_of_zone_atom(ev.xproperty.atom));
                 break;
             }
             if ((c = find(ev.xproperty.window)) && c->win == ev.xproperty.window) {

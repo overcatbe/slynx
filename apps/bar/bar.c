@@ -1,18 +1,27 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* slynxbar: the bar at the bottom, for who wants one (slynx doesn't need it: slynxcontrol on the
- * Super key has it all). Its settings: slynxsys → Programs → slynxbar; ~/.config/slynx/bar:
+/* slynxbar: a bar at an edge of the screen, for who wants one (slynx doesn't need it: slynxcontrol
+ * on the Super key has it all). Up to four, each its own process: slynxbar --bar N (1 … 4; none: 1).
+ * They are all alike; bar 1 is only the one that is there from the start. Their settings, all in
+ * slynxsys → Programs → slynxbar: ~/.config/slynx/bar (bar 1), bar2, bar3, bar4:
  *
- *   show = yes          the bar
- *   autohide = yes      hidden until the mouse comes to the bottom edge (5 px), gone again when it
+ *   show = yes          the bar (bar 1: yes unless set; 2 … 4: no unless set)
+ *   edge = bottom       bottom, top, left or right (left and right: a standing bar)
+ *   size = 0            how thick, in px at scale 1 (its height, or its width standing); 0: as the
+ *                       font asks
+ *   autohide = yes      hidden until the mouse comes to its edge (5 px), gone again when it
  *                       leaves; it keeps no room then. "no": always there, and maximised windows
- *                       end above it (_NET_WM_STRUT_PARTIAL, slynx-wm keeps it free). "smart": there
- *                       while no window lies over it, else as "yes" (slynx-wm tells us:
- *                       _SLYNX_BAR_ZONE / _SLYNX_BAR_COVERED); it keeps no room either
+ *                       keep clear of it (_NET_WM_STRUT_PARTIAL, slynx-wm keeps it free). "smart":
+ *                       there while no window lies over it, else as "yes" (slynx-wm tells us:
+ *                       _SLYNX_BAR_ZONE / _SLYNX_BAR_COVERED, with the bar's number after them from
+ *                       bar 2 on); it keeps no room either
+ *   menu, launchers, windows, tray = yes            each shown or not
  *   workspaces, network, sound, clipboard = yes     each shown or not
- *   clock = date        "time" (14:05), "date" (Fri 27 Nov  14:05), "seconds" (… 14:05:09)
+ *   clock = date        "time" (14:05), "date" (Fri 27 Nov  14:05), "seconds" (… 14:05:09), "none"
  *
- * Left to right: the S (slynxnav's menu: programs, slynxsys, lock, log out, restart, shut down),
+ * Changing the edge or the size starts the bar anew (every icon at its new size).
+ *
+ * Left to right (standing: top to bottom): the S (slynxnav's menu: programs, slynxsys, lock, log out, restart, shut down),
  * the programs pinned to slynxcontrol, the open windows of this workspace (a click brings one to
  * the front, a click on the one in front minimises it); on the right the tray, the
  * workspaces' numbers, the network (a lock on it while a VPN is up; right click: the VPNs, on or
@@ -58,16 +67,24 @@ typedef struct {
 
 enum { K_S, K_PIN, K_TASK, K_TRAY, K_DESK, K_NET, K_SND, K_CLIP };
 enum { HIDE_NEVER, HIDE_MOUSE, HIDE_SMART };
+enum { E_BOTTOM, E_TOP, E_LEFT, E_RIGHT };
 #define MAX_DESKS 8
+#define MAX_BARS 4
 
 static struct {
     SxApp *a;
     SxWindow *win;
+    int n;                              /* which bar: 1 … MAX_BARS */
+    char prog[8];                       /* its settings: "bar", "bar2" … */
+    int edge, size;                     /* E_*; how thick (px at scale 1), 0: as the font asks */
+    int bx, by, bw, bh;                 /* where it is on the screen (place) */
     int show, hide, up;                 /* hide: HIDE_NEVER, HIDE_MOUSE, HIDE_SMART */
     int covered;                        /* slynx-wm: a window lies over our strip */
-    int sh_desks, sh_net, sh_snd, sh_clip;      /* what the right side shows */
-    char clock_mode[16];                /* time, date, seconds */
+    int sh_s, sh_pins, sh_tasks, sh_tray;       /* what it shows */
+    int sh_desks, sh_net, sh_snd, sh_clip;
+    char clock_mode[16];                /* time, date, seconds, none */
     int clock_timer;
+    SxWidget *clock2;                   /* standing: the date under the time */
     SxProgram **apps;
     int n_apps;
     Cell *s;
@@ -94,14 +111,30 @@ static Atom atom(const char *n)
     return XInternAtom(B.a->dpy, n, False);
 }
 
+static int standing(void)
+{
+    return B.edge == E_LEFT || B.edge == E_RIGHT;
+}
+
+/* how thick the bar is: its height, or standing its width */
 static int bar_h(void)
 {
-    return sx_control_height(B.a) + 2 * sx_px(B.a, 4);
+    int dflt = sx_control_height(B.a) + 2 * sx_px(B.a, 4);
+    if (B.size <= 0)
+        return dflt;
+    int t = sx_px(B.a, B.size);
+    return t < dflt ? dflt : t;
+}
+
+/* a cell's side across the bar (the bar less its padding) */
+static int cell_px(void)
+{
+    return bar_h() - 2 * sx_px(B.a, 4);
 }
 
 static int icon_px(void)
 {
-    return sx_control_height(B.a) - sx_px(B.a, 8);
+    return cell_px() - sx_px(B.a, 8);
 }
 
 /* a window's ×, at its right: the room it takes, none when the button is too narrow for it */
@@ -123,16 +156,27 @@ static int on_x(SxWidget *w, int x)     /* x inside the widget */
 /* read at the start and when slynxsys says it saved them (on_settings), not looked at in between */
 static void conf_read(void)
 {
-    B.show = sx_setting_bool("bar", "show", 1);
-    const char *h = sx_setting_get("bar", "autohide");
-    B.hide = h && !strcasecmp(h, "smart") ? HIDE_SMART : sx_setting_bool("bar", "autohide", 1) ? HIDE_MOUSE : HIDE_NEVER;
-    B.sh_desks = sx_setting_bool("bar", "workspaces", 1);
-    B.sh_net = sx_setting_bool("bar", "network", 1);
-    B.sh_snd = sx_setting_bool("bar", "sound", 1);
-    B.sh_clip = sx_setting_bool("bar", "clipboard", 1);
-    const char *c = sx_setting_get("bar", "clock");
+    const char *P = B.prog;
+    B.show = sx_setting_bool(P, "show", B.n == 1);
+    const char *e = sx_setting_get(P, "edge");
+    B.edge = !e ? E_BOTTOM : !strcmp(e, "top") ? E_TOP : !strcmp(e, "left") ? E_LEFT
+           : !strcmp(e, "right") ? E_RIGHT : E_BOTTOM;
+    B.size = sx_setting_int(P, "size", 0, 0, 200);
+    const char *h = sx_setting_get(P, "autohide");
+    B.hide = h && !strcasecmp(h, "smart") ? HIDE_SMART : sx_setting_bool(P, "autohide", 1) ? HIDE_MOUSE : HIDE_NEVER;
+    int one = B.n == 1;                 /* bar 1: everything, as before; a new bar: its launchers */
+    B.sh_s = sx_setting_bool(P, "menu", one);
+    B.sh_pins = sx_setting_bool(P, "launchers", 1);
+    B.sh_tasks = sx_setting_bool(P, "windows", one);
+    B.sh_tray = sx_setting_bool(P, "tray", one);
+    B.sh_desks = sx_setting_bool(P, "workspaces", one);
+    B.sh_net = sx_setting_bool(P, "network", one);
+    B.sh_snd = sx_setting_bool(P, "sound", one);
+    B.sh_clip = sx_setting_bool(P, "clipboard", one);
+    const char *c = sx_setting_get(P, "clock");
     snprintf(B.clock_mode, sizeof B.clock_mode, "%s",
-             c && (!strcmp(c, "time") || !strcmp(c, "seconds")) ? c : "date");
+             c && (!strcmp(c, "time") || !strcmp(c, "seconds") || !strcmp(c, "none") || !strcmp(c, "date")) ? c
+             : one ? "date" : "none");
 }
 
 /* ---- the status icons, drawn in the theme's colours (no icon theme has them all, and these
@@ -391,9 +435,10 @@ static void cell_motion(SxWidget *w, int x, int y)
 static void cell_size(SxWidget *w, int *width, int *height)
 {
     Cell *k = (Cell *) w;
-    int px = icon_px() + sx_px(B.a, 8);
-    *width = k->kind == K_DESK ? px : k->text[0] ? sx_px(B.a, 190) : px;
-    *height = sx_control_height(B.a);
+    int px = cell_px();
+    /* standing: every cell square, across the bar (a window's name shows if the bar is wide enough) */
+    *width = standing() || k->kind == K_DESK || !k->text[0] ? px : sx_px(B.a, 190);
+    *height = px;
 }
 
 static void cell_release(SxWidget *w, int x, int y, int inside);
@@ -653,11 +698,46 @@ static SxMenu *menu_new(void)
     return B.menu;
 }
 
-static void menu_show(SxMenu *m, int x)
+/* a popup pw × ph beside the bar at this cell, never over the bar: above a bar at the bottom,
+ * under one at the top, beside a standing one; kept on the screen */
+static void beside(SxWidget *cell, int pw, int ph, int gap, int *x, int *y)
 {
-    int mw, mh;                         /* above the bar, not over it */
+    int sw = DisplayWidth(B.a->dpy, B.a->screen), sh = DisplayHeight(B.a->dpy, B.a->screen);
+    int cx = B.bx + cell->x, cy = B.by + cell->y;
+    switch (B.edge) {
+    case E_TOP:    *x = cx;                  *y = B.by + B.bh + gap; break;
+    case E_LEFT:   *x = B.bx + B.bw + gap;   *y = cy;                break;
+    case E_RIGHT:  *x = B.bx - pw - gap;     *y = cy;                break;
+    default:       *x = cx;                  *y = B.by - ph - gap;   break;
+    }
+    if (*x + pw > sw)
+        *x = sw - pw;
+    if (*y + ph > sh)
+        *y = sh - ph;
+    if (*x < 0)
+        *x = 0;
+    if (*y < 0)
+        *y = 0;
+}
+
+/* the point at the bar's inner edge by this cell (a tray program puts its own menu there) */
+static void edge_point(SxWidget *cell, int *x, int *y)
+{
+    int cx = B.bx + cell->x, cy = B.by + cell->y;
+    switch (B.edge) {
+    case E_TOP:    *x = cx;          *y = B.by + B.bh; break;
+    case E_LEFT:   *x = B.bx + B.bw; *y = cy;          break;
+    case E_RIGHT:  *x = B.bx;        *y = cy;          break;
+    default:       *x = cx;          *y = B.by;        break;
+    }
+}
+
+static void menu_show(SxMenu *m, SxWidget *cell)
+{
+    int mw, mh, x, y;                   /* beside the bar, not over it */
     sx_menu_size(m, &mw, &mh);
-    sx_menu_popup(m, x, DisplayHeight(B.a->dpy, B.a->screen) - bar_h() - mh, 1);
+    beside(cell, mw, mh, 0, &x, &y);
+    sx_menu_popup(m, x, y, 1);
 }
 
 static void on_vpn(SxMenu *m, int item, void *data)
@@ -681,7 +761,7 @@ static void on_page(SxMenu *m, int item, void *data)
     sx_spawn(argv, NULL);
 }
 
-static void vpn_menu(int x)
+static void vpn_menu(SxWidget *cell)
 {
     SxMenu *m = menu_new();
     int any = 0;
@@ -700,7 +780,7 @@ static void vpn_menu(int x)
     }
     sx_menu_add_separator(m);
     sx_menu_add(m, _("Network settings …"), on_page, "system/network");
-    menu_show(m, x);
+    menu_show(m, cell);
 }
 
 static void on_clip_pick(SxMenu *m, int item, void *data)
@@ -709,7 +789,7 @@ static void on_clip_pick(SxMenu *m, int item, void *data)
     status_clip_pick((int) (intptr_t) data);
 }
 
-static void clip_menu(int x)
+static void clip_menu(SxWidget *cell)
 {
     SxMenu *m = menu_new();
     static char hist[10][96];
@@ -723,7 +803,7 @@ static void clip_menu(int x)
     }
     sx_menu_add_separator(m);
     sx_menu_add(m, _("slynxclip settings …"), on_page, "desktop/programs/slynxclip");
-    menu_show(m, x);
+    menu_show(m, cell);
 }
 
 /* ---- the volume, a click on the speaker: the output's name, a slider, mute, and
@@ -821,9 +901,10 @@ static void sound_popup(SxWidget *cell)
         sx_window_close(SP.win);
         return;
     }
-    int pw = sp_width(), ph = sp_height();
-    int x = cell->x + cell->w / 2 - pw / 2;
-    int y = DisplayHeight(B.a->dpy, B.a->screen) - bar_h() - ph - sx_px(B.a, 4);
+    int pw = sp_width(), ph = sp_height(), x, y;
+    beside(cell, pw, ph, sx_px(B.a, 4), &x, &y);
+    if (!standing())
+        x += cell->w / 2 - pw / 2;      /* centred on the speaker */
     SP.win = sx_popup_new(B.a, x, y, pw, ph, sp_paint, NULL, NULL);
     if (!SP.win)
         return;
@@ -871,20 +952,21 @@ static void cell_press(SxWidget *w, int x, int y, int button)
         return;
     }
     if (k->kind == K_CLIP && button == Button1) {
-        clip_menu(w->x);
+        clip_menu(w);
         return;
     }
     if (k->kind == K_NET && button == Button3) {
-        vpn_menu(w->x);
+        vpn_menu(w);
         return;
     }
     if (k->kind == K_TRAY && k->index < B.n_tray) {
         TrayItem *it = &B.tray_items[k->index];
-        int rx = w->x, ry = DisplayHeight(B.a->dpy, B.a->screen) - bar_h();    /* the bar's top left is 0, screen − h */
+        int rx, ry;                     /* the bar's inner edge by this icon */
+        edge_point(w, &rx, &ry);
         if (button == Button3) {
             SxMenu *m = tray_menu(B.a, it, NULL);
             if (m)
-                sx_menu_popup(m, rx, ry, 1);
+                menu_show(m, w);
             else
                 tray_context(it, rx, ry);
             tray_drain();               /* the menu's questions: what came meanwhile */
@@ -931,23 +1013,36 @@ static void cell_release(SxWidget *w, int x, int y, int inside)
         else
             send_wm(win, atom("_NET_ACTIVE_WINDOW"), 2);            /* else: to the front */
     } else if (k->kind == K_TRAY && k->index < B.n_tray) {
-        tray_activate(&B.tray_items[k->index], w->x, DisplayHeight(B.a->dpy, B.a->screen) - bar_h());
+        int rx, ry;
+        edge_point(w, &rx, &ry);
+        tray_activate(&B.tray_items[k->index], rx, ry);
     }
 }
 
 /* ---- "smart": slynx-wm watches our strip for us ----
- * we say how tall it is (0: don't watch), it says whether a window lies over it */
+ * we say how thick it is and at which edge (0: don't watch), it says whether a window lies over it.
+ * Bar 1: _SLYNX_BAR_ZONE and _SLYNX_BAR_COVERED; bar 2 … 4: the same with its number after */
+static Atom bar_atom(const char *base)
+{
+    char name[48];
+    if (B.n == 1)
+        snprintf(name, sizeof name, "%s", base);
+    else
+        snprintf(name, sizeof name, "%s%d", base, B.n);
+    return atom(name);
+}
+
 static void publish_zone(void)
 {
-    long z = B.show && B.hide == HIDE_SMART ? bar_h() : 0;
-    XChangeProperty(B.a->dpy, B.a->root, atom("_SLYNX_BAR_ZONE"), XA_CARDINAL, 32, PropModeReplace,
-                    (unsigned char *) &z, 1);
+    long z[2] = { B.show && B.hide == HIDE_SMART ? bar_h() : 0, B.edge };
+    XChangeProperty(B.a->dpy, B.a->root, bar_atom("_SLYNX_BAR_ZONE"), XA_CARDINAL, 32, PropModeReplace,
+                    (unsigned char *) z, 2);
 }
 
 static void read_covered(void)
 {
     unsigned long n;
-    long *d = prop(B.a->root, atom("_SLYNX_BAR_COVERED"), XA_CARDINAL, &n);
+    long *d = prop(B.a->root, bar_atom("_SLYNX_BAR_COVERED"), XA_CARDINAL, &n);
     B.covered = d && n && d[0] == 1;
     if (d)
         XFree(d);
@@ -956,76 +1051,130 @@ static void read_covered(void)
 /* ---- where everything goes ---- */
 static void place(void)
 {
-    int sw = DisplayWidth(B.a->dpy, B.a->screen), sh = DisplayHeight(B.a->dpy, B.a->screen), h = bar_h();
-    sx_window_move(B.win, 0, sh - h, sw, h);
-    /* the room it keeps: none when it hides itself */
-    long strut[12] = { 0 };
-    if (B.hide == HIDE_NEVER) {
-        strut[3] = h;                   /* bottom */
-        strut[11] = sw - 1;             /* bottom_end_x */
+    int sw = DisplayWidth(B.a->dpy, B.a->screen), sh = DisplayHeight(B.a->dpy, B.a->screen), t = bar_h();
+    long strut[12] = { 0 };             /* left, right, top, bottom, then each one's start and end */
+    switch (B.edge) {
+    case E_TOP:
+        B.bx = 0, B.by = 0, B.bw = sw, B.bh = t;
+        strut[2] = t, strut[8] = 0, strut[9] = sw - 1;
+        break;
+    case E_LEFT:
+        B.bx = 0, B.by = 0, B.bw = t, B.bh = sh;
+        strut[0] = t, strut[4] = 0, strut[5] = sh - 1;
+        break;
+    case E_RIGHT:
+        B.bx = sw - t, B.by = 0, B.bw = t, B.bh = sh;
+        strut[1] = t, strut[6] = 0, strut[7] = sh - 1;
+        break;
+    default:
+        B.bx = 0, B.by = sh - t, B.bw = sw, B.bh = t;
+        strut[3] = t, strut[10] = 0, strut[11] = sw - 1;
+        break;
     }
+    sx_window_move(B.win, B.bx, B.by, B.bw, B.bh);
+    if (B.hide != HIDE_NEVER)           /* the room it keeps: none when it hides itself */
+        memset(strut, 0, sizeof strut);
     XChangeProperty(B.a->dpy, B.win->win, atom("_NET_WM_STRUT_PARTIAL"), XA_CARDINAL, 32, PropModeReplace,
                     (unsigned char *) strut, 12);
     XChangeProperty(B.a->dpy, B.win->win, atom("_NET_WM_STRUT"), XA_CARDINAL, 32, PropModeReplace,
                     (unsigned char *) strut, 4);
 }
 
+/* a widget at pos along the bar, len long, `across` wide across it and centred there; standing,
+ * along is down */
+static void put(SxWidget *wd, int pos, int len, int across, int thick)
+{
+    int off = (thick - across) / 2;
+    if (standing())
+        sx_widget_place(wd, off, pos, across, len);
+    else
+        sx_widget_place(wd, pos, off, len, across);
+}
+
 static void layout(SxWindow *w, void *data)
 {
     (void) data;
-    int pad = sx_px(B.a, 4), gap = sx_px(B.a, 3), ch = sx_control_height(B.a), cw, chh, x = pad;
-    int y = (w->h - ch) / 2;
-    sx_widget_size(&B.s->base, &cw, &chh);
-    sx_widget_place(&B.s->base, x, y, cw, ch);
-    x += cw + 3 * gap;
-    for (int i = 0; i < B.n_pins; i++) {
-        sx_widget_size(&B.pin[i]->base, &cw, &chh);
-        sx_widget_place(&B.pin[i]->base, x, y, cw, ch);
-        x += cw + gap;
+    int pad = sx_px(B.a, 4), gap = sx_px(B.a, 3), cs = cell_px(), cw, chh;
+    int thick = standing() ? w->w : w->h, full = standing() ? w->h : w->w, pos = pad;
+    /* the start: the S, the launchers */
+    sx_widget_show(&B.s->base, B.sh_s);
+    if (B.sh_s) {
+        put(&B.s->base, pos, cs, cs, thick);
+        pos += cs + 3 * gap;
     }
-    x += 3 * gap;
-    /* the right side, from the edge in: the date and time, slynxclip, the sound, the network, the
+    for (int i = 0; i < B.n_pins; i++) {
+        sx_widget_show(&B.pin[i]->base, B.sh_pins);
+        if (B.sh_pins) {
+            put(&B.pin[i]->base, pos, cs, cs, thick);
+            pos += cs + gap;
+        }
+    }
+    if (B.sh_pins && B.n_pins)
+        pos += 2 * gap;
+    /* the far end, from the edge in: the date and time, slynxclip, the sound, the network, the
      * workspaces, the tray (the workspaces by the time) */
-    int right = w->w - pad - sx_px(B.a, 4);
-    sx_widget_size(B.clock, &cw, &chh);
-    right -= cw;
-    sx_widget_place(B.clock, right, y, cw, ch);
-    right -= 3 * gap;
+    int end = full - pad - sx_px(B.a, 4);
+    int clock_on = strcmp(B.clock_mode, "none") != 0;
+    sx_widget_show(B.clock, clock_on);
+    sx_widget_show(B.clock2, clock_on && standing() && strcmp(B.clock_mode, "time"));
+    if (clock_on) {
+        if (standing()) {               /* the time, the date under it: each line centred */
+            int room = thick - sx_px(B.a, 2);
+            if (B.clock2->visible) {
+                sx_widget_size(B.clock2, &cw, &chh);
+                end -= chh;
+                put(B.clock2, end, chh, cw < room ? cw : room, thick);
+            }
+            sx_widget_size(B.clock, &cw, &chh);
+            end -= chh;
+            put(B.clock, end, chh, cw < room ? cw : room, thick);
+        } else {
+            sx_widget_size(B.clock, &cw, &chh);
+            end -= cw;
+            put(B.clock, end, cw, cs, thick);
+        }
+        end -= 3 * gap;
+    }
     Cell *st[] = { B.clip, B.snd, B.net };
     for (int i = 0; i < 3; i++)
         if (st[i] && st[i]->base.visible) {
-            sx_widget_size(&st[i]->base, &cw, &chh);
-            right -= cw;
-            sx_widget_place(&st[i]->base, right, y, cw, ch);
-            right -= gap;
+            end -= cs;
+            put(&st[i]->base, end, cs, cs, thick);
+            end -= gap;
         }
     if (B.n_desks) {
-        right -= 2 * gap;
+        end -= 2 * gap;
         for (int i = B.n_desks - 1; i >= 0; i--) {
-            sx_widget_size(&B.desk[i]->base, &cw, &chh);
-            right -= cw;
-            sx_widget_place(&B.desk[i]->base, right, y, cw, ch);
-            right -= gap;
+            end -= cs;
+            put(&B.desk[i]->base, end, cs, cs, thick);
+            end -= gap;
         }
     }
-    right -= 2 * gap;
-    for (int i = B.n_tray - 1; i >= 0; i--) {
-        sx_widget_size(&B.tray[i]->base, &cw, &chh);
-        right -= cw;
-        sx_widget_place(&B.tray[i]->base, right, y, cw, ch);
-        right -= gap;
+    for (int i = 0; i < B.n_tray; i++)
+        sx_widget_show(&B.tray[i]->base, B.sh_tray);
+    if (B.sh_tray && B.n_tray) {
+        end -= 2 * gap;
+        for (int i = B.n_tray - 1; i >= 0; i--) {
+            end -= cs;
+            put(&B.tray[i]->base, end, cs, cs, thick);
+            end -= gap;
+        }
     }
-    right -= 3 * gap;
-    /* the windows in what's between: each as wide as it likes, narrower when there are many */
-    if (B.n_tasks) {
-        int room = right - x, each = sx_px(B.a, 190);
-        if (each * B.n_tasks + gap * (B.n_tasks - 1) > room)
-            each = (room - gap * (B.n_tasks - 1)) / B.n_tasks;
-        if (each < icon_px() + sx_px(B.a, 8))
-            each = icon_px() + sx_px(B.a, 8);
-        for (int i = 0; i < B.n_tasks; i++) {
-            sx_widget_place(&B.task[i]->base, x, y, each, ch);
-            x += each + gap;
+    end -= 3 * gap;
+    /* the windows in what's between: lying, each as wide as it likes, narrower when there are many;
+     * standing, square, smaller when there are too many */
+    for (int i = 0; i < B.n_tasks; i++)
+        sx_widget_show(&B.task[i]->base, B.sh_tasks);
+    if (B.sh_tasks && B.n_tasks) {
+        int room = end - pos, n = B.n_tasks;
+        int each = standing() ? cs : sx_px(B.a, 190), least = standing() ? sx_px(B.a, 16) : cs;
+        if (each * n + gap * (n - 1) > room)
+            each = (room - gap * (n - 1)) / n;
+        if (each < least)
+            each = least;
+        for (int i = 0; i < n; i++) {
+            put(&B.task[i]->base, pos, each, cs, thick);
+            pos += each + gap;
         }
     }
 }
@@ -1035,7 +1184,12 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
     (void) data;
     SxTheme *t = &B.a->theme;
     sx_fill(c, &t->sidebar, 0, 0, w->w, w->h);
-    sx_fill(c, &t->border, 0, 0, w->w, 1);
+    switch (B.edge) {                   /* a line on the side towards the windows */
+    case E_TOP:   sx_fill(c, &t->border, 0, w->h - 1, w->w, 1); break;
+    case E_LEFT:  sx_fill(c, &t->border, w->w - 1, 0, 1, w->h); break;
+    case E_RIGHT: sx_fill(c, &t->border, 0, 0, 1, w->h);        break;
+    default:      sx_fill(c, &t->border, 0, 0, w->w, 1);        break;
+    }
 }
 
 static void read_pins(void)
@@ -1067,10 +1221,18 @@ static void clock_tick(SxApp *a, void *data)
     int ms_in = (int) (ts.tv_nsec / 1000000);
     char s[48];
     int secs = !strcmp(B.clock_mode, "seconds");
-    /* "Fri 27 Nov  14:05": the C locale's names (English, as the rest of slynx) */
-    strftime(s, sizeof s, !strcmp(B.clock_mode, "time") ? "%H:%M" : secs ? "%a %d %b  %H:%M:%S" : "%a %d %b  %H:%M",
-             localtime(&now));
-    sx_label_set(B.clock, s);
+    /* "Fri 27 Nov  14:05": the C locale's names (English, as the rest of slynx). Standing: the time,
+     * and "27.11" under it, both small (a standing bar is narrow) */
+    if (standing()) {
+        strftime(s, sizeof s, secs ? "%H:%M:%S" : "%H:%M", localtime(&now));
+        sx_label_set(B.clock, s);
+        strftime(s, sizeof s, "%d.%m", localtime(&now));
+        sx_label_set(B.clock2, s);
+    } else {
+        strftime(s, sizeof s, !strcmp(B.clock_mode, "time") ? "%H:%M" : secs ? "%a %d %b  %H:%M:%S" : "%a %d %b  %H:%M",
+                 localtime(&now));
+        sx_label_set(B.clock, s);
+    }
     sx_window_relayout(B.win);          /* "Mon" and "Wed" aren't as wide */
     /* the next change: the next second, or the next minute */
     B.clock_timer = sx_after(a, secs ? 1000 - ms_in + 20 : (int) (60 - now % 60) * 1000 - ms_in + 50, clock_tick, NULL);
@@ -1097,9 +1259,11 @@ static void set_up(int up)
     } else {
         XUnmapWindow(B.a->dpy, B.win->win);
     }
-    long v = up;                        /* slynxhandle steps aside while the bar shows */
-    XChangeProperty(B.a->dpy, B.a->root, atom("_SLYNX_BAR_UP"), XA_CARDINAL, 32, PropModeReplace,
-                    (unsigned char *) &v, 1);
+    if (B.n == 1) {                     /* slynxhandle steps aside while bar 1 shows */
+        long v = up;
+        XChangeProperty(B.a->dpy, B.a->root, atom("_SLYNX_BAR_UP"), XA_CARDINAL, 32, PropModeReplace,
+                        (unsigned char *) &v, 1);
+    }
     XFlush(B.a->dpy);
 }
 
@@ -1124,19 +1288,20 @@ static void poll(SxApp *a, void *data)
         int rx, ry, wx, wy;
         unsigned mask;
         XQueryPointer(a->dpy, a->root, &r, &ch, &rx, &ry, &wx, &wy, &mask);
-        int sh = DisplayHeight(a->dpy, a->screen);
+        int sw = DisplayWidth(a->dpy, a->screen), sh = DisplayHeight(a->dpy, a->screen);
+        /* how far the pointer is from our edge */
+        int d = B.edge == E_TOP ? ry : B.edge == E_LEFT ? rx : B.edge == E_RIGHT ? sw - 1 - rx : sh - 1 - ry;
+        int near = d <= bar_h() + sx_px(a, 20);
         if (!B.up) {
-            if (ry >= sh - EDGE && !game_in_front() && !(mask & (Button1Mask | Button3Mask)))
+            if (d < EDGE && !game_in_front() && !(mask & (Button1Mask | Button3Mask)))
                 set_up(1);
-        } else if (ry < sh - bar_h() - sx_px(a, 20)) {
+        } else if (!near) {
             B.left_at += POLL_MS;
             if (B.left_at >= 700)       /* a moment off it: away */
                 set_up(0);
         } else {
             B.left_at = 0;
         }
-        if (B.up && ry >= sh - bar_h() - sx_px(a, 20))
-            B.left_at = 0;
     }
     sx_after(a, POLL_MS, poll, NULL);
 }
@@ -1159,7 +1324,7 @@ static void on_other(SxApp *a, XEvent *ev, void *data)
     if (ev->type != PropertyNotify)
         return;
     Atom p = ev->xproperty.atom;
-    if (p == atom("_SLYNX_BAR_COVERED")) {
+    if (p == bar_atom("_SLYNX_BAR_COVERED")) {
         read_covered();                 /* poll() shows or hides */
         return;
     }
@@ -1191,13 +1356,27 @@ static void status_changed(void)
     sp_update();                        /* the volume popup, if open, follows */
 }
 
+/* this bar anew, as it was started (--bar N): another edge or size, every icon at its size */
+static char **ARGV;
+static void restart(void)
+{
+    sx_close(B.a);                      /* its window and its selection go with the connection */
+    execv("/proc/self/exe", ARGV);
+    _exit(1);
+}
+
 /* slynxsys saved our settings (Programs → slynxbar): take them at once */
 static void on_settings(SxApp *a, const char *prog, void *data)
 {
     (void) data;
-    if (strcmp(prog, "bar"))
+    if (strcmp(prog, B.prog))
         return;
+    int edge = B.edge, size = B.size;
     conf_read();
+    if (B.show && (edge != B.edge || size != B.size)) {
+        restart();                      /* another edge or size: everything at its new size */
+        return;
+    }
     publish_zone();                     /* switched off or not smart: slynx-wm stops watching */
     if (!B.show) {
         a->quit = 1;                    /* switched off: gone */
@@ -1211,9 +1390,19 @@ static void on_settings(SxApp *a, const char *prog, void *data)
     clock_restart();
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     signal(SIGCHLD, SIG_IGN);
+    B.n = 1;
+    for (int i = 1; i < argc; i++)
+        if (!strcmp(argv[i], "--bar") && i + 1 < argc)
+            B.n = atoi(argv[++i]);
+    if (B.n < 1 || B.n > MAX_BARS) {
+        fprintf(stderr, "slynxbar: --bar 1 … %d\n", MAX_BARS);
+        return 2;
+    }
+    ARGV = argv;
+    snprintf(B.prog, sizeof B.prog, B.n == 1 ? "bar" : "bar%d", B.n);
     B.a = sx_open();
     if (!B.a)
         return 1;
@@ -1221,6 +1410,11 @@ int main(void)
     conf_read();
     if (!B.show)
         return 0;
+    char sel[32];                       /* one of each: this bar's selection */
+    snprintf(sel, sizeof sel, "_SLYNXBAR_S%d", B.n);
+    Atom mine = atom(sel);
+    if (XGetSelectionOwner(B.a->dpy, mine) != None)
+        return 0;                       /* it runs already */
     int sw = DisplayWidth(B.a->dpy, B.a->screen), sh = DisplayHeight(B.a->dpy, B.a->screen);
     /* a dock before anyone sees it: mapped first and named after, slynx-wm could take it for a
      * window and frame it (it did, at a login). It shows when it should (poll). */
@@ -1228,6 +1422,7 @@ int main(void)
     Atom dock = atom("_NET_WM_WINDOW_TYPE_DOCK");
     XChangeProperty(B.a->dpy, B.win->win, atom("_NET_WM_WINDOW_TYPE"), XA_ATOM, 32, PropModeReplace,
                     (unsigned char *) &dock, 1);
+    XSetSelectionOwner(B.a->dpy, mine, B.win->win, CurrentTime);
     publish_zone();
     read_covered();
     (void) sh;
@@ -1239,7 +1434,8 @@ int main(void)
     if (!B.s->img)
         B.s->img = sx_icon_letter(B.a, "s", icon_px(), B.s->letter);
     read_pins();
-    B.clock = sx_label_new(B.win, _("00:00"), SX_LABEL_NORMAL);
+    B.clock = sx_label_new(B.win, _("00:00"), standing() ? SX_LABEL_SMALL : SX_LABEL_NORMAL);
+    B.clock2 = sx_label_new(B.win, "", SX_LABEL_SMALL);
     B.net = cell_new(K_NET, 0);
     B.snd = cell_new(K_SND, 0);
     B.clip = cell_new(K_CLIP, 0);

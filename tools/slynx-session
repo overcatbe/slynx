@@ -105,9 +105,15 @@ fi
             "$new_services D-Bus service(s) came with a package and can't be started until you tick them: slynxsys → autostart → On demand") &
     fi
     "$BIN/slynx-power" &                            # idle, lid, power key, battery (System → power)
+    # the bars (Programs → slynxbar): bar 1 unless switched off, bars 2 … 4 when switched on
     if ! grep -qsE '^show *= *(no|off|false|0) *$' "${XDG_CONFIG_HOME:-$HOME/.config}/slynx/bar"; then
-        "$BIN/slynxbar" &                           # the bar at the bottom, unless switched off (Programs → slynxbar)
+        "$BIN/slynxbar" --bar 1 &
     fi
+    for n in 2 3 4; do
+        if grep -qsE '^show *= *(yes|on|true|1) *$' "${XDG_CONFIG_HOME:-$HOME/.config}/slynx/bar$n"; then
+            "$BIN/slynxbar" --bar "$n" &
+        fi
+    done
     # what slynxsys → Autostart lists: one command per line, "off:" lines skipped.
     # No file yet: a terminal in ~/Desktop.
     autostart="${XDG_CONFIG_HOME:-$HOME/.config}/slynx/autostart"
