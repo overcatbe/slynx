@@ -599,8 +599,8 @@ void sx_theme_file_free(SxThemeFile *tf)
 }
 
 /* a desktop-picture as a file: a path stays as it is; a name only ("slynx.svg": a theme can't know
- * where slynx lives or whose home it is) is looked up in your wallpapers folder
- * (~/.local/share/slynx/wallpapers), then in slynx's own (<datadir>/slynx/wallpapers); "" none */
+ * whose home it is) is in the one wallpapers folder, ~/.local/share/slynx/wallpapers (slynx-session
+ * puts slynx.svg there afresh at every login); "" none */
 void sx_wallpaper_path(const char *value, char *out, size_t n)
 {
     out[0] = 0;
@@ -610,23 +610,11 @@ void sx_wallpaper_path(const char *value, char *out, size_t n)
         snprintf(out, n, "%s", value);
         return;
     }
-    struct stat st;
     const char *xdg = getenv("XDG_DATA_HOME"), *home = getenv("HOME");
     if (xdg && *xdg == '/')
         snprintf(out, n, "%s/slynx/wallpapers/%s", xdg, value);
     else
         snprintf(out, n, "%s/.local/share/slynx/wallpapers/%s", home ? home : "", value);
-    if (stat(out, &st) == 0 && S_ISREG(st.st_mode))
-        return;
-#ifdef SLYNX_DATADIR
-    snprintf(out, n, "%s/wallpapers/%s", SLYNX_DATADIR, value);
-#else
-    snprintf(out, n, "/usr/local/share/slynx/wallpapers/%s", value);
-#endif
-#ifdef SLYNX_SOURCE_THEMES                      /* not installed: the source tree's */
-    if (stat(out, &st) != 0)
-        snprintf(out, n, "%s/../wallpapers/%s", SLYNX_SOURCE_THEMES, value);
-#endif
 }
 
 /* the themes that come with slynx (installed with it); not installed (tried from the build
