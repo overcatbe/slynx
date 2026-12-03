@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 20:40+0200\n"
+"POT-Creation-Date: 2026-12-03 21:31+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -282,7 +282,7 @@ msgstr ""
 #: apps/aicovesx/editor.c:806 apps/aicovesx/editor.c:826
 #: apps/aicovesx/picwin.c:170 apps/files/archive.c:546
 #: apps/slynxsys/pages/appearance.c:1408 apps/slynxsys/pages/appearance.c:1411
-#: apps/slynxsys/pages/workspaces.c:487
+#: apps/slynxsys/pages/workspaces.c:509
 msgid "None"
 msgstr ""
 
@@ -457,7 +457,7 @@ msgstr ""
 #: apps/mount/mount.c:456 apps/mount/mount.c:462 apps/mount/mount.c:566
 #: apps/nav/main.c:146 apps/nav/main.c:241 apps/nav/main.c:582
 #: apps/nav/main.c:632 apps/power/main.c:484 apps/shot/shot.c:736
-#: apps/shot/shot.c:1349 apps/slynxsys/pages/workspaces.c:422
+#: apps/shot/shot.c:1349 apps/slynxsys/pages/workspaces.c:444
 #: apps/slynxsys/pages/keyring.c:415 apps/slynxsys/pages/keyring.c:490
 #: apps/slynxsys/pages/keyring.c:732 apps/slynxsys/pages/menu.c:256
 #: apps/slynxsys/pages/menu.c:304 apps/slynxsys/pages/models.c:544
@@ -1726,7 +1726,7 @@ msgstr ""
 msgid "Landscape"
 msgstr ""
 
-#: apps/aicovesx/picwin.c:143 apps/slynxsys/pages/workspaces.c:492
+#: apps/aicovesx/picwin.c:143 apps/slynxsys/pages/workspaces.c:514
 msgid "Shape"
 msgstr ""
 
@@ -6236,14 +6236,14 @@ msgid "Saved, in all your themes too: every slynx program changes now."
 msgstr ""
 
 #: apps/slynxsys/pages/appearance.c:1136 apps/slynxsys/pages/appearance.c:1147
-#: apps/slynxsys/pages/appearance.c:1166 apps/slynxsys/pages/workspaces.c:314
-#: apps/slynxsys/pages/workspaces.c:436
+#: apps/slynxsys/pages/appearance.c:1166 apps/slynxsys/pages/workspaces.c:330
+#: apps/slynxsys/pages/workspaces.c:458
 msgid "Saved: the window manager changes now."
 msgstr ""
 
 #: apps/slynxsys/pages/appearance.c:1137 apps/slynxsys/pages/appearance.c:1167
-#: apps/slynxsys/pages/workspaces.c:315 apps/slynxsys/pages/workspaces.c:400
-#: apps/slynxsys/pages/workspaces.c:432
+#: apps/slynxsys/pages/workspaces.c:331 apps/slynxsys/pages/workspaces.c:422
+#: apps/slynxsys/pages/workspaces.c:454
 msgid "Couldn't write ~/.config/slynx/wm."
 msgstr ""
 
@@ -6335,7 +6335,7 @@ msgstr ""
 msgid "Screen"
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:1231 apps/slynxsys/pages/workspaces.c:472
+#: apps/slynxsys/pages/appearance.c:1231 apps/slynxsys/pages/workspaces.c:494
 #: apps/slynxsys/pages/programs.c:743
 msgid "Workspaces"
 msgstr ""
@@ -6505,8 +6505,8 @@ msgstr ""
 msgid "Spacing"
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:1353 apps/slynxsys/pages/programs.c:475
-#: apps/slynxsys/pages/programs.c:1100
+#: apps/slynxsys/pages/appearance.c:1353 apps/slynxsys/pages/workspaces.c:516
+#: apps/slynxsys/pages/programs.c:475 apps/slynxsys/pages/programs.c:1100
 msgid "px"
 msgstr ""
 
@@ -6675,15 +6675,15 @@ msgstr ""
 msgid "Appearance"
 msgstr ""
 
-#: apps/slynxsys/pages/workspaces.c:110
+#: apps/slynxsys/pages/workspaces.c:116
 msgid "Free: no template"
 msgstr ""
 
-#: apps/slynxsys/pages/workspaces.c:399
+#: apps/slynxsys/pages/workspaces.c:421
 msgid "Removed: the workspace is free again."
 msgstr ""
 
-#: apps/slynxsys/pages/workspaces.c:416
+#: apps/slynxsys/pages/workspaces.c:438
 #, c-format
 msgid ""
 "Remove the template from workspace %d? Its window closes and its setup is "
@@ -6694,77 +6694,81 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: apps/slynxsys/pages/workspaces.c:420
+#: apps/slynxsys/pages/workspaces.c:442
 #, c-format
 msgid "Remove the template from workspace %d? Its setup is forgotten."
 msgstr ""
 
-#: apps/slynxsys/pages/workspaces.c:422 apps/slynxsys/pages/autostart.c:258
+#: apps/slynxsys/pages/workspaces.c:444 apps/slynxsys/pages/autostart.c:258
 #: apps/slynxsys/pages/input.c:299 apps/slynxsys/pages/ssh.c:356
 #: apps/slynxsys/pages/ssh.c:373 apps/slynxsys/pages/ssh.c:881
 #: apps/slynxsys/pages/ssh.c:1081 apps/slynxsys/pages/ssh.c:1116
 msgid "Remove"
 msgstr ""
 
-#: apps/slynxsys/pages/workspaces.c:424
+#: apps/slynxsys/pages/workspaces.c:446
 msgid "Remove template"
 msgstr ""
 
-#: apps/slynxsys/pages/workspaces.c:479
+#: apps/slynxsys/pages/workspaces.c:501
 msgid "How many"
 msgstr ""
 
-#: apps/slynxsys/pages/workspaces.c:485
+#: apps/slynxsys/pages/workspaces.c:507
 msgid "Template for"
 msgstr ""
 
-#: apps/slynxsys/pages/workspaces.c:487
+#: apps/slynxsys/pages/workspaces.c:509
 msgid "Halves"
 msgstr ""
 
-#: apps/slynxsys/pages/workspaces.c:487
+#: apps/slynxsys/pages/workspaces.c:509
 msgid "Top and bottom"
 msgstr ""
 
-#: apps/slynxsys/pages/workspaces.c:487
+#: apps/slynxsys/pages/workspaces.c:509
 msgid "Thirds"
 msgstr ""
 
-#: apps/slynxsys/pages/workspaces.c:487
+#: apps/slynxsys/pages/workspaces.c:509
 msgid "2×2"
 msgstr ""
 
-#: apps/slynxsys/pages/workspaces.c:499
+#: apps/slynxsys/pages/workspaces.c:518
+msgid "Gap"
+msgstr ""
+
+#: apps/slynxsys/pages/workspaces.c:526
 msgid ""
 "Drag the lines (2×2: also the point where they cross). Ctrl+Alt+1 … 8 "
 "switches workspaces; with Shift the window goes along."
 msgstr ""
 
-#: apps/slynxsys/pages/workspaces.c:503
+#: apps/slynxsys/pages/workspaces.c:530
 msgid "Zones"
 msgstr ""
 
-#: apps/slynxsys/pages/workspaces.c:508
+#: apps/slynxsys/pages/workspaces.c:535
 msgid "folder (terminals)"
 msgstr ""
 
-#: apps/slynxsys/pages/workspaces.c:511
+#: apps/slynxsys/pages/workspaces.c:538
 msgid "Zone 1"
 msgstr ""
 
-#: apps/slynxsys/pages/workspaces.c:511
+#: apps/slynxsys/pages/workspaces.c:538
 msgid "Zone 2"
 msgstr ""
 
-#: apps/slynxsys/pages/workspaces.c:511
+#: apps/slynxsys/pages/workspaces.c:538
 msgid "Zone 3"
 msgstr ""
 
-#: apps/slynxsys/pages/workspaces.c:511
+#: apps/slynxsys/pages/workspaces.c:538
 msgid "Zone 4"
 msgstr ""
 
-#: apps/slynxsys/pages/workspaces.c:516
+#: apps/slynxsys/pages/workspaces.c:543
 msgid ""
 "A program for a zone starts there when you log in. Anything else you open "
 "here takes an empty zone, else a tab in the zone you work in. Drag a window "
@@ -6772,7 +6776,7 @@ msgid ""
 "PgDn."
 msgstr ""
 
-#: apps/slynxsys/pages/workspaces.c:519
+#: apps/slynxsys/pages/workspaces.c:546
 msgid "Remove template …"
 msgstr ""
 

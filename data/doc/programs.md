@@ -76,7 +76,8 @@ gets a folder), Apply. From then on:
   switches;
 - nothing floats on a workspace with a template: drag a window (or one tab of a stack) to another
   zone, it lights up, let go and it's there;
-- the window menu (Alt+Space) has To workspace → Workspace 2 → Zone 1 … 4.
+- the window menu (Alt+Space) has To workspace → Workspace 2 → Zone 1 … 4;
+- Gap: room between the zones and round them (0 … 32 px); a right click there opens the menu.
 
 Starting again means starting the program again, not its tabs, open files or ssh sessions. Remove
 template is a real reset: the workspace's windows close and its setup is forgotten.

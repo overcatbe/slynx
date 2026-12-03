@@ -20,6 +20,7 @@
 typedef struct {
     int kind;
     double a, b;
+    int gap;                            /* px, 0 … 32 */
     int prog[TILE_MAX_ZONES];           /* index into W.apps + 1, 0 none */
     char dir[TILE_MAX_ZONES][256];
 } Edit;
@@ -40,7 +41,7 @@ static struct {
     int filling;                        /* putting values into the controls: no "changed" */
     int dirty;                          /* changed, not saved */
     SxWidget *desk_radio[TILE_MAX_DESKS], *count_radio[TILE_MAX_DESKS], *shape[5], *pic;
-    SxWidget *app[TILE_MAX_ZONES], *dir[TILE_MAX_ZONES], *remove;
+    SxWidget *app[TILE_MAX_ZONES], *dir[TILE_MAX_ZONES], *remove, *gap;
 } W;
 
 static const char *const KINDS[] = { "", "halves", "vhalves", "thirds", "2x2" };
@@ -66,6 +67,7 @@ static void read_all(void)
         memset(e, 0, sizeof *e);
         e->kind = TILES[d].kind;
         e->a = TILES[d].a, e->b = TILES[d].b;
+        e->gap = TILES[d].gap;
         for (int z = 0; z < TILE_MAX_ZONES; z++) {
             snprintf(e->dir[z], sizeof e->dir[z], "%s", TILES[d].dir[z]);
             for (int i = 0; i < W.n_apps; i++)
@@ -90,6 +92,10 @@ static void zone_box(const Edit *e, int z, int x, int y, int bw, int bh, int *zx
 {
     TileDesk keep = TILES[0];           /* tiling_rect works on TILES: borrow slot 0 for a moment */
     TILES[0].kind = e->kind, TILES[0].a = e->a, TILES[0].b = e->b;
+    SxApp *a = W.pic->win->app;         /* the gap as small as the picture is */
+    TILES[0].gap = e->gap ? (int) (e->gap * (double) bw / DisplayWidth(a->dpy, a->screen) + 0.5) : 0;
+    if (e->gap && TILES[0].gap < 2)
+        TILES[0].gap = 2;
     tiling_rect(0, z, x, y, bw, bh, zx, zy, zw, zh);
     TILES[0] = keep;
 }
@@ -252,6 +258,7 @@ static void show_desk(void)
     W.filling = 1;
     for (int k = 0; k < 5; k++)
         sx_check_set(W.shape[k], k == e->kind);
+    sx_slider_set(W.gap, e->gap);
     for (int z = 0; z < TILE_MAX_ZONES; z++) {
         sx_dropdown_set(W.app[z], e->prog[z]);
         sx_entry_set(W.dir[z], e->dir[z]);
@@ -283,6 +290,15 @@ static void on_shape(SxWidget *w, void *data)
     defaults(e);
     changed();
     show_desk();
+}
+
+static void on_gap(SxWidget *w, void *data)
+{
+    (void) data;
+    if (W.filling)
+        return;
+    W.e[W.desk].gap = sx_slider_get(w);
+    changed();
 }
 
 static void on_app(SxWidget *w, void *data)
@@ -336,6 +352,12 @@ static void put_all(void)
             sx_setting_put("wm", key, val);
         else
             sx_setting_remove("wm", key);   /* free: no line at all */
+        snprintf(key, sizeof key, "tiling-%d-gap", d + 1);
+        snprintf(val, sizeof val, "%d", e->gap);
+        if (e->kind && e->gap)
+            sx_setting_put("wm", key, val);
+        else
+            sx_setting_remove("wm", key);
         for (int z = 0; z < TILE_MAX_ZONES; z++) {
             snprintf(key, sizeof key, "tiling-%d-zone%d", d + 1, z + 1);
             val[0] = 0;
@@ -490,6 +512,11 @@ void workspaces_build(SysForm *f)
         sx_widget_on_change(W.shape[k], on_shape, (void *) (intptr_t) k);
     }
     form_line(f, N_("Shape"), W.shape, 5);
+    form_group(f, G_TILED);
+    W.gap = sx_slider_new(win, 0, 32, 0, _("px"));
+    sx_widget_on_change(W.gap, on_gap, NULL);
+    form_row(f, N_("Gap"), W.gap);
+    form_group(f, 0);
     Pic *p = calloc(1, sizeof *p);
     p->base.cls = &PIC;
     p->base.visible = 1;

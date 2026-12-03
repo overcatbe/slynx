@@ -16,6 +16,7 @@ enum { TILE_NONE, TILE_HALVES, TILE_VHALVES, TILE_THIRDS, TILE_QUAD };
 typedef struct {
     int kind;                           /* TILE_NONE: a free workspace (chaos) */
     double a, b;                        /* the dividers, 0 … 1 (thirds: both; 2×2: a across, b down) */
+    int gap;                            /* px between the zones and round them (0 none) */
     char app[TILE_MAX_ZONES][128];      /* each zone's program (desktop file id), "" none */
     char dir[TILE_MAX_ZONES][256];      /* its folder (terminals), "" none */
     SxProgram *prog[TILE_MAX_ZONES];    /* the program read, NULL: not installed / none */

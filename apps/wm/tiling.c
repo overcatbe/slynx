@@ -4,6 +4,7 @@
  *
  *   tiling-2 = 2x2 0.62 0.45                      workspace 2: four zones, dividers at 62 % / 45 %
  *   tiling-2-zone1 = slynxterm.desktop ~/Projects  zone 1: its program, a folder if wanted
+ *   tiling-2-gap = 8                               px between the zones and round them (0 none)
  *
  * Shapes: halves (left | right), vhalves (top over bottom), thirds (three columns), 2x2.
  * Zones count left to right, then top to bottom. No line: the workspace is free. */
@@ -56,6 +57,8 @@ void tiling_load(void)
             t->a = a < 0 ? 0.5 : clamp(a, 0.1, 0.9);
             t->b = b < 0 ? 0.5 : clamp(b, 0.1, 0.9);
         }
+        snprintf(key, sizeof key, "tiling-%d-gap", d + 1);
+        t->gap = sx_setting_int("wm", key, 0, 0, 32);
         for (int z = 0; z < tiling_zones(d); z++) {
             snprintf(key, sizeof key, "tiling-%d-zone%d", d + 1, z + 1);
             const char *zv = sx_setting_get("wm", key);
@@ -90,6 +93,10 @@ int tiling_zones(int desk)
 void tiling_rect(int desk, int z, int ax, int ay, int aw, int ah, int *x, int *y, int *w, int *h)
 {
     const TileDesk *t = &TILES[desk];
+    /* the gap: half of it round the whole area, half round each zone: so a full gap between
+     * zones and at the edges alike */
+    int g = t->gap, h1 = g / 2;
+    ax += h1, ay += h1, aw -= g, ah -= g;
     int xa = (int) (aw * t->a + 0.5), xb = (int) (aw * t->b + 0.5);   /* the dividers in pixels */
     int ya = (int) (ah * t->a + 0.5), yb = (int) (ah * t->b + 0.5);
     *x = ax, *y = ay, *w = aw, *h = ah;
@@ -121,6 +128,11 @@ void tiling_rect(int desk, int z, int ax, int ay, int aw, int ah, int *x, int *y
         *h = z / 2 ? ah - yb : yb;
         break;
     }
+    *x += h1, *y += h1, *w -= g, *h -= g;
+    if (*w < 1)
+        *w = 1;
+    if (*h < 1)
+        *h = 1;
 }
 
 int tiling_zone_for(int desk, const char *cls, const char *inst, int start)

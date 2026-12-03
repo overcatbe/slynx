@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 20:40+0200\n"
+"POT-Creation-Date: 2026-12-03 21:31+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: Greek\n"
@@ -299,7 +299,7 @@ msgstr "Εικόνα"
 #: apps/aicovesx/editor.c:806 apps/aicovesx/editor.c:826
 #: apps/aicovesx/picwin.c:170 apps/files/archive.c:546
 #: apps/slynxsys/pages/appearance.c:1408 apps/slynxsys/pages/appearance.c:1411
-#: apps/slynxsys/pages/workspaces.c:487
+#: apps/slynxsys/pages/workspaces.c:509
 msgid "None"
 msgstr "Κανένα"
 
@@ -485,7 +485,7 @@ msgstr "Διαγραφή από τον κάδο"
 #: apps/mount/mount.c:456 apps/mount/mount.c:462 apps/mount/mount.c:566
 #: apps/nav/main.c:146 apps/nav/main.c:241 apps/nav/main.c:582
 #: apps/nav/main.c:632 apps/power/main.c:484 apps/shot/shot.c:736
-#: apps/shot/shot.c:1349 apps/slynxsys/pages/workspaces.c:422
+#: apps/shot/shot.c:1349 apps/slynxsys/pages/workspaces.c:444
 #: apps/slynxsys/pages/keyring.c:415 apps/slynxsys/pages/keyring.c:490
 #: apps/slynxsys/pages/keyring.c:732 apps/slynxsys/pages/menu.c:256
 #: apps/slynxsys/pages/menu.c:304 apps/slynxsys/pages/models.c:544
@@ -1832,7 +1832,7 @@ msgstr "Θύρα"
 msgid "Landscape"
 msgstr ""
 
-#: apps/aicovesx/picwin.c:143 apps/slynxsys/pages/workspaces.c:492
+#: apps/aicovesx/picwin.c:143 apps/slynxsys/pages/workspaces.c:514
 msgid "Shape"
 msgstr "Σχήμα"
 
@@ -6576,14 +6576,14 @@ msgstr ""
 "αλλάζουν τώρα."
 
 #: apps/slynxsys/pages/appearance.c:1136 apps/slynxsys/pages/appearance.c:1147
-#: apps/slynxsys/pages/appearance.c:1166 apps/slynxsys/pages/workspaces.c:314
-#: apps/slynxsys/pages/workspaces.c:436
+#: apps/slynxsys/pages/appearance.c:1166 apps/slynxsys/pages/workspaces.c:330
+#: apps/slynxsys/pages/workspaces.c:458
 msgid "Saved: the window manager changes now."
 msgstr "Αποθηκεύτηκε: ο διαχειριστής παραθύρων αλλάζει τώρα."
 
 #: apps/slynxsys/pages/appearance.c:1137 apps/slynxsys/pages/appearance.c:1167
-#: apps/slynxsys/pages/workspaces.c:315 apps/slynxsys/pages/workspaces.c:400
-#: apps/slynxsys/pages/workspaces.c:432
+#: apps/slynxsys/pages/workspaces.c:331 apps/slynxsys/pages/workspaces.c:422
+#: apps/slynxsys/pages/workspaces.c:454
 msgid "Couldn't write ~/.config/slynx/wm."
 msgstr "Δεν ήταν δυνατή η εγγραφή του ~/.config/slynx/wm."
 
@@ -6682,7 +6682,7 @@ msgstr "Γραμματοσειρές"
 msgid "Screen"
 msgstr "Οθόνη"
 
-#: apps/slynxsys/pages/appearance.c:1231 apps/slynxsys/pages/workspaces.c:472
+#: apps/slynxsys/pages/appearance.c:1231 apps/slynxsys/pages/workspaces.c:494
 #: apps/slynxsys/pages/programs.c:743
 msgid "Workspaces"
 msgstr "Χώροι εργασίας"
@@ -6852,8 +6852,8 @@ msgstr "Εσωτερικό περιθώριο"
 msgid "Spacing"
 msgstr "Απόσταση"
 
-#: apps/slynxsys/pages/appearance.c:1353 apps/slynxsys/pages/programs.c:475
-#: apps/slynxsys/pages/programs.c:1100
+#: apps/slynxsys/pages/appearance.c:1353 apps/slynxsys/pages/workspaces.c:516
+#: apps/slynxsys/pages/programs.c:475 apps/slynxsys/pages/programs.c:1100
 msgid "px"
 msgstr "px"
 
@@ -7045,15 +7045,15 @@ msgstr ""
 msgid "Appearance"
 msgstr "Εμφάνιση"
 
-#: apps/slynxsys/pages/workspaces.c:110
+#: apps/slynxsys/pages/workspaces.c:116
 msgid "Free: no template"
 msgstr "Ελεύθερος: χωρίς πρότυπο"
 
-#: apps/slynxsys/pages/workspaces.c:399
+#: apps/slynxsys/pages/workspaces.c:421
 msgid "Removed: the workspace is free again."
 msgstr "Αφαιρέθηκε: ο χώρος εργασίας είναι πάλι ελεύθερος."
 
-#: apps/slynxsys/pages/workspaces.c:416
+#: apps/slynxsys/pages/workspaces.c:438
 #, c-format
 msgid ""
 "Remove the template from workspace %d? Its window closes and its setup is "
@@ -7068,48 +7068,52 @@ msgstr[1] ""
 "Αφαίρεση του προτύπου από τον χώρο εργασίας %d; Τα %d παράθυρά του κλείνουν "
 "και η ρύθμισή του ξεχνιέται."
 
-#: apps/slynxsys/pages/workspaces.c:420
+#: apps/slynxsys/pages/workspaces.c:442
 #, c-format
 msgid "Remove the template from workspace %d? Its setup is forgotten."
 msgstr ""
 "Αφαίρεση του προτύπου από τον χώρο εργασίας %d; Η ρύθμισή του ξεχνιέται."
 
-#: apps/slynxsys/pages/workspaces.c:422 apps/slynxsys/pages/autostart.c:258
+#: apps/slynxsys/pages/workspaces.c:444 apps/slynxsys/pages/autostart.c:258
 #: apps/slynxsys/pages/input.c:299 apps/slynxsys/pages/ssh.c:356
 #: apps/slynxsys/pages/ssh.c:373 apps/slynxsys/pages/ssh.c:881
 #: apps/slynxsys/pages/ssh.c:1081 apps/slynxsys/pages/ssh.c:1116
 msgid "Remove"
 msgstr "Αφαίρεση"
 
-#: apps/slynxsys/pages/workspaces.c:424
+#: apps/slynxsys/pages/workspaces.c:446
 msgid "Remove template"
 msgstr "Αφαίρεση προτύπου"
 
-#: apps/slynxsys/pages/workspaces.c:479
+#: apps/slynxsys/pages/workspaces.c:501
 msgid "How many"
 msgstr "Πόσοι"
 
-#: apps/slynxsys/pages/workspaces.c:485
+#: apps/slynxsys/pages/workspaces.c:507
 msgid "Template for"
 msgstr "Πρότυπο για"
 
-#: apps/slynxsys/pages/workspaces.c:487
+#: apps/slynxsys/pages/workspaces.c:509
 msgid "Halves"
 msgstr "Μισά"
 
-#: apps/slynxsys/pages/workspaces.c:487
+#: apps/slynxsys/pages/workspaces.c:509
 msgid "Top and bottom"
 msgstr "Πάνω και κάτω"
 
-#: apps/slynxsys/pages/workspaces.c:487
+#: apps/slynxsys/pages/workspaces.c:509
 msgid "Thirds"
 msgstr "Τρίτα"
 
-#: apps/slynxsys/pages/workspaces.c:487
+#: apps/slynxsys/pages/workspaces.c:509
 msgid "2×2"
 msgstr "2×2"
 
-#: apps/slynxsys/pages/workspaces.c:499
+#: apps/slynxsys/pages/workspaces.c:518
+msgid "Gap"
+msgstr "Κενό"
+
+#: apps/slynxsys/pages/workspaces.c:526
 msgid ""
 "Drag the lines (2×2: also the point where they cross). Ctrl+Alt+1 … 8 "
 "switches workspaces; with Shift the window goes along."
@@ -7117,39 +7121,43 @@ msgstr ""
 "Σύρετε τις γραμμές (στο 2×2 και το σημείο όπου διασταυρώνονται). Τα "
 "Ctrl+Alt+1 … 8 αλλάζουν χώρο εργασίας· με Shift έρχεται μαζί και το παράθυρο."
 
-#: apps/slynxsys/pages/workspaces.c:503
+#: apps/slynxsys/pages/workspaces.c:530
 msgid "Zones"
 msgstr "Περιοχές"
 
-#: apps/slynxsys/pages/workspaces.c:508
+#: apps/slynxsys/pages/workspaces.c:535
 msgid "folder (terminals)"
 msgstr "φάκελος (τερματικά)"
 
-#: apps/slynxsys/pages/workspaces.c:511
+#: apps/slynxsys/pages/workspaces.c:538
 msgid "Zone 1"
 msgstr "Περιοχή 1"
 
-#: apps/slynxsys/pages/workspaces.c:511
+#: apps/slynxsys/pages/workspaces.c:538
 msgid "Zone 2"
 msgstr "Περιοχή 2"
 
-#: apps/slynxsys/pages/workspaces.c:511
+#: apps/slynxsys/pages/workspaces.c:538
 msgid "Zone 3"
 msgstr "Περιοχή 3"
 
-#: apps/slynxsys/pages/workspaces.c:511
+#: apps/slynxsys/pages/workspaces.c:538
 msgid "Zone 4"
 msgstr "Περιοχή 4"
 
-#: apps/slynxsys/pages/workspaces.c:516
+#: apps/slynxsys/pages/workspaces.c:543
 msgid ""
 "A program for a zone starts there when you log in. Anything else you open "
 "here takes an empty zone, else a tab in the zone you work in. Drag a window "
 "or a tab to another zone; nothing floats here. Tabs: a click or Super+PgUp / "
 "PgDn."
-msgstr "Ένα πρόγραμμα για μια περιοχή ξεκινά εκεί όταν συνδέεστε. Οτιδήποτε άλλο ανοίξετε εδώ παίρνει μια άδεια περιοχή, αλλιώς μια καρτέλα στην περιοχή όπου δουλεύετε. Σύρετε ένα παράθυρο ή μια καρτέλα σε άλλη περιοχή· εδώ τίποτα δεν αιωρείται. Καρτέλες: ένα κλικ ή Super+PgUp / PgDn."
+msgstr ""
+"Ένα πρόγραμμα για μια περιοχή ξεκινά εκεί όταν συνδέεστε. Οτιδήποτε άλλο "
+"ανοίξετε εδώ παίρνει μια άδεια περιοχή, αλλιώς μια καρτέλα στην περιοχή όπου "
+"δουλεύετε. Σύρετε ένα παράθυρο ή μια καρτέλα σε άλλη περιοχή· εδώ τίποτα δεν "
+"αιωρείται. Καρτέλες: ένα κλικ ή Super+PgUp / PgDn."
 
-#: apps/slynxsys/pages/workspaces.c:519
+#: apps/slynxsys/pages/workspaces.c:546
 msgid "Remove template …"
 msgstr "Αφαίρεση προτύπου …"
 

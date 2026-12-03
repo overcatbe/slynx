@@ -76,7 +76,8 @@ Terminal bekommt auch einen Ordner), Übernehmen. Ab dann:
   Super+PgUp / PgDn wechselt;
 - auf einer Arbeitsfläche mit Vorlage schwebt nichts frei: zieh ein Fenster (oder einen Reiter eines
   Stapels) in einen anderen Bereich, er leuchtet auf, loslassen, und es ist dort;
-- das Fenstermenü (Alt+Leertaste) hat Auf Arbeitsfläche → Arbeitsfläche 2 → Bereich 1 … 4.
+- das Fenstermenü (Alt+Leertaste) hat Auf Arbeitsfläche → Arbeitsfläche 2 → Bereich 1 … 4;
+- Abstand: Platz zwischen den Bereichen und rundherum (0 … 32 px); ein Rechtsklick dort öffnet das Menü.
 
 Neu starten heißt: das Programm neu starten, nicht seine Reiter, offenen Dateien oder ssh-Sitzungen.
 Vorlage entfernen setzt wirklich alles zurück: die Fenster der Arbeitsfläche schließen sich, ihre
