@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 static const char *const WORDS[L_KINDS] = { "menu", "app", "drawer", "windows", "tray", "workspaces",
                                             "network", "sound", "clipboard", "clock" };
@@ -151,6 +152,44 @@ int layout_read(const char *prog, int bar, LayoutEnt *out, int max)
         n = parse_side(bar_at + 1, 1, out, n, max);
     free(s);
     return n;
+}
+
+static void note_path(char *out, size_t n)
+{
+    const char *c = getenv("XDG_CACHE_HOME");
+    if (c && *c == '/')
+        snprintf(out, n, "%s/slynx/bar-add", c);
+    else
+        snprintf(out, n, "%s/.cache/slynx/bar-add", getenv("HOME") ? getenv("HOME") : "");
+}
+
+int layout_add_note_put(int bar, const char *id)
+{
+    char p[1024];
+    note_path(p, sizeof p);
+    sx_mkdirs_for(p, 0755);
+    FILE *f = fopen(p, "w");
+    if (!f)
+        return 0;
+    fprintf(f, "%d %s\n", bar, id);
+    return fclose(f) == 0;
+}
+
+int layout_add_note_take(int *bar, char *id, size_t n)
+{
+    char p[1024], line[300];
+    note_path(p, sizeof p);
+    FILE *f = fopen(p, "r");
+    if (!f)
+        return 0;
+    int ok = fgets(line, sizeof line, f) != NULL;
+    fclose(f);
+    unlink(p);
+    char word[256];
+    if (!ok || sscanf(line, "%d %255s", bar, word) != 2 || *bar < 1 || *bar > 4)
+        return 0;
+    snprintf(id, n, "%s", word);
+    return 1;
 }
 
 void layout_put(const char *prog, const LayoutEnt *e, int count)

@@ -997,6 +997,70 @@ static void launch(SxProgram *p)
     sx_strv_free(argv);
 }
 
+/* the installed program a window belongs to, NULL: none found. By its WM_CLASS (class, instance)
+ * against the desktop file's id ("chromium.desktop", the last part of "org.gnome.Foo.desktop"),
+ * the program its Exec starts, and its icon's name; case aside */
+static int same_word(const char *a, const char *b)
+{
+    return *a && *b && !strcasecmp(a, b);
+}
+
+static SxProgram *program_of(Window w)
+{
+    XClassHint ch = { 0 };
+    if (!XGetClassHint(B.a->dpy, w, &ch))
+        return NULL;
+    const char *names[2] = { ch.res_class ? ch.res_class : "", ch.res_name ? ch.res_name : "" };
+    SxProgram *found = NULL;
+    for (int i = 0; i < B.n_apps && !found; i++) {
+        SxProgram *p = B.apps[i];
+        char id[256], exe[256];
+        snprintf(id, sizeof id, "%s", p->id);
+        char *dot = strstr(id, ".desktop");
+        if (dot)
+            *dot = 0;
+        const char *last = strrchr(id, '.') ? strrchr(id, '.') + 1 : id;
+        snprintf(exe, sizeof exe, "%s", p->exec ? p->exec : "");
+        exe[strcspn(exe, " \t")] = 0;
+        const char *base = strrchr(exe, '/') ? strrchr(exe, '/') + 1 : exe;
+        for (int k = 0; k < 2 && !found; k++)
+            if (same_word(names[k], id) || same_word(names[k], last) || same_word(names[k], base) ||
+                (p->icon && same_word(names[k], p->icon)))
+                found = p;
+    }
+    if (ch.res_name)
+        XFree(ch.res_name);
+    if (ch.res_class)
+        XFree(ch.res_class);
+    return found;
+}
+
+/* "Add to a bar…": a note for slynxsys, and its bar page (nothing is set here: there you place it
+ * and Apply) */
+static void on_add_to_bar(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item;
+    SxProgram *p = data;
+    if (!p || !layout_add_note_put(B.n, p->id))
+        return;
+    char *argv[] = { "slynxsys", "--page", "desktop/programs/slynxbar", NULL };
+    sx_spawn(argv, NULL);
+}
+
+/* a right click on a window's button */
+static void task_menu(SxWidget *w)
+{
+    Cell *k = (Cell *) w;
+    if (k->index >= B.n_tasks)
+        return;
+    SxProgram *p = program_of(B.task_win[k->index]);
+    SxMenu *m = menu_new();
+    sx_menu_add(m, p ? _("Add to a bar…") : _("Add to a bar… (no program found for it)"), on_add_to_bar, p);
+    if (!p)
+        sx_menu_disable(m, sx_menu_count(m) - 1);
+    menu_show(m, w);
+}
+
 static void on_drawer_pick(SxMenu *m, int item, void *data)
 {
     (void) m; (void) item;
@@ -1086,6 +1150,10 @@ static void cell_press(SxWidget *w, int x, int y, int button)
     }
     if (k->kind == K_DRAWER && button == Button3) {     /* a right click: the drawer opens too */
         drawer_menu(w);
+        return;
+    }
+    if (k->kind == K_TASK && button == Button3) {    /* a window's program: Add to a bar… */
+        task_menu(w);
         return;
     }
     if (k->kind == K_TASK && k->count > 1 && button == Button1) {   /* grouped: its windows to pick */

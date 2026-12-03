@@ -10,6 +10,7 @@
  * windows … = yes/no) and slynxcontrol's launchers, so a bar looks as it did. */
 #ifndef SLYNX_BAR_LAYOUT_H
 #define SLYNX_BAR_LAYOUT_H
+#include <stddef.h>
 
 enum { L_MENU, L_APP, L_DRAWER, L_WINDOWS, L_TRAY, L_DESKS, L_NET, L_SND, L_CLIP, L_CLOCK, L_KINDS };
 
@@ -29,5 +30,11 @@ int layout_read(const char *prog, int n, LayoutEnt *out, int max);
 /* into the bar's settings (not saved: sx_settings_save does that) */
 void layout_put(const char *prog, const LayoutEnt *e, int count);
 const char *layout_word(int kind);          /* "menu", "windows" … ("app", "drawer" for those) */
+
+/* "Add to a bar…" on a window's button: the bar leaves a note (~/.cache/slynx/bar-add: the bar,
+ * the program's desktop file id) and opens slynxsys → slynxbar, which takes it (and removes it):
+ * the program ticked on that bar, at the end of its left side, for you to place and Apply */
+int layout_add_note_put(int bar, const char *id);
+int layout_add_note_take(int *bar, char *id, size_t n);    /* 1: there was one */
 
 #endif

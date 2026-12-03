@@ -1181,7 +1181,28 @@ static void load_bar(SysForm *f)
     for (int i = 0; i < BP.n_apps; i++)
         if (BP.apps[i]->cat >= 0 && BP.apps[i]->cat < 64 && section[BP.apps[i]->cat] >= 0)
             sx_fold_item(BP.fold, section[BP.apps[i]->cat], BP.apps[i]->name, 0, BP.apps[i]);
+    /* a bar's "Add to a bar…": that bar shown, the program at the end of its left side, to place
+     * and Apply */
+    int bar;
+    char id[256];
+    SxProgram *add = layout_add_note_take(&bar, id, sizeof id) ? bp_app(id) : NULL;
+    if (add) {
+        BP.shown = bar;
+        sx_check_set(BP.pick[bar - 1], 1);
+        for (int i = 1; i <= MAX_BARS; i++)
+            form_show_group(f, i, i == bar);
+    }
     fill_tree();
+    if (add) {
+        if (sx_tree_find(BP.tree, add) < 0)
+            sx_tree_add_item(BP.tree, nth_section(0), add->name, add);
+        sx_tree_select(BP.tree, sx_tree_find(BP.tree, add));
+        tree_changed();
+        char msg[300];
+        snprintf(msg, sizeof msg, _("%s is on bar %d now, at the end of its left side: put it where you like, then Apply."),
+                 add->name, bar);
+        sys_status(msg);
+    }
     ticks_follow();
 }
 
