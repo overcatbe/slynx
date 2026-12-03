@@ -1,3 +1,28 @@
+slynx (0.0.7) unstable; urgency=medium
+
+  * Tiling: a workspace can have a template (halves, top and bottom, thirds, 2x2), set in
+    slynxsys → Appearance → Workspaces: drag the lines, a program and folder per zone, a gap.
+    Nothing floats there: new windows take their zone, an empty one or a tab where you work;
+    drag a window or a tab to another zone. The zones' programs start at login.
+    Super+PgUp / PgDn switch tabs; the window menu has To workspace → N → Zone M.
+  * Workspaces: up to eight, now on their own tab (Appearance → Workspaces). A restart of
+    slynx-wm keeps the workspace you were on.
+  * slynxbar: up to four bars at any edge (standing ones too), each with its own size, hiding,
+    see-through background and layout (launchers, drawers, widgets, left and right side), set by
+    dragging in slynxsys → Programs → slynxbar. "Add to a bar…" on a window button's right click.
+  * The pin on every window: always on top.
+  * Fonts picked by looking (the … button); themes Import… and Export…; one wallpaper comes
+    with slynx (the lynx), coloured by the theme if you want.
+  * Tooltips, menus and popups stay on their monitor.
+  * Traffic guard: off at boot unless you switch it on (slynxsys → Security → Traffic, which shows
+    slynxtraffic in the tab); Start and Stop are for now only. No nft error at the first start
+    after boot; the rc script's stop is quiet once slynx is removed. The Slackware README says
+    what stays after removepkg.
+  * slynx windows set _NET_WM_PID; a window holds up to 512 controls (Appearance had more than
+    256, and the last ones weren't drawn).
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Thu, 03 Dec 2026 21:55:44 +0200
+
 slynx (0.0.6) unstable; urgency=medium
 
   * slynxsys → AI → Machines: every Host in ~/.ssh/config, what each has or why it didn't answer;
