@@ -746,13 +746,13 @@ static void restore(Client *c)
     set_net_state(c);
 }
 
-/* ---- workspaces: 1 to start, up to 4 (~/.config/slynx/wm: workspaces, set in
+/* ---- workspaces: 1 to start, up to 8 (~/.config/slynx/wm: workspaces, set in
  * slynxsys). A window belongs to one; switching hides the others' windows as minimising does (the
  * frame unmapped, the program notices nothing). EWMH, so pagers and tools understand them:
  * _NET_NUMBER_OF_DESKTOPS, _NET_CURRENT_DESKTOP, _NET_WM_DESKTOP; asked by message, they switch.
- * Keys: Ctrl+Alt+←/→ the one before / after, Ctrl+Alt+1 … 4 that one, with Shift the active
+ * Keys: Ctrl+Alt+←/→ the one before / after, Ctrl+Alt+1 … 8 that one, with Shift the active
  * window goes along. Alt+Tab stays on the workspace shown. ---- */
-#define MAX_DESKS 4
+#define MAX_DESKS 8
 static int N_DESKS = 1, CUR_DESK;
 
 static int on_this_desk(const Client *c)
@@ -1980,7 +1980,7 @@ static void on_key(XKeyEvent *e)
         return;
     if ((e->state & ControlMask) && (e->state & Mod1Mask)) {   /* workspaces */
         int to = ks == XK_Left ? CUR_DESK - 1 : ks == XK_Right ? CUR_DESK + 1
-               : ks >= XK_1 && ks <= XK_4 ? (int) (ks - XK_1) : -1;
+               : ks >= XK_1 && ks <= XK_8 ? (int) (ks - XK_1) : -1;
         if (to < 0 || to >= N_DESKS)
             return;
         if ((e->state & ShiftMask) && FOCUS)
@@ -2019,9 +2019,9 @@ static void grab_keys(void)
         XGrabKey(D, tab, Mod1Mask | mods[m], ROOT, True, GrabModeAsync, GrabModeAsync);
         XGrabKey(D, tab, Mod1Mask | ShiftMask | mods[m], ROOT, True, GrabModeAsync, GrabModeAsync);
     }
-    /* Ctrl+Alt (+Shift) ←, →, 1 … 4: workspaces */
-    KeySym desk_keys[] = { XK_Left, XK_Right, XK_1, XK_2, XK_3, XK_4 };
-    for (size_t k = 0; k < 6; k++)
+    /* Ctrl+Alt (+Shift) ←, →, 1 … 8: workspaces */
+    KeySym desk_keys[] = { XK_Left, XK_Right, XK_1, XK_2, XK_3, XK_4, XK_5, XK_6, XK_7, XK_8 };
+    for (size_t k = 0; k < sizeof desk_keys / sizeof desk_keys[0]; k++)
         for (size_t m = 0; m < 4; m++) {
             KeyCode kc = XKeysymToKeycode(D, desk_keys[k]);
             XGrabKey(D, kc, ControlMask | Mod1Mask | mods[m], ROOT, True, GrabModeAsync, GrabModeAsync);

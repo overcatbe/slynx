@@ -67,7 +67,7 @@ title bar to move a viewport. A right click on the bridge opens the ops panel, a
 opens slynxcontrol.
 
 Decks (workspaces): one to start with, up to four ([slynxsys → Holodeck → Viewscreen](page:desktop/appearance/Screen)). Ctrl+Alt+← and → or
-Ctrl+Alt+1 … 4 take the turbolift between them; with Shift the viewport you're in rides along.
+Ctrl+Alt+1 … 8 take the turbolift between them; with Shift the viewport you're in rides along.
 
 ## slynxterm: the bridge console (terminal)
 

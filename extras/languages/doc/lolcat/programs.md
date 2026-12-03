@@ -62,7 +62,7 @@ Drag a title bar to move a window. A right click on teh DESKTOP opens teh MENU, 
 opens slynxcontrol.
 
 WERKSPACEZ: one to start wif, up to four ([slynxsys → LOOKZ → SCREEN](page:desktop/appearance/Screen)). Ctrl+Alt+← an → or
-Ctrl+Alt+1 … 4 change between dem; wif Shift teh window ur in comez along.
+Ctrl+Alt+1 … 8 change between dem; wif Shift teh window ur in comez along.
 
 ## slynxterm: TEH YELLBOX
 

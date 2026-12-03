@@ -25,7 +25,7 @@ Most of these can be changed (or switched off) in slynxsys → System → Keys.
 | Alt+F10 | maximise or restore |
 | Alt+F11 | fullscreen or back |
 | Alt+F7 / Alt+F8 | move / resize with the keyboard: the mouse or the arrows (Shift: a pixel), a click or Enter ends it, Escape puts it back |
-| Ctrl+Alt+Left / Right, Ctrl+Alt+1 … 4 | workspaces; with Shift the window goes along |
+| Ctrl+Alt+Left / Right, Ctrl+Alt+1 … 8 | workspaces; with Shift the window goes along |
 | Print, Super+Shift+S | a picture of the screen; of a part |
 | Alt + left drag | move a window |
 | Alt + right drag | resize a window |

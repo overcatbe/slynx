@@ -914,8 +914,9 @@ static void on_framecap(SxWidget *w, void *data)
                                                     : _("Couldn't write ~/.config/slynx/wm."));
 }
 
-/* ---- workspaces: how many (1 … 4), the WM's own setting, saved at once ---- */
-static SxWidget *DESK_RADIO[4];
+/* ---- workspaces: how many (1 … 8), the WM's own setting, saved at once ---- */
+#define MAX_DESKS 8
+static SxWidget *DESK_RADIO[MAX_DESKS];
 
 static void on_desks(SxWidget *w, void *data)
 {
@@ -980,14 +981,14 @@ static void build_screen(SysForm *f)
 
     form_heading(f, N_("Workspaces"));
     {
-        static const char *const N[4] = { "1", "2", "3", "4" };
-        int now = sx_setting_int("wm", "workspaces", 1, 1, 4);
-        for (int i = 0; i < 4; i++) {
+        static const char *const N[MAX_DESKS] = { "1", "2", "3", "4", "5", "6", "7", "8" };
+        int now = sx_setting_int("wm", "workspaces", 1, 1, MAX_DESKS);
+        for (int i = 0; i < MAX_DESKS; i++) {
             DESK_RADIO[i] = sx_radio_new(win, N[i], 97, i + 1 == now);
             sx_widget_on_change(DESK_RADIO[i], on_desks, (void *) (intptr_t) i);
         }
-        form_line_left(f, DESK_RADIO, 4);
-        form_text(f, N_("Ctrl+Alt+← → or 1 … 4 switches; with Shift the window goes along."));
+        form_line_left(f, DESK_RADIO, MAX_DESKS);
+        form_text(f, N_("Ctrl+Alt+← → or 1 … 8 switches; with Shift the window goes along."));
     }
     form_column(f, 0);
 }

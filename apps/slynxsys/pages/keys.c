@@ -142,7 +142,7 @@ static void build(SysForm *f)
     form_text(f, N_("Alt+Tab, Alt+Shift+Tab: the window before; and back\n"
                     "Super alone: slynxcontrol\n"
                     "Print: a picture of the screen; Super+Shift+S: of a part\n"
-                    "Ctrl+Alt+← / →, Ctrl+Alt+1 … 4: workspaces; with Shift the window goes along\n"
+                    "Ctrl+Alt+← / →, Ctrl+Alt+1 … 8: workspaces; with Shift the window goes along\n"
                     "Ctrl+Alt+Escape: frees a mouse or keyboard someone holds\n"
                     "Ctrl+Alt+F1 … F12: the text consoles (X's own)\n"
                     "Volume, mute, microphone, brightness, touchpad: the keyboard's own keys\n"

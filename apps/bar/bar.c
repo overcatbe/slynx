@@ -58,7 +58,7 @@ typedef struct {
 
 enum { K_S, K_PIN, K_TASK, K_TRAY, K_DESK, K_NET, K_SND, K_CLIP };
 enum { HIDE_NEVER, HIDE_MOUSE, HIDE_SMART };
-#define MAX_DESKS 4
+#define MAX_DESKS 8
 
 static struct {
     SxApp *a;

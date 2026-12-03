@@ -3932,9 +3932,9 @@ msgid "Workspaces"
 msgstr "Decks"
 
 #: apps/slynxsys/pages/appearance.c:865
-msgid "Ctrl+Alt+← → or 1 … 4 switches; with Shift the window goes along."
+msgid "Ctrl+Alt+← → or 1 … 8 switches; with Shift the window goes along."
 msgstr ""
-"Ctrl+Alt+← → or 1 … 4 takes the turbolift; with Shift the viewport rides "
+"Ctrl+Alt+← → or 1 … 8 takes the turbolift; with Shift the viewport rides "
 "along."
 
 #: apps/slynxsys/pages/appearance.c:878 apps/slynxsys/pages/docs.c:873

@@ -3922,8 +3922,8 @@ msgid "Workspaces"
 msgstr "Arbeitsflächn"
 
 #: apps/slynxsys/pages/appearance.c:865
-msgid "Ctrl+Alt+← → or 1 … 4 switches; with Shift the window goes along."
-msgstr "Ctrl+Alt+← → oder 1 … 4 schoit um; mit Shift geht des Fensta mit."
+msgid "Ctrl+Alt+← → or 1 … 8 switches; with Shift the window goes along."
+msgstr "Ctrl+Alt+← → oder 1 … 8 schoit um; mit Shift geht des Fensta mit."
 
 #: apps/slynxsys/pages/appearance.c:878 apps/slynxsys/pages/docs.c:873
 #: apps/slynxsys/pages/pages.c:79

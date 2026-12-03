@@ -61,7 +61,7 @@ title bar to move a window. A right click on the desktop opens the menu, a tap o
 slynxcontrol.
 
 Workspaces: one to start with, up to four ([slynxsys → Appearance → Screen](page:desktop/appearance/Screen)). Ctrl+Alt+← and → or
-Ctrl+Alt+1 … 4 change between them; with Shift the window you're in goes along.
+Ctrl+Alt+1 … 8 change between them; with Shift the window you're in goes along.
 
 ## slynxterm: the terminal
 

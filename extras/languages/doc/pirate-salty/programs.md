@@ -62,7 +62,7 @@ title bar to move a window. A right click on the deck opens the menu, a tap on S
 slynxcontrol.
 
 Decks (workspaces): one to start with, up to four ([slynxsys → Livery → Screen](page:desktop/appearance/Screen)). Ctrl+Alt+← and → or
-Ctrl+Alt+1 … 4 change between them; with Shift the window ye're in gets dragged along too.
+Ctrl+Alt+1 … 8 change between them; with Shift the window ye're in gets dragged along too.
 
 ## slynxterm: the terminal (the quarterdeck)
 

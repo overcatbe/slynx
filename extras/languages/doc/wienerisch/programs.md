@@ -65,7 +65,7 @@ zerreißt. Ziag an Titelbalkn, dann geht des Fensta mit. A Rechtsklick auf'n Des
 Menü auf, a Tippa auf Super mocht slynxcontrol auf.
 
 Arbeitsflächn: ane zum Aufangen, bis zu via ([slynxsys → Wia's ausschaut → Bildschirm](page:desktop/appearance/Screen)).
-Ctrl+Alt+← und → oder Ctrl+Alt+1 … 4 wechsln zwischn eana; mit Shift geht des Fensta, in dem'st
+Ctrl+Alt+← und → oder Ctrl+Alt+1 … 8 wechsln zwischn eana; mit Shift geht des Fensta, in dem'st
 bist, mit.
 
 ## slynxterm: as Terminal

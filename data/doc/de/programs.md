@@ -61,7 +61,7 @@ Titelleiste, um ein Fenster zu verschieben. Ein Rechtsklick auf den Desktop öff
 slynxcontrol.
 
 Arbeitsflächen: eine zu Beginn, bis zu vier ([slynxsys → Aussehen → Bildschirm](page:desktop/appearance/Screen)). Strg+Alt+← und → oder
-Strg+Alt+1 … 4 wechseln zwischen ihnen; mit Umschalt kommt das Fenster, in dem du bist, mit.
+Strg+Alt+1 … 8 wechseln zwischen ihnen; mit Umschalt kommt das Fenster, in dem du bist, mit.
 
 ## slynxterm: das Terminal
 

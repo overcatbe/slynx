@@ -62,7 +62,7 @@ a calm sea. Drag a title bar to move a window. A right click on the deck opens t
 Super opens slynxcontrol.
 
 Decks (workspaces): one to start with, up to four ([slynxsys → The ship's paint → Screen](page:desktop/appearance/Screen)).
-Ctrl+Alt+← and → or Ctrl+Alt+1 … 4 change between 'em; with Shift the window ye're in comes along
+Ctrl+Alt+← and → or Ctrl+Alt+1 … 8 change between 'em; with Shift the window ye're in comes along
 for the voyage.
 
 ## slynxterm: the terminal

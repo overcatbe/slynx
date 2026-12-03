@@ -3900,8 +3900,8 @@ msgid "Workspaces"
 msgstr "WERKSPACEZ"
 
 #: apps/slynxsys/pages/appearance.c:865
-msgid "Ctrl+Alt+← → or 1 … 4 switches; with Shift the window goes along."
-msgstr "Ctrl+Alt+← → OR 1 … 4 SWITCHEZ. WIF Shift TEH WINDOW COMEZ ALONG."
+msgid "Ctrl+Alt+← → or 1 … 8 switches; with Shift the window goes along."
+msgstr "Ctrl+Alt+← → OR 1 … 8 SWITCHEZ. WIF Shift TEH WINDOW COMEZ ALONG."
 
 #: apps/slynxsys/pages/appearance.c:878 apps/slynxsys/pages/docs.c:873
 #: apps/slynxsys/pages/pages.c:79

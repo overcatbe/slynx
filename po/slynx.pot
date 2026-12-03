@@ -6243,7 +6243,7 @@ msgid "Workspaces"
 msgstr ""
 
 #: apps/slynxsys/pages/appearance.c:974
-msgid "Ctrl+Alt+← → or 1 … 4 switches; with Shift the window goes along."
+msgid "Ctrl+Alt+← → or 1 … 8 switches; with Shift the window goes along."
 msgstr ""
 
 #: apps/slynxsys/pages/appearance.c:987 apps/slynxsys/pages/docs.c:874

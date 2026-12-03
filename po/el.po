@@ -6586,9 +6586,9 @@ msgid "Workspaces"
 msgstr "Χώροι εργασίας"
 
 #: apps/slynxsys/pages/appearance.c:974
-msgid "Ctrl+Alt+← → or 1 … 4 switches; with Shift the window goes along."
+msgid "Ctrl+Alt+← → or 1 … 8 switches; with Shift the window goes along."
 msgstr ""
-"Ctrl+Alt+← → ή 1 … 4 για εναλλαγή· με Shift πηγαίνει μαζί και το παράθυρο."
+"Ctrl+Alt+← → ή 1 … 8 για εναλλαγή· με Shift πηγαίνει μαζί και το παράθυρο."
 
 #: apps/slynxsys/pages/appearance.c:987 apps/slynxsys/pages/docs.c:874
 #: apps/slynxsys/pages/pages.c:81
