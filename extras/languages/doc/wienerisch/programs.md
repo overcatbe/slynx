@@ -70,8 +70,9 @@ bist, mit.
 
 Kacheln: a Arbeitsflächn kann a Vorlog hobn, auf da söbn Seitn: Hälftn, obn und untn, Drittl oda
 2×2. Ziag de Linien im Büdl, bis's passt, gib jedem Bereich a Programm (a Terminal kriagt a an
-Ordna), Übernehmen. Beim Anmeldn stengan's eh scho do; a jeds andre Programm landet auf da erstn
-Arbeitsflächn ohne Vorlog, und du mit. Mehrare in am Bereich: Reiter, Super+PgUp / PgDn. Vorlage
+Ordna), Übernehmen. Beim Anmeldn stengan's eh scho do; a jeds andre nimmt an leern Bereich, sunst
+kummt's ois Reiter dorthin, wo'st grod arbeitest. Do schwebt nix herum: ziag a Fensta (oda an Reiter)
+in an andern Bereich, der leicht auf, auslassn, passt. Mehrare in am Bereich: Reiter, Super+PgUp / PgDn. Vorlage
 entfernen haut ois zam: de Fensta gengan zua, de Einrichtung is wurscht.
 
 ## slynxterm: as Terminal

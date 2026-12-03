@@ -513,9 +513,9 @@ void workspaces_build(SysForm *f)
         form_line(f, ZN[z], two, 2);
     }
     form_group(f, G_TILED);
-    form_text(f, N_("A program for a zone starts there when you log in, and opens there when you start it on "
-                 "this workspace. Any other program opens on the first workspace without a template, and "
-                 "you go along. Several in one zone: tabs, Super+PgUp / PgDn."));
+    form_text(f, N_("A program for a zone starts there when you log in. Anything else you open here takes an "
+                 "empty zone, else a tab in the zone you work in. Drag a window or a tab to another zone; "
+                 "nothing floats here. Tabs: a click or Super+PgUp / PgDn."));
     W.remove = sx_button_new(win, _("Remove template …"), SX_BUTTON_DANGER);
     sx_widget_on_change(W.remove, on_remove, NULL);
     form_line_left(f, &W.remove, 1);

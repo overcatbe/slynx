@@ -92,6 +92,7 @@ typedef struct Client {
     int behind;                 /* in a stack (2+ in one zone), not the one shown */
     unsigned long zseq;         /* when it came into its zone: the stack's tabs in this order */
     int zx, zy, zw, zh;         /* where it was before its zone */
+    int loose;                  /* never in a zone: a dialog, a fixed size, a game, slynx's own */
     int for_desktop;            /* minimised by "show the desktop": it comes back with the next press */
     int fx_note;                /* slynxsys trying out shadows (1) and fades (2) unsaved; -1 none */
     unsigned fps;               /* the frame budget it has (_SLYNX_FPS, for slynxcap); 0 none */
@@ -112,6 +113,8 @@ static struct {
     int x, y, w, h;             /* the frame when it started */
     int keys;                   /* started from the keyboard (Alt+F7 / F8): no button held; a click
                                  * or Enter ends it, Escape cancels, the arrows move the pointer */
+    int moved;                  /* a window in a zone: really moved (past a few pixels), so it's
+                                 * dropped into the zone under the pointer when let go */
 } DRAG;
 
 static Time LAST_TITLE_CLICK;
@@ -793,6 +796,8 @@ static void read_n_desks(void);
 static Client *zone_refill(int desk, int zone);
 static void zone_front(Client *c);
 static void zone_leave(Client *c, int back);
+static void zone_join(Client *c, int z);
+static int zone_pick(Client *c, int d);
 
 /* ---- minimised: no panel to go to; the window waits in slynxcontrol (Super) ---- */
 static void end_drag(int cancel, Time t, const char *why);
@@ -925,6 +930,8 @@ static void move_to_desk(Client *c, int d)
         zone_leave(c, 0);               /* its zone was the old workspace's */
     c->desk = d;
     set_wm_desktop(c);
+    if (tiling_zones(d) && !c->loose && !c->fullscreen && c->zone < 0)
+        zone_join(c, zone_pick(c, d));  /* a template workspace: no floating there */
     show_desk();
 }
 
@@ -1087,11 +1094,11 @@ static void refit_maximized(void)
 }
 
 /* ---- tiling, part 2: putting windows into zones ----
- * Assigned = on its own workspace only: a new window there whose program is a zone's goes into
- * that zone (an empty one first, else onto its stack); any other new window goes to the first
- * workspace without a template, and we go along. Dialogs, fixed sizes, fullscreen games and
- * slynx's own little windows float. Moved by hand (a drag, Super+← / →): it leaves its zone.
- * _SLYNX_ZONE on its window keeps the zone over a restart. */
+ * A workspace with a template has no floating windows: every window there is in
+ * a zone (zone_pick: its program's zone, else an empty zone, else a tab in the zone you work in);
+ * a drag moves it to the zone it's let go over (they stack as tabs). Dialogs, fixed sizes,
+ * fullscreen games and slynx's own little windows stay loose. _SLYNX_ZONE on its window keeps the
+ * zone over a restart. */
 static Atom ZONE_ATOM;
 static unsigned long ZSEQ;
 
@@ -1219,6 +1226,54 @@ static void zone_flip(Client *c, int dir)
     zone_front(to);
     focus(to);
     raise_client(to);
+}
+
+/* ---- drag and drop between zones: the zone under the pointer lights up (a frame in the accent
+ * colour, four thin strips), the window goes there when let go ---- */
+static Window ZONE_HINT[4];
+
+static int zone_at(int desk, int rx, int ry)
+{
+    int ax, ay, aw, ah;
+    work_area(&ax, &ay, &aw, &ah);
+    for (int z = 0; z < tiling_zones(desk); z++) {
+        int x, y, w, h;
+        tiling_rect(desk, z, ax, ay, aw, ah, &x, &y, &w, &h);
+        if (rx >= x && rx < x + w && ry >= y && ry < y + h)
+            return z;
+    }
+    return -1;
+}
+
+static void zone_hint_hide(void)
+{
+    for (int i = 0; i < 4; i++)
+        if (ZONE_HINT[i])
+            XUnmapWindow(D, ZONE_HINT[i]);
+}
+
+static void zone_hint(Client *c, int rx, int ry)
+{
+    int z = zone_at(c->desk, rx, ry);
+    if (z < 0) {
+        zone_hint_hide();
+        return;
+    }
+    int ax, ay, aw, ah, x, y, w, h, t = sx_px(A, 3) > 2 ? sx_px(A, 3) : 3;
+    work_area(&ax, &ay, &aw, &ah);
+    tiling_rect(c->desk, z, ax, ay, aw, ah, &x, &y, &w, &h);
+    int r[4][4] = { { x, y, w, t }, { x, y + h - t, w, t }, { x, y, t, h }, { x + w - t, y, t, h } };
+    for (int i = 0; i < 4; i++) {
+        if (!ZONE_HINT[i]) {
+            XSetWindowAttributes at = { .override_redirect = True, .background_pixel = A->theme.accent.pixel };
+            ZONE_HINT[i] = XCreateWindow(D, ROOT, 0, 0, 1, 1, 0, CopyFromParent, InputOutput, CopyFromParent,
+                                         CWOverrideRedirect | CWBackPixel, &at);
+        }
+        XSetWindowBackground(D, ZONE_HINT[i], A->theme.accent.pixel);   /* the theme may have changed */
+        XMoveResizeWindow(D, ZONE_HINT[i], r[i][0], r[i][1], (unsigned) r[i][2], (unsigned) r[i][3]);
+        XMapRaised(D, ZONE_HINT[i]);
+        XClearWindow(D, ZONE_HINT[i]);
+    }
 }
 
 /* a window that never goes into a zone */
@@ -1370,9 +1425,47 @@ static int pending_for(Window w, const char *cls, const char *inst, int *zone)
     return -1;
 }
 
-/* a new window (fresh) or one found at a restart: its zone, or another workspace.
- * Returns the workspace to go to, -1 none. */
-static int tile_new(Client *c, int fresh, Window parent, Atom type)
+static int zone_empty(int desk, int z, const Client *but)
+{
+    for (Client *o = CLIENTS; o; o = o->next)
+        if (o != but && o->zone == z && o->desk == desk && !o->minimized)
+            return 0;
+    return 1;
+}
+
+/* where c goes on template workspace d: its program's zone (empty first, else onto its stack),
+ * else an empty zone without a program of its own, else a tab in the zone of the window you work
+ * in (zone 1 if none). A zone kept for a program stays free for it. */
+static int zone_pick(Client *c, int d)
+{
+    XClassHint ch = { 0 };
+    XGetClassHint(D, c->win, &ch);
+    int z = -1, first = -1;
+    for (int k = tiling_zone_for(d, ch.res_class, ch.res_name, 0); k >= 0;
+         k = tiling_zone_for(d, ch.res_class, ch.res_name, k + 1)) {
+        if (first < 0)
+            first = k;
+        if (zone_empty(d, k, c)) {
+            z = k;
+            break;
+        }
+    }
+    if (ch.res_name)
+        XFree(ch.res_name);
+    if (ch.res_class)
+        XFree(ch.res_class);
+    if (z < 0)
+        z = first;
+    for (int k = 0; z < 0 && k < tiling_zones(d); k++)
+        if (!TILES[d].prog[k] && zone_empty(d, k, c))
+            z = k;
+    if (z < 0 && FOCUS && FOCUS != c && FOCUS->desk == d && FOCUS->zone >= 0)
+        z = FOCUS->zone;
+    return z < 0 ? 0 : z;
+}
+
+/* a new window (fresh) or one found at a restart: its zone on a template workspace */
+static void tile_new(Client *c, int fresh, Window parent, Atom type)
 {
     if (!ZONE_ATOM)
         ZONE_ATOM = XInternAtom(D, "_SLYNX_ZONE", False);
@@ -1388,11 +1481,12 @@ static int tile_new(Client *c, int fresh, Window parent, Atom type)
             c->desk = d;
             set_wm_desktop(c);
             zone_join(c, z);
-            return -1;
+            return;
         }
     }
-    if (!tiling_zones(c->desk) || floats(c, parent, type))
-        return -1;
+    c->loose = floats(c, parent, type);
+    if (!tiling_zones(c->desk) || c->loose)
+        return;
     if (!fresh) {                       /* a restart: the zone it had */
         Atom t;
         int fmt;
@@ -1404,49 +1498,26 @@ static int tile_new(Client *c, int fresh, Window parent, Atom type)
                 zone_join(c, (int) v[0]);
             XFree(v);
         }
-        return -1;
+        if (c->zone < 0)                /* none kept: as a new one */
+            zone_join(c, zone_pick(c, c->desk));
+        return;
     }
-    XClassHint ch = { 0 };
-    XGetClassHint(D, c->win, &ch);
-    int z = -1, first = -1;
-    for (int k = tiling_zone_for(c->desk, ch.res_class, ch.res_name, 0); k >= 0;
-         k = tiling_zone_for(c->desk, ch.res_class, ch.res_name, k + 1)) {
-        if (first < 0)
-            first = k;
-        int taken = 0;
-        for (Client *o = CLIENTS; o && !taken; o = o->next)
-            if (o != c && o->zone == k && o->desk == c->desk && !o->minimized)
-                taken = 1;
-        if (!taken) {
-            z = k;                      /* an empty zone for it */
-            break;
-        }
-    }
-    if (ch.res_name)
-        XFree(ch.res_name);
-    if (ch.res_class)
-        XFree(ch.res_class);
-    if (z < 0)
-        z = first;                      /* all full: onto the first one's stack */
-    if (z >= 0) {
-        zone_join(c, z);
-        return -1;
-    }
-    int free_desk = tiling_free_desk(N_DESKS);  /* not this workspace's: to the free one */
-    if (free_desk < 0 || free_desk == c->desk)
-        return -1;
-    c->desk = free_desk;
-    set_wm_desktop(c);
-    return free_desk;
+    zone_join(c, zone_pick(c, c->desk));
+    return;
 }
 
-/* slynxsys saved the templates: zones anew; a window whose zone is gone stays where it is */
+/* slynxsys saved the templates: zones anew. A workspace without one now: its windows stay where
+ * they are, free. One with a template: every window into a zone (a zone gone: picked anew) */
 static void tiling_saved(void)
 {
     tiling_load();
     for (Client *c = CLIENTS; c; c = c->next)
-        if (c->zone >= 0 && c->zone >= tiling_zones(c->desk))
+        if (c->zone >= 0 && !tiling_zones(c->desk))
             zone_leave(c, 0);
+    for (Client *c = CLIENTS; c; c = c->next)
+        if (c->desk >= 0 && tiling_zones(c->desk) && !c->loose && !c->fullscreen &&
+            (c->zone < 0 || c->zone >= tiling_zones(c->desk)))
+            zone_join(c, zone_pick(c, c->desk));
     for (Client *c = CLIENTS; c; c = c->next)
         if (c->zone >= 0)
             zone_place(c);
@@ -1585,7 +1656,7 @@ static void manage(Window w)
     set_wm_desktop(c);
     c->next = CLIENTS;
     CLIENTS = c;
-    int go = tile_new(c, wa.map_state != IsViewable, parent, type);   /* its zone, or the free workspace */
+    tile_new(c, wa.map_state != IsViewable, parent, type);   /* a template workspace: its zone */
     apply_geometry(c);
     XMapWindow(D, w);
     XMapWindow(D, c->frame);
@@ -1610,11 +1681,7 @@ static void manage(Window w)
         }
         XFree(st);
     }
-    if (go >= 0) {                      /* not this workspace's program: to the free one, with you */
-        go_desk(go);
-        focus(c);
-        raise_client(c);
-    } else if (c->desk >= 0 && c->desk != CUR_DESK) {
+    if (c->desk >= 0 && c->desk != CUR_DESK) {
         /* on another workspace (a login program for its zone): hidden there, the focus stays here */
         show_desk();
         Client *n = NULL;
@@ -1714,12 +1781,14 @@ static void start_drag(Client *c, int mode, int edges, int rx, int ry, Time t)
 {
     if (c->fullscreen || (c->maximized && mode == DRAG_RESIZE))
         return;
+    if (c->zone >= 0 && mode == DRAG_RESIZE)
+        return;                         /* in a zone its size is the zone's (slynxsys: the lines) */
     /* the mouse is ours until it's let go; if another program holds it (a menu just closing),
      * there is no drag: we'd never hear the release */
     if (XGrabPointer(D, ROOT, False, ButtonPressMask | ButtonReleaseMask | PointerMotionMask, GrabModeAsync, GrabModeAsync, None,
                      mode == DRAG_MOVE ? CUR_MOVE : cursor_for(edges), t) != GrabSuccess)
         return;
-    DRAG = (typeof(DRAG)) { mode, edges, c, rx, ry, c->x, c->y, c->w, c->h, 0 };
+    DRAG = (typeof(DRAG)) { mode, edges, c, rx, ry, c->x, c->y, c->w, c->h, 0, 0 };
     c->tiled = 0;                       /* moved by hand: Super+↓ no longer takes it back */
     /* when and where it began, for a drag that won't end (26 Nov: a resize held mouse and keyboard
      * after Chromium was minimised, and the log only said that it ended) */
@@ -1747,7 +1816,27 @@ static void end_drag(int cancel, Time t, const char *why)
         strftime(when, sizeof when, "%H:%M:%S", localtime(&now));
         fprintf(stderr, "slynx-wm %s: a %s ended: %s\n", when, DRAG.mode == DRAG_MOVE ? "move" : "resize", why);
     }
-    if (cancel && DRAG.c) {
+    if (DRAG.c && DRAG.c->zone >= 0 && DRAG.mode == DRAG_MOVE) {
+        /* a template workspace: dropped into the zone under the pointer (back into its own when
+         * cancelled, not really moved, or let go outside every zone) */
+        Client *c = DRAG.c;
+        zone_hint_hide();
+        int z = -1;
+        if (!cancel && DRAG.moved) {
+            Window r, ch;
+            int rx, ry, wx, wy;
+            unsigned mask;
+            if (XQueryPointer(D, ROOT, &r, &ch, &rx, &ry, &wx, &wy, &mask))
+                z = zone_at(c->desk, rx, ry);
+        }
+        if (z >= 0 && z != c->zone) {
+            zone_join(c, z);
+            focus(c);
+            raise_client(c);
+        } else {
+            zone_place(c);
+        }
+    } else if (cancel && DRAG.c) {
         Client *c = DRAG.c;
         c->x = DRAG.x, c->y = DRAG.y, c->w = DRAG.w, c->h = DRAG.h;
         apply_geometry(c);
@@ -1761,10 +1850,22 @@ static void drag_to(int rx, int ry)
 {
     Client *c = DRAG.c;
     int dx = rx - DRAG.px, dy = ry - DRAG.py;
-    if (c->zone >= 0) {                 /* moved by hand, really: out of its zone, free */
-        if (abs(dx) < sx_px(A, 8) && abs(dy) < sx_px(A, 8))
+    if (c->zone >= 0 && DRAG.mode == DRAG_MOVE) {   /* in a zone: it follows, the target lights up */
+        if (!DRAG.moved && abs(dx) < sx_px(A, 8) && abs(dy) < sx_px(A, 8))
             return;
-        zone_leave(c, 0);
+        if (!DRAG.moved && c->maximized) {   /* back to its zone's size first, under the pointer */
+            double f = (double) (DRAG.px - c->x) / c->w;
+            set_maximized(c, 0);
+            DRAG.x = DRAG.px - (int) (f * c->w);
+            DRAG.y = DRAG.py - c->t / 2 - c->b;
+        }
+        DRAG.moved = 1;
+        c->x = DRAG.x + dx;
+        c->y = DRAG.y + dy;
+        XMoveWindow(D, c->frame, c->x, c->y);
+        place_grip(c);
+        zone_hint(c, rx, ry);
+        return;
     }
     if (DRAG.mode == DRAG_MOVE && c->maximized) {
         /* pulling a maximised window away: once the pointer has really moved, it comes back to
@@ -1876,10 +1977,11 @@ static void on_button_press(XButtonEvent *e)
         int bx, by, bw, bh;
         button_box(c, N_BUTTONS, &bx, &by, &bw, &bh);
         int tw = (bx - c->b) / ns, i = tw > 0 ? (e->x - c->b) / tw : -1;
-        if (i >= 0 && i < ns && st[i] != c) {
+        if (i >= 0 && i < ns && st[i] != c) {   /* shown; held and pulled: dragged to another zone */
             zone_front(st[i]);
             focus(st[i]);
             raise_client(st[i]);
+            start_drag(st[i], DRAG_MOVE, 0, e->x_root, e->y_root, e->time);
             return;
         }
     }
@@ -1897,7 +1999,7 @@ static void snap(Client *c, int rx, int ry)
 {
     int sw, sh, edge = sx_px(A, TOUCH ? 12 : 2);     /* a finger stops a little short of the edge */
     screen_size(&sw, &sh);
-    if (c->fullscreen || c->maximized)
+    if (c->fullscreen || c->maximized || c->zone >= 0)
         return;
     if (ry <= edge) {
         set_maximized(c, 1);
@@ -2338,9 +2440,8 @@ static void start_menu_with(const char *args)
 /* Super+← / →: the left or right half of the work area; Super+↓ brings it back */
 static void tile(Client *c, int right)
 {
-    if (c->fullscreen)
-        return;
-    zone_leave(c, 0);
+    if (c->fullscreen || c->zone >= 0)
+        return;                         /* in a zone: zones are moved between by dragging */
     if (c->maximized)
         set_maximized(c, 0);
     if (!c->tiled)

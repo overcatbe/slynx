@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 20:25+0200\n"
+"POT-Creation-Date: 2026-12-03 20:40+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: German\n"
@@ -7037,13 +7037,19 @@ msgid ""
 msgid_plural ""
 "Remove the template from workspace %d? Its %d windows close and its setup is "
 "forgotten."
-msgstr[0] "Die Vorlage von Arbeitsfläche %d entfernen? Ihr Fenster schließt sich, und ihre Einrichtung ist vergessen."
-msgstr[1] "Die Vorlage von Arbeitsfläche %d entfernen? Ihre %d Fenster schließen sich, und ihre Einrichtung ist vergessen."
+msgstr[0] ""
+"Die Vorlage von Arbeitsfläche %d entfernen? Ihr Fenster schließt sich, und "
+"ihre Einrichtung ist vergessen."
+msgstr[1] ""
+"Die Vorlage von Arbeitsfläche %d entfernen? Ihre %d Fenster schließen sich, "
+"und ihre Einrichtung ist vergessen."
 
 #: apps/slynxsys/pages/workspaces.c:420
 #, c-format
 msgid "Remove the template from workspace %d? Its setup is forgotten."
-msgstr "Die Vorlage von Arbeitsfläche %d entfernen? Ihre Einrichtung ist dann vergessen."
+msgstr ""
+"Die Vorlage von Arbeitsfläche %d entfernen? Ihre Einrichtung ist dann "
+"vergessen."
 
 #: apps/slynxsys/pages/workspaces.c:422 apps/slynxsys/pages/autostart.c:258
 #: apps/slynxsys/pages/input.c:299 apps/slynxsys/pages/ssh.c:356
@@ -7084,7 +7090,9 @@ msgstr "2×2"
 msgid ""
 "Drag the lines (2×2: also the point where they cross). Ctrl+Alt+1 … 8 "
 "switches workspaces; with Shift the window goes along."
-msgstr "Zieh die Linien (bei 2×2 auch den Punkt, wo sie sich kreuzen). Strg+Alt+1 … 8 wechselt die Arbeitsfläche; mit Umschalt kommt das Fenster mit."
+msgstr ""
+"Zieh die Linien (bei 2×2 auch den Punkt, wo sie sich kreuzen). Strg+Alt+1 … "
+"8 wechselt die Arbeitsfläche; mit Umschalt kommt das Fenster mit."
 
 #: apps/slynxsys/pages/workspaces.c:503
 msgid "Zones"
@@ -7112,11 +7120,11 @@ msgstr "Bereich 4"
 
 #: apps/slynxsys/pages/workspaces.c:516
 msgid ""
-"A program for a zone starts there when you log in, and opens there when you "
-"start it on this workspace. Any other program opens on the first workspace "
-"without a template, and you go along. Several in one zone: tabs, "
-"Super+PgUp / PgDn."
-msgstr "Ein Programm für einen Bereich startet dort, wenn du dich anmeldest, und öffnet sich dort, wenn du es auf dieser Arbeitsfläche startest. Jedes andere Programm öffnet sich auf der ersten Arbeitsfläche ohne Vorlage, und du kommst mit. Mehrere in einem Bereich: Reiter, Super+PgUp / PgDn."
+"A program for a zone starts there when you log in. Anything else you open "
+"here takes an empty zone, else a tab in the zone you work in. Drag a window "
+"or a tab to another zone; nothing floats here. Tabs: a click or Super+PgUp / "
+"PgDn."
+msgstr "Ein Programm für einen Bereich startet dort, wenn du dich anmeldest. Alles andere, was du hier öffnest, nimmt einen leeren Bereich, sonst einen Reiter im Bereich, in dem du arbeitest. Zieh ein Fenster oder einen Reiter in einen anderen Bereich; hier schwebt nichts frei. Reiter: ein Klick oder Super+PgUp / PgDn."
 
 #: apps/slynxsys/pages/workspaces.c:519
 msgid "Remove template …"

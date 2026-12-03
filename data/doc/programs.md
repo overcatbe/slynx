@@ -70,12 +70,13 @@ Tiling: a workspace can have a template, set on the same page: halves, top and b
 gets a folder), Apply. From then on:
 
 - at login those programs start in their zones (4 terminals waiting on workspace 2);
-- a zone's program started while you're on that workspace goes into its zone; any other program
-  opens on the first workspace without a template, and you go along;
+- a zone's program goes into its zone; anything else you open there takes an empty zone, else a
+  tab in the zone you work in;
 - several windows in one zone are a stack: tabs in the title bar, a click or Super+PgUp / PgDn
   switches;
-- the window menu (Alt+Space) has To workspace → Workspace 2 → Zone 1 … 4;
-- dragging a window by hand, or Super+← / →, takes it out of its zone.
+- nothing floats on a workspace with a template: drag a window (or one tab of a stack) to another
+  zone, it lights up, let go and it's there;
+- the window menu (Alt+Space) has To workspace → Workspace 2 → Zone 1 … 4.
 
 Starting again means starting the program again, not its tabs, open files or ssh sessions. Remove
 template is a real reset: the workspace's windows close and its setup is forgotten.

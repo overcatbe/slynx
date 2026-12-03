@@ -66,8 +66,9 @@ Ctrl+Alt+1 … 8 change between them; with Shift the window ye're in gets dragge
 
 Tiling: a deck can have a bloody template, same page: halves, top and bottom, thirds or 2×2. Drag
 the lines till it's right, pick a program for every zone (terminals get a folder), Apply. At login
-they're all at their posts; anything else gets thrown to the first deck without a template, and so
-do ye. Several in one zone: tabs, Super+PgUp / PgDn. Remove template means it: the deck's windows
+they're all at their posts; anything else grabs an empty zone, or gets shoved in as a tab where ye
+are. Nothing floats about on a templated deck: drag the damn window (or a tab) to another zone and
+let go. Several in one zone: tabs, Super+PgUp / PgDn. Remove template means it: the deck's windows
 close and the lot is forgotten.
 
 ## slynxterm: the terminal (the quarterdeck)

@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 20:25+0200\n"
+"POT-Creation-Date: 2026-12-03 20:40+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: Greek\n"
@@ -7061,13 +7061,18 @@ msgid ""
 msgid_plural ""
 "Remove the template from workspace %d? Its %d windows close and its setup is "
 "forgotten."
-msgstr[0] "Αφαίρεση του προτύπου από τον χώρο εργασίας %d; Το παράθυρό του κλείνει και η ρύθμισή του ξεχνιέται."
-msgstr[1] "Αφαίρεση του προτύπου από τον χώρο εργασίας %d; Τα %d παράθυρά του κλείνουν και η ρύθμισή του ξεχνιέται."
+msgstr[0] ""
+"Αφαίρεση του προτύπου από τον χώρο εργασίας %d; Το παράθυρό του κλείνει και "
+"η ρύθμισή του ξεχνιέται."
+msgstr[1] ""
+"Αφαίρεση του προτύπου από τον χώρο εργασίας %d; Τα %d παράθυρά του κλείνουν "
+"και η ρύθμισή του ξεχνιέται."
 
 #: apps/slynxsys/pages/workspaces.c:420
 #, c-format
 msgid "Remove the template from workspace %d? Its setup is forgotten."
-msgstr "Αφαίρεση του προτύπου από τον χώρο εργασίας %d; Η ρύθμισή του ξεχνιέται."
+msgstr ""
+"Αφαίρεση του προτύπου από τον χώρο εργασίας %d; Η ρύθμισή του ξεχνιέται."
 
 #: apps/slynxsys/pages/workspaces.c:422 apps/slynxsys/pages/autostart.c:258
 #: apps/slynxsys/pages/input.c:299 apps/slynxsys/pages/ssh.c:356
@@ -7108,7 +7113,9 @@ msgstr "2×2"
 msgid ""
 "Drag the lines (2×2: also the point where they cross). Ctrl+Alt+1 … 8 "
 "switches workspaces; with Shift the window goes along."
-msgstr "Σύρετε τις γραμμές (στο 2×2 και το σημείο όπου διασταυρώνονται). Τα Ctrl+Alt+1 … 8 αλλάζουν χώρο εργασίας· με Shift έρχεται μαζί και το παράθυρο."
+msgstr ""
+"Σύρετε τις γραμμές (στο 2×2 και το σημείο όπου διασταυρώνονται). Τα "
+"Ctrl+Alt+1 … 8 αλλάζουν χώρο εργασίας· με Shift έρχεται μαζί και το παράθυρο."
 
 #: apps/slynxsys/pages/workspaces.c:503
 msgid "Zones"
@@ -7136,11 +7143,11 @@ msgstr "Περιοχή 4"
 
 #: apps/slynxsys/pages/workspaces.c:516
 msgid ""
-"A program for a zone starts there when you log in, and opens there when you "
-"start it on this workspace. Any other program opens on the first workspace "
-"without a template, and you go along. Several in one zone: tabs, "
-"Super+PgUp / PgDn."
-msgstr "Ένα πρόγραμμα για μια περιοχή ξεκινά εκεί όταν συνδέεστε, και ανοίγει εκεί όταν το ξεκινάτε σε αυτόν τον χώρο εργασίας. Κάθε άλλο πρόγραμμα ανοίγει στον πρώτο χώρο εργασίας χωρίς πρότυπο, και πηγαίνετε κι εσείς εκεί. Πολλά σε μία περιοχή: καρτέλες, Super+PgUp / PgDn."
+"A program for a zone starts there when you log in. Anything else you open "
+"here takes an empty zone, else a tab in the zone you work in. Drag a window "
+"or a tab to another zone; nothing floats here. Tabs: a click or Super+PgUp / "
+"PgDn."
+msgstr "Ένα πρόγραμμα για μια περιοχή ξεκινά εκεί όταν συνδέεστε. Οτιδήποτε άλλο ανοίξετε εδώ παίρνει μια άδεια περιοχή, αλλιώς μια καρτέλα στην περιοχή όπου δουλεύετε. Σύρετε ένα παράθυρο ή μια καρτέλα σε άλλη περιοχή· εδώ τίποτα δεν αιωρείται. Καρτέλες: ένα κλικ ή Super+PgUp / PgDn."
 
 #: apps/slynxsys/pages/workspaces.c:519
 msgid "Remove template …"

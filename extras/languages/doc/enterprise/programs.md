@@ -71,8 +71,9 @@ Ctrl+Alt+1 … 8 take the turbolift between them; with Shift the viewport you're
 
 Tiling: a deck can carry a configuration, same console: halves, top and bottom, thirds or 2×2. Drag
 the bulkheads in the schematic until it's right, assign a program to each section (a terminal also
-gets a folder), Apply. At duty shift start they report to their sections; anything else is beamed
-to the first deck without a configuration, and you with it. Several in one section: tabs,
+gets a folder), Apply. At duty shift start they report to their sections; anything else takes an
+empty section, or docks as a tab where you're on duty. Nothing drifts on a configured deck: tow a
+viewport (or a tab) to another section, it lights up, release. Several in one section: tabs,
 Super+PgUp / PgDn. Remove template is a full decommission: the deck's viewports close and its
 configuration is purged.
 

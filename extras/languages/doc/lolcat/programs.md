@@ -66,8 +66,9 @@ Ctrl+Alt+1 … 8 change between dem; wif Shift teh window ur in comez along.
 
 TILEZ: a werkspace can haz a template, same page: halvz, top an bottom, thirdz or 2×2. Drag teh
 linez til it fitz, pick a program 4 every zone (terminalz get a folder 2), Apply. At login dey all
-sit in their boxez like good catz; any other program goez to teh first werkspace wif no template,
-an u go 2. Many in one zone: tabz, Super+PgUp / PgDn. Remove template = ALL GONE: teh windowz
+sit in their boxez like good catz; any other program takez an empty box, or becomez a tab where u
+iz. NO FLOATIN: drag a window (or a tab) 2 another zone, it glowz, let go. Many in one zone: tabz,
+Super+PgUp / PgDn. Remove template = ALL GONE: teh windowz
 close an teh setup iz forgotted.
 
 ## slynxterm: TEH YELLBOX

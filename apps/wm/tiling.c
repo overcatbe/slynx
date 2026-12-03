@@ -130,11 +130,3 @@ int tiling_zone_for(int desk, const char *cls, const char *inst, int start)
             return z;
     return -1;
 }
-
-int tiling_free_desk(int n_desks)
-{
-    for (int d = 0; d < n_desks && d < TILE_MAX_DESKS; d++)
-        if (!tiling_zones(d))
-            return d;
-    return n_desks > TILE_MAX_DESKS ? TILE_MAX_DESKS : -1;
-}

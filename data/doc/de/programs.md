@@ -70,13 +70,13 @@ Drittel oder 2×2. Zieh die Linien im Bild, bis es passt, wähl für jeden Berei
 Terminal bekommt auch einen Ordner), Übernehmen. Ab dann:
 
 - beim Anmelden starten diese Programme in ihren Bereichen (4 Terminals warten auf Arbeitsfläche 2);
-- das Programm eines Bereichs, gestartet, während du auf dieser Arbeitsfläche bist, kommt in seinen
-  Bereich; jedes andere Programm öffnet sich auf der ersten Arbeitsfläche ohne Vorlage, und du kommst
-  mit;
+- das Programm eines Bereichs kommt in seinen Bereich; alles andere, was du dort öffnest, nimmt einen
+  leeren Bereich, sonst einen Reiter im Bereich, in dem du arbeitest;
 - mehrere Fenster in einem Bereich sind ein Stapel: Reiter in der Titelleiste, ein Klick oder
   Super+PgUp / PgDn wechselt;
-- das Fenstermenü (Alt+Leertaste) hat Auf Arbeitsfläche → Arbeitsfläche 2 → Bereich 1 … 4;
-- ein Fenster von Hand ziehen, oder Super+← / →, nimmt es aus seinem Bereich.
+- auf einer Arbeitsfläche mit Vorlage schwebt nichts frei: zieh ein Fenster (oder einen Reiter eines
+  Stapels) in einen anderen Bereich, er leuchtet auf, loslassen, und es ist dort;
+- das Fenstermenü (Alt+Leertaste) hat Auf Arbeitsfläche → Arbeitsfläche 2 → Bereich 1 … 4.
 
 Neu starten heißt: das Programm neu starten, nicht seine Reiter, offenen Dateien oder ssh-Sitzungen.
 Vorlage entfernen setzt wirklich alles zurück: die Fenster der Arbeitsfläche schließen sich, ihre

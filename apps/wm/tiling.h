@@ -29,6 +29,5 @@ int tiling_zones(int desk);             /* how many zones workspace desk (0 …)
 void tiling_rect(int desk, int z, int ax, int ay, int aw, int ah, int *x, int *y, int *w, int *h);
 /* the first zone of desk whose program a window of this WM_CLASS is, -1 none */
 int tiling_zone_for(int desk, const char *cls, const char *inst, int start);
-int tiling_free_desk(int n_desks);      /* the first workspace without a template, -1 none */
 
 #endif

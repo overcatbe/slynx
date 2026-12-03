@@ -69,9 +69,9 @@ along.
 
 Tiling: a workspace may bear a pattern, upon the same page: halves, top and bottom, thirds or 2×2.
 Draw the lines in the scrying glass till it pleaseth thee, bind a program to each zone (a terminal
-also to a folder), Apply. At thy coming they are summoned to their zones; any other program appears
-upon the first workspace without a pattern, and thou with it. Several in one zone: tabs,
-Super+PgUp / PgDn. Remove template unmakes it wholly: the workspace's windows close, its pattern
+also to a folder), Apply. At thy coming they are summoned to their zones; any other taketh an empty
+zone, else a tab where thou workest. Nought floateth upon a patterned workspace: bear a window (or a
+tab) to another zone, it gloweth, release it. Several in one zone: tabs, Super+PgUp / PgDn. Remove template unmakes it wholly: the workspace's windows close, its pattern
 is forgotten.
 
 ## slynxterm: the Crucible

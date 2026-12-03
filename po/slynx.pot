@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 20:25+0200\n"
+"POT-Creation-Date: 2026-12-03 20:40+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -6766,10 +6766,10 @@ msgstr ""
 
 #: apps/slynxsys/pages/workspaces.c:516
 msgid ""
-"A program for a zone starts there when you log in, and opens there when you "
-"start it on this workspace. Any other program opens on the first workspace "
-"without a template, and you go along. Several in one zone: tabs, "
-"Super+PgUp / PgDn."
+"A program for a zone starts there when you log in. Anything else you open "
+"here takes an empty zone, else a tab in the zone you work in. Drag a window "
+"or a tab to another zone; nothing floats here. Tabs: a click or Super+PgUp / "
+"PgDn."
 msgstr ""
 
 #: apps/slynxsys/pages/workspaces.c:519

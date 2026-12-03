@@ -67,9 +67,9 @@ for the voyage.
 
 Tiling: a deck can have a chart, on the same page: halves, top and bottom, thirds or 2×2. Haul the
 lines in the picture till she sits right, give every zone its hand (a terminal gets a folder too),
-Apply. At sign-on the crew musters in their zones; a zone's program started on that deck takes its
-berth, any other sails to the first deck without a chart, and ye go along. Several in one zone: tabs
-in the title bar, Super+PgUp / PgDn. Remove template scuttles it all: the deck's windows close and
+Apply. At sign-on the crew musters in their zones; anyone else comin' aboard takes an empty berth,
+else bunks as a tab where ye stand. Nothin' drifts loose on a charted deck: haul a window (or a tab)
+to another zone, she lights up, let go. Several in one zone: tabs, Super+PgUp / PgDn. Remove template scuttles it all: the deck's windows close and
 its chart is forgotten.
 
 ## slynxterm: the terminal
