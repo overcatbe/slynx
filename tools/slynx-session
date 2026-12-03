@@ -54,12 +54,6 @@ export TERMINAL="$BIN/slynxterm"                    # copy: Ctrl+Shift+C, paste:
 # the usual home folders (Desktop, Documents, Downloads …) and ~/.config/user-dirs.dirs, as other
 # desktops do through /etc/xdg/autostart: only what is missing, nothing moved or renamed
 command -v xdg-user-dirs-update >/dev/null && xdg-user-dirs-update
-# the one wallpapers folder (~/.local/share/slynx/wallpapers, where Choose… opens) and in it the one
-# default picture, slynx.svg: put there afresh at every login, so it is always this slynx's
-walls="${XDG_DATA_HOME:-$HOME/.local/share}/slynx/wallpapers"
-if [ -r "$DATA/wallpapers/slynx.svg" ]; then
-    mkdir -p "$walls" && cp -f "$DATA/wallpapers/slynx.svg" "$walls/slynx.svg"
-fi
 # D-Bus services a package added since the last login: blocked until you decide, before anything
 # can ask for them (slynxsys → autostart → On demand); the first time, everything there is allowed
 new_services=$("$BIN/slynxsys" --guard)

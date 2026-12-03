@@ -123,17 +123,9 @@ static void choose_picture(SxWidget *w, void *data)
     (void) data;
     if (CHOOSING)
         return;
-    /* the wallpapers folder (~/.local/share/slynx/wallpapers: imported themes put their pictures
-     * there, yours may live there too), made if it isn't there; millerSX shows them as pictures,
-     * and from there you go anywhere else */
+    /* slynx's wallpapers folder (installed with it: slynx.svg); from there you go anywhere else */
     char start[1024];
-    const char *home = getenv("HOME"), *xdg = getenv("XDG_DATA_HOME");
-    if (xdg && *xdg == '/')
-        snprintf(start, sizeof start, "%s/slynx/wallpapers", xdg);
-    else
-        snprintf(start, sizeof start, "%s/.local/share/slynx/wallpapers", home ? home : "");
-    if (sx_mkdirs(start, 0755) != 0)
-        snprintf(start, sizeof start, "%s", home ? home : "/");
+    sx_wallpapers_dir(start, sizeof start);
     char *argv[] = { "millersx", "--choose", "file", start, NULL };
     if (sx_run_async(w->win->app, argv, NULL, NULL, SX_RUN_QUIET, picture_chosen, NULL) >= 0)
         CHOOSING = 1;
@@ -795,8 +787,8 @@ static void on_tab(SxWidget *w, void *data)
 /* ---- Import… and Export…: a theme is one small text file; its wallpaper travels beside it ----
  * Import: a theme file you picked goes into ~/.config/slynx/themes (another name if one is there
  * already: "lynx 2"); if it names a picture (desktop-picture: its file name counts, the path
- * doesn't) and that picture lies next to the theme file, it goes into ~/.local/share/slynx/wallpapers
- * and the theme points there. From the internet, so checked: only "key = value" lines and comments,
+ * doesn't) and that picture lies next to the theme file, the theme points at it there (nothing is
+ * copied anywhere). From the internet, so checked: only "key = value" lines and comments,
  * at most 64 KB; the picture a real one (PNG, JPEG, WebP, SVG), at most 32 MB.
  * Export: the theme file and its picture (the file name only in the copy) into a folder you pick. */
 #define THEME_MAX (64 * 1024)
@@ -916,21 +908,9 @@ static void import_theme(const char *path)
             snprintf(from, sizeof from, "%.*s/%s", (int) (fbase - path - 1), path, pic);
         else
             snprintf(from, sizeof from, "%s", pic);
-        struct stat ps;
-        if (stat(from, &ps) == 0 && S_ISREG(ps.st_mode) && ps.st_size <= PICTURE_MAX && sx_pic_is_picture(from)) {
-            char wdir[1024];
-            const char *home = getenv("HOME");
-            const char *xdg = getenv("XDG_DATA_HOME");
-            if (xdg && *xdg == '/')
-                snprintf(wdir, sizeof wdir, "%s/slynx/wallpapers", xdg);
-            else
-                snprintf(wdir, sizeof wdir, "%s/.local/share/slynx/wallpapers", home ? home : "");
-            sx_mkdirs(wdir, 0755);
-            char stem[400], *ext = strrchr(cleaned, '.');
-            snprintf(stem, sizeof stem, "%.*s", ext ? (int) (ext - cleaned) : (int) strlen(cleaned), cleaned);
-            if (!free_path(wdir, stem, ext ? ext : "", wp, sizeof wp) || !copy_file(from, wp))
-                wp[0] = 0;
-        }
+        struct stat ps;                 /* where it lies: the theme points there, nothing is copied */
+        if (stat(from, &ps) == 0 && S_ISREG(ps.st_mode) && ps.st_size <= PICTURE_MAX && sx_pic_is_picture(from))
+            snprintf(wp, sizeof wp, "%s", from);
         pic_missing = !*wp;
     }
     FILE *out = fopen(dest, "wx");
