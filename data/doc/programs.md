@@ -62,8 +62,23 @@ Draws the windows' frames and title bars and puts them on the screen without tea
 title bar to move a window. A right click on the desktop opens the menu, a tap on Super opens
 slynxcontrol.
 
-Workspaces: one to start with, up to four ([slynxsys → Appearance → Screen](page:desktop/appearance/Screen)). Ctrl+Alt+← and → or
+Workspaces: one to start with, up to eight ([slynxsys → Appearance → Workspaces](page:desktop/appearance/Workspaces)). Ctrl+Alt+← and → or
 Ctrl+Alt+1 … 8 change between them; with Shift the window you're in goes along.
+
+Tiling: a workspace can have a template, set on the same page: halves, top and bottom, thirds or
+2×2. Drag the lines in the picture until it fits, choose a program for each zone (a terminal also
+gets a folder), Apply. From then on:
+
+- at login those programs start in their zones (4 terminals waiting on workspace 2);
+- a zone's program started while you're on that workspace goes into its zone; any other program
+  opens on the first workspace without a template, and you go along;
+- several windows in one zone are a stack: tabs in the title bar, a click or Super+PgUp / PgDn
+  switches;
+- the window menu (Alt+Space) has To workspace → Workspace 2 → Zone 1 … 4;
+- dragging a window by hand, or Super+← / →, takes it out of its zone.
+
+Starting again means starting the program again, not its tabs, open files or ssh sessions. Remove
+template is a real reset: the workspace's windows close and its setup is forgotten.
 
 ## slynxterm: the terminal
 

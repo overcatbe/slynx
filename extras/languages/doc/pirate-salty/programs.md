@@ -61,8 +61,14 @@ Draws the windows' frames and title bars and slaps them on the screen without te
 title bar to move a window. A right click on the deck opens the menu, a tap on Super opens
 slynxcontrol.
 
-Decks (workspaces): one to start with, up to four ([slynxsys → Livery → Screen](page:desktop/appearance/Screen)). Ctrl+Alt+← and → or
+Decks (workspaces): one to start with, up to eight ([slynxsys → Livery → Workspaces](page:desktop/appearance/Workspaces)). Ctrl+Alt+← and → or
 Ctrl+Alt+1 … 8 change between them; with Shift the window ye're in gets dragged along too.
+
+Tiling: a deck can have a bloody template, same page: halves, top and bottom, thirds or 2×2. Drag
+the lines till it's right, pick a program for every zone (terminals get a folder), Apply. At login
+they're all at their posts; anything else gets thrown to the first deck without a template, and so
+do ye. Several in one zone: tabs, Super+PgUp / PgDn. Remove template means it: the deck's windows
+close and the lot is forgotten.
 
 ## slynxterm: the terminal (the quarterdeck)
 

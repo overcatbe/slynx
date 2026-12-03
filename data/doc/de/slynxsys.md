@@ -13,8 +13,9 @@ Ein farbiger Name ist hier ein Link: Ein Klick öffnet diese Seite.
   Farbe nach deinem Geschmack; der Desktop, die Fenster, die Symbole.
 - [Schriften](page:desktop/appearance/Fonts): die Schriften für alles, auch für GTK- und Qt-Programme.
 - [Bildschirm](page:desktop/appearance/Screen): die Bildschirme und ihre Größen, die Leiste unten
-  (slynxbar), weiche Schatten und einblendende Fenster (beides aus, bis du es einschaltest), und die
-  Arbeitsflächen.
+  (slynxbar), weiche Schatten und einblendende Fenster (beides aus, bis du es einschaltest).
+- [Arbeitsflächen](page:desktop/appearance/Workspaces): wie viele, und eine Kachel-Vorlage für jede,
+  die eine will: ihre Form, wo die Linien sind, ein Programm für jeden Bereich.
 - [Touch](page:desktop/appearance/Touch): der Touch-Modus (größere Zeilen und Knöpfe für Finger), das
   lange Drücken, der Griff in einer unteren Ecke, und Fenster, die an einer Bildschirmhälfte einrasten.
 - [Sprache](page:desktop/appearance/Language): welche Sprache jedes slynx-Programm spricht.

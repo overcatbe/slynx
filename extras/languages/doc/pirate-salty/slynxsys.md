@@ -14,8 +14,9 @@ A name in colour here is a link: a click opens that page.
   damn colour yer own; the deck, the windows, the icons.
 - [Lettering](page:desktop/appearance/Fonts): the fonts for everythin', also for GTK and Qt programs.
 - [Screen](page:desktop/appearance/Screen): the screens and their sizes, the bar at the bottom
-  (slynxbar), soft shadows and fadin' windows (both off unless ye switch them on), and the
-  decks (workspaces).
+  (slynxbar), soft shadows and fadin' windows (both off unless ye switch them on).
+- [Workspaces](page:desktop/appearance/Workspaces): how many decks, and a tiling template for each
+  that wants one.
 - [Touch](page:desktop/appearance/Touch): touch mode (bigger rows and buttons for fat fingers), the
   long-press, the handle in a bottom corner, and windows snappin' to half the screen.
 - [Lingo](page:desktop/appearance/Language): which damn language every slynx program speaks.

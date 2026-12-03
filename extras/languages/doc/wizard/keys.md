@@ -10,6 +10,7 @@ whole incantation list.
 | Super | slynxcontrol: bound golems, All golems, every window, the realm itself |
 | Alt+Tab | the next window |
 | Alt+F4 | close the window |
+| Super+PgDn / Super+PgUp | the next / former window in a zone's stack |
 | Alt + left drag | move a window |
 | Alt + right drag | resize a window |
 | Ctrl+Alt+Escape | some spirit holds the mouse and will not let go: this breaks its grip |

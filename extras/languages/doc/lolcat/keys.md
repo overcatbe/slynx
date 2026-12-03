@@ -10,6 +10,7 @@ keyboard while u read it (it will anyway).
 | Super | slynxcontrol: PINNED programz, ALL TEH APPZ, evry window, teh SYSTEM |
 | Alt+Tab | teh next window |
 | Alt+F4 | KTHXBYE teh window |
+| Super+PgDn / Super+PgUp | nex / prev window in a zone'z pile |
 | Alt + left drag | move a window |
 | Alt + right drag | resize a window |
 | Ctrl+Alt+Escape | sumfin holdz teh mouse an wont let go (BAD MOUSE): it iz freed |

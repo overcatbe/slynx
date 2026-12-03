@@ -14,8 +14,9 @@ A Nam in Farb is do a Link: a Klick mocht de Seitn auf.
   Harmonie), oder jede Farb so, wia'st as wüllst; da Desktop, de Fensta, de Symbole.
 - [Schriftn](page:desktop/appearance/Fonts): de Schriftn fia olles, a fia GTK- und Qt-Programme.
 - [Bildschirm](page:desktop/appearance/Screen): de Bildschirme und eanare Größn, de Leistn untn
-  (slynxbar), weiche Schattn und Fensta, de ein- und ausblendn (beide aus, bis'd as aufdrahst),
-  und de Arbeitsflächn.
+  (slynxbar), weiche Schattn und Fensta, de ein- und ausblendn (beide aus, bis'd as aufdrahst).
+- [Workspaces](page:desktop/appearance/Workspaces): wia vü Arbeitsflächn, und a Kachl-Vorlog für
+  jede, de ane wü.
 - [Touch](page:desktop/appearance/Touch): da Touch-Modus (größere Zeün und Knöpf fia de Finger),
   as Laung druckn, da Griff in an untern Eck, und Fensta, de si an an hoibn Bildschirm hinpickn.
 - [Sproch](page:desktop/appearance/Language): wöche Sproch jedes slynx-Programm red't.

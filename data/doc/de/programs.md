@@ -62,8 +62,25 @@ Zeichnet die Rahmen und Titelleisten der Fenster und bringt sie ohne Tearing auf
 Titelleiste, um ein Fenster zu verschieben. Ein Rechtsklick auf den Desktop öffnet das Menü, ein Antippen von Super öffnet
 slynxcontrol.
 
-Arbeitsflächen: eine zu Beginn, bis zu vier ([slynxsys → Aussehen → Bildschirm](page:desktop/appearance/Screen)). Strg+Alt+← und → oder
+Arbeitsflächen: eine zu Beginn, bis zu acht ([slynxsys → Aussehen → Arbeitsflächen](page:desktop/appearance/Workspaces)). Strg+Alt+← und → oder
 Strg+Alt+1 … 8 wechseln zwischen ihnen; mit Umschalt kommt das Fenster, in dem du bist, mit.
+
+Kacheln: eine Arbeitsfläche kann eine Vorlage haben, auf derselben Seite: Hälften, oben und unten,
+Drittel oder 2×2. Zieh die Linien im Bild, bis es passt, wähl für jeden Bereich ein Programm (ein
+Terminal bekommt auch einen Ordner), Übernehmen. Ab dann:
+
+- beim Anmelden starten diese Programme in ihren Bereichen (4 Terminals warten auf Arbeitsfläche 2);
+- das Programm eines Bereichs, gestartet, während du auf dieser Arbeitsfläche bist, kommt in seinen
+  Bereich; jedes andere Programm öffnet sich auf der ersten Arbeitsfläche ohne Vorlage, und du kommst
+  mit;
+- mehrere Fenster in einem Bereich sind ein Stapel: Reiter in der Titelleiste, ein Klick oder
+  Super+PgUp / PgDn wechselt;
+- das Fenstermenü (Alt+Leertaste) hat Auf Arbeitsfläche → Arbeitsfläche 2 → Bereich 1 … 4;
+- ein Fenster von Hand ziehen, oder Super+← / →, nimmt es aus seinem Bereich.
+
+Neu starten heißt: das Programm neu starten, nicht seine Reiter, offenen Dateien oder ssh-Sitzungen.
+Vorlage entfernen setzt wirklich alles zurück: die Fenster der Arbeitsfläche schließen sich, ihre
+Einrichtung ist vergessen.
 
 ## slynxterm: das Terminal
 

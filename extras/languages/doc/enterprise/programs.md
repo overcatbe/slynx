@@ -66,8 +66,15 @@ Draws the viewports' frames and title bars and puts them on screen without teari
 title bar to move a viewport. A right click on the bridge opens the ops panel, a tap on Super
 opens slynxcontrol.
 
-Decks (workspaces): one to start with, up to four ([slynxsys → Holodeck → Viewscreen](page:desktop/appearance/Screen)). Ctrl+Alt+← and → or
+Decks (workspaces): one to start with, up to eight ([slynxsys → Holodeck → Workspaces](page:desktop/appearance/Workspaces)). Ctrl+Alt+← and → or
 Ctrl+Alt+1 … 8 take the turbolift between them; with Shift the viewport you're in rides along.
+
+Tiling: a deck can carry a configuration, same console: halves, top and bottom, thirds or 2×2. Drag
+the bulkheads in the schematic until it's right, assign a program to each section (a terminal also
+gets a folder), Apply. At duty shift start they report to their sections; anything else is beamed
+to the first deck without a configuration, and you with it. Several in one section: tabs,
+Super+PgUp / PgDn. Remove template is a full decommission: the deck's viewports close and its
+configuration is purged.
 
 ## slynxterm: the bridge console (terminal)
 

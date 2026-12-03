@@ -10,6 +10,7 @@ ye can grab 'em. Here be the whole list.
 | Super | slynxcontrol: programs nailed to the mast, all hands, every window, the ship |
 | Alt+Tab | the next window |
 | Alt+F4 | batten down the window |
+| Super+PgDn / Super+PgUp | the next / last window in a zone's pile |
 | Alt + left drag | haul a window about |
 | Alt + right drag | resize a window |
 | Ctrl+Alt+Escape | somethin' has the mouse in a death grip and won't let go: she's cut free |

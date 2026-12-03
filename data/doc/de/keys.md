@@ -9,6 +9,7 @@ slynx-Programme legen, was du oft tust, auf Tasten. Hier ist die Liste.
 | Super | slynxcontrol: angeheftete Programme, alle Programme, jedes Fenster, das System |
 | Alt+Tab | das nächste Fenster |
 | Alt+F4 | das Fenster schließen |
+| Super+PgDn / Super+PgUp | das nächste / vorige Fenster im Stapel eines Kachel-Bereichs |
 | Alt + Ziehen mit links | ein Fenster verschieben |
 | Alt + Ziehen mit rechts | die Größe eines Fensters ändern |
 | Strg+Alt+Escape | etwas hält die Maus fest und lässt nicht los: sie wird befreit |

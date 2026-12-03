@@ -16,7 +16,9 @@ A name in colour here is a link: a click puts that page on screen.
 - [Lettering](page:desktop/appearance/Fonts): the fonts for everything, also for GTK and Qt programs.
 - [Viewscreen](page:desktop/appearance/Screen): the screens and their sizes, the status display along
   the bottom (slynxbar), soft shadows and fading viewports (both offline unless you switch them
-  on), and the decks (workspaces).
+  on).
+- [Workspaces](page:desktop/appearance/Workspaces): how many decks, and a tiling configuration
+  for each that wants one.
 - [Touch](page:desktop/appearance/Touch): touch mode (bigger rows and buttons for fingers), the
   long-press, the handle in a bottom corner, and viewports docking to half the viewscreen.
 - [Language](page:desktop/appearance/Language): which language every slynx program speaks. The

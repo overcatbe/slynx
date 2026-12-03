@@ -64,9 +64,15 @@ Zeichnet de Rahmen und Titelbalkn vo de Fensta und stöt's auf'n Bildschirm, ohn
 zerreißt. Ziag an Titelbalkn, dann geht des Fensta mit. A Rechtsklick auf'n Desktop mocht as
 Menü auf, a Tippa auf Super mocht slynxcontrol auf.
 
-Arbeitsflächn: ane zum Aufangen, bis zu via ([slynxsys → Wia's ausschaut → Bildschirm](page:desktop/appearance/Screen)).
+Arbeitsflächn: ane zum Aufangen, bis zu acht ([slynxsys → Wia's ausschaut → Workspaces](page:desktop/appearance/Workspaces)).
 Ctrl+Alt+← und → oder Ctrl+Alt+1 … 8 wechsln zwischn eana; mit Shift geht des Fensta, in dem'st
 bist, mit.
+
+Kacheln: a Arbeitsflächn kann a Vorlog hobn, auf da söbn Seitn: Hälftn, obn und untn, Drittl oda
+2×2. Ziag de Linien im Büdl, bis's passt, gib jedem Bereich a Programm (a Terminal kriagt a an
+Ordna), Übernehmen. Beim Anmeldn stengan's eh scho do; a jeds andre Programm landet auf da erstn
+Arbeitsflächn ohne Vorlog, und du mit. Mehrare in am Bereich: Reiter, Super+PgUp / PgDn. Vorlage
+entfernen haut ois zam: de Fensta gengan zua, de Einrichtung is wurscht.
 
 ## slynxterm: as Terminal
 

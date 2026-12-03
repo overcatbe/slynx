@@ -14,8 +14,9 @@ A name in colour here is a portal: a click opens that page.
   colour thine own; the Desk, the windows, the icons.
 - [Scripts of the scribes](page:desktop/appearance/Fonts): the fonts for everything, also for GTK and Qt programs.
 - [Screen](page:desktop/appearance/Screen): the screens and their sizes, the bar at the bottom
-  (slynxbar), soft shadows and fading windows (both slumber unless thou wakest them), and the
-  workspaces.
+  (slynxbar), soft shadows and fading windows (both slumber unless thou wakest them).
+- [Workspaces](page:desktop/appearance/Workspaces): how many, and a tiling pattern for each that
+  desireth one.
 - [Touch](page:desktop/appearance/Touch): touch mode (bigger rows and buttons for fingers), the
   long-press, the handle in a bottom corner, and windows snapping to half the screen.
 - [Tongue](page:desktop/appearance/Language): which tongue every slynx golem speaks.

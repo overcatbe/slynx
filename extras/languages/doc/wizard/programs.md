@@ -63,9 +63,16 @@ Draws the windows' frames and title bars and sets them upon the screen without t
 title bar to move a window. A right click upon the Desk opens the menu, a tap on Super summons
 slynxcontrol.
 
-Workspaces: one to begin with, up to four ([slynxsys → Appearance → Screen](page:desktop/appearance/Screen)).
+Workspaces: one to begin with, up to eight ([slynxsys → Appearance → Workspaces](page:desktop/appearance/Workspaces)).
 Ctrl+Alt+← and → or Ctrl+Alt+1 … 8 change between them; with Shift the window thou art in comes
 along.
+
+Tiling: a workspace may bear a pattern, upon the same page: halves, top and bottom, thirds or 2×2.
+Draw the lines in the scrying glass till it pleaseth thee, bind a program to each zone (a terminal
+also to a folder), Apply. At thy coming they are summoned to their zones; any other program appears
+upon the first workspace without a pattern, and thou with it. Several in one zone: tabs,
+Super+PgUp / PgDn. Remove template unmakes it wholly: the workspace's windows close, its pattern
+is forgotten.
 
 ## slynxterm: the Crucible
 

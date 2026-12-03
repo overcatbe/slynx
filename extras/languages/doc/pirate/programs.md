@@ -61,9 +61,16 @@ Draws the windows' frames and title bars and puts 'em on the screen without tear
 a calm sea. Drag a title bar to move a window. A right click on the deck opens the menu, a tap on
 Super opens slynxcontrol.
 
-Decks (workspaces): one to start with, up to four ([slynxsys → The ship's paint → Screen](page:desktop/appearance/Screen)).
+Decks (workspaces): one to start with, up to eight ([slynxsys → The ship's paint → Workspaces](page:desktop/appearance/Workspaces)).
 Ctrl+Alt+← and → or Ctrl+Alt+1 … 8 change between 'em; with Shift the window ye're in comes along
 for the voyage.
+
+Tiling: a deck can have a chart, on the same page: halves, top and bottom, thirds or 2×2. Haul the
+lines in the picture till she sits right, give every zone its hand (a terminal gets a folder too),
+Apply. At sign-on the crew musters in their zones; a zone's program started on that deck takes its
+berth, any other sails to the first deck without a chart, and ye go along. Several in one zone: tabs
+in the title bar, Super+PgUp / PgDn. Remove template scuttles it all: the deck's windows close and
+its chart is forgotten.
 
 ## slynxterm: the terminal
 

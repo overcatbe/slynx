@@ -14,8 +14,9 @@ A name in colour here iz a link: a click (boop) opens dat page.
   colour ur own; teh DESKTOP, teh windowz, teh iconz.
 - [LETTRZ](page:desktop/appearance/Fonts): teh fontz for evryfing, also for GTK an Qt programz.
 - [SCREEN](page:desktop/appearance/Screen): teh screenz an their sizez, teh bar at teh bottom
-  (slynxbar), SOFT SHADOWZ an fadin windowz (both off unless u switch dem on), an teh
-  WERKSPACEZ.
+  (slynxbar), SOFT SHADOWZ an fadin windowz (both off unless u switch dem on).
+- [Workspaces](page:desktop/appearance/Workspaces): how many WERKSPACEZ, an a TILEZ template 4
+  each dat wantz one.
 - [TOUCH](page:desktop/appearance/Touch): TOUCH MODE (bigr rowz an buttonz for fingrz. an pawz),
   teh LONG BOOP (long-press), teh handle in a bottom cornr, an windowz snappin to half teh screen
   (liek a cat takin exactly half teh bed. teh middle half).

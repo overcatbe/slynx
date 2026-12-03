@@ -10,6 +10,7 @@ is for landlubbers. Here's the list. Learn it, ye bilge rat.
 | Super | slynxcontrol: nailed programs, the whole crew, every window, the ship |
 | Alt+Tab | the next window |
 | Alt+F4 | shut the damn window |
+| Super+PgDn / Super+PgUp | the next / last damn window in a zone's pile |
 | Alt + left drag | shove a window about |
 | Alt + right drag | resize a window |
 | Ctrl+Alt+Escape | some bastard's got the mouse and won't let go: it's freed |

@@ -61,8 +61,14 @@ Drawz teh windowz' framez an title barz an puts dem on teh screen wifout tearin 
 Drag a title bar to move a window. A right click on teh DESKTOP opens teh MENU, a tap on Super
 opens slynxcontrol.
 
-WERKSPACEZ: one to start wif, up to four ([slynxsys → LOOKZ → SCREEN](page:desktop/appearance/Screen)). Ctrl+Alt+← an → or
+WERKSPACEZ: one to start wif, up to eight ([slynxsys → LOOKZ → Workspaces](page:desktop/appearance/Workspaces)). Ctrl+Alt+← an → or
 Ctrl+Alt+1 … 8 change between dem; wif Shift teh window ur in comez along.
+
+TILEZ: a werkspace can haz a template, same page: halvz, top an bottom, thirdz or 2×2. Drag teh
+linez til it fitz, pick a program 4 every zone (terminalz get a folder 2), Apply. At login dey all
+sit in their boxez like good catz; any other program goez to teh first werkspace wif no template,
+an u go 2. Many in one zone: tabz, Super+PgUp / PgDn. Remove template = ALL GONE: teh windowz
+close an teh setup iz forgotted.
 
 ## slynxterm: TEH YELLBOX
 

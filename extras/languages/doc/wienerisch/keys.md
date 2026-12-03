@@ -10,6 +10,7 @@ Do is de Listn.
 | Super | slynxcontrol: aungheftete Programme, Olle Programme, jedes Fensta, as System |
 | Alt+Tab | as nächste Fensta |
 | Alt+F4 | as Fensta zuamochn |
+| Super+PgDn / Super+PgUp | des nächste / vurige Fensta im Stapl vo am Bereich |
 | Alt + links ziagn | a Fensta verschiabn |
 | Alt + rechts ziagn | a Fensta größa oder klana mochn |
 | Ctrl+Alt+Escape | irgendwos hoit de Maus fest und lasst ned aus: jetzt lasst's aus |

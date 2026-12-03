@@ -10,6 +10,7 @@ This is the duty roster.
 | Super | slynxcontrol: crew on station, the Full complement (every program), every viewport, the ship |
 | Alt+Tab | the next viewport |
 | Alt+F4 | dismiss the viewport |
+| Super+PgDn / Super+PgUp | the next / previous viewport in a section's stack |
 | Alt + left drag | move a viewport |
 | Alt + right drag | resize a viewport |
 | Ctrl+Alt+Escape | something has the mouse in a tractor beam and won't let go: the beam is cut |
