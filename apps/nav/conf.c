@@ -69,7 +69,7 @@ static char **split(const char *v, int *n)
     return out;
 }
 
-static const char *ACTION_KEYS[N_ACTIONS] = { "lock", "logout", "reboot", "poweroff" };
+static const char *ACTION_KEYS[N_ACTIONS] = { "lock", "suspend", "hibernate", "logout", "reboot", "poweroff" };
 
 void conf_load(Conf *c)
 {
@@ -194,7 +194,7 @@ int conf_save(const Conf *c)
     FILE *f = fopen(tmp, "w");
     if (!f)
         return 0;
-    static const char *KEYS[N_ACTIONS] = { "lock", "logout", "reboot", "poweroff" };
+    static const char *KEYS[N_ACTIONS] = { "lock", "suspend", "hibernate", "logout", "reboot", "poweroff" };
     fprintf(f, "# slynxnav, the slynx menu (slynxsys → Desktop → slynxnav writes this)\n[menu]\n");
     put_list(f, "shown", c->shown, c->n_shown);
     put_list(f, "pinned", c->pinned, c->n_pinned);

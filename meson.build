@@ -171,7 +171,7 @@ slynx_mount_exe = executable('slynx-mount', 'apps/mount/mount.c', dependencies :
   c_args : ['-DLIBEXECDIR="' + libexecdir + '"'])
 # slynxcap, the frame rate limit's Xorg module, is an extra built on its own (apps/framecap: make),
 # as it only loads into the Xorg it was built for
-slynxnav_exe = executable('slynxnav', 'apps/nav/main.c', 'apps/nav/conf.c', 'apps/wm/tiling.c', dependencies : slynx, install : true)
+slynxnav_exe = executable('slynxnav', 'apps/nav/main.c', 'apps/nav/conf.c', 'apps/wm/tiling.c', dependencies : [slynx, dependency('dbus-1')], install : true)
 # AIcoveSX: personas and the chat with them, on the model slynxsys runs (apps/aicovesx)
 aicovesx_exe = executable('aicovesx', 'apps/aicovesx/main.c', 'apps/aicovesx/persona.c', 'apps/aicovesx/stream.c', 'apps/aicovesx/chat.c',
   'apps/aicovesx/editor.c', 'apps/aicovesx/face.c', 'apps/aicovesx/history.c', 'apps/aicovesx/log.c', 'apps/aicovesx/jobs.c', 'apps/aicovesx/jobwin.c', 'apps/aicovesx/aitools.c', 'apps/aicovesx/picwin.c', 'apps/aicovesx/plist.c', 'apps/aicovesx/notice.c', 'apps/aicovesx/md.c', 'apps/aicovesx/voice.c', 'apps/aicovesx/longchat.c', 'apps/aicovesx/knowledge.c', 'apps/aicovesx/knowwin.c', 'apps/aicovesx/files.c', 'apps/aicovesx/writing.c', 'apps/aicovesx/writewin.c', 'apps/aicovesx/never.c', 'apps/aicovesx/export.c', 'apps/aicovesx/talk.c', 'apps/aicovesx/suggest.c', 'apps/aicovesx/memory.c', 'apps/aicovesx/memwin.c', 'apps/slynxsys/form.c', 'apps/slynxsys/dialog.c', 'apps/slynxsys/llama.c', 'apps/slynxsys/tools.c', 'apps/slynxsys/remote.c',

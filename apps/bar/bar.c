@@ -49,8 +49,8 @@
 #include <time.h>
 #include <unistd.h>
 
-#define MAX_TASKS 24
-#define MAX_PINS 32                     /* launchers and drawers on one bar */
+#define MAX_TASKS 50                     /* open windows on one bar */
+#define MAX_PINS 50                     /* launchers and drawers on one bar (past it: not shown; SCerovec had more than 32) */
 #define EDGE 5                          /* px from the bottom that bring it up */
 #define POLL_MS 200                     /* the mouse, for hiding (200 ms is fine) */
 

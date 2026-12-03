@@ -12,6 +12,7 @@
  * lock / log out / restart / shut down (the last three ask first), and the settings. */
 #include "slynx.h"
 #include "nav.h"
+#include <dbus/dbus.h>
 #include "../wm/tiling.h"
 #include <dirent.h>
 #include <X11/Xatom.h>
@@ -68,11 +69,39 @@ static void desktop_dir(char *out, size_t n)
 }
 
 /* ---- session: lock, log out, restart, shut down ---- */
-static const char *ACTION_LABEL[N_ACTIONS] = { N_("Lock screen"), N_("Log out"), N_("Restart"), N_("Shut down") };
+static const char *ACTION_LABEL[N_ACTIONS] = { N_("Lock screen"), N_("Suspend"), N_("Hibernate"), N_("Log out"),
+                                                N_("Restart"), N_("Shut down") };
 static const char *ACTION_ASK[N_ACTIONS] = {
-    NULL, N_("Log out now? Unsaved work in open programs is lost."), N_("Restart the computer now?"),
+    NULL, NULL, NULL, N_("Log out now? Unsaved work in open programs is lost."), N_("Restart the computer now?"),
     N_("Shut the computer down now?"),
 };
+
+/* can this machine sleep that way? logind's CanSuspend / CanHibernate ("yes", or "challenge":
+ * it will ask for a password). Hibernate needs swap and resume set up: without them it says "no"
+ * and the entry isn't shown, so nobody clicks into nothing. No logind: no. */
+static int logind_can(const char *method)
+{
+    DBusError e;
+    dbus_error_init(&e);
+    DBusConnection *sys = dbus_bus_get(DBUS_BUS_SYSTEM, &e);
+    if (!sys) {
+        dbus_error_free(&e);
+        return 0;
+    }
+    DBusMessage *m = dbus_message_new_method_call("org.freedesktop.login1", "/org/freedesktop/login1",
+                                                  "org.freedesktop.login1.Manager", method);
+    DBusMessage *r = m ? dbus_connection_send_with_reply_and_block(sys, m, 1000, &e) : NULL;
+    if (m)
+        dbus_message_unref(m);
+    const char *v = NULL;
+    int yes = r && dbus_message_get_args(r, &e, DBUS_TYPE_STRING, &v, DBUS_TYPE_INVALID) && v &&
+              (!strcmp(v, "yes") || !strcmp(v, "challenge"));
+    if (r)
+        dbus_message_unref(r);
+    dbus_error_free(&e);
+    dbus_connection_unref(sys);
+    return yes;
+}
 
 /* the command for an action: your own, or what this system has; NULL if nothing fits */
 static char *session_command(int act)
@@ -106,6 +135,10 @@ static char *session_command(int act)
             return strdup(buf);
         }
         return NULL;
+    case ACT_SUSPEND:       /* slynx-power locks the screen first (PrepareForSleep) */
+        return sx_in_path("loginctl") && logind_can("CanSuspend") ? strdup("loginctl suspend") : NULL;
+    case ACT_HIBERNATE:
+        return sx_in_path("loginctl") && logind_can("CanHibernate") ? strdup("loginctl hibernate") : NULL;
     case ACT_REBOOT:
         return sx_in_path("loginctl") ? strdup("loginctl reboot") : NULL;
     case ACT_POWEROFF:
@@ -640,7 +673,7 @@ static void session_box(void)
         free(cmd);
     }
     SxAskOpts o = { .danger = 1 };
-    sx_ask_full(A, NULL, _("Session"), _("Lock the screen, log out, restart or shut down?"), B, n, &o,
+    sx_ask_full(A, NULL, _("Session"), _("Lock the screen, suspend, log out, restart or shut down?"), B, n, &o,
                 session_answer, NULL);
     sx_main(A);
 }

@@ -8,7 +8,7 @@
 #include "slynx.h"
 
 /* ---- the settings: ~/.config/slynx/nav.conf, written by slynxsys (conf.c) ---- */
-enum { ACT_LOCK, ACT_LOGOUT, ACT_REBOOT, ACT_POWEROFF, N_ACTIONS };
+enum { ACT_LOCK, ACT_SUSPEND, ACT_HIBERNATE, ACT_LOGOUT, ACT_REBOOT, ACT_POWEROFF, N_ACTIONS };
 typedef struct {
     char *name;
     char **ids;             /* its programs, in your order */

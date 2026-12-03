@@ -15,7 +15,7 @@ Most of these can be changed (or switched off) in slynxsys → System → Keys.
 | Ctrl+Alt+T | a terminal |
 | Super+E | the file manager |
 | Super+L, Ctrl+Alt+L | lock the screen |
-| Ctrl+Alt+Delete | lock, log out, restart or shut down |
+| Ctrl+Alt+Delete | lock, suspend, log out, restart or shut down |
 | Alt+F4 | close the window |
 | Alt+Space | the window's menu |
 | Super+D | show the desktop; again: the windows come back |

@@ -17,8 +17,9 @@ unten Übernehmen und Zurücksetzen.
 ## slynxnav: das Menü
 
 Ein Rechtsklick auf den leeren Desktop öffnet es, an der Maus: slynxsys ganz oben, deine Programme in
-deinen Kategorien, ein Terminal hier, Ordner / Datei anlegen, Bildschirm sperren, Abmelden, Neu starten und
-Herunterfahren (die letzten drei fragen erst).
+deinen Kategorien, ein Terminal hier, Ordner / Datei anlegen, Bildschirm sperren, Bereitschaft, Ruhezustand (nur
+wenn der Rechner kann: Swap und Resume eingerichtet), Abmelden, Neu starten und Herunterfahren (die letzten drei
+fragen erst).
 
 Was es zeigt und in welcher Reihenfolge, stellst du in [slynxsys → Programme → slynxnav](page:desktop/slynxnav) ein: Hak Programme an oder zieh
 sie in dein Menü, sortiere es durch Ziehen, Rechtsklick dort für Kategorien. Alle zeigen im Menü
