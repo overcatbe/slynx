@@ -33,7 +33,7 @@
 enum { G_ONE = 1, G_VERT = 2, G_CUSTOM = 3, G_COLOURS = 4 };   /* the desktop: one colour, or from → to; custom icons */
 /* Themes: the saved ones, Use / Edit / Delete / New; Edit: the one being changed, saved there;
  * Fonts and Screen: Apply at the bottom, as every page */
-enum { TAB_SAVED = 1, TAB_THEME = 2, TAB_FONTS = 3, TAB_SCREEN = 4, TAB_TOUCH = 5, TAB_LANGUAGE = 6 };
+enum { TAB_SAVED = 1, TAB_THEME = 2, TAB_FONTS = 3, TAB_SCREEN = 4, TAB_WORKSPACES = 5, TAB_TOUCH = 6, TAB_LANGUAGE = 7 };
 static int TAB = TAB_SAVED;            /* stays when the page is built again (after Use, Delete) */
 static SxWidget *TABS;
 static SysForm *FORM;
@@ -765,6 +765,12 @@ static void on_delete(SxWidget *w, void *data)
 }
 
 int screen_changed(void);              /* screen.c: the screens were changed, not applied yet */
+/* workspaces.c: the Workspaces tab (how many, the tiling templates) */
+void workspaces_build(SysForm *f);
+int workspaces_changed(void);
+int workspaces_apply(SxApp *app, char *msg, int len);
+void workspaces_revert(void);
+void workspaces_shown(void);
 
 static void on_tab(SxWidget *w, void *data)
 {
@@ -781,7 +787,10 @@ static void on_tab(SxWidget *w, void *data)
         sys_status(_("Not saved: the theme is as it was."));
     }
     form_show_tab(FORM, TAB);
-    form_show_apply(FORM, TAB == TAB_FONTS || TAB == TAB_TOUCH || TAB == TAB_LANGUAGE || (TAB == TAB_SCREEN && screen_changed()));   /* Screen: only for the screens */
+    if (TAB == TAB_WORKSPACES)
+        workspaces_shown();             /* only the zones its shape has */
+    form_show_apply(FORM, TAB == TAB_FONTS || TAB == TAB_TOUCH || TAB == TAB_LANGUAGE || (TAB == TAB_SCREEN && screen_changed()) ||
+                         (TAB == TAB_WORKSPACES && workspaces_changed()));   /* Screen: only for the screens */
 }
 
 /* ---- Import… and Export…: a theme is one small text file; its wallpaper travels beside it ----
@@ -1104,6 +1113,8 @@ static int apply(SysForm *f, char *msg, int len)
     }
     if (ok && screen_changed())
         ok = screen_apply(form_window(f)->app, msg, len);
+    if (ok && workspaces_changed())
+        ok = workspaces_apply(form_window(f)->app, msg, len);
     return ok;
 }
 /* ---- the bar at the bottom: its settings are its own now, Programs → slynxbar ---- */
@@ -1152,21 +1163,6 @@ static void on_framecap(SxWidget *w, void *data)
     snprintf(n, sizeof n, "%d", sx_slider_get(CAP_BEHIND));
     sx_setting_put("wm", "framecap-behind", n);
     sx_setting_put("wm", "framecap-games", sx_check_get(CAP_GAMES) ? "on" : "off");
-    sys_status(sx_settings_save(w->win->app, "wm") ? _("Saved: the window manager changes now.")
-                                                    : _("Couldn't write ~/.config/slynx/wm."));
-}
-
-/* ---- workspaces: how many (1 … 8), the WM's own setting, saved at once ---- */
-#define MAX_DESKS 8
-static SxWidget *DESK_RADIO[MAX_DESKS];
-
-static void on_desks(SxWidget *w, void *data)
-{
-    if (!sx_check_get(w))
-        return;
-    char n[4];
-    snprintf(n, sizeof n, "%d", (int) (intptr_t) data + 1);
-    sx_setting_put("wm", "workspaces", n);
     sys_status(sx_settings_save(w->win->app, "wm") ? _("Saved: the window manager changes now.")
                                                     : _("Couldn't write ~/.config/slynx/wm."));
 }
@@ -1221,17 +1217,6 @@ static void build_screen(SysForm *f)
                                  "Its README says how (apps/framecap; the package: /usr/doc/slynx-…/framecap)."));
     }
 
-    form_heading(f, N_("Workspaces"));
-    {
-        static const char *const N[MAX_DESKS] = { "1", "2", "3", "4", "5", "6", "7", "8" };
-        int now = sx_setting_int("wm", "workspaces", 1, 1, MAX_DESKS);
-        for (int i = 0; i < MAX_DESKS; i++) {
-            DESK_RADIO[i] = sx_radio_new(win, N[i], 97, i + 1 == now);
-            sx_widget_on_change(DESK_RADIO[i], on_desks, (void *) (intptr_t) i);
-        }
-        form_line_left(f, DESK_RADIO, MAX_DESKS);
-        form_text(f, N_("Ctrl+Alt+← → or 1 … 8 switches; with Shift the window goes along."));
-    }
     form_column(f, 0);
 }
 
@@ -1243,9 +1228,9 @@ static void build(SysForm *f)
     BG_RADIO[0] = BG_RADIO[1] = BG_RADIO[2] = NULL;
     SxWindow *win = form_window(f);
     form_theme_on_set(f, on_set);
-    static const char *const TAB_NAMES[] = { N_("Themes"), N_("Edit"), N_("Fonts"), N_("Screen"), N_("Touch"), N_("Language") };
-    TAB = sys_page_tab_index(TAB_NAMES, 6, TAB - 1) + 1;     /* a link to one of them (the docs) */
-    TABS = sx_tabs_new(win, TAB_NAMES, 6, TAB - 1);
+    static const char *const TAB_NAMES[] = { N_("Themes"), N_("Edit"), N_("Fonts"), N_("Screen"), N_("Workspaces"), N_("Touch"), N_("Language") };
+    TAB = sys_page_tab_index(TAB_NAMES, 7, TAB - 1) + 1;     /* a link to one of them (the docs) */
+    TABS = sx_tabs_new(win, TAB_NAMES, 7, TAB - 1);
     sx_widget_on_change(TABS, on_tab, NULL);
     form_header(f, TABS);           /* the tabs stay put; what's under them scrolls */
     form_tab(f, TAB_THEME);
@@ -1435,6 +1420,11 @@ static void build(SysForm *f)
     form_tab(f, TAB_SCREEN);
     build_screen(f);
 
+    /* the workspaces: how many, and their tiling templates (workspaces.c) */
+    form_column(f, 0);
+    form_tab(f, TAB_WORKSPACES);
+    workspaces_build(f);
+
     /* touch screens: all of it in one place */
     form_column(f, 0);
     form_tab(f, TAB_TOUCH);
@@ -1494,8 +1484,12 @@ static void load(SysForm *f)
     show_mode(f);
     work_out(f, 0);                 /* the three colours shown; the theme stays as saved */
     show_name();
+    workspaces_revert();                /* the templates as saved */
     form_show_tab(f, TAB);
-    form_show_apply(f, TAB == TAB_FONTS || TAB == TAB_TOUCH || TAB == TAB_LANGUAGE || (TAB == TAB_SCREEN && screen_changed()));
+    if (TAB == TAB_WORKSPACES)
+        workspaces_shown();
+    form_show_apply(f, TAB == TAB_FONTS || TAB == TAB_TOUCH || TAB == TAB_LANGUAGE || (TAB == TAB_SCREEN && screen_changed()) ||
+                         (TAB == TAB_WORKSPACES && workspaces_changed()));
     /* millerSX's "Set as wallpaper…": its note (~/.cache/slynx/wallpaper-set, the picture's path)
      * taken: the picture set here, in the preview, for you to Save (or not) */
     char note[1024], path[1024] = "";

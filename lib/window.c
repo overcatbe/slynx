@@ -68,6 +68,19 @@ static SxWindow *create(SxApp *app, int x, int y, int width, int height, int pop
         XClassHint ch = { name, name };
         XSetClassHint(app->dpy, w->win, &ch);
     }
+    /* _NET_WM_PID with WM_CLIENT_MACHINE (EWMH wants both): which process a window is; slynx-wm
+     * reads its SLYNX_ZONE mark through it (a tiling zone's program at login) */
+    {
+        long pid = (long) getpid();
+        XChangeProperty(app->dpy, w->win, XInternAtom(app->dpy, "_NET_WM_PID", False), XA_CARDINAL, 32,
+                        PropModeReplace, (unsigned char *) &pid, 1);
+        char host[256];
+        if (gethostname(host, sizeof host) == 0) {
+            host[sizeof host - 1] = 0;
+            XChangeProperty(app->dpy, w->win, XA_WM_CLIENT_MACHINE, XA_STRING, 8, PropModeReplace,
+                            (unsigned char *) host, (int) strlen(host));
+        }
+    }
     if (popup) {                /* a menu, a list, a note: round corners like the windows (slynx-wm) */
         long ring = 1;          /* they draw a 1 px border, which then runs round the corners too */
         XChangeProperty(app->dpy, w->win, XInternAtom(app->dpy, "_SLYNX_ROUND", False), XA_CARDINAL, 32,

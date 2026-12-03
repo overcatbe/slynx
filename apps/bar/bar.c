@@ -1023,37 +1023,16 @@ static void launch(SxProgram *p)
     sx_strv_free(argv);
 }
 
-/* the installed program a window belongs to, NULL: none found. By its WM_CLASS (class, instance)
- * against the desktop file's id ("chromium.desktop", the last part of "org.gnome.Foo.desktop"),
- * the program its Exec starts, and its icon's name; case aside */
-static int same_word(const char *a, const char *b)
-{
-    return *a && *b && !strcasecmp(a, b);
-}
-
+/* the installed program a window belongs to, NULL: none found (by its WM_CLASS, libslynx) */
 static SxProgram *program_of(Window w)
 {
     XClassHint ch = { 0 };
     if (!XGetClassHint(B.a->dpy, w, &ch))
         return NULL;
-    const char *names[2] = { ch.res_class ? ch.res_class : "", ch.res_name ? ch.res_name : "" };
     SxProgram *found = NULL;
-    for (int i = 0; i < B.n_apps && !found; i++) {
-        SxProgram *p = B.apps[i];
-        char id[256], exe[256];
-        snprintf(id, sizeof id, "%s", p->id);
-        char *dot = strstr(id, ".desktop");
-        if (dot)
-            *dot = 0;
-        const char *last = strrchr(id, '.') ? strrchr(id, '.') + 1 : id;
-        snprintf(exe, sizeof exe, "%s", p->exec ? p->exec : "");
-        exe[strcspn(exe, " \t")] = 0;
-        const char *base = strrchr(exe, '/') ? strrchr(exe, '/') + 1 : exe;
-        for (int k = 0; k < 2 && !found; k++)
-            if (same_word(names[k], id) || same_word(names[k], last) || same_word(names[k], base) ||
-                (p->icon && same_word(names[k], p->icon)))
-                found = p;
-    }
+    for (int i = 0; i < B.n_apps && !found; i++)
+        if (sx_program_is_class(B.apps[i], ch.res_class, ch.res_name))
+            found = B.apps[i];
     if (ch.res_name)
         XFree(ch.res_name);
     if (ch.res_class)

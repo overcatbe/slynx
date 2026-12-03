@@ -21,6 +21,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -436,6 +437,35 @@ char **sx_program_argv(const SxProgram *a, const char *file)
 }
 
 /* ---- one file; running one ---- */
+/* a window of this WM_CLASS (class, instance) belongs to p: by the desktop file's id
+ * ("chromium.desktop", the last part of "org.gnome.Foo.desktop"), the program its Exec starts, and
+ * its icon's name; case aside (slynxbar's "Add to a bar…", slynx-wm's tiling zones) */
+static int same_word(const char *a, const char *b)
+{
+    return a && b && *a && *b && !strcasecmp(a, b);
+}
+
+int sx_program_is_class(const SxProgram *p, const char *cls, const char *inst)
+{
+    if (!p)
+        return 0;
+    char id[256], exe[256];
+    snprintf(id, sizeof id, "%s", p->id ? p->id : "");
+    char *dot = strstr(id, ".desktop");
+    if (dot)
+        *dot = 0;
+    const char *last = strrchr(id, '.') ? strrchr(id, '.') + 1 : id;
+    snprintf(exe, sizeof exe, "%s", p->exec ? p->exec : "");
+    exe[strcspn(exe, " \t")] = 0;
+    const char *base = strrchr(exe, '/') ? strrchr(exe, '/') + 1 : exe;
+    const char *names[2] = { cls, inst };
+    for (int k = 0; k < 2; k++)
+        if (same_word(names[k], id) || same_word(names[k], last) || same_word(names[k], base) ||
+            same_word(names[k], p->icon))
+            return 1;
+    return 0;
+}
+
 SxProgram *sx_program_read(const char *file)
 {
     const char *base = strrchr(file, '/');

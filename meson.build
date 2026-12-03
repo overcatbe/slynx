@@ -65,7 +65,7 @@ slynx = declare_dependency(link_with : libslynx, include_directories : inc,
 
 libexecdir = get_option('prefix') / get_option('libexecdir')
 slynxsys_exe = executable('slynxsys', 'apps/slynxsys/main.c', 'apps/slynxsys/form.c', 'apps/slynxsys/dialog.c', 'apps/slynxsys/conndlg.c', 'apps/slynxsys/pages/pages.c', 'apps/slynxsys/pages/machines.c', 'apps/slynxsys/askpass.c',
-  'apps/slynxsys/bind.c', 'apps/slynxsys/pages/screen.c', 'apps/slynxsys/pages/terminal.c',
+  'apps/slynxsys/bind.c', 'apps/slynxsys/pages/screen.c', 'apps/slynxsys/pages/workspaces.c', 'apps/wm/tiling.c', 'apps/slynxsys/pages/terminal.c',
   'apps/slynxsys/pages/appearance.c', 'apps/slynxsys/pages/menu.c', 'apps/slynxsys/pages/input.c', 'apps/slynxsys/pages/keys.c', 'apps/slynxsys/pages/autostart.c',
   'apps/slynxsys/input.c', 'apps/slynxsys/xkb.c', 'apps/slynxsys/xkbdlg.c', 'apps/slynxsys/pages/sound.c', 'apps/slynxsys/sound.c',
   'apps/slynxsys/pages/network.c', 'apps/slynxsys/net.c', 'apps/slynxsys/pages/power.c', 'apps/slynxsys/pages/keyring.c', 'apps/slynxsys/pass.c', 'apps/slynxsys/passio.c', 'apps/slynxsys/guard.c', 'apps/slynxsys/upd.c', 'apps/slynxsys/fw.c', 'apps/slynxsys/webdet.c', 'apps/slynxsys/bt.c', 'apps/slynxsys/pages/hardware.c', 'apps/slynxsys/pages/sensors.c', 'apps/slynxsys/pages/monitor.c', 'apps/slynxsys/pages/models.c', 'apps/slynxsys/llama.c', 'apps/slynxsys/remote.c', 'apps/slynxsys/pages/aihelp.c', 'apps/slynxsys/pages/updates.c', 'apps/slynxsys/pages/firewall.c', 'apps/slynxsys/pages/web.c', 'apps/slynxsys/pages/wireguard.c', 'apps/slynxsys/pages/remote.c', 'apps/slynxsys/pages/docs.c', 'apps/slynxsys/browsers.c', 'apps/slynxsys/pages/browsers.c', 'apps/slynxsys/ports.c', 'apps/slynxsys/pages/ports.c', 'apps/slynxsys/pages/ssh.c', 'apps/slynxsys/sshkeygen.c', 'apps/slynxsys/passdlg.c', 'apps/slynxsys/pages/tools.c', 'apps/slynxsys/pages/programs.c', 'apps/slynxsys/pages/defaults.c', 'apps/slynxsys/tools.c', 'apps/slynxsys/tooldlg.c', 'apps/slynxsys/pages/services.c', 'apps/slynxsys/svc.c', 'apps/power/powerconf.c', 'apps/power/battery.c', 'apps/slynxsys/pages/control.c',
@@ -129,7 +129,7 @@ slynxshot_exe = executable('slynxshot', 'apps/shot/shot.c',
 slynxtraffic_exe = executable('slynxtraffic', 'apps/traffic/main.c', dependencies : [slynx], install : true,
   c_args : ['-DLIBEXECDIR="' + libexecdir + '"'])
 # the window manager is also the compositor: X.Org's own extensions, nothing else
-slynx_wm_exe = executable('slynx-wm', 'apps/wm/wm.c', 'apps/wm/comp.c', 'apps/wm/media.c', 'apps/bridges/xft.c', 'apps/bridges/fontconfig.c',
+slynx_wm_exe = executable('slynx-wm', 'apps/wm/wm.c', 'apps/wm/tiling.c', 'apps/wm/comp.c', 'apps/wm/media.c', 'apps/bridges/xft.c', 'apps/bridges/fontconfig.c',
   'apps/bridges/util.c', 'apps/bridges/gtk.c', 'apps/bridges/qt.c', 'apps/bridges/xsettings.c',
   dependencies : [slynx, dependency('xcomposite'), dependency('xdamage'), dependency('xfixes'),
                   dependency('xpresent'), dependency('xext'), dependency('xtst'), dependency('xrandr')], install : true)
@@ -171,7 +171,7 @@ slynx_mount_exe = executable('slynx-mount', 'apps/mount/mount.c', dependencies :
   c_args : ['-DLIBEXECDIR="' + libexecdir + '"'])
 # slynxcap, the frame rate limit's Xorg module, is an extra built on its own (apps/framecap: make),
 # as it only loads into the Xorg it was built for
-slynxnav_exe = executable('slynxnav', 'apps/nav/main.c', 'apps/nav/conf.c', dependencies : slynx, install : true)
+slynxnav_exe = executable('slynxnav', 'apps/nav/main.c', 'apps/nav/conf.c', 'apps/wm/tiling.c', dependencies : slynx, install : true)
 # AIcoveSX: personas and the chat with them, on the model slynxsys runs (apps/aicovesx)
 aicovesx_exe = executable('aicovesx', 'apps/aicovesx/main.c', 'apps/aicovesx/persona.c', 'apps/aicovesx/stream.c', 'apps/aicovesx/chat.c',
   'apps/aicovesx/editor.c', 'apps/aicovesx/face.c', 'apps/aicovesx/history.c', 'apps/aicovesx/log.c', 'apps/aicovesx/jobs.c', 'apps/aicovesx/jobwin.c', 'apps/aicovesx/aitools.c', 'apps/aicovesx/picwin.c', 'apps/aicovesx/plist.c', 'apps/aicovesx/notice.c', 'apps/aicovesx/md.c', 'apps/aicovesx/voice.c', 'apps/aicovesx/longchat.c', 'apps/aicovesx/knowledge.c', 'apps/aicovesx/knowwin.c', 'apps/aicovesx/files.c', 'apps/aicovesx/writing.c', 'apps/aicovesx/writewin.c', 'apps/aicovesx/never.c', 'apps/aicovesx/export.c', 'apps/aicovesx/talk.c', 'apps/aicovesx/suggest.c', 'apps/aicovesx/memory.c', 'apps/aicovesx/memwin.c', 'apps/slynxsys/form.c', 'apps/slynxsys/dialog.c', 'apps/slynxsys/llama.c', 'apps/slynxsys/tools.c', 'apps/slynxsys/remote.c',

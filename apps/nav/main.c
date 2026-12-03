@@ -12,6 +12,7 @@
  * lock / log out / restart / shut down (the last three ask first), and the settings. */
 #include "slynx.h"
 #include "nav.h"
+#include "../wm/tiling.h"
 #include <dirent.h>
 #include <X11/Xatom.h>
 #include <signal.h>
@@ -675,7 +676,12 @@ static void win_item(SxMenu *m, int item, void *data)
     case 3: to_wm("_NET_WM_MOVERESIZE", 0, 0, 10, 0); break;      /* 10: move, from the keyboard */
     case 4: to_wm("_NET_WM_MOVERESIZE", 0, 0, 9, 0); break;       /* 9: size, from the keyboard */
     case 5: to_wm("_NET_CLOSE_WINDOW", 0, 2, 0, 0); break;
-    default: to_wm("_NET_WM_DESKTOP", what - 100, 2, 0, 0); break; /* 100 + n: to workspace n */
+    default:
+        if (what >= 200)                /* 200 + 8 n + z: into zone z of workspace n (slynx-wm) */
+            to_wm("_SLYNX_ZONE", (what - 200) / 8, (what - 200) % 8, 0, 0);
+        else                            /* 100 + n: to workspace n */
+            to_wm("_NET_WM_DESKTOP", what - 100, 2, 0, 0);
+        break;
     }
 }
 
@@ -722,14 +728,32 @@ static void window_menu(Window w, int x, int y)
     sx_menu_add(m, _("Move"), win_item, (void *) 3L);
     sx_menu_add(m, _("Resize"), win_item, (void *) 4L);
     long desks = root_card("_NET_NUMBER_OF_DESKTOPS", 1), cur = root_card("_NET_CURRENT_DESKTOP", 0);
-    if (desks > 1) {
+    tiling_load();                      /* a workspace with a template: its zones to pick */
+    int any_tiles = 0;
+    for (long d = 0; d < desks && d < TILE_MAX_DESKS; d++)
+        any_tiles |= tiling_zones((int) d) > 0;
+    if (desks > 1 || any_tiles) {
         SxMenu *sub = sx_menu_new(A);
-        for (long d = 0; d < desks && d < 16; d++)
-            if (d != cur) {
-                char label[32];
-                snprintf(label, sizeof label, _("Workspace %ld"), d + 1);
+        for (long d = 0; d < desks && d < 16; d++) {
+            char label[32];
+            snprintf(label, sizeof label, _("Workspace %ld"), d + 1);
+            int nz = tiling_zones((int) d);
+            if (nz) {                   /* Zone 1 (slynxterm) … */
+                SxMenu *zs = sx_menu_new(A);
+                for (int z = 0; z < nz; z++) {
+                    char zl[160];
+                    const SxProgram *p = TILES[d].prog[z];
+                    if (p)
+                        snprintf(zl, sizeof zl, _("Zone %d (%s)"), z + 1, p->name);
+                    else
+                        snprintf(zl, sizeof zl, _("Zone %d"), z + 1);
+                    sx_menu_add(zs, zl, win_item, (void *) (200 + 8 * d + z));
+                }
+                sx_menu_add_sub(sub, label, zs);
+            } else if (d != cur) {
                 sx_menu_add(sub, label, win_item, (void *) (100 + d));
             }
+        }
         sx_menu_add_sub(m, _("To workspace"), sub);
     }
     sx_menu_add_separator(m);

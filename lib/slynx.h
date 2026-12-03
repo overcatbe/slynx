@@ -700,7 +700,7 @@ void sx_menu_popup_at_pointer(SxMenu *m, int clicked);
 typedef void (*SxPaint)(SxWindow *w, SxCanvas *c, void *data);    /* background, before the widgets */
 typedef void (*SxLayout)(SxWindow *w, void *data);                 /* place the widgets for w->w × w->h */
 
-#define SX_MAX_WIDGETS 256
+#define SX_MAX_WIDGETS 512              /* Appearance has the most (its 7 tabs) */
 #define SX_MAX_SCROLLS 4
 struct SxWindow {
     SxApp *app;
@@ -788,6 +788,7 @@ int sx_server_hidden(const char *name, const char *where);
 void sx_server_set_hidden(const char *name, int hide);
 int sx_setting_int(const char *prog, const char *key, int dflt, int min, int max);
 void sx_setting_put(const char *prog, const char *key, const char *value);   /* slynxsys */
+void sx_setting_remove(const char *prog, const char *key);   /* slynxsys: the line away */
 int sx_settings_save(SxApp *app, const char *prog);                         /* slynxsys; 1 done */
 void sx_settings_forget(const char *prog);                                  /* slynxsys: Revert */
 int sx_settings_event(SxApp *app, const XEvent *ev, char *prog, size_t n);  /* sx_main */
@@ -843,6 +844,7 @@ extern const int SX_N_CATEGORIES;
 SxProgram **sx_programs_load(int *n);           /* every one to show, by category, then name */
 void sx_programs_free(SxProgram **v, int n);
 SxProgram *sx_program_read(const char *file);   /* one .desktop file, shown or not; NULL: not a program */
+int sx_program_is_class(const SxProgram *p, const char *cls, const char *inst);   /* a window of this WM_CLASS is p's */
 void sx_program_free(SxProgram *p);
 char **sx_program_argv(const SxProgram *p, const char *file);   /* Exec as arguments; file may be NULL */
 void sx_strv_free(char **v);

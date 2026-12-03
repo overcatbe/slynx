@@ -8,6 +8,7 @@
  *   sx_setting_get(prog, key)          its value, NULL if not set (the file is read again whenever
  *   sx_setting_bool / sx_setting_int   it changed); on/yes/true/1 … as sx_theme_bool
  *   sx_setting_put(prog, key, value)   slynxsys: a new value, kept until saved or forgotten
+ *   sx_setting_remove(prog, key)       slynxsys: the line away (the default again)
  *   sx_settings_save(app, prog)        slynxsys: into the file (replaced in one step), then told:
  *   sx_settings_forget(prog)           slynxsys: Revert, what the file says again
  *
@@ -162,6 +163,16 @@ void sx_setting_put(const char *prog, const char *key, const char *value)
     fresh(prog);
     read_of(prog)->pending = 1;
     put(prog, key, value ? value : "");
+}
+
+/* slynxsys: the line gone from the file at the next save (not set: the program's default) */
+void sx_setting_remove(const char *prog, const char *key)
+{
+    fresh(prog);
+    read_of(prog)->pending = 1;
+    Item *it = find(prog, key);
+    if (it)
+        *it = ITEMS[--N_ITEMS];
 }
 
 void sx_settings_forget(const char *prog)

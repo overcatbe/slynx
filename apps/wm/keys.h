@@ -46,6 +46,8 @@ static const SlynxKey SLYNX_KEYS[] = {
     { "restore",     N_("Restore, then minimise"),           "Super+Down" },
     { "left",        N_("Left half of the screen"),          "Super+Left" },
     { "right",       N_("Right half of the screen"),         "Super+Right" },
+    { "zone-next",   N_("Next window in the zone's stack"),   "Super+Page_Down" },
+    { "zone-prev",   N_("Previous window in the zone's stack"), "Super+Page_Up" },
     { "max-toggle",  N_("Maximise or restore"),              "Alt+F10" },
     { "fullscreen",  N_("Fullscreen or back"),               "Alt+F11" },
     { "move",        N_("Move with the keyboard"),           "Alt+F7" },
