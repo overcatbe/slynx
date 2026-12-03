@@ -1092,9 +1092,9 @@ static void sort_normal(SxMenu *m, int item, void *d)
 }
 
 /* "Show “folder” ▸": its order, its view in the preview (gallery or details), back to normal */
-static SxMenu *sort_menu(void)
+static SxMenu *sort_menu(const char *folder)
 {
-    files_current_folder(SORT_FOLDER, sizeof SORT_FOLDER);
+    snprintf(SORT_FOLDER, sizeof SORT_FOLDER, "%s", folder);
     FolderSort now = sort_get(SORT_FOLDER);
     SxMenu *sub = sx_menu_new(M.app);
     /* TRANSLATORS: a heading in the Show submenu, over the orders */
@@ -1450,11 +1450,14 @@ static void context_menu(int on_item)
     sx_menu_add_separator(m);
     {
         char f[PATH_MAX], l[NAME_MAX + 32];
-        files_current_folder(f, sizeof f);
+        if (on_item && files_selected_is_dir())    /* the folder clicked, else this column's own (as millerX) */
+            files_selected_path(f, sizeof f);
+        else
+            files_current_folder(f, sizeof f);
         const char *b = strrchr(f, '/');
         /* TRANSLATORS: a submenu: how this folder is sorted and shown, %s is its name */
         snprintf(l, sizeof l, _("Show \u201c%s\u201d"), b && b[1] ? b + 1 : "/");
-        sx_menu_add_sub(m, l, sort_menu());
+        sx_menu_add_sub(m, l, sort_menu(f));
     }
     sx_menu_add_check(m, _("Hidden files\tCtrl+H"), M.hidden, menu_hidden, NULL);
     if (git_actions_on()) {             /* Git ▸, inside a repository (slynxsys, off by default) */
