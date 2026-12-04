@@ -184,7 +184,7 @@ static void build(SysForm *f)
     }
     form_column(f, 1);
     form_heading(f, N_("Always"));
-    form_text(f, N_("Alt+Tab, Alt+Shift+Tab: the window before; and back\n"
+    form_text(f, N_("Alt+Tab, Alt+Shift+Tab: the window before; held: all of them, with previews\n"
                     "Super alone: slynxcontrol\n"
                     "Print: a picture of the screen; Super+Shift+S: of a part\n"
                     "Ctrl+Alt+← / →, Ctrl+Alt+1 … 8: workspaces; with Shift the window goes along\n"

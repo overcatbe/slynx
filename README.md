@@ -30,6 +30,8 @@ your phone. A security review has been through all of it; more eyes are welcome.
 > - **More languages…**: the fun ones fetched from GitHub in one step, or Import… a .po / .mo
 > - **Language & locale**: the locale's formats for the whole session, the language separate
 >   (Greece and English together), English when slynx hasn't got the locale's language
+> - **Alt+Tab** with a window switcher: held, every window of the workspace as a preview with its
+>   title; a quick tap still just goes to the window before
 > - **slynxcal**: a click on the bar's clock shows the month (weekends and today in the theme's
 >   colours, the wheel for the months); the clock in 24 or 12 hours; public holidays if you want
 >   them (Fetch now, from Nager.Date; slynxcal itself never goes online)

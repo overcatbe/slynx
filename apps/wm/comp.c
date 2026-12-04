@@ -1458,6 +1458,29 @@ static Picture window_picture(CWin *w)
     return w->picture;
 }
 
+/* Alt+Tab's previews (wm.c): the picture it already keeps, scaled down once, into another picture */
+int comp_thumbnail(Window id, Picture dst, int x, int y, int bw, int bh)
+{
+    CWin *w = find(id);
+    if (!w || !w->mapped || !w->damaged || w->input_only || w->w < 1 || w->h < 1)
+        return 0;
+    Picture src = window_picture(w);
+    if (!src)
+        return 0;
+    double sc = (double) bw / w->w < (double) bh / w->h ? (double) bw / w->w : (double) bh / w->h;
+    int tw = (int) (w->w * sc), th = (int) (w->h * sc);
+    XTransform t = { { { XDoubleToFixed(1 / sc), 0, 0 }, { 0, XDoubleToFixed(1 / sc), 0 },
+                       { 0, 0, XDoubleToFixed(1) } } };
+    XRenderSetPictureTransform(D, src, &t);
+    XRenderSetPictureFilter(D, src, FilterBilinear, NULL, 0);
+    XRenderComposite(D, w->argb ? PictOpOver : PictOpSrc, src, None, dst, 0, 0, 0, 0, x + (bw - tw) / 2,
+                     y + (bh - th) / 2, (unsigned) tw, (unsigned) th);
+    XTransform id1 = { { { XDoubleToFixed(1), 0, 0 }, { 0, XDoubleToFixed(1), 0 }, { 0, 0, XDoubleToFixed(1) } } };
+    XRenderSetPictureTransform(D, src, &id1);           /* back as the compositor needs it */
+    XRenderSetPictureFilter(D, src, FilterNearest, NULL, 0);
+    return 1;
+}
+
 /* fades going on: their windows redrawn every frame; a finished one ends (a ghost goes for good);
  * 1 while any is still going */
 static int fades_tick(void)

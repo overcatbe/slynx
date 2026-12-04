@@ -54,6 +54,9 @@ void comp_set_focus(Window frame);  /* the focused window's frame (None: none) *
  * windowed too (wm: direct) */
 void comp_set_direct_list(const char *classes);
 int comp_is_direct(Window program);     /* its class is in the direct = list (a game) */
+/* the window's picture as it is now, scaled into dst at x, y, w, h (its shape kept, centred);
+ * 0: there is none (not shown, nothing drawn yet) */
+int comp_thumbnail(Window id, Picture dst, int x, int y, int w, int h);
 int comp_fading(void);   /* the theme's border colour, for those rings */
 /* the program's window inside a frame of the WM's (None: it isn't one): a new frame is shown once
  * that program has drawn, not with the frame's empty inside (black) a moment before */

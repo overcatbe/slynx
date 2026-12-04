@@ -1695,8 +1695,11 @@ static void manage(Window w)
 
 static void end_drag(int cancel, Time t, const char *why);
 
+static void sw_forget(Client *c);
+
 static void unmanage(Client *c, int destroyed)
 {
+    sw_forget(c);
     if (!destroyed) {
         XGrabServer(D);
         XUngrabButton(D, AnyButton, AnyModifier, c->win);
@@ -1910,8 +1913,12 @@ static void drag_to(int rx, int ry)
 }
 
 /* ---- events ---- */
+static int sw_click(XButtonEvent *e);
+
 static void on_button_press(XButtonEvent *e)
 {
+    if (sw_click(e))                    /* a click on Alt+Tab's strip: that window */
+        return;
     if (DRAG.mode) {                    /* a click while dragging: ends a keyboard one (Alt+F7 / F8) */
         if (DRAG.keys)
             end_drag(0, e->time, "a click");
@@ -2200,6 +2207,178 @@ static void on_client_message(XClientMessageEvent *e)
     }
 }
 
+/* ---- Alt+Tab: the windows of this workspace side by side, each its picture as it is now (the
+ * compositor's, scaled down once) and its title under it; most recently used first. Held: Tab and
+ * Shift+Tab (or ← →) move, letting go of Alt switches, Escape stays, a click picks. A quick
+ * Alt+Tab shows nothing (the strip only after 150 ms): it just goes to the window before. Nothing
+ * runs while it isn't open. ---- */
+#define SW_MAX 16
+#define SW_DELAY_MS 150
+static struct {
+    int active, shown, n, sel;
+    Client *c[SW_MAX];
+    struct timespec at;                 /* when the strip shows */
+    Window win;
+    SxCanvas cv;
+    int w, h, tw, th, gap, title_h;
+} SW;
+
+static long sw_ms_left(void)
+{
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (SW.at.tv_sec - now.tv_sec) * 1000 + (SW.at.tv_nsec - now.tv_nsec) / 1000000;
+}
+
+static void sw_draw(void)
+{
+    SxTheme *t = &A->theme;
+    SxCanvas *cv = &SW.cv;
+    sx_canvas_resize(cv, A, SW.win, SW.w, SW.h);
+    sx_rrect_border(cv, &t->bg, &t->border, 0, 0, SW.w, SW.h, sx_px(A, t->radius), 1);
+    XftFont *f = A->font_small ? A->font_small : A->font;
+    for (int i = 0; i < SW.n; i++) {
+        Client *c = SW.c[i];
+        int x = SW.gap + i * (SW.tw + SW.gap), y = SW.gap, lw = sx_px(A, 3) > 2 ? sx_px(A, 3) : 3;
+        if (i == SW.sel)
+            sx_rrect(cv, &t->accent, x - lw, y - lw, SW.tw + 2 * lw, SW.th + SW.title_h + 2 * lw, sx_px(A, t->radius));
+        XftColor tile;
+        sx_color_mix(A, &t->bg, &t->fg, 8, &tile);
+        sx_fill(cv, &tile, x, y, SW.tw, SW.th);
+        if (c->minimized || !comp_thumbnail(c->frame, cv->pic, x + 2, y + 2, SW.tw - 4, SW.th - 4)) {
+            int is = SW.th / 2;         /* no picture (minimised): its icon, or its letter */
+            if (c->icon)
+                sx_image_draw(cv, c->icon, x + (SW.tw - is) / 2, y + (SW.th - is) / 2, is, is);
+            else if (c->letter[0])
+                sx_text(cv, A->font, &t->dim, x + (SW.tw - sx_text_width(A, A->font, c->letter)) / 2,
+                        y + (SW.th - sx_font_height(A->font)) / 2, c->letter);
+        }
+        char fit[256];
+        sx_text_fit(A, f, c->title[0] ? c->title : "…", SW.tw, fit, sizeof fit);
+        sx_text(cv, f, i == SW.sel ? &t->accent_text : &t->dim, x + (SW.tw - sx_text_width(A, f, fit)) / 2,
+                y + SW.th + (SW.title_h - sx_font_height(f)) / 2, fit);
+    }
+    sx_canvas_show(cv, SW.win);
+}
+
+static void sw_show(void)
+{
+    if (SW.shown || !SW.active)
+        return;
+    int ax, ay, aw, ah;
+    work_area(&ax, &ay, &aw, &ah);
+    SW.gap = sx_px(A, 14);
+    SW.title_h = sx_font_height(A->font_small ? A->font_small : A->font) + sx_px(A, 8);
+    SW.th = ah / 6 < sx_px(A, 200) ? ah / 6 : sx_px(A, 200);
+    SW.tw = SW.th * 16 / 10;
+    int room = aw * 9 / 10;
+    if (SW.n * (SW.tw + SW.gap) + SW.gap > room) {     /* many: smaller tiles, all in one row */
+        SW.tw = (room - SW.gap) / SW.n - SW.gap;
+        SW.th = SW.tw * 10 / 16;
+    }
+    SW.w = SW.n * (SW.tw + SW.gap) + SW.gap;
+    SW.h = SW.th + SW.title_h + 2 * SW.gap;
+    XSetWindowAttributes at = { .override_redirect = True, .event_mask = ButtonPressMask | ExposureMask };
+    SW.win = XCreateWindow(D, ROOT, ax + (aw - SW.w) / 2, ay + (ah - SW.h) / 2, (unsigned) SW.w, (unsigned) SW.h, 0,
+                           A->depth, InputOutput, A->visual, CWOverrideRedirect | CWEventMask, &at);
+    XMapRaised(D, SW.win);
+    SW.shown = 1;
+    sw_draw();
+}
+
+/* over: let go of the keyboard; switched to the one picked (commit), or nothing (Escape) */
+static void sw_end(int commit)
+{
+    if (!SW.active)
+        return;
+    Client *to = commit && SW.sel >= 0 && SW.sel < SW.n ? SW.c[SW.sel] : NULL;
+    SW.active = 0;
+    XUngrabKeyboard(D, CurrentTime);
+    if (SW.shown) {
+        sx_canvas_free(&SW.cv);
+        memset(&SW.cv, 0, sizeof SW.cv);
+        XDestroyWindow(D, SW.win);
+        SW.shown = 0;
+    }
+    SW.win = None;
+    if (to)
+        switch_to(to);
+}
+
+/* a click on the strip: the window clicked; 1 if it was the strip's */
+static int sw_click(XButtonEvent *e)
+{
+    if (!SW.shown || e->window != SW.win)
+        return 0;
+    int i = (e->x - SW.gap / 2) / (SW.tw + SW.gap);
+    if (i >= 0 && i < SW.n)
+        SW.sel = i;
+    sw_end(1);
+    return 1;
+}
+
+static void sw_step(int dir)
+{
+    SW.sel = ((SW.sel + dir) % SW.n + SW.n) % SW.n;
+    if (SW.shown)
+        sw_draw();
+}
+
+/* a window going while the strip is open: out of it */
+static void sw_forget(Client *c)
+{
+    if (!SW.active)
+        return;
+    for (int i = 0; i < SW.n; i++)
+        if (SW.c[i] == c) {
+            memmove(&SW.c[i], &SW.c[i + 1], sizeof SW.c[0] * (size_t) (SW.n - i - 1));
+            SW.n--;
+            if (SW.sel >= SW.n)
+                SW.sel = SW.n - 1;
+            break;
+        }
+    if (SW.n < 2)
+        sw_end(0);
+    else if (SW.shown) {
+        XDestroyWindow(D, SW.win);      /* fewer: the strip anew, narrower */
+        sx_canvas_free(&SW.cv);
+        memset(&SW.cv, 0, sizeof SW.cv);
+        SW.shown = 0;
+        sw_show();
+    }
+}
+
+static void sw_start(int back)
+{
+    if (SW.active) {
+        sw_step(back ? -1 : 1);
+        return;
+    }
+    SW.n = 0;
+    for (Client *o = CLIENTS; o && SW.n < SW_MAX; o = o->next)  /* most recently used first */
+        if (on_this_desk(o))
+            SW.c[SW.n++] = o;
+    if (SW.n < 2)
+        return;
+    SW.sel = back ? SW.n - 1 : 1;
+    if (XGrabKeyboard(D, ROOT, True, GrabModeAsync, GrabModeAsync, CurrentTime) != GrabSuccess) {
+        switch_to(SW.c[SW.sel]);        /* someone holds the keyboard: as before, no strip */
+        return;
+    }
+    SW.active = 1;
+    clock_gettime(CLOCK_MONOTONIC, &SW.at);
+    SW.at.tv_nsec += SW_DELAY_MS * 1000000L;
+    if (SW.at.tv_nsec >= 1000000000L)
+        SW.at.tv_sec++, SW.at.tv_nsec -= 1000000000L;
+    /* Alt already let go (a quick tap): switch now */
+    Window r, ch;
+    int rx, ry, wx, wy;
+    unsigned mask = 0;
+    XQueryPointer(D, ROOT, &r, &ch, &rx, &ry, &wx, &wy, &mask);
+    if (!(mask & Mod1Mask))
+        sw_end(1);
+}
+
 /* ---- slynxcontrol, on the Super key: a tap alone opens it ----
  * Super is grabbed passively, so while it is held the keyboard is ours and we see whether another
  * key comes along (Super + something: kept for shortcuts). Released alone: slynxcontrol starts;
@@ -2252,6 +2431,10 @@ static void start_shot(const char *how)
 static void on_key_release(XKeyEvent *e)
 {
     KeySym ks = XLookupKeysym(e, 0);
+    if (SW.active && (ks == XK_Alt_L || ks == XK_Alt_R || ks == XK_Meta_L || ks == XK_Meta_R)) {
+        sw_end(1);                      /* Alt let go: to the one picked */
+        return;
+    }
     if ((ks == XK_Super_L || ks == XK_Super_R) && SUPER_DOWN) {
         SUPER_DOWN = 0;
         if (!SUPER_OTHER)
@@ -2621,6 +2804,17 @@ static int bound_key(KeySym ks, unsigned state)
 static void on_key(XKeyEvent *e)
 {
     KeySym ks = XLookupKeysym(e, 0);
+    if (SW.active) {                    /* Alt+Tab open: the keyboard is the switcher's */
+        if (ks == XK_Tab || ks == XK_ISO_Left_Tab)
+            sw_step(e->state & ShiftMask || ks == XK_ISO_Left_Tab ? -1 : 1);
+        else if (ks == XK_Right || ks == XK_Left)
+            sw_step(ks == XK_Right ? 1 : -1);
+        else if (ks == XK_Escape)
+            sw_end(0);
+        else if (ks == XK_Return || ks == XK_KP_Enter)
+            sw_end(1);
+        return;
+    }
     if (ks == XK_Escape && (e->state & ControlMask) && (e->state & Mod1Mask)) {
         rescue();                       /* Ctrl+Alt+Escape: whoever holds mouse or keyboard */
         return;
@@ -2675,20 +2869,8 @@ static void on_key(XKeyEvent *e)
                 }
         return;
     }
-    if (ks == XK_Tab && CLIENTS && CLIENTS->next) {
-        /* the one used before; the next press goes further back (the list keeps the order) */
-        Client *c = NULL, *last = NULL;     /* on the workspace shown only */
-        for (Client *o = CLIENTS->next; o; o = o->next)
-            if (on_this_desk(o)) {
-                if (!c)
-                    c = o;
-                last = o;
-            }
-        if (e->state & ShiftMask)
-            c = last;
-        if (c)
-            switch_to(c);
-    }
+    if (ks == XK_Tab && CLIENTS && CLIENTS->next)
+        sw_start(e->state & ShiftMask);     /* Alt+Tab: the window switcher */
 }
 
 static void grab_keys(void)
@@ -3114,6 +3296,15 @@ static void next_event(XEvent *ev)
         int ms = comp_timeout_ms(), mms = media_timeout_ms();
         if (mms >= 0 && (ms < 0 || mms < ms))
             ms = mms;
+        if (SW.active && !SW.shown) {   /* Alt+Tab held: the strip when its time comes */
+            long left = sw_ms_left();
+            if (left <= 0) {
+                sw_show();
+                continue;
+            }
+            if (ms < 0 || left < ms)
+                ms = (int) left;
+        }
         if (DRAG.mode && (ms < 0 || ms > 250))     /* a drag: looked at again within 250 ms */
             ms = 250;
         struct timeval tv = { ms / 1000, (ms % 1000) * 1000 };

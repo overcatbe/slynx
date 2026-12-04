@@ -9,7 +9,7 @@ Most of these can be changed (or switched off) in slynxsys → System → Keys.
 | Keys | What |
 |---|---|
 | Super | slynxcontrol: pinned programs, all apps, every window, the system |
-| Alt+Tab, Alt+Shift+Tab | the window before; and back |
+| Alt+Tab, Alt+Shift+Tab | the window before; held: this workspace's windows side by side, each a preview and its title (Tab, Shift+Tab or ← → move, letting go of Alt switches, Escape stays, a click picks one) |
 | Alt+F2 | run a command (also "Run…" in the menu) |
 | Alt+F1, Ctrl+Escape | the menu |
 | Ctrl+Alt+T | a terminal |
