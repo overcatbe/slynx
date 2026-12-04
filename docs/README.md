@@ -4,7 +4,7 @@
 
 A whole desktop for X11, written from scratch in C on Xlib: its own toolkit, window manager,
 compositor, settings center and programs. No GTK, no GLib, no GNOME, no KDE, no Wayland. Sleek,
-fast, simple and logical. Born on Slackware.
+fast, fancy, simple and logical. Born on Slackware.
 
 ## Why
 
