@@ -10,6 +10,7 @@
 # Each "## name: …" section of the Programs page also becomes a page of its own, named after the
 # program (slynxsys has its own already); a link to programs.md#its-heading goes there.
 # A line with <!-- wiki-include --> in it is replaced by the file it links to (without its title).
+# _Sidebar.md: Home, then Home's own sections with links (Programs, Guides), each a list.
 import os, re, sys
 
 REPO = "https://github.com/overcatbe/slynx/blob/main/"
@@ -95,6 +96,18 @@ def main():
     for src, page in PAGES.items():
         text = re.sub(r"(?m)^.*<!-- wiki-include -->.*$", include, read(src))
         write(page, src, fix_links(text, src))
+    # the sidebar: what Home links to, by Home's sections, instead of GitHub's flat list
+    home = fix_links(read("docs/README.md"), "docs/README.md")
+    side = ["**[Home](Home)**", ""]
+    for part in re.split(r"(?m)^(?=## )", home):
+        links = re.findall(r"\[([^\]]+)\]\(([A-Za-z][\w\-]*)\)", part)
+        if part.startswith(("## Programs", "## Guides")) and links:
+            side += ["**%s**" % part.splitlines()[0][3:].strip(), ""]
+            side += ["- [%s](%s)" % l for l in links if l[0] not in ("Home",)] + [""]
+    with open(os.path.join(wiki, "_Sidebar.md"), "w", encoding="utf-8") as f:
+        f.write(NOTE.format(src="docs/README.md") + "\n".join(side))
+    print("%-28s → _Sidebar.md" % "docs/README.md")
+
     for name, part in sections:
         if ("data/doc/%s.md" % name) in PAGES:
             continue
