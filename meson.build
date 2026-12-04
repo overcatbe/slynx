@@ -187,8 +187,13 @@ install_data('tools/slynx', 'tools/slynx-session', install_dir : get_option('bin
 slynx_data = get_option('datadir') / 'slynx'
 install_data('data/Xresources', install_dir : slynx_data)
 # slynx as a choice: startx / xwmconfig (xinitrc.slynx), and login managers (SDDM, LightDM …)
-install_data('data/xinitrc.slynx', install_dir : get_option('xinitdir'), install_mode : 'rwxr-xr-x')
-install_data('data/xsession/slynx.desktop', install_dir : get_option('datadir') / 'xsessions')
+# the full path in both: SDDM checks TryExec, and XDM runs xinitrc, with a PATH that may lack
+# /usr/local/bin (a source install would be missing from the login screen's list)
+session_paths = { 'BINDIR' : get_option('prefix') / get_option('bindir') }
+configure_file(input : 'data/xinitrc.slynx.in', output : 'xinitrc.slynx', configuration : session_paths,
+               install : true, install_dir : get_option('xinitdir'), install_mode : 'rwxr-xr-x')
+configure_file(input : 'data/xsession/slynx.desktop.in', output : 'slynx.desktop', configuration : session_paths,
+               install : true, install_dir : get_option('datadir') / 'xsessions')
 install_data('data/themes/mars', 'data/themes/sunny', 'data/themes/slynx', install_dir : slynx_data / 'themes')   # the themes that come with slynx (mars: the first one, lib/theme.c)
 install_data('data/wallpapers/slynx.svg', install_dir : slynx_data / 'wallpapers')   # the one wallpaper that comes with slynx: the logo, white, in the theme's colours
 install_data('data/console/us_at.map', install_dir : slynx_data / 'console')

@@ -2,4 +2,4 @@
 # slynx, for startx: chosen with xwmconfig (it lists every /etc/X11/xinit/xinitrc.*), or copied to
 # ~/.xinitrc. slynx-session does the rest itself: X resources, the keyboard as slynxsys saved it,
 # D-Bus, the window manager, what you start at login.
-exec slynx-session
+exec @BINDIR@/slynx-session
