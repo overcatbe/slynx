@@ -16,7 +16,10 @@ with packages for Slackware, Debian and Arch. Want it on your distribution? Cont
 - **The pin**: keeps any window on top.
 - **slynxbar**: up to four bars at any edge, with launchers, open windows, tray, network and sound.
 - **slynxcal**: a click on the bar's clock shows the month, public holidays if you want them.
-- **slynxsys**: one place for every setting, with a search that finds them.
+- **slynxsys**: the heart of slynx, the control center for everything: appearance, programs,
+  network, sound, screens, security, AI, users and the system itself, in one window with a search.
+  No settings scattered over a dozen programs and menus: you set it once, there, and then just
+  use your desktop.
 - **slynxnav**: the menu on a right click on the desktop.
 - **slynxcontrol**: the Super key: programs, windows and the system in one view.
 - **millerSX**: the file manager, in Miller columns.
