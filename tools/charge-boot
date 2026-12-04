@@ -1,0 +1,60 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 overcatbe
+#
+# Runs after every `meson install` (meson.build): the battery's charge limit at boot.
+#
+# With systemd (/run/systemd/system is there: systemd's own test that it runs):
+#  - slynx-charge-limit.service into /etc/systemd/system, renewed each time; not enabled here:
+#    slynxsys → Power → Also at boot does that.
+#
+# Slackware's way (rc.d):
+#  1. /etc/rc.d/rc.slynx-charge-limit: put there not executable (off) the first time. When it is
+#     already there, only its text is renewed: on or off stays what it was.
+#  2. rc.local runs it: the line is added once, if it's missing; nothing else in the file is touched.
+#
+# Into a package folder (DESTDIR set: a SlackBuild) only step 1 runs, inside it; the package's
+# doinst.sh adds the rc.local line on the machine. Neither systemd nor Slackware: nothing.
+
+src="$1"
+unit="$2"
+etc="${DESTDIR}/etc/rc.d"
+
+if [ -z "$DESTDIR" ] && [ -d /run/systemd/system ] && [ -n "$unit" ]; then
+    dst=/etc/systemd/system/$(basename "$unit")
+    if [ -L "$dst" ]; then
+        echo "slynx: $dst is a link, left alone"
+    else
+        cp "$unit" "$dst.slynx-new" && chmod 644 "$dst.slynx-new" && mv -f "$dst.slynx-new" "$dst"
+    fi
+    systemctl daemon-reload
+    exit 0
+fi
+
+if [ -z "$DESTDIR" ] && [ ! -e /etc/rc.d/rc.M ]; then
+    exit 0
+fi
+mkdir -p "$etc" || exit 1
+dst="$etc/rc.slynx-charge-limit"
+if [ -L "$dst" ]; then
+    echo "slynx: $dst is a link, left alone"
+elif [ -e "$dst" ]; then
+    cat "$src" > "$dst"                 # the same file, its mode (on/off) kept
+else
+    cp "$src" "$dst" && chmod 644 "$dst"
+fi
+
+[ -n "$DESTDIR" ] && exit 0
+
+f=/etc/rc.d/rc.local
+if [ -L "$f" ]; then
+    echo "slynx: $f is a link, left alone"
+    exit 0
+fi
+grep -q "rc.slynx-charge-limit" "$f" 2>/dev/null && exit 0
+if [ ! -e "$f" ]; then
+    printf '#!/bin/sh\n' > "$f" && chmod 755 "$f"
+fi
+printf '\n# the battery'"'"'s charge limit, set by slynx (on while rc.slynx-charge-limit is executable)\nif [ -x /etc/rc.d/rc.slynx-charge-limit ]; then\n  /etc/rc.d/rc.slynx-charge-limit start\nfi\n' >> "$f" \
+    && echo "slynx: $f now sets the battery's charge limit (while it's switched on in slynxsys → Power)"
+exit 0

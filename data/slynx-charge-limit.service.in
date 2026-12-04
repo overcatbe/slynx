@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The battery's charge limit at boot (the kernel forgets it at every start), on systems with systemd.
+# Enabled and disabled by slynxsys → Power → Also at boot (slynx-roothelper charge-limit-boot), which
+# keeps the number in /etc/slynx/charge-limit. On Slackware: rc.slynx-charge-limit instead.
+[Unit]
+Description=slynx: the battery's charge limit
+ConditionPathExists=/etc/slynx/charge-limit
+
+[Service]
+Type=simple
+# tries for up to 30 s (the battery's limit may show up a little after the battery); the boot doesn't wait
+ExecStart=@LIBEXECDIR@/slynx-roothelper charge-limit-boot apply
+
+[Install]
+WantedBy=multi-user.target

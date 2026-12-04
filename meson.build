@@ -103,6 +103,12 @@ guard_unit = configure_file(input : 'data/slynx-guard.service.in', output : 'sly
   configuration : { 'LIBEXECDIR' : libexecdir }, install : units_dir != '', install_dir : units_dir)
 firewall_unit = configure_file(input : 'data/slynx-firewall.service.in', output : 'slynx-firewall.service',
   configuration : { 'LIBEXECDIR' : libexecdir }, install : units_dir != '', install_dir : units_dir)
+# the battery's charge limit at boot (slynxsys → Power → Also at boot): the same two ways, through
+# tools/charge-boot; off until switched on
+charge_rc = configure_file(input : 'data/rc.slynx-charge-limit.in', output : 'rc.slynx-charge-limit',
+  configuration : { 'LIBEXECDIR' : libexecdir })
+charge_unit = configure_file(input : 'data/slynx-charge-limit.service.in', output : 'slynx-charge-limit.service',
+  configuration : { 'LIBEXECDIR' : libexecdir }, install : units_dir != '', install_dir : units_dir)
 # Debian/Ubuntu: the keyring's PAM lines through pam-auth-update (tools/pam-profile; elsewhere nothing)
 pam_profile = configure_file(input : 'data/pam-configs/slynx-keyring.in', output : 'slynx-keyring.pam-config',
   configuration : { 'PAMDIR' : get_option('prefix') / get_option('libdir') / 'security' })
@@ -218,6 +224,7 @@ install_data('data/applications/slynxterm.desktop', 'data/applications/slynxsys.
 meson.add_install_script('tools/post-install')
 if get_option('init') == 'auto'         # a package (-Dinit=systemd) has its units and turns them on itself
   meson.add_install_script('tools/guard-boot', guard_rc, guard_unit, firewall_unit)
+  meson.add_install_script('tools/charge-boot', charge_rc, charge_unit)
 endif
 meson.add_install_script('tools/pam-profile', pam_profile)
 

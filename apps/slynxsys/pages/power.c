@@ -12,6 +12,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 enum { G_BAT = 1, G_NOBAT, G_RATE, G_LIGHT, G_ACPID };
 
@@ -28,7 +30,9 @@ static struct {
     PowerConf c;
     SxWidget *charge, *energy, *rate, *limit, *light;
     SxWidget *dim[2], *off[2], *lock[2], *sleep[2], *lid[2];
-    SxWidget *dim_to, *button, *warn, *low, *lock_sleep, *limit_dd;
+    SxWidget *dim_to, *button, *warn, *low, *lock_sleep, *limit_dd, *boot;
+    unsigned token;
+    int boot_busy;
     const char *min_names[N_MIN + 1];
     char min_text[N_MIN + 1][32];
     int light_max;
@@ -119,6 +123,82 @@ static void show_battery(void)
     sx_label_set(P.limit, s);
 }
 
+/* ---- the limit at boot too: at once, no Apply (slynx-roothelper charge-limit-boot, the administrator's
+ * password). The number kept for the boot follows the setting by itself afterwards: slynx-power
+ * sets the new limit, and slynx-roothelper keeps it for the boot too while it's on. ---- */
+#define LIMIT_FILE "/etc/slynx/charge-limit"
+#define LIMIT_RC "/etc/rc.d/rc.slynx-charge-limit"
+#define LIMIT_UNIT "slynx-charge-limit.service"
+
+static int by_systemd(void)
+{
+    return access("/run/systemd/system", F_OK) == 0;
+}
+
+/* systemd: the unit enabled; Slackware: rc.slynx-charge-limit executable. And the number kept. */
+static int boot_on(void)
+{
+    if (access(LIMIT_FILE, F_OK))
+        return 0;
+    if (by_systemd())
+        return access("/etc/systemd/system/multi-user.target.wants/" LIMIT_UNIT, F_OK) == 0;
+    struct stat st;
+    return stat(LIMIT_RC, &st) == 0 && (st.st_mode & 0111);
+}
+
+static int boot_possible(void)
+{
+    if (by_systemd())
+        return access("/etc/systemd/system/" LIMIT_UNIT, F_OK) == 0 || access("/usr/lib/systemd/system/" LIMIT_UNIT, F_OK) == 0
+               || access("/lib/systemd/system/" LIMIT_UNIT, F_OK) == 0;
+    return access(LIMIT_RC, F_OK) == 0;
+}
+
+/* on: always switchable off; off: only with a limit saved to switch on */
+static void boot_show(void)
+{
+    int on = boot_on();
+    sx_check_set(P.boot, on);
+    sx_widget_disable(P.boot, P.boot_busy || !boot_possible() || (!on && !P.c.charge_limit));
+}
+
+static void boot_done(SxApp *a, int code, const char *out, void *data)
+{
+    (void) a; (void) out; (void) data;
+    P.boot_busy = 0;
+    if (!sys_form_is(P.form, P.token))
+        return;
+    boot_show();
+    sys_status(code ? _("Not changed (no password, or it was refused).")
+                    : boot_on() ? _("At boot too.") : _("Not at boot."));
+}
+
+static void boot_set(SxApp *app, int on)
+{
+    char n[16];
+    snprintf(n, sizeof n, "%d", P.c.charge_limit);
+    char *argv[] = { "pkexec", LIBEXECDIR "/slynx-roothelper", "charge-limit-boot", on ? n : "off", NULL };
+    if (sx_run_async(app, argv, NULL, NULL, 0, boot_done, NULL) > 0) {
+        P.boot_busy = 1;
+        sx_widget_disable(P.boot, 1);
+        sys_status(_("Asking for the administrator's password …"));
+    } else {
+        boot_show();
+    }
+}
+
+static void on_boot(SxWidget *w, void *data)
+{
+    (void) data;
+    if (P.boot_busy)
+        return;
+    if (sx_check_get(w) && !P.c.charge_limit) {
+        boot_show();
+        return;
+    }
+    boot_set(w->win->app, sx_check_get(w));
+}
+
 static void tick(SysForm *f)
 {
     show_battery();
@@ -176,6 +256,7 @@ static void load(SysForm *f)
     sx_check_set(P.lock_sleep, P.c.lock_sleep);
     form_show_group(f, G_ACPID, acpid_shuts_down());
     sx_dropdown_set(P.limit_dd, pick(LIMIT, 6, P.c.charge_limit));
+    boot_show();
     int now, max;
     int has = backlight_get(&now, &max);
     form_show_group(f, G_LIGHT, has);
@@ -189,7 +270,6 @@ static void load(SysForm *f)
 
 static int apply(SysForm *f, char *msg, int len)
 {
-    (void) f;
     for (int k = 0; k < 2; k++) {
         P.c.dim[k] = get_minutes(P.dim[k], P.c.dim[k]);
         P.c.off[k] = get_minutes(P.off[k], P.c.off[k]);
@@ -204,6 +284,10 @@ static int apply(SysForm *f, char *msg, int len)
     P.c.lock_sleep = sx_check_get(P.lock_sleep);
     P.c.charge_limit = LIMIT[sx_dropdown_get(P.limit_dd)];
     int ok = power_conf_save(&P.c);
+    if (ok && !P.c.charge_limit && boot_on() && !P.boot_busy)
+        boot_set(form_window(f)->app, 0);   /* "as it is": not at boot either */
+    else
+        boot_show();
     snprintf(msg, (size_t) len, "%s", ok ? _("Saved: slynx-power goes by it at once.")
                                           : _("Couldn't write ~/.config/slynx/power."));
     return ok;
@@ -241,6 +325,10 @@ static void build(SysForm *f)
     static const char *const LIMIT_N[] = { N_("as it is"), N_("100 % (full)"), "90 %", "80 %", "70 %", "60 %" };
     P.limit_dd = dropdown(win, LIMIT_N, 6);
     form_row(f, N_("Charge up to"), P.limit_dd);
+    P.token = form_token(f);
+    P.boot = sx_toggle_new(win, _("Also at boot"), 0);
+    sx_widget_on_change(P.boot, on_boot, NULL);
+    form_row(f, NULL, P.boot);
     form_text(f, N_("A battery lasts longest between about 20 and 80 %: kept at 100 % on the charger for days, "
                  "and warm, it ages fastest; emptying it often doesn't help."));
 
@@ -299,7 +387,7 @@ static void build(SysForm *f)
 const SysPage page_power = {
     .area = N_("System"), .name = N_("Power"), .id = "system/power",
     .words = "power battery energy brightness screen sleep suspend lock lid button idle dim charge limit "
-             "laptop backlight",
+             "laptop backlight boot",
     .about = "The battery, the screen's brightness, and what happens when you leave the computer alone, "
                 "close the lid or press the power button.",
 

@@ -77,6 +77,10 @@ DESTDIR=$PKG meson install -C build --no-rebuild
 if [ -e $PKG/etc/rc.d/rc.slynx-guard ]; then
   mv $PKG/etc/rc.d/rc.slynx-guard $PKG/etc/rc.d/rc.slynx-guard.new
 fi
+# the same for the battery's charge limit at boot
+if [ -e $PKG/etc/rc.d/rc.slynx-charge-limit ]; then
+  mv $PKG/etc/rc.d/rc.slynx-charge-limit $PKG/etc/rc.d/rc.slynx-charge-limit.new
+fi
 # nothing for systemd on Slackware
 rm -rf $PKG/etc/systemd
 

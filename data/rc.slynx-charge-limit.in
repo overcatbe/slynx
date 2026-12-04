@@ -1,0 +1,24 @@
+#!/bin/sh
+# The battery's charge limit at boot (the kernel forgets it at every start).
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 overcatbe
+#
+# On at boot while this file is executable (off unless you switch it on: slynxsys → Power → Also at
+# boot, which also keeps the number in /etc/slynx/charge-limit). rc.local runs it (the slynx install
+# adds the line). In the background, so the boot doesn't wait: the battery's limit may show up a
+# little after the battery, and slynx-roothelper tries for up to 30 s.
+
+HELPER=@LIBEXECDIR@/slynx-roothelper
+
+case "$1" in
+  start)
+    if [ -x "$HELPER" ] && [ -r /etc/slynx/charge-limit ]; then
+      echo "Setting the battery's charge limit to $(cat /etc/slynx/charge-limit) %."
+      "$HELPER" charge-limit-boot apply &
+    fi
+    ;;
+  *)
+    echo "usage: $0 start"
+    exit 1
+    ;;
+esac

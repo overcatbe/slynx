@@ -6,6 +6,7 @@
  * the administrator's (kept a few minutes). Each job checks its arguments strictly itself.
  *
  *   charge-limit N                        slynx-power: the battery charges up to N %    (power.c)
+ *   charge-limit-boot N | off | apply      slynxsys → Power: that limit at boot too       (power.c)
  *   disk-write IMAGE DEVICE               slynxdisk: an image onto a USB stick / SD card (disk.c)
  *   disk-format DEVICE FS NAME UID GID    slynxdisk: a stick formatted                   (disk.c)
  *   proc-end PID TERM|KILL                slynxsys → Monitor: another user's process     (proc.c)
@@ -24,6 +25,8 @@ int main(int argc, char **argv)
 {
     if (argc >= 2 && !strcmp(argv[1], "charge-limit"))
         return charge_limit(argc, argv);      /* argv[2]: the percent */
+    if (argc >= 2 && !strcmp(argv[1], "charge-limit-boot"))
+        return charge_limit_boot(argc, argv);
     if (argc >= 2 && (!strcmp(argv[1], "disk-write") || !strcmp(argv[1], "disk-format")))
         return disk(argc, argv);
     if (argc >= 2 && !strcmp(argv[1], "proc-end"))
@@ -36,7 +39,7 @@ int main(int argc, char **argv)
         return keyring_pam(argc, argv);
     if (argc >= 2)
         return sys_root(argc, argv);
-    fprintf(stderr, "use: slynx-roothelper charge-limit | disk-write | disk-format | service | browser | firewall | "
+    fprintf(stderr, "use: slynx-roothelper charge-limit | charge-limit-boot | disk-write | disk-format | service | browser | firewall | "
                     "wireguard | ports | updates …\n");
     return 2;
 }

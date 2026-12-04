@@ -10,3 +10,4 @@ override_dh_auto_configure:
 override_dh_installsystemd:
 	dh_installsystemd --no-enable --no-start slynx-guard.service
 	dh_installsystemd --no-enable --no-start slynx-firewall.service
+	dh_installsystemd --no-enable --no-start slynx-charge-limit.service

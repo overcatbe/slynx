@@ -41,6 +41,17 @@ slynx_hook() {
 slynx_hook etc/rc.d/rc.local start
 slynx_hook etc/rc.d/rc.local_shutdown stop
 
+# the battery's charge limit at boot (slynxsys → Power → Also at boot): off the first time, then as it
+# was; rc.local runs it, the line added once, harmless while the script isn't executable
+[ -e etc/rc.d/rc.slynx-charge-limit.new ] && preserve_perms etc/rc.d/rc.slynx-charge-limit.new
+if [ ! -L etc/rc.d/rc.local ] && ! grep -q "rc.slynx-charge-limit" etc/rc.d/rc.local 2>/dev/null; then
+  if [ ! -e etc/rc.d/rc.local ]; then
+    printf '#!/bin/sh\n' > etc/rc.d/rc.local
+    chmod 755 etc/rc.d/rc.local
+  fi
+  printf '\n# the battery'"'"'s charge limit, set by slynx (on while rc.slynx-charge-limit is executable)\nif [ -x /etc/rc.d/rc.slynx-charge-limit ]; then\n  /etc/rc.d/rc.slynx-charge-limit start\nfi\n' >> etc/rc.d/rc.local
+fi
+
 if [ -x /usr/bin/update-desktop-database ]; then
   /usr/bin/update-desktop-database -q usr/share/applications >/dev/null 2>&1
 fi

@@ -4,6 +4,7 @@
 #ifndef SLYNX_ROOTHELPER_H
 #define SLYNX_ROOTHELPER_H
 int charge_limit(int argc, char **argv);   /* power.c */
+int charge_limit_boot(int argc, char **argv); /* power.c: on or off at boot */
 int disk(int argc, char **argv);           /* disk.c */
 int sys_root(int argc, char **argv);       /* ../slynxsys/svcroot.c: services, browsers, firewall … */
 int proc_end(int argc, char **argv);       /* proc.c: Monitor ends another user's process */
