@@ -87,8 +87,8 @@ distribution, in your language, or something fixed or added? Packagers, translat
 programmers are very welcome: see [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 slynx isn't finished, and it may lack things a big desktop has. Test it to the bones, report what
-breaks, and bring your own ideas: there's just one wallpaper so far and no desktop icons, because the
-person who started it doesn't use them.
+breaks, and bring your own ideas: there are no desktop icons, for example, because the person who started
+it doesn't use them.
 
 ## Using slynx
 
