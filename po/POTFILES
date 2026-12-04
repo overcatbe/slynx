@@ -1,3 +1,4 @@
+apps/cal/main.c
 apps/aicovesx/chat.c
 apps/aicovesx/editor.c
 apps/aicovesx/export.c

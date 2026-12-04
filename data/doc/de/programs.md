@@ -201,6 +201,15 @@ Es braucht den laufenden Wächter von slynx (Starten, mit dem Administratorpassw
 Wächter schreibt nur mit und lässt alles durch, außer deiner Nie-Liste. Beim Hochfahren ist er aus, bis du
 ihn einschaltest: [slynxsys → Sicherheit → Verkehr](page:security/traffic), dort läuft slynxtraffic auch im Reiter.
 
+## slynxcal: der Monat
+
+Ein Klick auf die Uhr der slynxbar: der Monat, neben der Leiste. Heute und die Wochenenden in den
+Farben des Themas, das Mausrad oder ‹ › für die Monate davor und danach, ein Klick auf den
+Monatsnamen zurück zu heute, Escape oder ein Klick daneben schließt ihn. Nichts zum Ausfüllen. Ein
+Rechtsklick auf die Uhr öffnet [slynxsys → Programme → slynxcal](page:desktop/programs/slynxcal):
+die Uhr in 24 oder 12 Stunden, der erste Tag der Woche (wie in der Region üblich, Montag oder
+Sonntag) und ein eigenes Kalenderprogramm (der Standard für Kalender): sein Knopf unter dem Monat.
+
 ## slynxclip: was du kopiert hast, bleibt
 
 Arbeitet im Hintergrund, ohne Fenster. Kopier etwas und schließ das Programm, aus dem du kopiert

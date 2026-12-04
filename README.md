@@ -28,6 +28,8 @@ your phone. A security review has been through all of it; more eyes are welcome.
 > - **Alt+F2**: ↓ ↑ through the suggestions, Enter takes one
 > - **Your own keys**: a key and a command each (slynxsys → Keys → Your own)
 > - **More languages…**: the fun ones fetched from GitHub in one step, or Import… a .po / .mo
+> - **slynxcal**: a click on the bar's clock shows the month (weekends and today in the theme's
+>   colours, the wheel for the months); the clock in 24 or 12 hours
 
 > **0.0.7:** **tiling** (a template per workspace: halves, top and bottom, thirds, 2×2; tabs, drag
 > and drop between zones, gaps, the zones' programs start at login), **up to 8 workspaces**, **up

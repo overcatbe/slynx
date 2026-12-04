@@ -139,6 +139,7 @@ slynxcontrol_exe = executable('slynxcontrol', 'apps/control/control.c', 'apps/co
   include_directories : include_directories('apps/nav', 'apps/bar', 'apps/slynxsys'),
   dependencies : [slynx, dependency('dbus-1'), dependency('libpulse'), dependency('threads'), dependency('xfixes'), m],
   install : true)
+slynxcal_exe = executable('slynxcal', 'apps/cal/main.c', dependencies : slynx, install : true)   # a month to look at (slynxbar's clock)
 slynxclip_exe = executable('slynxclip', 'apps/clip/clip.c', dependencies : [slynx, dependency('xfixes')], install : true)   # the clipboard keeper
 slynxnote_exe = executable('slynxnote', 'apps/note/note.c', 'apps/note/tray.c', 'apps/note/xembed.c', 'apps/note/keys.c', dependencies : [slynx, dependency('dbus-1'), dependency('xkbfile')],
   install : true)

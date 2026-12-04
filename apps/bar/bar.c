@@ -67,7 +67,7 @@ typedef struct {
     int count;                          /* a grouped window button: how many windows it stands for */
 } Cell;
 
-enum { K_S, K_PIN, K_TASK, K_TRAY, K_DESK, K_NET, K_SND, K_CLIP, K_DRAWER };
+enum { K_S, K_PIN, K_TASK, K_TRAY, K_DESK, K_NET, K_SND, K_CLIP, K_DRAWER, K_CLOCK };
 enum { HIDE_NEVER, HIDE_MOUSE, HIDE_SMART };
 enum { E_BOTTOM, E_TOP, E_LEFT, E_RIGHT };
 #define MAX_DESKS 8
@@ -94,6 +94,7 @@ static struct {
     char clock_mode[16];                /* time, date, seconds, none */
     int clock_timer;
     SxWidget *clock2;                   /* standing: the date under the time */
+    int hours12;                        /* slynxsys → Programs → slynxcal: 12 hours (2:05 PM) */
     SxProgram **apps;
     int n_apps;
     Cell *s;
@@ -111,6 +112,7 @@ static struct {
     TrayItem tray_items[MAX_TRAY];
     int n_tray;
     SxWidget *clock;
+    Cell *clock_hit;             /* over the clock: a click opens slynxcal, a right click its settings */
     Cell *net, *snd, *clip;             /* the status, drawn by us (status.c tells what) */
     SxMenu *menu;                       /* the VPNs' or the clipboard's, freed when the next opens */
     int left_at;                        /* ms the pointer has been off the bar (autohide) */
@@ -212,6 +214,8 @@ static void conf_read(void)
     B.sh_clip = has[L_CLIP];
     B.sh_clock = has[L_CLOCK];
     B.grouping = sx_setting_bool(P, "group", 0);
+    const char *h12 = sx_setting_get("cal", "hours");   /* slynxcal's setting, the clock's too */
+    B.hours12 = h12 && !strcmp(h12, "12");
     const char *c = sx_setting_get(P, "clock");
     snprintf(B.clock_mode, sizeof B.clock_mode, "%s",
              c && (!strcmp(c, "time") || !strcmp(c, "seconds") || !strcmp(c, "none") || !strcmp(c, "date")) ? c
@@ -381,6 +385,8 @@ static void status_tip(Cell *k, char *out, size_t n)
                      s->percent, s->desc);
     } else if (k->kind == K_CLIP) {
         snprintf(out, n, _("slynxclip keeps what you copied · click: what you copied before"));
+    } else if (k->kind == K_CLOCK) {
+        snprintf(out, n, "%s", _("click: the calendar · right click: its settings"));
     } else {
         out[0] = 0;
     }
@@ -390,6 +396,8 @@ static void status_tip(Cell *k, char *out, size_t n)
 static void cell_paint(SxWidget *w, SxCanvas *c)
 {
     Cell *k = (Cell *) w;
+    if (k->kind == K_CLOCK)
+        return;                         /* only a place to click: the clock's labels show */
     SxApp *a = w->win->app;
     SxTheme *t = &a->theme;
     XftColor bg;
@@ -1187,6 +1195,26 @@ static void cell_release(SxWidget *w, int x, int y, int inside)
     Cell *k = (Cell *) w;
     if (!inside)
         return;
+    if (k->kind == K_CLOCK) {           /* a click: slynxcal beside the bar (again: closed); right: its settings */
+        if (k->pressed_button == Button1) {
+            int rx, ry;
+            edge_point(w, &rx, &ry);
+            if (B.edge == E_TOP || B.edge == E_BOTTOM)
+                rx += w->w / 2;
+            else
+                ry += w->h / 2;
+            static const char *const EDGE_NAME[] = { "bottom", "top", "left", "right" };
+            char xs[16], ys[16];
+            snprintf(xs, sizeof xs, "%d", rx);
+            snprintf(ys, sizeof ys, "%d", ry);
+            char *argv[] = { "slynxcal", "--at", xs, ys, "--edge", (char *) EDGE_NAME[B.edge], NULL };
+            sx_spawn(argv, NULL);
+        } else if (k->pressed_button == Button3) {
+            char *argv[] = { "slynxsys", "--page", "desktop/programs/slynxcal", NULL };
+            sx_spawn(argv, NULL);
+        }
+        return;
+    }
     if (k->kind == K_SND) {
         if (k->pressed_button == Button1)
             sound_popup(w);
@@ -1407,6 +1435,14 @@ static void place_ent(int i, int pos, int len, int cs, int gap, int thick)
             sx_widget_size(B.clock, &cw, &chh);
             put(B.clock, pos, cw, cs, thick);
         }
+        {                               /* the click area: over the clock and its date */
+            SxWidget *a1 = B.clock, *a2 = B.clock2->visible ? B.clock2 : B.clock;
+            int x0 = a1->x < a2->x ? a1->x : a2->x, y0 = a1->y < a2->y ? a1->y : a2->y;
+            int x1 = a1->x + a1->w > a2->x + a2->w ? a1->x + a1->w : a2->x + a2->w;
+            int y1 = a1->y + a1->h > a2->y + a2->h ? a1->y + a1->h : a2->y + a2->h;
+            sx_widget_place(&B.clock_hit->base, x0, y0, x1 - x0, y1 - y0);
+            sx_widget_raise(&B.clock_hit->base);
+        }
         break;
     }
 }
@@ -1428,6 +1464,7 @@ static void layout(SxWindow *w, void *data)
     int clock_on = B.sh_clock && strcmp(B.clock_mode, "none") != 0;
     sx_widget_show(B.clock, clock_on);
     sx_widget_show(B.clock2, clock_on && standing() && strcmp(B.clock_mode, "time"));
+    sx_widget_show(&B.clock_hit->base, clock_on);
     /* how much the fixed ones take, and so how much is left */
     int used = 0, shown = 0, win = -1;
     int len[LAYOUT_MAX];
@@ -1554,14 +1591,16 @@ static void clock_tick(SxApp *a, void *data)
     int secs = !strcmp(B.clock_mode, "seconds");
     /* "Fri 27 Nov  14:05": the C locale's names (English, as the rest of slynx). Standing: the time,
      * and "27.11" under it, both small (a standing bar is narrow) */
+    const char *hm = B.hours12 ? (secs ? "%-I:%M:%S %p" : "%-I:%M %p") : (secs ? "%H:%M:%S" : "%H:%M");
+    char fmt[48];
     if (standing()) {
-        strftime(s, sizeof s, secs ? "%H:%M:%S" : "%H:%M", localtime(&now));
+        strftime(s, sizeof s, B.hours12 ? (secs ? "%-I:%M:%S" : "%-I:%M") : hm, localtime(&now));
         sx_label_set(B.clock, s);
         strftime(s, sizeof s, "%d.%m", localtime(&now));
         sx_label_set(B.clock2, s);
     } else {
-        strftime(s, sizeof s, !strcmp(B.clock_mode, "time") ? "%H:%M" : secs ? "%a %d %b  %H:%M:%S" : "%a %d %b  %H:%M",
-                 localtime(&now));
+        snprintf(fmt, sizeof fmt, "%s%s", strcmp(B.clock_mode, "time") ? "%a %d %b  " : "", hm);
+        strftime(s, sizeof s, fmt, localtime(&now));
         sx_label_set(B.clock, s);
     }
     sx_window_relayout(B.win);          /* "Mon" and "Wed" aren't as wide */
@@ -1700,6 +1739,12 @@ static void restart(void)
 static void on_settings(SxApp *a, const char *prog, void *data)
 {
     (void) data;
+    if (!strcmp(prog, "cal")) {         /* 12 or 24 hours */
+        const char *h12 = sx_setting_get("cal", "hours");
+        B.hours12 = h12 && !strcmp(h12, "12");
+        clock_restart();
+        return;
+    }
     if (strcmp(prog, B.prog))
         return;
     int edge = B.edge, size = B.size, full = B.full, opacity = B.opacity;
@@ -1773,6 +1818,7 @@ int main(int argc, char **argv)
     read_pins();
     B.clock = sx_label_new(B.win, _("00:00"), standing() || bar_font() != B.a->font ? SX_LABEL_SMALL : SX_LABEL_NORMAL);
     B.clock2 = sx_label_new(B.win, "", SX_LABEL_SMALL);
+    B.clock_hit = cell_new(K_CLOCK, 0);   /* over the clock, made after it: clicks come to it */
     B.net = cell_new(K_NET, 0);
     B.snd = cell_new(K_SND, 0);
     B.clip = cell_new(K_CLIP, 0);

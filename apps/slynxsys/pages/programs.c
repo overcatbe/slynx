@@ -706,6 +706,35 @@ const SysPage page_clip = {
     .build = build_clip, .load = form_theme_load, .apply = form_theme_apply,
 };
 
+/* slynxcal: the month beside the bar's clock (a click on it); the clock's 12 or 24 hours too */
+static void build_cal(SysForm *f)
+{
+    static const char *const HOURS[] = { "24", "12" },
+                             *const HOURS_NAMES[] = { N_("24 hours (14:05)"), N_("12 hours (2:05 PM)") };
+    form_heading(f, N_("Clock"));
+    form_setting_choice(f, N_("Time"), "cal", "hours", HOURS, HOURS_NAMES, 2, "24");
+    static const char *const WEEK[] = { "auto", "monday", "sunday" },
+                             *const WEEK_NAMES[] = { N_("As the region has it"), N_("Monday"), N_("Sunday") };
+    form_heading(f, N_("Calendar"));
+    form_setting_choice(f, N_("The week begins on"), "cal", "weekstart", WEEK, WEEK_NAMES, 3, "auto");
+    static const char *const APP[] = { "auto", "none" },
+                             *const APP_NAMES[] = { N_("The default for calendars"), N_("None") };
+    form_setting_choice(f, N_("Calendar program"), "cal", "app", APP, APP_NAMES, 2, "auto");
+    form_column(f, 1);
+    form_heading(f, N_("On the bar"));
+    form_text(f, N_("A click on slynxbar's clock: the month, beside the bar; the wheel or ‹ › for the months "
+                 "before and after, a click on the month's name back to today; Escape or a click outside "
+                 "closes it. A right click on the clock: this page. The default for calendars is set under "
+                 "Defaults (text/calendar); if there is one, its button is under the month."));
+}
+
+const SysPage page_cal = {
+    .area = N_("Desktop"), .name = N_("slynxcal"), .id = "desktop/programs/slynxcal",
+    .words = "slynxcal calendar month week clock 12 24 hours am pm date",
+    .about = "The month beside the bar's clock, and how the clock tells the time.",
+    .build = build_cal, .load = form_theme_load, .apply = form_theme_apply,
+};
+
 /* slynxbar: up to four bars, all alike (bar 1 is only the one there from the start), each at an
  * edge, each with what it shows. Settings: ~/.config/slynx/bar, bar2, bar3, bar4 (apps/bar/bar.c),
  * what each shows in its layout line (apps/bar/layout.c).
@@ -1276,6 +1305,7 @@ static const SysTab PROGRAM_TABS[] = {
     { "slynxedit", &page_edit, NULL },
     { "slynxshot", &page_shot, NULL },
     { "slynxclip", &page_clip, NULL },
+    { "slynxcal", &page_cal, NULL },
 };
 
 const SysPage page_programs = {

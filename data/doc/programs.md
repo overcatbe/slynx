@@ -198,6 +198,15 @@ watcher only writes down and lets everything through, except your Never list. It
 unless you switch it on: [slynxsys → Security → Traffic](page:security/traffic), which shows
 slynxtraffic inside the tab too.
 
+## slynxcal: the month
+
+A click on slynxbar's clock: the month, beside the bar. Today and the weekends in the theme's
+colours, the wheel or ‹ › for the months before and after, a click on the month's name back to
+today, Escape or a click outside closes it. Nothing to fill in. A right click on the clock opens
+[slynxsys → Programs → slynxcal](page:desktop/programs/slynxcal): the clock in 24 or 12 hours, the
+week's first day (as the region has it, Monday or Sunday), and a calendar program of your own (the
+default for calendars): its button under the month.
+
 ## slynxclip: what you copied stays
 
 Works in the background, without a window. Copy something and close the program you copied
