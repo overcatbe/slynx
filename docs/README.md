@@ -26,15 +26,22 @@ with packages for Slackware, Debian and Arch. Want it on your distribution? Cont
 - **slynxshot**: screenshots of a region, a window or the whole screen.
 - **slynxclip**: what you copied stays, even when its program is closed.
 - **slynxlock**: the locked screen, on your desktop's picture.
+- **slynxnote**: notifications and the tray, quiet and in the theme's colours.
+- **slynx-power**: battery, screen brightness, the lid, suspend and hibernate.
+- **slynx-mount**: network places (sftp://) as folders every program can open.
+- **slynxhandle**: on a touch screen, one round handle for the menu and the bar.
 - **The firewall**: decides what may come in from the network.
 - **slynxtraffic**: shows which program talks to where, and blocks places you never want reached.
-- **slynx-keyring**: keeps your programs' passwords, opened by your login.
+- **slynx-keyring**: keeps your programs' passwords, opened by your login; with its own polkit agent.
+- **On demand**: programs that others may wake through D-Bus, a new one blocked until you allow it.
 - **Root jobs**: one small helper through polkit, nothing setuid.
 - **SSH**: keys only, or a password plus a code from your phone.
 - **AIcoveSX**: AI on your own machine, nothing goes to a cloud.
 - **Themes**: you make your own, and GTK and Qt programs follow them.
 - **HiDPI and touch screens**: scaled sharp, and fingers work too.
 - **Languages**: English, German, Greek, and a few funny Englishes.
+- **Extras**: slynxcap (an Xorg module that makes programs draw fewer frames) and slynx-clean
+  (takes away again what slynx wrote outside its package).
 
 ## Using slynx
 
