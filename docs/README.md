@@ -9,22 +9,32 @@ with packages for Slackware, Debian and Arch. Want it on your distribution? Cont
 
 ## What's in it
 
-- **slynx-wm**: window manager and compositor in one (vsync, no tearing, shadows and fades if you
-  want them, games straight through); up to 8 workspaces, **tiling** with templates, the pin,
-  Alt+Tab with previews
-- **slynxbar**: up to four bars at any edge: launchers, drawers, open windows, tray, workspaces,
-  network, sound, clipboard, the clock with **slynxcal**
-- **slynxsys**: one place for every setting
-- **slynxnav** (the right-click menu) and **slynxcontrol** (the Super key: programs, windows, the
-  system)
-- **millerSX** (files in Miller columns), **slynxterm**, **slynxedit**, **slynxview**,
-  **slynxshot**, **slynxclip**
-- **Security**: one root helper through polkit, nothing setuid; a firewall; a traffic guard that
-  shows who talks where; its own keyring and polkit agent; SSH with keys or a password plus a
-  phone code; nothing goes online unless you press it
-- **AIcoveSX**: local AI, on your own machine
-- Themes you make yourself, GTK and Qt programs follow them; HiDPI, touch screens; English,
-  German, Greek and a few funny Englishes
+- **slynx-wm**: window manager and compositor in one: no tearing, shadows and fades if you want
+  them, games straight through.
+- **Workspaces**: up to 8, each free or with a tiling template (halves, thirds, 2×2).
+- **Alt+Tab**: held, every window of the workspace with a live preview and its title.
+- **The pin**: keeps any window on top.
+- **slynxbar**: up to four bars at any edge, with launchers, open windows, tray, network and sound.
+- **slynxcal**: a click on the bar's clock shows the month, public holidays if you want them.
+- **slynxsys**: one place for every setting, with a search that finds them.
+- **slynxnav**: the menu on a right click on the desktop.
+- **slynxcontrol**: the Super key: programs, windows and the system in one view.
+- **millerSX**: the file manager, in Miller columns.
+- **slynxterm**: a quick and quiet terminal, one window, one shell.
+- **slynxedit**: an editor for code and text, with a folder beside it and tabs.
+- **slynxview**: pictures, fitted to the window, the next one with an arrow key.
+- **slynxshot**: screenshots of a region, a window or the whole screen.
+- **slynxclip**: what you copied stays, even when its program is closed.
+- **slynxlock**: the locked screen, on your desktop's picture.
+- **The firewall**: decides what may come in from the network.
+- **slynxtraffic**: shows which program talks to where, and blocks places you never want reached.
+- **slynx-keyring**: keeps your programs' passwords, opened by your login.
+- **Root jobs**: one small helper through polkit, nothing setuid.
+- **SSH**: keys only, or a password plus a code from your phone.
+- **AIcoveSX**: AI on your own machine, nothing goes to a cloud.
+- **Themes**: you make your own, and GTK and Qt programs follow them.
+- **HiDPI and touch screens**: scaled sharp, and fingers work too.
+- **Languages**: English, German, Greek, and a few funny Englishes.
 
 ## Using slynx
 

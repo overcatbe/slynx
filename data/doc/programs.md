@@ -209,7 +209,7 @@ default for calendars): its button under the month.
 
 Public holidays, if you want them (off unless switched on): in the same place, a country (two
 letters, or the locale's) and Fetch now, which gets this year's and next year's from Nager.Date
-(nagerholidays.com); only the country and the year are sent. They show tinted with a dot, their
+(date.nager.at); only the country and the year are sent. They show tinted with a dot, their
 names under the month. slynxcal itself never goes online: a new year comes with Fetch now.
 
 ## slynxclip: what you copied stays
