@@ -23,7 +23,8 @@ with packages for Slackware, Debian and Arch. Want it on your distribution? Cont
 - **slynxterm**: a quick and quiet terminal, one window, one shell.
 - **slynxedit**: an editor for code and text, with a folder beside it and tabs.
 - **slynxview**: pictures, fitted to the window, the next one with an arrow key.
-- **slynxshot**: screenshots of a region, a window or the whole screen.
+- **slynxshot**: screenshots of a region, a window or the whole screen, then crop, pen, marker,
+  blur or a solid box over what nobody should see.
 - **slynxclip**: what you copied stays, even when its program is closed.
 - **slynxlock**: the locked screen, on your desktop's picture.
 - **slynxnote**: notifications and the tray, quiet and in the theme's colours.

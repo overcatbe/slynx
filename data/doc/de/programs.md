@@ -185,8 +185,16 @@ Bereich, ein Fenster oder den ganzen Bildschirm, wie eingestellt in [slynxsys �
 steht der Bildschirm still: Zieh einen Rahmen, klick ein Fenster für nur dieses, Eingabe für alles, Esc für
 nichts.
 
-Dann ein kleines Fenster: Speichern (in deinen Bilder-Ordner), Kopieren, oder Öffnen mit einem anderen Programm. In
-slynxsys lässt es sich weglassen: Dann wird sofort gespeichert und kopiert.
+Dann ein kleines Fenster mit dem Bild und seinen Werkzeugen, um es zu bearbeiten, bevor es irgendwohin geht:
+
+- **Zuschneiden**: den Teil ziehen, der bleiben soll.
+- **Stift**: darauf zeichnen. **Marker**: ein durchsichtiger Rahmen über das, worauf es ankommt.
+- **Weichzeichnen**: ein Rahmen, der unlesbar macht. **Rahmen**: ein gefüllter, der sicherste Weg,
+  persönliche Daten zu verbergen (Verschwommenes lässt sich manchmal zurückraten).
+- Sechs Farben und **Rückgängig** (Strg+Z).
+
+Dann Speichern (in deinen Bilder-Ordner), Kopieren, oder Öffnen mit einem anderen Programm. In
+slynxsys lässt sich das Fenster weglassen: Dann wird sofort gespeichert und kopiert.
 
 ## slynxtraffic: wer wohin spricht
 
