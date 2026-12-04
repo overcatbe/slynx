@@ -7,6 +7,9 @@
 #
 # Links: page:… (a slynxsys page, only clickable inside slynxsys) become their plain text; links
 # to the pages below become wiki links; links to other files in the repository go to GitHub.
+# Each "## name: …" section of the Programs page also becomes a page of its own, named after the
+# program (slynxsys has its own already); a link to programs.md#its-heading goes there.
+# A line with <!-- wiki-include --> in it is replaced by the file it links to (without its title).
 import os, re, sys
 
 REPO = "https://github.com/overcatbe/slynx/blob/main/"
@@ -27,6 +30,25 @@ PAGES = {                       # source in the repository → wiki page
 }
 NOTE = "<!-- made by tools/wiki-sync from {src} in the slynx repository: change it there -->\n\n"
 
+PROGRAMS = "data/doc/programs.md"
+SPLIT = {}                      # programs.md's anchors → the program's own page
+
+
+def anchor(heading):            # as GitHub makes one from a heading
+    a = re.sub(r"[^\w\- ]", "", heading.strip().lower())
+    return a.replace(" ", "-")
+
+
+def program_pages(text):
+    """[(name, its section)] from the Programs page, in order"""
+    out = []
+    for part in re.split(r"(?m)^(?=## )", text):
+        m = re.match(r"## ([^:\n]+):", part)
+        if m:
+            out.append((m.group(1).strip(), part))
+    return out
+
+
 def fix_links(text, src):
     here = os.path.dirname(src)
 
@@ -38,6 +60,8 @@ def fix_links(text, src):
             return m.group(0)
         path, _, anchor = target.partition("#")
         path = os.path.normpath(os.path.join(here, path))
+        if path == PROGRAMS and anchor in SPLIT:
+            return "[%s](%s)" % (label, SPLIT[anchor])
         if path in PAGES:
             return "[%s](%s%s)" % (label, PAGES[path], "#" + anchor if anchor else "")
         return "[%s](%s%s)" % (label, REPO + path, "#" + anchor if anchor else "")
@@ -48,11 +72,35 @@ def main():
     if len(sys.argv) != 2 or not os.path.isdir(os.path.join(sys.argv[1], ".git")):
         sys.exit("usage: tools/wiki-sync PATH-TO-slynx.wiki-CLONE")
     top = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    for src, page in PAGES.items():
+    wiki = sys.argv[1]
+
+    def read(src):
         with open(os.path.join(top, src), encoding="utf-8") as f:
-            text = fix_links(f.read(), src)
-        with open(os.path.join(sys.argv[1], page + ".md"), "w", encoding="utf-8") as f:
+            return f.read()
+
+    def write(page, src, text):
+        with open(os.path.join(wiki, page + ".md"), "w", encoding="utf-8") as f:
             f.write(NOTE.format(src=src) + text)
         print("%-28s → %s.md" % (src, page))
+
+    sections = program_pages(read(PROGRAMS))
+    for name, part in sections:
+        page = PAGES.get("data/doc/%s.md" % name) or name
+        SPLIT[anchor(part.splitlines()[0][3:])] = page
+
+    def include(m):             # the line's linked file, in place of the line
+        here = os.path.dirname(src)
+        inc = os.path.normpath(os.path.join(here, re.search(r"\]\(([^)#]+)\)", m.group(0)).group(1)))
+        return re.sub(r"\A# [^\n]*\n+", "", read(inc)).rstrip("\n")
+
+    for src, page in PAGES.items():
+        text = re.sub(r"(?m)^.*<!-- wiki-include -->.*$", include, read(src))
+        write(page, src, fix_links(text, src))
+    for name, part in sections:
+        if ("data/doc/%s.md" % name) in PAGES:
+            continue
+        title, _, body = part.partition("\n")
+        write(name, PROGRAMS, fix_links("# " + title[3:] + "\n" + body.rstrip("\n") + "\n\n"
+                                        "All programs: [Programs](programs.md)\n", PROGRAMS))
 
 main()

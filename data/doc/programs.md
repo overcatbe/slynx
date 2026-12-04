@@ -241,8 +241,54 @@ What it keeps, and your password store: [slynxsys → Security → Passwords & k
 
 ## slynxlock: the locked screen
 
-Lock screen in the menu. Your password opens it again.
+Super+L, Ctrl+Alt+L, Lock screen in the menu, or by itself: when you leave the machine alone (as
+set in [slynxsys → System → Power](page:system/power)), when the lid closes, and always before the
+machine sleeps. It shows your desktop's picture with a line to write your password on, in a colour
+that stands out from what's behind it, and says so when Caps Lock is on. Your password opens it
+again.
 
 ## slynxnote: notifications
 
 Shows what programs announce, top right. You don't start it: the session does.
+
+## slynx-power: battery, screen and sleep
+
+Works in the background, without a window; the session starts it. It does what
+[slynxsys → System → Power](page:system/power) says, plugged in and on battery each its own:
+
+- Left alone: dims the screen, turns it off, locks, then sleeps. Not while a game runs full screen
+  or a program asks to keep the screen on (a video playing).
+- The charger: a note when it's plugged in or out, a warning when the battery runs low, and sleep
+  at the very end.
+- The lid and the power key: as you set them; the power key can also ask.
+- Before every sleep the screen locks first.
+
+Suspend, Hibernate, Restart and Shut down go through elogind: no root password for the person in
+front of the screen.
+
+## slynx-mount: network places as folders
+
+Type `sftp://user@host/path` in millerSX's address field: slynx-mount makes it a folder that
+every program can open, as if it were on your disk. Underneath it's sshfs, so your ssh keys, agent
+and `~/.ssh/config` work as they are. A new server's fingerprint is shown to you, never accepted
+silently; a password can be kept in the keyring, never in a file. Nothing needs root.
+
+## slynxhandle: for touch screens
+
+In touch mode ([slynxsys → Appearance → Touch](page:desktop/appearance/Touch)) a round handle,
+the size of a fingertip, sits in a bottom corner over every window. A tap opens slynxcontrol (the
+Super key a tablet hasn't got); a long press shows slynxbar, which a finger can't call up from the
+screen's edge. Touch mode off: it's gone.
+
+## AIcoveSX: AI on your own machine
+
+Chat with your own AI models, on your own computer: nothing goes to a cloud. The models are set up
+in [slynxsys → AI](page:ai/models), AIcoveSX starts and stops them; nothing starts by itself.
+
+- **Personas** on the left, each with its own character, settings and chats, the chat on the
+  right, the answer word by word as the model writes it.
+- **Tools** a persona may use if you let it: web search, pictures.
+- **Voice**: answers read out loud.
+- **Knowledge**: a persona's own material (texts, PDF, EPUB) in its folder.
+- **Writing**: longer texts and stories, chapter by chapter, with a memory of what happened in
+  each; exported as Markdown, HTML, EPUB or Word.
