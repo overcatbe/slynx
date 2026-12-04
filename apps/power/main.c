@@ -387,13 +387,41 @@ static void battery_tick(Battery *b)
     }
 }
 
-/* the charge limit as set (the kernel forgets it at every start): through pkexec and slynx-roothelper,
- * which polkit lets the person at the computer run without a password */
-static void charge_limit(void)
+/* the charge limit as set (the kernel forgets it at every start, some firmware on waking too):
+ * through pkexec and slynx-roothelper, which polkit lets the person at the computer run without a
+ * password. Checked at every tick, as the battery may show up only after login; a try at most once a
+ * minute, and after LIMIT_TRIES that changed nothing it rests (one line on stderr) until it wakes from
+ * sleep or the settings change. */
+#define LIMIT_TRIES 5
+#define LIMIT_EVERY 60
+static int LIMIT_TRIED;
+static time_t LIMIT_NEXT;
+
+static void charge_limit_again(void)
 {
-    Battery b;
-    if (!C.charge_limit || !battery_read(&b) || !b.limit || b.limit == C.charge_limit)
+    LIMIT_TRIED = 0;
+    LIMIT_NEXT = 0;
+}
+
+static void charge_limit(const Battery *b)
+{
+    if (!C.charge_limit || !b->limit)   /* not wanted, or this battery has no limit (yet) */
         return;
+    if (b->limit == C.charge_limit) {
+        charge_limit_again();
+        return;
+    }
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    if (now.tv_sec < LIMIT_NEXT || LIMIT_TRIED > LIMIT_TRIES)
+        return;
+    if (LIMIT_TRIED++ == LIMIT_TRIES) {  /* the last try had its minute too: rest, and say so once */
+        fprintf(stderr, "slynx-power: the battery charges to %d %%, not %d %%: %d tries with pkexec "
+                "slynx-roothelper changed nothing; again after sleep or a change in the settings\n",
+                b->limit, C.charge_limit, LIMIT_TRIES);
+        return;
+    }
+    LIMIT_NEXT = now.tv_sec + LIMIT_EVERY;
     char cmd[256];
     snprintf(cmd, sizeof cmd, "pkexec %s/slynx-roothelper charge-limit %d", LIBEXECDIR, C.charge_limit);
     sx_spawn_sh(cmd, NULL);
@@ -406,7 +434,7 @@ static void conf_tick(void)
     if (m != CONF_MTIME) {
         CONF_MTIME = m;
         power_conf_load(&C);
-        charge_limit();
+        charge_limit_again();
     }
 }
 
@@ -421,8 +449,10 @@ static void tick(SxApp *app, void *data)
     conf_tick();
     Battery b;
     int has = battery_read(&b);
-    if (has)
+    if (has) {
         battery_tick(&b);
+        charge_limit(&b);
+    }
     idle_tick(has && !b.plugged ? PW_BAT : PW_AC);
     sx_after(A, TICK_MS, tick, NULL);
 }
@@ -536,6 +566,7 @@ static DBusHandlerResult sys_filter(DBusConnection *c, DBusMessage *m, void *dat
             }
         } else {
             clock_gettime(CLOCK_MONOTONIC, &WOKE);
+            charge_limit_again();
             undim();
             OFF = 0;
             DELAY_FD = inhibit("sleep", "lock the screen first", "delay");
@@ -683,7 +714,6 @@ int main(void)
     CONF_MTIME = stat(power_conf_path(), &st) == 0 ? st.st_mtime : 0;
     undim_left_over();
     start_buses();
-    charge_limit();
     tick(A, NULL);
     sx_after(A, 1000, lock_watch, NULL);
     sx_main(A);
