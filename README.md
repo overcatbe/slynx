@@ -17,27 +17,20 @@ polkit, nothing setuid. A firewall, and a traffic guard that shows which program
 Its own keyring and polkit agent. SSH from outside with keys only, or a password plus a code from
 your phone. A security review has been through all of it; more eyes are welcome.
 
-> **0.0.5.1, a bugfix:** picking an item from a menu could crash the program when the mouse moved
-> on right away (Copy picture in AIcoveSX, but any slynx menu could). Also in it: **millerSX's
-> Details view**, per folder (Show → View), and a double click on the preview opens the file.
-
-> **New in 0.0.5:**
+> **New in 0.0.8:**
 >
-> - **AIcoveSX**: we ported AIcove, our AI program, from Python to C. It's now a native slynx
->   system program, on the models slynxsys runs: personas with their own prompt, model and face,
->   chats you can title and find again, pictures and voice when those helpers run, jobs that run on
->   their own and tell you when they're done, and a Writing window for stories: chapters, a
->   persona to talk about them with, changes to take or leave, and a story memory. It starts with
->   two personas: **Buddy**, a friendly assistant who doesn't make things up, and **Balthazar the
->   Unsupervised**, an ancient, grumpy and savage wizard. AIcove's personas and stories open in it
->   as they are.
-> - **The experimental branch is merged:** the frame rate limit is part of the normal release now.
->   Its Xorg module, **slynxcap**, became an extra you build for your own Xorg (below)
-> - **slynxsys → AI**: models on your other machines (over ssh), models nobody uses stop by
->   themselves, sliders with a tooltip for every setting, and **Choose…** for the models and LoRA
->   folders
-> - Text boxes can wrap and grow; tooltips on any widget; minimized windows come to the front when
->   asked
+> - **The lock screen** without a box: your desktop as it is, a line to write the password on, its
+>   colour always standing out from what's behind it (light or dark theme alike)
+> - **Suspend** in the menu and on Ctrl+Alt+Delete, **Hibernate** too where the machine can
+> - slynxbar takes **50 launchers and drawers** (more than 32 vanished)
+> - The session files carry the full path to slynx-session, so SDDM and XDM list source installs too
+> - [extras/slynx-clean](extras/slynx-clean): takes away again what slynx wrote outside its package
+
+> **0.0.7:** **tiling** (a template per workspace: halves, top and bottom, thirds, 2×2; tabs, drag
+> and drop between zones, gaps, the zones' programs start at login), **up to 8 workspaces**, **up
+> to four bars** at any edge with their own layout, the **pin** (always on top), a font picker,
+> theme Import/Export, one wallpaper that comes with slynx, the **traffic guard off at boot**
+> unless you switch it on (slynxsys → Security → Traffic).
 
 ## Screenshots
 
