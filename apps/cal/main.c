@@ -11,10 +11,15 @@
  *                                     outside, or when started again
  *
  * ~/.config/slynx/cal (slynxsys): hours = 24 | 12 (slynxbar's clock too), weekstart = auto (the
- * region's) | monday | sunday, app = auto | none. */
+ * region's) | monday | sunday, app = auto | none, holidays = off | on, country = GR (empty: the
+ * locale's).
+ *
+ * Holidays (off unless switched on): only what slynxsys → Programs → slynxcal → Fetch now stored in
+ * ~/.cache/slynx/holidays/CC-YEAR.json (Nager.Date's JSON). slynxcal itself never goes online. */
 #define _GNU_SOURCE
 #include "slynx.h"
 #include <X11/Xatom.h>
+#include <ctype.h>
 #include <langinfo.h>
 #include <signal.h>
 #include <unistd.h>
@@ -30,12 +35,123 @@ typedef struct {
     int hot;                            /* under the mouse: 1 ‹, 2 the name, 3 › */
 } Month;
 
+#define MAX_HOL 40
+static struct {
+    int on;                             /* the setting */
+    char cc[4];                         /* the country */
+    int year;                           /* the year read (0 none) */
+    int have;                           /* that year was fetched */
+    int n;
+    struct { int month, day; char name[96]; } h[MAX_HOL];
+} HOL;
+
 static SxApp *A;
 static SxWindow *W;
 static Month *M;
 static SxWidget *OPEN;                  /* "Open …": the calendar program, if there is one */
 static SxProgram *APP;
 static int POPUP;
+
+/* the country: the setting, else the locale's (el_GR → GR) */
+static void hol_country(char *cc)
+{
+    const char *v = sx_setting_get("cal", "country");
+    char loc[64] = "";
+    cc[0] = 0;
+    if (v && strlen(v) == 2) {
+        cc[0] = (char) toupper((unsigned char) v[0]), cc[1] = (char) toupper((unsigned char) v[1]), cc[2] = 0;
+        return;
+    }
+    sx_locale_chosen(loc, sizeof loc);
+    if (!*loc) {
+        const char *e = getenv("LANG");
+        snprintf(loc, sizeof loc, "%s", e ? e : "");
+    }
+    const char *u = strchr(loc, '_');
+    if (u && isupper((unsigned char) u[1]) && isupper((unsigned char) u[2]))
+        cc[0] = u[1], cc[1] = u[2], cc[2] = 0;
+}
+
+/* a JSON string's value after "key":"…" from p on (no escapes but \" kept simple), into out */
+static const char *json_str(const char *p, const char *key, char *out, size_t n)
+{
+    char k[32];
+    snprintf(k, sizeof k, "\"%s\"", key);
+    const char *q = strstr(p, k);
+    out[0] = 0;
+    if (!q)
+        return NULL;
+    q = strchr(q + strlen(k), '"');
+    if (!q)
+        return NULL;
+    size_t i = 0;
+    for (q++; *q && *q != '"' && i + 1 < n; q++)
+        out[i++] = *q == '\\' && q[1] ? *++q : *q;
+    out[i] = 0;
+    return q;
+}
+
+/* the stored holidays of a year (once per year shown); names in slynx's language if the country
+ * speaks it (localName), else English (name) */
+static void hol_load(int year)
+{
+    if (HOL.year == year)
+        return;
+    HOL.year = year, HOL.n = 0, HOL.have = 0;
+    if (!HOL.on || !HOL.cc[0])
+        return;
+    char path[1024], cache[900];
+    const char *x = getenv("XDG_CACHE_HOME"), *h = getenv("HOME");
+    if (x && *x == '/')
+        snprintf(cache, sizeof cache, "%s/slynx/holidays", x);
+    else
+        snprintf(cache, sizeof cache, "%s/.cache/slynx/holidays", h ? h : "");
+    snprintf(path, sizeof path, "%s/%s-%d.json", cache, HOL.cc, year);
+    FILE *f = fopen(path, "r");
+    if (!f)
+        return;
+    static char buf[65536];
+    size_t len = fread(buf, 1, sizeof buf - 1, f);
+    fclose(f);
+    buf[len] = 0;
+    HOL.have = 1;
+    char lang[32], loc[64] = "";
+    sx_language_resolved(lang, sizeof lang);
+    sx_locale_chosen(loc, sizeof loc);
+    int local = *lang && !strncmp(lang, loc, strlen(lang)) && strcmp(lang, "en");
+    /* each holiday: {"date":"2027-05-02","localName":"…","name":"…",…} */
+    for (const char *p = buf; (p = strstr(p, "\"date\"")) && HOL.n < MAX_HOL;) {
+        char date[16], ln[96], en[96];
+        const char *e = json_str(p, "date", date, sizeof date);
+        if (!e)
+            break;
+        const char *next = strstr(e, "\"date\"");
+        json_str(e, "localName", ln, sizeof ln);
+        json_str(e, "name", en, sizeof en);
+        int y, m, d;
+        if (sscanf(date, "%d-%d-%d", &y, &m, &d) == 3 && y == year) {
+            HOL.h[HOL.n].month = m - 1, HOL.h[HOL.n].day = d;
+            snprintf(HOL.h[HOL.n].name, sizeof HOL.h[0].name, "%s", local && *ln ? ln : en);
+            HOL.n++;
+        }
+        p = next ? next : e + 1;
+        if (!next)
+            break;
+    }
+}
+
+static const char *hol_on(int month, int day)
+{
+    for (int i = 0; i < HOL.n; i++)
+        if (HOL.h[i].month == month && HOL.h[i].day == day)
+            return HOL.h[i].name;
+    return NULL;
+}
+
+static int foot_px(void)                /* the holidays' lines under the month, if on */
+{
+    return HOL.on ? 2 * (sx_font_height(A->font_small ? A->font_small : A->font) + sx_px(A, 3)) + sx_px(A, 6) : 0;
+}
 
 static int cell_px(void)
 {
@@ -138,10 +254,35 @@ static void month_paint(SxWidget *w, SxCanvas *c)
         int x = gx + col * cs, y = gy + row * cs;
         char num[4];
         snprintf(num, sizeof num, "%d", d);
+        int holiday = hol_on(mo->month, d) != NULL;
         if (is_today)
             sx_rrect(c, &t->accent, x + 2, y + 2, cs - 4, cs - 4, sx_px(A, t->radius));
-        sx_text(c, A->font, is_today ? &t->accent_text : weekend ? &t->accent : &t->fg,
+        else if (holiday)               /* a holiday: tinted like the weekends, with a dot */
+            sx_rrect(c, &tint, x + 2, y + 2, cs - 4, cs - 4, sx_px(A, t->radius));
+        sx_text(c, A->font, is_today ? &t->accent_text : weekend || holiday ? &t->accent : &t->fg,
                 x + (cs - sx_text_width(A, A->font, num)) / 2, y + (cs - sx_font_height(A->font)) / 2, num);
+        if (holiday)
+            sx_circle(c, is_today ? &t->accent_text : &t->accent, x + cs / 2.0, y + cs - sx_px(A, 6), sx_px(A, 2));
+    }
+    /* under the month: its holidays by name, and where they come from (or that the year isn't
+     * fetched yet) */
+    if (HOL.on) {
+        char line[512] = "";
+        size_t k = 0;
+        if (!HOL.have)
+            snprintf(line, sizeof line, _("%d not fetched yet: slynxsys → slynxcal → Fetch now"), mo->year);
+        else
+            for (int i = 0; i < HOL.n; i++)
+                if (HOL.h[i].month == mo->month && k + 1 < sizeof line)
+                    k += (size_t) snprintf(line + k, sizeof line - k, "%s%d %s", k ? " · " : "", HOL.h[i].day,
+                                           HOL.h[i].name);
+        int fy = gy + 6 * cs + sx_px(A, 6), fh = sx_font_height(small) + sx_px(A, 3);
+        char fit[512];
+        sx_text_fit(A, small, line, w->w, fit, sizeof fit);
+        sx_text(c, small, HOL.have ? &t->fg : &t->dim, w->x, fy, fit);
+        char src[96];
+        snprintf(src, sizeof src, _("Holidays: %s, Nager.Date"), HOL.cc);
+        sx_text(c, small, &t->dim, w->x, fy + fh, src);
     }
 }
 
@@ -149,7 +290,7 @@ static void month_size(SxWidget *w, int *width, int *height)
 {
     (void) w;
     *width = 7 * cell_px() + sx_px(A, 8);
-    *height = head_px() + cell_px() / 2 + 6 * cell_px();
+    *height = head_px() + cell_px() / 2 + 6 * cell_px() + foot_px();
 }
 
 static void go(Month *mo, int by)
@@ -159,6 +300,7 @@ static void go(Month *mo, int by)
         mo->month += 12, mo->year--;
     while (mo->month > 11)
         mo->month -= 12, mo->year++;
+    hol_load(mo->year);
     sx_widget_redraw(&mo->base);
 }
 
@@ -168,6 +310,7 @@ static void to_today(Month *mo)
     struct tm t;
     localtime_r(&now, &t);
     mo->year = t.tm_year + 1900, mo->month = t.tm_mon;
+    hol_load(mo->year);
     sx_widget_redraw(&mo->base);
 }
 
@@ -352,7 +495,10 @@ int main(int argc, char **argv)
     int pad = sx_px(A, 8), mw, mh;
     /* the size: the month, and the button under it if there is one */
     mw = 7 * cell_px() + sx_px(A, 8);
-    mh = head_px() + cell_px() / 2 + 6 * cell_px();
+    const char *hv = sx_setting_get("cal", "holidays");
+    HOL.on = hv && !strcmp(hv, "on");
+    hol_country(HOL.cc);
+    mh = head_px() + cell_px() / 2 + 6 * cell_px() + foot_px();
     int bh = APP ? sx_control_height(A) + pad : 0;
     int ww = mw + 2 * pad, wh = mh + 2 * pad + bh;
     if (POPUP) {

@@ -210,6 +210,12 @@ Rechtsklick auf die Uhr öffnet [slynxsys → Programme → slynxcal](page:deskt
 die Uhr in 24 oder 12 Stunden, der erste Tag der Woche (wie in der Region üblich, Montag oder
 Sonntag) und ein eigenes Kalenderprogramm (der Standard für Kalender): sein Knopf unter dem Monat.
 
+Gesetzliche Feiertage, wenn du willst (aus, bis du es einschaltest): an derselben Stelle ein Land
+(zwei Buchstaben, oder das der Region) und Jetzt holen, das die dieses und nächsten Jahres von
+Nager.Date (nagerholidays.com) holt; nur Land und Jahr werden gesendet. Sie erscheinen getönt mit
+einem Punkt, ihre Namen unter dem Monat. slynxcal selbst geht nie online: ein neues Jahr kommt mit
+Jetzt holen.
+
 ## slynxclip: was du kopiert hast, bleibt
 
 Arbeitet im Hintergrund, ohne Fenster. Kopier etwas und schließ das Programm, aus dem du kopiert

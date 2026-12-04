@@ -13,6 +13,7 @@
  * file and the open program takes them over at once. A program's own
  * "Settings…" opens slynxsys here, on its tab (slynxsys --page desktop/programs/millersx). */
 #include "../sys.h"
+#include <time.h>
 #include "../../files/trust.h"
 #include "layout.h"
 #include <ctype.h>
@@ -706,6 +707,104 @@ const SysPage page_clip = {
     .build = build_clip, .load = form_theme_load, .apply = form_theme_apply,
 };
 
+/* ---- slynxcal's holidays: Fetch now (only here: slynxcal never goes online). This year and the
+ * next of the country, from Nager.Date (free for non-commercial use; only the country and the year
+ * go out), into ~/.cache/slynx/holidays/CC-YEAR.json ---- */
+static struct {
+    int busy, year, step;
+    char cc[4], tmp[1200], dst[1100];
+} HF;
+
+static void hol_dir(char *out, size_t n)
+{
+    const char *x = getenv("XDG_CACHE_HOME"), *h = getenv("HOME");
+    if (x && *x == '/')
+        snprintf(out, n, "%s/slynx/holidays", x);
+    else
+        snprintf(out, n, "%s/.cache/slynx/holidays", h ? h : "");
+}
+
+/* the country to fetch: the field, else the locale's (el_GR → GR) */
+static int hol_cc(char *cc)
+{
+    const char *v = sx_setting_get("cal", "country");
+    char loc[64] = "";
+    cc[0] = 0;
+    if (v && strlen(v) == 2 && isalpha((unsigned char) v[0]) && isalpha((unsigned char) v[1])) {
+        cc[0] = (char) toupper((unsigned char) v[0]), cc[1] = (char) toupper((unsigned char) v[1]), cc[2] = 0;
+        return 1;
+    }
+    sx_locale_chosen(loc, sizeof loc);
+    if (!*loc) {
+        const char *e = getenv("LANG");
+        snprintf(loc, sizeof loc, "%s", e ? e : "");
+    }
+    const char *u = strchr(loc, '_');
+    if (u && isupper((unsigned char) u[1]) && isupper((unsigned char) u[2])) {
+        cc[0] = u[1], cc[1] = u[2], cc[2] = 0;
+        return 1;
+    }
+    return 0;
+}
+
+static void hol_next(SxApp *a);
+
+static void hol_got(SxApp *a, int code, const char *out, void *data)
+{
+    (void) out; (void) data;
+    FILE *f = fopen(HF.tmp, "r");
+    int c = f ? fgetc(f) : EOF;
+    if (f)
+        fclose(f);
+    if (code != 0 || c != '[') {        /* not Nager.Date's list: nothing kept */
+        unlink(HF.tmp);
+        HF.busy = 0;
+        sys_status(code == 127 ? _("curl isn't there.") : _("Couldn't fetch the holidays (no network, or no such country?)."));
+        return;
+    }
+    rename(HF.tmp, HF.dst);
+    HF.step++;
+    hol_next(a);
+}
+
+static void hol_next(SxApp *a)
+{
+    if (HF.step == 2) {                 /* this year and the next: done */
+        HF.busy = 0;
+        char msg[160];
+        snprintf(msg, sizeof msg, _("Holidays for %s fetched: %d and %d. slynxcal shows them from when it opens next."),
+                 HF.cc, HF.year, HF.year + 1);
+        sys_status(msg);
+        return;
+    }
+    char dir[1000], url[160];
+    hol_dir(dir, sizeof dir);
+    snprintf(HF.dst, sizeof HF.dst, "%s/%s-%d.json", dir, HF.cc, HF.year + HF.step);
+    sx_mkdirs_for(HF.dst, 0700);        /* ~/.cache/slynx/holidays, made if missing */
+    snprintf(HF.tmp, sizeof HF.tmp, "%s.part", HF.dst);
+    snprintf(url, sizeof url, "https://date.nager.at/api/v3/PublicHolidays/%d/%s", HF.year + HF.step, HF.cc);
+    char *argv[] = { "curl", "-fsSL", "--max-time", "20", "--proto", "=https", "-A", "slynx", "-o", HF.tmp, url, NULL };
+    if (sx_run_async(a, argv, NULL, NULL, SX_RUN_QUIET, hol_got, NULL) < 0)
+        HF.busy = 0;
+}
+
+static void on_hol_fetch(SxWidget *w, void *data)
+{
+    (void) data;
+    if (HF.busy)
+        return;
+    if (!hol_cc(HF.cc)) {
+        sys_status(_("Which country? Write its two letters (GR) or choose a locale."));
+        return;
+    }
+    time_t now = time(NULL);
+    struct tm t;
+    localtime_r(&now, &t);
+    HF.year = t.tm_year + 1900, HF.step = 0, HF.busy = 1;
+    sys_status(_("Fetching the holidays …"));
+    hol_next(w->win->app);
+}
+
 /* slynxcal: the month beside the bar's clock (a click on it); the clock's 12 or 24 hours too */
 static void build_cal(SysForm *f)
 {
@@ -720,6 +819,18 @@ static void build_cal(SysForm *f)
     static const char *const APP[] = { "auto", "none" },
                              *const APP_NAMES[] = { N_("The default for calendars"), N_("None") };
     form_setting_choice(f, N_("Calendar program"), "cal", "app", APP, APP_NAMES, 2, "auto");
+    form_heading(f, N_("Holidays"));
+    form_setting_check(f, N_("Show public holidays"), "cal", "holidays", 0);
+    SxWidget *cc = form_setting_text_field(f, "cal", "country", N_("the locale's"), "");
+    sx_entry_chars(cc, 6);
+    SxWidget *fetch = sx_button_new(form_window(f), _("Fetch now"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(fetch, on_hol_fetch, NULL);
+    SxWidget *two[] = { cc, fetch };
+    form_line(f, N_("Country"), two, 2);
+    form_text(f, N_("Off unless switched on. Fetch now gets this year's and next year's holidays of the country "
+                 "(two letters, GR; empty: the locale's) from Nager.Date (nagerholidays.com, free for "
+                 "non-commercial use); only the country and the year are sent. slynxcal itself never goes "
+                 "online: a new year comes when you press Fetch now again."));
     form_column(f, 1);
     form_heading(f, N_("On the bar"));
     form_text(f, N_("A click on slynxbar's clock: the month, beside the bar; the wheel or ‹ › for the months "

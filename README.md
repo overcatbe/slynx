@@ -31,7 +31,8 @@ your phone. A security review has been through all of it; more eyes are welcome.
 > - **Language & locale**: the locale's formats for the whole session, the language separate
 >   (Greece and English together), English when slynx hasn't got the locale's language
 > - **slynxcal**: a click on the bar's clock shows the month (weekends and today in the theme's
->   colours, the wheel for the months); the clock in 24 or 12 hours
+>   colours, the wheel for the months); the clock in 24 or 12 hours; public holidays if you want
+>   them (Fetch now, from Nager.Date; slynxcal itself never goes online)
 
 > **0.0.7:** **tiling** (a template per workspace: halves, top and bottom, thirds, 2×2; tabs, drag
 > and drop between zones, gaps, the zones' programs start at login), **up to 8 workspaces**, **up
