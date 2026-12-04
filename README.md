@@ -22,7 +22,7 @@ private AI built in. Every setting in one place.
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
 > **New in 0.0.8:**
->
+> DO git fetch && git reset --hard origin/main pls ;)
 > - **The lock screen** without a box: your desktop as it is, a line to write the password on, its
 >   colour always standing out from what's behind it (light or dark theme alike)
 > - **Suspend** in the menu and on Ctrl+Alt+Delete, **Hibernate** too where the machine can
