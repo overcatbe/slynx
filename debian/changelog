@@ -1,3 +1,29 @@
+slynx (0.0.8) unstable; urgency=medium
+
+  * Alt+Tab: a window switcher. Held, every window of the workspace side by side, a live preview
+    and its title each; Tab, Shift+Tab or the arrows move, letting go of Alt switches, Escape
+    stays, a click picks. A quick tap still just goes to the window before.
+  * slynxcal: a click on the bar's clock shows the month (today and the weekends in the theme's
+    colours, the wheel for the months); a right click its settings: the clock in 24 or 12 hours,
+    the week's first day, a calendar program. Public holidays if you want them: Fetch now gets
+    them from Nager.Date, only when pressed; slynxcal itself never goes online.
+  * Language & locale: the locale (dates, money, paper, units) for the whole session, slynx's
+    language apart from it; English when slynx hasn't got the locale's language. More
+    languages… fetches the fun ones in one step, checked with msgfmt; Import… takes a .po or .mo.
+  * Your own keys: a key and a command each (slynxsys → System → Keys → Your own).
+  * The lock screen without a box: the desktop's picture, a line to write the password on, its
+    colour always standing out from what's behind it; a word when Caps Lock is on.
+  * Suspend in the menu and on Ctrl+Alt+Delete, Hibernate where the machine can.
+  * Alt+F2 and every field with suggestions: up and down arrows and Enter, up to 64 suggestions,
+    scrolling; - and _ match each other.
+  * slynxbar takes 50 launchers and drawers (more than 32 vanished).
+  * The session files carry the full path to slynx-session (SDDM and XDM list source installs).
+  * extras/slynx-clean: takes away again what slynx wrote outside its package.
+  * Documentation: a wiki made from docs/ (tools/wiki-sync); the README opens with what slynx is
+    and why.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Fri, 04 Dec 2026 08:28:25 +0200
+
 slynx (0.0.7) unstable; urgency=medium
 
   * Tiling: a workspace can have a template (halves, top and bottom, thirds, 2x2), set in

@@ -1,5 +1,5 @@
 project('slynx', 'c',
-  version : '0.0.7',
+  version : '0.0.8',
   license : 'GPL-3.0-or-later',
   meson_version : '>= 0.60',
   default_options : ['c_std=gnu11', 'warning_level=2', 'b_pie=true'])
