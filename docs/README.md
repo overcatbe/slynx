@@ -1,6 +1,6 @@
 # slynx
 
-slynx is a desktop for X11, and only X11, written from scratch in C on Xlib and Xft: its own
+slynx is a desktop for X11, and only X11 (perhaps XLibre later, let's see), written from scratch in C on Xlib and Xft: its own
 toolkit (libslynx), its own compositor and window manager (slynx-wm), its own programs. No GTK, no
 GLib, no GNOME, no KDE, no Wayland. Made on and for Slackware: **S**lackware in front, **X** at the
 end, a lynx in the middle.
