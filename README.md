@@ -1,21 +1,26 @@
 # slynx
 
-A desktop for X11, and only X11. **S**lackware in front, **X** at the end, a lynx in the middle.
+**S**lackware in front, **X** at the end, a lynx in the middle.
 
-Written in C on Xlib and Xft: no GTK, no GLib, no GNOME, no KDE, no Wayland.
-Light, plain text config, modern-looking, sharp.
+## What
 
-**Modern X11.** X11 isn't the past: slynx has its own compositor (vsync, shadows and fades if you
-want them, games straight through), HiDPI scaling, touch screens, themes you build yourself, and
-one settings place for everything. About 33 MB of RAM for all of it.
+A whole Linux desktop for X11 (perhaps XLibre later, let's see), written from scratch in C on
+Xlib: its own toolkit, window manager, compositor, settings center and some programs. No GTK, no
+GLib, no GNOME, no KDE, no Wayland. Sleek, beautiful, fast, simple and logical.
 
-**AI built in, and private.** slynxsys runs your AI models on your own machine (chat models,
-pictures, voice, web search for them) and shows what is loaded where. Nothing goes to a cloud.
+It runs GTK programs normally and styles them the slynx way: one desktop to rule them all. Later,
+once GTK 5 drops X11 sessions, the goal is a control layer that keeps them running on X11.
 
-**Security thought through from the start.** Every root job goes through one small helper and
-polkit, nothing setuid. A firewall, and a traffic guard that shows which program talks to where.
-Its own keyring and polkit agent. SSH from outside with keys only, or a password plus a code from
-your phone. A security review has been through all of it; more eyes are welcome.
+Born on Slackware. Contributors welcome.
+
+## Why
+
+GTK is walking away from X11, Plasma dropped its X11 session, and everybody is being pushed onto
+Wayland. slynx stays on X11, modern, fancy, usable, with tight security, its own keyring and
+private AI built in. Every setting in one place.
+
+Everything about it: the [wiki](https://github.com/overcatbe/slynx/wiki), with the principles,
+every program and the guides.
 
 > **New in 0.0.8:**
 >
