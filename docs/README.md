@@ -6,7 +6,7 @@ A whole Linux desktop for X11 (perhaps XLibre later, let's see), written from sc
 Xlib: its own toolkit, window manager, compositor, settings center and some programs. No GTK, no
 GLib, no GNOME, no KDE, no Wayland. Sleek, beautiful, fast, simple and logical.
 
-It runs GTK programs normally and styles them the slynx way. Later, once GTK 5 drops X11
+It runs GTK programs normally and styles them the slynx way: one desktop to rule them all. Later, once GTK 5 drops X11
 sessions, the goal is a control layer that keeps them running on X11.
 
 Born on Slackware. Contributors welcome.
@@ -14,7 +14,7 @@ Born on Slackware. Contributors welcome.
 ## Why
 
 GTK is walking away from X11, Plasma dropped its X11 session, and everybody is being pushed onto
-Wayland. slynx stays on X11, with security and private AI built in, and every setting in one place.
+Wayland. slynx stays on X11, with security, its own keyring and private AI built in, and every setting in one place.
 
 ## How
 
@@ -24,7 +24,8 @@ Wayland. slynx stays on X11, with security and private AI built in, and every se
 
 ## Features
 
-[Principles](principles.md) · [Security](security.md) · [Tiling](tiling.md) ·
+[Principles](principles.md) · [Security](security.md) ·
+[Keyring](../data/doc/programs.md#slynx-keyring-your-programs-secrets) · [Tiling](tiling.md) ·
 [Language & locale](language.md) · [Keys](../data/doc/keys.md) · [Themes](../data/doc/themes.md) ·
 [Where slynx writes](where-slynx-writes.md)
 
