@@ -13,6 +13,7 @@ slynx-Programme legen, was du oft tust, auf Tasten. Hier ist die Liste.
 | Alt + Ziehen mit links | ein Fenster verschieben |
 | Alt + Ziehen mit rechts | die Größe eines Fensters ändern |
 | Strg+Alt+Escape | etwas hält die Maus fest und lässt nicht los: sie wird befreit |
+| deine eigenen | je eine Taste und ein Befehl, in [slynxsys → System → Tasten](page:system/keys) → Your own (z. B. Super+KP_Add: `wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+`); eine Taste, die slynx nutzt, bleibt bei slynx |
 
 ## Das Menü
 

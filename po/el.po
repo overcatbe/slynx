@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 00:22+0200\n"
+"POT-Creation-Date: 2026-12-04 05:50+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: Greek\n"
@@ -5313,19 +5313,19 @@ msgstr "Ο κωδικός του %s:"
 msgid "OK"
 msgstr "Εντάξει"
 
-#: apps/lock/main.c:88
+#: apps/lock/main.c:85
 msgid "CHEKKIN…"
 msgstr "ΕΛΕΝΧΩ…"
 
-#: apps/lock/main.c:100
+#: apps/lock/main.c:97
 msgid "OH NOES, WRONG PASSWERD"
 msgstr "ΩΧ ΟΧΙ, ΛΑΘΩΣ ΚΩΔΙΚΑΣ"
 
-#: apps/lock/main.c:213
+#: apps/lock/main.c:265
 msgid "CAPS LOCK IZ ON. Y U SHOUT?"
 msgstr "ΤΑ ΚΕΦΑΛΑΙΑ ΕΙΝΕ ΑΝΑΜΜΕΝΑ. ΓΙΑΤΙ ΦΩΝΑΖΙΣ;"
 
-#: apps/lock/main.c:264
+#: apps/lock/main.c:316
 msgid "PASSWERD PLZ"
 msgstr "ΚΩΔΙΚΟ ΠΛΙΖ"
 

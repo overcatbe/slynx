@@ -31,6 +31,7 @@ Most of these can be changed (or switched off) in slynxsys → System → Keys.
 | Alt + left drag | move a window |
 | Alt + right drag | resize a window |
 | Ctrl+Alt+Escape | something holds the mouse and won't let go: it's freed |
+| your own | a key and a command each, in [slynxsys → System → Keys](page:system/keys) → Your own (e.g. Super+KP_Add: `wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+`); a key slynx uses stays slynx's |
 
 ## The menu
 

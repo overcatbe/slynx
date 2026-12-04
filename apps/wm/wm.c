@@ -2375,15 +2375,16 @@ static void rescue(void)
 /* ---- the keys of ~/.config/slynx/keys (keys.h: the list, the defaults, slynxsys → Keys) ----
  * Keys with Super come to us anyway (Super is grabbed: while it is held, the keyboard is ours);
  * the others are grabbed one by one, with Caps and Num Lock too. Saved in slynxsys: again. */
-#define MAX_BINDS 64
+#define MAX_BINDS 96
 static struct {
-    int action;                 /* index into SLYNX_KEYS */
+    int action;                 /* index into SLYNX_KEYS; from SLYNX_N_KEYS on: your own (OWN_CMD) */
     KeySym ks;
     unsigned mods;
     KeyCode kc;                 /* grabbed (0: a Super key, not grabbed by itself) */
 } BIND[MAX_BINDS];
 static int N_BIND;
 static const unsigned LOCKS[] = { 0, LockMask, Mod2Mask, LockMask | Mod2Mask };
+static char OWN_CMD[SLYNX_MAX_OWN][256];  /* your own keys' commands (own-N-cmd) */
 
 static void ungrab_binds(void)
 {
@@ -2397,10 +2398,28 @@ static void ungrab_binds(void)
 static void load_keys(void)
 {
     ungrab_binds();
-    for (int a = 0; a < SLYNX_N_KEYS; a++) {
-        const char *v = sx_setting_get("keys", SLYNX_KEYS[a].id);
+    for (int a = 0; a < SLYNX_N_KEYS + SLYNX_MAX_OWN; a++) {
+        const char *v;
+        char name[48];
+        if (a < SLYNX_N_KEYS) {
+            v = sx_setting_get("keys", SLYNX_KEYS[a].id);
+            if (!v)
+                v = SLYNX_KEYS[a].dflt;
+            snprintf(name, sizeof name, "%s", SLYNX_KEYS[a].id);
+        } else {                        /* your own: a key and a command, both there */
+            int o = a - SLYNX_N_KEYS;
+            char k[32];
+            snprintf(k, sizeof k, "own-%d-cmd", o + 1);
+            const char *cmd = sx_setting_get("keys", k);
+            snprintf(OWN_CMD[o], sizeof OWN_CMD[o], "%s", cmd ? cmd : "");
+            snprintf(k, sizeof k, "own-%d-key", o + 1);
+            v = sx_setting_get("keys", k);
+            if (!v || !*OWN_CMD[o])
+                continue;
+            snprintf(name, sizeof name, "own-%d", o + 1);
+        }
         char list[512];
-        snprintf(list, sizeof list, "%s", v ? v : SLYNX_KEYS[a].dflt);
+        snprintf(list, sizeof list, "%s", v);
         for (char *one = list, *next; one && *one; one = next) {
             next = strchr(one, ',');
             if (next)
@@ -2411,7 +2430,16 @@ static void load_keys(void)
                 while (*one == ' ')
                     one++;
                 if (*one && strcasecmp(one, "none"))
-                    fprintf(stderr, "slynx-wm: keys: \"%s\" for %s isn't a key I know\n", one, SLYNX_KEYS[a].id);
+                    fprintf(stderr, "slynx-wm: keys: \"%s\" for %s isn't a key I know\n", one, name);
+                continue;
+            }
+            int taken = 0;                  /* slynx's own actions come first and keep their keys */
+            KeySym lo, up;
+            XConvertCase(ks, &lo, &up);
+            for (int b = 0; b < N_BIND && !taken; b++)
+                taken = BIND[b].ks == lo && BIND[b].mods == mods;
+            if (taken) {
+                fprintf(stderr, "slynx-wm: keys: %s for %s is taken already\n", one, name);
                 continue;
             }
             if (N_BIND == MAX_BINDS)
@@ -2578,7 +2606,13 @@ static int bound_key(KeySym ks, unsigned state)
     unsigned mods = state & SLYNX_KEY_MODS;
     for (int i = 0; i < N_BIND; i++)
         if (BIND[i].ks == lower && BIND[i].mods == mods) {
-            key_action(BIND[i].action);
+            if (BIND[i].action >= SLYNX_N_KEYS) {   /* your own: its command, in your home */
+                fprintf(stderr, "slynx-wm: key: own-%d: %s\n", BIND[i].action - SLYNX_N_KEYS + 1,
+                        OWN_CMD[BIND[i].action - SLYNX_N_KEYS]);
+                sx_spawn_sh(OWN_CMD[BIND[i].action - SLYNX_N_KEYS], getenv("HOME"));
+            } else {
+                key_action(BIND[i].action);
+            }
             return 1;
         }
     return 0;

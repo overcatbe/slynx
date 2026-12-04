@@ -67,6 +67,8 @@ static int key(SxWindow *w, KeySym ks, unsigned state, void *data)
 {
     (void) w; (void) state;
     Ask *q = data;
+    if (q->suggest && sx_suggest_key(q->suggest, ks))
+        return 1;                       /* ↓ ↑ Enter Escape for the list under the field */
     if (ks == XK_Escape) {
         done(q, q->closed);
         return 1;

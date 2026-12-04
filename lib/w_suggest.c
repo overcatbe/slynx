@@ -2,7 +2,9 @@
  * Copyright (C) 2026 overcatbe */
 /* Suggestions under a field: type a part of a word, the words that match show in a small list
  * right under the field, a click picks one. Words that start with what was typed come first, then
- * the ones that contain it. Typing a word out in full picks it too.
+ * the ones that contain it. Typing a word out in full picks it too. From the keyboard (the window
+ * hands its keys to sx_suggest_key first): ↓ ↑ through the list, Enter takes the one marked,
+ * Escape closes the list.
  *
  * One SxSuggest (the words and the list) can serve several fields: the list moves to the field
  * being typed in. The fields must be live entries (sx_entry_live); attaching makes them so. */
@@ -28,6 +30,7 @@ struct SxSuggest {
     int n_fields;
     int active;                     /* the field the list is under, -1 none */
     const char *hits[MAX_HITS];
+    int n_hits;
 };
 
 void sx_suggest_hide(SxSuggest *s)
@@ -68,6 +71,7 @@ static void typed(SxWidget *entry, void *data)
         sx_suggest_hide(s);
         return;
     }
+    s->n_hits = n;
     sx_list_set_items(s->list, s->hits, n, -1);
     sx_list_floating(s->list, entry);
     s->active = f;
@@ -87,6 +91,32 @@ static void clicked(SxWidget *list, void *data)
     sx_suggest_hide(s);
     if (s->field[f].picked)
         s->field[f].picked(s->field[f].entry, word, s->field[f].data);
+}
+
+/* a key, while the list shows: ↓ ↑ mark a word, Enter takes the marked one, Escape closes the
+ * list. 1: it was the list's (the window does nothing more with it) */
+int sx_suggest_key(SxSuggest *s, KeySym ks)
+{
+    if (!s || s->active < 0 || !s->list->visible || s->n_hits <= 0)
+        return 0;
+    int k = sx_list_get(s->list);
+    if (ks == XK_Down || ks == XK_KP_Down) {
+        sx_list_set(s->list, k < 0 ? 0 : k + 1 < s->n_hits ? k + 1 : k);
+        return 1;
+    }
+    if (ks == XK_Up || ks == XK_KP_Up) {
+        sx_list_set(s->list, k > 0 ? k - 1 : 0);
+        return 1;
+    }
+    if ((ks == XK_Return || ks == XK_KP_Enter) && k >= 0) {
+        clicked(s->list, s);            /* as a click: into the field, the list goes */
+        return 1;
+    }
+    if (ks == XK_Escape) {
+        sx_suggest_hide(s);
+        return 1;
+    }
+    return 0;
 }
 
 static int by_name(const void *a, const void *b)

@@ -492,6 +492,7 @@ typedef void (*SxSuggestPicked)(SxWidget *entry, const char *word, void *data);
 SxSuggest *sx_suggest_new(SxWindow *win, const char *const *words, int n);    /* copies the words */
 void sx_suggest_attach(SxSuggest *s, SxWidget *entry, SxSuggestPicked picked, void *data);
 void sx_suggest_hide(SxSuggest *s);
+int sx_suggest_key(SxSuggest *s, KeySym ks);    /* the window's keys first: ↓ ↑ Enter Escape for the list; 1 used */
 void sx_suggest_free(SxSuggest *s);         /* the words; the list widget goes with its window */
 SxSuggest *sx_suggest_fonts(SxWindow *win);  /* every font family fontconfig knows */
 

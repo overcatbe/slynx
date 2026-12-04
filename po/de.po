@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 00:22+0200\n"
+"POT-Creation-Date: 2026-12-04 05:50+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: German\n"
@@ -5302,19 +5302,19 @@ msgstr "Das Passwort von %s:"
 msgid "OK"
 msgstr "OK"
 
-#: apps/lock/main.c:88
+#: apps/lock/main.c:85
 msgid "CHEKKIN…"
 msgstr "PRÜFE GRAD…"
 
-#: apps/lock/main.c:100
+#: apps/lock/main.c:97
 msgid "OH NOES, WRONG PASSWERD"
 msgstr "OH NEIN, FALSCHES PASSWORT"
 
-#: apps/lock/main.c:213
+#: apps/lock/main.c:265
 msgid "CAPS LOCK IZ ON. Y U SHOUT?"
 msgstr "FESTSTELLTASTE IS AN. WARUM SCHREISTE?"
 
-#: apps/lock/main.c:264
+#: apps/lock/main.c:316
 msgid "PASSWERD PLZ"
 msgstr "PASSWORT BIDDE"
 
@@ -5637,7 +5637,8 @@ msgstr "Version"
 
 #: apps/nav/main.c:676
 msgid "Lock the screen, suspend, log out, restart or shut down?"
-msgstr "Bildschirm sperren, Bereitschaft, abmelden, neu starten oder herunterfahren?"
+msgstr ""
+"Bildschirm sperren, Bereitschaft, abmelden, neu starten oder herunterfahren?"
 
 #: apps/nav/main.c:758
 #, fuzzy

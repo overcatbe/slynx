@@ -3,12 +3,20 @@
 /* System → Keys: slynx-wm's keys (apps/wm/keys.h has the list and the defaults), one line each:
  * the keys as text ("Ctrl+Alt+T", several with commas, "none") and Set…, which takes the next keys
  * you press. Saved in ~/.config/slynx/keys; slynx-wm takes them at once. The keys that stay as
- * they are come under them. */
+ * they are come under them. Your own: a key and a command each (own-N-key, own-N-cmd), the ones
+ * there plus two empty rows (more after Apply), up to SLYNX_MAX_OWN. */
 #include "../sys.h"
 #include "../../wm/keys.h"
 #include <string.h>
 
 static SxWidget *FIELD[SLYNX_N_KEYS];
+static SxWidget *OWN_KEY[SLYNX_MAX_OWN], *OWN_CMD[SLYNX_MAX_OWN];
+
+/* the key field a Set… is for: an action's, or your own row's (SLYNX_N_KEYS + row) */
+static SxWidget *key_field(int which)
+{
+    return which < SLYNX_N_KEYS ? FIELD[which] : OWN_KEY[which - SLYNX_N_KEYS];
+}
 
 /* ---- Set…: the next keys pressed (the keyboard is ours meanwhile, so even Alt+Tab and Super
  * keys reach us, not slynx-wm) ---- */
@@ -29,14 +37,15 @@ static void capture_end(void)
     CAP.which = -1;
 }
 
-/* which other action has this combination too? -1 none */
+/* which other action (or own row: SLYNX_N_KEYS + row) has this combination too? -1 none */
 static int used_by(int self, KeySym ks, unsigned mods)
 {
-    for (int a = 0; a < SLYNX_N_KEYS; a++) {
-        if (a == self || !FIELD[a])
+    for (int a = 0; a < SLYNX_N_KEYS + SLYNX_MAX_OWN; a++) {
+        SxWidget *fw = key_field(a);
+        if (a == self || !fw)
             continue;
         char list[512];
-        snprintf(list, sizeof list, "%s", sx_entry_get(FIELD[a]));
+        snprintf(list, sizeof list, "%s", sx_entry_get(fw));
         for (char *one = list, *next; one && *one; one = next) {
             next = strchr(one, ',');
             if (next)
@@ -62,8 +71,8 @@ static int capture_key(SxWindow *w, KeySym ks, unsigned state, void *data)
         return 1;
     }
     if ((ks == XK_BackSpace || ks == XK_Delete) && !(state & SLYNX_KEY_MODS)) {
-        sx_entry_set(FIELD[a], "none");
-        sx_widget_changed(FIELD[a]);
+        sx_entry_set(key_field(a), a < SLYNX_N_KEYS ? "none" : "");
+        sx_widget_changed(key_field(a));
         sys_status(_("No key for it now; Apply keeps that."));
         capture_end();
         return 1;
@@ -73,12 +82,15 @@ static int capture_key(SxWindow *w, KeySym ks, unsigned state, void *data)
     unsigned mods = state & SLYNX_KEY_MODS;
     char combo[64], msg[256];
     slynx_key_format(lower, mods, combo, sizeof combo);
-    sx_entry_set(FIELD[a], combo);
-    sx_widget_changed(FIELD[a]);
+    sx_entry_set(key_field(a), combo);
+    sx_widget_changed(key_field(a));
     int other = used_by(a, lower, mods);
-    if (other >= 0)
-        snprintf(msg, sizeof msg, _("%s is also set for \"%s\": the first in the list wins."), combo,
-                 _(SLYNX_KEYS[other].name));
+    if (other >= SLYNX_N_KEYS)
+        snprintf(msg, sizeof msg, _("%s is also one of your own: the first wins."), combo);
+    else if (other >= 0)
+        snprintf(msg, sizeof msg, a >= SLYNX_N_KEYS ? _("%s is slynx's for \"%s\" already: that stays.")
+                                                     : _("%s is also set for \"%s\": the first in the list wins."),
+                 combo, _(SLYNX_KEYS[other].name));
     else if (!mods)
         snprintf(msg, sizeof msg, _("%s alone: no program gets that key any more. Apply keeps it."), combo);
     else
@@ -104,8 +116,11 @@ static void on_set(SxWidget *b, void *data)
     CAP.old_key = w->on_key;
     w->on_key = capture_key;
     char msg[256];
-    snprintf(msg, sizeof msg, _("Press the keys for \"%s\" (Esc: leave it, Backspace: none)."),
-             _(SLYNX_KEYS[CAP.which].name));
+    if (CAP.which < SLYNX_N_KEYS)
+        snprintf(msg, sizeof msg, _("Press the keys for \"%s\" (Esc: leave it, Backspace: none)."),
+                 _(SLYNX_KEYS[CAP.which].name));
+    else
+        snprintf(msg, sizeof msg, "%s", _("Press the keys for your command (Esc: leave it, Backspace: none)."));
     sys_status(msg);
 }
 
@@ -137,6 +152,36 @@ static void build(SysForm *f)
     SxWidget *dflt = sx_button_new(w, _("The usual keys"), SX_BUTTON_NORMAL);
     sx_widget_on_change(dflt, on_defaults, NULL);
     form_row(f, NULL, dflt);
+
+    /* your own: a key and a command each; the ones there and two empty rows */
+    form_heading(f, N_("Your own"));
+    form_text(f, N_("A key and a command, any program or shell line (wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+). "
+                    "A key slynx uses above stays slynx's."));
+    int last = 0;
+    for (int o = 0; o < SLYNX_MAX_OWN; o++) {
+        char k[32];
+        snprintf(k, sizeof k, "own-%d-key", o + 1);
+        const char *kv = sx_setting_get("keys", k);
+        snprintf(k, sizeof k, "own-%d-cmd", o + 1);
+        const char *cv = sx_setting_get("keys", k);
+        if ((kv && *kv) || (cv && *cv))
+            last = o + 1;
+    }
+    int rows = last + 2 < SLYNX_MAX_OWN ? last + 2 : SLYNX_MAX_OWN;
+    for (int o = 0; o < SLYNX_MAX_OWN; o++)
+        OWN_KEY[o] = OWN_CMD[o] = NULL;
+    for (int o = 0; o < rows; o++) {
+        char kk[32], ck[32];
+        snprintf(kk, sizeof kk, "own-%d-key", o + 1);
+        snprintf(ck, sizeof ck, "own-%d-cmd", o + 1);
+        OWN_KEY[o] = form_setting_text_field(f, "keys", kk, N_("keys"), "");
+        sx_entry_chars(OWN_KEY[o], 14);
+        SxWidget *set = sx_button_new(w, _("Set…"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(set, on_set, (void *) (long) (SLYNX_N_KEYS + o));
+        OWN_CMD[o] = form_setting_text_field(f, "keys", ck, N_("command"), "");
+        SxWidget *line[] = { OWN_KEY[o], set, OWN_CMD[o] };
+        form_line_left(f, line, 3);
+    }
     form_column(f, 1);
     form_heading(f, N_("Always"));
     form_text(f, N_("Alt+Tab, Alt+Shift+Tab: the window before; and back\n"
@@ -154,7 +199,7 @@ static void build(SysForm *f)
 
 const SysPage page_keys = {
     .area = N_("System"), .name = N_("Keys"), .id = "system/keys",
-    .words = "keys keyboard shortcuts hotkeys combinations alt f2 run super lock terminal desktop maximise "
+    .words = "keys keyboard shortcuts hotkeys combinations own custom command volume alt f2 run super lock terminal desktop maximise "
              "maximize tile snap half move resize fullscreen window menu log out ctrl alt delete",
     .about = "Which keys do what on the whole desktop.",
     .build = build, .load = form_theme_load, .apply = form_theme_apply,

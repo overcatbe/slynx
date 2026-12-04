@@ -10,6 +10,13 @@
  *   desktop = none
  *
  * A line that isn't there: the default below (the keys XFCE, GNOME, KDE and Windows share).
+ *
+ * Your own: a key and a command, up to SLYNX_MAX_OWN of them (slynxsys → Keys → Your own):
+ *
+ *   own-1-key = Super+KP_Add
+ *   own-1-cmd = wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+
+ *
+ * A key slynx's own actions have already stays theirs.
  * Modifiers: Ctrl, Alt, Shift, Super; the key by its X name (F2, T, Escape, Delete, Up, Space). */
 #ifndef SLYNX_KEYS_H
 #define SLYNX_KEYS_H
@@ -54,6 +61,7 @@ static const SlynxKey SLYNX_KEYS[] = {
     { "resize",      N_("Resize with the keyboard"),         "Alt+F8" },
 };
 #define SLYNX_N_KEYS ((int) (sizeof SLYNX_KEYS / sizeof SLYNX_KEYS[0]))
+#define SLYNX_MAX_OWN 16
 
 #define SLYNX_KEY_MODS (ShiftMask | ControlMask | Mod1Mask | Mod4Mask)
 
