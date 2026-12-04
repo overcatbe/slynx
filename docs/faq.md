@@ -19,7 +19,8 @@ that has them (xfce4-terminal, Konsole, kitty …): slynx runs them all. On a wo
 template, slynx-wm itself gives every program tabs (see [Tiling](tiling.md)).
 
 **Which distributions?**
-Made on and for Slackware -current. Every release also has packages for Debian 13 and Arch. It
+Made on Slackware -current; every release has packages for Slackware, Debian 13 and Arch. Another
+distribution: packaging help is very welcome (see [CONTRIBUTING.md](../CONTRIBUTING.md)). It
 needs OpenSSL 3.2 or newer and glibc 2.34 or newer, so not Slackware 15.0, Debian 12 or Ubuntu 24.04.
 
 **Does slynx go online?**
