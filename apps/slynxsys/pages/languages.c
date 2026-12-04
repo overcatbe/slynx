@@ -13,6 +13,8 @@
  * could crash a program, so it never gets in (lib/app.c only reads what passed here). curl, msgfmt
  * and msgunfmt are Slackware's (n and d series); without them it says so. */
 #include "../sys.h"
+#include <langinfo.h>
+#include <locale.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -238,4 +240,119 @@ void languages_import(SxWidget *w, void *data)
     char *argv[] = { "millersx", "--choose", "file", start, NULL };
     if (sx_run_async(w->win->app, argv, NULL, NULL, SX_RUN_QUIET, import_chosen, NULL) >= 0)
         L.busy = 1;
+}
+
+/* ---- the locale: formats for the whole session (slynx-session: eval "$(slynxsys --locale-env)") ---- */
+static int locale_exists(const char *name)
+{
+    locale_t l = newlocale(LC_ALL_MASK, name, (locale_t) 0);
+    if (l)
+        freelocale(l);
+    return l != (locale_t) 0;
+}
+
+/* "Greek, Greece (el_GR.UTF-8)": how a locale is shown and kept */
+static void locale_label(const char *code, char *out, size_t n)
+{
+    locale_t l = newlocale(LC_ALL_MASK, code, (locale_t) 0);
+    const char *lang = l ? nl_langinfo_l(_NL_IDENTIFICATION_LANGUAGE, l) : "";
+    const char *terr = l ? nl_langinfo_l(_NL_IDENTIFICATION_TERRITORY, l) : "";
+    if (lang && *lang && terr && *terr)
+        snprintf(out, n, "%s, %s (%s)", lang, terr, code);
+    else
+        snprintf(out, n, "%s", code);
+    if (l)
+        freelocale(l);
+}
+
+/* every UTF-8 locale installed, as labels (malloc'd), for the field's suggestions */
+int locales_installed(char ***out)
+{
+    char *argv[] = { "locale", "-a", NULL }, *text = NULL;
+    *out = NULL;
+    if (sx_run(argv, NULL, NULL, 0, &text) != 0 || !text) {
+        sx_run_free(text);
+        return 0;
+    }
+    int n = 0, cap = 0;
+    char line[256];
+    for (const char *p = text; sx_next_line(&p, line, sizeof line);) {
+        size_t len = strlen(line);
+        if (len < 6 || strcmp(line + len - 5, ".utf8") || strchr(line, ' '))
+            continue;
+        char code[128], label[256];
+        snprintf(code, sizeof code, "%.*s.UTF-8", (int) (len - 5), line);
+        locale_label(code, label, sizeof label);
+        if (n == cap) {
+            cap = cap ? cap * 2 : 64;
+            *out = realloc(*out, sizeof **out * (size_t) cap);
+        }
+        (*out)[n++] = strdup(label);
+    }
+    sx_run_free(text);
+    return n;
+}
+
+/* the locale for dates when they're in slynx's language: that language in the locale's country if
+ * there is one (de_AT), English: en_GB (European order), else the language's first */
+static void dates_locale(const char *lang, const char *loc, char *out, size_t n)
+{
+    char terr[16] = "", try[64];
+    const char *u = strchr(loc, '_');
+    if (u)
+        snprintf(terr, sizeof terr, "%.*s", (int) strcspn(u + 1, ".@"), u + 1);
+    snprintf(out, n, "%s", loc);
+    snprintf(try, sizeof try, "%s_%s.UTF-8", lang, terr);
+    if (*terr && locale_exists(try)) {
+        snprintf(out, n, "%s", try);
+        return;
+    }
+    if (!strcmp(lang, "en")) {
+        static const char *const EN[] = { "en_GB.UTF-8", "en_IE.UTF-8", "en_US.UTF-8" };
+        for (size_t i = 0; i < 3; i++)
+            if (locale_exists(EN[i])) {
+                snprintf(out, n, "%s", EN[i]);
+                return;
+            }
+    }
+}
+
+/* the shell lines slynx-session runs at login: the locale's formats for every program in it */
+int languages_env(void)
+{
+    char lang[32], loc[64];
+    sx_language_resolved(lang, sizeof lang);
+    sx_locale_chosen(loc, sizeof loc);
+    printf("export LANGUAGE='%s'\n", lang);
+    if (!*loc || !locale_exists(loc))
+        return 0;
+    static const char *const CATS[] = { "LC_NUMERIC", "LC_MONETARY", "LC_PAPER", "LC_NAME", "LC_ADDRESS",
+                                        "LC_TELEPHONE", "LC_MEASUREMENT", "LC_IDENTIFICATION" };
+    for (size_t i = 0; i < sizeof CATS / sizeof CATS[0]; i++)
+        printf("export %s='%s'\n", CATS[i], loc);
+    char time_loc[64];
+    snprintf(time_loc, sizeof time_loc, "%s", loc);
+    const char *d = sx_setting_get("language", "dates");
+    size_t ll = strcspn(loc, "_.@");
+    if (d && !strcmp(d, "lang") && (strlen(lang) != ll || strncmp(lang, loc, ll)))
+        dates_locale(lang, loc, time_loc, sizeof time_loc);
+    printf("export LC_TIME='%s'\n", time_loc);
+    const char *m = getenv("LANG");     /* no real locale for the messages: gettext would stay silent */
+    if (!m || !*m || !strcmp(m, "C") || !strcmp(m, "POSIX"))
+        printf("export LC_MESSAGES='%s'\n", loc);
+    return 0;
+}
+
+/* do the locale's and slynx's languages differ? (then the dates' choice matters) */
+int languages_differ(void)
+{
+    char lang[32], loc[64];
+    sx_language_resolved(lang, sizeof lang);
+    sx_locale_chosen(loc, sizeof loc);
+    if (!*loc || !locale_exists(loc)) {    /* none, or not installed: the system's */
+        const char *e = getenv("LANG");
+        snprintf(loc, sizeof loc, "%s", e ? e : "");
+    }
+    size_t ll = strcspn(loc, "_.@");
+    return *loc && (strlen(lang) != ll || strncmp(lang, loc, ll));
 }

@@ -50,6 +50,10 @@ for d in /usr/lib64/qt6/plugins /usr/lib/qt6/plugins /usr/lib64/qt5/plugins /usr
         break
     fi
 done
+# Language & locale (slynxsys → Appearance): the locale's formats (dates, numbers, paper, units,
+# money, phone, address) and slynx's language, for every program of this session. Nothing set
+# there: LANG as it was, the language the locale's if slynx speaks it, else English
+eval "$("$BIN/slynxsys" --locale-env 2>/dev/null)"
 export TERMINAL="$BIN/slynxterm"                    # copy: Ctrl+Shift+C, paste: Ctrl+Shift+V
 # the usual home folders (Desktop, Documents, Downloads …) and ~/.config/user-dirs.dirs, as other
 # desktops do through /etc/xdg/autostart: only what is missing, nothing moved or renamed

@@ -553,8 +553,9 @@ const char *sys_page_tab(void)
 /* a page with tabs of its own: which one it was asked for (by its name, any case), else dflt */
 int sys_page_tab_index(const char *const *names, int n, int dflt)
 {
-    for (int i = 0; i < n && TAB_WANTED[0]; i++)
-        if (!strcasecmp(names[i], TAB_WANTED))
+    size_t wl = strlen(TAB_WANTED);
+    for (int i = 0; i < n && TAB_WANTED[0]; i++)    /* the name, or its first word(s): "Language" */
+        if (!strcasecmp(names[i], TAB_WANTED) || (!strncasecmp(names[i], TAB_WANTED, wl) && names[i][wl] == ' '))
             return i;
     return dflt;
 }
@@ -768,6 +769,10 @@ int main(int argc, char **argv)
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--apply"))
             return apply_saved();
+        if (!strcmp(argv[i], "--locale-env")) {     /* at login: the locale's formats, the language */
+            extern int languages_env(void);
+            return languages_env();
+        }
         if (!strcmp(argv[i], "--guard")) {          /* at login: new D-Bus services blocked */
             int fresh = guard_login();
             if (fresh)

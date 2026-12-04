@@ -18,9 +18,11 @@ A name in colour here is a link: a click opens that page.
   wants one: its shape, where the lines are, a program for each zone.
 - [Touch](page:desktop/appearance/Touch): touch mode (bigger rows and buttons for fingers), the
   long-press, the handle in a bottom corner, and windows snapping to half the screen.
-- [Language](page:desktop/appearance/Language): which language every slynx program speaks. More
-  languages… fetches the fun ones (English, but funny) from GitHub, Import… takes a .po or .mo
-  someone gave you; both checked, then in your own folder.
+- [Language & locale](page:desktop/appearance/Language): the locale (how dates, numbers, paper,
+  units, money, phone numbers and addresses look, in every program of the session) and the
+  language slynx speaks: the locale's if slynx has it, else English, or one you pick (Greece and
+  English go together; the dates then in either). More languages… fetches the fun ones (English,
+  but funny) from GitHub, Import… takes a .po or .mo someone gave you; both checked, then yours.
 
 Changes show at once in every slynx program.
 

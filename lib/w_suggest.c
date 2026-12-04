@@ -26,6 +26,8 @@ struct SxSuggest {
         SxWidget *entry;
         SxSuggestPicked picked;
         void *data;
+        SxCallback was;             /* the field's own on_change before (a setting bound to it): */
+        void *was_data;             /* still told, after the list's */
     } field[MAX_FIELDS];
     int n_fields;
     int active;                     /* the field the list is under, -1 none */
@@ -48,6 +50,8 @@ static void typed(SxWidget *entry, void *data)
             f = i;
     if (f < 0)
         return;
+    if (s->field[f].was)                /* the field's own handler first: a setting bound to it */
+        s->field[f].was(entry, s->field[f].was_data);
     const char *t = sx_entry_get(entry);
     size_t tl = strlen(t);
     if (!tl) {
@@ -89,6 +93,8 @@ static void clicked(SxWidget *list, void *data)
     snprintf(word, sizeof word, "%s", s->hits[k]);
     sx_entry_set(s->field[f].entry, word);
     sx_suggest_hide(s);
+    if (s->field[f].was)                /* what was picked counts as typed (a bound setting) */
+        s->field[f].was(s->field[f].entry, s->field[f].was_data);
     if (s->field[f].picked)
         s->field[f].picked(s->field[f].entry, word, s->field[f].data);
 }
@@ -157,7 +163,10 @@ void sx_suggest_attach(SxSuggest *s, SxWidget *entry, SxSuggestPicked picked, vo
     s->field[s->n_fields].entry = entry;
     s->field[s->n_fields].picked = picked;
     s->field[s->n_fields].data = data;
+    s->field[s->n_fields].was = entry->on_change;     /* kept, and still told */
+    s->field[s->n_fields].was_data = entry->data;
     s->n_fields++;
+    sx_entry_suggest(entry, s);         /* the field hands the list its keys */
     sx_entry_live(entry, 1);
     sx_widget_on_change(entry, typed, s);
 }

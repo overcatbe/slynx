@@ -18,9 +18,11 @@ Ein farbiger Name ist hier ein Link: Ein Klick öffnet diese Seite.
   die eine will: ihre Form, wo die Linien sind, ein Programm für jeden Bereich.
 - [Touch](page:desktop/appearance/Touch): der Touch-Modus (größere Zeilen und Knöpfe für Finger), das
   lange Drücken, der Griff in einer unteren Ecke, und Fenster, die an einer Bildschirmhälfte einrasten.
-- [Sprache](page:desktop/appearance/Language): welche Sprache jedes slynx-Programm spricht. Mehr
-  Sprachen… holt die lustigen (Englisch, nur lustig) von GitHub, Importieren… nimmt eine .po oder
-  .mo, die dir jemand gegeben hat; beide geprüft, dann in deinem eigenen Ordner.
+- [Sprache & Region](page:desktop/appearance/Language): die Region (wie Datum, Zahlen, Papier,
+  Einheiten, Geld, Telefonnummern und Adressen aussehen, in jedem Programm der Sitzung) und die
+  Sprache von slynx: die der Region, wenn slynx sie hat, sonst Englisch, oder eine, die du wählst
+  (Griechenland und Englisch gehen zusammen; das Datum dann in einer von beiden). Mehr Sprachen…
+  holt die lustigen von GitHub, Importieren… nimmt eine .po oder .mo; beide geprüft, dann deine.
 
 Änderungen zeigen sich sofort in jedem slynx-Programm.
 

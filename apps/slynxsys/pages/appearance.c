@@ -30,7 +30,7 @@
 #include <time.h>
 #include <unistd.h>
 
-enum { G_ONE = 1, G_VERT = 2, G_CUSTOM = 3, G_COLOURS = 4 };   /* the desktop: one colour, or from → to; custom icons */
+enum { G_ONE = 1, G_VERT = 2, G_CUSTOM = 3, G_COLOURS = 4, G_DATES = 5 };   /* the desktop: one colour, or from → to; custom icons */
 /* Themes: the saved ones, Use / Edit / Delete / New; Edit: the one being changed, saved there;
  * Fonts and Screen: Apply at the bottom, as every page */
 enum { TAB_SAVED = 1, TAB_THEME = 2, TAB_FONTS = 3, TAB_SCREEN = 4, TAB_WORKSPACES = 5, TAB_TOUCH = 6, TAB_LANGUAGE = 7 };
@@ -225,9 +225,15 @@ static void effects_note(SysForm *f, int on)
     XFlush(d);
 }
 
+int languages_differ(void);             /* languages.c: the locale's language isn't slynx's */
+
 static void on_set(SysForm *f, const char *var)
 {
     SxApp *a = form_window(f)->app;
+    if (!strcmp(var, "locale") || !strcmp(var, "lang")) {   /* the dates' choice: only when they differ */
+        form_show_group(f, G_DATES, languages_differ());
+        return;
+    }
     if (!strcmp(var, "shadows") || !strcmp(var, "fades"))
         effects_note(f, 1);             /* real windows show it too, until saved or dropped */
     else if (!strncmp(var, "theme-", 6) && strcmp(var, "theme-name") && strcmp(var, "theme-mode")) {
@@ -769,6 +775,7 @@ int screen_changed(void);              /* screen.c: the screens were changed, no
 const char *language_name(const char *code);
 void languages_more(SxWidget *w, void *data);
 void languages_import(SxWidget *w, void *data);
+int locales_installed(char ***out);
 /* workspaces.c: the Workspaces tab (how many, the tiling templates) */
 void workspaces_build(SysForm *f);
 int workspaces_changed(void);
@@ -1232,7 +1239,7 @@ static void build(SysForm *f)
     BG_RADIO[0] = BG_RADIO[1] = BG_RADIO[2] = NULL;
     SxWindow *win = form_window(f);
     form_theme_on_set(f, on_set);
-    static const char *const TAB_NAMES[] = { N_("Themes"), N_("Edit"), N_("Fonts"), N_("Screen"), N_("Workspaces"), N_("Touch"), N_("Language") };
+    static const char *const TAB_NAMES[] = { N_("Themes"), N_("Edit"), N_("Fonts"), N_("Screen"), N_("Workspaces"), N_("Touch"), N_("Language & locale") };
     TAB = sys_page_tab_index(TAB_NAMES, 7, TAB - 1) + 1;     /* a link to one of them (the docs) */
     TABS = sx_tabs_new(win, TAB_NAMES, 7, TAB - 1);
     sx_widget_on_change(TABS, on_tab, NULL);
@@ -1451,20 +1458,42 @@ static void build(SysForm *f)
     /* the language every slynx program speaks (lib/app.c: sx_language_init; po/) */
     form_column(f, 0);
     form_tab(f, TAB_LANGUAGE);
-    form_heading(f, N_("Language"));
+    form_heading(f, N_("Language & locale"));
     {
-        /* each in its own language (language_name, languages.c); installed or yours (sx_languages) */
+        /* the locale: its formats (dates, paper, units, money, phone, address) for the whole
+         * session; typed or picked from the installed ones ("Greek, Greece (el_GR.UTF-8)") */
+        static char **LOCALES;
+        static int N_LOCALES;
+        if (!LOCALES)
+            N_LOCALES = locales_installed(&LOCALES);
+        const char *sys = getenv("LANG");
+        char ph[96];
+        snprintf(ph, sizeof ph, _("as the system has it (%s)"), sys && *sys ? sys : "C");
+        SxWidget *loc = form_setting_text_field(f, "language", "locale", ph, "");
+        sx_entry_chars(loc, 34);
+        form_line(f, N_("Locale"), &loc, 1);
+        if (N_LOCALES) {
+            SxSuggest *sg = sx_suggest_new(win, (const char *const *) LOCALES, N_LOCALES);
+            sx_suggest_attach(sg, loc, NULL, NULL);
+        }
+        /* the language: the locale's if slynx speaks it, else English; or one of them by hand */
         static char found[32][32];
-        static const char *langs[34], *names[34];
+        static const char *langs[36], *names[36];
         int n = 0;
-        langs[n] = "en", names[n++] = "English";     /* slynx is the system: no "as the system" */
+        langs[n] = "auto", names[n++] = N_("As the locale (else English)");
+        langs[n] = "en", names[n++] = "English";
         int nf = sx_languages(found, 32);
-        for (int i = 0; i < nf && n < 34; i++)
+        for (int i = 0; i < nf && n < 36; i++)
             if (strcmp(found[i], "en")) {
                 langs[n] = found[i];
                 names[n++] = language_name(found[i]);
             }
-        form_setting_dropdown(f, N_("slynx speaks"), "language", "lang", langs, names, n, "en");
+        form_setting_dropdown(f, N_("slynx speaks"), "language", "lang", langs, names, n, "auto");
+        form_group(f, G_DATES);
+        static const char *const DATES[] = { "locale", "lang" },
+                                 *const DATES_NAMES[] = { N_("In the locale's language"), N_("In slynx's language") };
+        form_setting_choice(f, N_("Dates"), "language", "dates", DATES, DATES_NAMES, 2, "locale");
+        form_group(f, 0);
     }
     {
         SxWidget *more = sx_button_new(win, _("More languages…"), SX_BUTTON_NORMAL);
@@ -1474,9 +1503,11 @@ static void build(SysForm *f)
         SxWidget *two[] = { more, imp };
         form_line_left(f, two, 2);
     }
-    form_text(f, N_("Every slynx program, from when it starts next; the programs you start from slynx follow it "
-                 "too. Where a text has no translation yet, it stays in English. More languages…: the fun ones "
-                 "(English, but funny: Pirate, Wizard, Wienerisch, LOLCAT, USS Enterprise), fetched from slynx's "
+    form_text(f, N_("The locale: how dates, numbers, paper, units, money, phone numbers and addresses look, in "
+                 "every program of the session (from the next login). The language: what slynx says; the "
+                 "locale's if slynx speaks it, else English, or one you pick (Greece and English go together). "
+                 "Dates: only one thing on Linux holds both a format and its words, the dates; here you say in "
+                 "which language. More languages…: the fun ones (English, but funny), fetched from slynx's "
                  "extras on GitHub. Import…: a .po or .mo someone gave you. Both checked, then yours."));
     form_tab(f, 0);
 }
@@ -1489,6 +1520,7 @@ static void load(SysForm *f)
     work_out(f, 0);                 /* the three colours shown; the theme stays as saved */
     show_name();
     workspaces_revert();                /* the templates as saved */
+    form_show_group(f, G_DATES, languages_differ());   /* the dates' choice: only when it matters */
     form_show_tab(f, TAB);
     if (TAB == TAB_WORKSPACES)
         workspaces_shown();

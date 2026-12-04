@@ -194,6 +194,55 @@ static int x_error(Display *d, XErrorEvent *e)
  * settings files would get "1,5" and read it back as 1. */
 static char LANG_CHOSEN[32];
 
+/* "Greek, Greece (el_GR.UTF-8)" or "el_GR.UTF-8": the code; "" for the system's (or nonsense) */
+void sx_locale_chosen(char *out, size_t n)
+{
+    const char *v = sx_setting_get("language", "locale");
+    out[0] = 0;
+    if (!v || !*v || !strcmp(v, "system"))
+        return;
+    const char *o = strrchr(v, '('), *c = o ? strchr(o, ')') : NULL;
+    char code[64];
+    if (o && c && c > o + 1)
+        snprintf(code, sizeof code, "%.*s", (int) (c - o - 1), o + 1);
+    else
+        snprintf(code, sizeof code, "%s", v);
+    for (const char *p = code; *p; p++)     /* a locale's name: letters, digits, _ . @ - */
+        if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || *p == '_' ||
+              *p == '.' || *p == '@' || *p == '-'))
+            return;
+    snprintf(out, n, "%s", code);
+}
+
+/* the language slynx speaks: the one chosen, or (auto) the locale's if slynx has it, else English */
+void sx_language_resolved(char *out, size_t n)
+{
+    const char *l = sx_setting_get("language", "lang");
+    int ok = l && *l && strcmp(l, "system") && strcmp(l, "auto") && strlen(l) < 32;
+    for (const char *c = l; ok && *c; c++)          /* de, de_AT, el, sr@latin, pirate-salty: nothing else */
+        ok = (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || *c == '_' || *c == '@' || *c == '-';
+    if (ok) {
+        snprintf(out, n, "%s", l);
+        return;
+    }
+    char loc[64];
+    sx_locale_chosen(loc, sizeof loc);
+    if (!*loc) {
+        const char *e = getenv("LC_ALL");
+        if (!e || !*e)
+            e = getenv("LANG");
+        snprintf(loc, sizeof loc, "%s", e ? e : "");
+    }
+    char want[32];
+    snprintf(want, sizeof want, "%.*s", (int) strcspn(loc, "_.@"), loc);
+    char found[64][32];
+    int nf = sx_languages(found, 64);
+    snprintf(out, n, "en");             /* slynx hasn't got it: English */
+    for (int i = 0; i < nf; i++)
+        if (*want && !strcmp(found[i], want))
+            snprintf(out, n, "%s", want);
+}
+
 const char *sx_language(void)
 {
     return LANG_CHOSEN[0] ? LANG_CHOSEN : NULL;
@@ -209,14 +258,11 @@ void sx_language_init(void)
      * input method can't turn dead keys and compose into ä ö ü */
     setlocale(LC_CTYPE, "");
     setlocale(LC_MESSAGES, "");
-    const char *l = sx_setting_get("language", "lang");
-    int ok = l && *l && strcmp(l, "system") && strlen(l) < sizeof LANG_CHOSEN;
-    for (const char *c = l; ok && *c; c++)          /* de, de_AT, el, sr@latin, pirate-salty: nothing else */
-        ok = (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || *c == '_' || *c == '@' || *c == '-';
-    /* slynx IS the system: nothing chosen (or the old "system") is English, and LANGUAGE is
-     * always set, so one inherited from a session that spoke LOLCAT can't stay behind */
-    if (!ok)
-        l = "en";
+    /* the one chosen, or the locale's if slynx speaks it, else English; LANGUAGE is always set, so
+     * one inherited from a session that spoke LOLCAT can't stay behind */
+    char resolved[32];
+    sx_language_resolved(resolved, sizeof resolved);
+    const char *l = resolved;
     {
         snprintf(LANG_CHOSEN, sizeof LANG_CHOSEN, "%s", l);
         /* gettext takes LANGUAGE before LANG, but not in the C locale, and glibc counts C.UTF-8 as

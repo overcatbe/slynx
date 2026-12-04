@@ -160,6 +160,7 @@ typedef struct {
     int hot;                /* the arrow under the mouse: 1 ▲, 2 ▼ */
     int secret;             /* a password: shown as dots, one per character */
     int line;               /* no box: a line to write on (slynxlock), everything in ink */
+    SxSuggest *suggest;     /* its suggestions (sx_suggest_attach): ↓ ↑ Enter Escape for their list */
     XftColor ink;
 } Entry;
 
@@ -490,6 +491,8 @@ static void entry_drag(SxWidget *w, int x, int y)
 
 static int entry_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
 {
+    if (((Entry *) w)->suggest && sx_suggest_key(((Entry *) w)->suggest, ks))
+        return 1;                       /* the list under it took the key */
     Entry *e = (Entry *) w;
     int n = (int) strlen(e->text);
     if (e->spin && (ks == XK_Up || ks == XK_KP_Up || ks == XK_Down || ks == XK_KP_Down)) {
@@ -648,6 +651,12 @@ void sx_entry_secret(SxWidget *w, int on)
 {
     ((Entry *) w)->secret = on;
     sx_widget_redraw(w);
+}
+
+/* the suggestions under this field (w_suggest.c): their list gets ↓ ↑ Enter Escape first */
+void sx_entry_suggest(SxWidget *w, SxSuggest *s)
+{
+    ((Entry *) w)->suggest = s;
 }
 
 void sx_entry_line(SxWidget *w, const XftColor *ink)

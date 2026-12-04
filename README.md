@@ -28,6 +28,8 @@ your phone. A security review has been through all of it; more eyes are welcome.
 > - **Alt+F2**: ↓ ↑ through the suggestions, Enter takes one
 > - **Your own keys**: a key and a command each (slynxsys → Keys → Your own)
 > - **More languages…**: the fun ones fetched from GitHub in one step, or Import… a .po / .mo
+> - **Language & locale**: the locale's formats for the whole session, the language separate
+>   (Greece and English together), English when slynx hasn't got the locale's language
 > - **slynxcal**: a click on the bar's clock shows the month (weekends and today in the theme's
 >   colours, the wheel for the months); the clock in 24 or 12 hours
 

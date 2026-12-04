@@ -122,6 +122,13 @@ int sx_languages(char (*out)[32], int max);
 /* your own languages (slynxsys → Language → More languages… / Import…): ~/.local/share/slynx/locale,
  * each LANG/LC_MESSAGES/slynx.mo; only files msgfmt --check took go there. An installed one wins */
 void sx_user_locale_dir(char *out, size_t n);
+/* slynxsys → Appearance → Language & locale (~/.config/slynx/language):
+ *   locale = system | a locale (el_GR.UTF-8; "Greek, Greece (el_GR.UTF-8)" as slynxsys writes it)
+ *   lang   = auto (the locale's, if slynx speaks it, else English) | en | de | …
+ *   dates  = locale | lang (dates in the locale's language, or in slynx's)
+ * the locale chosen ("" the system's, from LANG), and the language slynx speaks */
+void sx_locale_chosen(char *out, size_t n);
+void sx_language_resolved(char *out, size_t n);
 /* a text in your language, "" and NULL as they are (gettext("") would be the catalogue's header):
  * tab names, dropdown choices and tips go through it inside libslynx, so callers mark them N_() */
 const char *sx_tr(const char *text);
@@ -495,7 +502,8 @@ typedef void (*SxSuggestPicked)(SxWidget *entry, const char *word, void *data);
 SxSuggest *sx_suggest_new(SxWindow *win, const char *const *words, int n);    /* copies the words */
 void sx_suggest_attach(SxSuggest *s, SxWidget *entry, SxSuggestPicked picked, void *data);
 void sx_suggest_hide(SxSuggest *s);
-int sx_suggest_key(SxSuggest *s, KeySym ks);    /* the window's keys first: ↓ ↑ Enter Escape for the list; 1 used */
+int sx_suggest_key(SxSuggest *s, KeySym ks);    /* ↓ ↑ Enter Escape for the list; 1 used (fields do it themselves) */
+void sx_entry_suggest(SxWidget *entry, SxSuggest *s);   /* sx_suggest_attach does it */
 void sx_suggest_free(SxSuggest *s);         /* the words; the list widget goes with its window */
 SxSuggest *sx_suggest_fonts(SxWindow *win);  /* every font family fontconfig knows */
 
