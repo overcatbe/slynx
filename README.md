@@ -19,8 +19,7 @@ GTK is walking away from X11, Plasma dropped its X11 session, and everybody is b
 Wayland. slynx stays on X11, modern, fancy, usable, with tight security, its own keyring and
 private AI built in. Every setting in one place.
 
-Everything about it: the [wiki](https://github.com/overcatbe/slynx/wiki), with the principles,
-every program and the guides.
+Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
 > **New in 0.0.8:**
 >
@@ -56,12 +55,12 @@ Click one to see it big.
 <a href="docs/screens/aicovesx-balthazar-well.png"><img src="docs/screens/aicovesx-balthazar-well.png" width="49%" alt="AIcoveSX: Balthazar the Unsupervised and the burning well"></a>
 </p>
 
-slynxsys → Appearance in the three themes that come with slynx: mars, slynx and sunny.
+slynxsys → Appearance → Edit, the theme editor, in the three themes that come with slynx: mars, slynx and sunny.
 
 <p>
-<a href="docs/screens/slynxsys-appearance-mars.png"><img src="docs/screens/slynxsys-appearance-mars.png" width="32%" alt="slynxsys in mars"></a>
-<a href="docs/screens/slynxsys-appearance-slynx.png"><img src="docs/screens/slynxsys-appearance-slynx.png" width="32%" alt="slynxsys in slynx"></a>
-<a href="docs/screens/slynxsys-appearance-sunny.png"><img src="docs/screens/slynxsys-appearance-sunny.png" width="32%" alt="slynxsys in sunny"></a>
+<a href="docs/screens/slynxsys-theme-mars.png"><img src="docs/screens/slynxsys-theme-mars.png" width="32%" alt="slynxsys in mars"></a>
+<a href="docs/screens/slynxsys-theme-slynx.png"><img src="docs/screens/slynxsys-theme-slynx.png" width="32%" alt="slynxsys in slynx"></a>
+<a href="docs/screens/slynxsys-theme-sunny.png"><img src="docs/screens/slynxsys-theme-sunny.png" width="32%" alt="slynxsys in sunny"></a>
 </p>
 
 **Your menu, your way:** slynxnav (a right-click on the desktop) next to slynxsys → Programs →
