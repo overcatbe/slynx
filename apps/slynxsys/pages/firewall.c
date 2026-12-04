@@ -133,6 +133,9 @@ static void show_state(void)
         snprintf(s, sizeof s, _("On since %s."), when);
     else if (!strcmp(w, "failed"))
         snprintf(s, sizeof s, _("The new rules weren't taken (%s): the ones from before still apply."), when);
+    else if (!w[0] && P.fw.on && P.boot_was)
+        /* on and on at boot, but nothing loaded it since boot (/run is new at every boot) */
+        snprintf(s, sizeof s, "%s", _("Off: it should have started at boot, but didn't. Apply switches it on now."));
     else
         snprintf(s, sizeof s, "%s", _("Off: everything that listens on the network can be reached."));
     sx_para_set(P.state, s);

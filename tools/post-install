@@ -41,4 +41,14 @@ done
 if [ -z "$DESTDIR" ] && command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "$prefix/share/applications" && echo "slynx: menu cache refreshed"
 fi
+
+# slynx's own rc.firewall from before the rename still calls slynxsys-root, which is gone: at boot the
+# call failed and the firewall stayed off. Ours (the "# slynx firewall" line) gets the new name, its
+# mode (on or off at boot) kept; someone else's rc.firewall is left alone. slackware/doinst.sh: the same.
+rcfw=/etc/rc.d/rc.firewall
+if [ -z "$DESTDIR" ] && [ -f "$rcfw" ] && [ ! -L "$rcfw" ] \
+   && grep -q '^# slynx firewall' "$rcfw" && grep -q 'slynxsys-root' "$rcfw"; then
+    sed -i 's/slynxsys-root/slynx-roothelper/g' "$rcfw" \
+        && echo "slynx: $rcfw now calls slynx-roothelper (slynxsys-root is gone)"
+fi
 exit 0

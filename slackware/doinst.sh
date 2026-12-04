@@ -52,6 +52,14 @@ if [ ! -L etc/rc.d/rc.local ] && ! grep -q "rc.slynx-charge-limit" etc/rc.d/rc.l
   printf '\n# the battery'"'"'s charge limit, set by slynx (on while rc.slynx-charge-limit is executable)\nif [ -x /etc/rc.d/rc.slynx-charge-limit ]; then\n  /etc/rc.d/rc.slynx-charge-limit start\nfi\n' >> etc/rc.d/rc.local
 fi
 
+# slynx's own rc.firewall from before the rename calls slynxsys-root, which is gone (the firewall
+# stayed off at boot): ours (the "# slynx firewall" line) gets the new name, its mode kept;
+# someone else's is left alone
+if [ -f etc/rc.d/rc.firewall ] && [ ! -L etc/rc.d/rc.firewall ] \
+   && grep -q '^# slynx firewall' etc/rc.d/rc.firewall && grep -q 'slynxsys-root' etc/rc.d/rc.firewall; then
+  sed -i 's/slynxsys-root/slynx-roothelper/g' etc/rc.d/rc.firewall
+fi
+
 if [ -x /usr/bin/update-desktop-database ]; then
   /usr/bin/update-desktop-database -q usr/share/applications >/dev/null 2>&1
 fi
