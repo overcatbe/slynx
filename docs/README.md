@@ -14,7 +14,8 @@ Born on Slackware. Contributors welcome.
 ## Why
 
 GTK is walking away from X11, Plasma dropped its X11 session, and everybody is being pushed onto
-Wayland. slynx stays on X11, with security, its own keyring and private AI built in, and every setting in one place.
+Wayland. slynx stays on X11, modern, fancy, usable, with tight security, its own keyring and
+private AI built in. Every setting in one place.
 
 ## How
 
