@@ -5,6 +5,8 @@ toolkit (libslynx), its own compositor and window manager (slynx-wm), its own pr
 GLib, no GNOME, no KDE, no Wayland. Born on Slackware (**S**lackware in front, **X** at the end, a lynx in the middle),
 with packages for Slackware, Debian and Arch. Want it on your distribution? Contributors welcome.
 
+**[Principles](principles.md)**: what slynx stands for, in ten points.
+
 ## What's in it
 
 - **slynx-wm**: window manager and compositor in one (vsync, no tearing, shadows and fades if you
