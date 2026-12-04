@@ -18,7 +18,9 @@ A name in colour here is a link: a click opens that page.
   wants one: its shape, where the lines are, a program for each zone.
 - [Touch](page:desktop/appearance/Touch): touch mode (bigger rows and buttons for fingers), the
   long-press, the handle in a bottom corner, and windows snapping to half the screen.
-- [Language](page:desktop/appearance/Language): which language every slynx program speaks.
+- [Language](page:desktop/appearance/Language): which language every slynx program speaks. More
+  languages… fetches the fun ones (English, but funny) from GitHub, Import… takes a .po or .mo
+  someone gave you; both checked, then in your own folder.
 
 Changes show at once in every slynx program.
 

@@ -25,6 +25,9 @@ your phone. A security review has been through all of it; more eyes are welcome.
 > - slynxbar takes **50 launchers and drawers** (more than 32 vanished)
 > - The session files carry the full path to slynx-session, so SDDM and XDM list source installs too
 > - [extras/slynx-clean](extras/slynx-clean): takes away again what slynx wrote outside its package
+> - **Alt+F2**: ↓ ↑ through the suggestions, Enter takes one
+> - **Your own keys**: a key and a command each (slynxsys → Keys → Your own)
+> - **More languages…**: the fun ones fetched from GitHub in one step, or Import… a .po / .mo
 
 > **0.0.7:** **tiling** (a template per workspace: halves, top and bottom, thirds, 2×2; tabs, drag
 > and drop between zones, gaps, the zones' programs start at login), **up to 8 workspaces**, **up
@@ -178,7 +181,8 @@ meson setup build
 ninja -C build
 ```
 
-Add `-Dfun_languages=true` to `meson setup` for Pirate, Wizard, Wienerisch and LOLCAT.
+The fun languages (Pirate, Wizard, Wienerisch, LOLCAT, USS Enterprise: English, but funny) come
+in slynxsys → Appearance → Language → More languages…, or with `-Dfun_languages=true` at `meson setup`.
 
 ### Install (as root)
 

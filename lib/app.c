@@ -230,7 +230,14 @@ void sx_language_init(void)
                 ;
         }
     }
-    bindtextdomain("slynx", SLYNX_LOCALEDIR);       /* only the installed ones: no .mo from elsewhere */
+    /* the installed ones, and yours: a language slynx doesn't have installed, taken in slynxsys (each
+     * file checked by msgfmt --check on the way in: its %s, %d … match the English ones) */
+    char mo[PATH_MAX], user[PATH_MAX];
+    sx_user_locale_dir(user, sizeof user);
+    snprintf(mo, sizeof mo, "%s/%s/LC_MESSAGES/slynx.mo", SLYNX_LOCALEDIR, LANG_CHOSEN);
+    int installed = access(mo, R_OK) == 0;
+    snprintf(mo, sizeof mo, "%s/%s/LC_MESSAGES/slynx.mo", user, LANG_CHOSEN);
+    bindtextdomain("slynx", !installed && access(mo, R_OK) == 0 ? user : SLYNX_LOCALEDIR);
     bind_textdomain_codeset("slynx", "UTF-8");
     textdomain("slynx");
 }
@@ -267,21 +274,38 @@ const char *sx_tr(const char *text)
     return text && *text ? gettext(text) : (text ? text : "");
 }
 
+void sx_user_locale_dir(char *out, size_t n)
+{
+    const char *x = getenv("XDG_DATA_HOME"), *h = getenv("HOME");
+    if (x && *x == '/')
+        snprintf(out, n, "%s/slynx/locale", x);
+    else
+        snprintf(out, n, "%s/.local/share/slynx/locale", h ? h : "");
+}
+
 int sx_languages(char (*out)[32], int max)
 {
-    DIR *d = opendir(SLYNX_LOCALEDIR);
-    struct dirent *e;
+    char user[PATH_MAX];
+    sx_user_locale_dir(user, sizeof user);
+    const char *dirs[2] = { SLYNX_LOCALEDIR, user };
     int n = 0;
-    while (d && n < max && (e = readdir(d))) {
-        char mo[PATH_MAX];
-        if (e->d_name[0] == '.' || strlen(e->d_name) >= 32)
-            continue;
-        snprintf(mo, sizeof mo, "%s/%s/LC_MESSAGES/slynx.mo", SLYNX_LOCALEDIR, e->d_name);
-        if (!access(mo, R_OK))
-            snprintf(out[n++], 32, "%s", e->d_name);
+    for (int k = 0; k < 2; k++) {       /* installed, then yours; each once */
+        DIR *d = opendir(dirs[k]);
+        struct dirent *e;
+        while (d && n < max && (e = readdir(d))) {
+            char mo[PATH_MAX];
+            if (e->d_name[0] == '.' || strlen(e->d_name) >= 32)
+                continue;
+            snprintf(mo, sizeof mo, "%s/%s/LC_MESSAGES/slynx.mo", dirs[k], e->d_name);
+            int have = 0;
+            for (int i = 0; i < n && !have; i++)
+                have = !strcmp(out[i], e->d_name);
+            if (!have && !access(mo, R_OK))
+                snprintf(out[n++], 32, "%s", e->d_name);
+        }
+        if (d)
+            closedir(d);
     }
-    if (d)
-        closedir(d);
     qsort(out, (size_t) n, sizeof *out, by_name);
     return n;
 }

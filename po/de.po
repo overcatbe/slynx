@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 05:50+0200\n"
+"POT-Creation-Date: 2026-12-04 06:21+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: German\n"
@@ -179,7 +179,7 @@ msgstr "Nicht gespeichert"
 #: apps/aicovesx/never.c:267 apps/edit/main.c:951 apps/edit/main.c:1753
 #: apps/files/main.c:4020 apps/shot/shot.c:1319 apps/slynxsys/conndlg.c:427
 #: apps/slynxsys/pages/appearance.c:340 apps/slynxsys/pages/appearance.c:359
-#: apps/slynxsys/pages/appearance.c:1245 apps/slynxsys/pages/keyring.c:414
+#: apps/slynxsys/pages/appearance.c:1249 apps/slynxsys/pages/keyring.c:414
 #: apps/slynxsys/pages/models.c:1383 apps/slynxsys/pages/programs.c:665
 #: apps/slynxsys/tooldlg.c:312 apps/slynxsys/xkbdlg.c:94
 msgid "Save"
@@ -280,7 +280,7 @@ msgid "Name"
 msgstr "Name"
 
 #: apps/aicovesx/editor.c:788 apps/files/archive.c:841 apps/slynxsys/bind.c:576
-#: apps/slynxsys/pages/appearance.c:1303 apps/slynxsys/pages/programs.c:675
+#: apps/slynxsys/pages/appearance.c:1307 apps/slynxsys/pages/programs.c:675
 #: apps/slynxsys/sshkeygen.c:871 apps/slynxsys/tooldlg.c:274
 msgid "Choose…"
 msgstr "Wählen…"
@@ -291,14 +291,14 @@ msgid "No picture"
 msgstr "kein Bild"
 
 #: apps/aicovesx/editor.c:793 apps/aicovesx/picwin.c:127
-#: apps/slynxsys/pages/appearance.c:1307
+#: apps/slynxsys/pages/appearance.c:1311
 msgid "Picture"
 msgstr "Bild"
 
 #. TRANSLATORS: Compress window, how hard it packs: None = stored as they are (zip and 7z only)
 #: apps/aicovesx/editor.c:806 apps/aicovesx/editor.c:826
 #: apps/aicovesx/picwin.c:170 apps/files/archive.c:546
-#: apps/slynxsys/pages/appearance.c:1408 apps/slynxsys/pages/appearance.c:1411
+#: apps/slynxsys/pages/appearance.c:1412 apps/slynxsys/pages/appearance.c:1415
 #: apps/slynxsys/pages/workspaces.c:509
 msgid "None"
 msgstr "Keine"
@@ -510,7 +510,7 @@ msgstr ""
 #: apps/aicovesx/writewin.c:752 apps/aicovesx/writewin.c:755
 #: apps/aicovesx/writewin.c:1066 apps/aicovesx/writewin.c:1673
 #: apps/files/ops.c:982 apps/files/ops.c:1008 apps/files/trash.c:357
-#: apps/slynxsys/pages/appearance.c:752 apps/slynxsys/pages/appearance.c:1085
+#: apps/slynxsys/pages/appearance.c:752 apps/slynxsys/pages/appearance.c:1089
 #: apps/slynxsys/pages/input.c:53 apps/slynxsys/pages/keyring.c:122
 #: apps/slynxsys/pages/keyring.c:490 apps/slynxsys/pages/models.c:204
 #: apps/slynxsys/pages/models.c:544 apps/slynxsys/pages/models.c:546
@@ -1367,8 +1367,8 @@ msgstr ""
 msgid "Personas"
 msgstr ""
 
-#: apps/aicovesx/main.c:3474 apps/slynxsys/pages/appearance.c:1077
-#: apps/slynxsys/pages/appearance.c:1231 apps/slynxsys/pages/input.c:318
+#: apps/aicovesx/main.c:3474 apps/slynxsys/pages/appearance.c:1081
+#: apps/slynxsys/pages/appearance.c:1235 apps/slynxsys/pages/input.c:318
 #: apps/slynxsys/pages/keyring.c:122 apps/slynxsys/pages/keyring.c:277
 #: apps/slynxsys/pages/tools.c:194
 msgid "Edit"
@@ -1418,7 +1418,7 @@ msgstr "Stärke"
 msgid "Short"
 msgstr ""
 
-#: apps/aicovesx/main.c:3546 apps/slynxsys/pages/appearance.c:1408
+#: apps/aicovesx/main.c:3546 apps/slynxsys/pages/appearance.c:1412
 msgid "Medium"
 msgstr "Mittel"
 
@@ -2180,7 +2180,7 @@ msgid "Chapter %d"
 msgstr ""
 
 #: apps/aicovesx/writewin.c:715 apps/files/git.c:571
-#: apps/slynxsys/pages/appearance.c:1383 apps/slynxsys/pages/autostart.c:267
+#: apps/slynxsys/pages/appearance.c:1387 apps/slynxsys/pages/autostart.c:267
 #: apps/slynxsys/pages/programs.c:573 apps/slynxsys/pages/programs.c:576
 #: apps/slynxsys/pages/remote.c:394 apps/slynxsys/pages/ssh.c:1080
 msgid "Add"
@@ -2257,7 +2257,7 @@ msgid "Only chapters marked done"
 msgstr ""
 
 #: apps/aicovesx/writewin.c:1021 apps/aicovesx/writewin.c:1094
-#: apps/slynxsys/pages/appearance.c:1079 apps/slynxsys/pages/keyring.c:836
+#: apps/slynxsys/pages/appearance.c:1083 apps/slynxsys/pages/keyring.c:836
 msgid "Export…"
 msgstr "Exportieren …"
 
@@ -2308,8 +2308,8 @@ msgstr ""
 msgid "New project…"
 msgstr "Neuer Ordner …"
 
-#: apps/aicovesx/writewin.c:1093 apps/slynxsys/pages/appearance.c:1059
-#: apps/slynxsys/pages/keyring.c:835
+#: apps/aicovesx/writewin.c:1093 apps/slynxsys/pages/appearance.c:1063
+#: apps/slynxsys/pages/appearance.c:1472 apps/slynxsys/pages/keyring.c:835
 msgid "Import…"
 msgstr "Importieren …"
 
@@ -2811,7 +2811,7 @@ msgid "One"
 msgstr "Eins"
 
 #: apps/edit/main.c:791 apps/edit/main.c:1755
-#: apps/slynxsys/pages/appearance.c:1271
+#: apps/slynxsys/pages/appearance.c:1275
 msgid "Split"
 msgstr "Teilen"
 
@@ -3124,7 +3124,7 @@ msgstr "Lässt sich nicht öffnen"
 msgid "Fast"
 msgstr "Schnell"
 
-#: apps/files/archive.c:546 apps/slynxsys/pages/appearance.c:1400
+#: apps/files/archive.c:546 apps/slynxsys/pages/appearance.c:1404
 #: apps/slynxsys/pages/screen.c:635
 msgid "Normal"
 msgstr "Normal"
@@ -5654,7 +5654,7 @@ msgstr "Neu starten"
 msgid "Maximise"
 msgstr ""
 
-#: apps/nav/main.c:760 apps/slynxsys/pages/appearance.c:1185
+#: apps/nav/main.c:760 apps/slynxsys/pages/appearance.c:1189
 msgid "Fullscreen"
 msgstr "Vollbild"
 
@@ -5904,7 +5904,7 @@ msgid "Static key"
 msgstr "Statischer Schlüssel"
 
 #: apps/slynxsys/conndlg.c:41 apps/slynxsys/conndlg.c:49
-#: apps/slynxsys/pages/appearance.c:1302 apps/slynxsys/pages/hardware.c:99
+#: apps/slynxsys/pages/appearance.c:1306 apps/slynxsys/pages/hardware.c:99
 #: apps/slynxsys/pages/hardware.c:118 apps/slynxsys/pages/models.c:1215
 #: apps/slynxsys/pages/web.c:183 apps/slynxsys/xkb.c:29
 msgid "none"
@@ -6470,131 +6470,131 @@ msgstr "„%s“ ist gelöscht."
 msgid "Couldn't delete \"%s\"."
 msgstr "„%s“ konnte nicht gelöscht werden."
 
-#: apps/slynxsys/pages/appearance.c:787
+#: apps/slynxsys/pages/appearance.c:791
 msgid "Not saved: the theme is as it was."
 msgstr "Nicht gespeichert: Das Thema ist wie vorher."
 
-#: apps/slynxsys/pages/appearance.c:868
+#: apps/slynxsys/pages/appearance.c:872
 msgid "Not imported: that isn't a theme file (too big, or not a file)."
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:897
+#: apps/slynxsys/pages/appearance.c:901
 msgid ""
 "Not imported: that isn't a slynx theme (only \"name = value\" lines belong "
 "in one)."
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:937 apps/slynxsys/pages/appearance.c:1022
+#: apps/slynxsys/pages/appearance.c:941 apps/slynxsys/pages/appearance.c:1026
 #: apps/slynxsys/xkb.c:336
 #, c-format
 msgid "Couldn't write %s."
 msgstr "%s konnte nicht geschrieben werden."
 
-#: apps/slynxsys/pages/appearance.c:939
+#: apps/slynxsys/pages/appearance.c:943
 #, c-format
 msgid ""
 "Imported \"%s\", without its picture (%s wasn't next to it, or isn't a "
 "picture)."
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:942
+#: apps/slynxsys/pages/appearance.c:946
 #, c-format
 msgid "Imported \"%s\", with its picture."
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:942
+#: apps/slynxsys/pages/appearance.c:946
 #, fuzzy, c-format
 msgid "Imported \"%s\"."
 msgstr "Importiert."
 
-#: apps/slynxsys/pages/appearance.c:994
+#: apps/slynxsys/pages/appearance.c:998
 #, fuzzy
 msgid "Couldn't read the theme."
 msgstr "Das Thema konnte nicht gespeichert werden."
 
-#: apps/slynxsys/pages/appearance.c:1024
+#: apps/slynxsys/pages/appearance.c:1028
 #, fuzzy, c-format
 msgid "Exported to %s, but its picture couldn't be copied."
 msgstr ""
 "Nach %s verschoben, aber der Link für AIcove ließ sich nicht anlegen: %s"
 
-#: apps/slynxsys/pages/appearance.c:1026
+#: apps/slynxsys/pages/appearance.c:1030
 #, c-format
 msgid "Exported to %s, its picture beside it."
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:1026
+#: apps/slynxsys/pages/appearance.c:1030
 #, fuzzy, c-format
 msgid "Exported to %s."
 msgstr "Exportieren"
 
-#: apps/slynxsys/pages/appearance.c:1063
+#: apps/slynxsys/pages/appearance.c:1067
 msgid ""
 "Import…: a theme file someone shared (its picture beside it comes along). "
 "Export…: a theme and its picture into a folder, to share."
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:1066
+#: apps/slynxsys/pages/appearance.c:1070
 msgid "No saved themes yet: on the Edit tab, give it a name and click Save."
 msgstr ""
 "Noch keine gespeicherten Themen: Gib ihm im Tab Bearbeiten einen Namen und "
 "klick auf Speichern."
 
-#: apps/slynxsys/pages/appearance.c:1074 apps/slynxsys/pages/hardware.c:217
+#: apps/slynxsys/pages/appearance.c:1078 apps/slynxsys/pages/hardware.c:217
 msgid "In use"
 msgstr "In Gebrauch"
 
-#: apps/slynxsys/pages/appearance.c:1074
+#: apps/slynxsys/pages/appearance.c:1078
 msgid "Use"
 msgstr "Benutzen"
 
-#: apps/slynxsys/pages/appearance.c:1083
+#: apps/slynxsys/pages/appearance.c:1087
 msgid "comes with slynx"
 msgstr "kommt mit slynx"
 
-#: apps/slynxsys/pages/appearance.c:1108
+#: apps/slynxsys/pages/appearance.c:1112
 #, c-format
 msgid "Saved, but %d of your themes couldn't be changed."
 msgid_plural "Saved, but %d of your themes couldn't be changed."
 msgstr[0] "Gespeichert, aber %d deiner Themen konnte nicht geändert werden."
 msgstr[1] "Gespeichert, aber %d deiner Themen konnten nicht geändert werden."
 
-#: apps/slynxsys/pages/appearance.c:1112
+#: apps/slynxsys/pages/appearance.c:1116
 msgid "Saved, in all your themes too: every slynx program changes now."
 msgstr ""
 "Gespeichert, auch in all deinen Themen: Jedes slynx-Programm ändert sich "
 "jetzt."
 
-#: apps/slynxsys/pages/appearance.c:1136 apps/slynxsys/pages/appearance.c:1147
-#: apps/slynxsys/pages/appearance.c:1166 apps/slynxsys/pages/workspaces.c:330
+#: apps/slynxsys/pages/appearance.c:1140 apps/slynxsys/pages/appearance.c:1151
+#: apps/slynxsys/pages/appearance.c:1170 apps/slynxsys/pages/workspaces.c:330
 #: apps/slynxsys/pages/workspaces.c:458
 msgid "Saved: the window manager changes now."
 msgstr "Gespeichert: Der Fenstermanager ändert sich jetzt."
 
-#: apps/slynxsys/pages/appearance.c:1137 apps/slynxsys/pages/appearance.c:1167
+#: apps/slynxsys/pages/appearance.c:1141 apps/slynxsys/pages/appearance.c:1171
 #: apps/slynxsys/pages/workspaces.c:331 apps/slynxsys/pages/workspaces.c:422
 #: apps/slynxsys/pages/workspaces.c:454
 msgid "Couldn't write ~/.config/slynx/wm."
 msgstr "~/.config/slynx/wm konnte nicht geschrieben werden."
 
-#: apps/slynxsys/pages/appearance.c:1148
+#: apps/slynxsys/pages/appearance.c:1152
 #, fuzzy
 msgid "Couldn't write ~/.config/slynx/touch."
 msgstr "~/.config/slynx/wm konnte nicht geschrieben werden."
 
-#: apps/slynxsys/pages/appearance.c:1176
+#: apps/slynxsys/pages/appearance.c:1180
 msgid "Bar"
 msgstr "Leiste"
 
-#: apps/slynxsys/pages/appearance.c:1177
+#: apps/slynxsys/pages/appearance.c:1181
 msgid "slynxbar settings …"
 msgstr "slynxbar-Einstellungen …"
 
-#: apps/slynxsys/pages/appearance.c:1180 apps/slynxsys/pages/appearance.c:1317
+#: apps/slynxsys/pages/appearance.c:1184 apps/slynxsys/pages/appearance.c:1321
 msgid "Windows"
 msgstr "Fenster"
 
-#: apps/slynxsys/pages/appearance.c:1181
+#: apps/slynxsys/pages/appearance.c:1185
 msgid ""
 "Snap: a window let go at the left or right edge takes that half, at the top "
 "all"
@@ -6602,11 +6602,11 @@ msgstr ""
 "Einrasten: Ein Fenster, am linken oder rechten Rand losgelassen, nimmt diese "
 "Hälfte, oben alles"
 
-#: apps/slynxsys/pages/appearance.c:1186
+#: apps/slynxsys/pages/appearance.c:1190
 msgid "Games draw straight to the screen"
 msgstr "Spiele zeichnen direkt auf den Bildschirm"
 
-#: apps/slynxsys/pages/appearance.c:1190
+#: apps/slynxsys/pages/appearance.c:1194
 msgid ""
 "The compositor stands aside while a game (or a video) is fullscreen: no "
 "extra frame of delay, its own frame rate, FreeSync where the screen has it. "
@@ -6616,132 +6616,132 @@ msgstr ""
 "Vollbild läuft: kein zusätzliches Bild Verzögerung, seine eigene Bildrate, "
 "FreeSync, wo der Bildschirm es kann. Alle anderen Fenster bleiben composited."
 
-#: apps/slynxsys/pages/appearance.c:1193
+#: apps/slynxsys/pages/appearance.c:1197
 msgid "Switching away minimises it"
 msgstr "Wegwechseln minimiert es"
 
-#: apps/slynxsys/pages/appearance.c:1198
+#: apps/slynxsys/pages/appearance.c:1202
 msgid "Frame rate limit"
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:1199
+#: apps/slynxsys/pages/appearance.c:1203
 msgid "Limit how often windows draw"
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:1202 apps/slynxsys/pages/appearance.c:1205
+#: apps/slynxsys/pages/appearance.c:1206 apps/slynxsys/pages/appearance.c:1209
 msgid "/s"
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:1204
+#: apps/slynxsys/pages/appearance.c:1208
 msgid "The window you work in"
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:1207
+#: apps/slynxsys/pages/appearance.c:1211
 #, fuzzy
 msgid "Windows behind it"
 msgstr "Fenster blenden ein und aus"
 
-#: apps/slynxsys/pages/appearance.c:1208
+#: apps/slynxsys/pages/appearance.c:1212
 msgid "Games too (fullscreen, and the direct list)"
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:1214
+#: apps/slynxsys/pages/appearance.c:1218
 msgid ""
 "Programs wait for their turn before they draw, so the graphics chip and the "
 "processor stay cooler. Nothing is lost, only fewer pictures."
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:1216
+#: apps/slynxsys/pages/appearance.c:1220
 msgid ""
 "Not loaded: slynxcap is an extra, built for your Xorg. Its README says how "
 "(apps/framecap; the package: /usr/doc/slynx-…/framecap)."
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:1231 apps/slynxsys/pages/docs.c:874
+#: apps/slynxsys/pages/appearance.c:1235 apps/slynxsys/pages/docs.c:874
 #: apps/slynxsys/pages/pages.c:83
 msgid "Themes"
 msgstr "Themen"
 
-#: apps/slynxsys/pages/appearance.c:1231 apps/slynxsys/pages/appearance.c:1399
+#: apps/slynxsys/pages/appearance.c:1235 apps/slynxsys/pages/appearance.c:1403
 #: lib/w_preview.c:139
 msgid "Fonts"
 msgstr "Schriften"
 
-#: apps/slynxsys/pages/appearance.c:1231 apps/slynxsys/pages/power.c:248
+#: apps/slynxsys/pages/appearance.c:1235 apps/slynxsys/pages/power.c:248
 #: apps/slynxsys/pages/screen.c:615
 msgid "Screen"
 msgstr "Bildschirm"
 
-#: apps/slynxsys/pages/appearance.c:1231 apps/slynxsys/pages/workspaces.c:494
+#: apps/slynxsys/pages/appearance.c:1235 apps/slynxsys/pages/workspaces.c:494
 #: apps/slynxsys/pages/programs.c:743
 msgid "Workspaces"
 msgstr "Arbeitsflächen"
 
-#: apps/slynxsys/pages/appearance.c:1231
+#: apps/slynxsys/pages/appearance.c:1235
 msgid "Touch"
 msgstr "Touch"
 
-#: apps/slynxsys/pages/appearance.c:1231 apps/slynxsys/pages/appearance.c:1450
+#: apps/slynxsys/pages/appearance.c:1235 apps/slynxsys/pages/appearance.c:1454
 msgid "Language"
 msgstr "Sprache"
 
-#: apps/slynxsys/pages/appearance.c:1241
+#: apps/slynxsys/pages/appearance.c:1245
 msgid "a name"
 msgstr "ein Name"
 
-#: apps/slynxsys/pages/appearance.c:1247 apps/slynxsys/pages/appearance.c:1262
+#: apps/slynxsys/pages/appearance.c:1251 apps/slynxsys/pages/appearance.c:1266
 msgid "↺"
 msgstr "↺"
 
-#: apps/slynxsys/pages/appearance.c:1249
+#: apps/slynxsys/pages/appearance.c:1253
 msgid "🎲"
 msgstr "🎲"
 
-#: apps/slynxsys/pages/appearance.c:1251
+#: apps/slynxsys/pages/appearance.c:1255
 msgid "or create new"
 msgstr "oder neu anlegen"
 
-#: apps/slynxsys/pages/appearance.c:1257
+#: apps/slynxsys/pages/appearance.c:1261
 msgid "Dark"
 msgstr "Dunkel"
 
-#: apps/slynxsys/pages/appearance.c:1257
+#: apps/slynxsys/pages/appearance.c:1261
 msgid "Light"
 msgstr "Hell"
 
-#: apps/slynxsys/pages/appearance.c:1258
+#: apps/slynxsys/pages/appearance.c:1262
 msgid "Tone"
 msgstr "Ton"
 
-#: apps/slynxsys/pages/appearance.c:1265
+#: apps/slynxsys/pages/appearance.c:1269
 msgid "Your colour"
 msgstr "Deine Farbe"
 
-#: apps/slynxsys/pages/appearance.c:1268
+#: apps/slynxsys/pages/appearance.c:1272
 msgid "Harmony"
 msgstr "Harmonie"
 
-#: apps/slynxsys/pages/appearance.c:1271
+#: apps/slynxsys/pages/appearance.c:1275
 msgid "Mono"
 msgstr "Mono"
 
-#: apps/slynxsys/pages/appearance.c:1271
+#: apps/slynxsys/pages/appearance.c:1275
 msgid "Analogous"
 msgstr "Analog"
 
-#: apps/slynxsys/pages/appearance.c:1271
+#: apps/slynxsys/pages/appearance.c:1275
 msgid "Complementary"
 msgstr "Komplementär"
 
-#: apps/slynxsys/pages/appearance.c:1271
+#: apps/slynxsys/pages/appearance.c:1275
 msgid "Triadic"
 msgstr "Triadisch"
 
-#: apps/slynxsys/pages/appearance.c:1271
+#: apps/slynxsys/pages/appearance.c:1275
 msgid "Tetradic"
 msgstr "Tetradisch"
 
-#: apps/slynxsys/pages/appearance.c:1280 apps/slynxsys/pages/control.c:202
+#: apps/slynxsys/pages/appearance.c:1284 apps/slynxsys/pages/control.c:202
 #: apps/slynxsys/pages/defaults.c:124 apps/slynxsys/pages/menu.c:531
 #: apps/slynxsys/pages/programs.c:585 apps/slynxsys/pages/programs.c:612
 #: apps/slynxsys/pages/programs.c:682 apps/slynxsys/pages/programs.c:703
@@ -6749,150 +6749,150 @@ msgstr "Tetradisch"
 msgid "Desktop"
 msgstr "Desktop"
 
-#: apps/slynxsys/pages/appearance.c:1282
+#: apps/slynxsys/pages/appearance.c:1286
 msgid "Solid"
 msgstr "Einfarbig"
 
-#: apps/slynxsys/pages/appearance.c:1282
+#: apps/slynxsys/pages/appearance.c:1286
 msgid "Gradient ↕"
 msgstr "Verlauf ↕"
 
-#: apps/slynxsys/pages/appearance.c:1282
+#: apps/slynxsys/pages/appearance.c:1286
 msgid "Gradient ↔"
 msgstr "Verlauf ↔"
 
-#: apps/slynxsys/pages/appearance.c:1297
+#: apps/slynxsys/pages/appearance.c:1301
 msgid "→"
 msgstr "→"
 
-#: apps/slynxsys/pages/appearance.c:1308
+#: apps/slynxsys/pages/appearance.c:1312
 msgid "Strength"
 msgstr "Stärke"
 
-#: apps/slynxsys/pages/appearance.c:1309
+#: apps/slynxsys/pages/appearance.c:1313
 msgid "In the theme's colours (the picture only its shape, accent → focus)"
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:1319
+#: apps/slynxsys/pages/appearance.c:1323
 msgid "None (grey)"
 msgstr "Keine (grau)"
 
-#: apps/slynxsys/pages/appearance.c:1319
+#: apps/slynxsys/pages/appearance.c:1323
 msgid "Colour 1"
 msgstr "Farbe 1"
 
-#: apps/slynxsys/pages/appearance.c:1319
+#: apps/slynxsys/pages/appearance.c:1323
 msgid "Colour 2"
 msgstr "Farbe 2"
 
-#: apps/slynxsys/pages/appearance.c:1319
+#: apps/slynxsys/pages/appearance.c:1323
 msgid "Colour 3"
 msgstr "Farbe 3"
 
-#: apps/slynxsys/pages/appearance.c:1320
+#: apps/slynxsys/pages/appearance.c:1324
 msgid "Tint"
 msgstr "Tönung"
 
-#: apps/slynxsys/pages/appearance.c:1323 apps/slynxsys/pages/terminal.c:33
+#: apps/slynxsys/pages/appearance.c:1327 apps/slynxsys/pages/terminal.c:33
 msgid "Colours"
 msgstr "Farben"
 
-#: apps/slynxsys/pages/appearance.c:1328 apps/slynxsys/pages/programs.c:1102
+#: apps/slynxsys/pages/appearance.c:1332 apps/slynxsys/pages/programs.c:1102
 #: apps/slynxsys/pages/terminal.c:34
 msgid "Background"
 msgstr "Hintergrund"
 
-#: apps/slynxsys/pages/appearance.c:1328
+#: apps/slynxsys/pages/appearance.c:1332
 msgid "Dark background"
 msgstr "Dunkler Hintergrund"
 
-#: apps/slynxsys/pages/appearance.c:1328
+#: apps/slynxsys/pages/appearance.c:1332
 msgid "Fields, lines"
 msgstr "Felder, Linien"
 
-#: apps/slynxsys/pages/appearance.c:1328 apps/slynxsys/pages/terminal.c:35
+#: apps/slynxsys/pages/appearance.c:1332 apps/slynxsys/pages/terminal.c:35
 msgid "Text"
 msgstr "Text"
 
-#: apps/slynxsys/pages/appearance.c:1329
+#: apps/slynxsys/pages/appearance.c:1333
 msgid "Quieter text"
 msgstr "Leiserer Text"
 
-#: apps/slynxsys/pages/appearance.c:1329
+#: apps/slynxsys/pages/appearance.c:1333
 msgid "Danger"
 msgstr "Gefahr"
 
-#: apps/slynxsys/pages/appearance.c:1329
+#: apps/slynxsys/pages/appearance.c:1333
 msgid "Fine"
 msgstr "Alles gut"
 
-#: apps/slynxsys/pages/appearance.c:1346
+#: apps/slynxsys/pages/appearance.c:1350
 msgid "Corners"
 msgstr "Ecken"
 
-#: apps/slynxsys/pages/appearance.c:1346
+#: apps/slynxsys/pages/appearance.c:1350
 msgid "Borders"
 msgstr "Ränder"
 
-#: apps/slynxsys/pages/appearance.c:1346
+#: apps/slynxsys/pages/appearance.c:1350
 msgid "Padding"
 msgstr "Innenabstand"
 
-#: apps/slynxsys/pages/appearance.c:1346
+#: apps/slynxsys/pages/appearance.c:1350
 msgid "Spacing"
 msgstr "Abstand"
 
-#: apps/slynxsys/pages/appearance.c:1353 apps/slynxsys/pages/workspaces.c:516
+#: apps/slynxsys/pages/appearance.c:1357 apps/slynxsys/pages/workspaces.c:516
 #: apps/slynxsys/pages/programs.c:475 apps/slynxsys/pages/programs.c:1100
 msgid "px"
 msgstr "px"
 
-#: apps/slynxsys/pages/appearance.c:1360
+#: apps/slynxsys/pages/appearance.c:1364
 msgid "3D look"
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:1362
+#: apps/slynxsys/pages/appearance.c:1366
 msgid "Soft shadows under windows"
 msgstr "Weiche Schatten unter Fenstern"
 
-#: apps/slynxsys/pages/appearance.c:1363
+#: apps/slynxsys/pages/appearance.c:1367
 msgid "Windows fade in and out"
 msgstr "Fenster blenden ein und aus"
 
-#: apps/slynxsys/pages/appearance.c:1365
+#: apps/slynxsys/pages/appearance.c:1369
 msgid "GTK theme"
 msgstr "GTK-Thema"
 
-#: apps/slynxsys/pages/appearance.c:1369 apps/slynxsys/pages/docs.c:839
+#: apps/slynxsys/pages/appearance.c:1373 apps/slynxsys/pages/docs.c:839
 #: apps/slynxsys/pages/pages.c:83
 msgid "Icons"
 msgstr "Symbole"
 
-#: apps/slynxsys/pages/appearance.c:1370
+#: apps/slynxsys/pages/appearance.c:1374
 msgid "Icons in title bars"
 msgstr "Symbole in Titelleisten"
 
-#: apps/slynxsys/pages/appearance.c:1372
+#: apps/slynxsys/pages/appearance.c:1376
 msgid "slynx only"
 msgstr "nur slynx"
 
-#: apps/slynxsys/pages/appearance.c:1372
+#: apps/slynxsys/pages/appearance.c:1376
 msgid "slynx with backup"
 msgstr "slynx mit Ersatz"
 
-#: apps/slynxsys/pages/appearance.c:1372
+#: apps/slynxsys/pages/appearance.c:1376
 msgid "Custom"
 msgstr "Eigene"
 
-#: apps/slynxsys/pages/appearance.c:1381
+#: apps/slynxsys/pages/appearance.c:1385
 msgid "your own: an archive's path, or drop it here"
 msgstr "deine eigenen: Pfad zu einem Archiv, oder hier ablegen"
 
-#: apps/slynxsys/pages/appearance.c:1401
+#: apps/slynxsys/pages/appearance.c:1405
 msgid "Headings"
 msgstr "Überschriften"
 
-#: apps/slynxsys/pages/appearance.c:1402
+#: apps/slynxsys/pages/appearance.c:1406
 msgid ""
 "Small text (labels, hints) takes the normal font, a bit smaller. The "
 "terminal's font is on Desktop → Terminal."
@@ -6900,47 +6900,47 @@ msgstr ""
 "Kleiner Text (Beschriftungen, Hinweise) nimmt die normale Schrift, etwas "
 "kleiner. Die Schrift des Terminals ist unter Desktop → Terminal."
 
-#: apps/slynxsys/pages/appearance.c:1405
+#: apps/slynxsys/pages/appearance.c:1409
 msgid "How text is drawn"
 msgstr "Wie Text gezeichnet wird"
 
-#: apps/slynxsys/pages/appearance.c:1406
+#: apps/slynxsys/pages/appearance.c:1410
 msgid "Smooth edges (antialiasing)"
 msgstr "Glatte Kanten (Antialiasing)"
 
-#: apps/slynxsys/pages/appearance.c:1408
+#: apps/slynxsys/pages/appearance.c:1412
 msgid "Slight"
 msgstr "Leicht"
 
-#: apps/slynxsys/pages/appearance.c:1408
+#: apps/slynxsys/pages/appearance.c:1412
 msgid "Full"
 msgstr "Voll"
 
-#: apps/slynxsys/pages/appearance.c:1409
+#: apps/slynxsys/pages/appearance.c:1413
 msgid "Hinting"
 msgstr "Hinting"
 
-#: apps/slynxsys/pages/appearance.c:1411
+#: apps/slynxsys/pages/appearance.c:1415
 msgid "RGB"
 msgstr "RGB"
 
-#: apps/slynxsys/pages/appearance.c:1411
+#: apps/slynxsys/pages/appearance.c:1415
 msgid "BGR"
 msgstr "BGR"
 
-#: apps/slynxsys/pages/appearance.c:1411
+#: apps/slynxsys/pages/appearance.c:1415
 msgid "Vertical RGB"
 msgstr "RGB senkrecht"
 
-#: apps/slynxsys/pages/appearance.c:1411
+#: apps/slynxsys/pages/appearance.c:1415
 msgid "Vertical BGR"
 msgstr "BGR senkrecht"
 
-#: apps/slynxsys/pages/appearance.c:1412
+#: apps/slynxsys/pages/appearance.c:1416
 msgid "Subpixel order"
 msgstr "Subpixel-Reihenfolge"
 
-#: apps/slynxsys/pages/appearance.c:1413
+#: apps/slynxsys/pages/appearance.c:1417
 msgid ""
 "pt sizes grow with the scale; px sizes stay exact, so bitmap fonts like "
 "Terminus stay crisp. Subpixel order: None draws grey edges, the others "
@@ -6954,39 +6954,39 @@ msgstr ""
 "Bildschirms. Jedes Programm folgt (beim Start; GTK-Programme sofort): slynx "
 "gibt es über fontconfig, Xft und die Einstellungen von GTK und Qt weiter."
 
-#: apps/slynxsys/pages/appearance.c:1431
+#: apps/slynxsys/pages/appearance.c:1435
 msgid "Touch screen"
 msgstr "Touchscreen"
 
-#: apps/slynxsys/pages/appearance.c:1432
+#: apps/slynxsys/pages/appearance.c:1436
 msgid "Touch mode: bigger rows and buttons, for fingers"
 msgstr "Touch-Modus: größere Zeilen und Knöpfe, für Finger"
 
-#: apps/slynxsys/pages/appearance.c:1433
+#: apps/slynxsys/pages/appearance.c:1437
 msgid "Long-press"
 msgstr "Langes Drücken"
 
-#: apps/slynxsys/pages/appearance.c:1433
+#: apps/slynxsys/pages/appearance.c:1437
 msgid "ms"
 msgstr "ms"
 
-#: apps/slynxsys/pages/appearance.c:1436
+#: apps/slynxsys/pages/appearance.c:1440
 msgid "Bottom right"
 msgstr "Unten rechts"
 
-#: apps/slynxsys/pages/appearance.c:1436
+#: apps/slynxsys/pages/appearance.c:1440
 msgid "Bottom left"
 msgstr "Unten links"
 
-#: apps/slynxsys/pages/appearance.c:1437
+#: apps/slynxsys/pages/appearance.c:1441
 msgid "Handle"
 msgstr "Griff"
 
-#: apps/slynxsys/pages/appearance.c:1439
+#: apps/slynxsys/pages/appearance.c:1443
 msgid "Two-finger tap: a middle-click (open in a new window …)"
 msgstr "Tippen mit zwei Fingern: ein Mittelklick (in neuem Fenster öffnen …)"
 
-#: apps/slynxsys/pages/appearance.c:1440
+#: apps/slynxsys/pages/appearance.c:1444
 msgid ""
 "A finger always works in slynx: a tap is a click, a swipe scrolls (and "
 "glides on), holding a finger still gives what a right-click gives, its menu, "
@@ -7005,28 +7005,29 @@ msgstr ""
 "über jedem Fenster: Tippen öffnet slynxcontrol (was die Super-Taste öffnet), "
 "Halten slynxbar."
 
-#: apps/slynxsys/pages/appearance.c:1472
+#: apps/slynxsys/pages/appearance.c:1467
 msgid "slynx speaks"
 msgstr "slynx spricht"
 
-#: apps/slynxsys/pages/appearance.c:1474
+#: apps/slynxsys/pages/appearance.c:1470
+msgid "More languages…"
+msgstr "Mehr Sprachen…"
+
+#: apps/slynxsys/pages/appearance.c:1477
 msgid ""
 "Every slynx program, from when it starts next; the programs you start from "
 "slynx follow it too. Where a text has no translation yet, it stays in "
-"English. The fun ones (Pirate, Wizard, Wienerisch, LOLCAT, USS Enterprise) "
-"are here when slynx was built with -Dfun_languages=true."
-msgstr ""
-"Jedes slynx-Programm, ab seinem nächsten Start; auch die Programme, die du "
-"aus slynx startest, folgen ihr. Wo ein Text noch keine Übersetzung hat, "
-"bleibt er Englisch. Die lustigen (Pirate, Wizard, Wienerisch, LOLCAT, USS "
-"Enterprise) sind da, wenn slynx mit -Dfun_languages=true gebaut wurde."
+"English. More languages…: the fun ones (English, but funny: Pirate, Wizard, "
+"Wienerisch, LOLCAT, USS Enterprise), fetched from slynx's extras on GitHub. "
+"Import…: a .po or .mo someone gave you. Both checked, then yours."
+msgstr "Jedes slynx-Programm, ab seinem nächsten Start; die Programme, die du aus slynx startest, folgen auch. Wo ein Text noch keine Übersetzung hat, bleibt er Englisch. Mehr Sprachen…: die lustigen (Englisch, nur lustig: Pirate, Wizard, Wienerisch, LOLCAT, USS Enterprise), geholt aus slynx' extras auf GitHub. Importieren…: eine .po oder .mo, die dir jemand gegeben hat. Beide geprüft, dann deine."
 
-#: apps/slynxsys/pages/appearance.c:1516
+#: apps/slynxsys/pages/appearance.c:1520
 #, c-format
 msgid "%s is the desktop picture here now: Save keeps it."
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:1522 lib/w_preview.c:139
+#: apps/slynxsys/pages/appearance.c:1526 lib/w_preview.c:139
 #: lib/w_preview.c:152
 msgid "Appearance"
 msgstr "Aussehen"
@@ -7175,6 +7176,54 @@ msgstr "An beim Booten"
 #: apps/slynxsys/pages/traffic.c:139 apps/slynxsys/pages/pages.c:77
 msgid "Traffic"
 msgstr "Verkehr"
+
+#: apps/slynxsys/pages/languages.c:102
+#, c-format
+msgid "msgfmt isn't there (Slackware: gettext-tools)."
+msgstr "msgfmt fehlt (Slackware: gettext-tools)."
+
+#: apps/slynxsys/pages/languages.c:103
+#, c-format
+msgid "Not taken: that translation doesn't check out."
+msgstr "Nicht übernommen: diese Übersetzung besteht die Prüfung nicht."
+
+#: apps/slynxsys/pages/languages.c:109
+#, c-format
+msgid ""
+"%s is here and chosen: slynx programs speak it from when they start next."
+msgstr "%s ist da und gewählt: slynx-Programme sprechen sie ab ihrem nächsten Start."
+
+#: apps/slynxsys/pages/languages.c:122 apps/slynxsys/pages/languages.c:151
+msgid "curl isn't there."
+msgstr "curl fehlt."
+
+#: apps/slynxsys/pages/languages.c:122
+msgid "Couldn't fetch it (no network?)."
+msgstr "Konnte sie nicht holen (kein Netz?)."
+
+#: apps/slynxsys/pages/languages.c:142
+msgid "Fetching it …"
+msgstr "Hole sie …"
+
+#: apps/slynxsys/pages/languages.c:151
+msgid "Couldn't ask GitHub (no network?)."
+msgstr "Konnte GitHub nicht fragen (kein Netz?)."
+
+#: apps/slynxsys/pages/languages.c:167
+msgid "You have them all."
+msgstr "Du hast schon alle."
+
+#: apps/slynxsys/pages/languages.c:185
+msgid "Asking GitHub which there are …"
+msgstr "Frage GitHub, welche es gibt …"
+
+#: apps/slynxsys/pages/languages.c:204
+msgid "A language is a .po or .mo file named after it (pirate.po)."
+msgstr "Eine Sprache ist eine .po- oder .mo-Datei mit ihrem Namen (pirate.po)."
+
+#: apps/slynxsys/pages/languages.c:220
+msgid "Couldn't read that file (msgunfmt: Slackware's gettext-tools)."
+msgstr "Diese Datei ließ sich nicht lesen (msgunfmt: Slackwares gettext-tools)."
 
 #: apps/slynxsys/pages/autostart.c:54
 msgid "New since your last login: not started until you tick them"

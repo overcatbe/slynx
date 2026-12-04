@@ -58,6 +58,7 @@ apps/slynxsys/pages/aihelp.c
 apps/slynxsys/pages/appearance.c
 apps/slynxsys/pages/workspaces.c
 apps/slynxsys/pages/traffic.c
+apps/slynxsys/pages/languages.c
 apps/slynxsys/pages/autostart.c
 apps/slynxsys/pages/browsers.c
 apps/slynxsys/pages/control.c

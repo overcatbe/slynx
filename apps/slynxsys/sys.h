@@ -124,6 +124,8 @@ SxWidget *form_setting_text_field(SysForm *f, const char *prog, const char *key,
 /* a folder (file 0) or a file (1): the field, and Choose… beside it (millerSX picks one) */
 void form_setting_path(SysForm *f, const char *label, const char *prog, const char *key, const char *placeholder,
                        const char *dflt, int file);
+void form_setting_dropdown(SysForm *f, const char *label, const char *prog, const char *key,
+                           const char *const *values, const char *const *names, int n, const char *dflt);
 void form_setting_choice(SysForm *f, const char *label, const char *prog, const char *key,
                          const char *const *values, const char *const *names, int n, const char *dflt);
 /* after a bound control set its variable: the page may do more (work out a whole palette …) */

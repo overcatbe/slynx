@@ -765,6 +765,10 @@ static void on_delete(SxWidget *w, void *data)
 }
 
 int screen_changed(void);              /* screen.c: the screens were changed, not applied yet */
+/* languages.c: more languages, into your own folder */
+const char *language_name(const char *code);
+void languages_more(SxWidget *w, void *data);
+void languages_import(SxWidget *w, void *data);
 /* workspaces.c: the Workspaces tab (how many, the tiling templates) */
 void workspaces_build(SysForm *f);
 int workspaces_changed(void);
@@ -1449,31 +1453,31 @@ static void build(SysForm *f)
     form_tab(f, TAB_LANGUAGE);
     form_heading(f, N_("Language"));
     {
-        /* each in its own language, so it can be found by someone who can't read the others; what is
-         * installed (de, el, and the fun ones with -Dfun_languages=true: sx_languages) */
-        static const struct { const char *code, *name; } KNOWN[] = {
-            { "de", "Deutsch" }, { "el", "Ελληνικά" }, { "pirate", "Pirate" },
-            { "pirate-salty", "Pirate (salty)" }, { "wizard", "Wizard" },
-            { "wienerisch", "Wienerisch" }, { "lolcat", "LOLCAT" }, { "enterprise", "USS Enterprise" },
-        };
-        static char found[16][32];
-        static const char *langs[20], *names[20];
+        /* each in its own language (language_name, languages.c); installed or yours (sx_languages) */
+        static char found[32][32];
+        static const char *langs[34], *names[34];
         int n = 0;
         langs[n] = "en", names[n++] = "English";     /* slynx is the system: no "as the system" */
-        int nf = sx_languages(found, 16);
-        for (int i = 0; i < nf && n < 20; i++) {
-            langs[n] = found[i];
-            names[n] = found[i];        /* one nobody named here: its code */
-            for (size_t k = 0; k < sizeof KNOWN / sizeof KNOWN[0]; k++)
-                if (!strcmp(found[i], KNOWN[k].code))
-                    names[n] = KNOWN[k].name;
-            n++;
-        }
-        form_setting_choice(f, N_("slynx speaks"), "language", "lang", langs, names, n, "en");
+        int nf = sx_languages(found, 32);
+        for (int i = 0; i < nf && n < 34; i++)
+            if (strcmp(found[i], "en")) {
+                langs[n] = found[i];
+                names[n++] = language_name(found[i]);
+            }
+        form_setting_dropdown(f, N_("slynx speaks"), "language", "lang", langs, names, n, "en");
+    }
+    {
+        SxWidget *more = sx_button_new(win, _("More languages…"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(more, languages_more, NULL);
+        SxWidget *imp = sx_button_new(win, _("Import…"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(imp, languages_import, NULL);
+        SxWidget *two[] = { more, imp };
+        form_line_left(f, two, 2);
     }
     form_text(f, N_("Every slynx program, from when it starts next; the programs you start from slynx follow it "
-                 "too. Where a text has no translation yet, it stays in English. The fun ones (Pirate, Wizard, "
-                 "Wienerisch, LOLCAT, USS Enterprise) are here when slynx was built with -Dfun_languages=true."));
+                 "too. Where a text has no translation yet, it stays in English. More languages…: the fun ones "
+                 "(English, but funny: Pirate, Wizard, Wienerisch, LOLCAT, USS Enterprise), fetched from slynx's "
+                 "extras on GitHub. Import…: a .po or .mo someone gave you. Both checked, then yours."));
     form_tab(f, 0);
 }
 

@@ -594,6 +594,14 @@ void form_setting_choice(SysForm *f, const char *label, const char *prog, const 
     own(f, prog, dflt);
 }
 
+/* the same as a dropdown: for a list that can grow past a radio row's eight (the languages) */
+void form_setting_dropdown(SysForm *f, const char *label, const char *prog, const char *key,
+                           const char *const *values, const char *const *names, int n, const char *dflt)
+{
+    form_theme_dropdown(f, label, key, values, names, n);
+    own(f, prog, dflt);
+}
+
 void form_theme_on_set(SysForm *f, void (*cb)(SysForm *f, const char *var))
 {
     (void) f;

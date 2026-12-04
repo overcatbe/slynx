@@ -119,6 +119,9 @@ int sx_secret_clear(const char *const *attrs);              /* how many went */
 /* the language, done by sx_open; call it first where a program prints before it (--help) */
 void sx_language_init(void);
 int sx_languages(char (*out)[32], int max);
+/* your own languages (slynxsys → Language → More languages… / Import…): ~/.local/share/slynx/locale,
+ * each LANG/LC_MESSAGES/slynx.mo; only files msgfmt --check took go there. An installed one wins */
+void sx_user_locale_dir(char *out, size_t n);
 /* a text in your language, "" and NULL as they are (gettext("") would be the catalogue's header):
  * tab names, dropdown choices and tips go through it inside libslynx, so callers mark them N_() */
 const char *sx_tr(const char *text);
