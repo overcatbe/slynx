@@ -2,9 +2,14 @@
 
 ## What
 
-A whole desktop for X11, written from scratch in C on Xlib: its own toolkit, window manager,
-compositor, settings center and programs. No GTK, no GLib, no GNOME, no KDE, no Wayland. Sleek,
-fast, fancy, simple and logical. Born on Slackware.
+A whole Linux desktop for X11 (perhaps XLibre later, let's see), written from scratch in C on
+Xlib: its own toolkit, window manager, compositor, settings center and some programs. No GTK, no
+GLib, no GNOME, no KDE, no Wayland. Sleek, beautiful, fast, simple and logical.
+
+It runs GTK programs normally and styles them the slynx way. Later, once GTK 5 drops X11
+sessions, the goal is a control layer that keeps them running on X11.
+
+Born on Slackware. Contributors welcome.
 
 ## Why
 
