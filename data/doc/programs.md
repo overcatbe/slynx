@@ -16,6 +16,9 @@ Apply and Revert at the bottom.
 
 ## slynxnav: the menu
 
+The classic Blackbox and Fluxbox right-click menu, but finally with a window to edit it, no
+menu file to write by hand.
+
 A right click on the empty desktop opens it, at the mouse: slynxsys at the top, your programs in
 your categories, a terminal here, Create folder / file, Lock, Suspend, Hibernate (only when the
 machine can: swap and resume set up), Log out, Restart and Shut down (the last three ask first).
