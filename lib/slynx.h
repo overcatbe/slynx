@@ -366,6 +366,7 @@ void sx_widget_raise(SxWidget *w);          /* over all the others: drawn last, 
 enum { SX_LABEL_NORMAL, SX_LABEL_DIM, SX_LABEL_HEADING, SX_LABEL_SMALL, SX_LABEL_BOLD };
 SxWidget *sx_label_new(SxWindow *win, const char *text, int style);
 void sx_label_set(SxWidget *w, const char *text);
+void sx_label_color(SxWidget *w, const XftColor *ink);  /* its own colour (NULL: the theme's again) */
 
 enum { SX_BUTTON_NORMAL, SX_BUTTON_ACCENT, SX_BUTTON_DANGER };
 /* text over several lines, wrapped at the widget's width (a page's explanations) */
@@ -454,6 +455,7 @@ const char *sx_entry_get(SxWidget *w);
 void sx_entry_set(SxWidget *w, const char *text);
 void sx_entry_select(SxWidget *w, int from, int to);   /* bytes; to -1: the end. Typing replaces it */
 void sx_entry_secret(SxWidget *w, int on);  /* a password: dots shown, one per character */
+void sx_entry_line(SxWidget *w, const XftColor *ink);   /* no box: a line to write on, all in ink (NULL: the box again) */
 void sx_entry_live(SxWidget *w, int on);    /* on_change after every edit, not only on Enter */
 void sx_entry_chars(SxWidget *w, int chars);    /* as wide as this many characters */
 void sx_entry_digits(SxWidget *w, int on);      /* only 0 … 9 can be typed (a number) */

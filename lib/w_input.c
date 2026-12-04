@@ -159,6 +159,8 @@ typedef struct {
     int spin, smin, smax;   /* ▲▼ on the right side: one up / one down, kept between smin and smax */
     int hot;                /* the arrow under the mouse: 1 ▲, 2 ▼ */
     int secret;             /* a password: shown as dots, one per character */
+    int line;               /* no box: a line to write on (slynxlock), everything in ink */
+    XftColor ink;
 } Entry;
 
 /* how wide the first `bytes` of the text are, as shown (dots for a secret) */
@@ -344,10 +346,17 @@ static void entry_paint(SxWidget *w, SxCanvas *c)
     sx_state_color(w, &t->surface, &fill);
     if (w->focus)
         fill = t->surface;          /* typing: calm, no hover tint */
-    sx_rrect_border(c, &fill, w->focus ? &t->focus : &t->border, w->x, w->y, w->w, w->h, r, bw);
-    if (!w->focus)
-        sx_bevel(c, a, &fill, w->x + bw, w->y + bw, w->w - 2 * bw, w->h - 2 * bw, r > bw ? r - bw : 0,
-                 1);                    /* a field to type in: sunk (theme "bevel") */
+    const XftColor *fg = e->line ? &e->ink : &t->fg, *caret = e->line ? &e->ink : &t->focus,
+                   *dim = e->line ? &e->ink : &t->dim;
+    if (e->line) {                  /* no box: the line it's written on */
+        int lw = sx_px(a, 2) > 0 ? sx_px(a, 2) : 1;
+        sx_fill(c, &e->ink, w->x, w->y + w->h - lw, w->w, lw);
+    } else {
+        sx_rrect_border(c, &fill, w->focus ? &t->focus : &t->border, w->x, w->y, w->w, w->h, r, bw);
+        if (!w->focus)
+            sx_bevel(c, a, &fill, w->x + bw, w->y + bw, w->w - 2 * bw, w->h - 2 * bw, r > bw ? r - bw : 0,
+                     1);                /* a field to type in: sunk (theme "bevel") */
+    }
     entry_scroll(e);
     int pad = inner_pad(a), ty = w->y + (w->h - sx_font_height(a->font)) / 2;
     /* draw only inside the field: clip the text to it */
@@ -361,8 +370,8 @@ static void entry_paint(SxWidget *w, SxCanvas *c)
         int x0 = w->x + pad - e->scroll + shown_w(e, a, s0), x1 = w->x + pad - e->scroll + shown_w(e, a, s1);
         sx_fill(c, &sel, x0, ty, x1 - x0, sx_font_height(a->font));
     }
-    if (!e->text[0] && !w->focus)
-        sx_text(c, a->font, &t->dim, w->x + pad, ty, e->placeholder);
+    if (!e->text[0] && (!w->focus || e->line))   /* on a line the placeholder stays till you type */
+        sx_text(c, a->font, dim, w->x + pad, ty, e->placeholder);
     else if (e->secret) {
         char dots[ENTRY_MAX * 3 + 1];
         int k = 0;
@@ -370,13 +379,13 @@ static void entry_paint(SxWidget *w, SxCanvas *c)
             if (((unsigned char) e->text[i] & 0xC0) != 0x80)
                 memcpy(dots + k, "•", 3), k += 3;
         dots[k] = 0;
-        sx_text(c, a->font, w->disabled ? &t->disabled : &t->fg, w->x + pad - e->scroll, ty, dots);
+        sx_text(c, a->font, w->disabled ? &t->disabled : fg, w->x + pad - e->scroll, ty, dots);
     } else
-        sx_text(c, a->font, w->disabled ? &t->disabled : &t->fg, w->x + pad - e->scroll, ty, e->text);
+        sx_text(c, a->font, w->disabled ? &t->disabled : fg, w->x + pad - e->scroll, ty, e->text);
     sx_canvas_unclip(c);
     if (w->focus) {
         int cx = w->x + pad - e->scroll + shown_w(e, a, e->cursor);
-        sx_fill(c, &t->focus, cx, ty, sx_px(a, 2) > 0 ? sx_px(a, 2) : 1, sx_font_height(a->font));
+        sx_fill(c, caret, cx, ty, sx_px(a, 2) > 0 ? sx_px(a, 2) : 1, sx_font_height(a->font));
     }
     if (e->spin) {
         /* ▲ over ▼, behind a thin line; the one under the mouse a little brighter */
@@ -638,6 +647,18 @@ const char *sx_entry_get(SxWidget *w)
 void sx_entry_secret(SxWidget *w, int on)
 {
     ((Entry *) w)->secret = on;
+    sx_widget_redraw(w);
+}
+
+void sx_entry_line(SxWidget *w, const XftColor *ink)
+{
+    Entry *e = (Entry *) w;
+    int on = ink != NULL;
+    if (on == e->line && (!on || !memcmp(&e->ink.color, &ink->color, sizeof ink->color)))
+        return;
+    e->line = on;
+    if (on)
+        e->ink = *ink;
     sx_widget_redraw(w);
 }
 

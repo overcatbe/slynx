@@ -18,6 +18,8 @@ typedef struct {
     SxWidget base;
     char *text;
     int style;
+    int own;                /* its own colour (sx_label_color), not the theme's */
+    XftColor ink;
 } Label;
 
 static XftFont *label_font(Label *l)
@@ -31,8 +33,9 @@ static void label_paint(SxWidget *w, SxCanvas *c)
 {
     Label *l = (Label *) w;
     SxTheme *t = &w->win->app->theme;
-    const XftColor *col = w->disabled ? &t->disabled : l->style == SX_LABEL_NORMAL || l->style == SX_LABEL_HEADING ||
-                                                           l->style == SX_LABEL_BOLD ? &t->fg : &t->dim;
+    const XftColor *col = w->disabled ? &t->disabled : l->own ? &l->ink
+                        : l->style == SX_LABEL_NORMAL || l->style == SX_LABEL_HEADING || l->style == SX_LABEL_BOLD ? &t->fg
+                                                                                                         : &t->dim;
     XftFont *f = label_font(l);
     char fit[1024];                     /* longer than its place: cut with "…", not over its neighbours */
     sx_text_fit(w->win->app, f, l->text, w->w > 0 ? w->w : 1 << 20, fit, sizeof fit);
@@ -69,6 +72,15 @@ void sx_label_set(SxWidget *w, const char *text)
     Label *l = (Label *) w;
     free(l->text);
     l->text = strdup(text);
+    sx_widget_redraw(w);
+}
+
+void sx_label_color(SxWidget *w, const XftColor *ink)
+{
+    Label *l = (Label *) w;
+    l->own = ink != NULL;
+    if (ink)
+        l->ink = *ink;
     sx_widget_redraw(w);
 }
 

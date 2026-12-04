@@ -1,17 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* slynxlock: the screen locked. The desktop's gradient over everything, a password field in the
- * middle, nothing else. The keyboard and the mouse belong to it until your password opens it.
+/* slynxlock: the screen locked. The desktop as it is (its colour or gradient and its wallpaper), a
+ * line to write the password on in the middle, nothing else. The keyboard and the mouse belong to it until your password opens it.
  *
- *   the picture   the desktop slynx-wm painted (the root window's _XROOTPMAP_ID), else the
- *                 theme's background colour
+ *   the picture   the desktop slynx-wm painted, wallpaper and all (the root window's
+ *                 _XROOTPMAP_ID); without one, the theme's desktop colour or gradient
  *   the password  checked by PAM as you (pam_unix asks its own helper, unix_chkpwd, for your
  *                 password): the service "slynxlock" if /etc/pam.d has it, else "xscreensaver"
  *                 or "xlock", which Slackware has for its screen lockers
  *   the grab      keyboard and pointer; when another program holds them (a menu open), tried
  *                 again until it lets go
  *
- *   the logo      slynx's lynx, big, and its name over the panel (the icon theme's "slynx")
  *   the words     in lolcat : a wrong password, and Caps Lock on, which it checks four
  *                 times a second
  *
@@ -30,8 +29,6 @@
 static SxApp *A;
 static SxWindow *W;
 static SxWidget *FIELD, *SAY, *CAPS;
-static SxImage *LYNX;                   /* slynx's logo over the panel: the lynx and the name */
-#define LYNX_PX 96
 static Picture DESK;                    /* the desktop's picture, or None */
 static int GRABBED;
 static char USER[64];
@@ -105,27 +102,82 @@ static int panel_height(void)
     return sx_control_height(A) + 2 * (sx_font_height(A->font_small) + 2) + sx_px(A, 66);
 }
 
+/* a theme colour by name, the fallback if it has none */
+static XRenderColor theme_rc(const char *name, const XftColor *fallback)
+{
+    const char *v = sx_theme_get(name);
+    XftColor c;
+    if (!v || !XftColorAllocName(A->dpy, A->visual, A->cmap, v, &c))
+        c = *fallback;
+    XRenderColor rc = c.color;
+    rc.alpha = 0xffff;
+    return rc;
+}
+
+/* the desktop's colour or gradient, as slynx-wm paints it, without its wallpaper picture */
+static void desktop(SxCanvas *c, int w, int h)
+{
+    XRenderColor from = theme_rc("desktop", &A->theme.bg);
+    const char *mode = sx_theme_get("desktop-mode");
+    if (mode && !strcmp(mode, "gradient")) {
+        XRenderColor to = theme_rc("desktop-to", &A->theme.sidebar);
+        const char *dir = sx_theme_get("desktop-direction");
+        int across = dir && !strcmp(dir, "horizontal");
+        XLinearGradient lg = { { 0, 0 }, { XDoubleToFixed(across ? w : 0), XDoubleToFixed(across ? 0 : h) } };
+        XFixed stops[2] = { XDoubleToFixed(0), XDoubleToFixed(1) };
+        XRenderColor cols[2] = { from, to };
+        Picture grad = XRenderCreateLinearGradient(A->dpy, &lg, stops, cols, 2);
+        XRenderComposite(A->dpy, PictOpSrc, grad, None, c->pic, 0, 0, 0, 0, 0, 0, (unsigned) w, (unsigned) h);
+        XRenderFreePicture(A->dpy, grad);
+    } else {
+        XRenderFillRectangle(A->dpy, PictOpSrc, c->pic, &from, 0, 0, (unsigned) w, (unsigned) h);
+    }
+}
+
+/* the ink for the line and the words under it: light or dark, whichever stands out from what is
+ * painted behind them (the desktop there, measured) */
+static void contrast_ink(SxCanvas *c, int x, int y, int w, int h)
+{
+    static XftColor ink;
+    static int have = -1;
+    XImage *im = XGetImage(A->dpy, c->pix, x, y, (unsigned) w, (unsigned) h, AllPlanes, ZPixmap);
+    if (!im)
+        return;
+    Visual *v = A->visual;
+    double sum = 0;
+    int n = 0;
+    for (int j = 0; j < h; j += 3)
+        for (int i = 0; i < w; i += 3) {
+            unsigned long p = XGetPixel(im, i, j);
+            double r = (double) (p & v->red_mask) / v->red_mask, g = (double) (p & v->green_mask) / v->green_mask,
+                   b = (double) (p & v->blue_mask) / v->blue_mask;
+            sum += 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            n++;
+        }
+    XDestroyImage(im);
+    int light = n && sum / n < 0.5;     /* dark behind: light ink */
+    if (light == have)
+        return;
+    have = light;
+    XRenderColor rc = light ? (XRenderColor) { 0xf2f2, 0xf2f2, 0xf2f2, 0xffff }
+                            : (XRenderColor) { 0x1010, 0x1010, 0x1010, 0xffff };
+    XftColorAllocValue(A->dpy, A->visual, A->cmap, &rc, &ink);
+    sx_entry_line(FIELD, &ink);
+    sx_label_color(SAY, &ink);
+    sx_label_color(CAPS, &ink);
+}
+
 static void paint(SxWindow *w, SxCanvas *c, void *data)
 {
     (void) data;
-    if (DESK)
+    if (DESK)                           /* the desktop as it is, wallpaper and all */
         XRenderComposite(A->dpy, PictOpSrc, DESK, None, c->pic, 0, 0, 0, 0, 0, 0, (unsigned) w->w, (unsigned) w->h);
     else
-        sx_fill(c, &A->theme.bg, 0, 0, w->w, w->h);
-    /* a panel in the middle, under the field */
-    SxTheme *t = &A->theme;
+        desktop(c, w->w, w->h);
+    /* no box: the field is a line to write on, its ink standing out from what's behind it */
     int pw = sx_px(A, 360), ph = panel_height();
     int px = (w->w - pw) / 2, py = (w->h - ph) / 2;
-    sx_rrect_border(c, &t->surface, &t->border, px, py, pw, ph, sx_px(A, t->radius), 1);
-    /* slynx's logo over the panel: the lynx, big, its name under it (in the theme's colours) */
-    if (LYNX) {
-        int ls = sx_px(A, LYNX_PX), gap = sx_px(A, 10);
-        XftFont *f = A->font_heading ? A->font_heading : A->font;
-        int fh = sx_font_height(f), tw = sx_text_width(A, f, "slynx");
-        int ly = py - sx_px(A, 32) - fh - gap - ls;
-        sx_image_draw(c, LYNX, (w->w - ls) / 2, ly, ls, ls);
-        sx_text(c, f, &t->accent, (w->w - tw) / 2, ly + ls + gap, "slynx");
-    }
+    contrast_ink(c, px, py, pw, ph);
 }
 
 static void layout(SxWindow *w, void *data)
@@ -229,6 +281,7 @@ static void on_other(SxApp *app, XEvent *ev, void *data)
         XRaiseWindow(A->dpy, W->win);
 }
 
+/* the desktop slynx-wm painted: the root window's _XROOTPMAP_ID */
 static void desk_picture(void)
 {
     Atom type;
@@ -260,7 +313,6 @@ int main(void)
     desk_picture();
     int sw = DisplayWidth(A->dpy, DefaultScreen(A->dpy)), sh = DisplayHeight(A->dpy, DefaultScreen(A->dpy));
     W = sx_popup_new(A, 0, 0, sw, sh, paint, NULL, NULL);
-    LYNX = sx_icon_load(A, "slynx", sx_px(A, LYNX_PX));   /* the lynx in the theme's colours */
     FIELD = sx_entry_new(W, "", _("PASSWERD PLZ"));
     sx_entry_secret(FIELD, 1);
     sx_widget_on_change(FIELD, on_enter, NULL);
