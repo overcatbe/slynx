@@ -15,7 +15,6 @@ import os, re, sys
 REPO = "https://github.com/overcatbe/slynx/blob/main/"
 PAGES = {                       # source in the repository → wiki page
     "docs/README.md": "Home",
-    "docs/principles.md": "Principles",
     "data/doc/start.md": "Getting-started",
     "data/doc/programs.md": "Programs",
     "data/doc/keys.md": "Keys",
