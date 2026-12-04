@@ -265,6 +265,17 @@ static void locale_label(const char *code, char *out, size_t n)
         freelocale(l);
 }
 
+/* "en_US.UTF-8" (or en_US.utf8, as LANG may say it) as the field shows it */
+void locale_label_of(const char *code, char *out, size_t n)
+{
+    char c[128];
+    snprintf(c, sizeof c, "%s", code);
+    char *u = strstr(c, ".utf8");
+    if (u)
+        snprintf(u, sizeof c - (size_t) (u - c), ".UTF-8");
+    locale_label(c, out, n);
+}
+
 /* every UTF-8 locale installed, as labels (malloc'd), for the field's suggestions */
 int locales_installed(char ***out)
 {

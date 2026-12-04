@@ -776,6 +776,7 @@ const char *language_name(const char *code);
 void languages_more(SxWidget *w, void *data);
 void languages_import(SxWidget *w, void *data);
 int locales_installed(char ***out);
+void locale_label_of(const char *code, char *out, size_t n);
 /* workspaces.c: the Workspaces tab (how many, the tiling templates) */
 void workspaces_build(SysForm *f);
 int workspaces_changed(void);
@@ -1466,11 +1467,12 @@ static void build(SysForm *f)
         static int N_LOCALES;
         if (!LOCALES)
             N_LOCALES = locales_installed(&LOCALES);
+        /* nothing chosen: the field shows the locale you're on now (LANG), written only if changed */
         const char *sys = getenv("LANG");
-        char ph[96];
-        snprintf(ph, sizeof ph, _("as the system has it (%s)"), sys && *sys ? sys : "C");
-        SxWidget *loc = form_setting_text_field(f, "language", "locale", ph, "");
-        sx_entry_chars(loc, 34);
+        static char now[160];
+        locale_label_of(sys && *sys ? sys : "C", now, sizeof now);
+        SxWidget *loc = form_setting_text_field(f, "language", "locale", N_("a locale"), now);
+        sx_entry_chars(loc, 46);       /* "American English, United States (en_US.UTF-8)" whole */
         form_line(f, N_("Locale"), &loc, 1);
         if (N_LOCALES) {
             SxSuggest *sg = sx_suggest_new(win, (const char *const *) LOCALES, N_LOCALES);

@@ -15,7 +15,7 @@
 #include <string.h>
 #include <strings.h>
 
-#define MAX_HITS 8
+#define MAX_HITS 64                     /* the list shows ten and scrolls */
 #define MAX_FIELDS 16
 
 struct SxSuggest {
@@ -41,6 +41,15 @@ void sx_suggest_hide(SxSuggest *s)
     sx_widget_show(s->list, 0);
 }
 
+/* for matching: a - counts as _ ("en-us" finds en_US, "my_server" my-server) */
+static void norm(const char *in, char *out, size_t n)
+{
+    snprintf(out, n, "%s", in);
+    for (char *p = out; *p; p++)
+        if (*p == '-')
+            *p = '_';
+}
+
 static void typed(SxWidget *entry, void *data)
 {
     SxSuggest *s = data;
@@ -52,7 +61,8 @@ static void typed(SxWidget *entry, void *data)
         return;
     if (s->field[f].was)                /* the field's own handler first: a setting bound to it */
         s->field[f].was(entry, s->field[f].was_data);
-    const char *t = sx_entry_get(entry);
+    char t[256], w[512];                /* what was typed, and each word, both with - as _ */
+    norm(sx_entry_get(entry), t, sizeof t);
     size_t tl = strlen(t);
     if (!tl) {
         sx_suggest_hide(s);
@@ -61,14 +71,17 @@ static void typed(SxWidget *entry, void *data)
     int n = 0;
     for (int pass = 0; pass < 2; pass++)
         for (int k = 0; k < s->n && n < MAX_HITS; k++) {
-            int prefix = !strncasecmp(s->words[k], t, tl);
-            if (pass == 0 ? prefix : !prefix && sx_fold_contains(s->words[k], t))
+            norm(s->words[k], w, sizeof w);
+            int prefix = !strncasecmp(w, t, tl);
+            if (pass == 0 ? prefix : !prefix && sx_fold_contains(w, t))
                 s->hits[n++] = s->words[k];
         }
     int exact = -1;
-    for (int k = 0; k < n; k++)
-        if (!strcasecmp(s->hits[k], t))
+    for (int k = 0; k < n; k++) {
+        norm(s->hits[k], w, sizeof w);
+        if (!strcasecmp(w, t))
             exact = k;
+    }
     if (exact >= 0 && s->field[f].picked)
         s->field[f].picked(entry, s->hits[exact], s->field[f].data);
     if (!n || (n == 1 && exact == 0)) {

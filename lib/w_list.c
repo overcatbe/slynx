@@ -227,7 +227,8 @@ static void list_paint(SxWidget *w, SxCanvas *c)
     if (l->floating && l->owner) {
         /* right under the field, wherever the field is now (the page may have moved or scrolled) */
         SxWidget *o = l->owner;
-        w->x = o->x, w->y = o->y + o->h, w->w = o->w, w->h = l->n * rh;
+        w->x = o->x, w->y = o->y + o->h, w->w = o->w;
+        w->h = (l->n < 10 ? l->n : 10) * rh;   /* ten rows at most; the rest scrolls */
     }
     if (l->floating)
         sx_rrect_border(c, &t->sidebar, &t->border, w->x, w->y, w->w, w->h, sx_px(a, t->radius), 1);
