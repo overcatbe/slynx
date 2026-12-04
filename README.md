@@ -189,7 +189,7 @@ ninja -C build
 ```
 
 The fun languages (Pirate, Wizard, Wienerisch, LOLCAT, USS Enterprise: English, but funny) come
-in slynxsys → Appearance → Language → More languages…, or with `-Dfun_languages=true` at `meson setup`.
+in slynxsys → Appearance → Language & locale → More languages…, or with `-Dfun_languages=true` at `meson setup`.
 
 ### Install (as root)
 
@@ -206,9 +206,9 @@ system only looks for in its own places:
   you add their lines, see below)
 - `/etc/X11/xinit/xinitrc.slynx` and `/usr/local/share/xsessions/slynx.desktop`: so `xwmconfig`
   and login managers find it
-- **the traffic guard starts at boot**: `/etc/rc.d/rc.slynx-guard` (executable = on), plus one
-  short block each in `rc.local` and `rc.local_shutdown` that starts and stops it. Nothing else in
-  those files is touched. Don't want it: `chmod -x /etc/rc.d/rc.slynx-guard`, or Stop in slynxtraffic.
+- **the traffic guard, off at boot**: `/etc/rc.d/rc.slynx-guard` (not executable = off), plus one
+  short block each in `rc.local` and `rc.local_shutdown` that starts and stops it while it is
+  executable. Nothing else in those files is touched. On at boot: slynxsys → Security → Traffic.
 
 ### Start it
 
@@ -249,16 +249,11 @@ These change how you log in, so slynx never does them by itself:
 ninja -C build uninstall
 ```
 
-That leaves what the install scripts made on the machine: delete `/etc/rc.d/rc.slynx-guard` and
-the slynx block in `rc.local` and `rc.local_shutdown` by hand.
-
-In your home folder, slynx's colours stay in GTK's files and its font rules in fontconfig's. Your
-own colours and fonts back (as you, with slynx not running):
-
-```sh
-sed -i '/^\/\* slynx theme: start/,/^\/\* slynx theme: end \*\//d' ~/.config/gtk-3.0/gtk.css ~/.config/gtk-4.0/gtk.css
-rm -f ~/.config/fontconfig/conf.d/50-slynx.conf
-```
+That leaves what slynx wrote outside its own files: `rc.slynx-guard` and its blocks in `rc.local`
+and `rc.local_shutdown`, and in your home its colours in GTK's and Qt's files and its font rules in
+fontconfig's. [extras/slynx-clean](extras/slynx-clean) takes them away again: run as it is, it only
+shows what it would do; `--do` as root cleans the system, `--do` as you your home. Every place is
+listed in [Where slynx writes](docs/where-slynx-writes.md).
 
 ### A Slackware package
 
@@ -277,6 +272,10 @@ guard waits for `systemctl enable --now slynx-guard`.
 Pull requests are welcome, no issue needed first: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Documentation
+
+The [wiki](https://github.com/overcatbe/slynx/wiki) (made from [docs/](docs/README.md) in this
+repository): getting started, programs, keys, slynxsys, themes, tiling, language & locale,
+security, where slynx writes, FAQ, changes.
 
 - [docs/design.md](docs/design.md): what slynx is, how it's built, the decisions, the road
 - [docs/slynxsys.md](docs/slynxsys.md): slynxsys, the settings app

@@ -21,9 +21,9 @@ The desktop is empty on purpose. Two things open everything:
   your pinned programs, the clock, battery, sound, network, recent notifications and the tray.
   Super again, Esc or a click beside it closes it.
 - **A right click on the empty desktop**: the **menu**. Your programs by category, Open terminal
-  here, Create folder / file, Lock screen, Log out, Restart, Shut down.
+  here, Create folder / file, Lock screen, Suspend, Log out, Restart, Shut down.
 
-If you'd like a bar at the bottom anyway, switch on **slynxbar** in [slynxsys → Programs → slynxbar](page:desktop/programs/slynxbar).
+If you'd like a bar anyway (or up to four, at any edge), switch on **slynxbar** in [slynxsys → Programs → slynxbar](page:desktop/programs/slynxbar). A click on its clock shows the month.
 
 ## Windows
 
@@ -32,7 +32,8 @@ If you'd like a bar at the bottom anyway, switch on **slynxbar** in [slynxsys �
 - **Alt** + left drag anywhere in a window moves it, **Alt** + right drag resizes it.
 - **Double-click** the title, or **□**, to maximise; **–** minimises (it waits in slynxcontrol);
   **×** or **Alt+F4** closes.
-- **Alt+Tab** goes to the next window.
+- **Alt+Tab** goes to the window before; held, it shows all of this workspace's windows with a
+  preview each.
 
 ## Settings
 
