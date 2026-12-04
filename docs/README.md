@@ -52,3 +52,7 @@ end, a lynx in the middle.
 Releases with packages for Slackware -current, Debian 13 and Arch:
 <https://github.com/overcatbe/slynx/releases>. Building from source: the
 [README](https://github.com/overcatbe/slynx#readme).
+
+---
+
+Written by overcatbe, with Claude as co-author. Anthropic, the Sith company, provided the dark side. 😈
