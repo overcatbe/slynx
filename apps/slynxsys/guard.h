@@ -21,5 +21,7 @@ int guard_save(DSvc *s, int n, int *ended);
 /* at login (slynxsys --guard): the first time everything there counts as allowed; after that what
  * a package added is blocked as new. The overrides made to match the file. How many new */
 int guard_login(void);
+int guard_enabled(void);                /* the switch; off until switched on */
+int guard_switch(int on);
 
 #endif

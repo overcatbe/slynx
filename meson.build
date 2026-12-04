@@ -65,7 +65,7 @@ slynx = declare_dependency(link_with : libslynx, include_directories : inc,
 
 libexecdir = get_option('prefix') / get_option('libexecdir')
 slynxsys_exe = executable('slynxsys', 'apps/slynxsys/main.c', 'apps/slynxsys/form.c', 'apps/slynxsys/dialog.c', 'apps/slynxsys/conndlg.c', 'apps/slynxsys/pages/pages.c', 'apps/slynxsys/pages/machines.c', 'apps/slynxsys/askpass.c',
-  'apps/slynxsys/bind.c', 'apps/slynxsys/pages/screen.c', 'apps/slynxsys/pages/workspaces.c', 'apps/slynxsys/pages/traffic.c', 'apps/slynxsys/pages/languages.c', 'apps/wm/tiling.c', 'apps/slynxsys/pages/terminal.c',
+  'apps/slynxsys/bind.c', 'apps/slynxsys/pages/screen.c', 'apps/slynxsys/pages/workspaces.c', 'apps/slynxsys/pages/traffic.c', 'apps/slynxsys/pages/framecap.c', 'apps/slynxsys/pages/languages.c', 'apps/wm/tiling.c', 'apps/slynxsys/pages/terminal.c',
   'apps/slynxsys/pages/appearance.c', 'apps/slynxsys/pages/menu.c', 'apps/slynxsys/pages/input.c', 'apps/slynxsys/pages/keys.c', 'apps/slynxsys/pages/autostart.c',
   'apps/slynxsys/input.c', 'apps/slynxsys/xkb.c', 'apps/slynxsys/xkbdlg.c', 'apps/slynxsys/pages/sound.c', 'apps/slynxsys/sound.c',
   'apps/slynxsys/pages/network.c', 'apps/slynxsys/net.c', 'apps/slynxsys/pages/power.c', 'apps/slynxsys/pages/keyring.c', 'apps/slynxsys/pass.c', 'apps/slynxsys/passio.c', 'apps/slynxsys/guard.c', 'apps/slynxsys/upd.c', 'apps/slynxsys/fw.c', 'apps/slynxsys/webdet.c', 'apps/slynxsys/bt.c', 'apps/slynxsys/pages/hardware.c', 'apps/slynxsys/pages/sensors.c', 'apps/slynxsys/pages/monitor.c', 'apps/slynxsys/pages/models.c', 'apps/slynxsys/llama.c', 'apps/slynxsys/remote.c', 'apps/slynxsys/pages/aihelp.c', 'apps/slynxsys/pages/updates.c', 'apps/slynxsys/pages/firewall.c', 'apps/slynxsys/pages/web.c', 'apps/slynxsys/pages/wireguard.c', 'apps/slynxsys/pages/remote.c', 'apps/slynxsys/pages/docs.c', 'apps/slynxsys/browsers.c', 'apps/slynxsys/pages/browsers.c', 'apps/slynxsys/ports.c', 'apps/slynxsys/pages/ports.c', 'apps/slynxsys/pages/ssh.c', 'apps/slynxsys/sshkeygen.c', 'apps/slynxsys/passdlg.c', 'apps/slynxsys/pages/tools.c', 'apps/slynxsys/pages/programs.c', 'apps/slynxsys/pages/defaults.c', 'apps/slynxsys/tools.c', 'apps/slynxsys/tooldlg.c', 'apps/slynxsys/pages/services.c', 'apps/slynxsys/svc.c', 'apps/power/powerconf.c', 'apps/power/battery.c', 'apps/slynxsys/pages/control.c',
@@ -79,7 +79,7 @@ slynxsys_exe = executable('slynxsys', 'apps/slynxsys/main.c', 'apps/slynxsys/for
 # everything slynx needs root for, in one program: slynx-roothelper, through pkexec; polkit tells its jobs
 # apart by the first argument (data/polkit/org.slynx.root.policy)
 slynx_roothelper_exe = executable('slynx-roothelper', 'apps/roothelper/main.c', 'apps/roothelper/power.c', 'apps/roothelper/proc.c',
-  'apps/roothelper/cifs.c', 'apps/roothelper/sshd.c', 'apps/roothelper/pam.c', 'apps/totp/totp.c',
+  'apps/roothelper/cifs.c', 'apps/roothelper/sshd.c', 'apps/roothelper/pam.c', 'apps/roothelper/framecap.c', 'apps/totp/totp.c',
   'apps/roothelper/disk.c', 'apps/slynxsys/svcroot.c', 'apps/slynxsys/svc.c', 'apps/slynxsys/browsers.c',
   'apps/slynxsys/fw.c', 'lib/json.c', include_directories : include_directories('lib'),
   dependencies : [dependency('libparted'), dependency('libcrypto')], install : true,

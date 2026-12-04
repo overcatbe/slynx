@@ -3,6 +3,18 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## Next
+
+- **Off after install, one switch each**: the firewall, the traffic guard, the D-Bus guard (On demand)
+  and the frame rate limit. Switched on: on now and at every boot or login; off: off in both. The
+  firewall's and the guard's separate "On at boot" are gone; slynxtraffic's Start and Stop are the
+  guard's switch. The keyring stays as it is: on for a new user.
+- **The firewall at boot** works again where an older slynx wrote `/etc/rc.d/rc.firewall` (it called
+  a helper that has a new name since): installing slynx puts it right. The page says when the
+  firewall should have come up at boot and didn't.
+- **System → Frame rate limit**: whether slynxcap is there for the Xorg that runs, how to build it
+  when it isn't, and its switch (no more copying the conf file by hand).
+
 ## 0.0.8
 
 - **Alt+Tab** with a window switcher: held, every window of the workspace side by side, a preview

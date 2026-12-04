@@ -13,9 +13,10 @@
  * (slynx-guardd --never through pkexec); from then on every new connection there is dropped and
  * shows here with ✕.
  *
- * Start and Stop run slynx-guardd through pkexec (the administrator's password, remembered a few
- * minutes): for now only; on or off at boot is slynxsys → Security → Traffic, which shows this
- * window inside its tab (slynxtraffic --into WINDOW). The window reads /run/slynx-guard.sock (root and the "users" group may): the last 2000
+ * Start and Stop are the guard's one switch, off until switched on: Start is on now and at every boot
+ * (slynx-guardd --on), Stop is off now and at boot (--off), through pkexec (the administrator's
+ * password, remembered a few minutes). slynxsys → Security → Traffic shows this window inside its tab
+ * (slynxtraffic --into WINDOW). The window reads /run/slynx-guard.sock (root and the "users" group may): the last 2000
  * on connecting, then each new one. The guard goes on when the window closes; nothing is lost.
  * SLYNX_GUARD_SOCK: another socket (for trying it out). */
 #define _GNU_SOURCE
@@ -337,7 +338,7 @@ static void try_connect(SxApp *a, void *d)
         if (fd >= 0)
             close(fd);
         lost(denied ? _("The guard runs, but you may not read it (you need to be in the \"users\" group).")
-                    : _("The guard isn't running: Start watches every outgoing connection."));
+                    : _("The guard is off: Start watches every outgoing connection, from now on and after every boot."));
         return;
     }
     fcntl(fd, F_SETFL, O_NONBLOCK);
@@ -488,13 +489,13 @@ static void on_allow(SxWidget *w, void *d)
 static void on_start(SxWidget *w, void *d)
 {
     (void) w; (void) d;
-    run_guard(NULL);
+    run_guard("--on");                  /* on now and at every boot */
 }
 
 static void on_stop(SxWidget *w, void *d)
 {
     (void) w; (void) d;
-    run_guard("--stop");                /* now only: at boot is slynxsys → Security → Traffic */
+    run_guard("--off");                 /* off now and at boot */
 }
 
 static void on_find(SxWidget *w, void *d)

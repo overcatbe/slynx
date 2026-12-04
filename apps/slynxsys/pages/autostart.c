@@ -7,8 +7,8 @@
  * what is in this file starts: the /etc/xdg/autostart folders of other desktops are left alone.
  * No file yet: the session opens a terminal in ~/Desktop, and the page shows that line.
  *
- * The second tab, On demand: the D-Bus services any program can wake (../guard.c). Ticked may be
- * started, unticked are blocked; new ones a package brought since the last login come first,
+ * The second tab, On demand: the D-Bus services any program can wake (../guard.c). One switch on top,
+ * off until switched on: on, also at every login. Ticked may be started, unticked are blocked; new ones a package brought since the last login come first,
  * unticked, until you decide. Only in slynx: other desktops (XFCE …) don't see these choices. */
 #include "../sys.h"
 #include "../guard.h"
@@ -39,7 +39,8 @@ static int TAB = TAB_LOGIN;
 static struct {
     DSvc *s;
     int n;
-    SxWidget *tabs, *find, *fold;
+    SxWidget *tabs, *find, *fold, *on;
+    int was_on;
 } G;
 
 static void fill_demand(void)
@@ -73,6 +74,21 @@ static void fill_demand(void)
 static void on_fold(SxWidget *w, void *data)
 {
     (void) w; (void) data;
+    form_changed(A.form);
+}
+
+/* the list only while it's on: off, slynx blocks nothing, so ticks there would say nothing */
+static void show_list(int on)
+{
+    sx_widget_show(G.find, on);
+    sx_widget_show(G.fold, on);
+    sx_window_relayout(form_window(A.form));
+}
+
+static void on_switch(SxWidget *w, void *data)
+{
+    (void) data;
+    show_list(sx_check_get(w));
     form_changed(A.form);
 }
 
@@ -245,6 +261,10 @@ static void build(SysForm *f)
         form_header(f, G.tabs);
     }
     form_tab(f, TAB_DEMAND);
+    G.on = sx_toggle_new(win, _("On, at every login"), 0);
+    sx_widget_on_change(G.on, on_switch, NULL);
+    form_line_left(f, &G.on, 1);
+    form_text(f, N_("On: a D-Bus service a package adds waits until you tick it here. Off: slynx blocks none."));
     G.find = sx_entry_new(win, "", _("Find… (a name, a program)"));
     sx_entry_live(G.find, 1);
     sx_widget_on_change(G.find, on_find, NULL);
@@ -316,6 +336,9 @@ static void load(SysForm *f)
     }
     show_rows();
     fill_demand();
+    G.was_on = guard_enabled();
+    sx_check_set(G.on, G.was_on);
+    show_list(G.was_on);
     form_show_tab(A.form, TAB);
 }
 
@@ -350,12 +373,20 @@ static int apply(SysForm *f, char *msg, int len)
         d->state = st;
     }
     int gok = !changed || guard_save(G.s, G.n, &ended);
-    if (changed && gok)
+    int on = sx_check_get(G.on), switched = on != G.was_on;
+    if (gok && switched) {
+        gok = guard_switch(on);
+        G.was_on = on;
+    }
+    if ((changed || switched) && gok)
         fill_demand();
     if (!ok)
         snprintf(msg, (size_t) len, "%s", _("Couldn't write ~/.config/slynx/autostart."));
     else if (!gok)
         snprintf(msg, (size_t) len, "%s", _("Couldn't write ~/.config/slynx/on-demand."));
+    else if (switched)
+        snprintf(msg, (size_t) len, "%s", on ? _("On: what a package adds from now on waits for your tick.")
+                                             : _("Off: slynx blocks no D-Bus service; your ticks are kept."));
     else if (changed)
         snprintf(msg, (size_t) len, _("Saved. Blocked ones can't be started any more%s."),
                  ended ? _("; the ones that ran are ended") : "");

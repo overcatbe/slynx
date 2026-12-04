@@ -38,6 +38,7 @@ extern const SysPage page_sound;        /* sound.c */
 extern const SysPage page_network;      /* network.c */
 extern const SysPage page_power;        /* power.c */
 extern const SysPage page_hardware;     /* hardware.c */
+extern const SysPage page_framecap;     /* framecap.c */
 extern const SysPage page_sensors;      /* sensors.c */
 extern const SysPage page_monitor;      /* monitor.c */
 extern const SysPage page_models;       /* models.c */
@@ -83,7 +84,7 @@ static const SysTab DOC_TABS[] = { TAB(N_("Getting started"), page_doc_start), T
                                    TAB(N_("Themes"), page_doc_themes), TAB(N_("Icons"), page_doc_icons) };
 #define N(a) (int) (sizeof a / sizeof a[0])
 static const SysTab SYSTEM_TABS[] = { TAB(N_("Input"), page_input), TAB(N_("Keys"), page_keys), TAB(N_("Sound"), page_sound), TAB(N_("Network"), page_network),
-                                      TAB(N_("Power"), page_power), TAB(N_("Hardware"), page_hardware),
+                                      TAB(N_("Power"), page_power), TAB(N_("Hardware"), page_hardware), TAB(N_("Frame rate limit"), page_framecap),
                                       TAB(N_("Sensors"), page_sensors), TAB(N_("Monitor"), page_monitor),
                                       TAB(N_("Startup"), page_startup) };
 static const SysPage page_system = { .area = N_("System"), .name = N_("System"), .id = "system",

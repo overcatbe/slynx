@@ -14,7 +14,8 @@ Arch: `xorg-server-devel`).
     make
     make install                 # as root
 
-**Switching it on** (as root), then log in again:
+**Switching it on:** slynxsys → System → Frame rate limit → "On, at every login", then log in again
+(the page also says whether the module is there for the Xorg that runs). By hand, as root:
 
     cp 50-slynxcap.conf /etc/X11/xorg.conf.d/
 
@@ -28,7 +29,7 @@ every 30 s which program drew how many frames and how many had to wait.
     PKG_CONFIG_PATH=/opt/xorg-26/lib64/pkgconfig make
     PKG_CONFIG_PATH=/opt/xorg-26/lib64/pkgconfig make install    # as root
 
-**Getting rid of it:** `rm /etc/X11/xorg.conf.d/50-slynxcap.conf` and log in again: Xorg is exactly
+**Getting rid of it:** switch it off there (or `rm /etc/X11/xorg.conf.d/50-slynxcap.conf`) and log in again: Xorg is exactly
 as before. `make uninstall` (as root) takes the module away too.
 
 Found something? An issue with your graphics chip, what you did, and the `slynxcap` lines from

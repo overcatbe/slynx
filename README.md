@@ -103,7 +103,7 @@ slynxnav, where you pick the programs, sort them and make your own categories.
 > - **The window you work in:** at most 60 frames a second (a slider, 20–144)
 > - **Windows behind it:** at most 20 (a slider, 5–60)
 > - **Games** (fullscreen, or in the `direct =` list) are left alone, unless you tick "Games too"
-> - Switched in **slynxsys → Appearance → Screen → Frame rate limit**. **Off** unless you switch it on
+> - Set in **slynxsys → Appearance → Screen → Frame rate limit**. **Off** unless you switch it on
 >
 > $\color{#d4ff02}{\textsf{\textbf{As far as we could find, nobody has done this in the X server before:}}}$
 > $\color{#d4ff02}{\textsf{not in X.Org, not in XLibre, not as a proposal. slynx is trying it first.}}$
@@ -113,9 +113,9 @@ slynxnav, where you pick the programs, sort them and make your own categories.
 > `apps/framecap`). As root:
 >
 >     cd /usr/doc/slynx-*/framecap && make && make install
->     cp 50-slynxcap.conf /etc/X11/xorg.conf.d/
 >
-> and log in again. Without slynxcap the setting does nothing, and nothing breaks. All of it, how to
+> then switch it on in **slynxsys → System → Frame rate limit** (it says whether it's there for your
+> Xorg, and how to build it) and log in again. Without slynxcap the setting does nothing, and nothing breaks. All of it, how to
 > see it at work and how to take it away again: [apps/framecap/README.md](apps/framecap/README.md).
 
 Early days. What is there:
@@ -212,7 +212,8 @@ system only looks for in its own places:
   and login managers find it
 - **the traffic guard, off at boot**: `/etc/rc.d/rc.slynx-guard` (not executable = off), plus one
   short block each in `rc.local` and `rc.local_shutdown` that starts and stops it while it is
-  executable. Nothing else in those files is touched. On at boot: slynxsys → Security → Traffic.
+  executable. Nothing else in those files is touched. Switched on (now and at boot): Start in
+  slynxtraffic, also inside slynxsys → Security → Traffic.
 
 ### Start it
 
@@ -245,7 +246,7 @@ These change how you log in, so slynx never does them by itself:
   gnome-keyring step by step: [docs/slynxsys.md](docs/slynxsys.md), "Moving over from gnome-keyring".
 - **SSH from outside with a code from your phone**: slynxsys → Security → SSH → "Logging in from
   outside" sets it up and says what it changes.
-- **the firewall at boot**: slynxsys → Security → Firewall → "On at boot".
+- **the firewall, now and at boot**: slynxsys → Security → Firewall → "On".
 
 ### Remove (as root)
 

@@ -10,7 +10,8 @@ int sys_root(int argc, char **argv);       /* ../slynxsys/svcroot.c: services, b
 int proc_end(int argc, char **argv);       /* proc.c: Monitor ends another user's process */
 int cifs(int argc, char **argv);           /* cifs.c: slynx-mount's smb shares */
 int sshd_root(int argc, char **argv);      /* sshd.c: who may log in over SSH, and how */
-int keyring_pam(int argc, char **argv);    /* pam.c: the login opens the slynx keyring */
+int keyring_pam(int argc, char **argv);
+int framecap(int argc, char **argv);       /* framecap.c: Xorg loads slynxcap, or not */    /* pam.c: the login opens the slynx keyring */
 
 /* sshd.c, for the others too: a small file into memory (NULL: not there); one written beside
  * and renamed over, never half */

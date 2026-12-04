@@ -4,7 +4,8 @@
  * answers to what this machine started, what the network itself needs, and the ports allowed here.
  * Every program that listens (../ports.c) has a row: blocked, your network, or everyone; other ports
  * can be added. Apply hands it to slynx-roothelper (pkexec): kept in /etc/slynx/firewall.conf, loaded
- * as nftables table "slynx_fw"; "On at boot" through Slackware's rc.firewall. */
+ * as nftables table "slynx_fw". One switch: on is on now and at every boot (Slackware's rc.firewall,
+ * systemd's slynx-firewall.service), off is off in both; off until switched on. */
 #include "../sys.h"
 #include "../fw.h"
 #include "../ports.h"
@@ -33,12 +34,12 @@ static struct {
         char text[200];
     } row[ROWS];
     int n_rows, boot_was;
-    SxWidget *state, *also, *on, *ping, *boot, *label[ROWS], *who[ROWS], *other;
+    SxWidget *state, *also, *on, *ping, *label[ROWS], *who[ROWS], *other;
 } P;
 
 static struct {
     pid_t pid;
-    int boot;                   /* after apply: rc.firewall on (1) or off (0); -1 leave it */
+    int boot;                   /* after apply: at boot on (1) or off (0), as the switch; -1 leave it */
 } J = { .boot = -1 };
 
 static int boot_on(void)
@@ -192,7 +193,6 @@ static void load(SysForm *f)
     sx_check_set(P.on, P.fw.on);
     sx_check_set(P.ping, P.fw.ping);
     P.boot_was = boot_on();
-    sx_check_set(P.boot, P.boot_was);
     show_state();
     show_also();
     fill_rows();
@@ -267,8 +267,7 @@ static int apply(SysForm *f, char *msg, int len)
         fw_set(&P.fw, P.row[i].tcp, P.row[i].port, sx_dropdown_get(P.who[i]));
     static char text[16384];
     fw_text(&P.fw, text, sizeof text);
-    int boot = sx_check_get(P.boot);
-    J.boot = boot != P.boot_was ? boot : -1;
+    J.boot = P.fw.on != P.boot_was ? P.fw.on : -1;     /* at boot as the switch says */
     start_job("apply", NULL, text);
     snprintf(msg, (size_t) len, "%s", _("Applying … (the administrator's password may be asked)"));
     return 1;
@@ -288,11 +287,10 @@ static void build(SysForm *f)
     form_wide(f, P.also);
     form_column(f, 1);
     form_heading(f, N_("Settings"));
-    P.on = sx_check_new(win, _("On: only what's allowed comes in"), 0);
+    P.on = sx_check_new(win, _("On, also at every boot: only what's allowed comes in"), 0);
     P.ping = sx_check_new(win, _("Answer pings"), 1);
-    P.boot = sx_check_new(win, _("On at boot"), 0);
-    SxWidget *checks[] = { P.on, P.ping, P.boot };
-    for (int i = 0; i < 3; i++) {
+    SxWidget *checks[] = { P.on, P.ping };
+    for (int i = 0; i < 2; i++) {
         sx_widget_on_change(checks[i], on_change, NULL);
         form_row(f, NULL, checks[i]);
     }

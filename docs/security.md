@@ -3,6 +3,10 @@
 slynx is meant to be a desktop you can trust: it does nothing behind your back, says where it
 writes, and asks before anything goes online or runs as root.
 
+**Off after install, one switch each.** The firewall, the traffic guard, the D-Bus guard and the frame
+rate limit are off until you switch them on. Switched on, each is on now and after every boot (or
+login); switched off, it's off in both. The keyring is the one exception: it's on for a new user.
+
 ## Root jobs
 
 Every job that needs root goes through **one** small helper, `slynx-roothelper`, started through
@@ -12,8 +16,9 @@ Every job that needs root goes through **one** small helper, `slynx-roothelper`,
 ## The firewall
 
 slynxsys → Security → **Firewall**: what may come in from the network. Its own nftables table
-(`slynx_fw`), nothing else touched; kept in `/etc/slynx/firewall.conf`. On at boot only if you
-switch it on there (Slackware: `/etc/rc.d/rc.firewall`, systemd: `slynx-firewall.service`).
+(`slynx_fw`), nothing else touched; kept in `/etc/slynx/firewall.conf`. One switch: on is on now and
+at every boot (Slackware: `/etc/rc.d/rc.firewall`, systemd: `slynx-firewall.service`). Should it
+not come up at boot, the page says so.
 
 ## The traffic guard
 
@@ -23,8 +28,8 @@ Watches every **new outgoing** connection: which program, which user, to which n
 Everything else goes through: it's a watcher, not a wall. If `slynx-guardd` stops or crashes, the
 network keeps going.
 
-**Off at boot** unless you switch it on (Security → Traffic → On at boot). Start and Stop in
-slynxtraffic are for now only. Its log, `/var/log/slynx-guard.log`, only grows while it runs (moved
+**Off** until you switch it on. **Start** in slynxtraffic (also inside Security → Traffic) is on now
+and at every boot, **Stop** is off now and at boot. Its log, `/var/log/slynx-guard.log`, only grows while it runs (moved
 aside at 20 MB).
 
 ## The keyring
@@ -43,8 +48,9 @@ keeps its settings in `/etc/ssh/sshd_slynx.conf` and adds one Include line at th
 ## Programs started on demand
 
 Any package can drop a D-Bus service that any program can wake. slynx shows them in slynxsys →
-System → Startup → **On demand**; one that is new since your last login stays blocked until you
-allow it. Only slynx's own session uses that list, other desktops don't see it.
+System → Startup → **On demand**. **Off** for a new user (whoever had it before keeps it on). Switched
+on, at every login: one that is new since your last login stays blocked until you allow it. Only
+slynx's own session uses that list, other desktops don't see it.
 
 ## The lock
 

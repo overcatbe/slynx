@@ -6,6 +6,7 @@
  *   slynx-guardd                  start (as root: pkexec from slynxtraffic, or at boot); to the background
  *   slynx-guardd --stop           the running one ends, its rules go (rc.slynx-guard stop: at shutdown)
  *   slynx-guardd --off            the same, and off at boot too
+ *   slynx-guardd --on             on at boot, and started now (slynxsys → Security → Traffic: one switch)
  *   slynx-guardd --boot on|off    on or off at boot only (slynxsys → Security → Traffic):
  *                                 /etc/rc.d/rc.slynx-guard executable or not; on systemd
  *                                 slynx-guard.service enabled or not. A start or stop never changes it
@@ -490,6 +491,13 @@ int main(int argc, char **argv)
         else
             rules_off();                /* left over from a crash: away */
         return 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "--on")) {     /* on at boot, then on with the start below */
+        if (geteuid() != 0) {
+            fprintf(stderr, "slynx-guardd: needs root\n");
+            return 1;
+        }
+        at_boot(1);
     }
     if (argc > 2 && !strcmp(argv[1], "--boot")) {
         if (geteuid() != 0) {

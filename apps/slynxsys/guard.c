@@ -14,8 +14,11 @@
  *                                that lists this folder before the standard ones): XFCE, KDE or any
  *                                other session never sees slynx's choices. Allowed again: the file
  *                                goes. Files there without our line are yours and never touched.
- *   at login (slynxsys --guard)  no file yet: everything there is allowed (nothing changes for you);
- *                                after that what's new is blocked and you get a notification
+ *   the switch                   "guard on" or "guard off" in that file; off until switched on (no
+ *                                file: off; a file from before the switch: on, as it was). Off: slynx
+ *                                blocks nothing, its block files go, your choices stay in the file.
+ *                                Switched on: what's there now is allowed, what comes later is new
+ *   at login (slynxsys --guard)  only while on: what's new is blocked and you get a notification
  *
  * slynx's own services (an Exec in a slynx folder) are always allowed. The bus is asked to read its
  * folders again after every change (ReloadConfig). */
@@ -37,6 +40,8 @@ static void conf_path(char *out, size_t n)
 {
     sx_config_path("slynx/on-demand", out, n);
 }
+
+static int Switch = -1;                 /* the file's "guard on|off" line; -1: none (file_state) */
 
 static void own_dir(char *out, size_t n)
 {
@@ -153,9 +158,14 @@ static int file_state(char (*names)[160], int *states, int max)
         return -1;
     int n = 0;
     char l[300], w[16], name[160];
+    Switch = -1;
     while (fgets(l, sizeof l, f) && n < max) {
         if (sscanf(l, "%15s %159s", w, name) != 2 || w[0] == '#')
             continue;
+        if (!strcmp(w, "guard")) {
+            Switch = !strcmp(name, "on");
+            continue;
+        }
         int st = !strcmp(w, "allow") ? G_ALLOW : !strcmp(w, "block") ? G_BLOCK : !strcmp(w, "new") ? G_NEW : -1;
         if (st < 0)
             continue;
@@ -188,6 +198,43 @@ static void mark_running(DSvc *s, int n)
         dbus_free_string_array(names);
     }
     dbus_message_unref(r);
+}
+
+/* switched on? No file: off (a new user); a file without the line: from before the switch, on */
+int guard_enabled(void)
+{
+    char p[1100];
+    conf_path(p, sizeof p);
+    if (access(p, F_OK) != 0)
+        return 0;
+    static char names[GUARD_MAX * 2][160];
+    static int states[GUARD_MAX * 2];
+    file_state(names, states, GUARD_MAX * 2);
+    return Switch != 0;
+}
+
+/* every block file of ours away (slynx's folder and the first version's); yours stay */
+static void strip_ours(void)
+{
+    char dir[1100];
+    for (int k = 0; k < 2; k++) {
+        if (k)
+            old_dir(dir, sizeof dir);
+        else
+            own_dir(dir, sizeof dir);
+        DIR *dp = opendir(dir);
+        if (!dp)
+            continue;
+        struct dirent *e;
+        while ((e = readdir(dp))) {
+            char f[1400], nm[160], ex[300];
+            int ours = 0;
+            snprintf(f, sizeof f, "%s/%s", dir, e->d_name);
+            if (read_service(f, nm, sizeof nm, ex, sizeof ex, &ours) && ours)
+                unlink(f);
+        }
+        closedir(dp);
+    }
 }
 
 int guard_list(DSvc *out, int max)
@@ -256,7 +303,7 @@ static void sync_overrides(DSvc *s, int n)
     }
 }
 
-static int write_file(DSvc *s, int n)
+static int write_file(DSvc *s, int n, int on)
 {
     char p[1100], tmp[1200];
     conf_path(p, sizeof p);
@@ -268,7 +315,8 @@ static int write_file(DSvc *s, int n)
     if (!f)
         return 0;
     fprintf(f, "# What may be started on demand over D-Bus: allow, block, or new (came since the last\n"
-               "# login, blocked until you decide). slynxsys → desktop → autostart → on demand.\n");
+               "# login, blocked until you decide). slynxsys → desktop → autostart → on demand.\n"
+               "guard %s\n", on ? "on" : "off");
     for (int i = 0; i < n; i++)
         fprintf(f, "%s %s\n", s[i].state == G_ALLOW ? "allow" : s[i].state == G_BLOCK ? "block" : "new", s[i].name);
     return fclose(f) == 0 && rename(tmp, p) == 0;
@@ -307,7 +355,10 @@ int guard_save(DSvc *s, int n, int *ended)
     for (int i = 0; i < n; i++)
         if (is_slynx(&s[i]))
             s[i].state = G_ALLOW;
-    int ok = write_file(s, n);
+    int on = guard_enabled();
+    int ok = write_file(s, n, on);
+    if (!on)
+        return ok;                      /* off: the choices kept, nothing blocked */
     sync_overrides(s, n);
     reload_bus();
     for (int i = 0; i < n; i++) {
@@ -322,6 +373,11 @@ int guard_save(DSvc *s, int n, int *ended)
 
 int guard_login(void)
 {
+    if (!guard_enabled()) {
+        strip_ours();
+        reload_bus();
+        return 0;
+    }
     static DSvc s[GUARD_MAX];
     char p[1100];
     conf_path(p, sizeof p);
@@ -384,8 +440,23 @@ int guard_login(void)
         if (read_service(f, nm, sizeof nm, ex, sizeof ex, &ours) && !ours)
             s[i].theirs = 1;
     }
-    write_file(s, n);
+    write_file(s, n, 1);
     sync_overrides(s, n);
     reload_bus();
     return fresh;
+}
+
+/* on or off (slynxsys → Startup → On demand). On: what's there now as the file says, unknown ones
+ * allowed, so only what comes later is new; off: the choices kept, every block file of ours gone */
+int guard_switch(int on)
+{
+    static DSvc s[GUARD_MAX];
+    int n = guard_list(s, GUARD_MAX);
+    int ok = write_file(s, n, on);
+    if (on)
+        sync_overrides(s, n);
+    else
+        strip_ours();
+    reload_bus();
+    return ok;
 }
