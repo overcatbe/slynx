@@ -13,7 +13,7 @@
 | Alt + σύρσιμο με το αριστερό | μετακίνηση παραθύρου |
 | Alt + σύρσιμο με το δεξί | αλλαγή μεγέθους παραθύρου |
 | Ctrl+Alt+Escape | κάτι κρατά το ποντίκι και δεν το αφήνει: ελευθερώνεται |
-| δικά σας | ένα πλήκτρο κι μια εντολή το καθένα, στο [slynxsys → Σύστημα → Πλήκτρα](page:system/keys) → Your own (π.χ. Super+KP_Add: `wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+`)· ένα πλήκτρο που χρησιμοποιεί το slynx μένει στο slynx |
+| δικά σας | ένα πλήκτρο και μια εντολή το καθένα, στο [slynxsys → Σύστημα → Πλήκτρα](page:system/keys) → Your own (π.χ. Super+KP_Add: `wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+`)· ένα πλήκτρο που χρησιμοποιεί το slynx μένει στο slynx |
 
 ## Το μενού
 
