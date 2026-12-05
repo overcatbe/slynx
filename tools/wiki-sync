@@ -27,6 +27,7 @@ PAGES = {                       # source in the repository → wiki page
     "docs/where-slynx-writes.md": "Where-slynx-writes",
     "docs/faq.md": "FAQ",
     "docs/changes.md": "Changes",
+    "data/doc/credits.md": "Credits",
 }
 NOTE = "<!-- made by tools/wiki-sync from {src} in the slynx repository: change it there -->\n\n"
 

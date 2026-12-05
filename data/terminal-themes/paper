@@ -1,0 +1,20 @@
+# Paper: black on white. "White" and "yellow" are dark enough to read on white.
+name       = Paper
+background = #ffffff
+foreground = #1a1a1a
+color0  = #000000
+color1  = #c4241b
+color2  = #1d8a3a
+color3  = #8f6d00
+color4  = #1f4fc2
+color5  = #a1349f
+color6  = #0b7f86
+color7  = #555555
+color8  = #6b6b6b
+color9  = #e03a30
+color10 = #26a24a
+color11 = #a88400
+color12 = #3566d8
+color13 = #b84bb6
+color14 = #1496a0
+color15 = #333333

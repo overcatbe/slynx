@@ -1,0 +1,20 @@
+# Dusk: slynx's own, a relative of Solarized dark: deep blue-teal, soft beige text, muted accents.
+name       = Dusk
+background = #0b2a33
+foreground = #93a3a5
+color0  = #12404a
+color1  = #d8463a
+color2  = #8a9a1c
+color3  = #c09215
+color4  = #3a8fd0
+color5  = #cc4a87
+color6  = #34a89e
+color7  = #e8e2d0
+color8  = #4f6b73
+color9  = #d4682e
+color10 = #6b8a93
+color11 = #7c9198
+color12 = #94a6aa
+color13 = #7c7fc4
+color14 = #a3b2b3
+color15 = #faf3e2

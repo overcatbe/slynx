@@ -1,0 +1,15 @@
+# Theme colours: the terminal follows the desktop theme (another desktop theme, it follows too).
+# Its background and text; red and green are the theme's danger and ok; yellow a fixed amber;
+# blue, magenta and cyan the theme's three harmony colours; the bright ones a little lighter.
+name       = Theme colours
+background = $background
+foreground = $foreground
+color0     = $surface
+color1     = $danger
+color2     = $ok
+color3     = #d4a23a
+color4     = $harmony1
+color5     = $harmony2
+color6     = $harmony3
+color7     = $foreground
+color8     = $dim

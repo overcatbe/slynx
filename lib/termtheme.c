@@ -1,0 +1,219 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 overcatbe */
+/* Terminal themes: slynxterm's colours, apart from the desktop theme (switching or importing a
+ * desktop theme never touches them). Background, text, the 16 colours programs ask for, selection
+ * and cursor. One small file each, "key = value" lines as a theme:
+ *
+ *   <slynx data>/terminal-themes/<id>       the ones that come with slynx
+ *   ~/.config/slynx/terminal-themes/<id>    yours: imported or saved
+ *   ~/.config/slynx/terminal                the one in use (slynxsys writes it; a settings file, so
+ *                                           every slynxterm hears when it changes)
+ *
+ * Keys: name, background, foreground, color0 … color15, selection, cursor. A value is #rrggbb or a
+ * desktop theme colour: $background, $foreground, $danger, $ok, $dim, $harmony1 … 3 (the theme's
+ * three harmony colours); that's how "Theme colours" follows the desktop theme. A bright colour
+ * (color8 … 15) not given: its base colour (0 … 7) a little lighter, or darker on a light
+ * background. Selection and cursor not given: drawn reversed, as always. Nothing in use yet (no
+ * ~/.config/slynx/terminal): the desktop theme's old terminal-background / -foreground and the
+ * classic 16, so a terminal looks as it did. */
+#include "slynx.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <math.h>
+
+/* the 16 slynxterm always had */
+static const uint32_t CLASSIC[16] = {
+    0x000000, 0xcd3131, 0x0dbc79, 0xe5e510, 0x2472c8, 0xbc3fbc, 0x11a8cd, 0xe5e5e5,
+    0x666666, 0xf14c4c, 0x23d18b, 0xf5f543, 0x3b8eea, 0xd670d6, 0x29b8db, 0xffffff,
+};
+
+typedef const char *(*Getter)(const char *key, void *ctx);
+
+static int hex_rgb(const char *v, uint32_t *out)
+{
+    unsigned x;
+    if (!v || v[0] != '#' || strlen(v) < 7 || sscanf(v + 1, "%6x", &x) != 1)
+        return 0;
+    *out = x & 0xffffff;
+    return 1;
+}
+
+/* #rrggbb, or $name: a desktop theme colour now ($harmony1 … 3: its harmony's) */
+static int color_of(const char *v, uint32_t *out)
+{
+    if (!v)
+        return 0;
+    while (*v == ' ' || *v == '\t')
+        v++;
+    if (*v != '$')
+        return hex_rgb(v, out);
+    if (!strncmp(v + 1, "harmony", 7) && v[8] >= '1' && v[8] <= '3') {
+        char h[3][8];
+        sx_theme_harmony(h);
+        return hex_rgb(h[v[8] - '1'], out);
+    }
+    return hex_rgb(sx_theme_get(v + 1), out);
+}
+
+static int is_light(uint32_t c)
+{
+    double l = 0.2126 * (c >> 16 & 0xff) + 0.7152 * (c >> 8 & 0xff) + 0.0722 * (c & 0xff);
+    return l > 140;
+}
+
+/* a bright twin: a quarter of the way to white (on a light background: a fifth darker) */
+static uint32_t twin(uint32_t c, int light)
+{
+    uint32_t out = 0;
+    for (int s = 16; s >= 0; s -= 8) {
+        unsigned v = c >> s & 0xff;
+        v = light ? v * 4 / 5 : v + (255 - v) / 4;
+        out |= (uint32_t) v << s;
+    }
+    return out;
+}
+
+/* WCAG relative luminance, and the contrast of two colours (1 … 21) */
+static double lum(uint32_t c)
+{
+    double v[3];
+    for (int i = 0; i < 3; i++) {
+        double s = (c >> (16 - 8 * i) & 0xff) / 255.0;
+        v[i] = s <= 0.03928 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4);
+    }
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+}
+
+static double contrast(uint32_t a, uint32_t b)
+{
+    double la = lum(a), lb = lum(b);
+    return la > lb ? (la + 0.05) / (lb + 0.05) : (lb + 0.05) / (la + 0.05);
+}
+
+/* a colour taken from the desktop theme ($harmony1 …: made for buttons, not for text) made readable
+ * on the background: lighter (darker on a light one) until its contrast is 4.5, as WCAG asks of
+ * text. Colours written as #rrggbb (Solarized …) stay exactly as they are */
+static uint32_t readable(uint32_t c, uint32_t bg, int light)
+{
+    for (int k = 0; k < 12 && contrast(c, bg) < 4.5; k++) {
+        uint32_t o = 0;
+        for (int s = 16; s >= 0; s -= 8) {
+            unsigned v = c >> s & 0xff;
+            v = light ? v * 7 / 8 : v + (255 - v) / 6 + 1;
+            o |= (uint32_t) (v > 255 ? 255 : v) << s;
+        }
+        c = o;
+    }
+    return c;
+}
+
+static void fill(Getter get, void *ctx, SxTermColors *out)
+{
+    memset(out, 0, sizeof *out);
+    /* nothing said: the desktop theme's terminal colours (they lived there before), else black and
+     * white */
+    if (!color_of(get("background", ctx), &out->bg) && !color_of(sx_theme_get("terminal-background"), &out->bg))
+        out->bg = 0x000000;
+    if (!color_of(get("foreground", ctx), &out->fg) && !color_of(sx_theme_get("terminal-foreground"), &out->fg))
+        out->fg = 0xffffff;
+    int light = is_light(out->bg), given[16] = { 0 };
+    for (int i = 0; i < 16; i++) {
+        char key[16];
+        snprintf(key, sizeof key, "color%d", i);
+        const char *v = get(key, ctx);
+        given[i] = color_of(v, &out->color[i]);
+        while (v && (*v == ' ' || *v == '\t'))
+            v++;
+        if (given[i] && v[0] == '$' && i != 0 && i != 8)     /* black stays dark: it's the background's */
+            out->color[i] = readable(out->color[i], out->bg, light);
+    }
+    for (int i = 0; i < 16; i++)
+        if (!given[i])
+            out->color[i] = i >= 8 && given[i - 8] ? twin(out->color[i - 8], light) : CLASSIC[i];
+    out->has_sel = color_of(get("selection", ctx), &out->sel);
+    out->has_cursor = color_of(get("cursor", ctx), &out->cursor);
+    const char *n = get("name", ctx);
+    snprintf(out->name, sizeof out->name, "%s", n ? n : "");
+}
+
+static const char *from_settings(const char *key, void *ctx)
+{
+    (void) ctx;
+    return sx_setting_get("terminal", key);
+}
+
+void sx_term_colors(SxTermColors *out)
+{
+    fill(from_settings, NULL, out);
+}
+
+/* ---- a terminal theme file ---- */
+#define TT_MAX 40
+typedef struct {
+    char key[TT_MAX][32], val[TT_MAX][96];
+    int n;
+} TTFile;
+
+static const char *from_file(const char *key, void *ctx)
+{
+    TTFile *f = ctx;
+    for (int i = f->n - 1; i >= 0; i--)
+        if (!strcmp(f->key[i], key))
+            return f->val[i];
+    return NULL;
+}
+
+static int read_file(const char *path, TTFile *f)
+{
+    FILE *in = fopen(path, "r");
+    if (!in)
+        return 0;
+    char line[256];
+    f->n = 0;
+    while (f->n < TT_MAX && fgets(line, sizeof line, in)) {
+        char k[32], v[96];
+        if (line[0] == '#' || sscanf(line, " %31[a-z0-9-] = %95[^\n]", k, v) != 2)
+            continue;
+        for (size_t e = strlen(v); e && (v[e - 1] == ' ' || v[e - 1] == '\t' || v[e - 1] == '\r'); e--)
+            v[e - 1] = 0;
+        snprintf(f->key[f->n], sizeof f->key[0], "%s", k);
+        snprintf(f->val[f->n], sizeof f->val[0], "%s", v);
+        f->n++;
+    }
+    fclose(in);
+    return 1;
+}
+
+int sx_term_colors_file(const char *path, SxTermColors *out)
+{
+    TTFile f;
+    if (!read_file(path, &f))
+        return 0;
+    fill(from_file, &f, out);
+    return 1;
+}
+
+/* the value as the file says it ($background stays $background): for copying a theme into use */
+int sx_term_theme_value(const char *path, const char *key, char *out, size_t n)
+{
+    TTFile f;
+    const char *v = read_file(path, &f) ? from_file(key, &f) : NULL;
+    snprintf(out, n, "%s", v ? v : "");
+    return v != NULL;
+}
+
+void sx_term_themes_dir(int system, char *out, size_t n)
+{
+    if (!system) {
+        sx_config_path("slynx/terminal-themes", out, n);
+        return;
+    }
+    char themes[1024];
+    sx_themes_system_dir(themes, sizeof themes);        /* …/slynx/themes: its sibling */
+    char *slash = strrchr(themes, '/');
+    if (slash)
+        *slash = 0;
+    snprintf(out, n, "%s/terminal-themes", themes);
+}

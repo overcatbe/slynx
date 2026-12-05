@@ -1,0 +1,20 @@
+# Lynx: slynx's own colours, the logo's lime and cyan, on near-black.
+name       = Lynx
+background = #0d0f10
+foreground = #dfe6e0
+color0  = #1a1d1f
+color1  = #ff4d5e
+color2  = #d4ff02
+color3  = #ffd23f
+color4  = #02d4ff
+color5  = #c46bff
+color6  = #5ef2ff
+color7  = #cfd6d2
+color8  = #4a5250
+color9  = #ff7080
+color10 = #e4ff5c
+color11 = #ffe27a
+color12 = #5ce4ff
+color13 = #d898ff
+color14 = #9af7ff
+color15 = #ffffff

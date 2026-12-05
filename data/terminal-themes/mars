@@ -1,0 +1,13 @@
+# Mars: to go with the mars desktop theme: warm reds and amber on deep plum, its cyan.
+name       = Mars
+background = #1e1220
+foreground = #e8dcd8
+color0  = #2e1c30
+color1  = #ff5a4e
+color2  = #8fd36b
+color3  = #ffb347
+color4  = #00c8ff
+color5  = #c56bd6
+color6  = #00f1ff
+color7  = #d8ccc8
+color8  = #6e5a70

@@ -540,6 +540,18 @@ SxWidget *sx_wheel_new(SxWindow *win);
 void sx_wheel_set(SxWidget *w, const char colors[3][8]);
 int sx_wheel_moved(SxWidget *w, int *which, char out[8]);           /* after its on_change */
 void sx_theme_harmony(char out[3][8]);      /* the theme's three harmony colours now ("#rrggbb") */
+
+/* terminal themes (termtheme.c): slynxterm's colours, apart from the desktop theme */
+typedef struct {
+    uint32_t bg, fg, color[16];         /* 0xRRGGBB */
+    uint32_t sel, cursor;               /* when has_sel / has_cursor; else drawn reversed */
+    int has_sel, has_cursor;
+    char name[64];
+} SxTermColors;
+void sx_term_colors(SxTermColors *out);                         /* the one in use (~/.config/slynx/terminal) */
+int sx_term_colors_file(const char *path, SxTermColors *out);   /* any terminal theme file; 0: unreadable */
+int sx_term_theme_value(const char *path, const char *key, char *out, size_t n);   /* as written ($names kept) */
+void sx_term_themes_dir(int system, char *out, size_t n);       /* the ones that come with slynx (1), yours (0) */
 double sx_contrast(const char *a, const char *b);      /* WCAG: 1 … 21; text wants 4.5 */
 
 /* the theme as it is now, small: a desktop, a window with sidebar, buttons, a field, a terminal

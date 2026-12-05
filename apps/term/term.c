@@ -17,8 +17,8 @@
  * again: select, scroll back, the menu. Focus in and out are told with mode 1004.
  * Right click: a menu with Copy, Paste, Select all, New window, Terminal settings (or, if the
  * theme says terminal-right-click = paste: paste, and Shift + right click for the menu).
- * Font, colours and behaviour come from the theme (font-mono, terminal-background,
- * terminal-foreground, terminal-opacity (its look); what it does is its own (~/.config/slynx/term:
+ * Font and opacity come from the theme (font-mono, terminal-opacity); its colours from the terminal
+ * theme in use (~/.config/slynx/terminal, lib/termtheme.c); what it does is its own (~/.config/slynx/term:
  * copy-on-select, right-click);
  * slynxsys → Desktop → Terminal) and follow it at once when it is saved.
  *
@@ -114,6 +114,9 @@ typedef struct {
     Atom a_clipboard, a_utf8, a_targets, a_paste;
     Time last_click;
     uint32_t def_fg, def_bg;        /* 0xRRGGBB */
+    uint32_t pal[16];               /* the 16 programs ask for (the terminal theme in use) */
+    uint32_t sel_col, cur_col;      /* selection and cursor, when the terminal theme gives them */
+    int has_sel, has_cur;           /* … else they're drawn reversed */
     int focused;
     /* from the theme */
     int opacity;                    /* the background, 10 … 100 percent (needs a compositor) */
@@ -126,12 +129,8 @@ static Term T;
 /* ---- the xterm palette ---- */
 static uint32_t palette(int i)
 {
-    static const uint32_t base[16] = {
-        0x000000, 0xcd3131, 0x0dbc79, 0xe5e510, 0x2472c8, 0xbc3fbc, 0x11a8cd, 0xe5e5e5,
-        0x666666, 0xf14c4c, 0x23d18b, 0xf5f543, 0x3b8eea, 0xd670d6, 0x29b8db, 0xffffff,
-    };
     if (i < 16)
-        return base[i];
+        return T.pal[i];            /* the terminal theme's (termtheme.c) */
     if (i < 232) {                  /* the 6×6×6 cube */
         i -= 16;
         static const int lv[6] = { 0, 95, 135, 175, 215, 255 };
@@ -1097,11 +1096,27 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
                 uint32_t cfg = rgb_of(cell->fg, 1), cbg = rgb_of(cell->bg, 0);
                 if (cell->attr & A_BOLD && !(cell->fg & (COL_DEFAULT | COL_RGB)) && (cell->fg & 0xff) < 8)
                     cfg = palette((int) (cell->fg & 0xff) + 8);   /* bold brightens the 8 base colours */
-                int rev = !!(cell->attr & A_REVERSE) ^ in_selection(x, ay);
                 int is_cursor = T.mode_cursor && T.view_off == 0 && y == T.cur.y && x == T.cur.x && T.focused;
-                if (rev ^ is_cursor) {
+                if (cell->attr & A_REVERSE) {
                     uint32_t t = cfg;
                     cfg = cbg, cbg = t;
+                }
+                /* selected, the cursor: in the terminal theme's colours, else reversed (again) */
+                if (in_selection(x, ay)) {
+                    if (T.has_sel)
+                        cbg = T.sel_col;
+                    else {
+                        uint32_t t = cfg;
+                        cfg = cbg, cbg = t;
+                    }
+                }
+                if (is_cursor) {
+                    if (T.has_cur)
+                        cbg = T.cur_col, cfg = T.def_bg;
+                    else {
+                        uint32_t t = cfg;
+                        cfg = cbg, cbg = t;
+                    }
                 }
                 if (cell->attr & A_DIM)
                     cfg = (cfg >> 1) & 0x7f7f7f;
@@ -1154,7 +1169,7 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
     }
     /* unfocused: a hollow cursor */
     if (T.mode_cursor && T.view_off == 0 && !T.focused) {
-        XftColor f = color(T.def_fg);
+        XftColor f = color(T.has_cur ? T.cur_col : T.def_fg);
         int px = T.pad + T.cur.x * T.cw, py = T.pad + T.cur.y * T.ch;
         sx_fill(c, &f, px, py, T.cw, 1);
         sx_fill(c, &f, px, py + T.ch - 1, T.cw, 1);
@@ -1637,14 +1652,7 @@ static void view_motion(SxWidget *wd, int x, int y)
 static const SxClass VIEW = { .name = "terminal", .press = view_press, .drag = view_drag,
                               .release = view_release, .motion = view_motion, .key = view_key };
 
-/* ---- the theme: font and colours ---- */
-static uint32_t theme_rgb(const char *name, uint32_t fallback)
-{
-    const char *v = sx_theme_get(name);
-    if (!v || v[0] != '#' || strlen(v) != 7)
-        return fallback;
-    return (uint32_t) strtoul(v + 1, NULL, 16);
-}
+/* ---- the theme: the font (the colours: the terminal theme, read_theme) ---- */
 
 /* the theme's font-mono, drawn the way the theme says; again when the theme changes (then the
  * remembered fallbacks go too: they were found for the old font) */
@@ -1740,8 +1748,12 @@ static int theme_on(const char *name)
 /* colours and behaviour from the theme */
 static void read_theme(void)
 {
-    T.def_bg = theme_rgb("terminal-background", 0x000000);
-    T.def_fg = theme_rgb("terminal-foreground", 0xffffff);
+    SxTermColors tc;                /* the terminal theme in use (~/.config/slynx/terminal) */
+    sx_term_colors(&tc);
+    T.def_bg = tc.bg, T.def_fg = tc.fg;
+    memcpy(T.pal, tc.color, sizeof T.pal);
+    T.sel_col = tc.sel, T.has_sel = tc.has_sel;
+    T.cur_col = tc.cursor, T.has_cur = tc.has_cursor;
     const char *o = sx_theme_get("terminal-opacity");
     T.opacity = o ? atoi(o) : 100;
     if (T.opacity < 10 || T.opacity > 100)
@@ -1765,6 +1777,10 @@ static void settings_saved(SxApp *a, const char *prog, void *data)
     (void) a; (void) data;
     if (!strcmp(prog, "term"))
         read_theme();
+    else if (!strcmp(prog, "terminal") && T.win) {     /* another terminal theme: at once */
+        read_theme();
+        sx_window_redraw(T.win);
+    }
 }
 
 /* the theme was saved: new font and colours; the window keeps its columns and rows */
@@ -1926,7 +1942,7 @@ int main(int argc, char **argv)
     if (!T.app)
         return 1;
     SxApp *a = T.app;
-    /* black and white unless the theme says otherwise (terminal-background / terminal-foreground) */
+    /* the terminal theme in use (none chosen yet: the desktop theme's old terminal colours) */
     read_theme();
     a->embed = (Window) into;
     if (!into)

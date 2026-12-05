@@ -52,7 +52,7 @@ libslynx_map = meson.current_source_dir() / 'lib' / 'libslynx.map'
 libslynx = shared_library('slynx',
   'lib/app.c', 'lib/theme.c', 'lib/window.c', 'lib/draw.c', 'lib/widget.c',
   'lib/w_basic.c', 'lib/w_input.c', 'lib/w_wheel.c', 'lib/w_text.c', 'lib/w_code.c', 'lib/clip.c', 'lib/dnd.c', 'lib/apps.c', 'lib/spawn.c', 'lib/run.c', 'lib/str.c', 'lib/json.c', 'lib/dbus.c', 'lib/settings.c', 'lib/w_list.c', 'lib/menu.c', 'lib/w_fold.c',
-  'lib/w_sidebar.c', 'lib/scroll.c', 'lib/w_suggest.c', 'lib/w_font.c', 'lib/w_color.c', 'lib/w_colorpick.c', 'lib/palette.c', 'lib/w_preview.c', 'lib/w_tabs.c', 'lib/ask.c', 'lib/trash.c', 'lib/w_thumb.c', 'lib/image.c', 'lib/icon.c', 'lib/text.c', 'lib/pic.c', 'lib/crash.c', 'lib/w_tree.c', 'lib/tip.c', 'lib/touch.c', 'lib/sysinfo.c', 'lib/gpu.c', 'lib/secret.c', 'lib/servers.c',
+  'lib/w_sidebar.c', 'lib/scroll.c', 'lib/w_suggest.c', 'lib/w_font.c', 'lib/w_color.c', 'lib/w_colorpick.c', 'lib/palette.c', 'lib/termtheme.c', 'lib/w_preview.c', 'lib/w_tabs.c', 'lib/ask.c', 'lib/trash.c', 'lib/w_thumb.c', 'lib/image.c', 'lib/icon.c', 'lib/text.c', 'lib/pic.c', 'lib/crash.c', 'lib/w_tree.c', 'lib/tip.c', 'lib/touch.c', 'lib/sysinfo.c', 'lib/gpu.c', 'lib/secret.c', 'lib/servers.c',
   dependencies : [x11, xi, xft, xrender, fontconfig, xcomposite, libpng, dependency('libjpeg'), dependency('libwebp'), m,
                   dependency('xrandr'),       # popups and tooltips stay on the monitor they open on
                   dependency('dbus-1')],
@@ -204,7 +204,13 @@ configure_file(input : 'data/xinitrc.slynx.in', output : 'xinitrc.slynx', config
                install : true, install_dir : get_option('xinitdir'), install_mode : 'rwxr-xr-x')
 configure_file(input : 'data/xsession/slynx.desktop.in', output : 'slynx.desktop', configuration : session_paths,
                install : true, install_dir : get_option('datadir') / 'xsessions')
-install_data('data/themes/mars', 'data/themes/sunny', 'data/themes/slynx', install_dir : slynx_data / 'themes')   # the themes that come with slynx (mars: the first one, lib/theme.c)
+install_data('data/themes/mars', 'data/themes/sunny', 'data/themes/slynx', install_dir : slynx_data / 'themes')
+# the terminal themes that come with slynx (lib/termtheme.c; Solarized's with its notice inside)
+install_data('data/terminal-themes/theme', 'data/terminal-themes/night', 'data/terminal-themes/paper',
+             'data/terminal-themes/solarized-dark', 'data/terminal-themes/solarized-light',
+             'data/terminal-themes/dusk', 'data/terminal-themes/dawn', 'data/terminal-themes/haze',
+             'data/terminal-themes/mist', 'data/terminal-themes/lynx', 'data/terminal-themes/mars',
+             install_dir : slynx_data / 'terminal-themes')   # the themes that come with slynx (mars: the first one, lib/theme.c)
 install_data('data/wallpapers/slynx.svg', install_dir : slynx_data / 'wallpapers')   # the one wallpaper that comes with slynx: the logo, white, in the theme's colours
 install_data('data/console/us_at.map', install_dir : slynx_data / 'console')
 # slynx's own icon theme (docs/icons.md)
@@ -249,6 +255,7 @@ DOCS = ['start.md', 'keys.md', 'programs.md', 'slynxsys.md', 'themes.md']
 foreach d : DOCS
   install_data('data/doc' / d, install_dir : get_option('datadir') / 'slynx' / 'doc')
 endforeach
+install_data('data/doc/credits.md', install_dir : get_option('datadir') / 'slynx' / 'doc')   # English: licences
 # the same in the languages that come with slynx: share/slynx/doc/<lang>/ (docs.c picks yours,
 # English where there is none)
 foreach lang : ['de', 'el']
