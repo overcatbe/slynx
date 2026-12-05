@@ -58,7 +58,7 @@ static struct {
     SxWidget *pick, *del;
     /* the colours shown now, as written ("#rrggbb", "$background"; "" for selection / cursor:
      * reversed); base: as the terminal theme (or the wheel) gave them, for ↺ */
-    char cur[N_KEYS][16], base[N_KEYS][16];
+    char cur[N_KEYS][128], base[N_KEYS][128];  /* as long as Import takes ($background-dark is 16) */
     char from[80];                  /* the terminal theme they are, "" Your own */
     /* the wheel: three colours, a harmony, dark or light */
     SxWidget *wheel, *harm[SX_N_HARMONIES], *tone[2], *dice;
