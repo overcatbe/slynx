@@ -63,7 +63,8 @@ typedef struct {
     int x, y;
     uint32_t fg, bg;
     uint8_t attr;
-} Pen;                              /* where we write and in which colours */
+    uint8_t g[2], gl;               /* G0 / G1: 1 the line drawing set (ESC ( 0), else ASCII; gl: which is in use (SO / SI) */
+} Pen;                              /* where we write, in which colours and character set */
 
 #define SCROLLBACK 5000
 
@@ -231,6 +232,14 @@ static void newline(void)
         T.cur.y++;
 }
 
+/* the DEC line drawing set (ESC ( 0, as dialog, pkgtool, mc and tmux draw their boxes): ` … ~ */
+static const uint16_t DEC_LINES[32] = {
+    0x0020, 0x25C6, 0x2592, 0x2409, 0x240C, 0x240D, 0x240A, 0x00B0,     /* _ ` a b c d e f */
+    0x00B1, 0x2424, 0x240B, 0x2518, 0x2510, 0x250C, 0x2514, 0x253C,     /* g h i j k l m n */
+    0x23BA, 0x23BB, 0x2500, 0x23BC, 0x23BD, 0x251C, 0x2524, 0x2534,     /* o p q r s t u v */
+    0x252C, 0x2502, 0x2264, 0x2265, 0x03C0, 0x2260, 0x00A3, 0x00B7,     /* w x y z { | } ~ */
+};
+
 static void put_char(uint32_t ch)
 {
     /* never a control character in a cell: an overlong UTF-8 form (C0 9B is ESC) would sit there
@@ -288,7 +297,7 @@ static void erase(int y, int x0, int x1)
 
 static void reset(void)
 {
-    T.cur = (Pen) { 0, 0, COL_DEFAULT, COL_DEFAULT, 0 };
+    T.cur = (Pen) { .fg = COL_DEFAULT, .bg = COL_DEFAULT };     /* G0 and G1 ASCII, G0 in use */
     T.saved = T.saved_alt = T.cur;
     T.top = 0;
     T.bot = T.rows - 1;
@@ -336,7 +345,7 @@ static void sendf(const char *fmt, int a, int b)
 }
 
 /* ---- the escape sequences ---- */
-enum { S_GROUND, S_ESC, S_CSI, S_OSC, S_OSC_ESC, S_SKIP1, S_DCS, S_DCS_ESC };
+enum { S_GROUND, S_ESC, S_CSI, S_OSC, S_OSC_ESC, S_SKIP1, S_DCS, S_DCS_ESC, S_G0, S_G1 };
 
 static void set_title(const char *t)
 {
@@ -657,6 +666,7 @@ static void csi(void)
             T.mode_wrap = T.mode_cursor = 1;
             T.top = 0, T.bot = T.rows - 1;
             T.cur.attr = 0, T.cur.fg = T.cur.bg = COL_DEFAULT;
+            T.cur.g[0] = T.cur.g[1] = T.cur.gl = 0;
         }
         break;
     default: break;                     /* window ops, cursor shapes …: not needed */
@@ -671,7 +681,9 @@ static void esc(unsigned char c)
     case '[': T.state = S_CSI; T.csi_len = 0; break;
     case ']': T.state = S_OSC; T.osc_len = 0; break;
     case 'P': T.state = S_DCS; break;                   /* device control strings: skipped */
-    case '(': case ')': case '*': case '+': case '#': case '%': T.state = S_SKIP1; break;
+    case '(': T.state = S_G0; break;                    /* a character set for G0 / G1 next */
+    case ')': T.state = S_G1; break;
+    case '*': case '+': case '#': case '%': T.state = S_SKIP1; break;
     case '7': T.saved = T.cur; break;
     case '8': T.cur = T.saved; clamp_cursor(); break;
     case 'D': newline(); break;
@@ -699,6 +711,8 @@ static void control(unsigned char c)
         break;
     case '\n': case '\v': case '\f': newline(); T.wrapnext = 0; break;
     case '\r': T.cur.x = 0; T.wrapnext = 0; break;
+    case 0x0e: T.cur.gl = 1; break;     /* SO: G1 in use */
+    case 0x0f: T.cur.gl = 0; break;     /* SI: G0 again */
     case 0x1b: T.state = S_ESC; break;
     default: break;
     }
@@ -711,6 +725,10 @@ static void feed(const unsigned char *buf, size_t n)
         switch (T.state) {
         case S_ESC: esc(c); continue;
         case S_SKIP1: T.state = S_GROUND; continue;
+        case S_G0: case S_G1:           /* "0": line drawing; "B", "A", "U" …: as ASCII */
+            T.cur.g[T.state == S_G1] = c == '0';
+            T.state = S_GROUND;
+            continue;
         case S_CSI:
             if (c == 0x1b) { T.state = S_ESC; continue; }
             if (c < 0x20) { control(c); continue; }
@@ -745,7 +763,7 @@ static void feed(const unsigned char *buf, size_t n)
         if (c < 0x20 || c == 0x7f)
             control(c);
         else if (c < 0x80)
-            put_char(c);
+            put_char(T.cur.g[T.cur.gl] && c >= 0x5f ? DEC_LINES[c - 0x5f] : c);
         else if ((c & 0xE0) == 0xC0) T.utf8 = c & 0x1F, T.utf8_need = 1;
         else if ((c & 0xF0) == 0xE0) T.utf8 = c & 0x0F, T.utf8_need = 2;
         else if ((c & 0xF8) == 0xF0) T.utf8 = c & 0x07, T.utf8_need = 3;
