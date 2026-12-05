@@ -1020,6 +1020,183 @@ static XftColor color(uint32_t rgb)
     return c;
 }
 
+/* ---- box drawing and blocks (U+2500 … U+259F): drawn here, not taken from the font, so lines meet
+ * across cells as in xterm (a font's │ is often shorter than our row: dialog's boxes had a gap at
+ * every line). Each box character's arms: 2 bits each, left, up, right, down (1 light, 2 heavy,
+ * 3 double); dashes << 8 (2, 3, 4); an arc (╭╮╯╰) << 11. Made from the characters' Unicode names. ---- */
+static const uint16_t BOX[128] = {
+    0x011, 0x022, 0x044, 0x088, 0x311, 0x322, 0x344, 0x388,     /* ─ … ┇ */
+    0x411, 0x422, 0x444, 0x488, 0x050, 0x060, 0x090, 0x0a0,     /* ┈ … ┏ */
+    0x041, 0x042, 0x081, 0x082, 0x014, 0x024, 0x018, 0x028,     /* ┐ … ┗ */
+    0x005, 0x006, 0x009, 0x00a, 0x054, 0x064, 0x058, 0x094,     /* ┘ … ┟ */
+    0x098, 0x068, 0x0a4, 0x0a8, 0x045, 0x046, 0x049, 0x085,     /* ┠ … ┧ */
+    0x089, 0x04a, 0x086, 0x08a, 0x051, 0x052, 0x061, 0x062,     /* ┨ … ┯ */
+    0x091, 0x092, 0x0a1, 0x0a2, 0x015, 0x016, 0x025, 0x026,     /* ┰ … ┷ */
+    0x019, 0x01a, 0x029, 0x02a, 0x055, 0x056, 0x065, 0x066,     /* ┸ … ┿ */
+    0x059, 0x095, 0x099, 0x05a, 0x069, 0x096, 0x0a5, 0x06a,     /* ╀ … ╇ */
+    0x0a6, 0x09a, 0x0a9, 0x0aa, 0x211, 0x222, 0x244, 0x288,     /* ╈ … ╏ */
+    0x033, 0x0cc, 0x070, 0x0d0, 0x0f0, 0x043, 0x0c1, 0x0c3,     /* ═ … ╗ */
+    0x034, 0x01c, 0x03c, 0x007, 0x00d, 0x00f, 0x074, 0x0dc,     /* ╘ … ╟ */
+    0x0fc, 0x047, 0x0cd, 0x0cf, 0x073, 0x0d1, 0x0f3, 0x037,     /* ╠ … ╧ */
+    0x01d, 0x03f, 0x077, 0x0dd, 0x0ff, 0x850, 0x841, 0x805,     /* ╨ … ╯ */
+    0x814, 0x000, 0x000, 0x000, 0x001, 0x004, 0x010, 0x040,     /* ╰ … ╷ (╱╲╳: diagonals) */
+    0x002, 0x008, 0x020, 0x080, 0x021, 0x084, 0x012, 0x048,     /* ╸ … ╿ */
+};
+
+static char box_mark;
+#define BOX_FONT ((XftFont *) (void *) &box_mark)   /* paint(): "drawn by draw_art", never a real font */
+
+static int drawn_art(uint32_t ch)
+{
+    return ch >= 0x2500 && ch <= 0x259F;
+}
+
+static uint32_t mix_rgb(uint32_t a, uint32_t b, int pct)    /* pct of a, the rest b */
+{
+    uint32_t out = 0;
+    for (int s = 16; s >= 0; s -= 8)
+        out |= (((a >> s & 0xff) * (unsigned) pct + (b >> s & 0xff) * (unsigned) (100 - pct)) / 100) << s;
+    return out;
+}
+
+/* ▀ ▁ … █ ▉ … ▏ ▐ ░ ▒ ▓ ▔ ▕ and the quadrants */
+static void draw_block(SxCanvas *c, uint32_t ch, int x0, int y0, const XftColor *f, uint32_t fg, uint32_t bg)
+{
+    int w = T.cw, h = T.ch;
+    if (ch == 0x2580) {
+        sx_fill(c, f, x0, y0, w, h / 2);
+    } else if (ch <= 0x2588) {                      /* lower eighths, up to the whole cell */
+        int k = (h * (int) (ch - 0x2580) + 4) / 8;
+        sx_fill(c, f, x0, y0 + h - k, w, k);
+    } else if (ch <= 0x258F) {                      /* left eighths: ▉ 7 … ▏ 1 */
+        int k = (w * (int) (0x2590 - ch) + 4) / 8;
+        sx_fill(c, f, x0, y0, k > 0 ? k : 1, h);
+    } else if (ch == 0x2590) {
+        sx_fill(c, f, x0 + w / 2, y0, w - w / 2, h);
+    } else if (ch <= 0x2593) {                      /* shades: ░ ▒ ▓ */
+        XftColor m = color(mix_rgb(fg, bg, 25 * (int) (ch - 0x2590)));
+        sx_fill(c, &m, x0, y0, w, h);
+    } else if (ch == 0x2594) {
+        sx_fill(c, f, x0, y0, w, h / 8 > 0 ? h / 8 : 1);
+    } else if (ch == 0x2595) {
+        int k = w / 8 > 0 ? w / 8 : 1;
+        sx_fill(c, f, x0 + w - k, y0, k, h);
+    } else {                                        /* quadrants: 1 upper left, 2 upper right, 4 lower left, 8 lower right */
+        static const uint8_t Q[10] = { 4, 8, 1, 13, 9, 7, 11, 2, 6, 14 };
+        int q = Q[ch - 0x2596], hw = w / 2, hh = h / 2;
+        if (q & 1) sx_fill(c, f, x0, y0, hw, hh);
+        if (q & 2) sx_fill(c, f, x0 + hw, y0, w - hw, hh);
+        if (q & 4) sx_fill(c, f, x0, y0 + hh, hw, h - hh);
+        if (q & 8) sx_fill(c, f, x0 + hw, y0 + hh, w - hw, h - hh);
+    }
+}
+
+/* one box drawing or block character in the cell at x0, y0 */
+static void draw_art(SxCanvas *c, uint32_t ch, int x0, int y0, const XftColor *f, uint32_t fg, uint32_t bg)
+{
+    if (ch >= 0x2580) {
+        draw_block(c, ch, x0, y0, f, fg, bg);
+        return;
+    }
+    int w = T.cw, h = T.ch, x1 = x0 + w, y1 = y0 + h;
+    int lt = (h + 8) / 16 > 0 ? (h + 8) / 16 : 1;  /* light; heavy twice that; double: two light lines ± d */
+    int d = 2 * lt > 2 ? 2 * lt : 2;
+    int cx = x0 + w / 2, cy = y0 + h / 2;
+    if (ch >= 0x2571 && ch <= 0x2573) {             /* ╱ ╲ ╳ */
+        if (ch != 0x2572)
+            sx_line(c, f, x1, y0, x0, y1, lt);
+        if (ch != 0x2571)
+            sx_line(c, f, x0, y0, x1, y1, lt);
+        return;
+    }
+    unsigned v = BOX[ch - 0x2500];
+    int a[4] = { (int) (v & 3), (int) (v >> 2 & 3), (int) (v >> 4 & 3), (int) (v >> 6 & 3) };   /* left up right down */
+    int dash = (int) (v >> 8 & 7);
+#define THICK(k) ((k) == 2 ? 2 * lt : lt)
+    if (dash) {                                     /* ┄ ┆ …: the whole cell, in pieces */
+        int horiz = a[0] != 0, t = THICK(horiz ? a[0] : a[1]), len = horiz ? w : h;
+        for (int i = 0; i < dash; i++) {
+            int from = len * i / dash, piece = len * 3 / (5 * dash) > 0 ? len * 3 / (5 * dash) : 1;
+            if (horiz)
+                sx_fill(c, f, x0 + from, cy - t / 2, piece, t);
+            else
+                sx_fill(c, f, cx - t / 2, y0 + from, t, piece);
+        }
+        return;
+    }
+    if (v >> 11 & 1) {                              /* ╭ ╮ ╯ ╰: straight to the edges, a quarter circle between */
+        static const double CS[9][2] = { { 1, 0 }, { .981, .195 }, { .924, .383 }, { .831, .556 }, { .707, .707 },
+                                         { .556, .831 }, { .383, .924 }, { .195, .981 }, { 0, 1 } };
+        int r = (w < h ? w : h) / 2, sx = a[2] ? 1 : -1, sy = a[3] ? 1 : -1;
+        int ox = cx + sx * r, oy = cy + sy * r;
+        sx_fill(c, f, cx - lt / 2, sy > 0 ? oy : y0, lt, sy > 0 ? y1 - oy : oy - y0);
+        sx_fill(c, f, sx > 0 ? ox : x0, cy - lt / 2, sx > 0 ? x1 - ox : ox - x0, lt);
+        double fx = cx - lt / 2 + lt / 2.0, fy = cy - lt / 2 + lt / 2.0;   /* the straight lines' middles */
+        double px = fx, py = fy + sy * r;
+        for (int i = 1; i < 9; i++) {
+            double nx = fx + sx * r - sx * r * CS[i][0], ny = fy + sy * r - sy * r * CS[i][1];
+            sx_line(c, f, px, py, nx, ny, lt);
+            px = nx, py = ny;
+        }
+        return;
+    }
+    /* light and heavy arms: from the edge to the middle, a square in the middle joins them; a lone
+     * arm meeting double lines stops at them (╡) or reaches the far one in a corner (╒) */
+    int horiz_dbl = a[0] == 3 || a[2] == 3, vert_dbl = a[1] == 3 || a[3] == 3;
+    int tv = 0, th = 0;
+    for (int k = 0; k < 4; k++) {
+        if (a[k] != 1 && a[k] != 2)
+            continue;
+        int t = THICK(a[k]), opp = a[(k + 2) & 3], vert = k & 1, mid = vert ? cy : cx;
+        int perp_dbl = vert ? horiz_dbl : vert_dbl, both = vert ? a[0] == 3 && a[2] == 3 : a[1] == 3 && a[3] == 3;
+        /* where it ends (left, up) or starts (right, down); the double lines across lie at mid ± d */
+        int at = mid;
+        if (!opp && perp_dbl) {
+            if (k < 2)
+                at = both ? mid - d - lt / 2 + lt : mid + d - lt / 2 + lt;   /* to the near line, or past the far one */
+            else
+                at = both ? mid + d - lt / 2 : mid - d - lt / 2;
+        }
+        if (vert)
+            tv = t > tv ? t : tv;
+        else
+            th = t > th ? t : th;
+        switch (k) {
+        case 0: sx_fill(c, f, x0, cy - t / 2, at - x0, t); break;
+        case 1: sx_fill(c, f, cx - t / 2, y0, t, at - y0); break;
+        case 2: sx_fill(c, f, at, cy - t / 2, x1 - at, t); break;
+        case 3: sx_fill(c, f, cx - t / 2, at, t, y1 - at); break;
+        }
+    }
+    if ((tv || th) && !horiz_dbl && !vert_dbl)     /* with double lines the arms meet by themselves */
+        sx_fill(c, f, cx - (tv ? tv : th) / 2, cy - (th ? th : tv) / 2, tv ? tv : th, th ? th : tv);
+    /* double arms: two light lines; where each starts depends on what's beside it (╔ ╠ ╬ ╒ ╞) */
+    for (int k = 0; k < 4; k++) {
+        if (a[k] != 3)
+            continue;
+        int vert = k & 1;
+        for (int side = -1; side <= 1; side += 2) { /* the line on the up / left side, then down / right */
+            int beside = vert ? a[side < 0 ? 0 : 2] : a[side < 0 ? 1 : 3];
+            int other = vert ? a[side < 0 ? 2 : 0] : a[side < 0 ? 3 : 1];
+            int start;                              /* signed: how far before (-) or past (+) the middle it starts */
+            if (beside == 3)
+                start = d;                          /* at the double line beside it: an inner corner */
+            else if (beside)
+                start = 0;                          /* at the single line beside it */
+            else
+                start = other == 3 ? -d : other ? 0 : -d;   /* outer corner, at a single line, or straight on */
+            int pos = (vert ? cx : cy) + side * d - lt / 2;
+            switch (k) {
+            case 0: sx_fill(c, f, x0, pos, cx - start + lt - lt / 2 - x0, lt); break;
+            case 1: sx_fill(c, f, pos, y0, lt, cy - start + lt - lt / 2 - y0); break;
+            case 2: sx_fill(c, f, cx + start - lt / 2, pos, x1 - (cx + start - lt / 2), lt); break;
+            case 3: sx_fill(c, f, pos, cy + start - lt / 2, lt, y1 - (cy + start - lt / 2)); break;
+            }
+        }
+    }
+#undef THICK
+}
+
 /* the line shown in row y of the window, counting the scrollback we're looking at */
 static const Cell *shown_line(int y, int *width)
 {
@@ -1139,7 +1316,7 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
                 if (cell->attr & A_DIM)
                     cfg = (cfg >> 1) & 0x7f7f7f;
                 int ink = cell->ch && cell->ch != ' ';
-                XftFont *cf = ink ? font_for(cell->ch, cell->attr) : NULL;
+                XftFont *cf = !ink ? NULL : drawn_art(cell->ch) ? BOX_FONT : font_for(cell->ch, cell->attr);
                 int cl = cell->attr & (A_UNDER | A_STRIKE);
                 if (x > start) {
                     /* a blank cell joins any run with its background; ink must match the run's */
@@ -1159,7 +1336,7 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
                     spec[n].x = (short) (T.pad + x * T.cw);
                     spec[n].y = (short) (py + T.font->ascent);
                     n++;
-                    if (cell->comb && n < (int) (sizeof spec / sizeof spec[0])) {   /* its mark, on it */
+                    if (cell->comb && cf != BOX_FONT && n < (int) (sizeof spec / sizeof spec[0])) {   /* its mark, on it */
                         spec[n] = spec[n - 1];
                         spec[n].ucs4 = cell->comb;
                         n++;
@@ -1174,7 +1351,10 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
             }
             if (n || lines) {
                 XftColor f = color(fg);
-                if (n)
+                if (n && font == BOX_FONT)
+                    for (int i = 0; i < n; i++)
+                        draw_art(c, spec[i].ucs4, spec[i].x, py, &f, fg, bg);
+                else if (n)
                     XftDrawCharSpec(c->xft, &f, font, spec, n);
                 if (lines & A_UNDER)
                     sx_fill(c, &f, px, py + T.font->ascent + 1, pw, 1);
