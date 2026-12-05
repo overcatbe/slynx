@@ -124,10 +124,12 @@ typedef struct {
     char *secret;
     size_t len;
     int text;
+    char path[256];                 /* its object path: sx_secret_delete takes it */
 } SxSecretItem;
 int sx_secret_list(SxSecretItem *out, int max);             /* how many */
 int sx_secret_attr(const SxSecretItem *it, const char *key, char *out, size_t n);   /* 1 found */
 void sx_secret_list_free(SxSecretItem *items, int n);       /* the secrets wiped and freed */
+int sx_secret_delete(const char *path);                      /* that item gone from the keyring; 1 done */
 /* the language, done by sx_open; call it first where a program prints before it (--help) */
 void sx_language_init(void);
 int sx_languages(char (*out)[32], int max);

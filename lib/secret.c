@@ -7,8 +7,10 @@
  *   sx_secret_get(attrs, out, n)              the first unlocked item with these attributes
  *   sx_secret_store(label, attrs, secret)     an item in the default collection (replacing one alike)
  *   sx_secret_clear(attrs)                    every item with these attributes gone
- *   sx_secret_list(out, max)                  every unlocked item: label, attributes, secret (slynxvault's
- *                                             import; sx_secret_list_free wipes the secrets)
+ *   sx_secret_list(out, max)                  every unlocked item: label, attributes, secret, its path
+ *                                             (slynxsys's keyring list, slynxvault's import; sx_secret_list_free
+ *                                             wipes the secrets)
+ *   sx_secret_delete(path)                    one item gone
  *
  * attrs: key, value, key, value, …, NULL. A "plain" session: the bus is this machine's own and only
  * yours. Nothing answers, or the collection is locked: 0, and the program asks you instead. Secrets
@@ -251,6 +253,7 @@ int sx_secret_list(SxSecretItem *out, int max)
     for (int i = 0; i < n; i++) {
         SxSecretItem *it = &out[got];
         memset(it, 0, sizeof *it);
+        snprintf(it->path, sizeof it->path, "%s", paths[i]);
         DBusMessageIter v, d, e;
         DBusMessage *r = item_prop(c, paths[i], "Label", &v);
         if (r) {
@@ -346,4 +349,25 @@ void sx_secret_list_free(SxSecretItem *items, int n)
             free(items[i].secret);
             items[i].secret = NULL;
         }
+}
+
+int sx_secret_delete(const char *path)
+{
+    DBusConnection *c = bus();
+    if (!c || !path || !*path)
+        return 0;
+    /* Item.Delete() → the prompt to show, "/" when none is needed (ours never needs one) */
+    DBusMessage *m = dbus_message_new_method_call(SS_DEST, path, "org.freedesktop.Secret.Item", "Delete");
+    DBusMessage *r = dbus_connection_send_with_reply_and_block(c, m, 5000, NULL);
+    dbus_message_unref(m);
+    int ok = 0;
+    DBusMessageIter ri;
+    if (r && dbus_message_iter_init(r, &ri) && dbus_message_iter_get_arg_type(&ri) == DBUS_TYPE_OBJECT_PATH) {
+        const char *prompt;
+        dbus_message_iter_get_basic(&ri, &prompt);
+        ok = !strcmp(prompt, "/");
+    }
+    if (r)
+        dbus_message_unref(r);
+    return ok;
 }

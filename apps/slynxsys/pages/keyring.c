@@ -1,7 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* Security → Passwords & keyring: the keyring, where programs keep their own secrets. Your own
- * passwords are slynxvault's (Programs → slynxvault, pages/vault.c); a line here points there.
+/* Security → Passwords & keyring: the keyring, where programs keep their own secrets, and what's in
+ * it: every entry in a list the whole width, found as you type, each row with its icons: show (a
+ * window by the row: the secret under dots until Hide is off, its attributes), copy (gone from the
+ * clipboard after 45 seconds; a program's binary key can't be), delete (asks first). Read through
+ * the Secret Service, so whatever keyring answers (slynx's, gnome-keyring …), while it's open.
+ * Your own passwords are slynxvault's (Programs → slynxvault, pages/vault.c); a line points there.
  *
  * On top, the keyring (slynx-keyring, where programs keep their secrets): while it isn't in use,
  * "Move to the slynx keyring…" asks for the login password, runs slynx-keyring --move
@@ -21,7 +25,7 @@
 #include <string.h>
 #include <unistd.h>
 
-enum { G_KR_OFF = 1, G_KR_ON, G_KR_NOPAM, G_KR_OUT };
+enum { G_KR_OFF = 1, G_KR_ON, G_KR_NOPAM, G_KR_OUT, G_KL_NONE };
 
 /* ---- the keyring's state (sys.h) ---- */
 static void home_path(char *out, size_t n, const char *xdg, const char *fallback, const char *rest)
@@ -359,6 +363,204 @@ static void on_out(SxWidget *w, void *data)
                 data ? DEL : OFF, 2, &o, out_answer, data);
 }
 
+/* ---- what's in the keyring: a list, as the vault's ---- */
+#define KL_MAX 2000
+#define KL_CLIP_MS 45000
+enum { KA_SHOW, KA_COPY, KA_DELETE, N_KACTS };
+static const char *const KA_ICON[N_KACTS] = { "view-reveal", "dialog-password", "edit-delete" };
+static const char *const KA_TIP[N_KACTS] = { N_("Show"), N_("Copy"), N_("Delete") };
+
+static struct {
+    SxSecretItem *it;               /* every entry, its secret too: wiped when the page goes */
+    int n;
+    char (*names)[320];             /* what the list shows */
+    int *shown;
+    const char **labels;
+    int n_shown;
+    SxWidget *search, *list, *none;
+    int picked;                     /* index into it, -1 none */
+    SysDialog *view;
+    SxWidget *v_sec, *v_hide, *v_attrs;
+} KL = { .picked = -1 };
+
+static void kl_free(void)
+{
+    if (KL.view) {
+        SysDialog *d = KL.view;
+        KL.view = NULL;
+        sys_dialog_close(d);
+    }
+    if (KL.it)
+        sx_secret_list_free(KL.it, KL.n);
+    free(KL.it), free(KL.names), free(KL.shown), free(KL.labels);
+    KL.it = NULL, KL.names = NULL, KL.shown = NULL, KL.labels = NULL;
+    KL.n = KL.n_shown = 0;
+    KL.picked = -1;
+}
+
+static void kl_fill(void)
+{
+    if (!KL.list || !sys_form_is(P.form, P.token))
+        return;
+    const char *q = sx_entry_get(KL.search);
+    KL.n_shown = 0;
+    for (int i = 0; i < KL.n; i++) {
+        if (*q && !sx_fold_contains(KL.names[i], q) && !sx_fold_contains(KL.it[i].attrs, q))
+            continue;
+        KL.shown[KL.n_shown] = i;
+        KL.labels[KL.n_shown++] = KL.names[i];
+    }
+    sx_list_set_items(KL.list, KL.labels, KL.n_shown, -1);
+    for (int i = 0; i < KL.n_shown; i++)
+        sx_list_row_actions(KL.list, i, KA_ICON, KA_TIP, N_KACTS);
+    form_show_group(P.form, G_KL_NONE, KL.n == 0);
+}
+
+static int by_label(const void *a, const void *b)
+{
+    return strcasecmp(((const SxSecretItem *) a)->label, ((const SxSecretItem *) b)->label);
+}
+
+static void kl_read(void)
+{
+    kl_free();
+    KL.it = calloc(KL_MAX, sizeof *KL.it);
+    KL.n = KL.it ? sx_secret_list(KL.it, KL_MAX) : 0;
+    qsort(KL.it, (size_t) KL.n, sizeof *KL.it, by_label);
+    KL.names = calloc((size_t) KL.n + 1, sizeof *KL.names);
+    KL.shown = calloc((size_t) KL.n + 1, sizeof *KL.shown);
+    KL.labels = calloc((size_t) KL.n + 1, sizeof *KL.labels);
+    for (int i = 0; i < KL.n && KL.names; i++)
+        snprintf(KL.names[i], sizeof KL.names[i], KL.it[i].text ? "%s" : _("%s (a program's key)"),
+                 *KL.it[i].label ? KL.it[i].label : _("unnamed"));
+    kl_fill();
+}
+
+static void kl_show_fill(void)
+{
+    if (!KL.view || KL.picked < 0 || KL.picked >= KL.n)
+        return;
+    const SxSecretItem *it = &KL.it[KL.picked];
+    char shown[600];
+    if (!it->text)
+        snprintf(shown, sizeof shown, ngettext("a program's key, %d byte", "a program's key, %d bytes", (int) it->len),
+                 (int) it->len);
+    else if (sx_check_get(KL.v_hide)) {
+        int n = (int) it->len > 20 ? 20 : (int) it->len;
+        for (int i = 0; i < n; i++)
+            memcpy(shown + 3 * i, "•", 3);
+        shown[3 * n] = 0;
+    } else
+        snprintf(shown, sizeof shown, "%.*s", (int) it->len, it->secret);
+    sx_label_set(KL.v_sec, shown);
+    sx_textbox_set(KL.v_attrs, it->attrs);
+    sx_window_relayout(form_window(sys_dialog_form(KL.view)));
+}
+
+static void kl_copy(int i)
+{
+    if (i < 0 || i >= KL.n)
+        return;
+    if (!KL.it[i].text) {
+        sys_status(_("A program's key: nothing a person can paste."));
+        return;
+    }
+    sx_clip_set(sys_app(), KL.it[i].secret, KL_CLIP_MS);
+    sys_status(_("The password is on the clipboard for 45 seconds."));
+}
+
+static void kl_view_gone(SysDialog *d, void *data)
+{
+    (void) d; (void) data;
+    KL.view = NULL;
+}
+
+static void kl_on_hide(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    kl_show_fill();
+}
+
+static void kl_view_button(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    kl_copy(KL.picked);
+}
+
+static void kl_show(void)
+{
+    if (KL.view)
+        sys_dialog_close(KL.view);
+    KL.view = sys_dialog_new(KL.names[KL.picked], "", 640, 460, kl_view_gone, NULL);
+    if (!KL.view)
+        return;
+    SysForm *f = sys_dialog_form(KL.view);
+    SxWindow *win = form_window(f);
+    KL.v_sec = sx_label_new(win, "", SX_LABEL_NORMAL);
+    KL.v_hide = sx_toggle_new(win, _("Hide"), 1);    /* dots first: nobody behind you reads it */
+    sx_widget_on_change(KL.v_hide, kl_on_hide, NULL);
+    SxWidget *pl[] = { KL.v_sec, KL.v_hide };
+    form_line(f, N_("Secret"), pl, 2);
+    KL.v_attrs = sx_textbox_new(win, "", 5);
+    form_row(f, N_("Attributes"), KL.v_attrs);
+    if (KL.it[KL.picked].text)
+        sys_dialog_button(KL.view, _("Copy"), SX_BUTTON_ACCENT, kl_view_button);
+    sys_dialog_ready(KL.view);
+    sys_dialog_near_pointer(KL.view);
+    kl_show_fill();
+}
+
+static void kl_delete_answer(int button, const char *text, int ticked, void *data)
+{
+    (void) text; (void) ticked;
+    char *path = data;
+    if (button == 1 && sys_form_is(P.form, P.token)) {
+        sys_status(sx_secret_delete(path) ? _("Deleted from the keyring.") : _("The keyring didn't delete it."));
+        kl_read();
+    }
+    free(path);
+}
+
+static void kl_on_action(SxWidget *w, int row, int act, void *data)
+{
+    (void) w; (void) data;
+    if (row < 0 || row >= KL.n_shown)
+        return;
+    KL.picked = KL.shown[row];
+    if (act == KA_SHOW)
+        kl_show();
+    else if (act == KA_COPY)
+        kl_copy(KL.picked);
+    else if (act == KA_DELETE) {
+        char q[700];
+        snprintf(q, sizeof q, _("Delete %s from the keyring? The program that keeps it there loses it."),
+                 KL.names[KL.picked]);
+        const char *const B[] = { _("Cancel"), _("Delete") };
+        SxAskOpts o = { .select_to = -1, .danger = 1 };
+        sx_ask_full(sys_app(), form_window(P.form), _("Delete from the keyring"), q, B, 2, &o, kl_delete_answer,
+                    strdup(KL.it[KL.picked].path));
+    }
+}
+
+static void kl_on_search(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    kl_fill();
+}
+
+static void kl_on_reload(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    kl_read();
+}
+
+static void kl_page_gone(SysForm *f, void *data)   /* another page: the secrets go from memory */
+{
+    (void) f; (void) data;
+    kl_free();
+    KL.list = KL.search = KL.none = NULL;
+}
+
 static void on_to_vault(SxWidget *w, void *data)   /* your passwords: Programs → slynxvault */
 {
     (void) w; (void) data;
@@ -369,6 +571,7 @@ static void on_to_vault(SxWidget *w, void *data)   /* your passwords: Programs �
 static void load(SysForm *f)
 {
     kr_show(f);
+    kl_read();
 }
 
 static SxWidget *button(SxWindow *win, const char *text, SxCallback cb)
@@ -413,11 +616,26 @@ static void build(SysForm *f)
     sx_widget_on_change(out[1], on_out, (void *) 1);
     form_line_left(f, out, 2);
     form_group(f, 0);
-    form_heading(f, N_("Passwords"));
     form_text(f, N_("Your own logins are slynxvault's: Programs → slynxvault."));
     SxWidget *to = button(win, _("Open slynxvault"), on_to_vault);
     form_line_left(f, &to, 1);
+
+    /* what's in it, the whole width, last: nothing under the list */
+    form_heading(f, N_("In the keyring"));
+    form_group(f, G_KL_NONE);
+    form_text(f, N_("Nothing to show: the keyring is empty, locked, or none answers."));
     form_group(f, 0);
+    form_full_width(f);
+    KL.search = sx_entry_new(win, "", _("Find… (a part of the name)"));
+    sx_entry_chars(KL.search, 34);
+    sx_entry_live(KL.search, 1);
+    sx_widget_on_change(KL.search, kl_on_search, NULL);
+    SxWidget *rl = button(win, _("Read again"), kl_on_reload);
+    form_item(f, KL.search, &rl, 1);
+    KL.list = sx_list_new(win, NULL, 0, -1);
+    sx_list_on_action(KL.list, kl_on_action, NULL);
+    form_fill(f, KL.list, 280, 60);
+    form_on_free(f, kl_page_gone, NULL);
 }
 
 const SysPage page_keyring = {
