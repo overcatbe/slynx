@@ -42,6 +42,8 @@ typedef struct {
 static const SlynxKey SLYNX_KEYS[] = {
     { "run",         N_("Run a command"),                    "Alt+F2" },
     { "menu",        N_("Open the menu"),                    "Alt+F1, Ctrl+Escape" },
+    /* "Super" here: Super tapped alone (no Super key, a Model M: another key instead) */
+    { "control",     N_("Open slynxcontrol"),                "Super" },
     { "terminal",    N_("Open a terminal"),                  "Ctrl+Alt+T" },
     { "files",       N_("Open the file manager"),            "Super+E" },
     { "lock",        N_("Lock the screen"),                  "Super+L, Ctrl+Alt+L" },

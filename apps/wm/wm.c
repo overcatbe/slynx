@@ -2428,6 +2428,7 @@ static void sw_start(int back)
  * key comes along (Super + something: kept for shortcuts). Released alone: slynxcontrol starts;
  * it takes the keyboard itself and closes on Super or Esc. */
 static int SUPER_DOWN, SUPER_OTHER;
+static int SUPER_TAP = 1;               /* the tap opens it (slynxsys → Keys: "Super" among its keys) */
 static pid_t CONTROL_PID;
 
 static void start_control(void)
@@ -2481,7 +2482,7 @@ static void on_key_release(XKeyEvent *e)
     }
     if ((ks == XK_Super_L || ks == XK_Super_R) && SUPER_DOWN) {
         SUPER_DOWN = 0;
-        if (!SUPER_OTHER)
+        if (!SUPER_OTHER && SUPER_TAP)
             start_control();
     }
 }
@@ -2625,6 +2626,7 @@ static void ungrab_binds(void)
 static void load_keys(void)
 {
     ungrab_binds();
+    SUPER_TAP = 0;                      /* on when "Super" is among slynxcontrol's keys */
     for (int a = 0; a < SLYNX_N_KEYS + SLYNX_MAX_OWN; a++) {
         const char *v;
         char name[48];
@@ -2653,6 +2655,13 @@ static void load_keys(void)
                 *next++ = 0;
             KeySym ks;
             unsigned mods;
+            if (a < SLYNX_N_KEYS && !strcmp(SLYNX_KEYS[a].id, "control")) {
+                char t[32];             /* "Super" alone: the tap (Super stays grabbed anyway) */
+                if (sscanf(one, " %31s", t) == 1 && (!strcasecmp(t, "Super") || !strcasecmp(t, "Win"))) {
+                    SUPER_TAP = 1;
+                    continue;
+                }
+            }
             if (!slynx_key_parse(one, &ks, &mods)) {
                 while (*one == ' ')
                     one++;
@@ -2778,6 +2787,8 @@ static void key_action(int a)
         start_menu_with("--run");
     else if (!strcmp(id, "menu"))
         start_menu_with("");
+    else if (!strcmp(id, "control"))
+        start_control();                /* its own key (no Super key on that keyboard) */
     else if (!strcmp(id, "terminal"))
         sx_spawn_terminal(NULL, getenv("HOME"));
     else if (!strcmp(id, "files"))
