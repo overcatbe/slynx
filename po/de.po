@@ -25,9 +25,8 @@ msgid "Holidays: %s, Nager.Date"
 msgstr "Feiertage: %s, Nager.Date"
 
 #: apps/cal/main.c:521 apps/slynxsys/pages/programs.c:843
-#, fuzzy
 msgid "slynxcal"
-msgstr "slynxclip"
+msgstr "slynxcal"
 
 #: apps/cal/main.c:529 apps/slynxsys/pages/updates.c:304
 #, c-format
@@ -5820,11 +5819,11 @@ msgstr "Auf jeder Arbeitsfläche"
 
 #: apps/nav/main.c:858
 msgid "Add to a bar…"
-msgstr ""
+msgstr "Zu einer Leiste hinzufügen…"
 
 #: apps/nav/main.c:858
 msgid "Add to a bar… (no program found for it)"
-msgstr ""
+msgstr "Zu einer Leiste hinzufügen… (kein Programm dazu gefunden)"
 
 #: apps/power/main.c:359
 #, c-format
@@ -10502,87 +10501,75 @@ msgstr ""
 "festgelegt (text/calendar); gibt es einen, steht sein Knopf unter dem Monat."
 
 #: apps/slynxsys/pages/programs.c:880
-#, fuzzy
 msgid "Menu (the S)"
-msgstr "Menütaste"
+msgstr "Menü (das S)"
 
 #: apps/slynxsys/pages/programs.c:881
-#, fuzzy
 msgid "Open windows"
-msgstr "Neues Fenster"
+msgstr "Offene Fenster"
 
 #: apps/slynxsys/pages/programs.c:882
 msgid "Tray"
-msgstr ""
+msgstr "Tray"
 
 #: apps/slynxsys/pages/programs.c:886
-#, fuzzy
 msgid "Clipboard"
-msgstr "In die Zwischenablage kopieren"
+msgstr "Zwischenablage"
 
 #: apps/slynxsys/pages/programs.c:933 apps/slynxsys/pages/programs.c:1239
 #: apps/slynxsys/pages/programs.c:1374
 msgid "Top"
-msgstr ""
+msgstr "Oben"
 
 #: apps/slynxsys/pages/programs.c:933
-#, fuzzy
 msgid "Left side"
-msgstr "Links"
+msgstr "Linke Seite"
 
 #: apps/slynxsys/pages/programs.c:934 apps/slynxsys/pages/programs.c:1239
 #: apps/slynxsys/pages/programs.c:1374
-#, fuzzy
 msgid "Bottom"
-msgstr "Unten links"
+msgstr "Unten"
 
 #: apps/slynxsys/pages/programs.c:934
-#, fuzzy
 msgid "Right side"
-msgstr "Rechtsklick"
+msgstr "Rechte Seite"
 
 #: apps/slynxsys/pages/programs.c:1023
 #, c-format
 msgid "Open windows moved here from bar %d."
-msgstr ""
+msgstr "Die offenen Fenster sind von Leiste %d hierher gewandert."
 
 #: apps/slynxsys/pages/programs.c:1122 apps/slynxsys/pages/programs.c:1141
 msgid "A drawer's name can't be empty or have , ; [ ] | = in it."
-msgstr ""
+msgstr "Der Name einer Schublade darf nicht leer sein und kein , ; [ ] | = enthalten."
 
 #: apps/slynxsys/pages/programs.c:1170
-#, fuzzy
 msgid "New drawer"
-msgstr "Neuer Ordner"
+msgstr "Neue Schublade"
 
 #: apps/slynxsys/pages/programs.c:1171
 msgid "Its name (drag programs into it; the first is on its face):"
-msgstr ""
+msgstr "Ihr Name (zieh Programme hinein; das erste ist auf ihrer Vorderseite):"
 
 #: apps/slynxsys/pages/programs.c:1175
-#, fuzzy
 msgid "Rename drawer"
-msgstr "Kategorie umbenennen"
+msgstr "Schublade umbenennen"
 
 #: apps/slynxsys/pages/programs.c:1194
-#, fuzzy
 msgid "Remove the drawer, with its programs"
-msgstr "Aus dem Menü entfernen, samt ihren Programmen"
+msgstr "Die Schublade entfernen, mit ihren Programmen"
 
 #: apps/slynxsys/pages/programs.c:1194
-#, fuzzy
 msgid "Remove from this bar"
-msgstr "Aus dem Menü entfernen"
+msgstr "Von dieser Leiste entfernen"
 
 #: apps/slynxsys/pages/programs.c:1198 apps/slynxsys/pages/programs.c:1295
-#, fuzzy
 msgid "New drawer…"
-msgstr "Neuer Ordner …"
+msgstr "Neue Schublade…"
 
 #: apps/slynxsys/pages/programs.c:1237
-#, fuzzy
 msgid "Show this bar"
-msgstr "Leiste zeigen"
+msgstr "Diese Leiste zeigen"
 
 #: apps/slynxsys/pages/programs.c:1239 apps/slynxsys/pages/programs.c:1375
 #: apps/slynxsys/pages/screen.c:635
@@ -10596,11 +10583,11 @@ msgstr "Rechts"
 
 #: apps/slynxsys/pages/programs.c:1240
 msgid "Edge"
-msgstr ""
+msgstr "Rand"
 
 #: apps/slynxsys/pages/programs.c:1242
 msgid "Full length (else as long as what is on it, centred)"
-msgstr ""
+msgstr "Ganze Länge (sonst so lang wie ihr Inhalt, mittig)"
 
 #: apps/slynxsys/pages/programs.c:1243 apps/slynxsys/pages/terminal.c:641
 msgid "%"
@@ -10612,26 +10599,23 @@ msgid ""
 "thick it is in pixels (its height, or its width at the left or right), 20 at "
 "least; its icons and text follow. 0: as the font asks. Left and right: a "
 "standing bar, icons only unless it is wide."
-msgstr ""
+msgstr "Ein Rand, eine Leiste: ein Rand mit einer anderen Leiste kann nicht der dieser sein. Größe: wie dick sie ist, in Pixeln (ihre Höhe, oder links und rechts ihre Breite), mindestens 20; Symbole und Text passen sich an. 0: wie die Schrift es verlangt. Links und rechts: eine stehende Leiste, nur Symbole, außer sie ist breit."
 
 #: apps/slynxsys/pages/programs.c:1249
-#, fuzzy
 msgid "Always visible"
-msgstr "Nicht sichtbar."
+msgstr "Immer sichtbar"
 
 #: apps/slynxsys/pages/programs.c:1250
 msgid "Intelligent (hides while a window lies over it)"
-msgstr ""
+msgstr "Intelligent (verschwindet, solange ein Fenster darüber liegt)"
 
 #: apps/slynxsys/pages/programs.c:1251
-#, fuzzy
 msgid "Auto (shows when the mouse comes to its edge)"
-msgstr "Ausblenden, bis die Maus an den unteren Rand kommt"
+msgstr "Automatisch (erscheint, wenn die Maus an ihren Rand kommt)"
 
 #: apps/slynxsys/pages/programs.c:1252
-#, fuzzy
 msgid "Hiding"
-msgstr "Überschriften"
+msgstr "Verstecken"
 
 #: apps/slynxsys/pages/programs.c:1254
 msgid "Time (14:05)"
@@ -10647,54 +10631,52 @@ msgstr "Mit Sekunden (14:05:09)"
 
 #: apps/slynxsys/pages/programs.c:1257
 msgid "Open windows: one button per program"
-msgstr ""
+msgstr "Offene Fenster: ein Knopf pro Programm"
 
 #: apps/slynxsys/pages/programs.c:1268
 msgid "Bar 1"
-msgstr ""
+msgstr "Leiste 1"
 
 #: apps/slynxsys/pages/programs.c:1268
 msgid "Bar 2"
-msgstr ""
+msgstr "Leiste 2"
 
 #: apps/slynxsys/pages/programs.c:1268
 msgid "Bar 3"
-msgstr ""
+msgstr "Leiste 3"
 
 #: apps/slynxsys/pages/programs.c:1268
 msgid "Bar 4"
-msgstr ""
+msgstr "Leiste 4"
 
 #: apps/slynxsys/pages/programs.c:1279
 msgid "What can be on a bar"
-msgstr ""
+msgstr "Was auf eine Leiste kann"
 
 #: apps/slynxsys/pages/programs.c:1280
-#, fuzzy
 msgid "Find…"
-msgstr "Suchen"
+msgstr "Suchen…"
 
 #: apps/slynxsys/pages/programs.c:1289
-#, fuzzy
 msgid "This bar"
-msgstr "Dieser Rechner"
+msgstr "Diese Leiste"
 
 #: apps/slynxsys/pages/programs.c:1313
 msgid "Widgets"
-msgstr ""
+msgstr "Elemente"
 
 #: apps/slynxsys/pages/programs.c:1346
 #, c-format
 msgid ""
 "%s is on bar %d now, at the end of its left side: put it where you like, "
 "then Apply."
-msgstr ""
+msgstr "%s ist jetzt auf Leiste %d, am Ende ihrer linken Seite: schieb es, wohin du willst, dann Übernehmen."
 
 #: apps/slynxsys/pages/programs.c:1376
 #, c-format
 msgid ""
 "Not saved: bar %d and bar %d are both on one edge (%s). One edge, one bar."
-msgstr ""
+msgstr "Nicht gespeichert: Leiste %d und Leiste %d sind beide am selben Rand (%s). Ein Rand, eine Leiste."
 
 #: apps/slynxsys/pages/programs.c:1388
 msgid "Saved, but slynxbar isn't installed."
