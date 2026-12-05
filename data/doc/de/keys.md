@@ -118,3 +118,12 @@ slynx-Programme legen, was du oft tust, auf Tasten. Hier ist die Liste.
 | Umschalt + jede Bewegung | auswählen |
 | Tab / Umschalt+Tab | einrücken / ausrücken (auch eine ganze Auswahl) |
 | Doppelklick, Dreifachklick | ein Wort auswählen, die Zeile |
+
+## slynxvault (deine Passwörter)
+
+| Tasten | Was |
+|---|---|
+| Strg+F | suchen |
+| Strg+N | ein neuer Eintrag |
+| Strg+S | speichern |
+| Strg+L | sperren |

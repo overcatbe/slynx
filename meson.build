@@ -224,14 +224,14 @@ install_subdir('data/icons/slynx', install_dir : get_option('datadir') / 'icons'
 # and look in hicolor, the one every icon theme falls back to. Ours colour themselves from the theme
 # (currentColor); these copies have the slynx blue in them instead
 sed = find_program('sed')
-foreach app : ['slynxterm', 'slynxsys', 'slynxtraffic', 'slynxedit', 'millersx', 'slynxsvg', 'slynxshot', 'slynxview']
+foreach app : ['slynxterm', 'slynxsys', 'slynxtraffic', 'slynxedit', 'millersx', 'slynxsvg', 'slynxshot', 'slynxview', 'slynxvault']
   custom_target('hicolor-' + app, input : 'data/icons/slynx/scalable/apps/' + app + '.svg', output : app + '.svg',
     command : [sed, '-e', 's/class="slynx-1" stop-color="currentColor"/stop-color="#5c9cf5"/',
                     '-e', 's/class="slynx-2" stop-color="currentColor"/stop-color="#5ce9f5"/', '@INPUT@'],
     capture : true, install : true, install_dir : get_option('datadir') / 'icons' / 'hicolor' / 'scalable' / 'apps')
 endforeach
 # so menus find them
-install_data('data/applications/slynxterm.desktop', 'data/applications/slynxsys.desktop', 'data/applications/slynxtraffic.desktop', 'data/applications/slynxedit.desktop', 'data/applications/millersx.desktop', 'data/applications/slynxsvg.desktop', 'data/applications/slynxshot.desktop', 'data/applications/slynxview.desktop', 'data/applications/aicovesx.desktop', 'data/applications/slynx-mimeapps.list',
+install_data('data/applications/slynxterm.desktop', 'data/applications/slynxsys.desktop', 'data/applications/slynxtraffic.desktop', 'data/applications/slynxedit.desktop', 'data/applications/millersx.desktop', 'data/applications/slynxsvg.desktop', 'data/applications/slynxshot.desktop', 'data/applications/slynxview.desktop', 'data/applications/aicovesx.desktop', 'data/applications/slynxvault.desktop', 'data/applications/slynx-mimeapps.list',
   install_dir : get_option('datadir') / 'applications')
 
 # after every install: old names away, the menu cache other programs read made again

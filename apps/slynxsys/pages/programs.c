@@ -723,6 +723,27 @@ const SysPage page_lock = {
     .build = build_lock, .load = form_theme_load, .apply = form_theme_apply,
 };
 
+/* ---- slynxvault: when it locks itself, how long a copied password stays ---- */
+static void build_vault(SysForm *f)
+{
+    form_heading(f, N_("Locking"));
+    form_setting_number(f, N_("Unused, locks after"), "vault", "lock-minutes", 1, 240, N_("minutes"), 5);
+    form_heading(f, N_("Clipboard"));
+    form_setting_number(f, N_("A copied password goes after"), "vault", "clip-seconds", 5, 600, N_("seconds"), 45);
+    form_column(f, 1);
+    form_heading(f, N_("The vault"));
+    form_text(f, N_("Your passwords, in one file under one master password: ~/.local/share/slynx/vault. Argon2id "
+                    "(256 MiB a guess) and AES-256-GCM; the names are sealed too. Without the master password "
+                    "nobody opens it, you neither."));
+}
+
+const SysPage page_vault = {
+    .area = N_("Desktop"), .name = N_("slynxvault"), .id = "desktop/programs/slynxvault",
+    .words = "slynxvault vault password passwords manager keepass lock clipboard master",
+    .about = "slynxvault: when it locks itself, how long a copied password stays.",
+    .build = build_vault, .load = form_theme_load, .apply = form_theme_apply,
+};
+
 /* ---- slynxcal's holidays: Fetch now (only here: slynxcal never goes online). This year and the
  * next of the country, from Nager.Date (free for non-commercial use; only the country and the year
  * go out), into ~/.cache/slynx/holidays/CC-YEAR.json ---- */
@@ -1436,6 +1457,7 @@ static const SysTab PROGRAM_TABS[] = {
     { "slynxclip", &page_clip, NULL },
     { "slynxcal", &page_cal, NULL },
     { "slynxlock", &page_lock, NULL },
+    { "slynxvault", &page_vault, NULL },
 };
 
 const SysPage page_programs = {

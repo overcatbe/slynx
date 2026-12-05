@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=slynxvault
+GenericName=Password manager
+Comment=Your passwords, in one file under one master password
+Exec=slynxvault
+Icon=slynxvault
+Categories=Utility;Security;
+Keywords=password;passwords;vault;keepass;login;
+Terminal=false

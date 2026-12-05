@@ -139,3 +139,12 @@ slynx's.
 | Shift + any move | select |
 | Tab / Shift+Tab | indent / unindent (a whole selection too) |
 | double click, triple click | select a word, the line |
+
+## slynxvault (your passwords)
+
+| Keys | What |
+|---|---|
+| Ctrl+F | find |
+| Ctrl+N | a new one |
+| Ctrl+S | save it |
+| Ctrl+L | lock |

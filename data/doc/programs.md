@@ -284,6 +284,21 @@ for it, once.
 
 What it keeps, and your password store: [slynxsys → Security → Passwords & keyring](page:security/keyring).
 
+## slynxvault: your passwords
+
+Your own logins (websites, servers, mail) in one file that only your master password opens:
+Argon2id and AES-256-GCM, the names sealed too, so without the password the file says nothing,
+not even which accounts there are. The first start makes the vault: a master password of at least
+12 characters, typed twice (Generate offers one; write it down: nobody can get it back, slynx
+neither).
+
+Find on top searches names, users and sites. A row's icons copy its password (gone from the
+clipboard again after 45 seconds) or its user, or delete it; the chosen one shows on the right:
+name, user, password (the eye shows it, Generate makes a new one), site, notes, Save. Lock (Ctrl+L)
+closes it; it also locks itself after 5 minutes without use, and when you close it. Both times in
+[slynxsys → Programs → slynxvault](page:desktop/programs/slynxvault). Programs' own secrets
+(Chromium's key, Wi-Fi) stay in the keyring above; the vault is yours.
+
 ## slynxlock: the locked screen
 
 Super+L, Ctrl+Alt+L, Lock screen in the menu, or by itself: when you leave the machine alone (as

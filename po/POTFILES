@@ -20,6 +20,7 @@ apps/aicovesx/writing.c
 apps/bar/bar.c
 apps/control/control.c
 apps/edit/main.c
+apps/vault/main.c
 apps/files/archive.c
 apps/files/cache.c
 apps/files/compare.c

@@ -5,6 +5,12 @@ The downloads, with the full lists, are on the
 
 ## Next
 
+- **slynxvault: your passwords** (new): your own logins in one file that only your master password
+  opens, Argon2id (256 MiB a guess) and AES-256-GCM, the names sealed too. Find, copy (the
+  clipboard forgets a password after 45 seconds), Generate, notes; it locks itself after 5 minutes
+  without use and when it closes, and no other program of yours can look into its memory. In the
+  menu's slynx group; its times in slynxsys → Programs → slynxvault. Importing from pass, the
+  keyring and browsers comes next.
 - **slynxterm opens links**: Ctrl + click on an address (http://, https://, file://, www.) opens
   it in your browser; in a program that uses the mouse (mc, vim, htop) it's Ctrl+Shift+click.
 - **slynxterm finds**: Ctrl+Shift+F opens a find bar at the bottom. Enter takes the next one up
