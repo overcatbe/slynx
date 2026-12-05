@@ -394,79 +394,31 @@ static void pill_set(SxWidget *w, int on)
     sx_widget_redraw(w);
 }
 
-/* ---- the grip on the message field's top edge: drag it up or down ---- */
-#include <X11/cursorfont.h>
+/* ---- the grips (libslynx's) on the message field's top edge and the strip's: dragged up, taller ---- */
+static int GRIP_FROM;                   /* the height when the drag began */
 
-typedef struct {
-    SxWidget base;
-    int from_y, from_h;             /* where the drag began (in the window), the height then */
-    int strip;                      /* the strip's grip (else the message field's) */
-    Cursor arrows;
-} Grip;
-
-static void grip_paint(SxWidget *w, SxCanvas *c)
+static void grip_drag(SxWidget *w, int moved, int phase, void *data)
 {
-    Grip *g = (Grip *) w;
-    SxApp *a = w->win->app;
-    /* the pointer: ↕ while it's on the grip */
-    if (!g->arrows)
-        g->arrows = XCreateFontCursor(a->dpy, XC_sb_v_double_arrow);
-    if (w->hover || w->pressed)
-        XDefineCursor(a->dpy, w->win->win, g->arrows);
-    else
-        XUndefineCursor(a->dpy, w->win->win);
-    int bw = sx_px(a, 36), bh = sx_px(a, 3);       /* a short bar in the middle */
-    sx_rrect(c, w->hover || w->pressed ? &a->theme.accent : &a->theme.border, w->x + (w->w - bw) / 2,
-             w->y + (w->h - bh) / 2, bw, bh, bh / 2);
-}
-
-static void grip_size(SxWidget *w, int *width, int *height)
-{
-    *width = sx_px(w->win->app, 100);
-    *height = sx_px(w->win->app, 8);
-}
-
-static void grip_press(SxWidget *w, int x, int y, int button)
-{
-    (void) x;
-    Grip *g = (Grip *) w;
-    if (button != 1)
+    int strip = data != NULL;           /* the strip's grip (else the message field's) */
+    if (phase == SX_GRIP_START) {
+        GRIP_FROM = strip ? log_height(A.log) : A.input->h;
         return;
-    g->from_y = w->y + y;
-    g->from_h = g->strip ? log_height(A.log) : A.input->h;
-}
-
-static void grip_drag(SxWidget *w, int x, int y)
-{
-    (void) x;
-    Grip *g = (Grip *) w;
-    int h = g->from_h + (g->from_y - (w->y + y));     /* up: taller */
-    if (g->strip)                   /* the strip: in whole rows */
+    }
+    if (phase == SX_GRIP_DONE)
+        return;
+    int h = GRIP_FROM - moved;          /* up: taller */
+    if (strip)                          /* the strip: in whole rows */
         log_set_rows(A.log, (h + log_row_height(A.log) / 2) / log_row_height(A.log));
     else
         A.input_h = h > sx_px(w->win->app, 40) ? h : sx_px(w->win->app, 40);
     sx_window_relayout(w->win);
 }
 
-static void grip_destroy(SxWidget *w)
+static SxWidget *grip_new(SxWindow *win, int strip)
 {
-    Grip *g = (Grip *) w;
-    if (g->arrows)
-        XFreeCursor(w->win->app->dpy, g->arrows);
-}
-
-static const SxClass GRIP = { .name = "grip", .paint = grip_paint, .size = grip_size, .press = grip_press,
-                              .drag = grip_drag, .destroy = grip_destroy };
-
-static SxWidget *grip_new(SxWindow *win)
-{
-    Grip *g = calloc(1, sizeof *g);
-    if (!g)
-        return NULL;
-    g->base.cls = &GRIP;
-    g->base.visible = 1;
-    sx_window_add(win, &g->base);
-    return &g->base;
+    SxWidget *g = sx_grip_new(win, 0);
+    sx_grip_on_drag(g, grip_drag, strip ? (void *) 1 : NULL);
+    return g;
 }
 
 static SxWidget *icon_new(SxWindow *win, const char *name, const char *tip)
@@ -3556,8 +3508,7 @@ int main(int argc, char **argv)
     sx_widget_on_change(A.hist, hist_clicked, NULL);
     A.portrait = face_new(A.win, PORTRAIT);
     A.log = log_new(A.win, 3);
-    A.log_grip = grip_new(A.win);
-    ((Grip *) A.log_grip)->strip = 1;
+    A.log_grip = grip_new(A.win, 1);
     {
         char path[1100];
         const char *c = getenv("XDG_CACHE_HOME"), *home = getenv("HOME");
@@ -3594,7 +3545,7 @@ int main(int argc, char **argv)
         chat_on_remember(A.chats[i], remember, NULL);
         sx_widget_show(A.chats[i], 0);     /* shown once its persona is chosen */
     }
-    A.grip = grip_new(A.win);
+    A.grip = grip_new(A.win, 0);
     A.input = sx_textbox_new(A.win, "", 3);
     sx_textbox_wrap(A.input, 1);    /* long messages go on in the next row */
     sx_widget_on_change(A.input, input_changed, NULL);

@@ -440,10 +440,12 @@ int sx_textbox_rows_for(SxWidget *w, int width);    /* how many rows its text ta
 int sx_textbox_row_height(SxWidget *w);             /* one row, in pixels */
 
 /* a grip (w_grip.c): a strip you drag to give something more or less room. Standing (1): dragged
- * left and right; lying (0): up and down. on_drag hears how far the mouse went since the press
- * (done = 1 when it's let go); a double click: on_double. What it moves is yours. */
+ * left and right; lying (0): up and down. on_drag hears how far the mouse went since the press:
+ * START at the press, MOVE while it moves, DONE when it's let go (after every START); a double
+ * click: on_double. What it moves is yours. */
+enum { SX_GRIP_START, SX_GRIP_MOVE, SX_GRIP_DONE };
 SxWidget *sx_grip_new(SxWindow *win, int standing);
-void sx_grip_on_drag(SxWidget *w, void (*fn)(SxWidget *w, int moved, int done, void *data), void *data);
+void sx_grip_on_drag(SxWidget *w, void (*fn)(SxWidget *w, int moved, int phase, void *data), void *data);
 void sx_grip_on_double(SxWidget *w, SxCallback fn, void *data);
 
 /* a code editor (w_code.c): line numbers, selection, undo, the clipboard, colours by language */

@@ -1095,74 +1095,29 @@ int talk_key(KeySym ks, unsigned state)
     return 0;
 }
 
-/* ---- the grip on the box's top edge: dragged up, a taller box (remembered) ---- */
-#include <X11/cursorfont.h>
-typedef struct {
-    SxWidget base;
-    int from_y, from_h;
-    Cursor arrows;
-} Grip;
+/* ---- the grip on the box's top edge (libslynx's): dragged up, a taller box (remembered) ---- */
+static int grip_from;                   /* the box's height when the drag began */
 
-static void grip_paint(SxWidget *w, SxCanvas *c)
+static void grip_drag(SxWidget *w, int moved, int phase, void *data)
 {
-    Grip *g = (Grip *) w;
+    (void) data;
     SxApp *a = w->win->app;
-    if (!g->arrows)
-        g->arrows = XCreateFontCursor(a->dpy, XC_sb_v_double_arrow);
-    if (w->hover || w->pressed)
-        XDefineCursor(a->dpy, w->win->win, g->arrows);
-    else
-        XUndefineCursor(a->dpy, w->win->win);
-    int bw = sx_px(a, 36), bh = sx_px(a, 3);
-    sx_rrect(c, w->hover || w->pressed ? &a->theme.accent : &a->theme.border, w->x + (w->w - bw) / 2,
-             w->y + (w->h - bh) / 2, bw, bh, bh / 2);
-}
-
-static void grip_size(SxWidget *w, int *width, int *height)
-{
-    *width = sx_px(w->win->app, 100);
-    *height = sx_px(w->win->app, 8);
-}
-
-static void grip_press(SxWidget *w, int x, int y, int button)
-{
-    (void) x;
-    Grip *g = (Grip *) w;
-    if (button != 1)
+    if (phase == SX_GRIP_START) {
+        grip_from = T.input->h;
         return;
-    g->from_y = w->y + y;
-    g->from_h = T.input->h;
-}
-
-static void grip_drag(SxWidget *w, int x, int y)
-{
-    (void) x;
-    Grip *g = (Grip *) w;
-    SxApp *a = w->win->app;
-    int h = g->from_h + (g->from_y - (w->y + y)), least = sx_px(a, 40);
+    }
+    if (phase == SX_GRIP_DONE) {
+        char v[32];
+        snprintf(v, sizeof v, "%d", T.input_h);
+        state_put("input", v);
+        return;
+    }
+    int h = grip_from - moved, least = sx_px(a, 40);  /* up: taller */
     if (h < least)
         h = least;
     T.input_h = (int) ((long) h * 1000 / sx_px(a, 1000));
     sx_window_relayout(w->win);
 }
-
-static void grip_release(SxWidget *w, int x, int y, int inside)
-{
-    (void) w; (void) x; (void) y; (void) inside;
-    char v[32];
-    snprintf(v, sizeof v, "%d", T.input_h);
-    state_put("input", v);
-}
-
-static void grip_destroy(SxWidget *w)
-{
-    Grip *g = (Grip *) w;
-    if (g->arrows)
-        XFreeCursor(w->win->app->dpy, g->arrows);
-}
-
-static const SxClass GRIP = { .name = "grip", .paint = grip_paint, .size = grip_size, .press = grip_press,
-                              .drag = grip_drag, .release = grip_release, .destroy = grip_destroy };
 
 /* ---- the panel ---- */
 void talk_place(int x, int y, int w, int h)
@@ -1273,14 +1228,9 @@ void talk_init(SxApp *app, SxWindow *win, const TalkHost *host)
     T.target = sx_label_new(win, "", SX_LABEL_SMALL);
     T.input = sx_textbox_new(win, "", 3);
     sx_textbox_wrap(T.input, 1);
-    Grip *g = calloc(1, sizeof *g);
-    if (g) {
-        g->base.cls = &GRIP;
-        g->base.visible = 1;
-        sx_window_add(win, &g->base);
-        sx_widget_tip(&g->base, _("Drag: a taller or shorter box"));
-        T.grip = &g->base;
-    }
+    T.grip = sx_grip_new(win, 0);
+    sx_grip_on_drag(T.grip, grip_drag, NULL);
+    sx_widget_tip(T.grip, _("Drag: a taller or shorter box"));
     char ih[16];
     state_get("input", ih, sizeof ih);
     T.input_h = atoi(ih);

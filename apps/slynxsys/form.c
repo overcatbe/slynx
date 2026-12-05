@@ -31,6 +31,7 @@ typedef struct {
     int fill_room;                  /* R_WIDE from form_fill: shares what's left down to the window's bottom */
     SxWidget *grip;                 /* form_grow: the bar under it, dragged: its height */
     int fixed;                      /* form_grow: the height it was dragged to (px at scale 1; 0 growing) */
+    int grip_from;                  /* form_grow: its height when the drag began (px) */
     int group;                      /* 0: always there; else shown with its group (form_show_group) */
     int tab;                        /* 0: on every tab; else only on that tab (form_show_tab) */
     int out;                        /* hidden right now */
@@ -413,99 +414,54 @@ void form_fill(SysForm *f, SxWidget *control, int least, int room)
 
 /* ---- the bar under a growing box: dragged, the box is as tall as you pull it; a double click:
  * growing again ---- */
-#include <X11/cursorfont.h>
-#include <sys/time.h>
-typedef struct {
-    SxWidget base;
-    SysForm *f;
-    Row *r;
-    int from_y, from_h;
-    long last_ms;
-    Cursor arrows;
-} FormGrip;
-
-static void grip_paint(SxWidget *w, SxCanvas *c)
+/* form_grow's bar under a text box (libslynx's grip): dragged, the box's height (the row's fixed);
+ * a double click: growing with the window again */
+static Row *grip_row(SysForm *f, SxWidget *grip)
 {
-    FormGrip *g = (FormGrip *) w;
-    SxApp *a = w->win->app;
-    if (!g->arrows)
-        g->arrows = XCreateFontCursor(a->dpy, XC_sb_v_double_arrow);
-    if (w->hover || w->pressed)     /* the pointer: ↕ while it's on the bar */
-        XDefineCursor(a->dpy, w->win->win, g->arrows);
-    else
-        XUndefineCursor(a->dpy, w->win->win);
-    int bw = sx_px(a, 36), bh = sx_px(a, 3);
-    sx_rrect(c, w->hover || w->pressed ? &a->theme.accent : &a->theme.border, w->x + (w->w - bw) / 2,
-             w->y + (w->h - bh) / 2, bw, bh, bh / 2);
+    for (int i = 0; i < f->n; i++)
+        if (f->rows[i].grip == grip)
+            return &f->rows[i];
+    return NULL;
 }
 
-static void grip_size(SxWidget *w, int *width, int *height)
+static void grip_told(SysForm *f, Row *r)
 {
-    *width = sx_px(w->win->app, 100);
-    *height = sx_px(w->win->app, 10);
+    if (f->on_resize)
+        f->on_resize(r->control, r->fixed, f->resize_data);
 }
 
-static void grip_told(FormGrip *g)
+static void grip_drag(SxWidget *w, int moved, int phase, void *data)
 {
-    if (g->f->on_resize)
-        g->f->on_resize(g->r->control, g->r->fixed, g->f->resize_data);
-}
-
-static void grip_press(SxWidget *w, int x, int y, int button)
-{
-    (void) x;
-    FormGrip *g = (FormGrip *) w;
-    if (button != 1)
+    SysForm *f = data;
+    Row *r = grip_row(f, w);
+    if (!r)
         return;
-    struct timeval tv;
-    gettimeofday(&tv, NULL);
-    long ms = tv.tv_sec * 1000L + tv.tv_usec / 1000;
-    if (ms - g->last_ms < 400) {    /* a double click: growing with the window again */
-        g->last_ms = 0;
-        g->r->fixed = 0;
-        g->from_h = -1;
-        sx_window_relayout(w->win);
-        grip_told(g);
+    if (phase == SX_GRIP_START) {
+        r->grip_from = r->control->h;
         return;
     }
-    g->last_ms = ms;
-    g->from_y = w->y + y;
-    g->from_h = g->r->control->h;
-}
-
-static void grip_drag(SxWidget *w, int x, int y)
-{
-    (void) x;
-    FormGrip *g = (FormGrip *) w;
-    if (g->from_h < 0)
+    if (phase == SX_GRIP_DONE) {
+        grip_told(f, r);
         return;
+    }
     SxApp *a = w->win->app;
-    int h = g->from_h + (w->y + y - g->from_y), least = sx_px(a, 60);
+    int h = r->grip_from + moved, least = sx_px(a, 60);
     if (h < least)
         h = least;
-    g->r->fixed = (int) ((long) h * 1000 / sx_px(a, 1000));
+    r->fixed = (int) ((long) h * 1000 / sx_px(a, 1000));
     sx_window_relayout(w->win);
 }
 
-static void grip_release(SxWidget *w, int x, int y, int inside)
+static void grip_double(SxWidget *w, void *data)
 {
-    (void) x; (void) y; (void) inside;
-    FormGrip *g = (FormGrip *) w;
-    if (g->from_h >= 0)
-        grip_told(g);
+    SysForm *f = data;
+    Row *r = grip_row(f, w);
+    if (!r)
+        return;
+    r->fixed = 0;
+    sx_window_relayout(w->win);
+    grip_told(f, r);
 }
-
-static void grip_destroy(SxWidget *w)
-{
-    FormGrip *g = (FormGrip *) w;
-    if (g->arrows) {
-        XUndefineCursor(w->win->app->dpy, w->win->win);
-        XFreeCursor(w->win->app->dpy, g->arrows);
-    }
-}
-
-static const SxClass GRIP = { .name = "grip", .paint = grip_paint, .size = grip_size, .press = grip_press,
-                              .drag = grip_drag, .release = grip_release, .destroy = grip_destroy };
 
 /* a text box: at least `least` tall, plus its share of what's left: down to the window's bottom,
  * and beside a longer column down to that one's end; a bar under it to pull it taller or shorter */
@@ -516,17 +472,11 @@ void form_grow(SysForm *f, SxWidget *control, int least)
         return;
     r->height = least;
     r->fill_room = 2;
-    FormGrip *g = calloc(1, sizeof *g);
-    if (!g)
-        return;
-    g->base.cls = &GRIP;
-    g->base.visible = 1;
-    g->f = f;
-    g->r = r;
-    g->from_h = -1;
-    sx_window_add(f->win, &g->base);
-    sx_widget_tip(&g->base, _("Drag: taller or shorter. Double click: with the window again."));
-    r->grip = &g->base;
+    SxWidget *g = sx_grip_new(f->win, 0);
+    sx_grip_on_drag(g, grip_drag, f);
+    sx_grip_on_double(g, grip_double, f);
+    sx_widget_tip(g, _("Drag: taller or shorter. Double click: with the window again."));
+    r->grip = g;
 }
 
 /* a form_grow box's height as it was dragged before (px at scale 1; 0: growing) */

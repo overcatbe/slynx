@@ -2,9 +2,10 @@
  * Copyright (C) 2026 overcatbe */
 /* A grip: a strip you drag to give something more or less room (a side's width, a field's
  * height). Standing: dragged left and right (↔); lying: up and down (↕). A short bar in the
- * middle, the accent under the mouse. It only tells how far the mouse went since the press
- * (on_drag, done = 1 when it's let go); what that means is the program's. A double click:
- * on_double (hide, show, as it was). */
+ * middle, the accent under the mouse. It only tells how far the mouse went since the press:
+ * on_drag with SX_GRIP_START at the press (take what you'll change from), SX_GRIP_MOVE while it
+ * moves, SX_GRIP_DONE when it's let go (also after a press that didn't move); what that means is
+ * the program's. A double click: on_double instead (hide, show, as it was). */
 #include "slynx.h"
 
 #include <X11/cursorfont.h>
@@ -18,7 +19,7 @@ typedef struct {
     int dragging;                       /* a press that's a drag (not the second of a double click) */
     struct timeval last;                /* the press before: a double click? */
     Cursor arrows;
-    void (*on_drag)(SxWidget *w, int moved, int done, void *data);
+    void (*on_drag)(SxWidget *w, int moved, int phase, void *data);
     void *drag_data;
     SxCallback on_double;
     void *double_data;
@@ -67,13 +68,15 @@ static void press(SxWidget *w, int x, int y, int button)
     }
     g->from = g->standing ? w->x + x : w->y + y;
     g->dragging = 1;
+    if (g->on_drag)
+        g->on_drag(w, 0, SX_GRIP_START, g->drag_data);
 }
 
 static void drag(SxWidget *w, int x, int y)
 {
     Grip *g = (Grip *) w;
     if (g->dragging && g->on_drag)
-        g->on_drag(w, (g->standing ? w->x + x : w->y + y) - g->from, 0, g->drag_data);
+        g->on_drag(w, (g->standing ? w->x + x : w->y + y) - g->from, SX_GRIP_MOVE, g->drag_data);
 }
 
 static void release(SxWidget *w, int x, int y, int inside)
@@ -81,7 +84,7 @@ static void release(SxWidget *w, int x, int y, int inside)
     (void) inside;
     Grip *g = (Grip *) w;
     if (g->dragging && g->on_drag)
-        g->on_drag(w, (g->standing ? w->x + x : w->y + y) - g->from, 1, g->drag_data);
+        g->on_drag(w, (g->standing ? w->x + x : w->y + y) - g->from, SX_GRIP_DONE, g->drag_data);
     g->dragging = 0;
     sx_widget_redraw(w);
 }
@@ -89,8 +92,10 @@ static void release(SxWidget *w, int x, int y, int inside)
 static void destroy(SxWidget *w)
 {
     Grip *g = (Grip *) w;
-    if (g->arrows)
+    if (g->arrows) {                    /* gone under the mouse: its arrows not left behind */
+        XUndefineCursor(w->win->app->dpy, w->win->win);
         XFreeCursor(w->win->app->dpy, g->arrows);
+    }
 }
 
 static const SxClass GRIP = { .name = "grip", .paint = paint, .size = size, .press = press, .drag = drag,
@@ -106,7 +111,7 @@ SxWidget *sx_grip_new(SxWindow *win, int standing)
     return &g->base;
 }
 
-void sx_grip_on_drag(SxWidget *w, void (*fn)(SxWidget *w, int moved, int done, void *data), void *data)
+void sx_grip_on_drag(SxWidget *w, void (*fn)(SxWidget *w, int moved, int phase, void *data), void *data)
 {
     Grip *g = (Grip *) w;
     g->on_drag = fn;

@@ -81,7 +81,7 @@ static struct {
     SxWidget *side, *tabs, *status, *bar_entry, *bar_label;
     SxWidget *grip;                 /* between the left side and the files: dragged, the side's width */
     int side_w, side_shut;          /* its width (px at scale 1) and whether it's shut (Ctrl+B) */
-    int side_from, side_dragging;   /* the width when a drag began (px on the screen) */
+    int side_from;                  /* the width when a drag began (px on the screen) */
     int side_was;                   /* side_w then: shut by a drag, it opens again at that */
     int side_x;                     /* where the line between the side and the files is (paint) */
     SxWidget *rep_label, *rep_entry, *b_rep, *b_all;   /* the bar's second half: replace */
@@ -887,14 +887,14 @@ static void side_after(void)            /* shut: the keys go to the file you're 
     sx_window_relayout(E.win);
 }
 
-static void side_drag(SxWidget *w, int moved, int done, void *d)
+static void side_drag(SxWidget *w, int moved, int phase, void *d)
 {
     (void) w; (void) d;
     SxApp *a = E.app;
-    if (!E.side_dragging) {
-        E.side_dragging = 1;
+    if (phase == SX_GRIP_START) {
         E.side_from = E.side_shut ? 0 : sx_px(a, E.side_w);
         E.side_was = E.side_w;
+        return;
     }
     int px = E.side_from + moved, most = E.win->w - sx_px(a, 300);
     if (px < sx_px(a, SIDE_SHUT)) {     /* nearly shut: shut, and it opens again as wide as before */
@@ -908,8 +908,7 @@ static void side_drag(SxWidget *w, int moved, int done, void *d)
             px = sx_px(a, SIDE_MIN);
         E.side_w = (int) (px / a->scale + 0.5);
     }
-    if (done) {
-        E.side_dragging = 0;
+    if (phase == SX_GRIP_DONE) {
         side_after();
     } else {
         sx_window_relayout(E.win);
