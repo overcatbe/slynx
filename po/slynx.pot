@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 11:40+0200\n"
+"POT-Creation-Date: 2026-12-05 11:44+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -491,7 +491,7 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
-#: apps/aicovesx/history.c:874 apps/slynxsys/pages/terminal.c:744
+#: apps/aicovesx/history.c:874 apps/slynxsys/pages/terminal.c:750
 msgid "Title"
 msgstr ""
 
@@ -1249,7 +1249,7 @@ msgid "%s (copy)"
 msgstr ""
 
 #: apps/aicovesx/main.c:3060 apps/files/sums.c:231
-#: apps/slynxsys/pages/programs.c:666 apps/term/term.c:2136
+#: apps/slynxsys/pages/programs.c:666 apps/term/term.c:2215
 msgid "Copy"
 msgstr ""
 
@@ -1778,6 +1778,7 @@ msgid "Landscape"
 msgstr ""
 
 #: apps/aicovesx/picwin.c:143 apps/slynxsys/pages/workspaces.c:514
+#: apps/slynxsys/pages/terminal.c:736
 msgid "Shape"
 msgstr ""
 
@@ -4066,7 +4067,7 @@ msgid "Search"
 msgstr ""
 
 #: apps/files/main.c:4045 apps/files/main.c:4053
-#: apps/slynxsys/pages/terminal.c:742
+#: apps/slynxsys/pages/terminal.c:748
 msgid "Menu"
 msgstr ""
 
@@ -6565,7 +6566,7 @@ msgstr ""
 #: apps/slynxsys/pages/programs.c:586 apps/slynxsys/pages/programs.c:613
 #: apps/slynxsys/pages/programs.c:683 apps/slynxsys/pages/programs.c:704
 #: apps/slynxsys/pages/programs.c:843 apps/slynxsys/pages/programs.c:1401
-#: apps/slynxsys/pages/terminal.c:821
+#: apps/slynxsys/pages/terminal.c:827
 msgid "Desktop"
 msgstr ""
 
@@ -7602,7 +7603,7 @@ msgstr ""
 msgid "Keyboard"
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:279 apps/slynxsys/pages/terminal.c:739
+#: apps/slynxsys/pages/input.c:279 apps/slynxsys/pages/terminal.c:745
 msgid "Mouse"
 msgstr ""
 
@@ -8068,7 +8069,7 @@ msgid "The usual keys"
 msgstr ""
 
 #: apps/slynxsys/pages/keys.c:434 apps/slynxsys/pages/terminal.c:133
-#: apps/slynxsys/pages/terminal.c:664 apps/slynxsys/pages/terminal.c:810
+#: apps/slynxsys/pages/terminal.c:664 apps/slynxsys/pages/terminal.c:816
 msgid "Your own"
 msgstr ""
 
@@ -9830,7 +9831,7 @@ msgstr ""
 msgid "Remember copied texts"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:694 apps/slynxsys/pages/terminal.c:737
+#: apps/slynxsys/pages/programs.c:694 apps/slynxsys/pages/terminal.c:743
 msgid "Keep"
 msgstr ""
 
@@ -10882,7 +10883,7 @@ msgstr ""
 msgid "Selection"
 msgstr ""
 
-#: apps/slynxsys/pages/terminal.c:37
+#: apps/slynxsys/pages/terminal.c:37 apps/slynxsys/pages/terminal.c:733
 msgid "Cursor"
 msgstr ""
 
@@ -11058,65 +11059,87 @@ msgstr ""
 msgid "↺ As it came"
 msgstr ""
 
-#: apps/slynxsys/pages/terminal.c:733
-msgid "Scrollback"
+#: apps/slynxsys/pages/terminal.c:735
+msgid "Full cell"
 msgstr ""
 
 #: apps/slynxsys/pages/terminal.c:735
-msgid "5 000 lines"
+msgid "Thin line"
 msgstr ""
 
 #: apps/slynxsys/pages/terminal.c:735
-msgid "10 000 lines"
+msgid "Underline"
 msgstr ""
 
-#: apps/slynxsys/pages/terminal.c:735
-msgid "20 000 lines"
-msgstr ""
-
-#: apps/slynxsys/pages/terminal.c:736
-msgid "50 000 lines"
+#: apps/slynxsys/pages/terminal.c:737
+msgid "Blinks"
 msgstr ""
 
 #: apps/slynxsys/pages/terminal.c:738
+msgid ""
+"A program can ask for another one while it runs (vim: a thin line while you "
+"type)."
+msgstr ""
+
+#: apps/slynxsys/pages/terminal.c:739
+msgid "Scrollback"
+msgstr ""
+
+#: apps/slynxsys/pages/terminal.c:741
+msgid "5 000 lines"
+msgstr ""
+
+#: apps/slynxsys/pages/terminal.c:741
+msgid "10 000 lines"
+msgstr ""
+
+#: apps/slynxsys/pages/terminal.c:741
+msgid "20 000 lines"
+msgstr ""
+
+#: apps/slynxsys/pages/terminal.c:742
+msgid "50 000 lines"
+msgstr ""
+
+#: apps/slynxsys/pages/terminal.c:744
 msgid ""
 "For windows opened after Apply. A line takes about 2 KB at 100 columns, only "
 "once it's used."
 msgstr ""
 
-#: apps/slynxsys/pages/terminal.c:740
+#: apps/slynxsys/pages/terminal.c:746
 msgid "Copy on select"
 msgstr ""
 
-#: apps/slynxsys/pages/terminal.c:742 apps/term/term.c:2137
+#: apps/slynxsys/pages/terminal.c:748 apps/term/term.c:2216
 msgid "Paste"
 msgstr ""
 
-#: apps/slynxsys/pages/terminal.c:743
+#: apps/slynxsys/pages/terminal.c:749
 msgid "Right click"
 msgstr ""
 
-#: apps/slynxsys/pages/terminal.c:745
+#: apps/slynxsys/pages/terminal.c:751
 msgid "Show the program that runs (ssh user@host, mc, tmux)"
 msgstr ""
 
-#: apps/slynxsys/pages/terminal.c:746
+#: apps/slynxsys/pages/terminal.c:752
 msgid "Bell"
 msgstr ""
 
-#: apps/slynxsys/pages/terminal.c:747
+#: apps/slynxsys/pages/terminal.c:753
 msgid "Flash the window"
 msgstr ""
 
-#: apps/slynxsys/pages/terminal.c:812
+#: apps/slynxsys/pages/terminal.c:818
 msgid "Couldn't write ~/.config/slynx/terminal."
 msgstr ""
 
-#: apps/slynxsys/pages/terminal.c:816
+#: apps/slynxsys/pages/terminal.c:822
 msgid "Saved: every slynxterm takes it now."
 msgstr ""
 
-#: apps/slynxsys/pages/terminal.c:821 lib/w_preview.c:139
+#: apps/slynxsys/pages/terminal.c:827 lib/w_preview.c:139
 msgid "Terminal"
 msgstr ""
 
@@ -12447,30 +12470,30 @@ msgstr ""
 msgid "Starts as"
 msgstr ""
 
-#: apps/term/term.c:871
+#: apps/term/term.c:933
 #, c-format
 msgid " (exit %d)"
 msgstr ""
 
 #. TRANSLATORS: shown dim in the terminal when its program ended; %s: " (exit 1)" or nothing
-#: apps/term/term.c:874
+#: apps/term/term.c:936
 #, c-format
 msgid "— it ended%s: Enter or Esc closes the window."
 msgstr ""
 
-#: apps/term/term.c:2138
+#: apps/term/term.c:2217
 msgid "Select all"
 msgstr ""
 
-#: apps/term/term.c:2140
+#: apps/term/term.c:2219
 msgid "New window"
 msgstr ""
 
-#: apps/term/term.c:2142
+#: apps/term/term.c:2221
 msgid "Terminal settings…"
 msgstr ""
 
-#: apps/term/term.c:2188
+#: apps/term/term.c:2267
 msgid "slynxterm"
 msgstr ""
 

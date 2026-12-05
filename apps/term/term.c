@@ -125,6 +125,9 @@ typedef struct {
     int right_paste;                /* right click pastes; Shift + right click: the menu */
     int bell;                       /* the bell (\a) flashes the window (off unless switched on) */
     int flashing;                   /* … and it is flashing now */
+    int cur_shape, cur_blink;       /* the cursor as set in slynxsys: 0 block, 1 bar, 2 underline; blinking */
+    int prog_shape, prog_blink;     /* as a program asked (CSI n SP q, vim's insert mode): -1 not */
+    int blink_off, blink_timer;     /* blinking: hidden now; the timer (0 none) */
 } Term;
 
 static Term T;
@@ -310,6 +313,7 @@ static void reset(void)
     T.mode_appcursor = T.mode_bpaste = T.mode_insert = T.mode_origin = 0;
     T.mouse = T.mouse_sgr = T.focus_report = 0;
     T.alt_scroll = 1;               /* like most terminals: less and man scroll with the wheel */
+    T.prog_shape = -1;              /* the cursor as set */
     T.mouse_btn = -1;
     T.wrapnext = 0;
     for (int x = 0; x < T.cols; x++)
@@ -534,6 +538,60 @@ static void private_mode(int m, int on)
     }
 }
 
+/* ---- the cursor: its shape and blinking (the setting, or what the program in front asked) ---- */
+static int cursor_shape(void)
+{
+    return T.prog_shape >= 0 ? T.prog_shape : T.cur_shape;
+}
+
+static int cursor_blinks(void)
+{
+    return T.prog_shape >= 0 ? T.prog_blink : T.cur_blink;
+}
+
+static void blink_tick(SxApp *a, void *data)
+{
+    (void) data;
+    T.blink_timer = 0;
+    if (!cursor_blinks() || !T.focused) {
+        T.blink_off = 0;
+        return;
+    }
+    T.blink_off = !T.blink_off;
+    sx_window_redraw(T.win);
+    T.blink_timer = sx_after(a, 530, blink_tick, NULL);
+}
+
+/* shown again, and blinking from now (typing, focus, another shape); a timer only while it blinks */
+static void blink_restart(void)
+{
+    if (!T.win)
+        return;
+    if (T.blink_timer)
+        sx_after_cancel(T.app, T.blink_timer);
+    T.blink_timer = 0;
+    if (T.blink_off) {
+        T.blink_off = 0;
+        sx_window_redraw(T.win);
+    }
+    if (cursor_blinks() && T.focused)
+        T.blink_timer = sx_after(T.app, 530, blink_tick, NULL);
+}
+
+/* DECSCUSR: 0 the setting again; 1 2 block, 3 4 underline, 5 6 bar; odd ones blink */
+static void cursor_style(int ps)
+{
+    if (ps <= 0 || ps > 6) {
+        T.prog_shape = -1;
+    } else {
+        T.prog_shape = ps <= 2 ? 0 : ps <= 4 ? 2 : 1;
+        T.prog_blink = ps & 1;
+    }
+    blink_restart();
+    if (T.win)
+        sx_window_redraw(T.win);
+}
+
 static void csi(void)
 {
     T.csi[T.csi_len] = 0;
@@ -665,6 +723,10 @@ static void csi(void)
         break;
     case 's': if (!priv) T.saved = T.cur; break;
     case 'u': if (!priv) T.cur = T.saved; break;
+    case 'q':
+        if (!priv && strchr(T.csi, ' '))   /* CSI n SP q: the cursor's shape */
+            cursor_style(n ? p[0] : 0);
+        break;
     case 'p':
         if (strchr(T.csi, '!')) {       /* soft reset */
             T.mode_insert = T.mode_origin = T.mode_appcursor = 0;
@@ -1314,7 +1376,8 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
                 uint32_t cfg = rgb_of(cell->fg, 1), cbg = rgb_of(cell->bg, 0);
                 if (cell->attr & A_BOLD && !(cell->fg & (COL_DEFAULT | COL_RGB)) && (cell->fg & 0xff) < 8)
                     cfg = palette((int) (cell->fg & 0xff) + 8);   /* bold brightens the 8 base colours */
-                int is_cursor = T.mode_cursor && T.view_off == 0 && y == T.cur.y && x == T.cur.x && T.focused;
+                int is_cursor = T.mode_cursor && T.view_off == 0 && y == T.cur.y && x == T.cur.x && T.focused &&
+                                cursor_shape() == 0 && !T.blink_off;     /* a block: the cell reversed */
                 if (cell->attr & A_REVERSE) {
                     uint32_t t = cfg;
                     cfg = cbg, cbg = t;
@@ -1387,6 +1450,16 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
             if (x == start)
                 x++;                                /* a lone wide tail: never stuck */
         }
+    }
+    /* a bar or an underline, over the cell */
+    if (T.mode_cursor && T.view_off == 0 && T.focused && cursor_shape() && !T.blink_off) {
+        XftColor f = color(T.has_cur ? T.cur_col : T.def_fg);
+        int px = T.pad + T.cur.x * T.cw, py = T.pad + T.cur.y * T.ch;
+        int t = 2 * ((T.ch + 8) / 16 > 0 ? (T.ch + 8) / 16 : 1);
+        if (cursor_shape() == 1)
+            sx_fill(c, &f, px, py, t, T.ch);
+        else
+            sx_fill(c, &f, px, py + T.ch - t, T.cw, t);
     }
     /* unfocused: a hollow cursor */
     if (T.mode_cursor && T.view_off == 0 && !T.focused) {
@@ -1576,6 +1649,7 @@ static void on_xevent(SxWindow *w, XEvent *ev, void *data)
         }
     } else if (ev->type == FocusIn || ev->type == FocusOut) {
         T.focused = ev->type == FocusIn;
+        blink_restart();
         if (T.focus_report)
             send(T.focused ? "\033[I" : "\033[O", 3);
         sx_window_redraw(w);
@@ -1588,6 +1662,7 @@ static void zoom(int step);              /* further down, with the theme */
 static int view_key(SxWidget *wd, KeySym ks, const char *text, unsigned state)
 {
     (void) wd;
+    blink_restart();                    /* typing: the cursor stays in sight */
     if (HELD) {                     /* --hold and the program has ended: Enter or Escape closes */
         if (ks == XK_Return || ks == XK_KP_Enter || ks == XK_Escape)
             T.app->quit = 1;
@@ -1996,6 +2071,10 @@ static void read_theme(void)
     T.right_paste = rc && !strcmp(rc, "paste");
     T.title_prog = sx_setting_bool("term", "title-program", 1);
     T.bell = sx_setting_bool("term", "bell", 0);
+    const char *cs = sx_setting_get("term", "cursor");
+    T.cur_shape = cs && !strcmp(cs, "bar") ? 1 : cs && !strcmp(cs, "underline") ? 2 : 0;
+    T.cur_blink = sx_setting_bool("term", "cursor-blink", 0);
+    blink_restart();
     T.shown_pg = -1;
     if (T.win && T.app)
         update_title();
@@ -2206,6 +2285,7 @@ int main(int argc, char **argv)
     sx_window_focus(T.win, T.view);
     resize_grid(cols, rows);
     reset();
+    blink_restart();                    /* a blinking cursor as set: its timer now the window is there */
     T.win->layout = layout;
     sx_window_relayout(T.win);          /* the view gets its size now, not only on the first resize */
     if (start_shell(cmd, dir)) {

@@ -730,6 +730,12 @@ static void build(SysForm *f)
         form_per_line(f, 8);
     }
     form_group(f, 0);
+    form_heading(f, N_("Cursor"));
+    static const char *const CUR[] = { "block", "bar", "underline" },
+                             *const CUR_NAMES[] = { N_("Full cell"), N_("Thin line"), N_("Underline") };
+    form_setting_choice(f, N_("Shape"), "term", "cursor", CUR, CUR_NAMES, 3, "block");
+    form_setting_check(f, N_("Blinks"), "term", "cursor-blink", 0);
+    form_text(f, N_("A program can ask for another one while it runs (vim: a thin line while you type)."));
     form_heading(f, N_("Scrollback"));
     static const char *const SB[] = { "5000", "10000", "20000", "50000" },
                              *const SB_NAMES[] = { N_("5 000 lines"), N_("10 000 lines"), N_("20 000 lines"),

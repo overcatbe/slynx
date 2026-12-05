@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 11:40+0200\n"
+"POT-Creation-Date: 2026-12-05 11:44+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: Greek\n"
@@ -519,7 +519,7 @@ msgstr "Διαγραφή από τον κάδο"
 msgid "Cancel"
 msgstr "Ακύρωση"
 
-#: apps/aicovesx/history.c:874 apps/slynxsys/pages/terminal.c:744
+#: apps/aicovesx/history.c:874 apps/slynxsys/pages/terminal.c:750
 msgid "Title"
 msgstr "Τίτλος"
 
@@ -1320,7 +1320,7 @@ msgid "%s (copy)"
 msgstr ""
 
 #: apps/aicovesx/main.c:3060 apps/files/sums.c:231
-#: apps/slynxsys/pages/programs.c:666 apps/term/term.c:2136
+#: apps/slynxsys/pages/programs.c:666 apps/term/term.c:2215
 msgid "Copy"
 msgstr "Αντιγραφή"
 
@@ -1888,6 +1888,7 @@ msgid "Landscape"
 msgstr ""
 
 #: apps/aicovesx/picwin.c:143 apps/slynxsys/pages/workspaces.c:514
+#: apps/slynxsys/pages/terminal.c:736
 msgid "Shape"
 msgstr "Σχήμα"
 
@@ -4282,7 +4283,7 @@ msgid "Search"
 msgstr "Αναζήτηση"
 
 #: apps/files/main.c:4045 apps/files/main.c:4053
-#: apps/slynxsys/pages/terminal.c:742
+#: apps/slynxsys/pages/terminal.c:748
 msgid "Menu"
 msgstr "Μενού"
 
@@ -6913,7 +6914,7 @@ msgstr "Τετραδικό"
 #: apps/slynxsys/pages/programs.c:586 apps/slynxsys/pages/programs.c:613
 #: apps/slynxsys/pages/programs.c:683 apps/slynxsys/pages/programs.c:704
 #: apps/slynxsys/pages/programs.c:843 apps/slynxsys/pages/programs.c:1401
-#: apps/slynxsys/pages/terminal.c:821
+#: apps/slynxsys/pages/terminal.c:827
 msgid "Desktop"
 msgstr "Επιφάνεια εργασίας"
 
@@ -8025,7 +8026,7 @@ msgstr "Δεν ήταν δυνατή η διαγραφή του %s."
 msgid "Keyboard"
 msgstr "Πληκτρολόγιο"
 
-#: apps/slynxsys/pages/input.c:279 apps/slynxsys/pages/terminal.c:739
+#: apps/slynxsys/pages/input.c:279 apps/slynxsys/pages/terminal.c:745
 msgid "Mouse"
 msgstr "Ποντίκι"
 
@@ -8524,7 +8525,7 @@ msgid "The usual keys"
 msgstr "Τα συνηθισμένα πλήκτρα"
 
 #: apps/slynxsys/pages/keys.c:434 apps/slynxsys/pages/terminal.c:133
-#: apps/slynxsys/pages/terminal.c:664 apps/slynxsys/pages/terminal.c:810
+#: apps/slynxsys/pages/terminal.c:664 apps/slynxsys/pages/terminal.c:816
 msgid "Your own"
 msgstr "Τα δικά σου"
 
@@ -10401,7 +10402,7 @@ msgstr "Ιστορικό"
 msgid "Remember copied texts"
 msgstr "Απομνημόνευση αντιγραμμένων κειμένων"
 
-#: apps/slynxsys/pages/programs.c:694 apps/slynxsys/pages/terminal.c:737
+#: apps/slynxsys/pages/programs.c:694 apps/slynxsys/pages/terminal.c:743
 msgid "Keep"
 msgstr "Διατήρηση"
 
@@ -11540,7 +11541,7 @@ msgstr "Είσοδος νέας συσκευής (10 λεπτά)"
 msgid "Selection"
 msgstr "Επιλογή"
 
-#: apps/slynxsys/pages/terminal.c:37
+#: apps/slynxsys/pages/terminal.c:37 apps/slynxsys/pages/terminal.c:733
 msgid "Cursor"
 msgstr "Δρομέας"
 
@@ -11719,65 +11720,89 @@ msgstr "Προεπισκόπηση"
 msgid "↺ As it came"
 msgstr "↺ Όπως ήρθε"
 
-#: apps/slynxsys/pages/terminal.c:733
-msgid "Scrollback"
-msgstr "Ιστορικό"
+#: apps/slynxsys/pages/terminal.c:735
+msgid "Full cell"
+msgstr "Ολόκληρο κελί"
 
 #: apps/slynxsys/pages/terminal.c:735
-msgid "5 000 lines"
-msgstr "5 000 γραμμές"
+msgid "Thin line"
+msgstr "Λεπτή γραμμή"
 
 #: apps/slynxsys/pages/terminal.c:735
-msgid "10 000 lines"
-msgstr "10 000 γραμμές"
+msgid "Underline"
+msgstr "Υπογράμμιση"
 
-#: apps/slynxsys/pages/terminal.c:735
-msgid "20 000 lines"
-msgstr "20 000 γραμμές"
-
-#: apps/slynxsys/pages/terminal.c:736
-msgid "50 000 lines"
-msgstr "50 000 γραμμές"
+#: apps/slynxsys/pages/terminal.c:737
+msgid "Blinks"
+msgstr "Αναβοσβήνει"
 
 #: apps/slynxsys/pages/terminal.c:738
 msgid ""
+"A program can ask for another one while it runs (vim: a thin line while you "
+"type)."
+msgstr "Ένα πρόγραμμα μπορεί να ζητήσει άλλο όσο τρέχει (vim: λεπτή γραμμή όσο πληκτρολογείτε)."
+
+#: apps/slynxsys/pages/terminal.c:739
+msgid "Scrollback"
+msgstr "Ιστορικό"
+
+#: apps/slynxsys/pages/terminal.c:741
+msgid "5 000 lines"
+msgstr "5 000 γραμμές"
+
+#: apps/slynxsys/pages/terminal.c:741
+msgid "10 000 lines"
+msgstr "10 000 γραμμές"
+
+#: apps/slynxsys/pages/terminal.c:741
+msgid "20 000 lines"
+msgstr "20 000 γραμμές"
+
+#: apps/slynxsys/pages/terminal.c:742
+msgid "50 000 lines"
+msgstr "50 000 γραμμές"
+
+#: apps/slynxsys/pages/terminal.c:744
+msgid ""
 "For windows opened after Apply. A line takes about 2 KB at 100 columns, only "
 "once it's used."
-msgstr "Για παράθυρα που ανοίγουν μετά την Εφαρμογή. Μια γραμμή πιάνει περίπου 2 KB στις 100 στήλες, μόνο όταν χρησιμοποιηθεί."
+msgstr ""
+"Για παράθυρα που ανοίγουν μετά την Εφαρμογή. Μια γραμμή πιάνει περίπου 2 KB "
+"στις 100 στήλες, μόνο όταν χρησιμοποιηθεί."
 
-#: apps/slynxsys/pages/terminal.c:740
+#: apps/slynxsys/pages/terminal.c:746
 msgid "Copy on select"
 msgstr "Αντιγραφή με την επιλογή"
 
-#: apps/slynxsys/pages/terminal.c:742 apps/term/term.c:2137
+#: apps/slynxsys/pages/terminal.c:748 apps/term/term.c:2216
 msgid "Paste"
 msgstr "Επικόλληση"
 
-#: apps/slynxsys/pages/terminal.c:743
+#: apps/slynxsys/pages/terminal.c:749
 msgid "Right click"
 msgstr "Δεξί κλικ"
 
-#: apps/slynxsys/pages/terminal.c:745
+#: apps/slynxsys/pages/terminal.c:751
 msgid "Show the program that runs (ssh user@host, mc, tmux)"
 msgstr "Εμφάνιση του προγράμματος που τρέχει (ssh user@host, mc, tmux)"
 
-#: apps/slynxsys/pages/terminal.c:746
+#: apps/slynxsys/pages/terminal.c:752
 msgid "Bell"
 msgstr "Κουδούνι"
 
-#: apps/slynxsys/pages/terminal.c:747
+#: apps/slynxsys/pages/terminal.c:753
 msgid "Flash the window"
 msgstr "Αναλαμπή του παραθύρου"
 
-#: apps/slynxsys/pages/terminal.c:812
+#: apps/slynxsys/pages/terminal.c:818
 msgid "Couldn't write ~/.config/slynx/terminal."
 msgstr "Δεν ήταν δυνατή η εγγραφή του ~/.config/slynx/terminal."
 
-#: apps/slynxsys/pages/terminal.c:816
+#: apps/slynxsys/pages/terminal.c:822
 msgid "Saved: every slynxterm takes it now."
 msgstr "Αποθηκεύτηκε: κάθε slynxterm το παίρνει τώρα."
 
-#: apps/slynxsys/pages/terminal.c:821 lib/w_preview.c:139
+#: apps/slynxsys/pages/terminal.c:827 lib/w_preview.c:139
 msgid "Terminal"
 msgstr "Τερματικό"
 
@@ -13225,30 +13250,30 @@ msgstr "πεζά λατινικά γράμματα, ψηφία, _ και - (π.�
 msgid "Starts as"
 msgstr "Ξεκινά ως"
 
-#: apps/term/term.c:871
+#: apps/term/term.c:933
 #, c-format
 msgid " (exit %d)"
 msgstr " (έξοδος %d)"
 
 #. TRANSLATORS: shown dim in the terminal when its program ended; %s: " (exit 1)" or nothing
-#: apps/term/term.c:874
+#: apps/term/term.c:936
 #, c-format
 msgid "— it ended%s: Enter or Esc closes the window."
 msgstr "— τερματίστηκε%s: το Enter ή το Esc κλείνει το παράθυρο."
 
-#: apps/term/term.c:2138
+#: apps/term/term.c:2217
 msgid "Select all"
 msgstr "Επιλογή όλων"
 
-#: apps/term/term.c:2140
+#: apps/term/term.c:2219
 msgid "New window"
 msgstr "Νέο παράθυρο"
 
-#: apps/term/term.c:2142
+#: apps/term/term.c:2221
 msgid "Terminal settings…"
 msgstr "Ρυθμίσεις τερματικού…"
 
-#: apps/term/term.c:2188
+#: apps/term/term.c:2267
 msgid "slynxterm"
 msgstr "slynxterm"
 
