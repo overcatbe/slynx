@@ -13,6 +13,11 @@ The downloads, with the full lists, are on the
 - **slynxterm's usual keys**: Ctrl+Shift+A selects all, Ctrl+Shift+N opens a new window in the same
   folder, Shift+Home and Shift+End go to the top and the bottom of the scrollback. All of them in
   slynxsys → Documentation → Keys.
+- **Tall or wide only** (SCerovec): a middle click on a window's □ makes it only as tall as the
+  screen, a right click only as wide; the same click again brings it back. Programs that ask for
+  just one direction get just that.
+- **slynxsys from any window**: it's in the window's menu now (a right click on its title bar),
+  just above Close.
 
 ## 0.0.9.2
 
