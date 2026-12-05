@@ -22,6 +22,10 @@ The downloads, with the full lists, are on the
   at the sides (random_guy's slynxterm out of reach).
 - **slynxcontrol on any key**: slynxsys → System → Keys → Open slynxcontrol, Super (tapped alone)
   as before; another key for a keyboard without one (dchmelik's Model M), or both.
+- **Fullscreen over the bars**: Alt+F11 (or a game going fullscreen) covered everything but the
+  bars; now the bars too, and back out they're on top again (SCerovec). A new window while a
+  fullscreen one is in front keeps the bars right; an autohidden bar doesn't pop over a fullscreen
+  window when the mouse touches the edge.
 - **Keys that are taken ask first**: typed or set, a key another action (or one of your own) has
   shows a red note beside it, and Set… or Apply asks "taken by …: use it here instead?"; yes takes it
   from the other, so a key always does one thing (before, a taken key was saved and quietly didn't

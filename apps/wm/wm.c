@@ -1068,13 +1068,14 @@ static void set_fullscreen(Client *c, int on)
 {
     if (on == c->fullscreen)
         return;
+    c->fullscreen = on;                 /* first: raise_client asks it (over the bars or not) */
     if (on) {
         if (!c->maximized)
             c->sx = c->x, c->sy = c->y, c->sw = c->w, c->sh = c->h;
         c->b = c->t = 0;
         c->x = c->y = 0;
         screen_size(&c->w, &c->h);
-        raise_client(c);
+        raise_client(c);                /* over everything, the bars too (SCerovec's Alt+F11) */
     } else {
         c->b = c->decorated ? border_px() : 0;
         c->t = c->decorated ? title_px() : 0;
@@ -1083,8 +1084,8 @@ static void set_fullscreen(Client *c, int on)
         } else {
             c->x = c->sx, c->y = c->sy, c->w = c->sw, c->h = c->sh;
         }
+        docks_on_top();                 /* back from fullscreen: the bars over it again */
     }
-    c->fullscreen = on;
     set_net_state(c);
     apply_geometry(c);
     update_round(c);
@@ -1683,8 +1684,8 @@ static void manage(Window w)
     XMapWindow(D, w);
     XMapWindow(D, c->frame);
     set_wm_state(w, NormalState);
+    focus(c);                           /* first: raise_client puts the bars over it, by the focus */
     raise_client(c);
-    focus(c);
 
     /* a window that starts out fullscreen or maximised (games, video players) */
     Atom t2;
@@ -2146,9 +2147,14 @@ static void on_configure_request(XConfigureRequestEvent *e)
 {
     Client *c = find(e->window);
     if (!c || c->win != e->window) {
-        /* not ours (yet): just do what it asks */
+        /* not ours (yet): just do what it asks; but a bar doesn't put itself over a fullscreen
+         * window in front (an autohidden one, the mouse at the edge in a game) */
+        unsigned long mask = e->value_mask;
+        if ((mask & CWStackMode) && FOCUS && FOCUS->fullscreen && !FOCUS->minimized &&
+            window_type(e->window) == AT[NET_TYPE_DOCK])
+            mask &= ~(unsigned long) (CWStackMode | CWSibling);
         XWindowChanges wc = { e->x, e->y, e->width, e->height, e->border_width, e->above, e->detail };
-        XConfigureWindow(D, e->window, e->value_mask, &wc);
+        XConfigureWindow(D, e->window, (unsigned) mask, &wc);
         return;
     }
     if (c->fullscreen || c->maximized || c->zone >= 0) {
