@@ -1,0 +1,20 @@
+# Haze: soft colours, gentle contrast, on dark grey.
+name       = Haze
+background = #23252e
+foreground = #d5d6db
+color0  = #3a3d4a
+color1  = #e38c8f
+color2  = #9fd3a3
+color3  = #e8d39a
+color4  = #8fb3e8
+color5  = #cba3e3
+color6  = #8fd3d6
+color7  = #d5d6db
+color8  = #6b6f80
+color9  = #f0a5a8
+color10 = #b5e0b8
+color11 = #f0e0b0
+color12 = #a9c6f0
+color13 = #dab9ef
+color14 = #a7e0e2
+color15 = #f2f3f5

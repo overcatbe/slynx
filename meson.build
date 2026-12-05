@@ -204,12 +204,13 @@ configure_file(input : 'data/xinitrc.slynx.in', output : 'xinitrc.slynx', config
                install : true, install_dir : get_option('xinitdir'), install_mode : 'rwxr-xr-x')
 configure_file(input : 'data/xsession/slynx.desktop.in', output : 'slynx.desktop', configuration : session_paths,
                install : true, install_dir : get_option('datadir') / 'xsessions')
-install_data('data/themes/mars', 'data/themes/sunny', 'data/themes/slynx', install_dir : slynx_data / 'themes')
+install_data('data/themes/mars', 'data/themes/sunny', 'data/themes/slynx', install_dir : slynx_data / 'themes')   # the themes that come with slynx (mars: the first one, lib/theme.c)
 # the terminal themes that come with slynx (lib/termtheme.c; Solarized's with its notice inside)
 install_data('data/terminal-themes/theme', 'data/terminal-themes/night', 'data/terminal-themes/paper',
              'data/terminal-themes/solarized-dark', 'data/terminal-themes/solarized-light',
+             'data/terminal-themes/haze', 'data/terminal-themes/mist',
              'data/terminal-themes/slynx', 'data/terminal-themes/mars',
-             install_dir : slynx_data / 'terminal-themes')   # the themes that come with slynx (mars: the first one, lib/theme.c)
+             install_dir : slynx_data / 'terminal-themes')
 install_data('data/wallpapers/slynx.svg', install_dir : slynx_data / 'wallpapers')   # the one wallpaper that comes with slynx: the logo, white, in the theme's colours
 install_data('data/console/us_at.map', install_dir : slynx_data / 'console')
 # slynx's own icon theme (docs/icons.md)

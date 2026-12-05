@@ -39,7 +39,7 @@ static const char *const KEY_NAMES[N_KEYS] = {
 };
 
 /* the order the ones that come with slynx are listed in (others after, by name) */
-static const char *const ORDER[] = { "theme", "night", "paper", "solarized-dark", "solarized-light", "slynx",
+static const char *const ORDER[] = { "theme", "night", "paper", "solarized-dark", "solarized-light", "haze", "mist", "slynx",
                                      "mars" };
 
 #define MAX_TT 64
@@ -808,7 +808,7 @@ const SysPage page_terminal = {
     .area = N_("Desktop"), .name = N_("Terminal"), .id = "desktop/terminal",
     .words = "terminal slynxterm console shell font colours colors background foreground monospace "
              "transparent transparency opacity clipboard copy paste right click title ssh session program "
-             "theme palette solarized night paper slynx lynx mars ansi 16 harmony",
+             "theme palette solarized night paper haze mist pastel slynx lynx mars ansi 16 harmony",
     .about = "slynxterm's font, its colours (terminal themes), what the mouse does and what the title shows.",
 
     .build = build, .load = load, .apply = apply,
