@@ -14,6 +14,9 @@ The downloads, with the full lists, are on the
   arrows at its ends, Home, End, Page Up and Page Down. The menu has a **slynx** group with slynx's
   own programs.
 - **slynxcontrol** says how many windows more there are than cards.
+- **A window's menu** on a right click on its title bar or its button on a bar (Alt+Space as
+  before), with Always on top, On every workspace and Add to a bar… new in it. **Maximise** from it
+  works (it was asked twice and undid itself; so was any program asking for both halves at once).
 - **Off after install, one switch each**: the firewall, the traffic guard, the D-Bus guard (On demand)
   and the frame rate limit. Switched on: on now and at every boot or login; off: off in both. The
   firewall's and the guard's separate "On at boot" are gone; slynxtraffic's Start and Stop are the

@@ -74,6 +74,10 @@ Draws the windows' frames and title bars and puts them on the screen without tea
 title bar to move a window. A right click on the desktop opens the menu, a tap on Super opens
 slynxcontrol.
 
+A window's menu: a right click on its title bar, on its button on a bar, or Alt+Space. Minimise,
+Maximise (Restore), Fullscreen, Move and Resize (with the arrow keys, Enter: for a window you can't
+grab), To workspace, Always on top (the pin), On every workspace, Add to a bar…, Close.
+
 Workspaces: one to start with, up to eight ([slynxsys → Appearance → Workspaces](page:desktop/appearance/Workspaces)). Ctrl+Alt+← and → or
 Ctrl+Alt+1 … 8 change between them; with Shift the window you're in goes along.
 

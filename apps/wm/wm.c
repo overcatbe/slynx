@@ -924,13 +924,13 @@ static void go_desk(int d)
 
 static void move_to_desk(Client *c, int d)
 {
-    if (!c || d < 0 || d >= N_DESKS)
+    if (!c || d < -1 || d >= N_DESKS)   /* -1: on every workspace (a window's menu, a pager) */
         return;
     if (c->desk != d)
         zone_leave(c, 0);               /* its zone was the old workspace's */
     c->desk = d;
     set_wm_desktop(c);
-    if (tiling_zones(d) && !c->loose && !c->fullscreen && c->zone < 0)
+    if (d >= 0 && tiling_zones(d) && !c->loose && !c->fullscreen && c->zone < 0)
         zone_join(c, zone_pick(c, d));  /* a template workspace: no floating there */
     show_desk();
 }
@@ -1915,6 +1915,8 @@ static void drag_to(int rx, int ry)
 /* ---- events ---- */
 static int sw_click(XButtonEvent *e);
 
+static void start_menu_with(const char *args);
+
 static void on_button_press(XButtonEvent *e)
 {
     if (sw_click(e))                    /* a click on Alt+Tab's strip: that window */
@@ -1966,7 +1968,15 @@ static void on_button_press(XButtonEvent *e)
         start_drag(c, DRAG_RESIZE, edges_at(c, e->x_root, e->y_root), e->x_root, e->y_root, e->time);
         return;
     }
-    /* the frame: a title button, or the title bar to drag */
+    /* the frame: a right click is the window's menu, at the mouse (slynxnav, as Alt+Space) */
+    if (e->button == Button3) {
+        char args[96];
+        snprintf(args, sizeof args, "--window %lu %d %d", (unsigned long) c->win, e->x_root, e->y_root);
+        start_menu_with(args);
+        XUngrabPointer(D, e->time);     /* the menu takes the mouse; let go of it */
+        return;
+    }
+    /* a title button, or the title bar to drag */
     if (e->button != Button1)
         return;
     for (int which = 1; which <= N_BUTTONS; which++) {
@@ -2161,8 +2171,13 @@ static void on_client_message(XClientMessageEvent *e)
             int act = (int) e->data.l[0];
             if (s == AT[NET_FULLSCREEN])
                 set_fullscreen(c, act == 2 ? !c->fullscreen : act);
-            else if (s == AT[NET_MAX_V] || s == AT[NET_MAX_H])
+            else if (s == AT[NET_MAX_V] || s == AT[NET_MAX_H]) {
+                /* both halves in one message (as programs ask): one change, not toggled twice */
+                Atom other = (Atom) e->data.l[i == 1 ? 2 : 1];
+                if (i == 2 && (other == AT[NET_MAX_V] || other == AT[NET_MAX_H]))
+                    continue;
                 set_maximized(c, act == 2 ? !c->maximized : act);
+            }
             else if (s == AT[NET_ABOVE])     /* a program pins itself (a video's picture-in-picture), or a menu */
                 set_above(c, act == 2 ? !c->above : act);
         }

@@ -142,6 +142,8 @@ The window manager frames every window, drawn from the same theme.
   and Alt + right drag resizes from anywhere in a window.
 - Maximise by button or by double-clicking the title; dragging a maximised window restores it
   under the pointer.
+- A window's menu (slynxnav `--window ID X Y [BAR EDGE]`): a right click on the title bar, on the
+  window's button on a bar (beside the bar), or Alt+Space.
 - Close asks the program first (`WM_DELETE_WINDOW`); programs that cannot be asked are closed.
 - Click to focus; Alt+Tab returns to the previous window, Alt+F4 closes.
 - Workspaces (one to four), fullscreen (`_NET_WM_STATE_FULLSCREEN`), reserved space for docks

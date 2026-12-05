@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 07:27+0200\n"
+"POT-Creation-Date: 2026-12-05 07:38+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -275,7 +275,7 @@ msgstr ""
 #. TRANSLATORS: row names in the Properties window (Size: how big; Where: the folder it's in; Free: room on its disk)
 #: apps/aicovesx/editor.c:786 apps/aicovesx/jobwin.c:739 apps/files/main.c:1101
 #: apps/files/main.c:1287 apps/files/main.c:4075 apps/files/preview.c:889
-#: apps/files/props.c:690 apps/nav/main.c:271 apps/slynxsys/pages/keyring.c:401
+#: apps/files/props.c:690 apps/nav/main.c:273 apps/slynxsys/pages/keyring.c:401
 #: apps/slynxsys/pages/models.c:1343 apps/slynxsys/pages/network.c:605
 #: apps/slynxsys/pages/remote.c:388 apps/slynxsys/pages/wireguard.c:333
 #: apps/slynxsys/sshkeygen.c:867 apps/slynxsys/tooldlg.c:250
@@ -475,8 +475,8 @@ msgstr ""
 #: apps/files/trash.c:357 apps/files/trash.c:373 apps/files/udisks.c:933
 #: apps/keyring/nmagent.c:323 apps/keyring/polagent.c:340
 #: apps/mount/mount.c:456 apps/mount/mount.c:462 apps/mount/mount.c:566
-#: apps/nav/main.c:179 apps/nav/main.c:274 apps/nav/main.c:615
-#: apps/nav/main.c:665 apps/power/main.c:514 apps/shot/shot.c:736
+#: apps/nav/main.c:181 apps/nav/main.c:276 apps/nav/main.c:617
+#: apps/nav/main.c:667 apps/power/main.c:514 apps/shot/shot.c:736
 #: apps/shot/shot.c:1349 apps/slynxsys/pages/workspaces.c:444
 #: apps/slynxsys/pages/keyring.c:415 apps/slynxsys/pages/keyring.c:490
 #: apps/slynxsys/pages/keyring.c:732 apps/slynxsys/pages/menu.c:256
@@ -1942,7 +1942,7 @@ msgid "Go"
 msgstr ""
 
 #: apps/aicovesx/talk.c:1263 apps/files/main.c:2287 apps/files/main.c:2381
-#: apps/files/main.c:2503 apps/files/props.c:228 apps/nav/main.c:615
+#: apps/files/main.c:2503 apps/files/props.c:228 apps/nav/main.c:617
 msgid "Run"
 msgstr ""
 
@@ -2185,7 +2185,7 @@ msgstr ""
 msgid "Copied for posting"
 msgstr ""
 
-#: apps/aicovesx/writewin.c:1048 apps/nav/main.c:275
+#: apps/aicovesx/writewin.c:1048 apps/nav/main.c:277
 #: apps/slynxsys/pages/menu.c:256 apps/slynxsys/pages/programs.c:1166
 #: apps/slynxsys/sshkeygen.c:945 apps/slynxsys/tooldlg.c:312
 msgid "Create"
@@ -2470,19 +2470,11 @@ msgstr ""
 msgid "Sound settings …"
 msgstr ""
 
-#: apps/bar/bar.c:1154
-msgid "Add to a bar…"
-msgstr ""
-
-#: apps/bar/bar.c:1154
-msgid "Add to a bar… (no program found for it)"
-msgstr ""
-
-#: apps/bar/bar.c:1989 apps/slynxsys/pages/programs.c:1399
+#: apps/bar/bar.c:1967 apps/slynxsys/pages/programs.c:1399
 msgid "slynxbar"
 msgstr ""
 
-#: apps/bar/bar.c:2005 apps/control/control.c:1105
+#: apps/bar/bar.c:1983 apps/control/control.c:1105
 msgid "00:00"
 msgstr ""
 
@@ -2914,7 +2906,7 @@ msgid "Show in millerSX"
 msgstr ""
 
 #: apps/edit/main.c:1434 apps/files/main.c:1207 apps/files/main.c:1429
-#: apps/nav/main.c:473
+#: apps/nav/main.c:475
 msgid "Open terminal here"
 msgstr ""
 
@@ -3028,7 +3020,7 @@ msgstr ""
 
 #: apps/files/archive.c:336 apps/files/main.c:3231 apps/files/main.c:3597
 #: apps/files/ops.c:316 apps/files/props.c:807 apps/files/sums.c:241
-#: apps/nav/main.c:793 apps/slynxsys/conndlg.c:426 apps/slynxsys/dialog.c:195
+#: apps/nav/main.c:862 apps/slynxsys/conndlg.c:426 apps/slynxsys/dialog.c:195
 #: apps/slynxsys/pages/models.c:965 apps/slynxsys/pages/models.c:1382
 #: apps/slynxsys/pages/remote.c:393 apps/slynxsys/pages/wireguard.c:343
 #: apps/slynxsys/passdlg.c:149 apps/slynxsys/passdlg.c:258
@@ -5321,158 +5313,174 @@ msgid ""
 "       slynx-mount --list | --unmount FOLDER|ADDRESS | --clean\n"
 msgstr ""
 
-#: apps/nav/main.c:72
+#: apps/nav/main.c:74
 msgid "Lock screen"
 msgstr ""
 
-#: apps/nav/main.c:72
+#: apps/nav/main.c:74
 msgid "Suspend"
 msgstr ""
 
-#: apps/nav/main.c:72
+#: apps/nav/main.c:74
 msgid "Hibernate"
 msgstr ""
 
-#: apps/nav/main.c:72
+#: apps/nav/main.c:74
 msgid "Log out"
 msgstr ""
 
-#: apps/nav/main.c:73 apps/power/main.c:514 apps/slynxsys/pages/services.c:70
+#: apps/nav/main.c:75 apps/power/main.c:514 apps/slynxsys/pages/services.c:70
 #: apps/slynxsys/pages/web.c:524
 msgid "Restart"
 msgstr ""
 
-#: apps/nav/main.c:73 apps/power/main.c:514
+#: apps/nav/main.c:75 apps/power/main.c:514
 msgid "Shut down"
 msgstr ""
 
-#: apps/nav/main.c:75
+#: apps/nav/main.c:77
 msgid "Log out now? Unsaved work in open programs is lost."
 msgstr ""
 
-#: apps/nav/main.c:75
+#: apps/nav/main.c:77
 msgid "Restart the computer now?"
 msgstr ""
 
-#: apps/nav/main.c:76
+#: apps/nav/main.c:78
 msgid "Shut the computer down now?"
 msgstr ""
 
-#: apps/nav/main.c:223
+#: apps/nav/main.c:225
 msgid "Please give it a name (without \"/\")."
 msgstr ""
 
-#: apps/nav/main.c:231
+#: apps/nav/main.c:233
 msgid "Something with that name is already there."
 msgstr ""
 
-#: apps/nav/main.c:245
+#: apps/nav/main.c:247
 msgid "Couldn't create it there."
 msgstr ""
 
-#: apps/nav/main.c:263
+#: apps/nav/main.c:265
 msgid "Create folder"
 msgstr ""
 
-#: apps/nav/main.c:263
+#: apps/nav/main.c:265
 msgid "Create file"
 msgstr ""
 
-#: apps/nav/main.c:269
+#: apps/nav/main.c:271
 #, c-format
 msgid "On the desktop (%s):"
 msgstr ""
 
-#: apps/nav/main.c:421 apps/nav/main.c:469
+#: apps/nav/main.c:423 apps/nav/main.c:471
 msgid "Nothing picked yet: Menu settings…"
 msgstr ""
 
-#: apps/nav/main.c:427 apps/slynxsys/pages/docs.c:867
+#: apps/nav/main.c:429 apps/slynxsys/pages/docs.c:867
 #: apps/slynxsys/pages/pages.c:83
 msgid "slynxsys"
 msgstr ""
 
-#: apps/nav/main.c:472
+#: apps/nav/main.c:474
 msgid "Run…"
 msgstr ""
 
-#: apps/nav/main.c:474
+#: apps/nav/main.c:476
 msgid "Create folder…"
 msgstr ""
 
-#: apps/nav/main.c:475
+#: apps/nav/main.c:477
 msgid "Create file…"
 msgstr ""
 
-#: apps/nav/main.c:477
+#: apps/nav/main.c:479
 msgid "Show all"
 msgstr ""
 
-#: apps/nav/main.c:486
+#: apps/nav/main.c:488
 msgid "Menu settings…"
 msgstr ""
 
-#: apps/nav/main.c:616
+#: apps/nav/main.c:618
 msgid "In a terminal"
 msgstr ""
 
-#: apps/nav/main.c:617
+#: apps/nav/main.c:619
 msgid "Run a command"
 msgstr ""
 
-#: apps/nav/main.c:617
+#: apps/nav/main.c:619
 msgid "A program or a command, as you'd type it in a terminal."
 msgstr ""
 
-#: apps/nav/main.c:676
+#: apps/nav/main.c:678
 msgid "Session"
 msgstr ""
 
-#: apps/nav/main.c:676
+#: apps/nav/main.c:678
 msgid "Lock the screen, suspend, log out, restart or shut down?"
 msgstr ""
 
-#: apps/nav/main.c:758
+#: apps/nav/main.c:819
 msgid "Minimise"
 msgstr ""
 
-#: apps/nav/main.c:759
+#: apps/nav/main.c:820
 msgid "Restore"
 msgstr ""
 
-#: apps/nav/main.c:759
+#: apps/nav/main.c:820
 msgid "Maximise"
 msgstr ""
 
-#: apps/nav/main.c:760 apps/slynxsys/pages/appearance.c:1197
+#: apps/nav/main.c:821 apps/slynxsys/pages/appearance.c:1197
 msgid "Fullscreen"
 msgstr ""
 
-#: apps/nav/main.c:761 apps/slynxsys/pages/keyring.c:733
+#: apps/nav/main.c:822 apps/slynxsys/pages/keyring.c:733
 msgid "Move"
 msgstr ""
 
-#: apps/nav/main.c:762
+#: apps/nav/main.c:823
 msgid "Resize"
 msgstr ""
 
-#: apps/nav/main.c:772
+#: apps/nav/main.c:833
 #, c-format
 msgid "Workspace %ld"
 msgstr ""
 
-#: apps/nav/main.c:780
+#: apps/nav/main.c:841
 #, c-format
 msgid "Zone %d (%s)"
 msgstr ""
 
-#: apps/nav/main.c:782
+#: apps/nav/main.c:843
 #, c-format
 msgid "Zone %d"
 msgstr ""
 
-#: apps/nav/main.c:790
+#: apps/nav/main.c:851
 msgid "To workspace"
+msgstr ""
+
+#: apps/nav/main.c:854
+msgid "Always on top"
+msgstr ""
+
+#: apps/nav/main.c:856
+msgid "On every workspace"
+msgstr ""
+
+#: apps/nav/main.c:858
+msgid "Add to a bar…"
+msgstr ""
+
+#: apps/nav/main.c:858
+msgid "Add to a bar… (no program found for it)"
 msgstr ""
 
 #: apps/power/main.c:364

@@ -5,7 +5,8 @@
  *
  * slynx-wm's keys (slynxsys → Keys) start it too, for what it already knows: --run (Alt+F2: a
  * command), --session (Ctrl+Alt+Delete: lock, log out, restart, shut down), --lock, --files (your
- * file manager) and --window ID X Y (Alt+Space: that window's menu).
+ * file manager) and --window ID X Y [BAR EDGE] (that window's menu: Alt+Space, a right click on its
+ * title bar, or on its button on a bar: then which bar and its edge, so it opens beside it).
  *
  * In it: your pinned programs and own entries, then the categories with the programs you use
  * (all of them with "Show all"); sorted in slynxsys ([layout] in nav.conf), exactly in that order, the desktop's own items (a terminal here, create a folder, a file),
@@ -14,6 +15,7 @@
 #include "nav.h"
 #include <dbus/dbus.h>
 #include "../wm/tiling.h"
+#include "../bar/layout.h"
 #include <dirent.h>
 #include <X11/Xatom.h>
 #include <signal.h>
@@ -698,6 +700,10 @@ static Atom at(const char *n)
     return XInternAtom(A->dpy, n, False);
 }
 
+static long root_card(const char *name, long dflt);
+static long win_desk(void);
+static void add_to_bar(void);
+
 static void win_item(SxMenu *m, int item, void *data)
 {
     (void) m; (void) item;
@@ -709,6 +715,11 @@ static void win_item(SxMenu *m, int item, void *data)
     case 3: to_wm("_NET_WM_MOVERESIZE", 0, 0, 10, 0); break;      /* 10: move, from the keyboard */
     case 4: to_wm("_NET_WM_MOVERESIZE", 0, 0, 9, 0); break;       /* 9: size, from the keyboard */
     case 5: to_wm("_NET_CLOSE_WINDOW", 0, 2, 0, 0); break;
+    case 6: to_wm("_NET_WM_STATE", 2, (long) at("_NET_WM_STATE_ABOVE"), 0, 1); break;     /* the pin */
+    case 7:                             /* on every workspace, or back to this one only */
+        to_wm("_NET_WM_DESKTOP", win_desk() == -1 ? root_card("_NET_CURRENT_DESKTOP", 0) : 0xFFFFFFFFL, 2, 0, 0);
+        break;
+    case 8: add_to_bar(); break;
     default:
         if (what >= 200)                /* 200 + 8 n + z: into zone z of workspace n (slynx-wm) */
             to_wm("_SLYNX_ZONE", (what - 200) / 8, (what - 200) % 8, 0, 0);
@@ -751,9 +762,59 @@ static long root_card(const char *name, long dflt)
     return v;
 }
 
-static void window_menu(Window w, int x, int y)
+/* the window's workspace (_NET_WM_DESKTOP), -1: on every one */
+static long win_desk(void)
+{
+    Atom type;
+    int format;
+    unsigned long n, after;
+    unsigned char *data = NULL;
+    long v = 0;
+    if (XGetWindowProperty(A->dpy, WIN, at("_NET_WM_DESKTOP"), 0, 1, False, XA_CARDINAL, &type, &format, &n, &after,
+                           &data) == Success && data && n == 1)
+        v = ((long *) data)[0];
+    if (data)
+        XFree(data);
+    return (unsigned long) v == 0xFFFFFFFFUL || v == -1 ? -1 : v;
+}
+
+/* the window's program, from its class (as the bar finds it); NULL: none known */
+static int BAR = 1;                     /* "Add to a bar…": which bar (the one it was opened from) */
+static SxProgram *win_program(void)
+{
+    XClassHint ch = { 0 };
+    if (!XGetClassHint(A->dpy, WIN, &ch))
+        return NULL;
+    if (!APPS)
+        APPS = sx_programs_load(&N_APPS);
+    SxProgram *found = NULL;
+    for (int i = 0; i < N_APPS && !found; i++)
+        if (sx_program_is_class(APPS[i], ch.res_class, ch.res_name))
+            found = APPS[i];
+    if (ch.res_name)
+        XFree(ch.res_name);
+    if (ch.res_class)
+        XFree(ch.res_class);
+    return found;
+}
+
+/* "Add to a bar…": a note for slynxsys, and its bar page (there you place it and Apply) */
+static void add_to_bar(void)
+{
+    SxProgram *p = win_program();
+    if (!p || !layout_add_note_put(BAR, p->id))
+        return;
+    char *argv[] = { "slynxsys", "--page", "desktop/programs/slynxbar", NULL };
+    sx_spawn(argv, NULL);
+}
+
+/* A window's menu: Alt+Space (at its top left), a right click on its title bar (at the mouse) or on
+ * its button on a bar (beside the bar: edge says which side the bar is on, x y is the bar's inner
+ * edge by the button; bar is that bar's number) */
+static void window_menu(Window w, int x, int y, int bar, const char *edge)
 {
     WIN = w;
+    BAR = bar >= 1 && bar <= 4 ? bar : 1;
     SxMenu *m = sx_menu_new(A);
     sx_menu_add(m, _("Minimise"), win_item, (void *) 0L);
     sx_menu_add(m, has_state("_NET_WM_STATE_MAXIMIZED_VERT") ? _("Restore") : _("Maximise"), win_item, (void *) 1L);
@@ -790,8 +851,28 @@ static void window_menu(Window w, int x, int y)
         sx_menu_add_sub(m, _("To workspace"), sub);
     }
     sx_menu_add_separator(m);
+    sx_menu_add_check(m, _("Always on top"), has_state("_NET_WM_STATE_ABOVE"), win_item, (void *) 6L);
+    if (desks > 1)
+        sx_menu_add_check(m, _("On every workspace"), win_desk() == -1, win_item, (void *) 7L);
+    int has_p = win_program() != NULL;
+    sx_menu_add(m, has_p ? _("Add to a bar…") : _("Add to a bar… (no program found for it)"), win_item, (void *) 8L);
+    if (!has_p)
+        sx_menu_disable(m, sx_menu_count(m) - 1);
+    sx_menu_add_separator(m);
     sx_menu_add(m, _("Close"), win_item, (void *) 5L);
-    sx_menu_popup(m, x, y, 0);
+    if (edge) {                         /* beside the bar, not over it */
+        int mw, mh;
+        sx_menu_size(m, &mw, &mh);
+        if (!strcmp(edge, "bottom"))
+            y -= mh;
+        else if (!strcmp(edge, "right"))
+            x -= mw;
+    }
+    Window r, ch;
+    int rx, ry, wx, wy;
+    unsigned mask;
+    XQueryPointer(A->dpy, A->root, &r, &ch, &rx, &ry, &wx, &wy, &mask);
+    sx_menu_popup(m, x, y, mask & (Button1Mask | Button3Mask) ? 1 : 0);   /* a held click's release doesn't choose */
     sx_main(A);
 }
 
@@ -814,10 +895,11 @@ int main(int argc, char **argv)
             if (cmd)
                 sx_spawn_sh(cmd, getenv("HOME"));
             free(cmd);
-        } else if (!strcmp(argv[1], "--window") && argc == 5)
-            window_menu((Window) strtoul(argv[2], NULL, 0), atoi(argv[3]), atoi(argv[4]));
+        } else if (!strcmp(argv[1], "--window") && (argc == 5 || argc == 7))
+            window_menu((Window) strtoul(argv[2], NULL, 0), atoi(argv[3]), atoi(argv[4]),
+                        argc == 7 ? atoi(argv[5]) : 1, argc == 7 ? argv[6] : NULL);
         else
-            printf("usage: slynxnav [--run | --session | --lock | --files | --window ID X Y]\n"
+            printf("usage: slynxnav [--run | --session | --lock | --files | --window ID X Y [BAR EDGE]]\n"
                    "  without: the slynx menu at the mouse (slynx-wm: right-click on the desktop)\n");
         sx_close(A);
         return 0;

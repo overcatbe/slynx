@@ -1114,47 +1114,24 @@ static void launch(SxProgram *p)
     sx_strv_free(argv);
 }
 
-/* the installed program a window belongs to, NULL: none found (by its WM_CLASS, libslynx) */
-static SxProgram *program_of(Window w)
-{
-    XClassHint ch = { 0 };
-    if (!XGetClassHint(B.a->dpy, w, &ch))
-        return NULL;
-    SxProgram *found = NULL;
-    for (int i = 0; i < B.n_apps && !found; i++)
-        if (sx_program_is_class(B.apps[i], ch.res_class, ch.res_name))
-            found = B.apps[i];
-    if (ch.res_name)
-        XFree(ch.res_name);
-    if (ch.res_class)
-        XFree(ch.res_class);
-    return found;
-}
 
-/* "Add to a bar…": a note for slynxsys, and its bar page (nothing is set here: there you place it
- * and Apply) */
-static void on_add_to_bar(SxMenu *m, int item, void *data)
-{
-    (void) m; (void) item;
-    SxProgram *p = data;
-    if (!p || !layout_add_note_put(B.n, p->id))
-        return;
-    char *argv[] = { "slynxsys", "--page", "desktop/programs/slynxbar", NULL };
-    sx_spawn(argv, NULL);
-}
-
-/* a right click on a window's button */
+/* a right click on a window's button: the window's menu (slynxnav, as on its title bar), beside the
+ * bar; it knows this bar for "Add to a bar…" */
 static void task_menu(SxWidget *w)
 {
     Cell *k = (Cell *) w;
     if (k->index >= B.n_tasks)
         return;
-    SxProgram *p = program_of(B.task_win[k->index]);
-    SxMenu *m = menu_new();
-    sx_menu_add(m, p ? _("Add to a bar…") : _("Add to a bar… (no program found for it)"), on_add_to_bar, p);
-    if (!p)
-        sx_menu_disable(m, sx_menu_count(m) - 1);
-    menu_show(m, w);
+    static const char *const EDGE_NAME[] = { "bottom", "top", "left", "right" };
+    int x, y;
+    edge_point(w, &x, &y);
+    char id[24], xs[16], ys[16], bar[8];
+    snprintf(id, sizeof id, "%lu", (unsigned long) B.task_win[k->index]);
+    snprintf(xs, sizeof xs, "%d", x);
+    snprintf(ys, sizeof ys, "%d", y);
+    snprintf(bar, sizeof bar, "%d", B.n);
+    char *argv[] = { "slynxnav", "--window", id, xs, ys, bar, (char *) EDGE_NAME[B.edge], NULL };
+    sx_spawn(argv, NULL);
 }
 
 static void on_drawer_pick(SxMenu *m, int item, void *data)
@@ -1368,7 +1345,8 @@ static void cell_release(SxWidget *w, int x, int y, int inside)
             launch(B.pin_app[k->index]);
     } else if (k->kind == K_PIN && k->index < B.n_pins) {
         launch(B.pin_app[k->index]);
-    } else if (k->kind == K_TASK && k->index < B.n_tasks) {
+    } else if (k->kind == K_TASK && k->index < B.n_tasks && k->pressed_button == Button1) {
+        /* the left button only: a right click's release must not minimise it under its menu */
         if (k->count > 1)
             return;                     /* grouped: its list opened at the press */
         Window win = B.task_win[k->index];
