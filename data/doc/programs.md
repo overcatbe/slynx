@@ -212,7 +212,8 @@ Then a small window with the picture and its tools, to edit it before it goes an
   (blurred text can sometimes be guessed back).
 - Six colours, and **Undo** (Ctrl+Z).
 
-Then Save (to your Pictures folder), Copy, or Open with another program. In slynxsys the window
+Then Save (to your Pictures folder; Save as… picks another place and name with millerSX), Copy, or
+Open with another program. In slynxsys the window
 can be left out: then it's saved and copied straight away.
 
 ## slynxtraffic: who talks to where

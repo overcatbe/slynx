@@ -830,6 +830,8 @@ static struct {
     SxWindow *win;
     SxImage *pic;                       /* EB on the X server, drawn fitted */
     SxWidget *tools, *view, *r[3], *path, *prog, *b[3];
+    SxWidget *saveas;                   /* Save as…: millerSX's save dialog */
+    int picking;                        /* it's open */
 } S;
 
 /* -- the picture on the server: all of it again, or just a part that changed -- */
@@ -1228,7 +1230,10 @@ static void second_layout(SxWindow *w, void *data)
         sx_widget_size(S.r[i], &ww, &hh);
         sx_widget_place(S.r[i], pad, y + i * (ch + gap) + (ch - hh) / 2, ww, hh);
     }
-    sx_widget_place(S.path, fx, y, fw, ch);
+    int bw, bh;                         /* Save as… right of the name */
+    sx_widget_size(S.saveas, &bw, &bh);
+    sx_widget_place(S.path, fx, y, fw - bw - gap, ch);
+    sx_widget_place(S.saveas, fx + fw - bw, y, bw, ch);
     sx_widget_place(S.prog, fx, y + 2 * (ch + gap), fw, ch);
     buttons(w, S.b, 3);
 }
@@ -1309,6 +1314,36 @@ static int second_key(SxWindow *w, KeySym ks, unsigned state, void *data)
     return 0;
 }
 
+/* Save as…: millerSX's save dialog (slynx's chooser, as slynxedit's), in the pictures folder with
+ * the name from the field; what it gives is saved at once (never over another file: " (2)") */
+static void saveas_picked(SxApp *a, int code, const char *out, void *data)
+{
+    (void) a; (void) code; (void) data;
+    S.picking = 0;
+    char buf[PATH_MAX + 2];
+    snprintf(buf, sizeof buf, "%.*s", (int) strcspn(out ? out : "", "\n"), out ? out : "");
+    if (!*buf || !S.win)                /* nothing: cancelled */
+        return;
+    sx_entry_set(S.path, buf);
+    second_done(DO_SAVE);
+}
+
+static void on_saveas(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    if (S.picking)
+        return;
+    char dir[900], name[NAME_MAX + 1];
+    pictures_dir(dir, sizeof dir);
+    const char *t = sx_entry_get(S.path), *b = strrchr(t, '/');
+    snprintf(name, sizeof name, "%s", b ? b + 1 : t);
+    char *argv[] = { "millersx", "--choose", "save", name, dir, NULL };
+    if (sx_run_async(A, argv, NULL, NULL, 0, saveas_picked, NULL) >= 0)
+        S.picking = 1;
+    else
+        note(_("Save as"), _("millerSX isn't there to choose a folder."));
+}
+
 /* typing a name or choosing a program picks its row */
 static void pick_save(SxWidget *w, void *data)
 {
@@ -1352,6 +1387,8 @@ static void second_open(void)
     new_path(path, sizeof path);
     S.path = sx_entry_new(S.win, short_path(path, shown, sizeof shown), "");
     sx_widget_on_change(S.path, pick_save, NULL);
+    S.saveas = sx_button_new(S.win, _("Save as…"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(S.saveas, on_saveas, NULL);
     if (!ALL) {
         ALL = sx_programs_load(&NALL);
         NIMG = sx_programs_for(ALL, NALL, "image/png", &IMG);

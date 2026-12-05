@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 08:20+0200\n"
+"POT-Creation-Date: 2026-12-05 08:36+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: German\n"
@@ -198,7 +198,7 @@ msgstr "Nicht gespeichert"
 #: apps/aicovesx/main.c:1356 apps/aicovesx/main.c:1397
 #: apps/aicovesx/memwin.c:318 apps/aicovesx/memwin.c:388
 #: apps/aicovesx/never.c:267 apps/edit/main.c:951 apps/edit/main.c:1753
-#: apps/files/main.c:4020 apps/shot/shot.c:1319 apps/slynxsys/conndlg.c:427
+#: apps/files/main.c:4020 apps/shot/shot.c:1383 apps/slynxsys/conndlg.c:427
 #: apps/slynxsys/pages/appearance.c:346 apps/slynxsys/pages/appearance.c:365
 #: apps/slynxsys/pages/appearance.c:1257 apps/slynxsys/pages/keyring.c:414
 #: apps/slynxsys/pages/models.c:1383 apps/slynxsys/pages/programs.c:666
@@ -505,8 +505,8 @@ msgstr "Lösche aus dem Papierkorb"
 #: apps/keyring/nmagent.c:323 apps/keyring/polagent.c:340
 #: apps/mount/mount.c:456 apps/mount/mount.c:462 apps/mount/mount.c:566
 #: apps/nav/main.c:181 apps/nav/main.c:276 apps/nav/main.c:617
-#: apps/nav/main.c:667 apps/power/main.c:514 apps/shot/shot.c:736
-#: apps/shot/shot.c:1349 apps/slynxsys/pages/workspaces.c:444
+#: apps/nav/main.c:667 apps/power/main.c:514 apps/shot/shot.c:742
+#: apps/shot/shot.c:1415 apps/slynxsys/pages/workspaces.c:444
 #: apps/slynxsys/pages/keyring.c:415 apps/slynxsys/pages/keyring.c:490
 #: apps/slynxsys/pages/keyring.c:732 apps/slynxsys/pages/keys.c:215
 #: apps/slynxsys/pages/menu.c:256 apps/slynxsys/pages/menu.c:304
@@ -2835,6 +2835,7 @@ msgid "Replace"
 msgstr "Ersetzen"
 
 #: apps/edit/main.c:595 apps/edit/main.c:1008 apps/files/main.c:4015
+#: apps/shot/shot.c:1344
 msgid "Save as"
 msgstr "Speichern unter"
 
@@ -3687,7 +3688,7 @@ msgstr "Der Papierkorb ist leer."
 msgid "Open in new window\tMiddle click"
 msgstr "In neuem Fenster öffnen\tMittelklick"
 
-#: apps/files/main.c:1363 apps/shot/shot.c:1321 apps/view/view.c:312
+#: apps/files/main.c:1363 apps/shot/shot.c:1385 apps/view/view.c:312
 msgid "Open with"
 msgstr "Öffnen mit"
 
@@ -5021,7 +5022,7 @@ msgstr "Tippe einen Teil des Namens"
 msgid "A part of the name"
 msgstr "Ein Teil des Namens"
 
-#: apps/files/search.c:434 apps/shot/shot.c:1348
+#: apps/files/search.c:434 apps/shot/shot.c:1414
 msgid "Back"
 msgstr "Zurück"
 
@@ -5362,7 +5363,7 @@ msgstr "Das Passwort von root (dem Administrator):"
 msgid "The password of %s:"
 msgstr "Das Passwort von %s:"
 
-#: apps/keyring/polagent.c:341 apps/shot/shot.c:737 apps/shot/shot.c:1350
+#: apps/keyring/polagent.c:341 apps/shot/shot.c:743 apps/shot/shot.c:1416
 #: apps/slynxsys/pages/network.c:326 lib/w_font.c:465
 msgid "OK"
 msgstr "OK"
@@ -5828,111 +5829,119 @@ msgid "Drag a frame  ·  click a window  ·  Enter: all  ·  Esc: cancel"
 msgstr ""
 "Rahmen ziehen  ·  Fenster anklicken  ·  Enter: alles  ·  Esc: abbrechen"
 
-#: apps/shot/shot.c:721 apps/shot/shot.c:1314
+#: apps/shot/shot.c:727 apps/shot/shot.c:1378
 msgid "Screenshot"
 msgstr "Bildschirmfoto"
 
-#: apps/shot/shot.c:722
+#: apps/shot/shot.c:728
 msgid "Area to capture"
 msgstr "Bereich für die Aufnahme"
 
-#: apps/shot/shot.c:723 apps/slynxsys/pages/programs.c:660
+#: apps/shot/shot.c:729 apps/slynxsys/pages/programs.c:660
 msgid "Entire screen"
 msgstr "Ganzer Bildschirm"
 
-#: apps/shot/shot.c:723 apps/slynxsys/pages/programs.c:660
+#: apps/shot/shot.c:729 apps/slynxsys/pages/programs.c:660
 msgid "Active window"
 msgstr "Aktives Fenster"
 
-#: apps/shot/shot.c:723 apps/slynxsys/pages/programs.c:660
+#: apps/shot/shot.c:729 apps/slynxsys/pages/programs.c:660
 msgid "Select a region"
 msgstr "Bereich auswählen"
 
-#: apps/shot/shot.c:726
+#: apps/shot/shot.c:732
 msgid "Options"
 msgstr "Optionen"
 
-#: apps/shot/shot.c:727
+#: apps/shot/shot.c:733
 msgid "Capture the mouse pointer"
 msgstr "Mauszeiger mit aufnehmen"
 
-#: apps/shot/shot.c:728 apps/slynxsys/pages/programs.c:672
+#: apps/shot/shot.c:734 apps/slynxsys/pages/programs.c:672
 msgid "Delay"
 msgstr "Verzögerung"
 
-#: apps/shot/shot.c:735 apps/slynxsys/pages/programs.c:672
+#: apps/shot/shot.c:741 apps/slynxsys/pages/programs.c:672
 msgid "seconds"
 msgstr "Sekunden"
 
-#: apps/shot/shot.c:753
+#: apps/shot/shot.c:759 apps/shot/shot.c:797
 msgid "No screenshot"
 msgstr "Kein Bildschirmfoto"
 
-#: apps/shot/shot.c:753
+#: apps/shot/shot.c:759 apps/shot/shot.c:797
 msgid "The screen couldn't be read."
 msgstr "Der Bildschirm konnte nicht gelesen werden."
 
-#: apps/shot/shot.c:787
+#: apps/shot/shot.c:816
 msgid "Crop"
 msgstr "Zuschneiden"
 
-#: apps/shot/shot.c:787
+#: apps/shot/shot.c:816
 msgid "Pen"
 msgstr "Stift"
 
-#: apps/shot/shot.c:787
+#: apps/shot/shot.c:816
 msgid "Marker"
 msgstr "Marker"
 
-#: apps/shot/shot.c:787
+#: apps/shot/shot.c:816
 msgid "Blur"
 msgstr "Weichzeichnen"
 
-#: apps/shot/shot.c:787
+#: apps/shot/shot.c:816
 msgid "Box"
 msgstr "Rahmen"
 
-#: apps/shot/shot.c:1024
+#: apps/shot/shot.c:1055
 msgid "Undo"
 msgstr "Rückgängig"
 
-#: apps/shot/shot.c:1320
+#: apps/shot/shot.c:1344
+msgid "millerSX isn't there to choose a folder."
+msgstr "millerSX ist nicht da, um einen Ordner zu wählen."
+
+#: apps/shot/shot.c:1384
 msgid "Copy to the clipboard"
 msgstr "In die Zwischenablage kopieren"
 
-#: apps/shot/shot.c:1340
+#: apps/shot/shot.c:1390
+msgid "Save as…"
+msgstr "Speichern unter…"
+
+#: apps/shot/shot.c:1406
 msgid "no picture program found"
 msgstr "kein Bildprogramm gefunden"
 
-#: apps/shot/shot.c:1406 apps/shot/shot.c:1424
+#: apps/shot/shot.c:1472 apps/shot/shot.c:1490
 msgid "Screenshot not saved"
 msgstr "Bildschirmfoto nicht gespeichert"
 
-#: apps/shot/shot.c:1406 apps/shot/shot.c:1424
+#: apps/shot/shot.c:1472 apps/shot/shot.c:1490
 msgid "It couldn't be written there."
 msgstr "Es konnte dort nicht geschrieben werden."
 
-#: apps/shot/shot.c:1413 apps/shot/shot.c:1428
+#: apps/shot/shot.c:1479 apps/shot/shot.c:1494
 msgid "Screenshot saved"
 msgstr "Bildschirmfoto gespeichert"
 
-#: apps/shot/shot.c:1418
+#: apps/shot/shot.c:1484
 msgid "Screenshot copied"
 msgstr "Bildschirmfoto kopiert"
 
-#: apps/shot/shot.c:1418
+#: apps/shot/shot.c:1484
 msgid "It's on the clipboard."
 msgstr "Es ist in der Zwischenablage."
 
-#: apps/shot/shot.c:1420
+#: apps/shot/shot.c:1486
 msgid "Screenshot not copied"
 msgstr "Bildschirmfoto nicht kopiert"
 
-#: apps/shot/shot.c:1420
+#: apps/shot/shot.c:1486
 msgid "Too big for the clipboard: save it instead."
 msgstr "Zu groß für die Zwischenablage: Speichere es lieber."
 
-#: apps/shot/shot.c:1427
+#: apps/shot/shot.c:1493
 #, c-format
 msgid ""
 "%s\n"
@@ -7544,7 +7553,9 @@ msgstr "%s; Übernehmen behält es."
 msgid ""
 "What a double click opens, by kind. Your own choice always wins over "
 "slynx's. Other…: any program."
-msgstr "Was ein Doppelklick öffnet, nach Art. Deine eigene Wahl gewinnt immer gegen die von slynx. Andere…: jedes Programm."
+msgstr ""
+"Was ein Doppelklick öffnet, nach Art. Deine eigene Wahl gewinnt immer gegen "
+"die von slynx. Andere…: jedes Programm."
 
 #: apps/slynxsys/pages/defaults.c:152
 msgid "Everyday"
