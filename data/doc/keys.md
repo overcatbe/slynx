@@ -4,11 +4,14 @@ slynx programs keep what you do often on keys. This is the list.
 
 ## Everywhere
 
-Most of these can be changed (or switched off) in slynxsys → System → Keys.
+Most of these can be changed (or switched off) in slynxsys → System → Keys. A key does one thing:
+one that's taken there asks first ("Alt+F7 is taken by …: use it here instead?"; yes takes it from
+the other), and Alt+Tab, Print, the workspaces' keys, Ctrl+Alt+Escape and the consoles are always
+slynx's.
 
 | Keys | What |
 |---|---|
-| Super | slynxcontrol: pinned programs, all apps, every window, the system |
+| Super | slynxcontrol: pinned programs, all apps, every window, the system (no Super key: give it another) |
 | Alt+Tab, Alt+Shift+Tab | the window before; held: this workspace's windows side by side, each a preview and its title (Tab, Shift+Tab or ← → move, letting go of Alt switches, Escape stays, a click picks one) |
 | Alt+F2 | run a command (also "Run…" in the menu) |
 | Alt+F1, Ctrl+Escape | the menu |
@@ -31,7 +34,7 @@ Most of these can be changed (or switched off) in slynxsys → System → Keys.
 | Alt + left drag | move a window |
 | Alt + right drag | resize a window |
 | Ctrl+Alt+Escape | something holds the mouse and won't let go: it's freed |
-| your own | a key and a command each, in [slynxsys → System → Keys](page:system/keys) → Your own (e.g. Super+KP_Add: `wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+`); a key slynx uses stays slynx's |
+| your own | a key and a command each, in [slynxsys → System → Keys](page:system/keys) → Your own (e.g. Super+KP_Add: `wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+`); a key that's taken asks first |
 
 ## The menu
 

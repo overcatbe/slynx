@@ -70,6 +70,7 @@ apps/slynxsys/pages/framecap.c
 apps/slynxsys/pages/hardware.c
 apps/slynxsys/pages/input.c
 apps/slynxsys/pages/keyring.c
+apps/slynxsys/pages/keys.c
 apps/slynxsys/pages/menu.c
 apps/slynxsys/pages/models.c
 apps/slynxsys/pages/monitor.c

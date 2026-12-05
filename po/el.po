@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 07:48+0200\n"
+"POT-Creation-Date: 2026-12-05 07:54+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: Greek\n"
@@ -508,12 +508,13 @@ msgstr "Διαγραφή από τον κάδο"
 #: apps/nav/main.c:667 apps/power/main.c:514 apps/shot/shot.c:736
 #: apps/shot/shot.c:1349 apps/slynxsys/pages/workspaces.c:444
 #: apps/slynxsys/pages/keyring.c:415 apps/slynxsys/pages/keyring.c:490
-#: apps/slynxsys/pages/keyring.c:732 apps/slynxsys/pages/menu.c:256
-#: apps/slynxsys/pages/menu.c:304 apps/slynxsys/pages/models.c:544
-#: apps/slynxsys/pages/monitor.c:363 apps/slynxsys/pages/network.c:232
-#: apps/slynxsys/pages/network.c:611 apps/slynxsys/pages/network.c:625
-#: apps/slynxsys/pages/programs.c:114 apps/slynxsys/pages/programs.c:1166
-#: apps/slynxsys/pages/ssh.c:842 lib/w_font.c:464
+#: apps/slynxsys/pages/keyring.c:732 apps/slynxsys/pages/keys.c:215
+#: apps/slynxsys/pages/menu.c:256 apps/slynxsys/pages/menu.c:304
+#: apps/slynxsys/pages/models.c:544 apps/slynxsys/pages/monitor.c:363
+#: apps/slynxsys/pages/network.c:232 apps/slynxsys/pages/network.c:611
+#: apps/slynxsys/pages/network.c:625 apps/slynxsys/pages/programs.c:114
+#: apps/slynxsys/pages/programs.c:1166 apps/slynxsys/pages/ssh.c:842
+#: lib/w_font.c:464
 msgid "Cancel"
 msgstr "Ακύρωση"
 
@@ -6001,8 +6002,9 @@ msgstr "Στατικό κλειδί"
 
 #: apps/slynxsys/conndlg.c:41 apps/slynxsys/conndlg.c:49
 #: apps/slynxsys/pages/appearance.c:1314 apps/slynxsys/pages/hardware.c:99
-#: apps/slynxsys/pages/hardware.c:118 apps/slynxsys/pages/models.c:1215
-#: apps/slynxsys/pages/web.c:183 apps/slynxsys/xkb.c:29
+#: apps/slynxsys/pages/hardware.c:118 apps/slynxsys/pages/keys.c:421
+#: apps/slynxsys/pages/models.c:1215 apps/slynxsys/pages/web.c:183
+#: apps/slynxsys/xkb.c:29
 msgid "none"
 msgstr "κανένα"
 
@@ -7444,11 +7446,12 @@ msgstr "Αποθηκεύτηκε: ξεκινά στην επόμενη σύνδ�
 
 #: apps/slynxsys/pages/autostart.c:399 apps/slynxsys/pages/framecap.c:265
 #: apps/slynxsys/pages/hardware.c:207 apps/slynxsys/pages/hardware.c:246
-#: apps/slynxsys/pages/input.c:390 apps/slynxsys/pages/monitor.c:417
-#: apps/slynxsys/pages/network.c:724 apps/slynxsys/pages/pages.c:90
-#: apps/slynxsys/pages/power.c:388 apps/slynxsys/pages/programs.c:1441
-#: apps/slynxsys/pages/sensors.c:223 apps/slynxsys/pages/services.c:194
-#: apps/slynxsys/pages/sound.c:292 lib/apps.c:34
+#: apps/slynxsys/pages/input.c:390 apps/slynxsys/pages/keys.c:478
+#: apps/slynxsys/pages/monitor.c:417 apps/slynxsys/pages/network.c:724
+#: apps/slynxsys/pages/pages.c:90 apps/slynxsys/pages/power.c:388
+#: apps/slynxsys/pages/programs.c:1441 apps/slynxsys/pages/sensors.c:223
+#: apps/slynxsys/pages/services.c:194 apps/slynxsys/pages/sound.c:292
+#: lib/apps.c:34
 msgid "System"
 msgstr "Σύστημα"
 
@@ -7608,8 +7611,9 @@ msgstr "Τεκμηρίωση"
 msgid "Getting started"
 msgstr "Πρώτα βήματα"
 
-#: apps/slynxsys/pages/docs.c:853 apps/slynxsys/pages/pages.c:82
-#: apps/slynxsys/pages/pages.c:86 apps/slynxsys/pages/programs.c:661
+#: apps/slynxsys/pages/docs.c:853 apps/slynxsys/pages/keys.c:478
+#: apps/slynxsys/pages/pages.c:82 apps/slynxsys/pages/pages.c:86
+#: apps/slynxsys/pages/programs.c:661
 msgid "Keys"
 msgstr "Πλήκτρα"
 
@@ -8329,6 +8333,163 @@ msgstr ""
 #: apps/slynxsys/pages/keyring.c:853 apps/slynxsys/pages/pages.c:79
 msgid "Passwords & keyring"
 msgstr "Κωδικοί & κλειδοθήκη"
+
+#: apps/slynxsys/pages/keys.c:102
+#, c-format
+msgid "your own key (%.40s)"
+msgstr "δικό σου πλήκτρο (%.40s)"
+
+#: apps/slynxsys/pages/keys.c:102
+#, c-format
+msgid "your own key"
+msgstr "δικό σου πλήκτρο"
+
+#: apps/slynxsys/pages/keys.c:188
+#, c-format
+msgid "Not applied: %s is set twice."
+msgstr "Δεν εφαρμόστηκε: το %s έχει οριστεί δύο φορές."
+
+#: apps/slynxsys/pages/keys.c:188 apps/slynxsys/pages/keys.c:227
+#, c-format
+msgid "Not changed."
+msgstr "Δεν άλλαξε."
+
+#: apps/slynxsys/pages/keys.c:197 apps/slynxsys/pages/keys.c:259
+#, c-format
+msgid "%s; Apply keeps it."
+msgstr "%s· η Εφαρμογή το κρατά."
+
+#: apps/slynxsys/pages/keys.c:214
+#, c-format
+msgid "%s is taken by \"%s\". Use it for \"%s\" instead?"
+msgstr "Το %s χρησιμοποιείται ήδη για «%s». Να χρησιμοποιηθεί για «%s»;"
+
+#: apps/slynxsys/pages/keys.c:215
+msgid "Use it"
+msgstr "Χρήση"
+
+#: apps/slynxsys/pages/keys.c:217
+msgid "Key taken"
+msgstr "Το πλήκτρο χρησιμοποιείται"
+
+#: apps/slynxsys/pages/keys.c:234
+msgid "No key for it now; Apply keeps that."
+msgstr "Τώρα χωρίς πλήκτρο· η Εφαρμογή το κρατά."
+
+#: apps/slynxsys/pages/keys.c:245
+#, c-format
+msgid "%s is always slynx's: pick another key."
+msgstr "Το %s ανήκει πάντα στο slynx: διάλεξε άλλο πλήκτρο."
+
+#: apps/slynxsys/pages/keys.c:257
+#, c-format
+msgid "%s alone: no program gets that key any more. Apply keeps it."
+msgstr "Μόνο το %s: κανένα πρόγραμμα δεν παίρνει πια αυτό το πλήκτρο. Η Εφαρμογή το κρατά."
+
+#: apps/slynxsys/pages/keys.c:269
+msgid "Another program holds the keyboard; try again."
+msgstr "Άλλο πρόγραμμα κρατά το πληκτρολόγιο· δοκίμασε ξανά."
+
+#: apps/slynxsys/pages/keys.c:281
+#, c-format
+msgid "Press the keys for \"%s\" (Esc: leave it, Backspace: none)."
+msgstr "Πάτησε τα πλήκτρα για «%s» (Esc: άφησέ το, Backspace: κανένα)."
+
+#: apps/slynxsys/pages/keys.c:284
+msgid "Press the keys for your command (Esc: leave it, Backspace: none)."
+msgstr "Πάτησε τα πλήκτρα για την εντολή σου (Esc: άφησέ το, Backspace: κανένα)."
+
+#: apps/slynxsys/pages/keys.c:305
+#, c-format
+msgid "“%.40s” isn't a key"
+msgstr "Το «%.40s» δεν είναι πλήκτρο"
+
+#: apps/slynxsys/pages/keys.c:311
+#, c-format
+msgid "%s: always slynx's"
+msgstr "%s: πάντα του slynx"
+
+#: apps/slynxsys/pages/keys.c:314
+#, c-format
+msgid "%s: also %s"
+msgstr "%s: επίσης %s"
+
+#: apps/slynxsys/pages/keys.c:365
+#, c-format
+msgid "Not applied: “%.40s” isn't a key."
+msgstr "Δεν εφαρμόστηκε: το «%.40s» δεν είναι πλήκτρο."
+
+#: apps/slynxsys/pages/keys.c:371
+#, c-format
+msgid "Not applied: %s is always slynx's, pick another key."
+msgstr "Δεν εφαρμόστηκε: το %s ανήκει πάντα στο slynx, διάλεξε άλλο πλήκτρο."
+
+#: apps/slynxsys/pages/keys.c:382
+msgid "A key is set twice: see the question."
+msgstr "Ένα πλήκτρο έχει οριστεί δύο φορές: δες την ερώτηση."
+
+#: apps/slynxsys/pages/keys.c:407
+msgid "The usual keys again; Apply keeps them."
+msgstr "Ξανά τα συνηθισμένα πλήκτρα· η Εφαρμογή τα κρατά."
+
+#: apps/slynxsys/pages/keys.c:418
+msgid ""
+"Write the keys (Ctrl+Alt+T; several with commas; \"none\" for none) or press "
+"Set… and then the keys."
+msgstr "Γράψε τα πλήκτρα (Ctrl+Alt+T· πολλά με κόμματα· «none» για κανένα) ή πάτησε Ορισμός… και μετά τα πλήκτρα."
+
+#: apps/slynxsys/pages/keys.c:423 apps/slynxsys/pages/keys.c:456
+msgid "Set…"
+msgstr "Ορισμός…"
+
+#: apps/slynxsys/pages/keys.c:429
+msgid "The usual keys"
+msgstr "Τα συνηθισμένα πλήκτρα"
+
+#: apps/slynxsys/pages/keys.c:434
+msgid "Your own"
+msgstr "Τα δικά σου"
+
+#: apps/slynxsys/pages/keys.c:435
+msgid ""
+"A key and a command, any program or shell line (wpctl set-volume "
+"@DEFAULT_AUDIO_SINK@ 5%+). A key that's taken asks first."
+msgstr "Ένα πλήκτρο και μια εντολή, οποιοδήποτε πρόγραμμα ή γραμμή φλοιού (wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+). Ένα πλήκτρο που χρησιμοποιείται ήδη ρωτά πρώτα."
+
+#: apps/slynxsys/pages/keys.c:454
+msgid "keys"
+msgstr "πλήκτρα"
+
+#: apps/slynxsys/pages/keys.c:458
+msgid "command"
+msgstr "εντολή"
+
+#: apps/slynxsys/pages/keys.c:464 apps/slynxsys/pages/programs.c:497
+#: apps/slynxsys/pages/programs.c:698
+msgid "Always"
+msgstr "Πάντα"
+
+#: apps/slynxsys/pages/keys.c:465
+msgid ""
+"Alt+Tab, Alt+Shift+Tab: the window before; held: all of them, with previews\n"
+"Print: a picture of the screen; Super+Shift+S: of a part\n"
+"Ctrl+Alt+← / →, Ctrl+Alt+1 … 8: workspaces; with Shift the window goes "
+"along\n"
+"Ctrl+Alt+Escape: frees a mouse or keyboard someone holds\n"
+"Ctrl+Alt+F1 … F12: the text consoles (X's own)\n"
+"Volume, mute, microphone, brightness, touchpad: the keyboard's own keys\n"
+"Alt + left drag: move; Alt + right drag: resize"
+msgstr "Alt+Tab, Alt+Shift+Tab: το προηγούμενο παράθυρο· κρατημένο: όλα, με προεπισκόπηση\nPrint: μια εικόνα της οθόνης· Super+Shift+S: ενός μέρους\nCtrl+Alt+← / →, Ctrl+Alt+1 … 8: χώροι εργασίας· με Shift πάει μαζί και το παράθυρο\nCtrl+Alt+Escape: ελευθερώνει ποντίκι ή πληκτρολόγιο που κρατά κάποιος\nCtrl+Alt+F1 … F12: οι κονσόλες κειμένου (του X)\nΈνταση, σίγαση, μικρόφωνο, φωτεινότητα, touchpad: τα δικά του πλήκτρα του πληκτρολογίου\nAlt + σύρσιμο αριστερά: μετακίνηση· Alt + σύρσιμο δεξιά: αλλαγή μεγέθους"
+
+#: apps/slynxsys/pages/keys.c:472
+msgid "While moving or resizing from the keyboard"
+msgstr "Κατά τη μετακίνηση ή την αλλαγή μεγέθους από το πληκτρολόγιο"
+
+#: apps/slynxsys/pages/keys.c:473
+msgid ""
+"The mouse or the arrows (with Shift a pixel at a time); a click or Enter "
+"ends it, Escape puts it back."
+msgstr "Το ποντίκι ή τα βέλη (με Shift ένα pixel τη φορά)· ένα κλικ ή Enter το τελειώνει, το Escape το επαναφέρει."
 
 #: apps/slynxsys/pages/menu.c:257 apps/slynxsys/tooldlg.c:260
 msgid "New category"
@@ -9838,10 +9999,6 @@ msgstr "Μικρογραφίες"
 #: apps/slynxsys/pages/programs.c:495
 msgid "Folders show"
 msgstr "Οι φάκελοι δείχνουν"
-
-#: apps/slynxsys/pages/programs.c:497 apps/slynxsys/pages/programs.c:698
-msgid "Always"
-msgstr "Πάντα"
 
 #: apps/slynxsys/pages/programs.c:497
 msgid "Not on network disks"

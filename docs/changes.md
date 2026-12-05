@@ -22,6 +22,11 @@ The downloads, with the full lists, are on the
   at the sides (random_guy's slynxterm out of reach).
 - **slynxcontrol on any key**: slynxsys → System → Keys → Open slynxcontrol, Super (tapped alone)
   as before; another key for a keyboard without one (dchmelik's Model M), or both.
+- **Keys that are taken ask first**: typed or set, a key another action (or one of your own) has
+  shows a red note beside it, and Set… or Apply asks "taken by …: use it here instead?"; yes takes it
+  from the other, so a key always does one thing (before, a taken key was saved and quietly didn't
+  work). Typos and slynx's fixed keys (Alt+Tab, Print …) are flagged too. The Keys page in German and
+  Greek.
 - **Off after install, one switch each**: the firewall, the traffic guard, the D-Bus guard (On demand)
   and the frame rate limit. Switched on: on now and at every boot or login; off: off in both. The
   firewall's and the guard's separate "On at boot" are gone; slynxtraffic's Start and Stop are the

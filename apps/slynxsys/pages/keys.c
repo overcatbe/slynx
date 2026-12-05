@@ -11,6 +11,16 @@
 
 static SxWidget *FIELD[SLYNX_N_KEYS];
 static SxWidget *OWN_KEY[SLYNX_MAX_OWN], *OWN_CMD[SLYNX_MAX_OWN];
+#define N_LINES (SLYNX_N_KEYS + SLYNX_MAX_OWN)
+static SxWidget *NOTE[N_LINES];         /* beside each key field: what's wrong with it, in red */
+static struct {
+    SxCallback cb;                      /* the field's own (the form's binding), called first */
+    void *data;
+    int seq;                            /* when it was last changed here: the newer one asks */
+} PREV[N_LINES];
+static int SEQ;
+static SysForm *FORM;
+static int recheck(void);
 
 /* the key field a Set… is for: an action's, or your own row's (SLYNX_N_KEYS + row) */
 static SxWidget *key_field(int which)
@@ -38,6 +48,107 @@ static void capture_end(void)
 }
 
 /* which other action (or own row: SLYNX_N_KEYS + row) has this combination too? -1 none */
+static int used_by(int self, KeySym ks, unsigned mods);
+
+/* the keys under "Always": slynx-wm's own, never anyone else's */
+static int fixed_key(KeySym ks, unsigned mods)
+{
+    unsigned ca = ControlMask | Mod1Mask;
+    if (ks == XK_Tab && (mods == Mod1Mask || mods == (Mod1Mask | ShiftMask)))
+        return 1;
+    if (ks == XK_Print && !mods)
+        return 1;
+    if (ks == XK_s && mods == (Mod4Mask | ShiftMask))
+        return 1;
+    if ((mods & ~ShiftMask) == ca && (ks == XK_Left || ks == XK_Right || (ks >= XK_1 && ks <= XK_8)))
+        return 1;
+    return mods == ca && (ks == XK_Escape || (ks >= XK_F1 && ks <= XK_F12));
+}
+
+/* "Open slynxcontrol": its "Super" is the tap, not a combination */
+static int is_super_word(int which, const char *t)
+{
+    return which < SLYNX_N_KEYS && !strcmp(SLYNX_KEYS[which].id, "control") &&
+           (!strcasecmp(t, "Super") || !strcasecmp(t, "Win"));
+}
+
+/* a field's combinations, one at a time: tok trimmed; 0 at the end */
+static char *next_tok(char **p)
+{
+    while (*p && **p) {
+        char *t = *p, *c = strchr(t, ',');
+        *p = c ? c + 1 : NULL;
+        if (c)
+            *c = 0;
+        while (*t == ' ')
+            t++;
+        for (size_t n = strlen(t); n && t[n - 1] == ' '; n--)
+            t[n - 1] = 0;
+        if (*t && strcasecmp(t, "none"))
+            return t;
+    }
+    return NULL;
+}
+
+/* a line's name, for the questions: an action's, or your own key's command */
+static void line_name(int which, char *out, size_t n)
+{
+    if (which < SLYNX_N_KEYS) {
+        snprintf(out, n, "%s", _(SLYNX_KEYS[which].name));
+        return;
+    }
+    SxWidget *c = OWN_CMD[which - SLYNX_N_KEYS];
+    const char *cmd = c ? sx_entry_get(c) : "";
+    snprintf(out, n, *cmd ? _("your own key (%.40s)") : _("your own key"), cmd);
+}
+
+/* the combination taken away from a line (its other keys stay; none left: "none", or empty) */
+static void take_from(int which, KeySym ks, unsigned mods)
+{
+    SxWidget *fw = key_field(which);
+    char list[512], out[512] = "", *p = list, *t;
+    snprintf(list, sizeof list, "%s", sx_entry_get(fw));
+    while ((t = next_tok(&p))) {
+        KeySym k;
+        unsigned m;
+        if (slynx_key_parse(t, &k, &m) && k == ks && m == mods)
+            continue;
+        if (*out)
+            strncat(out, ", ", sizeof out - strlen(out) - 1);
+        strncat(out, t, sizeof out - strlen(out) - 1);
+    }
+    sx_entry_set(fw, *out ? out : which < SLYNX_N_KEYS ? "none" : "");
+    sx_widget_changed(fw);
+}
+
+/* the first clash on the page: line *mine has combo ks+mods that line *theirs has too (mine: the
+ * one changed last here); 1 if there is one */
+static int first_clash(int *mine, int *theirs, KeySym *ks, unsigned *mods)
+{
+    for (int a = 0; a < N_LINES; a++) {
+        SxWidget *fw = key_field(a);
+        if (!fw)
+            continue;
+        char list[512], *p = list, *t;
+        snprintf(list, sizeof list, "%s", sx_entry_get(fw));
+        while ((t = next_tok(&p))) {
+            KeySym k;
+            unsigned m;
+            if (is_super_word(a, t) || !slynx_key_parse(t, &k, &m))
+                continue;
+            int b = used_by(a, k, m);
+            if (b < 0)
+                continue;
+            int newer = PREV[a].seq != PREV[b].seq ? PREV[a].seq > PREV[b].seq : a > b;
+            *mine = newer ? a : b;
+            *theirs = newer ? b : a;
+            *ks = k, *mods = m;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static int used_by(int self, KeySym ks, unsigned mods)
 {
     for (int a = 0; a < SLYNX_N_KEYS + SLYNX_MAX_OWN; a++) {
@@ -57,6 +168,53 @@ static int used_by(int self, KeySym ks, unsigned mods)
         }
     }
     return -1;
+}
+
+/* "taken by …: use it here instead?" Use it: the key goes to line mine, line theirs loses it.
+ * from_apply: asked at Apply (the key is in mine's field already), which goes on after it */
+static struct {
+    int mine, theirs, from_apply;
+    KeySym ks;
+    unsigned mods;
+} ASK;
+static int keys_apply(SysForm *f, char *msg, int len);
+
+static void take_answer(int button, const char *text, int ticked, void *data)
+{
+    (void) text; (void) ticked; (void) data;
+    char combo[64], msg[256];
+    slynx_key_format(ASK.ks, ASK.mods, combo, sizeof combo);
+    if (button != 1) {
+        snprintf(msg, sizeof msg, ASK.from_apply ? _("Not applied: %s is set twice.") : _("Not changed."), combo);
+        sys_status(msg);
+        recheck();
+        return;
+    }
+    take_from(ASK.theirs, ASK.ks, ASK.mods);
+    if (!ASK.from_apply) {
+        sx_entry_set(key_field(ASK.mine), combo);
+        sx_widget_changed(key_field(ASK.mine));
+        snprintf(msg, sizeof msg, _("%s; Apply keeps it."), combo);
+        sys_status(msg);
+        recheck();
+        return;
+    }
+    if (keys_apply(FORM, msg, sizeof msg))     /* the next clash, or saved */
+        form_clean(FORM);
+    sys_status(msg);
+}
+
+static void ask_take(int mine, int theirs, KeySym ks, unsigned mods, int from_apply)
+{
+    ASK.mine = mine, ASK.theirs = theirs, ASK.ks = ks, ASK.mods = mods, ASK.from_apply = from_apply;
+    char combo[64], who[128], here[128], q[400];
+    slynx_key_format(ks, mods, combo, sizeof combo);
+    line_name(theirs, who, sizeof who);
+    line_name(mine, here, sizeof here);
+    snprintf(q, sizeof q, _("%s is taken by \"%s\". Use it for \"%s\" instead?"), combo, who, here);
+    const char *const B[] = { _("Cancel"), _("Use it") };
+    SxAskOpts o = { .danger = 1 };
+    sx_ask_full(form_window(FORM)->app, form_window(FORM), _("Key taken"), q, B, 2, &o, take_answer, NULL);
 }
 
 static int capture_key(SxWindow *w, KeySym ks, unsigned state, void *data)
@@ -82,21 +240,24 @@ static int capture_key(SxWindow *w, KeySym ks, unsigned state, void *data)
     unsigned mods = state & SLYNX_KEY_MODS;
     char combo[64], msg[256];
     slynx_key_format(lower, mods, combo, sizeof combo);
+    capture_end();
+    if (fixed_key(lower, mods)) {       /* Alt+Tab, Print …: never another's */
+        snprintf(msg, sizeof msg, _("%s is always slynx's: pick another key."), combo);
+        sys_status(msg);
+        return 1;
+    }
+    int other = used_by(a, lower, mods);
+    if (other >= 0) {                   /* taken: asked first */
+        ask_take(a, other, lower, mods, 0);
+        return 1;
+    }
     sx_entry_set(key_field(a), combo);
     sx_widget_changed(key_field(a));
-    int other = used_by(a, lower, mods);
-    if (other >= SLYNX_N_KEYS)
-        snprintf(msg, sizeof msg, _("%s is also one of your own: the first wins."), combo);
-    else if (other >= 0)
-        snprintf(msg, sizeof msg, a >= SLYNX_N_KEYS ? _("%s is slynx's for \"%s\" already: that stays.")
-                                                     : _("%s is also set for \"%s\": the first in the list wins."),
-                 combo, _(SLYNX_KEYS[other].name));
-    else if (!mods)
+    if (!mods)
         snprintf(msg, sizeof msg, _("%s alone: no program gets that key any more. Apply keeps it."), combo);
     else
         snprintf(msg, sizeof msg, _("%s; Apply keeps it."), combo);
     sys_status(msg);
-    capture_end();
     return 1;
 }
 
@@ -124,6 +285,117 @@ static void on_set(SxWidget *b, void *data)
     sys_status(msg);
 }
 
+/* every line's note: not a key, always slynx's, or taken by another line; how many lines have one */
+static int recheck(void)
+{
+    int problems = 0;
+    for (int a = 0; a < N_LINES; a++) {
+        SxWidget *fw = key_field(a);
+        if (!fw || !NOTE[a])
+            continue;
+        char list[512], *p = list, *t, note[200] = "";
+        snprintf(list, sizeof list, "%s", sx_entry_get(fw));
+        while (!*note && (t = next_tok(&p))) {
+            KeySym k;
+            unsigned m;
+            char combo[64], who[128];
+            if (is_super_word(a, t))
+                continue;
+            if (!slynx_key_parse(t, &k, &m)) {
+                snprintf(note, sizeof note, _("“%.40s” isn't a key"), t);
+                continue;
+            }
+            slynx_key_format(k, m, combo, sizeof combo);
+            int b = used_by(a, k, m);
+            if (fixed_key(k, m)) {
+                snprintf(note, sizeof note, _("%s: always slynx's"), combo);
+            } else if (b >= 0) {
+                line_name(b, who, sizeof who);
+                snprintf(note, sizeof note, _("%s: also %s"), combo, who);
+            }
+        }
+        problems += *note != 0;
+        sx_label_set(NOTE[a], note);
+        sx_widget_show(NOTE[a], *note != 0);
+    }
+    sx_window_relayout(form_window(FORM));
+    return problems;
+}
+
+/* a key field changed: the form's own handling, then the notes again */
+static void on_key_field(SxWidget *w, void *data)
+{
+    int a = (int) (long) data;
+    if (PREV[a].cb)
+        PREV[a].cb(w, PREV[a].data);
+    PREV[a].seq = ++SEQ;
+    recheck();
+}
+
+/* a key field with its note (red, beside it) and the recheck after every change */
+static void watch_field(SysForm *f, int a, SxWidget *fw)
+{
+    PREV[a].cb = fw->on_change;
+    PREV[a].data = fw->data;
+    PREV[a].seq = 0;
+    sx_widget_on_change(fw, on_key_field, (void *) (long) a);
+    NOTE[a] = sx_label_new(form_window(f), "", SX_LABEL_SMALL);
+    sx_label_color(NOTE[a], &form_window(f)->app->theme.danger);
+    sx_widget_show(NOTE[a], 0);
+}
+
+/* Apply: a typo or one of slynx's fixed keys waits; a key set twice asks which one gets it (the line
+ * changed last here asks for it); then saved */
+static int keys_apply(SysForm *f, char *msg, int len)
+{
+    FORM = f;
+    for (int a = 0; a < N_LINES; a++) {
+        SxWidget *fw = key_field(a);
+        if (!fw)
+            continue;
+        char list[512], *p = list, *t;
+        snprintf(list, sizeof list, "%s", sx_entry_get(fw));
+        while ((t = next_tok(&p))) {
+            KeySym k;
+            unsigned m;
+            char combo[64];
+            if (is_super_word(a, t))
+                continue;
+            if (!slynx_key_parse(t, &k, &m)) {
+                snprintf(msg, (size_t) len, _("Not applied: “%.40s” isn't a key."), t);
+                recheck();
+                return 0;
+            }
+            if (fixed_key(k, m)) {
+                slynx_key_format(k, m, combo, sizeof combo);
+                snprintf(msg, (size_t) len, _("Not applied: %s is always slynx's, pick another key."), combo);
+                recheck();
+                return 0;
+            }
+        }
+    }
+    int mine, theirs;
+    KeySym ks;
+    unsigned mods;
+    if (first_clash(&mine, &theirs, &ks, &mods)) {
+        ask_take(mine, theirs, ks, mods, 1);
+        snprintf(msg, (size_t) len, "%s", _("A key is set twice: see the question."));
+        return 0;
+    }
+    int ok = form_theme_apply(f, msg, len);
+    recheck();
+    return ok;
+}
+
+static void keys_load(SysForm *f)
+{
+    form_theme_load(f);
+    FORM = f;
+    for (int a = 0; a < N_LINES; a++)
+        PREV[a].seq = 0;
+    recheck();
+}
+
 static void on_defaults(SxWidget *b, void *data)
 {
     (void) b; (void) data;
@@ -139,6 +411,10 @@ static void build(SysForm *f)
 {
     SxWindow *w = form_window(f);
     capture_end();
+    FORM = f;
+    SEQ = 0;
+    for (int a = 0; a < N_LINES; a++)
+        NOTE[a] = NULL;
     form_text(f, N_("Write the keys (Ctrl+Alt+T; several with commas; \"none\" for none) or press Set… "
                     "and then the keys."));
     for (int a = 0; a < SLYNX_N_KEYS; a++) {
@@ -146,8 +422,9 @@ static void build(SysForm *f)
         sx_entry_chars(FIELD[a], 18);
         SxWidget *set = sx_button_new(w, _("Set…"), SX_BUTTON_NORMAL);
         sx_widget_on_change(set, on_set, (void *) (long) a);
-        SxWidget *line[] = { FIELD[a], set };
-        form_line(f, _(SLYNX_KEYS[a].name), line, 2);
+        watch_field(f, a, FIELD[a]);
+        SxWidget *line[] = { FIELD[a], set, NOTE[a] };
+        form_line(f, _(SLYNX_KEYS[a].name), line, 3);
     }
     SxWidget *dflt = sx_button_new(w, _("The usual keys"), SX_BUTTON_NORMAL);
     sx_widget_on_change(dflt, on_defaults, NULL);
@@ -156,7 +433,7 @@ static void build(SysForm *f)
     /* your own: a key and a command each; the ones there and two empty rows */
     form_heading(f, N_("Your own"));
     form_text(f, N_("A key and a command, any program or shell line (wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+). "
-                    "A key slynx uses above stays slynx's."));
+                    "A key that's taken asks first."));
     int last = 0;
     for (int o = 0; o < SLYNX_MAX_OWN; o++) {
         char k[32];
@@ -179,13 +456,13 @@ static void build(SysForm *f)
         SxWidget *set = sx_button_new(w, _("Set…"), SX_BUTTON_NORMAL);
         sx_widget_on_change(set, on_set, (void *) (long) (SLYNX_N_KEYS + o));
         OWN_CMD[o] = form_setting_text_field(f, "keys", ck, N_("command"), "");
-        SxWidget *line[] = { OWN_KEY[o], set, OWN_CMD[o] };
-        form_line_left(f, line, 3);
+        watch_field(f, SLYNX_N_KEYS + o, OWN_KEY[o]);
+        SxWidget *line[] = { OWN_KEY[o], set, OWN_CMD[o], NOTE[SLYNX_N_KEYS + o] };
+        form_line_left(f, line, 4);
     }
     form_column(f, 1);
     form_heading(f, N_("Always"));
     form_text(f, N_("Alt+Tab, Alt+Shift+Tab: the window before; held: all of them, with previews\n"
-                    "Super alone: slynxcontrol\n"
                     "Print: a picture of the screen; Super+Shift+S: of a part\n"
                     "Ctrl+Alt+← / →, Ctrl+Alt+1 … 8: workspaces; with Shift the window goes along\n"
                     "Ctrl+Alt+Escape: frees a mouse or keyboard someone holds\n"
@@ -202,5 +479,5 @@ const SysPage page_keys = {
     .words = "keys keyboard shortcuts hotkeys combinations own custom command volume alt f2 run super lock terminal desktop maximise "
              "maximize tile snap half move resize fullscreen window menu log out ctrl alt delete",
     .about = "Which keys do what on the whole desktop.",
-    .build = build, .load = form_theme_load, .apply = form_theme_apply,
+    .build = build, .load = keys_load, .apply = keys_apply,
 };

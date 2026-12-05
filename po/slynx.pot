@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 07:48+0200\n"
+"POT-Creation-Date: 2026-12-05 07:54+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -479,12 +479,13 @@ msgstr ""
 #: apps/nav/main.c:667 apps/power/main.c:514 apps/shot/shot.c:736
 #: apps/shot/shot.c:1349 apps/slynxsys/pages/workspaces.c:444
 #: apps/slynxsys/pages/keyring.c:415 apps/slynxsys/pages/keyring.c:490
-#: apps/slynxsys/pages/keyring.c:732 apps/slynxsys/pages/menu.c:256
-#: apps/slynxsys/pages/menu.c:304 apps/slynxsys/pages/models.c:544
-#: apps/slynxsys/pages/monitor.c:363 apps/slynxsys/pages/network.c:232
-#: apps/slynxsys/pages/network.c:611 apps/slynxsys/pages/network.c:625
-#: apps/slynxsys/pages/programs.c:114 apps/slynxsys/pages/programs.c:1166
-#: apps/slynxsys/pages/ssh.c:842 lib/w_font.c:464
+#: apps/slynxsys/pages/keyring.c:732 apps/slynxsys/pages/keys.c:215
+#: apps/slynxsys/pages/menu.c:256 apps/slynxsys/pages/menu.c:304
+#: apps/slynxsys/pages/models.c:544 apps/slynxsys/pages/monitor.c:363
+#: apps/slynxsys/pages/network.c:232 apps/slynxsys/pages/network.c:611
+#: apps/slynxsys/pages/network.c:625 apps/slynxsys/pages/programs.c:114
+#: apps/slynxsys/pages/programs.c:1166 apps/slynxsys/pages/ssh.c:842
+#: lib/w_font.c:464
 msgid "Cancel"
 msgstr ""
 
@@ -5697,8 +5698,9 @@ msgstr ""
 
 #: apps/slynxsys/conndlg.c:41 apps/slynxsys/conndlg.c:49
 #: apps/slynxsys/pages/appearance.c:1314 apps/slynxsys/pages/hardware.c:99
-#: apps/slynxsys/pages/hardware.c:118 apps/slynxsys/pages/models.c:1215
-#: apps/slynxsys/pages/web.c:183 apps/slynxsys/xkb.c:29
+#: apps/slynxsys/pages/hardware.c:118 apps/slynxsys/pages/keys.c:421
+#: apps/slynxsys/pages/models.c:1215 apps/slynxsys/pages/web.c:183
+#: apps/slynxsys/xkb.c:29
 msgid "none"
 msgstr ""
 
@@ -7043,11 +7045,12 @@ msgstr ""
 
 #: apps/slynxsys/pages/autostart.c:399 apps/slynxsys/pages/framecap.c:265
 #: apps/slynxsys/pages/hardware.c:207 apps/slynxsys/pages/hardware.c:246
-#: apps/slynxsys/pages/input.c:390 apps/slynxsys/pages/monitor.c:417
-#: apps/slynxsys/pages/network.c:724 apps/slynxsys/pages/pages.c:90
-#: apps/slynxsys/pages/power.c:388 apps/slynxsys/pages/programs.c:1441
-#: apps/slynxsys/pages/sensors.c:223 apps/slynxsys/pages/services.c:194
-#: apps/slynxsys/pages/sound.c:292 lib/apps.c:34
+#: apps/slynxsys/pages/input.c:390 apps/slynxsys/pages/keys.c:478
+#: apps/slynxsys/pages/monitor.c:417 apps/slynxsys/pages/network.c:724
+#: apps/slynxsys/pages/pages.c:90 apps/slynxsys/pages/power.c:388
+#: apps/slynxsys/pages/programs.c:1441 apps/slynxsys/pages/sensors.c:223
+#: apps/slynxsys/pages/services.c:194 apps/slynxsys/pages/sound.c:292
+#: lib/apps.c:34
 msgid "System"
 msgstr ""
 
@@ -7200,8 +7203,9 @@ msgstr ""
 msgid "Getting started"
 msgstr ""
 
-#: apps/slynxsys/pages/docs.c:853 apps/slynxsys/pages/pages.c:82
-#: apps/slynxsys/pages/pages.c:86 apps/slynxsys/pages/programs.c:661
+#: apps/slynxsys/pages/docs.c:853 apps/slynxsys/pages/keys.c:478
+#: apps/slynxsys/pages/pages.c:82 apps/slynxsys/pages/pages.c:86
+#: apps/slynxsys/pages/programs.c:661
 msgid "Keys"
 msgstr ""
 
@@ -7874,6 +7878,163 @@ msgstr ""
 
 #: apps/slynxsys/pages/keyring.c:853 apps/slynxsys/pages/pages.c:79
 msgid "Passwords & keyring"
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:102
+#, c-format
+msgid "your own key (%.40s)"
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:102
+#, c-format
+msgid "your own key"
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:188
+#, c-format
+msgid "Not applied: %s is set twice."
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:188 apps/slynxsys/pages/keys.c:227
+#, c-format
+msgid "Not changed."
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:197 apps/slynxsys/pages/keys.c:259
+#, c-format
+msgid "%s; Apply keeps it."
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:214
+#, c-format
+msgid "%s is taken by \"%s\". Use it for \"%s\" instead?"
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:215
+msgid "Use it"
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:217
+msgid "Key taken"
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:234
+msgid "No key for it now; Apply keeps that."
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:245
+#, c-format
+msgid "%s is always slynx's: pick another key."
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:257
+#, c-format
+msgid "%s alone: no program gets that key any more. Apply keeps it."
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:269
+msgid "Another program holds the keyboard; try again."
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:281
+#, c-format
+msgid "Press the keys for \"%s\" (Esc: leave it, Backspace: none)."
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:284
+msgid "Press the keys for your command (Esc: leave it, Backspace: none)."
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:305
+#, c-format
+msgid "“%.40s” isn't a key"
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:311
+#, c-format
+msgid "%s: always slynx's"
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:314
+#, c-format
+msgid "%s: also %s"
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:365
+#, c-format
+msgid "Not applied: “%.40s” isn't a key."
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:371
+#, c-format
+msgid "Not applied: %s is always slynx's, pick another key."
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:382
+msgid "A key is set twice: see the question."
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:407
+msgid "The usual keys again; Apply keeps them."
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:418
+msgid ""
+"Write the keys (Ctrl+Alt+T; several with commas; \"none\" for none) or press "
+"Set… and then the keys."
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:423 apps/slynxsys/pages/keys.c:456
+msgid "Set…"
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:429
+msgid "The usual keys"
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:434
+msgid "Your own"
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:435
+msgid ""
+"A key and a command, any program or shell line (wpctl set-volume "
+"@DEFAULT_AUDIO_SINK@ 5%+). A key that's taken asks first."
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:454
+msgid "keys"
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:458
+msgid "command"
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:464 apps/slynxsys/pages/programs.c:497
+#: apps/slynxsys/pages/programs.c:698
+msgid "Always"
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:465
+msgid ""
+"Alt+Tab, Alt+Shift+Tab: the window before; held: all of them, with previews\n"
+"Print: a picture of the screen; Super+Shift+S: of a part\n"
+"Ctrl+Alt+← / →, Ctrl+Alt+1 … 8: workspaces; with Shift the window goes "
+"along\n"
+"Ctrl+Alt+Escape: frees a mouse or keyboard someone holds\n"
+"Ctrl+Alt+F1 … F12: the text consoles (X's own)\n"
+"Volume, mute, microphone, brightness, touchpad: the keyboard's own keys\n"
+"Alt + left drag: move; Alt + right drag: resize"
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:472
+msgid "While moving or resizing from the keyboard"
+msgstr ""
+
+#: apps/slynxsys/pages/keys.c:473
+msgid ""
+"The mouse or the arrows (with Shift a pixel at a time); a click or Enter "
+"ends it, Escape puts it back."
 msgstr ""
 
 #: apps/slynxsys/pages/menu.c:257 apps/slynxsys/tooldlg.c:260
@@ -9300,10 +9461,6 @@ msgstr ""
 
 #: apps/slynxsys/pages/programs.c:495
 msgid "Folders show"
-msgstr ""
-
-#: apps/slynxsys/pages/programs.c:497 apps/slynxsys/pages/programs.c:698
-msgid "Always"
 msgstr ""
 
 #: apps/slynxsys/pages/programs.c:497
