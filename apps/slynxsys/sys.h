@@ -113,6 +113,7 @@ void form_theme_font(SysForm *f, const char *label, const char *var);
 void form_theme_load(SysForm *f);                   /* the theme file again, and show it */
 /* a program's own settings (~/.config/slynx/<prog>), bound like the theme's; same load/apply */
 void form_setting_check(SysForm *f, const char *text, const char *prog, const char *key, int dflt);
+void form_setting_toggle(SysForm *f, const char *text, const char *prog, const char *key, int dflt);   /* a switch */
 void form_setting_number(SysForm *f, const char *label, const char *prog, const char *key, int min, int max,
                          const char *unit, int dflt);
 void form_setting_slider(SysForm *f, const char *label, const char *prog, const char *key, int min, int max,

@@ -7,7 +7,7 @@
  *   millerSX    here: ~/.config/slynx/miller (hidden, folders, columns, gallery, helpers)
  *   slynxedit      here: ~/.config/slynx/edit (tab width, spaces)
  *   slynxshot      here: ~/.config/slynx/shot (folder, the keys, what happens after)
- *   slynxlock      here: ~/.config/slynx/lock (the fortune under the line; when it locks: Power)
+ *   slynxlock      here: ~/.config/slynx/lock (widgets: the fortune; when it locks: Power)
  *
  * millerSX's and slynxedit's are their own settings (~/.config/slynx/miller, …/edit: what a
  * program does, not the theme's look), bound to their controls (form_setting_*); Apply writes the
@@ -711,13 +711,9 @@ const SysPage page_clip = {
 /* slynxlock: the locked screen, what it shows besides the password line (when it locks: Power) */
 static void build_lock(SysForm *f)
 {
-    form_heading(f, N_("Under the password line"));
-    form_setting_check(f, N_("A fortune"), "lock", "fortune", 1);
-    form_text(f, N_("From fortune (bsd-games, fortune-mod) when it's installed, a new one every time. "
-                 "Switched off, it isn't even run."));
-    form_column(f, 1);
-    form_heading(f, N_("When it locks"));
-    form_text(f, N_("After how long, before every sleep and when the lid closes: System → Power."));
+    form_heading(f, N_("Widgets"));
+    form_setting_toggle(f, N_("Fortune"), "lock", "fortune", 1);     /* under the line; off: not even run */
+    form_column(f, 1);                  /* the second column: room for more later */
 }
 
 const SysPage page_lock = {

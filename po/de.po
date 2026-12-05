@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 22:43+0200\n"
+"POT-Creation-Date: 2026-12-05 22:46+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: German\n"
@@ -24,7 +24,7 @@ msgstr "%d noch nicht geholt: slynxsys → slynxcal → Jetzt holen"
 msgid "Holidays: %s, Nager.Date"
 msgstr "Feiertage: %s, Nager.Date"
 
-#: apps/cal/main.c:521 apps/slynxsys/pages/programs.c:863
+#: apps/cal/main.c:521 apps/slynxsys/pages/programs.c:859
 msgid "slynxcal"
 msgstr "slynxcal"
 
@@ -300,7 +300,7 @@ msgstr "Ihr Name:"
 msgid "Name"
 msgstr "Name"
 
-#: apps/aicovesx/editor.c:788 apps/files/archive.c:841 apps/slynxsys/bind.c:613
+#: apps/aicovesx/editor.c:788 apps/files/archive.c:841 apps/slynxsys/bind.c:619
 #: apps/slynxsys/pages/appearance.c:1315 apps/slynxsys/pages/programs.c:677
 #: apps/slynxsys/sshkeygen.c:871 apps/slynxsys/tooldlg.c:274
 msgid "Choose…"
@@ -320,7 +320,7 @@ msgstr "Bild"
 #: apps/aicovesx/editor.c:806 apps/aicovesx/editor.c:826
 #: apps/aicovesx/picwin.c:170 apps/files/archive.c:546
 #: apps/slynxsys/pages/appearance.c:1420 apps/slynxsys/pages/appearance.c:1423
-#: apps/slynxsys/pages/workspaces.c:509 apps/slynxsys/pages/programs.c:840
+#: apps/slynxsys/pages/workspaces.c:509 apps/slynxsys/pages/programs.c:836
 msgid "None"
 msgstr "Keine"
 
@@ -513,7 +513,7 @@ msgstr "Lösche aus dem Papierkorb"
 #: apps/slynxsys/pages/models.c:544 apps/slynxsys/pages/monitor.c:363
 #: apps/slynxsys/pages/network.c:232 apps/slynxsys/pages/network.c:611
 #: apps/slynxsys/pages/network.c:625 apps/slynxsys/pages/programs.c:115
-#: apps/slynxsys/pages/programs.c:1187 apps/slynxsys/pages/ssh.c:842
+#: apps/slynxsys/pages/programs.c:1183 apps/slynxsys/pages/ssh.c:842
 #: apps/slynxsys/pages/terminal.c:485 apps/slynxsys/pages/terminal.c:629
 #: lib/w_font.c:464
 msgid "Cancel"
@@ -749,11 +749,11 @@ msgstr ""
 msgid "When"
 msgstr ""
 
-#: apps/aicovesx/jobwin.c:745 apps/slynxsys/pages/programs.c:836
+#: apps/aicovesx/jobwin.c:745 apps/slynxsys/pages/programs.c:832
 msgid "Sunday"
 msgstr "Sonntag"
 
-#: apps/aicovesx/jobwin.c:745 apps/slynxsys/pages/programs.c:836
+#: apps/aicovesx/jobwin.c:745 apps/slynxsys/pages/programs.c:832
 msgid "Monday"
 msgstr "Montag"
 
@@ -786,7 +786,7 @@ msgstr "Verzögerung"
 msgid "Date"
 msgstr ""
 
-#: apps/aicovesx/jobwin.c:761 apps/slynxsys/pages/programs.c:834
+#: apps/aicovesx/jobwin.c:761 apps/slynxsys/pages/programs.c:830
 msgid "Time"
 msgstr "Zeit"
 
@@ -1303,7 +1303,7 @@ msgid "New persona"
 msgstr "Keine Berechtigung"
 
 #: apps/aicovesx/main.c:3024 apps/slynxsys/pages/menu.c:257
-#: apps/slynxsys/pages/menu.c:305 apps/slynxsys/pages/programs.c:1195
+#: apps/slynxsys/pages/menu.c:305 apps/slynxsys/pages/programs.c:1191
 msgid "Its name:"
 msgstr "Ihr Name:"
 
@@ -2323,7 +2323,7 @@ msgid "Copied for posting"
 msgstr ""
 
 #: apps/aicovesx/writewin.c:1048 apps/nav/main.c:277
-#: apps/slynxsys/pages/menu.c:256 apps/slynxsys/pages/programs.c:1187
+#: apps/slynxsys/pages/menu.c:256 apps/slynxsys/pages/programs.c:1183
 #: apps/slynxsys/sshkeygen.c:945 apps/slynxsys/tooldlg.c:312
 msgid "Create"
 msgstr "Anlegen"
@@ -2336,7 +2336,7 @@ msgstr "Neues Modell"
 #: apps/aicovesx/writewin.c:1058 apps/aicovesx/writewin.c:1060
 #: apps/edit/main.c:1381 apps/edit/main.c:1383 apps/files/ops.c:1031
 #: apps/files/ops.c:1035 apps/slynxsys/pages/menu.c:304
-#: apps/slynxsys/pages/programs.c:1187
+#: apps/slynxsys/pages/programs.c:1183
 msgid "Rename"
 msgstr "Umbenennen"
 
@@ -2372,7 +2372,7 @@ msgid "Import…"
 msgstr "Importieren …"
 
 #: apps/aicovesx/writewin.c:1095 apps/edit/main.c:1427
-#: apps/slynxsys/pages/menu.c:330 apps/slynxsys/pages/programs.c:1213
+#: apps/slynxsys/pages/menu.c:330 apps/slynxsys/pages/programs.c:1209
 msgid "Rename…"
 msgstr "Umbenennen …"
 
@@ -2668,7 +2668,7 @@ msgstr "Stumm"
 msgid "Sound settings …"
 msgstr "Toneinstellungen …"
 
-#: apps/bar/bar.c:2272 apps/slynxsys/pages/programs.c:1421
+#: apps/bar/bar.c:2272 apps/slynxsys/pages/programs.c:1417
 msgid "slynxbar"
 msgstr "slynxbar"
 
@@ -3718,7 +3718,7 @@ msgstr "Älteste zuerst"
 #: apps/files/main.c:1287 apps/files/main.c:4075 apps/files/preview.c:176
 #: apps/files/preview.c:889 apps/files/preview.c:1157 apps/files/preview.c:1792
 #: apps/files/props.c:690 apps/slynxsys/pages/programs.c:502
-#: apps/slynxsys/pages/programs.c:1261 apps/slynxsys/pages/screen.c:655
+#: apps/slynxsys/pages/programs.c:1257 apps/slynxsys/pages/screen.c:655
 msgid "Size"
 msgstr "Größe"
 
@@ -6824,7 +6824,7 @@ msgid "Screen"
 msgstr "Bildschirm"
 
 #: apps/slynxsys/pages/appearance.c:1243 apps/slynxsys/pages/workspaces.c:494
-#: apps/slynxsys/pages/programs.c:903
+#: apps/slynxsys/pages/programs.c:899
 msgid "Workspaces"
 msgstr "Arbeitsflächen"
 
@@ -6896,8 +6896,8 @@ msgstr "Tetradisch"
 #: apps/slynxsys/pages/defaults.c:210 apps/slynxsys/pages/menu.c:531
 #: apps/slynxsys/pages/programs.c:587 apps/slynxsys/pages/programs.c:614
 #: apps/slynxsys/pages/programs.c:684 apps/slynxsys/pages/programs.c:705
-#: apps/slynxsys/pages/programs.c:724 apps/slynxsys/pages/programs.c:863
-#: apps/slynxsys/pages/programs.c:1421 apps/slynxsys/pages/terminal.c:827
+#: apps/slynxsys/pages/programs.c:720 apps/slynxsys/pages/programs.c:859
+#: apps/slynxsys/pages/programs.c:1417 apps/slynxsys/pages/terminal.c:827
 msgid "Desktop"
 msgstr "Desktop"
 
@@ -6949,7 +6949,7 @@ msgstr "Tönung"
 msgid "Colours"
 msgstr "Farben"
 
-#: apps/slynxsys/pages/appearance.c:1340 apps/slynxsys/pages/programs.c:1263
+#: apps/slynxsys/pages/appearance.c:1340 apps/slynxsys/pages/programs.c:1259
 #: apps/slynxsys/pages/terminal.c:37
 msgid "Background"
 msgstr "Hintergrund"
@@ -6995,7 +6995,7 @@ msgid "Spacing"
 msgstr "Abstand"
 
 #: apps/slynxsys/pages/appearance.c:1365 apps/slynxsys/pages/workspaces.c:516
-#: apps/slynxsys/pages/programs.c:477 apps/slynxsys/pages/programs.c:1261
+#: apps/slynxsys/pages/programs.c:477 apps/slynxsys/pages/programs.c:1257
 msgid "px"
 msgstr "px"
 
@@ -7360,7 +7360,7 @@ msgstr ""
 "%s ist da und gewählt: slynx-Programme sprechen sie ab ihrem nächsten Start."
 
 #: apps/slynxsys/pages/languages.c:124 apps/slynxsys/pages/languages.c:153
-#: apps/slynxsys/pages/programs.c:782
+#: apps/slynxsys/pages/programs.c:778
 msgid "curl isn't there."
 msgstr "curl fehlt."
 
@@ -7410,11 +7410,11 @@ msgstr "Die anderen"
 msgid "   (a file of your own decides)"
 msgstr "   (eine eigene Datei entscheidet)"
 
-#: apps/slynxsys/pages/autostart.c:258 apps/slynxsys/pages/programs.c:1457
+#: apps/slynxsys/pages/autostart.c:258 apps/slynxsys/pages/programs.c:1453
 msgid "At login"
 msgstr "Beim Anmelden"
 
-#: apps/slynxsys/pages/autostart.c:258 apps/slynxsys/pages/programs.c:1458
+#: apps/slynxsys/pages/autostart.c:258 apps/slynxsys/pages/programs.c:1454
 msgid "On demand"
 msgstr "Bei Bedarf"
 
@@ -7495,14 +7495,14 @@ msgstr "Gespeichert: Es startet bei deiner nächsten Anmeldung."
 #: apps/slynxsys/pages/input.c:390 apps/slynxsys/pages/keys.c:478
 #: apps/slynxsys/pages/monitor.c:417 apps/slynxsys/pages/network.c:724
 #: apps/slynxsys/pages/pages.c:90 apps/slynxsys/pages/power.c:389
-#: apps/slynxsys/pages/programs.c:1464 apps/slynxsys/pages/sensors.c:223
+#: apps/slynxsys/pages/programs.c:1460 apps/slynxsys/pages/sensors.c:223
 #: apps/slynxsys/pages/services.c:194 apps/slynxsys/pages/sound.c:292
 #: lib/apps.c:34
 msgid "System"
 msgstr "System"
 
 #: apps/slynxsys/pages/autostart.c:399 apps/slynxsys/pages/pages.c:89
-#: apps/slynxsys/pages/programs.c:1464
+#: apps/slynxsys/pages/programs.c:1460
 msgid "Startup"
 msgstr "Autostart"
 
@@ -7551,7 +7551,7 @@ msgstr "Noch nichts angeheftet: Hak links Programme an."
 
 #: apps/slynxsys/pages/control.c:182 apps/slynxsys/pages/docs.c:860
 #: apps/slynxsys/pages/menu.c:446 apps/slynxsys/pages/pages.c:83
-#: apps/slynxsys/pages/programs.c:533 apps/slynxsys/pages/programs.c:1446
+#: apps/slynxsys/pages/programs.c:533 apps/slynxsys/pages/programs.c:1442
 msgid "Programs"
 msgstr "Programme"
 
@@ -9558,7 +9558,7 @@ msgid "Visible to others (3 minutes)"
 msgstr "Für andere sichtbar (3 Minuten)"
 
 #: apps/slynxsys/pages/network.c:724 apps/slynxsys/pages/pages.c:86
-#: apps/slynxsys/pages/programs.c:558 apps/slynxsys/pages/programs.c:904
+#: apps/slynxsys/pages/programs.c:558 apps/slynxsys/pages/programs.c:900
 msgid "Network"
 msgstr "Netzwerk"
 
@@ -9591,7 +9591,7 @@ msgstr "WireGuard"
 msgid "Remote machines"
 msgstr "Entfernte Rechner"
 
-#: apps/slynxsys/pages/pages.c:86 apps/slynxsys/pages/programs.c:905
+#: apps/slynxsys/pages/pages.c:86 apps/slynxsys/pages/programs.c:901
 #: apps/slynxsys/pages/sound.c:292
 msgid "Sound"
 msgstr "Ton"
@@ -9790,7 +9790,7 @@ msgstr "Gespeichert: slynx-power richtet sich sofort danach."
 msgid "Couldn't write ~/.config/slynx/power."
 msgstr "~/.config/slynx/power konnte nicht geschrieben werden."
 
-#: apps/slynxsys/pages/power.c:312 apps/slynxsys/pages/programs.c:907
+#: apps/slynxsys/pages/power.c:312 apps/slynxsys/pages/programs.c:903
 #: apps/slynxsys/pages/sensors.c:42
 msgid "Battery"
 msgstr "Akku"
@@ -10400,39 +10400,23 @@ msgstr ""
 msgid "slynxclip"
 msgstr "slynxclip"
 
-#: apps/slynxsys/pages/programs.c:714
-msgid "Under the password line"
-msgstr "Unter der Passwortzeile"
+#: apps/slynxsys/pages/programs.c:714 apps/slynxsys/pages/programs.c:1330
+msgid "Widgets"
+msgstr "Elemente"
 
 #: apps/slynxsys/pages/programs.c:715
-msgid "A fortune"
-msgstr "Ein Spruch (fortune)"
-
-#: apps/slynxsys/pages/programs.c:716
-msgid ""
-"From fortune (bsd-games, fortune-mod) when it's installed, a new one every "
-"time. Switched off, it isn't even run."
-msgstr "Von fortune (bsd-games, fortune-mod), wenn es installiert ist, jedes Mal ein neuer. Abgeschaltet wird es gar nicht erst gestartet."
-
-#: apps/slynxsys/pages/programs.c:719
-msgid "When it locks"
-msgstr "Wann gesperrt wird"
+msgid "Fortune"
+msgstr "Spruch (fortune)"
 
 #: apps/slynxsys/pages/programs.c:720
-msgid ""
-"After how long, before every sleep and when the lid closes: System → Power."
-msgstr "Nach wie langer Zeit, vor jedem Ruhezustand und beim Deckel schließen: System → Energie."
-
-#: apps/slynxsys/pages/programs.c:724
-#, fuzzy
 msgid "slynxlock"
-msgstr "slynxcal"
+msgstr "slynxlock"
 
-#: apps/slynxsys/pages/programs.c:782
+#: apps/slynxsys/pages/programs.c:778
 msgid "Couldn't fetch the holidays (no network, or no such country?)."
 msgstr "Konnte die Feiertage nicht holen (kein Netz, oder kein solches Land?)."
 
-#: apps/slynxsys/pages/programs.c:795
+#: apps/slynxsys/pages/programs.c:791
 #, c-format
 msgid ""
 "Holidays for %s fetched: %d and %d. slynxcal shows them from when it opens "
@@ -10441,69 +10425,69 @@ msgstr ""
 "Feiertage für %s geholt: %d und %d. slynxcal zeigt sie ab dem nächsten "
 "Öffnen."
 
-#: apps/slynxsys/pages/programs.c:817
+#: apps/slynxsys/pages/programs.c:813
 msgid "Which country? Write its two letters (GR) or choose a locale."
 msgstr ""
 "Welches Land? Schreib seine zwei Buchstaben (GR) oder wähl eine Region."
 
-#: apps/slynxsys/pages/programs.c:824
+#: apps/slynxsys/pages/programs.c:820
 msgid "Fetching the holidays …"
 msgstr "Hole die Feiertage …"
 
-#: apps/slynxsys/pages/programs.c:832
+#: apps/slynxsys/pages/programs.c:828
 msgid "24 hours (14:05)"
 msgstr "24 Stunden (14:05)"
 
-#: apps/slynxsys/pages/programs.c:832
+#: apps/slynxsys/pages/programs.c:828
 msgid "12 hours (2:05 PM)"
 msgstr "12 Stunden (2:05 PM)"
 
-#: apps/slynxsys/pages/programs.c:833 apps/slynxsys/pages/programs.c:908
-#: apps/slynxsys/pages/programs.c:1276
+#: apps/slynxsys/pages/programs.c:829 apps/slynxsys/pages/programs.c:904
+#: apps/slynxsys/pages/programs.c:1272
 msgid "Clock"
 msgstr "Uhr"
 
-#: apps/slynxsys/pages/programs.c:836
+#: apps/slynxsys/pages/programs.c:832
 msgid "As the region has it"
 msgstr "Wie in der Region üblich"
 
-#: apps/slynxsys/pages/programs.c:837
+#: apps/slynxsys/pages/programs.c:833
 msgid "Calendar"
 msgstr "Kalender"
 
-#: apps/slynxsys/pages/programs.c:838
+#: apps/slynxsys/pages/programs.c:834
 msgid "The week begins on"
 msgstr "Die Woche beginnt am"
 
-#: apps/slynxsys/pages/programs.c:840
+#: apps/slynxsys/pages/programs.c:836
 msgid "The default for calendars"
 msgstr "Der Standard für Kalender"
 
-#: apps/slynxsys/pages/programs.c:841
+#: apps/slynxsys/pages/programs.c:837
 msgid "Calendar program"
 msgstr "Kalenderprogramm"
 
-#: apps/slynxsys/pages/programs.c:842
+#: apps/slynxsys/pages/programs.c:838
 msgid "Holidays"
 msgstr "Feiertage"
 
-#: apps/slynxsys/pages/programs.c:843
+#: apps/slynxsys/pages/programs.c:839
 msgid "Show public holidays"
 msgstr "Gesetzliche Feiertage zeigen"
 
-#: apps/slynxsys/pages/programs.c:844
+#: apps/slynxsys/pages/programs.c:840
 msgid "the locale's"
 msgstr "die der Region"
 
-#: apps/slynxsys/pages/programs.c:846
+#: apps/slynxsys/pages/programs.c:842
 msgid "Fetch now"
 msgstr "Jetzt holen"
 
-#: apps/slynxsys/pages/programs.c:849
+#: apps/slynxsys/pages/programs.c:845
 msgid "Country"
 msgstr "Land"
 
-#: apps/slynxsys/pages/programs.c:850
+#: apps/slynxsys/pages/programs.c:846
 msgid ""
 "Off unless switched on. Fetch now gets this year's and next year's holidays "
 "of the country (two letters, GR; empty: the locale's) from Nager.Date "
@@ -10517,11 +10501,11 @@ msgstr ""
 "Land und Jahr werden gesendet. slynxcal selbst geht nie online: ein neues "
 "Jahr kommt, wenn du wieder auf Jetzt holen drückst."
 
-#: apps/slynxsys/pages/programs.c:855
+#: apps/slynxsys/pages/programs.c:851
 msgid "On the bar"
 msgstr "Auf der Leiste"
 
-#: apps/slynxsys/pages/programs.c:856
+#: apps/slynxsys/pages/programs.c:852
 msgid ""
 "A click on slynxbar's clock: the month, beside the bar; the wheel or ‹ › for "
 "the months before and after, a click on the month's name back to today; "
@@ -10535,101 +10519,101 @@ msgstr ""
 "auf die Uhr: diese Seite. Der Standard für Kalender wird unter Standards "
 "festgelegt (text/calendar); gibt es einen, steht sein Knopf unter dem Monat."
 
-#: apps/slynxsys/pages/programs.c:900
+#: apps/slynxsys/pages/programs.c:896
 msgid "Menu (the S)"
 msgstr "Menü (das S)"
 
-#: apps/slynxsys/pages/programs.c:901
+#: apps/slynxsys/pages/programs.c:897
 msgid "Open windows"
 msgstr "Offene Fenster"
 
-#: apps/slynxsys/pages/programs.c:902
+#: apps/slynxsys/pages/programs.c:898
 msgid "Tray"
 msgstr "Tray"
 
-#: apps/slynxsys/pages/programs.c:906
+#: apps/slynxsys/pages/programs.c:902
 msgid "Clipboard"
 msgstr "Zwischenablage"
 
-#: apps/slynxsys/pages/programs.c:953 apps/slynxsys/pages/programs.c:1259
-#: apps/slynxsys/pages/programs.c:1395
+#: apps/slynxsys/pages/programs.c:949 apps/slynxsys/pages/programs.c:1255
+#: apps/slynxsys/pages/programs.c:1391
 msgid "Top"
 msgstr "Oben"
 
-#: apps/slynxsys/pages/programs.c:953
+#: apps/slynxsys/pages/programs.c:949
 msgid "Left side"
 msgstr "Linke Seite"
 
-#: apps/slynxsys/pages/programs.c:954 apps/slynxsys/pages/programs.c:1259
-#: apps/slynxsys/pages/programs.c:1395
+#: apps/slynxsys/pages/programs.c:950 apps/slynxsys/pages/programs.c:1255
+#: apps/slynxsys/pages/programs.c:1391
 msgid "Bottom"
 msgstr "Unten"
 
-#: apps/slynxsys/pages/programs.c:954
+#: apps/slynxsys/pages/programs.c:950
 msgid "Right side"
 msgstr "Rechte Seite"
 
-#: apps/slynxsys/pages/programs.c:1043
+#: apps/slynxsys/pages/programs.c:1039
 #, c-format
 msgid "Open windows moved here from bar %d."
 msgstr "Die offenen Fenster sind von Leiste %d hierher gewandert."
 
-#: apps/slynxsys/pages/programs.c:1142 apps/slynxsys/pages/programs.c:1161
+#: apps/slynxsys/pages/programs.c:1138 apps/slynxsys/pages/programs.c:1157
 msgid "A drawer's name can't be empty or have , ; [ ] | = in it."
 msgstr ""
 "Der Name einer Schublade darf nicht leer sein und kein , ; [ ] | = enthalten."
 
-#: apps/slynxsys/pages/programs.c:1190
+#: apps/slynxsys/pages/programs.c:1186
 msgid "New drawer"
 msgstr "Neue Schublade"
 
-#: apps/slynxsys/pages/programs.c:1191
+#: apps/slynxsys/pages/programs.c:1187
 msgid "Its name (drag programs into it; the first is on its face):"
 msgstr "Ihr Name (zieh Programme hinein; das erste ist auf ihrer Vorderseite):"
 
-#: apps/slynxsys/pages/programs.c:1195
+#: apps/slynxsys/pages/programs.c:1191
 msgid "Rename drawer"
 msgstr "Schublade umbenennen"
 
-#: apps/slynxsys/pages/programs.c:1214
+#: apps/slynxsys/pages/programs.c:1210
 msgid "Remove the drawer, with its programs"
 msgstr "Die Schublade entfernen, mit ihren Programmen"
 
-#: apps/slynxsys/pages/programs.c:1214
+#: apps/slynxsys/pages/programs.c:1210
 msgid "Remove from this bar"
 msgstr "Von dieser Leiste entfernen"
 
-#: apps/slynxsys/pages/programs.c:1218 apps/slynxsys/pages/programs.c:1316
+#: apps/slynxsys/pages/programs.c:1214 apps/slynxsys/pages/programs.c:1312
 msgid "New drawer…"
 msgstr "Neue Schublade…"
 
-#: apps/slynxsys/pages/programs.c:1257
+#: apps/slynxsys/pages/programs.c:1253
 msgid "Show this bar"
 msgstr "Diese Leiste zeigen"
 
-#: apps/slynxsys/pages/programs.c:1259 apps/slynxsys/pages/programs.c:1396
+#: apps/slynxsys/pages/programs.c:1255 apps/slynxsys/pages/programs.c:1392
 #: apps/slynxsys/pages/screen.c:635
 msgid "Left"
 msgstr "Links"
 
-#: apps/slynxsys/pages/programs.c:1259 apps/slynxsys/pages/programs.c:1396
+#: apps/slynxsys/pages/programs.c:1255 apps/slynxsys/pages/programs.c:1392
 #: apps/slynxsys/pages/screen.c:635
 msgid "Right"
 msgstr "Rechts"
 
-#: apps/slynxsys/pages/programs.c:1260
+#: apps/slynxsys/pages/programs.c:1256
 msgid "Edge"
 msgstr "Rand"
 
-#: apps/slynxsys/pages/programs.c:1262
+#: apps/slynxsys/pages/programs.c:1258
 msgid "Full length (else as long as what is on it, centred)"
 msgstr "Ganze Länge (sonst so lang wie ihr Inhalt, mittig)"
 
-#: apps/slynxsys/pages/programs.c:1263 apps/slynxsys/pages/terminal.c:641
+#: apps/slynxsys/pages/programs.c:1259 apps/slynxsys/pages/terminal.c:641
 msgid "%"
 msgstr "%"
 
-#: apps/slynxsys/pages/programs.c:1264
+#: apps/slynxsys/pages/programs.c:1260
 msgid ""
 "One edge, one bar: an edge another bar is on can't be this one's. Size: how "
 "thick it is in pixels (its height, or its width at the left or right), 20 at "
@@ -10642,76 +10626,72 @@ msgstr ""
 "die Schrift es verlangt. Links und rechts: eine stehende Leiste, nur "
 "Symbole, außer sie ist breit."
 
-#: apps/slynxsys/pages/programs.c:1269
+#: apps/slynxsys/pages/programs.c:1265
 msgid "Always visible"
 msgstr "Immer sichtbar"
 
-#: apps/slynxsys/pages/programs.c:1270
+#: apps/slynxsys/pages/programs.c:1266
 msgid "Intelligent (hides while a window lies over it)"
 msgstr "Intelligent (verschwindet, solange ein Fenster darüber liegt)"
 
-#: apps/slynxsys/pages/programs.c:1271
+#: apps/slynxsys/pages/programs.c:1267
 msgid "Auto (shows when the mouse comes to its edge)"
 msgstr "Automatisch (erscheint, wenn die Maus an ihren Rand kommt)"
 
-#: apps/slynxsys/pages/programs.c:1272
+#: apps/slynxsys/pages/programs.c:1268
 msgid "Hiding"
 msgstr "Verstecken"
 
-#: apps/slynxsys/pages/programs.c:1274
+#: apps/slynxsys/pages/programs.c:1270
 msgid "Time (14:05)"
 msgstr "Uhrzeit (14:05)"
 
-#: apps/slynxsys/pages/programs.c:1274
+#: apps/slynxsys/pages/programs.c:1270
 msgid "Date and time (Fri 27 Nov  14:05)"
 msgstr "Datum und Uhrzeit (Fr 27. Nov  14:05)"
 
-#: apps/slynxsys/pages/programs.c:1275
+#: apps/slynxsys/pages/programs.c:1271
 msgid "With seconds (14:05:09)"
 msgstr "Mit Sekunden (14:05:09)"
 
-#: apps/slynxsys/pages/programs.c:1277
+#: apps/slynxsys/pages/programs.c:1273
 msgid "Open windows: one button per program"
 msgstr "Offene Fenster: ein Knopf pro Programm"
 
-#: apps/slynxsys/pages/programs.c:1278
+#: apps/slynxsys/pages/programs.c:1274
 msgid "Workspaces: their windows, small, when the mouse rests on a number"
 msgstr ""
 "Arbeitsflächen: ihre Fenster, klein, wenn die Maus auf einer Nummer ruht"
 
-#: apps/slynxsys/pages/programs.c:1289
+#: apps/slynxsys/pages/programs.c:1285
 msgid "Bar 1"
 msgstr "Leiste 1"
 
-#: apps/slynxsys/pages/programs.c:1289
+#: apps/slynxsys/pages/programs.c:1285
 msgid "Bar 2"
 msgstr "Leiste 2"
 
-#: apps/slynxsys/pages/programs.c:1289
+#: apps/slynxsys/pages/programs.c:1285
 msgid "Bar 3"
 msgstr "Leiste 3"
 
-#: apps/slynxsys/pages/programs.c:1289
+#: apps/slynxsys/pages/programs.c:1285
 msgid "Bar 4"
 msgstr "Leiste 4"
 
-#: apps/slynxsys/pages/programs.c:1300
+#: apps/slynxsys/pages/programs.c:1296
 msgid "What can be on a bar"
 msgstr "Was auf eine Leiste kann"
 
-#: apps/slynxsys/pages/programs.c:1301
+#: apps/slynxsys/pages/programs.c:1297
 msgid "Find…"
 msgstr "Suchen…"
 
-#: apps/slynxsys/pages/programs.c:1310
+#: apps/slynxsys/pages/programs.c:1306
 msgid "This bar"
 msgstr "Diese Leiste"
 
-#: apps/slynxsys/pages/programs.c:1334
-msgid "Widgets"
-msgstr "Elemente"
-
-#: apps/slynxsys/pages/programs.c:1367
+#: apps/slynxsys/pages/programs.c:1363
 #, c-format
 msgid ""
 "%s is on bar %d now, at the end of its left side: put it where you like, "
@@ -10720,7 +10700,7 @@ msgstr ""
 "%s ist jetzt auf Leiste %d, am Ende ihrer linken Seite: schieb es, wohin du "
 "willst, dann Übernehmen."
 
-#: apps/slynxsys/pages/programs.c:1397
+#: apps/slynxsys/pages/programs.c:1393
 #, c-format
 msgid ""
 "Not saved: bar %d and bar %d are both on one edge (%s). One edge, one bar."
@@ -10728,15 +10708,15 @@ msgstr ""
 "Nicht gespeichert: Leiste %d und Leiste %d sind beide am selben Rand (%s). "
 "Ein Rand, eine Leiste."
 
-#: apps/slynxsys/pages/programs.c:1409
+#: apps/slynxsys/pages/programs.c:1405
 msgid "Saved, but slynxbar isn't installed."
 msgstr "Gespeichert, aber slynxbar ist nicht installiert."
 
-#: apps/slynxsys/pages/programs.c:1432
+#: apps/slynxsys/pages/programs.c:1428
 msgid "Defaults"
 msgstr "Standards"
 
-#: apps/slynxsys/pages/programs.c:1459 apps/slynxsys/pages/services.c:194
+#: apps/slynxsys/pages/programs.c:1455 apps/slynxsys/pages/services.c:194
 msgid "Services at boot"
 msgstr "Dienste beim Booten"
 
@@ -13613,6 +13593,26 @@ msgstr "ausgeschaltet"
 #: lib/w_tree.c:605
 msgid "empty: drag programs here"
 msgstr "leer: Programme hierher ziehen"
+
+#~ msgid "Under the password line"
+#~ msgstr "Unter der Passwortzeile"
+
+#~ msgid ""
+#~ "From fortune (bsd-games, fortune-mod) when it's installed, a new one "
+#~ "every time. Switched off, it isn't even run."
+#~ msgstr ""
+#~ "Von fortune (bsd-games, fortune-mod), wenn es installiert ist, jedes Mal "
+#~ "ein neuer. Abgeschaltet wird es gar nicht erst gestartet."
+
+#~ msgid "When it locks"
+#~ msgstr "Wann gesperrt wird"
+
+#~ msgid ""
+#~ "After how long, before every sleep and when the lid closes: System → "
+#~ "Power."
+#~ msgstr ""
+#~ "Nach wie langer Zeit, vor jedem Ruhezustand und beim Deckel schließen: "
+#~ "System → Energie."
 
 #~ msgid "A fortune on the lock screen"
 #~ msgstr "Ein Spruch (fortune) auf dem Sperrbildschirm"

@@ -514,6 +514,12 @@ void form_setting_check(SysForm *f, const char *text, const char *prog, const ch
     own(f, prog, dflt ? "on" : "off");
 }
 
+void form_setting_toggle(SysForm *f, const char *text, const char *prog, const char *key, int dflt)
+{
+    form_theme_toggle(f, text, key);
+    own(f, prog, dflt ? "on" : "off");
+}
+
 void form_setting_number(SysForm *f, const char *label, const char *prog, const char *key, int min, int max,
                          const char *unit, int dflt)
 {
