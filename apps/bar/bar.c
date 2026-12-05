@@ -2164,7 +2164,7 @@ static void battery_tick(SxApp *app, void *data)
     Battery b;
     int has = battery_read(&b) && b.present;
     if (has != B.has_battery || b.percent != B.battery.percent || b.plugged != B.battery.plugged ||
-        b.charging != B.battery.charging || b.minutes != B.battery.minutes) {
+        b.charging != B.battery.charging || b.minutes != B.battery.minutes || b.limit != B.battery.limit) {
         B.battery = b;
         B.has_battery = has;
         if (B.bat) {

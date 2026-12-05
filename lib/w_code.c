@@ -775,7 +775,7 @@ static XftColor rgb_color(SxApp *a, uint32_t c)
     return x;
 }
 
-static int code_palette(SxApp *a, SxTheme *t, XftColor kc[8])
+static int code_palette(SxApp *a, SxTheme *t, XftColor kc[8], int diff)
 {
     *t = a->theme;
     const char *on = sx_setting_get("terminal", "code");
@@ -800,8 +800,10 @@ static int code_palette(SxApp *a, SxTheme *t, XftColor kc[8])
     t->accent = rgb_color(a, tc.has_sel ? tc.sel : tc.color[4]);
     t->focus = rgb_color(a, tc.color[6]);
     static const int SLOT[8] = { -1, 4, 6, 2, 8, 3, 5, 5 };     /* by T_TEXT … T_TAG */
+    static const int SLOT_DIFF[8] = { -1, 4, 6, 2, 8, 1, 5, 5 };   /* a diff: "-" lines (T_NUMBER) red */
+    const int *slot = diff ? SLOT_DIFF : SLOT;
     for (int k = 0; k < 8; k++)
-        kc[k] = SLOT[k] < 0 ? t->fg : rgb_color(a, tc.color[SLOT[k]]);
+        kc[k] = slot[k] < 0 ? t->fg : rgb_color(a, tc.color[slot[k]]);
     return 1;
 }
 
@@ -896,7 +898,7 @@ static void paint(SxWidget *w, SxCanvas *cv)
     SxApp *a = w->win->app;
     SxTheme tt;
     XftColor kc[8];
-    int term = code_palette(a, &tt, kc);    /* the desktop theme's, or the terminal theme's */
+    int term = code_palette(a, &tt, kc, c->lang == L_DIFF);    /* the desktop theme's, or the terminal theme's */
     SxTheme *t = &tt;
     /* the darker colour of the sidebars: easier on the eyes for long reading */
     sx_fill(cv, &t->sidebar, w->x, w->y, w->w, w->h);
