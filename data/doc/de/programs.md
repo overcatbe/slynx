@@ -253,25 +253,25 @@ Was es aufbewahrt, und dein Passwortspeicher: [slynxsys → Sicherheit → Passw
 
 Deine eigenen Zugänge (Websites, Server, Mail) in einer Datei, die nur dein Master-Passwort öffnet:
 Argon2id und AES-256-GCM, auch die Namen verschlüsselt, ohne das Passwort verrät die Datei also
-nichts, nicht einmal, welche Konten es gibt. Der Tresor wird in [slynxsys → Sicherheit → Passwörter &
-Schlüsselbund](page:security/keyring) angelegt: ein Master-Passwort mit mindestens 12 Zeichen, zweimal
-getippt (Erzeugen schlägt eins vor; schreib es auf: niemand kann es zurückholen, auch slynx nicht).
+nichts, nicht einmal, welche Konten es gibt. Er ist eine Seite von slynxsys: [Programme →
+slynxvault](page:desktop/programs/slynxvault) (slynxvault im Menü öffnet ihn dort). Beim ersten Mal
+legt er den Tresor an: ein Master-Passwort mit mindestens 12 Zeichen, zweimal getippt (Erzeugen
+schlägt eins vor; schreib es auf: niemand kann es zurückholen, auch slynx nicht).
 
-Oben sucht das Suchfeld in Namen, Benutzern und Seiten. Die Symbole einer Zeile kopieren ihr
-Passwort (nach 45 Sekunden ist es wieder aus der Zwischenablage) oder ihren Benutzer, oder löschen
-sie; der gewählte Eintrag steht rechts: Name, Benutzer, Passwort (das Auge zeigt es, Erzeugen macht
-ein neues), Seite, Notizen, Speichern. Sperren (Strg+L) schließt ihn ab; er sperrt sich auch nach 5
-Minuten ohne Benutzung von selbst, und wenn du ihn schließt. Beide Zeiten in [slynxsys → Programme →
-slynxvault](page:desktop/programs/slynxvault). Die eigenen Geheimnisse der Programme (Chromiums
-Schlüssel, WLAN) bleiben im Schlüsselbund oben; der Tresor gehört dir.
-
-Dort holt auch Importieren … Passwörter herein: aus pass (~/.password-store; GnuPG fragt einmal nach seiner
-Passphrase, der Speicher bleibt, wie er ist), aus dem Schlüsselbund (eine Kopie; die Programme
-behalten ihre, und ihre binären Schlüssel bleiben draußen), aus Chromium, aus einem CSV-Export
-(Chromium, Firefox, Bitwarden) oder aus einem slynxvault-Export. Du siehst, was gefunden wurde,
-nach Art, und hakst an, was hinein soll; was schon im Tresor ist, ist nicht angehakt. Exportieren …
-schreibt alle Passwörter in eine Datei deiner Wahl, unter ihrem eigenen Passwort (mindestens 12
-Zeichen): Importieren liest sie wieder ein, hier oder auf einem anderen Rechner.
+Offen zeigt er alle Passwörter in einer Liste, gefunden, während du tippst. Die Symbole jeder Zeile:
+zeigen (ein Fenster bei der Zeile; das Passwort hinter Punkten, bis du Verbergen ausschaltest), das
+Passwort kopieren (nach 45 Sekunden wieder aus der Zwischenablage), den Benutzer kopieren,
+bearbeiten, löschen. Neu … legt einen an, mit einem starken Passwort bereit. Importieren … holt
+Passwörter herein, direkt auf der Seite: aus pass (~/.password-store; GnuPG fragt einmal nach
+seiner Passphrase, der Speicher bleibt, wie er ist), aus dem Schlüsselbund (eine Kopie; die
+Programme behalten ihre, und ihre binären Schlüssel bleiben draußen), aus Chromium, aus einem
+CSV-Export (Chromium, Firefox, Bitwarden) oder aus einem slynxvault-Export; du hakst an, was hinein
+soll, was schon im Tresor ist, ist nicht angehakt. In den Einstellungen (zugeklappt): wann er sich
+sperrt (wie er kommt nach 5 Minuten ohne Benutzung; er sperrt sich auch, wenn du die Seite
+verlässt), wie lange ein kopiertes Passwort bleibt, Exportieren … (alle Passwörter in eine Datei
+unter ihrem eigenen Passwort: Importieren liest sie wieder ein, hier oder auf einem anderen Rechner)
+und Master-Passwort ändern …. Die eigenen Geheimnisse der Programme (Chromiums Schlüssel, WLAN)
+bleiben im Schlüsselbund; der Tresor gehört dir.
 
 ## slynxlock: der gesperrte Bildschirm
 

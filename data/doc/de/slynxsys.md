@@ -89,8 +89,7 @@ aus, bevor du speicherst. Sie sind Dateien in ~/.config/slynx/tools.
   Hochfahren startet (aus, bis du ihn einschaltest).
 - [Updates](page:security/updates): auf Slackware, was slackpkg aktualisieren würde, Sicherheitskorrekturen zuerst;
   anderswo das eigene Update-Programm des Systems.
-- [Passwörter & Schlüsselbund](page:security/keyring): deine Passwörter, die von slynxvault: den Tresor anlegen (sein
-  Master-Passwort), Importieren …, Exportieren …, Master-Passwort ändern …, slynxvault öffnen. Darüber der Schlüsselbund, in dem Programme ihre eigenen Geheimnisse aufbewahren: Ausschalten… oder
+- [Passwörter & Schlüsselbund](page:security/keyring): der Schlüsselbund, in dem Programme ihre eigenen Geheimnisse aufbewahren: Ausschalten… oder
   Löschen… (ab der nächsten Anmeldung; es fragt vorher und sagt, wer die Geheimnisse der Programme dann aufbewahrt).
 
 ## Server: was dieser Rechner anbietet und erreicht

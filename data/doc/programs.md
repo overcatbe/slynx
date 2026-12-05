@@ -288,23 +288,22 @@ What it keeps, and your password store: [slynxsys → Security → Passwords & k
 
 Your own logins (websites, servers, mail) in one file that only your master password opens:
 Argon2id and AES-256-GCM, the names sealed too, so without the password the file says nothing,
-not even which accounts there are. The vault is made in [slynxsys → Security → Passwords &
-keyring](page:security/keyring): a master password of at least 12 characters, typed twice
-(Generate offers one; write it down: nobody can get it back, slynx neither).
+not even which accounts there are. It's a page of slynxsys: [Programs →
+slynxvault](page:desktop/programs/slynxvault) (the menu's slynxvault opens it there). The first
+time it makes the vault: a master password of at least 12 characters, typed twice (Generate offers
+one; write it down: nobody can get it back, slynx neither).
 
-Find on top searches names, users and sites. A row's icons copy its password (gone from the
-clipboard again after 45 seconds) or its user, or delete it; the chosen one shows on the right:
-name, user, password (the eye shows it, Generate makes a new one), site, notes, Save. Lock (Ctrl+L)
-closes it; it also locks itself after 5 minutes without use, and when you close it. Both times in
-[slynxsys → Programs → slynxvault](page:desktop/programs/slynxvault). Programs' own secrets
-(Chromium's key, Wi-Fi) stay in the keyring above; the vault is yours.
-
-There too, Import… brings passwords in: from pass (~/.password-store; GnuPG asks for its passphrase once,
-the store stays as it is), from the keyring (a copy; programs keep theirs, and their binary keys
-stay out), from Chromium, from a CSV export (Chromium, Firefox, Bitwarden) or from a slynxvault
-export. You see what was found, by type, and tick what comes in; what the vault has already isn't
-ticked. Export… writes every password into a file you choose, under its own password (12
-characters at least): Import reads it back, here or on another machine.
+Open, it shows every password in a list, found as you type. Each row's icons: show (a window by
+the row; the password under dots until you switch Hide off), copy the password (gone from the
+clipboard again after 45 seconds), copy the user, edit, delete. New… makes one with a strong
+password ready. Import… brings passwords in, right on the page: from pass (~/.password-store; GnuPG
+asks for its passphrase once, the store stays as it is), from the keyring (a copy; programs keep
+theirs, and their binary keys stay out), from Chromium, from a CSV export (Chromium, Firefox,
+Bitwarden) or from a slynxvault export; you tick what comes in, what the vault has already isn't
+ticked. In the Settings fold: when it locks itself (5 minutes without use as it comes; it also
+locks when you leave the page), how long a copied password stays, Export… (every password into a
+file under its own password: Import reads it back, here or on another machine) and Change master
+password…. Programs' own secrets (Chromium's key, Wi-Fi) stay in the keyring; the vault is yours.
 
 ## slynxlock: the locked screen
 

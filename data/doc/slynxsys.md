@@ -92,8 +92,7 @@ They're files in ~/.config/slynx/tools.
   guard starts at boot (off unless you switch it on).
 - [Updates](page:security/updates): on Slackware what slackpkg would update, security fixes first;
   elsewhere the system's own updater.
-- [Passwords & keyring](page:security/keyring): your passwords, slynxvault's: make the vault (its
-  master password), Import…, Export…, Change master password…, Open slynxvault. Above it the keyring, where programs keep their own secrets: Switch it off… or Delete it…
+- [Passwords & keyring](page:security/keyring): the keyring, where programs keep their own secrets: Switch it off… or Delete it…
   (from the next login; it asks first and says who keeps programs' secrets then).
 
 ## Server: what this machine serves and reaches

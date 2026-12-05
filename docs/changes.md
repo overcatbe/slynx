@@ -6,14 +6,13 @@ The downloads, with the full lists, are on the
 ## Next
 
 - **slynxvault: your passwords** (new): your own logins in one file that only your master password
-  opens, Argon2id (256 MiB a guess) and AES-256-GCM, the names sealed too. Find, copy (the
-  clipboard forgets a password after 45 seconds), Generate, notes; it locks itself after 5 minutes
-  without use and when it closes, and no other program of yours can look into its memory. In the
-  menu's slynx group; its times in slynxsys → Programs → slynxvault. The vault is made in slynxsys →
-  Security → Passwords & keyring, and there it gets its passwords: Import… from pass, the keyring (a
-  copy), Chromium, a CSV export or a slynxvault export, ticked by type; Export… into a file with its
-  own password; Change master password…. The page's old pass list is gone (the pass store stays on
-  disk, Import… reads it).
+  opens, Argon2id (256 MiB a guess) and AES-256-GCM, the names sealed too. A page of slynxsys:
+  Programs → slynxvault (the menu's slynxvault opens it). The list with show, copy (the clipboard
+  forgets a password after 45 seconds), copy user, edit, delete; New… with a strong password ready;
+  Import… right on the page from pass, the keyring (a copy), Chromium, a CSV export or a slynxvault
+  export, ticked by type; Export… and Change master password… in its Settings. It locks after 5
+  minutes without use and when you leave the page. Security → Passwords & keyring is the keyring's
+  again; its old pass list is gone (the pass store stays on disk, Import… reads it).
 - **slynxterm opens links**: Ctrl + click on an address (http://, https://, file://, www.) opens
   it in your browser; in a program that uses the mouse (mc, vim, htop) it's Ctrl+Shift+click.
 - **slynxterm finds**: Ctrl+Shift+F opens a find bar at the bottom. Enter takes the next one up
