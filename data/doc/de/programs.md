@@ -265,6 +265,14 @@ Minuten ohne Benutzung von selbst, und wenn du ihn schließt. Beide Zeiten in [s
 slynxvault](page:desktop/programs/slynxvault). Die eigenen Geheimnisse der Programme (Chromiums
 Schlüssel, WLAN) bleiben im Schlüsselbund oben; der Tresor gehört dir.
 
+Importieren … holt Passwörter herein: aus pass (~/.password-store; GnuPG fragt einmal nach seiner
+Passphrase, der Speicher bleibt, wie er ist), aus dem Schlüsselbund (eine Kopie; die Programme
+behalten ihre, und ihre binären Schlüssel bleiben draußen), aus Chromium, aus einem CSV-Export
+(Chromium, Firefox, Bitwarden) oder aus einem slynxvault-Export. Du siehst, was gefunden wurde,
+nach Art, und hakst an, was hinein soll; was schon im Tresor ist, ist nicht angehakt. Exportieren …
+schreibt alle Passwörter in eine Datei deiner Wahl, unter ihrem eigenen Passwort (mindestens 12
+Zeichen): Importieren liest sie wieder ein, hier oder auf einem anderen Rechner.
+
 ## slynxlock: der gesperrte Bildschirm
 
 Bildschirm sperren im Menü. Dein Passwort öffnet ihn wieder. Ist fortune installiert, steht ein

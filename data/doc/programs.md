@@ -299,6 +299,13 @@ closes it; it also locks itself after 5 minutes without use, and when you close 
 [slynxsys → Programs → slynxvault](page:desktop/programs/slynxvault). Programs' own secrets
 (Chromium's key, Wi-Fi) stay in the keyring above; the vault is yours.
 
+Import… brings passwords in: from pass (~/.password-store; GnuPG asks for its passphrase once,
+the store stays as it is), from the keyring (a copy; programs keep theirs, and their binary keys
+stay out), from Chromium, from a CSV export (Chromium, Firefox, Bitwarden) or from a slynxvault
+export. You see what was found, by type, and tick what comes in; what the vault has already isn't
+ticked. Export… writes every password into a file you choose, under its own password (12
+characters at least): Import reads it back, here or on another machine.
+
 ## slynxlock: the locked screen
 
 Super+L, Ctrl+Alt+L, Lock screen in the menu, or by itself: when you leave the machine alone (as
