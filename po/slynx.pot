@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 08:36+0200\n"
+"POT-Creation-Date: 2026-12-05 08:40+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -186,7 +186,7 @@ msgstr ""
 #: apps/aicovesx/main.c:1356 apps/aicovesx/main.c:1397
 #: apps/aicovesx/memwin.c:318 apps/aicovesx/memwin.c:388
 #: apps/aicovesx/never.c:267 apps/edit/main.c:951 apps/edit/main.c:1753
-#: apps/files/main.c:4020 apps/shot/shot.c:1383 apps/slynxsys/conndlg.c:427
+#: apps/files/main.c:4020 apps/shot/shot.c:1384 apps/slynxsys/conndlg.c:427
 #: apps/slynxsys/pages/appearance.c:346 apps/slynxsys/pages/appearance.c:365
 #: apps/slynxsys/pages/appearance.c:1257 apps/slynxsys/pages/keyring.c:414
 #: apps/slynxsys/pages/models.c:1383 apps/slynxsys/pages/programs.c:666
@@ -476,8 +476,8 @@ msgstr ""
 #: apps/keyring/nmagent.c:323 apps/keyring/polagent.c:340
 #: apps/mount/mount.c:456 apps/mount/mount.c:462 apps/mount/mount.c:566
 #: apps/nav/main.c:181 apps/nav/main.c:276 apps/nav/main.c:617
-#: apps/nav/main.c:667 apps/power/main.c:514 apps/shot/shot.c:742
-#: apps/shot/shot.c:1415 apps/slynxsys/pages/workspaces.c:444
+#: apps/nav/main.c:667 apps/power/main.c:514 apps/shot/shot.c:743
+#: apps/shot/shot.c:1416 apps/slynxsys/pages/workspaces.c:444
 #: apps/slynxsys/pages/keyring.c:415 apps/slynxsys/pages/keyring.c:490
 #: apps/slynxsys/pages/keyring.c:732 apps/slynxsys/pages/keys.c:215
 #: apps/slynxsys/pages/menu.c:256 apps/slynxsys/pages/menu.c:304
@@ -2690,7 +2690,7 @@ msgid "Replace"
 msgstr ""
 
 #: apps/edit/main.c:595 apps/edit/main.c:1008 apps/files/main.c:4015
-#: apps/shot/shot.c:1344
+#: apps/shot/shot.c:1345
 msgid "Save as"
 msgstr ""
 
@@ -3516,7 +3516,7 @@ msgstr ""
 msgid "Open in new window\tMiddle click"
 msgstr ""
 
-#: apps/files/main.c:1363 apps/shot/shot.c:1385 apps/view/view.c:312
+#: apps/files/main.c:1363 apps/shot/shot.c:1386 apps/view/view.c:312
 msgid "Open with"
 msgstr ""
 
@@ -4789,7 +4789,7 @@ msgstr ""
 msgid "A part of the name"
 msgstr ""
 
-#: apps/files/search.c:434 apps/shot/shot.c:1414
+#: apps/files/search.c:434 apps/shot/shot.c:1415
 msgid "Back"
 msgstr ""
 
@@ -5118,7 +5118,7 @@ msgstr ""
 msgid "The password of %s:"
 msgstr ""
 
-#: apps/keyring/polagent.c:341 apps/shot/shot.c:743 apps/shot/shot.c:1416
+#: apps/keyring/polagent.c:341 apps/shot/shot.c:744 apps/shot/shot.c:1417
 #: apps/slynxsys/pages/network.c:326 lib/w_font.c:465
 msgid "OK"
 msgstr ""
@@ -5541,122 +5541,122 @@ msgid "What now?"
 msgstr ""
 
 #: apps/shot/shot.c:393
-msgid "Drag a frame  ·  click a window  ·  Enter: all  ·  Esc: cancel"
+msgid "Esc: cancel"
 msgstr ""
 
-#: apps/shot/shot.c:727 apps/shot/shot.c:1378
+#: apps/shot/shot.c:728 apps/shot/shot.c:1379
 msgid "Screenshot"
 msgstr ""
 
-#: apps/shot/shot.c:728
+#: apps/shot/shot.c:729
 msgid "Area to capture"
 msgstr ""
 
-#: apps/shot/shot.c:729 apps/slynxsys/pages/programs.c:660
+#: apps/shot/shot.c:730 apps/slynxsys/pages/programs.c:660
 msgid "Entire screen"
 msgstr ""
 
-#: apps/shot/shot.c:729 apps/slynxsys/pages/programs.c:660
+#: apps/shot/shot.c:730 apps/slynxsys/pages/programs.c:660
 msgid "Active window"
 msgstr ""
 
-#: apps/shot/shot.c:729 apps/slynxsys/pages/programs.c:660
+#: apps/shot/shot.c:730 apps/slynxsys/pages/programs.c:660
 msgid "Select a region"
 msgstr ""
 
-#: apps/shot/shot.c:732
+#: apps/shot/shot.c:733
 msgid "Options"
 msgstr ""
 
-#: apps/shot/shot.c:733
+#: apps/shot/shot.c:734
 msgid "Capture the mouse pointer"
 msgstr ""
 
-#: apps/shot/shot.c:734 apps/slynxsys/pages/programs.c:672
+#: apps/shot/shot.c:735 apps/slynxsys/pages/programs.c:672
 msgid "Delay"
 msgstr ""
 
-#: apps/shot/shot.c:741 apps/slynxsys/pages/programs.c:672
+#: apps/shot/shot.c:742 apps/slynxsys/pages/programs.c:672
 msgid "seconds"
 msgstr ""
 
-#: apps/shot/shot.c:759 apps/shot/shot.c:797
+#: apps/shot/shot.c:760 apps/shot/shot.c:798
 msgid "No screenshot"
 msgstr ""
 
-#: apps/shot/shot.c:759 apps/shot/shot.c:797
+#: apps/shot/shot.c:760 apps/shot/shot.c:798
 msgid "The screen couldn't be read."
 msgstr ""
 
-#: apps/shot/shot.c:816
+#: apps/shot/shot.c:817
 msgid "Crop"
 msgstr ""
 
-#: apps/shot/shot.c:816
+#: apps/shot/shot.c:817
 msgid "Pen"
 msgstr ""
 
-#: apps/shot/shot.c:816
+#: apps/shot/shot.c:817
 msgid "Marker"
 msgstr ""
 
-#: apps/shot/shot.c:816
+#: apps/shot/shot.c:817
 msgid "Blur"
 msgstr ""
 
-#: apps/shot/shot.c:816
+#: apps/shot/shot.c:817
 msgid "Box"
 msgstr ""
 
-#: apps/shot/shot.c:1055
+#: apps/shot/shot.c:1056
 msgid "Undo"
 msgstr ""
 
-#: apps/shot/shot.c:1344
+#: apps/shot/shot.c:1345
 msgid "millerSX isn't there to choose a folder."
 msgstr ""
 
-#: apps/shot/shot.c:1384
+#: apps/shot/shot.c:1385
 msgid "Copy to the clipboard"
 msgstr ""
 
-#: apps/shot/shot.c:1390
+#: apps/shot/shot.c:1391
 msgid "Save as…"
 msgstr ""
 
-#: apps/shot/shot.c:1406
+#: apps/shot/shot.c:1407
 msgid "no picture program found"
 msgstr ""
 
-#: apps/shot/shot.c:1472 apps/shot/shot.c:1490
+#: apps/shot/shot.c:1473 apps/shot/shot.c:1491
 msgid "Screenshot not saved"
 msgstr ""
 
-#: apps/shot/shot.c:1472 apps/shot/shot.c:1490
+#: apps/shot/shot.c:1473 apps/shot/shot.c:1491
 msgid "It couldn't be written there."
 msgstr ""
 
-#: apps/shot/shot.c:1479 apps/shot/shot.c:1494
+#: apps/shot/shot.c:1480 apps/shot/shot.c:1495
 msgid "Screenshot saved"
 msgstr ""
 
-#: apps/shot/shot.c:1484
+#: apps/shot/shot.c:1485
 msgid "Screenshot copied"
 msgstr ""
 
-#: apps/shot/shot.c:1484
+#: apps/shot/shot.c:1485
 msgid "It's on the clipboard."
 msgstr ""
 
-#: apps/shot/shot.c:1486
+#: apps/shot/shot.c:1487
 msgid "Screenshot not copied"
 msgstr ""
 
-#: apps/shot/shot.c:1486
+#: apps/shot/shot.c:1487
 msgid "Too big for the clipboard: save it instead."
 msgstr ""
 
-#: apps/shot/shot.c:1493
+#: apps/shot/shot.c:1494
 #, c-format
 msgid ""
 "%s\n"

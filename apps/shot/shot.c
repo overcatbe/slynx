@@ -390,7 +390,8 @@ static void paint(void)
 
 static void make_hint(void)
 {
-    const char *s = _("Drag a frame  ·  click a window  ·  Enter: all  ·  Esc: cancel");
+    const char *s = _("Esc: cancel");   /* only that: what to do was chosen before (SCerovec took the
+                                         * list of ways for buttons) */
     int pad = sx_px(A, 12);
     HINT_W = sx_text_width(A, A->font, s) + 2 * pad;
     HINT_H = sx_font_height(A->font) + 2 * pad;

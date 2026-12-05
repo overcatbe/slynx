@@ -29,6 +29,8 @@ The downloads, with the full lists, are on the
 - **slynxshot: a region's delay comes after choosing it** (SCerovec): the frame first, then the
   seconds (open a menu or a tooltip in it), then the picture; before, the screen was frozen after
   the delay and the region chosen on that.
+- **slynxshot: the region's hint is only "Esc: cancel"** (the list of ways looked like buttons; how
+  to take it was chosen before).
 - **slynxshot: Save as…** beside the name: millerSX's save dialog, in your Pictures folder (SCerovec).
 - **Default programs: any program** (SCerovec): Other… at the end of each list opens the whole menu;
   a program whose launcher doesn't say it opens that kind (Slackware's Thunderbird and SeaMonkey for
