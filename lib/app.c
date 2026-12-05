@@ -594,4 +594,6 @@ void sx_main(SxApp *app)
         for (int i = 0; i < app->n_windows; i++)
             sx_window_flush(app->windows[i]);
     }
+    /* what a timer or a watched fd asked for last (quit right after) still goes out */
+    XFlush(app->dpy);
 }

@@ -155,6 +155,9 @@ static void unlock(void)
     XDeleteProperty(A->dpy, A->root, XInternAtom(A->dpy, "_SLYNX_LOCKED", False));
     XUngrabKeyboard(A->dpy, CurrentTime);
     XUngrabPointer(A->dpy, CurrentTime);
+    /* on the server before we end: a property still there with our dead pid is "killed while
+     * locked" to slynx-power, which locks again at once (the right password, locked again) */
+    XSync(A->dpy, False);
     A->quit = 1;
 }
 
