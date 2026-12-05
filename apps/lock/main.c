@@ -13,6 +13,11 @@
  *
  *   the words     in lolcat : a wrong password, and Caps Lock on, which it checks four
  *                 times a second
+ *   the eye       at the end of the line (slynx's view-reveal icon): shows what you typed, again
+ *                 hides it; hidden again after every try and with Escape
+ *   a fortune     when the system has fortune (bsd-games, fortune-mod): one under the line, in the
+ *                 middle third of the screen, a new one every time it locks; asked for after the
+ *                 screen is locked, so locking never waits for it. No fortune: nothing
  *
  * Started by slynx-power (idle, lid, before sleeping), slynxnav's "Lock screen", or by hand. */
 #include "slynx.h"
@@ -28,7 +33,10 @@
 
 static SxApp *A;
 static SxWindow *W;
-static SxWidget *FIELD, *SAY, *CAPS;
+static SxWidget *FIELD, *SAY, *CAPS, *EYE;
+static int SHOWN;                       /* the eye open: what you typed is shown */
+static char *FORTUNE;                   /* its lines, wrapped to the middle third; NULL: none */
+static XftColor INK;                    /* the line's ink (contrast_ink): the fortune's too */
 static Picture DESK;                    /* the desktop's picture, or None */
 static int GRABBED;
 static char USER[64];
@@ -80,6 +88,9 @@ static void on_enter(SxWidget *w, void *data)
     char pw[512];
     snprintf(pw, sizeof pw, "%s", sx_entry_get(w));
     sx_entry_set(w, "");
+    SHOWN = 0;                          /* after every try: hidden again */
+    sx_entry_secret(FIELD, 1);
+    sx_widget_redraw(EYE);
     if (!*pw)
         return;
     sx_label_set(SAY, _("CHEKKIN…"));
@@ -162,6 +173,7 @@ static void contrast_ink(SxCanvas *c, int x, int y, int w, int h)
     XRenderColor rc = light ? (XRenderColor) { 0xf2f2, 0xf2f2, 0xf2f2, 0xffff }
                             : (XRenderColor) { 0x1010, 0x1010, 0x1010, 0xffff };
     XftColorAllocValue(A->dpy, A->visual, A->cmap, &rc, &ink);
+    INK = ink;
     sx_entry_line(FIELD, &ink);
     sx_label_color(SAY, &ink);
     sx_label_color(CAPS, &ink);
@@ -178,6 +190,21 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
     int pw = sx_px(A, 360), ph = panel_height();
     int px = (w->w - pw) / 2, py = (w->h - ph) / 2;
     contrast_ink(c, px, py, pw, ph);
+    if (FORTUNE) {                      /* a block in the middle third, under the line: its own layout */
+        int lh = sx_font_height(A->font), widest = 0, y = py + ph + sx_px(A, 24);
+        for (const char *l = FORTUNE; *l;) {
+            int n = (int) strcspn(l, "\n"), tw = sx_text_width_n(A, A->font, l, n);
+            if (tw > widest)
+                widest = tw;
+            l += n + (l[n] == '\n');
+        }
+        int x = (w->w - widest) / 2;
+        for (const char *l = FORTUNE; *l; y += lh) {
+            int n = (int) strcspn(l, "\n");
+            sx_text_n(c, A->font, &INK, x, y, l, n);
+            l += n + (l[n] == '\n');
+        }
+    }
 }
 
 static void layout(SxWindow *w, void *data)
@@ -186,7 +213,8 @@ static void layout(SxWindow *w, void *data)
     int pw = sx_px(A, 360), ph = panel_height(), pad = sx_px(A, 20);
     int px = (w->w - pw) / 2, py = (w->h - ph) / 2, ch = sx_control_height(A);
     int lh = sx_font_height(A->font_small) + 2;
-    sx_widget_place(FIELD, px + pad, py + pad, pw - 2 * pad, ch);
+    sx_widget_place(FIELD, px + pad, py + pad, pw - 2 * pad - ch, ch);
+    sx_widget_place(EYE, px + pw - pad - ch, py + pad, ch, ch);
     sx_widget_place(SAY, px + pad, py + pad + ch + sx_px(A, 10), pw - 2 * pad, lh);
     sx_widget_place(CAPS, px + pad, py + pad + ch + sx_px(A, 16) + lh, pw - 2 * pad, lh);
 }
@@ -249,6 +277,9 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *data)
     if (ks == XK_Escape) {
         sx_entry_set(FIELD, "");
         sx_label_set(SAY, "");
+        SHOWN = 0;
+        sx_entry_secret(FIELD, 1);
+        sx_widget_redraw(EYE);
         return 1;
     }
     return 0;
@@ -297,6 +328,131 @@ static void desk_picture(void)
         XFree(data);
 }
 
+/* ---- the eye: slynx's view-reveal icon at the end of the line; open (on the accent): shown ---- */
+static void eye_paint(SxWidget *w, SxCanvas *c)
+{
+    static SxImage *icon;
+    static int size;
+    int s = w->h * 2 / 3;
+    if (!icon || size != s) {
+        icon = sx_icon_load_ours(A, "view-reveal", s);
+        if (!icon)
+            icon = sx_icon_load(A, "view-reveal", s);
+        size = s;
+    }
+    if (SHOWN || w->hover) {
+        XftColor bg;
+        sx_color_mix(A, &A->theme.surface, &A->theme.accent, SHOWN ? 60 : 25, &bg);
+        sx_rrect(c, &bg, w->x, w->y, w->w, w->h, sx_px(A, A->theme.radius));
+    }
+    if (icon)
+        sx_image_draw(c, icon, w->x + (w->w - s) / 2, w->y + (w->h - s) / 2, s, s);
+}
+
+static void eye_press(SxWidget *w, int x, int y, int button)
+{
+    (void) x; (void) y;
+    if (button != Button1)
+        return;
+    SHOWN = !SHOWN;
+    sx_entry_secret(FIELD, !SHOWN);
+    sx_widget_redraw(w);
+    sx_window_focus(W, FIELD);          /* typing goes on in the field */
+}
+
+static void eye_size(SxWidget *w, int *width, int *height)
+{
+    *width = *height = sx_control_height(w->win->app);
+}
+
+static const SxClass EYE_CLASS = { .name = "eye", .paint = eye_paint, .press = eye_press, .size = eye_size };
+
+/* ---- a fortune: its text with tabs as spaces, lines too long for the middle third wrapped at a
+ * space; 1 if it fits under the line ---- */
+static int fortune_take(const char *out)
+{
+    int third = DisplayWidth(A->dpy, DefaultScreen(A->dpy)) / 3;
+    size_t cap = strlen(out) * 18 + 2, k = 0;         /* a tab: 8 spaces; each could end a line */
+    char *t = malloc(cap);
+    if (!t)
+        return 0;
+    int lines = 0;
+    for (const char *l = out; *l;) {
+        int n = (int) strcspn(l, "\n");
+        char line[1024];
+        int m = 0;
+        for (int i = 0; i < n && m < (int) sizeof line - 9; i++) {    /* tabs: to the next eighth column */
+            if (l[i] == '\t')
+                do
+                    line[m++] = ' ';
+                while (m % 8);
+            else if (l[i] != '\r')
+                line[m++] = l[i];
+        }
+        line[m] = 0;
+        const char *p = line;
+        do {                            /* as much as fits; at a space when there is one */
+            int fit = (int) strlen(p);
+            while (fit > 0 && sx_text_width_n(A, A->font, p, fit) > third) {
+                int sp = fit - 1;
+                while (sp > 0 && p[sp] != ' ')
+                    sp--;
+                fit = sp > 0 ? sp : fit - 1;
+            }
+            if (fit <= 0)
+                fit = 1;
+            memcpy(t + k, p, (size_t) fit);
+            k += (size_t) fit;
+            t[k++] = '\n';
+            lines++;
+            p += fit;
+            while (*p == ' ')
+                p++;
+        } while (*p);
+        l += n + (l[n] == '\n');
+    }
+    while (k && t[k - 1] == '\n')
+        k--, lines--;
+    t[k] = 0;
+    lines++;
+    int sh = DisplayHeight(A->dpy, DefaultScreen(A->dpy)), ph = panel_height();
+    int room = sh - ((sh - ph) / 2 + ph + sx_px(A, 24)) - sx_px(A, 24);
+    if (!k || lines * sx_font_height(A->font) > room) {
+        free(t);
+        return 0;
+    }
+    free(FORTUNE);
+    FORTUNE = t;
+    return 1;
+}
+
+static void fortune_ask(void);
+
+static void fortune_got(SxApp *app, int code, const char *out, void *data)
+{
+    (void) app; (void) data;
+    static int tries;
+    if (code == 0 && out && *out && fortune_take(out)) {
+        sx_window_redraw(W);
+        return;
+    }
+    if (code == 0 && ++tries < 5)       /* too long for the room: another one */
+        fortune_ask();
+}
+
+/* fortune, when there is one (Slackware keeps it in /usr/games): asked in the background */
+static void fortune_ask(void)
+{
+    static char path[PATH_MAX];
+    if (!*path && !sx_which("fortune", path, sizeof path)) {
+        if (access("/usr/games/fortune", X_OK) != 0)
+            return;                     /* none: nothing, no word about it */
+        snprintf(path, sizeof path, "/usr/games/fortune");
+    }
+    char *argv[] = { path, NULL };
+    sx_run_async(A, argv, NULL, NULL, SX_RUN_QUIET, fortune_got, NULL);
+}
+
 int main(void)
 {
     struct passwd *pw = getpwuid(getuid());
@@ -316,6 +472,11 @@ int main(void)
     FIELD = sx_entry_new(W, "", _("PASSWERD PLZ"));
     sx_entry_secret(FIELD, 1);
     sx_widget_on_change(FIELD, on_enter, NULL);
+    EYE = calloc(1, sizeof *EYE);
+    EYE->cls = &EYE_CLASS;
+    EYE->visible = 1;
+    sx_widget_tip(EYE, _("Show the password"));
+    sx_window_add(W, EYE);
     SAY = sx_label_new(W, "", SX_LABEL_DIM);
     CAPS = sx_label_new(W, "", SX_LABEL_NORMAL);
     W->layout = layout;
@@ -330,6 +491,7 @@ int main(void)
     grab(A, NULL);
     sx_after(A, 250, keep, NULL);
     caps_check(A, NULL);
+    fortune_ask();                      /* locked first; the fortune comes when it comes */
     sx_main(A);
     return 0;
 }

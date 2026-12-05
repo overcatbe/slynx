@@ -26,6 +26,8 @@ The downloads, with the full lists, are on the
   bars; now the bars too, and back out they're on top again (SCerovec). A new window while a
   fullscreen one is in front keeps the bars right; an autohidden bar doesn't pop over a fullscreen
   window when the mouse touches the edge.
+- **The lock screen**: an eye to show the password (random_guy), and a fortune under the line when
+  the system has fortune, as on a console login.
 - **Terminal themes** (SCerovec): slynxterm's colours are their own now, apart from the desktop theme.
   Night, Paper, Solarized dark and light (credited: the Credits page), Haze and Mist (soft, pastel), slynx (the
   logo's yellow and cyan), Mars, Theme colours; your own from the colour wheel (red and green stay the

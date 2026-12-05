@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 09:31+0200\n"
+"POT-Creation-Date: 2026-12-05 09:44+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -5129,20 +5129,24 @@ msgstr ""
 msgid "OK"
 msgstr ""
 
-#: apps/lock/main.c:85
+#: apps/lock/main.c:96
 msgid "CHEKKIN…"
 msgstr ""
 
-#: apps/lock/main.c:97
+#: apps/lock/main.c:108
 msgid "OH NOES, WRONG PASSWERD"
 msgstr ""
 
-#: apps/lock/main.c:265
+#: apps/lock/main.c:296
 msgid "CAPS LOCK IZ ON. Y U SHOUT?"
 msgstr ""
 
-#: apps/lock/main.c:316
+#: apps/lock/main.c:472
 msgid "PASSWERD PLZ"
+msgstr ""
+
+#: apps/lock/main.c:478
+msgid "Show the password"
 msgstr ""
 
 #: apps/mount/mount.c:97

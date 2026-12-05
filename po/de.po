@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 09:31+0200\n"
+"POT-Creation-Date: 2026-12-05 09:44+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: German\n"
@@ -5374,21 +5374,25 @@ msgstr "Das Passwort von %s:"
 msgid "OK"
 msgstr "OK"
 
-#: apps/lock/main.c:85
+#: apps/lock/main.c:96
 msgid "CHEKKIN…"
 msgstr "PRÜFE GRAD…"
 
-#: apps/lock/main.c:97
+#: apps/lock/main.c:108
 msgid "OH NOES, WRONG PASSWERD"
 msgstr "OH NEIN, FALSCHES PASSWORT"
 
-#: apps/lock/main.c:265
+#: apps/lock/main.c:296
 msgid "CAPS LOCK IZ ON. Y U SHOUT?"
 msgstr "FESTSTELLTASTE IS AN. WARUM SCHREISTE?"
 
-#: apps/lock/main.c:316
+#: apps/lock/main.c:472
 msgid "PASSWERD PLZ"
 msgstr "PASSWORT BIDDE"
+
+#: apps/lock/main.c:478
+msgid "Show the password"
+msgstr "Das Passwort zeigen"
 
 #: apps/mount/mount.c:97
 msgid ""
