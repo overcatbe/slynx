@@ -160,6 +160,7 @@ static void boot_show(void)
     int on = boot_on();
     sx_check_set(P.boot, on);
     sx_widget_disable(P.boot, P.boot_busy || !boot_possible() || (!on && !P.c.charge_limit));
+    sx_widget_tip(P.boot, !on && !P.c.charge_limit ? _("No limit set yet.") : NULL);
 }
 
 static void boot_done(SxApp *a, int code, const char *out, void *data)

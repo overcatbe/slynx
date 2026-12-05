@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 10:17+0200\n"
+"POT-Creation-Date: 2026-12-05 10:56+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: German\n"
@@ -2113,7 +2113,7 @@ msgstr "Gespeichert."
 msgid "The chapter could not be saved: %s"
 msgstr "Der Bildschirm konnte nicht gelesen werden."
 
-#: apps/aicovesx/writewin.c:306 apps/slynxsys/pages/power.c:354
+#: apps/aicovesx/writewin.c:306 apps/slynxsys/pages/power.c:355
 msgid "nothing"
 msgstr "nichts"
 
@@ -5435,11 +5435,11 @@ msgstr "OH NEIN, FALSCHES PASSWORT"
 msgid "CAPS LOCK IZ ON. Y U SHOUT?"
 msgstr "FESTSTELLTASTE IS AN. WARUM SCHREISTE?"
 
-#: apps/lock/main.c:523
+#: apps/lock/main.c:527
 msgid "PASSWERD PLZ"
 msgstr "PASSWORT BIDDE"
 
-#: apps/lock/main.c:529
+#: apps/lock/main.c:533
 msgid "Show the password"
 msgstr "Das Passwort zeigen"
 
@@ -5836,11 +5836,11 @@ msgstr "%d %%, lädt"
 msgid "%d %%, about %d h %02d min left"
 msgstr "%d %%, noch etwa %d h %02d min"
 
-#: apps/power/main.c:365 apps/slynxsys/pages/power.c:343
+#: apps/power/main.c:365 apps/slynxsys/pages/power.c:344
 msgid "Plugged in"
 msgstr "Am Netz"
 
-#: apps/power/main.c:365 apps/slynxsys/pages/power.c:343
+#: apps/power/main.c:365 apps/slynxsys/pages/power.c:344
 msgid "On battery"
 msgstr "Im Akkubetrieb"
 
@@ -5875,7 +5875,7 @@ msgid "Sleep"
 msgstr "Ruhezustand"
 
 #: apps/power/main.c:511 apps/slynxsys/pages/pages.c:87
-#: apps/slynxsys/pages/power.c:388
+#: apps/slynxsys/pages/power.c:389
 msgid "Power"
 msgstr "Energie"
 
@@ -6816,7 +6816,7 @@ msgstr "Themen"
 msgid "Fonts"
 msgstr "Schriften"
 
-#: apps/slynxsys/pages/appearance.c:1243 apps/slynxsys/pages/power.c:336
+#: apps/slynxsys/pages/appearance.c:1243 apps/slynxsys/pages/power.c:337
 #: apps/slynxsys/pages/screen.c:615
 msgid "Screen"
 msgstr "Bildschirm"
@@ -7492,7 +7492,7 @@ msgstr "Gespeichert: Es startet bei deiner nächsten Anmeldung."
 #: apps/slynxsys/pages/hardware.c:207 apps/slynxsys/pages/hardware.c:246
 #: apps/slynxsys/pages/input.c:390 apps/slynxsys/pages/keys.c:478
 #: apps/slynxsys/pages/monitor.c:417 apps/slynxsys/pages/network.c:724
-#: apps/slynxsys/pages/pages.c:90 apps/slynxsys/pages/power.c:388
+#: apps/slynxsys/pages/pages.c:90 apps/slynxsys/pages/power.c:389
 #: apps/slynxsys/pages/programs.c:1443 apps/slynxsys/pages/sensors.c:223
 #: apps/slynxsys/pages/services.c:194 apps/slynxsys/pages/sound.c:292
 #: lib/apps.c:34
@@ -7968,8 +7968,8 @@ msgid "Shared memory"
 msgstr "Geteilter Speicher"
 
 #. TRANSLATORS: the graphics card right now: how busy, how warm
-#: apps/slynxsys/pages/hardware.c:228 apps/slynxsys/pages/power.c:321
-#: apps/slynxsys/pages/power.c:324
+#: apps/slynxsys/pages/hardware.c:228 apps/slynxsys/pages/power.c:322
+#: apps/slynxsys/pages/power.c:325
 msgid "Now"
 msgstr "Jetzt"
 
@@ -8245,7 +8245,7 @@ msgid "pkexec can't be started."
 msgstr "slynx-roothelper konnte nicht gestartet werden."
 
 #: apps/slynxsys/pages/keyring.c:643 apps/slynxsys/pages/monitor.c:335
-#: apps/slynxsys/pages/power.c:184 apps/slynxsys/pages/ssh.c:624
+#: apps/slynxsys/pages/power.c:185 apps/slynxsys/pages/ssh.c:624
 #: apps/slynxsys/pages/ssh.c:867 apps/traffic/main.c:376
 msgid "Asking for the administrator's password …"
 msgstr "Frage nach dem Administratorpasswort …"
@@ -9041,7 +9041,7 @@ msgstr ""
 "Womit dieses Modell beginnt. Die eigenen Werte einer Persona (in ihrer "
 "persona.txt) gewinnen: AIcove schickt sie mit jeder Nachricht."
 
-#: apps/slynxsys/pages/models.c:1379 apps/slynxsys/pages/power.c:362
+#: apps/slynxsys/pages/models.c:1379 apps/slynxsys/pages/power.c:363
 msgid "More"
 msgstr "Mehr"
 
@@ -9107,7 +9107,7 @@ msgid "after an hour"
 msgstr "Eine Stunde lang"
 
 #: apps/slynxsys/pages/models.c:1435 apps/slynxsys/pages/power.c:44
-#: apps/slynxsys/pages/power.c:378
+#: apps/slynxsys/pages/power.c:379
 msgid "never"
 msgstr "nie"
 
@@ -9759,66 +9759,70 @@ msgstr "lädt bis %d %% (keine Grenze)"
 msgid "this battery has no charge limit"
 msgstr "dieser Akku hat keine Ladegrenze"
 
-#: apps/slynxsys/pages/power.c:172
+#: apps/slynxsys/pages/power.c:163
+msgid "No limit set yet."
+msgstr "Noch keine Ladegrenze gesetzt."
+
+#: apps/slynxsys/pages/power.c:173
 msgid "Not changed (no password, or it was refused)."
 msgstr "Nicht geändert (kein Passwort, oder es wurde abgelehnt)."
 
-#: apps/slynxsys/pages/power.c:173
+#: apps/slynxsys/pages/power.c:174
 msgid "At boot too."
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:173
+#: apps/slynxsys/pages/power.c:174
 #, fuzzy
 msgid "Not at boot."
 msgstr "an beim Booten"
 
-#: apps/slynxsys/pages/power.c:216
+#: apps/slynxsys/pages/power.c:217
 msgid "elogind didn't set the brightness."
 msgstr "elogind hat die Helligkeit nicht gesetzt."
 
-#: apps/slynxsys/pages/power.c:291
+#: apps/slynxsys/pages/power.c:292
 msgid "Saved: slynx-power goes by it at once."
 msgstr "Gespeichert: slynx-power richtet sich sofort danach."
 
-#: apps/slynxsys/pages/power.c:292
+#: apps/slynxsys/pages/power.c:293
 msgid "Couldn't write ~/.config/slynx/power."
 msgstr "~/.config/slynx/power konnte nicht geschrieben werden."
 
-#: apps/slynxsys/pages/power.c:311 apps/slynxsys/pages/programs.c:887
+#: apps/slynxsys/pages/power.c:312 apps/slynxsys/pages/programs.c:887
 #: apps/slynxsys/pages/sensors.c:42
 msgid "Battery"
 msgstr "Akku"
 
-#: apps/slynxsys/pages/power.c:313
+#: apps/slynxsys/pages/power.c:314
 msgid "No battery here."
 msgstr "Hier gibt es keinen Akku."
 
-#: apps/slynxsys/pages/power.c:316
+#: apps/slynxsys/pages/power.c:317
 msgid "Charge"
 msgstr "Ladung"
 
-#: apps/slynxsys/pages/power.c:318
+#: apps/slynxsys/pages/power.c:319
 msgid "Energy"
 msgstr "Energie"
 
-#: apps/slynxsys/pages/power.c:325 apps/slynxsys/xkb.c:201
+#: apps/slynxsys/pages/power.c:326 apps/slynxsys/xkb.c:201
 msgid "as it is"
 msgstr "wie es ist"
 
-#: apps/slynxsys/pages/power.c:325
+#: apps/slynxsys/pages/power.c:326
 msgid "100 % (full)"
 msgstr "100 % (voll)"
 
-#: apps/slynxsys/pages/power.c:327
+#: apps/slynxsys/pages/power.c:328
 msgid "Charge up to"
 msgstr "Laden bis"
 
-#: apps/slynxsys/pages/power.c:329
+#: apps/slynxsys/pages/power.c:330
 #, fuzzy
 msgid "Also at boot"
 msgstr "an beim Booten"
 
-#: apps/slynxsys/pages/power.c:332
+#: apps/slynxsys/pages/power.c:333
 msgid ""
 "A battery lasts longest between about 20 and 80 %: kept at 100 % on the "
 "charger for days, and warm, it ages fastest; emptying it often doesn't help."
@@ -9826,39 +9830,39 @@ msgstr ""
 "Ein Akku hält am längsten zwischen etwa 20 und 80 %: Tagelang mit 100 % am "
 "Ladegerät, und warm, altert er am schnellsten; oft leer machen hilft nicht."
 
-#: apps/slynxsys/pages/power.c:339 apps/wm/media.c:240
+#: apps/slynxsys/pages/power.c:340 apps/wm/media.c:240
 msgid "Brightness"
 msgstr "Helligkeit"
 
-#: apps/slynxsys/pages/power.c:347
+#: apps/slynxsys/pages/power.c:348
 msgid "Dim the screen after"
 msgstr "Bildschirm abdunkeln nach"
 
-#: apps/slynxsys/pages/power.c:349
+#: apps/slynxsys/pages/power.c:350
 msgid "Screen off after"
 msgstr "Bildschirm aus nach"
 
-#: apps/slynxsys/pages/power.c:351
+#: apps/slynxsys/pages/power.c:352
 msgid "Lock after"
 msgstr "Sperren nach"
 
-#: apps/slynxsys/pages/power.c:353
+#: apps/slynxsys/pages/power.c:354
 msgid "Sleep after"
 msgstr "Ruhezustand nach"
 
-#: apps/slynxsys/pages/power.c:354 apps/slynxsys/pages/power.c:366
+#: apps/slynxsys/pages/power.c:355 apps/slynxsys/pages/power.c:367
 msgid "sleep"
 msgstr "Ruhezustand"
 
-#: apps/slynxsys/pages/power.c:354
+#: apps/slynxsys/pages/power.c:355
 msgid "lock, screen off"
 msgstr "sperren, Bildschirm aus"
 
-#: apps/slynxsys/pages/power.c:356
+#: apps/slynxsys/pages/power.c:357
 msgid "Closing the lid"
 msgstr "Deckel schließen"
 
-#: apps/slynxsys/pages/power.c:358
+#: apps/slynxsys/pages/power.c:359
 msgid ""
 "The times count from the last key or mouse movement. A video playing or a "
 "game running fullscreen keeps the screen on."
@@ -9866,23 +9870,23 @@ msgstr ""
 "Die Zeiten zählen ab der letzten Taste oder Mausbewegung. Ein laufendes "
 "Video oder ein Spiel im Vollbild hält den Bildschirm an."
 
-#: apps/slynxsys/pages/power.c:365
+#: apps/slynxsys/pages/power.c:366
 msgid "Dimmed to"
 msgstr "Abgedunkelt auf"
 
-#: apps/slynxsys/pages/power.c:366
+#: apps/slynxsys/pages/power.c:367
 msgid "ask what to do"
 msgstr "fragen, was tun"
 
-#: apps/slynxsys/pages/power.c:366
+#: apps/slynxsys/pages/power.c:367
 msgid "shut down"
 msgstr "herunterfahren"
 
-#: apps/slynxsys/pages/power.c:368
+#: apps/slynxsys/pages/power.c:369
 msgid "Power button"
 msgstr "Ein-/Aus-Taste"
 
-#: apps/slynxsys/pages/power.c:370
+#: apps/slynxsys/pages/power.c:371
 msgid ""
 "acpid shuts the computer down on the power key by itself (Slackware's /etc/"
 "acpi/acpi_handler.sh), so this setting can't work, and a laptop that presses "
@@ -9897,15 +9901,15 @@ msgstr ""
 "in acpi_handler.sh: Aus der Zeile \"power) /sbin/init 0\" wird \"power) "
 "logger power key\"; dann /etc/rc.d/rc.acpid restart."
 
-#: apps/slynxsys/pages/power.c:377
+#: apps/slynxsys/pages/power.c:378
 msgid "Battery low: a warning at"
 msgstr "Akku schwach: eine Warnung bei"
 
-#: apps/slynxsys/pages/power.c:380
+#: apps/slynxsys/pages/power.c:381
 msgid "Sleep by itself at"
 msgstr "Von selbst in den Ruhezustand bei"
 
-#: apps/slynxsys/pages/power.c:381
+#: apps/slynxsys/pages/power.c:382
 msgid "Lock the screen before every sleep"
 msgstr "Bildschirm vor jedem Ruhezustand sperren"
 
@@ -10642,7 +10646,8 @@ msgstr "Offene Fenster: ein Knopf pro Programm"
 
 #: apps/slynxsys/pages/programs.c:1258
 msgid "Workspaces: their windows, small, when the mouse rests on a number"
-msgstr "Arbeitsflächen: ihre Fenster, klein, wenn die Maus auf einer Nummer ruht"
+msgstr ""
+"Arbeitsflächen: ihre Fenster, klein, wenn die Maus auf einer Nummer ruht"
 
 #: apps/slynxsys/pages/programs.c:1269
 msgid "Bar 1"
