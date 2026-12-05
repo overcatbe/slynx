@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 07:39+0200\n"
+"POT-Creation-Date: 2026-12-05 07:48+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: German\n"
@@ -5685,10 +5685,9 @@ msgstr "Menüeinstellungen …"
 msgid "In a terminal"
 msgstr "In einem Terminal ausführen"
 
-#: apps/nav/main.c:619
-#, fuzzy
+#: apps/nav/main.c:619 apps/wm/keys.h:43
 msgid "Run a command"
-msgstr "Als Befehl ausführen"
+msgstr "Einen Befehl ausführen"
 
 #: apps/nav/main.c:619
 msgid "A program or a command, as you'd type it in a terminal."
@@ -5714,9 +5713,9 @@ msgstr "minimiert"
 msgid "Restore"
 msgstr "Neu starten"
 
-#: apps/nav/main.c:820
+#: apps/nav/main.c:820 apps/wm/keys.h:54
 msgid "Maximise"
-msgstr ""
+msgstr "Maximieren"
 
 #: apps/nav/main.c:821 apps/slynxsys/pages/appearance.c:1197
 msgid "Fullscreen"
@@ -12877,6 +12876,78 @@ msgstr "Vollbild\tF"
 #: apps/view/view.c:470
 msgid "slynxview"
 msgstr "slynxview"
+
+#: apps/wm/keys.h:44
+msgid "Open the menu"
+msgstr "Das Menü öffnen"
+
+#: apps/wm/keys.h:46
+msgid "Open slynxcontrol"
+msgstr "slynxcontrol öffnen"
+
+#: apps/wm/keys.h:47
+msgid "Open a terminal"
+msgstr "Ein Terminal öffnen"
+
+#: apps/wm/keys.h:48
+msgid "Open the file manager"
+msgstr "Den Dateimanager öffnen"
+
+#: apps/wm/keys.h:49
+msgid "Lock the screen"
+msgstr "Bildschirm sperren"
+
+#: apps/wm/keys.h:50
+msgid "Log out, restart, shut down"
+msgstr "Abmelden, neu starten, herunterfahren"
+
+#: apps/wm/keys.h:51
+msgid "Close the window"
+msgstr "Das Fenster schließen"
+
+#: apps/wm/keys.h:52
+msgid "The window's menu"
+msgstr "Das Menü des Fensters"
+
+#: apps/wm/keys.h:53
+msgid "Show the desktop (and back)"
+msgstr "Den Desktop zeigen (und zurück)"
+
+#: apps/wm/keys.h:55
+msgid "Restore, then minimise"
+msgstr "Wiederherstellen, dann minimieren"
+
+#: apps/wm/keys.h:56
+msgid "Left half of the screen"
+msgstr "Linke Bildschirmhälfte"
+
+#: apps/wm/keys.h:57
+msgid "Right half of the screen"
+msgstr "Rechte Bildschirmhälfte"
+
+#: apps/wm/keys.h:58
+msgid "Next window in the zone's stack"
+msgstr "Nächstes Fenster im Stapel der Zone"
+
+#: apps/wm/keys.h:59
+msgid "Previous window in the zone's stack"
+msgstr "Vorheriges Fenster im Stapel der Zone"
+
+#: apps/wm/keys.h:60
+msgid "Maximise or restore"
+msgstr "Maximieren oder wiederherstellen"
+
+#: apps/wm/keys.h:61
+msgid "Fullscreen or back"
+msgstr "Vollbild oder zurück"
+
+#: apps/wm/keys.h:62
+msgid "Move with the keyboard"
+msgstr "Mit der Tastatur verschieben"
+
+#: apps/wm/keys.h:63
+msgid "Resize with the keyboard"
+msgstr "Größe mit der Tastatur ändern"
 
 #: apps/wm/media.c:223
 msgid "Touchpad on"

@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 07:39+0200\n"
+"POT-Creation-Date: 2026-12-05 07:48+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: Greek\n"
@@ -5702,10 +5702,9 @@ msgstr "Ρυθμίσεις μενού…"
 msgid "In a terminal"
 msgstr "Εκτέλεση σε τερματικό"
 
-#: apps/nav/main.c:619
-#, fuzzy
+#: apps/nav/main.c:619 apps/wm/keys.h:43
 msgid "Run a command"
-msgstr "Εκτέλεση ως εντολή"
+msgstr "Εκτέλεση εντολής"
 
 #: apps/nav/main.c:619
 msgid "A program or a command, as you'd type it in a terminal."
@@ -5730,9 +5729,9 @@ msgstr "ελαχιστοποιημένο"
 msgid "Restore"
 msgstr "Επανεκκίνηση"
 
-#: apps/nav/main.c:820
+#: apps/nav/main.c:820 apps/wm/keys.h:54
 msgid "Maximise"
-msgstr ""
+msgstr "Μεγιστοποίηση"
 
 #: apps/nav/main.c:821 apps/slynxsys/pages/appearance.c:1197
 msgid "Fullscreen"
@@ -12901,6 +12900,78 @@ msgstr "Πλήρης οθόνη\tF"
 #: apps/view/view.c:470
 msgid "slynxview"
 msgstr "slynxview"
+
+#: apps/wm/keys.h:44
+msgid "Open the menu"
+msgstr "Άνοιγμα του μενού"
+
+#: apps/wm/keys.h:46
+msgid "Open slynxcontrol"
+msgstr "Άνοιγμα του slynxcontrol"
+
+#: apps/wm/keys.h:47
+msgid "Open a terminal"
+msgstr "Άνοιγμα τερματικού"
+
+#: apps/wm/keys.h:48
+msgid "Open the file manager"
+msgstr "Άνοιγμα της διαχείρισης αρχείων"
+
+#: apps/wm/keys.h:49
+msgid "Lock the screen"
+msgstr "Κλείδωμα οθόνης"
+
+#: apps/wm/keys.h:50
+msgid "Log out, restart, shut down"
+msgstr "Αποσύνδεση, επανεκκίνηση, τερματισμός"
+
+#: apps/wm/keys.h:51
+msgid "Close the window"
+msgstr "Κλείσιμο του παραθύρου"
+
+#: apps/wm/keys.h:52
+msgid "The window's menu"
+msgstr "Το μενού του παραθύρου"
+
+#: apps/wm/keys.h:53
+msgid "Show the desktop (and back)"
+msgstr "Εμφάνιση της επιφάνειας εργασίας (και πίσω)"
+
+#: apps/wm/keys.h:55
+msgid "Restore, then minimise"
+msgstr "Επαναφορά, μετά ελαχιστοποίηση"
+
+#: apps/wm/keys.h:56
+msgid "Left half of the screen"
+msgstr "Αριστερό μισό της οθόνης"
+
+#: apps/wm/keys.h:57
+msgid "Right half of the screen"
+msgstr "Δεξί μισό της οθόνης"
+
+#: apps/wm/keys.h:58
+msgid "Next window in the zone's stack"
+msgstr "Επόμενο παράθυρο στη στοίβα της ζώνης"
+
+#: apps/wm/keys.h:59
+msgid "Previous window in the zone's stack"
+msgstr "Προηγούμενο παράθυρο στη στοίβα της ζώνης"
+
+#: apps/wm/keys.h:60
+msgid "Maximise or restore"
+msgstr "Μεγιστοποίηση ή επαναφορά"
+
+#: apps/wm/keys.h:61
+msgid "Fullscreen or back"
+msgstr "Πλήρης οθόνη ή πίσω"
+
+#: apps/wm/keys.h:62
+msgid "Move with the keyboard"
+msgstr "Μετακίνηση με το πληκτρολόγιο"
+
+#: apps/wm/keys.h:63
+msgid "Resize with the keyboard"
+msgstr "Αλλαγή μεγέθους με το πληκτρολόγιο"
 
 #: apps/wm/media.c:223
 msgid "Touchpad on"

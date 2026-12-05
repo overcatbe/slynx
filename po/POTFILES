@@ -101,6 +101,7 @@ apps/slynxsys/xkbdlg.c
 apps/term/term.c
 apps/traffic/main.c
 apps/view/view.c
+apps/wm/keys.h
 apps/wm/media.c
 lib/app.c
 lib/apps.c
