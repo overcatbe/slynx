@@ -19,6 +19,7 @@
  * Two stores, two locks: the keyring with the login password, the vault with its master password
  * (both AES-256-GCM, the keys from Argon2id). */
 #include "../sys.h"
+#include <ctype.h>
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -431,14 +432,16 @@ static void kl_read(void)
     KL.shown = calloc((size_t) KL.n + 1, sizeof *KL.shown);
     KL.labels = calloc((size_t) KL.n + 1, sizeof *KL.labels);
     for (int i = 0; i < KL.n && KL.names; i++) {
-        /* the program it belongs to, when the label doesn't say: Signal's "Chromium Safe Storage" is
-         * Signal's, not Chromium's */
+        /* an entry that names its program is called by it: Signal's "Chromium Safe Storage" is
+         * "Signal", Chromium's "Chromium" */
         char app[64], label[300];
         const char *l = *KL.it[i].label ? KL.it[i].label : _("unnamed");
-        if (sx_secret_attr(&KL.it[i], "application", app, sizeof app) && *app && !strcasestr(l, app))
-            snprintf(label, sizeof label, "%s (%s)", l, app);
-        else
+        if (sx_secret_attr(&KL.it[i], "application", app, sizeof app) && *app) {
+            app[0] = (char) toupper((unsigned char) app[0]);
+            snprintf(label, sizeof label, "%s", app);
+        } else {
             snprintf(label, sizeof label, "%s", l);
+        }
         snprintf(KL.names[i], sizeof KL.names[i], KL.it[i].text ? "%s" : _("%s (a program's key)"), label);
     }
     kl_fill();
