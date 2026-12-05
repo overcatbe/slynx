@@ -13,6 +13,7 @@
 #define _GNU_SOURCE
 #include "stream.h"
 #include "../slynxsys/remote.h"
+#include "../slynxsys/llama.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -20,6 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #define LINE_MAX_BYTES (4 * 1024 * 1024)   /* one event's line; longer: something is wrong */
@@ -34,6 +36,7 @@ struct Stream {
     char other[1024];               /* the first line that wasn't an event (an error, likely) */
     int got_text, stopped, overflow;
     int in_think;                   /* the text began with <think>: thinking until </think> (-1 not known yet) */
+    time_t used_at;                 /* when we last told the idle stop the model is busy */
     /* tools the model asks for, put together from its pieces */
     struct {
         char id[96], name[96];
@@ -255,6 +258,13 @@ static void ready(SxApp *app, void *data)
     if (got <= 0) {
         finish(s);
         return;
+    }
+    /* a model that's still thinking or writing is busy, not idle: the idle stop (10 minutes by
+     * default) counted from Send only and stopped a long think halfway, with no answer at all */
+    time_t now = time(NULL);
+    if (now - s->used_at >= 30) {
+        llama_used();
+        s->used_at = now;
     }
     for (ssize_t i = 0; i < got; i++) {
         if (buf[i] == '\n') {
