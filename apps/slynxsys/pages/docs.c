@@ -583,8 +583,11 @@ static void build(SysForm *f)
             snprintf(CAT.names[k], sizeof CAT.names[0], "%s", trimmed(n));
             if (slynxsys_doc)
                 page_icon(CAT.names[k], CAT.icon[k], sizeof CAT.icon[0]);
-            else
-                snprintf(CAT.icon[k], sizeof CAT.icon[0], "%s", CAT.names[k]);
+            else {                      /* one field of CAT into another: through a copy */
+                char name[sizeof CAT.icon[0]];
+                snprintf(name, sizeof name, "%s", CAT.names[k]);
+                memcpy(CAT.icon[k], name, sizeof name);
+            }
         }
     /* a translation names the pages in its language ("Holodeck", "Aussehen"): the icons come from
      * the English page, section by section, when it has as many */

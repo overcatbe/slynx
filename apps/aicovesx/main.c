@@ -2802,7 +2802,7 @@ static void list_changed(SxWidget *w, void *d)
 /* the list's rows: names and portraits */
 static void list_fill(int selected)
 {
-    const char **pics = calloc((size_t) (A.np ? A.np : 1), sizeof *pics);
+    const char **pics = calloc((size_t) (A.np > 0 ? A.np : 1), sizeof *pics);
     for (int i = 0; i < A.np && pics; i++)
         pics[i] = A.p[i].picture;
     plist_set_items(A.list, A.names, pics, A.np, selected);

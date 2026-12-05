@@ -1685,6 +1685,8 @@ static void nsvg__parseTransform(float* xform, const char* str)
 	nsvg__xformIdentity(xform);
 	while (*str)
 	{
+		nsvg__xformIdentity(t);		/* slynx: a part with too few numbers ("matrix(1,2)") leaves t
+						 * as it was: the identity then, not whatever was in memory */
 		if (strncmp(str, "matrix", 6) == 0)
 			len = nsvg__parseMatrix(t, str);
 		else if (strncmp(str, "translate", 9) == 0)
@@ -1820,7 +1822,7 @@ static int nsvg__selectorHas(const char* sel, int len, const char* cls, int clen
 		{	// one selector: s … t, trimmed
 			const char* e = t;
 			while (e > s && nsvg__isspace(e[-1])) e--;
-			if (e - s == clen + 1 && *s == '.' && strncmp(s + 1, cls, (size_t)clen) == 0)
+			if (clen >= 0 && e - s == clen + 1 && *s == '.' && strncmp(s + 1, cls, (size_t)clen) == 0)
 				return 1;
 		}
 		s = t;

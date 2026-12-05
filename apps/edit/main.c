@@ -1363,7 +1363,9 @@ static void on_side(SxWidget *w, void *d)
             memmove(&E.open_dirs[k], &E.open_dirs[k + 1], sizeof E.open_dirs[0] * (size_t) (E.n_open_dirs - k - 1));
             E.n_open_dirs--;
         } else if (E.n_open_dirs < MAX_OPENDIRS) {
-            snprintf(E.open_dirs[E.n_open_dirs++], sizeof E.open_dirs[0], "%s", x->path);
+            char p[sizeof E.open_dirs[0]];   /* x is in E too: through a copy */
+            snprintf(p, sizeof p, "%s", x->path);
+            memcpy(E.open_dirs[E.n_open_dirs++], p, sizeof p);
         }
         fill_tree();
         return;

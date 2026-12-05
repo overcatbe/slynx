@@ -181,9 +181,11 @@ static void fill(void)
         int runs = remote_runs(r), up = remote_available(r->host);
         running += runs;
         /* TRANSLATORS: a list row; the tabs separate its columns, keep them */
-        snprintf(P.text[P.n], sizeof P.text[0], "%s %.100s\t%s\t🖥 %s\t%s", runs ? "●" : " ", r->name,
+        char row[sizeof P.text[0]];     /* r lives in P too: written apart, then copied (no overlap) */
+        snprintf(row, sizeof row, "%s %.100s\t%s\t🖥 %s\t%s", runs ? "●" : " ", r->name,
                  runs ? _("running there") : _("stopped"), r->host,
                  up ? _("on another machine, used here through ssh") : _("that machine doesn't answer"));
+        memcpy(P.text[P.n], row, sizeof row);
         P.rows[P.n] = P.text[P.n];
         P.n++;
     }

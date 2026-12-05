@@ -78,7 +78,7 @@ void sx_window_take_drops(SxWindow *w, void (*cb)(SxWindow *w, char **paths, int
     atoms(w->app->dpy);
     Atom version = 5;
     XChangeProperty(w->app->dpy, w->win, AWARE, XA_ATOM, 32, PropModeReplace, (unsigned char *) &version, 1);
-    DROPS[NDROPS++] = (Drop) { w, cb, data, None, 0, 0, 0 };
+    DROPS[NDROPS++] = (Drop) { .w = w, .cb = cb, .data = data, .source = None, .action = None };
 }
 
 static Drop *of(SxWindow *w)
