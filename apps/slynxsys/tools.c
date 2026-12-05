@@ -62,7 +62,8 @@ static int read_tool(const char *path, Tool *t)
         char *colon = strchr(line, ':');
         if (line[0] == '#') {           /* a comment: kept, as it is */
             size_t used = strlen(t->extra);
-            snprintf(t->extra + used, sizeof t->extra - used, "%s%s", line, strchr(line, '\n') ? "" : "\n");
+            if (!sx_fitsn(t->extra + used, sizeof t->extra - used, "%s%s", line, strchr(line, '\n') ? "" : "\n"))
+                t->extra[used] = 0;     /* no room: the whole line stays out, not half of it */
             continue;
         }
         if (!colon)
@@ -91,7 +92,8 @@ static int read_tool(const char *path, Tool *t)
             t->n_buttons++;
         } else {                        /* not ours (or one button too many): back as it was */
             size_t used = strlen(t->extra);
-            snprintf(t->extra + used, sizeof t->extra - used, "%s: %s\n", k, v);
+            if (!sx_fitsn(t->extra + used, sizeof t->extra - used, "%s: %s\n", k, v))
+                t->extra[used] = 0;
         }
     }
     fclose(f);

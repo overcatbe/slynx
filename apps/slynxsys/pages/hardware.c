@@ -105,7 +105,7 @@ static void fill(void)
         form_show_group(P.form, G_GPU + i, i < ng);
         if (i >= ng)
             continue;
-        snprintf(t, sizeof t, "%s   (%s)", g[i].name, g[i].vendor);
+        snprintf(t, sizeof t, "%.*s   (%.60s)", (int) sizeof t - 70, g[i].name, g[i].vendor);   /* shown */
         sx_label_set(P.g_name[i], t);
         if (g[i].vram_total)
             of(t, sizeof t, g[i].vram_used, g[i].vram_total);
@@ -143,7 +143,7 @@ static void fill(void)
     int nd = hw_disks(dk, HW_DISKS);
     for (int i = 0; i < nd; i++) {
         gb(a, sizeof a, dk[i].size);
-        snprintf(P.d_text[i], sizeof P.d_text[0], "%s\t%s\t%s\t%s", dk[i].name, a, dk[i].model,
+        snprintf(P.d_text[i], sizeof P.d_text[0], "%.40s\t%.20s\t%.100s\t%s", dk[i].name, a, dk[i].model,
                  dk[i].ssd ? "SSD" : "");
         P.d_rows[i] = P.d_text[i];
     }

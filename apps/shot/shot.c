@@ -191,10 +191,13 @@ static void pictures_dir(char *out, size_t n)
         if (!e)
             break;
         *e = 0;
-        if (!strncmp(v, "$HOME", 5))
-            snprintf(out, n, "%s%s", home, v + 5);
-        else if (*v == '/')
-            snprintf(out, n, "%s", v);
+        if (!strncmp(v, "$HOME", 5)) {
+            if (!sx_fitsn(out, n, "%s%s", home, v + 5))     /* a cut path is another folder */
+                *out = 0;
+        } else if (*v == '/') {
+            if (!sx_fitsn(out, n, "%s", v))
+                *out = 0;
+        }
         break;
     }
     if (f)

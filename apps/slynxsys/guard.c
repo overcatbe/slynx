@@ -74,10 +74,13 @@ static int read_service(const char *path, char *name, size_t nn, char *exec, siz
     char l[600];
     while (fgets(l, sizeof l, f)) {
         l[strcspn(l, "\r\n")] = 0;
-        if (!strncmp(l, "Name=", 5))
-            snprintf(name, nn, "%s", l + 5);
-        else if (!strncmp(l, "Exec=", 5))
-            snprintf(exec, en, "%s", l + 5);
+        if (!strncmp(l, "Name=", 5)) {
+            if (!sx_fitsn(name, nn, "%s", l + 5))
+                *name = 0;
+        } else if (!strncmp(l, "Exec=", 5)) {
+            if (!sx_fitsn(exec, en, "%s", l + 5))   /* a cut command is another one */
+                *exec = 0;
+        }
         else if (ours && !strcmp(l, MARK))
             *ours = 1;
     }
@@ -436,7 +439,8 @@ int guard_login(void)
     for (int i = 0; i < n; i++) {
         char f[1400], nm[160], ex[300];
         int ours;
-        snprintf(f, sizeof f, "%s/%s.service", dir, s[i].name);
+        if (!sx_fits(f, "%s/%s.service", dir, s[i].name))
+            continue;
         if (read_service(f, nm, sizeof nm, ex, sizeof ex, &ours) && !ours)
             s[i].theirs = 1;
     }

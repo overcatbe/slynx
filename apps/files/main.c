@@ -184,10 +184,11 @@ static int DRAG_FROM = -1;              /* the column a drag from this window st
 /* ---- paths ---- */
 static void join(char *out, size_t n, const char *dir, const char *name)
 {
-    if (virtual_col(dir))               /* Computer, the trash: their names are full paths already */
-        snprintf(out, n, "%s", name);
-    else
-        snprintf(out, n, "%s%s%s", dir, strcmp(dir, "/") ? "/" : "", name);
+    int fits = virtual_col(dir)         /* Computer, the trash: their names are full paths already */
+                   ? sx_fitsn(out, n, "%s", name)
+                   : sx_fitsn(out, n, "%s%s%s", dir, strcmp(dir, "/") ? "/" : "", name);
+    if (!fits)
+        *out = 0;                       /* too long: no path at all, never a cut one (another file) */
 }
 
 void files_selected_path(char *out, size_t n)
@@ -225,6 +226,8 @@ int files_selected_paths(char ***out)
         if (c->e[i].mark) {
             char p[PATH_MAX];
             join(p, sizeof p, c->path, c->e[i].name);
+            if (!*p)
+                continue;
             v = realloc(v, sizeof *v * (size_t) (n + 1));
             v[n++] = strdup(p);
         }
@@ -1653,7 +1656,8 @@ static void col_press(SxWidget *w, int x, int y, int button)
         if (c->e[row].dir) {
             char p[PATH_MAX];
             join(p, sizeof p, c->path, c->e[row].name);
-            new_window(p);
+            if (*p)
+                new_window(p);
         }
         return;
     }
@@ -2058,6 +2062,8 @@ static void pick(int ci, int row)
     keep_in_view(c);
     char p[PATH_MAX];
     join(p, sizeof p, c->path, c->e[row].name);
+    if (!*p)
+        return;
     /* the next column: kept if it already is this folder, else made anew */
     if (!(ci + 1 < M.n && !strcmp(M.col[ci + 1]->path, p))) {
         cut_after(ci);
@@ -2253,7 +2259,7 @@ static void trust_note(char *q, size_t n)
     if (!TRUST_WAS_CHANGED)
         return;
     char was[4096];
-    snprintf(was, sizeof was, "%s", q);
+    snprintf(was, sizeof was, "%.*s", (int) sizeof was - 1, q);   /* shown */
     const char *note = _("You trusted this file, but it has changed since then (another file, or an update).");
     int room = (int) n - (int) strlen(note) - 3;
     snprintf(q, n, "%s\n\n%.*s", note, room > 0 ? room : 0, was);
@@ -2535,7 +2541,8 @@ static void open_entry(int ci)
     }
     char p[PATH_MAX];
     join(p, sizeof p, c->path, c->e[c->sel].name);
-    open_path(p);
+    if (*p)
+        open_path(p);
 }
 
 /* columns from / down to path; a file is picked in its folder */
@@ -3908,6 +3915,8 @@ static void dropped(SxWindow *w, char **paths, int n, void *data)
         if (y - cw->y >= bar_h(c) && row >= 0 && row < c->n && c->e[row].dir)
             join(dest, sizeof dest, c->path, c->e[row].name);
         else
+            snprintf(dest, sizeof dest, "%s", c->path);
+        if (!*dest)                     /* a folder whose path doesn't fit: its column then, never "" */
             snprintf(dest, sizeof dest, "%s", c->path);
     }
     if (!*dest)

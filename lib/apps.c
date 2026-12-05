@@ -719,7 +719,8 @@ static void default_in(const char *file, const char *mime, char *out, size_t n)
     while (fgets(line, sizeof line, f) && !*out) {
         line[strcspn(line, "\r\n")] = 0;
         if (line[0] == '[') {
-            snprintf(group, sizeof group, "%s", line);
+            if (!sx_fits(group, "%s", line))
+                *group = 0;
             continue;
         }
         if (!strcmp(group, "[Default Applications]") && !strncmp(line, mime, ml) && line[ml] == '=') {
@@ -764,8 +765,8 @@ static int mimeapps_files(char files[][1024], int max)
     for (int i = 0; i < nd && k + 2 <= max; i++) {
         size_t l = strlen(dirs[i]);
         const char *sep = l && dirs[i][l - 1] == '/' ? "" : "/";
-        if (*desk)
-            snprintf(files[k++], 1024, "%s%s%s-mimeapps.list", dirs[i], sep, desk);
+        if (*desk && sx_fitsn(files[k], 1024, "%s%s%s-mimeapps.list", dirs[i], sep, desk))
+            k++;
         snprintf(files[k++], 1024, "%s%smimeapps.list", dirs[i], sep);
     }
     return k;
@@ -806,7 +807,8 @@ int sx_set_default_program(const char *mime, const char *id)
                 fprintf(out, "%s=%s\n", mime, id);
                 done = 1;
             }
-            snprintf(group, sizeof group, "%s", bare);
+            if (!sx_fits(group, "%s", bare))
+                *group = 0;
             if (!strcmp(group, "[Default Applications]"))
                 had_group = 1;
         } else if (!strcmp(group, "[Default Applications]") && !strncmp(bare, mime, ml) && bare[ml] == '=') {

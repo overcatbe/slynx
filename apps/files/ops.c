@@ -106,12 +106,13 @@ static const char *base_of(const char *p)
     return b && b[1] ? b + 1 : p;
 }
 
-static void join(char *out, size_t n, const char *dir, const char *name)
+/* dir + name; 0 when it doesn't fit: a cut path is another place, never copied or moved to */
+static int join(char *out, size_t n, const char *dir, const char *name)
 {
-    snprintf(out, n, "%s%s%s", dir, strcmp(dir, "/") ? "/" : "", name);
+    return sx_fitsn(out, n, "%s%s%s", dir, strcmp(dir, "/") ? "/" : "", name);
 }
 
-/* "name (2).ext": the first free one */
+/* "name (2).ext": the first free one; "" when none fits */
 static void free_name(char *out, size_t n, const char *dir, const char *name)
 {
     const char *dot = strrchr(name, '.');
@@ -120,10 +121,12 @@ static void free_name(char *out, size_t n, const char *dir, const char *name)
     for (int k = 2; k < 10000; k++) {
         char cand[NAME_MAX + 32];
         snprintf(cand, sizeof cand, "%.*s (%d)%s", (int) (dot - name), name, k, dot);
-        join(out, n, dir, cand);
+        if (!join(out, n, dir, cand))
+            break;
         if (access(out, F_OK) != 0)
             return;
     }
+    *out = 0;
 }
 
 /* ---- jobs in the background: copy, move, delete ---- */
@@ -542,11 +545,15 @@ void ops_start_fn_why(const char *what, const char *why, int (*fn)(void *data), 
 }
 
 /* "name (2).ext" in dir, the first one free (for archive.c) */
-void ops_free_name(char *out, size_t n, const char *dir, const char *name)
+int ops_free_name(char *out, size_t n, const char *dir, const char *name)
 {
-    join(out, n, dir, name);
+    if (!join(out, n, dir, name)) {
+        *out = 0;
+        return 0;
+    }
     if (access(out, F_OK) == 0)
         free_name(out, n, dir, name);
+    return *out != 0;
 }
 
 /* a command's words, ending with NULL */
@@ -604,7 +611,10 @@ static void do_paste(Paste *p)
     for (int i = 0; i < p->n; i++) {
         const char *src = p->src[i];
         char to[PATH_MAX];
-        join(to, sizeof to, p->dest, base_of(src));
+        if (!join(to, sizeof to, p->dest, base_of(src))) {
+            message(_("\"%s\" makes a path too long there."), base_of(src), NULL);
+            continue;
+        }
         /* into itself or onto itself: refused */
         size_t sl = strlen(src);
         if (!strcmp(src, to) && !p->cut) {
@@ -640,7 +650,7 @@ static void do_paste(Paste *p)
             steps[ns].src = strdup(src), steps[ns].dst = strdup(to), steps[ns].dst_was = exists;
             steps[ns++].argv = argv_of("mv", "-f", "-T", "--", src, to, NULL);
         }
-        snprintf(last, sizeof last, "%s", base_of(to));
+        snprintf(last, sizeof last, "%.*s", (int) sizeof last - 1, base_of(to));   /* shown */
         count++;
     }
     if (ns) {
@@ -679,8 +689,7 @@ static void next_clash(Paste *p)
     for (; p->at < p->n; p->at++) {
         const char *src = p->src[p->at];
         char to[PATH_MAX];
-        join(to, sizeof to, p->dest, base_of(src));
-        if (!strcmp(to, src) || access(to, F_OK) != 0)
+        if (!join(to, sizeof to, p->dest, base_of(src)) || !strcmp(to, src) || access(to, F_OK) != 0)
             continue;
         if (p->all >= 0) {
             p->how[p->at] = p->all;
@@ -689,8 +698,7 @@ static void next_clash(Paste *p)
         int left = 0;                   /* clashes after this one: the tick box only then */
         for (int k = p->at + 1; k < p->n; k++) {
             char t2[PATH_MAX];
-            join(t2, sizeof t2, p->dest, base_of(p->src[k]));
-            left += strcmp(t2, p->src[k]) && access(t2, F_OK) == 0;
+            left += join(t2, sizeof t2, p->dest, base_of(p->src[k])) && strcmp(t2, p->src[k]) && access(t2, F_OK) == 0;
         }
         struct stat a, b;
         int merge = stat(src, &a) == 0 && stat(to, &b) == 0 && S_ISDIR(a.st_mode) && S_ISDIR(b.st_mode);
@@ -791,9 +799,14 @@ void ops_link_into(char *const *paths, int n, const char *dest)
     int ns = 0;
     for (int i = 0; i < n; i++) {
         char to[PATH_MAX];
-        join(to, sizeof to, dest, base_of(paths[i]));
+        if (!join(to, sizeof to, dest, base_of(paths[i]))) {
+            message(_("\"%s\" makes a path too long there."), base_of(paths[i]), NULL);
+            continue;
+        }
         if (access(to, F_OK) == 0)
             free_name(to, sizeof to, dest, base_of(paths[i]));
+        if (!*to)
+            continue;
         steps[ns++].argv = argv_of("ln", "-s", "--", paths[i], to, NULL);
     }
     if (ns)
@@ -854,8 +867,10 @@ static void rename_answer(int button, const char *text, void *data)
             dir[1] = 0;
         else if (s)
             *s = 0;
-        join(to, sizeof to, dir, text);
-        if (strchr(text, '/') || !strcmp(text, ".") || !strcmp(text, ".."))
+        int fits = join(to, sizeof to, dir, text);
+        if (!fits)
+            message(_("\"%s\" makes a path too long there."), text, NULL);
+        else if (strchr(text, '/') || !strcmp(text, ".") || !strcmp(text, ".."))
             message(_("\"%s\" can't be a name (no / in names)."), text, NULL);
         else if (access(to, F_OK) == 0)
             message(_("\"%s\" is already there: nothing renamed."), text, NULL);
@@ -899,8 +914,10 @@ static void newdir_answer(int button, const char *text, void *data)
     char *dir = data;
     if (button == 1 && *text) {
         char p[PATH_MAX];
-        join(p, sizeof p, dir, text);
-        if (strchr(text, '/'))
+        int fits = join(p, sizeof p, dir, text);
+        if (!fits)
+            message(_("\"%s\" makes a path too long there."), text, NULL);
+        else if (strchr(text, '/'))
             message(_("\"%s\" can't be a name (no / in names)."), text, NULL);
         else if (mkdir(p, 0755) != 0) {
             if (errno == EEXIST)
@@ -919,9 +936,11 @@ static void newfile_answer(int button, const char *text, void *data)
     char *dir = data;
     if (button == 1 && *text) {
         char p[PATH_MAX];
-        join(p, sizeof p, dir, text);
+        int fits = join(p, sizeof p, dir, text);
         int fd = -1;
-        if (strchr(text, '/'))
+        if (!fits)
+            message(_("\"%s\" makes a path too long there."), text, NULL);
+        else if (strchr(text, '/'))
             message(_("\"%s\" can't be a name (no / in names)."), text, NULL);
         else if ((fd = open(p, O_WRONLY | O_CREAT | O_EXCL, 0644)) < 0) {
             if (errno == EEXIST)

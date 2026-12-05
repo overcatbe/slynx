@@ -672,7 +672,7 @@ static void ratings(Editor *e)
         char shown[300], text[400];
         if (!name) {                /* not one of slynxsys's: its file's name without .gguf */
             const char *b = strrchr(r[k].model, '/') ? strrchr(r[k].model, '/') + 1 : r[k].model;
-            snprintf(shown, sizeof shown, "%s", b);
+            snprintf(shown, sizeof shown, "%.*s", (int) sizeof shown - 1, b);
             size_t l = strlen(shown);
             if (l > 5 && !strcasecmp(shown + l - 5, ".gguf"))
                 shown[l - 5] = 0;
@@ -796,7 +796,7 @@ static void build(Editor *e)
         int n = loras_list(files, 64);
         sscanf(e->p.lora, "%299s", file);
         for (int i = 0; i < n; i++)
-            snprintf(e->lora_files[e->n_loras++], 200, "%s", files[i]);
+            e->n_loras += sx_fitsn(e->lora_files[e->n_loras], 200, "%s", files[i]);   /* a cut name: left out */
         int have = !*file;
         for (int i = 0; i < e->n_loras && !have; i++)
             have = !strcmp(e->lora_files[i], file);

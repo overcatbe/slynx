@@ -677,8 +677,9 @@ static void load_sources(void)
         A.from_names[k][n] = A.from_label[k][n];
         n++;
         for (int i = 0; i < nh; i++) {
-            snprintf(A.from_host[k][n], 64, "%s", hosts[i]);
-            snprintf(A.from_label[k][n], 80, "🖥 %s", hosts[i]);
+            if (!sx_fitsn(A.from_host[k][n], 64, "%s", hosts[i]))   /* a cut host name is another machine */
+                continue;
+            snprintf(A.from_label[k][n], 80, "🖥 %.60s", hosts[i]);
             A.from_names[k][n] = A.from_label[k][n];
             if (want && !strcmp(want, hosts[i]))
                 sel = n;

@@ -112,8 +112,8 @@ static void fill(void)
         up += P.h[i].state == ST_UP;
         down += P.h[i].state == ST_DOWN;
         Host *h = &P.h[i];
-        snprintf(P.text[i], sizeof P.text[0], "%.40s\t%.60s%s%.160s:%d\t%s\t%.120s", h->host, h->user, *h->user ? "@" : "",
-                 h->name, h->port, state_word(h, b, sizeof b), *h->key ? h->key : _("ssh's default key"));
+        snprintf(P.text[i], sizeof P.text[0], "%.40s\t%.40s%s%.80s:%d\t%.30s\t%.80s", h->host, h->user, *h->user ? "@" : "",
+                 h->name, h->port, state_word(h, b, sizeof b), *h->key ? h->key : _("ssh's default key"));   /* shown */
         P.rows[i] = P.text[i];
     }
     sx_list_set_items(P.list, P.rows, P.n, P.picked < P.n ? P.picked : -1);
@@ -377,8 +377,9 @@ static void open_new(void)
                 continue;
             const char *h = getenv("HOME");
             size_t hl = h ? strlen(h) : 0;
-            snprintf(n->keys[n->n_keys], sizeof n->keys[0], "%s%s", h && !strncmp(priv, h, hl) ? "~" : "",
-                     h && !strncmp(priv, h, hl) ? priv + hl : priv);
+            if (!sx_fits(n->keys[n->n_keys], "%s%s", h && !strncmp(priv, h, hl) ? "~" : "",
+                         h && !strncmp(priv, h, hl) ? priv + hl : priv))
+                continue;                       /* a cut key path is another file */
             n->key_names[n->n_keys + 1] = n->keys[n->n_keys];
             n->n_keys++;
         }

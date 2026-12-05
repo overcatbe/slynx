@@ -507,7 +507,8 @@ int remote_known(RemoteItem *items, int max)
     remote_dir(dir, sizeof dir);
     for (int h = 0; h < nh && n < max; h++) {
         char path[1200];
-        snprintf(path, sizeof path, "%s/%s.json", dir, hosts[h]);
+        if (!sx_fits(path, "%s/%s.json", dir, hosts[h]))
+            continue;
         FILE *f = fopen(path, "re");
         if (!f)
             continue;
@@ -956,7 +957,8 @@ int remote_helper_tool_on(const char *const *prefixes, const char *host, Tool *o
     snprintf(out->id, sizeof out->id, "%s", it[pick].id);
     snprintf(out->title, sizeof out->title, "%.100s (%.20s)", it[pick].name, it[pick].host);
     snprintf(out->address, sizeof out->address, "http://127.0.0.1:%d", remote_local_port(&it[pick]));
-    snprintf(out->remote, sizeof out->remote, "%s", it[pick].host);
+    if (!sx_fits(out->remote, "%s", it[pick].host))   /* a cut host name is another machine */
+        return 0;
     return 1;
 }
 
@@ -1009,8 +1011,8 @@ int remote_helper_hosts(const char *const *prefixes, char (*hosts)[64], int max)
             is = !strncmp(it[i].id, prefixes[k], strlen(prefixes[k]));
         for (int k = 0; k < nh && !dup; k++)
             dup = !strcmp(hosts[k], it[i].host);
-        if (is && !dup)
-            snprintf(hosts[nh++], 64, "%s", it[i].host);
+        if (is && !dup && sx_fitsn(hosts[nh], 64, "%s", it[i].host))
+            nh++;
     }
     return nh;
 }

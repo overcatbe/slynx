@@ -134,12 +134,12 @@ static int resolve(const char *path, int *c, int *it, unsigned *n)
 
 static void coll_path(int c, char *out, size_t n)
 {
-    snprintf(out, n, BASE "/collection/%s", COLL[c].name);
+    snprintf(out, n, BASE "/collection/%.63s", COLL[c].name);   /* a name is 63 at most (store.h) */
 }
 
 static void item_path(int c, int i, char *out, size_t n)
 {
-    snprintf(out, n, BASE "/collection/%s/%u", COLL[c].name, COLL[c].items[i].id);
+    snprintf(out, n, BASE "/collection/%.63s/%u", COLL[c].name, COLL[c].items[i].id);
 }
 
 static KrSession *session(const char *path)
@@ -414,10 +414,10 @@ static void name_from(const char *label, char *out, size_t n)
     out[k] = 0;
     if (!k)
         snprintf(out, n, "collection");
-    char base[64];
-    snprintf(base, sizeof base, "%s", out);
-    for (int i = 2; coll_index(out) >= 0; i++)
-        snprintf(out, n, "%s%d", base, i);
+    char base[64];                      /* 50 at most: room left for the number after it */
+    snprintf(base, sizeof base, "%.50s", out);
+    for (int i = 2; coll_index(out) >= 0 && i < 100000; i++)
+        snprintf(out, n, "%.50s%d", base, i);
 }
 
 static void set_alias(const char *alias, const char *coll)

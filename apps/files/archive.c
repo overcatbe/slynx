@@ -371,7 +371,8 @@ static void extract(char **paths, int n, int own_folder, const char *into)
             snprintf(to, sizeof to, "%s", into);
         } else if (own_folder) {
             stem(paths[i], name, sizeof name);
-            ops_free_name(to, sizeof to, dir, name);
+            if (!ops_free_name(to, sizeof to, dir, name))   /* no folder name fits: right here then */
+                snprintf(to, sizeof to, "%s", dir);
         } else {
             snprintf(to, sizeof to, "%s", dir);
         }
@@ -613,6 +614,9 @@ static int cw_check(Cw *c)
     } else if (inside_sources(c, c->dir)) {
         snprintf(h, sizeof h, "%s", _("It can't be saved inside what it packs: choose another folder."));
         ok = 0;
+    } else if (strlen(full) >= PATH_MAX - 8) {      /* room for " (2)" too */
+        snprintf(h, sizeof h, "%s", _("That name is too long for this folder."));
+        ok = 0;
     } else if (lstat(full, &st) == 0) {
         /* TRANSLATORS: %s is the archive's file name, e.g. photos.zip */
         snprintf(h, sizeof h, _("%s is there already: another name?"), base_of(full));
@@ -716,7 +720,10 @@ static void cw_go(Cw *c)
         snprintf(p->password, sizeof p->password, "%s", sx_entry_get(c->pw));
     char name[NAME_MAX + 1];
     snprintf(name, sizeof name, "%s%s", sx_entry_get(c->name), FORMAT_EXT[p->format]);
-    ops_free_name(p->out, sizeof p->out, c->dir, name);     /* made meanwhile: "name (2)" */
+    if (!ops_free_name(p->out, sizeof p->out, c->dir, name)) {   /* made meanwhile: "name (2)"; none fits */
+        free(p);
+        return;
+    }
     LAST_FORMAT = p->format, LAST_LEVEL = p->level, LAST_ENC = p->enc;
     char what[NAME_MAX + 32];
     snprintf(what, sizeof what, _("Packing %s"), base_of(p->out));

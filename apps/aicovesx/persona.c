@@ -328,8 +328,8 @@ static void copy_shipped(const char *dir)
         if (e->d_name[0] == '.')
             continue;
         char src[1200], dst[1200];
-        snprintf(src, sizeof src, "%s/%s", from, e->d_name);
-        snprintf(dst, sizeof dst, "%s/%s", dir, e->d_name);
+        if (!sx_fits(src, "%s/%s", from, e->d_name) || !sx_fits(dst, "%s/%s", dir, e->d_name))
+            continue;                   /* a cut path is another folder */
         struct stat st;
         if (stat(src, &st) || !S_ISDIR(st.st_mode) || access(dst, F_OK) == 0 || sx_mkdirs(dst, 0755))
             continue;
@@ -521,7 +521,8 @@ static int new_folder(const char *name, char *id, size_t n, char *dir_out, size_
             snprintf(id, n, "%s", base);
         else
             snprintf(id, n, "%s-%d", base, i);
-        snprintf(dir_out, dn, "%s/%s", dir, id);
+        if (!sx_fitsn(dir_out, dn, "%s/%s", dir, id))
+            return ENAMETOOLONG;
         if (mkdir(dir_out, 0755) == 0)
             return 0;
         if (errno != EEXIST)

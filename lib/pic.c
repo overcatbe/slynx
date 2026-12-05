@@ -83,13 +83,16 @@ void sx_pic_tmp_init(void)
             int pid;
             char p[PATH_MAX];
             if (sscanf(e->d_name, "millersx-%d", &pid) == 1 && pid > 0 && kill(pid, 0) != 0 && errno == ESRCH) {
-                snprintf(p, sizeof p, "%s/%s", base, e->d_name);
-                rm_tree(p);
+                if (sx_fits(p, "%s/%s", base, e->d_name))     /* a cut path would delete another folder */
+                    rm_tree(p);
             }
         }
         closedir(d);
     }
-    snprintf(TMPDIR_, sizeof TMPDIR_, "%s/millersx-%d", base, (int) getpid());
+    if (!sx_fits(TMPDIR_, "%s/millersx-%d", base, (int) getpid())) {
+        *TMPDIR_ = 0;                   /* no place of our own: no temporary pictures */
+        return;
+    }
     /* only a folder of our own: one already there (someone else's, or a link) isn't used, and then
      * no temporary pictures are made at all (no video/PDF previews) rather than ones in a stranger's place */
     struct stat st;
@@ -841,8 +844,9 @@ static uint32_t *not_as_root(const char *path, int kind, int box, int timeout_ms
     /* ffmpeg/pdftoppm write into a folder: a new one inside ours, the worker's */
     char dir[PATH_MAX] = "";
     int dfd = -1;
-    if (kind != SX_PIC_OWN && *TMPDIR_) {
-        snprintf(dir, sizeof dir, "%s/w-XXXXXX", TMPDIR_);
+    if (kind != SX_PIC_OWN && *TMPDIR_ && !sx_fits(dir, "%s/w-XXXXXX", TMPDIR_))
+        *dir = 0;
+    if (kind != SX_PIC_OWN && *dir) {
         if (!mkdtemp(dir) || chown(dir, u, g) != 0 || (dfd = open(dir, O_PATH | O_DIRECTORY | O_CLOEXEC)) < 0) {
             if (*dir)
                 rmdir(dir);

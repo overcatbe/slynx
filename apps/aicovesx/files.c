@@ -582,7 +582,8 @@ static int walk(const char *folder, const Rules *r, int *seen, int limit, Each c
         if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, ".."))
             continue;
         char full[PATH_MAX];
-        snprintf(full, sizeof full, "%s/%s", folder, e->d_name);
+        if (!sx_fits(full, "%s/%s", folder, e->d_name))     /* a cut path is another file */
+            continue;
         struct stat st;
         if (stat(full, &st) == 0 && S_ISDIR(st.st_mode)) {
             if (e->d_name[0] == '.')
@@ -608,13 +609,13 @@ static int walk(const char *folder, const Rules *r, int *seen, int limit, Each c
             break;
         }
         char full[PATH_MAX];
-        snprintf(full, sizeof full, "%s/%s", folder, files.v[i]);
-        stop = cb(full, data);
+        if (sx_fits(full, "%s/%s", folder, files.v[i]))
+            stop = cb(full, data);
     }
     for (int i = 0; i < dirs.n && !stop; i++) {
         char full[PATH_MAX];
-        snprintf(full, sizeof full, "%s/%s", folder, dirs.v[i]);
-        stop = walk(full, r, seen, limit, cb, data);
+        if (sx_fits(full, "%s/%s", folder, dirs.v[i]))
+            stop = walk(full, r, seen, limit, cb, data);
     }
     list_free(&files);
     list_free(&dirs);

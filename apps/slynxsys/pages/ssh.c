@@ -76,7 +76,7 @@ static void split_key(const char *line, char *type, size_t tn, char *comment, si
     char t[64] = "", body[1100] = "";
     int used = 0;
     sscanf(line, "%63s %1099s %n", t, body, &used);
-    snprintf(type, tn, "%s", !strncmp(t, "ssh-", 4) ? t + 4 : t);
+    snprintf(type, tn, "%.*s", (int) tn - 1, !strncmp(t, "ssh-", 4) ? t + 4 : t);   /* shown */
     snprintf(comment, cn, "%s", used ? line + used : "");
     comment[strcspn(comment, "\r\n")] = 0;
 }
@@ -290,7 +290,7 @@ static void read_server(void)
         /* the defaults are sshd's own words, but "every address" is ours */
         const char *shown = !vals[i][0] && !strcmp(SRV[i].key, "ListenAddress") ? _(SRV[i].def) : v;
         char s[300];
-        snprintf(s, sizeof s, "%s%s%s", shown, vals[i][0] ? "" : _("   (the default)"),
+        snprintf(s, sizeof s, "%.*s%s%s", (int) sizeof s - 60, shown, vals[i][0] ? "" : _("   (the default)"),
                  SRV[i].risky && !strcasecmp(v, SRV[i].risky) ? "   (!)" : "");
         sx_label_set(P.server[i], s);
     }
