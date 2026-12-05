@@ -3,7 +3,7 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
-## Next
+## 0.0.9
 
 - **A full bar keeps its clock**: a bar's layout was cut after 255 characters (about 23 launchers),
   so the end of it, the clock first, was lost, and slynxsys saved it that way: settings of any
@@ -68,6 +68,20 @@ The downloads, with the full lists, are on the
   firewall should have come up at boot and didn't.
 - **System → Frame rate limit**: whether slynxcap is there for the Xorg that runs, how to build it
   when it isn't, and its switch (no more copying the conf file by hand).
+- **slynxterm draws boxes**: dialog (pkgtool, slackpkg), mc, alsamixer and tmux drew their frames as
+  `lqqqk` / `x` / `mqqqj` (SCerovec); the line drawing set is understood now, and every box and block
+  character (lines, double and heavy ones, rounded corners, shades) is drawn edge to edge, no gaps
+  between rows.
+- **slynxterm: the cursor** as a full cell, a thin line or an underline, blinking if you like; a
+  program may ask for another one while it runs (vim's thin line while you type).
+- **slynxterm: scrollback** of 5 000, 10 000, 20 000 or 50 000 lines (slynxsys → slynxterm); and the
+  **bell** can flash the window.
+- **The charge limit at boot** too, if you switch it on (Power → Also at boot); and slynx-power sets
+  the limit again when a battery or its firmware forgets it.
+- **AIcoveSX**: a menu bar (Personas, Writing, Jobs, Settings).
+- **Fixes**: a fortune with an empty line on the lock screen is drawn right (it could crash
+  slynxlock); a diff's removed lines stay red in the terminal's colours; the battery's tooltip follows
+  a new charge limit; long theme colour names in a terminal theme are kept.
 
 ## 0.0.8
 

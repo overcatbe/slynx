@@ -1,3 +1,25 @@
+slynx (0.0.9) unstable; urgency=medium
+
+  * slynxterm: boxes drawn right (dialog, pkgtool, mc, tmux: the line drawing set, and every box
+    and block character drawn edge to edge); terminal themes apart from the desktop theme, with
+    your own from the colour wheel; the cursor as a full cell, a thin line or an underline,
+    blinking if you like; scrollback of 5 000 to 50 000 lines; the bell can flash the window.
+  * slynxbar: a full bar keeps its clock (settings of any length), launchers and windows that
+    don't fit go behind a »; a battery; a workspace flyout (off by default); a window's menu on a
+    right click on its button or its title bar.
+  * Menus scroll when they're taller than the screen; a slynx group in the menu.
+  * A title bar never leaves the screen; fullscreen covers the bars too.
+  * Keys: a key that's taken asks first; slynxcontrol on any key.
+  * The lock screen: an eye to show the password, a fortune under the line.
+  * slynxshot: Save as…; a region's delay after choosing it.
+  * Default programs: any program (Other…).
+  * Off after install, one switch each: firewall, traffic guard, D-Bus guard, frame rate limit;
+    System → Frame rate limit; the charge limit at boot if switched on.
+  * Fixes: the Themes gallery's wallpapers, the firewall at boot, a second sleep locking first,
+    a crash in the lock screen's fortune, freed settings read by a program.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Sat, 05 Dec 2026 11:53:01 +0200
+
 slynx (0.0.8) unstable; urgency=medium
 
   * Alt+Tab: a window switcher. Held, every window of the workspace side by side, a live preview
