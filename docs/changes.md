@@ -16,6 +16,8 @@ The downloads, with the full lists, are on the
 - **Tall or wide only** (SCerovec): a middle click on a window's □ makes it only as tall as the
   screen, a right click only as wide; the same click again brings it back. Programs that ask for
   just one direction get just that.
+- **The lock screen's fortune can go** (glorsplitz): slynxsys → System → Power → "A fortune on the
+  lock screen". On as before; off, slynxlock doesn't even run fortune.
 - **slynxsys from any window**: it's in the window's menu now (a right click on its title bar),
   just above Close.
 - **AIcoveSX lets a model finish**: the idle stop (10 minutes by default) counted from Send, so a

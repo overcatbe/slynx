@@ -250,7 +250,8 @@ Was es aufbewahrt, und dein Passwortspeicher: [slynxsys → Sicherheit → Passw
 
 ## slynxlock: der gesperrte Bildschirm
 
-Bildschirm sperren im Menü. Dein Passwort öffnet ihn wieder.
+Bildschirm sperren im Menü. Dein Passwort öffnet ihn wieder. Ist fortune installiert, steht ein
+Spruch unter der Zeile; abschalten in [slynxsys → System → Energie](page:system/power).
 
 ## slynxnote: Benachrichtigungen
 

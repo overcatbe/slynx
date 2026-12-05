@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 21:30+0200\n"
+"POT-Creation-Date: 2026-12-05 21:56+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: Greek\n"
@@ -867,7 +867,7 @@ msgid "Copy all"
 msgstr "Διακοπή όλων"
 
 #: apps/aicovesx/longchat.c:159 apps/aicovesx/main.c:925
-#: apps/aicovesx/stream.c:175
+#: apps/aicovesx/stream.c:177
 #, fuzzy
 msgid "No model runs."
 msgstr "Επιλέξτε πρώτα ένα μοντέλο."
@@ -1906,34 +1906,34 @@ msgstr ""
 msgid "Again"
 msgstr "Ξανά"
 
-#: apps/aicovesx/stream.c:177
+#: apps/aicovesx/stream.c:179
 msgid "curl isn't installed: AIcoveSX talks to the model through it."
 msgstr ""
 
-#: apps/aicovesx/stream.c:179
+#: apps/aicovesx/stream.c:181
 msgid "The model took too long to answer."
 msgstr ""
 
-#: apps/aicovesx/stream.c:181
+#: apps/aicovesx/stream.c:183
 msgid "The model stopped in the middle (it may have run out of memory)."
 msgstr ""
 
-#: apps/aicovesx/stream.c:185
+#: apps/aicovesx/stream.c:187
 #, c-format
 msgid "The model's server says: %.300s"
 msgstr ""
 
-#: apps/aicovesx/stream.c:188
+#: apps/aicovesx/stream.c:190
 #, c-format
 msgid "Talking to the model failed (curl %d)."
 msgstr ""
 
-#: apps/aicovesx/stream.c:190
+#: apps/aicovesx/stream.c:192
 #, fuzzy
 msgid "The model gave no answer."
 msgstr "Ο διακομιστής δεν απαντά."
 
-#: apps/aicovesx/stream.c:210
+#: apps/aicovesx/stream.c:213
 msgid "The model's server sent something far too long."
 msgstr ""
 
@@ -2115,7 +2115,7 @@ msgstr "Αποθηκεύτηκε."
 msgid "The chapter could not be saved: %s"
 msgstr "Δεν ήταν δυνατή η ανάγνωση της οθόνης."
 
-#: apps/aicovesx/writewin.c:306 apps/slynxsys/pages/power.c:355
+#: apps/aicovesx/writewin.c:306 apps/slynxsys/pages/power.c:357
 msgid "nothing"
 msgstr "τίποτα"
 
@@ -5436,23 +5436,23 @@ msgstr "Ο κωδικός του %s:"
 msgid "OK"
 msgstr "Εντάξει"
 
-#: apps/lock/main.c:171
+#: apps/lock/main.c:172
 msgid "CHEKKIN…"
 msgstr "ΕΛΕΝΧΩ…"
 
-#: apps/lock/main.c:218
+#: apps/lock/main.c:219
 msgid "OH NOES, WRONG PASSWERD"
 msgstr "ΩΧ ΟΧΙ, ΛΑΘΩΣ ΚΩΔΙΚΑΣ"
 
-#: apps/lock/main.c:494
+#: apps/lock/main.c:495
 msgid "CAPS LOCK IZ ON. Y U SHOUT?"
 msgstr "ΤΑ ΚΕΦΑΛΑΙΑ ΕΙΝΕ ΑΝΑΜΜΕΝΑ. ΓΙΑΤΙ ΦΩΝΑΖΙΣ;"
 
-#: apps/lock/main.c:725
+#: apps/lock/main.c:730
 msgid "PASSWERD PLZ"
 msgstr "ΚΩΔΙΚΟ ΠΛΙΖ"
 
-#: apps/lock/main.c:731
+#: apps/lock/main.c:736
 msgid "Show the password"
 msgstr "Εμφάνιση του κωδικού"
 
@@ -5854,11 +5854,11 @@ msgstr "%d %%, φορτίζει"
 msgid "%d %%, about %d h %02d min left"
 msgstr "%d %%, απομένουν περίπου %d ώρ. %02d λεπ."
 
-#: apps/power/main.c:365 apps/slynxsys/pages/power.c:344
+#: apps/power/main.c:365 apps/slynxsys/pages/power.c:346
 msgid "Plugged in"
 msgstr "Στο ρεύμα"
 
-#: apps/power/main.c:365 apps/slynxsys/pages/power.c:344
+#: apps/power/main.c:365 apps/slynxsys/pages/power.c:346
 msgid "On battery"
 msgstr "Με μπαταρία"
 
@@ -5893,7 +5893,7 @@ msgid "Sleep"
 msgstr "Αναστολή"
 
 #: apps/power/main.c:511 apps/slynxsys/pages/pages.c:87
-#: apps/slynxsys/pages/power.c:389
+#: apps/slynxsys/pages/power.c:394
 msgid "Power"
 msgstr "Ενέργεια"
 
@@ -6836,7 +6836,7 @@ msgstr "Θέματα"
 msgid "Fonts"
 msgstr "Γραμματοσειρές"
 
-#: apps/slynxsys/pages/appearance.c:1243 apps/slynxsys/pages/power.c:337
+#: apps/slynxsys/pages/appearance.c:1243 apps/slynxsys/pages/power.c:339
 #: apps/slynxsys/pages/screen.c:615
 msgid "Screen"
 msgstr "Οθόνη"
@@ -7516,7 +7516,7 @@ msgstr "Αποθηκεύτηκε: ξεκινά στην επόμενη σύνδ�
 #: apps/slynxsys/pages/hardware.c:207 apps/slynxsys/pages/hardware.c:246
 #: apps/slynxsys/pages/input.c:390 apps/slynxsys/pages/keys.c:478
 #: apps/slynxsys/pages/monitor.c:417 apps/slynxsys/pages/network.c:724
-#: apps/slynxsys/pages/pages.c:90 apps/slynxsys/pages/power.c:389
+#: apps/slynxsys/pages/pages.c:90 apps/slynxsys/pages/power.c:394
 #: apps/slynxsys/pages/programs.c:1443 apps/slynxsys/pages/sensors.c:223
 #: apps/slynxsys/pages/services.c:194 apps/slynxsys/pages/sound.c:292
 #: lib/apps.c:34
@@ -7992,8 +7992,8 @@ msgid "Shared memory"
 msgstr "Κοινόχρηστη μνήμη"
 
 #. TRANSLATORS: the graphics card right now: how busy, how warm
-#: apps/slynxsys/pages/hardware.c:228 apps/slynxsys/pages/power.c:322
-#: apps/slynxsys/pages/power.c:325
+#: apps/slynxsys/pages/hardware.c:228 apps/slynxsys/pages/power.c:324
+#: apps/slynxsys/pages/power.c:327
 msgid "Now"
 msgstr "Τώρα"
 
@@ -9069,7 +9069,7 @@ msgstr ""
 "Με τι ξεκινά αυτό το μοντέλο. Οι τιμές μιας περσόνας (στο persona.txt της) "
 "υπερισχύουν: το AIcove τις στέλνει με κάθε μήνυμα."
 
-#: apps/slynxsys/pages/models.c:1379 apps/slynxsys/pages/power.c:363
+#: apps/slynxsys/pages/models.c:1379 apps/slynxsys/pages/power.c:365
 msgid "More"
 msgstr "Περισσότερα"
 
@@ -9135,7 +9135,7 @@ msgid "after an hour"
 msgstr "Για μία ώρα"
 
 #: apps/slynxsys/pages/models.c:1435 apps/slynxsys/pages/power.c:44
-#: apps/slynxsys/pages/power.c:379
+#: apps/slynxsys/pages/power.c:381
 msgid "never"
 msgstr "ποτέ"
 
@@ -9811,49 +9811,49 @@ msgstr "ενεργό στην εκκίνηση"
 msgid "elogind didn't set the brightness."
 msgstr "Το elogind δεν ρύθμισε τη φωτεινότητα."
 
-#: apps/slynxsys/pages/power.c:292
+#: apps/slynxsys/pages/power.c:294
 msgid "Saved: slynx-power goes by it at once."
 msgstr "Αποθηκεύτηκε: το slynx-power το ακολουθεί αμέσως."
 
-#: apps/slynxsys/pages/power.c:293
+#: apps/slynxsys/pages/power.c:295
 msgid "Couldn't write ~/.config/slynx/power."
 msgstr "Δεν ήταν δυνατή η εγγραφή του ~/.config/slynx/power."
 
-#: apps/slynxsys/pages/power.c:312 apps/slynxsys/pages/programs.c:887
+#: apps/slynxsys/pages/power.c:314 apps/slynxsys/pages/programs.c:887
 #: apps/slynxsys/pages/sensors.c:42
 msgid "Battery"
 msgstr "Μπαταρία"
 
-#: apps/slynxsys/pages/power.c:314
+#: apps/slynxsys/pages/power.c:316
 msgid "No battery here."
 msgstr "Δεν υπάρχει μπαταρία εδώ."
 
-#: apps/slynxsys/pages/power.c:317
+#: apps/slynxsys/pages/power.c:319
 msgid "Charge"
 msgstr "Φόρτιση"
 
-#: apps/slynxsys/pages/power.c:319
+#: apps/slynxsys/pages/power.c:321
 msgid "Energy"
 msgstr "Ενέργεια"
 
-#: apps/slynxsys/pages/power.c:326 apps/slynxsys/xkb.c:201
+#: apps/slynxsys/pages/power.c:328 apps/slynxsys/xkb.c:201
 msgid "as it is"
 msgstr "όπως είναι"
 
-#: apps/slynxsys/pages/power.c:326
+#: apps/slynxsys/pages/power.c:328
 msgid "100 % (full)"
 msgstr "100 % (γεμάτη)"
 
-#: apps/slynxsys/pages/power.c:328
+#: apps/slynxsys/pages/power.c:330
 msgid "Charge up to"
 msgstr "Φόρτιση έως"
 
-#: apps/slynxsys/pages/power.c:330
+#: apps/slynxsys/pages/power.c:332
 #, fuzzy
 msgid "Also at boot"
 msgstr "ενεργό στην εκκίνηση"
 
-#: apps/slynxsys/pages/power.c:333
+#: apps/slynxsys/pages/power.c:335
 msgid ""
 "A battery lasts longest between about 20 and 80 %: kept at 100 % on the "
 "charger for days, and warm, it ages fastest; emptying it often doesn't help."
@@ -9862,39 +9862,39 @@ msgstr ""
 "% στον φορτιστή για μέρες, και ζεστή, γερνά πιο γρήγορα· το συχνό άδειασμα "
 "δεν βοηθά."
 
-#: apps/slynxsys/pages/power.c:340 apps/wm/media.c:240
+#: apps/slynxsys/pages/power.c:342 apps/wm/media.c:240
 msgid "Brightness"
 msgstr "Φωτεινότητα"
 
-#: apps/slynxsys/pages/power.c:348
+#: apps/slynxsys/pages/power.c:350
 msgid "Dim the screen after"
 msgstr "Χαμήλωμα οθόνης μετά από"
 
-#: apps/slynxsys/pages/power.c:350
+#: apps/slynxsys/pages/power.c:352
 msgid "Screen off after"
 msgstr "Σβήσιμο οθόνης μετά από"
 
-#: apps/slynxsys/pages/power.c:352
+#: apps/slynxsys/pages/power.c:354
 msgid "Lock after"
 msgstr "Κλείδωμα μετά από"
 
-#: apps/slynxsys/pages/power.c:354
+#: apps/slynxsys/pages/power.c:356
 msgid "Sleep after"
 msgstr "Αναστολή μετά από"
 
-#: apps/slynxsys/pages/power.c:355 apps/slynxsys/pages/power.c:367
+#: apps/slynxsys/pages/power.c:357 apps/slynxsys/pages/power.c:369
 msgid "sleep"
 msgstr "αναστολή"
 
-#: apps/slynxsys/pages/power.c:355
+#: apps/slynxsys/pages/power.c:357
 msgid "lock, screen off"
 msgstr "κλείδωμα, σβήσιμο οθόνης"
 
-#: apps/slynxsys/pages/power.c:357
+#: apps/slynxsys/pages/power.c:359
 msgid "Closing the lid"
 msgstr "Κλείσιμο του καπακιού"
 
-#: apps/slynxsys/pages/power.c:359
+#: apps/slynxsys/pages/power.c:361
 msgid ""
 "The times count from the last key or mouse movement. A video playing or a "
 "game running fullscreen keeps the screen on."
@@ -9903,23 +9903,23 @@ msgstr ""
 "ποντικιού. Ένα βίντεο που παίζει ή ένα παιχνίδι σε πλήρη οθόνη κρατά την "
 "οθόνη αναμμένη."
 
-#: apps/slynxsys/pages/power.c:366
+#: apps/slynxsys/pages/power.c:368
 msgid "Dimmed to"
 msgstr "Χαμήλωμα στο"
 
-#: apps/slynxsys/pages/power.c:367
+#: apps/slynxsys/pages/power.c:369
 msgid "ask what to do"
 msgstr "ερώτηση τι να γίνει"
 
-#: apps/slynxsys/pages/power.c:367
+#: apps/slynxsys/pages/power.c:369
 msgid "shut down"
 msgstr "τερματισμός"
 
-#: apps/slynxsys/pages/power.c:369
+#: apps/slynxsys/pages/power.c:371
 msgid "Power button"
 msgstr "Κουμπί λειτουργίας"
 
-#: apps/slynxsys/pages/power.c:371
+#: apps/slynxsys/pages/power.c:373
 msgid ""
 "acpid shuts the computer down on the power key by itself (Slackware's /etc/"
 "acpi/acpi_handler.sh), so this setting can't work, and a laptop that presses "
@@ -9934,17 +9934,21 @@ msgstr ""
 "slynx, ως root, στο acpi_handler.sh: η γραμμή \"power) /sbin/init 0\" "
 "γίνεται \"power) logger power key\"· μετά /etc/rc.d/rc.acpid restart."
 
-#: apps/slynxsys/pages/power.c:378
+#: apps/slynxsys/pages/power.c:380
 msgid "Battery low: a warning at"
 msgstr "Χαμηλή μπαταρία: προειδοποίηση στο"
 
-#: apps/slynxsys/pages/power.c:381
+#: apps/slynxsys/pages/power.c:383
 msgid "Sleep by itself at"
 msgstr "Αναστολή από μόνο του στο"
 
-#: apps/slynxsys/pages/power.c:382
+#: apps/slynxsys/pages/power.c:384
 msgid "Lock the screen before every sleep"
 msgstr "Κλείδωμα της οθόνης πριν από κάθε αναστολή"
+
+#: apps/slynxsys/pages/power.c:387
+msgid "A fortune on the lock screen"
+msgstr "Ένα ρητό (fortune) στην οθόνη κλειδώματος"
 
 #: apps/slynxsys/pages/programs.c:96
 #, c-format

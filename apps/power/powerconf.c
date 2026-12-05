@@ -9,9 +9,10 @@
  *   power-button = ask               (ask, sleep, off)
  *   low-warn = 10   low-sleep = 5    (battery %)
  *   lock-sleep = yes                 (lock before every sleep)
+ *   lock-fortune = yes               (a fortune on the lock screen; slynxlock reads it)
  *   charge-limit = 80                (the battery charges up to this %; 0 = left as it is)
  *
- * slynx-power reads it again when it changes; slynxsys writes it. */
+ * slynx-power reads it again when it changes, slynxlock when it locks; slynxsys writes it. */
 #include "slynx.h"
 #include "power.h"
 #include <stdio.h>
@@ -30,7 +31,7 @@ void power_conf_defaults(PowerConf *c)
 {
     *c = (PowerConf) { .dim = { 0, 3 }, .off = { 60, 5 }, .lock = { 60, 5 }, .sleep = { 0, 15 }, .dim_to = 30,
                        .lid = { LID_SLEEP, LID_SLEEP }, .button = BTN_ASK, .low_warn = 10, .low_sleep = 5,
-                       .lock_sleep = 1 };
+                       .lock_sleep = 1, .lock_fortune = 1 };
 }
 
 static const char *const LID[] = { "sleep", "lock", "nothing" };
@@ -73,6 +74,8 @@ void power_conf_load(PowerConf *c)
             c->button = word(val, BTN, 3, BTN_ASK);
         else if (!strcmp(key, "lock-sleep"))
             c->lock_sleep = !strcmp(val, "yes");
+        else if (!strcmp(key, "lock-fortune"))
+            c->lock_fortune = !strcmp(val, "yes");
     }
     fclose(f);
     if (c->dim_to < 5 || c->dim_to > 100)
@@ -110,6 +113,7 @@ int power_conf_save(const PowerConf *c)
             LID[c->lid[PW_BAT]], BTN[c->button]);
     fprintf(f, "low-warn = %d\nlow-sleep = %d\nlock-sleep = %s\ncharge-limit = %d\n", c->low_warn, c->low_sleep,
             c->lock_sleep ? "yes" : "no", c->charge_limit);
+    fprintf(f, "lock-fortune = %s\n", c->lock_fortune ? "yes" : "no");
     int ok = fclose(f) == 0;
     return ok && rename(tmp, path) == 0;
 }

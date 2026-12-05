@@ -290,7 +290,8 @@ set in [slynxsys → System → Power](page:system/power)), when the lid closes,
 machine sleeps. It shows your desktop's picture with a line to write your password on, in a colour
 that stands out from what's behind it, and says so when Caps Lock is on. The eye at the end of the
 line shows what you typed (hidden again after every try and with Esc). When the system has fortune
-(bsd-games, fortune-mod), one waits under the line, a new one every time. Your password opens it
+(bsd-games, fortune-mod), one waits under the line, a new one every time ("A fortune on the lock
+screen" in [slynxsys → System → Power](page:system/power) turns it off). Your password opens it
 again.
 
 ## slynxnote: notifications

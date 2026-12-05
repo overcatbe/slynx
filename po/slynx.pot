@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 21:30+0200\n"
+"POT-Creation-Date: 2026-12-05 21:56+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -823,7 +823,7 @@ msgid "Copy all"
 msgstr ""
 
 #: apps/aicovesx/longchat.c:159 apps/aicovesx/main.c:925
-#: apps/aicovesx/stream.c:175
+#: apps/aicovesx/stream.c:177
 msgid "No model runs."
 msgstr ""
 
@@ -1795,33 +1795,33 @@ msgstr ""
 msgid "Again"
 msgstr ""
 
-#: apps/aicovesx/stream.c:177
+#: apps/aicovesx/stream.c:179
 msgid "curl isn't installed: AIcoveSX talks to the model through it."
 msgstr ""
 
-#: apps/aicovesx/stream.c:179
+#: apps/aicovesx/stream.c:181
 msgid "The model took too long to answer."
 msgstr ""
 
-#: apps/aicovesx/stream.c:181
+#: apps/aicovesx/stream.c:183
 msgid "The model stopped in the middle (it may have run out of memory)."
 msgstr ""
 
-#: apps/aicovesx/stream.c:185
+#: apps/aicovesx/stream.c:187
 #, c-format
 msgid "The model's server says: %.300s"
 msgstr ""
 
-#: apps/aicovesx/stream.c:188
+#: apps/aicovesx/stream.c:190
 #, c-format
 msgid "Talking to the model failed (curl %d)."
 msgstr ""
 
-#: apps/aicovesx/stream.c:190
+#: apps/aicovesx/stream.c:192
 msgid "The model gave no answer."
 msgstr ""
 
-#: apps/aicovesx/stream.c:210
+#: apps/aicovesx/stream.c:213
 msgid "The model's server sent something far too long."
 msgstr ""
 
@@ -1997,7 +1997,7 @@ msgstr ""
 msgid "The chapter could not be saved: %s"
 msgstr ""
 
-#: apps/aicovesx/writewin.c:306 apps/slynxsys/pages/power.c:355
+#: apps/aicovesx/writewin.c:306 apps/slynxsys/pages/power.c:357
 msgid "nothing"
 msgstr ""
 
@@ -5181,23 +5181,23 @@ msgstr ""
 msgid "OK"
 msgstr ""
 
-#: apps/lock/main.c:171
+#: apps/lock/main.c:172
 msgid "CHEKKIN…"
 msgstr ""
 
-#: apps/lock/main.c:218
+#: apps/lock/main.c:219
 msgid "OH NOES, WRONG PASSWERD"
 msgstr ""
 
-#: apps/lock/main.c:494
+#: apps/lock/main.c:495
 msgid "CAPS LOCK IZ ON. Y U SHOUT?"
 msgstr ""
 
-#: apps/lock/main.c:725
+#: apps/lock/main.c:730
 msgid "PASSWERD PLZ"
 msgstr ""
 
-#: apps/lock/main.c:731
+#: apps/lock/main.c:736
 msgid "Show the password"
 msgstr ""
 
@@ -5557,11 +5557,11 @@ msgstr ""
 msgid "%d %%, about %d h %02d min left"
 msgstr ""
 
-#: apps/power/main.c:365 apps/slynxsys/pages/power.c:344
+#: apps/power/main.c:365 apps/slynxsys/pages/power.c:346
 msgid "Plugged in"
 msgstr ""
 
-#: apps/power/main.c:365 apps/slynxsys/pages/power.c:344
+#: apps/power/main.c:365 apps/slynxsys/pages/power.c:346
 msgid "On battery"
 msgstr ""
 
@@ -5594,7 +5594,7 @@ msgid "Sleep"
 msgstr ""
 
 #: apps/power/main.c:511 apps/slynxsys/pages/pages.c:87
-#: apps/slynxsys/pages/power.c:389
+#: apps/slynxsys/pages/power.c:394
 msgid "Power"
 msgstr ""
 
@@ -6488,7 +6488,7 @@ msgstr ""
 msgid "Fonts"
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:1243 apps/slynxsys/pages/power.c:337
+#: apps/slynxsys/pages/appearance.c:1243 apps/slynxsys/pages/power.c:339
 #: apps/slynxsys/pages/screen.c:615
 msgid "Screen"
 msgstr ""
@@ -7118,7 +7118,7 @@ msgstr ""
 #: apps/slynxsys/pages/hardware.c:207 apps/slynxsys/pages/hardware.c:246
 #: apps/slynxsys/pages/input.c:390 apps/slynxsys/pages/keys.c:478
 #: apps/slynxsys/pages/monitor.c:417 apps/slynxsys/pages/network.c:724
-#: apps/slynxsys/pages/pages.c:90 apps/slynxsys/pages/power.c:389
+#: apps/slynxsys/pages/pages.c:90 apps/slynxsys/pages/power.c:394
 #: apps/slynxsys/pages/programs.c:1443 apps/slynxsys/pages/sensors.c:223
 #: apps/slynxsys/pages/services.c:194 apps/slynxsys/pages/sound.c:292
 #: lib/apps.c:34
@@ -7569,8 +7569,8 @@ msgid "Shared memory"
 msgstr ""
 
 #. TRANSLATORS: the graphics card right now: how busy, how warm
-#: apps/slynxsys/pages/hardware.c:228 apps/slynxsys/pages/power.c:322
-#: apps/slynxsys/pages/power.c:325
+#: apps/slynxsys/pages/hardware.c:228 apps/slynxsys/pages/power.c:324
+#: apps/slynxsys/pages/power.c:327
 msgid "Now"
 msgstr ""
 
@@ -8580,7 +8580,7 @@ msgid ""
 "every message; those win."
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1379 apps/slynxsys/pages/power.c:363
+#: apps/slynxsys/pages/models.c:1379 apps/slynxsys/pages/power.c:365
 msgid "More"
 msgstr ""
 
@@ -8637,7 +8637,7 @@ msgid "after an hour"
 msgstr ""
 
 #: apps/slynxsys/pages/models.c:1435 apps/slynxsys/pages/power.c:44
-#: apps/slynxsys/pages/power.c:379
+#: apps/slynxsys/pages/power.c:381
 msgid "never"
 msgstr ""
 
@@ -9280,108 +9280,108 @@ msgstr ""
 msgid "elogind didn't set the brightness."
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:292
+#: apps/slynxsys/pages/power.c:294
 msgid "Saved: slynx-power goes by it at once."
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:293
+#: apps/slynxsys/pages/power.c:295
 msgid "Couldn't write ~/.config/slynx/power."
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:312 apps/slynxsys/pages/programs.c:887
+#: apps/slynxsys/pages/power.c:314 apps/slynxsys/pages/programs.c:887
 #: apps/slynxsys/pages/sensors.c:42
 msgid "Battery"
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:314
+#: apps/slynxsys/pages/power.c:316
 msgid "No battery here."
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:317
+#: apps/slynxsys/pages/power.c:319
 msgid "Charge"
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:319
+#: apps/slynxsys/pages/power.c:321
 msgid "Energy"
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:326 apps/slynxsys/xkb.c:201
+#: apps/slynxsys/pages/power.c:328 apps/slynxsys/xkb.c:201
 msgid "as it is"
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:326
+#: apps/slynxsys/pages/power.c:328
 msgid "100 % (full)"
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:328
+#: apps/slynxsys/pages/power.c:330
 msgid "Charge up to"
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:330
+#: apps/slynxsys/pages/power.c:332
 msgid "Also at boot"
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:333
+#: apps/slynxsys/pages/power.c:335
 msgid ""
 "A battery lasts longest between about 20 and 80 %: kept at 100 % on the "
 "charger for days, and warm, it ages fastest; emptying it often doesn't help."
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:340 apps/wm/media.c:240
+#: apps/slynxsys/pages/power.c:342 apps/wm/media.c:240
 msgid "Brightness"
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:348
+#: apps/slynxsys/pages/power.c:350
 msgid "Dim the screen after"
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:350
+#: apps/slynxsys/pages/power.c:352
 msgid "Screen off after"
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:352
+#: apps/slynxsys/pages/power.c:354
 msgid "Lock after"
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:354
+#: apps/slynxsys/pages/power.c:356
 msgid "Sleep after"
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:355 apps/slynxsys/pages/power.c:367
+#: apps/slynxsys/pages/power.c:357 apps/slynxsys/pages/power.c:369
 msgid "sleep"
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:355
+#: apps/slynxsys/pages/power.c:357
 msgid "lock, screen off"
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:357
+#: apps/slynxsys/pages/power.c:359
 msgid "Closing the lid"
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:359
+#: apps/slynxsys/pages/power.c:361
 msgid ""
 "The times count from the last key or mouse movement. A video playing or a "
 "game running fullscreen keeps the screen on."
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:366
+#: apps/slynxsys/pages/power.c:368
 msgid "Dimmed to"
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:367
+#: apps/slynxsys/pages/power.c:369
 msgid "ask what to do"
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:367
+#: apps/slynxsys/pages/power.c:369
 msgid "shut down"
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:369
+#: apps/slynxsys/pages/power.c:371
 msgid "Power button"
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:371
+#: apps/slynxsys/pages/power.c:373
 msgid ""
 "acpid shuts the computer down on the power key by itself (Slackware's /etc/"
 "acpi/acpi_handler.sh), so this setting can't work, and a laptop that presses "
@@ -9390,16 +9390,20 @@ msgid ""
 "becomes \"power) logger power key\"; then /etc/rc.d/rc.acpid restart."
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:378
+#: apps/slynxsys/pages/power.c:380
 msgid "Battery low: a warning at"
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:381
+#: apps/slynxsys/pages/power.c:383
 msgid "Sleep by itself at"
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:382
+#: apps/slynxsys/pages/power.c:384
 msgid "Lock the screen before every sleep"
+msgstr ""
+
+#: apps/slynxsys/pages/power.c:387
+msgid "A fortune on the lock screen"
 msgstr ""
 
 #: apps/slynxsys/pages/programs.c:96
