@@ -51,7 +51,7 @@ inc = include_directories('lib')
 libslynx_map = meson.current_source_dir() / 'lib' / 'libslynx.map'
 libslynx = shared_library('slynx',
   'lib/app.c', 'lib/theme.c', 'lib/window.c', 'lib/draw.c', 'lib/widget.c',
-  'lib/w_basic.c', 'lib/w_input.c', 'lib/w_wheel.c', 'lib/w_text.c', 'lib/w_code.c', 'lib/clip.c', 'lib/dnd.c', 'lib/apps.c', 'lib/spawn.c', 'lib/run.c', 'lib/str.c', 'lib/json.c', 'lib/dbus.c', 'lib/settings.c', 'lib/w_list.c', 'lib/menu.c', 'lib/w_fold.c',
+  'lib/w_basic.c', 'lib/w_input.c', 'lib/w_wheel.c', 'lib/w_text.c', 'lib/w_code.c', 'lib/w_grip.c', 'lib/clip.c', 'lib/dnd.c', 'lib/apps.c', 'lib/spawn.c', 'lib/run.c', 'lib/str.c', 'lib/json.c', 'lib/dbus.c', 'lib/settings.c', 'lib/w_list.c', 'lib/menu.c', 'lib/w_fold.c',
   'lib/w_sidebar.c', 'lib/scroll.c', 'lib/w_suggest.c', 'lib/w_font.c', 'lib/w_color.c', 'lib/w_colorpick.c', 'lib/palette.c', 'lib/termtheme.c', 'lib/notify.c', 'lib/w_preview.c', 'lib/w_tabs.c', 'lib/ask.c', 'lib/trash.c', 'lib/w_thumb.c', 'lib/image.c', 'lib/icon.c', 'lib/text.c', 'lib/pic.c', 'lib/crash.c', 'lib/w_tree.c', 'lib/tip.c', 'lib/touch.c', 'lib/sysinfo.c', 'lib/gpu.c', 'lib/secret.c', 'lib/servers.c',
   dependencies : [x11, xi, xft, xrender, fontconfig, xcomposite, libpng, dependency('libjpeg'), dependency('libwebp'), m,
                   dependency('xrandr'),       # popups and tooltips stay on the monitor they open on

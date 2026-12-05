@@ -26,6 +26,8 @@
  *   goes into the current half
  *   F4 a terminal under the file (slynxterm --into), in the folder on the left; F4 hides it again
  *   F10 long lines wrap (or go on to the right); Ctrl+plus / minus / 0 bigger, smaller, as it was
+ *   Ctrl+B the folder on the left hidden or shown (a double click on its grip too); the grip,
+ *   dragged: the folder wider or narrower, nearly shut it hides (kept in the state file)
  *   Ctrl+Shift+F every line in the folder with the text (grep): a list under the file, a click (or
  *   Enter, ↑↓) goes there; Esc closes it
  *
@@ -77,6 +79,11 @@ static struct {
     const char *tab_names[MAX_OPEN];
     char tab_text[MAX_OPEN][120];
     SxWidget *side, *tabs, *status, *bar_entry, *bar_label;
+    SxWidget *grip;                 /* between the left side and the files: dragged, the side's width */
+    int side_w, side_shut;          /* its width (px at scale 1) and whether it's shut (Ctrl+B) */
+    int side_from, side_dragging;   /* the width when a drag began (px on the screen) */
+    int side_was;                   /* side_w then: shut by a drag, it opens again at that */
+    int side_x;                     /* where the line between the side and the files is (paint) */
     SxWidget *rep_label, *rep_entry, *b_rep, *b_all;   /* the bar's second half: replace */
     char save_armed[PATH_MAX];      /* save as onto a file that's there: asked once */
     SxWidget *folder, *b_open, *b_save, *b_reload;   /* folder: its name, over the tree */
@@ -147,6 +154,10 @@ static void settings_saved(SxApp *a, const char *prog, void *d)
 }
 
 /* ---- what was open ---- */
+#define SIDE_W 260                      /* the left side's width at first, px at scale 1 */
+#define SIDE_MIN 160                    /* open, never narrower */
+#define SIDE_SHUT 100                   /* dragged narrower than this, it shuts */
+
 static void state_path(char *out, size_t n)
 {
     const char *x = getenv("XDG_STATE_HOME");
@@ -161,6 +172,51 @@ static const char *doc_name(int i)
 {
     const char *p = E.doc[i].path, *b = strrchr(p, '/');
     return !*p ? _("new file") : b ? b + 1 : p;
+}
+
+/* the left side's lines in the state file, everything else in it as it was */
+static void save_side_only(const char *p)
+{
+    char *old = NULL;
+    size_t n = 0;
+    FILE *f = fopen(p, "r");
+    if (f) {
+        FILE *m = open_memstream(&old, &n);
+        char l[PATH_MAX + 16];
+        while (fgets(l, sizeof l, f))
+            if (strncmp(l, "side", 4))
+                fputs(l, m);
+        fclose(m);
+        fclose(f);
+    }
+    if ((f = fopen(p, "w"))) {
+        fprintf(f, "side %d\n", E.side_w);
+        if (E.side_shut)
+            fprintf(f, "side-shut\n");
+        if (old)
+            fputs(old, f);
+        fclose(f);
+    }
+    free(old);
+}
+
+/* the left side as it was last time (also when files were named on the command line) */
+static void load_side(void)
+{
+    char p[PATH_MAX], l[PATH_MAX + 16];
+    state_path(p, sizeof p);
+    FILE *f = fopen(p, "r");
+    if (!f)
+        return;
+    while (fgets(l, sizeof l, f)) {
+        if (!strncmp(l, "side ", 5)) {
+            int v = atoi(l + 5);
+            if (v >= SIDE_MIN && v <= 2000)
+                E.side_w = v;
+        } else if (!strncmp(l, "side-shut", 9))
+            E.side_shut = 1;
+    }
+    fclose(f);
 }
 
 static void save_state(void)
@@ -180,13 +236,18 @@ static void save_state(void)
         int any = E.chosen;
         for (int i = 0; i < E.n_doc && !any; i++)
             any = *E.doc[i].path != 0;
-        if (!any)
+        if (!any) {
+            save_side_only(p);              /* but a side you dragged or shut is kept */
             return;
+        }
         E.keep_state = 0;
     }
     FILE *f = fopen(p, "w");
     if (!f)
         return;
+    fprintf(f, "side %d\n", E.side_w);
+    if (E.side_shut)
+        fprintf(f, "side-shut\n");
     if (E.chosen)
         fprintf(f, "folder %s\n", E.root);
     if (E.zoom)
@@ -809,6 +870,57 @@ static int term_alive(void)
     if (kids)
         XFree(kids);
     return nk > 0 && E.term_pid > 0 && kill(E.term_pid, 0) == 0;
+}
+
+/* ---- the left side's grip ---- */
+static int side_part(SxWidget *f)       /* one of the side's own parts (out of sight when it's shut) */
+{
+    return f && (f == E.side || f == E.folder || f == E.b_open || f == E.b_open_dir || f == E.b_open_file ||
+                 f == E.b_reopen);
+}
+
+static void side_after(void)            /* shut: the keys go to the file you're in, not the hidden list */
+{
+    if (E.side_shut && side_part(E.win->focus) && E.n_doc)
+        sx_window_focus(E.win, E.doc[E.cur].code);
+    save_state();
+    sx_window_relayout(E.win);
+}
+
+static void side_drag(SxWidget *w, int moved, int done, void *d)
+{
+    (void) w; (void) d;
+    SxApp *a = E.app;
+    if (!E.side_dragging) {
+        E.side_dragging = 1;
+        E.side_from = E.side_shut ? 0 : sx_px(a, E.side_w);
+        E.side_was = E.side_w;
+    }
+    int px = E.side_from + moved, most = E.win->w - sx_px(a, 300);
+    if (px < sx_px(a, SIDE_SHUT)) {     /* nearly shut: shut, and it opens again as wide as before */
+        E.side_shut = 1;
+        E.side_w = E.side_was;
+    } else {
+        E.side_shut = 0;
+        if (px > most)
+            px = most;
+        if (px < sx_px(a, SIDE_MIN))
+            px = sx_px(a, SIDE_MIN);
+        E.side_w = (int) (px / a->scale + 0.5);
+    }
+    if (done) {
+        E.side_dragging = 0;
+        side_after();
+    } else {
+        sx_window_relayout(E.win);
+    }
+}
+
+static void side_toggle(SxWidget *w, void *d)   /* a double click on the grip, Ctrl+B */
+{
+    (void) w; (void) d;
+    E.side_shut = !E.side_shut;
+    side_after();
 }
 
 static void toggle_terminal(void)
@@ -1466,6 +1578,10 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
         status(E.wrap ? _("Long lines wrap (F10: they don't).") : _("Long lines go on to the right (F10: they wrap)."));
         return 1;
     }
+    if (ctrl && !shift && (ks == XK_b || ks == XK_B)) {     /* the left side shut, or open again */
+        side_toggle(NULL, NULL);
+        return 1;
+    }
     if (ks == XK_F4 && !ctrl) {             /* a terminal under the file */
         toggle_terminal();
         return 1;
@@ -1585,20 +1701,29 @@ static void layout(SxWindow *w, void *d)
 {
     (void) d;
     SxApp *a = w->app;
-    int pad = sx_px(a, 8), side = sx_px(a, 260), ch = sx_control_height(a), sw, sh;
-    int x = side + 1, right = w->w;
+    int pad = sx_px(a, 8), ch = sx_control_height(a), sw, sh;
+    /* the left side: as wide as you dragged it (never so wide the files get less than 300 px);
+     * shut, its parts lie out of sight and only the grip is left, at the window's edge */
+    int side = sx_px(a, E.side_w), most = w->w - sx_px(a, 300), gw = sx_px(a, 8);
+    if (side > most)
+        side = most > sx_px(a, SIDE_MIN) ? most : sx_px(a, SIDE_MIN);
+    int lx = E.side_shut ? -side - sx_px(a, 2000) : 0;
+    int edge = E.side_shut ? 0 : side;
+    sx_widget_place(E.grip, edge, 0, gw, w->h);
+    E.side_x = edge + gw;
+    int x = E.side_x + 1, right = w->w;
     int ow, oh, lw, lh;
     sx_widget_size(E.b_open, &ow, &oh);
-    sx_widget_place(E.b_open, side - pad - ow, pad, ow, ch);
+    sx_widget_place(E.b_open, lx + side - pad - ow, pad, ow, ch);
     sx_widget_size(E.folder, &lw, &lh);
-    sx_widget_place(E.folder, pad, pad + (ch - lh) / 2, side - 3 * pad - ow, lh);
-    sx_widget_place(E.side, 0, ch + 2 * pad, side, w->h - ch - 2 * pad);
+    sx_widget_place(E.folder, lx + pad, pad + (ch - lh) / 2, side - 3 * pad - ow, lh);
+    sx_widget_place(E.side, lx, ch + 2 * pad, side, w->h - ch - 2 * pad);
     int bw0 = side - 4 * pad;               /* nothing chosen: two big buttons, up the middle */
-    sx_widget_place(E.b_open_dir, 2 * pad, w->h / 3, bw0, ch + pad);
-    sx_widget_place(E.b_open_file, 2 * pad, w->h / 3 + ch + 2 * pad, bw0, ch + pad);
+    sx_widget_place(E.b_open_dir, lx + 2 * pad, w->h / 3, bw0, ch + pad);
+    sx_widget_place(E.b_open_file, lx + 2 * pad, w->h / 3 + ch + 2 * pad, bw0, ch + pad);
     int lly = w->h / 3 + 2 * (ch + 2 * pad) + 2 * pad, llh = sx_para_height(E.last_label, bw0);
-    sx_widget_place(E.last_label, 2 * pad, lly, bw0, llh);       /* last time's, and Reopen */
-    sx_widget_place(E.b_reopen, 2 * pad, lly + llh + pad, bw0, ch + pad);
+    sx_widget_place(E.last_label, lx + 2 * pad, lly, bw0, llh);  /* last time's, and Reopen */
+    sx_widget_place(E.b_reopen, lx + 2 * pad, lly + llh + pad, bw0, ch + pad);
     int y = 0;
     /* Save, Reload, Close on the right of the tabs */
     int bx = right - pad, bw;
@@ -1689,7 +1814,7 @@ static void paint(SxWindow *w, SxCanvas *c, void *d)
     (void) d;
     SxTheme *t = &w->app->theme;
     sx_fill(c, &t->bg, 0, 0, w->w, w->h);
-    sx_fill(c, &t->border, sx_px(w->app, 260), 0, 1, w->h);
+    sx_fill(c, &t->border, E.side_x, 0, 1, w->h);     /* between the side (and its grip) and the files */
     if (E.split)                        /* between the two halves */
         sx_fill(c, &t->border, E.split_x - 1, E.split_y, 2, E.split_h);
 }
@@ -1734,6 +1859,8 @@ int main(int argc, char **argv)
         return 1;
     }
     E.app = a;
+    E.side_w = SIDE_W;
+    load_side();
     read_settings();
     a->on_settings = settings_saved;
     E.win = sx_window_new(a, _("slynxedit"), 1200, 800, 600, 400, paint, NULL, NULL);
@@ -1764,6 +1891,10 @@ int main(int argc, char **argv)
     E.side = sx_list_new(E.win, NULL, 0, -1);
     sx_widget_on_change(E.side, on_side, NULL);
     sx_list_on_menu(E.side, on_tree_menu, NULL);
+    E.grip = sx_grip_new(E.win, 1);
+    sx_grip_on_drag(E.grip, side_drag, NULL);
+    sx_grip_on_double(E.grip, side_toggle, NULL);
+    sx_widget_tip(E.grip, _("Drag: wider or narrower. Double click or Ctrl+B: hide or show"));
     E.status = sx_label_new(E.win, "", SX_LABEL_DIM);
     E.bar_label = sx_label_new(E.win, _("Find"), SX_LABEL_NORMAL);
     E.bar_entry = sx_entry_new(E.win, "", "");

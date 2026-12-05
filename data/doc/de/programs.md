@@ -160,7 +160,8 @@ Seine Einstellungen: [slynxsys → Programme → millerSX](page:desktop/programs
 
 Für Code und Text. Links: der Ordner, in dem du arbeitest, den du im Feld darüber wählst
 (er wird gemerkt). Dateien öffnen sich als Tabs; ein • auf einem Tab heißt, sie ist nicht gespeichert. Speichern, Neu laden und Schließen
-sind rechts von den Tabs.
+sind rechts von den Tabs. Der Rand zwischen Ordner und Dateien ist ein Griff: zieh ihn, um den Ordner breiter oder
+schmaler zu machen; fast zugezogen, verschwindet der Ordner. Ein Doppelklick darauf oder Strg+B blendet ihn aus oder ein.
 
 - Farben je nach Sprache: C, Shell, Python, PHP, JavaScript, CSS, HTML, Lua, Markdown, JSON und
   Konfigurationsdateien. Die Farben kommen aus deinem Thema.

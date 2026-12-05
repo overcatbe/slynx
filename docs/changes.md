@@ -16,6 +16,9 @@ The downloads, with the full lists, are on the
 - **Tall or wide only** (SCerovec): a middle click on a window's □ makes it only as tall as the
   screen, a right click only as wide; the same click again brings it back. Programs that ask for
   just one direction get just that.
+- **slynxedit's folder side: wider, narrower, hidden** (brobr): drag the edge between the folder and
+  the files; dragged nearly shut, the folder hides and the file gets the whole window. A double
+  click on that edge, or Ctrl+B, hides or shows it. It's kept for next time.
 - **A right-click menu in the editors** (brobr): Undo, Redo, Cut, Copy, Paste and Select all, with
   their keys beside them, in slynxedit and AIcoveSX's editors. A right click outside the
   selection puts the cursor there first, so Paste goes where you clicked.

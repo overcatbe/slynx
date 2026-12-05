@@ -192,7 +192,8 @@ Its settings: [slynxsys → Programs → millerSX](page:desktop/programs/millers
 
 For code and text. On the left: the folder you work in, which you choose in the field above it
 (it's remembered). Files open as tabs; a • on a tab means it isn't saved. Save, Reload and Close
-are at the right of the tabs.
+are at the right of the tabs. The edge between the folder and the files is a grip: drag it to make the folder wider or
+narrower; dragged nearly shut, the folder hides. A double click on it, or Ctrl+B, hides or shows it.
 
 - Colours by language: C, shell, Python, PHP, JavaScript, CSS, HTML, Lua, Markdown, JSON and
   config files. The colours come from your theme.

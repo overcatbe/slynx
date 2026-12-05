@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 23:18+0200\n"
+"POT-Creation-Date: 2026-12-05 23:23+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: German\n"
@@ -196,7 +196,7 @@ msgstr "Nicht gespeichert"
 #: apps/aicovesx/jobwin.c:444 apps/aicovesx/jobwin.c:799
 #: apps/aicovesx/main.c:1356 apps/aicovesx/main.c:1397
 #: apps/aicovesx/memwin.c:318 apps/aicovesx/memwin.c:388
-#: apps/aicovesx/never.c:267 apps/edit/main.c:951 apps/edit/main.c:1753
+#: apps/aicovesx/never.c:267 apps/edit/main.c:1061 apps/edit/main.c:1878
 #: apps/files/main.c:4020 apps/shot/shot.c:1359 apps/slynxsys/conndlg.c:427
 #: apps/slynxsys/pages/appearance.c:346 apps/slynxsys/pages/appearance.c:365
 #: apps/slynxsys/pages/appearance.c:1257 apps/slynxsys/pages/keyring.c:414
@@ -211,8 +211,8 @@ msgstr "Speichern"
 msgid "%s isn't saved."
 msgstr "„%s“ ist gespeichert."
 
-#: apps/aicovesx/editor.c:498 apps/aicovesx/jobwin.c:445 apps/edit/main.c:952
-#: apps/edit/main.c:1576
+#: apps/aicovesx/editor.c:498 apps/aicovesx/jobwin.c:445 apps/edit/main.c:1062
+#: apps/edit/main.c:1690
 msgid "Not saved"
 msgstr "Nicht gespeichert"
 
@@ -491,8 +491,8 @@ msgstr "Lösche aus dem Papierkorb"
 #: apps/aicovesx/writewin.c:752 apps/aicovesx/writewin.c:1020
 #: apps/aicovesx/writewin.c:1048 apps/aicovesx/writewin.c:1058
 #: apps/aicovesx/writewin.c:1066 apps/aicovesx/writewin.c:1448
-#: apps/edit/main.c:594 apps/edit/main.c:951 apps/edit/main.c:1375
-#: apps/edit/main.c:1381 apps/edit/main.c:1390 apps/edit/main.c:1575
+#: apps/edit/main.c:653 apps/edit/main.c:1061 apps/edit/main.c:1485
+#: apps/edit/main.c:1491 apps/edit/main.c:1500 apps/edit/main.c:1689
 #: apps/files/archive.c:314 apps/files/archive.c:860 apps/files/git.c:413
 #: apps/files/git.c:544 apps/files/main.c:2287 apps/files/main.c:2376
 #: apps/files/main.c:2381 apps/files/main.c:2472 apps/files/main.c:2503
@@ -1292,7 +1292,7 @@ msgstr "Der Ordner konnte nicht angelegt werden"
 msgid "Made %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:3022 apps/edit/main.c:1375 apps/files/ops.c:945
+#: apps/aicovesx/main.c:3022 apps/edit/main.c:1485 apps/files/ops.c:945
 #: apps/files/ops.c:955
 msgid "Make"
 msgstr "Anlegen"
@@ -2334,7 +2334,7 @@ msgid "New project"
 msgstr "Neues Modell"
 
 #: apps/aicovesx/writewin.c:1058 apps/aicovesx/writewin.c:1060
-#: apps/edit/main.c:1381 apps/edit/main.c:1383 apps/files/ops.c:1031
+#: apps/edit/main.c:1491 apps/edit/main.c:1493 apps/files/ops.c:1031
 #: apps/files/ops.c:1035 apps/slynxsys/pages/menu.c:304
 #: apps/slynxsys/pages/programs.c:1183
 msgid "Rename"
@@ -2371,7 +2371,7 @@ msgstr "Neuer Ordner …"
 msgid "Import…"
 msgstr "Importieren …"
 
-#: apps/aicovesx/writewin.c:1095 apps/edit/main.c:1427
+#: apps/aicovesx/writewin.c:1095 apps/edit/main.c:1537
 #: apps/slynxsys/pages/menu.c:330 apps/slynxsys/pages/programs.c:1209
 msgid "Rename…"
 msgstr "Umbenennen …"
@@ -2823,44 +2823,44 @@ msgstr ""
 "Super oder Esc schließt  ·  ein Tippen ins Leere auch  ·  Tab wechselt, "
 "Enter wählt"
 
-#: apps/edit/main.c:163
+#: apps/edit/main.c:172
 msgid "new file"
 msgstr "neue Datei"
 
-#: apps/edit/main.c:319
+#: apps/edit/main.c:378
 #, c-format
 msgid "%s%s — slynxedit"
 msgstr "%s%s — slynxedit"
 
-#: apps/edit/main.c:347 apps/edit/main.c:848
+#: apps/edit/main.c:406 apps/edit/main.c:958
 msgid "Too many files open: close one first (Ctrl+W)."
 msgstr "Zu viele Dateien offen: Schließ erst eine (Strg+W)."
 
-#: apps/edit/main.c:355
+#: apps/edit/main.c:414
 #, c-format
 msgid "Can't open %s."
 msgstr "%s lässt sich nicht öffnen."
 
-#: apps/edit/main.c:363
+#: apps/edit/main.c:422
 msgid "That's not a text file."
 msgstr "Das ist keine Textdatei."
 
-#: apps/edit/main.c:430
+#: apps/edit/main.c:489
 #, c-format
 msgid "Saved %s."
 msgstr "%s gespeichert."
 
-#: apps/edit/main.c:432
+#: apps/edit/main.c:491
 #, c-format
 msgid "Couldn't save %s."
 msgstr "%s konnte nicht gespeichert werden."
 
-#: apps/edit/main.c:471
+#: apps/edit/main.c:530
 #, c-format
 msgid "%s changed on the disk: reloaded."
 msgstr "%s hat sich auf der Platte geändert: neu geladen."
 
-#: apps/edit/main.c:481
+#: apps/edit/main.c:540
 msgid ""
 "Changed on the disk too, and here not saved: Reload takes the disk's "
 "version, Save keeps yours."
@@ -2868,315 +2868,319 @@ msgstr ""
 "Auch auf der Platte geändert und hier nicht gespeichert: Neu laden nimmt die "
 "Version von der Platte, Speichern behält deine."
 
-#: apps/edit/main.c:493
+#: apps/edit/main.c:552
 msgid "Reloaded from the disk."
 msgstr "Von der Platte neu geladen."
 
-#: apps/edit/main.c:495
+#: apps/edit/main.c:554
 msgid "Can't read it from the disk."
 msgstr "Lässt sich nicht von der Platte lesen."
 
-#: apps/edit/main.c:532
+#: apps/edit/main.c:591
 msgid "There's no such folder or file."
 msgstr "Diesen Ordner oder diese Datei gibt es nicht."
 
-#: apps/edit/main.c:593
+#: apps/edit/main.c:652
 #, c-format
 msgid "“%s” is there already. Replace it?"
 msgstr "„%s“ gibt es schon. Ersetzen?"
 
-#: apps/edit/main.c:594 apps/edit/main.c:1776 apps/files/ops.c:703
+#: apps/edit/main.c:653 apps/edit/main.c:1905 apps/files/ops.c:703
 #: apps/files/trash.c:288
 msgid "Replace"
 msgstr "Ersetzen"
 
-#: apps/edit/main.c:595 apps/edit/main.c:1008 apps/files/main.c:4015
+#: apps/edit/main.c:654 apps/edit/main.c:1118 apps/files/main.c:4015
 #: apps/shot/shot.c:1320 apps/slynxsys/pages/terminal.c:486
 msgid "Save as"
 msgstr "Speichern unter"
 
-#: apps/edit/main.c:611
+#: apps/edit/main.c:670
 msgid "new file.txt"
 msgstr "neue Datei.txt"
 
-#: apps/edit/main.c:651 apps/edit/main.c:1746
+#: apps/edit/main.c:710 apps/edit/main.c:1871
 msgid "Open a folder…"
 msgstr "Einen Ordner öffnen …"
 
-#: apps/edit/main.c:652
+#: apps/edit/main.c:711
 msgid "Open a file…\tCtrl+O"
 msgstr "Eine Datei öffnen …\tStrg+O"
 
-#: apps/edit/main.c:730
+#: apps/edit/main.c:789
 #, c-format
 msgid "%.300s%sline %d, column %d of %d%s   ·   %.2000s"
 msgstr "%.300s%sZeile %d, Spalte %d von %d%s   ·   %.2000s"
 
-#: apps/edit/main.c:731
+#: apps/edit/main.c:790
 msgid "   ·   not saved"
 msgstr "   ·   nicht gespeichert"
 
-#: apps/edit/main.c:734
+#: apps/edit/main.c:793
 msgid "Open a file on the left."
 msgstr "Öffne links eine Datei."
 
-#: apps/edit/main.c:734
+#: apps/edit/main.c:793
 msgid "Open a folder to work in, or a file (Ctrl+O)."
 msgstr "Öffne einen Ordner zum Arbeiten oder eine Datei (Strg+O)."
 
-#: apps/edit/main.c:783
+#: apps/edit/main.c:842
 msgid "Open a second file first: then they go side by side."
 msgstr "Öffne erst eine zweite Datei: Dann stehen sie nebeneinander."
 
-#: apps/edit/main.c:791
+#: apps/edit/main.c:850
 msgid "One"
 msgstr "Eins"
 
-#: apps/edit/main.c:791 apps/edit/main.c:1755
+#: apps/edit/main.c:850 apps/edit/main.c:1880
 #: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:669
 msgid "Split"
 msgstr "Teilen"
 
-#: apps/edit/main.c:835
+#: apps/edit/main.c:945
 msgid "The terminal: F4 hides it (it goes on running), a click goes into it."
 msgstr ""
 "Das Terminal: F4 blendet es aus (es läuft weiter), ein Klick geht hinein."
 
-#: apps/edit/main.c:859
+#: apps/edit/main.c:969
 msgid "A new file: Ctrl+S asks where it goes."
 msgstr "Eine neue Datei: Strg+S fragt, wohin sie kommt."
 
-#: apps/edit/main.c:877
+#: apps/edit/main.c:987
 msgid "A file's name is needed, not a folder."
 msgstr "Es braucht einen Dateinamen, keinen Ordner."
 
-#: apps/edit/main.c:885
+#: apps/edit/main.c:995
 msgid "That folder isn't there."
 msgstr "Diesen Ordner gibt es nicht."
 
-#: apps/edit/main.c:890
+#: apps/edit/main.c:1000
 msgid "That file is open in another tab."
 msgstr "Diese Datei ist in einem anderen Tab offen."
 
-#: apps/edit/main.c:895
+#: apps/edit/main.c:1005
 msgid "That file is there already: Enter again replaces it."
 msgstr "Diese Datei gibt es schon: Noch einmal Enter ersetzt sie."
 
-#: apps/edit/main.c:950
+#: apps/edit/main.c:1060
 #, c-format
 msgid "%s has changes that aren't saved."
 msgstr "%s hat ungespeicherte Änderungen."
 
-#: apps/edit/main.c:951 apps/edit/main.c:1575
+#: apps/edit/main.c:1061 apps/edit/main.c:1689
 msgid "Close without saving"
 msgstr "Ohne Speichern schließen"
 
-#: apps/edit/main.c:1007 apps/edit/main.c:1768 apps/term/term.c:2557
+#: apps/edit/main.c:1117 apps/edit/main.c:1897 apps/term/term.c:2557
 msgid "Find"
 msgstr "Suchen"
 
-#: apps/edit/main.c:1007
+#: apps/edit/main.c:1117
 msgid "Line"
 msgstr "Zeile"
 
-#: apps/edit/main.c:1008
+#: apps/edit/main.c:1118
 msgid "Search the folder"
 msgstr "Im Ordner suchen"
 
-#: apps/edit/main.c:1105
+#: apps/edit/main.c:1215
 #, c-format
 msgid "Nothing with “%s” in the folder."
 msgstr "Nichts mit „%s“ im Ordner."
 
-#: apps/edit/main.c:1107
+#: apps/edit/main.c:1217
 #, c-format
 msgid "The first %d lines with “%s” (click one; Esc closes)."
 msgstr "Die ersten %d Zeilen mit „%s“ (klick eine an; Esc schließt)."
 
-#: apps/edit/main.c:1109
+#: apps/edit/main.c:1219
 #, c-format
 msgid "%d line with “%s” (click one; Esc closes)."
 msgid_plural "%d lines with “%s” (click one; Esc closes)."
 msgstr[0] "%d Zeile mit „%s“ (klick sie an; Esc schließt)."
 msgstr[1] "%d Zeilen mit „%s“ (klick eine an; Esc schließt)."
 
-#: apps/edit/main.c:1118
+#: apps/edit/main.c:1228
 msgid "Type what to look for."
 msgstr "Tippe, wonach du suchst."
 
-#: apps/edit/main.c:1118
+#: apps/edit/main.c:1228
 msgid "Open a folder first."
 msgstr "Öffne erst einen Ordner."
 
-#: apps/edit/main.c:1155
+#: apps/edit/main.c:1265
 msgid "Searching…"
 msgstr "Suche …"
 
-#: apps/edit/main.c:1193 apps/edit/main.c:1208 apps/edit/main.c:1237
+#: apps/edit/main.c:1303 apps/edit/main.c:1318 apps/edit/main.c:1347
 #: apps/term/term.c:1663
 #, c-format
 msgid "Not found."
 msgstr "Nicht gefunden."
 
-#: apps/edit/main.c:1226
+#: apps/edit/main.c:1336
 msgid "Not found here: Replace again takes the next one."
 msgstr "Hier nicht gefunden: Noch einmal Ersetzen nimmt das nächste."
 
-#: apps/edit/main.c:1236
+#: apps/edit/main.c:1346
 #, c-format
 msgid "%d replaced (Ctrl+Z takes them all back)."
 msgid_plural "%d replaced (Ctrl+Z takes them all back)."
 msgstr[0] "%d ersetzt (Strg+Z nimmt alle zurück)."
 msgstr[1] "%d ersetzt (Strg+Z nimmt alle zurück)."
 
-#: apps/edit/main.c:1283 apps/edit/main.c:1314 apps/files/archive.c:605
+#: apps/edit/main.c:1393 apps/edit/main.c:1424 apps/files/archive.c:605
 #: apps/files/main.c:2121
 msgid "A name without / is needed."
 msgstr "Es braucht einen Namen ohne /."
 
-#: apps/edit/main.c:1289 apps/edit/main.c:1324
+#: apps/edit/main.c:1399 apps/edit/main.c:1434
 msgid "That name is taken there."
 msgstr "Dieser Name ist dort schon vergeben."
 
-#: apps/edit/main.c:1295
+#: apps/edit/main.c:1405
 #, c-format
 msgid "Couldn't make it: %s."
 msgstr "Konnte es nicht anlegen: %s."
 
-#: apps/edit/main.c:1329
+#: apps/edit/main.c:1439
 #, c-format
 msgid "Couldn't rename it: %s."
 msgstr "Konnte es nicht umbenennen: %s."
 
-#: apps/edit/main.c:1354
+#: apps/edit/main.c:1464
 #, c-format
 msgid "Couldn't move it to the trash: %s."
 msgstr "Konnte es nicht in den Papierkorb verschieben: %s."
 
-#: apps/edit/main.c:1363
+#: apps/edit/main.c:1473
 msgid "In the trash (millerSX's ★ → Trash puts it back)."
 msgstr "Im Papierkorb (in millerSX legt ★ → Papierkorb es zurück)."
 
-#: apps/edit/main.c:1376 apps/edit/main.c:1377 apps/files/ops.c:956
+#: apps/edit/main.c:1486 apps/edit/main.c:1487 apps/files/ops.c:956
 msgid "New folder"
 msgstr "Neuer Ordner"
 
-#: apps/edit/main.c:1376 apps/files/ops.c:946
+#: apps/edit/main.c:1486 apps/files/ops.c:946
 msgid "New file"
 msgstr "Neue Datei"
 
-#: apps/edit/main.c:1376
+#: apps/edit/main.c:1486
 msgid "The new folder's name:"
 msgstr "Der Name des neuen Ordners:"
 
-#: apps/edit/main.c:1376
+#: apps/edit/main.c:1486
 msgid "The new file's name:"
 msgstr "Der Name der neuen Datei:"
 
-#: apps/edit/main.c:1383 apps/files/ops.c:1035
+#: apps/edit/main.c:1493 apps/files/ops.c:1035
 msgid "New name:"
 msgstr "Neuer Name:"
 
-#: apps/edit/main.c:1389
+#: apps/edit/main.c:1499
 #, c-format
 msgid "Move “%s” to the trash?"
 msgstr "„%s“ in den Papierkorb verschieben?"
 
-#: apps/edit/main.c:1390 apps/edit/main.c:1428
+#: apps/edit/main.c:1500 apps/edit/main.c:1538
 msgid "Move to trash"
 msgstr "In den Papierkorb verschieben"
 
-#: apps/edit/main.c:1391 apps/files/main.c:1969 apps/files/main.c:4073
+#: apps/edit/main.c:1501 apps/files/main.c:1969 apps/files/main.c:4073
 msgid "Trash"
 msgstr "Papierkorb"
 
-#: apps/edit/main.c:1396 apps/files/main.c:982 apps/files/main.c:1166
+#: apps/edit/main.c:1506 apps/files/main.c:982 apps/files/main.c:1166
 msgid "Path copied."
 msgstr "Pfad kopiert."
 
-#: apps/edit/main.c:1423 apps/files/main.c:1427
+#: apps/edit/main.c:1533 apps/files/main.c:1427
 msgid "New file…"
 msgstr "Neue Datei …"
 
-#: apps/edit/main.c:1424
+#: apps/edit/main.c:1534
 msgid "New folder…"
 msgstr "Neuer Ordner …"
 
-#: apps/edit/main.c:1430 apps/files/main.c:1208 apps/files/main.c:1431
+#: apps/edit/main.c:1540 apps/files/main.c:1208 apps/files/main.c:1431
 msgid "Copy path"
 msgstr "Pfad kopieren"
 
-#: apps/edit/main.c:1433 apps/view/view.c:318
+#: apps/edit/main.c:1543 apps/view/view.c:318
 msgid "Show in millerSX"
 msgstr "In millerSX zeigen"
 
-#: apps/edit/main.c:1434 apps/files/main.c:1207 apps/files/main.c:1429
+#: apps/edit/main.c:1544 apps/files/main.c:1207 apps/files/main.c:1429
 #: apps/nav/main.c:475
 msgid "Open terminal here"
 msgstr "Terminal hier öffnen"
 
-#: apps/edit/main.c:1466
+#: apps/edit/main.c:1576
 msgid "Long lines wrap (F10: they don't)."
 msgstr "Lange Zeilen werden umgebrochen (F10: nicht)."
 
-#: apps/edit/main.c:1466
+#: apps/edit/main.c:1576
 msgid "Long lines go on to the right (F10: they wrap)."
 msgstr "Lange Zeilen gehen nach rechts weiter (F10: umbrechen)."
 
-#: apps/edit/main.c:1572
+#: apps/edit/main.c:1686
 #, c-format
 msgid "A file has changes that aren't saved (● on its tab)."
 msgid_plural "%d files have changes that aren't saved (● on their tabs)."
 msgstr[0] "Eine Datei hat ungespeicherte Änderungen (● auf ihrem Tab)."
 msgstr[1] "%d Dateien haben ungespeicherte Änderungen (● auf ihren Tabs)."
 
-#: apps/edit/main.c:1575
+#: apps/edit/main.c:1689
 msgid "Save all"
 msgstr "Alle speichern"
 
-#: apps/edit/main.c:1739 apps/slynxsys/pages/programs.c:614
+#: apps/edit/main.c:1864 apps/slynxsys/pages/programs.c:614
 msgid "slynxedit"
 msgstr "slynxedit"
 
-#: apps/edit/main.c:1744
+#: apps/edit/main.c:1869
 msgid "Open…"
 msgstr "Öffnen …"
 
-#: apps/edit/main.c:1747
+#: apps/edit/main.c:1872
 msgid "Open a file…"
 msgstr "Eine Datei öffnen …"
 
-#: apps/edit/main.c:1751
+#: apps/edit/main.c:1876
 msgid "Reopen"
 msgstr "Wieder öffnen"
 
-#: apps/edit/main.c:1754 apps/slynxsys/pages/web.c:523
+#: apps/edit/main.c:1879 apps/slynxsys/pages/web.c:523
 msgid "Reload"
 msgstr "Neu laden"
 
-#: apps/edit/main.c:1773
+#: apps/edit/main.c:1895
+msgid "Drag: wider or narrower. Double click or Ctrl+B: hide or show"
+msgstr "Ziehen: breiter oder schmaler. Doppelklick oder Strg+B: aus- oder einblenden"
+
+#: apps/edit/main.c:1902
 msgid "Replace with"
 msgstr "Ersetzen durch"
 
-#: apps/edit/main.c:1777 lib/w_font.c:454
+#: apps/edit/main.c:1906 lib/w_font.c:454
 msgid "All"
 msgstr "Alle"
 
-#: apps/edit/main.c:1849
+#: apps/edit/main.c:1978
 #, c-format
 msgid "Last time: %s%s%d file"
 msgid_plural "Last time: %s%s%d files"
 msgstr[0] "Letztes Mal: %s%s%d Datei"
 msgstr[1] "Letztes Mal: %s%s%d Dateien"
 
-#: apps/edit/main.c:1852
+#: apps/edit/main.c:1981
 #, c-format
 msgid "Last time: %d file"
 msgid_plural "Last time: %d files"
 msgstr[0] "Letztes Mal: %d Datei"
 msgstr[1] "Letztes Mal: %d Dateien"
 
-#: apps/edit/main.c:1855
+#: apps/edit/main.c:1984
 #, c-format
 msgid "Last time: %s"
 msgstr "Letztes Mal: %s"
