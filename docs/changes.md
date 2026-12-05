@@ -3,6 +3,11 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.0.9.2
+
+- **The lock screen opens again**: in 0.0.9.1 the right password (or finger) closed the lock
+  screen and it came straight back, every time. Only a login on another console got you in.
+
 ## 0.0.9.1
 
 - **The lock screen and fingerprints** (brobr): PAM runs on the side from the moment the screen

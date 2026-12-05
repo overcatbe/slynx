@@ -1,3 +1,10 @@
+slynx (0.0.9.2) unstable; urgency=medium
+
+  * The lock screen: the right password (or finger) opens it again. In 0.0.9.1 it locked again
+    at once after every right try.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Sat, 05 Dec 2026 16:11:02 +0200
+
 slynx (0.0.9.1) unstable; urgency=medium
 
   * The lock screen: PAM in a helper process, from the moment it locks. A fingerprint reader
