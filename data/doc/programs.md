@@ -114,7 +114,10 @@ Mars, Theme
 colours (follows the desktop theme), your saved ones, or your own: turn the wheel
 (a harmony, dark or light; red and green stay the desktop theme's danger and ok, they mean
 something), or change any of its colours (a warning shows where one is hard to read). A preview
-says hello as you go; Save as…, Import… and Export… share them as small files. It understands everything a modern terminal program needs
+says hello as you go; Save as…, Import… and Export… share them as small files. "Code in these
+colours too" gives slynxedit, AIcoveSX's editors and millerSX's Compare the same colours (keywords
+blue, types cyan, strings green, numbers yellow, comments quiet); off, code keeps the desktop
+theme's. It understands everything a modern terminal program needs
 (vim, mc, htop and the like, colours, the mouse), keeps 5000 lines to scroll back, and copies and
 pastes like other X programs: select with the mouse, paste with the middle button, or use
 Ctrl+Shift+C and Ctrl+Shift+V.

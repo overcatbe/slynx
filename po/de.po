@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 09:44+0200\n"
+"POT-Creation-Date: 2026-12-05 09:53+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: German\n"
@@ -198,11 +198,11 @@ msgstr "Nicht gespeichert"
 #: apps/aicovesx/main.c:1356 apps/aicovesx/main.c:1397
 #: apps/aicovesx/memwin.c:318 apps/aicovesx/memwin.c:388
 #: apps/aicovesx/never.c:267 apps/edit/main.c:951 apps/edit/main.c:1753
-#: apps/files/main.c:4020 apps/shot/shot.c:1384 apps/slynxsys/conndlg.c:427
+#: apps/files/main.c:4020 apps/shot/shot.c:1359 apps/slynxsys/conndlg.c:427
 #: apps/slynxsys/pages/appearance.c:346 apps/slynxsys/pages/appearance.c:365
 #: apps/slynxsys/pages/appearance.c:1257 apps/slynxsys/pages/keyring.c:414
 #: apps/slynxsys/pages/models.c:1383 apps/slynxsys/pages/programs.c:666
-#: apps/slynxsys/pages/terminal.c:483 apps/slynxsys/tooldlg.c:312
+#: apps/slynxsys/pages/terminal.c:485 apps/slynxsys/tooldlg.c:312
 #: apps/slynxsys/xkbdlg.c:94
 msgid "Save"
 msgstr "Speichern"
@@ -506,8 +506,8 @@ msgstr "Lösche aus dem Papierkorb"
 #: apps/keyring/nmagent.c:323 apps/keyring/polagent.c:340
 #: apps/mount/mount.c:456 apps/mount/mount.c:462 apps/mount/mount.c:566
 #: apps/nav/main.c:181 apps/nav/main.c:276 apps/nav/main.c:617
-#: apps/nav/main.c:667 apps/power/main.c:514 apps/shot/shot.c:743
-#: apps/shot/shot.c:1416 apps/slynxsys/pages/workspaces.c:444
+#: apps/nav/main.c:667 apps/power/main.c:484 apps/shot/shot.c:718
+#: apps/shot/shot.c:1391 apps/slynxsys/pages/workspaces.c:444
 #: apps/slynxsys/pages/keyring.c:415 apps/slynxsys/pages/keyring.c:490
 #: apps/slynxsys/pages/keyring.c:732 apps/slynxsys/pages/keys.c:215
 #: apps/slynxsys/pages/menu.c:256 apps/slynxsys/pages/menu.c:304
@@ -515,12 +515,12 @@ msgstr "Lösche aus dem Papierkorb"
 #: apps/slynxsys/pages/network.c:232 apps/slynxsys/pages/network.c:611
 #: apps/slynxsys/pages/network.c:625 apps/slynxsys/pages/programs.c:114
 #: apps/slynxsys/pages/programs.c:1166 apps/slynxsys/pages/ssh.c:842
-#: apps/slynxsys/pages/terminal.c:483 apps/slynxsys/pages/terminal.c:627
+#: apps/slynxsys/pages/terminal.c:485 apps/slynxsys/pages/terminal.c:629
 #: lib/w_font.c:464
 msgid "Cancel"
 msgstr "Abbrechen"
 
-#: apps/aicovesx/history.c:874 apps/slynxsys/pages/terminal.c:733
+#: apps/aicovesx/history.c:874 apps/slynxsys/pages/terminal.c:738
 msgid "Title"
 msgstr "Titel"
 
@@ -538,8 +538,8 @@ msgstr ""
 #: apps/slynxsys/pages/appearance.c:1097 apps/slynxsys/pages/input.c:53
 #: apps/slynxsys/pages/keyring.c:122 apps/slynxsys/pages/keyring.c:490
 #: apps/slynxsys/pages/models.c:204 apps/slynxsys/pages/models.c:544
-#: apps/slynxsys/pages/models.c:546 apps/slynxsys/pages/terminal.c:627
-#: apps/slynxsys/pages/terminal.c:629 apps/slynxsys/pages/terminal.c:650
+#: apps/slynxsys/pages/models.c:546 apps/slynxsys/pages/terminal.c:629
+#: apps/slynxsys/pages/terminal.c:631 apps/slynxsys/pages/terminal.c:652
 #: apps/slynxsys/tooldlg.c:309
 msgid "Delete"
 msgstr "Löschen"
@@ -2313,7 +2313,7 @@ msgstr ""
 
 #: apps/aicovesx/writewin.c:1021 apps/aicovesx/writewin.c:1094
 #: apps/slynxsys/pages/appearance.c:1091 apps/slynxsys/pages/keyring.c:836
-#: apps/slynxsys/pages/terminal.c:649
+#: apps/slynxsys/pages/terminal.c:651
 msgid "Export…"
 msgstr "Exportieren …"
 
@@ -2366,7 +2366,7 @@ msgstr "Neuer Ordner …"
 
 #: apps/aicovesx/writewin.c:1093 apps/slynxsys/pages/appearance.c:1071
 #: apps/slynxsys/pages/appearance.c:1503 apps/slynxsys/pages/keyring.c:835
-#: apps/slynxsys/pages/terminal.c:648
+#: apps/slynxsys/pages/terminal.c:650
 msgid "Import…"
 msgstr "Importieren …"
 
@@ -2841,7 +2841,7 @@ msgid "Replace"
 msgstr "Ersetzen"
 
 #: apps/edit/main.c:595 apps/edit/main.c:1008 apps/files/main.c:4015
-#: apps/shot/shot.c:1345 apps/slynxsys/pages/terminal.c:484
+#: apps/shot/shot.c:1320 apps/slynxsys/pages/terminal.c:486
 msgid "Save as"
 msgstr "Speichern unter"
 
@@ -2883,7 +2883,7 @@ msgid "One"
 msgstr "Eins"
 
 #: apps/edit/main.c:791 apps/edit/main.c:1755
-#: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:664
+#: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:669
 msgid "Split"
 msgstr "Teilen"
 
@@ -3694,7 +3694,7 @@ msgstr "Der Papierkorb ist leer."
 msgid "Open in new window\tMiddle click"
 msgstr "In neuem Fenster öffnen\tMittelklick"
 
-#: apps/files/main.c:1363 apps/shot/shot.c:1386 apps/view/view.c:312
+#: apps/files/main.c:1363 apps/shot/shot.c:1361 apps/view/view.c:312
 msgid "Open with"
 msgstr "Öffnen mit"
 
@@ -4226,7 +4226,7 @@ msgid "Search"
 msgstr "Suchen"
 
 #: apps/files/main.c:4045 apps/files/main.c:4053
-#: apps/slynxsys/pages/terminal.c:731
+#: apps/slynxsys/pages/terminal.c:736
 msgid "Menu"
 msgstr "Menü"
 
@@ -5028,7 +5028,7 @@ msgstr "Tippe einen Teil des Namens"
 msgid "A part of the name"
 msgstr "Ein Teil des Namens"
 
-#: apps/files/search.c:434 apps/shot/shot.c:1415
+#: apps/files/search.c:434 apps/shot/shot.c:1390
 msgid "Back"
 msgstr "Zurück"
 
@@ -5369,7 +5369,7 @@ msgstr "Das Passwort von root (dem Administrator):"
 msgid "The password of %s:"
 msgstr "Das Passwort von %s:"
 
-#: apps/keyring/polagent.c:341 apps/shot/shot.c:744 apps/shot/shot.c:1417
+#: apps/keyring/polagent.c:341 apps/shot/shot.c:719 apps/shot/shot.c:1392
 #: apps/slynxsys/pages/network.c:326 lib/w_font.c:465
 msgid "OK"
 msgstr "OK"
@@ -5616,12 +5616,12 @@ msgstr "Ruhezustand"
 msgid "Log out"
 msgstr "Abmelden"
 
-#: apps/nav/main.c:75 apps/power/main.c:514 apps/slynxsys/pages/services.c:70
+#: apps/nav/main.c:75 apps/power/main.c:484 apps/slynxsys/pages/services.c:70
 #: apps/slynxsys/pages/web.c:524
 msgid "Restart"
 msgstr "Neu starten"
 
-#: apps/nav/main.c:75 apps/power/main.c:514
+#: apps/nav/main.c:75 apps/power/main.c:484
 msgid "Shut down"
 msgstr "Herunterfahren"
 
@@ -5777,25 +5777,25 @@ msgstr ""
 msgid "Add to a bar… (no program found for it)"
 msgstr ""
 
-#: apps/power/main.c:364
+#: apps/power/main.c:334
 #, c-format
 msgid "%d %%, charging"
 msgstr "%d %%, lädt"
 
-#: apps/power/main.c:366
+#: apps/power/main.c:336
 #, c-format
 msgid "%d %%, about %d h %02d min left"
 msgstr "%d %%, noch etwa %d h %02d min"
 
-#: apps/power/main.c:370 apps/slynxsys/pages/power.c:343
+#: apps/power/main.c:340 apps/slynxsys/pages/power.c:343
 msgid "Plugged in"
 msgstr "Am Netz"
 
-#: apps/power/main.c:370 apps/slynxsys/pages/power.c:343
+#: apps/power/main.c:340 apps/slynxsys/pages/power.c:343
 msgid "On battery"
 msgstr "Im Akkubetrieb"
 
-#: apps/power/main.c:378
+#: apps/power/main.c:348
 #, c-format
 msgid ""
 "%d %% left. Plug the charger in soon; it goes to sleep by itself at the very "
@@ -5804,153 +5804,153 @@ msgstr ""
 "Noch %d %%. Steck bald das Ladegerät ein; ganz am Ende geht er von selbst in "
 "den Ruhezustand."
 
-#: apps/power/main.c:379
+#: apps/power/main.c:349
 #, c-format
 msgid "%d %% left. Plug the charger in soon."
 msgstr "Noch %d %%. Steck bald das Ladegerät ein."
 
-#: apps/power/main.c:380
+#: apps/power/main.c:350
 msgid "Battery low"
 msgstr "Akku schwach"
 
-#: apps/power/main.c:385
+#: apps/power/main.c:355
 msgid "Battery empty"
 msgstr "Akku leer"
 
-#: apps/power/main.c:385
+#: apps/power/main.c:355
 msgid "Going to sleep now, so nothing is lost."
 msgstr "Gehe jetzt in den Ruhezustand, damit nichts verloren geht."
 
-#: apps/power/main.c:514
+#: apps/power/main.c:484
 msgid "Sleep"
 msgstr "Ruhezustand"
 
-#: apps/power/main.c:516 apps/slynxsys/pages/pages.c:87
+#: apps/power/main.c:486 apps/slynxsys/pages/pages.c:87
 #: apps/slynxsys/pages/power.c:388
 msgid "Power"
 msgstr "Energie"
 
-#: apps/power/main.c:516
+#: apps/power/main.c:486
 msgid "What now?"
 msgstr "Was jetzt?"
 
-#: apps/shot/shot.c:393
+#: apps/shot/shot.c:368
 msgid "Esc: cancel"
 msgstr "Esc: abbrechen"
 
-#: apps/shot/shot.c:728 apps/shot/shot.c:1379
+#: apps/shot/shot.c:703 apps/shot/shot.c:1354
 msgid "Screenshot"
 msgstr "Bildschirmfoto"
 
-#: apps/shot/shot.c:729
+#: apps/shot/shot.c:704
 msgid "Area to capture"
 msgstr "Bereich für die Aufnahme"
 
-#: apps/shot/shot.c:730 apps/slynxsys/pages/programs.c:660
+#: apps/shot/shot.c:705 apps/slynxsys/pages/programs.c:660
 msgid "Entire screen"
 msgstr "Ganzer Bildschirm"
 
-#: apps/shot/shot.c:730 apps/slynxsys/pages/programs.c:660
+#: apps/shot/shot.c:705 apps/slynxsys/pages/programs.c:660
 msgid "Active window"
 msgstr "Aktives Fenster"
 
-#: apps/shot/shot.c:730 apps/slynxsys/pages/programs.c:660
+#: apps/shot/shot.c:705 apps/slynxsys/pages/programs.c:660
 msgid "Select a region"
 msgstr "Bereich auswählen"
 
-#: apps/shot/shot.c:733
+#: apps/shot/shot.c:708
 msgid "Options"
 msgstr "Optionen"
 
-#: apps/shot/shot.c:734
+#: apps/shot/shot.c:709
 msgid "Capture the mouse pointer"
 msgstr "Mauszeiger mit aufnehmen"
 
-#: apps/shot/shot.c:735 apps/slynxsys/pages/programs.c:672
+#: apps/shot/shot.c:710 apps/slynxsys/pages/programs.c:672
 msgid "Delay"
 msgstr "Verzögerung"
 
-#: apps/shot/shot.c:742 apps/slynxsys/pages/programs.c:672
+#: apps/shot/shot.c:717 apps/slynxsys/pages/programs.c:672
 msgid "seconds"
 msgstr "Sekunden"
 
-#: apps/shot/shot.c:760 apps/shot/shot.c:798
+#: apps/shot/shot.c:735 apps/shot/shot.c:773
 msgid "No screenshot"
 msgstr "Kein Bildschirmfoto"
 
-#: apps/shot/shot.c:760 apps/shot/shot.c:798
+#: apps/shot/shot.c:735 apps/shot/shot.c:773
 msgid "The screen couldn't be read."
 msgstr "Der Bildschirm konnte nicht gelesen werden."
 
-#: apps/shot/shot.c:817
+#: apps/shot/shot.c:792
 msgid "Crop"
 msgstr "Zuschneiden"
 
-#: apps/shot/shot.c:817
+#: apps/shot/shot.c:792
 msgid "Pen"
 msgstr "Stift"
 
-#: apps/shot/shot.c:817
+#: apps/shot/shot.c:792
 msgid "Marker"
 msgstr "Marker"
 
-#: apps/shot/shot.c:817
+#: apps/shot/shot.c:792
 msgid "Blur"
 msgstr "Weichzeichnen"
 
-#: apps/shot/shot.c:817
+#: apps/shot/shot.c:792
 msgid "Box"
 msgstr "Rahmen"
 
-#: apps/shot/shot.c:1056
+#: apps/shot/shot.c:1031
 msgid "Undo"
 msgstr "Rückgängig"
 
-#: apps/shot/shot.c:1345 apps/slynxsys/pages/terminal.c:602
+#: apps/shot/shot.c:1320 apps/slynxsys/pages/terminal.c:604
 msgid "millerSX isn't there to choose a folder."
 msgstr "millerSX ist nicht da, um einen Ordner zu wählen."
 
-#: apps/shot/shot.c:1385
+#: apps/shot/shot.c:1360
 msgid "Copy to the clipboard"
 msgstr "In die Zwischenablage kopieren"
 
-#: apps/shot/shot.c:1391 apps/slynxsys/pages/terminal.c:647
+#: apps/shot/shot.c:1366 apps/slynxsys/pages/terminal.c:649
 msgid "Save as…"
 msgstr "Speichern unter…"
 
-#: apps/shot/shot.c:1407
+#: apps/shot/shot.c:1382
 msgid "no picture program found"
 msgstr "kein Bildprogramm gefunden"
 
-#: apps/shot/shot.c:1473 apps/shot/shot.c:1491
+#: apps/shot/shot.c:1448 apps/shot/shot.c:1466
 msgid "Screenshot not saved"
 msgstr "Bildschirmfoto nicht gespeichert"
 
-#: apps/shot/shot.c:1473 apps/shot/shot.c:1491
+#: apps/shot/shot.c:1448 apps/shot/shot.c:1466
 msgid "It couldn't be written there."
 msgstr "Es konnte dort nicht geschrieben werden."
 
-#: apps/shot/shot.c:1480 apps/shot/shot.c:1495
+#: apps/shot/shot.c:1455 apps/shot/shot.c:1470
 msgid "Screenshot saved"
 msgstr "Bildschirmfoto gespeichert"
 
-#: apps/shot/shot.c:1485
+#: apps/shot/shot.c:1460
 msgid "Screenshot copied"
 msgstr "Bildschirmfoto kopiert"
 
-#: apps/shot/shot.c:1485
+#: apps/shot/shot.c:1460
 msgid "It's on the clipboard."
 msgstr "Es ist in der Zwischenablage."
 
-#: apps/shot/shot.c:1487
+#: apps/shot/shot.c:1462
 msgid "Screenshot not copied"
 msgstr "Bildschirmfoto nicht kopiert"
 
-#: apps/shot/shot.c:1487
+#: apps/shot/shot.c:1462
 msgid "Too big for the clipboard: save it instead."
 msgstr "Zu groß für die Zwischenablage: Speichere es lieber."
 
-#: apps/shot/shot.c:1494
+#: apps/shot/shot.c:1469
 #, c-format
 msgid ""
 "%s\n"
@@ -6622,7 +6622,7 @@ msgstr ""
 msgid "Exported to %s, its picture beside it."
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:1038 apps/slynxsys/pages/terminal.c:590
+#: apps/slynxsys/pages/appearance.c:1038 apps/slynxsys/pages/terminal.c:592
 #, c-format
 msgid "Exported to %s."
 msgstr "Exportiert nach %s."
@@ -6801,11 +6801,11 @@ msgstr "🎲"
 msgid "or create new"
 msgstr "oder neu anlegen"
 
-#: apps/slynxsys/pages/appearance.c:1269 apps/slynxsys/pages/terminal.c:673
+#: apps/slynxsys/pages/appearance.c:1269 apps/slynxsys/pages/terminal.c:678
 msgid "Dark"
 msgstr "Dunkel"
 
-#: apps/slynxsys/pages/appearance.c:1269 apps/slynxsys/pages/terminal.c:674
+#: apps/slynxsys/pages/appearance.c:1269 apps/slynxsys/pages/terminal.c:679
 msgid "Light"
 msgstr "Hell"
 
@@ -6821,23 +6821,23 @@ msgstr "Deine Farbe"
 msgid "Harmony"
 msgstr "Harmonie"
 
-#: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:664
+#: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:669
 msgid "Mono"
 msgstr "Mono"
 
-#: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:664
+#: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:669
 msgid "Analogous"
 msgstr "Analog"
 
-#: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:664
+#: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:669
 msgid "Complementary"
 msgstr "Komplementär"
 
-#: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:664
+#: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:669
 msgid "Triadic"
 msgstr "Triadisch"
 
-#: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:664
+#: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:669
 msgid "Tetradic"
 msgstr "Tetradisch"
 
@@ -6846,7 +6846,7 @@ msgstr "Tetradisch"
 #: apps/slynxsys/pages/programs.c:586 apps/slynxsys/pages/programs.c:613
 #: apps/slynxsys/pages/programs.c:683 apps/slynxsys/pages/programs.c:704
 #: apps/slynxsys/pages/programs.c:843 apps/slynxsys/pages/programs.c:1399
-#: apps/slynxsys/pages/terminal.c:808
+#: apps/slynxsys/pages/terminal.c:813
 msgid "Desktop"
 msgstr "Desktop"
 
@@ -6894,12 +6894,12 @@ msgstr "Farbe 3"
 msgid "Tint"
 msgstr "Tönung"
 
-#: apps/slynxsys/pages/appearance.c:1335 apps/slynxsys/pages/terminal.c:641
+#: apps/slynxsys/pages/appearance.c:1335 apps/slynxsys/pages/terminal.c:643
 msgid "Colours"
 msgstr "Farben"
 
 #: apps/slynxsys/pages/appearance.c:1340 apps/slynxsys/pages/programs.c:1242
-#: apps/slynxsys/pages/terminal.c:35
+#: apps/slynxsys/pages/terminal.c:37
 msgid "Background"
 msgstr "Hintergrund"
 
@@ -6911,7 +6911,7 @@ msgstr "Dunkler Hintergrund"
 msgid "Fields, lines"
 msgstr "Felder, Linien"
 
-#: apps/slynxsys/pages/appearance.c:1340 apps/slynxsys/pages/terminal.c:35
+#: apps/slynxsys/pages/appearance.c:1340 apps/slynxsys/pages/terminal.c:37
 msgid "Text"
 msgstr "Text"
 
@@ -7954,7 +7954,7 @@ msgstr "%s konnte nicht gelöscht werden."
 msgid "Keyboard"
 msgstr "Tastatur"
 
-#: apps/slynxsys/pages/input.c:279 apps/slynxsys/pages/terminal.c:728
+#: apps/slynxsys/pages/input.c:279 apps/slynxsys/pages/terminal.c:733
 msgid "Mouse"
 msgstr "Maus"
 
@@ -8453,8 +8453,8 @@ msgstr "Setzen…"
 msgid "The usual keys"
 msgstr "Die üblichen Tasten"
 
-#: apps/slynxsys/pages/keys.c:434 apps/slynxsys/pages/terminal.c:131
-#: apps/slynxsys/pages/terminal.c:659 apps/slynxsys/pages/terminal.c:797
+#: apps/slynxsys/pages/keys.c:434 apps/slynxsys/pages/terminal.c:133
+#: apps/slynxsys/pages/terminal.c:664 apps/slynxsys/pages/terminal.c:802
 msgid "Your own"
 msgstr "Deine eigenen"
 
@@ -10552,7 +10552,7 @@ msgstr ""
 msgid "Full length (else as long as what is on it, centred)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:1242 apps/slynxsys/pages/terminal.c:639
+#: apps/slynxsys/pages/programs.c:1242 apps/slynxsys/pages/terminal.c:641
 msgid "%"
 msgstr "%"
 
@@ -11452,167 +11452,171 @@ msgstr "Ein neues Gerät"
 msgid "Let a new device in (10 minutes)"
 msgstr "Ein neues Gerät hereinlassen (10 Minuten)"
 
-#: apps/slynxsys/pages/terminal.c:35
+#: apps/slynxsys/pages/terminal.c:37
 msgid "Selection"
 msgstr "Auswahl"
 
-#: apps/slynxsys/pages/terminal.c:35
+#: apps/slynxsys/pages/terminal.c:37
 msgid "Cursor"
 msgstr "Cursor"
 
-#: apps/slynxsys/pages/terminal.c:36
+#: apps/slynxsys/pages/terminal.c:38
 msgid "Black"
 msgstr "Schwarz"
 
-#: apps/slynxsys/pages/terminal.c:36
+#: apps/slynxsys/pages/terminal.c:38
 msgid "Red"
 msgstr "Rot"
 
-#: apps/slynxsys/pages/terminal.c:36
+#: apps/slynxsys/pages/terminal.c:38
 msgid "Green"
 msgstr "Grün"
 
-#: apps/slynxsys/pages/terminal.c:36
+#: apps/slynxsys/pages/terminal.c:38
 msgid "Yellow"
 msgstr "Gelb"
 
-#: apps/slynxsys/pages/terminal.c:36
+#: apps/slynxsys/pages/terminal.c:38
 msgid "Blue"
 msgstr "Blau"
 
-#: apps/slynxsys/pages/terminal.c:36
+#: apps/slynxsys/pages/terminal.c:38
 msgid "Magenta"
 msgstr "Magenta"
 
-#: apps/slynxsys/pages/terminal.c:36
+#: apps/slynxsys/pages/terminal.c:38
 msgid "Cyan"
 msgstr "Cyan"
 
-#: apps/slynxsys/pages/terminal.c:36
+#: apps/slynxsys/pages/terminal.c:38
 msgid "White"
 msgstr "Weiß"
 
-#: apps/slynxsys/pages/terminal.c:37
+#: apps/slynxsys/pages/terminal.c:39
 msgid "Bright black"
 msgstr "Helles Schwarz"
 
-#: apps/slynxsys/pages/terminal.c:37
+#: apps/slynxsys/pages/terminal.c:39
 msgid "Bright red"
 msgstr "Helles Rot"
 
-#: apps/slynxsys/pages/terminal.c:37
+#: apps/slynxsys/pages/terminal.c:39
 msgid "Bright green"
 msgstr "Helles Grün"
 
-#: apps/slynxsys/pages/terminal.c:37
+#: apps/slynxsys/pages/terminal.c:39
 msgid "Bright yellow"
 msgstr "Helles Gelb"
 
-#: apps/slynxsys/pages/terminal.c:37
+#: apps/slynxsys/pages/terminal.c:39
 msgid "Bright blue"
 msgstr "Helles Blau"
 
-#: apps/slynxsys/pages/terminal.c:38
+#: apps/slynxsys/pages/terminal.c:40
 msgid "Bright magenta"
 msgstr "Helles Magenta"
 
-#: apps/slynxsys/pages/terminal.c:38
+#: apps/slynxsys/pages/terminal.c:40
 msgid "Bright cyan"
 msgstr "Helles Cyan"
 
-#: apps/slynxsys/pages/terminal.c:38
+#: apps/slynxsys/pages/terminal.c:40
 msgid "Bright white"
 msgstr "Helles Weiß"
 
-#: apps/slynxsys/pages/terminal.c:295
+#: apps/slynxsys/pages/terminal.c:297
 msgid "reversed"
 msgstr "vertauscht"
 
-#: apps/slynxsys/pages/terminal.c:299
+#: apps/slynxsys/pages/terminal.c:301
 msgid "Hard to read on this background"
 msgstr "Auf diesem Hintergrund schwer zu lesen"
 
-#: apps/slynxsys/pages/terminal.c:328
+#: apps/slynxsys/pages/terminal.c:330
 msgid "Colours in detail ▾"
 msgstr "Farben im Einzelnen ▾"
 
-#: apps/slynxsys/pages/terminal.c:328 apps/slynxsys/pages/terminal.c:697
+#: apps/slynxsys/pages/terminal.c:330 apps/slynxsys/pages/terminal.c:702
 msgid "Colours in detail ▸"
 msgstr "Farben im Einzelnen ▸"
 
-#: apps/slynxsys/pages/terminal.c:336
+#: apps/slynxsys/pages/terminal.c:338
 msgid "The colours as they came."
 msgstr "Die Farben, wie sie kamen."
 
-#: apps/slynxsys/pages/terminal.c:466
+#: apps/slynxsys/pages/terminal.c:468
 msgid "Couldn't write the terminal theme."
 msgstr "Das Terminal-Thema ließ sich nicht schreiben."
 
-#: apps/slynxsys/pages/terminal.c:473
+#: apps/slynxsys/pages/terminal.c:475
 #, c-format
 msgid "Saved as “%.200s”; Apply uses it."
 msgstr "Gespeichert als „%.200s“; Übernehmen verwendet es."
 
-#: apps/slynxsys/pages/terminal.c:482 apps/slynxsys/pages/terminal.c:584
+#: apps/slynxsys/pages/terminal.c:484 apps/slynxsys/pages/terminal.c:586
 msgid "My colours"
 msgstr "Meine Farben"
 
-#: apps/slynxsys/pages/terminal.c:484
+#: apps/slynxsys/pages/terminal.c:486
 msgid "A name for these terminal colours:"
 msgstr "Ein Name für diese Terminalfarben:"
 
-#: apps/slynxsys/pages/terminal.c:537
+#: apps/slynxsys/pages/terminal.c:539
 msgid ""
 "Not imported: that isn't a terminal theme (key = value lines with colours)."
 msgstr ""
 "Nicht importiert: das ist kein Terminal-Thema (Zeilen „Schlüssel = Wert“ mit "
 "Farben)."
 
-#: apps/slynxsys/pages/terminal.c:550
+#: apps/slynxsys/pages/terminal.c:552
 msgid "Couldn't import the terminal theme."
 msgstr "Das Terminal-Thema ließ sich nicht importieren."
 
-#: apps/slynxsys/pages/terminal.c:560
+#: apps/slynxsys/pages/terminal.c:562
 #, c-format
 msgid "Imported “%s”: shown now, Apply uses it."
 msgstr "„%s“ importiert: jetzt gezeigt, Übernehmen verwendet es."
 
-#: apps/slynxsys/pages/terminal.c:571
+#: apps/slynxsys/pages/terminal.c:573
 msgid "millerSX isn't there to choose a file."
 msgstr "millerSX ist nicht da, um eine Datei zu wählen."
 
-#: apps/slynxsys/pages/terminal.c:592
+#: apps/slynxsys/pages/terminal.c:594
 msgid "Couldn't export the terminal theme."
 msgstr "Das Terminal-Thema ließ sich nicht exportieren."
 
-#: apps/slynxsys/pages/terminal.c:612
+#: apps/slynxsys/pages/terminal.c:614
 #, c-format
 msgid "“%s” deleted."
 msgstr "„%s“ gelöscht."
 
-#: apps/slynxsys/pages/terminal.c:612
+#: apps/slynxsys/pages/terminal.c:614
 #, c-format
 msgid "Couldn't delete “%s”."
 msgstr "„%s“ ließ sich nicht löschen."
 
-#: apps/slynxsys/pages/terminal.c:626
+#: apps/slynxsys/pages/terminal.c:628
 #, c-format
 msgid "Delete the terminal theme “%s”?"
 msgstr "Das Terminal-Thema „%s“ löschen?"
 
-#: apps/slynxsys/pages/terminal.c:638
+#: apps/slynxsys/pages/terminal.c:640
 msgid "Font"
 msgstr "Schrift"
 
-#: apps/slynxsys/pages/terminal.c:639
+#: apps/slynxsys/pages/terminal.c:641
 msgid "Opacity"
 msgstr "Deckkraft"
 
-#: apps/slynxsys/pages/terminal.c:645
+#: apps/slynxsys/pages/terminal.c:647
 msgid "Terminal theme"
 msgstr "Terminal-Thema"
 
-#: apps/slynxsys/pages/terminal.c:660
+#: apps/slynxsys/pages/terminal.c:662
+msgid "Code in these colours too (slynxedit, AIcoveSX, Compare)"
+msgstr "Code auch in diesen Farben (slynxedit, AIcoveSX, Vergleichen)"
+
+#: apps/slynxsys/pages/terminal.c:665
 msgid ""
 "Turn the wheel: background, text and blue, magenta, cyan from a harmony; red "
 "and green stay the desktop theme's."
@@ -11620,43 +11624,43 @@ msgstr ""
 "Dreh am Rad: Hintergrund, Text und Blau, Magenta, Cyan aus einer Harmonie; "
 "Rot und Grün bleiben die des Desktop-Themas."
 
-#: apps/slynxsys/pages/terminal.c:680
+#: apps/slynxsys/pages/terminal.c:685
 msgid "Another colour, by chance"
 msgstr "Eine andere Farbe, zufällig"
 
-#: apps/slynxsys/pages/terminal.c:689
+#: apps/slynxsys/pages/terminal.c:694
 msgid "Preview"
 msgstr "Vorschau"
 
-#: apps/slynxsys/pages/terminal.c:701
+#: apps/slynxsys/pages/terminal.c:706
 msgid "↺ As it came"
 msgstr "↺ Wie es kam"
 
-#: apps/slynxsys/pages/terminal.c:729
+#: apps/slynxsys/pages/terminal.c:734
 msgid "Copy on select"
 msgstr "Beim Auswählen kopieren"
 
-#: apps/slynxsys/pages/terminal.c:731 apps/term/term.c:1907
+#: apps/slynxsys/pages/terminal.c:736 apps/term/term.c:1907
 msgid "Paste"
 msgstr "Einfügen"
 
-#: apps/slynxsys/pages/terminal.c:732
+#: apps/slynxsys/pages/terminal.c:737
 msgid "Right click"
 msgstr "Rechtsklick"
 
-#: apps/slynxsys/pages/terminal.c:734
+#: apps/slynxsys/pages/terminal.c:739
 msgid "Show the program that runs (ssh user@host, mc, tmux)"
 msgstr "Das laufende Programm zeigen (ssh user@host, mc, tmux)"
 
-#: apps/slynxsys/pages/terminal.c:799
+#: apps/slynxsys/pages/terminal.c:804
 msgid "Couldn't write ~/.config/slynx/terminal."
 msgstr "~/.config/slynx/terminal ließ sich nicht schreiben."
 
-#: apps/slynxsys/pages/terminal.c:803
+#: apps/slynxsys/pages/terminal.c:808
 msgid "Saved: every slynxterm takes it now."
 msgstr "Gespeichert: jedes slynxterm übernimmt es jetzt."
 
-#: apps/slynxsys/pages/terminal.c:808 lib/w_preview.c:139
+#: apps/slynxsys/pages/terminal.c:813 lib/w_preview.c:139
 msgid "Terminal"
 msgstr "Terminal"
 

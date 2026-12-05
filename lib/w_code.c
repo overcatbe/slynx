@@ -762,9 +762,55 @@ static int state_at(Code *c, int l)
 }
 
 /* ---- painting ---- */
-static void colour_of(SxApp *a, int kind, XftColor *out)
+/* the colours code is drawn in: the desktop theme's, or, with "code in these colours too" on the
+ * Terminal page (~/.config/slynx/terminal: code = on), the terminal theme's: its background and text,
+ * keywords blue, types cyan, strings green, comments its quiet bright black, numbers yellow, the
+ * preprocessor and tags magenta. 1: the terminal's (kc filled, by kind) */
+static XftColor rgb_color(SxApp *a, uint32_t c)
 {
-    SxTheme *t = &a->theme;
+    XRenderColor rc = { (unsigned short) ((c >> 16 & 0xff) * 257), (unsigned short) ((c >> 8 & 0xff) * 257),
+                        (unsigned short) ((c & 0xff) * 257), 0xffff };
+    XftColor x;
+    XftColorAllocValue(a->dpy, a->visual, a->cmap, &rc, &x);     /* true colour: nothing to free */
+    return x;
+}
+
+static int code_palette(SxApp *a, SxTheme *t, XftColor kc[8])
+{
+    *t = a->theme;
+    const char *on = sx_setting_get("terminal", "code");
+    if (!on || strcmp(on, "on"))
+        return 0;
+    SxTermColors tc;
+    sx_term_colors(&tc);
+    t->sidebar = rgb_color(a, tc.bg);
+    t->fg = rgb_color(a, tc.fg);
+    /* quiet things (comments, line numbers): its bright black, unless that's (nearly) the background
+     * (Solarized's is): then between text and background, quiet but readable */
+    char q[8], b[8];
+    snprintf(q, sizeof q, "#%06x", tc.color[8] & 0xffffff);
+    snprintf(b, sizeof b, "#%06x", tc.bg & 0xffffff);
+    if (sx_contrast(q, b) < 2) {
+        uint32_t m = 0;
+        for (int sh = 16; sh >= 0; sh -= 8)
+            m |= (((tc.fg >> sh & 0xff) * 55 + (tc.bg >> sh & 0xff) * 45) / 100) << sh;
+        tc.color[8] = m;
+    }
+    t->dim = rgb_color(a, tc.color[8]);
+    t->accent = rgb_color(a, tc.has_sel ? tc.sel : tc.color[4]);
+    t->focus = rgb_color(a, tc.color[6]);
+    static const int SLOT[8] = { -1, 4, 6, 2, 8, 3, 5, 5 };     /* by T_TEXT … T_TAG */
+    for (int k = 0; k < 8; k++)
+        kc[k] = SLOT[k] < 0 ? t->fg : rgb_color(a, tc.color[SLOT[k]]);
+    return 1;
+}
+
+static void colour_of(SxApp *a, const SxTheme *t, const XftColor *kc, int kind, XftColor *out)
+{
+    if (kc) {
+        *out = kc[kind >= 0 && kind < 8 ? kind : 0];
+        return;
+    }
     switch (kind) {
     case T_KEYWORD:
         *out = t->accent;
@@ -848,7 +894,10 @@ static void paint(SxWidget *w, SxCanvas *cv)
 {
     Code *c = (Code *) w;
     SxApp *a = w->win->app;
-    SxTheme *t = &a->theme;
+    SxTheme tt;
+    XftColor kc[8];
+    int term = code_palette(a, &tt, kc);    /* the desktop theme's, or the terminal theme's */
+    SxTheme *t = &tt;
     /* the darker colour of the sidebars: easier on the eyes for long reading */
     sx_fill(cv, &t->sidebar, w->x, w->y, w->w, w->h);
     int g = gutter(c), r = rows(c) + 1;
@@ -971,7 +1020,7 @@ static void paint(SxWidget *w, SxCanvas *cv)
                 else if (mk)
                     col_k = t->fg;
                 else
-                    colour_of(a, kind, &col_k);
+                    colour_of(a, t, term ? kc : NULL, kind, &col_k);
                 sx_text_draw(cv, c->font, &col_k, px, RY(col) + base0, c->line[l] + b, e - b);
                 if (mk == SX_MARK_OLD) {        /* old: a thin line through it */
                     int sw = sx_px(a, 1) > 0 ? sx_px(a, 1) : 1;

@@ -565,6 +565,9 @@ void sx_main(SxApp *app)
             }
             if (app->on_settings)
                 app->on_settings(app, prog, app->settings_data);
+            if (!strcmp(prog, "terminal"))  /* the terminal theme: code views may draw in it (w_code.c) */
+                for (int i = 0; i < app->n_windows; i++)
+                    sx_window_redraw(app->windows[i]);
             continue;
         }
         if (sx_theme_event(app, &ev)) {     /* someone saved the theme: follow it */

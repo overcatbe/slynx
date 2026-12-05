@@ -33,7 +33,8 @@ The downloads, with the full lists, are on the
   logo's yellow and cyan), Mars, Theme colours; your own from the colour wheel (red and green stay the
   desktop theme's), every colour editable with a warning where one is hard to read, a live preview;
   Save as…, Import…, Export…. All 16 colours change (before: only background and text). Nothing
-  changes until you pick one.
+  changes until you pick one. "Code in these colours too": slynxedit (and every code view) in the
+  terminal theme, live; off by default.
 - **slynxshot: a region's delay comes after choosing it** (SCerovec): the frame first, then the
   seconds (open a menu or a tooltip in it), then the picture; before, the screen was frozen after
   the delay and the region chosen on that.
