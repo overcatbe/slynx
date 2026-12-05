@@ -18,13 +18,12 @@
  * key lives in locked memory (never swapped out) and is wiped when we lock or quit. Files are
  * written to a new file first and then renamed over the old one: never half a file. */
 #include "store.h"
+#include "crypt.h"
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <openssl/core_names.h>
 #include <openssl/crypto.h>
 #include <openssl/evp.h>
-#include <openssl/kdf.h>
 #include <openssl/rand.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -141,57 +140,15 @@ static unsigned char *read_file(const char *name, size_t *len)
     return b;
 }
 
-/* ---- the cryptography: Argon2id and AES-256-GCM, through OpenSSL's libcrypto ---- */
+/* ---- the cryptography: Argon2id and AES-256-GCM, libslynx's (crypt.c), shared with slynxvault ---- */
 static int argon2id(const char *pw, const unsigned char *salt, uint32_t t, uint32_t m, uint32_t lanes,
                     unsigned char key[32])
 {
-    EVP_KDF *kdf = EVP_KDF_fetch(NULL, "ARGON2ID", NULL);
-    if (!kdf)
-        return 0;
-    EVP_KDF_CTX *ctx = EVP_KDF_CTX_new(kdf);
-    EVP_KDF_free(kdf);
-    if (!ctx)
-        return 0;
-    OSSL_PARAM params[] = {
-        OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_PASSWORD, (void *) pw, strlen(pw)),
-        OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_SALT, (void *) salt, 16),
-        OSSL_PARAM_construct_uint32(OSSL_KDF_PARAM_ITER, &t),
-        OSSL_PARAM_construct_uint32(OSSL_KDF_PARAM_ARGON2_MEMCOST, &m),
-        OSSL_PARAM_construct_uint32(OSSL_KDF_PARAM_ARGON2_LANES, &lanes),
-        OSSL_PARAM_construct_end(),
-    };
-    int ok = EVP_KDF_derive(ctx, key, 32, params) == 1;
-    EVP_KDF_CTX_free(ctx);
-    return ok;
+    return sx_argon2id(pw, strlen(pw), salt, t, m, lanes, key);
 }
 
-/* AES-256-GCM: out gets len bytes, tag 16; aad authenticated, not encrypted */
-static int seal(const unsigned char key[32], const unsigned char nonce[12], const unsigned char *aad, size_t aad_len,
-                const unsigned char *in, size_t len, unsigned char *out, unsigned char tag[16])
-{
-    EVP_CIPHER_CTX *c = EVP_CIPHER_CTX_new();
-    int n, ok = c && EVP_EncryptInit_ex(c, EVP_aes_256_gcm(), NULL, key, nonce) == 1 &&
-                EVP_EncryptUpdate(c, NULL, &n, aad, (int) aad_len) == 1 &&
-                (len == 0 || EVP_EncryptUpdate(c, out, &n, in, (int) len) == 1) &&
-                EVP_EncryptFinal_ex(c, out + len, &n) == 1 &&
-                EVP_CIPHER_CTX_ctrl(c, EVP_CTRL_GCM_GET_TAG, 16, tag) == 1;
-    EVP_CIPHER_CTX_free(c);
-    return ok;
-}
-
-static int open_sealed(const unsigned char key[32], const unsigned char nonce[12], const unsigned char *aad,
-                       size_t aad_len, const unsigned char *in, size_t len, const unsigned char tag[16],
-                       unsigned char *out)
-{
-    EVP_CIPHER_CTX *c = EVP_CIPHER_CTX_new();
-    int n, ok = c && EVP_DecryptInit_ex(c, EVP_aes_256_gcm(), NULL, key, nonce) == 1 &&
-                EVP_DecryptUpdate(c, NULL, &n, aad, (int) aad_len) == 1 &&
-                (len == 0 || EVP_DecryptUpdate(c, out, &n, in, (int) len) == 1) &&
-                EVP_CIPHER_CTX_ctrl(c, EVP_CTRL_GCM_SET_TAG, 16, (void *) tag) == 1 &&
-                EVP_DecryptFinal_ex(c, out + len, &n) == 1;    /* the tag: right password, untouched file */
-    EVP_CIPHER_CTX_free(c);
-    return ok;
-}
+#define seal sx_seal
+#define open_sealed sx_unseal
 
 static void put32(unsigned char *p, uint32_t v)
 {

@@ -439,6 +439,8 @@ void sx_textbox_wrap(SxWidget *w, int on);          /* long lines go on in the n
 int sx_textbox_rows_for(SxWidget *w, int width);    /* how many rows its text takes at this width (to grow it) */
 int sx_textbox_row_height(SxWidget *w);             /* one row, in pixels */
 
+#include "crypt.h"                      /* Argon2id, AES-256-GCM, random bytes (crypt.c) */
+
 /* a grip (w_grip.c): a strip you drag to give something more or less room. Standing (1): dragged
  * left and right; lying (0): up and down. on_drag hears how far the mouse went since the press:
  * START at the press, MOVE while it moves, DONE when it's let go (after every START); a double
