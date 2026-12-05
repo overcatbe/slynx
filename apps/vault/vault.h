@@ -29,6 +29,7 @@ typedef struct {
     uint32_t t_cost, m_cost, lanes;     /* the Argon2id it was made with (kept in its header) */
     VaultEntry *e;
     int n;
+    long long stamp[3];                 /* the file as it was read or written: inode, size, mtime (ns) */
 } Vault;
 
 const char *vault_default_path(void);  /* $SLYNX_VAULT, or ~/.local/share/slynx/vault/vault */
@@ -40,6 +41,10 @@ int vault_save(Vault *v);
 int vault_change_password(Vault *v, const char *password);            /* a new salt, saved */
 void vault_close(Vault *v);            /* everything wiped from memory */
 int vault_export(const Vault *v, const char *path, const char *password);   /* a copy under its own password */
+/* written by someone else since (slynxsys imported into it)? Then read it anew with the key it has:
+ * vault_reload 1 ok, 0 it no longer opens with that key (a new master password: lock, open again) */
+int vault_changed(const Vault *v);
+int vault_reload(Vault *v);
 
 VaultEntry *vault_add(Vault *v);       /* a new, empty entry at the end (created = now) */
 void vault_remove(Vault *v, int i);

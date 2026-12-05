@@ -3,14 +3,14 @@
 /* slynxvault: your passwords, in one file under one master password (vault.c: Argon2id,
  * AES-256-GCM, the names sealed too). Programs' own secrets are the keyring's; these are yours.
  *
- *   Locked: the master password, Open. No vault yet: Create my vault (the password twice, 12
- *   characters at least; Generate offers one, shown once: write it down).
+ *   Locked: the master password, Open. No vault yet: it's made in slynxsys → Security → Passwords &
+ *   keyring (the master password, Import…, Export… live there); a button opens it at that page.
  *   Open: Find on top, New… and Lock; the list on the left (its row icons: copy the password, on
  *   the clipboard for 45 seconds, copy the user, delete); the chosen one on the right: name, user,
  *   password (dots, the eye shows it; Generate; Copy), site, notes; Save, Delete.
  *
- *   Import… (pass, the keyring, Chromium, a CSV, a slynxvault export) and Export… (a file under its
- *   own password): import.c.
+ *   slynxsys changed the file meanwhile (an import): read anew with the key it has, before anything
+ *   is saved, so nothing of either side is lost; a new master password there: lock, open again.
  *
  *   Ctrl+F find, Ctrl+N new, Ctrl+S save, Ctrl+L lock. It locks by itself after some minutes
  *   without a key or a click (slynxsys → Programs → slynxvault, 5 as it comes) and when it closes;
@@ -21,7 +21,6 @@
 #define _GNU_SOURCE
 #include "slynx.h"
 #include "vault.h"
-#include "import.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,17 +37,18 @@ static struct {
     SxWindow *win;
     Vault v;
     int open;                           /* the vault is open (else the locked view) */
-    int creating;                       /* no vault yet: Create my vault */
+    int none;                           /* no vault yet: slynxsys makes it */
     time_t used;                        /* the last key or click */
     int lock_min, clip_s;
     /* locked */
-    SxWidget *title, *hint, *pw, *pw_eye, *pw2, *gen_master, *go, *say;
+    SxWidget *title, *hint, *pw, *pw_eye, *go, *say, *to_sys;
     /* open */
-    SxWidget *search, *add, *lock, *list, *status, *imp, *exp;
+    SxWidget *search, *add, *lock, *list, *status;
     int *shown;                         /* the list's rows: indexes into v.e */
     const char **labels;
     int n_shown;
     int cur;                            /* the entry on the right (index into v.e), -1 a new one, -2 none */
+    char cur_name[512];                 /* its name as it was read: found again after a reload */
     int dirty;
     SxWidget *l_name, *l_user, *l_pw, *l_url, *l_notes;
     SxWidget *name, *user, *pass, *eye, *gen, *copy, *url, *notes, *save, *del;
@@ -58,15 +58,6 @@ static struct {
 static void used(void)
 {
     V.used = time(NULL);
-}
-
-/* characters, not bytes: "Pässwort" is 8 */
-static int chars(const char *s)
-{
-    int n = 0;
-    for (; *s; s++)
-        n += ((unsigned char) *s & 0xc0) != 0x80;
-    return n;
 }
 
 static void read_settings(void)
@@ -90,13 +81,14 @@ static void status(const char *s)
 /* ---- the two views ---- */
 static void show_view(void)
 {
-    SxWidget *locked[] = { V.title, V.hint, V.pw, V.pw_eye, V.go, V.say };
-    SxWidget *open[] = { V.search, V.add, V.lock, V.imp, V.exp, V.list, V.status, V.l_name, V.l_user, V.l_pw, V.l_url, V.l_notes,
+    SxWidget *locked[] = { V.pw, V.pw_eye, V.go, V.say };
+    SxWidget *open[] = { V.search, V.add, V.lock, V.list, V.status, V.l_name, V.l_user, V.l_pw, V.l_url, V.l_notes,
                          V.name, V.user, V.pass, V.eye, V.gen, V.copy, V.url, V.notes, V.save, V.del };
+    sx_widget_show(V.title, !V.open);
+    sx_widget_show(V.hint, !V.open);
     for (size_t i = 0; i < sizeof locked / sizeof locked[0]; i++)
-        sx_widget_show(locked[i], !V.open);
-    sx_widget_show(V.pw2, !V.open && V.creating);
-    sx_widget_show(V.gen_master, !V.open && V.creating);
+        sx_widget_show(locked[i], !V.open && !V.none);
+    sx_widget_show(V.to_sys, !V.open && V.none);
     for (size_t i = 0; i < sizeof open / sizeof open[0]; i++)
         sx_widget_show(open[i], V.open);
     if (V.open) {
@@ -149,12 +141,35 @@ static void detail_show(int i)
     sx_entry_set(V.url, e && (g = vault_get(e, "url")) ? g : "");
     sx_textbox_set(V.notes, e && (g = vault_get(e, "notes")) ? g : "");
     sx_entry_secret(V.pass, 1);         /* dots again for each one */
+    snprintf(V.cur_name, sizeof V.cur_name, "%s", e && (g = vault_get(e, "name")) ? g : "");
     V.dirty = 0;
     show_view();
 }
 
+static void lock_now(const char *why);
+
+/* slynxsys wrote the file meanwhile (an import): read it anew with the key we have, the one on the
+ * right found again by its name (gone there: it becomes a new one). 0: it no longer opens with our
+ * key (a new master password): locked */
+static int fresh(void)
+{
+    if (!vault_changed(&V.v))
+        return 1;
+    if (!vault_reload(&V.v)) {
+        lock_now(_("The master password was changed elsewhere: open it again."));
+        return 0;
+    }
+    vault_sort(&V.v);
+    if (V.cur >= 0)
+        V.cur = vault_find(&V.v, V.cur_name);
+    fill_list();
+    return 1;
+}
+
 static int save_entry(void)
 {
+    if (!fresh())
+        return 0;
     const char *name = sx_entry_get(V.name);
     if (!*name) {
         status(_("It needs a name."));
@@ -183,6 +198,7 @@ static int save_entry(void)
         return 0;
     }
     V.dirty = 0;
+    snprintf(V.cur_name, sizeof V.cur_name, "%s", keep);
     fill_list();
     show_view();
     status(_("Saved."));
@@ -199,8 +215,12 @@ static void on_save(SxWidget *w, void *d)
 static void delete_answer(int button, void *data)
 {
     (void) data;
-    if (button != 1 || !V.open || V.cur < 0)
+    if (button != 1 || !V.open || V.cur < 0 || !fresh())
         return;
+    if (V.cur < 0) {                    /* gone already (deleted elsewhere) */
+        detail_show(-2);
+        return;
+    }
     vault_remove(&V.v, V.cur);
     if (vault_save(&V.v) != 1)
         status(_("Not saved: the vault file can't be written."));
@@ -271,6 +291,13 @@ static void on_action(SxWidget *w, int row, int act, void *d)
     used();
     if (row < 0 || row >= V.n_shown)
         return;
+    if (vault_changed(&V.v) && !V.dirty) {  /* the rows may have moved: read anew, click again */
+        if (fresh()) {
+            detail_show(V.cur >= 0 ? V.cur : -2);
+            status(_("The vault was changed elsewhere and is read anew."));
+        }
+        return;
+    }
     int i = V.shown[row];
     if (i != V.cur) {                   /* the list marks it: the right side shows it too */
         leave_ok();
@@ -355,7 +382,6 @@ static void lock_now(const char *why)
 {
     if (!V.open)
         return;
-    import_forget();                    /* an import's window and what it found go too */
     sx_entry_set(V.name, "");           /* the fields' copies first, then the vault */
     sx_entry_set(V.user, "");
     sx_entry_set(V.pass, "");
@@ -397,6 +423,16 @@ static void idle_check(SxApp *app, void *d)
                                     V.lock_min),
                  V.lock_min);
         lock_now(msg);
+    } else if (V.open && !V.dirty && vault_changed(&V.v)) {     /* slynxsys imported: shown at once */
+        if (fresh()) {
+            detail_show(V.cur >= 0 ? V.cur : -2);
+            status(_("The vault was changed elsewhere and is read anew."));
+        }
+    } else if (!V.open && V.none && vault_exists(vault_default_path())) {   /* slynxsys just made it */
+        V.none = 0;
+        sx_para_set(V.hint, _("Your passwords. The master password opens them."));
+        show_view();
+        sx_window_focus(V.win, V.pw);
     }
     sx_after(app, 10000, idle_check, NULL);
 }
@@ -404,10 +440,8 @@ static void idle_check(SxApp *app, void *d)
 static void opened(void)
 {
     V.open = 1;
-    V.creating = 0;
     used();
     sx_entry_set(V.pw, "");
-    sx_entry_set(V.pw2, "");
     vault_sort(&V.v);
     fill_list();
     detail_show(-2);
@@ -422,19 +456,18 @@ static void do_go(SxApp *app, void *d)
 {
     (void) app; (void) d;
     const char *pw = sx_entry_get(V.pw);
-    int r = V.creating ? vault_create(&V.v, vault_default_path(), pw) : vault_open(&V.v, vault_default_path(), pw);
+    int r = vault_open(&V.v, vault_default_path(), pw);
     V.busy = 0;
     sx_widget_disable(V.go, 0);
     if (r == 1) {
         sx_label_set(V.say, "");
         opened();
-        if (V.creating == 0 && V.v.n == 0)
-            status(_("Your vault is ready. New… adds the first password."));
+        if (V.v.n == 0)
+            status(_("Your vault is ready. New… adds a password; slynxsys imports them."));
         return;
     }
     sx_entry_set(V.pw, "");
-    sx_label_set(V.say, r == 0 ? _("That's not the password (or the file was changed).")
-                               : V.creating ? _("The vault can't be written.") : _("The vault can't be read."));
+    sx_label_set(V.say, r == 0 ? _("That's not the password (or the file was changed).") : _("The vault can't be read."));
     sx_window_focus(V.win, V.pw);
 }
 
@@ -446,73 +479,17 @@ static void on_go(SxWidget *w, void *d)
     const char *pw = sx_entry_get(V.pw);
     if (!*pw)
         return;
-    if (V.creating) {
-        if (chars(pw) < VAULT_MIN_PASSWORD) {
-            char msg[200];
-            snprintf(msg, sizeof msg, _("At least %d characters: it's all that stands between the file and whoever "
-                                        "has it."),
-                     VAULT_MIN_PASSWORD);
-            sx_label_set(V.say, msg);
-            return;
-        }
-        if (strcmp(pw, sx_entry_get(V.pw2))) {
-            sx_label_set(V.say, _("The two don't match."));
-            sx_window_focus(V.win, V.pw2);
-            return;
-        }
-    }
     V.busy = 1;
     sx_widget_disable(V.go, 1);
-    sx_label_set(V.say, V.creating ? _("Making it …") : _("Opening …"));
+    sx_label_set(V.say, _("Opening …"));
     sx_after(V.app, 30, do_go, NULL);
 }
 
-static void on_gen_master(SxWidget *w, void *d)
+static void on_to_sys(SxWidget *w, void *d)     /* no vault: slynxsys makes it */
 {
     (void) w; (void) d;
-    char g[25];
-    if (!sx_password(g, 24))
-        return;
-    sx_entry_set(V.pw, g);
-    sx_entry_set(V.pw2, g);
-    sx_entry_secret(V.pw, 0);           /* shown, once: you write it down */
-    sx_label_set(V.say, _("Write it down somewhere safe: without it nobody opens the vault, you neither."));
-    sx_wipe(g, sizeof g);
-}
-
-/* ---- Import…, Export… (import.c) ---- */
-static void ui_changed(void)
-{
-    used();
-    if (V.cur >= 0)                     /* sorted anew: the one on the right is found by its name again */
-        V.cur = vault_find(&V.v, sx_entry_get(V.name));
-    fill_list();
-    show_view();
-}
-
-static VaultUi ui(void)
-{
-    return (VaultUi) { V.app, V.win, &V.v, status, ui_changed };
-}
-
-static void on_import(SxWidget *w, void *d)
-{
-    (void) w; (void) d;
-    used();
-    VaultUi u = ui();
-    import_menu(&u);
-}
-
-static void on_export(SxWidget *w, void *d)
-{
-    (void) w; (void) d;
-    used();
-    if (!V.v.n) {
-        status(_("Nothing to export yet."));
-        return;
-    }
-    VaultUi u = ui();
-    export_start(&u);
+    char *argv[] = { "slynxsys", "--page", "security/keyring", NULL };
+    sx_spawn(argv, NULL);
 }
 
 /* ---- keys ---- */
@@ -548,18 +525,15 @@ static void layout(SxWindow *w, void *d)
         int hh = sx_para_height(V.hint, cw);
         sx_widget_place(V.hint, x, y, cw, hh);
         y += hh + pad;
+        if (V.none) {                   /* no vault yet: the way to slynxsys */
+            int tw2, th2;
+            sx_widget_size(V.to_sys, &tw2, &th2);
+            sx_widget_place(V.to_sys, x, y, tw2, ch);
+            return;
+        }
         sx_widget_place(V.pw, x, y, cw - ch - pad / 2, ch);
         sx_widget_place(V.pw_eye, x + cw - ch, y, ch, ch);
-        y += ch + pad / 2;
-        if (V.creating) {
-            sx_widget_place(V.pw2, x, y, cw - ch - pad / 2, ch);
-            y += ch + pad;
-            int gw, gh;
-            sx_widget_size(V.gen_master, &gw, &gh);
-            sx_widget_place(V.gen_master, x, y, gw, ch);
-        } else {
-            y += pad / 2;
-        }
+        y += ch + pad;
         int bw, bh;
         sx_widget_size(V.go, &bw, &bh);
         sx_widget_place(V.go, x + cw - bw, y, bw, ch);
@@ -571,16 +545,9 @@ static void layout(SxWindow *w, void *d)
     int bw, bh, lw, lh;
     sx_widget_size(V.lock, &bw, &bh);
     sx_widget_place(V.lock, w->w - pad - bw, pad, bw, ch);
-    int aw, ew, iw, gap = pad / 2;
+    int aw;
     sx_widget_size(V.add, &aw, &bh);
-    sx_widget_size(V.exp, &ew, &bh);
-    sx_widget_size(V.imp, &iw, &bh);
-    int bx = w->w - pad - bw - gap - aw;
-    sx_widget_place(V.add, bx, pad, aw, ch);
-    bx -= gap + ew;
-    sx_widget_place(V.exp, bx, pad, ew, ch);
-    bx -= gap + iw;
-    sx_widget_place(V.imp, bx, pad, iw, ch);
+    sx_widget_place(V.add, w->w - pad - bw - pad / 2 - aw, pad, aw, ch);
     sx_widget_place(V.search, pad, pad, left - pad, ch);
     sx_widget_size(V.status, &lw, &lh);
     sx_widget_place(V.status, pad, w->h - pad - lh, w->w - 2 * pad, lh);
@@ -650,31 +617,28 @@ int main(void)
     V.app = a;
     read_settings();
     a->on_settings = settings_saved;
-    V.creating = !vault_exists(vault_default_path());
+    V.none = !vault_exists(vault_default_path());
     V.win = sx_window_new(a, _("slynxvault"), 960, 620, 640, 420, paint, layout, NULL);
     sx_window_main(V.win);
     V.win->on_key = on_key;
     V.win->on_close = on_close;
 
-    V.title = sx_label_new(V.win, V.creating ? _("Create my vault") : _("slynxvault"), SX_LABEL_HEADING);
+    V.title = sx_label_new(V.win, _("slynxvault"), SX_LABEL_HEADING);
     V.hint = sx_para_new(V.win,
-                         V.creating ? _("Your passwords, in one file only this password opens. At least 12 "
-                                        "characters, typed twice. Nobody can get them back without it.")
-                                    : _("Your passwords. The master password opens them."),
+                         V.none ? _("No vault yet. It's made in slynxsys → Security → Passwords & keyring, with "
+                                    "its master password; your passwords come in there too (Import…).")
+                                : _("Your passwords. The master password opens them."),
                          SX_LABEL_DIM);
-    V.pw = sx_entry_new(V.win, "", V.creating ? _("master password") : _("master password"));
+    V.to_sys = sx_button_new(V.win, _("Open slynxsys there"), SX_BUTTON_ACCENT);
+    sx_widget_on_change(V.to_sys, on_to_sys, NULL);
+    V.pw = sx_entry_new(V.win, "", _("master password"));
     sx_entry_secret(V.pw, 1);
     sx_widget_on_change(V.pw, on_go, NULL);
     V.pw_eye = sx_button_new(V.win, "", SX_BUTTON_NORMAL);
     sx_button_set_icon(V.pw_eye, "view-reveal", _("Show the password"));
     sx_widget_on_change(V.pw_eye, on_eye, V.pw);
     V.pw_eye->focusable = 0;            /* Tab goes on to the next field, not to the eye */
-    V.pw2 = sx_entry_new(V.win, "", _("the same again"));
-    sx_entry_secret(V.pw2, 1);
-    sx_widget_on_change(V.pw2, on_go, NULL);
-    V.gen_master = sx_button_new(V.win, _("Generate"), SX_BUTTON_NORMAL);
-    sx_widget_on_change(V.gen_master, on_gen_master, NULL);
-    V.go = sx_button_new(V.win, V.creating ? _("Create") : _("Open"), SX_BUTTON_ACCENT);
+    V.go = sx_button_new(V.win, _("Open"), SX_BUTTON_ACCENT);
     sx_widget_on_change(V.go, on_go, NULL);
     V.say = sx_para_new(V.win, "", SX_LABEL_DIM);
 
@@ -685,10 +649,6 @@ int main(void)
     sx_widget_on_change(V.add, on_add, NULL);
     V.lock = sx_button_new(V.win, _("Lock"), SX_BUTTON_NORMAL);
     sx_widget_on_change(V.lock, on_lock, NULL);
-    V.imp = sx_button_new(V.win, _("Import…"), SX_BUTTON_NORMAL);
-    sx_widget_on_change(V.imp, on_import, NULL);
-    V.exp = sx_button_new(V.win, _("Export…"), SX_BUTTON_NORMAL);
-    sx_widget_on_change(V.exp, on_export, NULL);
     V.list = sx_list_new(V.win, NULL, 0, -1);
     sx_widget_on_change(V.list, on_pick, NULL);
     sx_list_on_action(V.list, on_action, NULL);

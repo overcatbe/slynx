@@ -1,16 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* Security → Passwords & keyring: the password store (pass's layout).
+/* Security → Passwords & keyring: the keyring (programs' secrets) on top, your passwords under it.
  *
- * The list is every entry ("web/example.com"), found as you type, the whole width. Each row has
- * its icons: show, copy the password (on the clipboard for 45 seconds, then it
- * goes again), copy the user, edit, delete (asks first). Show and Edit open a window of their own
- * next to the row (nothing under the list: with many entries it was out of sight); GnuPG may ask
- * for the passphrase first, in its own window. New… opens the same window as Edit, empty. Save
- * encrypts it for the store's key and commits it; Sync pulls and pushes the store's git.
- *
- * Nothing here keeps a password longer than it is needed: closing the Show window, choosing
- * another entry or saving wipes it. ../pass.c does the store's work.
+ * Your passwords are slynxvault's (apps/vault: one file, one master password, Argon2id and
+ * AES-256-GCM). It's made here: the master password twice, 12 characters at least (Generate shows
+ * one once). Then: Open slynxvault (the everyday window), Import… (pass, the keyring, Chromium, a
+ * CSV, a slynxvault export: apps/vault/import.c), Export… (a file under its own password), Change
+ * master password…. Each asks for the master password first and opens the vault only for as long
+ * as it takes; slynxvault, if it's open meanwhile, reads the file anew before it saves.
  *
  * On top, the keyring (slynx-keyring, where programs keep their secrets): while it isn't in use,
  * "Move to the slynx keyring…" asks for the login password, runs slynx-keyring --move
@@ -21,20 +18,18 @@
  * secrets then: the system's Secret Service (gnome-keyring, oo7 …), or nobody. slynxsys shows a
  * yellow line and "!" until it's in use.
  *
- * Two stores, two locks: the keyring is locked with the login password (AES-256-GCM, the key from
- * Argon2id), the password store with the GnuPG key (gpg-agent asks for its passphrase). */
+ * Two stores, two locks: the keyring with the login password, the vault with its master password
+ * (both AES-256-GCM, the keys from Argon2id). */
 #include "../sys.h"
-#include "../pass.h"
-#include "../passdlg.h"
+#include "vault.h"
+#include "import.h"
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
-#define CLIP_MS 45000
-
-enum { G_NOSTORE = 1, G_STORE, G_KR_OFF, G_KR_ON, G_KR_NOPAM, G_KR_OUT };
+enum { G_V_NONE = 1, G_V_HAVE, G_KR_OFF, G_KR_ON, G_KR_NOPAM, G_KR_OUT };
 
 /* ---- the keyring's state (sys.h) ---- */
 static void home_path(char *out, size_t n, const char *xdg, const char *fallback, const char *rest)
@@ -97,473 +92,10 @@ int sys_keyring_pam(void)
            file_has("/etc/pam.d/common-auth", "pam_slynx_keyring.so");
 }
 
-static const char *const TYPES[] = { "web", "mail", "social", "shopping", "finance", "gov", "games", "media",
-                                     "app", "wifi", "pc", "server", "db", "vpn", "crypto", "other" };
-#define N_TYPES ((int) (sizeof TYPES / sizeof TYPES[0]))
-
 static struct {
     SysForm *form;
-    char (*all)[256];               /* every entry */
-    int n_all;
-    const char **shown;             /* what the search lets through */
-    int n_shown;
-    char picked[256];               /* the chosen one ("" none) */
-    PassEntry e;                    /* the chosen one, decrypted ("" password: not yet) */
-    int open, busy;
-    SxWidget *search, *list, *sync, *add;
-    /* the Show window: the chosen one, decrypted */
-    SysDialog *view;
-    SxWidget *pw, *pw_show, *user, *url, *notes, *v_copy, *v_user, *v_edit;
-    /* the Edit window (New… too) */
-    SysDialog *edit;
-    SxWidget *e_type, *e_name, *e_pw, *e_gen, *e_user, *e_url, *e_notes, *e_save, *e_cancel;
-    int editing_new;
     unsigned token;                 /* form_token: still this page? (sys_form_is) */
 } P;
-
-/* a row's icons, left to right */
-enum { A_SHOW, A_COPY, A_COPY_USER, A_EDIT, A_DELETE, N_ACTS };
-static const char *const ACT_ICON[N_ACTS] = { "view-reveal", "dialog-password", "avatar-default", "document-edit",
-                                               "edit-delete" };
-static const char *const ACT_TIP[N_ACTS] = { N_("Show"), N_("Copy password"), N_("Copy user"), N_("Edit"), N_("Delete") };
-
-static void wipe_entry(void)
-{
-    explicit_bzero(&P.e, sizeof P.e);
-    P.open = 0;
-}
-
-static void filter(void)
-{
-    const char *q = sx_entry_get(P.search);
-    P.n_shown = 0;
-    for (int i = 0; i < P.n_all; i++)
-        if (!*q || sx_fold_contains(P.all[i], q))
-            P.shown[P.n_shown++] = P.all[i];
-    int sel = -1;
-    for (int i = 0; i < P.n_shown; i++)
-        if (!strcmp(P.shown[i], P.picked))
-            sel = i;
-    sx_list_set_items(P.list, P.shown, P.n_shown, sel);
-    for (int i = 0; i < P.n_shown; i++)
-        sx_list_row_actions(P.list, i, ACT_ICON, ACT_TIP, N_ACTS);
-}
-
-static void reload(void)
-{
-    if (!P.all) {
-        P.all = calloc(PASS_MAX, sizeof *P.all);
-        P.shown = calloc(PASS_MAX, sizeof *P.shown);
-    }
-    P.n_all = pass_list(P.all, PASS_MAX);
-    filter();
-}
-
-/* the Show window, filled from the decrypted entry (dots until "Hide" is switched off) */
-static void show_picked(void)
-{
-    if (!P.view || !P.open)
-        return;
-    sx_label_set(P.user, *P.e.user ? P.e.user : "—");
-    sx_label_set(P.url, *P.e.url ? P.e.url : "—");
-    sx_textbox_set(P.notes, P.e.notes);
-    char dots[64];
-    int n = (int) strlen(P.e.password);
-    if (n > 20)
-        n = 20;
-    for (int i = 0; i < n; i++)
-        memcpy(dots + 3 * i, "•", 3);
-    dots[3 * n] = 0;
-    sx_label_set(P.pw, sx_check_get(P.pw_show) ? dots : P.e.password);
-    /* the line was measured with the old text: lay it out again, or "Hide" sits on the password */
-    sx_window_relayout(form_window(sys_dialog_form(P.view)));
-}
-
-static void decrypted(int ok, const char *out, void *data)
-{
-    void (*then)(void) = (void (*)(void)) data;
-    P.busy = 0;
-    if (!ok) {
-        sys_status(_("GnuPG couldn't open it (the passphrase was wrong, or the window was closed)."));
-        show_picked();
-        return;
-    }
-    pass_parse(out, &P.e);
-    P.open = 1;
-    sys_status("");
-    show_picked();
-    if (then)
-        then();
-}
-
-static void open_then(void (*then)(void))
-{
-    if (P.open) {
-        if (then)
-            then();
-        return;
-    }
-    if (P.busy)
-        return;
-    P.busy = 1;
-    sys_status(_("Opening … (GnuPG may ask for your passphrase)"));
-    if (!pass_decrypt(form_window(P.form)->app, P.picked, decrypted, (void *) then)) {
-        P.busy = 0;
-        sys_status(_("Couldn't start gpg."));
-    }
-    show_picked();
-}
-
-static void do_copy(void)
-{
-    sx_clip_set(form_window(P.form)->app, P.e.password, CLIP_MS);
-    sys_status(_("The password is on the clipboard for 45 seconds."));
-}
-
-static void do_copy_user(void)
-{
-    sx_clip_set(form_window(P.form)->app, P.e.user, 0);
-    sys_status(*P.e.user ? _("The user name is on the clipboard.") : _("This one has no user name."));
-}
-
-/* ---- the Show window ---- */
-static void do_copy(void);
-static void do_copy_user(void);
-static void do_edit(void);
-
-static void view_gone(SysDialog *d, void *data)
-{
-    (void) d; (void) data;
-    P.view = NULL;
-    if (sys_form_is(P.form, P.token))
-        wipe_entry();                   /* closed: the decrypted entry is forgotten */
-}
-
-static void view_button(SxWidget *w, void *data)
-{
-    (void) data;
-    if (w == P.v_copy)
-        do_copy();
-    else if (w == P.v_user)
-        do_copy_user();
-    else if (w == P.v_edit)
-        do_edit();
-}
-
-static void on_pw_show(SxWidget *w, void *data)
-{
-    (void) w; (void) data;
-    show_picked();
-}
-
-static void open_view(void)
-{
-    if (P.view) {
-        sys_dialog_close(P.view);       /* another entry's: this one's instead */
-        P.view = NULL;
-    }
-    P.view = sys_dialog_new(P.picked, "", 640, 440, view_gone, NULL);
-    if (!P.view)
-        return;
-    SysForm *f = sys_dialog_form(P.view);
-    SxWindow *win = form_window(f);
-    P.pw = sx_label_new(win, "", SX_LABEL_NORMAL);
-    P.pw_show = sx_toggle_new(win, _("Hide"), 1);    /* dots first: nobody behind you reads it */
-    sx_widget_on_change(P.pw_show, on_pw_show, NULL);
-    SxWidget *pl[] = { P.pw, P.pw_show };
-    form_line(f, N_("Password"), pl, 2);
-    P.user = sx_label_new(win, "", SX_LABEL_NORMAL);
-    form_row(f, N_("User"), P.user);
-    P.url = sx_label_new(win, "", SX_LABEL_NORMAL);
-    form_row(f, N_("Address"), P.url);
-    P.notes = sx_textbox_new(win, "", 4);
-    form_row(f, N_("Notes"), P.notes);
-    P.v_copy = sys_dialog_button(P.view, _("Copy password"), SX_BUTTON_ACCENT, view_button);
-    P.v_user = sys_dialog_button(P.view, _("Copy user"), SX_BUTTON_NORMAL, view_button);
-    P.v_edit = sys_dialog_button(P.view, _("Edit"), SX_BUTTON_NORMAL, view_button);
-    sys_dialog_ready(P.view);
-    sys_dialog_near_pointer(P.view);
-    show_picked();
-}
-
-static void do_show(void)
-{
-    open_view();
-}
-
-/* ---- the Edit window: New… and Edit ---- */
-static void edit_gone(SysDialog *d, void *data)
-{
-    (void) d; (void) data;
-    P.edit = NULL;
-}
-
-static void close_edit(void)
-{
-    if (P.edit) {
-        sx_entry_set(P.e_pw, "");
-        sys_dialog_close(P.edit);
-        P.edit = NULL;
-    }
-}
-
-static void saved(int ok, const char *out, void *data)
-{
-    char *name = data;
-    if (!sys_form_is(P.form, P.token)) {
-        free(name);
-        return;
-    }
-    if (ok) {
-        char msg[300];
-        snprintf(msg, sizeof msg, _("%s saved."), name);
-        sys_status(msg);
-        snprintf(P.picked, sizeof P.picked, "%s", name);
-        wipe_entry();
-        if (P.view)
-            sys_dialog_close(P.view);
-        close_edit();
-        reload();
-    } else {
-        char msg[400];
-        snprintf(msg, sizeof msg, _("Not saved: %.300s"), *out ? out : _("gpg failed"));
-        if (P.edit)
-            sys_dialog_status(P.edit, msg);
-        else
-            sys_status(msg);
-    }
-    free(name);
-}
-
-static void edit_say(const char *text)
-{
-    if (P.edit)
-        sys_dialog_status(P.edit, text);
-}
-
-static void on_edit_button(SxWidget *w, void *data)
-{
-    (void) data;
-    if (w == P.e_gen) {
-        char g[32];
-        pass_generate(g, 20);
-        sx_entry_set(P.e_pw, g);
-        sx_entry_secret(P.e_pw, 0);     /* a new one: shown, to see it came */
-        explicit_bzero(g, sizeof g);
-        return;
-    }
-    if (w == P.e_cancel) {
-        close_edit();
-        return;
-    }
-    char name[300];
-    snprintf(name, sizeof name, "%s/%s", TYPES[sx_dropdown_get(P.e_type)], sx_entry_get(P.e_name));
-    if (!*sx_entry_get(P.e_name) || !pass_valid_name(name)) {
-        edit_say(_("A name: letters, digits, . _ @ + - and spaces (a / makes a folder)."));
-        return;
-    }
-    if (!*sx_entry_get(P.e_pw)) {
-        edit_say(_("It needs a password (Generate makes one)."));
-        return;
-    }
-    if (P.editing_new)
-        for (int i = 0; i < P.n_all; i++)
-            if (!strcmp(P.all[i], name)) {
-                edit_say(_("There is one with that name already: Edit that one."));
-                return;
-            }
-    PassEntry e;
-    memset(&e, 0, sizeof e);
-    snprintf(e.password, sizeof e.password, "%s", sx_entry_get(P.e_pw));
-    snprintf(e.user, sizeof e.user, "%s", sx_entry_get(P.e_user));
-    snprintf(e.url, sizeof e.url, "%s", sx_entry_get(P.e_url));
-    snprintf(e.notes, sizeof e.notes, "%s", sx_textbox_get(P.e_notes));
-    /* renamed: the old one goes once the new one is saved */
-    if (!P.editing_new && strcmp(name, P.picked)) {
-        char msg[300];
-        pass_remove(P.picked, msg, sizeof msg);
-    }
-    if (!pass_save(form_window(P.form)->app, name, &e, saved, strdup(name)))
-        edit_say(_("Couldn't start gpg."));
-    else
-        edit_say(_("Saving …"));
-    explicit_bzero(&e, sizeof e);
-}
-
-static void edit_fields(int is_new)
-{
-    close_edit();
-    P.editing_new = is_new;
-    char title[300];
-    snprintf(title, sizeof title, is_new ? _("New password") : _("Edit %s"), P.picked);
-    P.edit = sys_dialog_new(title, "", 680, 560, edit_gone, NULL);
-    if (!P.edit)
-        return;
-    SysForm *f = sys_dialog_form(P.edit);
-    SxWindow *win = form_window(f);
-    P.e_type = sx_dropdown_new(win, TYPES, N_TYPES, 0);
-    form_row(f, N_("Type"), P.e_type);
-    P.e_name = sx_entry_new(win, "", _("example.com (a / makes a folder)"));
-    form_row(f, N_("Name"), P.e_name);
-    P.e_pw = sx_entry_new(win, "", "");
-    sx_entry_secret(P.e_pw, 1);
-    P.e_gen = sx_button_new(win, _("Generate"), SX_BUTTON_NORMAL);
-    sx_widget_on_change(P.e_gen, on_edit_button, NULL);
-    SxWidget *pw[] = { P.e_pw, P.e_gen };
-    form_line(f, N_("Password"), pw, 2);
-    P.e_user = sx_entry_new(win, "", "");
-    form_row(f, N_("User"), P.e_user);
-    P.e_url = sx_entry_new(win, "", _("https://…"));
-    form_row(f, N_("Address"), P.e_url);
-    P.e_notes = sx_textbox_new(win, "", 4);
-    form_row(f, N_("Notes"), P.e_notes);
-    P.e_save = sys_dialog_button(P.edit, _("Save"), SX_BUTTON_ACCENT, on_edit_button);
-    P.e_cancel = sys_dialog_button(P.edit, _("Cancel"), SX_BUTTON_NORMAL, on_edit_button);
-    sys_dialog_ready(P.edit);
-    sys_dialog_near_pointer(P.edit);
-
-    char type[64] = "web", rest[256] = "";
-    if (!is_new) {
-        const char *slash = strchr(P.picked, '/');
-        if (slash) {
-            snprintf(type, sizeof type, "%.*s", (int) (slash - P.picked), P.picked);
-            snprintf(rest, sizeof rest, "%s", slash + 1);
-        } else {
-            snprintf(type, sizeof type, "other");
-            snprintf(rest, sizeof rest, "%s", P.picked);
-        }
-    }
-    int t = N_TYPES - 1;
-    for (int i = 0; i < N_TYPES; i++)
-        if (!strcmp(TYPES[i], type))
-            t = i;
-    sx_dropdown_set(P.e_type, t);
-    sx_entry_set(P.e_name, rest);
-    sx_entry_set(P.e_pw, is_new ? "" : P.e.password);
-    sx_entry_set(P.e_user, is_new ? "" : P.e.user);
-    sx_entry_set(P.e_url, is_new ? "" : P.e.url);
-    sx_textbox_set(P.e_notes, is_new ? "" : P.e.notes);
-    sx_window_focus(form_window(f), is_new ? P.e_name : P.e_pw);
-}
-
-static void do_edit(void)
-{
-    if (P.view)
-        sys_dialog_close(P.view);       /* the Show window gives way to Edit */
-    edit_fields(0);
-}
-
-/* ---- the buttons ---- */
-static void on_button(SxWidget *w, void *data)          /* New… */
-{
-    (void) data;
-    if (w == P.add)
-        edit_fields(1);
-    show_picked();
-}
-
-/* Delete, asked first: the entry's name in the question */
-static void delete_answer(int button, void *data)
-{
-    char *name = data;
-    if (button == 1 && sys_form_is(P.form, P.token) && !strcmp(name, P.picked)) {
-        char msg[300];
-        pass_remove(P.picked, msg, sizeof msg);
-        sys_status(msg);
-        P.picked[0] = 0;
-        wipe_entry();
-        reload();
-        show_picked();
-    }
-    free(name);
-}
-
-static void pick_row(int i);
-
-/* a row's icon: that row chosen, then what the icon does */
-static void on_action(SxWidget *w, int row, int act, void *data)
-{
-    (void) w; (void) data;
-    pick_row(row);
-    if (!*P.picked)
-        return;
-    switch (act) {
-    case A_SHOW: open_then(do_show); break;
-    case A_COPY: open_then(do_copy); break;
-    case A_COPY_USER: open_then(do_copy_user); break;
-    case A_EDIT: open_then(do_edit); break;
-    case A_DELETE: {
-        const char *const B[] = { _("Cancel"), _("Delete") };
-        char q[400];
-        snprintf(q, sizeof q, _("Delete %s? Its git history keeps the old version."), P.picked);
-        sx_ask(form_window(P.form)->app, form_window(P.form), _("Delete password"), q, B, 2, delete_answer,
-               strdup(P.picked));
-        break;
-    }
-    }
-    show_picked();
-}
-
-static void synced(int ok, const char *out, void *data)
-{
-    (void) data;
-    char msg[400];
-    snprintf(msg, sizeof msg, ok ? _("In step with the server.") : _("Sync: %.300s"), out);
-    sys_status(msg);
-    sx_widget_disable(P.sync, 0);
-    reload();
-}
-
-static void on_sync(SxWidget *w, void *data)
-{
-    (void) data;
-    sx_widget_disable(w, 1);
-    sys_status(_("Syncing …"));
-    if (!pass_sync(form_window(P.form)->app, synced, NULL)) {
-        sx_widget_disable(w, 0);
-        sys_status(_("Couldn't start git."));
-    }
-}
-
-static void imported(void)
-{
-    reload();
-}
-
-static void on_import(SxWidget *w, void *data)
-{
-    (void) w; (void) data;
-    pass_import_open(imported);
-}
-
-static void on_export(SxWidget *w, void *data)
-{
-    (void) w; (void) data;
-    pass_export_open();
-}
-
-static void pick_row(int i)
-{
-    if (i < 0 || i >= P.n_shown || !strcmp(P.shown[i], P.picked))
-        return;
-    snprintf(P.picked, sizeof P.picked, "%s", P.shown[i]);
-    if (P.view)                         /* the one before: its window goes, and it's forgotten */
-        sys_dialog_close(P.view);
-    close_edit();
-    wipe_entry();
-}
-
-static void on_pick(SxWidget *w, void *data)
-{
-    (void) data;
-    pick_row(sx_list_get(w));
-}
-
-static void on_search(SxWidget *w, void *data)
-{
-    (void) w; (void) data;
-    filter();
-}
 
 /* ---- the keyring: Move, the login opening it, Back ---- */
 static struct {
@@ -835,15 +367,201 @@ static void on_out(SxWidget *w, void *data)
                 data ? DEL : OFF, 2, &o, out_answer, data);
 }
 
+/* ---- your passwords: slynxvault's vault, made and filled here ---- */
+static struct {
+    Vault v;                        /* open only while an import, export or change runs */
+    int busy;
+    SxWidget *pw, *pw2;
+    char next[16];                  /* what the master password is asked for */
+    char newpw[512];                /* Change: the new one, until it's typed again */
+} VS;
+
+static int chars(const char *s)         /* characters, not bytes */
+{
+    int n = 0;
+    for (; *s; s++)
+        n += ((unsigned char) *s & 0xc0) != 0x80;
+    return n;
+}
+
+static void v_show(SysForm *f)
+{
+    int have = vault_exists(vault_default_path());
+    form_show_group(f, G_V_NONE, !have);
+    form_show_group(f, G_V_HAVE, have);
+}
+
+static void v_done(void)                /* the vault closed again, its key wiped */
+{
+    vault_close(&VS.v);
+    sx_wipe(VS.newpw, sizeof VS.newpw);
+    VS.busy = 0;
+}
+
+static void v_changed(void)
+{
+}
+
+static void on_v_gen(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    char g[25];
+    if (!sx_password(g, 24))
+        return;
+    sx_entry_set(VS.pw, g);
+    sx_entry_set(VS.pw2, g);
+    sx_entry_secret(VS.pw, 0);          /* shown, once: you write it down */
+    sx_wipe(g, sizeof g);
+    sys_status(_("Write it down somewhere safe: without it nobody opens the vault, you neither."));
+}
+
+static void do_create(SxApp *app, void *data)
+{
+    (void) app; (void) data;
+    Vault v;
+    int r = vault_create(&v, vault_default_path(), sx_entry_get(VS.pw));
+    vault_close(&v);
+    VS.busy = 0;
+    if (r != 1) {
+        sys_status(_("The vault can't be written."));
+        return;
+    }
+    sx_entry_set(VS.pw, "");
+    sx_entry_set(VS.pw2, "");
+    sx_entry_secret(VS.pw, 1);
+    sys_status(_("Your vault is ready."));
+    if (sys_form_is(P.form, P.token))
+        v_show(P.form);
+}
+
+static void on_v_create(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    if (VS.busy)
+        return;
+    const char *pw = sx_entry_get(VS.pw);
+    if (chars(pw) < VAULT_MIN_PASSWORD) {
+        char m[200];
+        snprintf(m, sizeof m, _("At least %d characters."), VAULT_MIN_PASSWORD);
+        sys_status(m);
+        return;
+    }
+    if (strcmp(pw, sx_entry_get(VS.pw2))) {
+        sys_status(_("The two don't match."));
+        return;
+    }
+    VS.busy = 1;
+    sys_status(_("Making it …"));
+    sx_after(sys_app(), 30, do_create, NULL);   /* Argon2id takes half a second: the line is drawn first */
+}
+
+static void on_v_open(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    char *argv[] = { "slynxvault", NULL };
+    sx_spawn(argv, NULL);
+}
+
+/* Change master password…: the new one, then again */
+static void change_again(int button, const char *text, int ticked, void *data)
+{
+    (void) ticked; (void) data;
+    if (button != 1 || !text || strcmp(text, VS.newpw)) {
+        if (button == 1)
+            sys_status(_("The two don't match: the master password stays as it was."));
+        v_done();
+        return;
+    }
+    int r = vault_change_password(&VS.v, VS.newpw);
+    sys_status(r == 1 ? _("The vault has its new master password. slynxvault asks for it from now on.")
+                      : _("Not changed: the vault file can't be written."));
+    v_done();
+}
+
+static void change_new(int button, const char *text, int ticked, void *data)
+{
+    (void) ticked; (void) data;
+    if (button != 1 || !text) {
+        v_done();
+        return;
+    }
+    if (chars(text) < VAULT_MIN_PASSWORD) {
+        char m[200];
+        snprintf(m, sizeof m, _("At least %d characters: the master password stays as it was."), VAULT_MIN_PASSWORD);
+        sys_status(m);
+        v_done();
+        return;
+    }
+    snprintf(VS.newpw, sizeof VS.newpw, "%s", text);
+    const char *const B[] = { _("Cancel"), _("Change") };
+    SxAskOpts o = { .value = "", .select_to = -1, .secret = 1 };
+    sx_ask_full(sys_app(), form_window(P.form), _("Change master password"), _("The same again:"), B, 2, &o,
+                change_again, NULL);
+}
+
+static VaultUi VUI;
+
+/* the menu of sources a moment after the password window has gone: opened while that one still
+ * closes, it lost the mouse to it and closed at once */
+static void start_import(SxApp *app, void *data)
+{
+    (void) app; (void) data;
+    import_menu(&VUI);
+}
+
+/* the master password first; then what was asked for, with the vault open for as long as it takes */
+static void master_answer(int button, const char *text, int ticked, void *data)
+{
+    (void) ticked; (void) data;
+    if (button != 1 || !text || !*text) {
+        VS.busy = 0;
+        return;
+    }
+    int r = vault_open(&VS.v, vault_default_path(), text);
+    if (r != 1) {
+        VS.busy = 0;
+        sys_status(r == 0 ? _("That's not the master password.") : _("The vault can't be read."));
+        return;
+    }
+    VaultUi u = { sys_app(), form_window(P.form), &VS.v, sys_status, v_changed, v_done };
+    VUI = u;
+    if (!strcmp(VS.next, "import")) {
+        sx_after(sys_app(), 150, start_import, NULL);
+    } else if (!strcmp(VS.next, "export")) {
+        if (!VS.v.n) {
+            sys_status(_("Nothing to export yet."));
+            v_done();
+            return;
+        }
+        export_start(&u);
+    } else {
+        char q[300];
+        snprintf(q, sizeof q, _("The new master password (at least %d characters):"), VAULT_MIN_PASSWORD);
+        const char *const B[] = { _("Cancel"), _("Next") };
+        SxAskOpts o = { .value = "", .select_to = -1, .secret = 1 };
+        sx_ask_full(sys_app(), form_window(P.form), _("Change master password"), q, B, 2, &o, change_new, NULL);
+    }
+}
+
+static void with_master(SxWidget *w, void *data)
+{
+    (void) w;
+    if (VS.busy)
+        return;
+    VS.busy = 1;
+    snprintf(VS.next, sizeof VS.next, "%s", (const char *) data);
+    const char *title = !strcmp(VS.next, "import") ? _("Import") : !strcmp(VS.next, "export") ? _("Export")
+                                                                                              : _("Change master password");
+    const char *const B[] = { _("Cancel"), _("Open") };
+    SxAskOpts o = { .value = "", .select_to = -1, .secret = 1 };
+    sx_ask_full(sys_app(), form_window(P.form), title, _("The vault's master password:"), B, 2, &o, master_answer,
+                NULL);
+}
+
 static void load(SysForm *f)
 {
     kr_show(f);
-    int ready = pass_ready();
-    form_show_group(f, G_NOSTORE, !ready);
-    form_show_group(f, G_STORE, ready);
-    if (ready)
-        reload();
-    show_picked();
+    v_show(f);
 }
 
 static SxWidget *button(SxWindow *win, const char *text, SxCallback cb)
@@ -856,9 +574,6 @@ static SxWidget *button(SxWindow *win, const char *text, SxCallback cb)
 static void build(SysForm *f)
 {
     SxWindow *win = form_window(f);
-    if (P.all)
-        free(P.all), free(P.shown);
-    memset(&P, 0, sizeof P);
     P.form = f;
     P.token = form_token(f);
 
@@ -892,41 +607,39 @@ static void build(SysForm *f)
     form_line_left(f, out, 2);
     form_group(f, 0);
     form_heading(f, N_("Passwords"));
-    form_text(f, N_("Your own logins, kept with pass. Locked with your GnuPG key."));
-
-    form_group(f, G_NOSTORE);
-    form_text(f, N_("No password store yet (~/.password-store with a .gpg-id: the GnuPG key it's encrypted "
-                 "for). \"pass init\" makes one."));
-
-    form_full_width(f);
-    form_group(f, G_STORE);
-    P.search = sx_entry_new(win, "", _("Find… (a part of the name)"));
-    sx_entry_chars(P.search, 34);
-    sx_entry_live(P.search, 1);
-    sx_widget_on_change(P.search, on_search, NULL);
-    P.add = button(win, _("New…"), on_button);
-    P.sync = button(win, _("Sync"), on_sync);
-    SxWidget *imp = sx_button_new(win, _("Import…"), SX_BUTTON_NORMAL);
-    SxWidget *exp = sx_button_new(win, _("Export…"), SX_BUTTON_NORMAL);
-    sx_widget_on_change(imp, on_import, NULL);
-    sx_widget_on_change(exp, on_export, NULL);
-    SxWidget *top[] = { P.add, imp, exp, P.sync };
-    form_item(f, P.search, top, 4);        /* find on the left, the buttons on the right */
-    P.list = sx_list_new(win, NULL, 0, -1);
-    sx_widget_on_change(P.list, on_pick, NULL);
-    sx_list_on_action(P.list, on_action, NULL);
-    form_fill(f, P.list, 280, 60);      /* the window's height: Show and Edit open windows of their own */
-
-    form_group(f, G_STORE);
-    form_text(f, N_("The store is pass's layout: pass itself sees the same entries. "
-                 "Every change is a git commit; Sync brings it in step with the server."));
+    form_text(f, N_("Your own logins, in slynxvault: one file, opened by its master password (Argon2id, "
+                    "AES-256-GCM, the names sealed too). Nobody can get that password back, slynx neither."));
+    form_group(f, G_V_NONE);
+    form_text(f, N_("No vault yet. Its master password: at least 12 characters, typed twice. Write it down "
+                    "somewhere safe."));
+    VS.pw = sx_entry_new(win, "", _("master password"));
+    sx_entry_secret(VS.pw, 1);
+    sx_entry_chars(VS.pw, 30);
+    form_row(f, N_("Master password"), VS.pw);
+    VS.pw2 = sx_entry_new(win, "", _("the same again"));
+    sx_entry_secret(VS.pw2, 1);
+    sx_entry_chars(VS.pw2, 30);
+    sx_widget_on_change(VS.pw2, on_v_create, NULL);
+    form_row(f, N_("Again"), VS.pw2);
+    SxWidget *make[2] = { button(win, _("Generate"), on_v_gen), sx_button_new(win, _("Create my vault"), SX_BUTTON_ACCENT) };
+    sx_widget_on_change(make[1], on_v_create, NULL);
+    form_line_left(f, make, 2);
+    form_group(f, G_V_HAVE);
+    form_text(f, N_("Your vault is ready. slynxvault opens it every day; here your passwords come in and go out."));
+    SxWidget *use[4] = { sx_button_new(win, _("Open slynxvault"), SX_BUTTON_ACCENT), button(win, _("Import…"), NULL),
+                         button(win, _("Export…"), NULL), button(win, _("Change master password…"), NULL) };
+    sx_widget_on_change(use[0], on_v_open, NULL);
+    sx_widget_on_change(use[1], with_master, "import");
+    sx_widget_on_change(use[2], with_master, "export");
+    sx_widget_on_change(use[3], with_master, "change");
+    form_line_left(f, use, 4);
     form_group(f, 0);
 }
 
 const SysPage page_keyring = {
     .area = N_("Security"), .name = N_("Passwords & keyring"), .id = "security/keyring",
-    .words = "passwords keyring pass gnupg gpg secret password manager login",
-    .about = "Your passwords: the password store (pass + GnuPG).",
+    .words = "passwords keyring vault slynxvault master password manager import export pass secret login",
+    .about = "The keyring (programs' secrets) and your passwords (slynxvault).",
 
     .build = build, .load = load,
     .wide = 1,                          /* the whole width, not Security's 2/3 */

@@ -38,6 +38,16 @@ typedef struct {
 } Cand;
 
 static VaultUi UI;
+static int ACTIVE;                      /* an import or export is going on: done not called yet */
+
+static void finish(void)                /* every way an import or export ends comes here, once */
+{
+    if (!ACTIVE)
+        return;
+    ACTIVE = 0;
+    if (UI.done)
+        UI.done();
+}
 static struct {
     Cand *c;
     int n, cap;
@@ -118,7 +128,7 @@ static void on_tick(SxWidget *w, void *d)
     count_ticked();
 }
 
-static void im_close(void)
+static void im_destroy(void)            /* the window and what it found, wiped */
 {
     if (IM.win) {
         SxWindow *w = IM.win;
@@ -126,6 +136,12 @@ static void im_close(void)
         sx_window_close(w);
     }
     cands_free();
+}
+
+static void im_close(void)
+{
+    im_destroy();
+    finish();
 }
 
 static void im_close_cb(SxWindow *w, void *d)
@@ -169,9 +185,10 @@ static void on_import(SxWidget *w, void *d)
         snprintf(msg, sizeof msg, "%s", _("Not saved: the vault file can't be written."));
     else
         snprintf(msg, sizeof msg, ngettext("%d password came in.", "%d passwords came in.", added), added);
-    im_close();
+    im_destroy();
     UI.changed();
     UI.status(msg);
+    finish();
 }
 
 static void im_layout(SxWindow *w, void *d)
@@ -207,6 +224,7 @@ static void im_show(void)
     if (IM.n == 0) {
         UI.status(_("Nothing found to import."));
         cands_free();
+        finish();
         return;
     }
     qsort(IM.c, (size_t) IM.n, sizeof *IM.c, by_cand_name);
@@ -256,7 +274,7 @@ static void im_show(void)
 static void im_begin(const char *title)
 {
     if (IM.win)
-        im_close();
+        im_destroy();
     cands_free();
     snprintf(IM.title, sizeof IM.title, "%s", title);
 }
@@ -279,6 +297,7 @@ static void pd_done(int ok, const char *out, void *data)
         free(PD.names);
         PD.names = NULL;
         UI.status(_("GnuPG didn't open the store (the passphrase was wrong, or the window was closed)."));
+        finish();
         return;
     } else {
         PD.failed++;
@@ -328,6 +347,7 @@ static void from_pass(void)
         char m[400];
         snprintf(m, sizeof m, _("No pass store with entries in %s."), pass_dir());
         UI.status(m);
+        finish();
         return;
     }
     PD.running = 1;
@@ -352,6 +372,7 @@ static void from_keyring(void)
     if (!n) {
         free(it);
         UI.status(_("The keyring gave nothing (none there, it's locked, or none answers)."));
+        finish();
         return;
     }
     static const char *const USERS[] = { "username", "user", "account", "login", "email", "setting-name" };
@@ -396,6 +417,7 @@ static void from_chromium(void)
         if (items)
             passio_wipe(items, PASSIO_MAX);
         free(items);
+        finish();
         return;
     }
     from_items(items, n);
@@ -407,8 +429,10 @@ static void csv_picked(SxApp *app, int code, const char *out, void *data)
     (void) app; (void) code; (void) data;
     char path[4096];
     snprintf(path, sizeof path, "%.*s", (int) strcspn(out ? out : "", "\n"), out ? out : "");
-    if (!*path)
+    if (!*path) {                       /* nothing chosen */
+        finish();
         return;
+    }
     im_begin(_("Import from a CSV file"));
     PassItem *items = calloc(PASSIO_MAX, sizeof *items);
     int n = 0;
@@ -418,6 +442,7 @@ static void csv_picked(SxApp *app, int code, const char *out, void *data)
         if (items)
             passio_wipe(items, PASSIO_MAX);
         free(items);
+        finish();
         return;
     }
     from_items(items, n);
@@ -428,8 +453,10 @@ static void choose(const char *mode, SxRunDone done)
 {
     const char *home = getenv("HOME");
     char *argv[] = { "millersx", "--choose", (char *) mode, (char *) (home ? home : "/"), NULL };
-    if (sx_run_async(UI.app, argv, NULL, NULL, 0, done, NULL) < 0)
+    if (sx_run_async(UI.app, argv, NULL, NULL, 0, done, NULL) < 0) {
         UI.status(_("millerSX isn't there to choose a file."));
+        finish();
+    }
 }
 
 /* ---- from a slynxvault export: its file, then its password ---- */
@@ -438,13 +465,16 @@ static char EXPORT_PATH[4096];
 static void export_file_pw(int button, const char *text, int ticked, void *data)
 {
     (void) ticked; (void) data;
-    if (button != 1 || !text || !*text)
+    if (button != 1 || !text || !*text) {
+        finish();
         return;
+    }
     Vault other;
     UI.status(_("Opening …"));
     int r = vault_open(&other, EXPORT_PATH, text);
     if (r != 1) {
         UI.status(r == 0 ? _("That's not its password (or the file was changed).") : _("That file isn't a slynxvault export."));
+        finish();
         return;
     }
     im_begin(_("Import from a slynxvault export"));
@@ -461,8 +491,10 @@ static void export_file_picked(SxApp *app, int code, const char *out, void *data
 {
     (void) app; (void) code; (void) data;
     snprintf(EXPORT_PATH, sizeof EXPORT_PATH, "%.*s", (int) strcspn(out ? out : "", "\n"), out ? out : "");
-    if (!*EXPORT_PATH)
+    if (!*EXPORT_PATH) {
+        finish();
         return;
+    }
     const char *const B[] = { _("Cancel"), _("Open") };
     SxAskOpts o = { .value = "", .select_to = -1, .secret = 1 };
     sx_ask_full(UI.app, UI.win, _("Import from a slynxvault export"), _("The export's password:"), B, 2, &o,
@@ -470,9 +502,12 @@ static void export_file_picked(SxApp *app, int code, const char *out, void *data
 }
 
 /* ---- where from ---- */
+static int PICKED;
+
 static void picked(SxMenu *m, int item, void *data)
 {
     (void) m; (void) item;
+    PICKED = 1;
     switch ((int) (long) data) {
     case 0: from_pass(); break;
     case 1: from_keyring(); break;
@@ -482,15 +517,27 @@ static void picked(SxMenu *m, int item, void *data)
     }
 }
 
+static void menu_check(SxApp *app, void *data)
+{
+    (void) app; (void) data;
+    if (!PICKED)                        /* closed without a choice */
+        finish();
+}
+
+/* the menu says it's done before it runs the chosen item: whether one was chosen is asked a moment
+ * later, once it has had its turn */
 static void menu_done(SxMenu *m, void *data)
 {
     (void) data;
     sx_menu_free(m);
+    sx_after(UI.app, 50, menu_check, NULL);
 }
 
 void import_menu(const VaultUi *ui)
 {
     UI = *ui;
+    ACTIVE = 1;
+    PICKED = 0;
     SxMenu *m = sx_menu_new(UI.app);
     sx_menu_add(m, _("From pass (~/.password-store)"), picked, (void *) 0L);
     sx_menu_add(m, _("From the keyring (a copy)"), picked, (void *) 1L);
@@ -509,12 +556,14 @@ static void export_again(int button, const char *text, int ticked, void *data)
     (void) ticked; (void) data;
     if (button != 1 || !text) {
         sx_wipe(OUT_PW, sizeof OUT_PW);
+        finish();
         return;
     }
     int same = !strcmp(text, OUT_PW);
     if (!same) {
         sx_wipe(OUT_PW, sizeof OUT_PW);
         UI.status(_("The two don't match: nothing exported."));
+        finish();
         return;
     }
     UI.status(_("Exporting …"));
@@ -527,6 +576,7 @@ static void export_again(int button, const char *text, int ticked, void *data)
     else
         snprintf(msg, sizeof msg, _("Couldn't write %s."), OUT_PATH);
     UI.status(msg);
+    finish();
 }
 
 static int chars(const char *s)
@@ -540,12 +590,15 @@ static int chars(const char *s)
 static void export_pw(int button, const char *text, int ticked, void *data)
 {
     (void) ticked; (void) data;
-    if (button != 1 || !text)
+    if (button != 1 || !text) {
+        finish();
         return;
+    }
     if (chars(text) < VAULT_MIN_PASSWORD) {
         char m[200];
         snprintf(m, sizeof m, _("At least %d characters: nothing exported."), VAULT_MIN_PASSWORD);
         UI.status(m);
+        finish();
         return;
     }
     snprintf(OUT_PW, sizeof OUT_PW, "%s", text);
@@ -558,8 +611,10 @@ static void out_picked(SxApp *app, int code, const char *out, void *data)
 {
     (void) app; (void) code; (void) data;
     snprintf(OUT_PATH, sizeof OUT_PATH, "%.*s", (int) strcspn(out ? out : "", "\n"), out ? out : "");
-    if (!*OUT_PATH)
+    if (!*OUT_PATH) {
+        finish();
         return;
+    }
     char q[300];
     snprintf(q, sizeof q, _("The export's own password (at least %d characters). Import asks for it, here or on "
                             "another machine:"),
@@ -572,10 +627,13 @@ static void out_picked(SxApp *app, int code, const char *out, void *data)
 void export_start(const VaultUi *ui)
 {
     UI = *ui;
+    ACTIVE = 1;
     const char *home = getenv("HOME");
     char *argv[] = { "millersx", "--choose", "save", "slynxvault-export", (char *) (home ? home : "/"), NULL };
-    if (sx_run_async(UI.app, argv, NULL, NULL, 0, out_picked, NULL) < 0)
+    if (sx_run_async(UI.app, argv, NULL, NULL, 0, out_picked, NULL) < 0) {
         UI.status(_("millerSX isn't there to choose a file."));
+        finish();
+    }
 }
 
 void import_forget(void)
@@ -583,6 +641,7 @@ void import_forget(void)
     PD.running = 0;                     /* a pass import still reading: what comes is dropped */
     free(PD.names);
     PD.names = NULL;
-    im_close();
     sx_wipe(OUT_PW, sizeof OUT_PW);
+    im_close();                         /* and done, if it wasn't */
+    finish();
 }

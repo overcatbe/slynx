@@ -93,7 +93,6 @@ apps/slynxsys/pages/updates.c
 apps/slynxsys/pages/web.c
 apps/slynxsys/pages/wireguard.c
 apps/slynxsys/pass.c
-apps/slynxsys/passdlg.c
 apps/slynxsys/passio.c
 apps/slynxsys/sound.c
 apps/slynxsys/sshkeygen.c

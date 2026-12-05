@@ -297,6 +297,8 @@ static int write_all(int fd, const unsigned char *p, size_t n)
     return 1;
 }
 
+static void stamp_of(const char *path, long long st[3]);
+
 int vault_save(Vault *v)
 {
     if (!v->open)
@@ -331,6 +333,7 @@ int vault_save(Vault *v)
             unlink(tmp);
         return -1;
     }
+    stamp_of(v->path, v->stamp);        /* this is ours now: not "changed elsewhere" */
     return 1;
 }
 
@@ -365,10 +368,43 @@ static int read_file(const char *path, unsigned char **out, size_t *len)
     return 1;
 }
 
+static void stamp_of(const char *path, long long st[3])
+{
+    struct stat b;
+    if (stat(path, &b) != 0) {
+        st[0] = st[1] = st[2] = -1;
+        return;
+    }
+    st[0] = (long long) b.st_ino;
+    st[1] = (long long) b.st_size;
+    st[2] = (long long) b.st_mtim.tv_sec * 1000000000LL + b.st_mtim.tv_nsec;
+}
+
+int vault_changed(const Vault *v)
+{
+    long long now[3];
+    stamp_of(v->path, now);
+    return v->open && memcmp(now, v->stamp, sizeof now) != 0;
+}
+
 static int derive(Vault *v, const char *password)
 {
     mlock(v->key, sizeof v->key);       /* never swapped out (best effort) */
     return sx_argon2id(password, strlen(password), v->salt, v->t_cost, v->m_cost, v->lanes, v->key);
+}
+
+/* the file's sealed part opened with v's key, into v's entries: 1 ok, 0 not this key or changed */
+static int unseal_entries(Vault *v, const unsigned char *f, size_t len)
+{
+    size_t sealed_len = len - HEADER - 16;
+    unsigned char *plain = malloc(sealed_len ? sealed_len : 1);
+    int r = 0;
+    if (plain && sx_unseal(v->key, f + 36, f, HEADER, f + HEADER, sealed_len, f + len - 16, plain)) {
+        r = entries_in(v, plain, sealed_len) ? 1 : 0;
+        sx_wipe(plain, sealed_len);
+    }
+    free(plain);
+    return r;
 }
 
 int vault_create(Vault *v, const char *path, const char *password)
@@ -409,21 +445,45 @@ int vault_open(Vault *v, const char *path, const char *password)
         return 0;
     }
     memcpy(v->salt, f + 20, 16);
-    size_t sealed_len = len - HEADER - 16;
-    unsigned char *plain = malloc(sealed_len ? sealed_len : 1);
-    int r = 0;
-    if (plain && derive(v, password) &&
-        sx_unseal(v->key, f + 36, f, HEADER, f + HEADER, sealed_len, f + len - 16, plain)) {
-        r = entries_in(v, plain, sealed_len) ? 1 : 0;
-        sx_wipe(plain, sealed_len);
-    }
-    free(plain);
+    int r = derive(v, password) ? unseal_entries(v, f, len) : 0;
     free(f);
     if (r != 1) {
         vault_close(v);
         return r;
     }
     v->open = 1;
+    stamp_of(path, v->stamp);
+    return 1;
+}
+
+int vault_reload(Vault *v)
+{
+    if (!v->open)
+        return 0;
+    unsigned char *f;
+    size_t len;
+    long long st[3];
+    stamp_of(v->path, st);
+    if (!read_file(v->path, &f, &len))
+        return 0;
+    /* the same salt and settings: the key it has opens it; else it's another password's */
+    int same = memcmp(f, MAGIC, 8) == 0 && get32(f + 8) == v->t_cost && get32(f + 12) == v->m_cost &&
+               get32(f + 16) == v->lanes && memcmp(f + 20, v->salt, 16) == 0;
+    Vault fresh = *v;                   /* the key and the settings; the entries read anew */
+    fresh.e = NULL;
+    fresh.n = 0;
+    int r = same ? unseal_entries(&fresh, f, len) : 0;
+    free(f);
+    if (r != 1) {
+        free_entries(&fresh);
+        sx_wipe(fresh.key, sizeof fresh.key);
+        return 0;
+    }
+    free_entries(v);
+    v->e = fresh.e;
+    v->n = fresh.n;
+    memcpy(v->stamp, st, sizeof st);
+    sx_wipe(fresh.key, sizeof fresh.key);
     return 1;
 }
 
