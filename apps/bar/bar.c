@@ -92,6 +92,7 @@ static struct {
     int sh_s, sh_tasks, sh_tray;        /* … so each is on it or not */
     int sh_desks, sh_net, sh_snd, sh_clip, sh_clock, sh_bat;
     int grouping;                       /* the windows: one button per program */
+    int desk_flyout;                    /* the mouse resting on a workspace's number: its windows, small */
     char clock_mode[16];                /* time, date, seconds, none */
     int clock_timer;
     SxWidget *clock2;                   /* standing: the date under the time */
@@ -228,6 +229,7 @@ static void conf_read(void)
     B.sh_bat = has[L_BAT];
     B.sh_clock = has[L_CLOCK];
     B.grouping = sx_setting_bool(P, "group", 0);
+    B.desk_flyout = sx_setting_bool(P, "desk-flyout", 0);
     const char *h12 = sx_setting_get("cal", "hours");   /* slynxcal's setting, the clock's too */
     B.hours12 = h12 && !strcmp(h12, "12");
     const char *c = sx_setting_get(P, "clock");
@@ -567,10 +569,14 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
     }
 }
 
+static void fly_hover(int desk);
+
 static void cell_motion(SxWidget *w, int x, int y)
 {
     (void) y;
     Cell *k = (Cell *) w;
+    if (k->kind == K_DESK && B.desk_flyout)
+        fly_hover(k->index);
     if (k->kind == K_NET || k->kind == K_SND || k->kind == K_CLIP || k->kind == K_BAT) {
         char tip[400];
         status_tip(k, tip, sizeof tip);
@@ -638,8 +644,11 @@ static long card(Window w, const char *name, long dflt)
     return r;
 }
 
+static void fly_close(void);
+
 static void read_desks(void)
 {
+    fly_close();                        /* its cells go: a flyout of one of them too */
     for (int i = 0; i < B.n_desks; i++) {
         cell_free(B.desk[i]);
         B.desk[i] = NULL;
@@ -1230,6 +1239,211 @@ static void send_wm(Window w, Atom type, long l0)
                                .data.l = { l0, CurrentTime, 0 } } };
     XSendEvent(B.a->dpy, B.a->root, False, SubstructureRedirectMask | SubstructureNotifyMask, &ev);
     XFlush(B.a->dpy);
+}
+
+/* ---- the workspace flyout (desk-flyout, off by default): the mouse resting on a workspace's
+ * number shows that workspace small, beside the bar: each window a frame where it is, its icon and
+ * its title, the one in front marked; a click on one goes to it (slynx-wm goes to its workspace),
+ * elsewhere to the workspace. Only where the windows are: slynx-wm hides other workspaces'
+ * windows, so there are no pictures of them, and keeping some would be bloat ---- */
+#define FLY_MAX 32
+static struct {
+    SxWindow *win;
+    int desk;                           /* the one shown, -1 none */
+    int want;                           /* the number the mouse rests on, -1 none … */
+    long long since;                    /* … since when (ms) */
+    int ticking;
+    int fx, fy, fw, fh;                 /* the flyout on the screen */
+    int n;
+    Window id[FLY_MAX];
+    int x[FLY_MAX], y[FLY_MAX], w[FLY_MAX], h[FLY_MAX];     /* each window's frame on the screen */
+    char title[FLY_MAX][96], letter[FLY_MAX][2];
+    SxImage *icon[FLY_MAX];
+    int active[FLY_MAX];
+} FLY = { .desk = -1, .want = -1 };
+
+static long long fly_now(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (long long) t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
+static void fly_close(void)
+{
+    if (FLY.win) {
+        FLY.win->data = NULL;
+        sx_window_close(FLY.win);
+    }
+    FLY.win = NULL;
+    for (int i = 0; i < FLY.n; i++)
+        if (FLY.icon[i])
+            sx_image_free(FLY.icon[i]);
+    FLY.n = 0;
+    FLY.desk = -1;
+}
+
+/* the screen's rectangle into the flyout's, scaled */
+static void fly_scale(const SxWindow *w, int pad, int *x, int *y, int *ww, int *hh)
+{
+    int sw = DisplayWidth(B.a->dpy, B.a->screen), sh = DisplayHeight(B.a->dpy, B.a->screen);
+    int iw = w->w - 2 * pad, ih = w->h - 2 * pad;
+    *x = pad + (int) ((long) *x * iw / sw), *y = pad + (int) ((long) *y * ih / sh);
+    *ww = (int) ((long) *ww * iw / sw), *hh = (int) ((long) *hh * ih / sh);
+}
+
+static void fly_paint(SxWindow *w, SxCanvas *c, void *data)
+{
+    (void) data;
+    SxApp *a = B.a;
+    SxTheme *t = &a->theme;
+    int pad = sx_px(a, 8);
+    sx_rrect_border(c, &t->bg, &t->border, 0, 0, w->w, w->h, sx_px(a, t->radius), 1);
+    sx_fill(c, &t->sidebar, pad, pad, w->w - 2 * pad, w->h - 2 * pad);     /* the screen */
+    if (!FLY.n) {
+        const char *e = _("Empty");
+        int tw = sx_text_width(a, a->font_small, e);
+        sx_text(c, a->font_small, &t->dim, (w->w - tw) / 2, (w->h - sx_font_height(a->font_small)) / 2, e);
+        return;
+    }
+    for (int i = 0; i < FLY.n; i++) {   /* bottom to top, as they lie */
+        int x = FLY.x[i], y = FLY.y[i], ww = FLY.w[i], hh = FLY.h[i];
+        fly_scale(w, pad, &x, &y, &ww, &hh);
+        if (ww < 4 || hh < 4)
+            continue;
+        sx_fill(c, FLY.active[i] ? &t->accent : &t->border, x, y, ww, hh);
+        sx_fill(c, &t->surface, x + 1, y + 1, ww - 2, hh - 2);
+        int is = sx_px(a, 16) < hh - 4 ? sx_px(a, 16) : hh - 4, ix = x + sx_px(a, 3), iy = y + sx_px(a, 3);
+        if (is >= 8 && FLY.icon[i])
+            sx_image_draw(c, FLY.icon[i], ix, iy, is, is);
+        int tx = ix + (is >= 8 ? is + sx_px(a, 4) : 0), room = x + ww - tx - sx_px(a, 3);
+        if (room > sx_px(a, 20) && hh >= sx_font_height(a->font_small) + 4) {
+            char fit[120];
+            sx_text_fit(a, a->font_small, FLY.title[i], room, fit, sizeof fit);
+            sx_text(c, a->font_small, &t->fg, tx, iy, fit);
+        }
+    }
+}
+
+/* a click: on a window (the topmost there) it goes to it, elsewhere to the workspace */
+static void fly_press(SxWidget *wd, int px, int py, int button)
+{
+    if (button != Button1 || FLY.desk < 0)
+        return;
+    int pad = sx_px(B.a, 8);
+    Window pick = None;
+    for (int i = FLY.n - 1; i >= 0 && !pick; i--) {
+        int x = FLY.x[i], y = FLY.y[i], ww = FLY.w[i], hh = FLY.h[i];
+        fly_scale(wd->win, pad, &x, &y, &ww, &hh);
+        if (px >= x && py >= y && px < x + ww && py < y + hh)
+            pick = FLY.id[i];
+    }
+    if (pick)
+        send_wm(pick, atom("_NET_ACTIVE_WINDOW"), 2);
+    else
+        send_wm(B.a->root, atom("_NET_CURRENT_DESKTOP"), FLY.desk);
+    fly_close();
+}
+
+static const SxClass FLY_VIEW = { .name = "workspace flyout", .press = fly_press };
+
+static void fly_open(int desk)
+{
+    fly_close();
+    if (desk < 0 || desk >= B.n_desks || !B.desk[desk])
+        return;
+    /* that workspace's windows, bottom to top; minimised ones aren't there to see */
+    unsigned long n = 0, na = 0;
+    Window *list = prop(B.a->root, atom("_NET_CLIENT_LIST_STACKING"), XA_WINDOW, &n);
+    if (!list)
+        list = prop(B.a->root, atom("_NET_CLIENT_LIST"), XA_WINDOW, &n);
+    Window *act = prop(B.a->root, atom("_NET_ACTIVE_WINDOW"), XA_WINDOW, &na);
+    Window active = act && na ? act[0] : None;
+    for (unsigned long i = 0; list && i < n && FLY.n < FLY_MAX; i++) {
+        long d = card(list[i], "_NET_WM_DESKTOP", -1);
+        if ((d != desk && d != 0xFFFFFFFFL) || minimized(list[i]))
+            continue;
+        XWindowAttributes wa;
+        Window child;
+        int rx, ry;
+        if (!XGetWindowAttributes(B.a->dpy, list[i], &wa) ||
+            !XTranslateCoordinates(B.a->dpy, list[i], B.a->root, 0, 0, &rx, &ry, &child))
+            continue;
+        unsigned long ne = 0;           /* its frame around it (slynx-wm says how wide) */
+        long *ext = (long *) prop(list[i], atom("_NET_FRAME_EXTENTS"), XA_CARDINAL, &ne);
+        long l = 0, r = 0, top = 0, bot = 0;
+        if (ext && ne == 4)
+            l = ext[0], r = ext[1], top = ext[2], bot = ext[3];
+        if (ext)
+            XFree(ext);
+        int k = FLY.n++;
+        FLY.id[k] = list[i];
+        FLY.x[k] = rx - (int) l, FLY.y[k] = ry - (int) top;
+        FLY.w[k] = wa.width + (int) (l + r), FLY.h[k] = wa.height + (int) (top + bot);
+        title_of(list[i], FLY.title[k], sizeof FLY.title[0]);
+        FLY.icon[k] = icon_of(list[i], FLY.letter[k], FLY.title[k]);
+        FLY.active[k] = list[i] == active;
+    }
+    if (list)
+        XFree(list);
+    if (act)
+        XFree(act);
+    int sw = DisplayWidth(B.a->dpy, B.a->screen), sh = DisplayHeight(B.a->dpy, B.a->screen);
+    int pw = sx_px(B.a, 300), ph = pw * sh / sw + 2 * sx_px(B.a, 8) - 2 * sx_px(B.a, 8) * sh / sw;
+    beside(&B.desk[desk]->base, pw, ph, sx_px(B.a, 4), &FLY.fx, &FLY.fy);
+    FLY.fw = pw, FLY.fh = ph;
+    FLY.win = sx_bubble_new(B.a, FLY.fx, FLY.fy, pw, ph, fly_paint, NULL, &FLY);
+    if (!FLY.win)
+        return;
+    SxWidget *view = calloc(1, sizeof *view);
+    view->cls = &FLY_VIEW;
+    view->visible = 1;
+    sx_window_add(FLY.win, view);
+    sx_widget_place(view, 0, 0, pw, ph);
+    FLY.desk = desk;
+}
+
+/* while the mouse is near: on a number long enough (0.4 s), its flyout; on the flyout, it stays;
+ * anywhere else, it goes and nothing is watched any more */
+static void fly_tick(SxApp *app, void *data)
+{
+    (void) data;
+    Window r, ch;
+    int px, py, wx, wy;
+    unsigned mask;
+    XQueryPointer(app->dpy, app->root, &r, &ch, &px, &py, &wx, &wy, &mask);
+    int over = -1;
+    for (int i = 0; i < B.n_desks; i++) {
+        SxWidget *c = &B.desk[i]->base;
+        if (px >= B.bx + c->x && py >= B.by + c->y && px < B.bx + c->x + c->w && py < B.by + c->y + c->h)
+            over = i;
+    }
+    int on_fly = FLY.win && px >= FLY.fx && py >= FLY.fy && px < FLY.fx + FLY.fw && py < FLY.fy + FLY.fh;
+    if (over < 0 && !on_fly) {
+        fly_close();
+        FLY.want = -1;
+        FLY.ticking = 0;
+        return;
+    }
+    if (over >= 0 && over != FLY.want) {
+        FLY.want = over;
+        FLY.since = fly_now();
+    }
+    if (over >= 0 && over != FLY.desk && fly_now() - FLY.since >= 400)
+        fly_open(over);
+    sx_after(app, 120, fly_tick, NULL);
+}
+
+static void fly_hover(int desk)
+{
+    if (desk != FLY.want) {
+        FLY.want = desk;
+        FLY.since = fly_now();
+    }
+    if (!FLY.ticking) {
+        FLY.ticking = 1;
+        sx_after(B.a, 120, fly_tick, NULL);
+    }
 }
 
 static void on_group_pick(SxMenu *m, int item, void *data)

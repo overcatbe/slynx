@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 10:08+0200\n"
+"POT-Creation-Date: 2026-12-05 10:17+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: German\n"
@@ -549,7 +549,8 @@ msgstr "Löschen"
 msgid "Chats with %s"
 msgstr ""
 
-#: apps/aicovesx/history.c:989 apps/aicovesx/jobwin.c:837 apps/files/main.c:717
+#: apps/aicovesx/history.c:989 apps/aicovesx/jobwin.c:837 apps/bar/bar.c:1304
+#: apps/files/main.c:717
 msgid "Empty"
 msgstr "Leer"
 
@@ -2494,183 +2495,183 @@ msgstr ""
 msgid "Don't split"
 msgstr ""
 
-#: apps/bar/bar.c:415
+#: apps/bar/bar.c:417
 #, c-format
 msgid " · VPN: %s"
 msgstr " · VPN: %s"
 
-#: apps/bar/bar.c:417
+#: apps/bar/bar.c:419
 #, c-format
 msgid "NetworkManager isn't running."
 msgstr "NetworkManager läuft nicht."
 
-#: apps/bar/bar.c:419
+#: apps/bar/bar.c:421
 #, c-format
 msgid "Wi-Fi: %s (%d %%)%s · right click: VPNs"
 msgstr "WLAN: %s (%d %%)%s · Rechtsklick: VPNs"
 
-#: apps/bar/bar.c:421
+#: apps/bar/bar.c:423
 #, c-format
 msgid "Cable: %s%s%s%s%s · right click: VPNs"
 msgstr "Kabel: %s%s%s%s%s · Rechtsklick: VPNs"
 
-#: apps/bar/bar.c:424
+#: apps/bar/bar.c:426
 #, c-format
 msgid "Connected: %s%s · right click: VPNs"
 msgstr "Verbunden: %s%s · Rechtsklick: VPNs"
 
-#: apps/bar/bar.c:426 apps/control/control.c:655
+#: apps/bar/bar.c:428 apps/control/control.c:655
 #: apps/slynxsys/pages/network.c:222
 #, c-format
 msgid "Connecting …"
 msgstr "Verbinde …"
 
-#: apps/bar/bar.c:428
+#: apps/bar/bar.c:430
 #, c-format
 msgid "No network. · right click: VPNs"
 msgstr "Kein Netz. · Rechtsklick: VPNs"
 
-#: apps/bar/bar.c:432
+#: apps/bar/bar.c:434
 #, c-format
 msgid "No sound server."
 msgstr "Kein Soundserver."
 
-#: apps/bar/bar.c:434
+#: apps/bar/bar.c:436
 #, c-format
 msgid ""
 "%s%d %% · %s · click: volume · wheel: louder, quieter · middle click: mute"
 msgstr ""
 "%s%d %% · %s · Klick: Lautstärke · Rad: lauter, leiser · Mittelklick: stumm"
 
-#: apps/bar/bar.c:434
+#: apps/bar/bar.c:436
 msgid "Muted · "
 msgstr "Stumm · "
 
-#: apps/bar/bar.c:437
+#: apps/bar/bar.c:439
 #, c-format
 msgid "slynxclip keeps what you copied · click: what you copied before"
 msgstr ""
 "slynxclip merkt sich, was du kopierst · Klick: was du vorher kopiert hast"
 
-#: apps/bar/bar.c:442
+#: apps/bar/bar.c:444
 #, c-format
 msgid "%d h %02d min"
 msgstr "%d h %02d min"
 
-#: apps/bar/bar.c:444
+#: apps/bar/bar.c:446
 #, c-format
 msgid "%d min"
 msgstr "%d min"
 
-#: apps/bar/bar.c:446
+#: apps/bar/bar.c:448
 #, c-format
 msgid "Battery %d %% · charging, up to %d %% in about %s"
 msgstr "Akku %d %% · lädt, bis %d %% in etwa %s"
 
-#: apps/bar/bar.c:448
+#: apps/bar/bar.c:450
 #, c-format
 msgid "Battery %d %% · charging, full in about %s"
 msgstr "Akku %d %% · lädt, voll in etwa %s"
 
-#: apps/bar/bar.c:448
+#: apps/bar/bar.c:450
 #, c-format
 msgid "Battery %d %% · charging"
 msgstr "Akku %d %% · lädt"
 
-#: apps/bar/bar.c:451
+#: apps/bar/bar.c:453
 #, c-format
 msgid "Battery %d %% · plugged in, held at %d %% (charge limit)"
 msgstr "Akku %d %% · am Netz, gehalten bei %d %% (Ladegrenze)"
 
-#: apps/bar/bar.c:453
+#: apps/bar/bar.c:455
 #, c-format
 msgid "Battery %d %% · plugged in"
 msgstr "Akku %d %% · am Netz"
 
-#: apps/bar/bar.c:455
+#: apps/bar/bar.c:457
 #, c-format
 msgid "Battery %d %% · on battery, about %s left"
 msgstr "Akku %d %% · im Akkubetrieb, noch etwa %s"
 
-#: apps/bar/bar.c:455
+#: apps/bar/bar.c:457
 #, c-format
 msgid "Battery %d %% · on battery"
 msgstr "Akku %d %% · im Akkubetrieb"
 
-#: apps/bar/bar.c:458
+#: apps/bar/bar.c:460
 msgid " · click: Power"
 msgstr " · Klick: Energie"
 
-#: apps/bar/bar.c:460
+#: apps/bar/bar.c:462
 msgid "click: the calendar · right click: its settings"
 msgstr "Klick: der Kalender · Rechtsklick: seine Einstellungen"
 
-#: apps/bar/bar.c:583
+#: apps/bar/bar.c:589
 #, c-format
 msgid "%d more window"
 msgid_plural "%d more windows"
 msgstr[0] "%d weiteres Fenster"
 msgstr[1] "%d weitere Fenster"
 
-#: apps/bar/bar.c:584
+#: apps/bar/bar.c:590
 #, c-format
 msgid "%d more launcher"
 msgid_plural "%d more launchers"
 msgstr[0] "%d weiterer Starter"
 msgstr[1] "%d weitere Starter"
 
-#: apps/bar/bar.c:998
+#: apps/bar/bar.c:1007
 msgid "The VPN didn't stop"
 msgstr "Das VPN hat nicht gestoppt"
 
-#: apps/bar/bar.c:998
+#: apps/bar/bar.c:1007
 msgid "The VPN didn't start"
 msgstr "Das VPN ist nicht gestartet"
 
-#: apps/bar/bar.c:1022
+#: apps/bar/bar.c:1031
 msgid "No VPN saved"
 msgstr "Kein VPN gespeichert"
 
-#: apps/bar/bar.c:1022
+#: apps/bar/bar.c:1031
 msgid "NetworkManager isn't running"
 msgstr "NetworkManager läuft nicht"
 
-#: apps/bar/bar.c:1026
+#: apps/bar/bar.c:1035
 msgid "Network settings …"
 msgstr "Netzwerkeinstellungen …"
 
-#: apps/bar/bar.c:1044
+#: apps/bar/bar.c:1053
 msgid "Nothing copied yet"
 msgstr "Noch nichts kopiert"
 
-#: apps/bar/bar.c:1045
+#: apps/bar/bar.c:1054
 msgid "The history is off"
 msgstr "Der Verlauf ist aus"
 
-#: apps/bar/bar.c:1049
+#: apps/bar/bar.c:1058
 msgid "slynxclip settings …"
 msgstr "slynxclip-Einstellungen …"
 
-#: apps/bar/bar.c:1106 apps/bar/bar.c:1157 apps/control/control.c:643
+#: apps/bar/bar.c:1115 apps/bar/bar.c:1166 apps/control/control.c:643
 #, c-format
 msgid "No sound server"
 msgstr "Kein Soundserver"
 
-#: apps/bar/bar.c:1160 apps/slynxsys/pages/sound.c:202
+#: apps/bar/bar.c:1169 apps/slynxsys/pages/sound.c:202
 #: apps/slynxsys/pages/sound.c:214 apps/slynxsys/pages/sound.c:224
 #: apps/slynxsys/pages/sound.c:239
 msgid "Mute"
 msgstr "Stumm"
 
-#: apps/bar/bar.c:1162
+#: apps/bar/bar.c:1171
 msgid "Sound settings …"
 msgstr "Toneinstellungen …"
 
-#: apps/bar/bar.c:2058 apps/slynxsys/pages/programs.c:1400
+#: apps/bar/bar.c:2272 apps/slynxsys/pages/programs.c:1401
 msgid "slynxbar"
 msgstr "slynxbar"
 
-#: apps/bar/bar.c:2074 apps/control/control.c:1105
+#: apps/bar/bar.c:2288 apps/control/control.c:1105
 msgid "00:00"
 msgstr "00:00"
 
@@ -6893,7 +6894,7 @@ msgstr "Tetradisch"
 #: apps/slynxsys/pages/defaults.c:210 apps/slynxsys/pages/menu.c:531
 #: apps/slynxsys/pages/programs.c:586 apps/slynxsys/pages/programs.c:613
 #: apps/slynxsys/pages/programs.c:683 apps/slynxsys/pages/programs.c:704
-#: apps/slynxsys/pages/programs.c:843 apps/slynxsys/pages/programs.c:1400
+#: apps/slynxsys/pages/programs.c:843 apps/slynxsys/pages/programs.c:1401
 #: apps/slynxsys/pages/terminal.c:813
 msgid "Desktop"
 msgstr "Desktop"
@@ -7407,11 +7408,11 @@ msgstr "Die anderen"
 msgid "   (a file of your own decides)"
 msgstr "   (eine eigene Datei entscheidet)"
 
-#: apps/slynxsys/pages/autostart.c:258 apps/slynxsys/pages/programs.c:1435
+#: apps/slynxsys/pages/autostart.c:258 apps/slynxsys/pages/programs.c:1436
 msgid "At login"
 msgstr "Beim Anmelden"
 
-#: apps/slynxsys/pages/autostart.c:258 apps/slynxsys/pages/programs.c:1436
+#: apps/slynxsys/pages/autostart.c:258 apps/slynxsys/pages/programs.c:1437
 msgid "On demand"
 msgstr "Bei Bedarf"
 
@@ -7492,14 +7493,14 @@ msgstr "Gespeichert: Es startet bei deiner nächsten Anmeldung."
 #: apps/slynxsys/pages/input.c:390 apps/slynxsys/pages/keys.c:478
 #: apps/slynxsys/pages/monitor.c:417 apps/slynxsys/pages/network.c:724
 #: apps/slynxsys/pages/pages.c:90 apps/slynxsys/pages/power.c:388
-#: apps/slynxsys/pages/programs.c:1442 apps/slynxsys/pages/sensors.c:223
+#: apps/slynxsys/pages/programs.c:1443 apps/slynxsys/pages/sensors.c:223
 #: apps/slynxsys/pages/services.c:194 apps/slynxsys/pages/sound.c:292
 #: lib/apps.c:34
 msgid "System"
 msgstr "System"
 
 #: apps/slynxsys/pages/autostart.c:399 apps/slynxsys/pages/pages.c:89
-#: apps/slynxsys/pages/programs.c:1442
+#: apps/slynxsys/pages/programs.c:1443
 msgid "Startup"
 msgstr "Autostart"
 
@@ -7548,7 +7549,7 @@ msgstr "Noch nichts angeheftet: Hak links Programme an."
 
 #: apps/slynxsys/pages/control.c:182 apps/slynxsys/pages/docs.c:860
 #: apps/slynxsys/pages/menu.c:446 apps/slynxsys/pages/pages.c:83
-#: apps/slynxsys/pages/programs.c:532 apps/slynxsys/pages/programs.c:1424
+#: apps/slynxsys/pages/programs.c:532 apps/slynxsys/pages/programs.c:1425
 msgid "Programs"
 msgstr "Programme"
 
@@ -10517,7 +10518,7 @@ msgid "Clipboard"
 msgstr "Zwischenablage"
 
 #: apps/slynxsys/pages/programs.c:933 apps/slynxsys/pages/programs.c:1239
-#: apps/slynxsys/pages/programs.c:1374
+#: apps/slynxsys/pages/programs.c:1375
 msgid "Top"
 msgstr "Oben"
 
@@ -10526,7 +10527,7 @@ msgid "Left side"
 msgstr "Linke Seite"
 
 #: apps/slynxsys/pages/programs.c:934 apps/slynxsys/pages/programs.c:1239
-#: apps/slynxsys/pages/programs.c:1374
+#: apps/slynxsys/pages/programs.c:1375
 msgid "Bottom"
 msgstr "Unten"
 
@@ -10541,7 +10542,8 @@ msgstr "Die offenen Fenster sind von Leiste %d hierher gewandert."
 
 #: apps/slynxsys/pages/programs.c:1122 apps/slynxsys/pages/programs.c:1141
 msgid "A drawer's name can't be empty or have , ; [ ] | = in it."
-msgstr "Der Name einer Schublade darf nicht leer sein und kein , ; [ ] | = enthalten."
+msgstr ""
+"Der Name einer Schublade darf nicht leer sein und kein , ; [ ] | = enthalten."
 
 #: apps/slynxsys/pages/programs.c:1170
 msgid "New drawer"
@@ -10563,7 +10565,7 @@ msgstr "Die Schublade entfernen, mit ihren Programmen"
 msgid "Remove from this bar"
 msgstr "Von dieser Leiste entfernen"
 
-#: apps/slynxsys/pages/programs.c:1198 apps/slynxsys/pages/programs.c:1295
+#: apps/slynxsys/pages/programs.c:1198 apps/slynxsys/pages/programs.c:1296
 msgid "New drawer…"
 msgstr "Neue Schublade…"
 
@@ -10571,12 +10573,12 @@ msgstr "Neue Schublade…"
 msgid "Show this bar"
 msgstr "Diese Leiste zeigen"
 
-#: apps/slynxsys/pages/programs.c:1239 apps/slynxsys/pages/programs.c:1375
+#: apps/slynxsys/pages/programs.c:1239 apps/slynxsys/pages/programs.c:1376
 #: apps/slynxsys/pages/screen.c:635
 msgid "Left"
 msgstr "Links"
 
-#: apps/slynxsys/pages/programs.c:1239 apps/slynxsys/pages/programs.c:1375
+#: apps/slynxsys/pages/programs.c:1239 apps/slynxsys/pages/programs.c:1376
 #: apps/slynxsys/pages/screen.c:635
 msgid "Right"
 msgstr "Rechts"
@@ -10599,7 +10601,12 @@ msgid ""
 "thick it is in pixels (its height, or its width at the left or right), 20 at "
 "least; its icons and text follow. 0: as the font asks. Left and right: a "
 "standing bar, icons only unless it is wide."
-msgstr "Ein Rand, eine Leiste: ein Rand mit einer anderen Leiste kann nicht der dieser sein. Größe: wie dick sie ist, in Pixeln (ihre Höhe, oder links und rechts ihre Breite), mindestens 20; Symbole und Text passen sich an. 0: wie die Schrift es verlangt. Links und rechts: eine stehende Leiste, nur Symbole, außer sie ist breit."
+msgstr ""
+"Ein Rand, eine Leiste: ein Rand mit einer anderen Leiste kann nicht der "
+"dieser sein. Größe: wie dick sie ist, in Pixeln (ihre Höhe, oder links und "
+"rechts ihre Breite), mindestens 20; Symbole und Text passen sich an. 0: wie "
+"die Schrift es verlangt. Links und rechts: eine stehende Leiste, nur "
+"Symbole, außer sie ist breit."
 
 #: apps/slynxsys/pages/programs.c:1249
 msgid "Always visible"
@@ -10633,60 +10640,68 @@ msgstr "Mit Sekunden (14:05:09)"
 msgid "Open windows: one button per program"
 msgstr "Offene Fenster: ein Knopf pro Programm"
 
-#: apps/slynxsys/pages/programs.c:1268
+#: apps/slynxsys/pages/programs.c:1258
+msgid "Workspaces: their windows, small, when the mouse rests on a number"
+msgstr "Arbeitsflächen: ihre Fenster, klein, wenn die Maus auf einer Nummer ruht"
+
+#: apps/slynxsys/pages/programs.c:1269
 msgid "Bar 1"
 msgstr "Leiste 1"
 
-#: apps/slynxsys/pages/programs.c:1268
+#: apps/slynxsys/pages/programs.c:1269
 msgid "Bar 2"
 msgstr "Leiste 2"
 
-#: apps/slynxsys/pages/programs.c:1268
+#: apps/slynxsys/pages/programs.c:1269
 msgid "Bar 3"
 msgstr "Leiste 3"
 
-#: apps/slynxsys/pages/programs.c:1268
+#: apps/slynxsys/pages/programs.c:1269
 msgid "Bar 4"
 msgstr "Leiste 4"
 
-#: apps/slynxsys/pages/programs.c:1279
+#: apps/slynxsys/pages/programs.c:1280
 msgid "What can be on a bar"
 msgstr "Was auf eine Leiste kann"
 
-#: apps/slynxsys/pages/programs.c:1280
+#: apps/slynxsys/pages/programs.c:1281
 msgid "Find…"
 msgstr "Suchen…"
 
-#: apps/slynxsys/pages/programs.c:1289
+#: apps/slynxsys/pages/programs.c:1290
 msgid "This bar"
 msgstr "Diese Leiste"
 
-#: apps/slynxsys/pages/programs.c:1313
+#: apps/slynxsys/pages/programs.c:1314
 msgid "Widgets"
 msgstr "Elemente"
 
-#: apps/slynxsys/pages/programs.c:1346
+#: apps/slynxsys/pages/programs.c:1347
 #, c-format
 msgid ""
 "%s is on bar %d now, at the end of its left side: put it where you like, "
 "then Apply."
-msgstr "%s ist jetzt auf Leiste %d, am Ende ihrer linken Seite: schieb es, wohin du willst, dann Übernehmen."
+msgstr ""
+"%s ist jetzt auf Leiste %d, am Ende ihrer linken Seite: schieb es, wohin du "
+"willst, dann Übernehmen."
 
-#: apps/slynxsys/pages/programs.c:1376
+#: apps/slynxsys/pages/programs.c:1377
 #, c-format
 msgid ""
 "Not saved: bar %d and bar %d are both on one edge (%s). One edge, one bar."
-msgstr "Nicht gespeichert: Leiste %d und Leiste %d sind beide am selben Rand (%s). Ein Rand, eine Leiste."
+msgstr ""
+"Nicht gespeichert: Leiste %d und Leiste %d sind beide am selben Rand (%s). "
+"Ein Rand, eine Leiste."
 
-#: apps/slynxsys/pages/programs.c:1388
+#: apps/slynxsys/pages/programs.c:1389
 msgid "Saved, but slynxbar isn't installed."
 msgstr "Gespeichert, aber slynxbar ist nicht installiert."
 
-#: apps/slynxsys/pages/programs.c:1411
+#: apps/slynxsys/pages/programs.c:1412
 msgid "Defaults"
 msgstr "Standards"
 
-#: apps/slynxsys/pages/programs.c:1437 apps/slynxsys/pages/services.c:194
+#: apps/slynxsys/pages/programs.c:1438 apps/slynxsys/pages/services.c:194
 msgid "Services at boot"
 msgstr "Dienste beim Booten"
 
