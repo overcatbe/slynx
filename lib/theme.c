@@ -542,7 +542,6 @@ const char *sx_theme_get_raw(const char *name)
 struct SxThemeFile {
     char name[FILE_VARS][64], value[FILE_VARS][256];
     int n;
-    char resolved[256];
 };
 
 SxThemeFile *sx_theme_file_load(const char *path)
@@ -584,10 +583,10 @@ const char *sx_theme_file_get(SxThemeFile *tf, const char *name)
                 v = DEFAULTS[i][1];
         if (!v)
             return NULL;
-        if (v[0] != '$') {
-            snprintf(tf->resolved, sizeof tf->resolved, "%s", v);
-            return tf->resolved;
-        }
+        if (v[0] != '$')
+            return v;                   /* its own line's (kept as long as tf) or the default: each
+                                         * value its own, not one buffer the next call overwrote (the
+                                         * gallery lost its wallpapers that way) */
         name = v + 1;
     }
     return NULL;

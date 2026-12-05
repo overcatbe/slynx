@@ -26,6 +26,8 @@ The downloads, with the full lists, are on the
   bars; now the bars too, and back out they're on top again (SCerovec). A new window while a
   fullscreen one is in front keeps the bars right; an autohidden bar doesn't pop over a fullscreen
   window when the mouse touches the edge.
+- **The Themes gallery shows each theme's wallpaper** (SCerovec): the previews lost it, a value read
+  from a theme file was overwritten by the next one read (mars's lynx too).
 - **Keys that are taken ask first**: typed or set, a key another action (or one of your own) has
   shows a red note beside it, and Set… or Apply asks "taken by …: use it here instead?"; yes takes it
   from the other, so a key always does one thing (before, a taken key was saved and quietly didn't
