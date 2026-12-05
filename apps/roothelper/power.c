@@ -18,6 +18,7 @@
  *                            the file, tried for up to 30 s, as the battery's limit may show up a
  *                            little after the battery itself */
 #include <dirent.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -121,7 +122,7 @@ static int rc_mode(int on)
 {
     int fd = open(LIMIT_RC, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
     if (fd < 0)
-        return 0;
+        return !on && errno == ENOENT;  /* off, and no script at all: nothing to switch off */
     struct stat st;
     int ok = fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_uid == 0
              && fchmod(fd, on ? (st.st_mode | 0111) & 07777 : st.st_mode & 07666) == 0;
