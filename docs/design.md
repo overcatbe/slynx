@@ -199,8 +199,9 @@ the time a program requests; critical ones stay until clicked. The last 50 are k
 
 The menu, opened by a right-click on the empty desktop.
 
-- Pinned programs and entries on top, then categories (the freedesktop main categories, AI, and
-  user-defined ones); **Show all** lists every installed program.
+- Pinned programs and entries on top, then categories: **slynx** first (slynx's own programs,
+  together; slynxsys stays at the very top), then the freedesktop main categories, AI, and
+  user-defined ones; **Show all** lists every installed program.
 - Open a terminal here; create a folder or file on the desktop.
 - Lock (slynxlock, or whatever locker is installed), log out, restart, shut down; the last three
   ask for confirmation.

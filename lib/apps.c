@@ -26,9 +26,11 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-/* menu order; must match the indexes in MAP below */
+/* menu order; must match the indexes in MAP below. slynx's own programs come first, together (the
+ * system program, slynxsys, stays under Settings: the menu has it at the top anyway); "slynx" is a
+ * name, not translated. */
 const char *SX_CATEGORIES[] = {
-    N_("AI"), N_("Accessories"), N_("Development"), N_("Education"), N_("Games"), N_("Graphics"), N_("Internet"),
+    "slynx", N_("AI"), N_("Accessories"), N_("Development"), N_("Education"), N_("Games"), N_("Graphics"), N_("Internet"),
     N_("Multimedia"), N_("Office"), N_("Science"), N_("Settings"), N_("System"), N_("Other"),
 };
 const int SX_N_CATEGORIES = sizeof SX_CATEGORIES / sizeof SX_CATEGORIES[0];
@@ -36,10 +38,24 @@ const int SX_N_CATEGORIES = sizeof SX_CATEGORIES / sizeof SX_CATEGORIES[0];
 /* freedesktop category -> ours. Checked in this order, not the file's: "Settings;System;" belongs
  * under Settings, and a game that also says "Utility" stays a game. */
 static const struct { const char *fd; int cat; } MAP[] = {
-    { "ArtificialIntelligence", 0 }, { "Settings", 10 }, { "System", 11 }, { "Game", 4 }, { "AudioVideo", 7 },
-    { "Audio", 7 }, { "Video", 7 }, { "Development", 2 }, { "Education", 3 }, { "Graphics", 5 }, { "Network", 6 },
-    { "Office", 8 }, { "Science", 9 }, { "Utility", 1 },
+    { "ArtificialIntelligence", 1 }, { "Settings", 11 }, { "System", 12 }, { "Game", 5 }, { "AudioVideo", 8 },
+    { "Audio", 8 }, { "Video", 8 }, { "Development", 3 }, { "Education", 4 }, { "Graphics", 6 }, { "Network", 7 },
+    { "Office", 9 }, { "Science", 10 }, { "Utility", 2 },
 };
+
+/* slynx's programs, by their desktop file: the "slynx" group */
+static const char *const OURS[] = {
+    "millersx.desktop", "slynxterm.desktop", "slynxedit.desktop", "slynxview.desktop", "slynxshot.desktop",
+    "slynxsvg.desktop", "slynxtraffic.desktop", "aicovesx.desktop",
+};
+
+static int is_ours(const char *id)
+{
+    for (size_t i = 0; i < sizeof OURS / sizeof OURS[0]; i++)
+        if (!strcmp(id, OURS[i]))
+            return 1;
+    return 0;
+}
 
 static int category_of(const char *cats)
 {
@@ -191,7 +207,7 @@ static SxProgram *read_entry(const char *file, const char *id, int all)
         a->icon = icon ? strdup(icon) : NULL;
         a->mimetypes = mimes ? strdup(mimes) : NULL;
         a->terminal = terminal;
-        a->cat = category_of(cats);
+        a->cat = is_ours(id) ? 0 : category_of(cats);
     }
     free(name), free(name_l1), free(name_l2), free(comment), free(exec), free(type), free(cats);
     free(path), free(tryexec), free(only), free(not), free(icon), free(mimes);
