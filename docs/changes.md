@@ -5,6 +5,15 @@ The downloads, with the full lists, are on the
 
 ## Next
 
+- **A full bar keeps its clock**: a bar's layout was cut after 255 characters (about 23 launchers),
+  so the end of it, the clock first, was lost, and slynxsys saved it that way: settings of any
+  length now (put the clock back in slynxsys → slynxbar if it went). A bar that really is full: the
+  right side keeps its place, the launchers that don't fit go behind a **»**, the windows get
+  narrower, then group by program, then go behind their own **»**.
+- **Long menus scroll**: every slynx menu is at most three quarters of the screen; the wheel, the
+  arrows at its ends, Home, End, Page Up and Page Down. The menu has a **slynx** group with slynx's
+  own programs.
+- **slynxcontrol** says how many windows more there are than cards.
 - **Off after install, one switch each**: the firewall, the traffic guard, the D-Bus guard (On demand)
   and the frame rate limit. Switched on: on now and at every boot or login; off: off in both. The
   firewall's and the guard's separate "On at boot" are gone; slynxtraffic's Start and Stop are the

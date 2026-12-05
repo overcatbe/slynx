@@ -19,12 +19,15 @@ Apply and Revert at the bottom.
 The classic Blackbox/Fluxbox menu, but you can finally edit it with a UI.
 
 A right click on the empty desktop opens it, at the mouse: slynxsys at the top, your programs in
-your categories, a terminal here, Create folder / file, Lock, Suspend, Hibernate (only when the
+your categories (slynx's own programs together under slynx, first), a terminal here, Create folder / file, Lock, Suspend, Hibernate (only when the
 machine can: swap and resume set up), Log out, Restart and Shut down (the last three ask first).
 
 What it shows and in which order is set in [slynxsys → Programs → slynxnav](page:desktop/slynxnav): tick or drag programs
 into your menu, sort it by dragging, right click there for categories. Show all, in the menu,
 shows every program for a moment.
+
+A menu longer than three quarters of the screen scrolls: the wheel, the mouse resting on the arrow
+at its top or bottom, or the keys (↑ ↓, Home, End, Page Up, Page Down). The same in every slynx menu.
 
 ## slynxcontrol: everything on the Super key
 
@@ -32,7 +35,8 @@ Tap Super (the Windows key), or the round handle in touch mode, and it takes the
 a darkened desktop: your computer's name, under it your pinned programs (big enough for fingers),
 **All apps** (every program, A to Z, page by page) and **Settings**; under them every open window
 as a live picture, whichever workspace it is on (a small W2 says where, when you have more than
-one; minimised windows wait here too). On the right the date and time, battery, volume, network,
+one; minimised windows wait here too; past 16 windows the last card says how many more there are:
+the bar or Alt+Tab reach them). On the right the date and time, battery, volume, network,
 the tray and the last three messages. Super again, Esc, a tap on empty space or choosing something
 closes it.
 
@@ -53,6 +57,12 @@ changes), the network, the sound, the clipboard and the date and time.
 - Sound: a click opens a small window with a volume slider, mute and the way to [Sound](page:system/sound);
   the wheel makes it louder or quieter, a middle click mutes.
 - Clipboard: shown while slynxclip runs; a click shows what you copied before (when its history is on).
+
+When a bar gets full, the right side (the tray, the status, the clock) keeps its place. The pinned
+programs that don't fit go behind a **»**, a click lists them (a drawer as a submenu). The windows
+get narrower, down to their icon; then the programs with the most windows are grouped, one button
+each (a click lists its windows), until they fit, and ungrouped again once there is room; past that
+the rest go behind their own **»**.
 
 It can hide until the mouse touches the bottom edge. What it shows, and the clock (time, date and
 time, with seconds): its own page. It reads nothing over and over: the network, the sound and the

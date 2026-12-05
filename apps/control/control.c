@@ -49,6 +49,7 @@ typedef struct {
     char title[256];
     int minimized, active;
     int ws;                             /* its workspace, 0-based; -1: on all of them */
+    int more;                           /* the last card when there are more windows: how many more */
 } Card;
 
 /* a program to start, or a thing on the desktop to open: its icon (slynx's, or its letter), its
@@ -92,7 +93,7 @@ static struct {
     char pins[MAX_LAUNCHERS][256];          /* pinned here (control.conf), in their order */
     int n_pins;
     SxWidget *no_pins;
-    Window all_windows[64];
+    Window all_windows[256];
     int n_all;
     int n_ws, ws;                           /* how many workspaces; the one we are on */
 } C;
@@ -146,7 +147,7 @@ static void read_windows(void)
     unsigned long n;
     Window *list = (Window *) prop(C.app->root, atom("_NET_CLIENT_LIST"), XA_WINDOW, &n);
     C.n_all = 0;
-    for (unsigned long i = 0; list && i < n && C.n_all < 64; i++)
+    for (unsigned long i = 0; list && i < n && C.n_all < 256; i++)
         C.all_windows[C.n_all++] = list[i];         /* most recently used first (slynx-wm keeps them so) */
     if (list)
         XFree(list);
@@ -191,6 +192,16 @@ static void card_paint(SxWidget *w, SxCanvas *c)
     int r = sx_px(a, t->radius), pad = sx_px(a, 8), bw = sx_px(a, 2) > 1 ? sx_px(a, 2) : 2;
     const XftColor *ring = w->focus || w->hover || k->active ? &t->accent : &t->border;
     sx_rrect_border(c, &t->surface, ring, w->x, w->y, w->w, w->h, r, w->focus || w->hover || k->active ? bw : 1);
+    if (k->more) {                      /* the windows that didn't get a card: "+12", "more windows" */
+        char num[16];
+        snprintf(num, sizeof num, "+%d", k->more);
+        const char *sub = _("more windows");
+        int nh = sx_font_height(a->font_heading), sh = sx_font_height(a->font_small);
+        int y0 = w->y + (w->h - nh - sh) / 2;
+        sx_text(c, a->font_heading, &t->fg, w->x + (w->w - sx_text_width(a, a->font_heading, num)) / 2, y0, num);
+        sx_text(c, a->font_small, &t->dim, w->x + (w->w - sx_text_width(a, a->font_small, sub)) / 2, y0 + nh, sub);
+        return;
+    }
     int th = w->h - 2 * pad - sx_font_height(a->font) - sx_font_height(a->font_small) - pad;
     int ix = w->x + pad, iy = w->y + pad, iw = w->w - 2 * pad;
     sx_fill(c, &t->sidebar, ix, iy, iw, th);
@@ -219,15 +230,18 @@ static void card_paint(SxWidget *w, SxCanvas *c)
 static void card_press(SxWidget *w, int x, int y, int button)
 {
     (void) x; (void) y;
-    if (button == Button1)
-        activate(((Card *) w)->win);
+    Card *k = (Card *) w;
+    if (button == Button1 && !k->more)
+        activate(k->win);
 }
 
 static int card_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
 {
     (void) text; (void) state;
+    Card *k = (Card *) w;
     if (ks == XK_Return || ks == XK_KP_Enter || ks == XK_space) {
-        activate(((Card *) w)->win);
+        if (!k->more)
+            activate(k->win);
         return 1;
     }
     return 0;
@@ -351,16 +365,28 @@ static void fill(void)
         active = aw[0];
     if (aw)
         XFree(aw);
-    /* windows: all of them, on every workspace (no sorting by workspace) */
-    int k = 0;
-    for (int i = 0; i < C.n_all && k < MAX_WIN; i++) {
+    /* windows: all of them, on every workspace (no sorting by workspace); more than there are cards:
+     * the most recent ones, the last card only says how many more */
+    int k = 0, room = C.n_all > MAX_WIN ? MAX_WIN - 1 : MAX_WIN;
+    for (int i = 0; i < C.n_all && k < room; i++) {
         Card *c = C.cards[k++];
+        c->more = 0;
+        c->base.focusable = 1;
         c->win = C.all_windows[i];
         title_of(c->win, c->title, sizeof c->title);
         c->minimized = is_minimized(c->win);
         c->active = c->win == active;
         long d = card_prop(c->win, "_NET_WM_DESKTOP", C.ws);
         c->ws = (unsigned long) d == 0xFFFFFFFFUL ? -1 : (int) d;
+        sx_widget_show(&c->base, 1);
+    }
+    if (C.n_all > MAX_WIN) {
+        Card *c = C.cards[k++];
+        c->more = C.n_all - room;
+        c->base.focusable = 0;          /* nothing to choose on it */
+        c->win = None;
+        c->active = c->minimized = 0;
+        c->ws = -1;
         sx_widget_show(&c->base, 1);
     }
     C.n_cards = k;

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 19:51+0200\n"
+"POT-Creation-Date: 2026-12-05 07:27+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -99,7 +99,7 @@ msgid "Prompt"
 msgstr ""
 
 #: apps/aicovesx/editor.c:36 apps/aicovesx/writewin.c:1705
-#: apps/control/control.c:775 apps/control/control.c:778
+#: apps/control/control.c:801 apps/control/control.c:804
 #: apps/slynxsys/pages/hardware.c:216 apps/slynxsys/pages/models.c:1347
 msgid "Memory"
 msgstr ""
@@ -115,9 +115,9 @@ msgstr ""
 
 #: apps/aicovesx/editor.c:36 apps/aicovesx/jobwin.c:477
 #: apps/aicovesx/jobwin.c:845 apps/aicovesx/main.c:3543
-#: apps/control/control.c:1109 apps/slynxsys/pages/firewall.c:289
+#: apps/control/control.c:1135 apps/slynxsys/pages/firewall.c:289
 #: apps/slynxsys/pages/models.c:204 apps/slynxsys/pages/network.c:647
-#: lib/apps.c:32
+#: lib/apps.c:34
 msgid "Settings"
 msgstr ""
 
@@ -2349,266 +2349,284 @@ msgstr ""
 msgid "Don't split"
 msgstr ""
 
-#: apps/bar/bar.c:365
+#: apps/bar/bar.c:374
 #, c-format
 msgid " · VPN: %s"
 msgstr ""
 
-#: apps/bar/bar.c:367
+#: apps/bar/bar.c:376
 #, c-format
 msgid "NetworkManager isn't running."
 msgstr ""
 
-#: apps/bar/bar.c:369
+#: apps/bar/bar.c:378
 #, c-format
 msgid "Wi-Fi: %s (%d %%)%s · right click: VPNs"
 msgstr ""
 
-#: apps/bar/bar.c:371
+#: apps/bar/bar.c:380
 #, c-format
 msgid "Cable: %s%s%s%s%s · right click: VPNs"
 msgstr ""
 
-#: apps/bar/bar.c:374
+#: apps/bar/bar.c:383
 #, c-format
 msgid "Connected: %s%s · right click: VPNs"
 msgstr ""
 
-#: apps/bar/bar.c:376 apps/control/control.c:629
+#: apps/bar/bar.c:385 apps/control/control.c:655
 #: apps/slynxsys/pages/network.c:222
 #, c-format
 msgid "Connecting …"
 msgstr ""
 
-#: apps/bar/bar.c:378
+#: apps/bar/bar.c:387
 #, c-format
 msgid "No network. · right click: VPNs"
 msgstr ""
 
-#: apps/bar/bar.c:382
+#: apps/bar/bar.c:391
 #, c-format
 msgid "No sound server."
 msgstr ""
 
-#: apps/bar/bar.c:384
+#: apps/bar/bar.c:393
 #, c-format
 msgid ""
 "%s%d %% · %s · click: volume · wheel: louder, quieter · middle click: mute"
 msgstr ""
 
-#: apps/bar/bar.c:384
+#: apps/bar/bar.c:393
 msgid "Muted · "
 msgstr ""
 
-#: apps/bar/bar.c:387
+#: apps/bar/bar.c:396
 #, c-format
 msgid "slynxclip keeps what you copied · click: what you copied before"
 msgstr ""
 
-#: apps/bar/bar.c:389
+#: apps/bar/bar.c:398
 msgid "click: the calendar · right click: its settings"
 msgstr ""
 
-#: apps/bar/bar.c:853
+#: apps/bar/bar.c:521
+#, c-format
+msgid "%d more window"
+msgid_plural "%d more windows"
+msgstr[0] ""
+msgstr[1] ""
+
+#: apps/bar/bar.c:522
+#, c-format
+msgid "%d more launcher"
+msgid_plural "%d more launchers"
+msgstr[0] ""
+msgstr[1] ""
+
+#: apps/bar/bar.c:936
 msgid "The VPN didn't stop"
 msgstr ""
 
-#: apps/bar/bar.c:853
+#: apps/bar/bar.c:936
 msgid "The VPN didn't start"
 msgstr ""
 
-#: apps/bar/bar.c:877
+#: apps/bar/bar.c:960
 msgid "No VPN saved"
 msgstr ""
 
-#: apps/bar/bar.c:877
+#: apps/bar/bar.c:960
 msgid "NetworkManager isn't running"
 msgstr ""
 
-#: apps/bar/bar.c:881
+#: apps/bar/bar.c:964
 msgid "Network settings …"
 msgstr ""
 
-#: apps/bar/bar.c:899
+#: apps/bar/bar.c:982
 msgid "Nothing copied yet"
 msgstr ""
 
-#: apps/bar/bar.c:900
+#: apps/bar/bar.c:983
 msgid "The history is off"
 msgstr ""
 
-#: apps/bar/bar.c:904
+#: apps/bar/bar.c:987
 msgid "slynxclip settings …"
 msgstr ""
 
-#: apps/bar/bar.c:961 apps/bar/bar.c:1012 apps/control/control.c:617
+#: apps/bar/bar.c:1044 apps/bar/bar.c:1095 apps/control/control.c:643
 #, c-format
 msgid "No sound server"
 msgstr ""
 
-#: apps/bar/bar.c:1015 apps/slynxsys/pages/sound.c:202
+#: apps/bar/bar.c:1098 apps/slynxsys/pages/sound.c:202
 #: apps/slynxsys/pages/sound.c:214 apps/slynxsys/pages/sound.c:224
 #: apps/slynxsys/pages/sound.c:239
 msgid "Mute"
 msgstr ""
 
-#: apps/bar/bar.c:1017
+#: apps/bar/bar.c:1100
 msgid "Sound settings …"
 msgstr ""
 
-#: apps/bar/bar.c:1071
+#: apps/bar/bar.c:1154
 msgid "Add to a bar…"
 msgstr ""
 
-#: apps/bar/bar.c:1071
+#: apps/bar/bar.c:1154
 msgid "Add to a bar… (no program found for it)"
 msgstr ""
 
-#: apps/bar/bar.c:1803 apps/slynxsys/pages/programs.c:1399
+#: apps/bar/bar.c:1989 apps/slynxsys/pages/programs.c:1399
 msgid "slynxbar"
 msgstr ""
 
-#: apps/bar/bar.c:1819 apps/control/control.c:1079
+#: apps/bar/bar.c:2005 apps/control/control.c:1105
 msgid "00:00"
 msgstr ""
 
-#: apps/control/control.c:129
+#: apps/control/control.c:130
 #, c-format
 msgid "(no title)"
 msgstr ""
 
-#: apps/control/control.c:198 apps/control/control.c:215
+#: apps/control/control.c:198
+msgid "more windows"
+msgstr ""
+
+#: apps/control/control.c:209 apps/control/control.c:226
 msgid "minimised"
 msgstr ""
 
-#: apps/control/control.c:198
+#: apps/control/control.c:209
 msgid "no picture"
 msgstr ""
 
 #. TRANSLATORS: a small badge on a window card: workspace number (W2 = workspace 2)
-#: apps/control/control.c:205
+#: apps/control/control.c:216
 #, c-format
 msgid "W%d"
 msgstr ""
 
-#: apps/control/control.c:215
+#: apps/control/control.c:226
 msgid "the one you used last"
 msgstr ""
 
-#: apps/control/control.c:381
+#: apps/control/control.c:407
 msgid "ALL PROGRAMS"
 msgstr ""
 
-#: apps/control/control.c:381 apps/control/control.c:1106
+#: apps/control/control.c:407 apps/control/control.c:1132
 msgid "PINNED"
 msgstr ""
 
-#: apps/control/control.c:382
+#: apps/control/control.c:408
 msgid "Pinned"
 msgstr ""
 
-#: apps/control/control.c:382 apps/control/control.c:1107
+#: apps/control/control.c:408 apps/control/control.c:1133
 msgid "All apps"
 msgstr ""
 
-#: apps/control/control.c:588
+#: apps/control/control.c:614
 msgid "No battery"
 msgstr ""
 
-#: apps/control/control.c:603
+#: apps/control/control.c:629
 #, c-format
 msgid "Battery %s %%, %s"
 msgstr ""
 
-#: apps/control/control.c:619
+#: apps/control/control.c:645
 #, c-format
 msgid "Volume %d %%%s"
 msgstr ""
 
-#: apps/control/control.c:619
+#: apps/control/control.c:645
 msgid ", muted"
 msgstr ""
 
-#: apps/control/control.c:623
+#: apps/control/control.c:649
 #, c-format
 msgid "Network: NetworkManager isn't running"
 msgstr ""
 
-#: apps/control/control.c:625
+#: apps/control/control.c:651
 #, c-format
 msgid "Wi-Fi %.100s, %d %%%s"
 msgstr ""
 
-#: apps/control/control.c:625 apps/control/control.c:627
+#: apps/control/control.c:651 apps/control/control.c:653
 msgid ", VPN"
 msgstr ""
 
-#: apps/control/control.c:631
+#: apps/control/control.c:657
 #, c-format
 msgid "No network"
 msgstr ""
 
-#: apps/control/control.c:658
+#: apps/control/control.c:684
 msgid "None yet."
 msgstr ""
 
-#: apps/control/control.c:778
+#: apps/control/control.c:804
 msgid "CPU"
 msgstr ""
 
-#: apps/control/control.c:778 apps/slynxsys/pages/sensors.c:41
+#: apps/control/control.c:804 apps/slynxsys/pages/sensors.c:41
 msgid "Disk"
 msgstr ""
 
-#: apps/control/control.c:778
+#: apps/control/control.c:804
 msgid "Heat"
 msgstr ""
 
-#: apps/control/control.c:778
+#: apps/control/control.c:804
 msgid "GPU"
 msgstr ""
 
-#: apps/control/control.c:1088
+#: apps/control/control.c:1114
 msgid "SYSTEM"
 msgstr ""
 
-#: apps/control/control.c:1094
+#: apps/control/control.c:1120
 msgid "No tray icons"
 msgstr ""
 
-#: apps/control/control.c:1111
+#: apps/control/control.c:1137
 msgid "‹"
 msgstr ""
 
-#: apps/control/control.c:1113
+#: apps/control/control.c:1139
 msgid "›"
 msgstr ""
 
-#: apps/control/control.c:1115
+#: apps/control/control.c:1141
 msgid "1 / 1"
 msgstr ""
 
-#: apps/control/control.c:1116
+#: apps/control/control.c:1142
 msgid "Pin programs here: slynxsys → Desktop → slynxcontrol"
 msgstr ""
 
-#: apps/control/control.c:1124
+#: apps/control/control.c:1150
 msgid "WINDOWS"
 msgstr ""
 
-#: apps/control/control.c:1125
+#: apps/control/control.c:1151
 msgid "No windows."
 msgstr ""
 
-#: apps/control/control.c:1132
+#: apps/control/control.c:1158
 msgid "CLIPBOARD"
 msgstr ""
 
-#: apps/control/control.c:1135
+#: apps/control/control.c:1161
 msgid "MESSAGES"
 msgstr ""
 
-#: apps/control/control.c:1137
+#: apps/control/control.c:1163
 msgid ""
 "Super or Esc closes  ·  a tap on empty space too  ·  Tab moves, Enter chooses"
 msgstr ""
@@ -6094,7 +6112,7 @@ msgstr ""
 
 #: apps/slynxsys/pages/aihelp.c:328 apps/slynxsys/pages/aihelp.c:334
 #: apps/slynxsys/pages/aihelp.c:340 apps/slynxsys/pages/models.c:1440
-#: apps/slynxsys/pages/pages.c:94 lib/apps.c:31
+#: apps/slynxsys/pages/pages.c:94 lib/apps.c:33
 msgid "AI"
 msgstr ""
 
@@ -7021,7 +7039,7 @@ msgstr ""
 #: apps/slynxsys/pages/network.c:724 apps/slynxsys/pages/pages.c:90
 #: apps/slynxsys/pages/power.c:388 apps/slynxsys/pages/programs.c:1441
 #: apps/slynxsys/pages/sensors.c:223 apps/slynxsys/pages/services.c:194
-#: apps/slynxsys/pages/sound.c:292 lib/apps.c:32
+#: apps/slynxsys/pages/sound.c:292 lib/apps.c:34
 msgid "System"
 msgstr ""
 
@@ -7439,7 +7457,7 @@ msgid "Swap"
 msgstr ""
 
 #: apps/slynxsys/pages/hardware.c:220 apps/slynxsys/pages/sensors.c:40
-#: lib/apps.c:31
+#: lib/apps.c:33
 msgid "Graphics"
 msgstr ""
 
@@ -12129,39 +12147,39 @@ msgstr ""
 msgid "Sound off"
 msgstr ""
 
-#: lib/apps.c:31
+#: lib/apps.c:33
 msgid "Accessories"
 msgstr ""
 
-#: lib/apps.c:31
+#: lib/apps.c:33
 msgid "Development"
 msgstr ""
 
-#: lib/apps.c:31
+#: lib/apps.c:33
 msgid "Education"
 msgstr ""
 
-#: lib/apps.c:31
+#: lib/apps.c:33
 msgid "Games"
 msgstr ""
 
-#: lib/apps.c:31
+#: lib/apps.c:33
 msgid "Internet"
 msgstr ""
 
-#: lib/apps.c:32
+#: lib/apps.c:34
 msgid "Multimedia"
 msgstr ""
 
-#: lib/apps.c:32
+#: lib/apps.c:34
 msgid "Office"
 msgstr ""
 
-#: lib/apps.c:32
+#: lib/apps.c:34
 msgid "Science"
 msgstr ""
 
-#: lib/apps.c:32
+#: lib/apps.c:34
 msgid "Other"
 msgstr ""
 

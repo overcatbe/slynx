@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 19:51+0200\n"
+"POT-Creation-Date: 2026-12-05 07:27+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: German\n"
@@ -102,7 +102,7 @@ msgid "Prompt"
 msgstr ""
 
 #: apps/aicovesx/editor.c:36 apps/aicovesx/writewin.c:1705
-#: apps/control/control.c:775 apps/control/control.c:778
+#: apps/control/control.c:801 apps/control/control.c:804
 #: apps/slynxsys/pages/hardware.c:216 apps/slynxsys/pages/models.c:1347
 msgid "Memory"
 msgstr "Arbeitsspeicher"
@@ -119,9 +119,9 @@ msgstr "Routing"
 
 #: apps/aicovesx/editor.c:36 apps/aicovesx/jobwin.c:477
 #: apps/aicovesx/jobwin.c:845 apps/aicovesx/main.c:3543
-#: apps/control/control.c:1109 apps/slynxsys/pages/firewall.c:289
+#: apps/control/control.c:1135 apps/slynxsys/pages/firewall.c:289
 #: apps/slynxsys/pages/models.c:204 apps/slynxsys/pages/network.c:647
-#: lib/apps.c:32
+#: lib/apps.c:34
 msgid "Settings"
 msgstr "Einstellungen"
 
@@ -2488,268 +2488,286 @@ msgstr ""
 msgid "Don't split"
 msgstr ""
 
-#: apps/bar/bar.c:365
+#: apps/bar/bar.c:374
 #, c-format
 msgid " · VPN: %s"
 msgstr " · VPN: %s"
 
-#: apps/bar/bar.c:367
+#: apps/bar/bar.c:376
 #, c-format
 msgid "NetworkManager isn't running."
 msgstr "NetworkManager läuft nicht."
 
-#: apps/bar/bar.c:369
+#: apps/bar/bar.c:378
 #, c-format
 msgid "Wi-Fi: %s (%d %%)%s · right click: VPNs"
 msgstr "WLAN: %s (%d %%)%s · Rechtsklick: VPNs"
 
-#: apps/bar/bar.c:371
+#: apps/bar/bar.c:380
 #, c-format
 msgid "Cable: %s%s%s%s%s · right click: VPNs"
 msgstr "Kabel: %s%s%s%s%s · Rechtsklick: VPNs"
 
-#: apps/bar/bar.c:374
+#: apps/bar/bar.c:383
 #, c-format
 msgid "Connected: %s%s · right click: VPNs"
 msgstr "Verbunden: %s%s · Rechtsklick: VPNs"
 
-#: apps/bar/bar.c:376 apps/control/control.c:629
+#: apps/bar/bar.c:385 apps/control/control.c:655
 #: apps/slynxsys/pages/network.c:222
 #, c-format
 msgid "Connecting …"
 msgstr "Verbinde …"
 
-#: apps/bar/bar.c:378
+#: apps/bar/bar.c:387
 #, c-format
 msgid "No network. · right click: VPNs"
 msgstr "Kein Netz. · Rechtsklick: VPNs"
 
-#: apps/bar/bar.c:382
+#: apps/bar/bar.c:391
 #, c-format
 msgid "No sound server."
 msgstr "Kein Soundserver."
 
-#: apps/bar/bar.c:384
+#: apps/bar/bar.c:393
 #, c-format
 msgid ""
 "%s%d %% · %s · click: volume · wheel: louder, quieter · middle click: mute"
 msgstr ""
 "%s%d %% · %s · Klick: Lautstärke · Rad: lauter, leiser · Mittelklick: stumm"
 
-#: apps/bar/bar.c:384
+#: apps/bar/bar.c:393
 msgid "Muted · "
 msgstr "Stumm · "
 
-#: apps/bar/bar.c:387
+#: apps/bar/bar.c:396
 #, c-format
 msgid "slynxclip keeps what you copied · click: what you copied before"
 msgstr ""
 "slynxclip merkt sich, was du kopierst · Klick: was du vorher kopiert hast"
 
-#: apps/bar/bar.c:389
+#: apps/bar/bar.c:398
 msgid "click: the calendar · right click: its settings"
 msgstr "Klick: der Kalender · Rechtsklick: seine Einstellungen"
 
-#: apps/bar/bar.c:853
+#: apps/bar/bar.c:521
+#, c-format
+msgid "%d more window"
+msgid_plural "%d more windows"
+msgstr[0] "%d weiteres Fenster"
+msgstr[1] "%d weitere Fenster"
+
+#: apps/bar/bar.c:522
+#, c-format
+msgid "%d more launcher"
+msgid_plural "%d more launchers"
+msgstr[0] "%d weiterer Starter"
+msgstr[1] "%d weitere Starter"
+
+#: apps/bar/bar.c:936
 msgid "The VPN didn't stop"
 msgstr "Das VPN hat nicht gestoppt"
 
-#: apps/bar/bar.c:853
+#: apps/bar/bar.c:936
 msgid "The VPN didn't start"
 msgstr "Das VPN ist nicht gestartet"
 
-#: apps/bar/bar.c:877
+#: apps/bar/bar.c:960
 msgid "No VPN saved"
 msgstr "Kein VPN gespeichert"
 
-#: apps/bar/bar.c:877
+#: apps/bar/bar.c:960
 msgid "NetworkManager isn't running"
 msgstr "NetworkManager läuft nicht"
 
-#: apps/bar/bar.c:881
+#: apps/bar/bar.c:964
 msgid "Network settings …"
 msgstr "Netzwerkeinstellungen …"
 
-#: apps/bar/bar.c:899
+#: apps/bar/bar.c:982
 msgid "Nothing copied yet"
 msgstr "Noch nichts kopiert"
 
-#: apps/bar/bar.c:900
+#: apps/bar/bar.c:983
 msgid "The history is off"
 msgstr "Der Verlauf ist aus"
 
-#: apps/bar/bar.c:904
+#: apps/bar/bar.c:987
 msgid "slynxclip settings …"
 msgstr "slynxclip-Einstellungen …"
 
-#: apps/bar/bar.c:961 apps/bar/bar.c:1012 apps/control/control.c:617
+#: apps/bar/bar.c:1044 apps/bar/bar.c:1095 apps/control/control.c:643
 #, c-format
 msgid "No sound server"
 msgstr "Kein Soundserver"
 
-#: apps/bar/bar.c:1015 apps/slynxsys/pages/sound.c:202
+#: apps/bar/bar.c:1098 apps/slynxsys/pages/sound.c:202
 #: apps/slynxsys/pages/sound.c:214 apps/slynxsys/pages/sound.c:224
 #: apps/slynxsys/pages/sound.c:239
 msgid "Mute"
 msgstr "Stumm"
 
-#: apps/bar/bar.c:1017
+#: apps/bar/bar.c:1100
 msgid "Sound settings …"
 msgstr "Toneinstellungen …"
 
-#: apps/bar/bar.c:1071
+#: apps/bar/bar.c:1154
 msgid "Add to a bar…"
 msgstr ""
 
-#: apps/bar/bar.c:1071
+#: apps/bar/bar.c:1154
 msgid "Add to a bar… (no program found for it)"
 msgstr ""
 
-#: apps/bar/bar.c:1803 apps/slynxsys/pages/programs.c:1399
+#: apps/bar/bar.c:1989 apps/slynxsys/pages/programs.c:1399
 msgid "slynxbar"
 msgstr "slynxbar"
 
-#: apps/bar/bar.c:1819 apps/control/control.c:1079
+#: apps/bar/bar.c:2005 apps/control/control.c:1105
 msgid "00:00"
 msgstr "00:00"
 
-#: apps/control/control.c:129
+#: apps/control/control.c:130
 #, c-format
 msgid "(no title)"
 msgstr "(kein Titel)"
 
-#: apps/control/control.c:198 apps/control/control.c:215
+#: apps/control/control.c:198
+msgid "more windows"
+msgstr "weitere Fenster"
+
+#: apps/control/control.c:209 apps/control/control.c:226
 msgid "minimised"
 msgstr "minimiert"
 
-#: apps/control/control.c:198
+#: apps/control/control.c:209
 msgid "no picture"
 msgstr "kein Bild"
 
 #. TRANSLATORS: a small badge on a window card: workspace number (W2 = workspace 2)
-#: apps/control/control.c:205
+#: apps/control/control.c:216
 #, c-format
 msgid "W%d"
 msgstr "A%d"
 
-#: apps/control/control.c:215
+#: apps/control/control.c:226
 msgid "the one you used last"
 msgstr "das zuletzt benutzte"
 
-#: apps/control/control.c:381
+#: apps/control/control.c:407
 msgid "ALL PROGRAMS"
 msgstr "ALLE PROGRAMME"
 
-#: apps/control/control.c:381 apps/control/control.c:1106
+#: apps/control/control.c:407 apps/control/control.c:1132
 msgid "PINNED"
 msgstr "ANGEHEFTET"
 
-#: apps/control/control.c:382
+#: apps/control/control.c:408
 msgid "Pinned"
 msgstr "Angeheftet"
 
-#: apps/control/control.c:382 apps/control/control.c:1107
+#: apps/control/control.c:408 apps/control/control.c:1133
 msgid "All apps"
 msgstr "Alle Programme"
 
-#: apps/control/control.c:588
+#: apps/control/control.c:614
 msgid "No battery"
 msgstr "Kein Akku"
 
-#: apps/control/control.c:603
+#: apps/control/control.c:629
 #, c-format
 msgid "Battery %s %%, %s"
 msgstr "Akku %s %%, %s"
 
-#: apps/control/control.c:619
+#: apps/control/control.c:645
 #, c-format
 msgid "Volume %d %%%s"
 msgstr "Lautstärke %d %%%s"
 
-#: apps/control/control.c:619
+#: apps/control/control.c:645
 msgid ", muted"
 msgstr ", stumm"
 
-#: apps/control/control.c:623
+#: apps/control/control.c:649
 #, c-format
 msgid "Network: NetworkManager isn't running"
 msgstr "Netzwerk: NetworkManager läuft nicht"
 
-#: apps/control/control.c:625
+#: apps/control/control.c:651
 #, c-format
 msgid "Wi-Fi %.100s, %d %%%s"
 msgstr "WLAN %.100s, %d %%%s"
 
-#: apps/control/control.c:625 apps/control/control.c:627
+#: apps/control/control.c:651 apps/control/control.c:653
 msgid ", VPN"
 msgstr ", VPN"
 
-#: apps/control/control.c:631
+#: apps/control/control.c:657
 #, c-format
 msgid "No network"
 msgstr "Kein Netz"
 
-#: apps/control/control.c:658
+#: apps/control/control.c:684
 msgid "None yet."
 msgstr "Noch keine."
 
-#: apps/control/control.c:778
+#: apps/control/control.c:804
 msgid "CPU"
 msgstr "CPU"
 
-#: apps/control/control.c:778 apps/slynxsys/pages/sensors.c:41
+#: apps/control/control.c:804 apps/slynxsys/pages/sensors.c:41
 msgid "Disk"
 msgstr "Platte"
 
-#: apps/control/control.c:778
+#: apps/control/control.c:804
 msgid "Heat"
 msgstr "Wärme"
 
-#: apps/control/control.c:778
+#: apps/control/control.c:804
 msgid "GPU"
 msgstr "GPU"
 
-#: apps/control/control.c:1088
+#: apps/control/control.c:1114
 msgid "SYSTEM"
 msgstr "SYSTEM"
 
-#: apps/control/control.c:1094
+#: apps/control/control.c:1120
 msgid "No tray icons"
 msgstr "Keine Tray-Symbole"
 
-#: apps/control/control.c:1111
+#: apps/control/control.c:1137
 msgid "‹"
 msgstr "‹"
 
-#: apps/control/control.c:1113
+#: apps/control/control.c:1139
 msgid "›"
 msgstr "›"
 
-#: apps/control/control.c:1115
+#: apps/control/control.c:1141
 msgid "1 / 1"
 msgstr "1 / 1"
 
-#: apps/control/control.c:1116
+#: apps/control/control.c:1142
 msgid "Pin programs here: slynxsys → Desktop → slynxcontrol"
 msgstr "Programme hier anheften: slynxsys → Desktop → slynxcontrol"
 
-#: apps/control/control.c:1124
+#: apps/control/control.c:1150
 msgid "WINDOWS"
 msgstr "FENSTER"
 
-#: apps/control/control.c:1125
+#: apps/control/control.c:1151
 msgid "No windows."
 msgstr "Keine Fenster."
 
-#: apps/control/control.c:1132
+#: apps/control/control.c:1158
 msgid "CLIPBOARD"
 msgstr "ZWISCHENABLAGE"
 
-#: apps/control/control.c:1135
+#: apps/control/control.c:1161
 msgid "MESSAGES"
 msgstr "NACHRICHTEN"
 
-#: apps/control/control.c:1137
+#: apps/control/control.c:1163
 msgid ""
 "Super or Esc closes  ·  a tap on empty space too  ·  Tab moves, Enter chooses"
 msgstr ""
@@ -6412,7 +6430,7 @@ msgstr ""
 
 #: apps/slynxsys/pages/aihelp.c:328 apps/slynxsys/pages/aihelp.c:334
 #: apps/slynxsys/pages/aihelp.c:340 apps/slynxsys/pages/models.c:1440
-#: apps/slynxsys/pages/pages.c:94 lib/apps.c:31
+#: apps/slynxsys/pages/pages.c:94 lib/apps.c:33
 msgid "AI"
 msgstr "KI"
 
@@ -7330,7 +7348,9 @@ msgstr "An, bei jeder Anmeldung"
 msgid ""
 "On: a D-Bus service a package adds waits until you tick it here. Off: slynx "
 "blocks none."
-msgstr "An: Ein D-Bus-Dienst, den ein Paket hinzufügt, wartet, bis du ihn hier ankreuzt. Aus: slynx blockiert keinen."
+msgstr ""
+"An: Ein D-Bus-Dienst, den ein Paket hinzufügt, wartet, bis du ihn hier "
+"ankreuzt. Aus: slynx blockiert keinen."
 
 #: apps/slynxsys/pages/autostart.c:268
 msgid "Find… (a name, a program)"
@@ -7376,7 +7396,8 @@ msgstr "An: Was ein Paket ab jetzt hinzufügt, wartet auf dein Häkchen."
 
 #: apps/slynxsys/pages/autostart.c:389
 msgid "Off: slynx blocks no D-Bus service; your ticks are kept."
-msgstr "Aus: slynx blockiert keinen D-Bus-Dienst; deine Häkchen bleiben gespeichert."
+msgstr ""
+"Aus: slynx blockiert keinen D-Bus-Dienst; deine Häkchen bleiben gespeichert."
 
 #: apps/slynxsys/pages/autostart.c:391
 #, c-format
@@ -7397,7 +7418,7 @@ msgstr "Gespeichert: Es startet bei deiner nächsten Anmeldung."
 #: apps/slynxsys/pages/network.c:724 apps/slynxsys/pages/pages.c:90
 #: apps/slynxsys/pages/power.c:388 apps/slynxsys/pages/programs.c:1441
 #: apps/slynxsys/pages/sensors.c:223 apps/slynxsys/pages/services.c:194
-#: apps/slynxsys/pages/sound.c:292 lib/apps.c:32
+#: apps/slynxsys/pages/sound.c:292 lib/apps.c:34
 msgid "System"
 msgstr "System"
 
@@ -7700,7 +7721,18 @@ msgid ""
 "    %smake install\n"
 "\n"
 "Then switch it on here."
-msgstr "slynxcap hält ein Bild zurück, das ein Programm zu früh zeichnet, damit die Grenze aus Aussehen → Bildschirm wirken kann. Es ist ein Extra, gebaut für das Xorg, in das es lädt; es braucht das SDK von Xorg (pkg-config xorg-server).\n\nIn %s, als root:\n\n    %smake\n    %smake install\n\nDann hier einschalten."
+msgstr ""
+"slynxcap hält ein Bild zurück, das ein Programm zu früh zeichnet, damit die "
+"Grenze aus Aussehen → Bildschirm wirken kann. Es ist ein Extra, gebaut für "
+"das Xorg, in das es lädt; es braucht das SDK von Xorg (pkg-config xorg-"
+"server).\n"
+"\n"
+"In %s, als root:\n"
+"\n"
+"    %smake\n"
+"    %smake install\n"
+"\n"
+"Dann hier einschalten."
 
 #: apps/slynxsys/pages/framecap.c:242
 msgid "Couldn't ask for the administrator's password."
@@ -7829,7 +7861,7 @@ msgid "Swap"
 msgstr "Swap"
 
 #: apps/slynxsys/pages/hardware.c:220 apps/slynxsys/pages/sensors.c:40
-#: lib/apps.c:31
+#: lib/apps.c:33
 msgid "Graphics"
 msgstr "Grafik"
 
@@ -12750,7 +12782,9 @@ msgstr ""
 msgid ""
 "The guard is off: Start watches every outgoing connection, from now on and "
 "after every boot."
-msgstr "Der Wächter ist aus: Starten beobachtet jede ausgehende Verbindung, ab jetzt und nach jedem Booten."
+msgstr ""
+"Der Wächter ist aus: Starten beobachtet jede ausgehende Verbindung, ab jetzt "
+"und nach jedem Booten."
 
 #: apps/traffic/main.c:349
 msgid "Watching every new outgoing connection. Everything goes through."
@@ -12860,39 +12894,39 @@ msgstr "Mikrofon an"
 msgid "Sound off"
 msgstr "Ton aus"
 
-#: lib/apps.c:31
+#: lib/apps.c:33
 msgid "Accessories"
 msgstr "Zubehör"
 
-#: lib/apps.c:31
+#: lib/apps.c:33
 msgid "Development"
 msgstr "Entwicklung"
 
-#: lib/apps.c:31
+#: lib/apps.c:33
 msgid "Education"
 msgstr "Bildung"
 
-#: lib/apps.c:31
+#: lib/apps.c:33
 msgid "Games"
 msgstr "Spiele"
 
-#: lib/apps.c:31
+#: lib/apps.c:33
 msgid "Internet"
 msgstr "Internet"
 
-#: lib/apps.c:32
+#: lib/apps.c:34
 msgid "Multimedia"
 msgstr "Multimedia"
 
-#: lib/apps.c:32
+#: lib/apps.c:34
 msgid "Office"
 msgstr "Büro"
 
-#: lib/apps.c:32
+#: lib/apps.c:34
 msgid "Science"
 msgstr "Wissenschaft"
 
-#: lib/apps.c:32
+#: lib/apps.c:34
 msgid "Other"
 msgstr "Sonstiges"
 
@@ -13009,9 +13043,6 @@ msgstr "leer: Programme hierher ziehen"
 
 #~ msgid "A launcher needs a command."
 #~ msgstr "Ein Starter braucht einen Befehl."
-
-#~ msgid "Create launcher"
-#~ msgstr "Starter anlegen"
 
 #~ msgid "e.g. firefox --private-window"
 #~ msgstr "z. B. firefox --private-window"
