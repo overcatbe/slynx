@@ -45,24 +45,107 @@ static const Kind KINDS[] = {
 typedef struct {
     SxProgram **all;
     int n_all;
-    SxProgram **progs[N_KINDS];     /* who opens each kind; the dropdown's items, after "Not chosen" */
+    SxProgram **progs[N_KINDS];     /* each kind's dropdown: "Not chosen", these, then "Other…" */
     int n_progs[N_KINDS];
     const char **names[N_KINDS];
     SxWidget *pick[N_KINDS];
+    int shown[N_KINDS];             /* the item chosen before (Other… goes back to it) */
 } State;
+
+static SysForm *FORM;
+static int ASKING = -1;             /* the kind Other…'s menu is for */
+static SxMenu *MENU;
+
+/* kind k's dropdown items again: "Not chosen", its programs, "Other…" last */
+static void set_items(State *s, int k, int selected)
+{
+    int n = s->n_progs[k];
+    s->names[k] = realloc(s->names[k], sizeof *s->names[k] * (size_t) (n + 2));
+    s->names[k][0] = _("Not chosen");
+    for (int i = 0; i < n; i++)
+        s->names[k][i + 1] = s->progs[k][i]->name;
+    s->names[k][n + 1] = _("Other…");
+    sx_dropdown_set_items(s->pick[k], s->names[k], n + 2, selected);
+}
+
+/* a program in kind k's list (added at the end when it isn't there): its item ("Not chosen" is 0) */
+static int add_prog(State *s, int k, SxProgram *p)
+{
+    for (int i = 0; i < s->n_progs[k]; i++)
+        if (s->progs[k][i] == p)
+            return i + 1;
+    int n = s->n_progs[k]++;
+    s->progs[k] = realloc(s->progs[k], sizeof *s->progs[k] * (size_t) (n + 1));
+    s->progs[k][n] = p;
+    if (s->pick[k])
+        set_items(s, k, sx_dropdown_get(s->pick[k]));
+    return n + 1;
+}
+
+/* a program picked in Other…'s menu: it joins the kind's list, chosen; Apply keeps it */
+static void on_menu_pick(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item;
+    int k = ASKING;
+    if (k < 0 || !FORM)
+        return;
+    State *s = form_state(FORM);
+    int i = add_prog(s, k, data);
+    sx_dropdown_set(s->pick[k], i);
+    s->shown[k] = i;
+    form_changed(FORM);
+    char msg[300];
+    snprintf(msg, sizeof msg, _("%s; Apply keeps it."), ((SxProgram *) data)->name);
+    sys_status(msg);
+}
+
+/* Other…: the whole menu as slynx makes it (every installed program in its category, nobody's menu
+ * settings), under the dropdown; any program for any kind (Slackware's Thunderbird names no mailto) */
+static void other_menu(State *s, int k)
+{
+    SxWidget *at = s->pick[k];
+    SxApp *a = at->win->app;
+    sx_menu_free(MENU);                 /* the last one is closed by now */
+    MENU = sx_menu_new(a);
+    for (int c = 0; c < SX_N_CATEGORIES; c++) {
+        SxMenu *sub = sx_menu_new(a);
+        for (int i = 0; i < s->n_all; i++)
+            if (s->all[i]->cat == c)
+                sx_menu_add(sub, s->all[i]->name, on_menu_pick, s->all[i]);
+        if (sx_menu_count(sub))
+            sx_menu_add_sub(MENU, _(SX_CATEGORIES[c]), sub);
+        else
+            sx_menu_free(sub);
+    }
+    int rx, ry;
+    Window child;
+    XTranslateCoordinates(a->dpy, at->win->win, a->root, at->x, at->y + at->h, &rx, &ry, &child);
+    ASKING = k;
+    sx_menu_popup(MENU, rx, ry, 1);
+}
 
 static void changed(SxWidget *w, void *data)
 {
-    (void) w;
-    form_changed(data);
+    int k = (int) (long) data;
+    State *s = form_state(FORM);
+    int sel = sx_dropdown_get(w);
+    if (sel == s->n_progs[k] + 1) {     /* Other…: back to what it showed, the menu decides */
+        sx_dropdown_set(w, s->shown[k]);
+        other_menu(s, k);
+        return;
+    }
+    s->shown[k] = sel;
+    form_changed(FORM);
 }
 
 static void build(SysForm *f)
 {
     State *s = form_state(f);
+    FORM = f;
     s->all = sx_programs_load(&s->n_all);
     form_column(f, FORM_TOP);
-    form_text(f, N_("What a double click opens, by kind. Your own choice always wins over slynx's."));
+    form_text(f, N_("What a double click opens, by kind. Your own choice always wins over slynx's. "
+                    "Other…: any program."));
     for (int k = 0; k < N_KINDS; k++) {
         if (k == 0) {
             form_column(f, 0);
@@ -72,12 +155,11 @@ static void build(SysForm *f)
             form_heading(f, N_("Media"));
         }
         s->n_progs[k] = sx_programs_for(s->all, s->n_all, KINDS[k].types[0], &s->progs[k]);
-        s->names[k] = calloc((size_t) s->n_progs[k] + 1, sizeof *s->names[k]);
-        s->names[k][0] = N_("Not chosen");
-        for (int i = 0; i < s->n_progs[k]; i++)
-            s->names[k][i + 1] = s->progs[k][i]->name;
-        s->pick[k] = sx_dropdown_new(form_window(f), s->names[k], s->n_progs[k] + 1, 0);
-        sx_widget_on_change(s->pick[k], changed, f);
+        s->pick[k] = NULL;
+        s->pick[k] = sx_dropdown_new(form_window(f), (const char *const[]) { "" }, 1, 0);
+        set_items(s, k, 0);
+        s->shown[k] = 0;
+        sx_widget_on_change(s->pick[k], changed, (void *) (long) k);
         form_row(f, KINDS[k].label, s->pick[k]);
     }
 }
@@ -92,7 +174,11 @@ static void load(SysForm *f)
         for (int i = 0; i < s->n_progs[k]; i++)
             if (!strcmp(s->progs[k][i]->id, def))
                 sel = i + 1;
+        for (int i = 0; i < s->n_all && !sel && *def; i++)   /* chosen once though it doesn't say so */
+            if (!strcmp(s->all[i]->id, def))
+                sel = add_prog(s, k, s->all[i]);
         sx_dropdown_set(s->pick[k], sel);
+        s->shown[k] = sel;
     }
 }
 

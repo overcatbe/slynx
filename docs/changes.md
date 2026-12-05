@@ -26,6 +26,9 @@ The downloads, with the full lists, are on the
   bars; now the bars too, and back out they're on top again (SCerovec). A new window while a
   fullscreen one is in front keeps the bars right; an autohidden bar doesn't pop over a fullscreen
   window when the mouse touches the edge.
+- **Default programs: any program** (SCerovec): Other… at the end of each list opens the whole menu;
+  a program whose launcher doesn't say it opens that kind (Slackware's Thunderbird and SeaMonkey for
+  mail) can be chosen, and it stays in the list once it's the default.
 - **The Themes gallery shows each theme's wallpaper** (SCerovec): the previews lost it, a value read
   from a theme file was overwritten by the next one read (mars's lynx too).
 - **Keys that are taken ask first**: typed or set, a key another action (or one of your own) has

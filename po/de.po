@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 07:54+0200\n"
+"POT-Creation-Date: 2026-12-05 08:20+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: German\n"
@@ -4274,7 +4274,7 @@ msgstr "Dateityp prüfen"
 msgid "Files like %s open with %s now (a double click)."
 msgstr "Dateien wie %s öffnen sich jetzt mit %s (per Doppelklick)."
 
-#: apps/files/openwith.c:223 apps/slynxsys/pages/defaults.c:117
+#: apps/files/openwith.c:223 apps/slynxsys/pages/defaults.c:203
 msgid "Couldn't write ~/.config/mimeapps.list."
 msgstr "~/.config/mimeapps.list konnte nicht geschrieben werden."
 
@@ -6824,7 +6824,7 @@ msgid "Tetradic"
 msgstr "Tetradisch"
 
 #: apps/slynxsys/pages/appearance.c:1292 apps/slynxsys/pages/control.c:202
-#: apps/slynxsys/pages/defaults.c:124 apps/slynxsys/pages/menu.c:531
+#: apps/slynxsys/pages/defaults.c:210 apps/slynxsys/pages/menu.c:531
 #: apps/slynxsys/pages/programs.c:586 apps/slynxsys/pages/programs.c:613
 #: apps/slynxsys/pages/programs.c:683 apps/slynxsys/pages/programs.c:704
 #: apps/slynxsys/pages/programs.c:843 apps/slynxsys/pages/programs.c:1399
@@ -7526,34 +7526,43 @@ msgstr "Musik"
 msgid "PDF"
 msgstr "PDF"
 
-#: apps/slynxsys/pages/defaults.c:65
-msgid ""
-"What a double click opens, by kind. Your own choice always wins over slynx's."
-msgstr ""
-"Was ein Doppelklick öffnet, nach Art. Deine eigene Wahl gewinnt immer gegen "
-"die von slynx."
-
-#: apps/slynxsys/pages/defaults.c:69
-msgid "Everyday"
-msgstr "Alltag"
-
-#: apps/slynxsys/pages/defaults.c:72
-msgid "Media"
-msgstr "Medien"
-
-#: apps/slynxsys/pages/defaults.c:76
+#: apps/slynxsys/pages/defaults.c:64
 msgid "Not chosen"
 msgstr "Nicht gewählt"
 
-#: apps/slynxsys/pages/defaults.c:119
+#: apps/slynxsys/pages/defaults.c:67
+msgid "Other…"
+msgstr "Andere…"
+
+#: apps/slynxsys/pages/defaults.c:98 apps/slynxsys/pages/keys.c:197
+#: apps/slynxsys/pages/keys.c:259
+#, c-format
+msgid "%s; Apply keeps it."
+msgstr "%s; Übernehmen behält es."
+
+#: apps/slynxsys/pages/defaults.c:147
+msgid ""
+"What a double click opens, by kind. Your own choice always wins over "
+"slynx's. Other…: any program."
+msgstr "Was ein Doppelklick öffnet, nach Art. Deine eigene Wahl gewinnt immer gegen die von slynx. Andere…: jedes Programm."
+
+#: apps/slynxsys/pages/defaults.c:152
+msgid "Everyday"
+msgstr "Alltag"
+
+#: apps/slynxsys/pages/defaults.c:155
+msgid "Media"
+msgstr "Medien"
+
+#: apps/slynxsys/pages/defaults.c:205
 msgid "Saved: a double click opens them so now."
 msgstr "Gespeichert: Ein Doppelklick öffnet sie jetzt so."
 
-#: apps/slynxsys/pages/defaults.c:119 apps/slynxsys/pages/framecap.c:235
+#: apps/slynxsys/pages/defaults.c:205 apps/slynxsys/pages/framecap.c:235
 msgid "Nothing changed."
 msgstr "Nichts geändert."
 
-#: apps/slynxsys/pages/defaults.c:124
+#: apps/slynxsys/pages/defaults.c:210
 msgid "Default programs"
 msgstr "Standardprogramme"
 
@@ -8334,11 +8343,6 @@ msgstr "Nicht übernommen: %s ist doppelt vergeben."
 msgid "Not changed."
 msgstr "Nicht geändert."
 
-#: apps/slynxsys/pages/keys.c:197 apps/slynxsys/pages/keys.c:259
-#, c-format
-msgid "%s; Apply keeps it."
-msgstr "%s; Übernehmen behält es."
-
 #: apps/slynxsys/pages/keys.c:214
 #, c-format
 msgid "%s is taken by \"%s\". Use it for \"%s\" instead?"
@@ -8364,7 +8368,8 @@ msgstr "%s gehört immer slynx: nimm eine andere Taste."
 #: apps/slynxsys/pages/keys.c:257
 #, c-format
 msgid "%s alone: no program gets that key any more. Apply keeps it."
-msgstr "%s allein: kein Programm bekommt diese Taste mehr. Übernehmen behält es."
+msgstr ""
+"%s allein: kein Programm bekommt diese Taste mehr. Übernehmen behält es."
 
 #: apps/slynxsys/pages/keys.c:269
 msgid "Another program holds the keyboard; try again."
@@ -8416,7 +8421,9 @@ msgstr "Wieder die üblichen Tasten; Übernehmen behält sie."
 msgid ""
 "Write the keys (Ctrl+Alt+T; several with commas; \"none\" for none) or press "
 "Set… and then the keys."
-msgstr "Schreib die Tasten (Ctrl+Alt+T; mehrere mit Kommas; „none“ für keine) oder drück Setzen… und dann die Tasten."
+msgstr ""
+"Schreib die Tasten (Ctrl+Alt+T; mehrere mit Kommas; „none“ für keine) oder "
+"drück Setzen… und dann die Tasten."
 
 #: apps/slynxsys/pages/keys.c:423 apps/slynxsys/pages/keys.c:456
 msgid "Set…"
@@ -8434,7 +8441,9 @@ msgstr "Deine eigenen"
 msgid ""
 "A key and a command, any program or shell line (wpctl set-volume "
 "@DEFAULT_AUDIO_SINK@ 5%+). A key that's taken asks first."
-msgstr "Eine Taste und ein Befehl, jedes Programm oder eine Shell-Zeile (wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+). Eine vergebene Taste fragt zuerst."
+msgstr ""
+"Eine Taste und ein Befehl, jedes Programm oder eine Shell-Zeile (wpctl set-"
+"volume @DEFAULT_AUDIO_SINK@ 5%+). Eine vergebene Taste fragt zuerst."
 
 #: apps/slynxsys/pages/keys.c:454
 msgid "keys"
@@ -8459,7 +8468,16 @@ msgid ""
 "Ctrl+Alt+F1 … F12: the text consoles (X's own)\n"
 "Volume, mute, microphone, brightness, touchpad: the keyboard's own keys\n"
 "Alt + left drag: move; Alt + right drag: resize"
-msgstr "Alt+Tab, Alt+Shift+Tab: das Fenster davor; gehalten: alle, mit Vorschau\nDruck: ein Bild des Bildschirms; Super+Shift+S: von einem Teil\nCtrl+Alt+← / →, Ctrl+Alt+1 … 8: Arbeitsflächen; mit Shift geht das Fenster mit\nCtrl+Alt+Escape: befreit Maus oder Tastatur, die jemand festhält\nCtrl+Alt+F1 … F12: die Textkonsolen (die von X)\nLautstärke, Stumm, Mikrofon, Helligkeit, Touchpad: die eigenen Tasten der Tastatur\nAlt + links ziehen: verschieben; Alt + rechts ziehen: Größe ändern"
+msgstr ""
+"Alt+Tab, Alt+Shift+Tab: das Fenster davor; gehalten: alle, mit Vorschau\n"
+"Druck: ein Bild des Bildschirms; Super+Shift+S: von einem Teil\n"
+"Ctrl+Alt+← / →, Ctrl+Alt+1 … 8: Arbeitsflächen; mit Shift geht das Fenster "
+"mit\n"
+"Ctrl+Alt+Escape: befreit Maus oder Tastatur, die jemand festhält\n"
+"Ctrl+Alt+F1 … F12: die Textkonsolen (die von X)\n"
+"Lautstärke, Stumm, Mikrofon, Helligkeit, Touchpad: die eigenen Tasten der "
+"Tastatur\n"
+"Alt + links ziehen: verschieben; Alt + rechts ziehen: Größe ändern"
 
 #: apps/slynxsys/pages/keys.c:472
 msgid "While moving or resizing from the keyboard"
@@ -8469,7 +8487,9 @@ msgstr "Beim Verschieben oder Größe ändern mit der Tastatur"
 msgid ""
 "The mouse or the arrows (with Shift a pixel at a time); a click or Enter "
 "ends it, Escape puts it back."
-msgstr "Die Maus oder die Pfeiltasten (mit Shift Pixel für Pixel); ein Klick oder Enter beendet es, Escape stellt es zurück."
+msgstr ""
+"Die Maus oder die Pfeiltasten (mit Shift Pixel für Pixel); ein Klick oder "
+"Enter beendet es, Escape stellt es zurück."
 
 #: apps/slynxsys/pages/menu.c:257 apps/slynxsys/tooldlg.c:260
 msgid "New category"

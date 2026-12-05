@@ -29,7 +29,8 @@ Changes show at once in every slynx program.
 ## Programs: slynx's own programs
 
 - [Defaults](page:desktop/programs/defaults): which program opens what (text, the web, mail, folders,
-  pictures, videos, music, PDF).
+  pictures, videos, music, PDF). Each list has the programs that say they open it; Other… at its end
+  opens the whole menu, for any program (Slackware's Thunderbird doesn't say it does mail).
 - [slynxnav](page:desktop/slynxnav): the menu as it will look. Tick or drag programs into it, sort it
   by dragging, right click for categories; a star marks programs installed since you last looked.
 - [slynxcontrol](page:desktop/slynxcontrol): the programs pinned to the Super key, in your order.

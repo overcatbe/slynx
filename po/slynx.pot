@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 07:54+0200\n"
+"POT-Creation-Date: 2026-12-05 08:20+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -4064,7 +4064,7 @@ msgstr ""
 msgid "Files like %s open with %s now (a double click)."
 msgstr ""
 
-#: apps/files/openwith.c:223 apps/slynxsys/pages/defaults.c:117
+#: apps/files/openwith.c:223 apps/slynxsys/pages/defaults.c:203
 msgid "Couldn't write ~/.config/mimeapps.list."
 msgstr ""
 
@@ -6492,7 +6492,7 @@ msgid "Tetradic"
 msgstr ""
 
 #: apps/slynxsys/pages/appearance.c:1292 apps/slynxsys/pages/control.c:202
-#: apps/slynxsys/pages/defaults.c:124 apps/slynxsys/pages/menu.c:531
+#: apps/slynxsys/pages/defaults.c:210 apps/slynxsys/pages/menu.c:531
 #: apps/slynxsys/pages/programs.c:586 apps/slynxsys/pages/programs.c:613
 #: apps/slynxsys/pages/programs.c:683 apps/slynxsys/pages/programs.c:704
 #: apps/slynxsys/pages/programs.c:843 apps/slynxsys/pages/programs.c:1399
@@ -7146,32 +7146,43 @@ msgstr ""
 msgid "PDF"
 msgstr ""
 
-#: apps/slynxsys/pages/defaults.c:65
-msgid ""
-"What a double click opens, by kind. Your own choice always wins over slynx's."
-msgstr ""
-
-#: apps/slynxsys/pages/defaults.c:69
-msgid "Everyday"
-msgstr ""
-
-#: apps/slynxsys/pages/defaults.c:72
-msgid "Media"
-msgstr ""
-
-#: apps/slynxsys/pages/defaults.c:76
+#: apps/slynxsys/pages/defaults.c:64
 msgid "Not chosen"
 msgstr ""
 
-#: apps/slynxsys/pages/defaults.c:119
+#: apps/slynxsys/pages/defaults.c:67
+msgid "Other…"
+msgstr ""
+
+#: apps/slynxsys/pages/defaults.c:98 apps/slynxsys/pages/keys.c:197
+#: apps/slynxsys/pages/keys.c:259
+#, c-format
+msgid "%s; Apply keeps it."
+msgstr ""
+
+#: apps/slynxsys/pages/defaults.c:147
+msgid ""
+"What a double click opens, by kind. Your own choice always wins over "
+"slynx's. Other…: any program."
+msgstr ""
+
+#: apps/slynxsys/pages/defaults.c:152
+msgid "Everyday"
+msgstr ""
+
+#: apps/slynxsys/pages/defaults.c:155
+msgid "Media"
+msgstr ""
+
+#: apps/slynxsys/pages/defaults.c:205
 msgid "Saved: a double click opens them so now."
 msgstr ""
 
-#: apps/slynxsys/pages/defaults.c:119 apps/slynxsys/pages/framecap.c:235
+#: apps/slynxsys/pages/defaults.c:205 apps/slynxsys/pages/framecap.c:235
 msgid "Nothing changed."
 msgstr ""
 
-#: apps/slynxsys/pages/defaults.c:124
+#: apps/slynxsys/pages/defaults.c:210
 msgid "Default programs"
 msgstr ""
 
@@ -7898,11 +7909,6 @@ msgstr ""
 #: apps/slynxsys/pages/keys.c:188 apps/slynxsys/pages/keys.c:227
 #, c-format
 msgid "Not changed."
-msgstr ""
-
-#: apps/slynxsys/pages/keys.c:197 apps/slynxsys/pages/keys.c:259
-#, c-format
-msgid "%s; Apply keeps it."
 msgstr ""
 
 #: apps/slynxsys/pages/keys.c:214
