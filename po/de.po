@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 10:56+0200\n"
+"POT-Creation-Date: 2026-12-05 11:40+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: German\n"
@@ -300,7 +300,7 @@ msgstr "Ihr Name:"
 msgid "Name"
 msgstr "Name"
 
-#: apps/aicovesx/editor.c:788 apps/files/archive.c:841 apps/slynxsys/bind.c:576
+#: apps/aicovesx/editor.c:788 apps/files/archive.c:841 apps/slynxsys/bind.c:613
 #: apps/slynxsys/pages/appearance.c:1315 apps/slynxsys/pages/programs.c:676
 #: apps/slynxsys/sshkeygen.c:871 apps/slynxsys/tooldlg.c:274
 msgid "Choose…"
@@ -519,7 +519,7 @@ msgstr "Lösche aus dem Papierkorb"
 msgid "Cancel"
 msgstr "Abbrechen"
 
-#: apps/aicovesx/history.c:874 apps/slynxsys/pages/terminal.c:738
+#: apps/aicovesx/history.c:874 apps/slynxsys/pages/terminal.c:744
 msgid "Title"
 msgstr "Titel"
 
@@ -1319,7 +1319,7 @@ msgid "%s (copy)"
 msgstr ""
 
 #: apps/aicovesx/main.c:3060 apps/files/sums.c:231
-#: apps/slynxsys/pages/programs.c:666 apps/term/term.c:1906
+#: apps/slynxsys/pages/programs.c:666 apps/term/term.c:2136
 msgid "Copy"
 msgstr "Kopieren"
 
@@ -4275,7 +4275,7 @@ msgid "Search"
 msgstr "Suchen"
 
 #: apps/files/main.c:4045 apps/files/main.c:4053
-#: apps/slynxsys/pages/terminal.c:736
+#: apps/slynxsys/pages/terminal.c:742
 msgid "Menu"
 msgstr "Menü"
 
@@ -6008,25 +6008,25 @@ msgstr ""
 "%s\n"
 "und in der Zwischenablage."
 
-#: apps/slynxsys/bind.c:113
+#: apps/slynxsys/bind.c:115
 #, c-format
 msgid "from %s"
 msgstr "von %s"
 
-#: apps/slynxsys/bind.c:456
+#: apps/slynxsys/bind.c:493
 msgid "Couldn't write a settings file."
 msgstr "Eine Einstellungsdatei konnte nicht geschrieben werden."
 
-#: apps/slynxsys/bind.c:458
+#: apps/slynxsys/bind.c:495
 #, c-format
 msgid "Saved in %s%s: the program changes now."
 msgstr "Gespeichert in %s%s: Das Programm ändert sich jetzt."
 
-#: apps/slynxsys/bind.c:458
+#: apps/slynxsys/bind.c:495
 msgid " and the theme"
 msgstr " und im Thema"
 
-#: apps/slynxsys/bind.c:460
+#: apps/slynxsys/bind.c:497
 msgid "Saved: every slynx program changes now."
 msgstr "Gespeichert: Jedes slynx-Programm ändert sich jetzt."
 
@@ -6895,7 +6895,7 @@ msgstr "Tetradisch"
 #: apps/slynxsys/pages/programs.c:586 apps/slynxsys/pages/programs.c:613
 #: apps/slynxsys/pages/programs.c:683 apps/slynxsys/pages/programs.c:704
 #: apps/slynxsys/pages/programs.c:843 apps/slynxsys/pages/programs.c:1401
-#: apps/slynxsys/pages/terminal.c:813
+#: apps/slynxsys/pages/terminal.c:821
 msgid "Desktop"
 msgstr "Desktop"
 
@@ -8003,7 +8003,7 @@ msgstr "%s konnte nicht gelöscht werden."
 msgid "Keyboard"
 msgstr "Tastatur"
 
-#: apps/slynxsys/pages/input.c:279 apps/slynxsys/pages/terminal.c:733
+#: apps/slynxsys/pages/input.c:279 apps/slynxsys/pages/terminal.c:739
 msgid "Mouse"
 msgstr "Maus"
 
@@ -8503,7 +8503,7 @@ msgid "The usual keys"
 msgstr "Die üblichen Tasten"
 
 #: apps/slynxsys/pages/keys.c:434 apps/slynxsys/pages/terminal.c:133
-#: apps/slynxsys/pages/terminal.c:664 apps/slynxsys/pages/terminal.c:802
+#: apps/slynxsys/pages/terminal.c:664 apps/slynxsys/pages/terminal.c:810
 msgid "Your own"
 msgstr "Deine eigenen"
 
@@ -10369,7 +10369,7 @@ msgstr "Verlauf"
 msgid "Remember copied texts"
 msgstr "Kopierte Texte merken"
 
-#: apps/slynxsys/pages/programs.c:694
+#: apps/slynxsys/pages/programs.c:694 apps/slynxsys/pages/terminal.c:737
 msgid "Keep"
 msgstr "Behalten"
 
@@ -11688,31 +11688,65 @@ msgstr "Vorschau"
 msgid "↺ As it came"
 msgstr "↺ Wie es kam"
 
-#: apps/slynxsys/pages/terminal.c:734
+#: apps/slynxsys/pages/terminal.c:733
+msgid "Scrollback"
+msgstr "Verlauf"
+
+#: apps/slynxsys/pages/terminal.c:735
+msgid "5 000 lines"
+msgstr "5 000 Zeilen"
+
+#: apps/slynxsys/pages/terminal.c:735
+msgid "10 000 lines"
+msgstr "10 000 Zeilen"
+
+#: apps/slynxsys/pages/terminal.c:735
+msgid "20 000 lines"
+msgstr "20 000 Zeilen"
+
+#: apps/slynxsys/pages/terminal.c:736
+msgid "50 000 lines"
+msgstr "50 000 Zeilen"
+
+#: apps/slynxsys/pages/terminal.c:738
+msgid ""
+"For windows opened after Apply. A line takes about 2 KB at 100 columns, only "
+"once it's used."
+msgstr "Für Fenster, die nach Übernehmen geöffnet werden. Eine Zeile braucht bei 100 Spalten etwa 2 KB, erst wenn sie benutzt wird."
+
+#: apps/slynxsys/pages/terminal.c:740
 msgid "Copy on select"
 msgstr "Beim Auswählen kopieren"
 
-#: apps/slynxsys/pages/terminal.c:736 apps/term/term.c:1907
+#: apps/slynxsys/pages/terminal.c:742 apps/term/term.c:2137
 msgid "Paste"
 msgstr "Einfügen"
 
-#: apps/slynxsys/pages/terminal.c:737
+#: apps/slynxsys/pages/terminal.c:743
 msgid "Right click"
 msgstr "Rechtsklick"
 
-#: apps/slynxsys/pages/terminal.c:739
+#: apps/slynxsys/pages/terminal.c:745
 msgid "Show the program that runs (ssh user@host, mc, tmux)"
 msgstr "Das laufende Programm zeigen (ssh user@host, mc, tmux)"
 
-#: apps/slynxsys/pages/terminal.c:804
+#: apps/slynxsys/pages/terminal.c:746
+msgid "Bell"
+msgstr "Glocke"
+
+#: apps/slynxsys/pages/terminal.c:747
+msgid "Flash the window"
+msgstr "Das Fenster aufblitzen lassen"
+
+#: apps/slynxsys/pages/terminal.c:812
 msgid "Couldn't write ~/.config/slynx/terminal."
 msgstr "~/.config/slynx/terminal ließ sich nicht schreiben."
 
-#: apps/slynxsys/pages/terminal.c:808
+#: apps/slynxsys/pages/terminal.c:816
 msgid "Saved: every slynxterm takes it now."
 msgstr "Gespeichert: jedes slynxterm übernimmt es jetzt."
 
-#: apps/slynxsys/pages/terminal.c:813 lib/w_preview.c:139
+#: apps/slynxsys/pages/terminal.c:821 lib/w_preview.c:139
 msgid "Terminal"
 msgstr "Terminal"
 
@@ -13165,30 +13199,30 @@ msgstr "Kleinbuchstaben, Ziffern, _ und - (z. B. us_mine)"
 msgid "Starts as"
 msgstr "Beginnt als"
 
-#: apps/term/term.c:830
+#: apps/term/term.c:871
 #, c-format
 msgid " (exit %d)"
 msgstr " (Exit %d)"
 
 #. TRANSLATORS: shown dim in the terminal when its program ended; %s: " (exit 1)" or nothing
-#: apps/term/term.c:833
+#: apps/term/term.c:874
 #, c-format
 msgid "— it ended%s: Enter or Esc closes the window."
 msgstr "— es ist beendet%s: Enter oder Esc schließt das Fenster."
 
-#: apps/term/term.c:1908
+#: apps/term/term.c:2138
 msgid "Select all"
 msgstr "Alles auswählen"
 
-#: apps/term/term.c:1910
+#: apps/term/term.c:2140
 msgid "New window"
 msgstr "Neues Fenster"
 
-#: apps/term/term.c:1912
+#: apps/term/term.c:2142
 msgid "Terminal settings…"
 msgstr "Terminaleinstellungen …"
 
-#: apps/term/term.c:1957
+#: apps/term/term.c:2188
 msgid "slynxterm"
 msgstr "slynxterm"
 

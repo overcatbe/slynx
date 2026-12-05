@@ -22,7 +22,7 @@
 #include <strings.h>
 #include <sys/stat.h>
 
-enum { B_COLOR, B_NUMBER, B_CHOICE, B_CHECK, B_FONT, B_SLIDER, B_TEXT, B_DROPDOWN };
+enum { B_COLOR, B_NUMBER, B_CHOICE, B_CHECK, B_FONT, B_SLIDER, B_TEXT, B_DROPDOWN, B_STEPS };
 #define MAX_BINDS 64
 #define MAX_CHOICES 8
 
@@ -34,7 +34,9 @@ typedef struct {
     SxFontChooser *fc;
     SxWidget *entry, *check, *hint, *slider, *dropdown;
     SxWidget *radio[MAX_CHOICES];
+    SxWidget *step_name;            /* B_STEPS: the value's name beside the slider */
     const char *const *values;
+    const char *const *names;       /* B_STEPS */
     int n, min, max;
     char prog[32];                  /* a program's own setting ("miller"); "": the theme */
     char dflt[64];                  /* its value when the file doesn't say */
@@ -225,6 +227,32 @@ void form_theme_slider(SysForm *f, const char *label, const char *var, int min, 
     form_row(f, label, b->slider);
 }
 
+/* ---- a slider over a few fixed values (5 000 … 50 000 lines), the value's name beside it ---- */
+static void on_steps(SxWidget *w, void *data)
+{
+    Bind *b = data;
+    int i = sx_slider_get(w);
+    if (i < 0 || i >= b->n)
+        return;
+    sx_label_set(b->step_name, _(b->names[i]));
+    set(b, b->values[i]);
+}
+
+void form_theme_steps(SysForm *f, const char *label, const char *var, const char *const *values,
+                      const char *const *names, int n)
+{
+    Bind *b = new_bind(f, B_STEPS, var);
+    if (!b)
+        return;
+    b->values = values, b->names = names, b->n = n;
+    b->slider = sx_slider_new(form_window(f), 0, n - 1, 0, "");
+    sx_slider_quiet(b->slider, 1);
+    b->step_name = sx_label_new(form_window(f), _(names[0]), SX_LABEL_NORMAL);
+    sx_widget_on_change(b->slider, on_steps, b);
+    SxWidget *line[2] = { b->slider, b->step_name };
+    form_line(f, label, line, 2);
+}
+
 /* ---- one of a few ---- */
 static void on_choice(SxWidget *w, void *data)
 {
@@ -411,6 +439,15 @@ void form_theme_refresh(SysForm *f)
         case B_SLIDER:
             sx_slider_set(b->slider, v ? atoi(v) : b->max);
             break;
+        case B_STEPS: {                     /* a value not in the list (edited by hand): the nearest below */
+            int k = 0;
+            for (int i = 0; i < b->n; i++)
+                if (v && atol(v) >= atol(b->values[i]))
+                    k = i;
+            sx_slider_set(b->slider, k);
+            sx_label_set(b->step_name, _(b->names[k]));
+            break;
+        }
         case B_CHOICE:
             for (int k = 0; k < b->n; k++)
                 sx_check_set(b->radio[k], v && !strcasecmp(v, b->values[k]));
@@ -591,6 +628,14 @@ void form_setting_choice(SysForm *f, const char *label, const char *prog, const 
                          const char *const *values, const char *const *names, int n, const char *dflt)
 {
     form_theme_choice(f, label, key, values, names, n);
+    own(f, prog, dflt);
+}
+
+/* a slider over fixed numbers, smallest first (values "5000" …, names "5 000 lines" …) */
+void form_setting_steps(SysForm *f, const char *label, const char *prog, const char *key,
+                        const char *const *values, const char *const *names, int n, const char *dflt)
+{
+    form_theme_steps(f, label, key, values, names, n);
     own(f, prog, dflt);
 }
 

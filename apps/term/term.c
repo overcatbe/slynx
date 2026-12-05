@@ -66,7 +66,6 @@ typedef struct {
     uint8_t g[2], gl;               /* G0 / G1: 1 the line drawing set (ESC ( 0), else ASCII; gl: which is in use (SO / SI) */
 } Pen;                              /* where we write, in which colours and character set */
 
-#define SCROLLBACK 5000
 
 typedef struct {
     SxApp *app;
@@ -81,6 +80,7 @@ typedef struct {
     int on_alt;
     Cell **sb;                      /* scrollback: lines that left the top of the main screen */
     int sb_n, sb_head, sb_cols;
+    int sb_max;                     /* how many lines it keeps (slynxsys: 5 000 … 50 000), set at start */
     int view_off;                   /* how many lines we're looking back */
     Pen cur, saved, saved_alt;
     int wrapnext;                   /* the cursor sits past the last column: the next char wraps */
@@ -123,6 +123,8 @@ typedef struct {
     int opacity;                    /* the background, 10 … 100 percent (needs a compositor) */
     int copy_on_select;             /* selecting copies to the clipboard too */
     int right_paste;                /* right click pastes; Shift + right click: the menu */
+    int bell;                       /* the bell (\a) flashes the window (off unless switched on) */
+    int flashing;                   /* … and it is flashing now */
 } Term;
 
 static Term T;
@@ -173,18 +175,21 @@ static void sb_push(Cell *l)
 {
     if (T.on_alt)
         return;
-    int slot = (T.sb_head + T.sb_n) % SCROLLBACK;
-    if (T.sb_n == SCROLLBACK) {
+    /* cell 0 keeps the line's width: after a resize old lines are narrower or wider */
+    Cell *copy = malloc(sizeof(Cell) * (T.cols + 1));
+    if (!copy)
+        return;                     /* no memory: this line isn't kept */
+    copy[0].ch = (uint32_t) T.cols;
+    memcpy(copy + 1, l, sizeof(Cell) * T.cols);
+    int slot = (T.sb_head + T.sb_n) % T.sb_max;
+    if (T.sb_n == T.sb_max) {
         slot = T.sb_head;
-        T.sb_head = (T.sb_head + 1) % SCROLLBACK;
+        T.sb_head = (T.sb_head + 1) % T.sb_max;
     } else {
         T.sb_n++;
     }
     free(T.sb[slot]);
-    /* cell 0 keeps the line's width: after a resize old lines are narrower or wider */
-    T.sb[slot] = malloc(sizeof(Cell) * (T.cols + 1));
-    T.sb[slot][0].ch = (uint32_t) T.cols;
-    memcpy(T.sb[slot] + 1, l, sizeof(Cell) * T.cols);
+    T.sb[slot] = copy;
     if (T.view_off)                 /* keep looking at the same lines while output scrolls */
         T.view_off = T.view_off + 1 > T.sb_n ? T.sb_n : T.view_off + 1;
 }
@@ -700,10 +705,28 @@ static void esc(unsigned char c)
     }
 }
 
+/* the bell: the window flashes for a moment, if that is switched on; bells while it flashes are one */
+static void unflash(SxApp *a, void *data)
+{
+    (void) a; (void) data;
+    T.flashing = 0;
+    if (T.win)
+        sx_window_redraw(T.win);
+}
+
+static void bell(void)
+{
+    if (!T.bell || T.flashing || !T.win)
+        return;
+    T.flashing = 1;
+    sx_window_redraw(T.win);
+    sx_after(T.app, 150, unflash, NULL);
+}
+
 static void control(unsigned char c)
 {
     switch (c) {
-    case '\a': break;
+    case '\a': bell(); break;
     case '\b': if (T.cur.x > 0) T.cur.x--; T.wrapnext = 0; break;
     case '\t':
         do T.cur.x++; while (T.cur.x < T.cols - 1 && !T.tabs[T.cur.x]);
@@ -1202,7 +1225,7 @@ static const Cell *shown_line(int y, int *width)
 {
     int back = T.view_off - y;      /* > 0: from the scrollback */
     if (!T.on_alt && back > 0) {
-        Cell *l = T.sb[(T.sb_head + T.sb_n - back) % SCROLLBACK];
+        Cell *l = T.sb[(T.sb_head + T.sb_n - back) % T.sb_max];
         *width = (int) l[0].ch;
         return l + 1;
     }
@@ -1374,6 +1397,14 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
         sx_fill(c, &f, px, py, 1, T.ch);
         sx_fill(c, &f, px + T.cw - 1, py, 1, T.ch);
     }
+    if (T.flashing) {                   /* the bell: the text colour over everything, a quarter strong */
+        XRenderColor rc = { (unsigned short) ((T.def_fg >> 16 & 0xff) * 257 / 4),
+                            (unsigned short) ((T.def_fg >> 8 & 0xff) * 257 / 4),
+                            (unsigned short) ((T.def_fg & 0xff) * 257 / 4), 0xffff / 4 };   /* premultiplied */
+        XftColor fl;
+        XftColorAllocValue(T.app->dpy, T.app->visual, T.app->cmap, &rc, &fl);
+        sx_fill(c, &fl, 0, 0, w->w, w->h);
+    }
     /* scrolled back: where we are, a thin bar on the right edge (the whole height is the
      * scrollback plus the screen; the bar is the part in view) */
     if (T.view_off > 0 && T.sb_n > 0) {
@@ -1409,7 +1440,7 @@ static const Cell *line_abs(int ay, int *width)
     int sbn = T.on_alt ? 0 : T.sb_n;
     *width = T.cols;
     if (ay < sbn) {
-        Cell *l = T.sb[(T.sb_head + ay) % SCROLLBACK];
+        Cell *l = T.sb[(T.sb_head + ay) % T.sb_max];
         *width = (int) l[0].ch;
         return l + 1;
     }
@@ -1964,6 +1995,7 @@ static void read_theme(void)
         rc = sx_theme_get("terminal-right-click");
     T.right_paste = rc && !strcmp(rc, "paste");
     T.title_prog = sx_setting_bool("term", "title-program", 1);
+    T.bell = sx_setting_bool("term", "bell", 0);
     T.shown_pg = -1;
     if (T.win && T.app)
         update_title();
@@ -2147,7 +2179,8 @@ int main(int argc, char **argv)
         sx_use_argb(a);                 /* the window can be see-through (terminal-opacity) */
     load_fonts();
     T.pad = sx_px(a, 4);
-    T.sb = calloc(SCROLLBACK, sizeof *T.sb);
+    T.sb_max = sx_setting_int("term", "scrollback", 5000, 1000, 50000);   /* a window keeps its size */
+    T.sb = calloc((size_t) T.sb_max, sizeof *T.sb);
     T.focused = 1;
 
     int cols = 100, rows = 30;

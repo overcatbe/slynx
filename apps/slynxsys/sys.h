@@ -128,6 +128,11 @@ void form_setting_dropdown(SysForm *f, const char *label, const char *prog, cons
                            const char *const *values, const char *const *names, int n, const char *dflt);
 void form_setting_choice(SysForm *f, const char *label, const char *prog, const char *key,
                          const char *const *values, const char *const *names, int n, const char *dflt);
+/* a slider over fixed numbers, smallest first, the value's name beside it; values and names must stay */
+void form_theme_steps(SysForm *f, const char *label, const char *var, const char *const *values,
+                      const char *const *names, int n);
+void form_setting_steps(SysForm *f, const char *label, const char *prog, const char *key,
+                        const char *const *values, const char *const *names, int n, const char *dflt);
 /* after a bound control set its variable: the page may do more (work out a whole palette …) */
 void form_theme_on_set(SysForm *f, void (*cb)(SysForm *f, const char *var));
 void form_theme_refresh(SysForm *f);                /* show the theme as it is now (after a page set it) */

@@ -730,6 +730,12 @@ static void build(SysForm *f)
         form_per_line(f, 8);
     }
     form_group(f, 0);
+    form_heading(f, N_("Scrollback"));
+    static const char *const SB[] = { "5000", "10000", "20000", "50000" },
+                             *const SB_NAMES[] = { N_("5 000 lines"), N_("10 000 lines"), N_("20 000 lines"),
+                                                   N_("50 000 lines") };
+    form_setting_steps(f, N_("Keep"), "term", "scrollback", SB, SB_NAMES, 4, "5000");
+    form_text(f, N_("For windows opened after Apply. A line takes about 2 KB at 100 columns, only once it's used."));
     form_heading(f, N_("Mouse"));
     form_setting_check(f, N_("Copy on select"), "term", "copy-on-select", 0);
     static const char *const RC[] = { "menu", "paste" },
@@ -737,6 +743,8 @@ static void build(SysForm *f)
     form_setting_choice(f, N_("Right click"), "term", "right-click", RC, RC_NAMES, 2, "menu");
     form_heading(f, N_("Title"));
     form_setting_check(f, N_("Show the program that runs (ssh user@host, mc, tmux)"), "term", "title-program", 1);
+    form_heading(f, N_("Bell"));
+    form_setting_check(f, N_("Flash the window"), "term", "bell", 0);
     form_show_group(f, G_DETAIL, 0);
 }
 
