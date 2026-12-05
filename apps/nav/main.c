@@ -860,7 +860,6 @@ static void window_menu(Window w, int x, int y, int bar, const char *edge)
     sx_menu_add(m, has_p ? _("Add to a bar…") : _("Add to a bar… (no program found for it)"), win_item, (void *) 8L);
     if (!has_p)
         sx_menu_disable(m, sx_menu_count(m) - 1);
-    sx_menu_add(m, _("slynxsys"), on_slynxsys, NULL);    /* the heart of the system, from any window */
     sx_menu_add_separator(m);
     sx_menu_add(m, _("Close"), win_item, (void *) 5L);
     if (edge) {                         /* beside the bar, not over it */

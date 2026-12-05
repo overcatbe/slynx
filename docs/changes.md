@@ -18,8 +18,6 @@ The downloads, with the full lists, are on the
   just one direction get just that.
 - **The lock screen's fortune can go** (glorsplitz): slynxsys → Programs → slynxlock, a page of
   its own for the locked screen. On as before; off, slynxlock doesn't even run fortune.
-- **slynxsys from any window**: it's in the window's menu now (a right click on its title bar),
-  just above Close.
 - **AIcoveSX lets a model finish**: the idle stop (10 minutes by default) counted from Send, so a
   model that read or thought longer than that was stopped halfway and no answer came. A model with
   an answer open counts as busy now: reading a long text, thinking or writing.
