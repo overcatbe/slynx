@@ -141,7 +141,8 @@ The window manager frames every window, drawn from the same theme.
 - Move by the title bar, resize from the invisible edge outside the frame; Alt + left drag moves
   and Alt + right drag resizes from anywhere in a window.
 - Maximise by button or by double-clicking the title; dragging a maximised window restores it
-  under the pointer.
+  under the pointer. The button with the middle click makes a window only tall, with the right
+  click only wide (each again: back); programs that ask for only one direction get just that.
 - A window's menu (slynxnav `--window ID X Y [BAR EDGE]`): a right click on the title bar, on the
   window's button on a bar (beside the bar), or Alt+Space.
 - Close asks the program first (`WM_DELETE_WINDOW`); programs that cannot be asked are closed.

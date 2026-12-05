@@ -817,7 +817,9 @@ static void window_menu(Window w, int x, int y, int bar, const char *edge)
     BAR = bar >= 1 && bar <= 4 ? bar : 1;
     SxMenu *m = sx_menu_new(A);
     sx_menu_add(m, _("Minimise"), win_item, (void *) 0L);
-    sx_menu_add(m, has_state("_NET_WM_STATE_MAXIMIZED_VERT") ? _("Restore") : _("Maximise"), win_item, (void *) 1L);
+    /* only tall or only wide (□ with the middle or right button): "Maximise" makes it both */
+    int maxed = has_state("_NET_WM_STATE_MAXIMIZED_VERT") && has_state("_NET_WM_STATE_MAXIMIZED_HORZ");
+    sx_menu_add(m, maxed ? _("Restore") : _("Maximise"), win_item, (void *) 1L);
     sx_menu_add_check(m, _("Fullscreen"), has_state("_NET_WM_STATE_FULLSCREEN"), win_item, (void *) 2L);
     sx_menu_add(m, _("Move"), win_item, (void *) 3L);
     sx_menu_add(m, _("Resize"), win_item, (void *) 4L);
@@ -858,6 +860,7 @@ static void window_menu(Window w, int x, int y, int bar, const char *edge)
     sx_menu_add(m, has_p ? _("Add to a bar…") : _("Add to a bar… (no program found for it)"), win_item, (void *) 8L);
     if (!has_p)
         sx_menu_disable(m, sx_menu_count(m) - 1);
+    sx_menu_add(m, _("slynxsys"), on_slynxsys, NULL);    /* the heart of the system, from any window */
     sx_menu_add_separator(m);
     sx_menu_add(m, _("Close"), win_item, (void *) 5L);
     if (edge) {                         /* beside the bar, not over it */

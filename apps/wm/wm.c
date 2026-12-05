@@ -4,7 +4,8 @@
  *
  * Every window gets a frame: a 1 px border and a title bar, drawn from the slynx theme. Drag the
  * title to move, the invisible edge just outside the frame to resize (or Alt + left / right drag
- * anywhere), double-click the title or use □ to maximise, × to close. Click to focus.
+ * anywhere), double-click the title or use □ to maximise (□ with the middle button: only tall, with
+ * the right one: only wide), × to close. Click to focus.
  * Fullscreen for games and videos, no frame for docks, splashes and windows that ask for none.
  * A right-click on the empty desktop opens slynxnav, the menu. Alt+Tab, Alt+F4.
  * The desktop's colour: "desktop" in the theme. kill -HUP restarts it in place (for updates).
@@ -66,6 +67,8 @@ static const char *ATOM_NAMES[N_ATOMS] = {
 static Atom AT[N_ATOMS];
 
 /* ---- a managed window ---- */
+enum { MAX_V = 1, MAX_H = 2, MAX_BOTH = 3 };    /* maximised: tall, wide, both (Client.maximized) */
+
 typedef struct Client {
     Window win;                 /* the program's window */
     Window frame;               /* ours: border + title bar, the program's window inside */
@@ -76,12 +79,14 @@ typedef struct Client {
     char title[256];
     SxImage *icon;              /* its own icon (_NET_WM_ICON), for the title bar if the theme wants it */
     char letter[2];             /* "slynx icons only" and none drawn yet: its letter, written */
-    int decorated, maximized, fullscreen, minimized;
+    int decorated, fullscreen, minimized;
+    int maximized;              /* MAX_V (tall), MAX_H (wide), MAX_BOTH (maximised) or 0 */
     int above;                  /* pinned: always on top of the others (the pin, _NET_WM_STATE_ABOVE) */
     int sx, sy, sw, sh;         /* where it was before maximising / fullscreen */
     int min_w, min_h;
     int ignore_unmap;           /* unmaps we caused ourselves (reparenting) */
     int hot, down;              /* title button under the mouse / pressed: 0 none, 1 close, 2 maximise, 3 minimise, 4 pin */
+    unsigned down_btn;          /* the mouse button that pressed it (□: Button1 both ways, 2 tall, 3 wide) */
     int can_delete, take_focus, wants_input;
     int argb;                   /* a see-through program: its frame is 32 bits too, so the alpha survives */
     int desk;                   /* its workspace (0 …), -1 on all of them */
@@ -420,10 +425,10 @@ static void set_net_state(Client *c)
         s[n++] = AT[NET_HIDDEN];
     if (c->fullscreen)
         s[n++] = AT[NET_FULLSCREEN];
-    if (c->maximized) {
+    if (c->maximized & MAX_V)
         s[n++] = AT[NET_MAX_V];
+    if (c->maximized & MAX_H)
         s[n++] = AT[NET_MAX_H];
-    }
     if (c->above)
         s[n++] = AT[NET_ABOVE];
     XChangeProperty(D, c->win, AT[NET_STATE], XA_ATOM, 32, PropModeReplace, (unsigned char *) s, n);
@@ -492,7 +497,7 @@ static void draw_frame(Client *c)
                 sx_fill(cv, ink, (int) (cx - h), (int) (cy + h - lw), (int) (2 * h), (int) lw);
                 sx_fill(cv, ink, (int) (cx - h), (int) (cy - h), (int) lw, (int) (2 * h));
                 sx_fill(cv, ink, (int) (cx + h - lw), (int) (cy - h), (int) lw, (int) (2 * h));
-                if (c->maximized)   /* a second square behind: "restore" */
+                if (c->maximized == MAX_BOTH)   /* a second square behind: "restore" (tall or wide: □ makes it both) */
                     sx_fill(cv, ink, (int) (cx - h + 2 * lw), (int) (cy - h - 2 * lw), (int) (2 * h), (int) lw);
             }
         }
@@ -1048,20 +1053,54 @@ static void border_to_comp(void)
 
 }
 
-static void set_maximized(Client *c, int on)
+/* a maximised window's place: the work area's height (MAX_V) and/or width (MAX_H), its own size
+ * (sx … sh) in the other direction */
+static void max_geometry(Client *c)
 {
-    if (c->fullscreen || on == c->maximized)
+    int x, y, w, h;
+    work_area(&x, &y, &w, &h);
+    c->x = c->maximized & MAX_H ? x : c->sx;
+    c->w = c->maximized & MAX_H ? w : c->sw;
+    c->y = c->maximized & MAX_V ? y : c->sy;
+    c->h = c->maximized & MAX_V ? h : c->sh;
+}
+
+/* m: MAX_V, MAX_H, both (MAX_BOTH, the usual maximise) or 0 (its own size again). Only tall or
+ * only wide counts as maximised everywhere else too: pulled by its title it comes back to its own
+ * size, its edges wait until then, so sx … sh stay right for both directions */
+static void set_max(Client *c, int m)
+{
+    if (c->fullscreen || m == c->maximized)
         return;
-    if (on) {
+    if (!c->maximized)
         c->sx = c->x, c->sy = c->y, c->sw = c->w, c->sh = c->h;
-        work_area(&c->x, &c->y, &c->w, &c->h);
-    } else {
+    c->maximized = m;
+    if (m)
+        max_geometry(c);
+    else
         c->x = c->sx, c->y = c->sy, c->w = c->sw, c->h = c->sh;
-    }
-    c->maximized = on;
     set_net_state(c);
     apply_geometry(c);
     update_round(c);
+}
+
+/* maximised (both ways) or its own size */
+static void set_maximized(Client *c, int on)
+{
+    set_max(c, on ? MAX_BOTH : 0);
+}
+
+/* □, a double-click on the title, the key: maximised both ways, or its own size if it is; only
+ * tall or only wide becomes both */
+static void toggle_maximized(Client *c)
+{
+    set_max(c, c->maximized == MAX_BOTH ? 0 : MAX_BOTH);
+}
+
+/* □ with the middle (MAX_V) or right (MAX_H) button: that direction on or off, the other kept */
+static void toggle_max_dir(Client *c, int dir)
+{
+    set_max(c, c->maximized ^ dir);
 }
 
 static void set_fullscreen(Client *c, int on)
@@ -1080,7 +1119,7 @@ static void set_fullscreen(Client *c, int on)
         c->b = c->decorated ? border_px() : 0;
         c->t = c->decorated ? title_px() : 0;
         if (c->maximized) {
-            work_area(&c->x, &c->y, &c->w, &c->h);
+            max_geometry(c);
         } else {
             c->x = c->sx, c->y = c->sy, c->w = c->sw, c->h = c->sh;
         }
@@ -1109,7 +1148,7 @@ static void refit_maximized(void)
 {
     for (Client *c = CLIENTS; c; c = c->next)
         if (c->maximized && !c->fullscreen) {
-            work_area(&c->x, &c->y, &c->w, &c->h);
+            max_geometry(c);
             apply_geometry(c);
         } else if (c->zone >= 0) {
             zone_place(c);
@@ -1694,15 +1733,21 @@ static void manage(Window w)
     Atom *st = NULL;
     if (XGetWindowProperty(D, w, AT[NET_STATE], 0, 8, False, XA_ATOM, &t2, &fmt, &n, &after,
                            (unsigned char **) &st) == Success && st) {
+        int max = 0, full = 0;
         for (unsigned long i = 0; i < n; i++) {
             if (st[i] == AT[NET_FULLSCREEN])
-                set_fullscreen(c, 1);
-            if (st[i] == AT[NET_MAX_V] || st[i] == AT[NET_MAX_H])
-                set_maximized(c, 1);
+                full = 1;
+            if (st[i] == AT[NET_MAX_V])
+                max |= MAX_V;
+            if (st[i] == AT[NET_MAX_H])
+                max |= MAX_H;
             if (st[i] == AT[NET_ABOVE])
                 set_above(c, 1);
         }
         XFree(st);
+        set_max(c, max);                /* first: back from fullscreen it is maximised again */
+        if (full)
+            set_fullscreen(c, 1);
     }
     if (c->desk >= 0 && c->desk != CUR_DESK) {
         /* on another workspace (a login program for its zone): hidden there, the focus stays here */
@@ -1998,6 +2043,22 @@ static void on_button_press(XButtonEvent *e)
         start_drag(c, DRAG_RESIZE, edges_at(c, e->x_root, e->y_root), e->x_root, e->y_root, e->time);
         return;
     }
+    /* the title button under the mouse: any of them with the left button, □ with the middle one
+     * too (only tall) and the right one (only wide); done when it's let go over the same one */
+    if (c->t)
+        for (int which = 1; which <= N_BUTTONS; which++) {
+            int bx, by, bw, bh;
+            button_box(c, which, &bx, &by, &bw, &bh);
+            if (e->x < bx || e->x >= bx + bw || e->y < by || e->y >= by + bh)
+                continue;
+            if (e->button == Button1 || (which == 2 && (e->button == Button2 || e->button == Button3))) {
+                c->down = which;
+                c->down_btn = e->button;
+                draw_frame(c);
+                return;
+            }
+            break;
+        }
     /* the frame: a right click is the window's menu, at the mouse (slynxnav, as Alt+Space) */
     if (e->button == Button3) {
         char args[96];
@@ -2006,18 +2067,9 @@ static void on_button_press(XButtonEvent *e)
         XUngrabPointer(D, e->time);     /* the menu takes the mouse; let go of it */
         return;
     }
-    /* a title button, or the title bar to drag */
+    /* the title bar to drag */
     if (e->button != Button1)
         return;
-    for (int which = 1; which <= N_BUTTONS; which++) {
-        int bx, by, bw, bh;
-        button_box(c, which, &bx, &by, &bw, &bh);
-        if (e->x >= bx && e->x < bx + bw && e->y >= by && e->y < by + bh) {
-            c->down = which;
-            draw_frame(c);
-            return;
-        }
-    }
     Client *st[MAX_STACK];
     int ns = stack_of(c, st);
     if (ns > 1) {                       /* a stack: another one's tab shows that one */
@@ -2034,7 +2086,7 @@ static void on_button_press(XButtonEvent *e)
     }
     if (c == LAST_TITLE_CLIENT && e->time - LAST_TITLE_CLICK < 400) {    /* double-click */
         LAST_TITLE_CLIENT = NULL;
-        set_maximized(c, !c->maximized);
+        toggle_maximized(c);
         return;
     }
     LAST_TITLE_CLICK = e->time;
@@ -2075,8 +2127,8 @@ static void on_button_release(XButtonEvent *e)
         return;
     }
     Client *c = find(e->window);
-    if (!c || !c->down)
-        return;
+    if (!c || !c->down || e->button != c->down_btn)
+        return;                         /* another button let go: the one that pressed it decides */
     int which = c->down;
     c->down = 0;
     if (c->hot == which) {
@@ -2084,8 +2136,12 @@ static void on_button_release(XButtonEvent *e)
             close_client(c);
         else if (which == 4)
             set_above(c, !c->above);        /* the pin */
+        else if (which == 2 && e->button == Button2)
+            toggle_max_dir(c, MAX_V);       /* only tall */
+        else if (which == 2 && e->button == Button3)
+            toggle_max_dir(c, MAX_H);       /* only wide */
         else if (which == 2)
-            set_maximized(c, !c->maximized);
+            toggle_maximized(c);
         else {
             minimize(c);
             return;
@@ -2201,20 +2257,23 @@ static void on_client_message(XClientMessageEvent *e)
     }
     if (e->message_type == AT[NET_STATE]) {
         /* data.l[0]: 0 remove, 1 add, 2 toggle; l[1], l[2]: which states */
+        int act = (int) e->data.l[0], dirs = 0;
         for (int i = 1; i <= 2; i++) {
             Atom s = (Atom) e->data.l[i];
-            int act = (int) e->data.l[0];
             if (s == AT[NET_FULLSCREEN])
                 set_fullscreen(c, act == 2 ? !c->fullscreen : act);
-            else if (s == AT[NET_MAX_V] || s == AT[NET_MAX_H]) {
-                /* both halves in one message (as programs ask): one change, not toggled twice */
-                Atom other = (Atom) e->data.l[i == 1 ? 2 : 1];
-                if (i == 2 && (other == AT[NET_MAX_V] || other == AT[NET_MAX_H]))
-                    continue;
-                set_maximized(c, act == 2 ? !c->maximized : act);
-            }
+            else if (s == AT[NET_MAX_V])
+                dirs |= MAX_V;
+            else if (s == AT[NET_MAX_H])
+                dirs |= MAX_H;
             else if (s == AT[NET_ABOVE])     /* a program pins itself (a video's picture-in-picture), or a menu */
                 set_above(c, act == 2 ? !c->above : act);
+        }
+        /* tall, wide or both (as programs mostly ask) in one change; toggled: off if all it names
+         * are on, else on */
+        if (dirs) {
+            int on = act == 2 ? (c->maximized & dirs) != dirs : act;
+            set_max(c, on ? c->maximized | dirs : c->maximized & ~dirs);
         }
     } else if (e->message_type == AT[NET_ACTIVE]) {
         if (e->data.l[0] == 2)          /* you chose it (slynxcontrol, a pager) */
@@ -2833,7 +2892,7 @@ static void key_action(int a)
     } else if (!strcmp(id, "zone-next") || !strcmp(id, "zone-prev"))
         zone_flip(c, id[5] == 'n' ? 1 : -1);
     else if (!strcmp(id, "max-toggle"))
-        set_maximized(c, !c->maximized);
+        toggle_maximized(c);
     else if (!strcmp(id, "fullscreen"))
         set_fullscreen(c, !c->fullscreen);
     else if (!strcmp(id, "move"))
