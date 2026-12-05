@@ -47,6 +47,11 @@ ankreuzt. Alles wird dort eingestellt, nichts an der Leiste selbst. Leiste 1, wi
 das Tray, die Nummern der Arbeitsflächen (wenn es mehr als eine gibt: ein Klick oder das Mausrad
 wechselt), das Netzwerk, der Ton, die Zwischenablage und Datum und Uhrzeit.
 
+- Arbeitsflächen: mit „Arbeitsflächen: ihre Fenster, klein, wenn die Maus auf einer Nummer ruht“
+  (wie es kommt aus) zeigt die Maus, die auf einer Nummer ruht, diese Arbeitsfläche klein: jedes
+  Fenster ein Rahmen dort, wo es ist, mit Symbol und Titel, das vorderste markiert. Ein Klick auf ein
+  Fenster geht zu ihm, ein Klick daneben zur Arbeitsfläche. Nur wo sie sind, keine Bilder: slynx-wm
+  versteckt die Fenster anderer Arbeitsflächen.
 - Netzwerk: Kabel oder WLAN mit seiner Stärke, ein kleines Schloss, solange ein VPN läuft. Ein Klick öffnet
   [Netzwerk](page:system/network), ein Rechtsklick listet deine VPNs zum Ein- oder Ausschalten.
 - Ton: Ein Klick öffnet ein kleines Fenster mit einem Lautstärkeregler, Stumm und dem Weg zu [Ton](page:system/sound);

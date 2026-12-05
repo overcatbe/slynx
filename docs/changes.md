@@ -31,6 +31,9 @@ The downloads, with the full lists, are on the
   underlining shown right, no boxes).
 - **A battery on the bar**: how full, charging, resting at the charge limit, low; how long (to the
   charge limit, not to 100 %); a click opens Power. New bars have it, existing ones add "Battery".
+- **Workspace flyout**: rest the mouse on a workspace's number on slynxbar and it shows that
+  workspace small, its windows as frames with icon and title; a click goes there. Off as it comes
+  (slynxsys → slynxbar).
 - **Sleeping a second time locks first again**: after waking, slynx-power asked elogind too early
   for its "wait for the lock" and was told no; it asks again until yes now.
 - **Terminal themes** (SCerovec): slynxterm's colours are their own now, apart from the desktop theme.
