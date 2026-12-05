@@ -566,8 +566,30 @@ static void place_grip(Client *c)
     XRestackWindows(D, order, 2);
 }
 
+static void work_area(int *x, int *y, int *w, int *h);
+
+/* A window's title bar always within reach: never above the work area's top (the screen's, or under
+ * a bar there), never below its bottom, and some of the window on the screen at either side. A
+ * program placing itself at 0,0 lands just under; a drag stops at the edge. Not a fullscreen one. */
+static void keep_reachable(Client *c)
+{
+    if (c->fullscreen)
+        return;
+    int ax, ay, aw, ah, keep = sx_px(A, 80);
+    work_area(&ax, &ay, &aw, &ah);
+    if (c->x + c->w < ax + keep)
+        c->x = ax + keep - c->w;
+    if (c->x > ax + aw - keep)
+        c->x = ax + aw - keep;
+    if (c->y > ay + ah - c->b - c->t)
+        c->y = ay + ah - c->b - c->t;
+    if (c->y < ay)
+        c->y = ay;
+}
+
 static void apply_geometry(Client *c)
 {
+    keep_reachable(c);
     int cw = c->w - 2 * c->b, ch = c->h - 2 * c->b - c->t;
     if (cw < 1)
         cw = 1;
@@ -1883,6 +1905,7 @@ static void drag_to(int rx, int ry)
     if (DRAG.mode == DRAG_MOVE) {
         c->x = DRAG.x + dx;
         c->y = DRAG.y + dy;
+        keep_reachable(c);              /* it stops at the top: the title bar stays on the screen */
         XMoveWindow(D, c->frame, c->x, c->y);
         place_grip(c);
         send_configure(c);
@@ -1905,6 +1928,12 @@ static void drag_to(int rx, int ry)
         if (h < minh)
             h = minh;
         y = DRAG.y + DRAG.h - h;
+        int ax, ay, aw, ah;             /* the top edge stops at the top: it grows no further */
+        work_area(&ax, &ay, &aw, &ah);
+        if (y < ay && !c->fullscreen) {
+            h -= ay - y;
+            y = ay;
+        }
     }
     c->x = x, c->y = y;
     c->w = w < minw ? minw : w;

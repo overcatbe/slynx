@@ -78,6 +78,10 @@ A window's menu: a right click on its title bar, on its button on a bar, or Alt+
 Maximise (Restore), Fullscreen, Move and Resize (with the arrow keys, Enter: for a window you can't
 grab), To workspace, Always on top (the pin), On every workspace, Add to a bar…, Close.
 
+A title bar never leaves the screen at the top: a window stops there (or under a bar at the top),
+also when a program places itself; at the bottom its title bar stays above a bar, at the sides a
+part of it stays on the screen. Fullscreen windows aside.
+
 Workspaces: one to start with, up to eight ([slynxsys → Appearance → Workspaces](page:desktop/appearance/Workspaces)). Ctrl+Alt+← and → or
 Ctrl+Alt+1 … 8 change between them; with Shift the window you're in goes along.
 

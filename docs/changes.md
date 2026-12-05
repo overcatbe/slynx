@@ -17,6 +17,9 @@ The downloads, with the full lists, are on the
 - **A window's menu** on a right click on its title bar or its button on a bar (Alt+Space as
   before), with Always on top, On every workspace and Add to a bar… new in it. **Maximise** from it
   works (it was asked twice and undid itself; so was any program asking for both halves at once).
+- **A title bar never leaves the screen**: not above the top (or under a top bar), dragged, resized
+  or placed by its program; its title bar stays above a bottom bar, and a part of it on the screen
+  at the sides (random_guy's slynxterm out of reach).
 - **Off after install, one switch each**: the firewall, the traffic guard, the D-Bus guard (On demand)
   and the frame rate limit. Switched on: on now and at every boot or login; off: off in both. The
   firewall's and the guard's separate "On at boot" are gone; slynxtraffic's Start and Stop are the
