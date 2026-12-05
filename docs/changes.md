@@ -27,7 +27,10 @@ The downloads, with the full lists, are on the
   fullscreen one is in front keeps the bars right; an autohidden bar doesn't pop over a fullscreen
   window when the mouse touches the edge.
 - **The lock screen**: an eye to show the password (random_guy), and a fortune under the line when
-  the system has fortune, as on a console login.
+  the system has fortune, as on a console login (old Latin-1 fortunes and their typewriter
+  underlining shown right, no boxes).
+- **Sleeping a second time locks first again**: after waking, slynx-power asked elogind too early
+  for its "wait for the lock" and was told no; it asks again until yes now.
 - **Terminal themes** (SCerovec): slynxterm's colours are their own now, apart from the desktop theme.
   Night, Paper, Solarized dark and light (credited: the Credits page), Haze and Mist (soft, pastel), slynx (the
   logo's yellow and cyan), Mars, Theme colours; your own from the colour wheel (red and green stay the

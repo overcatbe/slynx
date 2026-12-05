@@ -426,13 +426,64 @@ static int fortune_take(const char *out)
     return 1;
 }
 
+/* is it UTF-8 all through? */
+static int valid_utf8(const unsigned char *s)
+{
+    while (*s) {
+        int more = *s < 0x80 ? 0 : (*s & 0xe0) == 0xc0 ? 1 : (*s & 0xf0) == 0xe0 ? 2 : (*s & 0xf8) == 0xf0 ? 3 : -1;
+        if (more < 0)
+            return 0;
+        s++;
+        for (int i = 0; i < more; i++, s++)
+            if ((*s & 0xc0) != 0x80)
+                return 0;
+    }
+    return 1;
+}
+
+/* fortune's text as we can draw it (boxes otherwise): old fortune files are Latin-1, so text that
+ * isn't UTF-8 is read as Latin-1; typewriter tricks (X backspace X: bold, _ backspace X: underlined)
+ * give the letter; other control characters go (tabs and line ends stay) */
+static char *fortune_clean(const char *in)
+{
+    int utf8 = valid_utf8((const unsigned char *) in);
+    size_t n = strlen(in), k = 0;
+    char *o = malloc(n * 2 + 1);
+    if (!o)
+        return NULL;
+    for (size_t i = 0; i < n; i++) {
+        unsigned char ch = (unsigned char) in[i];
+        if (ch == '\b') {               /* the character before it goes (the one after stays) */
+            if (k) {
+                k--;
+                while (k && ((unsigned char) o[k] & 0xc0) == 0x80)
+                    k--;
+            }
+            continue;
+        }
+        if ((ch < 0x20 && ch != '\n' && ch != '\t') || ch == 0x7f)
+            continue;
+        if (ch >= 0x80 && !utf8) {      /* Latin-1 → UTF-8 */
+            o[k++] = (char) (0xc0 | ch >> 6);
+            o[k++] = (char) (0x80 | (ch & 0x3f));
+            continue;
+        }
+        o[k++] = (char) ch;
+    }
+    o[k] = 0;
+    return o;
+}
+
 static void fortune_ask(void);
 
 static void fortune_got(SxApp *app, int code, const char *out, void *data)
 {
     (void) app; (void) data;
     static int tries;
-    if (code == 0 && out && *out && fortune_take(out)) {
+    char *clean = code == 0 && out ? fortune_clean(out) : NULL;
+    int ok = clean && *clean && fortune_take(clean);
+    free(clean);
+    if (ok) {
         sx_window_redraw(W);
         return;
     }
