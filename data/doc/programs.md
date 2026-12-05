@@ -58,6 +58,10 @@ changes), the network, the sound, the clipboard and the date and time.
 - Sound: a click opens a small window with a volume slider, mute and the way to [Sound](page:system/sound);
   the wheel makes it louder or quieter, a middle click mutes.
 - Clipboard: shown while slynxclip runs; a click shows what you copied before (when its history is on).
+- Battery (only where there is one): how full, a bolt while it charges, a plug while it rests
+  plugged in (full, or held at its charge limit), all in the danger colour when it's low; its
+  words say how long (to the charge limit, or until it's empty). A click opens
+  [Power](page:system/power). New bars have it; on yours, add "Battery" in slynxsys → slynxbar.
 
 When a bar gets full, the right side (the tray, the status, the clock) keeps its place. The pinned
 programs that don't fit go behind a **»**, a click lists them (a drawer as a submenu). The windows

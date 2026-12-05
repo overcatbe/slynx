@@ -42,7 +42,11 @@ int battery_read(Battery *b)
 {
     memset(b, 0, sizeof *b);
     b->minutes = b->cycles = -1;
-    DIR *d = opendir("/sys/class/power_supply");
+    /* SLYNX_POWER_SUPPLY: another folder of the same shape, for tests (a battery charging, low …) */
+    const char *root = getenv("SLYNX_POWER_SUPPLY");
+    if (!root || !*root)
+        root = "/sys/class/power_supply";
+    DIR *d = opendir(root);
     if (!d)
         return 0;
     struct dirent *e;
@@ -51,7 +55,7 @@ int battery_read(Battery *b)
         if (e->d_name[0] == '.')
             continue;
         char dir[512], type[32];
-        snprintf(dir, sizeof dir, "/sys/class/power_supply/%s", e->d_name);
+        snprintf(dir, sizeof dir, "%.250s/%.250s", root, e->d_name);
         if (!read_line(dir, "type", type, sizeof type))
             continue;
         if (!strcmp(type, "Mains") && read_num(dir, "online", 0))
@@ -87,12 +91,14 @@ int battery_read(Battery *b)
     b->watts = power > 0 ? power * 1e-6 : 0;
     if (b->percent < 0)
         b->percent = b->full_wh > 0 ? (int) (100 * b->now_wh / b->full_wh + 0.5) : 0;
+    b->limit = (int) read_num(bat, "charge_control_end_threshold", 0);
     if (b->watts > 0.1) {
-        double hours = b->charging ? (b->full_wh - b->now_wh) / b->watts : b->now_wh / b->watts;
-        if (!b->full && (b->charging || !b->plugged))
+        /* charging: to where it stops, the charge limit when there is one (not to 100 %) */
+        double top = b->limit > 0 && b->limit < 100 ? b->full_wh * b->limit / 100 : b->full_wh;
+        double hours = b->charging ? (top - b->now_wh) / b->watts : b->now_wh / b->watts;
+        if (!b->full && (b->charging || !b->plugged) && hours > 0)
             b->minutes = (int) (hours * 60 + 0.5);
     }
-    b->limit = (int) read_num(bat, "charge_control_end_threshold", 0);
     b->cycles = (int) read_num(bat, "cycle_count", -1);
     char maker[32] = "", model[32] = "";
     read_line(bat, "manufacturer", maker, sizeof maker);

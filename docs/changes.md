@@ -29,6 +29,8 @@ The downloads, with the full lists, are on the
 - **The lock screen**: an eye to show the password (random_guy), and a fortune under the line when
   the system has fortune, as on a console login (old Latin-1 fortunes and their typewriter
   underlining shown right, no boxes).
+- **A battery on the bar**: how full, charging, resting at the charge limit, low; how long (to the
+  charge limit, not to 100 %); a click opens Power. New bars have it, existing ones add "Battery".
 - **Sleeping a second time locks first again**: after waking, slynx-power asked elogind too early
   for its "wait for the lock" and was told no; it asks again until yes now.
 - **Terminal themes** (SCerovec): slynxterm's colours are their own now, apart from the desktop theme.

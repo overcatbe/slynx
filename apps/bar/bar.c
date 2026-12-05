@@ -36,6 +36,7 @@
 #include "tray.h"
 #include "status.h"
 #include "net.h"
+#include "power.h"                      /* the battery (apps/power/battery.c, slynx-power's) */
 #include <math.h>
 #include <stdint.h>
 #include <X11/Xatom.h>
@@ -67,7 +68,7 @@ typedef struct {
     int count;                          /* a grouped window button: how many windows it stands for */
 } Cell;
 
-enum { K_S, K_PIN, K_TASK, K_TRAY, K_DESK, K_NET, K_SND, K_CLIP, K_DRAWER, K_CLOCK, K_MORE };
+enum { K_S, K_PIN, K_TASK, K_TRAY, K_DESK, K_NET, K_SND, K_CLIP, K_DRAWER, K_CLOCK, K_MORE, K_BAT };
 enum { HIDE_NEVER, HIDE_MOUSE, HIDE_SMART };
 enum { E_BOTTOM, E_TOP, E_LEFT, E_RIGHT };
 #define MAX_DESKS 8
@@ -89,7 +90,7 @@ static struct {
     LayoutEnt ent[LAYOUT_MAX];          /* what it shows, in its order (layout.c) */
     int n_ent;
     int sh_s, sh_tasks, sh_tray;        /* … so each is on it or not */
-    int sh_desks, sh_net, sh_snd, sh_clip, sh_clock;
+    int sh_desks, sh_net, sh_snd, sh_clip, sh_clock, sh_bat;
     int grouping;                       /* the windows: one button per program */
     char clock_mode[16];                /* time, date, seconds, none */
     int clock_timer;
@@ -123,6 +124,9 @@ static struct {
     SxWidget *clock;
     Cell *clock_hit;             /* over the clock: a click opens slynxcal, a right click its settings */
     Cell *net, *snd, *clip;             /* the status, drawn by us (status.c tells what) */
+    Cell *bat;                          /* the battery (shown only where there is one) */
+    Battery battery;                    /* as read last (every 10 s) */
+    int has_battery;
     SxMenu *menu;                       /* the VPNs' or the clipboard's, freed when the next opens */
     int left_at;                        /* ms the pointer has been off the bar (autohide) */
     int menu_open;
@@ -221,6 +225,7 @@ static void conf_read(void)
     B.sh_net = has[L_NET];
     B.sh_snd = has[L_SND];
     B.sh_clip = has[L_CLIP];
+    B.sh_bat = has[L_BAT];
     B.sh_clock = has[L_CLOCK];
     B.grouping = sx_setting_bool(P, "group", 0);
     const char *h12 = sx_setting_get("cal", "hours");   /* slynxcal's setting, the clock's too */
@@ -330,6 +335,38 @@ static void draw_clipboard(SxCanvas *c, SxApp *a, int x, int y, int px, const Xf
     sx_line(c, col, tx0, by + bh * 0.72, tx1, by + bh * 0.72, lw * 0.8);
 }
 
+/* a battery, lying: its body, the knob on the right, filled as far as it's charged; a bolt while it
+ * charges, a plug while it rests plugged in (full, or held at its charge limit) */
+static void draw_battery(SxCanvas *c, SxApp *a, int x, int y, int px, const Battery *b, const XftColor *col,
+                         const XftColor *fill, const XftColor *bg)
+{
+    double lw = line_w(a);
+    int bx = x + (int) (px * 0.10), bw = (int) (px * 0.72), bh = (int) (px * 0.42), by = y + (px - bh) / 2;
+    int t = (int) lw > 0 ? (int) lw : 1;
+    sx_fill(c, col, bx, by, bw, bh);                            /* the body: outline … */
+    sx_fill(c, bg, bx + t, by + t, bw - 2 * t, bh - 2 * t);
+    sx_fill(c, col, bx + bw, by + bh / 4, (int) (px * 0.07), bh / 2);   /* … the knob */
+    int room = bw - 4 * t, w = room * (b->percent < 0 ? 0 : b->percent > 100 ? 100 : b->percent) / 100;
+    if (b->percent > 0 && w < 2 * t)
+        w = 2 * t;                      /* a little left: still to be seen */
+    if (w > 0)
+        sx_fill(c, fill, bx + 2 * t, by + 2 * t, w, bh - 4 * t);
+    double cx = bx + bw / 2.0, cy = by + bh / 2.0, s = bh * 0.62;
+    if (b->charging) {                  /* a bolt across the body: a dark edge, then the bolt itself */
+        double p[4][2] = { { cx + s * 0.45, cy - s }, { cx - s * 0.35, cy + s * 0.12 },
+                           { cx + s * 0.35, cy - s * 0.12 }, { cx - s * 0.45, cy + s } };
+        for (int i = 0; i < 3; i++)
+            sx_line(c, bg, p[i][0], p[i][1], p[i + 1][0], p[i + 1][1], lw * 3.2);
+        for (int i = 0; i < 3; i++)
+            sx_line(c, col, p[i][0], p[i][1], p[i + 1][0], p[i + 1][1], lw * 1.6);
+    } else if (b->plugged) {            /* a plug above it: resting on the mains */
+        int pw = (int) (px * 0.20), ph = (int) (px * 0.10), plx = (int) cx - pw / 2, ply = by - ph - (int) (px * 0.06);
+        sx_fill(c, col, plx, ply, pw, ph);
+        sx_fill(c, col, plx + pw / 5, ply - ph, t, ph);
+        sx_fill(c, col, plx + pw - pw / 5 - t, ply - ph, t, ph);
+    }
+}
+
 static void status_paint(Cell *k, SxCanvas *c, const XftColor *bg)
 {
     SxWidget *w = &k->base;
@@ -361,6 +398,10 @@ static void status_paint(Cell *k, SxCanvas *c, const XftColor *bg)
         draw_speaker(c, a, ix, iy, px, waves, s->mute || s->percent <= 0, &t->fg, &t->dim);
     } else if (k->kind == K_CLIP) {
         draw_clipboard(c, a, ix, iy, px, &t->fg, bg);
+    } else if (k->kind == K_BAT) {      /* red when low on battery (slynx-power's warning level) */
+        int low = sx_setting_int("power", "low-warn", 10, 0, 100);
+        const XftColor *ink = !B.battery.plugged && B.battery.percent <= low ? &t->danger : &t->fg;
+        draw_battery(c, a, ix, iy, px, &B.battery, ink, ink, bg);   /* low: all of it red */
     }
 }
 
@@ -394,6 +435,27 @@ static void status_tip(Cell *k, char *out, size_t n)
                      s->percent, s->desc);
     } else if (k->kind == K_CLIP) {
         snprintf(out, n, _("slynxclip keeps what you copied · click: what you copied before"));
+    } else if (k->kind == K_BAT) {
+        const Battery *b = &B.battery;
+        char when[64] = "";
+        if (b->minutes >= 60)
+            snprintf(when, sizeof when, _("%d h %02d min"), b->minutes / 60, b->minutes % 60);
+        else if (b->minutes > 0)
+            snprintf(when, sizeof when, _("%d min"), b->minutes);
+        if (b->charging && b->limit > 0 && b->limit < 100 && *when)
+            snprintf(out, n, _("Battery %d %% · charging, up to %d %% in about %s"), b->percent, b->limit, when);
+        else if (b->charging)
+            snprintf(out, n, *when ? _("Battery %d %% · charging, full in about %s") : _("Battery %d %% · charging"),
+                     b->percent, when);
+        else if (b->plugged && b->limit > 0 && b->limit < 100)
+            snprintf(out, n, _("Battery %d %% · plugged in, held at %d %% (charge limit)"), b->percent, b->limit);
+        else if (b->plugged)
+            snprintf(out, n, _("Battery %d %% · plugged in"), b->percent);
+        else
+            snprintf(out, n, *when ? _("Battery %d %% · on battery, about %s left") : _("Battery %d %% · on battery"),
+                     b->percent, when);
+        size_t l = strlen(out);
+        snprintf(out + l, n - l, "%s", _(" · click: Power"));
     } else if (k->kind == K_CLOCK) {
         snprintf(out, n, "%s", _("click: the calendar · right click: its settings"));
     } else {
@@ -410,7 +472,7 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
     SxApp *a = w->win->app;
     SxTheme *t = &a->theme;
     XftColor bg;
-    if (k->kind == K_NET || k->kind == K_SND || k->kind == K_CLIP) {
+    if (k->kind == K_NET || k->kind == K_SND || k->kind == K_CLIP || k->kind == K_BAT) {
         bg = t->sidebar;
         if (w->hover || w->pressed) {
             sx_color_mix(a, &t->sidebar, &t->fg, w->pressed ? t->pressed : t->hover, &bg);
@@ -509,7 +571,7 @@ static void cell_motion(SxWidget *w, int x, int y)
 {
     (void) y;
     Cell *k = (Cell *) w;
-    if (k->kind == K_NET || k->kind == K_SND || k->kind == K_CLIP) {
+    if (k->kind == K_NET || k->kind == K_SND || k->kind == K_CLIP || k->kind == K_BAT) {
         char tip[400];
         status_tip(k, tip, sizeof tip);
         sx_tip(w, w->x, w->y, w->w, w->h, tip);
@@ -1330,6 +1392,11 @@ static void cell_release(SxWidget *w, int x, int y, int inside)
             return;
         char *argv[] = { "slynxsys", "--page", "system/network", NULL };
         sx_spawn(argv, NULL);
+    } else if (k->kind == K_BAT) {      /* the battery: slynxsys → System → Power */
+        if (k->pressed_button != Button1)
+            return;
+        char *argv[] = { "slynxsys", "--page", "system/power", NULL };
+        sx_spawn(argv, NULL);
     } else if (k->kind == K_DESK) {
         send_wm(B.a->root, atom("_NET_CURRENT_DESKTOP"), k->index);   /* go there */
     } else if (k->kind == K_S) {
@@ -1469,6 +1536,7 @@ static int ent_len(int i, int cs, int gap)
     case L_NET:     return B.net->base.visible ? cs : 0;
     case L_SND:     return B.snd->base.visible ? cs : 0;
     case L_CLIP:    return B.clip->base.visible ? cs : 0;
+    case L_BAT:     return B.bat->base.visible ? cs : 0;
     case L_DESKS:   return B.n_desks ? B.n_desks * cs + (B.n_desks - 1) * gap : 0;
     case L_TRAY:    return B.n_tray ? B.n_tray * cs + (B.n_tray - 1) * gap : 0;
     case L_CLOCK:
@@ -1521,6 +1589,7 @@ static void place_ent(int i, int pos, int len, int cs, int gap, int thick)
     case L_NET:     put(&B.net->base, pos, cs, cs, thick); break;
     case L_SND:     put(&B.snd->base, pos, cs, cs, thick); break;
     case L_CLIP:    put(&B.clip->base, pos, cs, cs, thick); break;
+    case L_BAT:     put(&B.bat->base, pos, cs, cs, thick); break;
     case L_WINDOWS: place_tasks(pos, len, cs, gap, thick); break;
     case L_DESKS:
         for (int k = 0; k < B.n_desks; k++, pos += cs + gap)
@@ -1871,12 +1940,34 @@ static void on_other(SxApp *a, XEvent *ev, void *data)
     }
 }
 
+static void status_show(void);
+
+/* the battery, every 10 seconds (the kernel says nothing by itself without udev): redrawn when it
+ * changed; no battery (a desktop): the cell stays away */
+static void battery_tick(SxApp *app, void *data)
+{
+    (void) data;
+    Battery b;
+    int has = battery_read(&b) && b.present;
+    if (has != B.has_battery || b.percent != B.battery.percent || b.plugged != B.battery.plugged ||
+        b.charging != B.battery.charging || b.minutes != B.battery.minutes) {
+        B.battery = b;
+        B.has_battery = has;
+        if (B.bat) {
+            status_show();
+            sx_widget_redraw(&B.bat->base);
+        }
+    }
+    sx_after(app, 10000, battery_tick, NULL);
+}
+
 /* the status cells: shown as set, slynxclip's only while it runs */
 static void status_show(void)
 {
     sx_widget_show(&B.net->base, B.sh_net);
     sx_widget_show(&B.snd->base, B.sh_snd);
     sx_widget_show(&B.clip->base, B.sh_clip && status_clip_running());
+    sx_widget_show(&B.bat->base, B.sh_bat && B.has_battery);
     sx_window_relayout(B.win);
 }
 
@@ -1986,6 +2077,8 @@ int main(int argc, char **argv)
     B.net = cell_new(K_NET, 0);
     B.snd = cell_new(K_SND, 0);
     B.clip = cell_new(K_CLIP, 0);
+    B.bat = cell_new(K_BAT, 0);
+    battery_tick(B.a, NULL);            /* now, then every 10 s */
     B.more_pins = cell_new(K_MORE, 0);  /* », shown only when something doesn't fit */
     B.more_tasks = cell_new(K_MORE, 1);
     sx_widget_show(&B.more_pins->base, 0);

@@ -156,9 +156,10 @@ slynx_power_exe = executable('slynx-power', 'apps/power/main.c', 'apps/power/pow
   c_args : ['-DLIBEXECDIR="' + libexecdir + '"'],
   dependencies : [slynx, dependency('dbus-1'), dependency('xscrnsaver'), dependency('xext')], install : true)
 slynxbar_exe = executable('slynxbar', 'apps/bar/bar.c', 'apps/bar/status.c', 'apps/bar/layout.c', 'apps/control/tray.c',
+  'apps/power/battery.c',             # the battery: slynx-power's own reading
   'apps/control/launchers.c', 'apps/nav/conf.c',
   'apps/slynxsys/net.c',              # the VPNs, up and down: the Network page's own code
-  include_directories : include_directories('apps/nav', 'apps/control', 'apps/slynxsys'),
+  include_directories : include_directories('apps/nav', 'apps/control', 'apps/slynxsys', 'apps/power'),
   dependencies : [slynx, dependency('dbus-1'), dependency('libpulse'), dependency('threads'), dependency('xfixes'), m],
   install : true)
 slynxlock_exe = executable('slynxlock', 'apps/lock/main.c', dependencies : [slynx, dependency('pam')], install : true)
