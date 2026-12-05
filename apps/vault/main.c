@@ -9,6 +9,9 @@
  *   the clipboard for 45 seconds, copy the user, delete); the chosen one on the right: name, user,
  *   password (dots, the eye shows it; Generate; Copy), site, notes; Save, Delete.
  *
+ *   Import… (pass, the keyring, Chromium, a CSV, a slynxvault export) and Export… (a file under its
+ *   own password): import.c.
+ *
  *   Ctrl+F find, Ctrl+N new, Ctrl+S save, Ctrl+L lock. It locks by itself after some minutes
  *   without a key or a click (slynxsys → Programs → slynxvault, 5 as it comes) and when it closes;
  *   locked, nothing of the vault is left in memory. No core dumps and no peeking by your other
@@ -18,6 +21,7 @@
 #define _GNU_SOURCE
 #include "slynx.h"
 #include "vault.h"
+#include "import.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -40,7 +44,7 @@ static struct {
     /* locked */
     SxWidget *title, *hint, *pw, *pw_eye, *pw2, *gen_master, *go, *say;
     /* open */
-    SxWidget *search, *add, *lock, *list, *status;
+    SxWidget *search, *add, *lock, *list, *status, *imp, *exp;
     int *shown;                         /* the list's rows: indexes into v.e */
     const char **labels;
     int n_shown;
@@ -87,7 +91,7 @@ static void status(const char *s)
 static void show_view(void)
 {
     SxWidget *locked[] = { V.title, V.hint, V.pw, V.pw_eye, V.go, V.say };
-    SxWidget *open[] = { V.search, V.add, V.lock, V.list, V.status, V.l_name, V.l_user, V.l_pw, V.l_url, V.l_notes,
+    SxWidget *open[] = { V.search, V.add, V.lock, V.imp, V.exp, V.list, V.status, V.l_name, V.l_user, V.l_pw, V.l_url, V.l_notes,
                          V.name, V.user, V.pass, V.eye, V.gen, V.copy, V.url, V.notes, V.save, V.del };
     for (size_t i = 0; i < sizeof locked / sizeof locked[0]; i++)
         sx_widget_show(locked[i], !V.open);
@@ -351,6 +355,7 @@ static void lock_now(const char *why)
 {
     if (!V.open)
         return;
+    import_forget();                    /* an import's window and what it found go too */
     sx_entry_set(V.name, "");           /* the fields' copies first, then the vault */
     sx_entry_set(V.user, "");
     sx_entry_set(V.pass, "");
@@ -475,6 +480,41 @@ static void on_gen_master(SxWidget *w, void *d)
     sx_wipe(g, sizeof g);
 }
 
+/* ---- Import…, Export… (import.c) ---- */
+static void ui_changed(void)
+{
+    used();
+    if (V.cur >= 0)                     /* sorted anew: the one on the right is found by its name again */
+        V.cur = vault_find(&V.v, sx_entry_get(V.name));
+    fill_list();
+    show_view();
+}
+
+static VaultUi ui(void)
+{
+    return (VaultUi) { V.app, V.win, &V.v, status, ui_changed };
+}
+
+static void on_import(SxWidget *w, void *d)
+{
+    (void) w; (void) d;
+    used();
+    VaultUi u = ui();
+    import_menu(&u);
+}
+
+static void on_export(SxWidget *w, void *d)
+{
+    (void) w; (void) d;
+    used();
+    if (!V.v.n) {
+        status(_("Nothing to export yet."));
+        return;
+    }
+    VaultUi u = ui();
+    export_start(&u);
+}
+
 /* ---- keys ---- */
 static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
 {
@@ -531,9 +571,16 @@ static void layout(SxWindow *w, void *d)
     int bw, bh, lw, lh;
     sx_widget_size(V.lock, &bw, &bh);
     sx_widget_place(V.lock, w->w - pad - bw, pad, bw, ch);
-    int aw;
+    int aw, ew, iw, gap = pad / 2;
     sx_widget_size(V.add, &aw, &bh);
-    sx_widget_place(V.add, w->w - pad - bw - pad / 2 - aw, pad, aw, ch);
+    sx_widget_size(V.exp, &ew, &bh);
+    sx_widget_size(V.imp, &iw, &bh);
+    int bx = w->w - pad - bw - gap - aw;
+    sx_widget_place(V.add, bx, pad, aw, ch);
+    bx -= gap + ew;
+    sx_widget_place(V.exp, bx, pad, ew, ch);
+    bx -= gap + iw;
+    sx_widget_place(V.imp, bx, pad, iw, ch);
     sx_widget_place(V.search, pad, pad, left - pad, ch);
     sx_widget_size(V.status, &lw, &lh);
     sx_widget_place(V.status, pad, w->h - pad - lh, w->w - 2 * pad, lh);
@@ -638,6 +685,10 @@ int main(void)
     sx_widget_on_change(V.add, on_add, NULL);
     V.lock = sx_button_new(V.win, _("Lock"), SX_BUTTON_NORMAL);
     sx_widget_on_change(V.lock, on_lock, NULL);
+    V.imp = sx_button_new(V.win, _("Import…"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(V.imp, on_import, NULL);
+    V.exp = sx_button_new(V.win, _("Export…"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(V.exp, on_export, NULL);
     V.list = sx_list_new(V.win, NULL, 0, -1);
     sx_widget_on_change(V.list, on_pick, NULL);
     sx_list_on_action(V.list, on_action, NULL);

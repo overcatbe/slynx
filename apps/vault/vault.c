@@ -446,6 +446,30 @@ int vault_change_password(Vault *v, const char *password)
     return r;
 }
 
+/* a copy of every entry into another file, under its own password (a new salt, today's Argon2id):
+ * the same format, so vault_open reads it back (Import from a slynxvault export) */
+int vault_export(const Vault *src, const char *path, const char *password)
+{
+    if (!src->open)
+        return -1;
+    Vault x;
+    memset(&x, 0, sizeof x);
+    snprintf(x.path, sizeof x.path, "%s", path);
+    x.t_cost = T_COST;
+    x.m_cost = M_COST;
+    x.lanes = LANES;
+    int r = -1;
+    if (sx_random(x.salt, sizeof x.salt) && derive(&x, password)) {
+        x.e = src->e;                   /* lent, not copied: never freed here */
+        x.n = src->n;
+        x.open = 1;
+        r = vault_save(&x);
+    }
+    sx_wipe(x.key, sizeof x.key);
+    munlock(x.key, sizeof x.key);
+    return r;
+}
+
 /* ---- entries ---- */
 VaultEntry *vault_add(Vault *v)
 {

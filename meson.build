@@ -166,7 +166,10 @@ slynxbar_exe = executable('slynxbar', 'apps/bar/bar.c', 'apps/bar/status.c', 'ap
 slynxlock_exe = executable('slynxlock', 'apps/lock/main.c', dependencies : [slynx, dependency('pam')], install : true)
 slynxhandle_exe = executable('slynxhandle', 'apps/handle/handle.c', dependencies : [slynx, dependency('xext')], install : true)   # touch mode's handle
 # slynxvault: your passwords, one file, one master password (apps/vault: Argon2id + AES-256-GCM, libslynx's)
-slynxvault_exe = executable('slynxvault', 'apps/vault/main.c', 'apps/vault/vault.c', dependencies : slynx, install : true)
+slynxvault_exe = executable('slynxvault', 'apps/vault/main.c', 'apps/vault/vault.c', 'apps/vault/import.c',
+  'apps/slynxsys/pass.c', 'apps/slynxsys/passio.c',     # pass and the browsers: slynxsys's readers, shared
+  include_directories : include_directories('apps/slynxsys'),
+  dependencies : [slynx, dependency('sqlite3'), dependency('libcrypto'), dependency('dbus-1')], install : true)
 slynxsvg_exe = executable('slynxsvg', 'apps/svg/main.c', dependencies : [slynx, m], install : true)   # pull the points of an SVG
 # the PAM module: the login password opens slynx-keyring (installed under the prefix; the
 # pam.d line names its whole path, so nothing lands in the system's own folders)

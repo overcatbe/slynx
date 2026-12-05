@@ -39,6 +39,7 @@ int vault_open(Vault *v, const char *path, const char *password);
 int vault_save(Vault *v);
 int vault_change_password(Vault *v, const char *password);            /* a new salt, saved */
 void vault_close(Vault *v);            /* everything wiped from memory */
+int vault_export(const Vault *v, const char *path, const char *password);   /* a copy under its own password */
 
 VaultEntry *vault_add(Vault *v);       /* a new, empty entry at the end (created = now) */
 void vault_remove(Vault *v, int i);
