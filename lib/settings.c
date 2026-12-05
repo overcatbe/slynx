@@ -6,7 +6,9 @@
  * sets them (the rule); the program reads them.
  *
  *   sx_setting_get(prog, key)          its value, NULL if not set (the file is read again whenever
- *   sx_setting_bool / sx_setting_int   it changed); on/yes/true/1 … as sx_theme_bool
+ *                                      it changed); good until the next settings call: copy it to
+ *                                      keep it (a changed value read again frees the old one)
+ *   sx_setting_bool / sx_setting_int   on/yes/true/1 … as sx_theme_bool
  *   sx_setting_put(prog, key, value)   slynxsys: a new value, kept until saved or forgotten
  *   sx_setting_remove(prog, key)       slynxsys: the line away (the default again)
  *   sx_settings_save(app, prog)        slynxsys: into the file (replaced in one step), then told:
@@ -26,6 +28,7 @@
 typedef struct {
     char prog[32], key[64];
     char *value;                    /* any length: a bar's layout can be long (it was cut at 255) */
+    int seen;                       /* fresh(): still in the file */
 } Item;
 
 typedef struct {
@@ -46,11 +49,12 @@ static void path_of(const char *prog, char *out, size_t n)
     sx_config_path(rel, out, n);
 }
 
-static void drop(const char *prog)
+/* fresh(): the program's keys that are no longer in its file go */
+static void drop_unseen(const char *prog)
 {
     int k = 0;
     for (int i = 0; i < N_ITEMS; i++) {
-        if (strcmp(ITEMS[i].prog, prog))
+        if (strcmp(ITEMS[i].prog, prog) || ITEMS[i].seen)
             ITEMS[k++] = ITEMS[i];
         else
             free(ITEMS[i].value);
@@ -76,8 +80,9 @@ static void put(const char *prog, const char *key, const char *value)
         snprintf(it->key, sizeof it->key, "%s", key);
         it->value = NULL;
     }
+    it->seen = 1;
     if (it->value && !strcmp(it->value, value))
-        return;
+        return;                         /* the same: its string stays (a pointer to it stays good) */
     char *v = strdup(value);            /* first: value may be a piece of the old one */
     free(it->value);
     it->value = v;
@@ -97,7 +102,8 @@ static Read *read_of(const char *prog)
     return r;
 }
 
-/* the file again if it changed since (and nothing waits to be saved) */
+/* the file again if it changed since (and nothing waits to be saved): read over what we have, so a
+ * value that didn't change keeps its string; only changed and vanished ones are freed */
 static void fresh(const char *prog)
 {
     Read *r = read_of(prog);
@@ -110,10 +116,14 @@ static void fresh(const char *prog)
     if (mt == r->mtime)
         return;
     r->mtime = mt;
-    drop(prog);
+    for (int i = 0; i < N_ITEMS; i++)
+        if (!strcmp(ITEMS[i].prog, prog))
+            ITEMS[i].seen = 0;
     FILE *f = fopen(p, "r");
-    if (!f)
+    if (!f) {
+        drop_unseen(prog);              /* no file: nothing set */
         return;
+    }
     char *line = NULL;
     size_t cap = 0;
     while (getline(&line, &cap, f) > 0) {
@@ -138,6 +148,7 @@ static void fresh(const char *prog)
     }
     free(line);
     fclose(f);
+    drop_unseen(prog);
 }
 
 const char *sx_setting_get(const char *prog, const char *key)

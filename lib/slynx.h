@@ -818,7 +818,8 @@ void sx_state_color(SxWidget *w, const XftColor *base, XftColor *out);   /* base
 void sx_focus_ring(SxWidget *w, SxCanvas *c, int x, int y, int width, int height);
 
 /* a program's own settings: ~/.config/slynx/<prog>, set in slynxsys (settings.c) */
-const char *sx_setting_get(const char *prog, const char *key);   /* NULL: not set */
+const char *sx_setting_get(const char *prog, const char *key);   /* NULL: not set; good until the next
+                                                                    settings call: copy it to keep it */
 int sx_setting_bool(const char *prog, const char *key, int dflt);
 
 /* ---- your servers (servers.c) ----
