@@ -47,7 +47,7 @@ ankreuzt. Alles wird dort eingestellt, nichts an der Leiste selbst. Leiste 1, wi
 das Tray, die Nummern der Arbeitsflächen (wenn es mehr als eine gibt: ein Klick oder das Mausrad
 wechselt), das Netzwerk, der Ton, die Zwischenablage und Datum und Uhrzeit.
 
-- Arbeitsflächen: mit „Arbeitsflächen: ihre Fenster, klein, wenn die Maus auf einer Nummer ruht“
+- Arbeitsflächen: mit „Fenster beim Zeigen auf eine Arbeitsfläche“ eingeschaltet
   (wie es kommt aus) zeigt die Maus, die auf einer Nummer ruht, diese Arbeitsfläche klein: jedes
   Fenster ein Rahmen dort, wo es ist, mit Symbol und Titel, das vorderste markiert. Ein Klick auf ein
   Fenster geht zu ihm, ein Klick daneben zur Arbeitsfläche. Nur wo sie sind, keine Bilder: slynx-wm

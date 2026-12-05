@@ -1270,8 +1270,8 @@ static void build_one_bar(SysForm *f, int n)
                              *const CLOCK_NAMES[] = { N_("Time (14:05)"), N_("Date and time (Fri 27 Nov  14:05)"),
                                                       N_("With seconds (14:05:09)") };
     form_setting_choice(f, N_("Clock"), P, "clock", CLOCK, CLOCK_NAMES, 3, "date");
-    form_setting_check(f, N_("Open windows: one button per program"), P, "group", 0);
-    form_setting_check(f, N_("Workspaces: their windows, small, when the mouse rests on a number"), P, "desk-flyout", 0);
+    form_setting_toggle(f, N_("Grouping: one button per program"), P, "group", 0);
+    form_setting_toggle(f, N_("Windows on workspace hover"), P, "desk-flyout", 0);
 }
 
 static void build_bar(SysForm *f)

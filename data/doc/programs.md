@@ -53,7 +53,7 @@ Everything is set there, nothing on the bar itself. Bar 1 as it comes, left to r
 right: the tray, the workspaces' numbers (when there is more than one: a click or the wheel
 changes), the network, the sound, the clipboard and the date and time.
 
-- Workspaces: with "Workspaces: their windows, small, when the mouse rests on a number" ticked
+- Workspaces: with "Windows on workspace hover" switched on
   (off as it comes), resting the mouse on a number shows that workspace small: each window a frame
   where it is, with its icon and title, the one in front marked. A click on a window goes to it, a
   click beside them to the workspace. Only where they are, no pictures: slynx-wm hides the windows

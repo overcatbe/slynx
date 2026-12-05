@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 23:23+0200\n"
+"POT-Creation-Date: 2026-12-05 23:40+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -37,7 +37,7 @@ msgstr ""
 msgid "Open %s"
 msgstr ""
 
-#: apps/aicovesx/chat.c:238 apps/aicovesx/main.c:2635 apps/aicovesx/main.c:3602
+#: apps/aicovesx/chat.c:238 apps/aicovesx/main.c:2587 apps/aicovesx/main.c:3553
 #: apps/aicovesx/persona.c:40
 msgid "Thinking"
 msgstr ""
@@ -114,7 +114,7 @@ msgid "Ratings"
 msgstr ""
 
 #: apps/aicovesx/editor.c:36 apps/aicovesx/jobwin.c:477
-#: apps/aicovesx/jobwin.c:845 apps/aicovesx/main.c:3543
+#: apps/aicovesx/jobwin.c:845 apps/aicovesx/main.c:3495
 #: apps/control/control.c:1135 apps/slynxsys/pages/firewall.c:289
 #: apps/slynxsys/pages/models.c:204 apps/slynxsys/pages/network.c:647
 #: lib/apps.c:34
@@ -183,9 +183,9 @@ msgstr ""
 #: apps/aicovesx/editor.c:492 apps/aicovesx/editor.c:756
 #: apps/aicovesx/editor.c:952 apps/aicovesx/history.c:872
 #: apps/aicovesx/jobwin.c:444 apps/aicovesx/jobwin.c:799
-#: apps/aicovesx/main.c:1356 apps/aicovesx/main.c:1397
+#: apps/aicovesx/main.c:1308 apps/aicovesx/main.c:1349
 #: apps/aicovesx/memwin.c:318 apps/aicovesx/memwin.c:388
-#: apps/aicovesx/never.c:267 apps/edit/main.c:1061 apps/edit/main.c:1878
+#: apps/aicovesx/never.c:267 apps/edit/main.c:1062 apps/edit/main.c:1879
 #: apps/files/main.c:4020 apps/shot/shot.c:1359 apps/slynxsys/conndlg.c:427
 #: apps/slynxsys/pages/appearance.c:346 apps/slynxsys/pages/appearance.c:365
 #: apps/slynxsys/pages/appearance.c:1257 apps/slynxsys/pages/keyring.c:414
@@ -200,8 +200,8 @@ msgstr ""
 msgid "%s isn't saved."
 msgstr ""
 
-#: apps/aicovesx/editor.c:498 apps/aicovesx/jobwin.c:445 apps/edit/main.c:1062
-#: apps/edit/main.c:1690
+#: apps/aicovesx/editor.c:498 apps/aicovesx/jobwin.c:445 apps/edit/main.c:1063
+#: apps/edit/main.c:1691
 msgid "Not saved"
 msgstr ""
 
@@ -316,7 +316,7 @@ msgid "LoRA"
 msgstr ""
 
 #: apps/aicovesx/editor.c:831 apps/aicovesx/jobwin.c:776
-#: apps/aicovesx/main.c:2635 apps/aicovesx/main.c:3602
+#: apps/aicovesx/main.c:2587 apps/aicovesx/main.c:3553
 #: apps/slynxsys/pages/aihelp.c:334 apps/slynxsys/pages/pages.c:74
 msgid "Voice"
 msgstr ""
@@ -361,7 +361,7 @@ msgstr ""
 msgid "One memory per line."
 msgstr ""
 
-#: apps/aicovesx/editor.c:870 apps/aicovesx/main.c:592
+#: apps/aicovesx/editor.c:870 apps/aicovesx/main.c:544
 msgid "No models (slynxsys → AI → Models)"
 msgstr ""
 
@@ -455,16 +455,16 @@ msgstr ""
 #. TRANSLATORS: buttons: don't open it; open it, and from now on without asking (while it is the
 #. * same file); open it this once
 #. TRANSLATORS: a button: open the script (to read it), not run it
-#: apps/aicovesx/history.c:872 apps/aicovesx/main.c:1359
-#: apps/aicovesx/main.c:2526 apps/aicovesx/main.c:3022
-#: apps/aicovesx/main.c:3060 apps/aicovesx/main.c:3097
+#: apps/aicovesx/history.c:872 apps/aicovesx/main.c:1311
+#: apps/aicovesx/main.c:2478 apps/aicovesx/main.c:2974
+#: apps/aicovesx/main.c:3012 apps/aicovesx/main.c:3049
 #: apps/aicovesx/talk.c:1040 apps/aicovesx/writewin.c:455
 #: apps/aicovesx/writewin.c:481 apps/aicovesx/writewin.c:715
 #: apps/aicovesx/writewin.c:752 apps/aicovesx/writewin.c:1020
 #: apps/aicovesx/writewin.c:1048 apps/aicovesx/writewin.c:1058
 #: apps/aicovesx/writewin.c:1066 apps/aicovesx/writewin.c:1448
-#: apps/edit/main.c:653 apps/edit/main.c:1061 apps/edit/main.c:1485
-#: apps/edit/main.c:1491 apps/edit/main.c:1500 apps/edit/main.c:1689
+#: apps/edit/main.c:655 apps/edit/main.c:1062 apps/edit/main.c:1486
+#: apps/edit/main.c:1492 apps/edit/main.c:1501 apps/edit/main.c:1690
 #: apps/files/archive.c:314 apps/files/archive.c:860 apps/files/git.c:413
 #: apps/files/git.c:544 apps/files/main.c:2287 apps/files/main.c:2376
 #: apps/files/main.c:2381 apps/files/main.c:2472 apps/files/main.c:2503
@@ -500,9 +500,9 @@ msgid "A title for this chat (empty: none):"
 msgstr ""
 
 #: apps/aicovesx/history.c:911 apps/aicovesx/jobwin.c:621
-#: apps/aicovesx/main.c:2526 apps/aicovesx/main.c:2531
-#: apps/aicovesx/main.c:3097 apps/aicovesx/main.c:3102
-#: apps/aicovesx/main.c:3583 apps/aicovesx/writewin.c:752
+#: apps/aicovesx/main.c:2478 apps/aicovesx/main.c:2483
+#: apps/aicovesx/main.c:3049 apps/aicovesx/main.c:3054
+#: apps/aicovesx/main.c:3534 apps/aicovesx/writewin.c:752
 #: apps/aicovesx/writewin.c:755 apps/aicovesx/writewin.c:1066
 #: apps/aicovesx/writewin.c:1673 apps/files/ops.c:982 apps/files/ops.c:1008
 #: apps/files/trash.c:357 apps/slynxsys/pages/appearance.c:758
@@ -677,7 +677,7 @@ msgstr ""
 msgid "Pause"
 msgstr ""
 
-#: apps/aicovesx/jobwin.c:519 apps/aicovesx/main.c:689
+#: apps/aicovesx/jobwin.c:519 apps/aicovesx/main.c:641
 #, c-format
 msgid "%s runs"
 msgstr ""
@@ -764,14 +764,14 @@ msgstr ""
 msgid "Every"
 msgstr ""
 
-#: apps/aicovesx/jobwin.c:776 apps/aicovesx/main.c:2635
-#: apps/aicovesx/main.c:3602 apps/slynxsys/pages/pages.c:80
+#: apps/aicovesx/jobwin.c:776 apps/aicovesx/main.c:2587
+#: apps/aicovesx/main.c:3553 apps/slynxsys/pages/pages.c:80
 #: apps/slynxsys/pages/web.c:635
 msgid "Web"
 msgstr ""
 
-#: apps/aicovesx/jobwin.c:776 apps/aicovesx/main.c:2635
-#: apps/aicovesx/main.c:3602 apps/slynxsys/pages/aihelp.c:328
+#: apps/aicovesx/jobwin.c:776 apps/aicovesx/main.c:2587
+#: apps/aicovesx/main.c:3553 apps/slynxsys/pages/aihelp.c:328
 #: apps/slynxsys/pages/defaults.c:40 apps/slynxsys/pages/pages.c:74
 msgid "Pictures"
 msgstr ""
@@ -799,8 +799,8 @@ msgstr ""
 msgid "Task"
 msgstr ""
 
-#: apps/aicovesx/jobwin.c:824 apps/aicovesx/main.c:3544
-#: apps/aicovesx/main.c:3550
+#: apps/aicovesx/jobwin.c:824 apps/aicovesx/main.c:3496
+#: apps/aicovesx/main.c:3502
 msgid "Jobs"
 msgstr ""
 
@@ -822,7 +822,7 @@ msgstr ""
 msgid "Copy all"
 msgstr ""
 
-#: apps/aicovesx/longchat.c:159 apps/aicovesx/main.c:925
+#: apps/aicovesx/longchat.c:159 apps/aicovesx/main.c:877
 #: apps/aicovesx/stream.c:177
 msgid "No model runs."
 msgstr ""
@@ -841,46 +841,46 @@ msgid ""
 "oldest messages are summarised (\"So far\" above the chat)."
 msgstr ""
 
-#: apps/aicovesx/main.c:580
+#: apps/aicovesx/main.c:532
 msgid "thinking …"
 msgstr ""
 
-#: apps/aicovesx/main.c:582
+#: apps/aicovesx/main.c:534
 #, c-format
 msgid "Switching to %s …"
 msgstr ""
 
-#: apps/aicovesx/main.c:584 apps/slynxsys/tools.c:410 apps/slynxsys/tools.c:417
+#: apps/aicovesx/main.c:536 apps/slynxsys/tools.c:410 apps/slynxsys/tools.c:417
 #, c-format
 msgid "Starting %s …"
 msgstr ""
 
-#: apps/aicovesx/main.c:587
+#: apps/aicovesx/main.c:539
 #, c-format
 msgid "Loading %s …"
 msgstr ""
 
-#: apps/aicovesx/main.c:589
+#: apps/aicovesx/main.c:541
 msgid "Loading …"
 msgstr ""
 
-#: apps/aicovesx/main.c:591
+#: apps/aicovesx/main.c:543
 msgid "No model runs"
 msgstr ""
 
 #. TRANSLATORS: the model that runs; the persona's name; the models it likes
-#: apps/aicovesx/main.c:619
+#: apps/aicovesx/main.c:571
 #, c-format
 msgid "runs: %s   ·   %s prefers %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:622
+#: apps/aicovesx/main.c:574
 #, c-format
 msgid "runs: %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:644 apps/aicovesx/main.c:1050
-#: apps/aicovesx/memwin.c:397 apps/aicovesx/talk.c:1295 apps/files/search.c:432
+#: apps/aicovesx/main.c:596 apps/aicovesx/main.c:1002
+#: apps/aicovesx/memwin.c:397 apps/aicovesx/talk.c:1245 apps/files/search.c:432
 #: apps/slynxsys/pages/models.c:204 apps/slynxsys/pages/models.c:1406
 #: apps/slynxsys/pages/services.c:70 apps/slynxsys/pages/tools.c:39
 #: apps/slynxsys/pages/tools.c:191 apps/slynxsys/pages/web.c:142
@@ -889,7 +889,7 @@ msgstr ""
 msgid "Stop"
 msgstr ""
 
-#: apps/aicovesx/main.c:644 apps/aicovesx/main.c:3578
+#: apps/aicovesx/main.c:596 apps/aicovesx/main.c:3529
 #: apps/slynxsys/pages/models.c:204 apps/slynxsys/pages/services.c:70
 #: apps/slynxsys/pages/tools.c:39 apps/slynxsys/pages/tools.c:193
 #: apps/slynxsys/pages/web.c:142 apps/slynxsys/pages/web.c:521
@@ -899,270 +899,270 @@ msgstr ""
 
 #. TRANSLATORS: where pictures / voice are made: this computer
 #. TRANSLATORS: in search results, where a find is: in the searched folder itself
-#: apps/aicovesx/main.c:724 apps/aicovesx/main.c:750 apps/aicovesx/main.c:3608
+#: apps/aicovesx/main.c:676 apps/aicovesx/main.c:702 apps/aicovesx/main.c:3559
 #: apps/files/search.c:171
 msgid "here"
 msgstr ""
 
-#: apps/aicovesx/main.c:749
+#: apps/aicovesx/main.c:701
 #, c-format
 msgid "Voice: from %s now"
 msgstr ""
 
-#: apps/aicovesx/main.c:749
+#: apps/aicovesx/main.c:701
 #, c-format
 msgid "Pictures: made %s now"
 msgstr ""
 
 #. TRANSLATORS: a model; the machine it runs on
-#: apps/aicovesx/main.c:776
+#: apps/aicovesx/main.c:728
 #, c-format
 msgid "%s (on %s)"
 msgstr ""
 
-#: apps/aicovesx/main.c:778
+#: apps/aicovesx/main.c:730
 #, c-format
 msgid "%s (its file is missing)"
 msgstr ""
 
-#: apps/aicovesx/main.c:789
+#: apps/aicovesx/main.c:741
 msgid " (unavailable)"
 msgstr ""
 
-#: apps/aicovesx/main.c:807
+#: apps/aicovesx/main.c:759
 #, c-format
 msgid "%s is available"
 msgstr ""
 
-#: apps/aicovesx/main.c:807
+#: apps/aicovesx/main.c:759
 #, c-format
 msgid "%s is unavailable"
 msgstr ""
 
-#: apps/aicovesx/main.c:869
+#: apps/aicovesx/main.c:821
 #, c-format
 msgid "Starting %s on %s …"
 msgstr ""
 
-#: apps/aicovesx/main.c:879
+#: apps/aicovesx/main.c:831
 #, c-format
 msgid "Starting %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:897
+#: apps/aicovesx/main.c:849
 msgid "The running model doesn't stop."
 msgstr ""
 
-#: apps/aicovesx/main.c:908
+#: apps/aicovesx/main.c:860
 #, c-format
 msgid "%s stopped while starting (~/.cache/slynx/llama-server.log)"
 msgstr ""
 
-#: apps/aicovesx/main.c:944 apps/slynxsys/pages/models.c:312
+#: apps/aicovesx/main.c:896 apps/slynxsys/pages/models.c:312
 #, c-format
 msgid "%s runs on %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:960
+#: apps/aicovesx/main.c:912
 #, c-format
 msgid "Stopping the running model for %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:997
+#: apps/aicovesx/main.c:949
 #, c-format
 msgid "Stopping %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:1050 apps/aicovesx/main.c:3601
-#: apps/aicovesx/talk.c:1293
+#: apps/aicovesx/main.c:1002 apps/aicovesx/main.c:3552
+#: apps/aicovesx/talk.c:1243
 msgid "Send"
 msgstr ""
 
-#: apps/aicovesx/main.c:1209
+#: apps/aicovesx/main.c:1161
 msgid "No voice."
 msgstr ""
 
-#: apps/aicovesx/main.c:1214
+#: apps/aicovesx/main.c:1166
 msgid "Nothing to play it with (mpv, ffplay)."
 msgstr ""
 
-#: apps/aicovesx/main.c:1233
+#: apps/aicovesx/main.c:1185
 #, c-format
 msgid "%s: the voice is being made …"
 msgstr ""
 
-#: apps/aicovesx/main.c:1273
+#: apps/aicovesx/main.c:1225
 #, c-format
 msgid "Remembered: %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:1275
+#: apps/aicovesx/main.c:1227
 msgid "Couldn't write the memory."
 msgstr ""
 
-#: apps/aicovesx/main.c:1306
+#: apps/aicovesx/main.c:1258
 msgid "Message changed"
 msgstr ""
 
-#: apps/aicovesx/main.c:1346
+#: apps/aicovesx/main.c:1298
 msgid "Edit the summary"
 msgstr ""
 
-#: apps/aicovesx/main.c:1359
+#: apps/aicovesx/main.c:1311
 msgid "Drop"
 msgstr ""
 
-#: apps/aicovesx/main.c:1364
+#: apps/aicovesx/main.c:1316
 msgid "Drop the summary"
 msgstr ""
 
-#: apps/aicovesx/main.c:1365
+#: apps/aicovesx/main.c:1317
 msgid ""
 "Drop the summary? The persona sees the whole chat again; if it is too long "
 "for the model, the next message makes a new summary."
 msgstr ""
 
-#: apps/aicovesx/main.c:1380 apps/aicovesx/talk.c:1243
+#: apps/aicovesx/main.c:1332 apps/aicovesx/talk.c:1198
 msgid "Copied"
 msgstr ""
 
-#: apps/aicovesx/main.c:1387
+#: apps/aicovesx/main.c:1339
 msgid "Message"
 msgstr ""
 
-#: apps/aicovesx/main.c:1407 apps/aicovesx/main.c:2466
-#: apps/aicovesx/main.c:2499 apps/aicovesx/main.c:2517
-#: apps/aicovesx/main.c:2578 apps/aicovesx/main.c:3091
+#: apps/aicovesx/main.c:1359 apps/aicovesx/main.c:2418
+#: apps/aicovesx/main.c:2451 apps/aicovesx/main.c:2469
+#: apps/aicovesx/main.c:2530 apps/aicovesx/main.c:3043
 msgid "Stop the answer first."
 msgstr ""
 
-#: apps/aicovesx/main.c:1429
+#: apps/aicovesx/main.c:1381
 msgid "Kept in best-of.txt"
 msgstr ""
 
-#: apps/aicovesx/main.c:1450
+#: apps/aicovesx/main.c:1402
 msgid "No picture."
 msgstr ""
 
-#: apps/aicovesx/main.c:1458 apps/aicovesx/main.c:1493
+#: apps/aicovesx/main.c:1410 apps/aicovesx/main.c:1445
 #, c-format
 msgid "Picture: %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:1536 apps/aicovesx/writewin.c:1689
+#: apps/aicovesx/main.c:1488 apps/aicovesx/writewin.c:1689
 #: apps/slynxsys/pages/network.c:328 apps/slynxsys/pages/ssh.c:412
 msgid "No"
 msgstr ""
 
-#: apps/aicovesx/main.c:1536
+#: apps/aicovesx/main.c:1488
 msgid "Yes, write it"
 msgstr ""
 
-#: apps/aicovesx/main.c:1570 apps/aicovesx/main.c:2437
+#: apps/aicovesx/main.c:1522 apps/aicovesx/main.c:2389
 msgid "No model answers."
 msgstr ""
 
-#: apps/aicovesx/main.c:1746
+#: apps/aicovesx/main.c:1698
 #, c-format
 msgid "%s: %d tokens, %.1f a second"
 msgstr ""
 
 #. TRANSLATORS: the picture's name, its width and height
-#: apps/aicovesx/main.c:1986
+#: apps/aicovesx/main.c:1938
 #, c-format
 msgid "📎 %.200s (%d×%d) goes with your next message · remove"
 msgstr ""
 
-#: apps/aicovesx/main.c:1999
+#: apps/aicovesx/main.c:1951
 #, c-format
 msgid "Can't read %s as a picture."
 msgstr ""
 
-#: apps/aicovesx/main.c:2112
+#: apps/aicovesx/main.c:2064
 msgid "pasted picture"
 msgstr ""
 
-#: apps/aicovesx/main.c:2194 apps/slynxsys/pages/web.c:419
+#: apps/aicovesx/main.c:2146 apps/slynxsys/pages/web.c:419
 #: apps/slynxsys/pages/web.c:475
 msgid "Stopping …"
 msgstr ""
 
-#: apps/aicovesx/main.c:2205
+#: apps/aicovesx/main.c:2157
 #, c-format
 msgid "Waiting for %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:2226
+#: apps/aicovesx/main.c:2178
 msgid "Couldn't keep the picture."
 msgstr ""
 
-#: apps/aicovesx/main.c:2298
+#: apps/aicovesx/main.c:2250
 #, c-format
 msgid "Couldn't summarise the older messages (%s)."
 msgstr ""
 
-#: apps/aicovesx/main.c:2303
+#: apps/aicovesx/main.c:2255
 msgid "Stopped"
 msgstr ""
 
-#: apps/aicovesx/main.c:2404
+#: apps/aicovesx/main.c:2356
 msgid "Summarising the older messages…"
 msgstr ""
 
-#: apps/aicovesx/main.c:2442
+#: apps/aicovesx/main.c:2394
 #, c-format
 msgid "%s is answering"
 msgstr ""
 
-#: apps/aicovesx/main.c:2469
+#: apps/aicovesx/main.c:2421
 #, c-format
 msgid "New chat with %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:2501
+#: apps/aicovesx/main.c:2453
 msgid "Couldn't move the chat to the trash"
 msgstr ""
 
-#: apps/aicovesx/main.c:2503
+#: apps/aicovesx/main.c:2455
 msgid "Chat moved to the trash"
 msgstr ""
 
-#: apps/aicovesx/main.c:2523
+#: apps/aicovesx/main.c:2475
 #, c-format
 msgid "Delete the chat \"%s\"? It goes into the trash."
 msgstr ""
 
-#: apps/aicovesx/main.c:2525
+#: apps/aicovesx/main.c:2477
 msgid "Delete this chat? It goes into the trash."
 msgstr ""
 
-#: apps/aicovesx/main.c:2584
+#: apps/aicovesx/main.c:2536
 #, c-format
 msgid "Couldn't open that chat: %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:2591
+#: apps/aicovesx/main.c:2543
 #, c-format
 msgid "Chat opened: %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:2636
+#: apps/aicovesx/main.c:2588
 #, c-format
 msgid "%s on for this chat"
 msgstr ""
 
-#: apps/aicovesx/main.c:2636
+#: apps/aicovesx/main.c:2588
 #, c-format
 msgid "%s off for this chat"
 msgstr ""
 
-#: apps/aicovesx/main.c:2716
+#: apps/aicovesx/main.c:2668
 msgid ""
 "None yet: Add… text, Markdown, PDF, EPUB or Word files in the window this "
 "opens."
 msgstr ""
 
-#: apps/aicovesx/main.c:2719
+#: apps/aicovesx/main.c:2671
 #, c-format
 msgid ""
 "%d file(s), about %s tokens. Up to a quarter of the model's context goes "
@@ -1170,257 +1170,257 @@ msgid ""
 "it."
 msgstr ""
 
-#: apps/aicovesx/main.c:2724
+#: apps/aicovesx/main.c:2676
 #, c-format
 msgid "Knowledge (%d): material this persona works from. %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:2726
+#: apps/aicovesx/main.c:2678
 #, c-format
 msgid "Knowledge: material this persona works from. %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:2781
+#: apps/aicovesx/main.c:2733
 msgid "The title couldn't be saved"
 msgstr ""
 
-#: apps/aicovesx/main.c:2787
+#: apps/aicovesx/main.c:2739
 #, c-format
 msgid "Title: %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:2787
+#: apps/aicovesx/main.c:2739
 msgid "Title removed"
 msgstr ""
 
-#: apps/aicovesx/main.c:2896 apps/aicovesx/main.c:3588
+#: apps/aicovesx/main.c:2848 apps/aicovesx/main.c:3539
 #, c-format
 msgid "Say hello to %s."
 msgstr ""
 
-#: apps/aicovesx/main.c:2931 apps/aicovesx/main.c:3535
+#: apps/aicovesx/main.c:2883 apps/aicovesx/main.c:3487
 msgid "Choose a persona"
 msgstr ""
 
-#: apps/aicovesx/main.c:2931 apps/aicovesx/main.c:3535
+#: apps/aicovesx/main.c:2883 apps/aicovesx/main.c:3487
 msgid "No personas"
 msgstr ""
 
-#: apps/aicovesx/main.c:2958
+#: apps/aicovesx/main.c:2910
 msgid "The order couldn't be saved"
 msgstr ""
 
-#: apps/aicovesx/main.c:2965
+#: apps/aicovesx/main.c:2917
 #, c-format
 msgid "Saved %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:3012
+#: apps/aicovesx/main.c:2964
 msgid "Couldn't make the persona"
 msgstr ""
 
-#: apps/aicovesx/main.c:3016
+#: apps/aicovesx/main.c:2968
 #, c-format
 msgid "Made %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:3022 apps/edit/main.c:1485 apps/files/ops.c:945
+#: apps/aicovesx/main.c:2974 apps/edit/main.c:1486 apps/files/ops.c:945
 #: apps/files/ops.c:955
 msgid "Make"
 msgstr ""
 
-#: apps/aicovesx/main.c:3024
+#: apps/aicovesx/main.c:2976
 msgid "New persona"
 msgstr ""
 
-#: apps/aicovesx/main.c:3024 apps/slynxsys/pages/menu.c:257
+#: apps/aicovesx/main.c:2976 apps/slynxsys/pages/menu.c:257
 #: apps/slynxsys/pages/menu.c:305 apps/slynxsys/pages/programs.c:1191
 msgid "Its name:"
 msgstr ""
 
-#: apps/aicovesx/main.c:3047
+#: apps/aicovesx/main.c:2999
 msgid "Couldn't copy the persona"
 msgstr ""
 
 #. TRANSLATORS: the name a copy of a persona gets first
-#: apps/aicovesx/main.c:3059
+#: apps/aicovesx/main.c:3011
 #, c-format
 msgid "%s (copy)"
 msgstr ""
 
-#: apps/aicovesx/main.c:3060 apps/files/sums.c:231
+#: apps/aicovesx/main.c:3012 apps/files/sums.c:231
 #: apps/slynxsys/pages/programs.c:667 apps/term/term.c:2486
 msgid "Copy"
 msgstr ""
 
-#: apps/aicovesx/main.c:3064
+#: apps/aicovesx/main.c:3016
 msgid "Duplicate"
 msgstr ""
 
-#: apps/aicovesx/main.c:3064
+#: apps/aicovesx/main.c:3016
 msgid "The copy's name:"
 msgstr ""
 
-#: apps/aicovesx/main.c:3077
+#: apps/aicovesx/main.c:3029
 msgid "Couldn't move it to the trash"
 msgstr ""
 
-#: apps/aicovesx/main.c:3079
+#: apps/aicovesx/main.c:3031
 #, c-format
 msgid "Deleted %s (in the trash)"
 msgstr ""
 
-#: apps/aicovesx/main.c:3095
+#: apps/aicovesx/main.c:3047
 #, c-format
 msgid "Delete %s? It goes into the trash."
 msgstr ""
 
-#: apps/aicovesx/main.c:3125 apps/aicovesx/writewin.c:1690
+#: apps/aicovesx/main.c:3077 apps/aicovesx/writewin.c:1690
 msgid "Edit…"
 msgstr ""
 
-#: apps/aicovesx/main.c:3126
+#: apps/aicovesx/main.c:3078
 msgid "Duplicate…"
 msgstr ""
 
-#: apps/aicovesx/main.c:3128
+#: apps/aicovesx/main.c:3080
 msgid "Delete…"
 msgstr ""
 
-#: apps/aicovesx/main.c:3130
+#: apps/aicovesx/main.c:3082
 msgid "New persona…"
 msgstr ""
 
-#: apps/aicovesx/main.c:3451
+#: apps/aicovesx/main.c:3403
 msgid "A model is starting already."
 msgstr ""
 
-#: apps/aicovesx/main.c:3468
+#: apps/aicovesx/main.c:3420
 msgid "No model to start (slynxsys → AI → Models)."
 msgstr ""
 
-#: apps/aicovesx/main.c:3474
+#: apps/aicovesx/main.c:3426
 msgid "the model couldn't be started (the chat window says why)"
 msgstr ""
 
-#: apps/aicovesx/main.c:3533
+#: apps/aicovesx/main.c:3485
 msgid "+ New"
 msgstr ""
 
-#: apps/aicovesx/main.c:3536
+#: apps/aicovesx/main.c:3488
 msgid "Untitled chat (a title: type, Enter)"
 msgstr ""
 
-#: apps/aicovesx/main.c:3539
+#: apps/aicovesx/main.c:3491
 msgid "Personas"
 msgstr ""
 
-#: apps/aicovesx/main.c:3539
+#: apps/aicovesx/main.c:3491
 msgid "Your personas: show or hide the list"
 msgstr ""
 
-#: apps/aicovesx/main.c:3541
+#: apps/aicovesx/main.c:3493
 msgid "Edit this persona"
 msgstr ""
 
-#: apps/aicovesx/main.c:3541 apps/slynxsys/pages/appearance.c:1089
+#: apps/aicovesx/main.c:3493 apps/slynxsys/pages/appearance.c:1089
 #: apps/slynxsys/pages/appearance.c:1243 apps/slynxsys/pages/input.c:318
 #: apps/slynxsys/pages/keyring.c:122 apps/slynxsys/pages/keyring.c:277
 #: apps/slynxsys/pages/tools.c:194
 msgid "Edit"
 msgstr ""
 
-#: apps/aicovesx/main.c:3543
+#: apps/aicovesx/main.c:3495
 msgid "AI settings (slynxsys)"
 msgstr ""
 
-#: apps/aicovesx/main.c:3544
+#: apps/aicovesx/main.c:3496
 msgid "Every persona's jobs"
 msgstr ""
 
-#: apps/aicovesx/main.c:3545 apps/aicovesx/writewin.c:1656
+#: apps/aicovesx/main.c:3497 apps/aicovesx/writewin.c:1656
 msgid "Writing"
 msgstr ""
 
-#: apps/aicovesx/main.c:3545
+#: apps/aicovesx/main.c:3497
 msgid "Stories, chapter by chapter"
 msgstr ""
 
-#: apps/aicovesx/main.c:3547 apps/aicovesx/never.c:252
+#: apps/aicovesx/main.c:3499 apps/aicovesx/never.c:252
 msgid "Never write"
 msgstr ""
 
-#: apps/aicovesx/main.c:3550
+#: apps/aicovesx/main.c:3502
 msgid "This persona's jobs"
 msgstr ""
 
-#: apps/aicovesx/main.c:3553
+#: apps/aicovesx/main.c:3505
 msgid "This persona's saved chats"
 msgstr ""
 
-#: apps/aicovesx/main.c:3553
+#: apps/aicovesx/main.c:3505
 msgid "Chats"
 msgstr ""
 
-#: apps/aicovesx/main.c:3554
+#: apps/aicovesx/main.c:3506
 msgid "Knowledge"
 msgstr ""
 
-#: apps/aicovesx/main.c:3570
+#: apps/aicovesx/main.c:3521
 msgid "AIcoveSX started"
 msgstr ""
 
-#: apps/aicovesx/main.c:3581
+#: apps/aicovesx/main.c:3532
 msgid "New chat"
 msgstr ""
 
-#: apps/aicovesx/main.c:3583
+#: apps/aicovesx/main.c:3534
 msgid "Delete this chat"
 msgstr ""
 
-#: apps/aicovesx/main.c:3613
+#: apps/aicovesx/main.c:3564
 msgid "Length"
 msgstr ""
 
-#: apps/aicovesx/main.c:3613
+#: apps/aicovesx/main.c:3564
 msgid "Short"
 msgstr ""
 
-#: apps/aicovesx/main.c:3613 apps/slynxsys/pages/appearance.c:1420
+#: apps/aicovesx/main.c:3564 apps/slynxsys/pages/appearance.c:1420
 msgid "Medium"
 msgstr ""
 
-#: apps/aicovesx/main.c:3613
+#: apps/aicovesx/main.c:3564
 msgid "Long"
 msgstr ""
 
-#: apps/aicovesx/main.c:3614
+#: apps/aicovesx/main.c:3565
 msgid "Style"
 msgstr ""
 
-#: apps/aicovesx/main.c:3614
+#: apps/aicovesx/main.c:3565
 msgid "Factual"
 msgstr ""
 
-#: apps/aicovesx/main.c:3614
+#: apps/aicovesx/main.c:3565
 msgid "Creative"
 msgstr ""
 
-#: apps/aicovesx/main.c:3614
+#: apps/aicovesx/main.c:3565
 msgid "Story"
 msgstr ""
 
-#: apps/aicovesx/main.c:3620
+#: apps/aicovesx/main.c:3571
 msgid ""
 "A picture with your message (a model with eyes sees it). Pasting or dropping "
 "one works too."
 msgstr ""
 
-#: apps/aicovesx/main.c:3628
+#: apps/aicovesx/main.c:3579
 msgid "Summarise"
 msgstr ""
 
-#: apps/aicovesx/main.c:3634
+#: apps/aicovesx/main.c:3585
 #, c-format
 msgid "No personas in %s"
 msgstr ""
@@ -1948,30 +1948,30 @@ msgstr ""
 msgid "Go"
 msgstr ""
 
-#: apps/aicovesx/talk.c:1263 apps/files/main.c:2287 apps/files/main.c:2381
+#: apps/aicovesx/talk.c:1218 apps/files/main.c:2287 apps/files/main.c:2381
 #: apps/files/main.c:2503 apps/files/props.c:228 apps/nav/main.c:617
 msgid "Run"
 msgstr ""
 
-#: apps/aicovesx/talk.c:1266
+#: apps/aicovesx/talk.c:1221
 msgid ""
 "The templates' folder: one text file each (name:, on: chat|passage|review, "
 "style:, an empty line, the prompt)"
 msgstr ""
 
-#: apps/aicovesx/talk.c:1270
+#: apps/aicovesx/talk.c:1225
 msgid "Talk about this chapter."
 msgstr ""
 
-#: apps/aicovesx/talk.c:1281
+#: apps/aicovesx/talk.c:1233
 msgid "Drag: a taller or shorter box"
 msgstr ""
 
-#: apps/aicovesx/talk.c:1287
+#: apps/aicovesx/talk.c:1237
 msgid "New talk"
 msgstr ""
 
-#: apps/aicovesx/talk.c:1291
+#: apps/aicovesx/talk.c:1241
 msgid "Think"
 msgstr ""
 
@@ -2204,7 +2204,7 @@ msgid "New project"
 msgstr ""
 
 #: apps/aicovesx/writewin.c:1058 apps/aicovesx/writewin.c:1060
-#: apps/edit/main.c:1491 apps/edit/main.c:1493 apps/files/ops.c:1031
+#: apps/edit/main.c:1492 apps/edit/main.c:1494 apps/files/ops.c:1031
 #: apps/files/ops.c:1035 apps/slynxsys/pages/menu.c:304
 #: apps/slynxsys/pages/programs.c:1183
 msgid "Rename"
@@ -2239,7 +2239,7 @@ msgstr ""
 msgid "Import…"
 msgstr ""
 
-#: apps/aicovesx/writewin.c:1095 apps/edit/main.c:1537
+#: apps/aicovesx/writewin.c:1095 apps/edit/main.c:1538
 #: apps/slynxsys/pages/menu.c:330 apps/slynxsys/pages/programs.c:1209
 msgid "Rename…"
 msgstr ""
@@ -2681,361 +2681,361 @@ msgid ""
 "Super or Esc closes  ·  a tap on empty space too  ·  Tab moves, Enter chooses"
 msgstr ""
 
-#: apps/edit/main.c:172
+#: apps/edit/main.c:174
 msgid "new file"
 msgstr ""
 
-#: apps/edit/main.c:378
+#: apps/edit/main.c:380
 #, c-format
 msgid "%s%s — slynxedit"
 msgstr ""
 
-#: apps/edit/main.c:406 apps/edit/main.c:958
+#: apps/edit/main.c:408 apps/edit/main.c:959
 msgid "Too many files open: close one first (Ctrl+W)."
 msgstr ""
 
-#: apps/edit/main.c:414
+#: apps/edit/main.c:416
 #, c-format
 msgid "Can't open %s."
 msgstr ""
 
-#: apps/edit/main.c:422
+#: apps/edit/main.c:424
 msgid "That's not a text file."
-msgstr ""
-
-#: apps/edit/main.c:489
-#, c-format
-msgid "Saved %s."
 msgstr ""
 
 #: apps/edit/main.c:491
 #, c-format
+msgid "Saved %s."
+msgstr ""
+
+#: apps/edit/main.c:493
+#, c-format
 msgid "Couldn't save %s."
 msgstr ""
 
-#: apps/edit/main.c:530
+#: apps/edit/main.c:532
 #, c-format
 msgid "%s changed on the disk: reloaded."
 msgstr ""
 
-#: apps/edit/main.c:540
+#: apps/edit/main.c:542
 msgid ""
 "Changed on the disk too, and here not saved: Reload takes the disk's "
 "version, Save keeps yours."
 msgstr ""
 
-#: apps/edit/main.c:552
+#: apps/edit/main.c:554
 msgid "Reloaded from the disk."
 msgstr ""
 
-#: apps/edit/main.c:554
+#: apps/edit/main.c:556
 msgid "Can't read it from the disk."
 msgstr ""
 
-#: apps/edit/main.c:591
+#: apps/edit/main.c:593
 msgid "There's no such folder or file."
 msgstr ""
 
-#: apps/edit/main.c:652
+#: apps/edit/main.c:654
 #, c-format
 msgid "“%s” is there already. Replace it?"
 msgstr ""
 
-#: apps/edit/main.c:653 apps/edit/main.c:1905 apps/files/ops.c:703
+#: apps/edit/main.c:655 apps/edit/main.c:1906 apps/files/ops.c:703
 #: apps/files/trash.c:288
 msgid "Replace"
 msgstr ""
 
-#: apps/edit/main.c:654 apps/edit/main.c:1118 apps/files/main.c:4015
+#: apps/edit/main.c:656 apps/edit/main.c:1119 apps/files/main.c:4015
 #: apps/shot/shot.c:1320 apps/slynxsys/pages/terminal.c:486
 msgid "Save as"
 msgstr ""
 
-#: apps/edit/main.c:670
+#: apps/edit/main.c:672
 msgid "new file.txt"
 msgstr ""
 
-#: apps/edit/main.c:710 apps/edit/main.c:1871
+#: apps/edit/main.c:712 apps/edit/main.c:1872
 msgid "Open a folder…"
 msgstr ""
 
-#: apps/edit/main.c:711
+#: apps/edit/main.c:713
 msgid "Open a file…\tCtrl+O"
 msgstr ""
 
-#: apps/edit/main.c:789
+#: apps/edit/main.c:791
 #, c-format
 msgid "%.300s%sline %d, column %d of %d%s   ·   %.2000s"
 msgstr ""
 
-#: apps/edit/main.c:790
+#: apps/edit/main.c:792
 msgid "   ·   not saved"
 msgstr ""
 
-#: apps/edit/main.c:793
+#: apps/edit/main.c:795
 msgid "Open a file on the left."
 msgstr ""
 
-#: apps/edit/main.c:793
+#: apps/edit/main.c:795
 msgid "Open a folder to work in, or a file (Ctrl+O)."
 msgstr ""
 
-#: apps/edit/main.c:842
+#: apps/edit/main.c:844
 msgid "Open a second file first: then they go side by side."
 msgstr ""
 
-#: apps/edit/main.c:850
+#: apps/edit/main.c:852
 msgid "One"
 msgstr ""
 
-#: apps/edit/main.c:850 apps/edit/main.c:1880
+#: apps/edit/main.c:852 apps/edit/main.c:1881
 #: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:669
 msgid "Split"
 msgstr ""
 
-#: apps/edit/main.c:945
+#: apps/edit/main.c:946
 msgid "The terminal: F4 hides it (it goes on running), a click goes into it."
 msgstr ""
 
-#: apps/edit/main.c:969
+#: apps/edit/main.c:970
 msgid "A new file: Ctrl+S asks where it goes."
 msgstr ""
 
-#: apps/edit/main.c:987
+#: apps/edit/main.c:988
 msgid "A file's name is needed, not a folder."
 msgstr ""
 
-#: apps/edit/main.c:995
+#: apps/edit/main.c:996
 msgid "That folder isn't there."
 msgstr ""
 
-#: apps/edit/main.c:1000
+#: apps/edit/main.c:1001
 msgid "That file is open in another tab."
 msgstr ""
 
-#: apps/edit/main.c:1005
+#: apps/edit/main.c:1006
 msgid "That file is there already: Enter again replaces it."
 msgstr ""
 
-#: apps/edit/main.c:1060
+#: apps/edit/main.c:1061
 #, c-format
 msgid "%s has changes that aren't saved."
 msgstr ""
 
-#: apps/edit/main.c:1061 apps/edit/main.c:1689
+#: apps/edit/main.c:1062 apps/edit/main.c:1690
 msgid "Close without saving"
 msgstr ""
 
-#: apps/edit/main.c:1117 apps/edit/main.c:1897 apps/term/term.c:2557
+#: apps/edit/main.c:1118 apps/edit/main.c:1898 apps/term/term.c:2557
 msgid "Find"
 msgstr ""
 
-#: apps/edit/main.c:1117
+#: apps/edit/main.c:1118
 msgid "Line"
 msgstr ""
 
-#: apps/edit/main.c:1118
+#: apps/edit/main.c:1119
 msgid "Search the folder"
 msgstr ""
 
-#: apps/edit/main.c:1215
+#: apps/edit/main.c:1216
 #, c-format
 msgid "Nothing with “%s” in the folder."
 msgstr ""
 
-#: apps/edit/main.c:1217
+#: apps/edit/main.c:1218
 #, c-format
 msgid "The first %d lines with “%s” (click one; Esc closes)."
 msgstr ""
 
-#: apps/edit/main.c:1219
+#: apps/edit/main.c:1220
 #, c-format
 msgid "%d line with “%s” (click one; Esc closes)."
 msgid_plural "%d lines with “%s” (click one; Esc closes)."
 msgstr[0] ""
 msgstr[1] ""
 
-#: apps/edit/main.c:1228
+#: apps/edit/main.c:1229
 msgid "Type what to look for."
 msgstr ""
 
-#: apps/edit/main.c:1228
+#: apps/edit/main.c:1229
 msgid "Open a folder first."
 msgstr ""
 
-#: apps/edit/main.c:1265
+#: apps/edit/main.c:1266
 msgid "Searching…"
 msgstr ""
 
-#: apps/edit/main.c:1303 apps/edit/main.c:1318 apps/edit/main.c:1347
+#: apps/edit/main.c:1304 apps/edit/main.c:1319 apps/edit/main.c:1348
 #: apps/term/term.c:1663
 #, c-format
 msgid "Not found."
 msgstr ""
 
-#: apps/edit/main.c:1336
+#: apps/edit/main.c:1337
 msgid "Not found here: Replace again takes the next one."
 msgstr ""
 
-#: apps/edit/main.c:1346
+#: apps/edit/main.c:1347
 #, c-format
 msgid "%d replaced (Ctrl+Z takes them all back)."
 msgid_plural "%d replaced (Ctrl+Z takes them all back)."
 msgstr[0] ""
 msgstr[1] ""
 
-#: apps/edit/main.c:1393 apps/edit/main.c:1424 apps/files/archive.c:605
+#: apps/edit/main.c:1394 apps/edit/main.c:1425 apps/files/archive.c:605
 #: apps/files/main.c:2121
 msgid "A name without / is needed."
 msgstr ""
 
-#: apps/edit/main.c:1399 apps/edit/main.c:1434
+#: apps/edit/main.c:1400 apps/edit/main.c:1435
 msgid "That name is taken there."
 msgstr ""
 
-#: apps/edit/main.c:1405
+#: apps/edit/main.c:1406
 #, c-format
 msgid "Couldn't make it: %s."
 msgstr ""
 
-#: apps/edit/main.c:1439
+#: apps/edit/main.c:1440
 #, c-format
 msgid "Couldn't rename it: %s."
 msgstr ""
 
-#: apps/edit/main.c:1464
+#: apps/edit/main.c:1465
 #, c-format
 msgid "Couldn't move it to the trash: %s."
 msgstr ""
 
-#: apps/edit/main.c:1473
+#: apps/edit/main.c:1474
 msgid "In the trash (millerSX's ★ → Trash puts it back)."
 msgstr ""
 
-#: apps/edit/main.c:1486 apps/edit/main.c:1487 apps/files/ops.c:956
+#: apps/edit/main.c:1487 apps/edit/main.c:1488 apps/files/ops.c:956
 msgid "New folder"
 msgstr ""
 
-#: apps/edit/main.c:1486 apps/files/ops.c:946
+#: apps/edit/main.c:1487 apps/files/ops.c:946
 msgid "New file"
 msgstr ""
 
-#: apps/edit/main.c:1486
+#: apps/edit/main.c:1487
 msgid "The new folder's name:"
 msgstr ""
 
-#: apps/edit/main.c:1486
+#: apps/edit/main.c:1487
 msgid "The new file's name:"
 msgstr ""
 
-#: apps/edit/main.c:1493 apps/files/ops.c:1035
+#: apps/edit/main.c:1494 apps/files/ops.c:1035
 msgid "New name:"
 msgstr ""
 
-#: apps/edit/main.c:1499
+#: apps/edit/main.c:1500
 #, c-format
 msgid "Move “%s” to the trash?"
 msgstr ""
 
-#: apps/edit/main.c:1500 apps/edit/main.c:1538
+#: apps/edit/main.c:1501 apps/edit/main.c:1539
 msgid "Move to trash"
 msgstr ""
 
-#: apps/edit/main.c:1501 apps/files/main.c:1969 apps/files/main.c:4073
+#: apps/edit/main.c:1502 apps/files/main.c:1969 apps/files/main.c:4073
 msgid "Trash"
 msgstr ""
 
-#: apps/edit/main.c:1506 apps/files/main.c:982 apps/files/main.c:1166
+#: apps/edit/main.c:1507 apps/files/main.c:982 apps/files/main.c:1166
 msgid "Path copied."
 msgstr ""
 
-#: apps/edit/main.c:1533 apps/files/main.c:1427
+#: apps/edit/main.c:1534 apps/files/main.c:1427
 msgid "New file…"
 msgstr ""
 
-#: apps/edit/main.c:1534
+#: apps/edit/main.c:1535
 msgid "New folder…"
 msgstr ""
 
-#: apps/edit/main.c:1540 apps/files/main.c:1208 apps/files/main.c:1431
+#: apps/edit/main.c:1541 apps/files/main.c:1208 apps/files/main.c:1431
 msgid "Copy path"
 msgstr ""
 
-#: apps/edit/main.c:1543 apps/view/view.c:318
+#: apps/edit/main.c:1544 apps/view/view.c:318
 msgid "Show in millerSX"
 msgstr ""
 
-#: apps/edit/main.c:1544 apps/files/main.c:1207 apps/files/main.c:1429
+#: apps/edit/main.c:1545 apps/files/main.c:1207 apps/files/main.c:1429
 #: apps/nav/main.c:475
 msgid "Open terminal here"
 msgstr ""
 
-#: apps/edit/main.c:1576
+#: apps/edit/main.c:1577
 msgid "Long lines wrap (F10: they don't)."
 msgstr ""
 
-#: apps/edit/main.c:1576
+#: apps/edit/main.c:1577
 msgid "Long lines go on to the right (F10: they wrap)."
 msgstr ""
 
-#: apps/edit/main.c:1686
+#: apps/edit/main.c:1687
 #, c-format
 msgid "A file has changes that aren't saved (● on its tab)."
 msgid_plural "%d files have changes that aren't saved (● on their tabs)."
 msgstr[0] ""
 msgstr[1] ""
 
-#: apps/edit/main.c:1689
+#: apps/edit/main.c:1690
 msgid "Save all"
 msgstr ""
 
-#: apps/edit/main.c:1864 apps/slynxsys/pages/programs.c:614
+#: apps/edit/main.c:1865 apps/slynxsys/pages/programs.c:614
 msgid "slynxedit"
 msgstr ""
 
-#: apps/edit/main.c:1869
+#: apps/edit/main.c:1870
 msgid "Open…"
 msgstr ""
 
-#: apps/edit/main.c:1872
+#: apps/edit/main.c:1873
 msgid "Open a file…"
 msgstr ""
 
-#: apps/edit/main.c:1876
+#: apps/edit/main.c:1877
 msgid "Reopen"
 msgstr ""
 
-#: apps/edit/main.c:1879 apps/slynxsys/pages/web.c:523
+#: apps/edit/main.c:1880 apps/slynxsys/pages/web.c:523
 msgid "Reload"
 msgstr ""
 
-#: apps/edit/main.c:1895
+#: apps/edit/main.c:1896
 msgid "Drag: wider or narrower. Double click or Ctrl+B: hide or show"
 msgstr ""
 
-#: apps/edit/main.c:1902
+#: apps/edit/main.c:1903
 msgid "Replace with"
 msgstr ""
 
-#: apps/edit/main.c:1906 lib/w_font.c:454
+#: apps/edit/main.c:1907 lib/w_font.c:454
 msgid "All"
 msgstr ""
 
-#: apps/edit/main.c:1978
+#: apps/edit/main.c:1979
 #, c-format
 msgid "Last time: %s%s%d file"
 msgid_plural "Last time: %s%s%d files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: apps/edit/main.c:1981
+#: apps/edit/main.c:1982
 #, c-format
 msgid "Last time: %d file"
 msgid_plural "Last time: %d files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: apps/edit/main.c:1984
+#: apps/edit/main.c:1985
 #, c-format
 msgid "Last time: %s"
 msgstr ""
@@ -10096,11 +10096,11 @@ msgid "With seconds (14:05:09)"
 msgstr ""
 
 #: apps/slynxsys/pages/programs.c:1273
-msgid "Open windows: one button per program"
+msgid "Grouping: one button per program"
 msgstr ""
 
 #: apps/slynxsys/pages/programs.c:1274
-msgid "Workspaces: their windows, small, when the mouse rests on a number"
+msgid "Windows on workspace hover"
 msgstr ""
 
 #: apps/slynxsys/pages/programs.c:1285
