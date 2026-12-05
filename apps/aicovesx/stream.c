@@ -21,7 +21,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
-#include <time.h>
 #include <unistd.h>
 
 #define LINE_MAX_BYTES (4 * 1024 * 1024)   /* one event's line; longer: something is wrong */
@@ -36,7 +35,7 @@ struct Stream {
     char other[1024];               /* the first line that wasn't an event (an error, likely) */
     int got_text, stopped, overflow;
     int in_think;                   /* the text began with <think>: thinking until </think> (-1 not known yet) */
-    time_t used_at;                 /* when we last told the idle stop the model is busy */
+    int busy_timer;                 /* tells the idle stop the model is busy, every 30 s until the end */
     /* tools the model asks for, put together from its pieces */
     struct {
         char id[96], name[96];
@@ -195,6 +194,7 @@ static void error_text(Stream *s, int code, char *out, size_t n)
 
 static void finish(Stream *s)
 {
+    sx_after_cancel(s->app, s->busy_timer);
     sx_unwatch(s->app, s->fd);
     close(s->fd);
     if (s->len)
@@ -247,6 +247,16 @@ static void finish(Stream *s)
     c.done(e, c.data);
 }
 
+/* a model with an answer open is busy, not idle: reading the prompt (nothing comes back yet),
+ * thinking, writing. The idle stop (10 minutes by default) counted from Send only and stopped a
+ * long read or think halfway, with no answer at all */
+static void busy(SxApp *app, void *data)
+{
+    Stream *s = data;
+    llama_used();
+    s->busy_timer = sx_after(app, 30000, busy, s);
+}
+
 static void ready(SxApp *app, void *data)
 {
     (void) app;
@@ -258,13 +268,6 @@ static void ready(SxApp *app, void *data)
     if (got <= 0) {
         finish(s);
         return;
-    }
-    /* a model that's still thinking or writing is busy, not idle: the idle stop (10 minutes by
-     * default) counted from Send only and stopped a long think halfway, with no answer at all */
-    time_t now = time(NULL);
-    if (now - s->used_at >= 30) {
-        llama_used();
-        s->used_at = now;
     }
     for (ssize_t i = 0; i < got; i++) {
         if (buf[i] == '\n') {
@@ -357,6 +360,7 @@ Stream *stream_start(SxApp *app, const char *request, const StreamCalls *calls)
     s->writer = writer;
     s->fd = out[0];
     s->calls = *calls;
+    s->busy_timer = sx_after(app, 30000, busy, s);     /* Send itself was "used" already */
     return s;
 }
 

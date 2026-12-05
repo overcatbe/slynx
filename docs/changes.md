@@ -18,9 +18,9 @@ The downloads, with the full lists, are on the
   just one direction get just that.
 - **slynxsys from any window**: it's in the window's menu now (a right click on its title bar),
   just above Close.
-- **AIcoveSX lets a model finish thinking**: the idle stop (10 minutes by default) counted from
-  Send, so a model that thought longer than that was stopped halfway and no answer came. A model
-  that's still thinking or writing counts as busy now.
+- **AIcoveSX lets a model finish**: the idle stop (10 minutes by default) counted from Send, so a
+  model that read or thought longer than that was stopped halfway and no answer came. A model with
+  an answer open counts as busy now: reading a long text, thinking or writing.
 
 ## 0.0.9.2
 
