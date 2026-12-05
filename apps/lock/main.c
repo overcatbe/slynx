@@ -391,7 +391,11 @@ static int fortune_take(const char *out)
         }
         line[m] = 0;
         const char *p = line;
-        do {                            /* as much as fits; at a space when there is one */
+        if (!*p) {                      /* an empty line (before the "-- author"): just the break */
+            t[k++] = '\n';
+            lines++;
+        }
+        while (*p) {                    /* as much as fits; at a space when there is one */
             int fit = (int) strlen(p);
             while (fit > 0 && sx_text_width_n(A, A->font, p, fit) > third) {
                 int sp = fit - 1;
@@ -408,7 +412,7 @@ static int fortune_take(const char *out)
             p += fit;
             while (*p == ' ')
                 p++;
-        } while (*p);
+        }
         l += n + (l[n] == '\n');
     }
     while (k && t[k - 1] == '\n')
