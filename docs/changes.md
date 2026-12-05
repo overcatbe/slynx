@@ -3,6 +3,15 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.0.9.1
+
+- **The lock screen and fingerprints** (brobr): PAM runs on the side from the moment the screen
+  locks. With fprintd set up, a finger alone opens it; what PAM says ("Place your finger on the
+  fingerprint reader") shows under the line; the screen never freezes while PAM waits (the first
+  try was always "wrong", once it seemed frozen). Without a fingerprint reader nothing changes.
+- **millerSX in a short window** (brobr): the preview's details no longer lie over the Gallery |
+  Details bar and the name; what doesn't fit at the bottom is left out.
+
 ## 0.0.9
 
 - **A full bar keeps its clock**: a bar's layout was cut after 255 characters (about 23 launchers),

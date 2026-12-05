@@ -1,6 +1,6 @@
 # Maintainer: overcatbe <1771834+overcatbe@users.noreply.github.com>
 pkgname=slynx
-pkgver=0.0.9
+pkgver=0.0.9.1
 pkgrel=1
 pkgdesc="Light X11 desktop with its own toolkit: window manager, settings, file manager, terminal and more"
 arch=('x86_64' 'aarch64')
