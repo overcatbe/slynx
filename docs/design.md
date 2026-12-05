@@ -204,7 +204,10 @@ The menu, opened by a right-click on the empty desktop.
 - Open a terminal here; create a folder or file on the desktop.
 - Lock (slynxlock, or whatever locker is installed), log out, restart, shut down; the last three
   ask for confirmation.
-- Keyboard: ↑ ↓, → opens a submenu, ← closes it, Enter, Esc.
+- Keyboard: ↑ ↓, Home, End, Page Up, Page Down, → opens a submenu, ← closes it, Enter, Esc.
+- Every slynx menu (this one, the right-click menus, the bar's) is at most three quarters of its
+  monitor tall; a longer one scrolls: the wheel, or the mouse resting on the arrow strip at its top
+  or bottom.
 - `.desktop` files are read by slynxnav itself (names in the user's language, TryExec,
   OnlyShowIn, NoDisplay, Terminal, field codes).
 - Layout and categories are kept in `~/.config/slynx/nav.conf`, edited in slynxsys.

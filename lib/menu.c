@@ -4,7 +4,11 @@
  *
  * The first menu takes the mouse and the keyboard (a grab) but lets its submenus have their own
  * events. A click anywhere outside all of them closes everything. Choosing an item closes
- * everything first and then calls its action, so the action may open windows of its own. */
+ * everything first and then calls its action, so the action may open windows of its own.
+ *
+ * A menu is at most three quarters of its monitor tall. A longer one scrolls: the wheel, a strip
+ * with an arrow at the top and the bottom (the mouse resting on it scrolls), and the keys keep the
+ * picked item in view. */
 #include "slynx.h"
 #include <X11/keysym.h>
 #include <stdlib.h>
@@ -32,6 +36,9 @@ struct SxMenu {
     int x, y;                   /* where it is on the screen */
     int hot;                    /* the item under the mouse or picked with the keys, -1 none */
     Time opened;
+    int scrolls;                /* longer than it may be: the strips are there, it scrolls */
+    int top;                    /* how far it is scrolled, in pixels of the items */
+    int strip_timer, strip_dir; /* the mouse resting on a strip: the timer, -1 up / 1 down */
     void (*on_done)(SxMenu *m, void *data);
     void *done_data;
 };
@@ -100,6 +107,8 @@ void sx_menu_free(SxMenu *m)
 {
     if (!m)
         return;
+    if (m->strip_timer)
+        sx_after_cancel(m->app, m->strip_timer);
     for (int i = 0; i < m->n; i++) {
         free(m->items[i].label);
         if (m->items[i].kind == IT_SUB)
@@ -176,26 +185,79 @@ static void measure(SxMenu *m, int *w, int *h)
         *w += keys;
 }
 
+static int height_of(SxMenu *m, int i)
+{
+    return m->items[i].kind == IT_SEP ? sep_h(m->app) : item_h(m->app);
+}
+
+/* where item i starts among the items (0 = the first), scrolling aside */
+static int content_y(SxMenu *m, int i)
+{
+    int y = 0;
+    for (int k = 0; k < i; k++)
+        y += height_of(m, k);
+    return y;
+}
+
+/* ---- scrolling: the items show between the strips, moved up by top ---- */
+static int strip_h(SxApp *a)
+{
+    return sx_px(a, 16);
+}
+
+static int body_top(SxMenu *m)        /* where the items' part of the window starts */
+{
+    return 1 + (m->scrolls ? strip_h(m->app) : 0);
+}
+
+static int body_h(SxMenu *m)          /* and how tall it is */
+{
+    int h = (m->win ? m->win->h : 0) - 2 - (m->scrolls ? 2 * strip_h(m->app) : 0);
+    return h > 0 ? h : 0;
+}
+
+static int max_top(SxMenu *m)
+{
+    int over = content_y(m, m->n) - body_h(m);
+    return m->scrolls && over > 0 ? over : 0;
+}
+
+/* item i in the window */
 static int item_y(SxMenu *m, int i)
 {
-    SxApp *a = m->app;
-    int y = 1;
-    for (int k = 0; k < i; k++)
-        y += m->items[k].kind == IT_SEP ? sep_h(a) : item_h(a);
-    return y;
+    return body_top(m) + content_y(m, i) - m->top;
+}
+
+/* -1 the strip at the top, 1 the one at the bottom, 0 neither */
+static int strip_at(SxMenu *m, int y)
+{
+    if (!m->scrolls)
+        return 0;
+    return y < body_top(m) ? -1 : y >= body_top(m) + body_h(m) ? 1 : 0;
 }
 
 static int item_at(SxMenu *m, int y)
 {
-    SxApp *a = m->app;
-    int top = 1;
+    if (strip_at(m, y))
+        return -1;
+    int top = body_top(m) - m->top;
     for (int i = 0; i < m->n; i++) {
-        int h = m->items[i].kind == IT_SEP ? sep_h(a) : item_h(a);
+        int h = height_of(m, i);
         if (y >= top && y < top + h)
             return m->items[i].kind == IT_SEP || m->items[i].off ? -1 : i;
         top += h;
     }
     return -1;
+}
+
+/* a long menu gets three quarters of its monitor at most */
+static int fit_h(SxMenu *m, int px, int py, int h, int *scrolls)
+{
+    int ax, ay, aw, ah;
+    sx_screen_area(m->app, px, py, &ax, &ay, &aw, &ah);
+    int most = ah * 3 / 4;
+    *scrolls = h > most;
+    return *scrolls ? most : h;
 }
 
 /* ---- drawing ---- */
@@ -209,9 +271,12 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
     sx_fill(c, &t->border, 0, 0, w->w, w->h);
     sx_fill(c, &t->bg, 1, 1, w->w - 2, w->h - 2);
     int ih = item_h(a), g = gutter(m), pad = sx_px(a, t->padding);
+    int b0 = body_top(m), b1 = b0 + body_h(m);
     for (int i = 0; i < m->n; i++) {
         Item *it = &m->items[i];
         int y = item_y(m, i);
+        if (y + height_of(m, i) <= b0 || y >= b1)
+            continue;           /* scrolled out of sight */
         if (it->kind == IT_SEP) {
             sx_fill(c, &t->border, pad, y + sep_h(a) / 2, w->w - 2 * pad, 1);
             continue;
@@ -240,6 +305,19 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
             sx_line(c, hot ? &t->fg : &t->dim, cx + s / 2, cy, cx - s / 2, cy + s, lw);
         }
     }
+    if (!m->scrolls)
+        return;
+    /* the strips, over whatever item reaches into them: an arrow each, dim at the end */
+    int sh = strip_h(a);
+    double s = sx_px(a, 4), lw = sx_px(a, 1) > 0 ? 1.5 * sx_px(a, 1) : 1.5, cx = w->w / 2.0;
+    for (int k = 0; k < 2; k++) {
+        int y0 = k ? w->h - 1 - sh : 1, dir = k ? 1 : -1;
+        int can = dir < 0 ? m->top > 0 : m->top < max_top(m);
+        sx_fill(c, &t->bg, 1, y0, w->w - 2, sh);
+        double cy = y0 + sh / 2.0, tip = cy + dir * s / 2, back = cy - dir * s / 2;
+        sx_line(c, can ? &t->fg : &t->disabled, cx - s, back, cx, tip, lw);
+        sx_line(c, can ? &t->fg : &t->disabled, cx, tip, cx + s, back, lw);
+    }
 }
 
 /* ---- opening and closing ---- */
@@ -254,6 +332,10 @@ static void close_one(SxMenu *m)
 {
     if (m->child)
         close_one(m->child);
+    if (m->strip_timer) {
+        sx_after_cancel(m->app, m->strip_timer);
+        m->strip_timer = 0;
+    }
     if (m->win) {
         /* the window goes only after this event, and the menu may be freed before that (its owner's
          * on_done): whatever still reaches the window (a mouse move queued behind the click, a
@@ -279,6 +361,54 @@ static void close_all(SxMenu *m)
     close_one(r);
     if (was_open && r->on_done)
         r->on_done(r, r->done_data);
+}
+
+/* move the items by dy pixels; 1 = they moved. An open submenu closes (it belonged to a row that
+ * moved away). */
+static int scroll_by(SxMenu *m, int dy)
+{
+    int top = m->top + dy, most = max_top(m);
+    if (top > most)
+        top = most;
+    if (top < 0)
+        top = 0;
+    if (top == m->top)
+        return 0;
+    m->top = top;
+    if (m->child)
+        close_one(m->child);
+    sx_window_redraw(m->win);
+    return 1;
+}
+
+/* the picked item fully in view */
+static void show_item(SxMenu *m, int i)
+{
+    if (!m->scrolls || i < 0)
+        return;
+    int y = content_y(m, i), h = height_of(m, i);
+    if (y < m->top)
+        scroll_by(m, y - m->top);
+    else if (y + h > m->top + body_h(m))
+        scroll_by(m, y + h - (m->top + body_h(m)));
+}
+
+/* the mouse rests on a strip: it scrolls a little, every 30 ms, while the pointer stays there */
+static void strip_tick(SxApp *app, void *data)
+{
+    SxMenu *m = data;
+    m->strip_timer = 0;
+    if (!m->win)
+        return;
+    Window r, ch;
+    int x, y, wx, wy;
+    unsigned mask;
+    XQueryPointer(app->dpy, app->root, &r, &ch, &x, &y, &wx, &wy, &mask);
+    x -= m->x, y -= m->y;
+    if (x < 0 || x >= m->win->w || strip_at(m, y) != m->strip_dir)
+        return;
+    if (scroll_by(m, m->strip_dir * (item_h(app) / 3 + 1)))
+        m->strip_timer = sx_after(app, 30, strip_tick, m);
 }
 
 static const SxClass VIEW;
@@ -336,6 +466,11 @@ static void view_motion(SxWidget *wd, int x, int y)
     SxMenu *m = wd->data;
     if (!m)                     /* closed, going */
         return;
+    int s = strip_at(m, y);
+    if (s && !m->strip_timer) {             /* resting on a strip: scroll that way */
+        m->strip_dir = s;
+        m->strip_timer = sx_after(m->app, 30, strip_tick, m);
+    }
     int i = item_at(m, y);
     if (i == m->hot)
         return;
@@ -375,10 +510,14 @@ static int view_key(SxWidget *wd, KeySym ks, const char *text, unsigned state)
         return 1;
     while (m->child)
         m = m->child;
-    int dir = 0;
+    int dir = 0, jump = 0;
     switch (ks) {
     case XK_Up: dir = -1; break;
     case XK_Down: dir = 1; break;
+    case XK_Home: case XK_KP_Home: jump = -2; break;
+    case XK_End: case XK_KP_End: jump = 2; break;
+    case XK_Page_Up: case XK_KP_Page_Up: jump = -1; break;
+    case XK_Page_Down: case XK_KP_Page_Down: jump = 1; break;
     case XK_Right:
         if (m->hot >= 0 && m->items[m->hot].kind == IT_SUB)
             choose(m, m->hot);
@@ -404,19 +543,54 @@ static int view_key(SxWidget *wd, KeySym ks, const char *text, unsigned state)
     default:
         return 1;
     }
-    for (int k = 1; k <= m->n; k++) {
-        int i = ((m->hot < 0 ? (dir > 0 ? -1 : 0) : m->hot) + dir * k + 2 * m->n) % m->n;
-        if (m->items[i].kind != IT_SEP && !m->items[i].off) {
-            m->hot = i;
-            break;
+    if (jump) {
+        /* Home / End: the first or last item; Page Up / Down: a page's worth of rows on, no wrap */
+        int rows = m->scrolls ? body_h(m) / item_h(m->app) - 1 : m->n;
+        int from = jump == -2 ? m->n : jump == 2 ? -1 : m->hot < 0 ? (jump < 0 ? m->n : -1) : m->hot;
+        int to = jump == -2 ? 0 : jump == 2 ? m->n - 1 : from + jump * (rows > 1 ? rows : 1);
+        if (to < 0)
+            to = 0;
+        if (to > m->n - 1)
+            to = m->n - 1;
+        int step = jump < 0 ? 1 : -1, pick = -1;    /* the nearest item that can be chosen, back towards from */
+        for (int i = to; i >= 0 && i < m->n && pick < 0; i += step)
+            if (m->items[i].kind != IT_SEP && !m->items[i].off)
+                pick = i;
+        if (pick < 0)               /* none that way: onwards */
+            for (int i = to; i >= 0 && i < m->n && pick < 0; i -= step)
+                if (m->items[i].kind != IT_SEP && !m->items[i].off)
+                    pick = i;
+        if (pick >= 0)
+            m->hot = pick;
+    } else {
+        for (int k = 1; k <= m->n; k++) {
+            int i = ((m->hot < 0 ? (dir > 0 ? -1 : 0) : m->hot) + dir * k + 2 * m->n) % m->n;
+            if (m->items[i].kind != IT_SEP && !m->items[i].off) {
+                m->hot = i;
+                break;
+            }
         }
     }
+    show_item(m, m->hot);
     sx_window_redraw(m->win);
     return 1;
 }
 
+/* the wheel over a long menu */
+static int view_scroll(SxWidget *wd, int x, int y, int dir)
+{
+    (void) x;
+    SxMenu *m = wd->data;
+    if (!m || !m->scrolls)
+        return 0;
+    if (!scroll_by(m, dir * 3 * item_h(m->app)))
+        return 1;               /* at the end: nothing else should scroll either */
+    m->hot = item_at(m, y);     /* the row now under the mouse */
+    return 1;
+}
+
 static const SxClass VIEW = { .name = "menu", .motion = view_motion, .press = view_press,
-                              .release = view_release, .key = view_key };
+                              .release = view_release, .key = view_key, .scroll = view_scroll };
 
 static void on_outside(SxWindow *w, void *data)
 {
@@ -431,9 +605,15 @@ static void on_gone(SxWindow *w, void *data)
     m->win = NULL;
 }
 
+/* how big it opens; a long one as tall as it will be on the monitor under the mouse */
 void sx_menu_size(SxMenu *m, int *w, int *h)
 {
     measure(m, w, h);
+    Window r, ch;
+    int x, y, wx, wy, scrolls;
+    unsigned mask;
+    XQueryPointer(m->app->dpy, m->app->root, &r, &ch, &x, &y, &wx, &wy, &mask);
+    *h = fit_h(m, x, y, *h, &scrolls);
 }
 
 static void open_at(SxMenu *m, SxMenu *parent, int x, int y, Time t)
@@ -441,6 +621,8 @@ static void open_at(SxMenu *m, SxMenu *parent, int x, int y, Time t)
     SxApp *a = m->app;
     int w, h;
     measure(m, &w, &h);
+    h = fit_h(m, x, y, h, &m->scrolls);         /* a long one scrolls */
+    m->top = 0;
     sx_fit_on_screen(a, x, y, &x, &y, w, h);    /* on its monitor, off the edge */
     m->x = x;
     m->y = y;
