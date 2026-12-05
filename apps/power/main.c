@@ -89,6 +89,8 @@ static void login_call(const char *method, int interactive)
 }
 
 /* an inhibitor: "what" (handle-lid-switch:handle-power-key, or sleep), mode block or delay */
+static int INHIBIT_QUIET;               /* asking again (delay_again): no word for every no */
+
 static int inhibit(const char *what, const char *why, const char *mode)
 {
     if (!SYS)
@@ -106,10 +108,33 @@ static int inhibit(const char *what, const char *why, const char *mode)
         dbus_message_get_args(r, NULL, DBUS_TYPE_UNIX_FD, &fd, DBUS_TYPE_INVALID);
         dbus_message_unref(r);
     } else {
-        fprintf(stderr, "slynx-power: elogind won't let us %s: %s\n", what, e.message);
+        if (!INHIBIT_QUIET)
+            fprintf(stderr, "slynx-power: elogind won't let us %s: %s\n", what, e.message);
         dbus_error_free(&e);
     }
     return fd;
+}
+
+/* "wait for me before sleeping" (the screen locked first): asked for at the start and again on
+ * waking; right after waking elogind is still finishing the sleep and says no ("already running"),
+ * so: again every second until it says yes. Without it the next sleep wouldn't wait for the lock */
+static void delay_again(SxApp *app, void *data)
+{
+    (void) data;
+    static int tries;
+    if (DELAY_FD >= 0 || !SYS)
+        return;
+    INHIBIT_QUIET = tries > 0;
+    DELAY_FD = inhibit("sleep", "lock the screen first", "delay");
+    INHIBIT_QUIET = 0;
+    if (DELAY_FD >= 0) {
+        if (tries)
+            fprintf(stderr, "slynx-power: the next sleep waits for the lock again (asked %d times)\n", tries + 1);
+        tries = 0;
+        return;
+    }
+    tries++;
+    sx_after(app, tries < 60 ? 1000 : 10000, delay_again, NULL);
 }
 
 static int lid_closed(void)
@@ -539,7 +564,7 @@ static DBusHandlerResult sys_filter(DBusConnection *c, DBusMessage *m, void *dat
             charge_limit_again();
             undim();
             OFF = 0;
-            DELAY_FD = inhibit("sleep", "lock the screen first", "delay");
+            delay_again(A, NULL);       /* elogind may still say no now: asked again until yes */
         }
     } else if (dbus_message_is_signal(m, "org.freedesktop.DBus.Properties", "PropertiesChanged")) {
         lid_changed(lid_closed());
@@ -626,7 +651,7 @@ static void start_buses(void)
         dbus_bus_add_match(SYS, "type='signal',interface='" LOGIN ".Session',member='Lock'", NULL);
         dbus_connection_add_filter(SYS, sys_filter, NULL, NULL);
         BLOCK_FD = inhibit("handle-lid-switch:handle-power-key", "slynx decides (System → power)", "block");
-        DELAY_FD = inhibit("sleep", "lock the screen first", "delay");
+        delay_again(A, NULL);
         LID_CLOSED = lid_closed();
         sx_dbus_watch(A, SYS, NULL);
     }
