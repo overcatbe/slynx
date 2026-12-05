@@ -1,13 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* Security → Passwords & keyring: the keyring (programs' secrets) on top, your passwords under it.
- *
- * Your passwords are slynxvault's (apps/vault: one file, one master password, Argon2id and
- * AES-256-GCM). It's made here: the master password twice, 12 characters at least (Generate shows
- * one once). Then: Open slynxvault (the everyday window), Import… (pass, the keyring, Chromium, a
- * CSV, a slynxvault export: apps/vault/import.c), Export… (a file under its own password), Change
- * master password…. Each asks for the master password first and opens the vault only for as long
- * as it takes; slynxvault, if it's open meanwhile, reads the file anew before it saves.
+/* Security → Passwords & keyring: the keyring, where programs keep their own secrets. Your own
+ * passwords are slynxvault's (Programs → slynxvault, pages/vault.c); a line here points there.
  *
  * On top, the keyring (slynx-keyring, where programs keep their secrets): while it isn't in use,
  * "Move to the slynx keyring…" asks for the login password, runs slynx-keyring --move
@@ -21,15 +15,13 @@
  * Two stores, two locks: the keyring with the login password, the vault with its master password
  * (both AES-256-GCM, the keys from Argon2id). */
 #include "../sys.h"
-#include "vault.h"
-#include "import.h"
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
-enum { G_V_NONE = 1, G_V_HAVE, G_KR_OFF, G_KR_ON, G_KR_NOPAM, G_KR_OUT };
+enum { G_KR_OFF = 1, G_KR_ON, G_KR_NOPAM, G_KR_OUT };
 
 /* ---- the keyring's state (sys.h) ---- */
 static void home_path(char *out, size_t n, const char *xdg, const char *fallback, const char *rest)
@@ -367,201 +359,16 @@ static void on_out(SxWidget *w, void *data)
                 data ? DEL : OFF, 2, &o, out_answer, data);
 }
 
-/* ---- your passwords: slynxvault's vault, made and filled here ---- */
-static struct {
-    Vault v;                        /* open only while an import, export or change runs */
-    int busy;
-    SxWidget *pw, *pw2;
-    char next[16];                  /* what the master password is asked for */
-    char newpw[512];                /* Change: the new one, until it's typed again */
-} VS;
-
-static int chars(const char *s)         /* characters, not bytes */
-{
-    int n = 0;
-    for (; *s; s++)
-        n += ((unsigned char) *s & 0xc0) != 0x80;
-    return n;
-}
-
-static void v_show(SysForm *f)
-{
-    int have = vault_exists(vault_default_path());
-    form_show_group(f, G_V_NONE, !have);
-    form_show_group(f, G_V_HAVE, have);
-}
-
-static void v_done(void)                /* the vault closed again, its key wiped */
-{
-    vault_close(&VS.v);
-    sx_wipe(VS.newpw, sizeof VS.newpw);
-    VS.busy = 0;
-}
-
-static void v_changed(void)
-{
-}
-
-static void on_v_gen(SxWidget *w, void *data)
+static void on_to_vault(SxWidget *w, void *data)   /* your passwords: Programs → slynxvault */
 {
     (void) w; (void) data;
-    char g[25];
-    if (!sx_password(g, 24))
-        return;
-    sx_entry_set(VS.pw, g);
-    sx_entry_set(VS.pw2, g);
-    sx_entry_secret(VS.pw, 0);          /* shown, once: you write it down */
-    sx_wipe(g, sizeof g);
-    sys_status(_("Write it down somewhere safe: without it nobody opens the vault, you neither."));
-}
-
-static void do_create(SxApp *app, void *data)
-{
-    (void) app; (void) data;
-    Vault v;
-    int r = vault_create(&v, vault_default_path(), sx_entry_get(VS.pw));
-    vault_close(&v);
-    VS.busy = 0;
-    if (r != 1) {
-        sys_status(_("The vault can't be written."));
-        return;
-    }
-    sx_entry_set(VS.pw, "");
-    sx_entry_set(VS.pw2, "");
-    sx_entry_secret(VS.pw, 1);
-    sys_status(_("Your vault is ready."));
-    if (sys_form_is(P.form, P.token))
-        v_show(P.form);
-}
-
-static void on_v_create(SxWidget *w, void *data)
-{
-    (void) w; (void) data;
-    if (VS.busy)
-        return;
-    const char *pw = sx_entry_get(VS.pw);
-    if (chars(pw) < VAULT_MIN_PASSWORD) {
-        char m[200];
-        snprintf(m, sizeof m, _("At least %d characters."), VAULT_MIN_PASSWORD);
-        sys_status(m);
-        return;
-    }
-    if (strcmp(pw, sx_entry_get(VS.pw2))) {
-        sys_status(_("The two don't match."));
-        return;
-    }
-    VS.busy = 1;
-    sys_status(_("Making it …"));
-    sx_after(sys_app(), 30, do_create, NULL);   /* Argon2id takes half a second: the line is drawn first */
-}
-
-static void on_v_open(SxWidget *w, void *data)
-{
-    (void) w; (void) data;
-    char *argv[] = { "slynxvault", NULL };
-    sx_spawn(argv, NULL);
-}
-
-/* Change master password…: the new one, then again */
-static void change_again(int button, const char *text, int ticked, void *data)
-{
-    (void) ticked; (void) data;
-    if (button != 1 || !text || strcmp(text, VS.newpw)) {
-        if (button == 1)
-            sys_status(_("The two don't match: the master password stays as it was."));
-        v_done();
-        return;
-    }
-    int r = vault_change_password(&VS.v, VS.newpw);
-    sys_status(r == 1 ? _("The vault has its new master password. slynxvault asks for it from now on.")
-                      : _("Not changed: the vault file can't be written."));
-    v_done();
-}
-
-static void change_new(int button, const char *text, int ticked, void *data)
-{
-    (void) ticked; (void) data;
-    if (button != 1 || !text) {
-        v_done();
-        return;
-    }
-    if (chars(text) < VAULT_MIN_PASSWORD) {
-        char m[200];
-        snprintf(m, sizeof m, _("At least %d characters: the master password stays as it was."), VAULT_MIN_PASSWORD);
-        sys_status(m);
-        v_done();
-        return;
-    }
-    snprintf(VS.newpw, sizeof VS.newpw, "%s", text);
-    const char *const B[] = { _("Cancel"), _("Change") };
-    SxAskOpts o = { .value = "", .select_to = -1, .secret = 1 };
-    sx_ask_full(sys_app(), form_window(P.form), _("Change master password"), _("The same again:"), B, 2, &o,
-                change_again, NULL);
-}
-
-static VaultUi VUI;
-
-/* the menu of sources a moment after the password window has gone: opened while that one still
- * closes, it lost the mouse to it and closed at once */
-static void start_import(SxApp *app, void *data)
-{
-    (void) app; (void) data;
-    import_menu(&VUI);
-}
-
-/* the master password first; then what was asked for, with the vault open for as long as it takes */
-static void master_answer(int button, const char *text, int ticked, void *data)
-{
-    (void) ticked; (void) data;
-    if (button != 1 || !text || !*text) {
-        VS.busy = 0;
-        return;
-    }
-    int r = vault_open(&VS.v, vault_default_path(), text);
-    if (r != 1) {
-        VS.busy = 0;
-        sys_status(r == 0 ? _("That's not the master password.") : _("The vault can't be read."));
-        return;
-    }
-    VaultUi u = { sys_app(), form_window(P.form), &VS.v, sys_status, v_changed, v_done };
-    VUI = u;
-    if (!strcmp(VS.next, "import")) {
-        sx_after(sys_app(), 150, start_import, NULL);
-    } else if (!strcmp(VS.next, "export")) {
-        if (!VS.v.n) {
-            sys_status(_("Nothing to export yet."));
-            v_done();
-            return;
-        }
-        export_start(&u);
-    } else {
-        char q[300];
-        snprintf(q, sizeof q, _("The new master password (at least %d characters):"), VAULT_MIN_PASSWORD);
-        const char *const B[] = { _("Cancel"), _("Next") };
-        SxAskOpts o = { .value = "", .select_to = -1, .secret = 1 };
-        sx_ask_full(sys_app(), form_window(P.form), _("Change master password"), q, B, 2, &o, change_new, NULL);
-    }
-}
-
-static void with_master(SxWidget *w, void *data)
-{
-    (void) w;
-    if (VS.busy)
-        return;
-    VS.busy = 1;
-    snprintf(VS.next, sizeof VS.next, "%s", (const char *) data);
-    const char *title = !strcmp(VS.next, "import") ? _("Import") : !strcmp(VS.next, "export") ? _("Export")
-                                                                                              : _("Change master password");
-    const char *const B[] = { _("Cancel"), _("Open") };
-    SxAskOpts o = { .value = "", .select_to = -1, .secret = 1 };
-    sx_ask_full(sys_app(), form_window(P.form), title, _("The vault's master password:"), B, 2, &o, master_answer,
-                NULL);
+    char *argv[] = { "slynxsys", "--page", "desktop/programs/slynxvault", NULL };
+    sx_spawn(argv, NULL);               /* the running slynxsys goes there */
 }
 
 static void load(SysForm *f)
 {
     kr_show(f);
-    v_show(f);
 }
 
 static SxWidget *button(SxWindow *win, const char *text, SxCallback cb)
@@ -607,32 +414,9 @@ static void build(SysForm *f)
     form_line_left(f, out, 2);
     form_group(f, 0);
     form_heading(f, N_("Passwords"));
-    form_text(f, N_("Your own logins, in slynxvault: one file, opened by its master password (Argon2id, "
-                    "AES-256-GCM, the names sealed too). Nobody can get that password back, slynx neither."));
-    form_group(f, G_V_NONE);
-    form_text(f, N_("No vault yet. Its master password: at least 12 characters, typed twice. Write it down "
-                    "somewhere safe."));
-    VS.pw = sx_entry_new(win, "", _("master password"));
-    sx_entry_secret(VS.pw, 1);
-    sx_entry_chars(VS.pw, 30);
-    form_row(f, N_("Master password"), VS.pw);
-    VS.pw2 = sx_entry_new(win, "", _("the same again"));
-    sx_entry_secret(VS.pw2, 1);
-    sx_entry_chars(VS.pw2, 30);
-    sx_widget_on_change(VS.pw2, on_v_create, NULL);
-    form_row(f, N_("Again"), VS.pw2);
-    SxWidget *make[2] = { button(win, _("Generate"), on_v_gen), sx_button_new(win, _("Create my vault"), SX_BUTTON_ACCENT) };
-    sx_widget_on_change(make[1], on_v_create, NULL);
-    form_line_left(f, make, 2);
-    form_group(f, G_V_HAVE);
-    form_text(f, N_("Your vault is ready. slynxvault opens it every day; here your passwords come in and go out."));
-    SxWidget *use[4] = { sx_button_new(win, _("Open slynxvault"), SX_BUTTON_ACCENT), button(win, _("Import…"), NULL),
-                         button(win, _("Export…"), NULL), button(win, _("Change master password…"), NULL) };
-    sx_widget_on_change(use[0], on_v_open, NULL);
-    sx_widget_on_change(use[1], with_master, "import");
-    sx_widget_on_change(use[2], with_master, "export");
-    sx_widget_on_change(use[3], with_master, "change");
-    form_line_left(f, use, 4);
+    form_text(f, N_("Your own logins are slynxvault's: Programs → slynxvault."));
+    SxWidget *to = button(win, _("Open slynxvault"), on_to_vault);
+    form_line_left(f, &to, 1);
     form_group(f, 0);
 }
 

@@ -11,15 +11,16 @@
  *   Chromium        its own password database (slynxsys's passio.c reads it)
  *   a CSV file      Chromium's, Firefox's, Bitwarden's export (passio.c)
  *   a slynxvault export   another vault file, with its own password
- * Each shows what it found in a window, by type (the first part of the name): ticked unless the
- * vault has that name already; Import takes the ticked ones (a name taken gets " 2", " 3" …).
+ * Each shows what it found on the page (the vault's list gives way to a tick list), by type (the
+ * first part of the name): ticked unless the vault has that name already; Import takes the ticked
+ * ones (a name taken gets " 2", " 3" …), Cancel none; then the vault's list again.
  * Names as pass has them: type/site/user.
  *
  * Export: every entry into a file you choose, under its own password (12 characters at least,
  * twice): the vault's format, so Import reads it back, here or on another machine.
  *
- * Nothing found is written anywhere but into the vault; what an import holds is wiped when its
- * window closes, and when slynxvault locks. */
+ * Nothing found is written anywhere but into the vault; what an import holds is wiped when it ends,
+ * and when the vault locks. */
 #define _GNU_SOURCE
 #include "import.h"
 #include "pass.h"
@@ -51,8 +52,7 @@ static void finish(void)                /* every way an import or export ends co
 static struct {
     Cand *c;
     int n, cap;
-    SxWindow *win;
-    SxWidget *fold, *go, *cancel, *say;
+    int shown;                          /* the page shows the tick list */
     char title[200];
 } IM;
 
@@ -109,17 +109,17 @@ static void cand_add(const char *name, const char *user, const char *password, c
     c->take = take && !c->exists;
 }
 
-/* ---- the window: what was found, by type, ticked ---- */
+/* ---- on the page: what was found, by type, ticked ---- */
 static void count_ticked(void)
 {
     int t = 0;
-    for (int i = 0; i < sx_fold_count(IM.fold); i++)
-        t += sx_fold_checked(IM.fold, i);
+    for (int i = 0; i < sx_fold_count(UI.fold); i++)
+        t += sx_fold_checked(UI.fold, i);
     char b[80];
     snprintf(b, sizeof b, ngettext("Import %d", "Import %d", t), t);
-    sx_button_set_text(IM.go, b);
-    sx_widget_disable(IM.go, t == 0);
-    sx_window_relayout(IM.win);
+    sx_button_set_text(UI.go, b);
+    sx_widget_disable(UI.go, t == 0);
+    sx_window_relayout(UI.win);
 }
 
 static void on_tick(SxWidget *w, void *d)
@@ -128,12 +128,12 @@ static void on_tick(SxWidget *w, void *d)
     count_ticked();
 }
 
-static void im_destroy(void)            /* the window and what it found, wiped */
+static void im_destroy(void)            /* the tick list emptied, what it found wiped, the vault's list back */
 {
-    if (IM.win) {
-        SxWindow *w = IM.win;
-        IM.win = NULL;
-        sx_window_close(w);
+    if (IM.shown) {
+        IM.shown = 0;
+        sx_fold_clear(UI.fold);
+        UI.show_import(0);
     }
     cands_free();
 }
@@ -144,26 +144,25 @@ static void im_close(void)
     finish();
 }
 
-static void im_close_cb(SxWindow *w, void *d)
-{
-    (void) w; (void) d;
-    im_close();
-}
-
 static void on_cancel(SxWidget *w, void *d)
 {
     (void) w; (void) d;
+    if (!IM.shown)
+        return;
+    UI.status("");
     im_close();
 }
 
 static void on_import(SxWidget *w, void *d)
 {
     (void) w; (void) d;
+    if (!IM.shown)
+        return;
     int added = 0;
-    for (int k = 0; k < sx_fold_count(IM.fold); k++) {
-        if (!sx_fold_checked(IM.fold, k))
+    for (int k = 0; k < sx_fold_count(UI.fold); k++) {
+        if (!sx_fold_checked(UI.fold, k))
             continue;
-        Cand *c = sx_fold_data(IM.fold, k);
+        Cand *c = sx_fold_data(UI.fold, k);
         char name[600];
         snprintf(name, sizeof name, "%s", c->name);
         for (int n = 2; vault_find(UI.v, name) >= 0 && n < 1000; n++)     /* a name only once */
@@ -191,29 +190,6 @@ static void on_import(SxWidget *w, void *d)
     finish();
 }
 
-static void im_layout(SxWindow *w, void *d)
-{
-    (void) d;
-    if (!IM.cancel)
-        return;
-    SxApp *a = w->app;
-    int pad = sx_px(a, 12), ch = sx_control_height(a), gw, cw, h;
-    sx_widget_size(IM.go, &gw, &h);
-    sx_widget_size(IM.cancel, &cw, &h);
-    int sh = sx_para_height(IM.say, w->w - 2 * pad);
-    sx_widget_place(IM.say, pad, pad, w->w - 2 * pad, sh);
-    int top = pad + sh + pad / 2, by = w->h - pad - ch;
-    sx_widget_place(IM.fold, pad, top, w->w - 2 * pad, by - pad - top);
-    sx_widget_place(IM.go, w->w - pad - gw, by, gw, ch);
-    sx_widget_place(IM.cancel, w->w - pad - gw - pad / 2 - cw, by, cw, ch);
-}
-
-static void im_paint(SxWindow *w, SxCanvas *c, void *d)
-{
-    (void) d;
-    sx_fill(c, &w->app->theme.bg, 0, 0, w->w, w->h);
-}
-
 static int by_cand_name(const void *a, const void *b)
 {
     return strcasecmp(((const Cand *) a)->name, ((const Cand *) b)->name);
@@ -231,19 +207,16 @@ static void im_show(void)
     int have = 0;
     for (int i = 0; i < IM.n; i++)
         have += IM.c[i].exists;
-    IM.cancel = NULL;
-    IM.win = sx_window_new(UI.app, IM.title, 560, 640, 400, 360, im_paint, im_layout, NULL);
-    IM.win->on_close = im_close_cb;
-    char say[400];
+    char say[600];
     if (have)
-        snprintf(say, sizeof say, ngettext("%d found; %d is in the vault already (not ticked).",
-                                           "%d found; %d are in the vault already (not ticked).", have),
-                 IM.n, have);
+        snprintf(say, sizeof say, ngettext("%s: %d found; %d is in the vault already (not ticked).",
+                                           "%s: %d found; %d are in the vault already (not ticked).", have),
+                 IM.title, IM.n, have);
     else
-        snprintf(say, sizeof say, ngettext("%d found.", "%d found.", IM.n), IM.n);
-    IM.say = sx_para_new(IM.win, say, SX_LABEL_DIM);
-    IM.fold = sx_fold_new(IM.win);
-    sx_fold_on_select(IM.fold, on_tick, NULL);
+        snprintf(say, sizeof say, ngettext("%s: %d found.", "%s: %d found.", IM.n), IM.title, IM.n);
+    sx_para_set(UI.say, say);
+    sx_fold_clear(UI.fold);
+    sx_fold_on_select(UI.fold, on_tick, NULL);
     char types[64][64];
     int n_types = 0, sec[64];
     for (int i = 0; i < IM.n; i++) {
@@ -258,22 +231,23 @@ static void im_show(void)
                 s = sec[k];
         if (s < 0 && n_types < 64) {
             snprintf(types[n_types], sizeof types[0], "%s", t);
-            s = sec[n_types++] = sx_fold_section(IM.fold, t);
+            s = sec[n_types++] = sx_fold_section(UI.fold, t);
         }
         char label[700];
         snprintf(label, sizeof label, IM.c[i].exists ? _("%s (in the vault)") : "%s", IM.c[i].name);
-        sx_fold_item(IM.fold, s, label, IM.c[i].take, &IM.c[i]);
+        sx_fold_item(UI.fold, s, label, IM.c[i].take, &IM.c[i]);
     }
-    IM.cancel = sx_button_new(IM.win, _("Cancel"), SX_BUTTON_NORMAL);
-    sx_widget_on_change(IM.cancel, on_cancel, NULL);
-    IM.go = sx_button_new(IM.win, "", SX_BUTTON_ACCENT);
-    sx_widget_on_change(IM.go, on_import, NULL);
+    sx_widget_on_change(UI.cancel, on_cancel, NULL);
+    sx_widget_on_change(UI.go, on_import, NULL);
+    IM.shown = 1;
+    UI.show_import(1);
+    UI.status(_("Tick what should come in."));
     count_ticked();
 }
 
 static void im_begin(const char *title)
 {
-    if (IM.win)
+    if (IM.shown)
         im_destroy();
     cands_free();
     snprintf(IM.title, sizeof IM.title, "%s", title);
@@ -317,8 +291,6 @@ static void pd_next(void)
             snprintf(m, sizeof m, ngettext("%d entry couldn't be read.", "%d entries couldn't be read.", PD.failed),
                      PD.failed);
             UI.status(m);
-        } else {
-            UI.status(_("Tick what should come in."));
         }
         im_show();
         return;

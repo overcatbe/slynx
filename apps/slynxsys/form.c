@@ -70,6 +70,8 @@ struct SysForm {
         void (*cb)(SysForm *f);
         int id;                     /* sx_after's, 0 = free */
     } timers[8];
+    void (*on_free)(SysForm *f, void *data);   /* form_on_free: the page goes (a vault locks) */
+    void *free_data;
 };
 
 SysForm *form_new(SxWindow *win, SxScroll *scroll, const SysPage *page)
@@ -107,8 +109,16 @@ int form_after(SysForm *f, int ms, void (*cb)(SysForm *f))
     return 0;
 }
 
+void form_on_free(SysForm *f, void (*cb)(SysForm *f, void *data), void *data)
+{
+    f->on_free = cb;
+    f->free_data = data;
+}
+
 void form_free(SysForm *f)
 {
+    if (f->on_free)                     /* first: what the page holds (an open vault) goes with it */
+        f->on_free(f, f->free_data);
     for (int i = 0; i < 8; i++)         /* the page goes: its timers with it */
         if (f->timers[i].id)
             sx_after_cancel(f->win->app, f->timers[i].id);

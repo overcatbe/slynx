@@ -97,6 +97,7 @@ int form_is_full_width(SysForm *f);
 SxWidget *form_get_header(SysForm *f);
 int form_apply_shown(SysForm *f);
 int form_after(SysForm *f, int ms, void (*cb)(SysForm *f));  /* once, in ms; ends with the page */
+void form_on_free(SysForm *f, void (*cb)(SysForm *f, void *data), void *data);   /* the page goes */
 
 /* ---- controls bound to theme variables (bind.c): they show it, set it live, mark the page ----
  * A page made of these takes form_theme_load as .load and form_theme_apply as .apply. */

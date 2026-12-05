@@ -9,11 +9,15 @@
 
 typedef struct {
     SxApp *app;
-    SxWindow *win;                      /* slynxvault's window */
+    SxWindow *win;                      /* the page's window */
     Vault *v;                           /* open */
-    void (*status)(const char *text);   /* its line at the bottom */
+    void (*status)(const char *text);   /* its status line */
     void (*changed)(void);              /* entries came in: the list anew */
     void (*done)(void);                 /* the import or export is over, however it ended (NULL: nothing) */
+    /* the page's own place for what an import found: a tick list, its line, its two buttons; shown
+     * instead of the vault's list while it's there (show_import 1), the list again after (0) */
+    SxWidget *fold, *say, *go, *cancel;
+    void (*show_import)(int on);
 } VaultUi;
 
 void import_menu(const VaultUi *ui);    /* where from: a menu at the pointer */
