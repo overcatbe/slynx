@@ -290,14 +290,15 @@ static void refresh(void)
         if ((k != K_SEL || t.has_sel) && (k != K_CUR || t.has_cursor))
             snprintf(hex, sizeof hex, "#%06x", v[k] & 0xffffff);
         sx_color_field_set(P.field[k], hex);
-        const char *note = "";
+        const char *note = "", *tip = NULL;
         if ((k == K_SEL && !t.has_sel) || (k == K_CUR && !t.has_cursor))
             note = _("reversed");
-        else if (k == K_FG && contrast_of(v[k], t.bg) < 4.5)
-            note = _("⚠ hard to read on this background");
-        else if (k != K_BG && k != K_SEL && k != K_CUR && k != K_C0 && k != K_C0 + 8 && contrast_of(v[k], t.bg) < 3)
-            note = _("⚠ hard to read on this background");
+        else if ((k == K_FG && contrast_of(v[k], t.bg) < 4.5) ||
+                 (k != K_BG && k != K_FG && k != K_SEL && k != K_CUR && k != K_C0 && k != K_C0 + 8 &&
+                  contrast_of(v[k], t.bg) < 3))
+            note = "⚠", tip = _("Hard to read on this background");
         sx_label_set(P.warn[k], note);
+        sx_widget_tip(P.warn[k], tip);
     }
     P.busy = 0;
     if (P.pick) {
@@ -684,25 +685,6 @@ static void build(SysForm *f)
         form_beside(f, P.wheel, stack, n);
     }
 
-    P.more = sx_button_new(win, _("Colours in detail ▸"), SX_BUTTON_NORMAL);
-    sx_widget_on_change(P.more, on_more, NULL);
-    form_row(f, NULL, P.more);
-    form_group(f, G_DETAIL);
-    P.reset = sx_button_new(win, _("↺ As it came"), SX_BUTTON_NORMAL);
-    sx_widget_on_change(P.reset, on_reset, NULL);
-    form_row(f, NULL, P.reset);
-    for (int k = 0; k < N_KEYS; k++) {
-        P.field[k] = sx_color_field_new(win, on_field, (void *) (long) k);
-        P.warn[k] = sx_label_new(win, "", SX_LABEL_SMALL);
-        if (k != K_SEL && k != K_CUR)
-            sx_label_color(P.warn[k], &win->app->theme.danger);
-        SxWidget **w;
-        int n = sx_color_field_widgets(P.field[k], &w);
-        SxWidget *line[3] = { w[0], n > 1 ? w[1] : NULL, P.warn[k] };
-        form_line(f, KEY_NAMES[k], line, 3);
-    }
-    form_group(f, 0);
-
     form_column(f, 1);                  /* the colours left; the preview and the mouse right */
     form_heading(f, N_("Preview"));
     P.preview = calloc(1, sizeof *P.preview);
@@ -710,6 +692,39 @@ static void build(SysForm *f)
     P.preview->visible = 1;
     sx_window_add(win, P.preview);
     form_wide(f, P.preview);
+
+    /* every colour, under the preview: two by two, the normal one beside its bright one */
+    P.more = sx_button_new(win, _("Colours in detail ▸"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(P.more, on_more, NULL);
+    form_line_left(f, &P.more, 1);
+    form_group(f, G_DETAIL);
+    P.reset = sx_button_new(win, _("↺ As it came"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(P.reset, on_reset, NULL);
+    form_line_left(f, &P.reset, 1);
+    {
+        static const int PAIRS[][2] = { { K_BG, K_FG }, { K_SEL, K_CUR }, { K_C0, K_C0 + 8 }, { K_C0 + 1, K_C0 + 9 },
+                                        { K_C0 + 2, K_C0 + 10 }, { K_C0 + 3, K_C0 + 11 }, { K_C0 + 4, K_C0 + 12 },
+                                        { K_C0 + 5, K_C0 + 13 }, { K_C0 + 6, K_C0 + 14 }, { K_C0 + 7, K_C0 + 15 } };
+        SxWidget *grid[N_KEYS * 4];
+        int n = 0;
+        for (size_t p = 0; p < sizeof PAIRS / sizeof PAIRS[0]; p++)
+            for (int side = 0; side < 2; side++) {
+                int k = PAIRS[p][side];
+                P.field[k] = sx_color_field_new(win, on_field, (void *) (long) k);
+                P.warn[k] = sx_label_new(win, "", SX_LABEL_SMALL);
+                if (k != K_SEL && k != K_CUR)
+                    sx_label_color(P.warn[k], &win->app->theme.danger);
+                SxWidget **w;
+                int m = sx_color_field_widgets(P.field[k], &w);
+                grid[n++] = sx_label_new(win, _(KEY_NAMES[k]), SX_LABEL_NORMAL);
+                grid[n++] = w[0];
+                grid[n++] = m > 1 ? w[1] : sx_label_new(win, "", SX_LABEL_SMALL);
+                grid[n++] = P.warn[k];
+            }
+        form_line_left(f, grid, n);
+        form_per_line(f, 8);
+    }
+    form_group(f, 0);
     form_heading(f, N_("Mouse"));
     form_setting_check(f, N_("Copy on select"), "term", "copy-on-select", 0);
     static const char *const RC[] = { "menu", "paste" },

@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 09:19+0200\n"
+"POT-Creation-Date: 2026-12-05 09:31+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: Greek\n"
@@ -202,7 +202,7 @@ msgstr "Δεν αποθηκεύτηκε"
 #: apps/slynxsys/pages/appearance.c:346 apps/slynxsys/pages/appearance.c:365
 #: apps/slynxsys/pages/appearance.c:1257 apps/slynxsys/pages/keyring.c:414
 #: apps/slynxsys/pages/models.c:1383 apps/slynxsys/pages/programs.c:666
-#: apps/slynxsys/pages/terminal.c:482 apps/slynxsys/tooldlg.c:312
+#: apps/slynxsys/pages/terminal.c:483 apps/slynxsys/tooldlg.c:312
 #: apps/slynxsys/xkbdlg.c:94
 msgid "Save"
 msgstr "Αποθήκευση"
@@ -515,12 +515,12 @@ msgstr "Διαγραφή από τον κάδο"
 #: apps/slynxsys/pages/network.c:232 apps/slynxsys/pages/network.c:611
 #: apps/slynxsys/pages/network.c:625 apps/slynxsys/pages/programs.c:114
 #: apps/slynxsys/pages/programs.c:1166 apps/slynxsys/pages/ssh.c:842
-#: apps/slynxsys/pages/terminal.c:482 apps/slynxsys/pages/terminal.c:626
+#: apps/slynxsys/pages/terminal.c:483 apps/slynxsys/pages/terminal.c:627
 #: lib/w_font.c:464
 msgid "Cancel"
 msgstr "Ακύρωση"
 
-#: apps/aicovesx/history.c:874 apps/slynxsys/pages/terminal.c:718
+#: apps/aicovesx/history.c:874 apps/slynxsys/pages/terminal.c:733
 msgid "Title"
 msgstr "Τίτλος"
 
@@ -538,8 +538,8 @@ msgstr ""
 #: apps/slynxsys/pages/appearance.c:1097 apps/slynxsys/pages/input.c:53
 #: apps/slynxsys/pages/keyring.c:122 apps/slynxsys/pages/keyring.c:490
 #: apps/slynxsys/pages/models.c:204 apps/slynxsys/pages/models.c:544
-#: apps/slynxsys/pages/models.c:546 apps/slynxsys/pages/terminal.c:626
-#: apps/slynxsys/pages/terminal.c:628 apps/slynxsys/pages/terminal.c:649
+#: apps/slynxsys/pages/models.c:546 apps/slynxsys/pages/terminal.c:627
+#: apps/slynxsys/pages/terminal.c:629 apps/slynxsys/pages/terminal.c:650
 #: apps/slynxsys/tooldlg.c:309
 msgid "Delete"
 msgstr "Διαγραφή"
@@ -2314,7 +2314,7 @@ msgstr ""
 
 #: apps/aicovesx/writewin.c:1021 apps/aicovesx/writewin.c:1094
 #: apps/slynxsys/pages/appearance.c:1091 apps/slynxsys/pages/keyring.c:836
-#: apps/slynxsys/pages/terminal.c:648
+#: apps/slynxsys/pages/terminal.c:649
 msgid "Export…"
 msgstr "Εξαγωγή…"
 
@@ -2367,7 +2367,7 @@ msgstr "Νέος φάκελος…"
 
 #: apps/aicovesx/writewin.c:1093 apps/slynxsys/pages/appearance.c:1071
 #: apps/slynxsys/pages/appearance.c:1503 apps/slynxsys/pages/keyring.c:835
-#: apps/slynxsys/pages/terminal.c:647
+#: apps/slynxsys/pages/terminal.c:648
 msgid "Import…"
 msgstr "Εισαγωγή…"
 
@@ -2843,7 +2843,7 @@ msgid "Replace"
 msgstr "Αντικατάσταση"
 
 #: apps/edit/main.c:595 apps/edit/main.c:1008 apps/files/main.c:4015
-#: apps/shot/shot.c:1345 apps/slynxsys/pages/terminal.c:483
+#: apps/shot/shot.c:1345 apps/slynxsys/pages/terminal.c:484
 msgid "Save as"
 msgstr "Αποθήκευση ως"
 
@@ -2885,7 +2885,7 @@ msgid "One"
 msgstr "Ένα"
 
 #: apps/edit/main.c:791 apps/edit/main.c:1755
-#: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:663
+#: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:664
 msgid "Split"
 msgstr "Διαίρεση"
 
@@ -4233,7 +4233,7 @@ msgid "Search"
 msgstr "Αναζήτηση"
 
 #: apps/files/main.c:4045 apps/files/main.c:4053
-#: apps/slynxsys/pages/terminal.c:716
+#: apps/slynxsys/pages/terminal.c:731
 msgid "Menu"
 msgstr "Μενού"
 
@@ -5918,7 +5918,7 @@ msgstr "Πλαίσιο"
 msgid "Undo"
 msgstr "Αναίρεση"
 
-#: apps/shot/shot.c:1345 apps/slynxsys/pages/terminal.c:601
+#: apps/shot/shot.c:1345 apps/slynxsys/pages/terminal.c:602
 msgid "millerSX isn't there to choose a folder."
 msgstr "Το millerSX δεν υπάρχει για να διαλέξει φάκελο."
 
@@ -5926,7 +5926,7 @@ msgstr "Το millerSX δεν υπάρχει για να διαλέξει φάκ�
 msgid "Copy to the clipboard"
 msgstr "Αντιγραφή στο πρόχειρο"
 
-#: apps/shot/shot.c:1391 apps/slynxsys/pages/terminal.c:646
+#: apps/shot/shot.c:1391 apps/slynxsys/pages/terminal.c:647
 msgid "Save as…"
 msgstr "Αποθήκευση ως…"
 
@@ -6636,7 +6636,7 @@ msgstr "Μεταφέρθηκε στο %s, αλλά ο σύνδεσμος για 
 msgid "Exported to %s, its picture beside it."
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:1038 apps/slynxsys/pages/terminal.c:589
+#: apps/slynxsys/pages/appearance.c:1038 apps/slynxsys/pages/terminal.c:590
 #, c-format
 msgid "Exported to %s."
 msgstr "Εξήχθη στο %s."
@@ -6815,11 +6815,11 @@ msgstr "🎲"
 msgid "or create new"
 msgstr "ή δημιουργία νέου"
 
-#: apps/slynxsys/pages/appearance.c:1269 apps/slynxsys/pages/terminal.c:672
+#: apps/slynxsys/pages/appearance.c:1269 apps/slynxsys/pages/terminal.c:673
 msgid "Dark"
 msgstr "Σκούρο"
 
-#: apps/slynxsys/pages/appearance.c:1269 apps/slynxsys/pages/terminal.c:673
+#: apps/slynxsys/pages/appearance.c:1269 apps/slynxsys/pages/terminal.c:674
 msgid "Light"
 msgstr "Ανοιχτό"
 
@@ -6835,23 +6835,23 @@ msgstr "Το χρώμα σας"
 msgid "Harmony"
 msgstr "Αρμονία"
 
-#: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:663
+#: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:664
 msgid "Mono"
 msgstr "Μονόχρωμο"
 
-#: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:663
+#: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:664
 msgid "Analogous"
 msgstr "Ανάλογο"
 
-#: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:663
+#: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:664
 msgid "Complementary"
 msgstr "Συμπληρωματικό"
 
-#: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:663
+#: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:664
 msgid "Triadic"
 msgstr "Τριαδικό"
 
-#: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:663
+#: apps/slynxsys/pages/appearance.c:1283 apps/slynxsys/pages/terminal.c:664
 msgid "Tetradic"
 msgstr "Τετραδικό"
 
@@ -6860,7 +6860,7 @@ msgstr "Τετραδικό"
 #: apps/slynxsys/pages/programs.c:586 apps/slynxsys/pages/programs.c:613
 #: apps/slynxsys/pages/programs.c:683 apps/slynxsys/pages/programs.c:704
 #: apps/slynxsys/pages/programs.c:843 apps/slynxsys/pages/programs.c:1399
-#: apps/slynxsys/pages/terminal.c:793
+#: apps/slynxsys/pages/terminal.c:808
 msgid "Desktop"
 msgstr "Επιφάνεια εργασίας"
 
@@ -6908,7 +6908,7 @@ msgstr "Χρώμα 3"
 msgid "Tint"
 msgstr "Απόχρωση"
 
-#: apps/slynxsys/pages/appearance.c:1335 apps/slynxsys/pages/terminal.c:640
+#: apps/slynxsys/pages/appearance.c:1335 apps/slynxsys/pages/terminal.c:641
 msgid "Colours"
 msgstr "Χρώματα"
 
@@ -7972,7 +7972,7 @@ msgstr "Δεν ήταν δυνατή η διαγραφή του %s."
 msgid "Keyboard"
 msgstr "Πληκτρολόγιο"
 
-#: apps/slynxsys/pages/input.c:279 apps/slynxsys/pages/terminal.c:713
+#: apps/slynxsys/pages/input.c:279 apps/slynxsys/pages/terminal.c:728
 msgid "Mouse"
 msgstr "Ποντίκι"
 
@@ -8471,7 +8471,7 @@ msgid "The usual keys"
 msgstr "Τα συνηθισμένα πλήκτρα"
 
 #: apps/slynxsys/pages/keys.c:434 apps/slynxsys/pages/terminal.c:131
-#: apps/slynxsys/pages/terminal.c:658 apps/slynxsys/pages/terminal.c:782
+#: apps/slynxsys/pages/terminal.c:659 apps/slynxsys/pages/terminal.c:797
 msgid "Your own"
 msgstr "Τα δικά σου"
 
@@ -10579,7 +10579,7 @@ msgstr ""
 msgid "Full length (else as long as what is on it, centred)"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:1242 apps/slynxsys/pages/terminal.c:638
+#: apps/slynxsys/pages/programs.c:1242 apps/slynxsys/pages/terminal.c:639
 msgid "%"
 msgstr "%"
 
@@ -11556,131 +11556,134 @@ msgstr "Φωτεινό λευκό"
 msgid "reversed"
 msgstr "αντεστραμμένο"
 
-#: apps/slynxsys/pages/terminal.c:297 apps/slynxsys/pages/terminal.c:299
-msgid "⚠ hard to read on this background"
-msgstr "⚠ δυσανάγνωστο σε αυτό το φόντο"
+#: apps/slynxsys/pages/terminal.c:299
+msgid "Hard to read on this background"
+msgstr "Δυσανάγνωστο σε αυτό το φόντο"
 
-#: apps/slynxsys/pages/terminal.c:327
+#: apps/slynxsys/pages/terminal.c:328
 msgid "Colours in detail ▾"
 msgstr "Χρώματα αναλυτικά ▾"
 
-#: apps/slynxsys/pages/terminal.c:327 apps/slynxsys/pages/terminal.c:687
+#: apps/slynxsys/pages/terminal.c:328 apps/slynxsys/pages/terminal.c:697
 msgid "Colours in detail ▸"
 msgstr "Χρώματα αναλυτικά ▸"
 
-#: apps/slynxsys/pages/terminal.c:335
+#: apps/slynxsys/pages/terminal.c:336
 msgid "The colours as they came."
 msgstr "Τα χρώματα όπως ήρθαν."
 
-#: apps/slynxsys/pages/terminal.c:465
+#: apps/slynxsys/pages/terminal.c:466
 msgid "Couldn't write the terminal theme."
 msgstr "Δεν ήταν δυνατή η εγγραφή του θέματος τερματικού."
 
-#: apps/slynxsys/pages/terminal.c:472
+#: apps/slynxsys/pages/terminal.c:473
 #, c-format
 msgid "Saved as “%.200s”; Apply uses it."
 msgstr "Αποθηκεύτηκε ως «%.200s»· η Εφαρμογή το χρησιμοποιεί."
 
-#: apps/slynxsys/pages/terminal.c:481 apps/slynxsys/pages/terminal.c:583
+#: apps/slynxsys/pages/terminal.c:482 apps/slynxsys/pages/terminal.c:584
 msgid "My colours"
 msgstr "Τα χρώματά μου"
 
-#: apps/slynxsys/pages/terminal.c:483
+#: apps/slynxsys/pages/terminal.c:484
 msgid "A name for these terminal colours:"
 msgstr "Ένα όνομα για αυτά τα χρώματα τερματικού:"
 
-#: apps/slynxsys/pages/terminal.c:536
+#: apps/slynxsys/pages/terminal.c:537
 msgid ""
 "Not imported: that isn't a terminal theme (key = value lines with colours)."
-msgstr "Δεν εισήχθη: δεν είναι θέμα τερματικού (γραμμές «κλειδί = τιμή» με χρώματα)."
+msgstr ""
+"Δεν εισήχθη: δεν είναι θέμα τερματικού (γραμμές «κλειδί = τιμή» με χρώματα)."
 
-#: apps/slynxsys/pages/terminal.c:549
+#: apps/slynxsys/pages/terminal.c:550
 msgid "Couldn't import the terminal theme."
 msgstr "Δεν ήταν δυνατή η εισαγωγή του θέματος τερματικού."
 
-#: apps/slynxsys/pages/terminal.c:559
+#: apps/slynxsys/pages/terminal.c:560
 #, c-format
 msgid "Imported “%s”: shown now, Apply uses it."
 msgstr "Εισήχθη το «%s»: φαίνεται τώρα, η Εφαρμογή το χρησιμοποιεί."
 
-#: apps/slynxsys/pages/terminal.c:570
+#: apps/slynxsys/pages/terminal.c:571
 msgid "millerSX isn't there to choose a file."
 msgstr "Το millerSX δεν υπάρχει για να διαλέξει αρχείο."
 
-#: apps/slynxsys/pages/terminal.c:591
+#: apps/slynxsys/pages/terminal.c:592
 msgid "Couldn't export the terminal theme."
 msgstr "Δεν ήταν δυνατή η εξαγωγή του θέματος τερματικού."
 
-#: apps/slynxsys/pages/terminal.c:611
+#: apps/slynxsys/pages/terminal.c:612
 #, c-format
 msgid "“%s” deleted."
 msgstr "Το «%s» διαγράφηκε."
 
-#: apps/slynxsys/pages/terminal.c:611
+#: apps/slynxsys/pages/terminal.c:612
 #, c-format
 msgid "Couldn't delete “%s”."
 msgstr "Δεν ήταν δυνατή η διαγραφή του «%s»."
 
-#: apps/slynxsys/pages/terminal.c:625
+#: apps/slynxsys/pages/terminal.c:626
 #, c-format
 msgid "Delete the terminal theme “%s”?"
 msgstr "Διαγραφή του θέματος τερματικού «%s»;"
 
-#: apps/slynxsys/pages/terminal.c:637
+#: apps/slynxsys/pages/terminal.c:638
 msgid "Font"
 msgstr "Γραμματοσειρά"
 
-#: apps/slynxsys/pages/terminal.c:638
+#: apps/slynxsys/pages/terminal.c:639
 msgid "Opacity"
 msgstr "Αδιαφάνεια"
 
-#: apps/slynxsys/pages/terminal.c:644
+#: apps/slynxsys/pages/terminal.c:645
 msgid "Terminal theme"
 msgstr "Θέμα τερματικού"
 
-#: apps/slynxsys/pages/terminal.c:659
+#: apps/slynxsys/pages/terminal.c:660
 msgid ""
 "Turn the wheel: background, text and blue, magenta, cyan from a harmony; red "
 "and green stay the desktop theme's."
-msgstr "Γύρισε τον τροχό: φόντο, κείμενο και μπλε, ματζέντα, κυανό από μια αρμονία· το κόκκινο και το πράσινο μένουν του θέματος επιφάνειας εργασίας."
+msgstr ""
+"Γύρισε τον τροχό: φόντο, κείμενο και μπλε, ματζέντα, κυανό από μια αρμονία· "
+"το κόκκινο και το πράσινο μένουν του θέματος επιφάνειας εργασίας."
 
-#: apps/slynxsys/pages/terminal.c:679
+#: apps/slynxsys/pages/terminal.c:680
 msgid "Another colour, by chance"
 msgstr "Ένα άλλο χρώμα, στην τύχη"
 
-#: apps/slynxsys/pages/terminal.c:691
-msgid "↺ As it came"
-msgstr "↺ Όπως ήρθε"
-
-#: apps/slynxsys/pages/terminal.c:707
+#: apps/slynxsys/pages/terminal.c:689
 msgid "Preview"
 msgstr "Προεπισκόπηση"
 
-#: apps/slynxsys/pages/terminal.c:714
+#: apps/slynxsys/pages/terminal.c:701
+msgid "↺ As it came"
+msgstr "↺ Όπως ήρθε"
+
+#: apps/slynxsys/pages/terminal.c:729
 msgid "Copy on select"
 msgstr "Αντιγραφή με την επιλογή"
 
-#: apps/slynxsys/pages/terminal.c:716 apps/term/term.c:1907
+#: apps/slynxsys/pages/terminal.c:731 apps/term/term.c:1907
 msgid "Paste"
 msgstr "Επικόλληση"
 
-#: apps/slynxsys/pages/terminal.c:717
+#: apps/slynxsys/pages/terminal.c:732
 msgid "Right click"
 msgstr "Δεξί κλικ"
 
-#: apps/slynxsys/pages/terminal.c:719
+#: apps/slynxsys/pages/terminal.c:734
 msgid "Show the program that runs (ssh user@host, mc, tmux)"
 msgstr "Εμφάνιση του προγράμματος που τρέχει (ssh user@host, mc, tmux)"
 
-#: apps/slynxsys/pages/terminal.c:784
+#: apps/slynxsys/pages/terminal.c:799
 msgid "Couldn't write ~/.config/slynx/terminal."
 msgstr "Δεν ήταν δυνατή η εγγραφή του ~/.config/slynx/terminal."
 
-#: apps/slynxsys/pages/terminal.c:788
+#: apps/slynxsys/pages/terminal.c:803
 msgid "Saved: every slynxterm takes it now."
 msgstr "Αποθηκεύτηκε: κάθε slynxterm το παίρνει τώρα."
 
-#: apps/slynxsys/pages/terminal.c:793 lib/w_preview.c:139
+#: apps/slynxsys/pages/terminal.c:808 lib/w_preview.c:139
 msgid "Terminal"
 msgstr "Τερματικό"
 

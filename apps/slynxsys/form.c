@@ -20,7 +20,7 @@ struct FormKnob {
 
 enum { R_HEADING, R_TEXT, R_ROW, R_WIDE, R_GAP, R_LINE, R_ITEM, R_BESIDE };
 
-#define MAX_LINE 24
+#define MAX_LINE 96                     /* a grid of colours: 20 × name, field, swatch, note (terminal) */
 
 typedef struct {
     int kind;
