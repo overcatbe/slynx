@@ -24,7 +24,8 @@
 #include <unistd.h>
 
 typedef struct {
-    char prog[32], key[64], value[256];
+    char prog[32], key[64];
+    char *value;                    /* any length: a bar's layout can be long (it was cut at 255) */
 } Item;
 
 typedef struct {
@@ -48,9 +49,12 @@ static void path_of(const char *prog, char *out, size_t n)
 static void drop(const char *prog)
 {
     int k = 0;
-    for (int i = 0; i < N_ITEMS; i++)
+    for (int i = 0; i < N_ITEMS; i++) {
         if (strcmp(ITEMS[i].prog, prog))
             ITEMS[k++] = ITEMS[i];
+        else
+            free(ITEMS[i].value);
+    }
     N_ITEMS = k;
 }
 
@@ -70,8 +74,13 @@ static void put(const char *prog, const char *key, const char *value)
         it = &ITEMS[N_ITEMS++];
         snprintf(it->prog, sizeof it->prog, "%s", prog);
         snprintf(it->key, sizeof it->key, "%s", key);
+        it->value = NULL;
     }
-    snprintf(it->value, sizeof it->value, "%s", value);
+    if (it->value && !strcmp(it->value, value))
+        return;
+    char *v = strdup(value);            /* first: value may be a piece of the old one */
+    free(it->value);
+    it->value = v;
 }
 
 static Read *read_of(const char *prog)
@@ -105,8 +114,9 @@ static void fresh(const char *prog)
     FILE *f = fopen(p, "r");
     if (!f)
         return;
-    char line[512];
-    while (fgets(line, sizeof line, f)) {
+    char *line = NULL;
+    size_t cap = 0;
+    while (getline(&line, &cap, f) > 0) {
         char *s = line;
         while (*s == ' ' || *s == '\t')
             s++;
@@ -126,6 +136,7 @@ static void fresh(const char *prog)
             e[-1] = 0;
         put(prog, k, v);
     }
+    free(line);
     fclose(f);
 }
 
@@ -171,8 +182,10 @@ void sx_setting_remove(const char *prog, const char *key)
     fresh(prog);
     read_of(prog)->pending = 1;
     Item *it = find(prog, key);
-    if (it)
+    if (it) {
+        free(it->value);
         *it = ITEMS[--N_ITEMS];
+    }
 }
 
 void sx_settings_forget(const char *prog)
