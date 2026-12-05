@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 23:40+0200\n"
+"POT-Creation-Date: 2026-12-06 00:19+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -188,7 +188,7 @@ msgstr ""
 #: apps/aicovesx/never.c:267 apps/edit/main.c:1062 apps/edit/main.c:1879
 #: apps/files/main.c:4020 apps/shot/shot.c:1359 apps/slynxsys/conndlg.c:427
 #: apps/slynxsys/pages/appearance.c:346 apps/slynxsys/pages/appearance.c:365
-#: apps/slynxsys/pages/appearance.c:1257 apps/slynxsys/pages/keyring.c:414
+#: apps/slynxsys/pages/appearance.c:1257 apps/slynxsys/pages/keyring.c:420
 #: apps/slynxsys/pages/models.c:1383 apps/slynxsys/pages/programs.c:667
 #: apps/slynxsys/pages/terminal.c:485 apps/slynxsys/tooldlg.c:312
 #: apps/slynxsys/xkbdlg.c:94
@@ -276,7 +276,7 @@ msgstr ""
 #. TRANSLATORS: row names in the Properties window (Size: how big; Where: the folder it's in; Free: room on its disk)
 #: apps/aicovesx/editor.c:786 apps/aicovesx/jobwin.c:739 apps/files/main.c:1101
 #: apps/files/main.c:1287 apps/files/main.c:4075 apps/files/preview.c:889
-#: apps/files/props.c:690 apps/nav/main.c:273 apps/slynxsys/pages/keyring.c:401
+#: apps/files/props.c:690 apps/nav/main.c:273 apps/slynxsys/pages/keyring.c:407
 #: apps/slynxsys/pages/models.c:1343 apps/slynxsys/pages/network.c:605
 #: apps/slynxsys/pages/remote.c:388 apps/slynxsys/pages/wireguard.c:333
 #: apps/slynxsys/sshkeygen.c:867 apps/slynxsys/tooldlg.c:250
@@ -479,15 +479,15 @@ msgstr ""
 #: apps/nav/main.c:181 apps/nav/main.c:276 apps/nav/main.c:617
 #: apps/nav/main.c:667 apps/power/main.c:509 apps/shot/shot.c:718
 #: apps/shot/shot.c:1391 apps/slynxsys/pages/workspaces.c:444
-#: apps/slynxsys/pages/keyring.c:415 apps/slynxsys/pages/keyring.c:490
-#: apps/slynxsys/pages/keyring.c:732 apps/slynxsys/pages/keys.c:215
-#: apps/slynxsys/pages/menu.c:256 apps/slynxsys/pages/menu.c:304
-#: apps/slynxsys/pages/models.c:544 apps/slynxsys/pages/monitor.c:363
-#: apps/slynxsys/pages/network.c:232 apps/slynxsys/pages/network.c:611
-#: apps/slynxsys/pages/network.c:625 apps/slynxsys/pages/programs.c:115
-#: apps/slynxsys/pages/programs.c:1183 apps/slynxsys/pages/ssh.c:842
-#: apps/slynxsys/pages/terminal.c:485 apps/slynxsys/pages/terminal.c:629
-#: lib/w_font.c:464
+#: apps/slynxsys/pages/keyring.c:421 apps/slynxsys/pages/keyring.c:496
+#: apps/slynxsys/pages/keyring.c:738 apps/slynxsys/pages/keyring.c:831
+#: apps/slynxsys/pages/keys.c:215 apps/slynxsys/pages/menu.c:256
+#: apps/slynxsys/pages/menu.c:304 apps/slynxsys/pages/models.c:544
+#: apps/slynxsys/pages/monitor.c:363 apps/slynxsys/pages/network.c:232
+#: apps/slynxsys/pages/network.c:611 apps/slynxsys/pages/network.c:625
+#: apps/slynxsys/pages/programs.c:115 apps/slynxsys/pages/programs.c:1183
+#: apps/slynxsys/pages/ssh.c:842 apps/slynxsys/pages/terminal.c:485
+#: apps/slynxsys/pages/terminal.c:629 lib/w_font.c:464
 msgid "Cancel"
 msgstr ""
 
@@ -507,11 +507,11 @@ msgstr ""
 #: apps/aicovesx/writewin.c:1673 apps/files/ops.c:982 apps/files/ops.c:1008
 #: apps/files/trash.c:357 apps/slynxsys/pages/appearance.c:758
 #: apps/slynxsys/pages/appearance.c:1097 apps/slynxsys/pages/input.c:53
-#: apps/slynxsys/pages/keyring.c:122 apps/slynxsys/pages/keyring.c:490
-#: apps/slynxsys/pages/models.c:204 apps/slynxsys/pages/models.c:544
-#: apps/slynxsys/pages/models.c:546 apps/slynxsys/pages/terminal.c:629
-#: apps/slynxsys/pages/terminal.c:631 apps/slynxsys/pages/terminal.c:652
-#: apps/slynxsys/tooldlg.c:309
+#: apps/slynxsys/pages/keyring.c:128 apps/slynxsys/pages/keyring.c:496
+#: apps/slynxsys/pages/keyring.c:831 apps/slynxsys/pages/models.c:204
+#: apps/slynxsys/pages/models.c:544 apps/slynxsys/pages/models.c:546
+#: apps/slynxsys/pages/terminal.c:629 apps/slynxsys/pages/terminal.c:631
+#: apps/slynxsys/pages/terminal.c:652 apps/slynxsys/tooldlg.c:309
 msgid "Delete"
 msgstr ""
 
@@ -1325,7 +1325,7 @@ msgstr ""
 
 #: apps/aicovesx/main.c:3493 apps/slynxsys/pages/appearance.c:1089
 #: apps/slynxsys/pages/appearance.c:1243 apps/slynxsys/pages/input.c:318
-#: apps/slynxsys/pages/keyring.c:122 apps/slynxsys/pages/keyring.c:277
+#: apps/slynxsys/pages/keyring.c:128 apps/slynxsys/pages/keyring.c:283
 #: apps/slynxsys/pages/tools.c:194
 msgid "Edit"
 msgstr ""
@@ -1545,7 +1545,7 @@ msgid "Story pages: %s"
 msgstr ""
 
 #: apps/aicovesx/memwin.c:320 apps/aicovesx/memwin.c:390
-#: apps/files/udisks.c:933 apps/files/udisks.c:936 apps/keyring/main.c:364
+#: apps/files/udisks.c:933 apps/files/udisks.c:936 apps/keyring/main.c:432
 msgid "Unlock"
 msgstr ""
 
@@ -2054,7 +2054,7 @@ msgstr ""
 
 #: apps/aicovesx/writewin.c:575 apps/aicovesx/writewin.c:1679
 #: apps/slynxsys/pages/firewall.c:232 apps/slynxsys/pages/framecap.c:220
-#: apps/slynxsys/pages/keyring.c:616 apps/slynxsys/pages/services.c:103
+#: apps/slynxsys/pages/keyring.c:622 apps/slynxsys/pages/services.c:103
 #: apps/slynxsys/pages/ssh.c:560 apps/slynxsys/pages/ssh.c:741
 #: apps/slynxsys/pages/ssh.c:800 apps/slynxsys/pages/ssh.c:1127
 #: apps/slynxsys/pages/web.c:356 apps/slynxsys/pages/wireguard.c:134
@@ -2184,7 +2184,7 @@ msgid "Only chapters marked done"
 msgstr ""
 
 #: apps/aicovesx/writewin.c:1021 apps/aicovesx/writewin.c:1094
-#: apps/slynxsys/pages/appearance.c:1091 apps/slynxsys/pages/keyring.c:836
+#: apps/slynxsys/pages/appearance.c:1091 apps/slynxsys/pages/keyring.c:910
 #: apps/slynxsys/pages/terminal.c:651
 msgid "Export…"
 msgstr ""
@@ -2234,7 +2234,7 @@ msgid "New project…"
 msgstr ""
 
 #: apps/aicovesx/writewin.c:1093 apps/slynxsys/pages/appearance.c:1071
-#: apps/slynxsys/pages/appearance.c:1503 apps/slynxsys/pages/keyring.c:835
+#: apps/slynxsys/pages/appearance.c:1503 apps/slynxsys/pages/keyring.c:909
 #: apps/slynxsys/pages/terminal.c:650
 msgid "Import…"
 msgstr ""
@@ -3069,7 +3069,7 @@ msgid "Extract"
 msgstr ""
 
 #: apps/files/archive.c:317 apps/files/archive.c:846 apps/keyring/nmagent.c:123
-#: apps/slynxsys/pages/keyring.c:268 apps/slynxsys/pages/keyring.c:407
+#: apps/slynxsys/pages/keyring.c:274 apps/slynxsys/pages/keyring.c:413
 #: apps/slynxsys/pages/network.c:609
 msgid "Password"
 msgstr ""
@@ -3473,7 +3473,7 @@ msgid "Size, smallest first"
 msgstr ""
 
 #: apps/files/main.c:1104 apps/files/preview.c:550 apps/files/preview.c:889
-#: apps/files/preview.c:1163 apps/slynxsys/pages/keyring.c:399
+#: apps/files/preview.c:1163 apps/slynxsys/pages/keyring.c:405
 #: apps/slynxsys/sshkeygen.c:855
 msgid "Type"
 msgstr ""
@@ -3494,7 +3494,7 @@ msgid "Connect"
 msgstr ""
 
 #. TRANSLATORS: a server in the Computer column: not listed any more (slynxsys shows it again)
-#: apps/files/main.c:1200 apps/slynxsys/pages/keyring.c:265
+#: apps/files/main.c:1200 apps/slynxsys/pages/keyring.c:271
 msgid "Hide"
 msgstr ""
 
@@ -3910,7 +3910,7 @@ msgstr ""
 msgid "%s plugged in (%s)."
 msgstr ""
 
-#: apps/files/main.c:3231 apps/slynxsys/pages/keyring.c:122
+#: apps/files/main.c:3231 apps/slynxsys/pages/keyring.c:128
 msgid "Show"
 msgstr ""
 
@@ -5069,43 +5069,43 @@ msgid_plural "%lld bytes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: apps/keyring/main.c:315
+#: apps/keyring/main.c:383
 msgid "The two don't match."
 msgstr ""
 
-#: apps/keyring/main.c:326
+#: apps/keyring/main.c:394
 msgid "That wasn't it."
 msgstr ""
 
-#: apps/keyring/main.c:347
+#: apps/keyring/main.c:415
 msgid "slynx-keyring"
 msgstr ""
 
-#: apps/keyring/main.c:349
+#: apps/keyring/main.c:417
 msgid ""
 "A program wants to keep a secret, and there is no keyring yet. Choose its "
 "password: best the one you log in with, then it opens by itself at login."
 msgstr ""
 
-#: apps/keyring/main.c:351
+#: apps/keyring/main.c:419
 msgid ""
 "A program wants a secret from your keyring. Its password (the one you log in "
 "with), once: it stays open until you log out."
 msgstr ""
 
-#: apps/keyring/main.c:354
+#: apps/keyring/main.c:422
 msgid "password"
 msgstr ""
 
-#: apps/keyring/main.c:358
+#: apps/keyring/main.c:426
 msgid "the same again"
 msgstr ""
 
-#: apps/keyring/main.c:363
+#: apps/keyring/main.c:431
 msgid "Not now"
 msgstr ""
 
-#: apps/keyring/main.c:364 apps/slynxsys/pages/wireguard.c:344
+#: apps/keyring/main.c:432 apps/slynxsys/pages/wireguard.c:344
 #: apps/slynxsys/xkbdlg.c:164
 msgid "Make it"
 msgstr ""
@@ -5508,7 +5508,7 @@ msgstr ""
 msgid "Fullscreen"
 msgstr ""
 
-#: apps/nav/main.c:824 apps/slynxsys/pages/keyring.c:733
+#: apps/nav/main.c:824 apps/slynxsys/pages/keyring.c:739
 msgid "Move"
 msgstr ""
 
@@ -5853,7 +5853,7 @@ msgstr ""
 
 #: apps/slynxsys/conndlg.c:65 apps/slynxsys/pages/traffic.c:86
 #: apps/slynxsys/pages/browsers.c:227 apps/slynxsys/pages/firewall.c:314
-#: apps/slynxsys/pages/keyring.c:853 apps/slynxsys/pages/pages.c:97
+#: apps/slynxsys/pages/keyring.c:927 apps/slynxsys/pages/pages.c:97
 #: apps/slynxsys/pages/ports.c:221 apps/slynxsys/pages/ssh.c:1136
 #: apps/slynxsys/pages/updates.c:333
 msgid "Security"
@@ -5880,7 +5880,7 @@ msgid "Device"
 msgstr ""
 
 #: apps/slynxsys/conndlg.c:143 apps/slynxsys/conndlg.c:147
-#: apps/slynxsys/pages/keyring.c:272 apps/slynxsys/pages/keyring.c:411
+#: apps/slynxsys/pages/keyring.c:278 apps/slynxsys/pages/keyring.c:417
 #: apps/slynxsys/pages/remote.c:389 apps/slynxsys/pages/wireguard.c:334
 #: apps/slynxsys/pages/wireguard.c:338 apps/slynxsys/tooldlg.c:280
 msgid "Address"
@@ -7693,276 +7693,341 @@ msgstr ""
 msgid "Input"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:122 apps/slynxsys/pages/keyring.c:275
+#: apps/slynxsys/pages/keyring.c:128 apps/slynxsys/pages/keyring.c:281
 msgid "Copy password"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:122 apps/slynxsys/pages/keyring.c:276
+#: apps/slynxsys/pages/keyring.c:128 apps/slynxsys/pages/keyring.c:282
 msgid "Copy user"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:181
+#: apps/slynxsys/pages/keyring.c:187
 msgid ""
 "GnuPG couldn't open it (the passphrase was wrong, or the window was closed)."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:203
+#: apps/slynxsys/pages/keyring.c:209
 msgid "Opening … (GnuPG may ask for your passphrase)"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:206 apps/slynxsys/pages/keyring.c:381
+#: apps/slynxsys/pages/keyring.c:212 apps/slynxsys/pages/keyring.c:387
 msgid "Couldn't start gpg."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:214
+#: apps/slynxsys/pages/keyring.c:220
 msgid "The password is on the clipboard for 45 seconds."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:220
+#: apps/slynxsys/pages/keyring.c:226
 msgid "The user name is on the clipboard."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:220
+#: apps/slynxsys/pages/keyring.c:226
 msgid "This one has no user name."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:270 apps/slynxsys/pages/keyring.c:409
+#: apps/slynxsys/pages/keyring.c:276 apps/slynxsys/pages/keyring.c:415
 #: apps/slynxsys/pages/remote.c:390 apps/slynxsys/sshkeygen.c:922
 msgid "User"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:274 apps/slynxsys/pages/keyring.c:413
+#: apps/slynxsys/pages/keyring.c:280 apps/slynxsys/pages/keyring.c:419
 msgid "Notes"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:313
+#: apps/slynxsys/pages/keyring.c:319
 #, c-format
 msgid "%s saved."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:323
+#: apps/slynxsys/pages/keyring.c:329
 #, c-format
 msgid "Not saved: %.300s"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:323
+#: apps/slynxsys/pages/keyring.c:329
 msgid "gpg failed"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:356
+#: apps/slynxsys/pages/keyring.c:362
 msgid "A name: letters, digits, . _ @ + - and spaces (a / makes a folder)."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:360
+#: apps/slynxsys/pages/keyring.c:366
 msgid "It needs a password (Generate makes one)."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:366
+#: apps/slynxsys/pages/keyring.c:372
 msgid "There is one with that name already: Edit that one."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:383
+#: apps/slynxsys/pages/keyring.c:389
 msgid "Saving …"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:392
+#: apps/slynxsys/pages/keyring.c:398
 #, c-format
 msgid "New password"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:392
+#: apps/slynxsys/pages/keyring.c:398
 #, c-format
 msgid "Edit %s"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:400
+#: apps/slynxsys/pages/keyring.c:406
 msgid "example.com (a / makes a folder)"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:404
+#: apps/slynxsys/pages/keyring.c:410
 msgid "Generate"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:410
+#: apps/slynxsys/pages/keyring.c:416
 msgid "https://…"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:492
+#: apps/slynxsys/pages/keyring.c:498
 #, c-format
 msgid "Delete %s? Its git history keeps the old version."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:493
+#: apps/slynxsys/pages/keyring.c:499
 msgid "Delete password"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:505
+#: apps/slynxsys/pages/keyring.c:511
 #, c-format
 msgid "In step with the server."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:505
+#: apps/slynxsys/pages/keyring.c:511
 #, c-format
 msgid "Sync: %.300s"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:515
+#: apps/slynxsys/pages/keyring.c:521
 msgid "Syncing …"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:518
+#: apps/slynxsys/pages/keyring.c:524
 msgid "Couldn't start git."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:616
+#: apps/slynxsys/pages/keyring.c:622
 msgid "The login doesn't open it yet"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:619
+#: apps/slynxsys/pages/keyring.c:625
 #, c-format
 msgid "The slynx keyring keeps your secrets now. %s"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:620
+#: apps/slynxsys/pages/keyring.c:626
 #, c-format
 msgid "The slynx keyring keeps your secrets now. %s (it asks once per login)"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:636
+#: apps/slynxsys/pages/keyring.c:642
 msgid "The slynx keyring keeps your secrets now (it asks once per login)."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:639
+#: apps/slynxsys/pages/keyring.c:645
 msgid "pkexec can't be started."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:643 apps/slynxsys/pages/monitor.c:335
+#: apps/slynxsys/pages/keyring.c:649 apps/slynxsys/pages/monitor.c:335
 #: apps/slynxsys/pages/power.c:185 apps/slynxsys/pages/ssh.c:624
 #: apps/slynxsys/pages/ssh.c:867 apps/traffic/main.c:376
 msgid "Asking for the administrator's password …"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:658
+#: apps/slynxsys/pages/keyring.c:664
 #, c-format
 msgid "Not moved: %.*s"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:669
+#: apps/slynxsys/pages/keyring.c:675
 msgid "The slynx keyring keeps your secrets now."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:679
+#: apps/slynxsys/pages/keyring.c:685
 msgid "Your login password, please."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:692 apps/slynxsys/pages/keyring.c:768
+#: apps/slynxsys/pages/keyring.c:698 apps/slynxsys/pages/keyring.c:806
 msgid "slynx-keyring can't be started."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:696
+#: apps/slynxsys/pages/keyring.c:702
 msgid "Moving … (gnome-keyring may ask for its own password)"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:697
+#: apps/slynxsys/pages/keyring.c:703
 msgid "Switching on …"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:722
+#: apps/slynxsys/pages/keyring.c:728
 msgid "Move to the slynx keyring"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:723
+#: apps/slynxsys/pages/keyring.c:729
 msgid "Everything in gnome-keyring comes over; its files stay as they are."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:724
+#: apps/slynxsys/pages/keyring.c:730
 msgid "Programs keep their secrets in it from now on."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:727
+#: apps/slynxsys/pages/keyring.c:733
 msgid ""
 "Your login password: the keyring is locked with it, so logging in opens it."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:728
+#: apps/slynxsys/pages/keyring.c:734
 msgid "login password"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:751
-msgid "Back to gnome-keyring from the next login on."
+#: apps/slynxsys/pages/keyring.c:786 apps/slynxsys/tooldlg.c:172
+msgid "Couldn't delete it."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:751
-msgid "Couldn't switch back."
+#: apps/slynxsys/pages/keyring.c:786
+msgid "Couldn't switch it off."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:800
+#: apps/slynxsys/pages/keyring.c:788
+msgid "The slynx keyring goes at the next login, with everything in it."
+msgstr ""
+
+#: apps/slynxsys/pages/keyring.c:789
+msgid ""
+"The slynx keyring is off from the next login on. What's in it stays, locked."
+msgstr ""
+
+#: apps/slynxsys/pages/keyring.c:818
+#, c-format
+msgid "From the next login on, %s keeps your programs' secrets."
+msgstr ""
+
+#: apps/slynxsys/pages/keyring.c:821
+msgid ""
+"From the next login on, this computer has no keyring: programs like Chromium "
+"keep their passwords almost unprotected."
+msgstr ""
+
+#: apps/slynxsys/pages/keyring.c:825
+msgid ""
+"Everything in the slynx keyring goes, for good: programs that kept their "
+"secrets there (Chromium's saved passwords, mail and chat logins) can't read "
+"them any more."
+msgstr ""
+
+#: apps/slynxsys/pages/keyring.c:830
+msgid ""
+"What's in the slynx keyring stays, locked: Move to the slynx keyring… "
+"switches it on again."
+msgstr ""
+
+#: apps/slynxsys/pages/keyring.c:831
+msgid "Switch off"
+msgstr ""
+
+#: apps/slynxsys/pages/keyring.c:834
+msgid "Delete the slynx keyring"
+msgstr ""
+
+#: apps/slynxsys/pages/keyring.c:834
+msgid "Switch the slynx keyring off"
+msgstr ""
+
+#: apps/slynxsys/pages/keyring.c:866
 msgid "Keyring"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:803
+#: apps/slynxsys/pages/keyring.c:867
+msgid ""
+"Where your programs keep their own secrets, by themselves (Chromium's key, "
+"mail and chat logins). Locked with your login password."
+msgstr ""
+
+#: apps/slynxsys/pages/keyring.c:872
 msgid ""
 "Your programs keep their secrets (Chromium's and Signal's keys, mail and "
 "chat logins) in gnome-keyring. slynx has its own: locked with your login "
 "password, opened when you log in, never asking again."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:806
+#: apps/slynxsys/pages/keyring.c:876
+msgid ""
+"The slynx keyring isn't switched on: the system's own keyring keeps your "
+"programs' secrets."
+msgstr ""
+
+#: apps/slynxsys/pages/keyring.c:878
 msgid ""
 "The slynx keyring isn't switched on: programs that keep secrets (Chromium's "
 "and Signal's keys, mail and chat logins) have nowhere to keep them."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:808
+#: apps/slynxsys/pages/keyring.c:880
 msgid "Move to the slynx keyring…"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:812
+#: apps/slynxsys/pages/keyring.c:884
 msgid "The slynx keyring keeps your programs' secrets."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:814
+#: apps/slynxsys/pages/keyring.c:886
 msgid ""
 "Logging in doesn't open it yet, so it asks for its password once per login."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:815
+#: apps/slynxsys/pages/keyring.c:887
 msgid "Let the login open it"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:818
-msgid "Back to gnome-keyring"
+#: apps/slynxsys/pages/keyring.c:890
+msgid "Switch it off…"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:821
+#: apps/slynxsys/pages/keyring.c:890
+msgid "Delete it…"
+msgstr ""
+
+#: apps/slynxsys/pages/keyring.c:894
 msgid "Passwords"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:824
+#: apps/slynxsys/pages/keyring.c:895
+msgid "Your own logins, kept with pass. Locked with your GnuPG key."
+msgstr ""
+
+#: apps/slynxsys/pages/keyring.c:898
 msgid ""
 "No password store yet (~/.password-store with a .gpg-id: the GnuPG key it's "
 "encrypted for). \"pass init\" makes one."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:829
+#: apps/slynxsys/pages/keyring.c:903
 msgid "Find… (a part of the name)"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:833
+#: apps/slynxsys/pages/keyring.c:907
 msgid "New…"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:834
+#: apps/slynxsys/pages/keyring.c:908
 msgid "Sync"
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:847
+#: apps/slynxsys/pages/keyring.c:921
 msgid ""
 "The store is pass's layout: pass itself sees the same entries. Every change "
 "is a git commit; Sync brings it in step with the server."
 msgstr ""
 
-#: apps/slynxsys/pages/keyring.c:853 apps/slynxsys/pages/pages.c:79
+#: apps/slynxsys/pages/keyring.c:927 apps/slynxsys/pages/pages.c:79
 msgid "Passwords & keyring"
 msgstr ""
 
@@ -12188,10 +12253,6 @@ msgstr ""
 msgid ""
 "Click again to delete this tool (its file goes; what it started keeps "
 "running)."
-msgstr ""
-
-#: apps/slynxsys/tooldlg.c:172
-msgid "Couldn't delete it."
 msgstr ""
 
 #: apps/slynxsys/tooldlg.c:200 apps/slynxsys/tooldlg.c:298

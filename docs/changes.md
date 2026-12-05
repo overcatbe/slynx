@@ -16,6 +16,12 @@ The downloads, with the full lists, are on the
 - **Tall or wide only** (SCerovec): a middle click on a window's □ makes it only as tall as the
   screen, a right click only as wide; the same click again brings it back. Programs that ask for
   just one direction get just that.
+- **The keyring explains itself, and can go** (brobr): slynxsys → Security → Passwords & keyring
+  says what the keyring is (where programs keep their own secrets, locked with your login password)
+  and what the passwords are (your own logins, locked with your GnuPG key). With the slynx keyring
+  on: Switch it off… (what's in it stays, locked) or Delete it… (everything in it goes at the next
+  login). Both ask first and say who keeps your programs' secrets then: the system's keyring, or
+  nobody, which leaves programs like Chromium keeping their passwords almost unprotected.
 - **slynxedit's folder side: wider, narrower, hidden** (brobr): drag the edge between the folder and
   the files; dragged nearly shut, the folder hides and the file gets the whole window. A double
   click on that edge, or Ctrl+B, hides or shows it. It's kept for next time.

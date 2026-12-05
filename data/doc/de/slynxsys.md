@@ -90,7 +90,8 @@ aus, bevor du speicherst. Sie sind Dateien in ~/.config/slynx/tools.
 - [Updates](page:security/updates): auf Slackware, was slackpkg aktualisieren würde, Sicherheitskorrekturen zuerst;
   anderswo das eigene Update-Programm des Systems.
 - [Passwörter & Schlüsselbund](page:security/keyring): dein Passwortspeicher: zeigen, kopieren, bearbeiten, importieren und
-  exportieren.
+  exportieren. Darüber der Schlüsselbund, in dem Programme ihre eigenen Geheimnisse aufbewahren: Ausschalten… oder
+  Löschen… (ab der nächsten Anmeldung; es fragt vorher und sagt, wer die Geheimnisse der Programme dann aufbewahrt).
 
 ## Server: was dieser Rechner anbietet und erreicht
 

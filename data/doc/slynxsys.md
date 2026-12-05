@@ -93,7 +93,8 @@ They're files in ~/.config/slynx/tools.
 - [Updates](page:security/updates): on Slackware what slackpkg would update, security fixes first;
   elsewhere the system's own updater.
 - [Passwords & keyring](page:security/keyring): your password store: show, copy, edit, import and
-  export.
+  export. Above it the keyring, where programs keep their own secrets: Switch it off… or Delete it…
+  (from the next login; it asks first and says who keeps programs' secrets then).
 
 ## Server: what this machine serves and reaches
 

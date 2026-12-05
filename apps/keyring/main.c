@@ -25,6 +25,8 @@
  *                              (slynxsys → Passwords & keyring)
  *   slynx-keyring --polkit-only   only polkit's agent (the administrator's password), no keyring:
  *                              slynx-session starts it while the keyring is off
+ *   slynx-keyring --delete     off as --disable, and the store marked to go: everything in it, at
+ *                              the next login (slynxsys → Passwords & keyring → Delete it…)
  *
  * --enable writes ~/.config/slynx/keyring ("use = yes", which slynx-session reads) and the
  * user's own D-Bus service files in ~/.local/share/dbus-1/services, which win over the system's:
@@ -162,6 +164,72 @@ static int enable(int on)
     printf(on ? "slynx-keyring keeps the secrets from the next login on; gnome-keyring isn't started by calls any more.\n"
               : "Back to whoever had the Secret Service before (gnome-keyring), from the next login on.\n");
     return 1;
+}
+
+/* --delete: off now (as --disable), and the store marked to go. The keyring that runs keeps it in
+ * memory and would write it back, so it goes at the next login, before anything can use it
+ * (forget_marked, from --polkit-only, which slynx-session starts while the keyring is off).
+ * Switched on again before that (--enable writes the file anew): the mark is gone, nothing goes. */
+static int delete_later(void)
+{
+    if (!enable(0))
+        return 0;
+    char p[1024];
+    user_path(p, sizeof p, "XDG_CONFIG_HOME", ".config", "slynx/keyring");
+    FILE *f = fopen(p, "a");
+    if (!f)
+        return 0;
+    fprintf(f, "delete = yes\n");
+    fclose(f);
+    printf("Everything in the slynx keyring goes at the next login.\n");
+    return 1;
+}
+
+static int ends_with(const char *s, const char *end)
+{
+    size_t n = strlen(s), k = strlen(end);
+    return n > k && !strcmp(s + n - k, end);
+}
+
+/* marked by --delete and still off: the store's own files go (master.key, the collections, one
+ * half written), then its folder if nothing else is in it; the mark with them */
+static void forget_marked(void)
+{
+    char p[1024], line[256], v[16];
+    user_path(p, sizeof p, "XDG_CONFIG_HOME", ".config", "slynx/keyring");
+    FILE *f = fopen(p, "re");
+    int marked = 0, on = 0;
+    while (f && fgets(line, sizeof line, f)) {
+        if (sscanf(line, " delete = %15s", v) == 1 && !strcmp(v, "yes"))
+            marked = 1;
+        if (sscanf(line, " use = %15s", v) == 1)
+            on = !strcmp(v, "yes");
+    }
+    if (f)
+        fclose(f);
+    if (!marked || on)
+        return;
+    const char *dir = kr_dir();
+    DIR *d = opendir(dir);
+    if (d) {
+        struct dirent *e;
+        while ((e = readdir(d))) {
+            const char *n = e->d_name;
+            if (!strcmp(n, "master.key") || !strcmp(n, "master.key.new") || ends_with(n, ".kr") ||
+                ends_with(n, ".kr.new")) {
+                char fp[1400];
+                snprintf(fp, sizeof fp, "%s/%s", dir, n);
+                unlink(fp);
+            }
+        }
+        closedir(d);
+        rmdir(dir);                     /* only if it's empty now */
+    }
+    if ((f = fopen(p, "w"))) {
+        fprintf(f, "# slynx: who keeps the secrets (slynx-keyring --enable / --disable writes this)\nuse = no\n");
+        fclose(f);
+    }
+    fprintf(stderr, "slynx-keyring: the slynx keyring was deleted, as asked\n");
 }
 
 /* gnome-keyring keeps something here: ~/.local/share/keyrings/<name>.keyring */
@@ -391,6 +459,7 @@ static DBusHandlerResult agent_lost(DBusConnection *bus, DBusMessage *m, void *d
 
 static int polkit_only(void)
 {
+    forget_marked();                    /* deleted in slynxsys: now, before anything can use it */
     A = sx_open();
     if (!A)
         return 1;                       /* it asks in windows: not without X */
@@ -422,6 +491,8 @@ int main(int argc, char **argv)
         return enable(!strcmp(argv[1], "--enable")) ? 0 : 1;
     if (argc == 2 && !strcmp(argv[1], "--polkit-only"))
         return polkit_only();
+    if (argc == 2 && !strcmp(argv[1], "--delete"))
+        return delete_later() ? 0 : 1;
     if (argc == 2 && !strcmp(argv[1], "--move"))
         return move_in();
     for (int i = 1; i < argc; i++) {
@@ -432,7 +503,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--list"))
             listing = 1;
         else {
-            fprintf(stderr, "usage: slynx-keyring [--replace | --import | --list | --enable | --disable | --move | --polkit-only]\n");
+            fprintf(stderr, "usage: slynx-keyring [--replace | --import | --list | --enable | --disable | --delete | --move | --polkit-only]\n");
             return 2;
         }
     }

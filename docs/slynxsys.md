@@ -122,6 +122,13 @@ brings its own:
   Once open, the master key (never the password) waits in the user's kernel keyring for as long as
   the login lasts: leaving slynx and starting it again from the same console asks nothing. The
   PAM module removes it when the login ends; it never touches the disk.
+- **Off, or gone**: slynxsys → Passwords & keyring → Switch it off… (`slynx-keyring --disable`: "use =
+  no", its D-Bus files removed; what's in it stays, locked) or Delete it… (`--delete`: off, and
+  "delete = yes"). The running keyring would write its files back, so they go at the next login:
+  `--polkit-only`, which slynx-session starts while it's off, removes master.key and the .kr files
+  (and the folder if nothing else is in it) before anything can use them. Switched on again before
+  that, the mark is gone. Both say who keeps programs' secrets then: the program the system's
+  `org.freedesktop.secrets.service` starts (gnome-keyring, oo7 …), or nobody.
 - **root stays out**: root has its own password (polkit asks for it); the keyring is the user's.
 - **polkit's agent** (`apps/keyring/polagent.c`) asks for that root password: slynxsys, millerSX's
   Open as root, the disks, the guard. It always runs, keyring or not: with the keyring off,

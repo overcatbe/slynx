@@ -15,9 +15,11 @@
  * On top, the keyring (slynx-keyring, where programs keep their secrets): while it isn't in use,
  * "Move to the slynx keyring…" asks for the login password, runs slynx-keyring --move
  * (gnome-keyring's secrets come over, ours is switched on), lets the login open it (slynx-roothelper
- * keyring-pam on, the administrator's password) and starts it. gnome-keyring's files stay: Back
- * to gnome-keyring shows while they are there (slynx-keyring --disable). slynxsys shows a yellow line
- * and "!" until it's in use.
+ * keyring-pam on, the administrator's password) and starts it. gnome-keyring's files stay. While
+ * ours is on: Switch it off… (slynx-keyring --disable: its secrets stay, locked) and Delete it…
+ * (--delete: everything in it goes at the next login); both ask first and say who keeps programs'
+ * secrets then: the system's Secret Service (gnome-keyring, oo7 …), or nobody. slynxsys shows a
+ * yellow line and "!" until it's in use.
  *
  * Two stores, two locks: the keyring is locked with the login password (AES-256-GCM, the key from
  * Argon2id), the password store with the GnuPG key (gpg-agent asks for its passphrase). */
@@ -32,7 +34,7 @@
 
 #define CLIP_MS 45000
 
-enum { G_NOSTORE = 1, G_STORE, G_KR_OFF, G_KR_ON, G_KR_NOPAM, G_KR_BACK };
+enum { G_NOSTORE = 1, G_STORE, G_KR_OFF, G_KR_ON, G_KR_NOPAM, G_KR_OUT };
 
 /* ---- the keyring's state (sys.h) ---- */
 static void home_path(char *out, size_t n, const char *xdg, const char *fallback, const char *rest)
@@ -595,7 +597,7 @@ static void kr_show(SysForm *f)
     form_show_group(f, G_KR_OFF, !ours);
     form_show_group(f, G_KR_ON, ours);
     form_show_group(f, G_KR_NOPAM, ours && !sys_keyring_pam());
-    form_show_group(f, G_KR_BACK, ours && sys_keyring_other());
+    form_show_group(f, G_KR_OUT, ours);
 }
 
 /* all done: ours starts now (it takes over from gnome-keyring and from the agent-only one) */
@@ -748,29 +750,89 @@ static void on_pam(SxWidget *w, void *data)
     ask_pam(0);
 }
 
-static void backed(SxApp *app, int code, const char *out, void *data)
+/* who keeps programs' secrets while ours is off: the program the system's Secret Service file
+ * starts on a call (gnome-keyring, oo7 …); 0: none, the computer has no keyring then. KWallet and
+ * KeePassXC take over while they run, without such a file */
+static int who_takes_over(char *out, size_t n)
 {
-    (void) app; (void) out; (void) data;
+    static const char *const DIRS[] = { "/usr/local/share/dbus-1/services", "/usr/share/dbus-1/services" };
+    for (size_t i = 0; i < sizeof DIRS / sizeof DIRS[0]; i++) {
+        char p[256], line[512];
+        snprintf(p, sizeof p, "%s/org.freedesktop.secrets.service", DIRS[i]);
+        FILE *f = fopen(p, "re");
+        if (!f)
+            continue;
+        while (fgets(line, sizeof line, f)) {
+            if (strncmp(line, "Exec=", 5))
+                continue;
+            char *x = line + 5;
+            x[strcspn(x, " \t\n")] = 0;
+            const char *b = strrchr(x, '/');
+            b = b ? b + 1 : x;
+            snprintf(out, n, "%.*s", (int) n - 1, !strcmp(b, "gnome-keyring-daemon") ? "gnome-keyring" : b);
+            fclose(f);
+            return *out != 0;
+        }
+        fclose(f);
+    }
+    return 0;
+}
+
+static void outed(SxApp *app, int code, const char *out, void *data)
+{
+    (void) app; (void) out;
     K.busy = 0;
-    sys_status(code == 0 ? _("Back to gnome-keyring from the next login on.") : _("Couldn't switch back."));
+    if (code != 0)
+        sys_status(data ? _("Couldn't delete it.") : _("Couldn't switch it off."));
+    else
+        sys_status(data ? _("The slynx keyring goes at the next login, with everything in it.")
+                        : _("The slynx keyring is off from the next login on. What's in it stays, locked."));
     sys_keyring_marks();
     if (sys_form_is(P.form, P.token))
         kr_show(P.form);
 }
 
-static void on_back(SxWidget *w, void *data)
+static void out_answer(int button, const char *text, int ticked, void *data)
 {
-    (void) w; (void) data;
-    if (K.busy)
+    (void) text; (void) ticked;
+    if (button != 1 || K.busy)
         return;
     char bin[1100];
     keyring_bin(bin, sizeof bin);
-    char *argv[] = { bin, "--disable", NULL };
+    char *argv[] = { bin, data ? "--delete" : "--disable", NULL };
     K.busy = 1;
-    if (sx_run_async(sys_app(), argv, NULL, NULL, SX_RUN_STDERR, backed, NULL) < 0) {
+    if (sx_run_async(sys_app(), argv, NULL, NULL, SX_RUN_STDERR, outed, data) < 0) {
         K.busy = 0;
         sys_status(_("slynx-keyring can't be started."));
     }
+}
+
+/* Switch it off… (data NULL) and Delete it… (data 1): both ask first, and say what comes after */
+static void on_out(SxWidget *w, void *data)
+{
+    (void) w;
+    if (K.busy)
+        return;
+    char who[64], after[300], q[900];
+    if (who_takes_over(who, sizeof who))
+        snprintf(after, sizeof after, _("From the next login on, %s keeps your programs' secrets."), who);
+    else
+        snprintf(after, sizeof after, "%s",
+                 _("From the next login on, this computer has no keyring: programs like Chromium keep their "
+                   "passwords almost unprotected."));
+    if (data)
+        snprintf(q, sizeof q, "%s %s",
+                 _("Everything in the slynx keyring goes, for good: programs that kept their secrets there "
+                   "(Chromium's saved passwords, mail and chat logins) can't read them any more."),
+                 after);
+    else
+        snprintf(q, sizeof q, "%s %s", after,
+                 _("What's in the slynx keyring stays, locked: Move to the slynx keyring… switches it on again."));
+    const char *const OFF[] = { _("Cancel"), _("Switch off") }, *const DEL[] = { _("Cancel"), _("Delete") };
+    SxWindow *win = form_window(P.form);
+    SxAskOpts o = { .select_to = -1, .danger = 1 };     /* red, and Enter alone stays on Cancel */
+    sx_ask_full(win->app, win, data ? _("Delete the slynx keyring") : _("Switch the slynx keyring off"), q,
+                data ? DEL : OFF, 2, &o, out_answer, data);
 }
 
 static void load(SysForm *f)
@@ -802,11 +864,17 @@ static void build(SysForm *f)
 
     /* the keyring first: where programs keep their secrets */
     form_heading(f, N_("Keyring"));
+    form_text(f, N_("Where your programs keep their own secrets, by themselves (Chromium's key, mail and chat "
+                    "logins). Locked with your login password."));
     form_group(f, G_KR_OFF);
+    char who[64];
     form_text(f, sys_keyring_other()
                      ? N_("Your programs keep their secrets (Chromium's and Signal's keys, mail and chat logins) "
                           "in gnome-keyring. slynx has its own: locked with your login password, opened when you "
                           "log in, never asking again.")
+                 : who_takes_over(who, sizeof who)
+                     ? N_("The slynx keyring isn't switched on: the system's own keyring keeps your programs' "
+                          "secrets.")
                      : N_("The slynx keyring isn't switched on: programs that keep secrets (Chromium's and "
                           "Signal's keys, mail and chat logins) have nowhere to keep them."));
     SxWidget *mv = sx_button_new(win, _("Move to the slynx keyring…"), SX_BUTTON_ACCENT);
@@ -818,11 +886,13 @@ static void build(SysForm *f)
     form_text(f, N_("Logging in doesn't open it yet, so it asks for its password once per login."));
     SxWidget *pm = button(win, _("Let the login open it"), on_pam);
     form_line_left(f, &pm, 1);
-    form_group(f, G_KR_BACK);
-    SxWidget *bk = button(win, _("Back to gnome-keyring"), on_back);
-    form_line_left(f, &bk, 1);
+    form_group(f, G_KR_OUT);
+    SxWidget *out[2] = { button(win, _("Switch it off…"), on_out), button(win, _("Delete it…"), NULL) };
+    sx_widget_on_change(out[1], on_out, (void *) 1);
+    form_line_left(f, out, 2);
     form_group(f, 0);
     form_heading(f, N_("Passwords"));
+    form_text(f, N_("Your own logins, kept with pass. Locked with your GnuPG key."));
 
     form_group(f, G_NOSTORE);
     form_text(f, N_("No password store yet (~/.password-store with a .gpg-id: the GnuPG key it's encrypted "
