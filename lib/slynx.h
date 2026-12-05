@@ -116,6 +116,18 @@ SxApp *sx_open(void);                       /* NULL if there is no X display */
 int sx_secret_get(const char *const *attrs, char *out, size_t n);
 int sx_secret_store(const char *label, const char *const *attrs, const char *secret);
 int sx_secret_clear(const char *const *attrs);              /* how many went */
+/* every unlocked item (slynxvault's import): its label, its attributes as "key=value" lines, its
+ * secret (malloc'd, NUL after it; text: printable text/plain, else a program's binary key) */
+typedef struct {
+    char label[256];
+    char attrs[1024];
+    char *secret;
+    size_t len;
+    int text;
+} SxSecretItem;
+int sx_secret_list(SxSecretItem *out, int max);             /* how many */
+int sx_secret_attr(const SxSecretItem *it, const char *key, char *out, size_t n);   /* 1 found */
+void sx_secret_list_free(SxSecretItem *items, int n);       /* the secrets wiped and freed */
 /* the language, done by sx_open; call it first where a program prints before it (--help) */
 void sx_language_init(void);
 int sx_languages(char (*out)[32], int max);
