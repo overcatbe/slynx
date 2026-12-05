@@ -558,9 +558,11 @@ static void send_configure(Client *c)
     XSendEvent(D, c->win, False, StructureNotifyMask, (XEvent *) &ce);
 }
 
+/* the resize strip just outside a window; none where its size isn't yours to drag: fullscreen,
+ * maximised, or in a zone (there it would lie over the neighbour's edge and take its clicks) */
 static void place_grip(Client *c)
 {
-    int g = c->fullscreen || c->maximized ? 0 : grip_px();
+    int g = c->fullscreen || c->maximized || c->zone >= 0 ? 0 : grip_px();
     if (!g) {
         XUnmapWindow(D, c->grip);
         return;
@@ -1270,6 +1272,7 @@ static void zone_leave(Client *c, int back)
         update_round(c);
     } else {
         draw_frame(c);                  /* no tabs any more */
+        place_grip(c);                  /* its resize strip back */
     }
     zone_refill(c->desk, old);
 }

@@ -16,6 +16,9 @@ The downloads, with the full lists, are on the
 - **Tall or wide only** (SCerovec): a middle click on a window's □ makes it only as tall as the
   screen, a right click only as wide; the same click again brings it back. Programs that ask for
   just one direction get just that.
+- **Clicks next to a zone's edge** (brobr): a window in a zone no longer has a resize edge
+  outside it. That edge lay over its neighbour, so a click just inside the neighbour went to the
+  wrong window, with a resize pointer that did nothing.
 - **The lock screen's fortune can go** (glorsplitz): slynxsys → Programs → slynxlock, a page of
   its own for the locked screen. On as before; off, slynxlock doesn't even run fortune.
 - **AIcoveSX lets a model finish**: the idle stop (10 minutes by default) counted from Send, so a
