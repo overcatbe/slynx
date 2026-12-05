@@ -80,3 +80,27 @@ void sx_wipe(void *p, size_t n)
     if (p && n)
         OPENSSL_cleanse(p, n);
 }
+
+/* a password of len characters (out has len + 1): letters, digits and - _ . ! + = (the ones every
+ * site takes), each one as likely as any other: random bytes that would favour some are thrown
+ * away, not folded in (a plain % would). 68 characters: about 6 bits each, 20 of them ~120 bits */
+int sx_password(char *out, int len)
+{
+    static const char ABC[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.!+=";
+    const unsigned n = sizeof ABC - 1, limit = 256 - 256 % n;   /* 256 - 52 = 204: below it, even */
+    int got = 0;
+    unsigned char r[64];
+    while (got < len) {
+        if (!sx_random(r, sizeof r)) {
+            sx_wipe(out, (size_t) got);
+            out[0] = 0;
+            return 0;
+        }
+        for (size_t i = 0; i < sizeof r && got < len; i++)
+            if (r[i] < limit)
+                out[got++] = ABC[r[i] % n];
+    }
+    out[len] = 0;
+    sx_wipe(r, sizeof r);
+    return 1;
+}

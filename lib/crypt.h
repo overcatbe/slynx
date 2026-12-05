@@ -19,6 +19,7 @@ int sx_seal(const unsigned char key[32], const unsigned char nonce[12], const un
 int sx_unseal(const unsigned char key[32], const unsigned char nonce[12], const unsigned char *aad, size_t aad_len,
               const unsigned char *in, size_t len, const unsigned char tag[16], unsigned char *out);
 int sx_random(void *buf, size_t n);             /* 1: filled from the system's random source */
-void sx_wipe(void *p, size_t n);                /* zeroed, and the compiler can't skip it */
+void sx_wipe(void *p, size_t n);
+int sx_password(char *out, int len);           /* len random characters (out: len + 1), none favoured */                /* zeroed, and the compiler can't skip it */
 
 #endif

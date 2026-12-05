@@ -22,8 +22,6 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#define ALPHABET "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.!+="
-
 const char *pass_dir(void)
 {
     static char dir[1024];
@@ -124,24 +122,9 @@ void pass_parse(const char *text, PassEntry *e)
     }
 }
 
-void pass_generate(char *out, int len)
+void pass_generate(char *out, int len)  /* libslynx's (crypt.c), slynxvault's too */
 {
-    unsigned char r[256];
-    int fd = open("/dev/urandom", O_RDONLY);
-    if (len > 255)
-        len = 255;
-    if (fd < 0 || read(fd, r, (size_t) len) != len) {
-        if (fd >= 0)
-            close(fd);
-        out[0] = 0;
-        return;
-    }
-    close(fd);
-    int n = (int) strlen(ALPHABET);
-    for (int i = 0; i < len; i++)
-        out[i] = ALPHABET[r[i] % n];
-    out[len] = 0;
-    explicit_bzero(r, sizeof r);
+    sx_password(out, len > 255 ? 255 : len);
 }
 
 /* letters, digits, . _ @ + - and spaces, folders with / */
