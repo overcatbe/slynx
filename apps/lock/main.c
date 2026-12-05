@@ -7,7 +7,10 @@
  *                 _XROOTPMAP_ID); without one, the theme's desktop colour or gradient
  *   the password  checked by PAM as you (pam_unix asks its own helper, unix_chkpwd, for your
  *                 password): the service "slynxlock" if /etc/pam.d has it, else "xscreensaver"
- *                 or "xlock", which Slackware has for its screen lockers
+ *                 or "xlock", which Slackware has for its screen lockers. In a helper process,
+ *                 from the moment it locks: a fingerprint reader (fprintd in PAM) opens it with a
+ *                 finger, what PAM says ("Place your finger …") shows under the line, and the
+ *                 screen never freezes while PAM waits
  *   the grab      keyboard and pointer; when another program holds them (a menu open), tried
  *                 again until it lets go
  *
@@ -23,12 +26,16 @@
 #include "slynx.h"
 #include <X11/Xatom.h>
 #include <X11/XKBlib.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <pwd.h>
 #include <security/pam_appl.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 static SxApp *A;
@@ -40,21 +47,6 @@ static XftColor INK;                    /* the line's ink (contrast_ink): the fo
 static Picture DESK;                    /* the desktop's picture, or None */
 static int GRABBED;
 static char USER[64];
-static const char *PASSWORD;            /* only while PAM asks */
-
-static int pam_talk(int n, const struct pam_message **msg, struct pam_response **resp, void *data)
-{
-    (void) data;
-    struct pam_response *r = calloc((size_t) n, sizeof *r);
-    if (!r)
-        return PAM_BUF_ERR;
-    for (int i = 0; i < n; i++)
-        if (msg[i]->msg_style == PAM_PROMPT_ECHO_OFF || msg[i]->msg_style == PAM_PROMPT_ECHO_ON)
-            r[i].resp = strdup(PASSWORD ? PASSWORD : "");
-    *resp = r;
-    return PAM_SUCCESS;
-}
-
 static const char *service(void)
 {
     static const char *const S[] = { "slynxlock", "xscreensaver", "xlock" };
@@ -67,19 +59,225 @@ static const char *service(void)
     return "login";
 }
 
-static int check(const char *password)
+/* ---- the check: PAM in a helper process, so the screen never freezes while a module waits (a
+ * fingerprint reader waits for a finger) and what PAM says can be shown under the line. It starts
+ * as soon as the screen is locked and again after every try: with fprintd in PAM a finger alone
+ * opens it; the password goes to PAM when PAM asks for it (typed earlier: kept until then). The
+ * helper talks over two pipes. To us, a line each: "I text" (PAM informs: "Place your finger …"),
+ * "E text" (an error), "P text" (PAM asks for the password). From us: the password and a newline.
+ * Its exit status: 0 the right one. ---- */
+static pid_t AUTH_PID;                  /* the helper; 0 none */
+static int AUTH_IN = -1, AUTH_OUT = -1; /* from it, to it */
+static int ASKED;                       /* it waits for the password */
+static int SENT;                        /* a password went to this helper */
+static int SAID;                        /* SAY shows what PAM said (cleared when it asks again) */
+static char PENDING[512];               /* typed before PAM asked */
+static char ABUF[1024];                 /* its lines, read so far */
+static size_t ALEN;
+
+/* in the helper: one line to slynxlock */
+static int HELP_IN = -1, HELP_OUT = -1;
+
+static void help_say(char kind, const char *text)
 {
-    struct pam_conv conv = { pam_talk, NULL };
+    char line[600];
+    int n = snprintf(line, sizeof line - 1, "%c%s", kind, text ? text : "");
+    if (n < 0)
+        return;
+    if (n > (int) sizeof line - 2)
+        n = (int) sizeof line - 2;
+    for (int i = 1; i < n; i++)         /* PAM's own line breaks: one line here */
+        if (line[i] == '\n' || line[i] == '\r')
+            line[i] = ' ';
+    line[n++] = '\n';
+    if (write(HELP_OUT, line, (size_t) n) < 0)
+        _exit(1);
+}
+
+static int help_talk(int n, const struct pam_message **msg, struct pam_response **resp, void *data)
+{
+    (void) data;
+    struct pam_response *r = calloc((size_t) n, sizeof *r);
+    if (!r)
+        return PAM_BUF_ERR;
+    for (int i = 0; i < n; i++) {
+        int st = msg[i]->msg_style;
+        if (st == PAM_TEXT_INFO || st == PAM_ERROR_MSG) {
+            help_say(st == PAM_TEXT_INFO ? 'I' : 'E', msg[i]->msg);
+            continue;
+        }
+        if (st != PAM_PROMPT_ECHO_OFF && st != PAM_PROMPT_ECHO_ON)
+            continue;
+        help_say('P', msg[i]->msg);
+        char pw[512], ch;
+        size_t k = 0;
+        ssize_t got;
+        while ((got = read(HELP_IN, &ch, 1)) == 1 && ch != '\n')
+            if (k < sizeof pw - 1)
+                pw[k++] = ch;
+        pw[k] = 0;
+        if (got != 1) {                 /* slynxlock went away: no answer */
+            explicit_bzero(pw, sizeof pw);
+            for (int j = 0; j < i; j++)
+                if (r[j].resp) {
+                    explicit_bzero(r[j].resp, strlen(r[j].resp));
+                    free(r[j].resp);
+                }
+            free(r);
+            return PAM_CONV_ERR;
+        }
+        r[i].resp = strdup(pw);
+        explicit_bzero(pw, sizeof pw);
+    }
+    *resp = r;
+    return PAM_SUCCESS;
+}
+
+static void helper(int in, int out)     /* the helper's whole life; never returns */
+{
+    HELP_IN = in, HELP_OUT = out;
+    signal(SIGPIPE, SIG_DFL);           /* slynxlock gone: so is the helper */
+    struct pam_conv conv = { help_talk, NULL };
     pam_handle_t *h = NULL;
-    if (pam_start(service(), USER, &conv, &h) != PAM_SUCCESS)
-        return 0;
-    PASSWORD = password;
-    int r = pam_authenticate(h, 0);
-    PASSWORD = NULL;
-    if (r == PAM_SUCCESS)
-        pam_setcred(h, PAM_REFRESH_CRED);
-    pam_end(h, r);
-    return r == PAM_SUCCESS;
+    int r = pam_start(service(), USER, &conv, &h);
+    if (r == PAM_SUCCESS) {
+        r = pam_authenticate(h, 0);
+        if (r == PAM_SUCCESS)
+            pam_setcred(h, PAM_REFRESH_CRED);
+        pam_end(h, r);
+    }
+    _exit(r == PAM_SUCCESS ? 0 : 1);
+}
+
+/* in slynxlock */
+static void unlock(void)
+{
+    XDeleteProperty(A->dpy, A->root, XInternAtom(A->dpy, "_SLYNX_LOCKED", False));
+    XUngrabKeyboard(A->dpy, CurrentTime);
+    XUngrabPointer(A->dpy, CurrentTime);
+    A->quit = 1;
+}
+
+static void send_pw(const char *pw)
+{
+    if (write(AUTH_OUT, pw, strlen(pw)) < 0 || write(AUTH_OUT, "\n", 1) < 0)
+        return;                         /* the helper is gone: its end is on its way */
+    ASKED = 0;
+    SENT = 1;
+    SAID = 0;
+    sx_label_set(SAY, _("CHEKKIN…"));
+}
+
+static void auth_start(void);
+
+static void auth_again(SxApp *a, void *data)
+{
+    (void) a; (void) data;
+    auth_start();
+}
+
+static void auth_line(char kind, const char *text)
+{
+    if (kind == 'I' || kind == 'E') {
+        if (*text) {
+            sx_label_set(SAY, text);
+            SAID = 1;
+        }
+    } else if (kind == 'P') {
+        ASKED = 1;
+        if (*PENDING) {
+            send_pw(PENDING);
+            explicit_bzero(PENDING, sizeof PENDING);
+        } else if (SAID) {              /* "Place your finger …" is over: the password now */
+            sx_label_set(SAY, "");
+            SAID = 0;
+        }
+    }
+}
+
+static void auth_done(void)
+{
+    sx_unwatch(A, AUTH_IN);
+    close(AUTH_IN);
+    close(AUTH_OUT);
+    AUTH_IN = AUTH_OUT = -1;
+    int st = 0;
+    while (waitpid(AUTH_PID, &st, 0) < 0 && errno == EINTR)
+        ;
+    AUTH_PID = 0;
+    ALEN = 0;
+    if (WIFEXITED(st) && WEXITSTATUS(st) == 0) {
+        unlock();
+        return;
+    }
+    int tried = SENT;
+    if (tried) {
+        sx_label_set(SAY, _("OH NOES, WRONG PASSWERD"));
+        SAID = 0;
+    }
+    SENT = ASKED = 0;
+    /* again in a moment: "wrong" stays readable (typing starts it at once, on_enter), and a
+     * module that says no by itself (no try made) never makes a loop */
+    sx_after(A, tried ? 1500 : 2000, auth_again, NULL);
+}
+
+static void auth_ready(SxApp *a, void *data)
+{
+    (void) a; (void) data;
+    ssize_t got = read(AUTH_IN, ABUF + ALEN, sizeof ABUF - 1 - ALEN);
+    if (got < 0 && (errno == EAGAIN || errno == EINTR))
+        return;
+    if (got <= 0) {                     /* the helper ended */
+        auth_done();
+        return;
+    }
+    ALEN += (size_t) got;
+    char *nl;
+    while ((nl = memchr(ABUF, '\n', ALEN))) {
+        *nl = 0;
+        auth_line(ABUF[0], ABUF + 1);
+        size_t used = (size_t) (nl - ABUF) + 1;
+        memmove(ABUF, nl + 1, ALEN - used);
+        ALEN -= used;
+    }
+    if (ALEN == sizeof ABUF - 1)        /* a line longer than that: dropped */
+        ALEN = 0;
+}
+
+static void auth_start(void)
+{
+    if (AUTH_PID)
+        return;
+    int up[2], down[2];
+    if (pipe(up))
+        return;
+    if (pipe(down)) {
+        close(up[0]);
+        close(up[1]);
+        return;
+    }
+    for (int i = 0; i < 2; i++) {       /* not into what PAM runs (unix_chkpwd) */
+        fcntl(up[i], F_SETFD, FD_CLOEXEC);
+        fcntl(down[i], F_SETFD, FD_CLOEXEC);
+    }
+    pid_t pid = fork();
+    if (pid == 0) {
+        close(up[0]);
+        close(down[1]);
+        helper(down[0], up[1]);
+    }
+    close(up[1]);
+    close(down[0]);
+    if (pid < 0) {
+        close(up[0]);
+        close(down[1]);
+        sx_after(A, 2000, auth_again, NULL);
+        return;
+    }
+    AUTH_PID = pid, AUTH_IN = up[0], AUTH_OUT = down[1];
+    ALEN = 0, ASKED = SENT = 0;
+    fcntl(AUTH_IN, F_SETFL, O_NONBLOCK);
+    sx_watch(A, AUTH_IN, auth_ready, NULL);
 }
 
 static void on_enter(SxWidget *w, void *data)
@@ -93,19 +291,14 @@ static void on_enter(SxWidget *w, void *data)
     sx_widget_redraw(EYE);
     if (!*pw)
         return;
-    sx_label_set(SAY, _("CHEKKIN…"));
-    sx_window_flush(W);
-    XFlush(A->dpy);
-    int ok = check(pw);
-    explicit_bzero(pw, sizeof pw);
-    if (ok) {
-        XDeleteProperty(A->dpy, A->root, XInternAtom(A->dpy, "_SLYNX_LOCKED", False));
-        XUngrabKeyboard(A->dpy, CurrentTime);
-        XUngrabPointer(A->dpy, CurrentTime);
-        A->quit = 1;
-        return;
+    if (AUTH_PID && ASKED) {
+        send_pw(pw);
+    } else {                            /* PAM isn't asking yet (a finger awaited): for when it does */
+        snprintf(PENDING, sizeof PENDING, "%s", pw);
+        if (!AUTH_PID)
+            auth_start();
     }
-    sx_label_set(SAY, _("OH NOES, WRONG PASSWERD"));
+    explicit_bzero(pw, sizeof pw);
 }
 
 static int panel_height(void)
@@ -277,6 +470,8 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *data)
     if (ks == XK_Escape) {
         sx_entry_set(FIELD, "");
         sx_label_set(SAY, "");
+        explicit_bzero(PENDING, sizeof PENDING);
+        SAID = 0;
         SHOWN = 0;
         sx_entry_secret(FIELD, 1);
         sx_widget_redraw(EYE);
@@ -546,6 +741,8 @@ int main(void)
     grab(A, NULL);
     sx_after(A, 250, keep, NULL);
     caps_check(A, NULL);
+    signal(SIGPIPE, SIG_IGN);           /* a helper that ended never takes the lock screen with it */
+    auth_start();                       /* PAM from now: a finger may open it before anything is typed */
     fortune_ask();                      /* locked first; the fortune comes when it comes */
     sx_main(A);
     return 0;
