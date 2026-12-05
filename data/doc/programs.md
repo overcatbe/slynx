@@ -109,8 +109,8 @@ One window, one shell, no tabs. Font, colours and what the right click does are 
 [slynxsys → Programs → slynxterm](page:desktop/terminal).
 
 Its colours are a terminal theme of their own, apart from the desktop theme (changing or importing a
-desktop theme never touches them): Night, Paper, Solarized dark and light, Dusk, Dawn, Haze, Mist,
-Lynx, Mars, Theme colours (follows the desktop theme), your saved ones, or your own: turn the wheel
+desktop theme never touches them): Night, Paper, Solarized dark and light, Lynx, Mars, Theme
+colours (follows the desktop theme), your saved ones, or your own: turn the wheel
 (a harmony, dark or light; red and green stay the desktop theme's danger and ok, they mean
 something), or change any of its colours (a warning shows where one is hard to read). A preview
 says hello as you go; Save as…, Import… and Export… share them as small files. It understands everything a modern terminal program needs

@@ -208,8 +208,7 @@ install_data('data/themes/mars', 'data/themes/sunny', 'data/themes/slynx', insta
 # the terminal themes that come with slynx (lib/termtheme.c; Solarized's with its notice inside)
 install_data('data/terminal-themes/theme', 'data/terminal-themes/night', 'data/terminal-themes/paper',
              'data/terminal-themes/solarized-dark', 'data/terminal-themes/solarized-light',
-             'data/terminal-themes/dusk', 'data/terminal-themes/dawn', 'data/terminal-themes/haze',
-             'data/terminal-themes/mist', 'data/terminal-themes/lynx', 'data/terminal-themes/mars',
+             'data/terminal-themes/lynx', 'data/terminal-themes/mars',
              install_dir : slynx_data / 'terminal-themes')   # the themes that come with slynx (mars: the first one, lib/theme.c)
 install_data('data/wallpapers/slynx.svg', install_dir : slynx_data / 'wallpapers')   # the one wallpaper that comes with slynx: the logo, white, in the theme's colours
 install_data('data/console/us_at.map', install_dir : slynx_data / 'console')

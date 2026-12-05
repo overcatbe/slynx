@@ -1,20 +1,23 @@
-# Lynx: slynx's own colours, the logo's lime and cyan, on near-black.
+# Lynx: slynx's own colours on near-black: the logo's yellow #d4ff02 and cyan #02d4ff, a minty green,
+# a bright blue, a hot pink, a violet.
 name       = Lynx
-background = #0d0f10
-foreground = #dfe6e0
-color0  = #1a1d1f
-color1  = #ff4d5e
-color2  = #d4ff02
-color3  = #ffd23f
-color4  = #02d4ff
-color5  = #c46bff
-color6  = #5ef2ff
-color7  = #cfd6d2
-color8  = #4a5250
-color9  = #ff7080
-color10 = #e4ff5c
-color11 = #ffe27a
-color12 = #5ce4ff
-color13 = #d898ff
-color14 = #9af7ff
+background = #0b0d0e
+foreground = #e2e8e4
+color0  = #1a1e20
+color1  = #ff3d6a
+color2  = #2bff9a
+color3  = #d4ff02
+color4  = #2f8cff
+color5  = #b36bff
+color6  = #02d4ff
+color7  = #cfd8d4
+color8  = #56605c
+color9  = #ff7092
+color10 = #7affbf
+color11 = #e6ff66
+color12 = #6fb0ff
+color13 = #cf9bff
+color14 = #66e5ff
 color15 = #ffffff
+selection = #2a3a10
+cursor    = #d4ff02
