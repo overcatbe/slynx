@@ -22,6 +22,7 @@
 #include <string.h>
 #include <strings.h>
 #include <math.h>
+#include <sys/stat.h>
 
 /* the 16 slynxterm always had */
 static const uint32_t CLASSIC[16] = {
@@ -149,6 +150,74 @@ void sx_term_colors(SxTermColors *out)
     fill(from_settings, NULL, out);
 }
 
+/* ---- colours not saved anywhere yet (slynxsys's page, live) ---- */
+typedef struct {
+    const char *const *keys, *const *values;
+    int n;
+} KV;
+
+static const char *from_kv(const char *key, void *ctx)
+{
+    KV *kv = ctx;
+    for (int i = 0; i < kv->n; i++)
+        if (kv->keys[i] && !strcmp(kv->keys[i], key))
+            return kv->values[i] && *kv->values[i] ? kv->values[i] : NULL;
+    return NULL;
+}
+
+void sx_term_colors_kv(const char *const *keys, const char *const *values, int n, SxTermColors *out)
+{
+    KV kv = { keys, values, n };
+    fill(from_kv, &kv, out);
+}
+
+/* ---- "Your own" from three colours (a harmony's) ---- */
+static uint32_t mix(uint32_t a, uint32_t b, double t)
+{
+    uint32_t out = 0;
+    for (int s = 16; s >= 0; s -= 8) {
+        double v = (a >> s & 0xff) * (1 - t) + (b >> s & 0xff) * t;
+        out |= (uint32_t) (v + 0.5) << s;
+    }
+    return out;
+}
+
+/* background and text from the first colour (very dark or very light, a hint of it); blue, magenta
+ * and cyan the three; red and green the desktop theme's danger and ok (fixed meanings); yellow an
+ * amber; black and white from the background and text; all readable; the bright ones derived */
+void sx_term_from_harmony(const char colors[3][8], int light, SxTermColors *out)
+{
+    memset(out, 0, sizeof *out);
+    uint32_t c[3];
+    for (int i = 0; i < 3; i++)
+        if (!hex_rgb(colors[i], &c[i]))
+            c[i] = 0x5c9cf5;
+    uint32_t bg = light ? mix(c[0], 0xffffff, 0.92) : mix(c[0], 0x000000, 0.86);
+    uint32_t fg = light ? mix(c[0], 0x000000, 0.80) : mix(c[0], 0xffffff, 0.86);
+    out->bg = bg, out->fg = fg;
+    uint32_t danger = 0xe5534b, ok = 0x57ab5a;
+    hex_rgb(sx_theme_get("danger"), &danger);
+    hex_rgb(sx_theme_get("ok"), &ok);
+    if (light) {                        /* on a light background "black" is the dark text, "white" a grey */
+        out->color[0] = fg;
+        out->color[7] = mix(fg, bg, 0.35);
+        out->color[8] = mix(bg, fg, 0.55);
+        out->color[15] = mix(fg, 0x000000, 0.3);
+    } else {
+        out->color[0] = mix(bg, fg, 0.15);
+        out->color[7] = fg;
+        out->color[8] = mix(bg, fg, 0.45);
+        out->color[15] = mix(fg, 0xffffff, 0.5);
+    }
+    out->color[1] = readable(danger, bg, light);
+    out->color[2] = readable(ok, bg, light);
+    out->color[3] = readable(0xd4a23a, bg, light);
+    for (int i = 0; i < 3; i++)
+        out->color[4 + i] = readable(c[i], bg, light);
+    for (int i = 1; i < 7; i++)
+        out->color[8 + i] = twin(out->color[i], light);
+}
+
 /* ---- a terminal theme file ---- */
 #define TT_MAX 40
 typedef struct {
@@ -210,10 +279,18 @@ void sx_term_themes_dir(int system, char *out, size_t n)
         sx_config_path("slynx/terminal-themes", out, n);
         return;
     }
-    char themes[1024];
-    sx_themes_system_dir(themes, sizeof themes);        /* …/slynx/themes: its sibling */
-    char *slash = strrchr(themes, '/');
-    if (slash)
-        *slash = 0;
-    snprintf(out, n, "%s/terminal-themes", themes);
+#ifdef SLYNX_DATADIR
+    snprintf(out, n, "%s/terminal-themes", SLYNX_DATADIR);
+#else
+    snprintf(out, n, "/usr/local/share/slynx/terminal-themes");
+#endif
+#ifdef SLYNX_SOURCE_THEMES
+    struct stat st;                     /* not installed (tried from the build folder): the source's */
+    if (stat(out, &st) != 0 || !S_ISDIR(st.st_mode)) {
+        snprintf(out, n, "%s", SLYNX_SOURCE_THEMES);    /* …/data/themes: its sibling */
+        char *slash = strrchr(out, '/');
+        if (slash)
+            snprintf(slash, n - (size_t) (slash - out), "/terminal-themes");
+    }
+#endif
 }

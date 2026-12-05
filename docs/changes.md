@@ -26,6 +26,12 @@ The downloads, with the full lists, are on the
   bars; now the bars too, and back out they're on top again (SCerovec). A new window while a
   fullscreen one is in front keeps the bars right; an autohidden bar doesn't pop over a fullscreen
   window when the mouse touches the edge.
+- **Terminal themes** (SCerovec): slynxterm's colours are their own now, apart from the desktop theme.
+  Night, Paper, Solarized dark and light (credited: slynxsys → Documentation, Credits), Dusk, Dawn,
+  Haze, Mist, Lynx, Mars, Theme colours; your own from the colour wheel (red and green stay the
+  desktop theme's), every colour editable with a warning where one is hard to read, a live preview;
+  Save as…, Import…, Export…. All 16 colours change (before: only background and text). Nothing
+  changes until you pick one.
 - **slynxshot: a region's delay comes after choosing it** (SCerovec): the frame first, then the
   seconds (open a menu or a tooltip in it), then the picture; before, the screen was frozen after
   the delay and the region chosen on that.

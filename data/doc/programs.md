@@ -105,8 +105,15 @@ template is a real reset: the workspace's windows close and its setup is forgott
 
 ## slynxterm: the terminal
 
-One window, one shell, no tabs. Colours, font and what the right click does are set in
-[slynxsys → Programs → slynxterm](page:desktop/terminal). It understands everything a modern terminal program needs
+One window, one shell, no tabs. Font, colours and what the right click does are set in
+[slynxsys → Programs → slynxterm](page:desktop/terminal).
+
+Its colours are a terminal theme of their own, apart from the desktop theme (changing or importing a
+desktop theme never touches them): Night, Paper, Solarized dark and light, Dusk, Dawn, Haze, Mist,
+Lynx, Mars, Theme colours (follows the desktop theme), your saved ones, or your own: turn the wheel
+(a harmony, dark or light; red and green stay the desktop theme's danger and ok, they mean
+something), or change any of its colours (a warning shows where one is hard to read). A preview
+says hello as you go; Save as…, Import… and Export… share them as small files. It understands everything a modern terminal program needs
 (vim, mc, htop and the like, colours, the mouse), keeps 5000 lines to scroll back, and copies and
 pastes like other X programs: select with the mouse, paste with the middle button, or use
 Ctrl+Shift+C and Ctrl+Shift+V.

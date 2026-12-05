@@ -34,7 +34,9 @@ Changes show at once in every slynx program.
 - [slynxnav](page:desktop/slynxnav): the menu as it will look. Tick or drag programs into it, sort it
   by dragging, right click for categories; a star marks programs installed since you last looked.
 - [slynxcontrol](page:desktop/slynxcontrol): the programs pinned to the Super key, in your order.
-- [slynxterm](page:desktop/terminal): the terminal's font, colours and what the mouse does.
+- [slynxterm](page:desktop/terminal): the terminal's font, its colours (terminal themes, apart from the
+  desktop theme: the ones that come with slynx, yours, your own from a harmony, a live preview) and
+  what the mouse does.
 - [millerSX](page:desktop/programs/millersx): the file manager: hidden files, the columns, the
   gallery, its helpers and the thumbnail cache.
 - [slynxedit](page:desktop/programs/slynxedit): the Tab key, spaces, wrapping long lines.

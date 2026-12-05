@@ -169,15 +169,29 @@ static void paint(SxWidget *w, SxCanvas *c)
     py += ch + pad;
     sx_text(c, f, &disabled, px, py, _("switched off"));
 
-    /* a terminal, lower right */
-    XftColor tbg = role(pv, "terminal-background"), tfg = role(pv, "terminal-foreground");
+    /* a terminal, lower right: in your terminal theme (apart from the desktop theme: every desktop
+     * theme shows it the same) */
+    SxTermColors tc;
+    sx_term_colors(&tc);
+    char hb[8], hf[8], hg[8];
+    snprintf(hb, sizeof hb, "#%06x", tc.bg & 0xffffff);
+    snprintf(hf, sizeof hf, "#%06x", tc.fg & 0xffffff);
+    snprintf(hg, sizeof hg, "#%06x", tc.color[2] & 0xffffff);
+    SxApp *ta = pv->base.win->app;
+    XftColor tbg, tfg, tgreen;
+    if (!XftColorAllocName(ta->dpy, ta->visual, ta->cmap, hb, &tbg))
+        tbg = ta->theme.bg;
+    if (!XftColorAllocName(ta->dpy, ta->visual, ta->cmap, hf, &tfg))
+        tfg = ta->theme.fg;
+    if (!XftColorAllocName(ta->dpy, ta->visual, ta->cmap, hg, &tgreen))
+        tgreen = accent;
     int tx = wx + ww - ww / 8, ty = wy + wh * 4 / 5, tw = w->x + w->w - tx - w->w / 20, tth = w->y + w->h - ty - w->h / 30;
     sx_fill(c, &border, tx - u, ty - u, tw + 2 * u, tth + 2 * u);
     sx_fill(c, &surface, tx, ty, tw, th);
     sx_text(c, f, &dim, tx + pad, ty + pad / 2, "slynxterm");
     sx_fill(c, &tbg, tx, ty + th, tw, tth - th);
-    sx_text(c, f, &tfg, tx + pad / 2, ty + th + pad / 2, "$ ls ~/Projects");
-    sx_text(c, f, &accent, tx + pad / 2, ty + th + pad / 2 + fh, "slynx");
+    sx_text(c, f, &tfg, tx + pad / 2, ty + th + pad / 2, "$ ./hello");
+    sx_text(c, f, &tgreen, tx + pad / 2, ty + th + pad / 2 + fh, "Hello, world!");
     sx_canvas_unclip(c);
 }
 

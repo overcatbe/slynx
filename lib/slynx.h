@@ -552,6 +552,10 @@ void sx_term_colors(SxTermColors *out);                         /* the one in us
 int sx_term_colors_file(const char *path, SxTermColors *out);   /* any terminal theme file; 0: unreadable */
 int sx_term_theme_value(const char *path, const char *key, char *out, size_t n);   /* as written ($names kept) */
 void sx_term_themes_dir(int system, char *out, size_t n);       /* the ones that come with slynx (1), yours (0) */
+/* the same from keys and values not saved yet (slynxsys's page, live) */
+void sx_term_colors_kv(const char *const *keys, const char *const *values, int n, SxTermColors *out);
+/* "Your own" from a harmony's three colours: all readable, red and green the desktop theme's */
+void sx_term_from_harmony(const char colors[3][8], int light, SxTermColors *out);
 double sx_contrast(const char *a, const char *b);      /* WCAG: 1 … 21; text wants 4.5 */
 
 /* the theme as it is now, small: a desktop, a window with sidebar, buttons, a field, a terminal
