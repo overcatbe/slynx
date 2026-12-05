@@ -16,7 +16,11 @@
  * "Move to the slynx keyring…" asks for the login password, runs slynx-keyring --move
  * (gnome-keyring's secrets come over, ours is switched on), lets the login open it (slynx-roothelper
  * keyring-pam on, the administrator's password) and starts it. gnome-keyring's files stay: Back
- * to gnome-keyring is always there. slynxsys shows a yellow line and "!" until it's in use. */
+ * to gnome-keyring shows while they are there (slynx-keyring --disable). slynxsys shows a yellow line
+ * and "!" until it's in use.
+ *
+ * Two stores, two locks: the keyring is locked with the login password (AES-256-GCM, the key from
+ * Argon2id), the password store with the GnuPG key (gpg-agent asks for its passphrase). */
 #include "../sys.h"
 #include "../pass.h"
 #include "../passdlg.h"
