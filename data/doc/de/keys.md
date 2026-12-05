@@ -31,9 +31,14 @@ slynx-Programme legen, was du oft tust, auf Tasten. Hier ist die Liste.
 | Strg+Umschalt+C | die Auswahl kopieren |
 | Strg+Umschalt+V | einfügen |
 | Umschalt+Insert, Mittelklick | das Ausgewählte einfügen |
+| Strg+Umschalt+A | alles auswählen |
+| Strg+Umschalt+F | im Verlauf suchen: Enter den nächsten Treffer weiter oben, Umschalt+Enter weiter unten, Escape fertig |
+| Strg+Umschalt+N | ein neues Fenster, im selben Ordner |
 | Umschalt+PgUp / Umschalt+PgDn, das Mausrad | zurück und vor blättern |
+| Umschalt+Pos1 / Umschalt+Ende | zum Anfang / zum Ende des Verlaufs |
 | Maus | auswählen; ein Doppelklick nimmt ein Wort |
-| Umschalt + Maus | wenn ein Programm die Maus nutzt (vim, mc, htop): trotzdem auswählen und blättern |
+| Strg + Klick | eine Adresse öffnen (http://, https://, file://, www.) |
+| Umschalt + Maus | wenn ein Programm die Maus nutzt (vim, mc, htop): trotzdem auswählen und blättern (Strg+Umschalt+Klick öffnet eine Adresse) |
 | Rechtsklick | Kopieren, Einfügen, Alles auswählen, Neues Fenster |
 
 ## Die Kommandozeile (bash und die meisten Shells)

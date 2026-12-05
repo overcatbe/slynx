@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 11:44+0200\n"
+"POT-Creation-Date: 2026-12-05 21:30+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: Greek\n"
@@ -1320,7 +1320,7 @@ msgid "%s (copy)"
 msgstr ""
 
 #: apps/aicovesx/main.c:3060 apps/files/sums.c:231
-#: apps/slynxsys/pages/programs.c:666 apps/term/term.c:2215
+#: apps/slynxsys/pages/programs.c:666 apps/term/term.c:2486
 msgid "Copy"
 msgstr "Αντιγραφή"
 
@@ -2974,7 +2974,7 @@ msgstr "Το %s έχει αλλαγές που δεν αποθηκεύτηκαν
 msgid "Close without saving"
 msgstr "Κλείσιμο χωρίς αποθήκευση"
 
-#: apps/edit/main.c:1007 apps/edit/main.c:1768
+#: apps/edit/main.c:1007 apps/edit/main.c:1768 apps/term/term.c:2557
 msgid "Find"
 msgstr "Εύρεση"
 
@@ -3016,6 +3016,7 @@ msgid "Searching…"
 msgstr "Αναζήτηση…"
 
 #: apps/edit/main.c:1193 apps/edit/main.c:1208 apps/edit/main.c:1237
+#: apps/term/term.c:1663
 #, c-format
 msgid "Not found."
 msgstr "Δεν βρέθηκε."
@@ -3232,7 +3233,7 @@ msgstr ""
 
 #: apps/files/archive.c:336 apps/files/main.c:3231 apps/files/main.c:3597
 #: apps/files/ops.c:316 apps/files/props.c:807 apps/files/sums.c:241
-#: apps/nav/main.c:862 apps/slynxsys/conndlg.c:426 apps/slynxsys/dialog.c:195
+#: apps/nav/main.c:865 apps/slynxsys/conndlg.c:426 apps/slynxsys/dialog.c:195
 #: apps/slynxsys/pages/models.c:965 apps/slynxsys/pages/models.c:1382
 #: apps/slynxsys/pages/remote.c:393 apps/slynxsys/pages/wireguard.c:343
 #: apps/slynxsys/passdlg.c:149 apps/slynxsys/passdlg.c:258
@@ -3719,7 +3720,7 @@ msgstr "Παλαιότερα πρώτα"
 
 #. TRANSLATORS: a row name in the preview: how big it is
 #: apps/files/main.c:1287 apps/files/main.c:4075 apps/files/preview.c:176
-#: apps/files/preview.c:889 apps/files/preview.c:1157 apps/files/preview.c:1788
+#: apps/files/preview.c:889 apps/files/preview.c:1157 apps/files/preview.c:1792
 #: apps/files/props.c:690 apps/slynxsys/pages/programs.c:501
 #: apps/slynxsys/pages/programs.c:1241 apps/slynxsys/pages/screen.c:655
 msgid "Size"
@@ -4760,11 +4761,11 @@ msgstr " (και %d κρυφά)"
 msgid "can't be opened (no permission)"
 msgstr "δεν μπορεί να ανοίξει (χωρίς δικαίωμα)"
 
-#: apps/files/preview.c:1148 apps/files/preview.c:1788
+#: apps/files/preview.c:1148 apps/files/preview.c:1792
 msgid "not counted on a network folder (Properties counts it)"
 msgstr "δεν μετράται σε φάκελο δικτύου (οι Ιδιότητες το μετρούν)"
 
-#: apps/files/preview.c:1152 apps/files/preview.c:1788 apps/files/props.c:97
+#: apps/files/preview.c:1152 apps/files/preview.c:1792 apps/files/props.c:97
 msgid "… counting"
 msgstr "… καταμέτρηση"
 
@@ -4794,19 +4795,19 @@ msgstr "Συλλογή"
 msgid "Details"
 msgstr "Λεπτομέρειες"
 
-#: apps/files/preview.c:1770
+#: apps/files/preview.c:1774
 #, c-format
 msgid "%d items selected"
 msgstr "%d επιλεγμένα στοιχεία"
 
-#: apps/files/preview.c:1782 apps/files/props.c:728
+#: apps/files/preview.c:1786 apps/files/props.c:728
 #, c-format
 msgid "%d file"
 msgid_plural "%d files"
 msgstr[0] "%d αρχείο"
 msgstr[1] "%d αρχεία"
 
-#: apps/files/preview.c:1783 apps/files/props.c:729
+#: apps/files/preview.c:1787 apps/files/props.c:729
 #, c-format
 msgid "%d folder"
 msgid_plural "%d folders"
@@ -4814,12 +4815,12 @@ msgstr[0] "%d φάκελος"
 msgstr[1] "%d φάκελοι"
 
 #. TRANSLATORS: "3 files, 2 folders": the two counts, each already in its plural
-#: apps/files/preview.c:1785 apps/files/props.c:731
+#: apps/files/preview.c:1789 apps/files/props.c:731
 #, c-format
 msgid "%s, %s"
 msgstr "%s, %s"
 
-#: apps/files/preview.c:1786
+#: apps/files/preview.c:1790
 msgid "Selected"
 msgstr "Επιλεγμένα"
 
@@ -5435,23 +5436,23 @@ msgstr "Ο κωδικός του %s:"
 msgid "OK"
 msgstr "Εντάξει"
 
-#: apps/lock/main.c:96
+#: apps/lock/main.c:171
 msgid "CHEKKIN…"
 msgstr "ΕΛΕΝΧΩ…"
 
-#: apps/lock/main.c:108
+#: apps/lock/main.c:218
 msgid "OH NOES, WRONG PASSWERD"
 msgstr "ΩΧ ΟΧΙ, ΛΑΘΩΣ ΚΩΔΙΚΑΣ"
 
-#: apps/lock/main.c:296
+#: apps/lock/main.c:494
 msgid "CAPS LOCK IZ ON. Y U SHOUT?"
 msgstr "ΤΑ ΚΕΦΑΛΑΙΑ ΕΙΝΕ ΑΝΑΜΜΕΝΑ. ΓΙΑΤΙ ΦΩΝΑΖΙΣ;"
 
-#: apps/lock/main.c:527
+#: apps/lock/main.c:725
 msgid "PASSWERD PLZ"
 msgstr "ΚΩΔΙΚΟ ΠΛΙΖ"
 
-#: apps/lock/main.c:533
+#: apps/lock/main.c:731
 msgid "Show the password"
 msgstr "Εμφάνιση του κωδικού"
 
@@ -5734,7 +5735,7 @@ msgstr "Στην επιφάνεια εργασίας (%s):"
 msgid "Nothing picked yet: Menu settings…"
 msgstr "Δεν έχει επιλεγεί τίποτα ακόμα: Ρυθμίσεις μενού…"
 
-#: apps/nav/main.c:429 apps/slynxsys/pages/docs.c:867
+#: apps/nav/main.c:429 apps/nav/main.c:863 apps/slynxsys/pages/docs.c:867
 #: apps/slynxsys/pages/pages.c:83
 msgid "slynxsys"
 msgstr "slynxsys"
@@ -5786,60 +5787,60 @@ msgstr "Κλείδωμα οθόνης, αναστολή, αποσύνδεση, �
 msgid "Minimise"
 msgstr "ελαχιστοποιημένο"
 
-#: apps/nav/main.c:820
+#: apps/nav/main.c:822
 #, fuzzy
 msgid "Restore"
 msgstr "Επανεκκίνηση"
 
-#: apps/nav/main.c:820 apps/wm/keys.h:54
+#: apps/nav/main.c:822 apps/wm/keys.h:54
 msgid "Maximise"
 msgstr "Μεγιστοποίηση"
 
-#: apps/nav/main.c:821 apps/slynxsys/pages/appearance.c:1197
+#: apps/nav/main.c:823 apps/slynxsys/pages/appearance.c:1197
 msgid "Fullscreen"
 msgstr "Πλήρης οθόνη"
 
-#: apps/nav/main.c:822 apps/slynxsys/pages/keyring.c:733
+#: apps/nav/main.c:824 apps/slynxsys/pages/keyring.c:733
 #, fuzzy
 msgid "Move"
 msgstr "Μετακίνηση εδώ"
 
-#: apps/nav/main.c:823
+#: apps/nav/main.c:825
 msgid "Resize"
 msgstr ""
 
-#: apps/nav/main.c:833
+#: apps/nav/main.c:835
 #, c-format
 msgid "Workspace %ld"
 msgstr "Χώρος εργασίας %ld"
 
-#: apps/nav/main.c:841
+#: apps/nav/main.c:843
 #, c-format
 msgid "Zone %d (%s)"
 msgstr "Περιοχή %d (%s)"
 
-#: apps/nav/main.c:843
+#: apps/nav/main.c:845
 #, c-format
 msgid "Zone %d"
 msgstr "Περιοχή %d"
 
-#: apps/nav/main.c:851
+#: apps/nav/main.c:853
 msgid "To workspace"
 msgstr "Σε χώρο εργασίας"
 
-#: apps/nav/main.c:854
+#: apps/nav/main.c:856
 msgid "Always on top"
 msgstr "Πάντα από πάνω"
 
-#: apps/nav/main.c:856
+#: apps/nav/main.c:858
 msgid "On every workspace"
 msgstr "Σε κάθε χώρο εργασίας"
 
-#: apps/nav/main.c:858
+#: apps/nav/main.c:860
 msgid "Add to a bar…"
 msgstr "Προσθήκη σε γραμμή…"
 
-#: apps/nav/main.c:858
+#: apps/nav/main.c:860
 msgid "Add to a bar… (no program found for it)"
 msgstr "Προσθήκη σε γραμμή… (δε βρέθηκε πρόγραμμα)"
 
@@ -11740,7 +11741,9 @@ msgstr "Αναβοσβήνει"
 msgid ""
 "A program can ask for another one while it runs (vim: a thin line while you "
 "type)."
-msgstr "Ένα πρόγραμμα μπορεί να ζητήσει άλλο όσο τρέχει (vim: λεπτή γραμμή όσο πληκτρολογείτε)."
+msgstr ""
+"Ένα πρόγραμμα μπορεί να ζητήσει άλλο όσο τρέχει (vim: λεπτή γραμμή όσο "
+"πληκτρολογείτε)."
 
 #: apps/slynxsys/pages/terminal.c:739
 msgid "Scrollback"
@@ -11774,7 +11777,7 @@ msgstr ""
 msgid "Copy on select"
 msgstr "Αντιγραφή με την επιλογή"
 
-#: apps/slynxsys/pages/terminal.c:748 apps/term/term.c:2216
+#: apps/slynxsys/pages/terminal.c:748 apps/term/term.c:2487
 msgid "Paste"
 msgstr "Επικόλληση"
 
@@ -13250,30 +13253,30 @@ msgstr "πεζά λατινικά γράμματα, ψηφία, _ και - (π.�
 msgid "Starts as"
 msgstr "Ξεκινά ως"
 
-#: apps/term/term.c:933
+#: apps/term/term.c:936
 #, c-format
 msgid " (exit %d)"
 msgstr " (έξοδος %d)"
 
 #. TRANSLATORS: shown dim in the terminal when its program ended; %s: " (exit 1)" or nothing
-#: apps/term/term.c:936
+#: apps/term/term.c:939
 #, c-format
 msgid "— it ended%s: Enter or Esc closes the window."
 msgstr "— τερματίστηκε%s: το Enter ή το Esc κλείνει το παράθυρο."
 
-#: apps/term/term.c:2217
+#: apps/term/term.c:2488
 msgid "Select all"
 msgstr "Επιλογή όλων"
 
-#: apps/term/term.c:2219
+#: apps/term/term.c:2490
 msgid "New window"
 msgstr "Νέο παράθυρο"
 
-#: apps/term/term.c:2221
+#: apps/term/term.c:2492
 msgid "Terminal settings…"
 msgstr "Ρυθμίσεις τερματικού…"
 
-#: apps/term/term.c:2267
+#: apps/term/term.c:2538
 msgid "slynxterm"
 msgstr "slynxterm"
 

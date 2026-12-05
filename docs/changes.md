@@ -3,6 +3,17 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## Next
+
+- **slynxterm opens links**: Ctrl + click on an address (http://, https://, file://, www.) opens
+  it in your browser; in a program that uses the mouse (mc, vim, htop) it's Ctrl+Shift+click.
+- **slynxterm finds**: Ctrl+Shift+F opens a find bar at the bottom. Enter takes the next one up
+  the scrollback, Shift+Enter the one below, Escape closes it; what it finds is selected
+  (Ctrl+Shift+C copies it).
+- **slynxterm's usual keys**: Ctrl+Shift+A selects all, Ctrl+Shift+N opens a new window in the same
+  folder, Shift+Home and Shift+End go to the top and the bottom of the scrollback. All of them in
+  slynxsys → Documentation → Keys.
+
 ## 0.0.9.2
 
 - **The lock screen opens again**: in 0.0.9.1 the right password (or finger) closed the lock

@@ -52,9 +52,14 @@ slynx's.
 | Ctrl+Shift+C | copy the selection |
 | Ctrl+Shift+V | paste |
 | Shift+Insert, middle click | paste what's selected |
+| Ctrl+Shift+A | select all |
+| Ctrl+Shift+F | find in the scrollback: Enter the next one up, Shift+Enter down, Escape done |
+| Ctrl+Shift+N | a new window, in the same folder |
 | Shift+PgUp / Shift+PgDn, the wheel | scroll back and forth |
+| Shift+Home / Shift+End | to the top / the bottom of the scrollback |
 | mouse | select; a double click takes a word |
-| Shift + mouse | when a program uses the mouse (vim, mc, htop): select and scroll anyway |
+| Ctrl + click | open an address (http://, https://, file://, www.) |
+| Shift + mouse | when a program uses the mouse (vim, mc, htop): select and scroll anyway (Ctrl+Shift+click opens an address) |
 | right click | Copy, Paste, Select all, New window |
 
 ## The command line (bash and most shells)

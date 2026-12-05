@@ -226,9 +226,14 @@ The terminal: one window, one shell, no tabs, no menu bar (copy, paste and zoom 
   modified arrow and function keys, mouse reporting, window titles.
 - UTF-8, wide characters and combining accents; glyphs missing from the font come from a
   fallback font through fontconfig.
-- 5000 lines of scrollback (Shift+PgUp/PgDn, mouse wheel); zoom with Ctrl+Plus/Minus.
+- 5000 lines of scrollback (Shift+PgUp/PgDn, mouse wheel, Shift+Home/End for its top and bottom);
+  zoom with Ctrl+Plus/Minus.
 - Selection with the mouse (double click selects a word) as the X primary selection;
-  Ctrl+Shift+C/V for the clipboard.
+  Ctrl+Shift+C/V for the clipboard, Ctrl+Shift+A selects all.
+- Ctrl+Shift+F: a find bar at the bottom (Enter the next one up, Shift+Enter down, Escape done);
+  what it finds is selected and scrolled into sight. Ctrl+Shift+N: a new window in the same folder.
+- Ctrl+click on an address (http://, https://, file://, www.) opens it with xdg-open; in a
+  program that uses the mouse (mc, vim, htop) it's Ctrl+Shift+click.
 - `slynxterm -d dir`, `slynxterm -e command args …`.
 
 ## Installation

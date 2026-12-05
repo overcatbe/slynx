@@ -9,8 +9,11 @@
  *     screen, "ESC [ 31 m" = red). We keep a grid of cells and change it as the sequences say, then
  *     draw the grid. We speak enough of xterm's language that TERM=xterm-256color is true.
  *
- * Keys: Ctrl+Shift+C copy, Ctrl+Shift+V paste, middle click pastes the selection,
- * Shift+PgUp/PgDn and the wheel scroll back. Select with the mouse; a double click takes a word.
+ * Keys: Ctrl+Shift+C copy, Ctrl+Shift+V paste, middle click pastes the selection, Ctrl+Shift+A
+ * selects all, Ctrl+Shift+N opens a new window, Ctrl+Shift+F finds in the scrollback (Enter: the
+ * next one up, Shift+Enter: down, Escape: done). Shift+PgUp/PgDn and the wheel scroll back,
+ * Shift+Home/End go to its top and bottom. Select with the mouse; a double click takes a word.
+ * Ctrl + click on an address (http://, https://, file://, www.) opens it with xdg-open.
  * A program that asks for the mouse (vim, mc, htop, tmux …: xterm's modes 1000/1002/1003,
  * coordinates the SGR way with 1006) gets clicks, drags and the wheel; on the alternate screen
  * without that (less, man) the wheel becomes ↑/↓ (mode 1007). Hold Shift and the mouse is ours
@@ -1005,11 +1008,36 @@ static void resize_grid(int cols, int rows)
         tell_size();
 }
 
+/* Ctrl+Shift+F's bar at the bottom, like slynxedit's: Find [ ] and "Not found." (the code: further
+ * down, find_show / find_go). While it's open the terminal is that much shorter */
+static struct {
+    SxWidget *label, *entry, *note;
+    int open;
+    int have, ay, x;                    /* the last one found: its line and first cell */
+} FIND;
+
+static int bar_height(void)
+{
+    return FIND.open ? sx_control_height(T.app) + 2 * sx_px(T.app, 6) : 0;
+}
+
 static void layout(SxWindow *w, void *data)
 {
     (void) data;
-    sx_widget_place(T.view, 0, 0, w->w, w->h);
-    resize_grid((w->w - 2 * T.pad) / T.cw, (w->h - 2 * T.pad) / T.ch);
+    int bh = bar_height(), h = w->h - bh;
+    sx_widget_place(T.view, 0, 0, w->w, h);
+    resize_grid((w->w - 2 * T.pad) / T.cw, (h - 2 * T.pad) / T.ch);
+    if (FIND.open) {
+        int gap = sx_px(T.app, 6), ch = sx_control_height(T.app), lw, lh, nw, nh;
+        sx_widget_size(FIND.label, &lw, &lh);
+        sx_widget_size(FIND.note, &nw, &nh);
+        int ew = sx_px(T.app, 300), x = T.pad + gap;
+        if (x + lw + gap + ew > w->w - gap)
+            ew = w->w - gap - x - lw - gap;
+        sx_widget_place(FIND.label, x, h + (bh - lh) / 2, lw, lh);
+        sx_widget_place(FIND.entry, x + lw + gap, h + gap, ew, ch);
+        sx_widget_place(FIND.note, x + lw + 2 * gap + ew, h + (bh - nh) / 2, nw, nh);
+    }
 }
 
 /* ---- fonts: a character the font doesn't have comes from one that does ---- */
@@ -1354,6 +1382,11 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
         XftColorAllocValue(T.app->dpy, T.app->visual, T.app->cmap, &rc, &bg0);
     }
     sx_fill(c, &bg0, 0, 0, w->w, w->h);
+    if (FIND.open) {                    /* the find bar: the desktop theme's, readable on any terminal */
+        int bh = bar_height();
+        sx_fill(c, &T.app->theme.bg, 0, w->h - bh, w->w, bh);
+        sx_fill(c, &T.app->theme.border, 0, w->h - bh, w->w, 1);
+    }
     for (int y = 0; y < T.rows; y++) {
         int width;
         const Cell *l = shown_line(y, &width);
@@ -1522,6 +1555,141 @@ static const Cell *line_abs(int ay, int *width)
     return NULL;
 }
 
+/* cells a … b of a line as UTF-8 text (*s), and where each cell starts in it (*at, at[n] = the
+ * end); empty cells are blanks. The length, -1 out of memory; free both */
+static int cells_text(const Cell *l, int a, int b, char **s, int **at)
+{
+    int n = b - a + 1;
+    *s = malloc((size_t) n * 4 + 1);
+    *at = malloc(sizeof(int) * (size_t) (n + 1));
+    if (!*s || !*at) {
+        free(*s), free(*at);
+        return -1;
+    }
+    int len = 0;
+    for (int i = 0; i < n; i++) {
+        (*at)[i] = len;
+        uint32_t ch = l[a + i].ch;
+        if (ch != WIDE_TAIL)
+            len += cell_utf8(ch ? ch : ' ', *s + len);
+    }
+    (*at)[n] = len;
+    (*s)[len] = 0;
+    return len;
+}
+
+/* ---- Ctrl+Shift+F: find in the scrollback (the bar: FIND, above layout) ---- */
+static void find_show(int open)
+{
+    FIND.open = open;
+    FIND.have = 0;
+    sx_widget_show(FIND.label, open);
+    sx_widget_show(FIND.entry, open);
+    sx_widget_show(FIND.note, open);
+    sx_label_set(FIND.note, "");
+    sx_window_focus(T.win, open ? FIND.entry : T.view);
+    sx_window_relayout(T.win);
+    sx_window_redraw(T.win);
+}
+
+/* t at s, upper and lower case the same (ASCII; other letters as they are) */
+static int same_text(const char *s, const char *t, size_t n)
+{
+    for (size_t i = 0; i < n; i++) {
+        unsigned char a = (unsigned char) s[i], b = (unsigned char) t[i];
+        if (a >= 'A' && a <= 'Z')
+            a = (unsigned char) (a + 32);
+        if (b >= 'A' && b <= 'Z')
+            b = (unsigned char) (b + 32);
+        if (a != b)
+            return 0;
+    }
+    return 1;
+}
+
+/* Enter: the next one up (older), Shift+Enter: the next one down; once round, then "Not found."
+ * Found: selected (Ctrl+Shift+C copies it) and in sight */
+static void find_go(int newer)
+{
+    const char *t = sx_entry_get(FIND.entry);
+    size_t tl = strlen(t);
+    if (!tl)
+        return;
+    int sbn = T.on_alt ? 0 : T.sb_n, total = sbn + T.rows;
+    int ay = FIND.ay, from = FIND.x;
+    if (!FIND.have || ay >= total) {    /* the first time: from the bottom (or the top) */
+        ay = newer ? 0 : total - 1;
+        from = newer ? -1 : 1 << 30;
+    }
+    for (int step = 0; step <= total; step++) {
+        int lw;
+        const Cell *l = line_abs(ay, &lw);
+        char *s;
+        int *at;
+        if (l && lw > 0 && cells_text(l, 0, lw - 1, &s, &at) >= 0) {
+            int hit = -1, end = -1;
+            for (int k = 0; k < lw; k++) {
+                int c = newer ? k : lw - 1 - k;
+                if ((newer ? c <= from : c >= from) || l[c].ch == WIDE_TAIL)
+                    continue;
+                if ((size_t) (at[lw] - at[c]) >= tl && same_text(s + at[c], t, tl)) {
+                    hit = c;
+                    end = c;
+                    while (end + 1 < lw && at[end + 1] < at[c] + (int) tl)
+                        end++;
+                    break;
+                }
+            }
+            free(s), free(at);
+            if (hit >= 0) {
+                FIND.have = 1, FIND.ay = ay, FIND.x = hit;
+                T.sel_x0 = hit, T.sel_x1 = end, T.sel_y0 = T.sel_y1 = ay;
+                T.sel_active = 1, T.selecting = 0;
+                if (ay < sbn - T.view_off || ay > sbn - T.view_off + T.rows - 1) {
+                    T.view_off = sbn - ay + T.rows / 2;     /* in the middle */
+                    if (T.view_off > sbn)
+                        T.view_off = sbn;
+                    if (T.view_off < 0)
+                        T.view_off = 0;
+                }
+                sx_label_set(FIND.note, "");
+                sx_window_redraw(T.win);
+                return;
+            }
+        }
+        ay = newer ? (ay + 1) % total : (ay + total - 1) % total;
+        from = newer ? -1 : 1 << 30;
+    }
+    sx_label_set(FIND.note, _("Not found."));
+    sx_window_relayout(T.win);
+}
+
+static void own(Atom which);            /* the clipboard, further down */
+
+/* the find bar's keys: Enter, Shift+Enter, Escape, and Ctrl+Shift+C copies what was found (plain
+ * Ctrl+C is the field's own copy); only while its field has the keyboard: an Escape in the
+ * terminal stays the program's */
+static int on_window_key(SxWindow *w, KeySym ks, unsigned state, void *data)
+{
+    (void) data;
+    if (!FIND.open || w->focus != FIND.entry)
+        return 0;
+    if (ks == XK_Escape) {
+        find_show(0);
+        return 1;
+    }
+    if ((state & ControlMask) && (state & ShiftMask) && (ks == XK_C || ks == XK_c)) {
+        if (T.sel_active)
+            own(T.a_clipboard);
+        return 1;
+    }
+    if (ks == XK_Return || ks == XK_KP_Enter) {
+        find_go(state & ShiftMask);
+        return 1;
+    }
+    return 0;
+}
+
 static char *selection_text(void)
 {
     int x0 = T.sel_x0, y0 = T.sel_y0, x1 = T.sel_x1, y1 = T.sel_y1;
@@ -1658,6 +1826,8 @@ static void on_xevent(SxWindow *w, XEvent *ev, void *data)
 
 /* ---- keys ---- */
 static void zoom(int step);              /* further down, with the theme */
+static void on_select_all(SxMenu *m, int item, void *data);    /* the right-click menu's, further down */
+static void on_new_window(SxMenu *m, int item, void *data);
 
 static int view_key(SxWidget *wd, KeySym ks, const char *text, unsigned state)
 {
@@ -1694,6 +1864,28 @@ static int view_key(SxWidget *wd, KeySym ks, const char *text, unsigned state)
     }
     if (shift && ks == XK_Insert) {
         paste(XA_PRIMARY);
+        return 1;
+    }
+    if (ctrl && shift && !alt && (ks == XK_A || ks == XK_a)) {
+        on_select_all(NULL, 0, NULL);
+        return 1;
+    }
+    if (ctrl && shift && !alt && (ks == XK_N || ks == XK_n)) {
+        on_new_window(NULL, 0, NULL);
+        return 1;
+    }
+    if (ctrl && shift && !alt && (ks == XK_F || ks == XK_f)) {
+        if (FIND.open)
+            sx_window_focus(T.win, FIND.entry);
+        else
+            find_show(1);
+        return 1;
+    }
+    /* Shift+Home / Shift+End: the top / the bottom of the scrollback; on the alternate screen (mc,
+     * vim, nano) they stay the program's, which selects with them */
+    if (shift && !ctrl && !alt && !T.on_alt && (ks == XK_Home || ks == XK_End)) {
+        T.view_off = ks == XK_Home ? T.sb_n : 0;
+        sx_window_redraw(T.win);
         return 1;
     }
     if (shift && (ks == XK_Prior || ks == XK_Next)) {
@@ -1784,6 +1976,83 @@ static int is_word(uint32_t ch)
     return ch && ch != ' ' && !strchr("\"'`()[]{}<>|;,", (int) (ch < 128 ? ch : 'a'));
 }
 
+/* ---- links: Ctrl + click opens the address under the mouse (xdg-open) ---- */
+static int url_char(uint32_t ch)
+{
+    return ch == WIDE_TAIL || (ch > ' ' && ch != 0x7F && (ch >= 128 || !strchr("\"'<>`{}|\\^", (int) ch)));
+}
+
+/* the address under (px, py): http://, https://, file:// or www. up to the next blank, without
+ * what closes a sentence after it (. , ; : ! ? and a ) or ] it didn't open); one line only, a
+ * wrapped address counts to the line's end. Opened: 1; no address there: 0 (a normal click) */
+static int open_link(int px, int py)
+{
+    int cx, cy, lw;
+    cell_at(px, py, &cx, &cy);
+    const Cell *l = line_abs(abs_row(cy), &lw);
+    if (!l || cx >= lw || !url_char(l[cx].ch))
+        return 0;
+    int a = cx, b = cx;
+    while (a > 0 && url_char(l[a - 1].ch))
+        a--;
+    while (b < lw - 1 && url_char(l[b + 1].ch))
+        b++;
+    char *s;
+    int *at;                                /* where each cell starts in s */
+    int len = cells_text(l, a, b, &s, &at);
+    if (len < 0)
+        return 0;
+    int click = at[cx - a];
+    static const char *const START[] = { "https://", "http://", "file://", "www." };
+    int start = -1, skip = 0;               /* the last address that starts at or before the click */
+    for (int i = 0; i <= click && i < len; i++)
+        for (int k = 0; k < 4; k++) {
+            int kl = (int) strlen(START[k]);
+            if (strncmp(s + i, START[k], (size_t) kl))
+                continue;
+            /* www. only on its own: not the host of an http://www. we already have */
+            char p = i > 0 ? s[i - 1] : ' ';
+            if (k == 3 && ((p >= 'a' && p <= 'z') || (p >= 'A' && p <= 'Z') || (p >= '0' && p <= '9')
+                           || strchr("/.-", p)))
+                continue;
+            start = i, skip = kl;
+            break;
+        }
+    int end = len;
+    while (start >= 0 && end > start + skip) {
+        char c = s[end - 1];
+        if (strchr(".,;:!?", c)) {
+            end--;
+            continue;
+        }
+        if (c == ')' || c == ']') {         /* (see http://x.org) — but http://x.org/a_(b) keeps it */
+            char o = c == ')' ? '(' : '[';
+            int opens = 0, closes = 0;
+            for (int i = start; i < end; i++)
+                opens += s[i] == o, closes += s[i] == c;
+            if (closes > opens) {
+                end--;
+                continue;
+            }
+        }
+        break;
+    }
+    int ok = start >= 0 && end > start + skip && click < end;
+    if (ok) {
+        s[end] = 0;
+        size_t sz = (size_t) (end - start) + 9;
+        char *url = malloc(sz);
+        if (url) {
+            snprintf(url, sz, "%s%s", skip == 4 ? "https://" : "", s + start);
+            char *argv[] = { "xdg-open", url, NULL };
+            sx_spawn(argv, NULL);
+            free(url);
+        }
+    }
+    free(s), free(at);
+    return ok;
+}
+
 static void show_menu(void);            /* the right-click menu, further down */
 
 /* the modifiers held now (the widget calls don't carry them) */
@@ -1837,6 +2106,8 @@ static void view_press(SxWidget *wd, int x, int y, int button)
             T.mouse_btn = code, T.mouse_cx = cx, T.mouse_cy = cy;
         return;
     }
+    if (button == Button1 && (mask & ControlMask) && open_link(x, y))   /* Ctrl + click: a link */
+        return;
     if ((button == Button4 || button == Button5) && T.on_alt && T.alt_scroll && !shift) {
         /* less, man: the wheel is the arrow keys */
         const char *k = button == Button4 ? (T.mode_appcursor ? "\033OA" : "\033[A")
@@ -2283,6 +2554,13 @@ int main(int argc, char **argv)
     T.view->visible = T.view->focusable = 1;
     sx_window_add(T.win, T.view);
     sx_window_focus(T.win, T.view);
+    FIND.label = sx_label_new(T.win, _("Find"), SX_LABEL_NORMAL);
+    FIND.entry = sx_entry_new(T.win, "", "");
+    FIND.note = sx_label_new(T.win, "", SX_LABEL_DIM);
+    sx_widget_show(FIND.label, 0);
+    sx_widget_show(FIND.entry, 0);
+    sx_widget_show(FIND.note, 0);
+    T.win->on_key = on_window_key;
     resize_grid(cols, rows);
     reset();
     blink_restart();                    /* a blinking cursor as set: its timer now the window is there */
