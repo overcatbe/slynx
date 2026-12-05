@@ -601,6 +601,7 @@ static int choose_region(int *x, int *y, int *w, int *h)
 enum { M_SCREEN, M_WINDOW, M_REGION };
 enum { DO_NOTHING, DO_SAVE, DO_COPY, DO_OPEN, DO_BOTH };
 static int MODE = M_SCREEN, POINTER, DELAY;
+static int PICKED;                      /* a region with a delay: chosen first, then the wait, then the picture */
 static int ACTION = DO_NOTHING, ASKED;          /* ASKED: the second window was shown */
 static char SAVE_PATH[PATH_MAX];
 static SxProgram **ALL, **IMG, *OPEN_PROG;
@@ -676,6 +677,7 @@ static void first_layout(SxWindow *w, void *data)
 }
 
 static void take(SxApp *app, void *data);
+static void pick_first(SxApp *app, void *data);
 
 static void first_ok(SxWidget *w, void *data)
 {
@@ -690,8 +692,12 @@ static void first_ok(SxWidget *w, void *data)
     GOING_ON = 1;
     sx_window_close(F.win);
     F.win = NULL;
-    /* its window must be off the screen first: a moment more than nothing */
-    sx_after(A, DELAY * 1000 + 300, take, NULL);
+    /* its window must be off the screen first: a moment more than nothing. A region with a delay:
+     * the region first, then the wait (for a menu or a tooltip to open in it), then the picture */
+    if (MODE == M_REGION && DELAY > 0)
+        sx_after(A, 300, pick_first, NULL);
+    else
+        sx_after(A, DELAY * 1000 + 300, take, NULL);
 }
 
 static void first_cancel(SxWidget *w, void *data)
@@ -756,15 +762,17 @@ static void take(SxApp *app, void *data)
     }
     if (POINTER)
         add_pointer();
-    CX0 = 0, CY0 = 0, CW = SW, CH = SH;
-    if (MODE == M_REGION) {
-        if (!choose_region(&CX0, &CY0, &CW, &CH)) {
-            A->quit = 1;
-            return;
+    if (!PICKED) {                      /* else: chosen before the wait (pick_first), taken as it is now */
+        CX0 = 0, CY0 = 0, CW = SW, CH = SH;
+        if (MODE == M_REGION) {
+            if (!choose_region(&CX0, &CY0, &CW, &CH)) {
+                A->quit = 1;
+                return;
+            }
+        } else if (MODE == M_WINDOW) {
+            if (!active_window(&CX0, &CY0, &CW, &CH))
+                CX0 = 0, CY0 = 0, CW = SW, CH = SH;
         }
-    } else if (MODE == M_WINDOW) {
-        if (!active_window(&CX0, &CY0, &CW, &CH))
-            CX0 = 0, CY0 = 0, CW = SW, CH = SH;
     }
     make_edit();
     const char *after = sx_setting_get("shot", "after");
@@ -775,6 +783,27 @@ static void take(SxApp *app, void *data)
     ACTION = !strcmp(after, "save") ? DO_SAVE : !strcmp(after, "copy") ? DO_COPY : DO_BOTH;
     new_path(SAVE_PATH, sizeof SAVE_PATH);
     A->quit = 1;
+}
+
+/* a region with a delay: chosen on the screen as it is now (dimmed, as always), then the wait, then
+ * take() reads the screen again and keeps that region (SCerovec: the delay is for opening a menu
+ * or a tooltip inside it, so it can't come before choosing) */
+static void pick_first(SxApp *app, void *data)
+{
+    (void) app; (void) data;
+    free(PX);
+    PX = NULL;
+    if (!grab_screen()) {
+        note(_("No screenshot"), _("The screen couldn't be read."));
+        A->quit = 1;
+        return;
+    }
+    if (!choose_region(&CX0, &CY0, &CW, &CH)) {
+        A->quit = 1;
+        return;
+    }
+    PICKED = 1;
+    sx_after(A, DELAY * 1000 + 300, take, NULL);    /* the dimmed screen gone first, then the wait */
 }
 
 /* -- the second: the picture, a few edits, and what to do with it --

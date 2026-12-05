@@ -200,7 +200,9 @@ ffmpeg also AVIF, HEIC, TIFF and GIF.
 The snip key (Super+Shift+S, on many laptops Fn+F6) and the Print key take a picture at once: a
 region, a window or the whole screen, as set in [slynxsys → Programs → slynxshot](page:desktop/programs/slynxshot). For a region the
 screen stands still: drag a frame, click a window for just it, Enter for all of it, Esc for
-nothing.
+nothing. Started on its own (slynxshot from the menu), it asks first: the whole screen, the active
+window or a region, the pointer in it or not, and a delay. A region with a delay is chosen first;
+the wait comes after it, so a menu or a tooltip you open in it meanwhile is in the picture.
 
 Then a small window with the picture and its tools, to edit it before it goes anywhere:
 

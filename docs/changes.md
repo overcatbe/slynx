@@ -26,6 +26,9 @@ The downloads, with the full lists, are on the
   bars; now the bars too, and back out they're on top again (SCerovec). A new window while a
   fullscreen one is in front keeps the bars right; an autohidden bar doesn't pop over a fullscreen
   window when the mouse touches the edge.
+- **slynxshot: a region's delay comes after choosing it** (SCerovec): the frame first, then the
+  seconds (open a menu or a tooltip in it), then the picture; before, the screen was frozen after
+  the delay and the region chosen on that.
 - **Default programs: any program** (SCerovec): Other… at the end of each list opens the whole menu;
   a program whose launcher doesn't say it opens that kind (Slackware's Thunderbird and SeaMonkey for
   mail) can be chosen, and it stays in the list once it's the default.
