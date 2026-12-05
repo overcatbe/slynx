@@ -19,6 +19,7 @@
  * What it may do is said in words, the risky things first ("reads and changes every page"). */
 #define _GNU_SOURCE
 #include "browsers.h"
+#include "fits.h"
 #include "json.h"
 #include <dirent.h>
 #include <fcntl.h>
@@ -103,8 +104,8 @@ static void package_of_rpm(const char *path, char *out, size_t n)
     if (k > 0 && WIFEXITED(st) && WEXITSTATUS(st) == 0) {
         buf[k] = 0;
         buf[strcspn(buf, "\n")] = 0;
-        if (*buf && !strchr(buf, ' '))          /* "file … is not owned by any package" has spaces */
-            snprintf(out, n, "%s", buf);
+        if (*buf && !strchr(buf, ' ') && !sx_fitsn(out, n, "%s", buf))   /* "file … is not owned by any package" has spaces */
+            *out = 0;                                                       /* a cut name is another package */
     }
 }
 
@@ -131,7 +132,8 @@ static void package_of(const char *path, char *out, size_t n)
                 *strrchr(l, '/') = 0;
             else if (strstr(l, "/dpkg/info/"))          /* …/info/NAME[:arch].list */
                 *strrchr(l, '.') = 0;
-            snprintf(out, n, "%s", strrchr(l, '/') ? strrchr(l, '/') + 1 : l);
+            if (!sx_fitsn(out, n, "%s", strrchr(l, '/') ? strrchr(l, '/') + 1 : l))
+                *out = 0;
         }
         globfree(&g);
     }
@@ -168,7 +170,8 @@ static void message(const char *dir, SxJson *man, const char *text, char *out, s
         if (!locs[i])
             continue;
         char p[1200];
-        snprintf(p, sizeof p, "%s/_locales/%s/messages.json", dir, locs[i]);
+        if (!sx_fits(p, "%s/_locales/%s/messages.json", dir, locs[i]))
+            continue;
         SxJson *m = read_json(p);
         if (!sx_json_is(m, SX_JSON_OBJECT)) {    /* missing, broken or not {…}: the next one */
             sx_json_free(m);
@@ -203,7 +206,7 @@ static void say(Ext *e, int risky, const char *text)
         snprintf(e->what[at], sizeof e->what[0], "!%s", text);
         e->risky = 1;
     } else {
-        snprintf(e->what[e->n_what], sizeof e->what[0], "%s", text);
+        snprintf(e->what[e->n_what], sizeof e->what[0], "%.*s", (int) sizeof e->what[0] - 1, text);   /* shown */
     }
     e->n_what++;
 }
@@ -351,7 +354,8 @@ static void one(const Browser *b, const char *profile, const char *extdir, const
     snprintf(e->id, sizeof e->id, "%s", id);
     /* the newest version folder */
     char pat[1200];
-    snprintf(pat, sizeof pat, "%s/%s/*/manifest.json", extdir, id);
+    if (!sx_fits(pat, "%s/%s/*/manifest.json", extdir, id))
+        return;
     glob_t g;
     if (glob(pat, 0, NULL, &g) == 0 && g.gl_pathc) {
         /* the newest version: compared as versions, not as text ("1.10_0" is after "1.9_0") */

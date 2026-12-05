@@ -17,7 +17,7 @@ typedef struct {
 
 typedef struct {
     const Browser *b;
-    char profile[64];               /* "Default", "Profile 1" */
+    char profile[256];              /* "Default", "Profile 1": a folder name, as long as one can be */
     char id[40], name[128], version[32];
     char by[800];                   /* "" yours; else what put it there ("the package …") */
     int blocked;

@@ -60,7 +60,7 @@ libslynx = shared_library('slynx',
   version : '0.1.0', soversion : '0',
   link_args : ['-Wl,--version-script=' + libslynx_map], link_depends : libslynx_map,
   install : true)
-install_headers('lib/slynx.h', 'lib/json.h', 'lib/crypt.h', subdir : 'slynx')    # for programs built against slynx (AIcoveSX, your own)
+install_headers('lib/slynx.h', 'lib/json.h', 'lib/crypt.h', 'lib/fits.h', subdir : 'slynx')    # for programs built against slynx (AIcoveSX, your own)
 slynx = declare_dependency(link_with : libslynx, include_directories : inc,
   dependencies : [x11, xi, xft, xrender, fontconfig, xcomposite, libpng, dependency('libjpeg'), dependency('libwebp'), m])
 

@@ -648,7 +648,10 @@ static void picked(SxApp *a, int code, const char *out, void *data)
         return;
     }
     if (E.n_doc && strcmp(buf, E.doc[E.cur].path) && access(buf, F_OK) == 0) {   /* there already: asked */
-        snprintf(REPLACE_AT, sizeof REPLACE_AT, "%s", buf);
+        if (!sx_fits(REPLACE_AT, "%s", buf)) {
+            status(_("That path is too long."));
+            return;
+        }
         const char *b = strrchr(buf, '/');
         char q[PATH_MAX + 80];
         snprintf(q, sizeof q, _("\u201c%s\u201d is there already. Replace it?"), b ? b + 1 : buf);
@@ -979,10 +982,14 @@ static void save_as(const char *typed)
     const char *home = getenv("HOME");
     if (typed[0] == '~' && (typed[1] == '/' || !typed[1]))
         snprintf(path, sizeof path, "%s%s", home ? home : "", typed + 1);
-    else if (typed[0] != '/')
-        snprintf(path, sizeof path, "%s/%s", *E.root ? E.root : (home ? home : "."), typed);
-    else
+    else if (typed[0] != '/') {
+        if (!sx_fits(path, "%s/%s", *E.root ? E.root : (home ? home : "."), typed)) {
+            status(_("That path is too long."));
+            return;
+        }
+    } else {
         snprintf(path, sizeof path, "%s", typed);
+    }
     size_t n = strlen(path);
     if (!n || path[n - 1] == '/') {
         status(_("A file's name is needed, not a folder."));
@@ -1397,7 +1404,10 @@ static void new_answer(int button, const char *text, void *data)
         return;
     }
     char p[PATH_MAX];
-    snprintf(p, sizeof p, "%s/%s", T_DIR, text);
+    if (!sx_fits(p, "%s/%s", T_DIR, text)) {
+        status(_("That path is too long."));
+        return;
+    }
     if (access(p, F_OK) == 0) {
         status(_("That name is taken there."));
         return;
@@ -1432,7 +1442,10 @@ static void rename_answer(int button, const char *text, void *data)
     char *sl = strrchr(dir, '/');
     if (sl)
         *(sl == dir ? sl + 1 : sl) = 0;
-    snprintf(to, sizeof to, "%s/%s", dir, text);
+    if (!sx_fits(to, "%s/%s", dir, text)) {
+        status(_("That path is too long."));
+        return;
+    }
     if (access(to, F_OK) == 0) {
         status(_("That name is taken there."));
         return;
@@ -1949,10 +1962,13 @@ int main(int argc, char **argv)
                 if (!strncmp(l, "zoom ", 5))
                     E.zoom = atoi(l + 5);
                 else if (!strncmp(l, "recent ", 7) && E.n_recent < 8 && access(l + 7, R_OK) == 0)
-                    snprintf(E.recent[E.n_recent++], sizeof E.recent[0], "%s", l + 7);
+                    E.n_recent += sx_fits(E.recent[E.n_recent], "%s", l + 7);   /* a cut one: left out */
                 else if (!strncmp(l, "folder ", 7) && access(l + 7, R_OK) == 0) {
                     if (E.start_last)
-                        snprintf(E.root, sizeof E.root, "%s", l + 7), E.chosen = 1;
+                    {
+                        if (!(E.chosen = sx_fits(E.root, "%s", l + 7)))
+                            *E.root = 0;
+                    }
                     else
                         snprintf(E.last_root, sizeof E.last_root, "%.4095s", l + 7);
                 } else if (!strncmp(l, "file ", 5) || !strncmp(l, "current ", 8)) {

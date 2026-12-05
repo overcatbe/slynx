@@ -105,13 +105,13 @@ const char *sx_gtk_icon_theme(SxApp *app)
     snprintf(dirs[2], sizeof dirs[2], "/usr/share/themes");
     for (int k = 0; k < 3; k++) {
         char p[1300], line[512];
-        snprintf(p, sizeof p, "%s/%s/index.theme", dirs[k], g);
+        if (!sx_fits(p, "%s/%s/index.theme", dirs[k], g))    /* a cut path is another one */
+            continue;
         FILE *f = fopen(p, "r");
         while (f && fgets(line, sizeof line, f))
             if (!strncmp(line, "IconTheme=", 10)) {
                 line[strcspn(line, "\r\n")] = 0;
-                if (sx_icon_theme_exists(line + 10)) {
-                    snprintf(name, sizeof name, "%s", line + 10);
+                if (sx_icon_theme_exists(line + 10) && sx_fits(name, "%s", line + 10)) {
                     fclose(f);
                     return name;
                 }
@@ -201,7 +201,8 @@ static int in_theme(const char *theme, const char *name, int size, char *out, si
             for (int b = 0; b < N_BASES && dist <= best; b++)                                                 \
                 for (int svg = 1; svg >= 0; svg--) {                                                          \
                     char p[1600];                                                                              \
-                    snprintf(p, sizeof p, "%s/%s/%s/%s.%s", BASES[b], theme, cur.dir, name, svg ? "svg" : "png"); \
+                    if (!sx_fits(p, "%s/%s/%s/%s.%s", BASES[b], theme, cur.dir, name, svg ? "svg" : "png")) \
+                        continue;                                                                              \
                     if ((dist < best || (svg && !best_svg)) && access(p, R_OK) == 0) {                         \
                         best = dist, best_svg = svg;                                                           \
                         snprintf(out, n, "%s", p);                                                             \
@@ -414,8 +415,8 @@ SxImage *sx_icon_letter(SxApp *app, const char *label, int size, char letter[2])
     bases();
     for (int i = 0; i < N_BASES; i++) {         /* slynx's letters/<c>.svg */
         char p[1100];
-        snprintf(p, sizeof p, "%s/slynx/%s/letters/%c.svg", BASES[i], size > 48 ? "scalable-light" : "scalable", c);
-        if (access(p, R_OK) == 0)
+        if (sx_fits(p, "%s/slynx/%s/letters/%c.svg", BASES[i], size > 48 ? "scalable-light" : "scalable", c) &&
+            access(p, R_OK) == 0)
             return sx_image_load(app, p, size);
     }
     return NULL;

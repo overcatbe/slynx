@@ -14,6 +14,7 @@
  *
  * The page only looks. Refreshing the list (slackpkg update) needs root: slynx-roothelper. */
 #define _GNU_SOURCE
+#include "fits.h"
 #include "upd.h"
 #include <dirent.h>
 #include <regex.h>
@@ -32,7 +33,10 @@ typedef struct {
 /* name-version-arch-build → name */
 static void name_of(const char *full, char *out, size_t n)
 {
-    snprintf(out, n, "%s", full);
+    if (!sx_fitsn(out, n, "%s", full)) {      /* a cut name is another package */
+        *out = 0;
+        return;
+    }
     for (int k = 0; k < 3; k++) {
         char *d = strrchr(out, '-');
         if (!d)
@@ -50,8 +54,8 @@ static void add_order(const char *r)
     for (int i = 0; i < N_ORDER; i++)
         if (!strcmp(ORDER[i], r))
             return;
-    if (N_ORDER < 24)
-        snprintf(ORDER[N_ORDER++], sizeof ORDER[0], "%s", r);
+    if (N_ORDER < 24 && sx_fits(ORDER[N_ORDER], "%s", r))
+        N_ORDER++;
 }
 
 /* "( multilib alienbob )" → each word, as pkglist names them (SLACKPKGPLUS_<name>) */
@@ -69,7 +73,7 @@ static void words(const char *v, int plus)
 static void read_order(void)
 {
     N_ORDER = 0;
-    char prio[512] = "", plus[512] = "";
+    char prio[600] = "", plus[600] = "";      /* as long as the line they come from */
     FILE *f = fopen("/etc/slackpkg/slackpkgplus.conf", "r");
     if (f) {
         char l[600];

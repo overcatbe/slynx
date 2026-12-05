@@ -486,6 +486,12 @@ static int tile_size(Prev *p)
 }
 
 /* the gallery's thumbnails, from p->next on, round to the start; what's done is left */
+/* folder + name into one path; 0 when it doesn't fit (a cut path is another file: not used) */
+static int join(char *out, size_t n, const char *dir, const char *name)
+{
+    return sx_fitsn(out, n, "%s/%s", strcmp(dir, "/") ? dir : "", name);
+}
+
 static void work_gallery(Prev *p, FILE *out)
 {
     int size = tile_size(p);
@@ -495,7 +501,8 @@ static void work_gallery(Prev *p, FILE *out)
         if (t->state != T_WAIT)
             continue;
         char full[PATH_MAX], th[PATH_MAX];
-        snprintf(full, sizeof full, "%s/%s", strcmp(p->path, "/") ? p->path : "", t->name);
+        if (!join(full, sizeof full, p->path, t->name))
+            continue;
         int temp = 0;
         if (thumb_make(full, size, th, sizeof th, &temp))
             fprintf(out, "T%d\t%d\t%s\n", i, temp, th);
@@ -678,8 +685,7 @@ static void gallery_start(SxApp *a, void *d)
         if (e->d_type == DT_LNK || e->d_type == DT_UNKNOWN) {
             char full[PATH_MAX];
             struct stat st;
-            snprintf(full, sizeof full, "%s/%s", strcmp(p->path, "/") ? p->path : "", e->d_name);
-            isdir = stat(full, &st) == 0 && S_ISDIR(st.st_mode);
+            isdir = join(full, sizeof full, p->path, e->d_name) && stat(full, &st) == 0 && S_ISDIR(st.st_mode);
         }
         if (isdir)
             continue;
@@ -701,7 +707,9 @@ static void gallery_start(SxApp *a, void *d)
             Tile *t = &p->tile[i];
             char full[PATH_MAX];
             struct stat st, ls;
-            snprintf(full, sizeof full, "%s/%s", strcmp(p->path, "/") ? p->path : "", t->name);
+            memset(&ls, 0, sizeof ls);  /* gone, or a path too long: nothing known about it */
+            if (!join(full, sizeof full, p->path, t->name))
+                *full = 0;
             t->link = lstat(full, &ls) == 0 && S_ISLNK(ls.st_mode);
             if (stat(full, &st) != 0)
                 st = ls;
@@ -968,7 +976,8 @@ static void list_paint(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
         }
         const XftColor *fg = i == p->sel || marked ? &t->fg : &t->fg, *dim = i == p->sel || marked ? &t->fg : &t->dim;
         char full[PATH_MAX], v[128], fit[NAME_MAX + 8];
-        snprintf(full, sizeof full, "%s/%s", strcmp(p->path, "/") ? p->path : "", tl->name);
+        if (!join(full, sizeof full, p->path, tl->name))
+            *full = 0;
         SxImage *ic = icon_for(a, NULL, icon_by_name(tl->name), is);
         if (ic)
             sx_image_draw(c, ic, p->hx[0] + pad / 2, ry + (rh - is) / 2, is, is);
@@ -1202,11 +1211,11 @@ void preview_show(SxWidget *w, const char *path)
         size_t hl = home ? strlen(home) : 0;
         char addr[PATH_MAX];
         if (net_address(dir, addr, sizeof addr))      /* on a server: sftp://biz/var, not /run/… */
-            snprintf(v, sizeof v, "%s", addr);
+            snprintf(v, sizeof v, "%.*s", (int) sizeof v - 1, addr);     /* shown: a cut is fine */
         else if (hl > 1 && !strncmp(dir, home, hl) && (dir[hl] == '/' || !dir[hl]))
             snprintf(v, sizeof v, "~%s", dir + hl);
         else
-            snprintf(v, sizeof v, "%s", dir);
+            snprintf(v, sizeof v, "%.*s", (int) sizeof v - 1, dir);
         if (strcmp(path, "/"))
             add_detail(p, _("Where"), v);
     }
@@ -1573,8 +1582,8 @@ static void press(SxWidget *w, int x, int y, int button)
     sx_widget_redraw(w);
     if (twice) {                    /* there, in the columns */
         char full[PATH_MAX];
-        snprintf(full, sizeof full, "%s/%s", strcmp(p->path, "/") ? p->path : "", p->tile[i].name);
-        files_go(full);
+        if (join(full, sizeof full, p->path, p->tile[i].name))
+            files_go(full);
     }
 }
 
@@ -1593,12 +1602,15 @@ static int tile_paths(Prev *p, int i, char ***out)
         mv[0] = strdup(p->tile[i].name);
         n = 1;
     }
-    for (int k = 0; k < n; k++) {       /* names into full paths */
+    int kept = 0;
+    for (int k = 0; k < n; k++) {       /* names into full paths; one too long to be a path stays out */
         char full[PATH_MAX];
-        snprintf(full, sizeof full, "%s/%s", strcmp(p->path, "/") ? p->path : "", mv[k]);
+        int ok = join(full, sizeof full, p->path, mv[k]);
         free(mv[k]);
-        mv[k] = strdup(full);
+        if (ok)
+            mv[kept++] = strdup(full);
     }
+    n = kept;
     *out = mv;
     return n;
 }
@@ -1691,8 +1703,8 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
     }
     if ((ks == XK_Return || ks == XK_KP_Enter) && !(state & Mod1Mask) && p->sel >= 0) {
         char full[PATH_MAX];            /* there, in the columns */
-        snprintf(full, sizeof full, "%s/%s", strcmp(p->path, "/") ? p->path : "", p->tile[p->sel].name);
-        files_go(full);
+        if (join(full, sizeof full, p->path, p->tile[p->sel].name))
+            files_go(full);
         return 1;
     }
     if (p->sel >= 0 && p->sel < p->n_tile) {

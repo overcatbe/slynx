@@ -244,8 +244,8 @@ static int saved_wifi(char ssid[][64], char conn[][128], int max)
                         dbus_message_iter_recurse(&e, &var);
                         if (!strcmp(key, "ssid")) {
                             bytes_of(&var, ssid[k], 64);
-                            snprintf(conn[k], 128, "%s", list[i]);
-                            k++;
+                            if (sx_fitsn(conn[k], 128, "%s", list[i]))  /* a cut address is another one */
+                                k++;
                         }
                         dbus_message_iter_next(&inner);
                     }
@@ -317,9 +317,11 @@ static void read_conns(Net *n)
         char type[32], id[128], uuid[64], service[128];
         if (!conn_info(list[i], type, id, uuid, service) || !kind_of(type, service))
             continue;
-        NetConn *c = &n->conn[n->n_conn++];
+        NetConn *c = &n->conn[n->n_conn];
         memset(c, 0, sizeof *c);
-        snprintf(c->path, sizeof c->path, "%s", list[i]);
+        if (!sx_fits(c->path, "%s", list[i]))   /* a cut address is another one: left out */
+            continue;
+        n->n_conn++;
         snprintf(c->id, sizeof c->id, "%s", id);
         snprintf(c->uuid, sizeof c->uuid, "%s", uuid);
         snprintf(c->kind, sizeof c->kind, "%s", kind_of(type, service));
@@ -353,7 +355,8 @@ static void read_conns(Net *n)
         props_free(&p);
         for (int k = 0; k < n->n_conn; k++)
             if (!strcmp(n->conn[k].uuid, uuid)) {
-                snprintf(n->conn[k].active, sizeof n->conn[k].active, "%s", act[i]);
+                if (!sx_fits(n->conn[k].active, "%s", act[i]))
+                    *n->conn[k].active = 0;
                 n->conn[k].state = (int) st;
             }
     }
@@ -446,7 +449,10 @@ int net_read(Net *n)
         if (!props(&p, devs[i], NM ".Device"))
             continue;
         NetDev *d = &n->dev[n->n_dev];
-        snprintf(d->path, sizeof d->path, "%s", devs[i]);
+        if (!sx_fits(d->path, "%s", devs[i])) {
+            props_free(&p);
+            continue;
+        }
         prop_str(&p, "Interface", d->iface, sizeof d->iface);
         d->type = (int) prop_uint(&p, "DeviceType");
         d->state = (int) prop_uint(&p, "State");
@@ -489,13 +495,15 @@ int net_read(Net *n)
             a.strength = (int) prop_uint(&p, "Strength");
             a.secured = (prop_uint(&p, "Flags") & 1) || prop_uint(&p, "WpaFlags") || prop_uint(&p, "RsnFlags");
             props_free(&p);
-            snprintf(a.path, sizeof a.path, "%s", aps[i]);
+            if (!sx_fits(a.path, "%s", aps[i]))
+                continue;
             a.active = !strcmp(aps[i], active_ap);
             if (!*a.ssid)                   /* a hidden network: no name to show */
                 continue;
             for (int k = 0; k < ns; k++)
                 if (!strcmp(ssid[k], a.ssid))
-                    snprintf(a.known, sizeof a.known, "%s", conn[k]);
+                    if (!sx_fits(a.known, "%s", conn[k]))
+                        *a.known = 0;
             int j;                          /* one line per name: the strongest (or the one we're on) */
             for (j = 0; j < n->n_ap; j++)
                 if (!strcmp(n->ap[j].ssid, a.ssid))

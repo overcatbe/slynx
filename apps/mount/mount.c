@@ -311,7 +311,8 @@ static int net_dir(char *out, size_t n)
     char slynx[PATH_MAX];
     snprintf(slynx, sizeof slynx, "%s/slynx", run);
     mkdir(slynx, 0700);
-    snprintf(out, n, "%s/net", slynx);
+    if (!sx_fitsn(out, n, "%s/net", slynx))
+        return 0;
     if (mkdir(out, 0700) && errno != EEXIST)
         return 0;
     struct stat st;                     /* ours, and nobody else's */
@@ -614,7 +615,7 @@ static int do_mount_smb(const Url *u0, const char *dir)
                      _("The password for the share:"));
             char line[1200], addr[600];
             smb_address(name, addr, sizeof addr);
-            snprintf(line, sizeof line, "%s\n%s", text, addr);
+            snprintf(line, sizeof line, "%.*s\n%.*s", (int) sizeof line / 2 - 1, text, (int) sizeof line / 2 - 1, addr);
             if (!smb_ask(title, line, pass, sizeof pass, &ticked)) {
                 rmdir(mp);
                 fprintf(stderr, "%s\n", _("Not connected."));
@@ -696,7 +697,10 @@ static int do_mount(const char *url)
         return 3;
     }
     who_of(&u, who, sizeof who);
-    snprintf(mp, sizeof mp, "%s/%s", dir, who);
+    if (!sx_fits(mp, "%s/%s", dir, who)) {     /* a cut mount point would be another one */
+        fprintf(stderr, "%s\n", _("The place's name is too long for a folder."));
+        return 3;
+    }
     /* one mount per server, at its root (as GVfs): the address's folder is where to go inside it */
     if (mounted(mp))
         return show(mp, u.path);
@@ -723,12 +727,18 @@ static int do_mount(const char *url)
         snprintf(rshcmd, sizeof rshcmd, "ssh_command=%s", self);
     }
     char rsh_err[PATH_MAX + 400];
-    snprintf(rsh_err, sizeof rsh_err, "%s/.%s.err", dir, who);
+    if (!sx_fits(rsh_err, "%s/.%s.err", dir, who)) {
+        fprintf(stderr, "%s\n", _("The place's name is too long for a folder."));
+        return 3;
+    }
     if (u.rsh) {
         unlink(rsh_err);
         setenv("SLYNX_MOUNT_RSH_ERR", rsh_err, 1);
     }
-    snprintf(try_file, sizeof try_file, "%s/.%s.try", dir, who);
+    if (!sx_fits(try_file, "%s/.%s.try", dir, who)) {
+        fprintf(stderr, "%s\n", _("The place's name is too long for a folder."));
+        return 3;
+    }
     unlink(try_file);
     setenv("SLYNX_MOUNT_ASKPASS", "1", 1);
     setenv("SLYNX_MOUNT_WHO", who, 1);
@@ -776,7 +786,7 @@ static int do_mount(const char *url)
             said[l] = 0;
             fclose(ef);
             char both[sizeof err];
-            snprintf(both, sizeof both, "%s\n%s", said, err);
+            snprintf(both, sizeof both, "%.*s\n%.*s", (int) sizeof both / 2 - 1, said, (int) sizeof both / 2 - 1, err);
             snprintf(err, sizeof err, "%s", both);
         }
         unlink(rsh_err);
@@ -878,7 +888,10 @@ static int do_unmount(const char *what)
             smb_name(&u, who, sizeof who);
         else
             who_of(&u, who, sizeof who);
-        snprintf(mp, sizeof mp, "%s/%s", dir, who);
+        if (!sx_fits(mp, "%s/%s", dir, who)) {
+            fprintf(stderr, "%s\n", _("The place's name is too long for a folder."));
+            return 2;
+        }
     } else {
         char real[PATH_MAX];
         snprintf(mp, sizeof mp, "%s", realpath(what, real) ? real : what);

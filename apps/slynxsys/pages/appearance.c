@@ -478,7 +478,8 @@ static void icon_themes(void)
                 !strcmp(e->d_name, "hicolor"))
                 continue;
             char p[1400], line[512];
-            snprintf(p, sizeof p, "%s/%s/index.theme", dirs[k], e->d_name);
+            if (!sx_fits(p, "%s/%s/index.theme", dirs[k], e->d_name))    /* a cut path is another one */
+                continue;
             FILE *f = fopen(p, "r");
             int icons = 0;
             while (f && !icons && fgets(line, sizeof line, f))
@@ -678,7 +679,8 @@ static int gtk_themes(void)
             if (e->d_name[0] == '.')
                 continue;
             char p[1400];
-            snprintf(p, sizeof p, "%s/%s/gtk-3.0", dirs[k], e->d_name);
+            if (!sx_fits(p, "%s/%s/gtk-3.0", dirs[k], e->d_name))
+                continue;
             DIR *g = opendir(p);
             if (!g)
                 continue;
@@ -731,8 +733,8 @@ static void read_dir(const char *dir, int system)
             seen |= !strcmp(SAVED.name[k], names[i]);
         if (seen)
             continue;
-        snprintf(SAVED.name[SAVED.n], sizeof SAVED.name[0], "%s", names[i]);
-        snprintf(SAVED.path[SAVED.n], sizeof SAVED.path[0], "%s/%s", dir, names[i]);
+        if (!sx_fits(SAVED.name[SAVED.n], "%s", names[i]) || !sx_fits(SAVED.path[SAVED.n], "%s/%s", dir, names[i]))
+            continue;
         SAVED.system[SAVED.n++] = system;
     }
 }
@@ -891,7 +893,8 @@ static void import_theme(const char *path)
         char key[64], val[1024];
         if (sscanf(line, " %63[a-z0-9-] = %1023[^\n]", key, val) == 2 && !strcmp(key, "desktop-picture")) {
             const char *base = strrchr(val, '/') ? strrchr(val, '/') + 1 : val;
-            snprintf(pic, sizeof pic, "%s", base);
+            if (!sx_fits(pic, "%s", base))
+                *pic = 0;
             continue;                   /* written anew below */
         }
         if (sscanf(line, " %63[a-z0-9-] =", key) == 1 && !strcmp(key, "theme-name"))

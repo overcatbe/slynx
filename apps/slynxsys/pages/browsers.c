@@ -45,7 +45,7 @@ static void filter(void)
             continue;
         char prof[80] = "";
         if (strcmp(e->profile, "Default"))
-            snprintf(prof, sizeof prof, " (%s)", e->profile);
+            snprintf(prof, sizeof prof, " (%.*s)", (int) sizeof prof - 4, e->profile);   /* shown */
         /* columns (tabs): name, browser, who put it there, on/off */
         snprintf(P.text[P.n_shown], sizeof P.text[0], "%.120s\t%s%s\t%s\t%s", e->name, e->b->name, prof,
                  *e->by ? "put there by the system" : "yours", e->blocked ? "blocked" : e->off ? "off" : "on");

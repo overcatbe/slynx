@@ -453,6 +453,7 @@ void sx_textbox_wrap(SxWidget *w, int on);          /* long lines go on in the n
 int sx_textbox_rows_for(SxWidget *w, int width);    /* how many rows its text takes at this width (to grow it) */
 int sx_textbox_row_height(SxWidget *w);             /* one row, in pixels */
 
+#include "fits.h"                       /* sx_fits: snprintf that says whether it all fit */
 #include "crypt.h"                      /* Argon2id, AES-256-GCM, random bytes (crypt.c) */
 
 /* a grip (w_grip.c): a strip you drag to give something more or less room. Standing (1): dragged
