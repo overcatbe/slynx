@@ -253,9 +253,9 @@ Was es aufbewahrt, und dein Passwortspeicher: [slynxsys → Sicherheit → Passw
 
 Deine eigenen Zugänge (Websites, Server, Mail) in einer Datei, die nur dein Master-Passwort öffnet:
 Argon2id und AES-256-GCM, auch die Namen verschlüsselt, ohne das Passwort verrät die Datei also
-nichts, nicht einmal, welche Konten es gibt. Der erste Start legt den Tresor an: ein
-Master-Passwort mit mindestens 12 Zeichen, zweimal getippt (Erzeugen schlägt eins vor; schreib es
-auf: niemand kann es zurückholen, auch slynx nicht).
+nichts, nicht einmal, welche Konten es gibt. Der Tresor wird in [slynxsys → Sicherheit → Passwörter &
+Schlüsselbund](page:security/keyring) angelegt: ein Master-Passwort mit mindestens 12 Zeichen, zweimal
+getippt (Erzeugen schlägt eins vor; schreib es auf: niemand kann es zurückholen, auch slynx nicht).
 
 Oben sucht das Suchfeld in Namen, Benutzern und Seiten. Die Symbole einer Zeile kopieren ihr
 Passwort (nach 45 Sekunden ist es wieder aus der Zwischenablage) oder ihren Benutzer, oder löschen
@@ -265,7 +265,7 @@ Minuten ohne Benutzung von selbst, und wenn du ihn schließt. Beide Zeiten in [s
 slynxvault](page:desktop/programs/slynxvault). Die eigenen Geheimnisse der Programme (Chromiums
 Schlüssel, WLAN) bleiben im Schlüsselbund oben; der Tresor gehört dir.
 
-Importieren … holt Passwörter herein: aus pass (~/.password-store; GnuPG fragt einmal nach seiner
+Dort holt auch Importieren … Passwörter herein: aus pass (~/.password-store; GnuPG fragt einmal nach seiner
 Passphrase, der Speicher bleibt, wie er ist), aus dem Schlüsselbund (eine Kopie; die Programme
 behalten ihre, und ihre binären Schlüssel bleiben draußen), aus Chromium, aus einem CSV-Export
 (Chromium, Firefox, Bitwarden) oder aus einem slynxvault-Export. Du siehst, was gefunden wurde,

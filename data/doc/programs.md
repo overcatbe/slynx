@@ -288,9 +288,9 @@ What it keeps, and your password store: [slynxsys → Security → Passwords & k
 
 Your own logins (websites, servers, mail) in one file that only your master password opens:
 Argon2id and AES-256-GCM, the names sealed too, so without the password the file says nothing,
-not even which accounts there are. The first start makes the vault: a master password of at least
-12 characters, typed twice (Generate offers one; write it down: nobody can get it back, slynx
-neither).
+not even which accounts there are. The vault is made in [slynxsys → Security → Passwords &
+keyring](page:security/keyring): a master password of at least 12 characters, typed twice
+(Generate offers one; write it down: nobody can get it back, slynx neither).
 
 Find on top searches names, users and sites. A row's icons copy its password (gone from the
 clipboard again after 45 seconds) or its user, or delete it; the chosen one shows on the right:
@@ -299,7 +299,7 @@ closes it; it also locks itself after 5 minutes without use, and when you close 
 [slynxsys → Programs → slynxvault](page:desktop/programs/slynxvault). Programs' own secrets
 (Chromium's key, Wi-Fi) stay in the keyring above; the vault is yours.
 
-Import… brings passwords in: from pass (~/.password-store; GnuPG asks for its passphrase once,
+There too, Import… brings passwords in: from pass (~/.password-store; GnuPG asks for its passphrase once,
 the store stays as it is), from the keyring (a copy; programs keep theirs, and their binary keys
 stay out), from Chromium, from a CSV export (Chromium, Firefox, Bitwarden) or from a slynxvault
 export. You see what was found, by type, and tick what comes in; what the vault has already isn't
