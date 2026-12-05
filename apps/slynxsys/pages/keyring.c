@@ -430,9 +430,17 @@ static void kl_read(void)
     KL.names = calloc((size_t) KL.n + 1, sizeof *KL.names);
     KL.shown = calloc((size_t) KL.n + 1, sizeof *KL.shown);
     KL.labels = calloc((size_t) KL.n + 1, sizeof *KL.labels);
-    for (int i = 0; i < KL.n && KL.names; i++)
-        snprintf(KL.names[i], sizeof KL.names[i], KL.it[i].text ? "%s" : _("%s (a program's key)"),
-                 *KL.it[i].label ? KL.it[i].label : _("unnamed"));
+    for (int i = 0; i < KL.n && KL.names; i++) {
+        /* the program it belongs to, when the label doesn't say: Signal's "Chromium Safe Storage" is
+         * Signal's, not Chromium's */
+        char app[64], label[300];
+        const char *l = *KL.it[i].label ? KL.it[i].label : _("unnamed");
+        if (sx_secret_attr(&KL.it[i], "application", app, sizeof app) && *app && !strcasestr(l, app))
+            snprintf(label, sizeof label, "%s (%s)", l, app);
+        else
+            snprintf(label, sizeof label, "%s", l);
+        snprintf(KL.names[i], sizeof KL.names[i], KL.it[i].text ? "%s" : _("%s (a program's key)"), label);
+    }
     kl_fill();
 }
 
