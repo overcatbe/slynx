@@ -110,6 +110,7 @@ slynx-Programme legen, was du oft tust, auf Tasten. Hier ist die Liste.
 | Strg+Z, Strg+Y | rückgängig, wiederholen |
 | Strg+C, Strg+X, Strg+V, Strg+A | kopieren, ausschneiden, einfügen, alles auswählen |
 | Mittelklick | das Ausgewählte (von hier oder aus einem anderen Programm) dort einfügen, wo du klickst |
+| Rechtsklick | ein Menü: rückgängig, wiederholen, ausschneiden, kopieren, einfügen, alles auswählen |
 | Home | das erste Zeichen der Zeile; noch einmal: ganz an ihren Anfang |
 | Strg+Home / Strg+End | Anfang / Ende der Datei |
 | Strg+Left / Strg+Right | ein Wort zurück / vor |

@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 22:46+0200\n"
+"POT-Creation-Date: 2026-12-05 23:18+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: German\n"
@@ -3229,7 +3229,7 @@ msgstr ""
 
 #: apps/files/archive.c:336 apps/files/main.c:3231 apps/files/main.c:3597
 #: apps/files/ops.c:316 apps/files/props.c:807 apps/files/sums.c:241
-#: apps/nav/main.c:865 apps/slynxsys/conndlg.c:426 apps/slynxsys/dialog.c:195
+#: apps/nav/main.c:864 apps/slynxsys/conndlg.c:426 apps/slynxsys/dialog.c:195
 #: apps/slynxsys/pages/models.c:965 apps/slynxsys/pages/models.c:1382
 #: apps/slynxsys/pages/remote.c:393 apps/slynxsys/pages/wireguard.c:343
 #: apps/slynxsys/passdlg.c:149 apps/slynxsys/passdlg.c:258
@@ -3758,11 +3758,11 @@ msgstr "Als Standard festlegen"
 msgid "Set as wallpaper…"
 msgstr "Als Hintergrundbild"
 
-#: apps/files/main.c:1371
+#: apps/files/main.c:1371 lib/w_code.c:1784
 msgid "Cut\tCtrl+X"
 msgstr "Ausschneiden\tStrg+X"
 
-#: apps/files/main.c:1372
+#: apps/files/main.c:1372 lib/w_code.c:1787
 msgid "Copy\tCtrl+C"
 msgstr "Kopieren\tStrg+C"
 
@@ -3771,7 +3771,7 @@ msgstr "Kopieren\tStrg+C"
 msgid "Paste into “%.60s”\tCtrl+V"
 msgstr "Einfügen in „%.60s“\tStrg+V"
 
-#: apps/files/main.c:1380 apps/files/main.c:1423
+#: apps/files/main.c:1380 apps/files/main.c:1423 lib/w_code.c:1790
 msgid "Paste\tCtrl+V"
 msgstr "Einfügen\tStrg+V"
 
@@ -5718,7 +5718,7 @@ msgstr "Auf dem Desktop (%s):"
 msgid "Nothing picked yet: Menu settings…"
 msgstr "Noch nichts ausgewählt: Menüeinstellungen …"
 
-#: apps/nav/main.c:429 apps/nav/main.c:863 apps/slynxsys/pages/docs.c:867
+#: apps/nav/main.c:429 apps/slynxsys/pages/docs.c:867
 #: apps/slynxsys/pages/pages.c:83
 msgid "slynxsys"
 msgstr "slynxsys"
@@ -13513,6 +13513,18 @@ msgstr "Sonstiges"
 #, c-format
 msgid "%s graphics"
 msgstr "%s-Grafik"
+
+#: lib/w_code.c:1777
+msgid "Undo\tCtrl+Z"
+msgstr "Rückgängig\tStrg+Z"
+
+#: lib/w_code.c:1780
+msgid "Redo\tCtrl+Y"
+msgstr "Wiederholen\tStrg+Y"
+
+#: lib/w_code.c:1792
+msgid "Select all\tCtrl+A"
+msgstr "Alles auswählen\tStrg+A"
 
 #. TRANSLATORS: the font chooser's sample: a pangram of your language; keep the special letters and digits
 #: lib/w_font.c:31

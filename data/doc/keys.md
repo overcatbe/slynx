@@ -131,6 +131,7 @@ slynx's.
 | Ctrl+Z, Ctrl+Y | undo, redo |
 | Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+A | copy, cut, paste, select all |
 | middle click | paste what's selected (here or in any other program) where you click |
+| right click | a menu: undo, redo, cut, copy, paste, select all |
 | Home | the line's first character; again: its very start |
 | Ctrl+Home / Ctrl+End | the start / the end of the file |
 | Ctrl+Left / Ctrl+Right | a word back / forward |

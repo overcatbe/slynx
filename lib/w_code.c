@@ -1714,9 +1714,94 @@ static void place_at(Code *c, int x, int y, int *l, int *col)
     *col = byte_at(c, *l, want < 0 ? 0 : want);
 }
 
+/* ---- the right click: the usual edit menu, each with its key on the right ---- */
+enum { EM_UNDO, EM_REDO, EM_CUT, EM_COPY, EM_PASTE, EM_ALL };
+static Code *EDIT_FOR;                  /* the one whose menu is open (one menu at a time) */
+
+static void edit_item(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item;
+    Code *c = EDIT_FOR;
+    if (!c)
+        return;
+    switch ((int) (long) data) {
+    case EM_UNDO:
+    case EM_REDO:
+        undo_redo(c, (int) (long) data == EM_REDO);
+        break;
+    case EM_CUT:
+        copy_sel(c);
+        if (has_sel(c))
+            delete_sel(c);
+        break;
+    case EM_COPY:
+        copy_sel(c);
+        return;
+    case EM_PASTE:
+        sx_clip_get(c->base.win->app, pasted, c);
+        return;
+    case EM_ALL:
+        c->al = 0, c->ac = 0;
+        move_to(c, c->n - 1, c->len[c->n - 1], 1);
+        break;
+    }
+    c->want = column(c, c->cl, c->cc);
+    follow(c);
+}
+
+static void edit_done(SxMenu *m, void *data)
+{
+    (void) data;
+    sx_menu_free(m);
+}
+
+/* a right click outside the selection puts the cursor there first (Paste goes where you clicked);
+ * inside it, the selection stays for Cut and Copy */
+static void edit_menu(Code *c, int x, int y)
+{
+    int l, col;
+    place_at(c, x, y, &l, &col);
+    int l1 = c->al, c1 = c->ac, l2 = c->cl, c2 = c->cc;
+    if (l1 > l2 || (l1 == l2 && c1 > c2)) {
+        int t = l1; l1 = l2; l2 = t;
+        t = c1; c1 = c2; c2 = t;
+    }
+    int inside = has_sel(c) && (l > l1 || (l == l1 && col >= c1)) && (l < l2 || (l == l2 && col <= c2));
+    if (!inside) {
+        move_to(c, l, col, 0);
+        c->want = column(c, c->cl, c->cc);
+    }
+    sx_window_focus(c->base.win, &c->base);
+    EDIT_FOR = c;
+    SxMenu *m = sx_menu_new(c->base.win->app);
+    sx_menu_add(m, _("Undo\tCtrl+Z"), edit_item, (void *) (long) EM_UNDO);
+    if (!c->n_undo)
+        sx_menu_disable(m, sx_menu_count(m) - 1);
+    sx_menu_add(m, _("Redo\tCtrl+Y"), edit_item, (void *) (long) EM_REDO);
+    if (!c->n_redo)
+        sx_menu_disable(m, sx_menu_count(m) - 1);
+    sx_menu_add_separator(m);
+    sx_menu_add(m, _("Cut\tCtrl+X"), edit_item, (void *) (long) EM_CUT);
+    if (!has_sel(c))
+        sx_menu_disable(m, sx_menu_count(m) - 1);
+    sx_menu_add(m, _("Copy\tCtrl+C"), edit_item, (void *) (long) EM_COPY);
+    if (!has_sel(c))
+        sx_menu_disable(m, sx_menu_count(m) - 1);
+    sx_menu_add(m, _("Paste\tCtrl+V"), edit_item, (void *) (long) EM_PASTE);
+    sx_menu_add_separator(m);
+    sx_menu_add(m, _("Select all\tCtrl+A"), edit_item, (void *) (long) EM_ALL);
+    sx_menu_on_done(m, edit_done, NULL);
+    sx_menu_popup_at_pointer(m, 1);
+}
+
 static void press(SxWidget *w, int x, int y, int button)
 {
     Code *c = (Code *) w;
+    if (button == 3) {
+        if (!(sb_shown(c) && x >= w->w - sb_width(w)))
+            edit_menu(c, x, y);
+        return;
+    }
     if (button == 2) {                      /* middle click: the selection (PRIMARY) goes in here */
         if (sb_shown(c) && x >= w->w - sb_width(w))
             return;
@@ -1819,6 +1904,8 @@ static void size(SxWidget *w, int *width, int *height)
 static void destroy(SxWidget *w)
 {
     Code *c = (Code *) w;
+    if (EDIT_FOR == c)                      /* its menu still open: it chooses nothing now */
+        EDIT_FOR = NULL;
     free(c->marks);
     sx_primary_release(w);                  /* also a paste still on its way here goes nowhere */
     for (int i = 0; i < c->n; i++)

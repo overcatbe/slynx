@@ -16,6 +16,9 @@ The downloads, with the full lists, are on the
 - **Tall or wide only** (SCerovec): a middle click on a window's □ makes it only as tall as the
   screen, a right click only as wide; the same click again brings it back. Programs that ask for
   just one direction get just that.
+- **A right-click menu in the editors** (brobr): Undo, Redo, Cut, Copy, Paste and Select all, with
+  their keys beside them, in slynxedit and AIcoveSX's editors. A right click outside the
+  selection puts the cursor there first, so Paste goes where you clicked.
 - **Clicks next to a zone's edge** (brobr): a window in a zone no longer has a resize edge
   outside it. That edge lay over its neighbour, so a click just inside the neighbour went to the
   wrong window, with a resize pointer that did nothing.
