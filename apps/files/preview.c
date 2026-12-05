@@ -1369,16 +1369,20 @@ static void paint(SxWidget *w, SxCanvas *c)
     sx_text_fit(a, a->font_heading, *name ? name : "/", room, fit, sizeof fit);
     sx_text(c, a->font_heading, &t->fg, x, y, fit);
     y += sx_font_height(a->font_heading) + pad;
-    /* the details at the bottom */
+    /* the details at the bottom; in a short panel right under the name instead, never over it (the
+     * Gallery | Details bar and the name were drawn over in a small window: brobr), and the lines
+     * that don't fit below are left out */
     int lh = sx_font_height(a->font) + sx_px(a, 4);
     int dy = w->y + w->h - pad - p->n_detail * lh, lw = 0;
+    if (dy < y + pad / 2)
+        dy = y + pad / 2;
     for (int i = 0; i < p->n_detail; i++) {
         int k = sx_text_width(a, a->font, p->detail[i][0]);
         if (k > lw)
             lw = k;
     }
     sx_fill(c, &t->border, x, dy - pad / 2, room, 1);
-    for (int i = 0; i < p->n_detail; i++) {
+    for (int i = 0; i < p->n_detail && dy + (i + 1) * lh <= w->y + w->h; i++) {
         sx_text(c, a->font, &t->dim, x, dy + i * lh, p->detail[i][0]);
         sx_text_fit(a, a->font, p->detail[i][1], room - lw - pad, fit, sizeof fit);
         sx_text(c, a->font, &t->fg, x + lw + pad, dy + i * lh, fit);
