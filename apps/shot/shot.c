@@ -29,7 +29,6 @@
 #include <X11/Xutil.h>
 #include <X11/keysym.h>
 #include <X11/extensions/Xfixes.h>
-#include <dbus/dbus.h>
 #include <png.h>
 #include <limits.h>
 #include <stdint.h>
@@ -299,31 +298,7 @@ static int active_window(int *x, int *y, int *w, int *h)
 
 static void note(const char *summary, const char *body)
 {
-    DBusConnection *c = dbus_bus_get(DBUS_BUS_SESSION, NULL);
-    if (!c)
-        return;
-    dbus_connection_set_exit_on_disconnect(c, FALSE);
-    DBusMessage *m = dbus_message_new_method_call("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
-                                                  "org.freedesktop.Notifications", "Notify");
-    const char *app = "slynxshot", *icon = "slynxshot";
-    dbus_uint32_t replaces = 0;
-    dbus_int32_t timeout = 5000;
-    DBusMessageIter it, arr, d;
-    dbus_message_iter_init_append(m, &it);
-    dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &app);
-    dbus_message_iter_append_basic(&it, DBUS_TYPE_UINT32, &replaces);
-    dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &icon);
-    dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &summary);
-    dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &body);
-    dbus_message_iter_open_container(&it, DBUS_TYPE_ARRAY, "s", &arr);
-    dbus_message_iter_close_container(&it, &arr);
-    dbus_message_iter_open_container(&it, DBUS_TYPE_ARRAY, "{sv}", &d);
-    dbus_message_iter_close_container(&it, &d);
-    dbus_message_iter_append_basic(&it, DBUS_TYPE_INT32, &timeout);
-    dbus_message_set_no_reply(m, TRUE);
-    dbus_connection_send(c, m, NULL);
-    dbus_message_unref(m);
-    dbus_connection_flush(c);
+    sx_notify("slynxshot", "slynxshot", summary, body, 5000);
 }
 
 /* ---- choosing ---- */

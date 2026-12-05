@@ -6,7 +6,7 @@
  * desktop); no desktop, no notice. */
 #define _GNU_SOURCE
 #include "notice.h"
-#include <dbus/dbus.h>
+#include "slynx.h"
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -127,78 +127,14 @@ static void open_chat(const char *what)
 
 static int send_it(const char *summary, const char *body, const char *open_what)
 {
-    char addr[1024];
+    char addr[1024];                    /* the desktop's session bus (a job from cron has none of its own) */
     if (!bus_address(addr, sizeof addr))
         return 0;
-    DBusError err;
-    dbus_error_init(&err);
-    DBusConnection *c = dbus_connection_open_private(addr, &err);
-    if (!c || !dbus_bus_register(c, &err)) {
-        dbus_error_free(&err);
-        if (c) {
-            dbus_connection_close(c);
-            dbus_connection_unref(c);
-        }
-        return 0;
-    }
-    DBusMessage *m = dbus_message_new_method_call("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
-                                                  "org.freedesktop.Notifications", "Notify");
-    const char *app = "AIcoveSX", *icon = "system-run";
-    dbus_uint32_t replaces = 0;
-    dbus_int32_t timeout = open_what ? 30000 : 10000;   /* one to click stays a little longer */
-    DBusMessageIter it, arr, d;
-    dbus_message_iter_init_append(m, &it);
-    dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &app);
-    dbus_message_iter_append_basic(&it, DBUS_TYPE_UINT32, &replaces);
-    dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &icon);
-    dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &summary);
-    dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &body);
-    dbus_message_iter_open_container(&it, DBUS_TYPE_ARRAY, "s", &arr);
-    if (open_what) {                    /* a click on it: "default" */
-        const char *k = "default", *label = "Open the chat";
-        dbus_message_iter_append_basic(&arr, DBUS_TYPE_STRING, &k);
-        dbus_message_iter_append_basic(&arr, DBUS_TYPE_STRING, &label);
-    }
-    dbus_message_iter_close_container(&it, &arr);
-    dbus_message_iter_open_container(&it, DBUS_TYPE_ARRAY, "{sv}", &d);
-    dbus_message_iter_close_container(&it, &d);
-    dbus_message_iter_append_basic(&it, DBUS_TYPE_INT32, &timeout);
-    if (!open_what) {
-        dbus_message_set_no_reply(m, TRUE);
-        dbus_connection_send(c, m, NULL);
-        dbus_connection_flush(c);
-        dbus_message_unref(m);
-    } else {                            /* its number, then its click (or its end) waited for */
-        dbus_bus_add_match(c, "type='signal',interface='org.freedesktop.Notifications'", NULL);
-        DBusMessage *r = dbus_connection_send_with_reply_and_block(c, m, 5000, &err);
-        dbus_message_unref(m);
-        dbus_uint32_t id = 0;
-        if (!r || !dbus_message_get_args(r, &err, DBUS_TYPE_UINT32, &id, DBUS_TYPE_INVALID))
-            id = 0;
-        if (r)
-            dbus_message_unref(r);
-        dbus_error_free(&err);
-        time_t until = time(NULL) + 600;
-        while (id && time(NULL) < until && dbus_connection_read_write(c, 1000)) {
-            DBusMessage *s;
-            while (id && (s = dbus_connection_pop_message(c))) {
-                dbus_uint32_t sid = 0;
-                const char *key = NULL;
-                if (dbus_message_is_signal(s, "org.freedesktop.Notifications", "ActionInvoked") &&
-                    dbus_message_get_args(s, NULL, DBUS_TYPE_UINT32, &sid, DBUS_TYPE_STRING, &key, DBUS_TYPE_INVALID) &&
-                    sid == id) {
-                    if (key && !strcmp(key, "default"))
-                        open_chat(open_what);
-                    id = 0;
-                } else if (dbus_message_is_signal(s, "org.freedesktop.Notifications", "NotificationClosed") &&
-                           dbus_message_get_args(s, NULL, DBUS_TYPE_UINT32, &sid, DBUS_TYPE_INVALID) && sid == id) {
-                    id = 0;
-                }
-                dbus_message_unref(s);
-            }
-        }
-    }
-    dbus_connection_close(c);
-    dbus_connection_unref(c);
-    return 1;
+    SxNotify n = { .app = "AIcoveSX", .icon = "system-run", .summary = summary, .body = body,
+                   .timeout_ms = open_what ? 30000 : 10000,         /* one to click stays a little longer */
+                   .click = open_what ? "Open the chat" : NULL, .wait = open_what ? 600 : 0, .bus = addr };
+    int r = sx_notify_full(&n);
+    if (r == 2)                         /* clicked: that chat opens */
+        open_chat(open_what);
+    return r > 0;
 }

@@ -52,7 +52,7 @@ libslynx_map = meson.current_source_dir() / 'lib' / 'libslynx.map'
 libslynx = shared_library('slynx',
   'lib/app.c', 'lib/theme.c', 'lib/window.c', 'lib/draw.c', 'lib/widget.c',
   'lib/w_basic.c', 'lib/w_input.c', 'lib/w_wheel.c', 'lib/w_text.c', 'lib/w_code.c', 'lib/clip.c', 'lib/dnd.c', 'lib/apps.c', 'lib/spawn.c', 'lib/run.c', 'lib/str.c', 'lib/json.c', 'lib/dbus.c', 'lib/settings.c', 'lib/w_list.c', 'lib/menu.c', 'lib/w_fold.c',
-  'lib/w_sidebar.c', 'lib/scroll.c', 'lib/w_suggest.c', 'lib/w_font.c', 'lib/w_color.c', 'lib/w_colorpick.c', 'lib/palette.c', 'lib/termtheme.c', 'lib/w_preview.c', 'lib/w_tabs.c', 'lib/ask.c', 'lib/trash.c', 'lib/w_thumb.c', 'lib/image.c', 'lib/icon.c', 'lib/text.c', 'lib/pic.c', 'lib/crash.c', 'lib/w_tree.c', 'lib/tip.c', 'lib/touch.c', 'lib/sysinfo.c', 'lib/gpu.c', 'lib/secret.c', 'lib/servers.c',
+  'lib/w_sidebar.c', 'lib/scroll.c', 'lib/w_suggest.c', 'lib/w_font.c', 'lib/w_color.c', 'lib/w_colorpick.c', 'lib/palette.c', 'lib/termtheme.c', 'lib/notify.c', 'lib/w_preview.c', 'lib/w_tabs.c', 'lib/ask.c', 'lib/trash.c', 'lib/w_thumb.c', 'lib/image.c', 'lib/icon.c', 'lib/text.c', 'lib/pic.c', 'lib/crash.c', 'lib/w_tree.c', 'lib/tip.c', 'lib/touch.c', 'lib/sysinfo.c', 'lib/gpu.c', 'lib/secret.c', 'lib/servers.c',
   dependencies : [x11, xi, xft, xrender, fontconfig, xcomposite, libpng, dependency('libjpeg'), dependency('libwebp'), m,
                   dependency('xrandr'),       # popups and tooltips stay on the monitor they open on
                   dependency('dbus-1')],
@@ -131,7 +131,7 @@ configure_file(input : 'data/dbus/org.slynx.miller.FileManager1.service.in', out
 slynxedit_exe = executable('slynxedit', 'apps/edit/main.c', dependencies : [slynx], install : true)
 slynxview_exe = executable('slynxview', 'apps/view/view.c', dependencies : [slynx, m], install : true)   # pictures (apps/view)
 slynxshot_exe = executable('slynxshot', 'apps/shot/shot.c',
-  dependencies : [slynx, dependency('xfixes'), dependency('libpng'), dependency('dbus-1')], install : true)
+  dependencies : [slynx, dependency('xfixes'), dependency('libpng')], install : true)
 slynxtraffic_exe = executable('slynxtraffic', 'apps/traffic/main.c', dependencies : [slynx], install : true,
   c_args : ['-DLIBEXECDIR="' + libexecdir + '"'])
 # the window manager is also the compositor: X.Org's own extensions, nothing else
@@ -185,7 +185,7 @@ slynxnav_exe = executable('slynxnav', 'apps/nav/main.c', 'apps/nav/conf.c', 'app
 # AIcoveSX: personas and the chat with them, on the model slynxsys runs (apps/aicovesx)
 aicovesx_exe = executable('aicovesx', 'apps/aicovesx/main.c', 'apps/aicovesx/persona.c', 'apps/aicovesx/stream.c', 'apps/aicovesx/chat.c',
   'apps/aicovesx/editor.c', 'apps/aicovesx/face.c', 'apps/aicovesx/history.c', 'apps/aicovesx/log.c', 'apps/aicovesx/jobs.c', 'apps/aicovesx/jobwin.c', 'apps/aicovesx/aitools.c', 'apps/aicovesx/picwin.c', 'apps/aicovesx/plist.c', 'apps/aicovesx/notice.c', 'apps/aicovesx/md.c', 'apps/aicovesx/voice.c', 'apps/aicovesx/longchat.c', 'apps/aicovesx/knowledge.c', 'apps/aicovesx/knowwin.c', 'apps/aicovesx/files.c', 'apps/aicovesx/writing.c', 'apps/aicovesx/writewin.c', 'apps/aicovesx/never.c', 'apps/aicovesx/export.c', 'apps/aicovesx/talk.c', 'apps/aicovesx/suggest.c', 'apps/aicovesx/memory.c', 'apps/aicovesx/memwin.c', 'apps/slynxsys/form.c', 'apps/slynxsys/dialog.c', 'apps/slynxsys/llama.c', 'apps/slynxsys/tools.c', 'apps/slynxsys/remote.c',
-  dependencies : [slynx, dependency('dbus-1')], install : true)
+  dependencies : [slynx], install : true)
 
 # lesson 1: a window with text in it
 executable('hello', 'examples/hello.c', dependencies : [x11, xft])

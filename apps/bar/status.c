@@ -580,33 +580,8 @@ void status_clip_pick(int i)
 /* ======== a message ======== */
 void status_notify(const char *summary, const char *body)
 {
-    DBusConnection *c = dbus_bus_get(DBUS_BUS_SESSION, NULL);
-    if (!c) {
+    if (!sx_notify("slynxbar", "", summary, body, -1))     /* no session bus: said at least here */
         fprintf(stderr, "slynxbar: %s: %s\n", summary, body);
-        return;
-    }
-    DBusMessage *m = dbus_message_new_method_call("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
-                                                  "org.freedesktop.Notifications", "Notify");
-    const char *app = "slynxbar", *icon = "";
-    dbus_uint32_t id = 0;
-    dbus_int32_t timeout = -1;
-    DBusMessageIter it, sub;
-    dbus_message_iter_init_append(m, &it);
-    dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &app);
-    dbus_message_iter_append_basic(&it, DBUS_TYPE_UINT32, &id);
-    dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &icon);
-    dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &summary);
-    dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &body);
-    dbus_message_iter_open_container(&it, DBUS_TYPE_ARRAY, "s", &sub);
-    dbus_message_iter_close_container(&it, &sub);
-    dbus_message_iter_open_container(&it, DBUS_TYPE_ARRAY, "{sv}", &sub);
-    dbus_message_iter_close_container(&it, &sub);
-    dbus_message_iter_append_basic(&it, DBUS_TYPE_INT32, &timeout);
-    dbus_message_set_no_reply(m, TRUE);
-    dbus_connection_send(c, m, NULL);
-    dbus_connection_flush(c);
-    dbus_message_unref(m);
-    dbus_connection_unref(c);
 }
 
 void status_start(SxApp *app, void (*changed)(void))

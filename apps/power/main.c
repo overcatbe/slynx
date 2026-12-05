@@ -63,39 +63,9 @@ static dbus_uint32_t NEXT_COOKIE = 1;
 /* ---- telling: a notification (slynxnote shows it) ---- */
 static void notify(const char *summary, const char *body, int urgent)
 {
-    if (!SES)
-        return;
-    DBusMessage *m = dbus_message_new_method_call("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
-                                                  "org.freedesktop.Notifications", "Notify");
-    const char *app = "slynx-power", *icon = "battery";
-    dbus_uint32_t replaces = 0;
-    dbus_int32_t timeout = urgent ? 0 : 6000;
-    DBusMessageIter it, arr, d, e, v;
-    dbus_message_iter_init_append(m, &it);
-    dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &app);
-    dbus_message_iter_append_basic(&it, DBUS_TYPE_UINT32, &replaces);
-    dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &icon);
-    dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &summary);
-    dbus_message_iter_append_basic(&it, DBUS_TYPE_STRING, &body);
-    dbus_message_iter_open_container(&it, DBUS_TYPE_ARRAY, "s", &arr);
-    dbus_message_iter_close_container(&it, &arr);
-    dbus_message_iter_open_container(&it, DBUS_TYPE_ARRAY, "{sv}", &d);
-    if (urgent) {
-        const char *k = "urgency";
-        unsigned char u = 2;
-        dbus_message_iter_open_container(&d, DBUS_TYPE_DICT_ENTRY, NULL, &e);
-        dbus_message_iter_append_basic(&e, DBUS_TYPE_STRING, &k);
-        dbus_message_iter_open_container(&e, DBUS_TYPE_VARIANT, "y", &v);
-        dbus_message_iter_append_basic(&v, DBUS_TYPE_BYTE, &u);
-        dbus_message_iter_close_container(&e, &v);
-        dbus_message_iter_close_container(&d, &e);
-    }
-    dbus_message_iter_close_container(&it, &d);
-    dbus_message_iter_append_basic(&it, DBUS_TYPE_INT32, &timeout);
-    dbus_message_set_no_reply(m, TRUE);
-    dbus_connection_send(SES, m, NULL);
-    dbus_message_unref(m);
-    dbus_connection_flush(SES);
+    SxNotify n = { .app = "slynx-power", .icon = "battery", .summary = summary, .body = body,
+                   .timeout_ms = urgent ? 0 : 6000, .urgent = urgent };     /* urgent: stays until clicked */
+    sx_notify_full(&n);
 }
 
 /* ---- elogind ---- */

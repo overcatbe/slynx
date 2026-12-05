@@ -159,6 +159,18 @@ void sx_unwatch(SxApp *app, int fd);
 /* dbus.c: a D-Bus connection in the main loop; lost(app) when the bus goes away (may be NULL) */
 struct DBusConnection;
 int sx_dbus_watch(SxApp *app, struct DBusConnection *c, void (*lost)(SxApp *app));        /* not any more (before closing it) */
+/* notify.c: a notification (slynxnote or any other server); 0 not shown, 1 shown, 2 shown and
+ * clicked (only with click and wait) */
+typedef struct {
+    const char *app, *icon, *summary, *body;
+    int timeout_ms;                     /* -1: the server's; 0: until clicked away */
+    int urgent;                         /* urgency critical (a battery about to die) */
+    const char *click;                  /* a label for clicking it (the "default" action); NULL none */
+    int wait;                           /* seconds to wait for that click; 0: don't */
+    const char *bus;                    /* the session bus address; NULL: this session's */
+} SxNotify;
+int sx_notify_full(const SxNotify *n);
+int sx_notify(const char *app, const char *icon, const char *summary, const char *body, int timeout_ms);
 /* the clipboard (clip.c): text to it, for other programs' Paste; clear_ms > 0: gone again after
  * that long, if nothing else was copied meanwhile (a password). sx_main hands it the requests. */
 void sx_clip_set(SxApp *app, const char *text, int clear_ms);
