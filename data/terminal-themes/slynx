@@ -1,6 +1,6 @@
-# Lynx: slynx's own colours on near-black: the logo's yellow #d4ff02 and cyan #02d4ff, a minty green,
+# slynx: slynx's own colours on near-black: the logo's yellow #d4ff02 and cyan #02d4ff, a minty green,
 # a bright blue, a hot pink, a violet.
-name       = Lynx
+name       = slynx
 background = #0b0d0e
 foreground = #e2e8e4
 color0  = #1a1e20

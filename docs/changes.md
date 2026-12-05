@@ -27,7 +27,7 @@ The downloads, with the full lists, are on the
   fullscreen one is in front keeps the bars right; an autohidden bar doesn't pop over a fullscreen
   window when the mouse touches the edge.
 - **Terminal themes** (SCerovec): slynxterm's colours are their own now, apart from the desktop theme.
-  Night, Paper, Solarized dark and light (credited: slynxsys → Documentation, Credits), Lynx (the
+  Night, Paper, Solarized dark and light (credited: slynxsys → Documentation, Credits), slynx (the
   logo's yellow and cyan), Mars, Theme colours; your own from the colour wheel (red and green stay the
   desktop theme's), every colour editable with a warning where one is hard to read, a live preview;
   Save as…, Import…, Export…. All 16 colours change (before: only background and text). Nothing
