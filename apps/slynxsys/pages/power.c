@@ -30,7 +30,7 @@ static struct {
     PowerConf c;
     SxWidget *charge, *energy, *rate, *limit, *light;
     SxWidget *dim[2], *off[2], *lock[2], *sleep[2], *lid[2];
-    SxWidget *dim_to, *button, *warn, *low, *lock_sleep, *lock_fortune, *limit_dd, *boot;
+    SxWidget *dim_to, *button, *warn, *low, *lock_sleep, *limit_dd, *boot;
     unsigned token;
     int boot_busy;
     const char *min_names[N_MIN + 1];
@@ -255,7 +255,6 @@ static void load(SysForm *f)
     sx_dropdown_set(P.warn, pick(WARN, 5, P.c.low_warn));
     sx_dropdown_set(P.low, pick(LOW, 5, P.c.low_sleep));
     sx_check_set(P.lock_sleep, P.c.lock_sleep);
-    sx_check_set(P.lock_fortune, P.c.lock_fortune);
     form_show_group(f, G_ACPID, acpid_shuts_down());
     sx_dropdown_set(P.limit_dd, pick(LIMIT, 6, P.c.charge_limit));
     boot_show();
@@ -284,7 +283,6 @@ static int apply(SysForm *f, char *msg, int len)
     P.c.low_warn = WARN[sx_dropdown_get(P.warn)];
     P.c.low_sleep = LOW[sx_dropdown_get(P.low)];
     P.c.lock_sleep = sx_check_get(P.lock_sleep);
-    P.c.lock_fortune = sx_check_get(P.lock_fortune);
     P.c.charge_limit = LIMIT[sx_dropdown_get(P.limit_dd)];
     int ok = power_conf_save(&P.c);
     if (ok && !P.c.charge_limit && boot_on() && !P.boot_busy)
@@ -384,15 +382,12 @@ static void build(SysForm *f)
     P.lock_sleep = sx_check_new(win, _("Lock the screen before every sleep"), 1);
     sx_widget_on_change(P.lock_sleep, on_change, NULL);
     form_row(f, NULL, P.lock_sleep);
-    P.lock_fortune = sx_check_new(win, _("A fortune on the lock screen"), 1);
-    sx_widget_on_change(P.lock_fortune, on_change, NULL);
-    form_row(f, NULL, P.lock_fortune);
     form_group(f, 0);
 }
 
 const SysPage page_power = {
     .area = N_("System"), .name = N_("Power"), .id = "system/power",
-    .words = "power battery energy brightness screen sleep suspend lock lid button idle dim charge limit fortune "
+    .words = "power battery energy brightness screen sleep suspend lock lid button idle dim charge limit "
              "laptop backlight boot",
     .about = "The battery, the screen's brightness, and what happens when you leave the computer alone, "
                 "close the lid or press the power button.",

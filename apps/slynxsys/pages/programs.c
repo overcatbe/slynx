@@ -7,6 +7,7 @@
  *   millerSX    here: ~/.config/slynx/miller (hidden, folders, columns, gallery, helpers)
  *   slynxedit      here: ~/.config/slynx/edit (tab width, spaces)
  *   slynxshot      here: ~/.config/slynx/shot (folder, the keys, what happens after)
+ *   slynxlock      here: ~/.config/slynx/lock (the fortune under the line; when it locks: Power)
  *
  * millerSX's and slynxedit's are their own settings (~/.config/slynx/miller, …/edit: what a
  * program does, not the theme's look), bound to their controls (form_setting_*); Apply writes the
@@ -705,6 +706,25 @@ const SysPage page_clip = {
     .words = "slynxclip clipboard copy paste history keep manager",
     .about = "The clipboard keeper: what you copied stays; its history, if you want one.",
     .build = build_clip, .load = form_theme_load, .apply = form_theme_apply,
+};
+
+/* slynxlock: the locked screen, what it shows besides the password line (when it locks: Power) */
+static void build_lock(SysForm *f)
+{
+    form_heading(f, N_("Under the password line"));
+    form_setting_check(f, N_("A fortune"), "lock", "fortune", 1);
+    form_text(f, N_("From fortune (bsd-games, fortune-mod) when it's installed, a new one every time. "
+                 "Switched off, it isn't even run."));
+    form_column(f, 1);
+    form_heading(f, N_("When it locks"));
+    form_text(f, N_("After how long, before every sleep and when the lid closes: System → Power."));
+}
+
+const SysPage page_lock = {
+    .area = N_("Desktop"), .name = N_("slynxlock"), .id = "desktop/programs/slynxlock",
+    .words = "slynxlock lock screen locked password fortune cookie quote bsd-games",
+    .about = "The locked screen: what it shows besides the password line.",
+    .build = build_lock, .load = form_theme_load, .apply = form_theme_apply,
 };
 
 /* ---- slynxcal's holidays: Fetch now (only here: slynxcal never goes online). This year and the
@@ -1419,6 +1439,7 @@ static const SysTab PROGRAM_TABS[] = {
     { "slynxshot", &page_shot, NULL },
     { "slynxclip", &page_clip, NULL },
     { "slynxcal", &page_cal, NULL },
+    { "slynxlock", &page_lock, NULL },
 };
 
 const SysPage page_programs = {

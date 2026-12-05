@@ -162,7 +162,7 @@ slynxbar_exe = executable('slynxbar', 'apps/bar/bar.c', 'apps/bar/status.c', 'ap
   include_directories : include_directories('apps/nav', 'apps/control', 'apps/slynxsys', 'apps/power'),
   dependencies : [slynx, dependency('dbus-1'), dependency('libpulse'), dependency('threads'), dependency('xfixes'), m],
   install : true)
-slynxlock_exe = executable('slynxlock', 'apps/lock/main.c', 'apps/power/powerconf.c', dependencies : [slynx, dependency('pam')], install : true)
+slynxlock_exe = executable('slynxlock', 'apps/lock/main.c', dependencies : [slynx, dependency('pam')], install : true)
 slynxhandle_exe = executable('slynxhandle', 'apps/handle/handle.c', dependencies : [slynx, dependency('xext')], install : true)   # touch mode's handle
 slynxsvg_exe = executable('slynxsvg', 'apps/svg/main.c', dependencies : [slynx, m], install : true)   # pull the points of an SVG
 # the PAM module: the login password opens slynx-keyring (installed under the prefix; the

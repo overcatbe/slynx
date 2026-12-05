@@ -24,7 +24,6 @@
  *
  * Started by slynx-power (idle, lid, before sleeping), slynxnav's "Lock screen", or by hand. */
 #include "slynx.h"
-#include "../power/power.h"
 #include <X11/Xatom.h>
 #include <X11/XKBlib.h>
 #include <errno.h>
@@ -698,10 +697,8 @@ static void fortune_got(SxApp *app, int code, const char *out, void *data)
 static void fortune_ask(void)
 {
     static char path[PATH_MAX];
-    PowerConf pc;
-    power_conf_load(&pc);
-    if (!pc.lock_fortune)
-        return;                         /* switched off (slynxsys → Power): fortune isn't even run */
+    if (!sx_setting_bool("lock", "fortune", 1))
+        return;                         /* switched off (slynxsys → Programs → slynxlock): not even run */
     if (!*path && !sx_which("fortune", path, sizeof path)) {
         if (access("/usr/games/fortune", X_OK) != 0)
             return;                     /* none: nothing, no word about it */
