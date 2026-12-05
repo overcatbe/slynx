@@ -40,6 +40,9 @@ Ein farbiger Name ist hier ein Link: Ein Klick öffnet diese Seite.
 - [slynxshot](page:desktop/programs/slynxshot): was die Ausschnitt- und die Print-Taste aufnehmen, und wohin es geht.
 - [slynxclip](page:desktop/programs/slynxclip): Was du kopiert hast, bleibt, wenn sein Programm schließt; ein
   Verlauf kopierter Texte, wenn du einen willst.
+- [slynxvault](page:desktop/programs/slynxvault): deine Passwörter. Hier legt man den Tresor an
+  (sein Master-Passwort); dann die Liste, Importieren … (pass, der Schlüsselbund, Chromium, eine CSV),
+  Exportieren …, und wann er sich sperrt.
 
 ## System: der Rechner
 
@@ -89,7 +92,7 @@ aus, bevor du speicherst. Sie sind Dateien in ~/.config/slynx/tools.
   Hochfahren startet (aus, bis du ihn einschaltest).
 - [Updates](page:security/updates): auf Slackware, was slackpkg aktualisieren würde, Sicherheitskorrekturen zuerst;
   anderswo das eigene Update-Programm des Systems.
-- [Passwörter & Schlüsselbund](page:security/keyring): der Schlüsselbund, in dem Programme ihre eigenen Geheimnisse aufbewahren: Ausschalten… oder
+- [Passwörter & Schlüsselbund](page:security/keyring): der Schlüsselbund, in dem Programme ihre eigenen Geheimnisse aufbewahren, und alles darin (Chromiums Eintrag klappt zu seinen gespeicherten Zugängen auf): Ausschalten… oder
   Löschen… (ab der nächsten Anmeldung; es fragt vorher und sagt, wer die Geheimnisse der Programme dann aufbewahrt).
 
 ## Server: was dieser Rechner anbietet und erreicht

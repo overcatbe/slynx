@@ -43,6 +43,9 @@ Changes show at once in every slynx program.
 - [slynxshot](page:desktop/programs/slynxshot): what the snip and Print keys take, and where it goes.
 - [slynxclip](page:desktop/programs/slynxclip): what you copied stays when its program closes; a
   history of copied texts, if you want one.
+- [slynxvault](page:desktop/programs/slynxvault): your passwords. A new user makes the vault here
+  (its master password); then the list, Import… (pass, the keyring, Chromium, a CSV), Export…,
+  and when it locks itself.
 
 ## System: the machine
 
@@ -92,7 +95,7 @@ They're files in ~/.config/slynx/tools.
   guard starts at boot (off unless you switch it on).
 - [Updates](page:security/updates): on Slackware what slackpkg would update, security fixes first;
   elsewhere the system's own updater.
-- [Passwords & keyring](page:security/keyring): the keyring, where programs keep their own secrets: Switch it off… or Delete it…
+- [Passwords & keyring](page:security/keyring): the keyring, where programs keep their own secrets, and everything in it (Chromium's entry folds open to its saved logins): Switch it off… or Delete it…
   (from the next login; it asks first and says who keeps programs' secrets then).
 
 ## Server: what this machine serves and reaches
