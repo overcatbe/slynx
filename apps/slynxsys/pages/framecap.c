@@ -99,10 +99,8 @@ static void xorg_log(char *out, size_t n)
     *out = 0;
     for (int i = 0; i < 3; i++) {
         struct stat st;
-        if (stat(cand[i], &st) == 0 && st.st_mtime > best) {
-            best = st.st_mtime;
-            snprintf(out, n, "%s", cand[i]);
-        }
+        if (stat(cand[i], &st) == 0 && st.st_mtime > best && sx_fitsn(out, n, "%s", cand[i]))
+            best = st.st_mtime;             /* only a path that fits whole */
     }
 }
 

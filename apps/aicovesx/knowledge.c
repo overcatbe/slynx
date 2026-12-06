@@ -436,15 +436,15 @@ static char *text_of(const char *path)
     else if (ext_in(path, CONVERTED)) {
         char dir[4096], cached[4200];
         const char *slash = strrchr(path, '/');
-        snprintf(dir, sizeof dir, "%.*s/%s", (int) (slash ? slash - path : 0), path, CACHE);
-        snprintf(cached, sizeof cached, "%s/%s.txt", dir, slash ? slash + 1 : path);
+        int cache = sx_fits(dir, "%.*s/%s", (int) (slash ? slash - path : 0), path, CACHE) &&
+                    sx_fits(cached, "%s/%s.txt", dir, slash ? slash + 1 : path);   /* too long: converted, not cached */
         struct stat cs;
-        if (stat(cached, &cs) == 0 && (cs.st_mtim.tv_sec > st.st_mtim.tv_sec ||
+        if (cache && stat(cached, &cs) == 0 && (cs.st_mtim.tv_sec > st.st_mtim.tv_sec ||
                                        (cs.st_mtim.tv_sec == st.st_mtim.tv_sec && cs.st_mtim.tv_nsec >= st.st_mtim.tv_nsec)))
             text = read_all(cached, NULL);
         if (!text) {
             text = convert(path);
-            if (text) {
+            if (text && cache) {
                 sx_mkdirs(dir, 0755);
                 FILE *f = fopen(cached, "we");
                 if (f) {

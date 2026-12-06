@@ -61,7 +61,8 @@ static void read_machines(void)
             known = !strcmp(P.h[k].name, hosts[i]);
         if (!known) {
             memset(&P.h[P.n], 0, sizeof P.h[0]);
-            snprintf(P.h[P.n++].name, sizeof P.h[0].name, "%s", hosts[i]);
+            if (sx_fits(P.h[P.n].name, "%s", hosts[i]))  /* a cut host name is another machine */
+                P.n++;
         }
     }
     for (int k = 0; k < P.n; k++) {

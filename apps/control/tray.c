@@ -82,7 +82,8 @@ static void split(const char *entry, TrayItem *t)
 {
     const char *slash = strchr(entry, '/');
     if (!slash) {
-        snprintf(t->service, sizeof t->service, "%s", entry);
+        if (!sx_fits(t->service, "%s", entry))  /* a cut bus name is another program */
+            *t->service = 0;
         snprintf(t->path, sizeof t->path, "/StatusNotifierItem");
         return;
     }

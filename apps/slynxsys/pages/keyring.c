@@ -496,7 +496,7 @@ static void kl_read(void)
         const char *l = *KL.it[i].label ? KL.it[i].label : _("unnamed");
         if (sx_secret_attr(&KL.it[i], "application", app, sizeof app) && *app) {
             app[0] = (char) toupper((unsigned char) app[0]);
-            snprintf(KL.names[i], sizeof KL.names[i], "%s · %s", app, l);
+            snprintf(KL.names[i], sizeof KL.names[i], "%.60s · %.200s", app, l);   /* shown */
             if (!strcasecmp(app, "chromium"))
                 KL.chromium = i;
         } else {

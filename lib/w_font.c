@@ -516,7 +516,7 @@ static void unparse(SxFontChooser *fc)
 
 static void show_size(SxFontChooser *fc)
 {
-    char n[8];
+    char n[16];
     snprintf(n, sizeof n, "%d", fc->size);
     sx_entry_set(fc->size_w, n);
 }

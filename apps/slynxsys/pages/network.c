@@ -343,7 +343,7 @@ static void on_tab(SxWidget *w, void *data)
 static void say(int ok, const char *done, const char *err)
 {
     char msg[400];
-    snprintf(msg, sizeof msg, "%s", ok ? done : err);
+    snprintf(msg, sizeof msg, "%.*s", (int) sizeof msg - 1, ok ? done : err);   /* shown */
     sys_status(msg);
 }
 

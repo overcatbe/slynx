@@ -118,7 +118,8 @@ static void bible_path(const WrProject *p, const char *name, char *out, size_t n
 {
     char d[1200];
     bible_dir(p, d, sizeof d);
-    snprintf(out, n, "%s/%s", d, name);
+    if (!sx_fitsn(out, n, "%s/%s", d, name))
+        *out = 0;
 }
 
 static char *read_all(const char *path)

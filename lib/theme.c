@@ -694,7 +694,7 @@ static const char *const PERSONAL[] = {
  * those it lacks added at the end */
 static int fonts_into(const char *path)
 {
-    char tmp[1200], line[512];
+    char tmp[1408], line[512];          /* the path (1400 at most) and ".new" */
     snprintf(tmp, sizeof tmp, "%s.new", path);
     FILE *in = fopen(path, "r"), *out = in ? fopen(tmp, "w") : NULL;
     if (!out) {

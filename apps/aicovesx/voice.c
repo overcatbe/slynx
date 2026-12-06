@@ -64,10 +64,10 @@ int voice_profiles(char (*names)[96], int max)
         return 0;
     char dir[700];
     const char *home = getenv("HOME");
-    if (t.folder[0] == '~')
-        snprintf(dir, sizeof dir, "%s%s/voice_profiles", home ? home : "", t.folder + 1);
-    else
-        snprintf(dir, sizeof dir, "%s/voice_profiles", t.folder);
+    int fits = t.folder[0] == '~' ? sx_fits(dir, "%s%s/voice_profiles", home ? home : "", t.folder + 1)
+                                  : sx_fits(dir, "%s/voice_profiles", t.folder);
+    if (!fits)
+        *dir = 0;                       /* too long: no folder, never a cut one */
     DIR *d = opendir(dir);
     if (!d)
         return 0;

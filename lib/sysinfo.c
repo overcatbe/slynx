@@ -64,7 +64,7 @@ void hw_read(HwInfo *h)
                     v++;
                     v[strcspn(v, "\"")] = 0;
                 }
-                snprintf(h->os, sizeof h->os, "%s", v);
+                snprintf(h->os, sizeof h->os, "%.*s", (int) sizeof h->os - 1, v);   /* shown */
             }
         fclose(f);
     }

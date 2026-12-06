@@ -95,8 +95,8 @@ void compare_open(SxApp *a, const char *x, const char *y)
         sx_sh_quote(y, qy, sizeof qy);
         if (!*qx || !*qy)
             return;
-        snprintf(cmd, sizeof cmd, "%s %s %s", want, qx, qy);
-        sx_spawn_sh(cmd, NULL);
+        if (sx_fits(cmd, "%s %s %s", want, qx, qy))  /* a cut command would run something else */
+            sx_spawn_sh(cmd, NULL);
         return;
     }
     static const char *const TOOLS[] = { "meld", "kdiff3", "kompare", "diffuse" };

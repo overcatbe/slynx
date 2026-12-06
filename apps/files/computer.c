@@ -134,7 +134,7 @@ int computer_list(Disk **out)
         const char *base = strrchr(e->mnt_dir, '/');
         snprintf(d.label, sizeof d.label, "%s", !strcmp(e->mnt_dir, "/") ? _("File System") : base ? base + 1 : e->mnt_dir);
         if (net && base && !strncmp(base + 1, "rsh:", 4) && strstr(e->mnt_dir, "/slynx/net/"))
-            snprintf(d.label, sizeof d.label, "%.200s (rsh)", base + 5);   /* never taken for ssh */
+            snprintf(d.label, sizeof d.label, "%.100s (rsh)", base + 5);   /* never taken for ssh */
         if (net && base && !strncmp(base + 1, "smb:", 4) && strstr(e->mnt_dir, "/slynx/net/")) {
             const char *rest = base + 5, *last = strrchr(rest, ':');   /* smb:nas:music → nas/music */
             if (last)

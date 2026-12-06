@@ -157,7 +157,7 @@ void picwin_open(const char *dir, const char *lora, const char *picture,
     sscanf(used, "%299s %199s", ufile, utrig);
     sscanf(lora ? lora : "", "%299s %199s", pfile, ptrig);
     for (int i = 0; i < n; i++)
-        snprintf(w->lora_files[w->n_loras++], 200, "%s", files[i]);
+        w->n_loras += sx_fitsn(w->lora_files[w->n_loras], 200, "%s", files[i]);   /* a cut name: left out */
     const char *const extra[2] = { ufile, pfile };
     for (int k = 0; k < 2; k++) {   /* one that isn't in the folder (any more) still shows */
         int have = !*extra[k];

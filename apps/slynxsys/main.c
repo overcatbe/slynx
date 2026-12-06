@@ -355,7 +355,7 @@ static void open_page(Sys *s, int i)
     s->page = i;
     const SysPage *g = PAGES[i], *p = g;
     const char *sub = NULL, *title = g->name;
-    char w1[64] = "", *w2 = NULL;   /* what was asked for: "Startup/services" */
+    char w1[128] = "", *w2 = NULL;  /* what was asked for: "Startup/services" */
     snprintf(w1, sizeof w1, "%s", TAB_WANTED);
     if ((w2 = strchr(w1, '/')))
         *w2++ = 0;

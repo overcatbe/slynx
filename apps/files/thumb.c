@@ -150,7 +150,8 @@ int thumb_make(const char *path, int size, char *out, size_t n, int *temp)
         mkdir(root, 0700);
         snprintf(dir, sizeof dir, "%s/%s", root, BUCKETS[k].dir);
         mkdir(dir, 0700);
-        snprintf(tmp, sizeof tmp, "%s/.millersx-XXXXXX", dir);
+        if (!sx_fits(tmp, "%s/.millersx-XXXXXX", dir))
+            return 0;                       /* no room for a temporary file: no thumbnail (the icon then) */
         int fd = mkstemp(tmp);
         if (fd >= 0) {
             close(fd);

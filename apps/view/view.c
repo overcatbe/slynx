@@ -90,7 +90,8 @@ static void read_folder(const char *picked)
 
 static void path_of(int i, char *out, size_t n)
 {
-    snprintf(out, n, "%s/%s", strcmp(V.dir, "/") ? V.dir : "", V.files[i]);
+    if (!sx_fitsn(out, n, "%s/%s", strcmp(V.dir, "/") ? V.dir : "", V.files[i]))
+        *out = 0;                       /* too long: no path, never a cut one (another picture) */
 }
 
 /* ---- the picture ---- */

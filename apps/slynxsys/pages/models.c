@@ -261,7 +261,7 @@ static void fill(void)
         int k = P.n_rows++;
         P.idx_kind[k] = K_LAUNCHER, P.idx[k] = i;
         /* TRANSLATORS: "on " goes before a machine's name: the model runs on that machine */
-        snprintf(P.text[k], sizeof P.text[0], "%s%.100s%s\t%s%.150s\t%.140s", i == rl ? "● " : "", x->name,
+        snprintf(P.text[k], sizeof P.text[0], "%s%.100s%s\t%s%.120s\t%.120s", i == rl ? "● " : "", x->name,
                  *x->eyes ? "  👁" : "",       /* it sees: an eyes file (mmproj) */
                  *x->host ? _("on ") : "", *x->host ? x->host : x->present ? x->model : _("the model file is missing"),
                  x->desc);

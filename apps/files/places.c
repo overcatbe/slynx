@@ -285,7 +285,7 @@ static const char *label_of(Mark *k)
         if (!slash || !slash[1])
             snprintf(out, 300, "%.*s", hl, host);
         else
-            snprintf(out, 300, "%.*s: %s", hl, host, base(k->path));
+            snprintf(out, 300, "%.*s: %.200s", hl, host, base(k->path));   /* shown */
         return out;
     }
     return base(k->path);

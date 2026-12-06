@@ -11,6 +11,7 @@
  *   running  a process called httpd, apache2 or nginx
  *   service  the system's service for it (../svc.c): rc.httpd, apache2, httpd, nginx … */
 #define _GNU_SOURCE
+#include "fits.h"
 #include "webdet.h"
 #include "svc.h"
 #include <ctype.h>
@@ -52,7 +53,8 @@ static void find_service(WebServer *w, const char *const *names)
     for (const char *const *want = names; *want && !*w->service; want++)
         for (int i = 0; i < n; i++)
             if (!strcmp(s[i].name, *want)) {
-                snprintf(w->service, sizeof w->service, "%s", s[i].name);
+                if (!sx_fits(w->service, "%s", s[i].name))   /* a cut name is another service */
+                    *w->service = 0;
                 break;
             }
 }

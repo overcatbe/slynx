@@ -10,6 +10,7 @@
  *
  * The brightness file belongs to root; elogind sets it for the session that asks
  * (org.freedesktop.login1.Session.SetBrightness), so no root and no udev rule. */
+#include "fits.h"
 #include "power.h"
 #include <dbus/dbus.h>
 #include <dirent.h>
@@ -117,9 +118,8 @@ static int backlight_dir(char *dir, size_t n, char *name, size_t nn)
     int found = 0;
     while (!found && (e = readdir(d)))
         if (e->d_name[0] != '.') {
-            snprintf(dir, n, "/sys/class/backlight/%s", e->d_name);
-            snprintf(name, nn, "%s", e->d_name);
-            found = 1;
+            if (sx_fitsn(dir, n, "/sys/class/backlight/%s", e->d_name) && sx_fitsn(name, nn, "%s", e->d_name))
+                found = 1;                      /* a cut name is another device */
         }
     closedir(d);
     return found;

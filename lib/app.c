@@ -282,7 +282,8 @@ void sx_language_init(void)
     sx_user_locale_dir(user, sizeof user);
     snprintf(mo, sizeof mo, "%s/%s/LC_MESSAGES/slynx.mo", SLYNX_LOCALEDIR, LANG_CHOSEN);
     int installed = access(mo, R_OK) == 0;
-    snprintf(mo, sizeof mo, "%s/%s/LC_MESSAGES/slynx.mo", user, LANG_CHOSEN);
+    if (!sx_fits(mo, "%s/%s/LC_MESSAGES/slynx.mo", user, LANG_CHOSEN))
+        *mo = 0;                        /* too long: not there */
     bindtextdomain("slynx", !installed && access(mo, R_OK) == 0 ? user : SLYNX_LOCALEDIR);
     bind_textdomain_codeset("slynx", "UTF-8");
     textdomain("slynx");

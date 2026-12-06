@@ -95,7 +95,7 @@ static void read_trash(const char *trash, const char *top, TrashItem **items, in
                 else
                     snprintf(it->from, sizeof it->from, "%.2000s/%.2000s", strcmp(top, "/") ? top : "", p);
             } else if (!strncmp(line, "DeletionDate=", 13)) {
-                snprintf(it->when, sizeof it->when, "%s", line + 13);
+                snprintf(it->when, sizeof it->when, "%.*s", (int) sizeof it->when - 1, line + 13);   /* a date, shown */
             }
         }
         fclose(f);

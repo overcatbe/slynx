@@ -479,7 +479,8 @@ static void on_edit_button(SxWidget *w, void *data)
         sys_dialog_status(V.edit, _("Not saved: the vault file can't be written."));
         return;
     }
-    snprintf(V.picked, sizeof V.picked, "%s", name);
+    if (!sx_fits(V.picked, "%s", name))
+        *V.picked = 0;
     char msg[700];
     snprintf(msg, sizeof msg, _("%s saved."), name);
     sys_status(msg);

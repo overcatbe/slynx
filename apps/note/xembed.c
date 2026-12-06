@@ -73,7 +73,7 @@ static void name_of(Window w, char *out, size_t n)
     char name[256];
     sx_title_of(A->dpy, w, name, sizeof name);
     if (*name) {
-        snprintf(out, n, "%s", name);
+        snprintf(out, n, "%.*s", (int) n - 1, name);   /* shown */
         return;
     }
     XClassHint ch = { 0 };

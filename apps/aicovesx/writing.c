@@ -307,7 +307,8 @@ void wr_folder(const char *id, char *out, size_t n)
 {
     char d[1100];
     wr_dir(d, sizeof d);
-    snprintf(out, n, "%s/%s", d, id);
+    if (!sx_fitsn(out, n, "%s/%s", d, id))
+        *out = 0;                       /* too long: no path, never a cut one */
 }
 
 static int safe_id(const char *s)
