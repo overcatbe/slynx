@@ -208,7 +208,9 @@ int xkb_variants(const char *layout, XkbVariant *out, int max)
         return file_variants(user, out, n, max);
     }
     static char names[1200][48], rests[1200][128];
-    int k = section("variant", names, rests, 1200);
+    static int k = -1;                  /* X's list, read once: it doesn't change under us */
+    if (k < 0)
+        k = section("variant", names, rests, 1200);
     for (int i = 0; i < k && n < max; i++) {
         size_t l = strlen(layout);
         if (strncmp(rests[i], layout, l) || rests[i][l] != ':')

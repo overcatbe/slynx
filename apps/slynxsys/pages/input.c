@@ -17,6 +17,7 @@
 
 #define ROWS 4                      /* layouts to switch between */
 #define OWN 8                       /* your own layouts listed */
+#define ENTRIES 1600                /* every layout with its variants (X has ~100 and ~500) */
 enum { G_ROW = 1, G_SWITCH = G_ROW + ROWS, G_OWN, G_NOOWN = G_OWN + OWN };
 
 enum { TAB_KEYBOARD = 1, TAB_MOUSE = 2, TAB_TOUCHPAD = 3 };
@@ -27,8 +28,9 @@ static struct {
     Input in;
     SxWidget *tabs, *delay, *rate, *mspeed, *tp_on, *tp_tap, *tp_nat, *tspeed;
     /* the layouts: rows, one layout each (a part of a file of yours: its variant) */
-    XkbLayout *all;
+    XkbLayout *all;                 /* yours first, then X's, each followed by its variants */
     int n_all;
+    int *follow;                    /* X's: how many variants come after it */
     const char **all_names;
     char lay[ROWS][32], var[ROWS][48];
     int n_rows;
@@ -124,7 +126,7 @@ static void join(void)
         P.in.variant[0] = 0;
 }
 
-/* the entry for a layout and its variant: yours have one per variant, X's one per layout */
+/* the entry for a layout and its variant (one with a variant not listed: the layout itself) */
 static int layout_index(const char *name, const char *variant)
 {
     int first = -1;
@@ -192,7 +194,7 @@ static void on_change(SxWidget *w, void *data)
         char t[48];
         if (w == P.l_dd[k] && sx_dropdown_get(w) < P.n_all) {
             snprintf(P.lay[k], sizeof P.lay[0], "%s", P.all[sx_dropdown_get(w)].name);
-            /* yours carry their part ("game"); X's start with the main one */
+            /* the entry's variant with it ("" the layout itself) */
             snprintf(P.var[k], sizeof P.var[0], "%s", P.all[sx_dropdown_get(w)].variant);
             layouts = 1;
         } else if ((w == P.up[k] && k > 0) || (w == P.down[k] && k < P.n_rows - 1)) {
@@ -282,17 +284,76 @@ static long long own_stamp(void)
     return t;
 }
 
-/* every layout there is, yours first */
+/* every layout there is: yours first, then X's, each X one followed by its variants */
 static void read_layouts(void)
 {
     free(P.all);
     free(P.all_names);
+    free(P.follow);
     P.stamp = own_stamp();
-    P.all = calloc(XKB_MAX_LAYOUTS, sizeof *P.all);
-    P.n_all = xkb_layouts(P.all, XKB_MAX_LAYOUTS);
+    XkbLayout *lay = calloc(XKB_MAX_LAYOUTS, sizeof *lay);
+    int n = xkb_layouts(lay, XKB_MAX_LAYOUTS);
+    P.all = calloc(ENTRIES, sizeof *P.all);
+    P.follow = calloc(ENTRIES, sizeof *P.follow);
+    P.n_all = 0;
+    for (int i = 0; i < n && P.n_all < ENTRIES; i++)
+        if (lay[i].own)
+            P.all[P.n_all++] = lay[i];
+    XkbVariant v[XKB_MAX_VARIANTS];
+    for (int i = 0; i < n && P.n_all < ENTRIES; i++) {
+        if (lay[i].own)
+            continue;
+        int at = P.n_all;
+        P.all[P.n_all++] = lay[i];
+        int nv = xkb_variants(lay[i].name, v, XKB_MAX_VARIANTS);
+        for (int k = 1; k < nv && P.n_all < ENTRIES; k++) {     /* [0] is the layout itself */
+            XkbLayout *e = &P.all[P.n_all++];
+            *e = lay[i];
+            snprintf(e->variant, sizeof e->variant, "%s", v[k].name);
+            snprintf(e->desc, sizeof e->desc, "%s", v[k].desc);
+        }
+        P.follow[at] = P.n_all - at - 1;
+    }
+    free(lay);
     P.all_names = calloc((size_t) P.n_all + 1, sizeof *P.all_names);
     for (int i = 0; i < P.n_all; i++)
         P.all_names[i] = P.all[i].desc;
+}
+
+/* a row's choice: yours, a line, X's; one with variants a fly-out, the plain one first in it */
+static SxWidget *PICKING;
+
+static void on_pick(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item;
+    if (PICKING)
+        sx_dropdown_pick(PICKING, (int) (long) data);
+}
+
+static SxMenu *layout_menu(SxWidget *w, void *data)
+{
+    (void) data;
+    PICKING = w;
+    SxApp *a = w->win->app;
+    SxMenu *m = sx_menu_new(a);
+    int i = 0;
+    for (; i < P.n_all && P.all[i].own; i++)
+        sx_menu_add(m, P.all[i].desc, on_pick, (void *) (long) i);
+    if (i && i < P.n_all)
+        sx_menu_add_separator(m);
+    while (i < P.n_all) {
+        int more = P.follow[i];
+        if (!more) {
+            sx_menu_add(m, P.all[i].desc, on_pick, (void *) (long) i);
+        } else {
+            SxMenu *sub = sx_menu_new(a);
+            for (int k = 0; k <= more; k++)
+                sx_menu_add(sub, P.all[i + k].desc, on_pick, (void *) (long) (i + k));
+            sx_menu_add_sub(m, P.all[i].desc, sub);
+        }
+        i += more + 1;
+    }
+    return m;
 }
 
 /* back in the window: a layout of yours added, removed or changed meanwhile shows at once */
@@ -313,7 +374,9 @@ static void build(SysForm *f)
     SxWindow *win = form_window(f);
     free(P.all);                    /* the last time's lists */
     free(P.all_names);
+    free(P.follow);
     memset(&P, 0, sizeof P);
+    PICKING = NULL;
     P.form = f;
     input_read(win->app->dpy, &P.in);
     static const char *const TABS[] = { N_("Keyboard"), N_("Mouse"), N_("Touchpad") };
@@ -346,6 +409,7 @@ static void build(SysForm *f)
     for (int k = 0; k < ROWS; k++) {
         form_group(f, G_ROW + k);
         P.l_dd[k] = sx_dropdown_new(win, P.all_names, P.n_all, 0);
+        sx_dropdown_use_menu(P.l_dd[k], layout_menu, NULL);
         P.up[k] = sx_button_new(win, _("↑"), SX_BUTTON_NORMAL);
         P.down[k] = sx_button_new(win, _("↓"), SX_BUTTON_NORMAL);
         P.rm[k] = sx_button_new(win, _("Remove"), SX_BUTTON_NORMAL);

@@ -619,6 +619,11 @@ SxWidget *sx_dropdown_new(SxWindow *win, const char *const *items, int n, int se
 int sx_dropdown_get(SxWidget *w);
 void sx_dropdown_set(SxWidget *w, int selected);
 void sx_dropdown_set_items(SxWidget *w, const char *const *items, int n, int selected);
+struct SxMenu;
+/* a long choice in groups: instead of its list, a menu opens under it (one with fly-outs), made
+ * fresh each time by make; its actions choose with sx_dropdown_pick */
+void sx_dropdown_use_menu(SxWidget *w, struct SxMenu *(*make)(SxWidget *w, void *data), void *data);
+void sx_dropdown_pick(SxWidget *w, int selected);   /* chosen, as a click in its list: on_change */
 
 /* tabs: a row of names, one chosen (accent bar under it); on_change: another was chosen (w_tabs.c) */
 SxWidget *sx_tabs_new(SxWindow *win, const char *const *names, int n, int selected);

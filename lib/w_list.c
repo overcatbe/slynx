@@ -489,6 +489,9 @@ typedef struct {
     char **items;
     int n, selected;
     SxWindow *popup;
+    SxMenu *(*make)(SxWidget *w, void *data);   /* sx_dropdown_use_menu: a menu instead of the list */
+    void *make_data;
+    SxMenu *menu;                   /* the last one made (closed by the time the next opens) */
 } Dropdown;
 
 static void dropdown_paint(SxWidget *w, SxCanvas *c)
@@ -560,7 +563,7 @@ static void popup_closed(SxWindow *pw, void *data)
     ((Dropdown *) data)->popup = NULL;
 }
 
-static void dropdown_open(SxWidget *w)
+static void dropdown_open(SxWidget *w, int clicked)
 {
     Dropdown *d = (Dropdown *) w;
     SxApp *a = w->win->app;
@@ -568,6 +571,15 @@ static void dropdown_open(SxWidget *w)
         return;
     int rx, ry;
     Window child;
+    if (d->make) {
+        sx_menu_free(d->menu);
+        d->menu = d->make(w, d->make_data);
+        if (d->menu) {
+            XTranslateCoordinates(a->dpy, w->win->win, a->root, w->x, w->y + w->h + sx_px(a, 2), &rx, &ry, &child);
+            sx_menu_popup(d->menu, rx, ry, clicked);
+        }
+        return;
+    }
     XTranslateCoordinates(a->dpy, w->win->win, a->root, w->x, w->y + w->h + sx_px(a, 2), &rx, &ry, &child);
     /* as tall as its items, but never past the screen: below the field if there's room, else
      * above it, else as much as fits (the list scrolls) */
@@ -602,14 +614,14 @@ static void dropdown_press(SxWidget *w, int x, int y, int button)
     /* the popup takes the mouse from here on; this window won't see the release */
     w->win->grab = NULL;
     w->pressed = 0;
-    dropdown_open(w);
+    dropdown_open(w, 1);
 }
 
 static int dropdown_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
 {
     (void) text; (void) state;
     if (ks == XK_space || ks == XK_Return || ks == XK_KP_Enter || ks == XK_Down) {
-        dropdown_open(w);
+        dropdown_open(w, 0);
         return 1;
     }
     return 0;
@@ -622,6 +634,7 @@ static void dropdown_destroy(SxWidget *w)
         d->popup->on_destroy = NULL;    /* we're going first: it mustn't write back to us */
         sx_window_close(d->popup);
     }
+    sx_menu_free(d->menu);
     for (int i = 0; i < d->n; i++)
         free(d->items[i]);
     free(d->items);
@@ -661,6 +674,22 @@ void sx_dropdown_set_items(SxWidget *w, const char *const *items, int n, int sel
     d->n = n;
     d->selected = selected < n ? selected : 0;
     sx_widget_redraw(w);
+}
+
+void sx_dropdown_use_menu(SxWidget *w, SxMenu *(*make)(SxWidget *w, void *data), void *data)
+{
+    ((Dropdown *) w)->make = make;
+    ((Dropdown *) w)->make_data = data;
+}
+
+void sx_dropdown_pick(SxWidget *w, int selected)
+{
+    Dropdown *d = (Dropdown *) w;
+    if (selected < 0 || selected >= d->n)
+        return;
+    d->selected = selected;
+    sx_widget_redraw(w);
+    sx_widget_changed(w);
 }
 
 void sx_dropdown_set(SxWidget *w, int selected)
