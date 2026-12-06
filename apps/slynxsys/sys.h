@@ -44,6 +44,7 @@ SxWindow *form_window(SysForm *f);
 const SysPage *form_page(SysForm *f);
 void *form_state(SysForm *f);                       /* the page's own data, zeroed, freed with the form */
 void form_heading(SysForm *f, const char *text);    /* a section of the page */
+void form_heading_with(SysForm *f, const char *text, SxWidget *const *controls, int n);   /* …its controls beside it */
 void form_text(SysForm *f, const char *text);       /* an explanation, wrapped */
 void form_row(SysForm *f, const char *label, SxWidget *control);   /* label left, control right */
 void form_wide(SysForm *f, SxWidget *control);      /* a control the whole width (a table, a list) */

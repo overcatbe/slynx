@@ -155,7 +155,6 @@ static void show_rows(void)
         sx_widget_disable(P.rm[k], P.n_rows == 1);
     }
     sx_widget_disable(P.add, P.n_rows >= ROWS);
-    form_show_group(P.form, G_SWITCH, P.n_rows > 1);
     int si = 0;
     for (int i = 0; i < XKB_N_SWITCH; i++)
         if (!strcmp(XKB_SWITCH[i], P.in.switch_key))
@@ -403,9 +402,11 @@ static void build(SysForm *f)
     P.o_new = sx_button_new(win, _("Create new"), SX_BUTTON_NORMAL);
     sx_widget_on_change(P.o_new, on_own, NULL);
     form_line_left(f, &P.o_new, 1);     /* right under the list */
-    form_heading(f, N_("Layouts"));
+    P.sw = sx_dropdown_new(win, XKB_SWITCH_NAMES, XKB_N_SWITCH, 0);
+    sx_widget_on_change(P.sw, on_change, NULL);
+    sx_widget_tip(P.sw, _("The key that goes to the next layout"));
+    form_heading_with(f, N_("Active layouts"), &P.sw, 1);
     read_layouts();
-    static const char *const NTH[ROWS] = { "First", "Second", "Third", "Fourth" };
     for (int k = 0; k < ROWS; k++) {
         form_group(f, G_ROW + k);
         P.l_dd[k] = sx_dropdown_new(win, P.all_names, P.n_all, 0);
@@ -414,19 +415,14 @@ static void build(SysForm *f)
         P.down[k] = sx_button_new(win, _("↓"), SX_BUTTON_NORMAL);
         P.rm[k] = sx_button_new(win, _("Remove"), SX_BUTTON_NORMAL);
         SxWidget *row[] = { P.l_dd[k], P.up[k], P.down[k], P.rm[k] };
-        form_line(f, NTH[k], row, 4);
+        form_line_left(f, row, 4);
         for (int i = 0; i < 4; i++)
             sx_widget_on_change(row[i], on_change, NULL);
     }
     form_group(f, 0);
     P.add = sx_button_new(win, _("Add a layout"), SX_BUTTON_NORMAL);
     sx_widget_on_change(P.add, on_change, NULL);
-    form_row(f, NULL, P.add);
-    form_group(f, G_SWITCH);
-    P.sw = sx_dropdown_new(win, XKB_SWITCH_NAMES, XKB_N_SWITCH, 0);
-    sx_widget_on_change(P.sw, on_change, NULL);
-    form_row(f, N_("Switch with"), P.sw);
-    form_group(f, 0);
+    form_line_left(f, &P.add, 1);
     form_column(f, 1);                  /* the right column, as in Appearance */
     form_heading(f, N_("Typing"));
     P.delay = sx_slider_new(win, 150, 1000, 660, "ms");

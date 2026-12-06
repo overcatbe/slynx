@@ -86,6 +86,7 @@ void xkb_edit_open(const char *name)
         return;
     }
     SysForm *f = sys_dialog_form(e->d);
+    form_full_width(f);                 /* the text box as wide as the window, too */
     form_text(f, about);
     e->text = sx_textbox_new(form_window(f), text, 22);
     form_grow(f, e->text, 200);        /* down to the buttons, with the window; a bar to pull it */

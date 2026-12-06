@@ -178,6 +178,19 @@ void form_heading(SysForm *f, const char *text)
     add(f, R_HEADING, sx_label_new(f->win, _(text), SX_LABEL_HEADING), NULL);   /* texts: translated here */
 }
 
+/* a heading with its controls right after it, on its line (Active layouts and the switch key) */
+void form_heading_with(SysForm *f, const char *text, SxWidget *const *controls, int n)
+{
+    if (n > MAX_LINE)
+        n = MAX_LINE;
+    Row *r = add(f, R_HEADING, sx_label_new(f->win, _(text), SX_LABEL_HEADING), NULL);
+    if (!r)
+        return;
+    for (int k = 0; k < n; k++)
+        r->line[k] = controls[k];
+    r->n_line = n;
+}
+
 void form_text(SysForm *f, const char *text)
 {
     add(f, R_TEXT, sx_para_new(f->win, _(text), SX_LABEL_DIM), NULL);
@@ -708,6 +721,18 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
                 if (!was_first)
                     y += 2 * pad;               /* a section starts with some air */
                 sx_widget_size(r->label, &w, &h);
+                if (r->n_line) {                /* its controls right after it */
+                    int rh = h > ch ? h : ch, cx = x + w + 3 * gap;
+                    sx_scroll_place(f->scroll, r->label, x, y + (rh - h) / 2, w, h);
+                    for (int k = 0; k < r->n_line; k++) {
+                        int cw, chh;
+                        sx_widget_size(r->line[k], &cw, &chh);
+                        sx_scroll_place(f->scroll, r->line[k], cx, y + (rh - ch) / 2, cw, ch);
+                        cx += cw + gap;
+                    }
+                    y += rh + pad;
+                    break;
+                }
                 sx_scroll_place(f->scroll, r->label, x, y, width, h);
                 y += h + pad;
                 break;
