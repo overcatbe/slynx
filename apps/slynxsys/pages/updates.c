@@ -160,7 +160,7 @@ static void filter(void)
         snprintf(d, sizeof d, "%.*s%s", (int) at, u->desc, u->desc[at] ? "…" : "");
         snprintf(P.text[P.n_shown], sizeof P.text[0], "%s\t%s\t%s → %s\t%s%s\t%s",
                  u->isnew ? _("new") : u->security ? "(!)" : "",
-                 u->name, a, b, u->repo, u->held ? _(" · held back") : "", d);
+                 u->name, a, b, u->repo, u->held ? _(" · blacklisted") : "", d);
         P.rows[P.n_shown] = P.text[P.n_shown];
         P.idx[P.n_shown] = i;
         if (i == P.picked)
@@ -182,7 +182,7 @@ static void show_picked(void)
     static char log[4096], text[5000];
     upd_changelog(u->get, log, sizeof log);
     snprintf(text, sizeof text, "%s  →  %s   (%s)%s%s\n\n%s", u->have, u->get, u->repo,
-             u->security ? _("   ·   a security fix") : "", u->held ? _("   ·   held back by your blacklist") : "",
+             u->security ? _("   ·   a security fix") : "", u->held ? _("   ·   blacklisted") : "",
              *log ? log : _("No ChangeLog entry for it here (packages from other repositories have their own)."));
     sys_info_window(u->name, text);
 }
@@ -225,13 +225,13 @@ static void reload(void)
     if (!ok)
         snprintf(head, sizeof head, "%s", _("slackpkg has no list here."));
     else if (!ups && !fresh)
-        snprintf(head, sizeof head, _("Up to date%s.   List from %s"), held ? _(" (but for what your blacklist holds back)") : "",
+        snprintf(head, sizeof head, _("Up to date%s.   List from %s"), held ? _(" (but for the blacklisted)") : "",
                  when);
     else
         snprintf(head, sizeof head, ngettext("%d update, %d of them security fixes%s%s.   List from %s",
                                              "%d updates, %d of them security fixes%s%s.   List from %s",
                                              (unsigned long) ups), ups,
-                 sec, more, held ? _(", plus what your blacklist holds back") : "", when);
+                 sec, more, held ? _(", plus the blacklisted") : "", when);
     sx_para_set(P.head, head);
     P.picked = -1;
     filter();
