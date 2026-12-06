@@ -26,16 +26,13 @@ static struct {
     SysForm *form;
     Input in;
     SxWidget *tabs, *delay, *rate, *mspeed, *tp_on, *tp_tap, *tp_nat, *tspeed;
-    /* the layouts: rows, each a layout and its variant */
+    /* the layouts: rows, one layout each (a part of a file of yours: its variant) */
     XkbLayout *all;
     int n_all;
     const char **all_names;
     char lay[ROWS][32], var[ROWS][48];
     int n_rows;
-    XkbVariant vars[ROWS][XKB_MAX_VARIANTS];
-    int n_vars[ROWS];
-    const char *var_names[ROWS][XKB_MAX_VARIANTS];
-    SxWidget *l_dd[ROWS], *v_dd[ROWS], *up[ROWS], *down[ROWS], *rm[ROWS], *add, *sw;
+    SxWidget *l_dd[ROWS], *up[ROWS], *down[ROWS], *rm[ROWS], *add, *sw;
     /* your own layouts */
     char own[OWN][32];
     int n_own;
@@ -151,14 +148,6 @@ static void show_rows(void)
             continue;
         int li = layout_index(P.lay[k], P.var[k]);
         sx_dropdown_set(P.l_dd[k], li < 0 ? 0 : li);
-        P.n_vars[k] = xkb_variants(P.lay[k], P.vars[k], XKB_MAX_VARIANTS);
-        int vi = 0;
-        for (int i = 0; i < P.n_vars[k]; i++) {
-            P.var_names[k][i] = P.vars[k][i].desc;
-            if (!strcmp(P.vars[k][i].name, P.var[k]))
-                vi = i;
-        }
-        sx_dropdown_set_items(P.v_dd[k], P.var_names[k], P.n_vars[k], vi);
         sx_widget_disable(P.up[k], k == 0);
         sx_widget_disable(P.down[k], k == P.n_rows - 1);
         sx_widget_disable(P.rm[k], P.n_rows == 1);
@@ -205,9 +194,6 @@ static void on_change(SxWidget *w, void *data)
             snprintf(P.lay[k], sizeof P.lay[0], "%s", P.all[sx_dropdown_get(w)].name);
             /* yours carry their part ("game"); X's start with the main one */
             snprintf(P.var[k], sizeof P.var[0], "%s", P.all[sx_dropdown_get(w)].variant);
-            layouts = 1;
-        } else if (w == P.v_dd[k] && sx_dropdown_get(w) < P.n_vars[k]) {
-            snprintf(P.var[k], sizeof P.var[0], "%s", P.vars[k][sx_dropdown_get(w)].name);
             layouts = 1;
         } else if ((w == P.up[k] && k > 0) || (w == P.down[k] && k < P.n_rows - 1)) {
             int o = w == P.up[k] ? k - 1 : k + 1;       /* the two swap places */
@@ -360,13 +346,12 @@ static void build(SysForm *f)
     for (int k = 0; k < ROWS; k++) {
         form_group(f, G_ROW + k);
         P.l_dd[k] = sx_dropdown_new(win, P.all_names, P.n_all, 0);
-        P.v_dd[k] = sx_dropdown_new(win, NULL, 0, 0);
         P.up[k] = sx_button_new(win, _("↑"), SX_BUTTON_NORMAL);
         P.down[k] = sx_button_new(win, _("↓"), SX_BUTTON_NORMAL);
         P.rm[k] = sx_button_new(win, _("Remove"), SX_BUTTON_NORMAL);
-        SxWidget *row[] = { P.l_dd[k], P.v_dd[k], P.up[k], P.down[k], P.rm[k] };
-        form_line(f, NTH[k], row, 5);
-        for (int i = 0; i < 5; i++)
+        SxWidget *row[] = { P.l_dd[k], P.up[k], P.down[k], P.rm[k] };
+        form_line(f, NTH[k], row, 4);
+        for (int i = 0; i < 4; i++)
             sx_widget_on_change(row[i], on_change, NULL);
     }
     form_group(f, 0);
