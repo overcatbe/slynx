@@ -822,7 +822,9 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
                     break;
                 }
                 int cx = x + indent, rh = ch, rest = 0, total = 0;
-                int text_first = r->n_line > 1 && !strcmp(r->line[0]->cls->name, "label");
+                /* a text or a dropdown first gives way (cut with …): the rest stays on its line */
+                int text_first = r->n_line > 1 && (!strcmp(r->line[0]->cls->name, "label") ||
+                                                   !strcmp(r->line[0]->cls->name, "dropdown"));
                 for (int k = 0; k < r->n_line; k++) {
                     sx_widget_size(r->line[k], &w, &h);
                     if (h > rh)
