@@ -100,7 +100,7 @@ aus, bevor du speicherst. Sie sind Dateien in ~/.config/slynx/tools.
   vom aktiven Repository von sbopkg abweicht (die Zeile oben sagt welches und wann es abgeglichen wurde;
   › aktualisiert eines in einem Terminal mit sbopkg -i), der Rest. Refresh holt slackpkgs Liste.
   Anderswo das eigene Update-Programm des Systems.
-- [Passwörter & Schlüsselbund](page:security/keyring): der Schlüsselbund, in dem Programme ihre eigenen Geheimnisse aufbewahren, und alles darin (Chromiums Eintrag klappt zu seinen gespeicherten Zugängen auf): Ausschalten… oder
+- [Passwörter & Schlüsselbund](page:security/keyring): der Schlüsselbund, in dem Programme ihre eigenen Geheimnisse aufbewahren, und jedes gespeicherte Passwort, des Schlüsselbunds und der Programme (Name · Where, sortierbar): Ausschalten… oder
   Löschen… (ab der nächsten Anmeldung; es fragt vorher und sagt, wer die Geheimnisse der Programme dann aufbewahrt).
   Saved passwords…: die eigenen der Programme (Chromium, Chrome, Brave, Vivaldi, Opera, Edge; Firefox, LibreWolf,
   Waterfox, Thunderbird; der Schlüsselbund) in einem Fenster, nur lesend: sortieren, suchen, zeigen, kopieren,

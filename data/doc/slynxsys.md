@@ -102,7 +102,7 @@ They're files in ~/.config/slynx/tools.
   version or build differs from sbopkg's active repository (the line on top says which, and when
   it was synced; › updates one in a terminal with sbopkg -i), the rest. Refresh fetches slackpkg's
   list. Elsewhere the system's own updater.
-- [Passwords & keyring](page:security/keyring): the keyring, where programs keep their own secrets, and everything in it (Chromium's entry folds open to its saved logins): Switch it off… or Delete it…
+- [Passwords & keyring](page:security/keyring): the keyring, where programs keep their own secrets, and every saved password, the keyring's and the programs' (Name · Where, to sort): Switch it off… or Delete it…
   (from the next login; it asks first and says who keeps programs' secrets then). Saved passwords…: the
   programs' own (Chromium, Chrome, Brave, Vivaldi, Opera, Edge; Firefox, LibreWolf, Waterfox,
   Thunderbird; the keyring) in a window, read only: sort, find, show, copy, Export… into Documents.

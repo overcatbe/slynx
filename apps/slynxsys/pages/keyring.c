@@ -369,7 +369,7 @@ static void on_out(SxWidget *w, void *data)
 /* ---- what's in the keyring: a list, as the vault's ---- */
 #define KL_MAX 2000
 #define KL_CLIP_MS 45000
-/* a keyring entry's icons; a Chromium login's (under Chromium's entry, unfolded) */
+/* a keyring entry's icons; a program's saved login's (Chromium, Thunderbird …) */
 enum { KA_SHOW, KA_COPY, KA_DELETE, N_KACTS };
 static const char *const KA_ICON[N_KACTS] = { "view-reveal", "dialog-password", "edit-delete" };
 static const char *const KA_TIP[N_KACTS] = { N_("Show"), N_("Copy"), N_("Delete") };
@@ -381,12 +381,13 @@ static struct {
     SxSecretItem *it;               /* every entry, its secret too: wiped when the page goes */
     int n;
     char (*names)[320];
-    int chromium;                   /* the entry that is Chromium's key (its logins fold under it), -1 */
-    int cr_open, cr_read;
-    PassItem *cr;                   /* Chromium's saved logins, read with that key (passio.c) */
-    int n_cr;
-    char (*cr_names)[300];
-    int *row_kind, *row_idx;        /* each row of the list: 0 a keyring entry, 1 a Chromium login */
+    SavedLogin *pl;                 /* the programs' own saved logins (savedpw.c), all of them */
+    int n_pl;
+    char (*pl_names)[300], (*pl_where)[96];
+    char locked[8][96];             /* programs whose primary password is needed (Saved passwords…) */
+    int n_locked;
+    int sort_col, sort_desc;        /* the list sorted by: -1 as read */
+    int *row_kind, *row_idx;        /* each row: 0 a keyring entry, 1 a program's login, 2 a locked one */
     const char **labels;
     char (*row_text)[340];
     int n_rows;
@@ -394,7 +395,7 @@ static struct {
     int kind, picked;               /* the one chosen */
     SysDialog *view;
     SxWidget *v_sec, *v_hide, *v_attrs, *v_user, *v_url;
-} KL = { .chromium = -1, .picked = -1 };
+} KL = { .picked = -1, .sort_col = -1 };
 
 static void kl_free_rows(void)
 {
@@ -412,25 +413,38 @@ static void kl_free(void)
     }
     if (KL.it)
         sx_secret_list_free(KL.it, KL.n);
-    if (KL.cr) {
-        passio_wipe(KL.cr, PASSIO_MAX);
-        free(KL.cr);
+    if (KL.pl) {
+        saved_wipe(KL.pl, SAVED_MAX);
+        free(KL.pl);
     }
-    free(KL.it), free(KL.names), free(KL.cr_names);
-    KL.it = NULL, KL.names = NULL, KL.cr = NULL, KL.cr_names = NULL;
-    KL.n = KL.n_cr = 0;
-    KL.cr_read = 0;
-    KL.chromium = KL.picked = -1;
+    free(KL.it), free(KL.names), free(KL.pl_names), free(KL.pl_where);
+    KL.it = NULL, KL.names = NULL, KL.pl = NULL, KL.pl_names = NULL, KL.pl_where = NULL;
+    KL.n = KL.n_pl = KL.n_locked = 0;
+    KL.picked = -1;
     kl_free_rows();
 }
 
-static void kl_add_row(int kind, int idx, const char *text)
+
+/* a row's name and where it is, for sorting */
+static const char *row_name(int r)
 {
-    snprintf(KL.row_text[KL.n_rows], sizeof KL.row_text[0], "%s", text);
-    KL.row_kind[KL.n_rows] = kind;
-    KL.row_idx[KL.n_rows] = idx;
-    KL.labels[KL.n_rows] = KL.row_text[KL.n_rows];
-    KL.n_rows++;
+    int k = KL.row_kind[r], i = KL.row_idx[r];
+    return k == 0 ? KL.names[i] : k == 1 ? KL.pl_names[i] : _("locked with its primary password");
+}
+
+static const char *row_where(int r)
+{
+    int k = KL.row_kind[r], i = KL.row_idx[r];
+    return k == 0 ? _("Keyring") : k == 1 ? KL.pl_where[i] : KL.locked[i];
+}
+
+static int by_row(const void *a, const void *b)
+{
+    int x = *(const int *) a, y = *(const int *) b;
+    int r = KL.sort_col == 1 ? strcasecmp(row_where(x), row_where(y)) : strcasecmp(row_name(x), row_name(y));
+    if (KL.sort_desc)
+        r = -r;
+    return r ? r : x - y;
 }
 
 static void kl_fill(void)
@@ -438,42 +452,60 @@ static void kl_fill(void)
     if (!KL.list || !sys_form_is(P.form, P.token))
         return;
     kl_free_rows();
-    int max = KL.n + KL.n_cr + 1;
+    int max = KL.n + KL.n_pl + KL.n_locked + 1;
     KL.row_kind = calloc((size_t) max, sizeof *KL.row_kind);
     KL.row_idx = calloc((size_t) max, sizeof *KL.row_idx);
     KL.labels = calloc((size_t) max, sizeof *KL.labels);
     KL.row_text = calloc((size_t) max, sizeof *KL.row_text);
-    if (!KL.row_kind || !KL.row_idx || !KL.labels || !KL.row_text)
+    int *order = calloc((size_t) max, sizeof *order);
+    if (!KL.row_kind || !KL.row_idx || !KL.labels || !KL.row_text || !order) {
+        free(order);
         return;
-    const char *q = sx_entry_get(KL.search);
-    for (int i = 0; i < KL.n; i++) {
-        int cr = i == KL.chromium;
-        int logins = 0;                 /* a search finds Chromium's logins too */
-        for (int k = 0; cr && *q && k < KL.n_cr; k++)
-            logins |= sx_fold_contains(KL.cr_names[k], q);
-        if (*q && !sx_fold_contains(KL.names[i], q) && !sx_fold_contains(KL.it[i].attrs, q) && !logins)
-            continue;
-        char t[340];
-        if (cr)
-            snprintf(t, sizeof t, "%s %s", KL.cr_open ? "▾" : "▸", KL.names[i]);
-        else
-            snprintf(t, sizeof t, "%s", KL.names[i]);
-        kl_add_row(0, i, t);
-        if (cr && KL.cr_open)
-            for (int k = 0; k < KL.n_cr; k++) {
-                if (*q && !sx_fold_contains(KL.cr_names[k], q) && !sx_fold_contains(KL.names[i], q))
-                    continue;
-                snprintf(t, sizeof t, "      %s", KL.cr_names[k]);
-                kl_add_row(1, k, t);
-            }
     }
+    const char *q = sx_entry_get(KL.search);
+    /* every row first (kind and index), then the ones the search keeps, sorted */
+    int n = 0;
+    for (int i = 0; i < KL.n; i++)
+        KL.row_kind[n] = 0, KL.row_idx[n++] = i;
+    for (int i = 0; i < KL.n_pl; i++)
+        KL.row_kind[n] = 1, KL.row_idx[n++] = i;
+    for (int i = 0; i < KL.n_locked; i++)
+        KL.row_kind[n] = 2, KL.row_idx[n++] = i;
+    int kept = 0;
+    for (int r = 0; r < n; r++) {
+        int k = KL.row_kind[r], i = KL.row_idx[r];
+        if (*q && !sx_fold_contains(row_name(r), q) && !sx_fold_contains(row_where(r), q) &&
+            !(k == 0 && sx_fold_contains(KL.it[i].attrs, q)))
+            continue;
+        order[kept++] = r;
+    }
+    if (KL.sort_col >= 0)
+        qsort(order, (size_t) kept, sizeof *order, by_row);
+    int *kind = malloc(sizeof *kind * (size_t) (kept + 1)), *idx = malloc(sizeof *idx * (size_t) (kept + 1));
+    for (int j = 0; kind && idx && j < kept; j++)
+        kind[j] = KL.row_kind[order[j]], idx[j] = KL.row_idx[order[j]];
+    for (int j = 0; kind && idx && j < kept; j++) {
+        KL.row_kind[j] = kind[j], KL.row_idx[j] = idx[j];
+        snprintf(KL.row_text[j], sizeof KL.row_text[0], "%.260s\t%.70s", row_name(j), row_where(j));
+        KL.labels[j] = KL.row_text[j];
+    }
+    KL.n_rows = kind && idx ? kept : 0;
+    free(kind), free(idx), free(order);
     sx_list_set_items(KL.list, KL.labels, KL.n_rows, -1);
     for (int r = 0; r < KL.n_rows; r++)
-        if (KL.row_kind[r])
+        if (KL.row_kind[r] == 1)
             sx_list_row_actions(KL.list, r, LA_ICON, LA_TIP, N_LACTS);
-        else
+        else if (KL.row_kind[r] == 0)
             sx_list_row_actions(KL.list, r, KA_ICON, KA_TIP, N_KACTS);
-    form_show_group(P.form, G_KL_NONE, KL.n == 0);
+    form_show_group(P.form, G_KL_NONE, KL.n + KL.n_pl + KL.n_locked == 0);
+}
+
+static void kl_on_sort(SxWidget *w, int col, int desc, void *data)
+{
+    (void) w; (void) data;
+    KL.sort_col = col;
+    KL.sort_desc = desc;
+    kl_fill();
 }
 
 static int by_label(const void *a, const void *b)
@@ -481,11 +513,11 @@ static int by_label(const void *a, const void *b)
     return strcasecmp(((const SxSecretItem *) a)->label, ((const SxSecretItem *) b)->label);
 }
 
+static void kl_read_programs(void);
+
 static void kl_read(void)
 {
-    int was_open = KL.cr_open;
     kl_free();
-    KL.cr_open = was_open;
     KL.it = calloc(KL_MAX, sizeof *KL.it);
     KL.n = KL.it ? sx_secret_list(KL.it, KL_MAX) : 0;
     qsort(KL.it, (size_t) KL.n, sizeof *KL.it, by_label);
@@ -498,53 +530,52 @@ static void kl_read(void)
         if (sx_secret_attr(&KL.it[i], "application", app, sizeof app) && *app) {
             app[0] = (char) toupper((unsigned char) app[0]);
             snprintf(KL.names[i], sizeof KL.names[i], "%.60s · %.200s", app, l);   /* shown */
-            if (!strcasecmp(app, "chromium"))
-                KL.chromium = i;
         } else {
             snprintf(KL.names[i], sizeof KL.names[i], KL.it[i].text ? "%s" : _("%s (a program's key)"), l);
         }
     }
+    kl_read_programs();
     kl_fill();
 }
 
-/* Chromium's saved logins, read once with its key when its entry is first unfolded */
-static void kl_read_chromium(void)
+/* the programs' own saved logins (savedpw.c): every one but the keyring's own; a program that
+ * wants its primary password gets a row that opens Saved passwords… */
+static void kl_read_programs(void)
 {
-    if (KL.cr_read)
+    SavedSource src[SAVED_SOURCES];
+    int ns = saved_sources(src, SAVED_SOURCES);
+    KL.pl = calloc(SAVED_MAX, sizeof *KL.pl);
+    KL.pl_names = calloc(SAVED_MAX, sizeof *KL.pl_names);
+    KL.pl_where = calloc(SAVED_MAX, sizeof *KL.pl_where);
+    if (!KL.pl || !KL.pl_names || !KL.pl_where)
         return;
-    KL.cr_read = 1;
-    KL.cr = calloc(PASSIO_MAX, sizeof *KL.cr);
-    char msg[400] = "";
-    if (!KL.cr || !passio_read_chromium(KL.cr, PASSIO_MAX, &KL.n_cr, msg, sizeof msg)) {
-        sys_status(*msg ? msg : _("Chromium's passwords couldn't be read."));
-        KL.n_cr = 0;
-        return;
+    for (int s2 = 0; s2 < ns; s2++) {
+        if (src[s2].kind == SAVED_KEYRING)
+            continue;
+        int got = 0;
+        char msg[300];
+        int r = saved_read(&src[s2], "", KL.pl + KL.n_pl, SAVED_MAX - KL.n_pl, &got, msg, sizeof msg);
+        if (r < 0 && KL.n_locked < 8)
+            snprintf(KL.locked[KL.n_locked++], sizeof KL.locked[0], "%s", src[s2].name);
+        for (int k = 0; k < got; k++) {
+            SavedLogin *l = &KL.pl[KL.n_pl + k];
+            /* "https://github.com/login" → "github.com · mi" */
+            const char *h = strstr(l->site, "://");
+            h = h ? h + 3 : l->site;
+            snprintf(KL.pl_names[KL.n_pl + k], sizeof KL.pl_names[0], *l->user ? "%.*s · %.120s" : "%.*s", (int) strcspn(h, "/"),
+                     h, l->user);
+            snprintf(KL.pl_where[KL.n_pl + k], sizeof KL.pl_where[0], "%s", src[s2].name);
+        }
+        KL.n_pl += got;
     }
-    KL.cr_names = calloc((size_t) KL.n_cr + 1, sizeof *KL.cr_names);
-    for (int k = 0; k < KL.n_cr && KL.cr_names; k++) {   /* "github.com · mi": the type left out */
-        const char *n = KL.cr[k].name, *slash = strchr(n, '/');
-        char site[256];
-        snprintf(site, sizeof site, "%s", slash ? slash + 1 : n);
-        char *u = *KL.cr[k].e.user ? strrchr(site, '/') : NULL;
-        if (u)
-            *u = 0;
-        snprintf(KL.cr_names[k], sizeof KL.cr_names[k], *KL.cr[k].e.user ? "%s · %s" : "%s", site, KL.cr[k].e.user);
-    }
-    char m[120];
-    snprintf(m, sizeof m, ngettext("Chromium: %d saved password.", "Chromium: %d saved passwords.", KL.n_cr), KL.n_cr);
-    sys_status(m);
 }
 
-static void kl_on_pick(SxWidget *w, void *data)    /* a click on Chromium's entry folds it open or shut */
+static void kl_on_pick(SxWidget *w, void *data)    /* a locked program's row: Saved passwords… */
 {
     (void) data;
     int r = sx_list_get(w);
-    if (r < 0 || r >= KL.n_rows || KL.row_kind[r] || KL.row_idx[r] != KL.chromium)
-        return;
-    KL.cr_open = !KL.cr_open;
-    if (KL.cr_open)
-        kl_read_chromium();
-    kl_fill();
+    if (r >= 0 && r < KL.n_rows && KL.row_kind[r] == 2)
+        saved_window_open();
 }
 
 /* ---- the Show window: a keyring entry, or a Chromium login ---- */
@@ -574,13 +605,13 @@ static void kl_show_fill(void)
             snprintf(shown, sizeof shown, "%.*s", (int) it->len, it->secret);
         sx_textbox_set(KL.v_attrs, it->attrs);
     } else {
-        const PassItem *c = &KL.cr[KL.picked];
+        const SavedLogin *c = &KL.pl[KL.picked];
         if (sx_check_get(KL.v_hide))
-            dots(shown, sizeof shown, (int) strlen(c->e.password));
+            dots(shown, sizeof shown, (int) strlen(c->password));
         else
-            snprintf(shown, sizeof shown, "%s", c->e.password);
-        sx_label_set(KL.v_user, *c->e.user ? c->e.user : "—");
-        sx_label_set(KL.v_url, *c->e.url ? c->e.url : "—");
+            snprintf(shown, sizeof shown, "%s", c->password);
+        sx_label_set(KL.v_user, *c->user ? c->user : "—");
+        sx_label_set(KL.v_url, *c->site ? c->site : "—");
     }
     sx_label_set(KL.v_sec, shown);
     sx_window_relayout(form_window(sys_dialog_form(KL.view)));
@@ -595,11 +626,11 @@ static void kl_copy(int kind, int i, int user)
         }
         sx_clip_set(sys_app(), KL.it[i].secret, KL_CLIP_MS);
     } else if (user) {
-        sx_clip_set(sys_app(), KL.cr[i].e.user, 0);
-        sys_status(*KL.cr[i].e.user ? _("The user name is on the clipboard.") : _("This one has no user name."));
+        sx_clip_set(sys_app(), KL.pl[i].user, 0);
+        sys_status(*KL.pl[i].user ? _("The user name is on the clipboard.") : _("This one has no user name."));
         return;
     } else {
-        sx_clip_set(sys_app(), KL.cr[i].e.password, KL_CLIP_MS);
+        sx_clip_set(sys_app(), KL.pl[i].password, KL_CLIP_MS);
     }
     sys_status(_("The password is on the clipboard for 45 seconds."));
 }
@@ -626,7 +657,7 @@ static void kl_show(void)
 {
     if (KL.view)
         sys_dialog_close(KL.view);
-    const char *title = KL.kind ? KL.cr_names[KL.picked] : KL.names[KL.picked];
+    const char *title = KL.kind ? KL.pl_names[KL.picked] : KL.names[KL.picked];
     KL.view = sys_dialog_new(title, "", 640, 460, kl_view_gone, NULL);
     if (!KL.view)
         return;
@@ -675,7 +706,9 @@ static void kl_on_action(SxWidget *w, int row, int act, void *data)
         return;
     KL.kind = KL.row_kind[row];
     KL.picked = KL.row_idx[row];
-    if (KL.kind == 1) {                 /* a Chromium login: show, copy password, copy user */
+    if (KL.kind == 2)
+        return;
+    if (KL.kind == 1) {                 /* a program's login: show, copy password, copy user */
         if (act == LA_SHOW)
             kl_show();
         else
@@ -707,15 +740,12 @@ static void kl_on_reload(SxWidget *w, void *data)
 {
     (void) w; (void) data;
     kl_read();
-    if (KL.cr_open)
-        kl_read_chromium(), kl_fill();
 }
 
 static void kl_page_gone(SysForm *f, void *data)   /* another page: the secrets go from memory */
 {
     (void) f; (void) data;
     kl_free();
-    KL.cr_open = 0;
     KL.list = KL.search = KL.none = NULL;
 }
 
@@ -787,7 +817,7 @@ static void build(SysForm *f)
     form_line_left(f, to, 2);
 
     /* what's in it, the whole width, last: nothing under the list */
-    form_heading(f, N_("In the keyring"));
+    form_heading(f, N_("Saved passwords"));
     form_group(f, G_KL_NONE);
     form_text(f, N_("Nothing to show: the keyring is empty, locked, or none answers."));
     form_group(f, 0);
@@ -799,6 +829,9 @@ static void build(SysForm *f)
     SxWidget *rl = button(win, _("Read again"), kl_on_reload);
     form_item(f, KL.search, &rl, 1);
     KL.list = sx_list_new(win, NULL, 0, -1);
+    static const char *const KHEAD[] = { N_("Name"), N_("Where") };
+    sx_list_headers(KL.list, KHEAD, 2);
+    sx_list_on_sort(KL.list, kl_on_sort, NULL);
     sx_widget_on_change(KL.list, kl_on_pick, NULL);
     sx_list_on_action(KL.list, kl_on_action, NULL);
     form_fill(f, KL.list, 280, 60);

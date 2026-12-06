@@ -52,6 +52,8 @@ The downloads, with the full lists, are on the
   family (Firefox, LibreWolf, Waterfox, Thunderbird; its primary password asked when it has one)
   and the keyring. Site · User · Password · Last used to sort, a search, each shown or copied, and
   Export… into Documents as a CSV browsers import. Nothing is written into the programs.
+  The page's own list is Saved passwords too: the keyring's entries and every program's logins,
+  Name · Where, to sort; a program locked with its primary password has a row that opens the window.
 - "Root password" wherever slynx asked for "the administrator's".
   The page reads itself again when a package was installed meanwhile.
 
