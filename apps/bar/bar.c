@@ -26,7 +26,8 @@
  * the front, a click on the one in front minimises it); on the right the tray, the
  * workspaces' numbers, the network (a lock on it while a VPN is up; right click: the VPNs, on or
  * off), the sound (the wheel louder, quieter; middle click mute), slynxclip's clipboard (a click:
- * its history) and the date and time. The status is told, never asked again and again (status.c).
+ * its history), the keyboard layout (a click: the active ones, to pick; Desktop → Input sets them)
+ * and the date and time. The status is told, never asked again and again (status.c).
  * Not over a fullscreen game. */
 #define _GNU_SOURCE
 #include "slynx.h"
@@ -40,6 +41,7 @@
 #include <math.h>
 #include <stdint.h>
 #include <X11/Xatom.h>
+#include <X11/XKBlib.h>
 #include <signal.h>
 #include <strings.h>
 #include <stdio.h>
@@ -69,7 +71,7 @@ typedef struct {
     int ws;                             /* a window button: its workspace when it is another one, else -1 */
 } Cell;
 
-enum { K_S, K_PIN, K_TASK, K_TRAY, K_DESK, K_NET, K_SND, K_CLIP, K_DRAWER, K_CLOCK, K_MORE, K_BAT };
+enum { K_S, K_PIN, K_TASK, K_TRAY, K_DESK, K_NET, K_SND, K_CLIP, K_DRAWER, K_CLOCK, K_MORE, K_BAT, K_KBD };
 enum { HIDE_NEVER, HIDE_MOUSE, HIDE_SMART };
 enum { E_BOTTOM, E_TOP, E_LEFT, E_RIGHT };
 #define MAX_DESKS 8
@@ -91,7 +93,7 @@ static struct {
     LayoutEnt ent[LAYOUT_MAX];          /* what it shows, in its order (layout.c) */
     int n_ent;
     int sh_s, sh_tasks, sh_tray;        /* … so each is on it or not */
-    int sh_desks, sh_net, sh_snd, sh_clip, sh_clock, sh_bat;
+    int sh_desks, sh_net, sh_snd, sh_clip, sh_clock, sh_bat, sh_kbd;
     int grouping;                       /* the windows: one button per program */
     int desk_flyout;                    /* the mouse resting on a workspace's number: its windows, small */
     int all_desks;                      /* every bar: the other workspaces' windows too (bar 1's file) */
@@ -128,6 +130,10 @@ static struct {
     Cell *clock_hit;             /* over the clock: a click opens slynxcal, a right click its settings */
     Cell *net, *snd, *clip;             /* the status, drawn by us (status.c tells what) */
     Cell *bat;                          /* the battery (shown only where there is one) */
+    Cell *kbd;                          /* the keyboard layout: the active one's name */
+    int xkb_event;                      /* XKB's event number (0: no XKB) */
+    char kbd_name[4][64];               /* the active layouts, as X has them (_XKB_RULES_NAMES) */
+    int n_kbd, kbd_group;
     Battery battery;                    /* as read last (every 10 s) */
     int has_battery;
     SxMenu *menu;                       /* the VPNs' or the clipboard's, freed when the next opens */
@@ -229,6 +235,7 @@ static void conf_read(void)
     B.sh_snd = has[L_SND];
     B.sh_clip = has[L_CLIP];
     B.sh_bat = has[L_BAT];
+    B.sh_kbd = has[L_KBD];
     B.sh_clock = has[L_CLOCK];
     B.grouping = sx_setting_bool(P, "group", 0);
     B.desk_flyout = sx_setting_bool(P, "desk-flyout", 0);
@@ -486,6 +493,18 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
         status_paint(k, c, &bg);
         return;
     }
+    if (k->kind == K_KBD) {             /* the keyboard: the active layout's name */
+        if (w->hover || w->pressed) {
+            sx_color_mix(a, &t->surface, &t->fg, w->pressed ? t->pressed : t->hover, &bg);
+            sx_rrect(c, &bg, w->x, w->y, w->w, w->h, sx_px(a, t->radius));
+        }
+        char fit[80];
+        XftFont *f = standing() ? a->font_small : bar_font();
+        sx_text_fit(a, f, k->text, w->w - sx_px(a, 4), fit, sizeof fit);
+        int tw = sx_text_width(a, f, fit);
+        sx_text(c, f, &t->fg, w->x + (w->w - tw) / 2, w->y + (w->h - sx_font_height(f)) / 2, fit);
+        return;
+    }
     if (k->kind == K_DESK) {            /* a workspace: its number, the current one in the accent */
         if (k->active)
             sx_rrect(c, &t->accent, w->x, w->y, w->w, w->h, sx_px(a, t->radius));
@@ -587,6 +606,12 @@ static void cell_motion(SxWidget *w, int x, int y)
         sx_tip(w, w->x, w->y, w->w, w->h, tip);
         return;
     }
+    if (k->kind == K_KBD) {
+        char tip[160];
+        snprintf(tip, sizeof tip, _("Keyboard: %s · click: the active layouts"), k->text);
+        sx_tip(w, w->x, w->y, w->w, w->h, tip);
+        return;
+    }
     if (k->kind == K_MORE) {
         char tip[64];
         int n = k->index ? B.n_tasks - B.task_shown : B.n_pins - B.pin_shown;
@@ -606,6 +631,17 @@ static void cell_size(SxWidget *w, int *width, int *height)
 {
     Cell *k = (Cell *) w;
     int px = cell_px();
+    if (k->kind == K_KBD && !standing()) {      /* as wide as the longest active name: it doesn't jump */
+        int most = 0;
+        for (int i = 0; i < B.n_kbd; i++) {
+            int tw = sx_text_width(B.a, bar_font(), B.kbd_name[i]);
+            if (tw > most)
+                most = tw;
+        }
+        *width = most + 2 * sx_px(B.a, 8) > px ? most + 2 * sx_px(B.a, 8) : px;
+        *height = px;
+        return;
+    }
     /* standing: every cell square, across the bar (a window's name shows if the bar is wide enough) */
     *width = standing() || k->kind == K_DESK || !k->text[0] ? px : sx_px(B.a, 190);
     *height = px;
@@ -1079,6 +1115,74 @@ static void clip_menu(SxWidget *cell)
     sx_menu_add_separator(m);
     sx_menu_add(m, _("slynxclip settings …"), on_page, "desktop/programs/slynxclip");
     menu_show(m, cell);
+}
+
+/* ---- the keyboard: the active layouts (Desktop → Input), the one in use ticked; a click picks ---- */
+static void on_kbd_pick(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item;
+    XkbLockGroup(B.a->dpy, XkbUseCoreKbd, (unsigned) (intptr_t) data);
+    XFlush(B.a->dpy);
+}
+
+static void kbd_menu(SxWidget *cell)
+{
+    SxMenu *m = menu_new();
+    for (int i = 0; i < B.n_kbd; i++)
+        sx_menu_add_check(m, B.kbd_name[i], i == B.kbd_group, on_kbd_pick, (void *) (intptr_t) i);
+    sx_menu_add_separator(m);
+    sx_menu_add(m, _("Keyboard settings …"), on_page, "system/input");
+    menu_show(m, cell);
+}
+
+/* the active layouts and the one in use, from X: "us_at,us_at_game" and its group; told by X when
+ * either changes (on_other), never asked again and again */
+static void read_kbd(void)
+{
+    char layout[256] = "", variant[256] = "";
+    Atom type;
+    int fmt;
+    unsigned long n = 0, after;
+    unsigned char *p = NULL;
+    if (XGetWindowProperty(B.a->dpy, B.a->root, atom("_XKB_RULES_NAMES"), 0, 1024, False, AnyPropertyType,
+                           &type, &fmt, &n, &after, &p) == Success && p && fmt == 8) {
+        /* rules, model, layout, variant, options: one after the other, each ended by a 0 */
+        const char *s = (const char *) p, *end = s + n;
+        for (int field = 0; s < end && field < 4; field++) {
+            if (field == 2)
+                snprintf(layout, sizeof layout, "%s", s);
+            else if (field == 3)
+                snprintf(variant, sizeof variant, "%s", s);
+            s += strlen(s) + 1;
+        }
+    }
+    if (p)
+        XFree(p);
+    B.n_kbd = 0;
+    char *ls = layout, *vs = variant;
+    while (ls && B.n_kbd < 4) {
+        char *lc = strchr(ls, ','), *vc = vs ? strchr(vs, ',') : NULL;
+        if (lc)
+            *lc = 0;
+        if (vc)
+            *vc = 0;
+        if (*ls) {
+            if (vs && *vs)
+                snprintf(B.kbd_name[B.n_kbd], sizeof B.kbd_name[0], "%.30s (%.30s)", ls, vs);
+            else
+                snprintf(B.kbd_name[B.n_kbd], sizeof B.kbd_name[0], "%s", ls);
+            B.n_kbd++;
+        }
+        ls = lc ? lc + 1 : NULL;
+        vs = vc ? vc + 1 : NULL;
+    }
+    XkbStateRec st;
+    B.kbd_group = XkbGetState(B.a->dpy, XkbUseCoreKbd, &st) == Success ? st.group : 0;
+    if (B.kbd_group >= B.n_kbd)
+        B.kbd_group = 0;
+    snprintf(B.kbd->text, sizeof B.kbd->text, "%s", B.n_kbd ? B.kbd_name[B.kbd_group] : "?");
+    sx_widget_redraw(&B.kbd->base);
+    sx_window_relayout(B.win);          /* another name may be longer */
 }
 
 /* ---- the volume, a click on the speaker: the output's name, a slider, mute, and
@@ -1558,6 +1662,10 @@ static void cell_press(SxWidget *w, int x, int y, int button)
         clip_menu(w);
         return;
     }
+    if (k->kind == K_KBD && button == Button1) {
+        kbd_menu(w);
+        return;
+    }
     if (k->kind == K_NET && button == Button3) {
         vpn_menu(w);
         return;
@@ -1773,6 +1881,11 @@ static int ent_len(int i, int cs, int gap)
     case L_SND:     return B.snd->base.visible ? cs : 0;
     case L_CLIP:    return B.clip->base.visible ? cs : 0;
     case L_BAT:     return B.bat->base.visible ? cs : 0;
+    case L_KBD:
+        if (!B.kbd->base.visible)
+            return 0;
+        sx_widget_size(&B.kbd->base, &cw, &chh);
+        return standing() ? cs : cw;
     case L_DESKS:   return B.n_desks ? B.n_desks * cs + (B.n_desks - 1) * gap : 0;
     case L_TRAY:    return B.n_tray ? B.n_tray * cs + (B.n_tray - 1) * gap : 0;
     case L_CLOCK:
@@ -1826,6 +1939,7 @@ static void place_ent(int i, int pos, int len, int cs, int gap, int thick)
     case L_SND:     put(&B.snd->base, pos, cs, cs, thick); break;
     case L_CLIP:    put(&B.clip->base, pos, cs, cs, thick); break;
     case L_BAT:     put(&B.bat->base, pos, cs, cs, thick); break;
+    case L_KBD:     put(&B.kbd->base, pos, len, cs, thick); break;
     case L_WINDOWS: place_tasks(pos, len, cs, gap, thick); break;
     case L_DESKS:
         for (int k = 0; k < B.n_desks; k++, pos += cs + gap)
@@ -2158,11 +2272,21 @@ static void on_other(SxApp *a, XEvent *ev, void *data)
         }
         return;
     }
+    if (B.xkb_event && ev->type == B.xkb_event) {   /* another layout in use (Win + Space, a click) */
+        XkbEvent *x = (XkbEvent *) ev;
+        if (x->any.xkb_type == XkbStateNotify && x->state.group != B.kbd_group)
+            read_kbd();
+        return;
+    }
     if (status_xevent(a, ev))           /* slynxclip came or went */
         return;
     if (ev->type != PropertyNotify)
         return;
     Atom p = ev->xproperty.atom;
+    if (p == atom("_XKB_RULES_NAMES")) {   /* other active layouts (Desktop → Input) */
+        read_kbd();
+        return;
+    }
     if (p == bar_atom("_SLYNX_BAR_COVERED")) {
         read_covered();                 /* poll() shows or hides */
         return;
@@ -2204,6 +2328,7 @@ static void status_show(void)
     sx_widget_show(&B.snd->base, B.sh_snd);
     sx_widget_show(&B.clip->base, B.sh_clip && status_clip_running());
     sx_widget_show(&B.bat->base, B.sh_bat && B.has_battery);
+    sx_widget_show(&B.kbd->base, B.sh_kbd);
     sx_window_relayout(B.win);
 }
 
@@ -2321,6 +2446,12 @@ int main(int argc, char **argv)
     B.snd = cell_new(K_SND, 0);
     B.clip = cell_new(K_CLIP, 0);
     B.bat = cell_new(K_BAT, 0);
+    B.kbd = cell_new(K_KBD, 0);
+    int xkb_op, xkb_err, xkb_maj = XkbMajorVersion, xkb_min = XkbMinorVersion;
+    if (XkbQueryExtension(B.a->dpy, &xkb_op, &B.xkb_event, &xkb_err, &xkb_maj, &xkb_min))
+        XkbSelectEventDetails(B.a->dpy, XkbUseCoreKbd, XkbStateNotify, XkbGroupStateMask, XkbGroupStateMask);
+    else
+        B.xkb_event = 0;
     battery_tick(B.a, NULL);            /* now, then every 10 s */
     B.more_pins = cell_new(K_MORE, 0);  /* », shown only when something doesn't fit */
     B.more_tasks = cell_new(K_MORE, 1);
@@ -2329,6 +2460,7 @@ int main(int argc, char **argv)
     read_desks();                       /* before the windows: they are shown by it */
     read_tasks();
     read_tray();
+    read_kbd();
     XSelectInput(B.a->dpy, B.a->root, PropertyChangeMask | SubstructureNotifyMask);
     B.a->on_other = on_other;
     B.a->on_settings = on_settings;

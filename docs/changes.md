@@ -3,6 +3,17 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## Next
+
+- **slynxbar: Keyboard** (new widget, add it in slynxsys → slynxbar): the layout in use by its
+  name; a click lists the active layouts, the one in use ticked, a click switches. X tells the bar
+  when it changes, Win + Space included.
+- **System → Input → Keyboard, reworked**: your own layouts on top (one file each, by its name,
+  Edit and Delete, Create new under them), seen at once when a file is added or removed. Active
+  layouts with the switch key beside the heading; a row is one layout, ↑ ↓ Remove. Its dropdown
+  has every layout X knows, the ones with variants as a fly-out (German → German (no dead keys) …).
+- The layout editor takes the whole window and grows with it; Save closes it.
+
 ## 0.1
 
 - **slynxvault: your passwords** (new): your own logins in one file that only your master password

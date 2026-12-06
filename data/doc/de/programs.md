@@ -57,6 +57,7 @@ wechselt), das Netzwerk, der Ton, die Zwischenablage und Datum und Uhrzeit.
 - Ton: Ein Klick öffnet ein kleines Fenster mit einem Lautstärkeregler, Stumm und dem Weg zu [Ton](page:system/sound);
   das Mausrad macht lauter oder leiser, ein Mittelklick schaltet stumm.
 - Zwischenablage: wird gezeigt, solange slynxclip läuft; ein Klick zeigt, was du vorher kopiert hast (wenn der Verlauf an ist).
+- Tastatur (in slynxsys → slynxbar hinzufügen): die Belegung, die gerade gilt, mit ihrem Namen (us_at, de). Ein Klick zeigt die aktiven Belegungen aus [Eingabe](page:system/input), die aktuelle abgehakt; ein Klick auf eine andere wechselt. Es folgt Win + Leertaste und jedem anderen Wechsel sofort.
 
 Sie kann sich verstecken, bis die Maus den unteren Rand berührt. Was sie zeigt, und die Uhr (Uhrzeit, Datum und
 Uhrzeit, mit Sekunden): ihre eigene Seite. Sie fragt nichts ständig neu ab: Netzwerk, Ton und
