@@ -54,6 +54,7 @@ void form_line_left(SysForm *f, SxWidget *const *controls, int n);  /* side by s
 /* a list's row: what (a label) on the left, the buttons on the right, lined up with the rows
  * above and below */
 void form_item(SysForm *f, SxWidget *what, SxWidget *const *controls, int n);
+void form_table_row(SysForm *f, SxWidget *what, SxWidget *const *controls, int n);   /* …packed from the left */
 
 void form_gap(SysForm *f);
 /* groups: rows added after form_group(f, n) belong to group n (1 … 63; 0 = always there), and

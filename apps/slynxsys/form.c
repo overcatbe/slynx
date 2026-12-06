@@ -36,6 +36,7 @@ typedef struct {
     int tab;                        /* 0: on every tab; else only on that tab (form_show_tab) */
     int out;                        /* hidden right now */
     int colw[MAX_LINE];             /* R_ITEM: its list's column widths, from the right (form_layout) */
+    int what_w;                     /* R_ITEM from form_table_row: its list's first column's width */
     SxWidget *rule;                 /* the line under it, when the next row is a row too (form_layout) */
     int flush;                      /* R_LINE from form_line_left: at the page's left edge, not under the labels */
     int col;                        /* 0 the left column, 1 the right (form_column) */
@@ -317,6 +318,15 @@ void form_item(SysForm *f, SxWidget *what, SxWidget *const *controls, int n)
     for (int k = 0; k < n; k++)
         r->line[k] = controls[k];
     r->n_line = n;
+}
+
+/* a table's row: like form_item, but every column from the left, lined up with the rows around it
+ * (the first of them can be the names, in dim labels) */
+void form_table_row(SysForm *f, SxWidget *what, SxWidget *const *controls, int n)
+{
+    form_item(f, what, controls, n);
+    if (f->n)
+        f->rows[f->n - 1].flush = 1;
 }
 
 void form_group(SysForm *f, int group)
@@ -672,7 +682,7 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
             i++;
             continue;
         }
-        int end = i, colw[MAX_LINE] = { 0 }, is_text[MAX_LINE] = { 0 };
+        int end = i, colw[MAX_LINE] = { 0 }, is_text[MAX_LINE] = { 0 }, what_w = 0;
         int room = !two_cols || f->rows[i].col == 2 ? width
                  : f->rows[i].col == 0 ? left_w(f, width, pad) : width - 6 * pad - left_w(f, width, pad);
         for (; end < f->n && f->rows[end].kind == R_ITEM; end++) {
@@ -680,6 +690,14 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
             int on = (!r->group || !(f->hidden & 1ull << r->group)) && (!r->tab || !f->shown_tab || r->tab == f->shown_tab);
             if (!on)
                 continue;
+            if (r->flush) {             /* a table's row: its first column as wide as its widest */
+                int cw, chh;
+                sx_widget_size(r->control, &cw, &chh);
+                if (cw > room / 3)
+                    cw = room / 3;
+                if (cw > what_w)
+                    what_w = cw;
+            }
             for (int k = 0; k < r->n_line; k++) {
                 int cw, chh, col = r->n_line - 1 - k;
                 sx_widget_size(r->line[k], &cw, &chh);
@@ -710,8 +728,10 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
             colw[widest] -= take;
             over -= take;
         }
-        for (; i < end; i++)
+        for (; i < end; i++) {
             memcpy(f->rows[i].colw, colw, sizeof colw);
+            f->rows[i].what_w = what_w;
+        }
     }
     /* two columns side by side when the tab has a right one and each half gets at least 340 px (the window is 70 % of the screen, minus two sidebars);
      * else one: the right column's rows after the left's */
@@ -909,6 +929,21 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
                 /* a list's row: what it is on the left, its buttons on the right in columns as wide
                  * as the widest button in that column on the whole page, so the rows line up */
                 int rh = ch, right = x + width;
+                if (r->flush) {             /* a table's row: every column from the left, lined up */
+                    int cx = x + r->what_w + 2 * gap;
+                    for (int k = 0; k < r->n_line; k++) {
+                        int col = r->n_line - 1 - k;
+                        sx_widget_size(r->line[k], &w, &h);
+                        if (h > rh)
+                            rh = h;
+                        int cw = cx + r->colw[col] > x + width ? x + width - cx : r->colw[col];
+                        sx_scroll_place(f->scroll, r->line[k], cx, y, cw > 0 ? cw : 0, h > ch ? h : ch);
+                        cx += r->colw[col] + 2 * gap;
+                    }
+                    sx_scroll_place(f->scroll, r->control, x, y, r->what_w, rh);
+                    y += rh + gap;
+                    break;
+                }
                 for (int k = r->n_line - 1; k >= 0; k--) {
                     int col = r->n_line - 1 - k;
                     sx_widget_size(r->line[k], &w, &h);

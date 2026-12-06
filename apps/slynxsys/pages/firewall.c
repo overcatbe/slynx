@@ -31,10 +31,11 @@ static struct {
     Fw fw;
     struct {
         int tcp, port;
-        char text[200];
+        char program[64], used[160];
     } row[ROWS];
     int n_rows, boot_was;
-    SxWidget *state, *also, *on, *ping, *label[ROWS], *who[ROWS], *other;
+    SxWidget *state, *also, *on, *ping, *other;
+    SxWidget *port_l[ROWS], *proto_l[ROWS], *prog_l[ROWS], *used_l[ROWS], *who[ROWS];
 } P;
 
 static struct {
@@ -142,17 +143,18 @@ static void show_state(void)
     sx_para_set(P.state, s);
 }
 
-static void add_row(int tcp, int port, const char *what)
+static void add_row(const Port *p)
 {
     for (int i = 0; i < P.n_rows; i++)
-        if (P.row[i].tcp == tcp && P.row[i].port == port)
+        if (P.row[i].tcp == p->tcp && P.row[i].port == p->port)
             return;
     if (P.n_rows >= ROWS)
         return;
     int i = P.n_rows++;
-    P.row[i].tcp = tcp;
-    P.row[i].port = port;
-    snprintf(P.row[i].text, sizeof P.row[i].text, "%s %d%s%s", tcp ? "tcp" : "udp", port, *what ? "   ·   " : "", what);
+    P.row[i].tcp = p->tcp;
+    P.row[i].port = p->port;
+    snprintf(P.row[i].program, sizeof P.row[i].program, "%s", *p->program ? p->program : p->known);
+    snprintf(P.row[i].used, sizeof P.row[i].used, "%s", p->used);
 }
 
 static void fill_rows(void)
@@ -161,25 +163,34 @@ static void fill_rows(void)
     /* what listens for the network now */
     static Port ports[512];
     int n = ports_read(ports, 512);
+    ports_used_for(ports, n);
     for (int i = 0; i < n; i++) {
         if (ports[i].reach == REACH_LOCAL)
             continue;
         /* DHCP's answers (68, 546) always come in: the network needs them, no row for them */
         if (!ports[i].tcp && (ports[i].port == 68 || ports[i].port == 546))
             continue;
-        char what[160];
-        snprintf(what, sizeof what, "%s%s%s", ports[i].known, *ports[i].known && *ports[i].program ? ", " : "",
-                 ports[i].program);
-        add_row(ports[i].tcp, ports[i].port, what);
+        add_row(&ports[i]);
     }
     /* and what the firewall allows, listening now or not */
-    for (int i = 0; i < P.fw.n; i++)
-        add_row(P.fw.allow[i].tcp, P.fw.allow[i].port, "");
+    for (int i = 0; i < P.fw.n; i++) {
+        Port q;
+        memset(&q, 0, sizeof q);
+        q.tcp = P.fw.allow[i].tcp;
+        q.port = P.fw.allow[i].port;
+        ports_used_for(&q, 1);          /* nothing listens: what the port is known for */
+        add_row(&q);
+    }
     for (int i = 0; i < ROWS; i++) {
         int shown = i < P.n_rows;
         form_show_group(P.form, G_ROW + i, shown);
         if (shown) {
-            sx_label_set(P.label[i], P.row[i].text);
+            char port[16];
+            snprintf(port, sizeof port, "%d", P.row[i].port);
+            sx_label_set(P.port_l[i], port);
+            sx_label_set(P.proto_l[i], P.row[i].tcp ? "tcp" : "udp");
+            sx_label_set(P.prog_l[i], P.row[i].program);
+            sx_label_set(P.used_l[i], P.row[i].used);
             sx_dropdown_set(P.who[i], fw_who(&P.fw, P.row[i].tcp, P.row[i].port));
         }
     }
@@ -296,13 +307,20 @@ static void build(SysForm *f)
     }
     form_column(f, 0);
     form_heading(f, N_("Allowed in"));
+    /* a table: the names, then a row per port */
+    SxWidget *hc[] = { sx_label_new(win, _("Protocol"), SX_LABEL_DIM), sx_label_new(win, _("Program"), SX_LABEL_DIM),
+                       sx_label_new(win, _("Used for"), SX_LABEL_DIM), sx_label_new(win, _("Who may connect"), SX_LABEL_DIM) };
+    form_table_row(f, sx_label_new(win, _("Port"), SX_LABEL_DIM), hc, 4);
     for (int i = 0; i < ROWS; i++) {
         form_group(f, G_ROW + i);
-        P.label[i] = sx_label_new(win, "", SX_LABEL_NORMAL);
+        P.port_l[i] = sx_label_new(win, "", SX_LABEL_NORMAL);
+        P.proto_l[i] = sx_label_new(win, "", SX_LABEL_NORMAL);
+        P.prog_l[i] = sx_label_new(win, "", SX_LABEL_NORMAL);
+        P.used_l[i] = sx_label_new(win, "", SX_LABEL_NORMAL);
         P.who[i] = sx_dropdown_new(win, WHO, 3, 0);
         sx_widget_on_change(P.who[i], on_change, NULL);
-        SxWidget *c[] = { P.who[i] };
-        form_item(f, P.label[i], c, 1);
+        SxWidget *c[] = { P.proto_l[i], P.prog_l[i], P.used_l[i], P.who[i] };
+        form_table_row(f, P.port_l[i], c, 4);
     }
     form_group(f, 0);
     P.other = sx_entry_new(win, "", _("Another port: tcp 8080 or udp 5000, then Enter"));
