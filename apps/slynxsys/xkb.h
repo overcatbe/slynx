@@ -22,6 +22,7 @@ typedef struct {
 int xkb_layouts(XkbLayout *out, int max);                    /* own ones first, then by description */
 int xkb_variants(const char *layout, XkbVariant *out, int max);   /* the first is always "" (basic) */
 const char *xkb_user_dir(void);                              /* ~/.config/xkb */
+int xkb_exists(const char *name);       /* a layout X can find: yours or X's own ("us_at_game", "de") */
 
 /* your own layouts: the files in ~/.config/xkb/symbols */
 int xkb_own(char names[][32], int max);

@@ -13,6 +13,11 @@ The downloads, with the full lists, are on the
   layouts with the switch key beside the heading; a row is one layout, ↑ ↓ Remove. Its dropdown
   has every layout X knows, the ones with variants as a fly-out (German → German (no dead keys) …).
 - The layout editor takes the whole window and grows with it; Save closes it.
+- Layouts that are gone no longer break the others: at login (and every change) a layout whose
+  file is missing is left out, the rest are set, and X is only told the names of what it really
+  has. On the page such a row says "us_at_game (missing)" and isn't kept. Delete names the file
+  ("Delete test?") and a double click doesn't confirm it; your own layouts stay in the order you
+  made them; Add a layout opens the menu instead of copying the last row.
 
 ## 0.1
 

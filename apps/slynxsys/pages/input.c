@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 
 #define ROWS 4                      /* layouts to switch between */
 #define OWN 8                       /* your own layouts listed */
@@ -39,6 +40,9 @@ static struct {
     char own[OWN][32];
     int n_own;
     char deleting[32];
+    long long deleting_at;          /* ms: the confirm counts only after a moment (no double click) */
+    int row_missing[ROWS];          /* the row's dropdown has the "(missing)" entry at its end */
+    char missing[ROWS][80];
     long long stamp;                /* ~/.config/xkb/symbols when the lists were read */
     SxWidget *o_name[OWN], *o_edit[OWN], *o_del[OWN], *o_new;
 } P;
@@ -52,10 +56,21 @@ static void show_own(void)
         if (!on)
             continue;
         sx_label_set(P.o_name[k], P.own[k]);
-        sx_button_set_text(P.o_del[k], !strcmp(P.deleting, P.own[k]) ? _("Really delete?") : _("Delete"));
+        char ask[80];
+        snprintf(ask, sizeof ask, _("Delete %s?"), P.own[k]);
+        sx_button_set_text(P.o_del[k], !strcmp(P.deleting, P.own[k]) ? ask : _("Delete"));
     }
     form_show_group(P.form, G_NOOWN, P.n_own == 0);
 }
+
+static long long now_ms(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (long long) t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
+static void refresh(void);
 
 static void on_own(SxWidget *w, void *data)
 {
@@ -71,13 +86,17 @@ static void on_own(SxWidget *w, void *data)
         } else if (w == P.o_del[k]) {
             if (strcmp(P.deleting, P.own[k])) {
                 snprintf(P.deleting, sizeof P.deleting, "%s", P.own[k]);
-                sys_status(_("Press \"Really delete?\" to delete the file."));
-            } else {
+                P.deleting_at = now_ms();
+                char msg[200];
+                snprintf(msg, sizeof msg, _("Press \"Delete %s?\" to delete its file."), P.own[k]);
+                sys_status(msg);
+            } else if (now_ms() - P.deleting_at >= 500) {   /* a double click isn't a yes */
                 char msg[200];
                 snprintf(msg, sizeof msg, xkb_remove(P.own[k]) ? _("%s deleted.") : _("Couldn't delete %s."), P.own[k]);
                 sys_status(msg);
                 P.deleting[0] = 0;
-                sys_go("desktop/input");        /* the lists without it */
+                refresh();                      /* the lists without it; the rows as they are */
+                return;
             }
         }
     }
@@ -117,10 +136,14 @@ static void join(void)
     size_t a = 0, b = 0;
     P.in.layout[0] = P.in.variant[0] = 0;
     int any_var = 0;
+    int n = 0;
     for (int i = 0; i < P.n_rows; i++) {
-        a += (size_t) snprintf(P.in.layout + a, sizeof P.in.layout - a, "%s%s", i ? "," : "", P.lay[i]);
-        b += (size_t) snprintf(P.in.variant + b, sizeof P.in.variant - b, "%s%s", i ? "," : "", P.var[i]);
+        if (!xkb_exists(P.lay[i]))
+            continue;                   /* gone (its file deleted): not kept, not set */
+        a += (size_t) snprintf(P.in.layout + a, sizeof P.in.layout - a, "%s%s", n ? "," : "", P.lay[i]);
+        b += (size_t) snprintf(P.in.variant + b, sizeof P.in.variant - b, "%s%s", n ? "," : "", P.var[i]);
         any_var |= P.var[i][0] != 0;
+        n++;
     }
     if (!any_var)
         P.in.variant[0] = 0;
@@ -149,7 +172,18 @@ static void show_rows(void)
         if (!on)
             continue;
         int li = layout_index(P.lay[k], P.var[k]);
-        sx_dropdown_set(P.l_dd[k], li < 0 ? 0 : li);
+        if (li < 0) {                   /* its file is gone: said so, not another layout shown */
+            snprintf(P.missing[k], sizeof P.missing[k], _("%s (missing)"), P.lay[k]);
+            P.all_names[P.n_all] = P.missing[k];
+            sx_dropdown_set_items(P.l_dd[k], P.all_names, P.n_all + 1, P.n_all);
+            P.all_names[P.n_all] = NULL;
+            P.row_missing[k] = 1;
+        } else {
+            if (P.row_missing[k])
+                sx_dropdown_set_items(P.l_dd[k], P.all_names, P.n_all, li);
+            P.row_missing[k] = 0;
+            sx_dropdown_set(P.l_dd[k], li);
+        }
         sx_widget_disable(P.up[k], k == 0);
         sx_widget_disable(P.down[k], k == P.n_rows - 1);
         sx_widget_disable(P.rm[k], P.n_rows == 1);
@@ -184,6 +218,8 @@ static void show(void)
     }
 }
 
+static void add_menu(void);
+
 /* every change at once: you feel it while you try */
 static void on_change(SxWidget *w, void *data)
 {
@@ -215,12 +251,8 @@ static void on_change(SxWidget *w, void *data)
         }
     }
     if (w == P.add && P.n_rows < ROWS) {
-        memcpy(P.lay[P.n_rows], P.lay[P.n_rows - 1], sizeof P.lay[0]);     /* like the last, to change */
-        P.var[P.n_rows][0] = 0;
-        P.n_rows++;
-        if (!*P.in.switch_key)
-            snprintf(P.in.switch_key, sizeof P.in.switch_key, "%s", XKB_SWITCH[1]);   /* Win + Space */
-        layouts = 1;
+        add_menu();                     /* you pick it; nothing copied */
+        return;
     } else if (w == P.sw) {
         snprintf(P.in.switch_key, sizeof P.in.switch_key, "%s", XKB_SWITCH[sx_dropdown_get(w)]);
         layouts = 1;
@@ -325,8 +357,23 @@ static SxWidget *PICKING;
 static void on_pick(SxMenu *m, int item, void *data)
 {
     (void) m; (void) item;
-    if (PICKING)
-        sx_dropdown_pick(PICKING, (int) (long) data);
+    int i = (int) (long) data;
+    if (PICKING && PICKING == P.add) {  /* Add a layout: a new row with it */
+        if (P.n_rows >= ROWS || i < 0 || i >= P.n_all)
+            return;
+        snprintf(P.lay[P.n_rows], sizeof P.lay[0], "%s", P.all[i].name);
+        snprintf(P.var[P.n_rows], sizeof P.var[0], "%s", P.all[i].variant);
+        P.n_rows++;
+        if (!*P.in.switch_key)
+            snprintf(P.in.switch_key, sizeof P.in.switch_key, "%s", XKB_SWITCH[1]);   /* Win + Space */
+        join();
+        input_apply_layout(dpy(), &P.in);
+        show_rows();
+        sx_window_relayout(form_window(P.form));
+        form_changed(P.form);
+    } else if (PICKING) {
+        sx_dropdown_pick(PICKING, i);
+    }
 }
 
 static SxMenu *layout_menu(SxWidget *w, void *data)
@@ -355,17 +402,40 @@ static SxMenu *layout_menu(SxWidget *w, void *data)
     return m;
 }
 
+/* Add a layout: the same menu, under the button; a pick makes the row */
+static SxMenu *ADD_MENU;
+
+static void add_menu(void)
+{
+    SxWidget *w = P.add;
+    SxApp *a = w->win->app;
+    sx_menu_free(ADD_MENU);             /* the last one is closed by now */
+    ADD_MENU = layout_menu(w, NULL);
+    int rx, ry;
+    Window child;
+    XTranslateCoordinates(a->dpy, w->win->win, a->root, w->x, w->y + w->h + sx_px(a, 2), &rx, &ry, &child);
+    sx_menu_popup(ADD_MENU, rx, ry, 0);
+}
+
+/* the lists read again (a layout of yours added or deleted); the rows stay as they are */
+static void refresh(void)
+{
+    read_layouts();
+    for (int k = 0; k < ROWS; k++) {
+        sx_dropdown_set_items(P.l_dd[k], P.all_names, P.n_all, 0);
+        P.row_missing[k] = 0;
+    }
+    show_rows();
+    show_own();
+    sx_window_relayout(form_window(P.form));
+}
+
 /* back in the window: a layout of yours added, removed or changed meanwhile shows at once */
 static void focus(SysForm *f)
 {
-    if (own_stamp() == P.stamp)
-        return;
-    read_layouts();
-    for (int k = 0; k < ROWS; k++)
-        sx_dropdown_set_items(P.l_dd[k], P.all_names, P.n_all, 0);
-    show_rows();
-    show_own();
-    sx_window_relayout(form_window(f));
+    (void) f;
+    if (own_stamp() != P.stamp)
+        refresh();
 }
 
 static void build(SysForm *f)

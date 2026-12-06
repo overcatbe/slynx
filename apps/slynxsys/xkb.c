@@ -13,6 +13,7 @@
 #include "xkb.h"
 #include "slynx.h"
 #include <dirent.h>
+#include <fcntl.h>                      /* AT_FDCWD, for statx */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -230,10 +231,36 @@ int xkb_variants(const char *layout, XkbVariant *out, int max)
     return n;
 }
 
+int xkb_exists(const char *name)
+{
+    if (!xkb_valid_name(name))
+        return 0;
+    char p[1200];
+    snprintf(p, sizeof p, "%s/symbols/%s", xkb_user_dir(), name);
+    if (access(p, R_OK) == 0)
+        return 1;
+    snprintf(p, sizeof p, XKB_DIR "/symbols/%s", name);
+    return access(p, R_OK) == 0;
+}
+
 /* ---- your own layouts ---- */
 static void own_path(const char *name, char *out, size_t n)
 {
     snprintf(out, n, "%s/symbols/%s", xkb_user_dir(), name);
+}
+
+/* in the order they were made (a new one last), not by name; a file system that doesn't keep
+ * when a file was made: when it was last changed */
+static long long made_at(const char *dir, const char *name)
+{
+    char p[1400];
+    snprintf(p, sizeof p, "%s/%s", dir, name);
+    struct statx sx;
+    if (statx(AT_FDCWD, p, 0, STATX_BTIME | STATX_MTIME, &sx) == 0) {
+        struct statx_timestamp t = (sx.stx_mask & STATX_BTIME) ? sx.stx_btime : sx.stx_mtime;
+        return (long long) t.tv_sec * 1000000000LL + t.tv_nsec;
+    }
+    return 0;
 }
 
 int xkb_own(char names[][32], int max)
@@ -244,12 +271,22 @@ int xkb_own(char names[][32], int max)
     if (!d)
         return 0;
     int n = 0;
+    long long when[64];
     struct dirent *e;
-    while ((e = readdir(d)) && n < max)
-        if (e->d_name[0] != '.' && xkb_valid_name(e->d_name))
-            snprintf(names[n++], 32, "%.31s", e->d_name);
+    while ((e = readdir(d)) && n < max && n < 64)
+        if (e->d_name[0] != '.' && xkb_valid_name(e->d_name)) {
+            snprintf(names[n], 32, "%.31s", e->d_name);
+            when[n] = made_at(dir, e->d_name);
+            n++;
+        }
     closedir(d);
-    qsort(names, (size_t) n, 32, (int (*)(const void *, const void *)) strcmp);
+    for (int i = 1; i < n; i++)         /* a handful: insertion sort, oldest first, then by name */
+        for (int k = i; k > 0 && (when[k] < when[k - 1] || (when[k] == when[k - 1] && strcmp(names[k], names[k - 1]) < 0)); k--) {
+            char t[32];
+            long long w = when[k];
+            memcpy(t, names[k], 32), memcpy(names[k], names[k - 1], 32), memcpy(names[k - 1], t, 32);
+            when[k] = when[k - 1], when[k - 1] = w;
+        }
     return n;
 }
 

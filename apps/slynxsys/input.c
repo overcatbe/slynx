@@ -14,6 +14,7 @@
  * Only X.Org's own tools and libraries: XKB for the keyboard, xinput (libinput's properties) for
  * pointers. The session applies the file at startup with "slynxsys --apply". */
 #include "input.h"
+#include "xkb.h"
 #include "slynx.h"
 #include <stdio.h>                      /* before XKBrules.h, which needs FILE */
 #include <X11/XKBlib.h>
@@ -169,6 +170,32 @@ void input_apply_layout(Display *dpy, const Input *in)
 {
     if (!*in->layout || !safe(in->layout) || !safe(in->variant) || !safe(in->switch_key))
         return;
+    /* X builds one keymap of all of them (each a group): one that is gone (a file deleted) would
+     * take the others down with it. Left out, the rest still work */
+    char lay[sizeof in->layout] = "", var[sizeof in->variant] = "", l[sizeof in->layout], v[sizeof in->variant];
+    snprintf(l, sizeof l, "%s", in->layout);
+    snprintf(v, sizeof v, "%s", in->variant);
+    size_t a = 0, b = 0;
+    int kept = 0, any_var = 0;
+    for (char *lp = l, *vp = v; lp;) {
+        char *lc = strchr(lp, ','), *vc = vp ? strchr(vp, ',') : NULL;
+        if (lc)
+            *lc = 0;
+        if (vc)
+            *vc = 0;
+        if (*lp && xkb_exists(lp)) {
+            a += (size_t) snprintf(lay + a, sizeof lay - a, "%s%s", kept ? "," : "", lp);
+            b += (size_t) snprintf(var + b, sizeof var - b, "%s%s", kept ? "," : "", vp ? vp : "");
+            any_var |= vp && *vp;
+            kept++;
+        }
+        lp = lc ? lc + 1 : NULL;
+        vp = vc ? vc + 1 : NULL;
+    }
+    if (!kept)
+        return;
+    if (!any_var)
+        var[0] = 0;
     char user[1024];
     sx_config_path("xkb", user, sizeof user);
     for (const char *p = user; *p; p++)
@@ -182,13 +209,13 @@ void input_apply_layout(Display *dpy, const Input *in)
         snprintf(opt, sizeof opt, " -option grab:debug -option %s", sx_sh_quote(in->switch_key, qk, sizeof qk));
     }
     char cmd[3200], qu[1100], ql[300], qv[300];
-    sx_sh_quote(user, qu, sizeof qu), sx_sh_quote(in->layout, ql, sizeof ql), sx_sh_quote(in->variant, qv, sizeof qv);
+    sx_sh_quote(user, qu, sizeof qu), sx_sh_quote(lay, ql, sizeof ql), sx_sh_quote(var, qv, sizeof qv);
     snprintf(cmd, sizeof cmd,
              "setxkbmap -I%s -layout %s -variant %s -option ''%s -print 2>/dev/null | "
              "xkbcomp -w 0 -I%s - \"$DISPLAY\" 2>/dev/null",
              qu, ql, qv, opt, qu);
-    if (system(cmd)) {
-    }
+    if (system(cmd) != 0)
+        return;                         /* X kept the keymap it had: its names stay true too */
     /* xkbcomp gives X the keymap, but not its names: written here, so that setxkbmap -query, this
      * page and every other program see which layouts are set */
     XkbRF_VarDefsRec vd;
@@ -198,7 +225,7 @@ void input_apply_layout(Display *dpy, const Input *in)
             snprintf(model, sizeof model, "%s", vd.model);
         XFree(vd.model), XFree(vd.layout), XFree(vd.variant), XFree(vd.options);
     }
-    XkbRF_VarDefsRec set = { .model = model, .layout = (char *) in->layout, .variant = (char *) in->variant,
+    XkbRF_VarDefsRec set = { .model = model, .layout = lay, .variant = var,
                              .options = (char *) in->switch_key };
     XkbRF_SetNamesProp(dpy, rules ? rules : (char *) "evdev", &set);
     XFree(rules);
