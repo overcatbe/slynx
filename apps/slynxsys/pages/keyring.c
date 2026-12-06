@@ -19,6 +19,7 @@
  * Two stores, two locks: the keyring with the login password, the vault with its master password
  * (both AES-256-GCM, the keys from Argon2id). */
 #include "../sys.h"
+#include "../savedpw.h"
 #include "../passio.h"
 #include <ctype.h>
 #include <dirent.h>
@@ -738,6 +739,13 @@ static SxWidget *button(SxWindow *win, const char *text, SxCallback cb)
     return b;
 }
 
+/* the programs' own saved passwords (Chromium, Thunderbird …), in a window of their own */
+static void on_saved(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    saved_window_open();
+}
+
 static void build(SysForm *f)
 {
     SxWindow *win = form_window(f);
@@ -774,8 +782,9 @@ static void build(SysForm *f)
     form_line_left(f, out, 2);
     form_group(f, 0);
     form_text(f, N_("Your own logins are slynxvault's: Programs → slynxvault."));
-    SxWidget *to = button(win, _("Open slynxvault"), on_to_vault);
-    form_line_left(f, &to, 1);
+    SxWidget *to[] = { button(win, _("Open slynxvault"), on_to_vault),
+                       button(win, _("Saved passwords…"), on_saved) };    /* the programs' own */
+    form_line_left(f, to, 2);
 
     /* what's in it, the whole width, last: nothing under the list */
     form_heading(f, N_("In the keyring"));

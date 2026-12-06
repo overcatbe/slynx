@@ -47,6 +47,11 @@ The downloads, with the full lists, are on the
   can reach, and Used for: the program's package (from Slackware's package records), else what
   /etc/services notes for the port. Name all brings root's programs' files too.
 - Security → Firewall: Allowed in is a table, Port · Protocol · Program · Used for · Who may connect.
+- Security → Passwords & keyring → Saved passwords… (new window): the programs' own saved passwords,
+  read only: the Chromium family (Chromium, Chrome, Brave, Vivaldi, Opera, Edge), the Mozilla
+  family (Firefox, LibreWolf, Waterfox, Thunderbird; its primary password asked when it has one)
+  and the keyring. Site · User · Password · Last used to sort, a search, each shown or copied, and
+  Export… into Documents as a CSV browsers import. Nothing is written into the programs.
 - "Root password" wherever slynx asked for "the administrator's".
   The page reads itself again when a package was installed meanwhile.
 

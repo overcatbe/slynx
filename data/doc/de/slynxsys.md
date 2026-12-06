@@ -102,6 +102,9 @@ aus, bevor du speicherst. Sie sind Dateien in ~/.config/slynx/tools.
   Anderswo das eigene Update-Programm des Systems.
 - [Passwörter & Schlüsselbund](page:security/keyring): der Schlüsselbund, in dem Programme ihre eigenen Geheimnisse aufbewahren, und alles darin (Chromiums Eintrag klappt zu seinen gespeicherten Zugängen auf): Ausschalten… oder
   Löschen… (ab der nächsten Anmeldung; es fragt vorher und sagt, wer die Geheimnisse der Programme dann aufbewahrt).
+  Saved passwords…: die eigenen der Programme (Chromium, Chrome, Brave, Vivaldi, Opera, Edge; Firefox, LibreWolf,
+  Waterfox, Thunderbird; der Schlüsselbund) in einem Fenster, nur lesend: sortieren, suchen, zeigen, kopieren,
+  Export… in Dokumente.
 
 ## Server: was dieser Rechner anbietet und erreicht
 
