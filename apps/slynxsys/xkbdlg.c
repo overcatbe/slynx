@@ -88,7 +88,7 @@ void xkb_edit_open(const char *name)
     SysForm *f = sys_dialog_form(e->d);
     form_text(f, about);
     e->text = sx_textbox_new(form_window(f), text, 22);
-    form_wide(f, e->text);
+    form_grow(f, e->text, 200);        /* down to the buttons, with the window; a bar to pull it */
     free(text);
     sys_dialog_button(e->d, _("Close"), SX_BUTTON_NORMAL, on_close);
     sys_dialog_button(e->d, _("Save"), SX_BUTTON_ACCENT, on_save);
