@@ -245,14 +245,15 @@ static void conf_read(void)
     B.sh_kbd = has[L_KBD];
     B.sh_music = has[L_MUSIC];
     B.sh_clock = has[L_CLOCK];
-    B.grouping = sx_setting_bool(P, "group", 0);
-    B.desk_flyout = sx_setting_bool(P, "desk-flyout", 0);
-    B.all_desks = sx_setting_bool("bar", "all-desks", 0);   /* one switch for all bars */
+    /* the widgets' settings: one for all bars, in bar 1's file (slynxsys → slynxbar → Widgets) */
+    B.grouping = sx_setting_bool("bar", "group", 0);
+    B.desk_flyout = sx_setting_bool("bar", "desk-flyout", 0);
+    B.all_desks = sx_setting_bool("bar", "all-desks", 0);
     const char *h12 = sx_setting_get("cal", "hours");   /* slynxcal's setting, the clock's too */
     B.hours12 = h12 && !strcmp(h12, "12");
-    const char *c = sx_setting_get(P, "clock");
+    const char *c = sx_setting_get("bar", "clock");
     snprintf(B.clock_mode, sizeof B.clock_mode, "%s",
-             c && (!strcmp(c, "time") || !strcmp(c, "seconds") || !strcmp(c, "none") || !strcmp(c, "date")) ? c
+             c && (!strcmp(c, "time") || !strcmp(c, "seconds")) ? c
              : "date");                        /* whether there is a clock: the layout says */
 }
 
@@ -2583,14 +2584,7 @@ static void on_settings(SxApp *a, const char *prog, void *data)
         clock_restart();
         return;
     }
-    if (!strcmp(prog, "bar") && B.n != 1) {   /* bar 1's file: the one switch for all bars */
-        int was = B.all_desks;
-        B.all_desks = sx_setting_bool("bar", "all-desks", 0);
-        if (was != B.all_desks)
-            read_tasks();
-        return;
-    }
-    if (strcmp(prog, B.prog))
+    if (strcmp(prog, B.prog) && strcmp(prog, "bar"))   /* its own file, or bar 1's: the widgets' for all */
         return;
     int edge = B.edge, size = B.size, full = B.full, opacity = B.opacity;
     conf_read();

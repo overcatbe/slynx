@@ -1348,12 +1348,35 @@ static void build_one_bar(SysForm *f, int n)
                                                      N_("Intelligent (hides while a window lies over it)"),
                                                      N_("Auto (shows when the mouse comes to its edge)") };
     form_setting_choice(f, N_("Hiding"), P, "autohide", HIDE, HIDE_NAMES, 3, "yes");
+}
+
+/* the Widgets tab: their settings, one for all bars (in bar 1's file) */
+static void build_widgets(SysForm *f)
+{
+    form_column(f, 0);
     static const char *const CLOCK[] = { "time", "date", "seconds" },
                              *const CLOCK_NAMES[] = { N_("Time (14:05)"), N_("Date and time (Fri 27 Nov  14:05)"),
                                                       N_("With seconds (14:05:09)") };
-    form_setting_choice(f, N_("Clock"), P, "clock", CLOCK, CLOCK_NAMES, 3, "date");
-    form_setting_toggle(f, N_("Grouping: one button per program"), P, "group", 0);
-    form_setting_toggle(f, N_("Windows on workspace hover"), P, "desk-flyout", 0);
+    static const char *const HOURS[] = { "24", "12" },
+                             *const HOURS_NAMES[] = { N_("24 hours (14:05)"), N_("12 hours (2:05 PM)") };
+    form_heading(f, N_("Clock"));
+    form_setting_choice(f, N_("Shows"), "bar", "clock", CLOCK, CLOCK_NAMES, 3, "date");
+    form_setting_choice(f, N_("Time"), "cal", "hours", HOURS, HOURS_NAMES, 2, "24");   /* slynxcal's too */
+    form_heading(f, N_("Open windows"));
+    form_setting_toggle(f, N_("Grouping: one button per program"), "bar", "group", 0);
+    form_setting_toggle(f, N_("Windows of all workspaces"), "bar", "all-desks", 0);
+    form_heading(f, N_("Workspaces"));
+    form_setting_toggle(f, N_("Windows on workspace hover"), "bar", "desk-flyout", 0);
+}
+
+enum { TAB_BARS = 1, TAB_WIDGETS = 2 };
+static int BAR_TAB = TAB_BARS;
+
+static void on_bar_tab(SxWidget *w, void *data)
+{
+    (void) data;
+    BAR_TAB = sx_tabs_get(w) + 1;
+    form_show_tab(BP.form, BAR_TAB);
 }
 
 static void build_bar(SysForm *f)
@@ -1363,10 +1386,15 @@ static void build_bar(SysForm *f)
     BP.tree = NULL;
     BP.menu_row = -1;
     SxWindow *win = form_window(f);
+    static const char *const TABS[] = { N_("Bars"), N_("Widgets") };
+    BAR_TAB = sys_page_tab_index(TABS, 2, BAR_TAB - 1) + 1;
+    SxWidget *tabs = sx_tabs_new(win, TABS, 2, BAR_TAB - 1);
+    sx_widget_on_change(tabs, on_bar_tab, NULL);
+    form_header(f, tabs);               /* the tabs stay put; what's under them scrolls */
+    form_tab(f, TAB_WIDGETS);
+    build_widgets(f);
+    form_tab(f, TAB_BARS);
     form_column(f, FORM_TOP);
-    /* one switch for every bar (kept in bar 1's file): the other workspaces' windows too, dimmed,
-     * "W2 · " before their titles */
-    form_setting_toggle(f, N_("Windows of all workspaces"), "bar", "all-desks", 0);
     static const char *const NAMES[MAX_BARS] = { N_("Bar 1"), N_("Bar 2"), N_("Bar 3"), N_("Bar 4") };
     for (int i = 0; i < MAX_BARS; i++) {
         BP.pick[i] = sx_radio_new(win, _(NAMES[i]), 98, i + 1 == BP.shown);
@@ -1399,13 +1427,16 @@ static void build_bar(SysForm *f)
     sx_widget_on_change(nd, on_new_drawer, NULL);
     form_row(f, NULL, nd);
     form_column(f, 0);
+    form_tab(f, 0);
     for (int i = 1; i <= MAX_BARS; i++)
         form_show_group(f, i, i == BP.shown);
+    form_show_tab(f, BAR_TAB);
 }
 
 static void load_bar(SysForm *f)
 {
     form_theme_load(f);                 /* the settings, read anew */
+    form_show_tab(f, BAR_TAB);
     bar_names();
     if (BP.apps)
         sx_programs_free(BP.apps, BP.n_apps);
@@ -1504,9 +1535,11 @@ const SysPage page_bar = {
     .area = N_("Desktop"), .name = N_("slynxbar"), .id = "desktop/programs/slynxbar",
     .words = "slynxbar bar panel taskbar tray clock date time seconds workspaces network wifi vpn sound volume "
              "clipboard autohide hide bottom top left right edge size height width standing smart intelligent "
+             "widgets music player keyboard layout grouping hours "
              "auto visible menu launchers windows several second",
     .about = "Up to four bars, each at an edge of the screen, each with what it shows.",
     .build = build_bar, .load = load_bar, .apply = apply_bar,
+    .own_tabs = 1,
 };
 
 extern const SysPage page_menu, page_control, page_terminal, page_defaults, page_vault;
