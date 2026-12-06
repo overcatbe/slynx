@@ -1128,10 +1128,33 @@ static void music_menu(SxWidget *cell)
 }
 
 /* ---- the keyboard: the active layouts (Desktop → Input), the one in use ticked; a click picks ---- */
+/* which layout slynxsys loaded (_SLYNX_KBD_ACTIVE: it keeps one at a time in X's keymap); -1: the
+ * keymap isn't slynx's, its groups are the layouts */
+static int kbd_active(void)
+{
+    Atom type;
+    int fmt, r = -1;
+    unsigned long n = 0, after;
+    unsigned char *p = NULL;
+    if (XGetWindowProperty(B.a->dpy, B.a->root, atom("_SLYNX_KBD_ACTIVE"), 0, 1, False, XA_CARDINAL, &type, &fmt,
+                           &n, &after, &p) == Success && p && n)
+        r = (int) *(long *) p;
+    if (p)
+        XFree(p);
+    return r;
+}
+
 static void on_kbd_pick(SxMenu *m, int item, void *data)
 {
     (void) m; (void) item;
-    XkbLockGroup(B.a->dpy, XkbUseCoreKbd, (unsigned) (intptr_t) data);
+    int i = (int) (intptr_t) data;
+    if (kbd_active() >= 0) {            /* slynxsys loads it */
+        char num[16];
+        snprintf(num, sizeof num, "%d", i);
+        sx_spawn((char *const[]) { "slynxsys", "--keyboard", num, NULL }, NULL);
+        return;
+    }
+    XkbLockGroup(B.a->dpy, XkbUseCoreKbd, (unsigned) i);
     XFlush(B.a->dpy);
 }
 
@@ -1187,7 +1210,9 @@ static void read_kbd(void)
         vs = vc ? vc + 1 : NULL;
     }
     XkbStateRec st;
-    B.kbd_group = XkbGetState(B.a->dpy, XkbUseCoreKbd, &st) == Success ? st.group : 0;
+    B.kbd_group = kbd_active();
+    if (B.kbd_group < 0)
+        B.kbd_group = XkbGetState(B.a->dpy, XkbUseCoreKbd, &st) == Success ? st.group : 0;
     if (B.kbd_group >= B.n_kbd)
         B.kbd_group = 0;
     snprintf(B.kbd->text, sizeof B.kbd->text, "%s", B.n_kbd ? B.kbd_name[B.kbd_group] : "?");
@@ -2335,7 +2360,7 @@ static void on_other(SxApp *a, XEvent *ev, void *data)
     }
     if (B.xkb_event && ev->type == B.xkb_event) {   /* another layout in use (Win + Space, a click) */
         XkbEvent *x = (XkbEvent *) ev;
-        if (x->any.xkb_type == XkbStateNotify && x->state.group != B.kbd_group)
+        if (x->any.xkb_type == XkbStateNotify && x->state.group != B.kbd_group && kbd_active() < 0)
             read_kbd();
         return;
     }
@@ -2344,7 +2369,7 @@ static void on_other(SxApp *a, XEvent *ev, void *data)
     if (ev->type != PropertyNotify)
         return;
     Atom p = ev->xproperty.atom;
-    if (p == atom("_XKB_RULES_NAMES")) {   /* other active layouts (Desktop → Input) */
+    if (p == atom("_XKB_RULES_NAMES") || p == atom("_SLYNX_KBD_ACTIVE")) {   /* other layouts, another in use */
         read_kbd();
         return;
     }

@@ -776,6 +776,16 @@ int main(int argc, char **argv)
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--apply"))
             return apply_saved();
+        if (!strcmp(argv[i], "--keyboard") && i + 1 < argc) {   /* the switch key (slynx-wm), the bar */
+            Display *d = XOpenDisplay(NULL);
+            if (!d)
+                return 1;
+            int maj = XkbMajorVersion, min = XkbMinorVersion;
+            XkbUseExtension(d, &maj, &min);
+            int r = kbd_switch(d, argv[i + 1]);
+            XCloseDisplay(d);
+            return r;
+        }
         if (!strcmp(argv[i], "--locale-env")) {     /* at login: the locale's formats, the language */
             extern int languages_env(void);
             return languages_env();
@@ -833,7 +843,7 @@ int main(int argc, char **argv)
             }
             continue;
         }
-        fprintf(stderr, "usage: slynxsys [--page AREA/PAGE | --list | --apply | --guard]\n");
+        fprintf(stderr, "usage: slynxsys [--page AREA/PAGE | --list | --apply | --keyboard next|N | --guard]\n");
         return 1;
     }
 

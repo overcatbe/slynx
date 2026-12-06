@@ -19,6 +19,7 @@
 #include <stdio.h>                      /* before XKBrules.h, which needs FILE */
 #include <X11/XKBlib.h>
 #include <X11/extensions/XKBrules.h>
+#include <X11/Xatom.h>
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -196,17 +197,61 @@ void input_apply_layout(Display *dpy, const Input *in)
         return;
     if (!any_var)
         var[0] = 0;
-    char user[1024];
+    kbd_load(dpy, lay, var, kept > 1 ? in->switch_key : "", 0);
+}
+
+/* ---- one layout at a time ----
+ * X would merge every layout of the list into one keymap (each a "group"), and a key's modifier
+ * (Left Alt: AltGr? Alt?) exists only once for all of them: one layout's file can break another.
+ * So the keymap holds only the layout in use, twice (two groups, the same one: nothing to clash),
+ * with the switch key (grp:…) in it: XKB itself sees the key, even while a game grabs the keyboard.
+ * The switch moves to the second copy; slynx-wm sees that and runs "slynxsys --keyboard next",
+ * which loads the next layout the same way. _SLYNX_KBD_ACTIVE on the root: which one is in use. */
+static void nth(const char *list, int i, char *out, size_t n)
+{
+    const char *p = list;
+    for (int k = 0; k < i && p; k++) {
+        p = strchr(p, ',');
+        p = p ? p + 1 : NULL;
+    }
+    snprintf(out, n, "%.*s", p ? (int) strcspn(p, ",") : 0, p ? p : "");
+}
+
+static int count(const char *list)
+{
+    if (!*list)
+        return 0;
+    int n = 1;
+    for (const char *p = list; *p; p++)
+        n += *p == ',';
+    return n;
+}
+
+int kbd_load(Display *dpy, const char *layouts, const char *variants, const char *switch_key, int index)
+{
+    int n = count(layouts);
+    if (!n || !safe(layouts) || !safe(variants) || !safe(switch_key))
+        return 0;
+    if (index < 0 || index >= n)
+        index = 0;
+    char l[64], v[64], lay[140], var[140], user[1024];
+    nth(layouts, index, l, sizeof l);
+    nth(variants, index, v, sizeof v);
+    if (n > 1)
+        snprintf(lay, sizeof lay, "%s,%s", l, l), snprintf(var, sizeof var, "%s,%s", v, v);
+    else
+        snprintf(lay, sizeof lay, "%s", l), snprintf(var, sizeof var, "%s", v);
+    if (!*v)
+        var[0] = 0;
     sx_config_path("xkb", user, sizeof user);
     for (const char *p = user; *p; p++)
         if (*p == '\'' || *p == '"')
-            return;
+            return 0;
     /* grab:debug always: Ctrl+Alt+Escape (slynx-wm) asks X who holds the mouse when it's stuck */
     char opt[160] = " -option grab:debug";
-    if (*in->switch_key)
-    {
+    if (n > 1 && *switch_key) {
         char qk[120];
-        snprintf(opt, sizeof opt, " -option grab:debug -option %s", sx_sh_quote(in->switch_key, qk, sizeof qk));
+        snprintf(opt, sizeof opt, " -option grab:debug -option %s", sx_sh_quote(switch_key, qk, sizeof qk));
     }
     char cmd[3200], qu[1100], ql[300], qv[300];
     sx_sh_quote(user, qu, sizeof qu), sx_sh_quote(lay, ql, sizeof ql), sx_sh_quote(var, qv, sizeof qv);
@@ -215,9 +260,9 @@ void input_apply_layout(Display *dpy, const Input *in)
              "xkbcomp -w 0 -I%s - \"$DISPLAY\" 2>/dev/null",
              qu, ql, qv, opt, qu);
     if (system(cmd) != 0)
-        return;                         /* X kept the keymap it had: its names stay true too */
-    /* xkbcomp gives X the keymap, but not its names: written here, so that setxkbmap -query, this
-     * page and every other program see which layouts are set */
+        return 0;                       /* X kept the keymap it had */
+    /* X's names, written after the keymap (loading one resets them): your whole list, so that
+     * setxkbmap -query, the bar and Input show it; the keymap itself holds only the one in use */
     XkbRF_VarDefsRec vd;
     char *rules = NULL, model[64] = "pc105";
     if (XkbRF_GetNamesProp(dpy, &rules, &vd)) {
@@ -225,11 +270,51 @@ void input_apply_layout(Display *dpy, const Input *in)
             snprintf(model, sizeof model, "%s", vd.model);
         XFree(vd.model), XFree(vd.layout), XFree(vd.variant), XFree(vd.options);
     }
-    XkbRF_VarDefsRec set = { .model = model, .layout = lay, .variant = var,
-                             .options = (char *) in->switch_key };
+    XkbRF_VarDefsRec set = { .model = model, .layout = (char *) layouts, .variant = (char *) variants,
+                             .options = n > 1 ? (char *) switch_key : (char *) "" };
     XkbRF_SetNamesProp(dpy, rules ? rules : (char *) "evdev", &set);
     XFree(rules);
-    XFlush(dpy);
+    XkbLockGroup(dpy, XkbUseCoreKbd, 0);
+    long idx = index;
+    XChangeProperty(dpy, DefaultRootWindow(dpy), XInternAtom(dpy, "_SLYNX_KBD_ACTIVE", False), XA_CARDINAL, 32,
+                    PropModeReplace, (unsigned char *) &idx, 1);
+    XSync(dpy, False);
+    return 1;
+}
+
+/* "slynxsys --keyboard next" (slynx-wm, the switch key) or "--keyboard N" (the bar): the list from X's
+ * names, as input_apply_layout put it there; nothing when slynx didn't set the keyboard */
+int kbd_switch(Display *dpy, const char *what)
+{
+    Atom type;
+    int fmt;
+    unsigned long n = 0, after;
+    unsigned char *p = NULL;
+    if (XGetWindowProperty(dpy, DefaultRootWindow(dpy), XInternAtom(dpy, "_SLYNX_KBD_ACTIVE", False), 0, 1, False,
+                           XA_CARDINAL, &type, &fmt, &n, &after, &p) != Success || !p || !n) {
+        if (p)
+            XFree(p);
+        return 1;
+    }
+    int now = (int) *(long *) p;
+    XFree(p);
+    XkbRF_VarDefsRec vd;
+    char *rules = NULL;
+    if (!XkbRF_GetNamesProp(dpy, &rules, &vd))
+        return 1;
+    char lay[128] = "", var[128] = "", sw[64] = "", o[256] = "";
+    snprintf(lay, sizeof lay, "%s", vd.layout ? vd.layout : "");
+    snprintf(var, sizeof var, "%s", vd.variant ? vd.variant : "");
+    snprintf(o, sizeof o, "%s", vd.options ? vd.options : "");
+    XFree(rules), XFree(vd.model), XFree(vd.layout), XFree(vd.variant), XFree(vd.options);
+    for (char *s = strtok(o, ","); s; s = strtok(NULL, ","))
+        if (!strncmp(s, "grp:", 4))
+            snprintf(sw, sizeof sw, "%s", s);
+    int total = count(lay);
+    if (!total)
+        return 1;
+    int to = !strcmp(what, "next") ? (now + 1) % total : atoi(what);
+    return kbd_load(dpy, lay, var, sw, to) ? 0 : 1;
 }
 
 void input_apply_pointers(const Input *in)

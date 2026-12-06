@@ -8,6 +8,7 @@
 #include <stdio.h>                      /* before XKBrules.h, which needs FILE */
 #include <X11/XKBlib.h>
 #include <X11/extensions/XKBrules.h>
+#include <X11/Xatom.h>
 #include <dbus/dbus.h>
 #include <string.h>
 
@@ -70,13 +71,39 @@ static void tell(Display *d, int group)
     dbus_message_unref(m);
 }
 
+/* slynxsys keeps one layout at a time in X's keymap: which of your list (_SLYNX_KBD_ACTIVE); -1: the
+ * keymap isn't slynx's, its groups are the layouts */
+static Atom ACTIVE;
+static int LAST_ACTIVE = -1;
+
+static int active(Display *d)
+{
+    Atom type;
+    int fmt, r = -1;
+    unsigned long n = 0, after;
+    unsigned char *p = NULL;
+    if (XGetWindowProperty(d, DefaultRootWindow(d), ACTIVE, 0, 1, False, XA_CARDINAL, &type, &fmt, &n, &after,
+                           &p) == Success && p && n)
+        r = (int) *(long *) p;
+    if (p)
+        XFree(p);
+    return r;
+}
+
 /* 1: it was the keyboard's */
 int keys_event(SxApp *a, XEvent *ev)
 {
+    if (ev->type == PropertyNotify && ev->xproperty.window == a->root && ev->xproperty.atom == ACTIVE) {
+        int now = active(a->dpy);
+        if (now >= 0 && now != LAST_ACTIVE && LAST_ACTIVE >= 0)
+            tell(a->dpy, now);
+        LAST_ACTIVE = now;
+        return 1;
+    }
     if (XKB_EVENT < 0 || ev->type != XKB_EVENT)
         return 0;
     XkbEvent *x = (XkbEvent *) ev;
-    if (x->any.xkb_type == XkbStateNotify && (x->state.changed & XkbGroupStateMask)) {
+    if (x->any.xkb_type == XkbStateNotify && (x->state.changed & XkbGroupStateMask) && active(a->dpy) < 0) {
         int g = x->state.group;
         if (g != LAST_GROUP && LAST_GROUP >= 0)
             tell(a->dpy, g);
@@ -87,6 +114,11 @@ int keys_event(SxApp *a, XEvent *ev)
 
 void keys_start(SxApp *a)
 {
+    ACTIVE = XInternAtom(a->dpy, "_SLYNX_KBD_ACTIVE", False);
+    LAST_ACTIVE = active(a->dpy);
+    XWindowAttributes wa;               /* the root's changes too, keeping what was asked already */
+    long mask = XGetWindowAttributes(a->dpy, a->root, &wa) ? wa.your_event_mask : 0;
+    XSelectInput(a->dpy, a->root, mask | PropertyChangeMask);
     int op, err, maj = XkbMajorVersion, min = XkbMinorVersion;
     if (!XkbQueryExtension(a->dpy, &op, &XKB_EVENT, &err, &maj, &min)) {
         XKB_EVENT = -1;

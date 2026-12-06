@@ -21,5 +21,7 @@ void input_apply(Display *dpy, const Input *in);
 void input_apply_layout(Display *dpy, const Input *in);
 void input_apply_keyboard(Display *dpy, const Input *in);
 void input_apply_pointers(const Input *in);
+int kbd_load(Display *dpy, const char *layouts, const char *variants, const char *switch_key, int index);
+int kbd_switch(Display *dpy, const char *what);   /* "next" or a number; 0 done */
 
 #endif
