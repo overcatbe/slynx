@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 overcatbe
+"""A release's notes from docs/changes.md: the text under its "## VERSION" heading.
+
+    tools/release-notes 0.1.5          prints that section (nothing, exit 1: there is none)
+    tools/release-notes --list         every version that has a section, newest first
+
+Used by .github/workflows/release.yml (a new release) and notes.yml (the ones already out)."""
+import os
+import re
+import sys
+
+CHANGES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'docs', 'changes.md')
+
+
+def sections():
+    out, name, lines = {}, None, []
+    with open(CHANGES, encoding='utf-8') as f:
+        for line in f:
+            m = re.match(r'## (\S+)\s*$', line)
+            if m:
+                if name:
+                    out[name] = ''.join(lines).strip()
+                name, lines = m.group(1), []
+            elif name:
+                lines.append(line)
+    if name:
+        out[name] = ''.join(lines).strip()
+    out.pop('Next', None)               # not released yet
+    return out
+
+
+def unwrap(text):
+    """changes.md is wrapped at 100 columns; GitHub shows every line break of a release's notes,
+    so a wrapped line joins the one before it (a new "- " item or a blank line starts anew)"""
+    out = []
+    for line in text.split('\n'):
+        if out and line.strip() and out[-1].strip() and not re.match(r'\s*([-*] |\d+\. |#|>|```)', line):
+            out[-1] = out[-1].rstrip() + ' ' + line.strip()
+        else:
+            out.append(line)
+    return '\n'.join(out)
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit('tools/release-notes VERSION | --list')
+    s = sections()
+    if sys.argv[1] == '--list':
+        print('\n'.join(v for v, text in s.items() if text))
+        return
+    text = s.get(sys.argv[1].lstrip('v'), '')
+    if not text:
+        sys.exit(1)
+    print(unwrap(text))
+
+
+if __name__ == '__main__':
+    main()

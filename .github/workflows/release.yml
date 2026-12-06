@@ -121,9 +121,12 @@ jobs:
           (cd dist && md5sum slynx-$ver.tar.gz > slynx-$ver.tar.gz.md5)
           tar czf dist/slynx-$ver.SlackBuild.tar.gz --transform 's,^slackware,slynx,' slackware
           ls -l dist
+          # the notes: this version's part of docs/changes.md (GitHub adds the "Full Changelog" link)
+          python3 tools/release-notes "$ver" > notes.md || echo "See docs/changes.md." > notes.md
       - uses: softprops/action-gh-release@v2
         with:
           files: dist/*
+          body_path: notes.md
           generate_release_notes: true
           # v…_experimental: a pre-release, never "the latest"
           prerelease: ${{ contains(github.ref_name, 'experimental') }}

@@ -1,0 +1,38 @@
+# The releases' notes, from docs/changes.md: each release on GitHub gets the text under its own
+# "## VERSION" heading, its "Full Changelog" link kept under it. Runs when changes.md changes on
+# main, after every release build (so a new release has them as soon as it's there), and by hand
+# (Actions → notes → Run workflow). Releases without a section stay as they are.
+name: notes
+
+on:
+  push:
+    branches: [main]
+    paths: ['docs/changes.md', 'tools/release-notes', '.github/workflows/notes.yml']
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  notes:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every release's notes from docs/changes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for ver in $(python3 tools/release-notes --list); do
+            gh release view "v$ver" --json body -q .body > old.md 2>/dev/null || continue
+            python3 tools/release-notes "$ver" > new.md
+            link=$(grep -m1 '^\*\*Full Changelog\*\*' old.md || true)
+            [ -n "$link" ] && printf '\n%s\n' "$link" >> new.md
+            if cmp -s <(sed -e '$a\' old.md) <(sed -e '$a\' new.md); then
+              echo "v$ver: as it is"
+            else
+              gh release edit "v$ver" --notes-file new.md && echo "v$ver: notes written"
+            fi
+          done

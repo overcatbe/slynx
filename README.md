@@ -21,30 +21,22 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
-> **New in 0.0.8:**
-> DO git fetch && git reset --hard origin/main pls ;)
-> - **The lock screen** without a box: your desktop as it is, a line to write the password on, its
->   colour always standing out from what's behind it (light or dark theme alike)
-> - **Suspend** in the menu and on Ctrl+Alt+Delete, **Hibernate** too where the machine can
-> - slynxbar takes **50 launchers and drawers** (more than 32 vanished)
-> - The session files carry the full path to slynx-session, so SDDM and XDM list source installs too
-> - [extras/slynx-clean](extras/slynx-clean): takes away again what slynx wrote outside its package
-> - **Alt+F2**: ↓ ↑ through the suggestions, Enter takes one
-> - **Your own keys**: a key and a command each (slynxsys → Keys → Your own)
-> - **More languages…**: the fun ones fetched from GitHub in one step, or Import… a .po / .mo
-> - **Language & locale**: the locale's formats for the whole session, the language separate
->   (Greece and English together), English when slynx hasn't got the locale's language
-> - **Alt+Tab** with a window switcher: held, every window of the workspace as a preview with its
->   title; a quick tap still just goes to the window before
-> - **slynxcal**: a click on the bar's clock shows the month (weekends and today in the theme's
->   colours, the wheel for the months); the clock in 24 or 12 hours; public holidays if you want
->   them (Fetch now, from Nager.Date; slynxcal itself never goes online)
-
-> **0.0.7:** **tiling** (a template per workspace: halves, top and bottom, thirds, 2×2; tabs, drag
-> and drop between zones, gaps, the zones' programs start at login), **up to 8 workspaces**, **up
-> to four bars** at any edge with their own layout, the **pin** (always on top), a font picker,
-> theme Import/Export, one wallpaper that comes with slynx, the **traffic guard off at boot**
-> unless you switch it on (slynxsys → Security → Traffic).
+> **New in 0.1.5:**
+> - **Keyboard layouts**: your own on top (one file each, Edit, Delete, Create new), every layout X
+>   knows in the dropdown, the switch key beside them; Keys warns when a layout remaps a left Alt,
+>   Ctrl, Super or Shift
+> - **Updates on Slackware in one view**: slackpkg's updates, the new packages, your SBo packages
+>   against sbopkg's repository; blacklisted ones (the kernel) downloaded and MD5-checked; mirrors,
+>   blacklist and sbopkg.conf edited right there. Other distros: a button to their own updater
+> - **Saved passwords**: what the Chromium and Mozilla families and the keyring keep, read only,
+>   sorted, searched, exported as CSV
+> - **slynxbar**: Keyboard and Music widgets, its own status icons in your theme's colours, a clock
+>   that doesn't dance; slynxsys → slynxbar in Bars and Widgets
+> - Open ports and Firewall as tables, **slynxsvg** a small drawing editor, sortable lists with
+>   draggable bars, theme previews as a little screen, menu icons (off as it comes)
+>
+> Everything before: [releases](https://github.com/overcatbe/slynx/releases) and
+> [docs/changes.md](docs/changes.md).
 
 ## Screenshots
 
