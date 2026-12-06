@@ -24,7 +24,9 @@ The downloads, with the full lists, are on the
 - Every list's bar can be dragged (Updates' 675 packages, the passwords …): it gets wider under the
   mouse; a click beside it jumps there. Before only the wheel moved a list.
 - Lists with columns: when they don't fit, the widest columns give way (cut with …) and the last
-  keeps room. Security → Updates takes the whole width, each package with its description.
+  keeps room. Security → Updates takes the whole width, each package with the start of its
+  description, and the new packages on top (what slackpkg install-new would bring, from the same
+  mirror: its ChangeLog's Added, Split, Renamed …, not installed here).
 
 ## 0.1
 

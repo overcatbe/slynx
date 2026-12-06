@@ -115,7 +115,8 @@ static void on_open_updater(SxWidget *w, void *d)
 static int order(const void *a, const void *b)
 {
     const Upd *x = a, *y = b;
-    int kx = x->held ? 2 : x->security ? 0 : 1, ky = y->held ? 2 : y->security ? 0 : 1;
+    /* new ones first, then security fixes, the rest, what's held back */
+    int kx = x->held ? 3 : x->isnew ? 0 : x->security ? 1 : 2, ky = y->held ? 3 : y->isnew ? 0 : y->security ? 1 : 2;
     return kx != ky ? kx - ky : strcmp(x->name, y->name);
 }
 
@@ -145,7 +146,10 @@ static void filter(void)
         if (*q && !sx_fold_contains(u->name, q) && !sx_fold_contains(u->repo, q))
             continue;
         char a[96], b[96];
-        version_of(u->have, u->name, a, sizeof a);
+        if (u->isnew)
+            a[0] = 0;                   /* nothing installed */
+        else
+            version_of(u->have, u->name, a, sizeof a);
         version_of(u->get, u->name, b, sizeof b);
         /* the description's start: its first 30 characters */
         char d[160];
@@ -154,7 +158,8 @@ static void filter(void)
             for (at++; (u->desc[at] & 0xC0) == 0x80; at++)
                 ;
         snprintf(d, sizeof d, "%.*s%s", (int) at, u->desc, u->desc[at] ? "…" : "");
-        snprintf(P.text[P.n_shown], sizeof P.text[0], "%s\t%s\t%s → %s\t%s%s\t%s", u->security ? "(!)" : "",
+        snprintf(P.text[P.n_shown], sizeof P.text[0], "%s\t%s\t%s → %s\t%s%s\t%s",
+                 u->isnew ? _("new") : u->security ? "(!)" : "",
                  u->name, a, b, u->repo, u->held ? _(" · held back") : "", d);
         P.rows[P.n_shown] = P.text[P.n_shown];
         P.idx[P.n_shown] = i;
@@ -205,24 +210,28 @@ static void reload(void)
     int ok = upd_list(P.all, UPD_MAX, &P.n, &t);
     form_show_group(P.form, G_NONE, !ok);
     qsort(P.all, (size_t) P.n, sizeof *P.all, order);
-    int sec = 0, held = 0;
+    int sec = 0, held = 0, fresh = 0;
     for (int i = 0; i < P.n; i++) {
-        sec += P.all[i].security;
+        sec += P.all[i].security && !P.all[i].held;
         held += P.all[i].held;
+        fresh += P.all[i].isnew && !P.all[i].held;
     }
-    char when[64] = "", head[300];
+    int ups = P.n - held - fresh;
+    char when[64] = "", head[300], more[120] = "";
     if (t)
         strftime(when, sizeof when, "%e %b %Y, %H:%M", localtime(&t));
+    if (fresh)
+        snprintf(more, sizeof more, ngettext(", %d new package", ", %d new packages", (unsigned long) fresh), fresh);
     if (!ok)
         snprintf(head, sizeof head, "%s", _("slackpkg has no list here."));
-    else if (P.n == held)
+    else if (!ups && !fresh)
         snprintf(head, sizeof head, _("Up to date%s.   List from %s"), held ? _(" (but for what your blacklist holds back)") : "",
                  when);
     else
-        snprintf(head, sizeof head, ngettext("%d update, %d of them security fixes%s.   List from %s",
-                                             "%d updates, %d of them security fixes%s.   List from %s",
-                                             (unsigned long) (P.n - held)), P.n - held,
-                 sec, held ? _(", plus what your blacklist holds back") : "", when);
+        snprintf(head, sizeof head, ngettext("%d update, %d of them security fixes%s%s.   List from %s",
+                                             "%d updates, %d of them security fixes%s%s.   List from %s",
+                                             (unsigned long) ups), ups,
+                 sec, more, held ? _(", plus what your blacklist holds back") : "", when);
     sx_para_set(P.head, head);
     P.picked = -1;
     filter();

@@ -16,6 +16,7 @@ typedef struct {
     int security;                   /* the ChangeLog says "Security fix" */
     int held;                       /* on your blacklist: slackpkg leaves it */
     char desc[160];                 /* its description's first line, from the installed package's record */
+    int isnew;                      /* not installed: what slackpkg install-new would bring */
 } Upd;
 
 /* 0: slackpkg isn't set up here (not Slackware, or never updated) */

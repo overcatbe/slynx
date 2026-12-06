@@ -11,6 +11,9 @@
  *                    testing and pasture only when asked for, so never here
  *   held             /etc/slackpkg/blacklist (patterns, as slackpkg reads them: on the name)
  *   security         /var/lib/slackpkg/ChangeLog.txt marks those "(* Security fix *)"
+ *   new              what slackpkg install-new brings: the ChangeLog's Added, Split, Renamed, Moved,
+ *                    Name change, Switched (its install-new.awk) and its own few names, available
+ *                    and not installed; the description from PACKAGES.TXT
  *
  * The page only looks. Refreshing the list (slackpkg update) needs root: slynx-roothelper. */
 #define _GNU_SOURCE
@@ -25,6 +28,7 @@
 
 #define PKGLIST "/var/lib/slackpkg/pkglist"
 #define CHANGELOG "/var/lib/slackpkg/ChangeLog.txt"
+#define PACKAGES "/var/lib/slackpkg/PACKAGES.TXT"
 
 typedef struct {
     char repo[48], name[96], full[160];
@@ -263,6 +267,137 @@ static void describe(const char *db, const char *file, const char *name, char *o
     fclose(f);
 }
 
+/* ---- new packages, as slackpkg install-new finds them ---- */
+#define NEW_WORDS "([Aa]dded|[Ss]plit|[Rr]enamed|[Mm]oved|[Nn]ame [Cc]hange|NAME CHANGE|[Ss]witched)"
+#define SERIES "(a|ap|d|e|f|k|kde|kdei|l|mac|n|t|tcl|x|xap|xfce|y)"
+
+/* "d/wasm-component-ld-0.5.31-x86_64-1.txz:" → "wasm-component-ld" (as install-new.awk) */
+static void new_name(const char *field, char *out, size_t n)
+{
+    const char *slash = strrchr(field, '/');
+    char f[200];
+    snprintf(f, sizeof f, "%s", slash ? slash + 1 : field);
+    int dashes = 0;
+    for (char *p = f; *p; p++)
+        dashes += *p == '-';
+    if (dashes >= 3) {
+        for (int k = 0; k < 3; k++)
+            *strrchr(f, '-') = 0;
+    } else {
+        f[strcspn(f, ":")] = 0;
+    }
+    snprintf(out, n, "%.*s", (int) n - 1, f);
+}
+
+static int in_sorted(char (*names)[96], int n, const char *name)
+{
+    return bsearch(name, names, (size_t) n, sizeof *names, (int (*)(const void *, const void *)) strcmp) != NULL;
+}
+
+static void add_new(Upd *out, int max, int *n, Avail *av, int na, char (*inst)[96], int n_inst)
+{
+    static const char *const ALWAYS[] = { "dialog", "aaa_terminfo", "fontconfig", "ntfs-3g", "ghostscript",
+                                          "wqy-zenhei-font-ttf", "xbacklight", "xf86-video-geode" };
+    regex_t one, patch, open_, word;
+    if (regcomp(&one, "^" SERIES "/[A-Za-z0-9_+.-]+:.* " NEW_WORDS, REG_EXTENDED | REG_NOSUB) ||
+        regcomp(&patch, "^patches/packages/[A-Za-z0-9_+.-]+:.* " NEW_WORDS, REG_EXTENDED | REG_NOSUB) ||
+        regcomp(&open_, "^" SERIES "/[A-Za-z0-9_+.-]+: *$", REG_EXTENDED | REG_NOSUB) ||
+        regcomp(&word, "^ *" NEW_WORDS, REG_EXTENDED | REG_NOSUB))
+        return;
+    int cap = 256, nn = 0;
+    char (*names)[96] = malloc(sizeof *names * (size_t) cap);
+    for (size_t k = 0; k < sizeof ALWAYS / sizeof ALWAYS[0]; k++)
+        snprintf(names[nn++], sizeof names[0], "%s", ALWAYS[k]);
+    FILE *f = fopen(CHANGELOG, "r");
+    char l[600], pending[96] = "";
+    while (f && fgets(l, sizeof l, f)) {
+        l[strcspn(l, "\n")] = 0;
+        char name[96] = "";
+        if (!regexec(&one, l, 0, NULL, 0) || !regexec(&patch, l, 0, NULL, 0)) {
+            char field[200];
+            sscanf(l, "%199s", field);
+            new_name(field, name, sizeof name);
+            pending[0] = 0;
+        } else if (!regexec(&open_, l, 0, NULL, 0)) {
+            char field[200];
+            sscanf(l, "%199s", field);
+            new_name(field, pending, sizeof pending);
+            continue;
+        } else if (*pending && !regexec(&word, l, 0, NULL, 0)) {
+            snprintf(name, sizeof name, "%s", pending);
+            pending[0] = 0;
+        } else {
+            pending[0] = 0;
+        }
+        if (!*name)
+            continue;
+        if (nn == cap) {
+            void *m = realloc(names, sizeof *names * (size_t) (cap *= 2));
+            if (!m)
+                break;
+            names = m;
+        }
+        snprintf(names[nn++], sizeof names[0], "%s", name);
+    }
+    if (f)
+        fclose(f);
+    regfree(&one), regfree(&patch), regfree(&open_), regfree(&word);
+    qsort(names, (size_t) nn, sizeof *names, (int (*)(const void *, const void *)) strcmp);
+    int first = *n;
+    for (int i = 0; i < nn && *n < max; i++) {
+        if ((i && !strcmp(names[i], names[i - 1])) || in_sorted(inst, n_inst, names[i]))
+            continue;
+        Avail key, *a;
+        snprintf(key.name, sizeof key.name, "%s", names[i]);
+        if (!(a = bsearch(&key, av, (size_t) na, sizeof *av, by_name)))
+            continue;                   /* removed again since, or in no repository here */
+        Upd *u = &out[(*n)++];
+        memset(u, 0, sizeof *u);
+        snprintf(u->name, sizeof u->name, "%s", a->name);
+        snprintf(u->get, sizeof u->get, "%s", a->full);
+        snprintf(u->repo, sizeof u->repo, "%s", strncmp(a->repo, "SLACKPKGPLUS_", 13) ? a->repo : a->repo + 13);
+        u->security = is_security(a->full);
+        u->held = held(a->name);
+        u->isnew = 1;
+    }
+    free(names);
+    if (*n == first)
+        return;
+    /* their descriptions: PACKAGES.TXT, "PACKAGE NAME:" then under "PACKAGE DESCRIPTION:" */
+    f = fopen(PACKAGES, "r");
+    char cur[96] = "";
+    int desc_next = 0;
+    while (f && fgets(l, sizeof l, f)) {
+        if (!strncmp(l, "PACKAGE NAME:", 13)) {
+            char full[200];
+            if (sscanf(l + 13, "%199s", full) == 1)
+                name_of(full, cur, sizeof cur);
+            desc_next = 0;
+        } else if (!strncmp(l, "PACKAGE DESCRIPTION:", 20)) {
+            desc_next = 1;
+        } else if (desc_next) {
+            desc_next = 0;
+            size_t cl = strlen(cur);
+            if (!cl || strncmp(l, cur, cl) || l[cl] != ':')
+                continue;
+            for (int i = first; i < *n; i++)
+                if (!strcmp(out[i].name, cur)) {
+                    char *t = l + cl + 1, *o, *c;
+                    t[strcspn(t, "\n")] = 0;
+                    while (*t == ' ')
+                        t++;
+                    if ((o = strchr(t, '(')) && (c = strrchr(o, ')'))) {
+                        *c = 0;
+                        t = o + 1;
+                    }
+                    snprintf(out[i].desc, sizeof out[i].desc, "%s", t);
+                }
+        }
+    }
+    if (f)
+        fclose(f);
+}
+
 int upd_list(Upd *out, int max, int *n, time_t *list_time)
 {
     *n = 0;
@@ -320,6 +455,8 @@ int upd_list(Upd *out, int max, int *n, time_t *list_time)
     DIR *d = opendir(db);
     if (!d)
         d = opendir(db = "/var/log/packages");
+    int n_inst = 0, cap_inst = 2048;
+    char (*inst)[96] = malloc(sizeof *inst * (size_t) cap_inst);
     if (d) {
         struct dirent *e;
         while ((e = readdir(d)) && *n < max) {
@@ -327,6 +464,13 @@ int upd_list(Upd *out, int max, int *n, time_t *list_time)
                 continue;
             char name[96];
             name_of(e->d_name, name, sizeof name);
+            if (n_inst == cap_inst) {
+                void *m = realloc(inst, sizeof *inst * (size_t) (cap_inst *= 2));
+                if (!m)
+                    break;
+                inst = m;
+            }
+            snprintf(inst[n_inst++], sizeof inst[0], "%s", name);
             Avail key, *a;
             snprintf(key.name, sizeof key.name, "%s", name);
             a = bsearch(&key, av, (size_t) na, sizeof *av, by_name);
@@ -344,6 +488,9 @@ int upd_list(Upd *out, int max, int *n, time_t *list_time)
         }
         closedir(d);
     }
+    qsort(inst, (size_t) n_inst, sizeof *inst, (int (*)(const void *, const void *)) strcmp);
+    add_new(out, max, n, av, na, inst, n_inst);
+    free(inst);
     free(av);
     return 1;
 }
