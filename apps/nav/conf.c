@@ -82,9 +82,12 @@ void conf_load(Conf *c)
     FILE *f = fopen(FILE_READ, "r");
     if (!f)
         return;
-    char line[4096], group[256] = "";
+    /* every line whole, however long: the menu's programs are one line (shown=…, a category's in
+     * [layout]); a fixed buffer cut it after about 160 and the rest was gone, on the next save too */
+    char *line = NULL, group[256] = "";
+    size_t line_cap = 0;
     int ncap = 0, catcap = 0;
-    while (fgets(line, sizeof line, f)) {
+    while (getline(&line, &line_cap, f) != -1) {
         char *l = sx_trim(line);
         if (!*l || *l == '#')
             continue;
@@ -151,6 +154,7 @@ void conf_load(Conf *c)
             c->n_custom++;
         }
     }
+    free(line);
     fclose(f);
 }
 

@@ -41,6 +41,9 @@ The downloads, with the full lists, are on the
   wrong window, with a resize pointer that did nothing.
 - **The lock screen's fortune can go** (glorsplitz): slynxsys → Programs → slynxlock, a page of
   its own for the locked screen. On as before; off, slynxlock doesn't even run fortune.
+- **The menu keeps all its programs** (SCerovec): nav.conf was read in pieces of 4096 bytes, and the
+  line with the menu's programs (or a category's) was cut after about 100 to 160 of them; the rest
+  was gone, and a save from slynxsys made that for good. Now every line is read whole: no limit.
 - **Alt+Tab over all workspaces** (SCerovec): slynxsys → Workspaces → "Alt+Tab: windows of all
   workspaces", off by default. This workspace's windows stay on top with their live pictures; under
   them a line for each other workspace (W2, W3 …) with its windows, all one size: icon and title on
