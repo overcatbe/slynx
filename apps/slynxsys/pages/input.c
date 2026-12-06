@@ -430,8 +430,6 @@ static void build(SysForm *f)
     P.rate = sx_slider_new(win, 5, 60, 25, "/s");
     form_row(f, N_("Repeat speed"), P.rate);
     form_row(f, NULL, sx_entry_new(win, "", _("try it here: hold a key, ä ö ü …")));
-    form_text(f, N_("Several layouts: the switch key goes to the next one, in every program (X does it). "
-                 "Your own layouts live in ~/.config/xkb/symbols and are listed first."));
 
     form_column(f, 0);
     form_tab(f, TAB_MOUSE);
