@@ -23,6 +23,8 @@ The downloads, with the full lists, are on the
   made them; Add a layout opens the menu instead of copying the last row.
 - Every list's bar can be dragged (Updates' 675 packages, the passwords …): it gets wider under the
   mouse; a click beside it jumps there. Before only the wheel moved a list.
+- Lists with columns: when they don't fit, the widest columns give way (cut with …) and the last
+  keeps room. Security → Updates takes the whole width, each package with its description.
 
 ## 0.1
 

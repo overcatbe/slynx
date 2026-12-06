@@ -15,6 +15,7 @@ typedef struct {
     char repo[48];                  /* where from: slackware64, extra, alienbob … */
     int security;                   /* the ChangeLog says "Security fix" */
     int held;                       /* on your blacklist: slackpkg leaves it */
+    char desc[160];                 /* its description's first line, from the installed package's record */
 } Upd;
 
 /* 0: slackpkg isn't set up here (not Slackware, or never updated) */

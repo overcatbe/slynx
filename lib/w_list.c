@@ -25,6 +25,7 @@ typedef struct {
     int bar_hot;            /* the mouse by the bar: drawn wider, to grab */
     int follow_later;       /* the chosen row to be brought into view once it has a size */
     int col_w[12], n_cols;  /* rows with tabs: columns, each as wide as its widest entry (measured on paint) */
+    int last_w;             /* the last column (after the last tab): its widest entry */
     int cols_measured;
     void (*on_menu)(SxWidget *w, int row, void *data);  /* a right click: on which row (-1: under them) */
     void *menu_data;
@@ -50,14 +51,40 @@ static void draw_columns(List *l, SxCanvas *c, const XftColor *col, int x, int t
 {
     SxApp *a = l->base.win->app;
     int gap = sx_px(a, 24), cx = x, k = 0;
+    /* too wide for the list: the widest columns give way (cut with …) until the last one has what
+     * it needs, up to a third of the width (Updates: a long version doesn't push the words away) */
+    int cw_of[12], used = 0;
+    for (int i = 0; i < l->n_cols && i < 12; i++)
+        used += (cw_of[i] = l->col_w[i]) + gap;
+    int want = l->last_w < width / 3 ? l->last_w : width / 3, least = sx_px(a, 40);
+    for (int over = used + want - width; over > 0;) {
+        int widest = -1;
+        for (int i = 0; i < l->n_cols && i < 12; i++)
+            if (cw_of[i] > least && (widest < 0 || cw_of[i] > cw_of[widest]))
+                widest = i;
+        if (widest < 0)
+            break;
+        int take = cw_of[widest] - least < over ? cw_of[widest] - least : over;
+        if (take > cw_of[widest] / 4 + 1)
+            take = cw_of[widest] / 4 + 1;   /* a bit at a time: the widest stay the widest */
+        cw_of[widest] -= take;
+        over -= take;
+    }
     while (*s) {
         const char *tab = strchr(s, '\t');
         int n = tab ? (int) (tab - s) : (int) strlen(s);
-        int cw = tab && k < l->n_cols ? l->col_w[k] : x + width - cx;
+        int cw = tab && k < l->n_cols && k < 12 ? cw_of[k] : x + width - cx;
         if (cx < x + width) {
-            sx_canvas_clip(c, cx, ty - sx_px(a, 4), cw > x + width - cx ? x + width - cx : cw,
-                           sx_font_height(a->font) + sx_px(a, 8));
-            sx_text_draw(c, a->font, col, cx, ty, s, n);
+            int room = cw > x + width - cx ? x + width - cx : cw;
+            sx_canvas_clip(c, cx, ty - sx_px(a, 4), room, sx_font_height(a->font) + sx_px(a, 8));
+            if (sx_text_measure(a, a->font, s, n) > room) {     /* cut with … */
+                char part[512], fit[512];
+                snprintf(part, sizeof part, "%.*s", n < 511 ? n : 511, s);
+                sx_text_fit(a, a->font, part, room, fit, sizeof fit);
+                sx_text_draw(c, a->font, col, cx, ty, fit, (int) strlen(fit));
+            } else {
+                sx_text_draw(c, a->font, col, cx, ty, s, n);
+            }
             sx_canvas_unclip(c);
         }
         if (!tab)
@@ -73,6 +100,7 @@ static void measure_columns(List *l)
 {
     SxApp *a = l->base.win->app;
     l->n_cols = 0;
+    l->last_w = 0;
     memset(l->col_w, 0, sizeof l->col_w);
     for (int i = 0; i < l->n; i++) {
         const char *s = l->items[i];
@@ -84,6 +112,9 @@ static void measure_columns(List *l)
             if (k + 1 > l->n_cols)
                 l->n_cols = k + 1;
         }
+        int w = sx_text_measure(a, a->font, s, (int) strlen(s));
+        if (w > l->last_w)
+            l->last_w = w;
     }
     l->cols_measured = 1;
 }

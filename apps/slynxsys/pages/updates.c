@@ -27,7 +27,7 @@ static struct {
     Upd *all;
     int n, picked;
     int idx[UPD_MAX], n_shown;
-    char (*text)[400];
+    char (*text)[700];
     const char *rows[UPD_MAX];
     SxWidget *head, *search, *refresh, *list, *name, *what, *log;
 } P;
@@ -147,8 +147,9 @@ static void filter(void)
         char a[96], b[96];
         version_of(u->have, u->name, a, sizeof a);
         version_of(u->get, u->name, b, sizeof b);
-        snprintf(P.text[P.n_shown], sizeof P.text[0], "%s\t%s\t%s → %s\t%s\t%s", u->security ? "(!)" : "",
-                 u->name, a, b, u->repo, u->held ? _("held back (your blacklist)") : "");
+        /* the description last: it takes what's left of the width */
+        snprintf(P.text[P.n_shown], sizeof P.text[0], "%s\t%s\t%s → %s\t%s%s\t%s", u->security ? "(!)" : "",
+                 u->name, a, b, u->repo, u->held ? _(" · held back") : "", u->desc);
         P.rows[P.n_shown] = P.text[P.n_shown];
         P.idx[P.n_shown] = i;
         if (i == P.picked)
@@ -336,4 +337,5 @@ const SysPage page_updates = {
                 "system's own updater.",
 
     .build = build, .load = load,
+    .wide = 1,                          /* the whole width: the descriptions have room */
 };

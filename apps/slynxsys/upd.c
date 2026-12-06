@@ -229,6 +229,40 @@ static int is_security(const char *full)
     return 0;
 }
 
+/* a package record's description, its first line: "expat: expat (C library for parsing XML)" gives
+ * what's in the brackets, else what follows "name: " */
+static void describe(const char *db, const char *file, const char *name, char *out, size_t n)
+{
+    out[0] = 0;
+    char p[600], line[400];
+    snprintf(p, sizeof p, "%s/%s", db, file);
+    FILE *f = fopen(p, "r");
+    if (!f)
+        return;
+    int in = 0;
+    size_t nl = strlen(name);
+    for (int k = 0; k < 40 && fgets(line, sizeof line, f); k++) {
+        if (!in) {
+            in = !strncmp(line, "PACKAGE DESCRIPTION:", 20);
+            continue;
+        }
+        if (strncmp(line, name, nl) || line[nl] != ':')
+            break;
+        char *t = line + nl + 1;
+        t[strcspn(t, "\n")] = 0;
+        while (*t == ' ')
+            t++;
+        char *o = strchr(t, '('), *c = o ? strrchr(o, ')') : NULL;
+        if (o && c) {
+            *c = 0;
+            t = o + 1;
+        }
+        snprintf(out, n, "%s", t);
+        break;
+    }
+    fclose(f);
+}
+
 int upd_list(Upd *out, int max, int *n, time_t *list_time)
 {
     *n = 0;
@@ -282,9 +316,10 @@ int upd_list(Upd *out, int max, int *n, time_t *list_time)
     fclose(f);
     qsort(av, (size_t) na, sizeof *av, by_name);
     /* what's installed, against it */
-    DIR *d = opendir("/var/lib/pkgtools/packages");
+    const char *db = "/var/lib/pkgtools/packages";
+    DIR *d = opendir(db);
     if (!d)
-        d = opendir("/var/log/packages");
+        d = opendir(db = "/var/log/packages");
     if (d) {
         struct dirent *e;
         while ((e = readdir(d)) && *n < max) {
@@ -305,6 +340,7 @@ int upd_list(Upd *out, int max, int *n, time_t *list_time)
                      strncmp(a->repo, "SLACKPKGPLUS_", 13) ? a->repo : a->repo + 13);
             u->security = is_security(a->full);
             u->held = held(name);
+            describe(db, e->d_name, name, u->desc, sizeof u->desc);
         }
         closedir(d);
     }
