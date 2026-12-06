@@ -509,8 +509,8 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
         }
         int is = icon_px(), pad = sx_px(a, 6);
         int ix = standing() || !k->text[0] ? w->x + (w->w - is) / 2 : w->x + pad;
-        if (k->img)
-            sx_image_draw(c, k->img, ix, w->y + (w->h - is) / 2, is, is);
+        if (k->img)                     /* no player: the note dim */
+            sx_image_draw_faded(c, k->img, ix, w->y + (w->h - is) / 2, is, is, music_count() ? 100 : 45);
         if (!standing() && k->text[0]) {
             char fit[300];
             XftFont *f = bar_font();
@@ -640,7 +640,7 @@ static void cell_motion(SxWidget *w, int x, int y)
         if (p && p->title[0])           /* "VLC: Artist – Title" */
             snprintf(tip, sizeof tip, "%s: %s%s%s", p->name, p->artist, p->artist[0] ? " – " : "", p->title);
         else
-            snprintf(tip, sizeof tip, "%s", p ? p->name : _("Music"));
+            snprintf(tip, sizeof tip, "%s", p ? p->name : _("No player"));
         sx_tip(w, w->x, w->y, w->w, w->h, tip);
         return;
     }
@@ -1184,9 +1184,13 @@ static void music_menu(SxWidget *cell)
 {
     int cur = music_current();
     const MusicPlayer *p = music_player(cur);
-    if (!p)
-        return;
     SxMenu *m = menu_new();
+    if (!p) {                           /* nothing on the bus that speaks MPRIS */
+        sx_menu_add(m, _("No player"), NULL, NULL);
+        sx_menu_disable(m, 0);
+        menu_show(m, cell);
+        return;
+    }
     char line[600];
     if (p->title[0]) {
         snprintf(line, sizeof line, "%s%s%s", p->artist, p->artist[0] ? " – " : "", p->title);
@@ -2529,7 +2533,7 @@ static void status_show(void)
     sx_widget_show(&B.bat->base, B.sh_bat && B.has_battery);
     sx_widget_show(&B.kbd->base, B.sh_kbd);
     music_on(B.sh_music);
-    sx_widget_show(&B.music->base, B.sh_music && music_count() > 0);
+    sx_widget_show(&B.music->base, B.sh_music);   /* no player: the note, dim */
     sx_window_relayout(B.win);
 }
 

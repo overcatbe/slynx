@@ -1373,6 +1373,7 @@ static void build_widgets(SysForm *f)
                                                       N_("With seconds (14:05:09)") };
     static const char *const HOURS[] = { "24", "12" },
                              *const HOURS_NAMES[] = { N_("24 hours (14:05)"), N_("12 hours (2:05 PM)") };
+    form_text(f, N_("To be expanded."));
     for (int k = 0; k < N_WIDGETS; k++) {
         form_heading(f, widget_name(WIDGETS[k]));
         switch (WIDGETS[k]) {
