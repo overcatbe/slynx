@@ -108,7 +108,7 @@ static void show_picked(void)
     else if (by_us)
         snprintf(s, sizeof s, "Blocked: %s keeps it switched off and won't install it again.", e->b->name);
     else
-        snprintf(s, sizeof s, "Blocked in %s, not by slynx: whoever put it there undoes it.", e->blocked_in);
+        snprintf(s, sizeof s, "Blocked in %s, not by slynx.", e->blocked_in);
     snprintf(t + strlen(t), sizeof t - strlen(t), "%s\n\nWhat it may do:\n", s);
     for (int k = 0; k < e->n_what && k < EXT_WHAT; k++) {
         int risky = e->what[k][0] == '!';
@@ -188,8 +188,7 @@ static void on_action(SxWidget *w, int row, int act, void *data)
         sys_status(_("Still busy with the last one: a moment."));
     } else if (e->blocked && !blocked_by_us(e)) {     /* not ours: said where, left alone */
         char msg[400];
-        snprintf(msg, sizeof msg, "%.150s is blocked in %.200s, not by slynx: whoever put it there undoes it.",
-                 e->name, e->blocked_in);
+        snprintf(msg, sizeof msg, "%.150s is blocked in %.200s, not by slynx.", e->name, e->blocked_in);
         sys_status(msg);
     } else if (e->blocked) {
         do_block();                     /* unblocking needs no question */
