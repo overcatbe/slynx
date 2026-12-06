@@ -52,6 +52,9 @@ The downloads, with the full lists, are on the
   them a line for each other workspace (W2, W3 …) with its windows, all one size: icon and title on
   two lines. No pictures for those: a window on another workspace isn't drawn, and keeping a copy of
   each would cost memory all day. Picking one goes to its workspace. Up to 64 windows.
+- **Windows of all workspaces on the bars**, as in XFCE: slynxsys → Programs → slynxbar, one switch
+  for all bars, off by default. After this workspace's windows come the others', dimmed, with
+  "W2 · " before the title; a click goes there. Grouped only with their own workspace's.
 - **Bars swap instead of saying no** (brobr): in slynxsys → Programs → slynxbar, putting a bar on an
   edge another bar is on swaps them (the status line says so), and a bar switched on where one already
   is takes the first free edge. The row on top names each one with its place: Bar 1 · Bottom,

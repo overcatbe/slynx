@@ -1362,6 +1362,9 @@ static void build_bar(SysForm *f)
     BP.menu_row = -1;
     SxWindow *win = form_window(f);
     form_column(f, FORM_TOP);
+    /* one switch for every bar (kept in bar 1's file): the other workspaces' windows too, dimmed,
+     * "W2 · " before their titles */
+    form_setting_toggle(f, N_("Windows of all workspaces"), "bar", "all-desks", 0);
     static const char *const NAMES[MAX_BARS] = { N_("Bar 1"), N_("Bar 2"), N_("Bar 3"), N_("Bar 4") };
     for (int i = 0; i < MAX_BARS; i++) {
         BP.pick[i] = sx_radio_new(win, _(NAMES[i]), 98, i + 1 == BP.shown);

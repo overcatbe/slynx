@@ -66,6 +66,7 @@ typedef struct {
     int hot_x, on_x_press;              /* a window's ×: the mouse on it, pressed on it */
     int pressed_button;                 /* which one went down (a release doesn't say) */
     int count;                          /* a grouped window button: how many windows it stands for */
+    int ws;                             /* a window button: its workspace when it is another one, else -1 */
 } Cell;
 
 enum { K_S, K_PIN, K_TASK, K_TRAY, K_DESK, K_NET, K_SND, K_CLIP, K_DRAWER, K_CLOCK, K_MORE, K_BAT };
@@ -93,6 +94,7 @@ static struct {
     int sh_desks, sh_net, sh_snd, sh_clip, sh_clock, sh_bat;
     int grouping;                       /* the windows: one button per program */
     int desk_flyout;                    /* the mouse resting on a workspace's number: its windows, small */
+    int all_desks;                      /* every bar: the other workspaces' windows too (bar 1's file) */
     char clock_mode[16];                /* time, date, seconds, none */
     int clock_timer;
     SxWidget *clock2;                   /* standing: the date under the time */
@@ -230,6 +232,7 @@ static void conf_read(void)
     B.sh_clock = has[L_CLOCK];
     B.grouping = sx_setting_bool(P, "group", 0);
     B.desk_flyout = sx_setting_bool(P, "desk-flyout", 0);
+    B.all_desks = sx_setting_bool("bar", "all-desks", 0);   /* one switch for all bars */
     const char *h12 = sx_setting_get("cal", "hours");   /* slynxcal's setting, the clock's too */
     B.hours12 = h12 && !strcmp(h12, "12");
     const char *c = sx_setting_get(P, "clock");
@@ -551,7 +554,8 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
         int tx = ix + px + sx_px(a, 6), room = w->x + w->w - tx - sx_px(a, 6) - xr;
         if (room > 0) {
             sx_text_fit(a, bar_font(), k->text, room, fit, sizeof fit);
-            sx_text(c, bar_font(), k->minimized ? &t->dim : &t->fg, tx, w->y + (w->h - sx_font_height(bar_font())) / 2, fit);
+            sx_text(c, bar_font(), k->minimized || k->ws >= 0 ? &t->dim : &t->fg, tx,
+                    w->y + (w->h - sx_font_height(bar_font())) / 2, fit);
         }
     }
     if (xr) {                           /* the ×: closes the window (as its own × would: it may ask first) */
@@ -620,6 +624,7 @@ static Cell *cell_new(int kind, int index)
     k->base.visible = 1;
     k->kind = kind;
     k->index = index;
+    k->ws = -1;                         /* this workspace (a window button on another sets it) */
     sx_window_add(B.win, &k->base);
     return k;
 }
@@ -824,26 +829,37 @@ static void read_tasks(void)
     if (got)
         XFree(got);
     B.n_wins = 0;
+    /* this workspace's windows; with "Windows of all workspaces" (slynxsys → slynxbar, off by
+     * default) then the others', workspace by workspace: dimmed, "W2 · " before the title, a click
+     * goes there. Grouped only with their own workspace's. */
+    int passes = B.all_desks && B.n_desks > 1 ? 1 + B.n_desks : 1;
+    for (int pass = 0; pass < passes; pass++)
     for (unsigned long i = 0; i < n; i++) {
-        if (!on_this_desk(list[i]))
-            continue;                   /* on another workspace: not here */
+        int ws = pass ? pass - 1 : -1;
+        if (pass == 0 ? !on_this_desk(list[i]) : ws == B.cur_desk || card(list[i], "_NET_WM_DESKTOP", -1) != ws)
+            continue;                   /* not this pass's workspace */
         XSelectInput(B.a->dpy, list[i], PropertyChangeMask);    /* its title and state */
-        char cls[64];
+        char cls[64], badge[16] = "";
         class_of(list[i], cls, sizeof cls);
+        if (ws >= 0)
+            snprintf(badge, sizeof badge, _("W%d"), ws + 1);
         if (B.n_wins < MAX_TASKS * 2)
             snprintf(B.win_cls[B.n_wins++], sizeof B.win_cls[0], "%s", cls);
         int min = minimized(list[i]), act_here = list[i] == active && !min;
         if ((B.grouping || auto_grouped(cls)) && *cls) {   /* grouped: one more of a program already there */
             int g = -1;
             for (int t = 0; t < B.n_tasks && g < 0; t++)
-                if (!strcmp(B.task_class[t], cls))
+                if (!strcmp(B.task_class[t], cls) && B.task[t]->ws == ws)
                     g = t;
             if (g >= 0) {
                 Cell *k = B.task[g];
                 k->count++;
                 k->active |= act_here;
                 k->minimized &= min;    /* dim only when all of them are */
-                snprintf(k->text, sizeof k->text, "%s", cls);   /* several: the program's name */
+                if (ws >= 0)            /* several: the program's name */
+                    snprintf(k->text, sizeof k->text, "%s · %s", badge, cls);
+                else
+                    snprintf(k->text, sizeof k->text, "%s", cls);
                 continue;
             }
         }
@@ -851,6 +867,12 @@ static void read_tasks(void)
             continue;
         Cell *k = cell_new(K_TASK, B.n_tasks);
         title_of(list[i], k->text, sizeof k->text);
+        if (ws >= 0) {
+            char t[sizeof k->text];
+            snprintf(t, sizeof t, "%s · %.140s", badge, k->text);
+            snprintf(k->text, sizeof k->text, "%s", t);
+        }
+        k->ws = ws;
         k->minimized = min;
         k->active = act_here;
         k->count = 1;
@@ -1453,14 +1475,14 @@ static void on_group_pick(SxMenu *m, int item, void *data)
 }
 
 /* a program's windows on this workspace into m, to pick one */
-static void group_fill(SxMenu *m, const char *cls)
+static void group_fill(SxMenu *m, const char *cls, int ws)
 {
     unsigned long n;
     Window *got = prop(B.a->root, atom("_NET_CLIENT_LIST"), XA_WINDOW, &n);
     for (unsigned long i = 0; got && i < n; i++) {
         char c[64], title[160];
         class_of(got[i], c, sizeof c);
-        if (strcmp(c, cls) || !on_this_desk(got[i]))
+        if (strcmp(c, cls) || (ws < 0 ? !on_this_desk(got[i]) : card(got[i], "_NET_WM_DESKTOP", -1) != ws))
             continue;
         title_of(got[i], title, sizeof title);
         sx_menu_add(m, *title ? title : cls, on_group_pick, (void *) (uintptr_t) got[i]);
@@ -1476,7 +1498,7 @@ static void group_menu(SxWidget *w)
     if (k->index >= B.n_tasks)
         return;
     SxMenu *m = menu_new();
-    group_fill(m, B.task_class[k->index]);
+    group_fill(m, B.task_class[k->index], k->ws);
     menu_show(m, w);
 }
 
@@ -1502,7 +1524,7 @@ static void more_menu(SxWidget *w)
             Cell *c = B.task[t];
             if (c->count > 1) {
                 SxMenu *sub = sx_menu_new(B.a);
-                group_fill(sub, B.task_class[t]);
+                group_fill(sub, B.task_class[t], c->ws);
                 sx_menu_add_sub(m, c->text, sub);
             } else {
                 sx_menu_add(m, *c->text ? c->text : B.task_class[t], on_group_pick,
@@ -2212,6 +2234,13 @@ static void on_settings(SxApp *a, const char *prog, void *data)
         const char *h12 = sx_setting_get("cal", "hours");
         B.hours12 = h12 && !strcmp(h12, "12");
         clock_restart();
+        return;
+    }
+    if (!strcmp(prog, "bar") && B.n != 1) {   /* bar 1's file: the one switch for all bars */
+        int was = B.all_desks;
+        B.all_desks = sx_setting_bool("bar", "all-desks", 0);
+        if (was != B.all_desks)
+            read_tasks();
         return;
     }
     if (strcmp(prog, B.prog))
