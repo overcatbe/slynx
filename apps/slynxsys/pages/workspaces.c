@@ -318,6 +318,26 @@ static void on_dir(SxWidget *w, void *data)
     changed();
 }
 
+/* a switch of slynx-wm's, off by default: saved at once like everything on this page (no Apply
+ * here), so it holds after a reboot */
+static void on_wm_switch(SxWidget *w, void *data)
+{
+    const char *key = data;
+    if (sx_check_get(w))
+        sx_setting_put("wm", key, "on");
+    else
+        sx_setting_remove("wm", key);   /* off is the default: no line at all */
+    sys_status(sx_settings_save(w->win->app, "wm") ? _("Saved: the window manager changes now.")
+                                                    : _("Couldn't write ~/.config/slynx/wm."));
+}
+
+static void wm_switch(SysForm *f, const char *text, const char *key)
+{
+    SxWidget *t = sx_toggle_new(form_window(f), _(text), sx_setting_bool("wm", key, 0));
+    sx_widget_on_change(t, on_wm_switch, (void *) key);
+    form_line_left(f, &t, 1);
+}
+
 /* how many: saved at once, as before (it was on Screen) */
 static void on_count(SxWidget *w, void *data)
 {
@@ -499,8 +519,10 @@ void workspaces_build(SysForm *f)
             sx_widget_on_change(W.count_radio[i], on_count, (void *) (intptr_t) i);
         }
         form_line(f, N_("How many"), W.count_radio, TILE_MAX_DESKS);
-        /* the others' windows as chips under this one's pictures (slynx-wm reads it when Alt+Tab starts) */
-        form_setting_toggle(f, N_("Alt+Tab: windows of all workspaces"), "wm", "alttab-all", 0);
+        /* the others' windows as chips under this one's pictures (slynx-wm reads it when Alt+Tab
+         * starts); the wheel on the bare desktop goes through them (read on every scroll) */
+        wm_switch(f, N_("Alt+Tab: windows of all workspaces"), "alttab-all");
+        wm_switch(f, N_("Scroll on the desktop changes workspace"), "desk-scroll");
         for (int i = 0; i < TILE_MAX_DESKS; i++) {
             W.desk_radio[i] = sx_radio_new(win, N[i], 120, i == W.desk);
             sx_widget_disable(W.desk_radio[i], i >= count);

@@ -49,6 +49,9 @@ The downloads, with the full lists, are on the
   them a line for each other workspace (W2, W3 …) with its windows, all one size: icon and title on
   two lines. No pictures for those: a window on another workspace isn't drawn, and keeping a copy of
   each would cost memory all day. Picking one goes to its workspace. Up to 64 windows.
+- **Scroll on the desktop changes workspace**, as in XFCE: slynxsys → Workspaces, off by default. The
+  wheel on the bare desktop goes to the workspace before or after, stopping at the first and last;
+  over a window it stays the window's. Like everything on that page, it's saved the moment you flip it.
 - **AIcoveSX lets a model finish**: the idle stop (10 minutes by default) counted from Send, so a
   model that read or thought longer than that was stopped halfway and no answer came. A model with
   an answer open counts as busy now: reading a long text, thinking or writing.

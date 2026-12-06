@@ -2009,6 +2009,11 @@ static void on_button_press(XButtonEvent *e)
         if (e->window == ROOT && e->button == Button3) {
             sx_spawn_sh(MENU, NULL);
             XUngrabPointer(D, e->time);         /* the menu takes the mouse; let go of it */
+        } else if (e->window == ROOT && (e->button == Button4 || e->button == Button5)) {
+            /* the wheel on the bare desktop: the workspace before or after, stopping at the ends
+             * (slynxsys → Workspaces, off by default; read from the file, so it stays as saved) */
+            if (sx_setting_bool("wm", "desk-scroll", 0))
+                go_desk(CUR_DESK + (e->button == Button4 ? -1 : 1));
         }
         else
             XAllowEvents(D, ReplayPointer, e->time);    /* never leave the pointer frozen */
