@@ -60,7 +60,10 @@ static void on_save(SxWidget *w, void *data)
     Input in;
     input_read(a->dpy, &in);
     input_apply_layout(a->dpy, &in);
-    sys_dialog_status(e->d, _("Saved; if it's in use, it's on now."));
+    char done[128];
+    snprintf(done, sizeof done, _("%s saved; if it's in use, it's on now."), e->name);
+    sys_status(done);                   /* the page says it: the window is done */
+    sys_dialog_close(data);
 }
 
 void xkb_edit_open(const char *name)
