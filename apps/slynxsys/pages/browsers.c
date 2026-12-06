@@ -5,7 +5,7 @@
  * words, the risky things first (ⓘ: in a window by its row). Block (⊘, asked first): the browser
  * switches it off and never installs it again
  * (its managed policies, through slynx-roothelper and pkexec); Unblock undoes it. A block made in
- * another policy file is shown with that file's name and left to you. */
+ * another policy file is shown with that file's name and left alone: no Unblock for it. */
 #include "../sys.h"
 #include "../browsers.h"
 #include <fcntl.h>
@@ -34,6 +34,21 @@ static struct {
     pid_t pid;
 } J;
 
+/* blocked by slynx (its slynx.json), not by a policy file someone else wrote: only ours is lifted
+ * here, a block made elsewhere is theirs to undo (we don't know how it was made) */
+static int blocked_by_us(const Ext *e)
+{
+    char ours[400];
+    snprintf(ours, sizeof ours, "%s/slynx.json", e->b->policy);
+    return e->blocked && !strcmp(e->blocked_in, ours);
+}
+
+static const char *file_name(const char *path)
+{
+    const char *s = strrchr(path, '/');
+    return s ? s + 1 : path;
+}
+
 static void filter(void)
 {
     const char *q = sx_entry_get(P.search);
@@ -56,10 +71,15 @@ static void filter(void)
         P.n_shown++;
     }
     sx_list_set_items(P.list, P.rows, P.n_shown, sel);
+    static char tip[EXT_MAX][160];
     for (int k = 0; k < P.n_shown; k++) {   /* each extension's icons */
         Ext *e = &P.all[P.idx[k]];
+        if (e->blocked && !blocked_by_us(e))
+            snprintf(tip[k], sizeof tip[k], "Blocked in %.140s", file_name(e->blocked_in));
+        else
+            snprintf(tip[k], sizeof tip[k], "%s", e->blocked ? "Unblock" : "Block");
         const char *icons[2] = { "dialog-information", "action-unavailable" };
-        const char *tips[2] = { "What it may do", e->blocked ? "Unblock" : "Block" };
+        const char *tips[2] = { "What it may do", tip[k] };
         sx_list_row_actions(P.list, k, icons, tips, 2);
     }
 }
@@ -78,9 +98,7 @@ static void show_picked(void)
                  e->b->name, e->by);
     else
         snprintf(t, sizeof t, "Installed by you.\n\n");
-    char ours[400];
-    snprintf(ours, sizeof ours, "%s/slynx.json", e->b->policy);
-    int by_us = e->blocked && !strcmp(e->blocked_in, ours);
+    int by_us = blocked_by_us(e);
     if (!e->blocked && e->off == 1)
         snprintf(s, sizeof s, "Switched off: you switched it off in %s.", e->b->name);
     else if (!e->blocked && e->off)
@@ -90,8 +108,7 @@ static void show_picked(void)
     else if (by_us)
         snprintf(s, sizeof s, "Blocked: %s keeps it switched off and won't install it again.", e->b->name);
     else
-        snprintf(s, sizeof s, "Blocked by a rule of your own: %s. To unblock it, delete that file.",
-                 strrchr(e->blocked_in, '/') ? strrchr(e->blocked_in, '/') + 1 : e->blocked_in);
+        snprintf(s, sizeof s, "Blocked in %s, not by slynx: whoever put it there undoes it.", e->blocked_in);
     snprintf(t + strlen(t), sizeof t - strlen(t), "%s\n\nWhat it may do:\n", s);
     for (int k = 0; k < e->n_what && k < EXT_WHAT; k++) {
         int risky = e->what[k][0] == '!';
@@ -169,6 +186,11 @@ static void on_action(SxWidget *w, int row, int act, void *data)
         show_picked();
     } else if (J.pid) {
         sys_status(_("Still busy with the last one: a moment."));
+    } else if (e->blocked && !blocked_by_us(e)) {     /* not ours: said where, left alone */
+        char msg[400];
+        snprintf(msg, sizeof msg, "%.150s is blocked in %.200s, not by slynx: whoever put it there undoes it.",
+                 e->name, e->blocked_in);
+        sys_status(msg);
     } else if (e->blocked) {
         do_block();                     /* unblocking needs no question */
     } else {
