@@ -1946,7 +1946,7 @@ static Col *col_new(const char *path)
                                                           IN_ATTRIB | IN_CLOSE_WRITE | IN_DELETE_SELF | IN_MOVE_SELF)
                        : -1;
     sx_window_add(M.win, &c->base);
-    sx_widget_raise(M.preview);         /* a column scrolled half under it: the preview gets the mouse */
+    preview_raise(M.preview);           /* a column scrolled half under it: the preview gets the mouse */
     load(c);
     return c;
 }

@@ -146,7 +146,9 @@ of a video, a music file's cover, the start of a text file, what's in an archive
 pictures as a gallery, or, if you like, as a list with size, type, date, permissions and owner:
 the bar on top of a folder's preview switches all folders between Gallery and Details (so does
 slynxsys → Programs → millerSX → Folders show); a click on a header sorts the folder. Right click →
-Sort "…" gives a folder its own order.
+Sort "…" gives a folder its own order. A text file's start and an archive's list can be read and
+copied: drag over the lines, then Ctrl+C (or a middle click in another program); nothing can be
+typed there.
 
 Along the top: Up, Home, `/` (Computer: your disks, USB sticks and shares, with mount and safe
 remove), Bookmarks, the location (type a path, Enter goes there), Search and the menu (new window,

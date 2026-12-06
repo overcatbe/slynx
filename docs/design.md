@@ -111,6 +111,7 @@ ring while you use the keyboard (Tab moves between them, like everywhere else).
 | text field | `sx_entry_new` | ← → Home End, Backspace, Delete, Enter; dead keys and compose |
 | list | `sx_list_new` | ↑ ↓ Home End |
 | dropdown | `sx_dropdown_new` | Space, Enter, ↓ to open; ↑ ↓ Enter in the list, Esc closes |
+| text box (several lines) | `sx_textbox_new`; `sx_textbox_readonly`: a text to read and copy from (no frame, no cursor); `sx_textbox_font` | as a text field, ↑ ↓ PgUp PgDn; dragging selects, Ctrl+A C X V; read-only: dragging, Ctrl+A, Ctrl+C |
 | number field | `sx_entry_new` + `sx_entry_digits`, `sx_entry_chars` (width); `sx_entry_spin` adds ▲▼ | as a text field, only 0 … 9; ↑ ↓ step with ▲▼ |
 | suggestions under a field | `sx_suggest_new`, `sx_suggest_attach` (one list can serve many fields) | type a part, click a hit |
 | font chooser | `sx_font_chooser_new`: name with suggestions, size, pt/px, bold, sample; gives a fontconfig name | |

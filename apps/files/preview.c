@@ -8,7 +8,10 @@
  *   a PDF, video,  page 1, a frame, the cover, other pictures (AVIF, HEIC…): made by pdftoppm or
  *   music          ffmpeg in the background; the type's icon until it's there
  *   an archive     what's in it (libarchive, in the background): zip, tar.*, 7z, rar, iso, txz…
- *   a text file    its first lines in the monospace font (a file with a 0 byte isn't text)
+ *   a text file    its start (256 KB) in the monospace font (a file with a 0 byte isn't text)
+ *                  Both in a read-only text box over the pane (SCerovec): dragged over, it's
+ *                  selected, Ctrl+C copies it, a middle click elsewhere pastes it. Nothing is
+ *                  ever written: the box can't be typed or pasted into.
  *   anything else  its type's icon, big (the type from `file`, in the background)
  *   a folder       a gallery of its files, a moment after it was picked: thumbnails of what has a
  *                  picture (from the shared cache, made in the background when missing), the
@@ -40,7 +43,6 @@
 #include <ftw.h>
 #include <pthread.h>
 
-#define TEXT_LINES 400
 #define DETAILS 10
 #define ARCHIVE_LINES 1000          /* an archive's list shows that many names */
 #define TILE SET.tile               /* a gallery tile's wish size (px at scale 1, slynxsys); 3 across at least */
@@ -103,7 +105,9 @@ typedef struct {
     struct timeval last_click;
     int last_tile;
     int press_tile, press_x, press_y, dragged;  /* button 1 down on a tile: a drag may start */
-    int text_top;                   /* text: the first line shown (the wheel scrolls it) */
+    SxWidget *box;                  /* text, an archive's list: shown in it (read-only, monospace) */
+    int box_new;                    /* the text changed: into the box at the next paint */
+    int box_wanted;                 /* this paint showed the box */
     struct Count *count;            /* a folder's (or several items') size, counted in a thread */
     int count_timer;
     int many;                       /* several items picked: their count and size, nothing else */
@@ -523,6 +527,7 @@ static void text_add(Prev *p, const char *l)
     p->text_len += k;
     p->text[p->text_len++] = '\n';
     p->text[p->text_len] = 0;
+    p->box_new = 1;
 }
 
 static void add_detail(Prev *p, const char *label, const char *value);
@@ -1057,7 +1062,7 @@ static void clear(Prev *p)
 {
     job_stop(p);
     count_stop(p);
-    p->text_top = 0;
+    p->box_new = 1;
     p->many = 0;
     if (p->gallery_timer)
         sx_after_cancel(p->base.win->app, p->gallery_timer);
@@ -1191,6 +1196,7 @@ void preview_show(SxWidget *w, const char *path)
             job_start(p, JOB_ARCHIVE, work_archive);
         } else if (S_ISREG(st.st_mode) && st.st_size > 0 && (p->text = read_text(path, st.st_size))) {
             p->text_len = strlen(p->text);
+            p->box_new = 1;
         } else {
             p->icon = icon_for(a, NULL, byname, sx_px(a, 128));
             if (S_ISREG(st.st_mode))
@@ -1254,36 +1260,61 @@ void preview_show(SxWidget *w, const char *path)
     }
 }
 
-static void draw_lines(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
+#define LINE_BYTES 1000             /* a line is shown that long at most (a minified file: one huge line) */
+
+/* the text as the box shows it: a tab to the next fourth column, no \r, each line cut at
+ * LINE_BYTES, never inside a character (malloc'd) */
+static char *box_text(const char *s)
 {
-    SxApp *a = p->base.win->app;
-    int mh = sx_font_height(p->mono) + sx_px(a, 2), bottom = y + bh;
-    sx_canvas_clip(c, x, y, bw, bh);
-    const char *s = p->text;
-    for (int skip = 0; skip < p->text_top && *s; skip++) {   /* scrolled: from there */
-        const char *nl = strchr(s, '\n');
-        s = nl ? nl + 1 : s + strlen(s);
-    }
-    char line[1024];
-    for (int i = 0; i < TEXT_LINES + ARCHIVE_LINES && *s && y + mh <= bottom; i++) {
-        const char *nl = strchr(s, '\n');
-        int n = nl ? (int) (nl - s) : (int) strlen(s);
-        int o = 0;
-        for (int k = 0; k < n && o < (int) sizeof line - 8; k++) {
-            if (s[k] == '\t') {
-                do
-                    line[o++] = ' ';
-                while (o % 4);
-            } else if (s[k] != '\r') {
-                line[o++] = s[k];
-            }
+    size_t n = strlen(s), tabs = 0;
+    for (size_t i = 0; i < n; i++)
+        tabs += s[i] == '\t';
+    char *o = malloc(n + tabs * 3 + 1);
+    if (!o)
+        return NULL;
+    size_t k = 0, line = 0;             /* line: where this line starts in o */
+    int col = 0, cut = 0;
+    for (size_t i = 0; i < n; i++) {
+        unsigned char ch = (unsigned char) s[i];
+        if (ch == '\n') {
+            o[k++] = '\n';
+            line = k;
+            col = cut = 0;
+            continue;
         }
-        line[o] = 0;
-        sx_text(c, p->mono, &a->theme.fg, x, y, line);
-        y += mh;
-        s = nl ? nl + 1 : s + n;
+        if ((ch & 0xC0) != 0x80 && k - line >= LINE_BYTES)
+            cut = 1;                    /* the rest of a long line: left out */
+        if (cut)
+            continue;
+        if (ch == '\t') {
+            do
+                o[k++] = ' ';
+            while (++col % 4);
+        } else if (ch != '\r') {
+            o[k++] = s[i];
+            col += (ch & 0xC0) != 0x80; /* columns count characters, not bytes */
+        }
     }
-    sx_canvas_unclip(c);
+    o[k] = 0;
+    return o;
+}
+
+/* the box over (x, y, bw, bh): its text when it changed, moved only when it moved (a paint that
+ * moves it would paint again, and again) */
+static void box_show(Prev *p, int x, int y, int bw, int bh)
+{
+    p->box_wanted = 1;
+    if (p->box_new) {
+        char *t = box_text(p->text);
+        sx_textbox_set(p->box, t ? t : "");
+        free(t);
+        p->box_new = 0;
+    }
+    SxWidget *b = p->box;
+    if (b->x != x || b->y != y || b->w != bw || b->h != bh)
+        sx_widget_place(b, x, y, bw, bh);
+    if (!b->visible)
+        sx_widget_show(b, 1);
 }
 
 /* ---- the bar on top of a folder's preview (random_guy, LQ; as millerX's):
@@ -1360,9 +1391,21 @@ static void bar_pick(Prev *p, int k)
     files_sorting_changed(path);
 }
 
+static void paint_pane(Prev *p, SxCanvas *c);
+
+/* the pane; the text box hidden when it showed no text */
 static void paint(SxWidget *w, SxCanvas *c)
 {
     Prev *p = (Prev *) w;
+    p->box_wanted = 0;
+    paint_pane(p, c);
+    if (!p->box_wanted && p->box->visible)
+        sx_widget_show(p->box, 0);
+}
+
+static void paint_pane(Prev *p, SxCanvas *c)
+{
+    SxWidget *w = &p->base;
     SxApp *a = w->win->app;
     SxTheme *t = &a->theme;
     sx_fill(c, &t->bg, w->x, w->y, w->w, w->h);
@@ -1447,7 +1490,7 @@ static void paint(SxWidget *w, SxCanvas *c)
             bh -= is + pad / 2;
         }
         if (bh > 0)
-            draw_lines(p, c, x, y, bw, bh);
+            box_show(p, x, y, bw, bh);
         return;
     }
     /* the type's icon, big */
@@ -1461,19 +1504,6 @@ static int scroll(SxWidget *w, int x, int y, int dir)
 {
     (void) x; (void) y;
     Prev *p = (Prev *) w;
-    if (p->text) {                      /* text, an archive's list: three lines a notch */
-        int lines = 0;
-        for (const char *s = p->text; *s; s++)
-            lines += *s == '\n';
-        int was = p->text_top;
-        p->text_top += dir * 3;
-        if (p->text_top > lines - 3)
-            p->text_top = lines - 3;
-        if (p->text_top < 0)
-            p->text_top = 0;
-        sx_widget_redraw(w);
-        return p->text_top != was;
-    }
     if (!p->is_dir || !p->n_tile || !p->rows_h)
         return 0;
     int was = p->top;
@@ -1773,7 +1803,18 @@ SxWidget *preview_new(SxWindow *win)
     if (!p->mono)
         p->mono = win->app->font;
     sx_window_add(win, &p->base);
+    p->box = sx_textbox_new(win, "", 1);   /* after the pane: drawn over it, gets the mouse first */
+    sx_textbox_readonly(p->box, 1);
+    sx_textbox_font(p->box, p->mono);
+    sx_widget_show(p->box, 0);
     return &p->base;
+}
+
+/* the pane over the columns again (a new column came), its text box over the pane */
+void preview_raise(SxWidget *w)
+{
+    sx_widget_raise(w);
+    sx_widget_raise(((Prev *) w)->box);
 }
 
 /* several items picked: how many, of which kind, how big together (millerX) */

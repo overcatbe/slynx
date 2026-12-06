@@ -5,6 +5,14 @@ The downloads, with the full lists, are on the
 
 ## Next
 
+- **millerSX: the preview's text can be copied** (SCerovec): a text file's start and an archive's
+  list lie in a read-only text box: drag over the lines, Ctrl+C copies, a middle click in another
+  program pastes. Nothing can be typed or pasted into it, nothing is ever written.
+- **Text boxes select with the mouse**: every box of several lines (slynxsys, AIcoveSX …) marks
+  what you drag over, not only everything with Ctrl+A; typing, Ctrl+X and Ctrl+V act on what's
+  marked, and a middle click elsewhere pastes it. For programs: `sx_textbox_readonly` (a text to
+  read and copy from: no frame, no cursor) and `sx_textbox_font`.
+
 ## 0.1.5
 
 - **slynxsvg, a small drawing editor** (reworked): shapes of points, lines and Bézier curves, filled,

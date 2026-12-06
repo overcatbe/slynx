@@ -32,6 +32,7 @@ int thumb_make(const char *path, int size, char *out, size_t n, int *temp);   /*
 /* preview.c: the right side */
 const char *icon_by_name(const char *path);         /* the icon for a file by its name, NULL: none */
 SxWidget *preview_new(SxWindow *win);
+void preview_raise(SxWidget *w);    /* over the columns (its text box with it) */
 void preview_show(SxWidget *w, const char *path);  /* NULL: empty */
 void preview_many(SxWidget *w, char *const *paths, int n);   /* several picked: how many, how big */
 void files_preview_width(int real_px);       /* main.c: the preview this wide (0: as it was) */

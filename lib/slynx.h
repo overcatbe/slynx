@@ -444,7 +444,8 @@ void sx_slider_set(SxWidget *w, int value);
 void sx_slider_quiet(SxWidget *w, int on);    /* no value beside it: a number box shows it */
 
 /* a text of several lines to edit (w_text.c): rows = how high it likes to be; on_change after
- * every edit. Enter makes a new line, Tab goes on to the next field. */
+ * every edit. Enter makes a new line, Tab goes on to the next field. The mouse selects (dragged),
+ * Ctrl+C copies, a middle click elsewhere pastes it. */
 SxWidget *sx_textbox_new(SxWindow *win, const char *text, int rows);
 const char *sx_textbox_get(SxWidget *w);
 void sx_textbox_set(SxWidget *w, const char *text);   /* the cursor at the start */
@@ -453,6 +454,8 @@ void sx_textbox_chars(SxWidget *w, int chars);      /* as wide as this many char
 void sx_textbox_wrap(SxWidget *w, int on);          /* long lines go on in the next row (off: run on to the right) */
 int sx_textbox_rows_for(SxWidget *w, int width);    /* how many rows its text takes at this width (to grow it) */
 int sx_textbox_row_height(SxWidget *w);             /* one row, in pixels */
+void sx_textbox_readonly(SxWidget *w, int on);     /* a text to read: selected and copied, never changed; no frame, no cursor */
+void sx_textbox_font(SxWidget *w, XftFont *font);   /* its font (the caller keeps it open); NULL: the app's */
 
 #include "fits.h"                       /* sx_fits: snprintf that says whether it all fit */
 #include "crypt.h"                      /* Argon2id, AES-256-GCM, random bytes (crypt.c) */

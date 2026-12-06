@@ -110,7 +110,10 @@ eines Videos, das Cover einer Musikdatei, der Anfang einer Textdatei, was in ein
 Bilder als Galerie oder, wenn du willst, als Liste mit Größe, Typ, Datum, Rechten und Besitzer:
 die Leiste oben in der Vorschau eines Ordners schaltet alle Ordner zwischen Galerie und Details um
 (ebenso slynxsys → Programme → millerSX → Ordner zeigen); ein Klick auf eine Spaltenüberschrift
-sortiert den Ordner. Rechtsklick → „…“ sortieren gibt einem Ordner seine eigene Reihenfolge.
+sortiert den Ordner. Rechtsklick → „…“ sortieren gibt einem Ordner seine eigene Reihenfolge. Den
+Anfang einer Textdatei und die Liste eines Archivs kannst du lesen und kopieren: mit der Maus über die
+Zeilen ziehen, dann Strg+C (oder ein Mittelklick in einem anderen Programm); hineinschreiben lässt
+sich dort nichts.
 
 Oben entlang: Hoch, Persönlicher Ordner, `/` (Computer: deine Platten, USB-Sticks und Freigaben, mit Einhängen und sicherem
 Entfernen), Lesezeichen, der Ort (tipp einen Pfad, Eingabe geht hin), Suchen und das Menü (neues Fenster,
