@@ -54,6 +54,11 @@ The downloads, with the full lists, are on the
   Export… into Documents as a CSV browsers import. Nothing is written into the programs.
   The page's own list is Saved passwords too: the keyring's entries and every program's logins,
   Name · Where, to sort; a program locked with its primary password has a row that opens the window.
+- Security → Browsers: also Vivaldi and the Mozilla family (Firefox, LibreWolf, Waterfox,
+  Thunderbird): their add-ons with who put them there, on or off, what they may do. Block for
+  Firefox too (its documented /etc/firefox/policies/policies.json, the file's other policies kept);
+  where a browser's policies are read isn't documented (Vivaldi, LibreWolf, Waterfox, Thunderbird),
+  ⊘ says so instead of pretending.
 - "Root password" wherever slynx asked for "the administrator's".
   The page reads itself again when a package was installed meanwhile.
 

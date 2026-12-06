@@ -89,8 +89,9 @@ aus, bevor du speicherst. Sie sind Dateien in ~/.config/slynx/tools.
   Optionen eines Sicherheitsschlüssels); **Passphrase ändern…** ändert die Passphrase des gewählten
   Schlüssels. Passphrasen landen nie auf einer Befehlszeile. **Der Agent**: ssh-agent mit deiner
   Sitzung starten (anfangs aus), und Schlüssel aufnehmen, sobald ssh sie zum ersten Mal nutzt.
-- [Browser](page:security/browsers): jede Erweiterung in deinen Browsern: wer sie dort hingesetzt hat, was sie
-  darf, sie für immer sperren.
+- [Browser](page:security/browsers): jede Erweiterung in deinen Browsern (Chromium, Chrome, Brave, Vivaldi,
+  Firefox, LibreWolf, Waterfox, Thunderbird): wer sie dort hingesetzt hat, was sie darf, sie für immer sperren
+  (Chromium, Chrome, Brave, Firefox: wo die anderen ihre Richtlinien lesen, ist nicht dokumentiert).
 - [Firewall](page:security/firewall): was aus dem Netzwerk hereinkommen darf.
 - [Verkehr](page:security/traffic): wer sich wohin verbindet (slynxtraffic), und ob der Wächter beim
   Hochfahren startet (aus, bis du ihn einschaltest).

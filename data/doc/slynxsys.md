@@ -91,8 +91,9 @@ They're files in ~/.config/slynx/tools.
   **Change passphrase…** changes the passphrase of the key you picked. Passphrases never go on a
   command line. **The agent**: ssh-agent started with your session (off at first), and keys added to
   it the first time ssh uses them.
-- [Browsers](page:security/browsers): every extension in your browsers: who put it there, what it may
-  do, block it for good.
+- [Browsers](page:security/browsers): every extension in your browsers (Chromium, Chrome, Brave, Vivaldi,
+  Firefox, LibreWolf, Waterfox, Thunderbird): who put it there, what it may do, block it for good
+  (Chromium, Chrome, Brave, Firefox: where the others read their policies isn't documented).
 - [Firewall](page:security/firewall): what may come in from the network.
 - [Traffic](page:security/traffic): who connects where (slynxtraffic), and whether the traffic
   guard starts at boot (off unless you switch it on).

@@ -35,13 +35,11 @@ static struct {
     pid_t pid;
 } J;
 
-/* blocked by slynx (its slynx.json), not by a policy file someone else wrote: only ours is lifted
- * here, a block made elsewhere is theirs to undo (we don't know how it was made) */
+/* blocked by slynx, not by a policy file someone else wrote: only ours is lifted here, a block made
+ * elsewhere is theirs to undo (we don't know how it was made) */
 static int blocked_by_us(const Ext *e)
 {
-    char ours[400];
-    snprintf(ours, sizeof ours, "%s/slynx.json", e->b->policy);
-    return e->blocked && !strcmp(e->blocked_in, ours);
+    return ext_blocked_by_slynx(e);
 }
 
 static const char *file_name(const char *path)
@@ -75,7 +73,9 @@ static void filter(void)
     static char tip[EXT_MAX][160];
     for (int k = 0; k < P.n_shown; k++) {   /* each extension's icons */
         Ext *e = &P.all[P.idx[k]];
-        if (e->blocked && !blocked_by_us(e))
+        if (!e->b->policy)
+            snprintf(tip[k], sizeof tip[k], "Blocking: not known for %.100s", e->b->name);
+        else if (e->blocked && !blocked_by_us(e))
             snprintf(tip[k], sizeof tip[k], "Blocked in %.140s", file_name(e->blocked_in));
         else
             snprintf(tip[k], sizeof tip[k], "%s", e->blocked ? "Unblock" : "Block");
@@ -122,7 +122,7 @@ static void reload(void)
 {
     if (!P.all)
         P.all = calloc(EXT_MAX, sizeof *P.all);
-    char keep[40] = "";
+    char keep[128] = "";
     if (P.picked >= 0 && P.picked < P.n)
         snprintf(keep, sizeof keep, "%s", P.all[P.picked].id);
     P.stamp = ext_stamp();
@@ -188,6 +188,10 @@ static void on_action(SxWidget *w, int row, int act, void *data)
         show_picked();
     } else if (J.pid) {
         sys_status(_("Still busy with the last one: a moment."));
+    } else if (!e->b->policy) {        /* where it reads its policies isn't known: no Block */
+        char msg[200];
+        snprintf(msg, sizeof msg, "Blocking: not known for %.100s.", e->b->name);
+        sys_status(msg);
     } else if (e->blocked && !blocked_by_us(e)) {     /* not ours: said where, left alone */
         char msg[400];
         snprintf(msg, sizeof msg, "%.150s is blocked in %.200s, not by slynx.", e->name, e->blocked_in);
@@ -243,7 +247,8 @@ static void build(SysForm *f)
     P.busy = J.pid != 0;
     form_full_width(f);
     form_group(f, G_NONE);
-    form_text(f, N_("No extensions found (Chromium, Google Chrome and Brave are looked at)."));
+    form_text(f, N_("No extensions found (Chromium, Google Chrome, Brave, Vivaldi, Firefox, LibreWolf, Waterfox and "
+                    "Thunderbird are looked at)."));
     form_group(f, 0);
     P.search = sx_entry_new(win, "", _("Find… (a name, a browser, \"system\")"));
     sx_entry_live(P.search, 1);

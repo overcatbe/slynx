@@ -68,14 +68,108 @@ static void mkdirs(const char *path)
     mkdir(p, 0755);
 }
 
+/* Firefox: policies.json's policies.ExtensionSettings.<id> = { "installation_mode": "blocked" }, the
+ * file's other policies left as they are; the ids slynx blocked kept in FIREFOX_BLOCKS, and only
+ * those are unblocked here */
+static SxJson *clone(const SxJson *j)
+{
+    char *t = sx_json_write(j, 0);
+    SxJson *c = t ? sx_json_parse(t, (size_t) -1, NULL) : NULL;
+    free(t);
+    return c;
+}
+
+static int write_json(const char *path, SxJson *o)
+{
+    char tmp[420];
+    snprintf(tmp, sizeof tmp, "%s.new", path);
+    return sx_json_write_file(tmp, o, 1) == 0 && chmod(tmp, 0644) == 0 && rename(tmp, path) == 0;
+}
+
+static int moz_block(const Browser *b, int block, const char *id)
+{
+    char path[400];
+    snprintf(path, sizeof path, "%s/policies.json", b->policy);
+    /* ours to unblock only: in slynx's list */
+    int ours = 0;
+    FILE *l = fopen(FIREFOX_BLOCKS, "r");
+    char line[200];
+    while (l && fgets(line, sizeof line, l)) {
+        line[strcspn(line, "\n")] = 0;
+        ours |= !strcmp(line, id);
+    }
+    if (l)
+        fclose(l);
+    if (!block && !ours) {
+        fprintf(stderr, "slynx-roothelper: %s wasn't blocked by slynx\n", id);
+        return 1;
+    }
+    SxJson *o = sx_json_read_file(path, NULL);
+    if (access(path, F_OK) == 0 && !sx_json_is(o, SX_JSON_OBJECT)) {
+        fprintf(stderr, "slynx-roothelper: %s isn't JSON: left as it is\n", path);
+        sx_json_free(o);
+        return 1;
+    }
+    if (!o)
+        o = sx_json_new_object();
+    SxJson *pol = sx_json_get(o, "policies");
+    if (!sx_json_is(pol, SX_JSON_OBJECT)) {
+        sx_json_set(o, "policies", sx_json_new_object());
+        pol = sx_json_get(o, "policies");
+    }
+    /* ExtensionSettings anew: every entry but this one, then this one when blocking */
+    SxJson *old = sx_json_get(pol, "ExtensionSettings"), *es = sx_json_new_object();
+    for (size_t i = 0; sx_json_is(old, SX_JSON_OBJECT) && i < sx_json_len(old); i++) {
+        const char *k = sx_json_key_at(old, i);
+        if (k && strcmp(k, id))
+            sx_json_set(es, k, clone(sx_json_at(old, i)));
+    }
+    if (block) {
+        SxJson *e = sx_json_new_object();
+        sx_json_set(e, "installation_mode", sx_json_new_string("blocked"));
+        sx_json_set(es, id, e);
+    }
+    sx_json_set(pol, "ExtensionSettings", es);
+    mkdirs(b->policy);
+    int ok = write_json(path, o);
+    sx_json_free(o);
+    if (!ok) {
+        fprintf(stderr, "slynx-roothelper: couldn't write %s\n", path);
+        return 1;
+    }
+    /* slynx's list: with it, or without it */
+    char tmp[300];
+    snprintf(tmp, sizeof tmp, "%s.new", FIREFOX_BLOCKS);
+    mkdirs("/etc/slynx");
+    FILE *in = fopen(FIREFOX_BLOCKS, "r"), *out = fopen(tmp, "w");
+    while (in && out && fgets(line, sizeof line, in)) {
+        line[strcspn(line, "\n")] = 0;
+        if (*line && strcmp(line, id))
+            fprintf(out, "%s\n", line);
+    }
+    if (out && block)
+        fprintf(out, "%s\n", id);
+    if (in)
+        fclose(in);
+    if (!out || fclose(out) != 0 || rename(tmp, FIREFOX_BLOCKS) != 0) {
+        fprintf(stderr, "slynx-roothelper: couldn't write %s\n", FIREFOX_BLOCKS);
+        return 1;
+    }
+    printf("%s %s in %s\n", block ? "blocked" : "unblocked", id, path);
+    return 0;
+}
+
 static int browser(const char *act, const char *key, const char *id)
 {
     const Browser *b = browser_by_key(key);
     int block = !strcmp(act, "block");
-    if (!b || (!block && strcmp(act, "unblock")) || !ext_valid_id(id)) {
-        fprintf(stderr, "slynx-roothelper: not a browser, an action or an extension id\n");
+    if (!b || !b->policy || (!block && strcmp(act, "unblock")) ||
+        !(b->mozilla ? ext_valid_moz_id(id) : ext_valid_id(id))) {
+        fprintf(stderr, "slynx-roothelper: not a browser slynx blocks in, an action or an extension id\n");
         return 2;
     }
+    if (b->mozilla)
+        return moz_block(b, block, id);
     char path[400], tmp[420];
     snprintf(path, sizeof path, "%s/slynx.json", b->policy);
     SxJson *o = sx_json_read_file(path, NULL);

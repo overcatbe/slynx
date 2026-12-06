@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* The browsers' extensions (Chromium's family: Chromium, Google Chrome, Brave):
+/* The browsers' extensions. Chromium's family (Chromium, Google Chrome, Brave, Vivaldi):
  *
  *   installed      ~/.config/<browser>/<profile>/Extensions/<id>/<version>/manifest.json: the name
  *                  (from _locales when it says __MSG_…__), the version, the permissions
@@ -15,6 +15,15 @@
  *   blocked        listed in ExtensionInstallBlocklist in a file of the browser's managed policies
  *                  (the .json files in /etc/chromium/policies/managed): the browser switches it off and never
  *                  installs it again. slynx-roothelper writes slynx.json there (Block / Unblock).
+ *
+ * Mozilla's family (Firefox, LibreWolf, Waterfox, Thunderbird): each profile's extensions.json, its
+ * add-ons of type "extension" but the browser's own (app-builtin, app-system-defaults …): the name
+ * (defaultLocale), the version, on or off (active; userDisabled: you), who put it (app-profile: you;
+ * another place: what installed that file), what it may do (userPermissions: permissions, origins).
+ * Blocked: Firefox's /etc/firefox/policies/policies.json, ExtensionSettings.<id>.installation_mode
+ * "blocked" (Mozilla's documented place); slynx-roothelper writes it there and keeps the ones it
+ * blocked in /etc/slynx/firefox-blocked. The others' policy places aren't documented (Vivaldi reads
+ * Chromium's or Chrome's, LibreWolf and Waterfox their own): no Block for them, said so.
  *
  * What it may do is said in words, the risky things first ("reads and changes every page"). */
 #define _GNU_SOURCE
@@ -33,11 +42,16 @@
 
 const Browser BROWSERS[] = {
     { "chromium", "Chromium", "chromium", "/etc/chromium/policies/managed",
-      { "/usr/share/chromium/extensions", "/usr/lib64/chromium/extensions", "/usr/lib/chromium/extensions" } },
+      { "/usr/share/chromium/extensions", "/usr/lib64/chromium/extensions", "/usr/lib/chromium/extensions" }, 0 },
     { "chrome", "Google Chrome", "google-chrome", "/etc/opt/chrome/policies/managed",
-      { "/usr/share/google-chrome/extensions", "/opt/google/chrome/extensions" } },
+      { "/usr/share/google-chrome/extensions", "/opt/google/chrome/extensions" }, 0 },
     { "brave", "Brave", "BraveSoftware/Brave-Browser", "/etc/brave/policies/managed",
-      { "/usr/share/brave/extensions" } },
+      { "/usr/share/brave/extensions" }, 0 },
+    { "vivaldi", "Vivaldi", "vivaldi", NULL, { NULL }, 0 },
+    { "firefox", "Firefox", ".mozilla/firefox", "/etc/firefox/policies", { NULL }, 1 },
+    { "librewolf", "LibreWolf", ".librewolf", NULL, { NULL }, 1 },
+    { "waterfox", "Waterfox", ".waterfox", NULL, { NULL }, 1 },
+    { "thunderbird", "Thunderbird", ".thunderbird", NULL, { NULL }, 1 },
 };
 
 int browser_count(void)
@@ -59,6 +73,17 @@ int ext_valid_id(const char *id)
         return 0;
     for (const char *p = id; *p; p++)
         if (*p < 'a' || *p > 'p')
+            return 0;
+    return 1;
+}
+
+int ext_valid_moz_id(const char *id)
+{
+    size_t n = strlen(id);
+    if (n < 3 || n > 120 || (!strchr(id, '@') && id[0] != '{'))
+        return 0;
+    for (const char *p = id; *p; p++)
+        if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || strchr("@._{}+-", *p)))
             return 0;
     return 1;
 }
@@ -308,6 +333,18 @@ static void permissions(Ext *e, SxJson *man)
 static void blocked_by(const Browser *b, const char *id, char *out, size_t n)
 {
     *out = 0;
+    if (!b->policy)
+        return;                         /* where it reads them isn't known */
+    if (b->mozilla) {                   /* policies.json: policies.ExtensionSettings.<id> (or "*") */
+        char f[400];
+        snprintf(f, sizeof f, "%s/policies.json", b->policy);
+        SxJson *o = read_json(f), *es = sx_json_get(sx_json_get(o, "policies"), "ExtensionSettings");
+        const char *a = jstr(sx_json_get(es, id), "installation_mode"), *all = jstr(sx_json_get(es, "*"), "installation_mode");
+        if ((a && !strcmp(a, "blocked")) || (!a && all && !strcmp(all, "blocked")))
+            snprintf(out, n, "%.299s", f);
+        sx_json_free(o);
+        return;
+    }
     char pat[400];
     snprintf(pat, sizeof pat, "%s/*.json", b->policy);
     glob_t g;
@@ -395,6 +432,97 @@ static void one(const Browser *b, const char *profile, const char *extdir, const
     e->blocked = *e->blocked_in != 0;
 }
 
+/* ---- Mozilla's family ---- */
+/* the browser's own add-ons (part of it, not installed): not listed */
+static int moz_own(const char *loc)
+{
+    return !loc || !strcmp(loc, "app-builtin") || !strcmp(loc, "app-system-defaults") ||
+           !strcmp(loc, "app-system-addons") || !strcmp(loc, "app-temporary");
+}
+
+static void moz_perms(Ext *e, SxJson *up)
+{
+    char some[110] = "";
+    sites(e, sx_json_get(up, "origins"), some, sizeof some);
+    SxJson *arr = sx_json_get(up, "permissions");
+    for (size_t i = 0; i < sx_json_len(arr) && sx_json_is(arr, SX_JSON_ARRAY); i++) {
+        const char *p = sx_json_str(sx_json_at(arr, i));
+        if (p && all_sites(p))
+            say(e, 1, "reads and changes every page on every site");
+        for (size_t w = 0; p && w < sizeof WORDS / sizeof WORDS[0]; w++)
+            if (!strcmp(p, WORDS[w].perm))
+                say(e, WORDS[w].risky, WORDS[w].text);
+    }
+    if (*some) {
+        char t[140];
+        snprintf(t, sizeof t, "works on %s", some);
+        say(e, 0, t);
+    }
+}
+
+static int moz_list(const Browser *b, const char *home, Ext *out, int n, int max)
+{
+    char base[900];
+    snprintf(base, sizeof base, "%s/%s", home ? home : ".", b->config);
+    DIR *d = opendir(base);
+    if (!d)
+        return n;
+    struct dirent *p;
+    while ((p = readdir(d)) && n < max) {
+        if (p->d_name[0] == '.')
+            continue;
+        char f[1300];
+        snprintf(f, sizeof f, "%s/%.255s/extensions.json", base, p->d_name);
+        SxJson *o = read_json(f), *addons = sx_json_get(o, "addons");
+        for (size_t i = 0; i < sx_json_len(addons) && n < max; i++) {
+            SxJson *a = sx_json_at(addons, i);
+            const char *id = jstr(a, "id"), *type = jstr(a, "type"), *loc = jstr(a, "location");
+            if (!id || !type || strcmp(type, "extension") || moz_own(loc) || !ext_valid_moz_id(id))
+                continue;
+            Ext *e = &out[n++];
+            memset(e, 0, sizeof *e);
+            e->b = b;
+            const char *dot = strchr(p->d_name, '.');      /* "7snfqgrl.default-release": its name */
+            snprintf(e->profile, sizeof e->profile, "%s", dot ? dot + 1 : p->d_name);
+            snprintf(e->id, sizeof e->id, "%s", id);
+            const char *name = jstr(sx_json_get(a, "defaultLocale"), "name");
+            snprintf(e->name, sizeof e->name, "%s", name ? name : id);
+            snprintf(e->version, sizeof e->version, "%s", jstr(a, "version") ? jstr(a, "version") : "");
+            int active = sx_json_bool(sx_json_get(a, "active"), 1);
+            e->off = active ? 0 : sx_json_bool(sx_json_get(a, "userDisabled"), 0) ? 1 : 2;
+            if (strcmp(loc, "app-profile")) {   /* not yours: what put the file there */
+                const char *path = jstr(a, "path");
+                char pkg[200] = "";
+                if (path)
+                    package_of(path, pkg, sizeof pkg);
+                if (*pkg)
+                    snprintf(e->by, sizeof e->by, "the package %.150s", pkg);
+                else
+                    snprintf(e->by, sizeof e->by, "a file the system has: %.600s", path ? path : loc);
+            }
+            moz_perms(e, sx_json_get(a, "userPermissions"));
+            blocked_by(b, id, e->blocked_in, sizeof e->blocked_in);
+            e->blocked = *e->blocked_in != 0;
+        }
+        sx_json_free(o);
+    }
+    closedir(d);
+    return n;
+}
+
+int ext_blocked_by_slynx(const Ext *e)
+{
+    if (!e->blocked || !e->b->policy)
+        return 0;
+    char ours[400];
+    if (!e->b->mozilla) {
+        snprintf(ours, sizeof ours, "%s/slynx.json", e->b->policy);
+        return !strcmp(e->blocked_in, ours);
+    }
+    snprintf(ours, sizeof ours, "%s/policies.json", e->b->policy);
+    return !strcmp(e->blocked_in, ours) && lists(FIREFOX_BLOCKS, e->id);
+}
+
 int ext_list(Ext *out, int max)
 {
     /* its own, not libslynx's sx_config_path: this file is also in slynx-roothelper (no libslynx) */
@@ -406,6 +534,10 @@ int ext_list(Ext *out, int max)
         snprintf(base, sizeof base, "%s/.config", h ? h : ".");
     int n = 0;
     for (int b = 0; b < browser_count(); b++) {
+        if (BROWSERS[b].mozilla) {
+            n = moz_list(&BROWSERS[b], h, out, n, max);
+            continue;
+        }
         char root[900];
         snprintf(root, sizeof root, "%s/%s", base, BROWSERS[b].config);
         DIR *d = opendir(root);
@@ -474,8 +606,20 @@ long long ext_stamp(void)
     long long t = 0;
     for (int b = 0; b < browser_count(); b++) {
         char root[900], p[1300];
+        if (BROWSERS[b].policy)
+            newest_in(BROWSERS[b].policy, &t);
+        if (BROWSERS[b].mozilla) {      /* each profile's extensions.json */
+            snprintf(root, sizeof root, "%s/%s", h ? h : ".", BROWSERS[b].config);
+            DIR *md = opendir(root);
+            struct dirent *me;
+            while (md && (me = readdir(md)))
+                if (me->d_name[0] != '.' && snprintf(p, sizeof p, "%s/%.255s/extensions.json", root, me->d_name) < (int) sizeof p)
+                    newest(p, &t);
+            if (md)
+                closedir(md);
+            continue;
+        }
         snprintf(root, sizeof root, "%s/%s", base, BROWSERS[b].config);
-        newest_in(BROWSERS[b].policy, &t);
         for (int k = 0; k < 4 && BROWSERS[b].external[k]; k++)
             newest_in(BROWSERS[b].external[k], &t);
         DIR *d = opendir(root);
