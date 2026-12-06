@@ -3,7 +3,7 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
-## Next
+## 0.1
 
 - **slynxvault: your passwords** (new): your own logins in one file that only your master password
   opens, Argon2id (256 MiB a guess) and AES-256-GCM, the names sealed too. A page of slynxsys:
