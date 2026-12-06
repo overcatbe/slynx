@@ -32,6 +32,7 @@
 
 typedef struct {
     char repo[48], name[96], full[160];
+    char path[160], ext[8];         /* where it lies under its mirror (./slackware64/a), txz */
 } Avail;
 
 /* name-version-arch-build → name */
@@ -359,6 +360,8 @@ static void add_new(Upd *out, int max, int *n, Avail *av, int na, char (*inst)[9
         u->security = is_security(a->full);
         u->held = held(a->name);
         u->isnew = 1;
+        snprintf(u->path, sizeof u->path, "%s", a->path);
+        snprintf(u->ext, sizeof u->ext, "%s", a->ext);
     }
     free(names);
     if (*n == first)
@@ -416,8 +419,8 @@ int upd_list(Upd *out, int max, int *n, time_t *list_time)
     Avail *av = malloc(sizeof *av * (size_t) cap);
     char l[600];
     while (fgets(l, sizeof l, f)) {
-        char repo[48], name[96], full[160];
-        if (sscanf(l, "%47s %95s %*s %*s %*s %159s", repo, name, full) != 3 || rank(repo) < 0)
+        char repo[48], name[96], full[160], path[160] = "", ext[8] = "";
+        if (sscanf(l, "%47s %95s %*s %*s %*s %159s %159s %7s", repo, name, full, path, ext) < 3 || rank(repo) < 0)
             continue;
         int at = -1;
         for (int i = na - 1; i >= 0 && i >= na - 64; i--)     /* the same name comes close together … */
@@ -433,6 +436,8 @@ int upd_list(Upd *out, int max, int *n, time_t *list_time)
             if (rank(repo) < rank(av[at].repo)) {
                 snprintf(av[at].repo, sizeof av[at].repo, "%s", repo);
                 snprintf(av[at].full, sizeof av[at].full, "%s", full);
+                snprintf(av[at].path, sizeof av[at].path, "%s", path);
+                snprintf(av[at].ext, sizeof av[at].ext, "%s", ext);
             }
             continue;
         }
@@ -446,6 +451,8 @@ int upd_list(Upd *out, int max, int *n, time_t *list_time)
         snprintf(av[na].repo, sizeof av[na].repo, "%s", repo);
         snprintf(av[na].name, sizeof av[na].name, "%s", name);
         snprintf(av[na].full, sizeof av[na].full, "%s", full);
+        snprintf(av[na].path, sizeof av[na].path, "%s", path);
+        snprintf(av[na].ext, sizeof av[na].ext, "%s", ext);
         na++;
     }
     fclose(f);
@@ -484,6 +491,8 @@ int upd_list(Upd *out, int max, int *n, time_t *list_time)
                      strncmp(a->repo, "SLACKPKGPLUS_", 13) ? a->repo : a->repo + 13);
             u->security = is_security(a->full);
             u->held = held(name);
+            snprintf(u->path, sizeof u->path, "%s", a->path);
+            snprintf(u->ext, sizeof u->ext, "%s", a->ext);
             describe(db, e->d_name, name, u->desc, sizeof u->desc);
         }
         closedir(d);
@@ -493,4 +502,79 @@ int upd_list(Upd *out, int max, int *n, time_t *list_time)
     free(inst);
     free(av);
     return 1;
+}
+
+/* ---- one package's file from its mirror ---- */
+/* the mirror slackpkg uses: the one line in /etc/slackpkg/mirrors that isn't commented out; a
+ * slackpkg+ repository's from its MIRRORPLUS['name'] in slackpkgplus.conf */
+static int mirror_of(const char *plus, char *out, size_t n)
+{
+    out[0] = 0;
+    char l[600];
+    FILE *f = fopen(plus ? "/etc/slackpkg/slackpkgplus.conf" : "/etc/slackpkg/mirrors", "r");
+    if (!f)
+        return 0;
+    char key[120];
+    snprintf(key, sizeof key, "MIRRORPLUS['%s']=", plus ? plus : "");
+    while (fgets(l, sizeof l, f)) {
+        char *t = l;
+        while (*t == ' ' || *t == '\t')
+            t++;
+        t[strcspn(t, "\r\n")] = 0;
+        if (!*t || *t == '#')
+            continue;
+        if (plus) {
+            if (strncmp(t, key, strlen(key)))
+                continue;
+            t += strlen(key);
+            if (*t == '"' || *t == '\'')
+                t++;
+            t[strcspn(t, "\"' ")] = 0;
+        } else {
+            t[strcspn(t, " \t")] = 0;
+        }
+        if (!sx_fitsn(out, n, "%s", t))   /* a cut address is another one */
+            out[0] = 0;
+        break;
+    }
+    fclose(f);
+    return *out != 0;
+}
+
+int upd_url(const Upd *u, char *out, size_t n)
+{
+    if (!*u->path || !*u->ext)
+        return 0;
+    const char *rel = u->path + (strncmp(u->path, "./", 2) ? 0 : 2);
+    char base[400], plus[60] = "";
+    if (!strncmp(rel, "SLACKPKGPLUS_", 13)) {           /* ./SLACKPKGPLUS_multilib/slackware64-compat32/… */
+        snprintf(plus, sizeof plus, "%.*s", (int) strcspn(rel + 13, "/"), rel + 13);
+        rel += 13 + strlen(plus);
+        if (*rel == '/')
+            rel++;
+    }
+    if (!mirror_of(*plus ? plus : NULL, base, sizeof base) || (strncmp(base, "http", 4) && strncmp(base, "ftp", 3)))
+        return 0;                       /* a local mirror (dir:/, cdrom://): nothing to fetch */
+    size_t bl = strlen(base);
+    return sx_fitsn(out, n, "%s%s%s%s%s.%s", base, bl && base[bl - 1] == '/' ? "" : "/", rel, *rel ? "/" : "",
+                    u->get, u->ext);
+}
+
+int upd_md5(const Upd *u, char *out, size_t n)
+{
+    out[0] = 0;
+    char want[400], l[600];
+    if (!sx_fitsn(want, sizeof want, "%s/%s.%s", u->path, u->get, u->ext))
+        return 0;
+    FILE *f = fopen("/var/lib/slackpkg/CHECKSUMS.md5", "r");
+    while (f && fgets(l, sizeof l, f)) {
+        char sum[40], file[400];
+        if (sscanf(l, "%39s %399s", sum, file) == 2 && strlen(sum) == 32 && !strcmp(file, want)) {
+            snprintf(out, n, "%s", sum);
+            break;
+        }
+    }
+    if (f)
+        fclose(f);
+    return *out != 0;
 }

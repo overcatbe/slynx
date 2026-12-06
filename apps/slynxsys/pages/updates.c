@@ -29,7 +29,7 @@ static struct {
     int idx[UPD_MAX], n_shown;
     char (*text)[700];
     const char *rows[UPD_MAX];
-    SxWidget *head, *search, *refresh, *list, *name, *what, *log;
+    SxWidget *head, *search, *refresh, *dl_all, *list, *name, *what, *log;
 } P;
 
 static pid_t JOB;                       /* the refresh running (its group), 0 none */
@@ -168,9 +168,147 @@ static void filter(void)
         P.n_shown++;
     }
     sx_list_set_items(P.list, P.rows, P.n_shown, sel);
-    static const char *const ICON[] = { "dialog-information" }, *const TIP[] = { N_("Its ChangeLog") };
-    for (int k = 0; k < P.n_shown; k++)     /* ⓘ: the ChangeLog in a window by the row */
-        sx_list_row_actions(P.list, k, ICON, TIP, 1);
+    /* ⓘ: the ChangeLog in a window by the row; a blacklisted one also ⤓: its file into Downloads */
+    static const char *const ICON[] = { "dialog-information", "folder-download" },
+                             *const TIP[] = { N_("Its ChangeLog"), N_("Download it into Downloads") };
+    for (int k = 0; k < P.n_shown; k++)
+        sx_list_row_actions(P.list, k, ICON, TIP, P.all[P.idx[k]].held ? 2 : 1);
+}
+
+/* ---- Download: a blacklisted package's file from slackpkg's mirror into Downloads, checked
+ * against slackpkg's CHECKSUMS.md5; one after the other. Installing stays yours (upgradepkg) ---- */
+static struct {
+    struct {
+        char file[200], url[800], md5[40];
+    } q[64];
+    int n, at, ok;
+    pid_t pid;
+    char dir[1100], part[1400];
+} DL;
+
+static void downloads_dir(char *out, size_t n)
+{
+    const char *h = getenv("HOME");
+    snprintf(out, n, "%s/Downloads", h ? h : ".");
+    char p[700], l[500];
+    const char *x = getenv("XDG_CONFIG_HOME");
+    snprintf(p, sizeof p, "%s/user-dirs.dirs", x && *x ? x : "");
+    if (!x || !*x)
+        snprintf(p, sizeof p, "%s/.config/user-dirs.dirs", h ? h : ".");
+    FILE *f = fopen(p, "r");
+    while (f && fgets(l, sizeof l, f)) {    /* XDG_DOWNLOAD_DIR="$HOME/Downloads" */
+        if (strncmp(l, "XDG_DOWNLOAD_DIR=\"", 18))
+            continue;
+        char *v = l + 18;
+        v[strcspn(v, "\"")] = 0;
+        if (!strncmp(v, "$HOME", 5))
+            snprintf(out, n, "%s%s", h ? h : "", v + 5);
+        else if (*v == '/')
+            snprintf(out, n, "%s", v);
+        break;
+    }
+    if (f)
+        fclose(f);
+}
+
+static void dl_next(void);
+
+static void dl_done(SxApp *app, int code, const char *out, void *data)
+{
+    (void) app; (void) data;
+    DL.pid = 0;
+    char msg[500], final[1400];
+    const char *file = DL.q[DL.at].file;
+    snprintf(final, sizeof final, "%s/%s", DL.dir, file);
+    char got[40] = "";
+    if (code == 0 && out)
+        sscanf(out, "%32s", got);
+    if (code != 0) {
+        unlink(DL.part);
+        snprintf(msg, sizeof msg, _("Couldn't download %s."), file);
+    } else if (*DL.q[DL.at].md5 && strcmp(got, DL.q[DL.at].md5)) {
+        unlink(DL.part);
+        snprintf(msg, sizeof msg, _("%s: the checksum doesn't match, not kept."), file);
+    } else if (rename(DL.part, final) != 0) {
+        unlink(DL.part);
+        snprintf(msg, sizeof msg, _("Couldn't put %s into %s."), file, DL.dir);
+    } else {
+        DL.ok++;
+        snprintf(msg, sizeof msg, *DL.q[DL.at].md5 ? _("%s in Downloads, checksum OK.") : _("%s in Downloads (no checksum listed)."),
+                 file);
+    }
+    DL.at++;
+    if (DL.at < DL.n) {
+        dl_next();
+        return;
+    }
+    if (DL.n > 1)
+        snprintf(msg, sizeof msg, _("%d of %d in Downloads, checksums OK."), DL.ok, DL.n);
+    sys_status(msg);
+    DL.n = 0;
+    if (sys_form_is(P.form, P.token) && P.dl_all)
+        sx_widget_disable(P.dl_all, 0);
+}
+
+static void dl_next(void)
+{
+    char msg[300];
+    snprintf(DL.part, sizeof DL.part, "%s/%s.part", DL.dir, DL.q[DL.at].file);
+    char *argv[] = { "sh", "-c", "curl -fsSL --proto =https,http,ftp -A slynx -o \"$1\" \"$2\" && md5sum \"$1\"", "sh",
+                     DL.part, DL.q[DL.at].url, NULL };
+    DL.pid = sx_run_async(sys_app(), argv, NULL, NULL, SX_RUN_STDERR, dl_done, NULL);
+    if (DL.pid < 0) {
+        DL.pid = 0;
+        sys_status(_("curl isn't there."));
+        DL.n = 0;
+        return;
+    }
+    if (DL.n > 1)
+        snprintf(msg, sizeof msg, _("Downloading %d of %d: %s …"), DL.at + 1, DL.n, DL.q[DL.at].file);
+    else
+        snprintf(msg, sizeof msg, _("Downloading %s …"), DL.q[DL.at].file);
+    sys_status(msg);
+}
+
+/* these packages (P.all's), queued and started */
+static void dl_start(const int *which, int n)
+{
+    if (DL.n) {
+        sys_status(_("Still downloading: a moment."));
+        return;
+    }
+    downloads_dir(DL.dir, sizeof DL.dir);
+    DL.at = DL.ok = 0;
+    for (int i = 0; i < n && DL.n < 64; i++) {
+        Upd *u = &P.all[which[i]];
+        char file[200];
+        snprintf(file, sizeof file, "%s.%s", u->get, u->ext);
+        int twice = 0;                  /* two kernels installed, one new one: fetched once */
+        for (int k = 0; k < DL.n; k++)
+            twice |= !strcmp(DL.q[k].file, file);
+        if (twice || !upd_url(u, DL.q[DL.n].url, sizeof DL.q[0].url))
+            continue;
+        snprintf(DL.q[DL.n].file, sizeof DL.q[0].file, "%s", file);
+        upd_md5(u, DL.q[DL.n].md5, sizeof DL.q[0].md5);
+        DL.n++;
+    }
+    if (!DL.n) {
+        sys_status(_("No mirror to download from (slackpkg's is local, or not set)."));
+        return;
+    }
+    if (P.dl_all)
+        sx_widget_disable(P.dl_all, 1);
+    dl_next();
+}
+
+static void on_dl_all(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    int which[64], n = 0;
+    for (int i = 0; i < P.n && n < 64; i++)
+        if (P.all[i].held)
+            which[n++] = i;
+    dl_start(which, n);
 }
 
 /* the chosen one's ChangeLog, in a window by its row */
@@ -189,11 +327,14 @@ static void show_picked(void)
 
 static void on_action(SxWidget *w, int row, int act, void *d)
 {
-    (void) w; (void) act; (void) d;
+    (void) w; (void) d;
     if (row < 0 || row >= P.n_shown)
         return;
     P.picked = P.idx[row];
-    show_picked();
+    if (act == 1)
+        dl_start(&P.picked, 1);
+    else
+        show_picked();
 }
 
 static void reload(void)
@@ -233,6 +374,7 @@ static void reload(void)
                                              (unsigned long) ups), ups,
                  sec, more, held ? _(", plus the blacklisted") : "", when);
     sx_para_set(P.head, head);
+    sx_widget_show(P.dl_all, held > 0);
     P.picked = -1;
     filter();
 }
@@ -336,8 +478,11 @@ static void build(SysForm *f)
     P.refresh = sx_button_new(win, _("Refresh"), SX_BUTTON_NORMAL);
     sx_widget_on_change(P.refresh, on_refresh, NULL);
     sx_widget_disable(P.refresh, JOB != 0);
-    SxWidget *top[] = { P.refresh };
-    form_item(f, P.search, top, 1);
+    P.dl_all = sx_button_new(win, _("Download all blacklisted"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(P.dl_all, on_dl_all, NULL);
+    sx_widget_disable(P.dl_all, DL.n != 0);
+    SxWidget *top[] = { P.dl_all, P.refresh };
+    form_item(f, P.search, top, 2);
     P.list = sx_list_new(win, NULL, 0, -1);
     sx_widget_on_change(P.list, on_pick, NULL);
     sx_list_on_action(P.list, on_action, NULL);

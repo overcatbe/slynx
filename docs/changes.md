@@ -27,6 +27,9 @@ The downloads, with the full lists, are on the
   keeps room. Security → Updates takes the whole width, each package with the start of its
   description, and the new packages on top (what slackpkg install-new would bring, from the same
   mirror: its ChangeLog's Added, Split, Renamed …, not installed here).
+- Updates: a blacklisted package (the kernel) has ⤓, and "Download all blacklisted" fetches them
+  all: from slackpkg's mirror (slackpkg+'s for its repositories) into Downloads, each checked
+  against slackpkg's CHECKSUMS.md5. Installing stays yours.
 
 ## 0.1
 
