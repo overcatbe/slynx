@@ -147,9 +147,15 @@ static void filter(void)
         char a[96], b[96];
         version_of(u->have, u->name, a, sizeof a);
         version_of(u->get, u->name, b, sizeof b);
-        /* the description last: it takes what's left of the width */
+        /* the description's start: its first 30 characters */
+        char d[160];
+        size_t at = 0;
+        for (int chars = 0; u->desc[at] && chars < 30; chars++)
+            for (at++; (u->desc[at] & 0xC0) == 0x80; at++)
+                ;
+        snprintf(d, sizeof d, "%.*s%s", (int) at, u->desc, u->desc[at] ? "…" : "");
         snprintf(P.text[P.n_shown], sizeof P.text[0], "%s\t%s\t%s → %s\t%s%s\t%s", u->security ? "(!)" : "",
-                 u->name, a, b, u->repo, u->held ? _(" · held back") : "", u->desc);
+                 u->name, a, b, u->repo, u->held ? _(" · held back") : "", d);
         P.rows[P.n_shown] = P.text[P.n_shown];
         P.idx[P.n_shown] = i;
         if (i == P.picked)
