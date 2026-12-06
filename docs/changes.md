@@ -59,6 +59,9 @@ The downloads, with the full lists, are on the
   Firefox too (its documented /etc/firefox/policies/policies.json, the file's other policies kept);
   where a browser's policies are read isn't documented (Vivaldi, LibreWolf, Waterfox, Thunderbird),
   ⊘ says so instead of pretending.
+- Themes' previews look like a screen: 16:10, the wallpaper or gradient all over, a window left of
+  the middle with its title bar as slynx-wm draws it (icon, title, pin, –, □, ×), a sidebar, a field
+  with the focus, a switch, a list, Revert and Apply; no terminal any more.
 - "Root password" wherever slynx asked for "the administrator's".
   The page reads itself again when a package was installed meanwhile.
 

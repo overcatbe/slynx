@@ -1102,7 +1102,7 @@ static void build_saved(SysForm *f)
         form_item(f, sx_label_new(win, SAVED.name[i], SX_LABEL_BOLD), line, 4);
         SxWidget *pv = sx_preview_new(win);
         sx_preview_set_file(pv, SAVED.path[i]);
-        form_tall(f, pv, 200);
+        form_wide(f, pv);                   /* a screen's shape: as tall as its width wants */
     }
     form_column(f, 0);
 }
@@ -1326,7 +1326,7 @@ static void build(SysForm *f)
     /* the right column: the theme as it looks, then the windows: tint, colours, shape; icons */
     form_column(f, 1);
     PREVIEW = sx_preview_new(win);
-    form_tall(f, PREVIEW, 240);
+    form_wide(f, PREVIEW);
 
     form_heading(f, N_("Windows"));
     static const char *const TINTS[] = { "none", "1", "2", "3" },
