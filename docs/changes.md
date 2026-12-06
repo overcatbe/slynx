@@ -30,6 +30,11 @@ The downloads, with the full lists, are on the
 - Updates: a blacklisted package (the kernel) has ⤓, and "Download all blacklisted" fetches them
   all: from slackpkg's mirror (slackpkg+'s for its repositories) into Downloads, each checked
   against slackpkg's CHECKSUMS.md5. Installing stays yours.
+- Updates: security fixes have a ⚠ sign, the blacklisted come right after the new ones. Your
+  SlackBuilds (_SBo) against sbopkg's active repository, read from sbopkg.conf and its repos.d
+  (SBo 15.0, or Ponce's SBo-git current, …): a different version or build is listed, with its
+  README and a terminal that builds it (sbopkg -i). Refresh syncs sbopkg's copy too (sbopkg -r).
+  The page reads itself again when a package was installed meanwhile.
 
 ## 0.1
 

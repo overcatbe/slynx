@@ -30,6 +30,7 @@ static struct {
     char (*text)[700];
     const char *rows[UPD_MAX];
     SxWidget *head, *search, *refresh, *dl_all, *list, *name, *what, *log;
+    long long stamp;            /* upd_stamp when read: back in the window, read again if it moved */
 } P;
 
 static pid_t JOB;                       /* the refresh running (its group), 0 none */
@@ -115,8 +116,9 @@ static void on_open_updater(SxWidget *w, void *d)
 static int order(const void *a, const void *b)
 {
     const Upd *x = a, *y = b;
-    /* new ones first, then the blacklisted (yours to do), security fixes, the rest */
-    int kx = x->isnew ? 0 : x->held ? 1 : x->security ? 2 : 3, ky = y->isnew ? 0 : y->held ? 1 : y->security ? 2 : 3;
+    /* new ones first, then the blacklisted (yours to do), security fixes, SlackBuilds, the rest */
+    int kx = x->isnew ? 0 : x->held ? 1 : x->security ? 2 : x->sbo ? 3 : 4;
+    int ky = y->isnew ? 0 : y->held ? 1 : y->security ? 2 : y->sbo ? 3 : 4;
     return kx != ky ? kx - ky : strcmp(x->name, y->name);
 }
 
@@ -171,8 +173,13 @@ static void filter(void)
     /* ⓘ: the ChangeLog in a window by the row; a blacklisted one also ⤓: its file into Downloads */
     static const char *const ICON[] = { "dialog-information", "folder-download" },
                              *const TIP[] = { N_("Its ChangeLog"), N_("Download it into Downloads") };
+    static const char *const SICON[] = { "dialog-information", "utilities-terminal" },
+                             *const STIP[] = { N_("Its README"), N_("Build and install it in a terminal (sbopkg)") };
     for (int k = 0; k < P.n_shown; k++) {
-        sx_list_row_actions(P.list, k, ICON, TIP, P.all[P.idx[k]].held ? 2 : 1);
+        if (P.all[P.idx[k]].sbo)
+            sx_list_row_actions(P.list, k, SICON, STIP, 2);
+        else
+            sx_list_row_actions(P.list, k, ICON, TIP, P.all[P.idx[k]].held ? 2 : 1);
         if (P.all[P.idx[k]].security && !P.all[P.idx[k]].isnew)
             sx_list_row_mark(P.list, k, SX_MARK_WARN);
     }
@@ -321,6 +328,13 @@ static void show_picked(void)
         return;
     Upd *u = &P.all[P.picked];
     static char log[4096], text[5000];
+    if (u->sbo) {
+        upd_sbo_readme(u, log, sizeof log);
+        snprintf(text, sizeof text, "%s  →  %s   (%s, %s)\n\n%s", u->have, u->get, u->repo, u->path,
+                 *log ? log : _("No README."));
+        sys_info_window(u->name, text);
+        return;
+    }
     upd_changelog(u->get, log, sizeof log);
     snprintf(text, sizeof text, "%s  →  %s   (%s)%s%s\n\n%s", u->have, u->get, u->repo,
              u->security ? _("   ·   a security fix") : "", u->held ? _("   ·   blacklisted") : "",
@@ -334,10 +348,20 @@ static void on_action(SxWidget *w, int row, int act, void *d)
     if (row < 0 || row >= P.n_shown)
         return;
     P.picked = P.idx[row];
-    if (act == 1)
+    Upd *u = &P.all[P.picked];
+    if (act == 1 && u->sbo) {           /* sbopkg builds and installs it, as root, where you see it */
+        for (const char *c = u->name; *c; c++)
+            if (!((*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || strchr("._+-", *c)))
+                return;
+        char cmd[200];
+        snprintf(cmd, sizeof cmd, "sbopkg -i %s", u->name);
+        char *argv[] = { "slynxterm", "--hold", "-e", "su", "-c", cmd, NULL };
+        sys_spawn(argv);
+    } else if (act == 1) {
         dl_start(&P.picked, 1);
-    else
+    } else {
         show_picked();
+    }
 }
 
 static void reload(void)
@@ -352,6 +376,10 @@ static void reload(void)
         P.all = calloc(UPD_MAX, sizeof *P.all);
     time_t t = 0;
     int ok = upd_list(P.all, UPD_MAX, &P.n, &t);
+    char sbo_about[200] = "";
+    if (ok)
+        upd_sbo(P.all, UPD_MAX, &P.n, sbo_about, sizeof sbo_about);
+    P.stamp = upd_stamp();
     form_show_group(P.form, G_NONE, !ok);
     qsort(P.all, (size_t) P.n, sizeof *P.all, order);
     int sec = 0, held = 0, fresh = 0;
@@ -361,7 +389,7 @@ static void reload(void)
         fresh += P.all[i].isnew && !P.all[i].held;
     }
     int ups = P.n - held - fresh;
-    char when[64] = "", head[300], more[120] = "";
+    char when[64] = "", head[600], more[120] = "";
     if (t)
         strftime(when, sizeof when, "%e %b %Y, %H:%M", localtime(&t));
     if (fresh)
@@ -376,6 +404,10 @@ static void reload(void)
                                              "%d updates, %d of them security fixes%s%s.   List from %s",
                                              (unsigned long) ups), ups,
                  sec, more, held ? _(", plus the blacklisted") : "", when);
+    if (*sbo_about) {                   /* what the SlackBuilds are compared with */
+        size_t hl = strlen(head);
+        snprintf(head + hl, sizeof head - hl, _("   SlackBuilds: %s."), sbo_about);
+    }
     sx_para_set(P.head, head);
     sx_widget_show(P.dl_all, held > 0);
     P.picked = -1;
@@ -433,6 +465,14 @@ static void load(SysForm *f)
 {
     (void) f;
     reload();
+}
+
+/* back in the window: a package installed meanwhile (sbopkg, upgradepkg), a refresh: shown now */
+static void focus(SysForm *f)
+{
+    (void) f;
+    if (OS.slackware && upd_stamp() != P.stamp)
+        reload();
 }
 
 static void build(SysForm *f)
@@ -499,6 +539,6 @@ const SysPage page_updates = {
     .about = "What would be updated: on Slackware slackpkg's list, security fixes first; elsewhere the "
                 "system's own updater.",
 
-    .build = build, .load = load,
+    .build = build, .load = load, .focus = focus,
     .wide = 1,                          /* the whole width: the descriptions have room */
 };

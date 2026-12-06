@@ -96,8 +96,12 @@ They're files in ~/.config/slynx/tools.
 - [Firewall](page:security/firewall): what may come in from the network.
 - [Traffic](page:security/traffic): who connects where (slynxtraffic), and whether the traffic
   guard starts at boot (off unless you switch it on).
-- [Updates](page:security/updates): on Slackware what slackpkg would update, security fixes first;
-  elsewhere the system's own updater.
+- [Updates](page:security/updates): on Slackware what slackpkg (and slackpkg+) would update: new
+  packages first, then the blacklisted (⤓ downloads one into Downloads, checked against slackpkg's
+  checksums; "Download all blacklisted" all of them), security fixes (⚠), your SlackBuilds whose
+  version or build differs from sbopkg's active repository (the line on top says which, and when
+  it was synced; a terminal builds one with sbopkg -i), the rest. Refresh fetches slackpkg's list
+  and syncs sbopkg's copy. Elsewhere the system's own updater.
 - [Passwords & keyring](page:security/keyring): the keyring, where programs keep their own secrets, and everything in it (Chromium's entry folds open to its saved logins): Switch it off… or Delete it…
   (from the next login; it asks first and says who keeps programs' secrets then).
 

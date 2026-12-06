@@ -94,8 +94,12 @@ aus, bevor du speicherst. Sie sind Dateien in ~/.config/slynx/tools.
 - [Firewall](page:security/firewall): was aus dem Netzwerk hereinkommen darf.
 - [Verkehr](page:security/traffic): wer sich wohin verbindet (slynxtraffic), und ob der Wächter beim
   Hochfahren startet (aus, bis du ihn einschaltest).
-- [Updates](page:security/updates): auf Slackware, was slackpkg aktualisieren würde, Sicherheitskorrekturen zuerst;
-  anderswo das eigene Update-Programm des Systems.
+- [Updates](page:security/updates): auf Slackware, was slackpkg (und slackpkg+) aktualisieren würde: neue
+  Pakete zuerst, dann die gesperrten (⤓ lädt eines in Downloads, geprüft mit slackpkgs Prüfsummen;
+  „Download all blacklisted“ alle), Sicherheitskorrekturen (⚠), deine SlackBuilds, deren Version oder Build
+  vom aktiven Repository von sbopkg abweicht (die Zeile oben sagt welches und wann es abgeglichen wurde;
+  ein Terminal baut eines mit sbopkg -i), der Rest. Refresh holt slackpkgs Liste und gleicht sbopkgs
+  Kopie ab. Anderswo das eigene Update-Programm des Systems.
 - [Passwörter & Schlüsselbund](page:security/keyring): der Schlüsselbund, in dem Programme ihre eigenen Geheimnisse aufbewahren, und alles darin (Chromiums Eintrag klappt zu seinen gespeicherten Zugängen auf): Ausschalten… oder
   Löschen… (ab der nächsten Anmeldung; es fragt vorher und sagt, wer die Geheimnisse der Programme dann aufbewahrt).
 

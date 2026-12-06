@@ -15,7 +15,12 @@
  *                    Name change, Switched (its install-new.awk) and its own few names, available
  *                    and not installed; the description from PACKAGES.TXT
  *
- * The page only looks. Refreshing the list (slackpkg update) needs root: slynx-roothelper. */
+ *   SlackBuilds      sbopkg: /etc/sbopkg/sbopkg.conf's REPO_ROOT, REPO_NAME, REPO_BRANCH; repos.d
+ *                    says whether that repository is rsync (its copy in ROOT/NAME/BRANCH) or git
+ *                    (ROOT/NAME); each _SBo package against its <category>/<name>/<name>.info
+ *                    VERSION and its SlackBuild's BUILD
+ *
+ * The page only looks. Refreshing the list (slackpkg update, sbopkg -r) needs root: slynx-roothelper. */
 #define _GNU_SOURCE
 #include "fits.h"
 #include "upd.h"
@@ -25,6 +30,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 
 #define PKGLIST "/var/lib/slackpkg/pkglist"
 #define CHANGELOG "/var/lib/slackpkg/ChangeLog.txt"
@@ -577,4 +583,215 @@ int upd_md5(const Upd *u, char *out, size_t n)
     if (f)
         fclose(f);
     return *out != 0;
+}
+
+/* ---- SlackBuilds, as sbopkg has them ---- */
+/* VAR=${VAR:-value} or VAR=value (sbopkg.conf's way): the value */
+static int conf_value(const char *line, const char *var, char *out, size_t n)
+{
+    size_t vl = strlen(var);
+    while (*line == ' ' || *line == '\t')
+        line++;
+    if (strncmp(line, var, vl) || line[vl] != '=')
+        return 0;
+    const char *v = line + vl + 1, *d = strstr(v, ":-");
+    if (*v == '$' && d)
+        v = d + 2;
+    snprintf(out, n, "%.*s", (int) strcspn(v, "}\"' \t\r\n"), v + (*v == '"'));
+    return 1;
+}
+
+/* a repos.d line: NAME BRANCH "description" TAG TOOL LINK CHECK; the tool ("rsync", "git") */
+static int repo_tool(const char *name, const char *branch, char *tool, size_t n)
+{
+    DIR *d = opendir("/etc/sbopkg/repos.d");
+    if (!d)
+        return 0;
+    struct dirent *e;
+    int found = 0;
+    while (!found && (e = readdir(d))) {
+        size_t l = strlen(e->d_name);
+        if (l < 6 || strcmp(e->d_name + l - 5, ".repo"))
+            continue;
+        char p[600], line[800];
+        snprintf(p, sizeof p, "/etc/sbopkg/repos.d/%s", e->d_name);
+        FILE *f = fopen(p, "r");
+        while (f && !found && fgets(line, sizeof line, f)) {
+            char nm[64], br[64];
+            if (line[0] == '#' || sscanf(line, "%63s %63s", nm, br) != 2 || strcmp(nm, name) || strcmp(br, branch))
+                continue;
+            const char *q = strchr(line, '"'), *q2 = q ? strchr(q + 1, '"') : NULL;
+            char fmt[24];                   /* after the description: TAG TOOL …, the tool */
+            snprintf(fmt, sizeof fmt, "%%*s %%%zus", n - 1);
+            if (q2 && sscanf(q2 + 1, fmt, tool) == 1)
+                found = 1;
+        }
+        if (f)
+            fclose(f);
+    }
+    closedir(d);
+    return found;
+}
+
+static char SBO_DIR[700];               /* the active repository's local copy, "" none */
+
+static int sbo_dir(char *name, size_t nn, char *branch, size_t bn)
+{
+    char root[400] = "/var/lib/sbopkg", line[600], tool[32] = "";
+    snprintf(name, nn, "SBo");
+    snprintf(branch, bn, "15.0");
+    FILE *f = fopen("/etc/sbopkg/sbopkg.conf", "r");
+    if (!f)
+        return 0;
+    while (fgets(line, sizeof line, f)) {
+        if (line[0] == '#')
+            continue;
+        conf_value(line, "REPO_ROOT", root, sizeof root);
+        conf_value(line, "REPO_NAME", name, nn);
+        conf_value(line, "REPO_BRANCH", branch, bn);
+    }
+    fclose(f);
+    if (!repo_tool(name, branch, tool, sizeof tool))
+        return 0;
+    if (!strcmp(tool, "git"))           /* git: one tree, the branch checked out */
+        snprintf(SBO_DIR, sizeof SBO_DIR, "%s/%s", root, name);
+    else
+        snprintf(SBO_DIR, sizeof SBO_DIR, "%s/%s/%s", root, name, branch);
+    struct stat st;
+    return stat(SBO_DIR, &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+/* name's folder in the copy: <category>/<name> with its .info */
+static int sbo_find(const char *name, char *rel, size_t n)
+{
+    DIR *d = opendir(SBO_DIR);
+    if (!d)
+        return 0;
+    struct dirent *e;
+    int found = 0;
+    while (!found && (e = readdir(d))) {
+        if (e->d_name[0] == '.')
+            continue;
+        char p[1200];
+        struct stat st;
+        if (snprintf(p, sizeof p, "%s/%s/%s/%s.info", SBO_DIR, e->d_name, name, name) < (int) sizeof p &&
+            stat(p, &st) == 0) {
+            snprintf(rel, n, "%.100s/%.150s", e->d_name, name);
+            found = 1;
+        }
+    }
+    closedir(d);
+    return found;
+}
+
+/* VERSION="2.6.0" from the .info; BUILD=${BUILD:-1} from the SlackBuild */
+static void sbo_have(const char *rel, const char *name, char *ver, size_t vn, char *build, size_t bn)
+{
+    char p[1200], line[600];
+    ver[0] = 0;
+    snprintf(build, bn, "1");
+    snprintf(p, sizeof p, "%s/%s/%s.info", SBO_DIR, rel, name);
+    FILE *f = fopen(p, "r");
+    while (f && fgets(line, sizeof line, f))
+        if (!strncmp(line, "VERSION=", 8)) {
+            char *v = line + 8 + (line[8] == '"');
+            snprintf(ver, vn, "%.*s", (int) strcspn(v, "\"\r\n"), v);
+            break;
+        }
+    if (f)
+        fclose(f);
+    snprintf(p, sizeof p, "%s/%s/%s.SlackBuild", SBO_DIR, rel, name);
+    f = fopen(p, "r");
+    while (f && fgets(line, sizeof line, f))
+        if (conf_value(line, "BUILD", build, bn))
+            break;
+    if (f)
+        fclose(f);
+}
+
+int upd_sbo(Upd *out, int max, int *n, char *about, size_t an)
+{
+    about[0] = 0;
+    char name[64], branch[64];
+    SBO_DIR[0] = 0;
+    if (!sbo_dir(name, sizeof name, branch, sizeof branch))
+        return 0;
+    /* when it was synced: its ChangeLog (both kinds have one), else the folder */
+    struct stat st;
+    char p[1200], when[64] = "";
+    snprintf(p, sizeof p, "%s/ChangeLog.txt", SBO_DIR);
+    if (stat(p, &st) == 0 || stat(SBO_DIR, &st) == 0)
+        strftime(when, sizeof when, "%e %b %Y", localtime(&st.st_mtime));
+    snprintf(about, an, "%s %s, synced %s", name, branch, when + (when[0] == ' '));
+    const char *db = "/var/lib/pkgtools/packages";
+    DIR *d = opendir(db);
+    if (!d)
+        d = opendir(db = "/var/log/packages");
+    if (!d)
+        return 1;
+    struct dirent *e;
+    while ((e = readdir(d)) && *n < max) {
+        size_t l = strlen(e->d_name);
+        if (l < 5 || strcmp(e->d_name + l - 4, "_SBo"))
+            continue;
+        /* foo-1.2-x86_64-1_SBo: its name, version, arch, build */
+        char full[256], *f[4] = { NULL };
+        snprintf(full, sizeof full, "%s", e->d_name);
+        for (int k = 3; k > 0; k--) {
+            char *dash = strrchr(full, '-');
+            if (!dash)
+                break;
+            *dash = 0;
+            f[k] = dash + 1;
+        }
+        if (!f[1] || !f[2] || !f[3])
+            continue;
+        char *pkg = full, rel[300], ver[96], build[32];
+        if (!sbo_find(pkg, rel, sizeof rel))
+            continue;                   /* not in this repository (yours, or gone from it) */
+        sbo_have(rel, pkg, ver, sizeof ver, build, sizeof build);
+        char ib[32];
+        snprintf(ib, sizeof ib, "%.*s", (int) strcspn(f[3], "_"), f[3]);
+        if (!*ver || (!strcmp(ver, f[1]) && !strcmp(build, ib)))
+            continue;                   /* the same */
+        Upd *u = &out[(*n)++];
+        memset(u, 0, sizeof *u);
+        snprintf(u->name, sizeof u->name, "%.95s", pkg);
+        snprintf(u->have, sizeof u->have, "%.255s", e->d_name);
+        snprintf(u->get, sizeof u->get, "%.60s-%.40s-%.20s-%.20s_SBo", pkg, ver, f[2], build);
+        snprintf(u->repo, sizeof u->repo, "%.47s", name);
+        snprintf(u->path, sizeof u->path, "%.159s", rel);
+        u->sbo = 1;
+        describe(db, e->d_name, pkg, u->desc, sizeof u->desc);
+    }
+    closedir(d);
+    return 1;
+}
+
+void upd_sbo_readme(const Upd *u, char *out, size_t n)
+{
+    out[0] = 0;
+    char p[1200];
+    snprintf(p, sizeof p, "%s/%s/README", SBO_DIR, u->path);
+    FILE *f = fopen(p, "r");
+    if (!f)
+        return;
+    size_t got = fread(out, 1, n - 1, f);
+    out[got] = 0;
+    fclose(f);
+}
+
+long long upd_stamp(void)
+{
+    const char *const F[] = { "/var/lib/pkgtools/packages", "/var/log/packages", PKGLIST, CHANGELOG };
+    long long t = 0;
+    struct stat st;
+    for (size_t i = 0; i < sizeof F / sizeof F[0]; i++)
+        if (stat(F[i], &st) == 0 && (long long) st.st_mtime > t)
+            t = st.st_mtime;
+    char p[800];
+    snprintf(p, sizeof p, "%s/ChangeLog.txt", SBO_DIR);
+    if (*SBO_DIR && stat(p, &st) == 0 && (long long) st.st_mtime > t)
+        t = st.st_mtime;
+    return t;
 }
