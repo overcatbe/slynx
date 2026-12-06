@@ -21,8 +21,8 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
-> **HOTFIX 0.1.5.1:** In 0.1.5, slynx handed every layout in your list to X at once, and X merged
-> them into one keymap. Fixed: one layout at a time. Relog needed.
+> **HOTFIX 0.1.5.2:** Keyboard: each layout is one line, `setxkbmap -layout NAME`. Login sets the
+> first, the bar's Keyboard widget sets the one you click. No variants, no switch key. Relog needed.
 
 > **New in 0.1.5:**
 > - **Keyboard layouts**: your own on top (one file each, Edit, Delete, Create new), every layout X

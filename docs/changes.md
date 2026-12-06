@@ -5,9 +5,9 @@ The downloads, with the full lists, are on the
 
 ## Next
 
-## 0.1.5.1
+## 0.1.5.2
 
-- HOTFIX - In 0.1.5, slynx handed every layout in your list to X at once, and X merged them into one keymap. Relog needed.
+- HOTFIX - Keyboard: each layout is one line, setxkbmap -layout NAME. Login sets the first, the bar's Keyboard widget sets the one you click. No variants, no switch key, nothing merged. Relog needed.
 - **millerSX: the preview's text can be copied** (SCerovec): a text file's start and an archive's
   list lie in a read-only text box: drag over the lines, Ctrl+C copies, a middle click in another
   program pastes. Nothing can be typed or pasted into it, nothing is ever written.

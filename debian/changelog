@@ -1,10 +1,10 @@
-slynx (0.1.5.1) unstable; urgency=medium
+slynx (0.1.5.2) unstable; urgency=medium
 
-  * HOTFIX - In 0.1.5, slynx handed every layout in your list to X at once, and X merged them
-    into one keymap. Relog needed.
+  * HOTFIX - Keyboard: each layout is one line, setxkbmap -layout NAME. Login sets the first,
+    the bar's Keyboard widget sets the one you click. No variants, no switch key. Relog needed.
   * millerSX: the preview's text can be copied; text boxes select with the mouse.
 
- -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Sun, 06 Dec 2026 15:04:04 +0200
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Sun, 06 Dec 2026 16:06:01 +0200
 
 slynx (0.1.5) unstable; urgency=medium
 
