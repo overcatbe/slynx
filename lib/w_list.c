@@ -21,6 +21,8 @@ typedef struct {
     int floating;           /* lies over other widgets (search hits): paints its own background */
     SxWidget *owner;        /* the field it belongs to */
     int top;                /* the first row shown: more rows than fit, it scrolls */
+    int bar_drag, bar_from, bar_top;    /* its bar held: where the press was, top then */
+    int bar_hot;            /* the mouse by the bar: drawn wider, to grab */
     int follow_later;       /* the chosen row to be brought into view once it has a size */
     int col_w[12], n_cols;  /* rows with tabs: columns, each as wide as its widest entry (measured on paint) */
     int cols_measured;
@@ -214,6 +216,29 @@ static void follow(List *l)         /* the chosen row in view */
     keep_top(l);
 }
 
+/* its bar: where it is along the list and how long (rows shown of all of them); 0 when all fit */
+static int bar_box(List *l, int *by, int *bh)
+{
+    SxWidget *w = &l->base;
+    SxApp *a = w->win->app;
+    if (l->n * row_height(a) <= w->h || l->n <= 0)
+        return 0;
+    int track = w->h;
+    *bh = track * rows_shown(l) / l->n;
+    if (*bh < sx_px(a, 16))
+        *bh = sx_px(a, 16);
+    *by = track * l->top / l->n;
+    if (*by + *bh > track)
+        *by = track - *bh;
+    return 1;
+}
+
+static int on_bar(List *l, int x)       /* x inside the list: by its right edge, where the bar is */
+{
+    int by, bh;
+    return bar_box(l, &by, &bh) && x >= l->base.w - sx_px(l->base.win->app, 8);
+}
+
 static void list_paint(SxWidget *w, SxCanvas *c)
 {
     List *l = (List *) w;
@@ -290,13 +315,11 @@ static void list_paint(SxWidget *w, SxCanvas *c)
         sx_focus_ring(w, c, w->x + sx_px(a, 2), w->y + (l->selected - l->top) * rh + sx_px(a, 2),
                       w->w - sx_px(a, 4) - bar, rh - sx_px(a, 4));
     sx_canvas_unclip(c);
-    if (more) {                     /* where we are in it: a thin bar on the right */
-        int track = w->h, bh = track * rows_shown(l) / l->n, by = track * l->top / l->n;
-        if (bh < sx_px(a, 16))
-            bh = sx_px(a, 16);
-        if (by + bh > track)
-            by = track - bh;
-        sx_fill(c, &t->dim, w->x + w->w - sx_px(a, 4), w->y + by, sx_px(a, 3), bh);
+    if (more) {                     /* where we are in it: a bar on the right, to drag */
+        int by, bh;
+        bar_box(l, &by, &bh);
+        int bw = l->bar_hot || l->bar_drag ? sx_px(a, 6) : sx_px(a, 3);
+        sx_fill(c, l->bar_drag ? &t->fg : &t->dim, w->x + w->w - bw - sx_px(a, 1), w->y + by, bw, bh);
     }
 }
 
@@ -330,6 +353,10 @@ static void list_size(SxWidget *w, int *width, int *height)
 static void list_motion(SxWidget *w, int x, int y)
 {
     List *l = (List *) w;
+    if (on_bar(l, x) != l->bar_hot) {
+        l->bar_hot = !l->bar_hot;
+        sx_widget_redraw(w);
+    }
     int row = l->top + y / row_height(w->win->app);
     int act = act_at(l, row < l->n ? row : -1, x + w->x, y + w->y);
     if (row != l->hot || act != l->hot_act) {
@@ -362,6 +389,20 @@ static void list_choose(SxWidget *w, int row, int tell)
 static void list_press(SxWidget *w, int x, int y, int button)
 {
     List *l = (List *) w;
+    if (button == Button1 && on_bar(l, x)) {    /* the bar: held, the list follows the mouse */
+        int by, bh;
+        bar_box(l, &by, &bh);
+        if (y < by || y >= by + bh) {   /* beside it: the bar's middle jumps there first */
+            l->top = (y - bh / 2) * l->n / (w->h > 0 ? w->h : 1);
+            keep_top(l);
+        }
+        l->bar_drag = 1;
+        l->bar_from = y;
+        l->bar_top = l->top;
+        sx_tip_forget(w);
+        sx_widget_redraw(w);
+        return;
+    }
     int row = l->top + y / row_height(w->win->app);
     int act = button == Button1 ? act_at(l, row, x + w->x, y + w->y) : -1;
     sx_tip_forget(w);
@@ -382,6 +423,30 @@ static void list_press(SxWidget *w, int x, int y, int button)
             row = -1;
         }
         l->on_menu(w, row, l->menu_data);
+    }
+}
+
+static void list_drag(SxWidget *w, int x, int y)
+{
+    (void) x;
+    List *l = (List *) w;
+    if (!l->bar_drag || w->h <= 0)
+        return;
+    int was = l->top;
+    l->top = l->bar_top + (int) ((long) (y - l->bar_from) * l->n / w->h);
+    keep_top(l);
+    if (l->top != was)
+        sx_widget_redraw(w);
+}
+
+static void list_release(SxWidget *w, int x, int y, int inside)
+{
+    (void) y; (void) inside;
+    List *l = (List *) w;
+    if (l->bar_drag) {
+        l->bar_drag = 0;
+        l->bar_hot = inside && on_bar(l, x);
+        sx_widget_redraw(w);
     }
 }
 
@@ -421,7 +486,8 @@ static void list_destroy(SxWidget *w)
 }
 
 static const SxClass LIST = { .name = "list", .paint = list_paint, .size = list_size, .press = list_press,
-                              .motion = list_motion, .key = list_key, .destroy = list_destroy,
+                              .motion = list_motion, .drag = list_drag, .release = list_release,
+                              .key = list_key, .destroy = list_destroy,
                               .scroll = list_scroll, .swipe = 1 };
 
 SxWidget *sx_list_new(SxWindow *win, const char *const *items, int n, int selected)

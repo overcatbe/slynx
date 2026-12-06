@@ -21,6 +21,8 @@ The downloads, with the full lists, are on the
   has. On the page such a row says "us_at_game (missing)" and isn't kept. Delete names the file
   ("Delete test?") and a double click doesn't confirm it; your own layouts stay in the order you
   made them; Add a layout opens the menu instead of copying the last row.
+- Every list's bar can be dragged (Updates' 675 packages, the passwords …): it gets wider under the
+  mouse; a click beside it jumps there. Before only the wheel moved a list.
 
 ## 0.1
 
