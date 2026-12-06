@@ -99,7 +99,7 @@ static void add_own_from(const char *dir, char names[][48], int n_listed, XkbLay
         if (dup)
             continue;
         snprintf(out[*n].name, sizeof out[0].name, "%.31s", e->d_name);
-        snprintf(out[*n].desc, sizeof out[0].desc, _("%.80s (yours)"), e->d_name);
+        snprintf(out[*n].desc, sizeof out[0].desc, "%.80s", e->d_name);       /* the file's name, as it is */
         out[*n].own = 1;
         (*n)++;
     }
@@ -160,7 +160,7 @@ int xkb_layouts(XkbLayout *out, int max)
         for (int k = 1; k < nv && n < max; k++) {          /* [0] is the main one */
             out[n] = out[i];
             snprintf(out[n].variant, sizeof out[n].variant, "%s", v[k].name);
-            snprintf(out[n].desc, sizeof out[n].desc, _("%.40s %.40s (yours)"), out[i].name, v[k].name);
+            snprintf(out[n].desc, sizeof out[n].desc, "%.40s %.40s", out[i].name, v[k].name);
             n++;
         }
     }

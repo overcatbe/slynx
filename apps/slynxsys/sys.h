@@ -22,6 +22,8 @@ typedef struct {
     void (*build)(SysForm *f);  /* makes its widgets with the form_* calls */
     void (*load)(SysForm *f);   /* reads its files into them */
     int (*apply)(SysForm *f, char *msg, int len);   /* writes them; 1 = done, msg says what happened */
+    void (*focus)(SysForm *f);  /* the window has the keyboard again: something may have changed
+                                 * outside (a file added); cheap checks only */
     const SysTab *tabs;         /* a group: its tabs */
     int n_tabs;
     int own_tabs;               /* it shows tabs of its own: a group holding it shows a column instead

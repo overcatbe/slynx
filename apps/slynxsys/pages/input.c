@@ -9,9 +9,11 @@
 #include "../input.h"
 #include "../xkb.h"
 #include "../xkbdlg.h"
+#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #define ROWS 4                      /* layouts to switch between */
 #define OWN 8                       /* your own layouts listed */
@@ -38,6 +40,7 @@ static struct {
     char own[OWN][32];
     int n_own;
     char deleting[32];
+    long long stamp;                /* ~/.config/xkb/symbols when the lists were read */
     SxWidget *o_name[OWN], *o_edit[OWN], *o_del[OWN], *o_new;
 } P;
 
@@ -270,9 +273,60 @@ static void on_tab(SxWidget *w, void *data)
     form_show_tab(P.form, TAB);
 }
 
+/* ~/.config/xkb/symbols: its newest change, a file added, removed or saved */
+static long long own_stamp(void)
+{
+    char dir[1100], path[1400];
+    snprintf(dir, sizeof dir, "%s/symbols", xkb_user_dir());
+    struct stat st;
+    if (stat(dir, &st))
+        return 0;
+    long long t = st.st_mtim.tv_sec * 1000000000LL + st.st_mtim.tv_nsec;
+    DIR *d = opendir(dir);
+    if (!d)
+        return t;
+    struct dirent *e;
+    while ((e = readdir(d)))
+        if (e->d_name[0] != '.') {
+            snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
+            if (!stat(path, &st) && st.st_mtim.tv_sec * 1000000000LL + st.st_mtim.tv_nsec > t)
+                t = st.st_mtim.tv_sec * 1000000000LL + st.st_mtim.tv_nsec;
+        }
+    closedir(d);
+    return t;
+}
+
+/* every layout there is, yours first */
+static void read_layouts(void)
+{
+    free(P.all);
+    free(P.all_names);
+    P.stamp = own_stamp();
+    P.all = calloc(XKB_MAX_LAYOUTS, sizeof *P.all);
+    P.n_all = xkb_layouts(P.all, XKB_MAX_LAYOUTS);
+    P.all_names = calloc((size_t) P.n_all + 1, sizeof *P.all_names);
+    for (int i = 0; i < P.n_all; i++)
+        P.all_names[i] = P.all[i].desc;
+}
+
+/* back in the window: a layout of yours added, removed or changed meanwhile shows at once */
+static void focus(SysForm *f)
+{
+    if (own_stamp() == P.stamp)
+        return;
+    read_layouts();
+    for (int k = 0; k < ROWS; k++)
+        sx_dropdown_set_items(P.l_dd[k], P.all_names, P.n_all, 0);
+    show_rows();
+    show_own();
+    sx_window_relayout(form_window(f));
+}
+
 static void build(SysForm *f)
 {
     SxWindow *win = form_window(f);
+    free(P.all);                    /* the last time's lists */
+    free(P.all_names);
     memset(&P, 0, sizeof P);
     P.form = f;
     input_read(win->app->dpy, &P.in);
@@ -283,12 +337,25 @@ static void build(SysForm *f)
     form_header(f, P.tabs);         /* the tabs stay put; what's under them scrolls */
 
     form_tab(f, TAB_KEYBOARD);
+    form_heading(f, N_("Your own layouts"));
+    for (int k = 0; k < OWN; k++) {
+        form_group(f, G_OWN + k);
+        P.o_name[k] = sx_label_new(win, "", SX_LABEL_NORMAL);
+        P.o_edit[k] = sx_button_new(win, _("Edit"), SX_BUTTON_NORMAL);
+        P.o_del[k] = sx_button_new(win, _("Really delete?"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(P.o_edit[k], on_own, NULL);
+        sx_widget_on_change(P.o_del[k], on_own, NULL);
+        SxWidget *b[] = { P.o_edit[k], P.o_del[k] };
+        form_item(f, P.o_name[k], b, 2);
+    }
+    form_group(f, G_NOOWN);
+    form_text(f, N_("None yet. Your own start as another layout, and you change the keys you want."));
+    form_group(f, 0);
+    P.o_new = sx_button_new(win, _("Create new"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(P.o_new, on_own, NULL);
+    form_line_left(f, &P.o_new, 1);     /* right under the list */
     form_heading(f, N_("Layouts"));
-    P.all = calloc(XKB_MAX_LAYOUTS, sizeof *P.all);
-    P.n_all = xkb_layouts(P.all, XKB_MAX_LAYOUTS);
-    P.all_names = calloc((size_t) P.n_all + 1, sizeof *P.all_names);
-    for (int i = 0; i < P.n_all; i++)
-        P.all_names[i] = P.all[i].desc;
+    read_layouts();
     static const char *const NTH[ROWS] = { "First", "Second", "Third", "Fourth" };
     for (int k = 0; k < ROWS; k++) {
         form_group(f, G_ROW + k);
@@ -311,23 +378,6 @@ static void build(SysForm *f)
     sx_widget_on_change(P.sw, on_change, NULL);
     form_row(f, N_("Switch with"), P.sw);
     form_group(f, 0);
-    form_heading(f, N_("Your own layouts"));
-    for (int k = 0; k < OWN; k++) {
-        form_group(f, G_OWN + k);
-        P.o_name[k] = sx_label_new(win, "", SX_LABEL_NORMAL);
-        P.o_edit[k] = sx_button_new(win, _("Edit"), SX_BUTTON_NORMAL);
-        P.o_del[k] = sx_button_new(win, _("Really delete?"), SX_BUTTON_NORMAL);
-        sx_widget_on_change(P.o_edit[k], on_own, NULL);
-        sx_widget_on_change(P.o_del[k], on_own, NULL);
-        SxWidget *b[] = { P.o_edit[k], P.o_del[k] };
-        form_item(f, P.o_name[k], b, 2);
-    }
-    form_group(f, G_NOOWN);
-    form_text(f, N_("None yet. Your own start as another layout, and you change the keys you want."));
-    form_group(f, 0);
-    P.o_new = sx_button_new(win, _("New layout…"), SX_BUTTON_NORMAL);
-    sx_widget_on_change(P.o_new, on_own, NULL);
-    form_row(f, NULL, P.o_new);
     form_column(f, 1);                  /* the right column, as in Appearance */
     form_heading(f, N_("Typing"));
     P.delay = sx_slider_new(win, 150, 1000, 660, "ms");
@@ -391,6 +441,6 @@ const SysPage page_input = {
     .words = "keyboard layout xkb repeat mouse speed touchpad trackpad tap natural scrolling input",
     .about = "Keyboard, mouse and touchpad. Changes take effect at once; Apply keeps them.",
 
-    .build = build, .load = load, .apply = apply,
+    .build = build, .load = load, .apply = apply, .focus = focus,
     .own_tabs = 1,
 };

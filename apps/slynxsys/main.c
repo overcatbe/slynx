@@ -694,6 +694,12 @@ static void on_xevent(SxWindow *w, XEvent *ev, void *data)
 {
     (void) w;
     Sys *s = data;
+    if (ev->type == FocusIn && ev->xfocus.detail != NotifyInferior && s->form) {
+        const SysPage *p = form_page(s->form);
+        if (p->focus)
+            p->focus(s->form);
+        return;
+    }
     if (ev->type == ClientMessage && ev->xclient.message_type == s->go) {
         int i = (int) ev->xclient.data.l[0];
         Atom tab = (Atom) ev->xclient.data.l[1];   /* from another slynxsys --page …/tab: its name */
