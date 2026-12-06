@@ -2324,15 +2324,20 @@ static void on_client_message(XClientMessageEvent *e)
  * Shift+Tab (or ← →) move, letting go of Alt switches, Escape stays, a click picks. A quick
  * Alt+Tab shows nothing (the strip only after 150 ms): it just goes to the window before. Nothing
  * runs while it isn't open. ---- */
-#define SW_MAX 16
+#define SW_TILES 16                     /* this workspace's windows: live pictures, in one row */
+#define SW_MAX 64                       /* with "all workspaces": the others' too, as chips under them */
 #define SW_DELAY_MS 150
 static struct {
-    int active, shown, n, sel;
+    int active, shown, n, nt, sel;      /* nt: the first nt are tiles (this workspace), the rest chips */
     Client *c[SW_MAX];
     struct timespec at;                 /* when the strip shows */
     Window win;
     SxCanvas cv;
     int w, h, tw, th, gap, title_h;
+    int sep;                            /* the line between tiles and chips (0: none) */
+    int tx0;                            /* where the tiles start: centred when the chips are wider */
+    int cx[SW_MAX], cy[SW_MAX], cw, ch; /* the chips: where; all the same size */
+    int n_lab, lab_y[MAX_DESKS], lab_d[MAX_DESKS], lab_w;   /* a "W2" before each workspace's chips */
 } SW;
 
 static long sw_ms_left(void)
@@ -2342,6 +2347,26 @@ static long sw_ms_left(void)
     return (SW.at.tv_sec - now.tv_sec) * 1000 + (SW.at.tv_nsec - now.tv_nsec) / 1000000;
 }
 
+/* a title on two lines at most: broken at a space, the rest cut with "…" */
+static void sw_two_lines(XftFont *f, const char *s, int room, char *l1, char *l2, size_t n)
+{
+    *l2 = 0;
+    if (sx_text_width(A, f, s) <= room) {
+        sx_text_fit(A, f, s, room, l1, n);
+        return;
+    }
+    int cut = -1;
+    for (int i = 0; s[i]; i++)                  /* the last space where the first line still fits */
+        if (s[i] == ' ' && sx_text_width_n(A, f, s, i) <= room)
+            cut = i;
+    if (cut <= 0) {                             /* one long word: one line, cut */
+        sx_text_fit(A, f, s, room, l1, n);
+        return;
+    }
+    snprintf(l1, n, "%.*s", cut, s);
+    sx_text_fit(A, f, s + cut + 1, room, l2, n);
+}
+
 static void sw_draw(void)
 {
     SxTheme *t = &A->theme;
@@ -2349,9 +2374,9 @@ static void sw_draw(void)
     sx_canvas_resize(cv, A, SW.win, SW.w, SW.h);
     sx_rrect_border(cv, &t->bg, &t->border, 0, 0, SW.w, SW.h, sx_px(A, t->radius), 1);
     XftFont *f = A->font_small ? A->font_small : A->font;
-    for (int i = 0; i < SW.n; i++) {
+    for (int i = 0; i < SW.nt; i++) {
         Client *c = SW.c[i];
-        int x = SW.gap + i * (SW.tw + SW.gap), y = SW.gap, lw = sx_px(A, 3) > 2 ? sx_px(A, 3) : 3;
+        int x = SW.tx0 + i * (SW.tw + SW.gap), y = SW.gap, lw = sx_px(A, 3) > 2 ? sx_px(A, 3) : 3;
         if (i == SW.sel)
             sx_rrect(cv, &t->accent, x - lw, y - lw, SW.tw + 2 * lw, SW.th + SW.title_h + 2 * lw, sx_px(A, t->radius));
         XftColor tile;
@@ -2370,6 +2395,36 @@ static void sw_draw(void)
         sx_text(cv, f, i == SW.sel ? &t->accent_text : &t->dim, x + (SW.tw - sx_text_width(A, f, fit)) / 2,
                 y + SW.th + (SW.title_h - sx_font_height(f)) / 2, fit);
     }
+    if (SW.sep)
+        sx_fill(cv, &t->border, SW.gap, SW.sep, SW.w - 2 * SW.gap, 1);
+    int fh = sx_font_height(f), pad = sx_px(A, 8), is = 2 * fh;
+    for (int k = 0; k < SW.n_lab; k++) {        /* which workspace: a small W2, as in slynxcontrol */
+        char ws[16];
+        snprintf(ws, sizeof ws, _("W%d"), SW.lab_d[k] + 1);
+        int bh = fh + sx_px(A, 4);
+        sx_rrect(cv, &t->accent, SW.gap, SW.lab_y[k] + (SW.ch - bh) / 2, SW.lab_w, bh, sx_px(A, 4));
+        sx_text(cv, f, &t->accent_text, SW.gap + (SW.lab_w - sx_text_width(A, f, ws)) / 2,
+                SW.lab_y[k] + (SW.ch - fh) / 2, ws);
+    }
+    for (int i = SW.nt; i < SW.n; i++) {        /* elsewhere: no picture, so its icon and its title */
+        Client *c = SW.c[i];
+        int x = SW.cx[i], y = SW.cy[i], sel = i == SW.sel;
+        XftColor chip;
+        sx_color_mix(A, &t->bg, &t->fg, 8, &chip);
+        sx_rrect(cv, sel ? &t->accent : &chip, x, y, SW.cw, SW.ch, sx_px(A, t->radius));
+        if (c->icon)
+            sx_image_draw(cv, c->icon, x + pad, y + (SW.ch - is) / 2, is, is);
+        else if (c->letter[0])
+            sx_text(cv, A->font, &t->dim, x + pad + (is - sx_text_width(A, A->font, c->letter)) / 2,
+                    y + (SW.ch - sx_font_height(A->font)) / 2, c->letter);
+        char l1[256], l2[256];
+        sw_two_lines(f, c->title[0] ? c->title : "…", SW.cw - is - 3 * pad, l1, l2, sizeof l1);
+        const XftColor *ink = sel ? &t->accent_text : c->minimized ? &t->dim : &t->fg;
+        int tx = x + pad + is + pad, ty = y + (SW.ch - (*l2 ? 2 : 1) * fh) / 2;
+        sx_text(cv, f, ink, tx, ty, l1);
+        if (*l2)
+            sx_text(cv, f, ink, tx, ty + fh, l2);
+    }
     sx_canvas_show(cv, SW.win);
 }
 
@@ -2379,17 +2434,79 @@ static void sw_show(void)
         return;
     int ax, ay, aw, ah;
     work_area(&ax, &ay, &aw, &ah);
+    XftFont *f = A->font_small ? A->font_small : A->font;
+    int fh = sx_font_height(f);
     SW.gap = sx_px(A, 14);
-    SW.title_h = sx_font_height(A->font_small ? A->font_small : A->font) + sx_px(A, 8);
-    SW.th = ah / 6 < sx_px(A, 200) ? ah / 6 : sx_px(A, 200);
-    SW.tw = SW.th * 16 / 10;
+    SW.title_h = fh + sx_px(A, 8);
     int room = aw * 9 / 10;
-    if (SW.n * (SW.tw + SW.gap) + SW.gap > room) {     /* many: smaller tiles, all in one row */
-        SW.tw = (room - SW.gap) / SW.n - SW.gap;
-        SW.th = SW.tw * 10 / 16;
+    SW.w = SW.h = SW.sep = 0;
+    if (SW.nt) {
+        SW.th = ah / 6 < sx_px(A, 200) ? ah / 6 : sx_px(A, 200);
+        SW.tw = SW.th * 16 / 10;
+        if (SW.nt * (SW.tw + SW.gap) + SW.gap > room) {     /* many: smaller tiles, all in one row */
+            SW.tw = (room - SW.gap) / SW.nt - SW.gap;
+            SW.th = SW.tw * 10 / 16;
+        }
+        SW.w = SW.nt * (SW.tw + SW.gap) + SW.gap;
+        SW.h = SW.th + SW.title_h + 2 * SW.gap;
     }
-    SW.w = SW.n * (SW.tw + SW.gap) + SW.gap;
-    SW.h = SW.th + SW.title_h + 2 * SW.gap;
+    SW.n_lab = 0;
+    if (SW.n > SW.nt) {
+        /* the other workspaces: a line each, "W2" and then its windows as chips, all one size (two
+         * lines of title); a full line goes on under it; no more than half the screen high */
+        int cg = sx_px(A, 6), pad = sx_px(A, 8);
+        SW.ch = 2 * fh + 2 * pad;
+        SW.cw = sx_px(A, 220);
+        char ws[16];
+        snprintf(ws, sizeof ws, _("W%d"), N_DESKS);
+        SW.lab_w = sx_text_width(A, f, ws) + sx_px(A, 10);
+        int x0 = SW.gap + SW.lab_w + SW.gap, most = 0;
+        for (int i = SW.nt, run = 0; i < SW.n; i++) {          /* the most chips one workspace has */
+            run = i > SW.nt && SW.c[i]->desk == SW.c[i - 1]->desk ? run + 1 : 1;
+            if (run > most)
+                most = run;
+        }
+        int want = x0 + most * (SW.cw + cg) - cg + SW.gap;
+        if (want > room)
+            want = room;
+        if (want < x0 + SW.cw + SW.gap)
+            want = x0 + SW.cw + SW.gap;
+        if (want > SW.w)
+            SW.w = want;
+        int per = (SW.w - SW.gap - x0 + cg) / (SW.cw + cg);
+        if (per < 1)
+            per = 1;
+        int top = SW.nt ? SW.h : SW.gap, y = top, col = 0, last = -2;
+        if (SW.nt)
+            SW.sep = SW.h - SW.gap / 2;
+        for (int i = SW.nt; i < SW.n; i++) {
+            int d = SW.c[i]->desk, ny = y, ncol = col;
+            if (d != last) {
+                ny = last == -2 ? top : y + SW.ch + cg;
+                ncol = 0;
+            } else if (col == per) {
+                ny = y + SW.ch + cg;
+                ncol = 0;
+            }
+            if (ny + SW.ch + SW.gap > ah / 2 && i > SW.nt) {    /* no more room: the rest left out */
+                SW.n = i;
+                break;
+            }
+            if (d != last) {
+                SW.lab_y[SW.n_lab] = ny;
+                SW.lab_d[SW.n_lab++] = d;
+                last = d;
+            }
+            SW.cx[i] = x0 + ncol * (SW.cw + cg);
+            SW.cy[i] = ny;
+            y = ny;
+            col = ncol + 1;
+        }
+        SW.h = y + SW.ch + SW.gap;
+        if (SW.sel >= SW.n)
+            SW.sel = SW.n - 1;
+    }
+    SW.tx0 = SW.nt ? (SW.w - (SW.nt * (SW.tw + SW.gap) - SW.gap)) / 2 : SW.gap;
     XSetWindowAttributes at = { .override_redirect = True, .event_mask = ButtonPressMask | ExposureMask };
     SW.win = XCreateWindow(D, ROOT, ax + (aw - SW.w) / 2, ay + (ah - SW.h) / 2, (unsigned) SW.w, (unsigned) SW.h, 0,
                            A->depth, InputOutput, A->visual, CWOverrideRedirect | CWEventMask, &at);
@@ -2422,9 +2539,15 @@ static int sw_click(XButtonEvent *e)
 {
     if (!SW.shown || e->window != SW.win)
         return 0;
-    int i = (e->x - SW.gap / 2) / (SW.tw + SW.gap);
-    if (i >= 0 && i < SW.n)
-        SW.sel = i;
+    for (int i = 0; i < SW.n; i++) {
+        int x = i < SW.nt ? SW.tx0 - SW.gap / 2 + i * (SW.tw + SW.gap) : SW.cx[i];
+        int y = i < SW.nt ? 0 : SW.cy[i];
+        int w = i < SW.nt ? SW.tw + SW.gap : SW.cw, h = i < SW.nt ? SW.sep ? SW.sep : SW.h : SW.ch;
+        if (e->x >= x && e->x < x + w && e->y >= y && e->y < y + h) {
+            SW.sel = i;
+            break;
+        }
+    }
     sw_end(1);
     return 1;
 }
@@ -2445,11 +2568,13 @@ static void sw_forget(Client *c)
         if (SW.c[i] == c) {
             memmove(&SW.c[i], &SW.c[i + 1], sizeof SW.c[0] * (size_t) (SW.n - i - 1));
             SW.n--;
-            if (SW.sel >= SW.n)
-                SW.sel = SW.n - 1;
+            if (i < SW.nt)
+                SW.nt--;
+            if (SW.sel > i || SW.sel >= SW.n)
+                SW.sel = SW.sel > 0 ? SW.sel - 1 : 0;
             break;
         }
-    if (SW.n < 2)
+    if (SW.n < (SW.nt ? 2 : 1))
         sw_end(0);
     else if (SW.shown) {
         XDestroyWindow(D, SW.win);      /* fewer: the strip anew, narrower */
@@ -2467,12 +2592,22 @@ static void sw_start(int back)
         return;
     }
     SW.n = 0;
-    for (Client *o = CLIENTS; o && SW.n < SW_MAX; o = o->next)  /* most recently used first */
+    for (Client *o = CLIENTS; o && SW.n < SW_TILES; o = o->next)    /* most recently used first */
         if (on_this_desk(o))
             SW.c[SW.n++] = o;
-    if (SW.n < 2)
+    SW.nt = SW.n;
+    /* slynxsys → Workspaces, "Alt+Tab: windows of all workspaces" (off by default): the others'
+     * after them, workspace by workspace. Read now, from the file; nothing kept. */
+    if (N_DESKS > 1 && sx_setting_bool("wm", "alttab-all", 0))
+        for (int d = 0; d < N_DESKS; d++)
+            for (Client *o = CLIENTS; o && SW.n < SW_MAX; o = o->next)
+                if (o->desk == d && d != CUR_DESK)
+                    SW.c[SW.n++] = o;
+    if (SW.n < (SW.nt ? 2 : 1))         /* nothing to go to */
         return;
-    SW.sel = back ? SW.n - 1 : 1;
+    /* the one before here (the first is yours now); Shift: the last here. An empty workspace: the
+     * first elsewhere */
+    SW.sel = back ? (SW.nt >= 2 ? SW.nt - 1 : SW.n - 1) : (SW.nt ? 1 : 0);
     if (XGrabKeyboard(D, ROOT, True, GrabModeAsync, GrabModeAsync, CurrentTime) != GrabSuccess) {
         switch_to(SW.c[SW.sel]);        /* someone holds the keyboard: as before, no strip */
         return;

@@ -7,7 +7,7 @@ slynx-Programme legen, was du oft tust, auf Tasten. Hier ist die Liste.
 | Tasten | Was |
 |---|---|
 | Super | slynxcontrol: angeheftete Programme, alle Programme, jedes Fenster, das System |
-| Alt+Tab | das Fenster davor; gehalten: die Fenster dieser Arbeitsfläche nebeneinander, jedes mit Vorschau und Titel (Tab, Umschalt+Tab oder ← → wandern, Alt loslassen wechselt, Escape bleibt, ein Klick wählt) |
+| Alt+Tab | das Fenster davor; gehalten: die Fenster dieser Arbeitsfläche nebeneinander, jedes mit Vorschau und Titel (Tab, Umschalt+Tab oder ← → wandern, Alt loslassen wechselt, Escape bleibt, ein Klick wählt). Mit slynxsys → Arbeitsflächen → „Alt+Tab: Fenster aller Arbeitsflächen“ an kommen die Fenster der anderen Arbeitsflächen darunter, eine Zeile je Fläche (A2, A3 …): Symbol und Titel, ohne Vorschau; eines wählen geht dorthin |
 | Alt+F4 | das Fenster schließen |
 | Super+PgDn / Super+PgUp | das nächste / vorige Fenster im Stapel eines Kachel-Bereichs |
 | Alt + Ziehen mit links | ein Fenster verschieben |

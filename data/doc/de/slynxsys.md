@@ -15,7 +15,8 @@ Ein farbiger Name ist hier ein Link: Ein Klick öffnet diese Seite.
 - [Bildschirm](page:desktop/appearance/Screen): die Bildschirme und ihre Größen, die Leiste unten
   (slynxbar), weiche Schatten und einblendende Fenster (beides aus, bis du es einschaltest).
 - [Arbeitsflächen](page:desktop/appearance/Workspaces): wie viele, und eine Kachel-Vorlage für jede,
-  die eine will: ihre Form, wo die Linien sind, ein Programm für jeden Bereich.
+  die eine will: ihre Form, wo die Linien sind, ein Programm für jeden Bereich. „Alt+Tab: Fenster
+  aller Arbeitsflächen“ (aus, solange du es nicht einschaltest) zeigt in Alt+Tab auch die Fenster der anderen.
 - [Touch](page:desktop/appearance/Touch): der Touch-Modus (größere Zeilen und Knöpfe für Finger), das
   lange Drücken, der Griff in einer unteren Ecke, und Fenster, die an einer Bildschirmhälfte einrasten.
 - [Sprache & Region](page:desktop/appearance/Language): die Region (wie Datum, Zahlen, Papier,

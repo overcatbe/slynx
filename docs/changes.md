@@ -41,6 +41,11 @@ The downloads, with the full lists, are on the
   wrong window, with a resize pointer that did nothing.
 - **The lock screen's fortune can go** (glorsplitz): slynxsys → Programs → slynxlock, a page of
   its own for the locked screen. On as before; off, slynxlock doesn't even run fortune.
+- **Alt+Tab over all workspaces** (SCerovec): slynxsys → Workspaces → "Alt+Tab: windows of all
+  workspaces", off by default. This workspace's windows stay on top with their live pictures; under
+  them a line for each other workspace (W2, W3 …) with its windows, all one size: icon and title on
+  two lines. No pictures for those: a window on another workspace isn't drawn, and keeping a copy of
+  each would cost memory all day. Picking one goes to its workspace. Up to 64 windows.
 - **AIcoveSX lets a model finish**: the idle stop (10 minutes by default) counted from Send, so a
   model that read or thought longer than that was stopped halfway and no answer came. A model with
   an answer open counts as busy now: reading a long text, thinking or writing.

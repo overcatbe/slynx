@@ -15,7 +15,8 @@ A name in colour here is a link: a click opens that page.
 - [Screen](page:desktop/appearance/Screen): the screens and their sizes, the bar at the bottom
   (slynxbar), soft shadows and fading windows (both off unless you switch them on).
 - [Workspaces](page:desktop/appearance/Workspaces): how many, and a tiling template for each that
-  wants one: its shape, where the lines are, a program for each zone.
+  wants one: its shape, where the lines are, a program for each zone. "Alt+Tab: windows of all
+  workspaces" (off by default) puts the other workspaces' windows in Alt+Tab too.
 - [Touch](page:desktop/appearance/Touch): touch mode (bigger rows and buttons for fingers), the
   long-press, the handle in a bottom corner, and windows snapping to half the screen.
 - [Language & locale](page:desktop/appearance/Language): the locale (how dates, numbers, paper,

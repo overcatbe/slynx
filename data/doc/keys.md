@@ -12,7 +12,7 @@ slynx's.
 | Keys | What |
 |---|---|
 | Super | slynxcontrol: pinned programs, all apps, every window, the system (no Super key: give it another) |
-| Alt+Tab, Alt+Shift+Tab | the window before; held: this workspace's windows side by side, each a preview and its title (Tab, Shift+Tab or ← → move, letting go of Alt switches, Escape stays, a click picks one) |
+| Alt+Tab, Alt+Shift+Tab | the window before; held: this workspace's windows side by side, each a preview and its title (Tab, Shift+Tab or ← → move, letting go of Alt switches, Escape stays, a click picks one). With slynxsys → Workspaces → "Alt+Tab: windows of all workspaces" on, the other workspaces' windows come under them, a line each (W2, W3 …): icon and title, no preview; picking one goes there |
 | Alt+F2 | run a command (also "Run…" in the menu) |
 | Alt+F1, Ctrl+Escape | the menu |
 | Ctrl+Alt+T | a terminal |

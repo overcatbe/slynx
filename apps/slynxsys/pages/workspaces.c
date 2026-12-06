@@ -499,6 +499,8 @@ void workspaces_build(SysForm *f)
             sx_widget_on_change(W.count_radio[i], on_count, (void *) (intptr_t) i);
         }
         form_line(f, N_("How many"), W.count_radio, TILE_MAX_DESKS);
+        /* the others' windows as chips under this one's pictures (slynx-wm reads it when Alt+Tab starts) */
+        form_setting_toggle(f, N_("Alt+Tab: windows of all workspaces"), "wm", "alttab-all", 0);
         for (int i = 0; i < TILE_MAX_DESKS; i++) {
             W.desk_radio[i] = sx_radio_new(win, N[i], 120, i == W.desk);
             sx_widget_disable(W.desk_radio[i], i >= count);

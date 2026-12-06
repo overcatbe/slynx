@@ -105,6 +105,7 @@ apps/traffic/main.c
 apps/view/view.c
 apps/wm/keys.h
 apps/wm/media.c
+apps/wm/wm.c
 lib/app.c
 lib/apps.c
 lib/ask.c
