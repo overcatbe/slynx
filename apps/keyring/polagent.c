@@ -327,11 +327,11 @@ static void begin(DBusMessage *m)
     snprintf(Q.cookie, sizeof Q.cookie, "%s", cookie);
     snprintf(Q.user, sizeof Q.user, "%s", pw->pw_name);
 
-    Q.win = sx_window_new(A, _("Administrator"), 460, 240, 400, 220, NULL, NULL, NULL);
+    Q.win = sx_window_new(A, uid == 0 ? _("Root password") : pw->pw_name, 460, 240, 400, 220, NULL, NULL, NULL);
     Q.text = sx_para_new(Q.win, *message ? message : action, SX_LABEL_NORMAL);
-    char who[160];
-    snprintf(who, sizeof who, uid == 0 ? _("Root password:") : _("The password of %s:"),
-             pw->pw_name);
+    char who[160] = "";                 /* root: the message says it already */
+    if (uid != 0)
+        snprintf(who, sizeof who, _("The password of %s:"), pw->pw_name);
     Q.who = sx_label_new(Q.win, who, SX_LABEL_DIM);
     Q.field = sx_entry_new(Q.win, "", "");
     sx_entry_secret(Q.field, 1);
