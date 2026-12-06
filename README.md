@@ -21,6 +21,9 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **HOTFIX 0.1.5.1:** In 0.1.5, slynx handed every layout in your list to X at once, and X merged
+> them into one keymap. Fixed: one layout at a time. Relog needed.
+
 > **New in 0.1.5:**
 > - **Keyboard layouts**: your own on top (one file each, Edit, Delete, Create new), every layout X
 >   knows in the dropdown, the switch key beside them; Keys warns when a layout remaps a left Alt,
