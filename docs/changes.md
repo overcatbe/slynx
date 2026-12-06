@@ -43,6 +43,9 @@ The downloads, with the full lists, are on the
   (Updates: name, version, source, description). Updates: your SlackBuilds right under the new
   packages, "SBo" in front; › on a newer one updates it in a terminal (sbopkg -i); ⓘ is always the
   last icon. "Download all blacklisted" is gone again: ⤓ per package.
+- Security → Open ports: the whole width, its columns' names to sort by, ⚠ for what every network
+  can reach, and Used for: the program's package (from Slackware's package records), else what
+  /etc/services notes for the port. Name all brings root's programs' files too.
 - "Root password" wherever slynx asked for "the administrator's".
   The page reads itself again when a package was installed meanwhile.
 

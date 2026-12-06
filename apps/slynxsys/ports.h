@@ -13,8 +13,13 @@ typedef struct {
     char user[32];                  /* its owner */
     char program[64];               /* the program, when we may see it ("" root's, another user's) */
     char known[32];                 /* what the port is known for (/etc/services): "ssh", "ipp" */
+    char exe[256];                  /* the program's file, when we may see it (/usr/sbin/cupsd) */
+    char used[160];                 /* what it's for: its package's description, else /etc/services' note */
 } Port;
 
 int ports_read(Port *out, int max);         /* every network first, then by port */
+/* each one's used: its program's package (Slackware's package records), else what /etc/services
+ * notes for the port; after the programs are known (root's from slynx-roothelper too) */
+void ports_used_for(Port *p, int n);
 
 #endif

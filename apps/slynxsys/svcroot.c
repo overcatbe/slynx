@@ -24,7 +24,7 @@
  *   slynx-roothelper updates refresh
  *                            slackpkg's list of packages fetched anew from the mirror (slackpkg
  *                            update); nothing is installed
- *   slynx-roothelper ports      which program holds which socket ("INODE PROGRAM" lines): read only,
+ *   slynx-roothelper ports      which program holds which socket ("INODE PROGRAM<tab>FILE" lines): read only,
  *                            for Security → Open ports, which can't look into root's processes
  *
  * Run through pkexec (data/polkit/org.slynx.root.policy, an action per job: root's password,
@@ -341,6 +341,10 @@ static int ports(void)
                 comm[strcspn(comm, "\n")] = 0;
             fclose(c);
         }
+        char ep[300], exe[256] = "";      /* its file too: what it's for comes from its package */
+        snprintf(ep, sizeof ep, "/proc/%s/exe", e->d_name);
+        ssize_t ek = readlink(ep, exe, sizeof exe - 1);
+        exe[ek > 0 ? ek : 0] = 0;
         snprintf(fdd, sizeof fdd, "/proc/%s/fd", e->d_name);
         DIR *f = opendir(fdd);
         if (!f)
@@ -355,7 +359,7 @@ static int ports(void)
             to[k] = 0;
             unsigned long ino;
             if (sscanf(to, "socket:[%lu]", &ino) == 1)
-                printf("%lu %s\n", ino, comm);
+                printf("%lu %s\t%s\n", ino, comm, exe);
         }
         closedir(f);
     }

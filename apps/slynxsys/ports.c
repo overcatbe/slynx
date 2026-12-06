@@ -101,9 +101,9 @@ static void read_owners(void)
     closedir(d);
 }
 
-static void program_of(unsigned long inode, char *out, size_t n)
+static void program_of(unsigned long inode, char *out, size_t n, char *exe, size_t en)
 {
-    *out = 0;
+    *out = *exe = 0;
     for (int i = 0; i < N_OWNERS; i++)
         if (OWNERS[i].inode == inode) {
             char p[64];
@@ -114,6 +114,9 @@ static void program_of(unsigned long inode, char *out, size_t n)
                     out[strcspn(out, "\n")] = 0;
                 fclose(f);
             }
+            snprintf(p, sizeof p, "/proc/%d/exe", OWNERS[i].pid);
+            ssize_t k = readlink(p, exe, en - 1);
+            exe[k > 0 ? k : 0] = 0;
             return;
         }
 }
@@ -164,7 +167,7 @@ static void read_table(const char *path, int tcp, int six, Port *out, int max, i
         addr_text(local, p->addr, sizeof p->addr);
         struct passwd *pw = getpwuid(uid);
         snprintf(p->user, sizeof p->user, "%s", pw ? pw->pw_name : "?");
-        program_of(inode, p->program, sizeof p->program);
+        program_of(inode, p->program, sizeof p->program, p->exe, sizeof p->exe);
         struct servent *se = getservbyport(htons((unsigned short) port), tcp ? "tcp" : "udp");
         snprintf(p->known, sizeof p->known, "%s", se ? se->s_name : "");
     }
@@ -189,4 +192,128 @@ int ports_read(Port *out, int max)
     read_table("/proc/net/udp6", 0, 1, out, max, &n);
     qsort(out, (size_t) n, sizeof *out, by_port);
     return n;
+}
+
+/* ---- what it's for ---- */
+/* /etc/services' note for a port: "ssh 22/tcp #Secure Shell Login" gives "Secure Shell Login" */
+static void services_note(int port, int tcp, char *out, size_t n)
+{
+    out[0] = 0;
+    FILE *f = fopen("/etc/services", "r");
+    char l[400], want[24];
+    snprintf(want, sizeof want, "%d/%s", port, tcp ? "tcp" : "udp");
+    while (f && fgets(l, sizeof l, f)) {
+        char name[64], pp[32];
+        if (l[0] == '#' || sscanf(l, "%63s %31s", name, pp) != 2 || strcmp(pp, want))
+            continue;
+        char *h = strchr(l, '#');
+        if (h) {
+            h++;
+            while (*h == ' ')
+                h++;
+            h[strcspn(h, "\r\n")] = 0;
+            snprintf(out, n, "%s", h);
+        }
+        break;
+    }
+    if (f)
+        fclose(f);
+}
+
+/* program files → their package's description, kept while slynxsys runs (the records are read
+ * once for the ones not looked up yet) */
+static struct {
+    char exe[256], desc[160];
+} KNOWN[128];
+static int N_KNOWN;
+
+static const char *known_desc(const char *exe)
+{
+    for (int i = 0; i < N_KNOWN; i++)
+        if (!strcmp(KNOWN[i].exe, exe))
+            return KNOWN[i].desc;
+    return NULL;
+}
+
+static void look_up(const char *const *exes, int n)
+{
+    const char *db = "/var/lib/pkgtools/packages";
+    DIR *d = opendir(db);
+    if (!d)
+        d = opendir(db = "/var/log/packages");
+    int left = n;
+    char found[64][160] = { { 0 } };
+    int done[64] = { 0 };
+    while (d && left > 0) {
+        struct dirent *e = readdir(d);
+        if (!e)
+            break;
+        if (e->d_name[0] == '.')
+            continue;
+        char p[600], l[600], name[160] = "", desc[160] = "";
+        snprintf(p, sizeof p, "%s/%s", db, e->d_name);
+        FILE *f = fopen(p, "r");
+        if (!f)
+            continue;
+        int part = 0;               /* 0 the head, 1 the description's first line next, 2 the files */
+        while (fgets(l, sizeof l, f)) {
+            l[strcspn(l, "\n")] = 0;
+            if (part == 0 && !strncmp(l, "PACKAGE DESCRIPTION:", 20)) {
+                part = 1;
+            } else if (part == 1) {
+                /* "cups: cups (Common UNIX Printing System)": the words in brackets, else after ": " */
+                char *c = strchr(l, ':'), *o, *cl;
+                snprintf(name, sizeof name, "%.*s", c ? (int) (c - l) : 0, l);
+                char *t = c ? c + 1 : l;
+                while (*t == ' ')
+                    t++;
+                if ((o = strchr(t, '(')) && (cl = strrchr(o, ')'))) {
+                    *cl = 0;
+                    t = o + 1;
+                }
+                snprintf(desc, sizeof desc, "%.60s: %.90s", name, t);
+                part = 3;
+            } else if (part == 3 && !strcmp(l, "FILE LIST:")) {
+                part = 2;
+            } else if (part == 2) {
+                for (int i = 0; i < n; i++)
+                    if (!done[i] && !strcmp(l, exes[i] + 1)) {     /* the list has no leading / */
+                        snprintf(found[i], sizeof found[i], "%s", desc);
+                        done[i] = 1;
+                        left--;
+                    }
+            }
+        }
+        fclose(f);
+    }
+    if (d)
+        closedir(d);
+    for (int i = 0; i < n && N_KNOWN < 128; i++) {          /* not found is kept too: not looked for again */
+        snprintf(KNOWN[N_KNOWN].exe, sizeof KNOWN[0].exe, "%s", exes[i]);
+        snprintf(KNOWN[N_KNOWN++].desc, sizeof KNOWN[0].desc, "%.159s", found[i]);
+    }
+}
+
+void ports_used_for(Port *p, int n)
+{
+    const char *want[64];
+    int nw = 0;
+    for (int i = 0; i < n && nw < 64; i++) {
+        if (p[i].exe[0] != '/' || known_desc(p[i].exe))
+            continue;
+        int dup = 0;
+        for (int k = 0; k < nw; k++)
+            dup |= !strcmp(want[k], p[i].exe);
+        if (!dup)
+            want[nw++] = p[i].exe;
+    }
+    if (nw)
+        look_up(want, nw);
+    for (int i = 0; i < n; i++) {
+        const char *d = p[i].exe[0] == '/' ? known_desc(p[i].exe) : NULL;
+        if (d && *d)
+            snprintf(p[i].used, sizeof p[i].used, "%s", d);
+        else
+            services_note(p[i].port, p[i].tcp, p[i].used, sizeof p[i].used);
+    }
 }
