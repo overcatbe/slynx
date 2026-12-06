@@ -81,6 +81,8 @@ void form_show_apply(SysForm *f, int on);           /* a tab that saves by itsel
 void form_header(SysForm *f, SxWidget *w);
 /* a page of long lists (passwords, services): as wide as the window, not capped for reading */
 void form_full_width(SysForm *f);
+void form_left_wide(SysForm *f);                    /* two columns: the left 2/3, the right 1/3 */
+void form_pair(SysForm *f, const char *key, const char *what);   /* the key bold, what it does beside it */
 /* a list as tall as the window allows (with `room` left under it), at least `least` px */
 void form_fill(SysForm *f, SxWidget *control, int least, int room);
 void form_fill_down(SysForm *f, SxWidget *control, int least);   /* …always to the bottom, folded or not */

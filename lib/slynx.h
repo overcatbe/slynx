@@ -399,7 +399,8 @@ void sx_widget_redraw(SxWidget *w);
 void sx_widget_destroy(SxWidget *w);        /* takes it off its window and frees it */
 void sx_widget_raise(SxWidget *w);          /* over all the others: drawn last, hit first */
 
-enum { SX_LABEL_NORMAL, SX_LABEL_DIM, SX_LABEL_HEADING, SX_LABEL_SMALL, SX_LABEL_BOLD };
+enum { SX_LABEL_NORMAL, SX_LABEL_DIM, SX_LABEL_HEADING, SX_LABEL_SMALL, SX_LABEL_BOLD,
+       SX_LABEL_NOTE };     /* NOTE (sx_para_new): a yellow box with a bar at its left, wrapped */
 SxWidget *sx_label_new(SxWindow *win, const char *text, int style);
 void sx_label_set(SxWidget *w, const char *text);
 void sx_label_color(SxWidget *w, const XftColor *ink);  /* its own colour (NULL: the theme's again) */

@@ -4,6 +4,8 @@ slynx-Programme legen, was du oft tust, auf Tasten. Hier ist die Liste.
 
 ## Überall
 
+Legt eine deiner Belegungen etwas anderes auf das linke Alt, Strg oder Super (etwa AltGr auf das linke Alt), sagt es die Seite Tasten oben rechts: Dort brauchen diese Kombinationen die rechte Taste.
+
 | Tasten | Was |
 |---|---|
 | Super | slynxcontrol: angeheftete Programme, alle Programme, jedes Fenster, das System |

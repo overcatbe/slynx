@@ -441,7 +441,7 @@ static XftFont *para_font(Para *p)
  * that would not fit (a word longer than the whole width gets a line of its own). For each line,
  * draw() is called if it's given; returns the number of lines. A line that starts with "•  " (a
  * bullet) goes on under its text, not under the dot. */
-static int para_lines(Para *p, int width, SxCanvas *c, const XftColor *col)
+static int para_lines_at(Para *p, int x0, int y0, int width, SxCanvas *c, const XftColor *col)
 {
     SxApp *a = p->base.win->app;
     XftFont *f = para_font(p);
@@ -463,7 +463,7 @@ static int para_lines(Para *p, int width, SxCanvas *c, const XftColor *col)
             fit = end = word_end;
         }
         if (c)
-            sx_text_n(c, f, col, p->base.x + indent, p->base.y + n * lh, s, (int) (end - s));
+            sx_text_n(c, f, col, x0 + indent, y0 + n * lh, s, (int) (end - s));
         n++;
         s = end;
         while (*s == ' ')
@@ -474,10 +474,36 @@ static int para_lines(Para *p, int width, SxCanvas *c, const XftColor *col)
     return n;
 }
 
+static int para_lines(Para *p, int width, SxCanvas *c, const XftColor *col)
+{
+    return para_lines_at(p, p->base.x, p->base.y, width, c, col);
+}
+
+/* SX_LABEL_NOTE: the text inside a box (as the keyring's alert line), the room round it */
+static void note_room(Para *p, int *side, int *top)
+{
+    SxApp *a = p->base.win->app;
+    int pad = sx_px(a, a->theme.padding), lh = sx_font_height(a->font);
+    *side = 2 * pad;
+    *top = (sx_control_height(a) - lh) / 2;
+}
+
 static void para_paint(SxWidget *w, SxCanvas *c)
 {
     Para *p = (Para *) w;
     SxTheme *t = &w->win->app->theme;
+    if (p->style == SX_LABEL_NOTE) {
+        SxApp *a = w->win->app;
+        XftColor yellow, tint;
+        sx_color_mix(a, &t->ok, &t->danger, 50, &yellow);
+        sx_color_mix(a, &t->bg, &yellow, 22, &tint);
+        int r = sx_px(a, 4), side, top;
+        note_room(p, &side, &top);
+        sx_rrect(c, &tint, w->x, w->y, w->w, w->h, r);
+        sx_fill(c, &yellow, w->x, w->y + r, sx_px(a, 3), w->h - 2 * r);
+        para_lines_at(p, w->x + side, w->y + top, w->w - side - side / 2, c, &t->fg);
+        return;
+    }
     const XftColor *col = w->disabled ? &t->disabled : p->style == SX_LABEL_NORMAL || p->style == SX_LABEL_HEADING
                                                            ? &t->fg : &t->dim;
     para_lines(p, w->w, c, col);
@@ -488,11 +514,22 @@ static void para_size(SxWidget *w, int *width, int *height)
     Para *p = (Para *) w;
     *width = sx_text_width(w->win->app, para_font(p), p->text);
     *height = sx_font_height(para_font(p));
+    if (p->style == SX_LABEL_NOTE) {
+        int side, top;
+        note_room(p, &side, &top);
+        *width += side + side / 2;
+        *height += 2 * top;
+    }
 }
 
 int sx_para_height(SxWidget *w, int width)
 {
     Para *p = (Para *) w;
+    if (p->style == SX_LABEL_NOTE) {
+        int side, top;
+        note_room(p, &side, &top);
+        return para_lines(p, width - side - side / 2, NULL, NULL) * sx_font_height(para_font(p)) + 2 * top;
+    }
     return para_lines(p, width, NULL, NULL) * sx_font_height(para_font(p));
 }
 

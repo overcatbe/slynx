@@ -57,6 +57,7 @@ struct SysForm {
     int no_apply;                   /* this tab does its own saving: no Apply / Revert at the bottom */
     SxWidget *header;               /* stays above the scrolling content (a page's tabs) */
     int full_width;                 /* a page of lists: as wide as the window, not a reading width */
+    int left_wide;                  /* form_left_wide: the left column 2/3, the right 1/3 */
     int view_h;                     /* how tall the page's visible part is (form_fill rows use it) */
     int grow_h;                     /* the same for form_grow rows only (a dialog's) */
     void (*on_change)(void *data);
@@ -573,6 +574,30 @@ void form_full_width(SysForm *f)
     f->full_width = 1;
 }
 
+void form_left_wide(SysForm *f)
+{
+    f->left_wide = 1;
+}
+
+/* two columns side by side, each at least COL_MIN; the left's width (the right gets the rest) */
+static int cols_fit(SysForm *f, int width, int pad)
+{
+    int room = width - 6 * pad, least = sx_px(f->win->app, COL_MIN);
+    return has_col(f, 1) && (f->left_wide ? room / 3 >= least : room >= 2 * least);
+}
+
+static int left_w(SysForm *f, int width, int pad)
+{
+    int room = width - 6 * pad;
+    return f->left_wide ? room * 2 / 3 : room / 2;
+}
+
+/* a key and what it does: the key bold, the words beside it wrapped (Keys → Always) */
+void form_pair(SysForm *f, const char *key, const char *what)
+{
+    add(f, R_ROW, sx_label_new(f->win, _(key), SX_LABEL_BOLD), sx_para_new(f->win, _(what), SX_LABEL_NORMAL));
+}
+
 int form_is_full_width(SysForm *f)
 {
     if (has_right(f))                   /* two columns: the whole window */
@@ -641,14 +666,15 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
      * columns are as wide as their widest entry, a text column at most a third of the room the
      * list really has: its column's, when the page shows two (not the whole page's: then the row
      * began left of its column, Network's address on top of "eth0") */
-    int two_cols = has_col(f, 1) && width >= 2 * sx_px(a, COL_MIN) + 6 * pad;
+    int two_cols = cols_fit(f, width, pad);
     for (int i = 0; i < f->n;) {
         if (f->rows[i].kind != R_ITEM) {
             i++;
             continue;
         }
         int end = i, colw[MAX_LINE] = { 0 }, is_text[MAX_LINE] = { 0 };
-        int room = two_cols && f->rows[i].col != 2 ? (width - 6 * pad) / 2 : width;
+        int room = !two_cols || f->rows[i].col == 2 ? width
+                 : f->rows[i].col == 0 ? left_w(f, width, pad) : width - 6 * pad - left_w(f, width, pad);
         for (; end < f->n && f->rows[end].kind == R_ITEM; end++) {
             Row *r = &f->rows[end];
             int on = (!r->group || !(f->hidden & 1ull << r->group)) && (!r->tab || !f->shown_tab || r->tab == f->shown_tab);
@@ -689,7 +715,7 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
     }
     /* two columns side by side when the tab has a right one and each half gets at least 340 px (the window is 70 % of the screen, minus two sidebars);
      * else one: the right column's rows after the left's */
-    int two = has_col(f, 1) && width >= 2 * sx_px(a, COL_MIN) + 6 * pad;
+    int two = cols_fit(f, width, pad);
     int full_x = x, full_w = width, col_gap = 6 * pad, bottom = 0, top_y = 2 * pad;
     static const int ORDER[3] = { 2, 0, 1 };    /* the row across the top first, then the columns */
     for (int o = 0; o < 3; o++) {
@@ -708,8 +734,9 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
             width = full_w;
             x = full_x;
         } else if (two) {
-            width = (full_w - col_gap) / 2;
-            x = pass ? full_x + width + col_gap : full_x;
+            int lw0 = left_w(f, full_w, pad);
+            width = pass ? full_w - col_gap - lw0 : lw0;
+            x = pass ? full_x + lw0 + col_gap : full_x;
         } else {
             width = full_w;
             x = full_x;
@@ -756,10 +783,18 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
                 int rh = ch;
                 if (r->control) {
                     sx_widget_size(r->control, &w, &h);
+                    int cw = w > width - lw ? width - lw : w;
+                    if (r->control->cls->height_for) {     /* wrapping words (form_pair): their lines */
+                        cw = width - lw;
+                        h = r->control->cls->height_for(r->control, cw);
+                    }
                     if (h > rh)
                         rh = h;
-                    int cw = w > width - lw ? width - lw : w;
-                    sx_scroll_place(f->scroll, r->control, x + lw, y, cw, h > ch ? h : ch);
+                    /* one line of words: in the middle of the row, as the label */
+                    if (r->control->cls->height_for)
+                        sx_scroll_place(f->scroll, r->control, x + lw, h < ch ? y + (ch - h) / 2 : y, cw, h);
+                    else
+                        sx_scroll_place(f->scroll, r->control, x + lw, y, cw, h > ch ? h : ch);
                 }
                 if (r->label)
                     sx_scroll_place(f->scroll, r->label, x, y, lw - pad, ch);

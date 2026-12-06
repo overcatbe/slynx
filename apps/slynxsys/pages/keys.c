@@ -7,6 +7,8 @@
  * there plus two empty rows (more after Apply), up to SLYNX_MAX_OWN. */
 #include "../sys.h"
 #include "../../wm/keys.h"
+#include <X11/XKBlib.h>
+#include <X11/Xatom.h>
 #include <string.h>
 
 static SxWidget *FIELD[SLYNX_N_KEYS];
@@ -20,6 +22,8 @@ static struct {
 } PREV[N_LINES];
 static int SEQ;
 static SysForm *FORM;
+static SxWidget *REMAP;                 /* the yellow note: a layout of yours puts another key on Alt … */
+static void remap_check(void);
 static int recheck(void);
 
 /* the key field a Set… is for: an action's, or your own row's (SLYNX_N_KEYS + row) */
@@ -394,6 +398,95 @@ static void keys_load(SysForm *f)
     for (int a = 0; a < N_LINES; a++)
         PREV[a].seq = 0;
     recheck();
+    remap_check();
+}
+
+/* back in the window: the layouts may have changed meanwhile (Input) */
+static void keys_focus(SysForm *f)
+{
+    FORM = f;
+    remap_check();
+}
+
+/* ---- remapped keys: a layout that puts something else on the left Alt, Ctrl or Super (us_at:
+ * AltGr on the left Alt) takes those keys from every combination with them. Each active layout
+ * looked at as X has it now ---- */
+static KeyCode key_named(XkbDescPtr x, const char *name)
+{
+    if (!x->names || !x->names->keys)
+        return 0;
+    for (int k = x->min_key_code; k <= x->max_key_code; k++)
+        if (!strncmp(x->names->keys[k].name, name, XkbKeyNameLength))
+            return (KeyCode) k;
+    return 0;
+}
+
+/* what the key gives in group g, unshifted (a key with fewer groups: wrapped, as X does) */
+static KeySym key_sym(XkbDescPtr x, KeyCode k, int g)
+{
+    int n = k ? XkbKeyNumGroups(x, k) : 0;
+    return n ? XkbKeySymEntry(x, k, 0, g % n) : NoSymbol;
+}
+
+static const char *sym_word(KeySym s)
+{
+    if (s == XK_ISO_Level3_Shift || s == XK_Mode_switch)
+        return _("AltGr");
+    const char *w = XKeysymToString(s);
+    return w ? w : _("nothing");
+}
+
+static void remap_check(void)
+{
+    if (!REMAP)
+        return;
+    Display *d = form_window(FORM)->app->dpy;
+    /* the active layouts' names, as slynx set them: "us_at,us_at_game" */
+    char layouts[256] = "";
+    Atom type;
+    int fmt;
+    unsigned long n = 0, after;
+    unsigned char *p = NULL;
+    if (XGetWindowProperty(d, DefaultRootWindow(d), XInternAtom(d, "_XKB_RULES_NAMES", False), 0, 1024, False,
+                           AnyPropertyType, &type, &fmt, &n, &after, &p) == Success && p && fmt == 8) {
+        const char *s = (const char *) p, *end = s + n;
+        for (int field = 0; s < end && field < 3; field++, s += strlen(s) + 1)
+            if (field == 2)
+                snprintf(layouts, sizeof layouts, "%s", s);
+    }
+    if (p)
+        XFree(p);
+    XkbDescPtr x = XkbGetMap(d, XkbKeySymsMask, XkbUseCoreKbd);
+    char text[1200] = "";
+    if (x && XkbGetNames(d, XkbKeyNamesMask, x) == Success) {
+        static const struct { const char *left, *right, *what; KeySym l1, l2, r1, r2; } MODS[] = {
+            { "LALT", "RALT", N_("Alt"), XK_Alt_L, XK_Meta_L, XK_Alt_R, XK_Meta_R },
+            { "LCTL", "RCTL", N_("Ctrl"), XK_Control_L, XK_Control_L, XK_Control_R, XK_Control_R },
+            { "LWIN", "RWIN", N_("Super"), XK_Super_L, XK_Super_L, XK_Super_R, XK_Super_R },
+        };
+        char *save = NULL;
+        int g = 0;
+        for (char *lay = strtok_r(layouts, ",", &save); lay && g < 4; lay = strtok_r(NULL, ",", &save), g++)
+            for (size_t m = 0; m < sizeof MODS / sizeof MODS[0]; m++) {
+                KeySym l = key_sym(x, key_named(x, MODS[m].left), g);
+                if (l == NoSymbol || l == MODS[m].l1 || l == MODS[m].l2)
+                    continue;
+                KeySym r = key_sym(x, key_named(x, MODS[m].right), g);
+                int right_ok = r == MODS[m].r1 || r == MODS[m].r2 || r == MODS[m].l1;
+                char line[300];
+                snprintf(line, sizeof line,
+                         right_ok ? _("%s: the left %s is %s, so %s keys need the right %s.")
+                                  : _("%s: the left %s is %s, and no other key is %s: %s keys don't work there."),
+                         lay, _(MODS[m].what), sym_word(l), _(MODS[m].what), _(MODS[m].what));
+                size_t len = strlen(text);
+                snprintf(text + len, sizeof text - len, "%s%s", len ? "\n" : "", line);
+            }
+    }
+    if (x)
+        XkbFreeKeyboard(x, 0, True);
+    sx_para_set(REMAP, text);
+    sx_widget_show(REMAP, *text != 0);
+    sx_window_relayout(form_window(FORM));
 }
 
 static void on_defaults(SxWidget *b, void *data)
@@ -413,6 +506,7 @@ static void build(SysForm *f)
     capture_end();
     FORM = f;
     SEQ = 0;
+    form_left_wide(f);                  /* the keys 2/3, what's fixed 1/3 */
     for (int a = 0; a < N_LINES; a++)
         NOTE[a] = NULL;
     form_text(f, N_("Write the keys (Ctrl+Alt+T; several with commas; \"none\" for none) or press Set… "
@@ -461,17 +555,27 @@ static void build(SysForm *f)
         form_line_left(f, line, 4);
     }
     form_column(f, 1);
-    form_heading(f, N_("Always"));
-    form_text(f, N_("Alt+Tab, Alt+Shift+Tab: the window before; held: all of them, with previews\n"
-                    "Print: a picture of the screen; Super+Shift+S: of a part\n"
-                    "Ctrl+Alt+← / →, Ctrl+Alt+1 … 8: workspaces; with Shift the window goes along\n"
-                    "Ctrl+Alt+Escape: frees a mouse or keyboard someone holds\n"
-                    "Ctrl+Alt+F1 … F12: the text consoles (X's own)\n"
-                    "Volume, mute, microphone, brightness, touchpad: the keyboard's own keys\n"
-                    "Alt + left drag: move; Alt + right drag: resize"));
-    form_heading(f, N_("While moving or resizing from the keyboard"));
-    form_text(f, N_("The mouse or the arrows (with Shift a pixel at a time); a click or Enter ends it, "
-                    "Escape puts it back."));
+    REMAP = sx_para_new(w, "", SX_LABEL_NOTE);  /* only when a layout takes a key from them */
+    sx_widget_show(REMAP, 0);
+    form_wide(f, REMAP);
+    form_heading(f, N_("Fixed keys"));
+    form_pair(f, N_("Alt+Tab"), N_("the window before; held: all of them, with previews"));
+    form_pair(f, N_("Alt+Shift+Tab"), N_("the other way round"));
+    form_pair(f, N_("Print"), N_("a picture of the screen"));
+    form_pair(f, N_("Super+Shift+S"), N_("a picture of a part"));
+    form_pair(f, N_("Ctrl+Alt+← →"), N_("the workspace before, after"));
+    form_pair(f, N_("Ctrl+Alt+1 … 8"), N_("that workspace"));
+    form_pair(f, N_("…+Shift"), N_("the window goes along"));
+    form_pair(f, N_("Ctrl+Alt+Escape"), N_("frees a mouse or keyboard someone holds"));
+    form_pair(f, N_("Ctrl+Alt+F1 … F12"), N_("the text consoles (X's own)"));
+    form_pair(f, N_("Media keys"), N_("volume, mute, microphone, brightness, touchpad"));
+    form_pair(f, N_("Alt + left drag"), N_("move"));
+    form_pair(f, N_("Alt + right drag"), N_("resize"));
+    form_heading(f, N_("Moving or resizing from the keyboard"));
+    form_pair(f, N_("Mouse, arrows"), N_("move or resize"));
+    form_pair(f, N_("Shift+arrows"), N_("a pixel at a time"));
+    form_pair(f, N_("Click, Enter"), N_("done"));
+    form_pair(f, N_("Escape"), N_("back as it was"));
 }
 
 const SysPage page_keys = {
@@ -479,5 +583,5 @@ const SysPage page_keys = {
     .words = "keys keyboard shortcuts hotkeys combinations own custom command volume alt f2 run super lock terminal desktop maximise "
              "maximize tile snap half move resize fullscreen window menu log out ctrl alt delete",
     .about = "Which keys do what on the whole desktop.",
-    .build = build, .load = keys_load, .apply = keys_apply,
+    .build = build, .load = keys_load, .apply = keys_apply, .focus = keys_focus,
 };
