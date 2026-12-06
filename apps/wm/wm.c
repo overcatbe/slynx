@@ -559,10 +559,13 @@ static void send_configure(Client *c)
 }
 
 /* the resize strip just outside a window; none where its size isn't yours to drag: fullscreen,
- * maximised, or in a zone (there it would lie over the neighbour's edge and take its clicks) */
+ * maximised, or in a zone (there it would lie over the neighbour's edge and take its clicks); and
+ * none while the window isn't shown (minimised, on another workspace, behind in its stack): a
+ * hidden window that resizes itself (Chromium does) left an invisible strip where it had been,
+ * and a click there began a resize (the "bottom right" arrow on the empty desktop, 5 + 6 Dec) */
 static void place_grip(Client *c)
 {
-    int g = c->fullscreen || c->maximized || c->zone >= 0 ? 0 : grip_px();
+    int g = c->fullscreen || c->maximized || c->zone >= 0 || c->minimized || c->away || c->behind ? 0 : grip_px();
     if (!g) {
         XUnmapWindow(D, c->grip);
         return;
@@ -2046,6 +2049,13 @@ static void on_button_press(XButtonEvent *e)
          * there opens the menu, as anywhere on the desktop */
         if (e->button == Button3)
             sx_spawn_sh(MENU, NULL);
+        return;
+    }
+    /* the strip is only reachable outside the frame; a click inside the window's own area means
+     * the frame isn't there (hidden): the strip goes, nothing is focused or resized */
+    if (e->window == c->grip && e->x_root >= c->x && e->x_root < c->x + c->w && e->y_root >= c->y &&
+        e->y_root < c->y + c->h) {
+        XUnmapWindow(D, c->grip);
         return;
     }
     focus(c);

@@ -66,6 +66,12 @@ The downloads, with the full lists, are on the
   its icon, each category with slynx's own (new: a pencil, < / >, a cap, a gamepad, a picture, the
   globe, a film strip, a briefcase, a flask, the chip, a box), every label lined up after them.
   libslynx menus: sx_menu_icon, an icon for an item.
+- slynx-wm: no invisible resize strip on the desktop any more. A hidden window (minimised, on
+  another workspace, behind in its stack) that resized itself (Chromium does) got its strip back
+  where it had been: the bottom-right arrow on the empty desktop, and a click there began a
+  resize. The strip is only there while its window is shown; a click inside a window's own area
+  on its strip hides the strip instead of resizing.
+- millerSX: the trash first in Bookmarks.
 - "Root password" wherever slynx asked for "the administrator's".
   The page reads itself again when a package was installed meanwhile.
 
