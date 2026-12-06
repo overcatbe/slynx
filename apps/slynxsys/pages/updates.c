@@ -623,13 +623,14 @@ static void on_edit(SxWidget *w, void *data)
         return;
     SysForm *df = sys_dialog_form(ED.d);
     form_full_width(df);
-    ED.only = sx_toggle_new(form_window(df), _("Only active lines"), 0);
+    ED.only = sx_toggle_new(form_window(df), _("Only active lines"), 1);
     sx_widget_on_change(ED.only, ed_only, NULL);
     form_line_left(df, &ED.only, 1);
     ED.text = sx_code_new(form_window(df));
     sx_code_set(ED.text, text);
     sx_code_settings(ED.text);          /* lines in use in the accent, comments quiet */
     form_grow(df, ED.text, 200);
+    ed_only(ED.only, NULL);             /* as it opens: only the active lines */
     sys_dialog_button(ED.d, _("Close"), SX_BUTTON_NORMAL, ed_close);
     sys_dialog_button(ED.d, _("Save"), SX_BUTTON_ACCENT, ed_save);
     sys_dialog_ready(ED.d);
