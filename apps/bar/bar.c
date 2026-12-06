@@ -257,173 +257,79 @@ static void conf_read(void)
              : "date");                        /* whether there is a clock: the layout says */
 }
 
-/* ---- the status icons, drawn in the theme's colours (no icon theme has them all, and these
- * follow every theme and every size) ---- */
-static double line_w(SxApp *a)
-{
-    double s = a->scale > 0 ? a->scale : 1;
-    return 1.6 * s;
-}
+/* ---- the status icons: slynx's own (tools/icons/draw.py, status/slynxbar-*), in the theme's
+ * colours, whatever icon theme is chosen; loaded once per size, again when the theme changes ---- */
+static struct {
+    char name[48];
+    int px;
+    SxImage *im;
+} ICON[64];
+static int N_ICON;
 
-/* an arc round (cx, cy), angles in degrees, 0 to the right, 90 up */
-static void arc(SxCanvas *c, const XftColor *col, double cx, double cy, double r, double a0, double a1, double lw)
+static SxImage *status_icon(const char *name)
 {
-    int steps = 12;
-    double px = cx + r * cos(a0 * M_PI / 180), py = cy - r * sin(a0 * M_PI / 180);
-    for (int i = 1; i <= steps; i++) {
-        double an = (a0 + (a1 - a0) * i / steps) * M_PI / 180;
-        double nx = cx + r * cos(an), ny = cy - r * sin(an);
-        sx_line(c, col, px, py, nx, ny, lw);
-        px = nx, py = ny;
+    int px = icon_px();
+    for (int i = 0; i < N_ICON; i++)
+        if (ICON[i].px == px && !strcmp(ICON[i].name, name))
+            return ICON[i].im;
+    SxImage *im = sx_icon_load_ours(B.a, name, px);
+    if (N_ICON < (int) (sizeof ICON / sizeof ICON[0])) {
+        snprintf(ICON[N_ICON].name, sizeof ICON[0].name, "%s", name);
+        ICON[N_ICON].px = px;
+        ICON[N_ICON++].im = im;
     }
+    return im;
 }
 
-static void draw_cross(SxCanvas *c, const XftColor *col, double cx, double cy, double s, double lw)
+static void status_icons_forget(void)
 {
-    sx_line(c, col, cx - s, cy - s, cx + s, cy + s, lw);
-    sx_line(c, col, cx - s, cy + s, cx + s, cy - s, lw);
-}
-
-/* Wi-Fi: a dot and three arcs over it, as many in the full colour as the signal is strong */
-static void draw_wifi(SxCanvas *c, SxApp *a, int x, int y, int px, int bars, const XftColor *on, const XftColor *off)
-{
-    double lw = line_w(a), cx = x + px / 2.0, cy = y + px * 0.80;
-    sx_circle(c, bars > 0 ? on : off, cx, cy, lw * 1.1);
-    for (int i = 1; i <= 3; i++)
-        arc(c, i < bars ? on : off, cx, cy, px * (0.20 + 0.15 * i), 45, 135, lw);
-}
-
-/* a cable: two machines below, one above, joined */
-static void draw_cable(SxCanvas *c, SxApp *a, int x, int y, int px, const XftColor *col)
-{
-    double lw = line_w(a);
-    int b = (int) (px * 0.28), top = y + (int) (px * 0.12), bot = y + (int) (px * 0.62);
-    int cx = x + px / 2, l = x + (int) (px * 0.10), r = x + px - (int) (px * 0.10) - b;
-    sx_rrect(c, col, cx - b / 2, top, b, b, sx_px(a, 1));
-    sx_rrect(c, col, l, bot, b, b, sx_px(a, 1));
-    sx_rrect(c, col, r, bot, b, b, sx_px(a, 1));
-    double mid = (top + b + bot) / 2.0;
-    sx_line(c, col, cx, top + b, cx, mid, lw);
-    sx_line(c, col, l + b / 2.0, mid, r + b / 2.0, mid, lw);
-    sx_line(c, col, l + b / 2.0, mid, l + b / 2.0, bot, lw);
-    sx_line(c, col, r + b / 2.0, mid, r + b / 2.0, bot, lw);
-}
-
-/* a small padlock at the bottom right: a VPN is up */
-static void draw_lock(SxCanvas *c, SxApp *a, int x, int y, int px, const XftColor *col, const XftColor *under)
-{
-    double lw = line_w(a) * 0.9;
-    int bw = (int) (px * 0.40), bh = (int) (px * 0.30);
-    int bx = x + px - bw, by = y + px - bh;
-    sx_rrect(c, under, bx - sx_px(a, 2), by - (int) (px * 0.22) - sx_px(a, 2), bw + sx_px(a, 4),
-             bh + (int) (px * 0.22) + sx_px(a, 4), sx_px(a, 3));   /* room round it */
-    sx_rrect(c, col, bx, by, bw, bh, sx_px(a, 2));
-    arc(c, col, bx + bw / 2.0, by, bw * 0.30, 0, 180, lw);
-}
-
-/* a speaker: the box and its cone, then waves by the volume (none, one, two, three), or an × */
-static void draw_speaker(SxCanvas *c, SxApp *a, int x, int y, int px, int waves, int mute, const XftColor *col,
-                         const XftColor *dim)
-{
-    double lw = line_w(a);
-    double l = x + px * 0.10, cy = y + px / 2.0, bh = px * 0.30, bw = px * 0.16, cone = px * 0.24;
-    sx_fill(c, col, (int) l, (int) (cy - bh / 2), (int) bw, (int) bh);
-    for (double i = 0; i <= cone; i += 0.5) {   /* the cone, wider as it goes right */
-        double hh = bh / 2 + (px * 0.42 - bh / 2) * i / cone;
-        sx_line(c, col, l + bw + i, cy - hh, l + bw + i, cy + hh, 1);
-    }
-    double wx = l + bw + cone + px * 0.06;
-    if (mute) {
-        draw_cross(c, col, wx + px * 0.16, cy, px * 0.12, lw);
-        return;
-    }
-    for (int i = 1; i <= 3; i++)
-        arc(c, i <= waves ? col : dim, wx, cy, px * 0.11 * i, -50, 50, lw);
-}
-
-/* a clipboard: the board, its clip at the top, two lines of writing */
-static void draw_clipboard(SxCanvas *c, SxApp *a, int x, int y, int px, const XftColor *col, const XftColor *bg)
-{
-    double lw = line_w(a);
-    int bx = x + (int) (px * 0.20), by = y + (int) (px * 0.14), bw = px - 2 * (int) (px * 0.20),
-        bh = px - (int) (px * 0.20);
-    sx_rrect(c, col, bx, by, bw, bh, sx_px(a, 2));
-    sx_rrect(c, bg, bx + (int) lw + 1, by + (int) lw + 1, bw - 2 * ((int) lw + 1), bh - 2 * ((int) lw + 1), sx_px(a, 1));
-    int cw = bw / 2;
-    sx_rrect(c, col, bx + (bw - cw) / 2, by - (int) (px * 0.06), cw, (int) (px * 0.16), sx_px(a, 1));
-    double tx0 = bx + bw * 0.25, tx1 = bx + bw * 0.75;
-    sx_line(c, col, tx0, by + bh * 0.50, tx1, by + bh * 0.50, lw * 0.8);
-    sx_line(c, col, tx0, by + bh * 0.72, tx1, by + bh * 0.72, lw * 0.8);
-}
-
-/* a battery, lying: its body, the knob on the right, filled as far as it's charged; a bolt while it
- * charges, a plug while it rests plugged in (full, or held at its charge limit) */
-static void draw_battery(SxCanvas *c, SxApp *a, int x, int y, int px, const Battery *b, const XftColor *col,
-                         const XftColor *fill, const XftColor *bg)
-{
-    double lw = line_w(a);
-    int bx = x + (int) (px * 0.10), bw = (int) (px * 0.72), bh = (int) (px * 0.42), by = y + (px - bh) / 2;
-    int t = (int) lw > 0 ? (int) lw : 1;
-    sx_fill(c, col, bx, by, bw, bh);                            /* the body: outline … */
-    sx_fill(c, bg, bx + t, by + t, bw - 2 * t, bh - 2 * t);
-    sx_fill(c, col, bx + bw, by + bh / 4, (int) (px * 0.07), bh / 2);   /* … the knob */
-    int room = bw - 4 * t, w = room * (b->percent < 0 ? 0 : b->percent > 100 ? 100 : b->percent) / 100;
-    if (b->percent > 0 && w < 2 * t)
-        w = 2 * t;                      /* a little left: still to be seen */
-    if (w > 0)
-        sx_fill(c, fill, bx + 2 * t, by + 2 * t, w, bh - 4 * t);
-    double cx = bx + bw / 2.0, cy = by + bh / 2.0, s = bh * 0.62;
-    if (b->charging) {                  /* a bolt across the body: a dark edge, then the bolt itself */
-        double p[4][2] = { { cx + s * 0.45, cy - s }, { cx - s * 0.35, cy + s * 0.12 },
-                           { cx + s * 0.35, cy - s * 0.12 }, { cx - s * 0.45, cy + s } };
-        for (int i = 0; i < 3; i++)
-            sx_line(c, bg, p[i][0], p[i][1], p[i + 1][0], p[i + 1][1], lw * 3.2);
-        for (int i = 0; i < 3; i++)
-            sx_line(c, col, p[i][0], p[i][1], p[i + 1][0], p[i + 1][1], lw * 1.6);
-    } else if (b->plugged) {            /* a plug above it: resting on the mains */
-        int pw = (int) (px * 0.20), ph = (int) (px * 0.10), plx = (int) cx - pw / 2, ply = by - ph - (int) (px * 0.06);
-        sx_fill(c, col, plx, ply, pw, ph);
-        sx_fill(c, col, plx + pw / 5, ply - ph, t, ph);
-        sx_fill(c, col, plx + pw - pw / 5 - t, ply - ph, t, ph);
-    }
+    for (int i = 0; i < N_ICON; i++)
+        if (ICON[i].im)
+            sx_image_free(ICON[i].im);
+    N_ICON = 0;
 }
 
 static void status_paint(Cell *k, SxCanvas *c, const XftColor *bg)
 {
+    (void) bg;
     SxWidget *w = &k->base;
-    SxApp *a = w->win->app;
-    SxTheme *t = &a->theme;
     int px = icon_px(), ix = w->x + (w->w - px) / 2, iy = w->y + (w->h - px) / 2;
+    char name[48] = "";
     if (k->kind == K_NET) {
         const BarNet *n = status_net();
-        if (n->kind == NET_WIFI) {
-            int bars = n->strength >= 75 ? 4 : n->strength >= 50 ? 3 : n->strength >= 25 ? 2 : 1;
-            draw_wifi(c, a, ix, iy, px, bars, &t->fg, &t->dim);
+        if (n->kind == NET_WIFI || n->kind == NET_CONNECTING) {     /* connecting: no bar lit yet */
+            int bars = n->kind == NET_CONNECTING ? 0 : n->strength >= 75 ? 4 : n->strength >= 50 ? 3
+                     : n->strength >= 25 ? 2 : 1;
+            snprintf(name, sizeof name, "slynxbar-wifi-%d%s", bars, n->vpn ? "-vpn" : "");
         } else if (n->kind == NET_CABLE || n->kind == NET_OTHER) {
-            draw_cable(c, a, ix, iy, px, &t->fg);
-        } else if (n->kind == NET_CONNECTING) {
-            draw_wifi(c, a, ix, iy, px, 0, &t->fg, &t->dim);   /* all dim: on its way */
+            snprintf(name, sizeof name, "slynxbar-wired%s", n->vpn ? "-vpn" : "");
         } else {
-            draw_cable(c, a, ix, iy, px, &t->dim);
-            draw_cross(c, &t->fg, ix + px * 0.80, iy + px * 0.22, px * 0.12, line_w(a));
+            snprintf(name, sizeof name, "slynxbar-offline");
         }
-        if (n->vpn)
-            draw_lock(c, a, ix, iy, px, &t->accent, bg);
     } else if (k->kind == K_SND) {
         const BarSound *s = status_sound();
-        if (!s->ok) {
-            draw_speaker(c, a, ix, iy, px, 0, 0, &t->dim, &t->dim);
-            return;
-        }
-        int waves = s->percent <= 0 ? 0 : s->percent < 34 ? 1 : s->percent < 67 ? 2 : 3;
-        draw_speaker(c, a, ix, iy, px, waves, s->mute || s->percent <= 0, &t->fg, &t->dim);
+        int waves = s->percent < 34 ? 1 : s->percent < 67 ? 2 : 3;
+        if (!s->ok)
+            snprintf(name, sizeof name, "slynxbar-sound-none");
+        else if (s->mute || s->percent <= 0)
+            snprintf(name, sizeof name, "slynxbar-sound-muted");
+        else
+            snprintf(name, sizeof name, "slynxbar-sound-%d", waves);
     } else if (k->kind == K_CLIP) {
-        draw_clipboard(c, a, ix, iy, px, &t->fg, bg);
-    } else if (k->kind == K_BAT) {      /* red when low on battery (slynx-power's warning level) */
+        snprintf(name, sizeof name, "slynxbar-clipboard");
+    } else if (k->kind == K_BAT) {      /* low on battery (slynx-power's warning level): the theme's red */
+        const Battery *b = &B.battery;
         int low = sx_setting_int("power", "low-warn", 10, 0, 100);
-        const XftColor *ink = !B.battery.plugged && B.battery.percent <= low ? &t->danger : &t->fg;
-        draw_battery(c, a, ix, iy, px, &B.battery, ink, ink, bg);   /* low: all of it red */
+        int cells = b->percent >= 88 ? 4 : b->percent >= 63 ? 3 : b->percent >= 38 ? 2 : b->percent >= 13 ? 1 : 0;
+        if (!b->plugged && b->percent <= low)
+            snprintf(name, sizeof name, "slynxbar-battery-low");
+        else
+            snprintf(name, sizeof name, "slynxbar-battery-%d%s", cells,
+                     b->charging ? "-charging" : b->plugged ? "-plugged" : "");
     }
+    SxImage *im = *name ? status_icon(name) : NULL;
+    if (im)
+        sx_image_draw(c, im, ix, iy, px, px);
 }
 
 /* the status cells' words, by the pointer */
@@ -509,8 +415,9 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
         }
         int is = icon_px(), pad = sx_px(a, 6);
         int ix = standing() || !k->text[0] ? w->x + (w->w - is) / 2 : w->x + pad;
-        if (k->img)                     /* no player: the note dim */
-            sx_image_draw_faded(c, k->img, ix, w->y + (w->h - is) / 2, is, is, music_count() ? 100 : 45);
+        SxImage *note = status_icon(music_count() ? "slynxbar-music" : "slynxbar-music-none");
+        if (note)                       /* no player: the note faint */
+            sx_image_draw(c, note, ix, w->y + (w->h - is) / 2, is, is);
         if (!standing() && k->text[0]) {
             char fit[300];
             XftFont *f = bar_font();
@@ -2610,6 +2517,26 @@ static void on_settings(SxApp *a, const char *prog, void *data)
     clock_restart();
 }
 
+/* another theme: the icons in its colours */
+static void load_menu_icon(void)
+{
+    if (B.s->img)
+        sx_image_free(B.s->img);
+    B.s->img = sx_icon_load(B.a, "slynx", icon_px());      /* the menu button: slynx's lynx */
+    if (!B.s->img)
+        B.s->img = sx_icon_load(B.a, "slynxnav", icon_px());   /* an older icon theme: the menu's own */
+    if (!B.s->img)
+        B.s->img = sx_icon_letter(B.a, "s", icon_px(), B.s->letter);
+}
+
+static void on_theme(SxApp *a, void *data)
+{
+    (void) a; (void) data;
+    status_icons_forget();
+    load_menu_icon();
+    sx_window_relayout(B.win);
+}
+
 int main(int argc, char **argv)
 {
     signal(SIGCHLD, SIG_IGN);
@@ -2679,11 +2606,7 @@ int main(int argc, char **argv)
     (void) sh;
     B.apps = sx_programs_load(&B.n_apps);
     B.s = cell_new(K_S, 0);
-    B.s->img = sx_icon_load(B.a, "slynx", icon_px());      /* the menu button: slynx's lynx */
-    if (!B.s->img)
-        B.s->img = sx_icon_load(B.a, "slynxnav", icon_px());   /* an older icon theme: the menu's own */
-    if (!B.s->img)
-        B.s->img = sx_icon_letter(B.a, "s", icon_px(), B.s->letter);
+    load_menu_icon();
     read_pins();
     B.clock = sx_label_new(B.win, _("00:00"), standing() || bar_font() != B.a->font ? SX_LABEL_SMALL : SX_LABEL_NORMAL);
     B.clock2 = sx_label_new(B.win, "", SX_LABEL_SMALL);
@@ -2694,7 +2617,6 @@ int main(int argc, char **argv)
     B.bat = cell_new(K_BAT, 0);
     B.kbd = cell_new(K_KBD, 0);
     B.music = cell_new(K_MUSIC, 0);
-    B.music->img = sx_icon_load(B.a, "audio-x-generic", icon_px());
     int xkb_op, xkb_err, xkb_maj = XkbMajorVersion, xkb_min = XkbMinorVersion;
     if (XkbQueryExtension(B.a->dpy, &xkb_op, &B.xkb_event, &xkb_err, &xkb_maj, &xkb_min))
         XkbSelectEventDetails(B.a->dpy, XkbUseCoreKbd, XkbStateNotify, XkbGroupStateMask, XkbGroupStateMask);
@@ -2712,6 +2634,7 @@ int main(int argc, char **argv)
     XSelectInput(B.a->dpy, B.a->root, PropertyChangeMask | SubstructureNotifyMask);
     B.a->on_other = on_other;
     B.a->on_settings = on_settings;
+    B.a->on_theme = on_theme;
     status_start(B.a, status_changed);
     status_show();
     B.win->layout = layout;

@@ -514,6 +514,71 @@ CATS = {
 }
 
 
+# slynxbar's status (status/, names of our own so no other program takes them for its own): what
+# isn't lit is drawn faint (Wi-Fi bars, sound waves); the battery's cells filled; low: the theme's
+# danger colour. The bar loads only ours, so it looks the same with any icon theme.
+WIFI = ['M15 26 H17', 'M12 22 L16 19.5 L20 22', 'M8 17 L16 12 L24 17', 'M3 12 L16 4 L29 12']   # dot … outer
+PLUG = 'M11 3 V9 M21 3 V9 M7 9 H25 V16 L19 22 H13 L7 16 Z M16 22 V29'
+LOCK = 'M21 24 H30 V30 H21 Z M23 24 V21.5 L24.5 20 H26.5 L28 21.5 V24'
+SPEAKER = 'M4 12 H10 L17 6 V26 L10 20 H4 Z'
+WAVES = ['M20.5 13 L22 16 L20.5 19', 'M23.5 10 L26 16 L23.5 22', 'M26.5 7 L29.5 16 L26.5 25']
+BODY = 'M3 13 H26 V25 H3 Z M26 17 H29 V21 H26'
+CELLS = [f'M{5.5 + i * 5.05:g} 15.5 H{9.3 + i * 5.05:g} V22.5 H{5.5 + i * 5.05:g} Z' for i in range(4)]
+BOLT = 'M18 2 L13.5 7 H18.5 L14 11.5'
+PLUG_TOP = 'M13 7 H19 V10.5 H13 Z M14.5 4 V7 M17.5 4 V7'
+NOTE = 'M12 24 V8 L25 5 V21 M12 12 L25 9 ' + circle(9, 24, 3) + ' ' + circle(22, 21, 3)
+
+
+def status_table():
+    """name: (lit, faint, filled, danger)"""
+    t = {}
+    for n in range(5):                          # 0: none lit (connecting)
+        lit, faint = ' '.join(WIFI[:n]), ' '.join(WIFI[n:])
+        t[f'slynxbar-wifi-{n}'] = (lit, faint, '', 0)
+        t[f'slynxbar-wifi-{n}-vpn'] = ((lit + ' ' + LOCK).strip(), faint, '', 0)
+    t['slynxbar-wired'] = (PLUG, '', '', 0)
+    t['slynxbar-wired-vpn'] = (PLUG + ' ' + LOCK, '', '', 0)
+    t['slynxbar-offline'] = ('M4 28 L28 4', PLUG, '', 0)
+    for n in range(4):
+        t[f'slynxbar-sound-{n}'] = (SPEAKER + ' ' + ' '.join(WAVES[:n]), ' '.join(WAVES[n:]), '', 0)
+    t['slynxbar-sound-muted'] = (SPEAKER + ' M21 12.5 L28 19.5 M28 12.5 L21 19.5', '', '', 0)
+    t['slynxbar-sound-none'] = ('', SPEAKER + ' ' + ' '.join(WAVES), '', 0)
+    for n in range(5):
+        cells = ' '.join(CELLS[:n])
+        t[f'slynxbar-battery-{n}'] = (BODY, '', cells, 0)
+        t[f'slynxbar-battery-{n}-charging'] = (BODY + ' ' + BOLT, '', cells, 0)
+        t[f'slynxbar-battery-{n}-plugged'] = (BODY + ' ' + PLUG_TOP, '', cells, 0)
+    t['slynxbar-battery-low'] = (BODY, '', CELLS[0], 1)
+    t['slynxbar-clipboard'] = ('M7 5 H25 V29 H7 Z M12 3 H20 V8 H12 Z M11 14 H21 M11 18 H21 M11 22 H17', '', '', 0)
+    t['slynxbar-music'] = (NOTE, '', '', 0)
+    t['slynxbar-music-none'] = ('', NOTE, '', 0)
+    return t
+
+
+def status_svg(entry, width):
+    lit, faint, filled, danger = entry
+    line = (f'fill="none" stroke="{{}}" stroke-width="{width}" stroke-linejoin="miter" stroke-linecap="square" '
+            'stroke-miterlimit="10"')
+    ink = 'currentColor" class="slynx-danger' if danger else 'url(#g)'
+    paths = ''
+    if faint:
+        paths += f'\n  <path d="{faint}" {line.format(ink)} stroke-opacity="0.3"/>'
+    if lit:
+        paths += f'\n  <path d="{lit}" {line.format(ink)}/>'
+    if filled:
+        paths += f'\n  <path d="{filled}" fill="{ink}" stroke="none"/>'
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <!-- slynx icon, drawn by tools/icons/draw.py (docs/icons.md) -->
+  <defs>
+    <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="29" y2="29">
+      <stop offset="0" class="slynx-1" stop-color="currentColor"/>
+      <stop offset="1" class="slynx-2" stop-color="currentColor"/>
+    </linearGradient>
+  </defs>{paths}
+</svg>
+'''
+
+
 def svg(d, width):
     fill = ''
     if isinstance(d, tuple):
@@ -564,6 +629,10 @@ def main():
             write('scalable/' + ctx, name, svg(d, 1.5))
             write('scalable-light/' + ctx, name, svg(d, 1.0))
             n += 1
+    for name, entry in status_table().items():
+        write('scalable/status', name, status_svg(entry, 1.5))
+        write('scalable-light/status', name, status_svg(entry, 1.0))
+        n += 1
     for ch in 'abcdefghijklmnopqrstuvwxyz0123456789':
         write('scalable/letters', ch, letter(ch, 1.2))
         write('scalable-light/letters', ch, letter(ch, 0.8))
