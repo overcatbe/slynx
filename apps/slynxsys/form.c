@@ -435,6 +435,17 @@ void form_fill(SysForm *f, SxWidget *control, int least, int room)
     }
 }
 
+/* a list down to the window's bottom however few its rows (folded sections still reach it): at
+ * least `least` */
+void form_fill_down(SysForm *f, SxWidget *control, int least)
+{
+    Row *r = add(f, R_WIDE, NULL, control);
+    if (r) {
+        r->height = least;
+        r->fill_room = 3;
+    }
+}
+
 /* ---- the bar under a growing box: dragged, the box is as tall as you pull it; a double click:
  * growing again ---- */
 /* form_grow's bar under a text box (libslynx's grip): dragged, the box's height (the row's fixed);
@@ -769,6 +780,8 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
                     } else if (r->fill_room == 2) {    /* a text box: never less than least */
                         h = least + (ex > 0 ? ex : 0);
                         n_grow[r->col]++;
+                    } else if (r->fill_room == 3 && ex >= 0) {     /* down to the bottom, rows or not */
+                        h = least + ex;
                     } else if (ex < 0) {               /* the page scrolls anyway: all its rows, no box in a box */
                         int most = f->view_h * 2 / 3;
                         h = natural > ch ? (natural < most ? natural : most) : least;

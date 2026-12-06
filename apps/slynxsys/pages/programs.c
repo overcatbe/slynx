@@ -1386,14 +1386,14 @@ static void build_bar(SysForm *f)
     BP.fold = sx_fold_new(win);
     sx_widget_on_change(BP.fold, on_tick, NULL);
     sx_fold_on_drag(BP.fold, on_drag, NULL);
-    form_fill(f, BP.fold, 360, 0);
+    form_fill_down(f, BP.fold, 360);
     form_column(f, 1);
     form_heading(f, N_("This bar"));
     BP.tree = sx_tree_new(win);
     sx_tree_sections(BP.tree, 1);
     sx_widget_on_change(BP.tree, on_tree, NULL);
     sx_tree_on_menu(BP.tree, on_tree_menu, NULL);
-    form_fill(f, BP.tree, 360, 60);
+    form_fill_down(f, BP.tree, 360);
     SxWidget *nd = sx_button_new(win, _("New drawer…"), SX_BUTTON_NORMAL);
     sx_widget_on_change(nd, on_new_drawer, NULL);
     form_row(f, NULL, nd);

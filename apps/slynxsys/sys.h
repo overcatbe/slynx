@@ -83,6 +83,7 @@ void form_header(SysForm *f, SxWidget *w);
 void form_full_width(SysForm *f);
 /* a list as tall as the window allows (with `room` left under it), at least `least` px */
 void form_fill(SysForm *f, SxWidget *control, int least, int room);
+void form_fill_down(SysForm *f, SxWidget *control, int least);   /* …always to the bottom, folded or not */
 void form_view_height(SysForm *f, int h);           /* main.c: the page's visible height */
 void form_grow(SysForm *f, SxWidget *control, int least);   /* a text box: least, plus what's left */
 void form_grow_height(SysForm *f, int h);
