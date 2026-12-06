@@ -22,6 +22,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -292,6 +293,33 @@ static void on_app(SxMenu *m, int item, void *data)
     launch(data);
 }
 
+/* a program in a menu; with its icon when slynxsys → slynxnav says so (off unless switched on) */
+/* a category in a menu; with its icon when the icons are on (slynx's own; a category of your own
+ * named as one of the usual ones gets that one's) */
+static void add_cat(SxMenu *m, const char *name, SxMenu *sub)
+{
+    static const char *const ICON[] = { "slynx", "applications-ai", "applications-accessories", "applications-development",
+                                        "applications-education", "applications-games", "applications-graphics",
+                                        "applications-internet", "applications-multimedia", "applications-office",
+                                        "applications-science", "preferences-system", "applications-system",
+                                        "applications-other" };
+    sx_menu_add_sub(m, name, sub);
+    if (!sx_setting_bool("nav", "icons", 0))
+        return;
+    for (int c = 0; c < SX_N_CATEGORIES && c < (int) (sizeof ICON / sizeof ICON[0]); c++)
+        if (!strcasecmp(name, SX_CATEGORIES[c]) || !strcasecmp(name, _(SX_CATEGORIES[c]))) {
+            sx_menu_icon(m, ICON[c]);
+            return;
+        }
+}
+
+static void add_app(SxMenu *m, SxProgram *a)
+{
+    sx_menu_add(m, a->name, on_app, a);
+    if (a->icon && sx_setting_bool("nav", "icons", 0))   /* read anew when the file changed: a switch counts at once */
+        sx_menu_icon(m, a->icon);
+}
+
 static void on_custom(SxMenu *m, int item, void *data)
 {
     (void) m; (void) item;
@@ -377,7 +405,7 @@ static void build_layout(SxMenu *root)
     for (int i = 0; i < CONF.n_top; i++) {
         SxProgram *a = app_by_id(CONF.top[i]);
         if (a)
-            sx_menu_add(root, a->name, on_app, a);
+            add_app(root, a);
     }
     for (int i = 0; i < CONF.n_custom; i++)
         sx_menu_add(root, CONF.custom_name[i], on_custom, CONF.custom_cmd[i]);
@@ -388,14 +416,14 @@ static void build_layout(SxMenu *root)
         for (int i = 0; i < CONF.cats[k].n; i++) {
             SxProgram *a = app_by_id(CONF.cats[k].ids[i]);
             if (a)
-                sx_menu_add(sub, a->name, on_app, a);
+                add_app(sub, a);
         }
         if (SHOW_ALL)
             for (int i = 0; i < N_APPS; i++)
                 if (!in_layout(APPS[i]->id) && !strcmp(SX_CATEGORIES[APPS[i]->cat], CONF.cats[k].name))
-                    sx_menu_add(sub, APPS[i]->name, on_app, APPS[i]);
+                    add_app(sub, APPS[i]);
         if (sx_menu_count(sub)) {
-            sx_menu_add_sub(root, CONF.cats[k].name, sub);
+            add_cat(root, CONF.cats[k].name, sub);
             any = 1;
         } else {
             sx_menu_free(sub);
@@ -411,9 +439,9 @@ static void build_layout(SxMenu *root)
             SxMenu *sub = sx_menu_new(A);
             for (int i = 0; i < N_APPS; i++)
                 if (APPS[i]->cat == c && !in_layout(APPS[i]->id))
-                    sx_menu_add(sub, APPS[i]->name, on_app, APPS[i]);
+                    add_app(sub, APPS[i]);
             if (sx_menu_count(sub)) {
-                sx_menu_add_sub(root, SX_CATEGORIES[c], sub);
+                add_cat(root, SX_CATEGORIES[c], sub);
                 any = 1;
             } else {
                 sx_menu_free(sub);
@@ -436,7 +464,7 @@ static SxMenu *build(void)
     for (int p = 0; p < CONF.n_pinned; p++)
         for (int i = 0; i < N_APPS; i++)
             if (!strcmp(APPS[i]->id, CONF.pinned[p]) && conf_is_shown(&CONF, APPS[i]->id))
-                sx_menu_add(root, APPS[i]->name, on_app, APPS[i]);
+                add_app(root, APPS[i]);
     for (int i = 0; i < CONF.n_custom; i++)
         sx_menu_add(root, CONF.custom_name[i], on_custom, CONF.custom_cmd[i]);
     sx_menu_add_separator(root);
@@ -459,9 +487,9 @@ static SxMenu *build(void)
         for (int i = 0; i < N_APPS; i++)
             if (!strcmp(conf_category(&CONF, APPS[i]), names[c]) &&
                 (SHOW_ALL || conf_is_shown(&CONF, APPS[i]->id)))
-                sx_menu_add(sub, APPS[i]->name, on_app, APPS[i]);
+                add_app(sub, APPS[i]);
         if (sx_menu_count(sub)) {
-            sx_menu_add_sub(root, names[c], sub);
+            add_cat(root, names[c], sub);
             any = 1;
         } else {
             sx_menu_free(sub);

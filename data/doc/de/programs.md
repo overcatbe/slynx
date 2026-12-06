@@ -23,7 +23,8 @@ fragen erst).
 
 Was es zeigt und in welcher Reihenfolge, stellst du in [slynxsys → Programme → slynxnav](page:desktop/slynxnav) ein: Hak Programme an oder zieh
 sie in dein Menü, sortiere es durch Ziehen, Rechtsklick dort für Kategorien. Alle zeigen im Menü
-zeigt kurz jedes Programm.
+zeigt kurz jedes Programm. Icons in the menu (zuerst aus): jedes Programm mit seinem Symbol, jede
+Kategorie mit dem von slynx.
 
 ## slynxcontrol: alles auf der Super-Taste
 

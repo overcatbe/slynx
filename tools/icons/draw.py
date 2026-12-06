@@ -494,6 +494,26 @@ NAV = {
 }
 
 
+# the menu's categories (slynxnav, with its icons switched on), named as freedesktop names them so
+# other programs find them too; AI and Settings use their slynxsys page's (spark, gear)
+CATS = {
+    'applications-accessories': 'M6 26 L8 20 L22 6 L26 10 L12 24 Z M19 9 L23 13 M8 20 L12 24',          # a pencil
+    'applications-development': 'M11 9 L4 16 L11 23 M21 9 L28 16 L21 23 M18 6 L14 26',                  # < / >
+    'applications-education': 'M2 12 L16 6 L30 12 L16 18 Z M8 15 V22 L16 26 L24 22 V15 M28 13 V20',     # a cap
+    'applications-games': 'M6 10 H26 L29 22 L25 25 L21 20 H11 L7 25 L3 22 Z M9 15 H14 M11.5 12.5 V17.5 '
+                          'M20 14 H21 M23 17 H24',                                                     # a gamepad
+    'applications-graphics': 'M3 6 H29 V26 H3 Z M3 22 L11 14 L17 20 L21 16 L29 24 ' + circle(22, 11, 2.5),  # a picture
+    'applications-internet': NAV['slynxsys-web'],                                                     # the globe
+    'applications-multimedia': 'M4 6 H28 V26 H4 Z M8 6 V26 M24 6 V26 M4 11 H8 M4 16 H8 M4 21 H8 M24 11 H28 '
+                               'M24 16 H28 M24 21 H28 M13 12 L19 16 L13 20 Z',                       # a film strip
+    'applications-office': 'M3 10 H29 V27 H3 Z M11 10 V6 H21 V10 M3 17 H29 M14 15 H18 V19 H14 Z',     # a briefcase
+    'applications-science': 'M12 4 H20 M13 4 V12 L5 26 H27 L19 12 V4 M9 19 H23',                       # a flask
+    'applications-system': NAV['slynxsys-system'],                                                    # the chip
+    'applications-other': 'M5 9 H27 V27 H5 Z M5 9 L9 5 H23 L27 9 M12 15 H20',                           # a box
+    'applications-ai': NAV['slynxsys-ai'],                                                            # the spark
+}
+
+
 def svg(d, width):
     fill = ''
     if isinstance(d, tuple):
@@ -539,7 +559,7 @@ def write(sub, name, text):
 def main():
     n = 0
     for ctx, table in (('places', PLACES), ('emblems', EMBLEMS), ('apps', APPS), ('apps', OTHERS), ('apps', COMMON), ('mimetypes', MIME),
-                       ('actions', ACTIONS), ('categories', NAV)):
+                       ('actions', ACTIONS), ('categories', NAV), ('categories', CATS)):
         for name, d in table.items():
             write('scalable/' + ctx, name, svg(d, 1.5))
             write('scalable-light/' + ctx, name, svg(d, 1.0))

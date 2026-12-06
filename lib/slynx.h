@@ -772,6 +772,7 @@ void sx_menu_add(SxMenu *m, const char *label, SxMenuAction act, void *data);
 void sx_menu_add_check(SxMenu *m, const char *label, int on, SxMenuAction act, void *data);
 void sx_menu_add_sub(SxMenu *m, const char *label, SxMenu *sub);    /* the menu owns sub from now on */
 void sx_menu_add_separator(SxMenu *m);
+void sx_menu_icon(SxMenu *m, const char *icon);   /* the item added last gets this icon (a name or a file) */
 int sx_menu_count(SxMenu *m);
 void sx_menu_size(SxMenu *m, int *w, int *h);    /* how big it opens (to put it above a bar) */
 void sx_menu_disable(SxMenu *m, int item);  /* greyed out (item: its number, sx_menu_count - 1 for the last) */

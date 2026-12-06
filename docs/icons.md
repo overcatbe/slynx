@@ -43,6 +43,13 @@ named as freedesktop's action icons so other themes have them too:
 `text-x-log` (a log), `action-unavailable` (block), `network-connect` / `network-disconnect`
 (a plug), `system-shutdown` (on at boot). Quiet until the mouse is on the row; each has a tooltip.
 
+## The menu's categories (categories/)
+
+For slynxnav with its icons on, named as freedesktop names them: applications-accessories (a
+pencil), -development (< / >), -education (a cap), -games (a gamepad), -graphics (a picture),
+-internet (the globe), -multimedia (a film strip), -office (a briefcase), -science (a flask),
+-system (the chip), -other (a box), -ai (the spark); Settings uses preferences-system (the gear).
+
 ## slynxsys' places (categories/)
 
 One icon per slynxsys area and group page, `slynxsys-<page>`: appearance (three squares in

@@ -24,6 +24,9 @@ typedef struct {
     SxMenuAction act;
     void *data;
     int off;                    /* greyed out: shown, can't be chosen */
+    char *icon;                 /* sx_menu_icon: a theme's icon name, or a file */
+    SxImage *im;                /* …read at the menu's size when first painted */
+    int im_tried;
 } Item;
 
 struct SxMenu {
@@ -86,6 +89,15 @@ void sx_menu_add_sub(SxMenu *m, const char *label, SxMenu *sub)
     sub->parent = NULL;         /* set when it opens */
 }
 
+void sx_menu_icon(SxMenu *m, const char *icon)
+{
+    if (!m->n || !icon || !*icon)
+        return;
+    Item *it = &m->items[m->n - 1];
+    free(it->icon);
+    it->icon = strdup(icon);
+}
+
 void sx_menu_add_separator(SxMenu *m)
 {
     if (m->n && m->items[m->n - 1].kind != IT_SEP)
@@ -111,6 +123,9 @@ void sx_menu_free(SxMenu *m)
         sx_after_cancel(m->app, m->strip_timer);
     for (int i = 0; i < m->n; i++) {
         free(m->items[i].label);
+        free(m->items[i].icon);
+        if (m->items[i].im)
+            sx_image_free(m->items[i].im);
         if (m->items[i].kind == IT_SUB)
             sx_menu_free(m->items[i].sub);
     }
@@ -143,10 +158,30 @@ static int has_checks(SxMenu *m)
     return 0;
 }
 
+static int has_icons(SxMenu *m)
+{
+    for (int i = 0; i < m->n; i++)
+        if (m->items[i].icon)
+            return 1;
+    return 0;
+}
+
+static int icon_px(SxApp *a)            /* an item's icon: a little taller than its letters */
+{
+    return sx_font_height(a->font) + sx_px(a, 2);
+}
+
+/* the room left of the labels: a tick's, or the icons' (every label lined up after them) */
 static int gutter(SxMenu *m)
 {
     SxApp *a = m->app;
-    return has_checks(m) ? sx_px(a, 24) : sx_px(a, a->theme.padding);
+    int g = has_checks(m) ? sx_px(a, 24) : sx_px(a, a->theme.padding);
+    if (has_icons(m)) {
+        int gi = icon_px(a) + 2 * sx_px(a, a->theme.padding);
+        if (gi > g)
+            g = gi;
+    }
+    return g;
 }
 
 /* "Label\tCtrl+N": the key after a tab is drawn on the right, dim */
@@ -288,6 +323,15 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
             sx_fill(c, &tint, 1, y, w->w - 2, ih);
         }
         int ty = y + (ih - sx_font_height(a->font)) / 2;
+        if (it->icon) {
+            int isz = icon_px(a);
+            if (!it->im && !it->im_tried) {
+                it->im = sx_icon_load(a, it->icon, isz);
+                it->im_tried = 1;
+            }
+            if (it->im)
+                sx_image_draw(c, it->im, 1 + pad, y + (ih - isz) / 2, isz, isz);
+        }
         sx_text_n(c, a->font, it->off ? &t->disabled : &t->fg, 1 + g, ty, it->label, label_len(it->label));
         const char *key = key_of(it->label);
         if (key)

@@ -437,6 +437,18 @@ static void load(SysForm *f)
     ticks_follow();
 }
 
+/* the programs' icons in the menu: off unless switched on; saved at once, slynxnav reads it the
+ * next time it opens */
+static void on_icons(SxWidget *w, void *data)
+{
+    (void) data;
+    if (sx_check_get(w))
+        sx_setting_put("nav", "icons", "on");
+    else
+        sx_setting_remove("nav", "icons");
+    sys_status(sx_settings_save(w->win->app, "nav") ? _("Saved.") : _("Couldn't write ~/.config/slynx/nav."));
+}
+
 static void build(SysForm *f)
 {
     SxWindow *win = form_window(f);
@@ -455,6 +467,9 @@ static void build(SysForm *f)
     form_fill(f, M.fold, 400, 0);      /* every header, and as much of the open one as the window has */
     form_column(f, 1);                  /* every program left, your menu right */
     form_heading(f, N_("Your menu"));
+    SxWidget *icons = sx_toggle_new(win, _("Icons in the menu"), sx_setting_bool("nav", "icons", 0));
+    sx_widget_on_change(icons, on_icons, NULL);
+    form_line_left(f, &icons, 1);
     M.tree = sx_tree_new(win);
     sx_widget_on_change(M.tree, on_tree, NULL);
     sx_tree_on_menu(M.tree, on_menu, NULL);

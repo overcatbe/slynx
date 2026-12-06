@@ -62,6 +62,10 @@ The downloads, with the full lists, are on the
 - Themes' previews look like a screen: 16:10, the wallpaper or gradient all over, a window left of
   the middle with its title bar as slynx-wm draws it (icon, title, pin, –, □, ×), a sidebar, a field
   with the focus, a switch, a list, Revert and Apply; no terminal any more.
+- slynxnav: Icons in the menu (slynxsys → Programs → slynxnav, off as it comes): each program with
+  its icon, each category with slynx's own (new: a pencil, < / >, a cap, a gamepad, a picture, the
+  globe, a film strip, a briefcase, a flask, the chip, a box), every label lined up after them.
+  libslynx menus: sx_menu_icon, an icon for an item.
 - "Root password" wherever slynx asked for "the administrator's".
   The page reads itself again when a package was installed meanwhile.
 

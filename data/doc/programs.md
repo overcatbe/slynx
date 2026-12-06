@@ -24,7 +24,8 @@ machine can: swap and resume set up), Log out, Restart and Shut down (the last t
 
 What it shows and in which order is set in [slynxsys → Programs → slynxnav](page:desktop/slynxnav): tick or drag programs
 into your menu, sort it by dragging, right click there for categories. Show all, in the menu,
-shows every program for a moment.
+shows every program for a moment. Icons in the menu (off as it comes): each program with its icon,
+each category with slynx's own.
 
 A menu longer than three quarters of the screen scrolls: the wheel, the mouse resting on the arrow
 at its top or bottom, or the keys (↑ ↓, Home, End, Page Up, Page Down). The same in every slynx menu.
