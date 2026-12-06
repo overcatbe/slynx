@@ -330,7 +330,7 @@ static void begin(DBusMessage *m)
     Q.win = sx_window_new(A, _("Administrator"), 460, 240, 400, 220, NULL, NULL, NULL);
     Q.text = sx_para_new(Q.win, *message ? message : action, SX_LABEL_NORMAL);
     char who[160];
-    snprintf(who, sizeof who, uid == 0 ? _("The password of root (the administrator):") : _("The password of %s:"),
+    snprintf(who, sizeof who, uid == 0 ? _("Root password:") : _("The password of %s:"),
              pw->pw_name);
     Q.who = sx_label_new(Q.win, who, SX_LABEL_DIM);
     Q.field = sx_entry_new(Q.win, "", "");

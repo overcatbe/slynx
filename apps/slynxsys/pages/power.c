@@ -182,7 +182,7 @@ static void boot_set(SxApp *app, int on)
     if (sx_run_async(app, argv, NULL, NULL, 0, boot_done, NULL) > 0) {
         P.boot_busy = 1;
         sx_widget_disable(P.boot, 1);
-        sys_status(_("Asking for the administrator's password …"));
+        sys_status(_("Root password needed …"));
     } else {
         boot_show();
     }

@@ -898,7 +898,7 @@ static void failed_in(const char *what, const char *dir, int err)
     if ((err == EACCES || err == EPERM) && root_offered()) {
         snprintf(ROOT_DIR, sizeof ROOT_DIR, "%s", dir);
         char q[600];
-        snprintf(q, sizeof q, _("%s: no permission here. Open this folder as root (the administrator's password) "
+        snprintf(q, sizeof q, _("%s: no permission here. Open this folder as root (root password) "
                               "to do it there?"), what);
         static const char *const B[] = { N_("Cancel"), N_("Open as root…") };
         ask(_("No permission"), q, NULL, 0, B, 2, root_answer, NULL);

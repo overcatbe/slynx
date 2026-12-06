@@ -379,7 +379,7 @@ static void service(Srv *s, const char *act)
         return;
     const char *args[] = { "service", act, s->w.service, NULL };
     char m[200];
-    snprintf(m, sizeof m, _("%s %s … (the administrator's password may be asked)"), act, s->w.service);
+    snprintf(m, sizeof m, _("%s %s … (root password needed)"), act, s->w.service);
     started(sys_root(args, NULL, job_done, NULL), m);
 }
 

@@ -176,7 +176,7 @@ static void ask_pam(int moving)
         }
         return;
     }
-    sys_status(_("Asking for the administrator's password …"));
+    sys_status(_("Root password needed …"));
 }
 
 static void moved(SxApp *app, int code, const char *out, void *data)

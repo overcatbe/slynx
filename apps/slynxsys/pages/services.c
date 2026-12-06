@@ -116,7 +116,7 @@ static void act(const char *what)
     P.busy = 1;
     char msg[160];
     /* TRANSLATORS: "stop sshd … (…)": the first %s is the service command (start, stop, restart, enable, disable) */
-    snprintf(msg, sizeof msg, _("%s %s … (the administrator's password may be asked)"), what, s->name);
+    snprintf(msg, sizeof msg, _("%s %s … (root password needed)"), what, s->name);
     sys_status(msg);
     show_picked();
 }
@@ -186,7 +186,7 @@ static void build(SysForm *f)
     sx_widget_on_change(P.list, on_pick, NULL);
     sx_list_on_action(P.list, on_action, NULL);
     form_fill(f, P.list, 300, 70);
-    form_text(f, N_("Changes need the administrator: the password is asked once and remembered a few minutes. "
+    form_text(f, N_("Changes need the root password (remembered a few minutes). "
                  "\"Can't tell\": slynx couldn't see whether it runs."));
 }
 

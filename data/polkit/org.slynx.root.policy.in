@@ -8,7 +8,7 @@
   <vendor>slynx</vendor>
   <action id="org.slynx.root.charge-limit">
     <description>Set how far the battery charges</description>
-    <message>Setting the battery's charge limit needs the administrator.</message>
+    <message>Root password needed.</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
@@ -19,7 +19,7 @@
   </action>
   <action id="org.slynx.root.charge-limit-boot">
     <description>Set the battery's charge limit at boot</description>
-    <message>Setting the battery's charge limit at boot needs the administrator.</message>
+    <message>Root password needed.</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
@@ -30,7 +30,7 @@
   </action>
   <action id="org.slynx.root.disk">
     <description>Write an image onto a USB stick or SD card</description>
-    <message>Writing onto a USB stick or SD card needs the administrator.</message>
+    <message>Root password needed.</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
@@ -41,7 +41,7 @@
   </action>
   <action id="org.slynx.root.disk-format">
     <description>Format a USB stick or SD card</description>
-    <message>Formatting a USB stick or SD card needs the administrator.</message>
+    <message>Root password needed.</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
@@ -52,7 +52,7 @@
   </action>
   <action id="org.slynx.root.services">
     <description>Start, stop, switch on or off a system service</description>
-    <message>Changing a system service needs the administrator.</message>
+    <message>Root password needed.</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
@@ -63,7 +63,7 @@
   </action>
   <action id="org.slynx.root.browsers">
     <description>Block or unblock a browser extension for everyone</description>
-    <message>Changing the browsers' policies needs the administrator.</message>
+    <message>Root password needed.</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
@@ -74,7 +74,7 @@
   </action>
   <action id="org.slynx.root.firewall">
     <description>Change the firewall</description>
-    <message>Changing the firewall needs the administrator.</message>
+    <message>Root password needed.</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
@@ -85,7 +85,7 @@
   </action>
   <action id="org.slynx.root.sshd">
     <description>Change who may log in over SSH, and how</description>
-    <message>Changing the SSH logins needs the administrator.</message>
+    <message>Root password needed.</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
@@ -96,7 +96,7 @@
   </action>
   <action id="org.slynx.root.keyring-pam">
     <description>Let the login open the slynx keyring</description>
-    <message>Letting the login open the slynx keyring needs the administrator.</message>
+    <message>Root password needed.</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
@@ -107,7 +107,7 @@
   </action>
   <action id="org.slynx.root.framecap">
     <description>Switch the frame rate limit's Xorg module</description>
-    <message>Switching the frame rate limit's Xorg module needs the administrator.</message>
+    <message>Root password needed.</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
@@ -118,7 +118,7 @@
   </action>
   <action id="org.slynx.root.wireguard">
     <description>Look at or change WireGuard</description>
-    <message>WireGuard needs the administrator.</message>
+    <message>Root password needed.</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
@@ -129,7 +129,7 @@
   </action>
   <action id="org.slynx.root.ports">
     <description>See which programs hold open ports</description>
-    <message>Naming root's programs needs the administrator.</message>
+    <message>Root password needed.</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
@@ -165,7 +165,7 @@
   </action>
   <action id="org.slynx.root.proc-end">
     <description>End a process that isn't yours</description>
-    <message>Ending a process of another user or of the system needs the administrator.</message>
+    <message>Root password needed.</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
@@ -175,8 +175,8 @@
     <annotate key="org.freedesktop.policykit.exec.argv1">proc-end</annotate>
   </action>
   <action id="org.slynx.root.updates">
-    <description>Refresh the list of updates</description>
-    <message>Refreshing the updates' list needs the administrator.</message>
+    <description>Updates: refresh the list, save slackpkg's or sbopkg's settings</description>
+    <message>Root password needed.</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>

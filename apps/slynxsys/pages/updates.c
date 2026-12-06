@@ -117,8 +117,8 @@ static int order(const void *a, const void *b)
 {
     const Upd *x = a, *y = b;
     /* new ones first, then the blacklisted (yours to do), security fixes, SlackBuilds, the rest */
-    int kx = x->isnew ? 0 : x->held ? 1 : x->security ? 2 : x->sbo ? 3 : 4;
-    int ky = y->isnew ? 0 : y->held ? 1 : y->security ? 2 : y->sbo ? 3 : 4;
+    int kx = x->isnew ? 0 : x->held ? 1 : x->security ? 2 : x->sbo ? 2 + x->sbo : 6;
+    int ky = y->isnew ? 0 : y->held ? 1 : y->security ? 2 : y->sbo ? 2 + y->sbo : 6;
     return kx != ky ? kx - ky : strcmp(x->name, y->name);
 }
 
@@ -153,6 +153,13 @@ static void filter(void)
         else
             version_of(u->have, u->name, a, sizeof a);
         version_of(u->get, u->name, b, sizeof b);
+        char vers[220];
+        if (u->sbo == 2)
+            snprintf(vers, sizeof vers, "%s", a);           /* as it is there */
+        else if (u->sbo == 3)
+            snprintf(vers, sizeof vers, _("%s · not in %s"), a, u->repo);
+        else
+            snprintf(vers, sizeof vers, "%s → %s", a, b);
         /* the description's start: its first 30 characters */
         char d[160];
         size_t at = 0;
@@ -160,9 +167,9 @@ static void filter(void)
             for (at++; (u->desc[at] & 0xC0) == 0x80; at++)
                 ;
         snprintf(d, sizeof d, "%.*s%s", (int) at, u->desc, u->desc[at] ? "…" : "");
-        snprintf(P.text[P.n_shown], sizeof P.text[0], "%s\t%s\t%s → %s\t%s%s\t%s",
+        snprintf(P.text[P.n_shown], sizeof P.text[0], "%s\t%s\t%s\t%s%s\t%s",
                  u->isnew ? _("new") : u->security ? "   " : "",     /* a security fix: the sign there */
-                 u->name, a, b, u->repo, u->held ? _(" · blacklisted") : "", d);
+                 u->name, vers, u->sbo == 3 ? "" : u->repo, u->held ? _(" · blacklisted") : "", d);
         P.rows[P.n_shown] = P.text[P.n_shown];
         P.idx[P.n_shown] = i;
         if (i == P.picked)
@@ -173,11 +180,12 @@ static void filter(void)
     /* ⓘ: the ChangeLog in a window by the row; a blacklisted one also ⤓: its file into Downloads */
     static const char *const ICON[] = { "dialog-information", "folder-download" },
                              *const TIP[] = { N_("Its ChangeLog"), N_("Download it into Downloads") };
-    static const char *const SICON[] = { "dialog-information", "utilities-terminal" },
-                             *const STIP[] = { N_("Its README"), N_("Build and install it in a terminal (sbopkg)") };
+    static const char *const SICON[] = { "dialog-information" }, *const STIP[] = { N_("Its README") };
     for (int k = 0; k < P.n_shown; k++) {
-        if (P.all[P.idx[k]].sbo)
-            sx_list_row_actions(P.list, k, SICON, STIP, 2);
+        if (P.all[P.idx[k]].sbo == 3)
+            ;                           /* not in the repository: nothing to show */
+        else if (P.all[P.idx[k]].sbo)
+            sx_list_row_actions(P.list, k, SICON, STIP, 1);
         else
             sx_list_row_actions(P.list, k, ICON, TIP, P.all[P.idx[k]].held ? 2 : 1);
         if (P.all[P.idx[k]].security && !P.all[P.idx[k]].isnew)
@@ -349,15 +357,7 @@ static void on_action(SxWidget *w, int row, int act, void *d)
         return;
     P.picked = P.idx[row];
     Upd *u = &P.all[P.picked];
-    if (act == 1 && u->sbo) {           /* sbopkg builds and installs it, as root, where you see it */
-        for (const char *c = u->name; *c; c++)
-            if (!((*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || strchr("._+-", *c)))
-                return;
-        char cmd[200];
-        snprintf(cmd, sizeof cmd, "sbopkg -i %s", u->name);
-        char *argv[] = { "slynxterm", "--hold", "-e", "su", "-c", cmd, NULL };
-        sys_spawn(argv);
-    } else if (act == 1) {
+    if (act == 1 && !u->sbo) {
         dl_start(&P.picked, 1);
     } else {
         show_picked();
@@ -382,13 +382,14 @@ static void reload(void)
     P.stamp = upd_stamp();
     form_show_group(P.form, G_NONE, !ok);
     qsort(P.all, (size_t) P.n, sizeof *P.all, order);
-    int sec = 0, held = 0, fresh = 0;
+    int sec = 0, held = 0, fresh = 0, sbo_kept = 0;
     for (int i = 0; i < P.n; i++) {
         sec += P.all[i].security && !P.all[i].held;
         held += P.all[i].held;
         fresh += P.all[i].isnew && !P.all[i].held;
+        sbo_kept += P.all[i].sbo >= 2;  /* shown, not an update */
     }
-    int ups = P.n - held - fresh;
+    int ups = P.n - held - fresh - sbo_kept;
     char when[64] = "", head[600], more[120] = "";
     if (t)
         strftime(when, sizeof when, "%e %b %Y, %H:%M", localtime(&t));
@@ -443,7 +444,7 @@ static void on_refresh(SxWidget *w, void *d)
         return;
     }
     sx_widget_disable(P.refresh, 1);
-    sys_status(_("Fetching the list from the mirror … (the administrator's password may be asked)"));
+    sys_status(_("Fetching the list from the mirror … (root password needed)"));
 }
 
 static void on_pick(SxWidget *w, void *d)
@@ -465,6 +466,100 @@ static void load(SysForm *f)
 {
     (void) f;
     reload();
+}
+
+/* ---- Edit: slackpkg's and sbopkg's own files, in a window; Save through slynx-roothelper ---- */
+static const struct {
+    const char *path, *label;
+} FILES[] = {
+    { "/etc/slackpkg/mirrors", "mirrors" },
+    { "/etc/slackpkg/blacklist", "blacklist" },
+    { "/etc/slackpkg/slackpkgplus.conf", "slackpkgplus.conf" },
+    { "/etc/sbopkg/sbopkg.conf", "sbopkg.conf" },
+    { "/etc/sbopkg/blacklist", "sbopkg blacklist" },
+};
+#define N_FILES ((int) (sizeof FILES / sizeof FILES[0]))
+
+static struct {
+    SysDialog *d;
+    int which;
+    SxWidget *text;
+    pid_t job;
+} ED = { NULL, -1, NULL, 0 };
+
+static void ed_gone(SysDialog *d, void *data)
+{
+    (void) d; (void) data;
+    ED.d = NULL;
+    ED.text = NULL;
+}
+
+static void ed_close(SxWidget *w, void *data)
+{
+    (void) w;
+    sys_dialog_close(data);
+}
+
+static void ed_saved(SxApp *app, int code, const char *out, void *data)
+{
+    (void) app; (void) data;
+    ED.job = 0;
+    char msg[400];
+    sys_root_said(code, out, "Saved.", "Not saved", msg, sizeof msg);
+    if (code != 0) {
+        if (ED.d)
+            sys_dialog_status(ED.d, msg);
+        return;
+    }
+    snprintf(msg, sizeof msg, _("%s saved."), FILES[ED.which].path);
+    sys_status(msg);
+    if (ED.d)
+        sys_dialog_close(ED.d);
+    if (sys_form_is(P.form, P.token))
+        reload();                       /* a blacklist changed: the list too */
+}
+
+static void ed_save(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    if (ED.job || !ED.text)
+        return;
+    const char *args[] = { "updates", "write", FILES[ED.which].path, NULL };
+    ED.job = sys_root(args, sx_textbox_get(ED.text), ed_saved, NULL);
+    if (ED.job < 0)
+        ED.job = 0;
+    else if (ED.d)
+        sys_dialog_status(ED.d, _("Saving … (root password needed)"));
+}
+
+static void on_edit(SxWidget *w, void *data)
+{
+    (void) w;
+    int k = (int) (long) data;
+    if (ED.d) {
+        sys_dialog_raise(ED.d);
+        return;
+    }
+    FILE *f = fopen(FILES[k].path, "r");
+    if (!f) {
+        sys_status(_("Can't read it."));
+        return;
+    }
+    static char text[256 * 1024];
+    size_t got = fread(text, 1, sizeof text - 1, f);
+    text[got] = 0;
+    fclose(f);
+    ED.which = k;
+    ED.d = sys_dialog_new(FILES[k].path, "", 900, 720, ed_gone, NULL);
+    if (!ED.d)
+        return;
+    SysForm *df = sys_dialog_form(ED.d);
+    form_full_width(df);
+    ED.text = sx_textbox_new(form_window(df), text, 22);
+    form_grow(df, ED.text, 200);
+    sys_dialog_button(ED.d, _("Close"), SX_BUTTON_NORMAL, ed_close);
+    sys_dialog_button(ED.d, _("Save"), SX_BUTTON_ACCENT, ed_save);
+    sys_dialog_ready(ED.d);
 }
 
 /* back in the window: a package installed meanwhile (sbopkg, upgradepkg), a refresh: shown now */
@@ -511,6 +606,15 @@ static void build(SysForm *f)
     form_group(f, G_SLACK);
     P.head = sx_para_new(win, "", SX_LABEL_NORMAL);
     form_wide(f, P.head);
+    SxWidget *eb[N_FILES];
+    int ne = 0;
+    for (int k = 0; k < N_FILES; k++)
+        if (access(FILES[k].path, R_OK) == 0) {   /* only the ones there */
+            eb[ne] = sx_button_new(win, FILES[k].label, SX_BUTTON_NORMAL);
+            sx_widget_on_change(eb[ne++], on_edit, (void *) (long) k);
+        }
+    if (ne)
+        form_line(f, N_("Edit"), eb, ne);
     form_group(f, G_NONE);
     form_text(f, N_("This page reads slackpkg's files (Slackware). Run slackpkg update once in a root shell, or "
                  "Refresh here."));

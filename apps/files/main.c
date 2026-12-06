@@ -4020,7 +4020,7 @@ int main(int argc, char **argv)
     sx_window_main(M.win);
     M.win->on_destroy = size_save;
     if (geteuid() == 0)
-        ROOTBAR = sx_label_new(M.win, _("You are root: every change here is made as administrator."), SX_LABEL_BOLD);
+        ROOTBAR = sx_label_new(M.win, _("You are root: every change here is made as root."), SX_LABEL_BOLD);
     if (CHOOSE) {
         CH_LABEL = sx_label_new(M.win, CHOOSE == CH_SAVE ? _("Save as") : CHOOSE == CH_FILE ? _("Choose a file: double click it, or Open")
                                        : CHOOSE == CH_FOLDER ? _("Choose a folder: pick it, then Open")

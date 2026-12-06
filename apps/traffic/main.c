@@ -373,7 +373,7 @@ static void run_guard2(const char *arg, const char *place)
     if (p < 0)
         return;
     T.job = p;
-    sx_label_set(T.status, _("Asking for the administrator's password …"));
+    sx_label_set(T.status, _("Root password needed …"));
     sx_window_relayout(T.win);
 }
 

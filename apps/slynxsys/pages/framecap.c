@@ -237,10 +237,10 @@ static int apply(SysForm *f, char *msg, int len)
     P.pid = sys_root(args, NULL, job_done, NULL);
     if (P.pid < 0) {
         P.pid = 0;
-        snprintf(msg, (size_t) len, "%s", _("Couldn't ask for the administrator's password."));
+        snprintf(msg, (size_t) len, "%s", _("Couldn't ask for the root password."));
         return 0;
     }
-    snprintf(msg, (size_t) len, "%s", _("Applying … (the administrator's password may be asked)"));
+    snprintf(msg, (size_t) len, "%s", _("Applying … (root password needed)"));
     return 1;
 }
 

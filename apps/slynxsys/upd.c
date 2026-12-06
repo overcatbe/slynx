@@ -746,22 +746,24 @@ int upd_sbo(Upd *out, int max, int *n, char *about, size_t an)
         }
         if (!f[1] || !f[2] || !f[3])
             continue;
-        char *pkg = full, rel[300], ver[96], build[32];
-        if (!sbo_find(pkg, rel, sizeof rel))
-            continue;                   /* not in this repository (yours, or gone from it) */
-        sbo_have(rel, pkg, ver, sizeof ver, build, sizeof build);
+        char *pkg = full, rel[300] = "", ver[96] = "", build[32] = "";
+        int there = sbo_find(pkg, rel, sizeof rel);
+        if (there)
+            sbo_have(rel, pkg, ver, sizeof ver, build, sizeof build);
         char ib[32];
         snprintf(ib, sizeof ib, "%.*s", (int) strcspn(f[3], "_"), f[3]);
-        if (!*ver || (!strcmp(ver, f[1]) && !strcmp(build, ib)))
-            continue;                   /* the same */
         Upd *u = &out[(*n)++];
         memset(u, 0, sizeof *u);
         snprintf(u->name, sizeof u->name, "%.95s", pkg);
         snprintf(u->have, sizeof u->have, "%.255s", e->d_name);
-        snprintf(u->get, sizeof u->get, "%.60s-%.40s-%.20s-%.20s_SBo", pkg, ver, f[2], build);
         snprintf(u->repo, sizeof u->repo, "%.47s", name);
         snprintf(u->path, sizeof u->path, "%.159s", rel);
-        u->sbo = 1;
+        /* every one shown: another version there, the same, or not in this repository (yours) */
+        u->sbo = !there || !*ver ? 3 : !strcmp(ver, f[1]) && !strcmp(build, ib) ? 2 : 1;
+        if (u->sbo == 1)
+            snprintf(u->get, sizeof u->get, "%.60s-%.40s-%.20s-%.20s_SBo", pkg, ver, f[2], build);
+        else
+            snprintf(u->get, sizeof u->get, "%.159s", e->d_name);
         describe(db, e->d_name, pkg, u->desc, sizeof u->desc);
     }
     closedir(d);

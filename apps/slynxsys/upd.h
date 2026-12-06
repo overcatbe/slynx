@@ -19,7 +19,7 @@ typedef struct {
     int isnew;                      /* not installed: what slackpkg install-new would bring */
     char path[160], ext[8];         /* where it lies under its mirror (./slackware64/a), txz; SBo: its
                                      * folder in sbopkg's local copy (system/foo) */
-    int sbo;                        /* a SlackBuild (_SBo): built here, from sbopkg's repository */
+    int sbo;                        /* a SlackBuild (_SBo): 1 another version there, 2 the same, 3 not there */
 } Upd;
 
 /* 0: slackpkg isn't set up here (not Slackware, or never updated) */
@@ -30,8 +30,8 @@ void upd_changelog(const char *full, char *out, size_t n);
 int upd_url(const Upd *u, char *out, size_t n);
 /* its MD5 from slackpkg's CHECKSUMS.md5 (signed, checked by slackpkg update); 0: not listed */
 int upd_md5(const Upd *u, char *out, size_t n);
-/* SlackBuilds: the _SBo packages installed whose version or build differs from sbopkg's active
- * repository (sbopkg.conf, its repos.d), added to out; about says which and when it was synced
+/* SlackBuilds: every _SBo package installed, against sbopkg's active repository (sbopkg.conf, its
+ * repos.d), added to out (sbo: what it found); about says which and when it was synced
  * ("SBo-git current, synced 16 Nov 2026"); 0: no sbopkg here */
 int upd_sbo(Upd *out, int max, int *n, char *about, size_t an);
 void upd_sbo_readme(const Upd *u, char *out, size_t n);    /* its README from that copy */

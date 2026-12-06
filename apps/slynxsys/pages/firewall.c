@@ -269,7 +269,7 @@ static int apply(SysForm *f, char *msg, int len)
     fw_text(&P.fw, text, sizeof text);
     J.boot = P.fw.on != P.boot_was ? P.fw.on : -1;     /* at boot as the switch says */
     start_job("apply", NULL, text);
-    snprintf(msg, (size_t) len, "%s", _("Applying … (the administrator's password may be asked)"));
+    snprintf(msg, (size_t) len, "%s", _("Applying … (root password needed)"));
     return 1;
 }
 

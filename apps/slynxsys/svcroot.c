@@ -18,6 +18,9 @@
  *   slynx-roothelper wireguard list|up NAME|down NAME|show NAME
  *                            the tunnels in /etc/wireguard (names only), wg-quick up/down, wg show
  *                            (wg never shows the private key)
+ *   slynx-roothelper updates write FILE   FILE (only slackpkg's mirrors, blacklist, slackpkgplus.conf,
+ *                            sbopkg's sbopkg.conf, blacklist; already there) anew from stdin: text,
+ *                            256 KiB at most, written beside it and moved over it, its mode kept
  *   slynx-roothelper updates refresh
  *                            slackpkg's list of packages fetched anew from the mirror (slackpkg
  *                            update), then sbopkg's copy of its repository (sbopkg -r) when sbopkg
@@ -361,6 +364,47 @@ static int ports(void)
     return 0;
 }
 
+/* ---- slackpkg's and sbopkg's own files, as you edited them in Security → Updates ---- */
+static int updates_write(const char *path)
+{
+    static const char *const OK[] = { "/etc/slackpkg/mirrors", "/etc/slackpkg/blacklist",
+                                      "/etc/slackpkg/slackpkgplus.conf", "/etc/sbopkg/sbopkg.conf",
+                                      "/etc/sbopkg/blacklist", NULL };
+    int known = 0;
+    for (int i = 0; OK[i]; i++)
+        known |= !strcmp(path, OK[i]);
+    struct stat st;
+    if (!known || lstat(path, &st) != 0 || !S_ISREG(st.st_mode)) {
+        fprintf(stderr, "slynx-roothelper: not one of slackpkg's or sbopkg's files\n");
+        return 2;
+    }
+    static char buf[256 * 1024 + 1];
+    size_t n = fread(buf, 1, sizeof buf, stdin);
+    if (n == sizeof buf) {
+        fprintf(stderr, "slynx-roothelper: too long\n");
+        return 2;
+    }
+    if (memchr(buf, 0, n)) {
+        fprintf(stderr, "slynx-roothelper: not text\n");
+        return 2;
+    }
+    char tmp[300];
+    snprintf(tmp, sizeof tmp, "%s.slynx-new", path);
+    int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, st.st_mode & 07777);
+    if (fd < 0) {
+        perror("slynx-roothelper");
+        return 1;
+    }
+    int ok = write(fd, buf, n) == (ssize_t) n && fchown(fd, st.st_uid, st.st_gid) == 0 && fsync(fd) == 0;
+    ok &= close(fd) == 0;
+    if (!ok || rename(tmp, path) != 0) {
+        unlink(tmp);
+        perror("slynx-roothelper");
+        return 1;
+    }
+    return 0;
+}
+
 /* argv run, waited for: its exit code */
 static int run_wait(char *const argv[])
 {
@@ -401,6 +445,8 @@ int sys_root(int argc, char **argv)
         return wireguard(argc, argv);
     if (argc >= 3 && !strcmp(argv[1], "firewall"))
         return firewall(argc, argv);
+    if (argc == 4 && !strcmp(argv[1], "updates") && !strcmp(argv[2], "write"))
+        return updates_write(argv[3]);
     if (argc == 3 && !strcmp(argv[1], "updates") && !strcmp(argv[2], "refresh")) {
         /* slackpkg's list, then sbopkg's copy of its repository, when sbopkg is there */
         char *v[] = { "slackpkg", "-batch=on", "-default_answer=y", "update", NULL };

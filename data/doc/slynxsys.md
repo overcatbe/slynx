@@ -3,7 +3,7 @@
 One window for the whole machine: every setting slynx has, in one place, set once. The sidebar
 has the areas, an area with several pages shows them as tabs or as a second column. The search
 on top finds a page by its name and by what is on it. Pages that save have Apply and Revert at the
-bottom; what only the administrator may change asks for the password when you do it, never before.
+bottom; what only root may change asks for the root password when you do it, never before.
 A name in colour here is a link: a click opens that page.
 
 ## Appearance: how everything looks

@@ -3,7 +3,7 @@
 Ein Fenster für den ganzen Rechner: jede Einstellung, die slynx hat, an einem Ort, einmal eingestellt. Die Seitenleiste
 hat die Bereiche, ein Bereich mit mehreren Seiten zeigt sie als Tabs oder als zweite Spalte. Die Suche
 oben findet eine Seite nach ihrem Namen und nach dem, was darauf steht. Seiten, die speichern, haben unten Übernehmen und Zurücksetzen;
-was nur der Administrator ändern darf, fragt nach dem Passwort, wenn du es tust, nie vorher.
+was nur root ändern darf, fragt nach dem Root-Passwort, wenn du es tust, nie vorher.
 Ein farbiger Name ist hier ein Link: Ein Klick öffnet diese Seite.
 
 ## Aussehen: wie alles aussieht

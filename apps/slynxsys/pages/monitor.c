@@ -332,7 +332,7 @@ static void end_it(int sig)
     snprintf(start, sizeof start, "%llu", P.sel_start);    /* checked again as root, after the password */
     const char *args[] = { "proc-end", pid, sig == SIGKILL ? "KILL" : "TERM", start, NULL };
     sys_root(args, NULL, root_done, sig == SIGKILL ? _("Killed") : _("Asked to end"));
-    sys_status(_("Asking for the administrator's password …"));
+    sys_status(_("Root password needed …"));
 }
 
 
@@ -410,7 +410,7 @@ static void build(SysForm *f)
     form_tall(f, P.list, 520);
     form_text(f, N_("Name, whose, CPU (of one core; a busy program can pass 100 %), memory, PID. On each row: ■ asks "
                  "it to stop, so it can save first; ⊘ stops it at once. Another user's or the system's needs the "
-                 "administrator's password."));
+                 "root password."));
 }
 
 const SysPage page_monitor = {

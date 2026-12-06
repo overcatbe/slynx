@@ -57,5 +57,5 @@ void root_open(SxApp *app, const char *folder)
     char *argv[] = { "pkexec", exe, (char *) folder, NULL };
     if (sx_run_async(app, argv, NULL, NULL, 0, finished, NULL) < 0)
         return;
-    files_message(_("Asking for the administrator's password…"));
+    files_message(_("Root password needed…"));
 }

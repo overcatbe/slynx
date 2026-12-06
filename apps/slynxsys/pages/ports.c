@@ -156,7 +156,7 @@ static void on_all_names(SxWidget *w, void *data)
         return;
     }
     sx_widget_disable(P.all_names, 1);
-    sys_status(_("Naming every program … (the administrator's password may be asked)"));
+    sys_status(_("Naming every program … (root password needed)"));
 }
 
 static void on_refresh(SxWidget *w, void *data)

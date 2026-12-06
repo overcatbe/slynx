@@ -593,7 +593,7 @@ static int apply(SysForm *f, char *msg, int len)
         snprintf(msg, (size_t) len, "%s", _("slynx-roothelper couldn't be started."));
         return 0;
     }
-    snprintf(msg, (size_t) len, "%s", _("Applying … (the administrator's password may be asked)"));
+    snprintf(msg, (size_t) len, "%s", _("Applying … (root password needed)"));
     return 1;
 }
 
@@ -621,7 +621,7 @@ static void root_job(const char *a2, const char *a3)
     if (P.job < 0)
         P.job = 0;
     else
-        sys_status(_("Asking for the administrator's password …"));
+        sys_status(_("Root password needed …"));
 }
 
 static void on_newdev(SxWidget *w, void *d)
@@ -865,7 +865,7 @@ static void on_code_set(SxWidget *w, void *d)
     if (P.job < 0)
         P.job = 0;
     else
-        sys_status(_("Asking for the administrator's password …"));
+        sys_status(_("Root password needed …"));
 }
 
 static void on_code_remove(SxWidget *w, void *d)

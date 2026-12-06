@@ -163,7 +163,7 @@ static void do_block(void)
     }
     P.busy = 1;
     char msg[300];
-    snprintf(msg, sizeof msg, "%s %.150s … (the administrator's password may be asked)",
+    snprintf(msg, sizeof msg, "%s %.150s … (root password needed)",
              e->blocked ? "Unblocking" : "Blocking", e->name);
     sys_status(msg);
 }

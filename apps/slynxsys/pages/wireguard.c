@@ -150,7 +150,7 @@ static void run(const char *what, const char *name)
     }
     snprintf(J.what, sizeof J.what, "%s", what);
     snprintf(J.name, sizeof J.name, "%s", name ? name : "");
-    sys_status(_("Asking … (the administrator's password may be asked)"));
+    sys_status(_("Asking … (root password needed)"));
     fill();
 }
 
@@ -299,7 +299,7 @@ static void new_make(SxWidget *w, void *data)
         n->pid = 0;
         return;
     }
-    sys_dialog_status(n->d, _("Making it … (the administrator's password may be asked)"));
+    sys_dialog_status(n->d, _("Making it … (root password needed)"));
 }
 
 static void new_copy(SxWidget *w, void *data)
