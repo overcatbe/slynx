@@ -723,6 +723,14 @@ int upd_sbo(Upd *out, int max, int *n, char *about, size_t an)
     if (stat(p, &st) == 0 || stat(SBO_DIR, &st) == 0)
         strftime(when, sizeof when, "%e %b %Y", localtime(&st.st_mtime));
     snprintf(about, an, "%s %s, synced %s", name, branch, when + (when[0] == ' '));
+    int empty = 1;                      /* no copy in it (a sync that failed): nothing to compare with */
+    DIR *cd = opendir(SBO_DIR);
+    for (struct dirent *ce; cd && empty && (ce = readdir(cd));)
+        empty = ce->d_name[0] == '.';
+    if (cd)
+        closedir(cd);
+    if (empty)
+        snprintf(about, an, "%s %s, its copy is empty (sbopkg -r fetches it)", name, branch);
     const char *db = "/var/lib/pkgtools/packages";
     DIR *d = opendir(db);
     if (!d)
@@ -747,7 +755,7 @@ int upd_sbo(Upd *out, int max, int *n, char *about, size_t an)
         if (!f[1] || !f[2] || !f[3])
             continue;
         char *pkg = full, rel[300] = "", ver[96] = "", build[32] = "";
-        int there = sbo_find(pkg, rel, sizeof rel);
+        int there = !empty && sbo_find(pkg, rel, sizeof rel);
         if (there)
             sbo_have(rel, pkg, ver, sizeof ver, build, sizeof build);
         char ib[32];
@@ -759,7 +767,7 @@ int upd_sbo(Upd *out, int max, int *n, char *about, size_t an)
         snprintf(u->repo, sizeof u->repo, "%.47s", name);
         snprintf(u->path, sizeof u->path, "%.159s", rel);
         /* every one shown: another version there, the same, or not in this repository (yours) */
-        u->sbo = !there || !*ver ? 3 : !strcmp(ver, f[1]) && !strcmp(build, ib) ? 2 : 1;
+        u->sbo = empty ? 2 : !there || !*ver ? 3 : !strcmp(ver, f[1]) && !strcmp(build, ib) ? 2 : 1;
         if (u->sbo == 1)
             snprintf(u->get, sizeof u->get, "%.60s-%.40s-%.20s-%.20s_SBo", pkg, ver, f[2], build);
         else

@@ -38,6 +38,10 @@ typedef struct {
     void *action_data;
     int hot_act;            /* the icon under the mouse in the hot row, -1 none */
     unsigned char *marks;   /* sx_list_row_mark: l->n of them, or NULL */
+    char *head;             /* sx_list_headers: the columns' names, tab between, a row above them */
+    int sort_col, sort_desc;            /* the column sorted by (-1 none), and which way */
+    void (*on_sort)(SxWidget *w, int col, int desc, void *data);
+    void *sort_data;
     struct {
         char name[64];
         int size;
@@ -48,13 +52,13 @@ typedef struct {
 
 /* a row's text with tabs between its columns: each part drawn at its column's left edge, cut to
  * its width if the list is too narrow; the last column gets the rest */
-static void draw_columns(List *l, SxCanvas *c, const XftColor *col, int x, int ty, int width, const char *s)
+/* the columns' widths as drawn (all but the last); too wide for the list: the widest give way (cut
+ * with …) until the last one has what it needs, up to a third of the width (Updates: a long version
+ * doesn't push the words away) */
+static void col_widths(List *l, int width, int cw_of[12])
 {
     SxApp *a = l->base.win->app;
-    int gap = sx_px(a, 24), cx = x, k = 0;
-    /* too wide for the list: the widest columns give way (cut with …) until the last one has what
-     * it needs, up to a third of the width (Updates: a long version doesn't push the words away) */
-    int cw_of[12], used = 0;
+    int gap = sx_px(a, 24), used = 0;
     for (int i = 0; i < l->n_cols && i < 12; i++)
         used += (cw_of[i] = l->col_w[i]) + gap;
     int want = l->last_w < width / 3 ? l->last_w : width / 3, least = sx_px(a, 40);
@@ -71,6 +75,13 @@ static void draw_columns(List *l, SxCanvas *c, const XftColor *col, int x, int t
         cw_of[widest] -= take;
         over -= take;
     }
+}
+
+static void draw_columns(List *l, SxCanvas *c, const XftColor *col, int x, int ty, int width, const char *s)
+{
+    SxApp *a = l->base.win->app;
+    int gap = sx_px(a, 24), cx = x, k = 0, cw_of[12];
+    col_widths(l, width, cw_of);
     while (*s) {
         const char *tab = strchr(s, '\t');
         int n = tab ? (int) (tab - s) : (int) strlen(s);
@@ -117,12 +128,26 @@ static void measure_columns(List *l)
         if (w > l->last_w)
             l->last_w = w;
     }
+    if (l->head) {                      /* the names fit too, with room for the sort arrow */
+        const char *s = l->head;
+        int k = 0, arrow = sx_text_width(a, a->font, " ▼");
+        for (const char *tab; (tab = strchr(s, '\t')) && k < 12; s = tab + 1, k++) {
+            int w = sx_text_measure(a, a->font, s, (int) (tab - s)) + arrow;
+            if (w > l->col_w[k])
+                l->col_w[k] = w;
+        }
+    }
     l->cols_measured = 1;
 }
 
 static int row_height(SxApp *a)
 {
     return sx_font_height(a->font) + 2 * sx_px(a, a->theme.spacing);
+}
+
+static int head_h(List *l)              /* the names' row on top, if it has one */
+{
+    return l->head ? row_height(l->base.win->app) : 0;
 }
 
 /* ---- row icons ---- */
@@ -143,7 +168,7 @@ static int acts_reserved(List *l)       /* the same width on every row, so the c
 static int bar_w(List *l)
 {
     SxWidget *w = &l->base;
-    return l->n * row_height(w->win->app) > w->h ? sx_px(w->win->app, 6) : 0;
+    return l->n * row_height(w->win->app) > w->h - head_h(l) ? sx_px(w->win->app, 6) : 0;
 }
 
 /* the box of row i's icon k, in the window */
@@ -153,7 +178,7 @@ static void act_box(List *l, int i, int k, int *x, int *y, int *bw, int *bh)
     SxApp *a = w->win->app;
     int slot = act_slot(a), n = l->acts[i].n, rh = row_height(a);
     *x = w->x + w->w - sx_px(a, 4) - bar_w(l) - (n - k) * slot;
-    *y = w->y + (i - l->top) * rh;
+    *y = w->y + head_h(l) + (i - l->top) * rh;
     *bw = slot;
     *bh = rh;
 }
@@ -249,7 +274,7 @@ void sx_list_row_actions(SxWidget *w, int row, const char *const *icons, const c
 
 static int rows_shown(List *l)
 {
-    int rh = row_height(l->base.win->app), n = l->base.h / rh;
+    int rh = row_height(l->base.win->app), n = (l->base.h - head_h(l)) / rh;
     return n > 0 ? n : 1;
 }
 
@@ -278,9 +303,9 @@ static int bar_box(List *l, int *by, int *bh)
 {
     SxWidget *w = &l->base;
     SxApp *a = w->win->app;
-    if (l->n * row_height(a) <= w->h || l->n <= 0)
+    int track = w->h - head_h(l);       /* along the rows, under the names */
+    if (l->n * row_height(a) <= track || l->n <= 0)
         return 0;
-    int track = w->h;
     *bh = track * rows_shown(l) / l->n;
     if (*bh < sx_px(a, 16))
         *bh = sx_px(a, 16);
@@ -319,10 +344,10 @@ static void list_paint(SxWidget *w, SxCanvas *c)
         follow(l);
     }
     keep_top(l);
-    int more = l->n * rh > w->h, bar = more ? sx_px(a, 6) : 0, acts = acts_reserved(l);
-    sx_canvas_clip(c, w->x, w->y, w->w, w->h);
+    int hh = head_h(l), more = l->n * rh > w->h - hh, bar = more ? sx_px(a, 6) : 0, acts = acts_reserved(l);
+    sx_canvas_clip(c, w->x, w->y + hh, w->w, w->h - hh);
     for (int i = l->top; i < l->n; i++) {
-        int y = w->y + (i - l->top) * rh;
+        int y = w->y + hh + (i - l->top) * rh;
         if (y >= w->y + w->h)
             break;
         const XftColor *text = &t->fg;
@@ -371,14 +396,35 @@ static void list_paint(SxWidget *w, SxCanvas *c)
         }
     }
     if (w->focus && l->selected >= l->top && l->selected < l->top + rows_shown(l))
-        sx_focus_ring(w, c, w->x + sx_px(a, 2), w->y + (l->selected - l->top) * rh + sx_px(a, 2),
+        sx_focus_ring(w, c, w->x + sx_px(a, 2), w->y + hh + (l->selected - l->top) * rh + sx_px(a, 2),
                       w->w - sx_px(a, 4) - bar, rh - sx_px(a, 4));
     sx_canvas_unclip(c);
+    if (l->head) {                      /* the names, the sorted one with ▲ or ▼ */
+        if (!l->cols_measured)
+            measure_columns(l);
+        char shown[600] = "";
+        const char *s = l->head;
+        for (int k = 0; *s; k++) {
+            const char *tab = strchr(s, '\t');
+            int n = tab ? (int) (tab - s) : (int) strlen(s);
+            size_t at = strlen(shown);
+            snprintf(shown + at, sizeof shown - at, "%s%.*s%s", k ? "\t" : "", n, s,
+                     k == l->sort_col ? (l->sort_desc ? " ▼" : " ▲") : "");
+            if (!tab)
+                break;
+            s = tab + 1;
+        }
+        draw_columns(l, c, &t->dim, w->x + pad, w->y + (rh - sx_font_height(a->font)) / 2, w->w - 2 * pad - bar - acts,
+                     shown);
+        XftColor line;
+        sx_rule_color(a, &line);
+        sx_fill(c, &line, w->x + pad / 2, w->y + rh - 1, w->w - pad, 1);
+    }
     if (more) {                     /* where we are in it: a bar on the right, to drag */
         int by, bh;
         bar_box(l, &by, &bh);
         int bw = l->bar_hot || l->bar_drag ? sx_px(a, 6) : sx_px(a, 3);
-        sx_fill(c, l->bar_drag ? &t->fg : &t->dim, w->x + w->w - bw - sx_px(a, 1), w->y + by, bw, bh);
+        sx_fill(c, l->bar_drag ? &t->fg : &t->dim, w->x + w->w - bw - sx_px(a, 1), w->y + hh + by, bw, bh);
     }
 }
 
@@ -406,7 +452,7 @@ static void list_size(SxWidget *w, int *width, int *height)
             widest = tw;
     }
     *width = widest + 2 * sx_px(a, a->theme.padding) + acts_reserved(l);
-    *height = l->n * row_height(a);
+    *height = l->n * row_height(a) + head_h(l);
 }
 
 static void list_motion(SxWidget *w, int x, int y)
@@ -416,7 +462,15 @@ static void list_motion(SxWidget *w, int x, int y)
         l->bar_hot = !l->bar_hot;
         sx_widget_redraw(w);
     }
-    int row = l->top + y / row_height(w->win->app);
+    if (y < head_h(l)) {                /* on the names: no row */
+        if (l->hot != -1) {
+            l->hot = l->hot_act = -1;
+            sx_tip_forget(w);
+            sx_widget_redraw(w);
+        }
+        return;
+    }
+    int row = l->top + (y - head_h(l)) / row_height(w->win->app);
     int act = act_at(l, row < l->n ? row : -1, x + w->x, y + w->y);
     if (row != l->hot || act != l->hot_act) {
         l->hot = row < l->n ? row : -1;
@@ -448,11 +502,30 @@ static void list_choose(SxWidget *w, int row, int tell)
 static void list_press(SxWidget *w, int x, int y, int button)
 {
     List *l = (List *) w;
+    int hh = head_h(l);
+    if (y < hh) {                       /* a column's name: sorted by it, again the other way */
+        if (button != Button1 || !l->on_sort)
+            return;
+        SxApp *a = w->win->app;
+        int pad = sx_px(a, a->theme.padding), gap = sx_px(a, 24), cw_of[12], cx = pad, col = 0;
+        if (!l->cols_measured)
+            measure_columns(l);
+        col_widths(l, w->w - 2 * pad - bar_w(l) - acts_reserved(l), cw_of);
+        for (int k = 0; k < l->n_cols && k < 12 && x >= cx + cw_of[k] + gap / 2; k++) {
+            cx += cw_of[k] + gap;
+            col = k + 1;
+        }
+        l->sort_desc = col == l->sort_col ? !l->sort_desc : 0;
+        l->sort_col = col;
+        sx_widget_redraw(w);
+        l->on_sort(w, col, l->sort_desc, l->sort_data);
+        return;
+    }
     if (button == Button1 && on_bar(l, x)) {    /* the bar: held, the list follows the mouse */
-        int by, bh;
+        int by, bh, body = w->h - hh;
         bar_box(l, &by, &bh);
-        if (y < by || y >= by + bh) {   /* beside it: the bar's middle jumps there first */
-            l->top = (y - bh / 2) * l->n / (w->h > 0 ? w->h : 1);
+        if (y - hh < by || y - hh >= by + bh) {     /* beside it: the bar's middle jumps there first */
+            l->top = (y - hh - bh / 2) * l->n / (body > 0 ? body : 1);
             keep_top(l);
         }
         l->bar_drag = 1;
@@ -462,7 +535,7 @@ static void list_press(SxWidget *w, int x, int y, int button)
         sx_widget_redraw(w);
         return;
     }
-    int row = l->top + y / row_height(w->win->app);
+    int row = l->top + (y - hh) / row_height(w->win->app);
     int act = button == Button1 ? act_at(l, row, x + w->x, y + w->y) : -1;
     sx_tip_forget(w);
     if (act >= 0) {                     /* a row's icon: the row chosen quietly, then its action */
@@ -489,10 +562,11 @@ static void list_drag(SxWidget *w, int x, int y)
 {
     (void) x;
     List *l = (List *) w;
-    if (!l->bar_drag || w->h <= 0)
+    int body = w->h - head_h(l);
+    if (!l->bar_drag || body <= 0)
         return;
     int was = l->top;
-    l->top = l->bar_top + (int) ((long) (y - l->bar_from) * l->n / w->h);
+    l->top = l->bar_top + (int) ((long) (y - l->bar_from) * l->n / body);
     keep_top(l);
     if (l->top != was)
         sx_widget_redraw(w);
@@ -538,6 +612,7 @@ static void list_destroy(SxWidget *w)
     List *l = (List *) w;
     acts_free(l);
     free(l->marks);
+    free(l->head);
     for (int i = 0; i < l->n_icons; i++)
         sx_image_free(l->icons[i].im);
     for (int i = 0; i < l->n; i++)
@@ -554,6 +629,7 @@ SxWidget *sx_list_new(SxWindow *win, const char *const *items, int n, int select
 {
     List *l = calloc(1, sizeof *l);
     l->base.cls = &LIST;
+    l->sort_col = -1;
     l->base.visible = l->base.focusable = 1;
     l->items = calloc(n > 0 ? n : 1, sizeof *l->items);
     for (int i = 0; i < n; i++)
@@ -832,4 +908,31 @@ void sx_list_on_menu(SxWidget *w, void (*cb)(SxWidget *w, int row, void *data), 
 {
     ((List *) w)->on_menu = cb;
     ((List *) w)->menu_data = data;
+}
+
+void sx_list_headers(SxWidget *w, const char *const *names, int n)
+{
+    List *l = (List *) w;
+    free(l->head);
+    l->head = NULL;
+    if (n > 0) {
+        size_t len = 1;
+        for (int i = 0; i < n; i++)
+            len += strlen(sx_tr(names[i])) + 1;
+        l->head = calloc(1, len);
+        for (int i = 0; i < n; i++) {
+            if (i)
+                strcat(l->head, "\t");
+            strcat(l->head, sx_tr(names[i]));
+        }
+    }
+    l->cols_measured = 0;
+    sx_widget_redraw(w);
+}
+
+void sx_list_on_sort(SxWidget *w, void (*cb)(SxWidget *w, int col, int desc, void *data), void *data)
+{
+    List *l = (List *) w;
+    l->on_sort = cb;
+    l->sort_data = data;
 }

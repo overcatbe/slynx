@@ -34,11 +34,15 @@ The downloads, with the full lists, are on the
   SlackBuilds (_SBo) against sbopkg's active repository, read from sbopkg.conf and its repos.d
   (SBo 15.0, or Ponce's SBo-git current, …): a different version or build is listed, with its
   README. Every _SBo package is listed, the same ones with their version, those not in it
-  marked. Refresh syncs sbopkg's copy too (sbopkg -r).
+  marked.
 - Updates: Edit opens slackpkg's mirrors, blacklist, slackpkgplus.conf and sbopkg's sbopkg.conf,
   blacklist (the ones there) in a window: lines in use in the accent, comments quiet, and "Only
   active lines" to see just those; Save writes it through slynx-roothelper.
 - Text boxes' bars can be dragged too (the layout editor, notes …), like the lists'.
+- Lists can have a row of their columns' names; a click sorts by that column, again the other way
+  (Updates: name, version, source, description). Updates: your SlackBuilds right under the new
+  packages, "SBo" in front; › on a newer one updates it in a terminal (sbopkg -i); ⓘ is always the
+  last icon. "Download all blacklisted" is gone again: ⤓ per package.
 - "Root password" wherever slynx asked for "the administrator's".
   The page reads itself again when a package was installed meanwhile.
 

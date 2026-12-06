@@ -9,12 +9,14 @@
  * the distro's normal update window): the page names the system and opens
  * its own updater (GNOME Software, Discover, Update Manager, Pamac …), or, with none installed, a
  * terminal with its usual command (apt, dnf, pacman, zypper …), which asks for the password there. */
+#define _GNU_SOURCE                     /* strverscmp */
 #include "../sys.h"
 #include "../upd.h"
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -29,7 +31,7 @@ static struct {
     int idx[UPD_MAX], n_shown;
     char (*text)[700];
     const char *rows[UPD_MAX];
-    SxWidget *head, *search, *refresh, *dl_all, *list, *name, *what, *log;
+    SxWidget *head, *search, *refresh, *list, *name, *what, *log;
     long long stamp;            /* upd_stamp when read: back in the window, read again if it moved */
 } P;
 
@@ -116,10 +118,36 @@ static void on_open_updater(SxWidget *w, void *d)
 static int order(const void *a, const void *b)
 {
     const Upd *x = a, *y = b;
-    /* new ones first, then the blacklisted (yours to do), security fixes, SlackBuilds, the rest */
-    int kx = x->isnew ? 0 : x->held ? 1 : x->security ? 2 : x->sbo ? 2 + x->sbo : 6;
-    int ky = y->isnew ? 0 : y->held ? 1 : y->security ? 2 : y->sbo ? 2 + y->sbo : 6;
+    /* new ones first, your SlackBuilds (newer ones first), the blacklisted (yours to do), security
+     * fixes, the rest */
+    int kx = x->isnew ? 0 : x->sbo ? x->sbo : x->held ? 4 : x->security ? 5 : 6;
+    int ky = y->isnew ? 0 : y->sbo ? y->sbo : y->held ? 4 : y->security ? 5 : 6;
     return kx != ky ? kx - ky : strcmp(x->name, y->name);
+}
+
+/* sorted by a column's name (the list's names row): 0 as above, else name, version, source, words */
+static int SORT_COL, SORT_DESC;
+
+static void version_of(const char *full, const char *name, char *out, size_t n);
+
+static int by_column(const void *a, const void *b)
+{
+    const Upd *x = a, *y = b;
+    int r = 0;
+    if (SORT_COL == 1)
+        r = strcasecmp(x->name, y->name);
+    else if (SORT_COL == 2) {
+        char vx[96], vy[96];
+        version_of(x->have, x->name, vx, sizeof vx);
+        version_of(y->have, y->name, vy, sizeof vy);
+        r = strverscmp(vx, vy);
+    } else if (SORT_COL == 3)
+        r = strcmp(x->repo, y->repo);
+    else if (SORT_COL == 4)
+        r = strcasecmp(x->desc, y->desc);
+    if (SORT_DESC)
+        r = -r;                         /* the other way: that column only */
+    return r ? r : order(a, b);
 }
 
 /* "openssl-3.5.2-x86_64-1" → "3.5.2" */
@@ -168,7 +196,7 @@ static void filter(void)
                 ;
         snprintf(d, sizeof d, "%.*s%s", (int) at, u->desc, u->desc[at] ? "…" : "");
         snprintf(P.text[P.n_shown], sizeof P.text[0], "%s\t%s\t%s\t%s%s\t%s",
-                 u->isnew ? _("new") : u->security ? "   " : "",     /* a security fix: the sign there */
+                 u->isnew ? _("new") : u->sbo ? "SBo" : u->security ? "   " : "",     /* a security fix: the sign */
                  u->name, vers, u->sbo == 3 ? "" : u->repo, u->held ? _(" · blacklisted") : "", d);
         P.rows[P.n_shown] = P.text[P.n_shown];
         P.idx[P.n_shown] = i;
@@ -178,16 +206,25 @@ static void filter(void)
     }
     sx_list_set_items(P.list, P.rows, P.n_shown, sel);
     /* ⓘ: the ChangeLog in a window by the row; a blacklisted one also ⤓: its file into Downloads */
-    static const char *const ICON[] = { "dialog-information", "folder-download" },
-                             *const TIP[] = { N_("Its ChangeLog"), N_("Download it into Downloads") };
+    /* ⓘ always last, so it's one column; ⤓ or › before it */
+    static const char *const ICON[] = { "dialog-information" }, *const TIP[] = { N_("Its ChangeLog") };
+    static const char *const DICON[] = { "folder-download", "dialog-information" },
+                             *const DTIP[] = { N_("Download it into Downloads"), N_("Its ChangeLog") };
     static const char *const SICON[] = { "dialog-information" }, *const STIP[] = { N_("Its README") };
+    static const char *const UICON[] = { "media-playback-start", "dialog-information" },
+                             *const UTIP[] = { N_("Update it in a terminal (sbopkg -i)"), N_("Its README") };
     for (int k = 0; k < P.n_shown; k++) {
-        if (P.all[P.idx[k]].sbo == 3)
+        Upd *u = &P.all[P.idx[k]];
+        if (u->sbo == 3)
             ;                           /* not in the repository: nothing to show */
-        else if (P.all[P.idx[k]].sbo)
+        else if (u->sbo == 1)
+            sx_list_row_actions(P.list, k, UICON, UTIP, 2);
+        else if (u->sbo)
             sx_list_row_actions(P.list, k, SICON, STIP, 1);
+        else if (u->held)
+            sx_list_row_actions(P.list, k, DICON, DTIP, 2);
         else
-            sx_list_row_actions(P.list, k, ICON, TIP, P.all[P.idx[k]].held ? 2 : 1);
+            sx_list_row_actions(P.list, k, ICON, TIP, 1);
         if (P.all[P.idx[k]].security && !P.all[P.idx[k]].isnew)
             sx_list_row_mark(P.list, k, SX_MARK_WARN);
     }
@@ -264,8 +301,6 @@ static void dl_done(SxApp *app, int code, const char *out, void *data)
         snprintf(msg, sizeof msg, _("%d of %d in Downloads, checksums OK."), DL.ok, DL.n);
     sys_status(msg);
     DL.n = 0;
-    if (sys_form_is(P.form, P.token) && P.dl_all)
-        sx_widget_disable(P.dl_all, 0);
 }
 
 static void dl_next(void)
@@ -314,20 +349,9 @@ static void dl_start(const int *which, int n)
         sys_status(_("No mirror to download from (slackpkg's is local, or not set)."));
         return;
     }
-    if (P.dl_all)
-        sx_widget_disable(P.dl_all, 1);
     dl_next();
 }
 
-static void on_dl_all(SxWidget *w, void *data)
-{
-    (void) w; (void) data;
-    int which[64], n = 0;
-    for (int i = 0; i < P.n && n < 64; i++)
-        if (P.all[i].held)
-            which[n++] = i;
-    dl_start(which, n);
-}
 
 /* the chosen one's ChangeLog, in a window by its row */
 static void show_picked(void)
@@ -357,7 +381,16 @@ static void on_action(SxWidget *w, int row, int act, void *d)
         return;
     P.picked = P.idx[row];
     Upd *u = &P.all[P.picked];
-    if (act == 1 && !u->sbo) {
+    int first_of_two = act == 0 && (u->held || u->sbo == 1);   /* ⤓ or ›; ⓘ is the last */
+    if (first_of_two && u->sbo == 1) {  /* sbopkg updates it, as root, where you see it */
+        for (const char *c = u->name; *c; c++)
+            if (!((*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || strchr("._+-", *c)))
+                return;
+        char cmd[200];
+        snprintf(cmd, sizeof cmd, "sbopkg -i %s", u->name);
+        char *argv[] = { "slynxterm", "--hold", "-e", "su", "-c", cmd, NULL };
+        sys_spawn(argv);
+    } else if (first_of_two) {
         dl_start(&P.picked, 1);
     } else {
         show_picked();
@@ -381,7 +414,7 @@ static void reload(void)
         upd_sbo(P.all, UPD_MAX, &P.n, sbo_about, sizeof sbo_about);
     P.stamp = upd_stamp();
     form_show_group(P.form, G_NONE, !ok);
-    qsort(P.all, (size_t) P.n, sizeof *P.all, order);
+    qsort(P.all, (size_t) P.n, sizeof *P.all, SORT_COL > 0 || SORT_DESC ? by_column : order);
     int sec = 0, held = 0, fresh = 0, sbo_kept = 0;
     for (int i = 0; i < P.n; i++) {
         sec += P.all[i].security && !P.all[i].held;
@@ -407,10 +440,9 @@ static void reload(void)
                  sec, more, held ? _(", plus the blacklisted") : "", when);
     if (*sbo_about) {                   /* what the SlackBuilds are compared with */
         size_t hl = strlen(head);
-        snprintf(head + hl, sizeof head - hl, _("   SlackBuilds: %s."), sbo_about);
+        snprintf(head + hl, sizeof head - hl, _("\nSlackBuilds: %s."), sbo_about);
     }
     sx_para_set(P.head, head);
-    sx_widget_show(P.dl_all, held > 0);
     P.picked = -1;
     filter();
 }
@@ -611,6 +643,16 @@ static void focus(SysForm *f)
         reload();
 }
 
+static void on_sort(SxWidget *w, int col, int desc, void *data)
+{
+    (void) w; (void) data;
+    SORT_COL = col;
+    SORT_DESC = desc;
+    qsort(P.all, (size_t) P.n, sizeof *P.all, SORT_COL > 0 || SORT_DESC ? by_column : order);
+    P.picked = -1;
+    filter();
+}
+
 static void build(SysForm *f)
 {
     SxWindow *win = form_window(f);
@@ -666,12 +708,12 @@ static void build(SysForm *f)
     P.refresh = sx_button_new(win, _("Refresh"), SX_BUTTON_NORMAL);
     sx_widget_on_change(P.refresh, on_refresh, NULL);
     sx_widget_disable(P.refresh, JOB != 0);
-    P.dl_all = sx_button_new(win, _("Download all blacklisted"), SX_BUTTON_NORMAL);
-    sx_widget_on_change(P.dl_all, on_dl_all, NULL);
-    sx_widget_disable(P.dl_all, DL.n != 0);
-    SxWidget *top[] = { P.dl_all, P.refresh };
-    form_item(f, P.search, top, 2);
+    SxWidget *top[] = { P.refresh };
+    form_item(f, P.search, top, 1);
     P.list = sx_list_new(win, NULL, 0, -1);
+    static const char *const HEAD[] = { "", N_("Name"), N_("Version"), N_("Source"), N_("Description") };
+    sx_list_headers(P.list, HEAD, 5);
+    sx_list_on_sort(P.list, on_sort, NULL);
     sx_widget_on_change(P.list, on_pick, NULL);
     sx_list_on_action(P.list, on_action, NULL);
     form_fill(f, P.list, 200, 20);

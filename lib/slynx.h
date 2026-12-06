@@ -529,6 +529,10 @@ void sx_list_row_actions(SxWidget *w, int row, const char *const *icons, const c
  * clears them): SX_MARK_WARN, a yellow triangle with "!" (a security fix) */
 enum { SX_MARK_NONE, SX_MARK_WARN };
 void sx_list_row_mark(SxWidget *w, int row, int mark);
+/* a row of the columns' names above them; a click on one calls cb (sorted by col, desc: the other
+ * way round; a second click turns it), the program sorts its rows and sets them anew */
+void sx_list_headers(SxWidget *w, const char *const *names, int n);
+void sx_list_on_sort(SxWidget *w, void (*cb)(SxWidget *w, int col, int desc, void *data), void *data);
 int sx_list_get(SxWidget *w);
 void sx_list_set(SxWidget *w, int selected);
 void sx_list_set_items(SxWidget *w, const char *const *items, int n, int selected);

@@ -23,8 +23,7 @@
  *                            256 KiB at most, written beside it and moved over it, its mode kept
  *   slynx-roothelper updates refresh
  *                            slackpkg's list of packages fetched anew from the mirror (slackpkg
- *                            update), then sbopkg's copy of its repository (sbopkg -r) when sbopkg
- *                            is there; nothing is installed
+ *                            update); nothing is installed
  *   slynx-roothelper ports      which program holds which socket ("INODE PROGRAM" lines): read only,
  *                            for Security → Open ports, which can't look into root's processes
  *
@@ -405,23 +404,6 @@ static int updates_write(const char *path)
     return 0;
 }
 
-/* argv run, waited for: its exit code */
-static int run_wait(char *const argv[])
-{
-    fflush(NULL);
-    pid_t p = fork();
-    if (p < 0)
-        return 1;
-    if (p == 0) {
-        execvp(argv[0], argv);
-        _exit(127);
-    }
-    int st;
-    while (waitpid(p, &st, 0) < 0)
-        if (errno != EINTR)
-            return 1;
-    return WIFEXITED(st) ? WEXITSTATUS(st) : 1;
-}
 
 static int execute(char *const argv[])
 {
@@ -448,14 +430,10 @@ int sys_root(int argc, char **argv)
     if (argc == 4 && !strcmp(argv[1], "updates") && !strcmp(argv[2], "write"))
         return updates_write(argv[3]);
     if (argc == 3 && !strcmp(argv[1], "updates") && !strcmp(argv[2], "refresh")) {
-        /* slackpkg's list, then sbopkg's copy of its repository, when sbopkg is there */
+        /* slackpkg's list only: sbopkg's sync stays yours (for SBo-git current it deletes its
+         * copy first and clones it anew) */
         char *v[] = { "slackpkg", "-batch=on", "-default_answer=y", "update", NULL };
-        if (access("/usr/sbin/sbopkg", X_OK) != 0)
-            return execute(v);
-        int a = run_wait(v);
-        char *s[] = { "/usr/sbin/sbopkg", "-r", NULL };
-        int b = run_wait(s);
-        return a ? a : b;
+        return execute(v);
     }
     if (argc == 5 && !strcmp(argv[1], "browser"))
         return browser(argv[2], argv[3], argv[4]);

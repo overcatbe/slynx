@@ -100,8 +100,8 @@ They're files in ~/.config/slynx/tools.
   packages first, then the blacklisted (⤓ downloads one into Downloads, checked against slackpkg's
   checksums; "Download all blacklisted" all of them), security fixes (⚠), your SlackBuilds whose
   version or build differs from sbopkg's active repository (the line on top says which, and when
-  it was synced; a terminal builds one with sbopkg -i), the rest. Refresh fetches slackpkg's list
-  and syncs sbopkg's copy. Elsewhere the system's own updater.
+  it was synced; › updates one in a terminal with sbopkg -i), the rest. Refresh fetches slackpkg's
+  list. Elsewhere the system's own updater.
 - [Passwords & keyring](page:security/keyring): the keyring, where programs keep their own secrets, and everything in it (Chromium's entry folds open to its saved logins): Switch it off… or Delete it…
   (from the next login; it asks first and says who keeps programs' secrets then).
 

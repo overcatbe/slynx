@@ -98,8 +98,8 @@ aus, bevor du speicherst. Sie sind Dateien in ~/.config/slynx/tools.
   Pakete zuerst, dann die gesperrten (⤓ lädt eines in Downloads, geprüft mit slackpkgs Prüfsummen;
   „Download all blacklisted“ alle), Sicherheitskorrekturen (⚠), deine SlackBuilds, deren Version oder Build
   vom aktiven Repository von sbopkg abweicht (die Zeile oben sagt welches und wann es abgeglichen wurde;
-  ein Terminal baut eines mit sbopkg -i), der Rest. Refresh holt slackpkgs Liste und gleicht sbopkgs
-  Kopie ab. Anderswo das eigene Update-Programm des Systems.
+  › aktualisiert eines in einem Terminal mit sbopkg -i), der Rest. Refresh holt slackpkgs Liste.
+  Anderswo das eigene Update-Programm des Systems.
 - [Passwörter & Schlüsselbund](page:security/keyring): der Schlüsselbund, in dem Programme ihre eigenen Geheimnisse aufbewahren, und alles darin (Chromiums Eintrag klappt zu seinen gespeicherten Zugängen auf): Ausschalten… oder
   Löschen… (ab der nächsten Anmeldung; es fragt vorher und sagt, wer die Geheimnisse der Programme dann aufbewahrt).
 
