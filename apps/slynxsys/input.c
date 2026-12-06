@@ -2,7 +2,7 @@
  * Copyright (C) 2026 overcatbe */
 /* Keyboard, mouse and touchpad: read what X has now, change it, keep it in ~/.config/slynx/input.
  *
- *   layout       = us_at
+ *   layout       = my_keyboard
  *   repeat-delay = 660        ms before a held key repeats
  *   repeat-rate  = 25         repeats per second
  *   mouse-speed  = 0          -100 … 100

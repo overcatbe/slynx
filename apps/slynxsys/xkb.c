@@ -151,7 +151,7 @@ int xkb_layouts(XkbLayout *out, int max)
         out[n].own = 0;
         n++;
     }
-    /* your own: every part of the file its own entry, "us_at game", as you'd call them */
+    /* your own: every part of the file its own entry, "my_keyboard game", as you'd call them */
     int own_n = n;
     for (int i = 0; i < own_n && n < max; i++) {
         if (!out[i].own)

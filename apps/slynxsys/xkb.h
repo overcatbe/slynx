@@ -9,7 +9,7 @@
 #define XKB_MAX_VARIANTS 64
 
 typedef struct {
-    char name[32];                  /* "us", "de", "us_at" */
+    char name[32];                  /* "us", "de", "my_keyboard" */
     char variant[48];               /* yours: each part of the file its own entry ("game"); "" the main one */
     char desc[96];                  /* "English (US)" */
     int own;                        /* yours, not one X comes with */
@@ -22,7 +22,7 @@ typedef struct {
 int xkb_layouts(XkbLayout *out, int max);                    /* own ones first, then by description */
 int xkb_variants(const char *layout, XkbVariant *out, int max);   /* the first is always "" (basic) */
 const char *xkb_user_dir(void);                              /* ~/.config/xkb */
-int xkb_exists(const char *name);       /* a layout X can find: yours or X's own ("us_at_game", "de") */
+int xkb_exists(const char *name);       /* a layout X can find: yours or X's own ("my_keyboard_game", "de") */
 
 /* your own layouts: the files in ~/.config/xkb/symbols */
 int xkb_own(char names[][32], int max);

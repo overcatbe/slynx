@@ -15,10 +15,10 @@ The downloads, with the full lists, are on the
 - The layout editor takes the whole window and grows with it; Save closes it.
 - **System → Keys**: the keys 2/3, what's fixed 1/3 (each key on one line); Fixed keys (was
   "Always") as a table, the keys in bold. Remapped keys at the top right: a left Alt, Ctrl, Super
-  or Shift an active layout puts something else on (us_at: Left Alt → AltGr).
+  or Shift an active layout puts something else on (my_keyboard: Left Alt → AltGr).
 - Layouts that are gone no longer break the others: at login (and every change) a layout whose
   file is missing is left out, the rest are set, and X is only told the names of what it really
-  has. On the page such a row says "us_at_game (missing)" and isn't kept. Delete names the file
+  has. On the page such a row says "my_keyboard_game (missing)" and isn't kept. Delete names the file
   ("Delete test?") and a double click doesn't confirm it; your own layouts stay in the order you
   made them; Add a layout opens the menu instead of copying the last row.
 - Every list's bar can be dragged (Updates' 675 packages, the passwords …): it gets wider under the

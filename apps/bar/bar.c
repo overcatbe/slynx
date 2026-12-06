@@ -1145,7 +1145,7 @@ static void kbd_menu(SxWidget *cell)
     menu_show(m, cell);
 }
 
-/* the active layouts and the one in use, from X: "us_at,us_at_game" and its group; told by X when
+/* the active layouts and the one in use, from X: "my_keyboard,my_keyboard_game" and its group; told by X when
  * either changes (on_other), never asked again and again */
 static void read_kbd(void)
 {

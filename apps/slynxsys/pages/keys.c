@@ -408,7 +408,7 @@ static void keys_focus(SysForm *f)
     remap_check();
 }
 
-/* ---- remapped keys: a layout that puts something else on the left Alt, Ctrl or Super (us_at:
+/* ---- remapped keys: a layout that puts something else on the left Alt, Ctrl or Super (my_keyboard:
  * AltGr on the left Alt) takes those keys from every combination with them. Each active layout
  * looked at as X has it now ---- */
 static KeyCode key_named(XkbDescPtr x, const char *name)
@@ -441,7 +441,7 @@ static void remap_check(void)
     if (!REMAP)
         return;
     Display *d = form_window(FORM)->app->dpy;
-    /* the active layouts' names, as slynx set them: "us_at,us_at_game" */
+    /* the active layouts' names, as slynx set them: "my_keyboard,my_keyboard_game" */
     char layouts[256] = "";
     Atom type;
     int fmt;

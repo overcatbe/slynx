@@ -16,7 +16,7 @@ unsigned note_notify(DBusMessage *msg);  /* note.c */
 static int XKB_EVENT = -1, LAST_GROUP = -1;
 static unsigned BUBBLE;                 /* our last bubble: replaced by the next */
 
-/* "us_at,us_at" ",game" → the n-th: "us_at · game" */
+/* "my_keyboard,my_keyboard" ",game" → the n-th: "my_keyboard · game" */
 static void name_of(Display *d, int group, char *out, size_t n)
 {
     snprintf(out, n, "layout %d", group + 1);

@@ -5,7 +5,7 @@
 #include <X11/Xlib.h>
 
 typedef struct {
-    char layout[128];                   /* "us_at,us_at": the layouts switched between */
+    char layout[128];                   /* "my_keyboard,my_keyboard": the layouts switched between */
     char variant[128];                  /* ",game": each one's variant ("" its own) */
     char switch_key[64];                /* XKB's "grp:win_space_toggle", "" none */
     int repeat_delay, repeat_rate;      /* ms, per second */

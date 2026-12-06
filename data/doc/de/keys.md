@@ -4,7 +4,7 @@ slynx-Programme legen, was du oft tust, auf Tasten. Hier ist die Liste.
 
 ## Überall
 
-Ein linkes Alt, Strg, Super oder Umschalt, auf das eine aktive Belegung etwas anderes legt, steht auf der Seite Tasten oben rechts unter „Remapped keys“ (us_at: Left Alt → AltGr).
+Ein linkes Alt, Strg, Super oder Umschalt, auf das eine aktive Belegung etwas anderes legt, steht auf der Seite Tasten oben rechts unter „Remapped keys“ (my_keyboard: Left Alt → AltGr).
 
 | Tasten | Was |
 |---|---|

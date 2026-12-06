@@ -64,7 +64,7 @@ changes), the network, the sound, the clipboard and the date and time.
 - Sound: a click opens a small window with a volume slider, mute and the way to [Sound](page:system/sound);
   the wheel makes it louder or quieter, a middle click mutes.
 - Clipboard: shown while slynxclip runs; a click shows what you copied before (when its history is on).
-- Keyboard (add it in slynxsys → slynxbar): the layout in use, by its name (us_at, de). A click
+- Keyboard (add it in slynxsys → slynxbar): the layout in use, by its name (my_keyboard, de). A click
   lists the active layouts from [Input](page:system/input), the one in use ticked; a click on
   another switches. It follows Win + Space and every other switch at once.
 - Battery (only where there is one): how full, a bolt while it charges, a plug while it rests

@@ -103,7 +103,7 @@ static void on_own(SxWidget *w, void *data)
     show_own();
 }
 
-/* "us_at,us_at" and ",game" into rows, and back */
+/* "my_keyboard,my_keyboard" and ",game" into rows, and back */
 static void split(void)
 {
     char l[128], v[128];
