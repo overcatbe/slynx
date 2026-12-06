@@ -36,6 +36,8 @@
 #include "layout.h"
 #include "tray.h"
 #include "status.h"
+#include "music.h"
+#include <X11/XF86keysym.h>
 #include "net.h"
 #include "power.h"                      /* the battery (apps/power/battery.c, slynx-power's) */
 #include <math.h>
@@ -71,7 +73,7 @@ typedef struct {
     int ws;                             /* a window button: its workspace when it is another one, else -1 */
 } Cell;
 
-enum { K_S, K_PIN, K_TASK, K_TRAY, K_DESK, K_NET, K_SND, K_CLIP, K_DRAWER, K_CLOCK, K_MORE, K_BAT, K_KBD };
+enum { K_S, K_PIN, K_TASK, K_TRAY, K_DESK, K_NET, K_SND, K_CLIP, K_DRAWER, K_CLOCK, K_MORE, K_BAT, K_KBD, K_MUSIC };
 enum { HIDE_NEVER, HIDE_MOUSE, HIDE_SMART };
 enum { E_BOTTOM, E_TOP, E_LEFT, E_RIGHT };
 #define MAX_DESKS 8
@@ -93,7 +95,7 @@ static struct {
     LayoutEnt ent[LAYOUT_MAX];          /* what it shows, in its order (layout.c) */
     int n_ent;
     int sh_s, sh_tasks, sh_tray;        /* … so each is on it or not */
-    int sh_desks, sh_net, sh_snd, sh_clip, sh_clock, sh_bat, sh_kbd;
+    int sh_desks, sh_net, sh_snd, sh_clip, sh_clock, sh_bat, sh_kbd, sh_music;
     int grouping;                       /* the windows: one button per program */
     int desk_flyout;                    /* the mouse resting on a workspace's number: its windows, small */
     int all_desks;                      /* every bar: the other workspaces' windows too (bar 1's file) */
@@ -132,6 +134,8 @@ static struct {
     Cell *net, *snd, *clip;             /* the status, drawn by us (status.c tells what) */
     Cell *bat;                          /* the battery (shown only where there is one) */
     Cell *kbd;                          /* the keyboard layout: the active one's name */
+    Cell *music;                        /* the music playing: its icon and "artist – title" */
+    Window music_win;                   /* holds _SLYNX_MUSIC: slynxbar --music and the media keys come to it */
     int xkb_event;                      /* XKB's event number (0: no XKB) */
     char kbd_name[4][64];               /* the active layouts, as X has them (_XKB_RULES_NAMES) */
     int n_kbd, kbd_group;
@@ -239,6 +243,7 @@ static void conf_read(void)
     B.sh_clip = has[L_CLIP];
     B.sh_bat = has[L_BAT];
     B.sh_kbd = has[L_KBD];
+    B.sh_music = has[L_MUSIC];
     B.sh_clock = has[L_CLOCK];
     B.grouping = sx_setting_bool(P, "group", 0);
     B.desk_flyout = sx_setting_bool(P, "desk-flyout", 0);
@@ -496,6 +501,24 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
         status_paint(k, c, &bg);
         return;
     }
+    if (k->kind == K_MUSIC) {           /* the music: its icon, lying also "artist – title" */
+        if (w->hover || w->pressed) {
+            sx_color_mix(a, &t->surface, &t->fg, w->pressed ? t->pressed : t->hover, &bg);
+            sx_rrect(c, &bg, w->x, w->y, w->w, w->h, sx_px(a, t->radius));
+        }
+        int is = icon_px(), pad = sx_px(a, 6);
+        int ix = standing() || !k->text[0] ? w->x + (w->w - is) / 2 : w->x + pad;
+        if (k->img)
+            sx_image_draw(c, k->img, ix, w->y + (w->h - is) / 2, is, is);
+        if (!standing() && k->text[0]) {
+            char fit[300];
+            XftFont *f = bar_font();
+            int tx = ix + is + pad;
+            sx_text_fit(a, f, k->text, w->x + w->w - pad - tx, fit, sizeof fit);
+            sx_text(c, f, k->active ? &t->fg : &t->dim, tx, w->y + (w->h - sx_font_height(f)) / 2, fit);
+        }
+        return;
+    }
     if (k->kind == K_KBD) {             /* the keyboard: the active layout's name */
         if (w->hover || w->pressed) {
             sx_color_mix(a, &t->surface, &t->fg, w->pressed ? t->pressed : t->hover, &bg);
@@ -609,6 +632,17 @@ static void cell_motion(SxWidget *w, int x, int y)
         sx_tip(w, w->x, w->y, w->w, w->h, tip);
         return;
     }
+    if (k->kind == K_MUSIC) {
+        int i = music_current();
+        const MusicPlayer *p = music_player(i);
+        char tip[700];
+        if (p && p->title[0])           /* "VLC: Artist – Title" */
+            snprintf(tip, sizeof tip, "%s: %s%s%s", p->name, p->artist, p->artist[0] ? " – " : "", p->title);
+        else
+            snprintf(tip, sizeof tip, "%s", p ? p->name : _("Music"));
+        sx_tip(w, w->x, w->y, w->w, w->h, tip);
+        return;
+    }
     if (k->kind == K_KBD) {
         char tip[160];
         snprintf(tip, sizeof tip, _("Keyboard: %s · click: the active layouts"), k->text);
@@ -634,6 +668,12 @@ static void cell_size(SxWidget *w, int *width, int *height)
 {
     Cell *k = (Cell *) w;
     int px = cell_px();
+    if (k->kind == K_MUSIC && !standing()) {    /* the icon, the title up to 220 px */
+        int tw = k->text[0] ? sx_text_width(B.a, bar_font(), k->text) : 0, most = sx_px(B.a, 220);
+        *width = k->text[0] ? icon_px() + 3 * sx_px(B.a, 6) + (tw < most ? tw : most) : px;
+        *height = px;
+        return;
+    }
     if (k->kind == K_KBD && !standing()) {      /* as wide as the longest active name: it doesn't jump */
         int most = 0;
         for (int i = 0; i < B.n_kbd; i++) {
@@ -1117,6 +1157,61 @@ static void clip_menu(SxWidget *cell)
     }
     sx_menu_add_separator(m);
     sx_menu_add(m, _("slynxclip settings …"), on_page, "desktop/programs/slynxclip");
+    menu_show(m, cell);
+}
+
+/* ---- the music: the one followed, its buttons; with more players, which one ---- */
+static void on_music(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item;
+    music_send(data);
+}
+
+static void on_music_raise(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item; (void) data;
+    music_raise();
+}
+
+static void on_music_pick(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item;
+    music_follow((int) (intptr_t) data);
+}
+
+static void music_menu(SxWidget *cell)
+{
+    int cur = music_current();
+    const MusicPlayer *p = music_player(cur);
+    if (!p)
+        return;
+    SxMenu *m = menu_new();
+    char line[600];
+    if (p->title[0]) {
+        snprintf(line, sizeof line, "%s%s%s", p->artist, p->artist[0] ? " – " : "", p->title);
+        sx_menu_add(m, line, NULL, NULL);             /* what plays: to read, not to click */
+        sx_menu_disable(m, sx_menu_count(m) - 1);
+        sx_menu_add_separator(m);
+    }
+    sx_menu_add(m, p->state == MUSIC_PLAYING ? _("Pause") : _("Play"), on_music, "PlayPause");
+    if (!p->can_play && !p->can_pause)
+        sx_menu_disable(m, sx_menu_count(m) - 1);
+    sx_menu_add(m, _("Next"), on_music, "Next");
+    if (!p->can_next)
+        sx_menu_disable(m, sx_menu_count(m) - 1);
+    sx_menu_add(m, _("Previous"), on_music, "Previous");
+    if (!p->can_prev)
+        sx_menu_disable(m, sx_menu_count(m) - 1);
+    if (music_count() > 1) {
+        sx_menu_add_separator(m);
+        for (int i = 0; i < music_count(); i++)
+            sx_menu_add_check(m, music_player(i)->name, i == cur, on_music_pick, (void *) (intptr_t) i);
+    }
+    if (p->can_raise) {
+        sx_menu_add_separator(m);
+        snprintf(line, sizeof line, _("Show %s"), p->name);
+        sx_menu_add(m, line, on_music_raise, NULL);
+    }
     menu_show(m, cell);
 }
 
@@ -1669,6 +1764,10 @@ static void cell_press(SxWidget *w, int x, int y, int button)
         kbd_menu(w);
         return;
     }
+    if (k->kind == K_MUSIC && button == Button1) {
+        music_menu(w);
+        return;
+    }
     if (k->kind == K_NET && button == Button3) {
         vpn_menu(w);
         return;
@@ -1889,6 +1988,11 @@ static int ent_len(int i, int cs, int gap)
             return 0;
         sx_widget_size(&B.kbd->base, &cw, &chh);
         return standing() ? cs : cw;
+    case L_MUSIC:
+        if (!B.music->base.visible)
+            return 0;
+        sx_widget_size(&B.music->base, &cw, &chh);
+        return standing() ? cs : cw;
     case L_DESKS:   return B.n_desks ? B.n_desks * cs + (B.n_desks - 1) * gap : 0;
     case L_TRAY:    return B.n_tray ? B.n_tray * cs + (B.n_tray - 1) * gap : 0;
     case L_CLOCK:
@@ -1980,6 +2084,7 @@ static void place_ent(int i, int pos, int len, int cs, int gap, int thick)
     case L_CLIP:    put(&B.clip->base, pos, cs, cs, thick); break;
     case L_BAT:     put(&B.bat->base, pos, cs, cs, thick); break;
     case L_KBD:     put(&B.kbd->base, pos, len, cs, thick); break;
+    case L_MUSIC:   put(&B.music->base, pos, len, cs, thick); break;
     case L_WINDOWS: place_tasks(pos, len, cs, gap, thick); break;
     case L_DESKS:
         for (int k = 0; k < B.n_desks; k++, pos += cs + gap)
@@ -2301,9 +2406,12 @@ static void poll(SxApp *a, void *data)
 }
 
 /* the windows change: the list again */
+static int music_event(XEvent *ev);
 static void on_other(SxApp *a, XEvent *ev, void *data)
 {
     (void) data;
+    if (music_event(ev))
+        return;
     if (ev->type == PropertyNotify && ev->xproperty.window == a->root &&
         ev->xproperty.atom == atom("_SLYNX_BAR_SHOW") && ev->xproperty.state == PropertyNewValue) {
         /* slynxhandle's long-press (touch mode): show; it goes as usual once you are elsewhere */
@@ -2342,6 +2450,55 @@ static void on_other(SxApp *a, XEvent *ev, void *data)
 }
 
 static void status_show(void);
+static void music_changed(void);
+
+/* the widget on a bar: the players listened to; the first such bar also takes _SLYNX_MUSIC, so
+ * slynxbar --music and the media keys come to it (only to one bar: else two would toggle) */
+static const KeySym MUSIC_KEYS[] = { XF86XK_AudioPlay, XF86XK_AudioPause, XF86XK_AudioNext, XF86XK_AudioPrev };
+static void music_on(int on)
+{
+    if (!on || B.music_win)
+        return;
+    music_start(B.a, music_changed);
+    Atom sel = atom("_SLYNX_MUSIC");
+    if (XGetSelectionOwner(B.a->dpy, sel) != None)
+        return;
+    B.music_win = XCreateSimpleWindow(B.a->dpy, B.a->root, -10, -10, 1, 1, 0, 0, 0);
+    XSetSelectionOwner(B.a->dpy, sel, B.music_win, CurrentTime);
+    for (size_t i = 0; i < sizeof MUSIC_KEYS / sizeof MUSIC_KEYS[0]; i++) {
+        KeyCode kc = XKeysymToKeycode(B.a->dpy, MUSIC_KEYS[i]);
+        if (kc)
+            XGrabKey(B.a->dpy, kc, AnyModifier, B.a->root, True, GrabModeAsync, GrabModeAsync);
+    }
+}
+
+/* --music play-pause, next, previous; a media key: to the player followed */
+static int music_event(XEvent *ev)
+{
+    if (!B.music_win)
+        return 0;
+    if (ev->type == ClientMessage && ev->xclient.window == B.music_win &&
+        ev->xclient.message_type == atom("_SLYNX_MUSIC")) {
+        static const char *const M[] = { "PlayPause", "Next", "Previous" };
+        long i = ev->xclient.data.l[0];
+        if (i >= 0 && i < 3)
+            music_send(M[i]);
+        return 1;
+    }
+    if (ev->type == KeyPress) {
+        KeySym ks = XLookupKeysym(&ev->xkey, 0);
+        if (ks == XF86XK_AudioPlay || ks == XF86XK_AudioPause)
+            music_send("PlayPause");
+        else if (ks == XF86XK_AudioNext)
+            music_send("Next");
+        else if (ks == XF86XK_AudioPrev)
+            music_send("Previous");
+        else
+            return 0;
+        return 1;
+    }
+    return 0;
+}
 
 /* the battery, every 10 seconds (the kernel says nothing by itself without udev): redrawn when it
  * changed; no battery (a desktop): the cell stays away */
@@ -2370,7 +2527,31 @@ static void status_show(void)
     sx_widget_show(&B.clip->base, B.sh_clip && status_clip_running());
     sx_widget_show(&B.bat->base, B.sh_bat && B.has_battery);
     sx_widget_show(&B.kbd->base, B.sh_kbd);
+    music_on(B.sh_music);
+    sx_widget_show(&B.music->base, B.sh_music && music_count() > 0);
     sx_window_relayout(B.win);
+}
+
+/* music.c: a player came, went or plays something else */
+static void music_changed(void)
+{
+    const MusicPlayer *p = music_player(music_current());
+    char all[700];
+    if (p && p->title[0])
+        snprintf(all, sizeof all, "%s%s%s", p->artist, p->artist[0] ? " – " : "", p->title);
+    else
+        snprintf(all, sizeof all, "%s", p ? p->name : "");
+    size_t n = strlen(all), room = sizeof B.music->text - 1;
+    if (n > room) {                     /* cut whole characters only */
+        n = room;
+        while (n && ((unsigned char) all[n] & 0xC0) == 0x80)
+            n--;
+    }
+    memcpy(B.music->text, all, n);
+    B.music->text[n] = 0;
+    B.music->active = p && p->state == MUSIC_PLAYING;
+    status_show();
+    sx_widget_redraw(&B.music->base);
 }
 
 /* status.c: the network, the sound or slynxclip changed */
@@ -2442,6 +2623,32 @@ int main(int argc, char **argv)
         fprintf(stderr, "slynxbar: --bar 1 … %d\n", MAX_BARS);
         return 2;
     }
+    if (argc == 3 && !strcmp(argv[1], "--music")) {     /* for your own keys (slynxsys → Keys) */
+        static const char *const W[] = { "play-pause", "next", "previous" };
+        int what = -1;
+        for (int i = 0; i < 3; i++)
+            if (!strcmp(argv[2], W[i]))
+                what = i;
+        Display *d = what >= 0 ? XOpenDisplay(NULL) : NULL;
+        Window to = d ? XGetSelectionOwner(d, XInternAtom(d, "_SLYNX_MUSIC", False)) : None;
+        if (what < 0)
+            fprintf(stderr, "slynxbar --music play-pause | next | previous\n");
+        else if (to == None)
+            fprintf(stderr, "slynxbar: no bar shows the music widget\n");
+        else {
+            XEvent e = { 0 };
+            e.xclient.type = ClientMessage;
+            e.xclient.window = to;
+            e.xclient.message_type = XInternAtom(d, "_SLYNX_MUSIC", False);
+            e.xclient.format = 32;
+            e.xclient.data.l[0] = what;
+            XSendEvent(d, to, False, NoEventMask, &e);
+            XSync(d, False);
+        }
+        if (d)
+            XCloseDisplay(d);
+        return what >= 0 && to != None ? 0 : 1;
+    }
     ARGV = argv;
     snprintf(B.prog, sizeof B.prog, B.n == 1 ? "bar" : "bar%d", B.n);
     B.a = sx_open();
@@ -2488,6 +2695,8 @@ int main(int argc, char **argv)
     B.clip = cell_new(K_CLIP, 0);
     B.bat = cell_new(K_BAT, 0);
     B.kbd = cell_new(K_KBD, 0);
+    B.music = cell_new(K_MUSIC, 0);
+    B.music->img = sx_icon_load(B.a, "audio-x-generic", icon_px());
     int xkb_op, xkb_err, xkb_maj = XkbMajorVersion, xkb_min = XkbMinorVersion;
     if (XkbQueryExtension(B.a->dpy, &xkb_op, &B.xkb_event, &xkb_err, &xkb_maj, &xkb_min))
         XkbSelectEventDetails(B.a->dpy, XkbUseCoreKbd, XkbStateNotify, XkbGroupStateMask, XkbGroupStateMask);

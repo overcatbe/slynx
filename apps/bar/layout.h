@@ -12,7 +12,7 @@
 #define SLYNX_BAR_LAYOUT_H
 #include <stddef.h>
 
-enum { L_MENU, L_APP, L_DRAWER, L_WINDOWS, L_TRAY, L_DESKS, L_NET, L_SND, L_CLIP, L_CLOCK, L_BAT, L_KBD, L_KINDS };
+enum { L_MENU, L_APP, L_DRAWER, L_WINDOWS, L_TRAY, L_DESKS, L_NET, L_SND, L_CLIP, L_CLOCK, L_BAT, L_KBD, L_MUSIC, L_KINDS };
 
 #define LAYOUT_MAX 64           /* entries on one bar */
 #define DRAWER_MAX 12           /* programs in one drawer */

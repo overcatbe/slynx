@@ -156,7 +156,7 @@ slynx_keyring_exe = executable('slynx-keyring', 'apps/keyring/main.c', 'apps/key
 slynx_power_exe = executable('slynx-power', 'apps/power/main.c', 'apps/power/powerconf.c', 'apps/power/battery.c',
   c_args : ['-DLIBEXECDIR="' + libexecdir + '"'],
   dependencies : [slynx, dependency('dbus-1'), dependency('xscrnsaver'), dependency('xext')], install : true)
-slynxbar_exe = executable('slynxbar', 'apps/bar/bar.c', 'apps/bar/status.c', 'apps/bar/layout.c', 'apps/control/tray.c',
+slynxbar_exe = executable('slynxbar', 'apps/bar/bar.c', 'apps/bar/status.c', 'apps/bar/music.c', 'apps/bar/layout.c', 'apps/control/tray.c',
   'apps/power/battery.c',             # the battery: slynx-power's own reading
   'apps/control/launchers.c', 'apps/nav/conf.c',
   'apps/slynxsys/net.c',              # the VPNs, up and down: the Network page's own code

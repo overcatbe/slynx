@@ -888,7 +888,7 @@ static struct {
 } BP = { .shown = 1 };
 
 /* the widgets, each its own address for the tree's data */
-static const int WIDGETS[] = { L_MENU, L_WINDOWS, L_TRAY, L_DESKS, L_BAT, L_NET, L_SND, L_KBD, L_CLIP, L_CLOCK };
+static const int WIDGETS[] = { L_MENU, L_WINDOWS, L_TRAY, L_DESKS, L_BAT, L_NET, L_SND, L_KBD, L_MUSIC, L_CLIP, L_CLOCK };
 #define N_WIDGETS ((int) (sizeof WIDGETS / sizeof WIDGETS[0]))
 static const char *widget_name(int kind)
 {
@@ -900,6 +900,7 @@ static const char *widget_name(int kind)
     case L_NET:     return _("Network");
     case L_SND:     return _("Sound");
     case L_KBD:     return _("Keyboard");
+    case L_MUSIC:   return _("Music");
     case L_CLIP:    return _("Clipboard");
     case L_BAT:     return _("Battery");
     case L_CLOCK:   return _("Clock");
