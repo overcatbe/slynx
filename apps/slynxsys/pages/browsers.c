@@ -26,6 +26,7 @@ static struct {
     char text[EXT_MAX][300];
     int idx[EXT_MAX], n_shown;
     int busy;
+    long long stamp;            /* ext_stamp when read: back in the window, read again if it moved */
     SxWidget *search, *list, *name, *by, *state, *block, *what[EXT_WHAT];
 } P;
 
@@ -124,6 +125,7 @@ static void reload(void)
     char keep[40] = "";
     if (P.picked >= 0 && P.picked < P.n)
         snprintf(keep, sizeof keep, "%s", P.all[P.picked].id);
+    P.stamp = ext_stamp();
     P.n = ext_list(P.all, EXT_MAX);
     P.picked = -1;
     for (int i = 0; i < P.n; i++)
@@ -221,6 +223,15 @@ static void load(SysForm *f)
     reload();
 }
 
+/* back in the window: switched on or off in the browser, blocked elsewhere, one added: shown now
+ * (the browser writes its Preferences some seconds after a change) */
+static void focus(SysForm *f)
+{
+    (void) f;
+    if (ext_stamp() != P.stamp)
+        reload();
+}
+
 static void build(SysForm *f)
 {
     SxWindow *win = form_window(f);
@@ -248,6 +259,6 @@ const SysPage page_browsers = {
     .area = N_("Security"), .name = N_("Browsers"), .id = "security/browsers",
     .words = "browser browsers chromium chrome brave extensions add-ons plugins block privacy permissions",
     .about = "Your browsers' extensions: who put them there, what they may do, block them.",
-    .build = build, .load = load,
+    .build = build, .load = load, .focus = focus,
     .wide = 1,                          /* the whole width */
 };

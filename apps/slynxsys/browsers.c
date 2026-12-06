@@ -22,6 +22,7 @@
 #include "fits.h"
 #include "json.h"
 #include <dirent.h>
+#include <sys/stat.h>
 #include <fcntl.h>
 #include <glob.h>
 #include <stdio.h>
@@ -433,4 +434,63 @@ int ext_list(Ext *out, int max)
         closedir(d);
     }
     return n;
+}
+
+/* the newest change in what ext_list reads: each profile's Preferences and Extensions folder, the
+ * policy folders and their files, the folders packages put extensions into. Only stat(), so the
+ * page can ask whenever it's looked at again */
+static void newest(const char *path, long long *t)
+{
+    struct stat st;
+    if (stat(path, &st) == 0) {
+        long long v = (long long) st.st_mtim.tv_sec * 1000000000LL + st.st_mtim.tv_nsec;
+        if (v > *t)
+            *t = v;
+    }
+}
+
+static void newest_in(const char *dir, long long *t)
+{
+    newest(dir, t);
+    DIR *d = opendir(dir);
+    if (!d)
+        return;
+    struct dirent *e;
+    char p[1400];
+    while ((e = readdir(d)))
+        if (e->d_name[0] != '.' && snprintf(p, sizeof p, "%s/%s", dir, e->d_name) < (int) sizeof p)
+            newest(p, t);
+    closedir(d);
+}
+
+long long ext_stamp(void)
+{
+    const char *x = getenv("XDG_CONFIG_HOME"), *h = getenv("HOME");
+    char base[600];
+    if (x && *x)
+        snprintf(base, sizeof base, "%s", x);
+    else
+        snprintf(base, sizeof base, "%s/.config", h ? h : ".");
+    long long t = 0;
+    for (int b = 0; b < browser_count(); b++) {
+        char root[900], p[1300];
+        snprintf(root, sizeof root, "%s/%s", base, BROWSERS[b].config);
+        newest_in(BROWSERS[b].policy, &t);
+        for (int k = 0; k < 4 && BROWSERS[b].external[k]; k++)
+            newest_in(BROWSERS[b].external[k], &t);
+        DIR *d = opendir(root);
+        if (!d)
+            continue;
+        struct dirent *e;
+        while ((e = readdir(d))) {
+            if (strcmp(e->d_name, "Default") && strncmp(e->d_name, "Profile ", 8))
+                continue;
+            snprintf(p, sizeof p, "%s/%s/Preferences", root, e->d_name);
+            newest(p, &t);
+            snprintf(p, sizeof p, "%s/%s/Extensions", root, e->d_name);
+            newest(p, &t);
+        }
+        closedir(d);
+    }
+    return t;
 }

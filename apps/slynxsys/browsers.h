@@ -33,5 +33,6 @@ int browser_count(void);
 const Browser *browser_by_key(const char *key);
 int ext_valid_id(const char *id);   /* 32 letters a–p */
 int ext_list(Ext *out, int max);    /* every browser and profile */
+long long ext_stamp(void);          /* the newest change in what ext_list reads (to see it changed) */
 
 #endif
