@@ -3187,43 +3187,6 @@ static void grab_keys(void)
     XkbSetDetectableAutoRepeat(D, True, NULL);
 }
 
-/* ---- the keyboard layout's switch key ----
- * slynxsys keeps only the layout in use in X's keymap, twice (two groups, the same one), never
- * several layouts merged: one would break another. The switch key (grp:…, XKB's own) moves to the
- * second copy: then the next layout is loaded, by slynxsys. Only when slynxsys set the keyboard
- * (_SLYNX_KBD_ACTIVE on the root); a keymap from elsewhere switches as X does. */
-static int XKB_EV = -1;
-
-static void kbd_watch(void)
-{
-    int op, err, maj = XkbMajorVersion, min = XkbMinorVersion;
-    if (!XkbQueryExtension(D, &op, &XKB_EV, &err, &maj, &min)) {
-        XKB_EV = -1;
-        return;
-    }
-    XkbSelectEventDetails(D, XkbUseCoreKbd, XkbStateNotify, XkbGroupStateMask, XkbGroupStateMask);
-}
-
-static int kbd_event(const XEvent *ev)
-{
-    if (XKB_EV < 0 || ev->type != XKB_EV)
-        return 0;
-    const XkbEvent *x = (const XkbEvent *) ev;
-    if (x->any.xkb_type != XkbStateNotify || !(x->state.changed & XkbGroupStateMask) || x->state.group == 0)
-        return 1;
-    Atom type;
-    int fmt;
-    unsigned long n = 0, after;
-    unsigned char *p = NULL;
-    int ours = XGetWindowProperty(D, ROOT, XInternAtom(D, "_SLYNX_KBD_ACTIVE", False), 0, 1, False, XA_CARDINAL,
-                                  &type, &fmt, &n, &after, &p) == Success && p && n;
-    if (p)
-        XFree(p);
-    if (ours)
-        sx_spawn((char *const[]) { "slynxsys", "--keyboard", "next", NULL }, NULL);
-    return 1;
-}
-
 /* ---- the desktop's colour, from the theme ---- */
 static XftColor desktop_color(void)
 {
@@ -3764,15 +3727,12 @@ int main(void)
     }
     effects_now();                      /* a slynxsys trying effects out, found just now */
     tiling_autostart();                 /* the zones' programs, once per X session */
-    kbd_watch();                        /* the layout's switch key: one layout at a time */
     start_handle();                     /* touch mode: its handle (slynxhandle; nothing when it's off) */
 
     for (;;) {
         XEvent ev;
         next_event(&ev);
         comp_event(&ev);
-        if (kbd_event(&ev))
-            continue;
         Client *c;
         switch (ev.type) {
         case MapRequest:

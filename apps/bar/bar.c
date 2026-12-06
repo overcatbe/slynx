@@ -1127,39 +1127,21 @@ static void music_menu(SxWidget *cell)
     menu_show(m, cell);
 }
 
-/* ---- the keyboard: the active layouts (Desktop → Input), the one in use ticked; a click picks ---- */
-/* which layout slynxsys loaded (_SLYNX_KBD_ACTIVE: it keeps one at a time in X's keymap); -1: the
- * keymap isn't slynx's, its groups are the layouts */
-static int kbd_active(void)
-{
-    Atom type;
-    int fmt, r = -1;
-    unsigned long n = 0, after;
-    unsigned char *p = NULL;
-    if (XGetWindowProperty(B.a->dpy, B.a->root, atom("_SLYNX_KBD_ACTIVE"), 0, 1, False, XA_CARDINAL, &type, &fmt,
-                           &n, &after, &p) == Success && p && n)
-        r = (int) *(long *) p;
-    if (p)
-        XFree(p);
-    return r;
-}
-
+/* ---- the keyboard: your layouts (System → Input), the one in use ticked. A click runs one line:
+ *   setxkbmap -layout NAME ---- */
 static void on_kbd_pick(SxMenu *m, int item, void *data)
 {
     (void) m; (void) item;
     int i = (int) (intptr_t) data;
-    if (kbd_active() >= 0) {            /* slynxsys loads it */
-        char num[16];
-        snprintf(num, sizeof num, "%d", i);
-        sx_spawn((char *const[]) { "slynxsys", "--keyboard", num, NULL }, NULL);
-        return;
-    }
-    XkbLockGroup(B.a->dpy, XkbUseCoreKbd, (unsigned) i);
-    XFlush(B.a->dpy);
+    if (i >= 0 && i < B.n_kbd)
+        sx_spawn((char *const[]) { "setxkbmap", "-layout", B.kbd_name[i], NULL }, NULL);
 }
+
+static void read_kbd(void);
 
 static void kbd_menu(SxWidget *cell)
 {
+    read_kbd();                         /* the list as Input last kept it */
     SxMenu *m = menu_new();
     for (int i = 0; i < B.n_kbd; i++)
         sx_menu_add_check(m, B.kbd_name[i], i == B.kbd_group, on_kbd_pick, (void *) (intptr_t) i);
@@ -1168,54 +1150,54 @@ static void kbd_menu(SxWidget *cell)
     menu_show(m, cell);
 }
 
-/* the active layouts and the one in use, from X: "my_keyboard,my_keyboard_game" and its group; told by X when
- * either changes (on_other), never asked again and again */
+/* your layouts: "layout = us_at,us_at_game" in ~/.config/slynx/input; the one in use: X's layout
+ * name (_XKB_RULES_NAMES, which setxkbmap writes; told by X when it changes, on_other) */
 static void read_kbd(void)
 {
-    char layout[256] = "", variant[256] = "";
+    char now[256] = "", list[256] = "";
     Atom type;
     int fmt;
     unsigned long n = 0, after;
     unsigned char *p = NULL;
     if (XGetWindowProperty(B.a->dpy, B.a->root, atom("_XKB_RULES_NAMES"), 0, 1024, False, AnyPropertyType,
                            &type, &fmt, &n, &after, &p) == Success && p && fmt == 8) {
-        /* rules, model, layout, variant, options: one after the other, each ended by a 0 */
+        /* rules, model, layout, …: one after the other, each ended by a 0 */
         const char *s = (const char *) p, *end = s + n;
-        for (int field = 0; s < end && field < 4; field++) {
+        for (int field = 0; s < end && field < 3; field++) {
             if (field == 2)
-                snprintf(layout, sizeof layout, "%s", s);
-            else if (field == 3)
-                snprintf(variant, sizeof variant, "%s", s);
+                snprintf(now, sizeof now, "%.*s", (int) strcspn(s, ","), s);
             s += strlen(s) + 1;
         }
     }
     if (p)
         XFree(p);
+    char path[1024], line[512];
+    sx_config_path("slynx/input", path, sizeof path);
+    FILE *f = fopen(path, "r");
+    while (f && fgets(line, sizeof line, f)) {
+        char key[32], val[256];
+        if (sscanf(line, " %31[^= ] = %255s", key, val) == 2 && !strcmp(key, "layout"))
+            snprintf(list, sizeof list, "%s", val);
+    }
+    if (f)
+        fclose(f);
+    if (!*list)
+        snprintf(list, sizeof list, "%s", now);
     B.n_kbd = 0;
-    char *ls = layout, *vs = variant;
-    while (ls && B.n_kbd < 4) {
-        char *lc = strchr(ls, ','), *vc = vs ? strchr(vs, ',') : NULL;
+    B.kbd_group = -1;
+    for (char *ls = list; ls && B.n_kbd < 4;) {
+        char *lc = strchr(ls, ',');
         if (lc)
             *lc = 0;
-        if (vc)
-            *vc = 0;
         if (*ls) {
-            if (vs && *vs)
-                snprintf(B.kbd_name[B.n_kbd], sizeof B.kbd_name[0], "%.30s (%.30s)", ls, vs);
-            else
-                snprintf(B.kbd_name[B.n_kbd], sizeof B.kbd_name[0], "%s", ls);
+            snprintf(B.kbd_name[B.n_kbd], sizeof B.kbd_name[0], "%s", ls);
+            if (!strcmp(ls, now))
+                B.kbd_group = B.n_kbd;
             B.n_kbd++;
         }
         ls = lc ? lc + 1 : NULL;
-        vs = vc ? vc + 1 : NULL;
     }
-    XkbStateRec st;
-    B.kbd_group = kbd_active();
-    if (B.kbd_group < 0)
-        B.kbd_group = XkbGetState(B.a->dpy, XkbUseCoreKbd, &st) == Success ? st.group : 0;
-    if (B.kbd_group >= B.n_kbd)
-        B.kbd_group = 0;
-    snprintf(B.kbd->text, sizeof B.kbd->text, "%s", B.n_kbd ? B.kbd_name[B.kbd_group] : "?");
+    snprintf(B.kbd->text, sizeof B.kbd->text, "%s", *now ? now : "?");
     sx_widget_redraw(&B.kbd->base);
     sx_window_relayout(B.win);          /* another name may be longer */
 }
@@ -2360,7 +2342,7 @@ static void on_other(SxApp *a, XEvent *ev, void *data)
     }
     if (B.xkb_event && ev->type == B.xkb_event) {   /* another layout in use (Win + Space, a click) */
         XkbEvent *x = (XkbEvent *) ev;
-        if (x->any.xkb_type == XkbStateNotify && x->state.group != B.kbd_group && kbd_active() < 0)
+        if (x->any.xkb_type == XkbStateNotify && x->state.group != B.kbd_group)
             read_kbd();
         return;
     }
@@ -2369,7 +2351,7 @@ static void on_other(SxApp *a, XEvent *ev, void *data)
     if (ev->type != PropertyNotify)
         return;
     Atom p = ev->xproperty.atom;
-    if (p == atom("_XKB_RULES_NAMES") || p == atom("_SLYNX_KBD_ACTIVE")) {   /* other layouts, another in use */
+    if (p == atom("_XKB_RULES_NAMES")) {   /* other active layouts (Desktop → Input) */
         read_kbd();
         return;
     }
