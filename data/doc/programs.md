@@ -48,7 +48,7 @@ Which programs are pinned to it: [slynxsys → Programs → slynxcontrol](page:d
 slynx doesn't need a panel, but if you'd like one: [slynxsys → Programs → slynxbar](page:desktop/programs/slynxbar) switches it on.
 Up to four bars, all alike: each at the edge you pick (bottom, top, left or right; left and right
 stand up, icons only unless the bar is wide), as thick as you like, and with what you tick for it.
-Everything is set there, nothing on the bar itself. Bar 1 as it comes, left to right: the menu, your pinned programs and the open windows of this workspace
+Everything is set there, nothing on the bar itself. One edge, one bar: put one where another is and they swap; the row on top says where each is (Bar 1 · Bottom, Bar 3 · off). Bar 1 as it comes, left to right: the menu, your pinned programs and the open windows of this workspace
 (a click brings one to the front, a click on the one in front minimises it, × closes it). On the
 right: the tray, the workspaces' numbers (when there is more than one: a click or the wheel
 changes), the network, the sound, the clipboard and the date and time.

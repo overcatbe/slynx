@@ -42,7 +42,7 @@ Welche Programme daran angeheftet sind: [slynxsys → Programme → slynxcontrol
 slynx braucht keine Leiste, aber wenn du eine möchtest: [slynxsys → Programme → slynxbar](page:desktop/programs/slynxbar) schaltet sie ein.
 Bis zu vier Leisten, alle gleich: jede an dem Rand, den du wählst (unten, oben, links oder rechts; links und
 rechts stehen sie, nur Symbole, außer die Leiste ist breit), so dick du willst und mit dem, was du für sie
-ankreuzt. Alles wird dort eingestellt, nichts an der Leiste selbst. Leiste 1, wie sie kommt, von links nach rechts: das Menü, deine angehefteten Programme und die offenen Fenster dieser Arbeitsfläche
+ankreuzt. Alles wird dort eingestellt, nichts an der Leiste selbst. Ein Rand, eine Leiste: stellst du eine dorthin, wo schon eine ist, tauschen sie; die Zeile oben sagt, wo jede ist (Leiste 1 · Unten, Leiste 3 · aus). Leiste 1, wie sie kommt, von links nach rechts: das Menü, deine angehefteten Programme und die offenen Fenster dieser Arbeitsfläche
 (ein Klick holt eins nach vorn, ein Klick auf das vorderste minimiert es, × schließt es). Rechts:
 das Tray, die Nummern der Arbeitsflächen (wenn es mehr als eine gibt: ein Klick oder das Mausrad
 wechselt), das Netzwerk, der Ton, die Zwischenablage und Datum und Uhrzeit.

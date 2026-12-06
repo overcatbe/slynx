@@ -49,6 +49,10 @@ The downloads, with the full lists, are on the
   them a line for each other workspace (W2, W3 …) with its windows, all one size: icon and title on
   two lines. No pictures for those: a window on another workspace isn't drawn, and keeping a copy of
   each would cost memory all day. Picking one goes to its workspace. Up to 64 windows.
+- **Bars swap instead of saying no** (brobr): in slynxsys → Programs → slynxbar, putting a bar on an
+  edge another bar is on swaps them (the status line says so), and a bar switched on where one already
+  is takes the first free edge. The row on top names each one with its place: Bar 1 · Bottom,
+  Bar 2 · Top, Bar 3 · off. Bar 1 stays your main bar wherever it goes; Apply always works.
 - **Scroll on the desktop changes workspace**, as in XFCE: slynxsys → Workspaces, off by default. The
   wheel on the bare desktop goes to the workspace before or after, stopping at the first and last;
   over a window it stays the window's. Like everything on that page, it's saved the moment you flip it.

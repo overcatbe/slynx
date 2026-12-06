@@ -1224,6 +1224,88 @@ static void on_new_drawer(SxWidget *w, void *data)
     (void) data;
 }
 
+/* ---- one edge, one bar: the names say where each is, a clash sorts itself out ---- */
+static const char *const EDGE[] = { "bottom", "top", "left", "right" },
+                         *const EDGE_NAMES[] = { N_("Bottom"), N_("Top"), N_("Left"), N_("Right") };
+static char BAR_EDGE[MAX_BARS][8];      /* each bar's edge as the page last had it: the one before a change */
+
+static const char *bar_edge(int n)      /* as the page has it now (also not saved yet) */
+{
+    const char *e = sx_setting_get(bar_prog(n), "edge");
+    for (int k = 0; k < 4; k++)
+        if (e && !strcmp(e, EDGE[k]))
+            return EDGE[k];
+    return "bottom";
+}
+
+static int bar_on(int n)
+{
+    return sx_setting_bool(bar_prog(n), "show", n == 1);
+}
+
+static const char *edge_name(const char *e)
+{
+    for (int k = 0; k < 4; k++)
+        if (!strcmp(e, EDGE[k]))
+            return _(EDGE_NAMES[k]);
+    return e;
+}
+
+/* "Bar 1 · Bottom", "Bar 3 · off": the row on top, and what each remembers as its edge */
+static void bar_names(void)
+{
+    for (int n = 1; n <= MAX_BARS; n++) {
+        char t[96];
+        if (bar_on(n))
+            snprintf(t, sizeof t, _("Bar %d · %s"), n, edge_name(bar_edge(n)));
+        else
+            snprintf(t, sizeof t, _("Bar %d · off"), n);
+        sx_check_set_text(BP.pick[n - 1], t);
+        snprintf(BAR_EDGE[n - 1], sizeof BAR_EDGE[0], "%s", bar_edge(n));
+    }
+    sx_window_relayout(form_window(BP.form));
+}
+
+/* after every change on the page. A bar that is on, moved to an edge another bar that is on has:
+ * that one takes its old edge (they swap). A bar switched on where another already is: it goes to
+ * the first free edge. Said in the status line; nothing is blocked, Apply always works. */
+static void bar_on_set(SysForm *f, const char *var)
+{
+    int n = BP.shown;
+    char said[160] = "";
+    if (!strcmp(var, "edge") && bar_on(n)) {
+        const char *now = bar_edge(n);
+        for (int m = 1; m <= MAX_BARS; m++)
+            if (m != n && bar_on(m) && !strcmp(bar_edge(m), now) && strcmp(BAR_EDGE[n - 1], now)) {
+                sx_setting_put(bar_prog(m), "edge", BAR_EDGE[n - 1]);
+                snprintf(said, sizeof said, _("Bar %d moved to %s."), m, edge_name(BAR_EDGE[n - 1]));
+                form_theme_refresh(f);  /* its Edge row shows it */
+                break;
+            }
+    } else if (!strcmp(var, "show") && bar_on(n)) {
+        int taken = 0;
+        for (int m = 1; m <= MAX_BARS; m++)
+            taken |= m != n && bar_on(m) && !strcmp(bar_edge(m), bar_edge(n));
+        for (int k = 0; taken && k < 4; k++) {
+            int used = 0;
+            for (int m = 1; m <= MAX_BARS; m++)
+                used |= m != n && bar_on(m) && !strcmp(bar_edge(m), EDGE[k]);
+            if (!used) {
+                char was[16];
+                snprintf(was, sizeof was, "%s", bar_edge(n));
+                sx_setting_put(bar_prog(n), "edge", EDGE[k]);
+                snprintf(said, sizeof said, _("Bar %d is on %s: %s has a bar already."), n, edge_name(EDGE[k]),
+                         edge_name(was));
+                form_theme_refresh(f);
+                break;
+            }
+        }
+    }
+    bar_names();
+    if (*said)
+        sys_status(said);
+}
+
 /* ---- the page ---- */
 static void bar_show(int n)
 {
@@ -1251,13 +1333,11 @@ static void build_one_bar(SysForm *f, int n)
     form_group(f, n);
     form_column(f, 0);
     form_setting_check(f, N_("Show this bar"), P, "show", n == 1);
-    static const char *const EDGE[] = { "bottom", "top", "left", "right" },
-                             *const EDGE_NAMES[] = { N_("Bottom"), N_("Top"), N_("Left"), N_("Right") };
     form_setting_choice(f, N_("Edge"), P, "edge", EDGE, EDGE_NAMES, 4, "bottom");
     form_setting_number(f, N_("Size"), P, "size", 0, 200, N_("px"), 0);
     form_setting_check(f, N_("Full length (else as long as what is on it, centred)"), P, "full", n == 1);
     form_setting_slider(f, N_("Background"), P, "opacity", 10, 100, N_("%"), 100);
-    form_text(f, N_("One edge, one bar: an edge another bar is on can't be this one's. Size: how thick it is in "
+    form_text(f, N_("One edge, one bar: put this one where another is, and they swap. Size: how thick it is in "
                  "pixels (its height, or its width at the left or right), 20 at least; its icons and text follow. "
                  "0: as the font asks. Left and right: a standing bar, icons only unless it is wide."));
     form_column(f, 1);
@@ -1290,6 +1370,7 @@ static void build_bar(SysForm *f)
     form_line_left(f, BP.pick, MAX_BARS);
     for (int n = 1; n <= MAX_BARS; n++)
         build_one_bar(f, n);
+    form_theme_on_set(f, bar_on_set);
     /* what it shows: everything on the left, this bar on the right */
     form_group(f, 0);
     form_column(f, 0);
@@ -1320,6 +1401,7 @@ static void build_bar(SysForm *f)
 static void load_bar(SysForm *f)
 {
     form_theme_load(f);                 /* the settings, read anew */
+    bar_names();
     if (BP.apps)
         sx_programs_free(BP.apps, BP.n_apps);
     BP.apps = sx_programs_load(&BP.n_apps);
