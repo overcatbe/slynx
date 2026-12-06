@@ -1692,7 +1692,10 @@ static void manage(Window w)
         c->frame = XCreateWindow(D, ROOT, c->x, c->y, c->w, c->h, 0, A->depth, InputOutput, A->visual,
                                  CWBackPixel | CWEventMask | CWCursor, &at);
     }
-    XSetWindowAttributes ga = { .event_mask = ButtonPressMask | ButtonReleaseMask | PointerMotionMask,
+    /* Enter too: a window that comes to a still mouse (a workspace, back from minimised, a hidden one
+     * showing itself) gets its arrow then, not the one it had last time (SCerovec's stray
+     * bottom-right arrow, there from the start) */
+    XSetWindowAttributes ga = { .event_mask = ButtonPressMask | ButtonReleaseMask | PointerMotionMask | EnterWindowMask,
                                 .cursor = CUR_SIZE[8] };
     c->grip = XCreateWindow(D, ROOT, 0, 0, 1, 1, 0, 0, InputOnly, CopyFromParent, CWEventMask | CWCursor, &ga);
 
@@ -3822,6 +3825,10 @@ int main(void)
             break;
         case MotionNotify:
             on_motion(&ev.xmotion);
+            break;
+        case EnterNotify:               /* into a grip, moving or not: the arrow for where it is */
+            if ((c = find(ev.xcrossing.window)) && ev.xcrossing.window == c->grip && !DRAG.mode)
+                XDefineCursor(D, c->grip, cursor_for(edges_at(c, ev.xcrossing.x_root, ev.xcrossing.y_root)));
             break;
         case LeaveNotify:
             if ((c = find(ev.xcrossing.window)) && ev.xcrossing.window == c->frame && c->hot && !c->down) {

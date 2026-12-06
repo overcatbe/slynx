@@ -41,6 +41,9 @@ The downloads, with the full lists, are on the
   wrong window, with a resize pointer that did nothing.
 - **The lock screen's fortune can go** (glorsplitz): slynxsys → Programs → slynxlock, a page of
   its own for the locked screen. On as before; off, slynxlock doesn't even run fortune.
+- **No more stray resize arrow** (SCerovec, there since the start): a window that came to a still mouse
+  (a workspace switch, back from minimised, a program showing its window) showed the arrow its edge
+  had last time, often the bottom-right one, until the mouse moved. Now it gets the right one at once.
 - **The menu keeps all its programs** (SCerovec): nav.conf was read in pieces of 4096 bytes, and the
   line with the menu's programs (or a category's) was cut after about 100 to 160 of them; the rest
   was gone, and a save from slynxsys made that for good. Now every line is read whole: no limit.
