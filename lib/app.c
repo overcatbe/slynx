@@ -347,8 +347,8 @@ int sx_languages(char (*out)[32], int max)
             int have = 0;
             for (int i = 0; i < n && !have; i++)
                 have = !strcmp(out[i], e->d_name);
-            if (!have && !access(mo, R_OK))
-                snprintf(out[n++], 32, "%s", e->d_name);
+            if (!have && !access(mo, R_OK) && sx_fitsn(out[n], 32, "%s", e->d_name))
+                n++;                            /* a language's name that doesn't fit: left out */
         }
         if (d)
             closedir(d);

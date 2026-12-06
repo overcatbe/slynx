@@ -108,7 +108,10 @@ static int url_parse(const char *url, Url *u, const char **why)
     }
     if (at) {
         *at = 0;
-        snprintf(u->user, sizeof u->user, "%s", auth);
+        if (!sx_fits(u->user, "%s", auth)) {   /* a cut name is another account */
+            *why = _("That name or server is too long.");
+            return 0;
+        }
         hp = at + 1;
     }                                   /* no user: ssh's config decides (sftp://myserver/ as `ssh myserver`) */
     char *colon = hp[0] == '[' ? strchr(hp, ']') : hp;  /* [v6::addr]:port */
@@ -121,7 +124,10 @@ static int url_parse(const char *url, Url *u, const char **why)
             return 0;
         }
     }
-    snprintf(u->host, sizeof u->host, "%s", hp);
+    if (!sx_fits(u->host, "%s", hp)) {      /* a cut server name is another server */
+        *why = _("That name or server is too long.");
+        return 0;
+    }
     if ((*u->user && !ok_chars(u->user, "._-")) ||
         (!ok_chars(u->host, ".-_") && !(u->host[0] == '[' && ok_chars(u->host + 1, ":]")))) {
         *why = _("That name or server has characters an address can't have.");
@@ -928,7 +934,8 @@ static int do_clean(void)
     while (d && (de = readdir(d))) {
         if (de->d_name[0] == '.')
             continue;
-        snprintf(cmd, sizeof cmd, "%s/%s", dir, de->d_name);
+        if (!sx_fits(cmd, "%s/%s", dir, de->d_name))
+            continue;
         if (!mounted(cmd))
             rmdir(cmd);
     }

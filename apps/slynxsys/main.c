@@ -596,8 +596,8 @@ static int page_and_tab(const char *arg)
     i = page_and_tab(id);
     if (i >= 0) {                       /* the last part: one tab further down */
         char more[128];
-        snprintf(more, sizeof more, "%s%s%s", TAB_WANTED, *TAB_WANTED ? "/" : "", slash + 1);
-        snprintf(TAB_WANTED, sizeof TAB_WANTED, "%s", more);
+        if (sx_fits(more, "%s%s%s", TAB_WANTED, *TAB_WANTED ? "/" : "", slash + 1))   /* else: the tab as it was */
+            snprintf(TAB_WANTED, sizeof TAB_WANTED, "%s", more);
     }
     return i;
 }

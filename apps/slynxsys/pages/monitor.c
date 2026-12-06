@@ -226,7 +226,7 @@ static void show_procs(void)
         if (strlen(p->name) > 18)                /* a kernel worker's long name: the PID stays in view */
             snprintf(name, sizeof name, "%.17s…", p->name);
         else
-            snprintf(name, sizeof name, "%s", p->name);
+            snprintf(name, sizeof name, "%.*s", (int) sizeof name - 1, p->name);   /* shown */
         snprintf(P.rows[P.n_shown], sizeof P.rows[0], "%s\t%s\t%.1f %%\t%s\t%d", name, p->user, p->cpu, mem, p->pid);
         P.row_ptr[P.n_shown] = P.rows[P.n_shown];
         if (p->pid == P.sel_pid)

@@ -677,7 +677,8 @@ static const char *icon_of(const Col *c, const Ent *e)
         };
         const char *home = getenv("HOME");
         char full[PATH_MAX];
-        snprintf(full, sizeof full, "%s/%s", strcmp(c->path, "/") ? c->path : "", e->name);
+        if (!sx_fits(full, "%s/%s", strcmp(c->path, "/") ? c->path : "", e->name))
+            *full = 0;                          /* too long: not home, whatever it is */
         if (home && !strcmp(full, home))
             return "user-home";
         if (home && !strcmp(c->path, home))

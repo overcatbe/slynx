@@ -252,7 +252,7 @@ static void month_paint(SxWidget *w, SxCanvas *c)
         int wd = (col + (sun ? 0 : 1)) % 7, weekend = wd == 0 || wd == 6;
         int is_today = mo->year == today.tm_year + 1900 && mo->month == today.tm_mon && d == today.tm_mday;
         int x = gx + col * cs, y = gy + row * cs;
-        char num[4];
+        char num[16];
         snprintf(num, sizeof num, "%d", d);
         int holiday = hol_on(mo->month, d) != NULL;
         if (is_today)

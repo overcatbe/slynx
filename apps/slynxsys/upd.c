@@ -86,7 +86,7 @@ static void read_order(void)
         fclose(f);
     }
     /* PKGS_PRIORITY names repositories (or repo:package; only whole repositories here) */
-    char p2[512];
+    char p2[600];                       /* as long as prio */
     snprintf(p2, sizeof p2, "%s", prio);
     for (char *c = p2; *c; c++)
         if (*c == ':')

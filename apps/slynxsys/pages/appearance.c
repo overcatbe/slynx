@@ -1028,9 +1028,8 @@ static void export_chosen(SxApp *a, int code, const char *out, void *d)
     if (ok && *pic) {
         const char *base = strrchr(pic, '/') ? strrchr(pic, '/') + 1 : pic;
         char to[1400];
-        snprintf(to, sizeof to, "%s/%s", dir, base);
-        struct stat st;
-        pic_ok = lstat(to, &st) == 0 || copy_file(pic, to);   /* there already (an earlier export): left */
+        struct stat st;                     /* a path that doesn't fit: the picture isn't copied (said) */
+        pic_ok = sx_fits(to, "%s/%s", dir, base) && (lstat(to, &st) == 0 || copy_file(pic, to));   /* there already: left */
     }
     char msg[1600];
     if (!ok)

@@ -105,7 +105,8 @@ static inline int slynx_key_parse(const char *s, KeySym *ks, unsigned *mods)
             KeySym k = XStringToKeysym(tok);
             if (k == NoSymbol) {            /* "space", "escape", "page_up": the name's own case */
                 char t[32];
-                snprintf(t, sizeof t, "%s", tok);
+                if (!sx_fits(t, "%s", tok))         /* that long is no key's name */
+                    return 0;
                 t[0] = (char) toupper((unsigned char) t[0]);
                 for (char *c = t + 1; *c; c++)
                     *c = (char) tolower((unsigned char) *c);

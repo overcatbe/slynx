@@ -1599,7 +1599,7 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
             char unit[20], more[512];
             indent_unit(c, unit, sizeof unit);
             int closer = (last == '{' && next == '}') || (last == '(' && next == ')') || (last == '[' && next == ']');
-            snprintf(more, sizeof more, "%s%s%s", ind, unit, closer ? ind : "");
+            snprintf(more, sizeof more, "%.240s%.30s%.240s", ind, unit, closer ? ind : "");   /* indentation: never that deep */
             int at_l = c->cl;
             insert_here(c, more, 0);
             if (closer) {               /* the cursor on the middle line, the closer below */

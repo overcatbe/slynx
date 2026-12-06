@@ -148,7 +148,8 @@ int thumb_make(const char *path, int size, char *out, size_t n, int *temp)
             *slash = '/';
         }
         mkdir(root, 0700);
-        snprintf(dir, sizeof dir, "%s/%s", root, BUCKETS[k].dir);
+        if (!sx_fits(dir, "%s/%s", root, BUCKETS[k].dir))
+            return 0;                           /* no place for it: no thumbnail (the icon then) */
         mkdir(dir, 0700);
         if (!sx_fits(tmp, "%s/.millersx-XXXXXX", dir))
             return 0;                       /* no room for a temporary file: no thumbnail (the icon then) */

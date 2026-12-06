@@ -785,9 +785,10 @@ static void code_new_done(SxApp *a, int code, const char *out, void *d)
     while (l && *l) {
         char k[16], v[128];
         if (sscanf(l, "%15s %127s", k, v) == 2) {
-            if (!strcmp(k, "user"))
-                snprintf(user, sizeof user, "%s", v);
-            else if (!strcmp(k, "secret"))
+            if (!strcmp(k, "user")) {
+                if (!sx_fits(user, "%s", v))        /* a cut name is another account */
+                    *user = 0;
+            } else if (!strcmp(k, "secret"))
                 snprintf(secret, sizeof secret, "%s", v);
             else if (!strcmp(k, "rescue") && nr < TOTP_RESCUE && strlen(v) == 8)
                 snprintf(rescue[nr++], sizeof rescue[0], "%.4s-%.4s", v, v + 4);
