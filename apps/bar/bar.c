@@ -98,6 +98,7 @@ static struct {
     int desk_flyout;                    /* the mouse resting on a workspace's number: its windows, small */
     int all_desks;                      /* every bar: the other workspaces' windows too (bar 1's file) */
     char clock_mode[16];                /* time, date, seconds, none */
+    char clock_fmt[48];                 /* lying: its strftime format now */
     int clock_timer;
     SxWidget *clock2;                   /* standing: the date under the time */
     int hours12;                        /* slynxsys → Programs → slynxcal: 12 hours (2:05 PM) */
@@ -192,6 +193,8 @@ static XftFont *bar_font(void)
 {
     return sx_font_height(B.a->font) + 2 <= cell_px() ? B.a->font : B.a->font_small;
 }
+
+static int clock_room(void);
 
 /* a window's ×, at its right: the room it takes, none when the button is too narrow for it */
 static int x_room(SxWidget *w)
@@ -1902,9 +1905,46 @@ static int ent_len(int i, int cs, int gap)
             return h;
         }
         sx_widget_size(B.clock, &cw, &chh);
-        return cw;
+        return cw > clock_room() ? cw : clock_room();
     default:        return 0;
     }
+}
+
+/* lying: the clock's room, as wide as its widest text can get (the widest digit everywhere, the
+ * widest day and month names, AM or PM), so a narrower second or day doesn't move its neighbours */
+static int clock_room(void)
+{
+    static char fmt[48];
+    static XftFont *font;
+    static int w;
+    XftFont *f = bar_font();
+    if (f == font && !strcmp(fmt, B.clock_fmt))
+        return w;
+    char wd = '0';
+    int best = -1;
+    for (char d = '0'; d <= '9'; d++) {
+        char one[2] = { d, 0 };
+        int dw = sx_text_width(B.a, f, one);
+        if (dw > best)
+            best = dw, wd = d;
+    }
+    w = 0;
+    for (int m = 0; m < 12; m++)
+        for (int day = 0; day < 7; day++)
+            for (int pm = 0; pm < 2; pm++) {
+                struct tm t = { .tm_year = 126, .tm_mon = m, .tm_mday = 10, .tm_wday = day, .tm_hour = pm ? 22 : 10 };
+                char s[64];
+                strftime(s, sizeof s, B.clock_fmt, &t);
+                for (char *c = s; *c; c++)
+                    if (*c >= '0' && *c <= '9')
+                        *c = wd;
+                int tw = sx_text_width(B.a, f, s);
+                if (tw > w)
+                    w = tw;
+            }
+    snprintf(fmt, sizeof fmt, "%s", B.clock_fmt);
+    font = f;
+    return w;
 }
 
 /* the windows in their room: lying, each as wide as it likes, narrower when there are many;
@@ -1960,9 +2000,9 @@ static void place_ent(int i, int pos, int len, int cs, int gap, int thick)
                 sx_widget_size(B.clock2, &cw, &chh);
                 put(B.clock2, pos + h1, chh, cw < room ? cw : room, thick);
             }
-        } else {
+        } else {                        /* centred in its room */
             sx_widget_size(B.clock, &cw, &chh);
-            put(B.clock, pos, cw, cs, thick);
+            put(B.clock, pos + (len > cw ? (len - cw) / 2 : 0), cw, cs, thick);
         }
         {                               /* the click area: over the clock and its date */
             SxWidget *a1 = B.clock, *a2 = B.clock2->visible ? B.clock2 : B.clock;
@@ -2183,6 +2223,7 @@ static void clock_tick(SxApp *a, void *data)
         sx_label_set(B.clock2, s);
     } else {
         snprintf(fmt, sizeof fmt, "%s%s", strcmp(B.clock_mode, "time") ? "%a %d %b  " : "", hm);
+        snprintf(B.clock_fmt, sizeof B.clock_fmt, "%s", fmt);
         strftime(s, sizeof s, fmt, localtime(&now));
         sx_label_set(B.clock, s);
     }
