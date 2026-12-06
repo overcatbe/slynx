@@ -3,10 +3,10 @@
 /* millerSX's bookmarks: the GTK bookmarks file (~/.config/gtk-3.0/bookmarks), so millerX, Thunar
  * and the file dialogs show the same ones. The Bookmarks button's menu:
  *
+ *   Trash                     the trash window, with how much is in it
  *   your bookmarks            a click goes there
  *   Bookmark "this" (Ctrl+D)  or Remove "this", when the folder you're in is one
- *   Remove a bookmark ▸       any of them
- *   Trash                     the trash window, with how much is in it */
+ *   Remove a bookmark ▸       any of them */
 #define _GNU_SOURCE
 #include "files.h"
 #include "ops.h"
@@ -300,11 +300,22 @@ void places_menu(SxWidget *button)
     if (net_address(HERE, addr, sizeof addr))
         snprintf(HERE, sizeof HERE, "%s", addr);
     SxMenu *m = sx_menu_new(a);
+    /* the trash first, with how much is in it */
+    int n = trash_count();
+    char t[64];
+    if (n)
+        /* TRANSLATORS: a menu entry, the tab splits it into two columns: keep it */
+        snprintf(t, sizeof t, ngettext("Trash\t%d item", "Trash\t%d items", (unsigned long) n), n);
+    else
+        /* TRANSLATORS: a menu entry, the tab splits it into two columns: keep it */
+        snprintf(t, sizeof t, "%s", _("Trash\tempty"));
+    sx_menu_add(m, t, open_trash, NULL);
+    sx_menu_add_separator(m);
     for (int i = 0; i < N_MARKS; i++)
         sx_menu_add(m, label_of(&MARKS[i]), go, &MARKS[i]);
     if (!N_MARKS) {
         sx_menu_add(m, _("No bookmarks yet"), NULL, NULL);
-        sx_menu_disable(m, 0);
+        sx_menu_disable(m, sx_menu_count(m) - 1);
     }
     sx_menu_add_separator(m);
     char l[300];
@@ -324,16 +335,6 @@ void places_menu(SxWidget *button)
             sx_menu_add(sub, label_of(&MARKS[i]), remove_one, &MARKS[i]);
         sx_menu_add_sub(m, _("Remove a bookmark"), sub);
     }
-    sx_menu_add_separator(m);
-    int n = trash_count();
-    char t[64];
-    if (n)
-        /* TRANSLATORS: a menu entry, the tab splits it into two columns: keep it */
-        snprintf(t, sizeof t, ngettext("Trash\t%d item", "Trash\t%d items", (unsigned long) n), n);
-    else
-        /* TRANSLATORS: a menu entry, the tab splits it into two columns: keep it */
-        snprintf(t, sizeof t, "%s", _("Trash\tempty"));
-    sx_menu_add(m, t, open_trash, NULL);
     sx_menu_on_done(m, done, NULL);
     Window child;
     int rx, ry;
