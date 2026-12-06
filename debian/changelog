@@ -1,3 +1,15 @@
+slynx (0.1.5) unstable; urgency=medium
+
+  * slynxsvg: a small editor for simple drawings (points, lines, curves, fill, outline).
+  * slynxbar: Keyboard and Music widgets, its own status icons, a clock that keeps its width.
+  * slynxsys: slynxbar in Bars and Widgets tabs; Input and Keys reworked (your own layouts,
+    remapped keys); Updates with new packages, SlackBuilds, downloads and file editors;
+    Open ports and Firewall as tables; saved passwords of browsers and mail programs, read only.
+  * Lists: draggable bars, sortable columns; theme previews as a screen; menu icons (off).
+  * No stray resize strip on the desktop any more.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Sun, 06 Dec 2026 12:47:43 +0200
+
 slynx (0.1) unstable; urgency=medium
 
   * slynxvault: your own password vault (Argon2id, AES-256-GCM), a page of slynxsys, with

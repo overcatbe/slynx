@@ -5,6 +5,25 @@ The downloads, with the full lists, are on the
 
 ## Next
 
+## 0.1.5
+
+- **slynxsvg, a small drawing editor** (reworked): shapes of points, lines and Bézier curves, filled,
+  outlined or both, with a width. Click to add a point (after the chosen end, else a new shape), on
+  a line to put one in; Shift or a frame chooses several, dragged together; Delete, M merges (two
+  ends join or close), B curve with handles, C close, N new shape, G grid, undo. New, Open, Save,
+  Save as. Reads paths, rectangles, circles, ellipses, lines and polygons with their transforms;
+  writes clean paths in the slynx gradient. No text.
+- **slynxbar: Music** (new widget): the player that plays (MPRIS: VLC, Strawberry, Spotify, the
+  browsers, Audacious with its plugin, mpv with mpv-mpris), its note and "artist – title"; faint
+  with no player. A click: Play/Pause, Next, Previous, which player to follow, Show it. The media
+  keys work, and `slynxbar --music play-pause | next | previous` for your own keys.
+- **slynxbar's status icons are slynx's own**: network, sound, battery, clipboard and music in the
+  icon style and the theme's gradient, the same with any icon theme, new colours with a new theme.
+- slynxbar's clock keeps one width: a narrower second or day no longer moves its neighbours.
+- slynxsys → Programs → slynxbar: tabs **Bars** and **Widgets**; Widgets lists every widget with its
+  settings or the page that has them. Clock, grouping, all workspaces and workspace hover are one
+  setting for all bars. Programs shows its programs as a column, as System does, their names in
+  colour.
 - **slynxbar: Keyboard** (new widget, add it in slynxsys → slynxbar): the layout in use by its
   name; a click lists the active layouts, the one in use ticked, a click switches. X tells the bar
   when it changes, Win + Space included.
