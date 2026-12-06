@@ -472,6 +472,8 @@ void sx_code_set(SxWidget *w, const char *text);    /* a new text: no undo, not 
 char *sx_code_get(SxWidget *w);                     /* the whole text, malloc'd */
 void sx_code_reload(SxWidget *w, const char *text); /* the same, the cursor and view kept */
 void sx_code_lang(SxWidget *w, const char *filename);   /* the colours: by its name (or #! line) */
+void sx_code_settings(SxWidget *w);     /* the colours of a settings file: lines in use in the accent, # comments quiet */
+void sx_code_readonly(SxWidget *w, int on);     /* shown, selected, copied; not changed */
 int sx_code_modified(SxWidget *w);
 void sx_code_saved(SxWidget *w);                    /* not modified any more */
 void sx_code_tabs(SxWidget *w, int width, int spaces);

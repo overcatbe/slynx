@@ -33,7 +33,7 @@
 
 enum { T_TEXT, T_KEYWORD, T_TYPE, T_STRING, T_COMMENT, T_NUMBER, T_PREPROC, T_TAG };
 enum { L_NONE, L_C, L_SHELL, L_PYTHON, L_PHP, L_JS, L_CSS, L_HTML, L_LUA, L_MARKDOWN, L_JSON, L_CONF, L_DIFF,
-       L_PERL, L_YAML, L_SQL, L_RUST, L_GO };
+       L_PERL, L_YAML, L_SQL, L_RUST, L_GO, L_LINES };
 
 typedef struct {
     int insert;                     /* 1 inserted, 0 deleted */
@@ -69,6 +69,7 @@ typedef struct {
     int top_row;                    /* wrapping: the view starts this many rows down into line top */
     int zoom;                       /* points more (or less) than the theme's font-mono */
     SxCodeMark *marks;              /* sx_code_marks: ranges shown otherwise, moved with every edit */
+    int readonly;                   /* sx_code_readonly: looked at, selected, copied; not changed */
     int n_marks, cap_marks, cur_mark;
 } Code;
 
@@ -256,6 +257,8 @@ static void changed(Code *c)
 /* kind: 1 typing, 2 deleting by key, 0 anything else (never joined to the step before) */
 static void do_insert(Code *c, int l, int col, const char *s, int kind)
 {
+    if (c->readonly)
+        return;
     if (!*s)
         return;
     if (!kind || kind != c->last_kind)
@@ -270,6 +273,8 @@ static void do_insert(Code *c, int l, int col, const char *s, int kind)
 
 static void do_delete(Code *c, int l1, int c1, int l2, int c2, int kind)
 {
+    if (c->readonly)
+        return;
     if (l1 == l2 && c1 == c2)
         return;
     if (!kind || kind != c->last_kind)
@@ -297,6 +302,8 @@ static void end_of(int l, int col, const char *s, int *el, int *ec)
 
 static void undo_redo(Code *c, int redo)
 {
+    if (c->readonly)
+        return;
     Op **from = redo ? &c->redo : &c->undo, **to = redo ? &c->undo : &c->redo;
     int *nf = redo ? &c->n_redo : &c->n_undo, *nt = redo ? &c->n_undo : &c->n_redo,
         *ct = redo ? &c->cap_undo : &c->cap_redo;
@@ -579,6 +586,7 @@ static const Lang LANGS[] = {
     [L_JSON] = { NULL, NULL, NULL, "true false null", NULL, 0, 0, 0 },
     [L_CONF] = { "#", NULL, NULL, "yes no true false on off", NULL, 0, 0, 0 },
     [L_DIFF] = { 0 },
+    [L_LINES] = { "#", NULL, NULL, NULL, NULL, 0, 0, 0 },
     [L_PERL] = { "#", NULL, NULL,
                  "if elsif else unless for foreach while until do last next redo return sub my our local use require "
                  "package print printf say die warn eq ne lt gt le ge and or not undef",
@@ -636,6 +644,14 @@ static int tokenize(Code *c, int l, int st, unsigned char *kinds)
                                                                   !strncmp(s, "diff ", 5) ? T_PREPROC
               : s[0] == '+' ? T_STRING : s[0] == '-' ? T_NUMBER : T_TEXT;
         memset(kinds, k, (size_t) n);
+        return 0;
+    }
+    if (c->lang == L_LINES) {           /* a setting's line in the accent, a # comment quiet */
+        int k = 0;
+        while (k < n && (s[k] == ' ' || s[k] == '\t'))
+            k++;
+        if (k < n)
+            memset(kinds, s[k] == '#' ? T_COMMENT : T_KEYWORD, (size_t) n);
         return 0;
     }
     if (c->lang == L_MARKDOWN) {
@@ -1095,6 +1111,8 @@ static void grp_begin(Code *c)
 
 static void grp_ins(Code *c, int l, int col, const char *s)
 {
+    if (c->readonly)
+        return;
     int el, ec;
     push(&c->undo, &c->n_undo, &c->cap_undo, (Op) { 1, l, col, strdup(s), c->group });
     raw_insert(c, l, col, s, &el, &ec);
@@ -1102,6 +1120,8 @@ static void grp_ins(Code *c, int l, int col, const char *s)
 
 static void grp_del(Code *c, int l1, int c1, int l2, int c2)
 {
+    if (c->readonly)
+        return;
     if (l1 == l2 && c1 == c2)
         return;
     push(&c->undo, &c->n_undo, &c->cap_undo, (Op) { 0, l1, c1, range_text(c, l1, c1, l2, c2), c->group });
@@ -1331,6 +1351,8 @@ static void insert_here(Code *c, const char *s, int kind)
 
 static void indent_lines(Code *c, int out)
 {
+    if (c->readonly)
+        return;
     int l1, c1, l2, c2;
     sel_range(c, &l1, &c1, &l2, &c2);
     if (l2 > l1 && c2 == 0)
@@ -2366,4 +2388,17 @@ void sx_code_wrap(SxWidget *w, int on)
         c->left = 0;
     follow(c);
     sx_widget_redraw(w);
+}
+
+void sx_code_settings(SxWidget *w)
+{
+    Code *c = (Code *) w;
+    c->lang = L_LINES;
+    c->state_ok = 0;
+    sx_widget_redraw(w);
+}
+
+void sx_code_readonly(SxWidget *w, int on)
+{
+    ((Code *) w)->readonly = on;
 }

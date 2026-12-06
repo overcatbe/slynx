@@ -483,15 +483,49 @@ static const struct {
 static struct {
     SysDialog *d;
     int which;
-    SxWidget *text;
+    SxWidget *text, *only;
+    char *full;                 /* "only active lines" shown: the whole text meanwhile */
     pid_t job;
-} ED = { NULL, -1, NULL, 0 };
+} ED = { NULL, -1, NULL, NULL, NULL, 0 };
 
 static void ed_gone(SysDialog *d, void *data)
 {
     (void) d; (void) data;
     ED.d = NULL;
-    ED.text = NULL;
+    ED.text = ED.only = NULL;
+    free(ED.full);
+    ED.full = NULL;
+}
+
+/* only active lines: the ones that aren't # comments or empty, to look at (not changed meanwhile) */
+static void ed_only(SxWidget *w, void *data)
+{
+    (void) data;
+    if (sx_check_get(w) && !ED.full) {
+        ED.full = sx_code_get(ED.text);
+        size_t n = strlen(ED.full);
+        char *shown = malloc(n + 1), *o = shown;
+        for (const char *l = ED.full; *l;) {
+            const char *e = strchr(l, '\n'), *k = l;
+            size_t len = e ? (size_t) (e - l + 1) : strlen(l);
+            while (*k == ' ' || *k == '\t')
+                k++;
+            if (*k && *k != '#' && *k != '\n') {
+                memcpy(o, l, len);
+                o += len;
+            }
+            l += len;
+        }
+        *o = 0;
+        sx_code_set(ED.text, shown);
+        free(shown);
+        sx_code_readonly(ED.text, 1);
+    } else if (!sx_check_get(w) && ED.full) {
+        sx_code_set(ED.text, ED.full);
+        free(ED.full);
+        ED.full = NULL;
+        sx_code_readonly(ED.text, 0);
+    }
 }
 
 static void ed_close(SxWidget *w, void *data)
@@ -525,7 +559,9 @@ static void ed_save(SxWidget *w, void *data)
     if (ED.job || !ED.text)
         return;
     const char *args[] = { "updates", "write", FILES[ED.which].path, NULL };
-    ED.job = sys_root(args, sx_textbox_get(ED.text), ed_saved, NULL);
+    char *all = ED.full ? NULL : sx_code_get(ED.text);  /* only active lines shown: the whole text kept */
+    ED.job = sys_root(args, ED.full ? ED.full : all, ed_saved, NULL);
+    free(all);
     if (ED.job < 0)
         ED.job = 0;
     else if (ED.d)
@@ -555,7 +591,12 @@ static void on_edit(SxWidget *w, void *data)
         return;
     SysForm *df = sys_dialog_form(ED.d);
     form_full_width(df);
-    ED.text = sx_textbox_new(form_window(df), text, 22);
+    ED.only = sx_toggle_new(form_window(df), _("Only active lines"), 0);
+    sx_widget_on_change(ED.only, ed_only, NULL);
+    form_line_left(df, &ED.only, 1);
+    ED.text = sx_code_new(form_window(df));
+    sx_code_set(ED.text, text);
+    sx_code_settings(ED.text);          /* lines in use in the accent, comments quiet */
     form_grow(df, ED.text, 200);
     sys_dialog_button(ED.d, _("Close"), SX_BUTTON_NORMAL, ed_close);
     sys_dialog_button(ED.d, _("Save"), SX_BUTTON_ACCENT, ed_save);

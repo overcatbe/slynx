@@ -36,7 +36,9 @@ The downloads, with the full lists, are on the
   README. Every _SBo package is listed, the same ones with their version, those not in it
   marked. Refresh syncs sbopkg's copy too (sbopkg -r).
 - Updates: Edit opens slackpkg's mirrors, blacklist, slackpkgplus.conf and sbopkg's sbopkg.conf,
-  blacklist (the ones there) in a window; Save writes it through slynx-roothelper.
+  blacklist (the ones there) in a window: lines in use in the accent, comments quiet, and "Only
+  active lines" to see just those; Save writes it through slynx-roothelper.
+- Text boxes' bars can be dragged too (the layout editor, notes …), like the lists'.
 - "Root password" wherever slynx asked for "the administrator's".
   The page reads itself again when a package was installed meanwhile.
 

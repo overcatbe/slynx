@@ -20,6 +20,7 @@ typedef struct {
     int len, cap;
     int cursor;             /* byte offset */
     int top;                /* the first line shown */
+    int bar_drag, bar_from, bar_top, bar_hot;   /* its bar held (where the press was, top then); the mouse by it */
     int left;               /* pixels the lines are moved left, for a long line */
     int want_x;             /* Up/Down: the x the cursor came from (-1: take it from the cursor) */
     int rows;               /* how many lines high it likes to be */
@@ -217,6 +218,29 @@ static void follow(Text *t)
         t->left = cx > sx_px(a, 40) ? cx - sx_px(a, 40) : 0;
 }
 
+/* its bar: where along the box and how long (rows shown of all); 0 when all fit */
+static int bar_box(Text *t, int *by, int *bh)
+{
+    SxWidget *w = &t->base;
+    SxApp *a = w->win->app;
+    int rows = visible_rows(t), n = n_rows(t), track = w->h - 2 * pad(a);
+    if (n <= rows || n <= 0 || track <= 0)
+        return 0;
+    *bh = track * rows / n;
+    if (*bh < sx_px(a, 12))
+        *bh = sx_px(a, 12);
+    *by = track * t->top / n;
+    if (*by + *bh > track)
+        *by = track - *bh;
+    return 1;
+}
+
+static int on_bar(Text *t, int x)
+{
+    int by, bh;
+    return bar_box(t, &by, &bh) && x >= t->base.w - sx_px(t->base.win->app, 10);
+}
+
 static void paint(SxWidget *w, SxCanvas *c)
 {
     Text *t = (Text *) w;
@@ -245,13 +269,10 @@ static void paint(SxWidget *w, SxCanvas *c)
                     sx_font_height(a->font));
     }
     sx_canvas_unclip(c);
-    if (n > rows) {                     /* more lines than fit: a thin bar on the right */
-        int track = w->h - 2 * p, bh = track * rows / n, by = track * t->top / n;
-        if (bh < sx_px(a, 12))
-            bh = sx_px(a, 12);
-        if (by + bh > track)
-            by = track - bh;
-        sx_fill(c, &th->dim, w->x + w->w - sx_px(a, 4) - bw, w->y + p + by, sx_px(a, 3), bh);
+    int by, bh;
+    if (bar_box(t, &by, &bh)) {         /* more lines than fit: a bar on the right, to drag */
+        int wide = t->bar_hot || t->bar_drag ? sx_px(a, 6) : sx_px(a, 3);
+        sx_fill(c, t->bar_drag ? &th->fg : &th->dim, w->x + w->w - wide - sx_px(a, 1) - bw, w->y + p + by, wide, bh);
     }
 }
 
@@ -271,6 +292,20 @@ static void press(SxWidget *w, int x, int y, int button)
         return;
     Text *t = (Text *) w;
     SxApp *a = w->win->app;
+    if (button == Button1 && on_bar(t, x)) {    /* the bar: held, the text follows the mouse */
+        int by, bh;
+        bar_box(t, &by, &bh);
+        int track = w->h - 2 * pad(a), n = n_rows(t), max = n - visible_rows(t);
+        if (y - pad(a) < by || y - pad(a) >= by + bh) {     /* beside it: its middle jumps there */
+            t->top = (y - pad(a) - bh / 2) * n / (track > 0 ? track : 1);
+            t->top = t->top < 0 ? 0 : t->top > max ? max : t->top;
+        }
+        t->bar_drag = 1;
+        t->bar_from = y;
+        t->bar_top = t->top;
+        sx_widget_redraw(w);
+        return;
+    }
     int row = (y - pad(a)) / line_h(a);
     if (row < 0)
         row = 0;
@@ -279,6 +314,45 @@ static void press(SxWidget *w, int x, int y, int button)
     if (button == Button2)              /* middle click: the selection (PRIMARY) goes in here */
         sx_primary_get(a, middle_pasted, t);
     sx_widget_redraw(w);
+}
+
+static void drag(SxWidget *w, int x, int y)
+{
+    (void) x;
+    Text *t = (Text *) w;
+    if (!t->bar_drag)
+        return;
+    SxApp *a = w->win->app;
+    int track = w->h - 2 * pad(a), n = n_rows(t), max = n - visible_rows(t);
+    if (track <= 0)
+        return;
+    int to = t->bar_top + (int) ((long) (y - t->bar_from) * n / track);
+    to = to < 0 ? 0 : to > max ? max : to;
+    if (to != t->top) {
+        t->top = to;
+        sx_widget_redraw(w);
+    }
+}
+
+static void release(SxWidget *w, int x, int y, int inside)
+{
+    (void) y;
+    Text *t = (Text *) w;
+    if (t->bar_drag) {
+        t->bar_drag = 0;
+        t->bar_hot = inside && on_bar(t, x);
+        sx_widget_redraw(w);
+    }
+}
+
+static void motion(SxWidget *w, int x, int y)
+{
+    (void) y;
+    Text *t = (Text *) w;
+    if (on_bar(t, x) != t->bar_hot) {
+        t->bar_hot = !t->bar_hot;
+        sx_widget_redraw(w);
+    }
 }
 
 static int scroll(SxWidget *w, int x, int y, int dir)
@@ -468,6 +542,7 @@ static void destroy(SxWidget *w)
 }
 
 static const SxClass TEXT = { .name = "text", .paint = paint, .size = size, .press = press, .key = key,
+                              .drag = drag, .release = release, .motion = motion,
                               .destroy = destroy, .scroll = scroll, .swipe = 1 };
 
 SxWidget *sx_textbox_new(SxWindow *win, const char *text, int rows)
