@@ -37,6 +37,7 @@ typedef struct {
     SxListAction on_action;
     void *action_data;
     int hot_act;            /* the icon under the mouse in the hot row, -1 none */
+    unsigned char *marks;   /* sx_list_row_mark: l->n of them, or NULL */
     struct {
         char name[64];
         int size;
@@ -187,6 +188,31 @@ static SxImage *act_icon(List *l, const char *name, int size)
     return im;
 }
 
+void sx_list_row_mark(SxWidget *w, int row, int mark)
+{
+    List *l = (List *) w;
+    if (row < 0 || row >= l->n)
+        return;
+    if (!l->marks)
+        l->marks = calloc((size_t) l->n, 1);
+    if (l->marks)
+        l->marks[row] = (unsigned char) mark;
+    sx_widget_redraw(w);
+}
+
+/* the warning sign: a yellow triangle, "!" in it, as tall as the text */
+static void draw_mark(SxCanvas *c, SxApp *a, int x, int y, int h)
+{
+    SxTheme *t = &a->theme;
+    XftColor yellow;
+    sx_color_mix(a, &t->ok, &t->danger, 50, &yellow);
+    double s = h * 0.95;
+    sx_triangle(c, &yellow, x, y + s * 0.92, x + s, y + s * 0.92, x + s / 2, y + s * 0.05);
+    double lw = s / 9 > 1 ? s / 9 : 1, cx = x + s / 2;
+    sx_line(c, &t->bg, cx, y + s * 0.36, cx, y + s * 0.62, lw);
+    sx_line(c, &t->bg, cx, y + s * 0.72, cx, y + s * 0.78, lw);
+}
+
 static void acts_free(List *l)
 {
     for (int i = 0; l->acts && i < l->n; i++)
@@ -311,6 +337,8 @@ static void list_paint(SxWidget *w, SxCanvas *c)
             sx_color_mix(a, &t->sidebar, &t->fg, t->hover, &h);
             sx_fill(c, &h, w->x, y, w->w, rh);
         }
+        if (l->marks && l->marks[i] == SX_MARK_WARN)
+            draw_mark(c, a, w->x + pad, y + (rh - sx_font_height(a->font)) / 2, sx_font_height(a->font));
         if (strchr(l->items[i], '\t')) {
             if (!l->cols_measured)
                 measure_columns(l);
@@ -509,6 +537,7 @@ static void list_destroy(SxWidget *w)
 {
     List *l = (List *) w;
     acts_free(l);
+    free(l->marks);
     for (int i = 0; i < l->n_icons; i++)
         sx_image_free(l->icons[i].im);
     for (int i = 0; i < l->n; i++)
@@ -542,6 +571,8 @@ void sx_list_set_items(SxWidget *w, const char *const *items, int n, int selecte
 {
     List *l = (List *) w;
     acts_free(l);                       /* new rows: their icons are set anew */
+    free(l->marks);
+    l->marks = NULL;
     for (int i = 0; i < l->n; i++)
         free(l->items[i]);
     free(l->items);

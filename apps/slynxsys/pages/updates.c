@@ -115,8 +115,8 @@ static void on_open_updater(SxWidget *w, void *d)
 static int order(const void *a, const void *b)
 {
     const Upd *x = a, *y = b;
-    /* new ones first, then security fixes, the rest, what's held back */
-    int kx = x->held ? 3 : x->isnew ? 0 : x->security ? 1 : 2, ky = y->held ? 3 : y->isnew ? 0 : y->security ? 1 : 2;
+    /* new ones first, then the blacklisted (yours to do), security fixes, the rest */
+    int kx = x->isnew ? 0 : x->held ? 1 : x->security ? 2 : 3, ky = y->isnew ? 0 : y->held ? 1 : y->security ? 2 : 3;
     return kx != ky ? kx - ky : strcmp(x->name, y->name);
 }
 
@@ -159,7 +159,7 @@ static void filter(void)
                 ;
         snprintf(d, sizeof d, "%.*s%s", (int) at, u->desc, u->desc[at] ? "…" : "");
         snprintf(P.text[P.n_shown], sizeof P.text[0], "%s\t%s\t%s → %s\t%s%s\t%s",
-                 u->isnew ? _("new") : u->security ? "(!)" : "",
+                 u->isnew ? _("new") : u->security ? "   " : "",     /* a security fix: the sign there */
                  u->name, a, b, u->repo, u->held ? _(" · blacklisted") : "", d);
         P.rows[P.n_shown] = P.text[P.n_shown];
         P.idx[P.n_shown] = i;
@@ -171,8 +171,11 @@ static void filter(void)
     /* ⓘ: the ChangeLog in a window by the row; a blacklisted one also ⤓: its file into Downloads */
     static const char *const ICON[] = { "dialog-information", "folder-download" },
                              *const TIP[] = { N_("Its ChangeLog"), N_("Download it into Downloads") };
-    for (int k = 0; k < P.n_shown; k++)
+    for (int k = 0; k < P.n_shown; k++) {
         sx_list_row_actions(P.list, k, ICON, TIP, P.all[P.idx[k]].held ? 2 : 1);
+        if (P.all[P.idx[k]].security && !P.all[P.idx[k]].isnew)
+            sx_list_row_mark(P.list, k, SX_MARK_WARN);
+    }
 }
 
 /* ---- Download: a blacklisted package's file from slackpkg's mirror into Downloads, checked

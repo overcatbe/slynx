@@ -523,6 +523,10 @@ SxWidget *sx_list_new(SxWindow *win, const char *const *items, int n, int select
 typedef void (*SxListAction)(SxWidget *w, int row, int action, void *data);
 void sx_list_on_action(SxWidget *w, SxListAction cb, void *data);
 void sx_list_row_actions(SxWidget *w, int row, const char *const *icons, const char *const *tips, int n);
+/* a sign at the start of a row, where its first column is (set after sx_list_set_items, which
+ * clears them): SX_MARK_WARN, a yellow triangle with "!" (a security fix) */
+enum { SX_MARK_NONE, SX_MARK_WARN };
+void sx_list_row_mark(SxWidget *w, int row, int mark);
 int sx_list_get(SxWidget *w);
 void sx_list_set(SxWidget *w, int selected);
 void sx_list_set_items(SxWidget *w, const char *const *items, int n, int selected);
