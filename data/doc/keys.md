@@ -7,8 +7,8 @@ slynx programs keep what you do often on keys. This is the list.
 Most of these can be changed (or switched off) in slynxsys → System → Keys. A key does one thing:
 one that's taken there asks first ("Alt+F7 is taken by …: use it here instead?"; yes takes it from
 the other), and Alt+Tab, Print, the workspaces' keys, Ctrl+Alt+Escape and the consoles are always
-slynx's. When a layout of yours puts something else on the left Alt, Ctrl or Super (AltGr on the
-left Alt, say), the Keys page says so at its top right: there those combinations need the right one.
+slynx's. A left Alt, Ctrl, Super or Shift that an active layout puts something else on is listed
+at the Keys page's top right, under Remapped keys (us_at: Left Alt → AltGr).
 
 | Keys | What |
 |---|---|

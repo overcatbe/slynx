@@ -14,8 +14,8 @@ The downloads, with the full lists, are on the
   has every layout X knows, the ones with variants as a fly-out (German → German (no dead keys) …).
 - The layout editor takes the whole window and grows with it; Save closes it.
 - **System → Keys**: the keys 2/3, what's fixed 1/3 (each key on one line); Fixed keys (was
-  "Always") as a table, the keys in bold. When an active layout puts something else on the left
-  Alt, Ctrl or Super (us_at: AltGr on the left Alt), a yellow note at the top right says so.
+  "Always") as a table, the keys in bold. Remapped keys at the top right: a left Alt, Ctrl, Super
+  or Shift an active layout puts something else on (us_at: Left Alt → AltGr).
 - Layouts that are gone no longer break the others: at login (and every change) a layout whose
   file is missing is left out, the rest are set, and X is only told the names of what it really
   has. On the page such a row says "us_at_game (missing)" and isn't kept. Delete names the file

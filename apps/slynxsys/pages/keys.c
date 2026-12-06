@@ -459,27 +459,23 @@ static void remap_check(void)
     XkbDescPtr x = XkbGetMap(d, XkbKeySymsMask, XkbUseCoreKbd);
     char text[1200] = "";
     if (x && XkbGetNames(d, XkbKeyNamesMask, x) == Success) {
-        static const struct { const char *left, *right, *what; KeySym l1, l2, r1, r2; } MODS[] = {
-            { "LALT", "RALT", N_("Alt"), XK_Alt_L, XK_Meta_L, XK_Alt_R, XK_Meta_R },
-            { "LCTL", "RCTL", N_("Ctrl"), XK_Control_L, XK_Control_L, XK_Control_R, XK_Control_R },
-            { "LWIN", "RWIN", N_("Super"), XK_Super_L, XK_Super_L, XK_Super_R, XK_Super_R },
+        /* the left modifier keys the combinations are made of, and what they give as they come */
+        static const struct { const char *key, *name; KeySym a, b; } MODS[] = {
+            { "LALT", N_("Left Alt"), XK_Alt_L, XK_Meta_L },
+            { "LCTL", N_("Left Ctrl"), XK_Control_L, XK_Control_L },
+            { "LWIN", N_("Left Super"), XK_Super_L, XK_Super_L },
+            { "LFSH", N_("Left Shift"), XK_Shift_L, XK_Shift_L },
         };
         char *save = NULL;
         int g = 0;
         for (char *lay = strtok_r(layouts, ",", &save); lay && g < 4; lay = strtok_r(NULL, ",", &save), g++)
             for (size_t m = 0; m < sizeof MODS / sizeof MODS[0]; m++) {
-                KeySym l = key_sym(x, key_named(x, MODS[m].left), g);
-                if (l == NoSymbol || l == MODS[m].l1 || l == MODS[m].l2)
+                KeySym k = key_sym(x, key_named(x, MODS[m].key), g);
+                if (k == NoSymbol || k == MODS[m].a || k == MODS[m].b)
                     continue;
-                KeySym r = key_sym(x, key_named(x, MODS[m].right), g);
-                int right_ok = r == MODS[m].r1 || r == MODS[m].r2 || r == MODS[m].l1;
-                char line[300];
-                snprintf(line, sizeof line,
-                         right_ok ? _("%s: the left %s is %s, so %s keys need the right %s.")
-                                  : _("%s: the left %s is %s, and no other key is %s: %s keys don't work there."),
-                         lay, _(MODS[m].what), sym_word(l), _(MODS[m].what), _(MODS[m].what));
                 size_t len = strlen(text);
-                snprintf(text + len, sizeof text - len, "%s%s", len ? "\n" : "", line);
+                snprintf(text + len, sizeof text - len, "%s%s: %s → %s", len ? "\n" : _("Remapped keys\n"), lay,
+                         _(MODS[m].name), sym_word(k));
             }
     }
     if (x)
