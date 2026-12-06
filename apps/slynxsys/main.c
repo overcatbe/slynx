@@ -366,7 +366,8 @@ static void open_page(Sys *s, int i)
         if (uses_column(g)) {
             s->group_col = sx_sidebar_new(s->win);
             for (int t = 0; t < g->n_tabs; t++)
-                sx_sidebar_item(s->group_col, small(_(g->tabs[t].label)), t);
+                sx_sidebar_item(s->group_col, _(g->tabs[t].label), t);   /* as named: millerSX, slynxbar */
+            sx_sidebar_brand(s->group_col, 1);
             sx_sidebar_set(s->group_col, k);
             sx_widget_on_change(s->group_col, on_group_col, s);
             title = g->tabs[k].label;

@@ -1350,7 +1350,21 @@ static void build_one_bar(SysForm *f, int n)
     form_setting_choice(f, N_("Hiding"), P, "autohide", HIDE, HIDE_NAMES, 3, "yes");
 }
 
-/* the Widgets tab: their settings, one for all bars (in bar 1's file) */
+/* the Widgets tab: every widget, with its settings (one for all bars, in bar 1's file), or a way to
+ * the page that has them, or only its name */
+static void on_widget_page(SxWidget *w, void *data)
+{
+    (void) w;
+    sys_go(data);
+}
+
+static void widget_link(SysForm *f, const char *label, const char *page)
+{
+    SxWidget *b = sx_button_new(form_window(f), _(label), SX_BUTTON_NORMAL);
+    sx_widget_on_change(b, on_widget_page, (void *) page);
+    form_line_left(f, &b, 1);
+}
+
 static void build_widgets(SysForm *f)
 {
     form_column(f, 0);
@@ -1359,14 +1373,28 @@ static void build_widgets(SysForm *f)
                                                       N_("With seconds (14:05:09)") };
     static const char *const HOURS[] = { "24", "12" },
                              *const HOURS_NAMES[] = { N_("24 hours (14:05)"), N_("12 hours (2:05 PM)") };
-    form_heading(f, N_("Clock"));
-    form_setting_choice(f, N_("Shows"), "bar", "clock", CLOCK, CLOCK_NAMES, 3, "date");
-    form_setting_choice(f, N_("Time"), "cal", "hours", HOURS, HOURS_NAMES, 2, "24");   /* slynxcal's too */
-    form_heading(f, N_("Open windows"));
-    form_setting_toggle(f, N_("Grouping: one button per program"), "bar", "group", 0);
-    form_setting_toggle(f, N_("Windows of all workspaces"), "bar", "all-desks", 0);
-    form_heading(f, N_("Workspaces"));
-    form_setting_toggle(f, N_("Windows on workspace hover"), "bar", "desk-flyout", 0);
+    for (int k = 0; k < N_WIDGETS; k++) {
+        form_heading(f, widget_name(WIDGETS[k]));
+        switch (WIDGETS[k]) {
+        case L_MENU:    widget_link(f, N_("slynxnav…"), "desktop/slynxnav"); break;
+        case L_WINDOWS:
+            form_setting_toggle(f, N_("Grouping: one button per program"), "bar", "group", 0);
+            form_setting_toggle(f, N_("Windows of all workspaces"), "bar", "all-desks", 0);
+            break;
+        case L_DESKS:   form_setting_toggle(f, N_("Windows on workspace hover"), "bar", "desk-flyout", 0); break;
+        case L_BAT:     widget_link(f, N_("Power…"), "system/power"); break;
+        case L_NET:     widget_link(f, N_("Network…"), "system/network"); break;
+        case L_SND:     widget_link(f, N_("Sound…"), "system/sound"); break;
+        case L_KBD:     widget_link(f, N_("Input…"), "system/input"); break;
+        case L_MUSIC:   widget_link(f, N_("Keys…"), "system/keys"); break;
+        case L_CLIP:    widget_link(f, N_("slynxclip…"), "desktop/programs/slynxclip"); break;
+        case L_CLOCK:
+            form_setting_choice(f, N_("Shows"), "bar", "clock", CLOCK, CLOCK_NAMES, 3, "date");
+            form_setting_choice(f, N_("Time"), "cal", "hours", HOURS, HOURS_NAMES, 2, "24");   /* slynxcal's too */
+            break;
+        default:        break;          /* the tray: nothing to set */
+        }
+    }
 }
 
 enum { TAB_BARS = 1, TAB_WIDGETS = 2 };

@@ -24,6 +24,7 @@ typedef struct {
     int n, cap;
     int selected;           /* row index, -1 none */
     int hot;                /* row under the mouse, -1 none */
+    int brand;              /* "slynxbar": "bar" bold in the accent, as the tabs (sx_sidebar_brand) */
 } Sidebar;
 
 static int item_height(SxApp *a)
@@ -116,7 +117,14 @@ static void sidebar_paint(SxWidget *w, SxCanvas *c)
             sx_image_draw_faded(c, r->im, tx, yy + (h - isz) / 2, isz, isz, lit ? 100 : 55);
             tx += isz + sx_px(a, t->spacing) + sx_px(a, 4);
         }
-        sx_text(c, a->font, &t->fg, tx, yy + (h - sx_font_height(a->font)) / 2, r->text);
+        int k = b->brand ? sx_brand_split(r->text) : -1, ty = yy + (h - sx_font_height(a->font)) / 2;
+        if (k > 0) {                        /* slynx (miller) as the rest, its own part bold in the accent */
+            sx_text_n(c, a->font, &t->fg, tx, ty, r->text, k);
+            sx_text(c, a->font_bold, w->disabled ? &t->disabled : &t->accent,
+                    tx + sx_text_width_n(a, a->font, r->text, k), ty, r->text + k);
+        } else {
+            sx_text(c, a->font, &t->fg, tx, ty, r->text);
+        }
         if (r->mark) {                      /* something wants a look: a yellow dot with "!" */
             XftColor yellow;
             sx_color_mix(a, &t->ok, &t->danger, 50, &yellow);
@@ -255,6 +263,12 @@ static void add_row(SxWidget *w, const char *text, int id)
 void sx_sidebar_heading(SxWidget *w, const char *text)
 {
     add_row(w, text, -1);
+}
+
+void sx_sidebar_brand(SxWidget *w, int on)
+{
+    ((Sidebar *) w)->brand = on;
+    sx_widget_redraw(w);
 }
 
 void sx_sidebar_item(SxWidget *w, const char *text, int id)
