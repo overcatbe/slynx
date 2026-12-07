@@ -294,8 +294,8 @@ static void on_app(SxMenu *m, int item, void *data)
 }
 
 /* a program in a menu; with its icon when slynxsys → slynxnav says so (off unless switched on) */
-/* a category in a menu; with its icon when the icons are on (slynx's own; a category of your own
- * named as one of the usual ones gets that one's) */
+/* a category in a menu; with its icon when the icons are on: the one you chose for it, else slynx's
+ * own (a category of your own named as one of the usual ones gets that one's) */
 static void add_cat(SxMenu *m, const char *name, SxMenu *sub)
 {
     static const char *const ICON[] = { "slynx", "applications-ai", "applications-accessories", "applications-development",
@@ -306,6 +306,11 @@ static void add_cat(SxMenu *m, const char *name, SxMenu *sub)
     sx_menu_add_sub(m, name, sub);
     if (!sx_setting_bool("nav", "icons", 0))
         return;
+    const char *own = conf_cat_icon(&CONF, name);  /* chosen in slynxsys (Your menu → Icon…) */
+    if (own) {
+        sx_menu_icon(m, own);
+        return;
+    }
     for (int c = 0; c < SX_N_CATEGORIES && c < (int) (sizeof ICON / sizeof ICON[0]); c++)
         if (!strcasecmp(name, SX_CATEGORIES[c]) || !strcasecmp(name, _(SX_CATEGORIES[c]))) {
             sx_menu_icon(m, ICON[c]);
@@ -640,8 +645,13 @@ static void run_box(void)
     int nw = 0;
     for (int i = 0; words && i < N_HIST; i++)
         words[nw++] = HIST[i];
-    for (int i = 0; words && i < np; i++)
-        words[nw++] = progs[i];
+    for (int i = 0; words && i < np; i++) {
+        int in_hist = 0;                /* run once already: it's there from the history, not twice */
+        for (int h = 0; h < N_HIST && !in_hist; h++)
+            in_hist = !strcmp(HIST[h], progs[i]);
+        if (!in_hist)
+            words[nw++] = progs[i];
+    }
     const char *B[] = { _("Cancel"), _("Run") };
     SxAskOpts o = { .value = "", .select_to = -1, .tick = _("In a terminal"), .suggest = words, .n_suggest = nw };
     sx_ask_full(A, NULL, _("Run a command"), _("A program or a command, as you'd type it in a terminal."), B, 2, &o,

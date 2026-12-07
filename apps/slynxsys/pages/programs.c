@@ -678,6 +678,7 @@ static void build_shot(SysForm *f)
     sx_widget_on_change(choose, shot_choose, NULL);
     SxWidget *line[] = { SHOT_FOLDER, choose };
     form_line(f, N_("Folder"), line, 2);
+    form_setting_number(f, N_("JPG quality"), "shot", "jpg-quality", 50, 100, N_("higher: sharper, bigger"), 90);
 }
 
 const SysPage page_shot = {
@@ -1381,6 +1382,10 @@ static void build_widgets(SysForm *f)
         case L_WINDOWS:
             form_setting_toggle(f, N_("Grouping: one button per program"), "bar", "group", 0);
             form_setting_toggle(f, N_("Windows of all workspaces"), "bar", "all-desks", 0);
+            if (sx_setting_int("wm", "workspaces", 1, 1, 8) < 2) {     /* one workspace: nothing to show */
+                sx_widget_disable(form_bound_widget(f), 1);
+                form_text(f, N_("You have one workspace: Appearance → Workspaces sets more."));
+            }
             break;
         case L_DESKS:   form_setting_toggle(f, N_("Windows on workspace hover"), "bar", "desk-flyout", 0); break;
         case L_BAT:     widget_link(f, N_("Power…"), "system/power"); break;

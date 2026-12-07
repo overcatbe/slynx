@@ -14,6 +14,9 @@
  *   [categories]
  *   thunderbird.desktop=Mail        (your own category for a program, also a new one)
  *
+ *   [category-icons]                (a category's own icon, chosen in slynxsys: a slynx icon's name)
+ *   Mail=folder-documents
+ *
  *   [layout]                        (the menu as sorted in slynxsys; when there, it's the menu)
  *   top=millerx.desktop;slynxterm.desktop;
  *   category=Games;steam.desktop;net.lutris.Lutris.desktop;
@@ -143,6 +146,8 @@ void conf_load(Conf *c)
                 memcpy(k->ids, v + 1, (size_t) (n - 1) * sizeof *k->ids);
             }
             free(v);
+        } else if (!strcmp(group, "category-icons") && *key && *val) {
+            conf_set_cat_icon(c, key, val);
         } else if (!strncmp(group, "entry ", 6) && !strcmp(key, "command") && *val) {
             if (c->n_custom + 1 >= ncap) {
                 ncap = ncap ? 2 * ncap : 8;
@@ -189,6 +194,38 @@ static void put_list(FILE *f, const char *key, char **v, int n)
     fputc('\n', f);
 }
 
+const char *conf_cat_icon(const Conf *c, const char *cat)
+{
+    for (int i = 0; i < c->n_icon; i++)
+        if (!strcmp(c->icon_cat[i], cat))
+            return c->icon_name[i];
+    return NULL;
+}
+
+void conf_set_cat_icon(Conf *c, const char *cat, const char *icon)
+{
+    for (int i = 0; i < c->n_icon; i++)
+        if (!strcmp(c->icon_cat[i], cat)) {
+            free(c->icon_name[i]);
+            if (icon && *icon) {
+                c->icon_name[i] = strdup(icon);
+            } else {                    /* none: the line goes */
+                free(c->icon_cat[i]);
+                c->n_icon--;
+                c->icon_cat[i] = c->icon_cat[c->n_icon];
+                c->icon_name[i] = c->icon_name[c->n_icon];
+            }
+            return;
+        }
+    if (!icon || !*icon)
+        return;
+    c->icon_cat = realloc(c->icon_cat, (size_t) (c->n_icon + 1) * sizeof *c->icon_cat);
+    c->icon_name = realloc(c->icon_name, (size_t) (c->n_icon + 1) * sizeof *c->icon_name);
+    c->icon_cat[c->n_icon] = strdup(cat);
+    c->icon_name[c->n_icon] = strdup(icon);
+    c->n_icon++;
+}
+
 int conf_save(const Conf *c)
 {
     char path[1024], tmp[1100];
@@ -215,6 +252,11 @@ int conf_save(const Conf *c)
             put_list(f, "category", v, c->cats[k].n + 1);
             free(v);
         }
+    }
+    if (c->n_icon) {
+        fprintf(f, "\n[category-icons]\n");
+        for (int i = 0; i < c->n_icon; i++)
+            fprintf(f, "%s=%s\n", c->icon_cat[i], c->icon_name[i]);
     }
     fprintf(f, "\n[session]\n");
     for (int i = 0; i < N_ACTIONS; i++)

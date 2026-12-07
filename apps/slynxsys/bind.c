@@ -305,6 +305,15 @@ static void on_check(SxWidget *w, void *data)
 }
 
 /* on / off as a switch */
+/* the control the last bound row made (a switch, a check box …), to grey it out or so; NULL none */
+SxWidget *form_bound_widget(SysForm *f)
+{
+    if (f != FORM || !N_BINDS)
+        return NULL;
+    Bind *b = &BINDS[N_BINDS - 1];
+    return b->check ? b->check : b->slider ? b->slider : b->dropdown ? b->dropdown : b->entry;
+}
+
 void form_theme_toggle(SysForm *f, const char *text, const char *var)
 {
     Bind *b = new_bind(f, B_CHECK, var);

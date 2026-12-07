@@ -24,6 +24,7 @@ typedef struct {
     SxMenuAction act;
     void *data;
     int off;                    /* greyed out: shown, can't be chosen */
+    int dim;                    /* quiet, but chosen like any (a minimised window in slynxbar's group) */
     char *icon;                 /* sx_menu_icon: a theme's icon name, or a file */
     SxImage *im;                /* …read at the menu's size when first painted */
     int im_tried;
@@ -108,6 +109,12 @@ void sx_menu_disable(SxMenu *m, int item)
 {
     if (item >= 0 && item < m->n)
         m->items[item].off = 1;
+}
+
+void sx_menu_dim(SxMenu *m, int item)
+{
+    if (item >= 0 && item < m->n)
+        m->items[item].dim = 1;
 }
 
 int sx_menu_count(SxMenu *m)
@@ -332,7 +339,8 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
             if (it->im)
                 sx_image_draw(c, it->im, 1 + pad, y + (ih - isz) / 2, isz, isz);
         }
-        sx_text_n(c, a->font, it->off ? &t->disabled : &t->fg, 1 + g, ty, it->label, label_len(it->label));
+        sx_text_n(c, a->font, it->off ? &t->disabled : it->dim && !hot ? &t->dim : &t->fg, 1 + g, ty, it->label,
+                  label_len(it->label));
         const char *key = key_of(it->label);
         if (key)
             sx_text(c, a->font, it->off ? &t->disabled : &t->dim,

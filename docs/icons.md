@@ -50,6 +50,22 @@ pencil), -development (< / >), -education (a cap), -games (a gamepad), -graphics
 -internet (the globe), -multimedia (a film strip), -office (a briefcase), -science (a flask),
 -system (the chip), -other (a box), -ai (the spark); Settings uses preferences-system (the gear).
 
+## More to choose (categories/)
+
+For slynxsys → slynxnav → Your menu → Icon… (a category's own icon), in the chooser's groups
+(draw.py: MORE); slynxsys → Documentation → Icons shows them the same way. All weather icons share one cloud (`cloud()`), suns and
+snowflakes are `sun()` and `flake()`. Nothing that belongs to someone else: no Tux, no starships.
+
+- **Useful** (`cat-…`): music, video, photos, chat, mail, writing, money, books, calendar, weather, maps, virtual, retro, 3d, fonts, backup, cloud, kids
+- **Funny** (`fun-…`): lynx-paw, rubber-duck, coffee, rocket, ghost, sleeping-cat, robot, ufo, cactus, crown, wine, beer, puking-cat
+- **Fun languages** (`lolcat- / pirate- / wizard-…`): cat, cat-in-box, hat, parrot, chest, skull, rum, flag, hat, wand, crystal-ball, spellbook
+- **Weather** (`weather-…`): sunny, partly-cloudy, cloudy, rain, heavy-rain, snow, thunder, fog, wind, moon, night-cloudy, rainbow, hot, cold, sunrise, umbrella
+- **Sport** (`sport-…`): football, basketball, tennis, bicycle, shoe, dumbbell, trophy, medal, mountain, swimming, stopwatch, chess
+- **Music** (`music-…`): guitar, electric-guitar, piano, drum, microphone, headphones, vinyl, speaker, cassette, metronome, mixer, radio
+- **Nature** (`nature-…`): mountains, sea, sailboat, beach, island, pine, tree, forest, flower, leaf
+- **Animals** (`animal-…`): fish, bird, owl, fox, dog, bear, rabbit, butterfly, turtle, whale, bee
+- **Wienerisch** (`wien-…`): melange, riesenrad, sachertorte, schnitzel
+
 ## slynxsys' places (categories/)
 
 One icon per slynxsys area and group page, `slynxsys-<page>`: appearance (three squares in

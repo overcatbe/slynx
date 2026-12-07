@@ -75,7 +75,7 @@ changes), the network, the sound, the clipboard and the date and time.
 When a bar gets full, the right side (the tray, the status, the clock) keeps its place. The pinned
 programs that don't fit go behind a **»**, a click lists them (a drawer as a submenu). The windows
 get narrower, down to their icon; then the programs with the most windows are grouped, one button
-each (a click lists its windows), until they fit, and ungrouped again once there is room; past that
+each (a click lists its windows, minimised ones quiet), until they fit, and ungrouped again once there is room; past that
 the rest go behind their own **»**.
 
 It can hide until the mouse touches the bottom edge. What it shows, and the clock (time, date and
@@ -136,6 +136,14 @@ pastes like other X programs: select with the mouse, paste with the middle butto
 Ctrl+Shift+C and Ctrl+Shift+V.
 
 `slynxterm -d folder` starts in that folder, `slynxterm -e command` runs a command in it.
+
+On the **Features** tab in slynxsys: an **own start command** instead of your shell (`bash -l`,
+`tmux new -A -s main`, `ssh myserver` …; a program slynx asks for, such as ssh from slynxsys or an
+update, still starts that one; if your command fails, the window stays and says how it ended), and
+**suggestions as you type** (bash): the rest of a command, quiet after the cursor, from what you typed
+in that window, your bash history, then slynx's own list of common commands. → takes it; it's never
+run by itself. bash marks its prompt for this on its own (nothing is written into your .bashrc);
+where there are no marks (another shell, a password prompt, vim, ssh, tmux) nothing is suggested.
 
 ## millerSX: the file manager
 
@@ -242,6 +250,11 @@ Then a small window with the picture and its tools, to edit it before it goes an
 Then Save (to your Pictures folder; Save as… picks another place and name with millerSX), Copy, or
 Open with another program. In slynxsys the window
 can be left out: then it's saved and copied straight away.
+
+It saves PNG, JPG or WebP: the list beside the name (a name ending in .jpg or .webp says it too),
+and the last one used stays. JPG's quality is set in slynxsys (90 as it comes); WebP is lossless.
+The clipboard always gets PNG. For one window: the region mode and a click on it, or Active window
+with a delay (time to bring the window you want to the front).
 
 ## slynxtraffic: who talks to where
 

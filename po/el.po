@@ -14012,6 +14012,463 @@ msgid "empty: drag programs here"
 msgstr "κενό: σύρετε προγράμματα εδώ"
 
 #, fuzzy
+#: apps/slynxsys/pages/programs.c
+msgid "JPG quality"
+msgstr "Ποιότητα JPG"
+
+#: apps/slynxsys/pages/programs.c
+msgid "higher: sharper, bigger"
+msgstr "υψηλότερη: πιο καθαρή, μεγαλύτερη"
+
+#: apps/slynxsys/pages/power.c
+msgid "When it's left alone"
+msgstr "Όταν κανείς δεν τον χρησιμοποιεί"
+
+#: apps/slynxsys/pages/docs.c
+msgid "Emblems"
+msgstr "Εμβλήματα"
+
+#: apps/slynxsys/pages/docs.c
+msgid "Letters"
+msgstr "Γράμματα"
+
+#: apps/slynxsys/pages/docs.c
+msgid "Menu categories"
+msgstr "Κατηγορίες μενού"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "AltGr"
+msgstr "AltGr"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Left Alt"
+msgstr "Αριστερό Alt"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Left Ctrl"
+msgstr "Αριστερό Ctrl"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Left Super"
+msgstr "Αριστερό Super"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Left Shift"
+msgstr "Αριστερό Shift"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Remapped keys\n"
+msgstr "Αλλαγμένα πλήκτρα\n"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Fixed keys"
+msgstr "Σταθερά πλήκτρα"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Alt+Tab"
+msgstr "Alt+Tab"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "the window before; held: all of them, with previews"
+msgstr "το προηγούμενο παράθυρο· κρατημένο: όλα, με προεπισκόπηση"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Alt+Shift+Tab"
+msgstr "Alt+Shift+Tab"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "the other way round"
+msgstr "ανάποδα"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Print"
+msgstr "Print"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "a picture of the screen"
+msgstr "μια εικόνα της οθόνης"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Super+Shift+S"
+msgstr "Super+Shift+S"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "a picture of a part"
+msgstr "μια εικόνα ενός μέρους"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Ctrl+Alt+← →"
+msgstr "Ctrl+Alt+← →"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "the workspace before, after"
+msgstr "ο προηγούμενος, ο επόμενος χώρος εργασίας"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Ctrl+Alt+1 … 8"
+msgstr "Ctrl+Alt+1 … 8"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "that workspace"
+msgstr "εκείνος ο χώρος εργασίας"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "…+Shift"
+msgstr "…+Shift"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "the window goes along"
+msgstr "το παράθυρο πάει μαζί"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Ctrl+Alt+Escape"
+msgstr "Ctrl+Alt+Escape"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "frees a mouse or keyboard someone holds"
+msgstr "ελευθερώνει ποντίκι ή πληκτρολόγιο που κρατά κάποιος"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Ctrl+Alt+F1 … F12"
+msgstr "Ctrl+Alt+F1 … F12"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "the text consoles (X's own)"
+msgstr "οι κονσόλες κειμένου (του ίδιου του X)"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Media keys"
+msgstr "Πλήκτρα πολυμέσων"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "volume, mute, microphone, brightness, touchpad"
+msgstr "ένταση, σίγαση, μικρόφωνο, φωτεινότητα, touchpad"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Alt + left drag"
+msgstr "Alt + σύρσιμο με το αριστερό"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "move"
+msgstr "μετακίνηση"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Alt + right drag"
+msgstr "Alt + σύρσιμο με το δεξί"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "resize"
+msgstr "αλλαγή μεγέθους"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Alt + drag moves and resizes"
+msgstr "Alt + σύρσιμο μετακινεί και αλλάζει μέγεθος"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Off: programs get every Alt+click (Blender). Windows still move by the title bar, Alt+F7, Alt+F8."
+msgstr "Ανενεργό: τα προγράμματα παίρνουν κάθε Alt+κλικ (Blender). Τα παράθυρα μετακινούνται ακόμα από τη γραμμή τίτλου, Alt+F7, Alt+F8."
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Moving or resizing from the keyboard"
+msgstr "Μετακίνηση ή αλλαγή μεγέθους από το πληκτρολόγιο"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Mouse, arrows"
+msgstr "Ποντίκι, βέλη"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "move or resize"
+msgstr "μετακίνηση ή αλλαγή μεγέθους"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Shift+arrows"
+msgstr "Shift+βέλη"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "a pixel at a time"
+msgstr "ένα pixel τη φορά"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Click, Enter"
+msgstr "Κλικ, Enter"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Escape"
+msgstr "Escape"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "back as it was"
+msgstr "πίσω όπως ήταν"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+#, c-format
+msgid "%s · not in %s"
+msgstr "%s · όχι στο %s"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid " · blacklisted"
+msgstr " · στη μαύρη λίστα"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Download it into Downloads"
+msgstr "Λήψη στα Downloads"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Its README"
+msgstr "Το README του"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+#, c-format
+msgid "Couldn't download %s."
+msgstr "Δεν ήταν δυνατή η λήψη του %s."
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+#, c-format
+msgid "%s: the checksum doesn't match, not kept."
+msgstr "%s: το checksum δεν ταιριάζει, δεν κρατήθηκε."
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+#, c-format
+msgid "Couldn't put %s into %s."
+msgstr "Δεν ήταν δυνατό να μπει το %s στο %s."
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+#, c-format
+msgid "%s in Downloads, checksum OK."
+msgstr "%s στα Downloads, checksum εντάξει."
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+#, c-format
+msgid "%s in Downloads (no checksum listed)."
+msgstr "%s στα Downloads (χωρίς checksum στη λίστα)."
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+#, c-format
+msgid "%d of %d in Downloads, checksums OK."
+msgstr "%d από %d στα Downloads, checksums εντάξει."
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+#, c-format
+msgid "Downloading %d of %d: %s …"
+msgstr "Λήψη %d από %d: %s …"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+#, c-format
+msgid "Downloading %s …"
+msgstr "Λήψη του %s …"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Still downloading: a moment."
+msgstr "Ακόμα κατεβαίνει: μια στιγμή."
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "No mirror to download from (slackpkg's is local, or not set)."
+msgstr "Κανένας καθρέφτης για λήψη (του slackpkg είναι τοπικός ή δεν έχει οριστεί)."
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "No README."
+msgstr "Κανένα README."
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "   ·   blacklisted"
+msgstr "   ·   στη μαύρη λίστα"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid " (but for the blacklisted)"
+msgstr " (εκτός από όσα είναι στη μαύρη λίστα)"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid ", plus the blacklisted"
+msgstr ", συν όσα είναι στη μαύρη λίστα"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+#, c-format
+msgid "\nSlackBuilds: %s."
+msgstr "\nSlackBuilds: %s."
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Fetching the list from the mirror … (root password needed)"
+msgstr "Λήψη της λίστας από τον καθρέφτη … (χρειάζεται ο κωδικός root)"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Saving … (root password needed)"
+msgstr "Αποθήκευση … (χρειάζεται ο κωδικός root)"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Can't read it."
+msgstr "Δεν διαβάζεται."
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Only active lines"
+msgstr "Μόνο οι ενεργές γραμμές"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Source"
+msgstr "Πηγή"
+
+#: apps/slynxsys/pages/updates.c
+#, c-format
+msgid ", %d new package"
+msgid_plural ", %d new packages"
+msgstr[0] ", %d νέο πακέτο"
+msgstr[1] ", %d νέα πακέτα"
+
+#: apps/slynxsys/pages/updates.c
+#, c-format
+msgid "%d update, %d of them security fixes%s%s.   List from %s"
+msgid_plural "%d updates, %d of them security fixes%s%s.   List from %s"
+msgstr[0] "%d ενημέρωση, %d από αυτές διορθώσεις ασφαλείας%s%s.   Λίστα από %s"
+msgstr[1] "%d ενημερώσεις, %d από αυτές διορθώσεις ασφαλείας%s%s.   Λίστα από %s"
+
+#: apps/slynxsys/pages/menu.c
+msgid "Places"
+msgstr "Τοποθεσίες"
+
+#: apps/slynxsys/pages/menu.c
+msgid "Useful"
+msgstr "Χρήσιμα"
+
+#: apps/slynxsys/pages/menu.c
+msgid "Funny"
+msgstr "Αστεία"
+
+#: apps/slynxsys/pages/menu.c
+msgid "Fun languages"
+msgstr "Αστείες γλώσσες"
+
+#: apps/slynxsys/pages/menu.c
+msgid "Weather"
+msgstr "Καιρός"
+
+#: apps/slynxsys/pages/menu.c
+msgid "Sport"
+msgstr "Αθλητισμός"
+
+#: apps/slynxsys/pages/menu.c
+msgid "Nature"
+msgstr "Φύση"
+
+#: apps/slynxsys/pages/menu.c
+msgid "Animals"
+msgstr "Ζώα"
+
+#: apps/slynxsys/pages/menu.c
+msgid "Wienerisch"
+msgstr "Βιενέζικα"
+
+#: apps/slynxsys/pages/menu.c
+msgid "Icon…"
+msgstr "Εικονίδιο…"
+
+#: apps/slynxsys/pages/menu.c
+#, c-format
+msgid "Icon for “%s”"
+msgstr "Εικονίδιο για «%s»"
+
+#: apps/slynxsys/pages/menu.c
+msgid "Shown in the menu when “Icons in the menu” is on. Apply saves it."
+msgstr "Φαίνεται στο μενού όταν το «Εικονίδια στο μενού» είναι ενεργό. Το Apply το αποθηκεύει."
+
+#: apps/slynxsys/pages/menu.c
+msgid "As it comes"
+msgstr "Όπως έρχεται"
+
+#: apps/slynxsys/pages/menu.c
+msgid "Icons in the menu"
+msgstr "Εικονίδια στο μενού"
+
+#: apps/slynxsys/pages/programs.c
+msgid "You have one workspace: Appearance → Workspaces sets more."
+msgstr "Έχετε έναν χώρο εργασίας: το Εμφάνιση → Χώροι εργασίας ορίζει περισσότερους."
+
+#: apps/slynxsys/pages/workspaces.c
+msgid "Free workspace: no tiling, windows open where they like."
+msgstr "Ελεύθερος χώρος εργασίας: χωρίς περιοχές, τα παράθυρα ανοίγουν όπου θέλουν."
+
+#: apps/slynxsys/pages/updates.c
+#, c-format
+msgid "%d SlackBuild to update."
+msgid_plural "%d SlackBuilds to update."
+msgstr[0] "%d SlackBuild για ενημέρωση."
+msgstr[1] "%d SlackBuilds για ενημέρωση."
+
+#: apps/slynxsys/pages/updates.c
+msgid "Your SlackBuilds are up to date."
+msgstr "Τα SlackBuilds σας είναι ενημερωμένα."
+
+#: apps/slynxsys/pages/appearance.c
+msgid "Needs slynxcap, a small, highly experimental Xorg module built for the Xorg that runs. It isn't loaded."
+msgstr "Χρειάζεται το slynxcap, ένα μικρό, άκρως πειραματικό άρθρωμα του Xorg χτισμένο για το Xorg που τρέχει. Δεν είναι φορτωμένο."
+
+#: apps/slynxsys/pages/framecap.c
+msgid "Highly experimental: build it and use it at your own risk."
+msgstr "Άκρως πειραματικό: το χτίζετε και το χρησιμοποιείτε με δική σας ευθύνη."
+
+#: apps/slynxsys/pages/appearance.c
+msgid "System → Frame rate limit"
+msgstr "Σύστημα → Όριο ρυθμού καρέ"
+
+#: apps/slynxsys/pages/appearance.c
+#, c-format
+msgid "slynxcap holds back a frame a program draws too early, so the limit set in Appearance → Screen can work.\n\nXorg only loads a module built against itself: 21.1, 26 and XLibre each need their own. So slynx brings its source, not a finished module, and you build it once for the Xorg you run (again after an Xorg update that changes its modules). It needs Xorg's SDK (pkg-config xorg-server; Slackware has it).\n\nIn %s, as root:\n\n    %smake\n    %smake install\n\nThen switch it on here and log in again."
+msgstr "Το slynxcap κρατά πίσω ένα καρέ που ένα πρόγραμμα ζωγραφίζει πολύ νωρίς, ώστε να λειτουργεί το όριο στο Εμφάνιση → Οθόνη.\n\nΤο Xorg φορτώνει μόνο άρθρωμα χτισμένο για το ίδιο: τα 21.1, 26 και XLibre χρειάζονται το καθένα το δικό του. Γι' αυτό το slynx φέρνει τον πηγαίο κώδικα, όχι έτοιμο άρθρωμα, και το χτίζετε μία φορά για το Xorg που χρησιμοποιείτε (ξανά μετά από ενημέρωση του Xorg που αλλάζει τα αρθρώματά του). Χρειάζεται το SDK του Xorg (pkg-config xorg-server· το Slackware το έχει).\n\nΣτο %s, ως root:\n\n    %smake\n    %smake install\n\nΜετά ενεργοποιήστε το εδώ και συνδεθείτε ξανά."
+
+#: apps/slynxsys/pages/terminal.c
+msgid "Suggestions"
+msgstr "Προτάσεις"
+
+#: apps/slynxsys/pages/terminal.c
+msgid "Suggestions as you type"
+msgstr "Προτάσεις καθώς πληκτρολογείτε"
+
+#: apps/slynxsys/pages/terminal.c
+msgid "bash only. The rest of a command, quiet after the cursor: from what you typed in that window, your bash history, then slynx's list. → takes it; it's never run. For windows opened after Apply."
+msgstr "Μόνο bash. Το υπόλοιπο μιας εντολής, αχνά μετά τον δρομέα: από όσα πληκτρολογήσατε σε εκείνο το παράθυρο, το ιστορικό του bash, μετά τη λίστα του slynx. Το → το παίρνει· δεν εκτελείται ποτέ. Για παράθυρα που ανοίγουν μετά το Apply."
+
+#: apps/slynxsys/pages/terminal.c
+msgid "Looks"
+msgstr "Εμφάνιση"
+
+#: apps/slynxsys/pages/terminal.c
+msgid "Features"
+msgstr "Λειτουργίες"
+
+#: apps/slynxsys/pages/terminal.c
+msgid "Own start command"
+msgstr "Δική σας εντολή εκκίνησης"
+
+#: apps/slynxsys/pages/terminal.c
+msgid "System → Keys"
+msgstr "Σύστημα → Πλήκτρα"
+
+#: apps/slynxsys/pages/terminal.c
+msgid "no key"
+msgstr "κανένα πλήκτρο"
+
+#: apps/slynxsys/pages/terminal.c
+msgid "Instead of your shell: bash -l, tmux new -A -s main, ssh myserver … A program asked for (ssh from slynxsys, an update in a terminal) still starts that program."
+msgstr "Αντί για το κέλυφός σας: bash -l, tmux new -A -s main, ssh myserver … Ένα πρόγραμμα που ζητήθηκε ρητά (ssh από το slynxsys, μια ενημέρωση σε τερματικό) ξεκινά πάλι εκείνο το πρόγραμμα."
+
+#: apps/slynxsys/pages/updates.c
+msgid "Update it in a terminal (sbopkg -i)"
+msgstr "Ενημέρωση σε τερματικό (sbopkg -i)"
+
+#: apps/slynxsys/pages/updates.c
+msgid "Update it in a terminal (sboupgrade)"
+msgstr "Ενημέρωση σε τερματικό (sboupgrade)"
+
+#: apps/slynxsys/pages/appearance.c
+msgid "A picture per monitor (this computer, saved at once)"
+msgstr "Μια εικόνα ανά οθόνη (αυτός ο υπολογιστής, αποθηκεύεται αμέσως)"
+
+#: apps/slynxsys/pages/appearance.c
+msgid "The theme's"
+msgstr "Του θέματος"
+
+#: apps/slynxsys/pages/appearance.c
+msgid "the theme's"
+msgstr "του θέματος"
+
 #~ msgid "Passwords"
 #~ msgstr "Κωδικός"
 

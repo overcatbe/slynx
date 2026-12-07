@@ -780,6 +780,7 @@ void sx_menu_icon(SxMenu *m, const char *icon);   /* the item added last gets th
 int sx_menu_count(SxMenu *m);
 void sx_menu_size(SxMenu *m, int *w, int *h);    /* how big it opens (to put it above a bar) */
 void sx_menu_disable(SxMenu *m, int item);  /* greyed out (item: its number, sx_menu_count - 1 for the last) */
+void sx_menu_dim(SxMenu *m, int item);      /* quiet, but chosen like any other (a minimised window) */
 void sx_menu_free(SxMenu *m);               /* with its submenus; not while it's open */
 void sx_menu_on_done(SxMenu *m, void (*done)(SxMenu *m, void *data), void *data);  /* it closed */
 void sx_menu_popup(SxMenu *m, int x, int y, int clicked);    /* clicked: opened by a mouse press */

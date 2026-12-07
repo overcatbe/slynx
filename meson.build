@@ -1,5 +1,5 @@
 project('slynx', 'c',
-  version : '0.1.5.2',
+  version : '0.1.6',
   license : 'GPL-3.0-or-later',
   meson_version : '>= 0.60',
   default_options : ['c_std=gnu11', 'warning_level=2', 'b_pie=true'])
@@ -132,7 +132,8 @@ configure_file(input : 'data/dbus/org.slynx.miller.FileManager1.service.in', out
 slynxedit_exe = executable('slynxedit', 'apps/edit/main.c', dependencies : [slynx], install : true)
 slynxview_exe = executable('slynxview', 'apps/view/view.c', dependencies : [slynx, m], install : true)   # pictures (apps/view)
 slynxshot_exe = executable('slynxshot', 'apps/shot/shot.c',
-  dependencies : [slynx, dependency('xfixes'), dependency('libpng')], install : true)
+  dependencies : [slynx, dependency('xfixes'), dependency('libpng'), dependency('libjpeg'), dependency('libwebp')],
+  install : true)
 slynxtraffic_exe = executable('slynxtraffic', 'apps/traffic/main.c', dependencies : [slynx], install : true,
   c_args : ['-DLIBEXECDIR="' + libexecdir + '"'])
 # the window manager is also the compositor: X.Org's own extensions, nothing else
@@ -216,6 +217,7 @@ install_data('data/terminal-themes/theme', 'data/terminal-themes/night', 'data/t
              install_dir : slynx_data / 'terminal-themes')
 install_data('data/wallpapers/slynx.svg', install_dir : slynx_data / 'wallpapers')   # the one wallpaper that comes with slynx: the logo, white, in the theme's colours
 install_data('data/console/us_at.map', install_dir : slynx_data / 'console')
+install_data('data/term-words', install_dir : slynx_data)   # slynxterm's suggestions after your history (apps/term/term.c)
 # slynx's own icon theme (docs/icons.md)
 install_subdir('data/icons/slynx', install_dir : get_option('datadir') / 'icons')
 # the programs' icons for other desktops too (XFCE's menu, KDE …): they don't know the slynx icon theme

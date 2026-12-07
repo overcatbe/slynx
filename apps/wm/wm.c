@@ -2026,8 +2026,10 @@ static void on_button_press(XButtonEvent *e)
         return;
     }
     if (e->window == c->win) {
-        /* a click into a program's window: focus and raise it, and with Alt: move / resize */
-        int alt = e->state & Mod1Mask;
+        /* a click into a program's window: focus and raise it, and with Alt: move / resize,
+         * unless that is switched off (slynxsys → Keys): then programs such as Blender get every
+         * Alt+click; read from the file only when Alt is held, so it changes at once */
+        int alt = (e->state & Mod1Mask) && sx_setting_bool("wm", "alt-drag", 1);
         if (c != FOCUS) {
             /* a first click that gets lost shows up here: did it reach us, and was it passed on? */
             fprintf(stderr, "slynx-wm: first click into \"%s\" (button %u): focused, passed on to it\n",
@@ -3219,16 +3221,22 @@ static XRenderColor theme_render_color(const char *name, const XftColor *fallbac
 static Pixmap DESK_PIX;
 static Picture DESK_PIC;
 
-/* the screens (monitors) as rectangles; one, the whole screen, when XRandR doesn't say */
+/* the screens (monitors) as rectangles, with their names (the output's: eDP, HDMI-A-0; "" when
+ * unnamed); one, the whole screen, when XRandR doesn't say */
 #define MAX_MONS 8
-static int monitors(XRectangle *r, int sw, int sh)
+static int monitors(XRectangle *r, char (*name)[32], int sw, int sh)
 {
     int n = 0, ev, er;
     if (XRRQueryExtension(D, &ev, &er)) {
         XRRMonitorInfo *m = XRRGetMonitors(D, ROOT, True, &n);
         if (m) {
-            for (int i = 0; i < n && i < MAX_MONS; i++)
+            for (int i = 0; i < n && i < MAX_MONS; i++) {
                 r[i] = (XRectangle) { (short) m[i].x, (short) m[i].y, (unsigned short) m[i].width, (unsigned short) m[i].height };
+                char *nm = m[i].name ? XGetAtomName(D, m[i].name) : NULL;
+                snprintf(name[i], 32, "%s", nm ? nm : "");
+                if (nm)
+                    XFree(nm);
+            }
             XRRFreeMonitors(m);
         }
         if (n > MAX_MONS)
@@ -3236,20 +3244,23 @@ static int monitors(XRectangle *r, int sw, int sh)
     }
     if (n < 1) {
         r[0] = (XRectangle) { 0, 0, (unsigned short) sw, (unsigned short) sh };
+        name[0][0] = 0;
         n = 1;
     }
     return n;
 }
 
-/* the wallpaper, read once: again only when the file, its time, the screens' size or (in the
- * theme's colours: desktop-picture-tint) those colours change */
+/* the wallpapers, each read once for its size: again only when the file, its time, the size or
+ * (in the theme's colours: desktop-picture-tint) those colours change; with a picture per monitor
+ * one each, so a monitor's own picture costs no reading on the next paint */
 static struct {
     char path[1024];
     time_t mtime;
     int w, h;
     unsigned long tint;                 /* 0 its own colours; else accent and focus, packed */
     SxImage *im;
-} WALL;
+} WALLS[MAX_MONS];
+static unsigned long PAINTED;          /* which picture on which monitor the desktop has (a hash) */
 
 /* in the theme's colours: accent → focus, packed into one number to see a change; 0 off */
 static unsigned long wall_tint(void)
@@ -3263,46 +3274,118 @@ static unsigned long wall_tint(void)
            (unsigned long) (f.green >> 8) << 40 | (unsigned long) (f.blue >> 8) << 48;
 }
 
+/* each monitor's picture as a file: with "A picture per monitor" (slynxsys → Appearance → Theme:
+ * monitor-pictures in ~/.config/slynx/wm) its own, monitor-NAME-picture; else the theme's; "" none.
+ * Returns the hash of names and files, to see a change */
+static unsigned long monitor_pictures(int n, char (*name)[32], char (*path)[1024])
+{
+    int own = sx_setting_bool("wm", "monitor-pictures", 0);
+    unsigned long h = 1469598103934665603ul;
+    for (int i = 0; i < n; i++) {
+        const char *v = NULL;
+        if (own && name[i][0]) {
+            char key[64];
+            snprintf(key, sizeof key, "monitor-%s-picture", name[i]);
+            v = sx_setting_get("wm", key);
+        }
+        sx_wallpaper_path(v && *v ? v : sx_theme_get("desktop-picture"), path[i], 1024);
+        for (const char *s = name[i]; *s; s++)
+            h = (h ^ (unsigned char) *s) * 1099511628211ul;
+        h = (h ^ '\n') * 1099511628211ul;
+        for (const char *s = path[i]; *s; s++)
+            h = (h ^ (unsigned char) *s) * 1099511628211ul;
+        h = (h ^ '\n') * 1099511628211ul;
+    }
+    return h;
+}
+
 static void paint_wallpaper(Picture pic, int sw, int sh)
 {
-    char file[1024];                    /* a name only ("slynx.svg"): from a wallpapers folder */
-    sx_wallpaper_path(sx_theme_get("desktop-picture"), file, sizeof file);
-    const char *path = file;
+    XRectangle mon[MAX_MONS];
+    char name[MAX_MONS][32], path[MAX_MONS][1024];  /* a name only ("slynx.svg"): from a wallpapers folder */
+    int n = monitors(mon, name, sw, sh);
+    PAINTED = monitor_pictures(n, name, path);
     const char *sv = sx_theme_get("desktop-picture-strength");
     int strength = sv && *sv ? atoi(sv) : 100;
     if (strength > 100)
         strength = 100;
-    XRectangle mon[MAX_MONS];
-    int n = monitors(mon, sw, sh), bw = 0, bh = 0;
-    for (int i = 0; i < n; i++) {       /* read for the biggest screen; smaller ones shrink it on the way */
-        if (mon[i].width > bw)
-            bw = mon[i].width;
-        if (mon[i].height > bh)
-            bh = mon[i].height;
-    }
-    struct stat st;
-    int have = path && *path && stat(path, &st) == 0;
-    if (!have || strength <= 0) {
-        if (WALL.im)
-            sx_image_free(WALL.im);
-        memset(&WALL, 0, sizeof WALL);
-        return;
-    }
     unsigned long tint = wall_tint();
-    if (!WALL.im || strcmp(WALL.path, path) || WALL.mtime != st.st_mtime || WALL.w != bw || WALL.h != bh ||
-        WALL.tint != tint) {
-        if (WALL.im)
-            sx_image_free(WALL.im);
-        memset(&WALL, 0, sizeof WALL);
-        WALL.im = tint ? sx_image_load_cover_tinted(A, path, bw, bh, &A->theme.accent, &A->theme.focus)
-                       : sx_image_load_cover(A, path, bw, bh);
-        if (!WALL.im)
-            return;
-        snprintf(WALL.path, sizeof WALL.path, "%s", path);
-        WALL.mtime = st.st_mtime, WALL.w = bw, WALL.h = bh, WALL.tint = tint;
+    /* one per different picture, read for the biggest monitor showing it; smaller ones shrink it
+     * on the way. First the ones kept, then the rest read into the places nobody needs */
+    int keep[MAX_MONS] = { 0 }, slot[MAX_MONS], of[MAX_MONS], bw[MAX_MONS] = { 0 }, bh[MAX_MONS] = { 0 };
+    time_t mt[MAX_MONS] = { 0 };
+    for (int i = 0; i < n; i++) {
+        slot[i] = -2;                   /* -2 nothing to paint; -1 to read; else its place in WALLS */
+        of[i] = i;                      /* the monitor whose picture it shows: itself or an earlier one */
+        struct stat st;
+        if (strength <= 0 || !path[i][0] || stat(path[i], &st) != 0)
+            continue;
+        for (int j = 0; j < i; j++)
+            if (slot[j] != -2 && !strcmp(path[j], path[i])) {
+                of[i] = j;              /* the same as an earlier one: painted with it */
+                break;
+            }
+        if (of[i] != i)
+            continue;
+        for (int j = i; j < n; j++)
+            if (!strcmp(path[j], path[i])) {
+                if (mon[j].width > bw[i])
+                    bw[i] = mon[j].width;
+                if (mon[j].height > bh[i])
+                    bh[i] = mon[j].height;
+            }
+        mt[i] = st.st_mtime;
+        slot[i] = -1;
+        for (int k = 0; k < MAX_MONS; k++)
+            if (!keep[k] && WALLS[k].im && !strcmp(WALLS[k].path, path[i]) && WALLS[k].mtime == mt[i] &&
+                WALLS[k].w == bw[i] && WALLS[k].h == bh[i] && WALLS[k].tint == tint) {
+                keep[k] = 1;
+                slot[i] = k;
+                break;
+            }
     }
-    for (int i = 0; i < n; i++)
-        sx_image_cover(WALL.im, pic, mon[i].x, mon[i].y, mon[i].width, mon[i].height, strength);
+    for (int k = 0; k < MAX_MONS; k++)  /* not needed any more: let it go */
+        if (!keep[k] && WALLS[k].im) {
+            sx_image_free(WALLS[k].im);
+            memset(&WALLS[k], 0, sizeof WALLS[k]);
+        }
+    for (int i = 0; i < n; i++) {
+        if (slot[i] != -1)
+            continue;
+        int k = 0;
+        while (k < MAX_MONS && keep[k])
+            k++;
+        if (k == MAX_MONS)
+            break;
+        WALLS[k].im = tint ? sx_image_load_cover_tinted(A, path[i], bw[i], bh[i], &A->theme.accent, &A->theme.focus)
+                           : sx_image_load_cover(A, path[i], bw[i], bh[i]);
+        if (!WALLS[k].im) {
+            slot[i] = -2;
+            continue;
+        }
+        memcpy(WALLS[k].path, path[i], sizeof WALLS[k].path);   /* both 1024 */
+        WALLS[k].mtime = mt[i], WALLS[k].w = bw[i], WALLS[k].h = bh[i], WALLS[k].tint = tint;
+        keep[k] = 1;
+        slot[i] = k;
+    }
+    for (int i = 0; i < n; i++) {
+        int s = slot[of[i]];
+        if (s >= 0 && WALLS[s].im)
+            sx_image_cover(WALLS[s].im, pic, mon[i].x, mon[i].y, mon[i].width, mon[i].height, strength);
+    }
+}
+
+/* ~/.config/slynx/wm saved: a monitor's picture chosen or the switch turned: paint again, only then */
+static void paint_desktop(void);
+static void monitor_pictures_check(void)
+{
+    int sw, sh;
+    screen_size(&sw, &sh);
+    XRectangle mon[MAX_MONS];
+    char name[MAX_MONS][32], path[MAX_MONS][1024];
+    int n = monitors(mon, name, sw, sh);
+    if (monitor_pictures(n, name, path) != PAINTED)
+        paint_desktop();
 }
 
 static void paint_desktop(void)
@@ -3785,6 +3868,7 @@ int main(void)
                     budgets();          /* the frame rate limit switched or changed */
                     read_n_desks();
                     tiling_saved();     /* the workspaces' templates */
+                    monitor_pictures_check();
                 }
                 break;
             }

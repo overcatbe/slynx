@@ -212,13 +212,14 @@ static void filter(void)
                              *const DTIP[] = { N_("Download it into Downloads"), N_("Its ChangeLog") };
     static const char *const SICON[] = { "dialog-information" }, *const STIP[] = { N_("Its README") };
     static const char *const UICON[] = { "media-playback-start", "dialog-information" },
-                             *const UTIP[] = { N_("Update it in a terminal (sbopkg -i)"), N_("Its README") };
+                             *const UTIP[] = { N_("Update it in a terminal (sbopkg -i)"), N_("Its README") },
+                             *const TTIP[] = { N_("Update it in a terminal (sboupgrade)"), N_("Its README") };
     for (int k = 0; k < P.n_shown; k++) {
         Upd *u = &P.all[P.idx[k]];
         if (u->sbo == 3)
             ;                           /* not in the repository: nothing to show */
         else if (u->sbo == 1)
-            sx_list_row_actions(P.list, k, UICON, UTIP, 2);
+            sx_list_row_actions(P.list, k, UICON, u->sbo_tool == UPD_SBOTOOLS ? TTIP : UTIP, 2);
         else if (u->sbo)
             sx_list_row_actions(P.list, k, SICON, STIP, 1);
         else if (u->held)
@@ -382,12 +383,12 @@ static void on_action(SxWidget *w, int row, int act, void *d)
     P.picked = P.idx[row];
     Upd *u = &P.all[P.picked];
     int first_of_two = act == 0 && (u->held || u->sbo == 1);   /* ⤓ or ›; ⓘ is the last */
-    if (first_of_two && u->sbo == 1) {  /* sbopkg updates it, as root, where you see it */
+    if (first_of_two && u->sbo == 1) {  /* sbopkg or sbotools updates it, as root, where you see it */
         for (const char *c = u->name; *c; c++)
             if (!((*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || strchr("._+-", *c)))
                 return;
         char cmd[200];
-        snprintf(cmd, sizeof cmd, "sbopkg -i %s", u->name);
+        snprintf(cmd, sizeof cmd, u->sbo_tool == UPD_SBOTOOLS ? "sboupgrade %s" : "sbopkg -i %s", u->name);
         char *argv[] = { "slynxterm", "--hold", "-e", "su", "-c", cmd, NULL };
         sys_spawn(argv);
     } else if (first_of_two) {
@@ -410,10 +411,10 @@ static void reload(void)
     time_t t = 0;
     int ok = upd_list(P.all, UPD_MAX, &P.n, &t);
     char sbo_about[200] = "";
-    if (ok)
-        upd_sbo(P.all, UPD_MAX, &P.n, sbo_about, sizeof sbo_about);
+    /* the SlackBuilds on their own too: someone with sbopkg or sbotools and no slackpkg list (brobr) */
+    int sbo = upd_sbo(P.all, UPD_MAX, &P.n, sbo_about, sizeof sbo_about);
     P.stamp = upd_stamp();
-    form_show_group(P.form, G_NONE, !ok);
+    form_show_group(P.form, G_NONE, !ok && !sbo);
     qsort(P.all, (size_t) P.n, sizeof *P.all, SORT_COL > 0 || SORT_DESC ? by_column : order);
     int sec = 0, held = 0, fresh = 0, sbo_kept = 0;
     for (int i = 0; i < P.n; i++) {
@@ -428,7 +429,14 @@ static void reload(void)
         strftime(when, sizeof when, "%e %b %Y, %H:%M", localtime(&t));
     if (fresh)
         snprintf(more, sizeof more, ngettext(", %d new package", ", %d new packages", (unsigned long) fresh), fresh);
-    if (!ok)
+    if (!ok && !sbo)
+        snprintf(head, sizeof head, "%s", _("slackpkg has no list here."));
+    else if (!ok && ups)                /* only the SlackBuilds */
+        snprintf(head, sizeof head, ngettext("%d SlackBuild to update.", "%d SlackBuilds to update.",
+                                             (unsigned long) ups), ups);
+    else if (!ok && sbo == 1)
+        snprintf(head, sizeof head, "%s", _("Your SlackBuilds are up to date."));
+    else if (!ok)                       /* a copy that's empty: nothing compared, the line under it says so */
         snprintf(head, sizeof head, "%s", _("slackpkg has no list here."));
     else if (!ups && !fresh)
         snprintf(head, sizeof head, _("Up to date%s.   List from %s"), held ? _(" (but for the blacklisted)") : "",
@@ -500,15 +508,17 @@ static void load(SysForm *f)
     reload();
 }
 
-/* ---- Edit: slackpkg's and sbopkg's own files, in a window; Save through slynx-roothelper ---- */
+/* ---- Edit: slackpkg's, sbopkg's and sbotools' own files, in a window; Save through slynx-roothelper ---- */
 static const struct {
     const char *path, *label;
 } FILES[] = {
     { "/etc/slackpkg/mirrors", "mirrors" },
     { "/etc/slackpkg/blacklist", "blacklist" },
+    { "/etc/slackpkg/greylist", "greylist" },               /* slackpkg+: shown, but not ticked */
     { "/etc/slackpkg/slackpkgplus.conf", "slackpkgplus.conf" },
     { "/etc/sbopkg/sbopkg.conf", "sbopkg.conf" },
     { "/etc/sbopkg/blacklist", "sbopkg blacklist" },
+    { "/etc/sbotools/sbotools.conf", "sbotools.conf" },
 };
 #define N_FILES ((int) (sizeof FILES / sizeof FILES[0]))
 

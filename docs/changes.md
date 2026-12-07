@@ -5,6 +5,81 @@ The downloads, with the full lists, are on the
 
 ## Next
 
+## 0.1.6
+
+- **Alt+F2: a program you ran there once isn't suggested twice** (random_guy, AIcoveSX): the run box
+  listed your history and every program in PATH, so one from both showed two times.
+- **Your menu: an icon for a category** (brobr): Programs → slynxnav → Your menu, right click on a
+  category → Icon…: slynx's category and place icons to pick from, or As it comes. Saved with Apply
+  (nav.conf, [category-icons]); the menu shows it when "Icons in the menu" is on. Renaming keeps it.
+- **108 new slynx icons to choose from**: useful categories (music, video, photos,
+  chat, mail, writing, money, books, calendar, maps, 3D …), funny ones (lynx paw, rubber duck,
+  coffee, rocket, ghost, puking cat …), weather, sport, music (guitars, piano, drum, vinyl …),
+  nature, animals (fox, owl, bear, whale …), the fun languages' (LOLCAT, pirate, wizard) and
+  Wienerisch (Melange, Riesenrad, Sachertorte, Schnitzel). The Icon… window shows them in groups.
+- **Documentation → Icons shows every icon**: the menu's categories, the new groups, slynxsys',
+  the actions and the status icons too (it showed programs, places, files, emblems and letters only),
+  under translated headings.
+- **slynxbar: "Windows of all workspaces" greyed out with one workspace** (brobr): slynx starts with one,
+  so the switch had nothing to show; now it says where more are set (Appearance → Workspaces).
+- **Workspaces: "Free" instead of "None"** (brobr): a workspace without a template is called Free, and
+  under Zones it says so (no tiling, windows open where they like) instead of showing nothing.
+- **slynxbar: minimised windows quiet in a group's list** (brobr): a click on a grouped button lists its
+  windows, and the minimised ones show quiet (as XFCE does); a click still brings them back.
+- **Updates: SlackBuilds without slackpkg** (brobr): with sbopkg or sbotools and no slackpkg list, the page
+  still shows your SlackBuilds and how many need an update (it showed nothing before). An empty copy of
+  the SlackBuilds isn't called up to date.
+- **Frame rate limit without slynxcap** (brobr): Appearance → Screen greys the limit out while the
+  module isn't loaded (your values stay) and says why, with a button to System → Frame rate limit;
+  that page now explains why slynxcap comes as source: Xorg only loads a module built against itself.
+  slynxcap is highly experimental: build it and use it at your own risk.
+- **slynxterm: suggestions as you type** (SCerovec): Programs → slynxterm → Features, "Suggestions as
+  you type", off by default, bash only. The rest of a command shows quiet after the cursor, from what
+  you typed in that window, your bash history, then slynx's list (data/term-words: common Slackware
+  commands, nothing destructive; add yours by pull request). → takes it; it's never run. bash marks its
+  prompt itself (PROMPT_COMMAND from slynxterm, nothing written into your .bashrc); without the marks
+  (another shell, a password prompt, vim, ssh, tmux) nothing is suggested.
+- **slynxterm: an own start command** (SCerovec): slynxsys → Programs → slynxterm has two tabs now,
+  Looks (font, colours, cursor, title) and Features. Features: "Own start command", off by default; on,
+  the field shows what runs now (your shell) to change: bash -l, tmux new -A -s main, ssh myserver …
+  A program slynx asks for (ssh, an update in a terminal) still starts that program. If your command
+  fails, the window stays and says how it ended. The terminal key is shown there, with a button to
+  System → Keys, where it's changed.
+- **Security → Updates: sbotools too** (SCerovec): your SBo packages are compared with sbotools' tree
+  (SBO_HOME/repo from /etc/sbotools/sbotools.conf, /var/lib/sbotools/repo by default; LOCAL_OVERRIDES
+  first) as with sbopkg's, › runs sboupgrade in a terminal, sbotools.conf is in the Edit row. Each tool
+  only when it's installed; with both, a package comes from the one that has it (sbopkg first).
+  Syncing stays yours (sbocheck), as sbopkg -r.
+- **slynxterm: dialog and other ncurses programs in a C or Latin-1 locale** (slackpkg's lists): lines
+  came out one piece long, the columns slid left and the shadow's black cells sat in the middle.
+  ncurses writes a run as one character and "repeat it" (REP, which xterm-256color says the terminal
+  has), and slynxterm skipped the repeat; now it repeats it, as xterm.
+- **A picture per monitor** (SCerovec): slynxsys → Appearance → Edit, under the picture: "A picture per
+  monitor", shown with two monitors or more. On, each monitor has its own row (left to right, by its
+  name: eDP, HDMI-A-0) with Choose… and The theme's; a monitor keeps its picture when another is
+  plugged in or out. This computer's, not the theme's: saved at once in ~/.config/slynx/wm, and
+  slynx-wm paints it at once. Strength and the theme's colours stay the theme's.
+- **Desktops get a Power page of their own** (random_guy): without a battery there's no Battery section,
+  one set of times under "When it's left alone" instead of Plugged in / On battery, and no battery
+  warnings; without a lid nothing about closing it. Laptops see it as before. A lid is
+  /proc/acpi/button/lid or an input device with the lid switch.
+- **A wireless mouse's battery is no laptop battery**: a Battery with scope "Device" (mice, keyboards,
+  gamepads) is skipped. Before, a desktop with one counted as a laptop, and its low battery could put
+  the computer to sleep ("Sleep by itself at"); slynx-power, slynxbar and slynxsys all read it the
+  same way.
+
+- **Security → Updates: Edit greylist** (SCerovec): slackpkg+'s /etc/slackpkg/greylist (shown in
+  slackpkg, but not ticked) opens like the blacklist and is saved through slynx-roothelper.
+
+- **slynxshot saves PNG, JPG or WebP** (random_guy): a list beside the name in the window after the
+  picture; the name's ending follows it, and a name typed or chosen with .jpg, .jpeg, .webp or .png
+  says the format. The last format saved stays. WebP is lossless (as sharp as PNG, about half the
+  size); JPG at slynxsys → Programs → slynxshot → JPG quality (90). The clipboard stays PNG.
+
+- **Alt + drag can be switched off** (SCerovec, Blender): slynxsys → Keys, under the fixed keys, "Alt +
+  drag moves and resizes", on by default. Off: slynx-wm leaves every Alt+click to the program; windows
+  still move by the title bar, Alt+F7, Alt+F8. Changes at once, no restart.
+
 ## 0.1.5.2
 
 - HOTFIX - Keyboard: each layout is one line, setxkbmap -layout NAME. Login sets the first, the bar's Keyboard widget sets the one you click. No variants, no switch key, nothing merged. Relog needed.

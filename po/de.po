@@ -13995,6 +13995,463 @@ msgid "empty: drag programs here"
 msgstr "leer: Programme hierher ziehen"
 
 #, fuzzy
+#: apps/slynxsys/pages/programs.c
+msgid "JPG quality"
+msgstr "JPG-Qualität"
+
+#: apps/slynxsys/pages/programs.c
+msgid "higher: sharper, bigger"
+msgstr "höher: schärfer, größer"
+
+#: apps/slynxsys/pages/power.c
+msgid "When it's left alone"
+msgstr "Wenn niemand ihn benutzt"
+
+#: apps/slynxsys/pages/docs.c
+msgid "Emblems"
+msgstr "Embleme"
+
+#: apps/slynxsys/pages/docs.c
+msgid "Letters"
+msgstr "Buchstaben"
+
+#: apps/slynxsys/pages/docs.c
+msgid "Menu categories"
+msgstr "Menükategorien"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "AltGr"
+msgstr "AltGr"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Left Alt"
+msgstr "Linke Alt"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Left Ctrl"
+msgstr "Linke Strg"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Left Super"
+msgstr "Linke Super"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Left Shift"
+msgstr "Linke Umschalt"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Remapped keys\n"
+msgstr "Umbelegte Tasten\n"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Fixed keys"
+msgstr "Feste Tasten"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Alt+Tab"
+msgstr "Alt+Tab"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "the window before; held: all of them, with previews"
+msgstr "das Fenster davor; gehalten: alle, mit Vorschau"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Alt+Shift+Tab"
+msgstr "Alt+Umschalt+Tab"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "the other way round"
+msgstr "andersherum"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Print"
+msgstr "Druck"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "a picture of the screen"
+msgstr "ein Bild vom Bildschirm"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Super+Shift+S"
+msgstr "Super+Umschalt+S"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "a picture of a part"
+msgstr "ein Bild von einem Teil"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Ctrl+Alt+← →"
+msgstr "Strg+Alt+← →"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "the workspace before, after"
+msgstr "die Arbeitsfläche davor, danach"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Ctrl+Alt+1 … 8"
+msgstr "Strg+Alt+1 … 8"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "that workspace"
+msgstr "diese Arbeitsfläche"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "…+Shift"
+msgstr "…+Umschalt"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "the window goes along"
+msgstr "das Fenster kommt mit"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Ctrl+Alt+Escape"
+msgstr "Strg+Alt+Esc"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "frees a mouse or keyboard someone holds"
+msgstr "befreit Maus oder Tastatur, die jemand festhält"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Ctrl+Alt+F1 … F12"
+msgstr "Strg+Alt+F1 … F12"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "the text consoles (X's own)"
+msgstr "die Textkonsolen (von X selbst)"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Media keys"
+msgstr "Medientasten"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "volume, mute, microphone, brightness, touchpad"
+msgstr "Lautstärke, stumm, Mikrofon, Helligkeit, Touchpad"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Alt + left drag"
+msgstr "Alt + Ziehen mit links"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "move"
+msgstr "verschieben"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Alt + right drag"
+msgstr "Alt + Ziehen mit rechts"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "resize"
+msgstr "Größe ändern"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Alt + drag moves and resizes"
+msgstr "Alt + Ziehen verschiebt und ändert die Größe"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Off: programs get every Alt+click (Blender). Windows still move by the title bar, Alt+F7, Alt+F8."
+msgstr "Aus: Programme bekommen jeden Alt+Klick (Blender). Fenster verschieben sich weiter über die Titelleiste, Alt+F7, Alt+F8."
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Moving or resizing from the keyboard"
+msgstr "Verschieben oder Größe ändern mit der Tastatur"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Mouse, arrows"
+msgstr "Maus, Pfeile"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "move or resize"
+msgstr "verschieben oder Größe ändern"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Shift+arrows"
+msgstr "Umschalt+Pfeile"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "a pixel at a time"
+msgstr "ein Pixel auf einmal"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Click, Enter"
+msgstr "Klick, Eingabe"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Escape"
+msgstr "Esc"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "back as it was"
+msgstr "zurück, wie es war"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+#, c-format
+msgid "%s · not in %s"
+msgstr "%s · nicht in %s"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid " · blacklisted"
+msgstr " · gesperrt"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Download it into Downloads"
+msgstr "In Downloads herunterladen"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Its README"
+msgstr "Sein README"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+#, c-format
+msgid "Couldn't download %s."
+msgstr "Konnte %s nicht herunterladen."
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+#, c-format
+msgid "%s: the checksum doesn't match, not kept."
+msgstr "%s: die Prüfsumme stimmt nicht, nicht behalten."
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+#, c-format
+msgid "Couldn't put %s into %s."
+msgstr "Konnte %s nicht nach %s legen."
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+#, c-format
+msgid "%s in Downloads, checksum OK."
+msgstr "%s in Downloads, Prüfsumme OK."
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+#, c-format
+msgid "%s in Downloads (no checksum listed)."
+msgstr "%s in Downloads (keine Prüfsumme gelistet)."
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+#, c-format
+msgid "%d of %d in Downloads, checksums OK."
+msgstr "%d von %d in Downloads, Prüfsummen OK."
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+#, c-format
+msgid "Downloading %d of %d: %s …"
+msgstr "Lade %d von %d herunter: %s …"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+#, c-format
+msgid "Downloading %s …"
+msgstr "Lade %s herunter …"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Still downloading: a moment."
+msgstr "Lädt noch: einen Moment."
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "No mirror to download from (slackpkg's is local, or not set)."
+msgstr "Kein Mirror zum Herunterladen (der von slackpkg ist lokal oder nicht gesetzt)."
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "No README."
+msgstr "Kein README."
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "   ·   blacklisted"
+msgstr "   ·   gesperrt"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid " (but for the blacklisted)"
+msgstr " (bis auf die gesperrten)"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid ", plus the blacklisted"
+msgstr ", dazu die gesperrten"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+#, c-format
+msgid "\nSlackBuilds: %s."
+msgstr "\nSlackBuilds: %s."
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Fetching the list from the mirror … (root password needed)"
+msgstr "Hole die Liste vom Mirror … (Root-Passwort nötig)"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Saving … (root password needed)"
+msgstr "Speichere … (Root-Passwort nötig)"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Can't read it."
+msgstr "Kann es nicht lesen."
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Only active lines"
+msgstr "Nur aktive Zeilen"
+
+#: apps/slynxsys/pages/keys.c apps/slynxsys/pages/updates.c
+msgid "Source"
+msgstr "Quelle"
+
+#: apps/slynxsys/pages/updates.c
+#, c-format
+msgid ", %d new package"
+msgid_plural ", %d new packages"
+msgstr[0] ", %d neues Paket"
+msgstr[1] ", %d neue Pakete"
+
+#: apps/slynxsys/pages/updates.c
+#, c-format
+msgid "%d update, %d of them security fixes%s%s.   List from %s"
+msgid_plural "%d updates, %d of them security fixes%s%s.   List from %s"
+msgstr[0] "%d Update, davon %d Sicherheitskorrekturen%s%s.   Liste vom %s"
+msgstr[1] "%d Updates, davon %d Sicherheitskorrekturen%s%s.   Liste vom %s"
+
+#: apps/slynxsys/pages/menu.c
+msgid "Places"
+msgstr "Orte"
+
+#: apps/slynxsys/pages/menu.c
+msgid "Useful"
+msgstr "Nützlich"
+
+#: apps/slynxsys/pages/menu.c
+msgid "Funny"
+msgstr "Lustig"
+
+#: apps/slynxsys/pages/menu.c
+msgid "Fun languages"
+msgstr "Spaßsprachen"
+
+#: apps/slynxsys/pages/menu.c
+msgid "Weather"
+msgstr "Wetter"
+
+#: apps/slynxsys/pages/menu.c
+msgid "Sport"
+msgstr "Sport"
+
+#: apps/slynxsys/pages/menu.c
+msgid "Nature"
+msgstr "Natur"
+
+#: apps/slynxsys/pages/menu.c
+msgid "Animals"
+msgstr "Tiere"
+
+#: apps/slynxsys/pages/menu.c
+msgid "Wienerisch"
+msgstr "Wienerisch"
+
+#: apps/slynxsys/pages/menu.c
+msgid "Icon…"
+msgstr "Symbol…"
+
+#: apps/slynxsys/pages/menu.c
+#, c-format
+msgid "Icon for “%s”"
+msgstr "Symbol für „%s“"
+
+#: apps/slynxsys/pages/menu.c
+msgid "Shown in the menu when “Icons in the menu” is on. Apply saves it."
+msgstr "Im Menü zu sehen, wenn „Symbole im Menü“ an ist. Apply speichert es."
+
+#: apps/slynxsys/pages/menu.c
+msgid "As it comes"
+msgstr "Wie ab Werk"
+
+#: apps/slynxsys/pages/menu.c
+msgid "Icons in the menu"
+msgstr "Symbole im Menü"
+
+#: apps/slynxsys/pages/programs.c
+msgid "You have one workspace: Appearance → Workspaces sets more."
+msgstr "Du hast eine Arbeitsfläche: Aussehen → Arbeitsflächen stellt mehr ein."
+
+#: apps/slynxsys/pages/workspaces.c
+msgid "Free workspace: no tiling, windows open where they like."
+msgstr "Freie Arbeitsfläche: keine Bereiche, Fenster öffnen sich, wo sie wollen."
+
+#: apps/slynxsys/pages/updates.c
+#, c-format
+msgid "%d SlackBuild to update."
+msgid_plural "%d SlackBuilds to update."
+msgstr[0] "%d SlackBuild zu aktualisieren."
+msgstr[1] "%d SlackBuilds zu aktualisieren."
+
+#: apps/slynxsys/pages/updates.c
+msgid "Your SlackBuilds are up to date."
+msgstr "Deine SlackBuilds sind aktuell."
+
+#: apps/slynxsys/pages/appearance.c
+msgid "Needs slynxcap, a small, highly experimental Xorg module built for the Xorg that runs. It isn't loaded."
+msgstr "Braucht slynxcap, ein kleines, höchst experimentelles Xorg-Modul, gebaut für das laufende Xorg. Es ist nicht geladen."
+
+#: apps/slynxsys/pages/framecap.c
+msgid "Highly experimental: build it and use it at your own risk."
+msgstr "Höchst experimentell: Bauen und Benutzen auf eigene Gefahr."
+
+#: apps/slynxsys/pages/appearance.c
+msgid "System → Frame rate limit"
+msgstr "System → Bildratenbegrenzung"
+
+#: apps/slynxsys/pages/appearance.c
+#, c-format
+msgid "slynxcap holds back a frame a program draws too early, so the limit set in Appearance → Screen can work.\n\nXorg only loads a module built against itself: 21.1, 26 and XLibre each need their own. So slynx brings its source, not a finished module, and you build it once for the Xorg you run (again after an Xorg update that changes its modules). It needs Xorg's SDK (pkg-config xorg-server; Slackware has it).\n\nIn %s, as root:\n\n    %smake\n    %smake install\n\nThen switch it on here and log in again."
+msgstr "slynxcap hält ein Bild zurück, das ein Programm zu früh zeichnet, damit das Limit unter Aussehen → Bildschirm wirken kann.\n\nXorg lädt nur ein Modul, das gegen es selbst gebaut wurde: 21.1, 26 und XLibre brauchen jeweils ihr eigenes. Deshalb bringt slynx den Quelltext mit, kein fertiges Modul, und du baust es einmal für das Xorg, das du verwendest (wieder nach einem Xorg-Update, das seine Module ändert). Es braucht das SDK von Xorg (pkg-config xorg-server; Slackware hat es).\n\nIn %s, als root:\n\n    %smake\n    %smake install\n\nDann hier einschalten und neu anmelden."
+
+#: apps/slynxsys/pages/terminal.c
+msgid "Suggestions"
+msgstr "Vorschläge"
+
+#: apps/slynxsys/pages/terminal.c
+msgid "Suggestions as you type"
+msgstr "Vorschläge beim Tippen"
+
+#: apps/slynxsys/pages/terminal.c
+msgid "bash only. The rest of a command, quiet after the cursor: from what you typed in that window, your bash history, then slynx's list. → takes it; it's never run. For windows opened after Apply."
+msgstr "Nur bash. Der Rest eines Befehls, leise hinter dem Cursor: aus dem, was du in diesem Fenster getippt hast, deinem bash-Verlauf, dann der Liste von slynx. → übernimmt ihn; er wird nie ausgeführt. Für Fenster, die nach Apply geöffnet werden."
+
+#: apps/slynxsys/pages/terminal.c
+msgid "Looks"
+msgstr "Aussehen"
+
+#: apps/slynxsys/pages/terminal.c
+msgid "Features"
+msgstr "Funktionen"
+
+#: apps/slynxsys/pages/terminal.c
+msgid "Own start command"
+msgstr "Eigener Startbefehl"
+
+#: apps/slynxsys/pages/terminal.c
+msgid "System → Keys"
+msgstr "System → Tasten"
+
+#: apps/slynxsys/pages/terminal.c
+msgid "no key"
+msgstr "keine Taste"
+
+#: apps/slynxsys/pages/terminal.c
+msgid "Instead of your shell: bash -l, tmux new -A -s main, ssh myserver … A program asked for (ssh from slynxsys, an update in a terminal) still starts that program."
+msgstr "Statt deiner Shell: bash -l, tmux new -A -s main, ssh myserver … Ein ausdrücklich verlangtes Programm (ssh aus slynxsys, ein Update im Terminal) startet weiterhin dieses Programm."
+
+#: apps/slynxsys/pages/updates.c
+msgid "Update it in a terminal (sbopkg -i)"
+msgstr "In einem Terminal aktualisieren (sbopkg -i)"
+
+#: apps/slynxsys/pages/updates.c
+msgid "Update it in a terminal (sboupgrade)"
+msgstr "In einem Terminal aktualisieren (sboupgrade)"
+
+#: apps/slynxsys/pages/appearance.c
+msgid "A picture per monitor (this computer, saved at once)"
+msgstr "Ein Bild je Monitor (dieser Computer, sofort gespeichert)"
+
+#: apps/slynxsys/pages/appearance.c
+msgid "The theme's"
+msgstr "Das des Themas"
+
+#: apps/slynxsys/pages/appearance.c
+msgid "the theme's"
+msgstr "das des Themas"
+
 #~ msgid "Passwords"
 #~ msgstr "Passwort"
 

@@ -140,7 +140,8 @@ The window manager frames every window, drawn from the same theme.
 
 - 1 px border and a flat title bar; the focused window's bar is lighter.
 - Move by the title bar, resize from the invisible edge outside the frame; Alt + left drag moves
-  and Alt + right drag resizes from anywhere in a window.
+  and Alt + right drag resizes from anywhere in a window. A switch in slynxsys → Keys turns that
+  off, so programs that use Alt+click themselves (Blender) get every click.
 - Maximise by button or by double-clicking the title; dragging a maximised window restores it
   under the pointer. The button with the middle click makes a window only tall, with the right
   click only wide (each again: back); programs that ask for only one direction get just that.

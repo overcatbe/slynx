@@ -1,0 +1,85 @@
+# slynxterm's suggestions as you type: commands it may offer (after your own history).
+# One per line, as you'd type it. Add yours by pull request; the rules:
+#   - nothing that destroys or overwrites (no rm -r, dd, mkfs, shred, > /dev/…, chmod -R …)
+#   - nothing personal: no home paths, hosts, users, addresses
+#   - things people on Slackware type often, whole commands, one line
+# Your own history always comes first; this list only fills in.
+
+# Slackware: packages
+slackpkg update
+slackpkg upgrade-all
+slackpkg install-new
+slackpkg clean-system
+slackpkg search
+slackpkg info
+slackpkg check-updates
+slackpkg new-config
+upgradepkg --install-new
+upgradepkg --reinstall
+installpkg
+removepkg
+pkgtool
+ls /var/lib/pkgtools/packages
+sbopkg -r
+sbopkg -i
+sbocheck
+sboupgrade --all
+sboinstall
+sbofind
+
+# Slackware: system
+cat /etc/slackware-version
+tail -f /var/log/messages
+tail -f /var/log/syslog
+less /var/log/messages
+dmesg --follow
+dmesg | tail
+lsmod
+lspci -k
+lsusb
+lsblk -f
+df -h
+du -sh
+free -h
+uptime
+uname -a
+mkinitrd -F
+geninitrd
+/etc/rc.d/rc.inet1 restart
+/etc/rc.d/rc.sshd restart
+efibootmgr -v
+ip addr
+ip route
+
+# everyday
+ls -la
+ls -lh
+cd ..
+grep -rn
+find . -name
+tar -xvf
+tar -czvf
+unzip -l
+cp -a
+mv -i
+mkdir -p
+chmod +x
+history | grep
+ps aux | grep
+top
+htop
+less
+man
+
+# git
+git status
+git log --oneline
+git diff
+git pull
+git push
+git add
+git commit
+git checkout
+git branch
+git stash
+git clone

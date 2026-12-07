@@ -122,6 +122,7 @@ void form_theme_load(SysForm *f);                   /* the theme file again, and
 /* a program's own settings (~/.config/slynx/<prog>), bound like the theme's; same load/apply */
 void form_setting_check(SysForm *f, const char *text, const char *prog, const char *key, int dflt);
 void form_setting_toggle(SysForm *f, const char *text, const char *prog, const char *key, int dflt);   /* a switch */
+SxWidget *form_bound_widget(SysForm *f);            /* the control the last bound row made (to grey it out) */
 void form_setting_number(SysForm *f, const char *label, const char *prog, const char *key, int min, int max,
                          const char *unit, int dflt);
 void form_setting_slider(SysForm *f, const char *label, const char *prog, const char *key, int min, int max,

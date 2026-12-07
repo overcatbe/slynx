@@ -61,8 +61,15 @@ int battery_read(Battery *b)
             continue;
         if (!strcmp(type, "Mains") && read_num(dir, "online", 0))
             b->plugged = 1;
-        else if (!strcmp(type, "Battery") && !*bat && read_num(dir, "present", 1))
-            snprintf(bat, sizeof bat, "%s", dir);
+        else if (!strcmp(type, "Battery") && !*bat && read_num(dir, "present", 1)) {
+            /* a wireless mouse's, keyboard's or gamepad's battery is a Battery too, with scope
+             * "Device" (the kernel's HID driver): not the computer's. A desktop with one isn't a
+             * laptop, and its low battery must never put the computer to sleep */
+            char scope[32] = "";
+            read_line(dir, "scope", scope, sizeof scope);
+            if (strcmp(scope, "Device"))
+                snprintf(bat, sizeof bat, "%s", dir);
+        }
     }
     closedir(d);
     if (!*bat)

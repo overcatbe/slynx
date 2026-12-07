@@ -16,6 +16,7 @@
 
 #define G_ZONE 50                       /* zone z's row: form group G_ZONE + z */
 #define G_TILED 54                      /* what only a workspace with a template shows */
+#define G_FREE 55                       /* what a free one (no template) shows instead */
 
 typedef struct {
     int kind;
@@ -265,6 +266,7 @@ static void show_desk(void)
         form_show_group(W.form, G_ZONE + z, z < zones_of(e->kind));
     }
     form_show_group(W.form, G_TILED, e->kind != 0);
+    form_show_group(W.form, G_FREE, e->kind == 0);
     W.filling = 0;
     sx_widget_redraw(W.pic);
     sx_window_relayout(form_window(W.form));
@@ -530,7 +532,7 @@ void workspaces_build(SysForm *f)
         }
         form_line(f, N_("Template for"), W.desk_radio, TILE_MAX_DESKS);
     }
-    static const char *const SHAPES[5] = { N_("None"), N_("Halves"), N_("Top and bottom"), N_("Thirds"), N_("2×2") };
+    static const char *const SHAPES[5] = { N_("Free"), N_("Halves"), N_("Top and bottom"), N_("Thirds"), N_("2×2") };
     for (int k = 0; k < 5; k++) {
         W.shape[k] = sx_radio_new(win, _(SHAPES[k]), 121, 0);
         sx_widget_on_change(W.shape[k], on_shape, (void *) (intptr_t) k);
@@ -552,6 +554,9 @@ void workspaces_build(SysForm *f)
 
     form_column(f, 1);
     form_heading(f, N_("Zones"));
+    form_group(f, G_FREE);
+    form_text(f, N_("Free workspace: no tiling, windows open where they like."));
+    form_group(f, 0);
     for (int z = 0; z < TILE_MAX_ZONES; z++) {
         form_group(f, G_ZONE + z);
         W.app[z] = sx_dropdown_new(win, W.names, W.n_apps + 1, 0);

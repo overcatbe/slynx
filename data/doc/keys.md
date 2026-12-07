@@ -32,8 +32,8 @@ at the Keys page's top right, under Remapped keys (my_keyboard: Left Alt → Alt
 | Ctrl+Alt+Left / Right, Ctrl+Alt+1 … 8 | workspaces; with Shift the window goes along |
 | Super+PgDn / Super+PgUp | the next / previous window in a tiling zone's stack |
 | Print, Super+Shift+S | a picture of the screen; of a part |
-| Alt + left drag | move a window |
-| Alt + right drag | resize a window |
+| Alt + left drag | move a window (can be switched off in [System → Keys](page:system/keys), for programs that use Alt + click themselves, such as Blender) |
+| Alt + right drag | resize a window (the same switch) |
 | Ctrl+Alt+Escape | something holds the mouse and won't let go: it's freed |
 | your own | a key and a command each, in [slynxsys → System → Keys](page:system/keys) → Your own (e.g. Super+KP_Add: `wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+`); a key that's taken asks first |
 

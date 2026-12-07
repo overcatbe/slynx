@@ -19,8 +19,11 @@
  *                    says whether that repository is rsync (its copy in ROOT/NAME/BRANCH) or git
  *                    (ROOT/NAME); each _SBo package against its <category>/<name>/<name>.info
  *                    VERSION and its SlackBuild's BUILD
+ *                    sbotools (when sboupgrade is installed): SBO_HOME/repo from
+ *                    /etc/sbotools/sbotools.conf (/var/lib/sbotools/repo), LOCAL_OVERRIDES first;
+ *                    the same comparing. Each tool only when found; with both, a package once
  *
- * The page only looks. Refreshing the list (slackpkg update, sbopkg -r) needs root: slynx-roothelper. */
+ * The page only looks. Refreshing the list (slackpkg update) needs root: slynx-roothelper. */
 #define _GNU_SOURCE
 #include "fits.h"
 #include "upd.h"
@@ -31,6 +34,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
+#include <unistd.h>
 
 #define PKGLIST "/var/lib/slackpkg/pkglist"
 #define CHANGELOG "/var/lib/slackpkg/ChangeLog.txt"
@@ -633,11 +637,15 @@ static int repo_tool(const char *name, const char *branch, char *tool, size_t n)
     return found;
 }
 
-static char SBO_DIR[700];               /* the active repository's local copy, "" none */
+/* the SlackBuilds tools found here, each its copy of the tree ("" none): UPD_SBOPKG, UPD_SBOTOOLS;
+ * the file whose time says when it was synced */
+static char SBO_DIR[UPD_SBO_TOOLS][700], SBO_SYNC[UPD_SBO_TOOLS][760];
+static char SBO_OVR[700];               /* sbotools' LOCAL_OVERRIDES: <name>/<name>.info, before its tree */
 
 static int sbo_dir(char *name, size_t nn, char *branch, size_t bn)
 {
     char root[400] = "/var/lib/sbopkg", line[600], tool[32] = "";
+    char *dir = SBO_DIR[UPD_SBOPKG];
     snprintf(name, nn, "SBo");
     snprintf(branch, bn, "15.0");
     FILE *f = fopen("/etc/sbopkg/sbopkg.conf", "r");
@@ -654,17 +662,52 @@ static int sbo_dir(char *name, size_t nn, char *branch, size_t bn)
     if (!repo_tool(name, branch, tool, sizeof tool))
         return 0;
     if (!strcmp(tool, "git"))           /* git: one tree, the branch checked out */
-        snprintf(SBO_DIR, sizeof SBO_DIR, "%s/%s", root, name);
+        snprintf(dir, sizeof SBO_DIR[0], "%s/%s", root, name);
     else
-        snprintf(SBO_DIR, sizeof SBO_DIR, "%s/%s/%s", root, name, branch);
+        snprintf(dir, sizeof SBO_DIR[0], "%s/%s/%s", root, name, branch);
+    snprintf(SBO_SYNC[UPD_SBOPKG], sizeof SBO_SYNC[0], "%s/ChangeLog.txt", dir);   /* both kinds have one */
     struct stat st;
-    return stat(SBO_DIR, &st) == 0 && S_ISDIR(st.st_mode);
+    return stat(dir, &st) == 0 && S_ISDIR(st.st_mode);
 }
 
-/* name's folder in the copy: <category>/<name> with its .info */
-static int sbo_find(const char *name, char *rel, size_t n)
+/* sbotools (its sbotools.conf(5) and SBO::Lib): installed when sboupgrade is; /etc/sbotools/
+ * sbotools.conf, KEY=VALUE from the line's start, FALSE the default (it needn't be there at all);
+ * the tree in SBO_HOME/repo (/var/lib/sbotools/repo), its SLACKBUILDS.TXT made anew at every sync */
+static int sbotools_dir(void)
 {
-    DIR *d = opendir(SBO_DIR);
+    char home[400] = "/var/lib/sbotools", line[600];
+    char *dir = SBO_DIR[UPD_SBOTOOLS];
+    SBO_OVR[0] = 0;
+    if (access("/usr/sbin/sboupgrade", X_OK) != 0 && access("/usr/bin/sboupgrade", X_OK) != 0)
+        return 0;
+    FILE *f = fopen("/etc/sbotools/sbotools.conf", "r");
+    while (f && fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\r\n")] = 0;
+        if (!strncmp(line, "SBO_HOME=/", 10) && strlen(line + 9) < sizeof home)      /* else the default */
+            memcpy(home, line + 9, strlen(line + 9) + 1);
+        else if (!strncmp(line, "LOCAL_OVERRIDES=/", 17) && strlen(line + 16) < 400)
+            memcpy(SBO_OVR, line + 16, strlen(line + 16) + 1);
+    }
+    if (f)
+        fclose(f);
+    snprintf(dir, sizeof SBO_DIR[0], "%s/repo", home);
+    snprintf(SBO_SYNC[UPD_SBOTOOLS], sizeof SBO_SYNC[0], "%s/SLACKBUILDS.TXT", dir);
+    struct stat st;
+    return stat(dir, &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+/* name's folder: <category>/<name> with its .info in the tool's tree, or (sbotools) the whole path of
+ * its local override, which wins */
+static int sbo_find(int tool, const char *name, char *rel, size_t n)
+{
+    char p[1200];
+    struct stat st;
+    if (tool == UPD_SBOTOOLS && *SBO_OVR &&
+        snprintf(p, sizeof p, "%s/%s/%s.info", SBO_OVR, name, name) < (int) sizeof p && stat(p, &st) == 0) {
+        snprintf(rel, n, "%.400s/%.150s", SBO_OVR, name);
+        return 1;
+    }
+    DIR *d = opendir(SBO_DIR[tool]);
     if (!d)
         return 0;
     struct dirent *e;
@@ -672,9 +715,7 @@ static int sbo_find(const char *name, char *rel, size_t n)
     while (!found && (e = readdir(d))) {
         if (e->d_name[0] == '.')
             continue;
-        char p[1200];
-        struct stat st;
-        if (snprintf(p, sizeof p, "%s/%s/%s/%s.info", SBO_DIR, e->d_name, name, name) < (int) sizeof p &&
+        if (snprintf(p, sizeof p, "%s/%s/%s/%s.info", SBO_DIR[tool], e->d_name, name, name) < (int) sizeof p &&
             stat(p, &st) == 0) {
             snprintf(rel, n, "%.100s/%.150s", e->d_name, name);
             found = 1;
@@ -684,13 +725,23 @@ static int sbo_find(const char *name, char *rel, size_t n)
     return found;
 }
 
-/* VERSION="2.6.0" from the .info; BUILD=${BUILD:-1} from the SlackBuild */
-static void sbo_have(const char *rel, const char *name, char *ver, size_t vn, char *build, size_t bn)
+/* the folder itself: in the tree, or a whole path (an override) */
+static void sbo_folder(int tool, const char *rel, char *out, size_t n)
 {
-    char p[1200], line[600];
+    if (*rel == '/')
+        snprintf(out, n, "%s", rel);
+    else
+        snprintf(out, n, "%s/%s", SBO_DIR[tool], rel);
+}
+
+/* VERSION="2.6.0" from the .info; BUILD=${BUILD:-1} from the SlackBuild */
+static void sbo_have(int tool, const char *rel, const char *name, char *ver, size_t vn, char *build, size_t bn)
+{
+    char dir[1000], p[1300], line[600];
+    sbo_folder(tool, rel, dir, sizeof dir);
     ver[0] = 0;
     snprintf(build, bn, "1");
-    snprintf(p, sizeof p, "%s/%s/%s.info", SBO_DIR, rel, name);
+    snprintf(p, sizeof p, "%s/%s.info", dir, name);
     FILE *f = fopen(p, "r");
     while (f && fgets(line, sizeof line, f))
         if (!strncmp(line, "VERSION=", 8)) {
@@ -700,7 +751,7 @@ static void sbo_have(const char *rel, const char *name, char *ver, size_t vn, ch
         }
     if (f)
         fclose(f);
-    snprintf(p, sizeof p, "%s/%s/%s.SlackBuild", SBO_DIR, rel, name);
+    snprintf(p, sizeof p, "%s/%s.SlackBuild", dir, name);
     f = fopen(p, "r");
     while (f && fgets(line, sizeof line, f))
         if (conf_value(line, "BUILD", build, bn))
@@ -709,38 +760,50 @@ static void sbo_have(const char *rel, const char *name, char *ver, size_t vn, ch
         fclose(f);
 }
 
-int upd_sbo(Upd *out, int max, int *n, char *about, size_t an)
+/* when the tool's copy was synced: its file, else the folder; "" never */
+static void sbo_when(int tool, char *when, size_t n)
 {
-    about[0] = 0;
-    char name[64], branch[64];
-    SBO_DIR[0] = 0;
-    if (!sbo_dir(name, sizeof name, branch, sizeof branch))
-        return 0;
-    /* when it was synced: its ChangeLog (both kinds have one), else the folder */
     struct stat st;
-    char p[1200], when[64] = "";
-    snprintf(p, sizeof p, "%s/ChangeLog.txt", SBO_DIR);
-    if (stat(p, &st) == 0 || stat(SBO_DIR, &st) == 0)
-        strftime(when, sizeof when, "%e %b %Y", localtime(&st.st_mtime));
-    snprintf(about, an, "%s %s, synced %s", name, branch, when + (when[0] == ' '));
-    int empty = 1;                      /* no copy in it (a sync that failed): nothing to compare with */
-    DIR *cd = opendir(SBO_DIR);
+    when[0] = 0;
+    if (stat(SBO_SYNC[tool], &st) == 0 || stat(SBO_DIR[tool], &st) == 0) {
+        char w[64];
+        strftime(w, sizeof w, "%e %b %Y", localtime(&st.st_mtime));
+        snprintf(when, n, "%s", w + (w[0] == ' '));
+    }
+}
+
+static int sbo_empty(int tool)          /* no copy in it (a sync that failed): nothing to compare with */
+{
+    int empty = 1;
+    DIR *cd = opendir(SBO_DIR[tool]);
     for (struct dirent *ce; cd && empty && (ce = readdir(cd));)
         empty = ce->d_name[0] == '.';
     if (cd)
         closedir(cd);
-    if (empty)
-        snprintf(about, an, "%s %s, its copy is empty (sbopkg -r fetches it)", name, branch);
+    return empty;
+}
+
+/* every _SBo package installed against one tool's copy. One the tool before had: left as it is; one
+ * it didn't have ("not in"): this tool's row instead, when this one has it */
+static void sbo_compare(int tool, const char *label, int empty, Upd *out, int max, int *n)
+{
     const char *db = "/var/lib/pkgtools/packages";
     DIR *d = opendir(db);
     if (!d)
         d = opendir(db = "/var/log/packages");
     if (!d)
-        return 1;
+        return;
+    int before = *n;
     struct dirent *e;
     while ((e = readdir(d)) && *n < max) {
         size_t l = strlen(e->d_name);
         if (l < 5 || strcmp(e->d_name + l - 4, "_SBo"))
+            continue;
+        int prev = -1;
+        for (int i = 0; i < before && prev < 0; i++)
+            if (out[i].sbo && !strcmp(out[i].have, e->d_name))
+                prev = i;
+        if (prev >= 0 && out[prev].sbo != 3)
             continue;
         /* foo-1.2-x86_64-1_SBo: its name, version, arch, build */
         char full[256], *f[4] = { NULL };
@@ -754,18 +817,21 @@ int upd_sbo(Upd *out, int max, int *n, char *about, size_t an)
         }
         if (!f[1] || !f[2] || !f[3])
             continue;
-        char *pkg = full, rel[300] = "", ver[96] = "", build[32] = "";
-        int there = !empty && sbo_find(pkg, rel, sizeof rel);
+        char *pkg = full, rel[600] = "", ver[96] = "", build[32] = "";
+        int there = !empty && sbo_find(tool, pkg, rel, sizeof rel);
         if (there)
-            sbo_have(rel, pkg, ver, sizeof ver, build, sizeof build);
+            sbo_have(tool, rel, pkg, ver, sizeof ver, build, sizeof build);
+        if (prev >= 0 && !(there && *ver))
+            continue;                   /* neither has it: the row there says so */
         char ib[32];
         snprintf(ib, sizeof ib, "%.*s", (int) strcspn(f[3], "_"), f[3]);
-        Upd *u = &out[(*n)++];
+        Upd *u = prev >= 0 ? &out[prev] : &out[(*n)++];
         memset(u, 0, sizeof *u);
         snprintf(u->name, sizeof u->name, "%.95s", pkg);
         snprintf(u->have, sizeof u->have, "%.255s", e->d_name);
-        snprintf(u->repo, sizeof u->repo, "%.47s", name);
+        snprintf(u->repo, sizeof u->repo, "%.47s", label);
         snprintf(u->path, sizeof u->path, "%.159s", rel);
+        u->sbo_tool = tool;
         /* every one shown: another version there, the same, or not in this repository (yours) */
         u->sbo = empty ? 2 : !there || !*ver ? 3 : !strcmp(ver, f[1]) && !strcmp(build, ib) ? 2 : 1;
         if (u->sbo == 1)
@@ -775,14 +841,55 @@ int upd_sbo(Upd *out, int max, int *n, char *about, size_t an)
         describe(db, e->d_name, pkg, u->desc, sizeof u->desc);
     }
     closedir(d);
-    return 1;
+}
+
+int upd_sbo(Upd *out, int max, int *n, char *about, size_t an)
+{
+    about[0] = 0;
+    char name[64], branch[64], when[64], one[300];
+    for (int t = 0; t < UPD_SBO_TOOLS; t++)
+        SBO_DIR[t][0] = SBO_SYNC[t][0] = 0;
+    SBO_OVR[0] = 0;
+    int any = 0, compared = 0;          /* compared: a tool with a copy that isn't empty */
+    if (sbo_dir(name, sizeof name, branch, sizeof branch)) {     /* sbopkg */
+        int empty = sbo_empty(UPD_SBOPKG);
+        compared |= !empty;
+        sbo_when(UPD_SBOPKG, when, sizeof when);
+        if (empty)
+            snprintf(about, an, "%s %s, its copy is empty (sbopkg -r fetches it)", name, branch);
+        else
+            snprintf(about, an, "%s %s, synced %s", name, branch, when);
+        sbo_compare(UPD_SBOPKG, name, empty, out, max, n);
+        any = 1;
+    } else {
+        SBO_DIR[UPD_SBOPKG][0] = 0;
+    }
+    if (sbotools_dir()) {
+        int empty = sbo_empty(UPD_SBOTOOLS);
+        compared |= !empty;
+        sbo_when(UPD_SBOTOOLS, when, sizeof when);
+        if (empty)
+            snprintf(one, sizeof one, "sbotools, its copy is empty (sbocheck fetches it)");
+        else
+            snprintf(one, sizeof one, "sbotools, synced %s", when);
+        size_t l = strlen(about);
+        snprintf(about + l, an - l, "%s%s", l ? "; " : "", one);
+        sbo_compare(UPD_SBOTOOLS, "sbotools", empty, out, max, n);
+        any = 1;
+    } else {
+        SBO_DIR[UPD_SBOTOOLS][0] = 0;
+    }
+    return !any ? 0 : compared ? 1 : 2;
 }
 
 void upd_sbo_readme(const Upd *u, char *out, size_t n)
 {
     out[0] = 0;
-    char p[1200];
-    snprintf(p, sizeof p, "%s/%s/README", SBO_DIR, u->path);
+    if (u->sbo_tool < 0 || u->sbo_tool >= UPD_SBO_TOOLS || !*SBO_DIR[u->sbo_tool] || !*u->path)
+        return;
+    char dir[1000], p[1200];
+    sbo_folder(u->sbo_tool, u->path, dir, sizeof dir);
+    snprintf(p, sizeof p, "%s/README", dir);
     FILE *f = fopen(p, "r");
     if (!f)
         return;
@@ -799,9 +906,8 @@ long long upd_stamp(void)
     for (size_t i = 0; i < sizeof F / sizeof F[0]; i++)
         if (stat(F[i], &st) == 0 && (long long) st.st_mtime > t)
             t = st.st_mtime;
-    char p[800];
-    snprintf(p, sizeof p, "%s/ChangeLog.txt", SBO_DIR);
-    if (*SBO_DIR && stat(p, &st) == 0 && (long long) st.st_mtime > t)
-        t = st.st_mtime;
+    for (int k = 0; k < UPD_SBO_TOOLS; k++)     /* a sync: sbopkg's ChangeLog, sbotools' SLACKBUILDS.TXT */
+        if (*SBO_DIR[k] && stat(SBO_SYNC[k], &st) == 0 && (long long) st.st_mtime > t)
+            t = st.st_mtime;
     return t;
 }

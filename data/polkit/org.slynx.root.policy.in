@@ -175,7 +175,7 @@
     <annotate key="org.freedesktop.policykit.exec.argv1">proc-end</annotate>
   </action>
   <action id="org.slynx.root.updates">
-    <description>Updates: refresh the list, save slackpkg's or sbopkg's settings</description>
+    <description>Updates: refresh the list, save slackpkg's, sbopkg's or sbotools' settings</description>
     <message>Root password needed.</message>
     <defaults>
       <allow_any>auth_admin</allow_any>

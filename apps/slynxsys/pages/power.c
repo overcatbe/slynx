@@ -9,13 +9,14 @@
  * reads it again by itself. */
 #include "../sys.h"
 #include "power.h"
+#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
-enum { G_BAT = 1, G_NOBAT, G_RATE, G_LIGHT, G_ACPID };
+enum { G_BAT = 1, G_NOBAT, G_RATE, G_LIGHT, G_ACPID, G_LID };
 
 /* minutes to choose from */
 static const int MINUTES[] = { 0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180 };
@@ -30,6 +31,7 @@ static struct {
     PowerConf c;
     SxWidget *charge, *energy, *rate, *limit, *light;
     SxWidget *dim[2], *off[2], *lock[2], *sleep[2], *lid[2];
+    int lid_here;                       /* a lid to close (lid_present) */
     SxWidget *dim_to, *button, *warn, *low, *lock_sleep, *limit_dd, *boot;
     unsigned token;
     int boot_busy;
@@ -86,15 +88,61 @@ static int pick(const int *vals, int n, int v)
     return 0;
 }
 
+/* ---- a laptop or a desktop: the battery (below) and the lid ----
+ * A lid is /proc/acpi/button/lid/<name>, or an input device that has the lid switch (SW_LID, bit 0
+ * of capabilities/sw: "Lid Switch"; HDMI and headset jacks have other bits). None: a desktop, a
+ * mini PC or a VM, and nothing about closing it is shown. SLYNX_LID=0/1 says it for tests. */
+static int lid_present(void)
+{
+    const char *t = getenv("SLYNX_LID");
+    if (t && *t)
+        return *t == '1';
+    DIR *d = opendir("/proc/acpi/button/lid");
+    if (d) {
+        struct dirent *e;
+        int found = 0;
+        while (!found && (e = readdir(d)))
+            found = e->d_name[0] != '.';
+        closedir(d);
+        if (found)
+            return 1;
+    }
+    d = opendir("/sys/class/input");
+    if (!d)
+        return 0;
+    struct dirent *e;
+    int found = 0;
+    while (!found && (e = readdir(d))) {
+        if (strncmp(e->d_name, "input", 5))
+            continue;
+        char p[300], v[64] = "";
+        snprintf(p, sizeof p, "/sys/class/input/%.200s/capabilities/sw", e->d_name);
+        FILE *f = fopen(p, "r");
+        if (f) {
+            if (fgets(v, sizeof v, f)) {
+                /* a hex mask, the last word the lowest bits */
+                char *last = strrchr(v, ' ');
+                found = (strtoul(last ? last + 1 : v, NULL, 16) & 1) != 0;
+            }
+            fclose(f);
+        }
+    }
+    closedir(d);
+    return found;
+}
+
 /* ---- the battery, every few seconds ---- */
 static void show_battery(void)
 {
     Battery b;
     int has = battery_read(&b);
-    form_show_group(P.form, G_BAT, has);
-    form_show_group(P.form, G_NOBAT, !has);
-    if (!has)
+    form_show_group(P.form, G_BAT, has);       /* a laptop: the battery, "On battery", its warnings */
+    form_show_group(P.form, G_NOBAT, !has);    /* a desktop: one set of times, without a battery */
+    form_show_group(P.form, G_LID, P.lid_here);
+    if (!has) {
+        form_show_group(P.form, G_RATE, 0);    /* its "Now" line is the battery's too */
         return;
+    }
     char s[200];
     snprintf(s, sizeof s, "%d %%  ·  %s", b.percent,
              b.full ? _("full") : b.charging ? _("charging") : b.plugged ? _("plugged in, not charging") : _("on battery"));
@@ -309,10 +357,9 @@ static void build(SysForm *f)
     for (int i = 0; i < N_MIN; i++)
         P.min_names[i] = minutes_text(MINUTES[i], P.min_text[i], sizeof P.min_text[i]);
 
+    P.lid_here = lid_present();
+    form_group(f, G_BAT);               /* no battery (a desktop): no Battery section at all */
     form_heading(f, N_("Battery"));
-    form_group(f, G_NOBAT);
-    form_text(f, N_("No battery here."));
-    form_group(f, G_BAT);
     P.charge = sx_label_new(win, "", SX_LABEL_NORMAL);
     form_row(f, N_("Charge"), P.charge);
     P.energy = sx_label_new(win, "", SX_LABEL_NORMAL);
@@ -343,7 +390,15 @@ static void build(SysForm *f)
     form_column(f, 1);                  /* the right column, as in Appearance */
     static const char *const WHERE[] = { N_("Plugged in"), N_("On battery") };
     for (int k = 0; k < 2; k++) {
+        /* a laptop: plugged in and on battery; a desktop only ever runs plugged in, so it gets one
+         * set under a heading of its own (the same settings as "Plugged in") */
+        form_group(f, G_BAT);
         form_heading(f, WHERE[k]);
+        if (k == 0) {
+            form_group(f, G_NOBAT);
+            form_heading(f, N_("When it's left alone"));
+        }
+        form_group(f, k == 0 ? 0 : G_BAT);
         P.dim[k] = dropdown(win, P.min_names, N_MIN);
         form_row(f, N_("Dim the screen after"), P.dim[k]);
         P.off[k] = dropdown(win, P.min_names, N_MIN);
@@ -354,7 +409,9 @@ static void build(SysForm *f)
         form_row(f, N_("Sleep after"), P.sleep[k]);
         static const char *const LID[] = { N_("sleep"), N_("lock, screen off"), N_("nothing") };
         P.lid[k] = dropdown(win, LID, 3);
+        form_group(f, k == 0 ? G_LID : G_BAT);     /* no lid: nothing about closing it */
         form_row(f, N_("Closing the lid"), P.lid[k]);
+        form_group(f, 0);
     }
     form_text(f, N_("The times count from the last key or mouse movement. A video playing or a game running "
                  "fullscreen keeps the screen on."));
@@ -372,13 +429,14 @@ static void build(SysForm *f)
                  "so this setting can't work, and a laptop that presses its own power key when it wakes shuts "
                  "down after every sleep. To leave the key to slynx, as root, in acpi_handler.sh: the line "
                  "\"power) /sbin/init 0\" becomes \"power) logger power key\"; then /etc/rc.d/rc.acpid restart."));
-    form_group(f, 0);
+    form_group(f, G_BAT);               /* the battery's warnings: a laptop's only */
     static const char *const WARN_N[] = { "5 %", "10 %", "15 %", "20 %", "25 %" };
     P.warn = dropdown(win, WARN_N, 5);
     form_row(f, N_("Battery low: a warning at"), P.warn);
     static const char *const LOW_N[] = { N_("never"), "2 %", "3 %", "5 %", "10 %" };
     P.low = dropdown(win, LOW_N, 5);
     form_row(f, N_("Sleep by itself at"), P.low);
+    form_group(f, 0);                   /* locking before a sleep: desktops too */
     P.lock_sleep = sx_check_new(win, _("Lock the screen before every sleep"), 1);
     sx_widget_on_change(P.lock_sleep, on_change, NULL);
     form_row(f, NULL, P.lock_sleep);

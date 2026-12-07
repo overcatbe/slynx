@@ -35,6 +35,9 @@ colour is the accent (what's chosen, the main button), colour 2 the keyboard foc
 - **Picture**: a wallpaper over it. **Choose…** opens millerSX to pick one, or right-click a picture
   in millerSX → **Set as wallpaper**. **Strength** below 100 % lets the colour or gradient show
   through, **✕** takes the picture away again. Pictures on a server can't be used: copy them to this machine first.
+  With two monitors or more, **A picture per monitor** gives each its own (Choose… per monitor, or
+  The theme's). That's this computer's, saved at once, not part of the theme; off, every monitor
+  shows the theme's picture again.
 - **Windows → Tint**: grey windows, or a hint of colour 1, 2 or 3.
 
 ## The colours

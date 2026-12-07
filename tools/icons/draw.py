@@ -529,6 +529,170 @@ PLUG_TOP = 'M13 7 H19 V10.5 H13 Z M14.5 4 V7 M17.5 4 V7'
 NOTE = 'M12 24 V8 L25 5 V21 M12 12 L25 9 ' + circle(9, 24, 3) + ' ' + circle(22, 21, 3)
 
 
+
+def cloud(dx=0, dy=0):
+    """one geometric cloud (its base at y 22 when not moved), so every weather icon has the same"""
+    pts = [(7, 22), (25, 22), (29, 18), (29, 15), (26, 12), (23, 12), (20, 7), (13, 7), (9, 12), (9, 14), (7, 14), (3, 18)]
+    return 'M' + ' L'.join(f'{x + dx} {y + dy}' for x, y in pts) + ' Z'
+
+
+def sun(cx, cy, r, ray):
+    rays = ''
+    for k in range(8):
+        a = k * 3.14159265 / 4
+        x1, y1 = cx + (r + 2) * math.cos(a), cy + (r + 2) * math.sin(a)
+        x2, y2 = cx + (r + 2 + ray) * math.cos(a), cy + (r + 2 + ray) * math.sin(a)
+        rays += f' M{x1:.2f} {y1:.2f} L{x2:.2f} {y2:.2f}'
+    return circle(cx, cy, r) + rays
+
+
+def flake(cx, cy, r):
+    return (f' M{cx} {cy - r} V{cy + r} M{cx - r * 0.87:.2f} {cy - r / 2} L{cx + r * 0.87:.2f} {cy + r / 2}'
+            f' M{cx - r * 0.87:.2f} {cy + r / 2} L{cx + r * 0.87:.2f} {cy - r / 2}')
+
+# ---- more icons to choose (slynxsys → slynxnav → Your menu → Icon…):
+# useful categories, funny ones, weather, sport, music, nature, animals, the fun languages' and
+# Wienerisch; in groups, as the chooser shows them ----
+MORE = [
+ ('Useful', {
+  'cat-music': 'M11 24 V9 L25 6 V21 M11 13 L25 10 ' + circle(8.5, 24, 2.5) + ' ' + circle(22.5, 21, 2.5),
+  'cat-video': 'M4 11 H28 V27 H4 Z M4 11 L6 5 H28 V11 M10 5 L8 11 M16 5 L14 11 M22 5 L20 11 M14 15 L20 19 L14 23 Z',
+  'cat-photos': 'M3 10 H10 L12 6 H20 L22 10 H29 V26 H3 Z M24 13 H26 ' + circle(16, 18, 5),
+  'cat-chat': 'M3 5 H21 V16 H11 L7 20 V16 H3 Z M24 10 H29 V22 H25 V26 L21 22 H13 V19',
+  'cat-mail': 'M3 7 H29 V25 H3 Z M3 7 L16 17 L29 7',
+  'cat-writing': 'M5 4 H18 L23 9 V28 H5 Z M9 13 H16 M9 17 H13 M13 26 L14 22 L27 9 L30 12 L17 25 Z',
+  'cat-money': 'M3 9 H29 V23 H3 Z M7 13 V19 M25 13 V19 ' + circle(16, 16, 4),
+  'cat-books': 'M5 5 H11 V27 H5 Z M11 8 H17 V27 H11 Z M19 6 L24 5 L28 26 L23 27 Z M3 27 H29',
+  'cat-calendar': 'M4 7 H28 V28 H4 Z M4 13 H28 M10 4 V9 M22 4 V9 M9 18 H11 M15 18 H17 M21 18 H23 M9 23 H11 M15 23 H17',
+  'cat-weather': 'M11 3 V5 M3 11 H5 M5.5 5.5 L7 7 M16.5 5.5 L15 7 ' + circle(11, 11, 3.5) +
+                 ' M8 27 H24 L28 23 V20 L25 17 H21 L18 14 H14 L11 17 V20 L7 23 Z',
+  'cat-maps': 'M16 29 L8.5 17.5 A9 9 0 1 1 23.5 17.5 Z ' + circle(16, 12, 3),
+  'cat-virtual': 'M3 5 H29 V27 H3 Z M3 10 H29 M8 14 H24 V24 H8 Z M8 17 H24',
+  'cat-retro': 'M7 4 H25 V20 L27 22 V28 H5 V22 L7 20 Z M10 8 H22 V16 H10 Z M9 25 V28 M13 25 V28 M17 25 V28 M21 25 V28',
+  'cat-3d': 'M16 3 L28 9 V23 L16 29 L4 23 V9 Z M4 9 L16 15 L28 9 M16 15 V29',
+  'cat-fonts': ('M4 28 H28', T('Aa', 16, 23, fit('Aa', 22, 14))),
+  'cat-backup': 'M3 18 H29 V28 H3 Z M22 23 H24 M16 15 V3 M11 8 L16 3 L21 8',
+  'cat-cloud': 'M7 25 H25 L29 21 V17 L25 13 H22 L19 8 H13 L9 13 V16 H7 L3 20 V22 Z',
+  'cat-kids': ('M4 17 H14 V28 H4 Z M18 17 H28 V28 H18 Z M11 5 H21 V16 H11 Z',
+               T('A', 9, 25.5, 5.5) + ' ' + T('B', 23, 25.5, 5.5) + ' ' + T('C', 16, 13.5, 5.5)),
+ }),
+ ('Funny', {
+  'fun-lynx-paw': circle(16, 21, 6.5) + ' ' + circle(7.5, 13, 2.5) + ' ' + circle(12.5, 7.5, 2.5) + ' ' +
+                  circle(19.5, 7.5, 2.5) + ' ' + circle(24.5, 13, 2.5),
+  'fun-rubber-duck': 'M5 18 H13 L15 16 V12 L13 9 V6 L16 3 H21 L23 5 H28 L25 8 L22 10 V14 H26 L29 17 L27 24 L22 28 H10 L5 23 Z M19 6 H20',
+  'fun-coffee': 'M6 11 H22 V22 L19 26 H9 L6 22 Z M22 13 H26 V18 L22 20 M4 29 H24 M11 4 L12 7 M15 4 L16 7',
+  'fun-rocket': 'M16 2 L21 8 V20 H11 V8 Z M11 14 L6 20 V25 L11 22 M21 14 L26 20 V25 L21 22 M13 20 L14 26 L16 30 L18 26 L19 20 ' + circle(16, 11, 2),
+  'fun-ghost': 'M7 29 V13 A9 9 0 0 1 25 13 V29 L22 26 L19 29 L16 26 L13 29 L10 26 Z M12 12 H14 V15 H12 Z M18 12 H20 V15 H18 Z',
+  'fun-sleeping-cat': ('M3 27 L4 19 L6 13 L9 17 L13 16 L16 13 L17 19 H24 L28 22 V27 Z M6 21 L8 22 M12 21 L14 22 M28 22 L30 19 L29 15',
+                       T('z', 25, 13, 4) + ' ' + T('z', 29, 7, 3)),
+  'fun-robot': 'M8 10 H24 V24 H8 Z M16 10 V6 M14 4 H18 M12 15 H14 M18 15 H20 M12 20 H20 M8 15 H5 V19 H8 M24 15 H27 V19 H24 M11 24 V28 M21 24 V28',
+  'fun-ufo': 'M3 18 L9 14 H23 L29 18 L23 22 H9 Z M11 14 L13 9 H19 L21 14 M8 25 L6 28 M16 24 V28 M24 25 L26 28',
+  'fun-cactus': 'M13 29 V6 L16 3 L19 6 V29 M13 17 H8 V11 M19 14 H24 V8 M9 29 H23',
+  'fun-crown': 'M4 25 L3 9 L10 16 L16 6 L22 16 L29 9 L28 25 Z M4 29 H28',
+  'fun-wine': 'M9 3 H23 L22 12 L16 17 L10 12 Z M9.6 8 H22.4 M16 17 V28 M10 29 H22',
+  'fun-beer': 'M6 9 H21 V28 H6 Z M21 13 H26 V23 H21 M10 14 V24 M14 14 V24 M18 14 V24 M5 9 L6 5 L10 6 L13 3 L17 5 L21 4 L22 9',
+  'fun-puking-cat': 'M4 13 L6 4 L10 9 H16 L20 4 L22 13 V18 L18 22 H8 L4 18 Z M7 10 L10 13 M10 10 L7 13 M16 10 L19 13 M19 10 L16 13 '
+                    'M9 17 H17 L16 20 H10 Z M10 20 L9 23 L11 25 L10 28 M16 20 L17 23 L15 25 L16 28 M5 29 L8 27 H22 L27 29 Z M21 24 L23 22 M25 25 L28 23 M3 26 L5 24',
+ }),
+ ('Fun languages', {
+  'lolcat-cat': 'M5 14 L7 4 L13 10 H19 L25 4 L27 14 V22 L22 28 H10 L5 22 Z M10 15 L12 13 L14 15 M18 15 L20 13 L22 15 M10 19 L12 23 H20 L22 19 Z',
+  'lolcat-cat-in-box': 'M5 18 H27 V29 H5 Z M3 15 L5 18 M29 15 L27 18 M9 18 V11 L11 6 L14 9 H18 L21 6 L23 11 V18 M13 13 H14 M18 13 H19',
+  'pirate-hat': 'M2 20 L8 10 L16 13 L24 10 L30 20 L16 24 Z M13 15 L19 19 M19 15 L13 19',
+  'pirate-parrot': 'M14 4 H20 L23 7 L28 9 L25 13 L22 12 L23 19 L20 24 L18 30 M14 4 L11 8 V16 L14 21 L20 24 M5 24 H27 M14 12 L18 17 ' + circle(18.5, 7.5, 1),
+  'pirate-chest': 'M4 14 H28 V27 H4 Z M4 14 V10 L8 6 H24 L28 10 V14 M14 14 V19 H18 V14 M4 19 H14 M18 19 H28',
+  'pirate-skull': 'M6 16 V12 L9 6 L13 4 H19 L23 6 L26 12 V16 L24 19 V23 H8 V19 Z M11 23 V27 H21 V23 M14 23 V27 M18 23 V27 '
+               'M10 12 H14 V16 H10 Z M18 12 H22 V16 H18 Z M15 20 L16 18 L17 20 Z',
+  'pirate-rum': ('M13 3 H19 V6 L18 7 V11 L22 15 V29 H10 V15 L14 11 V7 L13 6 Z M10 18 H22 M10 25 H22',
+                 T('RUM', 16, 23.5, fit('RUM', 10, 3.5))),
+  'pirate-flag': 'M5 29 V3 M5 4 H27 V20 H5 M10 18 L22 8 M10 8 L22 18 ' + circle(16, 11, 3.5),
+  'wizard-hat': 'M5 27 H27 L24 23 H8 Z M9 23 L15 4 L22 10 L19 11 L23 23 M13 16 H15 M14 15 V17',
+  'wizard-wand': 'M5 27 L19 13 M17 11 L21 15 M24 4 V10 M21 7 H27 M10 6 V8 M9 7 H11 M26 15 V17 M25 16 H27',
+  'wizard-crystal-ball': circle(16, 13, 9) + ' M9 21 L7 28 H25 L23 21 M12 9 L14 7',
+  'wizard-spellbook': 'M5 5 H24 V28 H5 Z M8 5 V28 M27 8 V28 H9 M16 11 L17.5 15 H21 L18 17 L19 21 L16 18.5 L13 21 L14 17 L11 15 H14.5 Z',
+ }),
+ ('Weather', {
+  'weather-sunny': sun(16, 16, 6, 4),
+  'weather-partly-cloudy': sun(11, 10, 4, 2.5) + ' ' + cloud(2, 6),
+  'weather-cloudy': 'M12 7 L15 3 H21 L24 7 H27 L30 10 V13 ' + cloud(-1, 5),
+  'weather-rain': cloud(0, -2) + ' M10 23 L8 28 M16 23 L14 28 M22 23 L20 28',
+  'weather-heavy-rain': cloud(0, -3) + ' M8 22 L6 29 M12 22 L10 29 M16 22 L14 29 M20 22 L18 29 M24 22 L22 29',
+  'weather-snow': cloud(0, -3) + flake(10, 26, 2.5) + flake(17, 27, 2.5) + flake(24, 25, 2.5),
+  'weather-thunder': cloud(0, -3) + ' M18 20 L13 25 H18 L14 30',
+  'weather-fog': 'M4 10 H28 M7 15 H25 M4 20 H28 M8 25 H24',
+  'weather-wind': 'M3 11 H20 L23 8 L21 5 M3 16 H26 L29 19 L27 22 M3 21 H13 L15 24 L13 27',
+  'weather-moon': 'M18 3 A13 13 0 1 0 29 20 A10.5 10.5 0 1 1 18 3 Z M24 6 V9 M22.5 7.5 H25.5',
+  'weather-night-cloudy': 'M14 3 A8 8 0 1 0 22 11 A6.5 6.5 0 1 1 14 3 Z ' + cloud(2, 6),
+  'weather-rainbow': 'M3 25 A13 13 0 0 1 29 25 M7 25 A9 9 0 0 1 25 25 M11 25 A5 5 0 0 1 21 25',
+  'weather-hot': 'M14 4 H18 V19 L20 21 V25 L18 28 H14 L12 25 V21 L14 19 Z M16 10 V24 M22 6 H25 M22 10 H25 M22 14 H25',
+  'weather-cold': flake(16, 16, 12) + ' M16 4 L13 7 M16 4 L19 7 M16 28 L13 25 M16 28 L19 25',
+  'weather-sunrise': 'M3 24 H29 M9 24 A7 7 0 0 1 23 24 M16 13 V9 M13 12 L16 9 L19 12 M7 17 L5 15 M25 17 L27 15 M8 28 H24',
+  'weather-umbrella': 'M3 15 L6 9 L11 5 H21 L26 9 L29 15 Z M16 15 V26 L14 28 L12 26 M16 3 V5 M10 15 L12 7 M22 15 L20 7',
+ }),
+ ('Sport', {
+  'sport-football': circle(16, 16, 13) + ' M16 11 L20.8 14.5 L19 20 H13 L11.2 14.5 Z M16 11 V3 M20.8 14.5 L28.4 12 M19 20 L23.5 26.5 M13 20 L8.5 26.5 M11.2 14.5 L3.6 12',
+  'sport-basketball': circle(16, 16, 13) + ' M3 16 H29 M16 3 V29 M7 6.5 A12 12 0 0 1 7 25.5 M25 6.5 A12 12 0 0 0 25 25.5',
+  'sport-tennis': circle(13, 12, 9) + ' M9 3.94 V20.06 M13 3 V21 M17 3.94 V20.06 M4.94 8 H21.06 M4 12 H22 M4.94 16 H21.06 M19.5 18.5 L28 27 ' + circle(26, 6, 2.5),
+  'sport-bicycle': circle(8, 21, 6) + ' ' + circle(24, 21, 6) + ' M8 21 L13 12 H22 L24 21 M13 12 L16 21 L22 12 M16 21 H8 M11 9 H15 M22 12 L21 8 H24',
+  'sport-shoe': 'M3 23 V18 L7 14 L11 15 L14 10 L19 12 L23 17 L29 19 V23 Z M3 26 H29 M11 15 L13 18 M14 13 L16 16',
+  'sport-dumbbell': 'M6 9 H10 V23 H6 Z M22 9 H26 V23 H22 Z M3 13 H6 V19 H3 M26 13 H29 V19 H26 M10 16 H22',
+  'sport-trophy': 'M10 4 H22 V12 L19 17 H13 L10 12 Z M10 6 H5 V9 L10 13 M22 6 H27 V9 L22 13 M16 17 V22 M11 22 H21 V26 H11 Z M9 28 H23',
+  'sport-medal': 'M10 3 L14 14 M22 3 L18 14 M13 3 H19 ' + circle(16, 21, 7) + ' M16 17 L17.2 19.6 H20 L17.8 21.3 L18.6 24 L16 22.4 L13.4 24 L14.2 21.3 L12 19.6 H14.8 Z',
+  'sport-mountain': 'M2 27 L11 10 L16 18 L20 13 L30 27 Z M8 16 L11 18 L14 15',
+  'sport-swimming': 'M3 22 L7 19 L11 22 L15 19 L19 22 L23 19 L27 22 L29 20.5 M3 27 L7 24 L11 27 L15 24 L19 27 L23 24 L27 27 L29 25.5 M5 16 L12 10 L19 14 ' + circle(23, 11, 2.5),
+  'sport-stopwatch': circle(16, 18, 11) + ' M13 3 H19 M16 3 V7 M16 18 L21 13 M25 8 L27 6',
+  'sport-chess': 'M8 28 H25 V25 H8 Z M11 25 L12 19 L18 14 L13 15 L10 17 L8 14 L13 6 L15 3 L17 6 L22 9 L24 15 L22 25 M15 9 H16',
+ }),
+ ('Music', {
+  'music-guitar': 'M3 22 L5 17 L9 16 L12 12 L17 12 L19 15 L17 19 L16 23 L12 27 L7 28 L4 26 Z M16 13 L26 3 M18 15 L28 5 M26 3 L27 1 L30 2 L31 5 L28 5 M6 24 L9 27 ' + circle(11, 20, 2.2),
+  'music-electric-guitar': 'M2 23 L4 17 L8 18 L10 14 L13 15 L15 13 L19 17 L17 19 L19 22 L15 24 L13 28 L8 29 L4 28 Z M16 14 L26 4 M18 16 L28 6 M26 4 L27 1 L31 2 L30 5 L28 6 M7 21 L10 24 M10 19 L13 22 M12 25 H13',
+  'music-piano': ('M3 7 H29 V26 H3 Z M7.5 17 V26 M12 17 V26 M16.5 17 V26 M21 17 V26 M25.5 17 V26',
+                  'M6.5 7 H9 V17 H6.5 Z M11 7 H13.5 V17 H11 Z M17.5 7 H20 V17 H17.5 Z M22 7 H24.5 V17 H22 Z'),
+  'music-drum': 'M5 13 A11 4 0 1 0 27 13 A11 4 0 1 0 5 13 Z M5 13 V24 L16 28 L27 24 V13 M5 16 L10 26 L16 18 L22 26 L27 16 M10 9 L4 3 M22 9 L28 3',
+  'music-microphone': 'M12 3 H20 V17 H12 Z M12 7 H20 M12 11 H20 M8 13 V18 L11 22 H21 L24 18 V13 M16 22 V27 M11 28 H21',
+  'music-headphones': 'M5 20 V14 A11 11 0 0 1 27 14 V20 M4 19 H9 V28 H4 Z M23 19 H28 V28 H23 Z',
+  'music-vinyl': circle(16, 16, 13) + ' ' + circle(16, 16, 4) + ' ' + circle(16, 16, 1) + ' M16 7 A9 9 0 0 1 25 16 M7 16 A9 9 0 0 0 16 25',
+  'music-speaker': 'M7 3 H25 V29 H7 Z ' + circle(16, 20, 5) + ' ' + circle(16, 20, 1.5) + ' ' + circle(16, 9, 2.5),
+  'music-cassette': 'M3 7 H29 V25 H3 Z M7 11 H25 V18 H7 Z M9 25 L11 21 H21 L23 25 ' + circle(11, 14.5, 2) + ' ' + circle(21, 14.5, 2),
+  'music-metronome': 'M12 4 H20 L26 28 H6 Z M9 21 H23 M16 21 L21 7 M19.5 11 H22.5',
+  'music-mixer': 'M3 5 H29 V27 H3 Z M9 9 V23 M16 9 V23 M23 9 V23 M7 13 H11 M14 19 H18 M21 11 H25',
+  'music-radio': 'M3 11 H29 V27 H3 Z M7 11 L22 4 M7 16 H15 M7 20 H15 M7 24 H15 ' + circle(22, 19, 4),
+ }),
+ ('Nature', {
+  'nature-mountains': 'M1 27 L10 11 L15 19 L21 8 L31 27 Z M7 16 L10 18 L13 15 M18 13 L21 15 L24 12',
+  'nature-sea': 'M3 11 L7 8 L11 11 L15 8 L19 11 L23 8 L27 11 L29 9.5 M3 18 L7 15 L11 18 L15 15 L19 18 L23 15 L27 18 L29 16.5 M3 25 L7 22 L11 25 L15 22 L19 25 L23 22 L27 25 L29 23.5',
+  'nature-sailboat': 'M16 4 V21 M17 6 L26 19 H17 M15 8 L7 19 H15 M4 22 H28 L25 26 H7 Z M3 29 H29',
+  'nature-beach': 'M3 28 L8 25 H24 L29 28 M12 25 L14 13 M14 13 L8 11 M14 13 L9 17 M14 13 L19 10 M14 13 L20 16 M14 13 L13 7 ' + circle(25, 8, 3),
+  'nature-island': 'M2 25 L6 22 H26 L30 25 M2 29 L6 27 L10 29 L14 27 L18 29 L22 27 L26 29 L30 27 M15 22 L17 11 M17 11 L11 9 M17 11 L12 15 M17 11 L22 8 M17 11 L23 14',
+  'nature-pine': 'M16 3 L22 11 H19 L25 19 H21 L27 26 H5 L11 19 H7 L13 11 H10 Z M16 26 V30',
+  'nature-tree': 'M10 3 H22 L28 9 V15 L22 21 H10 L4 15 V9 Z M16 21 V30 M12 30 H20',
+  'nature-forest': 'M11 4 L16 11 H14 L19 18 H16 L20 24 H2 L6 18 H3 L8 11 H6 Z M11 24 V29 M23 9 L27 15 H25 L29 21 H26 L30 26 H16 M23 26 V29',
+  'nature-flower': circle(16, 11, 2.5) + ' ' + circle(16, 5, 3) + ' ' + circle(21.5, 9, 3) + ' ' + circle(19.5, 15.5, 3) + ' ' +
+                   circle(12.5, 15.5, 3) + ' ' + circle(10.5, 9, 3) + ' M16 18.5 V30 M16 25 L11 21 M16 27 L21 23',
+  'nature-leaf': 'M5 27 L8 15 L15 7 L27 4 L25 15 L17 24 Z M5 27 L22 9 M12 20 H17 M15 16 V12',
+ }),
+ ('Animals', {
+  'animal-fish': 'M4 16 L10 10 H18 L24 16 L18 22 H10 Z M24 16 L29 11 V21 Z M10 13 V19 M18 10 L15 7 ' + circle(19, 15, 1),
+  'animal-bird': 'M6 17 L12 11 H18 L22 7 L26 8 L23 11 L22 16 L16 22 H10 L4 25 L7 19 Z M12 15 L17 17 M15 22 L14 27 M18 20 L19 27 ' + circle(21, 9.5, 0.8),
+  'animal-owl': 'M7 6 L10 10 H22 L25 6 V24 L16 29 L7 24 Z M15 19 L16 21 L17 19 Z ' + circle(12, 15, 3) + ' ' + circle(20, 15, 3),
+  'animal-fox': 'M3 5 L10 12 H22 L29 5 L27 15 L16 27 L5 15 Z M10 16 L13 17 M22 16 L19 17 M15 23 H17',
+  'animal-dog': 'M9 6 H23 L26 12 V20 L21 26 H11 L6 20 V12 Z M9 6 L4 10 L5 19 L8 17 M23 6 L28 10 L27 19 L24 17 M12 14 H13 M19 14 H20 M14 19 H18 L16 21 Z',
+  'animal-bear': 'M8 9 L6 6 L9 4 L12 7 H20 L23 4 L26 6 L24 9 L27 15 V21 L22 27 H10 L5 21 V15 Z M12 15 H13 M19 15 H20 M13 21 L16 19 L19 21 L16 24 Z',
+  'animal-rabbit': 'M11 14 L9 3 L13 4 L14 13 M21 14 L23 3 L19 4 L18 13 M9 14 H23 L26 19 V24 L22 28 H10 L6 24 V19 Z M12 19 H13 M19 19 H20 M15 23 H17',
+  'animal-butterfly': 'M16 9 V24 M16 12 L7 5 L4 12 L8 17 L16 15 M16 12 L25 5 L28 12 L24 17 L16 15 M16 17 L9 20 L10 26 L16 21 M16 17 L23 20 L22 26 L16 21 M16 9 L13 5 M16 9 L19 5',
+  'animal-turtle': 'M6 20 L9 12 L16 9 L23 12 L26 20 Z M6 20 H26 M12 12 L14 20 M20 12 L18 20 M26 18 L30 17 V21 L26 20 M9 20 L8 24 M23 20 L24 24',
+  'animal-whale': 'M3 18 L7 12 H19 L25 16 L29 11 V22 L25 19 L21 24 H9 Z M11 15 H12 M11 8 V11 M8 5 L11 8 L14 5',
+  'animal-bee': 'M10 13 H22 L25 18 L22 23 H10 L7 18 Z M14 13 V23 M18 13 V23 M13 13 L10 6 L15 7 Z M19 13 L22 6 L17 7 Z M25 18 H28 M8 15 L5 12',
+ }),
+ ('Wienerisch', {
+  'wien-melange': 'M8 12 H24 L22 26 H10 Z M8 12 L10 9 H22 L24 12 M5 29 H27 M24 15 H27 V20 L23 22 M12 9 L13 7 H19 L20 9',
+  'wien-riesenrad': circle(16, 13, 10) + ' M16 3 V23 M6 13 H26 M9 6 L23 20 M23 6 L9 20 M16 13 L10 29 M16 13 L22 29 M7 29 H25',
+  'wien-sachertorte': 'M4 15 L27 9 L28 13 Z M4 15 V23 L28 21 V13 M4 19 L28 17 M18 10 L20 5 L22 9',
+  'wien-schnitzel': circle(16, 16, 13) + ' M8 15 L11 10 L18 9 L24 12 L23 19 L16 23 L9 21 Z M19 13 L23 13 L21 17 Z',
+ }),
+]
+EXTRA = {name: d for _, group in MORE for name, d in group.items()}
+
+
 def status_table():
     """name: (lit, faint, filled, danger)"""
     t = {}
@@ -624,7 +788,7 @@ def write(sub, name, text):
 def main():
     n = 0
     for ctx, table in (('places', PLACES), ('emblems', EMBLEMS), ('apps', APPS), ('apps', OTHERS), ('apps', COMMON), ('mimetypes', MIME),
-                       ('actions', ACTIONS), ('categories', NAV), ('categories', CATS)):
+                       ('actions', ACTIONS), ('categories', NAV), ('categories', CATS), ('categories', EXTRA)):
         for name, d in table.items():
             write('scalable/' + ctx, name, svg(d, 1.5))
             write('scalable-light/' + ctx, name, svg(d, 1.0))

@@ -1607,6 +1607,8 @@ static void group_fill(SxMenu *m, const char *cls, int ws)
             continue;
         title_of(got[i], title, sizeof title);
         sx_menu_add(m, *title ? title : cls, on_group_pick, (void *) (uintptr_t) got[i]);
+        if (minimized(got[i]))          /* minimised: quiet, as its button is (brobr; XFCE does it) */
+            sx_menu_dim(m, sx_menu_count(m) - 1);
     }
     if (got)
         XFree(got);

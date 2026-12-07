@@ -17,6 +17,7 @@
 #define _GNU_SOURCE                     /* nftw */
 #include "../sys.h"
 #include <X11/Xatom.h>
+#include <X11/extensions/Xrandr.h>
 #include <ctype.h>
 #include <dirent.h>
 #include <stdio.h>
@@ -30,7 +31,7 @@
 #include <time.h>
 #include <unistd.h>
 
-enum { G_ONE = 1, G_VERT = 2, G_CUSTOM = 3, G_COLOURS = 4, G_DATES = 5 };   /* the desktop: one colour, or from → to; custom icons */
+enum { G_ONE = 1, G_VERT = 2, G_CUSTOM = 3, G_COLOURS = 4, G_DATES = 5, G_MONS = 6 };   /* the desktop: one colour, or from → to; custom icons; a picture per monitor */
 /* Themes: the saved ones, Use / Edit / Delete / New; Edit: the one being changed, saved there;
  * Fonts and Screen: Apply at the bottom, as every page */
 enum { TAB_SAVED = 1, TAB_THEME = 2, TAB_FONTS = 3, TAB_SCREEN = 4, TAB_WORKSPACES = 5, TAB_TOUCH = 6, TAB_LANGUAGE = 7 };
@@ -45,6 +46,16 @@ static SxWidget *COLOURS_FOLD;          /* ▸ Colours: the window colours, clos
 static SxWidget *ICON_PICK, *ICON_PATH;  /* custom: which icon theme; an archive to add */
 static void show_icons(SysForm *f);
 static SxWidget *WHEEL;                /* the harmony's three colours, on the colour wheel */
+
+/* a picture per monitor: this computer's, not the theme's: ~/.config/slynx/wm, saved at once
+ * (monitor-pictures, monitor-NAME-picture by the output's name, so a monitor keeps its picture
+ * when another is plugged in or out); slynx-wm paints each monitor's own, else the theme's */
+#define MON_MAX 8
+static struct {
+    int n, choosing;
+    char name[MON_MAX][32];
+    SxWidget *own, *pic[MON_MAX], *theme[MON_MAX];
+} MONS;
 
 static int is_auto(void)
 {
@@ -65,6 +76,7 @@ static void show_mode(SysForm *f)
             sx_check_set(BG_RADIO[i], i == on);
     show_icons(f);
     form_show_group(f, G_COLOURS, COLOURS_FOLD && sx_check_get(COLOURS_FOLD));
+    form_show_group(f, G_MONS, MONS.own && sx_check_get(MONS.own));
 }
 
 static void on_colours_fold(SxWidget *w, void *data)
@@ -140,6 +152,148 @@ static void clear_picture(SxWidget *w, void *data)
     form_changed(FORM);
     if (PREVIEW)
         sx_widget_redraw(PREVIEW);
+}
+
+/* ---- a picture per monitor ---- */
+static void mon_key(int i, char *key, size_t n)
+{
+    snprintf(key, n, "monitor-%s-picture", MONS.name[i]);
+}
+
+static void mon_show(int i)
+{
+    char key[64];
+    mon_key(i, key, sizeof key);
+    const char *v = sx_setting_get("wm", key);
+    if (v && *v) {
+        const char *b = strrchr(v, '/');
+        sx_label_set(MONS.pic[i], b ? b + 1 : v);
+    } else {
+        sx_label_set(MONS.pic[i], _("the theme's"));
+    }
+    sx_widget_disable(MONS.theme[i], !(v && *v));
+}
+
+static void mon_saved(SxApp *a)
+{
+    sys_status(sx_settings_save(a, "wm") ? _("Saved: the window manager changes now.")
+                                         : _("Couldn't write ~/.config/slynx/wm."));
+}
+
+static void mon_save(SxApp *a, int i, const char *path)
+{
+    char key[64];
+    mon_key(i, key, sizeof key);
+    if (path && *path)
+        sx_setting_put("wm", key, path);
+    else
+        sx_setting_remove("wm", key);
+    mon_saved(a);
+    mon_show(i);
+}
+
+static void mon_chosen(SxApp *a, int code, const char *out, void *data)
+{
+    int i = (int) (intptr_t) data;
+    MONS.choosing = 0;
+    char path[1024] = "";
+    if (code == 0 && out)
+        snprintf(path, sizeof path, "%.*s", (int) strcspn(out, "\n"), out);
+    if (!*path || !sys_form_is(FORM, FORM_TOKEN) || TAB != TAB_THEME || i >= MONS.n)
+        return;
+    if (!sx_pic_is_picture(path)) {
+        sys_status(_("That isn't a picture slynx reads (PNG, JPEG, WebP, SVG)."));
+        return;
+    }
+    if (sx_path_on_network(path)) {
+        sys_status(_("That picture is on a server: copy it to this machine first."));
+        return;
+    }
+    mon_save(a, i, path);
+}
+
+static void on_mon_choose(SxWidget *w, void *data)
+{
+    if (MONS.choosing)
+        return;
+    char start[1024];                   /* slynx's wallpapers folder; from there anywhere else */
+    sx_wallpapers_dir(start, sizeof start);
+    char *argv[] = { "millersx", "--choose", "file", start, NULL };
+    if (sx_run_async(w->win->app, argv, NULL, NULL, SX_RUN_QUIET, mon_chosen, data) >= 0)
+        MONS.choosing = 1;
+}
+
+static void on_mon_theme(SxWidget *w, void *data)
+{
+    mon_save(w->win->app, (int) (intptr_t) data, NULL);
+}
+
+/* the switch: on, each monitor its own (those not chosen: the theme's); off, the theme's on all,
+ * the chosen ones kept for next time */
+static void on_mon_own(SxWidget *w, void *data)
+{
+    (void) data;
+    int on = sx_check_get(w);
+    if (on)
+        sx_setting_put("wm", "monitor-pictures", "on");
+    else
+        sx_setting_remove("wm", "monitor-pictures");
+    mon_saved(w->win->app);
+    form_show_group(FORM, G_MONS, on);
+    sx_window_relayout(w->win);
+}
+
+/* the switch and a row per monitor, under the theme's picture: with two monitors or more, or
+ * when it's on (to switch it off) */
+static void build_monitors(SysForm *f, SxWindow *win)
+{
+    memset(&MONS, 0, sizeof MONS);
+    int ev, er, n = 0;
+    Display *dpy = win->app->dpy;
+    XRRMonitorInfo *m = XRRQueryExtension(dpy, &ev, &er) ? XRRGetMonitors(dpy, DefaultRootWindow(dpy), True, &n) : NULL;
+    int x[MON_MAX], y[MON_MAX];
+    for (int i = 0; m && i < n && MONS.n < MON_MAX; i++) {
+        char *nm = m[i].name ? XGetAtomName(dpy, m[i].name) : NULL;
+        if (nm && *nm) {
+            x[MONS.n] = m[i].x, y[MONS.n] = m[i].y;
+            snprintf(MONS.name[MONS.n++], sizeof MONS.name[0], "%s", nm);
+        }
+        if (nm)
+            XFree(nm);
+    }
+    if (m)
+        XRRFreeMonitors(m);
+    for (int i = 1; i < MONS.n; i++)    /* as they stand: left to right (then top to bottom) */
+        for (int j = i; j > 0 && (x[j] < x[j - 1] || (x[j] == x[j - 1] && y[j] < y[j - 1])); j--) {
+            int t = x[j];
+            x[j] = x[j - 1], x[j - 1] = t;
+            t = y[j], y[j] = y[j - 1], y[j - 1] = t;
+            char nm[32];
+            memcpy(nm, MONS.name[j], sizeof nm);
+            memcpy(MONS.name[j], MONS.name[j - 1], sizeof nm);
+            memcpy(MONS.name[j - 1], nm, sizeof nm);
+        }
+    int on = sx_setting_bool("wm", "monitor-pictures", 0);
+    if (MONS.n < 2 && !on)
+        return;
+    MONS.own = sx_check_new(win, _("A picture per monitor (this computer, saved at once)"), on);
+    sx_widget_on_change(MONS.own, on_mon_own, NULL);
+    form_line(f, NULL, &MONS.own, 1);
+    form_group(f, G_MONS);
+    for (int i = 0; i < MONS.n; i++) {
+        char label[48];
+        snprintf(label, sizeof label, "%d · %s", i + 1, MONS.name[i]);
+        MONS.pic[i] = sx_label_new(win, "", SX_LABEL_NORMAL);
+        SxWidget *choose = sx_button_new(win, _("Choose…"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(choose, on_mon_choose, (void *) (intptr_t) i);
+        MONS.theme[i] = sx_button_new(win, _("The theme's"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(MONS.theme[i], on_mon_theme, (void *) (intptr_t) i);
+        SxWidget *line[3] = { choose, MONS.theme[i], MONS.pic[i] };     /* the name last: the buttons line up */
+        form_line(f, label, line, 3);
+        mon_show(i);
+    }
+    form_group(f, 0);
+    form_show_group(f, G_MONS, on);
 }
 
 static void work_out(SysForm *f, int set_theme);
@@ -1167,6 +1321,12 @@ static void on_snap(SxWidget *w, void *data)
  * switched on ---- */
 static SxWidget *CAP_ON, *CAP_FPS, *CAP_BEHIND, *CAP_GAMES;
 
+static void on_framecap_page(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    sys_go("system/framecap");          /* whether it's there, why it's built for one Xorg, how */
+}
+
 static void on_framecap(SxWidget *w, void *data)
 {
     (void) data;
@@ -1210,6 +1370,8 @@ static void build_screen(SysForm *f)
     form_line_left(f, &FS_MINIMISE, 1);
 
     form_heading(f, N_("Frame rate limit"));
+    int cap_major, cap_event, cap_error;   /* slynxcap, the Xorg module that does it: loaded in this Xorg? */
+    int cap_loaded = XQueryExtension(win->app->dpy, "SLYNXCAP", &cap_major, &cap_event, &cap_error);
     CAP_ON = sx_toggle_new(win, _("Limit how often windows draw"), sx_setting_bool("wm", "framecap", 0));
     sx_widget_on_change(CAP_ON, on_framecap, NULL);
     form_line_left(f, &CAP_ON, 1);
@@ -1222,13 +1384,17 @@ static void build_screen(SysForm *f)
     CAP_GAMES = sx_check_new(win, _("Games too (fullscreen, and the direct list)"), sx_setting_bool("wm", "framecap-games", 0));
     sx_widget_on_change(CAP_GAMES, on_framecap, NULL);
     form_line_left(f, &CAP_GAMES, 1);
-    {
-        int major, event, error;
-        int loaded = XQueryExtension(win->app->dpy, "SLYNXCAP", &major, &event, &error);
-        form_text(f, loaded ? N_("Programs wait for their turn before they draw, so the graphics chip and "
-                                 "the processor stay cooler. Nothing is lost, only fewer pictures.")
-                            : N_("Not loaded: slynxcap is an extra, built for your Xorg. "
-                                 "Its README says how (apps/framecap; the package: /usr/doc/slynx-…/framecap)."));
+    if (cap_loaded) {
+        form_text(f, N_("Programs wait for their turn before they draw, so the graphics chip and "
+                        "the processor stay cooler. Nothing is lost, only fewer pictures."));
+    } else {                            /* without the module these do nothing: greyed, your values kept */
+        SxWidget *cap[] = { CAP_ON, CAP_FPS, CAP_BEHIND, CAP_GAMES };
+        for (size_t i = 0; i < sizeof cap / sizeof cap[0]; i++)
+            sx_widget_disable(cap[i], 1);
+        form_text(f, N_("Needs slynxcap, a small, highly experimental Xorg module built for the Xorg that runs. It isn't loaded."));
+        SxWidget *go = sx_button_new(win, _("System → Frame rate limit"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(go, on_framecap_page, NULL);
+        form_line_left(f, &go, 1);
     }
 
     form_column(f, 0);
@@ -1321,6 +1487,7 @@ static void build(SysForm *f)
         form_line(f, N_("Picture"), line, 3);
         form_theme_slider(f, N_("Strength"), "desktop-picture-strength", 0, 100, "%");
         form_theme_check(f, NULL, N_("In the theme's colours (the picture only its shape, accent → focus)"), "desktop-picture-tint");
+        build_monitors(f, win);
     }
 
     /* the right column: the theme as it looks, then the windows: tint, colours, shape; icons */

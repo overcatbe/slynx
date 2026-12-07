@@ -8,7 +8,7 @@
  *
  *   tick, untick or drag a program from the left   it goes into the menu or out of it
  *   drag inside the menu (Alt + ↑ ↓ too)           reorder, into a category, out to the top
- *   right click in the menu                       New category, Rename, Remove from menu (a category
+ *   right click in the menu                       New category, Rename, Icon…, Remove from menu (a category
  *                                                 with its programs; Ctrl / Shift + click marks
  *                                                 several, Delete removes them too). Removed means
  *                                                 out of the menu: the programs stay installed
@@ -21,6 +21,10 @@
  * A program installed since you last looked has a ★, on its category too; the ★ goes once you've
  * opened that category. What has been seen is kept in ~/.local/state/slynx/nav-known straight away
  * (it isn't a setting: no Apply). The first time, everything installed counts as seen.
+ *
+ * Icon… on a category: slynx's icons to choose from, in groups (useful, funny, weather, sport, music,
+ * nature, animals, the fun languages' …), or As it comes (the usual
+ * one); [category-icons] in nav.conf, shown when "Icons in the menu" is on.
  *
  * Apply writes [layout] into ~/.config/slynx/nav.conf (and shown / pinned for the old way); the
  * menu reads it every time it opens. A nav.conf without [layout] is read the old way once and
@@ -272,11 +276,153 @@ static void rename_answer(int button, const char *text, void *data)
         sys_status(_("There is a category with that name already."));
         return;
     }
+    const char *old = sx_tree_label(M.tree, g), *icon = conf_cat_icon(&M.conf, old);
+    if (icon) {                         /* its icon goes with it */
+        char keep[128];
+        snprintf(keep, sizeof keep, "%s", icon);
+        conf_set_cat_icon(&M.conf, old, NULL);
+        conf_set_cat_icon(&M.conf, name, keep);
+    }
     sx_tree_set_label(M.tree, g, name);
     on_tree(M.tree, NULL);
 }
 
-enum { MA_NEW, MA_RENAME, MA_REMOVE };       /* MA_REMOVE: what is marked, or the row clicked */
+/* ---- Icon… : a category's own icon, from slynx's icons in groups (tools/icons/draw.py: CATS, NAV, the
+ * places, MORE) ---- */
+static const char *const IC_SLYNX[] = {
+    "applications-accessories", "applications-development", "applications-education", "applications-games",
+    "applications-graphics", "applications-internet", "applications-multimedia", "applications-office",
+    "applications-science", "applications-system", "applications-other", "applications-ai",
+    "slynxsys-appearance", "slynxsys-programs", "slynxsys-system", "slynxsys-tools", "slynxsys-ai",
+    "slynxsys-security", "slynxsys-server", "slynxsys-documentation", "slynxsys-input", "slynxsys-sound",
+    "slynxsys-network", "slynxsys-power", "slynxsys-hardware", "slynxsys-sensors", "slynxsys-startup",
+    "slynxsys-web", "slynxsys-wireguard", "slynxsys-remote",
+};
+static const char *const IC_PLACES[] = {
+    "computer", "drive-harddisk", "drive-optical", "drive-removable-media", "media-flash", "network-server",
+    "network-workgroup", "folder", "folder-documents", "folder-download", "folder-music", "folder-pictures",
+    "folder-publicshare", "folder-remote", "folder-templates", "folder-videos", "user-home", "user-desktop",
+    "user-bookmarks", "bookmark-new", "starred", "document-new", "user-trash",
+};
+static const char *const IC_USEFUL[] = {
+    "cat-music", "cat-video", "cat-photos", "cat-chat", "cat-mail", "cat-writing", "cat-money", "cat-books",
+    "cat-calendar", "cat-weather", "cat-maps", "cat-virtual", "cat-retro", "cat-3d", "cat-fonts", "cat-backup",
+    "cat-cloud", "cat-kids",
+};
+static const char *const IC_FUNNY[] = {
+    "fun-lynx-paw", "fun-rubber-duck", "fun-coffee", "fun-rocket", "fun-ghost", "fun-sleeping-cat", "fun-robot",
+    "fun-ufo", "fun-cactus", "fun-crown", "fun-wine", "fun-beer", "fun-puking-cat",
+};
+static const char *const IC_FUN_LANGUAGES[] = {
+    "lolcat-cat", "lolcat-cat-in-box", "pirate-hat", "pirate-parrot", "pirate-chest", "pirate-skull",
+    "pirate-rum", "pirate-flag", "wizard-hat", "wizard-wand", "wizard-crystal-ball", "wizard-spellbook",
+};
+static const char *const IC_WEATHER[] = {
+    "weather-sunny", "weather-partly-cloudy", "weather-cloudy", "weather-rain", "weather-heavy-rain",
+    "weather-snow", "weather-thunder", "weather-fog", "weather-wind", "weather-moon", "weather-night-cloudy",
+    "weather-rainbow", "weather-hot", "weather-cold", "weather-sunrise", "weather-umbrella",
+};
+static const char *const IC_SPORT[] = {
+    "sport-football", "sport-basketball", "sport-tennis", "sport-bicycle", "sport-shoe", "sport-dumbbell",
+    "sport-trophy", "sport-medal", "sport-mountain", "sport-swimming", "sport-stopwatch", "sport-chess",
+};
+static const char *const IC_MUSIC[] = {
+    "music-guitar", "music-electric-guitar", "music-piano", "music-drum", "music-microphone",
+    "music-headphones", "music-vinyl", "music-speaker", "music-cassette", "music-metronome", "music-mixer",
+    "music-radio",
+};
+static const char *const IC_NATURE[] = {
+    "nature-mountains", "nature-sea", "nature-sailboat", "nature-beach", "nature-island", "nature-pine",
+    "nature-tree", "nature-forest", "nature-flower", "nature-leaf",
+};
+static const char *const IC_ANIMALS[] = {
+    "animal-fish", "animal-bird", "animal-owl", "animal-fox", "animal-dog", "animal-bear", "animal-rabbit",
+    "animal-butterfly", "animal-turtle", "animal-whale", "animal-bee",
+};
+static const char *const IC_WIENERISCH[] = {
+    "wien-melange", "wien-riesenrad", "wien-sachertorte", "wien-schnitzel",
+};
+#define ICONS_OF(a) a, (int) (sizeof a / sizeof a[0])
+static const struct {
+    const char *title;
+    const char *const *icons;
+    int n;
+} ICON_GROUPS[] = {
+    { N_("slynx"), ICONS_OF(IC_SLYNX) },
+    { N_("Places"), ICONS_OF(IC_PLACES) },
+    { N_("Useful"), ICONS_OF(IC_USEFUL) },
+    { N_("Funny"), ICONS_OF(IC_FUNNY) },
+    { N_("Fun languages"), ICONS_OF(IC_FUN_LANGUAGES) },
+    { N_("Weather"), ICONS_OF(IC_WEATHER) },
+    { N_("Sport"), ICONS_OF(IC_SPORT) },
+    { N_("Music"), ICONS_OF(IC_MUSIC) },
+    { N_("Nature"), ICONS_OF(IC_NATURE) },
+    { N_("Animals"), ICONS_OF(IC_ANIMALS) },
+    { N_("Wienerisch"), ICONS_OF(IC_WIENERISCH) },
+};
+#define N_ICON_GROUPS ((int) (sizeof ICON_GROUPS / sizeof ICON_GROUPS[0]))
+static SysDialog *ICON_DLG;
+static char ICON_FOR[64];               /* the category it's for */
+
+static void icon_gone(SysDialog *d, void *data)
+{
+    (void) d; (void) data;
+    ICON_DLG = NULL;
+}
+
+static void icon_set(const char *icon)
+{
+    if (!sys_form_is(M.form, M.token) || sx_tree_find_group(M.tree, ICON_FOR) < 0)
+        return;
+    conf_set_cat_icon(&M.conf, ICON_FOR, icon);
+    form_changed(M.form);               /* saved with Apply, as the rest of the menu */
+    if (ICON_DLG)
+        sys_dialog_close(ICON_DLG);
+}
+
+static void on_icon_pick(SxWidget *w, void *data)
+{
+    (void) w;
+    icon_set(data);
+}
+
+static void on_icon_usual(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    icon_set(NULL);
+}
+
+static void ask_icon(int row)
+{
+    if (ICON_DLG)
+        sys_dialog_close(ICON_DLG);
+    snprintf(ICON_FOR, sizeof ICON_FOR, "%s", sx_tree_label(M.tree, row));
+    char title[160];
+    snprintf(title, sizeof title, _("Icon for “%s”"), ICON_FOR);
+    ICON_DLG = sys_dialog_new(title, NULL, 680, 560, icon_gone, NULL);   /* ten icons a row */
+    SysForm *f = sys_dialog_form(ICON_DLG);
+    SxWindow *win = form_window(f);
+    form_text(f, N_("Shown in the menu when “Icons in the menu” is on. Apply saves it."));
+    const char *now = conf_cat_icon(&M.conf, ICON_FOR);
+    for (int g = 0; g < N_ICON_GROUPS; g++) {     /* each group under its heading, ten a row */
+        form_heading(f, ICON_GROUPS[g].title);
+        SxWidget *grid[64];
+        int n = ICON_GROUPS[g].n < 64 ? ICON_GROUPS[g].n : 64;
+        for (int i = 0; i < n; i++) {
+            const char *ic = ICON_GROUPS[g].icons[i];
+            grid[i] = sx_button_new(win, "", now && !strcmp(now, ic) ? SX_BUTTON_ACCENT : SX_BUTTON_NORMAL);
+            sx_button_set_icon(grid[i], ic, ic);
+            sx_widget_on_change(grid[i], on_icon_pick, (void *) ic);
+        }
+        form_line_left(f, grid, n);
+        form_per_line(f, 10);
+    }
+    sys_dialog_button(ICON_DLG, _("As it comes"), SX_BUTTON_NORMAL, on_icon_usual);
+    sys_dialog_ready(ICON_DLG);
+    sys_dialog_near_pointer(ICON_DLG);
+}
+
+enum { MA_NEW, MA_RENAME, MA_ICON, MA_REMOVE };       /* MA_REMOVE: what is marked, or the row clicked */
 
 static void menu_free_later(SxApp *a, void *m)
 {
@@ -306,6 +452,9 @@ static void menu_do(SxMenu *m, int item, void *data)
                     B, 2, rename_answer, NULL);
         break;
     }
+    case MA_ICON:
+        ask_icon(r);
+        break;
     case MA_REMOVE:
         sx_tree_remove_marked(M.tree, r);   /* out of the menu only: still installed, unticked on the left */
         on_tree(M.tree, NULL);
@@ -328,6 +477,7 @@ static void on_menu(SxWidget *w, void *data)
         sx_menu_add_separator(m);
     } else if (r >= 0 && sx_tree_is_group(w, r)) {
         sx_menu_add(m, _("Rename…"), menu_do, (void *) MA_RENAME);
+        sx_menu_add(m, _("Icon…"), menu_do, (void *) MA_ICON);
         sx_menu_add(m, sx_tree_group_size(w, r) ? _("Remove from the menu, with its programs") : _("Remove from the menu"),
                     menu_do, (void *) MA_REMOVE);
         sx_menu_add_separator(m);
@@ -525,6 +675,13 @@ static int apply(SysForm *f, char *msg, int len)
     }
     c->n_cats = kept;
     c->has_layout = 1;
+    for (int i = c->n_icon - 1; i >= 0; i--) {   /* a category that's gone: its icon too */
+        int there = 0;
+        for (int k = 0; k < c->n_cats && !there; k++)
+            there = !strcmp(c->cats[k].name, c->icon_cat[i]);
+        if (!there)
+            conf_set_cat_icon(c, c->icon_cat[i], NULL);
+    }
     /* for the old way too: shown = everything in it, pinned = the loose ones */
     free_list(c->shown, c->n_shown);
     free_list(c->pinned, c->n_pinned);

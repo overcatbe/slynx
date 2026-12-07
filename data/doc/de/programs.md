@@ -60,6 +60,12 @@ wechselt), das Netzwerk, der Ton, die Zwischenablage und Datum und Uhrzeit.
 - Zwischenablage: wird gezeigt, solange slynxclip läuft; ein Klick zeigt, was du vorher kopiert hast (wenn der Verlauf an ist).
 - Tastatur (in slynxsys → slynxbar hinzufügen): die Belegung, die gerade gilt, mit ihrem Namen (my_keyboard, de). Ein Klick zeigt die aktiven Belegungen aus [Eingabe](page:system/input), die aktuelle abgehakt; ein Klick auf eine andere wechselt. Es folgt Win + Leertaste und jedem anderen Wechsel sofort.
 
+Wird eine Leiste voll, behält die rechte Seite (das Tray, der Status, die Uhr) ihren Platz. Angeheftete
+Programme, die nicht passen, kommen hinter ein **»**, ein Klick listet sie (eine Schublade als Untermenü). Die
+Fenster werden schmaler, bis auf ihr Symbol; dann werden die Programme mit den meisten Fenstern gruppiert, ein
+Knopf je Programm (ein Klick listet seine Fenster, minimierte leise), bis sie passen, und wieder getrennt, sobald
+Platz ist; danach kommt der Rest hinter sein eigenes **»**.
+
 Sie kann sich verstecken, bis die Maus den unteren Rand berührt. Was sie zeigt, und die Uhr (Uhrzeit, Datum und
 Uhrzeit, mit Sekunden): ihre eigene Seite. Sie fragt nichts ständig neu ab: Netzwerk, Ton und
 Zwischenablage sagen ihr Bescheid, wenn sie sich ändern.
@@ -100,6 +106,15 @@ fügt ein wie andere X-Programme: mit der Maus auswählen, mit der mittleren Tas
 Strg+Umschalt+C und Strg+Umschalt+V.
 
 `slynxterm -d folder` startet in diesem Ordner, `slynxterm -e command` führt darin einen Befehl aus.
+
+Auf dem Tab **Funktionen** in slynxsys: ein **eigener Startbefehl** statt deiner Shell (`bash -l`,
+`tmux new -A -s main`, `ssh myserver` …; ein Programm, das slynx verlangt, etwa ssh aus slynxsys oder ein
+Update, startet weiterhin; schlägt dein Befehl fehl, bleibt das Fenster offen und sagt, wie er endete), und
+**Vorschläge beim Tippen** (bash): der Rest eines Befehls, leise hinter dem Cursor, aus dem in diesem Fenster
+Getippten, deinem bash-Verlauf, dann der eigenen Liste von slynx mit häufigen Befehlen. → übernimmt ihn; er
+wird nie von selbst ausgeführt. bash markiert dafür selbst seine Eingabezeile (nichts wird in deine .bashrc
+geschrieben); wo es keine Markierung gibt (eine andere Shell, eine Passwortabfrage, vim, ssh, tmux), wird
+nichts vorgeschlagen.
 
 ## millerSX: der Dateimanager
 
@@ -206,6 +221,11 @@ Dann ein kleines Fenster mit dem Bild und seinen Werkzeugen, um es zu bearbeiten
 
 Dann Speichern (in deinen Bilder-Ordner), Kopieren, oder Öffnen mit einem anderen Programm. In
 slynxsys lässt sich das Fenster weglassen: Dann wird sofort gespeichert und kopiert.
+
+Es speichert PNG, JPG oder WebP: die Liste neben dem Namen (ein Name auf .jpg oder .webp sagt es auch),
+und das zuletzt benutzte bleibt. Die Qualität von JPG stellst du in slynxsys ein (90 ab Werk); WebP ist
+verlustfrei. In die Zwischenablage kommt immer PNG. Für ein einzelnes Fenster: der Bereich und ein Klick
+darauf, oder Aktives Fenster mit einer Verzögerung (Zeit, das gewünschte Fenster nach vorne zu holen).
 
 ## slynxtraffic: wer wohin spricht
 

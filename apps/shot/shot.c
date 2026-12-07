@@ -13,11 +13,12 @@
  * A region: the screen stands still, dimmed; drag a frame, or click a window for just it, Enter
  * for all of it, Escape for nothing.
  *
- * Then a window with the picture small: Save (a name in ~/Pictures, changeable), Copy to the
+ * Then a window with the picture small: Save (a name in ~/Pictures, changeable; PNG, JPG or WebP,
+ * the last one used stays; WebP lossless, JPG at slynxsys's quality), Copy to the
  * clipboard, or Open with a picture program; Back for another. In slynxsys (Programs → slynxshot)
  * that window can be left out: then it's saved and copied at once, and a note says where.
  * ~/.config/slynx/shot: folder, after (ask | save | copy | both), snip, print (screen | window |
- * region), pointer (on/off), delay (seconds).
+ * region), pointer (on/off), delay (seconds), format (png | jpg | webp), jpg-quality (50-100).
  *
  * The clipboard: X has no store of its own, the one who copied hands it over (with slynxclip
  * running, slynxshot ends as soon as slynxclip has its copy). Without it slynxshot stays,
@@ -29,6 +30,9 @@
 #include <X11/Xutil.h>
 #include <X11/keysym.h>
 #include <X11/extensions/Xfixes.h>
+#include <setjmp.h>
+#include <jpeglib.h>
+#include <webp/encode.h>
 #include <png.h>
 #include <limits.h>
 #include <stdint.h>
@@ -148,7 +152,110 @@ static int write_png(FILE *f)
     return 1;
 }
 
-static int save_png(const char *path)
+/* the picture as JPG into f, at slynxsys's quality (Programs → slynxshot, 90 if nothing); libjpeg's
+ * own error handler would end the program, this one jumps back and says no */
+struct jerr {
+    struct jpeg_error_mgr mgr;
+    jmp_buf back;
+};
+
+static void jpeg_fail(j_common_ptr c)
+{
+    longjmp(((struct jerr *) c->err)->back, 1);
+}
+
+static int write_jpg(FILE *f)
+{
+    int w = EW, h = EH;
+    if (!EB)
+        return 0;
+    struct jpeg_compress_struct c;
+    struct jerr err;
+    unsigned char *volatile row = NULL;
+    c.err = jpeg_std_error(&err.mgr);
+    err.mgr.error_exit = jpeg_fail;
+    if (setjmp(err.back)) {
+        jpeg_destroy_compress(&c);
+        free(row);
+        return 0;
+    }
+    jpeg_create_compress(&c);
+    jpeg_stdio_dest(&c, f);
+    c.image_width = (JDIMENSION) w;
+    c.image_height = (JDIMENSION) h;
+    c.input_components = 3;
+    c.in_color_space = JCS_RGB;
+    jpeg_set_defaults(&c);
+    jpeg_set_quality(&c, sx_setting_int("shot", "jpg-quality", 90, 50, 100), TRUE);
+    jpeg_start_compress(&c, TRUE);
+    row = malloc((size_t) w * 3);
+    if (!row) {
+        jpeg_destroy_compress(&c);
+        return 0;
+    }
+    while (c.next_scanline < c.image_height) {
+        const uint32_t *src = EB + (size_t) c.next_scanline * (size_t) w;
+        for (int x = 0; x < w; x++) {
+            row[3 * x] = (unsigned char) (src[x] >> 16);
+            row[3 * x + 1] = (unsigned char) (src[x] >> 8);
+            row[3 * x + 2] = (unsigned char) src[x];
+        }
+        JSAMPROW r = row;
+        jpeg_write_scanlines(&c, &r, 1);
+    }
+    jpeg_finish_compress(&c);
+    jpeg_destroy_compress(&c);
+    free(row);
+    return 1;
+}
+
+/* the picture as WebP into f, lossless: as sharp as PNG, smaller */
+static int write_webp(FILE *f)
+{
+    int w = EW, h = EH;
+    if (!EB)
+        return 0;
+    unsigned char *rgb = malloc((size_t) w * (size_t) h * 3), *out = NULL;
+    if (!rgb)
+        return 0;
+    for (size_t i = 0; i < (size_t) w * (size_t) h; i++) {
+        rgb[3 * i] = (unsigned char) (EB[i] >> 16);
+        rgb[3 * i + 1] = (unsigned char) (EB[i] >> 8);
+        rgb[3 * i + 2] = (unsigned char) EB[i];
+    }
+    size_t n = WebPEncodeLosslessRGB(rgb, w, h, w * 3, &out);   /* 0: too big (16383 px) or no memory */
+    free(rgb);
+    int ok = n > 0 && fwrite(out, 1, n, f) == n;
+    WebPFree(out);
+    return ok;
+}
+
+/* the formats Save offers; the name's ending says which (none: the one chosen) */
+enum { FMT_PNG, FMT_JPG, FMT_WEBP, N_FMT };
+static const char *const FMT_EXT[N_FMT] = { ".png", ".jpg", ".webp" };
+static const char *const FMT_KEY[N_FMT] = { "png", "jpg", "webp" };
+static const char *const FMT_NAME[N_FMT] = { "PNG", "JPG", "WebP" };
+static int FORMAT = FMT_PNG;            /* the last one saved (~/.config/slynx/shot: format) */
+
+static int ends_with(const char *s, const char *end)
+{
+    size_t n = strlen(s), e = strlen(end);
+    return n >= e && !strcasecmp(s + n - e, end);
+}
+
+static int format_of(const char *path)
+{
+    if (ends_with(path, ".png"))
+        return FMT_PNG;
+    if (ends_with(path, ".jpg") || ends_with(path, ".jpeg"))
+        return FMT_JPG;
+    if (ends_with(path, ".webp"))
+        return FMT_WEBP;
+    return -1;
+}
+
+/* saved in the format its name says (PNG if it says none) */
+static int save_picture(const char *path)
 {
     sx_mkdirs_for(path, 0755);
     /* yours alone (0600: a screenshot shows what was on your screen; fopen gave 0644), and never
@@ -160,11 +267,23 @@ static int save_png(const char *path)
             close(fd);
         return 0;
     }
-    int ok = write_png(f);
+    int fmt = format_of(path);
+    int ok = fmt == FMT_JPG ? write_jpg(f) : fmt == FMT_WEBP ? write_webp(f) : write_png(f);
     ok = fclose(f) == 0 && ok;
     if (!ok)
         unlink(path);
     return ok;
+}
+
+/* the format saved stays for next time */
+static void remember_format(const char *path)
+{
+    int fmt = format_of(path);
+    if (fmt < 0 || fmt == FORMAT)
+        return;
+    FORMAT = fmt;
+    sx_setting_put("shot", "format", FMT_KEY[fmt]);
+    sx_settings_save(A, "shot");
 }
 
 /* ~/Pictures (or what user-dirs.dirs says), made if it isn't there */
@@ -204,16 +323,16 @@ static void pictures_dir(char *out, size_t n)
         fclose(f);
 }
 
-/* a free name for now: <folder>/Screenshot_2026-11-25_14-03-22.png */
+/* a free name for now: <folder>/Screenshot_2026-11-25_14-03-22.png (.jpg, .webp: the format) */
 static void new_path(char *path, size_t n)
 {
     char dir[900], when[64];
     pictures_dir(dir, sizeof dir);
     time_t now = time(NULL);
     strftime(when, sizeof when, "%Y-%m-%d_%H-%M-%S", localtime(&now));
-    snprintf(path, n, "%s/Screenshot_%s.png", dir, when);
+    snprintf(path, n, "%s/Screenshot_%s%s", dir, when, FMT_EXT[FORMAT]);
     for (int i = 2; access(path, F_OK) == 0 && i < 100; i++)
-        snprintf(path, n, "%s/Screenshot_%s (%d).png", dir, when, i);
+        snprintf(path, n, "%s/Screenshot_%s (%d)%s", dir, when, i, FMT_EXT[FORMAT]);
 }
 
 /* ~/Pictures/x.png → "~/Pictures/x.png" */
@@ -577,7 +696,7 @@ static int choose_region(int *x, int *y, int *w, int *h)
 }
 
 /* ---- the two windows, as XFCE's ---- */
-enum { M_SCREEN, M_WINDOW, M_REGION };
+enum { M_SCREEN, M_WINDOW, M_REGION, N_MODES };   /* in the order the first window shows them */
 enum { DO_NOTHING, DO_SAVE, DO_COPY, DO_OPEN, DO_BOTH };
 static int MODE = M_SCREEN, POINTER, DELAY;
 static int PICKED;                      /* a region with a delay: chosen first, then the wait, then the picture */
@@ -629,7 +748,7 @@ static void closed(SxWindow *w, void *data)
 /* -- the first: what, and how -- */
 static struct {
     SxWindow *win;
-    SxWidget *area, *r[3], *opts, *ptr, *dl, *delay, *du, *b[2];
+    SxWidget *area, *r[N_MODES], *opts, *ptr, *dl, *delay, *du, *b[2];
 } F;
 
 static void first_layout(SxWindow *w, void *data)
@@ -639,7 +758,7 @@ static void first_layout(SxWindow *w, void *data)
         return;
     int pad = sx_px(A, 16), y = pad, x = pad + sx_px(A, 8);
     row(F.area, pad, &y, 0);
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < N_MODES; i++)
         row(F.r[i], x, &y, 0);
     y += sx_px(A, 8);
     row(F.opts, pad, &y, 0);
@@ -661,7 +780,7 @@ static void pick_first(SxApp *app, void *data);
 static void first_ok(SxWidget *w, void *data)
 {
     (void) w; (void) data;
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < N_MODES; i++)
         if (sx_check_get(F.r[i]))
             MODE = i;
     POINTER = sx_check_get(F.ptr);
@@ -705,8 +824,8 @@ static void first_open(void)
     memset(&F, 0, sizeof F);
     F.win = sx_window_new(A, _("Screenshot"), 340, 330, 300, 300, NULL, first_layout, NULL);
     F.area = sx_label_new(F.win, _("Area to capture"), SX_LABEL_BOLD);
-    static const char *const AREAS[] = { N_("Entire screen"), N_("Active window"), N_("Select a region") };
-    for (int i = 0; i < 3; i++)
+    static const char *const AREAS[N_MODES] = { N_("Entire screen"), N_("Active window"), N_("Select a region") };
+    for (int i = 0; i < N_MODES; i++)
         F.r[i] = sx_radio_new(F.win, _(AREAS[i]), 1, i == MODE);
     F.opts = sx_label_new(F.win, _("Options"), SX_LABEL_BOLD);
     F.ptr = sx_check_new(F.win, _("Capture the mouse pointer"), POINTER);
@@ -810,6 +929,7 @@ static struct {
     SxImage *pic;                       /* EB on the X server, drawn fitted */
     SxWidget *tools, *view, *r[3], *path, *prog, *b[3];
     SxWidget *saveas;                   /* Save as…: millerSX's save dialog */
+    SxWidget *fmt;                      /* PNG / JPG / WebP: the name's ending follows it */
     int picking;                        /* it's open */
 } S;
 
@@ -1209,9 +1329,11 @@ static void second_layout(SxWindow *w, void *data)
         sx_widget_size(S.r[i], &ww, &hh);
         sx_widget_place(S.r[i], pad, y + i * (ch + gap) + (ch - hh) / 2, ww, hh);
     }
-    int bw, bh;                         /* Save as… right of the name */
+    int bw, bh, mw, mh;                 /* the format, then Save as…, right of the name */
     sx_widget_size(S.saveas, &bw, &bh);
-    sx_widget_place(S.path, fx, y, fw - bw - gap, ch);
+    sx_widget_size(S.fmt, &mw, &mh);
+    sx_widget_place(S.path, fx, y, fw - bw - mw - 2 * gap, ch);
+    sx_widget_place(S.fmt, fx + fw - bw - gap - mw, y, mw, ch);
     sx_widget_place(S.saveas, fx + fw - bw, y, bw, ch);
     sx_widget_place(S.prog, fx, y + 2 * (ch + gap), fw, ch);
     buttons(w, S.b, 3);
@@ -1231,9 +1353,11 @@ static void second_done(int action)
             snprintf(SAVE_PATH, sizeof SAVE_PATH, "%s/%s", dir, t);
         } else
             snprintf(SAVE_PATH, sizeof SAVE_PATH, "%s", t);
-        size_t n = strlen(SAVE_PATH);
-        if (n < 4 || strcasecmp(SAVE_PATH + n - 4, ".png"))
-            snprintf(SAVE_PATH + n, sizeof SAVE_PATH - n, ".png");
+        /* a name ending in .png, .jpg, .jpeg or .webp says the format; any other gets the one chosen */
+        if (format_of(SAVE_PATH) < 0) {
+            size_t n = strlen(SAVE_PATH);
+            snprintf(SAVE_PATH + n, sizeof SAVE_PATH - n, "%s", FMT_EXT[sx_dropdown_get(S.fmt)]);
+        }
     }
     if (action == DO_OPEN)
         OPEN_PROG = NIMG ? IMG[sx_dropdown_get(S.prog)] : NULL;
@@ -1323,6 +1447,24 @@ static void on_saveas(SxWidget *w, void *data)
         note(_("Save as"), _("millerSX isn't there to choose a folder."));
 }
 
+/* another format: the name's ending follows (a name without a known ending gets it at OK) */
+static void on_format(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    int f = sx_dropdown_get(S.fmt);
+    char buf[PATH_MAX];
+    snprintf(buf, sizeof buf, "%s", sx_entry_get(S.path));
+    int old = format_of(buf);
+    if (old >= 0) {
+        size_t n = strlen(buf);
+        buf[n - (ends_with(buf, ".jpeg") ? 5 : strlen(FMT_EXT[old]))] = 0;
+        size_t m = strlen(buf);
+        snprintf(buf + m, sizeof buf - m, "%s", FMT_EXT[f]);
+        sx_entry_set(S.path, buf);
+    }
+    sx_check_set(S.r[0], 1);
+}
+
 /* typing a name or choosing a program picks its row */
 static void pick_save(SxWidget *w, void *data)
 {
@@ -1366,6 +1508,8 @@ static void second_open(void)
     new_path(path, sizeof path);
     S.path = sx_entry_new(S.win, short_path(path, shown, sizeof shown), "");
     sx_widget_on_change(S.path, pick_save, NULL);
+    S.fmt = sx_dropdown_new(S.win, FMT_NAME, N_FMT, FORMAT);
+    sx_widget_on_change(S.fmt, on_format, NULL);
     S.saveas = sx_button_new(S.win, _("Save as…"), SX_BUTTON_NORMAL);
     sx_widget_on_change(S.saveas, on_saveas, NULL);
     if (!ALL) {
@@ -1409,6 +1553,12 @@ int main(int argc, char **argv)
     MODE = mode_of(sx_setting_get("shot", "area"), M_SCREEN);
     POINTER = sx_setting_bool("shot", "pointer", 0);
     DELAY = sx_setting_int("shot", "delay", 0, 0, 60);
+    {
+        const char *fk = sx_setting_get("shot", "format");
+        for (int i = 0; fk && i < N_FMT; i++)
+            if (!strcmp(fk, FMT_KEY[i]))
+                FORMAT = i;
+    }
     if (how) {
         direct = 1;
         if (!strcmp(how, "--snip"))
@@ -1441,16 +1591,21 @@ int main(int argc, char **argv)
     case DO_SAVE:
     case DO_OPEN:
         for (int i = 2; access(SAVE_PATH, F_OK) == 0 && i < 100; i++) {    /* never over another */
-            char *dot = strrchr(SAVE_PATH, '.');
-            static char base[PATH_MAX - 32];
-            if (i == 2)
+            static char base[PATH_MAX - 32], ext[16];
+            if (i == 2) {
+                char *dot = strrchr(SAVE_PATH, '.');
+                if (!dot || strchr(dot, '/'))
+                    dot = SAVE_PATH + strlen(SAVE_PATH);
+                snprintf(ext, sizeof ext, "%s", dot);
                 snprintf(base, sizeof base, "%.*s", (int) (dot - SAVE_PATH), SAVE_PATH);
-            snprintf(SAVE_PATH, sizeof SAVE_PATH, "%s (%d).png", base, i);
+            }
+            snprintf(SAVE_PATH, sizeof SAVE_PATH, "%s (%d)%s", base, i, ext);
         }
-        if (!save_png(SAVE_PATH)) {
+        if (!save_picture(SAVE_PATH)) {
             note(_("Screenshot not saved"), _("It couldn't be written there."));
             return 1;
         }
+        remember_format(SAVE_PATH);
         if (ACTION == DO_OPEN && OPEN_PROG)
             sx_program_run(OPEN_PROG, SAVE_PATH);
         else if (!ASKED) {
@@ -1465,7 +1620,7 @@ int main(int argc, char **argv)
             note(_("Screenshot not copied"), _("Too big for the clipboard: save it instead."));
         return 0;
     case DO_BOTH:
-        if (!save_png(SAVE_PATH)) {
+        if (!save_picture(SAVE_PATH)) {
             note(_("Screenshot not saved"), _("It couldn't be written there."));
             return 1;
         }

@@ -11,6 +11,20 @@
 #include <X11/Xatom.h>
 #include <string.h>
 
+
+/* the Alt+drag switch: saved at once (slynx-wm reads it at the next Alt+click); on is the default,
+ * so only "off" is written */
+static void on_alt_drag(SxWidget *w, void *data)
+{
+    (void) data;
+    if (sx_check_get(w))
+        sx_setting_remove("wm", "alt-drag");
+    else
+        sx_setting_put("wm", "alt-drag", "off");
+    sys_status(sx_settings_save(w->win->app, "wm") ? _("Saved: the window manager changes now.")
+                                                    : _("Couldn't write ~/.config/slynx/wm."));
+}
+
 static SxWidget *FIELD[SLYNX_N_KEYS];
 static SxWidget *OWN_KEY[SLYNX_MAX_OWN], *OWN_CMD[SLYNX_MAX_OWN];
 #define N_LINES (SLYNX_N_KEYS + SLYNX_MAX_OWN)
@@ -567,6 +581,14 @@ static void build(SysForm *f)
     form_pair(f, N_("Media keys"), N_("volume, mute, microphone, brightness, touchpad"));
     form_pair(f, N_("Alt + left drag"), N_("move"));
     form_pair(f, N_("Alt + right drag"), N_("resize"));
+    {
+        /* on by default; off: slynx-wm leaves Alt+click to the programs (Blender) */
+        SxWidget *t = sx_toggle_new(form_window(f), _("Alt + drag moves and resizes"),
+                                    sx_setting_bool("wm", "alt-drag", 1));
+        sx_widget_on_change(t, on_alt_drag, NULL);
+        form_line_left(f, &t, 1);
+        form_text(f, N_("Off: programs get every Alt+click (Blender). Windows still move by the title bar, Alt+F7, Alt+F8."));
+    }
     form_heading(f, N_("Moving or resizing from the keyboard"));
     form_pair(f, N_("Mouse, arrows"), N_("move or resize"));
     form_pair(f, N_("Shift+arrows"), N_("a pixel at a time"));

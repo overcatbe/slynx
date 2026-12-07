@@ -35,11 +35,16 @@ Changes show at once in every slynx program.
   pictures, videos, music, PDF). Each list has the programs that say they open it; Other… at its end
   opens the whole menu, for any program (Slackware's Thunderbird doesn't say it does mail).
 - [slynxnav](page:desktop/slynxnav): the menu as it will look. Tick or drag programs into it, sort it
-  by dragging, right click for categories; a star marks programs installed since you last looked.
+  by dragging, right click for categories (Icon… gives one its own icon from slynx's set); a star marks
+  programs installed since you last looked.
 - [slynxcontrol](page:desktop/slynxcontrol): the programs pinned to the Super key, in your order.
-- [slynxterm](page:desktop/terminal): the terminal's font, its colours (terminal themes, apart from the
-  desktop theme: the ones that come with slynx, yours, your own from a harmony, a live preview) and
-  what the mouse does.
+- [slynxterm](page:desktop/terminal): Looks: the terminal's font, its colours (terminal themes, apart
+  from the desktop theme: the ones that come with slynx, yours, your own from a harmony, a live
+  preview), the cursor and the title. Features: an own start command instead of your shell (bash -l,
+  tmux, ssh …; a program slynx asks for still starts that one; if it fails, the window stays and says
+  why), the key it opens with (changed in System → Keys), suggestions as you type (bash: the rest of
+  a command, quiet after the cursor, from what you typed in that window, your bash history, then
+  slynx's list; → takes it, it's never run), scrollback, the mouse and the bell.
 - [millerSX](page:desktop/programs/millersx): the file manager: hidden files, the columns, the
   gallery, its helpers and the thumbnail cache.
 - [slynxedit](page:desktop/programs/slynxedit): the Tab key, spaces, wrapping long lines.
@@ -59,7 +64,14 @@ Changes show at once in every slynx program.
 - [Network](page:system/network): Wi-Fi, your saved connections (VPNs too) and the devices; and
   [Bluetooth](page:system/network/Bluetooth): devices, pairing, blocking, being visible.
 - [Power](page:system/power): the battery, the screen's brightness, and what happens when you leave
-  the computer alone, close the lid or press the power button.
+  the computer alone, close the lid or press the power button. A desktop (no battery) gets one set
+  of times under "When it's left alone" and no battery warnings; without a lid nothing about
+  closing it. A wireless mouse's or keyboard's battery doesn't count as the computer's.
+- [Frame rate limit](page:system/framecap): slynxcap, the small Xorg module the limit in Appearance →
+  Screen needs (fewer frames, a cooler graphics chip). Xorg only loads a module built against itself
+  (21.1, 26 and XLibre each their own), so slynx brings its source: the page says whether it's there
+  for the Xorg that runs, how to build it (make, make install) and switches it on. Highly
+  experimental: build it and use it at your own risk.
 - [Hardware](page:system/hardware): processor, memory, graphics (and who holds its memory), disks.
 - [Sensors](page:system/sensors): every temperature and fan, with the chip's own limits.
 - [Monitor](page:system/monitor): the last minute of CPU, memory, network, the hottest temperature and each
@@ -100,9 +112,12 @@ They're files in ~/.config/slynx/tools.
 - [Updates](page:security/updates): on Slackware what slackpkg (and slackpkg+) would update: new
   packages first, then the blacklisted (⤓ downloads one into Downloads, checked against slackpkg's
   checksums; "Download all blacklisted" all of them), security fixes (⚠), your SlackBuilds whose
-  version or build differs from sbopkg's active repository (the line on top says which, and when
-  it was synced; › updates one in a terminal with sbopkg -i), the rest. Refresh fetches slackpkg's
-  list. Elsewhere the system's own updater.
+  version or build differs from sbopkg's active repository or sbotools' tree, whichever is installed
+  (the line on top says which, and when it was synced; › updates one in a terminal with sbopkg -i or
+  sboupgrade), the rest. Refresh fetches slackpkg's list; syncing the SlackBuilds stays yours
+  (sbopkg -r, sbocheck). Without slackpkg's list the SlackBuilds still show. Edit opens slackpkg's mirrors, blacklist and greylist (slackpkg+), slackpkgplus.conf,
+  sbopkg.conf and its blacklist, sbotools.conf: only the files that are there. Elsewhere the system's own
+  updater.
 - [Passwords & keyring](page:security/keyring): the keyring, where programs keep their own secrets, and every saved password, the keyring's and the programs' (Name · Where, to sort): Switch it off… or Delete it…
   (from the next login; it asks first and says who keeps programs' secrets then). Saved passwords…: the
   programs' own (Chromium, Chrome, Brave, Vivaldi, Opera, Edge; Firefox, LibreWolf, Waterfox,

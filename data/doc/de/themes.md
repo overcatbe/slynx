@@ -35,6 +35,9 @@ Farbe ist der Akzent (was gewählt ist, der Hauptknopf), Farbe 2 der Tastaturfok
 - **Bild**: ein Hintergrundbild darüber. **Wählen…** öffnet millerSX zum Aussuchen, oder Rechtsklick
   auf ein Bild in millerSX → **Als Hintergrundbild**. **Stärke** unter 100 % lässt die Farbe oder den
   Verlauf durchscheinen, **✕** nimmt das Bild wieder weg. Bilder auf einem Server gehen nicht: zuerst auf diesen Rechner kopieren.
+  Mit zwei Monitoren oder mehr gibt **Ein Bild je Monitor** jedem sein eigenes (Wählen… je Monitor, oder
+  Das des Themas). Das gehört zu diesem Computer, wird sofort gespeichert und ist nicht Teil des Themas;
+  aus, zeigt jeder Monitor wieder das Bild des Themas.
 - **Fenster → Tönung**: graue Fenster, oder ein Hauch von Farbe 1, 2 oder 3.
 
 ## Die Farben

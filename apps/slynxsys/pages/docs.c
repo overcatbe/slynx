@@ -780,8 +780,23 @@ static int svg_only(const struct dirent *d)
     return d->d_name[0] != '.' && dot && !strcmp(dot, ".svg");
 }
 
-/* the icons of one folder of the theme (apps, places …), sorted by name; NULL when it has none */
-static SxWidget *icon_grid(SxWindow *win, const char *theme_dir, const char *sub)
+/* name starts with one of "a-|b-" (NULL: any) */
+static int has_prefix(const char *name, const char *prefixes)
+{
+    if (!prefixes)
+        return 1;
+    for (const char *p = prefixes; *p;) {
+        size_t l = strcspn(p, "|");
+        if (!strncmp(name, p, l))
+            return 1;
+        p += l + (p[l] == '|');
+    }
+    return 0;
+}
+
+/* the icons of one folder of the theme (apps, places …), sorted by name, only those starting with one
+ * of prefixes (NULL: all); NULL when there are none */
+static SxWidget *icon_grid(SxWindow *win, const char *theme_dir, const char *sub, const char *prefixes)
 {
     char dir[1200];
     snprintf(dir, sizeof dir, "%s/scalable/%s", theme_dir, sub);
@@ -792,16 +807,23 @@ static SxWidget *icon_grid(SxWindow *win, const char *theme_dir, const char *sub
     IconGrid *g = calloc(1, sizeof *g);
     g->names = calloc((size_t) n, sizeof *g->names);
     g->img = calloc((size_t) n, sizeof *g->img);
+    int k = 0;
     for (int i = 0; i < n; i++) {
         char path[1600];
         snprintf(path, sizeof path, "%s/%s", dir, list[i]->d_name);
-        g->img[i] = sx_image_load(win->app, path, sx_px(win->app, 32));
         *strrchr(list[i]->d_name, '.') = 0;
-        g->names[i] = strdup(list[i]->d_name);
+        if (has_prefix(list[i]->d_name, prefixes)) {
+            g->img[k] = sx_image_load(win->app, path, sx_px(win->app, 32));
+            g->names[k++] = strdup(list[i]->d_name);
+        }
         free(list[i]);
     }
     free(list);
-    g->n = n;
+    if (!k) {
+        free(g->names), free(g->img), free(g);
+        return NULL;
+    }
+    g->n = k;
     g->base.cls = &ICON_GRID;
     g->base.visible = 1;
     sx_window_add(win, &g->base);
@@ -818,13 +840,21 @@ static void build_icons(SysForm *f)
         snprintf(theme, sizeof theme, "%s/../icons/slynx", SLYNX_DATADIR);
     form_text(f, N_("slynx's own icons, in your theme's colours. Every one is drawn on a 32 × 32 grid with "
                  "straight lines and 45° cuts; a program without one of its own shows its first letter."));
-    static const char *const PARTS[][2] = {
-        { "apps", "Programs" }, { "places", "Places" }, { "mimetypes", "Files" },
-        { "emblems", "Emblems" }, { "letters", "Letters" },
+    /* every folder of the theme; categories/ in the groups of Your menu's Icon… (tools/icons/draw.py) */
+    static const char *const PARTS[][3] = {
+        { "apps", N_("Programs"), NULL }, { "places", N_("Places"), NULL },
+        { "categories", N_("Menu categories"), "applications-" }, { "categories", N_("Useful"), "cat-" },
+        { "categories", N_("Funny"), "fun-" }, { "categories", N_("Weather"), "weather-" },
+        { "categories", N_("Sport"), "sport-" }, { "categories", N_("Music"), "music-" },
+        { "categories", N_("Nature"), "nature-" }, { "categories", N_("Animals"), "animal-" },
+        { "categories", N_("Fun languages"), "lolcat-|pirate-|wizard-" }, { "categories", N_("Wienerisch"), "wien-" },
+        { "categories", N_("slynxsys"), "slynxsys-" }, { "actions", N_("Actions"), NULL },
+        { "status", N_("Status"), NULL }, { "mimetypes", N_("Files"), NULL }, { "emblems", N_("Emblems"), NULL },
+        { "letters", N_("Letters"), NULL },
     };
     int shown = 0;
     for (size_t i = 0; i < sizeof PARTS / sizeof PARTS[0]; i++) {
-        SxWidget *g = icon_grid(form_window(f), theme, PARTS[i][0]);
+        SxWidget *g = icon_grid(form_window(f), theme, PARTS[i][0], PARTS[i][2]);
         if (!g)
             continue;
         form_heading(f, PARTS[i][1]);

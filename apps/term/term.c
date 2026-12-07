@@ -87,6 +87,7 @@ typedef struct {
     int view_off;                   /* how many lines we're looking back */
     Pen cur, saved, saved_alt;
     int wrapnext;                   /* the cursor sits past the last column: the next char wraps */
+    uint32_t last_ch;               /* the last character written (after the line set): CSI b repeats it */
     int top, bot;                   /* the scroll region */
     int mode_appcursor, mode_wrap, mode_cursor, mode_bpaste, mode_insert, mode_origin;
     int mouse;                      /* the program wants the mouse: 9, 1000, 1002 or 1003; 0 not */
@@ -235,12 +236,274 @@ static void clamp_cursor(void)
         T.cur.y = T.rows - 1;
 }
 
+static void sug_line_done(void);
+
 static void newline(void)
 {
+    sug_line_done();                    /* Enter, a long line wrapping, output: the typing line is over */
     if (T.cur.y == T.bot)
         scroll_up(T.top, T.bot, 1);
     else if (T.cur.y < T.rows - 1)
         T.cur.y++;
+}
+
+/* ---- suggestions as you type (slynxsys → Programs → slynxterm → Features: suggest; bash) ----
+ * With the switch on, bash gets PROMPT_COMMAND from us (start_shell) and marks its prompt (OSC 133:
+ * A before it, B at its end, where your typing starts). After B, what's on that line up to the
+ * cursor is what you typed: bash's own echo, so Tab, ↑ and Ctrl+R count too. The rest of the first
+ * line that starts with it, from what you typed in this window (newest first), then your bash
+ * history ($HISTFILE, newest first), then slynx's list (data/term-words), is drawn dim after the
+ * cursor; → takes it, sent to bash as if typed. It's never run. One line only. No marks (another
+ * shell, su's password, vim, mc, ssh, tmux): no suggestion, nothing guessed. */
+#define SUG_LEN 400                     /* characters: longer lines aren't offered */
+#define SUG_SESS 200
+#define SUG_HIST 5000
+static struct {
+    int on;                             /* the setting */
+    int prompt;                         /* after B, until the line is over */
+    long y_abs;                         /* where your typing starts: absolute row, column */
+    int x;
+    uint32_t cp[SUG_LEN];               /* the rest, as drawn */
+    char rest[SUG_LEN * 4 + 1];         /* and as sent */
+    int n;
+    char *sess[SUG_SESS];               /* typed in this window, oldest first */
+    int n_sess;
+    char **hist;                        /* $HISTFILE, newest first, each once */
+    int n_hist;
+    time_t hist_mtime, hist_checked;
+    char **words;                       /* slynx's list, in its order */
+    int n_words, words_read;
+} SUG;
+
+static long sug_abs(void)
+{
+    return (long) T.sb_n + T.cur.y;
+}
+
+static void sug_line_done(void)
+{
+    SUG.prompt = 0;
+    SUG.n = 0;
+}
+
+/* OSC 133: A a prompt begins, B your typing starts (not on the alternate screen: a program's) */
+static void sug_mark(const char *what)
+{
+    if (*what == 'A') {
+        sug_line_done();
+    } else if (*what == 'B' && !T.on_alt) {
+        SUG.prompt = 1;
+        SUG.y_abs = sug_abs();
+        SUG.x = T.wrapnext ? T.cols : T.cur.x;
+        SUG.n = 0;
+    }
+}
+
+static int utf8_put(uint32_t c, char *o)
+{
+    if (c < 0x80)
+        return o[0] = (char) c, 1;
+    if (c < 0x800)
+        return o[0] = (char) (0xC0 | c >> 6), o[1] = (char) (0x80 | (c & 0x3F)), 2;
+    if (c < 0x10000)
+        return o[0] = (char) (0xE0 | c >> 12), o[1] = (char) (0x80 | (c >> 6 & 0x3F)), o[2] = (char) (0x80 | (c & 0x3F)), 3;
+    return o[0] = (char) (0xF0 | c >> 18), o[1] = (char) (0x80 | (c >> 12 & 0x3F)), o[2] = (char) (0x80 | (c >> 6 & 0x3F)),
+           o[3] = (char) (0x80 | (c & 0x3F)), 4;
+}
+
+/* a file's lines, newest (last) first, each once; blank ones, and bash's "#1712345678" times, left out */
+static char **sug_read(const char *path, int newest_first, int max, int *n)
+{
+    *n = 0;
+    FILE *f = fopen(path, "r");
+    if (!f)
+        return NULL;
+    char **all = NULL, *line = NULL;
+    size_t cap = 0;
+    int got = 0, room = 0;
+    while (getline(&line, &cap, f) > 0) {
+        line[strcspn(line, "\r\n")] = 0;
+        if (!*line || (*line == '#' && (newest_first || line[1] == ' ' || !line[1])) || strlen(line) > SUG_LEN)
+            continue;
+        if (got == room) {
+            room = room ? room * 2 : 256;
+            all = realloc(all, sizeof *all * (size_t) room);
+        }
+        all[got++] = strdup(line);
+    }
+    free(line);
+    fclose(f);
+    if (newest_first)                   /* the newest first, and only the last max of them */
+        for (int i = 0; i < got / 2; i++) {
+            char *t = all[i];
+            all[i] = all[got - 1 - i];
+            all[got - 1 - i] = t;
+        }
+    int k = 0;
+    for (int i = 0; i < got; i++) {     /* each once: its first (newest) place */
+        int seen = k >= max;
+        for (int j = 0; j < k && !seen; j++)
+            seen = !strcmp(all[j], all[i]);
+        if (seen)
+            free(all[i]);
+        else
+            all[k++] = all[i];
+    }
+    *n = k;
+    return all;
+}
+
+static void sug_free(char **v, int n)
+{
+    for (int i = 0; i < n; i++)
+        free(v[i]);
+    free(v);
+}
+
+/* your bash history, again when its file changed (looked at every 2 seconds at most) */
+static void sug_history(void)
+{
+    time_t now = time(NULL);
+    if (SUG.hist && now - SUG.hist_checked < 2)
+        return;
+    SUG.hist_checked = now;
+    char path[1024];
+    const char *hf = getenv("HISTFILE"), *home = getenv("HOME");
+    if (hf && *hf)
+        snprintf(path, sizeof path, "%s", hf);
+    else
+        snprintf(path, sizeof path, "%s/.bash_history", home ? home : "");
+    struct stat st;
+    if (stat(path, &st) != 0 || (SUG.hist && st.st_mtime == SUG.hist_mtime))
+        return;
+    sug_free(SUG.hist, SUG.n_hist);
+    SUG.hist = sug_read(path, 1, SUG_HIST, &SUG.n_hist);
+    SUG.hist_mtime = st.st_mtime;
+}
+
+static void sug_words(void)
+{
+    if (SUG.words_read)
+        return;
+    SUG.words_read = 1;
+    char path[1024];
+    snprintf(path, sizeof path, "%s/term-words", SLYNX_DATADIR);
+    struct stat st;
+#ifdef SLYNX_SOURCE_THEMES
+    if (stat(path, &st) != 0)           /* not installed (from the build folder): the source's */
+        snprintf(path, sizeof path, "%s/../term-words", SLYNX_SOURCE_THEMES);
+#endif
+    (void) st;
+    SUG.words = sug_read(path, 0, 2000, &SUG.n_words);
+}
+
+/* what you typed on the prompt's line, up to the cursor ("" not at a prompt, or not at the end) */
+static int sug_typed(char *out, size_t n)
+{
+    out[0] = 0;
+    if (!SUG.on || !SUG.prompt || T.on_alt || T.view_off || T.wrapnext || sug_abs() != SUG.y_abs ||
+        T.cur.x < SUG.x)
+        return 0;
+    Cell *l = line(T.cur.y);
+    for (int x = T.cur.x; x < T.cols; x++)          /* the cursor at the end: nothing after it */
+        if (l[x].ch && l[x].ch != ' ')
+            return 0;
+    size_t k = 0;
+    int chars = 0, letters = 0;
+    for (int x = SUG.x; x < T.cur.x && k + 5 < n; x++) {
+        if (l[x].ch == WIDE_TAIL)
+            continue;
+        uint32_t c = l[x].ch ? l[x].ch : ' ';
+        k += (size_t) utf8_put(c, out + k);
+        chars++;
+        letters += c != ' ';
+    }
+    out[k] = 0;
+    return chars >= 2 && letters ? (int) k : 0;     /* two characters at least, not only spaces */
+}
+
+static const char *sug_match(char **v, int n, int newest_last, const char *typed, size_t tl)
+{
+    for (int i = 0; i < n; i++) {
+        const char *c = v[newest_last ? n - 1 - i : i];
+        if (!strncmp(c, typed, tl) && c[tl])
+            return c;
+    }
+    return NULL;
+}
+
+/* the suggestion for the line as it is now (before every paint, and before → is taken) */
+static void sug_update(void)
+{
+    SUG.n = 0;
+    SUG.rest[0] = 0;
+    char typed[SUG_LEN * 4 + 8];
+    int tl = sug_typed(typed, sizeof typed);
+    if (!tl)
+        return;
+    sug_history();
+    sug_words();
+    const char *m = sug_match(SUG.sess, SUG.n_sess, 1, typed, (size_t) tl);
+    if (!m)
+        m = sug_match(SUG.hist, SUG.n_hist, 0, typed, (size_t) tl);
+    if (!m)
+        m = sug_match(SUG.words, SUG.n_words, 0, typed, (size_t) tl);
+    if (!m)
+        return;
+    const unsigned char *r = (const unsigned char *) m + tl;
+    int n = 0;
+    while (*r && n < SUG_LEN) {         /* its characters: plain ones a cell wide only */
+        uint32_t c = *r;
+        int more = c < 0x80 ? 0 : (c & 0xE0) == 0xC0 ? 1 : (c & 0xF0) == 0xE0 ? 2 : (c & 0xF8) == 0xF0 ? 3 : -1;
+        if (more < 0)
+            return;
+        c = more == 0 ? c : more == 1 ? c & 0x1F : more == 2 ? c & 0x0F : c & 0x07;
+        r++;
+        for (int k = 0; k < more; k++, r++) {
+            if ((*r & 0xC0) != 0x80)
+                return;
+            c = c << 6 | (*r & 0x3F);
+        }
+        if (c < 0x20 || c == 0x7f || wcwidth((wchar_t) c) != 1)
+            return;
+        SUG.cp[n++] = c;
+    }
+    if (*r || T.cur.x + n > T.cols)     /* doesn't fit on the line: one line only */
+        return;
+    snprintf(SUG.rest, sizeof SUG.rest, "%s", m + tl);
+    SUG.n = n;
+}
+
+/* Enter on the prompt: the line goes into this window's own list (newest last, each once) */
+static void sug_remember(void)
+{
+    if (!SUG.on || !SUG.prompt || T.on_alt || sug_abs() != SUG.y_abs)
+        return;
+    Cell *l = line(T.cur.y);
+    int end = T.cols;
+    while (end > SUG.x && (!l[end - 1].ch || l[end - 1].ch == ' '))
+        end--;
+    char t[SUG_LEN * 4 + 8];
+    size_t k = 0;
+    for (int x = SUG.x; x < end && k + 5 < sizeof t; x++)
+        if (l[x].ch != WIDE_TAIL)
+            k += (size_t) utf8_put(l[x].ch ? l[x].ch : ' ', t + k);
+    t[k] = 0;
+    if (!*t || t[0] == ' ')             /* bash leaves a line starting with a space out of its history too */
+        return;
+    for (int i = 0; i < SUG.n_sess; i++)
+        if (!strcmp(SUG.sess[i], t)) {
+            free(SUG.sess[i]);
+            memmove(&SUG.sess[i], &SUG.sess[i + 1], sizeof *SUG.sess * (size_t) (SUG.n_sess - i - 1));
+            SUG.n_sess--;
+            break;
+        }
+    if (SUG.n_sess == SUG_SESS) {
+        free(SUG.sess[0]);
+        memmove(&SUG.sess[0], &SUG.sess[1], sizeof *SUG.sess * (SUG_SESS - 1));
+        SUG.n_sess--;
+    }
+    SUG.sess[SUG.n_sess++] = strdup(t);
 }
 
 /* the DEC line drawing set (ESC ( 0, as dialog, pkgtool, mc and tmux draw their boxes): ` … ~ */
@@ -289,6 +552,7 @@ static void put_char(uint32_t ch)
     Cell *l = line(T.cur.y);
     if (T.mode_insert)
         memmove(&l[T.cur.x + w], &l[T.cur.x], sizeof(Cell) * (T.cols - T.cur.x - w));
+    T.last_ch = ch;
     l[T.cur.x] = (Cell) { ch, T.cur.fg, T.cur.bg, T.cur.attr, 0 };
     if (w == 2)
         l[T.cur.x + 1] = (Cell) { WIDE_TAIL, T.cur.fg, T.cur.bg, T.cur.attr, 0 };
@@ -310,6 +574,7 @@ static void reset(void)
 {
     T.cur = (Pen) { .fg = COL_DEFAULT, .bg = COL_DEFAULT };     /* G0 and G1 ASCII, G0 in use */
     T.saved = T.saved_alt = T.cur;
+    T.last_ch = 0;                  /* nothing to repeat yet */
     T.top = 0;
     T.bot = T.rows - 1;
     T.mode_wrap = T.mode_cursor = 1;
@@ -447,6 +712,8 @@ static void osc(void)
         }
         T.shown_pg = -1;
         update_title();
+    } else if (num == 133) {
+        sug_mark(arg);                  /* bash's prompt marks: suggestions as you type */
     } else if ((num == 10 || num == 11) && !strcmp(arg, "?")) {
         /* programs ask for our colours (to pick theirs): answer like xterm */
         uint32_t c = num == 10 ? T.def_fg : T.def_bg;
@@ -687,9 +954,14 @@ static void csi(void)
     case 'S': if (!priv) scroll_up(T.top, T.bot, a); break;
     case 'T': if (!priv) scroll_down(T.top, T.bot, a); break;
     case 'X': erase(T.cur.y, T.cur.x, T.cur.x + a); break;
-    case 'b': {                         /* repeat the last character: rare, skipped */
+    case 'b':                           /* repeat the last character (REP), as xterm. ncurses uses it
+                                         * for runs (TERM=xterm-256color says rep): in a C or Latin-1
+                                         * locale dialog's lines (q … in the line set) and spaces came
+                                         * out one cell long and the rest of the row slid left */
+        if (!priv && T.last_ch)
+            for (int i = 0; i < a && i < T.cols * T.rows; i++)
+                put_char(T.last_ch);
         break;
-    }
     case 'c':
         if (priv == '>')
             send("\033[>1;10;0c", 10);
@@ -867,8 +1139,19 @@ static void tell_size(void)
     ioctl(T.pty, TIOCSWINSZ, &ws);
 }
 
+static int OWN_START;                   /* started your own start command (slynxsys → Programs → slynxterm) */
+
 static int start_shell(char **cmd, const char *dir)
 {
+    /* no program asked for (-e): your own start command, when it's on (slynxsys → Programs →
+     * slynxterm, ~/.config/slynx/term: start-own, command), through /bin/sh -c; else your shell */
+    char own[1024] = "";
+    if (!cmd && sx_setting_bool("term", "start-own", 0)) {
+        const char *c = sx_setting_get("term", "command");
+        if (c && *c)
+            snprintf(own, sizeof own, "%s", c);
+    }
+    OWN_START = *own != 0;
     int master = posix_openpt(O_RDWR | O_NOCTTY);
     if (master < 0 || grantpt(master) || unlockpt(master))
         return -1;
@@ -888,6 +1171,9 @@ static int start_shell(char **cmd, const char *dir)
         close(master);
         setenv("TERM", "xterm-256color", 1);
         setenv("COLORTERM", "truecolor", 1);
+        if (SUG.on)                     /* suggestions: bash marks its prompt (A) and where typing starts (B) */
+            setenv("PROMPT_COMMAND", "printf '\\033]133;A\\007'; [[ $PS1 == *'133;B'* ]] || "
+                                     "PS1=\"$PS1\"'\\[\\033]133;B\\007\\]'", 1);
         unsetenv("COLUMNS"), unsetenv("LINES");
         char wid[32];
         snprintf(wid, sizeof wid, "%lu", (unsigned long) T.win->win);
@@ -897,6 +1183,8 @@ static int start_shell(char **cmd, const char *dir)
         }
         if (cmd) {
             execvp(cmd[0], cmd);
+        } else if (*own) {
+            execl("/bin/sh", "sh", "-c", own, (char *) NULL);
         } else {
             const char *sh = getenv("SHELL");
             struct passwd *pw = getpwuid(getuid());
@@ -918,19 +1206,23 @@ static int start_shell(char **cmd, const char *dir)
  * it, the window goes with its program, as always. */
 static int HOLD, HELD;
 
-static void hold_after_end(SxApp *app)
+/* how the program ended: its exit code, 128 + a signal; -1 not known */
+static int child_code(void)
+{
+    int st = 0;
+    for (int i = 0; i < 50 && T.child > 0; i++) {     /* it has just ended: a moment to collect it */
+        pid_t r = waitpid(T.child, &st, WNOHANG);
+        if (r == T.child)
+            return WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
+        nanosleep(&(struct timespec) { 0, 10000000 }, NULL);
+    }
+    return -1;
+}
+
+static void hold_after_end(SxApp *app, int code)
 {
     HELD = 1;
     sx_unwatch(app, T.pty);
-    int st = 0, code = -1;
-    for (int i = 0; i < 50 && T.child > 0; i++) {     /* it has just ended: a moment to collect it */
-        pid_t r = waitpid(T.child, &st, WNOHANG);
-        if (r == T.child) {
-            code = WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
-            break;
-        }
-        nanosleep(&(struct timespec) { 0, 10000000 }, NULL);
-    }
     char how[32] = "";
     if (code > 0)
         snprintf(how, sizeof how, _(" (exit %d)"), code);
@@ -957,8 +1249,9 @@ static void on_pty(SxApp *app, void *data)
         }
         if (n < 0 && (errno == EAGAIN || errno == EINTR))
             break;
-        if (HOLD)
-            hold_after_end(app);    /* --hold: the window stays, saying how it ended */
+        int code = HOLD || OWN_START ? child_code() : 0;
+        if (HOLD || (OWN_START && code != 0))
+            hold_after_end(app, code);  /* --hold, or your start command failed: the window stays, saying how it ended */
         else
             app->quit = 1;          /* the shell has gone: so do we */
         break;
@@ -1382,6 +1675,7 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
         XftColorAllocValue(T.app->dpy, T.app->visual, T.app->cmap, &rc, &bg0);
     }
     sx_fill(c, &bg0, 0, 0, w->w, w->h);
+    sug_update();                       /* the suggestion for the line as it is now */
     if (FIND.open) {                    /* the find bar: the desktop theme's, readable on any terminal */
         int bh = bar_height();
         sx_fill(c, &T.app->theme.bg, 0, w->h - bh, w->w, bh);
@@ -1392,6 +1686,15 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
         const Cell *l = shown_line(y, &width);
         if (!l)
             continue;
+        static Cell with_sug[1024];     /* the cursor's line with the suggestion in its empty cells */
+        if (SUG.n && y == T.cur.y && T.view_off == 0 && T.cols <= 1024) {
+            memcpy(with_sug, l, sizeof *l * (size_t) T.cols);
+            for (int i = 0; i < SUG.n && T.cur.x + i < T.cols; i++) {
+                Cell *c = &with_sug[T.cur.x + i];
+                *c = (Cell) { SUG.cp[i], 8, c->bg, 0, 0 };      /* bright black: the quiet one */
+            }
+            l = with_sug;
+        }
         int py = T.pad + y * T.ch, ay = abs_row(y);
         /* The row in runs: neighbours with the same colours, font and lines are drawn together,
          * one background fill and one text call per run (not one per character). Each character
@@ -1898,6 +2201,17 @@ static int view_key(SxWidget *wd, KeySym ks, const char *text, unsigned state)
         sx_window_redraw(T.win);
         return 1;
     }
+    if (ks == XK_Right && !ctrl && !alt && !shift && SUG.on) {    /* → takes the suggestion */
+        sug_update();
+        if (SUG.n) {
+            send(SUG.rest, strlen(SUG.rest));
+            SUG.n = 0;
+            T.view_off = 0;
+            return 1;
+        }
+    }
+    if (ks == XK_Return || ks == XK_KP_Enter)
+        sug_remember();
     /* xterm's way to say which modifiers are held: 1 + shift + 2·alt + 4·ctrl */
     int mod = 1 + (shift ? 1 : 0) + (alt ? 2 : 0) + (ctrl ? 4 : 0);
     const char *seq = NULL;
@@ -2345,6 +2659,7 @@ static void read_theme(void)
     const char *cs = sx_setting_get("term", "cursor");
     T.cur_shape = cs && !strcmp(cs, "bar") ? 1 : cs && !strcmp(cs, "underline") ? 2 : 0;
     T.cur_blink = sx_setting_bool("term", "cursor-blink", 0);
+    SUG.on = sx_setting_bool("term", "suggest", 0);    /* drawing follows at once; bash's marks: new windows */
     blink_restart();
     T.shown_pg = -1;
     if (T.win && T.app)

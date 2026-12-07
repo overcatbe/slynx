@@ -18,8 +18,8 @@
  *   slynx-roothelper wireguard list|up NAME|down NAME|show NAME
  *                            the tunnels in /etc/wireguard (names only), wg-quick up/down, wg show
  *                            (wg never shows the private key)
- *   slynx-roothelper updates write FILE   FILE (only slackpkg's mirrors, blacklist, slackpkgplus.conf,
- *                            sbopkg's sbopkg.conf, blacklist; already there) anew from stdin: text,
+ *   slynx-roothelper updates write FILE   FILE (only slackpkg's mirrors, blacklist, greylist, slackpkgplus.conf,
+ *                            sbopkg's sbopkg.conf, blacklist, sbotools.conf; already there) anew from stdin: text,
  *                            256 KiB at most, written beside it and moved over it, its mode kept
  *   slynx-roothelper updates refresh
  *                            slackpkg's list of packages fetched anew from the mirror (slackpkg
@@ -465,8 +465,9 @@ static int ports(void)
 static int updates_write(const char *path)
 {
     static const char *const OK[] = { "/etc/slackpkg/mirrors", "/etc/slackpkg/blacklist",
-                                      "/etc/slackpkg/slackpkgplus.conf", "/etc/sbopkg/sbopkg.conf",
-                                      "/etc/sbopkg/blacklist", NULL };
+                                      "/etc/slackpkg/greylist", "/etc/slackpkg/slackpkgplus.conf",
+                                      "/etc/sbopkg/sbopkg.conf",
+                                      "/etc/sbopkg/blacklist", "/etc/sbotools/sbotools.conf", NULL };
     int known = 0;
     for (int i = 0; OK[i]; i++)
         known |= !strcmp(path, OK[i]);

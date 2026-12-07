@@ -12,8 +12,8 @@ Ein linkes Alt, Strg, Super oder Umschalt, auf das eine aktive Belegung etwas an
 | Alt+Tab | das Fenster davor; gehalten: die Fenster dieser Arbeitsfläche nebeneinander, jedes mit Vorschau und Titel (Tab, Umschalt+Tab oder ← → wandern, Alt loslassen wechselt, Escape bleibt, ein Klick wählt). Mit slynxsys → Arbeitsflächen → „Alt+Tab: Fenster aller Arbeitsflächen“ an kommen die Fenster der anderen Arbeitsflächen darunter, eine Zeile je Fläche (A2, A3 …): Symbol und Titel, ohne Vorschau; eines wählen geht dorthin |
 | Alt+F4 | das Fenster schließen |
 | Super+PgDn / Super+PgUp | das nächste / vorige Fenster im Stapel eines Kachel-Bereichs |
-| Alt + Ziehen mit links | ein Fenster verschieben |
-| Alt + Ziehen mit rechts | die Größe eines Fensters ändern |
+| Alt + Ziehen mit links | ein Fenster verschieben (abschaltbar unter [System → Tasten](page:system/keys), für Programme, die Alt + Klick selbst nutzen, etwa Blender) |
+| Alt + Ziehen mit rechts | die Größe eines Fensters ändern (derselbe Schalter) |
 | Strg+Alt+Escape | etwas hält die Maus fest und lässt nicht los: sie wird befreit |
 | deine eigenen | je eine Taste und ein Befehl, in [slynxsys → System → Tasten](page:system/keys) → Your own (z. B. Super+KP_Add: `wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+`); eine Taste, die slynx nutzt, bleibt bei slynx |
 

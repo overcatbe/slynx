@@ -21,22 +21,18 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
-> **HOTFIX 0.1.5.2:** Keyboard: each layout is one line, `setxkbmap -layout NAME`. Login sets the
-> first, the bar's Keyboard widget sets the one you click. No variants, no switch key. Relog needed.
-
-> **New in 0.1.5:**
-> - **Keyboard layouts**: your own on top (one file each, Edit, Delete, Create new), every layout X
->   knows in the dropdown, the switch key beside them; Keys warns when a layout remaps a left Alt,
->   Ctrl, Super or Shift
-> - **Updates on Slackware in one view**: slackpkg's updates, the new packages, your SBo packages
->   against sbopkg's repository; blacklisted ones (the kernel) downloaded and MD5-checked; mirrors,
->   blacklist and sbopkg.conf edited right there. Other distros: a button to their own updater
-> - **Saved passwords**: what the Chromium and Mozilla families and the keyring keep, read only,
->   sorted, searched, exported as CSV
-> - **slynxbar**: Keyboard and Music widgets, its own status icons in your theme's colours, a clock
->   that doesn't dance; slynxsys → slynxbar in Bars and Widgets
-> - Open ports and Firewall as tables, **slynxsvg** a small drawing editor, sortable lists with
->   draggable bars, theme previews as a little screen, menu icons (off as it comes)
+> **New in 0.1.6:**
+> - **A picture per monitor**: with two monitors or more, each its own (Appearance → Edit)
+> - **slynxterm**: settings in two tabs, an own start command (`bash -l`, `tmux` …) and suggestions as
+>   you type (bash, from your history and a list of common commands; → takes one, nothing is run)
+> - **Updates**: sbotools next to sbopkg, slackpkg+'s greylist, your SlackBuilds even without slackpkg
+> - **Power on a desktop**: its own page without battery parts; a wireless mouse's battery no longer
+>   counts as the computer's
+> - **108 new icons** (weather, music, sport, animals, the fun languages …): pick one for a menu
+>   category; Documentation → Icons shows them all
+> - slynxshot saves PNG, JPG or WebP; Alt + drag can be switched off (Blender); the frame rate limit
+>   explains its highly experimental module; dialog and other ncurses programs draw right in a C
+>   locale; Alt+F2 suggests nothing twice
 >
 > Everything before: [releases](https://github.com/overcatbe/slynx/releases) and
 > [docs/changes.md](docs/changes.md).

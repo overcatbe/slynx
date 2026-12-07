@@ -19,6 +19,7 @@
  * Apply writes the one in use (~/.config/slynx/terminal: every slynxterm changes at once) and the
  * font and opacity into the theme. */
 #include "../sys.h"
+#include <pwd.h>
 #include <dirent.h>
 #include <stdlib.h>
 #include <string.h>
@@ -45,7 +46,10 @@ static const char *const ORDER[] = { "theme", "night", "paper", "solarized-dark"
                                      "mars" };
 
 #define MAX_TT 64
-enum { G_DETAIL = 1 };
+enum { G_DETAIL = 1, G_START = 2 };
+/* two tabs: how it looks, and what it does */
+enum { TAB_LOOKS = 1, TAB_FEATURES = 2 };
+static int TAB = TAB_LOOKS;             /* stays when the page is built again */
 
 static struct {
     SysForm *form;
@@ -631,12 +635,63 @@ static void on_delete(SxWidget *w, void *data)
     sx_ask_full(w->win->app, w->win, _("Delete"), q, B, 2, &o, deleted, NULL);
 }
 
+/* ---- Features: what it starts ---- */
+static SxWidget *KEY_NOW;               /* "Ctrl+Alt+T": the terminal key, as System → Keys has it */
+
+/* your shell, as slynxterm starts it without a command of yours: $SHELL, else the password file's */
+static void your_shell(char *out, size_t n)
+{
+    const char *sh = getenv("SHELL");
+    struct passwd *pw = getpwuid(getuid());
+    if (!sh || !*sh)
+        sh = pw && pw->pw_shell && *pw->pw_shell ? pw->pw_shell : "/bin/sh";
+    snprintf(out, n, "%s", sh);
+}
+
+static void show_start(SysForm *f)
+{
+    form_show_group(f, G_START, sx_setting_bool("term", "start-own", 0));
+    if (KEY_NOW) {
+        const char *k = sx_setting_get("keys", "terminal");
+        if (!k)
+            k = "Ctrl+Alt+T";               /* slynx-wm's own (apps/wm/keys.h) */
+        sx_label_set(KEY_NOW, !*k || !strcmp(k, "none") ? _("no key") : k);
+    }
+}
+
+static void on_set(SysForm *f, const char *var)
+{
+    if (!strcmp(var, "start-own"))
+        show_start(f);
+    sx_window_relayout(form_window(f));
+}
+
+static void on_keys(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    sys_go("system/keys");
+}
+
+static void on_tab(SxWidget *w, void *data)
+{
+    (void) data;
+    TAB = sx_tabs_get(w) + 1;
+    form_show_tab(P.form, TAB);
+}
+
 /* ---- the page ---- */
 static void build(SysForm *f)
 {
     memset(&P, 0, sizeof P);
     P.form = f;
     SxWindow *win = form_window(f);
+    static const char *const TABS[] = { N_("Looks"), N_("Features") };
+    TAB = sys_page_tab_index(TABS, 2, TAB - 1) + 1;          /* a link to one of them (the docs) */
+    SxWidget *tabs = sx_tabs_new(win, TABS, 2, TAB - 1);
+    sx_widget_on_change(tabs, on_tab, NULL);
+    form_header(f, tabs);               /* the tabs stay put; what's under them scrolls */
+
+    form_tab(f, TAB_LOOKS);
     form_theme_font(f, N_("Font"), "font-mono");
     form_theme_slider(f, N_("Opacity"), "terminal-opacity", 10, 100, N_("%"));
 
@@ -736,6 +791,35 @@ static void build(SysForm *f)
     form_setting_choice(f, N_("Shape"), "term", "cursor", CUR, CUR_NAMES, 3, "block");
     form_setting_check(f, N_("Blinks"), "term", "cursor-blink", 0);
     form_text(f, N_("A program can ask for another one while it runs (vim: a thin line while you type)."));
+    form_heading(f, N_("Title"));
+    form_setting_check(f, N_("Show the program that runs (ssh user@host, mc, tmux)"), "term", "title-program", 1);
+
+    /* Features: what it starts on the left; scrollback, mouse and bell on the right */
+    form_tab(f, TAB_FEATURES);
+    form_column(f, 0);
+    form_heading(f, N_("Start"));
+    form_setting_toggle(f, N_("Own start command"), "term", "start-own", 0);
+    form_group(f, G_START);
+    {
+        char sh[256];
+        your_shell(sh, sizeof sh);
+        form_setting_text(f, N_("Command"), "term", "command", sh, sh);
+    }
+    form_text(f, N_("Instead of your shell: bash -l, tmux new -A -s main, ssh myserver … A program asked for "
+                    "(ssh from slynxsys, an update in a terminal) still starts that program."));
+    form_group(f, 0);
+    {
+        KEY_NOW = sx_label_new(win, "", SX_LABEL_NORMAL);
+        SxWidget *keys = sx_button_new(win, _("System → Keys"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(keys, on_keys, NULL);
+        SxWidget *line[2] = { KEY_NOW, keys };
+        form_line(f, N_("Opens with"), line, 2);
+    }
+    form_heading(f, N_("Suggestions"));
+    form_setting_toggle(f, N_("Suggestions as you type"), "term", "suggest", 0);
+    form_text(f, N_("bash only. The rest of a command, quiet after the cursor: from what you typed in that window, "
+                    "your bash history, then slynx's list. → takes it; it's never run. For windows opened after Apply."));
+    form_column(f, 1);
     form_heading(f, N_("Scrollback"));
     static const char *const SB[] = { "5000", "10000", "20000", "50000" },
                              *const SB_NAMES[] = { N_("5 000 lines"), N_("10 000 lines"), N_("20 000 lines"),
@@ -747,11 +831,13 @@ static void build(SysForm *f)
     static const char *const RC[] = { "menu", "paste" },
                              *const RC_NAMES[] = { N_("Menu"), N_("Paste") };
     form_setting_choice(f, N_("Right click"), "term", "right-click", RC, RC_NAMES, 2, "menu");
-    form_heading(f, N_("Title"));
-    form_setting_check(f, N_("Show the program that runs (ssh user@host, mc, tmux)"), "term", "title-program", 1);
     form_heading(f, N_("Bell"));
     form_setting_check(f, N_("Flash the window"), "term", "bell", 0);
+    form_tab(f, 0);
     form_show_group(f, G_DETAIL, 0);
+    form_theme_on_set(f, on_set);
+    show_start(f);
+    form_show_tab(f, TAB);
 }
 
 /* what's in use now (~/.config/slynx/terminal); nothing yet: as slynxterm shows it (the desktop
@@ -797,6 +883,8 @@ static void load(SysForm *f)
     sx_check_set(P.tone[1], P.light);
     sx_wheel_set(P.wheel, (const char (*)[8]) P.colors);
     refresh();
+    show_start(f);
+    form_show_tab(f, TAB);
 }
 
 static int apply(SysForm *f, char *msg, int len)

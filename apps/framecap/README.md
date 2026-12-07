@@ -1,4 +1,7 @@
-# slynxcap: the frame rate limit (an extra)
+# slynxcap: the frame rate limit (an extra, highly experimental)
+
+**Highly experimental: build it and use it at your own risk.** It runs inside Xorg; if something
+goes wrong, switch it off (below) and log in again.
 
 A small Xorg module that makes programs draw fewer frames, instead of throwing away frames they
 already drew. slynx-wm gives each window a budget (slynxsys → Appearance → Screen → Frame rate

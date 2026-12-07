@@ -35,9 +35,14 @@ Ein farbiger Name ist hier ein Link: Ein Klick öffnet diese Seite.
 - [Standards](page:desktop/programs/defaults): welches Programm was öffnet (Text, das Web, Mail, Ordner,
   Bilder, Videos, Musik, PDF).
 - [slynxnav](page:desktop/slynxnav): das Menü, wie es aussehen wird. Hak Programme an oder zieh sie hinein, sortiere es
-  durch Ziehen, Rechtsklick für Kategorien; ein Stern markiert Programme, die seit deinem letzten Blick installiert wurden.
+  durch Ziehen, Rechtsklick für Kategorien (Symbol… gibt einer ein eigenes Symbol aus slynx' Satz); ein Stern markiert Programme, die seit deinem letzten Blick installiert wurden.
 - [slynxcontrol](page:desktop/slynxcontrol): die Programme, die an die Super-Taste angeheftet sind, in deiner Reihenfolge.
-- [slynxterm](page:desktop/terminal): Schrift und Farben des Terminals und was die Maus tut.
+- [slynxterm](page:desktop/terminal): Aussehen: Schrift, Farben, Cursor und Titel des Terminals. Funktionen: ein
+  eigener Startbefehl statt deiner Shell (bash -l, tmux, ssh …; ein Programm, das slynx verlangt, startet weiterhin;
+  schlägt er fehl, bleibt das Fenster offen und sagt warum), die Taste, mit der es aufgeht (geändert unter System →
+  Tasten), Vorschläge beim Tippen (bash: der Rest eines Befehls, leise hinter dem Cursor, aus dem in diesem Fenster
+  Getippten, deinem bash-Verlauf, dann der Liste von slynx; → übernimmt ihn, er wird nie ausgeführt), Scrollback, die
+  Maus und die Glocke.
 - [millerSX](page:desktop/programs/millersx): der Dateimanager: versteckte Dateien, die Spalten, die
   Galerie, seine Helfer und der Vorschaubild-Cache.
 - [slynxedit](page:desktop/programs/slynxedit): die Tab-Taste, Leerzeichen, lange Zeilen umbrechen.
@@ -57,7 +62,14 @@ Ein farbiger Name ist hier ein Link: Ein Klick öffnet diese Seite.
 - [Netzwerk](page:system/network): WLAN, deine gespeicherten Verbindungen (auch VPNs) und die Geräte; und
   [Bluetooth](page:system/network/Bluetooth): Geräte, Koppeln, Sperren, Sichtbarkeit.
 - [Energie](page:system/power): der Akku, die Helligkeit des Bildschirms, und was passiert, wenn du den
-  Computer in Ruhe lässt, den Deckel schließt oder die Einschalttaste drückst.
+  Computer in Ruhe lässt, den Deckel schließt oder die Einschalttaste drückst. Ein Desktop (ohne Akku)
+  bekommt eine Reihe Zeiten unter „Wenn niemand ihn benutzt“ und keine Akku-Warnungen; ohne Deckel nichts
+  zum Schließen. Der Akku einer kabellosen Maus oder Tastatur zählt nicht als der des Computers.
+- [Bildratenbegrenzung](page:system/framecap): slynxcap, das kleine Xorg-Modul, das die Begrenzung unter
+  Aussehen → Bildschirm braucht (weniger Bilder, ein kühlerer Grafikchip). Xorg lädt nur ein Modul, das gegen
+  es selbst gebaut wurde (21.1, 26 und XLibre jeweils ihr eigenes), deshalb bringt slynx den Quelltext mit: die
+  Seite sagt, ob es für das laufende Xorg da ist, wie man es baut (make, make install), und schaltet es ein.
+  Höchst experimentell: Bauen und Benutzen auf eigene Gefahr.
 - [Hardware](page:system/hardware): Prozessor, Speicher, Grafik (und wer ihren Speicher belegt), Platten.
 - [Sensoren](page:system/sensors): jede Temperatur und jeder Lüfter, mit den eigenen Grenzwerten des Chips.
 - [Monitor](page:system/monitor): die letzte Minute von CPU, Speicher, Netzwerk, die höchste Temperatur und jede
@@ -98,8 +110,11 @@ aus, bevor du speicherst. Sie sind Dateien in ~/.config/slynx/tools.
 - [Updates](page:security/updates): auf Slackware, was slackpkg (und slackpkg+) aktualisieren würde: neue
   Pakete zuerst, dann die gesperrten (⤓ lädt eines in Downloads, geprüft mit slackpkgs Prüfsummen;
   „Download all blacklisted“ alle), Sicherheitskorrekturen (⚠), deine SlackBuilds, deren Version oder Build
-  vom aktiven Repository von sbopkg abweicht (die Zeile oben sagt welches und wann es abgeglichen wurde;
-  › aktualisiert eines in einem Terminal mit sbopkg -i), der Rest. Refresh holt slackpkgs Liste.
+  vom aktiven Repository von sbopkg oder vom Baum von sbotools abweicht, je nachdem, was installiert ist (die
+  Zeile oben sagt welches und wann es abgeglichen wurde; › aktualisiert eines in einem Terminal mit sbopkg -i
+  oder sboupgrade), der Rest. Refresh holt slackpkgs Liste; das Abgleichen der SlackBuilds bleibt deins
+  (sbopkg -r, sbocheck). Ohne die Liste von slackpkg erscheinen die SlackBuilds trotzdem. Edit öffnet mirrors, blacklist und greylist (slackpkg+) von slackpkg,
+  slackpkgplus.conf, sbopkg.conf und seine blacklist, sbotools.conf: nur die Dateien, die es gibt.
   Anderswo das eigene Update-Programm des Systems.
 - [Passwörter & Schlüsselbund](page:security/keyring): der Schlüsselbund, in dem Programme ihre eigenen Geheimnisse aufbewahren, und jedes gespeicherte Passwort, des Schlüsselbunds und der Programme (Name · Where, sortierbar): Ausschalten… oder
   Löschen… (ab der nächsten Anmeldung; es fragt vorher und sagt, wer die Geheimnisse der Programme dann aufbewahrt).

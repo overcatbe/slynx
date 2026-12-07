@@ -185,9 +185,11 @@ static void show(void)
             snprintf(pkg, sizeof pkg, "PKG_CONFIG_PATH=%s/%s/pkgconfig ", x.prefix, x.lib64 ? "lib64" : "lib");
         snprintf(how, sizeof how,
                  _("slynxcap holds back a frame a program draws too early, so the limit set in Appearance → "
-                   "Screen can work. It's an extra, built for the Xorg it loads into; it needs Xorg's SDK "
-                   "(pkg-config xorg-server).\n\nIn %s, as root:\n\n    %smake\n    %smake install\n\n"
-                   "Then switch it on here."),
+                   "Screen can work.\n\nXorg only loads a module built against itself: 21.1, 26 and XLibre each "
+                   "need their own. So slynx brings its source, not a finished module, and you build it once "
+                   "for the Xorg you run (again after an Xorg update that changes its modules). It needs "
+                   "Xorg's SDK (pkg-config xorg-server; Slackware has it).\n\nIn %s, as root:\n\n"
+                   "    %smake\n    %smake install\n\nThen switch it on here and log in again."),
                  src, pkg, pkg);
     }
     sx_para_set(P.how, how);
@@ -255,6 +257,7 @@ static void build(SysForm *f)
     P.on = sx_check_new(win, _("On, at every login"), 0);
     sx_widget_on_change(P.on, on_change, NULL);
     form_row(f, NULL, P.on);
+    form_text(f, N_("Highly experimental: build it and use it at your own risk."));
     P.how = sx_para_new(win, "", SX_LABEL_NORMAL);     /* how to build it: empty once it's there */
     form_wide(f, P.how);
 }

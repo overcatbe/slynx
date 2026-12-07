@@ -31,12 +31,16 @@ typedef struct {
     int n_top;
     NavCat *cats;           /* the categories in order, each its programs (an empty one isn't shown) */
     int n_cats;
+    char **icon_cat, **icon_name;   /* a category's own icon: [category-icons] Games=applications-games */
+    int n_icon;
 } Conf;
 
 void conf_load(Conf *c);
 int conf_is_shown(const Conf *c, const char *id);
 const char *conf_category(const Conf *c, const SxProgram *a);    /* yours, or the one from its .desktop file */
 int conf_save(const Conf *c);                               /* to ~/.config/slynx/nav.conf */
+const char *conf_cat_icon(const Conf *c, const char *cat);  /* a category's own icon, NULL none */
+void conf_set_cat_icon(Conf *c, const char *cat, const char *icon);    /* NULL or "": none (the usual) */
 const char *conf_file(void);   /* the file that was read */
 
 #endif
