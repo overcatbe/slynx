@@ -76,7 +76,11 @@ static const SysTab AI_TABS[] = { TAB(N_("Models"), page_models), TAB(N_("Machin
 static const SysTab SECURITY_TABS[] = { TAB(N_("Open ports"), page_ports), TAB(N_("SSH"), page_ssh),
                                         TAB(N_("Browsers"), page_browsers), TAB(N_("Firewall"), page_firewall),
                                         TAB(N_("Traffic"), page_traffic),
-                                        TAB(N_("Updates"), page_updates), TAB(N_("Passwords & keyring"), page_keyring) };
+                                        TAB(N_("Updates"), page_updates),
+#ifndef SLYNX_NO_KEYRING                /* -Dkeyring=disabled: no keyring to set */
+                                        TAB(N_("Passwords & keyring"), page_keyring),
+#endif
+};
 static const SysTab SERVER_TABS[] = { TAB(N_("Web"), page_web), TAB(N_("WireGuard"), page_wireguard),
                                       TAB(N_("Remote machines"), page_remote) };
 static const SysTab DOC_TABS[] = { TAB(N_("Getting started"), page_doc_start), TAB(N_("Keys"), page_doc_keys),

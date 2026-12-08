@@ -18,8 +18,7 @@ typedef struct {
 typedef struct {
     char **shown;           /* desktop ids you use */
     char **pinned;          /* on top, in this order */
-    char **custom_name, **custom_cmd;   /* your own entries */
-    int n_shown, n_pinned, n_custom;
+    int n_shown, n_pinned;
     char *cmd[N_ACTIONS];   /* "auto" or a command */
     int show[N_ACTIONS];
     char **cat_id, **cat_name;  /* your own category for a program: [categories] firefox.desktop=Web */

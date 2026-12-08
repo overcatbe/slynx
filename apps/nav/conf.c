@@ -8,8 +8,6 @@
  *   [session]
  *   lock=auto
  *   show_lock=true
- *   [entry My backup]
- *   command=~/bin/backup
  *
  *   [categories]
  *   thunderbird.desktop=Mail        (your own category for a program, also a new one)
@@ -89,7 +87,7 @@ void conf_load(Conf *c)
      * [layout]); a fixed buffer cut it after about 160 and the rest was gone, on the next save too */
     char *line = NULL, group[256] = "";
     size_t line_cap = 0;
-    int ncap = 0, catcap = 0;
+    int catcap = 0;
     while (getline(&line, &line_cap, f) != -1) {
         char *l = sx_trim(line);
         if (!*l || *l == '#')
@@ -148,15 +146,6 @@ void conf_load(Conf *c)
             free(v);
         } else if (!strcmp(group, "category-icons") && *key && *val) {
             conf_set_cat_icon(c, key, val);
-        } else if (!strncmp(group, "entry ", 6) && !strcmp(key, "command") && *val) {
-            if (c->n_custom + 1 >= ncap) {
-                ncap = ncap ? 2 * ncap : 8;
-                c->custom_name = realloc(c->custom_name, ncap * sizeof *c->custom_name);
-                c->custom_cmd = realloc(c->custom_cmd, ncap * sizeof *c->custom_cmd);
-            }
-            c->custom_name[c->n_custom] = strdup(group + 6);
-            c->custom_cmd[c->n_custom] = strdup(val);
-            c->n_custom++;
         }
     }
     free(line);
@@ -261,8 +250,6 @@ int conf_save(const Conf *c)
     fprintf(f, "\n[session]\n");
     for (int i = 0; i < N_ACTIONS; i++)
         fprintf(f, "%s=%s\nshow_%s=%s\n", KEYS[i], c->cmd[i], KEYS[i], c->show[i] ? "true" : "false");
-    for (int i = 0; i < c->n_custom; i++)
-        fprintf(f, "\n[entry %s]\ncommand=%s\n", c->custom_name[i], c->custom_cmd[i]);
     if (fclose(f))
         return 0;
     if (rename(tmp, path) == 0) {

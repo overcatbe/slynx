@@ -1,5 +1,5 @@
 project('slynx', 'c',
-  version : '0.1.6',
+  version : '0.1.7',
   license : 'GPL-3.0-or-later',
   meson_version : '>= 0.60',
   default_options : ['c_std=gnu11', 'warning_level=2', 'b_pie=true'])
@@ -12,10 +12,20 @@ xrender = dependency('xrender')
 fontconfig = dependency('fontconfig')    # font families, font names (Xft uses it anyway)
 xcomposite = dependency('xcomposite')    # other windows' pictures (sx_draw_window)
 libpng = dependency('libpng')            # PNG icons (the system's: it gets its fixes there)
-# the keyring's Argon2id (apps/keyring/store.c) came with OpenSSL 3.2: older systems (Slackware 15.0
-# has 1.1.1) can't build slynx; one clear sentence instead of a page of compiler errors
-if not dependency('libcrypto', version : '>=3.2', required : false).found()
-  error('slynx needs OpenSSL 3.2 or newer (Slackware -current, Debian 13, Arch). Slackware 15.0 and Debian 12 have older ones.')
+# the keyring's Argon2id (lib/crypt.c) came with OpenSSL 3.2, its Secret Service sessions use 3.0's
+# calls: older systems (Slackware 15.0 has 1.1.1) build with -Dkeyring=disabled (no keyring, no
+# slynxvault; the rest needs 1.1.1). One clear sentence instead of a page of compiler errors
+crypto32 = dependency('libcrypto', version : '>=3.2', required : false).found()
+keyring = get_option('keyring').enabled() or (get_option('keyring').auto() and crypto32)
+if keyring and not crypto32
+  error('slynx needs OpenSSL 3.2 or newer for the keyring and slynxvault (Slackware -current, Debian 13, Arch). ' +
+        'On older systems (Slackware 15.0, Debian 12): meson setup build -Dkeyring=disabled')
+endif
+if not keyring
+  if not dependency('libcrypto', version : '>=1.1.1', required : false).found()
+    error('slynx needs OpenSSL 1.1.1 or newer.')
+  endif
+  add_project_arguments('-DSLYNX_NO_KEYRING', language : 'c')
 endif
 
 cc = meson.get_compiler('c')
@@ -151,9 +161,14 @@ slynxcal_exe = executable('slynxcal', 'apps/cal/main.c', dependencies : slynx, i
 slynxclip_exe = executable('slynxclip', 'apps/clip/clip.c', dependencies : [slynx, dependency('xfixes')], install : true)   # the clipboard keeper
 slynxnote_exe = executable('slynxnote', 'apps/note/note.c', 'apps/note/tray.c', 'apps/note/xembed.c', 'apps/note/keys.c', dependencies : [slynx, dependency('dbus-1'), dependency('xkbfile')],
   install : true)
+if keyring
 slynx_keyring_exe = executable('slynx-keyring', 'apps/keyring/main.c', 'apps/keyring/service.c',
   'apps/keyring/session.c', 'apps/keyring/store.c', 'apps/keyring/import.c', 'apps/keyring/nmagent.c', 'apps/keyring/polagent.c',
   dependencies : [slynx, dependency('dbus-1'), dependency('libcrypto'), dependency('libkeyutils')], install : true)
+else                                    # -Dkeyring=disabled: only polkit's agent, the administrator's password
+slynx_keyring_exe = executable('slynx-keyring', 'apps/keyring/agentonly.c', 'apps/keyring/polagent.c',
+  dependencies : [slynx, dependency('dbus-1')], install : true)
+endif
 slynx_power_exe = executable('slynx-power', 'apps/power/main.c', 'apps/power/powerconf.c', 'apps/power/battery.c',
   c_args : ['-DLIBEXECDIR="' + libexecdir + '"'],
   dependencies : [slynx, dependency('dbus-1'), dependency('xscrnsaver'), dependency('xext')], install : true)
@@ -169,10 +184,14 @@ slynxhandle_exe = executable('slynxhandle', 'apps/handle/handle.c', dependencies
 slynxsvg_exe = executable('slynxsvg', 'apps/svg/main.c', dependencies : [slynx, m], install : true)   # pull the points of an SVG
 # the PAM module: the login password opens slynx-keyring (installed under the prefix; the
 # pam.d line names its whole path, so nothing lands in the system's own folders)
+keyring_pam = []
+if keyring
 pam_slynx_keyring_mod = shared_module('pam_slynx_keyring', 'apps/keyring/pam_slynx_keyring.c', 'apps/keyring/store.c',
   'lib/crypt.c', include_directories : include_directories('lib'),   # the cryptography, without libslynx
   name_prefix : '', dependencies : [dependency('pam'), dependency('libcrypto'), dependency('libkeyutils')],
   install : true, install_dir : get_option('libdir') / 'security')
+keyring_pam = [pam_slynx_keyring_mod]
+endif
 # the phone code for SSH logins with a password (apps/totp): slynx-roothelper sets it up, sshd asks it
 pam_slynx_totp_mod = shared_module('pam_slynx_totp', 'apps/totp/pam_slynx_totp.c', 'apps/totp/totp.c',
   name_prefix : '', dependencies : [dependency('pam'), dependency('libcrypto')],
@@ -208,7 +227,7 @@ configure_file(input : 'data/xinitrc.slynx.in', output : 'xinitrc.slynx', config
                install : true, install_dir : get_option('xinitdir'), install_mode : 'rwxr-xr-x')
 configure_file(input : 'data/xsession/slynx.desktop.in', output : 'slynx.desktop', configuration : session_paths,
                install : true, install_dir : get_option('datadir') / 'xsessions')
-install_data('data/themes/mars', 'data/themes/sunny', 'data/themes/slynx', install_dir : slynx_data / 'themes')   # the themes that come with slynx (mars: the first one, lib/theme.c)
+install_data('data/themes/mars', 'data/themes/sunny', 'data/themes/slynx', 'data/themes/TheOriginalSlynx', install_dir : slynx_data / 'themes')   # the themes that come with slynx (mars: the first one, lib/theme.c)
 # the terminal themes that come with slynx (lib/termtheme.c; Solarized's with its notice inside)
 install_data('data/terminal-themes/theme', 'data/terminal-themes/night', 'data/terminal-themes/paper',
              'data/terminal-themes/solarized-dark', 'data/terminal-themes/solarized-light',
@@ -231,8 +250,11 @@ foreach app : ['slynxterm', 'slynxsys', 'slynxtraffic', 'slynxedit', 'millersx',
     capture : true, install : true, install_dir : get_option('datadir') / 'icons' / 'hicolor' / 'scalable' / 'apps')
 endforeach
 # so menus find them
-install_data('data/applications/slynxterm.desktop', 'data/applications/slynxsys.desktop', 'data/applications/slynxtraffic.desktop', 'data/applications/slynxedit.desktop', 'data/applications/millersx.desktop', 'data/applications/slynxsvg.desktop', 'data/applications/slynxshot.desktop', 'data/applications/slynxview.desktop', 'data/applications/aicovesx.desktop', 'data/applications/slynxvault.desktop', 'data/applications/slynx-mimeapps.list',
+install_data('data/applications/slynxterm.desktop', 'data/applications/slynxsys.desktop', 'data/applications/slynxtraffic.desktop', 'data/applications/slynxedit.desktop', 'data/applications/millersx.desktop', 'data/applications/slynxsvg.desktop', 'data/applications/slynxshot.desktop', 'data/applications/slynxview.desktop', 'data/applications/aicovesx.desktop', 'data/applications/slynx-mimeapps.list',
   install_dir : get_option('datadir') / 'applications')
+if keyring                              # slynxvault: a page of slynxsys, with the keyring only
+  install_data('data/applications/slynxvault.desktop', install_dir : get_option('datadir') / 'applications')
+endif
 
 # after every install: old names away, the menu cache other programs read made again
 meson.add_install_script('tools/post-install')
@@ -240,13 +262,15 @@ if get_option('init') == 'auto'         # a package (-Dinit=systemd) has its uni
   meson.add_install_script('tools/guard-boot', guard_rc, guard_unit, firewall_unit)
   meson.add_install_script('tools/charge-boot', charge_rc, charge_unit)
 endif
-meson.add_install_script('tools/pam-profile', pam_profile)
+if keyring
+  meson.add_install_script('tools/pam-profile', pam_profile)
+endif
 
 # the rule, checked: no GNOME, KDE or Wayland library in slynx's own programs (meson test)
 test('no GNOME, KDE or Wayland', find_program('tools/check-deps'),
   args : [slynx_wm_exe, slynxsys_exe, slynxterm_exe, slynxcontrol_exe, slynxnav_exe, slynxnote_exe, slynx_keyring_exe, slynx_power_exe, slynxlock_exe, slynxbar_exe, slynxhandle_exe, slynxsvg_exe,
           millersx_exe, slynxedit_exe, slynxshot_exe, slynxview_exe, slynxtraffic_exe, aicovesx_exe, slynx_roothelper_exe, slynx_guardd_exe,
-          pam_slynx_keyring_mod, pam_slynx_totp_mod])
+          keyring_pam, pam_slynx_totp_mod])
 
 # slynx's logo (tools/icons/logo.py): for the README, the website, slides
 # AIcoveSX's starting personas (besides Buddy): copied into ~/AIcoveSX/personas the first time

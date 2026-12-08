@@ -46,7 +46,7 @@ static const char *const ORDER[] = { "theme", "night", "paper", "solarized-dark"
                                      "mars" };
 
 #define MAX_TT 64
-enum { G_DETAIL = 1, G_START = 2 };
+enum { G_DETAIL = 1, G_START = 2, G_FOLDER = 3 };
 /* two tabs: how it looks, and what it does */
 enum { TAB_LOOKS = 1, TAB_FEATURES = 2 };
 static int TAB = TAB_LOOKS;             /* stays when the page is built again */
@@ -651,6 +651,8 @@ static void your_shell(char *out, size_t n)
 static void show_start(SysForm *f)
 {
     form_show_group(f, G_START, sx_setting_bool("term", "start-own", 0));
+    const char *in = sx_setting_get("term", "start-in");
+    form_show_group(f, G_FOLDER, in && !strcmp(in, "folder"));
     if (KEY_NOW) {
         const char *k = sx_setting_get("keys", "terminal");
         if (!k)
@@ -661,7 +663,7 @@ static void show_start(SysForm *f)
 
 static void on_set(SysForm *f, const char *var)
 {
-    if (!strcmp(var, "start-own"))
+    if (!strcmp(var, "start-own") || !strcmp(var, "start-in"))
         show_start(f);
     sx_window_relayout(form_window(f));
 }
@@ -798,6 +800,12 @@ static void build(SysForm *f)
     form_tab(f, TAB_FEATURES);
     form_column(f, 0);
     form_heading(f, N_("Start"));
+    static const char *const IN[] = { "home", "desktop", "folder" },
+                             *const IN_NAMES[] = { N_("Home"), N_("Desktop"), N_("A folder…") };
+    form_setting_choice(f, N_("Start in"), "term", "start-in", IN, IN_NAMES, 3, "home");
+    form_group(f, G_FOLDER);
+    form_setting_path(f, N_("Folder"), "term", "start-dir", "~/Projects", "", 0);
+    form_group(f, 0);
     form_setting_toggle(f, N_("Own start command"), "term", "start-own", 0);
     form_group(f, G_START);
     {

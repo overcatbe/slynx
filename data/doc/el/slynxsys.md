@@ -47,7 +47,7 @@
   συλλογή, τα βοηθητικά του προγράμματα και η κρυφή μνήμη μικρογραφιών.
 - [slynxedit](page:desktop/programs/slynxedit): το πλήκτρο Tab, τα κενά, η αναδίπλωση μεγάλων γραμμών.
 - [slynxshot](page:desktop/programs/slynxshot): τι τραβούν το πλήκτρο αποκοπής και το Print, και πού πηγαίνει.
-- [slynxclip](page:desktop/programs/slynxclip): ό,τι αντιγράψατε μένει όταν κλείνει το πρόγραμμά του· ένα
+- [slynxclip](page:desktop/programs/slynxbar/Widgets): ό,τι αντιγράψατε μένει όταν κλείνει το πρόγραμμά του· ένα
   ιστορικό αντιγραμμένων κειμένων, αν θέλετε.
 - [slynxvault](page:desktop/programs/slynxvault): οι κωδικοί σας. Εδώ φτιάχνεται η θήκη (ο κύριος
   κωδικός της)· μετά η λίστα, η Εισαγωγή… (pass, η κλειδοθήκη, Chromium, ένα CSV), η Εξαγωγή…, και

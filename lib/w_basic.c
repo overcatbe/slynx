@@ -93,10 +93,16 @@ typedef struct {
     SxImage *im;                    /* the icon at im_size, drawn for theme im_serial */
     int im_size;
     unsigned im_serial;
+    int fill;                       /* sx_button_icon_fill: the icon as big as the button lets it */
+    int pressed_with;               /* the mouse button that pressed it */
+    SxCallback on_menu;             /* sx_button_on_menu: a right click */
+    void *menu_data;
 } Button;
 
-static int icon_px(SxApp *a)
+static int icon_px(SxApp *a, const Button *b)
 {
+    if (b->fill)                    /* a wide one (a cat): the button's height, less a little */
+        return sx_control_height(a) - 2 * sx_px(a, 3);
     return sx_font_height(a->font) + sx_px(a, 2);
 }
 
@@ -104,7 +110,7 @@ static int icon_px(SxApp *a)
 static SxImage *button_icon(Button *b)
 {
     SxApp *a = b->base.win->app;
-    int size = icon_px(a);
+    int size = icon_px(a, b);
     if (b->im && (b->im_size != size || b->im_serial != a->theme_serial)) {
         sx_image_free(b->im);
         b->im = NULL;
@@ -169,14 +175,18 @@ static void button_motion(SxWidget *w, int x, int y)
 
 static void button_press(SxWidget *w, int x, int y, int button)
 {
-    (void) x; (void) y; (void) button;
+    (void) x; (void) y;
+    ((Button *) w)->pressed_with = button;
     sx_tip_forget(w);
 }
 
 static void button_release(SxWidget *w, int x, int y, int inside)
 {
     (void) x; (void) y;
-    if (inside)
+    Button *b = (Button *) w;
+    if (inside && b->pressed_with == Button3 && b->on_menu)
+        b->on_menu(w, b->menu_data);    /* its own right click (sx_button_on_menu) */
+    else if (inside)
         sx_widget_changed(w);
 }
 
@@ -237,6 +247,28 @@ void sx_button_set_icon(SxWidget *w, const char *icon, const char *tip)
     b->im = NULL;
     b->im_serial = 0;
     sx_widget_redraw(w);            /* no layout here: the window may not have all its widgets yet */
+}
+
+/* the icon as big as the button lets it, not text-sized: for a wide one (millerSX's trash cats) */
+void sx_button_icon_fill(SxWidget *w, int on)
+{
+    Button *b = (Button *) w;
+    if (b->fill == !!on)
+        return;
+    b->fill = !!on;
+    if (b->im)
+        sx_image_free(b->im);
+    b->im = NULL;
+    b->im_serial = 0;
+    sx_widget_redraw(w);
+}
+
+/* a right click on the button calls cb (a menu of its own); without one it clicks as the left does */
+void sx_button_on_menu(SxWidget *w, SxCallback cb, void *data)
+{
+    Button *b = (Button *) w;
+    b->on_menu = cb;
+    b->menu_data = data;
 }
 
 /* ---- check box, radio button and toggle switch: one widget, three looks ------------------- */

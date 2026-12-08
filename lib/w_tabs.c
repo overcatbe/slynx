@@ -30,6 +30,8 @@ typedef struct {
     unsigned char marked[MAX_TABS];
     void (*on_close)(SxWidget *w, int i, void *data);
     void *close_data;
+    void (*on_menu)(SxWidget *w, int i, void *data);    /* a right click on a tab */
+    void *menu_data;
     int brand;                      /* "slynxterm": slynx as the rest, "term" bold in the accent (sx_tabs_brand) */
 } Tabs;
 
@@ -254,6 +256,10 @@ static void press(SxWidget *w, int x, int y, int button)
         t->on_close(w, i, t->close_data);
         return;
     }
+    if (button == Button3 && i >= 0 && t->on_menu) {
+        t->on_menu(w, i, t->menu_data);
+        return;
+    }
     if (button == Button1)
         choose(w, i);
 }
@@ -318,6 +324,13 @@ void sx_tabs_set(SxWidget *w, int selected)
 {
     ((Tabs *) w)->selected = selected;
     sx_widget_redraw(w);
+}
+
+void sx_tabs_on_menu(SxWidget *w, void (*on_menu)(SxWidget *w, int i, void *data), void *data)
+{
+    Tabs *t = (Tabs *) w;
+    t->on_menu = on_menu;
+    t->menu_data = data;
 }
 
 void sx_tabs_closable(SxWidget *w, void (*on_close)(SxWidget *w, int i, void *data), void *data)

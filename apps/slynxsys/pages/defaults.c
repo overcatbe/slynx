@@ -25,6 +25,7 @@ static const char *const TEXT[] = { "text/plain", "text/x-csrc", "text/x-chdr", 
 static const char *const WEB[] = { "x-scheme-handler/http", "x-scheme-handler/https", "text/html",
                                    "application/xhtml+xml", NULL };
 static const char *const MAIL[] = { "x-scheme-handler/mailto", NULL };
+static const char *const CAL[] = { "text/calendar", "x-scheme-handler/webcal", NULL };
 static const char *const PICS[] = { "image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp", "image/tiff",
                                     "image/avif", "image/heif", NULL };
 static const char *const VIDEO[] = { "video/mp4", "video/x-matroska", "video/webm", "video/quicktime",
@@ -36,10 +37,10 @@ static const char *const DIRS[] = { "inode/directory", NULL };
 
 /* the first N_EVERYDAY in the left column, the rest (media) in the right */
 static const Kind KINDS[] = {
-    { N_("Text and code"), TEXT }, { N_("Web browser"), WEB }, { N_("Mail"), MAIL }, { N_("Folders"), DIRS },
+    { N_("Text and code"), TEXT }, { N_("Web browser"), WEB }, { N_("Mail"), MAIL }, { N_("Calendar"), CAL }, { N_("Folders"), DIRS },
     { N_("Pictures"), PICS }, { N_("Videos"), VIDEO }, { N_("Music"), MUSIC }, { N_("PDF"), PDF },
 };
-#define N_EVERYDAY 4
+#define N_EVERYDAY 5
 #define N_KINDS (int) (sizeof KINDS / sizeof KINDS[0])
 
 typedef struct {

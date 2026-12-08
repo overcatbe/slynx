@@ -1,0 +1,3 @@
+# the release tarball (git archive) without the screenshots: they're for the README on GitHub
+docs/screens export-ignore
+docs/steam-redraws.png export-ignore

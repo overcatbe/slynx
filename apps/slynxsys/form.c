@@ -41,6 +41,7 @@ typedef struct {
     int flush;                      /* R_LINE from form_line_left: at the page's left edge, not under the labels */
     int col;                        /* 0 the left column, 1 the right (form_column) */
     int per;                        /* R_LINE: this many side by side, then the next line, in columns (form_per_line) */
+    int indent;                     /* form_indent: starts beside a block's icon this wide (px at scale 1), not at the edge */
 } Row;
 
 struct SysForm {
@@ -51,6 +52,7 @@ struct SysForm {
     int n;
     void *state;
     int group;                      /* rows added now go into this group */
+    int indent;                     /* rows added now are indented this much (form_indent) */
     int col;                        /* rows added now go into this column (form_column) */
     int tab, shown_tab;             /* rows added now go on this tab; the tab shown (0: all) */
     unsigned long long hidden;      /* the groups not shown, one bit each (1 … 63) */
@@ -171,7 +173,8 @@ static Row *add(SysForm *f, int kind, SxWidget *label, SxWidget *control)
     if (f->n == (int) (sizeof f->rows / sizeof f->rows[0]))
         return NULL;
     Row *r = &f->rows[f->n++];
-    *r = (Row) { .kind = kind, .label = label, .control = control, .group = f->group, .tab = f->tab, .col = f->col };
+    *r = (Row) { .kind = kind, .label = label, .control = control, .group = f->group, .tab = f->tab, .col = f->col,
+                 .indent = f->indent };
     return r;
 }
 
@@ -299,6 +302,13 @@ void form_beside(SysForm *f, SxWidget *left, SxWidget *const *stack, int n)
     for (int k = 0; k < n; k++)
         r->line[k] = stack[k];
     r->n_line = n;
+}
+
+/* the rows added from now on start where the column beside a form_beside block's icon (px wide at
+ * scale 1) starts, so nothing is under the icon (slynxbar → Widgets); 0: at the edge again */
+void form_indent(SysForm *f, int icon_px)
+{
+    f->indent = icon_px;
 }
 
 void form_line_left(SysForm *f, SxWidget *const *controls, int n)
@@ -774,6 +784,11 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
                 continue;
             int was_first = first;
             first = 0;
+            int x_row = x, width_row = width;   /* form_indent: beside a block's icon, put back after the row */
+            if (r->indent) {
+                int d = sx_px(a, r->indent) + 6 * pad;
+                x += d, width -= d;
+            }
             switch (r->kind) {
             case R_HEADING:
                 if (!was_first)
@@ -1008,6 +1023,7 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
                     sx_scroll_place(f->scroll, r->rule, x, y - gap / 2 - 1, width, 1);
                 }
             }
+            x = x_row, width = width_row;
         }
         col_end[pass] = y + 2 * pad;
         if (pass == 2)

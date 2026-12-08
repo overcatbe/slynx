@@ -775,6 +775,8 @@ static void switch_alt(int on)
     if (on == T.on_alt)
         return;
     T.on_alt = on;
+    T.sel_active = 0, T.selecting = 0;  /* another screen (mc, dialog, vim): an old highlight would shine
+                                         * through it; the text stays for a middle click */
     if (on)
         for (int y = 0; y < T.rows; y++)
             erase(y, 0, T.cols);
@@ -2266,8 +2268,9 @@ static int view_key(SxWidget *wd, KeySym ks, const char *text, unsigned state)
             send("\033", 1);            /* Alt+x = ESC x, like xterm with metaSendsEscape */
         send(text, n);
         T.view_off = 0;
-        if (T.sel_active && !shift) {
-            /* typing doesn't drop the selection, but it stops looking like one in the scrollback */
+        if (T.sel_active && !shift) {   /* typing: the highlight goes (the text stays for a middle click) */
+            T.sel_active = 0, T.selecting = 0;
+            sx_window_redraw(T.win);
         }
         return 1;
     }
@@ -2811,6 +2814,47 @@ static void show_menu(void)
 
 /* ---- start ---- */
 
+/* where a new terminal starts unless a folder is asked for (-d): slynxsys → slynxterm → Features →
+ * Start in (term: start-in = home | desktop | folder, start-dir = the folder) */
+static void start_folder(char *out, size_t n)
+{
+    const char *how = sx_setting_get("term", "start-in"), *home = getenv("HOME");
+    out[0] = 0;
+    if (!home || !how || !strcmp(how, "home"))
+        return;
+    if (!strcmp(how, "desktop")) {      /* XDG_DESKTOP_DIR="$HOME/Desktop" (user-dirs.dirs), else ~/Desktop */
+        snprintf(out, n, "%s/Desktop", home);
+        char p[1024], line[1024];
+        const char *x = getenv("XDG_CONFIG_HOME");
+        if (x && *x == '/')
+            snprintf(p, sizeof p, "%s/user-dirs.dirs", x);
+        else
+            snprintf(p, sizeof p, "%s/.config/user-dirs.dirs", home);
+        FILE *f = fopen(p, "r");
+        while (f && fgets(line, sizeof line, f)) {
+            char *v = strstr(line, "XDG_DESKTOP_DIR=\"");
+            if (v != line)
+                continue;
+            v += 17;
+            v[strcspn(v, "\"")] = 0;
+            if (!strncmp(v, "$HOME", 5))
+                snprintf(out, n, "%s%s", home, v + 5);
+            else if (v[0] == '/')
+                snprintf(out, n, "%s", v);
+        }
+        if (f)
+            fclose(f);
+        return;
+    }
+    const char *d = sx_setting_get("term", "start-dir");
+    if (!d || !*d)
+        return;
+    if (d[0] == '~')
+        snprintf(out, n, "%s%s", home, d + 1);
+    else
+        snprintf(out, n, "%s", d);
+}
+
 int main(int argc, char **argv)
 {
     char **cmd = NULL;
@@ -2833,6 +2877,13 @@ int main(int argc, char **argv)
         }
     }
     signal(SIGPIPE, SIG_IGN);
+    static char own_dir[1024];
+    if (!dir && !into) {                /* no folder asked for: Start in (a folder that's gone: home) */
+        start_folder(own_dir, sizeof own_dir);
+        struct stat sd;
+        if (own_dir[0] && stat(own_dir, &sd) == 0 && S_ISDIR(sd.st_mode))
+            dir = own_dir;
+    }
     T.app = sx_open();
     if (!T.app)
         return 1;

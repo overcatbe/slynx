@@ -482,7 +482,7 @@ NAV = {
                       'M22 17 H25 M10 21 H22',                                                    # a keyboard
     'slynxsys-sound': 'M4 12 H10 L17 6 V26 L10 20 H4 Z M21 12 L23 16 L21 20 M25 8 L28 16 L25 24',  # a speaker
     'slynxsys-network': 'M3 12 L16 4 L29 12 M8 17 L16 12 L24 17 M12 22 L16 19.5 L20 22 M15 26 H17',
-    'slynxsys-power': 'M3 10 H26 V22 H3 Z M26 14 H29 V18 H26 M7 14 V18 M11 14 V18 M15 14 V18',  # a battery
+    'slynxsys-power': 'M10 8 L5 13 V20 L11 27 H21 L27 20 V13 L22 8 M16 3 V15',  # the power symbol (a battery looked wrong on a desktop)
     'slynxsys-hardware': 'M3 10 H29 V20 H3 Z M7 13 H11 V17 H7 Z M14 13 H18 V17 H14 Z M21 13 H25 V17 H21 Z '
                          'M6 20 V24 M10 20 V24 M14 20 V24 M18 20 V24 M22 20 V24 M26 20 V24',      # a memory stick
     'slynxsys-sensors': 'M13 18.5 V5 H19 V18.5 ' + circle(16, 23, 5.5) + ' M16 9 V23 M21 8 H24 M21 12 H24 M21 16 H24',
@@ -519,6 +519,10 @@ CATS = {
 # danger colour. The bar loads only ours, so it looks the same with any icon theme.
 WIFI = ['M15 26 H17', 'M12 22 L16 19.5 L20 22', 'M8 17 L16 12 L24 17', 'M3 12 L16 4 L29 12']   # dot … outer
 PLUG = 'M11 3 V9 M21 3 V9 M7 9 H25 V16 L19 22 H13 L7 16 Z M16 22 V29'
+# a cable connection: three computers joined (as network-workgroup; a plug looked like power);
+# with a VPN the lock takes the place of the one bottom right
+WIRED = 'M11 4 H21 V11 H11 Z M3 21 H13 V28 H3 Z M19 21 H29 V28 H19 Z M16 11 V16 M8 21 V16 H24 V21'
+WIRED_LOCKED = 'M11 4 H21 V11 H11 Z M3 21 H13 V28 H3 Z M16 11 V16 M8 21 V16 H25.5 V20'
 LOCK = 'M21 24 H30 V30 H21 Z M23 24 V21.5 L24.5 20 H26.5 L28 21.5 V24'
 SPEAKER = 'M4 12 H10 L17 6 V26 L10 20 H4 Z'
 WAVES = ['M20.5 13 L22 16 L20.5 19', 'M23.5 10 L26 16 L23.5 22', 'M26.5 7 L29.5 16 L26.5 25']
@@ -591,8 +595,15 @@ MORE = [
   'fun-crown': 'M4 25 L3 9 L10 16 L16 6 L22 16 L29 9 L28 25 Z M4 29 H28',
   'fun-wine': 'M9 3 H23 L22 12 L16 17 L10 12 Z M9.6 8 H22.4 M16 17 V28 M10 29 H22',
   'fun-beer': 'M6 9 H21 V28 H6 Z M21 13 H26 V23 H21 M10 14 V24 M14 14 V24 M18 14 V24 M5 9 L6 5 L10 6 L13 3 L17 5 L21 4 L22 9',
-  'fun-puking-cat': 'M4 13 L6 4 L10 9 H16 L20 4 L22 13 V18 L18 22 H8 L4 18 Z M7 10 L10 13 M10 10 L7 13 M16 10 L19 13 M19 10 L16 13 '
-                    'M9 17 H17 L16 20 H10 Z M10 20 L9 23 L11 25 L10 28 M16 20 L17 23 L15 25 L16 28 M5 29 L8 27 H22 L27 29 Z M21 24 L23 22 M25 25 L28 23 M3 26 L5 24',
+  # after a warning sign: hunched, head down, the drop and the little pile (drawn in slynxsvg);
+  # the tail a little tighter and the cat in the middle, so it fills millerSX's trash button (full)
+  'fun-puking-cat': 'M8 10 L5.25 5 H3 L2 8.25 M6.25 12.25 L9 7.75 L19.5 6.75 L23 9.5 L25.5 13.75 L26.75 11 L28.5 13.25 '
+                    'L30 16 L29.5 19.25 L27.25 19.25 L24 17 L21.75 26 L21.25 26 L21.25 18.75 L14.5 12.75 L10.75 15 '
+                    'L9 18.75 L9 26 L8 26.5 L6.25 13.75 Z M26.75 16 L27.25 16 M28.5 22.5 L28.5 23.25 '
+                    'M25.5 27 L26.75 26 L28.5 26 L29.5 27 Z',
+  # the sleeping cat without its z's, in the middle: millerSX's trash button while the trash is empty
+  'fun-lying-cat': 'M2.5 23 L3.5 15 L5.5 9 L8.5 13 L12.5 12 L15.5 9 L16.5 15 H23.5 L27.5 18 V23 Z '
+                   'M5.5 17 L7.5 18 M11.5 17 L13.5 18 M27.5 18 L29.5 15 L28.5 11',
  }),
  ('Fun languages', {
   'lolcat-cat': 'M5 14 L7 4 L13 10 H19 L25 4 L27 14 V22 L22 28 H10 L5 22 Z M10 15 L12 13 L14 15 M18 15 L20 13 L22 15 M10 19 L12 23 H20 L22 19 Z',
@@ -700,9 +711,9 @@ def status_table():
         lit, faint = ' '.join(WIFI[:n]), ' '.join(WIFI[n:])
         t[f'slynxbar-wifi-{n}'] = (lit, faint, '', 0)
         t[f'slynxbar-wifi-{n}-vpn'] = ((lit + ' ' + LOCK).strip(), faint, '', 0)
-    t['slynxbar-wired'] = (PLUG, '', '', 0)
-    t['slynxbar-wired-vpn'] = (PLUG + ' ' + LOCK, '', '', 0)
-    t['slynxbar-offline'] = ('M4 28 L28 4', PLUG, '', 0)
+    t['slynxbar-wired'] = (WIRED, '', '', 0)
+    t['slynxbar-wired-vpn'] = (WIRED_LOCKED + ' ' + LOCK, '', '', 0)
+    t['slynxbar-offline'] = ('M4 28 L28 4', WIRED, '', 0)
     for n in range(4):
         t[f'slynxbar-sound-{n}'] = (SPEAKER + ' ' + ' '.join(WAVES[:n]), ' '.join(WAVES[n:]), '', 0)
     t['slynxbar-sound-muted'] = (SPEAKER + ' M21 12.5 L28 19.5 M28 12.5 L21 19.5', '', '', 0)

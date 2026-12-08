@@ -6,5 +6,5 @@
       <stop offset="1" class="slynx-2" stop-color="currentColor"/>
     </linearGradient>
   </defs>
-  <path d="M4 13 L6 4 L10 9 H16 L20 4 L22 13 V18 L18 22 H8 L4 18 Z M7 10 L10 13 M10 10 L7 13 M16 10 L19 13 M19 10 L16 13 M9 17 H17 L16 20 H10 Z M10 20 L9 23 L11 25 L10 28 M16 20 L17 23 L15 25 L16 28 M5 29 L8 27 H22 L27 29 Z M21 24 L23 22 M25 25 L28 23 M3 26 L5 24" fill="none" stroke="url(#g)" stroke-width="1.0" stroke-linejoin="miter" stroke-linecap="square" stroke-miterlimit="10"/>
+  <path d="M8 10 L5.25 5 H3 L2 8.25 M6.25 12.25 L9 7.75 L19.5 6.75 L23 9.5 L25.5 13.75 L26.75 11 L28.5 13.25 L30 16 L29.5 19.25 L27.25 19.25 L24 17 L21.75 26 L21.25 26 L21.25 18.75 L14.5 12.75 L10.75 15 L9 18.75 L9 26 L8 26.5 L6.25 13.75 Z M26.75 16 L27.25 16 M28.5 22.5 L28.5 23.25 M25.5 27 L26.75 26 L28.5 26 L29.5 27 Z" fill="none" stroke="url(#g)" stroke-width="1.0" stroke-linejoin="miter" stroke-linecap="square" stroke-miterlimit="10"/>
 </svg>

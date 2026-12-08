@@ -4,13 +4,26 @@
  * with its plugin, Spotify, the browsers for YouTube and the like; mpv only with mpv-mpris). Its
  * own connection to the session bus; every call is sent and answered later, so a player that
  * hangs never holds the bar. What the bus says: a player came or went (NameOwnerChanged), it plays
- * something else or stopped (PropertiesChanged). */
+ * something else or stopped (PropertiesChanged).
+ *
+ * MPD as one more player, if its address is set (slynxsys → slynxbar → Widgets → Music): its own
+ * protocol, text lines over TCP or a socket; "idle player" waits until it plays something else, so
+ * it is never asked over and over. Gone: tried again every 10 seconds. */
 #define _GNU_SOURCE
 #include "music.h"
 #include <dbus/dbus.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <netdb.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #define MPRIS "org.mpris.MediaPlayer2"
 #define PREFIX "org.mpris.MediaPlayer2."
@@ -23,6 +36,7 @@ static void (*CHANGED)(void);
 static MusicPlayer P[MUSIC_MAX];
 static int N;
 static char FOLLOW[160];                /* picked by hand */
+static char PREFER[64];                 /* slynxsys → slynxbar → Widgets → Music, or the music menu */
 static unsigned long CLOCK;
 
 static void tell(void)
@@ -179,6 +193,8 @@ static void properties(MusicPlayer *p, DBusMessageIter *dict)
             p->can_raise = variant_bool(&v);
         } else if (!strcmp(k, "Identity")) {
             variant_string(&v, p->name, sizeof p->name);
+        } else if (!strcmp(k, "DesktopEntry")) {
+            variant_string(&v, p->desktop, sizeof p->desktop);
         }
         dbus_message_iter_next(&d);
     }
@@ -209,6 +225,7 @@ static void add(const char *bus, const char *owner)
     snprintf(p->bus, sizeof p->bus, "%s", bus);
     /* its name until it says its own: "vlc" from org.mpris.MediaPlayer2.vlc(.instance123) */
     snprintf(p->name, sizeof p->name, "%.*s", (int) strcspn(bus + strlen(PREFIX), "."), bus + strlen(PREFIX));
+    snprintf(p->id, sizeof p->id, "%.*s", (int) strcspn(bus + strlen(PREFIX), "."), bus + strlen(PREFIX));
     if (owner && *owner)
         snprintf(p->owner, sizeof p->owner, "%s", owner);
     else
@@ -286,7 +303,11 @@ static void lost(SxApp *app)
 {
     (void) app;
     BUS = NULL;
-    N = 0;
+    for (int i = N - 1; i >= 0; i--)    /* the D-Bus players gone; MPD stays */
+        if (strcmp(P[i].bus, "mpd")) {
+            memmove(P + i, P + i + 1, sizeof *P * (size_t) (N - i - 1));
+            N--;
+        }
     tell();
 }
 
@@ -323,6 +344,9 @@ int music_current(void)
     for (int i = 0; i < N; i++)
         if (FOLLOW[0] && !strcmp(P[i].bus, FOLLOW))
             return i;
+    for (int i = 0; i < N; i++)         /* the preferred one, whenever it is there */
+        if (music_is_preferred(&P[i]))
+            return i;
     for (int i = 0; i < N; i++)         /* playing: the one that began last */
         if (P[i].state == MUSIC_PLAYING && (best < 0 || P[i].played > P[best].played))
             best = i;
@@ -334,6 +358,32 @@ int music_current(void)
     return best;
 }
 
+void music_prefer(const char *id)
+{
+    snprintf(PREFER, sizeof PREFER, "%s", id ? id : "");
+    tell();
+}
+
+const char *music_preferred(void)
+{
+    return PREFER;
+}
+
+/* slynxsys saves a desktop id ("org.strawberrymusicplayer.strawberry"), the bar's menu the bus
+ * name's ("strawberry"): either, or their last parts alike */
+static int same_name(const char *a, const char *b)
+{
+    if (!*a || !*b)
+        return 0;
+    const char *da = strrchr(a, '.'), *db = strrchr(b, '.');
+    return !strcasecmp(a, b) || !strcasecmp(da ? da + 1 : a, db ? db + 1 : b);
+}
+
+int music_is_preferred(const MusicPlayer *p)
+{
+    return p && PREFER[0] && (same_name(PREFER, p->id) || same_name(PREFER, p->desktop));
+}
+
 void music_follow(int i)
 {
     if (i >= 0 && i < N)
@@ -341,7 +391,7 @@ void music_follow(int i)
     tell();
 }
 
-static void send(const char *bus, const char *iface, const char *method)
+static void bus_send(const char *bus, const char *iface, const char *method)
 {
     DBusMessage *m = dbus_message_new_method_call(bus, PATH, iface, method);
     if (!m)
@@ -352,16 +402,319 @@ static void send(const char *bus, const char *iface, const char *method)
     dbus_connection_flush(BUS);
 }
 
+static void mpd_send(const char *method);
+
 void music_send(const char *method)
 {
     int i = music_current();
-    if (BUS && i >= 0)
-        send(P[i].bus, PLAYER, method);
+    if (i >= 0 && !strcmp(P[i].bus, "mpd"))
+        mpd_send(method);
+    else if (BUS && i >= 0)
+        bus_send(P[i].bus, PLAYER, method);
 }
 
-void music_raise(void)
+static char EDITOR[256];                /* MPD's playlist editor (bar.c starts it): set or not */
+
+void music_raise(void)                  /* MPD's editor: bar.c (editor_run) */
 {
     int i = music_current();
-    if (BUS && i >= 0)
-        send(P[i].bus, MPRIS, "Raise");
+    if (BUS && i >= 0 && strcmp(P[i].bus, "mpd"))
+        bus_send(P[i].bus, MPRIS, "Raise");
+}
+
+/* ---- MPD ---- */
+enum { MPD_HELLO, MPD_PASSWORD, MPD_ROUND, MPD_IDLE };
+static struct {
+    SxApp *app;
+    char addr[256];                     /* where: host[:port], password@host[:port], /a/socket */
+    int automatic;                      /* the setting empty: found on this machine, if mpd is installed */
+    int fd;                             /* -1: not connected */
+    int stage;                          /* MPD_*: what the next answer is to */
+    int retry;                          /* a try again is waiting */
+    char pend[48];                      /* a command for after the idle or the round */
+    char in[8192];
+    size_t n_in;
+    int state;
+    char title[256], artist[256], name[256], file[256];
+} MPD = { .fd = -1 };
+
+static void mpd_connect(void);
+
+static void mpd_retry(SxApp *app, void *data)
+{
+    (void) app; (void) data;
+    MPD.retry = 0;
+    mpd_connect();
+}
+
+static void mpd_close(int again)
+{
+    if (MPD.fd >= 0) {
+        sx_unwatch(MPD.app, MPD.fd);
+        close(MPD.fd);
+        MPD.fd = -1;
+    }
+    drop("mpd");
+    if (again && (MPD.addr[0] || MPD.automatic) && !MPD.retry) {
+        MPD.retry = 1;
+        sx_after(MPD.app, 10000, mpd_retry, NULL);
+    }
+}
+
+static void mpd_write(const char *s)
+{
+    size_t n = strlen(s);
+    while (n && MPD.fd >= 0) {
+        ssize_t k = write(MPD.fd, s, n);
+        if (k > 0) {
+            s += k, n -= (size_t) k;
+        } else if (k < 0 && (errno == EAGAIN || errno == EINTR)) {
+            usleep(1000);               /* a few lines: the socket takes them at once */
+        } else {
+            mpd_close(1);
+            return;
+        }
+    }
+}
+
+/* a command (or none), then what plays now, in one list: one OK at its end */
+static void mpd_round(const char *cmd)
+{
+    char out[256];
+    snprintf(out, sizeof out, "command_list_begin\n%s%sstatus\ncurrentsong\ncommand_list_end\n", cmd ? cmd : "",
+             cmd ? "\n" : "");
+    MPD.state = MUSIC_STOPPED;
+    MPD.title[0] = MPD.artist[0] = MPD.name[0] = MPD.file[0] = 0;
+    MPD.stage = MPD_ROUND;
+    mpd_write(out);
+}
+
+/* the round's answer, into the list of players */
+static void mpd_show(void)
+{
+    MusicPlayer *p = by_bus("mpd");
+    if (!p) {
+        if (N == MUSIC_MAX)
+            return;
+        p = &P[N++];
+        memset(p, 0, sizeof *p);
+        snprintf(p->bus, sizeof p->bus, "mpd");
+        snprintf(p->id, sizeof p->id, "mpd");
+        snprintf(p->name, sizeof p->name, "MPD");
+    }
+    if (MPD.state == MUSIC_PLAYING && p->state != MUSIC_PLAYING)
+        p->played = ++CLOCK;
+    p->state = MPD.state;
+    const char *f = strrchr(MPD.file, '/');     /* no title: a stream's name, else the file's */
+    snprintf(p->title, sizeof p->title, "%s", MPD.title[0] ? MPD.title : MPD.name[0] ? MPD.name : f ? f + 1 : MPD.file);
+    snprintf(p->artist, sizeof p->artist, "%s", MPD.artist);
+    p->can_next = p->can_prev = p->can_play = p->can_pause = 1;
+    p->can_raise = EDITOR[0] != 0;
+    tell();
+}
+
+static void mpd_line(const char *l)
+{
+    int ok = !strcmp(l, "OK"), ack = !strncmp(l, "ACK ", 4);
+    switch (MPD.stage) {
+    case MPD_HELLO:
+        if (strncmp(l, "OK MPD ", 7)) {
+            mpd_close(1);
+            return;
+        }
+        if (strchr(MPD.addr, '@') && MPD.addr[0] != '/') {
+            char out[300];
+            snprintf(out, sizeof out, "password %.*s\n", (int) strcspn(MPD.addr, "@"), MPD.addr);
+            MPD.stage = MPD_PASSWORD;
+            mpd_write(out);
+        } else {
+            mpd_round(NULL);
+        }
+        return;
+    case MPD_PASSWORD:
+        if (ok)
+            mpd_round(NULL);
+        else if (ack)
+            mpd_close(0);               /* a wrong password: not again and again */
+        return;
+    case MPD_ROUND:
+        if (ok || ack) {
+            mpd_show();
+            if (MPD.pend[0]) {          /* pressed meanwhile */
+                char c[48];
+                snprintf(c, sizeof c, "%s", MPD.pend);
+                MPD.pend[0] = 0;
+                mpd_round(c);
+            } else {
+                MPD.stage = MPD_IDLE;
+                mpd_write("idle player\n");
+            }
+            return;
+        }
+        if (!strncmp(l, "state: ", 7))
+            MPD.state = !strcmp(l + 7, "play") ? MUSIC_PLAYING : !strcmp(l + 7, "pause") ? MUSIC_PAUSED : MUSIC_STOPPED;
+        else if (!strncmp(l, "Title: ", 7))
+            snprintf(MPD.title, sizeof MPD.title, "%s", l + 7);
+        else if (!strncmp(l, "Artist: ", 8))
+            snprintf(MPD.artist, sizeof MPD.artist, "%s", l + 8);
+        else if (!strncmp(l, "Name: ", 6))
+            snprintf(MPD.name, sizeof MPD.name, "%s", l + 6);
+        else if (!strncmp(l, "file: ", 6))
+            snprintf(MPD.file, sizeof MPD.file, "%s", l + 6);
+        return;
+    case MPD_IDLE:                      /* "changed: player", then OK; or OK after noidle */
+        if (ok || ack) {
+            char c[48];
+            snprintf(c, sizeof c, "%s", MPD.pend);
+            MPD.pend[0] = 0;
+            mpd_round(c[0] ? c : NULL);
+        }
+        return;
+    }
+}
+
+static void mpd_ready(SxApp *app, void *data)
+{
+    (void) app; (void) data;
+    ssize_t k = read(MPD.fd, MPD.in + MPD.n_in, sizeof MPD.in - 1 - MPD.n_in);
+    if (k <= 0) {
+        if (k < 0 && (errno == EAGAIN || errno == EINTR))
+            return;
+        mpd_close(1);                   /* gone, or never there */
+        return;
+    }
+    MPD.n_in += (size_t) k;
+    MPD.in[MPD.n_in] = 0;
+    char *s = MPD.in, *nl;
+    while (MPD.fd >= 0 && (nl = strchr(s, '\n'))) {
+        *nl = 0;
+        mpd_line(s);
+        s = nl + 1;
+    }
+    if (MPD.fd < 0)
+        return;
+    MPD.n_in = strlen(s);
+    memmove(MPD.in, s, MPD.n_in + 1);
+    if (MPD.n_in == sizeof MPD.in - 1)  /* a line longer than all of it: away */
+        MPD.n_in = 0;
+}
+
+/* connected without waiting: MPD's "OK MPD 0.23" (or the failure) comes when it comes */
+/* MPD on this machine, where its own clients look: $MPD_HOST / $MPD_PORT, its socket, port 6600 */
+static void mpd_find(void)
+{
+    const char *h = getenv("MPD_HOST"), *port = getenv("MPD_PORT"), *run = getenv("XDG_RUNTIME_DIR");
+    char sock[300];
+    if (h && *h) {
+        if (port && *port && h[0] != '/' && !strchr(h, ':'))
+            snprintf(MPD.addr, sizeof MPD.addr, "%.200s:%.16s", h, port);
+        else
+            snprintf(MPD.addr, sizeof MPD.addr, "%s", h);
+        return;
+    }
+    snprintf(sock, sizeof sock, "%s/mpd/socket", run ? run : "/nonexistent");
+    if (run && access(sock, F_OK) == 0)
+        snprintf(MPD.addr, sizeof MPD.addr, "%.255s", sock);
+    else if (access("/run/mpd/socket", F_OK) == 0)
+        snprintf(MPD.addr, sizeof MPD.addr, "/run/mpd/socket");
+    else
+        snprintf(MPD.addr, sizeof MPD.addr, "localhost:%.16s", port && *port ? port : "6600");
+}
+
+static void mpd_connect(void)
+{
+    mpd_close(0);
+    if (MPD.automatic)                  /* anew each try: its socket may come later */
+        mpd_find();
+    if (!MPD.addr[0])
+        return;
+    const char *at = strchr(MPD.addr, '@'), *where = at ? at + 1 : MPD.addr;
+    int fd = -1;
+    if (where[0] == '/') {
+        struct sockaddr_un un = { .sun_family = AF_UNIX };
+        snprintf(un.sun_path, sizeof un.sun_path, "%.107s", where);
+        fd = socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+        if (fd >= 0 && connect(fd, (struct sockaddr *) &un, sizeof un) < 0 && errno != EINPROGRESS && errno != EAGAIN) {
+            close(fd);
+            fd = -1;
+        }
+    } else {
+        char host[256], port[16] = "6600";
+        snprintf(host, sizeof host, "%.255s", where);
+        char *colon = strrchr(host, ':');
+        if (colon && !strchr(colon, ']')) {    /* host:port ([::1]:6600 too) */
+            snprintf(port, sizeof port, "%s", colon + 1);
+            *colon = 0;
+        }
+        if (host[0] == '[') {
+            memmove(host, host + 1, strlen(host));
+            host[strcspn(host, "]")] = 0;
+        }
+        struct addrinfo hints = { .ai_socktype = SOCK_STREAM }, *res = NULL;
+        if (getaddrinfo(host, port, &hints, &res) == 0) {
+            /* this machine (127.x, ::1): connected at once, refused at once, so the next address
+             * is tried (localhost is ::1 first, MPD may listen on 127.0.0.1 only); another
+             * machine: without waiting, the answer comes when it comes */
+            for (struct addrinfo *r = res; r && fd < 0; r = r->ai_next) {
+                int local = (r->ai_family == AF_INET &&
+                             (ntohl(((struct sockaddr_in *) r->ai_addr)->sin_addr.s_addr) >> 24) == 127) ||
+                            (r->ai_family == AF_INET6 &&
+                             IN6_IS_ADDR_LOOPBACK(&((struct sockaddr_in6 *) r->ai_addr)->sin6_addr));
+                fd = socket(r->ai_family, r->ai_socktype | SOCK_CLOEXEC | (local ? 0 : SOCK_NONBLOCK), r->ai_protocol);
+                if (fd >= 0 && connect(fd, r->ai_addr, r->ai_addrlen) < 0 && (local || errno != EINPROGRESS)) {
+                    close(fd);
+                    fd = -1;
+                } else if (fd >= 0 && local) {
+                    fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
+                }
+            }
+            freeaddrinfo(res);
+        }
+    }
+    if (fd < 0) {
+        mpd_close(1);
+        return;
+    }
+    MPD.fd = fd;
+    MPD.stage = MPD_HELLO;
+    MPD.n_in = 0;
+    MPD.pend[0] = 0;
+    if (!sx_watch(MPD.app, fd, mpd_ready, NULL))
+        mpd_close(1);
+}
+
+static void mpd_send(const char *method)
+{
+    const MusicPlayer *p = by_bus("mpd");
+    const char *c = !strcmp(method, "Next") ? "next" : !strcmp(method, "Previous") ? "previous"
+                  : !strcmp(method, "Stop") ? "stop"
+                  : p && p->state == MUSIC_PLAYING ? "pause 1" : p && p->state == MUSIC_PAUSED ? "pause 0" : "play";
+    if (MPD.fd < 0)
+        return;
+    snprintf(MPD.pend, sizeof MPD.pend, "%s", c);
+    if (MPD.stage == MPD_IDLE)
+        mpd_write("noidle\n");         /* the idle ends with OK: then the command (mpd_line) */
+}
+
+void music_mpd(SxApp *app, const char *addr, const char *editor)
+{
+    static char said[256] = "\001";    /* the setting as last time ("\001": never) */
+    MPD.app = app;
+    snprintf(EDITOR, sizeof EDITOR, "%s", editor ? editor : "");
+    MusicPlayer *p = by_bus("mpd");
+    if (p)
+        p->can_raise = EDITOR[0] != 0;
+    if (!addr)
+        addr = "";
+    if (!strcmp(said, addr) && (MPD.fd >= 0 || MPD.retry))
+        return;                         /* the same: stays connected */
+    snprintf(said, sizeof said, "%s", addr);
+    /* empty: automatic, only if MPD is installed; "off": never */
+    MPD.automatic = !*addr && sx_in_path("mpd");
+    snprintf(MPD.addr, sizeof MPD.addr, "%s", !strcasecmp(addr, "off") ? "" : addr);
+    if (!*addr && !MPD.automatic) {
+        mpd_close(0);
+        return;
+    }
+    mpd_connect();
 }

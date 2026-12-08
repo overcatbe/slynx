@@ -57,7 +57,7 @@ For slynxsys → slynxnav → Your menu → Icon… (a category's own icon), in 
 snowflakes are `sun()` and `flake()`. Nothing that belongs to someone else: no Tux, no starships.
 
 - **Useful** (`cat-…`): music, video, photos, chat, mail, writing, money, books, calendar, weather, maps, virtual, retro, 3d, fonts, backup, cloud, kids
-- **Funny** (`fun-…`): lynx-paw, rubber-duck, coffee, rocket, ghost, sleeping-cat, robot, ufo, cactus, crown, wine, beer, puking-cat
+- **Funny** (`fun-…`): lynx-paw, rubber-duck, coffee, rocket, ghost, sleeping-cat, lying-cat, robot, ufo, cactus, crown, wine, beer, puking-cat
 - **Fun languages** (`lolcat- / pirate- / wizard-…`): cat, cat-in-box, hat, parrot, chest, skull, rum, flag, hat, wand, crystal-ball, spellbook
 - **Weather** (`weather-…`): sunny, partly-cloudy, cloudy, rain, heavy-rain, snow, thunder, fog, wind, moon, night-cloudy, rainbow, hot, cold, sunrise, umbrella
 - **Sport** (`sport-…`): football, basketball, tennis, bicycle, shoe, dumbbell, trophy, medal, mountain, swimming, stopwatch, chess

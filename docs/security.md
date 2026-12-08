@@ -62,9 +62,15 @@ opens it; the password goes through PAM. It locks before the machine sleeps.
 slynx itself never phones home. What goes online, and only when you press it:
 
 - **More languages…** (Language & locale): one language file from slynx's GitHub
-- **Fetch now** (slynxcal's holidays): one country and one year to Nager.Date
+- **Fetch now** (the bar clock's holidays): one country and one year to Nager.Date
 
 Both anonymous: no name, no address, no ID; the User-Agent is just `slynx`.
+
+One more connection: the bar's music talks to **MPD**: if MPD is installed, on this machine only
+(its socket, or localhost:6600), else at the address you give it (slynxsys → slynxbar → Widgets →
+Music; "off" switches it off), and only there. Its password, if MPD has
+one, goes to it as MPD's protocol has it: in plain text, so over the network only to an MPD you
+trust.
 
 ## Found something?
 

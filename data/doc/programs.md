@@ -71,6 +71,20 @@ changes), the network, the sound, the clipboard and the date and time.
   plugged in (full, or held at its charge limit), all in the danger colour when it's low; its
   words say how long (to the charge limit, or until it's empty). A click opens
   [Power](page:system/power). New bars have it; on yours, add "Battery" in slynxsys → slynxbar.
+- Music: what plays, from every player that speaks MPRIS (Strawberry, VLC, Spotify, the browsers)
+  and from MPD, if its address is set. A click: play, stop, next, the players; "Always prefer this
+  one" keeps it on yours whenever it's open. A right click: its settings (buttons on the bar, MPD,
+  a playlist editor).
+- Clock: the time, as slynxsys → slynxbar → Widgets → Clock has it (24 or 12 hours, the date,
+  seconds). A click opens the calendar beside the bar: one, two or three months under each other,
+  today and the weekends in the theme's colours, the wheel or ‹ › for the months before and after,
+  a click on a month's name back to today; Escape or a click outside closes it. Nothing to fill in.
+  A right click on the clock opens [its settings](page:desktop/programs/slynxbar/Widgets): the
+  week's first day, how many months, a calendar program of your own (its button under the months),
+  and public holidays if you want them (off unless switched on): a country and Fetch now, which
+  gets last year's, this year's and next year's from Nager.Date (nagerholidays.com); only the
+  country and the year are sent. They show tinted with a dot, their names under each month. The
+  calendar itself never goes online.
 
 When a bar gets full, the right side (the tray, the status, the clock) keeps its place. The pinned
 programs that don't fit go behind a **»**, a click lists them (a drawer as a submenu). The windows
@@ -116,10 +130,15 @@ gets a folder), Apply. From then on:
 Starting again means starting the program again, not its tabs, open files or ssh sessions. Remove
 template is a real reset: the workspace's windows close and its setup is forgotten.
 
+Firefox comes without a title bar: it draws its tabs up there, so it gets no slynx frame and can't
+be dragged into a zone. Switch its title bar on: a right click on its tabs → Customize Toolbar… →
+tick Title Bar (bottom left).
+
 ## slynxterm: the terminal
 
 One window, one shell, no tabs. Font, colours and what the right click does are set in
-[slynxsys → Programs → slynxterm](page:desktop/terminal).
+[slynxsys → Programs → slynxterm](page:desktop/terminal), and where a new one starts (Start in:
+home, Desktop or a folder of yours). Opened in a folder (millerSX, New window) it starts there.
 
 Its colours are a terminal theme of their own, apart from the desktop theme (changing or importing a
 desktop theme never touches them): Night, Paper, Solarized dark and light, Haze and Mist (soft, pastel), slynx,
@@ -167,6 +186,9 @@ settings, search, open as root, hidden files).
 - The trash opens in a window of its own (close it and you are where you were), with everything in
   the trash from every disk, by name, deleted, original place or size: Put back (Enter) returns it
   where it was, Delete for good (Delete) and Empty trash ask first.
+- The trash also has a button of its own in the toolbar: a click opens it, a right click empties it.
+  Its icon is a cat, asleep while the trash is empty and being sick when it's full. slynxsys →
+  Programs → millerSX → Trash takes the button or the bookmark line away, or shows a bin instead.
 - Drag a column's right edge to make it wider or narrower; a double click on the edge puts it back.
 
 - Arrows move through the columns, Enter opens (a file with its program), typing jumps to a name.
@@ -209,8 +231,10 @@ For code and text. On the left: the folder you work in, which you choose in the 
 are at the right of the tabs. The edge between the folder and the files is a grip: drag it to make the folder wider or
 narrower; dragged nearly shut, the folder hides. A double click on it, or Ctrl+B, hides or shows it.
 
-- Colours by language: C, shell, Python, PHP, JavaScript, CSS, HTML, Lua, Markdown, JSON and
-  config files. The colours come from your theme.
+- Colours by language: C, shell, Python, PHP, JavaScript, CSS, HTML, Lua, Markdown, JSON,
+  config files, Perl, YAML, SQL, Rust, Go and BBCode (forum posts: tags, the quotes quiet). The
+  colours come from your theme. A right click on a file's tab → Colours chooses them by hand (BBCode
+  in a .txt …), while it's open.
 - A file another program changes on the disk (an AI, a script, git) is reloaded by itself. If you
   changed it too and haven't saved, slynxedit doesn't overwrite your work: it tells you, and
   Reload takes the disk's version.
@@ -270,20 +294,6 @@ watcher only writes down and lets everything through, except your Never list. It
 unless you switch it on: [slynxsys → Security → Traffic](page:security/traffic), which shows
 slynxtraffic inside the tab too.
 
-## slynxcal: the month
-
-A click on slynxbar's clock: the month, beside the bar. Today and the weekends in the theme's
-colours, the wheel or ‹ › for the months before and after, a click on the month's name back to
-today, Escape or a click outside closes it. Nothing to fill in. A right click on the clock opens
-[slynxsys → Programs → slynxcal](page:desktop/programs/slynxcal): the clock in 24 or 12 hours, the
-week's first day (as the region has it, Monday or Sunday), and a calendar program of your own (the
-default for calendars): its button under the month.
-
-Public holidays, if you want them (off unless switched on): in the same place, a country (two
-letters, or the locale's) and Fetch now, which gets this year's and next year's from Nager.Date
-(nagerholidays.com); only the country and the year are sent. They show tinted with a dot, their
-names under the month. slynxcal itself never goes online: a new year comes with Fetch now.
-
 ## slynxclip: what you copied stays
 
 Works in the background, without a window. Copy something and close the program you copied
@@ -291,7 +301,7 @@ from: in other desktops it's gone, here slynxclip keeps it, texts, pictures and 
 Passwords never stay: what a password manager marks as one goes with its program.
 
 If you want, it remembers the last copied texts, in memory only, never on disk: switch it on in
-[slynxsys → Programs → slynxclip](page:desktop/programs/slynxclip). slynxcontrol then shows them,
+[slynxsys → slynxbar → Widgets → Clipboard](page:desktop/programs/slynxbar/Widgets). slynxcontrol then shows them,
 a click copies one again.
 
 ## slynx-keyring: your programs' secrets
@@ -331,8 +341,9 @@ set in [slynxsys → System → Power](page:system/power)), when the lid closes,
 machine sleeps. It shows your desktop's picture with a line to write your password on, in a colour
 that stands out from what's behind it, and says so when Caps Lock is on. The eye at the end of the
 line shows what you typed (hidden again after every try and with Esc). When the system has fortune
-(bsd-games, fortune-mod), one waits under the line, a new one every time (off in [slynxsys →
-Programs → slynxlock](page:desktop/programs/slynxlock)). Your password opens it
+(bsd-games, fortune-mod), one waits under the line, a new one every time. In [slynxsys →
+Programs → slynxlock](page:desktop/programs/slynxlock) you pick its collections, only fortunes with
+certain words ("Twain, Wilde"), the MOTD (/etc/motd) instead, or nothing. Your password opens it
 again.
 
 ## slynxnote: notifications

@@ -434,7 +434,7 @@ static const char *have(const char *prog, const char *what, char *buf, size_t n)
 
 /* the page in folds, as millerX's Settings has its tabs ("folds, absolutely
  * folds"): one open at a time, Look first */
-enum { MF_LOOK, MF_UNLEASH, MF_THUMBS, MF_FOLDERS, MF_PROGRAMS, MF_TOOLS, MF_NETWORK, MF_N };
+enum { MF_LOOK, MF_UNLEASH, MF_THUMBS, MF_FOLDERS, MF_PROGRAMS, MF_TOOLS, MF_NETWORK, MF_TRASH, MF_N };
 #define MF_GROUP(i) (40 + (i))
 static SxWidget *MF[MF_N];
 static SysForm *MFORM;
@@ -579,6 +579,17 @@ static void build_miller(SysForm *f)
     NB_SAID = sx_label_new(win, "", SX_LABEL_NORMAL);
     form_row(f, NULL, NB_SAID);
     nb_read();
+
+    /* the trash: in the toolbar, in the bookmarks, a cat or the bin (brobr: one click away) */
+    miller_fold(f, MF_TRASH, N_("Trash"));
+    form_setting_check(f, N_("A trash button in the toolbar"), "miller", "trash-button", 1);
+    form_text(f, N_("A click opens the trash, a right click empties it."));
+    form_setting_check(f, N_("The trash in the bookmarks"), "miller", "trash-bookmark", 1);
+    {
+        static const char *const TI[] = { "cat", "bin" }, *const TI_NAMES[] = { N_("A cat"), N_("A bin") };
+        form_setting_choice(f, N_("Icon"), "miller", "trash-icon", TI, TI_NAMES, 2, "cat");
+    }
+    form_text(f, N_("The cat sleeps while the trash is empty and is sick when it's full."));
     form_group(f, 0);
     miller_folds_show();
 }
@@ -587,7 +598,7 @@ const SysPage page_miller = {
     .area = N_("Desktop"), .name = N_("millerSX"), .id = "desktop/programs/millersx",
     .words = "millersx files file manager miller columns hidden folders first sort width thumbnails gallery "
              "size names ffmpeg pdftoppm pdf video compare meld diff unleash git automount network servers "
-             "bookmarks sftp smb rsh trusted",
+             "bookmarks sftp smb rsh trusted trash bin cat",
     .about = "The file manager: what it shows when it opens.",
     .build = build_miller, .load = form_theme_load, .apply = form_theme_apply,
 };
@@ -688,44 +699,80 @@ const SysPage page_shot = {
     .build = build_shot, .load = form_theme_load, .apply = form_theme_apply,
 };
 
-/* slynxclip: the clipboard keeper; its history, off unless switched on */
-static void build_clip(SysForm *f)
+/* slynxlock: the locked screen, what it shows besides the password line (when it locks: Power).
+ * Under the line: a fortune, or the MOTD, or nothing; the fortune from the collections ticked here
+ * (none: fortune's own) and only with the words given (SCerovec: "-m Twain") */
+static SxWidget *LOCK_FROM, *LOCK_WORDS, *LOCK_COLL[64];
+static int LOCK_N;
+
+static void lock_grey(void)
 {
-    form_heading(f, N_("History"));
-    form_setting_check(f, N_("Remember copied texts"), "clip", "history", 0);
-    form_setting_number(f, N_("Keep"), "clip", "keep", 5, 100, N_("texts"), 20);
-    form_text(f, N_("In memory only, never on disk; slynxcontrol shows the last ones, a click copies one again. "
-                 "Switched off, they are forgotten at once."));
-    form_column(f, 1);
-    form_heading(f, N_("Always"));
-    form_text(f, N_("What you copy stays when the program you copied from closes. Passwords never stay: what a "
-                 "password manager marks as one goes with its program."));
+    int on = sx_setting_bool("lock", "fortune", 1);
+    const char *src = sx_setting_get("lock", "text");
+    int fortune = on && !(src && !strcmp(src, "motd"));
+    if (LOCK_FROM)
+        sx_widget_disable(LOCK_FROM, !on);
+    if (LOCK_WORDS)
+        sx_widget_disable(LOCK_WORDS, !fortune);
+    for (int i = 0; i < LOCK_N; i++)
+        sx_widget_disable(LOCK_COLL[i], !fortune);
 }
 
-const SysPage page_clip = {
-    .area = N_("Desktop"), .name = N_("slynxclip"), .id = "desktop/programs/slynxclip",
-    .words = "slynxclip clipboard copy paste history keep manager",
-    .about = "The clipboard keeper: what you copied stays; its history, if you want one.",
-    .build = build_clip, .load = form_theme_load, .apply = form_theme_apply,
-};
+static void lock_on_set(SysForm *f, const char *var)
+{
+    (void) f;
+    if (!strcmp(var, "fortune") || !strcmp(var, "text"))
+        lock_grey();
+}
 
-/* slynxlock: the locked screen, what it shows besides the password line (when it locks: Power) */
+static void lock_load(SysForm *f)
+{
+    form_theme_load(f);
+    lock_grey();
+}
+
 static void build_lock(SysForm *f)
 {
+    static char names[64][64], labels[64][80];
+    LOCK_FROM = LOCK_WORDS = NULL;
+    form_theme_on_set(f, lock_on_set);
     form_heading(f, N_("Widgets"));
-    form_setting_toggle(f, N_("Fortune"), "lock", "fortune", 1);     /* under the line; off: not even run */
+    form_setting_toggle(f, N_("A text under the line"), "lock", "fortune", 1);   /* off: not even run */
+    static const char *const FROM[] = { "fortune", "motd" },
+                             *const FROM_NAMES[] = { N_("A fortune"), N_("The MOTD (/etc/motd)") };
+    form_setting_choice(f, N_("From"), "lock", "text", FROM, FROM_NAMES, 2, "fortune");
+    LOCK_FROM = form_bound_widget(f);
+    char fp[PATH_MAX];
+    int have = sx_which("fortune", fp, sizeof fp) || access("/usr/games/fortune", X_OK) == 0;
+    LOCK_N = have ? sx_fortune_collections(names, 64) : 0;
+    if (!have)
+        form_text(f, N_("fortune isn't installed (bsd-games or fortune-mod): no fortune then."));
+    else {
+        form_text(f, N_("Its collections; none ticked: as fortune picks. The ones ending in -o are offensive."));
+        for (int i = 0; i < LOCK_N; i++) {
+            char key[80];
+            snprintf(labels[i], sizeof labels[i], "%.63s", names[i]);
+            snprintf(key, sizeof key, "fortune-%.63s", names[i]);
+            form_setting_check(f, labels[i], "lock", key, 0);
+            LOCK_COLL[i] = form_bound_widget(f);
+        }
+        form_setting_text(f, N_("Only with the words"), "lock", "fortune-words", N_("e.g. Twain, Wilde"), "");
+        LOCK_WORDS = form_bound_widget(f);
+        form_text(f, N_("Several: a comma between them. Each lock picks one of the fortunes with them."));
+    }
+    lock_grey();
     form_column(f, 1);                  /* the second column: room for more later */
 }
 
 const SysPage page_lock = {
     .area = N_("Desktop"), .name = N_("slynxlock"), .id = "desktop/programs/slynxlock",
-    .words = "slynxlock lock screen locked password fortune cookie quote bsd-games",
+    .words = "slynxlock lock screen locked password fortune cookie quote bsd-games motd collections words twain",
     .about = "The locked screen: what it shows besides the password line.",
-    .build = build_lock, .load = form_theme_load, .apply = form_theme_apply,
+    .build = build_lock, .load = lock_load, .apply = form_theme_apply,
 };
 
-/* ---- slynxcal's holidays: Fetch now (only here: slynxcal never goes online). This year and the
- * next of the country, from Nager.Date (free for non-commercial use; only the country and the year
+/* ---- slynxcal's holidays: Fetch now (only here: slynxcal never goes online). Last year, this
+ * year and the next of the country (three months shown can reach into the years around), from Nager.Date (free for non-commercial use; only the country and the year
  * go out), into ~/.cache/slynx/holidays/CC-YEAR.json ---- */
 static struct {
     int busy, year, step;
@@ -786,11 +833,11 @@ static void hol_got(SxApp *a, int code, const char *out, void *data)
 
 static void hol_next(SxApp *a)
 {
-    if (HF.step == 2) {                 /* this year and the next: done */
+    if (HF.step == 3) {                 /* last year, this one and the next: done */
         HF.busy = 0;
         char msg[160];
-        snprintf(msg, sizeof msg, _("Holidays for %s fetched: %d and %d. slynxcal shows them from when it opens next."),
-                 HF.cc, HF.year, HF.year + 1);
+        snprintf(msg, sizeof msg, _("Holidays for %s fetched: %d to %d. The calendar shows them from when it opens next."),
+                 HF.cc, HF.year, HF.year + 2);
         sys_status(msg);
         return;
     }
@@ -817,26 +864,30 @@ static void on_hol_fetch(SxWidget *w, void *data)
     time_t now = time(NULL);
     struct tm t;
     localtime_r(&now, &t);
-    HF.year = t.tm_year + 1900, HF.step = 0, HF.busy = 1;
+    HF.year = t.tm_year + 1900 - 1, HF.step = 0, HF.busy = 1;
     sys_status(_("Fetching the holidays …"));
     hol_next(w->win->app);
 }
 
-/* slynxcal: the month beside the bar's clock (a click on it); the clock's 12 or 24 hours too */
-static void build_cal(SysForm *f)
+/* slynxbar → Widgets → Clock: the clock, and the calendar a click on it opens (slynxcal, its own
+ * small program; its settings in ~/.config/slynx/cal) */
+static void clock_settings(SysForm *f)
 {
-    static const char *const HOURS[] = { "24", "12" },
-                             *const HOURS_NAMES[] = { N_("24 hours (14:05)"), N_("12 hours (2:05 PM)") };
-    form_heading(f, N_("Clock"));
-    form_setting_choice(f, N_("Time"), "cal", "hours", HOURS, HOURS_NAMES, 2, "24");
+    static const char *const CLOCK[] = { "time", "date", "seconds" },
+                             *const CLOCK_NAMES[] = { N_("Time (14:05)"), N_("Date and time (Fri 27 Nov  14:05)"),
+                                                      N_("With seconds (14:05:09)") };
+    form_setting_choice(f, N_("Shows"), "bar", "clock", CLOCK, CLOCK_NAMES, 3, "date");
+    const char *old = sx_setting_get("cal", "hours");  /* before the switch: hours = 12 */
+    form_setting_toggle(f, N_("12 hours"), "cal", "12-hours", old && !strcmp(old, "12"));
     static const char *const WEEK[] = { "auto", "monday", "sunday" },
                              *const WEEK_NAMES[] = { N_("As the region has it"), N_("Monday"), N_("Sunday") };
-    form_heading(f, N_("Calendar"));
     form_setting_choice(f, N_("The week begins on"), "cal", "weekstart", WEEK, WEEK_NAMES, 3, "auto");
+    static const char *const MONTHS[] = { "1", "2", "3" },
+                             *const MONTHS_NAMES[] = { N_("One"), N_("Two"), N_("Three") };
+    form_setting_choice(f, N_("Months"), "cal", "months", MONTHS, MONTHS_NAMES, 3, "1");
     static const char *const APP[] = { "auto", "none" },
                              *const APP_NAMES[] = { N_("The default for calendars"), N_("None") };
     form_setting_choice(f, N_("Calendar program"), "cal", "app", APP, APP_NAMES, 2, "auto");
-    form_heading(f, N_("Holidays"));
     form_setting_check(f, N_("Show public holidays"), "cal", "holidays", 0);
     SxWidget *cc = form_setting_text_field(f, "cal", "country", N_("the locale's"), "");
     sx_entry_chars(cc, 6);
@@ -844,24 +895,8 @@ static void build_cal(SysForm *f)
     sx_widget_on_change(fetch, on_hol_fetch, NULL);
     SxWidget *two[] = { cc, fetch };
     form_line(f, N_("Country"), two, 2);
-    form_text(f, N_("Off unless switched on. Fetch now gets this year's and next year's holidays of the country "
-                 "(two letters, GR; empty: the locale's) from Nager.Date (nagerholidays.com, free for "
-                 "non-commercial use); only the country and the year are sent. slynxcal itself never goes "
-                 "online: a new year comes when you press Fetch now again."));
-    form_column(f, 1);
-    form_heading(f, N_("On the bar"));
-    form_text(f, N_("A click on slynxbar's clock: the month, beside the bar; the wheel or ‹ › for the months "
-                 "before and after, a click on the month's name back to today; Escape or a click outside "
-                 "closes it. A right click on the clock: this page. The default for calendars is set under "
-                 "Defaults (text/calendar); if there is one, its button is under the month."));
+    form_text(f, N_("Fetch holidays from Nager.Date (nagerholidays.com, free for non-commercial use)."));
 }
-
-const SysPage page_cal = {
-    .area = N_("Desktop"), .name = N_("slynxcal"), .id = "desktop/programs/slynxcal",
-    .words = "slynxcal calendar month week clock 12 24 hours am pm date",
-    .about = "The month beside the bar's clock, and how the clock tells the time.",
-    .build = build_cal, .load = form_theme_load, .apply = form_theme_apply,
-};
 
 /* slynxbar: up to four bars, all alike (bar 1 is only the one there from the start), each at an
  * edge, each with what it shows. Settings: ~/.config/slynx/bar, bar2, bar3, bar4 (apps/bar/bar.c),
@@ -894,7 +929,7 @@ static const int WIDGETS[] = { L_MENU, L_WINDOWS, L_TRAY, L_DESKS, L_BAT, L_NET,
 static const char *widget_name(int kind)
 {
     switch (kind) {
-    case L_MENU:    return _("Menu (the S)");
+    case L_MENU:    return _("Menu");
     case L_WINDOWS: return _("Open windows");
     case L_TRAY:    return _("Tray");
     case L_DESKS:   return _("Workspaces");
@@ -1359,48 +1394,266 @@ static void on_widget_page(SxWidget *w, void *data)
     sys_go(data);
 }
 
-static void widget_link(SysForm *f, const char *label, const char *page)
+/* each widget's icon on this page (slynx's own, the bar's where it has one) */
+static const char *widget_icon(int kind)
+{
+    switch (kind) {
+    case L_MENU:    return "slynxnav";
+    case L_TRAY:    return "applications-other";
+    case L_CLOCK:   return "appointment-soon";
+    case L_DESKS:   return "user-desktop";
+    case L_BAT:     return "slynxbar-battery-3";
+    case L_NET:     return "slynxbar-wifi-4";
+    case L_SND:     return "slynxbar-sound-3";
+    case L_KBD:     return "slynxsys-input";
+    case L_MUSIC:   return "slynxbar-music";
+    case L_CLIP:    return "slynxbar-clipboard";
+    default:        return "slynxbar";
+    }
+}
+
+/* Music's dropdowns, each saved in bar's file: what is chosen, its value; with "other", the last
+ * entry (Elsewhere…, Other…) shows a field for one's own, and only then */
+#define PK_MAX 48
+typedef struct {
+    SysForm *form;
+    const char *key;
+    SxWidget *dd, *field;               /* field: NULL without "other" */
+    int n, other;
+    int group;                          /* with "other": the field's line, shown only with it */
+    int (*same)(const char *a, const char *b);
+    char val[PK_MAX][128], name[PK_MAX][96];
+    int busy;
+} Pick;
+
+static Pick PREF, MPDP, EDIT;           /* Preferred player, MPD, Playlist editor */
+
+static int same_exact(const char *a, const char *b)
+{
+    return !strcmp(a, b);
+}
+
+/* slynxsys saves a desktop id ("org.kde.elisa"), the bar's menu the bus name's ("elisa"): the same */
+static int prefer_same(const char *a, const char *b)
+{
+    if (!*a || !*b)
+        return !*a && !*b;
+    const char *da = strrchr(a, '.'), *db = strrchr(b, '.');
+    return !strcasecmp(a, b) || !strcasecmp(da ? da + 1 : a, db ? db + 1 : b);
+}
+
+static void pick_add(Pick *k, const char *val, const char *name)
+{
+    if (k->n >= PK_MAX)
+        return;
+    snprintf(k->val[k->n], sizeof k->val[0], "%s", val);
+    snprintf(k->name[k->n], sizeof k->name[0], "%s", name);
+    k->n++;
+}
+
+static void pick_items(Pick *k, int sel)
+{
+    const char *items[PK_MAX];
+    for (int i = 0; i < k->n; i++)
+        items[i] = k->name[i];
+    sx_dropdown_set_items(k->dd, items, k->n, sel);
+}
+
+static void pick_show(Pick *k)
+{
+    if (!k->dd)
+        return;
+    const char *v = sx_setting_get("bar", k->key);
+    if (!v)
+        v = "";
+    int last = k->other ? k->n - 1 : k->n, sel = -1;
+    for (int i = 0; i < last && sel < 0; i++)
+        if (k->same(v, k->val[i]))
+            sel = i;
+    k->busy = 1;
+    if (sel < 0 && k->other) {          /* one's own: the field with it */
+        sel = k->n - 1;
+    } else if (sel < 0) {               /* not in the list (set in the bar's menu): its name added */
+        pick_add(k, v, v);
+        sel = k->n - 1;
+        pick_items(k, sel);
+    }
+    sx_dropdown_set(k->dd, sel);
+    if (k->field) {
+        sx_entry_set(k->field, sel == k->n - 1 ? v : "");
+        form_show_group(k->form, k->group, sel == k->n - 1);
+    }
+    k->busy = 0;
+}
+
+static void pick_put(Pick *k)
+{
+    int sel = sx_dropdown_get(k->dd);
+    const char *v = k->field && sel == k->n - 1 ? sx_entry_get(k->field) : sel >= 0 ? k->val[sel] : "";
+    if (*v)
+        sx_setting_put("bar", k->key, v);
+    else
+        sx_setting_remove("bar", k->key);
+    form_changed(k->form);
+}
+
+static void on_pick(SxWidget *w, void *data)
+{
+    Pick *k = data;
+    if (k->busy)
+        return;
+    if (k->field) {
+        int own = sx_dropdown_get(w) == k->n - 1;
+        form_show_group(k->form, k->group, own);
+        if (own)
+            sx_window_focus(form_window(k->form), k->field);
+    }
+    pick_put(k);
+}
+
+static void on_pick_text(SxWidget *w, void *data)
+{
+    (void) w;
+    Pick *k = data;
+    if (!k->busy && sx_dropdown_get(k->dd) == k->n - 1)
+        pick_put(k);
+}
+
+/* the items are in k already (with "other": its name last) */
+static void pick_row(SysForm *f, Pick *k, const char *label, const char *placeholder)
+{
+    SxWindow *win = form_window(f);
+    k->form = f;
+    const char *items[PK_MAX];
+    for (int i = 0; i < k->n; i++)
+        items[i] = k->name[i];
+    k->dd = sx_dropdown_new(win, items, k->n, 0);
+    sx_widget_on_change(k->dd, on_pick, k);
+    form_line(f, label, &k->dd, 1);
+    if (k->other) {                     /* its own line under it, in a group of its own */
+        k->field = sx_entry_new(win, "", _(placeholder));
+        sx_entry_live(k->field, 1);
+        sx_entry_chars(k->field, 20);
+        sx_widget_on_change(k->field, on_pick_text, k);
+        form_group(f, k->group);
+        form_line(f, NULL, &k->field, 1);
+        form_group(f, 0);
+    }
+    pick_show(k);
+}
+
+static void music_rows(SysForm *f)
+{
+    int na = 0;
+    SxProgram **all = sx_programs_load(&na);
+    /* Preferred player: the last one playing, music and video players, browsers, MPD if installed */
+    PREF = (Pick) { .key = "music-prefer", .same = prefer_same };
+    pick_add(&PREF, "", _("The last one playing"));
+    static const char *const KINDS[] = { "audio/mpeg", "video/mp4", "x-scheme-handler/https" };
+    for (int t = 0; t < 3; t++) {
+        SxProgram **out = NULL;
+        int n = sx_programs_for(all, na, KINDS[t], &out);
+        for (int i = 0; i < n; i++) {
+            char id[128];
+            snprintf(id, sizeof id, "%s", out[i]->id);
+            char *dot = strstr(id, ".desktop");
+            if (dot)
+                *dot = 0;
+            int seen = 0;
+            for (int j = 1; j < PREF.n && !seen; j++)
+                seen = !strcmp(PREF.val[j], id);
+            if (!seen)
+                pick_add(&PREF, id, out[i]->name);
+        }
+        free(out);
+    }
+    if (sx_in_path("mpd"))
+        pick_add(&PREF, "mpd", "MPD");
+    pick_row(f, &PREF, N_("Preferred player"), NULL);
+    /* MPD: on this computer (if installed), off, or elsewhere (an address) */
+    MPDP = (Pick) { .key = "mpd", .same = same_exact, .other = 1, .group = 20 };
+    pick_add(&MPDP, "", _("On this computer"));
+    pick_add(&MPDP, "off", _("Off"));
+    pick_add(&MPDP, "", _("Elsewhere…"));
+    pick_row(f, &MPDP, N_("MPD"), N_("host:port"));
+    /* Playlist editor: MPD's clients installed (their description says MPD), the terminal ones by
+     * name (they open in your terminal), or a command of one's own */
+    EDIT = (Pick) { .key = "music-editor", .same = same_exact, .other = 1, .group = 21 };
+    pick_add(&EDIT, "", _("None"));
+    for (int i = 0; i < na; i++) {
+        const SxProgram *pr = all[i];
+        const char *c = pr->comment ? pr->comment : "", *nm = pr->name ? pr->name : "";
+        if (strcasestr(c, "MPD") || strcasestr(c, "Music Player Daemon") || strcasestr(nm, "MPD"))
+            pick_add(&EDIT, pr->id, nm);
+    }
+    static const char *const TERM[] = { "ncmpcpp", "ncmpc", "vimpc" };
+    for (int i = 0; i < 3; i++)
+        if (sx_in_path(TERM[i])) {
+            char v[64];
+            snprintf(v, sizeof v, "terminal:%s", TERM[i]);
+            pick_add(&EDIT, v, TERM[i]);
+        }
+    pick_add(&EDIT, "", _("Other…"));
+    pick_row(f, &EDIT, N_("Playlist editor"), N_("a command"));
+    sx_programs_free(all, na);
+}
+
+/* a widget's block, like Documentation → Programs: its icon left, its name beside it, and under the
+ * name what it has here (a way to its page, or a word); its settings, if any, follow under it */
+static void widget_block(SysForm *f, int kind, SxWidget *beside)
+{
+    SxWindow *win = form_window(f);
+    char name[96];
+    snprintf(name, sizeof name, "%s%s", widget_name(kind), kind == L_CLOCK ? "/slynxcal" : kind == L_MENU ? "/slynxnav" : kind == L_CLIP ? "/slynxclip" : kind == L_MUSIC ? "/slynxmpw" : "");
+    SxWidget *stack[2] = { sys_name_new(win, name), beside };
+    form_indent(f, 0);
+    form_beside(f, sys_icon_new(win, widget_icon(kind), 40), stack, beside ? 2 : 1);
+    form_indent(f, 40);                 /* its settings beside the icon, as the name */
+}
+
+static SxWidget *widget_link(SysForm *f, const char *label, const char *page)
 {
     SxWidget *b = sx_button_new(form_window(f), _(label), SX_BUTTON_NORMAL);
     sx_widget_on_change(b, on_widget_page, (void *) page);
-    form_line_left(f, &b, 1);
+    return b;
 }
 
+/* the Widgets tab, in this order (the open windows' settings are on the Bars tab, for all bars) */
 static void build_widgets(SysForm *f)
 {
+    static const int ORDER[] = { L_MENU, L_TRAY, L_CLOCK, L_DESKS, L_CLIP, L_MUSIC, L_BAT, L_NET, L_SND, L_KBD };
     form_column(f, 0);
-    static const char *const CLOCK[] = { "time", "date", "seconds" },
-                             *const CLOCK_NAMES[] = { N_("Time (14:05)"), N_("Date and time (Fri 27 Nov  14:05)"),
-                                                      N_("With seconds (14:05:09)") };
-    static const char *const HOURS[] = { "24", "12" },
-                             *const HOURS_NAMES[] = { N_("24 hours (14:05)"), N_("12 hours (2:05 PM)") };
-    form_text(f, N_("To be expanded."));
-    for (int k = 0; k < N_WIDGETS; k++) {
-        form_heading(f, widget_name(WIDGETS[k]));
-        switch (WIDGETS[k]) {
-        case L_MENU:    widget_link(f, N_("slynxnav…"), "desktop/slynxnav"); break;
-        case L_WINDOWS:
-            form_setting_toggle(f, N_("Grouping: one button per program"), "bar", "group", 0);
-            form_setting_toggle(f, N_("Windows of all workspaces"), "bar", "all-desks", 0);
-            if (sx_setting_int("wm", "workspaces", 1, 1, 8) < 2) {     /* one workspace: nothing to show */
-                sx_widget_disable(form_bound_widget(f), 1);
-                form_text(f, N_("You have one workspace: Appearance → Workspaces sets more."));
-            }
+    for (unsigned k = 0; k < sizeof ORDER / sizeof ORDER[0]; k++) {
+        int kind = ORDER[k];
+        if (k)
+            form_gap(f);
+        switch (kind) {
+        case L_MENU:  widget_block(f, kind, widget_link(f, N_("slynxnav…"), "desktop/slynxnav")); break;
+        case L_TRAY:  widget_block(f, kind, sx_label_new(form_window(f), _("Is present."), SX_LABEL_DIM)); break;
+        case L_CLOCK: widget_block(f, kind, NULL); clock_settings(f); break;
+        case L_DESKS:
+            widget_block(f, kind, NULL);
+            form_setting_toggle(f, N_("Windows on workspace hover"), "bar", "desk-flyout", 0);
             break;
-        case L_DESKS:   form_setting_toggle(f, N_("Windows on workspace hover"), "bar", "desk-flyout", 0); break;
-        case L_BAT:     widget_link(f, N_("Power…"), "system/power"); break;
-        case L_NET:     widget_link(f, N_("Network…"), "system/network"); break;
-        case L_SND:     widget_link(f, N_("Sound…"), "system/sound"); break;
-        case L_KBD:     widget_link(f, N_("Input…"), "system/input"); break;
-        case L_MUSIC:   widget_link(f, N_("Keys…"), "system/keys"); break;
-        case L_CLIP:    widget_link(f, N_("slynxclip…"), "desktop/programs/slynxclip"); break;
-        case L_CLOCK:
-            form_setting_choice(f, N_("Shows"), "bar", "clock", CLOCK, CLOCK_NAMES, 3, "date");
-            form_setting_choice(f, N_("Time"), "cal", "hours", HOURS, HOURS_NAMES, 2, "24");   /* slynxcal's too */
+        case L_BAT:   widget_block(f, kind, widget_link(f, N_("Power…"), "system/power")); break;
+        case L_NET:   widget_block(f, kind, widget_link(f, N_("Network…"), "system/network")); break;
+        case L_SND:   widget_block(f, kind, widget_link(f, N_("Sound…"), "system/sound")); break;
+        case L_KBD:   widget_block(f, kind, widget_link(f, N_("Input…"), "system/input")); break;
+        case L_MUSIC:                   /* with two players: this one whenever it is there (or the music menu) */
+            widget_block(f, kind, widget_link(f, N_("Keys…"), "system/keys"));
+            form_setting_toggle(f, N_("Buttons on the bar"), "bar", "music-buttons", 0);
+            music_rows(f);
             break;
-        default:        break;          /* the tray: nothing to set */
+        case L_CLIP:                    /* slynxclip, the clipboard keeper: its history, off unless switched on */
+            widget_block(f, kind, NULL);
+            form_setting_toggle(f, N_("Remember copied texts"), "clip", "history", 0);
+            form_setting_number(f, N_("Keep"), "clip", "keep", 5, 100, N_("texts"), 20);
+            form_text(f, N_("In memory only, never on disk."));
+            break;
+        default:      break;
         }
     }
+    form_indent(f, 0);
 }
 
 enum { TAB_BARS = 1, TAB_WIDGETS = 2 };
@@ -1429,6 +1682,15 @@ static void build_bar(SysForm *f)
     build_widgets(f);
     form_tab(f, TAB_BARS);
     form_column(f, FORM_TOP);
+    /* for all bars, on top: the open windows' settings (in bar 1's file); a line, then each bar */
+    form_heading(f, N_("All bars: open windows"));
+    form_setting_toggle(f, N_("Grouping: one button per program"), "bar", "group", 0);
+    form_setting_toggle(f, N_("Windows of all workspaces"), "bar", "all-desks", 0);
+    if (sx_setting_int("wm", "workspaces", 1, 1, 8) < 2) {     /* one workspace: nothing to show */
+        sx_widget_disable(form_bound_widget(f), 1);
+        form_text(f, N_("You have one workspace: Appearance → Workspaces sets more."));
+    }
+    form_wide(f, sx_rule_new(win));
     static const char *const NAMES[MAX_BARS] = { N_("Bar 1"), N_("Bar 2"), N_("Bar 3"), N_("Bar 4") };
     for (int i = 0; i < MAX_BARS; i++) {
         BP.pick[i] = sx_radio_new(win, _(NAMES[i]), 98, i + 1 == BP.shown);
@@ -1470,6 +1732,9 @@ static void build_bar(SysForm *f)
 static void load_bar(SysForm *f)
 {
     form_theme_load(f);                 /* the settings, read anew */
+    pick_show(&PREF);
+    pick_show(&MPDP);
+    pick_show(&EDIT);
     form_show_tab(f, BAR_TAB);
     bar_names();
     if (BP.apps)
@@ -1567,7 +1832,7 @@ static int apply_bar(SysForm *f, char *msg, int len)
 
 const SysPage page_bar = {
     .area = N_("Desktop"), .name = N_("slynxbar"), .id = "desktop/programs/slynxbar",
-    .words = "slynxbar bar panel taskbar tray clock date time seconds workspaces network wifi vpn sound volume "
+    .words = "slynxbar bar panel taskbar tray clock date time seconds slynxcal slynxclip copy paste history keep calendar month months week holidays 12 24 hours am pm workspaces network wifi vpn sound volume "
              "clipboard autohide hide bottom top left right edge size height width standing smart intelligent "
              "widgets music player keyboard layout grouping hours "
              "auto visible menu launchers windows several second",
@@ -1587,10 +1852,10 @@ static const SysTab PROGRAM_TABS[] = {
     { "millerSX", &page_miller, NULL },
     { "slynxedit", &page_edit, NULL },
     { "slynxshot", &page_shot, NULL },
-    { "slynxclip", &page_clip, NULL },
-    { "slynxcal", &page_cal, NULL },
     { "slynxlock", &page_lock, NULL },
+#ifndef SLYNX_NO_KEYRING                /* -Dkeyring=disabled: no vault */
     { "slynxvault", &page_vault, NULL },
+#endif
 };
 
 const SysPage page_programs = {

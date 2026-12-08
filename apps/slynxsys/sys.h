@@ -196,6 +196,14 @@ SysForm *sys_dialog_form(SysDialog *d);             /* build into it with the fo
 void *sys_dialog_data(SysDialog *d);
 /* a button in the strip at the bottom, from the right; cb gets the dialog as its data */
 SxWidget *sys_dialog_button(SysDialog *d, const char *text, int style, void (*cb)(SxWidget *w, void *data));
+
+/* one of slynx's own icons as a widget, px tall at scale 1 (its letter if there is none): the
+ * blocks of Documentation → Programs and of slynxbar → Widgets (pages/docs.c) */
+SxWidget *sys_icon_new(SxWindow *win, const char *name, int px);
+/* a name in the heading font as there: a slynx program's own part ("cal" of "Clock/slynxcal") in
+ * the accent, the rest plain */
+SxWidget *sys_name_new(SxWindow *win, const char *name);
+void form_indent(SysForm *f, int icon_px);          /* rows beside a block's icon, not under it */
 void sys_dialog_ready(SysDialog *d);                /* built: lay it out and show it */
 void sys_dialog_status(SysDialog *d, const char *text);
 void sys_dialog_raise(SysDialog *d);                /* already open: to the front */

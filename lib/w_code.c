@@ -28,12 +28,19 @@
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/time.h>
 #include <X11/keysym.h>
 
 enum { T_TEXT, T_KEYWORD, T_TYPE, T_STRING, T_COMMENT, T_NUMBER, T_PREPROC, T_TAG };
 enum { L_NONE, L_C, L_SHELL, L_PYTHON, L_PHP, L_JS, L_CSS, L_HTML, L_LUA, L_MARKDOWN, L_JSON, L_CONF, L_DIFF,
-       L_PERL, L_YAML, L_SQL, L_RUST, L_GO, L_LINES };
+       L_PERL, L_YAML, L_SQL, L_RUST, L_GO, L_BBCODE, L_LINES };
+
+/* the colours to choose by hand (slynxedit: a right click on a file's tab), in the order above;
+ * L_LINES is slynxsys' own (settings files) and not offered */
+static const char *const LANG_NAMES[] = { N_("Plain text"), "C", "Shell", "Python", "PHP", "JavaScript", "CSS", "HTML",
+                                          "Lua", "Markdown", "JSON", N_("Settings (conf, ini)"), "Diff", "Perl", "YAML",
+                                          "SQL", "Rust", "Go", N_("BBCode (forums)") };
 
 typedef struct {
     int insert;                     /* 1 inserted, 0 deleted */
@@ -653,6 +660,35 @@ static int tokenize(Code *c, int l, int st, unsigned char *kinds)
         if (k < n)
             memset(kinds, s[k] == '#' ? T_COMMENT : T_KEYWORD, (size_t) n);
         return 0;
+    }
+    if (c->lang == L_BBCODE) {          /* [tags] in the tag colour, all inside [QUOTE]…[/QUOTE] in the accent (st: how deep) */
+        while (i < n) {
+            if (s[i] == '[') {
+                int k = i + 1, close = k < n && s[k] == '/';
+                if (close)
+                    k++;
+                int w0 = k;
+                while (k < n && (isalnum((unsigned char) s[k]) || s[k] == '*'))
+                    k++;
+                int wl = k - w0;
+                if (wl > 0 && k < n && (s[k] == ']' || (!close && s[k] == '='))) {
+                    const char *e = memchr(s + k, ']', (size_t) (n - k));
+                    if (e) {
+                        int end = (int) (e - s) + 1;
+                        int quote = wl == 5 && !strncasecmp(s + w0, "quote", 5);
+                        if (quote && close && st > 0)
+                            st--;
+                        memset(kinds + i, T_TAG, (size_t) (end - i));
+                        if (quote && !close && st < 250)
+                            st++;
+                        i = end;
+                        continue;
+                    }
+                }
+            }
+            kinds[i++] = st > 0 ? T_KEYWORD : T_TEXT;     /* quoted: the theme's main colour */
+        }
+        return st;
     }
     if (c->lang == L_MARKDOWN) {
         if (n && s[0] == '#')
@@ -2052,6 +2088,7 @@ void sx_code_lang(SxWidget *w, const char *filename)
         { "md", L_MARKDOWN }, { "diff", L_DIFF }, { "patch", L_DIFF }, { "conf", L_CONF }, { "ini", L_CONF }, { "toml", L_CONF }, { "cfg", L_CONF },
         { "build", L_PYTHON }, { "txt", L_NONE },
         { "SlackBuild", L_SHELL }, { "info", L_SHELL }, { "pl", L_PERL }, { "pm", L_PERL }, { "yml", L_YAML },
+        { "bbcode", L_BBCODE },
         { "yaml", L_YAML }, { "sql", L_SQL }, { "rs", L_RUST }, { "go", L_GO }, { "tsx", L_JS }, { "jsx", L_JS },
     };
     c->lang = L_NONE;
@@ -2388,6 +2425,32 @@ void sx_code_wrap(SxWidget *w, int on)
         c->left = 0;
     follow(c);
     sx_widget_redraw(w);
+}
+
+int sx_code_lang_count(void)
+{
+    return (int) (sizeof LANG_NAMES / sizeof LANG_NAMES[0]);
+}
+
+const char *sx_code_lang_name(int i)
+{
+    return i >= 0 && i < sx_code_lang_count() ? _(LANG_NAMES[i]) : "";
+}
+
+void sx_code_set_lang(SxWidget *w, int i)
+{
+    Code *c = (Code *) w;
+    if (i < 0 || i >= sx_code_lang_count())
+        return;
+    c->lang = i;
+    c->state_ok = 0;
+    sx_widget_redraw(w);
+}
+
+int sx_code_get_lang(SxWidget *w)
+{
+    int l = ((Code *) w)->lang;
+    return l < sx_code_lang_count() ? l : -1;     /* slynxsys' settings colours: none of the list */
 }
 
 void sx_code_settings(SxWidget *w)

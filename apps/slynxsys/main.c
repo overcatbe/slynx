@@ -114,6 +114,9 @@ void sys_keyring_marks(void)
 {
     if (!SYS || !SYS->alert)
         return;
+#ifdef SLYNX_NO_KEYRING
+    return;                             /* built without the keyring: nothing to switch on */
+#endif
     int ours = sys_keyring_ours(), sec = -1;
     for (int i = 0; i < N_PAGES; i++)
         if (!strcmp(PAGES[i]->id, "security"))

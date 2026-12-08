@@ -3011,7 +3011,7 @@ static void key_action(int a)
     else if (!strcmp(id, "control"))
         start_control();                /* its own key (no Super key on that keyboard) */
     else if (!strcmp(id, "terminal"))
-        sx_spawn_terminal(NULL, getenv("HOME"));
+        sx_spawn_terminal(NULL, NULL);  /* no folder: slynxterm's Start in (home, as it comes) */
     else if (!strcmp(id, "files"))
         start_menu_with("--files");
     else if (!strcmp(id, "lock"))

@@ -97,6 +97,7 @@ static struct {
     int sh_s, sh_tasks, sh_tray;        /* … so each is on it or not */
     int sh_desks, sh_net, sh_snd, sh_clip, sh_clock, sh_bat, sh_kbd, sh_music;
     int grouping;                       /* the windows: one button per program */
+    int music_buttons;                  /* the music: ⏮ ⏯ ⏹ ⏭ on the bar, beside its title */
     int desk_flyout;                    /* the mouse resting on a workspace's number: its windows, small */
     int all_desks;                      /* every bar: the other workspaces' windows too (bar 1's file) */
     char clock_mode[16];                /* time, date, seconds, none */
@@ -125,7 +126,8 @@ static struct {
     char win_cls[MAX_TASKS * 2][64];    /* every window on this workspace: its program, ungrouped */
     int n_wins;
     Cell *desk[MAX_DESKS];              /* the workspaces, when there are more than one */
-    int n_desks, cur_desk;
+    int n_desks, cur_desk;              /* n_desks: the numbers shown (0 without the widget) */
+    int n_ws;                           /* how many workspaces there are: which windows are here, on every bar */
     Cell *tray[MAX_TRAY];
     TrayItem tray_items[MAX_TRAY];
     int n_tray;
@@ -208,6 +210,74 @@ static int x_room(SxWidget *w)
     return k->kind == K_TASK && k->count <= 1 && w->w >= icon_px() + sx_px(B.a, 8) + r ? r : 0;
 }
 
+/* the music's buttons on the bar (music-buttons): ⏮ ⏯ ⏹ ⏭ at the cell's right end, lying bars only */
+#define MUSIC_BUTTONS 4
+static const char *const MUSIC_DO[MUSIC_BUTTONS] = { "Previous", "PlayPause", "Stop", "Next" };
+
+static int music_btn_w(void)
+{
+    return B.music_buttons && !standing() ? cell_px() * 3 / 4 : 0;
+}
+
+static int music_btn_at(SxWidget *w, int x)    /* 1 … 4 for a button under x (inside the widget), 0 none */
+{
+    int bw = music_btn_w(), x0 = w->w - MUSIC_BUTTONS * bw;
+    return bw && x >= x0 && x < w->w ? 1 + (x - x0) / bw : 0;
+}
+
+static int music_btn_can(int b)         /* what the player followed says it can do */
+{
+    const MusicPlayer *p = music_player(music_current());
+    if (!p)
+        return 0;
+    switch (b) {
+    case 1:  return p->can_prev;
+    case 2:  return p->can_play || p->can_pause;
+    case 4:  return p->can_next;
+    default: return 1;
+    }
+}
+
+static void music_btn_paint(SxWidget *w, SxCanvas *c, int hot)
+{
+    SxApp *a = B.a;
+    SxTheme *t = &a->theme;
+    const MusicPlayer *p = music_player(music_current());
+    int bw = music_btn_w(), x0 = w->x + w->w - MUSIC_BUTTONS * bw;
+    double s = icon_px() * 0.28, cy = w->y + w->h / 2.0;
+    for (int b = 1; b <= MUSIC_BUTTONS; b++) {
+        int bx = x0 + (b - 1) * bw, can = music_btn_can(b);
+        if (hot == b && can) {
+            XftColor h;
+            sx_color_mix(a, &t->surface, &t->fg, t->hover * 2, &h);
+            sx_rrect(c, &h, bx + 1, w->y + (w->h - bw) / 2 + 1, bw - 2, bw - 2, sx_px(a, t->radius));
+        }
+        const XftColor *col = can ? &t->fg : &t->dim;
+        double cx = bx + bw / 2.0, bar = s * 0.35 > 1 ? s * 0.35 : 1;
+        switch (b) {
+        case 1:                         /* ⏮ a bar, a triangle to the left */
+            sx_fill(c, col, (int) (cx - s), (int) (cy - s), (int) bar, (int) (2 * s));
+            sx_triangle(c, col, cx + s, cy - s, cx + s, cy + s, cx - s + bar, cy);
+            break;
+        case 2:                         /* ⏸ while it plays, else ▶ */
+            if (p && p->state == MUSIC_PLAYING) {
+                sx_fill(c, col, (int) (cx - s * 0.8), (int) (cy - s), (int) (s * 0.6), (int) (2 * s));
+                sx_fill(c, col, (int) (cx + s * 0.2), (int) (cy - s), (int) (s * 0.6), (int) (2 * s));
+            } else {
+                sx_triangle(c, col, cx - s * 0.7, cy - s, cx - s * 0.7, cy + s, cx + s, cy);
+            }
+            break;
+        case 3:                         /* ⏹ */
+            sx_fill(c, col, (int) (cx - s * 0.85), (int) (cy - s * 0.85), (int) (1.7 * s), (int) (1.7 * s));
+            break;
+        default:                        /* ⏭ a triangle to the right, a bar */
+            sx_triangle(c, col, cx - s, cy - s, cx - s, cy + s, cx + s - bar, cy);
+            sx_fill(c, col, (int) (cx + s - bar), (int) (cy - s), (int) bar, (int) (2 * s));
+            break;
+        }
+    }
+}
+
 static int on_x(SxWidget *w, int x)     /* x inside the widget */
 {
     int r = x_room(w);
@@ -217,6 +287,17 @@ static int on_x(SxWidget *w, int x)     /* x inside the widget */
 
 /* ---- the settings ---- */
 /* read at the start and when slynxsys says it saved them (on_settings), not looked at in between */
+
+/* the clock in 12 hours: slynxsys → slynxbar → Widgets → Clock (cal: 12-hours = on | off; before
+ * the switch it was hours = 12, still read when the switch was never touched) */
+static int hours12(void)
+{
+    const char *v = sx_setting_get("cal", "12-hours"), *old = sx_setting_get("cal", "hours");
+    if (v)
+        return !strcmp(v, "on");
+    return old && !strcmp(old, "12");
+}
+
 static void conf_read(void)
 {
     const char *P = B.prog;
@@ -249,8 +330,11 @@ static void conf_read(void)
     B.grouping = sx_setting_bool("bar", "group", 0);
     B.desk_flyout = sx_setting_bool("bar", "desk-flyout", 0);
     B.all_desks = sx_setting_bool("bar", "all-desks", 0);
-    const char *h12 = sx_setting_get("cal", "hours");   /* slynxcal's setting, the clock's too */
-    B.hours12 = h12 && !strcmp(h12, "12");
+    music_prefer(sx_setting_get("bar", "music-prefer"));    /* the music: this player whenever it is there */
+    B.music_buttons = sx_setting_bool("bar", "music-buttons", 0);
+    if (B.a)                            /* MPD: only with the widget on this bar, only with an address */
+        music_mpd(B.a, B.sh_music ? sx_setting_get("bar", "mpd") : "off", sx_setting_get("bar", "music-editor"));
+    B.hours12 = hours12();
     const char *c = sx_setting_get("bar", "clock");
     snprintf(B.clock_mode, sizeof B.clock_mode, "%s",
              c && (!strcmp(c, "time") || !strcmp(c, "seconds")) ? c
@@ -409,7 +493,7 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
         return;
     }
     if (k->kind == K_MUSIC) {           /* the music: its icon, lying also "artist – title" */
-        if (w->hover || w->pressed) {
+        if ((w->hover || w->pressed) && !(music_btn_w() && k->hot_x)) {
             sx_color_mix(a, &t->surface, &t->fg, w->pressed ? t->pressed : t->hover, &bg);
             sx_rrect(c, &bg, w->x, w->y, w->w, w->h, sx_px(a, t->radius));
         }
@@ -418,13 +502,16 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
         SxImage *note = status_icon(music_count() ? "slynxbar-music" : "slynxbar-music-none");
         if (note)                       /* no player: the note faint */
             sx_image_draw(c, note, ix, w->y + (w->h - is) / 2, is, is);
+        int room_end = w->x + w->w - MUSIC_BUTTONS * music_btn_w();
         if (!standing() && k->text[0]) {
             char fit[300];
             XftFont *f = bar_font();
             int tx = ix + is + pad;
-            sx_text_fit(a, f, k->text, w->x + w->w - pad - tx, fit, sizeof fit);
+            sx_text_fit(a, f, k->text, room_end - pad - tx, fit, sizeof fit);
             sx_text(c, f, k->active ? &t->fg : &t->dim, tx, w->y + (w->h - sx_font_height(f)) / 2, fit);
         }
+        if (music_btn_w())
+            music_btn_paint(w, c, w->hover ? k->hot_x : 0);
         return;
     }
     if (k->kind == K_KBD) {             /* the keyboard: the active layout's name */
@@ -541,6 +628,17 @@ static void cell_motion(SxWidget *w, int x, int y)
         return;
     }
     if (k->kind == K_MUSIC) {
+        int b = music_btn_at(w, x);
+        if (b != k->hot_x) {
+            k->hot_x = b;
+            sx_widget_redraw(w);
+        }
+        if (b) {
+            static const char *const TIP[] = { N_("Previous"), N_("Play / pause"), N_("Stop"), N_("Next") };
+            int bw = music_btn_w();
+            sx_tip(w, w->x + w->w - (MUSIC_BUTTONS - b + 1) * bw, w->y, bw, w->h, _(TIP[b - 1]));
+            return;
+        }
         int i = music_current();
         const MusicPlayer *p = music_player(i);
         char tip[700];
@@ -578,7 +676,7 @@ static void cell_size(SxWidget *w, int *width, int *height)
     int px = cell_px();
     if (k->kind == K_MUSIC && !standing()) {    /* the icon, the title up to 220 px */
         int tw = k->text[0] ? sx_text_width(B.a, bar_font(), k->text) : 0, most = sx_px(B.a, 220);
-        *width = k->text[0] ? icon_px() + 3 * sx_px(B.a, 6) + (tw < most ? tw : most) : px;
+        *width = (k->text[0] ? icon_px() + 3 * sx_px(B.a, 6) + (tw < most ? tw : most) : px) + MUSIC_BUTTONS * music_btn_w();
         *height = px;
         return;
     }
@@ -647,6 +745,7 @@ static void read_desks(void)
     }
     int n = (int) card(B.a->root, "_NET_NUMBER_OF_DESKTOPS", 1);
     B.cur_desk = (int) card(B.a->root, "_NET_CURRENT_DESKTOP", 0);
+    B.n_ws = n > 1 ? n : 1;             /* known with the numbers on this bar or not ("Windows of all workspaces") */
     B.n_desks = n > 1 && B.sh_desks ? (n > MAX_DESKS ? MAX_DESKS : n) : 0;    /* one: nothing to show */
     for (int i = 0; i < B.n_desks; i++) {
         B.desk[i] = cell_new(K_DESK, i);
@@ -659,7 +758,7 @@ static void read_desks(void)
 /* is this window on the workspace shown (or on every one: 0xFFFFFFFF; or says nothing)? */
 static int on_this_desk(Window w)
 {
-    if (B.n_desks < 2)
+    if (B.n_ws < 2)
         return 1;
     long d = card(w, "_NET_WM_DESKTOP", -1);
     return d < 0 || d == 0xFFFFFFFFL || d == B.cur_desk;
@@ -819,7 +918,7 @@ static void read_tasks(void)
     /* this workspace's windows; with "Windows of all workspaces" (slynxsys → slynxbar, off by
      * default) then the others', workspace by workspace: dimmed, "W2 · " before the title, a click
      * goes there. Grouped only with their own workspace's. */
-    int passes = B.all_desks && B.n_desks > 1 ? 1 + B.n_desks : 1;
+    int passes = B.all_desks && B.n_ws > 1 ? 1 + B.n_ws : 1;
     for (int pass = 0; pass < passes; pass++)
     for (unsigned long i = 0; i < n; i++) {
         int ws = pass ? pass - 1 : -1;
@@ -1064,7 +1163,7 @@ static void clip_menu(SxWidget *cell)
         sx_menu_disable(m, sx_menu_count(m) - 1);
     }
     sx_menu_add_separator(m);
-    sx_menu_add(m, _("slynxclip settings …"), on_page, "desktop/programs/slynxclip");
+    sx_menu_add(m, _("slynxclip settings …"), on_page, "desktop/programs/slynxbar/Widgets");
     menu_show(m, cell);
 }
 
@@ -1075,16 +1174,93 @@ static void on_music(SxMenu *m, int item, void *data)
     music_send(data);
 }
 
+/* MPD's playlist editor (bar: music-editor): a program's desktop id ("cantata.desktop"),
+ * terminal:NAME (in your terminal), or a command line; its name for the menu ("Open Cantata") */
+static SxProgram *editor_program(const char *id)
+{
+    int n = 0;
+    SxProgram **all = sx_programs_load(&n), *found = NULL;
+    for (int i = 0; i < n && !found; i++)
+        if (!strcmp(all[i]->id, id))
+            found = sx_program_read(all[i]->file);
+    sx_programs_free(all, n);
+    return found;
+}
+
+static void editor_name(char *out, size_t n)
+{
+    const char *ed = sx_setting_get("bar", "music-editor");
+    out[0] = 0;
+    if (!ed || !*ed)
+        return;
+    if (strstr(ed, ".desktop")) {
+        SxProgram *p = editor_program(ed);
+        snprintf(out, n, "%s", p && p->name ? p->name : ed);
+        if (p)
+            sx_program_free(p);
+        return;
+    }
+    if (!strncmp(ed, "terminal:", 9)) {
+        snprintf(out, n, "%s", ed + 9);
+        return;
+    }
+    char cmd[256];                      /* a command: the last word that isn't an option */
+    snprintf(cmd, sizeof cmd, "%s", ed);
+    for (char *tok = strtok(cmd, " \t"); tok; tok = strtok(NULL, " \t"))
+        if (tok[0] != '-') {
+            const char *base = strrchr(tok, '/');
+            snprintf(out, n, "%s", base ? base + 1 : tok);
+        }
+}
+
+static void editor_run(void)
+{
+    const char *ed = sx_setting_get("bar", "music-editor");
+    if (!ed || !*ed)
+        return;
+    if (strstr(ed, ".desktop")) {
+        SxProgram *p = editor_program(ed);
+        if (p) {
+            sx_program_run(p, NULL);
+            sx_program_free(p);
+        }
+    } else if (!strncmp(ed, "terminal:", 9)) {
+        char *argv[] = { (char *) ed + 9, NULL };
+        sx_spawn_terminal(argv, NULL);
+    } else {
+        sx_spawn_sh(ed, NULL);
+    }
+}
+
 static void on_music_raise(SxMenu *m, int item, void *data)
 {
     (void) m; (void) item; (void) data;
-    music_raise();
+    const MusicPlayer *p = music_player(music_current());
+    if (p && !strcmp(p->id, "mpd"))
+        editor_run();
+    else
+        music_raise();
 }
 
 static void on_music_pick(SxMenu *m, int item, void *data)
 {
     (void) m; (void) item;
     music_follow((int) (intptr_t) data);
+}
+
+/* "Always prefer this one": the player followed, saved for all bars (bar 1's file); again: none */
+static void on_music_prefer(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item; (void) data;
+    const MusicPlayer *p = music_player(music_current());
+    if (!p)
+        return;
+    if (music_is_preferred(p))
+        sx_setting_remove("bar", "music-prefer");
+    else
+        sx_setting_put("bar", "music-prefer", p->id);
+    sx_settings_save(B.a, "bar");       /* every bar reads it again (on_settings) */
+    music_prefer(sx_setting_get("bar", "music-prefer"));
 }
 
 static void music_menu(SxWidget *cell)
@@ -1108,6 +1284,7 @@ static void music_menu(SxWidget *cell)
     sx_menu_add(m, p->state == MUSIC_PLAYING ? _("Pause") : _("Play"), on_music, "PlayPause");
     if (!p->can_play && !p->can_pause)
         sx_menu_disable(m, sx_menu_count(m) - 1);
+    sx_menu_add(m, _("Stop"), on_music, "Stop");
     sx_menu_add(m, _("Next"), on_music, "Next");
     if (!p->can_next)
         sx_menu_disable(m, sx_menu_count(m) - 1);
@@ -1118,10 +1295,18 @@ static void music_menu(SxWidget *cell)
         sx_menu_add_separator(m);
         for (int i = 0; i < music_count(); i++)
             sx_menu_add_check(m, music_player(i)->name, i == cur, on_music_pick, (void *) (intptr_t) i);
+        sx_menu_add_separator(m);
+        sx_menu_add_check(m, _("Always prefer this one"), music_is_preferred(p), on_music_prefer, NULL);
     }
     if (p->can_raise) {
         sx_menu_add_separator(m);
-        snprintf(line, sizeof line, _("Show %s"), p->name);
+        if (!strcmp(p->id, "mpd")) {   /* MPD: its playlist editor, "Open Cantata" */
+            char word[100];
+            editor_name(word, sizeof word);
+            snprintf(line, sizeof line, _("Open %s"), word);
+        } else {
+            snprintf(line, sizeof line, _("Show %s"), p->name);
+        }
         sx_menu_add(m, line, on_music_raise, NULL);
     }
     menu_show(m, cell);
@@ -1686,7 +1871,18 @@ static void cell_press(SxWidget *w, int x, int y, int button)
         return;
     }
     if (k->kind == K_MUSIC && button == Button1) {
-        music_menu(w);
+        int b = music_btn_at(w, x);
+        if (b) {                        /* a button: straight to the player (what it can't: nothing) */
+            if (music_btn_can(b))
+                music_send(MUSIC_DO[b - 1]);
+        } else {
+            music_menu(w);
+        }
+        return;
+    }
+    if (k->kind == K_MUSIC && button == Button3) {     /* its settings */
+        char *argv[] = { "slynxsys", "--page", "desktop/programs/slynxbar/Widgets", NULL };
+        sx_spawn(argv, NULL);
         return;
     }
     if (k->kind == K_NET && button == Button3) {
@@ -1746,7 +1942,7 @@ static void cell_release(SxWidget *w, int x, int y, int inside)
             char *argv[] = { "slynxcal", "--at", xs, ys, "--edge", (char *) EDGE_NAME[B.edge], NULL };
             sx_spawn(argv, NULL);
         } else if (k->pressed_button == Button3) {
-            char *argv[] = { "slynxsys", "--page", "desktop/programs/slynxcal", NULL };
+            char *argv[] = { "slynxsys", "--page", "desktop/programs/slynxbar/Widgets", NULL };
             sx_spawn(argv, NULL);
         }
         return;
@@ -2499,8 +2695,7 @@ static void on_settings(SxApp *a, const char *prog, void *data)
 {
     (void) data;
     if (!strcmp(prog, "cal")) {         /* 12 or 24 hours */
-        const char *h12 = sx_setting_get("cal", "hours");
-        B.hours12 = h12 && !strcmp(h12, "12");
+        B.hours12 = hours12();
         clock_restart();
         return;
     }

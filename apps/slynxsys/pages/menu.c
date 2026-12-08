@@ -8,7 +8,8 @@
  *
  *   tick, untick or drag a program from the left   it goes into the menu or out of it
  *   drag inside the menu (Alt + ↑ ↓ too)           reorder, into a category, out to the top
- *   right click in the menu                       New category, Rename, Icon…, Remove from menu (a category
+ *   right click in the menu                       New category (not on a program inside one: there are
+ *                                                 no categories in categories), Rename, Icon…, Remove from menu (a category
  *                                                 with its programs; Ctrl / Shift + click marks
  *                                                 several, Delete removes them too). Removed means
  *                                                 out of the menu: the programs stay installed
@@ -483,9 +484,13 @@ static void on_menu(SxWidget *w, void *data)
         sx_menu_add_separator(m);
     } else if (r >= 0) {
         sx_menu_add(m, _("Remove from the menu"), menu_do, (void *) MA_REMOVE);
-        sx_menu_add_separator(m);
+        if (sx_tree_depth(w, r) < 1)
+            sx_menu_add_separator(m);
     }
-    sx_menu_add(m, _("New category…"), menu_do, (void *) MA_NEW);
+    /* a new category is one at the top (no categories in categories): not offered on a program
+     * inside one, where it looked like it would go in there */
+    if (r < 0 || sx_tree_depth(w, r) < 1 || marked > 1)
+        sx_menu_add(m, _("New category…"), menu_do, (void *) MA_NEW);
     sx_menu_on_done(m, menu_done, NULL);
     sx_menu_popup_at_pointer(m, 1);
 }

@@ -21,18 +21,18 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
-> **New in 0.1.6:**
-> - **A picture per monitor**: with two monitors or more, each its own (Appearance → Edit)
-> - **slynxterm**: settings in two tabs, an own start command (`bash -l`, `tmux` …) and suggestions as
->   you type (bash, from your history and a list of common commands; → takes one, nothing is run)
-> - **Updates**: sbotools next to sbopkg, slackpkg+'s greylist, your SlackBuilds even without slackpkg
-> - **Power on a desktop**: its own page without battery parts; a wireless mouse's battery no longer
->   counts as the computer's
-> - **108 new icons** (weather, music, sport, animals, the fun languages …): pick one for a menu
->   category; Documentation → Icons shows them all
-> - slynxshot saves PNG, JPG or WebP; Alt + drag can be switched off (Blender); the frame rate limit
->   explains its highly experimental module; dialog and other ncurses programs draw right in a C
->   locale; Alt+F2 suggests nothing twice
+> **New in 0.1.7:**
+> - **slynxbar**: the calendar shows 1, 2 or 3 months; the music widget plays MPD too (found by itself),
+>   with buttons on the bar for every player and a preferred player; Widgets tidied, each with its icon
+> - **No black screen during a film or a game**: X's own screen saver is slynx-power's now, and a
+>   fullscreen window keeps the screen on
+> - **slynxterm**: Start in (home, Desktop or a folder); a selection no longer shines through mc or dialog
+> - **slynxedit**: colours chosen by hand on a file's tab, BBCode for forum posts; the find bar has an ×
+>   and leaves Enter to your text
+> - **millerSX**: a trash button with a cat (asleep when it's empty, sick when it's full)
+> - **slynxlock**: fortune's collections, only fortunes with certain words, or the MOTD
+> - **-Dkeyring=disabled** for older systems (OpenSSL 1.1.1, Slackware 15.0; not tried there yet)
+> - a fourth theme, TheOriginalSlynx; Defaults: Calendar; notifications close on a click anywhere
 >
 > Everything before: [releases](https://github.com/overcatbe/slynx/releases) and
 > [docs/changes.md](docs/changes.md).
@@ -46,7 +46,7 @@ Click one to see it big.
 <a href="docs/screens/aicovesx-balthazar-well.png"><img src="docs/screens/aicovesx-balthazar-well.png" width="49%" alt="AIcoveSX: Balthazar the Unsupervised and the burning well"></a>
 </p>
 
-slynxsys → Appearance → Edit, the theme editor, in the three themes that come with slynx: mars, slynx and sunny.
+slynxsys → Appearance → Edit, the theme editor, in three of the themes that come with slynx: mars, slynx and sunny (TheOriginalSlynx is the fourth).
 
 <p>
 <a href="docs/screens/slynxsys-theme-mars.png"><img src="docs/screens/slynxsys-theme-mars.png" width="32%" alt="slynxsys in mars"></a>
@@ -147,9 +147,11 @@ Early days. What is there:
 ## Install on Slackware
 
 Made and used on **Slackware-current**. Everything it needs is stock Slackware, nothing from
-SlackBuilds.org. **It doesn't build on Slackware 15.0:** the keyring's Argon2id needs OpenSSL 3.2
-or newer, and 15.0 has 1.1.1 (meson stops with that sentence). The same goes for Debian 12 and
-Ubuntu 24.04; Debian 13 and Arch are fine.
+SlackBuilds.org. **On Slackware 15.0:** the keyring and slynxvault need OpenSSL 3.2 or newer
+(Argon2id), and 15.0 has 1.1.1. There, build with `meson setup build -Dkeyring=disabled`:
+everything else, without the keyring and slynxvault (polkit's agent, the administrator's password,
+is still there). Nobody has tried that on a real 15.0 yet, so something else may turn up: tell us
+how it goes. The same goes for Debian 12 and Ubuntu 24.04; Debian 13 and Arch are fine.
 
 ### What it needs
 

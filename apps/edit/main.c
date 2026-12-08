@@ -17,7 +17,8 @@
  *   tabs. A file changed on the disk (an AI, another program): reloaded by itself if you haven't
  *   changed it here; if you have, it's said and Reload (Ctrl+R) takes the disk's version.
  *
- *   Ctrl+S save   Ctrl+F find (Enter: the next, Shift+Enter: the one before, Esc: done)
+ *   Ctrl+S save   Ctrl+F find (Enter: the next, Shift+Enter: the one before, Esc or ×: done; back in
+ *   the text the bar stays open but quiet: Enter is a new line there)
  *   Ctrl+H find and replace (Replace: this one, then the next; All: every one, one undo step)
  *   Ctrl+N a new file (its first Save asks where)   Ctrl+Shift+S save as (the bar at the bottom)
  *   Ctrl+G go to a line   Ctrl+W close the tab   Ctrl+Tab / Ctrl+Shift+Tab the next / the one before
@@ -26,6 +27,7 @@
  *   goes into the current half
  *   F4 a terminal under the file (slynxterm --into), in the folder on the left; F4 hides it again
  *   F10 long lines wrap (or go on to the right); Ctrl+plus / minus / 0 bigger, smaller, as it was
+ *   a right click on a tab: Colours, by its name or chosen by hand (BBCode in a .txt …), while it is open
  *   Ctrl+B the folder on the left hidden or shown (a double click on its grip too); the grip,
  *   dragged: the folder wider or narrower, nearly shut it hides (kept in the state file)
  *   Ctrl+Shift+F every line in the folder with the text (grep): a list under the file, a click (or
@@ -57,6 +59,7 @@ typedef struct {
     long mtime_ns;
     off_t size;
     int stale;                      /* changed on the disk while changed here too */
+    int hand_lang;                  /* its colours chosen by hand (a right click on its tab) + 1; 0: by its name */
 } Doc;
 
 typedef struct {
@@ -85,6 +88,7 @@ static struct {
     int side_was;                   /* side_w then: shut by a drag, it opens again at that */
     int side_x;                     /* where the line between the side and the files is (paint) */
     SxWidget *rep_label, *rep_entry, *b_rep, *b_all;   /* the bar's second half: replace */
+    SxWidget *b_bar_x;                  /* × at the bar's right end: it goes (as Escape) */
     char save_armed[PATH_MAX];      /* save as onto a file that's there: asked once */
     SxWidget *folder, *b_open, *b_save, *b_reload;   /* folder: its name, over the tree */
     SxWidget *b_open_dir, *b_open_file;                /* nothing chosen yet: the two, big */
@@ -426,6 +430,7 @@ static int open_file(const char *path)
     }
     Doc *d = &E.doc[E.n_doc];
     snprintf(d->path, sizeof d->path, "%s", real);
+    d->hand_lang = 0;
     d->code = sx_code_new(E.win);
     sx_code_set(d->code, text);
     sx_code_lang(d->code, real);
@@ -743,6 +748,40 @@ static void on_tab(SxWidget *w, void *d)
     show_doc(sx_tabs_get(w));
 }
 
+/* a right click on a file's tab: its colours, by its name or chosen by hand (BBCode in a .txt,
+ * Markdown in a file without an ending …); kept while it's open */
+static void on_colours(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item;
+    intptr_t v = (intptr_t) data;
+    int i = (int) (v >> 8), lang = (int) (v & 0xff) - 1;   /* lang -1: by its name again */
+    if (i < 0 || i >= E.n_doc)
+        return;
+    Doc *d = &E.doc[i];
+    d->hand_lang = lang + 1;
+    if (lang < 0)
+        sx_code_lang(d->code, d->path);
+    else
+        sx_code_set_lang(d->code, lang);
+}
+
+static void tab_menu(SxWidget *w, int i, void *data)
+{
+    (void) w; (void) data;
+    if (i < 0 || i >= E.n_doc)
+        return;
+    Doc *d = &E.doc[i];
+    SxMenu *m = sx_menu_new(E.app), *sub = sx_menu_new(E.app);
+    sx_menu_add_check(sub, _("By its name"), !d->hand_lang, on_colours, (void *) (((intptr_t) i << 8) | 0));
+    sx_menu_add_separator(sub);
+    int now = sx_code_get_lang(d->code);
+    for (int k = 0; k < sx_code_lang_count(); k++)
+        sx_menu_add_check(sub, sx_code_lang_name(k), d->hand_lang && k == now, on_colours,
+                          (void *) (((intptr_t) i << 8) | (k + 1)));
+    sx_menu_add_sub(m, _("Colours"), sub);
+    sx_menu_popup_at_pointer(m, 1);
+}
+
 static void fill_tabs(void)
 {
     for (int i = 0; i < E.n_doc; i++) {
@@ -757,6 +796,7 @@ static void fill_tabs(void)
         E.tabs = sx_tabs_new(E.win, E.tab_names, E.n_doc, E.cur);
         sx_widget_on_change(E.tabs, on_tab, NULL);
         sx_tabs_closable(E.tabs, tab_close, NULL);
+        sx_tabs_on_menu(E.tabs, tab_menu, NULL);
         for (int i = 0; i < E.n_doc; i++)
             sx_tabs_mark(E.tabs, i, sx_code_modified(E.doc[i].code));
     }
@@ -1019,7 +1059,8 @@ static void save_as(const char *typed)
     snprintf(was, sizeof was, "%s", d->path);
     snprintf(d->path, sizeof d->path, "%s", path);
     if (save_doc(E.cur)) {
-        sx_code_lang(d->code, path);        /* colours for its (new) kind */
+        if (!d->hand_lang)
+            sx_code_lang(d->code, path);    /* colours for its (new) kind, unless chosen by hand */
         bar_show(0);
         fill_tree();
         save_state();
@@ -1121,6 +1162,7 @@ static void bar_show(int what)
     sx_widget_show(E.rep_entry, what == 4);
     sx_widget_show(E.b_rep, what == 4);
     sx_widget_show(E.b_all, what == 4);
+    sx_widget_show(E.b_bar_x, what != 0);
     if (what) {
         sx_label_set(E.bar_label, what == 1 || what == 4 ? _("Find") : what == 2 ? _("Line")
                                   : what == 5 ? _("Search the folder") : _("Save as"));
@@ -1462,7 +1504,8 @@ static void rename_answer(int button, const char *text, void *data)
             char np[PATH_MAX];
             snprintf(np, sizeof np, "%s%s", to, E.doc[i].path + ol);
             snprintf(E.doc[i].path, sizeof E.doc[i].path, "%s", np);
-            sx_code_lang(E.doc[i].code, np);
+            if (!E.doc[i].hand_lang)
+                sx_code_lang(E.doc[i].code, np);
         }
     fill_tabs();
     set_title();
@@ -1566,6 +1609,12 @@ static void on_tree_menu(SxWidget *w, int row, void *d)
 /* ---- keys for the whole window ---- */
 static void on_replace(SxWidget *w, void *d);
 
+static void on_bar_x(SxWidget *w, void *d)      /* the bar's ×: gone, as with Escape */
+{
+    (void) w; (void) d;
+    bar_show(0);
+}
+
 static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
 {
     (void) w; (void) d;
@@ -1578,7 +1627,10 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
         hits_close();
         return 1;
     }
-    if (E.bar && (ks == XK_Return || ks == XK_KP_Enter)) {
+    /* Enter is the bar's (the next hit, go, save as) only while you're in its field; back in the
+     * text it's a new line, the bar stays open but quiet */
+    if (E.bar && (ks == XK_Return || ks == XK_KP_Enter) &&
+        (E.win->focus == E.bar_entry || (E.bar == 4 && E.win->focus == E.rep_entry))) {
         if (E.bar == 4 && E.win->focus == E.rep_entry)
             on_replace(NULL, NULL);         /* Enter in "Replace with": replace this one */
         else
@@ -1758,9 +1810,13 @@ static void layout(SxWindow *w, void *d)
     int bottom = w->h - sh - pad;
     sx_widget_place(E.status, x + pad, bottom + pad / 2, right - x - 2 * pad, sh);
     if (E.bar) {
-        int lw, lh2;
+        int lw, lh2, xw, xh;
         sx_widget_size(E.bar_label, &lw, &lh2);
         bottom -= ch + pad;
+        sx_widget_size(E.b_bar_x, &xw, &xh);     /* the × at the right end; the rest left of it */
+        sx_widget_place(E.b_bar_x, right - pad - ch, bottom, ch, ch);
+        int right_bar = right - 2 * pad - ch;
+        (void) xw, (void) xh;
         sx_widget_place(E.bar_label, x + pad, bottom + (ch - lh2) / 2, lw, lh2);
         int ew = E.bar == 3 ? sx_px(a, 640) : sx_px(a, 300);
         int rw = 0, rh = 0, rb = 0, ab = 0, bh2;
@@ -1768,13 +1824,13 @@ static void layout(SxWindow *w, void *d)
             sx_widget_size(E.rep_label, &rw, &rh);
             sx_widget_size(E.b_rep, &rb, &bh2);
             sx_widget_size(E.b_all, &ab, &bh2);
-            int room = (right - x) - lw - rw - rb - ab - 7 * pad;
+            int room = (right_bar - x) - lw - rw - rb - ab - 7 * pad;
             ew = room / 2 < sx_px(a, 300) ? room / 2 : sx_px(a, 300);
             if (ew < sx_px(a, 80))
                 ew = sx_px(a, 80);
         }
-        if (x + 2 * pad + lw + ew > right - pad)    /* save as: never past the window */
-            ew = right - pad - x - 2 * pad - lw;
+        if (x + 2 * pad + lw + ew > right_bar - pad)    /* save as: never past the window (nor the ×) */
+            ew = right_bar - pad - x - 2 * pad - lw;
         int bx2 = x + 2 * pad + lw + ew + 2 * pad;
         sx_widget_place(E.bar_entry, x + 2 * pad + lw, bottom, ew, ch);
         if (E.bar == 4) {                   /* Replace with [ ] Replace All */
@@ -1926,6 +1982,9 @@ int main(int argc, char **argv)
     sx_widget_show(E.rep_entry, 0);
     sx_widget_show(E.b_rep, 0);
     sx_widget_show(E.b_all, 0);
+    E.b_bar_x = sx_button_new(E.win, "×", SX_BUTTON_NORMAL);
+    sx_widget_on_change(E.b_bar_x, on_bar_x, NULL);
+    sx_widget_show(E.b_bar_x, 0);
     E.win->layout = layout;
     /* what to open: the arguments, or what was open last time */
     char *files[64];

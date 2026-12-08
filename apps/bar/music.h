@@ -15,6 +15,8 @@ typedef struct {
     char bus[160];                  /* org.mpris.MediaPlayer2.vlc */
     char owner[64];                 /* its unique name (:1.42): the signals come from it */
     char name[96];                  /* "VLC media player" (its Identity) */
+    char id[64];                    /* "vlc", from its bus name */
+    char desktop[128];              /* its DesktopEntry ("org.strawberrymusicplayer.strawberry"), if it says */
     char title[256], artist[256];
     int state;                      /* MUSIC_* */
     int can_next, can_prev, can_play, can_pause, can_raise;
@@ -25,9 +27,16 @@ typedef struct {
 void music_start(SxApp *app, void (*changed)(void));
 int music_count(void);
 const MusicPlayer *music_player(int i);
-int music_current(void);            /* the one followed: picked, else playing, else the last one; -1 none */
+int music_current(void);            /* the one followed: picked, else the preferred one, else playing,
+                                       else the last one; -1 none */
 void music_follow(int i);           /* picked by hand (until it goes) */
-void music_send(const char *method);    /* to the one followed: "PlayPause", "Next", "Previous" */
+void music_prefer(const char *id);  /* the preferred player, whenever it is there (bar: music-prefer); NULL none */
+const char *music_preferred(void);  /* as set, "" none */
+int music_is_preferred(const MusicPlayer *p);
+void music_send(const char *method);    /* to the one followed: "PlayPause", "Next", "Previous", "Stop" */
+/* MPD as a player too: its address (host[:port], password@host[:port], /a/socket; NULL or "": off)
+ * and a playlist editor to start from the menu (a command line) */
+void music_mpd(SxApp *app, const char *addr, const char *editor);
 void music_raise(void);             /* its window up */
 
 #endif

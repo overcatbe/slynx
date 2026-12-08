@@ -421,6 +421,8 @@ void sx_button_set_text(SxWidget *w, const char *text);
  * when the mouse rests on it; no icon found: the words stay. Set it before the window is shown
  * (or call sx_window_relayout after): it changes the button's size */
 void sx_button_set_icon(SxWidget *w, const char *icon, const char *tip);
+void sx_button_icon_fill(SxWidget *w, int on);   /* the icon as big as the button lets it (a wide one) */
+void sx_button_on_menu(SxWidget *w, SxCallback cb, void *data);   /* a right click: its own menu */
 
 /* a small box in one colour; set: anything X knows as a colour, 0 = it isn't one */
 SxWidget *sx_swatch_new(SxWindow *win);        /* a click on it is a change (sx_widget_on_change) */
@@ -476,6 +478,11 @@ char *sx_code_get(SxWidget *w);                     /* the whole text, malloc'd 
 void sx_code_reload(SxWidget *w, const char *text); /* the same, the cursor and view kept */
 void sx_code_lang(SxWidget *w, const char *filename);   /* the colours: by its name (or #! line) */
 void sx_code_settings(SxWidget *w);     /* the colours of a settings file: lines in use in the accent, # comments quiet */
+/* the colours chosen by hand (0 plain text … ): how many, their names (translated), set, which */
+int sx_code_lang_count(void);
+const char *sx_code_lang_name(int i);
+void sx_code_set_lang(SxWidget *w, int i);
+int sx_code_get_lang(SxWidget *w);
 void sx_code_readonly(SxWidget *w, int on);     /* shown, selected, copied; not changed */
 int sx_code_modified(SxWidget *w);
 void sx_code_saved(SxWidget *w);                    /* not modified any more */
@@ -645,6 +652,7 @@ int sx_tabs_get(SxWidget *w);
 void sx_tabs_set(SxWidget *w, int selected);
 /* × on each tab (and a middle click): on_close(i), the program decides; marked: ● instead (not saved) */
 void sx_tabs_closable(SxWidget *w, void (*on_close)(SxWidget *w, int i, void *data), void *data);
+void sx_tabs_on_menu(SxWidget *w, void (*on_menu)(SxWidget *w, int i, void *data), void *data);   /* a right click on tab i */
 void sx_tabs_mark(SxWidget *w, int i, int on);
 void sx_tabs_brand(SxWidget *w, int on);    /* "slynxterm": "term" bold in the accent colour */
 /* a slynx program's name in two colours: where its own part (in the accent) starts: "slynxterm" → 5
@@ -906,6 +914,7 @@ const char *sx_terminal(void);                               /* $TERMINAL if the
 const char *sx_sh_quote(const char *s, char *out, size_t n); /* one safe word for sh: 'it'\''s' */
 int sx_in_path(const char *prog);
 int sx_which(const char *prog, char *out, size_t n);         /* its full path; also sbin and ~/bin */
+int sx_fortune_collections(char (*out)[64], int max);         /* fortune's collections here, by name */
 /* run.c: a program run (no shell) and what it said; see there */
 enum { SX_RUN_STDERR = 1, SX_RUN_QUIET = 2 };               /* stderr into the output (2>&1), or away (2>/dev/null) */
 typedef void (*SxRunDone)(SxApp *app, int code, const char *out, void *data);

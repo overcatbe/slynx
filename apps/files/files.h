@@ -19,6 +19,8 @@ typedef struct {
     int ffmpeg, pdftoppm;           /* may use them */
     int folder_details;             /* folders show their files as a list with details, not a gallery (the
                                      * bar on top of a folder's preview, slynxsys → Programs → millerSX) */
+    int trash_button, trash_bookmark;   /* the trash in the toolbar, in the bookmarks (both on by default) */
+    int trash_cat;                  /* the trash's icon: a cat (asleep: empty, being sick: full) or the bin */
 } MillerSettings;
 extern MillerSettings SET;
 

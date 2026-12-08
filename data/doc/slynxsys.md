@@ -49,7 +49,7 @@ Changes show at once in every slynx program.
   gallery, its helpers and the thumbnail cache.
 - [slynxedit](page:desktop/programs/slynxedit): the Tab key, spaces, wrapping long lines.
 - [slynxshot](page:desktop/programs/slynxshot): what the snip and Print keys take, and where it goes.
-- [slynxclip](page:desktop/programs/slynxclip): what you copied stays when its program closes; a
+- [slynxclip](page:desktop/programs/slynxbar/Widgets): what you copied stays when its program closes; a
   history of copied texts, if you want one.
 - [slynxvault](page:desktop/programs/slynxvault): your passwords. A new user makes the vault here
   (its master password); then the list, Import… (pass, the keyring, Chromium, a CSV), Export…,

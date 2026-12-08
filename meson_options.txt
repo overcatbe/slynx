@@ -11,3 +11,8 @@ option('init', type : 'combo', choices : ['auto', 'systemd'], value : 'auto',
        description : 'auto (the install decides) or systemd (packages: units in /usr/lib/systemd/system)')
 option('fun_languages', type : 'boolean', value : false,
        description : 'also install the fun languages from extras/languages')
+# the keyring and slynxvault (Argon2id needs OpenSSL 3.2; Slackware 15.0 has 1.1.1): disabled builds
+# without them (slynx-keyring is then only polkit's agent, the administrator's password), and the
+# rest needs OpenSSL 1.1.1; auto: on if OpenSSL 3.2 is there
+option('keyring', type : 'feature', value : 'enabled',
+       description : 'the keyring and slynxvault (needs OpenSSL 3.2); disabled: OpenSSL 1.1.1 is enough')

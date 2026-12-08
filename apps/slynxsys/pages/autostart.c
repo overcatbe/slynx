@@ -5,7 +5,7 @@
  * ~/.config/slynx/autostart, one command per line, started in that order from your home folder
  * (tools/slynx-session reads it). A line that starts with "off:" is kept but not started. Only
  * what is in this file starts: the /etc/xdg/autostart folders of other desktops are left alone.
- * No file yet: the session opens a terminal in ~/Desktop, and the page shows that line.
+ * No file yet: the session opens a terminal (slynxterm → Start in), and the page shows that line.
  *
  * The second tab, On demand: the D-Bus services any program can wake (../guard.c). One switch on top,
  * off until switched on: on, also at every login. Ticked may be started, unticked are blocked; new ones a package brought since the last login come first,
@@ -19,7 +19,7 @@
 #include <sys/stat.h>
 
 #define MAX 10
-static const char *DEFAULT_CMD = "cd ~/Desktop && slynxterm";
+static const char *DEFAULT_CMD = "slynxterm";
 
 static struct {
     SysForm *form;

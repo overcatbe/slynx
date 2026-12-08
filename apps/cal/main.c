@@ -10,9 +10,10 @@
  *                                     top, left or right: the bar's; closes on Escape or a click
  *                                     outside, or when started again
  *
- * ~/.config/slynx/cal (slynxsys): hours = 24 | 12 (slynxbar's clock too), weekstart = auto (the
+ * ~/.config/slynx/cal (slynxsys): 12-hours = on | off (slynxbar's clock; before: hours = 12), weekstart = auto (the
  * region's) | monday | sunday, app = auto | none, holidays = off | on, country = GR (empty: the
- * locale's).
+ * locale's), months = 1 | 2 | 3 (under each other; 2: this one and the next, 3: the one before,
+ * this one and the next; as many as fit on the screen).
  *
  * Holidays (off unless switched on): only what slynxsys → Programs → slynxcal → Fetch now stored in
  * ~/.cache/slynx/holidays/CC-YEAR.json (Nager.Date's JSON). slynxcal itself never goes online. */
@@ -31,18 +32,23 @@
 
 typedef struct {
     SxWidget base;
-    int year, month;                    /* the one shown: month 0 … 11 */
-    int hot;                            /* under the mouse: 1 ‹, 2 the name, 3 › */
+    int year, month;                    /* the one shown (with three: the middle one): month 0 … 11 */
+    int count;                          /* 1, 2 or 3 months under each other */
+    int hot, hotcol;                    /* under the mouse: 1 ‹, 2 a month's name (hotcol), 3 › */
 } Month;
 
+/* the holidays of up to three years at once (three months can cross the new year) */
 #define MAX_HOL 40
-static struct {
-    int on;                             /* the setting */
-    char cc[4];                         /* the country */
+typedef struct {
     int year;                           /* the year read (0 none) */
     int have;                           /* that year was fetched */
     int n;
     struct { int month, day; char name[96]; } h[MAX_HOL];
+} HolYear;
+static struct {
+    int on;                             /* the setting */
+    char cc[4];                         /* the country */
+    HolYear y[3];
 } HOL;
 
 static SxApp *A;
@@ -91,15 +97,20 @@ static const char *json_str(const char *p, const char *key, char *out, size_t n)
     return q;
 }
 
-/* the stored holidays of a year (once per year shown); names in slynx's language if the country
- * speaks it (localName), else English (name) */
-static void hol_load(int year)
+/* the stored holidays of a year (read once, kept while it is near the months shown); names in
+ * slynx's language if the country speaks it (localName), else English (name) */
+static HolYear *hol_year(int year)
 {
-    if (HOL.year == year)
-        return;
-    HOL.year = year, HOL.n = 0, HOL.have = 0;
+    HolYear *Y = &HOL.y[0];
+    for (int i = 0; i < 3; i++) {
+        if (HOL.y[i].year == year)
+            return &HOL.y[i];
+        if (abs(HOL.y[i].year - year) > abs(Y->year - year))  /* the farthest away goes */
+            Y = &HOL.y[i];
+    }
+    Y->year = year, Y->n = 0, Y->have = 0;
     if (!HOL.on || !HOL.cc[0])
-        return;
+        return Y;
     char path[1024], cache[900];
     const char *x = getenv("XDG_CACHE_HOME"), *h = getenv("HOME");
     if (x && *x == '/')
@@ -109,18 +120,18 @@ static void hol_load(int year)
     snprintf(path, sizeof path, "%s/%s-%d.json", cache, HOL.cc, year);
     FILE *f = fopen(path, "r");
     if (!f)
-        return;
+        return Y;
     static char buf[65536];
     size_t len = fread(buf, 1, sizeof buf - 1, f);
     fclose(f);
     buf[len] = 0;
-    HOL.have = 1;
+    Y->have = 1;
     char lang[32], loc[64] = "";
     sx_language_resolved(lang, sizeof lang);
     sx_locale_chosen(loc, sizeof loc);
     int local = *lang && !strncmp(lang, loc, strlen(lang)) && strcmp(lang, "en");
     /* each holiday: {"date":"2027-05-02","localName":"…","name":"…",…} */
-    for (const char *p = buf; (p = strstr(p, "\"date\"")) && HOL.n < MAX_HOL;) {
+    for (const char *p = buf; (p = strstr(p, "\"date\"")) && Y->n < MAX_HOL;) {
         char date[16], ln[96], en[96];
         const char *e = json_str(p, "date", date, sizeof date);
         if (!e)
@@ -130,27 +141,33 @@ static void hol_load(int year)
         json_str(e, "name", en, sizeof en);
         int y, m, d;
         if (sscanf(date, "%d-%d-%d", &y, &m, &d) == 3 && y == year) {
-            HOL.h[HOL.n].month = m - 1, HOL.h[HOL.n].day = d;
-            snprintf(HOL.h[HOL.n].name, sizeof HOL.h[0].name, "%s", local && *ln ? ln : en);
-            HOL.n++;
+            Y->h[Y->n].month = m - 1, Y->h[Y->n].day = d;
+            snprintf(Y->h[Y->n].name, sizeof Y->h[0].name, "%s", local && *ln ? ln : en);
+            Y->n++;
         }
         p = next ? next : e + 1;
         if (!next)
             break;
     }
+    return Y;
 }
 
-static const char *hol_on(int month, int day)
+static const char *hol_on(const HolYear *Y, int month, int day)
 {
-    for (int i = 0; i < HOL.n; i++)
-        if (HOL.h[i].month == month && HOL.h[i].day == day)
-            return HOL.h[i].name;
+    for (int i = 0; i < Y->n; i++)
+        if (Y->h[i].month == month && Y->h[i].day == day)
+            return Y->h[i].name;
     return NULL;
 }
 
-static int foot_px(void)                /* the holidays' lines under the month, if on */
+static int line_px(void)                /* one small line of text, and the room under it */
 {
-    return HOL.on ? 2 * (sx_font_height(A->font_small ? A->font_small : A->font) + sx_px(A, 3)) + sx_px(A, 6) : 0;
+    return sx_font_height(A->font_small ? A->font_small : A->font) + sx_px(A, 3);
+}
+
+static int foot_px(void)                /* a month's holidays' line under it, if on */
+{
+    return HOL.on ? line_px() + sx_px(A, 6) : 0;
 }
 
 static int cell_px(void)
@@ -188,39 +205,57 @@ static int first_weekday(int y, int m)
     return t.tm_wday;
 }
 
-static void month_rects(SxWidget *w, int *arrow)
+static int one_px(void)                 /* one month's width */
 {
-    *arrow = head_px();
-    (void) w;
+    return 7 * cell_px() + sx_px(A, 8);
 }
 
-static void month_paint(SxWidget *w, SxCanvas *c)
+static int gap_px(void)                 /* between two months */
 {
-    Month *mo = (Month *) w;
+    return sx_px(A, 12);
+}
+
+static int month_h(void)                /* one month's height: its name, the days, its holidays' line */
+{
+    return head_px() + cell_px() / 2 + 6 * cell_px() + foot_px();
+}
+
+/* one month at x, y, width one_px(): its name (‹ and › beside the first's), the days, its holidays
+ * under it */
+static void paint_one(Month *mo, SxCanvas *c, int x0, int y0, int year, int month, int col)
+{
     SxTheme *t = &A->theme;
     XftFont *bold = A->font_bold ? A->font_bold : A->font, *small = A->font_small ? A->font_small : A->font;
-    int cs = cell_px(), hh = head_px(), aw;
-    month_rects(w, &aw);
-    /* the month's name, ‹ and › beside it */
-    struct tm tm = { .tm_year = mo->year - 1900, .tm_mon = mo->month, .tm_mday = 1 };
+    int cs = cell_px(), hh = head_px(), aw = head_px(), ow = one_px();
+    int first = col == 0, last = col == 0;     /* ‹ and › both at the top */
+    const HolYear *Y = hol_year(year);
+    struct tm tm = { .tm_year = year - 1900, .tm_mon = month, .tm_mday = 1 };
     char name[64];
     strftime(name, sizeof name, "%B %Y", &tm);
-    if (mo->hot) {
-        XftColor h;
-        sx_color_mix(A, &t->bg, &t->fg, t->hover, &h);
-        int hx = mo->hot == 1 ? w->x : mo->hot == 3 ? w->x + w->w - aw : w->x + aw;
-        int hw = mo->hot == 2 ? w->w - 2 * aw : aw;
-        sx_rrect(c, &h, hx, w->y, hw, hh, sx_px(A, t->radius));
+    XftColor h;
+    sx_color_mix(A, &t->bg, &t->fg, t->hover, &h);
+    if (mo->hot == 1 && first)
+        sx_rrect(c, &h, x0, y0, aw, hh, sx_px(A, t->radius));
+    else if (mo->hot == 3 && last)
+        sx_rrect(c, &h, x0 + ow - aw, y0, aw, hh, sx_px(A, t->radius));
+    if (mo->hot == 2 && mo->hotcol == col) {
+        int hx = x0 + (first ? aw : 0), hw = ow - (first ? aw : 0) - (last ? aw : 0);
+        sx_rrect(c, &h, hx, y0, hw, hh, sx_px(A, t->radius));
     }
-    sx_text(c, bold, &t->fg, w->x + (w->w - sx_text_width(A, bold, name)) / 2, w->y + (hh - sx_font_height(bold)) / 2, name);
-    double cy = w->y + hh / 2.0, s = sx_px(A, 4), lw = sx_px(A, 2) > 0 ? sx_px(A, 2) : 1;
-    double lx = w->x + aw / 2.0, rx = w->x + w->w - aw / 2.0;
-    sx_line(c, &t->fg, lx + s / 2, cy - s, lx - s / 2, cy, lw);
-    sx_line(c, &t->fg, lx - s / 2, cy, lx + s / 2, cy + s, lw);
-    sx_line(c, &t->fg, rx - s / 2, cy - s, rx + s / 2, cy, lw);
-    sx_line(c, &t->fg, rx + s / 2, cy, rx - s / 2, cy + s, lw);
+    sx_text(c, bold, &t->fg, x0 + (ow - sx_text_width(A, bold, name)) / 2, y0 + (hh - sx_font_height(bold)) / 2, name);
+    double cy = y0 + hh / 2.0, s = sx_px(A, 4), lw = sx_px(A, 2) > 0 ? sx_px(A, 2) : 1;
+    if (first) {
+        double lx = x0 + aw / 2.0;
+        sx_line(c, &t->fg, lx + s / 2, cy - s, lx - s / 2, cy, lw);
+        sx_line(c, &t->fg, lx - s / 2, cy, lx + s / 2, cy + s, lw);
+    }
+    if (last) {
+        double rx = x0 + ow - aw / 2.0;
+        sx_line(c, &t->fg, rx - s / 2, cy - s, rx + s / 2, cy, lw);
+        sx_line(c, &t->fg, rx + s / 2, cy, rx - s / 2, cy + s, lw);
+    }
     /* the weekdays' short names, the weekend's in the accent */
-    int sun = sunday_first(), gx = w->x + (w->w - 7 * cs) / 2, gy = w->y + hh;
+    int sun = sunday_first(), gx = x0 + (ow - 7 * cs) / 2, gy = y0 + hh;
     for (int col = 0; col < 7; col++) {
         int wd = (col + (sun ? 0 : 1)) % 7;               /* 0 Sunday … 6 Saturday */
         struct tm d = { .tm_year = 97, .tm_mon = 10, .tm_mday = 30 + wd };   /* 1997-11-30 was a Sunday */
@@ -239,7 +274,7 @@ static void month_paint(SxWidget *w, SxCanvas *c)
     time_t now = time(NULL);
     struct tm today;
     localtime_r(&now, &today);
-    int first = first_weekday(mo->year, mo->month), lead = sun ? first : (first + 6) % 7, n = days_in(mo->year, mo->month);
+    int fw = first_weekday(year, month), lead = sun ? fw : (fw + 6) % 7, n = days_in(year, month);
     XftColor tint;
     sx_color_mix(A, &t->bg, &t->accent, 12, &tint);
     for (int col = 0; col < 7; col++) {
@@ -250,11 +285,11 @@ static void month_paint(SxWidget *w, SxCanvas *c)
     for (int d = 1; d <= n; d++) {
         int i = lead + d - 1, col = i % 7, row = i / 7;
         int wd = (col + (sun ? 0 : 1)) % 7, weekend = wd == 0 || wd == 6;
-        int is_today = mo->year == today.tm_year + 1900 && mo->month == today.tm_mon && d == today.tm_mday;
+        int is_today = year == today.tm_year + 1900 && month == today.tm_mon && d == today.tm_mday;
         int x = gx + col * cs, y = gy + row * cs;
         char num[16];
         snprintf(num, sizeof num, "%d", d);
-        int holiday = hol_on(mo->month, d) != NULL;
+        int holiday = hol_on(Y, month, d) != NULL;
         if (is_today)
             sx_rrect(c, &t->accent, x + 2, y + 2, cs - 4, cs - 4, sx_px(A, t->radius));
         else if (holiday)               /* a holiday: tinted like the weekends, with a dot */
@@ -269,28 +304,47 @@ static void month_paint(SxWidget *w, SxCanvas *c)
     if (HOL.on) {
         char line[512] = "";
         size_t k = 0;
-        if (!HOL.have)
-            snprintf(line, sizeof line, _("%d not fetched yet: slynxsys → slynxcal → Fetch now"), mo->year);
+        if (!Y->have)
+            snprintf(line, sizeof line, _("%d not fetched yet: slynxsys → slynxcal → Fetch now"), year);
         else
-            for (int i = 0; i < HOL.n; i++)
-                if (HOL.h[i].month == mo->month && k + 1 < sizeof line)
-                    k += (size_t) snprintf(line + k, sizeof line - k, "%s%d %s", k ? " · " : "", HOL.h[i].day,
-                                           HOL.h[i].name);
+            for (int i = 0; i < Y->n; i++)
+                if (Y->h[i].month == month && k + 1 < sizeof line)
+                    k += (size_t) snprintf(line + k, sizeof line - k, "%s%d %s", k ? " · " : "", Y->h[i].day,
+                                           Y->h[i].name);
         int fy = gy + 6 * cs + sx_px(A, 6), fh = sx_font_height(small) + sx_px(A, 3);
         char fit[512];
-        sx_text_fit(A, small, line, w->w, fit, sizeof fit);
-        sx_text(c, small, HOL.have ? &t->fg : &t->dim, w->x, fy, fit);
-        char src[96];
-        snprintf(src, sizeof src, _("Holidays: %s, Nager.Date"), HOL.cc);
-        sx_text(c, small, &t->dim, w->x, fy + fh, src);
+        sx_text_fit(A, small, line, ow, fit, sizeof fit);
+        sx_text(c, small, Y->have ? &t->fg : &t->dim, x0, fy, fit);
+        if (col == mo->count - 1) {     /* where they come from: once, at the bottom */
+            char src[96];
+            snprintf(src, sizeof src, _("Holidays: %s, Nager.Date"), HOL.cc);
+            sx_text(c, small, &t->dim, x0, fy + fh, src);
+        }
     }
+}
+
+static void month_paint(SxWidget *w, SxCanvas *c)
+{
+    Month *mo = (Month *) w;
+    for (int col = 0; col < mo->count; col++) {
+        int y = mo->year, m = mo->month + col - (mo->count == 3);   /* 2: this one and the next */
+        if (m < 0)
+            m += 12, y--;
+        else if (m > 11)
+            m -= 12, y++;
+        paint_one(mo, c, w->x, w->y + col * (month_h() + gap_px()), y, m, col);
+    }
+}
+
+static int months_px(int count)         /* the height of them all, the source's line at the bottom */
+{
+    return count * month_h() + (count - 1) * gap_px() + (HOL.on ? line_px() : 0);
 }
 
 static void month_size(SxWidget *w, int *width, int *height)
 {
-    (void) w;
-    *width = 7 * cell_px() + sx_px(A, 8);
-    *height = head_px() + cell_px() / 2 + 6 * cell_px() + foot_px();
+    *width = one_px();
+    *height = months_px(((Month *) w)->count);
 }
 
 static void go(Month *mo, int by)
@@ -300,7 +354,6 @@ static void go(Month *mo, int by)
         mo->month += 12, mo->year--;
     while (mo->month > 11)
         mo->month -= 12, mo->year++;
-    hol_load(mo->year);
     sx_widget_redraw(&mo->base);
 }
 
@@ -310,17 +363,19 @@ static void to_today(Month *mo)
     struct tm t;
     localtime_r(&now, &t);
     mo->year = t.tm_year + 1900, mo->month = t.tm_mon;
-    hol_load(mo->year);
     sx_widget_redraw(&mo->base);
 }
 
-static int part_at(SxWidget *w, int x, int y)
+/* what is at x, y: 1 ‹, 2 a month's name (its column into *col), 3 ›, 0 nothing */
+static int part_at(SxWidget *w, int x, int y, int *col)
 {
-    int aw;
-    month_rects(w, &aw);
-    if (y < 0 || y >= head_px())
+    int aw = head_px(), step = month_h() + gap_px();
+    *col = y >= 0 ? y / step : 0;
+    if (y < 0 || x < 0 || x >= w->w || y % step >= head_px())
         return 0;
-    return x < aw ? 1 : x >= w->w - aw ? 3 : 2;
+    if (*col == 0 && (x < aw || x >= w->w - aw))
+        return x < aw ? 1 : 3;
+    return 2;
 }
 
 static void month_press(SxWidget *w, int x, int y, int button)
@@ -328,7 +383,7 @@ static void month_press(SxWidget *w, int x, int y, int button)
     Month *mo = (Month *) w;
     if (button != Button1)
         return;
-    int p = part_at(w, x, y);
+    int col, p = part_at(w, x, y, &col);
     if (p == 1 || p == 3)
         go(mo, p == 1 ? -1 : 1);
     else if (p == 2)
@@ -338,9 +393,9 @@ static void month_press(SxWidget *w, int x, int y, int button)
 static void month_motion(SxWidget *w, int x, int y)
 {
     Month *mo = (Month *) w;
-    int p = part_at(w, x, y);
-    if (p != mo->hot) {
-        mo->hot = p;
+    int col, p = part_at(w, x, y, &col);
+    if (p != mo->hot || (p == 2 && col != mo->hotcol)) {
+        mo->hot = p, mo->hotcol = col;
         sx_widget_redraw(w);
     }
 }
@@ -493,13 +548,17 @@ int main(int argc, char **argv)
     M->base.visible = 1;
     APP = calendar_app();
     int pad = sx_px(A, 8), mw, mh;
-    /* the size: the month, and the button under it if there is one */
-    mw = 7 * cell_px() + sx_px(A, 8);
+    /* the size: the month (or three, if they fit on the screen), and the button under it if there
+     * is one */
     const char *hv = sx_setting_get("cal", "holidays");
     HOL.on = hv && !strcmp(hv, "on");
     hol_country(HOL.cc);
-    mh = head_px() + cell_px() / 2 + 6 * cell_px() + foot_px();
     int bh = APP ? sx_control_height(A) + pad : 0;
+    M->count = sx_setting_int("cal", "months", 1, 1, 3);
+    while (M->count > 1 && months_px(M->count) + 2 * pad + bh > DisplayHeight(A->dpy, A->screen) * 9 / 10)
+        M->count--;                     /* as many as fit (the bar takes some of the height too) */
+    mw = one_px();
+    mh = months_px(M->count);
     int ww = mw + 2 * pad, wh = mh + 2 * pad + bh;
     if (POPUP) {
         int sw = DisplayWidth(A->dpy, A->screen), sh = DisplayHeight(A->dpy, A->screen), gap = sx_px(A, 4);

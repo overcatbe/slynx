@@ -53,7 +53,6 @@ private AI built in. Every setting in one place.
 [slynxsys](../data/doc/programs.md#slynxsys-one-place-for-every-setting) ·
 [slynx-wm](../data/doc/programs.md#slynx-wm-the-windows) ·
 [slynxbar](../data/doc/programs.md#slynxbar-a-bar-if-you-want-one) ·
-[slynxcal](../data/doc/programs.md#slynxcal-the-month) ·
 [slynxnav](../data/doc/programs.md#slynxnav-the-menu) ·
 [slynxcontrol](../data/doc/programs.md#slynxcontrol-everything-on-the-super-key) ·
 [millerSX](../data/doc/programs.md#millersx-the-file-manager) ·

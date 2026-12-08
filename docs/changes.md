@@ -3,7 +3,84 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
-## Next
+## 0.1.7
+
+- **A notification closes on a click anywhere on it**: a click on its title or text did nothing,
+  only one on the bubble's edge closed it. Its buttons work as before.
+- **The puking cat, drawn properly**: hunched, head down, a drop and a little pile, after a
+  warning sign (it had X eyes and looked dead).
+- **millerSX: a trash button in the toolbar** (thanks, brobr): a click opens the trash, a right
+  click empties it. Its icon is a cat, asleep while the trash is empty (the new lying cat) and
+  being sick when it's full, and it changes as soon as something lands in the trash. slynxsys →
+  Programs → millerSX → **Trash**: the button, the bookmark line, a cat or a bin.
+- libslynx: a button can have a right click of its own and an icon as big as it lets it.
+- **slynxlock: you choose the text under the line** (thanks, SCerovec): slynxsys → Programs →
+  slynxlock picks fortune's collections (the ones installed), only fortunes with certain words
+  ("Twain, Wilde": one of them at random every time), or the MOTD instead, or nothing.
+- **The bar's calendar: two or three months** (thanks, SCerovec), under each other, each with its
+  holidays: two is this one and the next, three the one before as well. As many as fit on the
+  screen. Fetch now gets last year's holidays too, so January's neighbour has them.
+- **slynxsys → slynxbar, tidied**: the calendar's and the clipboard's settings moved from their own
+  pages (Programs → slynxcal, slynxclip) to Widgets → Clock and Clipboard, where a right click on
+  the clock now goes. Each widget there has
+  its icon and name like Documentation → Programs, Clock right after Tray. The open windows'
+  switches (for all bars) are back on the Bars tab, at the top.
+- **The bar's music: a preferred player**: with two open, the widget follows the one that began
+  playing last. "Always prefer this one" in its menu (or slynxsys → slynxbar → Widgets → Music)
+  keeps it on yours whenever it's open, whatever else plays.
+- **The bar's music: MPD, and buttons** (thanks, SCerovec): MPD is one more player, straight over
+  its own protocol, found by itself on this machine if MPD is installed (slynxsys → slynxbar →
+  Widgets → Music → MPD: On this computer, Elsewhere… host:port, or Off), with a playlist editor
+  to open from the menu: the MPD clients installed (Cantata, ymuse, ncmpcpp in your terminal …) or
+  a command. Preferred player: a list of the players and browsers installed, and MPD.
+  ⏮ ⏯ ⏹ ⏭ on the bar if you want them, for every player; what a player can't do stays dim. Stop in
+  the menu too; a right click on the music opens its settings.
+
+- **No black screen during a film or a game** (thanks, SCerovec): X's own screen saver blanked
+  after 10 minutes without a key, past everything slynx-power decides. While slynx-power runs, X's
+  own times are 0 (it dims and turns off itself, as System → Power says), and X gets its own back
+  when it ends. A fullscreen window in front now keeps the screen on by itself too, also without
+  the compositor's direct mode.
+
+- **slynxterm: Start in** (thanks, brobr): slynxsys → slynxterm → Features → Start in: home (as
+  it comes), Desktop or a folder of yours, for every new terminal (menu, bar, keys, the one at
+  login). Opened in a folder (millerSX's Terminal here, New window) it still starts there. The login
+  terminal no longer goes to ~/Desktop by itself.
+
+- **The bar: "Windows of all workspaces" off works on every bar**: a bar without the workspace
+  numbers on it showed every workspace's windows, switch or not (it only counted the workspaces
+  with the numbers there).
+
+- **slynxnav: no more hand-written entries**: [entry Name] command=… in nav.conf put a bare command
+  into the menu, past everything slynxsys shows. Gone: something of your own goes in as a launcher
+  (a .desktop file in ~/.local/share/applications), then slynxsys → slynxnav has it like any
+  program. In a category, "New category…" is no longer offered on a program (it looked like it
+  would make one inside: there are only categories at the top).
+
+- **slynxsys → Power: the power symbol** instead of a battery, and **the bar's cable connection
+  as three joined computers** instead of a plug (thanks, random_guy): a desktop has no battery, and
+  the plug looked like power, not like eth0.
+
+- **-Dkeyring=disabled, for older systems** (thanks, random_guy): the keyring and slynxvault need
+  OpenSSL 3.2 (Argon2id); without them OpenSSL 1.1.1 is enough (Slackware 15.0, Debian 12).
+  slynx-keyring is then only polkit's agent (the administrator's password), slynxsys has no
+  Passwords & keyring and no slynxvault. Not tried on a real 15.0 yet.
+
+- **slynxedit: colours chosen by hand, and BBCode**: a right click on a file's tab → Colours,
+  by its name or any of the languages (Markdown in a file without an ending, BBCode in a .txt …),
+  while it's open. BBCode is new: forum posts' tags in the tag colour, what's inside [QUOTE]…[/QUOTE]
+  quiet; .bbcode files get it by themselves.
+
+- **A fourth theme: TheOriginalSlynx**: green on deep plum, the desktop from yellow into violet;
+  the colours slynx was made in.
+
+- **slynxedit: the find bar lets you write**: open, it took every Enter as "the next one", also
+  back in the text. Now Enter is the bar's only in its own fields; in the text it's a new line, the
+  bar stays open and quiet. A × at its right end closes it (as Escape).
+
+- **slynxterm: a selection no longer stays lit** (thanks, brobr): typing, or a program switching to
+  its own screen (mc, sbopkg, dialog, vim), takes the highlight away, so nothing shines through. What
+  was selected is still there for a middle click.
 
 ## 0.1.6
 

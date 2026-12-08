@@ -26,6 +26,47 @@
 
 /* where prog is: a path as it is, else your PATH, then the usual places a user's PATH may lack (the
  * sbin folders, where Slackware keeps services and tools), then ~/bin; 1 found (full path in out) */
+/* fortune's collections here, by name (bsd-games keeps them in /usr/share/games/fortunes, others in
+ * /usr/share/fortune or /usr/share/fortunes): a file with its .dat beside it. Sorted, each once;
+ * the offensive ones ("-o" at the end) last. Returns how many (at most max). */
+static int fortune_cmp(const void *a, const void *b)
+{
+    const char *x = a, *y = b;
+    size_t lx = strlen(x), ly = strlen(y);
+    int ox = lx > 2 && !strcmp(x + lx - 2, "-o"), oy = ly > 2 && !strcmp(y + ly - 2, "-o");
+    return ox != oy ? ox - oy : strcmp(x, y);
+}
+
+int sx_fortune_collections(char (*out)[64], int max)
+{
+    static const char *const DIRS[] = { "/usr/share/games/fortunes", "/usr/share/fortune", "/usr/share/fortunes",
+                                        "/usr/games/lib/fortunes" };
+    int n = 0;
+    for (size_t d = 0; d < sizeof DIRS / sizeof DIRS[0]; d++) {
+        DIR *dir = opendir(DIRS[d]);
+        struct dirent *e;
+        while (dir && (e = readdir(dir)) && n < max) {
+            size_t l = strlen(e->d_name);
+            if (e->d_name[0] == '.' || l < 5 || l >= 64 || strcmp(e->d_name + l - 4, ".dat"))
+                continue;
+            char name[64], file[PATH_MAX];
+            snprintf(name, sizeof name, "%.*s", (int) (l - 4), e->d_name);
+            snprintf(file, sizeof file, "%s/%s", DIRS[d], name);
+            if (access(file, R_OK) != 0)
+                continue;               /* a .dat without its text */
+            int seen = 0;
+            for (int i = 0; i < n && !seen; i++)
+                seen = !strcmp(out[i], name);
+            if (!seen)
+                snprintf(out[n++], 64, "%s", name);
+        }
+        if (dir)
+            closedir(dir);
+    }
+    qsort(out, (size_t) n, 64, fortune_cmp);
+    return n;
+}
+
 int sx_which(const char *prog, char *out, size_t n)
 {
     if (!prog || !*prog)
@@ -190,9 +231,14 @@ void sx_spawn_terminal(char *const argv[], const char *dir)
     int n = 0;
     while (argv && argv[n])
         n++;
-    char **v = calloc((size_t) n + 6, sizeof *v);
+    char **v = calloc((size_t) n + 8, sizeof *v);
     v[0] = "/bin/sh", v[1] = "-c", v[2] = cmd, v[3] = "sh";
     int k = 4;
+    /* a folder asked for ("Terminal here"): slynxterm is told so, else its own Start in (slynxsys
+     * → slynxterm) would take it elsewhere; other terminals just start in it */
+    const char *t = sx_terminal(), *base = strrchr(t, '/');
+    if (dir && !strncmp(base ? base + 1 : t, "slynxterm", 9) && (base ? base[10] : t[9]) <= ' ')
+        v[k++] = "-d", v[k++] = (char *) dir;
     if (n)
         v[k++] = "-e";
     for (int i = 0; i < n; i++)

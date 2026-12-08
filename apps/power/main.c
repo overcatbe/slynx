@@ -4,9 +4,12 @@
  *
  *   left alone        dim the screen, turn it off (DPMS), lock (slynxlock), sleep: from the last
  *                     key or mouse movement (X's idle time), each plugged in and on battery its
- *                     own; not while a game runs fullscreen (slynx-wm's _SLYNX_DIRECT) or a
- *                     program asks to keep the screen on (a video playing:
- *                     org.freedesktop.ScreenSaver.Inhibit, which we answer on the session bus)
+ *                     own; not while the window in front is fullscreen (a game, a film: its
+ *                     _NET_WM_STATE, or slynx-wm's _SLYNX_DIRECT) or a program asks to keep the
+ *                     screen on (a video playing: org.freedesktop.ScreenSaver.Inhibit, which we
+ *                     answer on the session bus). X's own screen saver and DPMS times are ours
+ *                     while we run (0: X blanks nothing by itself, 10 minutes as it comes, past
+ *                     all of this); given back as they were when we end
  *   the charger       a notification when it's plugged in or out; a warning when the battery is
  *                     low, and sleep at the very end
  *   lid, power key    elogind leaves them to us (a "block" inhibitor), we do as set: the lid
@@ -244,9 +247,86 @@ static void go_to_sleep(void)
 }
 
 /* ---- idle ---- */
+static int x_error_ignore(Display *d, XErrorEvent *e)
+{
+    (void) d; (void) e;
+    return 0;
+}
+
+/* the window in front is fullscreen (and shown): a film or a game, composited or not */
+static int front_fullscreen(void)
+{
+    Display *d = A->dpy;
+    Atom type;
+    int format, full = 0;
+    unsigned long n, after;
+    unsigned char *data = NULL;
+    Window w = None;
+    if (XGetWindowProperty(d, A->root, XInternAtom(d, "_NET_ACTIVE_WINDOW", False), 0, 1, False, XA_WINDOW, &type,
+                           &format, &n, &after, &data) == Success && data && n == 1)
+        w = *(Window *) data;
+    if (data)
+        XFree(data);
+    if (!w)
+        return 0;
+    int (*old)(Display *, XErrorEvent *) = XSetErrorHandler(x_error_ignore);   /* it may be gone */
+    data = NULL;
+    Atom fs = XInternAtom(d, "_NET_WM_STATE_FULLSCREEN", False), hidden = XInternAtom(d, "_NET_WM_STATE_HIDDEN", False);
+    if (XGetWindowProperty(d, w, XInternAtom(d, "_NET_WM_STATE", False), 0, 32, False, XA_ATOM, &type, &format, &n,
+                           &after, &data) == Success && data) {
+        Atom *st = (Atom *) data;
+        for (unsigned long i = 0; i < n; i++)
+            if (st[i] == fs)
+                full = 1;
+        for (unsigned long i = 0; i < n; i++)
+            if (st[i] == hidden)
+                full = 0;
+        XFree(data);
+    }
+    XWindowAttributes wa;
+    if (full && (!XGetWindowAttributes(d, w, &wa) || wa.map_state != IsViewable))
+        full = 0;
+    XSync(d, False);
+    XSetErrorHandler(old);
+    return full;
+}
+
+/* X's own screen saver and DPMS times: 0 while we run (we dim and turn off ourselves, and keep it
+ * on for a film); X's as they were, back at the end */
+static struct { int saved, timeout, interval, blank, expose; CARD16 standby, suspend, off; } XS;
+
+static void x_timers_take(void)
+{
+    Display *d = A->dpy;
+    int ev, err;
+    XGetScreenSaver(d, &XS.timeout, &XS.interval, &XS.blank, &XS.expose);
+    XSetScreenSaver(d, 0, XS.interval, XS.blank, XS.expose);
+    if (DPMSQueryExtension(d, &ev, &err)) {
+        DPMSGetTimeouts(d, &XS.standby, &XS.suspend, &XS.off);
+        DPMSSetTimeouts(d, 0, 0, 0);
+    }
+    XS.saved = 1;
+    XFlush(d);
+}
+
+static void x_timers_give_back(void)
+{
+    Display *d = A->dpy;
+    int ev, err;
+    if (!XS.saved)
+        return;
+    XSetScreenSaver(d, XS.timeout, XS.interval, XS.blank, XS.expose);
+    if (DPMSQueryExtension(d, &ev, &err))
+        DPMSSetTimeouts(d, XS.standby, XS.suspend, XS.off);
+    XS.saved = 0;
+    XFlush(d);
+}
+
 static int screen_kept_on(void)
 {
     if (N_INH > 0)
+        return 1;
+    if (front_fullscreen())
         return 1;
     Atom type;
     int format;
@@ -438,6 +518,7 @@ static void tick(SxApp *app, void *data)
     (void) data;
     if (QUIT) {
         undim();
+        x_timers_give_back();
         app->quit = 1;
         return;
     }
@@ -708,9 +789,11 @@ int main(void)
     struct stat st;
     CONF_MTIME = stat(power_conf_path(), &st) == 0 ? st.st_mtime : 0;
     undim_left_over();
+    x_timers_take();
     start_buses();
     tick(A, NULL);
     sx_after(A, 1000, lock_watch, NULL);
     sx_main(A);
+    x_timers_give_back();
     return 0;
 }

@@ -114,6 +114,12 @@ static SxWidget *prog_icon(SxWindow *win, const char *name, int px)
     return &p->base;
 }
 
+SxWidget *sys_icon_new(SxWindow *win, const char *name, int px)
+{
+    return prog_icon(win, name, px);
+}
+
+
 /* the row of every section above them: its icon (Programs, slynxsys) or its name as a small chip
  * (the others); the mouse on an icon says its name, a click goes to the section. It flows to the
  * width it has, line after line. */
@@ -247,6 +253,7 @@ static const SxClass ICON_ROW = { .name = "section row", .paint = icon_row_paint
 typedef struct {
     SxWidget base;
     char name[64];
+    int plain;                          /* sys_name_new: not a program's name: all of it plain */
 } ProgName;
 
 static int name_split(const char *n)    /* where its own part starts ("slynxterm" → 5, "millerSX" → 6) */
@@ -261,6 +268,8 @@ static void prog_name_paint(SxWidget *w, SxCanvas *c)
     SxApp *a = w->win->app;
     XftFont *f = a->font_heading ? a->font_heading : a->font_bold;
     int k = name_split(p->name), y = w->y + (w->h - sx_font_height(f)) / 2;
+    if (p->plain)                       /* "Clock/slynxcal": the part after the last / */
+        k = p->plain < 0 ? (int) strlen(p->name) : p->plain;
     sx_text_n(c, f, &a->theme.fg, w->x, y, p->name, k);
     sx_text(c, f, &a->theme.accent, w->x + sx_text_width_n(a, f, p->name, k), y, p->name + k);
 }
@@ -283,6 +292,15 @@ static SxWidget *prog_name(SxWindow *win, const char *name)
     snprintf(p->name, sizeof p->name, "%s", name);
     sx_window_add(win, &p->base);
     return &p->base;
+}
+
+SxWidget *sys_name_new(SxWindow *win, const char *name)
+{
+    SxWidget *w = prog_name(win, name);
+    const char *s = strrchr(name, '/'), *own = s ? s + 1 : name;
+    int k = sx_brand_split(own);
+    ((ProgName *) w)->plain = k > 0 ? (int) (own - name) + k : -1;
+    return w;
 }
 
 /* a program's block: its icon left; its name, what it is and its text beside it */

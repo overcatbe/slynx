@@ -20,7 +20,9 @@
  *                 hides it; hidden again after every try and with Escape
  *   a fortune     when the system has fortune (bsd-games, fortune-mod): one under the line, in the
  *                 middle third of the screen, a new one every time it locks; asked for after the
- *                 screen is locked, so locking never waits for it. No fortune: nothing
+ *                 screen is locked, so locking never waits for it. No fortune: nothing. slynxsys →
+ *                 slynxlock (SCerovec): from the collections ticked there, only fortunes with the
+ *                 words given (fortune -i -m, one of them at random), or the MOTD instead, or nothing
  *
  * Started by slynx-power (idle, lid, before sleeping), slynxnav's "Lock screen", or by hand. */
 #include "slynx.h"
@@ -36,6 +38,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 static SxApp *A;
@@ -677,39 +680,138 @@ static char *fortune_clean(const char *in)
 }
 
 static void fortune_ask(void);
+static int WORDS;                       /* asked with -m: every fortune with the words came, one is picked */
+
+/* fortune -m's answer: the fortunes it found, between lines of "%" ("%% (file)" before each file's) */
+static int fortune_pick(char *all)
+{
+    char *start[512];
+    int n = 0;
+    char *p = all, *from = all;
+    while (*p && n < 512) {
+        char *eol = strchr(p, '\n');
+        size_t len = eol ? (size_t) (eol - p) : strlen(p);
+        int sep = (len == 1 && p[0] == '%') || (len >= 2 && p[0] == '%' && p[1] == '%');
+        if (sep) {
+            *p = 0;                     /* the one before ends here */
+            if (p > from && strspn(from, " \t\n") < (size_t) (p - from))
+                start[n++] = from;
+            from = eol ? eol + 1 : p + len;
+        }
+        p = eol ? eol + 1 : p + len;
+    }
+    if (*from && n < 512 && strspn(from, " \t\n") < strlen(from))
+        start[n++] = from;
+    /* from a random one on, the first that fits the room */
+    for (int k = 0, at = n ? rand() % n : 0; k < n; k++)
+        if (fortune_take(start[(at + k) % n]))
+            return 1;
+    return 0;
+}
 
 static void fortune_got(SxApp *app, int code, const char *out, void *data)
 {
     (void) app; (void) data;
     static int tries;
-    char *clean = code == 0 && out ? fortune_clean(out) : NULL;
-    int ok = clean && *clean && fortune_take(clean);
+    /* bsd-games' fortune ends -m with exit code 1 even when it found some: then its text counts */
+    char *clean = (code == 0 || WORDS) && out ? fortune_clean(out) : NULL;
+    int ok = clean && *clean && (WORDS ? fortune_pick(clean) : fortune_take(clean));
     free(clean);
     if (ok) {
         sx_window_redraw(W);
         return;
     }
-    if (code == 0 && ++tries < 5)       /* too long for the room: another one */
+    if (code == 0 && !WORDS && ++tries < 5)     /* too long for the room: another one */
         fortune_ask();
 }
 
-/* fortune, when there is one (Slackware keeps it in /usr/games): asked in the background */
+/* the MOTD (/etc/motd) instead of a fortune: as it is, when it fits */
+static void motd_show(void)
+{
+    FILE *f = fopen("/etc/motd", "r");
+    if (!f)
+        return;
+    char buf[4096];
+    size_t got = fread(buf, 1, sizeof buf - 1, f);
+    fclose(f);
+    buf[got] = 0;
+    char *clean = fortune_clean(buf);
+    if (clean && *clean && fortune_take(clean))
+        sx_window_redraw(W);
+    free(clean);
+}
+
+/* "Twain, Wilde" → Twain|Wilde for fortune -m (a regular expression: the words as they are) */
+static int words_pattern(const char *in, char *out, size_t n)
+{
+    size_t o = 0;
+    int words = 0;
+    for (const char *p = in; *p && o + 4 < n;) {
+        while (*p == ',' || *p == ' ' || *p == '\t')
+            p++;
+        const char *e = p;
+        while (*e && *e != ',')
+            e++;
+        const char *end = e;
+        while (end > p && (end[-1] == ' ' || end[-1] == '\t'))
+            end--;
+        if (end > p) {
+            if (words++)
+                out[o++] = '|';
+            for (const char *c = p; c < end && o + 3 < n; c++) {
+                if (strchr("\\^$.|?*+()[]{}", *c))
+                    out[o++] = '\\';
+                out[o++] = *c;
+            }
+        }
+        p = e;
+    }
+    out[o] = 0;
+    return words;
+}
+
+/* fortune, when there is one (Slackware keeps it in /usr/games): asked in the background, from the
+ * collections ticked in slynxsys (none: fortune's own) and with the words given there */
 static void fortune_ask(void)
 {
     static char path[PATH_MAX];
     if (!sx_setting_bool("lock", "fortune", 1))
         return;                         /* switched off (slynxsys → Programs → slynxlock): not even run */
+    const char *src = sx_setting_get("lock", "text");
+    if (src && !strcmp(src, "motd")) {
+        motd_show();
+        return;
+    }
     if (!*path && !sx_which("fortune", path, sizeof path)) {
         if (access("/usr/games/fortune", X_OK) != 0)
             return;                     /* none: nothing, no word about it */
         snprintf(path, sizeof path, "/usr/games/fortune");
     }
-    char *argv[] = { path, NULL };
+    static char pattern[512], names[64][64];
+    char *argv[72];
+    int a = 0;
+    argv[a++] = path;
+    WORDS = words_pattern(sx_setting_get("lock", "fortune-words") ? sx_setting_get("lock", "fortune-words") : "",
+                          pattern, sizeof pattern);
+    if (WORDS) {
+        argv[a++] = "-i";
+        argv[a++] = "-m";
+        argv[a++] = pattern;
+    }
+    int n = sx_fortune_collections(names, 64);
+    for (int i = 0; i < n && a < 71; i++) {
+        char key[80];
+        snprintf(key, sizeof key, "fortune-%.63s", names[i]);
+        if (sx_setting_bool("lock", key, 0))
+            argv[a++] = names[i];
+    }
+    argv[a] = NULL;
     sx_run_async(A, argv, NULL, NULL, SX_RUN_QUIET, fortune_got, NULL);
 }
 
 int main(void)
 {
+    srand((unsigned) time(NULL) ^ (unsigned) getpid());    /* each lock its own pick of the fortunes found */
     struct passwd *pw = getpwuid(getuid());
     if (!pw) {
         fprintf(stderr, "slynxlock: who are you?\n");

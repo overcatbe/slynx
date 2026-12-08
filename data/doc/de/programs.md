@@ -59,6 +59,21 @@ wechselt), das Netzwerk, der Ton, die Zwischenablage und Datum und Uhrzeit.
   das Mausrad macht lauter oder leiser, ein Mittelklick schaltet stumm.
 - Zwischenablage: wird gezeigt, solange slynxclip läuft; ein Klick zeigt, was du vorher kopiert hast (wenn der Verlauf an ist).
 - Tastatur (in slynxsys → slynxbar hinzufügen): die Belegung, die gerade gilt, mit ihrem Namen (my_keyboard, de). Ein Klick zeigt die aktiven Belegungen aus [Eingabe](page:system/input), die aktuelle abgehakt; ein Klick auf eine andere wechselt. Es folgt Win + Leertaste und jedem anderen Wechsel sofort.
+- Musik: was spielt, von jedem Player, der MPRIS spricht (Strawberry, VLC, Spotify, die Browser),
+  und von MPD, wenn seine Adresse eingetragen ist. Ein Klick: Abspielen, Stopp, weiter, die Player;
+  „Immer diesen vorziehen“ bleibt bei deinem, wann immer er offen ist. Ein Rechtsklick: die
+  Einstellungen (Knöpfe auf der Leiste, MPD, ein Playlist-Editor).
+- Uhr: die Zeit, wie slynxsys → slynxbar → Elemente → Uhr sie einstellt (24 oder 12 Stunden, das
+  Datum, Sekunden). Ein Klick öffnet den Kalender neben der Leiste: ein, zwei oder drei Monate
+  untereinander, heute und die Wochenenden in den Farben des Themas, das Mausrad oder ‹ › für die
+  Monate davor und danach, ein Klick auf den Namen eines Monats zurück zu heute; Escape oder ein
+  Klick daneben schließt ihn. Nichts zum Ausfüllen. Ein Rechtsklick auf die Uhr öffnet
+  [ihre Einstellungen](page:desktop/programs/slynxbar/Widgets): der erste Tag der Woche, wie viele
+  Monate, ein eigenes Kalenderprogramm (sein Knopf unter den Monaten) und gesetzliche Feiertage,
+  wenn du willst (aus, bis du es einschaltest): ein Land und Jetzt holen, das die des letzten,
+  dieses und nächsten Jahres von Nager.Date (nagerholidays.com) holt; nur Land und Jahr werden
+  gesendet. Sie erscheinen getönt mit einem Punkt, ihre Namen unter jedem Monat. Der Kalender
+  selbst geht nie online.
 
 Wird eine Leiste voll, behält die rechte Seite (das Tray, der Status, die Uhr) ihren Platz. Angeheftete
 Programme, die nicht passen, kommen hinter ein **»**, ein Klick listet sie (eine Schublade als Untermenü). Die
@@ -97,6 +112,10 @@ Neu starten heißt: das Programm neu starten, nicht seine Reiter, offenen Dateie
 Vorlage entfernen setzt wirklich alles zurück: die Fenster der Arbeitsfläche schließen sich, ihre
 Einrichtung ist vergessen.
 
+Firefox kommt ohne Titelleiste: es zeichnet dort seine Tabs, bekommt deshalb keinen slynx-Rahmen und
+lässt sich nicht in eine Zone ziehen. Schalte seine Titelleiste ein: Rechtsklick auf seine Tabs →
+Symbolleiste anpassen… → Titelleiste ankreuzen (unten links).
+
 ## slynxterm: das Terminal
 
 Ein Fenster, eine Shell, keine Tabs. Farben, Schrift und was der Rechtsklick tut, stellst du ein in
@@ -105,7 +124,9 @@ Ein Fenster, eine Shell, keine Tabs. Farben, Schrift und was der Rechtsklick tut
 fügt ein wie andere X-Programme: mit der Maus auswählen, mit der mittleren Taste einfügen, oder
 Strg+Umschalt+C und Strg+Umschalt+V.
 
-`slynxterm -d folder` startet in diesem Ordner, `slynxterm -e command` führt darin einen Befehl aus.
+`slynxterm -d folder` startet in diesem Ordner, `slynxterm -e command` führt darin einen Befehl aus. Wo ein neues
+startet, sagt Startet in (Persönlicher Ordner, Desktop oder ein Ordner von dir); in einem Ordner geöffnet
+(millerSX, Neues Fenster) startet es dort.
 
 Auf dem Tab **Funktionen** in slynxsys: ein **eigener Startbefehl** statt deiner Shell (`bash -l`,
 `tmux new -A -s main`, `ssh myserver` …; ein Programm, das slynx verlangt, etwa ssh aus slynxsys oder ein
@@ -139,6 +160,9 @@ Einstellungen, Suchen, als root öffnen, versteckte Dateien).
 - Der Papierkorb öffnet sich in einem eigenen Fenster (schließ es, und du bist, wo du warst), mit allem im
   Papierkorb von jeder Platte, nach Name, Löschdatum, ursprünglichem Ort oder Größe: Zurücklegen (Eingabe) bringt es zurück,
   wo es war, Endgültig löschen (Entf) und Papierkorb leeren fragen erst.
+- Der Papierkorb hat auch einen eigenen Knopf in der Werkzeugleiste: ein Klick öffnet ihn, ein Rechtsklick leert ihn.
+  Sein Symbol ist eine Katze, die schläft, solange der Papierkorb leer ist, und sich übergibt, wenn er voll ist.
+  slynxsys → Programme → millerSX → Papierkorb nimmt den Knopf oder die Zeile in den Lesezeichen weg oder zeigt einen Eimer.
 - Zieh am rechten Rand einer Spalte, um sie breiter oder schmaler zu machen; ein Doppelklick auf den Rand stellt sie zurück.
 
 - Pfeiltasten bewegen durch die Spalten, Eingabe öffnet (eine Datei mit ihrem Programm), Tippen springt zu einem Namen.
@@ -183,8 +207,10 @@ Für Code und Text. Links: der Ordner, in dem du arbeitest, den du im Feld darü
 sind rechts von den Tabs. Der Rand zwischen Ordner und Dateien ist ein Griff: zieh ihn, um den Ordner breiter oder
 schmaler zu machen; fast zugezogen, verschwindet der Ordner. Ein Doppelklick darauf oder Strg+B blendet ihn aus oder ein.
 
-- Farben je nach Sprache: C, Shell, Python, PHP, JavaScript, CSS, HTML, Lua, Markdown, JSON und
-  Konfigurationsdateien. Die Farben kommen aus deinem Thema.
+- Farben je nach Sprache: C, Shell, Python, PHP, JavaScript, CSS, HTML, Lua, Markdown, JSON,
+  Konfigurationsdateien, Perl, YAML, SQL, Rust, Go und BBCode (Forenbeiträge: Tags, die Zitate leise).
+  Die Farben kommen aus deinem Thema. Ein Rechtsklick auf den Reiter einer Datei → Farben wählt sie
+  von Hand (BBCode in einer .txt …), solange sie offen ist.
 - Eine Datei, die ein anderes Programm auf der Platte ändert (eine KI, ein Skript, git), wird von selbst neu geladen. Wenn du
   sie auch geändert und nicht gespeichert hast, überschreibt slynxedit deine Arbeit nicht: Es sagt es dir, und
   Neu laden nimmt die Fassung von der Platte.
@@ -240,21 +266,6 @@ Es braucht den laufenden Wächter von slynx (Starten, mit dem Root-Passwort; Sto
 Wächter schreibt nur mit und lässt alles durch, außer deiner Nie-Liste. Beim Hochfahren ist er aus, bis du
 ihn einschaltest: [slynxsys → Sicherheit → Verkehr](page:security/traffic), dort läuft slynxtraffic auch im Reiter.
 
-## slynxcal: der Monat
-
-Ein Klick auf die Uhr der slynxbar: der Monat, neben der Leiste. Heute und die Wochenenden in den
-Farben des Themas, das Mausrad oder ‹ › für die Monate davor und danach, ein Klick auf den
-Monatsnamen zurück zu heute, Escape oder ein Klick daneben schließt ihn. Nichts zum Ausfüllen. Ein
-Rechtsklick auf die Uhr öffnet [slynxsys → Programme → slynxcal](page:desktop/programs/slynxcal):
-die Uhr in 24 oder 12 Stunden, der erste Tag der Woche (wie in der Region üblich, Montag oder
-Sonntag) und ein eigenes Kalenderprogramm (der Standard für Kalender): sein Knopf unter dem Monat.
-
-Gesetzliche Feiertage, wenn du willst (aus, bis du es einschaltest): an derselben Stelle ein Land
-(zwei Buchstaben, oder das der Region) und Jetzt holen, das die dieses und nächsten Jahres von
-Nager.Date (nagerholidays.com) holt; nur Land und Jahr werden gesendet. Sie erscheinen getönt mit
-einem Punkt, ihre Namen unter dem Monat. slynxcal selbst geht nie online: ein neues Jahr kommt mit
-Jetzt holen.
-
 ## slynxclip: was du kopiert hast, bleibt
 
 Arbeitet im Hintergrund, ohne Fenster. Kopier etwas und schließ das Programm, aus dem du kopiert
@@ -262,7 +273,7 @@ hast: Auf anderen Desktops ist es weg, hier behält slynxclip es, Texte, Bilder 
 Passwörter bleiben nie: Was ein Passwortmanager als Passwort markiert, geht mit seinem Programm.
 
 Wenn du willst, merkt es sich die zuletzt kopierten Texte, nur im Speicher, nie auf der Platte: Schalte das ein in
-[slynxsys → Programme → slynxclip](page:desktop/programs/slynxclip). slynxcontrol zeigt sie dann,
+[slynxsys → slynxbar → Elemente → Zwischenablage](page:desktop/programs/slynxbar/Widgets). slynxcontrol zeigt sie dann,
 ein Klick kopiert einen wieder.
 
 ## slynx-keyring: die Geheimnisse deiner Programme
@@ -301,7 +312,8 @@ bleiben im Schlüsselbund; der Tresor gehört dir.
 ## slynxlock: der gesperrte Bildschirm
 
 Bildschirm sperren im Menü. Dein Passwort öffnet ihn wieder. Ist fortune installiert, steht ein
-Spruch unter der Zeile; abschalten in [slynxsys → Programme → slynxlock](page:desktop/programs/slynxlock).
+Spruch unter der Zeile. In [slynxsys → Programme → slynxlock](page:desktop/programs/slynxlock) wählst du seine
+Sammlungen, nur Sprüche mit bestimmten Wörtern („Twain, Wilde“), stattdessen die MOTD (/etc/motd) oder nichts.
 
 ## slynxnote: Benachrichtigungen
 

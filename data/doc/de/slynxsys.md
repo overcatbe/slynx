@@ -47,7 +47,7 @@ Ein farbiger Name ist hier ein Link: Ein Klick öffnet diese Seite.
   Galerie, seine Helfer und der Vorschaubild-Cache.
 - [slynxedit](page:desktop/programs/slynxedit): die Tab-Taste, Leerzeichen, lange Zeilen umbrechen.
 - [slynxshot](page:desktop/programs/slynxshot): was die Ausschnitt- und die Print-Taste aufnehmen, und wohin es geht.
-- [slynxclip](page:desktop/programs/slynxclip): Was du kopiert hast, bleibt, wenn sein Programm schließt; ein
+- [slynxclip](page:desktop/programs/slynxbar/Widgets): Was du kopiert hast, bleibt, wenn sein Programm schließt; ein
   Verlauf kopierter Texte, wenn du einen willst.
 - [slynxvault](page:desktop/programs/slynxvault): deine Passwörter. Hier legt man den Tresor an
   (sein Master-Passwort); dann die Liste, Importieren … (pass, der Schlüsselbund, Chromium, eine CSV),

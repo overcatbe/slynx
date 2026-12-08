@@ -119,11 +119,11 @@ fi
         fi
     done
     # what slynxsys → Autostart lists: one command per line, "off:" lines skipped.
-    # No file yet: a terminal in ~/Desktop.
+    # No file yet: a terminal (where slynxsys → slynxterm → Start in says).
     autostart="${XDG_CONFIG_HOME:-$HOME/.config}/slynx/autostart"
     cd "$HOME" || exit
     if [ ! -f "$autostart" ]; then
-        cd "$HOME/Desktop" && exec $TERMINAL
+        exec $TERMINAL
     fi
     while IFS= read -r line; do
         case "$line" in ''|'#'*|'off:'*) continue ;; esac

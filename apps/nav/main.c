@@ -8,7 +8,7 @@
  * file manager) and --window ID X Y [BAR EDGE] (that window's menu: Alt+Space, a right click on its
  * title bar, or on its button on a bar: then which bar and its edge, so it opens beside it).
  *
- * In it: your pinned programs and own entries, then the categories with the programs you use
+ * In it: your pinned programs, then the categories with the programs you use
  * (all of them with "Show all"); sorted in slynxsys ([layout] in nav.conf), exactly in that order, the desktop's own items (a terminal here, create a folder, a file),
  * lock / log out / restart / shut down (the last three ask first), and the settings. */
 #include "slynx.h"
@@ -325,12 +325,6 @@ static void add_app(SxMenu *m, SxProgram *a)
         sx_menu_icon(m, a->icon);
 }
 
-static void on_custom(SxMenu *m, int item, void *data)
-{
-    (void) m; (void) item;
-    sx_spawn_sh(data, getenv("HOME"));
-}
-
 /* a slynx program from the same folder as this one (the build folder while developing),
  * else from PATH */
 static void spawn_slynx(const char *prog, const char *args)
@@ -412,8 +406,6 @@ static void build_layout(SxMenu *root)
         if (a)
             add_app(root, a);
     }
-    for (int i = 0; i < CONF.n_custom; i++)
-        sx_menu_add(root, CONF.custom_name[i], on_custom, CONF.custom_cmd[i]);
     sx_menu_add_separator(root);
     int any = 0;
     for (int k = 0; k < CONF.n_cats; k++) {
@@ -465,13 +457,11 @@ static SxMenu *build(void)
         build_layout(root);
         goto rest;
     }
-    /* pinned, in your order, then your own entries */
+    /* pinned, in your order */
     for (int p = 0; p < CONF.n_pinned; p++)
         for (int i = 0; i < N_APPS; i++)
             if (!strcmp(APPS[i]->id, CONF.pinned[p]) && conf_is_shown(&CONF, APPS[i]->id))
                 add_app(root, APPS[i]);
-    for (int i = 0; i < CONF.n_custom; i++)
-        sx_menu_add(root, CONF.custom_name[i], on_custom, CONF.custom_cmd[i]);
     sx_menu_add_separator(root);
     /* the categories that have something in them: the usual ones, then yours, Other last */
     const char *names[256];

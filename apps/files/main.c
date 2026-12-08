@@ -106,6 +106,9 @@ static struct {
     struct { char *path; int w; } widths[256];   /* folders whose column was dragged wider/narrower */
     int n_widths;
     SxWidget *up, *home, *root, *marks, *where, *find, *menu, *preview, *status, *hbar;
+    SxWidget *trash;                /* the toolbar's trash (slynxsys → millerSX → Trash; brobr) */
+    int trash_wd, trash_timer;      /* the home trash watched for it; one look after many changes */
+    char trash_icon[32], trash_tip[96];
     SxWidget *jobbar, *jobcancel;   /* a copy, a move … running: how far, and Cancel (ops.c) */
     int hidden, folders_first;
     int ino;                        /* inotify */
@@ -116,7 +119,7 @@ static struct {
 } M;
 
 /* ---- settings: its own file (~/.config/slynx/miller), set in slynxsys → Programs → millerSX ---- */
-MillerSettings SET = { 230, 0, 200, 1, 1, 1, 0 };
+MillerSettings SET = { 230, 0, 200, 1, 1, 1, 0, 1, 1, 1 };
 
 static void read_settings(void)
 {
@@ -128,6 +131,10 @@ static void read_settings(void)
     SET.tile = sz && !strcmp(sz, "tiny") ? 64 : sz && !strcmp(sz, "small") ? 100 : sz && !strcmp(sz, "large") ? 400 : 200;
     SET.names = sx_setting_bool("miller", "thumbnail-names", 1);
     SET.folder_details = sx_setting_bool("miller", "folder-details", 0);
+    SET.trash_button = sx_setting_bool("miller", "trash-button", 1);
+    SET.trash_bookmark = sx_setting_bool("miller", "trash-bookmark", 1);
+    const char *ti = sx_setting_get("miller", "trash-icon");
+    SET.trash_cat = !ti || strcmp(ti, "bin");    /* the cat unless asked for the bin */
     SET.ffmpeg = sx_setting_bool("miller", "use-ffmpeg", 1);
     SET.pdftoppm = sx_setting_bool("miller", "use-pdftoppm", 1);
     sx_pic_helpers(SET.ffmpeg, SET.pdftoppm);  /* the picture reader (libslynx) may use them */
@@ -136,6 +143,77 @@ static void read_settings(void)
         const char *r = sx_setting_get("miller", "recognise");
         sx_mime_content(r && !strcmp(r, "content"));
     }
+}
+
+/* ---- the toolbar's trash (brobr, LQ: one click away, not only among the bookmarks): a click opens
+ * it in its own window, a right click offers Empty trash…; its icon follows the trash: a cat asleep
+ * while it's empty, being sick when it's full (or the bin, slynxsys → millerSX → Trash) ---- */
+static void trash_button_update(void)
+{
+    if (!M.trash)
+        return;
+    int show = SET.trash_button && !TRASHWIN && !CHOOSE;
+    if (M.trash->visible != show) {
+        sx_widget_show(M.trash, show);
+        sx_window_relayout(M.win);
+    }
+    if (!show)
+        return;
+    int n = trash_count();
+    char icon[32], tip[96];
+    snprintf(icon, sizeof icon, "%s", SET.trash_cat ? (n ? "fun-puking-cat" : "fun-lying-cat")
+                                                    : (n ? "user-trash-full" : "user-trash"));
+    if (n)
+        snprintf(tip, sizeof tip, ngettext("Trash: %d item (right click: Empty trash…)",
+                                           "Trash: %d items (right click: Empty trash…)", (unsigned long) n), n);
+    else
+        snprintf(tip, sizeof tip, "%s", _("Trash: empty"));
+    if (strcmp(icon, M.trash_icon) || strcmp(tip, M.trash_tip)) {
+        snprintf(M.trash_icon, sizeof M.trash_icon, "%s", icon);
+        snprintf(M.trash_tip, sizeof M.trash_tip, "%s", tip);
+        sx_button_icon_fill(M.trash, SET.trash_cat);   /* the cats are wide: as big as the button lets them */
+        sx_button_set_icon(M.trash, icon, tip);
+    }
+}
+
+static void trash_look(SxApp *a, void *d)
+{
+    (void) a; (void) d;
+    M.trash_timer = 0;
+    trash_button_update();
+}
+
+static void on_trash_button(SxWidget *w, void *d)
+{
+    (void) w; (void) d;
+    trash_open(M.app);
+}
+
+static void trash_button_do(SxMenu *m, int item, void *d)
+{
+    (void) m; (void) item;
+    if (d)
+        trash_empty();
+    else
+        trash_open(M.app);
+}
+
+static void trash_button_done(SxMenu *m, void *d)
+{
+    (void) d;
+    sx_menu_free(m);
+}
+
+static void on_trash_button_menu(SxWidget *w, void *d)
+{
+    (void) w; (void) d;
+    SxMenu *m = sx_menu_new(M.app);
+    sx_menu_add(m, _("Open the trash"), trash_button_do, NULL);
+    sx_menu_add(m, _("Empty trash…"), trash_button_do, (void *) 1);
+    if (!trash_count())
+        sx_menu_disable(m, 1);
+    sx_menu_on_done(m, trash_button_done, NULL);
+    sx_menu_popup_at_pointer(m, 1);
 }
 
 /* its settings were saved (slynxsys Apply): taken over at once; hidden files as now (Ctrl+H) */
@@ -151,6 +229,8 @@ static void settings_saved(SxApp *a, const char *prog, void *d)
     char p[PATH_MAX];
     files_selected_path(p, sizeof p);
     preview_show(M.preview, p);         /* the gallery: its size, names, thumbnails */
+    M.trash_icon[0] = 0;                /* the cat or the bin, shown or not: looked at again */
+    trash_button_update();
     sx_window_relayout(M.win);
 }
 
@@ -1322,6 +1402,7 @@ void files_open_trash(void)
 
 void files_trash_changed(void)
 {
+    trash_button_update();
     for (int i = 0; i < M.n; i++)
         if (!strcmp(M.col[i]->path, TRASH_COL)) {
             Col *c = M.col[i];
@@ -2679,6 +2760,8 @@ static void on_inotify(SxApp *a, void *d)
         for (int i = 0; i < M.n; i++)
             if (M.col[i]->wd == e->wd)
                 M.col[i]->dirty = 1;
+        if (e->wd == M.trash_wd && M.trash_wd >= 0 && !M.trash_timer)   /* the toolbar's trash: its icon */
+            M.trash_timer = sx_after(a, 300, trash_look, NULL);
         p += sizeof *e + e->len;
     }
     if (!M.reload_timer)                /* many changes at once (a copy): read once, a moment later */
@@ -3712,8 +3795,8 @@ static void layout(SxWindow *w, void *d)
     /* the top: Up Home /  [ location ]  Search Menu; the trash window: Trash, its order, Empty, Menu */
     int bh = 0, x = pad;
     if (TRASHWIN) {
-        SxWidget *hide[] = { M.up, M.home, M.root, M.marks, M.where, M.find };
-        for (int i = 0; i < 6; i++)
+        SxWidget *hide[] = { M.up, M.home, M.root, M.marks, M.where, M.find, M.trash };
+        for (int i = 0; i < 7; i++)
             sx_widget_show(hide[i], 0);
         bh = sx_control_height(a);
         sx_widget_size(T_LABEL, &sw, &sh);
@@ -3733,12 +3816,14 @@ static void layout(SxWindow *w, void *d)
         sx_widget_place(T_EMPTY, rx2, y0, sw, bh);
         goto top_done;
     }
-    SxWidget *left[] = { M.up, M.home, M.root, M.marks }, *right[] = { M.find, M.menu };
+    SxWidget *left[] = { M.up, M.home, M.root, M.marks, M.trash }, *right[] = { M.find, M.menu };
     for (int i = 0; i < 4; i++) {
         sx_widget_size(left[i], &sw, &sh);
         bh = sh > bh ? sh : bh;
     }
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 5; i++) {
+        if (!left[i]->visible)          /* the trash: when slynxsys says so */
+            continue;
         sx_widget_size(left[i], &sw, &sh);
         sx_widget_place(left[i], x, y0, sw, bh);
         x += sw + gap;
@@ -4004,6 +4089,13 @@ int main(int argc, char **argv)
     cache_auto_clean();                 /* the shared thumbnail cache tidied, at most once a day */
     a->on_settings = settings_saved;
     M.ino = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+    M.trash_wd = -1;
+    if (M.ino >= 0 && !CHOOSE) {        /* the home's trash, for the toolbar's trash (made by the first trashing) */
+        char th[PATH_MAX], ti[PATH_MAX + 8];
+        trash_home(th, sizeof th);
+        snprintf(ti, sizeof ti, "%s/info", th);
+        M.trash_wd = inotify_add_watch(M.ino, ti, IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_MOVED_TO);
+    }
     int ww = 1200, wh = 720;            /* as big as it was last time */
     {
         char sp[PATH_MAX];
@@ -4048,6 +4140,10 @@ int main(int argc, char **argv)
     sx_widget_on_change(M.root, on_root, NULL);
     M.marks = sx_button_new(M.win, "★", SX_BUTTON_NORMAL);
     sx_widget_on_change(M.marks, on_marks, NULL);
+    M.trash = sx_button_new(M.win, _("Trash"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(M.trash, on_trash_button, NULL);
+    sx_button_on_menu(M.trash, on_trash_button_menu, NULL);
+    sx_widget_show(M.trash, 0);         /* trash_button_update shows it, with its icon */
     M.where = sx_entry_new(M.win, "", _("A folder or file, then Enter"));
     sx_widget_on_change(M.where, on_where, NULL);
     M.find = sx_button_new(M.win, _("Search"), SX_BUTTON_NORMAL);
@@ -4079,6 +4175,7 @@ int main(int argc, char **argv)
     search_init(M.win);
     if (M.ino >= 0)
         sx_watch(a, M.ino, on_inotify, NULL);
+    trash_button_update();              /* all widgets there: the toolbar's trash shown, its icon */
     if (TRASHWIN) {                     /* Trash, its order along the top, Empty trash… */
         T_LABEL = sx_label_new(M.win, _("Trash"), SX_LABEL_HEADING);
         /* TRANSLATORS: the trash window's sort order choices */

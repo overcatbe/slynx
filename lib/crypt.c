@@ -4,20 +4,27 @@
  * key from a password (slow and memory-hard on purpose: every guess costs as much), AES-256-GCM
  * to seal and open (a wrong key or one changed byte and nothing opens), and random bytes. All of
  * it through OpenSSL's libcrypto (3.2 or newer: Argon2 came with it). Nothing here is our own
- * cryptography: only the calls, in one place. */
+ * cryptography: only the calls, in one place. Built with -Dkeyring=disabled (OpenSSL 1.1.1 is
+ * enough then): no Argon2id, sx_argon2id says no, and nothing that needs it is there. */
 #include "crypt.h"
 
+#ifndef SLYNX_NO_KEYRING
 #include <openssl/core_names.h>
-#include <openssl/crypto.h>
-#include <openssl/evp.h>
 #include <openssl/kdf.h>
 #include <openssl/params.h>
+#endif
+#include <openssl/crypto.h>
+#include <openssl/evp.h>
 #include <openssl/rand.h>
 #include <string.h>
 
 int sx_argon2id(const char *pw, size_t pw_len, const unsigned char salt[16], uint32_t t_cost, uint32_t m_cost_kib,
                 uint32_t lanes, unsigned char key[32])
 {
+#ifdef SLYNX_NO_KEYRING
+    (void) pw, (void) pw_len, (void) salt, (void) t_cost, (void) m_cost_kib, (void) lanes, (void) key;
+    return 0;                           /* built without the keyring: no Argon2id */
+#else
     EVP_KDF *kdf = EVP_KDF_fetch(NULL, "ARGON2ID", NULL);
     if (!kdf)
         return 0;
@@ -36,6 +43,7 @@ int sx_argon2id(const char *pw, size_t pw_len, const unsigned char salt[16], uin
     int ok = EVP_KDF_derive(ctx, key, 32, params) == 1;
     EVP_KDF_CTX_free(ctx);
     return ok;
+#endif
 }
 
 int sx_seal(const unsigned char key[32], const unsigned char nonce[12], const unsigned char *aad, size_t aad_len,

@@ -300,17 +300,19 @@ void places_menu(SxWidget *button)
     if (net_address(HERE, addr, sizeof addr))
         snprintf(HERE, sizeof HERE, "%s", addr);
     SxMenu *m = sx_menu_new(a);
-    /* the trash first, with how much is in it */
-    int n = trash_count();
-    char t[64];
-    if (n)
-        /* TRANSLATORS: a menu entry, the tab splits it into two columns: keep it */
-        snprintf(t, sizeof t, ngettext("Trash\t%d item", "Trash\t%d items", (unsigned long) n), n);
-    else
-        /* TRANSLATORS: a menu entry, the tab splits it into two columns: keep it */
-        snprintf(t, sizeof t, "%s", _("Trash\tempty"));
-    sx_menu_add(m, t, open_trash, NULL);
-    sx_menu_add_separator(m);
+    /* the trash first, with how much is in it (slynxsys → millerSX → Trash can leave it out) */
+    if (SET.trash_bookmark) {
+        int n = trash_count();
+        char t[64];
+        if (n)
+            /* TRANSLATORS: a menu entry, the tab splits it into two columns: keep it */
+            snprintf(t, sizeof t, ngettext("Trash\t%d item", "Trash\t%d items", (unsigned long) n), n);
+        else
+            /* TRANSLATORS: a menu entry, the tab splits it into two columns: keep it */
+            snprintf(t, sizeof t, "%s", _("Trash\tempty"));
+        sx_menu_add(m, t, open_trash, NULL);
+        sx_menu_add_separator(m);
+    }
     for (int i = 0; i < N_MARKS; i++)
         sx_menu_add(m, label_of(&MARKS[i]), go, &MARKS[i]);
     if (!N_MARKS) {

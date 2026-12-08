@@ -359,14 +359,15 @@ static unsigned notify(DBusMessage *msg)
     if (NB == MAX_BUBBLES)          /* too many at once: the oldest goes */
         forget(B[0], CLOSED_EXPIRED);
     b->win = sx_bubble_new(A, 0, 0, bubble_w(), sx_px(A, 100), paint, NULL, b);
+    b->l_app = sx_label_new(b->win, b->app, SX_LABEL_SMALL);
+    b->l_summary = sx_label_new(b->win, b->summary, SX_LABEL_NORMAL);
+    b->l_body = sx_para_new(b->win, b->body, SX_LABEL_DIM);
+    /* a click goes to the topmost widget under it: the catcher over the text, the buttons over it */
     Catcher *c = calloc(1, sizeof *c);
     c->base.cls = &CATCHER;
     c->base.visible = 1;
     c->b = b;
     sx_window_add(b->win, &c->base);
-    b->l_app = sx_label_new(b->win, b->app, SX_LABEL_SMALL);
-    b->l_summary = sx_label_new(b->win, b->summary, SX_LABEL_NORMAL);
-    b->l_body = sx_para_new(b->win, b->body, SX_LABEL_DIM);
     for (int i = 0; i < b->n_actions; i++) {
         b->buttons[i] = sx_button_new(b->win, b->action_label[i], i ? SX_BUTTON_NORMAL : SX_BUTTON_ACCENT);
         sx_widget_on_change(b->buttons[i], on_button, b);
