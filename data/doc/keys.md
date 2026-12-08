@@ -124,6 +124,9 @@ at the Keys page's top right, under Remapped keys (my_keyboard: Left Alt → Alt
 | Keys | What |
 |---|---|
 | Ctrl+S | save |
+| Ctrl+Shift+S | save as |
+| Ctrl+N, Ctrl+O | a new file, open a file |
+| Ctrl+/ | comment on or off (the line, or the selection's lines) |
 | Ctrl+R | reload from the disk |
 | Ctrl+W | close the file |
 | Ctrl+F | find; Enter: the next, Shift+Enter: the one before, Esc: done |

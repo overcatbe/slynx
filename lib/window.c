@@ -302,6 +302,7 @@ void sx_window_destroy(SxWindow *w)
             app->n_windows--;
             break;
         }
+    free(w->widgets);
     free(w);
 }
 
@@ -324,9 +325,18 @@ void sx_window_relayout(SxWindow *w)
 
 void sx_window_add(SxWindow *w, SxWidget *wd)
 {
-    if (w->n_widgets < SX_MAX_WIDGETS)
-        w->widgets[w->n_widgets++] = wd;
     wd->win = w;
+    if (w->n_widgets == w->cap_widgets) {   /* full: twice as many (it was 512 fixed) */
+        int nc = w->cap_widgets ? 2 * w->cap_widgets : 256;
+        SxWidget **nw = realloc(w->widgets, sizeof *nw * (size_t) nc);
+        if (!nw) {                          /* no memory: not shown at all, rather than somewhere wrong */
+            wd->visible = 0;
+            return;
+        }
+        w->widgets = nw;
+        w->cap_widgets = nc;
+    }
+    w->widgets[w->n_widgets++] = wd;
     w->dirty = 1;
 }
 

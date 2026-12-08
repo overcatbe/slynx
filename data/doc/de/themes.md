@@ -14,7 +14,7 @@ Aussehen hat sechs Tabs: **Themen**, **Bearbeiten**, **Schriften**, **Bildschirm
   **TheOriginalSlynx** (Grün auf dunklem Pflaumenviolett: die Farben, in denen slynx entstanden ist) mit. Ein
   Thema, das du speicherst, steht sofort in der Liste.
 - [Bearbeiten](page:desktop/appearance/Edit) zeigt oben, welches Thema du gerade bearbeitest. **Speichern** behält deine Änderungen.
-  Willst du stattdessen ein neues Thema, tipp unter **oder neu anlegen** einen Namen ein (oder lass 🎲 einen erfinden) und
+  Willst du stattdessen ein neues Thema, tipp unter **oder neu anlegen** einen Namen ein (oder lass den Würfel einen erfinden) und
   dann Speichern. **↺** neben dem Namen holt das Thema so zurück, wie es zuletzt gespeichert war.
 - [Schriften](page:desktop/appearance/Fonts): die Schriften, und wie Text gezeichnet wird. Sie sind in jedem Thema gleich:
   Übernehmen schreibt sie in alle deine gespeicherten Themen, also ändert ein Themenwechsel nie deine Schriften.
@@ -55,8 +55,15 @@ eine selbst zu setzen:
 | Gefahr | Warnungen, Dinge, die löschen |
 | Alles gut | gute Nachrichten, Zeichenketten im Code |
 
+Eine Farbe, die du hier setzt, gehört dir: Deine Farbe, die Harmonie, der Farbkreis oder die Tönung
+lassen sie, wie sie ist, und Text und Akzent heben sich von deinem Hintergrund ab. **↺** neben
+Farben errechnet sie alle wieder; der Wechsel zwischen Dunkel und Hell fängt ebenfalls neu an.
+
 Darunter: **Ecken**, **Ränder**, **Innenabstand** und **Abstand** in px, das **GTK-Thema**, das GTK-Programme
 bekommen, und die **Symbole**: die von slynx, die von slynx mit einem anderen Thema als Reserve, oder eigene.
+Ihre **Farben**: die zwei, in denen sie gezeichnet werden, die eine in die andere (zweimal dieselbe:
+eine Farbe). Sie folgen dem Thema (so, dass sie sich vom Hintergrund abheben), bis du sie setzt;
+**↺** holt die des Themas zurück. Die Farben des Desktops haben auch ein eigenes **↺**.
 
 ## Schriften
 
@@ -66,3 +73,7 @@ Schrift geht; pt-Größen wachsen mit der Skalierung, px-Größen bleiben genau,
 
 Rechts, wie Text gezeichnet wird: glatte Kanten (Antialiasing), Hinting und die Subpixel-Reihenfolge (Keine
 zeichnet graue Kanten, die anderen färben sie passend zur Pixelanordnung deines Bildschirms).
+
+**Titelleisten**: Normal, Größer oder Am größten. Die Titelleisten der Fenster wachsen, und mit ihnen
+Text, Knöpfe und das kleine Symbol, für Augen, die es lieber größer mögen. Wie die Schriften ist das in
+jedem Thema gleich.

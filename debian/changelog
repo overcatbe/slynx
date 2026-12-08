@@ -1,3 +1,11 @@
+slynx (0.1.8) unstable; urgency=medium
+
+  * slynxedit: a menu bar, encodings and line endings kept, one window, tabs that move.
+  * Your colours stay; icon colours; calmer light themes; bigger title bars; versions.
+  * slynxbar: opacity down to 0 %, pins follow the theme; Defaults: Terminal; fixes.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Tue, 08 Dec 2026 22:34:04 +0200
+
 slynx (0.1.7) unstable; urgency=medium
 
   * slynxbar: the calendar with 1, 2 or 3 months, MPD and buttons for every player, Widgets tidied.

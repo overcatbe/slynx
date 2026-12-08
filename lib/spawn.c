@@ -163,6 +163,17 @@ const char *sx_sh_quote(const char *s, char *out, size_t n)
 const char *sx_terminal(void)
 {
     static char t[256];
+    /* slynxsys → Defaults → Terminal (defaults: terminal-exec, the chosen program's command) */
+    const char *ch = sx_setting_get("defaults", "terminal-exec");
+    if (ch && *ch) {
+        char first[256];
+        snprintf(first, sizeof first, "%s", ch);
+        first[strcspn(first, " ")] = 0;
+        if (sx_in_path(first)) {
+            snprintf(t, sizeof t, "%s", ch);
+            return t;
+        }
+    }
     const char *env = getenv("TERMINAL");
     if (env && *env) {
         char first[256];                /* "xterm -bg black": its program */
@@ -222,6 +233,25 @@ void sx_spawn_sh(const char *cmd, const char *dir)
     sx_spawn(argv, dir);
 }
 
+/* what goes before a program to run in the terminal: "-e" for most (xterm, slynxterm, konsole,
+ * alacritty, urxvt, st); "-x" where -e takes one string (xfce4-terminal, terminator); "--"
+ * (gnome-terminal, kgx, ptyxis); nothing (kitty, foot); "start --" (wezterm) */
+const char *sx_terminal_run_flag(void)
+{
+    char prog[256];
+    snprintf(prog, sizeof prog, "%s", sx_terminal());
+    prog[strcspn(prog, " ")] = 0;
+    const char *b = strrchr(prog, '/');
+    b = b ? b + 1 : prog;
+    static const char *const T[][2] = { { "xfce4-terminal", "-x" }, { "terminator", "-x" }, { "gnome-terminal", "--" },
+                                        { "kgx", "--" }, { "ptyxis", "--" }, { "kitty", "" }, { "foot", "" },
+                                        { "wezterm", "start --" } };
+    for (size_t i = 0; i < sizeof T / sizeof T[0]; i++)
+        if (!strcmp(b, T[i][0]))
+            return T[i][1];
+    return "-e";
+}
+
 void sx_spawn_terminal(char *const argv[], const char *dir)
 {
     /* sh -c 'exec $TERMINAL "$@"' sh [-e prog args …]: the terminal's own options (a TERMINAL of
@@ -231,7 +261,7 @@ void sx_spawn_terminal(char *const argv[], const char *dir)
     int n = 0;
     while (argv && argv[n])
         n++;
-    char **v = calloc((size_t) n + 8, sizeof *v);
+    char **v = calloc((size_t) n + 10, sizeof *v);   /* sh -c cmd sh, -d dir, a two-word flag, NULL */
     v[0] = "/bin/sh", v[1] = "-c", v[2] = cmd, v[3] = "sh";
     int k = 4;
     /* a folder asked for ("Terminal here"): slynxterm is told so, else its own Start in (slynxsys
@@ -239,8 +269,15 @@ void sx_spawn_terminal(char *const argv[], const char *dir)
     const char *t = sx_terminal(), *base = strrchr(t, '/');
     if (dir && !strncmp(base ? base + 1 : t, "slynxterm", 9) && (base ? base[10] : t[9]) <= ' ')
         v[k++] = "-d", v[k++] = (char *) dir;
-    if (n)
-        v[k++] = "-e";
+    static char flag[32];               /* the terminal's own way to be given a program (two words at most) */
+    snprintf(flag, sizeof flag, "%s", sx_terminal_run_flag());
+    if (n && *flag) {
+        char *sp = strchr(flag, ' ');
+        if (sp)
+            *sp = 0, v[k++] = flag, v[k++] = sp + 1;
+        else
+            v[k++] = flag;
+    }
     for (int i = 0; i < n; i++)
         v[k++] = argv[i];
     sx_spawn(v, dir);

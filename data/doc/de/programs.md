@@ -203,9 +203,21 @@ Seine Einstellungen: [slynxsys → Programme → millerSX](page:desktop/programs
 ## slynxedit: der Editor
 
 Für Code und Text. Links: der Ordner, in dem du arbeitest, den du im Feld darüber wählst
-(er wird gemerkt). Dateien öffnen sich als Tabs; ein • auf einem Tab heißt, sie ist nicht gespeichert. Speichern, Neu laden und Schließen
-sind rechts von den Tabs. Der Rand zwischen Ordner und Dateien ist ein Griff: zieh ihn, um den Ordner breiter oder
+(er wird gemerkt). Dateien öffnen sich als Tabs; ein • auf einem Tab heißt, sie ist nicht gespeichert. Neu laden, rechts
+von den Tabs, ist für eine Datei da, die sich auf der Platte geändert hat, während deine nicht gespeichert ist. Der Rand zwischen Ordner und Dateien ist ein Griff: zieh ihn, um den Ordner breiter oder
 schmaler zu machen; fast zugezogen, verschwindet der Ordner. Ein Doppelklick darauf oder Strg+B blendet ihn aus oder ein.
+
+Oben: **Datei** (Neu, einen Ordner oder eine Datei öffnen, wie beim letzten Mal öffnen, Speichern, Speichern unter,
+Schließen) und **Text** (Kommentar an oder aus, Zeilen und Wörter zählen, nebeneinander, und die Farben, Kodierung
+und Zeilenenden der Datei). Eine Datei bleibt, wie sie war: UTF-8 oder Latin-1, Linux- (LF) oder Windows-Zeilenenden
+(CRLF); Text → Kodierung oder Zeilenenden (oder ein Rechtsklick auf ihren Tab) ändert das fürs nächste Speichern.
+
+Ein Fenster: eine Datei, die du öffnest, während slynxedit offen ist, kommt dort als Tab hinein. Der Rechtsklick auf einen
+Tab gibt ihr ein **eigenes Fenster** oder stellt sie **nebeneinander**; oder zieh ihn: an eine andere Stelle der Tabs, auf
+die linke oder rechte Hälfte des Editors (nebeneinander), auf ein anderes slynxedit-Fenster oder auf den Desktop (ein
+eigenes Fenster). Was nicht gespeichert ist, geht mit. Datei → Neues Fenster öffnet ein zweites.
+Nebeneinander hat jede Spalte ihre eigenen Tabs; ein Tab, in die andere Reihe gezogen, kommt in diese Spalte. Ein
+Fenster, dessen letzter Tab weggezogen wurde, schließt sich.
 
 - Farben je nach Sprache: C, Shell, Python, PHP, JavaScript, CSS, HTML, Lua, Markdown, JSON,
   Konfigurationsdateien, Perl, YAML, SQL, Rust, Go und BBCode (Forenbeiträge: Tags, die Zitate leise).

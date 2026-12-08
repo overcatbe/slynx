@@ -738,8 +738,8 @@ static void build(SysForm *f)
         sx_widget_on_change(P.tone[1], on_tone, (void *) 1L);
         stack[n++] = P.tone[0];
         stack[n++] = P.tone[1];
-        P.dice = sx_button_new(win, "🎲", SX_BUTTON_NORMAL);
-        sx_widget_tip(P.dice, _("Another colour, by chance"));
+        P.dice = sx_button_new(win, "", SX_BUTTON_NORMAL);
+        sx_button_set_icon(P.dice, "media-playlist-shuffle", N_("Another colour, by chance"));
         sx_widget_on_change(P.dice, on_dice, NULL);
         stack[n++] = P.dice;
         P.wheel = sx_wheel_new(win);

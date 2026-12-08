@@ -520,6 +520,8 @@ static void col_row(const int *st, int n, int col, int *row, int *x)
 
 static void follow(Code *c)                         /* the cursor in view */
 {
+    if (c->base.h < c->lh || c->lh <= 0)
+        return;                         /* no room yet (not laid out): nothing to scroll; it used to scroll a line */
     if (c->wrap) {                      /* rows, not lines: the cursor's row in view */
         int r = rows(c), st[MAX_ROWS], nst = row_starts(c, c->cl, st), crow, cx;
         col_row(st, nst, column(c, c->cl, c->cc), &crow, &cx);
@@ -2464,4 +2466,41 @@ void sx_code_settings(SxWidget *w)
 void sx_code_readonly(SxWidget *w, int on)
 {
     ((Code *) w)->readonly = on;
+}
+
+/* the menu's way to Ctrl+/ (slynxedit → Text); 0: this kind of file has no comments */
+int sx_code_toggle_comment(SxWidget *w)
+{
+    Code *c = (Code *) w;
+    const Lang *L = &LANGS[c->lang];
+    if (c->readonly || (!L->line_comment && !L->block_open))
+        return 0;
+    toggle_comment(c);
+    return 1;
+}
+
+/* lines, words and characters: of the selection, else of everything; 1 = the selection */
+int sx_code_count(SxWidget *w, int *lines, int *words, int *chars)
+{
+    Code *c = (Code *) w;
+    int l1 = 0, c1 = 0, l2 = c->n - 1, c2 = c->len[c->n - 1], sel = has_sel(c);
+    if (sel)
+        sel_range(c, &l1, &c1, &l2, &c2);
+    *lines = l2 - l1 + 1;
+    *words = *chars = 0;
+    for (int l = l1; l <= l2; l++) {
+        int from = l == l1 ? c1 : 0, to = l == l2 ? c2 : c->len[l], in = 0;
+        for (int k = from; k < to; k++) {
+            unsigned char ch = (unsigned char) c->line[l][k];
+            if ((ch & 0xc0) != 0x80)
+                (*chars)++;                 /* a character's first byte */
+            int space = ch == ' ' || ch == '\t';
+            if (!space && !in)
+                (*words)++;
+            in = !space;
+        }
+        if (l < l2)
+            (*chars)++;                     /* the line's end */
+    }
+    return sel;
 }

@@ -59,7 +59,7 @@ extern const SysPage page_web;          /* web.c */
 extern const SysPage page_wireguard;    /* wireguard.c */
 extern const SysPage page_remote;       /* remote.c */
 extern const SysPage page_doc_start, page_doc_keys, page_doc_programs, page_doc_slynxsys, page_doc_themes,
-                     page_doc_icons;   /* docs.c */
+                     page_doc_icons, page_doc_about;   /* docs.c */
 
 /* ---- AI ---- */
 
@@ -85,7 +85,8 @@ static const SysTab SERVER_TABS[] = { TAB(N_("Web"), page_web), TAB(N_("WireGuar
                                       TAB(N_("Remote machines"), page_remote) };
 static const SysTab DOC_TABS[] = { TAB(N_("Getting started"), page_doc_start), TAB(N_("Keys"), page_doc_keys),
                                    TAB(N_("Programs"), page_doc_programs), TAB(N_("slynxsys"), page_doc_slynxsys),
-                                   TAB(N_("Themes"), page_doc_themes), TAB(N_("Icons"), page_doc_icons) };
+                                   TAB(N_("Themes"), page_doc_themes), TAB(N_("Icons"), page_doc_icons),
+                                   TAB(N_("About slynx"), page_doc_about) };
 #define N(a) (int) (sizeof a / sizeof a[0])
 static const SysTab SYSTEM_TABS[] = { TAB(N_("Input"), page_input), TAB(N_("Keys"), page_keys), TAB(N_("Sound"), page_sound), TAB(N_("Network"), page_network),
                                       TAB(N_("Power"), page_power), TAB(N_("Hardware"), page_hardware), TAB(N_("Frame rate limit"), page_framecap),

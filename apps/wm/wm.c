@@ -132,9 +132,56 @@ static int border_px(void)
     return b > 0 ? b : (A->theme.border_width > 0);
 }
 
+/* the title bars: Normal, Bigger or Biggest (theme "title-size", slynxsys → Appearance → Fonts;
+ * the same in every theme, like the fonts). Bigger: the bar, its text, the buttons and the little
+ * icon all grow, for eyes that want them bigger. */
+static XftFont *TFONT;                  /* the title's font when it's bigger; NULL: the normal one */
+static int TSTEP = -1;                  /* the step TFONT was made for; -1: make it again */
+
+static int title_step(void)
+{
+    const char *v = sx_theme_get("title-size");
+    return v && !strcmp(v, "biggest") ? 2 : v && !strcmp(v, "bigger") ? 1 : 0;
+}
+
+static double title_factor(void)
+{
+    static const double F[] = { 1.0, 1.3, 1.6 };
+    return F[title_step()];
+}
+
+/* the normal font at the title's size: the same family and drawing, its pixel size grown (a
+ * bitmap font like Terminus gets its nearest size) */
+static XftFont *title_font(void)
+{
+    int step = title_step();
+    if (step == TSTEP)
+        return TFONT ? TFONT : A->font;
+    if (TFONT)
+        XftFontClose(D, TFONT);
+    TFONT = NULL;
+    TSTEP = step;
+    if (!step || !A->font)
+        return A->font;
+    FcPattern *p = FcPatternDuplicate(A->font->pattern);
+    double px = A->font->height;
+    FcPatternGetDouble(p, FC_PIXEL_SIZE, 0, &px);
+    FcPatternDel(p, FC_PIXEL_SIZE);
+    FcPatternDel(p, FC_SIZE);
+    FcPatternDel(p, FC_FILE);
+    FcPatternDel(p, FC_INDEX);
+    FcPatternAddDouble(p, FC_PIXEL_SIZE, px * title_factor());
+    FcResult r;
+    FcPattern *m = XftFontMatch(D, DefaultScreen(D), p, &r);
+    FcPatternDestroy(p);
+    if (m && !(TFONT = XftFontOpenPattern(D, m)))
+        FcPatternDestroy(m);
+    return TFONT ? TFONT : A->font;
+}
+
 static int title_px(void)
 {
-    return sx_font_height(A->font) + 2 * sx_px(A, A->theme.spacing) - sx_px(A, 4);
+    return sx_font_height(title_font()) + 2 * sx_px(A, A->theme.spacing) - sx_px(A, 4);
 }
 
 /* touch mode (slynxsys → Appearance → Touch): the edge you resize by is wide enough for a finger.
@@ -216,7 +263,7 @@ static int fs_setting(const char *key)
 /* slynx icons only: ours for its class, else our letter for it, else the letter written */
 static void read_our_icon(Client *c)
 {
-    int want = sx_font_height(A->font);
+    int want = sx_font_height(title_font());
     XClassHint ch = { 0 };
     char name[128] = "";
     if (XGetClassHint(D, c->win, &ch)) {
@@ -253,7 +300,7 @@ static void read_icon(Client *c)
             const char *tries[] = { ch.res_name, ch.res_class };
             for (int k = 0; k < 2 && !c->icon; k++)
                 if (tries[k] && !strchr(tries[k], '/') && tries[k][0] != '.')
-                    c->icon = sx_icon_load_ours(A, tries[k], sx_font_height(A->font));
+                    c->icon = sx_icon_load_ours(A, tries[k], sx_font_height(title_font()));
             XFree(ch.res_name);
             XFree(ch.res_class);
         }
@@ -272,7 +319,7 @@ static void read_icon(Client *c)
         n = 0;
     }
     long *v = data ? (long *) data : NULL;
-    int want = sx_font_height(A->font), bw = 0, bh = 0;
+    int want = sx_font_height(title_font()), bw = 0, bh = 0;
     long *best = NULL;
     for (unsigned long i = 0; i + 2 < n;) {
         long w = v[i] & 0xffffffff, h = v[i + 1] & 0xffffffff;
@@ -462,6 +509,8 @@ static void draw_frame(Client *c)
         return;
     SxTheme *t = &A->theme;
     SxCanvas *cv = &c->canvas;
+    XftFont *tf = title_font();         /* Bigger title bars: their text, icon and buttons too */
+    double grow = title_factor();
     sx_canvas_resize(cv, A, c->frame, c->w, c->t + 2 * c->b);
     int focused = c == FOCUS;
     sx_fill(cv, &t->border, 0, 0, c->w, cv->h);
@@ -482,7 +531,8 @@ static void draw_frame(Client *c)
                 sx_fill(cv, &hl, bx, by, bw, bh);
             }
             const XftColor *ink = c->hot == which && which == 1 ? &t->fg : focused ? &t->fg : &t->dim;
-            double cx = bx + bw / 2.0, cy = by + bh / 2.0, s = sx_px(A, 5), lw = sx_px(A, 1) > 0 ? sx_px(A, 1) : 1;
+            double cx = bx + bw / 2.0, cy = by + bh / 2.0, s = sx_px(A, 5) * grow,
+                   lw = (sx_px(A, 1) > 0 ? sx_px(A, 1) : 1) * (grow > 1 ? grow * 0.9 : 1);
             if (which == 1) {
                 sx_line(cv, ink, cx - s, cy - s, cx + s, cy + s, lw * 1.2);
                 sx_line(cv, ink, cx - s, cy + s, cx + s, cy - s, lw * 1.2);
@@ -508,11 +558,11 @@ static void draw_frame(Client *c)
         Client *st[MAX_STACK];
         int ns = stack_of(c, st);
         if ((c->icon || c->letter[0]) && icons_in_titles() && ns < 2) {   /* tiny: as tall as the title's letters */
-            int is = sx_font_height(A->font);
+            int is = sx_font_height(tf);
             if (c->icon)
                 sx_image_draw(cv, c->icon, tx, c->b + (c->t - is) / 2, is, is);
             else                                /* our letter isn't drawn yet: written, in the text colour */
-                sx_text(cv, A->font, focused ? &t->fg : &t->dim, tx + (is - sx_text_width(A, A->font, c->letter)) / 2,
+                sx_text(cv, tf, focused ? &t->fg : &t->dim, tx + (is - sx_text_width(A, tf, c->letter)) / 2,
                         c->b + (c->t - is) / 2, c->letter);
             tx += is + sx_px(A, 6);
         }
@@ -530,14 +580,14 @@ static void draw_frame(Client *c)
                 int r = tw - 2 * pad;
                 XRectangle cl = { (short) (x0 + pad), (short) c->b, (unsigned short) (r > 0 ? r : 0), (unsigned short) c->t };
                 XftDrawSetClipRectangles(cv->xft, 0, 0, &cl, 1);
-                sx_text(cv, A->font, me && focused ? &t->fg : &t->dim, x0 + pad,
-                        c->b + (c->t - sx_font_height(A->font)) / 2, st[i]->title);
+                sx_text(cv, tf, me && focused ? &t->fg : &t->dim, x0 + pad,
+                        c->b + (c->t - sx_font_height(tf)) / 2, st[i]->title);
                 XftDrawSetClip(cv->xft, None);
             }
         } else {
             XRectangle clip = { (short) tx, (short) c->b, (unsigned short) (room > 0 ? room : 0), (unsigned short) c->t };
             XftDrawSetClipRectangles(cv->xft, 0, 0, &clip, 1);
-            sx_text(cv, A->font, focused ? &t->fg : &t->dim, tx, c->b + (c->t - sx_font_height(A->font)) / 2, c->title);
+            sx_text(cv, tf, focused ? &t->fg : &t->dim, tx, c->b + (c->t - sx_font_height(tf)) / 2, c->title);
             XftDrawSetClip(cv->xft, None);
         }
     }
@@ -3457,6 +3507,7 @@ static void effects_now(void)
 static void theme_saved(void)
 {
     sx_theme_reload(A);
+    TSTEP = -1;                         /* the fonts may be new: the title's again */
     media_theme_changed();
     comp_set_radius(sx_px(A, A->theme.radius));
     effects_now();
@@ -3687,8 +3738,14 @@ static long wm_state(Window w)
     return st;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    if (argc > 1 && !strcmp(argv[1], "--version")) {   /* which slynx: for a bug report */
+        char v[512];
+        sx_version_text(v, sizeof v);
+        fputs(v, stdout);
+        return 0;
+    }
     A = sx_open();
     if (!A)
         return 1;

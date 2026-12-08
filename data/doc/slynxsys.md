@@ -33,7 +33,9 @@ Changes show at once in every slynx program.
 
 - [Defaults](page:desktop/programs/defaults): which program opens what (text, the web, mail, folders,
   pictures, videos, music, PDF). Each list has the programs that say they open it; Other… at its end
-  opens the whole menu, for any program (Slackware's Thunderbird doesn't say it does mail).
+  opens the whole menu, for any program (Slackware's Thunderbird doesn't say it does mail). The
+  terminal too: the one every slynx program opens (the keys, the menu, Terminal here); not chosen:
+  slynxterm.
 - [slynxnav](page:desktop/slynxnav): the menu as it will look. Tick or drag programs into it, sort it
   by dragging, right click for categories (Icon… gives one its own icon from slynx's set); a star marks
   programs installed since you last looked.
@@ -133,3 +135,5 @@ They're files in ~/.config/slynx/tools.
 ## Documentation: these pages
 
 How slynx works, every key, every program, this page, the themes, and every icon slynx brings.
+**About slynx**: which slynx this is (version, build, when and on what system it was built), with
+**Copy** for a bug report; `slynxsys --version` says the same. The version is at the sidebar's foot too.

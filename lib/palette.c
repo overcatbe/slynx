@@ -22,6 +22,8 @@
  *   desktop gradient                        from colour 2 to colour 3
  *   danger, ok                              red and green stay red and green (people read them as
  *                                           warnings), only matched to the palette's lightness
+ * With a background of your own (sx_palette_make_on), the text and the colours are made to stand
+ * out from yours instead.
  * Colours are worked out in HSL: hue, saturation, lightness. */
 #include "slynx.h"
 #include <math.h>
@@ -128,6 +130,12 @@ static void standing_out(char out[8], double h, double s, double l, const char *
 int sx_palette_make(const char *base, const char *const own[2], int light, int harmony, int tint, int depth,
                     SxPalette *p)
 {
+    return sx_palette_make_on(base, own, light, harmony, tint, depth, NULL, p);
+}
+
+int sx_palette_make_on(const char *base, const char *const own[2], int light, int harmony, int tint, int depth,
+                       const char *background, SxPalette *p)
+{
     double r, g, b, h, s, l;
     if (!parse(base, &r, &g, &b))
         return 0;
@@ -166,12 +174,16 @@ int sx_palette_make(const char *base, const char *const own[2], int light, int h
         put(p->background, th, tint_s, 0.105);
         put(p->surface, th, tint_s, 0.145);
         put(p->border, th, tint_s * 0.8, 0.21);
-    } else {
-        put(p->sidebar, th, tint_s, 0.90);
-        put(p->background, th, tint_s * 0.6, 0.965);
-        put(p->surface, th, tint_s * 0.4, 0.995);
-        put(p->border, th, tint_s, 0.82);
+    } else {                            /* light greys: calm, not paper white */
+        put(p->sidebar, th, tint_s, 209 / 255.0);           /* #d1d1d1 */
+        put(p->background, th, tint_s * 0.6, 233 / 255.0);  /* #e9e9e9 */
+        put(p->surface, th, tint_s * 0.4, 194 / 255.0);     /* #c2c2c2 */
+        put(p->border, th, tint_s, 194 / 255.0);
     }
+    double br, bg, bb;                  /* your own background: everything stands out from it */
+    if (background && parse(background, &br, &bg, &bb))
+        snprintf(p->background, sizeof p->background, "#%02x%02x%02x", (int) lround(br * 255),
+                 (int) lround(bg * 255), (int) lround(bb * 255));
     double ts = fmin(tint_s, 0.10);
     standing_out(p->foreground, th, ts, light ? 0.16 : 0.90, p->background, 7.0, light);
     standing_out(p->dim, th, ts, light ? 0.42 : 0.62, p->background, 3.2, light);
@@ -225,6 +237,18 @@ void sx_theme_harmony(char out[3][8])
     const char *v[3] = { sx_theme_get("accent"), sx_theme_get("focus"), sx_theme_get("desktop") };
     for (int i = 0; i < 3; i++)
         snprintf(out[i], 8, "%.7s", v[i] && v[i][0] == '#' ? v[i] : "#808080");
+}
+
+/* a colour made lighter (on a dark background) or darker (on a light one) until it stands out from
+ * it by ratio (WCAG; icons 3 : 1); 0 = not "#rrggbb" */
+int sx_color_stand_out(const char *hex, const char *bg, double ratio, char out[8])
+{
+    double r, g, b, h, s, l, br, bgg, bb;
+    if (!parse(hex, &r, &g, &b) || !parse(bg, &br, &bgg, &bb))
+        return 0;
+    rgb_hsl(r, g, b, &h, &s, &l);
+    standing_out(out, h, s, l, bg, ratio, luminance(br, bgg, bb) > 0.2);
+    return 1;
 }
 
 /* a colour's hue (degrees, 0 red); 0 = not "#rrggbb" */

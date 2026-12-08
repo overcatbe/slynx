@@ -1,0 +1,3 @@
+/* made by meson (vcs_tag): where this build comes from, as git describes it ("v0.1.7-12-g82b773f":
+ * 12 commits after 0.1.7), or the version when built from a release tarball */
+#define SX_VERSION_GIT "@VCS_TAG@"

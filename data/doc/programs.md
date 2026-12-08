@@ -227,9 +227,21 @@ Its settings: [slynxsys → Programs → millerSX](page:desktop/programs/millers
 ## slynxedit: the editor
 
 For code and text. On the left: the folder you work in, which you choose in the field above it
-(it's remembered). Files open as tabs; a • on a tab means it isn't saved. Save, Reload and Close
-are at the right of the tabs. The edge between the folder and the files is a grip: drag it to make the folder wider or
+(it's remembered). Files open as tabs; a • on a tab means it isn't saved. Reload, at the right
+of the tabs, is there for a file changed on the disk while yours isn't saved. The edge between the folder and the files is a grip: drag it to make the folder wider or
 narrower; dragged nearly shut, the folder hides. A double click on it, or Ctrl+B, hides or shows it.
+
+On top: **File** (New, Open a folder or a file, Reopen last time, Save, Save as, Close) and **Text**
+(comment on or off, count lines and words, side by side, and the file's Colours, Encoding and Line
+endings). A file keeps how it was: UTF-8 or Latin-1, Linux (LF) or Windows (CRLF) line endings;
+Text → Encoding or Line endings (or a right click on its tab) changes it for the next Save.
+
+One window: a file opened while slynxedit is open goes in there as a tab. A tab's right click puts
+it in its **own window** or **side by side**; or drag it: along the tabs to another place, onto
+the editor's left or right half (side by side), onto another slynxedit window, or onto the
+desktop (a window of its own). What isn't saved goes along. File → New window opens a second one.
+Side by side, each column has its own tabs; a tab dragged into the other row goes into that
+column. A window whose last tab was moved away closes.
 
 - Colours by language: C, shell, Python, PHP, JavaScript, CSS, HTML, Lua, Markdown, JSON,
   config files, Perl, YAML, SQL, Rust, Go and BBCode (forum posts: tags, the quotes quiet). The

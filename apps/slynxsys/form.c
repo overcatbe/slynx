@@ -48,8 +48,8 @@ struct SysForm {
     SxWindow *win;
     SxScroll *scroll;
     const SysPage *page;
-    Row rows[128];
-    int n;
+    Row *rows;                      /* as many as the page has (it grows: Appearance with many saved themes) */
+    int n, cap_rows;
     void *state;
     int group;                      /* rows added now go into this group */
     int indent;                     /* rows added now are indented this much (form_indent) */
@@ -147,6 +147,7 @@ void form_free(SysForm *f)
         free(k);
     }
     free(f->state);
+    free(f->rows);
     free(f);
 }
 
@@ -170,8 +171,14 @@ void *form_state(SysForm *f)
 /* the new row, or NULL when the form is full (then the widgets are just not shown) */
 static Row *add(SysForm *f, int kind, SxWidget *label, SxWidget *control)
 {
-    if (f->n == (int) (sizeof f->rows / sizeof f->rows[0]))
-        return NULL;
+    if (f->n == f->cap_rows) {          /* full: twice as many (it was 128 fixed, and rows past it were lost) */
+        int nc = f->cap_rows ? 2 * f->cap_rows : 128;
+        Row *nr = realloc(f->rows, sizeof *nr * (size_t) nc);
+        if (!nr)
+            return NULL;
+        f->rows = nr;
+        f->cap_rows = nc;
+    }
     Row *r = &f->rows[f->n++];
     *r = (Row) { .kind = kind, .label = label, .control = control, .group = f->group, .tab = f->tab, .col = f->col,
                  .indent = f->indent };
@@ -784,6 +791,14 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
                 continue;
             int was_first = first;
             first = 0;
+            if (r->label && (r->kind == R_ROW || r->kind == R_LINE)) {
+                /* a row's name looks like its control: greyed when that is (all of them, on a line) */
+                int off = r->kind == R_ROW ? r->control && r->control->disabled : r->n_line > 0;
+                for (int k = 0; r->kind == R_LINE && k < r->n_line; k++)
+                    off &= r->line[k]->disabled;
+                if (r->label->disabled != off)
+                    sx_widget_disable(r->label, off);
+            }
             int x_row = x, width_row = width;   /* form_indent: beside a block's icon, put back after the row */
             if (r->indent) {
                 int d = sx_px(a, r->indent) + 6 * pad;

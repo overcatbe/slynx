@@ -14,7 +14,7 @@ Appearance has six tabs: **Themes**, **Edit**, **Fonts**, **Screen**, **Touch** 
   **TheOriginalSlynx** (green on deep plum: the colours slynx was made in). A
   theme you save is in the list straight away.
 - [Edit](page:desktop/appearance/Edit) shows at the top which theme you're editing. **Save** keeps your changes.
-  To make a new theme instead, type a name under **or create new** (or let 🎲 think of one) and
+  To make a new theme instead, type a name under **or create new** (or let the die think of one) and
   then Save. **↺** beside the name brings the theme back as it was last saved.
 - [Fonts](page:desktop/appearance/Fonts): the fonts, and how text is drawn. They're the same in every theme:
   Apply writes them into all your saved themes, so switching themes never changes your fonts.
@@ -55,8 +55,15 @@ one yourself:
 | Danger | warnings, things that delete |
 | Fine | good news, strings in code |
 
+A colour you set here is yours: changing Your colour, the harmony, the wheel or the tint leaves it
+as it is, and the text and the accent are made to stand out from your background. **↺** beside
+Colours works them all out again; switching between Dark and Light starts them over too.
+
 Below them: **Corners**, **Borders**, **Padding** and **Spacing** in px, the **GTK theme** that GTK
 programs get, and the **Icons**: slynx's own, slynx's with another theme as a backup, or one of your own.
+Their **Colours**: the two they're drawn in, one into the other (the same twice: one colour). They
+follow the theme (made to stand out from the background) until you set them; **↺** gives the
+theme's back. The desktop's colours have a **↺** of their own too.
 
 ## Fonts
 
@@ -66,3 +73,6 @@ pt sizes grow with the scale, px sizes stay exact, so bitmap fonts like Terminus
 
 On the right, how text is drawn: smooth edges (antialiasing), hinting, and the subpixel order (None
 draws grey edges, the others colour them for your screen's pixel layout).
+
+**Title bars**: Normal, Bigger or Biggest. The windows' title bars grow, and their text, buttons and
+little icon with them, for eyes that like it bigger. Like the fonts, it's the same in every theme.

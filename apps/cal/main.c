@@ -390,6 +390,44 @@ static void month_press(SxWidget *w, int x, int y, int button)
         to_today(mo);
 }
 
+/* the mouse on a holiday: its name (all of them, if a day has several) as a tooltip; it goes as
+ * soon as the mouse is on another day or off the days */
+static void holiday_tip(Month *mo, SxWidget *w, int x, int y)
+{
+    static long at = -1;                /* the day the tip is for: year * 10000 + month * 100 + day */
+    long here = -1;
+    int cs = cell_px(), step = month_h() + gap_px(), col = y / step, ly = y - col * step;
+    int gx = (one_px() - 7 * cs) / 2, gy = head_px() + cs / 2, year = 0, month = 0, day = 0, row = 0, c = 0;
+    if (HOL.on && col >= 0 && col < mo->count && ly >= gy && ly < gy + 6 * cs && x >= gx && x < gx + 7 * cs) {
+        year = mo->year, month = mo->month + col - (mo->count == 3);
+        if (month < 0)
+            month += 12, year--;
+        else if (month > 11)
+            month -= 12, year++;
+        int sun = sunday_first(), fw = first_weekday(year, month), lead = sun ? fw : (fw + 6) % 7;
+        row = (ly - gy) / cs, c = (x - gx) / cs, day = row * 7 + c - lead + 1;
+        if (day >= 1 && day <= days_in(year, month))
+            here = (long) year * 10000 + month * 100 + day;
+    }
+    if (here == at)
+        return;                         /* the same day: the tip stays as it is */
+    if (at >= 0)
+        sx_tip_hide();
+    at = -1;
+    if (here < 0)
+        return;
+    const HolYear *Y = hol_year(year);
+    char tip[512] = "";
+    size_t k = 0;
+    for (int i = 0; i < Y->n && k + 1 < sizeof tip; i++)
+        if (Y->h[i].month == month && Y->h[i].day == day)
+            k += (size_t) snprintf(tip + k, sizeof tip - k, "%s%s", k ? " · " : "", Y->h[i].name);
+    if (*tip) {
+        sx_tip(w, w->x + gx + c * cs, w->y + col * step + gy + row * cs, cs, cs, tip);
+        at = here;
+    }
+}
+
 static void month_motion(SxWidget *w, int x, int y)
 {
     Month *mo = (Month *) w;
@@ -398,6 +436,8 @@ static void month_motion(SxWidget *w, int x, int y)
         mo->hot = p, mo->hotcol = col;
         sx_widget_redraw(w);
     }
+    if (!p)
+        holiday_tip(mo, w, x, y);
 }
 
 static int month_scroll(SxWidget *w, int x, int y, int dir)

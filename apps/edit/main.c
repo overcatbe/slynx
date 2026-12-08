@@ -1,12 +1,17 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* slynxedit: a code editor. A folder on the left, the open files as tabs, the editor (libslynx's
- * code widget: colours by language, from the theme), a line at the bottom. No menu, no settings of
- * its own window: ~/.config/slynx/edit, set in slynxsys → Programs → slynxedit.
+/* slynxedit: a code editor. A menu bar on top (File, Text: what the keys do, to find), a folder on
+ * the left, the open files as tabs, the editor (libslynx's code widget: colours by language, from
+ * the theme), a line at the bottom. No settings of its own window: ~/.config/slynx/edit, set in
+ * slynxsys → Programs → slynxedit. A file keeps its encoding (UTF-8, its mark too, or Latin-1) and
+ * its line endings (LF or CRLF); Text → Encoding / Line endings change them for the next Save.
+ * One window: a file opened while one is open goes into it; a tab's right click (Own window, Side
+ * by side) or a drag (the row, a half of the editor, another slynxedit window, the desktop) moves
+ * it, with what isn't saved. Reload sits at the right, usable when the disk changed under yours.
  *
  *   slynxedit [FOLDER | FILE …]    a folder: on the left; files: opened (their folder on the left);
- *                                  nothing: a new, empty document to write in at once; the folder comes after, with Open a folder…, or
- *                                  Reopen brings back what was open last time (slynxsys →
+ *                                  nothing: a new, empty document to write in at once; the folder comes after, with File → Open a folder…, or
+ *                                  File → Reopen last time brings back what was open last time (slynxsys →
  *                                  slynxedit → At start: "what was open last time" does that
  *                                  by itself, as it used to)
  *
@@ -19,7 +24,8 @@
  *
  *   Ctrl+S save   Ctrl+F find (Enter: the next, Shift+Enter: the one before, Esc or ×: done; back in
  *   the text the bar stays open but quiet: Enter is a new line there)
- *   Ctrl+H find and replace (Replace: this one, then the next; All: every one, one undo step)
+ *   Ctrl+H find and replace (Replace: this one, then the next; All: every one, one undo step); Replace…
+ *   in the find bar opens it up the same way, with what you looked for
  *   Ctrl+N a new file (its first Save asks where)   Ctrl+Shift+S save as (the bar at the bottom)
  *   Ctrl+G go to a line   Ctrl+W close the tab   Ctrl+Tab / Ctrl+Shift+Tab the next / the one before
  *   Ctrl+O open (millerSX chooses)   a middle click on a tab closes it too
@@ -47,6 +53,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <X11/keysym.h>
+#include <X11/Xatom.h>
 
 #define MAX_OPEN 24
 #define MAX_TREE 4000
@@ -60,7 +67,13 @@ typedef struct {
     off_t size;
     int stale;                      /* changed on the disk while changed here too */
     int hand_lang;                  /* its colours chosen by hand (a right click on its tab) + 1; 0: by its name */
+    int enc;                        /* how it's on the disk: ENC_UTF8 or ENC_LATIN1 (found when read, kept when saved) */
+    int crlf;                       /* its lines end in \r\n (Windows), kept when saved */
+    int bom;                        /* UTF-8 with the mark at its start (EF BB BF), kept */
+    int fmt_dirty;                  /* encoding or line endings changed by hand: not saved yet */
+    int pane;                       /* side by side: its column, 0 left, 1 right (its tabs above it) */
 } Doc;
+enum { ENC_UTF8, ENC_LATIN1 };
 
 typedef struct {
     char path[PATH_MAX];
@@ -89,20 +102,23 @@ static struct {
     int side_x;                     /* where the line between the side and the files is (paint) */
     SxWidget *rep_label, *rep_entry, *b_rep, *b_all;   /* the bar's second half: replace */
     SxWidget *b_bar_x;                  /* × at the bar's right end: it goes (as Escape) */
+    SxWidget *b_to_rep;                 /* Replace… in the find bar: it opens up to find and replace */
     char save_armed[PATH_MAX];      /* save as onto a file that's there: asked once */
-    SxWidget *folder, *b_open, *b_save, *b_reload;   /* folder: its name, over the tree */
-    SxWidget *b_open_dir, *b_open_file;                /* nothing chosen yet: the two, big */
+    SxWidget *folder, *b_open, *b_reload;   /* folder: its name, over the tree; Reload: at the right, usable when needed */
+    SxWidget *menubar;              /* File, Text */
+    SxWidget *tabs2;                /* side by side: the right column's tabs (E.tabs: the left one's) */
+    int top;                        /* the menu bar's height: everything else starts under it */
     int chosen;                     /* a folder was chosen: the left shows it */
     int start_last;                 /* setting: at start, what was open last time (not a new document) */
     char last_root[PATH_MAX];       /* what was open last time, kept for Reopen */
     char last_files[16][PATH_MAX];
     int n_last, last_cur;
     int keep_state;                 /* a fresh start: last time's list stays saved until something is opened */
-    SxWidget *last_label, *b_reopen;
     int picking;                    /* millerSX is up, choosing */
     int bar;                        /* 0 none, 1 find, 2 go to line, 3 save as, 4 find and replace,
                                      * 5 search the folder */
     int closing_armed;              /* the tab or the window was asked once */
+    int secondary;                  /* a second window (File → New window, a tab of its own): keeps no state */
     int tab_w;                      /* tab width */
     int spaces;
     int show_ws, trim;              /* spaces and tabs shown; trailing ones away when saving */
@@ -121,7 +137,6 @@ static struct {
     Window term_holder;             /* F4: slynxterm runs inside this, under the file */
     int term_on;
     pid_t term_pid;
-    SxWidget *b_split;
 } E;
 
 /* ---- settings: its own file (~/.config/slynx/edit), set in slynxsys → Programs → slynxedit ---- */
@@ -225,6 +240,8 @@ static void load_side(void)
 
 static void save_state(void)
 {
+    if (E.secondary)                        /* only the first window keeps what was open */
+        return;
     char p[PATH_MAX], d[PATH_MAX];
     state_path(p, sizeof p);
     snprintf(d, sizeof d, "%s", p);
@@ -352,6 +369,91 @@ static void stamp(Doc *d)
     d->stale = 0;
 }
 
+/* ---- what's on the disk ↔ the text: UTF-8 (a mark at its start kept) or Latin-1, \n or \r\n ---- */
+static int utf8_valid(const unsigned char *s, size_t n)
+{
+    for (size_t i = 0; i < n;) {
+        unsigned char c = s[i];
+        int k = c < 0x80 ? 0 : (c & 0xe0) == 0xc0 ? 1 : (c & 0xf0) == 0xe0 ? 2 : (c & 0xf8) == 0xf0 ? 3 : -1;
+        if (k < 0 || (k == 1 && c < 0xc2) || i + (size_t) k >= n + (k == 0))
+            return 0;
+        for (int j = 1; j <= k; j++)
+            if ((s[i + j] & 0xc0) != 0x80)
+                return 0;
+        i += (size_t) k + 1;
+    }
+    return 1;
+}
+
+/* the file's bytes as the editor's UTF-8 text; how it was found goes into d (keep: its encoding
+ * as it is, unless the bytes can't be that) */
+static char *from_disk(Doc *d, const char *raw, size_t len, int keep)
+{
+    const unsigned char *b = (const unsigned char *) raw;
+    d->bom = len >= 3 && b[0] == 0xef && b[1] == 0xbb && b[2] == 0xbf;
+    if (d->bom)
+        b += 3, len -= 3;
+    size_t crlf = 0, lf = 0;
+    for (size_t i = 0; i < len; i++)
+        if (b[i] == '\n')
+            (i && b[i - 1] == '\r') ? crlf++ : lf++;
+    d->crlf = crlf && crlf >= lf;
+    int utf8 = utf8_valid(b, len);
+    if (!keep || (d->enc == ENC_UTF8 && !utf8))
+        d->enc = utf8 ? ENC_UTF8 : ENC_LATIN1;
+    char *out = malloc(len * 2 + 1), *o = out;
+    for (size_t i = 0; i < len; i++) {
+        if (d->enc == ENC_LATIN1 && b[i] >= 0x80) {     /* a Latin-1 byte is its own character */
+            *o++ = (char) (0xc0 | b[i] >> 6);
+            *o++ = (char) (0x80 | (b[i] & 0x3f));
+        } else {
+            *o++ = (char) b[i];
+        }
+    }
+    *o = 0;
+    return out;
+}
+
+/* the editor's text as the file wants it; NULL: a character Latin-1 hasn't got */
+static char *to_disk(const Doc *d, const char *text, size_t *len)
+{
+    size_t n = strlen(text);
+    char *out = malloc(n * 2 + 8), *o = out;
+    if (d->bom && d->enc == ENC_UTF8)
+        *o++ = (char) 0xef, *o++ = (char) 0xbb, *o++ = (char) 0xbf;
+    for (const unsigned char *t = (const unsigned char *) text; *t; t++) {
+        if (*t == '\n' && d->crlf)
+            *o++ = '\r';
+        if (d->enc == ENC_LATIN1 && *t >= 0x80) {
+            if ((*t & 0xe0) != 0xc0 || *t > 0xc3 || (t[1] & 0xc0) != 0x80) {
+                free(out);
+                return NULL;
+            }
+            *o++ = (char) (((*t & 0x03) << 6) | (t[1] & 0x3f));
+            t++;
+        } else {
+            *o++ = (char) *t;
+        }
+    }
+    *len = (size_t) (o - out);
+    return out;
+}
+
+static const char *enc_name(int enc)
+{
+    return enc == ENC_LATIN1 ? "Latin-1" : "UTF-8";
+}
+
+static Atom A_RUNNING, A_GO, A_OPEN, A_WIN;   /* the windows' handing over (below) */
+static void reload_state(void);
+static void tab_act(SxMenu *m, int item, void *data);
+static void tab_dropped(SxWidget *w, int i, int to, int root_x, int root_y, void *data);
+
+static int doc_dirty(int i)
+{
+    return sx_code_modified(E.doc[i].code) || E.doc[i].fmt_dirty;
+}
+
 static char *read_file(const char *path, size_t *len)
 {
     FILE *f = fopen(path, "rb");
@@ -381,7 +483,7 @@ static void set_title(void)
 {
     char t[PATH_MAX + 32];
     if (E.n_doc) {
-        snprintf(t, sizeof t, _("%s%s — slynxedit"), sx_code_modified(E.doc[E.cur].code) ? "• " : "", doc_name(E.cur));
+        snprintf(t, sizeof t, _("%s%s — slynxedit"), doc_dirty(E.cur) ? "• " : "", doc_name(E.cur));
     } else {
         snprintf(t, sizeof t, "slynxedit");
     }
@@ -393,7 +495,7 @@ static void on_code(SxWidget *w, void *d)
     (void) w; (void) d;
     if (E.tabs)
         for (int i = 0; i < E.n_doc; i++)
-            sx_tabs_mark(E.tabs, i, sx_code_modified(E.doc[i].code));
+            sx_tabs_mark(E.tabs, i, doc_dirty(i));
     set_title();
     status(NULL);
 }
@@ -430,7 +532,12 @@ static int open_file(const char *path)
     }
     Doc *d = &E.doc[E.n_doc];
     snprintf(d->path, sizeof d->path, "%s", real);
+    d->pane = E.split && E.cur >= 0 && E.cur < E.n_doc ? E.doc[E.cur].pane : 0;
     d->hand_lang = 0;
+    d->enc = ENC_UTF8, d->fmt_dirty = 0;
+    char *u = from_disk(d, text, len, 0);
+    free(text);
+    text = u;
     d->code = sx_code_new(E.win);
     sx_code_set(d->code, text);
     sx_code_lang(d->code, real);
@@ -470,6 +577,28 @@ static int save_doc(int i)
     if (E.trim && !(pl > 3 && !strcmp(d->path + pl - 3, ".md")))
         sx_code_trim(d->code);
     char *text = sx_code_get(d->code), tmp[PATH_MAX + 32];
+    {                                   /* as the file wants it: its encoding, its line endings, a last line end */
+        size_t tl = strlen(text);
+        if (tl && text[tl - 1] != '\n') {
+            char *t2 = realloc(text, tl + 2);
+            if (t2) {
+                text = t2;
+                text[tl] = '\n', text[tl + 1] = 0;
+            }
+        }
+        size_t dl = 0;
+        char *disk = to_disk(d, text, &dl);
+        free(text);
+        if (!disk) {
+            char m[300];
+            snprintf(m, sizeof m, _("Not saved: it has characters %s can't hold (Text → Encoding → UTF-8)."),
+                     enc_name(d->enc));
+            status(m);
+            return 0;
+        }
+        text = disk;
+        text[dl] = 0;                   /* (Latin-1 has no zero bytes: strlen is its length) */
+    }
     /* a new file of its own beside it (mkstemp: O_EXCL, a name nobody could plant a link at;
      * security review: "x.slynxedit~" made in advance as a link to ~/.bashrc was written through) */
     snprintf(tmp, sizeof tmp, "%s.slynxedit~XXXXXX", d->path);
@@ -482,7 +611,7 @@ static int save_doc(int i)
         fd = -1;
     }
     size_t n = strlen(text);
-    int ok = fd >= 0 && write(fd, text, n) == (ssize_t) n && (n == 0 || text[n - 1] == '\n' || write(fd, "\n", 1) == 1);
+    int ok = fd >= 0 && write(fd, text, n) == (ssize_t) n;
     if (fd >= 0)
         ok &= fsync(fd) == 0 && close(fd) == 0;
     ok = ok && rename(tmp, d->path) == 0;
@@ -492,6 +621,7 @@ static int save_doc(int i)
     char m[PATH_MAX + 64];
     if (ok) {
         sx_code_saved(d->code);
+        d->fmt_dirty = 0;
         stamp(d);
         snprintf(m, sizeof m, _("Saved %s."), doc_name(i));
     } else {
@@ -513,6 +643,10 @@ static int reload_doc(int i)
         free(text);
         return 0;
     }
+    char *u = from_disk(d, text, len, 1);
+    free(text);
+    text = u;
+    d->fmt_dirty = 0;
     sx_code_reload(d->code, text);
     free(text);
     stamp(d);
@@ -543,8 +677,14 @@ static void watch(SxApp *app, void *data)
             any = 1;
         }
     }
-    if (any)
+    if (any) {
         status(_("Changed on the disk too, and here not saved: Reload takes the disk's version, Save keeps yours."));
+        reload_state();
+    }
+    if (XGetSelectionOwner(app->dpy, A_RUNNING) == None) {   /* the first window went: this one is it now */
+        XSetSelectionOwner(app->dpy, A_RUNNING, E.win->win, CurrentTime);
+        E.secondary = 0;                    /* and keeps what's open, for next time */
+    }
     sx_after(app, 1000, watch, NULL);
 }
 
@@ -562,18 +702,19 @@ static void on_reload(SxWidget *w, void *d)
     }
 }
 
-static void on_save(SxWidget *w, void *d)
+/* Reload: usable when it's needed, the file changed on the disk while yours isn't saved
+ * (unchanged ones are reloaded by themselves); Ctrl+R and File → Reload any time */
+static void reload_state(void)
 {
-    (void) w; (void) d;
-    if (E.n_doc)
-        save_doc(E.cur);
+    sx_widget_disable(E.b_reload, !(E.n_doc && E.cur >= 0 && E.cur < E.n_doc && E.doc[E.cur].stale));
 }
 
 static void close_doc(int i);
+static int bar_doc(SxWidget *w, int i);
 static void tab_close(SxWidget *w, int i, void *d)
 {
-    (void) w; (void) d;
-    close_doc(i);
+    (void) d;
+    close_doc(bar_doc(w, i));
 }
 
 /* the folder field: a folder becomes the left side; a file is opened (its folder on the left) */
@@ -745,7 +886,7 @@ static void on_open(SxWidget *w, void *d)
 static void on_tab(SxWidget *w, void *d)
 {
     (void) d;
-    show_doc(sx_tabs_get(w));
+    show_doc(bar_doc(w, sx_tabs_get(w)));
 }
 
 /* a right click on a file's tab: its colours, by its name or chosen by hand (BBCode in a .txt,
@@ -765,13 +906,39 @@ static void on_colours(SxMenu *m, int item, void *data)
         sx_code_set_lang(d->code, lang);
 }
 
-static void tab_menu(SxWidget *w, int i, void *data)
+/* Encoding ▸ / Line endings ▸: how the file is saved from now on (it shows as ● until it is) */
+static void on_format(SxMenu *m, int item, void *data)
 {
-    (void) w; (void) data;
+    (void) m; (void) item;
+    intptr_t v = (intptr_t) data;
+    int i = (int) (v >> 8), what = (int) (v & 0xff);    /* 0, 1: UTF-8, Latin-1; 2, 3: LF, CRLF */
     if (i < 0 || i >= E.n_doc)
         return;
     Doc *d = &E.doc[i];
-    SxMenu *m = sx_menu_new(E.app), *sub = sx_menu_new(E.app);
+    int was_enc = d->enc, was_crlf = d->crlf;
+    if (what < 2)
+        d->enc = what ? ENC_LATIN1 : ENC_UTF8;
+    else
+        d->crlf = what == 3;
+    if (d->enc == was_enc && d->crlf == was_crlf)
+        return;
+    d->fmt_dirty = 1;
+    char m2[200];
+    if (what < 2)
+        snprintf(m2, sizeof m2, _("Saved as %s from now on (Ctrl+S)."), enc_name(d->enc));
+    else
+        snprintf(m2, sizeof m2, d->crlf ? _("Saved with Windows line endings (CRLF) from now on (Ctrl+S).")
+                                        : _("Saved with Linux line endings (LF) from now on (Ctrl+S)."));
+    status(m2);
+    fill_tabs();
+    set_title();
+}
+
+/* file i's Colours, Encoding and Line endings: the tab's right click and the Text menu */
+static void doc_subs(SxMenu *m, int i)
+{
+    Doc *d = &E.doc[i];
+    SxMenu *sub = sx_menu_new(E.app);
     sx_menu_add_check(sub, _("By its name"), !d->hand_lang, on_colours, (void *) (((intptr_t) i << 8) | 0));
     sx_menu_add_separator(sub);
     int now = sx_code_get_lang(d->code);
@@ -779,37 +946,136 @@ static void tab_menu(SxWidget *w, int i, void *data)
         sx_menu_add_check(sub, sx_code_lang_name(k), d->hand_lang && k == now, on_colours,
                           (void *) (((intptr_t) i << 8) | (k + 1)));
     sx_menu_add_sub(m, _("Colours"), sub);
+    SxMenu *enc = sx_menu_new(E.app);
+    sx_menu_add_check(enc, "UTF-8", d->enc == ENC_UTF8, on_format, (void *) (((intptr_t) i << 8) | 0));
+    sx_menu_add_check(enc, "Latin-1 (ISO-8859-1)", d->enc == ENC_LATIN1, on_format, (void *) (((intptr_t) i << 8) | 1));
+    sx_menu_add_sub(m, _("Encoding"), enc);
+    SxMenu *eol = sx_menu_new(E.app);
+    sx_menu_add_check(eol, _("Linux (LF)"), !d->crlf, on_format, (void *) (((intptr_t) i << 8) | 2));
+    sx_menu_add_check(eol, _("Windows (CRLF)"), d->crlf, on_format, (void *) (((intptr_t) i << 8) | 3));
+    sx_menu_add_sub(m, _("Line endings"), eol);
+}
+
+static void tab_menu(SxWidget *w, int i, void *data)
+{
+    (void) data;
+    i = bar_doc(w, i);
+    if (i < 0 || i >= E.n_doc)
+        return;
+    SxMenu *m = sx_menu_new(E.app);
+    sx_menu_add(m, _("Own window"), tab_act, (void *) (((intptr_t) i << 8) | 0));
+    sx_menu_add(m, _("Side by side"), tab_act, (void *) (((intptr_t) i << 8) | 1));
+    if (E.n_doc < 2)
+        sx_menu_disable(m, sx_menu_count(m) - 1);
+    sx_menu_add_separator(m);
+    doc_subs(m, i);
     sx_menu_popup_at_pointer(m, 1);
+}
+
+/* ---- side by side: each file in a column, each column its tabs ---- */
+static int pane_of(int k)
+{
+    return E.split ? E.doc[k].pane : 0;
+}
+
+static int pane_docs(int p, int *out)          /* column p's files, in the row's order */
+{
+    int n = 0;
+    for (int k = 0; k < E.n_doc; k++)
+        if (pane_of(k) == p)
+            out[n++] = k;
+    return n;
+}
+
+static int bar_doc(SxWidget *w, int i)          /* tab i of a row: which file */
+{
+    int ix[MAX_OPEN], n = pane_docs(w && w == E.tabs2 ? 1 : 0, ix);
+    return i >= 0 && i < n ? ix[i] : -1;
+}
+
+/* the columns as they should be: one emptied: one column again; each shows one of its own */
+static void normalize(void)
+{
+    if (E.split) {
+        int a = 0, b = 0;
+        for (int k = 0; k < E.n_doc; k++)
+            E.doc[k].pane ? b++ : a++;
+        if (!a || !b)
+            E.split = 0;
+    }
+    if (!E.split) {
+        for (int k = 0; k < E.n_doc; k++)
+            E.doc[k].pane = 0;
+        E.left = E.right = E.cur;
+        return;
+    }
+    int ix[MAX_OPEN];
+    if (E.left < 0 || E.left >= E.n_doc || E.doc[E.left].pane != 0)
+        E.left = pane_docs(0, ix) ? ix[0] : 0;
+    if (E.right < 0 || E.right >= E.n_doc || E.doc[E.right].pane != 1)
+        E.right = pane_docs(1, ix) ? ix[0] : 0;
+    if (E.cur >= 0 && E.cur < E.n_doc && E.cur != E.left && E.cur != E.right)
+        E.cur = E.doc[E.cur].pane ? E.right : E.left;
+}
+
+/* a row of tabs for files ix: made anew when the names changed (a tab being dragged stays) */
+static void make_bar(SxWidget **bar, char *had, size_t hn, const int *ix, int n, int sel)
+{
+    static char text[2][MAX_OPEN][120];
+    int which = bar == &E.tabs2;
+    const char *names[MAX_OPEN];
+    char now[MAX_OPEN * 64];
+    size_t k = 0;
+    now[0] = 0;
+    for (int i = 0; i < n; i++) {
+        snprintf(text[which][i], sizeof text[0][0], "%s", doc_name(ix[i]));
+        names[i] = text[which][i];
+        if (k < sizeof now - 1)
+            k += (size_t) snprintf(now + k, sizeof now - k, "%s/", names[i]);
+    }
+    if (*bar && n && !strcmp(now, had)) {
+        sx_tabs_set(*bar, sel);
+    } else {
+        snprintf(had, hn, "%s", now);
+        if (*bar)
+            sx_widget_destroy(*bar);
+        *bar = NULL;
+        if (!n)
+            return;
+        *bar = sx_tabs_new(E.win, names, n, sel);
+        sx_widget_on_change(*bar, on_tab, NULL);
+        sx_tabs_closable(*bar, tab_close, NULL);
+        sx_tabs_on_menu(*bar, tab_menu, NULL);
+        sx_tabs_on_drop(*bar, tab_dropped, NULL);
+    }
+    for (int i = 0; i < n; i++)
+        sx_tabs_mark(*bar, i, doc_dirty(ix[i]));
 }
 
 static void fill_tabs(void)
 {
-    for (int i = 0; i < E.n_doc; i++) {
+    static char had0[MAX_OPEN * 64], had1[MAX_OPEN * 64];
+    for (int i = 0; i < E.n_doc; i++) {         /* (the names, as before, for whoever reads them) */
         snprintf(E.tab_text[i], sizeof E.tab_text[0], "%s", doc_name(i));
         E.tab_names[i] = E.tab_text[i];
     }
-    /* a tab bar with these names: made anew (its names are fixed once made) */
-    if (E.tabs)
-        sx_widget_destroy(E.tabs);
-    E.tabs = NULL;
-    if (E.n_doc) {
-        E.tabs = sx_tabs_new(E.win, E.tab_names, E.n_doc, E.cur);
-        sx_widget_on_change(E.tabs, on_tab, NULL);
-        sx_tabs_closable(E.tabs, tab_close, NULL);
-        sx_tabs_on_menu(E.tabs, tab_menu, NULL);
-        for (int i = 0; i < E.n_doc; i++)
-            sx_tabs_mark(E.tabs, i, sx_code_modified(E.doc[i].code));
-    }
-    sx_widget_show(E.b_save, E.n_doc > 0);
+    normalize();
+    int ix[MAX_OPEN], n = pane_docs(0, ix), sel = 0;
+    for (int i = 0; i < n; i++)
+        if (ix[i] == (E.split ? E.left : E.cur))
+            sel = i;
+    make_bar(&E.tabs, had0, sizeof had0, ix, n, sel);
+    n = E.split ? pane_docs(1, ix) : 0;
+    sel = 0;
+    for (int i = 0; i < n; i++)
+        if (ix[i] == E.right)
+            sel = i;
+    make_bar(&E.tabs2, had1, sizeof had1, ix, n, sel);
     sx_widget_show(E.b_reload, E.n_doc > 0);
-    sx_widget_show(E.b_split, E.n_doc > 1);
-    sx_widget_show(E.folder, E.chosen);
-    sx_widget_show(E.b_open, E.chosen);
+    reload_state();
+    if (!E.chosen)                      /* nothing chosen: said where the folder's name goes (File opens one) */
+        sx_label_set(E.folder, _("No folder open"));
     sx_widget_show(E.side, E.chosen);
-    sx_widget_show(E.b_open_dir, !E.chosen);
-    sx_widget_show(E.b_open_file, !E.chosen);
-    sx_widget_show(E.last_label, !E.chosen && E.n_last + (*E.last_root != 0) > 0);
-    sx_widget_show(E.b_reopen, !E.chosen && E.n_last + (*E.last_root != 0) > 0);
     sx_window_relayout(E.win);
 }
 
@@ -831,8 +1097,15 @@ static void status(const char *msg)
             snprintf(shown, sizeof shown, "~%s", p + hl);
         else
             snprintf(shown, sizeof shown, "%s", p);
+        const Doc *cd = &E.doc[E.cur];
+        if (cd->enc != ENC_UTF8 || cd->crlf) {   /* not the usual: said, before the path */
+            char fmt[PATH_MAX + 64];
+            snprintf(fmt, sizeof fmt, "%s%s%s   ·   %.3900s", cd->enc != ENC_UTF8 ? enc_name(cd->enc) : "",
+                     cd->enc != ENC_UTF8 && cd->crlf ? ", " : "", cd->crlf ? "CRLF" : "", shown);
+            snprintf(shown, sizeof shown, "%.4000s", fmt);
+        }
         snprintf(t, sizeof t, _("%.300s%sline %d, column %d of %d%s   ·   %.2000s"), last, *last ? "   ·   " : "", l, c,
-                 sx_code_lines(E.doc[E.cur].code), sx_code_modified(E.doc[E.cur].code) ? _("   ·   not saved") : "",
+                 sx_code_lines(E.doc[E.cur].code), doc_dirty(E.cur) ? _("   ·   not saved") : "",
                  shown);
     } else {
         snprintf(t, sizeof t, "%s", *last ? last : E.chosen ? _("Open a file on the left.") : _("Open a folder to work in, or a file (Ctrl+O)."));
@@ -846,8 +1119,8 @@ static void show_doc(int i)
 {
     if (i < 0 || i >= E.n_doc)
         return;
-    if (E.split && i != E.left && i != E.right) {   /* into the half that has the keyboard */
-        if (E.cur == E.right)
+    if (E.split) {                      /* into its own column */
+        if (E.doc[i].pane)
             E.right = i;
         else
             E.left = i;
@@ -862,6 +1135,7 @@ static void show_doc(int i)
     set_title();
     status("");
     save_state();
+    reload_state();             /* this file's own: changed on the disk or not */
 }
 
 /* the keyboard went into one half: that file is the current one (its tab, its name above) */
@@ -887,19 +1161,18 @@ static void toggle_split(void)
         status(_("Open a second file first: then they go side by side."));
         return;
     }
-    E.split = !E.split;
-    if (E.split) {
-        E.left = E.cur;
-        E.right = E.cur > 0 ? E.cur - 1 : E.cur + 1;
+    if (E.split) {                      /* one column again: all the files in it */
+        E.split = 0;
+    } else {                            /* the one before beside this one, in a column of its own */
+        int other = E.cur > 0 ? E.cur - 1 : E.cur + 1;
+        for (int k = 0; k < E.n_doc; k++)
+            E.doc[k].pane = 0;
+        E.doc[other].pane = 1;
+        E.split = 1;
+        E.left = E.cur, E.right = other;
     }
-    sx_button_set_text(E.b_split, E.split ? _("One") : _("Split"));
+    normalize();
     show_doc(E.cur);
-}
-
-static void on_split(SxWidget *w, void *d)
-{
-    (void) w; (void) d;
-    toggle_split();
 }
 
 /* F4 (as in Kate): a terminal under the file, in the folder on the left; hidden again it goes on
@@ -918,8 +1191,7 @@ static int term_alive(void)
 /* ---- the left side's grip ---- */
 static int side_part(SxWidget *f)       /* one of the side's own parts (out of sight when it's shut) */
 {
-    return f && (f == E.side || f == E.folder || f == E.b_open || f == E.b_open_dir || f == E.b_open_file ||
-                 f == E.b_reopen);
+    return f && (f == E.side || f == E.folder || f == E.b_open);
 }
 
 static void side_after(void)            /* shut: the keys go to the file you're in, not the hidden list */
@@ -1003,6 +1275,7 @@ static void new_doc(void)
         return;
     }
     Doc *d = &E.doc[E.n_doc];
+    d->pane = E.split && E.cur >= 0 && E.cur < E.n_doc ? E.doc[E.cur].pane : 0;
     memset(d, 0, sizeof *d);
     d->code = sx_code_new(E.win);
     setup_code(d->code);
@@ -1100,7 +1373,7 @@ static void close_doc(int i)
 {
     if (i < 0 || i >= E.n_doc)
         return;
-    if (sx_code_modified(E.doc[i].code)) {
+    if (doc_dirty(i)) {
         if (E.closing_armed)
             return;                         /* asked already */
         E.closing_armed = 1;
@@ -1119,28 +1392,10 @@ static void close_now(int i)
     sx_widget_destroy(E.doc[i].code);
     memmove(&E.doc[i], &E.doc[i + 1], sizeof E.doc[0] * (size_t) (E.n_doc - i - 1));
     E.n_doc--;
-    if (E.split) {                      /* the halves: their files moved up by one; a closed one's half gets another */
-        int other = i == E.left ? E.right : i == E.right ? E.left : -1;
-        if (E.left > i)
-            E.left--;
-        if (E.right > i)
-            E.right--;
-        if (other > i)
-            other--;
-        if (E.n_doc < 2) {
-            E.split = 0;
-        } else if (other >= 0) {
-            int pick = 0;
-            while (pick == other && pick < E.n_doc - 1)
-                pick++;
-            if (i == E.left || E.left == other)
-                E.left = other, E.right = pick;
-            else
-                E.right = pick;
-            if (E.left == E.right)
-                E.right = (E.left + 1) % E.n_doc;
-        }
-    }
+    int *ixs[] = { &E.cur, &E.left, &E.right };   /* the files after it moved up by one */
+    for (int k = 0; k < 3; k++)
+        *ixs[k] = *ixs[k] > i ? *ixs[k] - 1 : *ixs[k] == i ? -1 : *ixs[k];
+    normalize();                        /* a column emptied: one again */
     if (E.n_doc)
         show_doc(i < E.n_doc ? i : E.n_doc - 1);
     else {
@@ -1163,6 +1418,7 @@ static void bar_show(int what)
     sx_widget_show(E.b_rep, what == 4);
     sx_widget_show(E.b_all, what == 4);
     sx_widget_show(E.b_bar_x, what != 0);
+    sx_widget_show(E.b_to_rep, what == 1);
     if (what) {
         sx_label_set(E.bar_label, what == 1 || what == 4 ? _("Find") : what == 2 ? _("Line")
                                   : what == 5 ? _("Search the folder") : _("Save as"));
@@ -1615,6 +1871,17 @@ static void on_bar_x(SxWidget *w, void *d)      /* the bar's ×: gone, as with E
     bar_show(0);
 }
 
+/* Replace… in the find bar: the same bar with "Replace with" (as Ctrl+H), what you looked for kept */
+static void on_to_rep(SxWidget *w, void *d)
+{
+    (void) w; (void) d;
+    char *was = strdup(sx_entry_get(E.bar_entry));
+    bar_show(4);
+    sx_entry_set(E.bar_entry, was ? was : "");
+    free(was);
+    sx_window_focus(E.win, E.rep_entry);
+}
+
 static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
 {
     (void) w; (void) d;
@@ -1732,7 +1999,7 @@ static void quit_answer(int button, void *data)
     E.closing_armed = 0;
     if (button == 2)                        /* Save all: those that can be (a new one asks where) */
         for (int i = 0; i < E.n_doc; i++)
-            if (sx_code_modified(E.doc[i].code) && !save_doc(i))
+            if (doc_dirty(i) && !save_doc(i))
                 return;
     if (button == 0)
         return;
@@ -1745,7 +2012,7 @@ static void on_close(SxWindow *w, void *d)
     (void) d;
     int unsaved = 0;
     for (int i = 0; i < E.n_doc; i++)
-        unsaved += sx_code_modified(E.doc[i].code);
+        unsaved += doc_dirty(i);
     if (unsaved) {
         if (E.closing_armed)
             return;
@@ -1775,36 +2042,38 @@ static void layout(SxWindow *w, void *d)
         side = most > sx_px(a, SIDE_MIN) ? most : sx_px(a, SIDE_MIN);
     int lx = E.side_shut ? -side - sx_px(a, 2000) : 0;
     int edge = E.side_shut ? 0 : side;
-    sx_widget_place(E.grip, edge, 0, gw, w->h);
+    int mw, mh, top;                    /* the menu bar on top, across: everything else under it */
+    sx_widget_size(E.menubar, &mw, &mh);
+    sx_widget_place(E.menubar, pad / 2, 0, mw, mh);
+    top = E.top = mh + 1;
+    sx_widget_place(E.grip, edge, top, gw, w->h - top);
     E.side_x = edge + gw;
     int x = E.side_x + 1, right = w->w;
     int ow, oh, lw, lh;
     sx_widget_size(E.b_open, &ow, &oh);
-    sx_widget_place(E.b_open, lx + side - pad - ow, pad, ow, ch);
+    sx_widget_place(E.b_open, lx + side - pad - ow, top + pad, ow, ch);
     sx_widget_size(E.folder, &lw, &lh);
-    sx_widget_place(E.folder, lx + pad, pad + (ch - lh) / 2, side - 3 * pad - ow, lh);
-    sx_widget_place(E.side, lx, ch + 2 * pad, side, w->h - ch - 2 * pad);
-    int bw0 = side - 4 * pad;               /* nothing chosen: two big buttons, up the middle */
-    sx_widget_place(E.b_open_dir, lx + 2 * pad, w->h / 3, bw0, ch + pad);
-    sx_widget_place(E.b_open_file, lx + 2 * pad, w->h / 3 + ch + 2 * pad, bw0, ch + pad);
-    int lly = w->h / 3 + 2 * (ch + 2 * pad) + 2 * pad, llh = sx_para_height(E.last_label, bw0);
-    sx_widget_place(E.last_label, lx + 2 * pad, lly, bw0, llh);  /* last time's, and Reopen */
-    sx_widget_place(E.b_reopen, lx + 2 * pad, lly + llh + pad, bw0, ch + pad);
-    int y = 0;
-    /* Save, Reload, Close on the right of the tabs */
+    sx_widget_place(E.folder, lx + pad, top + pad + (ch - lh) / 2, side - 3 * pad - ow, lh);
+    sx_widget_place(E.side, lx, top + ch + 2 * pad, side, w->h - top - ch - 2 * pad);
+    int y = top;
+    /* Reload at the right end of the tabs' line (Save, Side by side: in the menus) */
     int bx = right - pad, bw;
-    SxWidget *btn[] = { E.b_split, E.b_reload, E.b_save };
-    if (E.n_doc)
-        for (int i = 0; i < 3; i++) {
-            sx_widget_size(btn[i], &bw, &sh);
-            bx -= bw;
-            sx_widget_place(btn[i], bx, pad / 2, bw, ch);
-            bx -= pad / 2;
-        }
-    if (E.tabs) {
+    if (E.n_doc) {
+        sx_widget_size(E.b_reload, &bw, &sh);
+        bx -= bw;
+        sx_widget_place(E.b_reload, bx, top + pad / 2, bw, ch);
+        bx -= pad / 2;
+    }
+    if (E.tabs) {                       /* side by side: each column's tabs above it */
         sx_widget_size(E.tabs, &sw, &sh);
-        sx_widget_place(E.tabs, x + pad, pad / 2, bx - x - 2 * pad, sh);
-        y = (sh > ch ? sh : ch) + pad;
+        int mid = x + (right - x) / 2;
+        if (E.split && E.tabs2) {
+            sx_widget_place(E.tabs, x + pad, top + pad / 2, mid - x - 2 * pad, sh);
+            sx_widget_place(E.tabs2, mid + pad, top + pad / 2, bx - mid - 2 * pad, sh);
+        } else {
+            sx_widget_place(E.tabs, x + pad, top + pad / 2, bx - x - 2 * pad, sh);
+        }
+        y = top + (sh > ch ? sh : ch) + pad;
     }
     sx_widget_size(E.status, &sw, &sh);
     int bottom = w->h - sh - pad;
@@ -1833,6 +2102,11 @@ static void layout(SxWindow *w, void *d)
             ew = right_bar - pad - x - 2 * pad - lw;
         int bx2 = x + 2 * pad + lw + ew + 2 * pad;
         sx_widget_place(E.bar_entry, x + 2 * pad + lw, bottom, ew, ch);
+        if (E.bar == 1) {                   /* Find [ ] Replace… */
+            int bw2, bh3;
+            sx_widget_size(E.b_to_rep, &bw2, &bh3);
+            sx_widget_place(E.b_to_rep, bx2, bottom, bw2, ch);
+        }
         if (E.bar == 4) {                   /* Replace with [ ] Replace All */
             int bw2;
             sx_widget_place(E.rep_label, bx2, bottom + (ch - rh) / 2, rw, rh);
@@ -1872,7 +2146,7 @@ static void layout(SxWindow *w, void *d)
         sx_widget_place(E.doc[E.left].code, x, y, half - 1, bottom - y);
         sx_widget_place(E.doc[E.right].code, x + half + 1, y, right - x - half - 1, bottom - y);
         E.split_x = x + half;
-        E.split_y = y, E.split_h = bottom - y;
+        E.split_y = top, E.split_h = bottom - top;     /* the line between the columns, their tabs too */
     } else {
         for (int i = 0; i < E.n_doc; i++)
             sx_widget_place(E.doc[i].code, x, y, right - x, bottom - y);
@@ -1884,7 +2158,8 @@ static void paint(SxWindow *w, SxCanvas *c, void *d)
     (void) d;
     SxTheme *t = &w->app->theme;
     sx_fill(c, &t->bg, 0, 0, w->w, w->h);
-    sx_fill(c, &t->border, E.side_x, 0, 1, w->h);     /* between the side (and its grip) and the files */
+    sx_fill(c, &t->border, 0, E.top - 1, w->w, 1);     /* under the menu bar */
+    sx_fill(c, &t->border, E.side_x, E.top, 1, w->h - E.top);   /* between the side (and its grip) and the files */
     if (E.split)                        /* between the two halves */
         sx_fill(c, &t->border, E.split_x - 1, E.split_y, 2, E.split_h);
 }
@@ -1921,13 +2196,446 @@ static void on_reopen(SxWidget *w, void *d)
     save_state();
 }
 
+/* ---- windows: one by default; a file moves to another one (or its own) with what isn't saved ----
+ * The first window owns SLYNXEDIT_RUNNING: another slynxedit started then hands its files over
+ * (lines in _SLYNXEDIT_OPEN on that window, then _SLYNXEDIT_GO) and ends. Every window says it's
+ * slynxedit's (_SLYNXEDIT_WIN), so a tab dropped on one is moved there. A file that isn't saved
+ * travels as a private copy (0600, in $XDG_RUNTIME_DIR) that the other side reads and removes. */
+static void atoms(Display *d)
+{
+    A_RUNNING = XInternAtom(d, "SLYNXEDIT_RUNNING", False);
+    A_GO = XInternAtom(d, "_SLYNXEDIT_GO", False);
+    A_OPEN = XInternAtom(d, "_SLYNXEDIT_OPEN", False);
+    A_WIN = XInternAtom(d, "_SLYNXEDIT_WIN", False);
+}
+
+static void activate(Display *d, Window root, Window w)
+{
+    XEvent act = { .xclient = { .type = ClientMessage, .window = w,
+                                .message_type = XInternAtom(d, "_NET_ACTIVE_WINDOW", False),
+                                .format = 32, .data.l = { 2, CurrentTime, 0 } } };
+    XSendEvent(d, root, False, SubstructureRedirectMask | SubstructureNotifyMask, &act);
+}
+
+/* lines for another window: "open\tPATH", "folder\tPATH", "text\tCOPY\tENC\tCRLF\tPATH" */
+static void hand_over(Display *d, Window root, Window to, const char *lines)
+{
+    XChangeProperty(d, to, A_OPEN, XA_STRING, 8, PropModeAppend, (const unsigned char *) lines, (int) strlen(lines));
+    XEvent ev = { .xclient = { .type = ClientMessage, .window = to, .message_type = A_GO, .format = 32 } };
+    XSendEvent(d, to, False, NoEventMask, &ev);
+    activate(d, root, to);
+    XSync(d, False);
+}
+
+/* file i as a line: its path, or (not saved, or new) a private copy of its text too */
+static int doc_line(int i, char *out, size_t n)
+{
+    Doc *d = &E.doc[i];
+    if (*d->path && !doc_dirty(i))
+        return snprintf(out, n, "open\t%s\n", d->path) < (int) n;
+    const char *rt = getenv("XDG_RUNTIME_DIR");
+    char tmp[PATH_MAX];
+    snprintf(tmp, sizeof tmp, "%s/slynxedit-moving-XXXXXX", rt && *rt == '/' ? rt : "/tmp");
+    int fd = mkostemp(tmp, O_CLOEXEC);          /* 0600: yours only */
+    if (fd < 0)
+        return 0;
+    char *text = sx_code_get(d->code);
+    size_t len = strlen(text);
+    int ok = write(fd, text, len) == (ssize_t) len;
+    ok &= close(fd) == 0;
+    free(text);
+    if (!ok) {
+        unlink(tmp);
+        return 0;
+    }
+    return snprintf(out, n, "text\t%s\t%d\t%d\t%s\n", tmp, d->enc, d->crlf, d->path) < (int) n;
+}
+
+/* a copy's text into file `path` (or a new one), not saved, as it was over there */
+static void take_text(const char *copy, int enc, int crlf, const char *path)
+{
+    size_t len = 0;
+    char *text = NULL;
+    const char *rt = getenv("XDG_RUNTIME_DIR");     /* only our own copies: slynxedit-moving-… */
+    const char *base = strrchr(copy, '/');
+    if (base && !strncmp(base + 1, "slynxedit-moving-", 17))
+        text = read_file(copy, &len);
+    (void) rt;
+    unlink(copy);
+    if (!text)
+        return;
+    if (*path)
+        open_file(path);
+    else
+        new_doc();
+    if (E.n_doc && E.cur >= 0) {
+        Doc *d = &E.doc[E.cur];
+        char *now = sx_code_get(d->code);
+        sx_code_replace_bytes(d->code, 0, strlen(now), text);   /* one undo step: not saved */
+        free(now);
+        d->enc = enc == ENC_LATIN1 ? ENC_LATIN1 : ENC_UTF8;
+        d->crlf = crlf != 0;
+    }
+    free(text);
+}
+
+/* what another slynxedit handed over */
+static void take_over(void)
+{
+    Display *d = E.app->dpy;
+    Atom type;
+    int fmt;
+    unsigned long n, after;
+    unsigned char *data = NULL;
+    if (XGetWindowProperty(d, E.win->win, A_OPEN, 0, 1 << 20, True, AnyPropertyType, &type, &fmt, &n, &after,
+                           &data) != Success || !data)
+        return;
+    char *all = strndup((char *) data, n), *save = NULL;
+    XFree(data);
+    for (char *line = strtok_r(all, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
+        char *f[6] = { 0 };
+        int k = 0;
+        for (char *p = line; k < 6 && p; k++) {
+            f[k] = p;
+            p = strchr(p, '\t');
+            if (p)
+                *p++ = 0;
+        }
+        if (!strcmp(f[0], "open") && f[1])
+            open_file(f[1]);
+        else if (!strcmp(f[0], "folder") && f[1] && access(f[1], R_OK) == 0) {
+            snprintf(E.root, sizeof E.root, "%s", f[1]);
+            E.chosen = 1;
+            folder_label();
+            fill_tree();
+        } else if (!strcmp(f[0], "text") && k >= 5)
+            take_text(f[1], atoi(f[2]), atoi(f[3]), f[4] ? f[4] : "");
+    }
+    free(all);
+    fill_tabs();
+    set_title();
+    activate(d, E.app->root, E.win->win);
+}
+
+static void on_xevent(SxWindow *w, XEvent *ev, void *data)
+{
+    (void) w; (void) data;
+    if (ev->type == ClientMessage && ev->xclient.message_type == A_GO)
+        take_over();
+}
+
+/* file i into a window of its own (a new slynxedit), out of this one */
+static void own_window(int i)
+{
+    char line[2 * PATH_MAX + 64];
+    if (i < 0 || i >= E.n_doc)
+        return;
+    if (!sx_in_path("slynxedit")) {         /* nobody to start: the file stays here */
+        status(_("Can't open another window: slynxedit isn't in the PATH."));
+        return;
+    }
+    if (!doc_line(i, line, sizeof line))
+        return;
+    char *f[6] = { 0 };
+    int k = 0;
+    line[strcspn(line, "\n")] = 0;
+    for (char *p = line; k < 6 && p; k++) {
+        f[k] = p;
+        p = strchr(p, '\t');
+        if (p)
+            *p++ = 0;
+    }
+    char *argv[10];
+    int n = 0;
+    argv[n++] = "slynxedit";
+    argv[n++] = "--new-window";
+    if (!strcmp(f[0], "open"))
+        argv[n++] = f[1];
+    else {
+        argv[n++] = "--text";
+        for (int j = 1; j <= 4; j++)
+            argv[n++] = f[j] ? f[j] : "";
+    }
+    argv[n] = NULL;
+    sx_spawn(argv, NULL);
+    close_now(i);                           /* it's over there now (its text too, if not saved) */
+    if (!E.n_doc)                           /* the last one: this window goes */
+        sx_window_close(E.win);
+}
+
+/* file i into the right (1) or left (0) column; from one column: it and the current one side by side */
+static void side_by_side(int i, int right)
+{
+    if (i < 0 || i >= E.n_doc || E.n_doc < 2)
+        return;
+    if (!E.split) {
+        int other = E.cur != i && E.cur >= 0 ? E.cur : (i ? 0 : 1);
+        for (int k = 0; k < E.n_doc; k++)
+            E.doc[k].pane = 0;
+        E.split = 1;
+        if (right)
+            E.doc[i].pane = 1, E.left = other;
+        else
+            E.doc[other].pane = 1, E.right = other;
+    } else {
+        E.doc[i].pane = right;
+    }
+    if (right)
+        E.right = i;
+    else
+        E.left = i;
+    normalize();
+    E.cur = i;
+    show_doc(i);
+    sx_window_relayout(E.win);
+}
+
+/* file `from` to place `to` in the row (the columns' files follow) */
+static void move_doc(int from, int to)
+{
+    if (from == to || from < 0 || to < 0 || from >= E.n_doc || to >= E.n_doc)
+        return;
+    Doc t = E.doc[from];
+    if (from < to)
+        memmove(&E.doc[from], &E.doc[from + 1], sizeof t * (size_t) (to - from));
+    else
+        memmove(&E.doc[to + 1], &E.doc[to], sizeof t * (size_t) (from - to));
+    E.doc[to] = t;
+    int *ix[] = { &E.cur, &E.left, &E.right };
+    for (int k = 0; k < 3; k++) {
+        int v = *ix[k];
+        if (v == from)
+            v = to;
+        else if (from < to && v > from && v <= to)
+            v--;
+        else if (from > to && v >= to && v < from)
+            v++;
+        *ix[k] = v;
+    }
+    fill_tabs();
+    save_state();
+}
+
+/* the slynxedit window at a point of the screen, if one is there */
+static Window slynxedit_at(int rx, int ry)
+{
+    Display *d = E.app->dpy;
+    Window from = E.app->root, child = None;
+    int x, y;
+    for (int depth = 0; depth < 8; depth++) {
+        if (!XTranslateCoordinates(d, E.app->root, from, rx, ry, &x, &y, &child) || child == None)
+            break;
+        Atom type;
+        int fmt;
+        unsigned long n, after;
+        unsigned char *data = NULL;
+        if (XGetWindowProperty(d, child, A_WIN, 0, 1, False, AnyPropertyType, &type, &fmt, &n, &after, &data) ==
+                Success && data) {
+            XFree(data);
+            return child;
+        }
+        from = child;
+    }
+    return None;
+}
+
+/* a tab dragged and let go: another place in the row, a column, another window, or its own */
+/* every file moved away: this window goes too (what was open last time stays as it was) */
+static void gone_if_empty(void)
+{
+    if (!E.n_doc)
+        sx_window_close(E.win);
+}
+
+static void tab_dropped(SxWidget *w, int i, int to, int rx, int ry, void *data)
+{
+    (void) data;
+    int pane = w == E.tabs2 ? 1 : 0;
+    i = bar_doc(w, i);
+    if (i < 0)
+        return;
+    if (to >= 0) {                          /* in its row: there */
+        move_doc(i, bar_doc(w, to));
+        return;
+    }
+    Window at = slynxedit_at(rx, ry);
+    if (at == E.win->win) {                 /* this window: the other row, or the editor's left or right half */
+        int x, y;
+        Window c;
+        XTranslateCoordinates(E.app->dpy, E.app->root, E.win->win, rx, ry, &x, &y, &c);
+        SxWidget *other = pane ? E.tabs : E.tabs2;
+        if (E.split && other && x >= other->x && x < other->x + other->w && y >= other->y && y < other->y + other->h)
+            side_by_side(i, !pane);
+        else if (x > E.side_x && y > E.top)
+            side_by_side(i, x > E.side_x + (E.win->w - E.side_x) / 2);
+        return;
+    }
+    if (at != None) {                       /* another slynxedit: it goes there */
+        char line[2 * PATH_MAX + 64];
+        if (doc_line(i, line, sizeof line)) {
+            hand_over(E.app->dpy, E.app->root, at, line);
+            close_now(i);
+            gone_if_empty();
+        }
+        return;
+    }
+    own_window(i);                          /* the desktop: a window of its own */
+}
+
+static void tab_act(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item;
+    intptr_t v = (intptr_t) data;
+    int i = (int) (v >> 8), what = (int) (v & 0xff);
+    if (what == 0)
+        own_window(i);
+    else
+        side_by_side(i, 1);
+}
+
+static void new_window(void)
+{
+    char *argv[] = { "slynxedit", "--new-window", NULL };
+    sx_spawn(argv, NULL);
+}
+
+/* ---- the menu bar: File and Text, what the keys do, to find ---- */
+static void act(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item;
+    const char *what = data;
+    if (!strcmp(what, "new"))
+        new_doc();
+    else if (!strcmp(what, "window"))
+        new_window();
+    else if (!strcmp(what, "reopen"))
+        on_reopen(NULL, NULL);
+    else if (!strcmp(what, "save") && E.n_doc)
+        save_doc(E.cur);
+    else if (!strcmp(what, "save-as") && E.n_doc)
+        sx_in_path("millersx") ? pick("save") : bar_show(3);
+    else if (!strcmp(what, "reload") && E.n_doc)
+        on_reload(NULL, NULL);
+    else if (!strcmp(what, "close") && E.n_doc)
+        close_doc(E.cur);
+    else if (!strcmp(what, "comment") && E.n_doc) {
+        if (!sx_code_toggle_comment(E.doc[E.cur].code))
+            status(_("This kind of file has no comments."));
+    } else if (!strcmp(what, "count") && E.n_doc) {
+        int l, w, c, sel = sx_code_count(E.doc[E.cur].code, &l, &w, &c);
+        char m2[200];
+        snprintf(m2, sizeof m2, sel ? _("Selected   ·   lines: %d   ·   words: %d   ·   characters: %d")
+                                    : _("Lines: %d   ·   words: %d   ·   characters: %d"), l, w, c);
+        status(m2);
+    } else if (!strcmp(what, "split"))
+        toggle_split();
+}
+
+static SxMenu *file_menu(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    SxMenu *m = sx_menu_new(E.app);
+    sx_menu_add(m, _("New\tCtrl+N"), act, "new");
+    sx_menu_add(m, _("New window"), act, "window");
+    sx_menu_add(m, _("Open a folder…"), open_chosen, "folder");
+    sx_menu_add(m, _("Open a file…\tCtrl+O"), open_chosen, "file");
+    sx_menu_add(m, _("Reopen last time"), act, "reopen");
+    if (!E.n_last && !*E.last_root)
+        sx_menu_disable(m, sx_menu_count(m) - 1);
+    sx_menu_add_separator(m);
+    sx_menu_add(m, _("Save\tCtrl+S"), act, "save");
+    if (!E.n_doc)
+        sx_menu_disable(m, sx_menu_count(m) - 1);
+    sx_menu_add(m, _("Save as…\tCtrl+Shift+S"), act, "save-as");
+    if (!E.n_doc)
+        sx_menu_disable(m, sx_menu_count(m) - 1);
+    sx_menu_add(m, _("Reload\tCtrl+R"), act, "reload");
+    if (!E.n_doc || !*E.doc[E.cur].path)
+        sx_menu_disable(m, sx_menu_count(m) - 1);
+    sx_menu_add_separator(m);
+    sx_menu_add(m, _("Close\tCtrl+W"), act, "close");
+    if (!E.n_doc)
+        sx_menu_disable(m, sx_menu_count(m) - 1);
+    return m;
+}
+
+static SxMenu *text_menu(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    SxMenu *m = sx_menu_new(E.app);
+    sx_menu_add(m, _("Comment on or off\tCtrl+/"), act, "comment");
+    if (!E.n_doc)
+        sx_menu_disable(m, sx_menu_count(m) - 1);
+    sx_menu_add(m, _("Count lines and words"), act, "count");
+    if (!E.n_doc)
+        sx_menu_disable(m, sx_menu_count(m) - 1);
+    sx_menu_add_check(m, _("Side by side\tCtrl+\\"), E.split, act, "split");
+    if (E.n_doc < 2)
+        sx_menu_disable(m, sx_menu_count(m) - 1);
+    if (E.n_doc) {
+        sx_menu_add_separator(m);
+        doc_subs(m, E.cur);
+    }
+    return m;
+}
+
 int main(int argc, char **argv)
 {
+    /* --new-window: a window of its own; --text COPY ENC CRLF PATH: a file moved here with its text */
+    int new_win = 0;
+    char *moved[4] = { NULL, NULL, NULL, NULL };
+    {
+        int k = 1;
+        for (int i = 1; i < argc; i++) {
+            if (!strcmp(argv[i], "--new-window"))
+                new_win = 1;
+            else if (!strcmp(argv[i], "--text") && i + 4 < argc) {
+                for (int j = 0; j < 4; j++)
+                    moved[j] = argv[i + 1 + j];
+                i += 4;
+            } else
+                argv[k++] = argv[i];
+        }
+        argc = k;
+        argv[argc] = NULL;
+    }
     SxApp *a = sx_open();
     if (!a) {
         fprintf(stderr, "slynxedit: no X display\n");
         return 1;
     }
+    atoms(a->dpy);
+    Window first = new_win ? None : XGetSelectionOwner(a->dpy, A_RUNNING);
+    if (first != None) {                    /* one is open: it takes the files (or comes to the front) */
+        char *lines = calloc(1, (size_t) argc * (PATH_MAX + 16) + 1);
+        size_t at = 0;
+        for (int i = 1; i < argc; i++) {
+            char real[PATH_MAX];
+            struct stat st;
+            if (!realpath(argv[i], real)) {     /* a new file: its folder's real path, its name */
+                char dir[PATH_MAX], r2[PATH_MAX];
+                snprintf(dir, sizeof dir, "%s", argv[i]);
+                char *sl = strrchr(dir, '/');
+                const char *name = sl ? sl + 1 : argv[i];
+                if (sl)
+                    *sl = 0;
+                if (!realpath(sl ? (*dir ? dir : "/") : ".", r2))
+                    continue;
+                snprintf(real, sizeof real, "%.2000s/%.1000s", r2, name);
+            }
+            int dir = stat(real, &st) == 0 && S_ISDIR(st.st_mode);
+            at += (size_t) sprintf(lines + at, "%s\t%s\n", dir ? "folder" : "open", real);
+        }
+        if (at)
+            hand_over(a->dpy, a->root, first, lines);
+        else
+            activate(a->dpy, a->root, first);
+        free(lines);
+        XSync(a->dpy, False);
+        sx_close(a);
+        return 0;
+    }
+    E.secondary = new_win;
     E.app = a;
     E.side_w = SIDE_W;
     load_side();
@@ -1937,22 +2645,21 @@ int main(int argc, char **argv)
     sx_window_main(E.win);
     E.win->on_key = on_key;
     E.win->on_close = on_close;
+    E.win->on_xevent = on_xevent;           /* files handed over by another slynxedit */
+    {
+        long one = 1;                       /* "a slynxedit window": a tab dropped here moves here */
+        XChangeProperty(a->dpy, E.win->win, A_WIN, XA_CARDINAL, 32, PropModeReplace, (unsigned char *) &one, 1);
+        if (XGetSelectionOwner(a->dpy, A_RUNNING) == None)
+            XSetSelectionOwner(a->dpy, A_RUNNING, E.win->win, CurrentTime);   /* the first: others hand over to it */
+    }
     E.folder = sx_label_new(E.win, "", SX_LABEL_BOLD);
     E.b_open = sx_button_new(E.win, _("Open…"), SX_BUTTON_NORMAL);
     sx_widget_on_change(E.b_open, on_open, "any");
-    E.b_open_dir = sx_button_new(E.win, _("Open a folder…"), SX_BUTTON_ACCENT);
-    E.b_open_file = sx_button_new(E.win, _("Open a file…"), SX_BUTTON_NORMAL);
-    sx_widget_on_change(E.b_open_dir, on_open, "folder");
-    sx_widget_on_change(E.b_open_file, on_open, "file");
-    E.last_label = sx_para_new(E.win, "", SX_LABEL_DIM);
-    E.b_reopen = sx_button_new(E.win, _("Reopen"), SX_BUTTON_NORMAL);
-    sx_widget_on_change(E.b_reopen, on_reopen, NULL);
-    E.b_save = sx_button_new(E.win, _("Save"), SX_BUTTON_ACCENT);
+    E.menubar = sx_menubar_new(E.win);
+    sx_menubar_add(E.menubar, N_("File"), file_menu, NULL);
+    sx_menubar_add(E.menubar, N_("Text"), text_menu, NULL);
     E.b_reload = sx_button_new(E.win, _("Reload"), SX_BUTTON_NORMAL);
-    E.b_split = sx_button_new(E.win, _("Split"), SX_BUTTON_NORMAL);
-    sx_widget_on_change(E.b_split, on_split, NULL);
     E.win->on_focus = on_focus;
-    sx_widget_on_change(E.b_save, on_save, NULL);
     sx_widget_on_change(E.b_reload, on_reload, NULL);
     E.hits = sx_list_new(E.win, NULL, 0, -1);
     sx_widget_on_change(E.hits, on_hit, NULL);
@@ -1982,6 +2689,9 @@ int main(int argc, char **argv)
     sx_widget_show(E.rep_entry, 0);
     sx_widget_show(E.b_rep, 0);
     sx_widget_show(E.b_all, 0);
+    E.b_to_rep = sx_button_new(E.win, _("Replace…"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(E.b_to_rep, on_to_rep, NULL);
+    sx_widget_show(E.b_to_rep, 0);
     E.b_bar_x = sx_button_new(E.win, "×", SX_BUTTON_NORMAL);
     sx_widget_on_change(E.b_bar_x, on_bar_x, NULL);
     sx_widget_show(E.b_bar_x, 0);
@@ -2010,7 +2720,7 @@ int main(int argc, char **argv)
         }
     }
     int current = -1;
-    if (argc < 2) {
+    if (argc < 2 && !E.secondary) {        /* a second window starts empty: last time is the first's */
         char p[PATH_MAX];
         state_path(p, sizeof p);
         FILE *f = fopen(p, "r");
@@ -2048,20 +2758,6 @@ int main(int argc, char **argv)
         }
         if (!E.start_last) {                /* a fresh start: a new document, last time's kept */
             E.keep_state = 1;
-            if (E.n_last || *E.last_root) {
-                char where[PATH_MAX + 64], txt[2 * PATH_MAX + 256];
-                const char *base = strrchr(E.last_root, '/');     /* the folder's name: the panel is narrow */
-                snprintf(where, sizeof where, "%s", base && base[1] ? base + 1 : E.last_root);
-                if (*where)
-                    snprintf(txt, sizeof txt, ngettext("Last time: %s%s%d file", "Last time: %s%s%d files",
-                                                       (unsigned long) E.n_last), where, E.n_last ? ", " : "", E.n_last);
-                else
-                    snprintf(txt, sizeof txt, ngettext("Last time: %d file", "Last time: %d files",
-                                                       (unsigned long) E.n_last), E.n_last);
-                if (*where && !E.n_last)
-                    snprintf(txt, sizeof txt, _("Last time: %s"), where);
-                sx_para_set(E.last_label, txt);
-            }
         }
     }
     if (E.chosen)
@@ -2070,6 +2766,20 @@ int main(int argc, char **argv)
         open_file(files[i]);
     if (current >= 0)
         show_doc(current);
+    if (moved[0]) {                         /* a file moved here from another window, with its text */
+        if (*moved[3] && !E.chosen) {       /* its folder on the left */
+            char dir[PATH_MAX];
+            snprintf(dir, sizeof dir, "%s", moved[3]);
+            char *sl = strrchr(dir, '/');
+            if (sl && sl != dir) {
+                *sl = 0;
+                snprintf(E.root, sizeof E.root, "%s", dir);
+                E.chosen = 1;
+                folder_label();
+            }
+        }
+        take_text(moved[0], atoi(moved[1]), atoi(moved[2]), moved[3]);
+    }
     if (!E.n_doc && !n_files && !E.chosen)
         new_doc();                          /* nothing to open: write at once */
     fill_tree();
@@ -2077,9 +2787,7 @@ int main(int argc, char **argv)
     set_title();
     status("");
     sx_after(a, 1000, watch, NULL);
-    if (!E.chosen && !E.n_doc)
-        sx_window_focus(E.win, E.b_open_dir);
-    else if (E.n_doc && !E.chosen && E.cur >= 0)
+    if (E.n_doc && !E.chosen && E.cur >= 0)
         sx_window_focus(E.win, E.doc[E.cur].code);     /* the new document: type straight away */
     sx_window_relayout(E.win);
     sx_main(a);

@@ -1,5 +1,5 @@
 project('slynx', 'c',
-  version : '0.1.7',
+  version : '0.1.8',
   license : 'GPL-3.0-or-later',
   meson_version : '>= 0.60',
   default_options : ['c_std=gnu11', 'warning_level=2', 'b_pie=true'])
@@ -59,7 +59,24 @@ inc = include_directories('lib')
 # one shared library for every slynx program: libslynx.so.0 (lib/libslynx.map: only its public
 # names are seen from outside). libdbus goes with it: the build resolves every name at start (-z now)
 libslynx_map = meson.current_source_dir() / 'lib' / 'libslynx.map'
+# which slynx this is (lib/version.c): the version; when (SOURCE_DATE_EPOCH if a distro sets it, so
+# builds stay the same) and on what it was built (the distro and the processor, never the machine's
+# name); and where from, as git says it at every build (a tarball: the version)
+build_info = configuration_data()
+build_info.set_quoted('SX_VERSION_NUM', meson.project_version())
+build_info.set_quoted('SX_BUILT', run_command('sh', '-c',
+  'date -u -d "@${SOURCE_DATE_EPOCH:-$(date +%s)}" "+%Y-%m-%d %H:%M UTC" 2>/dev/null || date -u "+%Y-%m-%d %H:%M UTC"',
+  check : false).stdout().strip())
+build_info.set_quoted('SX_BUILT_ON', run_command('sh', '-c',
+  '. /etc/os-release 2>/dev/null; n="${PRETTY_NAME:-${NAME:-Linux}}"; a=$(uname -m); ' +
+  'case "$n" in *"$a"*) printf "%s" "$n" ;; *) printf "%s, %s" "$n" "$a" ;; esac',
+  check : false).stdout().strip())
+configure_file(output : 'sx_build.h', configuration : build_info)
+version_git = vcs_tag(input : 'lib/version-git.h.in', output : 'sx_version_git.h',
+  command : ['git', '-C', meson.project_source_root(), 'describe', '--tags', '--dirty', '--match', 'v*'],
+  fallback : meson.project_version())
 libslynx = shared_library('slynx',
+  'lib/version.c', version_git, 'lib/w_menubar.c',
   'lib/app.c', 'lib/theme.c', 'lib/window.c', 'lib/draw.c', 'lib/widget.c',
   'lib/w_basic.c', 'lib/w_input.c', 'lib/w_wheel.c', 'lib/w_text.c', 'lib/w_code.c', 'lib/w_grip.c', 'lib/clip.c', 'lib/dnd.c', 'lib/apps.c', 'lib/spawn.c', 'lib/run.c', 'lib/str.c', 'lib/json.c', 'lib/dbus.c', 'lib/settings.c', 'lib/w_list.c', 'lib/menu.c', 'lib/w_fold.c',
   'lib/w_sidebar.c', 'lib/scroll.c', 'lib/w_suggest.c', 'lib/w_font.c', 'lib/w_color.c', 'lib/w_colorpick.c', 'lib/palette.c', 'lib/termtheme.c', 'lib/notify.c', 'lib/w_preview.c', 'lib/w_tabs.c', 'lib/ask.c', 'lib/trash.c', 'lib/w_thumb.c', 'lib/image.c', 'lib/icon.c', 'lib/text.c', 'lib/pic.c', 'lib/crash.c', 'lib/w_tree.c', 'lib/tip.c', 'lib/touch.c', 'lib/sysinfo.c', 'lib/gpu.c', 'lib/secret.c', 'lib/servers.c', 'lib/crypt.c',

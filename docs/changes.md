@@ -3,6 +3,63 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.1.8
+
+- **Appearance → Edit: your own colours stay**: a colour set by hand under Colours
+  (background, text, fields …) was overwritten as soon as Your colour, the harmony, the wheel or
+  the tint changed. Now it stays yours (theme-own), and the text and accent are made to stand out
+  from your background (sx_palette_make_on). **↺** beside Colours works them out again; Dark ↔
+  Light starts over.
+- **Light themes are calmer**: a light theme's greys are now #e9e9e9 (background), #c2c2c2 (fields,
+  lines) and #d1d1d1 (dark background) instead of near-white. Saved themes keep their colours.
+- **slynxsys: text bleeding over the sidebar with many saved themes** (thanks, SCerovec): a page
+  held at most 128 rows and a window 512 widgets; Appearance with many themes went past that, and
+  the rows past it (the language tab's) were drawn at the top left. Both lists grow now.
+- **slynxedit: one window, tabs that move**: a file opened while slynxedit is open goes into it as
+  a tab. A tab's right click: Own window, Side by side; or drag it (another place in the row, the
+  editor's left or right half, another slynxedit window, the desktop); what isn't saved goes along
+  (a private copy, 0600). Save and Split left the tabs' line (File, Text); Reload stays at the
+  right, usable when the file changed on the disk while yours isn't saved. File → New window.
+  Side by side, each column has its own tabs (drag one into the other row to move it there; an
+  emptied column: one again). A window whose last tab was moved away closes; when the first window
+  goes, another open one takes over (files opened later land there). libslynx: sx_tabs_on_drop.
+- **slynxedit: line 1 was hidden** when a file opened (it scrolled by a line before it had a size).
+- **slynxedit: a menu bar, encodings, line endings**: File (New, Open a folder or a file, Reopen
+  last time, Save, Save as, Close) and Text (comment on or off, count lines and words, side by
+  side, Colours, Encoding, Line endings) on top, each with its key; the left side's big buttons
+  are gone. A file keeps its encoding (UTF-8, with or without the mark, or Latin-1) and its line
+  endings (Windows' CRLF were quietly turned into LF before); both can be changed for the next
+  Save. New in libslynx: sx_menubar, sx_code_count.
+- **Versions** (thanks, brobr and SCerovec): slynxsys → Documentation → About slynx shows the
+  version, the build (git: "0.1.7-12-g82b773f", 12 changes after 0.1.7), when and on what system
+  (distro and processor, never the computer's name) it was built, with Copy for a bug report;
+  `slynxsys --version` and `slynx-wm --version` print it, the sidebar's foot shows the version.
+  Built with SOURCE_DATE_EPOCH if set, so builds stay the same.
+- **Bigger title bars** (Appearance → Fonts → Title bars): Normal, Bigger or Biggest; the bar,
+  its text, the buttons and the window's little icon grow together. The same in every theme, like
+  the fonts (title-size).
+- **Icon colours** (Appearance → Edit → Icons → Colours): the two they're drawn in; set them and
+  they're yours (the same twice for one colour), ↺ gives the theme's back. The theme's are now
+  made to stand out from the background, so pale ones no longer wash out on light themes. The
+  desktop's colours got a ↺ too (the theme's gradient again).
+- **slynxbar: opacity down to 0 %** (thanks, random_guy): the background can go away completely,
+  and what is on the bar (icons, clock, text) floats over the desktop.
+- **slynxbar: pinned programs follow the theme**: after a theme change (or new icon colours) the
+  launchers and drawers kept their old colours until the bar restarted; now they change with
+  the rest.
+- **The dice is a slynx icon**: 🎲 (an emoji in full colour) is now a die drawn like slynx's other
+  icons, in the theme's colours (Appearance → Edit, slynxterm's colours).
+- **Defaults: the terminal** (thanks, SCerovec): slynxsys → Defaults → Terminal, the one every slynx
+  program opens (the keys, the menu, Terminal here, slynxsys' tools) and $TERMINAL in a slynx
+  session; not chosen: slynxterm, as before. A program run in it gets the terminal's own flag
+  (-e; xfce4-terminal and terminator -x; gnome-terminal --; kitty and foot none).
+- **slynxsys: a greyed control greys its name too**: a row's label (e.g. Appearance → Screen's
+  frame rate sliders without slynxcap) looked active next to its greyed control.
+- **The bar's calendar: a holiday's name on mouseover**: the mouse on a tinted day shows its
+  holiday (all of them, if a day has several); the line under the month cut them off.
+- **slynxedit: Replace… in the find bar**: Ctrl+F, then Replace… opens the same bar up to find and
+  replace, with what you looked for kept (as Ctrl+H).
+
 ## 0.1.7
 
 - **A notification closes on a click anywhere on it**: a click on its title or text did nothing,

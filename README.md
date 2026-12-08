@@ -21,18 +21,17 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
-> **New in 0.1.7:**
-> - **slynxbar**: the calendar shows 1, 2 or 3 months; the music widget plays MPD too (found by itself),
->   with buttons on the bar for every player and a preferred player; Widgets tidied, each with its icon
-> - **No black screen during a film or a game**: X's own screen saver is slynx-power's now, and a
->   fullscreen window keeps the screen on
-> - **slynxterm**: Start in (home, Desktop or a folder); a selection no longer shines through mc or dialog
-> - **slynxedit**: colours chosen by hand on a file's tab, BBCode for forum posts; the find bar has an ×
->   and leaves Enter to your text
-> - **millerSX**: a trash button with a cat (asleep when it's empty, sick when it's full)
-> - **slynxlock**: fortune's collections, only fortunes with certain words, or the MOTD
-> - **-Dkeyring=disabled** for older systems (OpenSSL 1.1.1, Slackware 15.0; not tried there yet)
-> - a fourth theme, TheOriginalSlynx; Defaults: Calendar; notifications close on a click anywhere
+> **New in 0.1.8:**
+> - **slynxedit**: a menu bar (File, Text); files keep their encoding (UTF-8 or Latin-1) and line
+>   endings; one window, and tabs you can drag (another place, side by side with a tab row per
+>   column, another window, the desktop), unsaved changes going along; Replace… in the find bar
+> - **Your colours**: colours you set by hand stay when you play with the accent; icon colours of
+>   your own; calmer light themes; bigger title bars, for tired eyes
+> - **Versions**: Documentation → About slynx, with Copy for a bug report, and `--version`
+> - **slynxbar**: opacity down to 0 % (the icons float); pinned programs follow the theme; holiday
+>   names on the calendar
+> - **Defaults → Terminal**: the one every slynx program and $TERMINAL use
+> - fixes: text over slynxsys' sidebar with many saved themes; slynxedit hid a file's first line
 >
 > Everything before: [releases](https://github.com/overcatbe/slynx/releases) and
 > [docs/changes.md](docs/changes.md).

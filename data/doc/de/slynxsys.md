@@ -33,7 +33,8 @@ Ein farbiger Name ist hier ein Link: Ein Klick öffnet diese Seite.
 ## Programme: die eigenen Programme von slynx
 
 - [Standards](page:desktop/programs/defaults): welches Programm was öffnet (Text, das Web, Mail, Ordner,
-  Bilder, Videos, Musik, PDF).
+  Bilder, Videos, Musik, PDF), und das Terminal, das jedes slynx-Programm öffnet (die Tasten, das Menü,
+  Terminal hier); nicht gewählt: slynxterm.
 - [slynxnav](page:desktop/slynxnav): das Menü, wie es aussehen wird. Hak Programme an oder zieh sie hinein, sortiere es
   durch Ziehen, Rechtsklick für Kategorien (Symbol… gibt einer ein eigenes Symbol aus slynx' Satz); ein Stern markiert Programme, die seit deinem letzten Blick installiert wurden.
 - [slynxcontrol](page:desktop/slynxcontrol): die Programme, die an die Super-Taste angeheftet sind, in deiner Reihenfolge.
@@ -132,3 +133,5 @@ aus, bevor du speicherst. Sie sind Dateien in ~/.config/slynx/tools.
 ## Dokumentation: diese Seiten
 
 Wie slynx funktioniert, jede Taste, jedes Programm, diese Seite, die Themen, und jedes Symbol, das slynx mitbringt.
+**Über slynx**: welches slynx das ist (Version, Build, wann und auf welchem System gebaut), mit
+**Kopieren** für einen Fehlerbericht; `slynxsys --version` sagt dasselbe. Die Version steht auch unten in der Seitenleiste.

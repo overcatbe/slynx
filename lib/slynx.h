@@ -316,6 +316,7 @@ int sx_icon_theme_exists(const char *theme);
 int sx_icon_path(SxApp *app, const char *name, int size, char *out, size_t n);
 SxImage *sx_icon_load(SxApp *app, const char *name, int size);
 SxImage *sx_icon_load_ours(SxApp *app, const char *name, int size);   /* only slynx's own, else NULL */
+void sx_icon_colors(SxApp *app, char out[2][8]);   /* the two slynx's icons are drawn in (1 → 2) now */
 const char *sx_icon_for_file(const char *path, int is_dir);   /* the icon name a file gets, never NULL */
 int sx_icons_ours_only(void);              /* icons-ours-only: slynx's own icons, and letters */
 /* the program's letter (letters/s.svg for "Steam"); NULL if not drawn yet: then write `letter` */
@@ -511,6 +512,8 @@ void sx_code_mark_current(SxWidget *w, int i);                     /* -1: none *
 void sx_code_select_bytes(SxWidget *w, size_t from, size_t to);    /* selected (or the cursor), in view */
 void sx_code_replace_bytes(SxWidget *w, size_t from, size_t to, const char *text);   /* one undo step */
 int sx_code_trim(SxWidget *w);                  /* trailing spaces away (one undo step); lines changed */
+int sx_code_toggle_comment(SxWidget *w);        /* the lines' comment on or off, in its language; 0: it has none */
+int sx_code_count(SxWidget *w, int *lines, int *words, int *chars);   /* of the selection (1) or everything (0) */
 SxWidget *sx_entry_new(SxWindow *win, const char *text, const char *placeholder);
 const char *sx_entry_get(SxWidget *w);
 void sx_entry_set(SxWidget *w, const char *text);
@@ -577,6 +580,16 @@ int sx_font_chooser_widgets(SxFontChooser *fc, SxWidget ***line, SxWidget **samp
 void sx_font_chooser_refresh(SxFontChooser *fc);   /* the sample again (the drawing settings changed) */
 void sx_font_chooser_free(SxFontChooser *fc);      /* its data; the widgets go with their window */
 
+/* ---- which slynx this is (version.c) ---- */
+typedef struct {
+    const char *version;    /* "0.1.7" */
+    const char *build;      /* where from: "0.1.7-12-g82b773f" (12 commits after 0.1.7), the version from a tarball */
+    const char *built;      /* "2026-12-08 21:40 UTC" */
+    const char *built_on;   /* the distro and processor: "Slackware 15.0 x86_64 (post 15.0 -current)" */
+} SxVersion;
+const SxVersion *sx_version(void);
+void sx_version_text(char *out, size_t n);  /* the four lines, for a bug report and --version */
+
 /* ---- a whole palette from one colour (palette.c): dark or light and a colour harmony ---- */
 #define SX_N_HARMONIES 6
 extern const char *const SX_HARMONIES[SX_N_HARMONIES];  /* monochromatic … tetradic */
@@ -592,7 +605,12 @@ typedef struct {
  * ("#rrggbb"; NULL or "" each: the harmony's); returns 0 if base isn't #rrggbb */
 int sx_palette_make(const char *base, const char *const own[2], int light, int harmony, int tint, int depth,
                     SxPalette *out);
+/* the same, on a background of your own ("#rrggbb"; NULL: the palette's): text, accent, focus,
+ * danger and fine are made to stand out from yours */
+int sx_palette_make_on(const char *base, const char *const own[2], int light, int harmony, int tint, int depth,
+                       const char *background, SxPalette *out);
 int sx_color_hue(const char *hex, double *hue);                    /* palette.c: 0 = not #rrggbb */
+int sx_color_stand_out(const char *hex, const char *bg, double ratio, char out[8]);  /* lighter/darker until it reads */
 int sx_color_at_hue(const char *hex, double hue, char out[8]);      /* same S and L, another hue */
 /* the colour wheel (w_wheel.c): three dots on a ring of hues, dragged round */
 SxWidget *sx_wheel_new(SxWindow *win);
@@ -654,6 +672,9 @@ void sx_tabs_set(SxWidget *w, int selected);
 void sx_tabs_closable(SxWidget *w, void (*on_close)(SxWidget *w, int i, void *data), void *data);
 void sx_tabs_on_menu(SxWidget *w, void (*on_menu)(SxWidget *w, int i, void *data), void *data);   /* a right click on tab i */
 void sx_tabs_mark(SxWidget *w, int i, int on);
+/* a tab dragged and let go: i, the tab it landed on (-1 off the row), the screen point */
+void sx_tabs_on_drop(SxWidget *w, void (*on_drop)(SxWidget *w, int i, int to, int root_x, int root_y, void *data),
+                     void *data);
 void sx_tabs_brand(SxWidget *w, int on);    /* "slynxterm": "term" bold in the accent colour */
 /* a slynx program's name in two colours: where its own part (in the accent) starts: "slynxterm" → 5
  * ("term"), "millerSX" → 6 ("SX"); -1: not one of ours */
@@ -793,12 +814,15 @@ void sx_menu_free(SxMenu *m);               /* with its submenus; not while it's
 void sx_menu_on_done(SxMenu *m, void (*done)(SxMenu *m, void *data), void *data);  /* it closed */
 void sx_menu_popup(SxMenu *m, int x, int y, int clicked);    /* clicked: opened by a mouse press */
 void sx_menu_popup_at_pointer(SxMenu *m, int clicked);
+/* a menu bar (w_menubar.c): titles in a row; a click opens the menu make() returns, under it (made
+ * fresh each time; the bar frees it). title: as given, translated when drawn (N_ it) */
+SxWidget *sx_menubar_new(SxWindow *win);
+void sx_menubar_add(SxWidget *w, const char *title, SxMenu *(*make)(SxWidget *w, void *data), void *data);
 
 /* ---- a window: its widgets, the mouse, the keyboard focus (window.c) ---- */
 typedef void (*SxPaint)(SxWindow *w, SxCanvas *c, void *data);    /* background, before the widgets */
 typedef void (*SxLayout)(SxWindow *w, void *data);                 /* place the widgets for w->w × w->h */
 
-#define SX_MAX_WIDGETS 512              /* Appearance has the most (its 7 tabs) */
 #define SX_MAX_SCROLLS 4
 struct SxWindow {
     SxApp *app;
@@ -810,8 +834,8 @@ struct SxWindow {
     SxPaint paint;
     SxLayout layout;
     void *data;
-    SxWidget *widgets[SX_MAX_WIDGETS];
-    int n_widgets;
+    SxWidget **widgets;             /* as many as it has: the list grows (sx_window_add) */
+    int n_widgets, cap_widgets;
     SxWidget *hover, *grab, *focus;
     SxScroll *scrolls[SX_MAX_SCROLLS];
     int n_scrolls;
@@ -910,7 +934,8 @@ int sx_mkdirs_for(const char *file, int mode);  /* the folders a file will be in
 void sx_spawn(char *const argv[], const char *dir);          /* detached, clean, in dir (else home) */
 void sx_spawn_sh(const char *cmd, const char *dir);          /* through /bin/sh -c */
 void sx_spawn_terminal(char *const argv[], const char *dir); /* in your terminal; argv NULL: just it */
-const char *sx_terminal(void);                               /* $TERMINAL if there, else slynxterm, xterm */
+const char *sx_terminal(void);      /* slynxsys → Defaults → Terminal, else $TERMINAL, else slynxterm, xterm */
+const char *sx_terminal_run_flag(void);     /* "-e", or the chosen terminal's own ("-x", "--", "") */
 const char *sx_sh_quote(const char *s, char *out, size_t n); /* one safe word for sh: 'it'\''s' */
 int sx_in_path(const char *prog);
 int sx_which(const char *prog, char *out, size_t n);         /* its full path; also sbin and ~/bin */

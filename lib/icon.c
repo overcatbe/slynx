@@ -347,6 +347,24 @@ static void hex(const XftColor *c, char *out)
     snprintf(out, 8, "#%02x%02x%02x", c->color.red >> 8, c->color.green >> 8, c->color.blue >> 8);
 }
 
+/* the two colours slynx's icons are drawn in (colour 1 → 2): your own (icon-colors = own), else the
+ * theme's harmony made to stand out from the background, so pale ones don't wash out on a light theme */
+void sx_icon_colors(SxApp *app, char out[2][8])
+{
+    char h[3][8], bg[8], ac[8], fc[8];
+    sx_theme_harmony(h);
+    hex(&app->theme.bg, bg), hex(&app->theme.accent, ac), hex(&app->theme.focus, fc);
+    const char *mode = sx_theme_get("icon-colors"), *c1 = sx_theme_get("icon-color"), *c2 = sx_theme_get("icon-color-to");
+    if (mode && !strcmp(mode, "own")) {
+        snprintf(out[0], 8, "%.7s", c1 && c1[0] == '#' && strlen(c1) == 7 ? c1 : ac);
+        snprintf(out[1], 8, "%.7s", c2 && c2[0] == '#' && strlen(c2) == 7 ? c2 : fc);
+        return;
+    }
+    for (int i = 0; i < 2; i++)
+        if (!sx_color_stand_out(h[i], bg, 3.0, out[i]))
+            memcpy(out[i], h[i], 8);
+}
+
 /* the theme as a style sheet for icons: every class sets "color", which currentColor takes */
 static const char *theme_css(SxApp *app)
 {
@@ -356,6 +374,7 @@ static const char *theme_css(SxApp *app)
     hex(&t->fg, fg), hex(&t->bg, bg), hex(&t->surface, sf), hex(&t->accent, ac), hex(&t->accent_text, at);
     hex(&t->danger, dg), hex(&t->ok, ok), hex(&t->focus, fc);
     sx_theme_harmony(h);
+    sx_icon_colors(app, h);             /* 1 → 2: the theme's, readable, or your own */
     snprintf(css, sizeof css,
              ".ColorScheme-Text, .ColorScheme-ViewText, .ColorScheme-ButtonText, .slynx-fg { color: %s }\n"
              ".ColorScheme-Background, .slynx-bg { color: %s }\n"

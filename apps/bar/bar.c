@@ -85,7 +85,7 @@ static struct {
     int n;                              /* which bar: 1 … MAX_BARS */
     char prog[8];                       /* its settings: "bar", "bar2" … */
     int edge, size;                     /* E_*; how thick (px at scale 1), 0: as the font asks */
-    int opacity;                        /* its background, 10 … 100 %: below 100 a see-through window */
+    int opacity;                        /* its background, 0 … 100 %: below 100 a see-through window (0: only what is on it) */
     int full;                           /* the whole length of its edge (bar 1 at first); else as long as
                                          * its items, centred on its edge, like a dock */
     int len;                            /* its length along the edge now */
@@ -307,7 +307,7 @@ static void conf_read(void)
            : !strcmp(e, "right") ? E_RIGHT : E_BOTTOM;
     B.size = sx_setting_int(P, "size", 0, 0, 200);
     B.full = sx_setting_bool(P, "full", B.n == 1);
-    B.opacity = sx_setting_int(P, "opacity", 100, 10, 100);
+    B.opacity = sx_setting_int(P, "opacity", 100, 0, 100);
     const char *h = sx_setting_get(P, "autohide");
     B.hide = h && !strcasecmp(h, "smart") ? HIDE_SMART : sx_setting_bool(P, "autohide", 1) ? HIDE_MOUSE : HIDE_NEVER;
     /* what is on it: its layout (no layout line yet: one from the older switches, layout.c) */
@@ -2394,6 +2394,20 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
     }
 }
 
+/* a launcher's or drawer's picture: its program's icon (ours only, if so set: sx_icon_load sees to
+ * it), else its letter; in the theme's colours as they are now */
+static void pin_icon(Cell *c, SxProgram *face)
+{
+    if (c->img)
+        sx_image_free(c->img);
+    c->img = NULL;
+    c->letter[0] = 0;
+    if (face->icon && *face->icon)
+        c->img = sx_icon_load(B.a, face->icon, icon_px());
+    if (!c->img)
+        c->img = sx_icon_letter(B.a, face->name, icon_px(), c->letter);
+}
+
 static void read_pins(void)
 {
     for (int i = 0; i < B.n_pins; i++)
@@ -2415,10 +2429,7 @@ static void read_pins(void)
         if (!face)
             continue;
         Cell *c = cell_new(e->kind == L_APP ? K_PIN : K_DRAWER, B.n_pins);
-        if (face->icon && *face->icon)  /* ours only, if so set: sx_icon_load sees to it */
-            c->img = sx_icon_load(B.a, face->icon, icon_px());
-        if (!c->img)
-            c->img = sx_icon_letter(B.a, face->name, icon_px(), c->letter);
+        pin_icon(c, face);
         B.pin_app[B.n_pins] = face;
         B.pin_ent[B.n_pins] = i;
         B.pin[B.n_pins++] = c;
@@ -2738,6 +2749,8 @@ static void on_theme(SxApp *a, void *data)
     (void) a; (void) data;
     status_icons_forget();
     load_menu_icon();
+    for (int i = 0; i < B.n_pins; i++)      /* the pinned ones too: they kept the old colours */
+        pin_icon(B.pin[i], B.pin_app[i]);
     sx_window_relayout(B.win);
 }
 

@@ -287,7 +287,7 @@ static void run_terminal(const void *arg)
 {
     loras_env();
     char cmd[400];                      /* the terminal libslynx picks; its options stay words */
-    snprintf(cmd, sizeof cmd, "exec %s -e sh -c \"$1\"", sx_terminal());
+    snprintf(cmd, sizeof cmd, "exec %s %s sh -c \"$1\"", sx_terminal(), sx_terminal_run_flag());
     execl("/bin/sh", "sh", "-c", cmd, "sh", (const char *) arg, (char *) NULL);
 }
 

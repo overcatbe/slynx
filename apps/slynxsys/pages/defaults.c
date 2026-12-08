@@ -34,13 +34,17 @@ static const char *const MUSIC[] = { "audio/mpeg", "audio/flac", "audio/ogg", "a
                                      "audio/x-vorbis+ogg", "audio/opus", NULL };
 static const char *const PDF[] = { "application/pdf", NULL };
 static const char *const DIRS[] = { "inode/directory", NULL };
+/* not a file type: the terminal (slynxsys' own setting, defaults: terminal, terminal-exec; libslynx's
+ * sx_terminal reads it, slynx-session gives it to $TERMINAL) */
+static const char *const TERM[] = { "slynx/terminal", NULL };
+static int is_term(int k);
 
 /* the first N_EVERYDAY in the left column, the rest (media) in the right */
 static const Kind KINDS[] = {
-    { N_("Text and code"), TEXT }, { N_("Web browser"), WEB }, { N_("Mail"), MAIL }, { N_("Calendar"), CAL }, { N_("Folders"), DIRS },
+    { N_("Text and code"), TEXT }, { N_("Web browser"), WEB }, { N_("Mail"), MAIL }, { N_("Calendar"), CAL }, { N_("Folders"), DIRS }, { N_("Terminal"), TERM },
     { N_("Pictures"), PICS }, { N_("Videos"), VIDEO }, { N_("Music"), MUSIC }, { N_("PDF"), PDF },
 };
-#define N_EVERYDAY 5
+#define N_EVERYDAY 6
 #define N_KINDS (int) (sizeof KINDS / sizeof KINDS[0])
 
 typedef struct {
@@ -54,6 +58,31 @@ typedef struct {
 } State;
 
 static SysForm *FORM;
+
+static int is_term(int k)
+{
+    return KINDS[k].types == TERM;
+}
+
+/* the terminal programs installed (Categories TerminalEmulator), as sx_programs_for gives a type's */
+static int terminals(SxProgram **all, int n, SxProgram ***out)
+{
+    int k = 0;
+    *out = NULL;
+    for (int i = 0; i < n; i++)
+        if (all[i]->categories && strstr(all[i]->categories, "TerminalEmulator")) {
+            *out = realloc(*out, sizeof **out * (size_t) (k + 1));
+            (*out)[k++] = all[i];
+        }
+    return k;
+}
+
+/* the command a program's Exec starts (its first word, field codes away): "konsole" */
+static void exec_word(const SxProgram *p, char *out, size_t n)
+{
+    snprintf(out, n, "%s", p->exec ? p->exec : "");
+    out[strcspn(out, " \t")] = 0;
+}
 static int ASKING = -1;             /* the kind Other…'s menu is for */
 static SxMenu *MENU;
 
@@ -155,7 +184,8 @@ static void build(SysForm *f)
             form_column(f, 1);
             form_heading(f, N_("Media"));
         }
-        s->n_progs[k] = sx_programs_for(s->all, s->n_all, KINDS[k].types[0], &s->progs[k]);
+        s->n_progs[k] = is_term(k) ? terminals(s->all, s->n_all, &s->progs[k])
+                                   : sx_programs_for(s->all, s->n_all, KINDS[k].types[0], &s->progs[k]);
         s->pick[k] = NULL;
         s->pick[k] = sx_dropdown_new(form_window(f), (const char *const[]) { "" }, 1, 0);
         set_items(s, k, 0);
@@ -170,7 +200,12 @@ static void load(SysForm *f)
     State *s = form_state(f);
     for (int k = 0; k < N_KINDS; k++) {
         char def[256];
-        sx_default_program(KINDS[k].types[0], def, sizeof def);
+        if (is_term(k)) {
+            const char *v = sx_setting_get("defaults", "terminal");
+            snprintf(def, sizeof def, "%s", v ? v : "");
+        } else {
+            sx_default_program(KINDS[k].types[0], def, sizeof def);
+        }
         int sel = 0;
         for (int i = 0; i < s->n_progs[k]; i++)
             if (!strcmp(s->progs[k][i]->id, def))
@@ -193,6 +228,18 @@ static int apply(SysForm *f, char *msg, int len)
             continue;                   /* "Not chosen": left as it is */
         const char *id = s->progs[k][sel - 1]->id;
         char def[256];
+        if (is_term(k)) {               /* the terminal: slynx's own setting, every slynx program sees it */
+            const char *v = sx_setting_get("defaults", "terminal");
+            if (v && !strcmp(v, id))
+                continue;
+            char word[256];
+            exec_word(s->progs[k][sel - 1], word, sizeof word);
+            sx_setting_put("defaults", "terminal", id);
+            sx_setting_put("defaults", "terminal-exec", word);
+            failed += !sx_settings_save(form_window(f)->app, "defaults");
+            done++;
+            continue;
+        }
         sx_default_program(KINDS[k].types[0], def, sizeof def);
         if (!strcmp(def, id))
             continue;
@@ -201,7 +248,7 @@ static int apply(SysForm *f, char *msg, int len)
         done++;
     }
     if (failed)
-        snprintf(msg, (size_t) len, "%s", _("Couldn't write ~/.config/mimeapps.list."));
+        snprintf(msg, (size_t) len, "%s", _("Couldn't save it (~/.config/mimeapps.list, or slynx's defaults for the terminal)."));
     else
         snprintf(msg, (size_t) len, "%s", done ? _("Saved: a double click opens them so now.") : _("Nothing changed."));
     return !failed;
@@ -209,7 +256,7 @@ static int apply(SysForm *f, char *msg, int len)
 
 const SysPage page_defaults = {
     .area = N_("Desktop"), .name = N_("Default programs"), .id = "desktop/programs/defaults",
-    .words = "default programs applications open with double click text editor browser mail pictures video "
+    .words = "default programs applications open with double click text editor browser mail pictures video terminal console "
              "music pdf folders mimeapps",
     .about = "Which program opens what.",
 

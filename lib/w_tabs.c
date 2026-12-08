@@ -12,7 +12,12 @@
  * Closable (sx_tabs_closable, slynxedit's files): each tab has its × on the right, and a middle
  * click anywhere on it closes it too; both call on_close(i), the program decides (asks when it's
  * not saved). A tab marked (sx_tabs_mark: not saved) shows ● there instead, × when the mouse is
- * on it. */
+ * on it.
+ *
+ * Draggable (sx_tabs_on_drop, slynxedit): a tab pressed and moved a little is dragged; let go, the
+ * program hears where (on_drop: the tab, the tab it was let go on or -1 off the row, the screen
+ * point), and decides what it means (another place in the row, the other column, another window). */
+#include <X11/cursorfont.h>
 #include "slynx.h"
 #include <X11/keysym.h>
 #include <stdio.h>
@@ -33,6 +38,10 @@ typedef struct {
     void (*on_menu)(SxWidget *w, int i, void *data);    /* a right click on a tab */
     void *menu_data;
     int brand;                      /* "slynxterm": slynx as the rest, "term" bold in the accent (sx_tabs_brand) */
+    void (*on_drop)(SxWidget *w, int i, int to, int root_x, int root_y, void *data);
+    void *drop_data;
+    int down, down_x, down_y;       /* the tab pressed (-1 none), where */
+    int dragging;
 } Tabs;
 
 int sx_brand_split(const char *name)
@@ -260,8 +269,44 @@ static void press(SxWidget *w, int x, int y, int button)
         t->on_menu(w, i, t->menu_data);
         return;
     }
-    if (button == Button1)
+    if (button == Button1) {
         choose(w, i);
+        t->down = i, t->down_x = x, t->down_y = y, t->dragging = 0;
+    }
+}
+
+/* moved far enough while pressed: it's a drag (the hand shows it) */
+static void drag(SxWidget *w, int x, int y)
+{
+    Tabs *t = (Tabs *) w;
+    SxApp *a = w->win->app;
+    if (t->down < 0 || !t->on_drop || t->dragging)
+        return;
+    int d = sx_px(a, 8);
+    if (abs(x - t->down_x) > d || abs(y - t->down_y) > d) {
+        t->dragging = 1;
+        static Cursor hand;
+        if (!hand)
+            hand = XCreateFontCursor(a->dpy, XC_fleur);
+        XDefineCursor(a->dpy, w->win->win, hand);
+    }
+}
+
+static void release(SxWidget *w, int x, int y, int inside)
+{
+    (void) inside;
+    Tabs *t = (Tabs *) w;
+    SxApp *a = w->win->app;
+    int i = t->down, dragged = t->dragging;
+    t->down = -1, t->dragging = 0;
+    if (!dragged)
+        return;
+    XUndefineCursor(a->dpy, w->win->win);
+    int rx, ry, to = y >= 0 && y < w->h ? tab_at(w, x) : -1;
+    Window child;
+    XTranslateCoordinates(a->dpy, w->win->win, a->root, w->x + x, w->y + y, &rx, &ry, &child);
+    if (t->on_drop && i >= 0 && i < t->n)
+        t->on_drop(w, i, to, rx, ry, t->drop_data);
 }
 
 static void motion(SxWidget *w, int x, int y)
@@ -299,7 +344,7 @@ static void destroy(SxWidget *w)
 }
 
 static const SxClass TABS = { .name = "tabs", .paint = paint, .size = size, .press = press, .motion = motion,
-                              .key = key, .destroy = destroy };
+                              .drag = drag, .release = release, .key = key, .destroy = destroy };
 
 SxWidget *sx_tabs_new(SxWindow *win, const char *const *names, int n, int selected)
 {
@@ -311,6 +356,7 @@ SxWidget *sx_tabs_new(SxWindow *win, const char *const *names, int n, int select
         t->names[i] = strdup(sx_tr(names[i]));   /* tab names: always words to read (N_ where defined) */
     t->selected = selected;
     t->hot = -1;
+    t->down = -1;
     sx_window_add(win, &t->base);
     return &t->base;
 }
@@ -357,4 +403,12 @@ void sx_tabs_brand(SxWidget *w, int on)
 {
     ((Tabs *) w)->brand = on;
     sx_widget_redraw(w);
+}
+
+void sx_tabs_on_drop(SxWidget *w, void (*on_drop)(SxWidget *w, int i, int to, int root_x, int root_y, void *data),
+                     void *data)
+{
+    Tabs *t = (Tabs *) w;
+    t->on_drop = on_drop;
+    t->drop_data = data;
 }

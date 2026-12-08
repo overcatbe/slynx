@@ -39,8 +39,15 @@ static const char *DEFAULTS[][2] = {
     { "theme-harmony", "complementary" },/* monochromatic, analogous, complementary, split-complementary, triadic, tetradic */
     { "theme-tint", "none" },           /* the greys: none (pure grey), or 1, 2, 3: a hint of that colour */
     { "theme-depth", "70" },            /* how far the desktop gradient goes towards black / white, 0 … 100 */
+    { "theme-own", "" },                /* the colours set by hand ("background foreground …"): your colour,
+                                         * the harmony and the tint leave them be; Dark ↔ Light starts over */
     { "theme-name", "" },
     { "window-icons", "on" },                   /* a tiny icon left of each window's title */
+    { "title-size", "normal" },                 /* the title bars: normal, bigger, biggest (text, buttons, icon) */
+    { "icon-colors", "theme" },                 /* slynx's icons: theme (colour 1 → 2, made to stand out), or own:
+                                                 * set by hand in Appearance → Edit (↺ there: the theme's again) */
+    { "icon-color", "" },                       /* own: from (empty: the accent); the same twice: one colour */
+    { "icon-color-to", "" },                    /* own: to (empty: the focus colour) */
     { "icon-theme", "auto" },                   /* auto: slynx's own; without them Breeze (Dark), Adwaita */
     { "icon-backup", "" },                      /* with slynx's own: where those it lacks come from (gtk: the GTK theme's) */
     { "icons-ours-only", "off" },               /* only slynx's own icons; letters where none yet */
@@ -686,7 +693,7 @@ int sx_theme_save_as(const char *name)
  * (sx_themes_fonts_everywhere), and a theme that came with slynx takes them over when it's used */
 static const char *const PERSONAL[] = {
     "font", "font-heading", "font-small", "font-fallback", "font-mono",
-    "font-antialias", "font-hinting", "font-subpixel",
+    "font-antialias", "font-hinting", "font-subpixel", "title-size",
 };
 #define N_PERSONAL (sizeof PERSONAL / sizeof PERSONAL[0])
 

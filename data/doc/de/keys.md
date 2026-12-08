@@ -104,6 +104,9 @@ Ein linkes Alt, Strg, Super oder Umschalt, auf das eine aktive Belegung etwas an
 | Tasten | Was |
 |---|---|
 | Strg+S | speichern |
+| Strg+Umschalt+S | speichern unter |
+| Strg+N, Strg+O | eine neue Datei, eine Datei öffnen |
+| Strg+/ | Kommentar an oder aus (die Zeile oder die Zeilen der Auswahl) |
 | Strg+R | neu von der Platte laden |
 | Strg+W | die Datei schließen |
 | Strg+F | suchen; Eingabe: der nächste, Umschalt+Eingabe: der davor, Esc: fertig |

@@ -28,6 +28,7 @@
 typedef struct {
     SxWindow *win;
     SxWidget *search, *sidebar, *title, *status, *revert, *apply;
+    SxWidget *version;              /* "slynx 0.1.7" at the sidebar's foot (Documentation → About slynx: more) */
     SxScroll *scroll, *side_scroll;
     SysForm *form;
     int page;
@@ -236,8 +237,10 @@ static void layout(SxWindow *w, void *data)
 
     sx_widget_place(s->search, pad, pad, side - 2 * pad, ch);
     /* the sidebar scrolls on its own when the window is lower than all its pages */
-    int sy = ch + 2 * pad;
-    sx_scroll_area(s->side_scroll, 0, sy, side, w->h - sy);
+    int sy = ch + 2 * pad, vw, vh;
+    sx_widget_size(s->version, &vw, &vh);       /* the version at the sidebar's foot */
+    sx_widget_place(s->version, pad, w->h - vh - pad, side - 2 * pad, vh);
+    sx_scroll_area(s->side_scroll, 0, sy, side, w->h - sy - vh - 2 * pad);
     sx_widget_size(s->sidebar, &bw, &bh);
     sx_scroll_place(s->side_scroll, s->sidebar, 0, 0, side, bh);
     sx_scroll_content(s->side_scroll, bh + pad);
@@ -777,6 +780,12 @@ int main(int argc, char **argv)
 {
     int start = 0;
     for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--version")) {      /* which slynx: for a bug report */
+            char v[512];
+            sx_version_text(v, sizeof v);
+            fputs(v, stdout);
+            return 0;
+        }
         if (!strcmp(argv[i], "--apply"))
             return apply_saved();
         if (!strcmp(argv[i], "--locale-env")) {     /* at login: the locale's formats, the language */
@@ -888,6 +897,11 @@ int main(int argc, char **argv)
         sx_sidebar_item(s.sidebar, small(_(PAGES[i]->name)), i);
     }
     sx_widget_on_change(s.sidebar, on_page, &s);
+    {
+        char v[64];
+        snprintf(v, sizeof v, "slynx %s", sx_version()->version);
+        s.version = sx_label_new(s.win, v, SX_LABEL_SMALL);
+    }
     s.alert = alert_new(s.win);
     s.alert->visible = 0;
     s.title = sx_label_new(s.win, "", SX_LABEL_HEADING);

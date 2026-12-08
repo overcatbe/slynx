@@ -55,6 +55,11 @@ done
 # there: LANG as it was, the language the locale's if slynx speaks it, else English
 eval "$("$BIN/slynxsys" --locale-env 2>/dev/null)"
 export TERMINAL="$BIN/slynxterm"                    # copy: Ctrl+Shift+C, paste: Ctrl+Shift+V
+# slynxsys → Defaults → Terminal chosen (and there): that one, for every program that asks $TERMINAL
+chosen=$(sed -n 's/^terminal-exec *= *//p' "${XDG_CONFIG_HOME:-$HOME/.config}/slynx/defaults" 2>/dev/null | head -n 1)
+if [ -n "$chosen" ] && command -v "${chosen%% *}" >/dev/null 2>&1; then
+    export TERMINAL="$chosen"
+fi
 # the usual home folders (Desktop, Documents, Downloads …) and ~/.config/user-dirs.dirs, as other
 # desktops do through /etc/xdg/autostart: only what is missing, nothing moved or renamed
 command -v xdg-user-dirs-update >/dev/null && xdg-user-dirs-update

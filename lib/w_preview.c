@@ -108,7 +108,9 @@ static void paint(SxWidget *w, SxCanvas *c)
     XftFont *f = big ? a->font : a->font_small, *hf = big ? a->font_heading : a->font;
     int fh = sx_font_height(f), pad = sx_px(a, big ? 9 : 7);
     int wx = w->x + w->w * 7 / 100, wy = w->y + w->h * 11 / 100, ww = w->w * 63 / 100, wh = w->h * 78 / 100;
-    int th = fh + pad + sx_px(a, 2);
+    const char *ts = get(pv, "title-size");   /* Bigger title bars (Appearance → Fonts): taller here too */
+    double grow = ts && !strcmp(ts, "biggest") ? 1.6 : ts && !strcmp(ts, "bigger") ? 1.3 : 1.0;
+    int th = (int) ((fh + pad + sx_px(a, 2)) * grow);
     {                               /* its shadow, when the theme has them: like slynx-wm's, small */
         const char *sv = get(pv, "shadows");
         if (sv && (!strcasecmp(sv, "on") || !strcasecmp(sv, "yes") || !strcasecmp(sv, "true") ||
@@ -136,7 +138,11 @@ static void paint(SxWidget *w, SxCanvas *c)
     /* the title bar as slynx-wm draws a window with the focus: its icon and title, and on the right
      * × close, □ maximise, – minimise, the pin */
     sx_fill(c, &surface, wx, wy, ww, th);
-    int is = fh;
+    int is = (int) (fh * grow);
+    if (pv->icon && pv->icon->h != is) {   /* the size changed: read it again */
+        sx_image_free(pv->icon);
+        pv->icon = NULL;
+    }
     if (!pv->icon)
         pv->icon = sx_icon_load(a, "slynxsys", is);
     int tx = wx + pad;

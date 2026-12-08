@@ -886,6 +886,40 @@ static void build_icons(SysForm *f)
     }
 }
 
+/* ---- About slynx: which slynx this is, and Copy for a bug report ---- */
+static void on_copy_version(SxWidget *w, void *data)
+{
+    (void) data;
+    char v[512];
+    sx_version_text(v, sizeof v);
+    sx_clip_set(w->win->app, v, 0);
+    sys_status(_("Copied: paste it into your bug report."));
+}
+
+static void build_about(SysForm *f)
+{
+    SxWindow *win = form_window(f);
+    const SxVersion *v = sx_version();
+    const char *const NAMES[] = { N_("Version"), N_("Build"), N_("Built"), N_("Built on") };
+    const char *const VALUES[] = { v->version, v->build, v->built, v->built_on };
+    form_heading(f, "slynx");
+    for (int i = 0; i < 4; i++) {
+        SxWidget *l = sx_label_new(win, VALUES[i], SX_LABEL_NORMAL);
+        form_line(f, NAMES[i], &l, 1);
+    }
+    SxWidget *copy = sx_button_new(win, _("Copy"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(copy, on_copy_version, NULL);
+    form_line(f, NULL, &copy, 1);
+    form_text(f, N_("Build \"0.1.7-12-g82b773f\": 12 changes after 0.1.7."));
+}
+
+const SysPage page_doc_about = {
+    .area = N_("Documentation"), .name = N_("About slynx"), .id = "doc/about",
+    .words = "about version build release bug report copy slynx",
+    .about = "Which slynx this is.",
+    .build = build_about,
+};
+
 const SysPage page_doc_icons = {
     .area = N_("Documentation"), .name = N_("Icons"), .id = "doc/icons",
     .words = "help documentation icons icon theme pictures symbols programs files folders letters",

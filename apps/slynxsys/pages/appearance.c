@@ -79,6 +79,107 @@ static void show_mode(SysForm *f)
     form_show_group(f, G_MONS, MONS.own && sx_check_get(MONS.own));
 }
 
+/* ---- your own colours: set by hand, they stay when your colour, the harmony, the wheel or the tint
+ * change (theme-own lists them); Dark ↔ Light and ↺ by Colours start over ---- */
+static const char *const OWN_ROLES[] = { "background", "background-dark", "surface", "foreground", "dim",
+                                         "danger", "ok", "desktop", "desktop-to" };
+
+static int own_has(const char *var)
+{
+    const char *own = sx_theme_get("theme-own");
+    size_t n = strlen(var);
+    for (const char *s = own ? own : ""; *s;) {
+        s += strspn(s, " ");
+        size_t k = strcspn(s, " ");
+        if (k == n && !strncmp(s, var, n))
+            return 1;
+        s += k;
+    }
+    return 0;
+}
+
+static void own_add(SxApp *a, const char *var)
+{
+    if (own_has(var))
+        return;
+    const char *own = sx_theme_get("theme-own");
+    char list[256];
+    if (own && *own)
+        snprintf(list, sizeof list, "%s %s", own, var);
+    else
+        snprintf(list, sizeof list, "%s", var);
+    sx_theme_set(a, "theme-own", list);
+}
+
+static void work_out(SysForm *f, int set_theme);
+
+static void own_remove(SxApp *a, const char *var)
+{
+    const char *own = sx_theme_get("theme-own");
+    char list[256] = "", word[64];
+    for (const char *p = own ? own : ""; *p;) {
+        p += strspn(p, " ");
+        size_t k = strcspn(p, " ");
+        if (k && k < sizeof word) {
+            snprintf(word, sizeof word, "%.*s", (int) k, p);
+            if (strcmp(word, var))
+                snprintf(list + strlen(list), sizeof list - strlen(list), "%s%s", *list ? " " : "", word);
+        }
+        p += k;
+    }
+    sx_theme_set(a, "theme-own", list);
+}
+
+static int palette_now(SxPalette *p);
+
+/* ↺ by the desktop's colours: the theme's gradient again (nothing else changes) */
+static void desktop_reset(SxWidget *w, void *data)
+{
+    (void) data;
+    SxApp *a = w->win->app;
+    SxPalette p;
+    own_remove(a, "desktop");
+    own_remove(a, "desktop-to");
+    if (palette_now(&p)) {
+        sx_theme_set(a, "desktop", p.desktop);
+        sx_theme_set(a, "desktop-to", p.desktop_to);
+    }
+    form_theme_refresh(FORM);
+    if (PREVIEW)
+        sx_widget_redraw(PREVIEW);
+}
+
+/* the icons' fields show what they're drawn in; following the theme, they change with it */
+static void icons_follow(SxApp *a)
+{
+    const char *m = sx_theme_get("icon-colors");
+    if (m && !strcmp(m, "own"))
+        return;
+    char c[2][8];
+    sx_icon_colors(a, c);
+    sx_theme_put("icon-color", c[0]);
+    sx_theme_put("icon-color-to", c[1]);
+}
+
+/* ↺ by the icons' colours: the theme's again */
+static void icons_reset(SxWidget *w, void *data)
+{
+    (void) data;
+    SxApp *a = w->win->app;
+    sx_theme_set(a, "icon-colors", "theme");
+    icons_follow(a);
+    sx_theme_apply_now(a);
+    form_theme_refresh(FORM);
+}
+
+static void own_reset_all(SxWidget *w, void *data)
+{
+    (void) data;
+    sx_theme_set(w->win->app, "theme-own", "");
+    sx_theme_set(w->win->app, "theme-mode", "auto");
+    work_out(FORM, 1);
+}
+
 static void on_colours_fold(SxWidget *w, void *data)
 {
     (void) data;
@@ -322,6 +423,22 @@ static void on_wheel(SxWidget *w, void *data)
 }
 
 /* Automatic: every colour from the one colour, the tone and the harmony */
+/* the palette the theme's recipe gives now, on your own background if you set one */
+static int palette_now(SxPalette *p)
+{
+    const char *tone = sx_theme_get("theme-tone"), *hv = sx_theme_get("theme-harmony");
+    int harmony = 2;
+    for (int i = 0; i < SX_N_HARMONIES; i++)
+        if (hv && !strcmp(hv, SX_HARMONIES[i]))
+            harmony = i;
+    const char *tv = sx_theme_get("theme-tint");
+    int tint = tv && tv[0] >= '1' && tv[0] <= '3' ? tv[0] - '1' : -1;
+    const char *dv = sx_theme_get("theme-depth");
+    const char *own[2] = { sx_theme_get("theme-color2"), sx_theme_get("theme-color3") };
+    return sx_palette_make_on(sx_theme_get("theme-base"), own, tone && !strcmp(tone, "light"), harmony, tint,
+                              dv ? atoi(dv) : 70, own_has("background") ? sx_theme_get("background") : NULL, p);
+}
+
 static void work_out(SysForm *f, int set_theme)
 {
     const char *tone = sx_theme_get("theme-tone"), *hv = sx_theme_get("theme-harmony");
@@ -334,8 +451,8 @@ static void work_out(SysForm *f, int set_theme)
     const char *dv = sx_theme_get("theme-depth");
     SxPalette p;
     const char *own[2] = { sx_theme_get("theme-color2"), sx_theme_get("theme-color3") };
-    if (!sx_palette_make(sx_theme_get("theme-base"), own, tone && !strcmp(tone, "light"), harmony, tint,
-                         dv ? atoi(dv) : 70, &p))
+    if (!sx_palette_make_on(sx_theme_get("theme-base"), own, tone && !strcmp(tone, "light"), harmony, tint,
+                            dv ? atoi(dv) : 70, own_has("background") ? sx_theme_get("background") : NULL, &p))
         return;
     if (WHEEL)
         sx_wheel_set(WHEEL, (const char (*)[8]) p.colors);
@@ -348,17 +465,23 @@ static void work_out(SysForm *f, int set_theme)
         { "accent", p.accent }, { "focus", p.focus }, { "danger", p.danger }, { "ok", p.ok },
         { "desktop", p.desktop }, { "desktop-to", p.desktop_to },
     };
-    for (size_t i = 0; i < sizeof SET / sizeof SET[0]; i++)
-        sx_theme_put(SET[i].var, SET[i].value);
+    for (size_t i = 0; i < sizeof SET / sizeof SET[0]; i++) {
+        const char *v = SET[i].var;     /* lines follow fields, switched off follows quieter text */
+        if (!own_has(!strcmp(v, "border") ? "surface" : !strcmp(v, "disabled") ? "dim" : v))
+            sx_theme_put(v, SET[i].value);
+    }
     sx_theme_apply_now(a);                  /* once, not for each of the 13 (the wheel drags smoothly) */
+    icons_follow(a);                        /* the icons' fields: the theme's colours now (unless yours) */
     form_theme_refresh(f);          /* the Custom fields show it too, ready for fine-tuning */
     if (PREVIEW)
         sx_widget_redraw(PREVIEW);
 }
 
 /* No Automatic or Custom: your colour, the tone, the harmony and the tint work
- * every colour out again; a colour changed by hand stays as it is, until one of them is touched
- * again. theme-mode only tells the icons whether the harmony's colours still hold. Fields and
+ * every colour out again, except those set by hand: they're yours (theme-own) and stay, and
+ * the accent and the text are made to stand out from your background. Dark ↔ Light starts all of
+ * them over, so does ↺ by Colours. theme-mode only tells the icons whether the harmony's colours
+ * still hold. Fields and
  * lines are one colour, quieter text and switched off too: the theme keeps both names (GTK, Qt
  * and slynx read them), set to the same. */
 /* Shadows and fades are slynx-wm's to draw, so the live theme in here can't show them on real
@@ -394,20 +517,27 @@ static void on_set(SysForm *f, const char *var)
         if (!strcmp(var, "theme-harmony"))     /* a harmony again: its own colours 2 and 3 */
             for (int i = 0; i < 2; i++)
                 sx_theme_set(a, i ? "theme-color3" : "theme-color2", "");
+        if (!strcmp(var, "theme-tone"))        /* Dark ↔ Light: your own colours can't come along */
+            sx_theme_set(a, "theme-own", "");
         sx_theme_set(a, "theme-mode", "auto");
         work_out(f, 1);
+    } else if (!strcmp(var, "icon-color") || !strcmp(var, "icon-color-to")) {
+        sx_theme_set(a, "icon-colors", "own");   /* set by hand: the icons' own now (↺: the theme's again) */
     } else if (!strcmp(var, "desktop-mode") || !strcmp(var, "desktop-direction")) {
         show_mode(f);
+    } else if (!strncmp(var, "icon-", 5)) {
+        ;                               /* the icons' other settings: not colours of the windows */
     } else if (strcmp(var, "theme-name")) {    /* a colour by hand */
         if (!strcmp(var, "surface"))
             sx_theme_set(a, "border", sx_theme_get("surface"));
         else if (!strcmp(var, "dim"))
             sx_theme_set(a, "disabled", sx_theme_get("dim"));
-        if (strcmp(var, "desktop-mode") && strcmp(var, "desktop-direction") &&
-            (strstr(var, "colo") || !strcmp(var, "background") || !strcmp(var, "surface") ||
-             !strcmp(var, "background-dark") || !strcmp(var, "foreground") || !strcmp(var, "dim") ||
-             !strcmp(var, "danger") || !strcmp(var, "ok") ||
-             (!strncmp(var, "desktop", 7) && strncmp(var, "desktop-picture", 15))))
+        int role = 0;
+        for (size_t i = 0; i < sizeof OWN_ROLES / sizeof OWN_ROLES[0]; i++)
+            role |= !strcmp(var, OWN_ROLES[i]);
+        if (role)                       /* yours now: playing with the accents leaves it be */
+            own_add(a, var);
+        else if (strstr(var, "colo"))
             sx_theme_set(a, "theme-mode", "custom");
     }
     if (PREVIEW)
@@ -1426,7 +1556,8 @@ static void build(SysForm *f)
     sx_widget_on_change(SAVE_BUTTON, on_save_any, NULL);
     SxWidget *back = sx_button_new(win, _("↺"), SX_BUTTON_NORMAL);   /* as the one at your colour */
     sx_widget_on_change(back, on_back_to_saved, NULL);
-    SxWidget *dice = sx_button_new(win, _("🎲"), SX_BUTTON_NORMAL);   /* a name in words, another each time */
+    SxWidget *dice = sx_button_new(win, "", SX_BUTTON_NORMAL);   /* a name in words, another each time */
+    sx_button_set_icon(dice, "media-playlist-shuffle", N_("A name, by chance"));
     sx_widget_on_change(dice, on_dice, NULL);
     SxWidget *nl[] = { NAME_NOW, back, sx_label_new(win, _("or create new"), SX_LABEL_DIM), NAME_FIELD, dice,
                        SAVE_BUTTON };
@@ -1468,14 +1599,19 @@ static void build(SysForm *f)
     }
     {                                   /* its colour, or from → to; no names needed */
         SxWidget *one[2] = { NULL, NULL }, *from[2] = { NULL, NULL }, *to[2] = { NULL, NULL };
-        form_group(f, G_ONE);
+        form_group(f, G_ONE);                   /* ↺ at the end: the theme's desktop again */
         form_theme_color_parts(f, "desktop", one);
-        form_line_left(f, one, 2);
+        SxWidget *again1 = sx_button_new(win, _("↺"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(again1, desktop_reset, NULL);
+        SxWidget *l1[3] = { one[0], one[1], again1 };
+        form_line_left(f, l1, 3);
         form_group(f, G_VERT);
         form_theme_color_parts(f, "desktop", from);
         form_theme_color_parts(f, "desktop-to", to);
-        SxWidget *line[5] = { from[0], from[1], sx_label_new(win, _("→"), SX_LABEL_DIM), to[0], to[1] };
-        form_line_left(f, line, 5);
+        SxWidget *again2 = sx_button_new(win, _("↺"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(again2, desktop_reset, NULL);
+        SxWidget *line[6] = { from[0], from[1], sx_label_new(win, _("→"), SX_LABEL_DIM), to[0], to[1], again2 };
+        form_line_left(f, line, 6);
         form_group(f, 0);
     }
     {                                   /* the wallpaper over it, and how strongly */
@@ -1486,7 +1622,7 @@ static void build(SysForm *f)
         sx_widget_on_change(line[2], clear_picture, NULL);
         form_line(f, N_("Picture"), line, 3);
         form_theme_slider(f, N_("Strength"), "desktop-picture-strength", 0, 100, "%");
-        form_theme_check(f, NULL, N_("In the theme's colours (the picture only its shape, accent → focus)"), "desktop-picture-tint");
+        form_theme_check(f, NULL, N_("In the theme's colours"), "desktop-picture-tint");
         build_monitors(f, win);
     }
 
@@ -1503,7 +1639,12 @@ static void build(SysForm *f)
      * enough for most); a click opens them */
     COLOURS_FOLD = sx_fold_header_new(win, _("Colours"), 0);
     sx_widget_on_change(COLOURS_FOLD, on_colours_fold, NULL);
-    form_line_left(f, &COLOURS_FOLD, 1);
+    {                                   /* ↺: the colours set by hand worked out again */
+        SxWidget *again = sx_button_new(win, _("↺"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(again, own_reset_all, NULL);
+        SxWidget *line[2] = { COLOURS_FOLD, again };
+        form_line_left(f, line, 2);
+    }
     form_group(f, G_COLOURS);
     {                                   /* two by two; accent and focus are your colour and colour 2 */
         static const char *const NAMES[] = { N_("Background"), N_("Dark background"), N_("Fields, lines"), N_("Text"),
@@ -1570,6 +1711,16 @@ static void build(SysForm *f)
         form_group(f, 0);
         sx_window_take_drops(win, on_drop, NULL);
     }
+    {                                   /* their colours, 1 → 2 (the same twice: one); set by hand they're
+                                         * yours, ↺ the theme's again */
+        SxWidget *from[2] = { NULL, NULL }, *to[2] = { NULL, NULL };
+        form_theme_color_parts(f, "icon-color", from);
+        form_theme_color_parts(f, "icon-color-to", to);
+        SxWidget *again = sx_button_new(win, _("↺"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(again, icons_reset, NULL);
+        SxWidget *line[6] = { from[0], from[1], sx_label_new(win, _("→"), SX_LABEL_DIM), to[0], to[1], again };
+        form_line(f, N_("Colours"), line, 6);
+    }
     form_column(f, 0);
 
     form_tab(f, TAB_SAVED);
@@ -1582,6 +1733,12 @@ static void build(SysForm *f)
     form_theme_font(f, N_("Headings"), "font-heading");
     form_text(f, N_("Small text (labels, hints) takes the normal font, a bit smaller. The terminal's font "
                  "is on Desktop → Terminal."));
+    {                                   /* the windows' title bars: text, buttons and icon grow together */
+        static const char *const SIZES[] = { "normal", "bigger", "biggest" },
+                                 *const SIZE_NAMES[] = { N_("Normal"), N_("Bigger"), N_("Biggest") };
+        form_heading(f, N_("Title bars"));
+        form_theme_choice(f, N_("Size"), "title-size", SIZES, SIZE_NAMES, 3);
+    }
     form_column(f, 1);                  /* how it's drawn on the right */
     form_heading(f, N_("How text is drawn"));
     form_theme_check(f, NULL, N_("Smooth edges (antialiasing)"), "font-antialias");
@@ -1689,6 +1846,8 @@ static void load(SysForm *f)
     form_theme_load(f);
     show_mode(f);
     work_out(f, 0);                 /* the three colours shown; the theme stays as saved */
+    icons_follow(form_window(f)->app);  /* the icons' fields: the colours they're drawn in */
+    form_theme_refresh(f);
     show_name();
     workspaces_revert();                /* the templates as saved */
     form_show_group(f, G_DATES, languages_differ());   /* the dates' choice: only when it matters */
