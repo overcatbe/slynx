@@ -1,3 +1,11 @@
+slynx (0.1.7) unstable; urgency=medium
+
+  * slynxbar: the calendar with 1, 2 or 3 months, MPD and buttons for every player, Widgets tidied.
+  * No black screen during a film or a game; slynxterm: Start in; slynxedit: colours, BBCode.
+  * millerSX: a trash button; slynxlock: fortune's collections; -Dkeyring=disabled; fixes.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Tue, 08 Dec 2026 10:31:36 +0200
+
 slynx (0.1.6) unstable; urgency=medium
 
   * A picture per monitor; slynxterm: own start command and suggestions as you type.
