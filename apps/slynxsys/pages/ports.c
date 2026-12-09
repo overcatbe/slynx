@@ -240,6 +240,7 @@ static void build(SysForm *f)
     P.picked = -1;
     form_full_width(f);
     P.search = sx_entry_new(win, "", _("Find… (a port, a program, \"every\")"));
+    sx_entry_search(P.search, 1);
     sx_entry_live(P.search, 1);
     sx_widget_on_change(P.search, on_search, NULL);
     P.refresh = sx_button_new(win, _("Refresh"), SX_BUTTON_NORMAL);

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=slynxmail
+GenericName=Mail
+Comment=Your mail, simple: every mailbox in one list, filtered and searched
+Exec=slynxmail %u
+MimeType=x-scheme-handler/slynxmail-link;x-scheme-handler/mailto;
+Icon=slynxmail
+Categories=Network;Email;Office;
+Terminal=false

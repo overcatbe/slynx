@@ -1063,8 +1063,9 @@ static char *change_summary(const char *path, const char *old, const char *new)
     return take(&b);
 }
 
-static int save(const char *path, const char *old, const char *new)
+static int save(const char *path, const char *old, const char *new, int *no_backup)
 {
+    *no_backup = 0;
     char dir[PATH_MAX];
     snprintf(dir, sizeof dir, "%s", path);
     char *slash = strrchr(dir, '/');
@@ -1074,27 +1075,45 @@ static int save(const char *path, const char *old, const char *new)
             return errno ? errno : EIO;
     }
     mode_t mode = 0644;
-    if (old) {                          /* the old version is kept */
+    if (old) {                          /* the old version is kept first: no backup, no change */
+        *no_backup = 1;                 /* till it's written */
         struct stat st;
         if (stat(path, &st) == 0)
             mode = st.st_mode & 0666;
         const char *sh = getenv("XDG_STATE_HOME");
-        char keep[1200], to[1500], when[32];
-        if (sh && *sh)
-            snprintf(keep, sizeof keep, "%s/aicovesx/access-backups", sh);
-        else
-            snprintf(keep, sizeof keep, "%s/.local/state/aicovesx/access-backups", home());
-        sx_mkdirs(keep, 0700);
+        char keep[PATH_MAX], to[PATH_MAX], when[32];
+        int n = sh && *sh ? snprintf(keep, sizeof keep, "%s/aicovesx/access-backups", sh)
+                          : snprintf(keep, sizeof keep, "%s/.local/state/aicovesx/access-backups", home());
+        if (n < 0 || (size_t) n >= sizeof keep)
+            return ENAMETOOLONG;
+        if (sx_mkdirs(keep, 0700) != 0)
+            return errno ? errno : EIO;
         time_t now = time(NULL);
         struct tm tm;
         localtime_r(&now, &tm);
         strftime(when, sizeof when, "%Y%m%d-%H%M%S", &tm);
-        snprintf(to, sizeof to, "%s/%s-%s", keep, when, base_name(path));
-        FILE *f = fopen(to, "we");
-        if (f) {
-            fputs(old, f);
-            fclose(f);
+        int bfd = -1;
+        for (int k = 1; bfd < 0 && k < 100; k++) {     /* the same name in the same second: -2, -3 … */
+            n = k == 1 ? snprintf(to, sizeof to, "%s/%s-%s", keep, when, base_name(path))
+                       : snprintf(to, sizeof to, "%s/%s-%d-%s", keep, when, k, base_name(path));
+            if (n < 0 || (size_t) n >= sizeof to)
+                return ENAMETOOLONG;
+            bfd = open(to, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+            if (bfd < 0 && errno != EEXIST)
+                return errno;
         }
+        if (bfd < 0)
+            return EEXIST;
+        size_t ol = strlen(old);
+        ssize_t bw = write(bfd, old, ol);
+        int berr = bw == (ssize_t) ol ? 0 : errno ? errno : EIO;
+        if (close(bfd) != 0 && !berr)
+            berr = errno;
+        if (berr) {
+            unlink(to);
+            return berr;
+        }
+        *no_backup = 0;
     }
     char tmp[PATH_MAX + 16];
     snprintf(tmp, sizeof tmp, "%s.aicovesx-new", path);
@@ -1196,10 +1215,13 @@ char *files_commit(FilesWrite *w, int yes)
             log_call(&w->p, w->what, w->path, "failed");
             answer = fmt("%s changed while the question was open. Nothing was written; read it again.", w->path);
         } else {
-            int err = save(w->path, w->old, w->new);
+            int no_backup;
+            int err = save(w->path, w->old, w->new, &no_backup);
             if (err) {
                 log_call(&w->p, w->what, w->path, "failed");
-                answer = fmt("Can't write %s: %s.", w->path, strerror(err));
+                answer = no_backup ? fmt("Nothing was written: the old version of %s couldn't be kept (%s).", w->path,
+                                         strerror(err))
+                                   : fmt("Can't write %s: %s.", w->path, strerror(err));
             } else {
                 int lines = 1;
                 for (const char *c = w->new; *c; c++)

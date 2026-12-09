@@ -823,6 +823,7 @@ static void build(SysForm *f)
     form_group(f, 0);
     form_full_width(f);
     KL.search = sx_entry_new(win, "", _("Find… (a part of the name)"));
+    sx_entry_search(KL.search, 1);
     sx_entry_chars(KL.search, 34);
     sx_entry_live(KL.search, 1);
     sx_widget_on_change(KL.search, kl_on_search, NULL);

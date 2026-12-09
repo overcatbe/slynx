@@ -251,6 +251,7 @@ static void build(SysForm *f)
                     "Thunderbird are looked at)."));
     form_group(f, 0);
     P.search = sx_entry_new(win, "", _("Find… (a name, a browser, \"system\")"));
+    sx_entry_search(P.search, 1);
     sx_entry_live(P.search, 1);
     sx_widget_on_change(P.search, on_search, NULL);
     form_wide(f, P.search);

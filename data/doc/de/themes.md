@@ -65,6 +65,14 @@ Ihre **Farben**: die zwei, in denen sie gezeichnet werden, die eine in die ander
 eine Farbe). Sie folgen dem Thema (so, dass sie sich vom Hintergrund abheben), bis du sie setzt;
 **↺** holt die des Themas zurück. Die Farben des Desktops haben auch ein eigenes **↺**.
 
+GTK- und Qt-Programme können die Symbole von slynx nicht selbst färben (sie wären schwarz):
+**slynx-Symbole für GTK zeichnen**, neben dem GTK-Thema, gibt ihnen eine Kopie mit eingetragenen Farben
+(etwa 4 MB, in ~/.local/share/icons/slynx-colors), neu gemacht, wann immer das Thema gespeichert wird;
+aus, ist die Kopie weg. Qt- und KDE-Programme bekommen die Farben des Themas außerdem als Farbschema,
+slynx.colors: Krita und andere Programme mit einem eigenen Themenmenü führen es als „slynx“. Programme
+nehmen Farben und Symbole beim Start: schließen und wieder öffnen. Firefox, Thunderbird und
+Electron-Programme zeichnen sich selbst und nehmen nur hell oder dunkel.
+
 ## Schriften
 
 **Normal** für alles und **Überschriften** für Überschriften. Kleiner Text nimmt die normale Schrift, etwas

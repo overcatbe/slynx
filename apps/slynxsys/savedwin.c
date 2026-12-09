@@ -242,6 +242,7 @@ void saved_window_open(void)
     form_row(f, N_("Primary password"), W.primary);
     form_group(f, 0);
     W.search = sx_entry_new(win, "", _("Find… (a site, a user)"));
+    sx_entry_search(W.search, 1);
     sx_entry_live(W.search, 1);
     sx_widget_on_change(W.search, on_search, NULL);
     form_wide(f, W.search);

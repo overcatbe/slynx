@@ -52,16 +52,16 @@ static WrProject *project(void) { return W.cur >= 0 && W.cur < W.np ? &W.pr[W.cu
  * old text (old: struck, new: on an accent ground); the file has only what's taken ---- */
 static SxCodeMark *marks_now(int *n)
 {
-    int k = sx_code_marks_get(W.editor, NULL, 0);
+    int k = sx_textbox_marks_get(W.editor, NULL, 0);
     SxCodeMark *m = calloc((size_t) (k ? k : 1), sizeof *m);
-    *n = m ? sx_code_marks_get(W.editor, m, k) : 0;
+    *n = m ? sx_textbox_marks_get(W.editor, m, k) : 0;
     return m;
 }
 
 /* the chapter as its file has it: the editor's text without the new parts */
 static char *file_text(void)
 {
-    char *t = sx_code_get(W.editor);
+    char *t = strdup(sx_textbox_get(W.editor));
     if (!t || !W.n_sug)
         return t;
     int nm;
@@ -107,7 +107,7 @@ static int sug_now(Sug **out)
 {
     int nm;
     SxCodeMark *m = marks_now(&nm);
-    char *t = sx_code_get(W.editor);
+    char *t = strdup(sx_textbox_get(W.editor));
     Sug *v = calloc((size_t) (W.n_sug ? W.n_sug : 1), sizeof *v);
     int n = 0;
     for (int i = 0; v && t && i < W.n_sug && 2 * i + 1 < nm; i++) {
@@ -176,8 +176,8 @@ static void lay_in(const char *ft, Sug *s, int n)
     d += fl - pos;
     doc[d] = 0;
     W.loading = 1;
-    sx_code_set(W.editor, doc);
-    sx_code_marks(W.editor, m, 2 * k);
+    sx_textbox_set(W.editor, doc);
+    sx_textbox_marks(W.editor, m, 2 * k);
     W.loading = 0;
     W.n_sug = k;
     W.cur_sug = k ? 0 : -1;
@@ -341,7 +341,7 @@ static void sug_bar(void)
             W.cur_sug = 0;
         int nm;
         SxCodeMark *m = marks_now(&nm);
-        char *t = sx_code_get(W.editor), o[200] = "", n[200] = "", line[700];
+        char *t = strdup(sx_textbox_get(W.editor)), o[200] = "", n[200] = "", line[700];
         if (t && 2 * W.cur_sug + 1 < nm) {
             SxCodeMark *a = &m[2 * W.cur_sug], *b = &m[2 * W.cur_sug + 1];
             char *os = strndup(t + a->from, a->to > a->from ? a->to - a->from : 0);
@@ -355,11 +355,11 @@ static void sug_bar(void)
         snprintf(line, sizeof line, _("%d changes waiting · this one: “%s” → “%s”%s%s"), W.n_sug, o, n,
                  *by ? _(", by ") : "", by);
         sx_label_set(W.s_lbl, line);
-        sx_code_mark_current(W.editor, 2 * W.cur_sug + 1);
+        sx_textbox_mark_current(W.editor, 2 * W.cur_sug + 1);
         free(t);
         free(m);
     } else {
-        sx_code_mark_current(W.editor, -1);
+        sx_textbox_mark_current(W.editor, -1);
     }
     if (W.win)
         sx_window_relayout(W.win);
@@ -377,7 +377,7 @@ static void sug_go(int i)               /* to change i: its new text selected, i
     if (2 * W.cur_sug + 1 < nm) {
         SxCodeMark *a = &m[2 * W.cur_sug], *b = &m[2 * W.cur_sug + 1];
         size_t from = a->from < b->from ? a->from : b->from, to = b->to > a->to ? b->to : a->to;
-        sx_code_select_bytes(W.editor, from, to);
+        sx_textbox_select_bytes(W.editor, from, to);
     }
     free(m);
     sug_bar();
@@ -390,7 +390,7 @@ static void sug_drop(int i)
     SxCodeMark *m = marks_now(&nm);
     if (2 * i + 1 < nm) {
         memmove(&m[2 * i], &m[2 * i + 2], sizeof *m * (size_t) (nm - 2 * i - 2));
-        sx_code_marks(W.editor, m, nm - 2);
+        sx_textbox_marks(W.editor, m, nm - 2);
     }
     free(m);
     if (i < W.n_sug - 1)
@@ -415,7 +415,7 @@ static void sug_decide(int i, int take)
     SxCodeMark gone = take ? m[2 * i] : m[2 * i + 1];
     free(m);
     if (gone.to > gone.from)
-        sx_code_replace_bytes(W.editor, gone.from, gone.to, "");
+        sx_textbox_replace_bytes(W.editor, gone.from, gone.to, "");
     sug_drop(i);
     typed(W.editor, NULL);              /* saved as typing is */
     sug_go(W.cur_sug);
@@ -435,7 +435,7 @@ static void edit_answer(int button, const char *text, void *d)
     SxCodeMark *m = marks_now(&nm);
     if (2 * i + 1 < nm) {               /* its new text as edited, then taken */
         SxCodeMark nw = m[2 * i + 1];
-        sx_code_replace_bytes(W.editor, nw.from, nw.to, text ? text : "");
+        sx_textbox_replace_bytes(W.editor, nw.from, nw.to, text ? text : "");
     }
     free(m);
     sug_decide(i, 1);
@@ -447,7 +447,7 @@ static void s_edit_clicked(SxWidget *w, void *d)
     (void) d;
     int nm, i = W.cur_sug;
     SxCodeMark *m = marks_now(&nm);
-    char *t = sx_code_get(W.editor), *now = NULL;
+    char *t = strdup(sx_textbox_get(W.editor)), *now = NULL;
     if (t && 2 * i + 1 < nm)
         now = strndup(t + m[2 * i + 1].from, m[2 * i + 1].to - m[2 * i + 1].from);
     free(t);
@@ -495,7 +495,7 @@ static void sug_tick(SxApp *app, void *d)
         return;
     if (W.n_sug) {
         size_t a, b;
-        sx_code_selection(W.editor, &a, &b);
+        sx_textbox_selection(W.editor, &a, &b);
         int nm;
         SxCodeMark *m = marks_now(&nm);
         for (int i = 0; 2 * i + 1 < nm; i++)
@@ -544,13 +544,13 @@ static int sug_add(Sug *s, int n)
         added++;
     }
     size_t a, b;
-    sx_code_selection(W.editor, &a, &b);
+    sx_textbox_selection(W.editor, &a, &b);
     size_t cur = to_file(a);
     lay_in(ft, all, k);
     sug_free(all, k);
     free(old);
     free(ft);
-    sx_code_select_bytes(W.editor, cur, cur);
+    sx_textbox_select_bytes(W.editor, cur, cur);
     W.uncommitted = 1;
     save();
     return added;
@@ -565,7 +565,7 @@ static void open_chapter(int row)
     int gone = 0;
     if (!p || row < 0 || row >= p->n) {
         *W.file = 0;
-        sx_code_set(W.editor, "");
+        sx_textbox_set(W.editor, "");
         W.n_sug = 0;
         sug_bar();
     } else {
@@ -1167,7 +1167,7 @@ static void resplit(void)
     I.chapter = I.ticked = NULL;
     int how = sx_dropdown_get(I.how);
     sx_widget_show(I.start, how == 2);
-    char *text = sx_code_get(I.text);
+    char *text = strdup(sx_textbox_get(I.text));
     const char *t = text ? text : "";
     int empty = 1;
     for (const char *c = t; *c && empty; c++)
@@ -1238,7 +1238,7 @@ static void file_chosen(SxApp *app, int code, const char *out, void *data)
         sx_label_set(I.summary, m);
         return;
     }
-    sx_code_set(I.text, text);
+    sx_textbox_set(I.text, text);
     free(text);
     if (!*sx_entry_get(I.name)) {       /* its name, without the ending, _ as spaces */
         const char *b = strrchr(path, '/') ? strrchr(path, '/') + 1 : path;
@@ -1424,9 +1424,9 @@ static void import_window(void)
     I.start = sx_entry_new(I.win, "", _("e.g. Chapter"));
     sx_entry_live(I.start, 1);
     sx_widget_on_change(I.start, import_typed, NULL);
-    I.text = sx_code_new(I.win);
-    sx_code_lang(I.text, "text.md");
-    sx_code_wrap(I.text, 1);
+    I.text = sx_textbox_new(I.win, "", 6);
+    sx_textbox_markdown(I.text, 1);    /* # headings in the accent */
+    sx_textbox_wrap(I.text, 1);
     sx_widget_on_change(I.text, import_typed, NULL);
     static const char *const NONE[] = { "" };
     I.found = sx_list_new(I.win, NONE, 0, -1);
@@ -1678,9 +1678,9 @@ void writing_window(SxApp *app)
     sx_widget_on_change(W.down, down_clicked, NULL);
     W.done = sx_button_new(W.win, _("Done"), SX_BUTTON_NORMAL);
     sx_widget_on_change(W.done, done_clicked, NULL);
-    W.editor = sx_code_new(W.win);
-    sx_code_lang(W.editor, "chapter.md");
-    sx_code_wrap(W.editor, 1);
+    W.editor = sx_textbox_new(W.win, "", 6);
+    sx_textbox_markdown(W.editor, 1);    /* # headings in the accent */
+    sx_textbox_wrap(W.editor, 1);
     sx_widget_on_change(W.editor, typed, NULL);
     W.status = sx_label_new(W.win, "", SX_LABEL_SMALL);
     W.s_lbl = sx_label_new(W.win, "", SX_LABEL_SMALL);

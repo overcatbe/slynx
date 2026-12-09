@@ -878,6 +878,7 @@ int main(int argc, char **argv)
         wh = DisplayHeight(app->dpy, app->screen) * 60 / 100 * 1000 / k;
     s.win = sx_window_new(app, "slynxsys", ww > 900 ? ww : 900, wh > 520 ? wh : 520, 900, 520, paint, NULL, &s);   /* layout: once the widgets are there */
     s.search = sx_entry_new(s.win, "", _("Search settings…"));
+    sx_entry_search(s.search, 1);
     sx_window_main(s.win);
     sx_entry_live(s.search, 1);
     sx_widget_on_change(s.search, on_search, &s);

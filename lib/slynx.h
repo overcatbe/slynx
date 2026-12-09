@@ -298,6 +298,10 @@ uint32_t *sx_png_pixels(const char *path, int *w, int *h);            /* at its 
 uint32_t *sx_svg_pixels(const char *path, int box, const char *css, int *w, int *h);   /* css may be NULL */
 uint32_t *sx_pic_fit(uint32_t *px, int *w, int *h, int box);        /* shrunk, px freed (or kept) */
 uint32_t *sx_pic_media(const char *path, int kind, int box, int timeout_ms, int *w, int *h);
+/* a PDF's page (from 1) as a picture, its longer side box pixels (pdftoppm, its own process); how
+ * many pages it has (pdfinfo; 0: can't tell) */
+uint32_t *sx_pdf_page(const char *path, int page, int box, int timeout_ms, int *w, int *h);
+int sx_pdf_pages(const char *path);
 SxImage *sx_pic_load(SxApp *app, const char *path, int box);       /* NULL: not one we read */
 void sx_pic_helpers(int ffmpeg, int pdftoppm);      /* may they be used (slynxsys says) */
 void sx_pic_blender(int use);                       /* blender-thumbnailer for .blend files (on by default) */
@@ -449,6 +453,12 @@ void sx_slider_quiet(SxWidget *w, int on);    /* no value beside it: a number bo
 /* a text of several lines to edit (w_text.c): rows = how high it likes to be; on_change after
  * every edit. Enter makes a new line, Tab goes on to the next field. The mouse selects (dragged),
  * Ctrl+C copies, a middle click elsewhere pastes it. */
+/* marks over a text (sx_code and sx_textbox): old, new, a note */
+enum { SX_MARK_OLD = 1, SX_MARK_NEW, SX_MARK_NOTE };
+typedef struct {
+    size_t from, to;                    /* bytes in sx_code_get's text */
+    int kind;
+} SxCodeMark;
 SxWidget *sx_textbox_new(SxWindow *win, const char *text, int rows);
 const char *sx_textbox_get(SxWidget *w);
 void sx_textbox_set(SxWidget *w, const char *text);   /* the cursor at the start */
@@ -458,6 +468,30 @@ void sx_textbox_wrap(SxWidget *w, int on);          /* long lines go on in the n
 int sx_textbox_rows_for(SxWidget *w, int width);    /* how many rows its text takes at this width (to grow it) */
 int sx_textbox_row_height(SxWidget *w);             /* one row, in pixels */
 void sx_textbox_readonly(SxWidget *w, int on);     /* a text to read: selected and copied, never changed; no frame, no cursor */
+void sx_textbox_dim_from(SxWidget *w, int byte);   /* its rows from this byte on in the quiet colour (a mail's signature); -1 none */
+/* web addresses (http://, https://) in its text in the accent, underlined, a hand over them; a
+ * click (not a drag) gives cb the address (a mail's links: slynxmail asks, then your browser) */
+void sx_textbox_on_link(SxWidget *w, void (*cb)(SxWidget *w, const char *url, void *data), void *data);
+/* mail addresses (name@example.org) are links too: url is then mailto:name@example.org. A right
+ * click: cb hears the link under the pointer (NULL: none there) and opens its own menu */
+void sx_textbox_on_menu(SxWidget *w, void (*cb)(SxWidget *w, const char *url, void *data), void *data);
+char *sx_textbox_selected(SxWidget *w);           /* what's selected (malloc'd), NULL: nothing */
+/* for writing (a mail, a persona, a chapter; code goes into sx_code): Ctrl+Z / Ctrl+Shift+Z (Ctrl+Y),
+ * Ctrl+F and F3 work by themselves; these are for the program */
+void sx_textbox_undo(SxWidget *w);
+void sx_textbox_redo(SxWidget *w);
+int sx_textbox_modified(SxWidget *w);              /* changed since set or saved */
+void sx_textbox_saved(SxWidget *w);
+void sx_textbox_links(SxWidget *w, int on);        /* addresses as links while writing: accent, underlined */
+void sx_textbox_markdown(SxWidget *w, int on);     /* lines starting with # (headings) in the accent */
+int sx_textbox_find(SxWidget *w, const char *needle, int back);    /* found and selected: 1 */
+int sx_textbox_selection(SxWidget *w, size_t *from, size_t *to);  /* bytes; 0: none (the cursor) */
+void sx_textbox_select_bytes(SxWidget *w, size_t from, size_t to);
+void sx_textbox_replace_bytes(SxWidget *w, size_t from, size_t to, const char *text);   /* one undo step */
+/* marks (SxCodeMark: old, new, a note) over its text, moved along with every edit */
+void sx_textbox_marks(SxWidget *w, const SxCodeMark *marks, int n);
+int sx_textbox_marks_get(SxWidget *w, SxCodeMark *out, int max);  /* how many there are; as they are now */
+void sx_textbox_mark_current(SxWidget *w, int i);                 /* -1: none */
 void sx_textbox_font(SxWidget *w, XftFont *font);   /* its font (the caller keeps it open); NULL: the app's */
 
 #include "fits.h"                       /* sx_fits: snprintf that says whether it all fit */
@@ -501,11 +535,6 @@ int sx_code_selection(SxWidget *w, size_t *from, size_t *to);   /* bytes in its 
 /* marks: ranges of its text shown otherwise, moved along as it's edited (typing at a mark's edge
  * stays outside it); old: dim with a line through, new: on a faint accent ground, note: dotted under.
  * Lines with a mark get an accent bar in the margin; the current one is stronger. */
-enum { SX_MARK_OLD = 1, SX_MARK_NEW, SX_MARK_NOTE };
-typedef struct {
-    size_t from, to;                    /* bytes in sx_code_get's text */
-    int kind;
-} SxCodeMark;
 void sx_code_marks(SxWidget *w, const SxCodeMark *marks, int n);
 int sx_code_marks_get(SxWidget *w, SxCodeMark *out, int max);     /* how many there are; as they are now */
 void sx_code_mark_current(SxWidget *w, int i);                     /* -1: none */
@@ -521,6 +550,8 @@ void sx_entry_select(SxWidget *w, int from, int to);   /* bytes; to -1: the end.
 void sx_entry_secret(SxWidget *w, int on);  /* a password: dots shown, one per character */
 void sx_entry_line(SxWidget *w, const XftColor *ink);   /* no box: a line to write on, all in ink (NULL: the box again) */
 void sx_entry_live(SxWidget *w, int on);    /* on_change after every edit, not only on Enter */
+void sx_entry_clearable(SxWidget *w, int on);   /* a × at its right end while there's text: a click empties it (on_change) */
+void sx_entry_search(SxWidget *w, int on);      /* a search field: a quiet lupe at its left end */
 void sx_entry_chars(SxWidget *w, int chars);    /* as wide as this many characters */
 void sx_entry_digits(SxWidget *w, int on);      /* only 0 … 9 can be typed (a number) */
 void sx_entry_spin(SxWidget *w, int min, int max);  /* a number with ▲▼ on the side (and ↑ ↓ keys) */
@@ -538,9 +569,12 @@ SxWidget *sx_list_new(SxWindow *win, const char *const *items, int n, int select
 typedef void (*SxListAction)(SxWidget *w, int row, int action, void *data);
 void sx_list_on_action(SxWidget *w, SxListAction cb, void *data);
 void sx_list_row_actions(SxWidget *w, int row, const char *const *icons, const char *const *tips, int n);
+/* the row icons only on the row under the mouse (and the chosen one), lying over the row's end: no
+ * room kept for them (a mail list: ☆ ⊘ × as in webmail) */
+void sx_list_actions_on_hover(SxWidget *w, int on);
 /* a sign at the start of a row, where its first column is (set after sx_list_set_items, which
  * clears them): SX_MARK_WARN, a yellow triangle with "!" (a security fix) */
-enum { SX_MARK_NONE, SX_MARK_WARN };
+enum { SX_MARK_NONE, SX_MARK_WARN, SX_MARK_STAR };     /* STAR: a filled star in the accent, as tall as the text, at the first column's end, and the row faintly tinted (important) */
 void sx_list_row_mark(SxWidget *w, int row, int mark);
 /* a row of the columns' names above them; a click on one calls cb (sorted by col, desc: the other
  * way round; a second click turns it), the program sorts its rows and sets them anew */
@@ -549,6 +583,15 @@ void sx_list_on_sort(SxWidget *w, void (*cb)(SxWidget *w, int col, int desc, voi
 int sx_list_get(SxWidget *w);
 void sx_list_set(SxWidget *w, int selected);
 void sx_list_set_items(SxWidget *w, const char *const *items, int n, int selected);
+/* several rows at once: Ctrl + click a row in or out, Shift + click (or Shift+Up/Down/Home/End) a range,
+ * Ctrl+A all, or pressed and dragged over rows; a plain click picks one again. Picking opens nothing (no on_change); a right click on
+ * a picked row keeps them all. sx_list_picked: the picked rows in order (none picked: the chosen
+ * one), how many; new rows (sx_list_set_items) pick none, sx_list_pick picks again */
+void sx_list_multi(SxWidget *w, int on);
+int sx_list_picked(SxWidget *w, int *rows, int max);
+void sx_list_pick(SxWidget *w, int row, int on);
+/* a double click on a row, or Enter on the chosen one: open it (an attachment, a file) */
+void sx_list_on_activate(SxWidget *w, void (*cb)(SxWidget *w, int row, void *data), void *data);
 /* a right click on a row (picked, without on_change) or under them (row -1) */
 void sx_list_on_menu(SxWidget *w, void (*cb)(SxWidget *w, int row, void *data), void *data);
 /* a list lying over other widgets right under a field (search hits): it places itself under the
@@ -567,6 +610,7 @@ void sx_suggest_hide(SxSuggest *s);
 int sx_suggest_key(SxSuggest *s, KeySym ks);    /* ↓ ↑ Enter Escape for the list; 1 used (fields do it themselves) */
 void sx_entry_suggest(SxWidget *entry, SxSuggest *s);   /* sx_suggest_attach does it */
 void sx_suggest_free(SxSuggest *s);         /* the words; the list widget goes with its window */
+void sx_suggest_list(SxSuggest *s, char sep);    /* a list (To: a, b): only its last part, picked: "sep " added */
 SxSuggest *sx_suggest_fonts(SxWindow *win);  /* every font family fontconfig knows */
 
 /* ---- a font chooser: name with suggestions, size, pt/px, bold, a sample (w_font.c) ----

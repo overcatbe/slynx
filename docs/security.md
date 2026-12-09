@@ -30,7 +30,7 @@ network keeps going.
 
 **Off** until you switch it on. **Start** in slynxtraffic (also inside Security → Traffic) is on now
 and at every boot, **Stop** is off now and at boot. Its log, `/var/log/slynx-guard.log`, only grows while it runs (moved
-aside at 20 MB).
+aside at 5 MB).
 
 ## The keyring
 

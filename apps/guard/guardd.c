@@ -27,7 +27,7 @@
  *
  *   the log        /var/log/slynx-guard.log, one line per connection, tab-separated:
  *                  time  pid  uid  program-file  name  tcp|udp  address  port  host-name
- *                  over 20 MB: moved to .old, a new one begun
+ *                  over 5 MB: moved to .old, a new one begun
  *   the socket     /run/slynx-guard.sock (root and the "users" group): whoever connects gets the
  *                  last 2000 lines, then every new one as it happens (slynxtraffic)
  *
@@ -216,10 +216,12 @@ static void rules_off(void)
     nft("add table inet slynx_guard\ndelete table inet slynx_guard\n");
 }
 
+#define LOG_MAX (5 * 1024 * 1024)        /* then .old, a new one begun: 10 MB at most */
+
 static void log_open(void)
 {
     struct stat st;
-    if (stat(GUARD_LOG, &st) == 0 && st.st_size > 20 * 1024 * 1024)
+    if (stat(GUARD_LOG, &st) == 0 && st.st_size > LOG_MAX)
         rename(GUARD_LOG, GUARD_LOG ".old");
     LOG = fopen(GUARD_LOG, "a");
     if (LOG) {
@@ -263,7 +265,7 @@ static void emit(const char *line)
     RING_AT = (RING_AT + 1) % RING;
     if (LOG) {
         fputs(line, LOG);
-        if (ftell(LOG) > 20 * 1024 * 1024) {
+        if (ftell(LOG) > LOG_MAX) {
             fclose(LOG);
             log_open();
         }

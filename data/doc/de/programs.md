@@ -62,14 +62,16 @@ wechselt), das Netzwerk, der Ton, die Zwischenablage und Datum und Uhrzeit.
 - Musik: was spielt, von jedem Player, der MPRIS spricht (Strawberry, VLC, Spotify, die Browser),
   und von MPD, wenn seine Adresse eingetragen ist. Ein Klick: Abspielen, Stopp, weiter, die Player;
   „Immer diesen vorziehen“ bleibt bei deinem, wann immer er offen ist. Ein Rechtsklick: die
-  Einstellungen (Knöpfe auf der Leiste, MPD, ein Playlist-Editor).
+  Einstellungen (Knöpfe auf der Leiste, Breite des Titels, Laufschrift, MPD, ein Playlist-Editor).
 - Uhr: die Zeit, wie slynxsys → slynxbar → Elemente → Uhr sie einstellt (24 oder 12 Stunden, das
   Datum, Sekunden). Ein Klick öffnet den Kalender neben der Leiste: ein, zwei oder drei Monate
   untereinander, heute und die Wochenenden in den Farben des Themas, das Mausrad oder ‹ › für die
   Monate davor und danach, ein Klick auf den Namen eines Monats zurück zu heute; Escape oder ein
-  Klick daneben schließt ihn. Nichts zum Ausfüllen. Ein Rechtsklick auf die Uhr öffnet
+  Klick daneben schließt ihn. Deine eigenen Termine erscheinen in der Farbe ihrer Liste (die Maus
+  auf einem Tag: was darauf liegt); der Knopf unter den Monaten öffnet
+  slynxcals Jahr (unten). Ein Rechtsklick auf die Uhr öffnet
   [ihre Einstellungen](page:desktop/programs/slynxbar/Widgets): der erste Tag der Woche, wie viele
-  Monate, ein eigenes Kalenderprogramm (sein Knopf unter den Monaten) und gesetzliche Feiertage,
+  Monate, was der Knopf öffnet (slynxcals Jahr, das Standard-Kalenderprogramm oder nichts) und gesetzliche Feiertage,
   wenn du willst (aus, bis du es einschaltest): ein Land und Jetzt holen, das die des letzten,
   dieses und nächsten Jahres von Nager.Date (nagerholidays.com) holt; nur Land und Jahr werden
   gesendet. Sie erscheinen getönt mit einem Punkt, ihre Namen unter jedem Monat. Der Kalender
@@ -230,12 +232,125 @@ Fenster, dessen letzter Tab weggezogen wurde, schließt sich.
 
 `slynxedit folder` öffnet diesen Ordner, `slynxedit file …` öffnet Dateien.
 
+## slynxcal: dein Kalender
+
+slynxcal (im Menü, oder der Knopf unter den Monaten der Uhr) zeigt ein ganzes Jahr: deine Listen
+links, die zwölf Monate in der Mitte, der gewählte Tag rechts.
+
+- **Listen**: so viele du willst (Geburtstage, Freunde, Arbeit …), jede in einer Farbe. Ein Klick
+  zeigt oder versteckt eine; ein Rechtsklick: Umbenennen …, Farbe …, Exportieren … (eine .ics-Datei),
+  Löschen … (in den Papierkorb). Oben die Feiertage, wenn sie eingeschaltet sind (siehe die Uhr
+  oben). **Neue Liste …**, **.ics importieren …**: eine Kalenderdatei (aus Thunderbird, einem
+  Telefon, einer Webseite) wird eine eigene Liste; eine .ics-Datei mit slynxcal öffnen bietet
+  dasselbe an.
+- **Die Monate**: heute in der Akzentfarbe, Tage mit Terminen in der Farbe ihrer Liste (ein Punkt
+  für jede weitere Liste), Feiertage mit einem Punkt. ‹ ›, das Mausrad oder Bild auf/ab: ein Jahr;
+  die Pfeiltasten: ein Tag oder eine Woche; Pos1: heute. Die Maus auf einem Tag zeigt, was darauf
+  liegt.
+- **Ein Termin**: Hinzufügen … (oder Enter, oder ein Doppelklick auf einen Tag): ein Titel, seine
+  Liste, der Tag, ganztägig oder von–bis, ein letzter Tag (eine Reise über mehrere Tage), wie er
+  sich wiederholt (jeden Tag, jede Woche, jeden Monat oder jedes Jahr), „Jahre zählen“ für
+  Geburtstage und Jahrestage („Anna (36)“), eine Notiz. Bearbeiten … oder ein Doppelklick ändert
+  ihn; Löschen fragt bei einem wiederkehrenden Termin, ob nur dieser Tag oder alles. Strg+Enter
+  speichert.
+
+Jede Liste ist eine gewöhnliche .ics-Datei in ~/.local/share/slynx/calendar/, also lesen andere
+Kalenderprogramme sie auch; importierte Termine behalten, was slynxcal nicht nutzt (Erinnerungen,
+ihre Zeitzonen). Wiederholungen aus einer Datei, die slynxcal nicht ganz zeigen kann (etwa „der
+letzte Werktag im Monat“), erscheinen einmal und bleiben, wie sie waren. slynxcal geht nie online
+und erinnert dich an nichts: nichts davon läuft, wenn es zu ist.
+
+## slynxmail: deine Mail
+
+Einfach, mit Absicht. Alle Postfächer und alle Ordner in einer Liste, die neuesten oben; keine
+Unterhaltungen. Oben: welches Postfach, welcher Ordner (Posteingang, Gesendet, Entwürfe, Archiv,
+Junk, Papierkorb; bei einem einzelnen Postfach auch seine anderen Ordner mit Namen), **Ungelesen**
+und eine Suche (Absender, Empfänger, Betreff). Ein Klick öffnet eine Mail unter der Liste, als
+Text: HTML-Mail wird zu lesbarem Text, und nichts wird aus dem Netz geholt (keine Bilder, kein
+„wurde geöffnet" für den Absender). Anhänge: das ⤓ am Ende einer Zeile speichert ihn in Downloads
+(nie über eine Datei, die schon da ist); ein Doppelklick (oder Eingabe) öffnet ihn: eine Kopie, die
+nur du lesen kannst, weg, wenn slynxmail schließt, vorher geprüft, was sie wirklich ist (ein Name kann
+lügen): Programme und Skripte öffnen sich nie aus einer Mail, Bilder und PDFs in slynxview, alles
+andere in deinem Programm für das, was es wirklich ist. Webadressen in einer Mail sind Links (ein
+Klick fragt zuerst, mit dem Namen, wohin er wirklich geht, groß; dann dein Browser). **Privates
+HTML** und **HTML voll** (über einer Mail mit HTML) zeigen sie, wie ihr Absender sie gemacht hat,
+gereinigt, in einem dafür gesperrten Browserfenster: ein eigenes Profil, kein JavaScript, keine
+Cookies. Privates HTML lädt nichts aus dem Netz (nur ihre eingebauten Bilder); HTML voll lädt auch
+ihre Bilder aus dem Netz (und nur Bilder; 1 × 1-Tracker nie), dann erfährt der Absender, dass du sie
+geöffnet hast. Ein Link darin fragt genauso. Firefox oder Chromium: slynxsys → Programme → slynxmail. Rechtsklick → **Quelltext in slynxedit**: die Mail, wie sie kam. Die Kante zwischen Liste und Mail ist ein Griff.
+
+Mehrere auf einmal: Strg + Klick nimmt eine dazu, Umschalt + Klick (oder Umschalt+Pos1/Ende) alles
+von dort, wo du bist, bis dorthin, oder drücken und über die Zeilen ziehen; Strg+A nimmt alle.
+Rechtsklick auf eine Mail (oder auf das Gewählte): **Antworten**, **Allen antworten**,
+**Weiterleiten**, **Als gelesen** oder ungelesen markieren, **Archivieren** (A): in den Archiv-Ordner
+des Postfachs (angelegt, wenn es keinen hat), **Jetzt löschen** (Entf): auf dem Server sofort weg,
+kein Papierkorb, kein Zurück; oder **Spam**: jetzt gelöscht, und der Absender kommt auf deine
+Spam-Liste (~/.config/slynx/mail-spam): seine Mail wird gelöscht, sobald sie kommt, im Posteingang
+und Junk jedes Postfachs; und seine Domain auch: andere Mail von @dort kommt in Junk (nicht bei großen
+Freemail-Domains, deinen eigenen oder solchen, an die du geschrieben hast: dann nur die Adresse).
+Postfächer ▾ → **Spam-Liste …** zeigt, was darauf steht, durchsuchbar, × nimmt einen Eintrag weg. Auf der Zeile unter der Maus: ☆ (wichtig: ein ★ in der Liste, wie es andere
+Mailprogramme auch zeigen), ⊘ Spam und × jetzt löschen; auf einer gewählten Zeile gelten sie für alle
+gewählten. Eine Mail mit Stern wird nie nebenbei gelöscht: Löschen (oder Spam) fragt nach ihr, in
+einer Gruppe gehen die anderen zuerst. Die Spalte Postfach zeigt sich nur bei allen Postfächern;
+slynxmail öffnet mit den Posteingängen. Der **Papierkorb**, wie in millerSX: eine Katze schläft,
+solange der Papierkorb aller Postfächer leer ist, und übergibt sich, wenn etwas darin liegt (oder der
+Eimer); ein Klick zeigt die Papierkorb-Ordner, ein Rechtsklick **Papierkorb leeren …** (Mails mit
+Stern bleiben). slynxsys → Programme → slynxmail wählt Katze oder Eimer und kann ihn alle so und so viele
+Tage von selbst leeren (anfangs aus). **Jetzt abgleichen** (F5) holt neue Mail sofort (sonst alle 5
+Minuten, solange slynxmail offen ist).
+
+**Schreiben …** (Strg+N), und über einer offenen Mail **Antworten** (Strg+R), **Allen antworten**
+(Strg+Umschalt+R) und **Weiterleiten** (Strg+L), jedes in einem eigenen Fenster: Von (welches
+Postfach), An, Cc und Bcc (Adressen mit Kommas dazwischen; Bcc bekommt sie
+ungesehen von den anderen, nur deine Kopie in Gesendet zeigt es), Betreff, der Text und Anhänge (Anhängen …,
+oder Dateien aufs Fenster gezogen; höchstens 25 MB). Deine Antwort steht oben, deine Signatur
+darunter, die beantwortete Mail zitiert unten; eine Weiterleitung nimmt die Anhänge mit. **Senden**
+(Strg+Eingabe) gibt sie dem SMTP-Server des Postfachs; eine Kopie kommt in seinen Gesendet-Ordner,
+und die beantwortete Mail wird als beantwortet markiert. Ein Fenster mit Text darin fragt vor dem
+Schließen: nichts wird als Entwurf behalten. Die **Signatur** jedes Postfachs steht in seinem Fenster
+(Postfächer ▾), die von Thunderbird kommen mit dem Import; in einer Mail, die du liest, ist die
+Signatur (nach der Zeile „-- ") leiser.
+
+Geschrieben wird in der normalen Schrift, ohne Zeilennummern: Strg+Z nimmt zurück (Wort für Wort),
+Strg+Umschalt+Z oder Strg+Y stellt wieder her, Strg+F sucht und F3 findet das nächste. Webadressen
+werden schon beim Tippen zu Links. Die Persona-Felder und das Schreibfenster von AIcoveSX schreiben
+genauso.
+
+In einer Mail, die du liest, lässt sich auch der Kopf auswählen und kopieren, und Mailadressen sind
+Links: ein Klick oder Rechtsklick gibt **An … schreiben** und **Adresse kopieren**; ein Rechtsklick
+auf Ausgewähltes kopiert es. An, Cc und Bcc schlagen beim Tippen Adressen vor: zuerst die Leute, denen
+du schreibst, dann die, die dir schreiben (nie die Spamliste, nie No-Reply-Adressen); nach einem
+Komma die nächste. slynxmail nimmt auch mailto:-Links (von einer Webseite): das laufende slynxmail
+öffnet eine neue Mail mit An, Cc, Bcc, Betreff und Text; sonst wird nichts aus dem Link übernommen
+(keine Anhänge), und senden tust du selbst. Damit es solche Links bekommt, wähle es in deinem Browser.
+
+**Postfächer ▾**: jedes Postfach in einem eigenen Fenster (Server, Benutzer, Verschlüsselung,
+Passwort), **Postfach hinzufügen** und **Aus Thunderbird**: seine IMAP-Postfächer mit einem Klick,
+die Passwörter auch (in den Schlüsselbund), wenn Thunderbird kein Hauptpasswort hat. POP3 und
+Lokale Ordner bleiben weg. Passwörter kommen nie in eine Datei: der Schlüsselbund hält sie. Einfaches
+IMAP und SMTP mit Passwort; kein Gmail, kein Outlook (die wollen ihre eigenen Anmeldungen).
+
+Jedes Postfach gleicht sich selbst ab, alle 5 Minuten und bei **Aktualisieren** (F5): die Liste kommt
+aus der Kopie in ~/.cache/slynxmail, also ist sie sofort da, auch offline. Eine abgelehnte Anmeldung
+wird nicht von selbst wiederholt (Server sperren dich sonst aus): Passwort richten, dann
+Aktualisieren.
+
+## slynxdisk: ein Abbild auf einen USB-Stick
+
+Eine ISO oder .img auf einen USB-Stick oder eine SD-Karte, Byte für Byte (Linux-ISOs booten davon),
+danach zurückgelesen und verglichen. In millerSX: Rechtsklick auf das Abbild → **Auf USB-Stick
+schreiben …**. Angeboten werden nur Sticks und SD-Karten, nie eine Platte mit dem System; das
+Administrator-Passwort wird gefragt.
+
 ## slynxview: Bilder
 
 Öffnet ein Bild, an das Fenster angepasst, nie größer, als es ist: JPEG, PNG, WebP, SVG, und mit
 ffmpeg auch AVIF, HEIC, TIFF und GIF.
 
-- ← und → (Space, Backspace) gehen zum nächsten und zum vorigen im selben Ordner.
+- Auch PDFs: ihre Seiten als Bilder, gezeichnet von pdftoppm (aus poppler) in einem eigenen Prozess,
+  also läuft nichts aus einem PDF; hineingezoomt wird eine Seite neu und schärfer gezeichnet.
+- ← und → (Space, Backspace) oder die ‹ › an den Seiten gehen zum nächsten und zum vorigen im
+  selben Ordner (bei einem PDF erst seine Seiten).
 - Das Mausrad oder + und − zoomen um die Maus herum, 1 zeigt es so groß, wie es ist, 0 passt es wieder an; zieh,
   um ein großes herumzuschieben.
 - F Vollbild, R und L drehen es, ein Rechtsklick hat Öffnen mit, In millerSX zeigen und den Rest.

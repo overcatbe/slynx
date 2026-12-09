@@ -178,6 +178,7 @@ static void build(SysForm *f)
                  "BSDs and systemd it knows)."));
     form_group(f, 0);
     P.search = sx_entry_new(win, "", _("Find… (a name, or what it does)"));
+    sx_entry_search(P.search, 1);
     sx_entry_chars(P.search, 34);
     sx_entry_live(P.search, 1);
     sx_widget_on_change(P.search, on_search, NULL);

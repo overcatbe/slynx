@@ -31,6 +31,7 @@ static void title_box(Menubar *m, int i, int *x, int *w)
 {
     SxApp *a = m->base.win->app;
     int at = 0;
+    *x = *w = 0;                        /* never left unset (i is always a title) */
     for (int k = 0; k <= i; k++) {
         int tw = sx_text_width(a, a->font, sx_tr(m->title[k])) + 2 * title_pad(a);
         if (k == i) {

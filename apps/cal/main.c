@@ -1,30 +1,33 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* slynxcal: a month to look at. Nothing to fill in, no appointments: the days, the weekends and
- * today in the theme's colours, ‹ › or the wheel for the months before and after, a click on the
- * month's name back to today. A calendar program of your own, if you want one: its button at the
- * bottom (slynxsys → Programs → slynxcal: the default for text/calendar, or none).
+/* slynxcal: your calendar. Two faces:
  *
- *   slynxcal                          a small window
- *   slynxcal --at X Y --edge EDGE     beside a bar (slynxbar's clock: a left click), EDGE bottom,
- *                                     top, left or right: the bar's; closes on Escape or a click
- *                                     outside, or when started again
+ *   slynxcal                          the year window (year.c): your lists of dates, the twelve
+ *                                     months, the day you picked; a date's window (edit.c)
+ *   slynxcal FILE.ics                 the same, and the file's dates offered as a new list
+ *   slynxcal --at X Y --edge EDGE     the month beside a bar (slynxbar's clock: a left click), EDGE
+ *                                     bottom, top, left or right: the bar's; closes on Escape or a
+ *                                     click outside, or when started again. Your dates tinted and
+ *                                     in the tooltip; its button opens the year window
  *
  * ~/.config/slynx/cal (slynxsys): 12-hours = on | off (slynxbar's clock; before: hours = 12), weekstart = auto (the
- * region's) | monday | sunday, app = auto | none, holidays = off | on, country = GR (empty: the
- * locale's), months = 1 | 2 | 3 (under each other; 2: this one and the next, 3: the one before,
- * this one and the next; as many as fit on the screen).
+ * region's) | monday | sunday, app = auto (slynxcal's year window) | default (the default for
+ * text/calendar) | none, holidays = off | on, country = GR (empty: the locale's), months = 1 | 2 | 3
+ * (under each other; 2: this one and the next, 3: the one before, this one and the next; as many
+ * as fit on the screen), hidden = the lists not shown (store.c). The lists: store.c, ics.c.
  *
  * Holidays (off unless switched on): only what slynxsys → Programs → slynxcal → Fetch now stored in
  * ~/.cache/slynx/holidays/CC-YEAR.json (Nager.Date's JSON). slynxcal itself never goes online. */
 #define _GNU_SOURCE
-#include "slynx.h"
+#include "cal.h"
 #include <X11/Xatom.h>
 #include <ctype.h>
 #include <langinfo.h>
 #include <signal.h>
 #include <unistd.h>
 #include <locale.h>
+#include <limits.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -56,7 +59,58 @@ static SxWindow *W;
 static Month *M;
 static SxWidget *OPEN;                  /* "Open …": the calendar program, if there is one */
 static SxProgram *APP;
+static int OWN;                         /* the button opens slynxcal's year window */
 static int POPUP;
+
+/* your lists (the shown ones), and which of them has a date on each day of the months shown */
+static CalList *PL;
+static int PN;
+static XftColor *PCOL;
+static struct {
+    long first;                         /* the first day of the months shown */
+    int days;
+    signed char list[100];              /* the first list with a date that day, -1 none */
+} PM = { .first = LONG_MIN };
+
+static int pm_hit(long day, long first, void *d)
+{
+    (void) first;
+    long i = day - PM.first;
+    if (i >= 0 && i < PM.days && PM.list[i] < 0)
+        PM.list[i] = (signed char) (intptr_t) d;
+    return 0;
+}
+
+static void pm_make(long first, int days)
+{
+    if (first == PM.first && days == PM.days)
+        return;
+    PM.first = first, PM.days = days < 100 ? days : 100;
+    memset(PM.list, -1, sizeof PM.list);
+    for (int i = 0; i < PN && i < 127; i++)
+        if (!PL[i].hidden)
+            for (int k = 0; k < PL[i].n; k++)
+                cal_event_days(&PL[i].ev[k], first, first + PM.days - 1, pm_hit, (void *) (intptr_t) i);
+}
+
+static int own_on(long day)                 /* the list, or -1 */
+{
+    long i = day - PM.first;
+    return i >= 0 && i < PM.days ? PM.list[i] : -1;
+}
+
+static void own_load(void)
+{
+    cal_colours_from(A);
+    PN = cal_load(&PL);
+    PCOL = calloc((size_t) (PN ? PN : 1), sizeof *PCOL);
+    for (int i = 0; PCOL && i < PN; i++) {
+        unsigned r = 0, g = 0, b = 0;
+        sscanf(PL[i].colour + 1, "%2x%2x%2x", &r, &g, &b);
+        XRenderColor rc = { (unsigned short) (r * 257), (unsigned short) (g * 257), (unsigned short) (b * 257), 0xffff };
+        XftColorAllocValue(A->dpy, A->visual, A->cmap, &rc, &PCOL[i]);
+    }
+}
 
 /* the country: the setting, else the locale's (el_GR → GR) */
 static void hol_country(char *cc)
@@ -160,6 +214,44 @@ static const char *hol_on(const HolYear *Y, int month, int day)
     return NULL;
 }
 
+/* for the year window: m 1 … 12 */
+void cal_holidays_reread(void)
+{
+    const char *hv = sx_setting_get("cal", "holidays");
+    HOL.on = hv && !strcmp(hv, "on");
+    hol_country(HOL.cc);
+    for (int i = 0; i < 3; i++)
+        HOL.y[i].year = 0, HOL.y[i].n = 0, HOL.y[i].have = 0;
+}
+
+int cal_holidays_on(void)
+{
+    return HOL.on;
+}
+
+int cal_holidays_have(int y)
+{
+    return HOL.on && hol_year(y)->have;
+}
+
+const char *cal_holiday(int y, int m, int d, char *out, size_t n)
+{
+    if (!HOL.on)
+        return NULL;
+    const HolYear *Y = hol_year(y);
+    size_t k = 0;
+    *out = 0;
+    for (int i = 0; i < Y->n && k + 1 < n; i++)
+        if (Y->h[i].month == m - 1 && Y->h[i].day == d) {
+            if (k && k + 4 + strlen(Y->h[i].name) >= n)
+                break;                      /* the rest doesn't fit: the ones before stay whole */
+            k += (size_t) snprintf(out + k, n - k, "%.*s%s", k ? 4 : 0, " · ", Y->h[i].name);
+            if (k >= n)
+                k = n - 1;                  /* one long name: cut, shown cut (it's a holiday all the same) */
+        }
+    return k ? out : NULL;
+}
+
 static int line_px(void)                /* one small line of text, and the room under it */
 {
     return sx_font_height(A->font_small ? A->font_small : A->font) + sx_px(A, 3);
@@ -181,7 +273,7 @@ static int head_px(void)
 }
 
 /* Monday first, or Sunday: the setting, else the region's (LC_TIME) */
-static int sunday_first(void)
+int cal_sunday_first(void)
 {
     const char *v = sx_setting_get("cal", "weekstart");
     if (v && !strcmp(v, "sunday"))
@@ -255,7 +347,7 @@ static void paint_one(Month *mo, SxCanvas *c, int x0, int y0, int year, int mont
         sx_line(c, &t->fg, rx + s / 2, cy, rx - s / 2, cy + s, lw);
     }
     /* the weekdays' short names, the weekend's in the accent */
-    int sun = sunday_first(), gx = x0 + (ow - 7 * cs) / 2, gy = y0 + hh;
+    int sun = cal_sunday_first(), gx = x0 + (ow - 7 * cs) / 2, gy = y0 + hh;
     for (int col = 0; col < 7; col++) {
         int wd = (col + (sun ? 0 : 1)) % 7;               /* 0 Sunday … 6 Saturday */
         struct tm d = { .tm_year = 97, .tm_mon = 10, .tm_mday = 30 + wd };   /* 1997-11-30 was a Sunday */
@@ -289,15 +381,22 @@ static void paint_one(Month *mo, SxCanvas *c, int x0, int y0, int year, int mont
         int x = gx + col * cs, y = gy + row * cs;
         char num[16];
         snprintf(num, sizeof num, "%d", d);
-        int holiday = hol_on(Y, month, d) != NULL;
+        int holiday = hol_on(Y, month, d) != NULL, own = own_on(cal_day(year, month + 1, d));
         if (is_today)
             sx_rrect(c, &t->accent, x + 2, y + 2, cs - 4, cs - 4, sx_px(A, t->radius));
-        else if (holiday)               /* a holiday: tinted like the weekends, with a dot */
+        else if (own >= 0 && own < PN) {    /* one of your dates: its list's colour */
+            XftColor oc;
+            sx_color_mix(A, &t->bg, &PCOL[own], 40, &oc);
+            sx_rrect(c, &oc, x + 2, y + 2, cs - 4, cs - 4, sx_px(A, t->radius));
+        } else if (holiday)             /* a holiday: tinted like the weekends, with a dot */
             sx_rrect(c, &tint, x + 2, y + 2, cs - 4, cs - 4, sx_px(A, t->radius));
         sx_text(c, A->font, is_today ? &t->accent_text : weekend || holiday ? &t->accent : &t->fg,
                 x + (cs - sx_text_width(A, A->font, num)) / 2, y + (cs - sx_font_height(A->font)) / 2, num);
         if (holiday)
-            sx_circle(c, is_today ? &t->accent_text : &t->accent, x + cs / 2.0, y + cs - sx_px(A, 6), sx_px(A, 2));
+            sx_circle(c, is_today ? &t->accent_text : &t->accent, x + cs / 2.0 - (is_today && own >= 0 ? sx_px(A, 3) : 0),
+                      y + cs - sx_px(A, 6), sx_px(A, 2));
+        if (is_today && own >= 0 && own < PN)   /* today is the accent: its date a dot */
+            sx_circle(c, &PCOL[own], x + cs / 2.0 + (holiday ? sx_px(A, 3) : 0), y + cs - sx_px(A, 6), sx_px(A, 2));
     }
     /* under the month: its holidays by name, and where they come from (or that the year isn't
      * fetched yet) */
@@ -326,6 +425,13 @@ static void paint_one(Month *mo, SxCanvas *c, int x0, int y0, int year, int mont
 static void month_paint(SxWidget *w, SxCanvas *c)
 {
     Month *mo = (Month *) w;
+    {
+        int y = mo->year, m = mo->month - (mo->count == 3);
+        if (m < 0)
+            m += 12, y--;
+        long first = cal_day(y, m + 1, 1);
+        pm_make(first, 31 * mo->count + 3);
+    }
     for (int col = 0; col < mo->count; col++) {
         int y = mo->year, m = mo->month + col - (mo->count == 3);   /* 2: this one and the next */
         if (m < 0)
@@ -390,6 +496,44 @@ static void month_press(SxWidget *w, int x, int y, int button)
         to_today(mo);
 }
 
+/* your dates on a day, one a line under the holidays: "14:00 Dentist", "Anna (36)" */
+typedef struct {
+    char *tip;
+    size_t n, *k;
+    const CalEvent *e;
+} OwnTip;
+
+static int own_tip_hit(long day, long first, void *d)
+{
+    OwnTip *o = d;
+    const CalEvent *e = o->e;
+    char line[400], title[300];
+    if (e->count_years) {
+        int y0, m0, d0, y, m, dd;
+        cal_ymd(e->start, &y0, &m0, &d0);
+        cal_ymd(first, &y, &m, &dd);
+        snprintf(title, sizeof title, "%s (%d)", e->title, y - y0);
+    } else
+        snprintf(title, sizeof title, "%s", e->title);
+    if (!e->allday && day == first)
+        snprintf(line, sizeof line, "%02d:%02d %s", e->smin / 60, e->smin % 60, title);
+    else
+        snprintf(line, sizeof line, "%s", title);
+    int w = snprintf(o->tip + *o->k, o->n - *o->k, "%s%s", *o->k ? "\n" : "", line);
+    *o->k = w > 0 && (size_t) w < o->n - *o->k ? *o->k + (size_t) w : o->n - 1;
+    return 1;
+}
+
+static void own_tip(long day, char *tip, size_t n, size_t *k)
+{
+    for (int i = 0; i < PN; i++)
+        if (!PL[i].hidden)
+            for (int j = 0; j < PL[i].n && *k + 2 < n; j++) {
+                OwnTip o = { tip, n, k, &PL[i].ev[j] };
+                cal_event_days(&PL[i].ev[j], day, day, own_tip_hit, &o);
+            }
+}
+
 /* the mouse on a holiday: its name (all of them, if a day has several) as a tooltip; it goes as
  * soon as the mouse is on another day or off the days */
 static void holiday_tip(Month *mo, SxWidget *w, int x, int y)
@@ -398,13 +542,13 @@ static void holiday_tip(Month *mo, SxWidget *w, int x, int y)
     long here = -1;
     int cs = cell_px(), step = month_h() + gap_px(), col = y / step, ly = y - col * step;
     int gx = (one_px() - 7 * cs) / 2, gy = head_px() + cs / 2, year = 0, month = 0, day = 0, row = 0, c = 0;
-    if (HOL.on && col >= 0 && col < mo->count && ly >= gy && ly < gy + 6 * cs && x >= gx && x < gx + 7 * cs) {
+    if (col >= 0 && col < mo->count && ly >= gy && ly < gy + 6 * cs && x >= gx && x < gx + 7 * cs) {
         year = mo->year, month = mo->month + col - (mo->count == 3);
         if (month < 0)
             month += 12, year--;
         else if (month > 11)
             month -= 12, year++;
-        int sun = sunday_first(), fw = first_weekday(year, month), lead = sun ? fw : (fw + 6) % 7;
+        int sun = cal_sunday_first(), fw = first_weekday(year, month), lead = sun ? fw : (fw + 6) % 7;
         row = (ly - gy) / cs, c = (x - gx) / cs, day = row * 7 + c - lead + 1;
         if (day >= 1 && day <= days_in(year, month))
             here = (long) year * 10000 + month * 100 + day;
@@ -416,12 +560,17 @@ static void holiday_tip(Month *mo, SxWidget *w, int x, int y)
     at = -1;
     if (here < 0)
         return;
-    const HolYear *Y = hol_year(year);
-    char tip[512] = "";
+    char tip[2048] = "";
     size_t k = 0;
-    for (int i = 0; i < Y->n && k + 1 < sizeof tip; i++)
-        if (Y->h[i].month == month && Y->h[i].day == day)
-            k += (size_t) snprintf(tip + k, sizeof tip - k, "%s%s", k ? " · " : "", Y->h[i].name);
+    if (HOL.on) {
+        const HolYear *Y = hol_year(year);
+        for (int i = 0; i < Y->n && k + 1 < sizeof tip; i++)
+            if (Y->h[i].month == month && Y->h[i].day == day) {
+                int w2 = snprintf(tip + k, sizeof tip - k, "%s%s", k ? " · " : "", Y->h[i].name);
+                k = w2 > 0 && (size_t) w2 < sizeof tip - k ? k + (size_t) w2 : sizeof tip - 1;
+            }
+    }
+    own_tip(cal_day(year, month + 1, day), tip, sizeof tip, &k);
     if (*tip) {
         sx_tip(w, w->x + gx + c * cs, w->y + col * step + gy + row * cs, cs, cs, tip);
         at = here;
@@ -456,6 +605,10 @@ static SxProgram *calendar_app(void)
     const char *v = sx_setting_get("cal", "app");
     if (v && !strcmp(v, "none"))
         return NULL;
+    if (!v || strcmp(v, "default")) {       /* auto: slynxcal's own year window */
+        OWN = 1;
+        return NULL;
+    }
     char id[256] = "";
     sx_default_program("text/calendar", id, sizeof id);
     if (!*id)
@@ -474,7 +627,11 @@ static SxProgram *calendar_app(void)
 static void on_open(SxWidget *w, void *data)
 {
     (void) w; (void) data;
-    if (APP)
+    if (OWN) {
+        char p0[] = "slynxcal";
+        char *argv[] = { p0, NULL };
+        sx_spawn(argv, NULL);
+    } else if (APP)
         sx_program_run(APP, NULL);
     A->quit = 1;
 }
@@ -564,15 +721,19 @@ static int close_other(void)
 int main(int argc, char **argv)
 {
     int at_x = -1, at_y = -1;
-    const char *edge = "bottom";
+    const char *edge = "bottom", *file = NULL;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--at") && i + 2 < argc) {
             at_x = atoi(argv[++i]);
             at_y = atoi(argv[++i]);
         } else if (!strcmp(argv[i], "--edge") && i + 1 < argc) {
             edge = argv[++i];
+        } else if (argv[i][0] != '-' && !file) {
+            file = argv[i];                 /* an .ics to import (a file manager's "Open with") */
+            if (!strncmp(file, "file://", 7))
+                file += 7;
         } else {
-            printf("usage: slynxcal [--at X Y --edge bottom|top|left|right]\n");
+            printf("usage: slynxcal [FILE.ics] | --at X Y --edge bottom|top|left|right\n");
             return 2;
         }
     }
@@ -580,6 +741,9 @@ int main(int argc, char **argv)
     if (!A)
         return 1;
     setlocale(LC_TIME, "");             /* the month's and the days' names, the week's first day */
+    cal_holidays_reread();
+    if (at_x < 0)
+        return year_main(A, file);      /* the year window */
     POPUP = at_x >= 0;
     if (POPUP && close_other())
         return 0;
@@ -590,10 +754,8 @@ int main(int argc, char **argv)
     int pad = sx_px(A, 8), mw, mh;
     /* the size: the month (or three, if they fit on the screen), and the button under it if there
      * is one */
-    const char *hv = sx_setting_get("cal", "holidays");
-    HOL.on = hv && !strcmp(hv, "on");
-    hol_country(HOL.cc);
-    int bh = APP ? sx_control_height(A) + pad : 0;
+    own_load();
+    int bh = APP || OWN ? sx_control_height(A) + pad : 0;
     M->count = sx_setting_int("cal", "months", 1, 1, 3);
     while (M->count > 1 && months_px(M->count) + 2 * pad + bh > DisplayHeight(A->dpy, A->screen) * 9 / 10)
         M->count--;                     /* as many as fit (the bar takes some of the height too) */
@@ -623,9 +785,12 @@ int main(int argc, char **argv)
         return 1;
     sx_window_add(W, &M->base);
     to_today(M);
-    if (APP) {
+    if (APP || OWN) {
         char label[160];
-        snprintf(label, sizeof label, _("Open %s"), APP->name);
+        if (OWN)
+            snprintf(label, sizeof label, "%s", _("Open the calendar"));
+        else
+            snprintf(label, sizeof label, _("Open %s"), APP->name);
         OPEN = sx_button_new(W, label, SX_BUTTON_NORMAL);
         sx_widget_on_change(OPEN, on_open, NULL);
     }

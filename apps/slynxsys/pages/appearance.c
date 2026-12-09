@@ -759,7 +759,7 @@ static void icon_themes(void)
         struct dirent *e;
         while (d && (e = readdir(d)) && N_ICONS < MAX_ICONS) {
             if (e->d_name[0] == '.' || !strcmp(e->d_name, "default") || !strcmp(e->d_name, "slynx") ||
-                !strcmp(e->d_name, "hicolor"))
+                !strcmp(e->d_name, "hicolor") || !strcmp(e->d_name, "slynx-colors"))     /* the copy for GTK */
                 continue;
             char p[1400], line[512];
             if (!sx_fits(p, "%s/%s/index.theme", dirs[k], e->d_name))    /* a cut path is another one */
@@ -1685,6 +1685,11 @@ static void build(SysForm *f)
     form_theme_check(f, NULL, N_("Windows fade in and out"), "fades");
 
     form_theme_dropdown(f, N_("GTK theme"), "gtk-theme", GTK_VALUES, GTK_LABELS, gtk_themes());
+    form_theme_toggle(f, N_("Render slynx icons for GTK"), "gtk-icons");
+    form_text(f, N_("GTK and Qt can't colour slynx's icons: they get a coloured copy (about 4 MB), made again "
+                    "whenever the theme is saved. To see it: close the programs and open them again. Krita and "
+                    "other KDE programs: their Settings → Theme → slynx. Firefox, Thunderbird and Electron "
+                    "programs (VS Code, Discord …) paint themselves and only take light or dark."));
 
     /* Icons: a block of its own, on the left under the desktop */
     form_column(f, 0);

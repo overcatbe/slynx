@@ -12,10 +12,24 @@
  * Ctrl+V replace it, Ctrl+C copies it, Ctrl+X cuts it, a key that moves ends it. Other programs
  * get it for a middle click (PRIMARY), and a middle click here puts theirs in where you clicked.
  * sx_textbox_readonly: a text to read and copy from, not to change: no frame, no cursor, only
- * dragging, Ctrl+A and Ctrl+C (with nothing selected Ctrl+C is the program's, as other keys are). */
+ * dragging, Ctrl+A and Ctrl+C (with nothing selected Ctrl+C is the program's, as other keys are).
+ *
+ * The field everything people write goes into (a mail, a persona, a chapter; code goes into
+ * sx_code): Ctrl+Z undoes (typing a word at a time, a paste or a cut at once), Ctrl+Shift+Z or
+ * Ctrl+Y does it again; Ctrl+F finds (F3: the next); web addresses can show as links while writing
+ * (sx_textbox_links), lines starting with # as headings (sx_textbox_markdown); marks (old, new, a
+ * note: AIcoveSX's suggestions) move along with every edit. Every change goes through edit(): the
+ * undo step, the marks, the addresses, and the rows of only the paragraphs it touched laid out anew
+ * (a long chapter stays quick). */
 #include "slynx.h"
+#include <X11/cursorfont.h>
+#include <X11/keysym.h>
+#include <ctype.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
+#include <sys/time.h>
 
 typedef struct {
     SxWidget base;
@@ -26,6 +40,7 @@ typedef struct {
     int selecting;          /* button 1 is down in the text: dragging moves the cursor, the anchor stays */
     int paste_at;           /* a middle click: where what comes goes */
     int readonly;           /* sx_textbox_readonly: read, selected, copied; never changed */
+    int dim_from;           /* sx_textbox_dim_from: rows from this byte on in the quiet colour (-1 none) */
     XftFont *font;          /* sx_textbox_font (the caller's), else the app's */
     int top;                /* the first line shown */
     int bar_drag, bar_from, bar_top, bar_hot;   /* its bar held (where the press was, top then); the mouse by it */
@@ -36,7 +51,111 @@ typedef struct {
     int wrap;               /* long lines go on in the next row */
     /* the rows: where each starts and ends (bytes); made again after an edit or a new width */
     int *rs, *re, n_rows, rows_cap, rows_w, rows_dirty;
+    /* sx_textbox_on_link: web addresses in the text, in the accent and underlined, a click opens */
+    void (*on_link)(SxWidget *w, const char *url, void *data);
+    void *link_data;
+    void (*on_menu)(SxWidget *w, const char *url, void *data);     /* sx_textbox_on_menu: a right click */
+    void *menu_data;
+    int *lk;                /* from, to of each address (bytes), n_lk pairs */
+    int n_lk, press_at;
+    Cursor hand;
+    int hand_on;
+    int show_links;         /* sx_textbox_links: addresses as links while writing too */
+    int markdown;           /* sx_textbox_markdown: lines starting with # in the accent */
+    /* undo / redo: each step what was there (del) and what came (ins) at pos, the cursor before and after */
+    struct Step {
+        int pos, dn, in, cb, ca;
+        char *del, *ins;
+        long long at;               /* when (ms): typing in a row goes into one step */
+    } *undo, *redo;
+    int n_undo, cap_undo, n_redo, cap_redo;
+    int replaying, group_open, modified;
+    SxCodeMark *marks;      /* sx_textbox_marks: n_marks, the one you're on cur_mark (-1 none) */
+    int n_marks, cap_marks, cur_mark;
+    char find_last[256];
 } Text;
+
+/* the web addresses in the text: http:// or https:// up to a space, < > or a quote; the dot or
+ * bracket a sentence puts after one isn't part of it */
+static void find_links(Text *t)
+{
+    free(t->lk);
+    t->lk = NULL;
+    t->n_lk = 0;
+    if (!(t->on_link || t->show_links) || !t->text)
+        return;
+    int cap = 0;
+    for (const char *p = t->text; (p = strstr(p, "http")); ) {
+        if (strncasecmp(p, "http://", 7) && strncasecmp(p, "https://", 8)) {
+            p += 4;
+            continue;
+        }
+        if (p > t->text && (p[-1] == '/' || ((unsigned char) p[-1] > 32 && strchr("<\"'( [", p[-1]) == NULL &&
+                                              ((unsigned char) p[-1] & 0x80) == 0 && p[-1] != '\n'))) {
+            p += 4;                         /* inside a word ("xhttp…"): not one */
+            continue;
+        }
+        const char *e = p;
+        int open = 0, close = 0;
+        while (*e && (unsigned char) *e > 32 && !strchr("<>\"", *e)) {
+            open += *e == '(', close += *e == ')';
+            e++;
+        }
+        while (e > p && (strchr(".,;:!?'", e[-1]) || (e[-1] == ')' && close > open))) {
+            close -= e[-1] == ')';
+            e--;
+        }
+        if (e - p > 10) {
+            if (t->n_lk == cap) {
+                int *n = realloc(t->lk, sizeof *n * 2 * (size_t) (cap = cap ? cap * 2 : 16));
+                if (!n)
+                    return;
+                t->lk = n;
+            }
+            t->lk[2 * t->n_lk] = (int) (p - t->text);
+            t->lk[2 * t->n_lk + 1] = (int) (e - t->text);
+            t->n_lk++;
+        }
+        p = e > p ? e : p + 4;
+    }
+    for (const char *p = t->text; (p = strchr(p, '@')); p++) {  /* mail addresses: name@example.org */
+        const char *l = p, *r = p + 1;
+        while (l > t->text && (isalnum((unsigned char) l[-1]) || strchr("._%+-", l[-1])))
+            l--;
+        while (*r && (isalnum((unsigned char) *r) || *r == '.' || *r == '-'))
+            r++;
+        while (r > p + 1 && (r[-1] == '.' || r[-1] == '-'))
+            r--;
+        while (l < p && *l == '.')
+            l++;
+        const char *dot = memchr(p + 1, '.', (size_t) (r - p - 1));
+        if (l == p || !dot || dot == p + 1 || r - dot < 3)
+            continue;
+        int from = (int) (l - t->text), to = (int) (r - t->text), inside = 0;
+        for (int k = 0; k < t->n_lk && !inside; k++)       /* part of a web address: that one stays */
+            inside = from < t->lk[2 * k + 1] && to > t->lk[2 * k];
+        if (inside)
+            continue;
+        if (t->n_lk == cap) {
+            int *n = realloc(t->lk, sizeof *n * 2 * (size_t) (cap = cap ? cap * 2 : 16));
+            if (!n)
+                return;
+            t->lk = n;
+        }
+        t->lk[2 * t->n_lk] = from;
+        t->lk[2 * t->n_lk + 1] = to;
+        t->n_lk++;
+        p = r - 1;
+    }
+}
+
+static int link_at(Text *t, int pos)        /* the address there: its index, -1 none */
+{
+    for (int i = 0; i < t->n_lk; i++)
+        if (pos >= t->lk[2 * i] && pos < t->lk[2 * i + 1])
+            return i;
+    return -1;
+}
 
 static XftFont *font_of(Text *t)
 {
@@ -113,63 +232,130 @@ static int room(Text *t)
     return t->base.w - 2 * pad(t) - sx_px(a, 8);
 }
 
-static void add_row(Text *t, int s, int e)
+typedef struct {
+    int *s, *e, n, cap;
+} Rows;
+
+static void rows_add(Rows *r, int s, int e)
 {
-    if (t->n_rows == t->rows_cap) {
-        int cap = t->rows_cap ? t->rows_cap * 2 : 32;
-        int *rs = realloc(t->rs, sizeof *rs * (size_t) cap), *re;
-        if (!rs)
+    if (r->n == r->cap) {
+        int cap = r->cap ? r->cap * 2 : 64;
+        int *ns = realloc(r->s, sizeof *ns * (size_t) cap);
+        if (!ns)
             return;
-        t->rs = rs;
-        if (!(re = realloc(t->re, sizeof *re * (size_t) cap)))
+        r->s = ns;
+        int *ne = realloc(r->e, sizeof *ne * (size_t) cap);
+        if (!ne)
             return;
-        t->re = re;
-        t->rows_cap = cap;
+        r->e = ne;
+        r->cap = cap;
     }
-    t->rs[t->n_rows] = s;
-    t->re[t->n_rows++] = e;
+    r->s[r->n] = s;
+    r->e[r->n++] = e;
 }
 
-/* the rows, made again when the text or the width changed */
+/* one line [i, e) in rows of w pixels: as much as fits, broken after the last space in it */
+static void lay_line(Text *t, int i, int e, int w, Rows *out)
+{
+    if (!t->wrap || w <= 0) {
+        rows_add(out, i, e);
+        return;
+    }
+    SxApp *a = t->base.win->app;
+    XftFont *f = font_of(t);
+    for (int s = i;;) {
+        int x = 0, k = s, space = -1;
+        while (k < e) {
+            int nk = next_char(t, k), cw = sx_text_width_n(a, f, t->text + k, nk - k);
+            if (x + cw > w && k > s)
+                break;
+            x += cw;
+            if (t->text[k] == ' ')
+                space = nk;
+            k = nk;
+        }
+        if (k >= e) {
+            rows_add(out, s, e);
+            return;
+        }
+        int brk = space > s ? space : k;
+        rows_add(out, s, brk);
+        s = brk;
+    }
+}
+
+static void rows_take(Text *t, Rows *r)     /* r becomes the rows */
+{
+    free(t->rs);
+    free(t->re);
+    t->rs = r->s, t->re = r->e, t->n_rows = r->n, t->rows_cap = r->cap;
+}
+
+/* the rows, all made again when the text or the width changed (an edit: relayout, below) */
 static void make_rows(Text *t)
 {
     int w = room(t);
     if (!t->rows_dirty && t->rows_w == w && t->n_rows)
         return;
-    SxApp *a = t->base.win->app;
-    XftFont *f = font_of(t);
-    t->n_rows = 0;
-    t->rows_w = w;
-    t->rows_dirty = 0;
+    Rows r = { 0 };
     for (int i = 0;;) {
         int e = line_end(t, i);
-        if (!t->wrap || w <= 0) {
-            add_row(t, i, e);
-        } else {
-            for (int s = i;;) {     /* as much as fits; broken after the last space in it */
-                int x = 0, k = s, space = -1;
-                while (k < e) {
-                    int nk = next_char(t, k), cw = sx_text_width_n(a, f, t->text + k, nk - k);
-                    if (x + cw > w && k > s)
-                        break;
-                    x += cw;
-                    if (t->text[k] == ' ')
-                        space = nk;
-                    k = nk;
-                }
-                if (k >= e) {
-                    add_row(t, s, e);
-                    break;
-                }
-                int brk = space > s ? space : k;
-                add_row(t, s, brk);
-                s = brk;
-            }
-        }
+        lay_line(t, i, e, w, &r);
         if (e >= t->len)
             break;
         i = e + 1;
     }
+    rows_take(t, &r);
+    t->rows_w = w;
+    t->rows_dirty = 0;
+}
+
+static int first_row_from(Text *t, int pos)     /* the first row starting at pos or later */
+{
+    int lo = 0, hi = t->n_rows;
+    while (lo < hi) {
+        int m = (lo + hi) / 2;
+        if (t->rs[m] < pos)
+            lo = m + 1;
+        else
+            hi = m;
+    }
+    return lo;
+}
+
+/* an edit changed the lines [ls, le_old] into [ls, le_new]: their rows anew, the rows after it moved */
+static void relayout(Text *t, int ls, int le_old, int le_new, int delta)
+{
+    int r0 = first_row_from(t, ls), r1 = first_row_from(t, le_old + 1);
+    Rows nr = { 0 };
+    for (int i = ls;;) {
+        int e = line_end(t, i);
+        lay_line(t, i, e, t->rows_w, &nr);
+        if (e >= le_new)
+            break;
+        i = e + 1;
+    }
+    Rows all = { 0 };
+    int total = r0 + nr.n + (t->n_rows - r1);
+    all.s = malloc(sizeof *all.s * (size_t) (total + 1));
+    all.e = malloc(sizeof *all.e * (size_t) (total + 1));
+    if (!all.s || !all.e) {
+        free(all.s), free(all.e), free(nr.s), free(nr.e);
+        t->rows_dirty = 1;
+        return;
+    }
+    all.cap = total + 1;
+    memcpy(all.s, t->rs, sizeof *all.s * (size_t) r0);
+    memcpy(all.e, t->re, sizeof *all.e * (size_t) r0);
+    memcpy(all.s + r0, nr.s, sizeof *all.s * (size_t) nr.n);
+    memcpy(all.e + r0, nr.e, sizeof *all.e * (size_t) nr.n);
+    for (int k = r1; k < t->n_rows; k++) {
+        all.s[r0 + nr.n + k - r1] = t->rs[k] + delta;
+        all.e[r0 + nr.n + k - r1] = t->re[k] + delta;
+    }
+    all.n = total;
+    free(nr.s), free(nr.e);
+    rows_take(t, &all);
 }
 
 static int n_rows(Text *t)
@@ -182,9 +368,14 @@ static int n_rows(Text *t)
 static int row_of(Text *t, int i)
 {
     make_rows(t);
-    int r = 0;
-    for (int k = 0; k < t->n_rows && t->rs[k] <= i; k++)
-        r = k;
+    int lo = 0, hi = t->n_rows - 1, r = 0;  /* the last row starting at i or before */
+    while (lo <= hi) {
+        int m = (lo + hi) / 2;
+        if (t->rs[m] <= i)
+            r = m, lo = m + 1;
+        else
+            hi = m - 1;
+    }
     return r;
 }
 
@@ -266,6 +457,61 @@ static int on_bar(Text *t, int x)
     return bar_box(t, &by, &bh) && x >= t->base.w - sx_px(t->base.win->app, 10);
 }
 
+static void hand_cursor(Text *t, int on);
+
+static int by_int(const void *x, const void *y)
+{
+    return *(const int *) x - *(const int *) y;
+}
+
+/* one row [s, e): its pieces as they look: links (accent, underlined), marks (new: on a faint accent
+ * ground, stronger the one you're on; old: quiet, struck through; a note: dotted under it) */
+static void draw_row(Text *t, SxCanvas *c, int s, int e, int x, int y, const XftColor *ink)
+{
+    SxApp *a = t->base.win->app;
+    SxTheme *th = &a->theme;
+    XftFont *f = font_of(t);
+    int cut[130], nc = 0, lh = line_h(t), one = sx_px(a, 1) > 0 ? sx_px(a, 1) : 1;
+    cut[nc++] = s, cut[nc++] = e;
+    for (int k = 0; k < t->n_lk && nc < 126; k++)
+        for (int q = 0; q < 2; q++)
+            if (t->lk[2 * k + q] > s && t->lk[2 * k + q] < e)
+                cut[nc++] = t->lk[2 * k + q];
+    for (int k = 0; k < t->n_marks && nc < 126; k++) {
+        int mf = (int) t->marks[k].from, mt = (int) t->marks[k].to;
+        if (mf > s && mf < e)
+            cut[nc++] = mf;
+        if (mt > s && mt < e)
+            cut[nc++] = mt;
+    }
+    qsort(cut, (size_t) nc, sizeof *cut, by_int);
+    for (int i = 0; i + 1 < nc; i++) {
+        int pa = cut[i], pb = cut[i + 1];
+        if (pb <= pa)
+            continue;
+        int link = link_at(t, pa) >= 0, kind = 0, now = 0;
+        for (int k = 0; k < t->n_marks; k++)
+            if ((int) t->marks[k].from <= pa && (int) t->marks[k].to > pa && t->marks[k].to > t->marks[k].from)
+                kind = t->marks[k].kind, now = k == t->cur_mark;
+        int px = x + sx_text_width_n(a, f, t->text + s, pa - s), pw = sx_text_width_n(a, f, t->text + pa, pb - pa);
+        if (kind == SX_MARK_NEW) {
+            XftColor ground;
+            sx_color_mix(a, t->readonly ? &th->bg : &th->surface, &th->accent, now ? 34 : 16, &ground);
+            sx_fill(c, &ground, px, y, pw, lh);
+            XftColorFree(a->dpy, a->visual, a->cmap, &ground);
+        }
+        const XftColor *col = kind == SX_MARK_OLD ? &th->dim : kind ? &th->fg : link ? &th->accent : ink;
+        sx_text_n(c, f, col, px, y, t->text + pa, pb - pa);
+        if (link && !kind)
+            sx_fill(c, &th->accent, px, y + f->ascent + sx_px(a, 2), pw, one);
+        if (kind == SX_MARK_OLD)
+            sx_fill(c, now ? &th->accent : &th->dim, px, y + lh / 2, pw, one);
+        if (kind == SX_MARK_NOTE)
+            for (int dx = 0; dx < pw; dx += 3 * 2 * one)
+                sx_fill(c, now ? &th->accent : &th->focus, px + dx, y + lh - 2 * one - 1, 2 * 2 * one, 2 * one);
+    }
+}
+
 static void paint(SxWidget *w, SxCanvas *c)
 {
     Text *t = (Text *) w;
@@ -277,6 +523,8 @@ static void paint(SxWidget *w, SxCanvas *c)
         sx_rrect_border(c, &th->surface, w->focus ? &th->focus : &th->border, w->x, w->y, w->w, w->h, r, bw);
     else
         bw = 0;
+    if (!w->hover && t->hand_on)        /* the pointer left: the hand goes */
+        hand_cursor(t, 0);
     int p = pad(t), lh = line_h(t), rows = visible_rows(t), n = n_rows(t);
     if (t->top > n - rows)          /* room for more (it grew): no rows left hidden above */
         t->top = n - rows > 0 ? n - rows : 0;
@@ -298,7 +546,10 @@ static void paint(SxWidget *w, SxCanvas *c)
             if (x1 > x0)
                 sx_fill(c, &sel, x + x0, y, x1 - x0, lh);
         }
-        sx_text_n(c, f, ink, x, y, t->text + s, e - s);
+        const XftColor *row_ink = t->dim_from >= 0 && s >= t->dim_from && !w->disabled ? &th->dim : ink;
+        if (t->markdown && !w->disabled && t->text[line_start(t, s)] == '#')
+            row_ink = &th->accent;          /* a heading (# …): in the accent */
+        draw_row(t, c, s, e, x, y, row_ink);
         if (w->focus && !t->readonly && r == cur)
             sx_fill(c, &th->focus, x + cursor_x(t), y, sx_px(a, 2) > 0 ? sx_px(a, 2) : 1, sx_font_height(f));
     }
@@ -348,11 +599,29 @@ static int at_point(Text *t, int x, int y)
 
 static void middle_pasted(const char *text, void *data);
 
+/* link k as the program gets it: a web address as it is, a mail address as mailto:… (malloc'd) */
+static char *link_url(Text *t, int k)
+{
+    int a = t->lk[2 * k], b = t->lk[2 * k + 1], web = !strncasecmp(t->text + a, "http", 4);
+    size_t n = (size_t) (b - a) + 8;
+    char *u = malloc(n);
+    if (u)
+        snprintf(u, n, "%s%.*s", web ? "" : "mailto:", b - a, t->text + a);
+    return u;
+}
+
 static void press(SxWidget *w, int x, int y, int button)
 {
+    Text *t = (Text *) w;
+    if (button == Button3 && t->on_menu) {  /* a right click: the program's menu, about the link there */
+        int at = at_point(t, x, y), k = link_at(t, at);
+        char *url = k >= 0 ? link_url(t, k) : NULL;
+        t->on_menu(w, url, t->menu_data);
+        free(url);
+        return;
+    }
     if (button != Button1 && button != Button2)
         return;
-    Text *t = (Text *) w;
     SxApp *a = w->win->app;
     if (button == Button2 && t->readonly)   /* nothing goes in */
         return;
@@ -376,6 +645,7 @@ static void press(SxWidget *w, int x, int y, int button)
         sx_primary_get(a, middle_pasted, t);
         return;
     }
+    t->press_at = at;                   /* an address clicked (not dragged over): opened on release */
     t->cursor = t->anchor = at;         /* a click: the cursor here, nothing selected; dragging selects */
     t->selecting = 1;
     t->want_x = -1;
@@ -414,6 +684,14 @@ static void release(SxWidget *w, int x, int y, int inside)
     if (t->selecting) {
         t->selecting = 0;
         claim(t);
+        int k = t->on_link && inside && t->cursor == t->anchor ? link_at(t, t->press_at) : -1;
+        if (k >= 0) {                       /* clicked, not selected: the address goes to the program */
+            char *url = link_url(t, k);
+            if (url)
+                t->on_link(w, url, t->link_data);
+            free(url);
+            return;
+        }
     }
     if (t->bar_drag) {
         t->bar_drag = 0;
@@ -422,14 +700,29 @@ static void release(SxWidget *w, int x, int y, int inside)
     }
 }
 
+static void hand_cursor(Text *t, int on)
+{
+    SxApp *a = t->base.win->app;
+    if (on && !t->hand_on) {
+        if (!t->hand)
+            t->hand = XCreateFontCursor(a->dpy, XC_hand2);
+        XDefineCursor(a->dpy, t->base.win->win, t->hand);
+        t->hand_on = 1;
+    } else if (!on && t->hand_on) {
+        XUndefineCursor(a->dpy, t->base.win->win);
+        t->hand_on = 0;
+    }
+}
+
 static void motion(SxWidget *w, int x, int y)
 {
-    (void) y;
     Text *t = (Text *) w;
     if (on_bar(t, x) != t->bar_hot) {
         t->bar_hot = !t->bar_hot;
         sx_widget_redraw(w);
     }
+    if (t->n_lk)                        /* over an address: the hand */
+        hand_cursor(t, !t->bar_hot && link_at(t, at_point(t, x, y)) >= 0);
 }
 
 static int scroll(SxWidget *w, int x, int y, int dir)
@@ -458,22 +751,169 @@ static void grow(Text *t, int more)
     t->text = realloc(t->text, (size_t) t->cap);
 }
 
+static long long now_ms(void)
+{
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    return (long long) tv.tv_sec * 1000 + tv.tv_usec / 1000;
+}
+
+static void step_free(struct Step *st)
+{
+    free(st->del);
+    free(st->ins);
+}
+
+static void redo_clear(Text *t)
+{
+    for (int i = 0; i < t->n_redo; i++)
+        step_free(&t->redo[i]);
+    t->n_redo = 0;
+}
+
+static int push_step(struct Step **v, int *n, int *cap, const struct Step *st)
+{
+    if (*n == *cap) {
+        int nc = *cap ? *cap * 2 : 64;
+        struct Step *nv = realloc(*v, sizeof *nv * (size_t) nc);
+        if (!nv)
+            return 0;
+        *v = nv;
+        *cap = nc;
+    }
+    (*v)[(*n)++] = *st;
+    return 1;
+}
+
+static int spacey(const char *s, int n)     /* ends a word: a space, a line end */
+{
+    return n > 0 && (s[n - 1] == ' ' || s[n - 1] == '\n' || s[n - 1] == '\t');
+}
+
+/* what an edit did, for Ctrl+Z: typing goes on in the step before (a word at a time: a space ends
+ * it, so does a pause), Backspace and Delete in a row too; anything else is a step of its own */
+static void record(Text *t, int pos, const char *del, int dn, const char *ins, int in, int cb, int ca)
+{
+    if (t->replaying)
+        return;
+    redo_clear(t);
+    long long now = now_ms();
+    struct Step *last = t->n_undo ? &t->undo[t->n_undo - 1] : NULL;
+    int typing = dn == 0 && in > 0 && in <= 4, backing = in == 0 && dn > 0 && dn <= 4;
+    if (last && t->group_open && now - last->at < 1500) {
+        if (typing && last->dn == 0 && pos == last->pos + last->in &&
+            !(spacey(last->ins, last->in) && !spacey(ins, in))) {   /* the word goes on */
+            char *n = realloc(last->ins, (size_t) (last->in + in + 1));
+            if (n) {
+                memcpy(n + last->in, ins, (size_t) in);
+                last->in += in;
+                n[last->in] = 0;
+                last->ins = n;
+                last->ca = ca;
+                last->at = now;
+                return;
+            }
+        }
+        if (backing && last->in == 0 && (pos + dn == last->pos || pos == last->pos)) {   /* Backspace, Delete */
+            char *n = malloc((size_t) (last->dn + dn + 1));
+            if (n) {
+                if (pos + dn == last->pos) {        /* backwards: before what went */
+                    memcpy(n, del, (size_t) dn);
+                    memcpy(n + dn, last->del, (size_t) last->dn);
+                    last->pos = pos;
+                } else {
+                    memcpy(n, last->del, (size_t) last->dn);
+                    memcpy(n + last->dn, del, (size_t) dn);
+                }
+                last->dn += dn;
+                n[last->dn] = 0;
+                free(last->del);
+                last->del = n;
+                last->ca = ca;
+                last->at = now;
+                return;
+            }
+        }
+    }
+    struct Step st = { pos, dn, in, cb, ca, strndup(del, (size_t) dn), strndup(ins, (size_t) in), now };
+    if (!st.del || !st.ins || !push_step(&t->undo, &t->n_undo, &t->cap_undo, &st)) {
+        step_free(&st);
+        return;
+    }
+    if (t->n_undo > 1000) {                 /* the oldest go: memory stays in bounds */
+        step_free(&t->undo[0]);
+        memmove(t->undo, t->undo + 1, sizeof *t->undo * (size_t) (t->n_undo - 1));
+        t->n_undo--;
+    }
+    t->group_open = typing || backing;
+}
+
+static size_t moved(size_t p, int from, int to, int delta)    /* a mark's edge after an edit */
+{
+    if ((int) p <= from)
+        return p;
+    if ((int) p >= to)
+        return (size_t) ((int) p + delta);
+    return (size_t) from;
+}
+
+/* the one place the text changes: [from, to) becomes s (n bytes); the cursor after it */
+static void edit(Text *t, int from, int to, const char *s, int n)
+{
+    int dn = to - from, delta = n - dn, cb = t->cursor;
+    char *del = dn > 0 ? strndup(t->text + from, (size_t) dn) : NULL;
+    int quick = !t->rows_dirty && t->n_rows && t->rows_w == room(t);
+    int ls = quick ? line_start(t, from) : 0, le_old = quick ? line_end(t, to) : 0;
+    grow(t, delta > 0 ? delta : 0);
+    memmove(t->text + from + n, t->text + to, (size_t) (t->len - to + 1));
+    memcpy(t->text + from, s, (size_t) n);
+    t->len += delta;
+    t->cursor = from + n;
+    record(t, from, del ? del : "", dn, s, n, cb, t->cursor);
+    free(del);
+    for (int i = 0; i < t->n_marks; i++) {   /* marks move with the text */
+        t->marks[i].from = moved(t->marks[i].from, from, to, delta);
+        t->marks[i].to = moved(t->marks[i].to, from, to, delta);
+    }
+    if (quick)
+        relayout(t, ls, le_old, le_old + delta, delta);
+    else
+        t->rows_dirty = 1;
+    if (t->show_links || t->on_link)
+        find_links(t);
+    t->modified = 1;
+}
+
 static void insert(Text *t, const char *s, int n)
 {
-    grow(t, n);
-    memmove(t->text + t->cursor + n, t->text + t->cursor, (size_t) (t->len - t->cursor + 1));
-    memcpy(t->text + t->cursor, s, (size_t) n);
-    t->len += n;
-    t->cursor += n;
-    t->rows_dirty = 1;
+    edit(t, t->cursor, t->cursor, s, n);
 }
 
 static void erase(Text *t, int from, int to)
 {
-    memmove(t->text + from, t->text + to, (size_t) (t->len - to + 1));
-    t->len -= to - from;
-    t->cursor = from;
-    t->rows_dirty = 1;
+    edit(t, from, to, "", 0);
+}
+
+/* Ctrl+Z (back 1) and Ctrl+Shift+Z (on: 0): a step back or again, its cursor with it */
+static int undo_redo(Text *t, int back)
+{
+    struct Step st;
+    if (back ? !t->n_undo : !t->n_redo)
+        return 0;
+    st = back ? t->undo[--t->n_undo] : t->redo[--t->n_redo];
+    t->replaying = 1;
+    if (back)
+        edit(t, st.pos, st.pos + st.in, st.del, st.dn);
+    else
+        edit(t, st.pos, st.pos + st.dn, st.ins, st.in);
+    t->replaying = 0;
+    t->cursor = t->anchor = back ? st.cb : st.ca;
+    if (t->cursor > t->len)
+        t->cursor = t->anchor = t->len;
+    if (!push_step(back ? &t->redo : &t->undo, back ? &t->n_redo : &t->n_undo, back ? &t->cap_redo : &t->cap_undo, &st))
+        step_free(&st);
+    t->group_open = 0;
+    return 1;
 }
 
 /* Up/Down by `n` rows, keeping the column (pixels) */
@@ -503,6 +943,22 @@ static int sel_delete(Text *t)
     return 1;
 }
 
+static void find_answer(int button, const char *text, void *data)
+{
+    Text *t = data;
+    if (button != 1 || !text || !*text)
+        return;
+    snprintf(t->find_last, sizeof t->find_last, "%s", text);
+    sx_textbox_find(&t->base, t->find_last, 0);
+}
+
+static void find_ask(Text *t)
+{
+    const char *b[] = { _("Cancel"), _("Find") };
+    sx_ask_text(t->base.win->app, t->base.win, _("Find"), _("Find in the text (F3: the next one)"), t->find_last, -1,
+                b, 2, find_answer, t);
+}
+
 static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
 {
     Text *t = (Text *) w;
@@ -525,6 +981,26 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
     }
     if (t->readonly)                    /* nothing else: no edits, no cursor to move */
         return 0;
+    if (ctrl && (ks == XK_z || ks == XK_Z || ks == XK_y || ks == XK_Y)) {     /* undo, and again */
+        if (undo_redo(t, (ks == XK_z || ks == XK_Z) && !(state & ShiftMask))) {
+            t->want_x = -1;
+            follow(t);
+            sx_widget_redraw(w);
+            sx_widget_changed(w);
+        }
+        return 1;
+    }
+    if (ctrl && (ks == XK_f || ks == XK_F)) {   /* find: asked in a small window */
+        find_ask(t);
+        return 1;
+    }
+    if (ks == XK_F3 || (ctrl && (ks == XK_g || ks == XK_G))) {
+        if (*t->find_last)
+            sx_textbox_find(w, t->find_last, (state & ShiftMask) != 0);
+        else
+            find_ask(t);
+        return 1;
+    }
     if (ctrl && (ks == XK_x || ks == XK_X)) {
         char *s = selected_text(w);
         if (s) {
@@ -651,6 +1127,18 @@ static void destroy(SxWidget *w)
     free(((Text *) w)->text);
     free(((Text *) w)->rs);
     free(((Text *) w)->re);
+    Text *t = (Text *) w;
+    free(t->lk);
+    for (int i = 0; i < t->n_undo; i++)
+        step_free(&t->undo[i]);
+    redo_clear(t);
+    free(t->undo);
+    free(t->redo);
+    free(t->marks);
+    if (t->hand) {
+        hand_cursor(t, 0);
+        XFreeCursor(w->win->app->dpy, t->hand);
+    }
 }
 
 static const SxClass TEXT = { .name = "text", .paint = paint, .size = size, .press = press, .key = key,
@@ -684,6 +1172,15 @@ void sx_textbox_set(SxWidget *w, const char *text)
     memcpy(t->text, text ? text : "", (size_t) n);
     t->text[n] = 0;
     t->len = n;
+    t->dim_from = -1;
+    find_links(t);
+    for (int i = 0; i < t->n_undo; i++)       /* a new text: nothing to undo, not changed, unmarked */
+        step_free(&t->undo[i]);
+    t->n_undo = 0;
+    redo_clear(t);
+    t->modified = t->group_open = 0;
+    t->n_marks = 0;
+    t->cur_mark = -1;
     t->cursor = t->anchor = 0;
     t->top = t->left = 0;
     t->want_x = -1;
@@ -745,5 +1242,196 @@ void sx_textbox_font(SxWidget *w, XftFont *font)
     Text *t = (Text *) w;
     t->font = font;
     t->rows_dirty = 1;
+    sx_widget_redraw(w);
+}
+
+void sx_textbox_dim_from(SxWidget *w, int byte)
+{
+    Text *t = (Text *) w;
+    t->dim_from = byte;
+    sx_window_redraw(w->win);
+}
+
+void sx_textbox_on_menu(SxWidget *w, void (*cb)(SxWidget *w, const char *url, void *data), void *data)
+{
+    Text *t = (Text *) w;
+    t->on_menu = cb;
+    t->menu_data = data;
+}
+
+char *sx_textbox_selected(SxWidget *w)
+{
+    Text *t = (Text *) w;
+    int a, b;
+    sel_range(t, &a, &b);
+    return a < b ? strndup(t->text + a, (size_t) (b - a)) : NULL;
+}
+
+void sx_textbox_on_link(SxWidget *w, void (*cb)(SxWidget *w, const char *url, void *data), void *data)
+{
+    Text *t = (Text *) w;
+    t->on_link = cb;
+    t->link_data = data;
+    find_links(t);
+    sx_window_redraw(w->win);
+}
+
+/* ---- for programs: the text as AIcoveSX's writing and slynxmail's mails need it ---- */
+static int ci_at(const char *h, const char *n, size_t nl)    /* ASCII letters alike, the rest byte for byte */
+{
+    return strncasecmp(h, n, nl) == 0;
+}
+
+int sx_textbox_find(SxWidget *w, const char *needle, int back)
+{
+    Text *t = (Text *) w;
+    size_t nl = strlen(needle);
+    if (!nl || (int) nl > t->len)
+        return 0;
+    int from, to, hit = -1;
+    sel_range(t, &from, &to);
+    if (!back) {                            /* after what's selected, then from the top */
+        for (int i = to; i + (int) nl <= t->len && hit < 0; i++)
+            if (ci_at(t->text + i, needle, nl))
+                hit = i;
+        for (int i = 0; i < from && hit < 0; i++)
+            if (ci_at(t->text + i, needle, nl))
+                hit = i;
+    } else {
+        for (int i = from - 1; i >= 0 && hit < 0; i--)
+            if (i + (int) nl <= t->len && ci_at(t->text + i, needle, nl))
+                hit = i;
+        for (int i = t->len - (int) nl; i >= to && hit < 0; i--)
+            if (ci_at(t->text + i, needle, nl))
+                hit = i;
+    }
+    if (hit < 0)
+        return 0;
+    t->anchor = hit;
+    t->cursor = hit + (int) nl;
+    t->want_x = -1;
+    follow(t);
+    claim(t);
+    sx_widget_redraw(w);
+    return 1;
+}
+
+void sx_textbox_undo(SxWidget *w)
+{
+    Text *t = (Text *) w;
+    if (undo_redo(t, 1)) {
+        follow(t);
+        sx_widget_redraw(w);
+        sx_widget_changed(w);
+    }
+}
+
+void sx_textbox_redo(SxWidget *w)
+{
+    Text *t = (Text *) w;
+    if (undo_redo(t, 0)) {
+        follow(t);
+        sx_widget_redraw(w);
+        sx_widget_changed(w);
+    }
+}
+
+int sx_textbox_modified(SxWidget *w)
+{
+    return ((Text *) w)->modified;
+}
+
+void sx_textbox_saved(SxWidget *w)
+{
+    ((Text *) w)->modified = 0;
+}
+
+void sx_textbox_links(SxWidget *w, int on)
+{
+    Text *t = (Text *) w;
+    t->show_links = on;
+    find_links(t);
+    sx_widget_redraw(w);
+}
+
+void sx_textbox_markdown(SxWidget *w, int on)
+{
+    ((Text *) w)->markdown = on;
+    sx_widget_redraw(w);
+}
+
+int sx_textbox_selection(SxWidget *w, size_t *from, size_t *to)
+{
+    Text *t = (Text *) w;
+    int a, b;
+    sel_range(t, &a, &b);
+    *from = (size_t) a, *to = (size_t) b;
+    return a != b;
+}
+
+static int char_edge(Text *t, size_t p)     /* never inside a UTF-8 character, never past the end */
+{
+    int i = p > (size_t) t->len ? t->len : (int) p;
+    while (i > 0 && i < t->len && ((unsigned char) t->text[i] & 0xC0) == 0x80)
+        i--;
+    return i;
+}
+
+void sx_textbox_select_bytes(SxWidget *w, size_t from, size_t to)
+{
+    Text *t = (Text *) w;
+    t->anchor = char_edge(t, from);
+    t->cursor = char_edge(t, to);
+    t->want_x = -1;
+    follow(t);
+    sx_widget_redraw(w);
+}
+
+void sx_textbox_replace_bytes(SxWidget *w, size_t from, size_t to, const char *text)
+{
+    Text *t = (Text *) w;
+    int a = char_edge(t, from), b = char_edge(t, to);
+    if (b < a)
+        b = a;
+    t->group_open = 0;                      /* a step of its own */
+    edit(t, a, b, text ? text : "", text ? (int) strlen(text) : 0);
+    t->group_open = 0;
+    t->anchor = t->cursor;
+    t->want_x = -1;
+    follow(t);
+    sx_widget_redraw(w);
+    sx_widget_changed(w);
+}
+
+void sx_textbox_marks(SxWidget *w, const SxCodeMark *marks, int n)
+{
+    Text *t = (Text *) w;
+    if (n > t->cap_marks) {
+        SxCodeMark *m = realloc(t->marks, sizeof *m * (size_t) n);
+        if (!m)
+            return;
+        t->marks = m;
+        t->cap_marks = n;
+    }
+    if (n > 0)
+        memcpy(t->marks, marks, sizeof *marks * (size_t) n);
+    t->n_marks = n > 0 ? n : 0;
+    if (t->cur_mark >= t->n_marks)
+        t->cur_mark = -1;
+    sx_widget_redraw(w);
+}
+
+int sx_textbox_marks_get(SxWidget *w, SxCodeMark *out, int max)
+{
+    Text *t = (Text *) w;
+    int n = t->n_marks < max ? t->n_marks : max;
+    if (out && n > 0)
+        memcpy(out, t->marks, sizeof *out * (size_t) n);
+    return t->n_marks;
+}
+
+void sx_textbox_mark_current(SxWidget *w, int i)
+{
+    ((Text *) w)->cur_mark = i;
     sx_widget_redraw(w);
 }

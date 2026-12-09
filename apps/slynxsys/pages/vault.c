@@ -793,6 +793,7 @@ static void build(SysForm *f)
 
     form_group(f, G_OPEN);
     V.search = sx_entry_new(win, "", _("Find… (name, user, site)"));
+    sx_entry_search(V.search, 1);
     sx_entry_chars(V.search, 30);
     sx_entry_live(V.search, 1);
     sx_widget_on_change(V.search, on_search, NULL);

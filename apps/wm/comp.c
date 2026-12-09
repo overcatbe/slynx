@@ -1038,6 +1038,12 @@ static void on_present(XGenericEventCookie *ck)
 static void comp_event_inner(XEvent *ev)
 {
     switch (ev->type) {
+    case Expose:
+        /* the overlay lost its picture (some drivers do, coming back from a text console: Ctrl+Alt+F1
+         * and back): all of it once more, after the last of the burst; nothing while a game has it */
+        if (ev->xexpose.window == OVERLAY && ev->xexpose.count == 0 && !DIRECT)
+            damage_screen();
+        return;
     case CreateNotify:
         if (ev->xcreatewindow.parent == ROOT)
             add_win(ev->xcreatewindow.window, None, 1);     /* new windows start on top */
@@ -1292,6 +1298,7 @@ static void rebuild(void)
     XserverRegion none = XFixesCreateRegion(D, NULL, 0);
     XFixesSetWindowShapeRegion(D, OVERLAY, ShapeInput, 0, 0, none);
     XFixesDestroyRegion(D, none);
+    XSelectInput(D, OVERLAY, ExposureMask);    /* X threw the picture away (back from a text console) */
     if (USE_PRESENT)
         XPresentSelectInput(D, OVERLAY, PresentCompleteNotifyMask | PresentIdleNotifyMask);
     else
@@ -1324,6 +1331,7 @@ static void go_direct(int on)
         XserverRegion none = XFixesCreateRegion(D, NULL, 0);
         XFixesSetWindowShapeRegion(D, OVERLAY, ShapeInput, 0, 0, none);
         XFixesDestroyRegion(D, none);
+        XSelectInput(D, OVERLAY, ExposureMask);
         /* the overlay is a new window now (X made it again): what we draw on must be made anew
          * too, or every frame goes into the one given back and the screen stays as the game left it */
         if (USE_PRESENT)
@@ -1891,6 +1899,7 @@ int comp_start(Display *dpy, int screen, XRenderColor desktop)
     XserverRegion none = XFixesCreateRegion(D, NULL, 0);
     XFixesSetWindowShapeRegion(D, OVERLAY, ShapeInput, 0, 0, none);
     XFixesDestroyRegion(D, none);
+    XSelectInput(D, OVERLAY, ExposureMask);    /* X threw the picture away (back from a text console) */
 
     if (USE_PRESENT)
         XPresentSelectInput(D, OVERLAY, PresentCompleteNotifyMask | PresentIdleNotifyMask);

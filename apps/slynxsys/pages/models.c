@@ -955,6 +955,7 @@ static void open_find(void)
     SysForm *fo = sys_dialog_form(f->d);
     SxWindow *win = form_window(fo);
     f->query = sx_entry_new(win, "", _("a name: qwen, gemma, llama … then Enter"));
+    sx_entry_search(f->query, 1);
     sx_widget_on_change(f->query, find_search, f->d);
     form_wide(fo, f->query);
     f->results = sx_list_new(win, NULL, 0, -1);

@@ -21,17 +21,16 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
-> **New in 0.1.8:**
-> - **slynxedit**: a menu bar (File, Text); files keep their encoding (UTF-8 or Latin-1) and line
->   endings; one window, and tabs you can drag (another place, side by side with a tab row per
->   column, another window, the desktop), unsaved changes going along; Replace… in the find bar
-> - **Your colours**: colours you set by hand stay when you play with the accent; icon colours of
->   your own; calmer light themes; bigger title bars, for tired eyes
-> - **Versions**: Documentation → About slynx, with Copy for a bug report, and `--version`
-> - **slynxbar**: opacity down to 0 % (the icons float); pinned programs follow the theme; holiday
->   names on the calendar
-> - **Defaults → Terminal**: the one every slynx program and $TERMINAL use
-> - fixes: text over slynxsys' sidebar with many saved themes; slynxedit hid a file's first line
+> **New in 0.1.9:**
+> - **slynxmail**: your mail, simple: every mailbox in one list, spam out for good, HTML mails in a
+>   locked browser window, Bcc, addresses that suggest themselves, mailto: links
+> - **slynxcal**: the year in a window, your own lists of dates (birthdays with their age), .ics in
+>   and out; the month on the clock shows them
+> - **slynxdisk**: an ISO onto a USB stick, checked after
+> - **Writing** without line numbers: undo, find, links as you type (slynxmail, AIcoveSX)
+> - **GTK and Qt**: slynx's colours for Krita and co., slynx's icons coloured for GTK
+> - a lupe in every search field; slynxcontrol sorted by dragging; slynxbar's music title scrolls;
+>   slynx-clean comes with slynx; fixes
 >
 > Everything before: [releases](https://github.com/overcatbe/slynx/releases) and
 > [docs/changes.md](docs/changes.md).
@@ -124,6 +123,7 @@ Early days. What is there:
 - `apps/aicovesx/`: **AIcoveSX**, personas to chat and write with, on your own AI models
 - `apps/files/`: **millerSX**, the file manager
 - `apps/edit/`: **slynxedit**, the text editor
+- `apps/mail/`: **slynxmail**, mail: every mailbox in one list, plain IMAP, spam gone for good
 - `apps/view/`: **slynxview**, the picture viewer
 - `apps/shot/`: **slynxshot**, screenshots
 - `apps/svg/`: **slynxsvg**, the icon editor
@@ -247,9 +247,12 @@ ninja -C build uninstall
 ```
 
 That leaves what slynx wrote outside its own files: `rc.slynx-guard` and its blocks in `rc.local`
-and `rc.local_shutdown`, and in your home its colours in GTK's and Qt's files and its font rules in
-fontconfig's. [extras/slynx-clean](extras/slynx-clean) takes them away again: run as it is, it only
-shows what it would do; `--do` as root cleans the system, `--do` as you your home. Every place is
+and `rc.local_shutdown`, and in your home its colours in GTK's and Qt's files, its font rules in
+fontconfig's and the keyring's D-Bus files. `slynx-clean` (installed with slynx; also
+[extras/slynx-clean](extras/slynx-clean)) takes them away again. Run it **before** removing slynx:
+as it is, it only shows what it would do; `--do` as root cleans the system, `--do` as you
+your home, `--own` also slynx's own folders (it says first what of yours goes with them: mailboxes,
+passwords, calendar lists). Every place is
 listed in [Where slynx writes](docs/where-slynx-writes.md).
 
 ### A Slackware package

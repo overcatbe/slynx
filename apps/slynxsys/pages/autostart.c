@@ -266,6 +266,7 @@ static void build(SysForm *f)
     form_line_left(f, &G.on, 1);
     form_text(f, N_("On: a D-Bus service a package adds waits until you tick it here. Off: slynx blocks none."));
     G.find = sx_entry_new(win, "", _("Find… (a name, a program)"));
+    sx_entry_search(G.find, 1);
     sx_entry_live(G.find, 1);
     sx_widget_on_change(G.find, on_find, NULL);
     form_wide(f, G.find);

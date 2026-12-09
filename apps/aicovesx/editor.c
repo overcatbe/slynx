@@ -239,7 +239,7 @@ static void fill(Editor *e)
     *e->pic_from = 0;
     e->pic_drop_now = 0;
     sx_widget_disable(e->pic_drop, !*p->picture);
-    sx_code_set(e->prompt, p->prompt);
+    sx_textbox_set(e->prompt, p->prompt);
     {                               /* its LoRA: from the list, its trigger word beside it */
         char file[300] = "", trig[200] = "";
         sscanf(p->lora, "%299s %199s", file, trig);
@@ -260,7 +260,7 @@ static void fill(Editor *e)
     sx_dropdown_set(e->files, !strcmp(p->files, "read") ? 1 : !strcmp(p->files, "write") ? 2 : 0);
     for (int m = 0; m < N_MEMORY; m++) {
         char *t = persona_memory_read(p, m);
-        sx_code_set(e->memory[m], t ? t : "");
+        sx_textbox_set(e->memory[m], t ? t : "");
         free(t);
     }
     for (int i = 0; i < e->n_models; i++)
@@ -416,14 +416,14 @@ static int save(Editor *e)
     snprintf(p.voice, sizeof p.voice, "%s", vk > 0 && vk <= e->n_voices ? e->voices[vk - 1] : "");
     int fk = sx_dropdown_get(e->files);
     snprintf(p.files, sizeof p.files, "%s", fk == 1 ? "read" : fk == 2 ? "write" : "");
-    char *prompt = sx_code_get(e->prompt);
+    char *prompt = strdup(sx_textbox_get(e->prompt));
     p.prompt = prompt ? prompt : (char *) "";
     sx_trim(p.prompt);
     p.set = e->sets[0];
     int err = persona_save(&p);
     free(prompt);
     for (int m = 0; m < N_MEMORY && !err; m++) {
-        char *t = sx_code_get(e->memory[m]);
+        char *t = strdup(sx_textbox_get(e->memory[m]));
         err = persona_memory_write(&p, m, t ? t : "");
         free(t);
     }
@@ -601,9 +601,8 @@ static void resized(SxWidget *control, int height, void *data)
 
 static SxWidget *text_field(Editor *e)
 {
-    SxWidget *c = sx_code_new(e->win);
-    sx_code_lang(c, "text.txt");
-    sx_code_wrap(c, 1);
+    SxWidget *c = sx_textbox_new(e->win, "", 6);
+    sx_textbox_wrap(c, 1);
     sx_widget_on_change(c, touched, e);
     return c;
 }

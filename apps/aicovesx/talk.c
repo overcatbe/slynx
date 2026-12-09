@@ -266,8 +266,8 @@ static void show_target(void)
         return;
     }
     size_t a, b;
-    if (sx_code_selection(T.h.editor, &a, &b)) {
-        char *t = sx_code_get(T.h.editor), line[200];
+    if (sx_textbox_selection(T.h.editor, &a, &b)) {
+        char *t = strdup(sx_textbox_get(T.h.editor)), line[200];
         char *piece = t ? strndup(t + a, b - a) : NULL;
         snprintf(line, sizeof line, _("Working on the selection: %d words"), piece ? wr_words(piece) : 0);
         free(piece);
@@ -634,7 +634,7 @@ static void send_with(const char *given, const char *style, const char *label)
     if (!ft)
         ft = strdup("");
     size_t a, b;
-    int sel = sx_code_selection(T.h.editor, &a, &b) && b > a;
+    int sel = sx_textbox_selection(T.h.editor, &a, &b) && b > a;
     a = T.h.to_file(a);                 /* places in the file's text (changes waiting left out) */
     b = T.h.to_file(b);
     if (b > strlen(ft))
@@ -1024,7 +1024,7 @@ static void run_clicked(SxWidget *w, void *d)
     }
     T.h.save();
     size_t a, b;
-    if (sx_code_selection(T.h.editor, &a, &b) && b > a) {   /* the selection: no question */
+    if (sx_textbox_selection(T.h.editor, &a, &b) && b > a) {   /* the selection: no question */
         pass_start(ti, T.h.to_file(a), T.h.to_file(b));
         return;
     }

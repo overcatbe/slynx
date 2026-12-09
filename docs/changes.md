@@ -3,6 +3,39 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.1.9
+
+- **slynxmail, your mail, simple**: every mailbox (IMAP and SMTP) in one list, filtered and searched,
+  the mail in a column on the right; write, reply, forward, Bcc, attachments, a signature per
+  mailbox; Thunderbird's mailboxes and passwords imported (passwords in the keyring). Spam: that
+  sender's mail deleted from now on, their domain into Junk. Starred mails never go by the way;
+  several mails picked at once; the Trash as millerSX's cat (or bin), emptied by itself if you
+  want. **Private HTML** and **HTML full**: a mail as its sender made it, cleaned, in a locked
+  browser window (no JavaScript, no cookies; Private loads nothing from the web). Addresses in a
+  mail: Write to…, Copy address; To, Cc and Bcc suggest addresses; mailto: links open a new mail.
+- **slynxcal, a real calendar**: the year in a window: your lists (Birthdays, Work …) in colours,
+  dates all day or with times, over several days, repeating, "count the years" (Anna (36)). Each
+  list a standard .ics file (import, export). The month beside the clock shows your dates. No
+  network, nothing running while it's closed.
+- **slynxdisk**: an ISO or a .img onto a USB stick or an SD card, read back and compared (millerSX:
+  right click → Write to USB stick…). Only sticks and SD cards are offered.
+- **Writing like writing**: slynxmail's and AIcoveSX's writing windows and persona fields got a text
+  field of their own (normal font, no line numbers): undo word by word, Ctrl+F and F3, links while
+  you type; long chapters stay fast. slynxedit keeps the code editor.
+- **GTK and Qt**: slynx's colours as a colour scheme (slynx.colors: Krita and co. list it as
+  "slynx"); Appearance → "Render slynx icons for GTK" gives GTK and Qt programs a coloured copy of
+  slynx's icons (off by default).
+- **Lists**: several rows picked at once, columns dragged wider, row buttons on hover. A lupe in
+  every search field. slynxview shows PDF pages.
+- **slynxcontrol**: the pinned programs sorted by dragging, as slynxnav's menu.
+- **slynxbar's music**: the title's width (icon only, narrow, normal, wide) and a title that scrolls
+  while it plays (thanks, SCerovec).
+- **slynx-clean** comes with slynx: run it before removing slynx. It also takes the keyring's D-Bus
+  files, slynx.colors and the GTK icon copy, and says first what of yours goes with `--own`.
+- Fixes: back from a text console, the compositor draws the whole screen again (thanks, SCerovec);
+  no warnings at -O0, -O2 or -O3; AIcoveSX keeps a file's old version before an AI changes it, no
+  backup no change; slynx-guard's log moves aside at 5 MB.
+
 ## 0.1.8
 
 - **Appearance → Edit: your own colours stay**: a colour set by hand under Colours

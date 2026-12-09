@@ -2,10 +2,11 @@
  * Copyright (C) 2026 overcatbe */
 /* Desktop → slynxcontrol: which programs are pinned to slynxcontrol (the Super key).
  *
- * Every installed program, by category (the same categories as the menu); tick the ones you want
- * in slynxcontrol. They show in the order you ticked them. Apply writes ~/.config/slynx/
- * control.conf (../../control/launchers.c); slynxcontrol reads it each time it opens. slynxnav's
- * own pins (Desktop → slynxnav) are separate. */
+ * Left, every installed program, by category (the same categories as the menu); tick the ones you
+ * want in slynxcontrol, or drag them over. Right, the pinned ones in slynxcontrol's order, sorted as
+ * slynxnav's menu is (lib/w_tree.c): drag them, Alt + ↑ ↓; Delete or a right click (Unpin) takes
+ * them out. Apply writes ~/.config/slynx/control.conf (../../control/launchers.c); slynxcontrol
+ * reads it each time it opens. slynxnav's own pins (Desktop → slynxnav) are separate. */
 #include "../sys.h"
 #include "nav.h"
 #include "launchers.h"
@@ -13,13 +14,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define MAX_ROWS 24                 /* rows for the pinned ones (slynxcontrol shows 12 anyway) */
-enum { G_ROW = 1, G_NONE = G_ROW + MAX_ROWS };
-
 static struct {
     SysForm *form;
-    SxWidget *search, *fold;
-    SxWidget *name[MAX_ROWS], *up[MAX_ROWS], *down[MAX_ROWS], *unpin[MAX_ROWS];
+    SxWidget *search, *fold, *tree;
+    char *row_id[MAX_LAUNCHERS];    /* each pinned row's id (its data in the tree) */
+    int n_row_id;
     SxProgram **apps;
     int n_apps;
     Conf conf;
@@ -58,19 +57,47 @@ static const char *name_of(const char *id)
     return id;                          /* not installed any more: its file name */
 }
 
-/* the pinned ones as rows, in slynxcontrol's order */
-static void show_order(void)
+/* a pinned row's id: kept here, the tree holds the pointer */
+static char *row_id(const char *id)
 {
-    for (int k = 0; k < MAX_ROWS; k++) {
-        int on = k < K.n;
-        form_show_group(K.form, G_ROW + k, on);
-        if (!on)
-            continue;
-        sx_label_set(K.name[k], name_of(K.ids[k]));
-        sx_widget_disable(K.up[k], k == 0);
-        sx_widget_disable(K.down[k], k == K.n - 1);
+    for (int i = 0; i < K.n_row_id; i++)
+        if (!strcmp(K.row_id[i], id))
+            return K.row_id[i];
+    if (K.n_row_id == MAX_LAUNCHERS)
+        return NULL;
+    return K.row_id[K.n_row_id++] = strdup(id);
+}
+
+static int tree_row(const char *id)     /* its row, -1 */
+{
+    for (int r = 0; r < sx_tree_count(K.tree); r++) {
+        const char *d = sx_tree_data(K.tree, r);
+        if (d && !strcmp(d, id))
+            return r;
     }
-    form_show_group(K.form, G_NONE, K.n == 0);
+    return -1;
+}
+
+/* the order as the tree has it now */
+static void ids_from_tree(void)
+{
+    K.n = 0;
+    for (int r = 0; r < sx_tree_count(K.tree) && K.n < MAX_LAUNCHERS; r++) {
+        const char *d = sx_tree_data(K.tree, r);
+        if (d && !sx_tree_is_group(K.tree, r))
+            snprintf(K.ids[K.n++], sizeof K.ids[0], "%s", d);
+    }
+}
+
+/* the pinned ones into the tree, in slynxcontrol's order */
+static void fill_tree(void)
+{
+    sx_tree_clear(K.tree);
+    for (int k = 0; k < K.n; k++) {
+        char *id = row_id(K.ids[k]);
+        if (id)
+            sx_tree_add_item(K.tree, -1, name_of(id), id);
+    }
 }
 
 /* the fold's ticks follow the list (after Unpin) */
@@ -82,28 +109,12 @@ static void ticks(void)
     }
 }
 
-static void on_row(SxWidget *w, void *data)
+/* the tree changed (dragged, Alt + ↑ ↓, Delete): the order follows, the ticks too */
+static void on_tree(SxWidget *w, void *data)
 {
-    int k = (int) (long) data;
-    if (k >= K.n)
-        return;
-    char tmp[256];
-    if (w == K.up[k] && k > 0) {
-        memcpy(tmp, K.ids[k - 1], sizeof tmp);
-        memcpy(K.ids[k - 1], K.ids[k], sizeof tmp);
-        memcpy(K.ids[k], tmp, sizeof tmp);
-    } else if (w == K.down[k] && k < K.n - 1) {
-        memcpy(tmp, K.ids[k + 1], sizeof tmp);
-        memcpy(K.ids[k + 1], K.ids[k], sizeof tmp);
-        memcpy(K.ids[k], tmp, sizeof tmp);
-    } else if (w == K.unpin[k]) {
-        memmove(&K.ids[k], &K.ids[k + 1], (size_t) (K.n - k - 1) * sizeof K.ids[0]);
-        K.n--;
-        ticks();
-    } else {
-        return;
-    }
-    show_order();
+    (void) w; (void) data;
+    ids_from_tree();
+    ticks();
     form_changed(K.form);
 }
 
@@ -113,20 +124,69 @@ static void on_tick(SxWidget *w, void *data)
     (void) w; (void) data;
     for (int i = 0; i < sx_fold_count(K.fold); i++) {
         const SxProgram *a = sx_fold_data(K.fold, i);
-        int on = sx_fold_checked(K.fold, i), was = pinned(a->id);
-        if (on && !was && K.n < MAX_LAUNCHERS) {
-            snprintf(K.ids[K.n++], sizeof K.ids[0], "%s", a->id);
-        } else if (!on && was) {
-            for (int k = 0; k < K.n; k++)
-                if (!strcmp(K.ids[k], a->id)) {
-                    memmove(&K.ids[k], &K.ids[k + 1], (size_t) (K.n - k - 1) * sizeof K.ids[0]);
-                    K.n--;
-                    break;
-                }
+        int on = sx_fold_checked(K.fold, i), r = tree_row(a->id);
+        if (on && r < 0 && sx_tree_count(K.tree) < MAX_LAUNCHERS) {
+            char *id = row_id(a->id);
+            if (id)
+                sx_tree_add_item(K.tree, -1, a->name, id);
+        } else if (!on && r >= 0) {
+            sx_tree_remove(K.tree, r);
         }
     }
-    show_order();
+    ids_from_tree();
     form_changed(K.form);
+}
+
+/* a program dragged from the left: a line on the right shows where; let go there, it goes there */
+static void on_drag(SxWidget *w, int item, int wx, int wy, int drop, void *data)
+{
+    (void) data;
+    const SxProgram *a = sx_fold_data(w, item);
+    if (!drop) {
+        sx_tree_drop_hint(K.tree, wx, wy, a->name);
+        return;
+    }
+    int r = tree_row(a->id);
+    if (r >= 0)
+        sx_tree_drop_move(K.tree, r, wx, wy);
+    else if (sx_tree_count(K.tree) < MAX_LAUNCHERS) {
+        char *id = row_id(a->id);
+        if (id)
+            sx_tree_drop_new(K.tree, wx, wy, a->name, id);
+    }
+    ids_from_tree();
+    ticks();
+    form_changed(K.form);
+}
+
+/* a right click on a pinned one: Unpin (the marked ones too) */
+static void unpin_pick(SxMenu *m, int item, void *data)
+{
+    (void) m, (void) item, (void) data;
+    int r = sx_tree_menu_at(K.tree);
+    if (r < 0)
+        return;
+    sx_tree_remove_marked(K.tree, r);
+    ids_from_tree();
+    ticks();
+    form_changed(K.form);
+}
+
+static void menu_gone(SxMenu *m, void *data)
+{
+    (void) data;
+    sx_menu_free(m);
+}
+
+static void on_menu(SxWidget *w, void *data)
+{
+    (void) data;
+    if (sx_tree_menu_at(w) < 0)
+        return;
+    SxMenu *m = sx_menu_new(w->win->app);
+    sx_menu_add(m, _("Unpin"), unpin_pick, NULL);
+    sx_menu_on_done(m, menu_gone, NULL);
+    sx_menu_popup_at_pointer(m, 1);
 }
 
 static void on_search(SxWidget *w, void *data)
@@ -143,6 +203,11 @@ static void load(SysForm *f)
         sx_programs_free(K.apps, K.n_apps);
     K.apps = sx_programs_load(&K.n_apps);
     K.n = launchers_load(K.ids, MAX_LAUNCHERS);
+    sx_tree_clear(K.tree);
+    for (int i = 0; i < K.n_row_id; i++)
+        free(K.row_id[i]);
+    K.n_row_id = 0;
+    fill_tree();
     sx_fold_clear(K.fold);
     K.n_names = 0;
     for (int c = 0; c < SX_N_CATEGORIES; c++)      /* the menu's order; empty ones don't show */
@@ -154,7 +219,6 @@ static void load(SysForm *f)
     for (int i = 0; i < K.n_apps; i++)
         sx_fold_item(K.fold, section_for(conf_category(&K.conf, K.apps[i])), K.apps[i]->name,
                      pinned(K.apps[i]->id), K.apps[i]);
-    show_order();
 }
 
 static void build(SysForm *f)
@@ -164,28 +228,20 @@ static void build(SysForm *f)
     K.form = f;
     form_column(f, 1);                  /* the pinned ones right, every program left */
     form_heading(f, N_("Pinned to slynxcontrol"));
-    for (int k = 0; k < MAX_ROWS; k++) {
-        form_group(f, G_ROW + k);
-        K.name[k] = sx_label_new(win, "", SX_LABEL_NORMAL);
-        K.up[k] = sx_button_new(win, _("↑"), SX_BUTTON_NORMAL);
-        K.down[k] = sx_button_new(win, _("↓"), SX_BUTTON_NORMAL);
-        K.unpin[k] = sx_button_new(win, _("Unpin"), SX_BUTTON_NORMAL);
-        SxWidget *b[] = { K.up[k], K.down[k], K.unpin[k] };
-        for (int i = 0; i < 3; i++)
-            sx_widget_on_change(b[i], on_row, (void *) (long) k);
-        form_item(f, K.name[k], b, 3);
-    }
-    form_group(f, G_NONE);
-    form_text(f, N_("Nothing pinned yet: tick programs on the left."));
-    form_group(f, 0);
+    K.tree = sx_tree_new(win);
+    sx_widget_on_change(K.tree, on_tree, NULL);
+    sx_tree_on_menu(K.tree, on_menu, NULL);
+    form_fill(f, K.tree, 400, 60);
     form_column(f, 0);
     form_heading(f, N_("Programs"));
     K.search = sx_entry_new(win, "", _("Find a program…"));
+    sx_entry_search(K.search, 1);
     sx_entry_live(K.search, 1);
     sx_widget_on_change(K.search, on_search, NULL);
     form_wide(f, K.search);
     K.fold = sx_fold_new(win);
     sx_widget_on_change(K.fold, on_tick, NULL);
+    sx_fold_on_drag(K.fold, on_drag, NULL);
     form_fill(f, K.fold, 400, 0);
 }
 
@@ -201,8 +257,8 @@ static int apply(SysForm *f, char *msg, int len)
 const SysPage page_control = {
     .area = N_("Desktop"), .name = N_("slynxcontrol"), .id = "desktop/slynxcontrol",
     .words = "slynxcontrol super key pinned launchers programs overview",
-    .about = "slynxcontrol, on the Super key: the programs pinned there. Tick them on the left; ↑ ↓ on "
-                "the right put them in order. The menu's own order is on the slynxnav tab.",
+    .about = "slynxcontrol, on the Super key: the programs pinned there. Tick or drag them over from the "
+                "left; drag them into order on the right. The menu's own order is on the slynxnav tab.",
 
     .build = build, .load = load, .apply = apply,
 };

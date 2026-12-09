@@ -612,6 +612,7 @@ static void build(SysForm *f)
     M.menu_row = -1;
     form_heading(f, N_("Programs"));
     M.search = sx_entry_new(win, "", _("Find a program…"));
+    sx_entry_search(M.search, 1);
     sx_entry_live(M.search, 1);
     sx_widget_on_change(M.search, on_search, NULL);
     form_wide(f, M.search);

@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 static const char *OWNED_GROUPS[] = {
     "Colors:Window", "Colors:View", "Colors:Button", "Colors:Selection", "Colors:Tooltip", "Colors:Header",
@@ -64,6 +65,40 @@ static void qt_font(const char *spec, char *out, size_t n)
     snprintf(out, n, "%s,%d,-1,5,%d,0,0,0,0,0", family, pt, bold ? 75 : 50);
 }
 
+/* the same colours as a colour scheme of its own, ~/.local/share/color-schemes/slynx.colors: Krita,
+ * Kdenlive and other KDE programs with their own theme menu list it as "slynx" (and kdeglobals'
+ * ColorScheme=slynx names a file that exists) */
+static int colour_scheme(SxApp *a)
+{
+    const char *dh = getenv("XDG_DATA_HOME"), *h = getenv("HOME");
+    char dir[900], path[1000], tmp[1100];
+    if (dh && *dh == '/')
+        snprintf(dir, sizeof dir, "%s/color-schemes", dh);
+    else
+        snprintf(dir, sizeof dir, "%s/.local/share/color-schemes", h ? h : "");
+    if (sx_mkdirs(dir, 0755) != 0)
+        return 0;
+    snprintf(path, sizeof path, "%s/slynx.colors", dir);
+    snprintf(tmp, sizeof tmp, "%s.new", path);
+    FILE *f = fopen(tmp, "we");
+    if (!f)
+        return 0;
+    SxTheme *t = &a->theme;
+    fprintf(f, "[General]\nColorScheme=slynx\nName=slynx\n\n");
+    group(f, t, "Colors:Window", &t->bg, &t->surface, &t->fg, &t->dim);
+    group(f, t, "Colors:View", &t->surface, &t->bg, &t->fg, &t->dim);
+    group(f, t, "Colors:Button", &t->surface, &t->bg, &t->fg, &t->dim);
+    group(f, t, "Colors:Selection", &t->accent, &t->accent, &t->accent_text, &t->accent_text);
+    group(f, t, "Colors:Tooltip", &t->sidebar, &t->sidebar, &t->fg, &t->dim);
+    group(f, t, "Colors:Header", &t->sidebar, &t->bg, &t->fg, &t->dim);
+    group(f, t, "Colors:Complementary", &t->sidebar, &t->bg, &t->fg, &t->dim);
+    if (fclose(f) != 0 || rename(tmp, path) != 0) {
+        unlink(tmp);
+        return 0;
+    }
+    return 1;
+}
+
 int bridge_qt(SxApp *a)
 {
     char path[1100], tmp[1200];
@@ -114,6 +149,7 @@ int bridge_qt(SxApp *a)
     group(f, t, "Colors:Tooltip", &t->sidebar, &t->sidebar, &t->fg, &t->dim);
     group(f, t, "Colors:Header", &t->sidebar, &t->bg, &t->fg, &t->dim);
     group(f, t, "Colors:Complementary", &t->sidebar, &t->bg, &t->fg, &t->dim);
-    fprintf(f, "[Icons]\nTheme=%s\n\n", sx_icon_theme(a));
-    return fclose(f) == 0 && rename(tmp, path) == 0;
+    fprintf(f, "[Icons]\nTheme=%s\n\n", bridge_icon_theme(a));
+    int ok = fclose(f) == 0 && rename(tmp, path) == 0;
+    return colour_scheme(a) && ok;
 }

@@ -38,8 +38,9 @@ To clean up, as root:
 
 then delete those blocks from rc.local and rc.local_shutdown by hand.
 
-Or let extras/slynx-clean (in the source tarball) do all of it: `sh slynx-clean` shows what it
-would take away, `--do` takes it, as you for your home (the slynx blocks in GTK's gtk.css,
-fontconfig's 50-slynx.conf, slynx's colours in kdeglobals) and as root for the system (the guard,
-slynx's rc.firewall, its SSH and PAM lines, the browsers' slynx.json). `--own` also removes
-slynx's own folders, after asking (the slynx keyring is in them).
+Or let slynx-clean do all of it, BEFORE removepkg (it comes with the package; extras/slynx-clean in
+the source tarball is the same): `slynx-clean` shows what it would take away, `--do` takes it, as you for your home (the slynx blocks in GTK's gtk.css,
+fontconfig's 50-slynx.conf, slynx's colours in kdeglobals, slynx.colors, the GTK icon copy, the
+keyring's D-Bus files) and as root for the system (the guard, slynx's rc.firewall, its SSH and PAM
+lines, the browsers' slynx.json). `--own` also removes slynx's own folders, after saying what of
+yours goes with them (mailboxes, slynxvault, the keyring, calendar lists) and asking.

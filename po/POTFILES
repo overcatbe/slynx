@@ -1,4 +1,7 @@
 apps/cal/main.c
+apps/cal/year.c
+apps/cal/edit.c
+apps/disk/main.c
 apps/aicovesx/chat.c
 apps/aicovesx/editor.c
 apps/aicovesx/export.c
@@ -149,3 +152,9 @@ lib/w_tree.c
 lib/w_wheel.c
 lib/widget.c
 lib/window.c
+apps/mail/main.c
+apps/mail/imap.c
+apps/mail/account.c
+apps/mail/compose.c
+apps/mail/smtp.c
+apps/mail/html.c

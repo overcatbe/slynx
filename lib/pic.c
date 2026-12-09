@@ -614,6 +614,8 @@ int sx_pic_save_png(const char *path, const uint32_t *px, int w, int h, const ch
 
 /* ---- programs: ffmpeg, pdftoppm ---- */
 
+static __thread int PDF_PAGE = 1;           /* sx_pdf_page: which page (thumbnails: the first) */
+
 /* runs argv (stdin, stdout and stderr on /dev/null); waits up to timeout_ms, then kills it.
  * 1: it ran to the end and said it worked. Only in a worker: SIGCHLD must not be ignored there. */
 static int run(char *const argv[], int timeout_ms)
@@ -671,7 +673,9 @@ static int media_png(const char *path, int kind, int box, int timeout_ms, char *
         /* pdftoppm adds .png to the name it's given */
         char prefix[PATH_MAX];
         snprintf(prefix, sizeof prefix, "%.*s", (int) strlen(out) - 4, out);
-        char *argv[] = { "pdftoppm", "-f", "1", "-l", "1", "-png", "-singlefile", "-scale-to", sz, (char *) path,
+        char pg[16];
+        snprintf(pg, sizeof pg, "%d", PDF_PAGE > 0 ? PDF_PAGE : 1);
+        char *argv[] = { "pdftoppm", "-f", pg, "-l", pg, "-png", "-singlefile", "-scale-to", sz, (char *) path,
                          prefix, NULL };
         ok = run(argv, timeout_ms);
     } else if (kind == SX_PIC_VIDEO) {
@@ -930,6 +934,29 @@ uint32_t *sx_pic_pixels(const char *path, int box, int *w, int *h)
     if (geteuid() == 0)
         return not_as_root(path, SX_PIC_OWN, box, 0, w, h);
     return pixels_here(path, box, w, h);
+}
+
+uint32_t *sx_pdf_page(const char *path, int page, int box, int timeout_ms, int *w, int *h)
+{
+    PDF_PAGE = page;
+    uint32_t *px = sx_pic_media(path, have("pdftoppm") ? SX_PIC_PDF : SX_PIC_NONE, box, timeout_ms, w, h);
+    PDF_PAGE = 1;
+    return px;
+}
+
+int sx_pdf_pages(const char *path)
+{
+    if (!have("pdfinfo"))
+        return 0;
+    char *argv[] = { "pdfinfo", (char *) path, NULL }, *out = NULL;
+    int pages = 0;
+    if (sx_run(argv, NULL, NULL, SX_RUN_QUIET, &out) == 0 && out) {
+        const char *p = strstr(out, "\nPages:");
+        if (p || !strncmp(out, "Pages:", 6))
+            pages = atoi((p ? p + 1 : out) + 6);
+    }
+    sx_run_free(out);
+    return pages;
 }
 
 uint32_t *sx_pic_media(const char *path, int kind, int box, int timeout_ms, int *w, int *h)

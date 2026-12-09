@@ -449,6 +449,7 @@ static void on_choose(SxWidget *w, void *data)
     snprintf(p->picked, sizeof p->picked, "%s", fc->family);
     p->win = sx_window_new(w->win->app, _("Choose a font"), 560, 620, 420, 420, NULL, NULL, p);
     p->search = sx_entry_new(p->win, "", _("Find a font…"));
+    sx_entry_search(p->search, 1);
     sx_entry_live(p->search, 1);
     sx_widget_on_change(p->search, on_pick_search, p);
     static const char *const NAMES[F_N] = { N_("All"), N_("Monospace"), N_("Sans"), N_("Serif"), N_("Bitmap") };

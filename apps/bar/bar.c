@@ -98,6 +98,9 @@ static struct {
     int sh_desks, sh_net, sh_snd, sh_clip, sh_clock, sh_bat, sh_kbd, sh_music;
     int grouping;                       /* the windows: one button per program */
     int music_buttons;                  /* the music: ⏮ ⏯ ⏹ ⏭ on the bar, beside its title */
+    int music_width;                    /* its title's room: 0 none (the icon only), 1 narrow, 2 normal, 3 wide */
+    int music_scroll;                   /* a title that doesn't fit runs through while it plays */
+    int music_scrolling;                /* it does now: the timer keeps going */
     int desk_flyout;                    /* the mouse resting on a workspace's number: its windows, small */
     int all_desks;                      /* every bar: the other workspaces' windows too (bar 1's file) */
     char clock_mode[16];                /* time, date, seconds, none */
@@ -139,7 +142,7 @@ static struct {
     Cell *music;                        /* the music playing: its icon and "artist – title" */
     Window music_win;                   /* holds _SLYNX_MUSIC: slynxbar --music and the media keys come to it */
     int xkb_event;                      /* XKB's event number (0: no XKB) */
-    char kbd_name[4][64];               /* the active layouts, as X has them (_XKB_RULES_NAMES) */
+    char kbd_name[4][256];              /* the active layouts, whole (they go to setxkbmap: never cut) */
     int n_kbd, kbd_group;
     Battery battery;                    /* as read last (every 10 s) */
     int has_battery;
@@ -217,6 +220,23 @@ static const char *const MUSIC_DO[MUSIC_BUTTONS] = { "Previous", "PlayPause", "S
 static int music_btn_w(void)
 {
     return B.music_buttons && !standing() ? cell_px() * 3 / 4 : 0;
+}
+
+/* the scrolling title: drawn again 25 times a second while it runs, nothing when it doesn't */
+static void music_scroll_tick(SxApp *a, void *data)
+{
+    (void) a;
+    SxWidget *w = data;
+    if (!B.music_scrolling)
+        return;
+    B.music_scrolling = 0;              /* the paint says again whether it still runs */
+    sx_widget_redraw(w);
+}
+
+static int music_title_px(void)         /* the room for "artist – title": the width setting */
+{
+    static const int W[] = { 0, 120, 220, 320 };
+    return sx_px(B.a, W[B.music_width < 0 || B.music_width > 3 ? 2 : B.music_width]);
 }
 
 static int music_btn_at(SxWidget *w, int x)    /* 1 … 4 for a button under x (inside the widget), 0 none */
@@ -332,6 +352,11 @@ static void conf_read(void)
     B.all_desks = sx_setting_bool("bar", "all-desks", 0);
     music_prefer(sx_setting_get("bar", "music-prefer"));    /* the music: this player whenever it is there */
     B.music_buttons = sx_setting_bool("bar", "music-buttons", 0);
+    {
+        const char *mw = sx_setting_get("bar", "music-width");
+        B.music_width = mw && !strcmp(mw, "icon") ? 0 : mw && !strcmp(mw, "narrow") ? 1 : mw && !strcmp(mw, "wide") ? 3 : 2;
+    }
+    B.music_scroll = sx_setting_bool("bar", "music-scroll", 0);
     if (B.a)                            /* MPD: only with the widget on this bar, only with an address */
         music_mpd(B.a, B.sh_music ? sx_setting_get("bar", "mpd") : "off", sx_setting_get("bar", "music-editor"));
     B.hours12 = hours12();
@@ -503,13 +528,35 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
         if (note)                       /* no player: the note faint */
             sx_image_draw(c, note, ix, w->y + (w->h - is) / 2, is, is);
         int room_end = w->x + w->w - MUSIC_BUTTONS * music_btn_w();
-        if (!standing() && k->text[0]) {
+        int scrolling = 0;
+        if (!standing() && k->text[0] && music_title_px() > 0) {
             char fit[300];
             XftFont *f = bar_font();
-            int tx = ix + is + pad;
-            sx_text_fit(a, f, k->text, room_end - pad - tx, fit, sizeof fit);
-            sx_text(c, f, k->active ? &t->fg : &t->dim, tx, w->y + (w->h - sx_font_height(f)) / 2, fit);
+            int tx = ix + is + pad, room = room_end - pad - tx, tw = sx_text_width(a, f, k->text);
+            int ty = w->y + (w->h - sx_font_height(f)) / 2;
+            const XftColor *ink = k->active ? &t->fg : &t->dim;
+            if (B.music_scroll && k->active && tw > room && room > 0) {
+                /* it runs through: one copy after another with a gap, 30 px a second */
+                struct timespec ts;
+                clock_gettime(CLOCK_MONOTONIC, &ts);
+                int gap = sx_px(a, 40), loop = tw + gap;
+                long ms = ts.tv_sec * 1000L + ts.tv_nsec / 1000000;
+                int off = (int) ((ms * sx_px(a, 30) / 1000) % loop);
+                sx_canvas_clip(c, tx, w->y, room, w->h);
+                sx_text(c, f, ink, tx - off, ty, k->text);
+                sx_text(c, f, ink, tx - off + loop, ty, k->text);
+                sx_canvas_unclip(c);
+                scrolling = 1;
+            } else {
+                sx_text_fit(a, f, k->text, room, fit, sizeof fit);
+                sx_text(c, f, ink, tx, ty, fit);
+            }
         }
+        if (scrolling && !B.music_scrolling) {
+            B.music_scrolling = 1;
+            sx_after(a, 40, music_scroll_tick, k);
+        } else if (!scrolling)
+            B.music_scrolling = 0;
         if (music_btn_w())
             music_btn_paint(w, c, w->hover ? k->hot_x : 0);
         return;
@@ -674,9 +721,9 @@ static void cell_size(SxWidget *w, int *width, int *height)
 {
     Cell *k = (Cell *) w;
     int px = cell_px();
-    if (k->kind == K_MUSIC && !standing()) {    /* the icon, the title up to 220 px */
-        int tw = k->text[0] ? sx_text_width(B.a, bar_font(), k->text) : 0, most = sx_px(B.a, 220);
-        *width = (k->text[0] ? icon_px() + 3 * sx_px(B.a, 6) + (tw < most ? tw : most) : px) + MUSIC_BUTTONS * music_btn_w();
+    if (k->kind == K_MUSIC && !standing()) {    /* the icon, the title in its room (it doesn't jump) */
+        int room = music_title_px();
+        *width = (k->text[0] && room ? icon_px() + 3 * sx_px(B.a, 6) + room : px) + MUSIC_BUTTONS * music_btn_w();
         *height = px;
         return;
     }
@@ -1382,7 +1429,7 @@ static void read_kbd(void)
         }
         ls = lc ? lc + 1 : NULL;
     }
-    snprintf(B.kbd->text, sizeof B.kbd->text, "%s", *now ? now : "?");
+    snprintf(B.kbd->text, sizeof B.kbd->text, "%.159s", *now ? now : "?");     /* shown: cut on purpose */
     sx_widget_redraw(&B.kbd->base);
     sx_window_relayout(B.win);          /* another name may be longer */
 }

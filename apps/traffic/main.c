@@ -600,6 +600,7 @@ int main(int argc, char **argv)
     sx_widget_on_change(T.start, on_start, NULL);
     sx_widget_on_change(T.stop, on_stop, NULL);
     T.find = sx_entry_new(T.win, "", _("Find… (a program, a name, an address)"));
+    sx_entry_search(T.find, 1);
     sx_entry_live(T.find, 1);
     sx_widget_on_change(T.find, on_find, NULL);
     static const char *const TABS[] = { N_("Live"), N_("By program"), N_("Never") };

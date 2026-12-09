@@ -1419,6 +1419,7 @@ static void bar_show(int what)
     sx_widget_show(E.b_all, what == 4);
     sx_widget_show(E.b_bar_x, what != 0);
     sx_widget_show(E.b_to_rep, what == 1);
+    sx_entry_search(E.bar_entry, what == 1 || what == 4 || what == 5);     /* the lupe only when it finds */
     if (what) {
         sx_label_set(E.bar_label, what == 1 || what == 4 ? _("Find") : what == 2 ? _("Line")
                                   : what == 5 ? _("Search the folder") : _("Save as"));

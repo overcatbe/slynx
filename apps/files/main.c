@@ -1029,7 +1029,7 @@ static void extract_to(char **paths, int n)
 
 enum { CM_OPEN, CM_WINDOW, CM_CUT, CM_COPY, CM_PASTE, CM_RENAME, CM_TRASH, CM_DELETE, CM_NEWDIR, CM_NEWFILE,
        CM_PATH, CM_TERMINAL, CM_BOOKMARK, CM_PROPS, CM_COMPARE, CM_EXTRACT, CM_EXTRACT_DIR, CM_EXTRACT_TO, CM_COMPRESS, CM_ROOT, CM_SUMS,
-       CM_WALLPAPER };
+       CM_WALLPAPER, CM_DISK };
 
 
 static void context_do(SxMenu *m, int item, void *d)
@@ -1114,6 +1114,11 @@ static void context_do(SxMenu *m, int item, void *d)
         break;
     }
     case CM_SUMS: sums_open(M.app, p); break;
+    case CM_DISK: {                     /* slynxdisk, with the image filled in */
+        char *argv[] = { "slynxdisk", p, NULL };
+        sx_spawn(argv, NULL);
+        break;
+    }
     case CM_WALLPAPER: {                /* handed to slynxsys (settings are its): a note with the
                                          * picture, and Appearance → Edit, where you see it and Save */
         char note[PATH_MAX];
@@ -1451,6 +1456,9 @@ static void context_menu(int on_item)
             /* a picture of this machine (never one on a server: slynx-wm would wait for it) */
             if (marked_count() <= 1 && sx_pic_is_picture(p) && !sx_path_on_network(p))
                 CM(_("Set as wallpaper…"), CM_WALLPAPER);
+            const char *dot = strrchr(p, '.');
+            if (marked_count() <= 1 && dot && (!strcasecmp(dot, ".iso") || !strcasecmp(dot, ".img")))
+                CM(_("Write to USB stick…"), CM_DISK);
         }
         sx_menu_add_separator(m);
         CM(_("Cut\tCtrl+X"), CM_CUT);

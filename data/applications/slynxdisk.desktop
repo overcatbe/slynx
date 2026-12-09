@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=slynxdisk
+GenericName=Write to USB stick
+Comment=An ISO or a disk image onto a USB stick or an SD card, checked after
+Exec=slynxdisk %f
+Icon=slynxdisk
+Categories=System;Utility;
+MimeType=application/x-iso9660-image;application/x-cd-image;application/x-raw-disk-image;application/vnd.efi.img;
+Terminal=false

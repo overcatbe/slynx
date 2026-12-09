@@ -6,8 +6,11 @@
  *
  *   slynxview PICTURE | FOLDER     that picture (the folder: its first), the others of its folder
  *                                  one key away
+ *   slynxview FILE.pdf             its pages as pictures (pdftoppm draws them in a process of its
+ *                                  own: nothing in a PDF runs, a bad one takes only that down)
  *
- *   ← → (Backspace, Space, PgUp, PgDn)   the one before / after in its folder   Home / End: first, last
+ *   ← → (Backspace, Space, PgUp, PgDn)   the one before / after in its folder (a PDF: its pages
+ *                     first, then on)   Home / End: first, last    ‹ › at the sides: the same
  *   the wheel, + -    bigger, smaller (round the mouse)    1  as big as it is (1:1)    0  fitted again
  *   drag              move it around when it's bigger than the window
  *   F (F11)           full screen, Esc out of it           R / L   turned right / left
@@ -47,6 +50,9 @@ static struct {
     int dragging, dx, dy;
     double dox, doy;
     char err[300];
+    int pdf, page, pages, box;          /* a PDF shown: its page (from 1), how many, drawn this big */
+    int sharpen;                        /* the timer that draws a zoomed page anew, sharper */
+    int hot;                            /* the side button under the mouse: -1 ‹, 1 ›, 0 none */
 } V;
 
 /* ---- the folder ---- */
@@ -132,14 +138,34 @@ static void clamp(void)
 static void set_title(void)
 {
     char t[PATH_MAX + 64];
-    if (V.n)
+    if (V.n && V.pdf)
+        snprintf(t, sizeof t, _("%s · page %d of %d — slynxview"), V.files[V.cur], V.page, V.pages);
+    else if (V.n)
         snprintf(t, sizeof t, _("%s (%d of %d) — slynxview"), V.files[V.cur], V.cur + 1, V.n);
     else
         snprintf(t, sizeof t, "slynxview");
     sx_set_title(V.app, V.win->win, t);
 }
 
-static void show(int i)
+/* a PDF's page, box pixels on its longer side */
+static void render_page(int box)
+{
+    char p[PATH_MAX];
+    path_of(V.cur, p, sizeof p);
+    free(V.px);
+    V.px = sx_pdf_page(p, V.page, box, 20000, &V.pw, &V.ph);
+    V.box = box;
+    snprintf(V.err, sizeof V.err, "%s", V.px ? "" : _("This page can't be drawn (pdftoppm, from poppler, draws PDFs)."));
+    make_image();
+}
+
+static int page_box(void)                   /* a page drawn twice the window's height: sharp when fitted */
+{
+    int b = V.view && V.view->h > 0 ? 2 * V.view->h : 2000;
+    return b > MAX_SIDE ? MAX_SIDE : b < 600 ? 600 : b;
+}
+
+static void show_at(int i, int last_page)
 {
     if (!V.n)
         return;
@@ -149,15 +175,44 @@ static void show(int i)
     char p[PATH_MAX];
     path_of(V.cur, p, sizeof p);
     int kind = sx_pic_kind(p);
-    if (kind == SX_PIC_OWN)
-        V.px = sx_pic_pixels(p, MAX_SIDE, &V.pw, &V.ph);
-    else
-        V.px = sx_pic_media(p, kind, MAX_SIDE, 8000, &V.pw, &V.ph);
-    snprintf(V.err, sizeof V.err, "%s", V.px ? "" : _("This picture can't be read."));
-    make_image();
+    V.pdf = kind == SX_PIC_PDF;
+    if (V.pdf) {
+        V.pages = sx_pdf_pages(p);
+        if (V.pages < 1)
+            V.pages = 1;
+        V.page = last_page ? V.pages : 1;
+        render_page(page_box());
+    } else {
+        if (kind == SX_PIC_OWN)
+            V.px = sx_pic_pixels(p, MAX_SIDE, &V.pw, &V.ph);
+        else
+            V.px = sx_pic_media(p, kind, MAX_SIDE, 8000, &V.pw, &V.ph);
+        snprintf(V.err, sizeof V.err, "%s", V.px ? "" : _("This picture can't be read."));
+        make_image();
+    }
     place_fit();
     set_title();
     sx_widget_redraw(V.view);
+}
+
+static void show(int i)
+{
+    show_at(i, 0);
+}
+
+/* one on (d = 1) or back (-1): a PDF's pages first, then the folder's next one */
+static void step(int d)
+{
+    if (V.pdf && V.page + d >= 1 && V.page + d <= V.pages) {
+        V.page += d;
+        render_page(page_box());
+        place_fit();
+        set_title();
+        sx_widget_redraw(V.view);
+        return;
+    }
+    if (V.n > 1)
+        show_at(V.cur + d, d < 0);
 }
 
 /* turned a quarter: right (clockwise) or left */
@@ -183,6 +238,27 @@ static void turn(int right)
     sx_widget_redraw(V.view);
 }
 
+/* the page as many pixels as it's shown with (at most MAX_SIDE): the view stays where it was */
+static void sharpen_page(SxApp *a, void *d)
+{
+    (void) a, (void) d;
+    V.sharpen = 0;
+    if (!V.pdf || !V.px)
+        return;
+    int longer = V.pw > V.ph ? V.pw : V.ph, want = (int) (longer * V.zoom);
+    if (want > MAX_SIDE)
+        want = MAX_SIDE;
+    if (want <= V.box * 21 / 20)        /* sharp enough already */
+        return;
+    int ow = V.pw;
+    render_page(want);
+    if (!V.px || !ow)
+        return;
+    V.zoom *= (double) ow / V.pw;       /* more pixels, the same size on the screen */
+    clamp();
+    sx_widget_redraw(V.view);
+}
+
 /* bigger or smaller by f, the point at (mx, my) staying where it is */
 static void zoom_at(double f, double mx, double my)
 {
@@ -197,6 +273,11 @@ static void zoom_at(double f, double mx, double my)
     V.fit = 0;
     clamp();
     sx_widget_redraw(V.view);
+    if (V.pdf) {                        /* a page zoomed in: drawn anew, sharper, once the wheel rests */
+        if (V.sharpen)
+            sx_after_cancel(V.app, V.sharpen);
+        V.sharpen = sx_after(V.app, 300, sharpen_page, NULL);
+    }
 }
 
 static void set_full(int on)
@@ -213,6 +294,53 @@ static void set_full(int on)
     e.xclient.data.l[3] = 1;
     XSendEvent(a->dpy, a->root, False, SubstructureRedirectMask | SubstructureNotifyMask, &e);
     XFlush(a->dpy);
+}
+
+/* ---- ‹ › at the sides, in the middle: for those who don't think of the arrow keys ---- */
+static int can_step(void)
+{
+    return V.n > 1 || (V.pdf && V.pages > 1);
+}
+
+static void button_at(SxWidget *w, int side, double *cx, double *cy, double *r)
+{
+    SxApp *a = w->win->app;
+    *r = sx_px(a, 18);
+    *cx = side < 0 ? w->x + sx_px(a, 12) + *r : w->x + w->w - sx_px(a, 12) - *r;
+    *cy = w->y + w->h / 2.0;
+}
+
+static int button_hit(SxWidget *w, int x, int y)        /* x, y in the widget: -1 ‹, 1 ›, 0 none */
+{
+    if (!can_step())
+        return 0;
+    for (int side = -1; side <= 1; side += 2) {
+        double cx, cy, r;
+        button_at(w, side, &cx, &cy, &r);
+        double dx = w->x + x - cx, dy = w->y + y - cy;
+        if (dx * dx + dy * dy <= (r + 4) * (r + 4))
+            return side;
+    }
+    return 0;
+}
+
+static void side_buttons(SxWidget *w, SxCanvas *c)
+{
+    if (!can_step())
+        return;
+    SxApp *a = w->win->app;
+    SxTheme *t = &a->theme;
+    for (int side = -1; side <= 1; side += 2) {
+        double cx, cy, r;
+        button_at(w, side, &cx, &cy, &r);
+        XftColor round, ink;
+        sx_color_mix(a, &t->sidebar, &t->fg, V.hot == side ? 22 : 10, &round);
+        sx_circle(c, &round, cx, cy, r);
+        ink = V.hot == side ? t->fg : t->dim;
+        double s = r * 0.32, lw = sx_px(a, 2) > 1 ? sx_px(a, 2) : 2;
+        sx_line(c, &ink, cx + side * -s * 0.5, cy - s, cx + side * s * 0.5, cy, lw);
+        sx_line(c, &ink, cx + side * s * 0.5, cy, cx + side * -s * 0.5, cy + s, lw);
+    }
 }
 
 /* ---- the view: the picture, and a quiet line about it ---- */
@@ -238,10 +366,14 @@ static void view_paint(SxWidget *w, SxCanvas *c)
     if (cw > 0 && chh > 0)
         XRenderComposite(a->dpy, PictOpOver, V.img->pic, None, c->pic, cx - x, cy - y, 0, 0, cx, cy, (unsigned) cw,
                          (unsigned) chh);
+    side_buttons(w, c);
     if (!V.full) {                      /* which one, how big, how far zoomed: quietly, bottom left */
         char info[200];
-        snprintf(info, sizeof info, "%d / %d   ·   %d × %d   ·   %d %%", V.cur + 1, V.n, V.pw, V.ph,
-                 (int) lround(V.zoom * 100));
+        if (V.pdf)
+            snprintf(info, sizeof info, _("page %d / %d"), V.page, V.pages);
+        else
+            snprintf(info, sizeof info, "%d / %d   ·   %d × %d   ·   %d %%", V.cur + 1, V.n, V.pw, V.ph,
+                     (int) lround(V.zoom * 100));
         XftFont *f = a->font_small ? a->font_small : a->font;
         int pad = sx_px(a, 8), th = sx_font_height(f);
         XftColor band;
@@ -322,11 +454,24 @@ static void context_menu(void)
 }
 
 /* ---- mouse and keys ---- */
+static void view_motion(SxWidget *w, int x, int y)
+{
+    int hot = button_hit(w, x, y);
+    if (hot != V.hot) {
+        V.hot = hot;
+        sx_widget_redraw(w);
+    }
+}
+
 static void view_press(SxWidget *w, int x, int y, int button)
 {
-    (void) w;
     if (button == 3) {
         context_menu();
+        return;
+    }
+    int side = button == 1 ? button_hit(w, x, y) : 0;
+    if (side) {
+        step(side);
         return;
     }
     if (button == 1) {
@@ -372,16 +517,26 @@ static int view_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
     }
     switch (ks) {
     case XK_Right: case XK_space: case XK_Page_Down: case XK_KP_Page_Down:
-        show(V.cur + 1);
+        step(1);
         return 1;
     case XK_Left: case XK_BackSpace: case XK_Page_Up: case XK_KP_Page_Up:
-        show(V.cur - 1);
+        step(-1);
         return 1;
-    case XK_Home:
-        show(0);
+    case XK_Home:                       /* a PDF: its first page; else the folder's first */
+        if (V.pdf && V.page > 1) {
+            V.page = 2;
+            step(-1);
+        } else {
+            show(0);
+        }
         return 1;
     case XK_End:
-        show(V.n - 1);
+        if (V.pdf && V.page < V.pages) {
+            V.page = V.pages - 1;
+            step(1);
+        } else {
+            show_at(V.n - 1, 1);
+        }
         return 1;
     case XK_plus: case XK_equal: case XK_KP_Add:
         zoom_at(1.25, w->w / 2.0, w->h / 2.0);
@@ -417,7 +572,8 @@ static int view_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
 }
 
 static const SxClass VIEW = { .name = "picture", .paint = view_paint, .press = view_press, .drag = view_drag,
-                              .release = view_release, .scroll = view_scroll, .key = view_key };
+                              .release = view_release, .scroll = view_scroll, .key = view_key,
+                              .motion = view_motion };
 
 static void layout(SxWindow *w, void *d)
 {
@@ -434,7 +590,7 @@ static void layout(SxWindow *w, void *d)
 int main(int argc, char **argv)
 {
     if (argc > 1 && (!strcmp(argv[1], "-h") || !strcmp(argv[1], "--help"))) {
-        printf("usage: slynxview PICTURE | FOLDER\n  a picture, and the others of its folder one key away\n");
+        printf("usage: slynxview PICTURE | FOLDER | FILE.pdf\n  a picture, and the others of its folder one key away; a PDF's pages\n");
         return 0;
     }
     char real[PATH_MAX];

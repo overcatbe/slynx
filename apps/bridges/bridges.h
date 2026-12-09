@@ -13,6 +13,7 @@
  *   gtk.c        the colours for GTK 3 and 4: named colours in gtk-3.0/gtk.css and gtk-4.0/gtk.css
  *   qt.c         the colours and fonts for Qt and KDE programs: ~/.config/kdeglobals
  *   xsettings.c  the live channel to GTK programs: theme, font, how text is drawn (slynx-wm runs it)
+ *   icons.c      slynx's icons with their colours written in, for GTK and Qt (gtk-icons = on)
  *
  * slynx-wm runs them all whenever a theme is saved (it hears _SLYNX_THEME), and at its start. */
 #ifndef SLYNX_BRIDGES_H
@@ -26,7 +27,9 @@ int bridge_xft(void);
 int bridge_fontconfig(void);
 
 int bridge_gtk(SxApp *a);                   /* gtk-3.0/gtk.css and gtk-4.0/gtk.css; 0 = couldn't write */
-int bridge_qt(SxApp *a);                    /* ~/.config/kdeglobals; 0 = couldn't write */
+int bridge_qt(SxApp *a);                    /* ~/.config/kdeglobals + color-schemes/slynx.colors; 0 = couldn't write */
+int bridge_icons(SxApp *a);                 /* the coloured copy of slynx's icons (or it goes); 0 = couldn't */
+const char *bridge_icon_theme(SxApp *a);    /* the icon theme GTK and Qt get: slynx-colors, else slynx's own choice */
 int bridge_xsettings_start(SxApp *a);       /* 0: another manager runs (or we couldn't) */
 void bridge_xsettings_update(SxApp *a);     /* the theme changed: tell GTK programs */
 

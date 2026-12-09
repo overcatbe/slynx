@@ -117,6 +117,9 @@ APPS = {
     'slynxsvg': 'M5 25 L12 9 L20 19 L27 7 M3.5 23.5 H6.5 V26.5 H3.5 Z M10.5 7.5 H13.5 V10.5 H10.5 Z M18.5 17.5 H21.5 V20.5 H18.5 Z M25.5 5.5 H28.5 V8.5 H25.5 Z',
     'millersx': 'M3 5 H29 V27 H3 Z M11.5 5 V27 M20.5 5 V27 M5.5 11 H9 M14 16 H18 M23 21 H26.5',
     'slynxedit': PAGE + ' M11 14 H21 M11 18 H17 M11 22 H21 M11 26 H15 M20 16 V20',
+    'slynxmail': 'M3 7 H29 V25 H3 Z M3 7 L16 17 L29 7 M21 19 H26 V22.5 H21 Z',       # an envelope with a stamp
+    'slynxdisk': 'M11 3 H21 V9 M11 3 V9 M14 5 V7 M18 5 V7 M8 9 H24 V29 H8 Z M16 14 V23 M12.5 19.5 L16 23 L19.5 19.5',   # a stick, an arrow onto it
+    'slynxcal': 'M4 7 H28 V28 H4 Z M4 13 H28 M10 4 V10 M22 4 V10 M8 17 H11 M14.5 17 H17.5 M21 17 H24 M8 22 H11 M14.5 22 H17.5 M20 20 H25 V25 H20 Z',   # a page of days, one picked
     'edit-select-all': 'M10 8 H22 L27 13 V29 H10 Z M22 8 V13 H27 M5 3 H17 L20 6 M5 3 V24 H10',
     'slynxshot': 'M3 10 V3 H10 M22 3 H29 V10 M29 22 V29 H22 M10 29 H3 V22 M16 10 V22 M10 16 H22',
     'slynxtraffic': 'M11 26 V6 M6 11 L11 6 L16 11 M21 6 V26 M16 21 L21 26 L26 21',
@@ -442,6 +445,7 @@ ACTIONS = {
     'system-shutdown': 'M16 3 V14 M10 7 A11 11 0 1 0 22 7',                             # on at boot (round)
     'appointment-soon': circle(16, 16, 12) + ' M16 9 V16 H22',                          # a clock: jobs (round)
     'edit-copy': 'M11 10 H27 V29 H11 Z M6 23 V3 H21 V7',                               # copy: two pages
+    'window-close': 'M8 8 L24 24 M24 8 L8 24',                                          # close, gone now: ×
     'starred': 'M' + ' L'.join(f'{16 + (12 if i % 2 == 0 else 5) * math.sin(i * math.pi / 5):.2f} '
                                f'{17 - (12 if i % 2 == 0 else 5) * math.cos(i * math.pi / 5):.2f}'
                                for i in range(10)) + ' Z',                                      # keep: a star

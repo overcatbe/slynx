@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=slynxcal
+GenericName=Calendar
+Comment=Your year: lists of dates (birthdays, work …), holidays, times; .ics in and out
+Exec=slynxcal %f
+Icon=slynxcal
+Categories=Office;Calendar;
+MimeType=text/calendar;
+Terminal=false

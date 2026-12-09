@@ -114,6 +114,7 @@ void bridge_all(SxApp *a)
     bridge_fontconfig();
     bridge_xft();
     bridge_gtk(a);
+    bridge_icons(a);                        /* before the two that name it */
     bridge_qt(a);
     bridge_xsettings_update(a);
 }

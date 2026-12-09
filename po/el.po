@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 22:08+0200\n"
+"POT-Creation-Date: 2026-12-09 14:14+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: Greek\n"
@@ -14,24 +14,546 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: apps/cal/main.c:308
+#: apps/cal/main.c:407
 #, c-format
 msgid "%d not fetched yet: slynxsys → slynxcal → Fetch now"
 msgstr "%d δεν έχει έρθει ακόμη: slynxsys → slynxcal → Λήψη τώρα"
 
-#: apps/cal/main.c:320
+#: apps/cal/main.c:419
 #, c-format
 msgid "Holidays: %s, Nager.Date"
 msgstr "Αργίες: %s, Nager.Date"
 
-#: apps/cal/main.c:620
+#: apps/cal/main.c:782 apps/cal/year.c:1211
 msgid "slynxcal"
 msgstr "slynxcal"
 
-#: apps/cal/main.c:628 apps/bar/bar.c:1306 apps/slynxsys/pages/updates.c:694
+#: apps/cal/main.c:791
+msgid "Open the calendar"
+msgstr "Άνοιγμα του ημερολογίου"
+
+#: apps/cal/main.c:793 apps/bar/bar.c:1353 apps/slynxsys/pages/updates.c:694
 #, c-format
 msgid "Open %s"
 msgstr "Άνοιγμα του %s"
+
+#: apps/cal/year.c:216
+msgid "Holidays"
+msgstr "Αργίες"
+
+#: apps/cal/year.c:410
+#, c-format
+msgid "No holidays for %d: slynxsys → slynxcal → Fetch now"
+msgstr "Καμία αργία για το %d: slynxsys → slynxcal → Λήψη τώρα"
+
+#: apps/cal/year.c:453 apps/control/control.c:130
+#, c-format
+msgid "(no title)"
+msgstr "(χωρίς τίτλο)"
+
+#. TRANSLATORS: a button: run it, and from now on without asking (while it is the same file)
+#. TRANSLATORS: buttons: don't open it; open it, and from now on without asking (while it is the
+#. * same file); open it this once
+#. TRANSLATORS: a button: open the script (to read it), not run it
+#: apps/cal/year.c:656 apps/cal/year.c:739 apps/cal/year.c:743
+#: apps/cal/year.c:813 apps/cal/year.c:888 apps/cal/year.c:912
+#: apps/cal/year.c:1015 apps/cal/edit.c:295 apps/cal/edit.c:451
+#: apps/disk/main.c:392 apps/disk/main.c:513 apps/aicovesx/history.c:872
+#: apps/aicovesx/main.c:1312 apps/aicovesx/main.c:2479
+#: apps/aicovesx/main.c:2975 apps/aicovesx/main.c:3013
+#: apps/aicovesx/main.c:3050 apps/aicovesx/talk.c:1040
+#: apps/aicovesx/writewin.c:455 apps/aicovesx/writewin.c:481
+#: apps/aicovesx/writewin.c:715 apps/aicovesx/writewin.c:752
+#: apps/aicovesx/writewin.c:1020 apps/aicovesx/writewin.c:1048
+#: apps/aicovesx/writewin.c:1058 apps/aicovesx/writewin.c:1066
+#: apps/aicovesx/writewin.c:1448 apps/edit/main.c:804 apps/edit/main.c:1383
+#: apps/edit/main.c:1801 apps/edit/main.c:1807 apps/edit/main.c:1816
+#: apps/edit/main.c:2025 apps/vault/import.c:470 apps/vault/import.c:577
+#: apps/vault/import.c:594 apps/files/archive.c:314 apps/files/archive.c:867
+#: apps/files/git.c:413 apps/files/git.c:544 apps/files/main.c:2383
+#: apps/files/main.c:2472 apps/files/main.c:2477 apps/files/main.c:2568
+#: apps/files/main.c:2599 apps/files/main.c:3492 apps/files/main.c:4045
+#: apps/files/main.c:4128 apps/files/main.c:4177 apps/files/openwith.c:151
+#: apps/files/ops.c:711 apps/files/ops.c:712 apps/files/ops.c:903
+#: apps/files/ops.c:964 apps/files/ops.c:974 apps/files/ops.c:1001
+#: apps/files/ops.c:1027 apps/files/ops.c:1036 apps/files/ops.c:1050
+#: apps/files/props.c:604 apps/files/trash.c:357 apps/files/trash.c:373
+#: apps/files/udisks.c:933 apps/keyring/nmagent.c:323
+#: apps/keyring/polagent.c:340 apps/mount/mount.c:463 apps/mount/mount.c:469
+#: apps/mount/mount.c:573 apps/nav/main.c:182 apps/nav/main.c:277
+#: apps/nav/main.c:645 apps/nav/main.c:695 apps/power/main.c:590
+#: apps/shot/shot.c:840 apps/shot/shot.c:1538
+#: apps/slynxsys/pages/workspaces.c:466 apps/slynxsys/pages/keyring.c:269
+#: apps/slynxsys/pages/keyring.c:362 apps/slynxsys/pages/keyring.c:726
+#: apps/slynxsys/pages/vault.c:544 apps/slynxsys/pages/vault.c:578
+#: apps/slynxsys/pages/vault.c:694 apps/slynxsys/pages/vault.c:706
+#: apps/slynxsys/pages/vault.c:811 apps/slynxsys/pages/keys.c:233
+#: apps/slynxsys/pages/menu.c:261 apps/slynxsys/pages/menu.c:451
+#: apps/slynxsys/pages/models.c:544 apps/slynxsys/pages/monitor.c:363
+#: apps/slynxsys/pages/network.c:232 apps/slynxsys/pages/network.c:611
+#: apps/slynxsys/pages/network.c:625 apps/slynxsys/pages/programs.c:115
+#: apps/slynxsys/pages/programs.c:1246 apps/slynxsys/pages/ssh.c:843
+#: apps/slynxsys/pages/terminal.c:489 apps/slynxsys/pages/terminal.c:633
+#: lib/w_font.c:465 lib/w_text.c:957 apps/mail/main.c:1086
+#: apps/mail/main.c:1126 apps/mail/main.c:1678 apps/mail/main.c:2159
+#: apps/mail/main.c:2239
+msgid "Cancel"
+msgstr "Ακύρωση"
+
+#: apps/cal/year.c:656 apps/cal/year.c:813 apps/keyring/main.c:432
+#: apps/slynxsys/pages/wireguard.c:344 apps/slynxsys/xkbdlg.c:168
+msgid "Make it"
+msgstr "Δημιουργία"
+
+#: apps/cal/year.c:657 apps/cal/year.c:814
+msgid "A new list"
+msgstr "Μια νέα λίστα"
+
+#: apps/cal/year.c:657
+msgid "Your dates go into a list (Birthdays, Work …). Its name:"
+msgstr ""
+"Οι ημερομηνίες σας μπαίνουν σε μια λίστα (Γενέθλια, Δουλειά …). Το όνομά της:"
+
+#: apps/cal/year.c:658 apps/slynxsys/pages/appearance.c:1828
+msgid "Dates"
+msgstr "Ημερομηνίες"
+
+#: apps/cal/year.c:719 apps/cal/year.c:984
+#, c-format
+msgid "Couldn't save “%s”: %s"
+msgstr "Δεν αποθηκεύτηκε το «%s»: %s"
+
+#: apps/cal/year.c:738
+#, c-format
+msgid "“%s” repeats. Delete it on this day only, or all of it?"
+msgstr "Το «%s» επαναλαμβάνεται. Διαγραφή μόνο αυτή τη μέρα ή όλο;"
+
+#: apps/cal/year.c:739
+msgid "All of it"
+msgstr "Όλο"
+
+#: apps/cal/year.c:739
+msgid "This day"
+msgstr "Αυτή τη μέρα"
+
+#: apps/cal/year.c:740 apps/cal/year.c:743 apps/cal/year.c:744
+#: apps/cal/year.c:912 apps/cal/year.c:1250 apps/cal/edit.c:295
+#: apps/cal/edit.c:297 apps/aicovesx/history.c:911 apps/aicovesx/jobwin.c:621
+#: apps/aicovesx/main.c:2479 apps/aicovesx/main.c:2484
+#: apps/aicovesx/main.c:3050 apps/aicovesx/main.c:3055
+#: apps/aicovesx/main.c:3535 apps/aicovesx/writewin.c:752
+#: apps/aicovesx/writewin.c:755 apps/aicovesx/writewin.c:1066
+#: apps/aicovesx/writewin.c:1673 apps/files/ops.c:1001 apps/files/ops.c:1027
+#: apps/files/trash.c:357 apps/slynxsys/pages/appearance.c:1044
+#: apps/slynxsys/pages/appearance.c:1383 apps/slynxsys/pages/input.c:60
+#: apps/slynxsys/pages/keyring.c:362 apps/slynxsys/pages/keyring.c:375
+#: apps/slynxsys/pages/keyring.c:726 apps/slynxsys/pages/vault.c:36
+#: apps/slynxsys/pages/vault.c:578 apps/slynxsys/pages/models.c:204
+#: apps/slynxsys/pages/models.c:544 apps/slynxsys/pages/models.c:546
+#: apps/slynxsys/pages/terminal.c:633 apps/slynxsys/pages/terminal.c:635
+#: apps/slynxsys/pages/terminal.c:709 apps/slynxsys/tooldlg.c:309
+msgid "Delete"
+msgstr "Διαγραφή"
+
+#: apps/cal/year.c:742
+#, c-format
+msgid "Delete “%s”?"
+msgstr "Διαγραφή του «%s»;"
+
+#: apps/cal/year.c:771 apps/cal/year.c:1248 apps/aicovesx/main.c:3078
+#: apps/aicovesx/writewin.c:1690
+msgid "Edit…"
+msgstr "Επεξεργασία…"
+
+#: apps/cal/year.c:772 apps/cal/year.c:926 apps/cal/edit.c:448
+#: apps/aicovesx/main.c:3081
+msgid "Delete…"
+msgstr "Διαγραφή…"
+
+#: apps/cal/year.c:791
+msgid "Couldn't make the list"
+msgstr "Η λίστα δεν δημιουργήθηκε"
+
+#: apps/cal/year.c:814
+msgid "Its name (Birthdays, Friends, Work …):"
+msgstr "Το όνομά της (Γενέθλια, Φίλοι, Δουλειά …):"
+
+#: apps/cal/year.c:827 apps/cal/year.c:840
+msgid "Couldn't save the list"
+msgstr "Η λίστα δεν αποθηκεύτηκε"
+
+#: apps/cal/year.c:859
+#, c-format
+msgid "Couldn't export to %s: %s"
+msgstr "Η εξαγωγή στο %s απέτυχε: %s"
+
+#: apps/cal/year.c:861
+#, c-format
+msgid "Exported: %s"
+msgstr "Εξήχθη: %s"
+
+#: apps/cal/year.c:872
+msgid "Couldn't move the list to the Trash"
+msgstr "Η λίστα δεν μπήκε στον κάδο"
+
+#: apps/cal/year.c:876
+#, c-format
+msgid "“%s” is in the Trash."
+msgstr "Το «%s» είναι στον κάδο."
+
+#: apps/cal/year.c:888 apps/cal/year.c:889 apps/aicovesx/writewin.c:1058
+#: apps/aicovesx/writewin.c:1060 apps/edit/main.c:1807 apps/edit/main.c:1809
+#: apps/files/ops.c:1050 apps/files/ops.c:1054 apps/slynxsys/pages/menu.c:451
+#: apps/slynxsys/pages/programs.c:1246
+msgid "Rename"
+msgstr "Μετονομασία"
+
+#: apps/cal/year.c:889
+msgid "The list's new name:"
+msgstr "Το νέο όνομα της λίστας:"
+
+#: apps/cal/year.c:909
+#, c-format
+msgid "Move the list “%s” and its %d date to the Trash?"
+msgid_plural "Move the list “%s” and its %d dates to the Trash?"
+msgstr[0] "Να μπει η λίστα «%s» και η %d ημερομηνία της στον κάδο;"
+msgstr[1] "Να μπει η λίστα «%s» και οι %d ημερομηνίες της στον κάδο;"
+
+#: apps/cal/year.c:914
+msgid "Delete the list"
+msgstr "Διαγραφή της λίστας"
+
+#: apps/cal/year.c:922 apps/aicovesx/writewin.c:1095 apps/edit/main.c:1853
+#: apps/slynxsys/pages/menu.c:480 apps/slynxsys/pages/programs.c:1272
+msgid "Rename…"
+msgstr "Μετονομασία…"
+
+#: apps/cal/year.c:923
+msgid "Colour…"
+msgstr "Χρώμα…"
+
+#: apps/cal/year.c:924 apps/aicovesx/writewin.c:1021
+#: apps/aicovesx/writewin.c:1094 apps/slynxsys/pages/appearance.c:1377
+#: apps/slynxsys/pages/vault.c:761 apps/slynxsys/pages/terminal.c:708
+msgid "Export…"
+msgstr "Εξαγωγή…"
+
+#: apps/cal/year.c:945 apps/cal/year.c:997
+msgid "Couldn't read the file"
+msgstr "Το αρχείο δεν διαβάστηκε"
+
+#: apps/cal/year.c:986
+#, c-format
+msgid "“%s”: %d date imported."
+msgid_plural "“%s”: %d dates imported."
+msgstr[0] "«%s»: εισήχθη %d ημερομηνία."
+msgstr[1] "«%s»: εισήχθησαν %d ημερομηνίες."
+
+#: apps/cal/year.c:1010
+#, c-format
+msgid "“%s” isn't a calendar file."
+msgstr "Το «%s» δεν είναι αρχείο ημερολογίου."
+
+#: apps/cal/year.c:1014
+#, c-format
+msgid "Import the dates of “%s” as a new list?"
+msgstr "Εισαγωγή των ημερομηνιών του «%s» ως νέα λίστα;"
+
+#: apps/cal/year.c:1015 apps/cal/year.c:1016 apps/aicovesx/writewin.c:1414
+#: apps/aicovesx/writewin.c:1446
+msgid "Import"
+msgstr "Εισαγωγή"
+
+#: apps/cal/year.c:1225
+msgid "New list…"
+msgstr "Νέα λίστα…"
+
+#: apps/cal/year.c:1227
+msgid "Import .ics…"
+msgstr "Εισαγωγή .ics…"
+
+#: apps/cal/year.c:1231
+msgid "The year before (Page Up)"
+msgstr "Η προηγούμενη χρονιά (Page Up)"
+
+#: apps/cal/year.c:1235
+msgid "The year after (Page Down)"
+msgstr "Η επόμενη χρονιά (Page Down)"
+
+#: apps/cal/year.c:1236
+msgid "Today"
+msgstr "Σήμερα"
+
+#: apps/cal/year.c:1238 apps/files/main.c:4145
+#: apps/slynxsys/pages/terminal.c:804
+msgid "Home"
+msgstr "Προσωπικός φάκελος"
+
+#: apps/cal/year.c:1245
+msgid "Add…"
+msgstr "Προσθήκη…"
+
+#: apps/cal/year.c:1247
+msgid "A date on this day (Enter, or a double click on the day)"
+msgstr "Μια ημερομηνία αυτή τη μέρα (Enter, ή διπλό κλικ στη μέρα)"
+
+#: apps/cal/edit.c:126
+msgid "The day: as 2027-03-14."
+msgstr "Η μέρα: όπως 2027-03-14."
+
+#: apps/cal/edit.c:132
+msgid "The last day: as 2027-03-16, or empty for one day."
+msgstr "Η τελευταία μέρα: όπως 2027-03-16, ή κενό για μία μέρα."
+
+#: apps/cal/edit.c:136
+msgid "The last day is before the first."
+msgstr "Η τελευταία μέρα είναι πριν από την πρώτη."
+
+#: apps/cal/edit.c:142
+msgid "The times: as 14:00."
+msgstr "Οι ώρες: όπως 14:00."
+
+#: apps/cal/edit.c:146
+msgid "It ends before it begins."
+msgstr "Τελειώνει πριν αρχίσει."
+
+#: apps/cal/edit.c:181
+msgid "Which list?"
+msgstr "Ποια λίστα;"
+
+#: apps/cal/edit.c:189
+msgid "This date is gone (deleted meanwhile)."
+msgstr "Αυτή η ημερομηνία δεν υπάρχει πια (διαγράφηκε στο μεταξύ)."
+
+#: apps/cal/edit.c:202
+msgid "A title, please."
+msgstr "Έναν τίτλο, παρακαλώ."
+
+#: apps/cal/edit.c:215 apps/cal/edit.c:233 apps/cal/edit.c:280
+#: apps/aicovesx/editor.c:447 apps/aicovesx/jobwin.c:379
+#, c-format
+msgid "Couldn't save: %s"
+msgstr "Η αποθήκευση απέτυχε: %s"
+
+#: apps/cal/edit.c:245
+#, c-format
+msgid "Saved in “%s”, but couldn't take it out of “%s”: %s"
+msgstr "Αποθηκεύτηκε στο «%s», αλλά δεν βγήκε από το «%s»: %s"
+
+#: apps/cal/edit.c:293
+#, c-format
+msgid "Delete “%s”%s?"
+msgstr "Διαγραφή του «%s»%s;"
+
+#: apps/cal/edit.c:294
+msgid " and every time it repeats"
+msgstr " και κάθε επανάληψής του"
+
+#: apps/cal/edit.c:400
+msgid "A date"
+msgstr "Μια ημερομηνία"
+
+#: apps/cal/edit.c:400
+msgid "A new date"
+msgstr "Μια νέα ημερομηνία"
+
+#: apps/cal/edit.c:406 apps/aicovesx/history.c:874
+#: apps/slynxsys/pages/programs.c:1673 apps/slynxsys/pages/terminal.c:796
+msgid "Title"
+msgstr "Τίτλος"
+
+#: apps/cal/edit.c:406
+msgid "List"
+msgstr "Λίστα"
+
+#: apps/cal/edit.c:406 apps/aicovesx/jobwin.c:749
+msgid "Day"
+msgstr "Μέρα"
+
+#: apps/cal/edit.c:406 apps/aicovesx/jobwin.c:761
+msgid "Time"
+msgstr "Ώρα"
+
+#: apps/cal/edit.c:406
+msgid "Last day"
+msgstr "Τελευταία μέρα"
+
+#: apps/cal/edit.c:406
+msgid "Repeats"
+msgstr "Επανάληψη"
+
+#: apps/cal/edit.c:407
+msgid "Note"
+msgstr "Σημείωση"
+
+#: apps/cal/edit.c:410
+msgid "Anna's birthday, the dentist …"
+msgstr "Γενέθλια της Άννας, ο οδοντίατρος …"
+
+#: apps/cal/edit.c:422
+msgid "All day"
+msgstr "Όλη μέρα"
+
+#: apps/cal/edit.c:435
+msgid "the same day"
+msgstr "η ίδια μέρα"
+
+#: apps/cal/edit.c:436 apps/slynxsys/pages/programs.c:498
+#: apps/traffic/main.c:606 apps/traffic/main.c:621 apps/traffic/main.c:622
+msgid "Never"
+msgstr "Ποτέ"
+
+#: apps/cal/edit.c:437
+msgid "Every day"
+msgstr "Κάθε μέρα"
+
+#: apps/cal/edit.c:438
+msgid "Every week"
+msgstr "Κάθε εβδομάδα"
+
+#: apps/cal/edit.c:439
+msgid "Every month"
+msgstr "Κάθε μήνα"
+
+#: apps/cal/edit.c:440
+msgid "Every year"
+msgstr "Κάθε χρόνο"
+
+#: apps/cal/edit.c:441
+msgid "As in the file (shown once)"
+msgstr "Όπως στο αρχείο (φαίνεται μία φορά)"
+
+#: apps/cal/edit.c:443
+msgid "Count the years (birthdays, anniversaries): “Anna (36)”"
+msgstr "Μέτρημα των χρόνων (γενέθλια, επέτειοι): «Άννα (36)»"
+
+#. TRANSLATORS: a button: take the chosen file or folder
+#: apps/cal/edit.c:453 apps/aicovesx/editor.c:492 apps/aicovesx/editor.c:755
+#: apps/aicovesx/editor.c:951 apps/aicovesx/history.c:872
+#: apps/aicovesx/jobwin.c:444 apps/aicovesx/jobwin.c:799
+#: apps/aicovesx/main.c:1309 apps/aicovesx/main.c:1350
+#: apps/aicovesx/memwin.c:318 apps/aicovesx/memwin.c:388
+#: apps/aicovesx/never.c:267 apps/edit/main.c:1383 apps/files/main.c:4130
+#: apps/shot/shot.c:1504 apps/slynxsys/conndlg.c:427
+#: apps/slynxsys/pages/appearance.c:630 apps/slynxsys/pages/appearance.c:649
+#: apps/slynxsys/pages/appearance.c:1555 apps/slynxsys/pages/vault.c:543
+#: apps/slynxsys/pages/models.c:1384 apps/slynxsys/pages/programs.c:703
+#: apps/slynxsys/pages/terminal.c:489 apps/slynxsys/pages/updates.c:645
+#: apps/slynxsys/tooldlg.c:312 apps/slynxsys/xkbdlg.c:98 apps/mail/main.c:2237
+msgid "Save"
+msgstr "Αποθήκευση"
+
+#: apps/cal/edit.c:455 apps/mail/compose.c:964
+msgid "Ctrl+Enter"
+msgstr "Ctrl+Enter"
+
+#: apps/disk/main.c:198
+msgid "SD card"
+msgstr "Κάρτα SD"
+
+#: apps/disk/main.c:198
+msgid "USB stick"
+msgstr "USB stick"
+
+#: apps/disk/main.c:222
+msgid "No stick plugged in"
+msgstr "Δεν υπάρχει συνδεδεμένο stick"
+
+#: apps/disk/main.c:254
+msgid "Not written: no password."
+msgstr "Δεν γράφτηκε: κανένας κωδικός."
+
+#: apps/disk/main.c:254
+msgid "Stopped: the stick is half written."
+msgstr "Σταμάτησε: το stick είναι μισογραμμένο."
+
+#: apps/disk/main.c:272 apps/keyring/polagent.c:225
+msgid "Checking…"
+msgstr "Έλεγχος…"
+
+#: apps/disk/main.c:272
+msgid "Writing…"
+msgstr "Εγγραφή…"
+
+#: apps/disk/main.c:281
+msgid "Checking:"
+msgstr "Έλεγχος:"
+
+#: apps/disk/main.c:281
+msgid "Writing:"
+msgstr "Εγγραφή:"
+
+#: apps/disk/main.c:286
+msgid "Done: written and checked."
+msgstr "Έτοιμο: γράφτηκε και ελέγχθηκε."
+
+#: apps/disk/main.c:289
+#, c-format
+msgid "Not written: %s"
+msgstr "Δεν γράφτηκε: %s"
+
+#: apps/disk/main.c:321 apps/disk/main.c:345
+msgid "Couldn't start writing."
+msgstr "Η εγγραφή δεν ξεκίνησε."
+
+#: apps/disk/main.c:355
+msgid "Password…"
+msgstr "Κωδικός…"
+
+#: apps/disk/main.c:374
+msgid "Choose an image."
+msgstr "Επιλέξτε μια εικόνα."
+
+#: apps/disk/main.c:383
+#, c-format
+msgid "Image %s, stick only %s."
+msgstr "Εικόνα %s, stick μόνο %s."
+
+#: apps/disk/main.c:391
+#, c-format
+msgid ""
+"Everything on %s will be erased.\n"
+"Write “%s” onto it?"
+msgstr "Όλα στο %s θα σβηστούν.\nΕγγραφή του «%s» σε αυτό;"
+
+#: apps/disk/main.c:392
+msgid "Erase and write"
+msgstr "Σβήσιμο και εγγραφή"
+
+#: apps/disk/main.c:394
+msgid "Write to USB stick"
+msgstr "Εγγραφή σε USB stick"
+
+#: apps/disk/main.c:402
+msgid "Stopping…"
+msgstr "Διακοπή…"
+
+#: apps/disk/main.c:491
+msgid "slynxdisk"
+msgstr "slynxdisk"
+
+#: apps/disk/main.c:497
+msgid "Image"
+msgstr "Εικόνα"
+
+#: apps/disk/main.c:501
+msgid "ISO or .img"
+msgstr "ISO ή .img"
+
+#: apps/disk/main.c:502 apps/aicovesx/editor.c:787 apps/files/archive.c:848
+#: apps/slynxsys/bind.c:628 apps/slynxsys/pages/appearance.c:388
+#: apps/slynxsys/pages/appearance.c:1619 apps/slynxsys/pages/programs.c:713
+#: apps/slynxsys/sshkeygen.c:871 apps/slynxsys/tooldlg.c:274
+msgid "Choose…"
+msgstr "Επιλογή…"
+
+#: apps/disk/main.c:504
+msgid "Stick"
+msgstr "Stick"
+
+#: apps/disk/main.c:511 apps/mail/main.c:2537
+msgid "Write…"
+msgstr "Σύνταξη…"
 
 #: apps/aicovesx/chat.c:238 apps/aicovesx/main.c:2588 apps/aicovesx/main.c:3554
 #: apps/aicovesx/persona.c:40
@@ -102,7 +624,7 @@ msgstr ""
 
 #: apps/aicovesx/editor.c:36 apps/aicovesx/writewin.c:1705
 #: apps/control/control.c:801 apps/control/control.c:804
-#: apps/slynxsys/pages/hardware.c:216 apps/slynxsys/pages/models.c:1347
+#: apps/slynxsys/pages/hardware.c:216 apps/slynxsys/pages/models.c:1348
 msgid "Memory"
 msgstr "Μνήμη"
 
@@ -160,14 +682,9 @@ msgstr "ο αριθμός"
 msgid "all models"
 msgstr "Εύρεση μοντέλων"
 
-#: apps/aicovesx/editor.c:447 apps/aicovesx/jobwin.c:379
-#, fuzzy, c-format
-msgid "Couldn't save: %s"
-msgstr "Δεν ήταν δυνατή η αποθήκευση του %s."
-
 #: apps/aicovesx/editor.c:452 apps/slynxsys/net.c:836 apps/slynxsys/net.c:946
 #: apps/slynxsys/net.c:949 apps/slynxsys/pages/menu.c:604
-#: apps/slynxsys/pages/models.c:1189
+#: apps/slynxsys/pages/models.c:1190
 msgid "Saved."
 msgstr "Αποθηκεύτηκε."
 
@@ -191,98 +708,82 @@ msgstr "Διατήρηση"
 msgid "Don't save"
 msgstr "Δεν αποθηκεύτηκε"
 
-#. TRANSLATORS: a button: take the chosen file or folder
-#: apps/aicovesx/editor.c:492 apps/aicovesx/editor.c:756
-#: apps/aicovesx/editor.c:952 apps/aicovesx/history.c:872
-#: apps/aicovesx/jobwin.c:444 apps/aicovesx/jobwin.c:799
-#: apps/aicovesx/main.c:1309 apps/aicovesx/main.c:1350
-#: apps/aicovesx/memwin.c:318 apps/aicovesx/memwin.c:388
-#: apps/aicovesx/never.c:267 apps/edit/main.c:1297 apps/files/main.c:4122
-#: apps/shot/shot.c:1504 apps/slynxsys/conndlg.c:427
-#: apps/slynxsys/pages/appearance.c:630 apps/slynxsys/pages/appearance.c:649
-#: apps/slynxsys/pages/appearance.c:1555 apps/slynxsys/pages/vault.c:543
-#: apps/slynxsys/pages/models.c:1383 apps/slynxsys/pages/programs.c:678
-#: apps/slynxsys/pages/terminal.c:489 apps/slynxsys/pages/updates.c:645
-#: apps/slynxsys/tooldlg.c:312 apps/slynxsys/xkbdlg.c:98
-msgid "Save"
-msgstr "Αποθήκευση"
-
 #: apps/aicovesx/editor.c:495
 #, fuzzy, c-format
 msgid "%s isn't saved."
 msgstr "Το «%s» αποθηκεύτηκε."
 
-#: apps/aicovesx/editor.c:498 apps/aicovesx/jobwin.c:445 apps/edit/main.c:1298
-#: apps/edit/main.c:1957
+#: apps/aicovesx/editor.c:498 apps/aicovesx/jobwin.c:445 apps/edit/main.c:1384
+#: apps/edit/main.c:2026
 msgid "Not saved"
 msgstr "Δεν αποθηκεύτηκε"
 
-#: apps/aicovesx/editor.c:663
+#: apps/aicovesx/editor.c:662
 msgid ""
 "None yet: 👍 and 👎 under its answers count here, for the model that wrote "
 "them."
 msgstr ""
 
-#: apps/aicovesx/editor.c:712 apps/aicovesx/never.c:237
+#: apps/aicovesx/editor.c:711 apps/aicovesx/never.c:237
 #: apps/slynxsys/pages/ssh.c:1005
 msgid "Couldn't save it."
 msgstr "Δεν ήταν δυνατή η αποθήκευση."
 
-#: apps/aicovesx/editor.c:726
+#: apps/aicovesx/editor.c:725
 #, fuzzy
 msgid "File access for the AIs"
 msgstr "Ο κωδικός για τον κοινόχρηστο φάκελο:"
 
-#: apps/aicovesx/editor.c:737
+#: apps/aicovesx/editor.c:736
 msgid ""
 "For the personas that have file access (persona window, Files). One folder a "
 "line."
 msgstr ""
 
-#: apps/aicovesx/editor.c:738
+#: apps/aicovesx/editor.c:737
 msgid "May read"
 msgstr ""
 
-#: apps/aicovesx/editor.c:741
+#: apps/aicovesx/editor.c:740
 msgid "May also write in"
 msgstr ""
 
-#: apps/aicovesx/editor.c:742
+#: apps/aicovesx/editor.c:741
 msgid ""
 "Folders they may create and change text files in. Every single change is "
 "shown to you in the chat and only happens after your OK; the old version is "
 "kept."
 msgstr ""
 
-#: apps/aicovesx/editor.c:746
+#: apps/aicovesx/editor.c:745
 #, fuzzy
 msgid "System files"
 msgstr "Σύστημα"
 
-#: apps/aicovesx/editor.c:747
+#: apps/aicovesx/editor.c:746
 #, fuzzy
 msgid "May read system files"
 msgstr "Δημιουργία αρχείου"
 
-#: apps/aicovesx/editor.c:749
+#: apps/aicovesx/editor.c:748
 msgid ""
 "Read only: /etc, /var/log, /proc, /sys, /usr, /boot and the like, so a model "
 "can look at the machine and explain. They can never be changed, and no "
 "commands are run."
 msgstr ""
 
-#: apps/aicovesx/editor.c:751
+#: apps/aicovesx/editor.c:750
 #, fuzzy
 msgid "Never read"
 msgstr "Ποτέ"
 
-#: apps/aicovesx/editor.c:752
+#: apps/aicovesx/editor.c:751
 msgid ""
 "On top of what is always off limits (keys, password stores, browser "
 "profiles): more folders, or name patterns such as *.sql."
 msgstr ""
 
-#: apps/aicovesx/editor.c:782 apps/aicovesx/jobwin.c:736
+#: apps/aicovesx/editor.c:781 apps/aicovesx/jobwin.c:736
 msgid "its name"
 msgstr "το όνομά του"
 
@@ -290,148 +791,141 @@ msgstr "το όνομά του"
 #. TRANSLATORS: the trash window's sort order choices
 #. TRANSLATORS: the headers of the Details list in the preview
 #. TRANSLATORS: row names in the Properties window (Size: how big; Where: the folder it's in; Free: room on its disk)
-#: apps/aicovesx/editor.c:786 apps/aicovesx/jobwin.c:739 apps/files/main.c:1185
-#: apps/files/main.c:1371 apps/files/main.c:4182 apps/files/preview.c:902
-#: apps/files/props.c:690 apps/nav/main.c:274 apps/slynxsys/pages/keyring.c:832
-#: apps/slynxsys/pages/vault.c:530 apps/slynxsys/pages/models.c:1343
+#: apps/aicovesx/editor.c:785 apps/aicovesx/jobwin.c:739 apps/files/main.c:1190
+#: apps/files/main.c:1376 apps/files/main.c:4190 apps/files/preview.c:902
+#: apps/files/props.c:690 apps/nav/main.c:274 apps/slynxsys/pages/keyring.c:833
+#: apps/slynxsys/pages/vault.c:530 apps/slynxsys/pages/models.c:1344
 #: apps/slynxsys/pages/network.c:605 apps/slynxsys/pages/remote.c:389
-#: apps/slynxsys/pages/updates.c:725 apps/slynxsys/pages/wireguard.c:333
+#: apps/slynxsys/pages/updates.c:726 apps/slynxsys/pages/wireguard.c:333
 #: apps/slynxsys/sshkeygen.c:867 apps/slynxsys/tooldlg.c:250
-#: apps/slynxsys/xkbdlg.c:164
+#: apps/slynxsys/xkbdlg.c:164 apps/mail/main.c:2195
 msgid "Name"
 msgstr "Όνομα"
 
-#: apps/aicovesx/editor.c:788 apps/files/archive.c:848 apps/slynxsys/bind.c:628
-#: apps/slynxsys/pages/appearance.c:388 apps/slynxsys/pages/appearance.c:1619
-#: apps/slynxsys/pages/programs.c:688 apps/slynxsys/sshkeygen.c:871
-#: apps/slynxsys/tooldlg.c:274
-msgid "Choose…"
-msgstr "Επιλογή…"
-
-#: apps/aicovesx/editor.c:790
+#: apps/aicovesx/editor.c:789
 #, fuzzy
 msgid "No picture"
 msgstr "χωρίς εικόνα"
 
-#: apps/aicovesx/editor.c:793 apps/aicovesx/picwin.c:127
+#: apps/aicovesx/editor.c:792 apps/aicovesx/picwin.c:127
 #: apps/slynxsys/pages/appearance.c:1623
 msgid "Picture"
 msgstr "Εικόνα"
 
 #. TRANSLATORS: Compress window, how hard it packs: None = stored as they are (zip and 7z only)
-#: apps/aicovesx/editor.c:806 apps/aicovesx/editor.c:826
+#: apps/aicovesx/editor.c:805 apps/aicovesx/editor.c:825
 #: apps/aicovesx/picwin.c:170 apps/files/archive.c:547
-#: apps/slynxsys/pages/appearance.c:1746 apps/slynxsys/pages/appearance.c:1749
-#: apps/slynxsys/pages/programs.c:889 apps/slynxsys/pages/programs.c:1582
+#: apps/slynxsys/pages/appearance.c:1751 apps/slynxsys/pages/appearance.c:1754
+#: apps/slynxsys/pages/programs.c:914 apps/slynxsys/pages/programs.c:1607
 msgid "None"
 msgstr "Κανένα"
 
-#: apps/aicovesx/editor.c:811 apps/aicovesx/picwin.c:179
+#: apps/aicovesx/editor.c:810 apps/aicovesx/picwin.c:179
 msgid "trigger word"
 msgstr ""
 
-#: apps/aicovesx/editor.c:816 apps/aicovesx/picwin.c:182
+#: apps/aicovesx/editor.c:815 apps/aicovesx/picwin.c:182
 msgid "LoRA"
 msgstr ""
 
-#: apps/aicovesx/editor.c:831 apps/aicovesx/jobwin.c:776
+#: apps/aicovesx/editor.c:830 apps/aicovesx/jobwin.c:776
 #: apps/aicovesx/main.c:2588 apps/aicovesx/main.c:3554
 #: apps/slynxsys/pages/aihelp.c:336 apps/slynxsys/pages/pages.c:74
 msgid "Voice"
 msgstr "Φωνή"
 
-#: apps/aicovesx/editor.c:834
+#: apps/aicovesx/editor.c:833
 msgid "No access to the files of this machine"
 msgstr ""
 
-#: apps/aicovesx/editor.c:835
+#: apps/aicovesx/editor.c:834
 msgid "May read files (what File access allows)"
 msgstr ""
 
-#: apps/aicovesx/editor.c:836
+#: apps/aicovesx/editor.c:835
 msgid "May read files, and write after asking you each time"
 msgstr ""
 
-#: apps/aicovesx/editor.c:839 apps/files/props.c:582
+#: apps/aicovesx/editor.c:838 apps/files/props.c:582
 #: apps/slynxsys/pages/docs.c:870 apps/slynxsys/pages/web.c:549
 msgid "Files"
 msgstr "Αρχεία"
 
-#: apps/aicovesx/editor.c:840
+#: apps/aicovesx/editor.c:839
 msgid "File access…"
 msgstr ""
 
-#: apps/aicovesx/editor.c:842
+#: apps/aicovesx/editor.c:841
 #, fuzzy
 msgid "Its own folder…"
 msgstr "Νέος φάκελος…"
 
-#: apps/aicovesx/editor.c:846
+#: apps/aicovesx/editor.c:845
 msgid ""
 "Reading and writing happen through the chat's file tools. It can never run "
 "commands. Its own folder: put files for it into \"knowledge\"; it keeps what "
 "it should remember in \"notes\"."
 msgstr ""
 
-#: apps/aicovesx/editor.c:852
+#: apps/aicovesx/editor.c:851
 msgid "Who it is and how it talks."
 msgstr ""
 
-#: apps/aicovesx/editor.c:858
+#: apps/aicovesx/editor.c:857
 #, fuzzy
 msgid "One memory per line."
 msgstr "Δική της μνήμη"
 
-#: apps/aicovesx/editor.c:870 apps/aicovesx/main.c:544
+#: apps/aicovesx/editor.c:869 apps/aicovesx/main.c:544
 msgid "No models (slynxsys → AI → Models)"
 msgstr ""
 
-#: apps/aicovesx/editor.c:872
+#: apps/aicovesx/editor.c:871
 #, fuzzy
 msgid "The models it prefers."
 msgstr "Η λίστα είναι ενημερωμένη."
 
-#: apps/aicovesx/editor.c:884
+#: apps/aicovesx/editor.c:883
 msgid "Not set: the model decides. One model's settings win over all models'."
 msgstr ""
 
-#: apps/aicovesx/editor.c:886
+#: apps/aicovesx/editor.c:885
 #, fuzzy
 msgid "All models"
 msgstr "Εύρεση μοντέλων"
 
-#: apps/aicovesx/editor.c:891
+#: apps/aicovesx/editor.c:890
 #, fuzzy
 msgid "For"
 msgstr "Φάκελος"
 
-#: apps/aicovesx/editor.c:895
+#: apps/aicovesx/editor.c:894
 #, fuzzy
 msgid "Not set"
 msgstr "Δεν ρυθμίστηκε"
 
-#: apps/aicovesx/editor.c:895 apps/slynxsys/pages/input.c:443
+#: apps/aicovesx/editor.c:894 apps/slynxsys/pages/input.c:443
 #: apps/slynxsys/pages/network.c:96 apps/slynxsys/pages/screen.c:625
 msgid "On"
 msgstr "Ενεργό"
 
 #. TRANSLATORS: Bluetooth is off / on
-#: apps/aicovesx/editor.c:895 apps/slynxsys/pages/network.c:96
-#: apps/slynxsys/pages/programs.c:1576
+#: apps/aicovesx/editor.c:894 apps/slynxsys/pages/network.c:96
+#: apps/slynxsys/pages/programs.c:1601
 msgid "Off"
 msgstr "Ανενεργό"
 
-#: apps/aicovesx/editor.c:905
+#: apps/aicovesx/editor.c:904
 #, fuzzy
 msgid "not set"
 msgstr "δεν έχει ρυθμιστεί"
 
-#: apps/aicovesx/editor.c:938
+#: apps/aicovesx/editor.c:937
 msgid "Persona"
 msgstr ""
 
-#: apps/aicovesx/editor.c:951 apps/aicovesx/jobwin.c:801 apps/files/git.c:544
-#: apps/slynxsys/main.c:909 lib/w_preview.c:232 lib/w_preview.c:234
+#: apps/aicovesx/editor.c:950 apps/aicovesx/jobwin.c:801 apps/files/git.c:544
+#: apps/slynxsys/main.c:910 lib/w_preview.c:232 lib/w_preview.c:234
 msgid "Revert"
 msgstr "Επαναφορά"
 
@@ -482,73 +976,9 @@ msgstr ""
 msgid "Delete (into the trash)"
 msgstr "Διαγραφή από τον κάδο"
 
-#. TRANSLATORS: a button: run it, and from now on without asking (while it is the same file)
-#. TRANSLATORS: buttons: don't open it; open it, and from now on without asking (while it is the
-#. * same file); open it this once
-#. TRANSLATORS: a button: open the script (to read it), not run it
-#: apps/aicovesx/history.c:872 apps/aicovesx/main.c:1312
-#: apps/aicovesx/main.c:2479 apps/aicovesx/main.c:2975
-#: apps/aicovesx/main.c:3013 apps/aicovesx/main.c:3050
-#: apps/aicovesx/talk.c:1040 apps/aicovesx/writewin.c:455
-#: apps/aicovesx/writewin.c:481 apps/aicovesx/writewin.c:715
-#: apps/aicovesx/writewin.c:752 apps/aicovesx/writewin.c:1020
-#: apps/aicovesx/writewin.c:1048 apps/aicovesx/writewin.c:1058
-#: apps/aicovesx/writewin.c:1066 apps/aicovesx/writewin.c:1448
-#: apps/edit/main.c:792 apps/edit/main.c:1297 apps/edit/main.c:1732
-#: apps/edit/main.c:1738 apps/edit/main.c:1747 apps/edit/main.c:1956
-#: apps/vault/import.c:470 apps/vault/import.c:577 apps/vault/import.c:594
-#: apps/files/archive.c:314 apps/files/archive.c:867 apps/files/git.c:413
-#: apps/files/git.c:544 apps/files/main.c:2375 apps/files/main.c:2464
-#: apps/files/main.c:2469 apps/files/main.c:2560 apps/files/main.c:2591
-#: apps/files/main.c:3484 apps/files/main.c:4037 apps/files/main.c:4120
-#: apps/files/main.c:4169 apps/files/openwith.c:151 apps/files/ops.c:711
-#: apps/files/ops.c:712 apps/files/ops.c:903 apps/files/ops.c:964
-#: apps/files/ops.c:974 apps/files/ops.c:1001 apps/files/ops.c:1027
-#: apps/files/ops.c:1036 apps/files/ops.c:1050 apps/files/props.c:604
-#: apps/files/trash.c:357 apps/files/trash.c:373 apps/files/udisks.c:933
-#: apps/keyring/nmagent.c:323 apps/keyring/polagent.c:340
-#: apps/mount/mount.c:463 apps/mount/mount.c:469 apps/mount/mount.c:573
-#: apps/nav/main.c:182 apps/nav/main.c:277 apps/nav/main.c:645
-#: apps/nav/main.c:695 apps/power/main.c:590 apps/shot/shot.c:840
-#: apps/shot/shot.c:1538 apps/slynxsys/pages/workspaces.c:466
-#: apps/slynxsys/pages/keyring.c:269 apps/slynxsys/pages/keyring.c:362
-#: apps/slynxsys/pages/keyring.c:726 apps/slynxsys/pages/vault.c:544
-#: apps/slynxsys/pages/vault.c:578 apps/slynxsys/pages/vault.c:694
-#: apps/slynxsys/pages/vault.c:706 apps/slynxsys/pages/vault.c:810
-#: apps/slynxsys/pages/keys.c:233 apps/slynxsys/pages/menu.c:261
-#: apps/slynxsys/pages/menu.c:451 apps/slynxsys/pages/models.c:544
-#: apps/slynxsys/pages/monitor.c:363 apps/slynxsys/pages/network.c:232
-#: apps/slynxsys/pages/network.c:611 apps/slynxsys/pages/network.c:625
-#: apps/slynxsys/pages/programs.c:115 apps/slynxsys/pages/programs.c:1221
-#: apps/slynxsys/pages/ssh.c:843 apps/slynxsys/pages/terminal.c:489
-#: apps/slynxsys/pages/terminal.c:633 lib/w_font.c:464
-msgid "Cancel"
-msgstr "Ακύρωση"
-
-#: apps/aicovesx/history.c:874 apps/slynxsys/pages/terminal.c:796
-msgid "Title"
-msgstr "Τίτλος"
-
 #: apps/aicovesx/history.c:874
 msgid "A title for this chat (empty: none):"
 msgstr ""
-
-#: apps/aicovesx/history.c:911 apps/aicovesx/jobwin.c:621
-#: apps/aicovesx/main.c:2479 apps/aicovesx/main.c:2484
-#: apps/aicovesx/main.c:3050 apps/aicovesx/main.c:3055
-#: apps/aicovesx/main.c:3535 apps/aicovesx/writewin.c:752
-#: apps/aicovesx/writewin.c:755 apps/aicovesx/writewin.c:1066
-#: apps/aicovesx/writewin.c:1673 apps/files/ops.c:1001 apps/files/ops.c:1027
-#: apps/files/trash.c:357 apps/slynxsys/pages/appearance.c:1044
-#: apps/slynxsys/pages/appearance.c:1383 apps/slynxsys/pages/input.c:60
-#: apps/slynxsys/pages/keyring.c:362 apps/slynxsys/pages/keyring.c:375
-#: apps/slynxsys/pages/keyring.c:726 apps/slynxsys/pages/vault.c:36
-#: apps/slynxsys/pages/vault.c:578 apps/slynxsys/pages/models.c:204
-#: apps/slynxsys/pages/models.c:544 apps/slynxsys/pages/models.c:546
-#: apps/slynxsys/pages/terminal.c:633 apps/slynxsys/pages/terminal.c:635
-#: apps/slynxsys/pages/terminal.c:709 apps/slynxsys/tooldlg.c:309
-msgid "Delete"
-msgstr "Διαγραφή"
 
 #. TRANSLATORS: the window with a persona's saved chats; its name
 #: apps/aicovesx/history.c:979
@@ -556,7 +986,7 @@ msgstr "Διαγραφή"
 msgid "Chats with %s"
 msgstr ""
 
-#: apps/aicovesx/history.c:989 apps/aicovesx/jobwin.c:837 apps/bar/bar.c:1632
+#: apps/aicovesx/history.c:989 apps/aicovesx/jobwin.c:837 apps/bar/bar.c:1679
 #: apps/files/main.c:801
 msgid "Empty"
 msgstr "Κενό"
@@ -717,7 +1147,7 @@ msgstr "Τρέχουν τώρα"
 msgid "Go on"
 msgstr ""
 
-#: apps/aicovesx/jobwin.c:477 apps/bar/bar.c:1284
+#: apps/aicovesx/jobwin.c:477 apps/bar/bar.c:1331
 msgid "Pause"
 msgstr ""
 
@@ -756,11 +1186,11 @@ msgstr ""
 msgid "When"
 msgstr ""
 
-#: apps/aicovesx/jobwin.c:745 apps/slynxsys/pages/programs.c:883
+#: apps/aicovesx/jobwin.c:745 apps/slynxsys/pages/programs.c:908
 msgid "Sunday"
 msgstr "Κυριακή"
 
-#: apps/aicovesx/jobwin.c:745 apps/slynxsys/pages/programs.c:883
+#: apps/aicovesx/jobwin.c:745 apps/slynxsys/pages/programs.c:908
 msgid "Monday"
 msgstr "Δευτέρα"
 
@@ -784,18 +1214,9 @@ msgstr ""
 msgid "Saturday"
 msgstr ""
 
-#: apps/aicovesx/jobwin.c:749
-#, fuzzy
-msgid "Day"
-msgstr "Καθυστέρηση"
-
-#: apps/aicovesx/jobwin.c:755
+#: apps/aicovesx/jobwin.c:755 apps/mail/main.c:386 apps/mail/main.c:387
 msgid "Date"
-msgstr ""
-
-#: apps/aicovesx/jobwin.c:761
-msgid "Time"
-msgstr "Ώρα"
+msgstr "Ημερομηνία"
 
 #: apps/aicovesx/jobwin.c:767
 #, fuzzy, c-format
@@ -935,9 +1356,9 @@ msgid "runs: %s"
 msgstr "Μετάβαση: %s"
 
 #: apps/aicovesx/main.c:596 apps/aicovesx/main.c:1003
-#: apps/aicovesx/memwin.c:397 apps/aicovesx/talk.c:1245 apps/bar/bar.c:637
-#: apps/bar/bar.c:1287 apps/files/search.c:432 apps/slynxsys/pages/models.c:204
-#: apps/slynxsys/pages/models.c:1406 apps/slynxsys/pages/services.c:70
+#: apps/aicovesx/memwin.c:397 apps/aicovesx/talk.c:1245 apps/bar/bar.c:684
+#: apps/bar/bar.c:1334 apps/files/search.c:433 apps/slynxsys/pages/models.c:204
+#: apps/slynxsys/pages/models.c:1407 apps/slynxsys/pages/services.c:70
 #: apps/slynxsys/pages/tools.c:39 apps/slynxsys/pages/tools.c:191
 #: apps/slynxsys/pages/web.c:142 apps/slynxsys/pages/web.c:522
 #: apps/slynxsys/tooldlg.c:271 apps/traffic/main.c:599
@@ -1034,9 +1455,9 @@ msgid "Stopping %s"
 msgstr "Διακοπή του %s …"
 
 #: apps/aicovesx/main.c:1003 apps/aicovesx/main.c:3553
-#: apps/aicovesx/talk.c:1243
+#: apps/aicovesx/talk.c:1243 apps/mail/compose.c:962
 msgid "Send"
-msgstr ""
+msgstr "Αποστολή"
 
 #: apps/aicovesx/main.c:1162
 msgid "No voice."
@@ -1301,7 +1722,7 @@ msgstr "Δεν ήταν δυνατή η δημιουργία του φακέλο
 msgid "Made %s"
 msgstr ""
 
-#: apps/aicovesx/main.c:2975 apps/edit/main.c:1732 apps/files/ops.c:964
+#: apps/aicovesx/main.c:2975 apps/edit/main.c:1801 apps/files/ops.c:964
 #: apps/files/ops.c:974
 msgid "Make"
 msgstr "Δημιουργία"
@@ -1312,7 +1733,7 @@ msgid "New persona"
 msgstr "Χωρίς δικαίωμα πρόσβασης"
 
 #: apps/aicovesx/main.c:2977 apps/slynxsys/pages/menu.c:262
-#: apps/slynxsys/pages/menu.c:452 apps/slynxsys/pages/programs.c:1229
+#: apps/slynxsys/pages/menu.c:452 apps/slynxsys/pages/programs.c:1254
 msgid "Its name:"
 msgstr "Το όνομά της:"
 
@@ -1329,8 +1750,8 @@ msgstr ""
 
 #: apps/aicovesx/main.c:3013 apps/files/sums.c:231
 #: apps/slynxsys/pages/docs.c:910 apps/slynxsys/pages/keyring.c:375
-#: apps/slynxsys/pages/keyring.c:675 apps/slynxsys/pages/programs.c:678
-#: apps/term/term.c:2804
+#: apps/slynxsys/pages/keyring.c:675 apps/slynxsys/pages/programs.c:703
+#: apps/term/term.c:2804 apps/mail/main.c:1055
 msgid "Copy"
 msgstr "Αντιγραφή"
 
@@ -1359,18 +1780,9 @@ msgstr "Διαγραφή από τον κάδο"
 msgid "Delete %s? It goes into the trash."
 msgstr "Οριστική διαγραφή του «%s»; Δεν πηγαίνει στον κάδο."
 
-#: apps/aicovesx/main.c:3078 apps/aicovesx/writewin.c:1690
-#, fuzzy
-msgid "Edit…"
-msgstr "Επεξεργασία"
-
 #: apps/aicovesx/main.c:3079
 msgid "Duplicate…"
 msgstr ""
-
-#: apps/aicovesx/main.c:3081
-msgid "Delete…"
-msgstr "Διαγραφή…"
 
 #: apps/aicovesx/main.c:3083
 #, fuzzy
@@ -1483,7 +1895,7 @@ msgstr "Ένταση"
 msgid "Short"
 msgstr ""
 
-#: apps/aicovesx/main.c:3565 apps/slynxsys/pages/appearance.c:1746
+#: apps/aicovesx/main.c:3565 apps/slynxsys/pages/appearance.c:1751
 msgid "Medium"
 msgstr "Μέτριο"
 
@@ -1533,7 +1945,7 @@ msgstr "%.80s (δική σας)"
 msgid "Cast"
 msgstr ""
 
-#: apps/aicovesx/memory.c:31 apps/slynxsys/pages/models.c:1357
+#: apps/aicovesx/memory.c:31 apps/slynxsys/pages/models.c:1358
 msgid "Threads"
 msgstr "Νήματα"
 
@@ -1593,7 +2005,7 @@ msgid "Read this chapter"
 msgstr ""
 
 #: apps/aicovesx/memwin.c:44 apps/aicovesx/memwin.c:386
-#: apps/slynxsys/pages/keyring.c:829
+#: apps/slynxsys/pages/keyring.c:830
 #, fuzzy
 msgid "Read again"
 msgstr "ο ίδιος ξανά"
@@ -1720,14 +2132,14 @@ msgstr "δεν απαντά σε ping"
 msgid "in tokens"
 msgstr ""
 
-#: apps/aicovesx/persona.c:41 apps/slynxsys/pages/models.c:1000
+#: apps/aicovesx/persona.c:41 apps/slynxsys/pages/models.c:1001
 msgid ""
 "The answer stops after this many tokens (a token is about ¾ of a word). "
 "Empty: no limit."
 msgstr ""
 
 #: apps/aicovesx/persona.c:43 apps/slynxsys/pages/hardware.c:215
-#: apps/slynxsys/pages/models.c:978
+#: apps/slynxsys/pages/models.c:979
 msgid "Temperature"
 msgstr "Θερμοκρασία"
 
@@ -1735,7 +2147,7 @@ msgstr "Θερμοκρασία"
 msgid "higher: freer"
 msgstr ""
 
-#: apps/aicovesx/persona.c:43 apps/slynxsys/pages/models.c:992
+#: apps/aicovesx/persona.c:43 apps/slynxsys/pages/models.c:993
 msgid ""
 "How adventurous each word choice is. 0.3 careful, 0.7–0.9 normal, 1.0–1.2 "
 "lively, above 1.5 it rambles."
@@ -1749,7 +2161,7 @@ msgstr ""
 msgid "drops unlikely words"
 msgstr ""
 
-#: apps/aicovesx/persona.c:44 apps/slynxsys/pages/models.c:993
+#: apps/aicovesx/persona.c:44 apps/slynxsys/pages/models.c:994
 msgid ""
 "Drops words much less likely than the best one. 0.05 is a good start, and it "
 "goes well with a high temperature."
@@ -1764,7 +2176,7 @@ msgstr ""
 msgid "likeliest words up to this share"
 msgstr "μόνο οι πιο πιθανές λέξεις που αθροίζουν ως αυτό: 0.95"
 
-#: apps/aicovesx/persona.c:45 apps/slynxsys/pages/models.c:994
+#: apps/aicovesx/persona.c:45 apps/slynxsys/pages/models.c:995
 msgid ""
 "Keeps only the likeliest words that together make up this share. Usually "
 "0.95; 1 means off. With Min-p set, leave it at 1."
@@ -1779,12 +2191,12 @@ msgstr ""
 msgid "only this many words"
 msgstr "μόνο τόσες από τις πιο πιθανές λέξεις: 40"
 
-#: apps/aicovesx/persona.c:46 apps/slynxsys/pages/models.c:995
+#: apps/aicovesx/persona.c:46 apps/slynxsys/pages/models.c:996
 #, fuzzy
 msgid "Keeps only this many of the likeliest words. Usually 40; 0 means off."
 msgstr "μόνο τόσες από τις πιο πιθανές λέξεις: 40"
 
-#: apps/aicovesx/persona.c:47 apps/slynxsys/pages/models.c:982
+#: apps/aicovesx/persona.c:47 apps/slynxsys/pages/models.c:983
 msgid "Repeat penalty"
 msgstr "Ποινή επανάληψης"
 
@@ -1792,7 +2204,7 @@ msgstr "Ποινή επανάληψης"
 msgid "above 1: repeats less"
 msgstr ""
 
-#: apps/aicovesx/persona.c:47 apps/slynxsys/pages/models.c:996
+#: apps/aicovesx/persona.c:47 apps/slynxsys/pages/models.c:997
 msgid ""
 "Makes words it already used less likely. 1.0 is off, 1.05–1.1 is mild, and "
 "higher makes the text odd."
@@ -1807,7 +2219,7 @@ msgstr ""
 msgid "against repeated phrases"
 msgstr "κατά των επαναλαμβανόμενων φράσεων: 0.8 (0 ανενεργό)"
 
-#: apps/aicovesx/persona.c:48 apps/slynxsys/pages/models.c:997
+#: apps/aicovesx/persona.c:48 apps/slynxsys/pages/models.c:998
 msgid "Stops repeated phrases and loops. 0 is off, 0.8 is usual."
 msgstr ""
 
@@ -1821,13 +2233,13 @@ msgstr "Ακύρωση"
 msgid "skips likeliest words"
 msgstr "μόνο τόσες από τις πιο πιθανές λέξεις: 40"
 
-#: apps/aicovesx/persona.c:49 apps/slynxsys/pages/models.c:998
+#: apps/aicovesx/persona.c:49 apps/slynxsys/pages/models.c:999
 msgid ""
 "How often it skips the most obvious word for a less common one. 0 is off; "
 "0.5 for creative writing."
 msgstr ""
 
-#: apps/aicovesx/persona.c:50 apps/slynxsys/pages/models.c:985
+#: apps/aicovesx/persona.c:50 apps/slynxsys/pages/models.c:986
 msgid "XTC threshold"
 msgstr "Κατώφλι XTC"
 
@@ -1835,7 +2247,7 @@ msgstr "Κατώφλι XTC"
 msgid "skippable above this"
 msgstr ""
 
-#: apps/aicovesx/persona.c:50 apps/slynxsys/pages/models.c:999
+#: apps/aicovesx/persona.c:50 apps/slynxsys/pages/models.c:1000
 msgid ""
 "Which words count as obvious enough to skip. Usually 0.1; higher means fewer "
 "get skipped."
@@ -1843,7 +2255,7 @@ msgstr ""
 
 #. TRANSLATORS: the random seed a model starts from
 #: apps/aicovesx/persona.c:51 apps/aicovesx/picwin.c:152
-#: apps/slynxsys/pages/models.c:988
+#: apps/slynxsys/pages/models.c:989
 msgid "Seed"
 msgstr "Σπόρος"
 
@@ -1851,7 +2263,7 @@ msgstr "Σπόρος"
 msgid "same number, same answer"
 msgstr ""
 
-#: apps/aicovesx/persona.c:51 apps/slynxsys/pages/models.c:1001
+#: apps/aicovesx/persona.c:51 apps/slynxsys/pages/models.c:1002
 #, fuzzy
 msgid ""
 "The same number with the same chat gives the same answer. Empty: different "
@@ -1880,9 +2292,9 @@ msgstr ""
 msgid "It needs a description."
 msgstr "Χρειάζεται όνομα."
 
-#: apps/aicovesx/picwin.c:141
+#: apps/aicovesx/picwin.c:141 apps/slynxsys/pages/programs.c:1672
 msgid "Wide"
-msgstr ""
+msgstr "Φαρδύς"
 
 #: apps/aicovesx/picwin.c:141
 msgid "Square"
@@ -2074,8 +2486,8 @@ msgstr ""
 msgid "Go"
 msgstr ""
 
-#: apps/aicovesx/talk.c:1218 apps/files/main.c:2375 apps/files/main.c:2469
-#: apps/files/main.c:2591 apps/files/props.c:228 apps/nav/main.c:645
+#: apps/aicovesx/talk.c:1218 apps/files/main.c:2383 apps/files/main.c:2477
+#: apps/files/main.c:2599 apps/files/props.c:228 apps/nav/main.c:645
 msgid "Run"
 msgstr "Εκτέλεση"
 
@@ -2248,7 +2660,7 @@ msgid "Chapter %d"
 msgstr ""
 
 #: apps/aicovesx/writewin.c:715 apps/files/git.c:571
-#: apps/slynxsys/pages/appearance.c:1705 apps/slynxsys/pages/autostart.c:287
+#: apps/slynxsys/pages/appearance.c:1710 apps/slynxsys/pages/autostart.c:288
 #: apps/slynxsys/pages/programs.c:575 apps/slynxsys/pages/programs.c:578
 #: apps/slynxsys/pages/remote.c:395 apps/slynxsys/pages/ssh.c:1081
 msgid "Add"
@@ -2324,18 +2736,12 @@ msgstr ""
 msgid "Only chapters marked done"
 msgstr ""
 
-#: apps/aicovesx/writewin.c:1021 apps/aicovesx/writewin.c:1094
-#: apps/slynxsys/pages/appearance.c:1377 apps/slynxsys/pages/vault.c:761
-#: apps/slynxsys/pages/terminal.c:708
-msgid "Export…"
-msgstr "Εξαγωγή…"
-
 #: apps/aicovesx/writewin.c:1039
 msgid "Copied for posting"
 msgstr ""
 
 #: apps/aicovesx/writewin.c:1048 apps/nav/main.c:278
-#: apps/slynxsys/pages/menu.c:261 apps/slynxsys/pages/programs.c:1221
+#: apps/slynxsys/pages/menu.c:261 apps/slynxsys/pages/programs.c:1246
 #: apps/slynxsys/sshkeygen.c:945 apps/slynxsys/tooldlg.c:312
 msgid "Create"
 msgstr "Δημιουργία"
@@ -2344,13 +2750,6 @@ msgstr "Δημιουργία"
 #, fuzzy
 msgid "New project"
 msgstr "Νέο μοντέλο"
-
-#: apps/aicovesx/writewin.c:1058 apps/aicovesx/writewin.c:1060
-#: apps/edit/main.c:1738 apps/edit/main.c:1740 apps/files/ops.c:1050
-#: apps/files/ops.c:1054 apps/slynxsys/pages/menu.c:451
-#: apps/slynxsys/pages/programs.c:1221
-msgid "Rename"
-msgstr "Μετονομασία"
 
 #: apps/aicovesx/writewin.c:1064
 #, c-format
@@ -2378,15 +2777,10 @@ msgid "New project…"
 msgstr "Νέος φάκελος…"
 
 #: apps/aicovesx/writewin.c:1093 apps/slynxsys/pages/appearance.c:1357
-#: apps/slynxsys/pages/appearance.c:1829 apps/slynxsys/pages/vault.c:799
+#: apps/slynxsys/pages/appearance.c:1834 apps/slynxsys/pages/vault.c:800
 #: apps/slynxsys/pages/terminal.c:707
 msgid "Import…"
 msgstr "Εισαγωγή…"
-
-#: apps/aicovesx/writewin.c:1095 apps/edit/main.c:1784
-#: apps/slynxsys/pages/menu.c:480 apps/slynxsys/pages/programs.c:1247
-msgid "Rename…"
-msgstr "Μετονομασία…"
 
 #: apps/aicovesx/writewin.c:1096
 #, fuzzy
@@ -2431,10 +2825,6 @@ msgstr "Χρειάζεται όνομα."
 msgid "Imported %d chapters, %s words."
 msgstr "Εισαγωγή κωδικών"
 
-#: apps/aicovesx/writewin.c:1414 apps/aicovesx/writewin.c:1446
-msgid "Import"
-msgstr "Εισαγωγή"
-
 #: apps/aicovesx/writewin.c:1417
 #, fuzzy
 msgid "From file…"
@@ -2478,7 +2868,7 @@ msgid "Project"
 msgstr ""
 
 #: apps/aicovesx/writewin.c:1665 apps/files/preview.c:1160
-#: apps/slynxsys/pages/programs.c:691 apps/slynxsys/pages/terminal.c:807
+#: apps/slynxsys/pages/programs.c:716 apps/slynxsys/pages/terminal.c:807
 #: apps/slynxsys/sshkeygen.c:874 apps/slynxsys/tooldlg.c:277
 msgid "Folder"
 msgstr "Φάκελος"
@@ -2507,48 +2897,48 @@ msgstr ""
 msgid "Don't split"
 msgstr ""
 
-#: apps/bar/bar.c:426
+#: apps/bar/bar.c:451
 #, c-format
 msgid " · VPN: %s"
 msgstr " · VPN: %s"
 
-#: apps/bar/bar.c:428
+#: apps/bar/bar.c:453
 #, c-format
 msgid "NetworkManager isn't running."
 msgstr "Το NetworkManager δεν τρέχει."
 
-#: apps/bar/bar.c:430
+#: apps/bar/bar.c:455
 #, c-format
 msgid "Wi-Fi: %s (%d %%)%s · right click: VPNs"
 msgstr "Wi-Fi: %s (%d %%)%s · δεξί κλικ: VPN"
 
-#: apps/bar/bar.c:432
+#: apps/bar/bar.c:457
 #, c-format
 msgid "Cable: %s%s%s%s%s · right click: VPNs"
 msgstr "Καλώδιο: %s%s%s%s%s · δεξί κλικ: VPN"
 
-#: apps/bar/bar.c:435
+#: apps/bar/bar.c:460
 #, c-format
 msgid "Connected: %s%s · right click: VPNs"
 msgstr "Συνδεδεμένο: %s%s · δεξί κλικ: VPN"
 
-#: apps/bar/bar.c:437 apps/control/control.c:655
+#: apps/bar/bar.c:462 apps/control/control.c:655
 #: apps/slynxsys/pages/network.c:222
 #, c-format
 msgid "Connecting …"
 msgstr "Σύνδεση …"
 
-#: apps/bar/bar.c:439
+#: apps/bar/bar.c:464
 #, c-format
 msgid "No network. · right click: VPNs"
 msgstr "Χωρίς δίκτυο. · δεξί κλικ: VPN"
 
-#: apps/bar/bar.c:443
+#: apps/bar/bar.c:468
 #, c-format
 msgid "No sound server."
 msgstr "Κανένας διακομιστής ήχου."
 
-#: apps/bar/bar.c:445
+#: apps/bar/bar.c:470
 #, c-format
 msgid ""
 "%s%d %% · %s · click: volume · wheel: louder, quieter · middle click: mute"
@@ -2556,99 +2946,99 @@ msgstr ""
 "%s%d %% · %s · κλικ: ένταση · ροδέλα: πιο δυνατά, πιο σιγά · μεσαίο κλικ: "
 "σίγαση"
 
-#: apps/bar/bar.c:445
+#: apps/bar/bar.c:470
 msgid "Muted · "
 msgstr "Σίγαση · "
 
-#: apps/bar/bar.c:448
+#: apps/bar/bar.c:473
 #, c-format
 msgid "slynxclip keeps what you copied · click: what you copied before"
 msgstr "Το slynxclip κρατά ό,τι αντιγράφετε · κλικ: ό,τι αντιγράψατε πριν"
 
-#: apps/bar/bar.c:453
+#: apps/bar/bar.c:478
 #, c-format
 msgid "%d h %02d min"
 msgstr "%d ώ %02d λ"
 
-#: apps/bar/bar.c:455
+#: apps/bar/bar.c:480
 #, c-format
 msgid "%d min"
 msgstr "%d λ"
 
-#: apps/bar/bar.c:457
+#: apps/bar/bar.c:482
 #, c-format
 msgid "Battery %d %% · charging, up to %d %% in about %s"
 msgstr "Μπαταρία %d %% · φορτίζει, έως %d %% σε περίπου %s"
 
-#: apps/bar/bar.c:459
+#: apps/bar/bar.c:484
 #, c-format
 msgid "Battery %d %% · charging, full in about %s"
 msgstr "Μπαταρία %d %% · φορτίζει, γεμάτη σε περίπου %s"
 
-#: apps/bar/bar.c:459
+#: apps/bar/bar.c:484
 #, c-format
 msgid "Battery %d %% · charging"
 msgstr "Μπαταρία %d %% · φορτίζει"
 
-#: apps/bar/bar.c:462
+#: apps/bar/bar.c:487
 #, c-format
 msgid "Battery %d %% · plugged in, held at %d %% (charge limit)"
 msgstr "Μπαταρία %d %% · στο ρεύμα, κρατιέται στο %d %% (όριο φόρτισης)"
 
-#: apps/bar/bar.c:464
+#: apps/bar/bar.c:489
 #, c-format
 msgid "Battery %d %% · plugged in"
 msgstr "Μπαταρία %d %% · στο ρεύμα"
 
-#: apps/bar/bar.c:466
+#: apps/bar/bar.c:491
 #, c-format
 msgid "Battery %d %% · on battery, about %s left"
 msgstr "Μπαταρία %d %% · με μπαταρία, απομένουν περίπου %s"
 
-#: apps/bar/bar.c:466
+#: apps/bar/bar.c:491
 #, c-format
 msgid "Battery %d %% · on battery"
 msgstr "Μπαταρία %d %% · με μπαταρία"
 
-#: apps/bar/bar.c:469
+#: apps/bar/bar.c:494
 msgid " · click: Power"
 msgstr " · κλικ: Ενέργεια"
 
-#: apps/bar/bar.c:471
+#: apps/bar/bar.c:496
 msgid "click: the calendar · right click: its settings"
 msgstr "κλικ: το ημερολόγιο · δεξί κλικ: οι ρυθμίσεις του"
 
-#: apps/bar/bar.c:637 apps/bar/bar.c:1291
+#: apps/bar/bar.c:684 apps/bar/bar.c:1338
 msgid "Previous"
 msgstr "Προηγούμενο"
 
-#: apps/bar/bar.c:637
+#: apps/bar/bar.c:684
 msgid "Play / pause"
 msgstr "Αναπαραγωγή / παύση"
 
-#: apps/bar/bar.c:637 apps/bar/bar.c:1288 apps/vault/import.c:594
+#: apps/bar/bar.c:684 apps/bar/bar.c:1335 apps/vault/import.c:594
 #: apps/slynxsys/pages/vault.c:706
 msgid "Next"
 msgstr "Επόμενο"
 
-#: apps/bar/bar.c:648 apps/bar/bar.c:1272
+#: apps/bar/bar.c:695 apps/bar/bar.c:1319
 #, fuzzy
 msgid "No player"
 msgstr "Στρώσεις GPU"
 
-#: apps/bar/bar.c:654
+#: apps/bar/bar.c:701
 #, c-format
 msgid "Keyboard: %s · click: the active layouts"
 msgstr ""
 
-#: apps/bar/bar.c:661
+#: apps/bar/bar.c:708
 #, c-format
 msgid "%d more window"
 msgid_plural "%d more windows"
 msgstr[0] "%d ακόμη παράθυρο"
 msgstr[1] "%d ακόμη παράθυρα"
 
-#: apps/bar/bar.c:662
+#: apps/bar/bar.c:709
 #, c-format
 msgid "%d more launcher"
 msgid_plural "%d more launchers"
@@ -2656,90 +3046,85 @@ msgstr[0] "%d ακόμη εκκινητής"
 msgstr[1] "%d ακόμη εκκινητές"
 
 #. TRANSLATORS: a small badge on a window card: workspace number (W2 = workspace 2)
-#: apps/bar/bar.c:931 apps/control/control.c:216 apps/wm/wm.c:2473
+#: apps/bar/bar.c:978 apps/control/control.c:216 apps/wm/wm.c:2473
 #: apps/wm/wm.c:2531
 #, c-format
 msgid "W%d"
 msgstr "Χ%d"
 
-#: apps/bar/bar.c:1115
+#: apps/bar/bar.c:1162
 msgid "The VPN didn't stop"
 msgstr "Το VPN δεν σταμάτησε"
 
-#: apps/bar/bar.c:1115
+#: apps/bar/bar.c:1162
 msgid "The VPN didn't start"
 msgstr "Το VPN δεν ξεκίνησε"
 
-#: apps/bar/bar.c:1139
+#: apps/bar/bar.c:1186
 msgid "No VPN saved"
 msgstr "Κανένα αποθηκευμένο VPN"
 
-#: apps/bar/bar.c:1139
+#: apps/bar/bar.c:1186
 msgid "NetworkManager isn't running"
 msgstr "Το NetworkManager δεν τρέχει"
 
-#: apps/bar/bar.c:1143
+#: apps/bar/bar.c:1190
 msgid "Network settings …"
 msgstr "Ρυθμίσεις δικτύου …"
 
-#: apps/bar/bar.c:1161
+#: apps/bar/bar.c:1208
 msgid "Nothing copied yet"
 msgstr "Τίποτα δεν αντιγράφηκε ακόμα"
 
-#: apps/bar/bar.c:1162
+#: apps/bar/bar.c:1209
 msgid "The history is off"
 msgstr "Το ιστορικό είναι ανενεργό"
 
-#: apps/bar/bar.c:1166
+#: apps/bar/bar.c:1213
 msgid "slynxclip settings …"
 msgstr "Ρυθμίσεις slynxclip …"
 
-#: apps/bar/bar.c:1284
+#: apps/bar/bar.c:1331
 #, fuzzy
 msgid "Play"
 msgstr "Παίζει σε"
 
-#: apps/bar/bar.c:1299
+#: apps/bar/bar.c:1346
 msgid "Always prefer this one"
 msgstr "Πάντα αυτό"
 
-#: apps/bar/bar.c:1308
+#: apps/bar/bar.c:1355
 #, fuzzy, c-format
 msgid "Show %s"
 msgstr "Εμφανίζει"
 
-#: apps/bar/bar.c:1334
+#: apps/bar/bar.c:1381
 #, fuzzy
 msgid "Keyboard settings …"
 msgstr "Ρυθμίσεις slynxbar …"
 
-#: apps/bar/bar.c:1443 apps/bar/bar.c:1494 apps/control/control.c:643
+#: apps/bar/bar.c:1490 apps/bar/bar.c:1541 apps/control/control.c:643
 #, c-format
 msgid "No sound server"
 msgstr "Κανένας διακομιστής ήχου"
 
-#: apps/bar/bar.c:1497 apps/slynxsys/pages/sound.c:202
+#: apps/bar/bar.c:1544 apps/slynxsys/pages/sound.c:202
 #: apps/slynxsys/pages/sound.c:214 apps/slynxsys/pages/sound.c:224
 #: apps/slynxsys/pages/sound.c:239
 msgid "Mute"
 msgstr "Σίγαση"
 
-#: apps/bar/bar.c:1499
+#: apps/bar/bar.c:1546
 msgid "Sound settings …"
 msgstr "Ρυθμίσεις ήχου …"
 
-#: apps/bar/bar.c:2816 apps/slynxsys/pages/programs.c:1834
+#: apps/bar/bar.c:2863 apps/slynxsys/pages/programs.c:1866
 msgid "slynxbar"
 msgstr "slynxbar"
 
-#: apps/bar/bar.c:2828 apps/control/control.c:1105
+#: apps/bar/bar.c:2875 apps/control/control.c:1105
 msgid "00:00"
 msgstr "00:00"
-
-#: apps/control/control.c:130
-#, c-format
-msgid "(no title)"
-msgstr "(χωρίς τίτλο)"
 
 #: apps/control/control.c:198
 msgid "more windows"
@@ -2878,51 +3263,51 @@ msgstr ""
 "Το Super ή το Esc κλείνει  ·  και ένα πάτημα σε κενό σημείο  ·  Tab για "
 "μετακίνηση, Enter για επιλογή"
 
-#: apps/edit/main.c:188
+#: apps/edit/main.c:193
 msgid "new file"
 msgstr "νέο αρχείο"
 
-#: apps/edit/main.c:480
+#: apps/edit/main.c:486
 #, c-format
 msgid "%s%s — slynxedit"
 msgstr "%s%s — slynxedit"
 
-#: apps/edit/main.c:508 apps/edit/main.c:1189
+#: apps/edit/main.c:514 apps/edit/main.c:1274
 msgid "Too many files open: close one first (Ctrl+W)."
 msgstr "Πάρα πολλά ανοιχτά αρχεία: κλείστε πρώτα ένα (Ctrl+W)."
 
-#: apps/edit/main.c:516
+#: apps/edit/main.c:522
 #, c-format
 msgid "Can't open %s."
 msgstr "Δεν είναι δυνατό το άνοιγμα του %s."
 
-#: apps/edit/main.c:524
+#: apps/edit/main.c:530
 msgid "That's not a text file."
 msgstr "Αυτό δεν είναι αρχείο κειμένου."
 
-#: apps/edit/main.c:587
+#: apps/edit/main.c:594
 #, c-format
 msgid "Not saved: it has characters %s can't hold (Text → Encoding → UTF-8)."
 msgstr ""
 "Δεν αποθηκεύτηκε: έχει χαρακτήρες που το %s δεν έχει (Κείμενο → Κωδικοποίηση "
 "→ UTF-8)."
 
-#: apps/edit/main.c:619
+#: apps/edit/main.c:626
 #, c-format
 msgid "Saved %s."
 msgstr "Αποθηκεύτηκε: %s."
 
-#: apps/edit/main.c:621
+#: apps/edit/main.c:628
 #, c-format
 msgid "Couldn't save %s."
 msgstr "Δεν ήταν δυνατή η αποθήκευση του %s."
 
-#: apps/edit/main.c:664
+#: apps/edit/main.c:671
 #, c-format
 msgid "%s changed on the disk: reloaded."
 msgstr "Το %s άλλαξε στον δίσκο: επαναφορτώθηκε."
 
-#: apps/edit/main.c:674
+#: apps/edit/main.c:681
 msgid ""
 "Changed on the disk too, and here not saved: Reload takes the disk's "
 "version, Save keeps yours."
@@ -2930,312 +3315,314 @@ msgstr ""
 "Άλλαξε και στον δίσκο, και εδώ δεν έχει αποθηκευτεί: το Επαναφόρτωση παίρνει "
 "την έκδοση του δίσκου, το Αποθήκευση κρατά τη δική σας."
 
-#: apps/edit/main.c:688
+#: apps/edit/main.c:699
 msgid "Reloaded from the disk."
 msgstr "Επαναφορτώθηκε από τον δίσκο."
 
-#: apps/edit/main.c:690
+#: apps/edit/main.c:701
 msgid "Can't read it from the disk."
 msgstr "Δεν είναι δυνατή η ανάγνωση από τον δίσκο."
 
-#: apps/edit/main.c:727
+#: apps/edit/main.c:739
 msgid "There's no such folder or file."
 msgstr "Δεν υπάρχει τέτοιος φάκελος ή αρχείο."
 
-#: apps/edit/main.c:786 apps/edit/main.c:1214 apps/edit/main.c:1638
-#: apps/edit/main.c:1676 apps/slynxsys/sshkeygen.c:722
+#: apps/edit/main.c:798 apps/edit/main.c:1300 apps/edit/main.c:1707
+#: apps/edit/main.c:1745 apps/slynxsys/sshkeygen.c:722
 msgid "That path is too long."
 msgstr "Αυτή η διαδρομή είναι πολύ μεγάλη."
 
-#: apps/edit/main.c:791
+#: apps/edit/main.c:803
 #, c-format
 msgid "“%s” is there already. Replace it?"
 msgstr "Το «%s» υπάρχει ήδη. Αντικατάσταση;"
 
-#: apps/edit/main.c:792 apps/edit/main.c:2586 apps/files/ops.c:711
+#: apps/edit/main.c:804 apps/edit/main.c:2685 apps/files/ops.c:711
 #: apps/files/trash.c:288
 msgid "Replace"
 msgstr "Αντικατάσταση"
 
-#: apps/edit/main.c:793 apps/edit/main.c:1356 apps/files/main.c:4117
+#: apps/edit/main.c:805 apps/edit/main.c:1425 apps/files/main.c:4125
 #: apps/shot/shot.c:1447 apps/slynxsys/pages/terminal.c:490
 msgid "Save as"
 msgstr "Αποθήκευση ως"
 
-#: apps/edit/main.c:809
+#: apps/edit/main.c:821
 msgid "new file.txt"
 msgstr "νέο αρχείο.txt"
 
-#: apps/edit/main.c:849 apps/edit/main.c:2442
+#: apps/edit/main.c:861 apps/edit/main.c:2541
 msgid "Open a folder…"
 msgstr "Άνοιγμα φακέλου…"
 
-#: apps/edit/main.c:850 apps/edit/main.c:2443
+#: apps/edit/main.c:862 apps/edit/main.c:2542
 msgid "Open a file…\tCtrl+O"
 msgstr "Άνοιγμα αρχείου…\tCtrl+O"
 
-#: apps/edit/main.c:916
+#: apps/edit/main.c:928
 #, c-format
 msgid "Saved as %s from now on (Ctrl+S)."
 msgstr "Από τώρα αποθηκεύεται ως %s (Ctrl+S)."
 
-#: apps/edit/main.c:918
+#: apps/edit/main.c:930
 #, c-format
 msgid "Saved with Windows line endings (CRLF) from now on (Ctrl+S)."
 msgstr "Από τώρα αποθηκεύεται με τέλη γραμμών Windows (CRLF) (Ctrl+S)."
 
-#: apps/edit/main.c:919
+#: apps/edit/main.c:931
 #, c-format
 msgid "Saved with Linux line endings (LF) from now on (Ctrl+S)."
 msgstr "Από τώρα αποθηκεύεται με τέλη γραμμών Linux (LF) (Ctrl+S)."
 
-#: apps/edit/main.c:930
+#: apps/edit/main.c:942
 msgid "By its name"
 msgstr "Από το όνομά του"
 
-#: apps/edit/main.c:936 apps/slynxsys/pages/appearance.c:1640
-#: apps/slynxsys/pages/appearance.c:1722 apps/slynxsys/pages/terminal.c:700
+#: apps/edit/main.c:948 apps/slynxsys/pages/appearance.c:1640
+#: apps/slynxsys/pages/appearance.c:1727 apps/slynxsys/pages/terminal.c:700
 msgid "Colours"
 msgstr "Χρώματα"
 
-#: apps/edit/main.c:940
+#: apps/edit/main.c:952
 msgid "Encoding"
 msgstr "Κωδικοποίηση"
 
-#: apps/edit/main.c:942
+#: apps/edit/main.c:954
 msgid "Linux (LF)"
 msgstr "Linux (LF)"
 
-#: apps/edit/main.c:943
+#: apps/edit/main.c:955
 msgid "Windows (CRLF)"
 msgstr "Windows (CRLF)"
 
-#: apps/edit/main.c:944
+#: apps/edit/main.c:956
 msgid "Line endings"
 msgstr "Τέλη γραμμών"
 
-#: apps/edit/main.c:953
+#: apps/edit/main.c:966
 msgid "Own window"
 msgstr "Δικό του παράθυρο"
 
-#: apps/edit/main.c:954
+#: apps/edit/main.c:967
 msgid "Side by side"
 msgstr "Δίπλα δίπλα"
 
-#: apps/edit/main.c:998
+#: apps/edit/main.c:1077
 msgid "No folder open"
 msgstr "Κανένας φάκελος ανοιχτός"
 
-#: apps/edit/main.c:1028
+#: apps/edit/main.c:1107
 #, c-format
 msgid "%.300s%sline %d, column %d of %d%s   ·   %.2000s"
 msgstr "%.300s%sγραμμή %d, στήλη %d από %d%s   ·   %.2000s"
 
-#: apps/edit/main.c:1029
+#: apps/edit/main.c:1108
 msgid "   ·   not saved"
 msgstr "   ·   δεν αποθηκεύτηκε"
 
-#: apps/edit/main.c:1032
+#: apps/edit/main.c:1111
 msgid "Open a file on the left."
 msgstr "Ανοίξτε ένα αρχείο στα αριστερά."
 
-#: apps/edit/main.c:1032
+#: apps/edit/main.c:1111
 msgid "Open a folder to work in, or a file (Ctrl+O)."
 msgstr "Ανοίξτε έναν φάκελο για να δουλέψετε ή ένα αρχείο (Ctrl+O)."
 
-#: apps/edit/main.c:1082
+#: apps/edit/main.c:1161
 msgid "Open a second file first: then they go side by side."
 msgstr "Ανοίξτε πρώτα ένα δεύτερο αρχείο: τότε μπαίνουν το ένα δίπλα στο άλλο."
 
-#: apps/edit/main.c:1176
+#: apps/edit/main.c:1261
 msgid "The terminal: F4 hides it (it goes on running), a click goes into it."
 msgstr ""
 "Το τερματικό: το F4 το κρύβει (συνεχίζει να τρέχει), ένα κλικ μπαίνει μέσα "
 "του."
 
-#: apps/edit/main.c:1200
+#: apps/edit/main.c:1286
 msgid "A new file: Ctrl+S asks where it goes."
 msgstr "Νέο αρχείο: το Ctrl+S ρωτά πού θα αποθηκευτεί."
 
-#: apps/edit/main.c:1222
+#: apps/edit/main.c:1308
 msgid "A file's name is needed, not a folder."
 msgstr "Χρειάζεται όνομα αρχείου, όχι φάκελος."
 
-#: apps/edit/main.c:1230
+#: apps/edit/main.c:1316
 msgid "That folder isn't there."
 msgstr "Αυτός ο φάκελος δεν υπάρχει."
 
-#: apps/edit/main.c:1235
+#: apps/edit/main.c:1321
 msgid "That file is open in another tab."
 msgstr "Αυτό το αρχείο είναι ανοιχτό σε άλλη καρτέλα."
 
-#: apps/edit/main.c:1240
+#: apps/edit/main.c:1326
 msgid "That file is there already: Enter again replaces it."
 msgstr "Αυτό το αρχείο υπάρχει ήδη: ξανά Enter για αντικατάσταση."
 
-#: apps/edit/main.c:1296
+#: apps/edit/main.c:1382
 #, c-format
 msgid "%s has changes that aren't saved."
 msgstr "Το %s έχει αλλαγές που δεν αποθηκεύτηκαν."
 
-#: apps/edit/main.c:1297 apps/edit/main.c:1956
+#: apps/edit/main.c:1383 apps/edit/main.c:2025
 msgid "Close without saving"
 msgstr "Κλείσιμο χωρίς αποθήκευση"
 
-#: apps/edit/main.c:1355 apps/edit/main.c:2578 apps/term/term.c:2923
+#: apps/edit/main.c:1424 apps/edit/main.c:2677 apps/term/term.c:2923
+#: lib/w_text.c:957 lib/w_text.c:958
 msgid "Find"
 msgstr "Εύρεση"
 
-#: apps/edit/main.c:1355
+#: apps/edit/main.c:1424
 msgid "Line"
 msgstr "Γραμμή"
 
-#: apps/edit/main.c:1356
+#: apps/edit/main.c:1425
 msgid "Search the folder"
 msgstr "Αναζήτηση στον φάκελο"
 
-#: apps/edit/main.c:1453
+#: apps/edit/main.c:1522
 #, c-format
 msgid "Nothing with “%s” in the folder."
 msgstr "Τίποτα με «%s» στον φάκελο."
 
-#: apps/edit/main.c:1455
+#: apps/edit/main.c:1524
 #, c-format
 msgid "The first %d lines with “%s” (click one; Esc closes)."
 msgstr "Οι πρώτες %d γραμμές με «%s» (κάντε κλικ σε μία· το Esc κλείνει)."
 
-#: apps/edit/main.c:1457
+#: apps/edit/main.c:1526
 #, c-format
 msgid "%d line with “%s” (click one; Esc closes)."
 msgid_plural "%d lines with “%s” (click one; Esc closes)."
 msgstr[0] "%d γραμμή με «%s» (κάντε κλικ σε αυτή· το Esc κλείνει)."
 msgstr[1] "%d γραμμές με «%s» (κάντε κλικ σε μία· το Esc κλείνει)."
 
-#: apps/edit/main.c:1466
+#: apps/edit/main.c:1535
 msgid "Type what to look for."
 msgstr "Πληκτρολογήστε τι να αναζητηθεί."
 
-#: apps/edit/main.c:1466
+#: apps/edit/main.c:1535
 msgid "Open a folder first."
 msgstr "Ανοίξτε πρώτα έναν φάκελο."
 
-#: apps/edit/main.c:1503
+#: apps/edit/main.c:1572
 msgid "Searching…"
 msgstr "Αναζήτηση…"
 
-#: apps/edit/main.c:1541 apps/edit/main.c:1556 apps/edit/main.c:1585
+#: apps/edit/main.c:1610 apps/edit/main.c:1625 apps/edit/main.c:1654
 #: apps/term/term.c:1968
 #, c-format
 msgid "Not found."
 msgstr "Δεν βρέθηκε."
 
-#: apps/edit/main.c:1574
+#: apps/edit/main.c:1643
 msgid "Not found here: Replace again takes the next one."
 msgstr "Δεν βρέθηκε εδώ: ξανά Αντικατάσταση για το επόμενο."
 
-#: apps/edit/main.c:1584
+#: apps/edit/main.c:1653
 #, c-format
 msgid "%d replaced (Ctrl+Z takes them all back)."
 msgid_plural "%d replaced (Ctrl+Z takes them all back)."
 msgstr[0] "%d αντικαταστάθηκε (το Ctrl+Z τα αναιρεί όλα)."
 msgstr[1] "%d αντικαταστάθηκαν (το Ctrl+Z τα αναιρεί όλα)."
 
-#: apps/edit/main.c:1633 apps/edit/main.c:1667 apps/files/archive.c:606
-#: apps/files/main.c:2209
+#: apps/edit/main.c:1702 apps/edit/main.c:1736 apps/files/archive.c:606
+#: apps/files/main.c:2217
 msgid "A name without / is needed."
 msgstr "Χρειάζεται ένα όνομα χωρίς /."
 
-#: apps/edit/main.c:1642 apps/edit/main.c:1680
+#: apps/edit/main.c:1711 apps/edit/main.c:1749
 msgid "That name is taken there."
 msgstr "Αυτό το όνομα υπάρχει ήδη εκεί."
 
-#: apps/edit/main.c:1648
+#: apps/edit/main.c:1717
 #, c-format
 msgid "Couldn't make it: %s."
 msgstr "Δεν ήταν δυνατή η δημιουργία: %s."
 
-#: apps/edit/main.c:1685
+#: apps/edit/main.c:1754
 #, c-format
 msgid "Couldn't rename it: %s."
 msgstr "Δεν ήταν δυνατή η μετονομασία: %s."
 
-#: apps/edit/main.c:1711
+#: apps/edit/main.c:1780
 #, c-format
 msgid "Couldn't move it to the trash: %s."
 msgstr "Δεν ήταν δυνατή η μετακίνηση στον κάδο: %s."
 
-#: apps/edit/main.c:1720
+#: apps/edit/main.c:1789
 msgid "In the trash (millerSX's ★ → Trash puts it back)."
 msgstr "Στον κάδο (το ★ → Κάδος του millerSX το επαναφέρει)."
 
-#: apps/edit/main.c:1733 apps/edit/main.c:1734 apps/files/ops.c:975
+#: apps/edit/main.c:1802 apps/edit/main.c:1803 apps/files/ops.c:975
 msgid "New folder"
 msgstr "Νέος φάκελος"
 
-#: apps/edit/main.c:1733 apps/files/ops.c:965
+#: apps/edit/main.c:1802 apps/files/ops.c:965
 msgid "New file"
 msgstr "Νέο αρχείο"
 
-#: apps/edit/main.c:1733
+#: apps/edit/main.c:1802
 msgid "The new folder's name:"
 msgstr "Το όνομα του νέου φακέλου:"
 
-#: apps/edit/main.c:1733
+#: apps/edit/main.c:1802
 msgid "The new file's name:"
 msgstr "Το όνομα του νέου αρχείου:"
 
-#: apps/edit/main.c:1740 apps/files/ops.c:1054
+#: apps/edit/main.c:1809 apps/files/ops.c:1054
 msgid "New name:"
 msgstr "Νέο όνομα:"
 
-#: apps/edit/main.c:1746
+#: apps/edit/main.c:1815
 #, c-format
 msgid "Move “%s” to the trash?"
 msgstr "Μετακίνηση του «%s» στον κάδο;"
 
-#: apps/edit/main.c:1747 apps/edit/main.c:1785
+#: apps/edit/main.c:1816 apps/edit/main.c:1854
 msgid "Move to trash"
 msgstr "Μετακίνηση στον κάδο"
 
-#: apps/edit/main.c:1748 apps/files/main.c:2055 apps/files/main.c:4143
-#: apps/files/main.c:4180 apps/slynxsys/pages/programs.c:584
+#: apps/edit/main.c:1817 apps/files/main.c:2063 apps/files/main.c:4151
+#: apps/files/main.c:4188 apps/slynxsys/pages/programs.c:584
+#: apps/slynxsys/pages/programs.c:642 apps/mail/main.c:243
 msgid "Trash"
 msgstr "Κάδος απορριμμάτων"
 
-#: apps/edit/main.c:1753 apps/files/main.c:1066 apps/files/main.c:1250
+#: apps/edit/main.c:1822 apps/files/main.c:1066 apps/files/main.c:1255
 msgid "Path copied."
 msgstr "Η διαδρομή αντιγράφηκε."
 
-#: apps/edit/main.c:1780 apps/files/main.c:1512
+#: apps/edit/main.c:1849 apps/files/main.c:1520
 msgid "New file…"
 msgstr "Νέο αρχείο…"
 
-#: apps/edit/main.c:1781
+#: apps/edit/main.c:1850
 msgid "New folder…"
 msgstr "Νέος φάκελος…"
 
-#: apps/edit/main.c:1787 apps/files/main.c:1292 apps/files/main.c:1516
+#: apps/edit/main.c:1856 apps/files/main.c:1297 apps/files/main.c:1524
 msgid "Copy path"
 msgstr "Αντιγραφή διαδρομής"
 
-#: apps/edit/main.c:1790 apps/view/view.c:319
+#: apps/edit/main.c:1859 apps/view/view.c:451
 msgid "Show in millerSX"
 msgstr "Εμφάνιση στο millerSX"
 
-#: apps/edit/main.c:1791 apps/files/main.c:1291 apps/files/main.c:1514
+#: apps/edit/main.c:1860 apps/files/main.c:1296 apps/files/main.c:1522
 #: apps/nav/main.c:498
 msgid "Open terminal here"
 msgstr "Άνοιγμα τερματικού εδώ"
 
-#: apps/edit/main.c:1843
+#: apps/edit/main.c:1912
 msgid "Long lines wrap (F10: they don't)."
 msgstr "Οι μεγάλες γραμμές αναδιπλώνονται (F10: όχι)."
 
-#: apps/edit/main.c:1843
+#: apps/edit/main.c:1912
 msgid "Long lines go on to the right (F10: they wrap)."
 msgstr "Οι μεγάλες γραμμές συνεχίζουν προς τα δεξιά (F10: αναδίπλωση)."
 
-#: apps/edit/main.c:1953
+#: apps/edit/main.c:2022
 #, c-format
 msgid "A file has changes that aren't saved (● on its tab)."
 msgid_plural "%d files have changes that aren't saved (● on their tabs)."
@@ -3243,103 +3630,103 @@ msgstr[0] "Ένα αρχείο έχει αλλαγές που δεν αποθη�
 msgstr[1] ""
 "%d αρχεία έχουν αλλαγές που δεν αποθηκεύτηκαν (● στις καρτέλες τους)."
 
-#: apps/edit/main.c:1956
+#: apps/edit/main.c:2025
 msgid "Save all"
 msgstr "Αποθήκευση όλων"
 
-#: apps/edit/main.c:2262
+#: apps/edit/main.c:2335
 msgid "Can't open another window: slynxedit isn't in the PATH."
 msgstr "Δεν ανοίγει άλλο παράθυρο: το slynxedit δεν είναι στο PATH."
 
-#: apps/edit/main.c:2425
+#: apps/edit/main.c:2524
 msgid "This kind of file has no comments."
 msgstr "Αυτό το είδος αρχείου δεν έχει σχόλια."
 
-#: apps/edit/main.c:2429
+#: apps/edit/main.c:2528
 #, c-format
 msgid "Selected   ·   lines: %d   ·   words: %d   ·   characters: %d"
 msgstr "Επιλεγμένα   ·   γραμμές: %d   ·   λέξεις: %d   ·   χαρακτήρες: %d"
 
-#: apps/edit/main.c:2430
+#: apps/edit/main.c:2529
 #, c-format
 msgid "Lines: %d   ·   words: %d   ·   characters: %d"
 msgstr "Γραμμές: %d   ·   λέξεις: %d   ·   χαρακτήρες: %d"
 
-#: apps/edit/main.c:2440
+#: apps/edit/main.c:2539
 msgid "New\tCtrl+N"
 msgstr "Νέο\tCtrl+N"
 
-#: apps/edit/main.c:2441 apps/term/term.c:2808
+#: apps/edit/main.c:2540 apps/term/term.c:2808
 msgid "New window"
 msgstr "Νέο παράθυρο"
 
-#: apps/edit/main.c:2444
+#: apps/edit/main.c:2543
 msgid "Reopen last time"
 msgstr "Άνοιγμα όπως την τελευταία φορά"
 
-#: apps/edit/main.c:2448
+#: apps/edit/main.c:2547
 msgid "Save\tCtrl+S"
 msgstr "Αποθήκευση\tCtrl+S"
 
-#: apps/edit/main.c:2451
+#: apps/edit/main.c:2550
 msgid "Save as…\tCtrl+Shift+S"
 msgstr "Αποθήκευση ως…\tCtrl+Shift+S"
 
-#: apps/edit/main.c:2454
+#: apps/edit/main.c:2553
 msgid "Reload\tCtrl+R"
 msgstr "Επαναφόρτωση\tCtrl+R"
 
-#: apps/edit/main.c:2458
+#: apps/edit/main.c:2557
 msgid "Close\tCtrl+W"
 msgstr "Κλείσιμο\tCtrl+W"
 
-#: apps/edit/main.c:2468
+#: apps/edit/main.c:2567
 msgid "Comment on or off\tCtrl+/"
 msgstr "Σχόλιο ναι ή όχι\tCtrl+/"
 
-#: apps/edit/main.c:2471
+#: apps/edit/main.c:2570
 msgid "Count lines and words"
 msgstr "Μέτρηση γραμμών και λέξεων"
 
-#: apps/edit/main.c:2474
+#: apps/edit/main.c:2573
 msgid "Side by side\tCtrl+\\"
 msgstr "Δίπλα δίπλα\tCtrl+\\"
 
-#: apps/edit/main.c:2546 apps/slynxsys/pages/programs.c:625
+#: apps/edit/main.c:2645 apps/slynxsys/pages/programs.c:625
 msgid "slynxedit"
 msgstr "slynxedit"
 
-#: apps/edit/main.c:2558
+#: apps/edit/main.c:2657
 msgid "Open…"
 msgstr "Άνοιγμα…"
 
-#: apps/edit/main.c:2561
+#: apps/edit/main.c:2660
 msgid "File"
 msgstr "Αρχείο"
 
-#: apps/edit/main.c:2562 apps/slynxsys/pages/appearance.c:1650
+#: apps/edit/main.c:2661 apps/slynxsys/pages/appearance.c:1650
 #: apps/slynxsys/pages/terminal.c:38
 msgid "Text"
 msgstr "Κείμενο"
 
-#: apps/edit/main.c:2563 apps/slynxsys/pages/web.c:523
+#: apps/edit/main.c:2662 apps/slynxsys/pages/web.c:523
 msgid "Reload"
 msgstr "Επαναφόρτωση"
 
-#: apps/edit/main.c:2576
+#: apps/edit/main.c:2675
 msgid "Drag: wider or narrower. Double click or Ctrl+B: hide or show"
 msgstr ""
 "Σύρετε: πιο φαρδύ ή πιο στενό. Διπλό κλικ ή Ctrl+B: απόκρυψη ή εμφάνιση"
 
-#: apps/edit/main.c:2583
+#: apps/edit/main.c:2682
 msgid "Replace with"
 msgstr "Αντικατάσταση με"
 
-#: apps/edit/main.c:2587 lib/w_font.c:454
+#: apps/edit/main.c:2686 lib/w_font.c:455
 msgid "All"
 msgstr "Όλα"
 
-#: apps/edit/main.c:2594
+#: apps/edit/main.c:2693
 msgid "Replace…"
 msgstr "Αντικατάσταση…"
 
@@ -3479,11 +3866,11 @@ msgstr "Αυτό το αρχείο δεν είναι εξαγωγή του slynx
 msgid "Import from a slynxvault export"
 msgstr "Εισαγωγή από εξαγωγή του slynxvault"
 
-#: apps/vault/import.c:470 apps/files/main.c:2560 apps/files/main.c:2591
-#: apps/files/main.c:3314 apps/files/main.c:4111 apps/files/main.c:4122
+#: apps/vault/import.c:470 apps/files/main.c:2568 apps/files/main.c:2599
+#: apps/files/main.c:3322 apps/files/main.c:4119 apps/files/main.c:4130
 #: apps/files/openwith.c:62 apps/files/openwith.c:153
 #: apps/slynxsys/pages/vault.c:789 apps/slynxsys/pages/tools.c:189
-#: apps/slynxsys/pages/web.c:143
+#: apps/slynxsys/pages/web.c:143 apps/mail/main.c:1086 apps/mail/main.c:1126
 msgid "Open"
 msgstr "Άνοιγμα"
 
@@ -3587,6 +3974,7 @@ msgstr "Αποσυμπίεση"
 #: apps/files/archive.c:317 apps/files/archive.c:853 apps/keyring/nmagent.c:123
 #: apps/slynxsys/pages/keyring.c:677 apps/slynxsys/pages/vault.c:402
 #: apps/slynxsys/pages/vault.c:536 apps/slynxsys/pages/network.c:609
+#: apps/mail/main.c:2210 apps/mail/main.c:2221
 msgid "Password"
 msgstr "Κωδικός"
 
@@ -3600,15 +3988,15 @@ msgstr ""
 "Το %s είναι κρυπτογραφημένο, και το millerSX ανοίγει μόνο κρυπτογραφημένα "
 "αρχεία zip. Ανοίξτε το με το 7-Zip ή άλλο πρόγραμμα αρχείων (Άνοιγμα με…)."
 
-#: apps/files/archive.c:336 apps/files/main.c:3322 apps/files/main.c:3688
+#: apps/files/archive.c:336 apps/files/main.c:3330 apps/files/main.c:3696
 #: apps/files/ops.c:319 apps/files/props.c:807 apps/files/sums.c:241
 #: apps/nav/main.c:892 apps/slynxsys/conndlg.c:426 apps/slynxsys/dialog.c:195
-#: apps/slynxsys/pages/models.c:965 apps/slynxsys/pages/models.c:1382
+#: apps/slynxsys/pages/models.c:966 apps/slynxsys/pages/models.c:1383
 #: apps/slynxsys/pages/remote.c:394 apps/slynxsys/pages/updates.c:644
 #: apps/slynxsys/pages/wireguard.c:343 apps/slynxsys/sshkeygen.c:464
 #: apps/slynxsys/sshkeygen.c:944 apps/slynxsys/sshkeygen.c:1151
 #: apps/slynxsys/tooldlg.c:311 apps/slynxsys/xkbdlg.c:97
-#: apps/slynxsys/xkbdlg.c:167
+#: apps/slynxsys/xkbdlg.c:167 apps/mail/compose.c:720
 msgid "Close"
 msgstr "Κλείσιμο"
 
@@ -3620,8 +4008,9 @@ msgstr "Δεν ανοίγει"
 msgid "Fast"
 msgstr "Γρήγορη"
 
-#: apps/files/archive.c:547 apps/slynxsys/pages/appearance.c:1732
-#: apps/slynxsys/pages/appearance.c:1738 apps/slynxsys/pages/screen.c:635
+#: apps/files/archive.c:547 apps/slynxsys/pages/appearance.c:1737
+#: apps/slynxsys/pages/appearance.c:1743 apps/slynxsys/pages/programs.c:1672
+#: apps/slynxsys/pages/screen.c:635
 msgid "Normal"
 msgstr "Κανονική"
 
@@ -3722,7 +4111,7 @@ msgstr "κανένας: ένα κανονικό zip"
 msgid "Repeat"
 msgstr "Επανάληψη"
 
-#: apps/files/archive.c:863
+#: apps/files/archive.c:863 apps/mail/main.c:2202 apps/mail/main.c:2216
 msgid "Encryption"
 msgstr "Κρυπτογράφηση"
 
@@ -3952,15 +4341,16 @@ msgid_plural "Trash: %d items (right click: Empty trash…)"
 msgstr[0] "Κάδος: %d στοιχείο (δεξί κλικ: Άδειασμα κάδου…)"
 msgstr[1] "Κάδος: %d στοιχεία (δεξί κλικ: Άδειασμα κάδου…)"
 
-#: apps/files/main.c:170
+#: apps/files/main.c:170 apps/mail/main.c:1633
 msgid "Trash: empty"
 msgstr "Κάδος: άδειος"
 
-#: apps/files/main.c:211
+#: apps/files/main.c:211 apps/mail/main.c:1704
 msgid "Open the trash"
 msgstr "Άνοιγμα του κάδου"
 
-#: apps/files/main.c:212 apps/files/main.c:1367 apps/files/main.c:4187
+#: apps/files/main.c:212 apps/files/main.c:1372 apps/files/main.c:4195
+#: apps/mail/main.c:1705
 msgid "Empty trash…"
 msgstr "Άδειασμα κάδου…"
 
@@ -4012,41 +4402,41 @@ msgstr "%s ελεύθερα"
 msgid "Paths copied."
 msgstr "Οι διαδρομές αντιγράφηκαν."
 
-#: apps/files/main.c:1185
+#: apps/files/main.c:1190
 msgid "Name, Z to A"
 msgstr "Όνομα, Ω έως Α"
 
-#: apps/files/main.c:1186
+#: apps/files/main.c:1191
 msgid "Date, newest first"
 msgstr "Ημερομηνία, νεότερα πρώτα"
 
-#: apps/files/main.c:1186
+#: apps/files/main.c:1191
 msgid "Date, oldest first"
 msgstr "Ημερομηνία, παλαιότερα πρώτα"
 
-#: apps/files/main.c:1187
+#: apps/files/main.c:1192
 msgid "Size, largest first"
 msgstr "Μέγεθος, μεγαλύτερα πρώτα"
 
-#: apps/files/main.c:1187
+#: apps/files/main.c:1192
 msgid "Size, smallest first"
 msgstr "Μέγεθος, μικρότερα πρώτα"
 
-#: apps/files/main.c:1188 apps/files/preview.c:562 apps/files/preview.c:902
+#: apps/files/main.c:1193 apps/files/preview.c:562 apps/files/preview.c:902
 #: apps/files/preview.c:1177 apps/slynxsys/pages/vault.c:528
 #: apps/slynxsys/sshkeygen.c:855
 msgid "Type"
 msgstr "Τύπος"
 
 #. TRANSLATORS: %s is a server's name
-#: apps/files/main.c:1256
+#: apps/files/main.c:1261
 #, c-format
 msgid "%.120s is hidden (slynxsys → millerSX → Hidden servers shows it again)."
 msgstr ""
 "Το %.120s είναι κρυφό (slynxsys → millerSX → Κρυφοί διακομιστές το εμφανίζει "
 "ξανά)."
 
-#: apps/files/main.c:1282 apps/files/main.c:3484 apps/keyring/nmagent.c:324
+#: apps/files/main.c:1287 apps/files/main.c:3492 apps/keyring/nmagent.c:324
 #: apps/mount/mount.c:463 apps/mount/mount.c:469 apps/mount/mount.c:470
 #: apps/mount/mount.c:573 apps/slynxsys/pages/network.c:120
 #: apps/slynxsys/pages/network.c:387 apps/slynxsys/pages/network.c:401
@@ -4056,266 +4446,270 @@ msgid "Connect"
 msgstr "Σύνδεση"
 
 #. TRANSLATORS: a server in the Computer column: not listed any more (slynxsys shows it again)
-#: apps/files/main.c:1284 apps/slynxsys/pages/keyring.c:667
+#: apps/files/main.c:1289 apps/slynxsys/pages/keyring.c:667
 #: apps/slynxsys/pages/vault.c:399
 msgid "Hide"
 msgstr "Απόκρυψη"
 
-#: apps/files/main.c:1286 apps/files/main.c:3320
+#: apps/files/main.c:1291 apps/files/main.c:3328
 msgid "Mount"
 msgstr "Προσάρτηση"
 
-#: apps/files/main.c:1288 apps/files/main.c:3317
+#: apps/files/main.c:1293 apps/files/main.c:3325
 msgid "Unlock…"
 msgstr "Ξεκλείδωμα…"
 
-#: apps/files/main.c:1290 apps/files/main.c:1442
+#: apps/files/main.c:1295 apps/files/main.c:1447
 msgid "Open\tEnter"
 msgstr "Άνοιγμα\tEnter"
 
-#: apps/files/main.c:1296
+#: apps/files/main.c:1301
 msgid "Unmount"
 msgstr "Αποπροσάρτηση"
 
-#: apps/files/main.c:1301
+#: apps/files/main.c:1306
 msgid "Safe to remove"
 msgstr "Ασφαλής αφαίρεση"
 
-#: apps/files/main.c:1305 apps/slynxsys/pages/network.c:120
+#: apps/files/main.c:1310 apps/slynxsys/pages/network.c:120
 #: apps/slynxsys/pages/network.c:387 apps/slynxsys/pages/network.c:401
 #: apps/slynxsys/pages/network.c:646 apps/slynxsys/pages/network.c:675
 msgid "Disconnect"
 msgstr "Αποσύνδεση"
 
-#: apps/files/main.c:1308 apps/files/main.c:1428
+#: apps/files/main.c:1313 apps/files/main.c:1433
 msgid "Connect to server…"
 msgstr "Σύνδεση με διακομιστή…"
 
-#: apps/files/main.c:1363 apps/files/trash.c:289
+#: apps/files/main.c:1368 apps/files/trash.c:289
 msgid "Put back"
 msgstr "Επαναφορά"
 
-#: apps/files/main.c:1364
+#: apps/files/main.c:1369
 msgid "Delete permanently…\tDelete"
 msgstr "Οριστική διαγραφή…\tDelete"
 
 #. TRANSLATORS: entries of the trash's Sort submenu
-#: apps/files/main.c:1371
+#: apps/files/main.c:1376
 msgid "Newest first"
 msgstr "Νεότερα πρώτα"
 
-#: apps/files/main.c:1371
+#: apps/files/main.c:1376
 msgid "Oldest first"
 msgstr "Παλαιότερα πρώτα"
 
 #. TRANSLATORS: a row name in the preview: how big it is
-#: apps/files/main.c:1371 apps/files/main.c:4182 apps/files/preview.c:180
+#: apps/files/main.c:1376 apps/files/main.c:4190 apps/files/preview.c:180
 #: apps/files/preview.c:902 apps/files/preview.c:1171 apps/files/preview.c:1845
-#: apps/files/props.c:690 apps/slynxsys/pages/appearance.c:1740
-#: apps/slynxsys/pages/programs.c:502 apps/slynxsys/pages/programs.c:1375
+#: apps/files/props.c:690 apps/slynxsys/pages/appearance.c:1745
+#: apps/slynxsys/pages/programs.c:502 apps/slynxsys/pages/programs.c:1400
 #: apps/slynxsys/pages/screen.c:655
 msgid "Size"
 msgstr "Μέγεθος"
 
-#: apps/files/main.c:1371 apps/files/main.c:4182
+#: apps/files/main.c:1376 apps/files/main.c:4190
 msgid "Original place"
 msgstr "Αρχική θέση"
 
 #. TRANSLATORS: a menu entry (a submenu): sort the trash
-#: apps/files/main.c:1375
+#: apps/files/main.c:1380
 msgid "Sort"
 msgstr "Ταξινόμηση"
 
-#: apps/files/main.c:1398
+#: apps/files/main.c:1403
 msgid "Trash: right click to put back or delete; folders open to the right."
 msgstr ""
 "Κάδος: δεξί κλικ για επαναφορά ή διαγραφή· οι φάκελοι ανοίγουν στα δεξιά."
 
-#: apps/files/main.c:1399 apps/files/trash.c:366
+#: apps/files/main.c:1404 apps/files/trash.c:366
 msgid "The trash is empty."
 msgstr "Ο κάδος είναι άδειος."
 
-#: apps/files/main.c:1444
+#: apps/files/main.c:1449
 msgid "Open in new window\tMiddle click"
 msgstr "Άνοιγμα σε νέο παράθυρο\tΜεσαίο κλικ"
 
-#: apps/files/main.c:1448 apps/shot/shot.c:1506 apps/view/view.c:313
+#: apps/files/main.c:1453 apps/shot/shot.c:1506 apps/view/view.c:445
 msgid "Open with"
 msgstr "Άνοιγμα με"
 
-#: apps/files/main.c:1450
+#: apps/files/main.c:1455
 msgid "Set default"
 msgstr "Ορισμός ως προεπιλογή"
 
-#: apps/files/main.c:1453
+#: apps/files/main.c:1458
 #, fuzzy
 msgid "Set as wallpaper…"
 msgstr "Ορισμός ως ταπετσαρία"
 
-#: apps/files/main.c:1456 lib/w_code.c:1842
+#: apps/files/main.c:1461
+msgid "Write to USB stick…"
+msgstr "Εγγραφή σε USB stick…"
+
+#: apps/files/main.c:1464 lib/w_code.c:1844
 msgid "Cut\tCtrl+X"
 msgstr "Αποκοπή\tCtrl+X"
 
-#: apps/files/main.c:1457 lib/w_code.c:1845
+#: apps/files/main.c:1465 lib/w_code.c:1847
 msgid "Copy\tCtrl+C"
 msgstr "Αντιγραφή\tCtrl+C"
 
-#: apps/files/main.c:1462
+#: apps/files/main.c:1470
 #, c-format
 msgid "Paste into “%.60s”\tCtrl+V"
 msgstr "Επικόλληση στο «%.60s»\tCtrl+V"
 
-#: apps/files/main.c:1465 apps/files/main.c:1508 lib/w_code.c:1848
+#: apps/files/main.c:1473 apps/files/main.c:1516 lib/w_code.c:1850
 msgid "Paste\tCtrl+V"
 msgstr "Επικόλληση\tCtrl+V"
 
-#: apps/files/main.c:1474
+#: apps/files/main.c:1482
 msgid "Extract here"
 msgstr "Αποσυμπίεση εδώ"
 
-#: apps/files/main.c:1486
+#: apps/files/main.c:1494
 #, c-format
 msgid "Extract to “%s/”"
 msgstr "Αποσυμπίεση στο «%s/»"
 
-#: apps/files/main.c:1489
+#: apps/files/main.c:1497
 msgid "Extract each to its own folder"
 msgstr "Αποσυμπίεση του καθενός στον δικό του φάκελο"
 
-#: apps/files/main.c:1491
+#: apps/files/main.c:1499
 msgid "Extract to…"
 msgstr "Αποσυμπίεση σε…"
 
-#: apps/files/main.c:1493
+#: apps/files/main.c:1501
 msgid "Compress…"
 msgstr "Συμπίεση…"
 
-#: apps/files/main.c:1495 apps/files/sums.c:236
+#: apps/files/main.c:1503 apps/files/sums.c:236
 msgid "Compare"
 msgstr "Σύγκριση"
 
-#: apps/files/main.c:1497
+#: apps/files/main.c:1505
 msgid "Checksums…"
 msgstr "Αθροίσματα ελέγχου…"
 
-#: apps/files/main.c:1501
+#: apps/files/main.c:1509
 msgid "Rename…\tF2"
 msgstr "Μετονομασία…\tF2"
 
-#: apps/files/main.c:1504
+#: apps/files/main.c:1512
 msgid "Move to trash\tDelete"
 msgstr "Μετακίνηση στον κάδο\tDelete"
 
-#: apps/files/main.c:1505
+#: apps/files/main.c:1513
 msgid "Delete permanently…\tShift+Delete"
 msgstr "Οριστική διαγραφή…\tShift+Delete"
 
-#: apps/files/main.c:1511
+#: apps/files/main.c:1519
 msgid "New folder…\tCtrl+Shift+N"
 msgstr "Νέος φάκελος…\tCtrl+Shift+N"
 
-#: apps/files/main.c:1517
+#: apps/files/main.c:1525
 msgid "Add to bookmarks\tCtrl+D"
 msgstr "Προσθήκη στους σελιδοδείκτες\tCtrl+D"
 
-#: apps/files/main.c:1519 apps/files/ops.c:903
+#: apps/files/main.c:1527 apps/files/ops.c:903
 msgid "Open as root…"
 msgstr "Άνοιγμα ως root…"
 
 #. TRANSLATORS: a submenu: how this folder is sorted, %s is its name
-#: apps/files/main.c:1529
+#: apps/files/main.c:1537
 #, c-format
 msgid "Sort “%s”"
 msgstr "Ταξινόμηση «%s»"
 
-#: apps/files/main.c:1532 apps/files/main.c:3704
+#: apps/files/main.c:1540 apps/files/main.c:3712
 msgid "Hidden files\tCtrl+H"
 msgstr "Κρυφά αρχεία\tCtrl+H"
 
-#: apps/files/main.c:1542
+#: apps/files/main.c:1550
 msgid "Properties…\tAlt+Return"
 msgstr "Ιδιότητες…\tAlt+Return"
 
-#: apps/files/main.c:1716
+#: apps/files/main.c:1724
 msgid "Back to normal: by name, as a gallery."
 msgstr "Πίσω στο κανονικό: κατά όνομα, ως συλλογή."
 
-#: apps/files/main.c:2056
+#: apps/files/main.c:2064
 msgid "Computer"
 msgstr "Υπολογιστής"
 
 #. TRANSLATORS: "/Trash" and "/Computer" go into the window title; keep the leading slash
-#: apps/files/main.c:2058
+#: apps/files/main.c:2066
 msgid "/Trash"
 msgstr "/Κάδος"
 
-#: apps/files/main.c:2059
+#: apps/files/main.c:2067
 msgid "/Computer"
 msgstr "/Υπολογιστής"
 
-#: apps/files/main.c:2083
+#: apps/files/main.c:2091
 msgid "root: "
 msgstr "root: "
 
-#: apps/files/main.c:2084
+#: apps/files/main.c:2092
 msgid "Choose a file: "
 msgstr "Επιλογή αρχείου: "
 
-#: apps/files/main.c:2084
+#: apps/files/main.c:2092
 msgid "Choose a folder: "
 msgstr "Επιλογή φακέλου: "
 
-#: apps/files/main.c:2085
+#: apps/files/main.c:2093
 msgid "Save as: "
 msgstr "Αποθήκευση ως: "
 
-#: apps/files/main.c:2085
+#: apps/files/main.c:2093
 msgid "Open: "
 msgstr "Άνοιγμα: "
 
-#: apps/files/main.c:2093 apps/files/preview.c:1153
+#: apps/files/main.c:2101 apps/files/preview.c:1153
 #, c-format
 msgid "%d item"
 msgid_plural "%d items"
 msgstr[0] "%d στοιχείο"
 msgstr[1] "%d στοιχεία"
 
-#: apps/files/main.c:2095
+#: apps/files/main.c:2103
 #, c-format
 msgid "   ·   %s free"
 msgstr "   ·   %s ελεύθερα"
 
-#: apps/files/main.c:2098
+#: apps/files/main.c:2106
 #, c-format
 msgid "   ·   sorted by %s"
 msgstr "   ·   ταξινόμηση: %s"
 
-#: apps/files/main.c:2103
+#: apps/files/main.c:2111
 #, c-format
 msgid "   ·   %d selected"
 msgid_plural "   ·   %d selected"
 msgstr[0] "   ·   %d επιλεγμένο"
 msgstr[1] "   ·   %d επιλεγμένα"
 
-#: apps/files/main.c:2105
+#: apps/files/main.c:2113
 #, c-format
 msgid "   ·   hidden files shown"
 msgstr "   ·   τα κρυφά αρχεία εμφανίζονται"
 
-#: apps/files/main.c:2170
+#: apps/files/main.c:2178
 msgid "Deleted from"
 msgstr "Διαγράφηκε από"
 
 #. TRANSLATORS: a detail label in the preview: when it went to the trash
-#: apps/files/main.c:2175 apps/files/main.c:4182
+#: apps/files/main.c:2183 apps/files/main.c:4190
 msgid "Deleted"
 msgstr "Διαγράφηκε"
 
-#: apps/files/main.c:2218
+#: apps/files/main.c:2226
 msgid "Choose a file (a folder opens with a click)."
 msgstr "Επιλέξτε ένα αρχείο (ένας φάκελος ανοίγει με ένα κλικ)."
 
-#: apps/files/main.c:2345
+#: apps/files/main.c:2353
 msgid ""
 "You trusted this file, but it has changed since then (another file, or an "
 "update)."
@@ -4323,11 +4717,11 @@ msgstr ""
 "Είχατε ορίσει αυτό το αρχείο ως έμπιστο, αλλά έχει αλλάξει από τότε (άλλο "
 "αρχείο ή ενημέρωση)."
 
-#: apps/files/main.c:2353
+#: apps/files/main.c:2361
 msgid "It couldn't be added to the trusted programs."
 msgstr "Δεν ήταν δυνατή η προσθήκη στα έμπιστα προγράμματα."
 
-#: apps/files/main.c:2371
+#: apps/files/main.c:2379
 #, c-format
 msgid ""
 "“%s” is a program. Whatever its name says, this file is a program. It runs "
@@ -4338,20 +4732,20 @@ msgstr ""
 "πρόγραμμα. Εκτελείται με τα δικαιώματά σας και μπορεί να κάνει ό,τι μπορείτε "
 "κι εσείς. Εκτελέστε το μόνο αν εμπιστεύεστε την προέλευσή του."
 
-#: apps/files/main.c:2375 apps/files/main.c:2469 apps/files/main.c:2560
-#: apps/files/main.c:2591
+#: apps/files/main.c:2383 apps/files/main.c:2477 apps/files/main.c:2568
+#: apps/files/main.c:2599
 msgid "Trusted"
 msgstr "Έμπιστο"
 
-#: apps/files/main.c:2376
+#: apps/files/main.c:2384
 msgid "A program"
 msgstr "Πρόγραμμα"
 
-#: apps/files/main.c:2422
+#: apps/files/main.c:2430
 msgid "(no command given)"
 msgstr "(δεν δίνεται εντολή)"
 
-#: apps/files/main.c:2458
+#: apps/files/main.c:2466
 #, c-format
 msgid ""
 "“%s” is a launcher. It calls itself “%s” and runs:\n"
@@ -4366,7 +4760,7 @@ msgstr ""
 "\n"
 "Εκτελέστε το μόνο αν εμπιστεύεστε την προέλευσή του."
 
-#: apps/files/main.c:2462
+#: apps/files/main.c:2470
 msgid ""
 "Its command is too long to show in full, so it isn't run from here: open it "
 "as text to read all of it."
@@ -4374,15 +4768,15 @@ msgstr ""
 "Η εντολή του είναι πολύ μεγάλη για να εμφανιστεί ολόκληρη, γι' αυτό δεν "
 "εκτελείται από εδώ: ανοίξτε το ως κείμενο για να τη διαβάσετε όλη."
 
-#: apps/files/main.c:2464 apps/files/main.c:2469
+#: apps/files/main.c:2472 apps/files/main.c:2477
 msgid "Open as text"
 msgstr "Άνοιγμα ως κείμενο"
 
-#: apps/files/main.c:2465 apps/files/main.c:2470
+#: apps/files/main.c:2473 apps/files/main.c:2478
 msgid "A launcher"
 msgstr "Εκκινητής"
 
-#: apps/files/main.c:2550
+#: apps/files/main.c:2558
 #, c-format
 msgid ""
 "“%s” is a Java program. Opening it runs it (through Java, when it's "
@@ -4393,7 +4787,7 @@ msgstr ""
 "είναι εγκατεστημένη) με τα δικαιώματά σας και μπορεί να κάνει ό,τι μπορείτε "
 "κι εσείς. Ανοίξτε το μόνο αν εμπιστεύεστε την προέλευσή του."
 
-#: apps/files/main.c:2554
+#: apps/files/main.c:2562
 #, c-format
 msgid ""
 "“%s” is a Windows program. Opening it runs it (through Wine, when it's "
@@ -4404,44 +4798,44 @@ msgstr ""
 "αν είναι εγκατεστημένο) με τα δικαιώματά σας και μπορεί να κάνει ό,τι "
 "μπορείτε κι εσείς. Ανοίξτε το μόνο αν εμπιστεύεστε την προέλευσή του."
 
-#: apps/files/main.c:2561
+#: apps/files/main.c:2569
 msgid "A Java program"
 msgstr "Πρόγραμμα Java"
 
-#: apps/files/main.c:2561
+#: apps/files/main.c:2569
 msgid "A Windows program"
 msgstr "Πρόγραμμα Windows"
 
-#: apps/files/main.c:2588
+#: apps/files/main.c:2596
 #, c-format
 msgid "“%s” is a script. Run it, or open it to read what it does?"
 msgstr ""
 "Το «%s» είναι σενάριο εντολών. Να εκτελεστεί ή να ανοίξει για να διαβάσετε "
 "τι κάνει;"
 
-#: apps/files/main.c:2591
+#: apps/files/main.c:2599
 msgid "Run in terminal"
 msgstr "Εκτέλεση σε τερματικό"
 
-#: apps/files/main.c:2592
+#: apps/files/main.c:2600
 msgid "A script"
 msgstr "Σενάριο εντολών"
 
-#: apps/files/main.c:2791
+#: apps/files/main.c:2799
 #, c-format
 msgid "Jump: %s"
 msgstr "Μετάβαση: %s"
 
-#: apps/files/main.c:2796
+#: apps/files/main.c:2804
 #, c-format
 msgid "Jump: %s (no match)"
 msgstr "Μετάβαση: %s (χωρίς αποτέλεσμα)"
 
-#: apps/files/main.c:2849
+#: apps/files/main.c:2857
 msgid "In the trash: Put back first (right click)."
 msgstr "Στον κάδο: πρώτα Επαναφορά (δεξί κλικ)."
 
-#: apps/files/main.c:3152
+#: apps/files/main.c:3160
 msgid ""
 "Not now: files are still being copied, moved or packed. Restart when that is "
 "done."
@@ -4449,26 +4843,26 @@ msgstr ""
 "Όχι τώρα: αρχεία ακόμα αντιγράφονται, μετακινούνται ή συμπιέζονται. Κάντε "
 "επανεκκίνηση όταν τελειώσει."
 
-#: apps/files/main.c:3165
+#: apps/files/main.c:3173
 msgid ""
 "The new millerSX couldn't be started: close this window and open it again."
 msgstr ""
 "Δεν ήταν δυνατή η εκκίνηση του νέου millerSX: κλείστε αυτό το παράθυρο και "
 "ανοίξτε το ξανά."
 
-#: apps/files/main.c:3181
+#: apps/files/main.c:3189
 msgid "Later"
 msgstr "Αργότερα"
 
-#: apps/files/main.c:3181
+#: apps/files/main.c:3189
 msgid "Restart now"
 msgstr "Επανεκκίνηση τώρα"
 
-#: apps/files/main.c:3183
+#: apps/files/main.c:3191
 msgid "millerSX was updated"
 msgstr "Το millerSX ενημερώθηκε"
 
-#: apps/files/main.c:3184
+#: apps/files/main.c:3192
 msgid ""
 "millerSX was updated. Restart to use the new version (this window comes back "
 "where it is)."
@@ -4476,31 +4870,31 @@ msgstr ""
 "Το millerSX ενημερώθηκε. Κάντε επανεκκίνηση για να χρησιμοποιήσετε τη νέα "
 "έκδοση (αυτό το παράθυρο επιστρέφει εκεί που είναι)."
 
-#: apps/files/main.c:3313
+#: apps/files/main.c:3321
 #, c-format
 msgid "%s (%s) is mounted at %s"
 msgstr "Το %s (%s) είναι προσαρτημένο στο %s"
 
-#: apps/files/main.c:3316
+#: apps/files/main.c:3324
 #, c-format
 msgid "%s plugged in (%s). It is encrypted."
 msgstr "Συνδέθηκε το %s (%s). Είναι κρυπτογραφημένο."
 
-#: apps/files/main.c:3319
+#: apps/files/main.c:3327
 #, c-format
 msgid "%s plugged in (%s)."
 msgstr "Συνδέθηκε το %s (%s)."
 
-#: apps/files/main.c:3322 apps/slynxsys/pages/keyring.c:375
+#: apps/files/main.c:3330 apps/slynxsys/pages/keyring.c:375
 #: apps/slynxsys/pages/keyring.c:378 apps/slynxsys/pages/vault.c:36
 msgid "Show"
 msgstr "Εμφάνιση"
 
-#: apps/files/main.c:3324
+#: apps/files/main.c:3332
 msgid "A stick was plugged in"
 msgstr "Συνδέθηκε ένα στικάκι"
 
-#: apps/files/main.c:3355
+#: apps/files/main.c:3363
 msgid ""
 "Computer: click a disk to open it; a stick mounts with a click, right click "
 "removes it safely."
@@ -4508,26 +4902,26 @@ msgstr ""
 "Υπολογιστής: κλικ σε δίσκο για άνοιγμα· ένα στικάκι προσαρτάται με ένα κλικ, "
 "το δεξί κλικ το αφαιρεί με ασφάλεια."
 
-#: apps/files/main.c:3422 apps/files/main.c:3459
+#: apps/files/main.c:3430 apps/files/main.c:3467
 msgid "Network places need slynx-mount, which isn't installed."
 msgstr ""
 "Οι θέσεις δικτύου χρειάζονται το slynx-mount, που δεν είναι εγκατεστημένο."
 
-#: apps/files/main.c:3424 apps/mount/mount.c:661 apps/mount/mount.c:729
+#: apps/files/main.c:3432 apps/mount/mount.c:661 apps/mount/mount.c:729
 #: apps/mount/mount.c:817
 msgid "It couldn't be connected."
 msgstr "Δεν ήταν δυνατή η σύνδεση."
 
-#: apps/files/main.c:3431
+#: apps/files/main.c:3439
 #, c-format
 msgid "Connecting to %s…"
 msgstr "Σύνδεση με %s…"
 
-#: apps/files/main.c:3498
+#: apps/files/main.c:3506
 msgid "Connect to server"
 msgstr "Σύνδεση με διακομιστή"
 
-#: apps/files/main.c:3499
+#: apps/files/main.c:3507
 msgid ""
 "The address: sftp://you@server/folder (your ssh keys and ~/.ssh/config work "
 "as they are), smb://server/share, or rsh://server (no encryption: only on "
@@ -4537,25 +4931,25 @@ msgstr ""
 "config λειτουργούν όπως είναι), smb://server/share ή rsh://server (χωρίς "
 "κρυπτογράφηση: μόνο σε δίκτυα που εμπιστεύεστε)."
 
-#: apps/files/main.c:3509 apps/slynxsys/pages/network.c:434
+#: apps/files/main.c:3517 apps/slynxsys/pages/network.c:434
 #: apps/slynxsys/pages/network.c:498
 msgid "Disconnected."
 msgstr "Αποσυνδέθηκε."
 
-#: apps/files/main.c:3509
+#: apps/files/main.c:3517
 msgid "It couldn't be disconnected."
 msgstr "Δεν ήταν δυνατή η αποσύνδεση."
 
-#: apps/files/main.c:3532
+#: apps/files/main.c:3540
 #, c-format
 msgid "There's no %s."
 msgstr "Δεν υπάρχει %s."
 
-#: apps/files/main.c:3689 apps/files/main.c:3706
+#: apps/files/main.c:3697 apps/files/main.c:3714
 msgid "About millerSX"
 msgstr "Σχετικά με το millerSX"
 
-#: apps/files/main.c:3690
+#: apps/files/main.c:3698
 msgid ""
 "millerSX: the file manager of slynx, Miller columns from / to where you are. "
 "millerX's way, on slynx's own toolkit, without GTK.\n"
@@ -4568,49 +4962,49 @@ msgstr ""
 "\n"
 "GPL-3.0-or-later · overcatbe"
 
-#: apps/files/main.c:3698
+#: apps/files/main.c:3706
 msgid "New window\tCtrl+N"
 msgstr "Νέο παράθυρο\tCtrl+N"
 
-#: apps/files/main.c:3699
+#: apps/files/main.c:3707
 msgid "Settings…\tCtrl+,"
 msgstr "Ρυθμίσεις…\tCtrl+,"
 
-#: apps/files/main.c:3700
+#: apps/files/main.c:3708
 msgid "Search here…\tCtrl+F"
 msgstr "Αναζήτηση εδώ…\tCtrl+F"
 
-#: apps/files/main.c:3702
+#: apps/files/main.c:3710
 msgid "Open this folder as root…"
 msgstr "Άνοιγμα αυτού του φακέλου ως root…"
 
-#: apps/files/main.c:4015
+#: apps/files/main.c:4023
 #, c-format
 msgid "%d in the trash."
 msgid_plural "%d in the trash."
 msgstr[0] "%d στον κάδο."
 msgstr[1] "%d στον κάδο."
 
-#: apps/files/main.c:4016
+#: apps/files/main.c:4024
 #, c-format
 msgid "Only %d of them went to the trash."
 msgid_plural "Only %d of them went to the trash."
 msgstr[0] "Μόνο %d από αυτά πήγε στον κάδο."
 msgstr[1] "Μόνο %d από αυτά πήγαν στον κάδο."
 
-#: apps/files/main.c:4033
+#: apps/files/main.c:4041
 msgid "Copy here"
 msgstr "Αντιγραφή εδώ"
 
-#: apps/files/main.c:4033
+#: apps/files/main.c:4041
 msgid "Move here"
 msgstr "Μετακίνηση εδώ"
 
-#: apps/files/main.c:4033
+#: apps/files/main.c:4041
 msgid "Link here"
 msgstr "Σύνδεσμος εδώ"
 
-#: apps/files/main.c:4061
+#: apps/files/main.c:4069
 msgid ""
 "usage: millersx [FOLDER | FILE]\n"
 "  the slynx file manager: Miller columns from / to there\n"
@@ -4622,75 +5016,71 @@ msgstr ""
 "       millersx --choose file|folder|any [ΦΑΚΕΛΟΣ]\n"
 "  επιλογή για άλλο πρόγραμμα: η διαδρομή του στο stdout\n"
 
-#: apps/files/main.c:4110
+#: apps/files/main.c:4118
 msgid "Choose a file"
 msgstr "Επιλογή αρχείου"
 
-#: apps/files/main.c:4110
+#: apps/files/main.c:4118
 msgid "Choose a folder"
 msgstr "Επιλογή φακέλου"
 
-#: apps/files/main.c:4115
+#: apps/files/main.c:4123
 #, fuzzy
 msgid "You are root: every change here is made as root."
 msgstr "Είστε root: κάθε αλλαγή εδώ γίνεται ως διαχειριστής."
 
-#: apps/files/main.c:4117
+#: apps/files/main.c:4125
 msgid "Choose a file: double click it, or Open"
 msgstr "Επιλέξτε αρχείο: διπλό κλικ πάνω του ή Άνοιγμα"
 
-#: apps/files/main.c:4118
+#: apps/files/main.c:4126
 msgid "Choose a folder: pick it, then Open"
 msgstr "Επιλέξτε φάκελο: διαλέξτε τον και μετά Άνοιγμα"
 
-#: apps/files/main.c:4119
+#: apps/files/main.c:4127
 msgid "A folder or a file: pick it, then Open"
 msgstr "Φάκελος ή αρχείο: διαλέξτε το και μετά Άνοιγμα"
 
-#: apps/files/main.c:4124
+#: apps/files/main.c:4132
 msgid "the file's name"
 msgstr "το όνομα του αρχείου"
 
-#: apps/files/main.c:4135 apps/slynxsys/pages/wireguard.c:99
+#: apps/files/main.c:4143 apps/slynxsys/pages/wireguard.c:99
 msgid "Up"
 msgstr "Πάνω"
 
-#: apps/files/main.c:4137 apps/slynxsys/pages/terminal.c:804
-msgid "Home"
-msgstr "Προσωπικός φάκελος"
-
-#: apps/files/main.c:4147
+#: apps/files/main.c:4155
 msgid "A folder or file, then Enter"
 msgstr "Ένας φάκελος ή αρχείο, μετά Enter"
 
-#: apps/files/main.c:4149 apps/slynxsys/pages/aihelp.c:342
+#: apps/files/main.c:4157 apps/slynxsys/pages/aihelp.c:342
 #: apps/slynxsys/pages/network.c:90 apps/slynxsys/pages/network.c:694
-#: apps/slynxsys/pages/pages.c:75
+#: apps/slynxsys/pages/pages.c:75 apps/mail/main.c:1291
 msgid "Search"
 msgstr "Αναζήτηση"
 
-#: apps/files/main.c:4151 apps/files/main.c:4159
-#: apps/slynxsys/pages/programs.c:932 apps/slynxsys/pages/terminal.c:840
+#: apps/files/main.c:4159 apps/files/main.c:4167
+#: apps/slynxsys/pages/programs.c:957 apps/slynxsys/pages/terminal.c:840
 msgid "Menu"
 msgstr "Μενού"
 
-#: apps/files/main.c:4154
+#: apps/files/main.c:4162
 msgid "Up: the folder above (Alt+Up)"
 msgstr "Πάνω: ο γονικός φάκελος (Alt+Up)"
 
-#: apps/files/main.c:4155
+#: apps/files/main.c:4163
 msgid "Home (Alt+Home)"
 msgstr "Προσωπικός φάκελος (Alt+Home)"
 
-#: apps/files/main.c:4156
+#: apps/files/main.c:4164
 msgid "Computer: disks, USB sticks (Alt+/)"
 msgstr "Υπολογιστής: δίσκοι, USB (Alt+/)"
 
-#: apps/files/main.c:4157
+#: apps/files/main.c:4165
 msgid "Places and bookmarks (Ctrl+D adds this folder)"
 msgstr "Θέσεις και σελιδοδείκτες (το Ctrl+D προσθέτει αυτόν τον φάκελο)"
 
-#: apps/files/main.c:4158
+#: apps/files/main.c:4166
 msgid "Search here (Ctrl+F)"
 msgstr "Αναζήτηση εδώ (Ctrl+F)"
 
@@ -5162,7 +5552,7 @@ msgid "… counting"
 msgstr "… καταμέτρηση"
 
 #: apps/files/preview.c:1226 apps/files/props.c:690
-#: apps/slynxsys/pages/keyring.c:832
+#: apps/slynxsys/pages/keyring.c:833
 msgid "Where"
 msgstr "Θέση"
 
@@ -5485,7 +5875,7 @@ msgstr "Πληκτρολογήστε μέρος του ονόματος"
 msgid "A part of the name"
 msgstr "Μέρος του ονόματος"
 
-#: apps/files/search.c:434 apps/shot/shot.c:1537
+#: apps/files/search.c:435 apps/shot/shot.c:1537
 msgid "Back"
 msgstr "Πίσω"
 
@@ -5619,7 +6009,8 @@ msgid_plural "Delete all %d items in the trash for good?"
 msgstr[0] "Οριστική διαγραφή του %d στοιχείου του κάδου;"
 msgstr[1] "Οριστική διαγραφή και των %d στοιχείων του κάδου;"
 
-#: apps/files/trash.c:373 apps/files/trash.c:374
+#: apps/files/trash.c:373 apps/files/trash.c:374 apps/mail/main.c:1678
+#: apps/mail/main.c:1681
 msgid "Empty trash"
 msgstr "Άδειασμα κάδου"
 
@@ -5749,11 +6140,6 @@ msgstr "ο ίδιος ξανά"
 msgid "Not now"
 msgstr "Όχι τώρα"
 
-#: apps/keyring/main.c:432 apps/slynxsys/pages/wireguard.c:344
-#: apps/slynxsys/xkbdlg.c:168
-msgid "Make it"
-msgstr "Δημιουργία"
-
 #: apps/keyring/nmagent.c:124
 msgid "Password of the certificate's key"
 msgstr "Κωδικός του κλειδιού του πιστοποιητικού"
@@ -5808,10 +6194,6 @@ msgstr ""
 msgid "Couldn't start the check."
 msgstr "Δεν ήταν δυνατή η έναρξη του ελέγχου."
 
-#: apps/keyring/polagent.c:225
-msgid "Checking…"
-msgstr "Έλεγχος…"
-
 #: apps/keyring/polagent.c:330
 #, fuzzy
 msgid "Root password"
@@ -5823,7 +6205,7 @@ msgid "The password of %s:"
 msgstr "Ο κωδικός του %s:"
 
 #: apps/keyring/polagent.c:341 apps/shot/shot.c:841 apps/shot/shot.c:1539
-#: apps/slynxsys/pages/network.c:326 lib/w_font.c:465
+#: apps/slynxsys/pages/network.c:326 lib/w_font.c:466
 msgid "OK"
 msgstr "Εντάξει"
 
@@ -6315,15 +6697,15 @@ msgstr "Στιγμιότυπο οθόνης"
 msgid "Area to capture"
 msgstr "Περιοχή λήψης"
 
-#: apps/shot/shot.c:827 apps/slynxsys/pages/programs.c:672
+#: apps/shot/shot.c:827 apps/slynxsys/pages/programs.c:697
 msgid "Entire screen"
 msgstr "Ολόκληρη η οθόνη"
 
-#: apps/shot/shot.c:827 apps/slynxsys/pages/programs.c:672
+#: apps/shot/shot.c:827 apps/slynxsys/pages/programs.c:697
 msgid "Active window"
 msgstr "Ενεργό παράθυρο"
 
-#: apps/shot/shot.c:827 apps/slynxsys/pages/programs.c:672
+#: apps/shot/shot.c:827 apps/slynxsys/pages/programs.c:697
 msgid "Select a region"
 msgstr "Επιλογή περιοχής"
 
@@ -6335,12 +6717,12 @@ msgstr "Επιλογές"
 msgid "Capture the mouse pointer"
 msgstr "Λήψη και του δείκτη του ποντικιού"
 
-#: apps/shot/shot.c:832 apps/slynxsys/pages/programs.c:684
+#: apps/shot/shot.c:832 apps/slynxsys/pages/programs.c:709
 msgid "Delay"
 msgstr "Καθυστέρηση"
 
 #: apps/shot/shot.c:839 apps/slynxsys/pages/vault.c:759
-#: apps/slynxsys/pages/programs.c:684
+#: apps/slynxsys/pages/programs.c:709
 msgid "seconds"
 msgstr "δευτερόλεπτα"
 
@@ -6474,7 +6856,7 @@ msgstr "Στατικό κλειδί"
 #: apps/slynxsys/conndlg.c:41 apps/slynxsys/conndlg.c:49
 #: apps/slynxsys/pages/appearance.c:1618 apps/slynxsys/pages/hardware.c:99
 #: apps/slynxsys/pages/hardware.c:118 apps/slynxsys/pages/keys.c:525
-#: apps/slynxsys/pages/models.c:1215 apps/slynxsys/pages/web.c:183
+#: apps/slynxsys/pages/models.c:1216 apps/slynxsys/pages/web.c:183
 #: apps/slynxsys/xkb.c:30
 msgid "none"
 msgstr "κανένα"
@@ -6497,7 +6879,8 @@ msgstr "tun (το συνηθισμένο)"
 
 #: apps/slynxsys/conndlg.c:55 apps/slynxsys/pages/pages.c:106
 #: apps/slynxsys/pages/remote.c:485 apps/slynxsys/pages/web.c:635
-#: apps/slynxsys/pages/wireguard.c:428
+#: apps/slynxsys/pages/wireguard.c:428 apps/mail/main.c:2199
+#: apps/mail/main.c:2213
 msgid "Server"
 msgstr "Διακομιστής"
 
@@ -6507,8 +6890,8 @@ msgstr "vpn.example.com (πολλοί: a, b)"
 
 #. TRANSLATORS: the port the SSH server listens on
 #: apps/slynxsys/conndlg.c:56 apps/slynxsys/pages/firewall.c:313
-#: apps/slynxsys/pages/ports.c:252 apps/slynxsys/pages/remote.c:392
-#: apps/slynxsys/pages/ssh.c:228
+#: apps/slynxsys/pages/ports.c:253 apps/slynxsys/pages/remote.c:392
+#: apps/slynxsys/pages/ssh.c:228 apps/mail/main.c:2200 apps/mail/main.c:2214
 msgid "Port"
 msgstr "Θύρα"
 
@@ -6540,7 +6923,7 @@ msgstr "Το πιστοποιητικό σας"
 msgid "Your key"
 msgstr "Το κλειδί σας"
 
-#: apps/slynxsys/conndlg.c:62
+#: apps/slynxsys/conndlg.c:62 apps/mail/main.c:2207 apps/mail/main.c:2218
 msgid "User name"
 msgstr "Όνομα χρήστη"
 
@@ -6553,10 +6936,10 @@ msgid "Cipher"
 msgstr "Αλγόριθμος κρυπτογράφησης"
 
 #: apps/slynxsys/conndlg.c:65 apps/slynxsys/pages/traffic.c:86
-#: apps/slynxsys/pages/browsers.c:264 apps/slynxsys/pages/firewall.c:332
-#: apps/slynxsys/pages/keyring.c:842 apps/slynxsys/pages/pages.c:102
-#: apps/slynxsys/pages/ports.c:268 apps/slynxsys/pages/ssh.c:1137
-#: apps/slynxsys/pages/updates.c:735 lib/w_preview.c:183
+#: apps/slynxsys/pages/browsers.c:265 apps/slynxsys/pages/firewall.c:332
+#: apps/slynxsys/pages/keyring.c:843 apps/slynxsys/pages/pages.c:102
+#: apps/slynxsys/pages/ports.c:269 apps/slynxsys/pages/ssh.c:1137
+#: apps/slynxsys/pages/updates.c:736 lib/w_preview.c:183
 msgid "Security"
 msgstr "Ασφάλεια"
 
@@ -6584,7 +6967,7 @@ msgstr "Συσκευή"
 #: apps/slynxsys/pages/keyring.c:681 apps/slynxsys/pages/vault.c:406
 #: apps/slynxsys/pages/vault.c:540 apps/slynxsys/pages/remote.c:390
 #: apps/slynxsys/pages/wireguard.c:334 apps/slynxsys/pages/wireguard.c:338
-#: apps/slynxsys/tooldlg.c:280
+#: apps/slynxsys/tooldlg.c:280 apps/mail/main.c:2197
 msgid "Address"
 msgstr "Διεύθυνση"
 
@@ -6725,7 +7108,7 @@ msgstr ""
 msgid "Search settings…"
 msgstr "Αναζήτηση ρυθμίσεων…"
 
-#: apps/slynxsys/main.c:910 lib/w_preview.c:229 lib/w_preview.c:231
+#: apps/slynxsys/main.c:911 lib/w_preview.c:229 lib/w_preview.c:231
 msgid "Apply"
 msgstr "Εφαρμογή"
 
@@ -6912,7 +7295,7 @@ msgstr "Εκκίνηση …"
 msgid "%s isn't running: start it first."
 msgstr "Το %s δεν τρέχει: ξεκινήστε το πρώτα."
 
-#: apps/slynxsys/pages/aihelp.c:293 apps/slynxsys/pages/models.c:1401
+#: apps/slynxsys/pages/aihelp.c:293 apps/slynxsys/pages/models.c:1402
 #: apps/slynxsys/pages/remote.c:463 apps/slynxsys/pages/web.c:598
 #: apps/slynxsys/pages/wireguard.c:402
 msgid "such empty"
@@ -6928,7 +7311,7 @@ msgid "~/loras: the faces (.safetensors); tools get it as $SLYNX_LORAS"
 msgstr ""
 
 #: apps/slynxsys/pages/aihelp.c:330 apps/slynxsys/pages/aihelp.c:336
-#: apps/slynxsys/pages/aihelp.c:342 apps/slynxsys/pages/models.c:1440
+#: apps/slynxsys/pages/aihelp.c:342 apps/slynxsys/pages/models.c:1441
 #: apps/slynxsys/pages/pages.c:99 lib/apps.c:33
 msgid "AI"
 msgstr "AI"
@@ -7250,7 +7633,7 @@ msgstr "Σύστημα → Όριο ρυθμού καρέ"
 msgid "Themes"
 msgstr "Θέματα"
 
-#: apps/slynxsys/pages/appearance.c:1541 apps/slynxsys/pages/appearance.c:1731
+#: apps/slynxsys/pages/appearance.c:1541 apps/slynxsys/pages/appearance.c:1736
 msgid "Fonts"
 msgstr "Γραμματοσειρές"
 
@@ -7260,7 +7643,7 @@ msgid "Screen"
 msgstr "Οθόνη"
 
 #: apps/slynxsys/pages/appearance.c:1541 apps/slynxsys/pages/workspaces.c:516
-#: apps/slynxsys/pages/programs.c:935
+#: apps/slynxsys/pages/programs.c:960
 msgid "Workspaces"
 msgstr "Χώροι εργασίας"
 
@@ -7268,7 +7651,7 @@ msgstr "Χώροι εργασίας"
 msgid "Touch"
 msgstr "Αφή"
 
-#: apps/slynxsys/pages/appearance.c:1541 apps/slynxsys/pages/appearance.c:1788
+#: apps/slynxsys/pages/appearance.c:1541 apps/slynxsys/pages/appearance.c:1793
 msgid "Language & locale"
 msgstr "Γλώσσα & περιοχή"
 
@@ -7278,7 +7661,7 @@ msgstr "ένα όνομα"
 
 #: apps/slynxsys/pages/appearance.c:1557 apps/slynxsys/pages/appearance.c:1573
 #: apps/slynxsys/pages/appearance.c:1604 apps/slynxsys/pages/appearance.c:1611
-#: apps/slynxsys/pages/appearance.c:1643 apps/slynxsys/pages/appearance.c:1719
+#: apps/slynxsys/pages/appearance.c:1643 apps/slynxsys/pages/appearance.c:1724
 msgid "↺"
 msgstr "↺"
 
@@ -7334,12 +7717,13 @@ msgstr "Τριαδικό"
 msgid "Tetradic"
 msgstr "Τετραδικό"
 
-#: apps/slynxsys/pages/appearance.c:1591 apps/slynxsys/pages/control.c:202
-#: apps/slynxsys/pages/defaults.c:258 apps/slynxsys/pages/vault.c:821
-#: apps/slynxsys/pages/menu.c:708 apps/slynxsys/pages/programs.c:598
-#: apps/slynxsys/pages/programs.c:625 apps/slynxsys/pages/programs.c:696
-#: apps/slynxsys/pages/programs.c:768 apps/slynxsys/pages/programs.c:1834
-#: apps/slynxsys/pages/terminal.c:804 apps/slynxsys/pages/terminal.c:923
+#: apps/slynxsys/pages/appearance.c:1591 apps/slynxsys/pages/control.c:258
+#: apps/slynxsys/pages/defaults.c:258 apps/slynxsys/pages/vault.c:822
+#: apps/slynxsys/pages/menu.c:709 apps/slynxsys/pages/programs.c:598
+#: apps/slynxsys/pages/programs.c:625 apps/slynxsys/pages/programs.c:651
+#: apps/slynxsys/pages/programs.c:721 apps/slynxsys/pages/programs.c:793
+#: apps/slynxsys/pages/programs.c:1866 apps/slynxsys/pages/terminal.c:804
+#: apps/slynxsys/pages/terminal.c:923
 msgid "Desktop"
 msgstr "Επιφάνεια εργασίας"
 
@@ -7355,7 +7739,7 @@ msgstr "Διαβάθμιση ↕"
 msgid "Gradient ↔"
 msgstr "Διαβάθμιση ↔"
 
-#: apps/slynxsys/pages/appearance.c:1613 apps/slynxsys/pages/appearance.c:1721
+#: apps/slynxsys/pages/appearance.c:1613 apps/slynxsys/pages/appearance.c:1726
 msgid "→"
 msgstr "→"
 
@@ -7387,7 +7771,7 @@ msgstr "Χρώμα 3"
 msgid "Tint"
 msgstr "Απόχρωση"
 
-#: apps/slynxsys/pages/appearance.c:1650 apps/slynxsys/pages/programs.c:1377
+#: apps/slynxsys/pages/appearance.c:1650 apps/slynxsys/pages/programs.c:1402
 #: apps/slynxsys/pages/terminal.c:38
 msgid "Background"
 msgstr "Φόντο"
@@ -7429,7 +7813,7 @@ msgid "Spacing"
 msgstr "Απόσταση"
 
 #: apps/slynxsys/pages/appearance.c:1675 apps/slynxsys/pages/workspaces.c:542
-#: apps/slynxsys/pages/programs.c:477 apps/slynxsys/pages/programs.c:1375
+#: apps/slynxsys/pages/programs.c:477 apps/slynxsys/pages/programs.c:1400
 msgid "px"
 msgstr "px"
 
@@ -7449,36 +7833,55 @@ msgstr "Τα παράθυρα εμφανίζονται και εξαφανίζο
 msgid "GTK theme"
 msgstr "Θέμα GTK"
 
-#: apps/slynxsys/pages/appearance.c:1691 apps/slynxsys/pages/docs.c:924
+#: apps/slynxsys/pages/appearance.c:1688
+msgid "Render slynx icons for GTK"
+msgstr "Απόδοση των εικονιδίων slynx για GTK"
+
+#: apps/slynxsys/pages/appearance.c:1689
+msgid ""
+"GTK and Qt can't colour slynx's icons: they get a coloured copy (about 4 "
+"MB), made again whenever the theme is saved. To see it: close the programs "
+"and open them again. Krita and other KDE programs: their Settings → Theme → "
+"slynx. Firefox, Thunderbird and Electron programs (VS Code, Discord …) paint "
+"themselves and only take light or dark."
+msgstr ""
+"Τα GTK και Qt δεν μπορούν να χρωματίσουν τα εικονίδια του slynx: παίρνουν "
+"ένα χρωματισμένο αντίγραφο (περίπου 4 MB), που ξαναγίνεται κάθε φορά που "
+"αποθηκεύεται το θέμα. Για να φανεί: κλείστε τα προγράμματα και ανοίξτε τα "
+"ξανά. Krita και άλλα προγράμματα KDE: Ρυθμίσεις → Θέμα → slynx. Ο Firefox, "
+"το Thunderbird και τα προγράμματα Electron (VS Code, Discord …) σχεδιάζονται "
+"μόνα τους και παίρνουν μόνο ανοιχτό ή σκούρο."
+
+#: apps/slynxsys/pages/appearance.c:1696 apps/slynxsys/pages/docs.c:924
 #: apps/slynxsys/pages/pages.c:88
 msgid "Icons"
 msgstr "Εικονίδια"
 
-#: apps/slynxsys/pages/appearance.c:1692
+#: apps/slynxsys/pages/appearance.c:1697
 msgid "Icons in title bars"
 msgstr "Εικονίδια στις γραμμές τίτλου"
 
-#: apps/slynxsys/pages/appearance.c:1694
+#: apps/slynxsys/pages/appearance.c:1699
 msgid "slynx only"
 msgstr "Μόνο slynx"
 
-#: apps/slynxsys/pages/appearance.c:1694
+#: apps/slynxsys/pages/appearance.c:1699
 msgid "slynx with backup"
 msgstr "slynx με εφεδρικό"
 
-#: apps/slynxsys/pages/appearance.c:1694
+#: apps/slynxsys/pages/appearance.c:1699
 msgid "Custom"
 msgstr "Προσαρμοσμένο"
 
-#: apps/slynxsys/pages/appearance.c:1703
+#: apps/slynxsys/pages/appearance.c:1708
 msgid "your own: an archive's path, or drop it here"
 msgstr "δικό σας: η διαδρομή ενός αρχείου συμπίεσης, ή αφήστε το εδώ"
 
-#: apps/slynxsys/pages/appearance.c:1733
+#: apps/slynxsys/pages/appearance.c:1738
 msgid "Headings"
 msgstr "Επικεφαλίδες"
 
-#: apps/slynxsys/pages/appearance.c:1734
+#: apps/slynxsys/pages/appearance.c:1739
 msgid ""
 "Small text (labels, hints) takes the normal font, a bit smaller. The "
 "terminal's font is on Desktop → Terminal."
@@ -7487,59 +7890,59 @@ msgstr ""
 "λίγο μικρότερη. Η γραμματοσειρά του τερματικού είναι στο Επιφάνεια εργασίας "
 "→ Τερματικό."
 
-#: apps/slynxsys/pages/appearance.c:1738
+#: apps/slynxsys/pages/appearance.c:1743
 msgid "Bigger"
 msgstr "Μεγαλύτερη"
 
-#: apps/slynxsys/pages/appearance.c:1738
+#: apps/slynxsys/pages/appearance.c:1743
 msgid "Biggest"
 msgstr "Η μεγαλύτερη"
 
-#: apps/slynxsys/pages/appearance.c:1739
+#: apps/slynxsys/pages/appearance.c:1744
 msgid "Title bars"
 msgstr "Γραμμές τίτλου"
 
-#: apps/slynxsys/pages/appearance.c:1743
+#: apps/slynxsys/pages/appearance.c:1748
 msgid "How text is drawn"
 msgstr "Πώς σχεδιάζεται το κείμενο"
 
-#: apps/slynxsys/pages/appearance.c:1744
+#: apps/slynxsys/pages/appearance.c:1749
 msgid "Smooth edges (antialiasing)"
 msgstr "Λείες άκρες (εξομάλυνση)"
 
-#: apps/slynxsys/pages/appearance.c:1746
+#: apps/slynxsys/pages/appearance.c:1751
 msgid "Slight"
 msgstr "Ελαφρύ"
 
-#: apps/slynxsys/pages/appearance.c:1746
+#: apps/slynxsys/pages/appearance.c:1751
 msgid "Full"
 msgstr "Πλήρες"
 
-#: apps/slynxsys/pages/appearance.c:1747
+#: apps/slynxsys/pages/appearance.c:1752
 msgid "Hinting"
 msgstr "Hinting"
 
-#: apps/slynxsys/pages/appearance.c:1749
+#: apps/slynxsys/pages/appearance.c:1754
 msgid "RGB"
 msgstr "RGB"
 
-#: apps/slynxsys/pages/appearance.c:1749
+#: apps/slynxsys/pages/appearance.c:1754
 msgid "BGR"
 msgstr "BGR"
 
-#: apps/slynxsys/pages/appearance.c:1749
+#: apps/slynxsys/pages/appearance.c:1754
 msgid "Vertical RGB"
 msgstr "Κάθετο RGB"
 
-#: apps/slynxsys/pages/appearance.c:1749
+#: apps/slynxsys/pages/appearance.c:1754
 msgid "Vertical BGR"
 msgstr "Κάθετο BGR"
 
-#: apps/slynxsys/pages/appearance.c:1750
+#: apps/slynxsys/pages/appearance.c:1755
 msgid "Subpixel order"
 msgstr "Σειρά υποεικονοστοιχείων"
 
-#: apps/slynxsys/pages/appearance.c:1751
+#: apps/slynxsys/pages/appearance.c:1756
 msgid ""
 "pt sizes grow with the scale; px sizes stay exact, so bitmap fonts like "
 "Terminus stay crisp. Subpixel order: None draws grey edges, the others "
@@ -7554,39 +7957,39 @@ msgstr ""
 "ακολουθούν (όταν ξεκινούν· τα GTK αμέσως): το slynx το μεταδίδει μέσω "
 "fontconfig, Xft και των ρυθμίσεων του GTK και του Qt."
 
-#: apps/slynxsys/pages/appearance.c:1769
+#: apps/slynxsys/pages/appearance.c:1774
 msgid "Touch screen"
 msgstr "Οθόνη αφής"
 
-#: apps/slynxsys/pages/appearance.c:1770
+#: apps/slynxsys/pages/appearance.c:1775
 msgid "Touch mode: bigger rows and buttons, for fingers"
 msgstr "Λειτουργία αφής: μεγαλύτερες γραμμές και κουμπιά, για δάχτυλα"
 
-#: apps/slynxsys/pages/appearance.c:1771
+#: apps/slynxsys/pages/appearance.c:1776
 msgid "Long-press"
 msgstr "Παρατεταμένο πάτημα"
 
-#: apps/slynxsys/pages/appearance.c:1771
+#: apps/slynxsys/pages/appearance.c:1776
 msgid "ms"
 msgstr "ms"
 
-#: apps/slynxsys/pages/appearance.c:1774
+#: apps/slynxsys/pages/appearance.c:1779
 msgid "Bottom right"
 msgstr "Κάτω δεξιά"
 
-#: apps/slynxsys/pages/appearance.c:1774
+#: apps/slynxsys/pages/appearance.c:1779
 msgid "Bottom left"
 msgstr "Κάτω αριστερά"
 
-#: apps/slynxsys/pages/appearance.c:1775
+#: apps/slynxsys/pages/appearance.c:1780
 msgid "Handle"
 msgstr "Λαβή"
 
-#: apps/slynxsys/pages/appearance.c:1777
+#: apps/slynxsys/pages/appearance.c:1782
 msgid "Two-finger tap: a middle-click (open in a new window …)"
 msgstr "Πάτημα με δύο δάχτυλα: μεσαίο κλικ (άνοιγμα σε νέο παράθυρο …)"
 
-#: apps/slynxsys/pages/appearance.c:1778
+#: apps/slynxsys/pages/appearance.c:1783
 msgid ""
 "A finger always works in slynx: a tap is a click, a swipe scrolls (and "
 "glides on), holding a finger still gives what a right-click gives, its menu, "
@@ -7606,39 +8009,35 @@ msgstr ""
 "βρίσκεται σε μια κάτω γωνία, πάνω από κάθε παράθυρο: πατήστε την για το "
 "slynxcontrol (ό,τι ανοίγει το πλήκτρο Super), κρατήστε την για το slynxbar."
 
-#: apps/slynxsys/pages/appearance.c:1800
+#: apps/slynxsys/pages/appearance.c:1805
 msgid "a locale"
 msgstr "μια περιοχή"
 
-#: apps/slynxsys/pages/appearance.c:1802
+#: apps/slynxsys/pages/appearance.c:1807
 msgid "Locale"
 msgstr "Περιοχή"
 
-#: apps/slynxsys/pages/appearance.c:1811
+#: apps/slynxsys/pages/appearance.c:1816
 msgid "As the locale (else English)"
 msgstr "Όπως η περιοχή (αλλιώς αγγλικά)"
 
-#: apps/slynxsys/pages/appearance.c:1819
+#: apps/slynxsys/pages/appearance.c:1824
 msgid "slynx speaks"
 msgstr "Το slynx μιλά"
 
-#: apps/slynxsys/pages/appearance.c:1822
+#: apps/slynxsys/pages/appearance.c:1827
 msgid "In the locale's language"
 msgstr "Στη γλώσσα της περιοχής"
 
-#: apps/slynxsys/pages/appearance.c:1822
+#: apps/slynxsys/pages/appearance.c:1827
 msgid "In slynx's language"
 msgstr "Στη γλώσσα του slynx"
 
-#: apps/slynxsys/pages/appearance.c:1823
-msgid "Dates"
-msgstr "Ημερομηνίες"
-
-#: apps/slynxsys/pages/appearance.c:1827
+#: apps/slynxsys/pages/appearance.c:1832
 msgid "More languages…"
 msgstr "Περισσότερες γλώσσες…"
 
-#: apps/slynxsys/pages/appearance.c:1834
+#: apps/slynxsys/pages/appearance.c:1839
 msgid ""
 "The locale: how dates, numbers, paper, units, money, phone numbers and "
 "addresses look, in every program of the session (from the next login). The "
@@ -7659,12 +8058,12 @@ msgstr ""
 "ένα .po ή .mo που σας έδωσε κάποιος. Και τα δύο ελέγχονται, μετά είναι δικά "
 "σας."
 
-#: apps/slynxsys/pages/appearance.c:1882
+#: apps/slynxsys/pages/appearance.c:1887
 #, c-format
 msgid "%s is the desktop picture here now: Save keeps it."
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:1888 lib/w_preview.c:183
+#: apps/slynxsys/pages/appearance.c:1893 lib/w_preview.c:183
 #: lib/w_preview.c:196
 msgid "Appearance"
 msgstr "Εμφάνιση"
@@ -7698,10 +8097,11 @@ msgid "Remove the template from workspace %d? Its setup is forgotten."
 msgstr ""
 "Αφαίρεση του προτύπου από τον χώρο εργασίας %d; Η ρύθμισή του ξεχνιέται."
 
-#: apps/slynxsys/pages/workspaces.c:466 apps/slynxsys/pages/autostart.c:278
+#: apps/slynxsys/pages/workspaces.c:466 apps/slynxsys/pages/autostart.c:279
 #: apps/slynxsys/pages/input.c:417 apps/slynxsys/pages/ssh.c:356
 #: apps/slynxsys/pages/ssh.c:373 apps/slynxsys/pages/ssh.c:882
 #: apps/slynxsys/pages/ssh.c:1082 apps/slynxsys/pages/ssh.c:1117
+#: apps/mail/main.c:2159
 msgid "Remove"
 msgstr "Αφαίρεση"
 
@@ -7821,7 +8221,7 @@ msgstr ""
 "εκκίνησή τους."
 
 #: apps/slynxsys/pages/languages.c:124 apps/slynxsys/pages/languages.c:153
-#: apps/slynxsys/pages/programs.c:826 apps/slynxsys/pages/updates.c:316
+#: apps/slynxsys/pages/programs.c:851 apps/slynxsys/pages/updates.c:316
 msgid "curl isn't there."
 msgstr "Λείπει το curl."
 
@@ -7869,11 +8269,11 @@ msgstr "Τα υπόλοιπα"
 msgid "   (a file of your own decides)"
 msgstr "   (αποφασίζει ένα δικό σας αρχείο)"
 
-#: apps/slynxsys/pages/autostart.c:258 apps/slynxsys/pages/programs.c:1873
+#: apps/slynxsys/pages/autostart.c:258 apps/slynxsys/pages/programs.c:1906
 msgid "At login"
 msgstr "Κατά τη σύνδεση"
 
-#: apps/slynxsys/pages/autostart.c:258 apps/slynxsys/pages/programs.c:1874
+#: apps/slynxsys/pages/autostart.c:258 apps/slynxsys/pages/programs.c:1907
 msgid "On demand"
 msgstr "Κατ' απαίτηση"
 
@@ -7893,24 +8293,24 @@ msgstr ""
 msgid "Find… (a name, a program)"
 msgstr "Εύρεση… (ένα όνομα, ένα πρόγραμμα)"
 
-#: apps/slynxsys/pages/autostart.c:294
+#: apps/slynxsys/pages/autostart.c:295
 msgid "A program from your menu…"
 msgstr "Ένα πρόγραμμα από το μενού σας…"
 
-#: apps/slynxsys/pages/autostart.c:302 apps/slynxsys/pages/firewall.c:311
-#: apps/slynxsys/pages/ports.c:252 apps/slynxsys/pages/web.c:542
+#: apps/slynxsys/pages/autostart.c:303 apps/slynxsys/pages/firewall.c:311
+#: apps/slynxsys/pages/ports.c:253 apps/slynxsys/pages/web.c:542
 msgid "Program"
 msgstr "Πρόγραμμα"
 
-#: apps/slynxsys/pages/autostart.c:303
+#: apps/slynxsys/pages/autostart.c:304
 msgid "or any command, then Enter"
 msgstr "ή οποιαδήποτε εντολή, και μετά Enter"
 
-#: apps/slynxsys/pages/autostart.c:305 apps/slynxsys/pages/terminal.c:814
+#: apps/slynxsys/pages/autostart.c:306 apps/slynxsys/pages/terminal.c:814
 msgid "Command"
 msgstr "Εντολή"
 
-#: apps/slynxsys/pages/autostart.c:306
+#: apps/slynxsys/pages/autostart.c:307
 msgid ""
 "Started when you log in, top to bottom, from your home folder. Untick one to "
 "skip it and keep it. Only what is here starts: other desktops' autostart "
@@ -7921,52 +8321,52 @@ msgstr ""
 "μόνο ό,τι είναι εδώ: οι φάκελοι αυτόματης εκκίνησης άλλων επιφανειών "
 "εργασίας μένουν ανέγγιχτοι."
 
-#: apps/slynxsys/pages/autostart.c:384
+#: apps/slynxsys/pages/autostart.c:385
 msgid "Couldn't write ~/.config/slynx/autostart."
 msgstr "Δεν ήταν δυνατή η εγγραφή του ~/.config/slynx/autostart."
 
-#: apps/slynxsys/pages/autostart.c:386
+#: apps/slynxsys/pages/autostart.c:387
 msgid "Couldn't write ~/.config/slynx/on-demand."
 msgstr "Δεν ήταν δυνατή η εγγραφή του ~/.config/slynx/on-demand."
 
-#: apps/slynxsys/pages/autostart.c:388
+#: apps/slynxsys/pages/autostart.c:389
 msgid "On: what a package adds from now on waits for your tick."
 msgstr ""
 "Ενεργό: ό,τι προσθέτει ένα πακέτο από τώρα και πέρα περιμένει το τσεκάρισμά "
 "σου."
 
-#: apps/slynxsys/pages/autostart.c:389
+#: apps/slynxsys/pages/autostart.c:390
 msgid "Off: slynx blocks no D-Bus service; your ticks are kept."
 msgstr ""
 "Ανενεργό: το slynx δεν μπλοκάρει καμία υπηρεσία D-Bus· οι επιλογές σου "
 "κρατιούνται."
 
-#: apps/slynxsys/pages/autostart.c:391
+#: apps/slynxsys/pages/autostart.c:392
 #, c-format
 msgid "Saved. Blocked ones can't be started any more%s."
 msgstr "Αποθηκεύτηκε. Τα αποκλεισμένα δεν μπορούν πια να ξεκινήσουν%s."
 
-#: apps/slynxsys/pages/autostart.c:392
+#: apps/slynxsys/pages/autostart.c:393
 msgid "; the ones that ran are ended"
 msgstr "· όσα έτρεχαν τερματίστηκαν"
 
-#: apps/slynxsys/pages/autostart.c:394
+#: apps/slynxsys/pages/autostart.c:395
 msgid "Saved: it starts at your next login."
 msgstr "Αποθηκεύτηκε: ξεκινά στην επόμενη σύνδεσή σας."
 
-#: apps/slynxsys/pages/autostart.c:399 apps/slynxsys/pages/framecap.c:266
+#: apps/slynxsys/pages/autostart.c:400 apps/slynxsys/pages/framecap.c:266
 #: apps/slynxsys/pages/hardware.c:207 apps/slynxsys/pages/hardware.c:246
 #: apps/slynxsys/pages/input.c:484 apps/slynxsys/pages/keys.c:600
 #: apps/slynxsys/pages/monitor.c:417 apps/slynxsys/pages/network.c:724
 #: apps/slynxsys/pages/pages.c:95 apps/slynxsys/pages/power.c:447
-#: apps/slynxsys/pages/programs.c:1880 apps/slynxsys/pages/sensors.c:223
-#: apps/slynxsys/pages/services.c:194 apps/slynxsys/pages/sound.c:292
+#: apps/slynxsys/pages/programs.c:1913 apps/slynxsys/pages/sensors.c:223
+#: apps/slynxsys/pages/services.c:195 apps/slynxsys/pages/sound.c:292
 #: lib/apps.c:34 lib/w_preview.c:183
 msgid "System"
 msgstr "Σύστημα"
 
-#: apps/slynxsys/pages/autostart.c:399 apps/slynxsys/pages/pages.c:94
-#: apps/slynxsys/pages/programs.c:1880
+#: apps/slynxsys/pages/autostart.c:400 apps/slynxsys/pages/pages.c:94
+#: apps/slynxsys/pages/programs.c:1913
 msgid "Startup"
 msgstr "Εκκίνηση"
 
@@ -7991,51 +8391,39 @@ msgstr ""
 msgid "Find… (a name, a browser, \"system\")"
 msgstr "Εύρεση… (ένα όνομα, ένας περιηγητής, \"system\")"
 
-#: apps/slynxsys/pages/browsers.c:264 apps/slynxsys/pages/pages.c:77
+#: apps/slynxsys/pages/browsers.c:265 apps/slynxsys/pages/pages.c:77
 msgid "Browsers"
 msgstr "Περιηγητές"
 
-#: apps/slynxsys/pages/control.c:166
-msgid "Pinned to slynxcontrol"
-msgstr "Καρφιτσωμένα στο slynxcontrol"
-
-#: apps/slynxsys/pages/control.c:170 apps/slynxsys/pages/input.c:415
-msgid "↑"
-msgstr "↑"
-
-#: apps/slynxsys/pages/control.c:171 apps/slynxsys/pages/input.c:416
-msgid "↓"
-msgstr "↓"
-
-#: apps/slynxsys/pages/control.c:172
+#: apps/slynxsys/pages/control.c:187
 msgid "Unpin"
 msgstr "Ξεκαρφίτσωμα"
 
-#: apps/slynxsys/pages/control.c:179
-msgid "Nothing pinned yet: tick programs on the left."
-msgstr "Τίποτα καρφιτσωμένο ακόμα: επιλέξτε προγράμματα στα αριστερά."
+#: apps/slynxsys/pages/control.c:230
+msgid "Pinned to slynxcontrol"
+msgstr "Καρφιτσωμένα στο slynxcontrol"
 
-#: apps/slynxsys/pages/control.c:182 apps/slynxsys/pages/docs.c:863
+#: apps/slynxsys/pages/control.c:236 apps/slynxsys/pages/docs.c:863
 #: apps/slynxsys/pages/docs.c:945 apps/slynxsys/pages/menu.c:613
 #: apps/slynxsys/pages/pages.c:87 apps/slynxsys/pages/programs.c:533
-#: apps/slynxsys/pages/programs.c:1862 lib/w_preview.c:183
+#: apps/slynxsys/pages/programs.c:1895 lib/w_preview.c:183
 msgid "Programs"
 msgstr "Προγράμματα"
 
-#: apps/slynxsys/pages/control.c:183 apps/slynxsys/pages/menu.c:614
+#: apps/slynxsys/pages/control.c:237 apps/slynxsys/pages/menu.c:614
 msgid "Find a program…"
 msgstr "Εύρεση προγράμματος…"
 
-#: apps/slynxsys/pages/control.c:196
+#: apps/slynxsys/pages/control.c:252
 msgid "Saved: slynxcontrol shows them the next time it opens."
 msgstr ""
 "Αποθηκεύτηκε: το slynxcontrol θα τα δείξει την επόμενη φορά που θα ανοίξει."
 
-#: apps/slynxsys/pages/control.c:197
+#: apps/slynxsys/pages/control.c:253
 msgid "Couldn't write ~/.config/slynx/control.conf."
 msgstr "Δεν ήταν δυνατή η εγγραφή του ~/.config/slynx/control.conf."
 
-#: apps/slynxsys/pages/control.c:202
+#: apps/slynxsys/pages/control.c:258
 msgid "slynxcontrol"
 msgstr "slynxcontrol"
 
@@ -8064,7 +8452,7 @@ msgid "Videos"
 msgstr "Βίντεο"
 
 #: apps/slynxsys/pages/defaults.c:45 apps/slynxsys/pages/docs.c:866
-#: apps/slynxsys/pages/menu.c:359 apps/slynxsys/pages/programs.c:939
+#: apps/slynxsys/pages/menu.c:359 apps/slynxsys/pages/programs.c:964
 msgid "Music"
 msgstr "Μουσική"
 
@@ -8076,7 +8464,7 @@ msgstr "PDF"
 msgid "Not chosen"
 msgstr "Δεν επιλέχθηκε"
 
-#: apps/slynxsys/pages/defaults.c:97 apps/slynxsys/pages/programs.c:1596
+#: apps/slynxsys/pages/defaults.c:97 apps/slynxsys/pages/programs.c:1621
 msgid "Other…"
 msgstr "Άλλο…"
 
@@ -8198,7 +8586,7 @@ msgstr "Τα εικονίδια δεν είναι εγκατεστημένα (%s
 msgid "Copied: paste it into your bug report."
 msgstr "Αντιγράφηκε: επικολλήστε το στην αναφορά σφάλματος."
 
-#: apps/slynxsys/pages/docs.c:903 apps/slynxsys/pages/updates.c:725
+#: apps/slynxsys/pages/docs.c:903 apps/slynxsys/pages/updates.c:726
 #: apps/slynxsys/pages/web.c:544
 msgid "Version"
 msgstr "Έκδοση"
@@ -8236,7 +8624,7 @@ msgstr "Πρώτα βήματα"
 
 #: apps/slynxsys/pages/docs.c:938 apps/slynxsys/pages/keys.c:600
 #: apps/slynxsys/pages/pages.c:86 apps/slynxsys/pages/pages.c:91
-#: apps/slynxsys/pages/programs.c:673
+#: apps/slynxsys/pages/programs.c:698
 msgid "Keys"
 msgstr "Πλήκτρα"
 
@@ -8328,12 +8716,12 @@ msgstr "Απάντηση σε ping"
 msgid "Allowed in"
 msgstr "Επιτρέπονται εισερχόμενα"
 
-#: apps/slynxsys/pages/firewall.c:311 apps/slynxsys/pages/ports.c:252
+#: apps/slynxsys/pages/firewall.c:311 apps/slynxsys/pages/ports.c:253
 #, fuzzy
 msgid "Protocol"
 msgstr "Προστασία"
 
-#: apps/slynxsys/pages/firewall.c:312 apps/slynxsys/pages/ports.c:252
+#: apps/slynxsys/pages/firewall.c:312 apps/slynxsys/pages/ports.c:253
 #, fuzzy
 msgid "Used for"
 msgstr "Αχρησιμοποίητη για"
@@ -8531,7 +8919,7 @@ msgid "Cores"
 msgstr "Πυρήνες"
 
 #: apps/slynxsys/pages/hardware.c:212 apps/slynxsys/pages/input.c:438
-#: apps/slynxsys/pages/input.c:450 apps/slynxsys/pages/models.c:1354
+#: apps/slynxsys/pages/input.c:450 apps/slynxsys/pages/models.c:1355
 msgid "Speed"
 msgstr "Ταχύτητα"
 
@@ -8609,7 +8997,7 @@ msgstr "Δεν ήταν δυνατή η διαγραφή του %s."
 msgid "%s (missing)"
 msgstr " (λείπει)"
 
-#: apps/slynxsys/pages/input.c:385 apps/slynxsys/pages/programs.c:938
+#: apps/slynxsys/pages/input.c:385 apps/slynxsys/pages/programs.c:963
 msgid "Keyboard"
 msgstr "Πληκτρολόγιο"
 
@@ -8642,6 +9030,14 @@ msgstr "Δημιουργία νέου"
 #, fuzzy
 msgid "Active layouts"
 msgstr "Προσθήκη διάταξης"
+
+#: apps/slynxsys/pages/input.c:415
+msgid "↑"
+msgstr "↑"
+
+#: apps/slynxsys/pages/input.c:416
+msgid "↓"
+msgstr "↓"
 
 #: apps/slynxsys/pages/input.c:424
 msgid "Add a layout"
@@ -9004,7 +9400,7 @@ msgstr "Η κλειδοθήκη δεν έδωσε τίποτα (άδεια, κλ
 msgid "Find… (a part of the name)"
 msgstr "Εύρεση… (ένα μέρος του ονόματος)"
 
-#: apps/slynxsys/pages/keyring.c:842 apps/slynxsys/pages/pages.c:81
+#: apps/slynxsys/pages/keyring.c:843 apps/slynxsys/pages/pages.c:81
 msgid "Passwords & keyring"
 msgstr "Κωδικοί & κλειδοθήκη"
 
@@ -9199,15 +9595,15 @@ msgstr "Οι κωδικοί σας. Ο κύριος κωδικός τους αν
 msgid "Find… (name, user, site)"
 msgstr "Αναζήτηση… (όνομα, χρήστης, ιστότοπος)"
 
-#: apps/slynxsys/pages/vault.c:799
+#: apps/slynxsys/pages/vault.c:800
 msgid "New…"
 msgstr "Νέο…"
 
-#: apps/slynxsys/pages/vault.c:800
+#: apps/slynxsys/pages/vault.c:801
 msgid "Lock"
 msgstr "Κλείδωμα"
 
-#: apps/slynxsys/pages/vault.c:821
+#: apps/slynxsys/pages/vault.c:822
 msgid "slynxvault"
 msgstr "slynxvault"
 
@@ -9564,7 +9960,7 @@ msgstr "Αφαίρεση από το μενού, μαζί με τα προγρά
 msgid "Remove from the menu"
 msgstr "Αφαίρεση από το μενού"
 
-#: apps/slynxsys/pages/menu.c:493 apps/slynxsys/pages/menu.c:633
+#: apps/slynxsys/pages/menu.c:493 apps/slynxsys/pages/menu.c:634
 #: apps/slynxsys/tooldlg.c:245
 msgid "New category…"
 msgstr "Νέα κατηγορία…"
@@ -9574,28 +9970,28 @@ msgstr "Νέα κατηγορία…"
 msgid "Couldn't write ~/.config/slynx/nav."
 msgstr "Δεν ήταν δυνατή η εγγραφή του ~/.config/slynx/nav.conf."
 
-#: apps/slynxsys/pages/menu.c:624
+#: apps/slynxsys/pages/menu.c:625
 msgid "Your menu"
 msgstr "Το μενού σας"
 
-#: apps/slynxsys/pages/menu.c:625
+#: apps/slynxsys/pages/menu.c:626
 msgid "Icons in the menu"
 msgstr "Εικονίδια στο μενού"
 
-#: apps/slynxsys/pages/menu.c:631
+#: apps/slynxsys/pages/menu.c:632
 msgid "Terminal, Create…, Lock / Log out…"
 msgstr "Τερματικό, Δημιουργία…, Κλείδωμα / Αποσύνδεση…"
 
-#: apps/slynxsys/pages/menu.c:702
+#: apps/slynxsys/pages/menu.c:703
 msgid "Saved to ~/.config/slynx/nav.conf: the menu uses it now."
 msgstr ""
 "Αποθηκεύτηκε στο ~/.config/slynx/nav.conf: το μενού το χρησιμοποιεί τώρα."
 
-#: apps/slynxsys/pages/menu.c:703
+#: apps/slynxsys/pages/menu.c:704
 msgid "Couldn't write ~/.config/slynx/nav.conf."
 msgstr "Δεν ήταν δυνατή η εγγραφή του ~/.config/slynx/nav.conf."
 
-#: apps/slynxsys/pages/menu.c:708
+#: apps/slynxsys/pages/menu.c:709
 msgid "slynxnav"
 msgstr "slynxnav"
 
@@ -9785,243 +10181,243 @@ msgstr "Εύρεση μοντέλων"
 msgid "a name: qwen, gemma, llama … then Enter"
 msgstr "ένα όνομα: qwen, gemma, llama … και μετά Enter"
 
-#: apps/slynxsys/pages/models.c:966
+#: apps/slynxsys/pages/models.c:967
 msgid "Download"
 msgstr "Λήψη"
 
-#: apps/slynxsys/pages/models.c:967
+#: apps/slynxsys/pages/models.c:968
 msgid "Hugging Face page"
 msgstr "Σελίδα στο Hugging Face"
 
-#: apps/slynxsys/pages/models.c:969
+#: apps/slynxsys/pages/models.c:970
 msgid "Searches Hugging Face for GGUF models, the most downloaded first."
 msgstr ""
 "Αναζητά μοντέλα GGUF στο Hugging Face, πρώτα αυτά με τις περισσότερες λήψεις."
 
-#: apps/slynxsys/pages/models.c:978
+#: apps/slynxsys/pages/models.c:979
 msgid "how free it writes: 0.3 careful … 1.0 lively (empty: 0.8)"
 msgstr "πόσο ελεύθερα γράφει: 0.3 προσεκτικά … 1.0 ζωηρά (κενό: 0.8)"
 
-#: apps/slynxsys/pages/models.c:979
+#: apps/slynxsys/pages/models.c:980
 msgid "cuts unlikely words, good with a high temperature: 0.05"
 msgstr "κόβει απίθανες λέξεις, καλό με υψηλή θερμοκρασία: 0.05"
 
-#: apps/slynxsys/pages/models.c:980
+#: apps/slynxsys/pages/models.c:981
 msgid "only the likeliest words adding up to this: 0.95"
 msgstr "μόνο οι πιο πιθανές λέξεις που αθροίζουν ως αυτό: 0.95"
 
-#: apps/slynxsys/pages/models.c:981
+#: apps/slynxsys/pages/models.c:982
 msgid "only this many likeliest words: 40"
 msgstr "μόνο τόσες από τις πιο πιθανές λέξεις: 40"
 
-#: apps/slynxsys/pages/models.c:982
+#: apps/slynxsys/pages/models.c:983
 msgid "against saying the same again: 1.1"
 msgstr "κατά της επανάληψης των ίδιων: 1.1"
 
-#: apps/slynxsys/pages/models.c:983
+#: apps/slynxsys/pages/models.c:984
 msgid "against repeated phrases: 0.8 (0 off)"
 msgstr "κατά των επαναλαμβανόμενων φράσεων: 0.8 (0 ανενεργό)"
 
-#: apps/slynxsys/pages/models.c:984
+#: apps/slynxsys/pages/models.c:985
 msgid "XTC probability"
 msgstr "Πιθανότητα XTC"
 
-#: apps/slynxsys/pages/models.c:984
+#: apps/slynxsys/pages/models.c:985
 msgid "now and then skips the obvious word: 0.5 (0 off)"
 msgstr "πότε πότε παραλείπει την προφανή λέξη: 0.5 (0 ανενεργό)"
 
-#: apps/slynxsys/pages/models.c:985
+#: apps/slynxsys/pages/models.c:986
 msgid "which words count as obvious: 0.1"
 msgstr "ποιες λέξεις θεωρούνται προφανείς: 0.1"
 
-#: apps/slynxsys/pages/models.c:986
+#: apps/slynxsys/pages/models.c:987
 msgid "Answer length"
 msgstr "Μήκος απάντησης"
 
-#: apps/slynxsys/pages/models.c:986
+#: apps/slynxsys/pages/models.c:987
 msgid "at most this many tokens (empty: no limit)"
 msgstr "το πολύ τόσα tokens (κενό: χωρίς όριο)"
 
-#: apps/slynxsys/pages/models.c:988
+#: apps/slynxsys/pages/models.c:989
 msgid "the same seed, the same answer (empty: different each time)"
 msgstr "ίδιος σπόρος, ίδια απάντηση (κενό: διαφορετική κάθε φορά)"
 
-#: apps/slynxsys/pages/models.c:1042
+#: apps/slynxsys/pages/models.c:1043
 msgid "A name, please."
 msgstr "Ένα όνομα, παρακαλώ."
 
-#: apps/slynxsys/pages/models.c:1047
+#: apps/slynxsys/pages/models.c:1048
 msgid "Choose its model file."
 msgstr "Επιλέξτε το αρχείο μοντέλου του."
 
-#: apps/slynxsys/pages/models.c:1053
+#: apps/slynxsys/pages/models.c:1054
 msgid "The context: a number of tokens, like 32768."
 msgstr "Το περιβάλλον: ένας αριθμός tokens, π.χ. 32768."
 
-#: apps/slynxsys/pages/models.c:1057
+#: apps/slynxsys/pages/models.c:1058
 msgid "GPU layers: all, auto, or a number."
 msgstr "Στρώσεις GPU: all, auto ή ένας αριθμός."
 
-#: apps/slynxsys/pages/models.c:1110 apps/slynxsys/pages/models.c:1185
+#: apps/slynxsys/pages/models.c:1111 apps/slynxsys/pages/models.c:1186
 msgid "Couldn't save the model's settings."
 msgstr "Δεν ήταν δυνατή η αποθήκευση των ρυθμίσεων του μοντέλου."
 
-#: apps/slynxsys/pages/models.c:1139
+#: apps/slynxsys/pages/models.c:1140
 msgid "Parallel, threads and the batches: numbers, or empty."
 msgstr "Παράλληλα, νήματα και οι δέσμες: αριθμοί ή κενό."
 
-#: apps/slynxsys/pages/models.c:1172
+#: apps/slynxsys/pages/models.c:1173
 #, c-format
 msgid "%s: a number, or empty."
 msgstr "%s: ένας αριθμός ή κενό."
 
-#: apps/slynxsys/pages/models.c:1207
+#: apps/slynxsys/pages/models.c:1208
 msgid "Model settings"
 msgstr "Ρυθμίσεις μοντέλου"
 
-#: apps/slynxsys/pages/models.c:1207
+#: apps/slynxsys/pages/models.c:1208
 msgid "New model"
 msgstr "Νέο μοντέλο"
 
-#: apps/slynxsys/pages/models.c:1318
+#: apps/slynxsys/pages/models.c:1319
 #, fuzzy
 msgid "what the chat calls it"
 msgstr "πώς το λέει η συνομιλία του AIcove"
 
-#: apps/slynxsys/pages/models.c:1319
+#: apps/slynxsys/pages/models.c:1320
 msgid "one line, optional"
 msgstr "μία γραμμή, προαιρετικό"
 
-#: apps/slynxsys/pages/models.c:1322
+#: apps/slynxsys/pages/models.c:1323
 msgid "tokens it remembers, like 32768"
 msgstr "tokens που θυμάται, π.χ. 32768"
 
-#: apps/slynxsys/pages/models.c:1323
+#: apps/slynxsys/pages/models.c:1324
 msgid "all (everything on the graphics card), auto, or a number"
 msgstr "all (όλα στην κάρτα γραφικών), auto, ή ένας αριθμός"
 
-#: apps/slynxsys/pages/models.c:1324
+#: apps/slynxsys/pages/models.c:1325
 msgid "anything else for llama-server, as on its command line"
 msgstr "οτιδήποτε άλλο για το llama-server, όπως στη γραμμή εντολών του"
 
-#: apps/slynxsys/pages/models.c:1325
+#: apps/slynxsys/pages/models.c:1326
 msgid "chats at the same time (empty: llama-server decides)"
 msgstr "συνομιλίες ταυτόχρονα (κενό: αποφασίζει το llama-server)"
 
-#: apps/slynxsys/pages/models.c:1326
+#: apps/slynxsys/pages/models.c:1327
 msgid "processor threads (empty: llama-server decides)"
 msgstr "νήματα επεξεργαστή (κενό: αποφασίζει το llama-server)"
 
-#: apps/slynxsys/pages/models.c:1327
+#: apps/slynxsys/pages/models.c:1328
 msgid "tokens read in one go (empty: 2048)"
 msgstr "tokens που διαβάζονται με μία φορά (κενό: 2048)"
 
-#: apps/slynxsys/pages/models.c:1328
+#: apps/slynxsys/pages/models.c:1329
 msgid "the same, per step on the card (empty: 512)"
 msgstr "το ίδιο, ανά βήμα στην κάρτα (κενό: 512)"
 
 #. TRANSLATORS: flash attention: on, off, or automatic
-#: apps/slynxsys/pages/models.c:1330
+#: apps/slynxsys/pages/models.c:1331
 msgid "llama-server decides"
 msgstr "αποφασίζει το llama-server"
 
-#: apps/slynxsys/pages/models.c:1330 apps/slynxsys/pages/web.c:183
+#: apps/slynxsys/pages/models.c:1331 apps/slynxsys/pages/web.c:183
 msgid "on"
 msgstr "ενεργό"
 
-#: apps/slynxsys/pages/models.c:1330 apps/slynxsys/pages/screen.c:300
+#: apps/slynxsys/pages/models.c:1331 apps/slynxsys/pages/screen.c:300
 #: apps/slynxsys/pages/web.c:183
 msgid "off"
 msgstr "ανενεργό"
 
-#: apps/slynxsys/pages/models.c:1330
+#: apps/slynxsys/pages/models.c:1331
 msgid "auto"
 msgstr "αυτόματο"
 
-#: apps/slynxsys/pages/models.c:1331
+#: apps/slynxsys/pages/models.c:1332
 msgid "llama-server decides (f16)"
 msgstr "αποφασίζει το llama-server (f16)"
 
-#: apps/slynxsys/pages/models.c:1331
+#: apps/slynxsys/pages/models.c:1332
 msgid "f16: full"
 msgstr "f16: πλήρες"
 
-#: apps/slynxsys/pages/models.c:1331
+#: apps/slynxsys/pages/models.c:1332
 msgid "q8_0: half the memory"
 msgstr "q8_0: η μισή μνήμη"
 
-#: apps/slynxsys/pages/models.c:1332
+#: apps/slynxsys/pages/models.c:1333
 msgid "q4_0: a quarter, a bit rougher"
 msgstr "q4_0: το ένα τέταρτο, λίγο πιο χονδροειδές"
 
-#: apps/slynxsys/pages/models.c:1336
+#: apps/slynxsys/pages/models.c:1337
 msgid "The model's own chat template (Jinja): needed for tools and thinking"
 msgstr ""
 "Το πρότυπο συνομιλίας του ίδιου του μοντέλου (Jinja): χρειάζεται για "
 "εργαλεία και σκέψη"
 
-#: apps/slynxsys/pages/models.c:1337
+#: apps/slynxsys/pages/models.c:1338
 msgid "Keep it in memory (never swapped out)"
 msgstr "Διατήρηση στη μνήμη (ποτέ στο swap)"
 
-#: apps/slynxsys/pages/models.c:1338
+#: apps/slynxsys/pages/models.c:1339
 msgid "Read the file into memory instead of mapping it"
 msgstr "Ανάγνωση του αρχείου στη μνήμη αντί για αντιστοίχιση (mmap)"
 
-#: apps/slynxsys/pages/models.c:1342
+#: apps/slynxsys/pages/models.c:1343
 msgid "The model"
 msgstr "Το μοντέλο"
 
-#: apps/slynxsys/pages/models.c:1344 apps/slynxsys/pages/updates.c:725
+#: apps/slynxsys/pages/models.c:1345 apps/slynxsys/pages/updates.c:726
 #: apps/slynxsys/tooldlg.c:253
 msgid "Description"
 msgstr "Περιγραφή"
 
-#: apps/slynxsys/pages/models.c:1345
+#: apps/slynxsys/pages/models.c:1346
 msgid "Model file"
 msgstr "Αρχείο μοντέλου"
 
-#: apps/slynxsys/pages/models.c:1346
+#: apps/slynxsys/pages/models.c:1347
 msgid "Eyes"
 msgstr "Όραση"
 
-#: apps/slynxsys/pages/models.c:1348
+#: apps/slynxsys/pages/models.c:1349
 msgid "Context"
 msgstr "Περιβάλλον"
 
-#: apps/slynxsys/pages/models.c:1349
+#: apps/slynxsys/pages/models.c:1350
 msgid "GPU layers"
 msgstr "Στρώσεις GPU"
 
-#: apps/slynxsys/pages/models.c:1350
+#: apps/slynxsys/pages/models.c:1351
 msgid "KV cache, keys"
 msgstr "KV cache, κλειδιά"
 
-#: apps/slynxsys/pages/models.c:1351
+#: apps/slynxsys/pages/models.c:1352
 msgid "KV cache, values"
 msgstr "KV cache, τιμές"
 
-#: apps/slynxsys/pages/models.c:1355
+#: apps/slynxsys/pages/models.c:1356
 msgid "Flash attention"
 msgstr "Flash attention"
 
-#: apps/slynxsys/pages/models.c:1356
+#: apps/slynxsys/pages/models.c:1357
 msgid "Parallel"
 msgstr "Παράλληλα"
 
-#: apps/slynxsys/pages/models.c:1358
+#: apps/slynxsys/pages/models.c:1359
 msgid "Batch"
 msgstr "Δέσμη"
 
-#: apps/slynxsys/pages/models.c:1359
+#: apps/slynxsys/pages/models.c:1360
 msgid "Micro-batch"
 msgstr "Μικροδέσμη"
 
-#: apps/slynxsys/pages/models.c:1360
+#: apps/slynxsys/pages/models.c:1361
 msgid "Writing style"
 msgstr "Ύφος γραφής"
 
-#: apps/slynxsys/pages/models.c:1361
+#: apps/slynxsys/pages/models.c:1362
 #, fuzzy
 msgid ""
 "What this model starts with. A chat program can send its own values with "
@@ -10030,15 +10426,15 @@ msgstr ""
 "Με τι ξεκινά αυτό το μοντέλο. Οι τιμές μιας περσόνας (στο persona.txt της) "
 "υπερισχύουν: το AIcove τις στέλνει με κάθε μήνυμα."
 
-#: apps/slynxsys/pages/models.c:1379 apps/slynxsys/pages/power.c:420
+#: apps/slynxsys/pages/models.c:1380 apps/slynxsys/pages/power.c:420
 msgid "More"
 msgstr "Περισσότερα"
 
-#: apps/slynxsys/pages/models.c:1381
+#: apps/slynxsys/pages/models.c:1382
 msgid "Other options"
 msgstr "Άλλες επιλογές"
 
-#: apps/slynxsys/pages/models.c:1402
+#: apps/slynxsys/pages/models.c:1403
 #, fuzzy
 msgid ""
 "The language models on this machine. slynx finds them by itself: your "
@@ -10049,62 +10445,62 @@ msgstr ""
 "τα μοντέλα του AIcove, το Ollama, ή αρχεία GGUF (στο ~/models, για "
 "παράδειγμα) με το llama-server του llama.cpp για να τα τρέξει."
 
-#: apps/slynxsys/pages/models.c:1407
+#: apps/slynxsys/pages/models.c:1408
 msgid "Find models…"
 msgstr "Εύρεση μοντέλων…"
 
-#: apps/slynxsys/pages/models.c:1424 apps/slynxsys/pages/models.c:1428
+#: apps/slynxsys/pages/models.c:1425 apps/slynxsys/pages/models.c:1429
 #, c-format
 msgid "empty: %s (found)"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1426
+#: apps/slynxsys/pages/models.c:1427
 msgid "~/models: where downloads go, searched first"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1430
+#: apps/slynxsys/pages/models.c:1431
 msgid "not found: install llama.cpp, or choose it"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1431
+#: apps/slynxsys/pages/models.c:1432
 #, fuzzy
 msgid "Models folder"
 msgstr "Αρχείο μοντέλου"
 
-#: apps/slynxsys/pages/models.c:1432
+#: apps/slynxsys/pages/models.c:1433
 #, fuzzy
 msgid "llama-server"
 msgstr "αποφασίζει το llama-server"
 
-#: apps/slynxsys/pages/models.c:1434
+#: apps/slynxsys/pages/models.c:1435
 #, fuzzy
 msgid "after 5 minutes"
 msgstr "1 λεπτό"
 
-#: apps/slynxsys/pages/models.c:1434
+#: apps/slynxsys/pages/models.c:1435
 #, fuzzy
 msgid "after 10 minutes"
 msgstr "1 λεπτό"
 
-#: apps/slynxsys/pages/models.c:1434
+#: apps/slynxsys/pages/models.c:1435
 msgid "after 30 minutes"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1435
+#: apps/slynxsys/pages/models.c:1436
 #, fuzzy
 msgid "after an hour"
 msgstr "Για μία ώρα"
 
-#: apps/slynxsys/pages/models.c:1435 apps/slynxsys/pages/power.c:46
+#: apps/slynxsys/pages/models.c:1436 apps/slynxsys/pages/power.c:46
 #: apps/slynxsys/pages/power.c:436
 msgid "never"
 msgstr "ποτέ"
 
-#: apps/slynxsys/pages/models.c:1436
+#: apps/slynxsys/pages/models.c:1437
 msgid "Stop a model nobody uses"
 msgstr ""
 
-#: apps/slynxsys/pages/models.c:1440 apps/slynxsys/pages/pages.c:74
+#: apps/slynxsys/pages/models.c:1441 apps/slynxsys/pages/pages.c:74
 msgid "Models"
 msgstr "Μοντέλα"
 
@@ -10549,7 +10945,7 @@ msgid "Visible to others (3 minutes)"
 msgstr "Ορατό σε άλλους (3 λεπτά)"
 
 #: apps/slynxsys/pages/network.c:724 apps/slynxsys/pages/pages.c:91
-#: apps/slynxsys/pages/programs.c:558 apps/slynxsys/pages/programs.c:936
+#: apps/slynxsys/pages/programs.c:558 apps/slynxsys/pages/programs.c:961
 msgid "Network"
 msgstr "Δίκτυο"
 
@@ -10562,7 +10958,7 @@ msgstr "Τι θα υπάρχει εδώ"
 msgid "Machines"
 msgstr "Υπολογιστής"
 
-#: apps/slynxsys/pages/pages.c:76 apps/slynxsys/pages/ports.c:268
+#: apps/slynxsys/pages/pages.c:76 apps/slynxsys/pages/ports.c:269
 msgid "Open ports"
 msgstr "Ανοιχτές θύρες"
 
@@ -10570,7 +10966,7 @@ msgstr "Ανοιχτές θύρες"
 msgid "SSH"
 msgstr "SSH"
 
-#: apps/slynxsys/pages/pages.c:79 apps/slynxsys/pages/updates.c:735
+#: apps/slynxsys/pages/pages.c:79 apps/slynxsys/pages/updates.c:736
 msgid "Updates"
 msgstr "Ενημερώσεις"
 
@@ -10582,7 +10978,7 @@ msgstr "WireGuard"
 msgid "Remote machines"
 msgstr "Απομακρυσμένοι υπολογιστές"
 
-#: apps/slynxsys/pages/pages.c:91 apps/slynxsys/pages/programs.c:937
+#: apps/slynxsys/pages/pages.c:91 apps/slynxsys/pages/programs.c:962
 #: apps/slynxsys/pages/sound.c:292
 msgid "Sound"
 msgstr "Ήχος"
@@ -10662,16 +11058,16 @@ msgstr "Αποθήκευση … (χρειάζεται ο κωδικός root)"
 msgid "Find… (a port, a program, \"every\")"
 msgstr "Εύρεση… (μια θύρα, ένα πρόγραμμα, \"every\")"
 
-#: apps/slynxsys/pages/ports.c:245 apps/slynxsys/pages/sound.c:259
-#: apps/slynxsys/pages/updates.c:719
+#: apps/slynxsys/pages/ports.c:246 apps/slynxsys/pages/sound.c:259
+#: apps/slynxsys/pages/updates.c:720
 msgid "Refresh"
 msgstr "Ανανέωση"
 
-#: apps/slynxsys/pages/ports.c:246
+#: apps/slynxsys/pages/ports.c:247
 msgid "Name all"
 msgstr "Ονομασία όλων"
 
-#: apps/slynxsys/pages/ports.c:252
+#: apps/slynxsys/pages/ports.c:253
 #, fuzzy
 msgid "Reachable from"
 msgstr "Διαγράφηκε από"
@@ -10786,7 +11182,7 @@ msgstr "Αποθηκεύτηκε: το slynx-power το ακολουθεί αμ�
 msgid "Couldn't write ~/.config/slynx/power."
 msgstr "Δεν ήταν δυνατή η εγγραφή του ~/.config/slynx/power."
 
-#: apps/slynxsys/pages/power.c:362 apps/slynxsys/pages/programs.c:941
+#: apps/slynxsys/pages/power.c:362 apps/slynxsys/pages/programs.c:966
 #: apps/slynxsys/pages/sensors.c:42
 msgid "Battery"
 msgstr "Μπαταρία"
@@ -11075,11 +11471,6 @@ msgstr "Πάντα"
 msgid "Not on network disks"
 msgstr "Όχι σε δίσκους δικτύου"
 
-#: apps/slynxsys/pages/programs.c:498 apps/traffic/main.c:605
-#: apps/traffic/main.c:620 apps/traffic/main.c:621
-msgid "Never"
-msgstr "Ποτέ"
-
 #: apps/slynxsys/pages/programs.c:501
 msgid "Tiny (64)"
 msgstr "Μικροσκοπικές (64)"
@@ -11282,15 +11673,15 @@ msgstr "Ένα κλικ ανοίγει τον κάδο, ένα δεξί κλικ
 msgid "The trash in the bookmarks"
 msgstr "Ο κάδος στους σελιδοδείκτες"
 
-#: apps/slynxsys/pages/programs.c:589
+#: apps/slynxsys/pages/programs.c:589 apps/slynxsys/pages/programs.c:644
 msgid "A cat"
 msgstr "Μια γάτα"
 
-#: apps/slynxsys/pages/programs.c:589
+#: apps/slynxsys/pages/programs.c:589 apps/slynxsys/pages/programs.c:644
 msgid "A bin"
 msgstr "Ένας κάδος"
 
-#: apps/slynxsys/pages/programs.c:590
+#: apps/slynxsys/pages/programs.c:590 apps/slynxsys/pages/programs.c:645
 msgid "Icon"
 msgstr "Εικονίδιο"
 
@@ -11351,87 +11742,120 @@ msgstr "Αφαίρεση κενών στο τέλος των γραμμών κα
 msgid "Wrap long lines"
 msgstr "Αναδίπλωση μεγάλων γραμμών"
 
-#: apps/slynxsys/pages/programs.c:674
+#: apps/slynxsys/pages/programs.c:635
+msgid "HTML mails"
+msgstr "Μηνύματα HTML"
+
+#: apps/slynxsys/pages/programs.c:636
+msgid ""
+"Private HTML and HTML full show a mail as its sender made it, cleaned, in a "
+"browser window locked for it: a profile of its own, no JavaScript, no "
+"cookies. Private HTML loads nothing from the web; HTML full its pictures. A "
+"link clicked in it asks first, then opens in your browser."
+msgstr ""
+"Το Ιδιωτικό HTML και το Πλήρες HTML δείχνουν ένα μήνυμα όπως το έφτιαξε ο "
+"αποστολέας του, καθαρισμένο, σε κλειδωμένο γι’ αυτό παράθυρο φυλλομετρητή: "
+"δικό του προφίλ, χωρίς JavaScript, χωρίς cookies. Το Ιδιωτικό HTML δεν "
+"φορτώνει τίποτα από το διαδίκτυο, το Πλήρες HTML τις εικόνες του. Ένας "
+"σύνδεσμος εκεί ρωτά πρώτα και μετά ανοίγει στον φυλλομετρητή σας."
+
+#: apps/slynxsys/pages/programs.c:641
+msgid "Open in"
+msgstr "Άνοιγμα σε"
+
+#: apps/slynxsys/pages/programs.c:647
+msgid "Empty it by itself every"
+msgstr "Άδειασμα από μόνο του κάθε"
+
+#: apps/slynxsys/pages/programs.c:647
+msgid "days (0: only when asked)"
+msgstr "ημέρες (0: μόνο όταν ζητηθεί)"
+
+#: apps/slynxsys/pages/programs.c:651
+msgid "slynxmail"
+msgstr "slynxmail"
+
+#: apps/slynxsys/pages/programs.c:699
 msgid "Snip key"
 msgstr "Πλήκτρο αποκοπής"
 
-#: apps/slynxsys/pages/programs.c:675
+#: apps/slynxsys/pages/programs.c:700
 msgid "Print key"
 msgstr "Πλήκτρο Print"
 
-#: apps/slynxsys/pages/programs.c:677
+#: apps/slynxsys/pages/programs.c:702
 msgid "Show it"
 msgstr "Εμφάνιση"
 
-#: apps/slynxsys/pages/programs.c:677
+#: apps/slynxsys/pages/programs.c:702
 msgid "Save + copy"
 msgstr "Αποθήκευση + αντιγραφή"
 
-#: apps/slynxsys/pages/programs.c:679
+#: apps/slynxsys/pages/programs.c:704
 msgid "After a key"
 msgstr "Μετά από πλήκτρο"
 
-#: apps/slynxsys/pages/programs.c:681
+#: apps/slynxsys/pages/programs.c:706
 msgid "From the menu"
 msgstr "Από το μενού"
 
-#: apps/slynxsys/pages/programs.c:682
+#: apps/slynxsys/pages/programs.c:707
 msgid "Area"
 msgstr "Περιοχή"
 
-#: apps/slynxsys/pages/programs.c:683
+#: apps/slynxsys/pages/programs.c:708
 msgid "The mouse pointer in the picture"
 msgstr "Ο δείκτης του ποντικιού στην εικόνα"
 
-#: apps/slynxsys/pages/programs.c:685
+#: apps/slynxsys/pages/programs.c:710
 msgid "Saved in"
 msgstr "Αποθήκευση στο"
 
-#: apps/slynxsys/pages/programs.c:686
+#: apps/slynxsys/pages/programs.c:711
 msgid "your Pictures folder"
 msgstr "ο φάκελος Εικόνες σας"
 
-#: apps/slynxsys/pages/programs.c:692
+#: apps/slynxsys/pages/programs.c:717
 #, fuzzy
 msgid "JPG quality"
 msgstr "Ποιότητα JPG"
 
-#: apps/slynxsys/pages/programs.c:692
+#: apps/slynxsys/pages/programs.c:717
 msgid "higher: sharper, bigger"
 msgstr "υψηλότερη: πιο καθαρή, μεγαλύτερη"
 
-#: apps/slynxsys/pages/programs.c:696
+#: apps/slynxsys/pages/programs.c:721
 msgid "slynxshot"
 msgstr "slynxshot"
 
-#: apps/slynxsys/pages/programs.c:739 apps/slynxsys/pages/programs.c:1676
-#: apps/slynxsys/pages/programs.c:1747
+#: apps/slynxsys/pages/programs.c:764 apps/slynxsys/pages/programs.c:1707
+#: apps/slynxsys/pages/programs.c:1779
 msgid "Widgets"
 msgstr "Στοιχεία"
 
-#: apps/slynxsys/pages/programs.c:740
+#: apps/slynxsys/pages/programs.c:765
 msgid "A text under the line"
 msgstr "Ένα κείμενο κάτω από τη γραμμή"
 
-#: apps/slynxsys/pages/programs.c:742
+#: apps/slynxsys/pages/programs.c:767
 msgid "A fortune"
 msgstr "Ένα ρητό (fortune)"
 
-#: apps/slynxsys/pages/programs.c:742
+#: apps/slynxsys/pages/programs.c:767
 msgid "The MOTD (/etc/motd)"
 msgstr "Το MOTD (/etc/motd)"
 
-#: apps/slynxsys/pages/programs.c:743
+#: apps/slynxsys/pages/programs.c:768 apps/mail/main.c:386 apps/mail/main.c:387
 msgid "From"
 msgstr "Από"
 
-#: apps/slynxsys/pages/programs.c:749
+#: apps/slynxsys/pages/programs.c:774
 msgid "fortune isn't installed (bsd-games or fortune-mod): no fortune then."
 msgstr ""
 "Το fortune δεν είναι εγκατεστημένο (bsd-games ή fortune-mod): τότε κανένα "
 "ρητό."
 
-#: apps/slynxsys/pages/programs.c:751
+#: apps/slynxsys/pages/programs.c:776
 msgid ""
 "Its collections; none ticked: as fortune picks. The ones ending in -o are "
 "offensive."
@@ -11439,30 +11863,30 @@ msgstr ""
 "Οι συλλογές του· καμία τσεκαρισμένη: όπως διαλέγει το fortune. Όσες "
 "τελειώνουν σε -o είναι προσβλητικές."
 
-#: apps/slynxsys/pages/programs.c:759
+#: apps/slynxsys/pages/programs.c:784
 msgid "Only with the words"
 msgstr "Μόνο με τις λέξεις"
 
-#: apps/slynxsys/pages/programs.c:759
+#: apps/slynxsys/pages/programs.c:784
 msgid "e.g. Twain, Wilde"
 msgstr "π.χ. Twain, Wilde"
 
-#: apps/slynxsys/pages/programs.c:761
+#: apps/slynxsys/pages/programs.c:786
 msgid ""
 "Several: a comma between them. Each lock picks one of the fortunes with them."
 msgstr ""
 "Πολλές: ένα κόμμα ανάμεσά τους. Κάθε κλείδωμα διαλέγει ένα από τα ρητά που "
 "τις περιέχουν."
 
-#: apps/slynxsys/pages/programs.c:768
+#: apps/slynxsys/pages/programs.c:793
 msgid "slynxlock"
 msgstr "slynxlock"
 
-#: apps/slynxsys/pages/programs.c:826
+#: apps/slynxsys/pages/programs.c:851
 msgid "Couldn't fetch the holidays (no network, or no such country?)."
 msgstr "Δεν ήρθαν οι αργίες (χωρίς δίκτυο ή δεν υπάρχει τέτοια χώρα;)."
 
-#: apps/slynxsys/pages/programs.c:839
+#: apps/slynxsys/pages/programs.c:864
 #, c-format
 msgid ""
 "Holidays for %s fetched: %d to %d. The calendar shows them from when it "
@@ -11471,83 +11895,87 @@ msgstr ""
 "Οι αργίες για %s ήρθαν: %d έως %d. Το ημερολόγιο τις δείχνει από το επόμενο "
 "άνοιγμα."
 
-#: apps/slynxsys/pages/programs.c:861
+#: apps/slynxsys/pages/programs.c:886
 msgid "Which country? Write its two letters (GR) or choose a locale."
 msgstr "Ποια χώρα; Γράψτε τα δύο γράμματά της (GR) ή διαλέξτε περιοχή."
 
-#: apps/slynxsys/pages/programs.c:868
+#: apps/slynxsys/pages/programs.c:893
 msgid "Fetching the holidays …"
 msgstr "Φέρνω τις αργίες …"
 
-#: apps/slynxsys/pages/programs.c:877
+#: apps/slynxsys/pages/programs.c:902
 msgid "Time (14:05)"
 msgstr "Ώρα (14:05)"
 
-#: apps/slynxsys/pages/programs.c:877
+#: apps/slynxsys/pages/programs.c:902
 msgid "Date and time (Fri 27 Nov  14:05)"
 msgstr "Ημερομηνία και ώρα (Παρ 27 Νοε  14:05)"
 
-#: apps/slynxsys/pages/programs.c:878
+#: apps/slynxsys/pages/programs.c:903
 msgid "With seconds (14:05:09)"
 msgstr "Με δευτερόλεπτα (14:05:09)"
 
-#: apps/slynxsys/pages/programs.c:879
+#: apps/slynxsys/pages/programs.c:904
 msgid "Shows"
 msgstr "Εμφανίζει"
 
-#: apps/slynxsys/pages/programs.c:881
+#: apps/slynxsys/pages/programs.c:906
 msgid "12 hours"
 msgstr "12 ώρες"
 
-#: apps/slynxsys/pages/programs.c:883
+#: apps/slynxsys/pages/programs.c:908
 msgid "As the region has it"
 msgstr "Όπως στην περιοχή"
 
-#: apps/slynxsys/pages/programs.c:884
+#: apps/slynxsys/pages/programs.c:909
 msgid "The week begins on"
 msgstr "Η εβδομάδα αρχίζει"
 
-#: apps/slynxsys/pages/programs.c:886
+#: apps/slynxsys/pages/programs.c:911
 msgid "One"
 msgstr "Ένα"
 
-#: apps/slynxsys/pages/programs.c:886
+#: apps/slynxsys/pages/programs.c:911
 msgid "Two"
 msgstr "Δύο"
 
-#: apps/slynxsys/pages/programs.c:886
+#: apps/slynxsys/pages/programs.c:911
 msgid "Three"
 msgstr "Τρία"
 
-#: apps/slynxsys/pages/programs.c:887
+#: apps/slynxsys/pages/programs.c:912
 msgid "Months"
 msgstr "Μήνες"
 
-#: apps/slynxsys/pages/programs.c:889
+#: apps/slynxsys/pages/programs.c:914
+msgid "slynxcal's year"
+msgstr "Η χρονιά του slynxcal"
+
+#: apps/slynxsys/pages/programs.c:914
 msgid "The default for calendars"
 msgstr "Το προεπιλεγμένο για ημερολόγια"
 
-#: apps/slynxsys/pages/programs.c:890
-msgid "Calendar program"
-msgstr "Πρόγραμμα ημερολογίου"
+#: apps/slynxsys/pages/programs.c:915
+msgid "Its button opens"
+msgstr "Το κουμπί του ανοίγει"
 
-#: apps/slynxsys/pages/programs.c:891
+#: apps/slynxsys/pages/programs.c:916
 msgid "Show public holidays"
 msgstr "Εμφάνιση επίσημων αργιών"
 
-#: apps/slynxsys/pages/programs.c:892
+#: apps/slynxsys/pages/programs.c:917
 msgid "the locale's"
 msgstr "της περιοχής"
 
-#: apps/slynxsys/pages/programs.c:894
+#: apps/slynxsys/pages/programs.c:919
 msgid "Fetch now"
 msgstr "Λήψη τώρα"
 
-#: apps/slynxsys/pages/programs.c:897
+#: apps/slynxsys/pages/programs.c:922
 msgid "Country"
 msgstr "Χώρα"
 
-#: apps/slynxsys/pages/programs.c:898
+#: apps/slynxsys/pages/programs.c:923
 msgid ""
 "Fetch holidays from Nager.Date (nagerholidays.com, free for non-commercial "
 "use)."
@@ -11555,120 +11983,120 @@ msgstr ""
 "Λήψη αργιών από το Nager.Date (nagerholidays.com, ελεύθερο για μη εμπορική "
 "χρήση)."
 
-#: apps/slynxsys/pages/programs.c:933
+#: apps/slynxsys/pages/programs.c:958
 msgid "Open windows"
 msgstr "Ανοιχτά παράθυρα"
 
-#: apps/slynxsys/pages/programs.c:934
+#: apps/slynxsys/pages/programs.c:959
 msgid "Tray"
 msgstr "Περιοχή ειδοποιήσεων"
 
-#: apps/slynxsys/pages/programs.c:940
+#: apps/slynxsys/pages/programs.c:965
 msgid "Clipboard"
 msgstr "Πρόχειρο"
 
-#: apps/slynxsys/pages/programs.c:942
+#: apps/slynxsys/pages/programs.c:967
 msgid "Clock"
 msgstr "Ρολόι"
 
-#: apps/slynxsys/pages/programs.c:987 apps/slynxsys/pages/programs.c:1267
-#: apps/slynxsys/pages/programs.c:1808
+#: apps/slynxsys/pages/programs.c:1012 apps/slynxsys/pages/programs.c:1292
+#: apps/slynxsys/pages/programs.c:1840
 msgid "Top"
 msgstr "Πάνω"
 
-#: apps/slynxsys/pages/programs.c:987
+#: apps/slynxsys/pages/programs.c:1012
 msgid "Left side"
 msgstr "Αριστερή πλευρά"
 
-#: apps/slynxsys/pages/programs.c:988 apps/slynxsys/pages/programs.c:1267
-#: apps/slynxsys/pages/programs.c:1808
+#: apps/slynxsys/pages/programs.c:1013 apps/slynxsys/pages/programs.c:1292
+#: apps/slynxsys/pages/programs.c:1840
 msgid "Bottom"
 msgstr "Κάτω"
 
-#: apps/slynxsys/pages/programs.c:988
+#: apps/slynxsys/pages/programs.c:1013
 msgid "Right side"
 msgstr "Δεξιά πλευρά"
 
-#: apps/slynxsys/pages/programs.c:1077
+#: apps/slynxsys/pages/programs.c:1102
 #, c-format
 msgid "Open windows moved here from bar %d."
 msgstr "Τα ανοιχτά παράθυρα μεταφέρθηκαν εδώ από τη γραμμή %d."
 
-#: apps/slynxsys/pages/programs.c:1176 apps/slynxsys/pages/programs.c:1195
+#: apps/slynxsys/pages/programs.c:1201 apps/slynxsys/pages/programs.c:1220
 msgid "A drawer's name can't be empty or have , ; [ ] | = in it."
 msgstr "Το όνομα ενός συρταριού δεν μπορεί να είναι κενό ή να έχει , ; [ ] | ="
 
-#: apps/slynxsys/pages/programs.c:1224
+#: apps/slynxsys/pages/programs.c:1249
 msgid "New drawer"
 msgstr "Νέο συρτάρι"
 
-#: apps/slynxsys/pages/programs.c:1225
+#: apps/slynxsys/pages/programs.c:1250
 msgid "Its name (drag programs into it; the first is on its face):"
 msgstr "Το όνομά του (σύρε προγράμματα μέσα· το πρώτο φαίνεται απ' έξω):"
 
-#: apps/slynxsys/pages/programs.c:1229
+#: apps/slynxsys/pages/programs.c:1254
 msgid "Rename drawer"
 msgstr "Μετονομασία συρταριού"
 
-#: apps/slynxsys/pages/programs.c:1248
+#: apps/slynxsys/pages/programs.c:1273
 msgid "Remove the drawer, with its programs"
 msgstr "Αφαίρεση του συρταριού, μαζί με τα προγράμματά του"
 
-#: apps/slynxsys/pages/programs.c:1248
+#: apps/slynxsys/pages/programs.c:1273
 msgid "Remove from this bar"
 msgstr "Αφαίρεση από αυτή τη γραμμή"
 
-#: apps/slynxsys/pages/programs.c:1252 apps/slynxsys/pages/programs.c:1722
+#: apps/slynxsys/pages/programs.c:1277 apps/slynxsys/pages/programs.c:1754
 msgid "New drawer…"
 msgstr "Νέο συρτάρι…"
 
-#: apps/slynxsys/pages/programs.c:1267 apps/slynxsys/pages/programs.c:1809
+#: apps/slynxsys/pages/programs.c:1292 apps/slynxsys/pages/programs.c:1841
 #: apps/slynxsys/pages/screen.c:635
 msgid "Left"
 msgstr "Αριστερά"
 
-#: apps/slynxsys/pages/programs.c:1267 apps/slynxsys/pages/programs.c:1809
+#: apps/slynxsys/pages/programs.c:1292 apps/slynxsys/pages/programs.c:1841
 #: apps/slynxsys/pages/screen.c:635
 msgid "Right"
 msgstr "Δεξιά"
 
-#: apps/slynxsys/pages/programs.c:1298
+#: apps/slynxsys/pages/programs.c:1323
 #, c-format
 msgid "Bar %d · %s"
 msgstr "Γραμμή %d · %s"
 
-#: apps/slynxsys/pages/programs.c:1300
+#: apps/slynxsys/pages/programs.c:1325
 #, c-format
 msgid "Bar %d · off"
 msgstr "Γραμμή %d · κλειστή"
 
-#: apps/slynxsys/pages/programs.c:1319
+#: apps/slynxsys/pages/programs.c:1344
 #, c-format
 msgid "Bar %d moved to %s."
 msgstr "Η γραμμή %d πήγε: %s."
 
-#: apps/slynxsys/pages/programs.c:1335
+#: apps/slynxsys/pages/programs.c:1360
 #, c-format
 msgid "Bar %d is on %s: %s has a bar already."
 msgstr "Η γραμμή %d είναι: %s· η θέση %s έχει ήδη γραμμή."
 
-#: apps/slynxsys/pages/programs.c:1373
+#: apps/slynxsys/pages/programs.c:1398
 msgid "Show this bar"
 msgstr "Εμφάνιση αυτής της γραμμής"
 
-#: apps/slynxsys/pages/programs.c:1374
+#: apps/slynxsys/pages/programs.c:1399
 msgid "Edge"
 msgstr "Άκρη"
 
-#: apps/slynxsys/pages/programs.c:1376
+#: apps/slynxsys/pages/programs.c:1401
 msgid "Full length (else as long as what is on it, centred)"
 msgstr "Σε όλο το μήκος (αλλιώς όσο το περιεχόμενό της, στο κέντρο)"
 
-#: apps/slynxsys/pages/programs.c:1377 apps/slynxsys/pages/terminal.c:698
+#: apps/slynxsys/pages/programs.c:1402 apps/slynxsys/pages/terminal.c:698
 msgid "%"
 msgstr "%"
 
-#: apps/slynxsys/pages/programs.c:1378
+#: apps/slynxsys/pages/programs.c:1403
 #, fuzzy
 msgid ""
 "Size: how thick it is in pixels (its height, or its width at the left or "
@@ -11681,162 +12109,174 @@ msgstr ""
 "ζητά η γραμματοσειρά. Αριστερά και δεξιά: όρθια γραμμή, μόνο εικονίδια εκτός "
 "αν είναι φαρδιά."
 
-#: apps/slynxsys/pages/programs.c:1383
+#: apps/slynxsys/pages/programs.c:1408
 msgid "Always visible"
 msgstr "Πάντα ορατή"
 
-#: apps/slynxsys/pages/programs.c:1384
+#: apps/slynxsys/pages/programs.c:1409
 msgid "Intelligent (hides while a window lies over it)"
 msgstr "Έξυπνη (κρύβεται όσο ένα παράθυρο είναι από πάνω της)"
 
-#: apps/slynxsys/pages/programs.c:1385
+#: apps/slynxsys/pages/programs.c:1410
 msgid "Auto (shows when the mouse comes to its edge)"
 msgstr "Αυτόματα (εμφανίζεται όταν το ποντίκι φτάνει στην άκρη της)"
 
-#: apps/slynxsys/pages/programs.c:1386
+#: apps/slynxsys/pages/programs.c:1411
 msgid "Hiding"
 msgstr "Απόκρυψη"
 
-#: apps/slynxsys/pages/programs.c:1551
+#: apps/slynxsys/pages/programs.c:1576
 msgid "The last one playing"
 msgstr "Αυτό που έπαιξε τελευταίο"
 
-#: apps/slynxsys/pages/programs.c:1572
+#: apps/slynxsys/pages/programs.c:1597
 msgid "Preferred player"
 msgstr "Προτιμώμενο πρόγραμμα"
 
-#: apps/slynxsys/pages/programs.c:1575
+#: apps/slynxsys/pages/programs.c:1600
 msgid "On this computer"
 msgstr "Σε αυτόν τον υπολογιστή"
 
-#: apps/slynxsys/pages/programs.c:1577
+#: apps/slynxsys/pages/programs.c:1602
 msgid "Elsewhere…"
 msgstr "Αλλού…"
 
-#: apps/slynxsys/pages/programs.c:1578
+#: apps/slynxsys/pages/programs.c:1603
 msgid "MPD"
 msgstr "MPD"
 
-#: apps/slynxsys/pages/programs.c:1578
+#: apps/slynxsys/pages/programs.c:1603
 msgid "host:port"
 msgstr "host:port"
 
-#: apps/slynxsys/pages/programs.c:1597
+#: apps/slynxsys/pages/programs.c:1622
 msgid "Playlist editor"
 msgstr "Επεξεργαστής λίστας"
 
-#: apps/slynxsys/pages/programs.c:1597
+#: apps/slynxsys/pages/programs.c:1622
 msgid "a command"
 msgstr "μια εντολή"
 
-#: apps/slynxsys/pages/programs.c:1631
+#: apps/slynxsys/pages/programs.c:1656
 #, fuzzy
 msgid "slynxnav…"
 msgstr "slynxnav"
 
-#: apps/slynxsys/pages/programs.c:1632
+#: apps/slynxsys/pages/programs.c:1657
 msgid "Is present."
 msgstr "Υπάρχει."
 
-#: apps/slynxsys/pages/programs.c:1636
+#: apps/slynxsys/pages/programs.c:1661
 msgid "Windows on workspace hover"
 msgstr "Παράθυρα όταν δείχνετε έναν χώρο εργασίας"
 
-#: apps/slynxsys/pages/programs.c:1638
+#: apps/slynxsys/pages/programs.c:1663
 #, fuzzy
 msgid "Power…"
 msgstr "Ενέργεια"
 
-#: apps/slynxsys/pages/programs.c:1639
+#: apps/slynxsys/pages/programs.c:1664
 #, fuzzy
 msgid "Network…"
 msgstr "Δίκτυο"
 
-#: apps/slynxsys/pages/programs.c:1640
+#: apps/slynxsys/pages/programs.c:1665
 #, fuzzy
 msgid "Sound…"
 msgstr "Ήχος"
 
-#: apps/slynxsys/pages/programs.c:1641
+#: apps/slynxsys/pages/programs.c:1666
 #, fuzzy
 msgid "Input…"
 msgstr "Είσοδος"
 
-#: apps/slynxsys/pages/programs.c:1643
+#: apps/slynxsys/pages/programs.c:1668
 #, fuzzy
 msgid "Keys…"
 msgstr "Πλήκτρα"
 
-#: apps/slynxsys/pages/programs.c:1644
+#: apps/slynxsys/pages/programs.c:1669
 msgid "Buttons on the bar"
 msgstr "Κουμπιά στη γραμμή"
 
-#: apps/slynxsys/pages/programs.c:1649
+#: apps/slynxsys/pages/programs.c:1672
+msgid "Icon only"
+msgstr "Μόνο το εικονίδιο"
+
+#: apps/slynxsys/pages/programs.c:1672
+msgid "Narrow"
+msgstr "Στενός"
+
+#: apps/slynxsys/pages/programs.c:1675
+msgid "Scroll the title"
+msgstr "Κύλιση του τίτλου"
+
+#: apps/slynxsys/pages/programs.c:1680
 msgid "Remember copied texts"
 msgstr "Απομνημόνευση αντιγραμμένων κειμένων"
 
-#: apps/slynxsys/pages/programs.c:1650 apps/slynxsys/pages/terminal.c:835
+#: apps/slynxsys/pages/programs.c:1681 apps/slynxsys/pages/terminal.c:835
 msgid "Keep"
 msgstr "Διατήρηση"
 
-#: apps/slynxsys/pages/programs.c:1650
+#: apps/slynxsys/pages/programs.c:1681
 msgid "texts"
 msgstr "κείμενα"
 
-#: apps/slynxsys/pages/programs.c:1651
+#: apps/slynxsys/pages/programs.c:1682
 msgid "In memory only, never on disk."
 msgstr "Μόνο στη μνήμη, ποτέ στον δίσκο."
 
-#: apps/slynxsys/pages/programs.c:1676
+#: apps/slynxsys/pages/programs.c:1707
 msgid "Bars"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:1686
+#: apps/slynxsys/pages/programs.c:1717
 msgid "All bars: open windows"
 msgstr "Όλες οι γραμμές: ανοιχτά παράθυρα"
 
-#: apps/slynxsys/pages/programs.c:1687
+#: apps/slynxsys/pages/programs.c:1718
 msgid "Grouping: one button per program"
 msgstr "Ομαδοποίηση: ένα κουμπί ανά πρόγραμμα"
 
-#: apps/slynxsys/pages/programs.c:1688
+#: apps/slynxsys/pages/programs.c:1719
 msgid "Windows of all workspaces"
 msgstr "Παράθυρα όλων των χώρων εργασίας"
 
-#: apps/slynxsys/pages/programs.c:1691
+#: apps/slynxsys/pages/programs.c:1722
 msgid "You have one workspace: Appearance → Workspaces sets more."
 msgstr ""
 "Έχετε έναν χώρο εργασίας: το Εμφάνιση → Χώροι εργασίας ορίζει περισσότερους."
 
-#: apps/slynxsys/pages/programs.c:1694
+#: apps/slynxsys/pages/programs.c:1725
 msgid "Bar 1"
 msgstr "Γραμμή 1"
 
-#: apps/slynxsys/pages/programs.c:1694
+#: apps/slynxsys/pages/programs.c:1725
 msgid "Bar 2"
 msgstr "Γραμμή 2"
 
-#: apps/slynxsys/pages/programs.c:1694
+#: apps/slynxsys/pages/programs.c:1725
 msgid "Bar 3"
 msgstr "Γραμμή 3"
 
-#: apps/slynxsys/pages/programs.c:1694
+#: apps/slynxsys/pages/programs.c:1725
 msgid "Bar 4"
 msgstr "Γραμμή 4"
 
-#: apps/slynxsys/pages/programs.c:1706
+#: apps/slynxsys/pages/programs.c:1737
 msgid "What can be on a bar"
 msgstr "Τι μπορεί να μπει σε μια γραμμή"
 
-#: apps/slynxsys/pages/programs.c:1707
+#: apps/slynxsys/pages/programs.c:1738
 msgid "Find…"
 msgstr "Αναζήτηση…"
 
-#: apps/slynxsys/pages/programs.c:1716
+#: apps/slynxsys/pages/programs.c:1748
 msgid "This bar"
 msgstr "Αυτή η γραμμή"
 
-#: apps/slynxsys/pages/programs.c:1780
+#: apps/slynxsys/pages/programs.c:1812
 #, c-format
 msgid ""
 "%s is on bar %d now, at the end of its left side: put it where you like, "
@@ -11845,7 +12285,7 @@ msgstr ""
 "Το %s είναι τώρα στη γραμμή %d, στο τέλος της αριστερής πλευράς: βάλ' το "
 "όπου θέλεις και μετά Εφαρμογή."
 
-#: apps/slynxsys/pages/programs.c:1810
+#: apps/slynxsys/pages/programs.c:1842
 #, c-format
 msgid ""
 "Not saved: bar %d and bar %d are both on one edge (%s). One edge, one bar."
@@ -11853,15 +12293,15 @@ msgstr ""
 "Δεν αποθηκεύτηκε: οι γραμμές %d και %d είναι στην ίδια άκρη (%s). Μία άκρη, "
 "μία γραμμή."
 
-#: apps/slynxsys/pages/programs.c:1822
+#: apps/slynxsys/pages/programs.c:1854
 msgid "Saved, but slynxbar isn't installed."
 msgstr "Αποθηκεύτηκε, αλλά το slynxbar δεν είναι εγκατεστημένο."
 
-#: apps/slynxsys/pages/programs.c:1847
+#: apps/slynxsys/pages/programs.c:1879
 msgid "Defaults"
 msgstr "Προεπιλογές"
 
-#: apps/slynxsys/pages/programs.c:1875 apps/slynxsys/pages/services.c:194
+#: apps/slynxsys/pages/programs.c:1908 apps/slynxsys/pages/services.c:195
 msgid "Services at boot"
 msgstr "Υπηρεσίες στην εκκίνηση"
 
@@ -12041,7 +12481,7 @@ msgstr "Περιστροφή"
 msgid "XRandR shows no connected screen here."
 msgstr "Το XRandR δεν δείχνει καμία συνδεδεμένη οθόνη εδώ."
 
-#: apps/slynxsys/pages/screen.c:646
+#: apps/slynxsys/pages/screen.c:646 apps/mail/main.c:1410
 msgid "Keep it"
 msgstr "Διατήρηση"
 
@@ -12156,7 +12596,7 @@ msgstr ""
 msgid "Find… (a name, or what it does)"
 msgstr "Εύρεση… (ένα όνομα, ή τι κάνει)"
 
-#: apps/slynxsys/pages/services.c:189
+#: apps/slynxsys/pages/services.c:190
 #, fuzzy
 msgid ""
 "Changes need the root password (remembered a few minutes). \"Can't tell\": "
@@ -13235,7 +13675,7 @@ msgstr ""
 msgid "Find… (a package, a repository)"
 msgstr "Εύρεση… (ένα πακέτο, ένα αποθετήριο)"
 
-#: apps/slynxsys/pages/updates.c:725
+#: apps/slynxsys/pages/updates.c:726
 msgid "Source"
 msgstr "Πηγή"
 
@@ -14500,52 +14940,68 @@ msgstr "slynxtraffic"
 msgid "Find… (a program, a name, an address)"
 msgstr "Εύρεση… (ένα πρόγραμμα, ένα όνομα, μια διεύθυνση)"
 
-#: apps/traffic/main.c:605
+#: apps/traffic/main.c:606
 msgid "Live"
 msgstr "Ζωντανά"
 
-#: apps/traffic/main.c:605
+#: apps/traffic/main.c:606
 msgid "By program"
 msgstr "Ανά πρόγραμμα"
 
-#: apps/traffic/main.c:622
+#: apps/traffic/main.c:623
 msgid "Allow again"
 msgstr "Να επιτρέπεται ξανά"
 
-#: apps/view/view.c:136
+#: apps/view/view.c:142
+#, c-format
+msgid "%s · page %d of %d — slynxview"
+msgstr "%s · σελίδα %d από %d — slynxview"
+
+#: apps/view/view.c:144
 #, c-format
 msgid "%s (%d of %d) — slynxview"
 msgstr "%s (%d από %d) — slynxview"
 
-#: apps/view/view.c:156
+#: apps/view/view.c:158
+msgid "This page can't be drawn (pdftoppm, from poppler, draws PDFs)."
+msgstr ""
+"Αυτή η σελίδα δεν σχεδιάζεται (το pdftoppm, από το poppler, σχεδιάζει τα "
+"PDF)."
+
+#: apps/view/view.c:190
 msgid "This picture can't be read."
 msgstr "Αυτή η εικόνα δεν μπορεί να διαβαστεί."
 
-#: apps/view/view.c:225
+#: apps/view/view.c:353
 msgid "No pictures here."
 msgstr "Δεν υπάρχουν εικόνες εδώ."
 
-#: apps/view/view.c:312
+#: apps/view/view.c:373
+#, c-format
+msgid "page %d / %d"
+msgstr "σελίδα %d / %d"
+
+#: apps/view/view.c:444
 msgid "No other program says it opens these"
 msgstr "Κανένα άλλο πρόγραμμα δεν λέει ότι τα ανοίγει"
 
-#: apps/view/view.c:315
+#: apps/view/view.c:447
 msgid "Turn right\tR"
 msgstr "Περιστροφή δεξιά\tR"
 
-#: apps/view/view.c:316
+#: apps/view/view.c:448
 msgid "Turn left\tL"
 msgstr "Περιστροφή αριστερά\tL"
 
-#: apps/view/view.c:317
+#: apps/view/view.c:449
 msgid "Leave full screen\tEsc"
 msgstr "Έξοδος από πλήρη οθόνη\tEsc"
 
-#: apps/view/view.c:317
+#: apps/view/view.c:449
 msgid "Full screen\tF"
 msgstr "Πλήρης οθόνη\tF"
 
-#: apps/view/view.c:471
+#: apps/view/view.c:627
 msgid "slynxview"
 msgstr "slynxview"
 
@@ -14694,15 +15150,15 @@ msgstr "Ρυθμίσεις (conf, ini)"
 msgid "BBCode (forums)"
 msgstr "BBCode (φόρουμ)"
 
-#: lib/w_code.c:1835
+#: lib/w_code.c:1837
 msgid "Undo\tCtrl+Z"
 msgstr "Αναίρεση\tCtrl+Z"
 
-#: lib/w_code.c:1838
+#: lib/w_code.c:1840
 msgid "Redo\tCtrl+Y"
 msgstr "Επανάληψη\tCtrl+Y"
 
-#: lib/w_code.c:1850
+#: lib/w_code.c:1852
 msgid "Select all\tCtrl+A"
 msgstr "Επιλογή όλων\tCtrl+A"
 
@@ -14738,32 +15194,32 @@ msgstr "Επιλογή φακέλου"
 msgid "Find a font…"
 msgstr "Εύρεση προγράμματος…"
 
-#: lib/w_font.c:454
+#: lib/w_font.c:455
 #, fuzzy
 msgid "Monospace"
 msgstr "κενά"
 
-#: lib/w_font.c:454
+#: lib/w_font.c:455
 msgid "Sans"
 msgstr ""
 
-#: lib/w_font.c:454
+#: lib/w_font.c:455
 msgid "Serif"
 msgstr ""
 
-#: lib/w_font.c:454
+#: lib/w_font.c:455
 msgid "Bitmap"
 msgstr ""
 
-#: lib/w_font.c:583
+#: lib/w_font.c:584
 msgid "type a part of the name"
 msgstr "πληκτρολογήστε μέρος του ονόματος"
 
-#: lib/w_font.c:592
+#: lib/w_font.c:593
 msgid "Bold"
 msgstr "Έντονα"
 
-#: lib/w_font.c:594
+#: lib/w_font.c:595
 #, fuzzy
 msgid "Choose a font…"
 msgstr "Επιλογή…"
@@ -14776,9 +15232,836 @@ msgstr "πιο διακριτικό κείμενο, μια υπόδειξη"
 msgid "a field"
 msgstr "ένα πεδίο"
 
+#: lib/w_text.c:958
+msgid "Find in the text (F3: the next one)"
+msgstr "Εύρεση στο κείμενο (F3: το επόμενο)"
+
 #: lib/w_tree.c:605
 msgid "empty: drag programs here"
 msgstr "κενό: σύρετε προγράμματα εδώ"
+
+#: apps/mail/main.c:196
+#, c-format
+msgid "%d mails; the newest %d shown (search for older ones)."
+msgstr "%d μηνύματα· φαίνονται τα %d νεότερα (αναζητήστε για παλαιότερα)."
+
+#: apps/mail/main.c:198
+#, c-format
+msgid "%d mail."
+msgid_plural "%d mails."
+msgstr[0] "%d μήνυμα."
+msgstr[1] "%d μηνύματα."
+
+#: apps/mail/main.c:238 apps/mail/imap.c:551
+msgid "Inbox"
+msgstr "Εισερχόμενα"
+
+#: apps/mail/main.c:239
+msgid "Sent"
+msgstr "Απεσταλμένα"
+
+#: apps/mail/main.c:240
+msgid "Drafts"
+msgstr "Πρόχειρα"
+
+#: apps/mail/main.c:241
+msgid "Archive"
+msgstr "Αρχείο"
+
+#: apps/mail/main.c:242
+msgid "Junk"
+msgstr "Ανεπιθύμητα"
+
+#: apps/mail/main.c:258
+msgid "All mailboxes"
+msgstr "Όλα τα γραμματοκιβώτια"
+
+#: apps/mail/main.c:281
+msgid "All folders"
+msgstr "Όλοι οι φάκελοι"
+
+#: apps/mail/main.c:386
+msgid "Mailbox"
+msgstr "Γραμματοκιβώτιο"
+
+#: apps/mail/main.c:386 apps/mail/main.c:387
+msgid "Subject"
+msgstr "Θέμα"
+
+#: apps/mail/main.c:401 apps/mail/main.c:496 apps/mail/main.c:912
+#: apps/mail/main.c:920
+msgid "(no subject)"
+msgstr "(χωρίς θέμα)"
+
+#: apps/mail/main.c:415
+msgid "Important (star)"
+msgstr "Σημαντικό (αστέρι)"
+
+#: apps/mail/main.c:415
+msgid "Spam: delete it, and its sender's mail from now on"
+msgstr ""
+"Ανεπιθύμητο: διαγραφή, και η αλληλογραφία του αποστολέα από τώρα και πέρα"
+
+#: apps/mail/main.c:416
+msgid "Delete now"
+msgstr "Διαγραφή τώρα"
+
+#: apps/mail/main.c:501 apps/mail/main.c:515 apps/mail/main.c:922
+#: apps/mail/compose.c:942 apps/mail/compose.c:981
+msgid "From:"
+msgstr "Από:"
+
+#: apps/mail/main.c:501 apps/mail/main.c:518 apps/mail/main.c:930
+#: apps/mail/compose.c:981
+msgid "Date:"
+msgstr "Ημερομηνία:"
+
+#: apps/mail/main.c:503
+msgid "Loading…"
+msgstr "Φόρτωση…"
+
+#: apps/mail/main.c:515 apps/mail/main.c:926 apps/mail/compose.c:944
+#: apps/mail/compose.c:981
+msgid "To:"
+msgstr "Προς:"
+
+#: apps/mail/main.c:517 apps/mail/compose.c:946
+msgid "Cc:"
+msgstr "Κοιν.:"
+
+#: apps/mail/main.c:533
+msgid "Save into Downloads"
+msgstr "Αποθήκευση στα Downloads"
+
+#: apps/mail/main.c:539
+msgid "(no text)"
+msgstr "(χωρίς κείμενο)"
+
+#: apps/mail/main.c:597
+#, c-format
+msgid "Saved in Downloads: %s"
+msgstr "Αποθηκεύτηκε στα Downloads: %s"
+
+#: apps/mail/main.c:599
+#, c-format
+msgid "Couldn't save it in %s."
+msgstr "Δεν αποθηκεύτηκε στο %s."
+
+#: apps/mail/main.c:734 apps/mail/main.c:891
+msgid "Couldn't make a copy to open."
+msgstr "Δεν έγινε αντίγραφο για άνοιγμα."
+
+#: apps/mail/main.c:753
+#, c-format
+msgid ""
+"“%s” is a program or a script (%s): slynxmail doesn't open those. Save it "
+"into Downloads if you trust it."
+msgstr ""
+"Το «%s» είναι πρόγραμμα ή σενάριο (%s): το slynxmail δεν τα ανοίγει. "
+"Αποθηκεύστε το στα Downloads αν το εμπιστεύεστε."
+
+#: apps/mail/main.c:760
+#, c-format
+msgid "“%s” is really %s: opened as that."
+msgstr "Το «%s» είναι στην πραγματικότητα %s: άνοιξε ως τέτοιο."
+
+#: apps/mail/main.c:779
+#, c-format
+msgid "No program here opens %s. Save it into Downloads (⤓)."
+msgstr "Κανένα πρόγραμμα εδώ δεν ανοίγει %s. Αποθηκεύστε το στα Downloads (⤓)."
+
+#: apps/mail/main.c:955
+msgid "As HTML needs Firefox (or Chromium, slynxsys → Programs → slynxmail)."
+msgstr ""
+"Το «Ως HTML» χρειάζεται Firefox (ή Chromium, slynxsys → Προγράμματα → "
+"slynxmail)."
+
+#: apps/mail/main.c:1035
+#, c-format
+msgid "Write to %s"
+msgstr "Γράψτε στο %s"
+
+#: apps/mail/main.c:1037
+msgid "Copy address"
+msgstr "Αντιγραφή διεύθυνσης"
+
+#: apps/mail/main.c:1055
+msgid "Copy link"
+msgstr "Αντιγραφή συνδέσμου"
+
+#: apps/mail/main.c:1083 apps/mail/main.c:1123
+msgid "Open in your browser?"
+msgstr "Άνοιγμα στον φυλλομετρητή σας;"
+
+#: apps/mail/main.c:1084 apps/mail/main.c:1124
+msgid ""
+"\n"
+"\n"
+"Careful: something stands before the name (a user and @): the name is what's "
+"after it."
+msgstr ""
+"\n"
+"\n"
+"Προσοχή: κάτι στέκεται πριν από το όνομα (ένας χρήστης και @): το όνομα "
+"είναι ό,τι ακολουθεί."
+
+#: apps/mail/main.c:1085 apps/mail/main.c:1125
+msgid ""
+"\n"
+"\n"
+"Careful: letters from other alphabets in the name. Look at it closely."
+msgstr ""
+"\n"
+"\n"
+"Προσοχή: γράμματα από άλλα αλφάβητα στο όνομα. Κοιτάξτε το προσεκτικά."
+
+#: apps/mail/main.c:1093 apps/mail/main.c:1127
+msgid "A link from a mail"
+msgstr "Ένας σύνδεσμος από μήνυμα"
+
+#: apps/mail/main.c:1228
+msgid "its mail into Junk"
+msgstr "η αλληλογραφία του στα Ανεπιθύμητα"
+
+#: apps/mail/main.c:1229
+msgid "deleted as it comes"
+msgstr "διαγράφεται μόλις έρχεται"
+
+#: apps/mail/main.c:1235
+msgid "Off the list"
+msgstr "Εκτός λίστας"
+
+#: apps/mail/main.c:1239
+#, c-format
+msgid ""
+"%d entry. Spam (⊘) puts a sender here: the address, and its domain for Junk."
+msgid_plural ""
+"%d entries. Spam (⊘) puts a sender here: the address, and its domain for "
+"Junk."
+msgstr[0] ""
+"%d καταχώριση. Το Ανεπιθύμητο (⊘) βάζει εδώ έναν αποστολέα: τη διεύθυνση, "
+"και τον τομέα του για τα Ανεπιθύμητα."
+msgstr[1] ""
+"%d καταχωρίσεις. Το Ανεπιθύμητο (⊘) βάζει εδώ έναν αποστολέα: τη διεύθυνση, "
+"και τον τομέα του για τα Ανεπιθύμητα."
+
+#: apps/mail/main.c:1289
+msgid "Spam list"
+msgstr "Λίστα ανεπιθύμητων"
+
+#: apps/mail/main.c:1297
+msgid "Sender"
+msgstr "Αποστολέας"
+
+#: apps/mail/main.c:1297
+msgid "What happens"
+msgstr "Τι γίνεται"
+
+#: apps/mail/main.c:1405
+msgid "This mail is starred (important). Spam all the same, and delete it?"
+msgstr ""
+"Αυτό το μήνυμα έχει αστέρι (σημαντικό). Ανεπιθύμητο παρ’ όλα αυτά, και "
+"διαγραφή;"
+
+#: apps/mail/main.c:1406
+msgid "This mail is starred (important). Delete it all the same?"
+msgstr "Αυτό το μήνυμα έχει αστέρι (σημαντικό). Διαγραφή παρ’ όλα αυτά;"
+
+#: apps/mail/main.c:1408
+#, c-format
+msgid "%d of them is starred (important). Delete it too?"
+msgid_plural "%d of them are starred (important). Delete those too?"
+msgstr[0] "%d από αυτά έχει αστέρι (σημαντικό). Διαγραφή κι αυτού;"
+msgstr[1] "%d από αυτά έχουν αστέρι (σημαντικά). Διαγραφή κι αυτών;"
+
+#: apps/mail/main.c:1410
+msgid "Keep them"
+msgstr "Κράτησέ τα"
+
+#: apps/mail/main.c:1410
+msgid "Delete it"
+msgstr "Διαγραφή"
+
+#: apps/mail/main.c:1410
+msgid "Delete them too"
+msgstr "Διαγραφή κι αυτών"
+
+#: apps/mail/main.c:1413
+msgid "Starred"
+msgstr "Με αστέρι"
+
+#: apps/mail/main.c:1469
+#, c-format
+msgid ""
+"%s is spam now: its mail is deleted as it comes; other mail from %s goes "
+"into Junk."
+msgstr ""
+"Το %s είναι πλέον ανεπιθύμητο: η αλληλογραφία του διαγράφεται μόλις έρχεται· "
+"άλλη αλληλογραφία από το %s πάει στα Ανεπιθύμητα."
+
+#: apps/mail/main.c:1472
+#, c-format
+msgid ""
+"%s is spam now: its mail is deleted as it comes (only this address: %s is "
+"kept)."
+msgstr ""
+"Το %s είναι πλέον ανεπιθύμητο: η αλληλογραφία του διαγράφεται μόλις έρχεται "
+"(μόνο αυτή η διεύθυνση: το %s μένει)."
+
+#: apps/mail/main.c:1475
+#, c-format
+msgid "%s is spam now: deleted, and so is all mail from it from now on."
+msgstr ""
+"Το %s είναι πλέον ανεπιθύμητο: διαγράφηκε, όπως και κάθε μήνυμα από εκεί από "
+"τώρα και πέρα."
+
+#: apps/mail/main.c:1477
+#, c-format
+msgid "%d sender is spam now."
+msgid_plural "%d senders are spam now."
+msgstr[0] "%d αποστολέας είναι πλέον ανεπιθύμητος."
+msgstr[1] "%d αποστολείς είναι πλέον ανεπιθύμητοι."
+
+#: apps/mail/main.c:1480
+#, c-format
+msgid "%d mail into the archive."
+msgid_plural "%d mails into the archive."
+msgstr[0] "%d μήνυμα στο αρχείο."
+msgstr[1] "%d μηνύματα στο αρχείο."
+
+#: apps/mail/main.c:1482
+#, c-format
+msgid "%d mail deleted."
+msgid_plural "%d mails deleted."
+msgstr[0] "%d μήνυμα διαγράφηκε."
+msgstr[1] "%d μηνύματα διαγράφηκαν."
+
+#: apps/mail/main.c:1517
+msgid "Reply\tCtrl+R"
+msgstr "Απάντηση\tCtrl+R"
+
+#: apps/mail/main.c:1518
+msgid "Reply all\tCtrl+Shift+R"
+msgstr "Απάντηση σε όλους\tCtrl+Shift+R"
+
+#: apps/mail/main.c:1519
+msgid "Forward\tCtrl+L"
+msgstr "Προώθηση\tCtrl+L"
+
+#: apps/mail/main.c:1520
+msgid "Source in slynxedit"
+msgstr "Πηγή στο slynxedit"
+
+#: apps/mail/main.c:1526
+msgid "Not important any more"
+msgstr "Όχι πια σημαντικό"
+
+#: apps/mail/main.c:1526
+msgid "Important ★"
+msgstr "Σημαντικό ★"
+
+#: apps/mail/main.c:1528
+msgid "Mark as read"
+msgstr "Σήμανση ως αναγνωσμένο"
+
+#: apps/mail/main.c:1528
+msgid "Mark them as read"
+msgstr "Σήμανση ως αναγνωσμένα"
+
+#: apps/mail/main.c:1530
+msgid "Mark as unread"
+msgstr "Σήμανση ως αδιάβαστο"
+
+#: apps/mail/main.c:1530
+msgid "Mark them as unread"
+msgstr "Σήμανση ως αδιάβαστα"
+
+#: apps/mail/main.c:1532
+msgid "Archive\tA"
+msgstr "Αρχειοθέτηση\tA"
+
+#: apps/mail/main.c:1534
+#, c-format
+msgid "Archive %d mail\tA"
+msgid_plural "Archive %d mails\tA"
+msgstr[0] "Αρχειοθέτηση %d μηνύματος\tA"
+msgstr[1] "Αρχειοθέτηση %d μηνυμάτων\tA"
+
+#: apps/mail/main.c:1538
+msgid "Delete now\tDel"
+msgstr "Διαγραφή τώρα\tDel"
+
+#: apps/mail/main.c:1540
+#, c-format
+msgid "Delete %d mail now\tDel"
+msgid_plural "Delete %d mails now\tDel"
+msgstr[0] "Διαγραφή %d μηνύματος τώρα\tDel"
+msgstr[1] "Διαγραφή %d μηνυμάτων τώρα\tDel"
+
+#: apps/mail/main.c:1543
+msgid "Spam: delete it, and all mail from this sender from now on"
+msgstr ""
+"Ανεπιθύμητο: διαγραφή του, και κάθε μηνύματος από αυτόν τον αποστολέα από "
+"τώρα και πέρα"
+
+#: apps/mail/main.c:1544
+msgid "Spam: delete them, and all mail from these senders from now on"
+msgstr ""
+"Ανεπιθύμητα: διαγραφή τους, και κάθε μηνύματος από αυτούς τους αποστολείς "
+"από τώρα και πέρα"
+
+#: apps/mail/main.c:1630
+#, c-format
+msgid "Trash: %d mail (right click: Empty trash…)"
+msgid_plural "Trash: %d mails (right click: Empty trash…)"
+msgstr[0] "Κάδος: %d μήνυμα (δεξί κλικ: Άδειασμα κάδου…)"
+msgstr[1] "Κάδος: %d μηνύματα (δεξί κλικ: Άδειασμα κάδου…)"
+
+#: apps/mail/main.c:1660
+msgid "Emptying the Trash…"
+msgstr "Άδειασμα του κάδου…"
+
+#: apps/mail/main.c:1675
+#, c-format
+msgid " %d starred one stays."
+msgid_plural " %d starred ones stay."
+msgstr[0] " %d με αστέρι μένει."
+msgstr[1] " %d με αστέρι μένουν."
+
+#: apps/mail/main.c:1676
+#, c-format
+msgid "Delete %d mail in the Trash for good?%s"
+msgid_plural "Delete %d mails in the Trash for good?%s"
+msgstr[0] "Οριστική διαγραφή %d μηνύματος στον κάδο;%s"
+msgstr[1] "Οριστική διαγραφή %d μηνυμάτων στον κάδο;%s"
+
+#: apps/mail/main.c:1733
+#, c-format
+msgid "%s: no password in the keyring (Mailboxes ▾ → %s)"
+msgstr "%s: κανένας κωδικός στην κλειδοθήκη (Γραμματοκιβώτια ▾ → %s)"
+
+#: apps/mail/main.c:1881 apps/mail/main.c:2592
+msgid "Add a mailbox…"
+msgstr "Προσθήκη γραμματοκιβωτίου…"
+
+#: apps/mail/main.c:1882 apps/mail/main.c:2590
+msgid "From Thunderbird"
+msgstr "Από το Thunderbird"
+
+#: apps/mail/main.c:1884
+msgid "Spam list…"
+msgstr "Λίστα ανεπιθύμητων…"
+
+#: apps/mail/main.c:2081
+msgid "The incoming server, its port and your user name are needed."
+msgstr ""
+"Χρειάζονται ο διακομιστής εισερχομένων, η θύρα του και το όνομα χρήστη σας."
+
+#: apps/mail/main.c:2086
+msgid ""
+"Without encryption only to this computer: your password would go over the "
+"network readable."
+msgstr ""
+"Χωρίς κρυπτογράφηση μόνο προς αυτόν τον υπολογιστή: ο κωδικός σας θα "
+"περνούσε αναγνώσιμος από το δίκτυο."
+
+#: apps/mail/main.c:2111
+msgid "Couldn't write ~/.config/slynx/mail."
+msgstr "Δεν γράφτηκε το ~/.config/slynx/mail."
+
+#: apps/mail/main.c:2111
+msgid "The keyring didn't take the password (is it locked?)."
+msgstr "Η κλειδοθήκη δεν δέχτηκε τον κωδικό (είναι κλειδωμένη;)."
+
+#: apps/mail/main.c:2157
+#, c-format
+msgid ""
+"Remove %s from slynxmail? Its mail stays on the server; its copy here and "
+"its passwords in the keyring go."
+msgstr ""
+"Αφαίρεση του %s από το slynxmail; Τα μηνύματα μένουν στον διακομιστή· το "
+"αντίγραφο εδώ και οι κωδικοί στην κλειδοθήκη φεύγουν."
+
+#: apps/mail/main.c:2162
+msgid "Remove a mailbox"
+msgstr "Αφαίρεση γραμματοκιβωτίου"
+
+#: apps/mail/main.c:2187
+msgid "A new mailbox"
+msgstr "Νέο γραμματοκιβώτιο"
+
+#: apps/mail/main.c:2195
+msgid "as the list shows it"
+msgstr "όπως το δείχνει η λίστα"
+
+#: apps/mail/main.c:2196
+msgid "Your name"
+msgstr "Το όνομά σας"
+
+#: apps/mail/main.c:2198
+msgid "Incoming (IMAP)"
+msgstr "Εισερχόμενα (IMAP)"
+
+#: apps/mail/main.c:2203
+msgid "SSL/TLS"
+msgstr "SSL/TLS"
+
+#: apps/mail/main.c:2204
+msgid "STARTTLS"
+msgstr "STARTTLS"
+
+#: apps/mail/main.c:2205
+msgid "None (this computer only)"
+msgstr "Καμία (μόνο αυτός ο υπολογιστής)"
+
+#: apps/mail/main.c:2210 apps/mail/main.c:2221
+msgid "in the keyring (type to change)"
+msgstr "στην κλειδοθήκη (πληκτρολογήστε για αλλαγή)"
+
+#: apps/mail/main.c:2212
+msgid "Outgoing (SMTP), for sending"
+msgstr "Εξερχόμενα (SMTP), για αποστολή"
+
+#: apps/mail/main.c:2218 apps/mail/main.c:2221
+msgid "empty: the same"
+msgstr "κενό: το ίδιο"
+
+#: apps/mail/main.c:2227
+msgid "Open the keyring"
+msgstr "Άνοιγμα της κλειδοθήκης"
+
+#: apps/mail/main.c:2231
+msgid "Signature"
+msgstr "Υπογραφή"
+
+#: apps/mail/main.c:2239
+msgid "Remove this mailbox"
+msgstr "Αφαίρεση αυτού του γραμματοκιβωτίου"
+
+#: apps/mail/main.c:2527
+msgid "Unread"
+msgstr "Αδιάβαστα"
+
+#: apps/mail/main.c:2529
+msgid "Search: sender, receiver, subject"
+msgstr "Αναζήτηση: αποστολέας, παραλήπτης, θέμα"
+
+#: apps/mail/main.c:2539
+msgid "A new mail (Ctrl+N)"
+msgstr "Νέο μήνυμα (Ctrl+N)"
+
+#: apps/mail/main.c:2540 apps/mail/compose.c:926
+msgid "Reply"
+msgstr "Απάντηση"
+
+#: apps/mail/main.c:2542
+msgid "Ctrl+R"
+msgstr "Ctrl+R"
+
+#: apps/mail/main.c:2543
+msgid "Reply all"
+msgstr "Απάντηση σε όλους"
+
+#: apps/mail/main.c:2545
+msgid "Ctrl+Shift+R"
+msgstr "Ctrl+Shift+R"
+
+#: apps/mail/main.c:2546 apps/mail/compose.c:926
+msgid "Forward"
+msgstr "Προώθηση"
+
+#: apps/mail/main.c:2548
+msgid "Ctrl+L"
+msgstr "Ctrl+L"
+
+#: apps/mail/main.c:2549
+msgid "Private HTML"
+msgstr "Ιδιωτικό HTML"
+
+#: apps/mail/main.c:2551
+msgid ""
+"The mail as its sender made it, in a locked browser window: no JavaScript, "
+"nothing loaded from the web"
+msgstr ""
+"Το μήνυμα όπως το έφτιαξε ο αποστολέας του, σε κλειδωμένο παράθυρο "
+"φυλλομετρητή: χωρίς JavaScript, τίποτα από το διαδίκτυο"
+
+#: apps/mail/main.c:2553
+msgid "HTML full"
+msgstr "Πλήρες HTML"
+
+#: apps/mail/main.c:2555
+msgid ""
+"The same, with its pictures from the web (only pictures, still no "
+"JavaScript): the sender learns you opened it"
+msgstr ""
+"Το ίδιο, με τις εικόνες του από το διαδίκτυο (μόνο εικόνες, πάλι χωρίς "
+"JavaScript): ο αποστολέας μαθαίνει ότι το ανοίξατε"
+
+#: apps/mail/main.c:2557
+msgid "Sync now"
+msgstr "Συγχρονισμός τώρα"
+
+#: apps/mail/main.c:2559
+msgid "Fetch new mail now (F5)"
+msgstr "Λήψη νέων μηνυμάτων τώρα (F5)"
+
+#: apps/mail/main.c:2560
+msgid "Mailboxes ▾"
+msgstr "Γραμματοκιβώτια ▾"
+
+#: apps/mail/main.c:2588
+msgid ""
+"No mailboxes yet. Bring Thunderbird's in (passwords too, when it has no "
+"primary password), or add one by hand."
+msgstr ""
+"Κανένα γραμματοκιβώτιο ακόμα. Φέρτε του Thunderbird (και τους κωδικούς, όταν "
+"δεν έχει κύριο κωδικό), ή προσθέστε ένα με το χέρι."
+
+#: apps/mail/imap.c:447
+#, c-format
+msgid "%s: connecting…"
+msgstr "%s: σύνδεση…"
+
+#: apps/mail/imap.c:487
+#, c-format
+msgid "the server refused the login (%.200s); fix the password, then Refresh"
+msgstr ""
+"ο διακομιστής απέρριψε τη σύνδεση (%.200s)· διορθώστε τον κωδικό, μετά "
+"Ανανέωση"
+
+#: apps/mail/imap.c:811
+#, c-format
+msgid "%s: %s…"
+msgstr "%s: %s…"
+
+#: apps/mail/imap.c:895
+#, c-format
+msgid "%s: %s, %d of %d new…"
+msgstr "%s: %s, %d από %d νέα…"
+
+#: apps/mail/imap.c:984
+#, c-format
+msgid "%s: the Trash emptied (every %d days)."
+msgstr "%s: ο κάδος άδειασε (κάθε %d ημέρες)."
+
+#: apps/mail/imap.c:1002
+#, c-format
+msgid "%s: the connection broke off (%s)"
+msgstr "%s: η σύνδεση κόπηκε (%s)"
+
+#: apps/mail/imap.c:1247
+msgid "no connection"
+msgstr "καμία σύνδεση"
+
+#: apps/mail/account.c:348
+msgid "No Thunderbird profile here."
+msgstr "Κανένα προφίλ Thunderbird εδώ."
+
+#: apps/mail/account.c:449
+msgid "Thunderbird has a primary password: type each mailbox's password once."
+msgstr ""
+"Το Thunderbird έχει κύριο κωδικό: πληκτρολογήστε μία φορά τον κωδικό κάθε "
+"γραμματοκιβωτίου."
+
+#: apps/mail/account.c:451
+#, c-format
+msgid " %d without a saved password: type it once."
+msgid_plural " %d without saved passwords: type them once."
+msgstr[0] " %d χωρίς αποθηκευμένο κωδικό: πληκτρολογήστε τον μία φορά."
+msgstr[1] " %d χωρίς αποθηκευμένους κωδικούς: πληκτρολογήστε τους μία φορά."
+
+#: apps/mail/account.c:456
+#, c-format
+msgid " %d POP3 mailbox left out (slynxmail speaks IMAP)."
+msgid_plural " %d POP3 mailboxes left out (slynxmail speaks IMAP)."
+msgstr[0] " %d γραμματοκιβώτιο POP3 έμεινε έξω (το slynxmail μιλά IMAP)."
+msgstr[1] " %d γραμματοκιβώτια POP3 έμειναν έξω (το slynxmail μιλά IMAP)."
+
+#: apps/mail/account.c:459
+#, c-format
+msgid "Its IMAP mailboxes are here already; %d signature taken over."
+msgid_plural "Its IMAP mailboxes are here already; %d signatures taken over."
+msgstr[0] "Τα IMAP γραμματοκιβώτιά του είναι ήδη εδώ· πάρθηκε %d υπογραφή."
+msgstr[1] "Τα IMAP γραμματοκιβώτιά του είναι ήδη εδώ· πάρθηκαν %d υπογραφές."
+
+#: apps/mail/account.c:462
+msgid "Its IMAP mailboxes are here already."
+msgstr "Τα IMAP γραμματοκιβώτιά του είναι ήδη εδώ."
+
+#: apps/mail/account.c:462
+msgid "Thunderbird has no IMAP mailboxes."
+msgstr "Το Thunderbird δεν έχει γραμματοκιβώτια IMAP."
+
+#: apps/mail/account.c:464
+#, c-format
+msgid "%d mailbox from Thunderbird.%s%s"
+msgid_plural "%d mailboxes from Thunderbird.%s%s"
+msgstr[0] "%d γραμματοκιβώτιο από το Thunderbird.%s%s"
+msgstr[1] "%d γραμματοκιβώτια από το Thunderbird.%s%s"
+
+#: apps/mail/compose.c:355
+#, c-format
+msgid "“%s” isn't an address."
+msgstr "«%s» δεν είναι διεύθυνση."
+
+#: apps/mail/compose.c:359
+msgid "Who gets it? An address in To."
+msgstr "Ποιος το παίρνει; Μια διεύθυνση στο Προς."
+
+#: apps/mail/compose.c:466
+msgid "Take it out"
+msgstr "Αφαίρεση"
+
+#: apps/mail/compose.c:487 apps/mail/compose.c:508
+msgid "That's more than a mail can carry (25 MB)."
+msgstr "Αυτό είναι περισσότερο απ’ όσο σηκώνει ένα μήνυμα (25 MB)."
+
+#: apps/mail/compose.c:503
+#, c-format
+msgid "Not a file: %.500s"
+msgstr "Δεν είναι αρχείο: %.500s"
+
+#: apps/mail/compose.c:518
+msgid "Couldn't read it."
+msgstr "Δεν διαβάστηκε."
+
+#: apps/mail/compose.c:719
+msgid "Keep writing"
+msgstr "Συνέχεια γραφής"
+
+#: apps/mail/compose.c:719
+msgid "Throw it away"
+msgstr "Απόρριψη"
+
+#: apps/mail/compose.c:720
+msgid "Throw this mail away? Nothing of it is kept."
+msgstr "Απόρριψη αυτού του μηνύματος; Τίποτα δεν κρατιέται."
+
+#: apps/mail/compose.c:734
+msgid "This mailbox has no outgoing server (Mailboxes ▾)."
+msgstr ""
+"Αυτό το γραμματοκιβώτιο δεν έχει διακομιστή εξερχομένων (Γραμματοκιβώτια ▾)."
+
+#: apps/mail/compose.c:739
+msgid "No password in the keyring for this mailbox (Mailboxes ▾)."
+msgstr ""
+"Κανένας κωδικός στην κλειδοθήκη για αυτό το γραμματοκιβώτιο (Γραμματοκιβώτια "
+"▾)."
+
+#: apps/mail/compose.c:766
+msgid "Couldn't start sending."
+msgstr "Η αποστολή δεν ξεκίνησε."
+
+#: apps/mail/compose.c:773
+msgid "Sending…"
+msgstr "Αποστολή…"
+
+#: apps/mail/compose.c:787 apps/mail/compose.c:792
+#, c-format
+msgid "Not sent: %s"
+msgstr "Δεν στάλθηκε: %s"
+
+#: apps/mail/compose.c:801
+msgid "Sent."
+msgstr "Στάλθηκε."
+
+#: apps/mail/compose.c:926
+msgid "A new mail"
+msgstr "Νέο μήνυμα"
+
+#: apps/mail/compose.c:945
+msgid "addresses, with commas between"
+msgstr "διευθύνσεις, με κόμματα ανάμεσα"
+
+#: apps/mail/compose.c:948
+msgid "Bcc:"
+msgstr "Κρυφή κοιν.:"
+
+#: apps/mail/compose.c:949
+msgid "they get it too, unseen by the others"
+msgstr "το λαμβάνουν κι αυτοί, χωρίς να το βλέπουν οι άλλοι"
+
+#: apps/mail/compose.c:950 apps/mail/compose.c:980
+msgid "Subject:"
+msgstr "Θέμα:"
+
+#: apps/mail/compose.c:958
+msgid "Attach…"
+msgstr "Επισύναψη…"
+
+#: apps/mail/compose.c:960
+msgid "Or drop files on this window"
+msgstr "Ή ρίξτε αρχεία σε αυτό το παράθυρο"
+
+#: apps/mail/compose.c:980
+msgid "-------- Forwarded mail --------"
+msgstr "-------- Προωθημένο μήνυμα --------"
+
+#: apps/mail/compose.c:1004
+#, c-format
+msgid "On %s, %s wrote:"
+msgstr "Στις %s, ο/η %s έγραψε:"
+
+#: apps/mail/smtp.c:118
+#, c-format
+msgid "%s refused the login: %s"
+msgstr "Το %s απέρριψε τη σύνδεση: %s"
+
+#: apps/mail/smtp.c:129
+#, c-format
+msgid "%s: not taken (%s)"
+msgstr "%s: δεν έγινε δεκτό (%s)"
+
+#~ msgid "Nothing pinned yet: tick programs on the left."
+#~ msgstr "Τίποτα καρφιτσωμένο ακόμα: επιλέξτε προγράμματα στα αριστερά."
+
+#~ msgid "Calendar program"
+#~ msgstr "Πρόγραμμα ημερολογίου"
+
+#~ msgid ""
+#~ "The cat (or the bin, as millerSX's: millerSX → Trash) shows whether your "
+#~ "mailboxes' Trash has something in it; a right click empties it. Starred "
+#~ "mails always stay."
+#~ msgstr ""
+#~ "Η γάτα (ή ο κάδος, όπως στο millerSX: millerSX → Κάδος) δείχνει αν ο "
+#~ "κάδος των γραμματοκιβωτίων σας έχει κάτι· ένα δεξί κλικ τον αδειάζει. Τα "
+#~ "μηνύματα με αστέρι μένουν πάντα."
+
+#~ msgid "Signature (under what you write)"
+#~ msgstr "Υπογραφή (κάτω από ό,τι γράφετε)"
+
+#~ msgid "Private HTML: nothing from the web"
+#~ msgstr "Ιδιωτικό HTML: τίποτα από το διαδίκτυο"
+
+#~ msgid "A click on HTML"
+#~ msgstr "Ένα κλικ στο HTML"
+
+#~ msgid ""
+#~ "HTML ▾ in slynxmail has all of them, and “HTML always for this sender”."
+#~ msgstr ""
+#~ "Το HTML ▾ στο slynxmail τα έχει όλα, και το «HTML πάντα για αυτόν τον "
+#~ "αποστολέα»."
+
+#~ msgid "HTML: with its pictures from the web"
+#~ msgstr "HTML: με τις εικόνες του από το διαδίκτυο"
+
+#~ msgid "HTML always for this sender"
+#~ msgstr "HTML πάντα για αυτόν τον αποστολέα"
+
+#~ msgid "Private HTML, HTML, HTML always for this sender"
+#~ msgstr "Ιδιωτικό HTML, HTML, HTML πάντα για αυτόν τον αποστολέα"
+
+#~ msgid "As HTML"
+#~ msgstr "Ως HTML"
+
+#, fuzzy
+#~ msgid "To"
+#~ msgstr "Δύο"
+
+#, fuzzy
+#~ msgid "Cc"
+#~ msgstr "Κοιν.:"
 
 #~ msgid "Open a file…"
 #~ msgstr "Άνοιγμα αρχείου…"
@@ -14882,9 +16165,6 @@ msgstr "κενό: σύρετε προγράμματα εδώ"
 #~ "χρήση)· στέλνονται μόνο η χώρα και η χρονιά. Το ίδιο το ημερολόγιο ποτέ "
 #~ "δεν συνδέεται: μια νέα χρονιά έρχεται όταν πατήσετε ξανά Λήψη τώρα."
 
-#~ msgid "Holidays"
-#~ msgstr "Αργίες"
-
 #~ msgid "On the bar"
 #~ msgstr "Στη γραμμή"
 
@@ -14945,9 +16225,6 @@ msgstr "κενό: σύρετε προγράμματα εδώ"
 #~ msgid "Switch with"
 #~ msgstr "Εναλλαγή με"
 
-#~ msgid "New layout…"
-#~ msgstr "Νέα διάταξη…"
-
 #~ msgid ""
 #~ "Several layouts: the switch key goes to the next one, in every program (X "
 #~ "does it). Your own layouts live in ~/.config/xkb/symbols and are listed "
@@ -14965,10 +16242,6 @@ msgstr "κενό: σύρετε προγράμματα εδώ"
 #~ msgid_plural "Chromium: %d saved passwords."
 #~ msgstr[0] "%d κωδικός."
 #~ msgstr[1] "%d κωδικοί."
-
-#, fuzzy
-#~ msgid "In the keyring"
-#~ msgstr "Εισαγωγή από την κλειδοθήκη"
 
 #~ msgid ""
 #~ "Alt+Tab, Alt+Shift+Tab: the window before; held: all of them, with "
@@ -15163,10 +16436,6 @@ msgstr "κενό: σύρετε προγράμματα εδώ"
 #~ msgid "Couldn't start gpg."
 #~ msgstr "Δεν ήταν δυνατή η εκκίνηση του gpg."
 
-#, c-format
-#~ msgid "Not saved: %.300s"
-#~ msgstr "Δεν αποθηκεύτηκε: %.300s"
-
 #~ msgid "gpg failed"
 #~ msgstr "το gpg απέτυχε"
 
@@ -15194,9 +16463,6 @@ msgstr "κενό: σύρετε προγράμματα εδώ"
 
 #~ msgid "Syncing …"
 #~ msgstr "Συγχρονισμός …"
-
-#~ msgid "Couldn't start git."
-#~ msgstr "Δεν ήταν δυνατή η εκκίνηση του git."
 
 #~ msgid "Your own logins, kept with pass. Locked with your GnuPG key."
 #~ msgstr ""
@@ -15345,10 +16611,6 @@ msgstr "κενό: σύρετε προγράμματα εδώ"
 #~ msgstr ""
 #~ "Ανενεργός στην εκκίνηση: ξεκινήστε τον στο slynxtraffic όταν τον θέλετε."
 
-#, c-format
-#~ msgid "as the system has it (%s)"
-#~ msgstr "όπως το έχει το σύστημα (%s)"
-
 #~ msgid ""
 #~ "Every slynx program, from when it starts next; the programs you start "
 #~ "from slynx follow it too. Where a text has no translation yet, it stays "
@@ -15450,10 +16712,6 @@ msgstr "κενό: σύρετε προγράμματα εδώ"
 
 #~ msgid "Open AIcove"
 #~ msgstr "Άνοιγμα του AIcove"
-
-#, c-format
-#~ msgid "Couldn't move %s to %s: %s"
-#~ msgstr "Δεν ήταν δυνατή η μεταφορά του %s στο %s: %s"
 
 #, c-format
 #~ msgid ""

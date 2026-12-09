@@ -1,0 +1,87 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 overcatbe */
+/* slynxcal's parts: your lists of dates (store.c), read from and written to .ics (ics.c), the year
+ * window (year.c), a date's window (edit.c), the holidays and the month beside the clock (main.c). */
+#ifndef SLYNXCAL_H
+#define SLYNXCAL_H
+
+#include "slynx.h"
+
+/* a day as a number: days since 1970-01-01 (negative before), so days add and compare simply */
+long cal_day(int y, int m, int d);                  /* m 1 … 12 */
+void cal_ymd(long day, int *y, int *m, int *d);
+int cal_weekday(long day);                          /* 0 Sunday … 6 Saturday */
+int cal_days_in(int y, int m);                      /* m 1 … 12 */
+long cal_today(void);
+
+enum { REP_NONE, REP_DAILY, REP_WEEKLY, REP_MONTHLY, REP_YEARLY };
+
+typedef struct {
+    char *uid, *title, *note;
+    int allday;
+    long start, end;                /* the first day and the last (whole days: inclusive) */
+    int smin, emin;                 /* with times: minutes after midnight, local */
+    /* repeating (RRULE): what slynxcal shows and edits */
+    int freq, interval, count;      /* count 0: no end by count */
+    long until;                     /* the last day it may fall on; 0: none */
+    int until_min;                  /* reading only: UNTIL's minute that day (a time after it: the day before) */
+    unsigned wdays;                 /* weekly: bit 0 Sunday … bit 6 Saturday (0: the start's day) */
+    int nth, nth_wd;                /* monthly / yearly: the nth (1 … 5, -1 last) weekday nth_wd; nth 0: by date */
+    int monthday;                   /* monthly: this day of the month (-1 the last); 0: the start's */
+    int month;                      /* yearly: this month (1 … 12); 0: the start's */
+    long *ex;                       /* EXDATE: days left out */
+    int n_ex;
+    int odd;                        /* a rule slynxcal can't show fully: only its first day is shown */
+    int count_years;                /* "Anna (36)": the years since its first day */
+    /* as it was in the file, written back unchanged unless the date was edited here */
+    char *when;                     /* DTSTART, DTEND, DURATION, RRULE, EXDATE, RDATE lines */
+    char *extra;                    /* every other line of the VEVENT (VALARM blocks too) */
+    int touched;                    /* edited here: its times are written anew */
+} CalEvent;
+
+typedef struct {
+    char path[1024];                /* its .ics file */
+    char name[128];
+    char colour[8];                 /* #rrggbb */
+    int hidden;
+    CalEvent *ev;
+    int n, cap;
+    char *head;                     /* the calendar's own lines kept (VTIMEZONE blocks, X- lines) */
+} CalList;
+
+/* ics.c */
+int ics_read(const char *text, CalList *l);         /* adds its events; how many */
+char *ics_write(const CalList *l);                  /* the whole file (malloc'd) */
+void cal_event_free(CalEvent *e);
+void cal_event_copy(CalEvent *to, const CalEvent *from);
+/* every day e falls on in [from, to] (a date over several days: each of them); hit's 1 stops it */
+void cal_event_days(const CalEvent *e, long from, long to, int (*hit)(long day, long first, void *d), void *d);
+char *cal_uid(void);                                /* a new UID (malloc'd) */
+
+/* store.c: ~/.local/share/slynx/calendar/<name>.ics, one per list */
+void cal_dir(char *out, size_t n);
+int cal_load(CalList **out);                        /* every list, sorted by name; how many */
+void cal_free(CalList *l, int n);
+int cal_save(const CalList *l);                     /* 0 done, else errno */
+int cal_new_list(const char *name, const char *colour, char *path, size_t pn);   /* 0 done */
+void cal_hidden_set(const CalList *l, int n);       /* ~/.config/slynx/cal: hidden = a.ics,b.ics */
+void cal_next_colour(int i, char out[8]);           /* the theme's accent turned round the colour wheel */
+void cal_colours_from(SxApp *a);                   /* the theme those colours come from */
+
+/* main.c: the holidays (slynxsys → Fetch now) */
+int cal_holidays_on(void);
+const char *cal_holiday(int y, int m, int d, char *out, size_t n);  /* all of the day's names, or NULL */
+int cal_holidays_have(int y);                       /* that year was fetched */
+int cal_sunday_first(void);
+void cal_holidays_reread(void);                    /* the setting changed */
+
+/* year.c: the year window; its lists, shared with the edit window */
+int year_main(SxApp *a, const char *import_path);
+CalList *cal_lists(int *n);
+int cal_find(const char *uid, int *list);           /* the date with this UID: its index in *list's dates */
+void cal_changed(void);                             /* a list was saved: drawn anew */
+void cal_say(const char *text);                     /* a line in the year window's status */
+/* edit.c: a date's window; uid NULL: a new one on day (in list) */
+void edit_open(SxApp *a, SxWindow *parent, int list, const char *uid, long day);
+void edit_close(void);
+#endif

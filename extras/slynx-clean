@@ -2,18 +2,26 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 overcatbe
 #
-# slynx-clean: what slynx wrote outside its own package, taken away again (after removepkg, or to
-# go back to another desktop). Not installed; run it from the source or the release tarball.
+# slynx-clean: what slynx wrote outside its own package, taken away again (to remove slynx, or to
+# go back to another desktop). Installed with slynx; run it BEFORE removing the package (it only
+# looks at files, never needs slynx's programs). Removed already: the copy in the source or the
+# release tarball does the same.
 #
-#   sh slynx-clean               shows what it would take away, changes nothing
-#   sh slynx-clean --do          takes it away
-#   sh slynx-clean --do --own    also slynx's own folders (asks first: the slynx keyring is in them)
+#   slynx-clean               shows what it would take away, changes nothing
+#   slynx-clean --do          takes it away
+#   slynx-clean --do --own    also slynx's own folders (says first what of yours goes, then asks)
 #
 # As yourself: your home. As root: the system. Run it both ways for everything.
 #
 # Home: the slynx block in ~/.config/gtk-3.0/gtk.css and gtk-4.0/gtk.css, fontconfig's
-#   50-slynx.conf, slynx's colours and fonts in ~/.config/kdeglobals. With --own: ~/.config/slynx,
-#   ~/.cache/slynx, ~/.local/share/slynx (the keyring!), ~/.local/state/slynx.
+#   50-slynx.conf, slynx's colours and fonts in ~/.config/kdeglobals, its colour scheme
+#   (color-schemes/slynx.colors), its icons coloured for GTK (icons/slynx-colors), and slynx's D-Bus
+#   files in ~/.local/share/dbus-1/services (the keyring's, which would start a slynx-keyring that's
+#   gone, and old "blocked by slynx" ones). With --own: ~/.config/slynx, ~/.cache/slynx,
+#   ~/.local/share/slynx (the keyring, the vault, your calendar lists!), ~/.local/state/slynx,
+#   slynxmail's copies of your mails (~/.cache/slynxmail) and AIcoveSX's log and backups
+#   (~/.local/state/aicovesx); it says first what of yours goes with them.
+#   Never touched: ~/AIcoveSX (your personas, chats and writing).
 #   Never touched: mimeapps.list, gtk-3.0/bookmarks, ~/.config/xkb, user-dirs.dirs and your home
 #   folders (your choices, used by other desktops too).
 # System: rc.slynx-guard and its blocks in rc.local / rc.local_shutdown, the guard's log, slynx's
@@ -29,7 +37,7 @@ for a in "$@"; do
     case "$a" in
         --do) DO=1 ;;
         --own) OWN=1 ;;
-        -h|--help) sed -n '5,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '5,32p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "slynx-clean: unknown: $a (--do, --own, --help)"; exit 2 ;;
     esac
 done
@@ -82,17 +90,39 @@ clean_home() {
             drop_if_empty "$f"
         fi
     fi
+    data="${XDG_DATA_HOME:-$HOME/.local/share}"
+    f="$data/color-schemes/slynx.colors"
+    if [ -f "$f" ] && grep -q '^Name=slynx$' "$f"; then
+        say "$f (slynx's colours for Qt and KDE programs)"
+        [ $DO = 1 ] && rm -f "$f"
+    fi
+    d="$data/icons/slynx-colors"
+    if [ -d "$d" ] && [ ! -L "$d" ] && [ -e "$d/.slynx-made" ]; then
+        say "$d (slynx's icons coloured for GTK)"
+        [ $DO = 1 ] && rm -rf -- "$d"
+    fi
+    # D-Bus files slynx put where every desktop's session bus reads them: the keyring's (left behind,
+    # they'd start a slynx-keyring that's gone: no saved passwords for any program) and the blocks
+    # of slynx's first "On demand" (they'd keep blocking those services in other desktops)
+    for f in "$data"/dbus-1/services/*.service; do
+        [ -f "$f" ] && [ ! -L "$f" ] || continue
+        if grep -q '^# slynx-keyring --enable' "$f" || grep -q '^# blocked by slynx' "$f"; then
+            say "$f (slynx's)"
+            [ $DO = 1 ] && rm -f "$f"
+        fi
+    done
     if [ $OWN = 1 ]; then
         own=""
-        for d in "$cfg/slynx" "${XDG_CACHE_HOME:-$HOME/.cache}/slynx" "${XDG_DATA_HOME:-$HOME/.local/share}/slynx" \
-                 "${XDG_STATE_HOME:-$HOME/.local/state}/slynx"; do
+        for d in "$cfg/slynx" "${XDG_CACHE_HOME:-$HOME/.cache}/slynx" "$data/slynx" \
+                 "${XDG_STATE_HOME:-$HOME/.local/state}/slynx" "${XDG_CACHE_HOME:-$HOME/.cache}/slynxmail" \
+                 "${XDG_STATE_HOME:-$HOME/.local/state}/aicovesx"; do
             [ -e "$d" ] && own="$own $d"
         done
         if [ -n "$own" ]; then
             FOUND=1
             if [ $DO = 1 ]; then
                 echo "slynx's own folders:$own"
-                echo "The slynx keyring (passwords) is in ${XDG_DATA_HOME:-$HOME/.local/share}/slynx/keyring and goes with them."
+                what_goes
                 printf "Remove them all? Type yes: "
                 read answer
                 if [ "$answer" = yes ]; then
@@ -101,10 +131,38 @@ clean_home() {
                     echo "kept: slynx's own folders"
                 fi
             else
-                for d in $own; do say "$d (slynx's own; the keyring with it)"; done
+                for d in $own; do say "$d (slynx's own)"; done
+                what_goes
             fi
+        elif [ -d "$HOME/AIcoveSX" ]; then
+            what_goes
         fi
     fi
+}
+
+# what of yours goes with slynx's own folders: said before anything goes (only what's there)
+what_goes() {
+    cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
+    data="${XDG_DATA_HOME:-$HOME/.local/share}"
+    head="With them goes:"
+    line() { [ -n "$head" ] && echo "$head" && head=""; echo "  $*"; }
+    n=$(grep -c '^\[' "$cfg/slynx/mail" 2>/dev/null)
+    if [ "${n:-0}" -gt 0 ]; then
+        [ "$n" = 1 ] && m="1 mailbox" || m="$n mailboxes"
+        line "slynxmail: $m set up, with their passwords (the mails stay on the server; the copies here go)"
+    fi
+    [ -f "$data/slynx/vault/vault" ] &&
+        line "slynxvault: your passwords. Export them first: slynxsys → slynxvault → Export"
+    [ -d "$data/slynx/keyring" ] &&
+        line "the slynx keyring: the passwords programs saved in it (mail, Chromium …)"
+    n=$(ls "$data/slynx/calendar/"*.ics 2>/dev/null | wc -l)
+    if [ "$n" -gt 0 ]; then
+        [ "$n" = 1 ] && m="1 list" || m="$n lists"
+        line "slynxcal: $m of your dates. Export them first: slynxcal → right click on a list → Export…"
+    fi
+    [ -d "$HOME/AIcoveSX" ] &&
+        echo "Stays: $HOME/AIcoveSX (AIcoveSX's personas, chats and writing: yours; delete it by hand if you want)"
+    return 0
 }
 
 # ---------------------------------------------------------------- system

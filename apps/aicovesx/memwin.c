@@ -58,8 +58,8 @@ void memtab_chapter_changed(void)
         snprintf(name, sizeof name, "chapters/%s", file);
         note = mem_read(p, name);
     }
-    sx_code_set(M.note, note ? note : "");
-    sx_code_saved(M.note);
+    sx_textbox_set(M.note, note ? note : "");
+    sx_textbox_saved(M.note);
     free(note);
     sx_widget_disable(M.note, !p || !*file);
     show_fresh();
@@ -72,11 +72,11 @@ static void save_clicked(SxWidget *w, void *d)
     WrProject *p = M.h.project();
     if (!p || !*M.note_for)
         return;
-    char name[80], *t = sx_code_get(M.note);
+    char name[80], *t = strdup(sx_textbox_get(M.note));
     snprintf(name, sizeof name, "chapters/%s", M.note_for);
     mem_save_by_user(p, name, t ? t : "");
     free(t);
-    sx_code_saved(M.note);
+    sx_textbox_saved(M.note);
     show_fresh();
     M.h.relabel();
     M.h.status(_("Note saved"));
@@ -123,7 +123,7 @@ static void on_noted(const char *file, void *d)
     (void) d;
     if (!M.win)
         return;
-    if (!strcmp(file, M.note_for) && !sx_code_modified(M.note))
+    if (!strcmp(file, M.note_for) && !sx_textbox_modified(M.note))
         memtab_chapter_changed();
     M.h.relabel();
 }
@@ -195,8 +195,8 @@ static void pages_fill(void)
     if (!M.pw || !p)
         return;
     char *t = mem_read(p, MEM_PAGE_FILES[M.p_page]);
-    sx_code_set(M.p_text, t);
-    sx_code_saved(M.p_text);
+    sx_textbox_set(M.p_text, t);
+    sx_textbox_saved(M.p_text);
     free(t);
     int made = M.p_page == 1 || M.p_page == 2;
     sx_widget_show(M.p_unlock, made);
@@ -227,10 +227,10 @@ static void p_save_clicked(SxWidget *w, void *d)
     WrProject *p = M.h.project();
     if (!p)
         return;
-    char *t = sx_code_get(M.p_text);
+    char *t = strdup(sx_textbox_get(M.p_text));
     mem_save_by_user(p, MEM_PAGE_FILES[M.p_page], t ? t : "");
     free(t);
-    sx_code_saved(M.p_text);
+    sx_textbox_saved(M.p_text);
     M.h.status(_("Saved"));
 }
 
@@ -312,9 +312,9 @@ static void pages_clicked(SxWidget *w, void *d)
     M.p_which = sx_dropdown_new(M.pw, names, MEM_PAGES, M.p_page);
     sx_widget_on_change(M.p_which, p_which_changed, NULL);
     M.p_note = sx_para_new(M.pw, "", SX_LABEL_DIM);
-    M.p_text = sx_code_new(M.pw);
-    sx_code_lang(M.p_text, "page.md");
-    sx_code_wrap(M.p_text, 1);
+    M.p_text = sx_textbox_new(M.pw, "", 6);
+    sx_textbox_markdown(M.p_text, 1);    /* # headings in the accent */
+    sx_textbox_wrap(M.p_text, 1);
     M.p_save = sx_button_new(M.pw, _("Save"), SX_BUTTON_ACCENT);
     sx_widget_on_change(M.p_save, p_save_clicked, NULL);
     M.p_unlock = sx_button_new(M.pw, _("Unlock"), SX_BUTTON_NORMAL);
@@ -380,9 +380,9 @@ void memtab_init(SxApp *app, SxWindow *win, const MemHost *host)
     M.win = win;
     M.h = *host;
     M.fresh = sx_para_new(win, "", SX_LABEL_DIM);
-    M.note = sx_code_new(win);
-    sx_code_lang(M.note, "note.md");
-    sx_code_wrap(M.note, 1);
+    M.note = sx_textbox_new(win, "", 6);
+    sx_textbox_markdown(M.note, 1);    /* # headings in the accent */
+    sx_textbox_wrap(M.note, 1);
     M.again = sx_button_new(win, _("Read again"), SX_BUTTON_NORMAL);
     sx_widget_on_change(M.again, again_clicked, NULL);
     M.save = sx_button_new(win, _("Save"), SX_BUTTON_ACCENT);

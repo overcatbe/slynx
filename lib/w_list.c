@@ -2,11 +2,16 @@
  * Copyright (C) 2026 overcatbe */
 /* Choosing one of several: the list (a sidebar, for example) and the dropdown, whose open part is
  * a list in a popup window. */
+#define _GNU_SOURCE                     /* program_invocation_short_name: whose widths */
 #include "slynx.h"
+#include <X11/cursorfont.h>
 #include <X11/keysym.h>
+#include <errno.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/time.h>
 
 
 /* ---- list ------------------------------------------------------------------------------- */
@@ -38,6 +43,27 @@ typedef struct {
     void *action_data;
     int hot_act;            /* the icon under the mouse in the hot row, -1 none */
     unsigned char *marks;   /* sx_list_row_mark: l->n of them, or NULL */
+    int multi;              /* sx_list_multi: Ctrl / Shift + click pick several rows */
+    unsigned char *picked;  /* l->n of them (multi), or NULL */
+    int anchor;             /* where a Shift range starts */
+    int press_row;          /* multi: the row a plain press was on; dragged over others, they're picked */
+    void (*on_activate)(SxWidget *w, int row, void *data);  /* a double click or Enter on a row */
+    void *activate_data;
+    struct timeval last_click;          /* the click before: a double click? */
+    int last_row;
+    int acts_hover;         /* sx_list_actions_on_hover: row icons only on the row under the mouse (and
+                             * the chosen one), over the row's end, no room kept for them */
+    /* the columns' widths, dragged at the edges between their names: px at scale 1, 0 = as wide as
+     * their widest entry; kept per program and columns in ~/.local/state/slynx/columns */
+    int user_w[12];
+    int widths_read;        /* read from the file for these names */
+    int edge_hot;           /* the edge (after column k) under the pointer, -1 none */
+    int col_drag;           /* the column whose edge is held, -1 none */
+    int drag_from_x, drag_from_w;
+    struct timeval edge_click;          /* the press before on an edge: a double click? */
+    int edge_click_k;
+    Cursor arrows;
+    int cursor_on;          /* we set the window's cursor (and take it back) */
     char *head;             /* sx_list_headers: the columns' names, tab between, a row above them */
     int sort_col, sort_desc;            /* the column sorted by (-1 none), and which way */
     void (*on_sort)(SxWidget *w, int col, int desc, void *data);
@@ -55,17 +81,21 @@ typedef struct {
 /* the columns' widths as drawn (all but the last); too wide for the list: the widest give way (cut
  * with …) until the last one has what it needs, up to a third of the width (Updates: a long version
  * doesn't push the words away) */
+static void widths_read(List *l);
+
 static void col_widths(List *l, int width, int cw_of[12])
 {
     SxApp *a = l->base.win->app;
+    if (!l->widths_read)
+        widths_read(l);
     int gap = sx_px(a, 24), used = 0;
     for (int i = 0; i < l->n_cols && i < 12; i++)
-        used += (cw_of[i] = l->col_w[i]) + gap;
+        used += (cw_of[i] = l->user_w[i] > 0 ? sx_px(a, l->user_w[i]) : l->col_w[i]) + gap;
     int want = l->last_w < width / 3 ? l->last_w : width / 3, least = sx_px(a, 40);
     for (int over = used + want - width; over > 0;) {
-        int widest = -1;
+        int widest = -1;                /* only the ones nobody sized give way */
         for (int i = 0; i < l->n_cols && i < 12; i++)
-            if (cw_of[i] > least && (widest < 0 || cw_of[i] > cw_of[widest]))
+            if (!l->user_w[i] && cw_of[i] > least && (widest < 0 || cw_of[i] > cw_of[widest]))
                 widest = i;
         if (widest < 0)
             break;
@@ -74,6 +104,128 @@ static void col_widths(List *l, int width, int cw_of[12])
             take = cw_of[widest] / 4 + 1;   /* a bit at a time: the widest stay the widest */
         cw_of[widest] -= take;
         over -= take;
+    }
+}
+
+/* ---- the widths kept: a line per program and its columns' names ----
+ *   slynxmail|\tDate\tFrom\tSubject  0,90,240          (tabs in the names written as |) */
+static void widths_file(char *out, size_t n)
+{
+    const char *x = getenv("XDG_STATE_HOME"), *h = getenv("HOME");
+    if (x && *x == '/')
+        snprintf(out, n, "%s/slynx/columns", x);
+    else
+        snprintf(out, n, "%s/.local/state/slynx/columns", h ? h : "/tmp");
+}
+
+static void widths_key(List *l, char *out, size_t n)
+{
+    snprintf(out, n, "%s|%s", program_invocation_short_name, l->head ? l->head : "");
+    for (char *p = out; *p; p++)
+        if (*p == '\t' || *p == '\n')
+            *p = '|';
+}
+
+static void widths_read(List *l)
+{
+    l->widths_read = 1;
+    memset(l->user_w, 0, sizeof l->user_w);
+    if (!l->head)
+        return;
+    char path[1024], key[1200], line[1600];
+    widths_file(path, sizeof path);
+    widths_key(l, key, sizeof key);
+    FILE *f = fopen(path, "r");
+    size_t kl = strlen(key);
+    while (f && fgets(line, sizeof line, f)) {
+        if (strncmp(line, key, kl) || line[kl] != ' ')
+            continue;
+        char *p = line + kl + 1;
+        for (int k = 0; k < 12 && *p && *p != '\n'; k++) {
+            l->user_w[k] = (int) strtol(p, &p, 10);
+            if (l->user_w[k] < 0 || l->user_w[k] > 4000)
+                l->user_w[k] = 0;
+            if (*p == ',')
+                p++;
+        }
+        break;
+    }
+    if (f)
+        fclose(f);
+}
+
+static void widths_write(List *l)
+{
+    char path[1024], tmp[1100], key[1200], line[1600];
+    widths_file(path, sizeof path);
+    widths_key(l, key, sizeof key);
+    if (sx_mkdirs_for(path, 0700))
+        return;
+    snprintf(tmp, sizeof tmp, "%s.new", path);
+    FILE *in = fopen(path, "r"), *out = fopen(tmp, "w");
+    if (!out) {
+        if (in)
+            fclose(in);
+        return;
+    }
+    size_t kl = strlen(key);
+    while (in && fgets(line, sizeof line, in))         /* the others' lines stay */
+        if (strncmp(line, key, kl) || line[kl] != ' ')
+            fputs(line, out);
+    int any = 0;
+    for (int k = 0; k < 12; k++)
+        any |= l->user_w[k] > 0;
+    if (any) {                          /* all automatic again: no line at all */
+        fprintf(out, "%s ", key);
+        for (int k = 0; k < l->n_cols && k < 12; k++)
+            fprintf(out, "%s%d", k ? "," : "", l->user_w[k]);
+        fputc('\n', out);
+    }
+    if (in)
+        fclose(in);
+    if (fclose(out) == 0)
+        rename(tmp, path);
+    else
+        remove(tmp);
+}
+
+static int bar_w(List *l);
+static int acts_reserved(List *l);
+static void measure_columns(List *l);
+
+/* the edge after column k under x (in the widget), within a few pixels; -1 none */
+static int list_edge_at(List *l, int x)
+{
+    SxApp *a = l->base.win->app;
+    if (!l->head)
+        return -1;
+    if (!l->cols_measured)
+        measure_columns(l);
+    if (l->n_cols <= 0)
+        return -1;
+    int pad = sx_px(a, a->theme.padding), gap = sx_px(a, 24), cw_of[12], cx = pad;
+    col_widths(l, l->base.w - 2 * pad - bar_w(l) - acts_reserved(l), cw_of);
+    for (int k = 0; k < l->n_cols && k < 12; k++) {
+        cx += cw_of[k];
+        int edge = cx + gap / 2;        /* the middle of the gap after it */
+        if (x >= edge - sx_px(a, 6) && x <= edge + sx_px(a, 6))
+            return k;
+        cx += gap;
+    }
+    return -1;
+}
+
+static void edge_cursor(List *l, int on)
+{
+    SxApp *a = l->base.win->app;
+    if (on && !l->cursor_on) {
+        if (!l->arrows)
+            l->arrows = XCreateFontCursor(a->dpy, XC_sb_h_double_arrow);
+        XDefineCursor(a->dpy, l->base.win->win, l->arrows);
+        l->cursor_on = 1;
+    } else if (!on && l->cursor_on) {
+        XUndefineCursor(a->dpy, l->base.win->win);
+        l->cursor_on = 0;
     }
 }
 
@@ -128,6 +280,11 @@ static void measure_columns(List *l)
         if (w > l->last_w)
             l->last_w = w;
     }
+    for (int i = 0; l->marks && l->n_cols && i < l->n; i++)
+        if (l->marks[i] == SX_MARK_STAR) {  /* room for the star at the first column's end */
+            l->col_w[0] += sx_font_height(a->font) * 2 / 3 + sx_px(a, 6);
+            break;
+        }
     if (l->head) {                      /* the names fit too, with room for the sort arrow */
         const char *s = l->head;
         int k = 0, arrow = sx_text_width(a, a->font, " ▼");
@@ -158,6 +315,8 @@ static int act_slot(SxApp *a)           /* one icon with room around it */
 
 static int acts_reserved(List *l)       /* the same width on every row, so the columns line up */
 {
+    if (l->acts_hover)                  /* they lie over the row's end when shown */
+        return 0;
     int most = 0;
     for (int i = 0; l->acts && i < l->n; i++)
         if (l->acts[i].n > most)
@@ -187,6 +346,8 @@ static int act_at(List *l, int row, int x, int y)  /* x, y in the window; the ic
 {
     if (!l->acts || row < 0 || row >= l->n)
         return -1;
+    if (l->acts_hover && !((row == l->hot && l->base.hover) || row == l->selected))
+        return -1;                      /* not shown: not there */
     for (int k = 0; k < l->acts[row].n; k++) {
         int bx, by, bw, bh;
         act_box(l, row, k, &bx, &by, &bw, &bh);
@@ -222,6 +383,8 @@ void sx_list_row_mark(SxWidget *w, int row, int mark)
         l->marks = calloc((size_t) l->n, 1);
     if (l->marks)
         l->marks[row] = (unsigned char) mark;
+    if (mark == SX_MARK_STAR)
+        l->cols_measured = 0;           /* the first column makes room for it */
     sx_widget_redraw(w);
 }
 
@@ -351,7 +514,11 @@ static void list_paint(SxWidget *w, SxCanvas *c)
         if (y >= w->y + w->h)
             break;
         const XftColor *text = &t->fg;
-        if (i == l->selected) {
+        if (l->picked && l->picked[i] && i != l->selected) {    /* picked with the chosen one: the same tint */
+            XftColor tint;
+            sx_color_mix(a, &t->sidebar, &t->accent, 14, &tint);
+            sx_fill(c, &tint, w->x, y, w->w, rh);
+        } else if (i == l->selected) {
             /* the chosen row: a quiet accent tint and a bar on the left */
             XftColor tint;
             sx_color_mix(a, &t->sidebar, &t->accent, 14, &tint);
@@ -361,9 +528,31 @@ static void list_paint(SxWidget *w, SxCanvas *c)
             XftColor h;
             sx_color_mix(a, &t->sidebar, &t->fg, t->hover, &h);
             sx_fill(c, &h, w->x, y, w->w, rh);
+        } else if (l->marks && l->marks[i] == SX_MARK_STAR) {   /* starred: a faint accent over the row */
+            XftColor tint;
+            sx_color_mix(a, &t->sidebar, &t->accent, 7, &tint);
+            sx_fill(c, &tint, w->x, y, w->w, rh);
         }
         if (l->marks && l->marks[i] == SX_MARK_WARN)
             draw_mark(c, a, w->x + pad, y + (rh - sx_font_height(a->font)) / 2, sx_font_height(a->font));
+        if (l->marks && l->marks[i] == SX_MARK_STAR) {  /* slynx's star, at the first column's end */
+            int isz = sx_font_height(a->font) * 2 / 3, sx0 = w->x + pad;    /* small, in the accent */
+            if (l->n_cols && strchr(l->items[i], '\t')) {
+                int cw_of[12];
+                if (!l->cols_measured)
+                    measure_columns(l);
+                col_widths(l, w->w - 2 * pad - bar - acts, cw_of);
+                sx0 = w->x + pad + cw_of[0] - isz;
+            }
+            double cx = sx0 + isz / 2.0, cy = y + rh / 2.0 + isz * 0.04, ro = isz * 0.55, ri = ro * 0.42;
+            double px[10], py[10];          /* filled, in the accent: five points, ten triangles from the middle */
+            for (int k = 0; k < 10; k++) {
+                double r = k % 2 ? ri : ro, ang = -M_PI / 2 + k * M_PI / 5;
+                px[k] = cx + r * cos(ang), py[k] = cy + r * sin(ang);
+            }
+            for (int k = 0; k < 10; k++)
+                sx_triangle(c, &t->accent, cx, cy, px[k], py[k], px[(k + 1) % 10], py[(k + 1) % 10]);
+        }
         if (strchr(l->items[i], '\t')) {
             if (!l->cols_measured)
                 measure_columns(l);
@@ -375,6 +564,19 @@ static void list_paint(SxWidget *w, SxCanvas *c)
         }
         if (l->acts && l->acts[i].n) {  /* its icons: quiet, clear on the row under the mouse */
             int on_row = (i == l->hot && w->hover) || i == l->selected, isz = sx_px(a, LIST_ACT_PX);
+            if (l->acts_hover && !on_row)
+                continue;
+            if (l->acts_hover && l->acts[i].n) {    /* over the row's end: its own background under them */
+                int bx, by, bw, bh, x0;
+                act_box(l, i, 0, &x0, &by, &bw, &bh);
+                act_box(l, i, l->acts[i].n - 1, &bx, &by, &bw, &bh);
+                XftColor under;
+                if (i == l->selected || (l->picked && l->picked[i]))
+                    sx_color_mix(a, &t->sidebar, &t->accent, 14, &under);
+                else
+                    sx_color_mix(a, &t->sidebar, &t->fg, t->hover, &under);
+                sx_fill(c, &under, x0 - sx_px(a, 8), by, bx + bw - x0 + sx_px(a, 8), bh - 1);
+            }
             for (int k = 0; k < l->acts[i].n; k++) {
                 int bx, by, bw, bh;
                 act_box(l, i, k, &bx, &by, &bw, &bh);
@@ -399,6 +601,8 @@ static void list_paint(SxWidget *w, SxCanvas *c)
         sx_focus_ring(w, c, w->x + sx_px(a, 2), w->y + hh + (l->selected - l->top) * rh + sx_px(a, 2),
                       w->w - sx_px(a, 4) - bar, rh - sx_px(a, 4));
     sx_canvas_unclip(c);
+    if (!w->hover && l->col_drag < 0)   /* the pointer went away from an edge */
+        edge_cursor(l, 0);
     if (l->head) {                      /* the names, the sorted one with ▲ or ▼ */
         if (!l->cols_measured)
             measure_columns(l);
@@ -462,6 +666,11 @@ static void list_motion(SxWidget *w, int x, int y)
         l->bar_hot = !l->bar_hot;
         sx_widget_redraw(w);
     }
+    int edge = y < head_h(l) ? list_edge_at(l, x) : -1;
+    if (edge != l->edge_hot || (edge >= 0) != l->cursor_on) {
+        l->edge_hot = edge;
+        edge_cursor(l, edge >= 0 || l->col_drag >= 0);
+    }
     if (y < head_h(l)) {                /* on the names: no row */
         if (l->hot != -1) {
             l->hot = l->hot_act = -1;
@@ -486,6 +695,64 @@ static void list_motion(SxWidget *w, int x, int y)
     }
 }
 
+static int n_picked(List *l)
+{
+    int k = 0;
+    for (int i = 0; l->picked && i < l->n; i++)
+        k += l->picked[i];
+    return k;
+}
+
+static void unpick_all(List *l)
+{
+    if (l->picked)
+        memset(l->picked, 0, (size_t) l->n);
+}
+
+static int picks_ready(List *l)         /* the array there (multi on, rows there) */
+{
+    if (!l->multi || l->n <= 0)
+        return 0;
+    if (!l->picked)
+        l->picked = calloc((size_t) l->n, 1);
+    return l->picked != NULL;
+}
+
+/* Shift: anchor … row picked; Ctrl: row in or out (the one chosen before counts too) */
+static void pick_click(List *l, int row, unsigned st)
+{
+    if (!picks_ready(l))
+        return;
+    if (st & ShiftMask) {
+        int a = l->anchor >= 0 && l->anchor < l->n ? l->anchor : (l->selected >= 0 ? l->selected : row), b = row;
+        if (a > b) {
+            int x = a;
+            a = b, b = x;
+        }
+        if (!(st & ControlMask))
+            unpick_all(l);
+        for (int i = a; i <= b; i++)
+            l->picked[i] = 1;
+    } else {
+        if (!n_picked(l) && l->selected >= 0 && l->selected < l->n && l->selected != row)
+            l->picked[l->selected] = 1;
+        l->picked[row] = !l->picked[row];
+        l->anchor = row;
+    }
+    l->selected = row;
+    follow(l);
+    sx_widget_redraw(&l->base);
+}
+
+static unsigned click_mods(SxWidget *w)    /* Ctrl / Shift held at the click (asked of X) */
+{
+    Window r, ch;
+    int rx, ry, wx, wy;
+    unsigned mask = 0;
+    XQueryPointer(w->win->app->dpy, w->win->win, &r, &ch, &rx, &ry, &wx, &wy, &mask);
+    return mask & (ControlMask | ShiftMask);
+}
+
 static void list_choose(SxWidget *w, int row, int tell)
 {
     List *l = (List *) w;
@@ -503,6 +770,30 @@ static void list_press(SxWidget *w, int x, int y, int button)
 {
     List *l = (List *) w;
     int hh = head_h(l);
+    if (y < hh && button == Button1) {  /* an edge between names: its column's width, dragged */
+        int k = list_edge_at(l, x);
+        if (k >= 0) {
+            struct timeval now;
+            gettimeofday(&now, NULL);
+            long ms = (now.tv_sec - l->edge_click.tv_sec) * 1000 + (now.tv_usec - l->edge_click.tv_usec) / 1000;
+            l->edge_click = now;
+            if (ms < 400 && l->edge_click_k == k) {     /* a double click: as wide as it needs again */
+                l->user_w[k] = 0;
+                widths_write(l);
+                sx_widget_redraw(w);
+                return;
+            }
+            l->edge_click_k = k;
+            SxApp *a = w->win->app;
+            int cw_of[12], pad = sx_px(a, a->theme.padding);
+            col_widths(l, w->w - 2 * pad - bar_w(l) - acts_reserved(l), cw_of);
+            l->col_drag = k;
+            l->drag_from_x = x;
+            l->drag_from_w = cw_of[k];
+            edge_cursor(l, 1);
+            return;
+        }
+    }
     if (y < hh) {                       /* a column's name: sorted by it, again the other way */
         if (button != Button1 || !l->on_sort)
             return;
@@ -545,10 +836,37 @@ static void list_press(SxWidget *w, int x, int y, int button)
             l->on_action(w, row, act, l->action_data);
         return;
     }
-    if (button == Button1)
+    unsigned st = button == Button1 && l->multi && row >= 0 && row < l->n ? click_mods(w) : 0;
+    if (st) {                           /* several: picked, nothing opened */
+        pick_click(l, row, st);
+        return;
+    }
+    if (button == Button1 && l->on_activate && row >= 0 && row < l->n) {     /* the second click: open it */
+        struct timeval now;
+        gettimeofday(&now, NULL);
+        long ms = (now.tv_sec - l->last_click.tv_sec) * 1000 + (now.tv_usec - l->last_click.tv_usec) / 1000;
+        int again = ms >= 0 && ms < 400 && row == l->last_row;
+        l->last_click = now;
+        l->last_row = row;
+        if (again) {
+            l->last_row = -1;
+            list_choose(w, row, 1);
+            l->on_activate(w, row, l->activate_data);
+            return;
+        }
+    }
+    if (button == Button1) {
+        if (n_picked(l)) {
+            unpick_all(l);
+            sx_widget_redraw(w);
+        }
+        l->anchor = row;
+        l->press_row = l->multi && row >= 0 && row < l->n ? row : -1;
         list_choose(w, row, 1);
-    else if (button == Button3 && l->on_menu) {   /* picked quietly (no on_change), then asked */
+    } else if (button == Button3 && l->on_menu) {   /* picked quietly (no on_change), then asked */
         if (row >= 0 && row < l->n) {
+            if (!(l->picked && l->picked[row]))     /* outside what is picked: just this one */
+                unpick_all(l);
             l->selected = row;
             sx_widget_redraw(w);
         } else {
@@ -560,8 +878,36 @@ static void list_press(SxWidget *w, int x, int y, int button)
 
 static void list_drag(SxWidget *w, int x, int y)
 {
-    (void) x;
     List *l = (List *) w;
+    if (l->col_drag >= 0) {             /* an edge held: the column as wide as the pointer says */
+        SxApp *a = w->win->app;
+        int px = l->drag_from_w + x - l->drag_from_x, least = sx_px(a, 24);
+        if (px < least)
+            px = least;
+        int unscaled = (int) (px / a->scale + 0.5);
+        if (unscaled != l->user_w[l->col_drag]) {
+            l->user_w[l->col_drag] = unscaled > 0 ? unscaled : 1;
+            sx_widget_redraw(w);
+        }
+        return;
+    }
+    if (l->press_row >= 0 && !l->bar_drag && l->n) {    /* dragged over rows: from the first to here picked */
+        int hh = head_h(l), rh = row_height(w->win->app);
+        if (y < hh && l->top > 0)           /* past an edge: the list goes along */
+            l->top--;
+        else if (y > w->h && l->top + rows_shown(l) < l->n)
+            l->top++;
+        int row = l->top + (y - hh < 0 ? -1 : (y - hh) / rh);
+        if (row < 0)
+            row = 0;
+        if (row >= l->n)
+            row = l->n - 1;
+        if (row != l->press_row || (l->picked && n_picked(l))) {
+            l->anchor = l->press_row;
+            pick_click(l, row, ShiftMask);
+        }
+        return;
+    }
     int body = w->h - head_h(l);
     if (!l->bar_drag || body <= 0)
         return;
@@ -576,6 +922,14 @@ static void list_release(SxWidget *w, int x, int y, int inside)
 {
     (void) y; (void) inside;
     List *l = (List *) w;
+    l->press_row = -1;
+    if (l->col_drag >= 0) {             /* let go: kept for the next time */
+        l->col_drag = -1;
+        widths_write(l);
+        edge_cursor(l, inside && list_edge_at(l, x) >= 0);
+        sx_widget_redraw(w);
+        return;
+    }
     if (l->bar_drag) {
         l->bar_drag = 0;
         l->bar_hot = inside && on_bar(l, x);
@@ -585,9 +939,30 @@ static void list_release(SxWidget *w, int x, int y, int inside)
 
 static int list_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
 {
-    (void) text; (void) state;
+    (void) text;
     List *l = (List *) w;
     int tell = !l->choose_only;
+    if (l->multi && (state & ControlMask) && (ks == XK_a || ks == XK_A) && picks_ready(l)) {
+        memset(l->picked, 1, (size_t) l->n);    /* Ctrl+A: every row */
+        sx_widget_redraw(w);
+        return 1;
+    }
+    if (l->multi && (state & ShiftMask) && (ks == XK_Up || ks == XK_Down || ks == XK_Home || ks == XK_End) && l->n) {
+        int row = ks == XK_Home ? 0 : ks == XK_End ? l->n - 1 : l->selected < 0 ? 0
+                : ks == XK_Up ? (l->selected > 0 ? l->selected - 1 : 0)
+                              : (l->selected + 1 < l->n ? l->selected + 1 : l->n - 1);
+        if (l->anchor < 0 || l->anchor >= l->n)
+            l->anchor = l->selected >= 0 ? l->selected : row;
+        pick_click(l, row, ShiftMask);
+        return 1;
+    }
+    if (n_picked(l) && (ks == XK_Up || ks == XK_Down || ks == XK_Home || ks == XK_End || ks == XK_Page_Up ||
+                        ks == XK_Page_Down)) {
+        unpick_all(l);                  /* moving on: one row again */
+        sx_widget_redraw(w);
+    }
+    if (ks == XK_Up || ks == XK_Down || ks == XK_Home || ks == XK_End || ks == XK_Page_Up || ks == XK_Page_Down)
+        l->anchor = -1;
     switch (ks) {
     case XK_Up: list_choose(w, l->selected > 0 ? l->selected - 1 : 0, tell); return 1;
     case XK_Down: list_choose(w, l->selected + 1 < l->n ? l->selected + 1 : l->n - 1, tell); return 1;
@@ -598,6 +973,10 @@ static int list_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
         list_choose(w, l->selected + rows_shown(l) < l->n ? l->selected + rows_shown(l) : l->n - 1, tell);
         return 1;
     case XK_Return: case XK_KP_Enter: case XK_space:
+        if (l->on_activate && !l->choose_only && ks != XK_space && l->selected >= 0 && l->selected < l->n) {
+            l->on_activate(w, l->selected, l->activate_data);
+            return 1;
+        }
         if (l->choose_only) {
             sx_widget_changed(w);
             return 1;
@@ -612,7 +991,12 @@ static void list_destroy(SxWidget *w)
     List *l = (List *) w;
     acts_free(l);
     free(l->marks);
+    free(l->picked);
     free(l->head);
+    if (l->arrows) {
+        edge_cursor(l, 0);
+        XFreeCursor(w->win->app->dpy, l->arrows);
+    }
     for (int i = 0; i < l->n_icons; i++)
         sx_image_free(l->icons[i].im);
     for (int i = 0; i < l->n; i++)
@@ -637,6 +1021,8 @@ SxWidget *sx_list_new(SxWindow *win, const char *const *items, int n, int select
     l->n = n;
     l->selected = selected;
     l->hot = l->hot_act = -1;
+    l->anchor = l->press_row = -1;
+    l->edge_hot = l->col_drag = l->edge_click_k = -1;
     l->follow_later = selected >= 0;    /* the chosen one in view, once it has a size */
     sx_window_add(win, &l->base);
     return &l->base;
@@ -649,6 +1035,9 @@ void sx_list_set_items(SxWidget *w, const char *const *items, int n, int selecte
     acts_free(l);                       /* new rows: their icons are set anew */
     free(l->marks);
     l->marks = NULL;
+    free(l->picked);                    /* and what's picked: the program picks again (sx_list_pick) */
+    l->picked = NULL;
+    l->anchor = l->press_row = -1;
     for (int i = 0; i < l->n; i++)
         free(l->items[i]);
     free(l->items);
@@ -685,6 +1074,52 @@ int sx_list_get(SxWidget *w)
 void sx_list_set(SxWidget *w, int selected)
 {
     list_choose(w, selected, 0);
+}
+
+void sx_list_on_activate(SxWidget *w, void (*cb)(SxWidget *w, int row, void *data), void *data)
+{
+    List *l = (List *) w;
+    l->on_activate = cb;
+    l->activate_data = data;
+    l->last_row = -1;
+}
+
+void sx_list_actions_on_hover(SxWidget *w, int on)
+{
+    ((List *) w)->acts_hover = on;
+    ((List *) w)->cols_measured = 0;
+    sx_widget_redraw(w);
+}
+
+void sx_list_multi(SxWidget *w, int on)
+{
+    List *l = (List *) w;
+    l->multi = on;
+    if (!on) {
+        free(l->picked);
+        l->picked = NULL;
+    }
+}
+
+int sx_list_picked(SxWidget *w, int *rows, int max)
+{
+    List *l = (List *) w;
+    int k = 0;
+    for (int i = 0; l->picked && i < l->n; i++)
+        if (l->picked[i] && k < max)
+            rows[k++] = i;
+    if (!k && l->selected >= 0 && l->selected < l->n && max > 0)
+        rows[k++] = l->selected;        /* nothing picked: the chosen one */
+    return k;
+}
+
+void sx_list_pick(SxWidget *w, int row, int on)
+{
+    List *l = (List *) w;
+    if (row < 0 || row >= l->n || !picks_ready(l))
+        return;
+    l->picked[row] = (unsigned char) (on != 0);
+    sx_widget_redraw(w);
 }
 
 /* ---- dropdown --------------------------------------------------------------------------- */
@@ -927,6 +1362,7 @@ void sx_list_headers(SxWidget *w, const char *const *names, int n)
         }
     }
     l->cols_measured = 0;
+    l->widths_read = 0;                 /* other columns: their own widths */
     sx_widget_redraw(w);
 }
 

@@ -426,6 +426,7 @@ void search_init(SxWindow *win)
     S.app = win->app;
     S.win = win;
     S.entry = sx_entry_new(win, "", _("A part of the name"));
+    sx_entry_search(S.entry, 1);
     sx_entry_live(S.entry, 1);
     sx_widget_on_change(S.entry, on_typed, NULL);
     S.info = sx_label_new(win, "", SX_LABEL_DIM);

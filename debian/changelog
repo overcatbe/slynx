@@ -1,3 +1,11 @@
+slynx (0.1.9) unstable; urgency=medium
+
+  * slynxmail: your mail, simple (HTML locked away, spam out, Bcc, mailto:).
+  * slynxcal: the year, your own lists of dates (.ics); slynxdisk: images onto sticks.
+  * GTK and Qt colours and icons; a text field for writing; a lupe; slynx-clean installed; fixes.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Wed, 09 Dec 2026 14:25:46 +0200
+
 slynx (0.1.8) unstable; urgency=medium
 
   * slynxedit: a menu bar, encodings and line endings kept, one window, tabs that move.

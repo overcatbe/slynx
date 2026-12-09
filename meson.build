@@ -1,5 +1,5 @@
 project('slynx', 'c',
-  version : '0.1.8',
+  version : '0.1.9',
   license : 'GPL-3.0-or-later',
   meson_version : '>= 0.60',
   default_options : ['c_std=gnu11', 'warning_level=2', 'b_pie=true'])
@@ -99,7 +99,7 @@ slynxsys_exe = executable('slynxsys', 'apps/slynxsys/main.c', 'apps/slynxsys/for
   'apps/slynxsys/pages/network.c', 'apps/slynxsys/net.c', 'apps/slynxsys/pages/power.c', 'apps/slynxsys/pages/keyring.c', 'apps/slynxsys/pages/vault.c', 'apps/slynxsys/pass.c', 'apps/slynxsys/passio.c', 'apps/slynxsys/savedpw.c', 'apps/slynxsys/savedwin.c', 'apps/vault/vault.c', 'apps/vault/import.c', 'apps/slynxsys/guard.c', 'apps/slynxsys/upd.c', 'apps/slynxsys/fw.c', 'apps/slynxsys/webdet.c', 'apps/slynxsys/bt.c', 'apps/slynxsys/pages/hardware.c', 'apps/slynxsys/pages/sensors.c', 'apps/slynxsys/pages/monitor.c', 'apps/slynxsys/pages/models.c', 'apps/slynxsys/llama.c', 'apps/slynxsys/remote.c', 'apps/slynxsys/pages/aihelp.c', 'apps/slynxsys/pages/updates.c', 'apps/slynxsys/pages/firewall.c', 'apps/slynxsys/pages/web.c', 'apps/slynxsys/pages/wireguard.c', 'apps/slynxsys/pages/remote.c', 'apps/slynxsys/pages/docs.c', 'apps/slynxsys/browsers.c', 'apps/slynxsys/pages/browsers.c', 'apps/slynxsys/ports.c', 'apps/slynxsys/pages/ports.c', 'apps/slynxsys/pages/ssh.c', 'apps/slynxsys/sshkeygen.c', 'apps/slynxsys/pages/tools.c', 'apps/slynxsys/pages/programs.c', 'apps/slynxsys/pages/defaults.c', 'apps/slynxsys/tools.c', 'apps/slynxsys/tooldlg.c', 'apps/slynxsys/pages/services.c', 'apps/slynxsys/svc.c', 'apps/power/powerconf.c', 'apps/power/battery.c', 'apps/slynxsys/pages/control.c',
   'apps/control/launchers.c', 'apps/bar/layout.c', 'apps/files/trust.c', 'apps/totp/totp.c',
   'apps/bridges/xft.c', 'apps/bridges/fontconfig.c', 'apps/bridges/util.c',
-  'apps/bridges/gtk.c', 'apps/bridges/qt.c', 'apps/bridges/xsettings.c', 'apps/nav/conf.c',
+  'apps/bridges/gtk.c', 'apps/bridges/qt.c', 'apps/bridges/icons.c', 'apps/bridges/xsettings.c', 'apps/nav/conf.c',
   include_directories : include_directories('apps/nav', 'apps/control', 'apps/power', 'apps/bar', 'apps/slynxsys', 'apps/vault'),
   c_args : ['-DLIBEXECDIR="' + libexecdir + '"'],
   dependencies : [slynx, dependency('xrandr'), dependency('xkbfile'), dependency('libpulse'), dependency('dbus-1'),
@@ -157,6 +157,11 @@ configure_file(input : 'data/dbus/org.slynx.miller.FileManager1.service.in', out
   install_dir : get_option('datadir') / 'dbus-1' / 'services')
 # the code editor: a folder, tabs, colours by language from the theme (apps/edit)
 slynxedit_exe = executable('slynxedit', 'apps/edit/main.c', dependencies : [slynx], install : true)
+# slynxmail: your mail, simple (apps/mail); Thunderbird's import reads its passwords with slynxsys's reader
+slynxmail_exe = executable('slynxmail', 'apps/mail/main.c', 'apps/mail/imap.c', 'apps/mail/net.c', 'apps/mail/mime.c',
+  'apps/mail/store.c', 'apps/mail/account.c', 'apps/mail/smtp.c', 'apps/mail/compose.c', 'apps/mail/html.c', 'apps/slynxsys/savedpw.c',
+  dependencies : [slynx, dependency('threads'), dependency('libssl'), dependency('libcrypto'), dependency('sqlite3')],
+  install : true)
 slynxview_exe = executable('slynxview', 'apps/view/view.c', dependencies : [slynx, m], install : true)   # pictures (apps/view)
 slynxshot_exe = executable('slynxshot', 'apps/shot/shot.c',
   dependencies : [slynx, dependency('xfixes'), dependency('libpng'), dependency('libjpeg'), dependency('libwebp')],
@@ -165,7 +170,7 @@ slynxtraffic_exe = executable('slynxtraffic', 'apps/traffic/main.c', dependencie
   c_args : ['-DLIBEXECDIR="' + libexecdir + '"'])
 # the window manager is also the compositor: X.Org's own extensions, nothing else
 slynx_wm_exe = executable('slynx-wm', 'apps/wm/wm.c', 'apps/wm/tiling.c', 'apps/wm/comp.c', 'apps/wm/media.c', 'apps/bridges/xft.c', 'apps/bridges/fontconfig.c',
-  'apps/bridges/util.c', 'apps/bridges/gtk.c', 'apps/bridges/qt.c', 'apps/bridges/xsettings.c',
+  'apps/bridges/util.c', 'apps/bridges/gtk.c', 'apps/bridges/qt.c', 'apps/bridges/icons.c', 'apps/bridges/xsettings.c',
   dependencies : [slynx, dependency('xcomposite'), dependency('xdamage'), dependency('xfixes'),
                   dependency('xpresent'), dependency('xext'), dependency('xtst'), dependency('xrandr')], install : true)
 slynxterm_exe = executable('slynxterm', 'apps/term/term.c', dependencies : slynx, install : true)
@@ -174,7 +179,9 @@ slynxcontrol_exe = executable('slynxcontrol', 'apps/control/control.c', 'apps/co
   include_directories : include_directories('apps/nav', 'apps/bar', 'apps/slynxsys'),
   dependencies : [slynx, dependency('dbus-1'), dependency('libpulse'), dependency('threads'), dependency('xfixes'), m],
   install : true)
-slynxcal_exe = executable('slynxcal', 'apps/cal/main.c', dependencies : slynx, install : true)   # a month to look at (slynxbar's clock)
+slynxdisk_exe = executable('slynxdisk', 'apps/disk/main.c', c_args : ['-DLIBEXECDIR="' + libexecdir + '"'],
+  dependencies : slynx, install : true)   # an image (ISO, .img) onto a USB stick or an SD card
+slynxcal_exe = executable('slynxcal', 'apps/cal/main.c', 'apps/cal/ics.c', 'apps/cal/store.c', 'apps/cal/year.c', 'apps/cal/edit.c', dependencies : slynx, install : true)   # the calendar: the year window, and the month beside slynxbar's clock
 slynxclip_exe = executable('slynxclip', 'apps/clip/clip.c', dependencies : [slynx, dependency('xfixes')], install : true)   # the clipboard keeper
 slynxnote_exe = executable('slynxnote', 'apps/note/note.c', 'apps/note/tray.c', 'apps/note/xembed.c', 'apps/note/keys.c', dependencies : [slynx, dependency('dbus-1'), dependency('xkbfile')],
   install : true)
@@ -234,6 +241,8 @@ executable('hello', 'examples/hello.c', dependencies : [x11, xft])
 # the start command and the session script, next to the programs
 install_data('tools/slynx', 'tools/slynx-session', install_dir : get_option('bindir'),
   install_mode : 'rwxr-xr-x')
+# going back: what slynx wrote outside its package (run it before removing the package)
+install_data('extras/slynx-clean', install_dir : get_option('bindir'), install_mode : 'rwxr-xr-x')
 slynx_data = get_option('datadir') / 'slynx'
 install_data('data/Xresources', install_dir : slynx_data)
 # slynx as a choice: startx / xwmconfig (xinitrc.slynx), and login managers (SDDM, LightDM …)
@@ -267,7 +276,7 @@ foreach app : ['slynxterm', 'slynxsys', 'slynxtraffic', 'slynxedit', 'millersx',
     capture : true, install : true, install_dir : get_option('datadir') / 'icons' / 'hicolor' / 'scalable' / 'apps')
 endforeach
 # so menus find them
-install_data('data/applications/slynxterm.desktop', 'data/applications/slynxsys.desktop', 'data/applications/slynxtraffic.desktop', 'data/applications/slynxedit.desktop', 'data/applications/millersx.desktop', 'data/applications/slynxsvg.desktop', 'data/applications/slynxshot.desktop', 'data/applications/slynxview.desktop', 'data/applications/aicovesx.desktop', 'data/applications/slynx-mimeapps.list',
+install_data('data/applications/slynxterm.desktop', 'data/applications/slynxsys.desktop', 'data/applications/slynxtraffic.desktop', 'data/applications/slynxedit.desktop', 'data/applications/slynxmail.desktop', 'data/applications/slynxcal.desktop', 'data/applications/slynxdisk.desktop', 'data/applications/millersx.desktop', 'data/applications/slynxsvg.desktop', 'data/applications/slynxshot.desktop', 'data/applications/slynxview.desktop', 'data/applications/aicovesx.desktop', 'data/applications/slynx-mimeapps.list',
   install_dir : get_option('datadir') / 'applications')
 if keyring                              # slynxvault: a page of slynxsys, with the keyring only
   install_data('data/applications/slynxvault.desktop', install_dir : get_option('datadir') / 'applications')

@@ -73,14 +73,16 @@ changes), the network, the sound, the clipboard and the date and time.
   [Power](page:system/power). New bars have it; on yours, add "Battery" in slynxsys → slynxbar.
 - Music: what plays, from every player that speaks MPRIS (Strawberry, VLC, Spotify, the browsers)
   and from MPD, if its address is set. A click: play, stop, next, the players; "Always prefer this
-  one" keeps it on yours whenever it's open. A right click: its settings (buttons on the bar, MPD,
+  one" keeps it on yours whenever it's open. A right click: its settings (buttons on the bar, the title's width, scrolling, MPD,
   a playlist editor).
 - Clock: the time, as slynxsys → slynxbar → Widgets → Clock has it (24 or 12 hours, the date,
   seconds). A click opens the calendar beside the bar: one, two or three months under each other,
   today and the weekends in the theme's colours, the wheel or ‹ › for the months before and after,
-  a click on a month's name back to today; Escape or a click outside closes it. Nothing to fill in.
-  A right click on the clock opens [its settings](page:desktop/programs/slynxbar/Widgets): the
-  week's first day, how many months, a calendar program of your own (its button under the months),
+  a click on a month's name back to today; Escape or a click outside closes it. Your own dates
+  show in their list's colour (the mouse on a day: what's on it); the button under the months
+  opens slynxcal's year (below). A right click on the clock opens [its settings](page:desktop/programs/slynxbar/Widgets): the
+  week's first day, how many months, what the button opens (slynxcal's year, the default calendar
+  program, or nothing),
   and public holidays if you want them (off unless switched on): a country and Fetch now, which
   gets last year's, this year's and next year's from Nager.Date (nagerholidays.com); only the
   country and the year are sent. They show tinted with a dot, their names under each month. The
@@ -254,12 +256,114 @@ column. A window whose last tab was moved away closes.
 
 `slynxedit folder` opens that folder, `slynxedit file …` opens files.
 
+## slynxcal: your calendar
+
+slynxcal (in the menu, or the button under the clock's months) shows a whole year: your lists on
+the left, the twelve months in the middle, the day you picked on the right.
+
+- **Lists**: as many as you like (Birthdays, Friends, Work …), each in a colour. A click shows or
+  hides one; a right click: Rename…, Colour…, Export… (an .ics file), Delete… (into the Trash).
+  Holidays on top, when they're switched on (see the clock above). **New list…**, **Import .ics…**:
+  a calendar file (from Thunderbird, a phone, a website) becomes a list of its own; opening an
+  .ics file with slynxcal offers the same.
+- **The months**: today in the accent, days with dates in their list's colour (a dot for each
+  further list), holidays with a dot. ‹ › , the wheel or Page Up/Down: a year; the arrows: a day or
+  a week; Home: today. The mouse on a day shows what's on it.
+- **A date**: Add… (or Enter, or a double click on a day): a title, its list, the day, all day or
+  from–to, a last day (a trip over several days), how it repeats (every day, week, month or year),
+  "count the years" for birthdays and anniversaries ("Anna (36)"), a note. Edit… or a double click
+  changes it; Delete asks, for a repeating date, whether this day only or all of it. Ctrl+Enter
+  saves.
+
+Each list is a standard .ics file in ~/.local/share/slynx/calendar/, so other calendar programs
+read it too; dates imported keep what slynxcal doesn't use (alarms, their time zones). Repeats
+from a file that slynxcal can't show fully (such as "the last weekday of the month") show once
+and stay as they were. slynxcal never goes online and doesn't remind you of anything: nothing
+of it runs while it's closed.
+
+## slynxmail: your mail
+
+Simple, on purpose. Every mailbox and every folder in one list, newest first; no conversations.
+On top: which mailbox, which folder (Inbox, Sent, Drafts, Archive, Junk, Trash; a single
+mailbox's other folders by name), **Unread**, and a search (sender, receiver, subject). A click
+opens a mail under the list, as text: HTML mail is made text to read, and nothing is fetched from
+the web (no pictures, no "it was opened" for the sender). Its attachments: the ⤓ at a row's end saves
+it into Downloads (never over a file that's there); a double click (or Enter) opens it: a copy only
+you can read, gone when slynxmail closes, checked first for what it really is (a name can lie):
+programs and scripts never open from a mail, pictures and PDFs open in slynxview, anything else in
+your program for what it really is. Web addresses in a mail are links (a click asks first, with the
+name it really goes to large; then your browser). **Private HTML** and **HTML full** (over a mail that has
+HTML) show it as its sender made it, cleaned, in a browser window locked for it: a profile of its
+own, no JavaScript, no cookies. Private HTML loads nothing from the web (its built-in pictures only);
+HTML full loads its pictures from the web too (and only pictures; 1 × 1 trackers never), so the
+sender learns you opened it. A link in it asks the same way. Firefox or Chromium: slynxsys →
+Programs → slynxmail. Right click → **Source in slynxedit**: the mail as it came. The edge between the list and the mail is a grip.
+
+Several at once: Ctrl + click picks one more, Shift + click (or Shift+Home/End) everything from
+where you are to there, or press and drag over the rows; Ctrl+A picks them all. Right click on a
+mail (or on what's picked): **Reply**, **Reply all**, **Forward**, **Mark as read** or unread,
+**Archive** (A): into the mailbox's Archive folder (made if it has none), **Delete now** (Del): gone
+on the server straight away, no Trash, no undo; or **Spam**: deleted now, and its sender goes on
+your spam list (~/.config/slynx/mail-spam): their mail is deleted as it comes, in every mailbox's
+Inbox and Junk; and its domain too: other mail from @there goes into Junk (not for big free-mail
+domains, yours, or ones you've written to: then only the address). Mailboxes ▾ → **Spam list…**
+shows what's on it, searchable, × takes an entry off. On the row under the mouse: ☆ (important: a ★ in the list, as other mail programs
+show it too), ⊘ spam and × delete now; on a picked row they act on all picked. A starred mail is
+never deleted by the way: deleting (or spam) asks about it, and in a group the others go first. The
+Mailbox column shows only with all mailboxes; slynxmail opens on the inboxes. The **Trash**, as in
+millerSX: a cat asleep while every mailbox's Trash is empty, being sick when there's something (or
+the bin); a click shows the Trash folders, a right click **Empty trash…** (starred mails stay).
+slynxsys → Programs → slynxmail picks the cat or the bin and can empty it by itself every so many
+days (off at first). **Sync now** (F5)
+fetches new mail at once (else every 5 minutes, while slynxmail is open).
+
+**Write…** (Ctrl+N), and over an open mail **Reply** (Ctrl+R), **Reply all** (Ctrl+Shift+R) and
+**Forward** (Ctrl+L), each in a window of its own: From (which mailbox), To, Cc and Bcc (addresses with
+commas between; Bcc gets it unseen by the others, only your copy in Sent shows it), Subject, the text, and attachments (Attach…, or files dropped on the window; 25 MB
+at most). Your answer goes on top, your signature under it, the mail you answer quoted below; a
+forward takes the mail's attachments along. **Send** (Ctrl+Enter) hands it to the mailbox's SMTP
+server; a copy goes into its Sent folder, and the mail you answered is marked answered. Closing a
+window with text in it asks first: nothing is kept as a draft. Each mailbox's **signature** is in its
+window (Mailboxes ▾), Thunderbird's come along with the import; in a mail you read, the signature
+(after the "-- " line) is quieter.
+
+The text is written in the normal font, no line numbers: Ctrl+Z takes back (word by word),
+Ctrl+Shift+Z or Ctrl+Y brings it back, Ctrl+F finds and F3 finds the next one. Web addresses turn
+into links while you type. AIcoveSX's persona fields and its writing window write the same way.
+
+In a mail you read, the header can be selected and copied too, and mail addresses are links: a click
+or a right click gives **Write to …** and **Copy address**; a right click on what you selected copies
+it. To, Cc and Bcc suggest addresses while you type: the people you write to first, then those who
+write to you (never the spam list, never no-reply addresses); after a comma, the next one.
+slynxmail also takes mailto: links (from a web page): the slynxmail that runs opens a new mail with
+To, Cc, Bcc, Subject and text filled in; nothing else from the link is taken (no attachments), and
+you send it yourself. To make it the program for such links, pick it in your browser.
+
+**Mailboxes ▾**: each mailbox in a window of its own (its servers, user, encryption, password),
+**Add a mailbox**, and **From Thunderbird**: its IMAP mailboxes with one click, their passwords too
+(into the keyring) when Thunderbird has no primary password. POP3 and Local Folders are left out.
+Passwords never go into a file: the keyring keeps them. Plain IMAP and SMTP with a password; no
+Gmail, no Outlook (they want their own logins).
+
+Each mailbox syncs on its own, every 5 minutes and on **Refresh** (F5): the list comes from the
+copy in ~/.cache/slynxmail, so it's there at once, offline too. A refused login isn't tried again by
+itself (servers lock you out): fix the password, then Refresh.
+
+## slynxdisk: an image onto a USB stick
+
+An ISO or a .img onto a USB stick or an SD card, byte for byte (Linux ISOs boot from it), read back
+and compared. In millerSX: right click on the image → **Write to USB stick…**. Only sticks and SD
+cards are offered, never a disk with the system on it; the administrator's password is asked.
+
 ## slynxview: pictures
 
 Opens a picture fitted to the window, never bigger than it is: JPEG, PNG, WebP, SVG, and with
 ffmpeg also AVIF, HEIC, TIFF and GIF.
 
-- ← and → (Space, Backspace) go to the next and the one before in the same folder.
+- PDFs too: their pages as pictures, drawn by pdftoppm (from poppler) in a process of its own,
+  so nothing in a PDF runs; zoomed in, a page is drawn anew, sharper.
+- ← and → (Space, Backspace), or the ‹ › at the sides, go to the next and the one before in the
+  same folder (a PDF: its pages first).
 - The wheel or + and − zoom around the mouse, 1 shows it as big as it is, 0 fits it again; drag
   to move a big one around.
 - F full screen, R and L turn it, a right click has Open with, Show in millerSX and the rest.

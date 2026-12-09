@@ -46,7 +46,8 @@ static const struct { const char *fd; int cat; } MAP[] = {
 /* slynx's programs, by their desktop file: the "slynx" group */
 static const char *const OURS[] = {
     "millersx.desktop", "slynxterm.desktop", "slynxedit.desktop", "slynxview.desktop", "slynxshot.desktop",
-    "slynxsvg.desktop", "slynxtraffic.desktop", "aicovesx.desktop", "slynxvault.desktop",
+    "slynxsvg.desktop", "slynxtraffic.desktop", "aicovesx.desktop", "slynxvault.desktop", "slynxmail.desktop",
+    "slynxcal.desktop", "slynxdisk.desktop",
 };
 
 static int is_ours(const char *id)

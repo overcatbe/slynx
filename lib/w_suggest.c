@@ -31,6 +31,7 @@ struct SxSuggest {
     } field[MAX_FIELDS];
     int n_fields;
     int active;                     /* the field the list is under, -1 none */
+    char sep;                       /* sx_suggest_list: a list (To: a, b, …), only its last part counts */
     const char *hits[MAX_HITS];
     int n_hits;
 };
@@ -62,7 +63,15 @@ static void typed(SxWidget *entry, void *data)
     if (s->field[f].was)                /* the field's own handler first: a setting bound to it */
         s->field[f].was(entry, s->field[f].was_data);
     char t[256], w[512];                /* what was typed, and each word, both with - as _ */
-    norm(sx_entry_get(entry), t, sizeof t);
+    const char *typed_now = sx_entry_get(entry);
+    if (s->sep) {                       /* a list: what comes after its last separator */
+        const char *last = strrchr(typed_now, s->sep);
+        if (last)
+            typed_now = last + 1;
+        while (*typed_now == ' ')
+            typed_now++;
+    }
+    norm(typed_now, t, sizeof t);
     size_t tl = strlen(t);
     if (!tl) {
         sx_suggest_hide(s);
@@ -82,7 +91,7 @@ static void typed(SxWidget *entry, void *data)
         if (!strcasecmp(w, t))
             exact = k;
     }
-    if (exact >= 0 && s->field[f].picked)
+    if (exact >= 0 && s->field[f].picked && !s->sep)
         s->field[f].picked(entry, s->hits[exact], s->field[f].data);
     if (!n || (n == 1 && exact == 0)) {
         sx_suggest_hide(s);
@@ -104,7 +113,18 @@ static void clicked(SxWidget *list, void *data)
         return;
     char word[256];
     snprintf(word, sizeof word, "%s", s->hits[k]);
-    sx_entry_set(s->field[f].entry, word);
+    if (s->sep) {                       /* a list: the last part becomes the word, then room for the next */
+        const char *now = sx_entry_get(s->field[f].entry), *last = strrchr(now, s->sep);
+        int keep = last ? (int) (last - now) + 1 : 0;
+        size_t n = (size_t) keep + strlen(word) + 4;
+        char *all = malloc(n);
+        if (all) {
+            snprintf(all, n, "%.*s%s%s%c ", keep, now, keep ? " " : "", word, s->sep);
+            sx_entry_set(s->field[f].entry, all);
+            free(all);
+        }
+    } else
+        sx_entry_set(s->field[f].entry, word);
     sx_suggest_hide(s);
     if (s->field[f].was)                /* what was picked counts as typed (a bound setting) */
         s->field[f].was(s->field[f].entry, s->field[f].was_data);
@@ -209,4 +229,11 @@ SxSuggest *sx_suggest_fonts(SxWindow *win)
     if (fs)
         FcFontSetDestroy(fs);
     return s;
+}
+
+/* a list in the field (addresses: a, b, c): only the part after the last sep is matched, and a pick
+ * replaces just that part and adds "sep " for the next */
+void sx_suggest_list(SxSuggest *s, char sep)
+{
+    s->sep = sep;
 }

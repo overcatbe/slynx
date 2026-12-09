@@ -65,6 +65,14 @@ Their **Colours**: the two they're drawn in, one into the other (the same twice:
 follow the theme (made to stand out from the background) until you set them; **↺** gives the
 theme's back. The desktop's colours have a **↺** of their own too.
 
+GTK and Qt programs can't colour slynx's icons themselves (they'd be black): **Render slynx icons for
+GTK**, beside the GTK theme, gives them a copy with the colours written in (about 4 MB, in
+~/.local/share/icons/slynx-colors), made again whenever the theme is saved; off, the copy goes.
+Qt and KDE programs also get the theme's colours as a colour scheme, slynx.colors: Krita and other
+programs with a theme menu of their own list it as "slynx". Programs take colours and icons when they
+start: close them and open them again. Firefox, Thunderbird and Electron programs paint themselves
+and only take light or dark.
+
 ## Fonts
 
 **Normal** for everything and **Headings** for headings. Small text takes the normal font, a bit

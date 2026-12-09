@@ -714,6 +714,7 @@ static void build(SysForm *f)
                  "Refresh here."));
     form_group(f, G_SLACK);
     P.search = sx_entry_new(win, "", _("Find… (a package, a repository)"));
+    sx_entry_search(P.search, 1);
     sx_entry_live(P.search, 1);
     sx_widget_on_change(P.search, on_search, NULL);
     P.refresh = sx_button_new(win, _("Refresh"), SX_BUTTON_NORMAL);

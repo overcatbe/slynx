@@ -629,6 +629,31 @@ const SysPage page_edit = {
 };
 
 
+/* slynxmail: ~/.config/slynx/slynxmail (its mailboxes are in its own window: Mailboxes ▾) */
+static void build_mail(SysForm *f)
+{
+    form_heading(f, N_("HTML mails"));
+    form_text(f, N_("Private HTML and HTML full show a mail as its sender made it, cleaned, in a browser window "
+                    "locked for it: a profile of its own, no JavaScript, no cookies. Private HTML loads nothing from "
+                    "the web; HTML full its pictures. A link clicked in it asks first, then opens in your browser."));
+    static const char *const V[] = { "firefox", "chromium" };
+    static const char *const N[] = { "Firefox", "Chromium" };
+    form_setting_choice(f, N_("Open in"), "slynxmail", "html-browser", V, N, 2, "firefox");
+    form_heading(f, N_("Trash"));
+    {
+        static const char *const TI[] = { "cat", "bin" }, *const TI_NAMES[] = { N_("A cat"), N_("A bin") };
+        form_setting_choice(f, N_("Icon"), "slynxmail", "trash-icon", TI, TI_NAMES, 2, "cat");
+    }
+    form_setting_number(f, N_("Empty it by itself every"), "slynxmail", "trash-every", 0, 365, N_("days (0: only when asked)"), 0);
+}
+
+const SysPage page_mail = {
+    .area = N_("Desktop"), .name = N_("slynxmail"), .id = "desktop/programs/slynxmail",
+    .words = "slynxmail mail email html browser firefox chromium locked sandbox links trash empty cat bin icon days",
+    .about = "The mail program: which browser shows HTML mails, locked.",
+    .build = build_mail, .load = form_theme_load, .apply = form_theme_apply,
+};
+
 /* slynxshot's folder: Choose… asks millerSX for one, starting where it is now (else Pictures) */
 static SxWidget *SHOT_FOLDER;
 static int SHOT_CHOOSING;
@@ -885,9 +910,9 @@ static void clock_settings(SysForm *f)
     static const char *const MONTHS[] = { "1", "2", "3" },
                              *const MONTHS_NAMES[] = { N_("One"), N_("Two"), N_("Three") };
     form_setting_choice(f, N_("Months"), "cal", "months", MONTHS, MONTHS_NAMES, 3, "1");
-    static const char *const APP[] = { "auto", "none" },
-                             *const APP_NAMES[] = { N_("The default for calendars"), N_("None") };
-    form_setting_choice(f, N_("Calendar program"), "cal", "app", APP, APP_NAMES, 2, "auto");
+    static const char *const APP[] = { "auto", "default", "none" },
+                             *const APP_NAMES[] = { N_("slynxcal's year"), N_("The default for calendars"), N_("None") };
+    form_setting_choice(f, N_("Its button opens"), "cal", "app", APP, APP_NAMES, 3, "auto");
     form_setting_check(f, N_("Show public holidays"), "cal", "holidays", 0);
     SxWidget *cc = form_setting_text_field(f, "cal", "country", N_("the locale's"), "");
     sx_entry_chars(cc, 6);
@@ -1642,6 +1667,12 @@ static void build_widgets(SysForm *f)
         case L_MUSIC:                   /* with two players: this one whenever it is there (or the music menu) */
             widget_block(f, kind, widget_link(f, N_("Keys…"), "system/keys"));
             form_setting_toggle(f, N_("Buttons on the bar"), "bar", "music-buttons", 0);
+            {
+                static const char *const MW[] = { "icon", "narrow", "normal", "wide" },
+                                         *const MW_NAMES[] = { N_("Icon only"), N_("Narrow"), N_("Normal"), N_("Wide") };
+                form_setting_choice(f, N_("Title"), "bar", "music-width", MW, MW_NAMES, 4, "normal");
+            }
+            form_setting_toggle(f, N_("Scroll the title"), "bar", "music-scroll", 0);
             music_rows(f);
             break;
         case L_CLIP:                    /* slynxclip, the clipboard keeper: its history, off unless switched on */
@@ -1705,6 +1736,7 @@ static void build_bar(SysForm *f)
     form_column(f, 0);
     form_heading(f, N_("What can be on a bar"));
     BP.search = sx_entry_new(win, "", _("Find…"));
+    sx_entry_search(BP.search, 1);
     sx_entry_live(BP.search, 1);
     sx_widget_on_change(BP.search, on_search, NULL);
     form_wide(f, BP.search);
@@ -1851,6 +1883,7 @@ static const SysTab PROGRAM_TABS[] = {
     { "slynxterm", &page_terminal, NULL },
     { "millerSX", &page_miller, NULL },
     { "slynxedit", &page_edit, NULL },
+    { "slynxmail", &page_mail, NULL },
     { "slynxshot", &page_shot, NULL },
     { "slynxlock", &page_lock, NULL },
 #ifndef SLYNX_NO_KEYRING                /* -Dkeyring=disabled: no vault */

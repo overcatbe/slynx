@@ -111,7 +111,7 @@ void bridge_xsettings_update(SxApp *a)
     put32(&b, (unsigned) SERIAL);
     put32(&b, (unsigned) n);
     set_str(&b, "Net/ThemeName", theme);
-    set_str(&b, "Net/IconThemeName", sx_icon_theme(a));
+    set_str(&b, "Net/IconThemeName", bridge_icon_theme(a));
     set_str(&b, "Gtk/FontName", font);
     set_int(&b, "Xft/Antialias", !aa || strcasecmp(aa, "off") != 0);
     set_int(&b, "Xft/Hinting", hint > 0);

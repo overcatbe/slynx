@@ -2922,6 +2922,7 @@ int main(int argc, char **argv)
     sx_window_focus(T.win, T.view);
     FIND.label = sx_label_new(T.win, _("Find"), SX_LABEL_NORMAL);
     FIND.entry = sx_entry_new(T.win, "", "");
+    sx_entry_search(FIND.entry, 1);
     FIND.note = sx_label_new(T.win, "", SX_LABEL_DIM);
     sx_widget_show(FIND.label, 0);
     sx_widget_show(FIND.entry, 0);
