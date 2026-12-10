@@ -3,6 +3,13 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.2.1
+
+- **slynxmail, Check connection**: in a mailbox's window, beside Save: what's in the fields right now,
+  tried in the background (logged in and out again, nothing saved, nothing sent); the answer right
+  there, for incoming and outgoing ("Incoming: logged in.  Outgoing: …: Connection refused"), so
+  with several mailboxes you see whose it is (random_guy).
+
 ## 0.2.0
 
 - **millerSX, the trash of network disks** (NFS, SMB, SSHFS …): looked at in the background, so a

@@ -118,6 +118,11 @@ int smtp_send(const Account *a, const char *pw, const char *from, char *const *r
         snprintf(err, en, _("%s refused the login: %s"), a->smtp_host, s.last);
         goto out;
     }
+    if (!raw) {                         /* Check connection: logged in is all it asks */
+        ok = 1;
+        say(&s, "%sQUIT\r\n", "");
+        goto out;
+    }
     char addr[400];
     snprintf(addr, sizeof addr, "<%.380s>", from);
     if (say(&s, "MAIL FROM:%s\r\n", addr) != 250)

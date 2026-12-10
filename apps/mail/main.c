@@ -14,6 +14,7 @@
 #include "mail.h"
 #include "slynx.h"
 #include <ctype.h>
+#include <pthread.h>
 #include <dirent.h>
 #include <errno.h>
 #include <signal.h>
@@ -1871,12 +1872,18 @@ static void new_mail(int a, int f)
     sx_notify("slynxmail", "slynxmail", summary, count == 1 ? subject : M.acc[a].name, 0);
 }
 
+static void check_answer(const Note *n);
+
 static void on_pipe(SxApp *app, void *d)
 {
     (void) app, (void) d;
     Note n;
     ssize_t r;
     while ((r = read(M.pipe[0], &n, sizeof n)) == (ssize_t) sizeof n) {
+        if (n.kind == N_CHECKED) {          /* Check connection's answer, into its window */
+            check_answer(&n);
+            continue;
+        }
         if (n.kind == N_SENT || n.kind == N_SENDFAIL) {   /* a writing window's mail */
             compose_note(&n);
             continue;
@@ -2040,7 +2047,7 @@ typedef struct {
     SxWidget *lab[16], *name, *person, *address;
     SxWidget *imap_host, *imap_port, *imap_sec, *imap_user, *imap_pw;
     SxWidget *smtp_host, *smtp_port, *smtp_sec, *smtp_user, *smtp_pw;
-    SxWidget *h_in, *h_out, *note, *b_remove, *b_save, *sig_lab, *sig;
+    SxWidget *h_in, *h_out, *note, *b_remove, *b_save, *b_check, *sig_lab, *sig;
     SxWidget *eye_in, *eye_out, *grip;      /* the keyring (slynx's only); the signature's height */
     SxWidget *show_in, *show_out;           /* the eye: the password shown or hidden */
     int shown[2];                           /* incoming, outgoing: shown as typed */
@@ -2119,6 +2126,9 @@ static void set_layout(SxWindow *w, void *d)
     int bw, bh;
     sx_widget_size(s->b_save, &bw, &bh);
     sx_widget_place(s->b_save, w->w - pad - bw, w->h - pad - ch, bw, ch);
+    int cw, chh;                            /* Check connection: left of Save */
+    sx_widget_size(s->b_check, &cw, &chh);
+    sx_widget_place(s->b_check, w->w - 2 * pad - bw - cw, w->h - pad - ch, cw, ch);
     sx_widget_size(s->b_remove, &bw, &bh);
     sx_widget_place(s->b_remove, pad, w->h - pad - ch, bw, ch);
 }
@@ -2195,19 +2205,23 @@ static void on_eye(SxWidget *w, void *d)
     sx_spawn(argv, NULL);
 }
 
+static Set *CHECKING;                   /* the window whose Check connection runs (one at a time) */
+static unsigned CHECK_ID;
+
 static void set_gone(SxWindow *w, void *d)
 {
     Set *s = d;
     (void) w;
+    if (CHECKING == s)
+        CHECKING = NULL;                    /* its answer has nowhere to go now */
     if (s->i >= 0 && s->i < M.na && M.box[s->i].settings == s->win)
         M.box[s->i].settings = NULL;
     free(s);
 }
 
-static void set_save(SxWidget *w, void *d)
+/* the window's fields as a mailbox; 0 (said in the window) when something needed is missing */
+static int set_read(Set *s, Account *out)
 {
-    (void) w;
-    Set *s = d;
     Account a = { 0 };
     if (s->i >= 0)
         a = M.acc[s->i];
@@ -2233,13 +2247,109 @@ static void set_save(SxWidget *w, void *d)
     if (!*a.imap_host || !*a.imap_user || a.imap_port <= 0) {
         sx_para_set(s->note, _("The incoming server, its port and your user name are needed."));
         sx_window_relayout(s->win);
-        return;
+        return 0;
     }
     if ((a.imap_sec == SEC_NONE && !net_local(a.imap_host)) || (*a.smtp_host && a.smtp_sec == SEC_NONE && !net_local(a.smtp_host))) {
         sx_para_set(s->note, _("Without encryption only to this computer: your password would go over the network readable."));
         sx_window_relayout(s->win);
+        return 0;
+    }
+    *out = a;
+    return 1;
+}
+
+/* ---- Check connection: what the fields say, tried in a thread (logged in, out again; nothing
+ * saved, nothing sent); the answer comes back through the pipe into the window ---- */
+typedef struct {
+    Account a;
+    char pw[512], spw[512];
+    unsigned id;
+} Check;
+
+static void *check_thread(void *d)
+{
+    Check *c = d;
+    char in[200], out[200] = "", e[300] = "";
+    if (imap_check(&c->a, c->pw, e, sizeof e))
+        snprintf(in, sizeof in, "%s", _("Incoming: logged in."));
+    else
+        snprintf(in, sizeof in, _("Incoming: %.170s"), e);
+    if (*c->a.smtp_host) {
+        *e = 0;
+        if (smtp_send(&c->a, *c->spw ? c->spw : c->pw, *c->a.address ? c->a.address : c->a.imap_user, NULL, 0,
+                      NULL, 0, e, sizeof e))
+            snprintf(out, sizeof out, "%s", _("Outgoing: logged in."));
+        else
+            snprintf(out, sizeof out, _("Outgoing: %.170s"), e);
+    }
+    Note n = { N_CHECKED, -1, -1, c->id, 0, "" };
+    snprintf(n.text, sizeof n.text, "%.114s%s%.114s", in, *out ? "  " : "", out);
+    (void) !write(M.pipe[1], &n, sizeof n);
+    explicit_bzero(c->pw, sizeof c->pw);
+    explicit_bzero(c->spw, sizeof c->spw);
+    free(c);
+    return NULL;
+}
+
+static void check_answer(const Note *n)
+{
+    if (!CHECKING || n->uid != CHECK_ID)
+        return;                             /* its window was closed meanwhile */
+    sx_para_set(CHECKING->note, n->text);
+    sx_widget_disable(CHECKING->b_check, 0);
+    sx_window_relayout(CHECKING->win);
+    CHECKING = NULL;
+}
+
+static void set_check(SxWidget *w, void *d)
+{
+    (void) w;
+    Set *s = d;
+    if (CHECKING)
+        return;                             /* one runs already */
+    Account a;
+    if (!set_read(s, &a))
+        return;
+    Check *c = calloc(1, sizeof *c);
+    if (!c)
+        return;
+    c->a = a;
+    const char *pw = sx_entry_get(s->imap_pw), *spw = sx_entry_get(s->smtp_pw);
+    if (*pw)                                /* typed: that one; else the one it has */
+        mail_copy(c->pw, sizeof c->pw, pw);
+    else if (s->i >= 0)
+        account_password(&M.acc[s->i], 0, c->pw, sizeof c->pw);
+    if (*spw)
+        mail_copy(c->spw, sizeof c->spw, spw);
+    else if (s->i >= 0)
+        account_password(&M.acc[s->i], 1, c->spw, sizeof c->spw);
+    if (!*c->pw) {
+        free(c);
+        sx_para_set(s->note, _("Type the password first."));
+        sx_window_relayout(s->win);
         return;
     }
+    c->id = ++CHECK_ID;
+    pthread_t th;
+    if (pthread_create(&th, NULL, check_thread, c)) {
+        explicit_bzero(c, sizeof *c);
+        free(c);
+        return;
+    }
+    pthread_detach(th);
+    CHECKING = s;
+    sx_widget_disable(s->b_check, 1);
+    sx_para_set(s->note, _("Checking…"));
+    sx_window_relayout(s->win);
+}
+
+static void set_save(SxWidget *w, void *d)
+{
+    (void) w;
+    Set *s = d;
+    Account a;
+    if (!set_read(s, &a))
+        return;
     if (!*a.name)
         mail_copy(a.name, sizeof a.name, *a.address ? a.address : a.imap_user);
     if (s->i < 0) {
@@ -2408,6 +2518,8 @@ static void settings_open(int i)
     s->note = sx_para_new(s->win, "", SX_LABEL_DIM);
     s->b_save = sx_button_new(s->win, _("Save"), SX_BUTTON_ACCENT);
     sx_widget_on_change(s->b_save, set_save, s);
+    s->b_check = sx_button_new(s->win, _("Check connection"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(s->b_check, set_check, s);
     s->b_remove = sx_button_new(s->win, i >= 0 ? _("Remove this mailbox") : _("Cancel"), i >= 0 ? SX_BUTTON_DANGER : SX_BUTTON_NORMAL);
     sx_widget_on_change(s->b_remove, set_remove, s);
     s->win->layout = set_layout;

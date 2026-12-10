@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 08:30+0200\n"
+"POT-Creation-Date: 2026-12-10 09:48+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: Greek\n"
@@ -94,9 +94,9 @@ msgstr "(χωρίς τίτλο)"
 #: apps/slynxsys/pages/network.c:625 apps/slynxsys/pages/programs.c:115
 #: apps/slynxsys/pages/programs.c:1253 apps/slynxsys/pages/ssh.c:843
 #: apps/slynxsys/pages/terminal.c:489 apps/slynxsys/pages/terminal.c:633
-#: lib/w_font.c:465 lib/w_text.c:957 apps/mail/main.c:1089
-#: apps/mail/main.c:1129 apps/mail/main.c:1681 apps/mail/main.c:1780
-#: apps/mail/main.c:2321 apps/mail/main.c:2411
+#: lib/w_font.c:465 lib/w_text.c:957 apps/mail/main.c:1090
+#: apps/mail/main.c:1130 apps/mail/main.c:1682 apps/mail/main.c:1781
+#: apps/mail/main.c:2431 apps/mail/main.c:2523
 msgid "Cancel"
 msgstr "Ακύρωση"
 
@@ -439,7 +439,7 @@ msgstr "Μέτρημα των χρόνων (γενέθλια, επέτειοι):
 #: apps/slynxsys/pages/appearance.c:1555 apps/slynxsys/pages/vault.c:543
 #: apps/slynxsys/pages/models.c:1384 apps/slynxsys/pages/programs.c:710
 #: apps/slynxsys/pages/terminal.c:489 apps/slynxsys/pages/updates.c:645
-#: apps/slynxsys/tooldlg.c:312 apps/slynxsys/xkbdlg.c:98 apps/mail/main.c:2409
+#: apps/slynxsys/tooldlg.c:312 apps/slynxsys/xkbdlg.c:98 apps/mail/main.c:2519
 msgid "Save"
 msgstr "Αποθήκευση"
 
@@ -467,7 +467,7 @@ msgstr "Δεν γράφτηκε: κανένας κωδικός."
 msgid "Stopped: the stick is half written."
 msgstr "Σταμάτησε: το stick είναι μισογραμμένο."
 
-#: apps/disk/main.c:272 apps/keyring/polagent.c:225
+#: apps/disk/main.c:272 apps/keyring/polagent.c:225 apps/mail/main.c:2342
 msgid "Checking…"
 msgstr "Έλεγχος…"
 
@@ -553,7 +553,7 @@ msgstr "Επιλογή…"
 msgid "Stick"
 msgstr "Stick"
 
-#: apps/disk/main.c:511 apps/mail/main.c:2711
+#: apps/disk/main.c:511 apps/mail/main.c:2823
 msgid "Write…"
 msgstr "Σύνταξη…"
 
@@ -800,7 +800,7 @@ msgstr "το όνομά του"
 #: apps/slynxsys/pages/network.c:605 apps/slynxsys/pages/remote.c:389
 #: apps/slynxsys/pages/updates.c:726 apps/slynxsys/pages/wireguard.c:333
 #: apps/slynxsys/sshkeygen.c:867 apps/slynxsys/tooldlg.c:250
-#: apps/slynxsys/xkbdlg.c:164 apps/mail/main.c:2357
+#: apps/slynxsys/xkbdlg.c:164 apps/mail/main.c:2467
 msgid "Name"
 msgstr "Όνομα"
 
@@ -1216,7 +1216,7 @@ msgstr ""
 msgid "Saturday"
 msgstr ""
 
-#: apps/aicovesx/jobwin.c:755 apps/mail/main.c:389 apps/mail/main.c:390
+#: apps/aicovesx/jobwin.c:755 apps/mail/main.c:390 apps/mail/main.c:391
 msgid "Date"
 msgstr "Ημερομηνία"
 
@@ -1753,7 +1753,7 @@ msgstr ""
 #: apps/aicovesx/main.c:3013 apps/files/sums.c:231
 #: apps/slynxsys/pages/docs.c:910 apps/slynxsys/pages/keyring.c:375
 #: apps/slynxsys/pages/keyring.c:675 apps/slynxsys/pages/programs.c:710
-#: apps/term/term.c:2804 apps/mail/main.c:1058
+#: apps/term/term.c:2804 apps/mail/main.c:1059
 msgid "Copy"
 msgstr "Αντιγραφή"
 
@@ -3597,7 +3597,7 @@ msgstr "Μετακίνηση στον κάδο"
 
 #: apps/edit/main.c:1924 apps/files/main.c:2069 apps/files/main.c:4157
 #: apps/files/main.c:4195 apps/slynxsys/pages/programs.c:584
-#: apps/slynxsys/pages/programs.c:642 apps/mail/main.c:246
+#: apps/slynxsys/pages/programs.c:642 apps/mail/main.c:247
 msgid "Trash"
 msgstr "Κάδος απορριμμάτων"
 
@@ -3918,7 +3918,7 @@ msgstr "Εισαγωγή από εξαγωγή του slynxvault"
 #: apps/files/main.c:3328 apps/files/main.c:4125 apps/files/main.c:4136
 #: apps/files/openwith.c:62 apps/files/openwith.c:153
 #: apps/slynxsys/pages/vault.c:789 apps/slynxsys/pages/tools.c:189
-#: apps/slynxsys/pages/web.c:143 apps/mail/main.c:1089 apps/mail/main.c:1129
+#: apps/slynxsys/pages/web.c:143 apps/mail/main.c:1090 apps/mail/main.c:1130
 msgid "Open"
 msgstr "Άνοιγμα"
 
@@ -4022,7 +4022,7 @@ msgstr "Αποσυμπίεση"
 #: apps/files/archive.c:317 apps/files/archive.c:853 apps/keyring/nmagent.c:123
 #: apps/slynxsys/pages/keyring.c:677 apps/slynxsys/pages/vault.c:402
 #: apps/slynxsys/pages/vault.c:536 apps/slynxsys/pages/network.c:609
-#: apps/mail/main.c:1782 apps/mail/main.c:2373 apps/mail/main.c:2386
+#: apps/mail/main.c:1783 apps/mail/main.c:2483 apps/mail/main.c:2496
 msgid "Password"
 msgstr "Κωδικός"
 
@@ -4159,7 +4159,7 @@ msgstr "κανένας: ένα κανονικό zip"
 msgid "Repeat"
 msgstr "Επανάληψη"
 
-#: apps/files/archive.c:863 apps/mail/main.c:2364 apps/mail/main.c:2380
+#: apps/files/archive.c:863 apps/mail/main.c:2474 apps/mail/main.c:2490
 msgid "Encryption"
 msgstr "Κρυπτογράφηση"
 
@@ -4403,16 +4403,16 @@ msgid_plural "Trash: %d items (right click: Empty trash…)"
 msgstr[0] "Κάδος: %d στοιχείο (δεξί κλικ: Άδειασμα κάδου…)"
 msgstr[1] "Κάδος: %d στοιχεία (δεξί κλικ: Άδειασμα κάδου…)"
 
-#: apps/files/main.c:170 apps/mail/main.c:1636
+#: apps/files/main.c:170 apps/mail/main.c:1637
 msgid "Trash: empty"
 msgstr "Κάδος: άδειος"
 
-#: apps/files/main.c:211 apps/mail/main.c:1707
+#: apps/files/main.c:211 apps/mail/main.c:1708
 msgid "Open the trash"
 msgstr "Άνοιγμα του κάδου"
 
 #: apps/files/main.c:212 apps/files/main.c:1372 apps/files/main.c:4202
-#: apps/mail/main.c:1708
+#: apps/mail/main.c:1709
 msgid "Empty trash…"
 msgstr "Άδειασμα κάδου…"
 
@@ -4503,7 +4503,7 @@ msgstr ""
 #: apps/mount/mount.c:597 apps/slynxsys/pages/network.c:120
 #: apps/slynxsys/pages/network.c:387 apps/slynxsys/pages/network.c:401
 #: apps/slynxsys/pages/network.c:610 apps/slynxsys/pages/network.c:624
-#: apps/slynxsys/pages/network.c:635 apps/mail/main.c:1780
+#: apps/slynxsys/pages/network.c:635 apps/mail/main.c:1781
 msgid "Connect"
 msgstr "Σύνδεση"
 
@@ -5113,7 +5113,7 @@ msgstr "Ένας φάκελος ή αρχείο, μετά Enter"
 
 #: apps/files/main.c:4163 apps/slynxsys/pages/aihelp.c:342
 #: apps/slynxsys/pages/network.c:90 apps/slynxsys/pages/network.c:694
-#: apps/slynxsys/pages/pages.c:75 apps/mail/main.c:1294
+#: apps/slynxsys/pages/pages.c:75 apps/mail/main.c:1295
 msgid "Search"
 msgstr "Αναζήτηση"
 
@@ -6067,8 +6067,8 @@ msgid_plural "Delete all %d items in the trash for good?"
 msgstr[0] "Οριστική διαγραφή του %d στοιχείου του κάδου;"
 msgstr[1] "Οριστική διαγραφή και των %d στοιχείων του κάδου;"
 
-#: apps/files/trash.c:506 apps/files/trash.c:507 apps/mail/main.c:1681
-#: apps/mail/main.c:1684
+#: apps/files/trash.c:506 apps/files/trash.c:507 apps/mail/main.c:1682
+#: apps/mail/main.c:1685
 msgid "Empty trash"
 msgstr "Άδειασμα κάδου"
 
@@ -6945,8 +6945,8 @@ msgstr "tun (το συνηθισμένο)"
 
 #: apps/slynxsys/conndlg.c:55 apps/slynxsys/pages/pages.c:106
 #: apps/slynxsys/pages/remote.c:485 apps/slynxsys/pages/web.c:635
-#: apps/slynxsys/pages/wireguard.c:428 apps/mail/main.c:2361
-#: apps/mail/main.c:2377
+#: apps/slynxsys/pages/wireguard.c:428 apps/mail/main.c:2471
+#: apps/mail/main.c:2487
 msgid "Server"
 msgstr "Διακομιστής"
 
@@ -6957,7 +6957,7 @@ msgstr "vpn.example.com (πολλοί: a, b)"
 #. TRANSLATORS: the port the SSH server listens on
 #: apps/slynxsys/conndlg.c:56 apps/slynxsys/pages/firewall.c:313
 #: apps/slynxsys/pages/ports.c:253 apps/slynxsys/pages/remote.c:392
-#: apps/slynxsys/pages/ssh.c:228 apps/mail/main.c:2362 apps/mail/main.c:2378
+#: apps/slynxsys/pages/ssh.c:228 apps/mail/main.c:2472 apps/mail/main.c:2488
 msgid "Port"
 msgstr "Θύρα"
 
@@ -6989,7 +6989,7 @@ msgstr "Το πιστοποιητικό σας"
 msgid "Your key"
 msgstr "Το κλειδί σας"
 
-#: apps/slynxsys/conndlg.c:62 apps/mail/main.c:2369 apps/mail/main.c:2382
+#: apps/slynxsys/conndlg.c:62 apps/mail/main.c:2479 apps/mail/main.c:2492
 msgid "User name"
 msgstr "Όνομα χρήστη"
 
@@ -7033,7 +7033,7 @@ msgstr "Συσκευή"
 #: apps/slynxsys/pages/keyring.c:681 apps/slynxsys/pages/vault.c:406
 #: apps/slynxsys/pages/vault.c:540 apps/slynxsys/pages/remote.c:390
 #: apps/slynxsys/pages/wireguard.c:334 apps/slynxsys/pages/wireguard.c:338
-#: apps/slynxsys/tooldlg.c:280 apps/mail/main.c:2359
+#: apps/slynxsys/tooldlg.c:280 apps/mail/main.c:2469
 msgid "Address"
 msgstr "Διεύθυνση"
 
@@ -8167,7 +8167,7 @@ msgstr ""
 #: apps/slynxsys/pages/input.c:417 apps/slynxsys/pages/ssh.c:356
 #: apps/slynxsys/pages/ssh.c:373 apps/slynxsys/pages/ssh.c:882
 #: apps/slynxsys/pages/ssh.c:1082 apps/slynxsys/pages/ssh.c:1117
-#: apps/mail/main.c:2321
+#: apps/mail/main.c:2431
 msgid "Remove"
 msgstr "Αφαίρεση"
 
@@ -11936,7 +11936,7 @@ msgstr "Ένα ρητό (fortune)"
 msgid "The MOTD (/etc/motd)"
 msgstr "Το MOTD (/etc/motd)"
 
-#: apps/slynxsys/pages/programs.c:775 apps/mail/main.c:389 apps/mail/main.c:390
+#: apps/slynxsys/pages/programs.c:775 apps/mail/main.c:390 apps/mail/main.c:391
 msgid "From"
 msgstr "Από"
 
@@ -12572,7 +12572,7 @@ msgstr "Περιστροφή"
 msgid "XRandR shows no connected screen here."
 msgstr "Το XRandR δεν δείχνει καμία συνδεδεμένη οθόνη εδώ."
 
-#: apps/slynxsys/pages/screen.c:646 apps/mail/main.c:1413
+#: apps/slynxsys/pages/screen.c:646 apps/mail/main.c:1414
 msgid "Keep it"
 msgstr "Διατήρηση"
 
@@ -15349,118 +15349,118 @@ msgstr "Εύρεση στο κείμενο (F3: το επόμενο)"
 msgid "empty: drag programs here"
 msgstr "κενό: σύρετε προγράμματα εδώ"
 
-#: apps/mail/main.c:199
+#: apps/mail/main.c:200
 #, c-format
 msgid "%d mails; the newest %d shown (search for older ones)."
 msgstr "%d μηνύματα· φαίνονται τα %d νεότερα (αναζητήστε για παλαιότερα)."
 
-#: apps/mail/main.c:201
+#: apps/mail/main.c:202
 #, c-format
 msgid "%d mail."
 msgid_plural "%d mails."
 msgstr[0] "%d μήνυμα."
 msgstr[1] "%d μηνύματα."
 
-#: apps/mail/main.c:241 apps/mail/imap.c:551
+#: apps/mail/main.c:242 apps/mail/imap.c:576
 msgid "Inbox"
 msgstr "Εισερχόμενα"
 
-#: apps/mail/main.c:242
+#: apps/mail/main.c:243
 msgid "Sent"
 msgstr "Απεσταλμένα"
 
-#: apps/mail/main.c:243
+#: apps/mail/main.c:244
 msgid "Drafts"
 msgstr "Πρόχειρα"
 
-#: apps/mail/main.c:244
+#: apps/mail/main.c:245
 msgid "Archive"
 msgstr "Αρχείο"
 
-#: apps/mail/main.c:245
+#: apps/mail/main.c:246
 msgid "Junk"
 msgstr "Ανεπιθύμητα"
 
-#: apps/mail/main.c:261
+#: apps/mail/main.c:262
 msgid "All mailboxes"
 msgstr "Όλα τα γραμματοκιβώτια"
 
-#: apps/mail/main.c:284
+#: apps/mail/main.c:285
 msgid "All folders"
 msgstr "Όλοι οι φάκελοι"
 
-#: apps/mail/main.c:389
+#: apps/mail/main.c:390
 msgid "Mailbox"
 msgstr "Γραμματοκιβώτιο"
 
-#: apps/mail/main.c:389 apps/mail/main.c:390
+#: apps/mail/main.c:390 apps/mail/main.c:391
 msgid "Subject"
 msgstr "Θέμα"
 
-#: apps/mail/main.c:404 apps/mail/main.c:499 apps/mail/main.c:915
-#: apps/mail/main.c:923
+#: apps/mail/main.c:405 apps/mail/main.c:500 apps/mail/main.c:916
+#: apps/mail/main.c:924
 msgid "(no subject)"
 msgstr "(χωρίς θέμα)"
 
-#: apps/mail/main.c:418
+#: apps/mail/main.c:419
 msgid "Important (star)"
 msgstr "Σημαντικό (αστέρι)"
 
-#: apps/mail/main.c:418
+#: apps/mail/main.c:419
 msgid "Spam: delete it, and its sender's mail from now on"
 msgstr ""
 "Ανεπιθύμητο: διαγραφή, και η αλληλογραφία του αποστολέα από τώρα και πέρα"
 
-#: apps/mail/main.c:419
+#: apps/mail/main.c:420
 msgid "Delete now"
 msgstr "Διαγραφή τώρα"
 
-#: apps/mail/main.c:504 apps/mail/main.c:518 apps/mail/main.c:925
+#: apps/mail/main.c:505 apps/mail/main.c:519 apps/mail/main.c:926
 #: apps/mail/compose.c:942 apps/mail/compose.c:981
 msgid "From:"
 msgstr "Από:"
 
-#: apps/mail/main.c:504 apps/mail/main.c:521 apps/mail/main.c:933
+#: apps/mail/main.c:505 apps/mail/main.c:522 apps/mail/main.c:934
 #: apps/mail/compose.c:981
 msgid "Date:"
 msgstr "Ημερομηνία:"
 
-#: apps/mail/main.c:506
+#: apps/mail/main.c:507
 msgid "Loading…"
 msgstr "Φόρτωση…"
 
-#: apps/mail/main.c:518 apps/mail/main.c:929 apps/mail/compose.c:944
+#: apps/mail/main.c:519 apps/mail/main.c:930 apps/mail/compose.c:944
 #: apps/mail/compose.c:981
 msgid "To:"
 msgstr "Προς:"
 
-#: apps/mail/main.c:520 apps/mail/compose.c:946
+#: apps/mail/main.c:521 apps/mail/compose.c:946
 msgid "Cc:"
 msgstr "Κοιν.:"
 
-#: apps/mail/main.c:536
+#: apps/mail/main.c:537
 msgid "Save into Downloads"
 msgstr "Αποθήκευση στα Downloads"
 
-#: apps/mail/main.c:542
+#: apps/mail/main.c:543
 msgid "(no text)"
 msgstr "(χωρίς κείμενο)"
 
-#: apps/mail/main.c:600
+#: apps/mail/main.c:601
 #, c-format
 msgid "Saved in Downloads: %s"
 msgstr "Αποθηκεύτηκε στα Downloads: %s"
 
-#: apps/mail/main.c:602
+#: apps/mail/main.c:603
 #, c-format
 msgid "Couldn't save it in %s."
 msgstr "Δεν αποθηκεύτηκε στο %s."
 
-#: apps/mail/main.c:737 apps/mail/main.c:894
+#: apps/mail/main.c:738 apps/mail/main.c:895
 msgid "Couldn't make a copy to open."
 msgstr "Δεν έγινε αντίγραφο για άνοιγμα."
 
-#: apps/mail/main.c:756
+#: apps/mail/main.c:757
 #, c-format
 msgid ""
 "“%s” is a program or a script (%s): slynxmail doesn't open those. Save it "
@@ -15469,40 +15469,40 @@ msgstr ""
 "Το «%s» είναι πρόγραμμα ή σενάριο (%s): το slynxmail δεν τα ανοίγει. "
 "Αποθηκεύστε το στα Downloads αν το εμπιστεύεστε."
 
-#: apps/mail/main.c:763
+#: apps/mail/main.c:764
 #, c-format
 msgid "“%s” is really %s: opened as that."
 msgstr "Το «%s» είναι στην πραγματικότητα %s: άνοιξε ως τέτοιο."
 
-#: apps/mail/main.c:782
+#: apps/mail/main.c:783
 #, c-format
 msgid "No program here opens %s. Save it into Downloads (⤓)."
 msgstr "Κανένα πρόγραμμα εδώ δεν ανοίγει %s. Αποθηκεύστε το στα Downloads (⤓)."
 
-#: apps/mail/main.c:958
+#: apps/mail/main.c:959
 msgid "As HTML needs Firefox (or Chromium, slynxsys → Programs → slynxmail)."
 msgstr ""
 "Το «Ως HTML» χρειάζεται Firefox (ή Chromium, slynxsys → Προγράμματα → "
 "slynxmail)."
 
-#: apps/mail/main.c:1038
+#: apps/mail/main.c:1039
 #, c-format
 msgid "Write to %s"
 msgstr "Γράψτε στο %s"
 
-#: apps/mail/main.c:1040
+#: apps/mail/main.c:1041
 msgid "Copy address"
 msgstr "Αντιγραφή διεύθυνσης"
 
-#: apps/mail/main.c:1058
+#: apps/mail/main.c:1059
 msgid "Copy link"
 msgstr "Αντιγραφή συνδέσμου"
 
-#: apps/mail/main.c:1086 apps/mail/main.c:1126
+#: apps/mail/main.c:1087 apps/mail/main.c:1127
 msgid "Open in your browser?"
 msgstr "Άνοιγμα στον φυλλομετρητή σας;"
 
-#: apps/mail/main.c:1087 apps/mail/main.c:1127
+#: apps/mail/main.c:1088 apps/mail/main.c:1128
 msgid ""
 "\n"
 "\n"
@@ -15514,7 +15514,7 @@ msgstr ""
 "Προσοχή: κάτι στέκεται πριν από το όνομα (ένας χρήστης και @): το όνομα "
 "είναι ό,τι ακολουθεί."
 
-#: apps/mail/main.c:1088 apps/mail/main.c:1128
+#: apps/mail/main.c:1089 apps/mail/main.c:1129
 msgid ""
 "\n"
 "\n"
@@ -15524,23 +15524,23 @@ msgstr ""
 "\n"
 "Προσοχή: γράμματα από άλλα αλφάβητα στο όνομα. Κοιτάξτε το προσεκτικά."
 
-#: apps/mail/main.c:1096 apps/mail/main.c:1130
+#: apps/mail/main.c:1097 apps/mail/main.c:1131
 msgid "A link from a mail"
 msgstr "Ένας σύνδεσμος από μήνυμα"
 
-#: apps/mail/main.c:1231
+#: apps/mail/main.c:1232
 msgid "its mail into Junk"
 msgstr "η αλληλογραφία του στα Ανεπιθύμητα"
 
-#: apps/mail/main.c:1232
+#: apps/mail/main.c:1233
 msgid "deleted as it comes"
 msgstr "διαγράφεται μόλις έρχεται"
 
-#: apps/mail/main.c:1238
+#: apps/mail/main.c:1239
 msgid "Off the list"
 msgstr "Εκτός λίστας"
 
-#: apps/mail/main.c:1242
+#: apps/mail/main.c:1243
 #, c-format
 msgid ""
 "%d entry. Spam (⊘) puts a sender here: the address, and its domain for Junk."
@@ -15554,52 +15554,52 @@ msgstr[1] ""
 "%d καταχωρίσεις. Το Ανεπιθύμητο (⊘) βάζει εδώ έναν αποστολέα: τη διεύθυνση, "
 "και τον τομέα του για τα Ανεπιθύμητα."
 
-#: apps/mail/main.c:1292
+#: apps/mail/main.c:1293
 msgid "Spam list"
 msgstr "Λίστα ανεπιθύμητων"
 
-#: apps/mail/main.c:1300
+#: apps/mail/main.c:1301
 msgid "Sender"
 msgstr "Αποστολέας"
 
-#: apps/mail/main.c:1300
+#: apps/mail/main.c:1301
 msgid "What happens"
 msgstr "Τι γίνεται"
 
-#: apps/mail/main.c:1408
+#: apps/mail/main.c:1409
 msgid "This mail is starred (important). Spam all the same, and delete it?"
 msgstr ""
 "Αυτό το μήνυμα έχει αστέρι (σημαντικό). Ανεπιθύμητο παρ’ όλα αυτά, και "
 "διαγραφή;"
 
-#: apps/mail/main.c:1409
+#: apps/mail/main.c:1410
 msgid "This mail is starred (important). Delete it all the same?"
 msgstr "Αυτό το μήνυμα έχει αστέρι (σημαντικό). Διαγραφή παρ’ όλα αυτά;"
 
-#: apps/mail/main.c:1411
+#: apps/mail/main.c:1412
 #, c-format
 msgid "%d of them is starred (important). Delete it too?"
 msgid_plural "%d of them are starred (important). Delete those too?"
 msgstr[0] "%d από αυτά έχει αστέρι (σημαντικό). Διαγραφή κι αυτού;"
 msgstr[1] "%d από αυτά έχουν αστέρι (σημαντικά). Διαγραφή κι αυτών;"
 
-#: apps/mail/main.c:1413
+#: apps/mail/main.c:1414
 msgid "Keep them"
 msgstr "Κράτησέ τα"
 
-#: apps/mail/main.c:1413
+#: apps/mail/main.c:1414
 msgid "Delete it"
 msgstr "Διαγραφή"
 
-#: apps/mail/main.c:1413
+#: apps/mail/main.c:1414
 msgid "Delete them too"
 msgstr "Διαγραφή κι αυτών"
 
-#: apps/mail/main.c:1416
+#: apps/mail/main.c:1417
 msgid "Starred"
 msgstr "Με αστέρι"
 
-#: apps/mail/main.c:1472
+#: apps/mail/main.c:1473
 #, c-format
 msgid ""
 "%s is spam now: its mail is deleted as it comes; other mail from %s goes "
@@ -15608,7 +15608,7 @@ msgstr ""
 "Το %s είναι πλέον ανεπιθύμητο: η αλληλογραφία του διαγράφεται μόλις έρχεται· "
 "άλλη αλληλογραφία από το %s πάει στα Ανεπιθύμητα."
 
-#: apps/mail/main.c:1475
+#: apps/mail/main.c:1476
 #, c-format
 msgid ""
 "%s is spam now: its mail is deleted as it comes (only this address: %s is "
@@ -15617,139 +15617,139 @@ msgstr ""
 "Το %s είναι πλέον ανεπιθύμητο: η αλληλογραφία του διαγράφεται μόλις έρχεται "
 "(μόνο αυτή η διεύθυνση: το %s μένει)."
 
-#: apps/mail/main.c:1478
+#: apps/mail/main.c:1479
 #, c-format
 msgid "%s is spam now: deleted, and so is all mail from it from now on."
 msgstr ""
 "Το %s είναι πλέον ανεπιθύμητο: διαγράφηκε, όπως και κάθε μήνυμα από εκεί από "
 "τώρα και πέρα."
 
-#: apps/mail/main.c:1480
+#: apps/mail/main.c:1481
 #, c-format
 msgid "%d sender is spam now."
 msgid_plural "%d senders are spam now."
 msgstr[0] "%d αποστολέας είναι πλέον ανεπιθύμητος."
 msgstr[1] "%d αποστολείς είναι πλέον ανεπιθύμητοι."
 
-#: apps/mail/main.c:1483
+#: apps/mail/main.c:1484
 #, c-format
 msgid "%d mail into the archive."
 msgid_plural "%d mails into the archive."
 msgstr[0] "%d μήνυμα στο αρχείο."
 msgstr[1] "%d μηνύματα στο αρχείο."
 
-#: apps/mail/main.c:1485
+#: apps/mail/main.c:1486
 #, c-format
 msgid "%d mail deleted."
 msgid_plural "%d mails deleted."
 msgstr[0] "%d μήνυμα διαγράφηκε."
 msgstr[1] "%d μηνύματα διαγράφηκαν."
 
-#: apps/mail/main.c:1520
+#: apps/mail/main.c:1521
 msgid "Reply\tCtrl+R"
 msgstr "Απάντηση\tCtrl+R"
 
-#: apps/mail/main.c:1521
+#: apps/mail/main.c:1522
 msgid "Reply all\tCtrl+Shift+R"
 msgstr "Απάντηση σε όλους\tCtrl+Shift+R"
 
-#: apps/mail/main.c:1522
+#: apps/mail/main.c:1523
 msgid "Forward\tCtrl+L"
 msgstr "Προώθηση\tCtrl+L"
 
-#: apps/mail/main.c:1523
+#: apps/mail/main.c:1524
 msgid "Source in slynxedit"
 msgstr "Πηγή στο slynxedit"
 
-#: apps/mail/main.c:1529
+#: apps/mail/main.c:1530
 msgid "Not important any more"
 msgstr "Όχι πια σημαντικό"
 
-#: apps/mail/main.c:1529
+#: apps/mail/main.c:1530
 msgid "Important ★"
 msgstr "Σημαντικό ★"
 
-#: apps/mail/main.c:1531
+#: apps/mail/main.c:1532
 msgid "Mark as read"
 msgstr "Σήμανση ως αναγνωσμένο"
 
-#: apps/mail/main.c:1531
+#: apps/mail/main.c:1532
 msgid "Mark them as read"
 msgstr "Σήμανση ως αναγνωσμένα"
 
-#: apps/mail/main.c:1533
+#: apps/mail/main.c:1534
 msgid "Mark as unread"
 msgstr "Σήμανση ως αδιάβαστο"
 
-#: apps/mail/main.c:1533
+#: apps/mail/main.c:1534
 msgid "Mark them as unread"
 msgstr "Σήμανση ως αδιάβαστα"
 
-#: apps/mail/main.c:1535
+#: apps/mail/main.c:1536
 msgid "Archive\tA"
 msgstr "Αρχειοθέτηση\tA"
 
-#: apps/mail/main.c:1537
+#: apps/mail/main.c:1538
 #, c-format
 msgid "Archive %d mail\tA"
 msgid_plural "Archive %d mails\tA"
 msgstr[0] "Αρχειοθέτηση %d μηνύματος\tA"
 msgstr[1] "Αρχειοθέτηση %d μηνυμάτων\tA"
 
-#: apps/mail/main.c:1541
+#: apps/mail/main.c:1542
 msgid "Delete now\tDel"
 msgstr "Διαγραφή τώρα\tDel"
 
-#: apps/mail/main.c:1543
+#: apps/mail/main.c:1544
 #, c-format
 msgid "Delete %d mail now\tDel"
 msgid_plural "Delete %d mails now\tDel"
 msgstr[0] "Διαγραφή %d μηνύματος τώρα\tDel"
 msgstr[1] "Διαγραφή %d μηνυμάτων τώρα\tDel"
 
-#: apps/mail/main.c:1546
+#: apps/mail/main.c:1547
 msgid "Spam: delete it, and all mail from this sender from now on"
 msgstr ""
 "Ανεπιθύμητο: διαγραφή του, και κάθε μηνύματος από αυτόν τον αποστολέα από "
 "τώρα και πέρα"
 
-#: apps/mail/main.c:1547
+#: apps/mail/main.c:1548
 msgid "Spam: delete them, and all mail from these senders from now on"
 msgstr ""
 "Ανεπιθύμητα: διαγραφή τους, και κάθε μηνύματος από αυτούς τους αποστολείς "
 "από τώρα και πέρα"
 
-#: apps/mail/main.c:1633
+#: apps/mail/main.c:1634
 #, c-format
 msgid "Trash: %d mail (right click: Empty trash…)"
 msgid_plural "Trash: %d mails (right click: Empty trash…)"
 msgstr[0] "Κάδος: %d μήνυμα (δεξί κλικ: Άδειασμα κάδου…)"
 msgstr[1] "Κάδος: %d μηνύματα (δεξί κλικ: Άδειασμα κάδου…)"
 
-#: apps/mail/main.c:1663
+#: apps/mail/main.c:1664
 msgid "Emptying the Trash…"
 msgstr "Άδειασμα του κάδου…"
 
-#: apps/mail/main.c:1678
+#: apps/mail/main.c:1679
 #, c-format
 msgid " %d starred one stays."
 msgid_plural " %d starred ones stay."
 msgstr[0] " %d με αστέρι μένει."
 msgstr[1] " %d με αστέρι μένουν."
 
-#: apps/mail/main.c:1679
+#: apps/mail/main.c:1680
 #, c-format
 msgid "Delete %d mail in the Trash for good?%s"
 msgid_plural "Delete %d mails in the Trash for good?%s"
 msgstr[0] "Οριστική διαγραφή %d μηνύματος στον κάδο;%s"
 msgstr[1] "Οριστική διαγραφή %d μηνυμάτων στον κάδο;%s"
 
-#: apps/mail/main.c:1739
+#: apps/mail/main.c:1740
 #, c-format
 msgid "%s: no password in the keyring (Mailboxes ▾ → %s)"
 msgstr "%s: κανένας κωδικός στην κλειδοθήκη (Γραμματοκιβώτια ▾ → %s)"
 
-#: apps/mail/main.c:1777
+#: apps/mail/main.c:1778
 #, c-format
 msgid ""
 "The password for %s:\n"
@@ -15758,36 +15758,36 @@ msgstr ""
 "Ο κωδικός για το %s:\n"
 "%s στο %s"
 
-#: apps/mail/main.c:1868
+#: apps/mail/main.c:1869
 #, c-format
 msgid "New mail from %s"
 msgstr "Νέο μήνυμα από %s"
 
-#: apps/mail/main.c:1870
+#: apps/mail/main.c:1871
 #, c-format
 msgid "%d new mail"
 msgid_plural "%d new mails"
 msgstr[0] "%d νέο μήνυμα"
 msgstr[1] "%d νέα μηνύματα"
 
-#: apps/mail/main.c:2016 apps/mail/main.c:2766
+#: apps/mail/main.c:2023 apps/mail/main.c:2878
 msgid "Add a mailbox…"
 msgstr "Προσθήκη γραμματοκιβωτίου…"
 
-#: apps/mail/main.c:2017 apps/mail/main.c:2764
+#: apps/mail/main.c:2024 apps/mail/main.c:2876
 msgid "From Thunderbird"
 msgstr "Από το Thunderbird"
 
-#: apps/mail/main.c:2019
+#: apps/mail/main.c:2026
 msgid "Spam list…"
 msgstr "Λίστα ανεπιθύμητων…"
 
-#: apps/mail/main.c:2234
+#: apps/mail/main.c:2248
 msgid "The incoming server, its port and your user name are needed."
 msgstr ""
 "Χρειάζονται ο διακομιστής εισερχομένων, η θύρα του και το όνομα χρήστη σας."
 
-#: apps/mail/main.c:2239
+#: apps/mail/main.c:2253
 msgid ""
 "Without encryption only to this computer: your password would go over the "
 "network readable."
@@ -15795,15 +15795,37 @@ msgstr ""
 "Χωρίς κρυπτογράφηση μόνο προς αυτόν τον υπολογιστή: ο κωδικός σας θα "
 "περνούσε αναγνώσιμος από το δίκτυο."
 
-#: apps/mail/main.c:2271
+#: apps/mail/main.c:2274
+msgid "Incoming: logged in."
+msgstr "Εισερχόμενα: συνδέθηκε."
+
+#: apps/mail/main.c:2276
+#, c-format
+msgid "Incoming: %.170s"
+msgstr "Εισερχόμενα: %.170s"
+
+#: apps/mail/main.c:2281
+msgid "Outgoing: logged in."
+msgstr "Εξερχόμενα: συνδέθηκε."
+
+#: apps/mail/main.c:2283
+#, c-format
+msgid "Outgoing: %.170s"
+msgstr "Εξερχόμενα: %.170s"
+
+#: apps/mail/main.c:2328
+msgid "Type the password first."
+msgstr "Πληκτρολογήστε πρώτα τον κωδικό."
+
+#: apps/mail/main.c:2381
 msgid "Couldn't write ~/.config/slynx/mail."
 msgstr "Δεν γράφτηκε το ~/.config/slynx/mail."
 
-#: apps/mail/main.c:2276
+#: apps/mail/main.c:2386
 msgid "The password is kept until slynxmail closes, then asked for again."
 msgstr "Ο κωδικός κρατιέται μέχρι να κλείσει το slynxmail, μετά ζητείται ξανά."
 
-#: apps/mail/main.c:2319
+#: apps/mail/main.c:2429
 #, c-format
 msgid ""
 "Remove %s from slynxmail? Its mail stays on the server; its copy here and "
@@ -15812,111 +15834,115 @@ msgstr ""
 "Αφαίρεση του %s από το slynxmail; Τα μηνύματα μένουν στον διακομιστή· το "
 "αντίγραφο εδώ και οι κωδικοί στην κλειδοθήκη φεύγουν."
 
-#: apps/mail/main.c:2324
+#: apps/mail/main.c:2434
 msgid "Remove a mailbox"
 msgstr "Αφαίρεση γραμματοκιβωτίου"
 
-#: apps/mail/main.c:2349
+#: apps/mail/main.c:2459
 msgid "A new mailbox"
 msgstr "Νέο γραμματοκιβώτιο"
 
-#: apps/mail/main.c:2357
+#: apps/mail/main.c:2467
 msgid "as the list shows it"
 msgstr "όπως το δείχνει η λίστα"
 
-#: apps/mail/main.c:2358
+#: apps/mail/main.c:2468
 msgid "Your name"
 msgstr "Το όνομά σας"
 
-#: apps/mail/main.c:2360
+#: apps/mail/main.c:2470
 msgid "Incoming (IMAP)"
 msgstr "Εισερχόμενα (IMAP)"
 
-#: apps/mail/main.c:2365
+#: apps/mail/main.c:2475
 msgid "SSL/TLS"
 msgstr "SSL/TLS"
 
-#: apps/mail/main.c:2366
+#: apps/mail/main.c:2476
 msgid "STARTTLS"
 msgstr "STARTTLS"
 
-#: apps/mail/main.c:2367
+#: apps/mail/main.c:2477
 msgid "None (this computer only)"
 msgstr "Καμία (μόνο αυτός ο υπολογιστής)"
 
-#: apps/mail/main.c:2373 apps/mail/main.c:2386
+#: apps/mail/main.c:2483 apps/mail/main.c:2496
 msgid "kept until slynxmail closes (type to change)"
 msgstr "κρατιέται μέχρι να κλείσει το slynxmail (πληκτρολογήστε για αλλαγή)"
 
-#: apps/mail/main.c:2374 apps/mail/main.c:2387
+#: apps/mail/main.c:2484 apps/mail/main.c:2497
 msgid "in the keyring (type to change)"
 msgstr "στην κλειδοθήκη (πληκτρολογήστε για αλλαγή)"
 
-#: apps/mail/main.c:2376
+#: apps/mail/main.c:2486
 msgid "Outgoing (SMTP), for sending"
 msgstr "Εξερχόμενα (SMTP), για αποστολή"
 
-#: apps/mail/main.c:2382 apps/mail/main.c:2387
+#: apps/mail/main.c:2492 apps/mail/main.c:2497
 msgid "empty: the same"
 msgstr "κενό: το ίδιο"
 
-#: apps/mail/main.c:2392
+#: apps/mail/main.c:2502
 msgid "Show or hide the password"
 msgstr "Εμφάνιση ή απόκρυψη του κωδικού"
 
-#: apps/mail/main.c:2399
+#: apps/mail/main.c:2509
 msgid "Open the keyring"
 msgstr "Άνοιγμα της κλειδοθήκης"
 
-#: apps/mail/main.c:2403
+#: apps/mail/main.c:2513
 msgid "Signature"
 msgstr "Υπογραφή"
 
-#: apps/mail/main.c:2411
+#: apps/mail/main.c:2521
+msgid "Check connection"
+msgstr "Έλεγχος σύνδεσης"
+
+#: apps/mail/main.c:2523
 msgid "Remove this mailbox"
 msgstr "Αφαίρεση αυτού του γραμματοκιβωτίου"
 
-#: apps/mail/main.c:2701
+#: apps/mail/main.c:2813
 msgid "Unread"
 msgstr "Αδιάβαστα"
 
-#: apps/mail/main.c:2703
+#: apps/mail/main.c:2815
 msgid "Search: sender, receiver, subject"
 msgstr "Αναζήτηση: αποστολέας, παραλήπτης, θέμα"
 
-#: apps/mail/main.c:2713
+#: apps/mail/main.c:2825
 msgid "A new mail (Ctrl+N)"
 msgstr "Νέο μήνυμα (Ctrl+N)"
 
-#: apps/mail/main.c:2714 apps/mail/compose.c:926
+#: apps/mail/main.c:2826 apps/mail/compose.c:926
 msgid "Reply"
 msgstr "Απάντηση"
 
-#: apps/mail/main.c:2716
+#: apps/mail/main.c:2828
 msgid "Ctrl+R"
 msgstr "Ctrl+R"
 
-#: apps/mail/main.c:2717
+#: apps/mail/main.c:2829
 msgid "Reply all"
 msgstr "Απάντηση σε όλους"
 
-#: apps/mail/main.c:2719
+#: apps/mail/main.c:2831
 msgid "Ctrl+Shift+R"
 msgstr "Ctrl+Shift+R"
 
-#: apps/mail/main.c:2720 apps/mail/compose.c:926
+#: apps/mail/main.c:2832 apps/mail/compose.c:926
 msgid "Forward"
 msgstr "Προώθηση"
 
-#: apps/mail/main.c:2722
+#: apps/mail/main.c:2834
 msgid "Ctrl+L"
 msgstr "Ctrl+L"
 
-#: apps/mail/main.c:2723
+#: apps/mail/main.c:2835
 msgid "Private HTML"
 msgstr "Ιδιωτικό HTML"
 
-#: apps/mail/main.c:2725
+#: apps/mail/main.c:2837
 msgid ""
 "The mail as its sender made it, in a locked browser window: no JavaScript, "
 "nothing loaded from the web"
@@ -15924,11 +15950,11 @@ msgstr ""
 "Το μήνυμα όπως το έφτιαξε ο αποστολέας του, σε κλειδωμένο παράθυρο "
 "φυλλομετρητή: χωρίς JavaScript, τίποτα από το διαδίκτυο"
 
-#: apps/mail/main.c:2727
+#: apps/mail/main.c:2839
 msgid "HTML full"
 msgstr "Πλήρες HTML"
 
-#: apps/mail/main.c:2729
+#: apps/mail/main.c:2841
 msgid ""
 "The same, with its pictures from the web (only pictures, still no "
 "JavaScript): the sender learns you opened it"
@@ -15936,19 +15962,19 @@ msgstr ""
 "Το ίδιο, με τις εικόνες του από το διαδίκτυο (μόνο εικόνες, πάλι χωρίς "
 "JavaScript): ο αποστολέας μαθαίνει ότι το ανοίξατε"
 
-#: apps/mail/main.c:2731
+#: apps/mail/main.c:2843
 msgid "Sync now"
 msgstr "Συγχρονισμός τώρα"
 
-#: apps/mail/main.c:2733
+#: apps/mail/main.c:2845
 msgid "Fetch new mail now (F5)"
 msgstr "Λήψη νέων μηνυμάτων τώρα (F5)"
 
-#: apps/mail/main.c:2734
+#: apps/mail/main.c:2846
 msgid "Mailboxes ▾"
 msgstr "Γραμματοκιβώτια ▾"
 
-#: apps/mail/main.c:2762
+#: apps/mail/main.c:2874
 msgid ""
 "No mailboxes yet. Bring Thunderbird's in (passwords too, when it has no "
 "primary password), or add one by hand."
@@ -15968,27 +15994,27 @@ msgstr ""
 "ο διακομιστής απέρριψε τη σύνδεση (%.200s)· διορθώστε τον κωδικό, μετά "
 "Ανανέωση"
 
-#: apps/mail/imap.c:811
+#: apps/mail/imap.c:836
 #, c-format
 msgid "%s: %s…"
 msgstr "%s: %s…"
 
-#: apps/mail/imap.c:895
+#: apps/mail/imap.c:920
 #, c-format
 msgid "%s: %s, %d of %d new…"
 msgstr "%s: %s, %d από %d νέα…"
 
-#: apps/mail/imap.c:996
+#: apps/mail/imap.c:1021
 #, c-format
 msgid "%s: the Trash emptied (every %d days)."
 msgstr "%s: ο κάδος άδειασε (κάθε %d ημέρες)."
 
-#: apps/mail/imap.c:1014
+#: apps/mail/imap.c:1039
 #, c-format
 msgid "%s: the connection broke off (%s)"
 msgstr "%s: η σύνδεση κόπηκε (%s)"
 
-#: apps/mail/imap.c:1259
+#: apps/mail/imap.c:1284
 msgid "no connection"
 msgstr "καμία σύνδεση"
 
@@ -16146,7 +16172,7 @@ msgstr "Στις %s, ο/η %s έγραψε:"
 msgid "%s refused the login: %s"
 msgstr "Το %s απέρριψε τη σύνδεση: %s"
 
-#: apps/mail/smtp.c:129
+#: apps/mail/smtp.c:134
 #, c-format
 msgid "%s: not taken (%s)"
 msgstr "%s: δεν έγινε δεκτό (%s)"

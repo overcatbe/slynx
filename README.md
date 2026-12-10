@@ -21,6 +21,9 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.2.1:** slynxmail's **Check connection** in a mailbox's window: incoming and outgoing tried
+> as typed, the answer right there.
+>
 > **New in 0.2.0:**
 > - **slynxedit**: Compare two files in column view (from the one you're in), the words counted at
 >   the bottom when you stop typing, column view's tabs dragged both ways

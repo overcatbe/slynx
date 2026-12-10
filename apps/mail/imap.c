@@ -495,6 +495,31 @@ fail:
     return 0;
 }
 
+/* the mailbox settings' Check connection: connected and logged in with these, then out again; 1 it
+ * worked, else why in err. A worker of its own, for no mailbox (its notes are for nobody) */
+int imap_check(const Account *a, const char *pw, char *err, size_t en)
+{
+    Worker *w = calloc(1, sizeof *w);
+    if (!w) {
+        snprintf(err, en, "out of memory");
+        return 0;
+    }
+    w->i = -1;
+    w->a = *a;
+    mail_copy(w->pw, sizeof w->pw, pw);
+    int ok = connect_(w);
+    if (ok) {
+        cmd(w, NULL, NULL, "LOGOUT");
+        disconnect(w);
+    } else {
+        snprintf(err, en, "%s", *w->err ? w->err : "no answer");
+    }
+    explicit_bzero(w->pw, sizeof w->pw);
+    free(w->line);
+    free(w);
+    return ok;
+}
+
 /* ---- folders ---- */
 static int guess_use(const char *shown)
 {

@@ -171,6 +171,7 @@ enum {                              /* what a worker tells the window, through a
     N_GONE,                         /* folder, uid: deleted on the server */
     N_SENT,                         /* uid: that writing window's mail went out (smtp.c) */
     N_SENDFAIL,                     /* uid: it didn't; text: why */
+    N_CHECKED,                      /* uid: which Check connection; text: what came out */
 };
 typedef struct {
     int kind, acct, folder;
@@ -189,6 +190,7 @@ void imap_seen(int i, const char *folder, unsigned uid, int on);
 void imap_answered(int i, const char *folder, unsigned uid);
 void imap_flagged(int i, const char *folder, unsigned uid, int on);     /* the star: important */
 void imap_empty_trash(int i);               /* its Trash emptied, but for starred mails */
+int imap_check(const Account *a, const char *pw, char *err, size_t en);  /* connect + log in + out: 1 worked */
 void imap_trash_every(int days);            /* emptied by itself every so many days (0: only when asked) */
 void imap_sync_every(int minutes);          /* how often new mail is looked for (5) */
 /* a sent mail into the mailbox's Sent folder (made if it has none), read; raw is copied */
@@ -197,6 +199,7 @@ void imap_append_sent(int i, const char *raw, size_t n);
 void imap_archive(int i, const char *folder, int fi, unsigned uid);
 
 /* ---- smtp.c ---- */
+/* raw NULL: only connected and logged in, then QUIT (Check connection) */
 int smtp_send(const Account *a, const char *pw, const char *from, char *const *rcpt, int nr, const char *raw,
               size_t rn, char *err, size_t en);
 /* the same in a thread; then a Note N_SENT or N_SENDFAIL (uid: id) into fd. 0: not started */

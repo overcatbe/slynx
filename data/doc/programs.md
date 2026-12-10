@@ -351,7 +351,9 @@ you send it yourself. To make it the program for such links, pick it in your bro
 (into the keyring) when Thunderbird has no primary password. POP3 and Local Folders are left out.
 Passwords never go into a file: the keyring keeps them. No keyring running (another desktop, a build
 without slynx-keyring): slynxmail asks for the password at start and keeps it only while it runs.
-The eye beside a password field shows what you typed. Plain IMAP and SMTP with a password; no
+The eye beside a password field shows what you typed. **Check connection** in a mailbox's window
+tries what's in the fields (logs in and out, saves nothing, sends nothing) and says how it went, for
+incoming and outgoing. Plain IMAP and SMTP with a password; no
 Gmail, no Outlook (they want their own logins).
 
 Each mailbox syncs on its own, every 5 minutes (slynxsys → Programs → slynxmail: Look for it every …)

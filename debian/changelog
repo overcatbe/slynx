@@ -1,3 +1,9 @@
+slynx (0.2.1) unstable; urgency=medium
+
+  * slynxmail: Check connection in a mailbox's window.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Thu, 10 Dec 2026 09:51:30 +0200
+
 slynx (0.2.0) unstable; urgency=medium
 
   * slynxedit: Compare two files in column view; words counted at the bottom.

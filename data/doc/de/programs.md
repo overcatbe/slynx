@@ -335,7 +335,9 @@ Passwort), **Postfach hinzufügen** und **Aus Thunderbird**: seine IMAP-Postfäc
 die Passwörter auch (in den Schlüsselbund), wenn Thunderbird kein Hauptpasswort hat. POP3 und
 Lokale Ordner bleiben weg. Passwörter kommen nie in eine Datei: der Schlüsselbund hält sie. Läuft kein Schlüsselbund (ein anderer
 Desktop, ein Build ohne slynx-keyring), fragt slynxmail beim Start nach dem Passwort und behält es nur, solange es
-läuft. Das Auge neben einem Passwortfeld zeigt, was du getippt hast. Einfaches
+läuft. Das Auge neben einem Passwortfeld zeigt, was du getippt hast. **Verbindung prüfen** im Fenster eines
+Postfachs probiert, was in den Feldern steht (meldet sich an und ab, speichert nichts, sendet nichts),
+und sagt, wie es ging, für Eingang und Ausgang. Einfaches
 IMAP und SMTP mit Passwort; kein Gmail, kein Outlook (die wollen ihre eigenen Anmeldungen).
 
 Jedes Postfach gleicht sich selbst ab, alle 5 Minuten (slynxsys → Programme → slynxmail: Nachsehen
