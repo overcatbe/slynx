@@ -21,16 +21,16 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
-> **New in 0.1.9:**
-> - **slynxmail**: your mail, simple: every mailbox in one list, spam out for good, HTML mails in a
->   locked browser window, Bcc, addresses that suggest themselves, mailto: links
-> - **slynxcal**: the year in a window, your own lists of dates (birthdays with their age), .ics in
->   and out; the month on the clock shows them
-> - **slynxdisk**: an ISO onto a USB stick, checked after
-> - **Writing** without line numbers: undo, find, links as you type (slynxmail, AIcoveSX)
-> - **GTK and Qt**: slynx's colours for Krita and co., slynx's icons coloured for GTK
-> - a lupe in every search field; slynxcontrol sorted by dragging; slynxbar's music title scrolls;
->   slynx-clean comes with slynx; fixes
+> **New in 0.2.0:**
+> - **slynxedit**: Compare two files in column view (from the one you're in), the words counted at
+>   the bottom when you stop typing, column view's tabs dragged both ways
+> - **slynxmail**: works without a keyring (the password asked for, kept in memory), the eye on
+>   password fields, how often it looks for mail, new-mail notifications (also only from people you
+>   wrote to)
+> - **The keyring** on Slackware 15.0 (OpenSSL 1.1.1 with libargon2, the same files as on -current),
+>   "Activate slynx keyring", and it says why a password wasn't kept
+> - **millerSX**: network disks' trash in the background, Compare older-first with Swap sides and
+>   Save as .diff
 >
 > Everything before: [releases](https://github.com/overcatbe/slynx/releases) and
 > [docs/changes.md](docs/changes.md).
@@ -146,11 +146,12 @@ Early days. What is there:
 ## Install on Slackware
 
 Made and used on **Slackware-current**. Everything it needs is stock Slackware, nothing from
-SlackBuilds.org. **On Slackware 15.0:** the keyring and slynxvault need OpenSSL 3.2 or newer
-(Argon2id), and 15.0 has 1.1.1. There, build with `meson setup build -Dkeyring=disabled`:
-everything else, without the keyring and slynxvault (polkit's agent, the administrator's password,
-is still there). Nobody has tried that on a real 15.0 yet, so something else may turn up: tell us
-how it goes. The same goes for Debian 12 and Ubuntu 24.04; Debian 13 and Arch are fine.
+SlackBuilds.org. **On Slackware 15.0** (OpenSSL 1.1.1) the keyring and slynxvault take Argon2id
+from libargon2 (`l/argon2`, part of 15.0): the same keys and the same files as on -current, so they
+open after an upgrade. Tested against OpenSSL 1.1.1, not on a real 15.0 yet: tell us how it goes.
+Without libargon2: `meson setup build -Dkeyring=disabled` (everything else; polkit's agent, the
+administrator's password, is still there). The same goes for Debian 12 and Ubuntu 24.04; Debian 13
+and Arch are fine.
 
 ### What it needs
 

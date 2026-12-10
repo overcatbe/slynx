@@ -41,6 +41,7 @@ typedef struct {
     unsigned gen;                   /* its worker's (0: none runs) */
     char state[240];                /* what it does now, or what went wrong */
     int error;
+    int need_pw;                    /* no password anywhere: it's asked for (one window at a time) */
     SxWindow *settings;
 } Box;
 
@@ -86,6 +87,8 @@ static struct {
     int rebuild_at;
     int box_col;                            /* the list has its Mailbox column (-1: not set yet) */
     char said[300];                 /* a message of ours in the status line (saved, imported) */
+    time_t started;                 /* new mail is what arrives after this (not the first sync's) */
+    unsigned told[MAIL_ACCOUNTS];   /* each inbox: the newest mail looked at for a notification */
 } M;
 
 static void rebuild(void);
@@ -1715,12 +1718,15 @@ static void settings_saved(SxApp *a, const char *prog, void *d)
     (void) a, (void) d;
     if (!strcmp(prog, "slynxmail")) {
         imap_trash_every(sx_setting_int("slynxmail", "trash-every", 0, 0, 365));
+        imap_sync_every(sx_setting_int("slynxmail", "check-every", 5, 1, 120));
         *M.trash_icon = 0;
         trash_update();
     }
 }
 
 /* ---- the workers ---- */
+static void ask_next(void);
+
 static void start(int i)
 {
     char pw[512];
@@ -1731,11 +1737,138 @@ static void start(int i)
         imap_stop(i);
         b->error = 1;
         snprintf(b->state, sizeof b->state, _("%s: no password in the keyring (Mailboxes ▾ → %s)"), M.acc[i].name, M.acc[i].name);
+        b->need_pw = 1;                 /* asked for: no keyring has it (or none runs) */
+        ask_next();
         return;
     }
     *b->state = 0;
     b->gen = imap_worker(i, &M.acc[i], pw);
     explicit_bzero(pw, sizeof pw);
+}
+
+/* ---- a password no keyring has: asked for, one mailbox at a time; into the keyring if one takes
+ * it, else kept in memory while slynxmail runs (never on the disk: asked again next time) ---- */
+static int ASKING = -1;                 /* the mailbox asked for now */
+
+static void pw_answer(int button, const char *text, int ticked, void *d)
+{
+    (void) ticked, (void) d;
+    int i = ASKING;
+    ASKING = -1;
+    if (i >= 0 && i < M.na) {
+        M.box[i].need_pw = 0;
+        if (button == 1 && text && *text) {
+            if (!account_password_store(&M.acc[i], 0, text))
+                account_password_keep(&M.acc[i], 0, text);
+            start(i);
+        }
+        status();
+    }
+    ask_next();
+}
+
+static void ask_next(void)
+{
+    if (ASKING >= 0 || !M.win)
+        return;
+    for (int i = 0; i < M.na; i++)
+        if (M.box[i].need_pw) {
+            char text[800];
+            snprintf(text, sizeof text, _("The password for %s:\n%s on %s"), M.acc[i].name, M.acc[i].imap_user,
+                     M.acc[i].imap_host);
+            SxAskOpts o = { .value = "", .select_to = -1, .secret = 1 };
+            const char *b[2] = { _("Cancel"), _("Connect") };
+            ASKING = i;
+            sx_ask_full(M.app, M.win, _("Password"), text, b, 2, &o, pw_answer, NULL);
+            return;
+        }
+}
+
+/* ---- new mail, told (slynxsys → Programs → slynxmail: off, from everyone, only from people you
+ * wrote to): the inbox only, unread, arrived after slynxmail started (not what the first sync brings
+ * from while it was closed), each mail once ---- */
+
+/* addr (lower case) among the receivers of a mail you sent (a Sent folder) */
+static int wrote_to(const char *addr)
+{
+    size_t n = strlen(addr);
+    if (!n)
+        return 0;
+    for (int a = 0; a < M.na; a++)
+        for (int f = 0; f < M.box[a].nf; f++) {
+            if (M.box[a].f[f].use != USE_SENT)
+                continue;
+            for (int i = 0; i < M.box[a].nh[f]; i++) {
+                const char *to = M.box[a].h[f][i].to;
+                for (const char *p = to ? strcasestr(to, addr) : NULL; p; p = strcasestr(p + 1, addr)) {
+                    char before = p > to ? p[-1] : ' ', after = p[n];
+                    if (!isalnum((unsigned char) before) && !strchr("._%+-", before) &&
+                        !isalnum((unsigned char) after) && !strchr("._-", after))
+                        return 1;   /* the whole address, not inside another one */
+                }
+            }
+        }
+    return 0;
+}
+
+/* "Anna <anna@x.org>": the name to show, and the address in lower case */
+static void sender_of(const char *from, char *name, size_t nn, char *addr, size_t an)
+{
+    const char *f = from ? from : "", *lt = strchr(f, '<'), *gt = lt ? strchr(lt, '>') : NULL;
+    *name = 0;
+    if (lt && gt) {
+        snprintf(addr, an, "%.*s", (int) (gt - lt - 1), lt + 1);
+        const char *s = f, *e = lt;
+        while (s < e && (*s == ' ' || *s == '"'))
+            s++;
+        while (e > s && (e[-1] == ' ' || e[-1] == '"'))
+            e--;
+        snprintf(name, nn, "%.*s", (int) (e - s), s);
+    } else {
+        snprintf(addr, an, "%s", f);
+    }
+    for (char *c = addr; *c; c++)
+        *c = (char) tolower((unsigned char) *c);
+    if (!*name)
+        snprintf(name, nn, "%s", addr);
+}
+
+static void new_mail(int a, int f)
+{
+    Box *b = &M.box[a];
+    const char *mode = sx_setting_get("slynxmail", "notify");
+    int all = mode && !strcmp(mode, "all"), known = mode && !strcmp(mode, "known");
+    unsigned top = M.told[a];
+    int count = 0;
+    char who[256] = "", subject[256] = "";
+    for (int i = 0; i < b->nh[f]; i++) {
+        Head *h = &b->h[f][i];
+        if (h->uid <= M.told[a])
+            continue;                   /* looked at already */
+        if (h->uid > top)
+            top = h->uid;
+        if (!all && !known)
+            continue;                   /* off (the default): only kept up with */
+        if ((h->flags & F_SEEN) || h->date < M.started - 60)
+            continue;                   /* read, or from before slynxmail started */
+        char name[256], addr[256];
+        sender_of(h->from, name, sizeof name, addr, sizeof addr);
+        if (known && !wrote_to(addr))
+            continue;
+        if (!count++) {
+            mail_copy(who, sizeof who, name);
+            mail_copy(subject, sizeof subject, h->subject ? h->subject : "");
+        }
+    }
+    M.told[a] = top;
+    if (!count)
+        return;
+    char summary[400];
+    if (count == 1)
+        snprintf(summary, sizeof summary, _("New mail from %s"), who);
+    else
+        snprintf(summary, sizeof summary, ngettext("%d new mail", "%d new mails", (unsigned long) count), count);
+    sx_notify("slynxmail", "slynxmail", summary, count == 1 ? subject : M.acc[a].name, 0);
 }
 
 static void on_pipe(SxApp *app, void *d)
@@ -1771,6 +1904,8 @@ static void on_pipe(SxApp *app, void *d)
         case N_FOLDER:
             if (n.folder >= 0 && n.folder < b->nf) {
                 load_folder(n.acct, n.folder);
+                if (b->f[n.folder].use == USE_INBOX)
+                    new_mail(n.acct, n.folder);
                 rebuild();
             }
             break;
@@ -1907,6 +2042,8 @@ typedef struct {
     SxWidget *smtp_host, *smtp_port, *smtp_sec, *smtp_user, *smtp_pw;
     SxWidget *h_in, *h_out, *note, *b_remove, *b_save, *sig_lab, *sig;
     SxWidget *eye_in, *eye_out, *grip;      /* the keyring (slynx's only); the signature's height */
+    SxWidget *show_in, *show_out;           /* the eye: the password shown or hidden */
+    int shown[2];                           /* incoming, outgoing: shown as typed */
     int nlab, line_y[3], sig_h, sig_from;   /* the lines over the headings; the signature, in pixels */
 } Set;
 
@@ -1945,9 +2082,14 @@ static void set_layout(SxWindow *w, void *d)
         if (rows[r] == s->imap_sec || rows[r] == s->smtp_sec)
             width = sx_px(a, 280) < fw ? sx_px(a, 280) : fw;
         SxWidget *eye = rows[r] == s->imap_pw ? s->eye_in : rows[r] == s->smtp_pw ? s->eye_out : NULL;
+        SxWidget *show = rows[r] == s->imap_pw ? s->show_in : rows[r] == s->smtp_pw ? s->show_out : NULL;
         if (eye) {                          /* the keyring, beside the password */
             width -= ch + pad / 2;
             sx_widget_place(eye, fx + width + pad / 2, y, ch, ch);
+        }
+        if (show) {                         /* the eye, right beside the field */
+            width -= ch + pad / 2;
+            sx_widget_place(show, fx + width + pad / 2, y, ch, ch);
         }
         sx_widget_place(rows[r], fx, y, width, ch);
         y += ch + pad / 2;
@@ -2034,6 +2176,17 @@ static int keyring_ours(void)
     return on;
 }
 
+/* the eye: the password field shown as you typed it, or as dots again */
+static void on_show(SxWidget *w, void *d)
+{
+    Set *s = d;
+    int k = w == s->show_out;
+    SxWidget *f = k ? s->smtp_pw : s->imap_pw;
+    s->shown[k] = !s->shown[k];
+    sx_entry_secret(f, !s->shown[k]);
+    sx_widget_redraw(f);
+}
+
 static void on_eye(SxWidget *w, void *d)
 {
     (void) w, (void) d;
@@ -2100,18 +2253,27 @@ static void set_save(SxWidget *w, void *d)
     }
     M.acc[s->i] = a;
     const char *pw = sx_entry_get(s->imap_pw), *spw = sx_entry_get(s->smtp_pw);
-    int stored = 1;
-    if (*pw)
-        stored &= account_password_store(&a, 0, pw);
-    if (*spw)
-        stored &= account_password_store(&a, 1, spw);
+    int kept = 0;                       /* no keyring took one: kept in memory, said so */
+    char why[300] = "";
+    if (*pw && !account_password_store(&a, 0, pw)) {
+        snprintf(why, sizeof why, "%s", sx_secret_why());
+        account_password_keep(&a, 0, pw);
+        kept = 1;
+    }
+    if (*spw && !account_password_store(&a, 1, spw)) {
+        snprintf(why, sizeof why, "%s", sx_secret_why());
+        account_password_keep(&a, 1, spw);
+        kept = 1;
+    }
     sx_entry_set(s->imap_pw, "");
     sx_entry_set(s->smtp_pw, "");
-    if (!accounts_save(M.acc, M.na) || !stored) {
-        sx_para_set(s->note, stored ? _("Couldn't write ~/.config/slynx/mail.") : _("The keyring didn't take the password (is it locked?)."));
+    if (!accounts_save(M.acc, M.na)) {
+        sx_para_set(s->note, _("Couldn't write ~/.config/slynx/mail."));
         sx_window_relayout(s->win);
         return;
     }
+    if (kept)
+        snprintf(M.said, sizeof M.said, "%.190s %.100s", why, _("The password is kept until slynxmail closes, then asked for again."));
     unload_box(s->i);
     load_box(s->i);
     start(s->i);
@@ -2207,7 +2369,9 @@ static void settings_open(int i)
     s->imap_user = row(s, _("User name"), a.imap_user, "you@example.org");
     char has[512];
     int got = i >= 0 && account_password(&a, 0, has, sizeof has);
-    s->imap_pw = row(s, _("Password"), "", got ? _("in the keyring (type to change)") : "");
+    int mem = i >= 0 && account_password_kept(&a, 0);
+    s->imap_pw = row(s, _("Password"), "", mem ? _("kept until slynxmail closes (type to change)")
+                                           : got ? _("in the keyring (type to change)") : "");
     sx_entry_secret(s->imap_pw, 1);
     s->h_out = sx_label_new(s->win, _("Outgoing (SMTP), for sending"), SX_LABEL_BOLD);
     s->smtp_host = row(s, _("Server"), a.smtp_host, "mail.example.org");
@@ -2218,13 +2382,21 @@ static void settings_open(int i)
     s->smtp_user = row(s, _("User name"), a.smtp_user, _("empty: the same"));
     got = i >= 0 && account_password(&a, 1, has, sizeof has);
     explicit_bzero(has, sizeof has);
-    s->smtp_pw = row(s, _("Password"), "", got ? _("in the keyring (type to change)") : _("empty: the same"));
+    mem = i >= 0 && account_password_kept(&a, 1);
+    s->smtp_pw = row(s, _("Password"), "", mem ? _("kept until slynxmail closes (type to change)")
+                                           : got ? _("in the keyring (type to change)") : _("empty: the same"));
     sx_entry_secret(s->smtp_pw, 1);
+    SxWidget **shows[] = { &s->show_in, &s->show_out };   /* the eye: what you typed, shown or hidden */
+    for (int k = 0; k < 2; k++) {
+        *shows[k] = sx_button_new(s->win, "", SX_BUTTON_NORMAL);
+        sx_button_set_icon(*shows[k], "view-reveal", _("Show or hide the password"));
+        sx_widget_on_change(*shows[k], on_show, s);
+    }
     if (keyring_ours()) {
         SxWidget **eyes[] = { &s->eye_in, &s->eye_out };
         for (int k = 0; k < 2; k++) {
             *eyes[k] = sx_button_new(s->win, "", SX_BUTTON_NORMAL);
-            sx_button_set_icon(*eyes[k], "view-reveal", _("Open the keyring"));
+            sx_button_set_icon(*eyes[k], "slynx-keyring", _("Open the keyring"));
             sx_widget_on_change(*eyes[k], on_eye, NULL);
         }
     }
@@ -2516,6 +2688,8 @@ int main(int argc, char **argv)
     M.na = accounts_load(M.acc, MAIL_ACCOUNTS);
     open_dirs_left();
     imap_trash_every(sx_setting_int("slynxmail", "trash-every", 0, 0, 365));
+    imap_sync_every(sx_setting_int("slynxmail", "check-every", 5, 1, 120));
+    M.started = time(NULL);
     a->on_settings = settings_saved;
     M.win = sx_window_new(a, "slynxmail", 1200, 860, 640, 480, paint, NULL, NULL);
     sx_window_main(M.win);

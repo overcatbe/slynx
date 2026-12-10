@@ -1015,6 +1015,7 @@ int ops_key(KeySym ks, unsigned state)
             message(ok == n ? _("%s are in the trash.") : _("Only %s went to the trash."), what, NULL);
             files_free_paths(v, n);
             files_reload_all();
+            trash_net_look();           /* on a network disk: into its own trash, the toolbar's cat looks */
             return 1;
         }
         files_free_paths(v, n);
@@ -1029,6 +1030,7 @@ int ops_key(KeySym ks, unsigned state)
         } else if (to_trash(p) == 0) {
             message(_("%s is in the trash."), base_of(p), NULL);
             files_reload_all();
+            trash_net_look();
         } else {                        /* no trash there (a stick, a share): for good, after asking */
             char q[PATH_MAX + 200];
             snprintf(q, sizeof q, _("\"%s\" can't go to the trash (%s). Delete it permanently instead?"), base_of(p),

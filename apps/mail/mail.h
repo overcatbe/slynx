@@ -153,6 +153,8 @@ void account_new_id(const Account *all, int n, const char *from, char *id, size_
 /* its password from the keyring (imap or smtp): 1 found */
 int account_password(const Account *a, int smtp, char *out, size_t n);
 int account_password_store(const Account *a, int smtp, const char *pw);
+void account_password_keep(const Account *a, int smtp, const char *pw);   /* in memory only: no keyring took it */
+int account_password_kept(const Account *a, int smtp);                    /* 1: it's one of those */
 void account_password_clear(const Account *a);
 /* Thunderbird's IMAP accounts (its newest profile), passwords into the keyring when it gives
  * them; how many added to all (those already there by server and user skipped, but for their
@@ -188,6 +190,7 @@ void imap_answered(int i, const char *folder, unsigned uid);
 void imap_flagged(int i, const char *folder, unsigned uid, int on);     /* the star: important */
 void imap_empty_trash(int i);               /* its Trash emptied, but for starred mails */
 void imap_trash_every(int days);            /* emptied by itself every so many days (0: only when asked) */
+void imap_sync_every(int minutes);          /* how often new mail is looked for (5) */
 /* a sent mail into the mailbox's Sent folder (made if it has none), read; raw is copied */
 void imap_append_sent(int i, const char *raw, size_t n);
 /* into the mailbox's Archive folder (made if it has none) */

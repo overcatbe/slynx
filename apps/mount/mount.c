@@ -33,6 +33,8 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+static void not_remembered(void);
+
 typedef struct {
     char user[64], host[256], path[1024], share[128];
     int port, smb;                      /* smb: smb://[user@]host[:port]/share[/path] */
@@ -482,12 +484,15 @@ static int askpass(const char *prompt)
             if (ANS.ticked && who && *ANS.text) {
                 char label[512];
                 snprintf(label, sizeof label, "slynx-mount: %s%s", who, key ? " (key)" : "");
-                if (sx_secret_store(label, attrs, ANS.text) && try_file) {
-                    FILE *f = fopen(try_file, "w");         /* stored now: forgotten if it was wrong */
+                if (sx_secret_store(label, attrs, ANS.text)) {
+                    FILE *f = try_file ? fopen(try_file, "w") : NULL;   /* stored now: forgotten if it was wrong */
                     if (f) {
                         fputs("stored", f);
                         fclose(f);
                     }
+                } else {                                    /* ssh has its answer first, then it's said */
+                    fflush(stdout);
+                    not_remembered();
                 }
             }
         }
@@ -564,6 +569,25 @@ static int run_root(char *const *argv, const char *pass, char *err, size_t n)
 }
 
 /* a slynx window asking for the password: 1 and it in out (ticked: remember it), 0 cancelled */
+/* connected, but the keyring didn't take the password: said, so nobody wonders next time */
+static void told(int button, void *data)
+{
+    (void) button; (void) data;
+}
+
+static void not_remembered(void)
+{
+    SxApp *a = sx_open();
+    if (!a)
+        return;
+    char text[600];
+    snprintf(text, sizeof text, "%s\n\n%s", _("Connected, but the password isn't remembered."), sx_secret_why());
+    const char *b[1] = { _("OK") };
+    sx_ask(a, NULL, _("Not remembered"), text, b, 1, told, NULL);
+    sx_main(a);
+    sx_close(a);
+}
+
 static int smb_ask(const char *title, const char *text, char *out, size_t n, int *ticked)
 {
     SxApp *a = sx_open();
@@ -630,12 +654,15 @@ static int do_mount_smb(const Url *u0, const char *dir)
         }
         int rc = run_root(argv, pass, err, sizeof err);
         if (rc == 0 && mounted(mp)) {
+            int kept = 1;
             if (ticked && !from_keyring) {
                 char label[600];
                 snprintf(label, sizeof label, "slynx-mount: %s", who);
-                sx_secret_store(label, attrs, pass);
+                kept = sx_secret_store(label, attrs, pass);
             }
             explicit_bzero(pass, sizeof pass);
+            if (!kept)                          /* connected; that it isn't remembered is said */
+                not_remembered();
             return show(mp, u.path);
         }
         if (strstr(err, "ERR denied")) {        /* wrong: a remembered one is forgotten, you are asked */

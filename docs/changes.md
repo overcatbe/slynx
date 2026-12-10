@@ -3,6 +3,44 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.2.0
+
+- **millerSX, the trash of network disks** (NFS, SMB, SSHFS …): looked at in the background, so a
+  server that stopped answering never holds millerSX; after Delete there the cat wakes up at once
+  (brobr, for millerX).
+- **millerSX, Compare**: the older file is the old one, whatever the order you picked them in; its
+  own window got **Swap sides** and **Save as .diff…** (brobr, for millerX).
+- **slynxedit, Compare**: two files in column view, Compare (at the right of the tabs) marks the
+  lines that differ: in the file you're in as new, in the other (what it's compared against) as
+  old, unsaved changes included; Compare again and the marks go (brobr).
+- **The keyring and slynxvault on OpenSSL 1.1.1** (Slackware 15.0, random_guy): Argon2id from
+  libargon2 there (`l/argon2`), the encrypted Secret Service session with 1.1.1's own calls. The
+  same keys and files as on -current (tested byte for byte, and a keyring made with 1.1.1 opened by
+  the -current build), so an upgrade opens them. With OpenSSL 3.2 nothing changes;
+  `-Dkeyring=disabled` stays for systems with neither.
+- **The keyring says why**: when a password can't be stored, slynx says why: no keyring running
+  (outside the slynx session, or a build without slynx-keyring), the keyring locked or not set up
+  yet, or it refused. slynxmail's Save says so (before: always "is it locked?"), and slynx-mount,
+  which forgot a password you ticked "remember" for without a word, tells you (random_guy).
+- **slynxmail without a keyring**: no keyring running (IceWM and the like, or a build without
+  slynx-keyring), slynxmail still saves the mailbox, keeps the password in memory while it runs
+  and asks for it at the next start; never on the disk (random_guy).
+- **slynxsys, Activate slynx keyring**: with no gnome-keyring to move from, the button says so
+  ("Move to the slynx keyring…" stays for those who have one).
+- **slynxmail, new mail**: slynxsys → Programs → slynxmail: how often it looks (a slider, 1 to 120
+  minutes, 5 as before), and Tell me: off (the default), from everyone, or only from people you
+  wrote to (who's in your Sent folders): unread mail in the inbox that arrived while slynxmail runs,
+  "New mail from Anna" or "3 new mails" (random_guy).
+- **slynxmail, the eye**: beside each password field, shows what you typed (and hides it again);
+  the keyring button there has slynx-keyring's icon now (random_guy).
+- **slynxedit, dragging tabs**: a tab dragged from the right column onto the left one's tabs goes
+  there (it only worked onto the left half of the text).
+- **slynxedit, Column view**: what was "Side by side" (a tab's right click, the Text menu,
+  Ctrl+\\) is called Column view now; Ctrl+\\ with one file open does nothing (brobr).
+- **slynxedit, words**: the line at the bottom counts the words (the selection's while there is
+  one): 2 seconds after the typing stops, at once for a selection or another file; nothing is
+  counted while you type; in column view the line splits too, each file's under it, Compare's result under the file you're in (brobr).
+
 ## 0.1.9
 
 - **slynxmail, your mail, simple**: every mailbox (IMAP and SMTP) in one list, filtered and searched,

@@ -256,7 +256,7 @@ static void on_move(SxWidget *w, void *data)
     }
     if (K.busy)
         return;
-    K.d = sys_dialog_new(N_("Move to the slynx keyring"),
+    K.d = sys_dialog_new(sys_keyring_other() ? N_("Move to the slynx keyring") : N_("Activate slynx keyring"),
                          sys_keyring_other() ? _("Everything in gnome-keyring comes over; its files stay as they are.")
                                              : _("Programs keep their secrets in it from now on."),
                          480, 230, move_gone, NULL);
@@ -267,7 +267,7 @@ static void on_move(SxWidget *w, void *data)
     sx_widget_on_change(K.pw, on_move_go, NULL);     /* Enter */
     form_wide(f, K.pw);
     sys_dialog_button(K.d, _("Cancel"), SX_BUTTON_NORMAL, on_move_cancel);
-    K.go = sys_dialog_button(K.d, _("Move"), SX_BUTTON_ACCENT, on_move_go);
+    K.go = sys_dialog_button(K.d, sys_keyring_other() ? _("Move") : _("Activate"), SX_BUTTON_ACCENT, on_move_go);
     sys_dialog_ready(K.d);
     sx_window_focus(form_window(f), K.pw);
 }
@@ -797,7 +797,9 @@ static void build(SysForm *f)
                           "secrets.")
                      : N_("The slynx keyring isn't switched on: programs that keep secrets (Chromium's and "
                           "Signal's keys, mail and chat logins) have nowhere to keep them."));
-    SxWidget *mv = sx_button_new(win, _("Move to the slynx keyring…"), SX_BUTTON_ACCENT);
+    /* gnome-keyring there: its secrets move over; none: ours is simply switched on */
+    SxWidget *mv = sx_button_new(win, sys_keyring_other() ? _("Move to the slynx keyring…") : _("Activate slynx keyring"),
+                                 SX_BUTTON_ACCENT);
     sx_widget_on_change(mv, on_move, NULL);
     form_line_left(f, &mv, 1);
     form_group(f, G_KR_ON);

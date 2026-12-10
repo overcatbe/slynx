@@ -175,11 +175,54 @@ static void attrs_of(const Account *a, int smtp, const char *v[9])
     v[8] = NULL;
 }
 
+/* no keyring took it (none running, locked): kept here while slynxmail runs, never on the disk;
+ * the next start asks again */
+static struct {
+    char id[64];
+    int smtp;
+    char pw[512];
+} KEPT[MAIL_ACCOUNTS * 2];
+
+static int kept_slot(const Account *a, int smtp, int make)
+{
+    int free_at = -1;
+    for (int i = 0; i < MAIL_ACCOUNTS * 2; i++) {
+        if (*KEPT[i].id && !strcmp(KEPT[i].id, a->id) && KEPT[i].smtp == smtp)
+            return i;
+        if (!*KEPT[i].id && free_at < 0)
+            free_at = i;
+    }
+    if (make && free_at >= 0) {
+        snprintf(KEPT[free_at].id, sizeof KEPT[0].id, "%s", a->id);
+        KEPT[free_at].smtp = smtp;
+    }
+    return make ? free_at : -1;
+}
+
+int account_password_kept(const Account *a, int smtp)
+{
+    int i = kept_slot(a, smtp, 0);
+    return i >= 0 && *KEPT[i].pw;
+}
+
+void account_password_keep(const Account *a, int smtp, const char *pw)
+{
+    int i = kept_slot(a, smtp, 1);
+    if (i >= 0)
+        snprintf(KEPT[i].pw, sizeof KEPT[0].pw, "%s", pw);
+}
+
 int account_password(const Account *a, int smtp, char *out, size_t n)
 {
     const char *v[9];
     attrs_of(a, smtp, v);
-    return sx_secret_get(v, out, n);
+    if (sx_secret_get(v, out, n))
+        return 1;
+    int i = kept_slot(a, smtp, 0);
+    if (i < 0 || !*KEPT[i].pw)
+        return 0;
+    snprintf(out, n, "%s", KEPT[i].pw);
+    return 1;
 }
 
 int account_password_store(const Account *a, int smtp, const char *pw)
@@ -193,6 +236,13 @@ int account_password_store(const Account *a, int smtp, const char *pw)
 
 void account_password_clear(const Account *a)
 {
+    for (int smtp = 0; smtp < 2; smtp++) {
+        int i = kept_slot(a, smtp, 0);
+        if (i >= 0) {
+            explicit_bzero(KEPT[i].pw, sizeof KEPT[i].pw);
+            *KEPT[i].id = 0;
+        }
+    }
     const char *v[9];
     attrs_of(a, 0, v);
     sx_secret_clear(v);

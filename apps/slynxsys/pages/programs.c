@@ -645,11 +645,18 @@ static void build_mail(SysForm *f)
         form_setting_choice(f, N_("Icon"), "slynxmail", "trash-icon", TI, TI_NAMES, 2, "cat");
     }
     form_setting_number(f, N_("Empty it by itself every"), "slynxmail", "trash-every", 0, 365, N_("days (0: only when asked)"), 0);
+    form_heading(f, N_("New mail"));
+    form_setting_slider(f, N_("Look for it every"), "slynxmail", "check-every", 1, 120, N_("min"), 5);
+    {
+        static const char *const NV[] = { "off", "all", "known" },
+                          *const NN[] = { N_("Off"), N_("From everyone"), N_("Only from people I wrote to") };
+        form_setting_choice(f, N_("Tell me"), "slynxmail", "notify", NV, NN, 3, "off");
+    }
 }
 
 const SysPage page_mail = {
     .area = N_("Desktop"), .name = N_("slynxmail"), .id = "desktop/programs/slynxmail",
-    .words = "slynxmail mail email html browser firefox chromium locked sandbox links trash empty cat bin icon days",
+    .words = "slynxmail mail email html browser firefox chromium locked sandbox links trash empty cat bin icon days new mail check interval minutes notification notify tell known people",
     .about = "The mail program: which browser shows HTML mails, locked.",
     .build = build_mail, .load = form_theme_load, .apply = form_theme_apply,
 };

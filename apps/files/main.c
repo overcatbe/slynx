@@ -798,7 +798,7 @@ static void col_paint(SxWidget *w, SxCanvas *cv)
     if (!c->n) {
         sx_text(cv, a->font, &t->dim, w->x + pad, w->y + sx_px(a, a->theme.spacing),
                 /* TRANSLATORS: shown in a column whose folder has nothing in it */
-                access(c->path, R_OK | X_OK) ? _("No permission") : _("Empty"));
+                strcmp(c->path, TRASH_COL) && access(c->path, R_OK | X_OK) ? _("No permission") : _("Empty"));
         sx_canvas_unclip(cv);
         return;
     }
@@ -1406,6 +1406,12 @@ void files_open_trash(void)
 }
 
 void files_trash_changed(void)
+{
+    trash_net_look();                   /* something on a network disk: its own trash, looked at */
+    files_trash_shown();
+}
+
+void files_trash_shown(void)
 {
     trash_button_update();
     for (int i = 0; i < M.n; i++)
@@ -4184,6 +4190,7 @@ int main(int argc, char **argv)
     if (M.ino >= 0)
         sx_watch(a, M.ino, on_inotify, NULL);
     trash_button_update();              /* all widgets there: the toolbar's trash shown, its icon */
+    trash_net_init(a);
     if (TRASHWIN) {                     /* Trash, its order along the top, Empty trash… */
         T_LABEL = sx_label_new(M.win, _("Trash"), SX_LABEL_HEADING);
         /* TRANSLATORS: the trash window's sort order choices */

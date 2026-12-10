@@ -177,7 +177,7 @@ Einstellungen, Suchen, als root öffnen, versteckte Dateien).
   endgültig, nachdem es gefragt hat. Wenn schon etwas da ist, wählst du: Überspringen, Beide behalten, Ersetzen oder
   Zusammenführen. Kopieren und Verschieben laufen im Hintergrund.
 - Das Rechtsklick-Menü: Öffnen mit (deine Programme dafür, Anderes Programm…, Dateityp prüfen),
-  Als Standard festlegen, Archive (Hier entpacken, Entpacken nach…, Packen …), Zwei vergleichen, Prüfsummen, Pfad kopieren,
+  Als Standard festlegen, Archive (Hier entpacken, Entpacken nach…, Packen …), Zwei vergleichen (die ältere zuerst; im eigenen Fenster Seiten tauschen und Als .diff speichern …), Prüfsummen, Pfad kopieren,
   Terminal hier öffnen, Eigenschaften (Alt+Eingabe, auch die Rechte) und Als root öffnen.
 - Packen … öffnet ein Fenster: Name und Art (zip, tar.gz, tar.xz, tar.zst, 7z), wo es gespeichert
   wird (Wählen… nimmt einen anderen Ordner), wie stark gepackt wird (Keine, Schnell, Normal, Am
@@ -210,16 +210,22 @@ von den Tabs, ist für eine Datei da, die sich auf der Platte geändert hat, wä
 schmaler zu machen; fast zugezogen, verschwindet der Ordner. Ein Doppelklick darauf oder Strg+B blendet ihn aus oder ein.
 
 Oben: **Datei** (Neu, einen Ordner oder eine Datei öffnen, wie beim letzten Mal öffnen, Speichern, Speichern unter,
-Schließen) und **Text** (Kommentar an oder aus, Zeilen und Wörter zählen, nebeneinander, und die Farben, Kodierung
+Schließen) und **Text** (Kommentar an oder aus, Zeilen und Wörter zählen, Spaltenansicht, und die Farben, Kodierung
 und Zeilenenden der Datei). Eine Datei bleibt, wie sie war: UTF-8 oder Latin-1, Linux- (LF) oder Windows-Zeilenenden
 (CRLF); Text → Kodierung oder Zeilenenden (oder ein Rechtsklick auf ihren Tab) ändert das fürs nächste Speichern.
+Die Zeile ganz unten zählt die Wörter, die der Markierung, solange es eine gibt: 2 Sekunden nachdem du aufhörst zu
+tippen, sofort bei einer Markierung oder einer anderen Datei. In der Spaltenansicht teilt sie sich auch: die Zeile jeder
+Datei unter ihr.
 
 Ein Fenster: eine Datei, die du öffnest, während slynxedit offen ist, kommt dort als Tab hinein. Der Rechtsklick auf einen
-Tab gibt ihr ein **eigenes Fenster** oder stellt sie **nebeneinander**; oder zieh ihn: an eine andere Stelle der Tabs, auf
-die linke oder rechte Hälfte des Editors (nebeneinander), auf ein anderes slynxedit-Fenster oder auf den Desktop (ein
+Tab gibt ihr ein **eigenes Fenster** oder stellt sie in die **Spaltenansicht**; oder zieh ihn: an eine andere Stelle der Tabs, auf
+die linke oder rechte Hälfte des Editors (Spaltenansicht), auf ein anderes slynxedit-Fenster oder auf den Desktop (ein
 eigenes Fenster). Was nicht gespeichert ist, geht mit. Datei → Neues Fenster öffnet ein zweites.
-Nebeneinander hat jede Spalte ihre eigenen Tabs; ein Tab, in die andere Reihe gezogen, kommt in diese Spalte. Ein
-Fenster, dessen letzter Tab weggezogen wurde, schließt sich.
+In der Spaltenansicht hat jede Spalte ihre eigenen Tabs; ein Tab, in die andere Reihe gezogen, kommt in diese Spalte.
+**Vergleichen** (rechts bei den Tabs, nur dann) markiert die Zeilen, die sich unterscheiden: in der Datei, in der du
+bist, als neu, in der anderen (gegen die verglichen wird) als alt, so wie sie im Editor stehen, gespeichert oder
+nicht; die Zeile ganz unten sagt, gegen welche. Noch einmal Vergleichen, oder wieder eine Spalte, und
+die Markierungen verschwinden. Ein Fenster, dessen letzter Tab weggezogen wurde, schließt sich.
 
 - Farben je nach Sprache: C, Shell, Python, PHP, JavaScript, CSS, HTML, Lua, Markdown, JSON,
   Konfigurationsdateien, Perl, YAML, SQL, Rust, Go und BBCode (Forenbeiträge: Tags, die Zitate leise).
@@ -327,10 +333,15 @@ Komma die nächste. slynxmail nimmt auch mailto:-Links (von einer Webseite): das
 **Postfächer ▾**: jedes Postfach in einem eigenen Fenster (Server, Benutzer, Verschlüsselung,
 Passwort), **Postfach hinzufügen** und **Aus Thunderbird**: seine IMAP-Postfächer mit einem Klick,
 die Passwörter auch (in den Schlüsselbund), wenn Thunderbird kein Hauptpasswort hat. POP3 und
-Lokale Ordner bleiben weg. Passwörter kommen nie in eine Datei: der Schlüsselbund hält sie. Einfaches
+Lokale Ordner bleiben weg. Passwörter kommen nie in eine Datei: der Schlüsselbund hält sie. Läuft kein Schlüsselbund (ein anderer
+Desktop, ein Build ohne slynx-keyring), fragt slynxmail beim Start nach dem Passwort und behält es nur, solange es
+läuft. Das Auge neben einem Passwortfeld zeigt, was du getippt hast. Einfaches
 IMAP und SMTP mit Passwort; kein Gmail, kein Outlook (die wollen ihre eigenen Anmeldungen).
 
-Jedes Postfach gleicht sich selbst ab, alle 5 Minuten und bei **Aktualisieren** (F5): die Liste kommt
+Jedes Postfach gleicht sich selbst ab, alle 5 Minuten (slynxsys → Programme → slynxmail: Nachsehen
+alle …) und bei **Aktualisieren** (F5). Neue Mails können dort auch als Benachrichtigung kommen
+(Bescheid geben: aus, von allen, nur von Leuten, denen du geschrieben hast; anfangs aus): ungelesen, im
+Posteingang, angekommen, während slynxmail läuft. Die Liste kommt
 aus der Kopie in ~/.cache/slynxmail, also ist sie sofort da, auch offline. Eine abgelehnte Anmeldung
 wird nicht von selbst wiederholt (Server sperren dich sonst aus): Passwort richten, dann
 Aktualisieren.

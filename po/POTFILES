@@ -125,6 +125,7 @@ lib/palette.c
 lib/pic.c
 lib/run.c
 lib/scroll.c
+lib/secret.c
 lib/settings.c
 lib/spawn.c
 lib/str.c

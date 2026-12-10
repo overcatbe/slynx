@@ -1,3 +1,11 @@
+slynx (0.2.0) unstable; urgency=medium
+
+  * slynxedit: Compare two files in column view; words counted at the bottom.
+  * slynxmail: works without a keyring; how often it looks, new-mail notifications.
+  * The keyring on OpenSSL 1.1.1 (Slackware 15.0) and saying why a password wasn't kept.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Thu, 10 Dec 2026 08:34:41 +0200
+
 slynx (0.1.9) unstable; urgency=medium
 
   * slynxmail: your mail, simple (HTML locked away, spam out, Bcc, mailto:).

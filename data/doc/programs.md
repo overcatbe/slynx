@@ -203,8 +203,9 @@ settings, search, open as root, hidden files).
   for good after asking. When something is already there, you choose: Skip, Keep both, Replace or
   Merge. Copying and moving run in the background.
 - The right-click menu: Open with (your programs for it, Other application…, Check file type),
-  Set default, archives (Extract here, Extract to…, Compress…), Compare two, Checksums, Copy path,
-  Open terminal here, Properties (Alt+Enter, permissions too) and Open as root.
+  Set default, archives (Extract here, Extract to…, Compress…), Compare two (the older one first;
+  in our own window Swap sides and Save as .diff…), Checksums, Copy path, Open terminal here,
+  Properties (Alt+Enter, permissions too) and Open as root.
 - Compress… opens a window: the name and kind (zip, tar.gz, tar.xz, tar.zst, 7z), where it is
   saved (Choose… picks another folder), how hard it packs (None, Fast, Normal, Best) and, for zip,
   a password (at least 12 characters, typed twice; AES-256 or ZipCrypto). No password: a normal zip.
@@ -234,16 +235,22 @@ of the tabs, is there for a file changed on the disk while yours isn't saved. Th
 narrower; dragged nearly shut, the folder hides. A double click on it, or Ctrl+B, hides or shows it.
 
 On top: **File** (New, Open a folder or a file, Reopen last time, Save, Save as, Close) and **Text**
-(comment on or off, count lines and words, side by side, and the file's Colours, Encoding and Line
+(comment on or off, count lines and words, column view, and the file's Colours, Encoding and Line
 endings). A file keeps how it was: UTF-8 or Latin-1, Linux (LF) or Windows (CRLF) line endings;
 Text → Encoding or Line endings (or a right click on its tab) changes it for the next Save.
+The line at the bottom counts the words, the selection's while there is one: 2 seconds after you
+stop typing, at once for a selection or another file. In column view it splits too: each file's
+line under it.
 
 One window: a file opened while slynxedit is open goes in there as a tab. A tab's right click puts
-it in its **own window** or **side by side**; or drag it: along the tabs to another place, onto
-the editor's left or right half (side by side), onto another slynxedit window, or onto the
+it in its **own window** or into **column view**; or drag it: along the tabs to another place, onto
+the editor's left or right half (column view), onto another slynxedit window, or onto the
 desktop (a window of its own). What isn't saved goes along. File → New window opens a second one.
-Side by side, each column has its own tabs; a tab dragged into the other row goes into that
-column. A window whose last tab was moved away closes.
+In column view, each column has its own tabs; a tab dragged into the other row goes into that
+column. **Compare** (at the right of the tabs, only then) marks the lines that differ: in the file
+you're in as new, in the other one (what it's compared against) as old, as they are in the editor,
+saved or not; the line at the bottom says against which. Compare again, or one column
+again, and the marks go. A window whose last tab was moved away closes.
 
 - Colours by language: C, shell, Python, PHP, JavaScript, CSS, HTML, Lua, Markdown, JSON,
   config files, Perl, YAML, SQL, Rust, Go and BBCode (forum posts: tags, the quotes quiet). The
@@ -342,10 +349,15 @@ you send it yourself. To make it the program for such links, pick it in your bro
 **Mailboxes ▾**: each mailbox in a window of its own (its servers, user, encryption, password),
 **Add a mailbox**, and **From Thunderbird**: its IMAP mailboxes with one click, their passwords too
 (into the keyring) when Thunderbird has no primary password. POP3 and Local Folders are left out.
-Passwords never go into a file: the keyring keeps them. Plain IMAP and SMTP with a password; no
+Passwords never go into a file: the keyring keeps them. No keyring running (another desktop, a build
+without slynx-keyring): slynxmail asks for the password at start and keeps it only while it runs.
+The eye beside a password field shows what you typed. Plain IMAP and SMTP with a password; no
 Gmail, no Outlook (they want their own logins).
 
-Each mailbox syncs on its own, every 5 minutes and on **Refresh** (F5): the list comes from the
+Each mailbox syncs on its own, every 5 minutes (slynxsys → Programs → slynxmail: Look for it every …)
+and on **Refresh** (F5). New mail can be told as a notification there too (Tell me: off, from
+everyone, only from people you wrote to; off at first): unread, in the inbox, arrived while
+slynxmail runs. The list comes from the
 copy in ~/.cache/slynxmail, so it's there at once, offline too. A refused login isn't tried again by
 itself (servers lock you out): fix the password, then Refresh.
 

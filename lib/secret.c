@@ -11,6 +11,8 @@
  *                                             (slynxsys's keyring list, slynxvault's import; sx_secret_list_free
  *                                             wipes the secrets)
  *   sx_secret_delete(path)                    one item gone
+ *   sx_secret_why()                           why the last store didn't work, in a sentence to show
+ *                                             (no keyring running, locked, refused)
  *
  * attrs: key, value, key, value, …, NULL. A "plain" session: the bus is this machine's own and only
  * yours. Nothing answers, or the collection is locked: 0, and the program asks you instead. Secrets
@@ -149,12 +151,33 @@ int sx_secret_get(const char *const *attrs, char *out, size_t n)
     return ok;
 }
 
+/* why the last sx_secret_store didn't work: none running, locked (or no collection to put it in:
+ * the keyring wants to ask first), refused */
+enum { WHY_OK, WHY_NONE, WHY_LOCKED, WHY_REFUSED };
+static int WHY;
+
+const char *sx_secret_why(void)
+{
+    return WHY == WHY_NONE ? _("No keyring is running (slynx-keyring, gnome-keyring, KeePassXC …), so the password has nowhere to go.")
+         : WHY == WHY_LOCKED ? _("The keyring is locked or not set up yet: open it, then try again.")
+         : WHY == WHY_REFUSED ? _("The keyring didn't take the password.") : "";
+}
+
 int sx_secret_store(const char *label, const char *const *attrs, const char *secret)
 {
     DBusConnection *c = bus();
     char sess[256];
-    if (!c || !secret || !open_session(c, sess, sizeof sess))
+    WHY = WHY_OK;
+    if (!c) {                           /* no session bus: nothing could answer */
+        WHY = WHY_NONE;
         return 0;
+    }
+    if (!secret || !open_session(c, sess, sizeof sess)) {
+        /* nobody there, and nothing the bus could start for the name (a keyring installed but not
+         * running is started by the bus itself, and then it answers) */
+        WHY = secret && !dbus_bus_name_has_owner(c, SS_DEST, NULL) ? WHY_NONE : WHY_REFUSED;
+        return 0;
+    }
     /* Collection.CreateItem(a{sv} properties, (o session, ay params, ay value, s type) secret,
      * b replace) → (o item, o prompt); a prompt ("/" when none) means it is locked: given up */
     DBusMessage *m = dbus_message_new_method_call(SS_DEST, "/org/freedesktop/secrets/aliases/default",
@@ -189,15 +212,27 @@ int sx_secret_store(const char *label, const char *const *attrs, const char *sec
     dbus_message_iter_close_container(&it, &st);
     dbus_bool_t replace = TRUE;
     dbus_message_iter_append_basic(&it, DBUS_TYPE_BOOLEAN, &replace);
-    DBusMessage *r = dbus_connection_send_with_reply_and_block(c, m, 5000, NULL);
+    DBusError err;
+    dbus_error_init(&err);
+    DBusMessage *r = dbus_connection_send_with_reply_and_block(c, m, 5000, &err);
     dbus_message_unref(m);
     int ok = 0;
     if (r) {
         const char *item = NULL, *prompt = NULL;
-        ok = dbus_message_get_args(r, NULL, DBUS_TYPE_OBJECT_PATH, &item, DBUS_TYPE_OBJECT_PATH, &prompt,
-                                   DBUS_TYPE_INVALID) && item && strcmp(item, "/") && (!prompt || !strcmp(prompt, "/"));
+        int got = dbus_message_get_args(r, NULL, DBUS_TYPE_OBJECT_PATH, &item, DBUS_TYPE_OBJECT_PATH, &prompt,
+                                        DBUS_TYPE_INVALID);
+        ok = got && item && strcmp(item, "/") && (!prompt || !strcmp(prompt, "/"));
+        if (!ok)                        /* a prompt: it wants to be opened first */
+            WHY = got && prompt && strcmp(prompt, "/") ? WHY_LOCKED : WHY_REFUSED;
         dbus_message_unref(r);
+    } else {                            /* locked, or no default collection yet: it wants you first */
+        WHY = dbus_error_has_name(&err, "org.freedesktop.Secret.Error.IsLocked") ||
+              dbus_error_has_name(&err, "org.freedesktop.Secret.Error.NoSuchObject") ||
+              dbus_error_has_name(&err, "org.freedesktop.DBus.Error.UnknownObject") ||
+              dbus_error_has_name(&err, "org.freedesktop.DBus.Error.UnknownMethod") ? WHY_LOCKED : WHY_REFUSED;
+        /* (gnome-keyring without its login keyring yet: UnknownMethod, "object does not exist") */
     }
+    dbus_error_free(&err);
     close_session(c, sess);
     return ok;
 }

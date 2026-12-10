@@ -1,5 +1,5 @@
 project('slynx', 'c',
-  version : '0.1.9',
+  version : '0.2.0',
   license : 'GPL-3.0-or-later',
   meson_version : '>= 0.60',
   default_options : ['c_std=gnu11', 'warning_level=2', 'b_pie=true'])
@@ -13,13 +13,22 @@ fontconfig = dependency('fontconfig')    # font families, font names (Xft uses i
 xcomposite = dependency('xcomposite')    # other windows' pictures (sx_draw_window)
 libpng = dependency('libpng')            # PNG icons (the system's: it gets its fixes there)
 # the keyring's Argon2id (lib/crypt.c) came with OpenSSL 3.2, its Secret Service sessions use 3.0's
-# calls: older systems (Slackware 15.0 has 1.1.1) build with -Dkeyring=disabled (no keyring, no
-# slynxvault; the rest needs 1.1.1). One clear sentence instead of a page of compiler errors
+# calls. With OpenSSL 1.1.1 (Slackware 15.0) libargon2 makes the same keys (the same files, an
+# upgrade opens them) and the sessions take 1.1.1's own calls (-DSLYNX_OPENSSL11). Neither there:
+# -Dkeyring=disabled (no keyring, no slynxvault; the rest needs 1.1.1). One clear sentence instead
+# of a page of compiler errors
 crypto32 = dependency('libcrypto', version : '>=3.2', required : false).found()
-keyring = get_option('keyring').enabled() or (get_option('keyring').auto() and crypto32)
+argon2 = dependency('libargon2', required : false)
+old_ok = not crypto32 and argon2.found() and dependency('libcrypto', version : '>=1.1.1', required : false).found()
+keyring = get_option('keyring').enabled() or (get_option('keyring').auto() and (crypto32 or old_ok))
+if keyring and not crypto32 and not old_ok
+  error('slynx needs OpenSSL 3.2 or newer for the keyring and slynxvault (Slackware -current, Debian 13, Arch), ' +
+        'or OpenSSL 1.1.1 with libargon2 (Slackware 15.0: l/argon2). Without either: meson setup build -Dkeyring=disabled')
+endif
+argon2_dep = []                         # 3.2: OpenSSL's own Argon2id, nothing more
 if keyring and not crypto32
-  error('slynx needs OpenSSL 3.2 or newer for the keyring and slynxvault (Slackware -current, Debian 13, Arch). ' +
-        'On older systems (Slackware 15.0, Debian 12): meson setup build -Dkeyring=disabled')
+  add_project_arguments('-DSLYNX_OPENSSL11', language : 'c')
+  argon2_dep = [argon2]
 endif
 if not keyring
   if not dependency('libcrypto', version : '>=1.1.1', required : false).found()
@@ -83,7 +92,7 @@ libslynx = shared_library('slynx',
   dependencies : [x11, xi, xft, xrender, fontconfig, xcomposite, libpng, dependency('libjpeg'), dependency('libwebp'), m,
                   dependency('xrandr'),       # popups and tooltips stay on the monitor they open on
                   dependency('dbus-1'),
-                  dependency('libcrypto')],   # crypt.c: Argon2id, AES-256-GCM (the keyring, slynxvault)
+                  dependency('libcrypto'), argon2_dep],   # crypt.c: Argon2id, AES-256-GCM (the keyring, slynxvault)
   version : '0.1.0', soversion : '0',
   link_args : ['-Wl,--version-script=' + libslynx_map], link_depends : libslynx_map,
   install : true)
@@ -212,7 +221,7 @@ keyring_pam = []
 if keyring
 pam_slynx_keyring_mod = shared_module('pam_slynx_keyring', 'apps/keyring/pam_slynx_keyring.c', 'apps/keyring/store.c',
   'lib/crypt.c', include_directories : include_directories('lib'),   # the cryptography, without libslynx
-  name_prefix : '', dependencies : [dependency('pam'), dependency('libcrypto'), dependency('libkeyutils')],
+  name_prefix : '', dependencies : [dependency('pam'), dependency('libcrypto'), dependency('libkeyutils'), argon2_dep],
   install : true, install_dir : get_option('libdir') / 'security')
 keyring_pam = [pam_slynx_keyring_mod]
 endif

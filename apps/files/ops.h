@@ -109,7 +109,10 @@ void trash_delete(const TrashItem *its, int n);      /* asks first */
 void trash_empty(void);                              /* asks first */
 void trash_home(char *out, size_t n);
 void files_open_trash(void);                         /* main.c: the trash as a column */
-void files_trash_changed(void);                      /* main.c: read it again if it's shown */
+void files_trash_changed(void);                      /* main.c: a network look, and read it again if it's shown */
+void files_trash_shown(void);                        /* main.c: read it again if it's shown */
+void trash_net_init(SxApp *a);                       /* the network disks' trash: a look now, every 30 s */
+void trash_net_look(void);                           /* … and now, in the background */
 void trash_open(SxApp *app);                        /* the trash in a window of its own */
 void files_trash_window(void);                      /* main.c: a millerSX --trash */
 void trash_refresh(void);                           /* after a job (nothing if it isn't open) */

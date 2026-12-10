@@ -15,8 +15,9 @@ checkout of the repository (in its top folder):
 Then installpkg the package from /tmp. Start slynx with startx (xwmconfig lists it) or pick it
 in your login manager.
 
-It needs Slackware -current: on 15.0 it doesn't build (OpenSSL 1.1.1 there; the keyring needs 3.2
-or newer). Everything slynx links comes with Slackware -current: qrencode, libnetfilter_queue,
+It's made on Slackware -current. On 15.0 (OpenSSL 1.1.1) the keyring and slynxvault take Argon2id
+from libargon2 (l/argon2); not tried there on a real machine yet. Everything slynx links comes with
+Slackware -current: qrencode, libnetfilter_queue,
 keyutils, parted, libXpresent, libarchive, libwebp and the X libraries.
 
 Installed from source before (meson install, under /usr/local)? Remove that first, in the source

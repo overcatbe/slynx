@@ -22,8 +22,9 @@ template, slynx-wm itself gives every program tabs (see [Tiling](tiling.md)).
 Made on Slackware -current; every release has packages for Slackware, Debian 13 and Arch. Another
 distribution: packaging help is very welcome (see [CONTRIBUTING.md](../CONTRIBUTING.md)). It
 needs OpenSSL 3.2 or newer and glibc 2.34 or newer, so not Slackware 15.0, Debian 12 or Ubuntu 24.04.
-Built from source there: `meson setup build -Dkeyring=disabled` leaves out the keyring and
-slynxvault, and OpenSSL 1.1.1 is enough for the rest. Not tried on a real 15.0 yet.
+Built from source there: with OpenSSL 1.1.1 the keyring and slynxvault take Argon2id from libargon2
+(Slackware 15.0 has it: `l/argon2`), the same files as on -current. Without it, `meson setup build
+-Dkeyring=disabled` leaves them out. The keyring was tested against OpenSSL 1.1.1, not on a real 15.0 yet.
 
 **Does slynx go online?**
 Only when you press something that says so: More languages… and the holidays' Fetch now. Never

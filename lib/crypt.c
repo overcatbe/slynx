@@ -3,12 +3,17 @@
 /* The cryptography slynx's stores share (slynx-keyring's store, slynxvault): Argon2id to make a
  * key from a password (slow and memory-hard on purpose: every guess costs as much), AES-256-GCM
  * to seal and open (a wrong key or one changed byte and nothing opens), and random bytes. All of
- * it through OpenSSL's libcrypto (3.2 or newer: Argon2 came with it). Nothing here is our own
- * cryptography: only the calls, in one place. Built with -Dkeyring=disabled (OpenSSL 1.1.1 is
- * enough then): no Argon2id, sx_argon2id says no, and nothing that needs it is there. */
+ * it through OpenSSL's libcrypto (3.2 or newer: Argon2 came with it). With OpenSSL 1.1.1
+ * (SLYNX_OPENSSL11, Slackware 15.0) Argon2id comes from libargon2, the reference code: the same
+ * password and settings give the same key, byte for byte, so a keyring or vault made there opens
+ * after an upgrade and the other way round. Nothing here is our own cryptography: only the calls,
+ * in one place. Built with -Dkeyring=disabled: no Argon2id, sx_argon2id says no, and nothing that
+ * needs it is there. */
 #include "crypt.h"
 
-#ifndef SLYNX_NO_KEYRING
+#if defined(SLYNX_OPENSSL11)
+#include <argon2.h>
+#elif !defined(SLYNX_NO_KEYRING)
 #include <openssl/core_names.h>
 #include <openssl/kdf.h>
 #include <openssl/params.h>
@@ -24,6 +29,9 @@ int sx_argon2id(const char *pw, size_t pw_len, const unsigned char salt[16], uin
 #ifdef SLYNX_NO_KEYRING
     (void) pw, (void) pw_len, (void) salt, (void) t_cost, (void) m_cost_kib, (void) lanes, (void) key;
     return 0;                           /* built without the keyring: no Argon2id */
+#elif defined(SLYNX_OPENSSL11)
+    /* the reference code; version 0x13 as OpenSSL's, lanes as given (threads don't change the key) */
+    return argon2id_hash_raw(t_cost, m_cost_kib, lanes, pw, pw_len, salt, 16, key, 32) == ARGON2_OK;
 #else
     EVP_KDF *kdf = EVP_KDF_fetch(NULL, "ARGON2ID", NULL);
     if (!kdf)

@@ -149,7 +149,8 @@ brings its own:
 - **slynx wants its own keyring in use.** A new user (no `~/.config/slynx/keyring`, no
   gnome-keyring files) gets it at the first login by itself. Anyone else keeps what they have,
   and slynxsys shows a yellow line over every page and a "!" on Security until they move:
-  Security → Passwords & keyring → *Move to the slynx keyring…* asks for the login password
+  Security → Passwords & keyring → *Move to the slynx keyring…* (*Activate slynx keyring* when there's no
+  gnome-keyring to move from) asks for the login password
   (`slynx-keyring --move`: our store opened or made, gnome-keyring's secrets imported, switched
   on), then for the administrator's to let the login open it (`slynx-roothelper keyring-pam on`:
   the three lines below, or pam-auth-update on Debian; authselect systems by hand), and starts

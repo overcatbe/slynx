@@ -30,7 +30,7 @@
 #include <unistd.h>
 #include <openssl/evp.h>
 
-#define SYNC_EVERY_S 300            /* a sync every 5 minutes */
+static int SYNC_EVERY_S = 300;      /* a sync every 5 minutes (slynxsys → Programs → slynxmail) */
 #define CHUNK 300                   /* new heads fetched at a time */
 
 enum { J_FETCH, J_DELETE, J_SEEN, J_ANSWERED, J_APPEND_SENT, J_ARCHIVE, J_FLAGGED, J_EMPTY_TRASH };
@@ -951,6 +951,18 @@ out:
 
 static int empty_trash(Worker *w);
 
+static void push(int i, Job *j, int sync);
+
+/* how often each mailbox looks for new mail; every worker wakes to wait anew */
+void imap_sync_every(int minutes)
+{
+    int s = (minutes < 1 ? 1 : minutes) * 60;
+    if (__atomic_exchange_n(&SYNC_EVERY_S, s, __ATOMIC_RELAXED) == s)
+        return;
+    for (int i = 0; i < MAIL_ACCOUNTS; i++)
+        push(i, NULL, 0);
+}
+
 static int TRASH_EVERY;                     /* days; 0: the Trash is emptied only when asked */
 
 void imap_trash_every(int days)
@@ -1252,17 +1264,18 @@ static void run_jobs(Worker *w)
 static void *thread(void *arg)
 {
     Worker *w = arg;
-    time_t next = 0;
+    time_t last = 0;                    /* the last sync; the next one an interval on (as set now) */
     while (!w->stop) {
         run_jobs(w);
         if (w->stop)
             break;
+        time_t next = last + __atomic_load_n(&SYNC_EVERY_S, __ATOMIC_RELAXED);
         int sync_now = w->want_sync || (!w->auth_failed && time(NULL) >= next);
         if (sync_now) {
             w->want_sync = 0;
             w->auth_failed = 0;
             sync_all(w);
-            next = time(NULL) + SYNC_EVERY_S;
+            last = time(NULL);
             continue;
         }
         pthread_mutex_lock(&w->lock);

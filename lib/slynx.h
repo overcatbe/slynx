@@ -115,6 +115,7 @@ SxApp *sx_open(void);                       /* NULL if there is no X display */
  * attrs: key, value, …, NULL. 0: nothing answers, nothing found, or locked (then ask the person). */
 int sx_secret_get(const char *const *attrs, char *out, size_t n);
 int sx_secret_store(const char *label, const char *const *attrs, const char *secret);
+const char *sx_secret_why(void);   /* why the last store didn't work: a sentence to show (no keyring, locked, refused) */
 int sx_secret_clear(const char *const *attrs);              /* how many went */
 /* every unlocked item (slynxvault's import): its label, its attributes as "key=value" lines, its
  * secret (malloc'd, NUL after it; text: printable text/plain, else a program's binary key) */

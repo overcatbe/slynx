@@ -27,10 +27,14 @@
  *   Ctrl+H find and replace (Replace: this one, then the next; All: every one, one undo step); Replace…
  *   in the find bar opens it up the same way, with what you looked for
  *   Ctrl+N a new file (its first Save asks where)   Ctrl+Shift+S save as (the bar at the bottom)
+ *   The line at the bottom counts the words (the selection's while there is one): 2 s after the
+ *   typing stops, at once for a selection or another file; nothing is counted while you type
  *   Ctrl+G go to a line   Ctrl+W close the tab   Ctrl+Tab / Ctrl+Shift+Tab the next / the one before
  *   Ctrl+O open (millerSX chooses)   a middle click on a tab closes it too
  *   Ctrl+\\ (or Split) two files side by side: a click into a half makes it the current one, a tab
- *   goes into the current half
+ *   goes into the current half; Compare (at the right of the tabs, only then) marks the lines that
+ *   differ, the current file's as new, the other's as old (what's in the editors, saved or not);
+ *   Compare again, or one column again, and the marks go
  *   F4 a terminal under the file (slynxterm --into), in the folder on the left; F4 hides it again
  *   F10 long lines wrap (or go on to the right); Ctrl+plus / minus / 0 bigger, smaller, as it was
  *   a right click on a tab: Colours, by its name or chosen by hand (BBCode in a .txt …), while it is open
@@ -72,6 +76,8 @@ typedef struct {
     int bom;                        /* UTF-8 with the mark at its start (EF BB BF), kept */
     int fmt_dirty;                  /* encoding or line endings changed by hand: not saved yet */
     int pane;                       /* side by side: its column, 0 left, 1 right (its tabs above it) */
+    int counted, words, words_sel;  /* its words (the selection's: words_sel), once counted */
+    size_t sel_from, sel_to;        /* the selection when they were counted */
 } Doc;
 enum { ENC_UTF8, ENC_LATIN1 };
 
@@ -137,6 +143,10 @@ static struct {
     Window term_holder;             /* F4: slynxterm runs inside this, under the file */
     int term_on;
     pid_t term_pid;
+    SxWidget *b_compare;            /* side by side: Compare, left of Reload */
+    SxWidget *cmp[2];               /* the two compared (their marks on), else NULL */
+    int count_timer, count_typed;   /* the words at the bottom: the count to come; typed since */
+    SxWidget *status2;              /* side by side: the bottom line's right half (the right file's) */
 } E;
 
 /* ---- settings: its own file (~/.config/slynx/edit), set in slynxsys → Programs → slynxedit ---- */
@@ -476,6 +486,7 @@ static char *read_file(const char *path, size_t *len)
 }
 
 static void status(const char *msg);
+static void count_in(int ms);
 static void show_doc(int i);
 static void fill_tabs(void);
 
@@ -493,6 +504,8 @@ static void set_title(void)
 static void on_code(SxWidget *w, void *d)
 {
     (void) w; (void) d;
+    E.count_typed = 1;                  /* the words: counted once the typing stops (shown as they were till then) */
+    count_in(2000);
     if (E.tabs)
         for (int i = 0; i < E.n_doc; i++)
             sx_tabs_mark(E.tabs, i, doc_dirty(i));
@@ -964,7 +977,7 @@ static void tab_menu(SxWidget *w, int i, void *data)
         return;
     SxMenu *m = sx_menu_new(E.app);
     sx_menu_add(m, _("Own window"), tab_act, (void *) (((intptr_t) i << 8) | 0));
-    sx_menu_add(m, _("Side by side"), tab_act, (void *) (((intptr_t) i << 8) | 1));
+    sx_menu_add(m, _("Column view"), tab_act, (void *) (((intptr_t) i << 8) | 1));
     if (E.n_doc < 2)
         sx_menu_disable(m, sx_menu_count(m) - 1);
     sx_menu_add_separator(m);
@@ -1079,40 +1092,136 @@ static void fill_tabs(void)
     sx_window_relayout(E.win);
 }
 
-static void status(const char *msg)
+/* ---- the words at the bottom: counted 2 s after the typing stops (each key puts it off), at once
+ * for a selection or another file; one pass over the text, nothing while you type ---- */
+
+/* the files shown: the current one, or both halves side by side */
+static int shown_docs(int *k)
 {
-    static char last[PATH_MAX + 200];
-    if (msg)
-        snprintf(last, sizeof last, "%s", msg);
-    char t[PATH_MAX + 400];
-    if (E.n_doc) {
-        /* what just happened first (Saved, Couldn't save, close again …), the path last: a long
-         * one is what gets cut, never the message ("slynxedit cannot save, cannot close") */
+    if (E.split && E.left < E.n_doc && E.right < E.n_doc && E.left != E.right) {
+        k[0] = E.left, k[1] = E.right;
+        return 2;
+    }
+    if (E.n_doc && E.cur >= 0 && E.cur < E.n_doc) {
+        k[0] = E.cur;
+        return 1;
+    }
+    return 0;
+}
+
+static void count_now(SxApp *a, void *data)
+{
+    (void) a; (void) data;
+    E.count_timer = 0;
+    E.count_typed = 0;
+    int k[2], n = shown_docs(k);
+    for (int i = 0; i < n; i++) {
+        Doc *d = &E.doc[k[i]];
         int l, c;
-        sx_code_cursor(E.doc[E.cur].code, &l, &c);
-        const char *home = getenv("HOME"), *p = E.doc[E.cur].path;
-        char shown[PATH_MAX + 2];
-        size_t hl = home ? strlen(home) : 0;
-        if (hl > 1 && !strncmp(p, home, hl) && p[hl] == '/')
-            snprintf(shown, sizeof shown, "~%s", p + hl);
-        else
-            snprintf(shown, sizeof shown, "%s", p);
-        const Doc *cd = &E.doc[E.cur];
-        if (cd->enc != ENC_UTF8 || cd->crlf) {   /* not the usual: said, before the path */
-            char fmt[PATH_MAX + 64];
-            snprintf(fmt, sizeof fmt, "%s%s%s   ·   %.3900s", cd->enc != ENC_UTF8 ? enc_name(cd->enc) : "",
-                     cd->enc != ENC_UTF8 && cd->crlf ? ", " : "", cd->crlf ? "CRLF" : "", shown);
-            snprintf(shown, sizeof shown, "%.4000s", fmt);
+        sx_code_selection(d->code, &d->sel_from, &d->sel_to);
+        d->words_sel = sx_code_count(d->code, &l, &d->words, &c);
+        d->counted = 1;
+    }
+    status(NULL);
+}
+
+static void count_in(int ms)
+{
+    if (E.count_timer)
+        sx_after_cancel(E.app, E.count_timer);
+    E.count_timer = sx_after(E.app, ms, count_now, NULL);
+}
+
+/* every redraw: a file shown not counted yet, or a selection moved (not by typing): at once */
+static void count_check(void)
+{
+    if (E.count_timer && !E.count_typed)
+        return;                         /* a count at once is coming anyway */
+    int k[2], n = shown_docs(k);
+    for (int i = 0; i < n; i++) {
+        Doc *d = &E.doc[k[i]];
+        if (!d->counted) {
+            count_in(1);
+            return;
         }
-        snprintf(t, sizeof t, _("%.300s%sline %d, column %d of %d%s   ·   %.2000s"), last, *last ? "   ·   " : "", l, c,
-                 sx_code_lines(E.doc[E.cur].code), doc_dirty(E.cur) ? _("   ·   not saved") : "",
-                 shown);
+        if (E.count_typed)              /* typing: its count comes after the pause */
+            continue;
+        size_t from, to;
+        int sel = sx_code_selection(d->code, &from, &to);
+        if (sel != d->words_sel || (sel && (from != d->sel_from || to != d->sel_to))) {
+            count_in(1);
+            return;
+        }
+    }
+}
+
+/* the bottom line for file k: what just happened first (Saved, Couldn't save, close again …),
+ * the path last: a long one is what gets cut, never the message ("slynxedit cannot save, cannot
+ * close") */
+static void bottom_line(int k, const char *msg, char *t, size_t tn)
+{
+    const Doc *cd = &E.doc[k];
+    int l, c;
+    sx_code_cursor(cd->code, &l, &c);
+    const char *home = getenv("HOME"), *p = cd->path;
+    char shown[PATH_MAX + 2];
+    size_t hl = home ? strlen(home) : 0;
+    if (hl > 1 && !strncmp(p, home, hl) && p[hl] == '/')
+        snprintf(shown, sizeof shown, "~%s", p + hl);
+    else
+        snprintf(shown, sizeof shown, "%s", p);
+    if (cd->enc != ENC_UTF8 || cd->crlf) {   /* not the usual: said, before the path */
+        char fmt[PATH_MAX + 64];
+        snprintf(fmt, sizeof fmt, "%s%s%s   ·   %.3900s", cd->enc != ENC_UTF8 ? enc_name(cd->enc) : "",
+                 cd->enc != ENC_UTF8 && cd->crlf ? ", " : "", cd->crlf ? "CRLF" : "", shown);
+        snprintf(shown, sizeof shown, "%.4000s", fmt);
+    }
+    char more[200] = "";                /* the words, then "not saved" */
+    if (cd->counted) {
+        char wd[120];
+        snprintf(wd, sizeof wd, cd->words_sel ? ngettext("%d word selected", "%d words selected", (unsigned long) cd->words)
+                                              : ngettext("%d word", "%d words", (unsigned long) cd->words), cd->words);
+        snprintf(more, sizeof more, "   ·   %s", wd);
+    }
+    if (doc_dirty(k))
+        snprintf(more + strlen(more), sizeof more - strlen(more), "%s", _("   ·   not saved"));
+    snprintf(t, tn, _("%.300s%sline %d, column %d of %d%s   ·   %.2000s"), msg, *msg ? "   ·   " : "", l, c,
+             sx_code_lines(cd->code), more, shown);
+}
+
+/* what just happened: in the half of the file it's about (side by side), else across */
+static char LAST[PATH_MAX + 200];
+static int LAST_DOC = -1;
+
+static void status_at(int k, const char *msg)
+{
+    if (msg) {
+        snprintf(LAST, sizeof LAST, "%s", msg);
+        LAST_DOC = k;
+    }
+    char t[PATH_MAX + 400], t2[PATH_MAX + 400];
+    int ks[2], n = shown_docs(ks);
+    if (n == 2) {
+        bottom_line(ks[0], LAST_DOC == ks[0] ? LAST : "", t, sizeof t);
+        bottom_line(ks[1], LAST_DOC == ks[1] ? LAST : "", t2, sizeof t2);
+        sx_label_set(E.status2, t2);
+    } else if (n == 1) {
+        bottom_line(ks[0], LAST, t, sizeof t);
     } else {
-        snprintf(t, sizeof t, "%s", *last ? last : E.chosen ? _("Open a file on the left.") : _("Open a folder to work in, or a file (Ctrl+O)."));
+        snprintf(t, sizeof t, "%s", *LAST ? LAST : E.chosen ? _("Open a file on the left.") : _("Open a folder to work in, or a file (Ctrl+O)."));
     }
     sx_label_set(E.status, t);
+    if (n != 2 && E.status2->visible)
+        sx_window_relayout(E.win);      /* one column again: one line across */
+    else if (n == 2 && !E.status2->visible)
+        sx_window_relayout(E.win);
     if (msg)
-        last[0] = msg[0] ? last[0] : 0;
+        LAST[0] = msg[0] ? LAST[0] : 0;
+}
+
+static void status(const char *msg)
+{
+    status_at(E.cur, msg);
 }
 
 static void show_doc(int i)
@@ -1157,10 +1266,8 @@ static void on_focus(SxWindow *w, SxWidget *wd, void *d)
 /* Ctrl+\: two files side by side (the one before beside this one), or one again */
 static void toggle_split(void)
 {
-    if (!E.split && E.n_doc < 2) {
-        status(_("Open a second file first: then they go side by side."));
+    if (!E.split && E.n_doc < 2)        /* one file: nothing to put beside it */
         return;
-    }
     if (E.split) {                      /* one column again: all the files in it */
         E.split = 0;
     } else {                            /* the one before beside this one, in a column of its own */
@@ -2031,6 +2138,179 @@ static void on_close(SxWindow *w, void *d)
 }
 
 /* ---- the window ---- */
+/* ---- Compare: the two side by side, line by line (the longest run of lines both have in common;
+ * what's not in it differs), marked in the editors: the current file's (yours, where you are) as
+ * new, the other's as old (the one it's compared against) ---- */
+typedef struct {
+    const char *s;
+    int len;
+    unsigned h;
+    size_t at;                          /* its first byte in the text */
+} CmpLine;
+
+#define CMP_MAX_CELLS (16u << 20)       /* lines × lines worked out (a byte each); more: all of it marked */
+
+static int cmp_lines(const char *t, CmpLine **out)
+{
+    int n = 1;
+    for (const char *p = t; *p; p++)
+        n += *p == '\n';
+    CmpLine *v = calloc((size_t) n, sizeof *v);
+    if (!v)
+        return -1;
+    const char *p = t;
+    for (int i = 0; i < n; i++) {
+        const char *e = strchr(p, '\n');
+        int len = e ? (int) (e - p) : (int) strlen(p);
+        unsigned h = 2166136261u;
+        for (int k = 0; k < len; k++)
+            h = (h ^ (unsigned char) p[k]) * 16777619u;
+        v[i] = (CmpLine) { p, len, h, (size_t) (p - t) };
+        p = e ? e + 1 : p + len;
+    }
+    *out = v;
+    return n;
+}
+
+static int cmp_same(const CmpLine *a, const CmpLine *b)
+{
+    return a->h == b->h && a->len == b->len && !memcmp(a->s, b->s, (size_t) a->len);
+}
+
+/* the marks off both (as long as they're still open) */
+static void compare_off(void)
+{
+    for (int s2 = 0; s2 < 2; s2++)
+        for (int k = 0; k < E.n_doc && E.cmp[s2]; k++)
+            if (E.doc[k].code == E.cmp[s2])
+                sx_code_marks(E.cmp[s2], NULL, 0);
+    E.cmp[0] = E.cmp[1] = NULL;
+}
+
+/* line i of n marked: from the end of the line before (an empty line is markable that way) to
+ * the start of the next */
+static SxCodeMark cmp_mark(const CmpLine *v, int n, int i, int kind)
+{
+    SxCodeMark m;
+    m.from = i > 0 ? v[i].at - 1 : v[i].at;
+    m.to = v[i].at + (size_t) v[i].len + (i < n - 1 ? 1 : 0);
+    m.kind = kind;
+    return m;
+}
+
+static void on_compare(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    if (E.cmp[0]) {                     /* pressed again: the marks go */
+        compare_off();
+        status_at(E.cur, "");
+        return;
+    }
+    if (!E.split || E.left >= E.n_doc || E.right >= E.n_doc || E.left == E.right)
+        return;
+    int mine = E.cur == E.right ? E.right : E.left, other = mine == E.left ? E.right : E.left;
+    char *ta = sx_code_get(E.doc[E.left].code), *tb = sx_code_get(E.doc[E.right].code);
+    CmpLine *a = NULL, *b = NULL;
+    int na = cmp_lines(ta, &a), nb = cmp_lines(tb, &b);
+    char *da = na > 0 ? calloc((size_t) na, 1) : NULL, *db = nb > 0 ? calloc((size_t) nb, 1) : NULL;
+    if (!da || !db) {
+        status_at(mine, _("Couldn't compare: not enough memory."));
+        goto done;
+    }
+    int p = 0, q = 0;                   /* the same at the start and at the end: not worked out */
+    while (p < na && p < nb && cmp_same(&a[p], &b[p]))
+        p++;
+    while (q < na - p && q < nb - p && cmp_same(&a[na - 1 - q], &b[nb - 1 - q]))
+        q++;
+    int n = na - p - q, m = nb - p - q, rough = 0;
+    unsigned char *dir = n && m && (size_t) n * (size_t) m <= CMP_MAX_CELLS ? malloc((size_t) n * (size_t) m) : NULL;
+    int *row = dir ? calloc((size_t) (m + 1) * 2, sizeof *row) : NULL;
+    if (n && m && (!dir || !row)) {     /* too many lines between to work out: all of them differ */
+        memset(da + p, 1, (size_t) n);
+        memset(db + p, 1, (size_t) m);
+        rough = 1;
+    } else if (n && m) {
+        int *now = row, *below = row + m + 1;   /* the row worked out last is the one under this */
+        for (int i = n - 1; i >= 0; i--) {
+            now[m] = 0;
+            for (int j = m - 1; j >= 0; j--) {
+                unsigned char d;
+                int v;
+                if (cmp_same(&a[p + i], &b[p + j]))
+                    d = 0, v = below[j + 1] + 1;
+                else if (below[j] >= now[j + 1])
+                    d = 1, v = below[j];        /* the left's line differs */
+                else
+                    d = 2, v = now[j + 1];      /* the right's line differs */
+                dir[(size_t) i * (size_t) m + (size_t) j] = d;
+                now[j] = v;
+            }
+            int *t = now;
+            now = below, below = t;
+        }
+        int i = 0, j = 0;
+        while (i < n && j < m) {
+            unsigned char d = dir[(size_t) i * (size_t) m + (size_t) j];
+            if (d == 0)
+                i++, j++;
+            else if (d == 1)
+                da[p + i++] = 1;
+            else
+                db[p + j++] = 1;
+        }
+        while (i < n)
+            da[p + i++] = 1;
+        while (j < m)
+            db[p + j++] = 1;
+    } else {                            /* only lines added on one side */
+        memset(da + p, 1, (size_t) n);
+        memset(db + p, 1, (size_t) m);
+    }
+    free(dir);
+    free(row);
+    int ca = 0, cb = 0;
+    for (int i = 0; i < na; i++)
+        ca += da[i];
+    for (int i = 0; i < nb; i++)
+        cb += db[i];
+    SxCodeMark *ma = calloc((size_t) ca + 1, sizeof *ma), *mb = calloc((size_t) cb + 1, sizeof *mb);
+    if (!ma || !mb) {
+        free(ma);
+        free(mb);
+        status_at(mine, _("Couldn't compare: not enough memory."));
+        goto done;
+    }
+    int k = 0;
+    for (int i = 0; i < na; i++)
+        if (da[i])
+            ma[k++] = cmp_mark(a, na, i, mine == E.left ? SX_MARK_NEW : SX_MARK_OLD);
+    k = 0;
+    for (int i = 0; i < nb; i++)
+        if (db[i])
+            mb[k++] = cmp_mark(b, nb, i, mine == E.right ? SX_MARK_NEW : SX_MARK_OLD);
+    sx_code_marks(E.doc[E.left].code, ma, ca);
+    sx_code_marks(E.doc[E.right].code, mb, cb);
+    free(ma);
+    free(mb);
+    E.cmp[0] = E.doc[E.left].code, E.cmp[1] = E.doc[E.right].code;
+    if (!ca && !cb) {
+        status_at(mine, _("The two are the same."));
+    } else {
+        char msg[200];
+        snprintf(msg, sizeof msg, _("Against %s: %d lines differ here, %d there (Compare again: the marks go)."),
+                 doc_name(other), mine == E.left ? ca : cb, mine == E.left ? cb : ca);
+        status_at(mine, rough ? _("Too much differs to go line by line: everything between the same start and end is marked.")
+                     : msg);
+    }
+done:
+    free(a);
+    free(b);
+    free(da);
+    free(db);
+    free(ta);
+    free(tb);
+}
+
 static void layout(SxWindow *w, void *d)
 {
     (void) d;
@@ -2065,6 +2345,17 @@ static void layout(SxWindow *w, void *d)
         sx_widget_place(E.b_reload, bx, top + pad / 2, bw, ch);
         bx -= pad / 2;
     }
+    int both = E.split && E.n_doc >= 2 && E.left < E.n_doc && E.right < E.n_doc;
+    if (E.cmp[0] && !(both && E.doc[E.left].code == E.cmp[0] && E.doc[E.right].code == E.cmp[1]))
+        compare_off();                  /* one column again, or other files in the halves */
+    if (both != E.b_compare->visible)
+        sx_widget_show(E.b_compare, both);   /* Compare: only while two are side by side */
+    if (both) {
+        sx_widget_size(E.b_compare, &bw, &sh);
+        bx -= bw;
+        sx_widget_place(E.b_compare, bx, top + pad / 2, bw, ch);
+        bx -= pad / 2;
+    }
     if (E.tabs) {                       /* side by side: each column's tabs above it */
         sx_widget_size(E.tabs, &sw, &sh);
         int mid = x + (right - x) / 2;
@@ -2078,7 +2369,16 @@ static void layout(SxWindow *w, void *d)
     }
     sx_widget_size(E.status, &sw, &sh);
     int bottom = w->h - sh - pad;
-    sx_widget_place(E.status, x + pad, bottom + pad / 2, right - x - 2 * pad, sh);
+    int halves = E.split && E.n_doc >= 2 && E.left < E.n_doc && E.right < E.n_doc && E.left != E.right;
+    if (halves != E.status2->visible)
+        sx_widget_show(E.status2, halves);
+    if (halves) {                       /* side by side: each file's line under it */
+        int half = (right - x) / 2;
+        sx_widget_place(E.status, x + pad, bottom + pad / 2, half - 2 * pad, sh);
+        sx_widget_place(E.status2, x + half + 1 + pad, bottom + pad / 2, right - x - half - 1 - 2 * pad, sh);
+    } else {
+        sx_widget_place(E.status, x + pad, bottom + pad / 2, right - x - 2 * pad, sh);
+    }
     if (E.bar) {
         int lw, lh2, xw, xh;
         sx_widget_size(E.bar_label, &lw, &lh2);
@@ -2157,6 +2457,7 @@ static void layout(SxWindow *w, void *d)
 static void paint(SxWindow *w, SxCanvas *c, void *d)
 {
     (void) d;
+    count_check();                      /* another file, or the selection moved: the words */
     SxTheme *t = &w->app->theme;
     sx_fill(c, &t->bg, 0, 0, w->w, w->h);
     sx_fill(c, &t->border, 0, E.top - 1, w->w, 1);     /* under the menu bar */
@@ -2455,6 +2756,17 @@ static void tab_dropped(SxWidget *w, int i, int to, int rx, int ry, void *data)
     i = bar_doc(w, i);
     if (i < 0)
         return;
+    if (E.split) {                          /* over the other column's tabs: into that column (the row
+                                             * calls a point left of it its first tab, so asked first) */
+        SxWidget *other = pane ? E.tabs : E.tabs2;
+        int x, y;
+        Window c;
+        XTranslateCoordinates(E.app->dpy, E.app->root, E.win->win, rx, ry, &x, &y, &c);
+        if (other && x >= other->x && x < other->x + other->w && y >= other->y && y < other->y + other->h) {
+            side_by_side(i, !pane);
+            return;
+        }
+    }
     if (to >= 0) {                          /* in its row: there */
         move_doc(i, bar_doc(w, to));
         return;
@@ -2570,7 +2882,7 @@ static SxMenu *text_menu(SxWidget *w, void *data)
     sx_menu_add(m, _("Count lines and words"), act, "count");
     if (!E.n_doc)
         sx_menu_disable(m, sx_menu_count(m) - 1);
-    sx_menu_add_check(m, _("Side by side\tCtrl+\\"), E.split, act, "split");
+    sx_menu_add_check(m, _("Column view\tCtrl+\\"), E.split, act, "split");
     if (E.n_doc < 2)
         sx_menu_disable(m, sx_menu_count(m) - 1);
     if (E.n_doc) {
@@ -2660,6 +2972,10 @@ int main(int argc, char **argv)
     sx_menubar_add(E.menubar, N_("File"), file_menu, NULL);
     sx_menubar_add(E.menubar, N_("Text"), text_menu, NULL);
     E.b_reload = sx_button_new(E.win, _("Reload"), SX_BUTTON_NORMAL);
+    E.b_compare = sx_button_new(E.win, _("Compare"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(E.b_compare, on_compare, NULL);
+    sx_widget_tip(E.b_compare, _("Mark the lines that differ: in the file you're in as new, in the other as old"));
+    sx_widget_show(E.b_compare, 0);     /* only while two files are side by side */
     E.win->on_focus = on_focus;
     sx_widget_on_change(E.b_reload, on_reload, NULL);
     E.hits = sx_list_new(E.win, NULL, 0, -1);
@@ -2674,6 +2990,8 @@ int main(int argc, char **argv)
     sx_grip_on_double(E.grip, side_toggle, NULL);
     sx_widget_tip(E.grip, _("Drag: wider or narrower. Double click or Ctrl+B: hide or show"));
     E.status = sx_label_new(E.win, "", SX_LABEL_DIM);
+    E.status2 = sx_label_new(E.win, "", SX_LABEL_DIM);
+    sx_widget_show(E.status2, 0);       /* side by side: the right file's */
     E.bar_label = sx_label_new(E.win, _("Find"), SX_LABEL_NORMAL);
     E.bar_entry = sx_entry_new(E.win, "", "");
     sx_widget_on_change(E.bar_entry, on_bar, NULL);

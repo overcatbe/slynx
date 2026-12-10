@@ -20,6 +20,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <mntent.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -110,7 +111,149 @@ static int newest_first(const void *a, const void *b)
     return strcmp(((const TrashItem *) b)->when, ((const TrashItem *) a)->when);
 }
 
-/* every trash there is: the home's, then each disk's */
+/* network disks (NFS, SMB, SSHFS …): what's deleted there goes into that disk's own trash. A server
+ * that stopped answering hangs whoever looks, so only a thread of its own looks there (net_look);
+ * everyone else takes what it found last (brobr, as millerX 0.9.8 does it) */
+static const char *const NET_FS[] = { "nfs", "nfs4", "cifs", "smb3", "smbfs", "fuse.sshfs", "sshfs",
+                                      "fuse.rclone", "9p", "afs", "ceph", "davfs", "fuse.curlftpfs", NULL };
+
+static int net_fs(const struct mntent *e)
+{
+    for (int i = 0; NET_FS[i]; i++)
+        if (!strcmp(e->mnt_type, NET_FS[i]))
+            return 1;
+    return 0;
+}
+
+/* each disk's trash (.Trash-UID, and .Trash/UID in a shared sticky .Trash); net: the network
+ * disks only, else all others. /proc/self/mounts only: no disk is asked anything for the list */
+static void read_mounts(int net, TrashItem **items, int *n, int *cap)
+{
+    FILE *m = setmntent("/proc/self/mounts", "r");
+    if (!m)
+        return;
+    struct mntent me, *e;
+    char buf[4096];
+    unsigned uid = (unsigned) getuid();
+    while ((e = getmntent_r(m, &me, buf, sizeof buf))) {
+        if (net_fs(e) != net)
+            continue;
+        if (strncmp(e->mnt_dir, "/proc", 5) == 0 || strncmp(e->mnt_dir, "/sys", 4) == 0 ||
+            strncmp(e->mnt_dir, "/dev", 4) == 0 || strncmp(e->mnt_dir, "/run", 4) == 0)
+            continue;
+        char t[PATH_MAX];
+        const char *top = strcmp(e->mnt_dir, "/") ? e->mnt_dir : "";
+        snprintf(t, sizeof t, "%s/.Trash-%u", top, uid);
+        read_trash(t, e->mnt_dir, items, n, cap);
+        /* the shared one: .Trash must be sticky and no link (the spec), UID in it ours (read_trash) */
+        struct stat sh;
+        snprintf(t, sizeof t, "%s/.Trash", top);
+        if (lstat(t, &sh) == 0 && S_ISDIR(sh.st_mode) && (sh.st_mode & S_ISVTX)) {
+            snprintf(t, sizeof t, "%s/.Trash/%u", top, uid);
+            read_trash(t, e->mnt_dir, items, n, cap);
+        }
+    }
+    endmntent(m);
+}
+
+static pthread_mutex_t NET_LOCK = PTHREAD_MUTEX_INITIALIZER;
+static TrashItem *NET_ITEMS;            /* what net_look found last */
+static int NET_N;
+static int NET_BUSY, NET_AGAIN;         /* one look at a time; asked again while it looks: once more */
+static int NET_PIPE[2] = { -1, -1 };    /* the thread wakes the main loop: net_found */
+
+static void net_publish(TrashItem *it, int n)
+{
+    pthread_mutex_lock(&NET_LOCK);
+    TrashItem *old = NET_ITEMS;
+    NET_ITEMS = it;
+    NET_N = n;
+    pthread_mutex_unlock(&NET_LOCK);
+    free(old);
+    char c = 1;
+    if (write(NET_PIPE[1], &c, 1) < 0) {
+        /* full: a wake-up is waiting already */
+    }
+}
+
+static void *net_look(void *d)
+{
+    (void) d;
+    for (;;) {
+        __atomic_store_n(&NET_AGAIN, 0, __ATOMIC_SEQ_CST);
+        TrashItem *it = NULL;
+        int n = 0, cap = 0;
+        read_mounts(1, &it, &n, &cap);  /* a dead server: only this thread waits */
+        net_publish(it, n);
+        __atomic_store_n(&NET_BUSY, 0, __ATOMIC_SEQ_CST);
+        int no = 0;
+        if (!__atomic_load_n(&NET_AGAIN, __ATOMIC_SEQ_CST) ||
+            !__atomic_compare_exchange_n(&NET_BUSY, &no, 1, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST))
+            return NULL;
+    }
+}
+
+static int any_net_disk(void)
+{
+    FILE *m = setmntent("/proc/self/mounts", "r");
+    if (!m)
+        return 0;
+    struct mntent me, *e;
+    char buf[4096];
+    int any = 0;
+    while (!any && (e = getmntent_r(m, &me, buf, sizeof buf)))
+        any = net_fs(e);
+    endmntent(m);
+    return any;
+}
+
+void trash_net_look(void)
+{
+    if (NET_PIPE[1] < 0)
+        return;                         /* trash_net_init not yet */
+    if (!any_net_disk()) {              /* none (any more): nothing of theirs to show */
+        pthread_mutex_lock(&NET_LOCK);
+        int had = NET_N;
+        pthread_mutex_unlock(&NET_LOCK);
+        if (had && !__atomic_load_n(&NET_BUSY, __ATOMIC_SEQ_CST))
+            net_publish(NULL, 0);
+        return;
+    }
+    __atomic_store_n(&NET_AGAIN, 1, __ATOMIC_SEQ_CST);
+    int no = 0;
+    if (!__atomic_compare_exchange_n(&NET_BUSY, &no, 1, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST))
+        return;                         /* it looks already, and once more after */
+    pthread_t th;
+    if (pthread_create(&th, NULL, net_look, NULL) == 0)
+        pthread_detach(th);
+    else
+        __atomic_store_n(&NET_BUSY, 0, __ATOMIC_SEQ_CST);
+}
+
+static void net_found(SxApp *a, void *d)
+{
+    (void) a; (void) d;
+    char buf[64];
+    while (read(NET_PIPE[0], buf, sizeof buf) > 0) {
+    }
+    files_trash_shown();
+}
+
+static void net_tick(SxApp *a, void *d)
+{
+    trash_net_look();
+    sx_after(a, 30000, net_tick, d);
+}
+
+void trash_net_init(SxApp *a)
+{
+    if (NET_PIPE[0] >= 0 || pipe2(NET_PIPE, O_CLOEXEC | O_NONBLOCK) != 0)
+        return;
+    sx_watch(a, NET_PIPE[0], net_found, NULL);
+    net_tick(a, NULL);                  /* a look now, then every 30 s (a share mounted meanwhile) */
+}
+
+/* every trash there is: the home's, each disk's, and what net_look found on the network disks */
 static int read_all(TrashItem **items)
 {
     int n = 0, cap = 0;
@@ -122,27 +265,17 @@ static int read_all(TrashItem **items)
     else
         snprintf(home, sizeof home, "%s/.local/share/Trash", getenv("HOME") ? getenv("HOME") : "");
     read_trash(home, "", items, &n, &cap);
-    FILE *m = setmntent("/proc/self/mounts", "r");
-    struct mntent *e;
-    unsigned uid = (unsigned) getuid();
-    while (m && (e = getmntent(m))) {
-        if (strncmp(e->mnt_dir, "/proc", 5) == 0 || strncmp(e->mnt_dir, "/sys", 4) == 0 ||
-            strncmp(e->mnt_dir, "/dev", 4) == 0 || strncmp(e->mnt_dir, "/run", 4) == 0)
-            continue;
-        char t[PATH_MAX];
-        const char *top = strcmp(e->mnt_dir, "/") ? e->mnt_dir : "";
-        snprintf(t, sizeof t, "%s/.Trash-%u", top, uid);
-        read_trash(t, e->mnt_dir, items, &n, &cap);
-        /* the shared one: .Trash must be sticky and no link (the spec), UID in it ours (read_trash) */
-        struct stat sh;
-        snprintf(t, sizeof t, "%s/.Trash", top);
-        if (lstat(t, &sh) == 0 && S_ISDIR(sh.st_mode) && (sh.st_mode & S_ISVTX)) {
-            snprintf(t, sizeof t, "%s/.Trash/%u", top, uid);
-            read_trash(t, e->mnt_dir, items, &n, &cap);
+    read_mounts(0, items, &n, &cap);
+    pthread_mutex_lock(&NET_LOCK);
+    if (NET_N) {
+        if (n + NET_N > cap) {
+            cap = n + NET_N;
+            *items = realloc(*items, sizeof **items * (size_t) cap);
         }
+        memcpy(*items + n, NET_ITEMS, sizeof **items * (size_t) NET_N);
+        n += NET_N;
     }
-    if (m)
-        endmntent(m);
+    pthread_mutex_unlock(&NET_LOCK);
     if (n > 1)
         qsort(*items, (size_t) n, sizeof **items, newest_first);
     return n;

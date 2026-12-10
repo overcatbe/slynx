@@ -9,15 +9,18 @@
  *                                         through HKDF-SHA256 (no salt, no info) gives an AES-128
  *                                         key; each secret then goes AES-128-CBC with PKCS#7
  *                                         padding, its random IV sent as "parameters".
- * OpenSSL's libcrypto does the arithmetic. */
+ * OpenSSL's libcrypto does the arithmetic: 3.0's calls, or with OpenSSL 1.1.1 (SLYNX_OPENSSL11,
+ * Slackware 15.0) its own DH_ and EVP_PKEY_HKDF ones, the same steps and the same result. */
 #include "session.h"
 #include "store.h"
-#include <openssl/core_names.h>
 #include <openssl/dh.h>
 #include <openssl/evp.h>
 #include <openssl/kdf.h>
-#include <openssl/param_build.h>
 #include <openssl/rand.h>
+#ifndef SLYNX_OPENSSL11
+#include <openssl/core_names.h>
+#include <openssl/param_build.h>
+#endif
 #include <stdlib.h>
 #include <string.h>
 
@@ -26,6 +29,56 @@ static const char *PRIME =
     "EF9519B3CD3A431B302B0A6DF25F14374FE1356D6D51C245E485B576625E7EC6F44C42E9A637ED6B0BFF5CB6F406B7ED"
     "EE386BFB5A899FA5AE9F24117C4B1FE649286651ECE65381FFFFFFFFFFFFFFFF";
 
+#ifdef SLYNX_OPENSSL11
+/* OpenSSL 1.1.1: the group set by hand, our key made, theirs checked by DH_compute_key_padded (out
+ * of range: refused), the shared secret padded to 128 bytes; HKDF through EVP_PKEY_HKDF */
+int kr_session_dh(KrSession *s, const unsigned char *their, size_t their_len, unsigned char **out, size_t *out_len)
+{
+    *out = NULL;
+    if (!their_len || their_len > 128)
+        return 0;
+    DH *dh = DH_new();
+    BIGNUM *p = NULL, *g = BN_new(), *peer = BN_bin2bn(their, (int) their_len, NULL);
+    BN_hex2bn(&p, PRIME);
+    if (g)
+        BN_set_word(g, 2);
+    int ok = dh && p && g && peer && DH_set0_pqg(dh, p, NULL, g) == 1;
+    if (ok)
+        p = g = NULL;                   /* the DH has them now */
+    ok = ok && DH_generate_key(dh) == 1;
+    unsigned char shared[128], key[16];
+    ok = ok && DH_compute_key_padded(shared, peer, dh) == (int) sizeof shared;
+    if (ok) {                           /* HKDF-SHA256, no salt, no info: 16 bytes */
+        EVP_PKEY_CTX *kc = EVP_PKEY_CTX_new_id(EVP_PKEY_HKDF, NULL);
+        size_t kl = sizeof key;
+        ok = kc && EVP_PKEY_derive_init(kc) == 1 && EVP_PKEY_CTX_set_hkdf_md(kc, EVP_sha256()) == 1 &&
+             EVP_PKEY_CTX_set1_hkdf_key(kc, shared, (int) sizeof shared) == 1 && EVP_PKEY_derive(kc, key, &kl) == 1 &&
+             kl == sizeof key;
+        EVP_PKEY_CTX_free(kc);
+    }
+    if (ok) {                           /* ours, as plain big-endian bytes */
+        const BIGNUM *y = NULL;
+        DH_get0_key(dh, &y, NULL);
+        ok = y != NULL;
+        if (ok) {
+            *out_len = (size_t) BN_num_bytes(y);
+            *out = malloc(*out_len);
+            ok = *out && BN_bn2bin(y, *out) > 0;
+        }
+    }
+    if (ok) {
+        s->encrypted = 1;
+        memcpy(s->key, key, sizeof key);
+    }
+    kr_wipe(shared, sizeof shared);
+    kr_wipe(key, sizeof key);
+    BN_free(p);
+    BN_free(g);
+    BN_free(peer);
+    DH_free(dh);
+    return ok;
+}
+#else
 /* a DH key over the group: params only, or with a public key (theirs) */
 static EVP_PKEY *dh_key(const unsigned char *pub, size_t pub_len)
 {
@@ -104,6 +157,7 @@ int kr_session_dh(KrSession *s, const unsigned char *their, size_t their_len, un
     EVP_PKEY_free(peer);
     return ok;
 }
+#endif
 
 int kr_session_encode(const KrSession *s, const unsigned char *secret, size_t len, unsigned char **params,
                       size_t *params_len, unsigned char **value, size_t *value_len)
