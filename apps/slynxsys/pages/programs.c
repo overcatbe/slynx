@@ -494,6 +494,11 @@ static void build_miller(SysForm *f)
     /* the same as Gallery | Details on top of a folder's preview in millerSX */
     static const char *const VIEW[] = { "off", "on" }, *const VIEW_NAMES[] = { N_("Gallery"), N_("Details") };
     form_setting_choice(f, N_("Folders show"), "miller", "folder-details", VIEW, VIEW_NAMES, 2, "off");
+    /* random_guy (LQ): counting a huge folder's size by itself isn't always wanted. A huge one stops
+     * after 2 s or 100 000 files (Count all); disks mounted inside only with Count all */
+    static const char *const FSIZE[] = { "always", "local", "never" },
+                             *const FSIZE_NAMES[] = { N_("Always"), N_("Not on network disks"), N_("Never (a Count button)") };
+    form_setting_choice(f, N_("Folder sizes"), "miller", "folder-sizes", FSIZE, FSIZE_NAMES, 3, "local");
     static const char *const SHOW[] = { "always", "local", "never" },
                              *const SHOW_NAMES[] = { N_("Always"), N_("Not on network disks"), N_("Never") };
     form_setting_choice(f, N_("Thumbnails"), "miller", "thumbnails", SHOW, SHOW_NAMES, 3, "local");

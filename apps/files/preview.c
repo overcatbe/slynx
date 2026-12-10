@@ -110,6 +110,10 @@ typedef struct {
     int box_wanted;                 /* this paint showed the box */
     struct Count *count;            /* a folder's (or several items') size, counted in a thread */
     int count_timer;
+    int count_want;                 /* a button beside the size: 0 none, 1 Count, 2 Count all */
+    int count_btn[4];               /* it, as last painted (x, y, w, h; w 0: not shown) */
+    char **count_paths;             /* what it counts */
+    int count_n;
     int many;                       /* several items picked: their count and size, nothing else */
     int sizing;                     /* its left edge is being dragged: the preview's width */
     struct timeval edge_click;
@@ -122,7 +126,22 @@ typedef struct Count {
     int n;
     long long bytes;
     long files, dirs;
+    int limited;                    /* counted by itself: stops at the limits, stays on its disk */
+    dev_t disk;
+    long long began;                /* µs, monotonic */
+    int cut;                        /* stopped at a limit: a huge folder */
+    long other_disks;               /* disks mounted inside, left out */
 } Count;
+
+#define HUGE_SECONDS 2
+#define HUGE_ENTRIES 100000
+
+static long long now_us(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long long) ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
+}
 
 static __thread Count *COUNTING;
 
@@ -131,14 +150,25 @@ static int count_one(const char *path, const struct stat *st, int flag, struct F
     (void) path; (void) f;
     Count *c = COUNTING;
     if (__atomic_load_n(&c->stop, __ATOMIC_RELAXED))
-        return 1;                   /* not wanted any more: nftw stops */
+        return FTW_STOP;            /* not wanted any more */
+    if (c->limited) {
+        if (flag == FTW_D && f->level > 0 && st->st_dev != c->disk) {
+            c->other_disks++;       /* another disk mounted here: only with Count all */
+            return FTW_SKIP_SUBTREE;
+        }
+        if (__atomic_load_n(&c->files, __ATOMIC_RELAXED) + __atomic_load_n(&c->dirs, __ATOMIC_RELAXED) > HUGE_ENTRIES ||
+            now_us() - c->began > HUGE_SECONDS * 1000000LL) {
+            c->cut = 1;             /* a huge one: what we have so far, and Count all */
+            return FTW_STOP;
+        }
+    }
     if (flag == FTW_F) {
         __atomic_add_fetch(&c->bytes, st->st_size, __ATOMIC_RELAXED);
         __atomic_add_fetch(&c->files, 1, __ATOMIC_RELAXED);
     } else if (flag == FTW_D) {
         __atomic_add_fetch(&c->dirs, 1, __ATOMIC_RELAXED);
     }
-    return 0;
+    return FTW_CONTINUE;
 }
 
 static void count_unref(Count *c)
@@ -155,8 +185,12 @@ static void *count_thread(void *d)
 {
     Count *c = d;
     COUNTING = c;
-    for (int i = 0; i < c->n && !c->stop; i++)
-        nftw(c->paths[i], count_one, 32, FTW_PHYS);
+    c->began = now_us();
+    struct stat st;
+    if (c->n && lstat(c->paths[0], &st) == 0)
+        c->disk = st.st_dev;
+    for (int i = 0; i < c->n && !c->stop && !c->cut; i++)
+        nftw(c->paths[i], count_one, 32, FTW_PHYS | FTW_ACTIONRETVAL);
     __atomic_store_n(&c->done, 1, __ATOMIC_RELEASE);
     count_unref(c);
     return NULL;
@@ -175,8 +209,16 @@ static void count_show(Prev *p)
     snprintf(v, sizeof v, ngettext("%s · %ld file", "%s · %ld files", (unsigned long) files), s, files);
     if (dirs > 0)
         snprintf(v + strlen(v), sizeof v - strlen(v), ngettext(", %ld folder", ", %ld folders", (unsigned long) dirs), dirs);
-    if (!__atomic_load_n(&c->done, __ATOMIC_ACQUIRE))
+    int done = __atomic_load_n(&c->done, __ATOMIC_ACQUIRE);
+    if (!done)
         snprintf(v + strlen(v), sizeof v - strlen(v), "%s", _(" … counting"));
+    else if (c->cut) {              /* a huge one */
+        snprintf(v, sizeof v, ngettext("Huge folder: %s, %ld+ file", "Huge folder: %s, %ld+ files",
+                                       (unsigned long) files), s, files);
+    } else if (c->other_disks)
+        snprintf(v + strlen(v), sizeof v - strlen(v), "%s", _(" (this disk only)"));
+    if (done && (c->cut || c->other_disks))
+        p->count_want = 2;          /* Count all beside it */
     add_detail(p, p->many ? _("Size") : _("In all"), v);
 }
 
@@ -204,10 +246,32 @@ static void count_stop(Prev *p)
     }
 }
 
-static void count_start(Prev *p, char *const *paths, int n)
+/* what Count (all) counts when it's pressed */
+static void count_remember(Prev *p, char *const *paths, int n)
+{
+    for (int i = 0; i < p->count_n; i++)
+        free(p->count_paths[i]);
+    free(p->count_paths);
+    p->count_paths = n > 0 ? calloc((size_t) n, sizeof *p->count_paths) : NULL;
+    p->count_n = 0;
+    for (int i = 0; p->count_paths && i < n; i++)
+        p->count_paths[p->count_n++] = strdup(paths[i]);
+}
+
+/* counted by itself here? slynxsys → Programs → millerSX → Folder sizes */
+static int on_network(const char *path);
+static int counts_itself(const char *path)
+{
+    return SET.sizes == 0 || (SET.sizes == 1 && !on_network(path));
+}
+
+/* limited: by itself (the limits, its own disk); else everything (Count all) */
+static void count_start(Prev *p, char *const *paths, int n, int limited)
 {
     count_stop(p);
+    p->count_want = 0;
     Count *c = calloc(1, sizeof *c);
+    c->limited = limited;
     c->refs = 2;
     c->paths = calloc((size_t) n, sizeof *c->paths);
     for (int i = 0; i < n; i++)
@@ -1062,6 +1126,8 @@ static void clear(Prev *p)
 {
     job_stop(p);
     count_stop(p);
+    count_remember(p, NULL, 0);
+    p->count_want = 0;
     p->box_new = 1;
     p->many = 0;
     if (p->gallery_timer)
@@ -1158,11 +1224,14 @@ void preview_show(SxWidget *w, const char *path)
             snprintf(v, sizeof v, "%s", _("can't be opened (no permission)"));
         }
         add_detail(p, _("Folder"), v);
-        if (d && on_network(path)) {    /* not over the wire: Properties counts, when asked */
-            add_detail(p, _("In all"), _("not counted on a network folder (Properties counts it)"));
+        char *one[] = { (char *) path };
+        if (d)
+            count_remember(p, one, 1);
+        if (d && !counts_itself(path)) {    /* not by itself (a network folder, or the setting): Count */
+            add_detail(p, _("In all"), "");
+            p->count_want = 1;
         } else if (d) {                 /* how big with everything in it: counted meanwhile */
-            char *one[] = { (char *) path };
-            count_start(p, one, 1);
+            count_start(p, one, 1, 1);
             add_detail(p, _("In all"), _("… counting"));
         }
     } else {
@@ -1434,10 +1503,29 @@ static void paint_pane(Prev *p, SxCanvas *c)
             lw = k;
     }
     sx_fill(c, &t->border, x, dy - pad / 2, room, 1);
+    p->count_btn[2] = 0;
+    const char *count_row = p->many ? _("Size") : _("In all");
     for (int i = 0; i < p->n_detail && dy + (i + 1) * lh <= w->y + w->h; i++) {
         sx_text(c, a->font, &t->dim, x, dy + i * lh, p->detail[i][0]);
-        sx_text_fit(a, a->font, p->detail[i][1], room - lw - pad, fit, sizeof fit);
+        int vroom = room - lw - pad, btn = p->count_want && !strcmp(p->detail[i][0], count_row);
+        /* TRANSLATORS: a button beside a folder's size: count it (not counted by itself), or all of it
+         * (a huge folder stopped at the limit, or disks mounted inside left out) */
+        const char *bl = p->count_want == 2 ? _("Count all") : _("Count");
+        int in = sx_px(a, 8), bw = btn ? sx_text_width(a, a->font, bl) + 2 * in : 0;
+        if (btn)
+            vroom -= bw + pad / 2;
+        sx_text_fit(a, a->font, p->detail[i][1], vroom, fit, sizeof fit);
         sx_text(c, a->font, &t->fg, x + lw + pad, dy + i * lh, fit);
+        if (btn && vroom > 0) {     /* the button right after the value */
+            int bx = x + lw + pad + (*fit ? sx_text_width(a, a->font, fit) + pad / 2 : 0), by = dy + i * lh - sx_px(a, 2);
+            int bh = sx_font_height(a->font) + sx_px(a, 4);
+            XftColor fill;
+            sx_color_mix(a, &t->bg, &t->accent, 22, &fill);
+            sx_fill(c, &fill, bx, by, bw, bh);
+            rect_line(c, &t->border, bx, by, bw, bh);
+            sx_text(c, a->font, &t->fg, bx + in, by + sx_px(a, 2), bl);
+            p->count_btn[0] = bx, p->count_btn[1] = by, p->count_btn[2] = bw, p->count_btn[3] = bh;
+        }
     }
     int bottom = dy - pad;
     int bw = room, bh = bottom - y;
@@ -1520,6 +1608,14 @@ static int scroll(SxWidget *w, int x, int y, int dir)
 static void press(SxWidget *w, int x, int y, int button)
 {
     Prev *p = (Prev *) w;
+    int ax = w->x + x, ay = w->y + y;
+    if (button == 1 && p->count_btn[2] && p->count_n && ax >= p->count_btn[0] &&
+        ax < p->count_btn[0] + p->count_btn[2] && ay >= p->count_btn[1] && ay < p->count_btn[1] + p->count_btn[3]) {
+        count_start(p, p->count_paths, p->count_n, 0);     /* Count (all): everything, no limits */
+        add_detail(p, p->many ? _("Size") : _("In all"), _("… counting"));
+        sx_widget_redraw(w);
+        return;
+    }
     if (button == 1 && x < sx_px(w->win->app, 6)) {    /* its left edge: drag it; twice: as it was */
         struct timeval now;
         gettimeofday(&now, NULL);
@@ -1841,13 +1937,15 @@ void preview_many(SxWidget *w, char *const *paths, int n)
     /* TRANSLATORS: "3 files, 2 folders": the two counts, each already in its plural */
     snprintf(v, sizeof v, _("%s, %s"), fs, ds);
     add_detail(p, _("Selected"), v);
-    int far = n > 0 && on_network(paths[0]);
-    add_detail(p, _("Size"), far ? _("not counted on a network folder (Properties counts it)") : _("… counting"));
+    int far = n > 0 && !counts_itself(paths[0]);
+    count_remember(p, paths, n);
+    add_detail(p, _("Size"), far ? "" : _("… counting"));
+    p->count_want = far;
     p->icon = icon_for(w->win->app, NULL, "edit-select-all", sx_px(w->win->app, 128));
     if (!p->icon)
         p->icon = icon_for(w->win->app, NULL, "folder", sx_px(w->win->app, 128));
     if (!far)
-        count_start(p, paths, n);
+        count_start(p, paths, n, 1);
     sx_widget_redraw(w);
 }
 

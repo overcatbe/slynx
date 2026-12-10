@@ -84,6 +84,7 @@ enum { ENC_UTF8, ENC_LATIN1 };
 typedef struct {
     char path[PATH_MAX];
     int depth, dir;
+    int dead;                       /* a link to nothing: a warning sign on its row */
 } Entry;
 
 static struct {
@@ -327,8 +328,10 @@ static void list_dir(const char *dir, int depth)
         Entry *x = &here[n++];
         snprintf(x->path, sizeof x->path, "%.*s/%s", PATH_MAX - 260, dir, e->d_name);
         x->depth = depth;
-        struct stat st;
-        x->dir = stat(x->path, &st) == 0 && S_ISDIR(st.st_mode);
+        struct stat st, ls;
+        int got = stat(x->path, &st) == 0;
+        x->dir = got && S_ISDIR(st.st_mode);
+        x->dead = !got && lstat(x->path, &ls) == 0 && S_ISLNK(ls.st_mode);   /* a link to nothing (brobr) */
     }
     closedir(d);
     qsort(here, (size_t) n, sizeof *here, by_name);
@@ -356,13 +359,18 @@ static void fill_tree(void)
         int k = x->depth * 2 < 60 ? x->depth * 2 : 60;
         memset(ind, ' ', (size_t) k);
         ind[k] = 0;
-        snprintf(E.tree_text[i], sizeof E.tree_text[0], "%s%s%s", ind,
-                 x->dir ? (dir_open(x->path) >= 0 ? "▾ " : "▸ ") : "  ", name);
+        snprintf(E.tree_text[i], sizeof E.tree_text[0], "%s%s%s%s", ind,
+                 x->dir ? (dir_open(x->path) >= 0 ? "▾ " : "▸ ") : x->dead ? "     " : "  ", name,
+                 /* TRANSLATORS: after a link's name in slynxedit's folder side: its target is gone */
+                 x->dead ? _("  (points to nothing)") : "");
         E.tree_rows[i] = E.tree_text[i];
         if (E.n_doc && !strcmp(x->path, E.doc[E.cur].path))
             sel = i;
     }
     sx_list_set_items(E.side, E.tree_rows, E.n_tree, sel);
+    for (int i = 0; i < E.n_tree; i++)
+        if (E.tree[i].dead)
+            sx_list_row_mark(E.side, i, SX_MARK_WARN);
 }
 
 /* ---- files ---- */
@@ -969,6 +977,8 @@ static void doc_subs(SxMenu *m, int i)
     sx_menu_add_sub(m, _("Line endings"), eol);
 }
 
+static int pane_docs(int p, int *out);
+
 static void tab_menu(SxWidget *w, int i, void *data)
 {
     (void) data;
@@ -977,9 +987,21 @@ static void tab_menu(SxWidget *w, int i, void *data)
         return;
     SxMenu *m = sx_menu_new(E.app);
     sx_menu_add(m, _("Own window"), tab_act, (void *) (((intptr_t) i << 8) | 0));
-    sx_menu_add(m, _("Column view"), tab_act, (void *) (((intptr_t) i << 8) | 1));
-    if (E.n_doc < 2)
-        sx_menu_disable(m, sx_menu_count(m) - 1);
+    /* what it does, said where it's clicked (brobr: one "Column view" meant "to the right" on the
+     * left, nothing on the right, and back to tabs when the left had only this one) */
+    if (!E.split) {
+        sx_menu_add(m, _("Column view"), tab_act, (void *) (((intptr_t) i << 8) | 1));
+        if (E.n_doc < 2)
+            sx_menu_disable(m, sx_menu_count(m) - 1);
+    } else {
+        int ix[MAX_OPEN], left = E.doc[i].pane == 0;
+        /* TRANSLATORS: a tab's right click in column view: this file into the other column */
+        sx_menu_add(m, left ? _("Move to the right column") : _("Move to the left column"), tab_act,
+                    (void *) (((intptr_t) i << 8) | (left ? 1 : 3)));
+        if (pane_docs(E.doc[i].pane, ix) < 2)      /* its column would be empty: Back to tabs does that */
+            sx_menu_disable(m, sx_menu_count(m) - 1);
+        sx_menu_add(m, _("Back to tabs"), tab_act, (void *) (((intptr_t) i << 8) | 2));
+    }
     sx_menu_add_separator(m);
     doc_subs(m, i);
     sx_menu_popup_at_pointer(m, 1);
@@ -2779,7 +2801,11 @@ static void tab_dropped(SxWidget *w, int i, int to, int rx, int ry, void *data)
         SxWidget *other = pane ? E.tabs : E.tabs2;
         if (E.split && other && x >= other->x && x < other->x + other->w && y >= other->y && y < other->y + other->h)
             side_by_side(i, !pane);
-        else if (x > E.side_x && y > E.top)
+        else if (y >= w->y && y < w->y + w->h) {    /* its own row, past the last tab: to the end (brobr) */
+            int ix[MAX_OPEN], n = pane_docs(pane, ix);
+            if (n)
+                move_doc(i, ix[n - 1]);
+        } else if (x > E.side_x && y > w->y + w->h)   /* the text, below the tabs: a column */
             side_by_side(i, x > E.side_x + (E.win->w - E.side_x) / 2);
         return;
     }
@@ -2795,6 +2821,19 @@ static void tab_dropped(SxWidget *w, int i, int to, int rx, int ry, void *data)
     own_window(i);                          /* the desktop: a window of its own */
 }
 
+/* one column again, file i the one shown (Text → Column view off does the same) */
+static void tabs_again(int i)
+{
+    if (!E.split)
+        return;
+    E.split = 0;
+    normalize();
+    if (i >= 0 && i < E.n_doc)
+        E.cur = i;
+    show_doc(E.cur);
+    sx_window_relayout(E.win);
+}
+
 static void tab_act(SxMenu *m, int item, void *data)
 {
     (void) m; (void) item;
@@ -2802,8 +2841,10 @@ static void tab_act(SxMenu *m, int item, void *data)
     int i = (int) (v >> 8), what = (int) (v & 0xff);
     if (what == 0)
         own_window(i);
+    else if (what == 2)
+        tabs_again(i);
     else
-        side_by_side(i, 1);
+        side_by_side(i, what == 1);     /* 1: into the right column, 3: into the left */
 }
 
 static void new_window(void)

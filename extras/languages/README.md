@@ -1,6 +1,6 @@
 # Fun languages
 
-slynx speaks English, German and Greek out of the box. These five come along in the source but
+slynx speaks English, German, Greek and Spanish out of the box. These five come along in the source but
 aren't installed unless you ask for them:
 
 | Language | What it is |

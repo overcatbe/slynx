@@ -745,9 +745,10 @@ static void cell_size(SxWidget *w, int *width, int *height)
 
 static void cell_release(SxWidget *w, int x, int y, int inside);
 static void cell_press(SxWidget *w, int x, int y, int button);
+static void cell_drag(SxWidget *w, int x, int y);
 
 static const SxClass CELL = { .name = "barcell", .paint = cell_paint, .size = cell_size, .press = cell_press,
-                              .release = cell_release, .motion = cell_motion };
+                              .release = cell_release, .drag = cell_drag, .motion = cell_motion };
 
 static Cell *cell_new(int kind, int index)
 {
@@ -928,8 +929,22 @@ static int plan_groups(int fit, char out[][64])
     return n;
 }
 
+/* the windows' order on the bar: they stay where they were, new ones at the end (slynx-wm's list
+ * goes by last use, so a bar by it would jump at every click); a window button dragged along the
+ * bar moves its windows in it. ORDER_CELL: the button each window went on (-1: none, another
+ * workspace's) */
+static Window ORDER[MAX_TASKS * 2];
+static int N_ORDER, ORDER_CELL[MAX_TASKS * 2];
+/* a window button pressed with the left button: where (in the bar), whether it moved far enough
+ * to be a drag; missed: the windows changed meanwhile, read again at the drop */
+static struct { int down, moved, missed, x, y; } DRAG;
+
 static void read_tasks(void)
 {
+    if (DRAG.moved) {                   /* the buttons stay while one is dragged */
+        DRAG.missed = 1;
+        return;
+    }
     for (int i = 0; i < B.n_tasks; i++) {
         cell_free(B.task[i]);
         B.task[i] = NULL;
@@ -939,16 +954,13 @@ static void read_tasks(void)
     Window *got = prop(B.a->root, atom("_NET_CLIENT_LIST"), XA_WINDOW, &n);
     Window *act = prop(B.a->root, atom("_NET_ACTIVE_WINDOW"), XA_WINDOW, &na);
     Window active = act && na ? act[0] : None;
-    /* a steady order: the windows stay where they were, new ones at the end (slynx-wm's list goes
-     * by last use, so a bar by it would jump at every click) */
-    static Window order[MAX_TASKS * 2];
-    static int n_order;
-    Window list[MAX_TASKS * 2];
+    Window *list = ORDER, keep[MAX_TASKS * 2];
     int k = 0;
-    for (int i = 0; i < n_order; i++)
+    for (int i = 0; i < N_ORDER; i++)
         for (unsigned long j = 0; got && j < n; j++)
-            if (got[j] == order[i] && k < MAX_TASKS * 2)
-                list[k++] = order[i];
+            if (got[j] == ORDER[i] && k < MAX_TASKS * 2)
+                keep[k++] = ORDER[i];
+    memcpy(ORDER, keep, sizeof(Window) * (size_t) k);
     for (unsigned long j = 0; got && j < n; j++) {
         int known = 0;
         for (int i = 0; i < k; i++)
@@ -956,8 +968,9 @@ static void read_tasks(void)
         if (!known && k < MAX_TASKS * 2)
             list[k++] = got[j];
     }
-    memcpy(order, list, sizeof(Window) * (size_t) k);
-    n_order = k;
+    N_ORDER = k;
+    for (int i = 0; i < k; i++)
+        ORDER_CELL[i] = -1;
     n = (unsigned long) k;
     if (got)
         XFree(got);
@@ -993,6 +1006,7 @@ static void read_tasks(void)
                     snprintf(k->text, sizeof k->text, "%s · %s", badge, cls);
                 else
                     snprintf(k->text, sizeof k->text, "%s", cls);
+                ORDER_CELL[i] = g;
                 continue;
             }
         }
@@ -1011,6 +1025,7 @@ static void read_tasks(void)
         k->count = 1;
         k->img = icon_of(list[i], k->letter, k->text);
         B.task_win[B.n_tasks] = list[i];
+        ORDER_CELL[i] = B.n_tasks;
         snprintf(B.task_class[B.n_tasks], sizeof B.task_class[0], "%s", cls);
         B.task[B.n_tasks++] = k;
     }
@@ -1948,8 +1963,11 @@ static void cell_press(SxWidget *w, int x, int y, int button)
         task_menu(w);
         return;
     }
-    if (k->kind == K_TASK && k->count > 1 && button == Button1) {   /* grouped: its windows to pick */
-        group_menu(w);
+    if (k->kind == K_TASK && button == Button1) {  /* a click on the release; moved: a drag */
+        DRAG.down = 1;
+        DRAG.moved = 0;
+        DRAG.x = w->x + x;
+        DRAG.y = w->y + y;
         return;
     }
     if (k->kind == K_TRAY && k->index < B.n_tray) {
@@ -1969,9 +1987,101 @@ static void cell_press(SxWidget *w, int x, int y, int button)
     }
 }
 
+/* a window button dragged from 'from' to 'to' (both shown): the buttons in their new order, and
+ * its windows in ORDER before the target's (to the left) or after them (to the right) */
+static void task_move(int from, int to)
+{
+    Window keep[MAX_TASKS * 2];
+    int cell[MAX_TASKS * 2], k = 0, at = -1, moved = 0;
+    for (int i = 0; i < N_ORDER; i++) {     /* the others, in their order */
+        if (ORDER_CELL[i] == from) {
+            moved++;
+            continue;
+        }
+        if (ORDER_CELL[i] == to && (to > from || at < 0))
+            at = to > from ? k + 1 : k;     /* after the target's last, before its first */
+        keep[k] = ORDER[i];
+        cell[k++] = ORDER_CELL[i];
+    }
+    if (at < 0)
+        at = k;
+    memmove(&keep[at + moved], &keep[at], sizeof keep[0] * (size_t) (k - at));
+    memmove(&cell[at + moved], &cell[at], sizeof cell[0] * (size_t) (k - at));
+    for (int i = 0, j = at; i < N_ORDER; i++)   /* the dragged button's windows, there */
+        if (ORDER_CELL[i] == from) {
+            keep[j] = ORDER[i];
+            cell[j++] = from;
+        }
+    /* the buttons: 'from' goes to 'to', the ones between move one towards where it was */
+    int step = to > from ? 1 : -1;
+    Cell *kc = B.task[from];
+    Window kw = B.task_win[from];
+    char kcls[sizeof B.task_class[0]];
+    memcpy(kcls, B.task_class[from], sizeof kcls);
+    for (int i = from; i != to; i += step) {
+        B.task[i] = B.task[i + step];
+        B.task_win[i] = B.task_win[i + step];
+        memcpy(B.task_class[i], B.task_class[i + step], sizeof kcls);
+    }
+    B.task[to] = kc;
+    B.task_win[to] = kw;
+    memcpy(B.task_class[to], kcls, sizeof kcls);
+    for (int i = 0; i < k + moved; i++) {   /* each window's button, numbered anew */
+        int c = cell[i];
+        if (c == from)
+            c = to;
+        else if (c >= 0 && step > 0 && c > from && c <= to)
+            c--;
+        else if (c >= 0 && step < 0 && c >= to && c < from)
+            c++;
+        ORDER[i] = keep[i];
+        ORDER_CELL[i] = c;
+    }
+    for (int i = 0; i < B.n_tasks; i++)
+        B.task[i]->index = i;
+    sx_window_relayout(B.win);
+}
+
+/* the mouse moves with a window button pressed: past a few px it is a drag, and the button takes
+ * the place of the one it is over (only its own workspace's, with all workspaces shown) */
+static void cell_drag(SxWidget *w, int x, int y)
+{
+    Cell *k = (Cell *) w;
+    if (k->kind != K_TASK || !DRAG.down || k->index >= B.n_tasks)
+        return;
+    int px = w->x + x, py = w->y + y;
+    if (!DRAG.moved) {
+        int dx = px - DRAG.x, dy = py - DRAG.y, far = sx_px(B.a, 8);
+        if (dx * dx + dy * dy < far * far)
+            return;
+        DRAG.moved = 1;
+        k->on_x_press = 0;              /* begun on its ×: closes nothing */
+    }
+    int along = standing() ? py : px;
+    for (int t = 0; t < B.task_shown && t < B.n_tasks; t++) {
+        SxWidget *o = &B.task[t]->base;
+        int from = standing() ? o->y : o->x, len = standing() ? o->h : o->w;
+        if (t != k->index && o->visible && B.task[t]->ws == k->ws && along >= from && along < from + len) {
+            task_move(k->index, t);
+            return;
+        }
+    }
+}
+
 static void cell_release(SxWidget *w, int x, int y, int inside)
 {
     Cell *k = (Cell *) w;
+    if (k->kind == K_TASK && k->pressed_button == Button1 && DRAG.down) {
+        int moved = DRAG.moved, missed = DRAG.missed;
+        DRAG.down = DRAG.moved = DRAG.missed = 0;
+        if (moved) {                    /* dropped: nothing else happens */
+            if (missed)
+                read_tasks();           /* what changed meanwhile (w goes with it) */
+            else
+                sx_widget_redraw(w);
+            return;
+        }
+    }
     if (!inside)
         return;
     if (k->kind == K_CLOCK) {           /* a click: slynxcal beside the bar (again: closed); right: its settings */
@@ -2024,8 +2134,10 @@ static void cell_release(SxWidget *w, int x, int y, int inside)
         launch(B.pin_app[k->index]);
     } else if (k->kind == K_TASK && k->index < B.n_tasks && k->pressed_button == Button1) {
         /* the left button only: a right click's release must not minimise it under its menu */
-        if (k->count > 1)
-            return;                     /* grouped: its list opened at the press */
+        if (k->count > 1) {             /* grouped: its windows to pick */
+            group_menu(w);
+            return;
+        }
         Window win = B.task_win[k->index];
         if (k->on_x_press) {            /* pressed and let go on its ×: closed */
             k->on_x_press = 0;
@@ -2259,7 +2371,6 @@ static void place_ent(int i, int pos, int len, int cs, int gap, int thick)
             put(&B.tray[k]->base, pos, cs, cs, thick);
         break;
     case L_CLOCK:
-        if (getenv("SLYNXBAR_DEBUG")) { int a1, a2; sx_widget_size(B.clock, &a1, &a2); fprintf(stderr, "DBG clock pos=%d len=%d vis=%d win=%dx%d label=%dx%d at %d,%d\n", pos, len, B.clock->visible, B.win->w, B.win->h, a1, a2, B.clock->x, B.clock->y); }
         if (standing()) {               /* each line centred */
             int room = thick - sx_px(B.a, 2);
             sx_widget_size(B.clock, &cw, &chh);

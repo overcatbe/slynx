@@ -44,14 +44,20 @@ static void of(char *out, size_t n, long long used, long long total)
     snprintf(out, n, _("%s of %s   (%lld%%)"), a, b, total ? used * 100 / total : 0);
 }
 
-/* the processor's own temperature: k10temp's Tctl (AMD), coretemp's Package (Intel) */
+/* the processor's own temperature: k10temp's or zenpower's Tctl (AMD; zenpower, the out-of-tree
+ * driver some Ryzen owners use instead: SCerovec, LQ), else its Tdie; coretemp's Package (Intel) */
 static int cpu_temp(const HwSensor *s, int n)
 {
-    for (int i = 0; i < n; i++)
-        if (!s[i].fan && (!strcmp(s[i].chip, "k10temp") || !strcmp(s[i].chip, "coretemp")) &&
-            (!strcmp(s[i].label, "Tctl") || !strncmp(s[i].label, "Package", 7) || !*s[i].label))
+    int tdie = -1;
+    for (int i = 0; i < n; i++) {
+        if (s[i].fan || (strcmp(s[i].chip, "k10temp") && strcmp(s[i].chip, "coretemp") && strcmp(s[i].chip, "zenpower")))
+            continue;
+        if (!strcmp(s[i].label, "Tctl") || !strncmp(s[i].label, "Package", 7) || !*s[i].label)
             return s[i].value;
-    return -1;
+        if (!strcmp(s[i].label, "Tdie") && tdie < 0)
+            tdie = s[i].value;
+    }
+    return tdie;
 }
 
 static void fill(void)

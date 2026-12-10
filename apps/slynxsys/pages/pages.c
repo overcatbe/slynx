@@ -41,11 +41,13 @@ extern const SysPage page_hardware;     /* hardware.c */
 extern const SysPage page_framecap;     /* framecap.c */
 extern const SysPage page_sensors;      /* sensors.c */
 extern const SysPage page_monitor;      /* monitor.c */
+extern const SysPage page_tasks;        /* tasks.c */
 extern const SysPage page_models;       /* models.c */
 extern const SysPage page_machines;     /* machines.c */
 extern const SysPage page_pictures;     /* aihelp.c */
 extern const SysPage page_voice;        /* aihelp.c */
 extern const SysPage page_search;       /* aihelp.c */
+extern const SysPage page_listen;       /* aihelp.c */
 extern const SysPage page_keyring;      /* keyring.c */
 extern const SysPage page_tools;        /* tools.c */
 extern const SysPage page_services;     /* services.c */
@@ -72,7 +74,7 @@ extern const SysPage page_doc_start, page_doc_keys, page_doc_programs, page_doc_
 /* the areas that are one page, their pages as tabs (a calmer sidebar) */
 #define TAB(label, p) { label, &(p), NULL }
 static const SysTab AI_TABS[] = { TAB(N_("Models"), page_models), TAB(N_("Machines"), page_machines), TAB(N_("Pictures"), page_pictures), TAB(N_("Voice"), page_voice),
-                                  TAB(N_("Search"), page_search) };
+                                  TAB(N_("Listen"), page_listen), TAB(N_("Search"), page_search) };
 static const SysTab SECURITY_TABS[] = { TAB(N_("Open ports"), page_ports), TAB(N_("SSH"), page_ssh),
                                         TAB(N_("Browsers"), page_browsers), TAB(N_("Firewall"), page_firewall),
                                         TAB(N_("Traffic"), page_traffic),
@@ -90,7 +92,7 @@ static const SysTab DOC_TABS[] = { TAB(N_("Getting started"), page_doc_start), T
 #define N(a) (int) (sizeof a / sizeof a[0])
 static const SysTab SYSTEM_TABS[] = { TAB(N_("Input"), page_input), TAB(N_("Keys"), page_keys), TAB(N_("Sound"), page_sound), TAB(N_("Network"), page_network),
                                       TAB(N_("Power"), page_power), TAB(N_("Hardware"), page_hardware), TAB(N_("Frame rate limit"), page_framecap),
-                                      TAB(N_("Sensors"), page_sensors), TAB(N_("Monitor"), page_monitor),
+                                      TAB(N_("Sensors"), page_sensors), TAB(N_("Monitor"), page_monitor), TAB(N_("Task manager"), page_tasks),
                                       TAB(N_("Startup"), page_startup) };
 static const SysPage page_system = { .area = N_("System"), .name = N_("System"), .id = "system",
                                      .words = "system machine hardware",

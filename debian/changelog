@@ -1,3 +1,17 @@
+slynx (0.2.2) unstable; urgency=medium
+
+  * slynxsys: a Task manager (System, Ctrl+Shift+Escape); AI: Stop all,
+    Listen (speech to text), which other machines are in use; Hardware reads
+    zenpower.
+  * AIcoveSX: hold to talk, image servers get the GPU, thinking-only answers
+    kept, Machines for personas (look only by default), Scotty.
+  * millerSX: folder sizes on demand, F9 folds the columns, dead links shown.
+  * slynxedit: a tab's right click says what it does; slynx-wm: no frame
+    round invisible windows; slynxbar: window buttons dragged into place.
+  * Spanish; German and Greek complete.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Thu, 10 Dec 2026 19:00:09 +0200
+
 slynx (0.2.1) unstable; urgency=medium
 
   * slynxmail: Check connection in a mailbox's window.

@@ -63,7 +63,7 @@ LOLCAT, USS Enterprise) are in `extras/languages/` and installed with `-Dfun_lan
 - Keep `%s`, `%d`, `%u` and `\n` exactly as in the English text: same number, same order. The
   build runs `msgfmt --check` on every language and stops on a mismatch.
 - New languages, real ones too, go into `extras/languages/`; the built-in set stays small.
-  Corrections to German and Greek are welcome in `po/`.
+  Corrections to German, Greek and Spanish are welcome in `po/`.
 
 ## Icons
 

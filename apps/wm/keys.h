@@ -48,6 +48,7 @@ static const SlynxKey SLYNX_KEYS[] = {
     { "files",       N_("Open the file manager"),            "Super+E" },
     { "lock",        N_("Lock the screen"),                  "Super+L, Ctrl+Alt+L" },
     { "session",     N_("Log out, restart, shut down"),      "Ctrl+Alt+Delete" },
+    { "tasks",       N_("Open the task manager"),            "Ctrl+Shift+Escape" },
     { "close",       N_("Close the window"),                 "Alt+F4" },
     { "window-menu", N_("The window's menu"),                "Alt+Space" },
     { "desktop",     N_("Show the desktop (and back)"),      "Super+D" },

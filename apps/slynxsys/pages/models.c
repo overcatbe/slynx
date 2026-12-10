@@ -1398,6 +1398,7 @@ static void build(SysForm *f)
     read_launchers();
     read_files();
     form_full_width(f);
+    machines_line(f);
     form_group(f, G_NONE);
     form_heading(f, N_("such empty"));
     form_text(f, N_("The language models on this machine. slynx finds them by itself: your models, Ollama, or "

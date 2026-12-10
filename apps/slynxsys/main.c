@@ -20,6 +20,7 @@
 #include "remote.h"
 #include <strings.h>
 #include "guard.h"
+#include "tools.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,6 +39,7 @@ typedef struct {
     int last_tab[64], last_tab2[64];   /* each group's tab when it was left; its inner group's */
     Atom go;                        /* "open this page": sent to ourselves (sys_go) */
     SxWidget *alert;                /* a yellow line above the title: the slynx keyring isn't in use */
+    SxWidget *stop_all;             /* AI: Stop all, at the right end of its tab row */
 } Sys;
 
 static Sys *SYS;
@@ -262,9 +264,22 @@ static void layout(SxWindow *w, void *data)
     sx_widget_size(s->title, &bw, &bh);
     sx_widget_place(s->title, x, ty, right - x, bh);
     top = ty + pad + bh;
+    int sw = 0;                     /* AI: Stop all at the right end of the tab row (or the title's) */
+    if (s->stop_all->visible) {
+        int sh, th = bh;
+        sx_widget_size(s->stop_all, &sw, &sh);
+        if (s->group_tabs) {
+            int tw;
+            sx_widget_size(s->group_tabs, &tw, &th);
+            sx_widget_place(s->stop_all, right - sw, top + (th - ch) / 2, sw, ch);
+        } else {
+            sx_widget_place(s->stop_all, right - sw, ty + (th - ch) / 2, sw, ch);
+            sx_widget_place(s->title, x, ty, right - x - sw - 2 * pad, th);
+        }
+    }
     if (s->group_tabs) {            /* a group: its tabs under the title, the page's own under them */
         sx_widget_size(s->group_tabs, &bw, &bh);
-        int hw = right - x;
+        int hw = right - x - (sw ? sw + 2 * pad : 0);
         sx_widget_place(s->group_tabs, x, top, hw, bh);
         top += bh + pad;
     }
@@ -406,6 +421,7 @@ static void open_page(Sys *s, int i)
         p->load(s->form);
     TAB_WANTED[0] = 0;
     sx_label_set(s->title, _(title));    /* a group with a column: the page picked in it */
+    sx_widget_show(s->stop_all, !strcmp(g->id, "ai"));
     sx_sidebar_set(s->sidebar, i);
     buttons(s);
     sys_keyring_marks();                /* the alert line: on every page but the keyring's own */
@@ -499,6 +515,34 @@ static void on_apply(SxWidget *w, void *data)
     if (p->apply && p->apply(s->form, msg, sizeof msg))
         form_clean(s->form);
     sx_label_set(s->status, msg);
+}
+
+/* AI → Stop all: the model and the helpers marked for it; the page shown again a moment later,
+ * when they've gone (unless it has changes not applied) */
+static SysForm *STOPPED_ON;
+
+static void stop_all_shown(SxApp *app, void *data)
+{
+    (void) app;
+    Sys *s = data;
+    if (s->form && s->form == STOPPED_ON && !form_dirty(s->form)) {
+        const SysPage *p = form_page(s->form);
+        if (p->load)
+            p->load(s->form);
+        sx_window_relayout(s->win);
+    }
+    STOPPED_ON = NULL;
+}
+
+static void on_stop_all(SxWidget *w, void *data)
+{
+    (void) w;
+    Sys *s = data;
+    char msg[700];
+    tools_stop_all(msg, sizeof msg);
+    sx_label_set(s->status, msg);
+    STOPPED_ON = s->form;
+    sx_after(s->win->app, 1500, stop_all_shown, s);
 }
 
 static void on_revert(SxWidget *w, void *data)
@@ -911,6 +955,10 @@ int main(int argc, char **argv)
     s.apply = sx_button_new(s.win, _("Apply"), SX_BUTTON_ACCENT);
     sx_widget_on_change(s.revert, on_revert, &s);
     sx_widget_on_change(s.apply, on_apply, &s);
+    s.stop_all = sx_button_new(s.win, _("Stop all"), SX_BUTTON_NORMAL);
+    sx_widget_tip(s.stop_all, _("The model and every helper marked \"Stop all stops it too\" (pictures, voice …)"));
+    sx_widget_on_change(s.stop_all, on_stop_all, &s);
+    s.stop_all->visible = 0;
     s.scroll = sx_scroll_new(s.win);
     s.side_scroll = sx_scroll_new(s.win);
     s.win->layout = layout;

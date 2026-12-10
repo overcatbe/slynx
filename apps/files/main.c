@@ -53,6 +53,7 @@ static SxWidget *CH_NAME;               /* choosing where to save: the file's na
 typedef struct {
     char *name;
     int dir, link;
+    int dead;                       /* a link to nothing (its target gone or moved): greyed (brobr) */
     int mark;                       /* one of several picked (Ctrl/Shift+click, Ctrl+A) */
     off_t size;
     time_t mtime;
@@ -110,6 +111,9 @@ static struct {
     int trash_wd, trash_timer;      /* the home trash watched for it; one look after many changes */
     char trash_icon[32], trash_tip[96];
     SxWidget *jobbar, *jobcancel;   /* a copy, a move … running: how far, and Cancel (ops.c) */
+    int folded;                     /* F9: the columns left of the keyboard's folded into a strip */
+    SxWidget *strip;                /* that strip in front of the columns ("‹ 5"); a click unfolds */
+    SxWidget *foldbtn;              /* the toolbar's toggle for the same, between Search and Menu: lit while folded */
     int hidden, folders_first;
     int ino;                        /* inotify */
     int reload_timer, message_timer;
@@ -118,8 +122,12 @@ static struct {
     const char *argv0;
 } M;
 
+static int folded_n(void);           /* F9's fold (below the columns bar) */
+static void fold(int on);
+
 /* ---- settings: its own file (~/.config/slynx/miller), set in slynxsys → Programs → millerSX ---- */
-MillerSettings SET = { 230, 0, 200, 1, 1, 1, 0, 1, 1, 1 };
+MillerSettings SET = { .column_width = 230, .thumbs = 0, .sizes = 1, .tile = 200, .names = 1, .ffmpeg = 1, .pdftoppm = 1,
+                       .folder_details = 0, .trash_button = 1, .trash_bookmark = 1, .trash_cat = 1 };
 
 static void read_settings(void)
 {
@@ -128,6 +136,8 @@ static void read_settings(void)
     SET.column_width = sx_setting_int("miller", "column-width", 230, 120, 600);
     const char *th = sx_setting_get("miller", "thumbnails"), *sz = sx_setting_get("miller", "thumbnail-size");
     SET.thumbs = th && !strcmp(th, "never") ? 2 : th && !strcmp(th, "always") ? 0 : 1;   /* millerX: local */
+    const char *fz = sx_setting_get("miller", "folder-sizes");
+    SET.sizes = fz && !strcmp(fz, "never") ? 2 : fz && !strcmp(fz, "always") ? 0 : 1;   /* not on network disks */
     SET.tile = sz && !strcmp(sz, "tiny") ? 64 : sz && !strcmp(sz, "small") ? 100 : sz && !strcmp(sz, "large") ? 400 : 200;
     SET.names = sx_setting_bool("miller", "thumbnail-names", 1);
     SET.folder_details = sx_setting_bool("miller", "folder-details", 0);
@@ -609,6 +619,7 @@ static void load_now(Col *c)
             struct stat st, ls;
             x->link = lstat(p, &ls) == 0 && S_ISLNK(ls.st_mode);
             int got = stat(p, &st) == 0;
+            x->dead = x->link && !got;
             x->dir = got && S_ISDIR(st.st_mode);
             x->size = x->dir || !got ? 0 : st.st_size;
             x->mtime = got ? st.st_mtime : 0;
@@ -824,6 +835,8 @@ static void col_paint(SxWidget *w, SxCanvas *cv)
         const XftColor *fg = c->e[i].name[0] == '.' ? &t->dim : &t->fg;
         if (c->e[i].git)                /* Git colours: new green, changed red (the theme's own) */
             fg = c->e[i].git == 1 ? &t->ok : &t->danger;
+        if (c->e[i].dead)               /* a link to nothing: greyed (the preview says where it pointed) */
+            fg = &t->disabled;
         if (i == c->sel) {
             sx_fill(cv, active ? &t->accent : &quiet, w->x, y, w->w - 1, rh);
             if (active)
@@ -840,8 +853,14 @@ static void col_paint(SxWidget *w, SxCanvas *cv)
             int epx = ipx * 2 / 3;
             SxImage *em = row_icon(a, "emblem-symbolic-link", epx);
             if (em) {
-                sx_fill(cv, i == c->sel ? (active ? &t->accent : &quiet) : &t->sidebar, ix + ipx - epx, iy + ipx - epx, epx, epx);
+                XftColor warn;          /* a dead one's emblem on the warning colour (the alert line's yellow) */
+                if (c->e[i].dead)
+                    sx_color_mix(a, &t->ok, &t->danger, 50, &warn);
+                sx_fill(cv, c->e[i].dead ? &warn : i == c->sel ? (active ? &t->accent : &quiet) : &t->sidebar,
+                        ix + ipx - epx, iy + ipx - epx, epx, epx);
                 sx_image_draw(cv, em, ix + ipx - epx, iy + ipx - epx, epx, epx);
+                if (c->e[i].dead)
+                    XftColorFree(a->dpy, a->visual, a->cmap, &warn);
             }
         }
         int tx = ix + ipx + sx_px(a, 6);
@@ -2945,6 +2964,10 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *data)
         files_reload_all();
         return 1;
     }
+    if (ks == XK_F9 && !(state & (ControlMask | ShiftMask | Mod1Mask))) {    /* fold the way here */
+        fold(!M.folded);
+        return 1;
+    }
     return 0;
 }
 
@@ -3008,6 +3031,8 @@ static int col_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
         return 1;
     case XK_Left:
     case XK_BackSpace:
+        if (M.ac > 0 && folded_n())     /* out of the first column shown: all back */
+            fold(0);
         if (M.ac > 0)
             pick(M.ac - 1, M.col[M.ac - 1]->sel);
         return 1;
@@ -3131,6 +3156,65 @@ static int hbar_scroll(SxWidget *w, int x, int y, int dir)
 
 static const SxClass HBAR = { .name = "columns-bar", .paint = hbar_paint, .press = hbar_press,
                               .drag = hbar_drag, .release = hbar_release, .scroll = hbar_scroll };
+
+/* ---- folding (random_guy, LQ): working deep down, the columns on the way there out of sight ----
+ * F9 folds every column left of the keyboard's into a narrow strip in front ("‹" and how many);
+ * the fold follows as you go deeper. F9 again, a click on the strip, or Left out of the first
+ * column shown: all back. Off unless pressed; each window starts unfolded. */
+static int folded_n(void) { return M.folded && !search_is_open() ? M.ac : 0; }
+
+static void strip_paint(SxWidget *w, SxCanvas *c)
+{
+    SxApp *a = w->win->app;
+    SxTheme *t = &a->theme;
+    XftColor fill;
+    sx_color_mix(a, &t->bg, &t->accent, w->hover ? 18 : 8, &fill);
+    sx_fill(c, &fill, w->x, w->y, w->w, w->h);
+    sx_fill(c, &t->border, w->x + w->w - 1, w->y, 1, w->h);
+    char n[16];
+    snprintf(n, sizeof n, "%d", folded_n());
+    int fh = sx_font_height(a->font), y = w->y + sx_px(a, 10);
+    sx_text(c, a->font, &t->fg, w->x + (w->w - sx_text_width(a, a->font, "‹")) / 2, y, "‹");
+    sx_text(c, a->font, &t->dim, w->x + (w->w - sx_text_width(a, a->font, n)) / 2, y + fh + sx_px(a, 4), n);
+}
+
+static void strip_motion(SxWidget *w, int x, int y)
+{
+    (void) x; (void) y;
+    char tip[120];
+    snprintf(tip, sizeof tip, ngettext("%d folder on the way here, folded (F9). Click: all back",
+                                       "%d folders on the way here, folded (F9). Click: all back",
+                                       (unsigned long) folded_n()), folded_n());
+    sx_tip(w, w->x, w->y, w->w, w->h, tip);
+}
+
+static void fold(int on)
+{
+    M.folded = on;
+    if (M.foldbtn)
+        sx_button_set_kind(M.foldbtn, on ? SX_BUTTON_ACCENT : SX_BUTTON_NORMAL);
+    M.scrolled = 0;                 /* the keyboard's column in view again */
+    sx_window_relayout(M.win);
+}
+
+static void on_fold_button(SxWidget *w, void *d)
+{
+    (void) w;
+    (void) d;
+    fold(!M.folded);
+    if (M.ac >= 0 && M.ac < M.n)    /* the keys back to the columns, not left on the button */
+        sx_window_focus(M.win, &M.col[M.ac]->base);
+}
+
+static void strip_press(SxWidget *w, int x, int y, int button)
+{
+    (void) w; (void) x; (void) y;
+    if (button == 1)
+        fold(0);
+}
+
+static const SxClass STRIP = { .name = "fold-strip", .paint = strip_paint, .motion = strip_motion,
+                               .press = strip_press };
 
 /* ---- the row along the top ---- */
 /* Up: the folder above, the one we came from picked in it (as Backspace) */
@@ -3809,8 +3893,8 @@ static void layout(SxWindow *w, void *d)
     /* the top: Up Home /  [ location ]  Search Menu; the trash window: Trash, its order, Empty, Menu */
     int bh = 0, x = pad;
     if (TRASHWIN) {
-        SxWidget *hide[] = { M.up, M.home, M.root, M.marks, M.where, M.find, M.trash };
-        for (int i = 0; i < 7; i++)
+        SxWidget *hide[] = { M.up, M.home, M.root, M.marks, M.where, M.find, M.trash, M.foldbtn };
+        for (int i = 0; i < 8; i++)
             sx_widget_show(hide[i], 0);
         bh = sx_control_height(a);
         sx_widget_size(T_LABEL, &sw, &sh);
@@ -3830,7 +3914,7 @@ static void layout(SxWindow *w, void *d)
         sx_widget_place(T_EMPTY, rx2, y0, sw, bh);
         goto top_done;
     }
-    SxWidget *left[] = { M.up, M.home, M.root, M.marks, M.trash }, *right[] = { M.find, M.menu };
+    SxWidget *left[] = { M.up, M.home, M.root, M.marks, M.trash }, *right[] = { M.find, M.foldbtn, M.menu };
     for (int i = 0; i < 4; i++) {
         sx_widget_size(left[i], &sw, &sh);
         bh = sh > bh ? sh : bh;
@@ -3843,7 +3927,7 @@ static void layout(SxWindow *w, void *d)
         x += sw + gap;
     }
     int rx = w->w - pad;
-    for (int i = 1; i >= 0; i--) {
+    for (int i = 2; i >= 0; i--) {
         sx_widget_size(right[i], &sw, &sh);
         rx -= sw;
         sx_widget_place(right[i], rx, y0, sw, bh);
@@ -3901,10 +3985,11 @@ top_done:;
         if (pw > w->w - sx_px(a, 300))
             pw = w->w - sx_px(a, 300);
     }
-    int room = w->w - pw;
     int searching = search_is_open(), left_ac = 0, right_ac = 0;
+    int fold_n = folded_n(), strip = fold_n > 0 ? sx_px(a, 30) : 0;     /* F9: the strip in front */
+    int room = w->w - pw - strip;
     M.total = 0;
-    for (int i = 0; i < M.n; i++) {
+    for (int i = fold_n; i < M.n; i++) {
         if (i == M.ac)
             left_ac = M.total;
         M.total += col_width(M.col[i]->path);
@@ -3927,11 +4012,18 @@ top_done:;
     int bar = M.total > M.area && !searching ? sx_px(a, 10) : 0;
     sx_widget_show(M.hbar, bar > 0);
     if (bar)
-        sx_widget_place(M.hbar, 0, bottom - bar, M.area, bar);
-    x = -M.xoff;
+        sx_widget_place(M.hbar, strip, bottom - bar, M.area, bar);
+    sx_widget_show(M.strip, strip > 0);
+    if (strip)
+        sx_widget_place(M.strip, 0, top, strip, bottom - top);
+    x = strip - M.xoff;
     for (int i = 0; i < M.n; i++) {
+        if (i < fold_n) {           /* folded into the strip */
+            sx_widget_show(&M.col[i]->base, 0);
+            continue;
+        }
         int cw = col_width(M.col[i]->path);
-        int on = !searching && x + cw > 0 && x < M.area;
+        int on = !searching && x + cw > strip && x < strip + M.area;
         sx_widget_show(&M.col[i]->base, on);
         if (on) {
             sx_widget_place(&M.col[i]->base, x, top, cw, bottom - top - bar);
@@ -3941,7 +4033,7 @@ top_done:;
         }
         x += cw;
     }
-    x = M.area;
+    x = strip + M.area;
     if (searching)
         search_place_list(0, top, x, bottom - top);
     sx_widget_place(M.preview, x, top, w->w - x, bottom - top);
@@ -4164,6 +4256,9 @@ int main(int argc, char **argv)
     sx_widget_on_change(M.find, on_find, NULL);
     M.menu = sx_button_new(M.win, _("Menu"), SX_BUTTON_NORMAL);
     sx_widget_on_change(M.menu, on_menu, NULL);
+    M.foldbtn = sx_button_new(M.win, _("Fold"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(M.foldbtn, on_fold_button, NULL);
+    sx_button_set_icon(M.foldbtn, "view-left-close", _("Fold the columns on the way here (F9)"));
     /* icons like millerX, the words in their tips; an icon missing: the word */
     sx_button_set_icon(M.up, "go-up", _("Up: the folder above (Alt+Up)"));
     sx_button_set_icon(M.home, "user-home", _("Home (Alt+Home)"));
@@ -4171,6 +4266,10 @@ int main(int argc, char **argv)
     sx_button_set_icon(M.marks, "user-bookmarks", _("Places and bookmarks (Ctrl+D adds this folder)"));
     sx_button_set_icon(M.find, "edit-find", _("Search here (Ctrl+F)"));
     sx_button_set_icon(M.menu, "open-menu", _("Menu"));
+    M.strip = calloc(1, sizeof(SxWidget));
+    M.strip->cls = &STRIP;
+    sx_window_add(M.win, M.strip);
+    sx_widget_show(M.strip, 0);
     HBar *hb = calloc(1, sizeof *hb);
     hb->base.cls = &HBAR;
     hb->grab_dx = -1;

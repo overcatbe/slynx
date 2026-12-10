@@ -2,7 +2,7 @@
 
 One window for the whole machine: every setting slynx has, in one place, set once. The sidebar
 has the areas, an area with several pages shows them as tabs or as a second column. The search
-on top finds a page by its name and by what is on it. Pages that save have Apply and Revert at the
+on top finds a page by its name, its area, its tabs and words that go with it (dpi, port, ssh …). Pages that save have Apply and Revert at the
 bottom; what only root may change asks for the root password when you do it, never before.
 A name in colour here is a link: a click opens that page.
 
@@ -10,17 +10,19 @@ A name in colour here is a link: a click opens that page.
 
 - [Themes](page:desktop/appearance/Themes): your saved themes, and making one of your own.
 - [Edit](page:desktop/appearance/Edit): a theme worked out from one colour (its harmony), or every
-  colour your own; the desktop, the windows, the icons.
+  colour your own; the desktop, the windows, the icons, soft shadows and fading windows (both off
+  unless you switch them on).
 - [Fonts](page:desktop/appearance/Fonts): the fonts for everything, also for GTK and Qt programs.
-- [Screen](page:desktop/appearance/Screen): the screens and their sizes, the bar at the bottom
-  (slynxbar), soft shadows and fading windows (both off unless you switch them on).
+- [Screen](page:desktop/appearance/Screen): the screens and their sizes, the way to slynxbar's
+  settings, windows snapping to half the screen when let go at an edge (off unless you switch it on),
+  and games in full screen drawing straight to the screen (on as it comes).
 - [Workspaces](page:desktop/appearance/Workspaces): how many, and a tiling template for each that
   wants one: its shape, where the lines are, a program for each zone. "Alt+Tab: windows of all
   workspaces" (off by default) puts the other workspaces' windows in Alt+Tab too; "Scroll on the
   desktop changes workspace" (off by default) lets the wheel on the bare desktop go to the one before
   or after (a full tiling template leaves no bare desktop: there the bar's numbers and Ctrl+Alt+1 … 8).
 - [Touch](page:desktop/appearance/Touch): touch mode (bigger rows and buttons for fingers), the
-  long-press, the handle in a bottom corner, and windows snapping to half the screen.
+  long-press and the handle in a bottom corner.
 - [Language & locale](page:desktop/appearance/Language): the locale (how dates, numbers, paper,
   units, money, phone numbers and addresses look, in every program of the session) and the
   language slynx speaks: the locale's if slynx has it, else English, or one you pick (Greece and
@@ -61,6 +63,8 @@ Changes show at once in every slynx program.
 
 - [Input](page:system/input): keyboard layouts and how to switch them, your own layouts, the mouse
   and the touchpad.
+- [Keys](page:system/keys): the keys for everything, yours to change; a key that is already taken
+  asks first.
 - [Sound](page:system/sound): where sound plays and is heard, how loud, every program playing or
   recording, and how each sound card is used.
 - [Network](page:system/network): Wi-Fi, your saved connections (VPNs too) and the devices; and
@@ -94,8 +98,11 @@ They're files in ~/.config/slynx/tools.
 
 - [Models](page:ai/models): the language models on this machine: start them, their settings, delete
   what you don't need; Find models downloads new ones from Hugging Face.
-- [Pictures](page:ai/pictures), [Voice](page:ai/voice), [Search](page:ai/search): the image servers,
-  the voice and the web search the AIs use.
+- [Machines](page:ai/machines): your other computers (every Host in ~/.ssh/config) whose models
+  and helpers slynx may use, over ssh.
+- [Pictures](page:ai/pictures), [Voice](page:ai/voice), [Listen](page:ai/listen),
+  [Search](page:ai/search): the image servers, the voice, speech to text (whisper) and the web search
+  the AIs use.
 
 ## Security: what can reach this machine
 

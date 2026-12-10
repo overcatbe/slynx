@@ -46,11 +46,11 @@ Which programs are pinned to it: [slynxsys → Programs → slynxcontrol](page:d
 
 ## slynxbar: a bar, if you want one
 
-slynx doesn't need a panel, but if you'd like one: [slynxsys → Programs → slynxbar](page:desktop/programs/slynxbar) switches it on.
+slynx doesn't need a panel, but bar 1 is there as it comes, hidden until the mouse reaches its edge: [slynxsys → Programs → slynxbar](page:desktop/programs/slynxbar) sets it up, adds more or switches it off.
 Up to four bars, all alike: each at the edge you pick (bottom, top, left or right; left and right
 stand up, icons only unless the bar is wide), as thick as you like, and with what you tick for it.
 Everything is set there, nothing on the bar itself. One edge, one bar: put one where another is and they swap; the row on top says where each is (Bar 1 · Bottom, Bar 3 · off). "Windows of all workspaces" (one switch for all bars, off by default) adds the other workspaces' windows after this one's, dimmed, with W2 · before the title; a click goes there. Bar 1 as it comes, left to right: the menu, your pinned programs and the open windows of this workspace
-(a click brings one to the front, a click on the one in front minimises it, × closes it). On the
+(a click brings one to the front, a click on the one in front minimises it, × closes it, dragged along the bar it moves). On the
 right: the tray, the workspaces' numbers (when there is more than one: a click or the wheel
 changes), the network, the sound, the clipboard and the date and time.
 
@@ -152,9 +152,11 @@ says hello as you go; Save as…, Import… and Export… share them as small fi
 colours too" gives slynxedit, AIcoveSX's editors and millerSX's Compare the same colours (keywords
 blue, types cyan, strings green, numbers yellow, comments quiet); off, code keeps the desktop
 theme's. It understands everything a modern terminal program needs
-(vim, mc, htop and the like, colours, the mouse), keeps 5000 lines to scroll back, and copies and
-pastes like other X programs: select with the mouse, paste with the middle button, or use
-Ctrl+Shift+C and Ctrl+Shift+V.
+(vim, mc, htop and the like, colours, the mouse), keeps 5 000 lines to scroll back (up to 50 000,
+as set in slynxsys), and copies and pastes like other X programs: select with the mouse, paste with
+the middle button, or use Ctrl+Shift+C and Ctrl+Shift+V. Ctrl+Shift+F finds text in the scrollback,
+Ctrl+click opens an address (http, https, www) in your browser, and Ctrl+plus, Ctrl+minus and
+Ctrl+0 make the text bigger, smaller and as it was.
 
 `slynxterm -d folder` starts in that folder, `slynxterm -e command` runs a command in it.
 
@@ -253,7 +255,7 @@ saved or not; the line at the bottom says against which. Compare again, or one c
 again, and the marks go. A window whose last tab was moved away closes.
 
 - Colours by language: C, shell, Python, PHP, JavaScript, CSS, HTML, Lua, Markdown, JSON,
-  config files, Perl, YAML, SQL, Rust, Go and BBCode (forum posts: tags, the quotes quiet). The
+  config files, Diff, Perl, YAML, SQL, Rust, Go and BBCode (forum posts: tags, the quotes quiet). The
   colours come from your theme. A right click on a file's tab → Colours chooses them by hand (BBCode
   in a .txt …), while it's open.
 - A file another program changes on the disk (an AI, a script, git) is reloaded by itself. If you
@@ -357,7 +359,7 @@ incoming and outgoing. Plain IMAP and SMTP with a password; no
 Gmail, no Outlook (they want their own logins).
 
 Each mailbox syncs on its own, every 5 minutes (slynxsys → Programs → slynxmail: Look for it every …)
-and on **Refresh** (F5). New mail can be told as a notification there too (Tell me: off, from
+and on **Sync now** (F5). New mail can be told as a notification there too (Tell me: off, from
 everyone, only from people you wrote to; off at first): unread, in the inbox, arrived while
 slynxmail runs. The list comes from the
 copy in ~/.cache/slynxmail, so it's there at once, offline too. A refused login isn't tried again by
@@ -367,12 +369,12 @@ itself (servers lock you out): fix the password, then Refresh.
 
 An ISO or a .img onto a USB stick or an SD card, byte for byte (Linux ISOs boot from it), read back
 and compared. In millerSX: right click on the image → **Write to USB stick…**. Only sticks and SD
-cards are offered, never a disk with the system on it; the administrator's password is asked.
+cards are offered, never a disk with the system on it; root's password is asked.
 
 ## slynxview: pictures
 
 Opens a picture fitted to the window, never bigger than it is: JPEG, PNG, WebP, SVG, and with
-ffmpeg also AVIF, HEIC, TIFF and GIF.
+ffmpeg also AVIF, HEIC, TIFF and GIF (its first frame).
 
 - PDFs too: their pages as pictures, drawn by pdftoppm (from poppler) in a process of its own,
   so nothing in a PDF runs; zoomed in, a page is drawn anew, sharper.
@@ -403,7 +405,7 @@ Then a small window with the picture and its tools, to edit it before it goes an
 
 Then Save (to your Pictures folder; Save as… picks another place and name with millerSX), Copy, or
 Open with another program. In slynxsys the window
-can be left out: then it's saved and copied straight away.
+can be left out: then it's saved, copied, or both, straight away.
 
 It saves PNG, JPG or WebP: the list beside the name (a name ending in .jpg or .webp says it too),
 and the last one used stays. JPG's quality is set in slynxsys (90 as it comes); WebP is lossless.
@@ -412,7 +414,8 @@ with a delay (time to bring the window you want to the front).
 
 ## slynxtraffic: who talks to where
 
-Every outgoing connection, by program: which program connected, to which name and address.
+Every outgoing connection, by program: which program connected, to which name and address. Root
+sees everyone's; anyone else sees their own and the system's.
 
 - **Live**: the newest connections first.
 - **By program**: every program, how often, to how many places; choose one to see where.
@@ -437,9 +440,9 @@ a click copies one again.
 ## slynx-keyring: your programs' secrets
 
 Works in the background, without a window: where Chromium, Signal and other programs keep their
-passwords and keys (the Secret Service). It starts when you log in and is opened by your login
-password, so it never asks. Only if it didn't get the password at login does a small window ask
-for it, once.
+passwords and keys (the Secret Service). It starts when you log in. Once the login may open it
+(**Let the login open it** in slynxsys, root's password once) it never asks; until then a small
+window asks for its password once per login.
 
 What it keeps, and your password store: [slynxsys → Security → Passwords & keyring](page:security/keyring).
 
@@ -467,8 +470,8 @@ password…. Programs' own secrets (Chromium's key, Wi-Fi) stay in the keyring; 
 ## slynxlock: the locked screen
 
 Super+L, Ctrl+Alt+L, Lock screen in the menu, or by itself: when you leave the machine alone (as
-set in [slynxsys → System → Power](page:system/power)), when the lid closes, and always before the
-machine sleeps. It shows your desktop's picture with a line to write your password on, in a colour
+set in [slynxsys → System → Power](page:system/power)), when the lid closes, and before the machine
+sleeps (Lock the screen before every sleep, on as it comes). It shows your desktop's picture with a line to write your password on, in a colour
 that stands out from what's behind it, and says so when Caps Lock is on. The eye at the end of the
 line shows what you typed (hidden again after every try and with Esc). When the system has fortune
 (bsd-games, fortune-mod), one waits under the line, a new one every time. In [slynxsys →
@@ -478,7 +481,13 @@ again.
 
 ## slynxnote: notifications
 
-Shows what programs announce, top right. You don't start it: the session does.
+Shows what programs announce, top right, newest on top, with their buttons; a critical one (the
+battery, an error) stays until you click it. You don't start it: the session does.
+
+- The last 50 are kept, and slynxcontrol shows the recent ones.
+- It keeps the tray too: the icons programs put there, the old kind as well (Wine, Proton), shown
+  in slynxcontrol.
+- Switching the keyboard layout shows a short note with the one now in use.
 
 ## slynx-power: battery, screen and sleep
 
@@ -490,10 +499,10 @@ Works in the background, without a window; the session starts it. It does what
 - The charger: a note when it's plugged in or out, a warning when the battery runs low, and sleep
   at the very end.
 - The lid and the power key: as you set them; the power key can also ask.
-- Before every sleep the screen locks first.
+- Before every sleep the screen locks first (Lock the screen before every sleep, on as it comes).
 
-Suspend, Hibernate, Restart and Shut down go through elogind: no root password for the person in
-front of the screen.
+Suspend, Hibernate, Restart and Shut down go through logind (elogind on Slackware, systemd-logind
+elsewhere): no root password for the person in front of the screen.
 
 ## slynx-mount: network places as folders
 
@@ -518,7 +527,8 @@ screen's edge. Touch mode off: it's gone.
 ## AIcoveSX: AI on your own machine
 
 Chat with your own AI models, on your own computer: nothing goes to a cloud. The models are set up
-in [slynxsys → AI](page:ai/models), AIcoveSX starts and stops them; nothing starts by itself.
+in [slynxsys → AI](page:ai/models), AIcoveSX starts and stops them; nothing starts by itself, except
+the jobs you give a persona.
 
 - **Personas** on the left, each with its own character, settings and chats, the chat on the
   right, the answer word by word as the model writes it.
@@ -526,4 +536,6 @@ in [slynxsys → AI](page:ai/models), AIcoveSX starts and stops them; nothing st
 - **Voice**: answers read out loud.
 - **Knowledge**: a persona's own material (texts, PDF, EPUB) in its folder.
 - **Writing**: longer texts and stories, chapter by chapter, with a memory of what happened in
-  each; exported as Markdown, HTML, EPUB or Word.
+  each; exported as Markdown, text, HTML, EPUB or Word.
+- **Jobs**: tasks a persona does on its own (daily, weekly, hourly or once), with a note when one is
+  done.

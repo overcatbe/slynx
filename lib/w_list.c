@@ -29,6 +29,8 @@ typedef struct {
     int bar_drag, bar_from, bar_top;    /* its bar held: where the press was, top then */
     int bar_hot;            /* the mouse by the bar: drawn wider, to grab */
     int follow_later;       /* the chosen row to be brought into view once it has a size */
+    int keep_place;         /* sx_list_keep_place: new items keep where it's scrolled to (a list refreshed
+                             * every few seconds: it never jumps while you aim at a row) */
     int col_w[12], n_cols;  /* rows with tabs: columns, each as wide as its widest entry (measured on paint) */
     int last_w;             /* the last column (after the last tab): its widest entry */
     int cols_measured;
@@ -1049,12 +1051,32 @@ void sx_list_set_items(SxWidget *w, const char *const *items, int n, int selecte
     if (l->hot >= n)                    /* a list refreshed every few seconds keeps the mouse's row */
         l->hot = l->hot_act = -1;
     l->cols_measured = 0;           /* the columns' widths: measured anew on the next paint */
-    if (selected < 0)
+    if (l->keep_place)
+        keep_top(l);                    /* where it was scrolled to, never back to the start or the chosen one */
+    else if (selected < 0)
         l->top = 0;                     /* a new list: from its start */
     else if (l->base.h > 0)
         follow(l);
     else
         l->follow_later = 1;
+    sx_widget_redraw(w);
+}
+
+void sx_list_keep_place(SxWidget *w, int on)
+{
+    ((List *) w)->keep_place = on;
+}
+
+int sx_list_top(SxWidget *w)
+{
+    return ((List *) w)->top;
+}
+
+void sx_list_set_top(SxWidget *w, int top)
+{
+    List *l = (List *) w;
+    l->top = top;
+    keep_top(l);
     sx_widget_redraw(w);
 }
 

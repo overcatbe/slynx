@@ -3,6 +3,61 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.2.2
+
+- **slynxsys → Hardware, the processor's temperature with zenpower** (SCerovec): Ryzen machines on
+  the zenpower driver (instead of k10temp) said "not told"; its Tctl (else Tdie) counts now.
+- **slynx speaks Spanish** (Español), and German and Greek are complete again: every text of every
+  program, translated on a machine of our own (a local model, never a cloud), with a proofreading
+  pass and `msgfmt --check`. Corrections from people who speak them are very welcome in `po/`.
+
+- **Task manager** (slynxsys → System, **Ctrl+Shift+Escape** from anywhere): what is running, to find
+  and end it calmly. Rows stay where they are (only the numbers change), a click on a column's name
+  sorts once, the selection stays on its process. Find by name, command or PID; your own or
+  everyone's; End, Kill, or End all of a program (what a game under Wine leaves behind); the picked
+  one's command, folder, parent and start below. The Monitor has a button to it. Nothing on screen
+  moves by itself: where you scrolled to stays, an ended process keeps its row ("ended", no
+  buttons) until the tidy every 20 seconds, and rows gone above the screen scroll the list along.
+  The list reaches the window's bottom; its columns are dragged wider at their names' edges.
+- **slynxedit, column view from a tab** (brobr): a tab's right click says what it does: Column view
+  (not split yet), Move to the left / right column (greyed when its column would be left empty),
+  Back to tabs. A tab dropped in its own row, even past the last tab, only moves along the row;
+  column view needs the drop in the text below.
+- **Links to nothing are shown as such** (brobr): millerSX greys the name and puts the link emblem
+  on the warning colour (the preview says where it pointed, "missing"); slynxedit's folder side
+  marks it with a warning sign and "(points to nothing)".
+- **slynx-wm: no frame round invisible windows.** A program's hidden helper window (InputOnly, e.g.
+  xdg-desktop-portal-gtk's after a game) got a frame of its own that nothing could close. Such
+  windows are never framed now, and the session log names every window slynx-wm takes in.
+- **millerSX, folder sizes on demand** (random_guy): a folder's size is counted by itself only as far
+  as it makes sense. A huge one stops after 2 seconds or 100 000 files ("Huge folder: …") with
+  **Count all** beside it; disks mounted inside are only counted then. slynxsys → Programs →
+  millerSX → **Folder sizes**: Always, Not on network disks (the default) or Never, where a
+  **Count** button does it.
+- **millerSX, F9 folds the columns on the way here** (random_guy): working deep down, every column
+  left of the one you're in folds into a narrow strip ("‹ 5"); F9 again, a click on the strip, or
+  ← out of the first column shown brings them back. The same as a button between Search and Menu,
+  lit while folded.
+- **AI → Stop all**: one button at the right of the AI tabs (and in AIcoveSX's top bar) stops the
+  model and every helper marked for it (pictures, voice …).
+- **Image servers get the GPU**: a helper marked "never on together with a model" stops the model
+  first; AIcoveSX starts it again afterwards and the answer goes on.
+- **AIcoveSX keeps an answer that only thought** (stopped, or out of length while thinking), with a
+  note and "answer again"; your last message without an answer has "answer again" too.
+- **AI tabs say which other machines are in use**, with a Machines… button.
+- **Listen: talk instead of typing.** AI → Listen (whisper.cpp's whisper-server), and in AIcoveSX
+  hold the microphone beside Send, talk, let go: the words land in the message field.
+- **AIcoveSX, machines for personas**: a persona can be given other machines to look after (its
+  window → Machines). Looking runs by itself; a command only with your yes, and only once you allow
+  commands at all (look only is the default), over its own restricted key (Make its key). Starter
+  persona **Scotty**, a Scottish chief engineer who keeps an eye on your machines. No fixed number of
+  tool rounds any more: past 70 % of the context the older ones are summed up.
+
+- **slynxbar: windows dragged into place**: press a window's button, move it along the bar, and the
+  others make room as it passes; let go where you want it. A click stays a click (to the front,
+  minimise, ×); a grouped program moves as one, and its list now opens when you let go. With all
+  workspaces shown, a window moves among its own workspace's.
+
 ## 0.2.1
 
 - **slynxmail, Check connection**: in a mailbox's window, beside Save: what's in the fields right now,

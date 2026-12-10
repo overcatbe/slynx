@@ -18,7 +18,7 @@ slynx-session sets it at login (`slynxsys --locale-env`), so it holds for the wh
 
 ## More languages
 
-slynx comes in English, German and Greek. The **fun languages** (English, but funny: Pirate,
+slynx comes in English, German, Greek and Spanish. The **fun languages** (English, but funny: Pirate,
 Pirate salty, Wizard, Wienerisch, LOLCAT, USS Enterprise) are one click away:
 
 - **More languages…** lists the ones in slynx's `extras/languages` on GitHub that you don't have

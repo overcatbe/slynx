@@ -40,11 +40,11 @@ Welche Programme daran angeheftet sind: [slynxsys → Programme → slynxcontrol
 
 ## slynxbar: eine Leiste, wenn du eine willst
 
-slynx braucht keine Leiste, aber wenn du eine möchtest: [slynxsys → Programme → slynxbar](page:desktop/programs/slynxbar) schaltet sie ein.
+slynx braucht keine Leiste, aber Leiste 1 ist von Anfang an da, versteckt, bis die Maus an ihren Rand kommt: [slynxsys → Programme → slynxbar](page:desktop/programs/slynxbar) richtet sie ein, fügt weitere hinzu oder schaltet sie ab.
 Bis zu vier Leisten, alle gleich: jede an dem Rand, den du wählst (unten, oben, links oder rechts; links und
 rechts stehen sie, nur Symbole, außer die Leiste ist breit), so dick du willst und mit dem, was du für sie
 ankreuzt. Alles wird dort eingestellt, nichts an der Leiste selbst. Ein Rand, eine Leiste: stellst du eine dorthin, wo schon eine ist, tauschen sie; die Zeile oben sagt, wo jede ist (Leiste 1 · Unten, Leiste 3 · aus). „Fenster aller Arbeitsflächen“ (ein Schalter für alle Leisten, aus, solange du ihn nicht einschaltest) zeigt nach den Fenstern dieser Fläche die der anderen, gedimmt, mit A2 · vor dem Titel; ein Klick geht dorthin. Leiste 1, wie sie kommt, von links nach rechts: das Menü, deine angehefteten Programme und die offenen Fenster dieser Arbeitsfläche
-(ein Klick holt eins nach vorn, ein Klick auf das vorderste minimiert es, × schließt es). Rechts:
+(ein Klick holt eins nach vorn, ein Klick auf das vorderste minimiert es, × schließt es, Ziehen verschiebt es). Rechts:
 das Tray, die Nummern der Arbeitsflächen (wenn es mehr als eine gibt: ein Klick oder das Mausrad
 wechselt), das Netzwerk, der Ton, die Zwischenablage und Datum und Uhrzeit.
 
@@ -122,9 +122,11 @@ Symbolleiste anpassen… → Titelleiste ankreuzen (unten links).
 
 Ein Fenster, eine Shell, keine Tabs. Farben, Schrift und was der Rechtsklick tut, stellst du ein in
 [slynxsys → Programme → slynxterm](page:desktop/terminal). Es versteht alles, was ein modernes Terminalprogramm braucht
-(vim, mc, htop und Ähnliche, Farben, die Maus), behält 5000 Zeilen zum Zurückblättern und kopiert und
-fügt ein wie andere X-Programme: mit der Maus auswählen, mit der mittleren Taste einfügen, oder
-Strg+Umschalt+C und Strg+Umschalt+V.
+(vim, mc, htop und Ähnliche, Farben, die Maus), behält 5 000 Zeilen zum Zurückblättern (bis 50 000,
+in slynxsys einstellbar) und kopiert und fügt ein wie andere X-Programme: mit der Maus auswählen, mit
+der mittleren Taste einfügen, oder Strg+Umschalt+C und Strg+Umschalt+V. Strg+Umschalt+F sucht im
+Verlauf, Strg+Klick öffnet eine Adresse (http, https, www) im Browser, und Strg+Plus, Strg+Minus und
+Strg+0 machen die Schrift größer, kleiner und wieder wie vorher.
 
 `slynxterm -d folder` startet in diesem Ordner, `slynxterm -e command` führt darin einen Befehl aus. Wo ein neues
 startet, sagt Startet in (Persönlicher Ordner, Desktop oder ein Ordner von dir); in einem Ordner geöffnet
@@ -228,7 +230,7 @@ nicht; die Zeile ganz unten sagt, gegen welche. Noch einmal Vergleichen, oder wi
 die Markierungen verschwinden. Ein Fenster, dessen letzter Tab weggezogen wurde, schließt sich.
 
 - Farben je nach Sprache: C, Shell, Python, PHP, JavaScript, CSS, HTML, Lua, Markdown, JSON,
-  Konfigurationsdateien, Perl, YAML, SQL, Rust, Go und BBCode (Forenbeiträge: Tags, die Zitate leise).
+  Konfigurationsdateien, Diff, Perl, YAML, SQL, Rust, Go und BBCode (Forenbeiträge: Tags, die Zitate leise).
   Die Farben kommen aus deinem Thema. Ein Rechtsklick auf den Reiter einer Datei → Farben wählt sie
   von Hand (BBCode in einer .txt …), solange sie offen ist.
 - Eine Datei, die ein anderes Programm auf der Platte ändert (eine KI, ein Skript, git), wird von selbst neu geladen. Wenn du
@@ -341,7 +343,7 @@ und sagt, wie es ging, für Eingang und Ausgang. Einfaches
 IMAP und SMTP mit Passwort; kein Gmail, kein Outlook (die wollen ihre eigenen Anmeldungen).
 
 Jedes Postfach gleicht sich selbst ab, alle 5 Minuten (slynxsys → Programme → slynxmail: Nachsehen
-alle …) und bei **Aktualisieren** (F5). Neue Mails können dort auch als Benachrichtigung kommen
+alle …) und bei **Jetzt abgleichen** (F5). Neue Mails können dort auch als Benachrichtigung kommen
 (Bescheid geben: aus, von allen, nur von Leuten, denen du geschrieben hast; anfangs aus): ungelesen, im
 Posteingang, angekommen, während slynxmail läuft. Die Liste kommt
 aus der Kopie in ~/.cache/slynxmail, also ist sie sofort da, auch offline. Eine abgelehnte Anmeldung
@@ -353,12 +355,12 @@ Aktualisieren.
 Eine ISO oder .img auf einen USB-Stick oder eine SD-Karte, Byte für Byte (Linux-ISOs booten davon),
 danach zurückgelesen und verglichen. In millerSX: Rechtsklick auf das Abbild → **Auf USB-Stick
 schreiben …**. Angeboten werden nur Sticks und SD-Karten, nie eine Platte mit dem System; das
-Administrator-Passwort wird gefragt.
+root-Passwort wird gefragt.
 
 ## slynxview: Bilder
 
 Öffnet ein Bild, an das Fenster angepasst, nie größer, als es ist: JPEG, PNG, WebP, SVG, und mit
-ffmpeg auch AVIF, HEIC, TIFF und GIF.
+ffmpeg auch AVIF, HEIC, TIFF und GIF (sein erstes Bild).
 
 - Auch PDFs: ihre Seiten als Bilder, gezeichnet von pdftoppm (aus poppler) in einem eigenen Prozess,
   also läuft nichts aus einem PDF; hineingezoomt wird eine Seite neu und schärfer gezeichnet.
@@ -386,7 +388,7 @@ Dann ein kleines Fenster mit dem Bild und seinen Werkzeugen, um es zu bearbeiten
 - Sechs Farben und **Rückgängig** (Strg+Z).
 
 Dann Speichern (in deinen Bilder-Ordner), Kopieren, oder Öffnen mit einem anderen Programm. In
-slynxsys lässt sich das Fenster weglassen: Dann wird sofort gespeichert und kopiert.
+slynxsys lässt sich das Fenster weglassen: Dann wird sofort gespeichert, kopiert oder beides.
 
 Es speichert PNG, JPG oder WebP: die Liste neben dem Namen (ein Name auf .jpg oder .webp sagt es auch),
 und das zuletzt benutzte bleibt. Die Qualität von JPG stellst du in slynxsys ein (90 ab Werk); WebP ist
@@ -395,7 +397,8 @@ darauf, oder Aktives Fenster mit einer Verzögerung (Zeit, das gewünschte Fenst
 
 ## slynxtraffic: wer wohin spricht
 
-Jede ausgehende Verbindung, nach Programm: welches Programm sich verbunden hat, mit welchem Namen und welcher Adresse.
+Jede ausgehende Verbindung, nach Programm: welches Programm sich verbunden hat, mit welchem Namen und welcher Adresse. root
+sieht die aller; alle anderen sehen ihre eigenen und die des Systems.
 
 - **Live**: die neuesten Verbindungen zuerst.
 - **Nach Programm**: jedes Programm, wie oft, zu wie vielen Orten; wähl eins, um zu sehen, wohin.
@@ -419,9 +422,9 @@ ein Klick kopiert einen wieder.
 ## slynx-keyring: die Geheimnisse deiner Programme
 
 Arbeitet im Hintergrund, ohne Fenster: Dort bewahren Chromium, Signal und andere Programme ihre
-Passwörter und Schlüssel auf (der Secret Service). Es startet beim Anmelden und wird mit deinem
-Login-Passwort geöffnet, also fragt es nie. Nur wenn es beim Anmelden das Passwort nicht bekommen hat, fragt ein kleines Fenster
-danach, einmal.
+Passwörter und Schlüssel auf (der Secret Service). Es startet beim Anmelden. Sobald die Anmeldung es
+öffnen darf (**Let the login open it** in slynxsys, einmal mit dem root-Passwort), fragt es nie; bis
+dahin fragt ein kleines Fenster einmal pro Anmeldung nach seinem Passwort.
 
 Was es aufbewahrt, und dein Passwortspeicher: [slynxsys → Sicherheit → Passwörter & Schlüsselbund](page:security/keyring).
 
@@ -457,4 +460,10 @@ Sammlungen, nur Sprüche mit bestimmten Wörtern („Twain, Wilde“), stattdess
 
 ## slynxnote: Benachrichtigungen
 
-Zeigt, was Programme melden, oben rechts. Du startest es nicht: Das macht die Sitzung.
+Zeigt, was Programme melden, oben rechts, das Neueste oben, mit ihren Knöpfen; eine kritische
+Meldung (der Akku, ein Fehler) bleibt, bis du sie anklickst. Du startest es nicht: Das macht die Sitzung.
+
+- Die letzten 50 werden aufbewahrt, slynxcontrol zeigt die neuesten.
+- Es führt auch den Infobereich: die Symbole, die Programme dort ablegen, auch die alte Art (Wine,
+  Proton), gezeigt in slynxcontrol.
+- Wechselst du die Tastaturbelegung, sagt eine kurze Meldung, welche jetzt gilt.

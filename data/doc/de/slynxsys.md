@@ -2,7 +2,7 @@
 
 Ein Fenster für den ganzen Rechner: jede Einstellung, die slynx hat, an einem Ort, einmal eingestellt. Die Seitenleiste
 hat die Bereiche, ein Bereich mit mehreren Seiten zeigt sie als Tabs oder als zweite Spalte. Die Suche
-oben findet eine Seite nach ihrem Namen und nach dem, was darauf steht. Seiten, die speichern, haben unten Übernehmen und Zurücksetzen;
+oben findet eine Seite nach ihrem Namen, ihrem Bereich, ihren Tabs und Wörtern, die dazugehören (dpi, port, ssh …). Seiten, die speichern, haben unten Übernehmen und Zurücksetzen;
 was nur root ändern darf, fragt nach dem Root-Passwort, wenn du es tust, nie vorher.
 Ein farbiger Name ist hier ein Link: Ein Klick öffnet diese Seite.
 
@@ -10,10 +10,13 @@ Ein farbiger Name ist hier ein Link: Ein Klick öffnet diese Seite.
 
 - [Themen](page:desktop/appearance/Themes): deine gespeicherten Themen, und ein eigenes machen.
 - [Bearbeiten](page:desktop/appearance/Edit): ein Thema, aus einer Farbe errechnet (ihre Harmonie), oder jede
-  Farbe nach deinem Geschmack; der Desktop, die Fenster, die Symbole.
+  Farbe nach deinem Geschmack; der Desktop, die Fenster, die Symbole, weiche Schatten und einblendende
+  Fenster (beides aus, bis du es einschaltest).
 - [Schriften](page:desktop/appearance/Fonts): die Schriften für alles, auch für GTK- und Qt-Programme.
-- [Bildschirm](page:desktop/appearance/Screen): die Bildschirme und ihre Größen, die Leiste unten
-  (slynxbar), weiche Schatten und einblendende Fenster (beides aus, bis du es einschaltest).
+- [Bildschirm](page:desktop/appearance/Screen): die Bildschirme und ihre Größen, der Weg zu den
+  Einstellungen von slynxbar, Fenster, die an einer Bildschirmhälfte einrasten, wenn man sie am Rand
+  loslässt (aus, bis du es einschaltest), und Spiele im Vollbild, die direkt auf den Bildschirm
+  zeichnen (von Anfang an an).
 - [Arbeitsflächen](page:desktop/appearance/Workspaces): wie viele, und eine Kachel-Vorlage für jede,
   die eine will: ihre Form, wo die Linien sind, ein Programm für jeden Bereich. „Alt+Tab: Fenster
   aller Arbeitsflächen“ (aus, solange du es nicht einschaltest) zeigt in Alt+Tab auch die Fenster der anderen;
@@ -21,7 +24,7 @@ Ein farbiger Name ist hier ein Link: Ein Klick öffnet diese Seite.
   Desktop zur vorigen oder nächsten gehen (eine volle Kachel-Vorlage lässt keinen freien Desktop: dort die
   Zahlen der Leiste und Strg+Alt+1 … 8).
 - [Touch](page:desktop/appearance/Touch): der Touch-Modus (größere Zeilen und Knöpfe für Finger), das
-  lange Drücken, der Griff in einer unteren Ecke, und Fenster, die an einer Bildschirmhälfte einrasten.
+  lange Drücken und der Griff in einer unteren Ecke.
 - [Sprache & Region](page:desktop/appearance/Language): die Region (wie Datum, Zahlen, Papier,
   Einheiten, Geld, Telefonnummern und Adressen aussehen, in jedem Programm der Sitzung) und die
   Sprache von slynx: die der Region, wenn slynx sie hat, sonst Englisch, oder eine, die du wählst
@@ -58,6 +61,8 @@ Ein farbiger Name ist hier ein Link: Ein Klick öffnet diese Seite.
 
 - [Eingabe](page:system/input): Tastaturbelegungen und wie man sie wechselt, deine eigenen Belegungen, die Maus
   und das Touchpad.
+- [Tasten](page:system/keys): die Tasten für alles, nach deinem Willen; eine Taste, die schon belegt
+  ist, fragt zuerst.
 - [Ton](page:system/sound): wo Ton abgespielt und aufgenommen wird, wie laut, jedes Programm, das abspielt oder
   aufnimmt, und wie jede Soundkarte genutzt wird.
 - [Netzwerk](page:system/network): WLAN, deine gespeicherten Verbindungen (auch VPNs) und die Geräte; und
@@ -91,8 +96,11 @@ aus, bevor du speicherst. Sie sind Dateien in ~/.config/slynx/tools.
 
 - [Modelle](page:ai/models): die Sprachmodelle auf diesem Rechner: sie starten, ihre Einstellungen, löschen,
   was du nicht brauchst; Modelle suchen lädt neue von Hugging Face herunter.
-- [Bilder](page:ai/pictures), [Stimme](page:ai/voice), [Suchen](page:ai/search): die Bildserver,
-  die Stimme und die Websuche, die die KIs nutzen.
+- [Rechner](page:ai/machines): deine anderen Computer (jeder Host in ~/.ssh/config), deren Modelle
+  und Helfer slynx über ssh nutzen darf.
+- [Bilder](page:ai/pictures), [Stimme](page:ai/voice), [Listen](page:ai/listen),
+  [Suchen](page:ai/search): die Bildserver, die Stimme, Sprache zu Text (whisper) und die Websuche,
+  die die KIs nutzen.
 
 ## Sicherheit: was diesen Rechner erreichen kann
 

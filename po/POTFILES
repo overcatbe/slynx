@@ -8,8 +8,10 @@ apps/aicovesx/export.c
 apps/aicovesx/history.c
 apps/aicovesx/jobs.c
 apps/aicovesx/jobwin.c
+apps/aicovesx/listen.c
 apps/aicovesx/log.c
 apps/aicovesx/longchat.c
+apps/aicovesx/machines.c
 apps/aicovesx/main.c
 apps/aicovesx/memory.c
 apps/aicovesx/memwin.c

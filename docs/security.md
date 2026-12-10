@@ -55,7 +55,8 @@ slynx's own session uses that list, other desktops don't see it.
 ## The lock
 
 `slynxlock` (Super+L, idle, the lid, before sleeping) holds keyboard and mouse until your password
-opens it; the password goes through PAM. It locks before the machine sleeps.
+opens it; the password goes through PAM. It locks before the machine sleeps (System → Power: Lock
+the screen before every sleep, on as it comes).
 
 ## Going online
 

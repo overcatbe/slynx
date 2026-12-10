@@ -14,6 +14,7 @@
 typedef struct {
     int column_width;               /* px at scale 1 */
     int thumbs;                     /* 0 always, 1 local disks only, 2 never */
+    int sizes;                      /* a folder's size counted by itself: the same three (else a Count button) */
     int tile;                       /* a gallery tile's wish size, px at scale 1 */
     int names;                      /* names under thumbnails */
     int ffmpeg, pdftoppm;           /* may use them */

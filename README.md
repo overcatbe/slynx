@@ -4,7 +4,7 @@
 
 ## What
 
-A whole Linux desktop for X11 (perhaps XLibre later, let's see), written from scratch in C on
+A whole Linux desktop for X11 (X.Org and XLibre), written from scratch in C on
 Xlib: its own toolkit, window manager, compositor, settings center and some programs. No GTK, no
 GLib, no GNOME, no KDE, no Wayland. Sleek, beautiful, fast, simple and logical.
 
@@ -21,19 +21,16 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.2.2:**
+> - **Task manager** (slynxsys → System, **Ctrl+Shift+Escape**): find and end what's running, and
+>   nothing moves while you aim
+> - **AI**: **Stop all**, **Listen** (hold the microphone in AIcoveSX and talk), image servers get the
+>   GPU, personas that look after your machines (**Scotty**)
+> - **millerSX**: folder sizes on demand, **F9** folds the columns on the way here, dead links shown
+> - **slynx speaks Spanish**; German and Greek complete
+>
 > **New in 0.2.1:** slynxmail's **Check connection** in a mailbox's window: incoming and outgoing tried
 > as typed, the answer right there.
->
-> **New in 0.2.0:**
-> - **slynxedit**: Compare two files in column view (from the one you're in), the words counted at
->   the bottom when you stop typing, column view's tabs dragged both ways
-> - **slynxmail**: works without a keyring (the password asked for, kept in memory), the eye on
->   password fields, how often it looks for mail, new-mail notifications (also only from people you
->   wrote to)
-> - **The keyring** on Slackware 15.0 (OpenSSL 1.1.1 with libargon2, the same files as on -current),
->   "Activate slynx keyring", and it says why a password wasn't kept
-> - **millerSX**: network disks' trash in the background, Compare older-first with Swap sides and
->   Save as .diff
 >
 > Everything before: [releases](https://github.com/overcatbe/slynx/releases) and
 > [docs/changes.md](docs/changes.md).
@@ -151,10 +148,11 @@ Early days. What is there:
 Made and used on **Slackware-current**. Everything it needs is stock Slackware, nothing from
 SlackBuilds.org. **On Slackware 15.0** (OpenSSL 1.1.1) the keyring and slynxvault take Argon2id
 from libargon2 (`l/argon2`, part of 15.0): the same keys and the same files as on -current, so they
-open after an upgrade. Tested against OpenSSL 1.1.1, not on a real 15.0 yet: tell us how it goes.
-Without libargon2: `meson setup build -Dkeyring=disabled` (everything else; polkit's agent, the
-administrator's password, is still there). The same goes for Debian 12 and Ubuntu 24.04; Debian 13
-and Arch are fine.
+open after an upgrade. slynx runs on 15.0 (thanks, random_guy); the keyring there is newer: tell
+us how it goes.
+Without libargon2: `meson setup build -Dkeyring=disabled` (everything else; polkit's agent, root's
+password, is still there). The same goes for Debian 12 and Ubuntu 24.04; Debian 13 and Arch are
+fine.
 
 ### What it needs
 

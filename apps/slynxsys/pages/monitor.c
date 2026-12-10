@@ -376,6 +376,13 @@ static void free_procs(void)
     P.procs = NULL;
 }
 
+static void go_tasks(SxWidget *w, void *d)
+{
+    (void) w;
+    (void) d;
+    sys_go("system/tasks");
+}
+
 static void build(SysForm *f)
 {
     SxWindow *win = form_window(f);
@@ -397,7 +404,11 @@ static void build(SysForm *f)
             nc += all[i].busy >= 0;
         form_tall(f, P.graphs, ((4 + nc + 1) / 2) * 150);
     }
-    form_heading(f, N_("Processes"));
+    static SxWidget *to_tasks;              /* the calm list, to find and end things: its own tab */
+    to_tasks = sx_button_new(win, _("Task manager…"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(to_tasks, go_tasks, NULL);
+    SxWidget *tt[] = { to_tasks };
+    form_heading_with(f, N_("Processes"), tt, 1);
     static const char *const SORTS[] = { N_("Busiest"), N_("Most memory"), N_("By name") };
     for (int i = 0; i < 3; i++) {
         P.sort[i] = sx_radio_new(win, _(SORTS[i]), 77, i == 0);
@@ -407,6 +418,7 @@ static void build(SysForm *f)
     P.list = sx_list_new(win, NULL, 0, -1);
     sx_widget_on_change(P.list, on_pick, NULL);
     sx_list_on_action(P.list, on_action, NULL);
+    sx_list_keep_place(P.list, 1);      /* refreshed every second: where you scrolled to stays */
     form_tall(f, P.list, 520);
     form_text(f, N_("Name, whose, CPU (of one core; a busy program can pass 100 %), memory, PID. On each row: ■ asks "
                  "it to stop, so it can save first; ⊘ stops it at once. Another user's or the system's needs the "

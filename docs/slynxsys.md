@@ -26,8 +26,8 @@ keyboard) live in `apps/bridges/`; see [design.md](design.md).
 ```
 
 - **Sidebar:** eight areas. An area with several pages shows them as tabs under its title.
-- **Search** above the sidebar finds pages and single settings ("dpi", "port", "ssh"): every page
-  lists the words it answers to.
+- **Search** above the sidebar finds pages by their name, area and tabs, and by the words each page
+  lists for itself ("dpi", "port", "ssh").
 - **Pages scroll** when they are longer than the window; nothing is squeezed.
 - **Apply and Revert** per page. Where a change is visible at once (colours, fonts, keyboard) it
   applies live while you try it; Apply keeps it, Revert reads the files again. Pages that only
@@ -40,14 +40,14 @@ keyboard) live in `apps/bridges/`; see [design.md](design.md).
 
 | Area | Pages |
 | --- | --- |
-| Appearance | Themes, Edit (colours, harmony, shape, scale), Fonts, Screen (monitors, shadows and fades), Touch, Language |
-| Programs | Default programs, and the settings of slynxnav, slynxcontrol, slynxbar, slynxterm, millerSX, slynxedit, slynxshot |
-| System | Input, Sound, Network (with Bluetooth), Power, Hardware, Sensors, Monitor, Startup |
+| Appearance | Themes, Edit (colours, harmony, shape, scale, shadows and fades), Fonts, Screen (monitors, snap, games straight to the screen), Workspaces (tiling), Touch, Language & locale |
+| Programs | Default programs, and the settings of slynxnav, slynxcontrol, slynxbar, slynxterm, millerSX, slynxedit, slynxmail, slynxshot, slynxlock, slynxvault |
+| System | Input, Keys, Sound, Network (with Bluetooth), Power, Hardware, Frame rate limit, Sensors, Monitor, Startup |
 | Tools | the local services and helpers you run (sites, servers, AI helpers): state, start, stop, logs |
-| AI | Models, Pictures, Voice, Search |
-| Security | Open ports, SSH, Browsers, Firewall, Updates, Passwords & keyring |
+| AI | Models, Machines, Pictures, Voice, Listen, Search |
+| Security | Open ports, SSH, Browsers, Firewall, Traffic, Updates, Passwords & keyring |
 | Server | Web, WireGuard, Remote machines |
-| Documentation | Getting started, Keys, Programs, slynxsys, Themes, Icons |
+| Documentation | Getting started, Keys, Programs, slynxsys, Themes, Icons, About slynx |
 
 ## A page
 
@@ -152,7 +152,7 @@ brings its own:
   Security → Passwords & keyring → *Move to the slynx keyring…* (*Activate slynx keyring* when there's no
   gnome-keyring to move from) asks for the login password
   (`slynx-keyring --move`: our store opened or made, gnome-keyring's secrets imported, switched
-  on), then for the administrator's to let the login open it (`slynx-roothelper keyring-pam on`:
+  on), then for root's to let the login open it (`slynx-roothelper keyring-pam on`:
   the three lines below, or pam-auth-update on Debian; authselect systems by hand), and starts
   it. gnome-keyring's files stay; *Back to gnome-keyring* is always there.
 

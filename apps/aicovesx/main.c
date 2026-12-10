@@ -23,16 +23,19 @@
 #include "persona.h"
 #include "stream.h"
 #include "voice.h"
+#include "listen.h"
 #include "longchat.h"
 #include "knowledge.h"
 #include "knowwin.h"
 #include "files.h"
+#include "machines.h"
 #include "writewin.h"
 #include "never.h"
 #include "app.h"
 #include "md.h"
 #include "../slynxsys/llama.h"
 #include "../slynxsys/remote.h"
+#include "../slynxsys/tools.h"
 #include "../slynxsys/sys.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -60,6 +63,9 @@ static struct {
     SxWidget *hist;                 /* the list button: the chosen persona's saved chats */
     SxWidget *edit;                 /* ✎: the chosen persona's window */
     SxWidget *settings;             /* ⚙: slynxsys → AI → Models */
+    SxWidget *stopall;              /* Stop all: the model and the helpers marked for it */
+    SxWidget *mic;                  /* 🎤 beside Send: hold to talk (listen.c) */
+    int mic_on;                     /* held: recording */
     SxWidget *agent;                /* the agent: every persona's jobs */
     SxWidget *writing;              /* ✎: the Writing window */
     SxWidget *never;                /* ⛔: the words no persona may use */
@@ -109,6 +115,8 @@ static struct {
     int start_next;                 /* start this one once the old one is gone (-1 none) */
     int ticks, timer;               /* the waiting: how long so far, its timer (0 none) */
     int pending;                    /* Send was pressed while the model started: it goes when it runs */
+    int answer_model;               /* the model that ran when the answer began (-1 none known) */
+    int resume;                     /* a helper (pictures) stopped it: the answer goes on when it runs again */
     SxWidget *grip;                 /* the message field's top edge: dragged, it's as tall as you like */
     SxWidget *log_grip;             /* the strip's top edge: dragged, more or fewer rows */
     int input_h;                    /* the height you dragged it to (0: as its text needs) */
@@ -117,6 +125,8 @@ static struct {
     SxJson *extra;                  /* this answer's tool messages (sent after the chat), NULL none */
     SxJson *queue;                  /* the calls still to do */
     int qi, rounds, tooling, cancel;
+    char *tool_sum;                 /* this answer's older tool rounds, summed up (NULL none) */
+    int no_tools;                   /* the context is nearly full: it answers without more tools */
     int painting;                   /* pictures being made (the ring goes purple) */
     int call_paints;                /* the tool call running now is a picture */
 } A;
@@ -224,6 +234,7 @@ static void icon_destroy(SxWidget *w)
 
 static const SxClass ICON = { .name = "icon", .paint = icon_paint, .size = icon_size, .motion = icon_motion,
                               .release = icon_release, .destroy = icon_destroy };
+
 
 /* ---- a small button that lights up while it's on (the chat's tools) ---- */
 typedef struct {
@@ -475,6 +486,40 @@ static void start_answer(void);
 /* a line in the strip at the bottom (it may not be there yet while the window is built) */
 #define tell(...) do { if (A.log) log_add(A.log, __VA_ARGS__); } while (0)
 
+/* ---- 🎤: hold to talk, let go, the words land in the message field ---- */
+static void heard(const char *text, const char *error, void *data);
+
+static void mic_press(SxWidget *w, int x, int y, int button)
+{
+    (void) x;
+    (void) y;
+    if (button != 1 || A.mic_on)
+        return;
+    char msg[300];
+    if (!listen_begin(w->win->app, heard, NULL, msg, sizeof msg)) {
+        tell("%s", msg);
+        return;
+    }
+    A.mic_on = 1;
+    tell("%s", _("Listening … let go when you're done"));
+}
+
+static void mic_release(SxWidget *w, int x, int y, int inside)
+{
+    (void) w;
+    (void) x;
+    (void) y;
+    (void) inside;                  /* let go anywhere: the recording ends */
+    if (!A.mic_on)
+        return;
+    A.mic_on = 0;
+    listen_end();
+    tell("%s", _("Writing it down …"));
+}
+
+static const SxClass MIC = { .name = "mic", .paint = icon_paint, .size = icon_size, .motion = icon_motion,
+                             .press = mic_press, .release = mic_release, .destroy = icon_destroy };
+
 /* slynxsys's dialog.c (the persona window) asks for the app this way */
 SxApp *sys_app(void) { return A.app; }
 
@@ -615,6 +660,9 @@ static void props_done(SxApp *app, int code, const char *out, void *data)
     A.n_ctx = n > 0 ? (int) n : 0;
 }
 
+static void end_answer(const char *error);
+static void next_call(void);
+
 static void models_done(SxApp *app, int code, const char *out, void *data)
 {
     (void) app;
@@ -640,6 +688,13 @@ static void models_done(SxApp *app, int code, const char *out, void *data)
     if (*A.running && A.starting >= 0) {   /* it answers: started */
         tell(_("%s runs"), ename(A.starting));
         A.starting = -1;
+    }
+    if (*A.running && A.resume && A.starting < 0 && A.start_next < 0) {    /* back: the answer goes on */
+        A.resume = 0;
+        if (A.cancel)
+            end_answer(NULL);
+        else
+            next_call();
     }
     if (*A.running && A.pending && A.starting < 0 && A.start_next < 0) {
         A.pending = 0;
@@ -863,11 +918,21 @@ static void wait_tick(SxApp *app, void *data)
             note(m);
             A.starting = -1;
             A.pending = 0;
+            if (A.resume) {         /* the answer it was coming back for ends here */
+                A.resume = 0;
+                A.tooling = 0;
+                end_answer(NULL);
+            }
         } else if (A.ticks < 1200) {        /* asked until it answers (10 minutes at most) */
             check_model();
             wait_again(A.ticks < 20 ? 1000 : 3000);
         } else {
             A.starting = -1;
+            if (A.resume) {
+                A.resume = 0;
+                A.tooling = 0;
+                end_answer(_("No model answers."));
+            }
         }
     } else if (A.pending) {         /* a message waits for a model that loads (started elsewhere) */
         if (A.ticks < 600 && something_runs()) {
@@ -990,6 +1055,35 @@ static void input_changed(SxWidget *w, void *d)
     model_wanted();
 }
 
+/* the words heard: after what's in the field already, the cursor at their end; like typing, they
+ * start the persona's model. Never sent by themselves: you read them first. */
+static void heard(const char *text, const char *error, void *data)
+{
+    (void) data;
+    if (!text) {
+        tell("%s", error ? error : _("Nothing heard."));
+        return;
+    }
+    const char *now = sx_textbox_get(A.input);
+    size_t n = strlen(now), tl = strlen(text);
+    char *all = malloc(n + tl + 2);
+    if (!all)
+        return;
+    int gap = n && now[n - 1] != ' ' && now[n - 1] != '\n';
+    snprintf(all, n + tl + 2, "%s%s%s", now, gap ? " " : "", text);
+    sx_textbox_set(A.input, all);
+    free(all);
+    sx_textbox_cursor_end(A.input);
+    sx_window_focus(A.win, A.input);
+    tell("%s", _("Heard: in the field, Send when it's right"));
+    if (A.np && A.chosen) {
+        close_bar();
+        if (!A.stream)
+            model_wanted();
+    }
+    sx_window_relayout(A.win);
+}
+
 static void mdrop_changed(SxWidget *w, void *d)
 {
     (void) w;
@@ -1081,7 +1175,7 @@ static void on_done(const char *error, void *data)
     (void) data;
     A.stream = NULL;
     A.thinking = 0;
-    if (!error && A.calls && A.rounds < 6 && !A.cancel) {     /* it asked for tools: they first */
+    if (!error && A.calls && !A.no_tools && !A.cancel) {     /* it asked for tools: they first */
         tool_round();
         return;
     }
@@ -1098,13 +1192,19 @@ static void end_answer(const char *error)
     A.extra = NULL;
     sx_json_free(A.queue);
     A.queue = NULL;
-    A.rounds = A.tooling = A.cancel = 0;
-    if (!*chat_text(chat, A.answer)) {      /* nothing came: no empty bubble left behind */
+    A.rounds = A.tooling = A.cancel = A.no_tools = 0;
+    free(A.tool_sum);
+    A.tool_sum = NULL;
+    int empty = A.answer < chat_count(chat) && !*chat_text(chat, A.answer);
+    if (empty && *chat_think(chat, A.answer)) {    /* only thinking came: it stays, answer again under it */
+        if (!error)
+            error = _("Stopped.");
+    } else if (empty) {             /* nothing came: no empty bubble left behind */
         chat_remove(chat, A.answer);
         /* and your words back into the field (when it's free), not left in the chat: sent again
          * they'd make two of yours in a row, which some models (Gemma) refuse */
         int you = A.answer - 1;
-        if (error && chat_who(chat, you) == CHAT_YOU && A.stream_of == A.cur && !*sx_textbox_get(A.input)) {
+        if (chat_who(chat, you) == CHAT_YOU && A.stream_of == A.cur && !*sx_textbox_get(A.input)) {
             sx_textbox_set(A.input, chat_text(chat, you));
             sx_textbox_cursor_end(A.input);
             chat_remove(chat, you);
@@ -1356,10 +1456,12 @@ static void msg_action(SxWidget *w, int i, int action, void *data)
         history_save(&A.p[who], A.files[who], w, A.tools[who]);
         show_chosen();              /* a covered message gone: the summary goes (sofar_update) */
     } else if (action == CHAT_A_AGAIN) {    /* this answer and what came after go; it answers anew */
-        if (A.stream || A.tooling || who != A.cur) {
+        if (A.stream || A.tooling || A.resume || who != A.cur) {
             tell("%s", _("Stop the answer first."));
             return;
         }
+        if (chat_who(w, i) == CHAT_YOU)     /* your message nobody answered: answered now */
+            i++;
         while (chat_count(w) > i)
             chat_remove(w, chat_count(w) - 1);
         history_save(&A.p[who], A.files[who], w, A.tools[who]);
@@ -1426,6 +1528,7 @@ static void picture_icon(SxWidget *w, const char *picture, void *data)
 /* ---- tools during an answer ---- */
 static char *request_for(int who);
 static void next_call(void);
+static void fit_then_send(void);
 static void on_stats(int tokens, double per_second, int used, void *data);
 
 static void tool_done(char *result, const char *note, const char *picture, void *data)
@@ -1463,6 +1566,31 @@ static void write_answer(int button, const char *text, int ticked, void *d)
     tool_done(files_commit(d, button == 1), A.write_note, NULL, NULL);
 }
 
+/* the command in the chat's line didn't run (refused, or your no) */
+static void not_run_note(void)
+{
+    size_t l = strlen(A.write_note);
+    snprintf(A.write_note + l, sizeof A.write_note - l, " %s", _("(not run)"));
+}
+
+/* a machine tool is back (looking, or a command after your answer) */
+static void machine_done(char *result, void *data)
+{
+    (void) data;
+    tool_done(result, A.write_note, NULL, NULL);
+}
+
+/* your answer to a command on a machine (Stop meanwhile: no) */
+static void run_answer(int button, const char *text, int ticked, void *d)
+{
+    (void) text;
+    (void) ticked;
+    int yes = button == 1 && !A.cancel;
+    if (!yes)                       /* the chat's line says so */
+        not_run_note();
+    machines_go(A.app, d, yes, machine_done, NULL);
+}
+
 /* the next tool, or (all done) the model again with what they gave */
 static void next_call(void)
 {
@@ -1498,6 +1626,30 @@ static void next_call(void)
             free(note);
             return;
         }
+        if (machines_is_tool(name)) {       /* its machines: looking in the background, a command after your yes */
+            const char *a = args ? args : "{}";
+            char *note = machines_describe(name, a);
+            snprintf(A.write_note, sizeof A.write_note, "%s", note);
+            free(note);
+            if (machines_is_run(name)) {
+                char *answer, *title, *message;
+                MachinesRun *mr = machines_prepare(&A.p[A.stream_of], a, &answer, &title, &message);
+                if (!mr) {
+                    not_run_note();
+                    tool_done(answer, A.write_note, NULL, NULL);
+                    return;
+                }
+                static const char *const B[] = { N_("No"), N_("Yes, run it") };
+                const char *b[2] = { _(B[0]), _(B[1]) };
+                SxAskOpts o = { 0 };
+                sx_ask_full(A.app, A.win, title, message, b, 2, &o, run_answer, mr);
+                free(title);
+                free(message);
+                return;
+            }
+            machines_look(A.app, &A.p[A.stream_of], name, a, machine_done, NULL);
+            return;
+        }
         if (knowledge_is_tool(name)) {      /* its knowledge: here, at once */
             char *result = knowledge_run(&A.p[A.stream_of], name, args ? args : "{}");
             char *note = knowledge_describe(name, args ? args : "{}");
@@ -1512,8 +1664,28 @@ static void next_call(void)
                     tool_done, NULL);
         return;
     }
+    if (!something_runs() && A.answer_model >= 0) {    /* a helper put the model away (one GPU): back first */
+        A.resume = 1;
+        tell(_("Starting %s again for the answer"), ename(A.answer_model));
+        if (!start_model(A.answer_model)) {
+            A.resume = 0;
+            A.tooling = 0;
+            end_answer(_("No model answers."));
+        }
+        show_model();
+        update_button();
+        return;
+    }
     sx_json_free(A.queue);
     A.queue = NULL;
+    fit_then_send();
+}
+
+/* ---- one answer's tools in the context: no fixed number of rounds. Past LC_TRIGGER the older
+ * rounds are summed up (longchat's way, the newest round stays word for word); past LC_LAST with
+ * nothing left to sum up, it answers with what it has (a round without tools) ---- */
+static void send_now(void)
+{
     A.tooling = 0;
     char *req = request_for(A.stream_of);
     static const StreamCalls calls = { on_piece, on_thinking, on_done, on_stats, on_tool_calls, NULL };
@@ -1524,6 +1696,100 @@ static void next_call(void)
         return;
     }
     show_model();
+}
+
+/* where the newest round starts in A.extra (its assistant message), 0 when there's only one */
+static int newest_round(void)
+{
+    int at = 0;
+    for (int i = 0; A.extra && i < (int) sx_json_len(A.extra); i++)
+        if (sx_json_get(sx_json_at(A.extra, (size_t) i), "tool_calls"))
+            at = i;
+    return at;
+}
+
+static int FIT_USED, FIT_CTX;       /* the last count: tokens, the context */
+
+static void too_full(void)          /* nothing (more) to sum up and nearly full: one round without tools */
+{
+    char note[200];
+    A.no_tools = 1;
+    snprintf(note, sizeof note, _("Context %d%% full: it answers with what it has"), FIT_USED * 100 / FIT_CTX);
+    chat_add(A.chats[A.stream_of], CHAT_INFO, note);
+    tell("%s", note);
+    send_now();
+}
+
+static void summed_up(char *summary, const char *why, void *data)
+{
+    (void) data;
+    if (A.cancel) {
+        free(summary);
+        end_answer(NULL);
+        return;
+    }
+    if (!summary) {                 /* couldn't: as it is, or without tools when nearly full */
+        tell(_("Couldn't sum up the tools: %s"), why ? why : "");
+        if (FIT_USED > LC_LAST * FIT_CTX)
+            too_full();
+        else
+            send_now();
+        return;
+    }
+    free(A.tool_sum);
+    A.tool_sum = summary;
+    int from = newest_round();      /* the older rounds out (whole: calls with their answers) */
+    SxJson *kept = sx_json_new_array();
+    for (int i = from; i < (int) sx_json_len(A.extra); i++) {
+        char *t = sx_json_write(sx_json_at(A.extra, (size_t) i), 0);
+        sx_json_push(kept, t ? sx_json_parse(t, (size_t) -1, NULL) : sx_json_new_object());
+        free(t);
+    }
+    sx_json_free(A.extra);
+    A.extra = kept;
+    char note[200];
+    snprintf(note, sizeof note, _("Tools so far summed up (%d%% full)"), FIT_USED * 100 / FIT_CTX);
+    chat_add(A.chats[A.stream_of], CHAT_INFO, note);
+    tell("%s", note);
+    fit_then_send();                /* counted again: still too full, then without tools */
+}
+
+static void fitted(int tokens, int n_ctx, void *data)
+{
+    (void) data;
+    if (A.cancel) {
+        end_answer(NULL);
+        return;
+    }
+    if (tokens < 0 || n_ctx <= 0 || tokens <= LC_TRIGGER * n_ctx) {     /* fits (or can't be counted: as before) */
+        send_now();
+        return;
+    }
+    FIT_USED = tokens, FIT_CTX = n_ctx;
+    int from = newest_round();
+    if (from > 0) {
+        char *transcript = lc_tools_transcript(A.extra, 0, from);
+        tell("%s", _("Summing up the tools so far …"));
+        lc_sum_up(A.app, A.tool_sum ? A.tool_sum : "", transcript ? transcript : "", n_ctx, summed_up, NULL);
+        free(transcript);
+        return;
+    }
+    if (tokens > LC_LAST * n_ctx)
+        too_full();
+    else
+        send_now();
+}
+
+/* the request as it would go now, counted against the context first */
+static void fit_then_send(void)
+{
+    char *req = request_for(A.stream_of);
+    if (!req) {
+        end_answer(_("No model answers."));
+        return;
+    }
+    lc_count(A.app, req, fitted, NULL);
+    free(req);
 }
 
 static void tool_round(void)
@@ -1838,9 +2104,10 @@ static void join_content(SxJson *msg, SxJson *add)
 static SxJson *tools_for(int who)
 {
     /* as AIcove: the file tools (its "files:"), knowledge (when looked up), then web, pictures, voice */
-    SxJson *defs = files_tools(A.p[who].files), *parts[2] = { A.look_up ? knowledge_tools() : NULL,
+    SxJson *defs = files_tools(A.p[who].files), *parts[3] = { machines_tools(A.p[who].machines, A.p[who].machine_commands),
+                                                              A.look_up ? knowledge_tools() : NULL,
                                                               aitools_defs(A.tools[who] & 7) };
-    for (int k = 0; k < 2; k++) {
+    for (int k = 0; k < 3; k++) {
         if (!parts[k])
             continue;
         if (!defs)
@@ -1870,6 +2137,13 @@ static char *request_for(int who)
             sx_trim(system);
         }
     }
+    if (A.tool_sum && who == A.stream_of && system) {     /* this answer's older tools, summed up: after it */
+        char *more = NULL;
+        if (asprintf(&more, "%s\n\n%s%s%s", system, covered ? "" : LC_HEADER, covered ? "" : "\n", A.tool_sum) >= 0) {
+            free(system);
+            system = more;
+        }
+    }
     if (system && *system) {
         SxJson *m = sx_json_new_object();
         sx_json_set(m, "role", sx_json_new_string("system"));
@@ -1881,6 +2155,8 @@ static char *request_for(int who)
     for (int i = covered ? lc_index(chat, covered) : 0; i < upto; i++) {
         int w = chat_who(chat, i);
         if (w == CHAT_NOTE || w == CHAT_INFO || w == CHAT_PICTURE)
+            continue;
+        if (w == CHAT_MODEL && !*chat_text(chat, i))   /* an answer that only thought: nothing said */
             continue;
         SxJson *content = w == CHAT_YOU ? user_content(who, chat, i, eyes) : sx_json_new_string(chat_text(chat, i));
         if (w == last) {            /* two from the same side in a row (some models refuse that): one */
@@ -1901,7 +2177,7 @@ static char *request_for(int who)
         }
     sx_json_set(req, "messages", msgs);
     sx_json_set(req, "stream", sx_json_new_bool(1));
-    SxJson *defs = tools_for(who);
+    SxJson *defs = A.no_tools && who == A.stream_of ? NULL : tools_for(who);
     if (defs)
         sx_json_set(req, "tools", defs);
     persona_settings_to(p, A.running, req);
@@ -2142,8 +2418,16 @@ static void send_message(void)
         stream_stop(A.stream);
         return;
     }
+    if (A.resume) {                 /* the model comes back for the answer: it ends now */
+        A.resume = 0;
+        A.tooling = 0;
+        end_answer(NULL);
+        return;
+    }
     if (A.tooling) {                /* a tool runs: the answer ends when it's back */
         A.cancel = 1;
+        machines_stop();            /* a command on a machine: ended now */
+        lc_cancel();                /* and the tools being summed up */
         tell("%s", _("Stopping …"));
         return;
     }
@@ -2382,7 +2666,8 @@ static void answer_now(int who)
     snprintf(A.stream_id, sizeof A.stream_id, "%s", A.p[who].id);
     A.answer = chat_add(chat, CHAT_MODEL, "");
     static const StreamCalls calls = { on_piece, on_thinking, on_done, on_stats, on_tool_calls, NULL };
-    A.rounds = A.tooling = A.cancel = 0;
+    A.rounds = A.tooling = A.cancel = A.resume = 0;
+    A.answer_model = running_index();
     A.stream = req ? stream_start(A.app, req, &calls) : NULL;
     free(req);
     if (!A.stream) {
@@ -2565,6 +2850,38 @@ static void settings_clicked(SxWidget *w, void *d)
     (void) d;
     char *argv[] = { "slynxsys", "--page", "ai/models", NULL };
     sx_spawn(argv, NULL);
+}
+
+/* Stop all (slynxsys's): an answer on its way ends first, then the model and the helpers go */
+static void stopped_all(SxApp *app, void *data)
+{
+    (void) app;
+    (void) data;
+    check_model();
+}
+
+static void stopall_clicked(SxWidget *w, void *d)
+{
+    (void) w;
+    (void) d;
+    if (A.stream)
+        stream_stop(A.stream);
+    if (A.tooling) {
+        A.cancel = 1;
+        machines_stop();
+        lc_cancel();
+    }
+    A.start_next = -1;
+    A.starting = -1;
+    A.pending = 0;
+    A.resume = 0;
+    char msg[700];
+    tools_stop_all(msg, sizeof msg);
+    *A.running = 0;
+    tell("%s", msg);
+    show_model();
+    update_button();
+    sx_after(A.app, 1500, stopped_all, NULL);
 }
 
 static void save_settings(void)
@@ -2767,6 +3084,8 @@ static void show_chosen(void)
     sx_widget_disable(A.send, !A.chosen);
     if (A.clip)                     /* a picture goes to someone */
         sx_widget_show(A.clip, A.chosen);
+    if (A.mic)                      /* and so do your words */
+        sx_widget_show(A.mic, A.chosen);
     measure(0);
 }
 
@@ -3105,6 +3424,8 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
     }
     if (ks == XK_Escape && A.tooling) {
         A.cancel = 1;
+        machines_stop();
+        lc_cancel();
         return 1;
     }
     if (ks == XK_Escape && A.bar && A.np && A.chosen) {
@@ -3140,11 +3461,11 @@ static void layout(SxWindow *w, void *d)
     /* the general bar: personas left, slynxsys's AI settings right */
     int bw, bh;                     /* its icons fill it: no padding but their own 2 px */
     {                               /* from the left, each as wide as its icon and word */
-        SxWidget *top[] = { A.menu, A.writing, A.agent, A.settings };
+        SxWidget *top[] = { A.menu, A.writing, A.agent, A.settings, A.stopall };
         int tx = p - sx_px(A.app, MENU_PAD);    /* the first icon in line with what's under it */
         if (tx < 0)
             tx = 0;
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             sx_widget_size(top[i], &bw, &bh);
             sx_widget_place(top[i], tx, 0, bw, gh);
             tx += bw;
@@ -3231,6 +3552,9 @@ static void layout(SxWindow *w, void *d)
         int cw2, chh;
         sx_widget_size(A.clip, &cw2, &chh);
         sx_widget_place(A.clip, w->w - p - sw - p - cw2, ry + (ch - chh) / 2, cw2, chh);
+        int mw, mh;                 /* 🎤 left of it */
+        sx_widget_size(A.mic, &mw, &mh);
+        sx_widget_place(A.mic, w->w - p - sw - p - cw2 - p - mw, ry + (ch - mh) / 2, mw, mh);
     }
     for (int k = 0; k < 4; k++) {
         int pw, ph;
@@ -3503,6 +3827,9 @@ int main(int argc, char **argv)
     A.clock = icon_named(icon_button(A.win, "appointment-soon", _("This persona's jobs")), _("Jobs"));
     sx_widget_on_change(A.clock, clock_clicked, NULL);
     sx_widget_on_change(A.settings, settings_clicked, NULL);
+    A.stopall = menu_item(A.win, "media-playback-stop", _("Stop all"),
+                          _("The model and every helper marked for it (pictures, voice …)"));
+    sx_widget_on_change(A.stopall, stopall_clicked, NULL);
     A.hist = icon_named(icon_button(A.win, "text-x-log", _("This persona's saved chats")), _("Chats"));
     A.know = icon_named(icon_button(A.win, "folder-documents", _("Knowledge")), _("Knowledge"));
     sx_widget_on_change(A.know, know_clicked, NULL);
@@ -3524,6 +3851,7 @@ int main(int argc, char **argv)
     A.bar = 1;                      /* open at the start: choose who you talk to */
     A.model = sx_label_new(A.win, "", SX_LABEL_SMALL);
     A.starting = A.start_next = -1;
+    A.answer_model = -1;
     static const char *const NONE[] = { "" };
     A.mdrop = sx_dropdown_new(A.win, NONE, 0, -1);
     sx_widget_on_change(A.mdrop, mdrop_changed, NULL);
@@ -3572,6 +3900,9 @@ int main(int argc, char **argv)
     A.clip = icon_button(A.win, "image-x-generic", _("A picture with your message (a model with eyes sees it). "
                                                      "Pasting or dropping one works too."));
     sx_widget_on_change(A.clip, clip_clicked, NULL);
+    A.mic = icon_button(A.win, "music-microphone", _("Hold to talk; let go and your words land in the field "
+                                                       "(slynxsys → AI → Listen)"));
+    A.mic->cls = &MIC;
     A.attach_lbl = sx_button_new(A.win, "", SX_BUTTON_NORMAL);
     sx_widget_on_change(A.attach_lbl, attach_removed, NULL);
     sx_widget_show(A.attach_lbl, 0);

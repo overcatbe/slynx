@@ -6,7 +6,7 @@ file manager, terminal, editor, keyring, firewall and traffic guard, written in 
 No GTK, no GLib, no GNOME, no KDE.
 
 **Wayland?**
-No. slynx is X11, and only X11, on purpose (perhaps XLibre later, let's see).
+No. slynx is X11, and only X11, on purpose. It runs on X.Org and XLibre.
 
 **Will it change my XFCE (or other desktop)?**
 It writes its look where GTK, Qt and fontconfig read it, as every desktop does: the list is in

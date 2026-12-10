@@ -1664,11 +1664,35 @@ static Atom PREVIEW_FX_ATOM;
 static void read_fx_note(Client *c);
 static void effects_now(void);
 
+/* a line in the session log for each window taken in (or left alone): which one, what kind,
+ * how big, so a strange one is explained at once (once: a frame round
+ * xdg-desktop-portal-gtk's hidden window that nothing could close) */
+static void manage_log(Window w, const XWindowAttributes *wa, const char *title, const char *what)
+{
+    char when[16];
+    time_t now = time(NULL);
+    strftime(when, sizeof when, "%H:%M:%S", localtime(&now));
+    XClassHint ch = { NULL, NULL };
+    XGetClassHint(D, w, &ch);
+    fprintf(stderr, "slynx-wm %s: %s 0x%lx \"%s\" (%s, %s, %dx%d)\n", when, what, (unsigned long) w,
+            title ? title : "", ch.res_class ? ch.res_class : "?", wa->class == InputOnly ? "InputOnly" : "InputOutput",
+            wa->width, wa->height);
+    if (ch.res_name)
+        XFree(ch.res_name);
+    if (ch.res_class)
+        XFree(ch.res_class);
+}
+
 static void manage(Window w)
 {
     XWindowAttributes wa;
     if (find(w) || !XGetWindowAttributes(D, w, &wa) || wa.override_redirect)
         return;
+    if (wa.class == InputOnly) {    /* nothing to see (GTK's hidden client leader): mapped as asked, never framed */
+        XMapWindow(D, w);
+        manage_log(w, &wa, NULL, "left alone (it has nothing to show)");
+        return;
+    }
     Atom type = window_type(w);
     if (type == AT[NET_TYPE_DOCK] || type == AT[NET_TYPE_DESKTOP] || type == AT[NET_TYPE_SPLASH] ||
         type == AT[NET_TYPE_NOTIFICATION] || type == AT[NET_TYPE_TOOLTIP] || type == AT[NET_TYPE_DROPDOWN] ||
@@ -1688,6 +1712,7 @@ static void manage(Window w)
     c->b = c->decorated ? border_px() : 0;
     c->t = c->decorated ? title_px() : 0;
     read_title(c);
+    manage_log(w, &wa, c->title, "took in");
     read_icon(c);
     read_hints(c);
 
@@ -3068,6 +3093,10 @@ static void key_action(int a)
         start_menu_with("--lock");
     else if (!strcmp(id, "session"))
         start_menu_with("--session");
+    else if (!strcmp(id, "tasks")) {    /* slynxsys → System → Task manager */
+        char *argv[] = { "slynxsys", "--page", "system/tasks", NULL };
+        sx_spawn(argv, NULL);
+    }
     else if (!strcmp(id, "desktop"))
         show_desktop();
     else if (!c)
@@ -3845,8 +3874,8 @@ int main(int argc, char **argv)
     if (XQueryTree(D, ROOT, &r, &p, &kids, &n)) {
         for (unsigned i = 0; i < n; i++) {
             XWindowAttributes wa;
-            if (!XGetWindowAttributes(D, kids[i], &wa) || wa.override_redirect)
-                continue;
+            if (!XGetWindowAttributes(D, kids[i], &wa) || wa.override_redirect || wa.class == InputOnly)
+                continue;               /* nothing to see: never a frame round it */
             long state = wm_state(kids[i]);
             if (wa.map_state != IsViewable && state != IconicState)
                 continue;

@@ -289,7 +289,7 @@ void sx_language_init(void)
     textdomain("slynx");
 }
 
-/* the languages installed for slynx (de, el, and the fun ones if they were installed): the folders
+/* the languages installed for slynx (de, el, es, and the fun ones if they were installed): the folders
  * of SLYNX_LOCALEDIR that hold LC_MESSAGES/slynx.mo, sorted; how many */
 static int by_name(const void *a, const void *b)
 {

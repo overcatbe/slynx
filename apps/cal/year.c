@@ -407,7 +407,7 @@ static void grid_paint(SxWidget *w, SxCanvas *c)
     }
     if (cal_holidays_on() && !cal_holidays_have(Y.year)) {
         char line[200];
-        snprintf(line, sizeof line, _("No holidays for %d: slynxsys → slynxcal → Fetch now"), Y.year);
+        snprintf(line, sizeof line, _("No holidays for %d: slynxsys → slynxbar → Widgets → Clock → Fetch now"), Y.year);
         sx_text(c, small, &t->dim, w->x + g.gx0, w->y + w->h - sx_font_height(small), line);
     }
 }

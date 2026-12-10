@@ -235,6 +235,15 @@ void sx_button_set_text(SxWidget *w, const char *text)
     sx_widget_redraw(w);
 }
 
+void sx_button_set_kind(SxWidget *w, int kind)
+{
+    Button *b = (Button *) w;
+    if (b->kind == kind)
+        return;
+    b->kind = kind;
+    sx_widget_redraw(w);
+}
+
 void sx_button_set_icon(SxWidget *w, const char *icon, const char *tip)
 {
     Button *b = (Button *) w;

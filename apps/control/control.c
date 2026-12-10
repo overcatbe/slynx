@@ -1139,7 +1139,7 @@ int main(void)
     C.next = sx_button_new(C.win, _("›"), SX_BUTTON_NORMAL);
     sx_widget_on_change(C.next, on_page, (void *) (long) 1);
     C.page_label = sx_label_new(C.win, _("1 / 1"), SX_LABEL_DIM);
-    C.no_pins = sx_label_new(C.win, _("Pin programs here: slynxsys → Desktop → slynxcontrol"), SX_LABEL_DIM);
+    C.no_pins = sx_label_new(C.win, _("Pin programs here: slynxsys → Programs → slynxcontrol"), SX_LABEL_DIM);
     for (int i = 0; i < MAX_PROG; i++) {
         C.prog[i] = calloc(1, sizeof *C.prog[i]);
         C.prog[i]->base.cls = &TILE;

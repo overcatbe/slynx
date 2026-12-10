@@ -26,7 +26,8 @@
 #define MAX_GET 16
 
 static const struct { const char *code, *name; } KNOWN[] = {
-    { "en", "English" }, { "de", "Deutsch" }, { "el", "Ελληνικά" }, { "pirate", "Pirate" },
+    { "en", "English" }, { "de", "Deutsch" }, { "el", "Ελληνικά" }, { "es", "Español" },
+    { "pirate", "Pirate" },
     { "pirate-salty", "Pirate (salty)" }, { "wizard", "Wizard" }, { "wienerisch", "Wienerisch" },
     { "lolcat", "LOLCAT" }, { "enterprise", "USS Enterprise" },
 };

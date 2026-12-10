@@ -20,6 +20,7 @@ at the Keys page's top right, under Remapped keys (my_keyboard: Left Alt → Alt
 | Super+E | the file manager |
 | Super+L, Ctrl+Alt+L | lock the screen |
 | Ctrl+Alt+Delete | lock, suspend, log out, restart or shut down |
+| Ctrl+Shift+Escape | the task manager: what is running, to find and end it ([slynxsys → System → Task manager](page:system/tasks)) |
 | Alt+F4 | close the window |
 | Alt+Space | the window's menu |
 | Super+D | show the desktop; again: the windows come back |
@@ -105,6 +106,7 @@ at the Keys page's top right, under Remapped keys (my_keyboard: Left Alt → Alt
 | Shift+wheel, tilting the wheel | scroll the columns sideways |
 | dragging with the right button | asks on drop: copy, move or link |
 | F5 | reload |
+| F9 | fold the columns on the way here into a strip (also the button between Search and Menu); F9, a click on it or ← out of the first column: all back |
 | Ctrl+N, middle click on a folder | a new window |
 | Alt+Home, Alt+/ | your home, Computer (disks, sticks, shares) |
 | Ctrl+W, Ctrl+Q | close |

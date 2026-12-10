@@ -457,6 +457,7 @@ ACTIONS = {
     'go-up': 'M16 27 V6 M7 15 L16 6 L25 15',                                            # the folder above
     'edit-find': circle(13, 13, 8) + ' M19 19 L27 27',                                  # search (a lens is round)
     'open-menu': 'M5 9 H27 M5 16 H27 M5 23 H27',                                        # the menu, ≡
+    'view-left-close': 'M4 5 V27 M8 5 V27 M13 5 H28 V27 H13 Z M24 16 H17 M20 12 L16 16 L20 20',  # fold: two folded, an arrow into them
     # by chance (a name, a colour): a die, five; freedesktop's "random", so other themes have one
     'media-playlist-shuffle': 'M5 5 H27 V27 H5 Z' + ''.join(f' M{x} {y} h3 v3 h-3 Z' for x, y in
                                                             ((9, 9), (20, 9), (14.5, 14.5), (9, 20), (20, 20))),

@@ -2,7 +2,7 @@
 
 ## What
 
-A whole Linux desktop for X11 (perhaps XLibre later, let's see), written from scratch in C on
+A whole Linux desktop for X11 (X.Org and XLibre), written from scratch in C on
 Xlib: its own toolkit, window manager, compositor, settings center and some programs. No GTK, no
 GLib, no GNOME, no KDE, no Wayland. Sleek, beautiful, fast, simple and logical.
 
@@ -25,7 +25,7 @@ private AI built in. Every setting in one place.
 
 ## Principles
 
-1. **X11, and only X11.** No Wayland, on purpose (perhaps XLibre later, let's see).
+1. **X11, and only X11.** No Wayland, on purpose. Runs on X.Org and XLibre.
 2. **Written from scratch, independent.** Its own toolkit, compositor and window manager, in C on
    Xlib and Xft. No GTK, GLib, Qt, GNOME or KDE: `meson test` checks every program on every build.
    More in [Design](design.md).

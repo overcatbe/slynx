@@ -11,6 +11,7 @@ Ein linkes Alt, Strg, Super oder Umschalt, auf das eine aktive Belegung etwas an
 | Super | slynxcontrol: angeheftete Programme, alle Programme, jedes Fenster, das System |
 | Alt+Tab | das Fenster davor; gehalten: die Fenster dieser Arbeitsfläche nebeneinander, jedes mit Vorschau und Titel (Tab, Umschalt+Tab oder ← → wandern, Alt loslassen wechselt, Escape bleibt, ein Klick wählt). Mit slynxsys → Arbeitsflächen → „Alt+Tab: Fenster aller Arbeitsflächen“ an kommen die Fenster der anderen Arbeitsflächen darunter, eine Zeile je Fläche (A2, A3 …): Symbol und Titel, ohne Vorschau; eines wählen geht dorthin |
 | Alt+F4 | das Fenster schließen |
+| Strg+Umschalt+Escape | der Taskmanager: was läuft, zum Finden und Beenden ([slynxsys → System → Taskmanager](page:system/tasks)) |
 | Super+PgDn / Super+PgUp | das nächste / vorige Fenster im Stapel eines Kachel-Bereichs |
 | Alt + Ziehen mit links | ein Fenster verschieben (abschaltbar unter [System → Tasten](page:system/keys), für Programme, die Alt + Klick selbst nutzen, etwa Blender) |
 | Alt + Ziehen mit rechts | die Größe eines Fensters ändern (derselbe Schalter) |
@@ -85,6 +86,7 @@ Ein linkes Alt, Strg, Super oder Umschalt, auf das eine aktive Belegung etwas an
 | Umschalt+Mausrad, Mausrad kippen | die Spalten seitwärts blättern |
 | Ziehen mit der rechten Taste | fragt beim Ablegen: kopieren, verschieben oder verknüpfen |
 | F5 | neu laden |
+| F9 | die Spalten auf dem Weg hierher zu einem Streifen falten (auch der Knopf zwischen Suche und Menü); F9, ein Klick darauf oder ← aus der ersten Spalte: alle wieder da |
 | Strg+N, Mittelklick auf einen Ordner | ein neues Fenster |
 | Alt+Home, Alt+/ | dein persönlicher Ordner, Computer (Platten, Sticks, Freigaben) |
 | Strg+W, Strg+Q | schließen |

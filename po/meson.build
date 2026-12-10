@@ -10,7 +10,7 @@ i18n.gettext('slynx',
 # msgfmt --check on every language: a translation whose %s, %d … don't match the English one stops
 # the build, so it can never reach a printf (millerX's .mo hole, rizitis #5)
 msgfmt = find_program('msgfmt')
-foreach lang : ['de', 'el']          # as in LINGUAS
+foreach lang : ['de', 'el', 'es']    # as in LINGUAS
   custom_target('check-' + lang, input : lang + '.po', output : lang + '.checked',
     command : [msgfmt, '--check', '-o', '@OUTPUT@', '@INPUT@'], build_by_default : true)
 endforeach

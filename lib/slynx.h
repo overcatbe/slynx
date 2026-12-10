@@ -423,6 +423,7 @@ int sx_para_height(SxWidget *w, int width);  /* how tall it is at this width */
 
 SxWidget *sx_button_new(SxWindow *win, const char *text, int kind);
 void sx_button_set_text(SxWidget *w, const char *text);
+void sx_button_set_kind(SxWidget *w, int kind);     /* SX_BUTTON_*: lit (accent) while something is on */
 /* an icon instead of the words (slynx's own icon, else the icon theme's), square, the tip shown
  * when the mouse rests on it; no icon found: the words stay. Set it before the window is shown
  * (or call sx_window_relayout after): it changes the button's size */
@@ -584,6 +585,11 @@ void sx_list_on_sort(SxWidget *w, void (*cb)(SxWidget *w, int col, int desc, voi
 int sx_list_get(SxWidget *w);
 void sx_list_set(SxWidget *w, int selected);
 void sx_list_set_items(SxWidget *w, const char *const *items, int n, int selected);
+/* a list refreshed every few seconds: new items keep where it's scrolled to (not the start, not the
+ * chosen row), so nothing moves while you aim at a row */
+void sx_list_keep_place(SxWidget *w, int on);
+int sx_list_top(SxWidget *w);                       /* the first row shown */
+void sx_list_set_top(SxWidget *w, int top);         /* scrolled so this row is the first shown */
 /* several rows at once: Ctrl + click a row in or out, Shift + click (or Shift+Up/Down/Home/End) a range,
  * Ctrl+A all, or pressed and dragged over rows; a plain click picks one again. Picking opens nothing (no on_change); a right click on
  * a picked row keeps them all. sx_list_picked: the picked rows in order (none picked: the chosen
