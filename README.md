@@ -21,6 +21,11 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.2.4:**
+> - **Notifications** close without opening: a × on each bubble, or a right click
+> - **Desktop gradients at any angle**, and **A → B → A**, there and back
+> - **slynxcal**: dates over several days, and a list's own window
+>
 > **New in 0.2.3:**
 > - **Themes are data and a name**: Theme info (who made it, one line about it), `.slynxtheme`
 >   files with their picture beside them, and your fonts and terminal stay yours whatever theme
@@ -48,7 +53,7 @@ Click one to see it big.
 <a href="docs/screens/aicovesx-balthazar-well.png"><img src="docs/screens/aicovesx-balthazar-well.png" width="49%" alt="AIcoveSX: Balthazar the Unsupervised and the burning well"></a>
 </p>
 
-slynxsys → Appearance → Edit, the theme editor, in three of the themes that come with slynx: mars, slynx and sunny (TheOriginalSlynx is the fourth).
+slynxsys → Appearance → Edit, the theme editor, in three of the themes that come with slynx: mars, slynx and sunny (TheOriginalSlynx and Cobalt Dawn are the other two).
 
 <p>
 <a href="docs/screens/slynxsys-theme-mars.png"><img src="docs/screens/slynxsys-theme-mars.png" width="32%" alt="slynxsys in mars"></a>
@@ -121,13 +126,17 @@ Early days. What is there:
   the window menu (Alt+Space) and log out / shut down (Ctrl+Alt+Delete)
 - `apps/bar/`: **slynxbar**, the panel with the window buttons; always there, hiding intelligently,
   or only at the bottom edge
-- `apps/control/`: **slynxcontrol**, quick controls (sound, network, screen)
-- `apps/term/`: **slynxterm**, the terminal: one window, no tabs, black and white, its own VT parser;
-  its title shows what runs in it (ssh, mc, tmux)
+- `apps/control/`: **slynxcontrol**, everything on the Super key: pinned programs, every window as a
+  live picture, the system
+- `apps/term/`: **slynxterm**, the terminal: one window, no tabs, its own VT parser; its colours a
+  terminal theme of its own or the desktop theme's; its title shows what runs in it (ssh, mc, tmux)
 - `apps/aicovesx/`: **AIcoveSX**, personas to chat and write with, on your own AI models
 - `apps/files/`: **millerSX**, the file manager
 - `apps/edit/`: **slynxedit**, the text editor
 - `apps/mail/`: **slynxmail**, mail: every mailbox in one list, plain IMAP, spam gone for good
+- `apps/cal/`: **slynxcal**, the calendar: lists, repeats, days off, dates over several days
+- `apps/disk/`: **slynxdisk**, a disk image onto a USB stick
+- `apps/vault/`: **slynxvault**, your passwords, sealed with one master password
 - `apps/view/`: **slynxview**, the picture viewer
 - `apps/shot/`: **slynxshot**, screenshots
 - `apps/svg/`: **slynxsvg**, the icon editor
@@ -142,6 +151,7 @@ Early days. What is there:
 - `apps/mount/`: **slynx-mount**, network places (sftp, smb, rsh) as folders every program can open
 - `apps/totp/`: **pam_slynx_totp**, the phone code for SSH logins from outside
 - `apps/handle/`: **slynxhandle**, the handle on touch screens (Super key and panel for a finger)
+- `apps/framecap/`: **slynxcap**, the frame rate limit inside Xorg (an extra, see above)
 - `tools/slynx-session`: the session; `slynx` on the console starts it, so does `startx` once
   `xwmconfig` chose slynx (`data/xinitrc.slynx`), and a login manager (`data/xsession/slynx.desktop`)
 - `examples/hello.c`: lesson 1, a window with text in it, every line explained

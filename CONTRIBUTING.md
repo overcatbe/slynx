@@ -42,12 +42,15 @@ not be merged, however good the code is:
   meson test -C build
   ```
 
-- Try desktop changes in a nested X server without leaving your session:
+- Try desktop changes in a nested X server, next to your session. Give it a home of its own:
+  what slynxsys saves in there (a theme, fonts, the keyboard) would otherwise be your real
+  desktop's settings, there at its next login.
 
   ```sh
   Xephyr :2 -screen 1280x800 &
-  DISPLAY=:2 ./build/slynx-wm &
-  DISPLAY=:2 ./build/slynxsys
+  mkdir -p /tmp/slynx-try
+  HOME=/tmp/slynx-try DISPLAY=:2 ./build/slynx-wm &
+  HOME=/tmp/slynx-try DISPLAY=:2 ./build/slynxsys
   ```
 
 - Mark every text a user sees for translation with `_()` (or `N_()` in tables), and keep
@@ -55,7 +58,7 @@ not be merged, however good the code is:
 
 ## Translations
 
-The built-in languages are in `po/` (German, Greek); the fun ones (Pirate, Wizard, Wienerisch,
+The built-in languages are in `po/` (German, Greek, Spanish); the fun ones (Pirate, Wizard, Wienerisch,
 LOLCAT, USS Enterprise) are in `extras/languages/` and installed with `-Dfun_languages=true`.
 
 - `ninja -C build slynx-pot` collects the texts, `ninja -C build slynx-update-po` brings them

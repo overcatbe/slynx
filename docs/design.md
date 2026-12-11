@@ -37,9 +37,9 @@ X server         Xorg, or any X server (XLibre, Xephyr …)
   are outside slynx's scope.
 - **Language and build:** C11, meson, POSIX interfaces wherever possible.
 - **Licence:** GPL-3.0-or-later.
-- **Look:** sharp corners (radius 2–4 px) and flat colours. Depth (shadows, fades, the glass of the
-  overview) comes from slynx's own compositor, not from painted bevels. All of it is defined in
-  one theme file: see [theme.md](theme.md).
+- **Look:** corners rounded only a little (radius 2–4 px looks right) and flat colours, or a 3D look
+  where a theme asks for one (`bevel`). Shadows, fades and the glass of the overview come from
+  slynx's own compositor. All of it is defined in one theme file: see [theme.md](theme.md).
 - **Fonts** are a setting like colours. Any font works; bitmap fonts are drawn crisp at their native
   sizes.
 - **Scale** comes from the desktop's `Xft.dpi` or from the theme, never from the monitor's
@@ -52,9 +52,10 @@ X server         Xorg, or any X server (XLibre, Xephyr …)
 
 Every slynx program starts with **slynx**. Two forms:
 
-- **Programs a user opens** are one word: slynxsys, slynxterm, slynxedit, slynxsvg, slynxview,
-  slynxshot, slynxtraffic, slynxcontrol, slynxnav, slynxbar, slynxlock, slynxnote. The file
-  manager, millerSX, is the one exception.
+- **Programs a user opens** are one word: slynxsys, slynxterm, slynxedit, slynxmail, slynxcal,
+  slynxsvg, slynxview, slynxshot, slynxdisk, slynxvault, slynxtraffic, slynxcontrol, slynxnav,
+  slynxbar, slynxlock, slynxnote, slynxclip, slynxhandle. The file manager, millerSX, and the AI,
+  AIcoveSX, are the exceptions.
 - **Background components** carry a hyphen: slynx-wm, slynx-keyring, slynx-power, slynx-guardd,
   slynx-roothelper, slynx-mount.
 
@@ -87,14 +88,12 @@ Complete and in daily use:
   AI pages
 - **security**: slynx-roothelper with polkit, the firewall and traffic guard, slynx-keyring, SSH
   access with keys or a time-based one-time code
-- **programs**: millerSX, slynxterm, slynxedit, slynxview, slynxshot, slynxsvg
+- **programs**: millerSX, slynxterm, slynxedit, slynxmail, slynxcal, slynxview, slynxshot, slynxsvg,
+  slynxdisk, slynxvault, slynx-mount, and AIcoveSX (chat, pictures, speech-to-text with Listen)
 
 Planned:
-- slynxdisk: writing disk images to USB sticks and formatting them (the privileged side already
-  exists in slynx-roothelper)
-- speech-to-text (Whisper) alongside the AI pages
 - an on-screen keyboard for touch screens
-- testing beyond the development machine: Slackware 15.0, other distributions, NVIDIA graphics
+- testing on more machines: other distributions, NVIDIA graphics
 
 ## The elements
 
@@ -119,7 +118,7 @@ ring while you use the keyboard (Tab moves between them, like everywhere else).
 | colour field | `sx_color_field_new`: `#rrggbb` and a box showing it; taken once it is a whole colour; a click on the box opens the chooser | |
 | tabs | `sx_tabs_new`: names in a row, the chosen one with the accent bar under it (slynxsys pages: `form_tab`, `form_show_tab`) | ← → |
 | theme preview | `sx_preview_new`: the live theme, small (desktop, window, sidebar, field, buttons, terminal) | |
-| colour chooser | `sx_color_pick`: a small window with a saturation/brightness square, a hue strip, `#rrggbb`, the theme's colours and some more; every change at once | type in the field; Esc or a click outside closes |
+| colour chooser | `sx_color_pick`: a small window with a saturation/brightness square, a hue strip, `#rrggbb`, the theme's colours and some more; every change at once; Use takes it and closes | type in the field; Enter takes it and closes, Esc or a click outside closes |
 | swatch (a box in one colour) | `sx_swatch_new`, `sx_swatch_set` | |
 
 Every element exists once, in the library: programs reuse them rather than build their own. See-through windows: `sx_use_argb` before making them
@@ -197,7 +196,9 @@ slynx-wm grabs Super passively, so it can tell a single tap (slynxcontrol) from 
 Notifications as bubbles at the top right, newest first, drawn from the theme. slynxnote is the
 freedesktop.org notification service (`org.freedesktop.Notifications`, via libdbus), so Firefox,
 Thunderbird, Signal, Steam and `notify-send` work unchanged. Bubbles close after six seconds or
-the time a program requests; critical ones stay until clicked. The last 50 are kept in
+the time a program requests; critical ones stay until clicked. A left click runs a bubble's default
+action (it opens what it's about); its ×, a right or a middle click close it without opening
+anything. The last 50 are kept in
 `~/.cache/slynx/notifications` and shown in slynxcontrol.
 
 ## slynxnav
@@ -220,8 +221,9 @@ The menu, opened by a right-click on the empty desktop.
 
 ## slynxterm
 
-The terminal: one window, one shell, no tabs, no menu bar (copy, paste and zoom on the right-click menu). Colours and font come from the theme
-(`terminal-background`, `terminal-foreground`, `font-mono`).
+The terminal: one window, one shell, no tabs, no menu bar (copy, paste and zoom on the right-click menu). Its colours
+are a terminal theme of its own (`~/.config/slynx/term`, set in slynxsys), or the desktop theme's
+while none is chosen; its font is `font-mono` from your fonts (`~/.config/slynx/fonts`).
 
 - Its own VT parser, compatible with `TERM=xterm-256color`: 16, 256 and true colours, text
   attributes, scroll regions, the alternate screen, bracketed paste, application cursor keys,
@@ -250,12 +252,15 @@ meson setup build && ninja -C build
 meson test -C build
 ```
 
-The desktop can be tried in a nested X server without leaving the current session:
+The desktop can be tried in a nested X server, next to the current session. Give it a home of its
+own: what slynxsys saves in there (a theme, fonts, the keyboard) would otherwise be your real
+desktop's settings, there at its next login.
 
 ```sh
 Xephyr :2 -screen 1280x800 &
-DISPLAY=:2 ./build/slynx-wm &
-DISPLAY=:2 ./build/slynxsys
+mkdir -p /tmp/slynx-try
+HOME=/tmp/slynx-try DISPLAY=:2 ./build/slynx-wm &
+HOME=/tmp/slynx-try DISPLAY=:2 ./build/slynxsys
 ```
 
 Run from the source tree, `tools/slynx-session` uses the fresh build instead of the installed

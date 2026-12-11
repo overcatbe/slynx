@@ -58,13 +58,17 @@ private AI built in. Every setting in one place.
 [millerSX](../data/doc/programs.md#millersx-the-file-manager) ·
 [slynxterm](../data/doc/programs.md#slynxterm-the-terminal) ·
 [slynxedit](../data/doc/programs.md#slynxedit-the-editor) ·
+[slynxmail](../data/doc/programs.md#slynxmail-your-mail) ·
+[slynxcal](../data/doc/programs.md#slynxcal-your-calendar) ·
 [slynxview](../data/doc/programs.md#slynxview-pictures) ·
 [slynxshot](../data/doc/programs.md#slynxshot-pictures-of-the-screen) ·
+[slynxdisk](../data/doc/programs.md#slynxdisk-an-image-onto-a-usb-stick) ·
 [slynxclip](../data/doc/programs.md#slynxclip-what-you-copied-stays) ·
 [slynxlock](../data/doc/programs.md#slynxlock-the-locked-screen) ·
 [slynxnote](../data/doc/programs.md#slynxnote-notifications) ·
 [slynxtraffic](../data/doc/programs.md#slynxtraffic-who-talks-to-where) ·
 [slynx-keyring](../data/doc/programs.md#slynx-keyring-your-programs-secrets) ·
+[slynxvault](../data/doc/programs.md#slynxvault-your-passwords) ·
 [slynx-power](../data/doc/programs.md#slynx-power-battery-screen-and-sleep) ·
 [slynx-mount](../data/doc/programs.md#slynx-mount-network-places-as-folders) ·
 [slynxhandle](../data/doc/programs.md#slynxhandle-for-touch-screens) ·

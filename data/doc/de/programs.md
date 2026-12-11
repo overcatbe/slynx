@@ -463,6 +463,8 @@ Sammlungen, nur Sprüche mit bestimmten Wörtern („Twain, Wilde“), stattdess
 Zeigt, was Programme melden, oben rechts, das Neueste oben, mit ihren Knöpfen; eine kritische
 Meldung (der Akku, ein Fehler) bleibt, bis du sie anklickst. Du startest es nicht: Das macht die Sitzung.
 
+- Ein Klick auf eine Meldung öffnet, worum es geht; ihr × (oben rechts) oder ein Rechtsklick
+  schließt sie, ohne etwas zu öffnen.
 - Die letzten 50 werden aufbewahrt, slynxcontrol zeigt die neuesten.
 - Es führt auch den Infobereich: die Symbole, die Programme dort ablegen, auch die alte Art (Wine,
   Proton), gezeigt in slynxcontrol.

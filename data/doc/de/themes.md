@@ -32,7 +32,9 @@ Farbe ist der Akzent (was gewählt ist, der Hauptknopf), Farbe 2 der Tastaturfok
 
 - Zieh einen Punkt über den Farbkreis, um Farbe 2 oder 3 selbst zu wählen.
 - **↺** neben „Deine Farbe“ rechnet alles neu aus ihr aus.
-- **Desktop**: eine Farbe (Einfarbig) oder ein Verlauf (↕ oder ↔) von einer Farbe zur anderen.
+- **Desktop**: eine Farbe (A), ein Verlauf von einer Farbe zur anderen (A → B) oder hin und zurück
+  (A → B → A, die zweite Farbe hält sich durch die Mitte), in jedem **Winkel** (0 nach oben, 90 nach
+  rechts, 180 nach unten).
 - **Bild**: ein Hintergrundbild darüber. **Wählen…** öffnet millerSX zum Aussuchen, oder Rechtsklick
   auf ein Bild in millerSX → **Als Hintergrundbild**. **Stärke** unter 100 % lässt die Farbe oder den
   Verlauf durchscheinen, **✕** nimmt das Bild wieder weg. Bilder auf einem Server gehen nicht: zuerst auf diesen Rechner kopieren.

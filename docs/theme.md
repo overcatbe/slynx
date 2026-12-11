@@ -146,6 +146,7 @@ All in pixels at scale 1.
 | --- | --- | --- |
 | `radius` | `3` | corner rounding. slynx is sharp by design: 2–4 looks right, 0 is square |
 | `border-width` | `1` | |
+| `bevel` | `0` | the 3D look, in percent, `0` (flat) to `40`; higher: buttons, fields and title bars shaded so they stand out (Appearance → Edit → 3D look) |
 | `padding` | `12` | space inside things |
 | `spacing` | `8` | space between things |
 
