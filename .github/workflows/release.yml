@@ -1,4 +1,4 @@
-# On every version tag (v0.0.2, …): packages for Slackware -current, Debian 13 and Arch, the source
+# On every version tag (v0.0.2, …): packages for Slackware -current, Debian 13, Arch and Fedora, the source
 # tarball (and its MD5, for slackware/slynx.info) and the Slackware build files, attached to a
 # GitHub release. Run by hand (Actions → release → Run workflow) it only builds, as a test.
 # slynx needs OpenSSL 3.2 or newer (the keyring's Argon2id): no Slackware 15.0, no Debian 12.
@@ -105,10 +105,38 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: arch, path: out/*.pkg.tar.zst }
 
+  fedora:
+    # the current Fedora; packaging/fedora/slynx.spec's Version must be meson.build's
+    runs-on: ubuntu-24.04
+    container: fedora:latest
+    steps:
+      - name: Tools
+        run: dnf -y install git rpm-build 'dnf-command(builddep)'
+      - uses: actions/checkout@v4
+      - name: Build the Fedora package
+        shell: bash
+        run: |
+          ver=$(sed -n "s/^  version : '\([^']*\)',$/\1/p" meson.build | head -1)
+          grep -q "^Version: *$ver$" packaging/fedora/slynx.spec || { echo "slynx.spec's Version isn't $ver"; exit 1; }
+          git config --global --add safe.directory "$PWD"
+          mkdir -p ~/rpmbuild/SOURCES out
+          git archive --prefix=slynx-$ver/ -o ~/rpmbuild/SOURCES/slynx-$ver.tar.gz HEAD
+          dnf -y builddep packaging/fedora/slynx.spec
+          set -o pipefail
+          rpmbuild -bb packaging/fedora/slynx.spec 2>&1 | tee out/build.log
+          mv ~/rpmbuild/RPMS/*/slynx-$ver-*.rpm out/
+          ls -l out
+      - name: Errors
+        if: failure()
+        run: |
+          grep -n -E -B 3 -A 12 "FAILED:|error:|ERROR:|found: NO|undefined reference|No matching package|Installed \(but unpackaged\)|File not found" out/build.log | head -600 || echo "no error lines found"
+      - uses: actions/upload-artifact@v4
+        with: { name: fedora, path: out/*.rpm }
+
   release:
-    # after the others; a .deb is attached when its build worked (not required yet)
+    # after the others; a .deb and an .rpm are attached when their builds worked (not required)
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') && needs.slackware.result == 'success' && needs.arch.result == 'success' }}
-    needs: [slackware, deb, arch]
+    needs: [slackware, deb, arch, fedora]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

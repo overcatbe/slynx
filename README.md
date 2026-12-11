@@ -268,10 +268,12 @@ away again, `rc.slynx-guard` included. See [slackware/README](slackware/README).
 
 ### Packages
 
-Every release has ready packages for **Slackware -current** (`.txz`), **Debian 13** (`.deb`) and
-**Arch** (`.pkg.tar.zst`), built by GitHub from this repository. On Debian the traffic guard is on
-after installing and the keyring's login lines come in through `pam-auth-update`; on Arch the
-guard waits for `systemctl enable --now slynx-guard`.
+Every release has ready packages for **Slackware -current** (`.txz`), **Debian 13** (`.deb`),
+**Arch** (`.pkg.tar.zst`) and the current **Fedora** (`.rpm`), built by GitHub from this repository.
+On Debian the traffic guard is on after installing and the keyring's login lines come in through
+`pam-auth-update`; on Arch and Fedora the guard waits for `systemctl enable --now slynx-guard`, and
+the keyring's lines are added by hand (Fedora: in an authselect profile of your own, see
+[docs/slynxsys.md](docs/slynxsys.md)).
 
 ## Contributing
 

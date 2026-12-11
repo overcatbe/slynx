@@ -1,0 +1,115 @@
+# slynx for Fedora: built in CI (.github/workflows/release.yml, job fedora) on the current Fedora.
+# Its build needs straight from meson.build, by their pkg-config names: Fedora finds the packages.
+# The keyring's PAM lines aren't touched (Fedora's PAM belongs to authselect): added by hand, as on
+# Slackware and Arch (docs/slynxsys.md). The traffic guard and the firewall come as systemd units,
+# off until switched on.
+Name:           slynx
+Version:        0.2.4
+Release:        1%{?dist}
+Summary:        Light X11 desktop with its own toolkit: window manager, settings, file manager, terminal and more
+License:        GPL-3.0-or-later
+URL:            https://github.com/overcatbe/slynx
+Source0:        %{url}/archive/v%{version}/%{name}-%{version}.tar.gz
+
+BuildRequires:  gcc
+BuildRequires:  meson
+BuildRequires:  ninja-build
+BuildRequires:  gettext
+BuildRequires:  systemd-rpm-macros
+BuildRequires:  pam-devel
+BuildRequires:  pkgconfig(x11)
+BuildRequires:  pkgconfig(xi)
+BuildRequires:  pkgconfig(xft)
+BuildRequires:  pkgconfig(xrender)
+BuildRequires:  pkgconfig(fontconfig)
+BuildRequires:  pkgconfig(xcomposite)
+BuildRequires:  pkgconfig(xdamage)
+BuildRequires:  pkgconfig(xext)
+BuildRequires:  pkgconfig(xfixes)
+BuildRequires:  pkgconfig(xkbfile)
+BuildRequires:  pkgconfig(xpresent)
+BuildRequires:  pkgconfig(xrandr)
+BuildRequires:  pkgconfig(xscrnsaver)
+BuildRequires:  pkgconfig(xtst)
+BuildRequires:  pkgconfig(libpng)
+BuildRequires:  pkgconfig(libjpeg)
+BuildRequires:  pkgconfig(libwebp)
+BuildRequires:  pkgconfig(dbus-1)
+BuildRequires:  pkgconfig(libpulse)
+BuildRequires:  pkgconfig(sqlite3)
+BuildRequires:  pkgconfig(libcrypto) >= 3.2
+BuildRequires:  pkgconfig(libssl)
+BuildRequires:  pkgconfig(libqrencode)
+BuildRequires:  pkgconfig(libparted)
+BuildRequires:  pkgconfig(libnetfilter_queue)
+BuildRequires:  pkgconfig(libkeyutils)
+BuildRequires:  pkgconfig(libarchive)
+
+Requires:       polkit
+Requires:       dbus
+Requires:       xrdb
+Recommends:     nftables
+Recommends:     openssh-clients
+Recommends:     fuse-sshfs
+
+%description
+slynx is a whole desktop for X11, written in C on Xlib: its own toolkit, window manager
+(slynx-wm), settings (slynxsys), file manager (millerSX), terminal, editor, mail, calendar,
+screenshots, password vault and more. No GTK, no GNOME, no KDE, no Wayland. Pick "slynx" at
+the login screen.
+
+%prep
+%autosetup
+
+%build
+%meson -Dinit=systemd
+%meson_build
+
+%install
+%meson_install
+%find_lang %{name}
+
+%check
+%meson_test
+
+%post
+%systemd_post slynx-guard.service slynx-firewall.service slynx-charge-limit.service
+if [ "$1" -eq 1 ]; then
+    echo "slynx: pick \"slynx\" at the login screen."
+    echo "       The traffic guard (slynxtraffic) is off until you switch it on: systemctl enable --now slynx-guard"
+    echo "       The firewall goes on at boot from slynxsys -> Security -> Firewall -> \"On at boot\"."
+fi
+
+%preun
+%systemd_preun slynx-guard.service slynx-firewall.service slynx-charge-limit.service
+
+%postun
+%systemd_postun slynx-guard.service slynx-firewall.service slynx-charge-limit.service
+
+%files -f %{name}.lang
+%license COPYING
+%doc README.md docs/changes.md
+%config(noreplace) %{_sysconfdir}/X11/xinit/xinitrc.slynx
+%{_bindir}/*
+%{_libdir}/libslynx.so
+%{_libdir}/libslynx.so.0*
+%{_libdir}/security/pam_slynx_keyring.so
+%{_libdir}/security/pam_slynx_totp.so
+%{_includedir}/slynx/
+%{_libexecdir}/slynx-guardd
+%{_libexecdir}/slynx-roothelper
+%{_unitdir}/slynx-charge-limit.service
+%{_unitdir}/slynx-firewall.service
+%{_unitdir}/slynx-guard.service
+%{_datadir}/applications/*.desktop
+%{_datadir}/applications/slynx-mimeapps.list
+%{_datadir}/dbus-1/services/org.slynx.*.service
+%{_datadir}/icons/hicolor/scalable/apps/*.svg
+%{_datadir}/icons/slynx/
+%{_datadir}/polkit-1/actions/org.slynx.*.policy
+%{_datadir}/slynx/
+%{_datadir}/xsessions/slynx.desktop
+
+%changelog
+* Fri Dec 11 2026 overcatbe <1771834+overcatbe@users.noreply.github.com> - 0.2.4-1
+- First Fedora package: slynx 0.2.4 (docs/changes.md)

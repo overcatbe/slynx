@@ -3,6 +3,11 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## Next
+
+- **A Fedora package**: every release now also has an `.rpm` for the current Fedora (also added
+  to 0.2.4's downloads). Pick "slynx" at the login screen.
+
 ## 0.2.4
 
 - **slynxcal: several days at once**: drag across the days in the year (or click the first, then
