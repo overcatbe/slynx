@@ -61,7 +61,8 @@ that plays it changes with it.
 | `gtk-theme` | (empty) | the GTK theme for GTK programs' shapes (Breeze-Dark, Greybird …); empty: Adwaita, dark or light as `background` is. Their colours come from this theme either way |
 | `desktop-mode` | `color` | `color`, or `gradient`: from `desktop` to `desktop-to` |
 | `desktop-to` | `$sidebar` | the gradient's other end |
-| `desktop-direction` | `vertical` | `vertical` (top to bottom) or `horizontal` (left to right) |
+| `desktop-direction` | `vertical` | the gradient's angle in degrees, as CSS: `0` up, `90` to the right, `180` down (`160`: a gentle diagonal); `vertical` (= 180) and `horizontal` (= 90) still read, and become the number when the theme is written clean (at login, Import, Export, Save as) |
+| `desktop-mirror` | `off` | `on`: there and back, desktop → desktop-to → desktop |
 | `desktop-picture` | (empty) | a wallpaper over the colour or gradient: the path to a PNG, JPEG, WebP or SVG on this machine. It fills each screen, keeps its shape and is cut off evenly where it doesn't fit. A missing file leaves the colour |
 | `desktop-picture-strength` | `100` | how strongly the picture covers, 0 … 100: below 100 the colour or gradient shows through |
 | `foreground` | `#e4e4e7` | text |

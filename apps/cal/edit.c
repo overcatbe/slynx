@@ -374,6 +374,16 @@ static void layout(SxWindow *w, void *d)
     sx_widget_place(E.b_del, pad, by, bw, ch);
 }
 
+static long SPAN_LAST;                      /* a new one over several days: its last (0 none) */
+
+/* a new date from first to last (dragged across the days in the year) */
+void edit_open_span(SxApp *a, SxWindow *parent, int list, long first, long last)
+{
+    SPAN_LAST = last > first ? last : 0;
+    edit_open(a, parent, list, NULL, first);
+    SPAN_LAST = 0;
+}
+
 void edit_open(SxApp *a, SxWindow *parent, int list, const char *uid, long day)
 {
     if (E.win) {
@@ -432,6 +442,8 @@ void edit_open(SxApp *a, SxWindow *parent, int list, const char *uid, long day)
     char lt[32] = "";
     if (e && e->end > e->start)
         day_text(e->end, lt, sizeof lt);
+    else if (!e && SPAN_LAST)
+        day_text(SPAN_LAST, lt, sizeof lt);
     E.last = sx_entry_new(E.win, lt, _("the same day"));
     rep_names[0] = _("Never");
     rep_names[1] = _("Every day");

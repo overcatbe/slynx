@@ -296,12 +296,25 @@ void sx_window_destroy(SxWindow *w)
     if (w->ic)
         XDestroyIC(w->ic);
     XDestroyWindow(app->dpy, w->win);
+    int was_grabbing = w->popup == SX_POPUP_LIST || w->popup == SX_POPUP_MENU;
     for (int i = 0; i < app->n_windows; i++)
         if (app->windows[i] == w) {
             memmove(&app->windows[i], &app->windows[i + 1], (app->n_windows - i - 1) * sizeof app->windows[0]);
             app->n_windows--;
             break;
         }
+    /* grabs are the program's, not a window's: a menu closing after it opened something (Colour…
+     * → the colour chooser) let go of that one's too, and its keys went to the window behind.
+     * Another list or menu still open takes them back */
+    for (int i = app->n_windows - 1; was_grabbing && i >= 0; i--) {
+        SxWindow *o = app->windows[i];
+        if (o->popup != SX_POPUP_LIST && o->popup != SX_POPUP_MENU)
+            continue;
+        XGrabPointer(app->dpy, o->win, o->popup == SX_POPUP_MENU, ButtonPressMask | ButtonReleaseMask | PointerMotionMask,
+                     GrabModeAsync, GrabModeAsync, None, None, CurrentTime);
+        XGrabKeyboard(app->dpy, o->win, False, GrabModeAsync, GrabModeAsync, CurrentTime);
+        break;
+    }
     free(w->widgets);
     free(w);
 }

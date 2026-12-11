@@ -66,12 +66,9 @@ static void paint(SxWidget *w, SxCanvas *c)
     const char *mode = get(pv, "desktop-mode");
     if (mode && !strcmp(mode, "gradient")) {
         XRenderColor to = solid(role(pv, "desktop-to"));
-        const char *dir = get(pv, "desktop-direction");
-        int across = dir && !strcmp(dir, "horizontal");
-        XLinearGradient lg = { { 0, 0 }, { XDoubleToFixed(across ? w->w : 0), XDoubleToFixed(across ? 0 : w->h) } };
-        XFixed stops[2] = { XDoubleToFixed(0), XDoubleToFixed(1) };
-        XRenderColor cols[2] = { from, to };
-        Picture g = XRenderCreateLinearGradient(d, &lg, stops, cols, 2);
+        const char *mv = get(pv, "desktop-mirror");
+        Picture g = sx_gradient_new(d, w->w, w->h, sx_gradient_angle(get(pv, "desktop-direction")),
+                                    mv && !strcmp(mv, "on"), from, to);
         XRenderComposite(d, PictOpSrc, g, None, c->pic, 0, 0, 0, 0, w->x, w->y, (unsigned) w->w, (unsigned) w->h);
         XRenderFreePicture(d, g);
     } else {

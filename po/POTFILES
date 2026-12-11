@@ -53,6 +53,7 @@ apps/keyring/polagent.c
 apps/lock/main.c
 apps/mount/mount.c
 apps/nav/main.c
+apps/note/note.c
 apps/power/main.c
 apps/shot/shot.c
 apps/slynxsys/bind.c

@@ -35,3 +35,7 @@ image/avif=slynxview.desktop
 image/heif=slynxview.desktop
 image/heic=slynxview.desktop
 image/jxl=slynxview.desktop
+x-scheme-handler/mailto=slynxmail.desktop
+text/calendar=slynxcal.desktop
+inode/directory=millersx.desktop
+application/pdf=slynxview.desktop

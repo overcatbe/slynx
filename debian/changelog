@@ -1,3 +1,19 @@
+slynx (0.2.4) unstable; urgency=medium
+
+  * The desktop's gradient at any angle, and A -> B -> A there and back
+    (the middle colour held from 35 to 65 %); old themes' vertical and
+    horizontal are written as 180 and 90 from now on.
+  * Notifications: a x on each bubble, and a right or middle click, close it
+    without opening anything.
+  * A tint on a loaded or hand-made theme keeps its desktop's colours.
+  * slynxcal: several days at once (drag, or Shift+click), and a list's own
+    window (every date, search, Add, Edit, Delete).
+  * The colour chooser: Use and Enter take the colour and close it.
+  * slynx's own programs as defaults for mail, calendars, folders and PDFs.
+  * Translations: German, Greek and Spanish complete again.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Fri, 11 Dec 2026 17:55:58 +0200
+
 slynx (0.2.3) unstable; urgency=medium
 
   * Themes are data and a name: no comments, fonts or terminal settings in

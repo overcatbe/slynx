@@ -3,6 +3,31 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.2.4
+
+- **slynxcal: several days at once**: drag across the days in the year (or click the first, then
+  Shift+click the last) and the new date's window opens with its first and last day filled in:
+  school holidays, a trip.
+- **slynxcal: a list's window**: right click a list → Open…: every date in it, sorted, a search on
+  top, Add…, Edit… (or a double click) and Delete.
+- **The colour chooser has a Use button**: Use or Enter takes the colour and closes it (a click
+  outside or Escape still close it too). Opened from a menu (slynxcal's Colour…), its keys no
+  longer went to the window behind it: a closing menu took the chooser's hold on the keyboard along.
+- **The desktop's gradient at any angle, and there and back**: Appearance → Edit → Desktop offers
+  A, A → B or A → B → A, and an Angle (0 up, 90 right, 180 down: 160 is a gentle diagonal) for
+  the gradients; slynx-wm, the lock screen and the previews draw it alike (sx_gradient_new). Older
+  themes' vertical and horizontal still read, and are written as 180 and 90 from now on: at the
+  next login your themes are tidied once more, and an imported one is converted too.
+- **Notifications go without opening**: each bubble has a × at its top right, and a right or a
+  middle click closes it too, without opening anything (five YouTube bubbles, gone without five
+  windows). A left click still opens it, as before.
+- **A tint keeps the desktop**: Appearance → Edit → Windows → Tint on a theme you loaded or made by
+  hand no longer works its desktop's colours out anew; they stay, as your own.
+- **slynx's own programs as defaults**: in a slynx session, mail links open slynxmail, calendars
+  slynxcal, folders millerSX and PDFs slynxview unless you chose others (as text → slynxedit and
+  pictures → slynxview already did). Default programs shows the terminal that's really used when
+  none is chosen.
+
 ## 0.2.3
 
 - **Default programs: slynx's own first** (thanks, random_guy): in slynxsys → Programs → Defaults

@@ -7,7 +7,8 @@
  * shows each as a bubble in the top right corner, newest on top: the program's name, the summary,
  * the text, its buttons (actions). A bubble goes after a few seconds (or the time the program
  * asks); a critical one (urgency 2: battery, errors) stays until clicked. A click on a bubble is
- * its "default" action if it has one, and closes it.
+ * its "default" action if it has one, and closes it. Its × (top right), a right or a middle click
+ * close it and open nothing: five of a program's bubbles go without five of its windows.
  *
  * Every notification is also kept in ~/.cache/slynx/notifications (the last 50), where
  * slynxcontrol shows the recent ones.
@@ -37,7 +38,7 @@ typedef struct {
     char app[96], summary[256], body[1024];
     char action_key[MAX_ACTIONS][64], action_label[MAX_ACTIONS][64];
     int n_actions, has_default, critical, timer;
-    SxWidget *l_app, *l_summary, *l_body, *buttons[MAX_ACTIONS];
+    SxWidget *l_app, *l_summary, *l_body, *b_x, *buttons[MAX_ACTIONS];
 } Bubble;
 
 static SxApp *A;
@@ -133,10 +134,11 @@ static void layout(SxWindow *w, void *data)
     Bubble *b = data;
     SxApp *a = w->app;
     int pad = sx_px(a, a->theme.padding), gap = sx_px(a, 4), x = pad + sx_px(a, 3), width = w->w - x - pad;
-    int y = pad;
-    sx_widget_place(b->l_app, x, y, width, sx_font_height(a->font_small));
+    int y = pad, ch = sx_control_height(a), top = width - ch - gap;   /* the × at the top right */
+    sx_widget_place(b->b_x, w->w - pad - ch, pad / 2, ch, ch);
+    sx_widget_place(b->l_app, x, y, top, sx_font_height(a->font_small));
     y += sx_font_height(a->font_small) + gap;
-    sx_widget_place(b->l_summary, x, y, width, sx_font_height(a->font));
+    sx_widget_place(b->l_summary, x, y, top, sx_font_height(a->font));
     y += sx_font_height(a->font);
     if (b->body[0]) {
         int h = sx_para_height(b->l_body, width);
@@ -163,7 +165,15 @@ static void on_button(SxWidget *w, void *data)
     forget(b, CLOSED_DISMISSED);
 }
 
-/* a click anywhere else on the bubble: its default action, if any; closed either way */
+/* its ×: closed, nothing opened */
+static void on_x(SxWidget *w, void *data)
+{
+    (void) w;
+    forget(data, CLOSED_DISMISSED);
+}
+
+/* a click anywhere else on the bubble: its default action, if any; closed either way. A right or a
+ * middle click only closes it */
 static void on_xevent(SxWindow *w, XEvent *ev, void *data)
 {
     (void) w;
@@ -178,9 +188,9 @@ typedef struct {
 
 static void catch_press(SxWidget *w, int x, int y, int button)
 {
-    (void) x; (void) y; (void) button;
+    (void) x; (void) y;
     Bubble *b = ((Catcher *) w)->b;
-    if (b->has_default)
+    if (button == Button1 && b->has_default)
         signal_action(b->id, "default");
     forget(b, CLOSED_DISMISSED);
 }
@@ -368,6 +378,9 @@ static unsigned notify(DBusMessage *msg)
     c->base.visible = 1;
     c->b = b;
     sx_window_add(b->win, &c->base);
+    b->b_x = sx_button_new(b->win, "×", SX_BUTTON_NORMAL);
+    sx_widget_on_change(b->b_x, on_x, b);
+    sx_widget_tip(b->b_x, _("Close it, open nothing (a right click too)"));
     for (int i = 0; i < b->n_actions; i++) {
         b->buttons[i] = sx_button_new(b->win, b->action_label[i], i ? SX_BUTTON_NORMAL : SX_BUTTON_ACCENT);
         sx_widget_on_change(b->buttons[i], on_button, b);

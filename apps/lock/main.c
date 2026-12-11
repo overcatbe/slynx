@@ -331,12 +331,9 @@ static void desktop(SxCanvas *c, int w, int h)
     const char *mode = sx_theme_get("desktop-mode");
     if (mode && !strcmp(mode, "gradient")) {
         XRenderColor to = theme_rc("desktop-to", &A->theme.sidebar);
-        const char *dir = sx_theme_get("desktop-direction");
-        int across = dir && !strcmp(dir, "horizontal");
-        XLinearGradient lg = { { 0, 0 }, { XDoubleToFixed(across ? w : 0), XDoubleToFixed(across ? 0 : h) } };
-        XFixed stops[2] = { XDoubleToFixed(0), XDoubleToFixed(1) };
-        XRenderColor cols[2] = { from, to };
-        Picture grad = XRenderCreateLinearGradient(A->dpy, &lg, stops, cols, 2);
+        const char *mv = sx_theme_get("desktop-mirror");
+        Picture grad = sx_gradient_new(A->dpy, w, h, sx_gradient_angle(sx_theme_get("desktop-direction")),
+                                       mv && !strcmp(mv, "on"), from, to);
         XRenderComposite(A->dpy, PictOpSrc, grad, None, c->pic, 0, 0, 0, 0, 0, 0, (unsigned) w, (unsigned) h);
         XRenderFreePicture(A->dpy, grad);
     } else {

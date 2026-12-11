@@ -6,11 +6,11 @@
  *   │ saturation → brightness│hu│   the square: left white, right the full colour, down to black
  *   │ ↓                      │e │   the strip: every hue, top to bottom
  *   └────────────────────────┴──┘
- *   [ #rrggbb ]  [now]                type it, or see what it is
+ *   [ #rrggbb ]  [now]        [Use]   type it, or see what it is; Use (or Enter): done
  *   ■ ■ ■ ■ ■ ■ ■ ■ ■                 the theme's own colours
  *   ■ ■ ■ ■ ■ ■ ■ ■ ■                 and some to start from
  *
- * Every change is told at once (live); a click outside or Escape closes it. Drawn with XRender:
+ * Every change is told at once (live); Use or Enter closes it, so does a click outside or Escape. Drawn with XRender:
  * the square is the hue, a white gradient from the left over it and a black one from the bottom;
  * the strip is one gradient through red, yellow, green, cyan, blue, magenta and back to red. */
 #include "slynx.h"
@@ -32,7 +32,7 @@ typedef struct {
     SxWindow *win;
     double h, s, v;                 /* hue 0 … 360, saturation and value 0 … 1 */
     char hex[8];
-    SxWidget *sv, *hue, *field, *now;
+    SxWidget *sv, *hue, *field, *now, *use;
     SxWidget *boxes[N_THEME + N_PRESETS];
     char box_color[N_THEME + N_PRESETS][8];
     void (*picked)(const char *hex, void *data);
@@ -253,11 +253,34 @@ static void picker_layout(SxWindow *pw, void *data)
     sx_widget_size(p->field, &fw, &fh);
     sx_widget_place(p->field, pad, y, fw, ch);
     sx_widget_place(p->now, pad + fw + gap, y, ch, ch);
+    int bw, bh;
+    sx_widget_size(p->use, &bw, &bh);
+    sx_widget_place(p->use, pw->w - pad - bw, y, bw, ch);
     y += ch + gap;
     for (int i = 0; i < N_THEME + N_PRESETS; i++) {
         int row = i / N_THEME, col = i % N_THEME;
         sx_widget_place(p->boxes[i], pad + col * (box + gap), y + row * (box + gap), box, box);
     }
+}
+
+/* Use, or Enter: the colour as it is now, and the chooser goes */
+static void on_use(SxWidget *w, void *data)
+{
+    (void) data;
+    sx_window_close(w->win);
+}
+
+static int picker_key(SxWindow *pw, KeySym ks, unsigned state, void *data)
+{
+    (void) state;
+    Picker *p = data;
+    if (ks != XK_Return && ks != XK_KP_Enter)
+        return 0;
+    const char *t = sx_entry_get(p->field);
+    if (strlen(t) == 7 && strcmp(t, p->hex))
+        set_hex(p, t, 1);           /* typed but not taken yet */
+    sx_window_close(pw);
+    return 1;
 }
 
 static void picker_gone(SxWindow *pw, void *data)
@@ -287,6 +310,8 @@ void sx_color_pick(SxApp *app, int x, int y, const char *hex, void (*picked)(con
     sx_entry_live(p->field, 1);
     sx_widget_on_change(p->field, on_field, p);
     p->now = sx_swatch_new(p->win);
+    p->use = sx_button_new(p->win, _("Use"), SX_BUTTON_ACCENT);
+    sx_widget_on_change(p->use, on_use, p);
     for (int i = 0; i < N_THEME + N_PRESETS; i++) {
         p->boxes[i] = sx_swatch_new(p->win);
         const char *c = i < N_THEME ? sx_theme_get(THEME_ROLES[i]) : PRESETS[i - N_THEME];
@@ -299,6 +324,7 @@ void sx_color_pick(SxApp *app, int x, int y, const char *hex, void (*picked)(con
     }
     p->win->layout = picker_layout;
     p->win->on_destroy = picker_gone;
+    p->win->on_key = picker_key;
     /* start from the colour there is, without telling anyone: nothing changed yet */
     double r, g, b;
     if (parse_hex(hex, &r, &g, &b))

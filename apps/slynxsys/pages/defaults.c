@@ -290,6 +290,17 @@ static void load(SysForm *f)
         for (int i = 0; i < s->n_all && !sel && *def; i++)   /* chosen once though it doesn't say so */
             if (!strcmp(s->all[i]->id, def))
                 sel = add_prog(s, k, s->all[i]);
+        if (!sel && !*def && is_term(k)) {     /* none chosen: the one that's really used (slynxterm) */
+            char used[256], word[256];
+            snprintf(used, sizeof used, "%s", sx_terminal());
+            used[strcspn(used, " ")] = 0;
+            for (int i = 0; i < s->n_progs[k] && !sel; i++) {
+                exec_word(s->progs[k][i], word, sizeof word);
+                word[strcspn(word, " ")] = 0;
+                if (!strcmp(word, used))
+                    sel = i + 1;
+            }
+        }
         if (!sel && !*def)
             sel = suite_for(s, k);      /* office: nothing chosen anywhere, the suite that's here */
         sx_dropdown_set(s->pick[k], sel);

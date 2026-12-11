@@ -3477,12 +3477,9 @@ static void paint_desktop(void)
     const char *mode = sx_theme_get("desktop-mode");
     if (mode && !strcmp(mode, "gradient")) {
         XRenderColor to = theme_render_color("desktop-to", &A->theme.sidebar);
-        const char *dir = sx_theme_get("desktop-direction");
-        int across = dir && !strcmp(dir, "horizontal");
-        XLinearGradient lg = { { 0, 0 }, { XDoubleToFixed(across ? sw : 0), XDoubleToFixed(across ? 0 : sh) } };
-        XFixed stops[2] = { XDoubleToFixed(0), XDoubleToFixed(1) };
-        XRenderColor colors[2] = { from, to };
-        Picture grad = XRenderCreateLinearGradient(D, &lg, stops, colors, 2);
+        const char *mv = sx_theme_get("desktop-mirror");
+        Picture grad = sx_gradient_new(D, sw, sh, sx_gradient_angle(sx_theme_get("desktop-direction")),
+                                       mv && !strcmp(mv, "on"), from, to);
         XRenderComposite(D, PictOpSrc, grad, None, pic, 0, 0, 0, 0, 0, 0, (unsigned) sw, (unsigned) sh);
         XRenderFreePicture(D, grad);
     } else {

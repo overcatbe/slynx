@@ -262,6 +262,36 @@ void sx_bevel_colors(SxCanvas *c, const XftColor *const roles[5], int pct, const
     bevel_between(c, base, &L, &D, pct, x, y, w, h, r, sunken);
 }
 
+/* the desktop's gradient direction as the theme says it: vertical (top to bottom), horizontal (left to
+ * right), or an angle in degrees as CSS has it (0 up, 90 to the right, 180 down) */
+double sx_gradient_angle(const char *dir)
+{
+    if (!dir || !*dir || !strcmp(dir, "vertical"))
+        return 180;
+    if (!strcmp(dir, "horizontal"))
+        return 90;
+    char *end;
+    double a = strtod(dir, &end);
+    if (end == dir)
+        return 180;
+    a = fmod(a, 360);
+    return a < 0 ? a + 360 : a;
+}
+
+/* a w × h gradient from a to b at that angle (its line through the middle, long enough to reach the
+ * corners, as CSS draws it); there and back (a → b, b a while, → a) when mirror. The caller frees it */
+Picture sx_gradient_new(Display *dpy, int w, int h, double angle, int mirror, XRenderColor a, XRenderColor b)
+{
+    double r = angle * M_PI / 180, dx = sin(r), dy = -cos(r);
+    double half = (fabs(w * dx) + fabs(h * dy)) / 2, cx = w / 2.0, cy = h / 2.0;
+    XLinearGradient lg = { { XDoubleToFixed(cx - dx * half), XDoubleToFixed(cy - dy * half) },
+                           { XDoubleToFixed(cx + dx * half), XDoubleToFixed(cy + dy * half) } };
+    /* there and back: b held for a while in the middle (35 … 65 %), not just touched */
+    XFixed stops[4] = { XDoubleToFixed(0), XDoubleToFixed(mirror ? .35 : 1), XDoubleToFixed(.65), XDoubleToFixed(1) };
+    XRenderColor cols[4] = { a, b, b, a };
+    return XRenderCreateLinearGradient(dpy, &lg, stops, cols, mirror ? 4 : 2);
+}
+
 void sx_triangle(SxCanvas *c, const XftColor *col, double x1, double y1, double x2, double y2, double x3, double y3)
 {
     XPointDouble pts[3] = { { x1, y1 }, { x2, y2 }, { x3, y3 } };

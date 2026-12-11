@@ -41,6 +41,8 @@ typedef struct {
     SxWidget base;
     long last_click;                        /* for a double click: when, and on which day */
     long last_day;
+    long drag_from, drag_to;                /* pressed on one day, now over another: those days marked;
+                                             * let go elsewhere than it began: a new date over them */
 } Grid;
 
 typedef struct {
@@ -157,6 +159,8 @@ static void marks_make(void)
     }
 }
 
+static void listwin_fill(void);
+
 static void reload(void)
 {
     colours_free();
@@ -167,6 +171,7 @@ static void reload(void)
     sx_widget_redraw(&Y.lists->base);
     sx_widget_redraw(&Y.grid->base);
     day_show();
+    listwin_fill();
     if (Y.win)
         sx_window_relayout(Y.win);
 }
@@ -378,6 +383,13 @@ static void grid_paint(SxWidget *w, SxCanvas *c)
                 sx_rrect(c, tc, x + in, y + in, g.cell - 2 * in, g.cell - 2 * in, rad);
             } else if (holiday)
                 sx_rrect(c, &wk, x + in, y + in, g.cell - 2 * in, g.cell - 2 * in, rad);
+            long lo = Y.grid->drag_from < Y.grid->drag_to ? Y.grid->drag_from : Y.grid->drag_to,
+                 hi = Y.grid->drag_from < Y.grid->drag_to ? Y.grid->drag_to : Y.grid->drag_from;
+            if (Y.grid->drag_from != LONG_MIN && Y.grid->drag_to != Y.grid->drag_from && day >= lo && day <= hi) {
+                XftColor sel;                            /* being dragged over: the days it will span */
+                sx_color_mix(a, &t->bg, &t->focus, 45, &sel);
+                sx_rrect(c, &sel, x + in, y + in, g.cell - 2 * in, g.cell - 2 * in, rad);
+            }
             if (day == Y.pick) {                         /* the picked day: framed */
                 int fw = sx_px(a, 2) > 1 ? sx_px(a, 2) : 1;
                 sx_rrect(c, &t->focus, x, y, g.cell, fw, 0);
@@ -478,6 +490,19 @@ static int tip_add(long day, long first, void *d)
     return 1;
 }
 
+/* the button held (the window gives a held press's moves here, not to motion): the days it spans */
+static void grid_drag(SxWidget *w, int x, int y)
+{
+    if (Y.grid->drag_from == LONG_MIN)
+        return;
+    long day = day_at(w, x, y, NULL, NULL);
+    if (day != LONG_MIN && day != Y.grid->drag_to) {
+        Y.grid->drag_to = day;
+        sx_tip_hide();
+        sx_widget_redraw(w);
+    }
+}
+
 static void grid_motion(SxWidget *w, int x, int y)
 {
     static long at = LONG_MIN;
@@ -521,6 +546,16 @@ static long now_ms(void)
 }
 
 static void add_date(long day);
+static void add_span(long first, long last);
+
+static int shift_held(void)
+{
+    Window r, ch;
+    int rx, ry, wx, wy;
+    unsigned mask = 0;
+    XQueryPointer(Y.a->dpy, Y.a->root, &r, &ch, &rx, &ry, &wx, &wy, &mask);
+    return (mask & ShiftMask) != 0;
+}
 
 static void grid_press(SxWidget *w, int x, int y, int button)
 {
@@ -529,12 +564,34 @@ static void grid_press(SxWidget *w, int x, int y, int button)
     long day = day_at(w, x, y, NULL, NULL);
     if (day == LONG_MIN)
         return;
+    if (shift_held() && Y.pick != day) {        /* Shift+click: from the picked day to this one */
+        long from = Y.pick;
+        pick(day);
+        add_span(from < day ? from : day, from < day ? day : from);
+        return;
+    }
+    Y.grid->drag_from = Y.grid->drag_to = day;
     long t = now_ms();
     int twice = day == Y.grid->last_day && t - Y.grid->last_click < 400;
     Y.grid->last_click = twice ? 0 : t, Y.grid->last_day = day;
     pick(day);
     if (twice)
         add_date(day);
+}
+
+static void grid_release(SxWidget *w, int x, int y, int inside)
+{
+    long from = Y.grid->drag_from, to = Y.grid->drag_to;
+    long there = inside ? day_at(w, x, y, NULL, NULL) : LONG_MIN;
+    if (from != LONG_MIN && there != LONG_MIN)
+        to = there;                             /* where it was let go (a quick drag moves once) */
+    Y.grid->drag_from = Y.grid->drag_to = LONG_MIN;
+    if (from == LONG_MIN || from == to)
+        return;                                 /* a click: as before */
+    sx_widget_redraw(w);
+    Y.grid->last_click = 0;
+    pick(to);
+    add_span(from < to ? from : to, from < to ? to : from);
 }
 
 static void set_year(int year);
@@ -547,7 +604,8 @@ static int grid_scroll(SxWidget *w, int x, int y, int dir)
 }
 
 static const SxClass GRID = { .name = "cal-year", .paint = grid_paint, .press = grid_press,
-                              .motion = grid_motion, .scroll = grid_scroll };
+                              .release = grid_release, .drag = grid_drag, .motion = grid_motion,
+                              .scroll = grid_scroll };
 
 /* ---- the right: the picked day ---- */
 typedef struct {
@@ -662,6 +720,19 @@ static void add_date(long day)
     while (list < Y.n && Y.L[list].hidden)
         list++;
     edit_open(Y.a, Y.win, list < Y.n ? list : 0, NULL, day);
+}
+
+/* a new date over several days (dragged, or Shift+click): as add_date, its last day filled in */
+static void add_span(long first, long last)
+{
+    if (!Y.n) {
+        add_date(first);
+        return;
+    }
+    int list = 0;
+    while (list < Y.n && Y.L[list].hidden)
+        list++;
+    edit_open_span(Y.a, Y.win, list < Y.n ? list : 0, first, last);
 }
 
 static void on_add(SxWidget *w, void *d)
@@ -878,13 +949,232 @@ static void delete_list_answer(int button, const char *text, int ticked, void *d
     cal_say(t);
 }
 
+/* ---- a list's window: every date in it, sorted by its first day; a search on top; Add…, Edit…,
+ * Delete under it (the date window does the adding and editing). One at a time; it follows every
+ * save. ---- */
+static struct {
+    SxWindow *win;
+    char path[1024];                        /* which list: its file (indices change on reload) */
+    SxWidget *search, *rows, *b_add, *b_edit, *b_del, *count;
+    char (*uid)[256];                       /* each row's date */
+    int n;
+} LW;
+
+static int listwin_list(void)               /* its index now, -1 gone */
+{
+    for (int i = 0; LW.win && i < Y.n; i++)
+        if (!strcmp(Y.L[i].path, LW.path))
+            return i;
+    return -1;
+}
+
+static int by_start(const void *x, const void *y)
+{
+    const CalEvent *a = *(CalEvent *const *) x, *b = *(CalEvent *const *) y;
+    if (a->start != b->start)
+        return a->start < b->start ? -1 : 1;
+    return a->allday != b->allday ? (a->allday ? -1 : 1) : a->smin - b->smin;
+}
+
+static void day_short(long day, char *out, size_t n)
+{
+    int y, m, d;
+    cal_ymd(day, &y, &m, &d);
+    struct tm tm = { .tm_year = y - 1900, .tm_mon = m - 1, .tm_mday = d, .tm_hour = 12 };
+    mktime(&tm);
+    strftime(out, n, "%a %-d %b %Y", &tm);
+}
+
+static void listwin_fill(void)
+{
+    if (!LW.win)
+        return;
+    int li = listwin_list();
+    if (li < 0) {                           /* the list went (deleted): its window too */
+        sx_window_close(LW.win);
+        return;
+    }
+    CalList *l = &Y.L[li];
+    sx_set_title(Y.a, LW.win->win, l->name);     /* renamed meanwhile: its new name */
+    const char *q = sx_entry_get(LW.search);
+    CalEvent **ev = calloc((size_t) l->n + 1, sizeof *ev);
+    int n = 0;
+    for (int k = 0; ev && k < l->n; k++)
+        if (!*q || sx_fold_contains(l->ev[k].title, q) || (l->ev[k].note && sx_fold_contains(l->ev[k].note, q)))
+            ev[n++] = &l->ev[k];
+    qsort(ev, (size_t) n, sizeof *ev, by_start);
+    free(LW.uid);
+    LW.uid = calloc((size_t) n + 1, sizeof *LW.uid);
+    char **rows = calloc((size_t) n + 1, sizeof *rows);
+    static const char *const REP[] = { "", N_("every day"), N_("every week"), N_("every month"), N_("every year") };
+    for (int i = 0; rows && LW.uid && i < n; i++) {
+        const CalEvent *e = ev[i];
+        char when[160], a[64], b[64], times[32] = "";
+        day_short(e->start, a, sizeof a);
+        if (e->end > e->start) {
+            day_short(e->end, b, sizeof b);
+            snprintf(when, sizeof when, "%s – %s", a, b);
+        } else
+            snprintf(when, sizeof when, "%s", a);
+        if (!e->allday)
+            snprintf(times, sizeof times, "  %02d:%02d–%02d:%02d", e->smin / 60, e->smin % 60, e->emin / 60 % 24,
+                     e->emin % 60);
+        char line[800];
+        snprintf(line, sizeof line, "%s%s\t%s%s%s", when, times, *e->title ? e->title : _("(no title)"),
+                 e->freq > 0 && e->freq <= REP_YEARLY ? "  · " : "",
+                 e->freq > 0 && e->freq <= REP_YEARLY ? _(REP[e->freq]) : "");
+        rows[i] = strdup(line);
+        snprintf(LW.uid[i], sizeof LW.uid[i], "%s", e->uid ? e->uid : "");
+    }
+    LW.n = n;
+    int keep = sx_list_get(LW.rows);
+    sx_list_set_items(LW.rows, (const char *const *) rows, n, n ? (keep >= 0 && keep < n ? keep : 0) : -1);
+    for (int i = 0; rows && i < n; i++)
+        free(rows[i]);
+    free(rows);
+    free(ev);
+    char c[120];
+    snprintf(c, sizeof c, ngettext("%d date", "%d dates", (unsigned long) l->n), l->n);
+    sx_label_set(LW.count, c);
+    sx_widget_disable(LW.b_edit, n == 0);
+    sx_widget_disable(LW.b_del, n == 0);
+    sx_window_relayout(LW.win);
+}
+
+static void lw_search(SxWidget *w, void *d)
+{
+    (void) w, (void) d;
+    listwin_fill();
+}
+
+static void lw_add(SxWidget *w, void *d)
+{
+    (void) w, (void) d;
+    int li = listwin_list();
+    if (li >= 0)
+        edit_open(Y.a, LW.win, li, NULL, Y.pick);
+}
+
+static void lw_edit_row(int row)
+{
+    int li = listwin_list();
+    if (li >= 0 && row >= 0 && row < LW.n)
+        edit_open(Y.a, LW.win, li, LW.uid[row], 0);
+}
+
+static void lw_edit(SxWidget *w, void *d)
+{
+    (void) w, (void) d;
+    lw_edit_row(sx_list_get(LW.rows));
+}
+
+static void lw_activate(SxWidget *w, int row, void *d)
+{
+    (void) w, (void) d;
+    lw_edit_row(row);
+}
+
+static void lw_delete(SxWidget *w, void *d)
+{
+    (void) w, (void) d;
+    int row = sx_list_get(LW.rows), li, k;
+    if (row < 0 || row >= LW.n || (k = cal_find(LW.uid[row], &li)) < 0)
+        return;
+    const CalEvent *e = &Y.L[li].ev[k];
+    snprintf(DEL_UID, sizeof DEL_UID, "%s", e->uid);
+    DEL_DAY = e->start;
+    char q[600];                            /* here: the whole date, every time it repeats too */
+    snprintf(q, sizeof q, e->freq && !e->odd ? _("Delete “%s”, every time it repeats?") : _("Delete “%s”?"),
+             *e->title ? e->title : _("(no title)"));
+    const char *b[] = { _("Cancel"), _("Delete") };
+    sx_ask(Y.a, LW.win, _("Delete"), q, b, 2, delete_answer, NULL);
+}
+
+static void lw_layout(SxWindow *w, void *d)
+{
+    (void) d;
+    SxApp *a = w->app;
+    if (!LW.b_del)
+        return;                                 /* sx_window_new lays out before its widgets are made */
+    int pad = sx_px(a, 12), ch = sx_control_height(a), x = pad, y = pad, wi = w->w - 2 * pad;
+    sx_widget_place(LW.search, x, y, wi, ch);
+    y += ch + pad / 2;
+    int by = w->h - pad - ch;
+    sx_widget_place(LW.rows, x, y, wi, by - pad / 2 - y);
+    int cw, chh;
+    sx_widget_size(LW.count, &cw, &chh);
+    sx_widget_place(LW.count, x, by + (ch - chh) / 2, cw, chh);
+    int bw[3], bx = x + wi;
+    SxWidget *btn[3] = { LW.b_del, LW.b_edit, LW.b_add };
+    for (int i = 0; i < 3; i++) {
+        int bh;
+        sx_widget_size(btn[i], &bw[i], &bh);
+        bx -= bw[i];
+        sx_widget_place(btn[i], bx, by, bw[i], ch);
+        bx -= pad / 2;
+    }
+}
+
+static void lw_paint(SxWindow *w, SxCanvas *c, void *d)
+{
+    (void) d;
+    sx_fill(c, &w->app->theme.bg, 0, 0, w->w, w->h);
+}
+
+static void lw_gone(SxWindow *w, void *d)
+{
+    (void) w, (void) d;
+    LW.win = NULL;
+    LW.search = LW.rows = LW.b_add = LW.b_edit = LW.b_del = LW.count = NULL;   /* gone with it */
+    free(LW.uid);
+    LW.uid = NULL, LW.n = 0;
+}
+
+static void listwin_open(int li)
+{
+    if (li < 0 || li >= Y.n)
+        return;
+    if (LW.win && !strcmp(LW.path, Y.L[li].path)) {
+        sx_window_present(LW.win);
+        return;
+    }
+    if (LW.win)
+        sx_window_close(LW.win);            /* one at a time: the other list's goes */
+    SxApp *a = Y.a;
+    LW.search = LW.rows = LW.b_add = LW.b_edit = LW.b_del = LW.count = NULL;
+    LW.win = sx_window_new(a, Y.L[li].name, sx_px(a, 640), sx_px(a, 520), sx_px(a, 420), sx_px(a, 300), lw_paint,
+                           lw_layout, NULL);
+    if (!LW.win)
+        return;
+    snprintf(LW.path, sizeof LW.path, "%s", Y.L[li].path);
+    LW.win->on_destroy = lw_gone;
+    LW.search = sx_entry_new(LW.win, "", _("Search its dates"));
+    sx_entry_search(LW.search, 1);
+    sx_entry_live(LW.search, 1);
+    sx_widget_on_change(LW.search, lw_search, NULL);
+    LW.rows = sx_list_new(LW.win, NULL, 0, -1);
+    sx_list_on_activate(LW.rows, lw_activate, NULL);
+    LW.count = sx_label_new(LW.win, "", SX_LABEL_DIM);
+    LW.b_add = sx_button_new(LW.win, _("Add…"), SX_BUTTON_ACCENT);
+    sx_widget_on_change(LW.b_add, lw_add, NULL);
+    LW.b_edit = sx_button_new(LW.win, _("Edit…"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(LW.b_edit, lw_edit, NULL);
+    LW.b_del = sx_button_new(LW.win, _("Delete"), SX_BUTTON_DANGER);
+    sx_widget_on_change(LW.b_del, lw_delete, NULL);
+    sx_window_relayout(LW.win);
+    listwin_fill();
+    sx_window_focus(LW.win, LW.search);
+}
+
 static void list_menu_pick(SxMenu *m, int item, void *d)
 {
     (void) m, (void) item;
     int li = Y.menu_list, what = (int) (intptr_t) d;
     if (li < 0 || li >= Y.n)
         return;
-    if (what == 1) {
+    if (what == 5) {
+        listwin_open(li);
+    } else if (what == 1) {
         const char *b[] = { _("Cancel"), _("Rename") };
         sx_ask_text(Y.a, Y.win, _("Rename"), _("The list's new name:"), Y.L[li].name, -1, b, 2, rename_answer, NULL);
     } else if (what == 2) {
@@ -919,6 +1209,7 @@ static void list_menu(int li)
 {
     Y.menu_list = li;
     SxMenu *m = sx_menu_new(Y.a);
+    sx_menu_add(m, _("Open…"), list_menu_pick, (void *) 5);
     sx_menu_add(m, _("Rename…"), list_menu_pick, (void *) 1);
     sx_menu_add(m, _("Colour…"), list_menu_pick, (void *) 2);
     sx_menu_add(m, _("Export…"), list_menu_pick, (void *) 3);
@@ -1218,6 +1509,7 @@ int year_main(SxApp *a, const char *import_path)
     Y.lists->hot = -1;
     sx_window_add(Y.win, &Y.lists->base);
     Y.grid = calloc(1, sizeof *Y.grid);
+    Y.grid->drag_from = Y.grid->drag_to = LONG_MIN;    /* 0 is a day (1970-01-01): none */
     Y.grid->base.cls = &GRID;
     Y.grid->base.visible = 1;
     Y.grid->last_day = LONG_MIN;

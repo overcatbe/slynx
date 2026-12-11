@@ -83,5 +83,6 @@ void cal_changed(void);                             /* a list was saved: drawn a
 void cal_say(const char *text);                     /* a line in the year window's status */
 /* edit.c: a date's window; uid NULL: a new one on day (in list) */
 void edit_open(SxApp *a, SxWindow *parent, int list, const char *uid, long day);
+void edit_open_span(SxApp *a, SxWindow *parent, int list, long first, long last);   /* a new one, several days */
 void edit_close(void);
 #endif

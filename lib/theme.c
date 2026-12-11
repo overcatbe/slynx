@@ -59,7 +59,9 @@ static const char *DEFAULTS[][2] = {
     { "desktop", "$background" },       /* the desktop behind all windows */
     { "desktop-mode", "color" },        /* color, or gradient: from desktop to desktop-to */
     { "desktop-to", "$sidebar" },       /* the gradient's other end */
-    { "desktop-direction", "vertical" },/* vertical (top to bottom) or horizontal (left to right) */
+    { "desktop-direction", "vertical" },/* vertical (top to bottom), horizontal (left to right), or an angle
+                                         * in degrees (0 up, 90 right, 180 down; 160: a gentle diagonal) */
+    { "desktop-mirror", "off" },        /* on: there and back, desktop → desktop-to → desktop */
     { "desktop-picture", "" },          /* a picture over it (PNG, JPEG, WebP), filling each screen; empty: none */
     { "desktop-picture-strength", "100" },  /* how strongly: 100 covers, less lets the colour through */
     { "desktop-picture-tint", "off" },      /* on: the picture only its shape, in a gradient accent → focus */
@@ -838,6 +840,12 @@ int sx_theme_write_clean(const char *from, const char *to)
             continue;
         if (words_max(k))
             sx_theme_words(val[n], words_max(k));
+        if (!strcmp(k, "desktop-direction")) {     /* the old words as the angle they meant */
+            if (!strcmp(val[n], "vertical"))
+                snprintf(val[n], sizeof val[n], "180");
+            else if (!strcmp(val[n], "horizontal"))
+                snprintf(val[n], sizeof val[n], "90");
+        }
         n++;
     }
     fclose(in);
@@ -872,8 +880,9 @@ int sx_theme_write_clean(const char *from, const char *to)
 
 /* TEMPORARY (2026-12-11): the themes in the new format, once at login (slynx-wm). The theme in
  * use and your saved ones written clean: no comments, no fonts (fonts), nothing of the terminal
- * (term, terminal), theme-author and theme-about there; a saved one's file name without spaces
- * (Cobalt Dawn → Cobalt_Dawn, its theme-name kept). A clean one stays untouched. In for two
+ * (term, terminal), theme-author and theme-about there, desktop-direction in degrees (vertical 180,
+ * horizontal 90); a saved one's file name without spaces (Cobalt Dawn → Cobalt_Dawn, its theme-name
+ * kept). A clean one stays untouched. In for two
  * releases (0.2.3, 0.2.4), out again in 0.2.5. Returns how many it rewrote. */
 static int tidy_one(const char *path)
 {

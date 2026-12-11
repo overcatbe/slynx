@@ -344,6 +344,8 @@ int sx_theme_write_clean(const char *from, const char *to);   /* data and a name
 int sx_themes_tidy(void);               /* TEMPORARY (0.2.3, 0.2.4): yours into the new format at login (slynx-wm) */
 void sx_theme_file_name(const char *name, char *out, size_t n);   /* its file name: _ for the spaces */
 #define SX_THEME_EXT ".slynxtheme"      /* a theme that travels (Export, slynx.org); yours in themes/ have none */
+double sx_gradient_angle(const char *dir);          /* desktop-direction: vertical 180, horizontal 90, or degrees */
+Picture sx_gradient_new(Display *dpy, int w, int h, double angle, int mirror, XRenderColor a, XRenderColor b);
 void sx_bevel(SxCanvas *c, SxApp *app, const XftColor *base, int x, int y, int w, int h, int r, int sunken);
 void sx_bevel_colors(SxCanvas *c, const XftColor *const roles[5], int pct, const XftColor *base, int x, int y, int w,
                      int h, int r, int sunken);   /* another theme's: bg, surface, sidebar, text, border */

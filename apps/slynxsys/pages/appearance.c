@@ -40,7 +40,8 @@ static SxWidget *TABS;
 static SysForm *FORM;
 static unsigned FORM_TOKEN;     /* form_token: still this page? (sys_form_is) */
 static SxWidget *PREVIEW;
-static SxWidget *BG_RADIO[3];           /* the desktop: solid, gradient ↕, gradient ↔ */
+static SxWidget *BG_RADIO[3];           /* the desktop: A, A → B, A → B → A */
+static SxWidget *ANGLE;                 /* the gradient's angle, 0 … 359° (desktop-direction) */
 static SxWidget *ICON_RADIO[3];         /* slynx only / slynx with backup / custom */
 static SxWidget *COLOURS_FOLD;          /* ▸ Colours: the window colours, closed unless opened */
 static SxWidget *INFO_FOLD;             /* ▸ Theme info: made by, about; closed unless opened */
@@ -67,14 +68,17 @@ static int is_auto(void)
 /* the desktop's colours as its background is: one, top and bottom, or left and right */
 static void show_mode(SysForm *f)
 {
-    const char *m = sx_theme_get("desktop-mode"), *d = sx_theme_get("desktop-direction");
-    int grad = m && !strcmp(m, "gradient"), horz = d && !strcmp(d, "horizontal");
+    const char *m = sx_theme_get("desktop-mode");
+    int grad = m && !strcmp(m, "gradient");
     form_show_group(f, G_ONE, !grad);
-    form_show_group(f, G_VERT, grad);       /* from → to, either way round */
-    int on = !grad ? 0 : horz ? 2 : 1;
+    form_show_group(f, G_VERT, grad);       /* from → to, its angle, there and back */
+    const char *mv = sx_theme_get("desktop-mirror");
+    int on = !grad ? 0 : mv && !strcmp(mv, "on") ? 2 : 1;
     for (int i = 0; i < 3; i++)
         if (BG_RADIO[i])
             sx_check_set(BG_RADIO[i], i == on);
+    if (ANGLE)                              /* vertical, horizontal, or degrees: as degrees */
+        sx_slider_set(ANGLE, (int) (sx_gradient_angle(sx_theme_get("desktop-direction")) + .5) % 360);
     show_icons(f);
     form_show_group(f, G_COLOURS, COLOURS_FOLD && sx_check_get(COLOURS_FOLD));
     form_show_group(f, G_INFO, INFO_FOLD && sx_check_get(INFO_FOLD));
@@ -196,7 +200,24 @@ static void on_colours_fold(SxWidget *w, void *data)
     sx_window_relayout(w->win);
 }
 
-/* Solid, Gradient ↕, Gradient ↔: desktop-mode and desktop-direction in one choice */
+/* the gradient's angle (desktop-direction in degrees: 0 up, 90 right, 180 down) */
+static void angle_to(SxApp *a, int deg)
+{
+    char v[8];
+    snprintf(v, sizeof v, "%d", deg);
+    sx_theme_set(a, "desktop-direction", v);
+    form_changed(FORM);
+    if (PREVIEW)
+        sx_widget_redraw(PREVIEW);
+}
+
+static void on_angle(SxWidget *w, void *data)
+{
+    (void) data;
+    angle_to(w->win->app, sx_slider_get(w));
+}
+
+/* A, A → B, A → B → A: desktop-mode and desktop-mirror in one choice */
 static void on_bg(SxWidget *w, void *data)
 {
     if (!sx_check_get(w))
@@ -205,7 +226,7 @@ static void on_bg(SxWidget *w, void *data)
     SxApp *a = w->win->app;
     sx_theme_set(a, "desktop-mode", i ? "gradient" : "color");
     if (i)
-        sx_theme_set(a, "desktop-direction", i == 2 ? "horizontal" : "vertical");
+        sx_theme_set(a, "desktop-mirror", i == 2 ? "on" : "off");
     show_mode(FORM);
     form_changed(FORM);
     if (PREVIEW)
@@ -553,6 +574,10 @@ static void on_set(SysForm *f, const char *var)
                 sx_theme_set(a, i ? "theme-color3" : "theme-color2", "");
         if (!strcmp(var, "theme-tone"))        /* Dark ↔ Light: your own colours can't come along */
             sx_theme_set(a, "theme-own", "");
+        if (!strcmp(var, "theme-tint") && !is_auto()) {   /* the windows tinted: a loaded or hand-made */
+            own_add(a, "desktop");                       /* theme keeps its desktop's colours */
+            own_add(a, "desktop-to");
+        }
         sx_theme_set(a, "theme-mode", "auto");
         work_out(f, 1);
     } else if (!strcmp(var, "icon-color") || !strcmp(var, "icon-color-to")) {
@@ -1831,7 +1856,7 @@ static void build(SysForm *f)
     FORM = f;
     FORM_TOKEN = form_token(f);
     HARMONY_OWN = WHEEL = ICON_RADIO[0] = COLOURS_FOLD = INFO_FOLD = NULL;   /* the last page's are gone */
-    BG_RADIO[0] = BG_RADIO[1] = BG_RADIO[2] = NULL;
+    BG_RADIO[0] = BG_RADIO[1] = BG_RADIO[2] = ANGLE = NULL;
     SxWindow *win = form_window(f);
     form_theme_on_set(f, on_set);
     static const char *const TAB_NAMES[] = { N_("Themes"), N_("Edit"), N_("Fonts"), N_("Screen"), N_("Workspaces"), N_("Touch"), N_("Language & locale") };
@@ -1900,7 +1925,7 @@ static void build(SysForm *f)
 
     form_heading(f, N_("Desktop"));
     {                                   /* one choice for mode and direction */
-        static const char *const BG_NAMES[] = { N_("Solid"), N_("Gradient ↕"), N_("Gradient ↔") };
+        static const char *const BG_NAMES[] = { "A", "A → B", "A → B → A" };
         for (int i = 0; i < 3; i++) {
             BG_RADIO[i] = sx_radio_new(win, BG_NAMES[i], 99, i == 0);
             sx_widget_on_change(BG_RADIO[i], on_bg, (void *) (intptr_t) i);
@@ -1922,6 +1947,9 @@ static void build(SysForm *f)
         sx_widget_on_change(again2, desktop_reset, NULL);
         SxWidget *line[6] = { from[0], from[1], sx_label_new(win, _("→"), SX_LABEL_DIM), to[0], to[1], again2 };
         form_line_left(f, line, 6);
+        ANGLE = sx_slider_new(win, 0, 359, 180, "°");          /* 0 up, 90 right, 180 down */
+        sx_widget_on_change(ANGLE, on_angle, NULL);
+        form_row(f, N_("Angle"), ANGLE);
         form_group(f, 0);
     }
     {                                   /* the wallpaper over it, and how strongly */
