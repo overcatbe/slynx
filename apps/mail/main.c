@@ -3,7 +3,8 @@
 /* slynxmail: your mail, simple (apps/mail). Every mailbox and every folder in one list, newest
  * first, no conversations; filtered by mailbox, folder, unread, and searched (sender, receiver,
  * subject). A mail opens under the list as text (HTML made text, nothing fetched from the web);
- * its attachments saved into Downloads. Right click: delete now (no trash, gone on the server), or
+ * its attachments saved into Downloads. Right click: trash it (Del: into the Trash folder), delete now
+ * (Shift+Del: no trash, gone on the server, asked first), or
  * spam: deleted now, and that sender's mail is deleted as it comes from then on.
  *
  * Each mailbox has its own settings window (Mailboxes ▾), its passwords in the keyring; Thunderbird's
@@ -414,10 +415,10 @@ full:
             sel = i;
     }
     sx_list_set_items(M.list, (const char *const *) M.items, M.n_items, sel);
-    {                                       /* on hover: ☆ important, ⊘ spam, × delete now */
-        static const char *const ICONS[] = { "starred", "action-unavailable", "window-close" };
+    {                                       /* on hover: ☆ important, ⊘ spam, the bin: trash it */
+        static const char *const ICONS[] = { "starred", "action-unavailable", "user-trash" };
         const char *tips[] = { _("Important (star)"), _("Spam: delete it, and its sender's mail from now on"),
-                               _("Delete now") };
+                               _("Trash it") };
         for (int i = 0; i < M.n_items; i++) {
             sx_list_row_actions(M.list, i, ICONS, tips, 3);
             if (head_of(&M.ref[i])->flags & F_FLAGGED)
@@ -1308,7 +1309,7 @@ static void spam_list_open(void)
 }
 
 /* ---- what's picked (one, or several with Ctrl / Shift): the actions ---- */
-enum { A_DELETE, A_SPAM, A_READ, A_UNREAD, A_ARCHIVE, A_REPLY, A_REPLY_ALL, A_FORWARD, A_STAR, A_SOURCE };
+enum { A_DELETE, A_SPAM, A_READ, A_UNREAD, A_ARCHIVE, A_REPLY, A_REPLY_ALL, A_FORWARD, A_STAR, A_SOURCE, A_TRASH };
 
 static int picked_refs(Ref *out, int max)  /* the picked rows' mails */
 {
@@ -1341,11 +1342,48 @@ static void act(int what)
         act_on(r, n, what);
 }
 
+/* Delete now (Shift+Del): gone on the server, no trash; asked first. Trash it on mails in the trash
+ * already is the same, so it asks too */
+static Ref GONE_REFS[SHOW_MAX];
+static int GONE_N;
+
+static void gone_answer(int button, const char *text, int ticked, void *d)
+{
+    (void) text, (void) ticked, (void) d;
+    int n = GONE_N;
+    GONE_N = 0;
+    if (button == 1 && n)
+        act_on(GONE_REFS, n, A_DELETE);
+}
+
+static void ask_delete_now(Ref *r, int n)
+{
+    memcpy(GONE_REFS, r, sizeof *r * (size_t) n);
+    GONE_N = n;
+    char q[300];
+    snprintf(q, sizeof q, ngettext("Delete this mail for good? It's gone on the server, no trash in between.",
+                                   "Delete these %d mails for good? They're gone on the server, no trash in between.",
+                                   (unsigned long) n), n);
+    const char *b[] = { _("Keep"), _("Delete now") };
+    SxAskOpts o = { 0 };
+    o.red = 1;
+    sx_ask_full(M.app, M.win, _("Delete now"), q, b, 2, &o, gone_answer, NULL);
+}
+
+/* every one of them in its mailbox's trash already */
+static int all_in_trash(const Ref *r, int n)
+{
+    for (int i = 0; i < n; i++)
+        if (M.box[r[i].a].f[r[i].f].use != USE_TRASH)
+            return 0;
+    return n > 0;
+}
+
 /* a row's icon (on hover): ☆ ⊘ ×, for that row; for all picked when it's one of them */
 static void on_row_icon(SxWidget *w, int row, int which, void *d)
 {
     (void) w, (void) d;
-    static const int WHAT[] = { A_STAR, A_SPAM, A_DELETE };
+    static const int WHAT[] = { A_STAR, A_SPAM, A_TRASH };
     if (row < 0 || row >= M.n_items || which < 0 || which > 2)
         return;
     static Ref r[SHOW_MAX];
@@ -1385,6 +1423,10 @@ static void starred_answer(int button, const char *text, int ticked, void *d)
 
 static void act_on(Ref *r, int n, int what)
 {
+    if ((what == A_DELETE && r != GONE_REFS) || (what == A_TRASH && all_in_trash(r, n))) {
+        ask_delete_now(r, n);           /* for good: asked first */
+        return;
+    }
     if (what != A_DELETE && what != A_SPAM) {
         act_now(r, n, what);
         return;
@@ -1453,6 +1495,10 @@ static void act_now(Ref *r, int n, int what)
             imap_archive(r[i].a, folder, r[i].f, uid);
             drop_local(r[i].a, r[i].f, uid);
             break;
+        case A_TRASH:
+            imap_trash(r[i].a, folder, r[i].f, uid);
+            drop_local(r[i].a, r[i].f, uid);
+            break;
         case A_STAR:
             if (!!(h->flags & F_FLAGGED) != star_on) {
                 h->flags = star_on ? h->flags | F_FLAGGED : h->flags & ~(unsigned) F_FLAGGED;
@@ -1484,7 +1530,9 @@ static void act_now(Ref *r, int n, int what)
         snprintf(M.said, sizeof M.said, ngettext("%d mail into the archive.", "%d mails into the archive.", (unsigned long) n), n);
     else if (what == A_DELETE && n > 1)
         snprintf(M.said, sizeof M.said, ngettext("%d mail deleted.", "%d mails deleted.", (unsigned long) n), n);
-    int gone = what == A_DELETE || what == A_SPAM || what == A_ARCHIVE;
+    else if (what == A_TRASH)
+        snprintf(M.said, sizeof M.said, ngettext("%d mail in the trash.", "%d mails in the trash.", (unsigned long) n), n);
+    int gone = what == A_DELETE || what == A_SPAM || what == A_ARCHIVE || what == A_TRASH;
     rebuild_now(M.app, NULL);
     if (gone && M.n_items) {                /* the one where the first was, chosen */
         int next = first < M.n_items ? first : M.n_items - 1;
@@ -1539,9 +1587,15 @@ static void on_row_menu(SxWidget *w, int row, void *d)
     ITEM(t, A_ARCHIVE);
     sx_menu_add_separator(m);
     if (n == 1)
-        snprintf(t, sizeof t, "%s", _("Delete now\tDel"));
+        snprintf(t, sizeof t, "%s", _("Trash it\tDel"));
     else
-        snprintf(t, sizeof t, ngettext("Delete %d mail now\tDel", "Delete %d mails now\tDel", (unsigned long) n), n);
+        snprintf(t, sizeof t, ngettext("Trash %d mail\tDel", "Trash %d mails\tDel", (unsigned long) n), n);
+    ITEM(t, A_TRASH);
+    sx_menu_icon(m, "user-trash");
+    if (n == 1)
+        snprintf(t, sizeof t, "%s", _("Delete now\tShift+Del"));
+    else
+        snprintf(t, sizeof t, ngettext("Delete %d mail now\tShift+Del", "Delete %d mails now\tShift+Del", (unsigned long) n), n);
     ITEM(t, A_DELETE);
     sx_menu_icon(m, "edit-delete");
     ITEM(n == 1 ? _("Spam: delete it, and all mail from this sender from now on")
@@ -2650,8 +2704,8 @@ static void paint(SxWindow *w, SxCanvas *c, void *d)
 static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
 {
     (void) w, (void) d;
-    if (ks == XK_Delete && w->focus == M.list) {
-        act(A_DELETE);
+    if (ks == XK_Delete && w->focus == M.list) {   /* Del: trash it; Shift+Del: delete now (asked) */
+        act(state & ShiftMask ? A_DELETE : A_TRASH);
         return 1;
     }
     if ((ks == XK_a || ks == XK_A) && !(state & (ControlMask | Mod1Mask)) && w->focus == M.list) {

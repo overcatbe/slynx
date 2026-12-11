@@ -139,6 +139,8 @@ static struct {
     size_t hits_len;
     char recent[8][PATH_MAX];       /* folders worked in, the newest first (Open… lists them) */
     int n_recent;
+    char rfile[10][PATH_MAX];       /* files worked on, the newest first (File → Recent files) */
+    int n_rfile;
     int split, left, right;         /* two files side by side (Ctrl+\): which is in which half */
     int split_x, split_y, split_h;  /* where the line between them is */
     Window term_holder;             /* F4: slynxterm runs inside this, under the file */
@@ -230,6 +232,33 @@ static void save_side_only(const char *p)
     free(old);
 }
 
+/* the files open now to the top of the recent files (the one in front first), the rest after,
+ * 10 at most; a new file without a path isn't one yet */
+static void rfiles_note(void)
+{
+    char keep[10][PATH_MAX];
+    int k = 0;
+    for (int pass = 0; pass < 2; pass++)
+        for (int i = 0; i < E.n_doc && k < 10; i++) {
+            if (!*E.doc[i].path || (pass == 0) != (i == E.cur))
+                continue;
+            int dup = 0;
+            for (int j = 0; j < k && !dup; j++)
+                dup = !strcmp(keep[j], E.doc[i].path);
+            if (!dup)
+                snprintf(keep[k++], sizeof keep[0], "%s", E.doc[i].path);
+        }
+    for (int i = 0; i < E.n_rfile && k < 10; i++) {
+        int dup = 0;
+        for (int j = 0; j < k && !dup; j++)
+            dup = !strcmp(keep[j], E.rfile[i]);
+        if (!dup)
+            snprintf(keep[k++], sizeof keep[0], "%s", E.rfile[i]);
+    }
+    memcpy(E.rfile, keep, sizeof keep[0] * (size_t) k);
+    E.n_rfile = k;
+}
+
 /* the left side as it was last time (also when files were named on the command line) */
 static void load_side(void)
 {
@@ -243,8 +272,12 @@ static void load_side(void)
             int v = atoi(l + 5);
             if (v >= SIDE_MIN && v <= 2000)
                 E.side_w = v;
-        } else if (!strncmp(l, "side-shut", 9))
+        } else if (!strncmp(l, "side-shut", 9)) {
             E.side_shut = 1;
+        } else if (!strncmp(l, "rfile ", 6) && E.n_rfile < 10) {   /* the recent files, with every start */
+            l[strcspn(l, "\n")] = 0;
+            E.n_rfile += sx_fits(E.rfile[E.n_rfile], "%s", l + 6);
+        }
     }
     fclose(f);
 }
@@ -286,6 +319,9 @@ static void save_state(void)
         fprintf(f, "zoom %d\n", E.zoom);
     for (int i = 0; i < E.n_recent; i++)
         fprintf(f, "recent %s\n", E.recent[i]);
+    rfiles_note();
+    for (int i = 0; i < E.n_rfile; i++)
+        fprintf(f, "rfile %s\n", E.rfile[i]);
     for (int i = 0; i < E.n_doc; i++)
         if (*E.doc[i].path)                 /* a new one, never saved: nothing to open again */
             fprintf(f, "%s %s\n", i == E.cur ? "current" : "file", E.doc[i].path);
@@ -861,6 +897,19 @@ static void open_chosen(SxMenu *m, int item, void *d)
 {
     (void) m; (void) item;
     pick(d);
+}
+
+/* File → Recent files: inside the folder on the left, its tab; elsewhere, with its folder */
+static void open_rfile(SxMenu *m, int item, void *d)
+{
+    (void) m; (void) item;
+    char p[PATH_MAX];
+    snprintf(p, sizeof p, "%s", E.rfile[(intptr_t) d]);
+    size_t rl = strlen(E.root);
+    if (E.chosen && rl && !strncmp(p, E.root, rl) && (p[rl] == '/' || !strcmp(E.root, "/")))
+        open_file(p);
+    else
+        use_path(p);
 }
 
 static void open_recent(SxMenu *m, int item, void *d)
@@ -2896,6 +2945,30 @@ static SxMenu *file_menu(SxWidget *w, void *data)
     sx_menu_add(m, _("Reopen last time"), act, "reopen");
     if (!E.n_last && !*E.last_root)
         sx_menu_disable(m, sx_menu_count(m) - 1);
+    {                                   /* the last 10 files, those still there; the folder after a tab */
+        SxMenu *rm = sx_menu_new(E.app);
+        const char *home = getenv("HOME");
+        size_t hl = home ? strlen(home) : 0;
+        for (int i = 0; i < E.n_rfile; i++) {
+            if (access(E.rfile[i], F_OK) != 0)
+                continue;
+            const char *b = strrchr(E.rfile[i], '/');
+            char dir[PATH_MAX], l[PATH_MAX + 300];
+            snprintf(dir, sizeof dir, "%.*s", b ? (int) (b - E.rfile[i]) : 0, E.rfile[i]);
+            if (hl > 1 && !strncmp(dir, home, hl) && (dir[hl] == '/' || !dir[hl]))
+                snprintf(l, sizeof l, "%.250s\t~%s", b ? b + 1 : E.rfile[i], dir + hl);
+            else
+                snprintf(l, sizeof l, "%.250s\t%s", b ? b + 1 : E.rfile[i], *dir ? dir : "/");
+            sx_menu_add(rm, l, open_rfile, (void *) (intptr_t) i);
+        }
+        if (sx_menu_count(rm)) {
+            sx_menu_add_sub(m, _("Recent files"), rm);
+        } else {
+            sx_menu_free(rm);
+            sx_menu_add(m, _("Recent files"), NULL, NULL);
+            sx_menu_disable(m, sx_menu_count(m) - 1);
+        }
+    }
     sx_menu_add_separator(m);
     sx_menu_add(m, _("Save\tCtrl+S"), act, "save");
     if (!E.n_doc)

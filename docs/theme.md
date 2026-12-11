@@ -11,7 +11,6 @@ yellow      = #d4ff02          # your own name ...
 accent      = $yellow          # ... used here: $name is the value of another variable
 focus       = $accent          # chains work too
 radius      = 3
-font        = sans-serif:size=11
 ```
 
 - The built-in defaults come first, your file second: **whatever your file sets wins**,
@@ -22,6 +21,13 @@ font        = sans-serif:size=11
 - `#` at the start of a line, or after a space, starts a comment. A value's own first `#` is a
   colour (`accent = #d4ff02`).
 - Unknown names are kept and ignored, so a newer theme file still works in an older slynx.
+- Saved themes live in `~/.config/slynx/themes/`, the file named after the theme with `_` for the
+  spaces (`Cobalt_Dawn`; the name itself, `theme-name`, keeps them). A theme that travels (Export,
+  slynx.org) ends in `.slynxtheme`; Import takes it with or without. Only real themes show in the
+  list: other files there (a README, a picture) are left out.
+- A theme is data and a name. slynxsys writes the themes it saves and imports without comments and
+  without your own names nothing uses; who made it and a line about it go into `theme-author` and
+  `theme-about`.
 
 Ready-made themes are in `data/themes/`. To use one:
 
@@ -50,6 +56,8 @@ that plays it changes with it.
 | `theme-tint` | `none` | the greys: `none` (pure grey), or `1`, `2`, `3`: a hint of the harmony's colour 1, 2 or 3 (automatic) |
 | `theme-depth` | `70` | how far the desktop gradient goes towards black (dark) or white (light), 0 … 100 (automatic) |
 | `theme-name` | (empty) | the theme's name; slynxsys keeps saved themes as `~/.config/slynx/themes/<name>` |
+| `theme-author` | (empty) | who made it: text only, one line, 40 characters at most |
+| `theme-about` | (empty) | one line about it: text only, 80 characters at most (slynxsys' dice writes one from the theme) |
 | `gtk-theme` | (empty) | the GTK theme for GTK programs' shapes (Breeze-Dark, Greybird …); empty: Adwaita, dark or light as `background` is. Their colours come from this theme either way |
 | `desktop-mode` | `color` | `color`, or `gradient`: from `desktop` to `desktop-to` |
 | `desktop-to` | `$sidebar` | the gradient's other end |
@@ -69,6 +77,11 @@ that plays it changes with it.
 Colours are anything X11 understands: `#rrggbb`, `#rgb`, or names like `steelblue`.
 
 ### Type
+
+Not in the theme: your fonts are yours. They live in `~/.config/slynx/fonts` (the Fonts tab
+writes it) and lie on top of every theme, `title-size` too; a theme file's own font lines count
+for nothing and are left out when slynxsys saves, imports or exports a theme. An older theme's
+fonts are moved there once.
 
 | Variable | Default |
 | --- | --- |
@@ -118,13 +131,11 @@ dialog's settings in kdeglobals …). They hold in every session, XFCE too.
 
 ### The terminal
 
-| Variable | Default |
-| --- | --- |
-| `terminal-background` | `#000000` |
-| `terminal-foreground` | `#ffffff` |
-| `terminal-opacity` | `100` (the background in percent, 10 … 100; below 100 it is see-through, with slynx-wm's compositor) |
-| `terminal-copy-on-select` | `off` (`on`: selecting copies to the clipboard too, not only for a middle click) |
-| `terminal-right-click` | `menu` (`paste`: right click pastes the clipboard, Shift + right click opens the menu) |
+Not in the theme: terminal is terminal. slynxterm's colours are a terminal theme of their own
+(`~/.config/slynx/terminal`), its opacity, copy on select and right click its own settings
+(`~/.config/slynx/term`), all in slynxsys → Programs → slynxterm. Only its font, `font-mono`, is
+yours (`~/.config/slynx/fonts`, like the other fonts). A theme's old `terminal-…` lines are moved
+there once and left out when slynxsys saves a theme.
 
 ### Shape and space
 

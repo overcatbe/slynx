@@ -16,8 +16,8 @@ Appearance has six tabs: **Themes**, **Edit**, **Fonts**, **Screen**, **Touch** 
 - [Edit](page:desktop/appearance/Edit) shows at the top which theme you're editing. **Save** keeps your changes.
   To make a new theme instead, type a name under **or create new** (or let the die think of one) and
   then Save. **↺** beside the name brings the theme back as it was last saved.
-- [Fonts](page:desktop/appearance/Fonts): the fonts, and how text is drawn. They're the same in every theme:
-  Apply writes them into all your saved themes, so switching themes never changes your fonts.
+- [Fonts](page:desktop/appearance/Fonts): the fonts, and how text is drawn. They're yours, not the theme's:
+  they live in a file of their own, so switching or importing themes never changes your fonts.
 - [Screen](page:desktop/appearance/Screen): the screens and their sizes, slynxbar (a bar at the bottom, if you
   want one), how fullscreen games are shown, shadows and fades, the workspaces.
 - [Touch](page:desktop/appearance/Touch): bigger rows and buttons for fingers, the long-press, the handle in a

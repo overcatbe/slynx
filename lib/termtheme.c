@@ -13,9 +13,9 @@
  * desktop theme colour: $background, $foreground, $danger, $ok, $dim, $harmony1 … 3 (the theme's
  * three harmony colours); that's how "Theme colours" follows the desktop theme. A bright colour
  * (color8 … 15) not given: its base colour (0 … 7) a little lighter, or darker on a light
- * background. Selection and cursor not given: drawn reversed, as always. Nothing in use yet (no
- * ~/.config/slynx/terminal): the desktop theme's old terminal-background / -foreground and the
- * classic 16, so a terminal looks as it did. */
+ * background. Selection and cursor not given: drawn reversed, as always. Nothing chosen yet (no
+ * ~/.config/slynx/terminal): "Theme colours" (terminal-themes/theme), so the terminal follows the
+ * desktop theme until you pick one. */
 #include "slynx.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -113,11 +113,10 @@ static uint32_t readable(uint32_t c, uint32_t bg, int light)
 static void fill(Getter get, void *ctx, SxTermColors *out)
 {
     memset(out, 0, sizeof *out);
-    /* nothing said: the desktop theme's terminal colours (they lived there before), else black and
-     * white */
-    if (!color_of(get("background", ctx), &out->bg) && !color_of(sx_theme_get("terminal-background"), &out->bg))
+    /* nothing said: black and white (never the desktop theme's: terminal is terminal) */
+    if (!color_of(get("background", ctx), &out->bg))
         out->bg = 0x000000;
-    if (!color_of(get("foreground", ctx), &out->fg) && !color_of(sx_theme_get("terminal-foreground"), &out->fg))
+    if (!color_of(get("foreground", ctx), &out->fg))
         out->fg = 0xffffff;
     int light = is_light(out->bg), given[16] = { 0 };
     for (int i = 0; i < 16; i++) {
@@ -147,7 +146,21 @@ static const char *from_settings(const char *key, void *ctx)
 
 void sx_term_colors(SxTermColors *out)
 {
+    if (!sx_term_chosen()) {            /* none chosen: Theme colours, following the desktop */
+        char dir[1024], path[1100];
+        sx_term_themes_dir(1, dir, sizeof dir);
+        snprintf(path, sizeof path, "%s/" SX_TERM_DEFAULT, dir);
+        if (sx_term_colors_file(path, out))
+            return;
+    }
     fill(from_settings, NULL, out);
+}
+
+/* a terminal theme was ever chosen (slynxsys → slynxterm writes its name, or colours) */
+int sx_term_chosen(void)
+{
+    return sx_setting_get("terminal", "name") || sx_setting_get("terminal", "from") ||
+           sx_setting_get("terminal", "background");
 }
 
 /* ---- colours not saved anywhere yet (slynxsys's page, live) ---- */

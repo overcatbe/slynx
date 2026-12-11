@@ -107,6 +107,7 @@ struct SxApp {
     char *clip_files;               /* copied files: "copy" or "cut", then a file:// URI per line */
     int clip_timer;
     unsigned theme_serial;          /* counts up whenever the theme is applied (icons drawn in its colours) */
+    unsigned fonts_serial;          /* counts up only when the fonts change (font-mono too), never for a colour */
 };
 
 SxApp *sx_open(void);                       /* NULL if there is no X display */
@@ -241,9 +242,9 @@ void sx_themes_dir(char *out, size_t n);                    /* yours: ~/.config/
 void sx_themes_system_dir(char *out, size_t n);             /* the ones that come with slynx */
 void sx_wallpapers_dir(char *out, size_t n);                /* slynx's one wallpapers folder */
 void sx_wallpaper_path(const char *value, char *out, size_t n);   /* desktop-picture as a file ("" none) */
-int sx_theme_save_as(const char *name);                     /* the theme file as it is, under a name */
-int sx_themes_fonts_everywhere(void);       /* the fonts as they are now into every saved theme of yours;
-                                             * the number that couldn't be written */
+void sx_user_wallpapers_dir(char *out, size_t n);           /* yours: ~/.local/share/slynx/wallpapers */
+void sx_wallpaper_value(const char *path, char *out, size_t n);   /* a name only when in a wallpapers folder */
+int sx_theme_save_as(const char *name);                     /* the theme in use under a name, clean */
 int sx_theme_use_file(SxApp *app, const char *path);        /* it becomes the theme; everyone follows */
 
 /* ---- a canvas: a pixmap to draw on, then shown in one go (draw.c) ---- */
@@ -336,7 +337,16 @@ void sx_triangle(SxCanvas *c, const XftColor *col, double x1, double y1, double 
 void sx_line(SxCanvas *c, const XftColor *col, double x1, double y1, double x2, double y2, double width);
 /* the 3D look (theme "bevel": 0 … 40 %, 0 = flat, the default): a soft gradient in the theme's own
  * tint inside a control's border, raised or sunken; nothing at 0 */
+#define SX_THEME_AUTHOR_MAX 40          /* theme-author: who made it */
+#define SX_THEME_ABOUT_MAX 80           /* theme-about: one line about it */
+void sx_theme_words(char *s, int max);  /* text only, one line, at most max characters, no # */
+int sx_theme_write_clean(const char *from, const char *to);   /* data and a name: no comments (may be the same file) */
+int sx_themes_tidy(void);               /* TEMPORARY (0.2.3, 0.2.4): yours into the new format at login (slynx-wm) */
+void sx_theme_file_name(const char *name, char *out, size_t n);   /* its file name: _ for the spaces */
+#define SX_THEME_EXT ".slynxtheme"      /* a theme that travels (Export, slynx.org); yours in themes/ have none */
 void sx_bevel(SxCanvas *c, SxApp *app, const XftColor *base, int x, int y, int w, int h, int r, int sunken);
+void sx_bevel_colors(SxCanvas *c, const XftColor *const roles[5], int pct, const XftColor *base, int x, int y, int w,
+                     int h, int r, int sunken);   /* another theme's: bg, surface, sidebar, text, border */
 /* only draw inside this from now on, and inside any clip already there (a scroll region's);
  * every clip needs its unclip, which goes back to the clip before */
 void sx_canvas_clip(SxCanvas *c, int x, int y, int w, int h);
@@ -677,6 +687,8 @@ typedef struct {
     char name[64];
 } SxTermColors;
 void sx_term_colors(SxTermColors *out);                         /* the one in use (~/.config/slynx/terminal) */
+#define SX_TERM_DEFAULT "theme"         /* none chosen: Theme colours (terminal-themes/theme) */
+int sx_term_chosen(void);               /* a terminal theme was ever chosen */
 int sx_term_colors_file(const char *path, SxTermColors *out);   /* any terminal theme file; 0: unreadable */
 int sx_term_theme_value(const char *path, const char *key, char *out, size_t n);   /* as written ($names kept) */
 void sx_term_themes_dir(int system, char *out, size_t n);       /* the ones that come with slynx (1), yours (0) */
@@ -964,6 +976,7 @@ int sx_setting_int(const char *prog, const char *key, int dflt, int min, int max
 void sx_setting_put(const char *prog, const char *key, const char *value);   /* slynxsys */
 void sx_setting_remove(const char *prog, const char *key);   /* slynxsys: the line away */
 int sx_settings_save(SxApp *app, const char *prog);                         /* slynxsys; 1 done */
+void sx_term_settings_from_theme(SxApp *app);   /* the theme's old terminal-… into slynxterm's own, once */
 void sx_settings_forget(const char *prog);                                  /* slynxsys: Revert */
 int sx_settings_event(SxApp *app, const XEvent *ev, char *prog, size_t n);  /* sx_main */
 

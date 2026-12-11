@@ -1,0 +1,179 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 overcatbe
+#
+# slynx's own package repository (repo.slynx.org), made on our machine, so it works when GitHub doesn't.
+#
+#   tools/repo-publish add     REPO PACKAGE.txz …     the packages in (older versions of them out), a ChangeLog entry
+#   tools/repo-publish index   REPO                    every index file made anew and signed
+#   tools/repo-publish release ROOT VERSION FILE …     a copy of a release's files: ROOT/releases/VERSION/ + SHA256SUMS(.asc)
+#   tools/repo-publish push    ROOT TARGET             ROOT to the server: rsync -av --delete-after ROOT/ TARGET/
+#
+# REPO is one Slackware tree, e.g. ROOT/slackware/current/x86_64. What slackpkg+ reads there
+# (/usr/libexec/slackpkg/functions.d/slackpkgplus.sh, checkrepos.sh): CHECKSUMS.md5 (without it the
+# repository is "invalid"), PACKAGES.TXT, and for its GPG check GPG-KEY, CHECKSUMS.md5.asc and a .asc for
+# each package; ChangeLog.txt, MANIFEST.bz2 (`slackpkg file-search`) and FILELIST.TXT too, in Slackware's
+# own formats. Each package also gets its .md5 and .txt (the slack-desc), as Slackware's tree has them.
+#
+# Signing: the key in SLYNX_GPG_KEY (default "slynx packages"), from your gpg keyring; gpg asks for its
+# passphrase. It must be RSA: slackpkg checks with gpg1 (gnupg 1.4) where it's installed, as on
+# Slackware, and gpg1 doesn't know ed25519. Made once:
+#   gpg --quick-generate-key "slynx packages <info@slynx.org>" rsa4096 sign never
+#
+# Users then add to /etc/slackpkg/slackpkgplus.conf:
+#   MIRRORPLUS['slynx']=https://repo.slynx.org/slackware/current/x86_64/
+# (and slynx in REPOPLUS), import GPG-KEY once (slackpkg update gpg), slackpkg update, slackpkg install slynx.
+set -euo pipefail
+
+KEY=${SLYNX_GPG_KEY:-slynx packages}
+GPG=${GPG:-gpg}
+
+die() { echo "repo-publish: $*" >&2; exit 1; }
+sign() { rm -f "$1.asc"; "$GPG" --batch --yes --quiet --local-user "$KEY" --armor --detach-sign --output "$1.asc" "$1"; }
+pkgname() { local b; b=$(basename "$1"); b=${b%.t?z}; echo "${b%-*-*-*}"; }     # slynx-0.2.1-x86_64-1_SBo.txz → slynx
+
+# ---- add: copy the packages in, the older versions of the same names out, a ChangeLog entry ----
+cmd_add() {
+    local repo=$1; shift
+    [ $# -gt 0 ] || die "add: which packages?"
+    mkdir -p "$repo"
+    local entry="" p n old
+    for p in "$@"; do
+        [ -f "$p" ] || die "no package $p"
+        case $p in *.txz|*.tgz) ;; *) die "$p: not a .txz or .tgz" ;; esac
+        tar -xOf "$p" install/slack-desc >/dev/null 2>&1 || die "$p: no install/slack-desc in it"
+        n=$(pkgname "$p")
+        old=""
+        for o in "$repo"/"$n"-*-*-*.t?z; do
+            [ -e "$o" ] && [ "$(pkgname "$o")" = "$n" ] || continue
+            [ "$(basename "$o")" = "$(basename "$p")" ] && continue
+            old=$o
+            rm -f "$o" "$o".asc "$o".md5 "${o%.t?z}".txt
+        done
+        cp -p "$p" "$repo"/
+        if [ -n "$old" ]; then
+            entry+="$(basename "$p"):  Upgraded."$'\n'
+        else
+            entry+="$(basename "$p"):  Added."$'\n'
+        fi
+    done
+    { LC_ALL=C TZ=UTC date "+%a %b %e %H:%M:%S UTC %Y"; printf '%s' "$entry"; echo "+--------------------------+"
+      [ -f "$repo/ChangeLog.txt" ] && cat "$repo/ChangeLog.txt"; } > "$repo/ChangeLog.txt.new"
+    mv "$repo/ChangeLog.txt.new" "$repo/ChangeLog.txt"
+    echo "added: $*"
+}
+
+# ---- index: everything slackpkg+ reads, anew ----
+cmd_index() {
+    local repo=$1 p b n now
+    [ -d "$repo" ] || die "no repository $repo"
+    cd "$repo"
+    shopt -s nullglob
+    local pkgs=( *.t?z )
+    [ ${#pkgs[@]} -gt 0 ] || die "no packages in $repo"
+    "$GPG" --list-secret-keys "$KEY" >/dev/null 2>&1 || die "no secret key \"$KEY\" (SLYNX_GPG_KEY); see the top of this script"
+    now=$(LC_ALL=C TZ=UTC date "+%a %b %e %H:%M:%S UTC %Y")
+
+    # each package: its signature, its md5, its description
+    for p in "${pkgs[@]}"; do
+        sign "$p"
+        md5sum "$p" > "$p.md5"
+        tar -xOf "$p" install/slack-desc | grep "^$(pkgname "$p"):" > "${p%.t?z}.txt" || true
+    done
+
+    # PACKAGES.TXT, as Slackware's: sizes in K, the description lines from slack-desc
+    {
+        echo "PACKAGES.TXT;  $now"
+        echo
+        echo "This file provides details on the slynx packages found in this directory."
+        echo
+        for p in "${pkgs[@]}"; do
+            n=$(pkgname "$p")
+            echo "PACKAGE NAME:  $p"
+            echo "PACKAGE LOCATION:  ./"
+            echo "PACKAGE SIZE (compressed):  $(( ($(stat -c %s "$p") + 1023) / 1024 )) K"
+            echo "PACKAGE SIZE (uncompressed):  $(( $( (xz -dc "$p" 2>/dev/null || gzip -dc "$p") | wc -c) / 1024 )) K"
+            echo "PACKAGE DESCRIPTION:"
+            grep "^$n:" "${p%.t?z}.txt"
+            echo
+        done
+    } > PACKAGES.TXT
+
+    # MANIFEST.bz2: every package's files, for slackpkg file-search
+    {
+        for p in "${pkgs[@]}"; do
+            echo "++========================================"
+            echo "||"
+            echo "||   Package:  ./$p"
+            echo "||"
+            echo "++========================================"
+            tar -tvvf "$p"
+            echo
+            echo
+        done
+    } | bzip2 -9 > MANIFEST.bz2
+
+    # GPG-KEY: the public half, beside CHECKSUMS.md5
+    "$GPG" --armor --export "$KEY" > GPG-KEY
+
+    # FILELIST.TXT, as Slackware's: the date, then every file but the lists themselves
+    {
+        echo "$now"
+        echo
+        echo "Here is the file list for this directory. If you are using a"
+        echo "mirror site and find missing or extra files in the disk"
+        echo "subdirectories, please have the archive administrator refresh"
+        echo "the mirror."
+        echo
+        find . -type f ! -name FILELIST.TXT ! -name 'CHECKSUMS.md5*' -printf '%M %n %u %g %s %TY-%Tm-%Td %TH:%TM %p\n' |
+            sed 's/ [^ ]* [^ ]* / root root /' | sort -k8
+    } > FILELIST.TXT
+
+    # CHECKSUMS.md5: Slackware's 13 lines on top, then every file
+    {
+        cat <<'EOF'
+These are the MD5 message digests for the files in this directory.
+If you want to test your files, use 'md5sum' and compare the values to
+the ones listed here.
+
+To test all these files, use this command:
+
+tail +13 CHECKSUMS.md5 | md5sum -c --quiet - | less
+
+'md5sum' can be found in the GNU coreutils package on ftp.gnu.org in
+/pub/gnu, or at any GNU mirror site.
+
+MD5 message digest                Filename
+EOF
+        find . -type f ! -name 'CHECKSUMS.md5*' | sort | xargs md5sum
+    } > CHECKSUMS.md5
+    sign CHECKSUMS.md5
+    echo "indexed: ${#pkgs[@]} package(s) in $repo"
+}
+
+# ---- release: a copy of the release's files, beside the packages ----
+cmd_release() {
+    local root=$1 ver=$2; shift 2
+    [ $# -gt 0 ] || die "release: which files?"
+    local dir="$root/releases/$ver"
+    mkdir -p "$dir"
+    cp -p "$@" "$dir"/
+    ( cd "$dir" && find . -maxdepth 1 -type f ! -name 'SHA256SUMS*' -printf '%P\n' | sort | xargs sha256sum > SHA256SUMS )
+    sign "$dir/SHA256SUMS"
+    echo "release $ver: $(ls "$dir" | wc -l) files in $dir"
+}
+
+# ---- push: the whole tree to the server ----
+cmd_push() {
+    local root=$1 target=$2
+    [ -d "$root" ] || die "no $root"
+    rsync -av --delete-after "$root"/ "$target"/
+}
+
+case ${1:-} in
+    add)     shift; [ $# -ge 2 ] || die "add REPO PACKAGE…"; cmd_add "$@" ;;
+    index)   shift; [ $# -eq 1 ] || die "index REPO"; cmd_index "$1" ;;
+    release) shift; [ $# -ge 3 ] || die "release ROOT VERSION FILE…"; cmd_release "$@" ;;
+    push)    shift; [ $# -eq 2 ] || die "push ROOT TARGET"; cmd_push "$@" ;;
+    *) sed -n '5,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

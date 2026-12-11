@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 18:58+0200\n"
+"POT-Creation-Date: 2026-12-11 10:35+0200\n"
 "PO-Revision-Date: 2026-12-10 17:30+0200\n"
 "Last-Translator: slynx\n"
 "Language-Team: Spanish\n"
@@ -68,18 +68,18 @@ msgstr "(sin título)"
 #: apps/aicovesx/writewin.c:715 apps/aicovesx/writewin.c:752
 #: apps/aicovesx/writewin.c:1020 apps/aicovesx/writewin.c:1048
 #: apps/aicovesx/writewin.c:1058 apps/aicovesx/writewin.c:1066
-#: apps/aicovesx/writewin.c:1448 apps/edit/main.c:825 apps/edit/main.c:1512
-#: apps/edit/main.c:1930 apps/edit/main.c:1936 apps/edit/main.c:1945
-#: apps/edit/main.c:2154 apps/vault/import.c:470 apps/vault/import.c:577
+#: apps/aicovesx/writewin.c:1448 apps/edit/main.c:861 apps/edit/main.c:1561
+#: apps/edit/main.c:1979 apps/edit/main.c:1985 apps/edit/main.c:1994
+#: apps/edit/main.c:2203 apps/vault/import.c:470 apps/vault/import.c:577
 #: apps/vault/import.c:594 apps/files/archive.c:314 apps/files/archive.c:867
 #: apps/files/compare.c:145 apps/files/git.c:413 apps/files/git.c:544
 #: apps/files/main.c:2408 apps/files/main.c:2497 apps/files/main.c:2502
 #: apps/files/main.c:2593 apps/files/main.c:2624 apps/files/main.c:3582
 #: apps/files/main.c:4143 apps/files/main.c:4226 apps/files/main.c:4282
-#: apps/files/openwith.c:151 apps/files/ops.c:711 apps/files/ops.c:712
-#: apps/files/ops.c:903 apps/files/ops.c:964 apps/files/ops.c:974
-#: apps/files/ops.c:1001 apps/files/ops.c:1028 apps/files/ops.c:1038
-#: apps/files/ops.c:1052 apps/files/props.c:604 apps/files/trash.c:490
+#: apps/files/openwith.c:151 apps/files/ops.c:720 apps/files/ops.c:721
+#: apps/files/ops.c:912 apps/files/ops.c:973 apps/files/ops.c:983
+#: apps/files/ops.c:1010 apps/files/ops.c:1037 apps/files/ops.c:1047
+#: apps/files/ops.c:1061 apps/files/props.c:604 apps/files/trash.c:490
 #: apps/files/trash.c:506 apps/files/udisks.c:933 apps/keyring/nmagent.c:323
 #: apps/keyring/polagent.c:340 apps/mount/mount.c:465 apps/mount/mount.c:471
 #: apps/mount/mount.c:597 apps/nav/main.c:182 apps/nav/main.c:277
@@ -95,10 +95,10 @@ msgstr "(sin título)"
 #: apps/slynxsys/pages/network.c:232 apps/slynxsys/pages/network.c:611
 #: apps/slynxsys/pages/network.c:625 apps/slynxsys/pages/programs.c:115
 #: apps/slynxsys/pages/programs.c:1258 apps/slynxsys/pages/ssh.c:843
-#: apps/slynxsys/pages/terminal.c:489 apps/slynxsys/pages/terminal.c:633
-#: lib/w_font.c:465 lib/w_text.c:957 apps/mail/main.c:1090
-#: apps/mail/main.c:1130 apps/mail/main.c:1682 apps/mail/main.c:1781
-#: apps/mail/main.c:2431 apps/mail/main.c:2523
+#: apps/slynxsys/pages/terminal.c:480 apps/slynxsys/pages/terminal.c:624
+#: lib/w_font.c:465 lib/w_text.c:957 apps/mail/main.c:1091
+#: apps/mail/main.c:1131 apps/mail/main.c:1736 apps/mail/main.c:1835
+#: apps/mail/main.c:2485 apps/mail/main.c:2577
 msgid "Cancel"
 msgstr "Cancelar"
 
@@ -115,7 +115,7 @@ msgstr "Una nueva lista"
 msgid "Your dates go into a list (Birthdays, Work …). Its name:"
 msgstr "Tus fechas van en una lista (Cumpleaños, Trabajo …). Su nombre:"
 
-#: apps/cal/year.c:658 apps/slynxsys/pages/appearance.c:1828
+#: apps/cal/year.c:658 apps/slynxsys/pages/appearance.c:2124
 msgid "Dates"
 msgstr "Fechas"
 
@@ -144,15 +144,15 @@ msgstr "Este día"
 #: apps/aicovesx/main.c:3369 apps/aicovesx/main.c:3374
 #: apps/aicovesx/main.c:3863 apps/aicovesx/writewin.c:752
 #: apps/aicovesx/writewin.c:755 apps/aicovesx/writewin.c:1066
-#: apps/aicovesx/writewin.c:1673 apps/files/ops.c:1001 apps/files/ops.c:1028
-#: apps/files/trash.c:490 apps/slynxsys/pages/appearance.c:1044
-#: apps/slynxsys/pages/appearance.c:1383 apps/slynxsys/pages/input.c:60
+#: apps/aicovesx/writewin.c:1673 apps/files/ops.c:1010 apps/files/ops.c:1037
+#: apps/files/trash.c:490 apps/slynxsys/pages/appearance.c:1206
+#: apps/slynxsys/pages/appearance.c:1664 apps/slynxsys/pages/input.c:60
 #: apps/slynxsys/pages/keyring.c:362 apps/slynxsys/pages/keyring.c:375
 #: apps/slynxsys/pages/keyring.c:726 apps/slynxsys/pages/vault.c:36
 #: apps/slynxsys/pages/vault.c:578 apps/slynxsys/pages/models.c:204
 #: apps/slynxsys/pages/models.c:544 apps/slynxsys/pages/models.c:546
-#: apps/slynxsys/pages/terminal.c:633 apps/slynxsys/pages/terminal.c:635
-#: apps/slynxsys/pages/terminal.c:709 apps/slynxsys/tooldlg.c:317
+#: apps/slynxsys/pages/terminal.c:624 apps/slynxsys/pages/terminal.c:626
+#: apps/slynxsys/pages/terminal.c:700 apps/slynxsys/tooldlg.c:317
 msgid "Delete"
 msgstr "Borrar"
 
@@ -203,8 +203,8 @@ msgid "“%s” is in the Trash."
 msgstr "“%s” está en la Papelera."
 
 #: apps/cal/year.c:888 apps/cal/year.c:889 apps/aicovesx/writewin.c:1058
-#: apps/aicovesx/writewin.c:1060 apps/edit/main.c:1936 apps/edit/main.c:1938
-#: apps/files/ops.c:1052 apps/files/ops.c:1056 apps/slynxsys/pages/menu.c:451
+#: apps/aicovesx/writewin.c:1060 apps/edit/main.c:1985 apps/edit/main.c:1987
+#: apps/files/ops.c:1061 apps/files/ops.c:1065 apps/slynxsys/pages/menu.c:451
 #: apps/slynxsys/pages/programs.c:1258
 msgid "Rename"
 msgstr "Renombrar"
@@ -224,7 +224,7 @@ msgstr[1] "¿Mover la lista “%s” y sus %d fechas a la Papelera?"
 msgid "Delete the list"
 msgstr "Eliminar la lista"
 
-#: apps/cal/year.c:922 apps/aicovesx/writewin.c:1095 apps/edit/main.c:1982
+#: apps/cal/year.c:922 apps/aicovesx/writewin.c:1095 apps/edit/main.c:2031
 #: apps/slynxsys/pages/menu.c:480 apps/slynxsys/pages/programs.c:1284
 msgid "Rename…"
 msgstr "Renombrar…"
@@ -234,8 +234,8 @@ msgid "Colour…"
 msgstr "Color…"
 
 #: apps/cal/year.c:924 apps/aicovesx/writewin.c:1021
-#: apps/aicovesx/writewin.c:1094 apps/slynxsys/pages/appearance.c:1377
-#: apps/slynxsys/pages/vault.c:761 apps/slynxsys/pages/terminal.c:708
+#: apps/aicovesx/writewin.c:1094 apps/slynxsys/pages/appearance.c:1658
+#: apps/slynxsys/pages/vault.c:761 apps/slynxsys/pages/terminal.c:699
 msgid "Export…"
 msgstr "Exportar…"
 
@@ -286,7 +286,7 @@ msgid "Today"
 msgstr "Hoy"
 
 #: apps/cal/year.c:1238 apps/files/main.c:4243
-#: apps/slynxsys/pages/terminal.c:804
+#: apps/slynxsys/pages/terminal.c:791
 msgid "Home"
 msgstr "Inicio"
 
@@ -359,7 +359,7 @@ msgid "A new date"
 msgstr "Una nueva fecha"
 
 #: apps/cal/edit.c:406 apps/aicovesx/history.c:875
-#: apps/slynxsys/pages/programs.c:1685 apps/slynxsys/pages/terminal.c:796
+#: apps/slynxsys/pages/programs.c:1685 apps/slynxsys/pages/terminal.c:783
 msgid "Title"
 msgstr "Título"
 
@@ -434,13 +434,13 @@ msgstr "Contar los años (cumpleaños, aniversarios): “Anna (36)”"
 #: apps/aicovesx/jobwin.c:444 apps/aicovesx/jobwin.c:799
 #: apps/aicovesx/main.c:1409 apps/aicovesx/main.c:1450
 #: apps/aicovesx/memwin.c:318 apps/aicovesx/memwin.c:388
-#: apps/aicovesx/never.c:267 apps/edit/main.c:1512 apps/files/main.c:4228
+#: apps/aicovesx/never.c:267 apps/edit/main.c:1561 apps/files/main.c:4228
 #: apps/shot/shot.c:1504 apps/slynxsys/conndlg.c:427
-#: apps/slynxsys/pages/appearance.c:630 apps/slynxsys/pages/appearance.c:649
-#: apps/slynxsys/pages/appearance.c:1555 apps/slynxsys/pages/vault.c:543
+#: apps/slynxsys/pages/appearance.c:731 apps/slynxsys/pages/appearance.c:752
+#: apps/slynxsys/pages/appearance.c:1842 apps/slynxsys/pages/vault.c:543
 #: apps/slynxsys/pages/models.c:1384 apps/slynxsys/pages/programs.c:715
-#: apps/slynxsys/pages/terminal.c:489 apps/slynxsys/pages/updates.c:645
-#: apps/slynxsys/tooldlg.c:320 apps/slynxsys/xkbdlg.c:98 apps/mail/main.c:2519
+#: apps/slynxsys/pages/terminal.c:480 apps/slynxsys/pages/updates.c:645
+#: apps/slynxsys/tooldlg.c:320 apps/slynxsys/xkbdlg.c:98 apps/mail/main.c:2573
 msgid "Save"
 msgstr "Guardar"
 
@@ -468,7 +468,7 @@ msgstr "No se escribió: sin contraseña."
 msgid "Stopped: the stick is half written."
 msgstr "Detenido: el pendrive se escribió a medias."
 
-#: apps/disk/main.c:272 apps/keyring/polagent.c:225 apps/mail/main.c:2342
+#: apps/disk/main.c:272 apps/keyring/polagent.c:225 apps/mail/main.c:2396
 msgid "Checking…"
 msgstr "Comprobando…"
 
@@ -544,8 +544,8 @@ msgid "ISO or .img"
 msgstr "ISO o .img"
 
 #: apps/disk/main.c:502 apps/aicovesx/editor.c:839 apps/files/archive.c:848
-#: apps/slynxsys/bind.c:628 apps/slynxsys/pages/appearance.c:388
-#: apps/slynxsys/pages/appearance.c:1619 apps/slynxsys/pages/programs.c:725
+#: apps/slynxsys/bind.c:628 apps/slynxsys/pages/appearance.c:393
+#: apps/slynxsys/pages/appearance.c:1915 apps/slynxsys/pages/programs.c:725
 #: apps/slynxsys/sshkeygen.c:871 apps/slynxsys/tooldlg.c:277
 msgid "Choose…"
 msgstr "Elegir…"
@@ -554,7 +554,7 @@ msgstr "Elegir…"
 msgid "Stick"
 msgstr "Memoria USB"
 
-#: apps/disk/main.c:511 apps/mail/main.c:2823
+#: apps/disk/main.c:511 apps/mail/main.c:2877
 msgid "Write…"
 msgstr "Escribir…"
 
@@ -705,8 +705,8 @@ msgstr "No guardar"
 msgid "%s isn't saved."
 msgstr "%s no está guardado."
 
-#: apps/aicovesx/editor.c:518 apps/aicovesx/jobwin.c:445 apps/edit/main.c:1513
-#: apps/edit/main.c:2155
+#: apps/aicovesx/editor.c:518 apps/aicovesx/jobwin.c:445 apps/edit/main.c:1562
+#: apps/edit/main.c:2204
 msgid "Not saved"
 msgstr "No guardado"
 
@@ -800,13 +800,13 @@ msgstr "su nombre"
 #. TRANSLATORS: the headers of the Details list in the preview
 #. TRANSLATORS: row names in the Properties window (Size: how big; Where: the folder it's in; Free: room on its disk)
 #: apps/aicovesx/editor.c:837 apps/aicovesx/jobwin.c:739 apps/files/main.c:1209
-#: apps/files/main.c:1395 apps/files/main.c:4296 apps/files/preview.c:966
+#: apps/files/main.c:1395 apps/files/main.c:4296 apps/files/preview.c:970
 #: apps/files/props.c:690 apps/nav/main.c:274 apps/slynxsys/pages/keyring.c:835
 #: apps/slynxsys/pages/vault.c:530 apps/slynxsys/pages/models.c:1344
 #: apps/slynxsys/pages/network.c:605 apps/slynxsys/pages/remote.c:389
 #: apps/slynxsys/pages/updates.c:726 apps/slynxsys/pages/wireguard.c:333
 #: apps/slynxsys/sshkeygen.c:867 apps/slynxsys/tooldlg.c:253
-#: apps/slynxsys/xkbdlg.c:164 apps/mail/main.c:2467
+#: apps/slynxsys/xkbdlg.c:164 apps/mail/main.c:2521
 msgid "Name"
 msgstr "Nombre"
 
@@ -815,14 +815,14 @@ msgid "No picture"
 msgstr "Sin imagen"
 
 #: apps/aicovesx/editor.c:844 apps/aicovesx/picwin.c:127
-#: apps/slynxsys/pages/appearance.c:1623
+#: apps/slynxsys/pages/appearance.c:1919
 msgid "Picture"
 msgstr "Imagen"
 
 #. TRANSLATORS: Compress window, how hard it packs: None = stored as they are (zip and 7z only)
 #: apps/aicovesx/editor.c:857 apps/aicovesx/editor.c:877
 #: apps/aicovesx/picwin.c:170 apps/files/archive.c:547
-#: apps/slynxsys/pages/appearance.c:1751 apps/slynxsys/pages/appearance.c:1754
+#: apps/slynxsys/pages/appearance.c:2047 apps/slynxsys/pages/appearance.c:2050
 #: apps/slynxsys/pages/programs.c:926 apps/slynxsys/pages/programs.c:1619
 msgid "None"
 msgstr "Ninguno"
@@ -974,7 +974,7 @@ msgid "Persona"
 msgstr "Persona"
 
 #: apps/aicovesx/editor.c:1034 apps/aicovesx/jobwin.c:801 apps/files/git.c:544
-#: apps/slynxsys/main.c:954 lib/w_preview.c:232 lib/w_preview.c:234
+#: apps/slynxsys/main.c:955 lib/w_preview.c:248 lib/w_preview.c:252
 msgid "Revert"
 msgstr "Revertir"
 
@@ -982,7 +982,7 @@ msgstr "Revertir"
 msgid "Markdown"
 msgstr "Markdown"
 
-#: apps/aicovesx/export.c:22 lib/w_code.c:41
+#: apps/aicovesx/export.c:22 lib/w_code.c:42
 msgid "Plain text"
 msgstr "Texto plano"
 
@@ -1248,7 +1248,7 @@ msgstr "Viernes"
 msgid "Saturday"
 msgstr "Sábado"
 
-#: apps/aicovesx/jobwin.c:755 apps/mail/main.c:390 apps/mail/main.c:391
+#: apps/aicovesx/jobwin.c:755 apps/mail/main.c:391 apps/mail/main.c:392
 msgid "Date"
 msgstr "Fecha"
 
@@ -1274,7 +1274,7 @@ msgstr "Web"
 
 #: apps/aicovesx/jobwin.c:776 apps/aicovesx/main.c:2905
 #: apps/aicovesx/main.c:3882 apps/slynxsys/pages/aihelp.c:344
-#: apps/slynxsys/pages/defaults.c:45 apps/slynxsys/pages/pages.c:76
+#: apps/slynxsys/pages/defaults.c:74 apps/slynxsys/pages/pages.c:76
 msgid "Pictures"
 msgstr "Imágenes"
 
@@ -1475,19 +1475,22 @@ msgstr "en ejecución: %s   ·   %s prefiere %s"
 msgid "runs: %s"
 msgstr "en ejecución: %s"
 
+#. TRANSLATORS: a button beside a folder's size: count it (not counted by itself), or all of it
+#. * (a huge folder stopped at the limit, or disks mounted inside left out)
 #: apps/aicovesx/main.c:641 apps/aicovesx/main.c:1097
 #: apps/aicovesx/memwin.c:397 apps/aicovesx/talk.c:1245 apps/bar/bar.c:684
-#: apps/bar/bar.c:1349 apps/files/search.c:433 apps/slynxsys/pages/models.c:204
-#: apps/slynxsys/pages/models.c:1408 apps/slynxsys/pages/services.c:70
-#: apps/slynxsys/pages/tools.c:39 apps/slynxsys/pages/tools.c:191
-#: apps/slynxsys/pages/web.c:142 apps/slynxsys/pages/web.c:522
-#: apps/slynxsys/tooldlg.c:274 apps/traffic/main.c:599
+#: apps/bar/bar.c:1349 apps/files/preview.c:1517 apps/files/search.c:433
+#: apps/slynxsys/pages/models.c:204 apps/slynxsys/pages/models.c:1408
+#: apps/slynxsys/pages/services.c:70 apps/slynxsys/pages/tools.c:39
+#: apps/slynxsys/pages/tools.c:191 apps/slynxsys/pages/web.c:142
+#: apps/slynxsys/pages/web.c:522 apps/slynxsys/tooldlg.c:274
+#: apps/traffic/main.c:599
 msgid "Stop"
 msgstr "Detener"
 
 #: apps/aicovesx/main.c:641 apps/aicovesx/main.c:3858
 #: apps/slynxsys/pages/models.c:204 apps/slynxsys/pages/services.c:70
-#: apps/slynxsys/pages/terminal.c:802 apps/slynxsys/pages/tools.c:39
+#: apps/slynxsys/pages/terminal.c:789 apps/slynxsys/pages/tools.c:39
 #: apps/slynxsys/pages/tools.c:193 apps/slynxsys/pages/web.c:142
 #: apps/slynxsys/pages/web.c:521 apps/slynxsys/tooldlg.c:271
 #: apps/traffic/main.c:598
@@ -1869,8 +1872,8 @@ msgstr "No se pudo crear la persona"
 msgid "Made %s"
 msgstr "Creado %s"
 
-#: apps/aicovesx/main.c:3294 apps/edit/main.c:1930 apps/files/ops.c:964
-#: apps/files/ops.c:974
+#: apps/aicovesx/main.c:3294 apps/edit/main.c:1979 apps/files/ops.c:973
+#: apps/files/ops.c:983
 msgid "Make"
 msgstr "Crear"
 
@@ -1896,7 +1899,7 @@ msgstr "%s (copia)"
 #: apps/aicovesx/main.c:3332 apps/files/sums.c:231
 #: apps/slynxsys/pages/docs.c:910 apps/slynxsys/pages/keyring.c:375
 #: apps/slynxsys/pages/keyring.c:675 apps/slynxsys/pages/programs.c:715
-#: apps/term/term.c:2804 apps/mail/main.c:1059
+#: apps/term/term.c:2800 apps/mail/main.c:1060
 msgid "Copy"
 msgstr "Copiar"
 
@@ -1962,8 +1965,8 @@ msgstr "Tus personas: muestra u oculta la lista"
 msgid "Edit this persona"
 msgstr "Editar esta persona"
 
-#: apps/aicovesx/main.c:3818 apps/slynxsys/pages/appearance.c:1375
-#: apps/slynxsys/pages/appearance.c:1541 apps/slynxsys/pages/input.c:396
+#: apps/aicovesx/main.c:3818 apps/slynxsys/pages/appearance.c:1656
+#: apps/slynxsys/pages/appearance.c:1828 apps/slynxsys/pages/input.c:396
 #: apps/slynxsys/pages/vault.c:36 apps/slynxsys/pages/vault.c:411
 #: apps/slynxsys/pages/tools.c:194 apps/slynxsys/pages/updates.c:711
 msgid "Edit"
@@ -1993,7 +1996,7 @@ msgstr "Nunca escribir"
 msgid "This persona's jobs"
 msgstr "Tareas de esta persona"
 
-#: apps/aicovesx/main.c:3830 apps/slynxsys/main.c:958
+#: apps/aicovesx/main.c:3830 apps/slynxsys/main.c:959
 #: apps/slynxsys/pages/web.c:619
 msgid "Stop all"
 msgstr "Detener todo"
@@ -2034,7 +2037,7 @@ msgstr "Longitud"
 msgid "Short"
 msgstr "Corto"
 
-#: apps/aicovesx/main.c:3893 apps/slynxsys/pages/appearance.c:1751
+#: apps/aicovesx/main.c:3893 apps/slynxsys/pages/appearance.c:2047
 msgid "Medium"
 msgstr "Medio"
 
@@ -2474,7 +2477,7 @@ msgid "Landscape"
 msgstr "Paisaje"
 
 #: apps/aicovesx/picwin.c:143 apps/slynxsys/pages/workspaces.c:540
-#: apps/slynxsys/pages/terminal.c:793
+#: apps/slynxsys/pages/terminal.c:780
 msgid "Shape"
 msgstr "Forma"
 
@@ -2833,7 +2836,7 @@ msgid "Chapter %d"
 msgstr "Capítulo %d"
 
 #: apps/aicovesx/writewin.c:715 apps/files/git.c:571
-#: apps/slynxsys/pages/appearance.c:1710 apps/slynxsys/pages/autostart.c:288
+#: apps/slynxsys/pages/appearance.c:2006 apps/slynxsys/pages/autostart.c:288
 #: apps/slynxsys/pages/programs.c:580 apps/slynxsys/pages/programs.c:583
 #: apps/slynxsys/pages/remote.c:395 apps/slynxsys/pages/ssh.c:1081
 msgid "Add"
@@ -2952,9 +2955,9 @@ msgstr "Versiones no guardadas"
 msgid "New project…"
 msgstr "Nuevo proyecto…"
 
-#: apps/aicovesx/writewin.c:1093 apps/slynxsys/pages/appearance.c:1357
-#: apps/slynxsys/pages/appearance.c:1834 apps/slynxsys/pages/vault.c:800
-#: apps/slynxsys/pages/terminal.c:707
+#: apps/aicovesx/writewin.c:1093 apps/slynxsys/pages/appearance.c:1638
+#: apps/slynxsys/pages/appearance.c:2130 apps/slynxsys/pages/vault.c:800
+#: apps/slynxsys/pages/terminal.c:698
 msgid "Import…"
 msgstr "Importar…"
 
@@ -3043,8 +3046,8 @@ msgstr "Charla"
 msgid "Project"
 msgstr "Proyecto"
 
-#: apps/aicovesx/writewin.c:1665 apps/files/preview.c:1226
-#: apps/slynxsys/pages/programs.c:728 apps/slynxsys/pages/terminal.c:807
+#: apps/aicovesx/writewin.c:1665 apps/files/preview.c:1230
+#: apps/slynxsys/pages/programs.c:728 apps/slynxsys/pages/terminal.c:794
 #: apps/slynxsys/sshkeygen.c:874 apps/slynxsys/tooldlg.c:280
 msgid "Folder"
 msgstr "Carpeta"
@@ -3434,56 +3437,56 @@ msgstr ""
 "Super o Esc cierra  ·  un toque en el espacio vacío también  ·  Tab mueve, "
 "Enter elige"
 
-#: apps/edit/main.c:204
+#: apps/edit/main.c:206
 msgid "new file"
 msgstr "archivo nuevo"
 
 #. TRANSLATORS: after a link's name in slynxedit's folder side: its target is gone
-#: apps/edit/main.c:365
+#: apps/edit/main.c:401
 msgid "  (points to nothing)"
 msgstr "  (no apunta a nada)"
 
-#: apps/edit/main.c:505
+#: apps/edit/main.c:541
 #, c-format
 msgid "%s%s — slynxedit"
 msgstr "%s%s — slynxedit"
 
-#: apps/edit/main.c:535 apps/edit/main.c:1403
+#: apps/edit/main.c:571 apps/edit/main.c:1452
 msgid "Too many files open: close one first (Ctrl+W)."
 msgstr "Demasiados archivos abiertos: cierra uno primero (Ctrl+W)."
 
-#: apps/edit/main.c:543
+#: apps/edit/main.c:579
 #, c-format
 msgid "Can't open %s."
 msgstr "No se puede abrir %s."
 
-#: apps/edit/main.c:551
+#: apps/edit/main.c:587
 msgid "That's not a text file."
 msgstr "Ese no es un archivo de texto."
 
-#: apps/edit/main.c:615
+#: apps/edit/main.c:651
 #, c-format
 msgid "Not saved: it has characters %s can't hold (Text → Encoding → UTF-8)."
 msgstr ""
 "No se ha guardado: tiene caracteres que %s no puede admitir (Texto → "
 "Codificación → UTF-8)."
 
-#: apps/edit/main.c:647
+#: apps/edit/main.c:683
 #, c-format
 msgid "Saved %s."
 msgstr "Guardado %s."
 
-#: apps/edit/main.c:649 apps/files/compare.c:110
+#: apps/edit/main.c:685 apps/files/compare.c:110
 #, c-format
 msgid "Couldn't save %s."
 msgstr "No se pudo guardar %s."
 
-#: apps/edit/main.c:692
+#: apps/edit/main.c:728
 #, c-format
 msgid "%s changed on the disk: reloaded."
 msgstr "%s ha cambiado en el disco: recargado."
 
-#: apps/edit/main.c:702
+#: apps/edit/main.c:738
 msgid ""
 "Changed on the disk too, and here not saved: Reload takes the disk's "
 "version, Save keeps yours."
@@ -3491,338 +3494,338 @@ msgstr ""
 "También ha cambiado en el disco y aquí no se ha guardado: Reload usa la "
 "versión del disco, Save mantiene la tuya."
 
-#: apps/edit/main.c:720
+#: apps/edit/main.c:756
 msgid "Reloaded from the disk."
 msgstr "Recargado desde el disco."
 
-#: apps/edit/main.c:722
+#: apps/edit/main.c:758
 msgid "Can't read it from the disk."
 msgstr "No se puede leer desde el disco."
 
-#: apps/edit/main.c:760
+#: apps/edit/main.c:796
 msgid "There's no such folder or file."
 msgstr "No existe tal carpeta o archivo."
 
-#: apps/edit/main.c:819 apps/edit/main.c:1429 apps/edit/main.c:1836
-#: apps/edit/main.c:1874 apps/slynxsys/sshkeygen.c:722
+#: apps/edit/main.c:855 apps/edit/main.c:1478 apps/edit/main.c:1885
+#: apps/edit/main.c:1923 apps/slynxsys/sshkeygen.c:722
 msgid "That path is too long."
 msgstr "Esa ruta es demasiado larga."
 
-#: apps/edit/main.c:824 apps/files/compare.c:144
+#: apps/edit/main.c:860 apps/files/compare.c:144
 #, c-format
 msgid "“%s” is there already. Replace it?"
 msgstr "“%s” ya existe. ¿Reemplazarlo?"
 
-#: apps/edit/main.c:825 apps/edit/main.c:3044 apps/files/compare.c:145
-#: apps/files/ops.c:711 apps/files/trash.c:421
+#: apps/edit/main.c:861 apps/edit/main.c:3117 apps/files/compare.c:145
+#: apps/files/ops.c:720 apps/files/trash.c:421
 msgid "Replace"
 msgstr "Reemplazar"
 
-#: apps/edit/main.c:826 apps/edit/main.c:1554 apps/files/main.c:4223
-#: apps/shot/shot.c:1447 apps/slynxsys/pages/terminal.c:490
+#: apps/edit/main.c:862 apps/edit/main.c:1603 apps/files/main.c:4223
+#: apps/shot/shot.c:1447 apps/slynxsys/pages/terminal.c:481
 msgid "Save as"
 msgstr "Guardar como"
 
-#: apps/edit/main.c:842
+#: apps/edit/main.c:878
 msgid "new file.txt"
 msgstr "nuevo archivo.txt"
 
-#: apps/edit/main.c:882 apps/edit/main.c:2894
+#: apps/edit/main.c:931 apps/edit/main.c:2943
 msgid "Open a folder…"
 msgstr "Abrir una carpeta…"
 
-#: apps/edit/main.c:883 apps/edit/main.c:2895
+#: apps/edit/main.c:932 apps/edit/main.c:2944
 msgid "Open a file…\tCtrl+O"
 msgstr "Abrir un archivo…\tCtrl+O"
 
-#: apps/edit/main.c:949
+#: apps/edit/main.c:998
 #, c-format
 msgid "Saved as %s from now on (Ctrl+S)."
 msgstr "Guardado como %s de ahora en adelante (Ctrl+S)."
 
-#: apps/edit/main.c:951
+#: apps/edit/main.c:1000
 #, c-format
 msgid "Saved with Windows line endings (CRLF) from now on (Ctrl+S)."
 msgstr ""
 "Guardado con finales de línea de Windows (CRLF) de ahora en adelante "
 "(Ctrl+S)."
 
-#: apps/edit/main.c:952
+#: apps/edit/main.c:1001
 #, c-format
 msgid "Saved with Linux line endings (LF) from now on (Ctrl+S)."
 msgstr ""
 "Guardado con finales de línea de Linux (LF) de ahora en adelante (Ctrl+S)."
 
-#: apps/edit/main.c:963
+#: apps/edit/main.c:1012
 msgid "By its name"
 msgstr "Por su nombre"
 
-#: apps/edit/main.c:969 apps/slynxsys/pages/appearance.c:1640
-#: apps/slynxsys/pages/appearance.c:1727 apps/slynxsys/pages/terminal.c:700
+#: apps/edit/main.c:1018 apps/slynxsys/pages/appearance.c:1936
+#: apps/slynxsys/pages/appearance.c:2023 apps/slynxsys/pages/terminal.c:691
 msgid "Colours"
 msgstr "Colores"
 
-#: apps/edit/main.c:973
+#: apps/edit/main.c:1022
 msgid "Encoding"
 msgstr "Codificación"
 
-#: apps/edit/main.c:975
+#: apps/edit/main.c:1024
 msgid "Linux (LF)"
 msgstr "Linux (LF)"
 
-#: apps/edit/main.c:976
+#: apps/edit/main.c:1025
 msgid "Windows (CRLF)"
 msgstr "Windows (CRLF)"
 
-#: apps/edit/main.c:977
+#: apps/edit/main.c:1026
 msgid "Line endings"
 msgstr "Finales de línea"
 
-#: apps/edit/main.c:989
+#: apps/edit/main.c:1038
 msgid "Own window"
 msgstr "Ventana propia"
 
-#: apps/edit/main.c:993
+#: apps/edit/main.c:1042
 msgid "Column view"
 msgstr "Vista de columnas"
 
 #. TRANSLATORS: a tab's right click in column view: this file into the other column
-#: apps/edit/main.c:999
+#: apps/edit/main.c:1048
 msgid "Move to the right column"
 msgstr "Mover a la columna derecha"
 
-#: apps/edit/main.c:999
+#: apps/edit/main.c:1048
 msgid "Move to the left column"
 msgstr "Mover a la columna izquierda"
 
-#: apps/edit/main.c:1003
+#: apps/edit/main.c:1052
 msgid "Back to tabs"
 msgstr "Volver a las pestañas"
 
-#: apps/edit/main.c:1112
+#: apps/edit/main.c:1161
 msgid "No folder open"
 msgstr "Ninguna carpeta abierta"
 
-#: apps/edit/main.c:1204
+#: apps/edit/main.c:1253
 #, c-format
 msgid "%d word selected"
 msgid_plural "%d words selected"
 msgstr[0] "%d palabra seleccionada"
 msgstr[1] "%d palabras seleccionadas"
 
-#: apps/edit/main.c:1205
+#: apps/edit/main.c:1254
 #, c-format
 msgid "%d word"
 msgid_plural "%d words"
 msgstr[0] "%d palabra"
 msgstr[1] "%d palabras"
 
-#: apps/edit/main.c:1209
+#: apps/edit/main.c:1258
 msgid "   ·   not saved"
 msgstr "   ·   no guardado"
 
-#: apps/edit/main.c:1210
+#: apps/edit/main.c:1259
 #, c-format
 msgid "%.300s%sline %d, column %d of %d%s   ·   %.2000s"
 msgstr "%.300s%slínea %d, columna %d de %d%s   ·   %.2000s"
 
-#: apps/edit/main.c:1233
+#: apps/edit/main.c:1282
 msgid "Open a file on the left."
 msgstr "Abre un archivo a la izquierda."
 
-#: apps/edit/main.c:1233
+#: apps/edit/main.c:1282
 msgid "Open a folder to work in, or a file (Ctrl+O)."
 msgstr "Abre una carpeta para trabajar o un archivo (Ctrl+O)."
 
-#: apps/edit/main.c:1390
+#: apps/edit/main.c:1439
 msgid "The terminal: F4 hides it (it goes on running), a click goes into it."
 msgstr "La terminal: F4 la oculta (sigue funcionando), un clic entra en ella."
 
-#: apps/edit/main.c:1415
+#: apps/edit/main.c:1464
 msgid "A new file: Ctrl+S asks where it goes."
 msgstr "Un archivo nuevo: Ctrl+S pregunta dónde guardarlo."
 
-#: apps/edit/main.c:1437
+#: apps/edit/main.c:1486
 msgid "A file's name is needed, not a folder."
 msgstr "Se necesita el nombre de un archivo, no una carpeta."
 
-#: apps/edit/main.c:1445
+#: apps/edit/main.c:1494
 msgid "That folder isn't there."
 msgstr "Esa carpeta no está ahí."
 
-#: apps/edit/main.c:1450
+#: apps/edit/main.c:1499
 msgid "That file is open in another tab."
 msgstr "Ese archivo está abierto en otra pestaña."
 
-#: apps/edit/main.c:1455
+#: apps/edit/main.c:1504
 msgid "That file is there already: Enter again replaces it."
 msgstr "Ese archivo ya está ahí: pulsar Enter de nuevo lo reemplaza."
 
-#: apps/edit/main.c:1511
+#: apps/edit/main.c:1560
 #, c-format
 msgid "%s has changes that aren't saved."
 msgstr "%s tiene cambios que no están guardados."
 
-#: apps/edit/main.c:1512 apps/edit/main.c:2154
+#: apps/edit/main.c:1561 apps/edit/main.c:2203
 msgid "Close without saving"
 msgstr "Cerrar sin guardar"
 
-#: apps/edit/main.c:1553 apps/edit/main.c:3036 apps/term/term.c:2923
+#: apps/edit/main.c:1602 apps/edit/main.c:3109 apps/term/term.c:2921
 #: lib/w_text.c:957 lib/w_text.c:958
 msgid "Find"
 msgstr "Buscar"
 
-#: apps/edit/main.c:1553
+#: apps/edit/main.c:1602
 msgid "Line"
 msgstr "Línea"
 
-#: apps/edit/main.c:1554
+#: apps/edit/main.c:1603
 msgid "Search the folder"
 msgstr "Buscar en la carpeta"
 
-#: apps/edit/main.c:1651
+#: apps/edit/main.c:1700
 #, c-format
 msgid "Nothing with “%s” in the folder."
 msgstr "Nada con “%s” en la carpeta."
 
-#: apps/edit/main.c:1653
+#: apps/edit/main.c:1702
 #, c-format
 msgid "The first %d lines with “%s” (click one; Esc closes)."
 msgstr "Las primeras %d líneas con “%s” (haz clic en una; Esc cierra)."
 
-#: apps/edit/main.c:1655
+#: apps/edit/main.c:1704
 #, c-format
 msgid "%d line with “%s” (click one; Esc closes)."
 msgid_plural "%d lines with “%s” (click one; Esc closes)."
 msgstr[0] "%d línea con «%s» (haz clic en una; Esc cierra)."
 msgstr[1] "%d líneas con «%s» (haz clic en una; Esc cierra)."
 
-#: apps/edit/main.c:1664
+#: apps/edit/main.c:1713
 msgid "Type what to look for."
 msgstr "Escribe qué buscar."
 
-#: apps/edit/main.c:1664
+#: apps/edit/main.c:1713
 msgid "Open a folder first."
 msgstr "Abre una carpeta primero."
 
-#: apps/edit/main.c:1701
+#: apps/edit/main.c:1750
 msgid "Searching…"
 msgstr "Buscando…"
 
-#: apps/edit/main.c:1739 apps/edit/main.c:1754 apps/edit/main.c:1783
+#: apps/edit/main.c:1788 apps/edit/main.c:1803 apps/edit/main.c:1832
 #: apps/term/term.c:1968
 #, c-format
 msgid "Not found."
 msgstr "No encontrado."
 
-#: apps/edit/main.c:1772
+#: apps/edit/main.c:1821
 msgid "Not found here: Replace again takes the next one."
 msgstr "No encontrado aquí: pulsar Reemplazar de nuevo toma el siguiente."
 
-#: apps/edit/main.c:1782
+#: apps/edit/main.c:1831
 #, c-format
 msgid "%d replaced (Ctrl+Z takes them all back)."
 msgid_plural "%d replaced (Ctrl+Z takes them all back)."
 msgstr[0] "%d reemplazada (Ctrl+Z la deshace)."
 msgstr[1] "%d reemplazadas (Ctrl+Z las deshace todas)."
 
-#: apps/edit/main.c:1831 apps/edit/main.c:1865 apps/files/archive.c:606
+#: apps/edit/main.c:1880 apps/edit/main.c:1914 apps/files/archive.c:606
 #: apps/files/main.c:2242
 msgid "A name without / is needed."
 msgstr "Se necesita un nombre sin /."
 
-#: apps/edit/main.c:1840 apps/edit/main.c:1878
+#: apps/edit/main.c:1889 apps/edit/main.c:1927
 msgid "That name is taken there."
 msgstr "Ese nombre ya está ocupado ahí."
 
-#: apps/edit/main.c:1846
+#: apps/edit/main.c:1895
 #, c-format
 msgid "Couldn't make it: %s."
 msgstr "No se pudo realizar: %s."
 
-#: apps/edit/main.c:1883
+#: apps/edit/main.c:1932
 #, c-format
 msgid "Couldn't rename it: %s."
 msgstr "No se pudo renombrar: %s."
 
-#: apps/edit/main.c:1909
+#: apps/edit/main.c:1958
 #, c-format
 msgid "Couldn't move it to the trash: %s."
 msgstr "No se pudo mover a la papelera: %s."
 
-#: apps/edit/main.c:1918
+#: apps/edit/main.c:1967
 msgid "In the trash (millerSX's ★ → Trash puts it back)."
 msgstr "En la papelera (millerSX's ★ → Trash lo devuelve)."
 
-#: apps/edit/main.c:1931 apps/edit/main.c:1932 apps/files/ops.c:975
+#: apps/edit/main.c:1980 apps/edit/main.c:1981 apps/files/ops.c:984
 msgid "New folder"
 msgstr "Nueva carpeta"
 
-#: apps/edit/main.c:1931 apps/files/ops.c:965
+#: apps/edit/main.c:1980 apps/files/ops.c:974
 msgid "New file"
 msgstr "Nuevo archivo"
 
-#: apps/edit/main.c:1931
+#: apps/edit/main.c:1980
 msgid "The new folder's name:"
 msgstr "Nombre de la nueva carpeta:"
 
-#: apps/edit/main.c:1931
+#: apps/edit/main.c:1980
 msgid "The new file's name:"
 msgstr "Nombre del nuevo archivo:"
 
-#: apps/edit/main.c:1938 apps/files/ops.c:1056
+#: apps/edit/main.c:1987 apps/files/ops.c:1065
 msgid "New name:"
 msgstr "Nuevo nombre:"
 
-#: apps/edit/main.c:1944
+#: apps/edit/main.c:1993
 #, c-format
 msgid "Move “%s” to the trash?"
 msgstr "¿Mover “%s” a la papelera?"
 
-#: apps/edit/main.c:1945 apps/edit/main.c:1983
+#: apps/edit/main.c:1994 apps/edit/main.c:2032
 msgid "Move to trash"
 msgstr "Mover a la papelera"
 
-#: apps/edit/main.c:1946 apps/files/main.c:2088 apps/files/main.c:4249
+#: apps/edit/main.c:1995 apps/files/main.c:2088 apps/files/main.c:4249
 #: apps/files/main.c:4294 apps/slynxsys/pages/programs.c:589
-#: apps/slynxsys/pages/programs.c:647 apps/mail/main.c:247
+#: apps/slynxsys/pages/programs.c:647 apps/mail/main.c:248
 msgid "Trash"
 msgstr "Papelera"
 
-#: apps/edit/main.c:1951 apps/files/main.c:1085 apps/files/main.c:1274
+#: apps/edit/main.c:2000 apps/files/main.c:1085 apps/files/main.c:1274
 msgid "Path copied."
 msgstr "Ruta copiada."
 
-#: apps/edit/main.c:1978 apps/files/main.c:1545
+#: apps/edit/main.c:2027 apps/files/main.c:1545
 msgid "New file…"
 msgstr "Nuevo archivo…"
 
-#: apps/edit/main.c:1979
+#: apps/edit/main.c:2028
 msgid "New folder…"
 msgstr "Nueva carpeta…"
 
-#: apps/edit/main.c:1985 apps/files/main.c:1316 apps/files/main.c:1549
+#: apps/edit/main.c:2034 apps/files/main.c:1316 apps/files/main.c:1549
 msgid "Copy path"
 msgstr "Copiar ruta"
 
-#: apps/edit/main.c:1988 apps/view/view.c:451
+#: apps/edit/main.c:2037 apps/view/view.c:451
 msgid "Show in millerSX"
 msgstr "Mostrar en millerSX"
 
-#: apps/edit/main.c:1989 apps/files/main.c:1315 apps/files/main.c:1547
+#: apps/edit/main.c:2038 apps/files/main.c:1315 apps/files/main.c:1547
 #: apps/nav/main.c:498
 msgid "Open terminal here"
 msgstr "Abrir terminal aquí"
 
-#: apps/edit/main.c:2041
+#: apps/edit/main.c:2090
 msgid "Long lines wrap (F10: they don't)."
 msgstr "Las líneas largas se ajustan (F10: no se ajustan)."
 
-#: apps/edit/main.c:2041
+#: apps/edit/main.c:2090
 msgid "Long lines go on to the right (F10: they wrap)."
 msgstr "Las líneas largas continúan a la derecha (F10: se ajustan)."
 
-#: apps/edit/main.c:2151
+#: apps/edit/main.c:2200
 #, c-format
 msgid "A file has changes that aren't saved (● on its tab)."
 msgid_plural "%d files have changes that aren't saved (● on their tabs)."
@@ -3830,19 +3833,19 @@ msgstr[0] "Un archivo tiene cambios que no se han guardado (● en su pestaña).
 msgstr[1] ""
 "%d archivos tienen cambios que no se han guardado (● en sus pestañas)."
 
-#: apps/edit/main.c:2154
+#: apps/edit/main.c:2203
 msgid "Save all"
 msgstr "Guardar todo"
 
-#: apps/edit/main.c:2239 apps/edit/main.c:2302
+#: apps/edit/main.c:2288 apps/edit/main.c:2351
 msgid "Couldn't compare: not enough memory."
 msgstr "No se pudo comparar: no hay suficiente memoria."
 
-#: apps/edit/main.c:2319 apps/files/compare.c:87
+#: apps/edit/main.c:2368 apps/files/compare.c:87
 msgid "The two are the same."
 msgstr "Los dos son iguales."
 
-#: apps/edit/main.c:2322
+#: apps/edit/main.c:2371
 #, c-format
 msgid ""
 "Against %s: %d lines differ here, %d there (Compare again: the marks go)."
@@ -3850,7 +3853,7 @@ msgstr ""
 "Contra %s: %d líneas difieren aquí, %d allí (Compara de nuevo: las marcas "
 "desaparecen)."
 
-#: apps/edit/main.c:2324
+#: apps/edit/main.c:2373
 msgid ""
 "Too much differs to go line by line: everything between the same start and "
 "end is marked."
@@ -3858,110 +3861,114 @@ msgstr ""
 "Hay demasiadas diferencias para ir línea por línea: todo lo que está entre "
 "el mismo inicio y fin está marcado."
 
-#: apps/edit/main.c:2658
+#: apps/edit/main.c:2707
 msgid "Can't open another window: slynxedit isn't in the PATH."
 msgstr "No se puede abrir otra ventana: slynxedit no está en el PATH."
 
-#: apps/edit/main.c:2877
+#: apps/edit/main.c:2926
 msgid "This kind of file has no comments."
 msgstr "Este tipo de archivo no tiene comentarios."
 
-#: apps/edit/main.c:2881
+#: apps/edit/main.c:2930
 #, c-format
 msgid "Selected   ·   lines: %d   ·   words: %d   ·   characters: %d"
 msgstr "Seleccionado   ·   líneas: %d   ·   palabras: %d   ·   caracteres: %d"
 
-#: apps/edit/main.c:2882
+#: apps/edit/main.c:2931
 #, c-format
 msgid "Lines: %d   ·   words: %d   ·   characters: %d"
 msgstr "Líneas: %d   ·   palabras: %d   ·   caracteres: %d"
 
-#: apps/edit/main.c:2892
+#: apps/edit/main.c:2941
 msgid "New\tCtrl+N"
 msgstr "Nuevo\tCtrl+N"
 
-#: apps/edit/main.c:2893 apps/term/term.c:2808
+#: apps/edit/main.c:2942 apps/term/term.c:2804
 msgid "New window"
 msgstr "Nueva ventana"
 
-#: apps/edit/main.c:2896
+#: apps/edit/main.c:2945
 msgid "Reopen last time"
 msgstr "Reabrir la última vez"
 
-#: apps/edit/main.c:2900
+#: apps/edit/main.c:2965 apps/edit/main.c:2968
+msgid "Recent files"
+msgstr "Archivos recientes"
+
+#: apps/edit/main.c:2973
 msgid "Save\tCtrl+S"
 msgstr "Guardar\tCtrl+S"
 
-#: apps/edit/main.c:2903
+#: apps/edit/main.c:2976
 msgid "Save as…\tCtrl+Shift+S"
 msgstr "Guardar como…\tCtrl+Shift+S"
 
-#: apps/edit/main.c:2906
+#: apps/edit/main.c:2979
 msgid "Reload\tCtrl+R"
 msgstr "Recargar\tCtrl+R"
 
-#: apps/edit/main.c:2910
+#: apps/edit/main.c:2983
 msgid "Close\tCtrl+W"
 msgstr "Cerrar\tCtrl+W"
 
-#: apps/edit/main.c:2920
+#: apps/edit/main.c:2993
 msgid "Comment on or off\tCtrl+/"
 msgstr "Comentar o descomentar\tCtrl+/"
 
-#: apps/edit/main.c:2923
+#: apps/edit/main.c:2996
 msgid "Count lines and words"
 msgstr "Contar líneas y palabras"
 
-#: apps/edit/main.c:2926
+#: apps/edit/main.c:2999
 msgid "Column view\tCtrl+\\"
 msgstr "Vista de columnas\tCtrl+\\"
 
-#: apps/edit/main.c:2998 apps/slynxsys/pages/programs.c:630
+#: apps/edit/main.c:3071 apps/slynxsys/pages/programs.c:630
 msgid "slynxedit"
 msgstr "slynxedit"
 
-#: apps/edit/main.c:3010
+#: apps/edit/main.c:3083
 msgid "Open…"
 msgstr "Abrir…"
 
-#: apps/edit/main.c:3013
+#: apps/edit/main.c:3086
 msgid "File"
 msgstr "Archivo"
 
-#: apps/edit/main.c:3014 apps/slynxsys/pages/appearance.c:1650
+#: apps/edit/main.c:3087 apps/slynxsys/pages/appearance.c:1946
 #: apps/slynxsys/pages/terminal.c:38
 msgid "Text"
 msgstr "Texto"
 
-#: apps/edit/main.c:3015 apps/slynxsys/pages/web.c:523
+#: apps/edit/main.c:3088 apps/slynxsys/pages/web.c:523
 msgid "Reload"
 msgstr "Recargar"
 
-#: apps/edit/main.c:3016 apps/files/main.c:1528 apps/files/sums.c:236
+#: apps/edit/main.c:3089 apps/files/main.c:1528 apps/files/sums.c:236
 msgid "Compare"
 msgstr "Comparar"
 
-#: apps/edit/main.c:3018
+#: apps/edit/main.c:3091
 msgid ""
 "Mark the lines that differ: in the file you're in as new, in the other as old"
 msgstr ""
 "Marca las líneas que difieren: en el archivo actual como nuevas, en el otro "
 "como antiguas"
 
-#: apps/edit/main.c:3032
+#: apps/edit/main.c:3105
 msgid "Drag: wider or narrower. Double click or Ctrl+B: hide or show"
 msgstr ""
 "Arrastra: más ancho o más estrecho. Doble clic o Ctrl+B: ocultar o mostrar"
 
-#: apps/edit/main.c:3041
+#: apps/edit/main.c:3114
 msgid "Replace with"
 msgstr "Reemplazar con"
 
-#: apps/edit/main.c:3045 lib/w_font.c:455
+#: apps/edit/main.c:3118 lib/w_font.c:455
 msgid "All"
 msgstr "Todo"
 
-#: apps/edit/main.c:3052
+#: apps/edit/main.c:3125
 msgid "Replace…"
 msgstr "Reemplazar…"
 
@@ -4082,7 +4089,7 @@ msgid "That file couldn't be read."
 msgstr "Ese archivo no pudo leerse."
 
 #: apps/vault/import.c:429 apps/vault/import.c:606
-#: apps/slynxsys/pages/terminal.c:577
+#: apps/slynxsys/pages/terminal.c:568
 msgid "millerSX isn't there to choose a file."
 msgstr "millerSX no está disponible para elegir un archivo."
 
@@ -4106,7 +4113,7 @@ msgstr "Importar desde una exportación de slynxvault"
 #: apps/files/main.c:3412 apps/files/main.c:4217 apps/files/main.c:4228
 #: apps/files/openwith.c:62 apps/files/openwith.c:153
 #: apps/slynxsys/pages/vault.c:789 apps/slynxsys/pages/tools.c:189
-#: apps/slynxsys/pages/web.c:143 apps/mail/main.c:1090 apps/mail/main.c:1130
+#: apps/slynxsys/pages/web.c:143 apps/mail/main.c:1091 apps/mail/main.c:1131
 msgid "Open"
 msgstr "Abrir"
 
@@ -4149,8 +4156,8 @@ msgid_plural "%d passwords exported to %s."
 msgstr[0] "%d contraseña exportada a %s."
 msgstr[1] "%d contraseñas exportadas a %s."
 
-#: apps/vault/import.c:549 apps/slynxsys/pages/appearance.c:1236
-#: apps/slynxsys/pages/appearance.c:1320 apps/slynxsys/xkb.c:375
+#: apps/vault/import.c:549 apps/slynxsys/pages/appearance.c:1493
+#: apps/slynxsys/pages/appearance.c:1601 apps/slynxsys/xkb.c:375
 #, c-format
 msgid "Couldn't write %s."
 msgstr "No se pudo escribir %s."
@@ -4210,7 +4217,7 @@ msgstr "Extraer"
 #: apps/files/archive.c:317 apps/files/archive.c:853 apps/keyring/nmagent.c:123
 #: apps/slynxsys/pages/keyring.c:677 apps/slynxsys/pages/vault.c:402
 #: apps/slynxsys/pages/vault.c:536 apps/slynxsys/pages/network.c:609
-#: apps/mail/main.c:1783 apps/mail/main.c:2483 apps/mail/main.c:2496
+#: apps/mail/main.c:1837 apps/mail/main.c:2537 apps/mail/main.c:2550
 msgid "Password"
 msgstr "Contraseña"
 
@@ -4225,7 +4232,7 @@ msgstr ""
 "u otro programa de archivos (Abrir con…)."
 
 #: apps/files/archive.c:336 apps/files/compare.c:204 apps/files/main.c:3420
-#: apps/files/main.c:3786 apps/files/ops.c:319 apps/files/props.c:807
+#: apps/files/main.c:3786 apps/files/ops.c:328 apps/files/props.c:807
 #: apps/files/sums.c:241 apps/nav/main.c:892 apps/slynxsys/conndlg.c:426
 #: apps/slynxsys/dialog.c:195 apps/slynxsys/pages/models.c:966
 #: apps/slynxsys/pages/models.c:1383 apps/slynxsys/pages/remote.c:394
@@ -4244,8 +4251,8 @@ msgstr "No se puede abrir"
 msgid "Fast"
 msgstr "Rápido"
 
-#: apps/files/archive.c:547 apps/slynxsys/pages/appearance.c:1737
-#: apps/slynxsys/pages/appearance.c:1743 apps/slynxsys/pages/programs.c:1684
+#: apps/files/archive.c:547 apps/slynxsys/pages/appearance.c:2033
+#: apps/slynxsys/pages/appearance.c:2039 apps/slynxsys/pages/programs.c:1684
 #: apps/slynxsys/pages/screen.c:635
 msgid "Normal"
 msgstr "Normal"
@@ -4346,7 +4353,7 @@ msgstr "ninguna: un zip normal"
 msgid "Repeat"
 msgstr "Repetir"
 
-#: apps/files/archive.c:863 apps/mail/main.c:2474 apps/mail/main.c:2490
+#: apps/files/archive.c:863 apps/mail/main.c:2528 apps/mail/main.c:2544
 msgid "Encryption"
 msgstr "Cifrado"
 
@@ -4592,25 +4599,25 @@ msgid_plural "Trash: %d items (right click: Empty trash…)"
 msgstr[0] "Papelera: %d elemento (clic derecho: Vaciar papelera…)"
 msgstr[1] "Papelera: %d elementos (clic derecho: Vaciar papelera…)"
 
-#: apps/files/main.c:180 apps/mail/main.c:1637
+#: apps/files/main.c:180 apps/mail/main.c:1691
 msgid "Trash: empty"
 msgstr "Papelera vacía"
 
-#: apps/files/main.c:221 apps/mail/main.c:1708
+#: apps/files/main.c:221 apps/mail/main.c:1762
 msgid "Open the trash"
 msgstr "Abrir la papelera"
 
 #: apps/files/main.c:222 apps/files/main.c:1391 apps/files/main.c:4301
-#: apps/mail/main.c:1709
+#: apps/mail/main.c:1763
 msgid "Empty trash…"
 msgstr "Vaciar papelera…"
 
 #. TRANSLATORS: shown in a column whose folder has nothing in it
-#: apps/files/main.c:812 apps/files/ops.c:904
+#: apps/files/main.c:812 apps/files/ops.c:913
 msgid "No permission"
 msgstr "Sin permiso"
 
-#: apps/files/main.c:827 apps/files/preview.c:1424
+#: apps/files/main.c:827 apps/files/preview.c:1428
 #, c-format
 msgid "sorted by %s"
 msgstr "ordenado por %s"
@@ -4673,8 +4680,8 @@ msgstr "Tamaño, más grande primero"
 msgid "Size, smallest first"
 msgstr "Tamaño, más pequeño primero"
 
-#: apps/files/main.c:1212 apps/files/preview.c:626 apps/files/preview.c:966
-#: apps/files/preview.c:1246 apps/slynxsys/pages/vault.c:528
+#: apps/files/main.c:1212 apps/files/preview.c:630 apps/files/preview.c:970
+#: apps/files/preview.c:1250 apps/slynxsys/pages/vault.c:528
 #: apps/slynxsys/sshkeygen.c:855
 msgid "Type"
 msgstr "Tipo"
@@ -4692,7 +4699,7 @@ msgstr ""
 #: apps/mount/mount.c:597 apps/slynxsys/pages/network.c:120
 #: apps/slynxsys/pages/network.c:387 apps/slynxsys/pages/network.c:401
 #: apps/slynxsys/pages/network.c:610 apps/slynxsys/pages/network.c:624
-#: apps/slynxsys/pages/network.c:635 apps/mail/main.c:1781
+#: apps/slynxsys/pages/network.c:635 apps/mail/main.c:1835
 msgid "Connect"
 msgstr "Conectar"
 
@@ -4750,10 +4757,10 @@ msgid "Oldest first"
 msgstr "Más antiguo primero"
 
 #. TRANSLATORS: a row name in the preview: how big it is
-#: apps/files/main.c:1395 apps/files/main.c:4296 apps/files/preview.c:222
-#: apps/files/preview.c:966 apps/files/preview.c:1240 apps/files/preview.c:1507
-#: apps/files/preview.c:1615 apps/files/preview.c:1942 apps/files/props.c:690
-#: apps/slynxsys/pages/appearance.c:1745 apps/slynxsys/pages/programs.c:507
+#: apps/files/main.c:1395 apps/files/main.c:4296 apps/files/preview.c:226
+#: apps/files/preview.c:970 apps/files/preview.c:1244 apps/files/preview.c:1511
+#: apps/files/preview.c:1626 apps/files/preview.c:1953 apps/files/props.c:690
+#: apps/slynxsys/pages/appearance.c:2041 apps/slynxsys/pages/programs.c:507
 #: apps/slynxsys/pages/programs.c:1412 apps/slynxsys/pages/screen.c:655
 msgid "Size"
 msgstr "Tamaño"
@@ -4797,11 +4804,11 @@ msgstr "Establecer como fondo de pantalla…"
 msgid "Write to USB stick…"
 msgstr "Escribir en USB…"
 
-#: apps/files/main.c:1489 lib/w_code.c:1844
+#: apps/files/main.c:1489 lib/w_code.c:1867
 msgid "Cut\tCtrl+X"
 msgstr "Cortar\tCtrl+X"
 
-#: apps/files/main.c:1490 lib/w_code.c:1847
+#: apps/files/main.c:1490 lib/w_code.c:1870
 msgid "Copy\tCtrl+C"
 msgstr "Copiar\tCtrl+C"
 
@@ -4810,7 +4817,7 @@ msgstr "Copiar\tCtrl+C"
 msgid "Paste into “%.60s”\tCtrl+V"
 msgstr "Pegar en “%.60s”\tCtrl+V"
 
-#: apps/files/main.c:1498 apps/files/main.c:1541 lib/w_code.c:1850
+#: apps/files/main.c:1498 apps/files/main.c:1541 lib/w_code.c:1873
 msgid "Paste\tCtrl+V"
 msgstr "Pegar\tCtrl+V"
 
@@ -4859,7 +4866,7 @@ msgstr "Nueva carpeta…\tCtrl+Shift+N"
 msgid "Add to bookmarks\tCtrl+D"
 msgstr "Añadir a marcadores\tCtrl+D"
 
-#: apps/files/main.c:1552 apps/files/ops.c:903
+#: apps/files/main.c:1552 apps/files/ops.c:912
 msgid "Open as root…"
 msgstr "Abrir como root…"
 
@@ -4914,7 +4921,7 @@ msgstr "Guardar como: "
 msgid "Open: "
 msgstr "Abrir: "
 
-#: apps/files/main.c:2126 apps/files/preview.c:1219
+#: apps/files/main.c:2126 apps/files/preview.c:1223
 #, c-format
 msgid "%d item"
 msgid_plural "%d items"
@@ -5303,12 +5310,12 @@ msgstr "Una carpeta o archivo, luego Enter"
 
 #: apps/files/main.c:4255 apps/slynxsys/pages/aihelp.c:356
 #: apps/slynxsys/pages/network.c:90 apps/slynxsys/pages/network.c:694
-#: apps/slynxsys/pages/pages.c:77 apps/mail/main.c:1295
+#: apps/slynxsys/pages/pages.c:77 apps/mail/main.c:1296
 msgid "Search"
 msgstr "Buscar"
 
 #: apps/files/main.c:4257 apps/files/main.c:4268
-#: apps/slynxsys/pages/programs.c:969 apps/slynxsys/pages/terminal.c:840
+#: apps/slynxsys/pages/programs.c:969 apps/slynxsys/pages/terminal.c:827
 msgid "Menu"
 msgstr "Menú"
 
@@ -5380,16 +5387,16 @@ msgid "No program says it opens these"
 msgstr "Ningún programa dice que abre esto"
 
 #. TRANSLATORS: "Copying 3 items · video.mkv (2/3) · 1.2 GB of 4.0 GB"
-#: apps/files/ops.c:179
+#: apps/files/ops.c:188
 #, c-format
 msgid "%s · %s (%d/%d) · %s of %s%s"
 msgstr "%s · %s (%d/%d) · %s de %s%s"
 
-#: apps/files/ops.c:180 apps/files/ops.c:182 apps/files/ops.c:184
+#: apps/files/ops.c:189 apps/files/ops.c:191 apps/files/ops.c:193
 msgid "  (and more)"
 msgstr "  (y más)"
 
-#: apps/files/ops.c:233
+#: apps/files/ops.c:242
 msgid ""
 "root may not read it: it is on a mount that only its own user may open "
 "(sshfs, a phone, a network share). Copy it in a normal millerSX window."
@@ -5398,7 +5405,7 @@ msgstr ""
 "usuario puede abrir (sshfs, un teléfono, un recurso de red). Cópialo en una "
 "ventana millerSX normal."
 
-#: apps/files/ops.c:252
+#: apps/files/ops.c:261
 #, c-format
 msgid ""
 "You may not read it: %s belongs to root. Copy it in a millerSX window opened "
@@ -5407,45 +5414,45 @@ msgstr ""
 "Puede que no puedas leerlo: %s pertenece a root. Cópialo en una ventana "
 "millerSX abierta como root."
 
-#: apps/files/ops.c:254
+#: apps/files/ops.c:263
 #, c-format
 msgid "You may not read it: %s is yours, but its permissions shut you out."
 msgstr "No puedes leerlo: %s es tuyo, pero sus permisos no te dejan entrar."
 
-#: apps/files/ops.c:257
+#: apps/files/ops.c:266
 #, c-format
 msgid "You may not read it: %s belongs to %s."
 msgstr "No puedes leerlo: %s pertenece a %s."
 
-#: apps/files/ops.c:258
+#: apps/files/ops.c:267
 msgid "another user"
 msgstr "otro usuario"
 
-#: apps/files/ops.c:304
+#: apps/files/ops.c:313
 #, c-format
 msgid "%s: cancelled."
 msgstr "%s: cancelado."
 
-#: apps/files/ops.c:306
+#: apps/files/ops.c:315
 #, c-format
 msgid "%s: %d didn't work (%s)."
 msgstr "%s: %d no funcionó (%s)."
 
-#: apps/files/ops.c:307 apps/files/ops.c:314
+#: apps/files/ops.c:316 apps/files/ops.c:323
 msgid "no permission, or the disk is full?"
 msgstr "¿sin permiso, o el disco está lleno?"
 
-#: apps/files/ops.c:309
+#: apps/files/ops.c:318
 #, c-format
 msgid "%s: done."
 msgstr "%s: listo."
 
-#: apps/files/ops.c:313
+#: apps/files/ops.c:322
 #, c-format
 msgid "%s: these didn't work (%s):\n"
 msgstr "%s: estos no funcionaron (%s):\n"
 
-#: apps/files/ops.c:318
+#: apps/files/ops.c:327
 #, c-format
 msgid ""
 "\n"
@@ -5454,44 +5461,44 @@ msgstr ""
 "\n"
 "… y %d más"
 
-#: apps/files/ops.c:320
+#: apps/files/ops.c:329
 msgid "Some didn't work"
 msgstr "Algunos no funcionaron"
 
-#: apps/files/ops.c:509
+#: apps/files/ops.c:518
 msgid "unreadable, a name leading outside, or a file that's there already"
 msgstr "ilegible, un nombre que apunta fuera, o un archivo que ya existe"
 
-#: apps/files/ops.c:615 apps/files/ops.c:803 apps/files/ops.c:872
-#: apps/files/ops.c:919 apps/files/ops.c:942
+#: apps/files/ops.c:624 apps/files/ops.c:812 apps/files/ops.c:881
+#: apps/files/ops.c:928 apps/files/ops.c:951
 #, c-format
 msgid "\"%s\" makes a path too long there."
 msgstr "\"%s\" hace que la ruta sea demasiado larga ahí."
 
-#: apps/files/ops.c:625
+#: apps/files/ops.c:634
 #, c-format
 msgid "%s can't go into itself."
 msgstr "%s no puede entrar en sí mismo."
 
-#: apps/files/ops.c:658
+#: apps/files/ops.c:667
 #, c-format
 msgid "Moving %d item"
 msgid_plural "Moving %d items"
 msgstr[0] "Moviendo %d elemento"
 msgstr[1] "Moviendo %d elementos"
 
-#: apps/files/ops.c:659
+#: apps/files/ops.c:668
 #, c-format
 msgid "Copying %d item"
 msgid_plural "Copying %d items"
 msgstr[0] "Copiando %d elemento"
 msgstr[1] "Copiando %d elementos"
 
-#: apps/files/ops.c:673
+#: apps/files/ops.c:682
 msgid "Nothing pasted."
 msgstr "No se pegó nada."
 
-#: apps/files/ops.c:706
+#: apps/files/ops.c:715
 #, c-format
 msgid ""
 "The folder “%s” is already here. Merge them (what's in both is replaced), "
@@ -5500,78 +5507,78 @@ msgstr ""
 "La carpeta “%s” ya está aquí. ¿Fusionarlas (lo que hay en ambas se "
 "reemplaza), saltarla o mantener ambas?"
 
-#: apps/files/ops.c:708
+#: apps/files/ops.c:717
 #, c-format
 msgid "“%s” is already here. Replace it, skip it, or keep both?"
 msgstr "“%s” ya está aquí. ¿Reemplazarla, saltarla o mantener ambas?"
 
-#: apps/files/ops.c:711 apps/files/ops.c:712 apps/files/trash.c:421
+#: apps/files/ops.c:720 apps/files/ops.c:721 apps/files/trash.c:421
 msgid "Skip"
 msgstr "Saltar"
 
-#: apps/files/ops.c:711 apps/files/ops.c:712 apps/files/trash.c:421
+#: apps/files/ops.c:720 apps/files/ops.c:721 apps/files/trash.c:421
 msgid "Keep both"
 msgstr "Mantener ambas"
 
-#: apps/files/ops.c:712
+#: apps/files/ops.c:721
 msgid "Merge"
 msgstr "Fusionar"
 
-#: apps/files/ops.c:715
+#: apps/files/ops.c:724
 #, c-format
 msgid "Do this for the other %d too"
 msgstr "Haz esto también para los otros %d"
 
-#: apps/files/ops.c:716 apps/files/ops.c:718
+#: apps/files/ops.c:725 apps/files/ops.c:727
 msgid "Already here"
 msgstr "Ya está aquí"
 
-#: apps/files/ops.c:731
+#: apps/files/ops.c:740
 msgid "Nothing to paste: copy or cut files first."
 msgstr "Nada para pegar: copia o corta archivos primero."
 
-#: apps/files/ops.c:750
+#: apps/files/ops.c:759
 #, c-format
 msgid "Only some went to the trash.%s"
 msgstr "Solo algunos fueron a la papelera.%s"
 
-#: apps/files/ops.c:750
+#: apps/files/ops.c:759
 msgid "In the trash."
 msgstr "En la papelera."
 
-#: apps/files/ops.c:813
+#: apps/files/ops.c:822
 msgid "Linking 1 item"
 msgstr "Enlazando 1 elemento"
 
-#: apps/files/ops.c:813
+#: apps/files/ops.c:822
 msgid "Linking items"
 msgstr "Enlazando elementos"
 
-#: apps/files/ops.c:834
+#: apps/files/ops.c:843
 #, c-format
 msgid "Deleting %.200s"
 msgstr "Borrando %.200s"
 
-#: apps/files/ops.c:852
+#: apps/files/ops.c:861
 #, c-format
 msgid "Deleting %d items"
 msgstr "Borrando %d elementos"
 
-#: apps/files/ops.c:874 apps/files/ops.c:921 apps/files/ops.c:944
+#: apps/files/ops.c:883 apps/files/ops.c:930 apps/files/ops.c:953
 #, c-format
 msgid "\"%s\" can't be a name (no / in names)."
 msgstr "\"%s\" no puede ser un nombre (no se permiten / en nombres)."
 
-#: apps/files/ops.c:876
+#: apps/files/ops.c:885
 #, c-format
 msgid "\"%s\" is already there: nothing renamed."
 msgstr "\"%s\" ya está ahí: no se ha renombrado nada."
 
-#: apps/files/ops.c:879
+#: apps/files/ops.c:888
 msgid "Couldn't rename it"
 msgstr "No se pudo renombrar"
 
-#: apps/files/ops.c:901
+#: apps/files/ops.c:910
 #, c-format
 msgid ""
 "%s: no permission here. Open this folder as root (root password) to do it "
@@ -5580,97 +5587,97 @@ msgstr ""
 "%s: no tienes permiso aquí. ¿Abrir esta carpeta como root (contraseña de "
 "root) para hacerlo allí?"
 
-#: apps/files/ops.c:924 apps/files/ops.c:947
+#: apps/files/ops.c:933 apps/files/ops.c:956
 #, c-format
 msgid "\"%s\" is already there."
 msgstr "\"%s\" ya está ahí."
 
-#: apps/files/ops.c:926
+#: apps/files/ops.c:935
 msgid "Couldn't make the folder"
 msgstr "No se pudo crear la carpeta"
 
-#: apps/files/ops.c:949
+#: apps/files/ops.c:958
 msgid "Couldn't make the file"
 msgstr "No se pudo crear el archivo"
 
-#: apps/files/ops.c:965
+#: apps/files/ops.c:974
 msgid "A new, empty file here, named:"
 msgstr "Un nuevo archivo vacío aquí, llamado:"
 
-#: apps/files/ops.c:965
+#: apps/files/ops.c:974
 msgid "New File"
 msgstr "Nuevo archivo"
 
-#: apps/files/ops.c:975
+#: apps/files/ops.c:984
 msgid "A new folder here, named:"
 msgstr "Una nueva carpeta aquí, llamada:"
 
-#: apps/files/ops.c:983 apps/files/ops.c:1012 apps/files/props.c:720
+#: apps/files/ops.c:992 apps/files/ops.c:1021 apps/files/props.c:720
 #, c-format
 msgid "%d items"
 msgstr "%d elementos"
 
-#: apps/files/ops.c:984
+#: apps/files/ops.c:993
 #, c-format
 msgid "Cut %s: paste it where it should go."
 msgstr "Cortar %s: pégalo donde deba ir."
 
-#: apps/files/ops.c:984
+#: apps/files/ops.c:993
 #, c-format
 msgid "Copied %s."
 msgstr "Copiado %s."
 
-#: apps/files/ops.c:1000
+#: apps/files/ops.c:1009
 #, c-format
 msgid "Delete these %d items for good? They don't go to the trash."
 msgstr "¿Borrar estos %d elementos para siempre? No irán a la papelera."
 
-#: apps/files/ops.c:1004 apps/files/ops.c:1029 apps/files/ops.c:1038
+#: apps/files/ops.c:1013 apps/files/ops.c:1038 apps/files/ops.c:1047
 #: apps/files/trash.c:491
 msgid "Delete permanently"
 msgstr "Borrar permanentemente"
 
-#: apps/files/ops.c:1014
+#: apps/files/ops.c:1023
 #, c-format
 msgid "%d of %d items"
 msgstr "%d de %d elementos"
 
-#: apps/files/ops.c:1015
+#: apps/files/ops.c:1024
 #, c-format
 msgid "%s are in the trash."
 msgstr "%s están en la papelera."
 
-#: apps/files/ops.c:1015
+#: apps/files/ops.c:1024
 #, c-format
 msgid "Only %s went to the trash."
 msgstr "Solo %s fue a la papelera."
 
-#: apps/files/ops.c:1027
+#: apps/files/ops.c:1036
 #, c-format
 msgid "Delete \"%s\" for good? It doesn't go to the trash."
 msgstr "¿Borrar \"%s\" para siempre? No irá a la papelera."
 
-#: apps/files/ops.c:1031
+#: apps/files/ops.c:1040
 #, c-format
 msgid "%s is in the trash."
 msgstr "%s está en la papelera."
 
-#: apps/files/ops.c:1036
+#: apps/files/ops.c:1045
 #, c-format
 msgid "\"%s\" can't go to the trash (%s). Delete it permanently instead?"
 msgstr ""
 "\"%s\" no puede ir a la papelera (%s). ¿Borrarlo permanentemente en su lugar?"
 
-#: apps/files/ops.c:1039
+#: apps/files/ops.c:1048
 msgid "Can't go to the trash"
 msgstr "No puede ir a la papelera"
 
-#: apps/files/ops.c:1048
+#: apps/files/ops.c:1057
 #, c-format
 msgid "Rename one at a time: %s."
 msgstr "Renombra uno a la vez: %s."
 
-#: apps/files/ops.c:1048
+#: apps/files/ops.c:1057
 msgid "click just one first"
 msgstr "haz clic primero en uno solo"
 
@@ -5731,138 +5738,143 @@ msgstr "Marcar “%.200s”\tCtrl+D"
 msgid "Remove a bookmark"
 msgstr "Eliminar un marcador"
 
-#: apps/files/preview.c:209
+#: apps/files/preview.c:210
 #, c-format
 msgid "%s · %ld file"
 msgid_plural "%s · %ld files"
 msgstr[0] "%s · %ld archivo"
 msgstr[1] "%s · %ld archivos"
 
-#: apps/files/preview.c:211 apps/files/props.c:94
+#: apps/files/preview.c:212 apps/files/props.c:94
 #, c-format
 msgid ", %ld folder"
 msgid_plural ", %ld folders"
 msgstr[0] ", %ld carpeta"
 msgstr[1] ", %ld carpetas"
 
-#: apps/files/preview.c:214
+#: apps/files/preview.c:215
 msgid " … counting"
 msgstr " … contando"
 
-#: apps/files/preview.c:216
+#: apps/files/preview.c:217
+#, c-format
+msgid "Stopped: %s, %ld file so far"
+msgid_plural "Stopped: %s, %ld files so far"
+msgstr[0] "Detenido: %s, %ld archivo hasta ahora"
+msgstr[1] "Detenido: %s, %ld archivos hasta ahora"
+
+#: apps/files/preview.c:220
 #, c-format
 msgid "Huge folder: %s, %ld+ file"
 msgid_plural "Huge folder: %s, %ld+ files"
 msgstr[0] "Carpeta enorme: %s, %ld+ archivo"
 msgstr[1] "Carpeta enorme: %s, %ld+ archivos"
 
-#: apps/files/preview.c:219
+#: apps/files/preview.c:223
 msgid " (this disk only)"
 msgstr " (solo este disco)"
 
-#: apps/files/preview.c:222 apps/files/preview.c:1231 apps/files/preview.c:1235
-#: apps/files/preview.c:1507 apps/files/preview.c:1615
+#: apps/files/preview.c:226 apps/files/preview.c:1235 apps/files/preview.c:1239
+#: apps/files/preview.c:1511 apps/files/preview.c:1626
 msgid "In all"
 msgstr "En total"
 
-#: apps/files/preview.c:502
+#: apps/files/preview.c:506
 #, c-format
 msgid "Can't be read: %s"
 msgstr "No se puede leer: %s"
 
-#: apps/files/preview.c:502
+#: apps/files/preview.c:506
 msgid "unknown format"
 msgstr "formato desconocido"
 
-#: apps/files/preview.c:537
+#: apps/files/preview.c:541
 #, c-format
 msgid "%ld files, %s unpacked%s"
 msgstr "%ld archivos, %s descomprimidos%s"
 
-#: apps/files/preview.c:537
+#: apps/files/preview.c:541
 msgid " (the first names shown)"
 msgstr " (los primeros nombres mostrados)"
 
-#: apps/files/preview.c:623
+#: apps/files/preview.c:627
 msgid "Contents"
 msgstr "Contenido"
 
-#: apps/files/preview.c:966 apps/files/preview.c:1278 apps/files/props.c:690
+#: apps/files/preview.c:970 apps/files/preview.c:1282 apps/files/props.c:690
 msgid "Modified"
 msgstr "Modificado"
 
-#: apps/files/preview.c:966 apps/files/preview.c:1312
+#: apps/files/preview.c:970 apps/files/preview.c:1316
 msgid "Permissions"
 msgstr "Permisos"
 
-#: apps/files/preview.c:966 apps/files/preview.c:1320 apps/files/props.c:691
+#: apps/files/preview.c:970 apps/files/preview.c:1324 apps/files/props.c:691
 msgid "Owner"
 msgstr "Propietario"
 
-#: apps/files/preview.c:1221
+#: apps/files/preview.c:1225
 #, c-format
 msgid " (and %d hidden)"
 msgstr " (y %d ocultos)"
 
-#: apps/files/preview.c:1224
+#: apps/files/preview.c:1228
 msgid "can't be opened (no permission)"
 msgstr "no se puede abrir (sin permiso)"
 
-#: apps/files/preview.c:1235 apps/files/preview.c:1615
-#: apps/files/preview.c:1942 apps/files/props.c:97
+#: apps/files/preview.c:1239 apps/files/preview.c:1626
+#: apps/files/preview.c:1953 apps/files/props.c:97
 msgid "… counting"
 msgstr "… contando"
 
-#: apps/files/preview.c:1295 apps/files/props.c:690
+#: apps/files/preview.c:1299 apps/files/props.c:690
 #: apps/slynxsys/pages/keyring.c:835
 msgid "Where"
 msgstr "Dónde"
 
-#: apps/files/preview.c:1319 apps/files/props.c:760
+#: apps/files/preview.c:1323 apps/files/props.c:760
 #, c-format
 msgid "%s, group %s"
 msgstr "%s, grupo %s"
 
-#: apps/files/preview.c:1326
+#: apps/files/preview.c:1330
 msgid " (missing)"
 msgstr " (faltante)"
 
-#: apps/files/preview.c:1327
+#: apps/files/preview.c:1331
 msgid "Points to"
 msgstr "Apunta a"
 
 #. TRANSLATORS: the bar on top of a folder's preview: its files as thumbnails, or as a list
-#: apps/files/preview.c:1407 apps/slynxsys/pages/programs.c:495
+#: apps/files/preview.c:1411 apps/slynxsys/pages/programs.c:495
 msgid "Gallery"
 msgstr "Galería"
 
-#: apps/files/preview.c:1407 apps/slynxsys/pages/programs.c:495
+#: apps/files/preview.c:1411 apps/slynxsys/pages/programs.c:495
 msgid "Details"
 msgstr "Detalles"
 
-#. TRANSLATORS: a button beside a folder's size: count it (not counted by itself), or all of it
-#. * (a huge folder stopped at the limit, or disks mounted inside left out)
-#: apps/files/preview.c:1513
+#: apps/files/preview.c:1517
 msgid "Count all"
 msgstr "Contar todo"
 
-#: apps/files/preview.c:1513
+#: apps/files/preview.c:1517
 msgid "Count"
 msgstr "Contar"
 
-#: apps/files/preview.c:1923
+#: apps/files/preview.c:1934
 #, c-format
 msgid "%d items selected"
 msgstr "%d elementos seleccionados"
 
-#: apps/files/preview.c:1935 apps/files/props.c:728
+#: apps/files/preview.c:1946 apps/files/props.c:728
 #, c-format
 msgid "%d file"
 msgid_plural "%d files"
 msgstr[0] "%d archivo"
 msgstr[1] "%d archivos"
 
-#: apps/files/preview.c:1936 apps/files/props.c:729
+#: apps/files/preview.c:1947 apps/files/props.c:729
 #, c-format
 msgid "%d folder"
 msgid_plural "%d folders"
@@ -5870,12 +5882,12 @@ msgstr[0] "%d carpeta"
 msgstr[1] "%d carpetas"
 
 #. TRANSLATORS: "3 files, 2 folders": the two counts, each already in its plural
-#: apps/files/preview.c:1938 apps/files/props.c:731
+#: apps/files/preview.c:1949 apps/files/props.c:731
 #, c-format
 msgid "%s, %s"
 msgstr "%s, %s"
 
-#: apps/files/preview.c:1939
+#: apps/files/preview.c:1950
 msgid "Selected"
 msgstr "Seleccionado"
 
@@ -5986,7 +5998,7 @@ msgstr "Permisos internos"
 msgid "Permissions inside \"%s\""
 msgstr "Permisos dentro de \"%s\""
 
-#: apps/files/props.c:582 apps/slynxsys/pages/defaults.c:44
+#: apps/files/props.c:582 apps/slynxsys/pages/defaults.c:73
 #: apps/slynxsys/pages/programs.c:529
 msgid "Folders"
 msgstr "Carpetas"
@@ -6277,8 +6289,8 @@ msgid_plural "Delete all %d items in the trash for good?"
 msgstr[0] "¿Borrar todos los %d elementos de la papelera para siempre?"
 msgstr[1] "¿Borrar todos los %d elementos de la papelera para siempre?"
 
-#: apps/files/trash.c:506 apps/files/trash.c:507 apps/mail/main.c:1682
-#: apps/mail/main.c:1685
+#: apps/files/trash.c:506 apps/files/trash.c:507 apps/mail/main.c:1736
+#: apps/mail/main.c:1739
 msgid "Empty trash"
 msgstr "Vaciar papelera"
 
@@ -6838,7 +6850,7 @@ msgstr "Restaurar"
 msgid "Maximise"
 msgstr "Maximizar"
 
-#: apps/nav/main.c:851 apps/slynxsys/pages/appearance.c:1489
+#: apps/nav/main.c:851 apps/slynxsys/pages/appearance.c:1776
 msgid "Fullscreen"
 msgstr "Pantalla completa"
 
@@ -7014,7 +7026,7 @@ msgstr "Recuadro"
 msgid "Undo"
 msgstr "Deshacer"
 
-#: apps/shot/shot.c:1447 apps/slynxsys/pages/terminal.c:608
+#: apps/shot/shot.c:1447 apps/slynxsys/pages/terminal.c:599
 msgid "millerSX isn't there to choose a folder."
 msgstr "millerSX no está disponible para elegir una carpeta."
 
@@ -7022,7 +7034,7 @@ msgstr "millerSX no está disponible para elegir una carpeta."
 msgid "Copy to the clipboard"
 msgstr "Copiar al portapapeles"
 
-#: apps/shot/shot.c:1513 apps/slynxsys/pages/terminal.c:706
+#: apps/shot/shot.c:1513 apps/slynxsys/pages/terminal.c:697
 msgid "Save as…"
 msgstr "Guardar como…"
 
@@ -7110,7 +7122,7 @@ msgid "Static key"
 msgstr "Clave estática"
 
 #: apps/slynxsys/conndlg.c:41 apps/slynxsys/conndlg.c:49
-#: apps/slynxsys/pages/appearance.c:1618 apps/slynxsys/pages/hardware.c:105
+#: apps/slynxsys/pages/appearance.c:1914 apps/slynxsys/pages/hardware.c:105
 #: apps/slynxsys/pages/hardware.c:124 apps/slynxsys/pages/keys.c:525
 #: apps/slynxsys/pages/models.c:1216 apps/slynxsys/pages/web.c:183
 #: apps/slynxsys/xkb.c:30
@@ -7135,8 +7147,8 @@ msgstr "tun (el habitual)"
 
 #: apps/slynxsys/conndlg.c:55 apps/slynxsys/pages/pages.c:108
 #: apps/slynxsys/pages/remote.c:485 apps/slynxsys/pages/web.c:635
-#: apps/slynxsys/pages/wireguard.c:428 apps/mail/main.c:2471
-#: apps/mail/main.c:2487
+#: apps/slynxsys/pages/wireguard.c:428 apps/mail/main.c:2525
+#: apps/mail/main.c:2541
 msgid "Server"
 msgstr "Servidor"
 
@@ -7147,7 +7159,7 @@ msgstr "vpn.example.com (varios: a, b)"
 #. TRANSLATORS: the port the SSH server listens on
 #: apps/slynxsys/conndlg.c:56 apps/slynxsys/pages/firewall.c:313
 #: apps/slynxsys/pages/ports.c:253 apps/slynxsys/pages/remote.c:392
-#: apps/slynxsys/pages/ssh.c:228 apps/mail/main.c:2472 apps/mail/main.c:2488
+#: apps/slynxsys/pages/ssh.c:228 apps/mail/main.c:2526 apps/mail/main.c:2542
 msgid "Port"
 msgstr "Puerto"
 
@@ -7179,7 +7191,7 @@ msgstr "Tu certificado"
 msgid "Your key"
 msgstr "Tu clave"
 
-#: apps/slynxsys/conndlg.c:62 apps/mail/main.c:2479 apps/mail/main.c:2492
+#: apps/slynxsys/conndlg.c:62 apps/mail/main.c:2533 apps/mail/main.c:2546
 msgid "User name"
 msgstr "Nombre de usuario"
 
@@ -7195,7 +7207,7 @@ msgstr "Cifrado"
 #: apps/slynxsys/pages/browsers.c:265 apps/slynxsys/pages/firewall.c:332
 #: apps/slynxsys/pages/keyring.c:845 apps/slynxsys/pages/pages.c:104
 #: apps/slynxsys/pages/ports.c:269 apps/slynxsys/pages/ssh.c:1137
-#: apps/slynxsys/pages/updates.c:736 lib/w_preview.c:183
+#: apps/slynxsys/pages/updates.c:736 lib/w_preview.c:197
 msgid "Security"
 msgstr "Seguridad"
 
@@ -7223,7 +7235,7 @@ msgstr "Dispositivo"
 #: apps/slynxsys/pages/keyring.c:681 apps/slynxsys/pages/vault.c:406
 #: apps/slynxsys/pages/vault.c:540 apps/slynxsys/pages/remote.c:390
 #: apps/slynxsys/pages/wireguard.c:334 apps/slynxsys/pages/wireguard.c:338
-#: apps/slynxsys/tooldlg.c:283 apps/mail/main.c:2469
+#: apps/slynxsys/tooldlg.c:283 apps/mail/main.c:2523
 msgid "Address"
 msgstr "Dirección"
 
@@ -7357,15 +7369,15 @@ msgid ""
 "%s: no permission (the password window was closed, or pkexec is missing)."
 msgstr "%s: sin permiso (la ventana de la contraseña se cerró o falta pkexec)."
 
-#: apps/slynxsys/main.c:924
+#: apps/slynxsys/main.c:925
 msgid "Search settings…"
 msgstr "Buscar ajustes…"
 
-#: apps/slynxsys/main.c:955 lib/w_preview.c:229 lib/w_preview.c:231
+#: apps/slynxsys/main.c:956 lib/w_preview.c:244 lib/w_preview.c:247
 msgid "Apply"
 msgstr "Aplicar"
 
-#: apps/slynxsys/main.c:959
+#: apps/slynxsys/main.c:960
 msgid ""
 "The model and every helper marked \"Stop all stops it too\" (pictures, voice "
 "…)"
@@ -7586,65 +7598,65 @@ msgstr "IA"
 msgid "Listen"
 msgstr "Escuchar"
 
-#: apps/slynxsys/pages/appearance.c:220 apps/slynxsys/pages/appearance.c:306
+#: apps/slynxsys/pages/appearance.c:220 apps/slynxsys/pages/appearance.c:311
 msgid "That isn't a picture slynx reads (PNG, JPEG, WebP, SVG)."
 msgstr "Esa no es una imagen que slynx pueda leer (PNG, JPEG, WebP, SVG)."
 
-#: apps/slynxsys/pages/appearance.c:224 apps/slynxsys/pages/appearance.c:310
+#: apps/slynxsys/pages/appearance.c:224 apps/slynxsys/pages/appearance.c:315
 msgid "That picture is on a server: copy it to this machine first."
 msgstr "Esa imagen está en un servidor: cópiala primero a esta máquina."
 
-#: apps/slynxsys/pages/appearance.c:273
+#: apps/slynxsys/pages/appearance.c:278
 msgid "the theme's"
 msgstr "del tema"
 
-#: apps/slynxsys/pages/appearance.c:280 apps/slynxsys/pages/appearance.c:1434
-#: apps/slynxsys/pages/appearance.c:1445 apps/slynxsys/pages/appearance.c:1470
+#: apps/slynxsys/pages/appearance.c:285 apps/slynxsys/pages/appearance.c:1721
+#: apps/slynxsys/pages/appearance.c:1732 apps/slynxsys/pages/appearance.c:1757
 #: apps/slynxsys/pages/workspaces.c:332 apps/slynxsys/pages/workspaces.c:352
 #: apps/slynxsys/pages/workspaces.c:480 apps/slynxsys/pages/keys.c:24
 msgid "Saved: the window manager changes now."
 msgstr "Guardado: el window manager cambiará ahora."
 
-#: apps/slynxsys/pages/appearance.c:281 apps/slynxsys/pages/appearance.c:1435
-#: apps/slynxsys/pages/appearance.c:1471 apps/slynxsys/pages/workspaces.c:333
+#: apps/slynxsys/pages/appearance.c:286 apps/slynxsys/pages/appearance.c:1722
+#: apps/slynxsys/pages/appearance.c:1758 apps/slynxsys/pages/workspaces.c:333
 #: apps/slynxsys/pages/workspaces.c:353 apps/slynxsys/pages/workspaces.c:444
 #: apps/slynxsys/pages/workspaces.c:476 apps/slynxsys/pages/keys.c:25
 msgid "Couldn't write ~/.config/slynx/wm."
 msgstr "No se pudo escribir ~/.config/slynx/wm."
 
-#: apps/slynxsys/pages/appearance.c:380
+#: apps/slynxsys/pages/appearance.c:385
 msgid "A picture per monitor (this computer, saved at once)"
 msgstr "Una imagen por monitor (este ordenador, guardada de una vez)"
 
-#: apps/slynxsys/pages/appearance.c:390
+#: apps/slynxsys/pages/appearance.c:395
 msgid "The theme's"
 msgstr "Del tema"
 
-#: apps/slynxsys/pages/appearance.c:626
+#: apps/slynxsys/pages/appearance.c:727
 #, c-format
 msgid "Editing \"%s\""
 msgstr "Editando \"%s\""
 
-#: apps/slynxsys/pages/appearance.c:626
+#: apps/slynxsys/pages/appearance.c:727
 #, c-format
 msgid "A new theme (not saved yet)"
 msgstr "Un nuevo tema (aún no guardado)"
 
-#: apps/slynxsys/pages/appearance.c:664 apps/slynxsys/pages/appearance.c:696
+#: apps/slynxsys/pages/appearance.c:767 apps/slynxsys/pages/appearance.c:805
 msgid "Couldn't save the theme."
 msgstr "No se pudo guardar el tema."
 
-#: apps/slynxsys/pages/appearance.c:669
+#: apps/slynxsys/pages/appearance.c:772
 #, c-format
 msgid "\"%s\" saved, and in use."
 msgstr "\"%s\" guardado, y en uso."
 
-#: apps/slynxsys/pages/appearance.c:688
+#: apps/slynxsys/pages/appearance.c:791
 #, c-format
 msgid "Replace %.60s?"
 msgstr "¿Reemplazar %.60s?"
 
-#: apps/slynxsys/pages/appearance.c:690
+#: apps/slynxsys/pages/appearance.c:793
 msgid ""
 "A theme of yours has that name: click again to replace it, or give another "
 "name."
@@ -7652,85 +7664,85 @@ msgstr ""
 "Un tema tuyo tiene ese nombre: haz clic de nuevo para reemplazarlo, o dale "
 "otro nombre."
 
-#: apps/slynxsys/pages/appearance.c:704
+#: apps/slynxsys/pages/appearance.c:813
 #, c-format
 msgid "Saved as \"%s\" (the Saved themes tab), and in use now."
 msgstr "Guardado como \"%s\" (en la pestaña Temas guardados), y en uso ahora."
 
-#: apps/slynxsys/pages/appearance.c:719
+#: apps/slynxsys/pages/appearance.c:828
 msgid "Back to how it was last saved."
 msgstr "Volver a como se guardó la última vez."
 
-#: apps/slynxsys/pages/appearance.c:890
+#: apps/slynxsys/pages/appearance.c:999
 msgid "That file isn't there."
 msgstr "Ese archivo no está ahí."
 
-#: apps/slynxsys/pages/appearance.c:899
+#: apps/slynxsys/pages/appearance.c:1008
 msgid "Couldn't make a folder in ~/.local/share/icons."
 msgstr "No se pudo crear una carpeta en ~/.local/share/icons."
 
-#: apps/slynxsys/pages/appearance.c:912
+#: apps/slynxsys/pages/appearance.c:1021
 msgid "Couldn't unpack it (is unzip installed?)."
 msgstr "No se pudo descomprimir (¿está instalado unzip?)."
 
-#: apps/slynxsys/pages/appearance.c:912
+#: apps/slynxsys/pages/appearance.c:1021
 msgid "Couldn't unpack it."
 msgstr "No se pudo descomprimir."
 
-#: apps/slynxsys/pages/appearance.c:916
+#: apps/slynxsys/pages/appearance.c:1025
 msgid "No icon theme in it (or one of that name is there already)."
 msgstr "No hay ningún tema de iconos (o ya existe uno con ese nombre)."
 
-#: apps/slynxsys/pages/appearance.c:930
+#: apps/slynxsys/pages/appearance.c:1039
 #, c-format
 msgid "\"%s\" added and in use: Save keeps it in the theme."
 msgstr "\"%s\" añadido y en uso: Save lo mantiene en el tema."
 
-#: apps/slynxsys/pages/appearance.c:952
+#: apps/slynxsys/pages/appearance.c:1061
 msgid "Adwaita (light or dark, as the theme is)"
 msgstr "Adwaita (claro u oscuro, según el tema)"
 
-#: apps/slynxsys/pages/appearance.c:1031
+#: apps/slynxsys/pages/appearance.c:1190
 #, c-format
 msgid "\"%s\" is the theme now."
 msgstr "\"%s\" es el tema ahora."
 
-#: apps/slynxsys/pages/appearance.c:1033
+#: apps/slynxsys/pages/appearance.c:1192
 #, c-format
 msgid "Couldn't use \"%s\"."
 msgstr "No se pudo usar \"%s\"."
 
-#: apps/slynxsys/pages/appearance.c:1046 apps/slynxsys/pages/input.c:397
+#: apps/slynxsys/pages/appearance.c:1208 apps/slynxsys/pages/input.c:397
 #: apps/slynxsys/tooldlg.c:169
 msgid "Really delete?"
 msgstr "¿Borrar realmente?"
 
-#: apps/slynxsys/pages/appearance.c:1047
+#: apps/slynxsys/pages/appearance.c:1209
 #, c-format
 msgid "Click again to delete \"%s\"."
 msgstr "Haz clic otra vez para borrar \"%s\"."
 
-#: apps/slynxsys/pages/appearance.c:1052 apps/slynxsys/tooldlg.c:178
+#: apps/slynxsys/pages/appearance.c:1218 apps/slynxsys/tooldlg.c:178
 #, c-format
 msgid "\"%s\" is deleted."
 msgstr "\"%s\" ha sido borrado."
 
-#: apps/slynxsys/pages/appearance.c:1054
+#: apps/slynxsys/pages/appearance.c:1220
 #, c-format
 msgid "Couldn't delete \"%s\"."
 msgstr "No se pudo borrar \"%s\"."
 
-#: apps/slynxsys/pages/appearance.c:1085
+#: apps/slynxsys/pages/appearance.c:1251
 msgid "Not saved: the theme is as it was."
 msgstr "No guardado: el tema se queda como estaba."
 
-#: apps/slynxsys/pages/appearance.c:1166
+#: apps/slynxsys/pages/appearance.c:1386
 msgid "Not imported: that isn't a theme file (too big, or not a file)."
 msgstr ""
 "No importado: eso no es un archivo de tema (demasiado grande o no es un "
 "archivo)."
 
-#: apps/slynxsys/pages/appearance.c:1196
+#: apps/slynxsys/pages/appearance.c:1419
 msgid ""
 "Not imported: that isn't a slynx theme (only \"name = value\" lines belong "
 "in one)."
@@ -7738,7 +7750,7 @@ msgstr ""
 "No importado: eso no es un tema de slynx (solo las líneas \"nombre = valor\" "
 "pertenecen a uno)."
 
-#: apps/slynxsys/pages/appearance.c:1238
+#: apps/slynxsys/pages/appearance.c:1495
 #, c-format
 msgid ""
 "Imported \"%s\", without its picture (%s wasn't next to it, or isn't a "
@@ -7746,36 +7758,36 @@ msgid ""
 msgstr ""
 "Importado \"%s\", sin su imagen (%s no estaba al lado, o no es una imagen)."
 
-#: apps/slynxsys/pages/appearance.c:1241
+#: apps/slynxsys/pages/appearance.c:1498
 #, c-format
 msgid "Imported \"%s\", with its picture."
 msgstr "Importado \"%s\", con su imagen."
 
-#: apps/slynxsys/pages/appearance.c:1241
+#: apps/slynxsys/pages/appearance.c:1498
 #, c-format
 msgid "Imported \"%s\"."
 msgstr "Importado \"%s\"."
 
-#: apps/slynxsys/pages/appearance.c:1293
+#: apps/slynxsys/pages/appearance.c:1552
 msgid "Couldn't read the theme."
 msgstr "No se pudo leer el tema."
 
-#: apps/slynxsys/pages/appearance.c:1322
+#: apps/slynxsys/pages/appearance.c:1603
 #, c-format
 msgid "Exported to %s, but its picture couldn't be copied."
 msgstr "Exportado a %s, pero no se pudo copiar su imagen."
 
-#: apps/slynxsys/pages/appearance.c:1324
+#: apps/slynxsys/pages/appearance.c:1605
 #, c-format
 msgid "Exported to %s, its picture beside it."
 msgstr "Exportado a %s, con su imagen al lado."
 
-#: apps/slynxsys/pages/appearance.c:1324 apps/slynxsys/pages/terminal.c:596
+#: apps/slynxsys/pages/appearance.c:1605 apps/slynxsys/pages/terminal.c:587
 #, c-format
 msgid "Exported to %s."
 msgstr "Exportado a %s."
 
-#: apps/slynxsys/pages/appearance.c:1361
+#: apps/slynxsys/pages/appearance.c:1642
 msgid ""
 "Import…: a theme file someone shared (its picture beside it comes along). "
 "Export…: a theme and its picture into a folder, to share."
@@ -7783,54 +7795,41 @@ msgstr ""
 "Importar…: un archivo de tema compartido (su imagen viene incluida). "
 "Exportar…: un tema y su imagen en una carpeta para compartir."
 
-#: apps/slynxsys/pages/appearance.c:1364
+#: apps/slynxsys/pages/appearance.c:1645
 msgid "No saved themes yet: on the Edit tab, give it a name and click Save."
 msgstr ""
 "Aún no hay temas guardados: en la pestaña Edit, dale un nombre y haz clic en "
 "Save."
 
-#: apps/slynxsys/pages/appearance.c:1372 apps/slynxsys/pages/hardware.c:223
+#: apps/slynxsys/pages/appearance.c:1653 apps/slynxsys/pages/hardware.c:223
 msgid "In use"
 msgstr "En uso"
 
-#: apps/slynxsys/pages/appearance.c:1372
+#: apps/slynxsys/pages/appearance.c:1653
 msgid "Use"
 msgstr "Usar"
 
-#: apps/slynxsys/pages/appearance.c:1381
+#: apps/slynxsys/pages/appearance.c:1662
 msgid "comes with slynx"
 msgstr "viene con slynx"
 
-#: apps/slynxsys/pages/appearance.c:1406
-#, c-format
-msgid "Saved, but %d of your themes couldn't be changed."
-msgid_plural "Saved, but %d of your themes couldn't be changed."
-msgstr[0] "Guardado, pero %d de tus temas no pudieron cambiarse."
-msgstr[1] "Guardado, pero %d de tus temas no pudieron cambiarse."
-
-#: apps/slynxsys/pages/appearance.c:1410
-msgid "Saved, in all your themes too: every slynx program changes now."
-msgstr ""
-"Guardado, también en todos tus temas: todos los programas de slynx cambian "
-"ahora."
-
-#: apps/slynxsys/pages/appearance.c:1446
+#: apps/slynxsys/pages/appearance.c:1733
 msgid "Couldn't write ~/.config/slynx/touch."
 msgstr "No se pudo escribir ~/.config/slynx/touch."
 
-#: apps/slynxsys/pages/appearance.c:1480
+#: apps/slynxsys/pages/appearance.c:1767
 msgid "Bar"
 msgstr "Barra"
 
-#: apps/slynxsys/pages/appearance.c:1481
+#: apps/slynxsys/pages/appearance.c:1768
 msgid "slynxbar settings …"
 msgstr "ajustes de slynxbar …"
 
-#: apps/slynxsys/pages/appearance.c:1484 apps/slynxsys/pages/appearance.c:1634
+#: apps/slynxsys/pages/appearance.c:1771 apps/slynxsys/pages/appearance.c:1930
 msgid "Windows"
 msgstr "Ventanas"
 
-#: apps/slynxsys/pages/appearance.c:1485
+#: apps/slynxsys/pages/appearance.c:1772
 msgid ""
 "Snap: a window let go at the left or right edge takes that half, at the top "
 "all"
@@ -7838,11 +7837,11 @@ msgstr ""
 "Snap: una ventana soltada en el borde izquierdo o derecho ocupa esa mitad, "
 "en la parte superior, toda la pantalla"
 
-#: apps/slynxsys/pages/appearance.c:1490
+#: apps/slynxsys/pages/appearance.c:1777
 msgid "Games draw straight to the screen"
 msgstr "Los juegos se dibujan directamente en la pantalla"
 
-#: apps/slynxsys/pages/appearance.c:1494
+#: apps/slynxsys/pages/appearance.c:1781
 msgid ""
 "The compositor stands aside while a game (or a video) is fullscreen: no "
 "extra frame of delay, its own frame rate, FreeSync where the screen has it. "
@@ -7853,36 +7852,36 @@ msgstr ""
 "refresco, FreeSync donde la pantalla lo permita. El resto de las ventanas "
 "siguen con composición."
 
-#: apps/slynxsys/pages/appearance.c:1497
+#: apps/slynxsys/pages/appearance.c:1784
 msgid "Switching away minimises it"
 msgstr "Al cambiar de ventana, se minimiza"
 
-#: apps/slynxsys/pages/appearance.c:1502 apps/slynxsys/pages/framecap.c:266
+#: apps/slynxsys/pages/appearance.c:1789 apps/slynxsys/pages/framecap.c:266
 #: apps/slynxsys/pages/pages.c:94
 msgid "Frame rate limit"
 msgstr "Límite de tasa de refresco"
 
-#: apps/slynxsys/pages/appearance.c:1505
+#: apps/slynxsys/pages/appearance.c:1792
 msgid "Limit how often windows draw"
 msgstr "Limita la frecuencia con la que se dibujan las ventanas"
 
-#: apps/slynxsys/pages/appearance.c:1508 apps/slynxsys/pages/appearance.c:1511
+#: apps/slynxsys/pages/appearance.c:1795 apps/slynxsys/pages/appearance.c:1798
 msgid "/s"
 msgstr "/s"
 
-#: apps/slynxsys/pages/appearance.c:1510
+#: apps/slynxsys/pages/appearance.c:1797
 msgid "The window you work in"
 msgstr "La ventana en la que trabajas"
 
-#: apps/slynxsys/pages/appearance.c:1513
+#: apps/slynxsys/pages/appearance.c:1800
 msgid "Windows behind it"
 msgstr "Ventanas detrás de ella"
 
-#: apps/slynxsys/pages/appearance.c:1514
+#: apps/slynxsys/pages/appearance.c:1801
 msgid "Games too (fullscreen, and the direct list)"
 msgstr "También juegos (en pantalla completa y la lista directa)"
 
-#: apps/slynxsys/pages/appearance.c:1518
+#: apps/slynxsys/pages/appearance.c:1805
 msgid ""
 "Programs wait for their turn before they draw, so the graphics chip and the "
 "processor stay cooler. Nothing is lost, only fewer pictures."
@@ -7891,7 +7890,7 @@ msgstr ""
 "el procesador se mantienen más frescos. No se pierde nada, solo hay menos "
 "imágenes."
 
-#: apps/slynxsys/pages/appearance.c:1524
+#: apps/slynxsys/pages/appearance.c:1811
 msgid ""
 "Needs slynxcap, a small, highly experimental Xorg module built for the Xorg "
 "that runs. It isn't loaded."
@@ -7899,220 +7898,236 @@ msgstr ""
 "Requiere slynxcap, un módulo de Xorg pequeño y muy experimental creado para "
 "el Xorg que se está ejecutando. No está cargado."
 
-#: apps/slynxsys/pages/appearance.c:1525
+#: apps/slynxsys/pages/appearance.c:1812
 msgid "System → Frame rate limit"
 msgstr "Sistema → Límite de tasa de refresco"
 
-#: apps/slynxsys/pages/appearance.c:1541 apps/slynxsys/pages/docs.c:959
+#: apps/slynxsys/pages/appearance.c:1828 apps/slynxsys/pages/docs.c:959
 #: apps/slynxsys/pages/pages.c:90
 msgid "Themes"
 msgstr "Temas"
 
-#: apps/slynxsys/pages/appearance.c:1541 apps/slynxsys/pages/appearance.c:1736
+#: apps/slynxsys/pages/appearance.c:1828 apps/slynxsys/pages/appearance.c:2032
 msgid "Fonts"
 msgstr "Fuentes"
 
-#: apps/slynxsys/pages/appearance.c:1541 apps/slynxsys/pages/power.c:384
+#: apps/slynxsys/pages/appearance.c:1828 apps/slynxsys/pages/power.c:384
 #: apps/slynxsys/pages/screen.c:615
 msgid "Screen"
 msgstr "Pantalla"
 
-#: apps/slynxsys/pages/appearance.c:1541 apps/slynxsys/pages/workspaces.c:516
+#: apps/slynxsys/pages/appearance.c:1828 apps/slynxsys/pages/workspaces.c:516
 #: apps/slynxsys/pages/programs.c:972
 msgid "Workspaces"
 msgstr "Espacios de trabajo"
 
-#: apps/slynxsys/pages/appearance.c:1541
+#: apps/slynxsys/pages/appearance.c:1828
 msgid "Touch"
 msgstr "Touch"
 
-#: apps/slynxsys/pages/appearance.c:1541 apps/slynxsys/pages/appearance.c:1793
+#: apps/slynxsys/pages/appearance.c:1828 apps/slynxsys/pages/appearance.c:2089
 msgid "Language & locale"
 msgstr "Idioma y región"
 
-#: apps/slynxsys/pages/appearance.c:1551
+#: apps/slynxsys/pages/appearance.c:1838
 msgid "a name"
 msgstr "un nombre"
 
-#: apps/slynxsys/pages/appearance.c:1557 apps/slynxsys/pages/appearance.c:1573
-#: apps/slynxsys/pages/appearance.c:1604 apps/slynxsys/pages/appearance.c:1611
-#: apps/slynxsys/pages/appearance.c:1643 apps/slynxsys/pages/appearance.c:1724
+#: apps/slynxsys/pages/appearance.c:1844 apps/slynxsys/pages/appearance.c:1869
+#: apps/slynxsys/pages/appearance.c:1900 apps/slynxsys/pages/appearance.c:1907
+#: apps/slynxsys/pages/appearance.c:1939 apps/slynxsys/pages/appearance.c:2020
 msgid "↺"
 msgstr "↺"
 
-#: apps/slynxsys/pages/appearance.c:1560
+#: apps/slynxsys/pages/appearance.c:1847
 msgid "A name, by chance"
 msgstr "Un nombre, por casualidad"
 
-#: apps/slynxsys/pages/appearance.c:1562
+#: apps/slynxsys/pages/appearance.c:1849
 msgid "or create new"
 msgstr "o crear uno nuevo"
 
-#: apps/slynxsys/pages/appearance.c:1568 apps/slynxsys/pages/terminal.c:735
+#: apps/slynxsys/pages/appearance.c:1852
+msgid "made by"
+msgstr "hecho por"
+
+#: apps/slynxsys/pages/appearance.c:1854
+msgid "one line about it"
+msgstr "una línea sobre él"
+
+#: apps/slynxsys/pages/appearance.c:1857
+msgid "A line about it, by chance"
+msgstr "Una línea sobre él, al azar"
+
+#: apps/slynxsys/pages/appearance.c:1860
+msgid "Theme info"
+msgstr "Sobre el tema"
+
+#: apps/slynxsys/pages/appearance.c:1864 apps/slynxsys/pages/terminal.c:726
 msgid "Dark"
 msgstr "Oscuro"
 
-#: apps/slynxsys/pages/appearance.c:1568 apps/slynxsys/pages/terminal.c:736
+#: apps/slynxsys/pages/appearance.c:1864 apps/slynxsys/pages/terminal.c:727
 msgid "Light"
 msgstr "Claro"
 
-#: apps/slynxsys/pages/appearance.c:1569
+#: apps/slynxsys/pages/appearance.c:1865
 msgid "Tone"
 msgstr "Tono"
 
-#: apps/slynxsys/pages/appearance.c:1576
+#: apps/slynxsys/pages/appearance.c:1872
 msgid "Your colour"
 msgstr "Tu color"
 
-#: apps/slynxsys/pages/appearance.c:1579
+#: apps/slynxsys/pages/appearance.c:1875
 msgid "Harmony"
 msgstr "Armonía"
 
-#: apps/slynxsys/pages/appearance.c:1582 apps/slynxsys/pages/terminal.c:726
+#: apps/slynxsys/pages/appearance.c:1878 apps/slynxsys/pages/terminal.c:717
 msgid "Mono"
 msgstr "Mono"
 
-#: apps/slynxsys/pages/appearance.c:1582 apps/slynxsys/pages/terminal.c:726
+#: apps/slynxsys/pages/appearance.c:1878 apps/slynxsys/pages/terminal.c:717
 msgid "Analogous"
 msgstr "Análogos"
 
-#: apps/slynxsys/pages/appearance.c:1582 apps/slynxsys/pages/terminal.c:726
+#: apps/slynxsys/pages/appearance.c:1878 apps/slynxsys/pages/terminal.c:717
 msgid "Complementary"
 msgstr "Complementarios"
 
-#: apps/slynxsys/pages/appearance.c:1582 apps/slynxsys/pages/terminal.c:726
+#: apps/slynxsys/pages/appearance.c:1878 apps/slynxsys/pages/terminal.c:717
 msgid "Split"
 msgstr "Divididos"
 
-#: apps/slynxsys/pages/appearance.c:1582 apps/slynxsys/pages/terminal.c:726
+#: apps/slynxsys/pages/appearance.c:1878 apps/slynxsys/pages/terminal.c:717
 msgid "Triadic"
 msgstr "Triádicos"
 
-#: apps/slynxsys/pages/appearance.c:1582 apps/slynxsys/pages/terminal.c:726
+#: apps/slynxsys/pages/appearance.c:1878 apps/slynxsys/pages/terminal.c:717
 msgid "Tetradic"
 msgstr "Tetrádicos"
 
-#: apps/slynxsys/pages/appearance.c:1591 apps/slynxsys/pages/control.c:258
-#: apps/slynxsys/pages/defaults.c:258 apps/slynxsys/pages/vault.c:822
+#: apps/slynxsys/pages/appearance.c:1887 apps/slynxsys/pages/control.c:258
+#: apps/slynxsys/pages/defaults.c:337 apps/slynxsys/pages/vault.c:822
 #: apps/slynxsys/pages/menu.c:709 apps/slynxsys/pages/programs.c:603
 #: apps/slynxsys/pages/programs.c:630 apps/slynxsys/pages/programs.c:663
 #: apps/slynxsys/pages/programs.c:733 apps/slynxsys/pages/programs.c:805
-#: apps/slynxsys/pages/programs.c:1878 apps/slynxsys/pages/terminal.c:804
-#: apps/slynxsys/pages/terminal.c:923
+#: apps/slynxsys/pages/programs.c:1878 apps/slynxsys/pages/terminal.c:791
+#: apps/slynxsys/pages/terminal.c:915
 msgid "Desktop"
 msgstr "Escritorio"
 
-#: apps/slynxsys/pages/appearance.c:1593
+#: apps/slynxsys/pages/appearance.c:1889
 msgid "Solid"
 msgstr "Sólido"
 
-#: apps/slynxsys/pages/appearance.c:1593
+#: apps/slynxsys/pages/appearance.c:1889
 msgid "Gradient ↕"
 msgstr "Degradado ↕"
 
-#: apps/slynxsys/pages/appearance.c:1593
+#: apps/slynxsys/pages/appearance.c:1889
 msgid "Gradient ↔"
 msgstr "Degradado ↔"
 
-#: apps/slynxsys/pages/appearance.c:1613 apps/slynxsys/pages/appearance.c:1726
+#: apps/slynxsys/pages/appearance.c:1909 apps/slynxsys/pages/appearance.c:2022
 msgid "→"
 msgstr "→"
 
-#: apps/slynxsys/pages/appearance.c:1624
+#: apps/slynxsys/pages/appearance.c:1920
 msgid "Strength"
 msgstr "Intensidad"
 
-#: apps/slynxsys/pages/appearance.c:1625
+#: apps/slynxsys/pages/appearance.c:1921
 msgid "In the theme's colours"
 msgstr "En los colores del tema"
 
-#: apps/slynxsys/pages/appearance.c:1636
+#: apps/slynxsys/pages/appearance.c:1932
 msgid "None (grey)"
 msgstr "Ninguno (gris)"
 
-#: apps/slynxsys/pages/appearance.c:1636
+#: apps/slynxsys/pages/appearance.c:1932
 msgid "Colour 1"
 msgstr "Color 1"
 
-#: apps/slynxsys/pages/appearance.c:1636
+#: apps/slynxsys/pages/appearance.c:1932
 msgid "Colour 2"
 msgstr "Color 2"
 
-#: apps/slynxsys/pages/appearance.c:1636
+#: apps/slynxsys/pages/appearance.c:1932
 msgid "Colour 3"
 msgstr "Color 3"
 
-#: apps/slynxsys/pages/appearance.c:1637
+#: apps/slynxsys/pages/appearance.c:1933
 msgid "Tint"
 msgstr "Tinte"
 
-#: apps/slynxsys/pages/appearance.c:1650 apps/slynxsys/pages/programs.c:1414
+#: apps/slynxsys/pages/appearance.c:1946 apps/slynxsys/pages/programs.c:1414
 #: apps/slynxsys/pages/terminal.c:38
 msgid "Background"
 msgstr "Fondo"
 
-#: apps/slynxsys/pages/appearance.c:1650
+#: apps/slynxsys/pages/appearance.c:1946
 msgid "Dark background"
 msgstr "Fondo oscuro"
 
-#: apps/slynxsys/pages/appearance.c:1650
+#: apps/slynxsys/pages/appearance.c:1946
 msgid "Fields, lines"
 msgstr "Campos, líneas"
 
-#: apps/slynxsys/pages/appearance.c:1651
+#: apps/slynxsys/pages/appearance.c:1947
 msgid "Quieter text"
 msgstr "Texto más tenue"
 
-#: apps/slynxsys/pages/appearance.c:1651
+#: apps/slynxsys/pages/appearance.c:1947
 msgid "Danger"
 msgstr "Peligro"
 
-#: apps/slynxsys/pages/appearance.c:1651
+#: apps/slynxsys/pages/appearance.c:1947
 msgid "Fine"
 msgstr "Fino"
 
-#: apps/slynxsys/pages/appearance.c:1668
+#: apps/slynxsys/pages/appearance.c:1964
 msgid "Corners"
 msgstr "Esquinas"
 
-#: apps/slynxsys/pages/appearance.c:1668
+#: apps/slynxsys/pages/appearance.c:1964
 msgid "Borders"
 msgstr "Bordes"
 
-#: apps/slynxsys/pages/appearance.c:1668
+#: apps/slynxsys/pages/appearance.c:1964
 msgid "Padding"
 msgstr "Relleno"
 
-#: apps/slynxsys/pages/appearance.c:1668
+#: apps/slynxsys/pages/appearance.c:1964
 msgid "Spacing"
 msgstr "Espaciado"
 
-#: apps/slynxsys/pages/appearance.c:1675 apps/slynxsys/pages/workspaces.c:542
+#: apps/slynxsys/pages/appearance.c:1971 apps/slynxsys/pages/workspaces.c:542
 #: apps/slynxsys/pages/programs.c:477 apps/slynxsys/pages/programs.c:1412
 msgid "px"
 msgstr "px"
 
-#: apps/slynxsys/pages/appearance.c:1682
+#: apps/slynxsys/pages/appearance.c:1978
 msgid "3D look"
 msgstr "aspecto 3D"
 
-#: apps/slynxsys/pages/appearance.c:1684
+#: apps/slynxsys/pages/appearance.c:1980
 msgid "Soft shadows under windows"
 msgstr "sombras suaves bajo las ventanas"
 
-#: apps/slynxsys/pages/appearance.c:1685
+#: apps/slynxsys/pages/appearance.c:1981
 msgid "Windows fade in and out"
 msgstr "las ventanas aparecen y desaparecen gradualmente"
 
-#: apps/slynxsys/pages/appearance.c:1687
+#: apps/slynxsys/pages/appearance.c:1983
 msgid "GTK theme"
 msgstr "tema GTK"
 
-#: apps/slynxsys/pages/appearance.c:1688
+#: apps/slynxsys/pages/appearance.c:1984
 msgid "Render slynx icons for GTK"
 msgstr "renderizar iconos de slynx para GTK"
 
-#: apps/slynxsys/pages/appearance.c:1689
+#: apps/slynxsys/pages/appearance.c:1985
 msgid ""
 "GTK and Qt can't colour slynx's icons: they get a coloured copy (about 4 "
 "MB), made again whenever the theme is saved. To see it: close the programs "
@@ -8126,36 +8141,36 @@ msgstr ""
 "KDE: su Settings → Theme → slynx. Firefox, Thunderbird y programas Electron "
 "(VS Code, Discord …) se pintan a sí mismos y solo usan modo claro u oscuro."
 
-#: apps/slynxsys/pages/appearance.c:1696 apps/slynxsys/pages/docs.c:924
+#: apps/slynxsys/pages/appearance.c:1992 apps/slynxsys/pages/docs.c:924
 #: apps/slynxsys/pages/pages.c:90
 msgid "Icons"
 msgstr "Iconos"
 
-#: apps/slynxsys/pages/appearance.c:1697
+#: apps/slynxsys/pages/appearance.c:1993
 msgid "Icons in title bars"
 msgstr "Iconos en las barras de título"
 
-#: apps/slynxsys/pages/appearance.c:1699
+#: apps/slynxsys/pages/appearance.c:1995
 msgid "slynx only"
 msgstr "solo slynx"
 
-#: apps/slynxsys/pages/appearance.c:1699
+#: apps/slynxsys/pages/appearance.c:1995
 msgid "slynx with backup"
 msgstr "slynx con copia de seguridad"
 
-#: apps/slynxsys/pages/appearance.c:1699
+#: apps/slynxsys/pages/appearance.c:1995
 msgid "Custom"
 msgstr "Personalizado"
 
-#: apps/slynxsys/pages/appearance.c:1708
+#: apps/slynxsys/pages/appearance.c:2004
 msgid "your own: an archive's path, or drop it here"
 msgstr "el tuyo: la ruta de un archivo, o suéltalo aquí"
 
-#: apps/slynxsys/pages/appearance.c:1738
+#: apps/slynxsys/pages/appearance.c:2034
 msgid "Headings"
 msgstr "Encabezados"
 
-#: apps/slynxsys/pages/appearance.c:1739
+#: apps/slynxsys/pages/appearance.c:2035
 msgid ""
 "Small text (labels, hints) takes the normal font, a bit smaller. The "
 "terminal's font is on Desktop → Terminal."
@@ -8163,59 +8178,59 @@ msgstr ""
 "el texto pequeño (etiquetas, pistas) usa la fuente normal, un poco más "
 "pequeña. La fuente de la terminal está en Desktop → Terminal."
 
-#: apps/slynxsys/pages/appearance.c:1743
+#: apps/slynxsys/pages/appearance.c:2039
 msgid "Bigger"
 msgstr "Más grande"
 
-#: apps/slynxsys/pages/appearance.c:1743
+#: apps/slynxsys/pages/appearance.c:2039
 msgid "Biggest"
 msgstr "Más grande aún"
 
-#: apps/slynxsys/pages/appearance.c:1744
+#: apps/slynxsys/pages/appearance.c:2040
 msgid "Title bars"
 msgstr "Barras de título"
 
-#: apps/slynxsys/pages/appearance.c:1748
+#: apps/slynxsys/pages/appearance.c:2044
 msgid "How text is drawn"
 msgstr "cómo se dibuja el texto"
 
-#: apps/slynxsys/pages/appearance.c:1749
+#: apps/slynxsys/pages/appearance.c:2045
 msgid "Smooth edges (antialiasing)"
 msgstr "bordes suaves (antialiasing)"
 
-#: apps/slynxsys/pages/appearance.c:1751
+#: apps/slynxsys/pages/appearance.c:2047
 msgid "Slight"
 msgstr "Ligero"
 
-#: apps/slynxsys/pages/appearance.c:1751
+#: apps/slynxsys/pages/appearance.c:2047
 msgid "Full"
 msgstr "Completo"
 
-#: apps/slynxsys/pages/appearance.c:1752
+#: apps/slynxsys/pages/appearance.c:2048
 msgid "Hinting"
 msgstr "Hinting"
 
-#: apps/slynxsys/pages/appearance.c:1754
+#: apps/slynxsys/pages/appearance.c:2050
 msgid "RGB"
 msgstr "RGB"
 
-#: apps/slynxsys/pages/appearance.c:1754
+#: apps/slynxsys/pages/appearance.c:2050
 msgid "BGR"
 msgstr "BGR"
 
-#: apps/slynxsys/pages/appearance.c:1754
+#: apps/slynxsys/pages/appearance.c:2050
 msgid "Vertical RGB"
 msgstr "RGB vertical"
 
-#: apps/slynxsys/pages/appearance.c:1754
+#: apps/slynxsys/pages/appearance.c:2050
 msgid "Vertical BGR"
 msgstr "BGR vertical"
 
-#: apps/slynxsys/pages/appearance.c:1755
+#: apps/slynxsys/pages/appearance.c:2051
 msgid "Subpixel order"
 msgstr "orden de subpíxel"
 
-#: apps/slynxsys/pages/appearance.c:1756
+#: apps/slynxsys/pages/appearance.c:2052
 msgid ""
 "pt sizes grow with the scale; px sizes stay exact, so bitmap fonts like "
 "Terminus stay crisp. Subpixel order: None draws grey edges, the others "
@@ -8230,39 +8245,39 @@ msgstr ""
 "los de GTK lo mantienen vivo): slynx lo transmite a través de fontconfig, "
 "Xft y los ajustes de GTK y Qt."
 
-#: apps/slynxsys/pages/appearance.c:1774
+#: apps/slynxsys/pages/appearance.c:2070
 msgid "Touch screen"
 msgstr "Pantalla táctil"
 
-#: apps/slynxsys/pages/appearance.c:1775
+#: apps/slynxsys/pages/appearance.c:2071
 msgid "Touch mode: bigger rows and buttons, for fingers"
 msgstr "Modo táctil: filas y botones más grandes, para dedos"
 
-#: apps/slynxsys/pages/appearance.c:1776
+#: apps/slynxsys/pages/appearance.c:2072
 msgid "Long-press"
 msgstr "Pulsación larga"
 
-#: apps/slynxsys/pages/appearance.c:1776
+#: apps/slynxsys/pages/appearance.c:2072
 msgid "ms"
 msgstr "ms"
 
-#: apps/slynxsys/pages/appearance.c:1779
+#: apps/slynxsys/pages/appearance.c:2075
 msgid "Bottom right"
 msgstr "Abajo a la derecha"
 
-#: apps/slynxsys/pages/appearance.c:1779
+#: apps/slynxsys/pages/appearance.c:2075
 msgid "Bottom left"
 msgstr "Abajo a la izquierda"
 
-#: apps/slynxsys/pages/appearance.c:1780
+#: apps/slynxsys/pages/appearance.c:2076
 msgid "Handle"
 msgstr "Handle"
 
-#: apps/slynxsys/pages/appearance.c:1782
+#: apps/slynxsys/pages/appearance.c:2078
 msgid "Two-finger tap: a middle-click (open in a new window …)"
 msgstr "Toque con dos dedos: un clic central (abrir en una ventana nueva …)"
 
-#: apps/slynxsys/pages/appearance.c:1783
+#: apps/slynxsys/pages/appearance.c:2079
 msgid ""
 "A finger always works in slynx: a tap is a click, a swipe scrolls (and "
 "glides on), holding a finger still gives what a right-click gives, its menu, "
@@ -8281,35 +8296,35 @@ msgstr ""
 "handle redondo se sitúa en una esquina inferior de cada ventana: tócalo para "
 "slynxcontrol (lo que abre la tecla Super), mantenlo para slynxbar."
 
-#: apps/slynxsys/pages/appearance.c:1805
+#: apps/slynxsys/pages/appearance.c:2101
 msgid "a locale"
 msgstr "una configuración regional"
 
-#: apps/slynxsys/pages/appearance.c:1807
+#: apps/slynxsys/pages/appearance.c:2103
 msgid "Locale"
 msgstr "Configuración regional"
 
-#: apps/slynxsys/pages/appearance.c:1816
+#: apps/slynxsys/pages/appearance.c:2112
 msgid "As the locale (else English)"
 msgstr "Como la configuración regional (si no, inglés)"
 
-#: apps/slynxsys/pages/appearance.c:1824
+#: apps/slynxsys/pages/appearance.c:2120
 msgid "slynx speaks"
 msgstr "slynx habla"
 
-#: apps/slynxsys/pages/appearance.c:1827
+#: apps/slynxsys/pages/appearance.c:2123
 msgid "In the locale's language"
 msgstr "En el idioma de la configuración regional"
 
-#: apps/slynxsys/pages/appearance.c:1827
+#: apps/slynxsys/pages/appearance.c:2123
 msgid "In slynx's language"
 msgstr "En el idioma de slynx"
 
-#: apps/slynxsys/pages/appearance.c:1832
+#: apps/slynxsys/pages/appearance.c:2128
 msgid "More languages…"
 msgstr "Más idiomas…"
 
-#: apps/slynxsys/pages/appearance.c:1839
+#: apps/slynxsys/pages/appearance.c:2135
 msgid ""
 "The locale: how dates, numbers, paper, units, money, phone numbers and "
 "addresses look, in every program of the session (from the next login). The "
@@ -8330,13 +8345,13 @@ msgstr ""
 "slynx en GitHub. Importar…: un .po o .mo que alguien te haya dado. Se "
 "comprueban ambos, luego el tuyo."
 
-#: apps/slynxsys/pages/appearance.c:1887
+#: apps/slynxsys/pages/appearance.c:2183
 #, c-format
 msgid "%s is the desktop picture here now: Save keeps it."
 msgstr "%s es el fondo de escritorio actual: Guardar lo mantiene."
 
-#: apps/slynxsys/pages/appearance.c:1893 lib/w_preview.c:183
-#: lib/w_preview.c:196
+#: apps/slynxsys/pages/appearance.c:2189 lib/w_preview.c:197
+#: lib/w_preview.c:210
 msgid "Appearance"
 msgstr "Apariencia"
 
@@ -8373,7 +8388,7 @@ msgstr ""
 #: apps/slynxsys/pages/input.c:417 apps/slynxsys/pages/ssh.c:356
 #: apps/slynxsys/pages/ssh.c:373 apps/slynxsys/pages/ssh.c:882
 #: apps/slynxsys/pages/ssh.c:1082 apps/slynxsys/pages/ssh.c:1117
-#: apps/mail/main.c:2431
+#: apps/mail/main.c:2485
 msgid "Remove"
 msgstr "Eliminar"
 
@@ -8580,7 +8595,7 @@ msgstr "Programa"
 msgid "or any command, then Enter"
 msgstr "o cualquier comando, luego Intro"
 
-#: apps/slynxsys/pages/autostart.c:306 apps/slynxsys/pages/terminal.c:814
+#: apps/slynxsys/pages/autostart.c:306 apps/slynxsys/pages/terminal.c:801
 msgid "Command"
 msgstr "Comando"
 
@@ -8633,7 +8648,7 @@ msgstr "Guardado: se iniciará en tu próximo inicio de sesión."
 #: apps/slynxsys/pages/pages.c:97 apps/slynxsys/pages/power.c:447
 #: apps/slynxsys/pages/programs.c:1925 apps/slynxsys/pages/sensors.c:223
 #: apps/slynxsys/pages/services.c:195 apps/slynxsys/pages/sound.c:292
-#: lib/apps.c:34 lib/w_preview.c:183
+#: lib/apps.c:34 lib/w_preview.c:197
 msgid "System"
 msgstr "Sistema"
 
@@ -8678,7 +8693,7 @@ msgstr "Anclado a slynxcontrol"
 #: apps/slynxsys/pages/control.c:236 apps/slynxsys/pages/docs.c:863
 #: apps/slynxsys/pages/docs.c:945 apps/slynxsys/pages/menu.c:613
 #: apps/slynxsys/pages/pages.c:89 apps/slynxsys/pages/programs.c:538
-#: apps/slynxsys/pages/programs.c:1907 lib/w_preview.c:183
+#: apps/slynxsys/pages/programs.c:1907 lib/w_preview.c:197
 msgid "Programs"
 msgstr "Programas"
 
@@ -8698,54 +8713,66 @@ msgstr "No se pudo escribir en ~/.config/slynx/control.conf."
 msgid "slynxcontrol"
 msgstr "slynxcontrol"
 
-#: apps/slynxsys/pages/defaults.c:44
+#: apps/slynxsys/pages/defaults.c:73
 msgid "Text and code"
 msgstr "Texto y código"
 
-#: apps/slynxsys/pages/defaults.c:44
+#: apps/slynxsys/pages/defaults.c:73
 msgid "Web browser"
 msgstr "Navegador web"
 
-#: apps/slynxsys/pages/defaults.c:44
+#: apps/slynxsys/pages/defaults.c:73
 msgid "Mail"
 msgstr "Correo"
 
-#: apps/slynxsys/pages/defaults.c:44
+#: apps/slynxsys/pages/defaults.c:73
 msgid "Calendar"
 msgstr "Calendario"
 
-#: apps/slynxsys/pages/defaults.c:44 apps/slynxsys/pages/terminal.c:923
+#: apps/slynxsys/pages/defaults.c:73 apps/slynxsys/pages/terminal.c:915
 msgid "Terminal"
 msgstr "Terminal"
 
-#: apps/slynxsys/pages/defaults.c:45
+#: apps/slynxsys/pages/defaults.c:74
 msgid "Videos"
 msgstr "Vídeos"
 
-#: apps/slynxsys/pages/defaults.c:45 apps/slynxsys/pages/docs.c:866
+#: apps/slynxsys/pages/defaults.c:74 apps/slynxsys/pages/docs.c:866
 #: apps/slynxsys/pages/menu.c:359 apps/slynxsys/pages/programs.c:976
 msgid "Music"
 msgstr "Música"
 
-#: apps/slynxsys/pages/defaults.c:45
+#: apps/slynxsys/pages/defaults.c:74
 msgid "PDF"
 msgstr "PDF"
 
-#: apps/slynxsys/pages/defaults.c:94
+#: apps/slynxsys/pages/defaults.c:75
+msgid "Documents"
+msgstr "Documentos"
+
+#: apps/slynxsys/pages/defaults.c:75
+msgid "Spreadsheets"
+msgstr "Hojas de cálculo"
+
+#: apps/slynxsys/pages/defaults.c:75
+msgid "Presentations"
+msgstr "Presentaciones"
+
+#: apps/slynxsys/pages/defaults.c:125
 msgid "Not chosen"
 msgstr "No elegido"
 
-#: apps/slynxsys/pages/defaults.c:97 apps/slynxsys/pages/programs.c:1633
+#: apps/slynxsys/pages/defaults.c:128 apps/slynxsys/pages/programs.c:1633
 msgid "Other…"
 msgstr "Otro…"
 
-#: apps/slynxsys/pages/defaults.c:128 apps/slynxsys/pages/keys.c:215
+#: apps/slynxsys/pages/defaults.c:159 apps/slynxsys/pages/keys.c:215
 #: apps/slynxsys/pages/keys.c:277
 #, c-format
 msgid "%s; Apply keeps it."
 msgstr "%s; Aplicar lo mantiene."
 
-#: apps/slynxsys/pages/defaults.c:177
+#: apps/slynxsys/pages/defaults.c:233
 msgid ""
 "What a double click opens, by kind. Your own choice always wins over "
 "slynx's. Other…: any program."
@@ -8753,15 +8780,19 @@ msgstr ""
 "Qué abre un doble clic, por tipo. Tu elección siempre gana a la de slynx. "
 "Otro…: cualquier programa."
 
-#: apps/slynxsys/pages/defaults.c:182
+#: apps/slynxsys/pages/defaults.c:238
 msgid "Everyday"
 msgstr "Cada día"
 
-#: apps/slynxsys/pages/defaults.c:185
+#: apps/slynxsys/pages/defaults.c:241
 msgid "Media"
 msgstr "Multimedia"
 
-#: apps/slynxsys/pages/defaults.c:251
+#: apps/slynxsys/pages/defaults.c:243 lib/apps.c:34
+msgid "Office"
+msgstr "Oficina"
+
+#: apps/slynxsys/pages/defaults.c:330
 msgid ""
 "Couldn't save it (~/.config/mimeapps.list, or slynx's defaults for the "
 "terminal)."
@@ -8769,15 +8800,15 @@ msgstr ""
 "No se pudo guardar (~/.config/mimeapps.list, o los valores por defecto de "
 "slynx para la terminal)."
 
-#: apps/slynxsys/pages/defaults.c:253
+#: apps/slynxsys/pages/defaults.c:332
 msgid "Saved: a double click opens them so now."
 msgstr "Guardado: ahora un doble clic los abre."
 
-#: apps/slynxsys/pages/defaults.c:253 apps/slynxsys/pages/framecap.c:235
+#: apps/slynxsys/pages/defaults.c:332 apps/slynxsys/pages/framecap.c:235
 msgid "Nothing changed."
 msgstr "No hubo cambios."
 
-#: apps/slynxsys/pages/defaults.c:258
+#: apps/slynxsys/pages/defaults.c:337
 msgid "Default programs"
 msgstr "Programas por defecto"
 
@@ -9257,7 +9288,7 @@ msgstr "%s (falta)"
 msgid "Keyboard"
 msgstr "Teclado"
 
-#: apps/slynxsys/pages/input.c:385 apps/slynxsys/pages/terminal.c:837
+#: apps/slynxsys/pages/input.c:385 apps/slynxsys/pages/terminal.c:824
 msgid "Mouse"
 msgstr "Ratón"
 
@@ -10001,7 +10032,7 @@ msgid "The usual keys"
 msgstr "Las teclas habituales"
 
 #: apps/slynxsys/pages/keys.c:538 apps/slynxsys/pages/terminal.c:137
-#: apps/slynxsys/pages/terminal.c:721 apps/slynxsys/pages/terminal.c:912
+#: apps/slynxsys/pages/terminal.c:712 apps/slynxsys/pages/terminal.c:904
 msgid "Your own"
 msgstr "Tuyo"
 
@@ -11949,7 +11980,7 @@ msgstr "Un documento nuevo"
 msgid "What was open last time"
 msgstr "Lo que estaba abierto la última vez"
 
-#: apps/slynxsys/pages/programs.c:617 apps/slynxsys/pages/terminal.c:824
+#: apps/slynxsys/pages/programs.c:617 apps/slynxsys/pages/terminal.c:811
 msgid "Opens with"
 msgstr "Abrir con"
 
@@ -12111,7 +12142,7 @@ msgstr "Una fortuna"
 msgid "The MOTD (/etc/motd)"
 msgstr "El MOTD (/etc/motd)"
 
-#: apps/slynxsys/pages/programs.c:780 apps/mail/main.c:390 apps/mail/main.c:391
+#: apps/slynxsys/pages/programs.c:780 apps/mail/main.c:391 apps/mail/main.c:392
 msgid "From"
 msgstr "De"
 
@@ -12358,7 +12389,7 @@ msgstr "Borde"
 msgid "Full length (else as long as what is on it, centred)"
 msgstr "Longitud completa (si no, tan larga como lo que contenga, centrada)"
 
-#: apps/slynxsys/pages/programs.c:1414 apps/slynxsys/pages/terminal.c:698
+#: apps/slynxsys/pages/programs.c:1414 apps/slynxsys/pages/terminal.c:689
 msgid "%"
 msgstr "%"
 
@@ -12472,7 +12503,8 @@ msgstr "Desplazar el título"
 msgid "Remember copied texts"
 msgstr "Recordar textos copiados"
 
-#: apps/slynxsys/pages/programs.c:1693 apps/slynxsys/pages/terminal.c:835
+#: apps/slynxsys/pages/programs.c:1693 apps/slynxsys/pages/terminal.c:822
+#: apps/mail/main.c:1367
 msgid "Keep"
 msgstr "Mantener"
 
@@ -12734,7 +12766,7 @@ msgstr "Rotación"
 msgid "XRandR shows no connected screen here."
 msgstr "XRandR no muestra ninguna pantalla conectada aquí."
 
-#: apps/slynxsys/pages/screen.c:646 apps/mail/main.c:1414
+#: apps/slynxsys/pages/screen.c:646 apps/mail/main.c:1456
 msgid "Keep it"
 msgstr "Mantener"
 
@@ -13351,7 +13383,7 @@ msgstr "Permitir entrada a un nuevo dispositivo (10 minutos)"
 msgid "Selection"
 msgstr "Selección"
 
-#: apps/slynxsys/pages/terminal.c:38 apps/slynxsys/pages/terminal.c:790
+#: apps/slynxsys/pages/terminal.c:38 apps/slynxsys/pages/terminal.c:777
 msgid "Cursor"
 msgstr "Cursor"
 
@@ -13431,7 +13463,7 @@ msgstr "Difícil de leer con este fondo"
 msgid "Colours in detail ▾"
 msgstr "Colores en detalle ▾"
 
-#: apps/slynxsys/pages/terminal.c:334 apps/slynxsys/pages/terminal.c:759
+#: apps/slynxsys/pages/terminal.c:334 apps/slynxsys/pages/terminal.c:746
 msgid "Colours in detail ▸"
 msgstr "Colores en detalle ▸"
 
@@ -13439,87 +13471,87 @@ msgstr "Colores en detalle ▸"
 msgid "The colours as they came."
 msgstr "Los colores tal cual llegaron."
 
-#: apps/slynxsys/pages/terminal.c:472
+#: apps/slynxsys/pages/terminal.c:463
 msgid "Couldn't write the terminal theme."
 msgstr "No se pudo escribir el tema de la terminal."
 
-#: apps/slynxsys/pages/terminal.c:479
+#: apps/slynxsys/pages/terminal.c:470
 #, c-format
 msgid "Saved as “%.200s”; Apply uses it."
 msgstr "Guardado como “%.200s”; Apply lo usará."
 
-#: apps/slynxsys/pages/terminal.c:488 apps/slynxsys/pages/terminal.c:590
+#: apps/slynxsys/pages/terminal.c:479 apps/slynxsys/pages/terminal.c:581
 msgid "My colours"
 msgstr "Mis colores"
 
-#: apps/slynxsys/pages/terminal.c:490
+#: apps/slynxsys/pages/terminal.c:481
 msgid "A name for these terminal colours:"
 msgstr "Un nombre para estos colores de la terminal:"
 
-#: apps/slynxsys/pages/terminal.c:543
+#: apps/slynxsys/pages/terminal.c:534
 msgid ""
 "Not imported: that isn't a terminal theme (key = value lines with colours)."
 msgstr ""
 "No se importó: eso no es un tema de terminal (líneas key = value con "
 "colores)."
 
-#: apps/slynxsys/pages/terminal.c:556
+#: apps/slynxsys/pages/terminal.c:547
 msgid "Couldn't import the terminal theme."
 msgstr "No se pudo importar el tema de la terminal."
 
-#: apps/slynxsys/pages/terminal.c:566
+#: apps/slynxsys/pages/terminal.c:557
 #, c-format
 msgid "Imported “%s”: shown now, Apply uses it."
 msgstr "Importado “%s”: se muestra ahora, Apply lo usará."
 
-#: apps/slynxsys/pages/terminal.c:598
+#: apps/slynxsys/pages/terminal.c:589
 msgid "Couldn't export the terminal theme."
 msgstr "No se pudo exportar el tema de la terminal."
 
-#: apps/slynxsys/pages/terminal.c:618
+#: apps/slynxsys/pages/terminal.c:609
 #, c-format
 msgid "“%s” deleted."
 msgstr "“%s” eliminado."
 
-#: apps/slynxsys/pages/terminal.c:618
+#: apps/slynxsys/pages/terminal.c:609
 #, c-format
 msgid "Couldn't delete “%s”."
 msgstr "No se pudo eliminar “%s”."
 
-#: apps/slynxsys/pages/terminal.c:632
+#: apps/slynxsys/pages/terminal.c:623
 #, c-format
 msgid "Delete the terminal theme “%s”?"
 msgstr "¿Eliminar el tema de la terminal “%s”?"
 
-#: apps/slynxsys/pages/terminal.c:660
+#: apps/slynxsys/pages/terminal.c:651
 msgid "no key"
 msgstr "sin clave"
 
-#: apps/slynxsys/pages/terminal.c:690
+#: apps/slynxsys/pages/terminal.c:681
 msgid "Looks"
 msgstr "Apariencia"
 
-#: apps/slynxsys/pages/terminal.c:690
+#: apps/slynxsys/pages/terminal.c:681
 msgid "Features"
 msgstr "Funciones"
 
-#: apps/slynxsys/pages/terminal.c:697
+#: apps/slynxsys/pages/terminal.c:688
 msgid "Font"
 msgstr "Fuente"
 
-#: apps/slynxsys/pages/terminal.c:698
+#: apps/slynxsys/pages/terminal.c:689
 msgid "Opacity"
 msgstr "Opacidad"
 
-#: apps/slynxsys/pages/terminal.c:704
+#: apps/slynxsys/pages/terminal.c:695
 msgid "Terminal theme"
 msgstr "Tema de la terminal"
 
-#: apps/slynxsys/pages/terminal.c:719
+#: apps/slynxsys/pages/terminal.c:710
 msgid "Code in these colours too (slynxedit, AIcoveSX, Compare)"
 msgstr "Código también en estos colores (slynxedit, AIcoveSX, Compare)"
 
-#: apps/slynxsys/pages/terminal.c:722
+#: apps/slynxsys/pages/terminal.c:713
 msgid ""
 "Turn the wheel: background, text and blue, magenta, cyan from a harmony; red "
 "and green stay the desktop theme's."
@@ -13527,35 +13559,31 @@ msgstr ""
 "Gira la rueda: fondo, texto y azul, magenta, cian de una armonía; rojo y "
 "verde se mantienen del tema del escritorio."
 
-#: apps/slynxsys/pages/terminal.c:742
-msgid "Another colour, by chance"
-msgstr "Otro color, por casualidad"
-
-#: apps/slynxsys/pages/terminal.c:751
+#: apps/slynxsys/pages/terminal.c:738
 msgid "Preview"
 msgstr "Vista previa"
 
-#: apps/slynxsys/pages/terminal.c:763
+#: apps/slynxsys/pages/terminal.c:750
 msgid "↺ As it came"
 msgstr "↺ Tal cual llegó"
 
-#: apps/slynxsys/pages/terminal.c:792
+#: apps/slynxsys/pages/terminal.c:779
 msgid "Full cell"
 msgstr "Celda completa"
 
-#: apps/slynxsys/pages/terminal.c:792
+#: apps/slynxsys/pages/terminal.c:779
 msgid "Thin line"
 msgstr "Línea fina"
 
-#: apps/slynxsys/pages/terminal.c:792
+#: apps/slynxsys/pages/terminal.c:779
 msgid "Underline"
 msgstr "Subrayado"
 
-#: apps/slynxsys/pages/terminal.c:794
+#: apps/slynxsys/pages/terminal.c:781
 msgid "Blinks"
 msgstr "Parpadeo"
 
-#: apps/slynxsys/pages/terminal.c:795
+#: apps/slynxsys/pages/terminal.c:782
 msgid ""
 "A program can ask for another one while it runs (vim: a thin line while you "
 "type)."
@@ -13563,23 +13591,23 @@ msgstr ""
 "Un programa puede pedir otro mientras se ejecuta (vim: una línea fina "
 "mientras escribes)."
 
-#: apps/slynxsys/pages/terminal.c:797
+#: apps/slynxsys/pages/terminal.c:784
 msgid "Show the program that runs (ssh user@host, mc, tmux)"
 msgstr "Mostrar el programa que se ejecuta (ssh user@host, mc, tmux)"
 
-#: apps/slynxsys/pages/terminal.c:804
+#: apps/slynxsys/pages/terminal.c:791
 msgid "A folder…"
 msgstr "Una carpeta…"
 
-#: apps/slynxsys/pages/terminal.c:805
+#: apps/slynxsys/pages/terminal.c:792
 msgid "Start in"
 msgstr "Iniciar en"
 
-#: apps/slynxsys/pages/terminal.c:809
+#: apps/slynxsys/pages/terminal.c:796
 msgid "Own start command"
 msgstr "Comando de inicio propio"
 
-#: apps/slynxsys/pages/terminal.c:816
+#: apps/slynxsys/pages/terminal.c:803
 msgid ""
 "Instead of your shell: bash -l, tmux new -A -s main, ssh myserver … A "
 "program asked for (ssh from slynxsys, an update in a terminal) still starts "
@@ -13589,19 +13617,19 @@ msgstr ""
 "programa que se solicitó (ssh desde slynxsys, una actualización en una "
 "terminal) sigue iniciando ese programa."
 
-#: apps/slynxsys/pages/terminal.c:821
+#: apps/slynxsys/pages/terminal.c:808
 msgid "System → Keys"
 msgstr "System → Keys"
 
-#: apps/slynxsys/pages/terminal.c:826
+#: apps/slynxsys/pages/terminal.c:813
 msgid "Suggestions"
 msgstr "Sugerencias"
 
-#: apps/slynxsys/pages/terminal.c:827
+#: apps/slynxsys/pages/terminal.c:814
 msgid "Suggestions as you type"
 msgstr "Sugerencias mientras escribes"
 
-#: apps/slynxsys/pages/terminal.c:828
+#: apps/slynxsys/pages/terminal.c:815
 msgid ""
 "bash only. The rest of a command, quiet after the cursor: from what you "
 "typed in that window, your bash history, then slynx's list. → takes it; it's "
@@ -13611,27 +13639,27 @@ msgstr ""
 "escribiste en esa ventana, tu historial de bash, luego la lista de slynx. → "
 "lo toma; nunca se ejecuta. Para ventanas abiertas tras Aplicar."
 
-#: apps/slynxsys/pages/terminal.c:831
+#: apps/slynxsys/pages/terminal.c:818
 msgid "Scrollback"
 msgstr "Scrollback"
 
-#: apps/slynxsys/pages/terminal.c:833
+#: apps/slynxsys/pages/terminal.c:820
 msgid "5 000 lines"
 msgstr "5 000 líneas"
 
-#: apps/slynxsys/pages/terminal.c:833
+#: apps/slynxsys/pages/terminal.c:820
 msgid "10 000 lines"
 msgstr "10 000 líneas"
 
-#: apps/slynxsys/pages/terminal.c:833
+#: apps/slynxsys/pages/terminal.c:820
 msgid "20 000 lines"
 msgstr "20 000 líneas"
 
-#: apps/slynxsys/pages/terminal.c:834
+#: apps/slynxsys/pages/terminal.c:821
 msgid "50 000 lines"
 msgstr "50 000 líneas"
 
-#: apps/slynxsys/pages/terminal.c:836
+#: apps/slynxsys/pages/terminal.c:823
 msgid ""
 "For windows opened after Apply. A line takes about 2 KB at 100 columns, only "
 "once it's used."
@@ -13639,31 +13667,31 @@ msgstr ""
 "Para ventanas abiertas tras Aplicar. Una línea ocupa unos 2 KB a 100 "
 "columnas, solo cuando se usa."
 
-#: apps/slynxsys/pages/terminal.c:838
+#: apps/slynxsys/pages/terminal.c:825
 msgid "Copy on select"
 msgstr "Copiar al seleccionar"
 
-#: apps/slynxsys/pages/terminal.c:840 apps/term/term.c:2805
+#: apps/slynxsys/pages/terminal.c:827 apps/term/term.c:2801
 msgid "Paste"
 msgstr "Pegar"
 
-#: apps/slynxsys/pages/terminal.c:841
+#: apps/slynxsys/pages/terminal.c:828
 msgid "Right click"
 msgstr "Clic derecho"
 
-#: apps/slynxsys/pages/terminal.c:842
+#: apps/slynxsys/pages/terminal.c:829
 msgid "Bell"
 msgstr "Campana"
 
-#: apps/slynxsys/pages/terminal.c:843
+#: apps/slynxsys/pages/terminal.c:830
 msgid "Flash the window"
 msgstr "Hacer parpadear la ventana"
 
-#: apps/slynxsys/pages/terminal.c:914
+#: apps/slynxsys/pages/terminal.c:906
 msgid "Couldn't write ~/.config/slynx/terminal."
 msgstr "No se pudo escribir en ~/.config/slynx/terminal."
 
-#: apps/slynxsys/pages/terminal.c:918
+#: apps/slynxsys/pages/terminal.c:910
 msgid "Saved: every slynxterm takes it now."
 msgstr "Guardado: ahora cada slynxterm lo toma."
 
@@ -15117,15 +15145,15 @@ msgstr " (salir %d)"
 msgid "— it ended%s: Enter or Esc closes the window."
 msgstr "— terminó%s: Enter o Esc cierran la ventana."
 
-#: apps/term/term.c:2806
+#: apps/term/term.c:2802
 msgid "Select all"
 msgstr "Seleccionar todo"
 
-#: apps/term/term.c:2810
+#: apps/term/term.c:2806
 msgid "Terminal settings…"
 msgstr "Configuración de la terminal…"
 
-#: apps/term/term.c:2904
+#: apps/term/term.c:2902
 msgid "slynxterm"
 msgstr "slynxterm"
 
@@ -15383,10 +15411,6 @@ msgid "Multimedia"
 msgstr "Multimedia"
 
 #: lib/apps.c:34
-msgid "Office"
-msgstr "Oficina"
-
-#: lib/apps.c:34
 msgid "Science"
 msgstr "Ciencia"
 
@@ -15394,12 +15418,16 @@ msgstr "Ciencia"
 msgid "Other"
 msgstr "Otros"
 
+#: lib/ask.c:176 apps/mail/main.c:2556
+msgid "Show or hide the password"
+msgstr "Mostrar u ocultar la contraseña"
+
 #: lib/gpu.c:187
 #, c-format
 msgid "%s graphics"
 msgstr "gráficos %s"
 
-#: lib/secret.c:161
+#: lib/secret.c:167
 msgid ""
 "No keyring is running (slynx-keyring, gnome-keyring, KeePassXC …), so the "
 "password has nowhere to go."
@@ -15407,33 +15435,33 @@ msgstr ""
 "No hay ningún slynx-keyring, gnome-keyring, KeePassXC … en ejecución, así "
 "que la contraseña no tiene dónde guardarse."
 
-#: lib/secret.c:162
+#: lib/secret.c:168
 msgid "The keyring is locked or not set up yet: open it, then try again."
 msgstr ""
 "El slynx-keyring está bloqueado o no está configurado: ábrelo e inténtalo de "
 "nuevo."
 
-#: lib/secret.c:163
+#: lib/secret.c:169
 msgid "The keyring didn't take the password."
 msgstr "El slynx-keyring no aceptó la contraseña."
 
-#: lib/w_code.c:42
+#: lib/w_code.c:43
 msgid "Settings (conf, ini)"
 msgstr "Ajustes (conf, ini)"
 
-#: lib/w_code.c:43
+#: lib/w_code.c:44
 msgid "BBCode (forums)"
 msgstr "BBCode (foros)"
 
-#: lib/w_code.c:1837
+#: lib/w_code.c:1860
 msgid "Undo\tCtrl+Z"
 msgstr "Deshacer\tCtrl+Z"
 
-#: lib/w_code.c:1840
+#: lib/w_code.c:1863
 msgid "Redo\tCtrl+Y"
 msgstr "Rehacer\tCtrl+Y"
 
-#: lib/w_code.c:1852
+#: lib/w_code.c:1875
 msgid "Select all\tCtrl+A"
 msgstr "Seleccionar todo\tCtrl+A"
 
@@ -15495,11 +15523,11 @@ msgstr "Negrita"
 msgid "Choose a font…"
 msgstr "Elige una fuente…"
 
-#: lib/w_preview.c:198
+#: lib/w_preview.c:212
 msgid "quieter text, a hint"
 msgstr "texto más tenue, una pista"
 
-#: lib/w_preview.c:202
+#: lib/w_preview.c:217
 msgid "a field"
 msgstr "un campo"
 
@@ -15511,119 +15539,119 @@ msgstr "Buscar en el texto (F3: el siguiente)"
 msgid "empty: drag programs here"
 msgstr "vacío: arrastra programas aquí"
 
-#: apps/mail/main.c:200
+#: apps/mail/main.c:201
 #, c-format
 msgid "%d mails; the newest %d shown (search for older ones)."
 msgstr ""
 "%d correos; se muestran los %d más recientes (busca otros más antiguos)."
 
-#: apps/mail/main.c:202
+#: apps/mail/main.c:203
 #, c-format
 msgid "%d mail."
 msgid_plural "%d mails."
 msgstr[0] "%d correo."
 msgstr[1] "%d correos."
 
-#: apps/mail/main.c:242 apps/mail/imap.c:576
+#: apps/mail/main.c:243 apps/mail/imap.c:576
 msgid "Inbox"
 msgstr "Recibidos"
 
-#: apps/mail/main.c:243
+#: apps/mail/main.c:244
 msgid "Sent"
 msgstr "Enviados"
 
-#: apps/mail/main.c:244
+#: apps/mail/main.c:245
 msgid "Drafts"
 msgstr "Borradores"
 
-#: apps/mail/main.c:245
+#: apps/mail/main.c:246
 msgid "Archive"
 msgstr "Archivo"
 
-#: apps/mail/main.c:246
+#: apps/mail/main.c:247
 msgid "Junk"
 msgstr "Spam"
 
-#: apps/mail/main.c:262
+#: apps/mail/main.c:263
 msgid "All mailboxes"
 msgstr "Todos los buzones"
 
-#: apps/mail/main.c:285
+#: apps/mail/main.c:286
 msgid "All folders"
 msgstr "Todas las carpetas"
 
-#: apps/mail/main.c:390
+#: apps/mail/main.c:391
 msgid "Mailbox"
 msgstr "Buzón"
 
-#: apps/mail/main.c:390 apps/mail/main.c:391
+#: apps/mail/main.c:391 apps/mail/main.c:392
 msgid "Subject"
 msgstr "Asunto"
 
-#: apps/mail/main.c:405 apps/mail/main.c:500 apps/mail/main.c:916
-#: apps/mail/main.c:924
+#: apps/mail/main.c:406 apps/mail/main.c:501 apps/mail/main.c:917
+#: apps/mail/main.c:925
 msgid "(no subject)"
 msgstr "(sin asunto)"
 
-#: apps/mail/main.c:419
+#: apps/mail/main.c:420
 msgid "Important (star)"
 msgstr "Importante (★)"
 
-#: apps/mail/main.c:419
+#: apps/mail/main.c:420
 msgid "Spam: delete it, and its sender's mail from now on"
 msgstr ""
 "Spam: elimínalo, y también el correo de su remitente de ahora en adelante"
 
-#: apps/mail/main.c:420
-msgid "Delete now"
-msgstr "Eliminar ahora"
+#: apps/mail/main.c:421
+msgid "Trash it"
+msgstr "A la papelera"
 
-#: apps/mail/main.c:505 apps/mail/main.c:519 apps/mail/main.c:926
+#: apps/mail/main.c:506 apps/mail/main.c:520 apps/mail/main.c:927
 #: apps/mail/compose.c:942 apps/mail/compose.c:981
 msgid "From:"
 msgstr "De:"
 
-#: apps/mail/main.c:505 apps/mail/main.c:522 apps/mail/main.c:934
+#: apps/mail/main.c:506 apps/mail/main.c:523 apps/mail/main.c:935
 #: apps/mail/compose.c:981
 msgid "Date:"
 msgstr "Fecha:"
 
-#: apps/mail/main.c:507
+#: apps/mail/main.c:508
 msgid "Loading…"
 msgstr "Cargando…"
 
-#: apps/mail/main.c:519 apps/mail/main.c:930 apps/mail/compose.c:944
+#: apps/mail/main.c:520 apps/mail/main.c:931 apps/mail/compose.c:944
 #: apps/mail/compose.c:981
 msgid "To:"
 msgstr "Para:"
 
-#: apps/mail/main.c:521 apps/mail/compose.c:946
+#: apps/mail/main.c:522 apps/mail/compose.c:946
 msgid "Cc:"
 msgstr "Cc:"
 
-#: apps/mail/main.c:537
+#: apps/mail/main.c:538
 msgid "Save into Downloads"
 msgstr "Guardar en Descargas"
 
-#: apps/mail/main.c:543
+#: apps/mail/main.c:544
 msgid "(no text)"
 msgstr "(sin texto)"
 
-#: apps/mail/main.c:601
+#: apps/mail/main.c:602
 #, c-format
 msgid "Saved in Downloads: %s"
 msgstr "Guardado en Descargas: %s"
 
-#: apps/mail/main.c:603
+#: apps/mail/main.c:604
 #, c-format
 msgid "Couldn't save it in %s."
 msgstr "No se pudo guardar en %s."
 
-#: apps/mail/main.c:738 apps/mail/main.c:895
+#: apps/mail/main.c:739 apps/mail/main.c:896
 msgid "Couldn't make a copy to open."
 msgstr "No se pudo crear una copia para abrir."
 
-#: apps/mail/main.c:757
+#: apps/mail/main.c:758
 #, c-format
 msgid ""
 "“%s” is a program or a script (%s): slynxmail doesn't open those. Save it "
@@ -15632,39 +15660,39 @@ msgstr ""
 "“%s” es un programa o un script (%s): slynxmail no abre esos. Guárdalo en "
 "Descargas si confías en él."
 
-#: apps/mail/main.c:764
+#: apps/mail/main.c:765
 #, c-format
 msgid "“%s” is really %s: opened as that."
 msgstr "“%s” es en realidad %s: se ha abierto como tal."
 
-#: apps/mail/main.c:783
+#: apps/mail/main.c:784
 #, c-format
 msgid "No program here opens %s. Save it into Downloads (⤓)."
 msgstr "Ningún programa aquí abre %s. Guárdalo en Descargas (⤓)."
 
-#: apps/mail/main.c:959
+#: apps/mail/main.c:960
 msgid "As HTML needs Firefox (or Chromium, slynxsys → Programs → slynxmail)."
 msgstr ""
 "Como HTML necesita Firefox (o Chromium, slynxsys → Programs → slynxmail)."
 
-#: apps/mail/main.c:1039
+#: apps/mail/main.c:1040
 #, c-format
 msgid "Write to %s"
 msgstr "Escribir a %s"
 
-#: apps/mail/main.c:1041
+#: apps/mail/main.c:1042
 msgid "Copy address"
 msgstr "Copiar dirección"
 
-#: apps/mail/main.c:1059
+#: apps/mail/main.c:1060
 msgid "Copy link"
 msgstr "Copiar enlace"
 
-#: apps/mail/main.c:1087 apps/mail/main.c:1127
+#: apps/mail/main.c:1088 apps/mail/main.c:1128
 msgid "Open in your browser?"
 msgstr "¿Abrir en tu navegador?"
 
-#: apps/mail/main.c:1088 apps/mail/main.c:1128
+#: apps/mail/main.c:1089 apps/mail/main.c:1129
 msgid ""
 "\n"
 "\n"
@@ -15676,7 +15704,7 @@ msgstr ""
 "Cuidado: algo aparece antes del nombre (un usuario y @): el nombre es lo que "
 "va después."
 
-#: apps/mail/main.c:1089 apps/mail/main.c:1129
+#: apps/mail/main.c:1090 apps/mail/main.c:1130
 msgid ""
 "\n"
 "\n"
@@ -15686,23 +15714,23 @@ msgstr ""
 "\n"
 "Cuidado: hay letras de otros alfabetos en el nombre. Míralo de cerca."
 
-#: apps/mail/main.c:1097 apps/mail/main.c:1131
+#: apps/mail/main.c:1098 apps/mail/main.c:1132
 msgid "A link from a mail"
 msgstr "Un enlace de un correo"
 
-#: apps/mail/main.c:1232
+#: apps/mail/main.c:1233
 msgid "its mail into Junk"
 msgstr "su correo a Correo no deseado"
 
-#: apps/mail/main.c:1233
+#: apps/mail/main.c:1234
 msgid "deleted as it comes"
 msgstr "eliminado al recibirlo"
 
-#: apps/mail/main.c:1239
+#: apps/mail/main.c:1240
 msgid "Off the list"
 msgstr "Fuera de la lista"
 
-#: apps/mail/main.c:1243
+#: apps/mail/main.c:1244
 #, c-format
 msgid ""
 "%d entry. Spam (⊘) puts a sender here: the address, and its domain for Junk."
@@ -15716,52 +15744,66 @@ msgstr[1] ""
 "%d entradas. Spam (⊘) pone un remitente aquí: la dirección, y su dominio "
 "para Junk."
 
-#: apps/mail/main.c:1293
+#: apps/mail/main.c:1294
 msgid "Spam list"
 msgstr "Lista de spam"
 
-#: apps/mail/main.c:1301
+#: apps/mail/main.c:1302
 msgid "Sender"
 msgstr "Remitente"
 
-#: apps/mail/main.c:1301
+#: apps/mail/main.c:1302
 msgid "What happens"
 msgstr "Qué sucede"
 
-#: apps/mail/main.c:1409
+#: apps/mail/main.c:1364
+#, c-format
+msgid ""
+"Delete this mail for good? It's gone on the server, no trash in between."
+msgid_plural ""
+"Delete these %d mails for good? They're gone on the server, no trash in "
+"between."
+msgstr[0] "¿Borrar este correo para siempre? Desaparece del servidor, sin papelera de por medio."
+msgstr[1] "¿Borrar estos %d correos para siempre? Desaparecen del servidor, sin papelera de por medio."
+
+#: apps/mail/main.c:1367 apps/mail/main.c:1370
+msgid "Delete now"
+msgstr "Eliminar ahora"
+
+#: apps/mail/main.c:1451
 msgid "This mail is starred (important). Spam all the same, and delete it?"
 msgstr ""
 "Este correo está marcado como importante. ¿Marcarlo como spam de todos modos "
 "y borrarlo?"
 
-#: apps/mail/main.c:1410
+#: apps/mail/main.c:1452
 msgid "This mail is starred (important). Delete it all the same?"
 msgstr "Este correo está marcado como importante. ¿Borrarlo de todos modos?"
 
-#: apps/mail/main.c:1412
+#: apps/mail/main.c:1454
 #, c-format
 msgid "%d of them is starred (important). Delete it too?"
 msgid_plural "%d of them are starred (important). Delete those too?"
 msgstr[0] "%d de ellos están marcados como importantes. ¿Borrarlo también?"
 msgstr[1] "%d de ellos están marcados como importantes. ¿Borrarlos también?"
 
-#: apps/mail/main.c:1414
+#: apps/mail/main.c:1456
 msgid "Keep them"
 msgstr "Conservarlos"
 
-#: apps/mail/main.c:1414
+#: apps/mail/main.c:1456
 msgid "Delete it"
 msgstr "Borrarlo"
 
-#: apps/mail/main.c:1414
+#: apps/mail/main.c:1456
 msgid "Delete them too"
 msgstr "Borrarlos también"
 
-#: apps/mail/main.c:1417
+#: apps/mail/main.c:1459
 msgid "Starred"
 msgstr "Marcado"
 
-#: apps/mail/main.c:1473
+#: apps/mail/main.c:1519
 #, c-format
 msgid ""
 "%s is spam now: its mail is deleted as it comes; other mail from %s goes "
@@ -15770,7 +15812,7 @@ msgstr ""
 "%s es spam ahora: su correo se borra al llegar; otros correos de %s van a "
 "Junk."
 
-#: apps/mail/main.c:1476
+#: apps/mail/main.c:1522
 #, c-format
 msgid ""
 "%s is spam now: its mail is deleted as it comes (only this address: %s is "
@@ -15779,136 +15821,154 @@ msgstr ""
 "%s es spam ahora: su correo se borra al llegar (solo se conserva esta "
 "dirección: %s)."
 
-#: apps/mail/main.c:1479
+#: apps/mail/main.c:1525
 #, c-format
 msgid "%s is spam now: deleted, and so is all mail from it from now on."
 msgstr ""
 "%s es spam ahora: borrado, y también lo será todo su correo de ahora en "
 "adelante."
 
-#: apps/mail/main.c:1481
+#: apps/mail/main.c:1527
 #, c-format
 msgid "%d sender is spam now."
 msgid_plural "%d senders are spam now."
 msgstr[0] "%d remitente es spam ahora."
 msgstr[1] "%d remitentes son spam ahora."
 
-#: apps/mail/main.c:1484
+#: apps/mail/main.c:1530
 #, c-format
 msgid "%d mail into the archive."
 msgid_plural "%d mails into the archive."
 msgstr[0] "%d correo al archivo."
 msgstr[1] "%d correos al archivo."
 
-#: apps/mail/main.c:1486
+#: apps/mail/main.c:1532
 #, c-format
 msgid "%d mail deleted."
 msgid_plural "%d mails deleted."
 msgstr[0] "%d correo borrado."
 msgstr[1] "%d correos borrados."
 
-#: apps/mail/main.c:1521
+#: apps/mail/main.c:1534
+#, c-format
+msgid "%d mail in the trash."
+msgid_plural "%d mails in the trash."
+msgstr[0] "%d correo en la papelera."
+msgstr[1] "%d correos en la papelera."
+
+#: apps/mail/main.c:1569
 msgid "Reply\tCtrl+R"
 msgstr "Responder\tCtrl+R"
 
-#: apps/mail/main.c:1522
+#: apps/mail/main.c:1570
 msgid "Reply all\tCtrl+Shift+R"
 msgstr "Responder a todos\tCtrl+Shift+R"
 
-#: apps/mail/main.c:1523
+#: apps/mail/main.c:1571
 msgid "Forward\tCtrl+L"
 msgstr "Reenviar\tCtrl+L"
 
-#: apps/mail/main.c:1524
+#: apps/mail/main.c:1572
 msgid "Source in slynxedit"
 msgstr "Fuente en slynxedit"
 
-#: apps/mail/main.c:1530
+#: apps/mail/main.c:1578
 msgid "Not important any more"
 msgstr "Ya no es importante"
 
-#: apps/mail/main.c:1530
+#: apps/mail/main.c:1578
 msgid "Important ★"
 msgstr "Importante ★"
 
-#: apps/mail/main.c:1532
+#: apps/mail/main.c:1580
 msgid "Mark as read"
 msgstr "Marcar como leído"
 
-#: apps/mail/main.c:1532
+#: apps/mail/main.c:1580
 msgid "Mark them as read"
 msgstr "Marcarlos como leídos"
 
-#: apps/mail/main.c:1534
+#: apps/mail/main.c:1582
 msgid "Mark as unread"
 msgstr "Marcar como no leído"
 
-#: apps/mail/main.c:1534
+#: apps/mail/main.c:1582
 msgid "Mark them as unread"
 msgstr "Marcarlos como no leídos"
 
-#: apps/mail/main.c:1536
+#: apps/mail/main.c:1584
 msgid "Archive\tA"
 msgstr "Archivar\tA"
 
-#: apps/mail/main.c:1538
+#: apps/mail/main.c:1586
 #, c-format
 msgid "Archive %d mail\tA"
 msgid_plural "Archive %d mails\tA"
 msgstr[0] "Archivar %d correo\tA"
 msgstr[1] "Archivar %d correos\tA"
 
-#: apps/mail/main.c:1542
-msgid "Delete now\tDel"
-msgstr "Borrar ahora\tDel"
+#: apps/mail/main.c:1590
+msgid "Trash it\tDel"
+msgstr "A la papelera\tSupr"
 
-#: apps/mail/main.c:1544
+#: apps/mail/main.c:1592
 #, c-format
-msgid "Delete %d mail now\tDel"
-msgid_plural "Delete %d mails now\tDel"
-msgstr[0] "Borrar %d correo ahora\tDel"
-msgstr[1] "Borrar %d correos ahora\tDel"
+msgid "Trash %d mail\tDel"
+msgid_plural "Trash %d mails\tDel"
+msgstr[0] "%d correo a la papelera\tSupr"
+msgstr[1] "%d correos a la papelera\tSupr"
 
-#: apps/mail/main.c:1547
+#: apps/mail/main.c:1596
+msgid "Delete now\tShift+Del"
+msgstr "Borrar ya\tMayús+Supr"
+
+#: apps/mail/main.c:1598
+#, c-format
+msgid "Delete %d mail now\tShift+Del"
+msgid_plural "Delete %d mails now\tShift+Del"
+msgstr[0] "Borrar %d correo ya\tMayús+Supr"
+msgstr[1] "Borrar %d correos ya\tMayús+Supr"
+
+#: apps/mail/main.c:1601
 msgid "Spam: delete it, and all mail from this sender from now on"
 msgstr "Spam: bórralo, y todo el correo de este remitente de ahora en adelante"
 
-#: apps/mail/main.c:1548
+#: apps/mail/main.c:1602
 msgid "Spam: delete them, and all mail from these senders from now on"
 msgstr ""
 "Spam: bórralos, y todo el correo de estos remitentes de ahora en adelante"
 
-#: apps/mail/main.c:1634
+#: apps/mail/main.c:1688
 #, c-format
 msgid "Trash: %d mail (right click: Empty trash…)"
 msgid_plural "Trash: %d mails (right click: Empty trash…)"
 msgstr[0] "Papelera: %d correo (clic derecho: Vaciar papelera…)"
 msgstr[1] "Papelera: %d correos (clic derecho: Vaciar papelera…)"
 
-#: apps/mail/main.c:1664
+#: apps/mail/main.c:1718
 msgid "Emptying the Trash…"
 msgstr "Vaciando la papelera…"
 
-#: apps/mail/main.c:1679
+#: apps/mail/main.c:1733
 #, c-format
 msgid " %d starred one stays."
 msgid_plural " %d starred ones stay."
 msgstr[0] " %d con estrella se queda."
 msgstr[1] " %d con estrellas se quedan."
 
-#: apps/mail/main.c:1680
+#: apps/mail/main.c:1734
 #, c-format
 msgid "Delete %d mail in the Trash for good?%s"
 msgid_plural "Delete %d mails in the Trash for good?%s"
 msgstr[0] "¿Borrar %d correo de la papelera para siempre?%s"
 msgstr[1] "¿Borrar %d correos de la papelera para siempre?%s"
 
-#: apps/mail/main.c:1740
+#: apps/mail/main.c:1794
 #, c-format
 msgid "%s: no password in the keyring (Mailboxes ▾ → %s)"
 msgstr "%s: no hay contraseña en el keyring (Mailboxes ▾ → %s)"
 
-#: apps/mail/main.c:1778
+#: apps/mail/main.c:1832
 #, c-format
 msgid ""
 "The password for %s:\n"
@@ -15917,74 +15977,74 @@ msgstr ""
 "La contraseña para %s:\n"
 "%s en %s"
 
-#: apps/mail/main.c:1869
+#: apps/mail/main.c:1923
 #, c-format
 msgid "New mail from %s"
 msgstr "Nuevo correo de %s"
 
-#: apps/mail/main.c:1871
+#: apps/mail/main.c:1925
 #, c-format
 msgid "%d new mail"
 msgid_plural "%d new mails"
 msgstr[0] "%d correo nuevo"
 msgstr[1] "%d correos nuevos"
 
-#: apps/mail/main.c:2023 apps/mail/main.c:2878
+#: apps/mail/main.c:2077 apps/mail/main.c:2932
 msgid "Add a mailbox…"
 msgstr "Añadir un buzón…"
 
-#: apps/mail/main.c:2024 apps/mail/main.c:2876
+#: apps/mail/main.c:2078 apps/mail/main.c:2930
 msgid "From Thunderbird"
 msgstr "Desde Thunderbird"
 
-#: apps/mail/main.c:2026
+#: apps/mail/main.c:2080
 msgid "Spam list…"
 msgstr "Lista de spam…"
 
-#: apps/mail/main.c:2248
+#: apps/mail/main.c:2302
 msgid "The incoming server, its port and your user name are needed."
 msgstr "Se necesitan el servidor de entrada, su puerto y tu nombre de usuario."
 
-#: apps/mail/main.c:2253
+#: apps/mail/main.c:2307
 msgid ""
 "Without encryption only to this computer: your password would go over the "
 "network readable."
 msgstr ""
 "Sin cifrado solo a este ordenador: tu contraseña viajaría legible por la red."
 
-#: apps/mail/main.c:2274
+#: apps/mail/main.c:2328
 msgid "Incoming: logged in."
 msgstr "Entrada: sesión iniciada."
 
-#: apps/mail/main.c:2276
+#: apps/mail/main.c:2330
 #, c-format
 msgid "Incoming: %.170s"
 msgstr "Entrada: %.170s"
 
-#: apps/mail/main.c:2281
+#: apps/mail/main.c:2335
 msgid "Outgoing: logged in."
 msgstr "Salida: sesión iniciada."
 
-#: apps/mail/main.c:2283
+#: apps/mail/main.c:2337
 #, c-format
 msgid "Outgoing: %.170s"
 msgstr "Salida: %.170s"
 
-#: apps/mail/main.c:2328
+#: apps/mail/main.c:2382
 msgid "Type the password first."
 msgstr "Escribe la contraseña primero."
 
-#: apps/mail/main.c:2381
+#: apps/mail/main.c:2435
 msgid "Couldn't write ~/.config/slynx/mail."
 msgstr "No se pudo escribir en ~/.config/slynx/mail."
 
-#: apps/mail/main.c:2386
+#: apps/mail/main.c:2440
 msgid "The password is kept until slynxmail closes, then asked for again."
 msgstr ""
 "La contraseña se mantiene hasta que slynxmail se cierre, luego se pedirá de "
 "nuevo."
 
-#: apps/mail/main.c:2429
+#: apps/mail/main.c:2483
 #, c-format
 msgid ""
 "Remove %s from slynxmail? Its mail stays on the server; its copy here and "
@@ -15993,115 +16053,111 @@ msgstr ""
 "¿Eliminar %s de slynxmail? Su correo se queda en el servidor; su copia aquí "
 "y sus contraseñas en el keyring se borrarán."
 
-#: apps/mail/main.c:2434
+#: apps/mail/main.c:2488
 msgid "Remove a mailbox"
 msgstr "Eliminar un buzón"
 
-#: apps/mail/main.c:2459
+#: apps/mail/main.c:2513
 msgid "A new mailbox"
 msgstr "Un nuevo buzón"
 
-#: apps/mail/main.c:2467
+#: apps/mail/main.c:2521
 msgid "as the list shows it"
 msgstr "tal como aparece en la lista"
 
-#: apps/mail/main.c:2468
+#: apps/mail/main.c:2522
 msgid "Your name"
 msgstr "Tu nombre"
 
-#: apps/mail/main.c:2470
+#: apps/mail/main.c:2524
 msgid "Incoming (IMAP)"
 msgstr "Entrada (IMAP)"
 
-#: apps/mail/main.c:2475
+#: apps/mail/main.c:2529
 msgid "SSL/TLS"
 msgstr "SSL/TLS"
 
-#: apps/mail/main.c:2476
+#: apps/mail/main.c:2530
 msgid "STARTTLS"
 msgstr "STARTTLS"
 
-#: apps/mail/main.c:2477
+#: apps/mail/main.c:2531
 msgid "None (this computer only)"
 msgstr "Ninguno (solo este equipo)"
 
-#: apps/mail/main.c:2483 apps/mail/main.c:2496
+#: apps/mail/main.c:2537 apps/mail/main.c:2550
 msgid "kept until slynxmail closes (type to change)"
 msgstr "se mantiene hasta que slynxmail se cierre (escribe para cambiar)"
 
-#: apps/mail/main.c:2484 apps/mail/main.c:2497
+#: apps/mail/main.c:2538 apps/mail/main.c:2551
 msgid "in the keyring (type to change)"
 msgstr "en el llavero (escribe para cambiar)"
 
-#: apps/mail/main.c:2486
+#: apps/mail/main.c:2540
 msgid "Outgoing (SMTP), for sending"
 msgstr "Salida (SMTP), para enviar"
 
-#: apps/mail/main.c:2492 apps/mail/main.c:2497
+#: apps/mail/main.c:2546 apps/mail/main.c:2551
 msgid "empty: the same"
 msgstr "vacío: lo mismo"
 
-#: apps/mail/main.c:2502
-msgid "Show or hide the password"
-msgstr "Mostrar u ocultar la contraseña"
-
-#: apps/mail/main.c:2509
+#: apps/mail/main.c:2563
 msgid "Open the keyring"
 msgstr "Abrir el llavero"
 
-#: apps/mail/main.c:2513
+#: apps/mail/main.c:2567
 msgid "Signature"
 msgstr "Firma"
 
-#: apps/mail/main.c:2521
+#: apps/mail/main.c:2575
 msgid "Check connection"
 msgstr "Comprobar conexión"
 
-#: apps/mail/main.c:2523
+#: apps/mail/main.c:2577
 msgid "Remove this mailbox"
 msgstr "Eliminar este buzón"
 
-#: apps/mail/main.c:2813
+#: apps/mail/main.c:2867
 msgid "Unread"
 msgstr "No leído"
 
-#: apps/mail/main.c:2815
+#: apps/mail/main.c:2869
 msgid "Search: sender, receiver, subject"
 msgstr "Buscar: remitente, destinatario, asunto"
 
-#: apps/mail/main.c:2825
+#: apps/mail/main.c:2879
 msgid "A new mail (Ctrl+N)"
 msgstr "Un correo nuevo (Ctrl+N)"
 
-#: apps/mail/main.c:2826 apps/mail/compose.c:926
+#: apps/mail/main.c:2880 apps/mail/compose.c:926
 msgid "Reply"
 msgstr "Responder"
 
-#: apps/mail/main.c:2828
+#: apps/mail/main.c:2882
 msgid "Ctrl+R"
 msgstr "Ctrl+R"
 
-#: apps/mail/main.c:2829
+#: apps/mail/main.c:2883
 msgid "Reply all"
 msgstr "Responder a todos"
 
-#: apps/mail/main.c:2831
+#: apps/mail/main.c:2885
 msgid "Ctrl+Shift+R"
 msgstr "Ctrl+Shift+R"
 
-#: apps/mail/main.c:2832 apps/mail/compose.c:926
+#: apps/mail/main.c:2886 apps/mail/compose.c:926
 msgid "Forward"
 msgstr "Reenviar"
 
-#: apps/mail/main.c:2834
+#: apps/mail/main.c:2888
 msgid "Ctrl+L"
 msgstr "Ctrl+L"
 
-#: apps/mail/main.c:2835
+#: apps/mail/main.c:2889
 msgid "Private HTML"
 msgstr "HTML privado"
 
-#: apps/mail/main.c:2837
+#: apps/mail/main.c:2891
 msgid ""
 "The mail as its sender made it, in a locked browser window: no JavaScript, "
 "nothing loaded from the web"
@@ -16109,11 +16165,11 @@ msgstr ""
 "El correo tal como lo envió el remitente, en una ventana de navegador "
 "bloqueada: sin JavaScript, nada cargado de la web"
 
-#: apps/mail/main.c:2839
+#: apps/mail/main.c:2893
 msgid "HTML full"
 msgstr "HTML completo"
 
-#: apps/mail/main.c:2841
+#: apps/mail/main.c:2895
 msgid ""
 "The same, with its pictures from the web (only pictures, still no "
 "JavaScript): the sender learns you opened it"
@@ -16121,19 +16177,19 @@ msgstr ""
 "Lo mismo, con sus imágenes de la web (solo imágenes, sin JavaScript): el "
 "remitente sabrá que lo has abierto"
 
-#: apps/mail/main.c:2843
+#: apps/mail/main.c:2897
 msgid "Sync now"
 msgstr "Sincronizar ahora"
 
-#: apps/mail/main.c:2845
+#: apps/mail/main.c:2899
 msgid "Fetch new mail now (F5)"
 msgstr "Buscar nuevos correos ahora (F5)"
 
-#: apps/mail/main.c:2846
+#: apps/mail/main.c:2900
 msgid "Mailboxes ▾"
 msgstr "Buzones ▾"
 
-#: apps/mail/main.c:2874
+#: apps/mail/main.c:2928
 msgid ""
 "No mailboxes yet. Bring Thunderbird's in (passwords too, when it has no "
 "primary password), or add one by hand."
@@ -16173,7 +16229,7 @@ msgstr "%s: la Papelera se vació (cada %d días)."
 msgid "%s: the connection broke off (%s)"
 msgstr "%s: la conexión se interrumpió (%s)"
 
-#: apps/mail/imap.c:1284
+#: apps/mail/imap.c:1296
 msgid "no connection"
 msgstr "sin conexión"
 
@@ -16332,3 +16388,17 @@ msgstr "%s rechazó el inicio de sesión: %s"
 #, c-format
 msgid "%s: not taken (%s)"
 msgstr "%s: no disponible (%s)"
+
+#, c-format
+#~ msgid "Saved, but %d of your themes couldn't be changed."
+#~ msgid_plural "Saved, but %d of your themes couldn't be changed."
+#~ msgstr[0] "Guardado, pero %d de tus temas no pudieron cambiarse."
+#~ msgstr[1] "Guardado, pero %d de tus temas no pudieron cambiarse."
+
+#~ msgid "Saved, in all your themes too: every slynx program changes now."
+#~ msgstr ""
+#~ "Guardado, también en todos tus temas: todos los programas de slynx "
+#~ "cambian ahora."
+
+#~ msgid "Another colour, by chance"
+#~ msgstr "Otro color, por casualidad"

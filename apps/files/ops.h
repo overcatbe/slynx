@@ -82,6 +82,7 @@ void ops_child_step(long i, long n);
 void ops_transfer(char *const *paths, int n, const char *dest, int move);   /* a drop: as a paste */
 void ops_link_into(char *const *paths, int n, const char *dest);           /* Ctrl+Shift drop: links */
 int ops_free_name(char *out, size_t n, const char *dir, const char *name);    /* "name (2).ext" when taken; 0: none fits */
+int ops_taken(const char *path);       /* something has that name, a dead link too (lstat, not access) */
 
 /* archive.c: archives with libarchive (no programs), as millerX */
 int arc_is(const char *path);                       /* by its ending */

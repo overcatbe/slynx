@@ -1,34 +1,34 @@
-# TheOriginalSlynx: a slynx theme that comes with slynx; dark, green on deep plum, the desktop a
-# gradient from yellow into violet. The colours slynx was made in.
-# slynxsys → Appearance → Themes uses it; Edit makes your own from it.
-
-theme-name      = TheOriginalSlynx
-theme-mode      = custom
-theme-tone      = dark
-theme-base      = #58cf1b
-theme-harmony   = analogous
-theme-tint      = 3
-theme-depth     = 0
-theme-color2    = #cf971b
-theme-color3    = #ad1bcf
-
-# the desktop behind all windows
-desktop-mode    = gradient
-desktop         = #ffca00
-desktop-to      = #ae29cd
-
-# the colours
-background      = #1e1520
-surface         = #2a1e2c
+theme-name  = TheOriginalSlynx
+theme-mode  = custom
+theme-tone  = dark
+theme-base  = #58cf1b
+theme-harmony = analogous
+theme-tint  = 3
+theme-depth = 0
+theme-color2 = #cf971b
+theme-color3 = #ad1bcf
+desktop-mode = gradient
+desktop     = #ffca00
+desktop-to  = #ae29cd
+background  = #1e1520
+surface     = #2a1e2c
 background-dark = #160f17
-border          = #2a1e2c
-foreground      = #e7e3e8
-dim             = #a494a8
-disabled        = #a494a8
-accent          = #58cf1b
-focus           = #cf971b
-danger          = #e25950
-ok              = #51b85f
-
-# corners
-radius          = 3
+border      = #2a1e2c
+foreground  = #e7e3e8
+dim         = #a494a8
+disabled    = #a494a8
+accent      = #58cf1b
+focus       = #cf971b
+danger      = #e25950
+ok          = #51b85f
+radius      = 3
+icon-color  = #58cf1b
+icon-color-to = #cf971b
+icons-ours-only = on
+icon-theme  = auto
+icon-backup = 
+gtk-icons   = on
+desktop-picture = slynx.svg
+desktop-picture-strength = 17
+theme-author = slynx
+theme-about = a vivid theme

@@ -1,3 +1,21 @@
+slynx (0.2.3) unstable; urgency=medium
+
+  * Themes are data and a name: no comments, fonts or terminal settings in
+    them; Theme info (made by, a line about it); .slynxtheme for themes that
+    travel, file names without spaces; a theme's picture comes along on
+    Import and Export; the Themes list shows only real themes.
+  * Fonts and the terminal's own settings live apart from the theme; a
+    theme change never touches fonts; no terminal theme chosen follows the
+    desktop theme.
+  * Five themes ship, Cobalt Dawn new; the theme preview shows the 3D look.
+  * Defaults: slynx's own first, Office files; the keyring stays off when
+    switched off; an eye in every password question; slynxmail: Trash it
+    and Delete now; slynxedit: Recent files, the cursor right after emoji.
+  * millerSX: Count all can be stopped, links to nothing handled; links
+    from slynxmail open in the browser again.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Fri, 11 Dec 2026 10:38:58 +0200
+
 slynx (0.2.2) unstable; urgency=medium
 
   * slynxsys: a Task manager (System, Ctrl+Shift+Escape); AI: Stop all,

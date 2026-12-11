@@ -1,5 +1,5 @@
 project('slynx', 'c',
-  version : '0.2.2',
+  version : '0.2.3',
   license : 'GPL-3.0-or-later',
   meson_version : '>= 0.60',
   default_options : ['c_std=gnu11', 'warning_level=2', 'b_pie=true'])
@@ -262,7 +262,7 @@ configure_file(input : 'data/xinitrc.slynx.in', output : 'xinitrc.slynx', config
                install : true, install_dir : get_option('xinitdir'), install_mode : 'rwxr-xr-x')
 configure_file(input : 'data/xsession/slynx.desktop.in', output : 'slynx.desktop', configuration : session_paths,
                install : true, install_dir : get_option('datadir') / 'xsessions')
-install_data('data/themes/mars', 'data/themes/sunny', 'data/themes/slynx', 'data/themes/TheOriginalSlynx', install_dir : slynx_data / 'themes')   # the themes that come with slynx (mars: the first one, lib/theme.c)
+install_data('data/themes/mars', 'data/themes/sunny', 'data/themes/slynx', 'data/themes/TheOriginalSlynx', 'data/themes/Cobalt_Dawn', install_dir : slynx_data / 'themes')   # the themes that come with slynx (mars: the first one, lib/theme.c)
 # the terminal themes that come with slynx (lib/termtheme.c; Solarized's with its notice inside)
 install_data('data/terminal-themes/theme', 'data/terminal-themes/night', 'data/terminal-themes/paper',
              'data/terminal-themes/solarized-dark', 'data/terminal-themes/solarized-light',

@@ -21,13 +21,17 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
-> **New in 0.2.2:**
-> - **Task manager** (slynxsys → System, **Ctrl+Shift+Escape**): find and end what's running, and
->   nothing moves while you aim
-> - **AI**: **Stop all**, **Listen** (hold the microphone in AIcoveSX and talk), image servers get the
->   GPU, personas that look after your machines (**Scotty**)
-> - **millerSX**: folder sizes on demand, **F9** folds the columns on the way here, dead links shown
-> - **slynx speaks Spanish**; German and Greek complete
+> **New in 0.2.3:**
+> - **Themes are data and a name**: Theme info (who made it, one line about it), `.slynxtheme`
+>   files with their picture beside them, and your fonts and terminal stay yours whatever theme
+>   you try
+> - **Five themes** come with slynx, **Cobalt Dawn** new
+> - **Defaults**: slynx's own programs first, and Office files
+> - **slynxmail**: Trash it and Delete now; **slynxedit**: Recent files; an eye in every
+>   password question
+>
+> **New in 0.2.2:** a **Task manager** (Ctrl+Shift+Escape), **Listen** in AIcoveSX, folder sizes
+> on demand in millerSX, and Spanish.
 >
 > **New in 0.2.1:** slynxmail's **Check connection** in a mailbox's window: incoming and outgoing tried
 > as typed, the answer right there.

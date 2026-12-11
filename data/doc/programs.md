@@ -236,7 +236,7 @@ For code and text. On the left: the folder you work in, which you choose in the 
 of the tabs, is there for a file changed on the disk while yours isn't saved. The edge between the folder and the files is a grip: drag it to make the folder wider or
 narrower; dragged nearly shut, the folder hides. A double click on it, or Ctrl+B, hides or shows it.
 
-On top: **File** (New, Open a folder or a file, Reopen last time, Save, Save as, Close) and **Text**
+On top: **File** (New, Open a folder or a file, Reopen last time, Recent files, Save, Save as, Close) and **Text**
 (comment on or off, count lines and words, column view, and the file's Colours, Encoding and Line
 endings). A file keeps how it was: UTF-8 or Latin-1, Linux (LF) or Windows (CRLF) line endings;
 Text → Encoding or Line endings (or a right click on its tab) changes it for the next Save.
@@ -311,13 +311,14 @@ Programs → slynxmail. Right click → **Source in slynxedit**: the mail as it 
 Several at once: Ctrl + click picks one more, Shift + click (or Shift+Home/End) everything from
 where you are to there, or press and drag over the rows; Ctrl+A picks them all. Right click on a
 mail (or on what's picked): **Reply**, **Reply all**, **Forward**, **Mark as read** or unread,
-**Archive** (A): into the mailbox's Archive folder (made if it has none), **Delete now** (Del): gone
-on the server straight away, no Trash, no undo; or **Spam**: deleted now, and its sender goes on
+**Archive** (A): into the mailbox's Archive folder (made if it has none), **Trash it** (Del): into
+the mailbox's Trash folder (in the Trash already: gone for good, asked first), **Delete now**
+(Shift+Del): gone on the server straight away, no Trash, no undo, asked first; or **Spam**: deleted now, and its sender goes on
 your spam list (~/.config/slynx/mail-spam): their mail is deleted as it comes, in every mailbox's
 Inbox and Junk; and its domain too: other mail from @there goes into Junk (not for big free-mail
 domains, yours, or ones you've written to: then only the address). Mailboxes ▾ → **Spam list…**
 shows what's on it, searchable, × takes an entry off. On the row under the mouse: ☆ (important: a ★ in the list, as other mail programs
-show it too), ⊘ spam and × delete now; on a picked row they act on all picked. A starred mail is
+show it too), ⊘ spam and the bin: trash it; on a picked row they act on all picked. A starred mail is
 never deleted by the way: deleting (or spam) asks about it, and in a group the others go first. The
 Mailbox column shows only with all mailboxes; slynxmail opens on the inboxes. The **Trash**, as in
 millerSX: a cat asleep while every mailbox's Trash is empty, being sick when there's something (or

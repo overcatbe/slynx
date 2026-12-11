@@ -391,7 +391,7 @@ static void exists_answer(int button, const char *text, void *data)
             dot = nm + strlen(nm);
         for (int k = 2; k < 10000; k++) {
             snprintf(to, sizeof to, "%s/%.*s (%d)%s", dir, (int) (dot - nm), nm, k, dot);
-            if (access(to, F_OK) != 0)
+            if (!ops_taken(to))
                 break;
         }
         b->back += put_back_to(it, to);

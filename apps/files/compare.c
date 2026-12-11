@@ -138,7 +138,7 @@ static void picked(SxApp *a, int code, const char *out, void *data)
     Saving *v = calloc(1, sizeof *v);
     snprintf(v->path, sizeof v->path, "%s", path);
     v->text = strdup(d->out);
-    if (access(path, F_OK) == 0) {
+    if (ops_taken(path)) {             /* a dead link of that name too: never written through */
         const char *b = strrchr(path, '/');
         char q[PATH_MAX + 80];
         snprintf(q, sizeof q, _("“%s” is there already. Replace it?"), b ? b + 1 : path);

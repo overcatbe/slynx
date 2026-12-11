@@ -3778,6 +3778,10 @@ int main(int argc, char **argv)
     A = sx_open();
     if (!A)
         return 1;
+    /* TEMPORARY (2026-12-11): what the themes still carry of the terminal moves to its own files,
+     * then your themes go into the new format; both go once everybody has it */
+    sx_term_settings_from_theme(A);
+    sx_themes_tidy();
     D = A->dpy;
     ROOT = A->root;
     signal(SIGCHLD, SIG_IGN);           /* programs we start are not our children to wait for */

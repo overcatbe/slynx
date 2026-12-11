@@ -113,6 +113,15 @@ static int join(char *out, size_t n, const char *dir, const char *name)
 }
 
 /* "name (2).ext": the first free one; "" when none fits */
+/* a name is taken when anything has it, a link too, even one whose target is gone: access() follows
+ * links, so a dead link looked free and ln -s failed ("no permission, or the disk is full?", brobr),
+ * or a paste or Put back went over it without asking */
+int ops_taken(const char *path)
+{
+    struct stat st;
+    return lstat(path, &st) == 0;
+}
+
 static void free_name(char *out, size_t n, const char *dir, const char *name)
 {
     const char *dot = strrchr(name, '.');
@@ -123,7 +132,7 @@ static void free_name(char *out, size_t n, const char *dir, const char *name)
         snprintf(cand, sizeof cand, "%.*s (%d)%s", (int) (dot - name), name, k, dot);
         if (!join(out, n, dir, cand))
             break;
-        if (access(out, F_OK) != 0)
+        if (!ops_taken(out))
             return;
     }
     *out = 0;
@@ -551,7 +560,7 @@ int ops_free_name(char *out, size_t n, const char *dir, const char *name)
         *out = 0;
         return 0;
     }
-    if (access(out, F_OK) == 0)
+    if (ops_taken(out))
         free_name(out, n, dir, name);
     return *out != 0;
 }
@@ -625,7 +634,7 @@ static void do_paste(Paste *p)
             message(_("%s can't go into itself."), base_of(src), NULL);
             continue;
         }
-        int exists = access(to, F_OK) == 0, how = p->how && p->how[i] >= 0 ? p->how[i] : REPLACE;
+        int exists = ops_taken(to), how = p->how && p->how[i] >= 0 ? p->how[i] : REPLACE;
         if (exists && how == SKIP)
             continue;
         if (exists && how == KEEP_BOTH)
@@ -689,7 +698,7 @@ static void next_clash(Paste *p)
     for (; p->at < p->n; p->at++) {
         const char *src = p->src[p->at];
         char to[PATH_MAX];
-        if (!join(to, sizeof to, p->dest, base_of(src)) || !strcmp(to, src) || access(to, F_OK) != 0)
+        if (!join(to, sizeof to, p->dest, base_of(src)) || !strcmp(to, src) || !ops_taken(to))
             continue;
         if (p->all >= 0) {
             p->how[p->at] = p->all;
@@ -698,7 +707,7 @@ static void next_clash(Paste *p)
         int left = 0;                   /* clashes after this one: the tick box only then */
         for (int k = p->at + 1; k < p->n; k++) {
             char t2[PATH_MAX];
-            left += join(t2, sizeof t2, p->dest, base_of(p->src[k])) && strcmp(t2, p->src[k]) && access(t2, F_OK) == 0;
+            left += join(t2, sizeof t2, p->dest, base_of(p->src[k])) && strcmp(t2, p->src[k]) && ops_taken(t2);
         }
         struct stat a, b;
         int merge = stat(src, &a) == 0 && stat(to, &b) == 0 && S_ISDIR(a.st_mode) && S_ISDIR(b.st_mode);
@@ -803,7 +812,7 @@ void ops_link_into(char *const *paths, int n, const char *dest)
             message(_("\"%s\" makes a path too long there."), base_of(paths[i]), NULL);
             continue;
         }
-        if (access(to, F_OK) == 0)
+        if (ops_taken(to))
             free_name(to, sizeof to, dest, base_of(paths[i]));
         if (!*to)
             continue;
@@ -872,7 +881,7 @@ static void rename_answer(int button, const char *text, void *data)
             message(_("\"%s\" makes a path too long there."), text, NULL);
         else if (strchr(text, '/') || !strcmp(text, ".") || !strcmp(text, ".."))
             message(_("\"%s\" can't be a name (no / in names)."), text, NULL);
-        else if (access(to, F_OK) == 0)
+        else if (ops_taken(to))
             message(_("\"%s\" is already there: nothing renamed."), text, NULL);
         else if (renameat2(AT_FDCWD, path, AT_FDCWD, to, RENAME_NOREPLACE) != 0 &&
                  (errno != EINVAL || rename(path, to) != 0))   /* EINVAL: a disk without NOREPLACE */

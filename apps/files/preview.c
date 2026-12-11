@@ -110,7 +110,7 @@ typedef struct {
     int box_wanted;                 /* this paint showed the box */
     struct Count *count;            /* a folder's (or several items') size, counted in a thread */
     int count_timer;
-    int count_want;                 /* a button beside the size: 0 none, 1 Count, 2 Count all */
+    int count_want;                 /* a button beside the size: 0 none, 1 Count, 2 Count all, 3 Stop */
     int count_btn[4];               /* it, as last painted (x, y, w, h; w 0: not shown) */
     char **count_paths;             /* what it counts */
     int count_n;
@@ -131,6 +131,7 @@ typedef struct Count {
     long long began;                /* µs, monotonic */
     int cut;                        /* stopped at a limit: a huge folder */
     long other_disks;               /* disks mounted inside, left out */
+    int stopped;                    /* Stop pressed: what's counted so far stays */
 } Count;
 
 #define HUGE_SECONDS 2
@@ -212,13 +213,16 @@ static void count_show(Prev *p)
     int done = __atomic_load_n(&c->done, __ATOMIC_ACQUIRE);
     if (!done)
         snprintf(v + strlen(v), sizeof v - strlen(v), "%s", _(" … counting"));
+    else if (c->stopped)            /* Stop: as far as it got */
+        snprintf(v, sizeof v, ngettext("Stopped: %s, %ld file so far", "Stopped: %s, %ld files so far",
+                                       (unsigned long) files), s, files);
     else if (c->cut) {              /* a huge one */
         snprintf(v, sizeof v, ngettext("Huge folder: %s, %ld+ file", "Huge folder: %s, %ld+ files",
                                        (unsigned long) files), s, files);
     } else if (c->other_disks)
         snprintf(v + strlen(v), sizeof v - strlen(v), "%s", _(" (this disk only)"));
-    if (done && (c->cut || c->other_disks))
-        p->count_want = 2;          /* Count all beside it */
+    if (done)                       /* Count all beside it for the rest; Stop is over */
+        p->count_want = c->cut || c->other_disks || c->stopped ? 2 : 0;
     add_detail(p, p->many ? _("Size") : _("In all"), v);
 }
 
@@ -1510,14 +1514,15 @@ static void paint_pane(Prev *p, SxCanvas *c)
         int vroom = room - lw - pad, btn = p->count_want && !strcmp(p->detail[i][0], count_row);
         /* TRANSLATORS: a button beside a folder's size: count it (not counted by itself), or all of it
          * (a huge folder stopped at the limit, or disks mounted inside left out) */
-        const char *bl = p->count_want == 2 ? _("Count all") : _("Count");
+        const char *bl = p->count_want == 3 ? _("Stop") : p->count_want == 2 ? _("Count all") : _("Count");
         int in = sx_px(a, 8), bw = btn ? sx_text_width(a, a->font, bl) + 2 * in : 0;
         if (btn)
             vroom -= bw + pad / 2;
         sx_text_fit(a, a->font, p->detail[i][1], vroom, fit, sizeof fit);
         sx_text(c, a->font, &t->fg, x + lw + pad, dy + i * lh, fit);
-        if (btn && vroom > 0) {     /* the button right after the value */
-            int bx = x + lw + pad + (*fit ? sx_text_width(a, a->font, fit) + pad / 2 : 0), by = dy + i * lh - sx_px(a, 2);
+        if (btn && vroom > 0) {     /* the button at the row's right end: it stays put while the
+                                     * count grows (Stop would run away from the mouse) */
+            int bx = x + room - bw, by = dy + i * lh - sx_px(a, 2);
             int bh = sx_font_height(a->font) + sx_px(a, 4);
             XftColor fill;
             sx_color_mix(a, &t->bg, &t->accent, 22, &fill);
@@ -1611,7 +1616,13 @@ static void press(SxWidget *w, int x, int y, int button)
     int ax = w->x + x, ay = w->y + y;
     if (button == 1 && p->count_btn[2] && p->count_n && ax >= p->count_btn[0] &&
         ax < p->count_btn[0] + p->count_btn[2] && ay >= p->count_btn[1] && ay < p->count_btn[1] + p->count_btn[3]) {
+        if (p->count_want == 3 && p->count) {           /* Stop (random_guy): it ends, the result stays */
+            p->count->stopped = 1;
+            __atomic_store_n(&p->count->stop, 1, __ATOMIC_RELEASE);
+            return;
+        }
         count_start(p, p->count_paths, p->count_n, 0);     /* Count (all): everything, no limits */
+        p->count_want = 3;                                  /* while it counts: Stop */
         add_detail(p, p->many ? _("Size") : _("In all"), _("… counting"));
         sx_widget_redraw(w);
         return;

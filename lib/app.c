@@ -90,7 +90,7 @@ void sx_app_apply_theme(SxApp *app)
     app->scale = app->theme.scale > 0 ? app->theme.scale : desktop_scale(app->dpy);
     /* the fonts again only when they (or the scale) changed: a colour needs no new fonts, and
      * opening three is what made dragging the colour wheel slow */
-    static char was[4][256];
+    static char was[5][256];
     char drawn[256];                    /* how fonts are drawn: also a reason to open them again */
     snprintf(drawn, sizeof drawn, "%s|%s|%s|%s", sx_theme_get("font-antialias") ? sx_theme_get("font-antialias") : "",
              sx_theme_get("font-hinting") ? sx_theme_get("font-hinting") : "",
@@ -100,14 +100,19 @@ void sx_app_apply_theme(SxApp *app)
     static int was_sizes[4] = { -1, -1, -1, -1 };
     const SxTheme *t = &app->theme;
     int sizes[4] = { t->padding, t->spacing, t->border_width, t->radius };
+    const char *mono = sx_theme_get("font-mono");
     int fonts_same = app->font && was_scale == app->scale && !strcmp(was[0], t->font) &&
-                     !strcmp(was[1], t->font_heading) && !strcmp(was[2], t->font_small) && !strcmp(was[3], drawn);
+                     !strcmp(was[1], t->font_heading) && !strcmp(was[2], t->font_small) && !strcmp(was[3], drawn) &&
+                     !strcmp(was[4], mono ? mono : "");
+    if (!fonts_same)
+        app->fonts_serial++;            /* programs with fonts of their own (slynxterm …) open them again */
     int same = fonts_same && !memcmp(sizes, was_sizes, sizeof sizes);
     memcpy(was_sizes, sizes, sizeof sizes);
     snprintf(was[0], sizeof was[0], "%s", app->theme.font);
     snprintf(was[1], sizeof was[1], "%s", app->theme.font_heading);
     snprintf(was[2], sizeof was[2], "%s", app->theme.font_small);
     snprintf(was[3], sizeof was[3], "%s", drawn);
+    snprintf(was[4], sizeof was[4], "%s", mono ? mono : "");
     was_scale = app->scale;
     if (fonts_same) {
         for (int i = 0; i < app->n_windows; i++) {

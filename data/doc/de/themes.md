@@ -16,8 +16,8 @@ Aussehen hat sechs Tabs: **Themen**, **Bearbeiten**, **Schriften**, **Bildschirm
 - [Bearbeiten](page:desktop/appearance/Edit) zeigt oben, welches Thema du gerade bearbeitest. **Speichern** behält deine Änderungen.
   Willst du stattdessen ein neues Thema, tipp unter **oder neu anlegen** einen Namen ein (oder lass den Würfel einen erfinden) und
   dann Speichern. **↺** neben dem Namen holt das Thema so zurück, wie es zuletzt gespeichert war.
-- [Schriften](page:desktop/appearance/Fonts): die Schriften, und wie Text gezeichnet wird. Sie sind in jedem Thema gleich:
-  Übernehmen schreibt sie in alle deine gespeicherten Themen, also ändert ein Themenwechsel nie deine Schriften.
+- [Schriften](page:desktop/appearance/Fonts): die Schriften, und wie Text gezeichnet wird. Sie gehören dir, nicht dem Thema:
+  sie liegen in einer eigenen Datei, also ändert ein Themenwechsel oder -import nie deine Schriften.
 - [Bildschirm](page:desktop/appearance/Screen): die Bildschirme und ihre Größen, slynxbar (eine Leiste unten, wenn du
   eine willst), wie Spiele im Vollbild gezeigt werden, Schatten und Einblenden, die Arbeitsflächen.
 - [Touch](page:desktop/appearance/Touch): größere Zeilen und Knöpfe für Finger, das lange Drücken, der Griff in einer

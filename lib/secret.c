@@ -87,13 +87,19 @@ static void put_attrs(DBusMessageIter *it, const char *const *attrs)
 }
 
 /* SearchItems: the unlocked items' paths (up to max), how many */
+/* SearchItems: slynx-keyring holds it while it's locked and asks for its password in a window of its
+ * own, then answers (opened: what it found; cancelled: nothing). Waited for as long as a person
+ * types, not 5 s: given up early, the program asked for the password itself and two windows fought
+ * (random_guy). Other keyrings answer at once. */
+#define SEARCH_WAIT_MS 120000
+
 static int search(DBusConnection *c, const char *const *attrs, char out[][256], int max)
 {
     DBusMessage *m = dbus_message_new_method_call(SS_DEST, SS_PATH, SS_IFACE, "SearchItems");
     DBusMessageIter it;
     dbus_message_iter_init_append(m, &it);
     put_attrs(&it, attrs);
-    DBusMessage *r = dbus_connection_send_with_reply_and_block(c, m, 5000, NULL);
+    DBusMessage *r = dbus_connection_send_with_reply_and_block(c, m, SEARCH_WAIT_MS, NULL);
     dbus_message_unref(m);
     if (!r)
         return 0;

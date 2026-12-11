@@ -18,10 +18,10 @@ enum { MD_TEXT, MD_CODE, MD_RULE, MD_QUOTE };
 /* ---- fonts ---- */
 static void fonts_ready(SxApp *a, MdFonts *f)
 {
-    if (f->serial == a->theme_serial && f->code)
-        return;
+    if (f->serial == a->fonts_serial && f->code)
+        return;                         /* a theme change without new fonts: these stay */
     md_fonts_free(a, f);
-    f->serial = a->theme_serial;
+    f->serial = a->fonts_serial;
     char spec[400];
     snprintf(spec, sizeof spec, "%s:slant=italic", a->theme.font);
     f->italic = sx_font_open(a, spec);

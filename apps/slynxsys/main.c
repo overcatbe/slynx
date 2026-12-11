@@ -896,6 +896,7 @@ int main(int argc, char **argv)
     SxApp *app = sx_open();
     if (!app)
         return 1;
+    sx_term_settings_from_theme(app);   /* before a theme is used: its old terminal-… would go with it */
     /* one slynxsys: if one is open, it shows the page (and tab) asked for, comes to the front, and
      * this one ends */
     Atom running = XInternAtom(app->dpy, "SLYNXSYS_RUNNING", False);

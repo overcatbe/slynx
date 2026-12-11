@@ -3,6 +3,76 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.2.3
+
+- **Default programs: slynx's own first** (thanks, random_guy): in slynxsys → Programs → Defaults
+  each kind's list starts with slynx's program for it, right after "Not chosen" (slynxedit, slynxmail,
+  slynxcal, millerSX, slynxterm, slynxview), listed even where its file doesn't name the type.
+- **The keyring, switched off, stays off** (thanks, random_guy): started anyway (another desktop's
+  startup, by hand), slynx-keyring is only polkit's agent and leaves passwords alone, instead of
+  offering a new keyring while a program asks for its own password.
+- **No more two password windows at once**: while slynx-keyring asks for its password, programs wait
+  for it (up to 2 minutes) instead of giving up after 5 seconds and asking themselves.
+- **Office files in Default programs**: Documents, Spreadsheets and Presentations; with
+  nothing chosen anywhere yet, the office suite that's installed (LibreOffice, OnlyOffice, Calligra,
+  AbiWord, Gnumeric, WPS) is picked, and Apply keeps it.
+- **slynxmail: Trash it and Delete now** (random_guy): Del (and the bin on a row) moves a mail into
+  its mailbox's Trash folder; Shift+Del deletes it on the server for good, asked first. In the Trash
+  already, Del asks too: it's for good then.
+- **slynxedit: File → Recent files** (random_guy): the last 10 files, the folder they're in beside
+  each; a click opens it (its folder on the left when it's elsewhere).
+- **millerSX: Count all can be stopped** (random_guy): while it counts, its button says Stop; the
+  size counted so far stays ("Stopped: 191 GB, 521 524 files so far"). The button sits at the row's
+  right end now, so it doesn't run away while the numbers grow.
+- **The cursor behind an emoji**: in slynxedit (and AIcoveSX's editors, Compare) the cursor, a
+  click and the selection were a letter off on a line with an emoji or a Chinese character: they're
+  two columns wide, as in a terminal, and drawn on their own place in the grid now.
+- **Themes are data, nothing else**: a saved theme is written without comments and without
+  colour names nothing uses; a new one no longer carries the comments of the theme it started from.
+  Import writes it the same way, and so are the themes that come with slynx.
+- **Terminal is terminal**: slynxterm's opacity, copy on select and right click are its own
+  settings now (slynxsys → slynxterm, `~/.config/slynx/term`), not the desktop theme's. What a
+  theme still says (`terminal-…`) moves over once, and saved themes leave it out.
+- **Pictures that come with a theme**: Import copies a theme's picture into your wallpapers
+  folder (`~/.local/share/slynx/wallpapers`), named after the theme (`Morning_Frost.jpg`); a picture
+  named in a theme is looked for there first, then in slynx's. Export puts it beside the theme with
+  the same name (`Cobalt_Dawn.slynxtheme` + `Cobalt_Dawn.jpg`); slynx's own (`slynx.svg`) is only
+  named. Deleting a theme takes its picture along when no other theme uses it.
+- **Theme info on demand**: Made by and About sit behind ▸ Theme info in Appearance → Edit.
+- **Five themes** ship with slynx: Cobalt Dawn (new), and slynx, sunny, mars and
+  TheOriginalSlynx in their new looks.
+- **Theme files without spaces, and .slynxtheme**: saved themes are named with `_`
+  (`Cobalt_Dawn`), the theme keeps its name inside; Export and slynx.org give
+  `Cobalt_Dawn.slynxtheme`, Import takes either. The Themes list shows only real themes (no
+  README or picture from a theme repo) and each under its own name. The login tidy renames yours.
+- **A theme change never touches your fonts**: slynxterm and AIcoveSX's text open their fonts
+  again only when the fonts changed (libslynx counts that, `fonts_serial`), never for a colour.
+- **Your themes in the new format, at login** (temporary): slynx-wm writes the theme in use and
+  your saved ones clean once: no comments, no fonts, nothing of the terminal, with `theme-author`
+  and `theme-about`. A clean one stays as it is. In for 0.2.3 and 0.2.4, out in 0.2.5.
+- **slynxterm's colour wheel without the random button**: your own terminal colours come from
+  the wheel and the harmonies only.
+- **No terminal theme chosen: Theme colours**: the terminal follows the desktop theme until
+  you pick a terminal theme of your own (it was black and white, or two hidden theme lines).
+- **Fonts are yours, not the theme's**: they live in `~/.config/slynx/fonts` and lie on top
+  of every theme. Themes no longer carry them (Save, Import, Export leave them out), and the
+  Fonts tab no longer rewrites all your saved themes. Your theme's fonts move over once.
+- **Made by and About**: Appearance → Edit has a field for who made the theme and one for a
+  line about it (80 characters, text only), with a dice that writes the line from the theme itself.
+  Themes shows both under the theme's name. A theme saved as new doesn't take the old one's: no
+  author, and the line in words, unless you typed them.
+- **The 3D look in the theme preview**: Appearance's preview (and the saved themes' pictures)
+  shows it as the windows do: title bar and buttons raised, the field sunk.
+- **The eye in every password question** (thanks, random_guy): slynxmail's at start, slynx-mount's,
+  the keyring's: a click shows what you typed, another hides it again.
+- **millerSX and links to nothing** (thanks, brobr): a link whose target is gone made its name look
+  free, so making a link of that name failed with "no permission, or the disk is full?", and a
+  paste, a Put back or Save as .diff could go over it without asking. A dead link counts as there
+  now: a new link gets "name (2)", a paste asks Replace / Skip / Keep both.
+- **Links open in your browser again**: a link from a mail (and every web address slynx hands to a
+  program whose Exec line has %u or %U, such as Chromium) arrived as file://https://… and the
+  browser stayed empty. Only a file path gets file:// before it now.
+
 ## 0.2.2
 
 - **slynxsys → Hardware, the processor's temperature with zenpower** (SCerovec): Ryzen machines on

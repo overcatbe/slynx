@@ -108,7 +108,7 @@ static void paint(SxWidget *w, SxCanvas *c)
     XftFont *f = big ? a->font : a->font_small, *hf = big ? a->font_heading : a->font;
     int fh = sx_font_height(f), pad = sx_px(a, big ? 9 : 7);
     int wx = w->x + w->w * 7 / 100, wy = w->y + w->h * 11 / 100, ww = w->w * 63 / 100, wh = w->h * 78 / 100;
-    const char *ts = get(pv, "title-size");   /* Bigger title bars (Appearance → Fonts): taller here too */
+    const char *ts = sx_theme_get("title-size");   /* yours (Appearance → Fonts), in every theme */
     double grow = ts && !strcmp(ts, "biggest") ? 1.6 : ts && !strcmp(ts, "bigger") ? 1.3 : 1.0;
     int th = (int) ((fh + pad + sx_px(a, 2)) * grow);
     {                               /* its shadow, when the theme has them: like slynx-wm's, small */
@@ -137,7 +137,21 @@ static void paint(SxWidget *w, SxCanvas *c)
     sx_fill(c, &border, wx - u, wy - u, ww + 2 * u, wh + 2 * u);
     /* the title bar as slynx-wm draws a window with the focus: its icon and title, and on the right
      * × close, □ maximise, – minimise, the pin */
+    /* the 3D look as the theme has it (live: the one in use; a saved one: its "bevel", or the old
+     * bevel-style / bevel-strength): its title bar and buttons raised, the field sunk */
+    int bev = 0;
+    if (!pv->file) {
+        bev = a->theme.bevel;
+    } else {
+        const char *bv = get(pv, "bevel"), *bs = get(pv, "bevel-style");
+        if (bv && *bv)
+            bev = atoi(bv);
+        else if (bs && (!strcmp(bs, "soft") || !strcmp(bs, "glow")))
+            bev = get(pv, "bevel-strength") ? atoi(get(pv, "bevel-strength")) : 0;
+    }
+    const XftColor *roles[5] = { &bg, &surface, &sidebar, &fg, &border };
     sx_fill(c, &surface, wx, wy, ww, th);
+    sx_bevel_colors(c, roles, bev, &surface, wx, wy, ww, th, 0, 0);
     int is = (int) (fh * grow);
     if (pv->icon && pv->icon->h != is) {   /* the size changed: read it again */
         sx_image_free(pv->icon);
@@ -199,6 +213,7 @@ static void paint(SxWidget *w, SxCanvas *c)
     py += fh + pad;
     int ch = fh + pad * 2 / 3, fw = pw * 3 / 5;
     sx_rrect_border(c, &surface, &focus, px, py, fw, ch, r, u);     /* thin: the preview is small */
+    sx_bevel_colors(c, roles, bev, &surface, px + u, py + u, fw - 2 * u, ch - 2 * u, r > u ? r - u : 0, 1);
     sx_text(c, f, &fg, px + pad / 2, py + (ch - fh) / 2, _("a field"));
     /* a switch, on: the pill in the accent, its knob on the right */
     int sw = ch * 17 / 10, sh = ch * 7 / 10, sx0 = px + fw + pad, sy0 = py + (ch - sh) / 2;
@@ -228,9 +243,12 @@ static void paint(SxWidget *w, SxCanvas *c)
     int by = wy + wh - ch - pad;
     int bw = sx_text_width(a, f, _("Apply")) + 2 * pad;
     sx_rrect(c, &accent, px + pw - bw, by, bw, ch, r);
+    sx_bevel_colors(c, roles, bev, &accent, px + pw - bw, by, bw, ch, r, 0);
     sx_text(c, f, &accent_text, px + pw - bw + pad, by + (ch - fh) / 2, _("Apply"));
     int b2 = sx_text_width(a, f, _("Revert")) + 2 * pad;
     sx_rrect_border(c, &surface, &border, px + pw - bw - pad / 2 - b2, by, b2, ch, r, u);
+    sx_bevel_colors(c, roles, bev, &surface, px + pw - bw - pad / 2 - b2 + u, by + u, b2 - 2 * u, ch - 2 * u,
+                    r > u ? r - u : 0, 0);
     sx_text(c, f, &fg, px + pw - bw - pad / 2 - b2 + pad, by + (ch - fh) / 2, _("Revert"));
     double dr = fh / 3.5;
     sx_circle(c, &ok, px + dr, by + ch / 2.0, dr);

@@ -26,6 +26,8 @@ typedef struct {
     void *data;
     /* the plain forms' callbacks (sx_ask, sx_ask_text), answered through these */
     int secret;                         /* the field is a password (SxAskOpts.secret) */
+    SxWidget *eye;                      /* beside a password: shows what was typed, or dots again */
+    int shown;
     SxSuggest *suggest;                 /* SxAskOpts.suggest: freed with the question */
     void (*plain)(int button, void *data);
     void (*with_text)(int button, const char *text, void *data);
@@ -46,6 +48,18 @@ static void done(Ask *q, int button)
     }
     free(t);
     sx_window_close(q->win);
+}
+
+/* the eye beside a password (random_guy: slynxmail's question at start had none): what was typed,
+ * shown or as dots again; the typing goes on in the field */
+static void eye_clicked(SxWidget *w, void *data)
+{
+    (void) w;
+    Ask *q = data;
+    q->shown = !q->shown;
+    sx_entry_secret(q->entry, !q->shown);
+    sx_widget_redraw(q->entry);
+    sx_window_focus(q->win, q->entry);
 }
 
 static void entered(SxWidget *w, void *data)
@@ -93,7 +107,10 @@ static void layout(SxWindow *w, void *data)
     sx_widget_place(q->para, pad, y, w->w - 2 * pad, ph);
     y += ph + pad / 2;
     if (q->entry) {
-        sx_widget_place(q->entry, pad, y, w->w - 2 * pad, ch);
+        int eye = q->eye ? ch + sx_px(a, 6) : 0;
+        sx_widget_place(q->entry, pad, y, w->w - 2 * pad - eye, ch);
+        if (q->eye)
+            sx_widget_place(q->eye, w->w - pad - ch, y, ch, ch);
         y += ch + pad / 2;
     }
     if (q->check) {
@@ -155,6 +172,9 @@ SxWindow *sx_ask_full(SxApp *app, SxWindow *parent, const char *title, const cha
         if (o->secret) {
             sx_entry_secret(q->entry, 1);
             q->secret = 1;
+            q->eye = sx_button_new(q->win, "", SX_BUTTON_NORMAL);
+            sx_button_set_icon(q->eye, "view-reveal", _("Show or hide the password"));
+            sx_widget_on_change(q->eye, eye_clicked, q);
         }
         if (o->suggest && o->n_suggest > 0) {   /* the list goes with the window, its words with q */
             q->suggest = sx_suggest_new(q->win, o->suggest, o->n_suggest);

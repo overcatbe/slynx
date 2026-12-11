@@ -1,17 +1,11 @@
-# slynx theme: yellow on dark
-# copy to ~/.config/slynx/theme to use it; anything not set here comes from the defaults
-
-# your own names first, then the roles use them
 yellow      = #d4ff02
 ink         = #0d0d17
-
 background  = $ink
 surface     = #161622
 background-dark = #08080f
 foreground  = #e6e6e6
 dim         = #7c7c8c
-accent      = $yellow       # accent-text is worked out: dark on this yellow
+accent      = $yellow
 border      = #262634
 focus       = $accent
-
 radius      = 3

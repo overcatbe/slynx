@@ -1,30 +1,35 @@
-# slynx: the theme that comes with slynx
-# slynxsys → Desktop → Appearance → Saved themes uses it; Theme makes your own from it.
-# Worked out automatically: dark, the slynx blue, analogous (its neighbours on the colour wheel),
-# grey windows, the desktop a gradient from teal into deep indigo.
-
-theme-name    = slynx
-theme-mode    = auto
-theme-tone    = dark
-theme-base    = #5c9cf5
-theme-harmony = analogous
-theme-tint    = none
-theme-depth   = 70
-
-desktop-mode      = gradient
-desktop-direction = vertical
-
-# the colours that came out of it
-background  = #1b1b1b
-surface     = #252525
-background-dark = #131313
-border      = #363636
-foreground  = #e6e6e6
-dim         = #9e9e9e
-disabled    = #5c5c5c
-accent      = #5c9cf5
-focus       = #5ce9f5
+background  = #151920
+surface     = #1e222c
+background-dark = #0f1217
+foreground  = #e3e5e8
+dim         = #949ba8
+accent      = #d4ff02
+border      = #1e222c
+focus       = #0256ff
+radius      = 3
+desktop     = #223e77
+desktop-mode = gradient
+theme-mode  = auto
+theme-base  = #d4ff02
+disabled    = #949ba8
 danger      = #e25950
 ok          = #51b85f
-desktop     = #227077
-desktop-to  = #121029
+desktop-to  = #54286a
+theme-harmony = split-complementary
+theme-tone  = dark
+theme-name  = slynx
+theme-depth = 5
+icon-theme  = slynx
+icons-ours-only = on
+scale       = auto
+theme-color3 = 
+theme-color2 = 
+border-width = 1
+desktop-picture = slynx.svg
+desktop-picture-strength = 45
+icon-color  = #d4ff02
+icon-color-to = #0256ff
+theme-author = slynx
+theme-about = Lime in dark, flat buttons, a gradient desktop
+theme-tint  = 2
+desktop-picture-tint = on

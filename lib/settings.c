@@ -214,6 +214,28 @@ static Atom settings_atom(SxApp *app)
     return a;
 }
 
+/* slynxterm's opacity, copy-on-select and right click were the theme's once (terminal-…): what the
+ * theme in use still says moves into slynxterm's own settings (~/.config/slynx/term), where the term
+ * file says nothing yet. Once: after that the term file has them, and the theme leaves them be */
+void sx_term_settings_from_theme(SxApp *app)
+{
+    static const char *const KEYS[] = { "opacity", "copy-on-select", "right-click" };
+    int moved = 0;
+    for (size_t i = 0; i < sizeof KEYS / sizeof KEYS[0]; i++) {
+        char old[64];
+        snprintf(old, sizeof old, "terminal-%s", KEYS[i]);
+        const char *v = sx_theme_get(old);
+        if (v && *v && !sx_setting_get("term", KEYS[i])) {
+            char keep[64];
+            snprintf(keep, sizeof keep, "%s", v);
+            sx_setting_put("term", KEYS[i], keep);
+            moved = 1;
+        }
+    }
+    if (moved)
+        sx_settings_save(app, "term");
+}
+
 int sx_settings_save(SxApp *app, const char *prog)
 {
     char p[1024], tmp[1100];

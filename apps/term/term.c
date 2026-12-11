@@ -18,11 +18,11 @@
  * coordinates the SGR way with 1006) gets clicks, drags and the wheel; on the alternate screen
  * without that (less, man) the wheel becomes ↑/↓ (mode 1007). Hold Shift and the mouse is ours
  * again: select, scroll back, the menu. Focus in and out are told with mode 1004.
- * Right click: a menu with Copy, Paste, Select all, New window, Terminal settings (or, if the
- * theme says terminal-right-click = paste: paste, and Shift + right click for the menu).
- * Font and opacity come from the theme (font-mono, terminal-opacity); its colours from the terminal
- * theme in use (~/.config/slynx/terminal, lib/termtheme.c); what it does is its own (~/.config/slynx/term:
- * copy-on-select, right-click);
+ * Right click: a menu with Copy, Paste, Select all, New window, Terminal settings (or, with
+ * right-click = paste: paste, and Shift + right click for the menu).
+ * The font comes from the theme (font-mono, yours in every theme); its colours from the terminal
+ * theme in use (~/.config/slynx/terminal, lib/termtheme.c); the rest is its own (~/.config/slynx/term:
+ * opacity, copy-on-select, right-click …), never the desktop theme's;
  * slynxsys → Desktop → Terminal) and follow it at once when it is saved.
  *
  *   slynxterm                  your $SHELL
@@ -1643,7 +1643,7 @@ static int abs_row(int window_row)
     return (T.on_alt ? 0 : T.sb_n) - T.view_off + window_row;
 }
 
-/* A see-through window (32 bits, for terminal-opacity) whose background is fully opaque says so
+/* A see-through window (32 bits, for its opacity) whose background is fully opaque says so
  * (_NET_WM_OPAQUE_REGION): the compositor then copies it straight, like any other window, instead of
  * blending it and drawing everything under it again. Said again when the size or opacity changes. */
 static void tell_opaque(SxWindow *w, int argb)
@@ -2631,13 +2631,7 @@ static void set_hints(void)
     XFree(h);
 }
 
-static int theme_on(const char *name)
-{
-    const char *v = sx_theme_get(name);
-    return v && (!strcmp(v, "on") || !strcmp(v, "yes") || !strcmp(v, "true"));
-}
-
-/* colours and behaviour from the theme */
+/* its colours (the terminal theme) and its own settings */
 static void read_theme(void)
 {
     SxTermColors tc;                /* the terminal theme in use (~/.config/slynx/terminal) */
@@ -2646,16 +2640,10 @@ static void read_theme(void)
     memcpy(T.pal, tc.color, sizeof T.pal);
     T.sel_col = tc.sel, T.has_sel = tc.has_sel;
     T.cur_col = tc.cursor, T.has_cur = tc.has_cursor;
-    const char *o = sx_theme_get("terminal-opacity");
-    T.opacity = o ? atoi(o) : 100;
-    if (T.opacity < 10 || T.opacity > 100)
-        T.opacity = 100;
-    /* what it does: its own settings (~/.config/slynx/term), not the theme; the theme's old
-     * entries still count when its file says nothing */
-    T.copy_on_select = sx_setting_bool("term", "copy-on-select", theme_on("terminal-copy-on-select"));
+    /* the rest: its own settings (~/.config/slynx/term), never the desktop theme's */
+    T.opacity = sx_setting_int("term", "opacity", 100, 10, 100);
+    T.copy_on_select = sx_setting_bool("term", "copy-on-select", 0);
     const char *rc = sx_setting_get("term", "right-click");
-    if (!rc)
-        rc = sx_theme_get("terminal-right-click");
     T.right_paste = rc && !strcmp(rc, "paste");
     T.title_prog = sx_setting_bool("term", "title-program", 1);
     T.bell = sx_setting_bool("term", "bell", 0);
@@ -2673,7 +2661,10 @@ static void read_theme(void)
 static void settings_saved(SxApp *a, const char *prog, void *data)
 {
     (void) a; (void) data;
-    if (!strcmp(prog, "term"))
+    if (!strcmp(prog, "term") && T.win) {               /* the opacity shows at once too */
+        read_theme();
+        sx_window_redraw(T.win);
+    } else if (!strcmp(prog, "term"))
         read_theme();
     else if (!strcmp(prog, "terminal") && T.win) {     /* another terminal theme: at once */
         read_theme();
@@ -2682,15 +2673,20 @@ static void settings_saved(SxApp *a, const char *prog, void *data)
 }
 
 /* the theme was saved: new font and colours; the window keeps its columns and rows */
+static unsigned FONTS_SEEN;             /* the fonts_serial our fonts were opened at */
+
 static void on_theme(SxApp *a, void *data)
 {
     (void) data;
     read_theme();
-    int cols = T.cols, rows = T.rows;
-    load_fonts();
-    set_hints();
-    XResizeWindow(a->dpy, T.win->win, (unsigned) (cols * T.cw + 2 * T.pad), (unsigned) (rows * T.ch + 2 * T.pad));
-    sx_window_relayout(T.win);
+    if (a->fonts_serial != FONTS_SEEN) {    /* only when the fonts changed: a theme is colours */
+        FONTS_SEEN = a->fonts_serial;
+        int cols = T.cols, rows = T.rows;
+        load_fonts();
+        set_hints();
+        XResizeWindow(a->dpy, T.win->win, (unsigned) (cols * T.cw + 2 * T.pad), (unsigned) (rows * T.ch + 2 * T.pad));
+        sx_window_relayout(T.win);
+    }
     sx_window_redraw(T.win);
 }
 
@@ -2888,12 +2884,14 @@ int main(int argc, char **argv)
     if (!T.app)
         return 1;
     SxApp *a = T.app;
+    sx_term_settings_from_theme(a);     /* what the theme said once (terminal-…), now its own */
     /* the terminal theme in use (none chosen yet: the desktop theme's old terminal colours) */
     read_theme();
     a->embed = (Window) into;
     if (!into)
-        sx_use_argb(a);                 /* the window can be see-through (terminal-opacity) */
+        sx_use_argb(a);                 /* the window can be see-through (its opacity) */
     load_fonts();
+    FONTS_SEEN = a->fonts_serial;
     T.pad = sx_px(a, 4);
     T.sb_max = sx_setting_int("term", "scrollback", 5000, 1000, 50000);   /* a window keeps its size */
     T.sb = calloc((size_t) T.sb_max, sizeof *T.sb);

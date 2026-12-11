@@ -2,9 +2,9 @@
  * Copyright (C) 2026 overcatbe */
 /* Desktop → Terminal: slynxterm's font, its colours, what the mouse does.
  *
- * The font and the opacity are the desktop theme's (font-mono, terminal-opacity). The colours are a
- * terminal theme of their own (lib/termtheme.c), apart from the desktop theme: switching or
- * importing a desktop theme never touches them.
+ * The font is the desktop theme's (font-mono, yours in every theme). The colours are a terminal
+ * theme of their own (lib/termtheme.c), the opacity and what the mouse does slynxterm's own settings
+ * (~/.config/slynx/term): switching or importing a desktop theme never touches them.
  *
  *   Terminal theme     the ones that come with slynx, yours (~/.config/slynx/terminal-themes), or
  *                      Your own: from the wheel, a harmony, dark or light (red and green stay the
@@ -16,8 +16,8 @@
  *                      desktop theme's colours (terminal: code = on / off)
  *   Preview            a terminal saying hello, live
  *
- * Apply writes the one in use (~/.config/slynx/terminal: every slynxterm changes at once) and the
- * font and opacity into the theme. */
+ * Apply writes the one in use (~/.config/slynx/terminal: every slynxterm changes at once), the
+ * opacity and the mouse into slynxterm's settings (term), the font into the theme. */
 #include "../sys.h"
 #include <pwd.h>
 #include <dirent.h>
@@ -65,7 +65,7 @@ static struct {
     char cur[N_KEYS][128], base[N_KEYS][128];  /* as long as Import takes ($background-dark is 16) */
     char from[80];                  /* the terminal theme they are, "" Your own */
     /* the wheel: three colours, a harmony, dark or light */
-    SxWidget *wheel, *harm[SX_N_HARMONIES], *tone[2], *dice;
+    SxWidget *wheel, *harm[SX_N_HARMONIES], *tone[2];
     char colors[3][8];
     int harmony, light;
     /* the details */
@@ -394,15 +394,6 @@ static void on_tone(SxWidget *w, void *data)
     wheel_again(1);
 }
 
-static void on_dice(SxWidget *w, void *data)
-{
-    (void) w; (void) data;
-    char hex[8];
-    if (sx_color_at_hue(P.colors[0], (double) (rand() % 360), hex))
-        snprintf(P.colors[0], sizeof P.colors[0], "%s", hex);
-    wheel_again(0);
-}
-
 /* ---- as a file: save, import, export, delete ---- */
 static void slug(const char *name, char *out, size_t n)
 {
@@ -695,7 +686,7 @@ static void build(SysForm *f)
 
     form_tab(f, TAB_LOOKS);
     form_theme_font(f, N_("Font"), "font-mono");
-    form_theme_slider(f, N_("Opacity"), "terminal-opacity", 10, 100, N_("%"));
+    form_setting_slider(f, N_("Opacity"), "term", "opacity", 10, 100, N_("%"), 100);
 
     form_heading(f, N_("Colours"));
     scan();
@@ -738,10 +729,6 @@ static void build(SysForm *f)
         sx_widget_on_change(P.tone[1], on_tone, (void *) 1L);
         stack[n++] = P.tone[0];
         stack[n++] = P.tone[1];
-        P.dice = sx_button_new(win, "", SX_BUTTON_NORMAL);
-        sx_button_set_icon(P.dice, "media-playlist-shuffle", N_("Another colour, by chance"));
-        sx_widget_on_change(P.dice, on_dice, NULL);
-        stack[n++] = P.dice;
         P.wheel = sx_wheel_new(win);
         sx_widget_on_change(P.wheel, on_wheel, NULL);
         form_beside(f, P.wheel, stack, n);
@@ -848,8 +835,8 @@ static void build(SysForm *f)
     form_show_tab(f, TAB);
 }
 
-/* what's in use now (~/.config/slynx/terminal); nothing yet: as slynxterm shows it (the desktop
- * theme's old terminal colours, the classic 16), as Your own */
+/* what's in use now (~/.config/slynx/terminal); none chosen yet: Theme colours, as slynxterm
+ * shows it (it follows the desktop theme) */
 static void load(SysForm *f)
 {
     form_theme_load(f);
@@ -862,7 +849,12 @@ static void load(SysForm *f)
     }
     const char *from = sx_setting_get("terminal", "from");
     snprintf(P.from, sizeof P.from, "%s", any && from ? from : "");
-    if (!any) {
+    int dflt = !sx_term_chosen() ? index_of(SX_TERM_DEFAULT) : -1;
+    if (dflt >= 0) {                    /* none chosen: Theme colours, as it is */
+        snprintf(P.from, sizeof P.from, "%s", SX_TERM_DEFAULT);
+        for (int k = 0; k < N_KEYS; k++)
+            sx_term_theme_value(P.path[dflt], KEYS[k], P.cur[k], sizeof P.cur[0]);
+    } else if (!any) {
         SxTermColors t;
         sx_term_colors(&t);
         uint32_t v[N_KEYS] = { t.bg, t.fg, 0, 0 };
@@ -897,7 +889,7 @@ static void load(SysForm *f)
 
 static int apply(SysForm *f, char *msg, int len)
 {
-    int ok = form_theme_apply(f, msg, len);     /* the font and the opacity: the theme */
+    int ok = form_theme_apply(f, msg, len);     /* the font: the theme; opacity, mouse: term */
     for (int k = 0; k < N_KEYS; k++) {
         if (P.cur[k][0])
             sx_setting_put("terminal", KEYS[k], P.cur[k]);

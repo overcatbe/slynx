@@ -42,6 +42,8 @@ static const char *DEFAULTS[][2] = {
     { "theme-own", "" },                /* the colours set by hand ("background foreground …"): your colour,
                                          * the harmony and the tint leave them be; Dark ↔ Light starts over */
     { "theme-name", "" },
+    { "theme-author", "" },             /* who made it, and one line about it: plain text, short */
+    { "theme-about", "" },
     { "window-icons", "on" },                   /* a tiny icon left of each window's title */
     { "title-size", "normal" },                 /* the title bars: normal, bigger, biggest (text, buttons, icon) */
     { "icon-colors", "theme" },                 /* slynx's icons: theme (colour 1 → 2, made to stand out), or own:
@@ -81,9 +83,6 @@ static const char *DEFAULTS[][2] = {
     { "font-hinting", "slight" },               /* none, slight, medium, full */
     { "font-subpixel", "none" },                /* none, rgb, bgr, vrgb, vbgr: the screen's pixel order */
     /* the terminal: black and white */
-    { "terminal-background", "#000000" },
-    { "terminal-foreground", "#ffffff" },
-    { "terminal-opacity", "100" },              /* the background, 10 … 100 percent */
     /* shape and space, in pixels at scale 1 */
     { "radius", "3" },
     { "border-width", "1" },
@@ -140,6 +139,48 @@ static const char *var_get(const char *name)
 
 static char *theme_path(char *out, size_t n);
 
+/* your fonts: not the theme's. They live in ~/.config/slynx/fonts and lie on top of every theme
+ * (the theme file's own font lines, an older one's, count for nothing); the Fonts tab writes them */
+static const char *const PERSONAL[] = {
+    "font", "font-heading", "font-small", "font-fallback", "font-mono",
+    "font-antialias", "font-hinting", "font-subpixel", "title-size",
+};
+#define N_PERSONAL (sizeof PERSONAL / sizeof PERSONAL[0])
+static char FONTS[N_PERSONAL][256];     /* as the fonts file has them */
+static int FONTS_SET[N_PERSONAL];
+
+static int personal(const char *name)
+{
+    for (size_t i = 0; i < N_PERSONAL; i++)
+        if (!strcmp(PERSONAL[i], name))
+            return (int) i;
+    return -1;
+}
+
+static char *fonts_path(char *out, size_t n)
+{
+    sx_config_path("slynx/fonts", out, n);
+    return out;
+}
+
+static int write_fonts(void)
+{
+    char path[1024], tmp[1100];
+    fonts_path(path, sizeof path);
+    snprintf(tmp, sizeof tmp, "%s.%d", path, (int) getpid());
+    FILE *f = fopen(tmp, "w");
+    if (!f)
+        return 0;
+    for (size_t i = 0; i < N_PERSONAL; i++)
+        if (FONTS_SET[i])
+            fprintf(f, "%-14s = %s\n", PERSONAL[i], FONTS[i]);
+    if (fclose(f) != 0 || rename(tmp, path) != 0) {
+        unlink(tmp);
+        return 0;
+    }
+    return 1;
+}
+
 /* the theme a new user starts with: no theme file of your own yet, this one is read instead, and
  * the first Save writes it into yours with the change */
 #define FIRST_THEME "mars"
@@ -157,18 +198,9 @@ static FILE *first_theme(void)
     return f;
 }
 
-static FILE *theme_file(void)
+/* name = value lines of a file into fn (a comment after the value starts at " #") */
+static void each_line(FILE *f, void (*fn)(const char *name, const char *value))
 {
-    char path[1024];
-    FILE *f = fopen(theme_path(path, sizeof path), "r");
-    return f || errno != ENOENT ? f : first_theme();
-}
-
-static void read_file(void)
-{
-    FILE *f = theme_file();
-    if (!f)
-        return;
     char line[512];
     while (fgets(line, sizeof line, f)) {
         char *l = sx_trim(line), *eq = strchr(l, '=');
@@ -182,9 +214,52 @@ static void read_file(void)
                 *p = 0;
                 break;
             }
-        var_set(sx_trim(l), sx_trim(value));
+        fn(sx_trim(l), sx_trim(value));
     }
-    fclose(f);
+}
+
+static int THEME_FONT[N_PERSONAL];      /* the theme file had a line for it (to move once) */
+static void theme_line(const char *name, const char *value)
+{
+    int p = personal(name);
+    if (p >= 0) {
+        THEME_FONT[p] = 1;
+        snprintf(FONTS[p], sizeof FONTS[p], "%s", value);
+    }
+    var_set(name, value);
+}
+
+static void fonts_line(const char *name, const char *value)
+{
+    int p = personal(name);
+    if (p < 0)
+        return;                         /* only fonts in there */
+    FONTS_SET[p] = 1;
+    snprintf(FONTS[p], sizeof FONTS[p], "%s", value);
+    var_set(name, value);
+}
+
+static void read_file(void)
+{
+    memset(THEME_FONT, 0, sizeof THEME_FONT);
+    memset(FONTS_SET, 0, sizeof FONTS_SET);
+    char tp[1024];
+    FILE *own = fopen(theme_path(tp, sizeof tp), "r"), *f = own ? own : errno == ENOENT ? first_theme() : NULL;
+    if (f) {
+        each_line(f, theme_line);
+        fclose(f);
+    }
+    char fp[1024];
+    FILE *ff = fopen(fonts_path(fp, sizeof fp), "r");
+    if (ff) {                           /* your fonts, over the theme's */
+        each_line(ff, fonts_line);
+        fclose(ff);
+    } else if (errno == ENOENT && own) {
+        /* no fonts file yet: the ones your theme had move into it, once (so nothing changes) */
+        for (size_t i = 0; i < N_PERSONAL; i++)
+            FONTS_SET[i] = THEME_FONT[i];
+        write_fonts();
+    }
 }
 
 /* ---- turning values into what widgets use ---- */
@@ -324,8 +399,42 @@ void sx_app_apply_theme(SxApp *app);    /* app.c: scale, fonts, redraw everythin
 
 /* change one variable now; every window follows at once. Saved only by sx_theme_save. */
 /* a variable, not shown yet: for several at once (a palette), then sx_theme_apply_now once */
+/* a theme's words (who made it, a line about it): text only, one line, at most max characters;
+ * no # (it would start a comment) */
+void sx_theme_words(char *s, int max)
+{
+    char *o = s;
+    int chars = 0;
+    for (const char *p = s; *p; p++) {
+        unsigned char ch = (unsigned char) *p;
+        if (ch == '#')
+            continue;
+        if (ch < 0x20 || ch == 0x7f)
+            ch = ' ';
+        if ((ch & 0xc0) != 0x80 && chars++ == max)  /* a character starts: one too many */
+            break;
+        if (ch == ' ' && (o == s || o[-1] == ' '))
+            continue;
+        *o++ = (char) ch;
+    }
+    while (o > s && o[-1] == ' ')
+        o--;
+    *o = 0;
+}
+
+static int words_max(const char *name)
+{
+    return !strcmp(name, "theme-author") ? SX_THEME_AUTHOR_MAX : !strcmp(name, "theme-about") ? SX_THEME_ABOUT_MAX : 0;
+}
+
 void sx_theme_put(const char *name, const char *value)
 {
+    char words[512];
+    if (words_max(name) && value) {
+        snprintf(words, sizeof words, "%s", value);
+        sx_theme_words(words, words_max(name));
+        value = words;
+    }
     var_set(name, value);
     int known = 0;
     for (int i = 0; i < N_CHANGED; i++)
@@ -432,10 +541,8 @@ int sx_theme_save(SxApp *app)
     /* yours; none yet: the first theme's lines (not its comments), and from now on it's yours */
     FILE *in = fopen(path, "r");
     int from_first = 0;
-    if (!in && errno == ENOENT && (in = first_theme())) {
+    if (!in && errno == ENOENT && (in = first_theme()))
         from_first = 1;
-        fprintf(out, "# your theme; it started as " FIRST_THEME ", the one slynx comes with\n");
-    }
     char line[512];
     while (in && fgets(line, sizeof line, in)) {
         char probe[512];
@@ -450,6 +557,8 @@ int sx_theme_save(SxApp *app)
         if (*l && *l != '#' && eq) {
             *eq = 0;
             char *name = sx_trim(l);
+            if (personal(name) >= 0)
+                continue;               /* fonts: yours, in the fonts file */
             for (int i = 0; i < N_CHANGED; i++)
                 if (!strcmp(CHANGED[i], name)) {
                     /* keep a comment at the end of the line */
@@ -473,8 +582,16 @@ int sx_theme_save(SxApp *app)
     }
     if (in)
         fclose(in);
+    int fonts = 0;
     for (int i = 0; i < N_CHANGED; i++)
         if (!done[i]) {
+            int p = personal(CHANGED[i]);
+            if (p >= 0) {                   /* a font changed: into the fonts file */
+                const char *fv = var_get(CHANGED[i]);
+                snprintf(FONTS[p], sizeof FONTS[p], "%s", fv ? fv : "");
+                FONTS_SET[p] = fonts = 1;
+                continue;
+            }
             const char *v = NULL;
             for (int k = 0; k < N_VARS; k++)
                 if (!strcmp(VARS[k].name, CHANGED[i]))
@@ -482,6 +599,8 @@ int sx_theme_save(SxApp *app)
             fprintf(out, "%-11s = %s\n", CHANGED[i], v ? v : "");
         }
     int ok = fclose(out) == 0 && rename(tmp, path) == 0;
+    if (ok && fonts)
+        ok = write_fonts();
     if (ok) {
         N_CHANGED = 0;
         sx_theme_announce(app);
@@ -614,8 +733,19 @@ void sx_wallpapers_dir(char *out, size_t n)
 #endif
 }
 
+/* your half of the wallpapers: $XDG_DATA_HOME/slynx/wallpapers (~/.local/share/…): the pictures
+ * imported themes brought, named after their theme. slynx's own half is root's (installed) */
+void sx_user_wallpapers_dir(char *out, size_t n)
+{
+    const char *x = getenv("XDG_DATA_HOME"), *h = getenv("HOME");
+    if (x && *x == '/')
+        snprintf(out, n, "%s/slynx/wallpapers", x);
+    else
+        snprintf(out, n, "%s/.local/share/slynx/wallpapers", h ? h : "");
+}
+
 /* a desktop-picture as a file: a path stays as it is; a name only ("slynx.svg": a theme can't know
- * where slynx is installed) is in slynx's wallpapers folder; "" none */
+ * where slynx is installed) is in your wallpapers folder, else in slynx's; "" none */
 void sx_wallpaper_path(const char *value, char *out, size_t n)
 {
     out[0] = 0;
@@ -626,8 +756,29 @@ void sx_wallpaper_path(const char *value, char *out, size_t n)
         return;
     }
     char dir[1024];
+    sx_user_wallpapers_dir(dir, sizeof dir);
+    snprintf(out, n, "%s/%s", dir, value);
+    if (access(out, F_OK) == 0)
+        return;
     sx_wallpapers_dir(dir, sizeof dir);
     snprintf(out, n, "%s/%s", dir, value);
+}
+
+/* how a theme names a picture: by its name when it lies in one of the wallpapers folders, else its
+ * path */
+void sx_wallpaper_value(const char *path, char *out, size_t n)
+{
+    char dir[2][1024];
+    sx_user_wallpapers_dir(dir[0], sizeof dir[0]);
+    sx_wallpapers_dir(dir[1], sizeof dir[1]);
+    for (int i = 0; i < 2; i++) {
+        size_t l = strlen(dir[i]);
+        if (!strncmp(path, dir[i], l) && path[l] == '/' && !strchr(path + l + 1, '/')) {
+            snprintf(out, n, "%s", path + l + 1);
+            return;
+        }
+    }
+    snprintf(out, n, "%s", path);
 }
 
 /* the themes that come with slynx (installed with it); not installed (tried from the build
@@ -651,27 +802,159 @@ void sx_themes_dir(char *out, size_t n)
     sx_config_path("slynx/themes", out, n);
 }
 
-static int copy_file(const char *from, const char *to)
+/* a theme file written clean: a text file with data and a name. No comments, none at the
+ * line ends either; your own colour names (a word, no -) only while a colour uses them; one
+ * "name = value" a line. The one in use passed on its comments to every theme made from it */
+static int is_default_name(const char *k)
+{
+    for (size_t i = 0; i < sizeof DEFAULTS / sizeof DEFAULTS[0]; i++)
+        if (!strcmp(DEFAULTS[i][0], k))
+            return 1;
+    return 0;
+}
+
+int sx_theme_write_clean(const char *from, const char *to)
 {
     FILE *in = fopen(from, "r");
     if (!in)
         return 0;
-    char tmp[1100];
-    snprintf(tmp, sizeof tmp, "%s.new", to);
-    FILE *out = fopen(tmp, "w");
-    if (!out) {
-        fclose(in);
-        return 0;
+    enum { MAX_LINES = 256 };
+    static char key[MAX_LINES][64], val[MAX_LINES][256];
+    int n = 0;
+    char line[512];
+    while (n < MAX_LINES && fgets(line, sizeof line, in)) {
+        char *l = sx_trim(line), *eq = strchr(l, '=');
+        if (!*l || *l == '#' || !eq)
+            continue;
+        *eq = 0;
+        char *k = sx_trim(l), *v = sx_trim(eq + 1);
+        for (char *q = v + 1; *v && *q; q++)        /* a comment at the end; a colour's # starts it */
+            if (*q == '#' && isspace((unsigned char) q[-1])) {
+                *q = 0;
+                v = sx_trim(v);
+                break;
+            }
+        if (!*k || !sx_fits(key[n], "%s", k) || !sx_fits(val[n], "%s", v))
+            continue;
+        if (words_max(k))
+            sx_theme_words(val[n], words_max(k));
+        n++;
     }
-    char buf[4096];
-    size_t got;
-    while ((got = fread(buf, 1, sizeof buf, in)) > 0)
-        fwrite(buf, 1, got, out);
     fclose(in);
+    char tmp[1300];
+    if (!sx_fits(tmp, "%s.new", to))
+        return 0;
+    FILE *out = fopen(tmp, "w");
+    if (!out)
+        return 0;
+    for (int i = 0; i < n; i++) {
+        if (!strncmp(key[i], "terminal-", 9) || personal(key[i]) >= 0)
+            continue;                           /* the terminal's own (term), your fonts (fonts) */
+        if (!strchr(key[i], '-') && !is_default_name(key[i]) && val[i][0] == '#') {
+            int used = 0;                           /* one of your own names: does a colour use it ($name)? */
+            for (int j = 0; j < n && !used; j++)
+                used = j != i && val[j][0] == '$' && !strcmp(val[j] + 1, key[i]);
+            if (!used)
+                continue;
+        }
+        fprintf(out, "%-11s = %s\n", key[i], val[i]);
+    }
+    static const char *const WORDS[] = { "theme-author", "theme-about" };
+    for (int w = 0; w < 2; w++) {               /* always there, empty when nobody said */
+        int has = 0;
+        for (int i = 0; i < n && !has; i++)
+            has = !strcmp(key[i], WORDS[w]);
+        if (!has)
+            fprintf(out, "%s = \n", WORDS[w]);
+    }
     return fclose(out) == 0 && rename(tmp, to) == 0;
 }
 
-/* the theme in use, kept under a name (written as it is in the file: save first) */
+/* TEMPORARY (2026-12-11): the themes in the new format, once at login (slynx-wm). The theme in
+ * use and your saved ones written clean: no comments, no fonts (fonts), nothing of the terminal
+ * (term, terminal), theme-author and theme-about there; a saved one's file name without spaces
+ * (Cobalt Dawn → Cobalt_Dawn, its theme-name kept). A clean one stays untouched. In for two
+ * releases (0.2.3, 0.2.4), out again in 0.2.5. Returns how many it rewrote. */
+static int tidy_one(const char *path)
+{
+    char tmp[1400];
+    const char *base = strrchr(path, '/');
+    if (!base || !sx_fits(tmp, "%.*s/.%s.tidy", (int) (base - path), path, base + 1))
+        return 0;
+    if (!sx_theme_write_clean(path, tmp))
+        return 0;
+    FILE *a = fopen(path, "r"), *b = fopen(tmp, "r");
+    int same = a && b;
+    while (same) {
+        int x = fgetc(a), y = fgetc(b);
+        same = x == y;
+        if (x == EOF || y == EOF)
+            break;
+    }
+    if (a)
+        fclose(a);
+    if (b)
+        fclose(b);
+    if (same || rename(tmp, path) != 0) {
+        unlink(tmp);
+        return 0;
+    }
+    return 1;
+}
+
+int sx_themes_tidy(void)
+{
+    char path[1024], dir[1024];
+    int n = 0;
+    struct stat st;
+    theme_path(path, sizeof path);
+    if (stat(path, &st) == 0 && S_ISREG(st.st_mode))
+        n += tidy_one(path);
+    sx_themes_dir(dir, sizeof dir);
+    DIR *d = opendir(dir);
+    if (!d)
+        return n;
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        char p[1400];
+        if (e->d_name[0] == '.' || strstr(e->d_name, ".new") || !sx_fits(p, "%s/%s", dir, e->d_name))
+            continue;
+        if (stat(p, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size > 65536)
+            continue;
+        n += tidy_one(p);
+        if (strchr(e->d_name, ' ')) {   /* no spaces in the file name: its name stays inside */
+            char file[256], to[1400];
+            sx_theme_file_name(e->d_name, file, sizeof file);
+            SxThemeFile *tf = sx_theme_file_load(p);
+            int named = tf && sx_theme_file_get(tf, "theme-name") && *sx_theme_file_get(tf, "theme-name");
+            if (tf)
+                sx_theme_file_free(tf);
+            if (!named) {               /* its name was only the file's: into it, with the spaces */
+                FILE *f = fopen(p, "a");
+                if (f) {
+                    fprintf(f, "theme-name  = %s\n", e->d_name);
+                    fclose(f);
+                }
+            }
+            if (sx_fits(to, "%s/%s", dir, file) && lstat(to, &st) != 0 && rename(p, to) == 0)
+                n++;
+        }
+    }
+    closedir(d);
+    return n;
+}
+
+/* a theme's file name: its name with _ for the spaces ("Cobalt Dawn" → Cobalt_Dawn); the name
+ * itself keeps them (theme-name) */
+void sx_theme_file_name(const char *name, char *out, size_t n)
+{
+    snprintf(out, n, "%s", name);
+    for (char *p = out; *p; p++)
+        if (*p == ' ')
+            *p = '_';
+}
+
+/* the theme in use, kept under a name, clean (save first) */
 int sx_theme_save_as(const char *name)
 {
     char dir[1024], path[1200], cur[1024];
@@ -684,113 +967,22 @@ int sx_theme_save_as(const char *name)
         mkdir(parent, 0755);
     }
     mkdir(dir, 0755);
-    snprintf(path, sizeof path, "%s/%s", dir, name);
-    return copy_file(theme_path(cur, sizeof cur), path);
+    char file[256];
+    sx_theme_file_name(name, file, sizeof file);
+    if (!sx_fits(path, "%s/%s", dir, file))
+        return 0;
+    return sx_theme_write_clean(theme_path(cur, sizeof cur), path);
 }
 
 /* a saved theme becomes the one in use; every slynx program follows at once */
-/* the fonts are the same in every theme: the Fonts tab writes them into all of yours
- * (sx_themes_fonts_everywhere), and a theme that came with slynx takes them over when it's used */
-static const char *const PERSONAL[] = {
-    "font", "font-heading", "font-small", "font-fallback", "font-mono",
-    "font-antialias", "font-hinting", "font-subpixel", "title-size",
-};
-#define N_PERSONAL (sizeof PERSONAL / sizeof PERSONAL[0])
 
-/* one saved theme: its PERSONAL lines replaced by the values now (comments at the ends kept);
- * those it lacks added at the end */
-static int fonts_into(const char *path)
-{
-    char tmp[1408], line[512];          /* the path (1400 at most) and ".new" */
-    snprintf(tmp, sizeof tmp, "%s.new", path);
-    FILE *in = fopen(path, "r"), *out = in ? fopen(tmp, "w") : NULL;
-    if (!out) {
-        if (in)
-            fclose(in);
-        return 0;
-    }
-    int done[N_PERSONAL] = { 0 };
-    while (fgets(line, sizeof line, in)) {
-        char copy[512], *l, *eq;
-        snprintf(copy, sizeof copy, "%s", line);
-        l = sx_trim(copy);
-        eq = strchr(l, '=');
-        int replaced = 0;
-        if (*l && *l != '#' && eq) {
-            *eq = 0;
-            char *name = sx_trim(l);
-            for (size_t i = 0; i < N_PERSONAL; i++) {
-                const char *v = var_get(PERSONAL[i]);
-                if (!strcmp(name, PERSONAL[i]) && v) {
-                    char *value = sx_trim(eq + 1), *comment = NULL;
-                    for (char *q = value + 1; *q; q++)
-                        if (*q == '#' && isspace((unsigned char) q[-1])) {
-                            comment = q;
-                            break;
-                        }
-                    fprintf(out, "%-11s = %s%s%s\n", name, v, comment ? "   " : "", comment ? comment : "");
-                    done[i] = replaced = 1;
-                }
-            }
-        }
-        if (!replaced)
-            fputs(line, out);
-    }
-    for (size_t i = 0; i < N_PERSONAL; i++) {
-        const char *v = var_get(PERSONAL[i]);
-        if (!done[i] && v)
-            fprintf(out, "%-11s = %s\n", PERSONAL[i], v);
-    }
-    fclose(in);
-    if (fclose(out) != 0 || rename(tmp, path) != 0) {
-        unlink(tmp);
-        return 0;
-    }
-    return 1;
-}
-
-int sx_themes_fonts_everywhere(void)
-{
-    char dir[1024];
-    sx_themes_dir(dir, sizeof dir);
-    DIR *d = opendir(dir);
-    if (!d)
-        return 0;
-    int failed = 0;
-    struct dirent *e;
-    while ((e = readdir(d))) {
-        if (e->d_name[0] == '.' || strstr(e->d_name, ".new"))
-            continue;
-        char p[1400];
-        snprintf(p, sizeof p, "%s/%s", dir, e->d_name);
-        struct stat st;
-        if (stat(p, &st) == 0 && S_ISREG(st.st_mode) && !fonts_into(p))
-            failed++;
-    }
-    closedir(d);
-    return failed;
-}
-
+/* your fonts stay: they're not in the theme (~/.config/slynx/fonts) */
 int sx_theme_use_file(SxApp *app, const char *path)
 {
-    char cur[1024], keep[N_PERSONAL][256];
-    int had[N_PERSONAL];
-    for (size_t i = 0; i < N_PERSONAL; i++) {     /* as the file has them now */
-        const char *v = sx_theme_get(PERSONAL[i]);
-        had[i] = v != NULL;
-        snprintf(keep[i], sizeof keep[i], "%s", v ? v : "");
-    }
-    if (!copy_file(path, theme_path(cur, sizeof cur)))
+    char cur[1024];
+    if (!sx_theme_write_clean(path, theme_path(cur, sizeof cur)))
         return 0;
     sx_theme_reload(app);
-    for (size_t i = 0; i < N_PERSONAL; i++) {
-        const char *v = sx_theme_get(PERSONAL[i]);
-        if (had[i] && (!v || strcmp(v, keep[i])))
-            sx_theme_set(app, PERSONAL[i], keep[i]);
-    }
-    if (N_CHANGED)
-        sx_theme_save(app);             /* written into the theme file (and announced) */
-    else
-        sx_theme_announce(app);
+    sx_theme_announce(app);
     return 1;
 }

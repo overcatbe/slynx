@@ -188,13 +188,12 @@ static void vgradient(SxCanvas *c, XRenderColor top, XRenderColor bottom, int x,
     XRenderFreePicture(dpy, src);
 }
 
-/* the theme's own lightest and darkest colours (they carry its tint): where 3D edges lean to */
-static void theme_ends(SxApp *app, XRenderColor *light, XRenderColor *dark)
+/* a theme's own lightest and darkest colours (they carry its tint): where 3D edges lean to;
+ * all: background, surface, sidebar, text, border */
+static void ends_of(const XftColor *const all[5], XRenderColor *light, XRenderColor *dark)
 {
-    SxTheme *t = &app->theme;
-    const XftColor *all[] = { &t->bg, &t->surface, &t->sidebar, &t->fg, &t->border };
     long best_l = -1, best_d = 1L << 30;
-    for (size_t i = 0; i < sizeof all / sizeof all[0]; i++) {
+    for (size_t i = 0; i < 5; i++) {
         const XRenderColor *k = &all[i]->color;
         long lum = 299L * k->red + 587L * k->green + 114L * k->blue;
         if (lum > best_l)
@@ -209,6 +208,13 @@ static void theme_ends(SxApp *app, XRenderColor *light, XRenderColor *dark)
     dark->red = (unsigned short) (dark->red * 2 / 3);
     dark->green = (unsigned short) (dark->green * 2 / 3);
     dark->blue = (unsigned short) (dark->blue * 2 / 3);
+}
+
+static void theme_ends(SxApp *app, XRenderColor *light, XRenderColor *dark)
+{
+    SxTheme *t = &app->theme;
+    const XftColor *all[5] = { &t->bg, &t->surface, &t->sidebar, &t->fg, &t->border };
+    ends_of(all, light, dark);
 }
 
 static XRenderColor toward(const XRenderColor *a, const XRenderColor *b, int pm, unsigned short alpha)
@@ -226,18 +232,34 @@ static XRenderColor toward(const XRenderColor *a, const XRenderColor *b, int pm,
  * control's border gets a gentle gradient, lighter at the top for a raised one (a button), the
  * other way round for a sunken one (a field, a pressed button). Just the gradient: an edge line
  * along the top only thickened the control's own border (same colour, right next to it). */
-void sx_bevel(SxCanvas *c, SxApp *app, const XftColor *base, int x, int y, int w, int h, int r, int sunken)
+static void bevel_between(SxCanvas *c, const XftColor *base, const XRenderColor *L, const XRenderColor *D, int pct,
+                          int x, int y, int w, int h, int r, int sunken)
 {
-    int pct = app->theme.bevel;
     if (pct <= 0 || w <= 0 || h <= 0)
         return;
     /* per mille of the way to the theme's ends: the strength's percent × 0.6 (toned down 60 %
      * from the first try, as the old glow) */
     int pm = pct * 6;
-    XRenderColor L, D, b = base->color;
-    theme_ends(app, &L, &D);
-    XRenderColor hi = toward(&b, &L, pm, 0xffff), lo = toward(&b, &D, pm, 0xffff);
+    XRenderColor b = base->color;
+    XRenderColor hi = toward(&b, L, pm, 0xffff), lo = toward(&b, D, pm, 0xffff);
     vgradient(c, sunken ? lo : hi, sunken ? hi : lo, x, y, w, h, r);
+}
+
+void sx_bevel(SxCanvas *c, SxApp *app, const XftColor *base, int x, int y, int w, int h, int r, int sunken)
+{
+    XRenderColor L, D;
+    theme_ends(app, &L, &D);
+    bevel_between(c, base, &L, &D, app->theme.bevel, x, y, w, h, r, sunken);
+}
+
+/* the same for another theme than the one in use (a theme's preview): its colours (background,
+ * surface, sidebar, text, border) and its strength */
+void sx_bevel_colors(SxCanvas *c, const XftColor *const roles[5], int pct, const XftColor *base, int x, int y, int w,
+                     int h, int r, int sunken)
+{
+    XRenderColor L, D;
+    ends_of(roles, &L, &D);
+    bevel_between(c, base, &L, &D, pct, x, y, w, h, r, sunken);
 }
 
 void sx_triangle(SxCanvas *c, const XftColor *col, double x1, double y1, double x2, double y2, double x3, double y3)

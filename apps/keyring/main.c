@@ -483,6 +483,24 @@ static int polkit_only(void)
     return 0;
 }
 
+/* switched off in slynxsys (--disable wrote "use = no"): started anyway (another desktop's startup,
+ * by hand), it is only polkit's agent and leaves the passwords to whoever else keeps them, instead of
+ * offering a new keyring while a program asks for its own password (random_guy). No file at all: a
+ * new user, nothing decided, it runs as ever */
+static int switched_off(void)
+{
+    char p[1024], line[256], v[16];
+    user_path(p, sizeof p, "XDG_CONFIG_HOME", ".config", "slynx/keyring");
+    FILE *f = fopen(p, "re");
+    int off = 0;
+    while (f && fgets(line, sizeof line, f))
+        if (sscanf(line, " use = %15s", v) == 1)
+            off = !strcmp(v, "no");
+    if (f)
+        fclose(f);
+    return off;
+}
+
 /* ---- the bus ---- */
 int main(int argc, char **argv)
 {
@@ -506,6 +524,10 @@ int main(int argc, char **argv)
             fprintf(stderr, "usage: slynx-keyring [--replace | --import | --list | --enable | --disable | --delete | --move | --polkit-only]\n");
             return 2;
         }
+    }
+    if (!import && !listing && switched_off()) {
+        fprintf(stderr, "slynx-keyring: switched off (slynxsys → Security → Passwords & keyring): only polkit's agent\n");
+        return polkit_only();
     }
 
     /* the login's password: open the store with it, or make the store with it; else the master

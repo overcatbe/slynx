@@ -33,18 +33,49 @@ static const char *const VIDEO[] = { "video/mp4", "video/x-matroska", "video/web
 static const char *const MUSIC[] = { "audio/mpeg", "audio/flac", "audio/ogg", "audio/x-wav", "audio/mp4",
                                      "audio/x-vorbis+ogg", "audio/opus", NULL };
 static const char *const PDF[] = { "application/pdf", NULL };
+static const char *const DOCS[] = { "application/vnd.oasis.opendocument.text",
+                                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                                    "application/msword", "application/rtf", "text/rtf", NULL };
+static const char *const SHEETS[] = { "application/vnd.oasis.opendocument.spreadsheet",
+                                      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                      "application/vnd.ms-excel", NULL };
+static const char *const SLIDES[] = { "application/vnd.oasis.opendocument.presentation",
+                                      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                                      "application/vnd.ms-powerpoint", NULL };
 static const char *const DIRS[] = { "inode/directory", NULL };
 /* not a file type: the terminal (slynxsys' own setting, defaults: terminal, terminal-exec; libslynx's
  * sx_terminal reads it, slynx-session gives it to $TERMINAL) */
 static const char *const TERM[] = { "slynx/terminal", NULL };
 static int is_term(int k);
 
-/* the first N_EVERYDAY in the left column, the rest (media) in the right */
+/* slynx's own program for a kind: first in its list, right after "Not chosen", whether its .desktop
+ * names the type or not (random_guy: slynxedit was somewhere in the middle) */
+static const struct { const char *const *types; const char *id; } OURS[] = {
+    { TEXT, "slynxedit.desktop" }, { MAIL, "slynxmail.desktop" }, { CAL, "slynxcal.desktop" },
+    { DIRS, "millersx.desktop" }, { TERM, "slynxterm.desktop" }, { PICS, "slynxview.desktop" },
+    { PDF, "slynxview.desktop" },
+};
+
+/* office files, nothing chosen anywhere yet: the office suite that's installed, the full ones first
+ * (Okular's Calligra parts only show a file: last); Apply keeps it (Mi: "set up automatically to
+ * what people have installed") */
+static const struct { const char *const *types; const char *const ids[8]; } SUITES[] = {
+    { DOCS, { "libreoffice-writer.desktop", "onlyoffice-desktopeditors.desktop", "org.kde.calligra.words.desktop",
+              "abiword.desktop", "wps-office-wps.desktop", NULL } },
+    { SHEETS, { "libreoffice-calc.desktop", "onlyoffice-desktopeditors.desktop", "org.kde.calligra.sheets.desktop",
+                "gnumeric.desktop", "wps-office-et.desktop", NULL } },
+    { SLIDES, { "libreoffice-impress.desktop", "onlyoffice-desktopeditors.desktop", "org.kde.calligra.stage.desktop",
+                "wps-office-wpp.desktop", NULL } },
+};
+
+/* the first N_EVERYDAY in the left column, then N_MEDIA (media) and the office ones in the right */
 static const Kind KINDS[] = {
     { N_("Text and code"), TEXT }, { N_("Web browser"), WEB }, { N_("Mail"), MAIL }, { N_("Calendar"), CAL }, { N_("Folders"), DIRS }, { N_("Terminal"), TERM },
     { N_("Pictures"), PICS }, { N_("Videos"), VIDEO }, { N_("Music"), MUSIC }, { N_("PDF"), PDF },
+    { N_("Documents"), DOCS }, { N_("Spreadsheets"), SHEETS }, { N_("Presentations"), SLIDES },
 };
 #define N_EVERYDAY 6
+#define N_MEDIA 4
 #define N_KINDS (int) (sizeof KINDS / sizeof KINDS[0])
 
 typedef struct {
@@ -168,6 +199,31 @@ static void changed(SxWidget *w, void *data)
     form_changed(FORM);
 }
 
+/* kind k's list with slynx's own program first (added when installed but not listed) */
+static void ours_first(State *s, int k)
+{
+    for (size_t o = 0; o < sizeof OURS / sizeof OURS[0]; o++) {
+        if (OURS[o].types != KINDS[k].types)
+            continue;
+        SxProgram *ours = NULL;
+        for (int i = 0; i < s->n_all && !ours; i++)
+            if (s->all[i]->id && !strcmp(s->all[i]->id, OURS[o].id))
+                ours = s->all[i];
+        if (!ours)
+            continue;                   /* not installed (a build without it) */
+        int at = -1;
+        for (int i = 0; i < s->n_progs[k] && at < 0; i++)
+            if (s->progs[k][i] == ours)
+                at = i;
+        if (at < 0) {                   /* not listed: room for it at the end first */
+            s->progs[k] = realloc(s->progs[k], sizeof *s->progs[k] * (size_t) (s->n_progs[k] + 1));
+            at = s->n_progs[k]++;
+        }
+        memmove(&s->progs[k][1], &s->progs[k][0], sizeof *s->progs[k] * (size_t) at);
+        s->progs[k][0] = ours;
+    }
+}
+
 static void build(SysForm *f)
 {
     State *s = form_state(f);
@@ -183,9 +239,12 @@ static void build(SysForm *f)
         } else if (k == N_EVERYDAY) {
             form_column(f, 1);
             form_heading(f, N_("Media"));
+        } else if (k == N_EVERYDAY + N_MEDIA) {
+            form_heading(f, N_("Office"));
         }
         s->n_progs[k] = is_term(k) ? terminals(s->all, s->n_all, &s->progs[k])
                                    : sx_programs_for(s->all, s->n_all, KINDS[k].types[0], &s->progs[k]);
+        ours_first(s, k);
         s->pick[k] = NULL;
         s->pick[k] = sx_dropdown_new(form_window(f), (const char *const[]) { "" }, 1, 0);
         set_items(s, k, 0);
@@ -193,6 +252,24 @@ static void build(SysForm *f)
         sx_widget_on_change(s->pick[k], changed, (void *) (long) k);
         form_row(f, KINDS[k].label, s->pick[k]);
     }
+}
+
+/* an office kind with nothing chosen: its item for the best suite installed (0: none of them) */
+static int suite_for(State *s, int k)
+{
+    for (size_t i = 0; i < sizeof SUITES / sizeof SUITES[0]; i++) {
+        if (SUITES[i].types != KINDS[k].types)
+            continue;
+        for (int j = 0; SUITES[i].ids[j]; j++)
+            for (int p = 0; p < s->n_progs[k]; p++)
+                if (s->progs[k][p]->id && !strcmp(s->progs[k][p]->id, SUITES[i].ids[j]))
+                    return p + 1;
+        for (int p = 0; p < s->n_progs[k]; p++)     /* another one: anything but a viewer part */
+            if (s->progs[k][p]->id && strncmp(s->progs[k][p]->id, "okularApplication_", 18))
+                return p + 1;
+        return s->n_progs[k] ? 1 : 0;
+    }
+    return 0;
 }
 
 static void load(SysForm *f)
@@ -213,6 +290,8 @@ static void load(SysForm *f)
         for (int i = 0; i < s->n_all && !sel && *def; i++)   /* chosen once though it doesn't say so */
             if (!strcmp(s->all[i]->id, def))
                 sel = add_prog(s, k, s->all[i]);
+        if (!sel && !*def)
+            sel = suite_for(s, k);      /* office: nothing chosen anywhere, the suite that's here */
         sx_dropdown_set(s->pick[k], sel);
         s->shown[k] = sel;
     }
@@ -257,7 +336,7 @@ static int apply(SysForm *f, char *msg, int len)
 const SysPage page_defaults = {
     .area = N_("Desktop"), .name = N_("Default programs"), .id = "desktop/programs/defaults",
     .words = "default programs applications open with double click text editor browser mail pictures video terminal console "
-             "music pdf folders mimeapps",
+             "music pdf folders mimeapps office documents spreadsheets presentations word excel powerpoint libreoffice",
     .about = "Which program opens what.",
 
     .build = build, .load = load, .apply = apply,

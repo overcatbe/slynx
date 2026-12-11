@@ -30,6 +30,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/time.h>
+#include <wchar.h>
 #include <X11/keysym.h>
 
 enum { T_TEXT, T_KEYWORD, T_TYPE, T_STRING, T_COMMENT, T_NUMBER, T_PREPROC, T_TAG };
@@ -350,6 +351,25 @@ static void sel_range(Code *c, int *l1, int *c1, int *l2, int *c2)
         *l1 = c->cl, *c1 = c->cc, *l2 = c->al, *c2 = c->ac;
 }
 
+/* how many columns the character at s takes, as a terminal counts them (wcwidth): an emoji or a
+ * Chinese one 2, everything else 1; its bytes in *nb. The cursor, clicks, the selection and the
+ * drawing all count with it, so they agree (an emoji counted 1 but drawn 2 wide put the cursor a
+ * letter off behind it, Mi) */
+static int ch_cols(const char *s, int len, int *nb)
+{
+    unsigned char ch = (unsigned char) s[0];
+    int n = 1;
+    while (n < len && ((unsigned char) s[n] & 0xc0) == 0x80)
+        n++;
+    *nb = n;
+    if (ch < 0x80 || n < 2)
+        return 1;
+    unsigned cp = n == 2 ? ch & 0x1f : n == 3 ? ch & 0x0f : ch & 0x07;
+    for (int k = 1; k < n; k++)
+        cp = cp << 6 | ((unsigned char) s[k] & 0x3f);
+    return wcwidth((wchar_t) cp) == 2 ? 2 : 1;
+}
+
 static int column(Code *c, int l, int col)        /* a byte place → its column on the screen */
 {
     int x = 0;
@@ -358,10 +378,9 @@ static int column(Code *c, int l, int col)        /* a byte place → its column
         if (ch == '\t')
             x = (x / c->tab + 1) * c->tab, i++;
         else {
-            x++;
-            i++;
-            while (i < c->len[l] && ((unsigned char) c->line[l][i] & 0xc0) == 0x80)
-                i++;
+            int nb;
+            x += ch_cols(c->line[l] + i, c->len[l] - i, &nb);
+            i += nb;
         }
     }
     return x;
@@ -372,13 +391,12 @@ static int byte_at(Code *c, int l, int want)       /* a column → the byte plac
     int x = 0, i = 0;
     while (i < c->len[l]) {
         unsigned char ch = (unsigned char) c->line[l][i];
-        int nx = ch == '\t' ? (x / c->tab + 1) * c->tab : x + 1;
+        int nb = 1;
+        int nx = ch == '\t' ? (x / c->tab + 1) * c->tab : x + ch_cols(c->line[l] + i, c->len[l] - i, &nb);
         if (nx > want)
-            return want - x > nx - want ? i + 1 : i;
+            return want - x > nx - want ? i + nb : i;
         x = nx;
-        i++;
-        while (i < c->len[l] && ((unsigned char) c->line[l][i] & 0xc0) == 0x80)
-            i++;
+        i += nb;
     }
     return i;
 }
@@ -440,8 +458,9 @@ static int row_starts(Code *c, int l, int *st)
     st[0] = 0;
     for (int b = 0; b < c->len[l] && n < MAX_ROWS;) {
         unsigned char ch = (unsigned char) c->line[l][b];
-        int w = ch == '\t' ? (col / c->tab + 1) * c->tab - col : 1;
-        if (col + w - st[n - 1] > wc) { /* doesn't fit: the row ends at the last space, or here */
+        int nb = 1;
+        int w = ch == '\t' ? (col / c->tab + 1) * c->tab - col : ch_cols(c->line[l] + b, c->len[l] - b, &nb);
+        if (col + w - st[n - 1] > wc && col > st[n - 1]) {  /* doesn't fit: the row ends at the last space, or here */
             st[n] = last_space > st[n - 1] ? last_space : col;
             n++;
             last_space = -1;
@@ -450,9 +469,7 @@ static int row_starts(Code *c, int l, int *st)
         col += w;
         if (ch == ' ' || ch == '\t')
             last_space = col;           /* a row may start after it */
-        b++;
-        while (b < c->len[l] && ((unsigned char) c->line[l][b] & 0xc0) == 0x80)
-            b++;
+        b += nb;
     }
     return n;
 }
@@ -1055,12 +1072,17 @@ static void paint(SxWidget *w, SxCanvas *cv)
             }
             int rr, rx;
             col_row(rst, nrst, col, &rr, &rx);
+            /* a run of one kind; a character that isn't ASCII stands alone, drawn at its own column
+             * (its font's width can't push the rest of the line off the grid) */
             int cols = 0, row_left = rr + 1 < nrst ? rst[rr + 1] - col : 1 << 30;
             while (e < c->len[l] && kinds[e] == kind && c->line[l][e] != '\t' && cols < row_left) {
-                e++;
-                while (e < c->len[l] && ((unsigned char) c->line[l][e] & 0xc0) == 0x80)
-                    e++;
-                cols++;
+                int wide = (unsigned char) c->line[l][e] >= 0x80, nb;
+                if (wide && e > b)
+                    break;              /* the ASCII run ends before it */
+                cols += ch_cols(c->line[l] + e, c->len[l] - e, &nb);
+                e += nb;
+                if (wide)
+                    break;              /* and it is a run of its own */
             }
             int px = RX(col);
             if (px + cols * c->cw >= w->x + g && px < w->x + w->w) {
@@ -1103,7 +1125,8 @@ static void paint(SxWidget *w, SxCanvas *cv)
                     sx_text_draw(cv, c->font, &quietws, RX(cc2), RY(cc2) + base0, "→", (int) strlen("→"));
                     cc2 = (cc2 / c->tab + 1) * c->tab;
                 } else if ((ch & 0xc0) != 0x80) {
-                    cc2++;
+                    int nb;
+                    cc2 += ch_cols(c->line[l] + b, c->len[l] - b, &nb);
                 }
             }
         }

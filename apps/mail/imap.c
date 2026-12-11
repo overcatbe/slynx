@@ -33,7 +33,7 @@
 static int SYNC_EVERY_S = 300;      /* a sync every 5 minutes (slynxsys → Programs → slynxmail) */
 #define CHUNK 300                   /* new heads fetched at a time */
 
-enum { J_FETCH, J_DELETE, J_SEEN, J_ANSWERED, J_APPEND_SENT, J_ARCHIVE, J_FLAGGED, J_EMPTY_TRASH };
+enum { J_FETCH, J_DELETE, J_SEEN, J_ANSWERED, J_APPEND_SENT, J_ARCHIVE, J_FLAGGED, J_EMPTY_TRASH, J_TRASH };
 
 typedef struct Job {
     int kind, fi, on;
@@ -1232,12 +1232,24 @@ static int job(Worker *w, Job *j)
             rc = sync_folder(w, fi);        /* it shows in the list at once */
         return rc;
     }
-    case J_ARCHIVE: {
-        int ai = folder_for(w, USE_ARCHIVE, "Archive");
+    case J_ARCHIVE:
+    case J_TRASH: {                         /* into the archive, or the trash (Trash it: Mi, random_guy) */
+        int trash = j->kind == J_TRASH;
+        int ai = trash ? folder_for(w, USE_TRASH, "Trash") : folder_for(w, USE_ARCHIVE, "Archive");
         if (ai < 0)
             return w->c ? 0 : -1;
-        if (!strcmp(w->f[ai].name, j->folder))
-            return 1;                       /* in the archive already */
+        if (!strcmp(w->f[ai].name, j->folder)) {
+            if (!trash)
+                return 1;                   /* in the archive already */
+            if ((rc = select_(w, j->folder, 1)) != 1)   /* in the trash already: gone for good */
+                return rc;
+            if ((rc = expunge(w, &j->uid, 1)) == 1) {
+                heads_update(w, j->folder, j->uid, 1, 0, 0);
+                store_mail_remove(&w->a, j->folder, j->uid);
+                note(w, N_GONE, j->fi, j->uid, NULL);
+            }
+            return rc;
+        }
         if ((rc = select_(w, j->folder, 1)) != 1)
             return rc;
         char q[1100];
@@ -1251,8 +1263,8 @@ static int job(Worker *w, Job *j)
         heads_update(w, j->folder, j->uid, 1, 0, 0);
         store_mail_remove(&w->a, j->folder, j->uid);
         note(w, N_GONE, j->fi, j->uid, NULL);
-        pthread_mutex_lock(&w->lock);       /* more to archive right after: the archive read once, at the end */
-        int more = w->head && w->head->kind == J_ARCHIVE;
+        pthread_mutex_lock(&w->lock);       /* more to move right after: the folder read once, at the end */
+        int more = w->head && w->head->kind == j->kind;
         pthread_mutex_unlock(&w->lock);
         return more ? 1 : sync_folder(w, ai);
     }
@@ -1420,6 +1432,11 @@ void imap_fetch(int i, const char *folder, int fi, unsigned uid)
 void imap_delete(int i, const char *folder, int fi, unsigned uid)
 {
     push(i, new_job(J_DELETE, folder, fi, uid, 0), 0);
+}
+
+void imap_trash(int i, const char *folder, int fi, unsigned uid)
+{
+    push(i, new_job(J_TRASH, folder, fi, uid, 0), 0);
 }
 
 void imap_seen(int i, const char *folder, unsigned uid, int on)

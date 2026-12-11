@@ -337,7 +337,8 @@ void sx_strv_free(char **v)
 }
 
 /* The Exec line, split like a shell would (quotes, backslashes), with the spec's field codes:
- * %f %F %u %U the file (when there is one; a URI code gets file://…), %c the name, %k the .desktop
+ * %f %F %u %U the file (when there is one; a URI code gets file://… before a path, an address as it
+ * is), %c the name, %k the .desktop
  * file, %% a percent sign, %i and the old ones dropped. A file and no code for it: added at the end. */
 /* an Electron program (Signal, VS Code, Discord …): its real binary has resources/app.asar beside it.
  * Electron doesn't know slynx as a desktop and keeps its secrets nowhere then; told to use the Secret
@@ -355,6 +356,18 @@ static int electron(const char *prog)
         return 0;
     snprintf(slash, sizeof real - (size_t) (slash - real), "/resources/app.asar");
     return access(real, F_OK) == 0;
+}
+
+/* an address already (https://…, mailto:…): a scheme, then ':'. A %u/%U gets it as it is; only a
+ * file path gets file:// before it (a link from a mail opened an empty browser: file://https://…) */
+static int is_uri(const char *s)
+{
+    if (!s || !isalpha((unsigned char) *s))
+        return 0;
+    const char *p = s + 1;
+    while (isalnum((unsigned char) *p) || *p == '+' || *p == '-' || *p == '.')
+        p++;
+    return *p == ':' && p - s >= 2;
 }
 
 /* a and b onto buf[*len], only if all of it fits (else 0 and nothing changes) */
@@ -410,7 +423,7 @@ char **sx_program_argv(const SxProgram *a, const char *file)
                     toolong |= !put(buf, &len, sizeof buf, file, NULL);
                     used = 1;
                 } else if (file && (c == 'u' || c == 'U')) {
-                    toolong |= !put(buf, &len, sizeof buf, "file://", file);
+                    toolong |= !put(buf, &len, sizeof buf, is_uri(file) ? "" : "file://", file);
                     used = 1;
                 } else
                     code_only = 1;      /* no file, %i and old ones: nothing */
@@ -520,7 +533,7 @@ void sx_program_run_many(const SxProgram *a, char *const *files, int n)
         return;
     }
     char **one = sx_program_argv(a, files[0]), first[4200];
-    snprintf(first, sizeof first, "%s%s", uri ? "file://" : "", files[0]);
+    snprintf(first, sizeof first, "%s%s", uri && !is_uri(files[0]) ? "file://" : "", files[0]);
     int k = 0;
     while (one[k])
         k++;
@@ -532,7 +545,7 @@ void sx_program_run_many(const SxProgram *a, char *const *files, int n)
                                                              * (%F twice wrote past v) */
             for (int f = 1; f < n; f++) {
                 char b[4200];
-                snprintf(b, sizeof b, "%s%s", uri ? "file://" : "", files[f]);
+                snprintf(b, sizeof b, "%s%s", uri && !is_uri(files[f]) ? "file://" : "", files[f]);
                 v[m++] = strdup(b);
             }
     }

@@ -197,6 +197,7 @@ void imap_sync_every(int minutes);          /* how often new mail is looked for 
 void imap_append_sent(int i, const char *raw, size_t n);
 /* into the mailbox's Archive folder (made if it has none) */
 void imap_archive(int i, const char *folder, int fi, unsigned uid);
+void imap_trash(int i, const char *folder, int fi, unsigned uid);   /* into the Trash folder; there already: gone */
 
 /* ---- smtp.c ---- */
 /* raw NULL: only connected and logged in, then QUIT (Check connection) */
