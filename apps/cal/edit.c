@@ -181,6 +181,10 @@ static void on_save(SxWidget *w, void *d)
         say(_("Which list?"));
         return;
     }
+    if (L[to].readonly) {
+        say(_("That list is the contact book's birthdays: pick another one."));
+        return;
+    }
     CalEvent e = { 0 };
     int from = -1, k = -1;
     if (*E.uid) {
@@ -404,6 +408,10 @@ void edit_open(SxApp *a, SxWindow *parent, int list, const char *uid, long day)
             e = &L[from].ev[k];
             snprintf(E.uid, sizeof E.uid, "%s", uid);
         }
+    }
+    if (from >= 0 && from < n && L[from].readonly) {     /* the contact book's: changed in slynxmail */
+        cal_say(_("Birthdays from the contact book: change them in slynxmail → Contacts."));
+        return;
     }
     E.li = from;
     E.odd = e && e->odd;

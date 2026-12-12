@@ -163,8 +163,19 @@ typedef struct {
     int secret;             /* a password: shown as dots, one per character */
     int line;               /* no box: a line to write on (slynxlock), everything in ink */
     SxSuggest *suggest;     /* its suggestions (sx_suggest_attach): ↓ ↑ Enter Escape for their list */
+    SxCallback edited;      /* sx_entry_on_edit: after every edit, live or not (on_change stays Enter's) */
+    void *edited_data;
     XftColor ink;
 } Entry;
+
+/* an edit: a live field tells on_change, sx_entry_on_edit's hook hears it either way */
+static void edit_told(Entry *e)
+{
+    if (e->live)
+        sx_widget_changed(&e->base);
+    if (e->edited)
+        e->edited(&e->base, e->edited_data);
+}
 
 /* how wide the first `bytes` of the text are, as shown (dots for a secret) */
 static int shown_w(Entry *e, SxApp *a, int bytes)
@@ -323,8 +334,7 @@ static void pasted(const char *text, void *data)
         e->cursor = e->anchor = PASTE_AT;   /* now: its own selection may be the text that came */
     insert_text(e, one);
     sx_widget_redraw(&e->base);
-    if (e->live)
-        sx_widget_changed(&e->base);
+    edit_told(e);
 }
 
 /* the selection, for another program's middle click (never a password's) */
@@ -557,8 +567,7 @@ static int entry_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
                 sx_clip_set(w->win->app, t, 0);
                 if ((ks == XK_x || ks == XK_X) && sel_delete(e)) {
                     sx_widget_redraw(w);
-                    if (e->live)
-                        sx_widget_changed(w);
+                    edit_told(e);
                 }
             }
             return 1;
@@ -637,9 +646,15 @@ static int entry_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
     if (shift)
         claim(e);                       /* Shift+arrows, Home, End: a selection made by keys */
     sx_widget_redraw(w);
-    if (e->live && (ks == XK_BackSpace || ks == XK_Delete || ks == XK_KP_Delete || *text))
-        sx_widget_changed(w);
+    if (ks == XK_BackSpace || ks == XK_Delete || ks == XK_KP_Delete || *text)
+        edit_told(e);
     return 1;
+}
+
+void sx_entry_on_edit(SxWidget *w, SxCallback fn, void *data)
+{
+    ((Entry *) w)->edited = fn;
+    ((Entry *) w)->edited_data = data;
 }
 
 void sx_entry_live(SxWidget *w, int on)

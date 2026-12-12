@@ -79,6 +79,8 @@ typedef struct {
     SxCodeMark *marks;              /* sx_code_marks: ranges shown otherwise, moved with every edit */
     int readonly;                   /* sx_code_readonly: looked at, selected, copied; not changed */
     int n_marks, cap_marks, cur_mark;
+    SxCallback on_scroll;           /* sx_code_on_scroll: the view moved by a hand (wheel, bar, keys, mouse) */
+    void *scroll_data;
 } Code;
 
 #define MK_BASE 200                 /* a byte's kind from MK_BASE on: a mark's (kind | 8: the current one) */
@@ -354,7 +356,7 @@ static void sel_range(Code *c, int *l1, int *c1, int *l2, int *c2)
 /* how many columns the character at s takes, as a terminal counts them (wcwidth): an emoji or a
  * Chinese one 2, everything else 1; its bytes in *nb. The cursor, clicks, the selection and the
  * drawing all count with it, so they agree (an emoji counted 1 but drawn 2 wide put the cursor a
- * letter off behind it, Mi) */
+ * letter off behind it) */
 static int ch_cols(const char *s, int len, int *nb)
 {
     unsigned char ch = (unsigned char) s[0];
@@ -2005,8 +2007,55 @@ static void destroy(SxWidget *w)
     free(c->redo);
 }
 
-static const SxClass CODE = { .name = "code", .paint = paint, .size = size, .press = press, .drag = drag, .release = release,
-                              .key = key, .destroy = destroy, .scroll = scroll, .swipe = 1 };
+/* the same, and then sx_code_on_scroll's callback when the view moved (not for sx_code_set_top) */
+static void moved(Code *c, int top, int row)
+{
+    if (c->on_scroll && (c->top != top || c->top_row != row))
+        c->on_scroll(&c->base, c->scroll_data);
+}
+
+static int key_m(SxWidget *w, KeySym ks, const char *text, unsigned state)
+{
+    Code *c = (Code *) w;
+    int t = c->top, r = c->top_row, done = key(w, ks, text, state);
+    moved(c, t, r);
+    return done;
+}
+
+static void press_m(SxWidget *w, int x, int y, int button)
+{
+    Code *c = (Code *) w;
+    int t = c->top, r = c->top_row;
+    press(w, x, y, button);
+    moved(c, t, r);
+}
+
+static void drag_m(SxWidget *w, int x, int y)
+{
+    Code *c = (Code *) w;
+    int t = c->top, r = c->top_row;
+    drag(w, x, y);
+    moved(c, t, r);
+}
+
+static void release_m(SxWidget *w, int x, int y, int inside)
+{
+    Code *c = (Code *) w;
+    int t = c->top, r = c->top_row;
+    release(w, x, y, inside);
+    moved(c, t, r);
+}
+
+static int scroll_m(SxWidget *w, int x, int y, int dir)
+{
+    Code *c = (Code *) w;
+    int t = c->top, r = c->top_row, done = scroll(w, x, y, dir);
+    moved(c, t, r);
+    return done;
+}
+
+static const SxClass CODE = { .name = "code", .paint = paint, .size = size, .press = press_m, .drag = drag_m,
+                              .release = release_m, .key = key_m, .destroy = destroy, .scroll = scroll_m, .swipe = 1 };
 
 /* ---- the program's side ---- */
 SxWidget *sx_code_new(SxWindow *win)
@@ -2159,6 +2208,33 @@ void sx_code_cursor(SxWidget *w, int *line, int *col)
     Code *c = (Code *) w;
     *line = c->cl + 1;
     *col = column(c, c->cl, c->cc) + 1;
+}
+
+int sx_code_top(SxWidget *w)
+{
+    return ((Code *) w)->top + 1;
+}
+
+void sx_code_set_top(SxWidget *w, int line)
+{
+    Code *c = (Code *) w;
+    int top = line - 1, most = c->wrap ? c->n - 1 : c->n - rows(c) / 2;   /* as far as the wheel goes */
+    if (top > most)
+        top = most;
+    if (top < 0)
+        top = 0;
+    if (top == c->top && !c->top_row)
+        return;
+    c->top = top;
+    c->top_row = 0;
+    sx_widget_redraw(w);
+}
+
+void sx_code_on_scroll(SxWidget *w, SxCallback fn, void *data)
+{
+    Code *c = (Code *) w;
+    c->on_scroll = fn;
+    c->scroll_data = data;
 }
 
 void sx_code_goto(SxWidget *w, int line)

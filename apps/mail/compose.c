@@ -593,6 +593,7 @@ static void comp_free(Comp *c)
 typedef struct {
     char addr[256], name[256];
     int score;
+    int book;                               /* from the contact book: its name wins, and it comes first */
 } Person;
 
 typedef struct {
@@ -619,7 +620,26 @@ static void people_take(const char *list, int sent, void *d)
             *c = (char) tolower((unsigned char) *c);
         mail_copy(p->name, sizeof p->name, a[i].name);
         p->score = sent ? 5 : 1;
+        p->book = 0;
     }
+}
+
+static void people_book(const char *name, const char *addr, void *d)   /* the contact book's */
+{
+    People *pp = d;
+    if (pp->n == pp->cap) {
+        Person *m = realloc(pp->p, sizeof *m * (size_t) (pp->cap = pp->cap ? pp->cap * 2 : 1024));
+        if (!m)
+            return;
+        pp->p = m;
+    }
+    Person *p = &pp->p[pp->n++];
+    mail_copy(p->addr, sizeof p->addr, addr);
+    for (char *c = p->addr; *c; c++)
+        *c = (char) tolower((unsigned char) *c);
+    mail_copy(p->name, sizeof p->name, name);
+    p->score = 1 << 20;                     /* before anyone only seen in mails */
+    p->book = 1;
 }
 
 static int by_addr(const void *x, const void *y)
@@ -649,14 +669,17 @@ static int not_a_person(const char *addr)
 static SxSuggest *people_suggest(SxWindow *win)
 {
     People pp = { 0 };
+    contacts_people(people_book, &pp);
     mail_people(people_take, &pp);
     qsort(pp.p, (size_t) pp.n, sizeof *pp.p, by_addr);
     int m = 0;                              /* each address once: the scores added, a name kept */
     for (int i = 0; i < pp.n; i++) {
         if (m && !strcmp(pp.p[m - 1].addr, pp.p[i].addr)) {
             pp.p[m - 1].score += pp.p[i].score;
-            if (!*pp.p[m - 1].name)
+            if (pp.p[i].book || (!*pp.p[m - 1].name && !pp.p[m - 1].book)) {   /* the book's name first */
                 mail_copy(pp.p[m - 1].name, sizeof pp.p[m - 1].name, pp.p[i].name);
+                pp.p[m - 1].book |= pp.p[i].book;
+            }
             continue;
         }
         if (!not_a_person(pp.p[i].addr))

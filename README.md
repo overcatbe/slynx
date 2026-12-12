@@ -21,6 +21,11 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.2.5:**
+> - **slynxmail**: a **contact book**, mail **back from the Trash**, and its unread count in the tray
+> - **Paths complete as you type**, and millerSX's **Paste as link**
+> - **slynxlock**: the keyboard layout under the password line, only until unlocked
+>
 > **New in 0.2.4:**
 > - **Notifications** close without opening: a × on each bubble, or a right click
 > - **Desktop gradients at any angle**, and **A → B → A**, there and back
@@ -133,7 +138,7 @@ Early days. What is there:
 - `apps/aicovesx/`: **AIcoveSX**, personas to chat and write with, on your own AI models
 - `apps/files/`: **millerSX**, the file manager
 - `apps/edit/`: **slynxedit**, the text editor
-- `apps/mail/`: **slynxmail**, mail: every mailbox in one list, plain IMAP, spam gone for good
+- `apps/mail/`: **slynxmail**, mail: every mailbox in one list, plain IMAP, spam gone for good, a sealed contact book
 - `apps/cal/`: **slynxcal**, the calendar: lists, repeats, days off, dates over several days
 - `apps/disk/`: **slynxdisk**, a disk image onto a USB stick
 - `apps/vault/`: **slynxvault**, your passwords, sealed with one master password

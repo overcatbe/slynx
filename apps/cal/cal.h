@@ -44,6 +44,7 @@ typedef struct {
     char name[128];
     char colour[8];                 /* #rrggbb */
     int hidden;
+    int readonly;                   /* the contact book's birthdays: shown, never written (slynxmail keeps them) */
     CalEvent *ev;
     int n, cap;
     char *head;                     /* the calendar's own lines kept (VTIMEZONE blocks, X- lines) */
@@ -58,7 +59,9 @@ void cal_event_copy(CalEvent *to, const CalEvent *from);
 void cal_event_days(const CalEvent *e, long from, long to, int (*hit)(long day, long first, void *d), void *d);
 char *cal_uid(void);                                /* a new UID (malloc'd) */
 
-/* store.c: ~/.local/share/slynx/calendar/<name>.ics, one per list */
+/* store.c: ~/.local/share/slynx/calendar/<name>.ics, one per list; and the contact book's
+ * birthdays and anniversaries as a list of their own (path CAL_CONTACTS, read only) */
+#define CAL_CONTACTS "contacts"
 void cal_dir(char *out, size_t n);
 int cal_load(CalList **out);                        /* every list, sorted by name; how many */
 void cal_free(CalList *l, int n);

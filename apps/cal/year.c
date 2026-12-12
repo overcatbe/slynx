@@ -716,10 +716,19 @@ static void add_date(long day)
                     _("Dates"), -1, b, 2, new_list_then_add, (void *) (intptr_t) 1);
         return;
     }
-    int list = 0;                           /* the first one shown */
-    while (list < Y.n && Y.L[list].hidden)
+    int list = 0;                           /* the first one shown (one of yours, not the contact book's) */
+    while (list < Y.n && (Y.L[list].hidden || Y.L[list].readonly))
         list++;
-    edit_open(Y.a, Y.win, list < Y.n ? list : 0, NULL, day);
+    if (list == Y.n)                        /* every one of yours hidden: the first of yours */
+        for (list = 0; list < Y.n && Y.L[list].readonly; list++)
+            ;
+    if (list == Y.n) {                      /* only the contact book's: a list of your own first */
+        const char *b[] = { _("Cancel"), _("Make it") };
+        sx_ask_text(Y.a, Y.win, _("A new list"), _("Your dates go into a list (Birthdays, Work …). Its name:"),
+                    _("Dates"), -1, b, 2, new_list_then_add, (void *) (intptr_t) 1);
+        return;
+    }
+    edit_open(Y.a, Y.win, list, NULL, day);
 }
 
 /* a new date over several days (dragged, or Shift+click): as add_date, its last day filled in */
@@ -730,9 +739,16 @@ static void add_span(long first, long last)
         return;
     }
     int list = 0;
-    while (list < Y.n && Y.L[list].hidden)
+    while (list < Y.n && (Y.L[list].hidden || Y.L[list].readonly))
         list++;
-    edit_open_span(Y.a, Y.win, list < Y.n ? list : 0, first, last);
+    if (list == Y.n)
+        for (list = 0; list < Y.n && Y.L[list].readonly; list++)
+            ;
+    if (list == Y.n) {
+        add_date(first);
+        return;
+    }
+    edit_open_span(Y.a, Y.win, list, first, last);
 }
 
 static void on_add(SxWidget *w, void *d)
@@ -801,6 +817,10 @@ static void on_delete(SxWidget *w, void *d)
     int row = sx_list_get(Y.day_list);
     if (row < 0 || row >= Y.n_hits)
         return;
+    if (Y.L[Y.hits[row].list].readonly) {
+        cal_say(_("Birthdays from the contact book: change them in slynxmail → Contacts."));
+        return;
+    }
     const CalEvent *e = &Y.L[Y.hits[row].list].ev[Y.hits[row].ev];
     snprintf(DEL_UID, sizeof DEL_UID, "%s", e->uid);
     DEL_DAY = Y.hits[row].first;
@@ -906,6 +926,12 @@ static void colour_picked(const char *hex, void *d)
     if (!hex || li < 0 || li >= Y.n)
         return;
     snprintf(Y.L[li].colour, sizeof Y.L[li].colour, "%.7s", hex);
+    if (Y.L[li].readonly) {                 /* the contact book's: its colour is slynxcal's setting */
+        sx_setting_put("cal", "contacts-colour", Y.L[li].colour);
+        sx_settings_save(Y.a, "cal");
+        reload();
+        return;
+    }
     int err = cal_save(&Y.L[li]);
     if (err)
         say_err(_("Couldn't save the list"), err);
@@ -922,6 +948,7 @@ static void export_chosen(SxApp *a, int code, const char *out, void *d)
     if (!*p || li < 0 || li >= Y.n)
         return;
     CalList copy = Y.L[li];                 /* the same dates, another file */
+    copy.readonly = 0;                      /* the contact book's birthdays may go out as .ics too */
     if ((size_t) snprintf(copy.path, sizeof copy.path, "%s", p) >= sizeof copy.path)
         return;
     int err = cal_save(&copy);
@@ -1080,6 +1107,10 @@ static void lw_delete(SxWidget *w, void *d)
     int row = sx_list_get(LW.rows), li, k;
     if (row < 0 || row >= LW.n || (k = cal_find(LW.uid[row], &li)) < 0)
         return;
+    if (Y.L[li].readonly) {
+        cal_say(_("Birthdays from the contact book: change them in slynxmail → Contacts."));
+        return;
+    }
     const CalEvent *e = &Y.L[li].ev[k];
     snprintf(DEL_UID, sizeof DEL_UID, "%s", e->uid);
     DEL_DAY = e->start;
@@ -1210,12 +1241,15 @@ static void list_menu(int li)
     Y.menu_list = li;
     SxMenu *m = sx_menu_new(Y.a);
     sx_menu_add(m, _("Open…"), list_menu_pick, (void *) 5);
-    sx_menu_add(m, _("Rename…"), list_menu_pick, (void *) 1);
+    if (!Y.L[li].readonly)                  /* the contact book's: renamed or deleted in slynxmail only */
+        sx_menu_add(m, _("Rename…"), list_menu_pick, (void *) 1);
     sx_menu_add(m, _("Colour…"), list_menu_pick, (void *) 2);
     sx_menu_add(m, _("Export…"), list_menu_pick, (void *) 3);
-    sx_menu_add_separator(m);
-    sx_menu_add(m, _("Delete…"), list_menu_pick, (void *) 4);
-    sx_menu_icon(m, "edit-delete");
+    if (!Y.L[li].readonly) {
+        sx_menu_add_separator(m);
+        sx_menu_add(m, _("Delete…"), list_menu_pick, (void *) 4);
+        sx_menu_icon(m, "edit-delete");
+    }
     sx_menu_on_done(m, menu_free, NULL);
     sx_menu_popup_at_pointer(m, 1);
 }

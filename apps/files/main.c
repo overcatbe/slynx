@@ -1046,7 +1046,7 @@ static void extract_to(char **paths, int n)
     }
 }
 
-enum { CM_OPEN, CM_WINDOW, CM_CUT, CM_COPY, CM_PASTE, CM_RENAME, CM_TRASH, CM_DELETE, CM_NEWDIR, CM_NEWFILE,
+enum { CM_OPEN, CM_WINDOW, CM_CUT, CM_COPY, CM_PASTE, CM_PASTE_LINK, CM_RENAME, CM_TRASH, CM_DELETE, CM_NEWDIR, CM_NEWFILE,
        CM_PATH, CM_TERMINAL, CM_BOOKMARK, CM_PROPS, CM_COMPARE, CM_EXTRACT, CM_EXTRACT_DIR, CM_EXTRACT_TO, CM_COMPRESS, CM_ROOT, CM_SUMS,
        CM_WALLPAPER, CM_DISK };
 
@@ -1070,6 +1070,7 @@ static void context_do(SxMenu *m, int item, void *d)
     case CM_CUT: ops_key(XK_x, ControlMask); break;
     case CM_COPY: ops_key(XK_c, ControlMask); break;
     case CM_PASTE: ops_key(XK_v, ControlMask); break;
+    case CM_PASTE_LINK: ops_key(XK_V, ControlMask | ShiftMask); break;
     case CM_RENAME: ops_key(XK_F2, 0); break;
     case CM_TRASH: ops_key(XK_Delete, 0); break;
     case CM_DELETE: ops_key(XK_Delete, ShiftMask); break;
@@ -1494,8 +1495,11 @@ static void context_menu(int on_item)
             const char *bn = strrchr(sp, '/');
             snprintf(pl, sizeof pl, _("Paste into \u201c%.60s\u201d\tCtrl+V"), bn ? bn + 1 : sp);
             CM(pl, CM_PASTE);
+            snprintf(pl, sizeof pl, _("Paste as link into \u201c%.60s\u201d\tCtrl+Shift+V"), bn ? bn + 1 : sp);
+            CM(pl, CM_PASTE_LINK);
         } else {
             CM(_("Paste\tCtrl+V"), CM_PASTE);
+            CM(_("Paste as link\tCtrl+Shift+V"), CM_PASTE_LINK);
         }
         sx_menu_add_separator(m);
         {                               /* archives: extract; anything: compress; two: Compare (as millerX) */
@@ -1539,6 +1543,7 @@ static void context_menu(int on_item)
         sx_menu_add_separator(m);
     } else {
         CM(_("Paste\tCtrl+V"), CM_PASTE);
+        CM(_("Paste as link\tCtrl+Shift+V"), CM_PASTE_LINK);
         sx_menu_add_separator(m);
     }
     CM(_("New folder…\tCtrl+Shift+N"), CM_NEWDIR);
@@ -4252,6 +4257,7 @@ int main(int argc, char **argv)
     sx_widget_show(M.trash, 0);         /* trash_button_update shows it, with its icon */
     M.where = sx_entry_new(M.win, "", _("A folder or file, then Enter"));
     sx_widget_on_change(M.where, on_where, NULL);
+    sx_entry_paths(M.where, 0);         /* what's on disk under it as you type; Tab fills in */
     M.find = sx_button_new(M.win, _("Search"), SX_BUTTON_NORMAL);
     sx_widget_on_change(M.find, on_find, NULL);
     M.menu = sx_button_new(M.win, _("Menu"), SX_BUTTON_NORMAL);

@@ -11,7 +11,8 @@
  *   UID FETCH 1:n FLAGS  read or not, as other programs left them
  *   UID FETCH new        newest first, a few hundred at a time, each lot written and shown at once:
  *                        UID FLAGS INTERNALDATE RFC822.SIZE and From, To, Subject, Message-ID only
- *   the spam list        new mail in the inbox and junk from a sender on it is deleted there and then
+ *   the spam list        new mail in the inbox and junk from a sender on it is deleted there and then;
+ *                        from a domain on it, into Junk (never a contact's: contacts_known)
  * Deleting: STORE \Deleted, then UID EXPUNGE (UIDPLUS) or EXPUNGE. A mail's whole text is fetched
  * (BODY.PEEK[]) when it's opened, and kept in the cache. Login: AUTHENTICATE PLAIN, else LOGIN;
  * a refused login isn't tried again by itself (servers lock you out). */
@@ -33,13 +34,13 @@
 static int SYNC_EVERY_S = 300;      /* a sync every 5 minutes (slynxsys → Programs → slynxmail) */
 #define CHUNK 300                   /* new heads fetched at a time */
 
-enum { J_FETCH, J_DELETE, J_SEEN, J_ANSWERED, J_APPEND_SENT, J_ARCHIVE, J_FLAGGED, J_EMPTY_TRASH, J_TRASH };
+enum { J_FETCH, J_DELETE, J_SEEN, J_ANSWERED, J_APPEND_SENT, J_ARCHIVE, J_FLAGGED, J_EMPTY_TRASH, J_TRASH, J_BACK };
 
 typedef struct Job {
     int kind, fi, on;
     unsigned uid;
     char folder[512];
-    char *data;                     /* J_APPEND_SENT: the mail (malloc'd) */
+    char *data;                     /* J_APPEND_SENT: the mail; J_BACK: the folder it goes back to (malloc'd) */
     size_t n;
     struct Job *next;
 } Job;
@@ -904,10 +905,12 @@ static int sync_folder(Worker *w, int fi)
                  "BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT MESSAGE-ID)])", set);
         if (rc != 1)
             break;
-        if (spam_here)                  /* the address on the list: deleted; its domain: into Junk */
+        if (spam_here)                  /* the address on the list: deleted; its domain: into Junk (not a contact's) */
             for (int j = had; j < hs.n; j++) {
                 char addr[320];
                 int k = mime_address(hs.h[j].from, addr, sizeof addr) ? store_spam_has(addr) : 0;
+                if (k == SPAM_JUNK && contacts_known(addr))
+                    k = 0;
                 if (k == SPAM_DELETE || (k == SPAM_JUNK && in_inbox)) {
                     uid_add(k == SPAM_DELETE ? &spam : &junk, hs.h[j].uid);
                     hs.h[j].flags |= F_DELETED;
@@ -1233,14 +1236,24 @@ static int job(Worker *w, Job *j)
         return rc;
     }
     case J_ARCHIVE:
-    case J_TRASH: {                         /* into the archive, or the trash (Trash it: Mi, random_guy) */
-        int trash = j->kind == J_TRASH;
-        int ai = trash ? folder_for(w, USE_TRASH, "Trash") : folder_for(w, USE_ARCHIVE, "Archive");
+    case J_BACK:
+    case J_TRASH: {                         /* into the archive, or the trash (Trash it: random_guy), or
+                                             * out of the trash, back where it was (else the inbox) */
+        int trash = j->kind == J_TRASH, ai = -1;
+        if (j->kind == J_BACK) {
+            for (int k = 0; k < w->nf && ai < 0 && j->data; k++)
+                if (!strcmp(w->f[k].name, j->data) && w->f[k].use != USE_TRASH)
+                    ai = k;
+            if (ai < 0)                     /* that folder is gone (or never known): the inbox */
+                ai = folder_for(w, USE_INBOX, "INBOX");
+        } else {
+            ai = trash ? folder_for(w, USE_TRASH, "Trash") : folder_for(w, USE_ARCHIVE, "Archive");
+        }
         if (ai < 0)
             return w->c ? 0 : -1;
         if (!strcmp(w->f[ai].name, j->folder)) {
             if (!trash)
-                return 1;                   /* in the archive already */
+                return 1;                   /* there already */
             if ((rc = select_(w, j->folder, 1)) != 1)   /* in the trash already: gone for good */
                 return rc;
             if ((rc = expunge(w, &j->uid, 1)) == 1) {
@@ -1264,7 +1277,8 @@ static int job(Worker *w, Job *j)
         store_mail_remove(&w->a, j->folder, j->uid);
         note(w, N_GONE, j->fi, j->uid, NULL);
         pthread_mutex_lock(&w->lock);       /* more to move right after: the folder read once, at the end */
-        int more = w->head && w->head->kind == j->kind;
+        int more = w->head && w->head->kind == j->kind
+                   && (j->kind != J_BACK || (w->head->data && j->data && !strcmp(w->head->data, j->data)));
         pthread_mutex_unlock(&w->lock);
         return more ? 1 : sync_folder(w, ai);
     }
@@ -1474,4 +1488,12 @@ void imap_append_sent(int i, const char *raw, size_t n)
 void imap_archive(int i, const char *folder, int fi, unsigned uid)
 {
     push(i, new_job(J_ARCHIVE, folder, fi, uid, 0), 0);
+}
+
+void imap_back(int i, const char *folder, int fi, unsigned uid, const char *to)
+{
+    Job *j = new_job(J_BACK, folder, fi, uid, 0);
+    if (j && to && *to)
+        j->data = strdup(to);
+    push(i, j, 0);
 }

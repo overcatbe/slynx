@@ -1,6 +1,7 @@
 apps/cal/main.c
 apps/cal/year.c
 apps/cal/edit.c
+apps/cal/store.c
 apps/disk/main.c
 apps/aicovesx/chat.c
 apps/aicovesx/editor.c
@@ -116,6 +117,7 @@ lib/app.c
 lib/apps.c
 lib/ask.c
 lib/clip.c
+lib/contacts.c
 lib/crash.c
 lib/dbus.c
 lib/dnd.c
@@ -162,3 +164,5 @@ apps/mail/account.c
 apps/mail/compose.c
 apps/mail/smtp.c
 apps/mail/html.c
+apps/mail/tray.c
+apps/mail/contacts.c

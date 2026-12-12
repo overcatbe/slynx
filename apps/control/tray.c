@@ -195,13 +195,14 @@ static void read_props(SxApp *app, DBusMessage *r, TrayItem *t, int icon_px)
             dbus_bool_t b;
             dbus_message_iter_get_basic(&var, &b);
             t->is_menu = b;
-        } else if (!strcmp(key, "IconPixmap") && !t->img && !sx_icons_ours_only())
-            t->img = pixmap_of(app, &var, icon_px);
+        } else if (!strcmp(key, "IconPixmap") && !t->img && (!sx_icons_ours_only() || !strncmp(t->id, "slynx", 5)))
+            t->img = pixmap_of(app, &var, icon_px);     /* slynx's own (slynxmail, its Id first): ours already */
         else if (!strcmp(key, "ToolTip"))
             tooltip_title(&var, tip, sizeof tip);
         dbus_message_iter_next(&dict);
     }
-    {                                       /* ours first, by its icon's name, its id, its title */
+    if (!(t->img && !strncmp(t->id, "slynx", 5))) {  /* ours first, by its icon's name, its id, its title;
+                                             * not for slynx's own (slynxmail): its pixels are ours, its number on them */
         const char *tries[] = { t->icon_name, t->id, t->title };
         SxImage *o = NULL;
         for (int i = 0; i < 3 && !o; i++)

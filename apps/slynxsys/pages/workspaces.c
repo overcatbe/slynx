@@ -564,6 +564,7 @@ void workspaces_build(SysForm *f)
         W.dir[z] = sx_entry_new(win, "", _("folder (terminals)"));
         sx_entry_live(W.dir[z], 1);
         sx_widget_on_change(W.dir[z], on_dir, (void *) (intptr_t) z);
+        sx_entry_paths(W.dir[z], 1);
         static const char *const ZN[TILE_MAX_ZONES] = { N_("Zone 1"), N_("Zone 2"), N_("Zone 3"), N_("Zone 4") };
         SxWidget *two[2] = { W.app[z], W.dir[z] };
         form_line(f, ZN[z], two, 2);

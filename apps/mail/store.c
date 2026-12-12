@@ -410,3 +410,135 @@ int store_spam_list(char ***out)
     pthread_mutex_unlock(&SPAM_LOCK);
     return *out ? n : 0;
 }
+
+/* ---- where a trashed mail was: "<Message-ID>\t<folder>" a line, the newest last, per mailbox ----
+ * Only what slynxmail trashed itself; Back to … reads it, and forgets the line then */
+#define TRASHED_MAX 5000                    /* more: the oldest 1000 go */
+
+static void trashed_path(const Account *a, char *p, size_t n)
+{
+    char d[700];
+    store_dir(a, d, sizeof d);
+    snprintf(p, n, "%s/trashed", d);
+}
+
+static int trashed_read(const Account *a, char ***out)     /* its lines, without their \n */
+{
+    char p[800], line[1100];
+    trashed_path(a, p, sizeof p);
+    *out = NULL;
+    FILE *f = fopen(p, "r");
+    if (!f)
+        return 0;
+    char **v = NULL;
+    int n = 0;
+    while (fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\n")] = 0;
+        if (!strchr(line, '\t'))
+            continue;
+        char **nv = realloc(v, sizeof *v * (size_t) (n + 1));
+        if (!nv)
+            break;
+        v = nv;
+        if ((v[n] = strdup(line)))
+            n++;
+    }
+    fclose(f);
+    *out = v;
+    return n;
+}
+
+static void trashed_write(const Account *a, char **v, int n, int from)
+{
+    char p[800], tmp[820];
+    trashed_path(a, p, sizeof p);
+    if (sx_mkdirs_for(p, 0700))
+        return;
+    snprintf(tmp, sizeof tmp, "%s.new", p);
+    int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    FILE *f = fd >= 0 ? fdopen(fd, "w") : NULL;
+    if (!f) {
+        if (fd >= 0)
+            close(fd);
+        return;
+    }
+    for (int i = from; i < n; i++)
+        if (v[i])
+            fprintf(f, "%s\n", v[i]);
+    if (fclose(f) != 0 || rename(tmp, p) != 0)
+        unlink(tmp);
+}
+
+static int trashed_is(const char *line, const char *msgid)
+{
+    size_t k = strlen(msgid);
+    return !strncmp(line, msgid, k) && line[k] == '\t';
+}
+
+static void trashed_free(char **v, int n)
+{
+    for (int i = 0; i < n; i++)
+        free(v[i]);
+    free(v);
+}
+
+/* n mails (their Message-IDs, the folders they were in), one write */
+void store_trashed_add(const Account *a, const char *const *msgid, const char *const *folder, int k)
+{
+    char **v;
+    int n = trashed_read(a, &v);
+    for (int m = 0; m < k; m++) {
+        if (!msgid[m] || !*msgid[m] || strpbrk(msgid[m], "\t\n") || !folder[m] || !*folder[m])
+            continue;
+        for (int i = 0; i < n; i++)
+            if (v[i] && trashed_is(v[i], msgid[m])) {
+                free(v[i]);
+                v[i] = NULL;
+            }
+        char line[1100], **nv = realloc(v, sizeof *v * (size_t) (n + 1));
+        if (!nv)
+            break;
+        v = nv;
+        snprintf(line, sizeof line, "%s\t%s", msgid[m], folder[m]);
+        v[n++] = strdup(line);
+    }
+    int live = 0;
+    for (int i = 0; i < n; i++)
+        live += v[i] != NULL;
+    int from = 0;                           /* more than TRASHED_MAX: the oldest go */
+    for (int drop = live > TRASHED_MAX ? live - TRASHED_MAX + 1000 : 0; drop > 0 && from < n; from++)
+        drop -= v[from] != NULL;
+    trashed_write(a, v, n, from);
+    trashed_free(v, n);
+}
+
+int store_trashed_where(const Account *a, const char *msgid, char *folder, size_t fn)
+{
+    if (!msgid || !*msgid)
+        return 0;
+    char **v;
+    int n = trashed_read(a, &v), hit = 0;
+    for (int i = n - 1; i >= 0 && !hit; i--)
+        if (trashed_is(v[i], msgid)) {
+            mail_copy(folder, fn, strchr(v[i], '\t') + 1);
+            hit = 1;
+        }
+    trashed_free(v, n);
+    return hit;
+}
+
+void store_trashed_forget(const Account *a, const char *const *msgid, int k)
+{
+    char **v;
+    int n = trashed_read(a, &v), gone = 0;
+    for (int m = 0; m < k; m++)
+        for (int i = 0; msgid[m] && *msgid[m] && i < n; i++)
+            if (v[i] && trashed_is(v[i], msgid[m])) {
+                free(v[i]);
+                v[i] = NULL;
+                gone++;
+            }
+    if (gone)
+        trashed_write(a, v, n, 0);
+    trashed_free(v, n);
+}

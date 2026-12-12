@@ -8,6 +8,7 @@
  *   mime.c     a mail taken apart: headers, encoded words, parts, charsets, HTML made text
  *   store.c    the cache: per mailbox and folder the headers (search, the list) and opened mails
  *   account.c  your mailboxes (~/.config/slynx/mail), passwords in the keyring, Thunderbird's import
+ *   contacts.c the contact book's windows (the book itself is libslynx's)
  *   main.c     the window: every mailbox and folder in one list, filtered, searched */
 #ifndef MAIL_H
 #define MAIL_H
@@ -145,6 +146,11 @@ int store_spam_has(const char *address);    /* 0, SPAM_DELETE (the address), SPA
 int store_spam_add(const char *entry);      /* an address, or @domain */
 int store_spam_remove(const char *entry);
 int store_spam_list(char ***out);           /* every entry (malloc'd, each and the array); how many */
+/* where a mail was before slynxmail trashed it (by its Message-ID; a few thousand kept, per mailbox,
+ * in its cache folder: "trashed"), for Back to … */
+void store_trashed_add(const Account *a, const char *const *msgid, const char *const *folder, int n);
+int store_trashed_where(const Account *a, const char *msgid, char *folder, size_t n);   /* 1 known */
+void store_trashed_forget(const Account *a, const char *const *msgid, int n);
 
 /* ---- account.c ---- */
 int accounts_load(Account *out, int max);                 /* how many */
@@ -198,6 +204,8 @@ void imap_append_sent(int i, const char *raw, size_t n);
 /* into the mailbox's Archive folder (made if it has none) */
 void imap_archive(int i, const char *folder, int fi, unsigned uid);
 void imap_trash(int i, const char *folder, int fi, unsigned uid);   /* into the Trash folder; there already: gone */
+/* out of the Trash, into folder to (as the server names it); to NULL, or not there any more: the inbox */
+void imap_back(int i, const char *folder, int fi, unsigned uid, const char *to);
 
 /* ---- smtp.c ---- */
 /* raw NULL: only connected and logged in, then QUIT (Check connection) */
@@ -225,5 +233,22 @@ void compose_mailto(int from, const char *url);   /* a mailto: link: To, Cc, Bcc
  * Junk and Trash left out */
 void mail_people(void (*fn)(const char *list, int sent, void *d), void *d);
 void compose_note(const Note *n);           /* N_SENT / N_SENDFAIL for one of its windows */
+struct SxWindow *mail_window(void);        /* the main window (a question's parent) */
+int mail_box_for_new(void);                 /* the mailbox a new mail is written from */
+/* ---- contacts.c: the contact book's windows (the book: libslynx's contacts.c) ---- */
+void contacts_open(void);                   /* the Contacts window */
+/* Add to contacts: the card that has this address, else a new one with it (and the name) */
+void contacts_add(const char *addr, const char *name);
+int contacts_has(const char *addr);         /* in the book (opened by itself when the keyring has its key) */
+/* every address in the book, with its card's name (To's suggestions) */
+void contacts_people(void (*fn)(const char *name, const char *addr, void *d), void *d);
+void contacts_forget(void);                 /* closing: the book wiped from memory */
+void contacts_start(void);                  /* at the start: the book open if the keyring has its key */
+/* the address is on a card (any thread: a copy of the book's addresses, made when it opens or is saved) */
+int contacts_known(const char *addr);
+void mail_spam_changed(void);               /* the spam list changed elsewhere: its window shown anew */
+/* ---- tray.c: slynxmail in the tray while it runs, the unread count on its logo ---- */
+void mail_tray_start(struct SxApp *app);
+void mail_tray_unread(struct SxApp *app, long n);   /* the inboxes' unread mails: drawn anew when it changed */
 
 #endif

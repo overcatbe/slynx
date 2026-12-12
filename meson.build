@@ -1,5 +1,5 @@
 project('slynx', 'c',
-  version : '0.2.4',
+  version : '0.2.5',
   license : 'GPL-3.0-or-later',
   meson_version : '>= 0.60',
   default_options : ['c_std=gnu11', 'warning_level=2', 'b_pie=true'])
@@ -88,7 +88,7 @@ libslynx = shared_library('slynx',
   'lib/version.c', version_git, 'lib/w_menubar.c',
   'lib/app.c', 'lib/theme.c', 'lib/window.c', 'lib/draw.c', 'lib/widget.c',
   'lib/w_basic.c', 'lib/w_input.c', 'lib/w_wheel.c', 'lib/w_text.c', 'lib/w_code.c', 'lib/w_grip.c', 'lib/clip.c', 'lib/dnd.c', 'lib/apps.c', 'lib/spawn.c', 'lib/run.c', 'lib/str.c', 'lib/json.c', 'lib/dbus.c', 'lib/settings.c', 'lib/w_list.c', 'lib/menu.c', 'lib/w_fold.c',
-  'lib/w_sidebar.c', 'lib/scroll.c', 'lib/w_suggest.c', 'lib/w_font.c', 'lib/w_color.c', 'lib/w_colorpick.c', 'lib/palette.c', 'lib/termtheme.c', 'lib/notify.c', 'lib/w_preview.c', 'lib/w_tabs.c', 'lib/ask.c', 'lib/trash.c', 'lib/w_thumb.c', 'lib/image.c', 'lib/icon.c', 'lib/text.c', 'lib/pic.c', 'lib/crash.c', 'lib/w_tree.c', 'lib/tip.c', 'lib/touch.c', 'lib/sysinfo.c', 'lib/gpu.c', 'lib/secret.c', 'lib/servers.c', 'lib/crypt.c',
+  'lib/w_sidebar.c', 'lib/scroll.c', 'lib/w_suggest.c', 'lib/w_font.c', 'lib/w_color.c', 'lib/w_colorpick.c', 'lib/palette.c', 'lib/termtheme.c', 'lib/notify.c', 'lib/w_preview.c', 'lib/w_tabs.c', 'lib/ask.c', 'lib/trash.c', 'lib/w_thumb.c', 'lib/image.c', 'lib/icon.c', 'lib/text.c', 'lib/pic.c', 'lib/crash.c', 'lib/w_tree.c', 'lib/tip.c', 'lib/touch.c', 'lib/sysinfo.c', 'lib/gpu.c', 'lib/secret.c', 'lib/servers.c', 'lib/crypt.c', 'lib/contacts.c',
   dependencies : [x11, xi, xft, xrender, fontconfig, xcomposite, libpng, dependency('libjpeg'), dependency('libwebp'), m,
                   dependency('xrandr'),       # popups and tooltips stay on the monitor they open on
                   dependency('dbus-1'),
@@ -96,7 +96,7 @@ libslynx = shared_library('slynx',
   version : '0.1.0', soversion : '0',
   link_args : ['-Wl,--version-script=' + libslynx_map], link_depends : libslynx_map,
   install : true)
-install_headers('lib/slynx.h', 'lib/json.h', 'lib/crypt.h', 'lib/fits.h', subdir : 'slynx')    # for programs built against slynx (AIcoveSX, your own)
+install_headers('lib/slynx.h', 'lib/json.h', 'lib/crypt.h', 'lib/fits.h', 'lib/contacts.h', subdir : 'slynx')    # for programs built against slynx (AIcoveSX, your own)
 slynx = declare_dependency(link_with : libslynx, include_directories : inc,
   dependencies : [x11, xi, xft, xrender, fontconfig, xcomposite, libpng, dependency('libjpeg'), dependency('libwebp'), m])
 
@@ -168,8 +168,8 @@ configure_file(input : 'data/dbus/org.slynx.miller.FileManager1.service.in', out
 slynxedit_exe = executable('slynxedit', 'apps/edit/main.c', dependencies : [slynx], install : true)
 # slynxmail: your mail, simple (apps/mail); Thunderbird's import reads its passwords with slynxsys's reader
 slynxmail_exe = executable('slynxmail', 'apps/mail/main.c', 'apps/mail/imap.c', 'apps/mail/net.c', 'apps/mail/mime.c',
-  'apps/mail/store.c', 'apps/mail/account.c', 'apps/mail/smtp.c', 'apps/mail/compose.c', 'apps/mail/html.c', 'apps/slynxsys/savedpw.c',
-  dependencies : [slynx, dependency('threads'), dependency('libssl'), dependency('libcrypto'), dependency('sqlite3')],
+  'apps/mail/store.c', 'apps/mail/account.c', 'apps/mail/smtp.c', 'apps/mail/compose.c', 'apps/mail/html.c', 'apps/mail/contacts.c', 'apps/mail/tray.c', 'apps/slynxsys/savedpw.c',
+  dependencies : [slynx, dependency('threads'), dependency('libssl'), dependency('libcrypto'), dependency('sqlite3'), dependency('dbus-1')],
   install : true)
 slynxview_exe = executable('slynxview', 'apps/view/view.c', dependencies : [slynx, m], install : true)   # pictures (apps/view)
 slynxshot_exe = executable('slynxshot', 'apps/shot/shot.c',

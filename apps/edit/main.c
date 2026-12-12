@@ -30,11 +30,13 @@
  *   The line at the bottom counts the words (the selection's while there is one): 2 s after the
  *   typing stops, at once for a selection or another file; nothing is counted while you type
  *   Ctrl+G go to a line   Ctrl+W close the tab   Ctrl+Tab / Ctrl+Shift+Tab the next / the one before
+ *   Ctrl+Q quit (as the window's ×: what isn't saved is asked about)
  *   Ctrl+O open (millerSX chooses)   a middle click on a tab closes it too
  *   Ctrl+\\ (or Split) two files side by side: a click into a half makes it the current one, a tab
  *   goes into the current half; Compare (at the right of the tabs, only then) marks the lines that
  *   differ, the current file's as new, the other's as old (what's in the editors, saved or not);
- *   Compare again, or one column again, and the marks go
+ *   while the marks are on, the two scroll together, the lines both have level (where one side
+ *   has lines the other hasn't, the other waits); Compare again, or one column again, and the marks go
  *   F4 a terminal under the file (slynxterm --into), in the folder on the left; F4 hides it again
  *   F10 long lines wrap (or go on to the right); Ctrl+plus / minus / 0 bigger, smaller, as it was
  *   a right click on a tab: Colours, by its name or chosen by hand (BBCode in a .txt …), while it is open
@@ -102,6 +104,7 @@ static struct {
     const char *tab_names[MAX_OPEN];
     char tab_text[MAX_OPEN][120];
     SxWidget *side, *tabs, *status, *bar_entry, *bar_label;
+    SxSuggest *bar_paths;           /* paths under the bar, only for Save as */
     SxWidget *grip;                 /* between the left side and the files: dragged, the side's width */
     int side_w, side_shut;          /* its width (px at scale 1) and whether it's shut (Ctrl+B) */
     int side_from;                  /* the width when a drag began (px on the screen) */
@@ -148,6 +151,7 @@ static struct {
     pid_t term_pid;
     SxWidget *b_compare;            /* side by side: Compare, left of Reload */
     SxWidget *cmp[2];               /* the two compared (their marks on), else NULL */
+    int *pair[2], n_pair;           /* their lines in common: pair[0][k] on the left is pair[1][k] on the right (from 0) */
     int count_timer, count_typed;   /* the words at the bottom: the count to come; typed since */
     SxWidget *status2;              /* side by side: the bottom line's right half (the right file's) */
 } E;
@@ -1589,6 +1593,7 @@ static void bar_show(int what)
 {
     E.bar = what;
     E.save_armed[0] = 0;
+    sx_entry_paths_on(E.bar_paths, what == 3);     /* paths under it only for Save as, not for Find */
     sx_widget_show(E.bar_entry, what != 0);
     sx_widget_show(E.bar_label, what != 0);
     sx_widget_show(E.rep_label, what == 4);
@@ -2061,6 +2066,8 @@ static void on_to_rep(SxWidget *w, void *d)
     sx_window_focus(E.win, E.rep_entry);
 }
 
+static void on_close(SxWindow *w, void *d);
+
 static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
 {
     (void) w; (void) d;
@@ -2163,6 +2170,10 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
         if (E.n_doc)
             close_doc(E.cur);
         return 1;
+    case XK_q:
+    case XK_Q:                          /* Quit: as the window's ×, what isn't saved asked about */
+        on_close(E.win, NULL);
+        return 1;
     case XK_Tab:
     case XK_ISO_Left_Tab:
         if (E.n_doc > 1)
@@ -2248,14 +2259,52 @@ static int cmp_same(const CmpLine *a, const CmpLine *b)
     return a->h == b->h && a->len == b->len && !memcmp(a->s, b->s, (size_t) a->len);
 }
 
-/* the marks off both (as long as they're still open) */
+/* the marks off both (as long as they're still open), and they scroll each on its own again */
 static void compare_off(void)
 {
     for (int s2 = 0; s2 < 2; s2++)
         for (int k = 0; k < E.n_doc && E.cmp[s2]; k++)
-            if (E.doc[k].code == E.cmp[s2])
+            if (E.doc[k].code == E.cmp[s2]) {
                 sx_code_marks(E.cmp[s2], NULL, 0);
+                sx_code_on_scroll(E.cmp[s2], NULL, NULL);
+            }
     E.cmp[0] = E.cmp[1] = NULL;
+    free(E.pair[0]);
+    free(E.pair[1]);
+    E.pair[0] = E.pair[1] = NULL;
+    E.n_pair = 0;
+}
+
+/* scrolled together while compared: line t (from 0) on side s is which line on the other? The lines
+ * both have stay level; where one side has lines the other hasn't, the other waits */
+static int cmp_other_line(int s, int t)
+{
+    const int *x = E.pair[s], *y = E.pair[!s];
+    int n = E.n_pair;
+    if (!n)
+        return t;
+    int lo = 0, hi = n - 1, k = -1;         /* the last pair at or above t */
+    while (lo <= hi) {
+        int mid = (lo + hi) / 2;
+        if (x[mid] <= t)
+            k = mid, lo = mid + 1;
+        else
+            hi = mid - 1;
+    }
+    if (k < 0)                              /* above the first line in common */
+        return y[0] - (x[0] - t) < 0 ? 0 : y[0] - (x[0] - t);
+    int d = t - x[k];
+    if (k + 1 < n && d > y[k + 1] - y[k] - 1)
+        d = y[k + 1] - y[k] - 1;
+    return y[k] + d;
+}
+
+static void cmp_scrolled(SxWidget *w, void *data)
+{
+    int s = (int) (intptr_t) data;
+    if (!E.cmp[0] || !E.cmp[1] || w != E.cmp[s])
+        return;
+    sx_code_set_top(E.cmp[!s], cmp_other_line(s, sx_code_top(w) - 1) + 1);
 }
 
 /* line i of n marked: from the end of the line before (an empty line is markable that way) to
@@ -2364,6 +2413,24 @@ static void on_compare(SxWidget *w, void *data)
     free(ma);
     free(mb);
     E.cmp[0] = E.doc[E.left].code, E.cmp[1] = E.doc[E.right].code;
+    {                                   /* the lines in common, in order: scrolled together by them */
+        int most = na < nb ? na : nb;
+        E.pair[0] = malloc(sizeof(int) * (size_t) (most + 1));
+        E.pair[1] = malloc(sizeof(int) * (size_t) (most + 1));
+        E.n_pair = 0;
+        for (int i = 0, j = 0; E.pair[0] && E.pair[1] && i < na && j < nb;) {
+            if (da[i])
+                i++;
+            else if (db[j])
+                j++;
+            else
+                E.pair[0][E.n_pair] = i++, E.pair[1][E.n_pair++] = j++;
+        }
+        sx_code_on_scroll(E.cmp[0], cmp_scrolled, (void *) (intptr_t) 0);
+        sx_code_on_scroll(E.cmp[1], cmp_scrolled, (void *) (intptr_t) 1);
+        int s = mine == E.left ? 0 : 1;     /* yours stays; the other comes level with it */
+        cmp_scrolled(E.cmp[s], (void *) (intptr_t) s);
+    }
     if (!ca && !cb) {
         status_at(mine, _("The two are the same."));
     } else {
@@ -2907,7 +2974,9 @@ static void act(SxMenu *m, int item, void *data)
 {
     (void) m; (void) item;
     const char *what = data;
-    if (!strcmp(what, "new"))
+    if (!strcmp(what, "quit"))
+        on_close(E.win, NULL);
+    else if (!strcmp(what, "new"))
         new_doc();
     else if (!strcmp(what, "window"))
         new_window();
@@ -2983,6 +3052,7 @@ static SxMenu *file_menu(SxWidget *w, void *data)
     sx_menu_add(m, _("Close\tCtrl+W"), act, "close");
     if (!E.n_doc)
         sx_menu_disable(m, sx_menu_count(m) - 1);
+    sx_menu_add(m, _("Quit\tCtrl+Q"), act, "quit");
     return m;
 }
 
@@ -3108,6 +3178,8 @@ int main(int argc, char **argv)
     sx_widget_show(E.status2, 0);       /* side by side: the right file's */
     E.bar_label = sx_label_new(E.win, _("Find"), SX_LABEL_NORMAL);
     E.bar_entry = sx_entry_new(E.win, "", "");
+    E.bar_paths = sx_entry_paths(E.bar_entry, 0);
+    sx_entry_paths_on(E.bar_paths, 0);
     sx_widget_on_change(E.bar_entry, on_bar, NULL);
     sx_widget_show(E.bar_label, 0);
     sx_widget_show(E.bar_entry, 0);

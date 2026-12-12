@@ -3,10 +3,37 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
-## Next
+## 0.2.5
 
+- **slynxmail: a contact book** (Contacts, or Ctrl+Shift+C): names, addresses, numbers, postal
+  addresses, birthdays and notes; no pictures. Import from a .vcf (any vCard) or a .csv (Google's or
+  Outlook's export: contacts.google.com → Export), Export into a .vcf. Duplicates are shown side by
+  side, and only merged (nothing lost) or kept apart when you say so. A right click on an address in
+  a mail: Add to contacts…; To, Cc and Bcc suggest your contacts first. Block… puts a contact's
+  addresses on the spam list (never their domain), and a blocked domain never sends a contact's mail
+  into Junk. One sealed file, its key in
+  your keyring (any: slynx-keyring, gnome-keyring, KWallet, KeePassXC), or a password of its own
+  when there is none. slynxcal shows the birthdays and anniversaries as a list of their own.
+- **slynxmail: back from the Trash**: right click on a mail in the Trash → Back to …: where it was
+  (the folder slynxmail trashed it from), else the Inbox.
+- **slynxedit**: File → Quit (Ctrl+Q); while Compare's marks are on, the two sides scroll together,
+  the lines both have kept level.
+- **Paths complete as you type**: in millerSX's location, slynxedit's Save as, slynxshot's path,
+  slynxsvg and slynxsys' folder and file fields, what's on disk shows under the field; Tab fills in
+  as a shell does. Never on a network mount (a dead server can't freeze the window).
+- **millerSX: Paste as link** (Ctrl+Shift+V, or the right-click menu): links to what you copied,
+  where a paste would put it.
+- **slynxmail in the tray while it runs**: its logo with the unread count; a click brings it to the
+  front. The window is never hidden (minimised: in the bar, as every window).
+- **slynxlock: the keyboard layout under the password line**, a dropdown: yours first, then every
+  layout X knows. Only for the password: unlocked, the keyboard is exactly as it was before, your
+  settings untouched.
 - **A Fedora package**: every release now also has an `.rpm` for the current Fedora (also added
   to 0.2.4's downloads). Pick "slynx" at the login screen.
+- **The Arch package on OpenSSL 3**: it installs on Manjaro (its openssl is 3.5) and on current
+  Arch, where pacman brings openssl-3 along.
+- **The six fun languages complete**: Pirate (and its salty grown-up one), Wizard, Wienerisch,
+  LOLCAT and USS Enterprise speak every text now.
 
 ## 0.2.4
 

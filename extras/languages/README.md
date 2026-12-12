@@ -1,6 +1,6 @@
 # Fun languages
 
-slynx speaks English, German, Greek and Spanish out of the box. These five come along in the source but
+slynx speaks English, German, Greek and Spanish out of the box. These six come along in the source but
 aren't installed unless you ask for them:
 
 | Language | What it is |
@@ -10,6 +10,7 @@ aren't installed unless you ask for them:
 | `wizard` | English, of a sort: Move to trash is "Banish to the Void" |
 | `wienerisch` | Viennese slang: root is "da Kaiser" |
 | `lolcat` | I CAN HAZ FILEZ: the trash is TEH LITTERBOX |
+| `enterprise` | USS Enterprise: the bridge of a starship, the trash is the recycler |
 
 They are millerX's fun languages (extras/languages there), grown to cover slynx too.
 

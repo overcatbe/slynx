@@ -1688,6 +1688,7 @@ int main(int argc, char **argv)
     SAY = sx_label_new(W, "", SX_LABEL_DIM);
     FIELD = sx_entry_new(W, "", "a path, e.g. ~/Desktop/cat.svg");
     sx_widget_on_change(FIELD, field_done, NULL);
+    sx_entry_paths(FIELD, 0);
     sx_widget_show(FIELD, 0);
     W->on_key = on_key;
     sx_window_take_drops(W, dropped, NULL);

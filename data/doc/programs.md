@@ -182,7 +182,7 @@ copied: drag over the lines, then Ctrl+C (or a middle click in another program);
 typed there.
 
 Along the top: Up, Home, `/` (Computer: your disks, USB sticks and shares, with mount and safe
-remove), Bookmarks, the location (type a path, Enter goes there), Search and the menu (new window,
+remove), Bookmarks, the location (type a path, Enter goes there; what's on disk shows under it as you type, Tab fills in as a shell does), Search and the menu (new window,
 settings, search, open as root, hidden files).
 
 - Bookmarks are the same ones millerX, Thunar and the file dialogs show. The menu bookmarks the
@@ -199,7 +199,7 @@ settings, search, open as root, hidden files).
 - Nothing runs without asking: a program says it is one (whatever its name), a launcher shows the
   command it would run, a script asks whether to run it or read it.
 - Copy and paste work with other file managers too (Thunar, millerX, file dialogs). A picked
-  folder receives what you paste. Drag and drop too: Ctrl copies, Shift moves, both link, Alt or
+  folder receives what you paste; Ctrl+Shift+V (Paste as link) puts links there instead. Drag and drop too: Ctrl copies, Shift moves, both link, Alt or
   dragging with the right button asks.
 - Delete puts things in the trash (the same trash other file managers use), Shift+Delete deletes
   for good after asking. When something is already there, you choose: Skip, Keep both, Replace or
@@ -251,8 +251,10 @@ desktop (a window of its own). What isn't saved goes along. File → New window 
 In column view, each column has its own tabs; a tab dragged into the other row goes into that
 column. **Compare** (at the right of the tabs, only then) marks the lines that differ: in the file
 you're in as new, in the other one (what it's compared against) as old, as they are in the editor,
-saved or not; the line at the bottom says against which. Compare again, or one column
-again, and the marks go. A window whose last tab was moved away closes.
+saved or not; the line at the bottom says against which. While the marks are on, the two scroll
+together, the lines both have level (where one side has lines the other hasn't, the other waits).
+Compare again, or one column again, and the marks go. File → Quit (Ctrl+Q) closes the window, as
+its × does. A window whose last tab was moved away closes.
 
 - Colours by language: C, shell, Python, PHP, JavaScript, CSS, HTML, Lua, Markdown, JSON,
   config files, Diff, Perl, YAML, SQL, Rust, Go and BBCode (forum posts: tags, the quotes quiet). The
@@ -292,6 +294,10 @@ from a file that slynxcal can't show fully (such as "the last weekday of the mon
 and stay as they were. slynxcal never goes online and doesn't remind you of anything: nothing
 of it runs while it's closed.
 
+**Birthdays (contacts)** is the birthdays and anniversaries from slynxmail's contact book, a list
+slynxcal only shows ("Anna (36)"): Open…, Colour… and Export… work, and you change them in
+slynxmail → Contacts. It's there when the contact book's key is in the keyring.
+
 ## slynxmail: your mail
 
 Simple, on purpose. Every mailbox and every folder in one list, newest first; no conversations.
@@ -314,7 +320,8 @@ Several at once: Ctrl + click picks one more, Shift + click (or Shift+Home/End) 
 where you are to there, or press and drag over the rows; Ctrl+A picks them all. Right click on a
 mail (or on what's picked): **Reply**, **Reply all**, **Forward**, **Mark as read** or unread,
 **Archive** (A): into the mailbox's Archive folder (made if it has none), **Trash it** (Del): into
-the mailbox's Trash folder (in the Trash already: gone for good, asked first), **Delete now**
+the mailbox's Trash folder (in the Trash already: gone for good, asked first), in the Trash **Back
+to …**: back where it was (the folder slynxmail trashed it from; else the Inbox), **Delete now**
 (Shift+Del): gone on the server straight away, no Trash, no undo, asked first; or **Spam**: deleted now, and its sender goes on
 your spam list (~/.config/slynx/mail-spam): their mail is deleted as it comes, in every mailbox's
 Inbox and Junk; and its domain too: other mail from @there goes into Junk (not for big free-mail
@@ -345,8 +352,8 @@ into links while you type. AIcoveSX's persona fields and its writing window writ
 
 In a mail you read, the header can be selected and copied too, and mail addresses are links: a click
 or a right click gives **Write to …** and **Copy address**; a right click on what you selected copies
-it. To, Cc and Bcc suggest addresses while you type: the people you write to first, then those who
-write to you (never the spam list, never no-reply addresses); after a comma, the next one.
+it. To, Cc and Bcc suggest addresses while you type: your contacts first, then the people you write to,
+then those who write to you (never the spam list, never no-reply addresses); after a comma, the next one.
 slynxmail also takes mailto: links (from a web page): the slynxmail that runs opens a new mail with
 To, Cc, Bcc, Subject and text filled in; nothing else from the link is taken (no attachments), and
 you send it yourself. To make it the program for such links, pick it in your browser.
@@ -364,9 +371,33 @@ Gmail, no Outlook (they want their own logins).
 Each mailbox syncs on its own, every 5 minutes (slynxsys → Programs → slynxmail: Look for it every …)
 and on **Sync now** (F5). New mail can be told as a notification there too (Tell me: off, from
 everyone, only from people you wrote to; off at first): unread, in the inbox, arrived while
-slynxmail runs. The list comes from the
+slynxmail runs. While slynxmail runs it's in the tray: its logo, the unread mails in the inboxes as
+a number on it; a click brings slynxmail to the front. The window is never hidden: minimised, it's
+in the bar like any window, and closed, slynxmail ends, its tray icon with it. The list comes from the
 copy in ~/.cache/slynxmail, so it's there at once, offline too. A refused login isn't tried again by
 itself (servers lock you out): fix the password, then Refresh.
+
+**Contacts** (the button beside Write…, or Ctrl+Shift+C): your contact book. A card holds a name,
+email addresses, phone numbers and postal addresses (each private, work or other), websites, an
+organisation and job title, a birthday, an anniversary and a note; no pictures. **New…** (Ctrl+N),
+a double click changes one, Del or a right click deletes; the search finds anything on a card. In a
+mail you read, a right click on an address: **Add to contacts…** (name and address filled in), or
+**The contact…** when it's in the book already. **Import…**: a .vcf (any vCard: Thunderbird, a
+phone, Apple) or a .csv (Google's or Outlook's export; Google: contacts.google.com → Export →
+vCard): you see who's in the file and tick who comes in; who's in the book already isn't ticked.
+**Export ▾**: everyone, or the ones picked, into a .vcf only you can read. **Duplicates (n)** shows
+two cards that look like one person (an address in common, or the same name) side by side: **Merge**
+makes one card with everything from both (nothing is lost: what has no second place, such as another
+birthday, goes into the note), **Keep both** never asks about these two again. Nothing is ever
+merged by itself. **Block…** (a right click) puts a contact's addresses on the spam list: their mail
+is deleted as it comes, the card stays unless you tick it away; only the addresses, never their
+domain. The other way round, a domain on the spam list never sends a contact's mail into Junk.
+
+The book is one sealed file (~/.local/share/slynx/contacts/book, AES-256-GCM): without its key nobody
+can read it, not even the names. The key is in your keyring (slynx-keyring, gnome-keyring, KWallet,
+KeePassXC: any that speaks the Secret Service), so the book opens by itself. With no keyring the book
+gets a password of its own (12 characters at least), asked for when Contacts opens. A lost key or
+password means a lost book: Export is the backup. slynxcal shows the birthdays and anniversaries.
 
 ## slynxdisk: an image onto a USB stick
 
@@ -476,7 +507,10 @@ Super+L, Ctrl+Alt+L, Lock screen in the menu, or by itself: when you leave the m
 set in [slynxsys → System → Power](page:system/power)), when the lid closes, and before the machine
 sleeps (Lock the screen before every sleep, on as it comes). It shows your desktop's picture with a line to write your password on, in a colour
 that stands out from what's behind it, and says so when Caps Lock is on. The eye at the end of the
-line shows what you typed (hidden again after every try and with Esc). When the system has fortune
+line shows what you typed (hidden again after every try and with Esc). Under the line, the keyboard
+layout in use: its list has yours (slynxsys → Input) first, then every layout X knows. One picked
+there is only for the password: unlocked, your keyboard is exactly as it was, and your settings are
+never touched. When the system has fortune
 (bsd-games, fortune-mod), one waits under the line, a new one every time. In [slynxsys →
 Programs → slynxlock](page:desktop/programs/slynxlock) you pick its collections, only fortunes with
 certain words ("Twain, Wilde"), the MOTD (/etc/motd) instead, or nothing. Your password opens it

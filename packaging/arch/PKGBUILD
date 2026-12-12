@@ -1,6 +1,6 @@
 # Maintainer: overcatbe <1771834+overcatbe@users.noreply.github.com>
 pkgname=slynx
-pkgver=0.2.4
+pkgver=0.2.5
 pkgrel=1
 pkgdesc="Light X11 desktop with its own toolkit: window manager, settings, file manager, terminal and more"
 arch=('x86_64' 'aarch64')
@@ -8,9 +8,9 @@ url="https://github.com/overcatbe/slynx"
 license=('GPL-3.0-or-later')
 depends=('libx11' 'libxi' 'libxft' 'libxrender' 'fontconfig' 'libxcomposite' 'libxrandr' 'libxkbfile'
          'libxfixes' 'libxdamage' 'libxpresent' 'libxext' 'libxtst' 'libxss' 'libpng' 'libjpeg-turbo'
-         'libwebp' 'dbus' 'libpulse' 'sqlite' 'openssl' 'qrencode' 'parted' 'libnetfilter_queue'
+         'libwebp' 'dbus' 'libpulse' 'sqlite' 'libcrypto.so=3-64' 'libssl.so=3-64' 'qrencode' 'parted' 'libnetfilter_queue'
          'pam' 'keyutils' 'libarchive' 'polkit' 'xorg-xrdb')
-makedepends=('meson' 'ninja' 'gettext')
+makedepends=('meson' 'ninja' 'gettext' 'openssl-3')
 optdepends=('nftables: the firewall (slynxsys → Security → Firewall)'
             'openssh: SSH keys, remote machines'
             'sshfs: sftp:// network places in millerSX')
@@ -21,6 +21,8 @@ sha256sums=('SKIP')
 
 build() {
   # the traffic guard and the firewall as systemd units; Arch turns services on by hand (slynx.install)
+  # OpenSSL 3 (LTS): Arch's openssl-3 and Manjaro's older openssl both give libcrypto.so.3
+  export PKG_CONFIG_PATH=/usr/lib/openssl-3/pkgconfig
   arch-meson "$pkgname-$pkgver" build -Dinit=systemd
   meson compile -C build
 }

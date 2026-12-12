@@ -57,8 +57,8 @@ static const struct { const char *const *types; const char *id; } OURS[] = {
 };
 
 /* office files, nothing chosen anywhere yet: the office suite that's installed, the full ones first
- * (Okular's Calligra parts only show a file: last); Apply keeps it (Mi: "set up automatically to
- * what people have installed") */
+ * (Okular's Calligra parts only show a file: last); Apply keeps it (set up automatically to what
+ * people have installed) */
 static const struct { const char *const *types; const char *const ids[8]; } SUITES[] = {
     { DOCS, { "libreoffice-writer.desktop", "onlyoffice-desktopeditors.desktop", "org.kde.calligra.words.desktop",
               "abiword.desktop", "wps-office-wps.desktop", NULL } },

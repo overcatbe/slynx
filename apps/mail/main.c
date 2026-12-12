@@ -66,7 +66,7 @@ static struct {
     int na;
     Box box[MAIL_ACCOUNTS];
     int pipe[2];
-    SxWidget *pick_box, *pick_folder, *unread, *search, *b_refresh, *b_boxes, *b_write, *b_trash;
+    SxWidget *pick_box, *pick_folder, *unread, *search, *b_refresh, *b_boxes, *b_write, *b_trash, *b_contacts;
     char trash_icon[32], trash_tip[160];    /* the cat as last set (set again only when it changes) */
     SxWidget *b_reply, *b_reply_all, *b_forward, *b_html, *b_html_full;   /* over the mail shown */
     SxWidget *list, *grip, *subject, *head, *atts, *body, *status;
@@ -346,10 +346,23 @@ static int cmp_ref(const void *x, const void *y)
     return r;
 }
 
+/* the unread mails in every mailbox's inbox: the number on slynxmail's tray icon (tray.c) */
+static void unread_publish(void)
+{
+    long n = 0;
+    for (int a = 0; a < M.na; a++)
+        for (int f = 0; f < M.box[a].nf; f++)
+            if (M.box[a].f[f].use == USE_INBOX)
+                for (int i = 0; i < M.box[a].nh[f]; i++)
+                    n += !(M.box[a].h[f][i].flags & (F_SEEN | F_DELETED));
+    mail_tray_unread(M.app, n);
+}
+
 static void rebuild_now(SxApp *app, void *d)
 {
     (void) app, (void) d;
     M.rebuild_at = 0;
+    unread_publish();
     /* what's picked (more than one): picked again in the new list (a sync comes while you pick) */
     static Ref keep[SHOW_MAX];
     int nk = 0;
@@ -1022,13 +1035,48 @@ static void link_full_answer(int button, const char *text, int ticked, void *d)
 static int box_for_new(void);
 static char MENU_TEXT[2048];                /* what the menu is about: an address, a link, the selection */
 
+/* the name that goes with addr in the mail shown (From, To, Cc): "Anna Weber <anna@…>" → Anna Weber */
+static void name_in_mail(const char *addr, char *out, size_t n)
+{
+    *out = 0;
+    if (!M.have_cur)
+        return;
+    const char *heads[3] = { M.cur.from, M.cur.to, M.cur.cc };
+    for (int h = 0; h < 3; h++) {
+        const char *s = heads[h];
+        while (*s) {
+            const char *e = s;              /* one address: up to a comma outside quotes and <> */
+            for (int q = 0, ang = 0; *e && (q || ang || *e != ','); e++)
+                if (*e == '"')
+                    q = !q;
+                else if (*e == '<' && !q)
+                    ang = 1;
+                else if (*e == '>' && !q)
+                    ang = 0;
+            char one[1024], a[512];
+            snprintf(one, sizeof one, "%.*s", (int) (e - s), s);
+            if (mime_address(one, a, sizeof a) && !strcasecmp(a, addr)) {
+                mime_who(one, out, n);
+                if (!strcasecmp(out, addr))
+                    *out = 0;               /* no name, only the address */
+                return;
+            }
+            s = *e ? e + 1 : e;
+        }
+    }
+}
+
 static void text_menu_pick(SxMenu *m, int item, void *d)
 {
     (void) m, (void) item;
     long what = (long) d;
     if (what == 1)                          /* Write to … */
         compose_to(M.have_cur ? M.cur_a : box_for_new(), MENU_TEXT);
-    else
+    else if (what == 3) {                   /* Add to contacts / the contact */
+        char name[512];
+        name_in_mail(MENU_TEXT, name, sizeof name);
+        contacts_add(MENU_TEXT, name);
+    } else
         sx_clip_set(M.app, MENU_TEXT, 0);
 }
 
@@ -1039,6 +1087,7 @@ static void addr_menu(const char *addr)
     SxMenu *m = sx_menu_new(M.app);
     snprintf(t, sizeof t, _("Write to %s"), addr);
     sx_menu_add(m, t, text_menu_pick, (void *) 1L);
+    sx_menu_add(m, contacts_has(addr) ? _("The contact…") : _("Add to contacts…"), text_menu_pick, (void *) 3L);
     sx_menu_add(m, _("Copy address"), text_menu_pick, (void *) 2L);
     sx_menu_on_done(m, menu_free, NULL);
     sx_menu_popup_at_pointer(m, 1);
@@ -1285,6 +1334,12 @@ static void sl_gone(SxWindow *w, void *d)
     SL.win = NULL;
 }
 
+void mail_spam_changed(void)
+{
+    if (SL.win)
+        sl_fill();
+}
+
 static void spam_list_open(void)
 {
     if (SL.win) {
@@ -1309,7 +1364,7 @@ static void spam_list_open(void)
 }
 
 /* ---- what's picked (one, or several with Ctrl / Shift): the actions ---- */
-enum { A_DELETE, A_SPAM, A_READ, A_UNREAD, A_ARCHIVE, A_REPLY, A_REPLY_ALL, A_FORWARD, A_STAR, A_SOURCE, A_TRASH };
+enum { A_DELETE, A_SPAM, A_READ, A_UNREAD, A_ARCHIVE, A_REPLY, A_REPLY_ALL, A_FORWARD, A_STAR, A_SOURCE, A_TRASH, A_BACK };
 
 static int picked_refs(Ref *out, int max)  /* the picked rows' mails */
 {
@@ -1459,6 +1514,82 @@ static void act_on(Ref *r, int n, int what)
     sx_ask_full(M.app, M.win, _("Starred"), q, b, 2, &o, starred_answer, NULL);
 }
 
+/* Back to …: the folder a mail in the trash goes back to (as the server names it), and how it's shown;
+ * slynxmail knows it when it trashed the mail itself, else the inbox */
+static void back_where(const Ref *r, char *name, size_t nn, char *shown, size_t sn)
+{
+    const Box *b = &M.box[r->a];
+    const Head *h = head_of(r);
+    char was[512] = "";
+    int known = store_trashed_where(&M.acc[r->a], h->msgid, was, sizeof was);
+    for (int f = 0; known && f < b->nf; f++)
+        if (!strcmp(b->f[f].name, was) && b->f[f].use != USE_TRASH) {
+            mail_copy(name, nn, b->f[f].name);
+            mail_copy(shown, sn, b->f[f].shown);
+            return;
+        }
+    for (int f = 0; f < b->nf; f++)
+        if (b->f[f].use == USE_INBOX) {
+            mail_copy(name, nn, b->f[f].name);
+            mail_copy(shown, sn, b->f[f].shown);
+            return;
+        }
+    mail_copy(name, nn, "INBOX");
+    mail_copy(shown, sn, _("Inbox"));
+}
+
+/* the folders they go back to, as read: "Sent", "Sent, Inbox"; more than three: the first three, … */
+static void back_label(const Ref *r, int n, char *out, size_t on)
+{
+    char seen[3][512];
+    int ns = 0, more = 0;
+    *out = 0;
+    for (int i = 0; i < n; i++) {
+        char to[512], shown[512];
+        back_where(&r[i], to, sizeof to, shown, sizeof shown);
+        int have = 0;
+        for (int k = 0; k < ns && !have; k++)
+            have = !strcmp(seen[k], shown);
+        if (have)
+            continue;
+        if (ns == 3) {
+            more = 1;
+            break;
+        }
+        mail_copy(seen[ns++], sizeof seen[0], shown);
+        size_t l = strlen(out);
+        snprintf(out + l, on - l, "%s%s", l ? ", " : "", shown);
+    }
+    if (more) {
+        size_t l = strlen(out);
+        snprintf(out + l, on - l, ", …");
+    }
+}
+
+/* the trashed (or back again) mails' Message-IDs, per mailbox, into the "trashed" file at once */
+static void trashed_note(const Ref *r, int n, int back)
+{
+    const char **ids = calloc((size_t) n + 1, sizeof *ids), **was = calloc((size_t) n + 1, sizeof *was);
+    for (int a = 0; ids && was && a < M.na; a++) {
+        int k = 0;
+        for (int i = 0; i < n; i++) {
+            if (r[i].a != a)
+                continue;
+            const Folder *f = &M.box[a].f[r[i].f];
+            if (!back && f->use == USE_TRASH)
+                continue;                   /* in the trash already: it goes for good */
+            ids[k] = head_of(&r[i])->msgid;
+            was[k++] = f->name;
+        }
+        if (k && back)
+            store_trashed_forget(&M.acc[a], ids, k);
+        else if (k)
+            store_trashed_add(&M.acc[a], ids, was, k);
+    }
+    free(ids);
+    free(was);
+}
+
 static void act_now(Ref *r, int n, int what)
 {
     int first = sx_list_get(M.list), spammers = 0, star_on = 0, domains = 0;
@@ -1466,8 +1597,13 @@ static void act_now(Ref *r, int n, int what)
     if (what == A_STAR)                     /* any without the star: all get it; else all lose it */
         for (int i = 0; i < n; i++)
             star_on |= !(head_of(&r[i])->flags & F_FLAGGED);
-    char last[320] = "";
+    char last[320] = "", back_to[300] = "";
+    int back_n = 0;
     *M.said = 0;
+    if (what == A_TRASH)                    /* before they go: where they were */
+        trashed_note(r, n, 0);
+    if (what == A_BACK)
+        back_label(r, n, back_to, sizeof back_to);
     for (int i = 0; i < n; i++) {
         Head *h = head_of(&r[i]);
         const char *folder = M.box[r[i].a].f[r[i].f].name;
@@ -1499,6 +1635,16 @@ static void act_now(Ref *r, int n, int what)
             imap_trash(r[i].a, folder, r[i].f, uid);
             drop_local(r[i].a, r[i].f, uid);
             break;
+        case A_BACK: {
+            if (M.box[r[i].a].f[r[i].f].use != USE_TRASH)
+                break;
+            char to[512], shown[512];
+            back_where(&r[i], to, sizeof to, shown, sizeof shown);
+            imap_back(r[i].a, folder, r[i].f, uid, to);
+            drop_local(r[i].a, r[i].f, uid);
+            back_n++;
+            break;
+        }
         case A_STAR:
             if (!!(h->flags & F_FLAGGED) != star_on) {
                 h->flags = star_on ? h->flags | F_FLAGGED : h->flags & ~(unsigned) F_FLAGGED;
@@ -1532,7 +1678,12 @@ static void act_now(Ref *r, int n, int what)
         snprintf(M.said, sizeof M.said, ngettext("%d mail deleted.", "%d mails deleted.", (unsigned long) n), n);
     else if (what == A_TRASH)
         snprintf(M.said, sizeof M.said, ngettext("%d mail in the trash.", "%d mails in the trash.", (unsigned long) n), n);
-    int gone = what == A_DELETE || what == A_SPAM || what == A_ARCHIVE || what == A_TRASH;
+    else if (what == A_BACK && back_n)
+        snprintf(M.said, sizeof M.said, ngettext("%d mail back in %s.", "%d mails back in %s.", (unsigned long) back_n),
+                 back_n, back_to);
+    if (what == A_BACK)                     /* back: where they were isn't needed any more */
+        trashed_note(r, n, 1);
+    int gone = what == A_DELETE || what == A_SPAM || what == A_ARCHIVE || what == A_TRASH || what == A_BACK;
     rebuild_now(M.app, NULL);
     if (gone && M.n_items) {                /* the one where the first was, chosen */
         int next = first < M.n_items ? first : M.n_items - 1;
@@ -1575,6 +1726,14 @@ static void on_row_menu(SxWidget *w, int row, void *d)
     int starred = 0;
     for (int i = 0; i < n; i++)
         starred += !!(head_of(&r[i])->flags & F_FLAGGED);
+    if (all_in_trash(r, n)) {               /* out of the trash: where it was (random_guy) */
+        char to[300];
+        back_label(r, n, to, sizeof to);
+        snprintf(t, sizeof t, _("Back to %s"), to);
+        ITEM(t, A_BACK);
+        sx_menu_icon(m, "edit-undo");
+        sx_menu_add_separator(m);
+    }
     ITEM(starred == n ? _("Not important any more") : _("Important ★"), A_STAR);
     if (unread)
         ITEM(n == 1 ? _("Mark as read") : _("Mark them as read"), A_READ);
@@ -1610,6 +1769,22 @@ static int box_for_new(void)                /* the mailbox the list shows, else 
 {
     int pb = sx_dropdown_get(M.pick_box);
     return pb > 0 && pb <= M.na ? pb - 1 : 0;
+}
+
+int mail_box_for_new(void)
+{
+    return box_for_new();
+}
+
+SxWindow *mail_window(void)
+{
+    return M.win;
+}
+
+static void on_contacts(SxWidget *w, void *d)
+{
+    (void) w, (void) d;
+    contacts_open();
 }
 
 static void write_mail(int kind)
@@ -2611,6 +2786,9 @@ static void layout(SxWindow *w, void *d)
     sx_widget_size(M.b_write, &bw, &bh);
     sx_widget_place(M.b_write, right - bw, y, bw, ch);
     right -= bw + pad / 2;
+    sx_widget_size(M.b_contacts, &bw, &bh);
+    sx_widget_place(M.b_contacts, right - bw, y, bw, ch);
+    right -= bw + pad / 2;
     sx_widget_place(M.b_trash, right - ch * 3 / 2, y, ch * 3 / 2, ch);    /* the cat: a wide one */
     right -= ch * 3 / 2 + pad;
     int dw = sx_px(a, 200);
@@ -2714,6 +2892,10 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
     }
     if ((state & ControlMask) && (ks == XK_n || ks == XK_N)) {
         write_mail(WRITE_NEW);
+        return 1;
+    }
+    if ((state & ControlMask) && (state & ShiftMask) && (ks == XK_c || ks == XK_C)) {
+        contacts_open();
         return 1;
     }
     if ((state & ControlMask) && (ks == XK_r || ks == XK_R)) {
@@ -2849,6 +3031,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "slynxmail: no pipe\n");
         return 1;
     }
+    contacts_start();                       /* before the mailboxes: a contact's mail never into Junk */
     imap_start(M.pipe[1]);
     sx_watch(a, M.pipe[0], on_pipe, NULL);
     M.na = accounts_load(M.acc, MAIL_ACCOUNTS);
@@ -2877,6 +3060,9 @@ int main(int argc, char **argv)
     M.b_write = sx_button_new(M.win, _("Write…"), SX_BUTTON_ACCENT);
     sx_widget_on_change(M.b_write, on_write, (void *) (intptr_t) WRITE_NEW);
     sx_widget_tip(M.b_write, _("A new mail (Ctrl+N)"));
+    M.b_contacts = sx_button_new(M.win, _("Contacts"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(M.b_contacts, on_contacts, NULL);
+    sx_widget_tip(M.b_contacts, _("Your contact book (Ctrl+Shift+C)"));
     M.b_reply = sx_button_new(M.win, _("Reply"), SX_BUTTON_NORMAL);
     sx_widget_on_change(M.b_reply, on_write, (void *) (intptr_t) WRITE_REPLY);
     sx_widget_tip(M.b_reply, _("Ctrl+R"));
@@ -2935,6 +3121,7 @@ int main(int argc, char **argv)
     sx_window_relayout(M.win);
     for (int i = 0; i < M.na; i++)
         load_box(i);
+    mail_tray_start(a);                     /* in the tray while it runs: the logo and the unread count */
     fill_pickers();
     rebuild_now(a, NULL);
     for (int i = 0; i < M.na; i++)
@@ -2948,6 +3135,7 @@ int main(int argc, char **argv)
     for (int i = 0; i < MAIL_ACCOUNTS; i++)
         imap_stop(i);
     open_dir_clear();                       /* the copies opened from mails go */
+    contacts_forget();                      /* the contact book wiped from memory */
     sx_close(a);
     return 0;
 }

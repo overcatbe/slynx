@@ -8,6 +8,8 @@
  *                    exists there is asked about once: Skip, Keep both ("name (2).ext"), Replace
  *                    (a folder: merged, what's in both replaced). Copying and moving run in the
  *                    background (cp -a, mv), the window goes on; a cut moves.
+ *   Ctrl+Shift+V     the same place, but links to them (ln -s, as a drag's "Link here"); nothing
+ *                    moves, a cut stays on the clipboard
  *   Delete           into the trash (the freedesktop one: ~/.local/share/Trash, or the disk's own
  *                    .Trash-UID, so Thunar's and millerX's trash show it, and put it back)
  *   Shift+Delete     gone for good, after asking
@@ -733,6 +735,43 @@ static void next_clash(Paste *p)
 
 static void transfer(Paste *p);
 
+/* Paste as link: a link to each, where a paste would put it (Link here's way: a free name if taken) */
+static void got_links(const char *files, void *data)
+{
+    (void) data;
+    if (!files) {
+        files_message(_("Nothing to paste: copy or cut files first."));
+        return;
+    }
+    char dest[PATH_MAX];
+    if (files_selected_is_dir())
+        files_selected_path(dest, sizeof dest);
+    else
+        files_current_folder(dest, sizeof dest);
+    if (!strncmp(dest, "trash:", 6)) {
+        files_message(_("Links can't go into the trash."));
+        return;
+    }
+    char **v = NULL;
+    int n = 0, cap = 0;
+    for (const char *l = strchr(files, '\n'); l && l[1];) {
+        const char *e = strchr(l + 1, '\n');
+        if (n == cap) {
+            char **nv = realloc(v, sizeof *v * (size_t) (cap = cap ? cap * 2 : 8));
+            if (!nv)
+                break;
+            v = nv;
+        }
+        v[n++] = strndup(l + 1, e ? (size_t) (e - l - 1) : strlen(l + 1));
+        l = e;
+    }
+    if (n)
+        ops_link_into(v, n, dest);
+    for (int i = 0; i < n; i++)
+        free(v[i]);
+    free(v);
+}
+
 static void got_files(const char *files, void *data)
 {
     (void) data;
@@ -996,6 +1035,10 @@ int ops_key(KeySym ks, unsigned state)
     }
     if (ctrl && !shift && (ks == XK_v || ks == XK_V)) {
         sx_clip_get_files(A, got_files, NULL);
+        return 1;
+    }
+    if (ctrl && shift && (ks == XK_v || ks == XK_V)) {     /* Paste as link */
+        sx_clip_get_files(A, got_links, NULL);
         return 1;
     }
     if (ctrl)

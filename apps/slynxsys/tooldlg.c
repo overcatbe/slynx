@@ -274,6 +274,7 @@ void tool_window_open(const Tool *t, const Tool *all, int n, void (*done)(void))
     command_line(f, N_("Stop"), w->stop);
     w->folder = sx_entry_new(win, t ? t->folder : "", _("where they run (empty: your home)"));
     sx_entry_chars(w->folder, 40);
+    sx_entry_paths(w->folder, 1);
     SxWidget *choose = sx_button_new(win, _("Choose…"), SX_BUTTON_NORMAL);
     sx_widget_on_change(choose, on_choose, NULL);
     SxWidget *fl[] = { w->folder, choose };

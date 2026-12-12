@@ -501,6 +501,14 @@ static void list_paint(SxWidget *w, SxCanvas *c)
         SxWidget *o = l->owner;
         w->x = o->x, w->y = o->y + o->h, w->w = o->w;
         w->h = (l->n < 10 ? l->n : 10) * rh;   /* ten rows at most; the rest scrolls */
+        int below = w->win->h - (o->y + o->h), above = o->y;
+        if (w->h > below && above > below) {   /* a field at the bottom (slynxedit's bar): above it */
+            if (w->h > above)
+                w->h = above / rh * rh;
+            w->y = o->y - w->h;
+        } else if (w->h > below && below >= rh) {
+            w->h = below / rh * rh;             /* what fits; the rest scrolls */
+        }
     }
     if (l->floating)
         sx_rrect_border(c, &t->sidebar, &t->border, w->x, w->y, w->w, w->h, sx_px(a, t->radius), 1);

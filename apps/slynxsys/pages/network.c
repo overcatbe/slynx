@@ -658,6 +658,7 @@ static void build(SysForm *f)
     form_gap(f);
     P.ovpn = sx_entry_new(win, "", _("an .ovpn file, e.g. ~/Downloads/work.ovpn (Enter imports)"));
     sx_entry_chars(P.ovpn, 40);
+    sx_entry_paths(P.ovpn, 0);
     P.ovpn_go = sx_button_new(win, _("Import OpenVPN"), SX_BUTTON_NORMAL);
     sx_widget_on_change(P.ovpn, on_import, NULL);
     sx_widget_on_change(P.ovpn_go, on_import, NULL);

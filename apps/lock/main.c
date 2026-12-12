@@ -16,6 +16,11 @@
  *
  *   the words     in lolcat : a wrong password, and Caps Lock on, which it checks four
  *                 times a second
+ *   the keyboard  a dropdown under the line, the layout in use shown: yours (slynxsys → Input, the
+ *                 bar's list) first, your own files (~/.config/xkb), then every layout X knows. One
+ *                 picked here is only for the password: before the first switch the keyboard as it
+ *                 is gets kept (xkbcomp's .xkm, its _XKB_RULES_NAMES, the group), and the right
+ *                 password puts exactly that back. Your settings are never written
  *   the eye       at the end of the line (slynx's view-reveal icon): shows what you typed, again
  *                 hides it; hidden again after every try and with Escape
  *   a fortune     when the system has fortune (bsd-games, fortune-mod): one under the line, in the
@@ -28,6 +33,7 @@
 #include "slynx.h"
 #include <X11/Xatom.h>
 #include <X11/XKBlib.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -37,6 +43,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -44,6 +52,18 @@
 static SxApp *A;
 static SxWindow *W;
 static SxWidget *FIELD, *SAY, *CAPS, *EYE;
+static SxWidget *KBD;                   /* the layouts' dropdown; NULL: X gave no layout at all */
+typedef struct {
+    char code[48];                      /* what setxkbmap takes */
+    char text[128];                     /* what the list shows */
+} Kbd;
+static Kbd *KB;
+static int N_KB, KB_CAP, KBD_SHOWN = -2;
+static char KEPT[300];                  /* the keyboard as it was, once one was picked here; "" none */
+static unsigned char *KEPT_NAMES;       /* its _XKB_RULES_NAMES, as it was */
+static unsigned long KEPT_LEN;
+static Atom KEPT_TYPE;
+static int KEPT_GROUP;
 static int SHOWN;                       /* the eye open: what you typed is shown */
 static char *FORTUNE;                   /* its lines, wrapped to the middle third; NULL: none */
 static XftColor INK;                    /* the line's ink (contrast_ink): the fortune's too */
@@ -153,8 +173,11 @@ static void helper(int in, int out)     /* the helper's whole life; never return
 }
 
 /* in slynxlock */
+static void kbd_back(void);
+
 static void unlock(void)
 {
+    kbd_back();                         /* a layout picked here was only for the password */
     XDeleteProperty(A->dpy, A->root, XInternAtom(A->dpy, "_SLYNX_LOCKED", False));
     XUngrabKeyboard(A->dpy, CurrentTime);
     XUngrabPointer(A->dpy, CurrentTime);
@@ -309,7 +332,322 @@ static void on_enter(SxWidget *w, void *data)
 
 static int panel_height(void)
 {
-    return sx_control_height(A) + 2 * (sx_font_height(A->font_small) + 2) + sx_px(A, 66);
+    return sx_control_height(A) + 2 * (sx_font_height(A->font_small) + 2) + sx_px(A, 66)
+           + (KBD ? sx_control_height(A) + sx_px(A, 10) : 0);
+}
+
+/* ---- the keyboard layouts. In use: X's _XKB_RULES_NAMES (rules, model, layouts, variants,
+ * options, each ended by a 0), the layout of the group in use. A pick switches only until the
+ * right password: kbd_keep before the first one, kbd_back in unlock ---- */
+static int names_get(unsigned char **p, unsigned long *len, Atom *type)
+{
+    int fmt;
+    unsigned long after;
+    *p = NULL;
+    *len = 0;
+    if (XGetWindowProperty(A->dpy, A->root, XInternAtom(A->dpy, "_XKB_RULES_NAMES", False), 0, 1024, False,
+                           AnyPropertyType, type, &fmt, len, &after, p) != Success || !*p || fmt != 8) {
+        if (*p)
+            XFree(*p);
+        *p = NULL;
+        return 0;
+    }
+    return 1;
+}
+
+static void names_field(const unsigned char *p, unsigned long len, int field, char *out, size_t n)
+{
+    const char *t = (const char *) p, *end = t + len;
+    *out = 0;
+    for (int f = 0; t < end; f++) {
+        size_t l = strnlen(t, (size_t) (end - t));
+        if (f == field) {
+            snprintf(out, n, "%.*s", (int) l, t);
+            return;
+        }
+        t += l + 1;
+    }
+}
+
+static void kbd_now(char *out, size_t n)
+{
+    unsigned char *p;
+    unsigned long len;
+    Atom type;
+    char list[256];
+    *out = 0;
+    if (!names_get(&p, &len, &type))
+        return;
+    names_field(p, len, 2, list, sizeof list);
+    XFree(p);
+    XkbStateRec st;
+    int g = XkbGetState(A->dpy, XkbUseCoreKbd, &st) == Success ? st.group : 0;
+    const char *t = list;
+    for (int i = 0; i < g && strchr(t, ','); i++)
+        t = strchr(t, ',') + 1;
+    snprintf(out, n, "%.*s", (int) strcspn(t, ","), t);
+}
+
+static int popup_open(void)                 /* the dropdown's list (ours, not the lock's window) */
+{
+    for (int i = 0; i < A->n_windows; i++)
+        if (A->windows[i] != W && (A->windows[i]->popup == SX_POPUP_LIST || A->windows[i]->popup == SX_POPUP_MENU))
+            return 1;
+    return 0;
+}
+
+static void kbd_show(void)                  /* the one in use shown (when it changed), list closed */
+{
+    if (!KBD || popup_open())
+        return;
+    char now[256];
+    kbd_now(now, sizeof now);
+    int k = -1;
+    for (int i = 0; i < N_KB; i++)
+        if (!strcmp(KB[i].code, now))
+            k = i;
+    if (k < 0 || k == KBD_SHOWN)
+        return;
+    KBD_SHOWN = k;
+    sx_dropdown_set(KBD, k);
+}
+
+/* the keyboard as it is now: kept once, before the first switch */
+static int kbd_keep(void)
+{
+    if (*KEPT)
+        return 1;
+    const char *rd = getenv("XDG_RUNTIME_DIR");
+    char dir[256], file[300];
+    snprintf(dir, sizeof dir, "%s/slynxlock-XXXXXX", rd && *rd ? rd : "/tmp");
+    if (!mkdtemp(dir))
+        return 0;
+    snprintf(file, sizeof file, "%s/kept.xkm", dir);
+    if (sx_run((char *const[]) { "xkbcomp", "-w", "0", "-xkm", DisplayString(A->dpy), file, NULL }, NULL, NULL,
+               SX_RUN_QUIET, NULL) != 0 || access(file, R_OK) != 0) {
+        unlink(file);
+        rmdir(dir);
+        return 0;
+    }
+    snprintf(KEPT, sizeof KEPT, "%s", file);
+    unsigned char *p;
+    if (names_get(&p, &KEPT_LEN, &KEPT_TYPE)) {
+        KEPT_NAMES = malloc(KEPT_LEN ? KEPT_LEN : 1);
+        if (KEPT_NAMES)
+            memcpy(KEPT_NAMES, p, KEPT_LEN);
+        XFree(p);
+    }
+    XkbStateRec st;
+    KEPT_GROUP = XkbGetState(A->dpy, XkbUseCoreKbd, &st) == Success ? st.group : 0;
+    return 1;
+}
+
+/* the right password: the keyboard exactly as it was before the first switch here */
+static void kbd_back(void)
+{
+    if (!*KEPT)
+        return;
+    sx_run((char *const[]) { "xkbcomp", "-w", "0", KEPT, DisplayString(A->dpy), NULL }, NULL, NULL, SX_RUN_QUIET, NULL);
+    if (KEPT_NAMES)
+        XChangeProperty(A->dpy, A->root, XInternAtom(A->dpy, "_XKB_RULES_NAMES", False), KEPT_TYPE, 8,
+                        PropModeReplace, KEPT_NAMES, (int) KEPT_LEN);
+    XkbLockGroup(A->dpy, XkbUseCoreKbd, (unsigned) KEPT_GROUP);
+    XSync(A->dpy, False);
+    unlink(KEPT);
+    *strrchr(KEPT, '/') = 0;
+    rmdir(KEPT);
+    *KEPT = 0;
+}
+
+/* one layout, by its name: X's own or a file in ~/.config/xkb/symbols (setxkbmap -I … -print |
+ * xkbcomp, as setxkbmap alone finds only X's); its name then in _XKB_RULES_NAMES, as setxkbmap
+ * writes it, so the bar and this dropdown show it */
+static int kbd_put(const char *code)
+{
+    char dir[1024], inc[1100];
+    struct stat sb;
+    sx_config_path("xkb", dir, sizeof dir);
+    int own = stat(dir, &sb) == 0 && S_ISDIR(sb.st_mode);
+    snprintf(inc, sizeof inc, "-I%s", dir);
+    char *map = NULL;
+    char *print[] = { "setxkbmap", own ? inc : "-layout", own ? "-layout" : (char *) code,
+                      own ? (char *) code : "-print", own ? "-print" : NULL, NULL };
+    if (sx_run(print, NULL, NULL, SX_RUN_QUIET, &map) != 0 || !map || !*map) {
+        free(map);
+        return 0;
+    }
+    char *load[] = { "xkbcomp", "-w", "0", own ? inc : "-", own ? "-" : DisplayString(A->dpy),
+                     own ? DisplayString(A->dpy) : NULL, NULL };
+    int r = sx_run(load, map, NULL, SX_RUN_QUIET, NULL);
+    free(map);
+    if (r != 0)
+        return 0;
+    unsigned char *p;
+    unsigned long len;
+    Atom type;
+    char f[5][256] = { "evdev", "pc105", "", "", "" };
+    if (names_get(&p, &len, &type)) {
+        for (int i = 0; i < 5; i++)
+            names_field(p, len, i, f[i], sizeof f[i]);
+        XFree(p);
+    }
+    snprintf(f[2], sizeof f[2], "%s", code);
+    f[3][0] = 0;
+    char all[1300];
+    int n = 0;
+    for (int i = 0; i < 5; i++)
+        n += snprintf(all + n, sizeof all - (size_t) n, "%s", f[i]) + 1;
+    XChangeProperty(A->dpy, A->root, XInternAtom(A->dpy, "_XKB_RULES_NAMES", False), XA_STRING, 8,
+                    PropModeReplace, (unsigned char *) all, n);
+    XkbLockGroup(A->dpy, XkbUseCoreKbd, 0);
+    XSync(A->dpy, False);
+    return 1;
+}
+
+static void kbd_pick(SxWidget *w, void *data)
+{
+    (void) data;
+    int i = sx_dropdown_get(w);
+    char now[256];
+    kbd_now(now, sizeof now);
+    if (i >= 0 && i < N_KB && strcmp(KB[i].code, now)) {
+        if (!kbd_keep() || !kbd_put(KB[i].code)) {
+            sx_label_set(SAY, _("CANT HAZ DAT KEYBORD"));
+            SAID = 0;
+        }
+        KBD_SHOWN = -2;
+        kbd_show();                         /* what X has now, whatever happened */
+    }
+    sx_window_focus(W, FIELD);              /* the password goes on where it was */
+}
+
+static void kb_add(const char *code, const char *text)
+{
+    for (int i = 0; i < N_KB; i++)
+        if (!strcmp(KB[i].code, code))
+            return;
+    if (N_KB == KB_CAP) {
+        int cap = KB_CAP ? 2 * KB_CAP : 64;
+        Kbd *m = realloc(KB, (size_t) cap * sizeof *KB);
+        if (!m)
+            return;
+        KB = m;
+        KB_CAP = cap;
+    }
+    snprintf(KB[N_KB].code, sizeof KB[0].code, "%s", code);
+    snprintf(KB[N_KB].text, sizeof KB[0].text, "%s", text);
+    N_KB++;
+}
+
+static int by_text(const void *a, const void *b)
+{
+    return strcasecmp(((const Kbd *) a)->text, ((const Kbd *) b)->text);
+}
+
+/* X's layouts: evdev.lst's "! layout", "  name   description", by their description */
+static int x_layouts(Kbd **out)
+{
+    *out = NULL;
+    FILE *f = fopen("/usr/share/X11/xkb/rules/evdev.lst", "r");
+    if (!f)
+        return 0;
+    Kbd *k = NULL;
+    int n = 0, cap = 0, in = 0;
+    char line[512];
+    while (fgets(line, sizeof line, f)) {
+        if (line[0] == '!') {
+            char sec[32] = "";
+            sscanf(line, "! %31s", sec);
+            in = !strcmp(sec, "layout");
+            continue;
+        }
+        char code[48];
+        int used = 0;
+        if (!in || sscanf(line, " %47s %n", code, &used) != 1)
+            continue;
+        if (n == cap) {
+            Kbd *m = realloc(k, (size_t) (cap = cap ? 2 * cap : 128) * sizeof *k);
+            if (!m)
+                break;
+            k = m;
+        }
+        char *d = line + used, file[300];
+        d[strcspn(d, "\n")] = 0;
+        snprintf(file, sizeof file, "/usr/share/X11/xkb/symbols/%s", code);
+        if (access(file, R_OK) != 0)        /* named, no file ("custom", until someone makes it) */
+            continue;
+        snprintf(k[n].code, sizeof k[0].code, "%s", code);
+        snprintf(k[n].text, sizeof k[0].text, "%s", *d ? d : code);
+        n++;
+    }
+    fclose(f);
+    qsort(k, (size_t) n, sizeof *k, by_text);
+    *out = k;
+    return n;
+}
+
+static const char *text_of(const Kbd *x, int n, const char *code)
+{
+    for (int i = 0; i < n; i++)
+        if (!strcmp(x[i].code, code))
+            return x[i].text;
+    return code;
+}
+
+static void kbd_read(void)
+{
+    Kbd *x;
+    int nx = x_layouts(&x);
+    char now[256];
+    kbd_now(now, sizeof now);
+    char path[1024], line[512], list[256] = "";
+    sx_config_path("slynx/input", path, sizeof path);
+    FILE *f = fopen(path, "r");
+    while (f && fgets(line, sizeof line, f)) {
+        char key[32], val[256];
+        if (sscanf(line, " %31[^= ] = %255s", key, val) == 2 && !strcmp(key, "layout"))
+            snprintf(list, sizeof list, "%s", val);
+    }
+    if (f)
+        fclose(f);
+    int in_list = 0;                        /* the one in use first, if it isn't one of yours */
+    for (char *t = list; *now && t && *t; t = strchr(t, ',') ? strchr(t, ',') + 1 : NULL)
+        in_list |= (size_t) strcspn(t, ",") == strlen(now) && !strncmp(t, now, strlen(now));
+    if (*now && !in_list)
+        kb_add(now, text_of(x, nx, now));
+    for (char *ls = list; ls;) {            /* yours, as in Input */
+        char *lc = strchr(ls, ',');
+        if (lc)
+            *lc = 0;
+        if (*ls)
+            kb_add(ls, text_of(x, nx, ls));
+        ls = lc ? lc + 1 : NULL;
+    }
+    char sym[1100];                         /* your own files */
+    sx_config_path("xkb", path, sizeof path);
+    snprintf(sym, sizeof sym, "%s/symbols", path);
+    DIR *d = opendir(sym);
+    struct dirent *e;
+    while (d && (e = readdir(d)))
+        if (e->d_name[0] != '.' && e->d_type != DT_DIR && strlen(e->d_name) < sizeof KB[0].code)
+            kb_add(e->d_name, e->d_name);
+    if (d)
+        closedir(d);
+    for (int i = 0; i < nx; i++)            /* X's */
+        kb_add(x[i].code, x[i].text);
+    free(x);
+    if (!N_KB)
+        return;
+    const char **items = malloc((size_t) N_KB * sizeof *items);
+    if (!items)
+        return;
+    for (int i = 0; i < N_KB; i++)
+        items[i] = KB[i].text;
+    KBD = sx_dropdown_new(W, items, N_KB, 0);
+    free(items);
+    sx_widget_tip(KBD, _("Keyboard layout, until unlocked"));
+    sx_widget_on_change(KBD, kbd_pick, NULL);
+    kbd_show();
 }
 
 /* a theme colour by name, the fallback if it has none */
@@ -413,6 +751,8 @@ static void layout(SxWindow *w, void *data)
     sx_widget_place(EYE, px + pw - pad - ch, py + pad, ch, ch);
     sx_widget_place(SAY, px + pad, py + pad + ch + sx_px(A, 10), pw - 2 * pad, lh);
     sx_widget_place(CAPS, px + pad, py + pad + ch + sx_px(A, 16) + lh, pw - 2 * pad, lh);
+    if (KBD)                                /* the layouts, the line's width */
+        sx_widget_place(KBD, px + pad, py + pad + ch + sx_px(A, 26) + 2 * lh, pw - 2 * pad, ch);
 }
 
 /* keyboard and mouse to us, the mouse kept inside our window */
@@ -449,11 +789,12 @@ static void grab(SxApp *app, void *data)
 }
 
 /* held, every quarter second: the toolkit takes the pointer again when the window maps (without
- * keeping it inside), and whatever else happened, it is ours and kept in again within 250 ms */
+ * keeping it inside), and whatever else happened, it is ours and kept in again within 250 ms. The
+ * dropdown's list open: it has them (ours too); it gives them back to the lock when it closes */
 static void keep(SxApp *app, void *data)
 {
     (void) data;
-    if (GRABBED)
+    if (GRABBED && !popup_open())
         take();
     sx_after(app, 250, keep, NULL);
 }
@@ -494,6 +835,7 @@ static void caps_check(SxApp *app, void *data)
         sx_label_set(CAPS, on ? _("CAPS LOCK IZ ON. Y U SHOUT?") : "");
         was = on;
     }
+    kbd_show();                             /* switched here, or by a key: shown as it is */
     sx_after(app, 250, caps_check, NULL);
 }
 
@@ -506,8 +848,16 @@ static void on_other(SxApp *app, XEvent *ev, void *data)
         XMoveResizeWindow(A->dpy, W->win, 0, 0, (unsigned) ev->xconfigure.width, (unsigned) ev->xconfigure.height);
         return;
     }
-    if (ev->type == MapNotify || ev->type == ConfigureNotify)
-        XRaiseWindow(A->dpy, W->win);
+    if (ev->type != MapNotify && ev->type != ConfigureNotify)
+        return;
+    Window which = ev->type == MapNotify ? ev->xmap.window : ev->xconfigure.window;
+    for (int i = 0; i < A->n_windows; i++)  /* ours (raised here, the dropdown's list): nothing to do */
+        if (A->windows[i]->win == which)
+            return;
+    XRaiseWindow(A->dpy, W->win);
+    for (int i = 0; i < A->n_windows; i++)  /* the dropdown's list, if open, stays over it */
+        if (A->windows[i] != W)
+            XRaiseWindow(A->dpy, A->windows[i]->win);
 }
 
 /* the desktop slynx-wm painted: the root window's _XROOTPMAP_ID */
@@ -833,6 +1183,7 @@ int main(void)
     sx_window_add(W, EYE);
     SAY = sx_label_new(W, "", SX_LABEL_DIM);
     CAPS = sx_label_new(W, "", SX_LABEL_NORMAL);
+    kbd_read();
     W->layout = layout;
     W->on_key = on_key;
     W->on_outside = stay;

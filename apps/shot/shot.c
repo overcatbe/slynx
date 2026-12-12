@@ -1508,6 +1508,7 @@ static void second_open(void)
     new_path(path, sizeof path);
     S.path = sx_entry_new(S.win, short_path(path, shown, sizeof shown), "");
     sx_widget_on_change(S.path, pick_save, NULL);
+    sx_entry_paths(S.path, 0);
     S.fmt = sx_dropdown_new(S.win, FMT_NAME, N_FMT, FORMAT);
     sx_widget_on_change(S.fmt, on_format, NULL);
     S.saveas = sx_button_new(S.win, _("Save as…"), SX_BUTTON_NORMAL);

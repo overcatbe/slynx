@@ -3,7 +3,11 @@
 /* Your lists of dates: one .ics file each in ~/.local/share/slynx/calendar/ (XDG_DATA_HOME), its
  * name and colour inside it (X-WR-CALNAME, X-APPLE-CALENDAR-COLOR: other calendars read them too).
  * Which are hidden: ~/.config/slynx/cal, hidden = a.ics,b.ics. A list is written whole into a
- * temporary file beside it, then renamed over it: a crash never leaves half a list. */
+ * temporary file beside it, then renamed over it: a crash never leaves half a list.
+ *
+ * Birthdays (contacts): the birthdays and anniversaries in slynxmail's contact book, a list that is
+ * only read, when the book opens by itself (its key in the keyring; a book with a password of its
+ * own is left closed here). Its colour: contacts-colour in ~/.config/slynx/cal. */
 #define _GNU_SOURCE
 #include "cal.h"
 #include <dirent.h>
@@ -68,6 +72,62 @@ static int hidden_has(const char *base)
     return 0;
 }
 
+/* the contact book's dates as a list (read only); 1 made */
+static int contacts_list(CalList *c, int i)
+{
+    SxBook b = { 0 };
+    if (sx_book_how(sx_book_path()) != SX_BOOK_KEYRING || !sx_book_open(&b, NULL, NULL))
+        return 0;
+    memset(c, 0, sizeof *c);
+    snprintf(c->path, sizeof c->path, "%s", CAL_CONTACTS);
+    snprintf(c->name, sizeof c->name, "%s", _("Birthdays (contacts)"));
+    c->readonly = 1;
+    const char *col = sx_setting_get("cal", "contacts-colour");
+    if (col && col[0] == '#' && strlen(col) == 7)
+        snprintf(c->colour, sizeof c->colour, "%s", col);
+    else
+        cal_next_colour(i, c->colour);
+    c->hidden = hidden_has(CAL_CONTACTS);
+    for (int k = 0; k < b.n; k++) {
+        static const char *const WHAT[2] = { "BDAY", "ANNIVERSARY" };
+        for (int w = 0; w < 2; w++) {
+            int y, m, d;
+            if (!sx_card_bday(&b.c[k], WHAT[w], &y, &m, &d))
+                continue;
+            if (c->n == c->cap) {
+                CalEvent *ev = realloc(c->ev, sizeof *ev * (size_t) (c->cap = c->cap ? c->cap * 2 : 64));
+                if (!ev)
+                    break;
+                c->ev = ev;
+            }
+            CalEvent *e = &c->ev[c->n];
+            memset(e, 0, sizeof *e);
+            char name[512], title[600];
+            int u = sx_card_find(&b.c[k], "UID", 0);
+            sx_card_name(&b.c[k], name, sizeof name);
+            if (w)
+                snprintf(title, sizeof title, _("%s, anniversary"), name);
+            else
+                snprintf(title, sizeof title, "%s", name);
+            if (asprintf(&e->uid, "contact:%s:%s", u >= 0 ? b.c[k].p[u].value : name, WHAT[w]) < 0)
+                e->uid = NULL;
+            e->title = strdup(title);
+            e->note = strdup("");
+            if (!e->uid || !e->title || !e->note) {
+                cal_event_free(e);
+                continue;
+            }
+            e->allday = 1;
+            e->start = e->end = cal_day(y ? y : 1904, m, d);    /* no year: from 1904 on (29 February too) */
+            e->freq = REP_YEARLY, e->interval = 1;
+            e->count_years = y != 0;                            /* "Anna (36)" */
+            c->n++;
+        }
+    }
+    sx_book_close(&b);
+    return 1;
+}
+
 static int by_name(const void *a, const void *b)
 {
     return strcasecmp(((const CalList *) a)->name, ((const CalList *) b)->name);
@@ -105,12 +165,10 @@ int cal_load(CalList **out)
     cal_dir(dir, sizeof dir);
     *out = NULL;
     DIR *d = opendir(dir);
-    if (!d)
-        return 0;
     int n = 0, cap = 0;
     CalList *l = NULL;
     struct dirent *de;
-    while ((de = readdir(d))) {
+    while (d && (de = readdir(d))) {
         size_t len = strlen(de->d_name);
         if (de->d_name[0] == '.' || len < 5 || strcasecmp(de->d_name + len - 4, ".ics"))
             continue;
@@ -136,7 +194,14 @@ int cal_load(CalList **out)
         c->hidden = hidden_has(de->d_name);
         n++;
     }
-    closedir(d);
+    if (d)
+        closedir(d);
+    CalList *m = realloc(l, sizeof *m * (size_t) (n + 1));
+    if (m) {
+        l = m;
+        if (contacts_list(&l[n], n))
+            n++;
+    }
     qsort(l, (size_t) n, sizeof *l, by_name);
     *out = l;
     return n;
@@ -155,6 +220,8 @@ void cal_free(CalList *l, int n)
 
 int cal_save(const CalList *l)
 {
+    if (l->readonly)                        /* the contact book's: slynxmail writes those */
+        return EROFS;
     char *text = ics_write(l);
     if (!text)
         return ENOMEM;

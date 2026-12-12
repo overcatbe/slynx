@@ -538,6 +538,10 @@ void sx_code_saved(SxWidget *w);                    /* not modified any more */
 void sx_code_tabs(SxWidget *w, int width, int spaces);
 void sx_code_cursor(SxWidget *w, int *line, int *col);  /* from 1 */
 void sx_code_goto(SxWidget *w, int line);
+int sx_code_top(SxWidget *w);                       /* the first line shown, from 1 */
+void sx_code_set_top(SxWidget *w, int line);        /* that line on top (the cursor stays where it is) */
+/* fn(w, data) when the view moved by a hand: the wheel, the bar, keys, the mouse (not set_top) */
+void sx_code_on_scroll(SxWidget *w, SxCallback fn, void *data);
 int sx_code_find(SxWidget *w, const char *needle, int back);   /* found and selected: 1 */
 int sx_code_replace(SxWidget *w, const char *needle, const char *repl);       /* this one, then the next */
 int sx_code_replace_all(SxWidget *w, const char *needle, const char *repl);   /* how many */
@@ -629,6 +633,11 @@ void sx_suggest_hide(SxSuggest *s);
 int sx_suggest_key(SxSuggest *s, KeySym ks);    /* ↓ ↑ Enter Escape for the list; 1 used (fields do it themselves) */
 void sx_entry_suggest(SxWidget *entry, SxSuggest *s);   /* sx_suggest_attach does it */
 void sx_suggest_free(SxSuggest *s);         /* the words; the list widget goes with its window */
+/* the field completes paths (/… or ~/…): what's on disk listed under it as you type, Tab fills in
+ * as a shell does; dirs_only: folders only. The field's on_change stays Enter's */
+SxSuggest *sx_entry_paths(SxWidget *entry, int dirs_only);
+void sx_entry_paths_on(SxSuggest *s, int on);   /* a field that does other things too (slynxedit's bar) */
+void sx_entry_on_edit(SxWidget *w, SxCallback fn, void *data);  /* after every edit (on_change: Enter, or live) */
 void sx_suggest_list(SxSuggest *s, char sep);    /* a list (To: a, b): only its last part, picked: "sep " added */
 SxSuggest *sx_suggest_fonts(SxWindow *win);  /* every font family fontconfig knows */
 
@@ -985,6 +994,7 @@ int sx_settings_event(SxApp *app, const XEvent *ev, char *prog, size_t n);  /* s
 /* a file in your config folder ($XDG_CONFIG_HOME, else ~/.config): rel like "slynx/bar" (theme.c) */
 void sx_config_path(const char *rel, char *out, size_t n);
 #include "json.h"                                /* JSON, slynx's own (json.c) */
+#include "contacts.h"                            /* the contact book: one sealed file of vCards (contacts.c) */
 /* str.c: small text things, once for all (see there) */
 char *sx_trim(char *s);                                       /* both ends, in place; s */
 void sx_pct_decode(const char *s, char *out, size_t n);       /* %20 → space */

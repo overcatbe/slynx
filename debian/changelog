@@ -1,3 +1,19 @@
+slynx (0.2.5) unstable; urgency=medium
+
+  * slynxmail: a contact book (vCard and CSV import, vCard export,
+    duplicates merged only when you say so), Block... onto the spam list.
+  * slynxmail: Back to ... from the Trash, where the mail was.
+  * slynxmail in the tray while it runs, with the unread count.
+  * slynxedit: File -> Quit (Ctrl+Q); Compare scrolls both sides together.
+  * Paths complete as you type in millerSX, slynxedit's Save as and the
+    path fields; never on a network mount.
+  * millerSX: Paste as link (Ctrl+Shift+V).
+  * slynxlock: the keyboard layout under the password line, only until
+    unlocked.
+  * Translations: German, Greek and Spanish complete.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Sat, 12 Dec 2026 18:51:55 +0200
+
 slynx (0.2.4) unstable; urgency=medium
 
   * The desktop's gradient at any angle, and A -> B -> A there and back

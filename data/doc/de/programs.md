@@ -156,7 +156,7 @@ Zeilen ziehen, dann Strg+C (oder ein Mittelklick in einem anderen Programm); hin
 sich dort nichts.
 
 Oben entlang: Hoch, Persönlicher Ordner, `/` (Computer: deine Platten, USB-Sticks und Freigaben, mit Einhängen und sicherem
-Entfernen), Lesezeichen, der Ort (tipp einen Pfad, Eingabe geht hin), Suchen und das Menü (neues Fenster,
+Entfernen), Lesezeichen, der Ort (tipp einen Pfad, Eingabe geht hin; beim Tippen steht darunter, was auf der Platte ist, Tab ergänzt wie eine Shell), Suchen und das Menü (neues Fenster,
 Einstellungen, Suchen, als root öffnen, versteckte Dateien).
 
 - Die Lesezeichen sind dieselben, die millerX, Thunar und die Dateidialoge zeigen. Das Menü setzt ein Lesezeichen
@@ -173,7 +173,7 @@ Einstellungen, Suchen, als root öffnen, versteckte Dateien).
 - Nichts läuft, ohne zu fragen: Ein Programm sagt, dass es eins ist (egal wie es heißt), ein Starter zeigt den
   Befehl, den er ausführen würde, ein Skript fragt, ob es laufen soll oder ob du es lesen willst.
 - Kopieren und Einfügen klappt auch mit anderen Dateimanagern (Thunar, millerX, Dateidialoge). Ein gewählter
-  Ordner bekommt, was du einfügst. Ziehen und Ablegen auch: Strg kopiert, Umschalt verschiebt, beide verknüpfen, Alt oder
+  Ordner bekommt, was du einfügst; Strg+Umschalt+V (Als Verknüpfung einfügen) legt stattdessen Verknüpfungen hin. Ziehen und Ablegen auch: Strg kopiert, Umschalt verschiebt, beide verknüpfen, Alt oder
   Ziehen mit der rechten Taste fragt.
 - Entf legt Dinge in den Papierkorb (denselben Papierkorb, den andere Dateimanager nutzen), Umschalt+Entf löscht
   endgültig, nachdem es gefragt hat. Wenn schon etwas da ist, wählst du: Überspringen, Beide behalten, Ersetzen oder
@@ -226,8 +226,10 @@ eigenes Fenster). Was nicht gespeichert ist, geht mit. Datei → Neues Fenster �
 In der Spaltenansicht hat jede Spalte ihre eigenen Tabs; ein Tab, in die andere Reihe gezogen, kommt in diese Spalte.
 **Vergleichen** (rechts bei den Tabs, nur dann) markiert die Zeilen, die sich unterscheiden: in der Datei, in der du
 bist, als neu, in der anderen (gegen die verglichen wird) als alt, so wie sie im Editor stehen, gespeichert oder
-nicht; die Zeile ganz unten sagt, gegen welche. Noch einmal Vergleichen, oder wieder eine Spalte, und
-die Markierungen verschwinden. Ein Fenster, dessen letzter Tab weggezogen wurde, schließt sich.
+nicht; die Zeile ganz unten sagt, gegen welche. Solange die Markierungen da sind, scrollen beide
+zusammen, die Zeilen, die beide haben, auf gleicher Höhe (wo eine Seite Zeilen hat, die der anderen
+fehlen, wartet die andere). Noch einmal Vergleichen, oder wieder eine Spalte, und
+die Markierungen verschwinden. Datei → Beenden (Strg+Q) schließt das Fenster, wie sein ×. Ein Fenster, dessen letzter Tab weggezogen wurde, schließt sich.
 
 - Farben je nach Sprache: C, Shell, Python, PHP, JavaScript, CSS, HTML, Lua, Markdown, JSON,
   Konfigurationsdateien, Diff, Perl, YAML, SQL, Rust, Go und BBCode (Forenbeiträge: Tags, die Zitate leise).
@@ -268,6 +270,10 @@ ihre Zeitzonen). Wiederholungen aus einer Datei, die slynxcal nicht ganz zeigen 
 letzte Werktag im Monat“), erscheinen einmal und bleiben, wie sie waren. slynxcal geht nie online
 und erinnert dich an nichts: nichts davon läuft, wenn es zu ist.
 
+**Geburtstage (Kontakte)** sind die Geburtstage und Jahrestage aus dem Adressbuch von slynxmail, eine
+Liste, die slynxcal nur zeigt („Anna (36)“): Öffnen …, Farbe … und Exportieren … gehen, ändern tust du
+sie in slynxmail → Kontakte. Sie ist da, wenn der Schlüssel des Adressbuchs im Schlüsselbund liegt.
+
 ## slynxmail: deine Mail
 
 Einfach, mit Absicht. Alle Postfächer und alle Ordner in einer Liste, die neuesten oben; keine
@@ -291,7 +297,9 @@ Mehrere auf einmal: Strg + Klick nimmt eine dazu, Umschalt + Klick (oder Umschal
 von dort, wo du bist, bis dorthin, oder drücken und über die Zeilen ziehen; Strg+A nimmt alle.
 Rechtsklick auf eine Mail (oder auf das Gewählte): **Antworten**, **Allen antworten**,
 **Weiterleiten**, **Als gelesen** oder ungelesen markieren, **Archivieren** (A): in den Archiv-Ordner
-des Postfachs (angelegt, wenn es keinen hat), **Jetzt löschen** (Entf): auf dem Server sofort weg,
+des Postfachs (angelegt, wenn es keinen hat), im Papierkorb **Zurück nach …**: dorthin zurück, wo
+sie war (der Ordner, aus dem slynxmail sie in den Papierkorb gelegt hat; sonst der Posteingang),
+**Jetzt löschen** (Entf): auf dem Server sofort weg,
 kein Papierkorb, kein Zurück; oder **Spam**: jetzt gelöscht, und der Absender kommt auf deine
 Spam-Liste (~/.config/slynx/mail-spam): seine Mail wird gelöscht, sobald sie kommt, im Posteingang
 und Junk jedes Postfachs; und seine Domain auch: andere Mail von @dort kommt in Junk (nicht bei großen
@@ -326,8 +334,8 @@ genauso.
 
 In einer Mail, die du liest, lässt sich auch der Kopf auswählen und kopieren, und Mailadressen sind
 Links: ein Klick oder Rechtsklick gibt **An … schreiben** und **Adresse kopieren**; ein Rechtsklick
-auf Ausgewähltes kopiert es. An, Cc und Bcc schlagen beim Tippen Adressen vor: zuerst die Leute, denen
-du schreibst, dann die, die dir schreiben (nie die Spamliste, nie No-Reply-Adressen); nach einem
+auf Ausgewähltes kopiert es. An, Cc und Bcc schlagen beim Tippen Adressen vor: zuerst deine Kontakte,
+dann die Leute, denen du schreibst, dann die, die dir schreiben (nie die Spamliste, nie No-Reply-Adressen); nach einem
 Komma die nächste. slynxmail nimmt auch mailto:-Links (von einer Webseite): das laufende slynxmail
 öffnet eine neue Mail mit An, Cc, Bcc, Betreff und Text; sonst wird nichts aus dem Link übernommen
 (keine Anhänge), und senden tust du selbst. Damit es solche Links bekommt, wähle es in deinem Browser.
@@ -345,10 +353,39 @@ IMAP und SMTP mit Passwort; kein Gmail, kein Outlook (die wollen ihre eigenen An
 Jedes Postfach gleicht sich selbst ab, alle 5 Minuten (slynxsys → Programme → slynxmail: Nachsehen
 alle …) und bei **Jetzt abgleichen** (F5). Neue Mails können dort auch als Benachrichtigung kommen
 (Bescheid geben: aus, von allen, nur von Leuten, denen du geschrieben hast; anfangs aus): ungelesen, im
-Posteingang, angekommen, während slynxmail läuft. Die Liste kommt
+Posteingang, angekommen, während slynxmail läuft. Solange slynxmail läuft, ist es im Tray: sein
+Logo, die ungelesenen Mails in den Posteingängen als Zahl darauf; ein Klick holt slynxmail nach
+vorn. Das Fenster wird nie versteckt: minimiert ist es wie jedes Fenster in der Leiste, und
+geschlossen endet slynxmail, sein Tray-Symbol mit ihm. Die Liste kommt
 aus der Kopie in ~/.cache/slynxmail, also ist sie sofort da, auch offline. Eine abgelehnte Anmeldung
 wird nicht von selbst wiederholt (Server sperren dich sonst aus): Passwort richten, dann
 Aktualisieren.
+
+**Kontakte** (der Knopf neben Schreiben …, oder Strg+Umschalt+C): dein Adressbuch. Eine Karte hält
+einen Namen, Mailadressen, Telefonnummern und Postadressen (jeweils privat, Arbeit oder andere),
+Websites, Organisation und Position, Geburtstag, Jahrestag und eine Notiz; keine Bilder. **Neu …**
+(Strg+N), ein Doppelklick ändert einen, Entf oder ein Rechtsklick löscht; die Suche findet alles auf
+einer Karte. In einer Mail, die du liest, ein Rechtsklick auf eine Adresse: **Zu den Kontakten …**
+(Name und Adresse schon eingetragen), oder **Der Kontakt …**, wenn er schon im Adressbuch ist.
+**Importieren …**: eine .vcf (jede vCard: Thunderbird, ein Handy, Apple) oder eine .csv (der Export
+von Google oder Outlook; Google: contacts.google.com → Exportieren → vCard): du siehst, wer in der
+Datei ist, und hakst an, wer hinein soll; wer schon im Adressbuch ist, ist nicht angehakt.
+**Exportieren ▾**: alle oder die ausgewählten, in eine .vcf, die nur du lesen kannst. **Doppelte (n)**
+zeigt zwei Karten, die nach einer Person aussehen (eine gemeinsame Adresse oder derselbe Name),
+nebeneinander: **Zusammenführen** macht eine Karte mit allem aus beiden (nichts geht verloren: was
+keinen zweiten Platz hat, etwa ein anderer Geburtstag, kommt in die Notiz), **Beide behalten** fragt
+zu diesen beiden nie wieder. Von selbst wird nie etwas zusammengeführt. **Sperren …** (ein
+Rechtsklick) setzt die Adressen eines Kontakts auf die Spam-Liste: Mail von dort wird gelöscht, sobald
+sie kommt, die Karte bleibt, außer du hakst sie weg; nur die Adressen, nie die Domain. Umgekehrt
+schickt eine Domain auf der Spam-Liste die Mail eines Kontakts nie in den Junk.
+
+Das Adressbuch ist eine versiegelte Datei (~/.local/share/slynx/contacts/book, AES-256-GCM): Ohne
+ihren Schlüssel kann niemand sie lesen, nicht einmal die Namen. Der Schlüssel liegt in deinem
+Schlüsselbund (slynx-keyring, gnome-keyring, KWallet, KeePassXC: jeder, der den Secret Service
+spricht), also öffnet sich das Adressbuch von selbst. Ohne Schlüsselbund bekommt es ein eigenes
+Passwort (mindestens 12 Zeichen), nach dem gefragt wird, wenn Kontakte aufgeht. Schlüssel oder
+Passwort weg heißt Adressbuch weg: Der Export ist die Sicherung. slynxcal zeigt die Geburtstage und
+Jahrestage.
 
 ## slynxdisk: ein Abbild auf einen USB-Stick
 
@@ -454,7 +491,10 @@ bleiben im Schlüsselbund; der Tresor gehört dir.
 
 ## slynxlock: der gesperrte Bildschirm
 
-Bildschirm sperren im Menü. Dein Passwort öffnet ihn wieder. Ist fortune installiert, steht ein
+Bildschirm sperren im Menü. Dein Passwort öffnet ihn wieder. Unter der Zeile steht das benutzte
+Tastaturlayout: Seine Liste hat zuerst deine (slynxsys → Eingabe), dann jedes Layout, das X kennt.
+Eins, das du dort wählst, gilt nur für das Passwort: Entsperrt ist deine Tastatur genau wie vorher,
+deine Einstellungen bleiben unberührt. Ist fortune installiert, steht ein
 Spruch unter der Zeile. In [slynxsys → Programme → slynxlock](page:desktop/programs/slynxlock) wählst du seine
 Sammlungen, nur Sprüche mit bestimmten Wörtern („Twain, Wilde“), stattdessen die MOTD (/etc/motd) oder nichts.
 

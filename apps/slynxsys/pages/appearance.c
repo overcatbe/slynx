@@ -2045,6 +2045,7 @@ static void build(SysForm *f)
         sx_widget_on_change(ICON_PICK, on_icon_pick, NULL);
         ICON_PATH = sx_entry_new(win, "", _("your own: an archive's path, or drop it here"));
         sx_entry_chars(ICON_PATH, 34);
+        sx_entry_paths(ICON_PATH, 0);
         SxWidget *add = sx_button_new(win, _("Add"), SX_BUTTON_NORMAL);
         sx_widget_on_change(add, on_icon_add, NULL);
         form_group(f, G_CUSTOM);
