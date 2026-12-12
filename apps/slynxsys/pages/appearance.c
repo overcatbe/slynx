@@ -443,7 +443,8 @@ static void own_reset(SxWidget *w, void *data)
     work_out(FORM, 1);
 }
 
-/* a dot dragged round the wheel: yours is your colour, 2 and 3 become colours of their own */
+/* a dot moved on the wheel (or made brighter or darker by its bar): yours is your colour, 2 and 3
+ * become colours of their own */
 static void on_wheel(SxWidget *w, void *data)
 {
     (void) data;

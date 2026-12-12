@@ -1,3 +1,10 @@
+slynx (0.2.6) unstable; urgency=medium
+
+  * The harmony wheel is a disc: the hue round, white in the middle, and a
+    bar beside it for brightness, for the dot last touched.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Sat, 12 Dec 2026 19:16:53 +0200
+
 slynx (0.2.5) unstable; urgency=medium
 
   * slynxmail: a contact book (vCard and CSV import, vCard export,

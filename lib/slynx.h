@@ -684,7 +684,8 @@ int sx_palette_make_on(const char *base, const char *const own[2], int light, in
 int sx_color_hue(const char *hex, double *hue);                    /* palette.c: 0 = not #rrggbb */
 int sx_color_stand_out(const char *hex, const char *bg, double ratio, char out[8]);  /* lighter/darker until it reads */
 int sx_color_at_hue(const char *hex, double hue, char out[8]);      /* same S and L, another hue */
-/* the colour wheel (w_wheel.c): three dots on a ring of hues, dragged round */
+/* the colour wheel (w_wheel.c): three dots on a disc of colours (hue round, white in the middle) and a
+ * brightness bar beside it for the dot last touched */
 SxWidget *sx_wheel_new(SxWindow *win);
 void sx_wheel_set(SxWidget *w, const char colors[3][8]);
 int sx_wheel_moved(SxWidget *w, int *which, char out[8]);           /* after its on_change */

@@ -3,6 +3,12 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.2.6
+
+- **The harmony wheel is a disc**, as colour wheels usually are: the hue round, white in the middle,
+  and a bar beside it from full colour down to black. A dot moves anywhere on it (how strong), the
+  bar makes the dot last touched brighter or darker. In Appearance and in slynxterm's colours.
+
 ## 0.2.5
 
 - **slynxmail: a contact book** (Contacts, or Ctrl+Shift+C): names, addresses, numbers, postal

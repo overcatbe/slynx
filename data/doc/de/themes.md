@@ -30,7 +30,9 @@ Ein Thema beginnt mit **Ton** (Dunkel oder Hell) und **Deine Farbe**. Die **Harm
 Farben auf dem Farbkreis: Mono, Analog, Komplementär, Teilen, Triadisch oder Tetradisch. Deine
 Farbe ist der Akzent (was gewählt ist, der Hauptknopf), Farbe 2 der Tastaturfokus.
 
-- Zieh einen Punkt über den Farbkreis, um Farbe 2 oder 3 selbst zu wählen.
+- Der Farbkreis ist eine Scheibe: rundherum der Farbton, zur Mitte hin blasser (weiß in der Mitte).
+  Zieh einen Punkt irgendwohin; Farbe 2 oder 3 gezogen ist deine eigene. Der Balken daneben macht den
+  Punkt, den du zuletzt berührt hast (der mit dem Ring), heller oder dunkler.
 - **↺** neben „Deine Farbe“ rechnet alles neu aus ihr aus.
 - **Desktop**: eine Farbe (A), ein Verlauf von einer Farbe zur anderen (A → B) oder hin und zurück
   (A → B → A, die zweite Farbe hält sich durch die Mitte), in jedem **Winkel** (0 nach oben, 90 nach

@@ -21,6 +21,9 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.2.6:**
+> - **The harmony wheel is a disc**: white in the middle, and a brightness bar beside it
+>
 > **New in 0.2.5:**
 > - **slynxmail**: a **contact book**, mail **back from the Trash**, and its unread count in the tray
 > - **Paths complete as you type**, and millerSX's **Paste as link**

@@ -30,7 +30,9 @@ A theme starts from **Tone** (Dark or Light) and **Your colour**. The **Harmony*
 colours from yours on the wheel: Mono, Analogous, Complementary, Split, Triadic or Tetradic. Your
 colour is the accent (what's chosen, the main button), colour 2 the keyboard focus.
 
-- Drag a dot round the wheel to choose colour 2 or 3 yourself.
+- The wheel is a disc: round for the hue, towards the middle paler (white in the middle). Drag a
+  dot anywhere on it; dragging colour 2 or 3 makes it yours. The bar beside it makes the dot you last
+  touched (the one with a ring) brighter or darker.
 - **↺** beside Your colour works everything out from it again.
 - **Desktop**: one colour (A), a gradient from one colour to another (A → B), or there and back
   (A → B → A, the second colour held through the middle), at any **Angle** (0 up, 90 to the right,
