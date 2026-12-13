@@ -885,9 +885,9 @@ static void box_pass(uint32_t *src, uint32_t *dst, int w, int h, int r, int hori
     }
 }
 
-static void glass_take(SxApp *a, int W, int H)
+static void glass_take(SxApp *a, int X, int Y, int W, int H)
 {
-    XImage *im = XGetImage(a->dpy, a->root, 0, 0, (unsigned) W, (unsigned) H, AllPlanes, ZPixmap);
+    XImage *im = XGetImage(a->dpy, a->root, X, Y, (unsigned) W, (unsigned) H, AllPlanes, ZPixmap);
     if (!im)
         return;
     int w = W / GLASS_STEP, h = H / GLASS_STEP;
@@ -1083,11 +1083,13 @@ int main(void)
     SxApp *a = C.app;
     sx_use_argb(a);                     /* see-through: the desktop shows, darkened */
     a->on_theme = on_theme;
-    int W = DisplayWidth(a->dpy, a->screen), H = DisplayHeight(a->dpy, a->screen);
-    glass_take(a, W, H);                /* before our window is there: the screen as it is now */
-    C.win = sx_popup_new(a, 0, 0, W, H, paint, NULL, NULL);
+    int X, Y, W, H;                     /* the monitor with the pointer: you see it where you look */
+    sx_pointer_monitor(a, &X, &Y, &W, &H);
+    glass_take(a, X, Y, W, H);          /* before our window is there: that monitor as it is now */
+    C.win = sx_popup_new(a, X, Y, W, H, paint, NULL, NULL);
     if (!C.win)
         return 1;
+    sx_window_move(C.win, X, Y, W, H);  /* all of it: the popup's margin from the edge isn't for this one */
     C.win->on_key = on_key;
 
     C.backdrop = calloc(1, sizeof *C.backdrop);

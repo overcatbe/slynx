@@ -1651,8 +1651,9 @@ void writing_window(SxApp *app)
     W.app = app;
     W.cur = -1;
     /* as big as slynxsys opens: 70 % of the screen's width, 60 % of its height */
-    int k = sx_px(app, 1000), ww = DisplayWidth(app->dpy, app->screen) * 70 / 100 * 1000 / k,
-        wh = DisplayHeight(app->dpy, app->screen) * 60 / 100 * 1000 / k;
+    int mx, my, mw, mh;                     /* the monitor it opens on, not all of them */
+    sx_pointer_monitor(app, &mx, &my, &mw, &mh);
+    int k = sx_px(app, 1000), ww = mw * 70 / 100 * 1000 / k, wh = mh * 60 / 100 * 1000 / k;
     W.win = sx_window_new(app, _("Writing"), ww > 900 ? ww : 900, wh > 520 ? wh : 520, 700, 420, paint, layout, NULL);
     W.win->on_key = on_key;
     W.win->on_close = closing;

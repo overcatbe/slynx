@@ -1,5 +1,5 @@
 project('slynx', 'c',
-  version : '0.2.7',
+  version : '0.2.8',
   license : 'GPL-3.0-or-later',
   meson_version : '>= 0.60',
   default_options : ['c_std=gnu11', 'warning_level=2', 'b_pie=true'])
@@ -212,9 +212,9 @@ slynxbar_exe = executable('slynxbar', 'apps/bar/bar.c', 'apps/bar/status.c', 'ap
   include_directories : include_directories('apps/nav', 'apps/control', 'apps/slynxsys', 'apps/power'),
   dependencies : [slynx, dependency('dbus-1'), dependency('libpulse'), dependency('threads'), dependency('xfixes'), m],
   install : true)
-slynxlock_exe = executable('slynxlock', 'apps/lock/main.c', dependencies : [slynx, dependency('pam')], install : true)
+slynxlock_exe = executable('slynxlock', 'apps/lock/main.c', 'apps/kbd/board.c', dependencies : [slynx, dependency('pam'), dependency('xkbcommon')], install : true)
 slynxhandle_exe = executable('slynxhandle', 'apps/handle/handle.c', dependencies : [slynx, dependency('xext')], install : true)   # touch mode's handle
-slynxkbd_exe = executable('slynxkbd', 'apps/kbd/main.c', dependencies : [slynx, dependency('xtst'), dependency('xkbcommon')], install : true)   # the on-screen keyboard (off unless switched on)
+slynxkbd_exe = executable('slynxkbd', 'apps/kbd/main.c', 'apps/kbd/board.c', dependencies : [slynx, dependency('xtst'), dependency('xkbcommon')], install : true)   # the on-screen keyboard (off unless switched on)
 slynxsvg_exe = executable('slynxsvg', 'apps/svg/main.c', dependencies : [slynx, m], install : true)   # pull the points of an SVG
 # the PAM module: the login password opens slynx-keyring (installed under the prefix; the
 # pam.d line names its whole path, so nothing lands in the system's own folders)

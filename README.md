@@ -21,6 +21,10 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.2.8:**
+> - **slynxlock**: an **on-screen keyboard** beside the eye, so a tablet or a folded convertible unlocks too
+> - **Two monitors**: the lock screen, slynxsys, slynxview, slynxcontrol and notifications each on one monitor
+>
 > **New in 0.2.7:**
 > - **Two monitors or more**: the bar on the main one; maximise, halves, snapping, tiling and new windows per monitor
 > - **slynxkbd**, an **on-screen keyboard** in your theme and layout (off until you switch it on)

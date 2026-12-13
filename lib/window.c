@@ -189,7 +189,9 @@ SxWindow *sx_window_new_hidden(SxApp *app, const char *title, int width, int hei
 /* ---- where a popup or a tooltip may be: the monitor it opens on, less a margin all round (the
  * theme's window border, at least 4 px), so nothing touches the screen's edge or runs past it, and
  * nothing lands across the seam of two monitors or in the dead corner of unequal ones ---- */
-void sx_screen_area(SxApp *app, int px, int py, int *x, int *y, int *w, int *h)
+/* the monitor at (px, py), all of it (the nearest one when the point is on none; the whole screen
+ * without RandR) */
+static void monitor_at(SxApp *app, int px, int py, int *x, int *y, int *w, int *h)
 {
     *x = *y = 0;
     *w = DisplayWidth(app->dpy, app->screen);
@@ -209,6 +211,23 @@ void sx_screen_area(SxApp *app, int px, int py, int *x, int *y, int *w, int *h)
         if (m)
             XRRFreeMonitors(m);
     }
+}
+
+/* the monitor under the pointer, all of it: where slynx-wm opens a new window, so what a program
+ * opens is sized for that one monitor, not for all of them together */
+void sx_pointer_monitor(SxApp *app, int *x, int *y, int *w, int *h)
+{
+    Window r, ch;
+    int px = 0, py = 0, wx, wy;
+    unsigned mask;
+    if (!XQueryPointer(app->dpy, app->root, &r, &ch, &px, &py, &wx, &wy, &mask))
+        px = py = 0;
+    monitor_at(app, px, py, x, y, w, h);
+}
+
+void sx_screen_area(SxApp *app, int px, int py, int *x, int *y, int *w, int *h)
+{
+    monitor_at(app, px, py, x, y, w, h);
     int g = sx_px(app, app->theme.border_width), least = sx_px(app, 4);
     if (g < least)
         g = least;

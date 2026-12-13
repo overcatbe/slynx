@@ -1530,7 +1530,8 @@ int year_main(SxApp *a, const char *import_path)
     cal_ymd(Y.pick, &y, &m, &d);
     Y.year = y;
     Y.menu_list = -1;
-    int sw = DisplayWidth(a->dpy, a->screen), sh = DisplayHeight(a->dpy, a->screen);
+    int mx, my, sw, sh;                     /* the monitor it opens on */
+    sx_pointer_monitor(a, &mx, &my, &sw, &sh);
     int ww = sw * 4 / 5 > sx_px(a, 1400) ? sx_px(a, 1400) : sw * 4 / 5;
     int wh = sh * 4 / 5 > sx_px(a, 820) ? sx_px(a, 820) : sh * 4 / 5;
     Y.win = sx_window_new(a, _("slynxcal"), ww, wh, sx_px(a, 900), sx_px(a, 560), paint, NULL, NULL);

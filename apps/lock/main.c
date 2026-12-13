@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
 /* slynxlock: the screen locked. The desktop as it is (its colour or gradient and its wallpaper), a
- * line to write the password on in the middle, nothing else. The keyboard and the mouse belong to it until your password opens it.
+ * line to write the password on in the middle of the main monitor, nothing else. The keyboard and the mouse belong to it until your password opens it.
  *
  *   the picture   the desktop slynx-wm painted, wallpaper and all (the root window's
  *                 _XROOTPMAP_ID); without one, the theme's desktop colour or gradient
@@ -23,6 +23,11 @@
  *                 password puts exactly that back. Your settings are never written
  *   the eye       at the end of the line (slynx's view-reveal icon): shows what you typed, again
  *                 hides it; hidden again after every try and with Escape
+ *   the keys      a keyboard button beside the eye, for a machine with no keys at hand (a tablet,
+ *                 a convertible folded back): it opens slynxkbd's board at the bottom of the main
+ *                 monitor, inside the lock's own window. Its keys type into the line as keys do
+ *                 (no XTest, nothing outside the lock sees them), in the layout in use, its dead
+ *                 keys through the locale's compose table. Closed: nothing of it runs
  *   a fortune     when the system has fortune (bsd-games, fortune-mod): one under the line, in the
  *                 middle third of the screen, a new one every time it locks; asked for after the
  *                 screen is locked, so locking never waits for it. No fortune: nothing. slynxsys →
@@ -31,12 +36,16 @@
  *
  * Started by slynx-power (idle, lid, before sleeping), slynxnav's "Lock screen", or by hand. */
 #include "slynx.h"
+#include "../kbd/board.h"
 #include <X11/Xatom.h>
 #include <X11/XKBlib.h>
+#include <xkbcommon/xkbcommon.h>
+#include <xkbcommon/xkbcommon-compose.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <locale.h>
 #include <pwd.h>
 #include <security/pam_appl.h>
 #include <signal.h>
@@ -52,6 +61,7 @@
 static SxApp *A;
 static SxWindow *W;
 static SxWidget *FIELD, *SAY, *CAPS, *EYE;
+static SxWidget *KEYS, *PAD;            /* the keyboard button beside the eye, and its board */
 static SxWidget *KBD;                   /* the layouts' dropdown; NULL: X gave no layout at all */
 typedef struct {
     char code[48];                      /* what setxkbmap takes */
@@ -65,6 +75,15 @@ static unsigned long KEPT_LEN;
 static Atom KEPT_TYPE;
 static int KEPT_GROUP;
 static int SHOWN;                       /* the eye open: what you typed is shown */
+static OskBoard OB;                     /* the board's keys (set up when it first opens) */
+static struct xkb_compose_state *COMPOSE;   /* its dead keys: the locale's compose table */
+static int XKB_EV;                      /* XKB's event (the board open): a new layout, Caps Lock */
+static int MX, MY, MW, MH;              /* the main monitor: the line, the fortune and the board on it */
+
+static void mon_read(void)
+{
+    sx_main_monitor(A, &MX, &MY, &MW, &MH);
+}
 static char *FORTUNE;                   /* its lines, wrapped to the middle third; NULL: none */
 static XftColor INK;                    /* the line's ink (contrast_ink): the fortune's too */
 static Picture DESK;                    /* the desktop's picture, or None */
@@ -722,9 +741,9 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
         desktop(c, w->w, w->h);
     /* no box: the field is a line to write on, its ink standing out from what's behind it */
     int pw = sx_px(A, 360), ph = panel_height();
-    int px = (w->w - pw) / 2, py = (w->h - ph) / 2;
+    int px = MX + (MW - pw) / 2, py = MY + (MH - ph) / 2;
     contrast_ink(c, px, py, pw, ph);
-    if (FORTUNE) {                      /* a block in the middle third, under the line: its own layout */
+    if (FORTUNE && !PAD->visible) {     /* a block in the middle third, under the line (not under the board) */
         int lh = sx_font_height(A->font), widest = 0, y = py + ph + sx_px(A, 24);
         for (const char *l = FORTUNE; *l;) {
             int n = (int) strcspn(l, "\n"), tw = sx_text_width_n(A, A->font, l, n);
@@ -732,7 +751,7 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
                 widest = tw;
             l += n + (l[n] == '\n');
         }
-        int x = (w->w - widest) / 2;
+        int x = MX + (MW - widest) / 2;
         for (const char *l = FORTUNE; *l; y += lh) {
             int n = (int) strcspn(l, "\n");
             sx_text_n(c, A->font, &INK, x, y, l, n);
@@ -745,10 +764,17 @@ static void layout(SxWindow *w, void *data)
 {
     (void) data;
     int pw = sx_px(A, 360), ph = panel_height(), pad = sx_px(A, 20);
-    int px = (w->w - pw) / 2, py = (w->h - ph) / 2, ch = sx_control_height(A);
+    (void) w;
+    int px = MX + (MW - pw) / 2, py = MY + (MH - ph) / 2, ch = sx_control_height(A);
     int lh = sx_font_height(A->font_small) + 2;
-    sx_widget_place(FIELD, px + pad, py + pad, pw - 2 * pad - ch, ch);
-    sx_widget_place(EYE, px + pw - pad - ch, py + pad, ch, ch);
+    sx_widget_place(FIELD, px + pad, py + pad, pw - 2 * pad - 2 * ch, ch);
+    sx_widget_place(EYE, px + pw - pad - 2 * ch, py + pad, ch, ch);
+    sx_widget_place(KEYS, px + pw - pad - ch, py + pad, ch, ch);
+    if (PAD->visible) {                     /* the board: along the bottom of the main monitor */
+        int bh = sx_px(A, osk_height(&OB, osk_row_px(sx_setting_get("osk", "size"))));
+        sx_widget_place(PAD, MX, MY + MH - bh, MW, bh);
+        osk_layout(&OB, MW, bh);
+    }
     sx_widget_place(SAY, px + pad, py + pad + ch + sx_px(A, 10), pw - 2 * pad, lh);
     sx_widget_place(CAPS, px + pad, py + pad + ch + sx_px(A, 16) + lh, pw - 2 * pad, lh);
     if (KBD)                                /* the layouts, the line's width */
@@ -812,6 +838,8 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *data)
 {
     (void) w; (void) state; (void) data;
     if (ks == XK_Escape) {
+        if (COMPOSE)
+            xkb_compose_state_reset(COMPOSE);
         sx_entry_set(FIELD, "");
         sx_label_set(SAY, "");
         explicit_bzero(PENDING, sizeof PENDING);
@@ -844,8 +872,27 @@ static void caps_check(SxApp *app, void *data)
 static void on_other(SxApp *app, XEvent *ev, void *data)
 {
     (void) app; (void) data;
+    if (XKB_EV && ev->type == XKB_EV) {     /* another layout (the list, a key): the board's labels anew */
+        XkbEvent *x = (XkbEvent *) ev;
+        if (x->any.xkb_type == XkbMapNotify || x->any.xkb_type == XkbNewKeyboardNotify) {
+            if (x->any.xkb_type == XkbMapNotify)
+                XkbRefreshKeyboardMapping(&x->map);
+            osk_keys_find(&OB);
+        }
+        if (x->any.xkb_type == XkbStateNotify) {
+            OB.group = x->state.group;
+            if (x->state.changed & XkbModifierLockMask)     /* the real Caps Lock: the board's too */
+                OB.caps = !!(x->state.locked_mods & LockMask);
+        }
+        if (PAD->visible)
+            sx_widget_redraw(PAD);
+        return;
+    }
     if (ev->type == ConfigureNotify && ev->xconfigure.window == A->root) {
         XMoveResizeWindow(A->dpy, W->win, 0, 0, (unsigned) ev->xconfigure.width, (unsigned) ev->xconfigure.height);
+        mon_read();                         /* a monitor came or went: the line to the main one */
+        sx_window_relayout(W);
+        sx_window_redraw(W);
         return;
     }
     if (ev->type != MapNotify && ev->type != ConfigureNotify)
@@ -915,11 +962,168 @@ static void eye_size(SxWidget *w, int *width, int *height)
 
 static const SxClass EYE_CLASS = { .name = "eye", .paint = eye_paint, .press = eye_press, .size = eye_size };
 
+/* ---- the keys: slynxkbd's board in the lock's window, typing into the line ---- */
+static const KeyDef LOCK_ROW4[] = {     /* the lock's bottom row: hide, space, AltGr, Esc */
+    { NULL, KK_HIDE, 0, 1.5, "⌄" }, { "SPCE", KK_FIXED, 0, 9, "" }, { "RALT", KK_MOD, M_ALTGR, 2, "AltGr" },
+    { "ESC", KK_FIXED, 0, 2.5, "Esc" }, { NULL, -1, 0, 0, NULL } };
+static const KeyDef *const LOCK_ROWS[] = { OSK_ROW0, OSK_ROW1, OSK_ROW2, OSK_ROW3, LOCK_ROW4 };
+
+static int lock_usable(const KeyDef *d)
+{
+    return !d->name || strcmp(d->name, "TAB");  /* Tab has nowhere to go: a gap */
+}
+
+static void keys_open(int on)
+{
+    if (on && !OB.a) {                      /* the first time: the board, X's keys, the compose table */
+        osk_init(&OB, A, LOCK_ROWS, 5, lock_usable);
+        osk_keys_find(&OB);
+        osk_state_read(&OB);
+        struct xkb_context *ctx = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+        const char *loc = setlocale(LC_CTYPE, NULL);
+        struct xkb_compose_table *t = ctx ? xkb_compose_table_new_from_locale(ctx, loc ? loc : "C",
+                                                                              XKB_COMPOSE_COMPILE_NO_FLAGS) : NULL;
+        if (!t && ctx)
+            t = xkb_compose_table_new_from_locale(ctx, "C", XKB_COMPOSE_COMPILE_NO_FLAGS);
+        COMPOSE = t ? xkb_compose_state_new(t, XKB_COMPOSE_STATE_NO_FLAGS) : NULL;
+        xkb_compose_table_unref(t);
+        xkb_context_unref(ctx);
+        int op, er, maj = XkbMajorVersion, min = XkbMinorVersion;
+        if (XkbQueryExtension(A->dpy, &op, &XKB_EV, &er, &maj, &min))
+            XkbSelectEvents(A->dpy, XkbUseCoreKbd, XkbStateNotifyMask | XkbMapNotifyMask | XkbNewKeyboardNotifyMask,
+                            XkbStateNotifyMask | XkbMapNotifyMask | XkbNewKeyboardNotifyMask);
+        else
+            XKB_EV = 0;
+    }
+    sx_widget_show(PAD, on);
+    sx_window_relayout(W);
+    sx_window_redraw(W);
+    sx_window_focus(W, FIELD);
+}
+
+static void keys_paint(SxWidget *w, SxCanvas *c)
+{
+    static SxImage *icon;
+    static int size;
+    int s = w->h * 2 / 3;
+    if (!icon || size != s) {
+        icon = sx_icon_load_ours(A, "slynxbar-keyboard", s);
+        if (!icon)
+            icon = sx_icon_load(A, "input-keyboard", s);
+        size = s;
+    }
+    if (PAD->visible || w->hover) {
+        XftColor bg;
+        sx_color_mix(A, &A->theme.surface, &A->theme.accent, PAD->visible ? 60 : 25, &bg);
+        sx_rrect(c, &bg, w->x, w->y, w->w, w->h, sx_px(A, A->theme.radius));
+    }
+    if (icon)
+        sx_image_draw(c, icon, w->x + (w->w - s) / 2, w->y + (w->h - s) / 2, s, s);
+}
+
+static void keys_press(SxWidget *w, int x, int y, int button)
+{
+    (void) w; (void) x; (void) y;
+    if (button == Button1)
+        keys_open(!PAD->visible);
+}
+
+static const SxClass KEYS_CLASS = { .name = "keys", .paint = keys_paint, .press = keys_press,
+                                    .size = eye_size };
+
+/* a key to the line, as a real one comes (the field's own key handler: Enter tries it) */
+static void to_field(KeySym ks, const char *text)
+{
+    FIELD->cls->key(FIELD, ks, text, 0);
+    sx_widget_redraw(FIELD);
+}
+
+/* what a letter key types: through the compose table (a dead key waits for the next one) */
+static void type_char(KeySym ks)
+{
+    char text[64] = "";
+    if (COMPOSE && xkb_compose_state_feed(COMPOSE, (xkb_keysym_t) ks) == XKB_COMPOSE_FEED_ACCEPTED) {
+        switch (xkb_compose_state_get_status(COMPOSE)) {
+        case XKB_COMPOSE_COMPOSING:
+            return;                         /* a dead key: the next one gets its accent */
+        case XKB_COMPOSE_CANCELLED:
+            xkb_compose_state_reset(COMPOSE);
+            return;                         /* no such pair: nothing, as with a real keyboard */
+        case XKB_COMPOSE_COMPOSED:
+            xkb_compose_state_get_utf8(COMPOSE, text, sizeof text);
+            ks = xkb_compose_state_get_one_sym(COMPOSE);
+            xkb_compose_state_reset(COMPOSE);
+            to_field(ks, text);
+            return;
+        case XKB_COMPOSE_NOTHING:
+            break;
+        }
+    }
+    if (xkb_keysym_to_utf8((xkb_keysym_t) ks, text, sizeof text) > 1)
+        to_field(ks, text);
+}
+
+static void pad_paint(SxWidget *w, SxCanvas *c)
+{
+    osk_paint(&OB, c, w->x, w->y, w->w, w->h);
+}
+
+static void pad_press(SxWidget *w, int x, int y, int button)
+{
+    (void) button;                          /* a long-press (touch: the right button) is a press too */
+    int i = osk_key_at(&OB, x, y);
+    if (i < 0)
+        return;
+    const KeyDef *d = OB.key[i].d;
+    if (d->kind == KK_HIDE) {
+        keys_open(0);
+        return;
+    }
+    if (d->kind == KK_MOD) {                /* off → for the next key → locked → off */
+        OB.mods[d->mod] = (OB.mods[d->mod] + 1) % 3;
+        sx_widget_redraw(w);
+        return;
+    }
+    OB.down = i;
+    if (d->kind == KK_CHAR) {
+        KeySym ks = osk_keysym(&OB, &OB.key[i]);
+        if (ks != NoSymbol)
+            type_char(ks);
+    } else if (!strcmp(d->name, "SPCE")) {
+        type_char(XK_space);
+    } else if (!strcmp(d->name, "CAPS")) {
+        OB.caps = !OB.caps;                 /* the board's own: X's Caps Lock stays as it is */
+    } else {
+        if (COMPOSE)
+            xkb_compose_state_reset(COMPOSE);
+        if (!strcmp(d->name, "BKSP"))
+            to_field(XK_BackSpace, "");
+        else if (!strcmp(d->name, "RTRN"))
+            to_field(XK_Return, "");
+        else if (!strcmp(d->name, "ESC"))
+            on_key(W, XK_Escape, 0, NULL);
+    }
+    for (int m = 0; m < N_MODS; m++)        /* the ones for one key are used */
+        if (OB.mods[m] == 1)
+            OB.mods[m] = 0;
+    sx_widget_redraw(w);
+    sx_window_focus(W, FIELD);
+}
+
+static void pad_release(SxWidget *w, int x, int y, int inside)
+{
+    (void) x; (void) y; (void) inside;
+    OB.down = -1;
+    sx_widget_redraw(w);
+}
+
+static const SxClass PAD_CLASS = { .name = "osk", .paint = pad_paint, .press = pad_press, .release = pad_release };
+
 /* ---- a fortune: its text with tabs as spaces, lines too long for the middle third wrapped at a
  * space; 1 if it fits under the line ---- */
 static int fortune_take(const char *out)
 {
-    int third = DisplayWidth(A->dpy, DefaultScreen(A->dpy)) / 3;
+    int third = MW / 3;
     size_t cap = strlen(out) * 18 + 2, k = 0;         /* a tab: 8 spaces; each could end a line */
     char *t = malloc(cap);
     if (!t)
@@ -967,8 +1171,8 @@ static int fortune_take(const char *out)
         k--, lines--;
     t[k] = 0;
     lines++;
-    int sh = DisplayHeight(A->dpy, DefaultScreen(A->dpy)), ph = panel_height();
-    int room = sh - ((sh - ph) / 2 + ph + sx_px(A, 24)) - sx_px(A, 24);
+    int ph = panel_height();
+    int room = MH - ((MH - ph) / 2 + ph + sx_px(A, 24)) - sx_px(A, 24);
     if (!k || lines * sx_font_height(A->font) > room) {
         free(t);
         return 0;
@@ -1171,6 +1375,7 @@ int main(void)
         return 1;
     }
     desk_picture();
+    mon_read();
     int sw = DisplayWidth(A->dpy, DefaultScreen(A->dpy)), sh = DisplayHeight(A->dpy, DefaultScreen(A->dpy));
     W = sx_popup_new(A, 0, 0, sw, sh, paint, NULL, NULL);
     FIELD = sx_entry_new(W, "", _("PASSWERD PLZ"));
@@ -1181,6 +1386,15 @@ int main(void)
     EYE->visible = 1;
     sx_widget_tip(EYE, _("Show the password"));
     sx_window_add(W, EYE);
+    KEYS = calloc(1, sizeof *KEYS);
+    KEYS->cls = &KEYS_CLASS;
+    KEYS->visible = 1;
+    sx_widget_tip(KEYS, _("On-screen keyboard"));
+    sx_window_add(W, KEYS);
+    PAD = calloc(1, sizeof *PAD);
+    PAD->cls = &PAD_CLASS;
+    PAD->visible = 0;
+    sx_window_add(W, PAD);
     SAY = sx_label_new(W, "", SX_LABEL_DIM);
     CAPS = sx_label_new(W, "", SX_LABEL_NORMAL);
     kbd_read();

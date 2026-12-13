@@ -621,8 +621,9 @@ int main(int argc, char **argv)
         V.files[0] = strdup(picked);
         V.n = 1;
     }
-    /* about two thirds of the screen, as slynxsys opens */
-    int sw = DisplayWidth(V.app->dpy, V.app->screen), sh = DisplayHeight(V.app->dpy, V.app->screen);
+    /* about two thirds of the monitor it opens on, as slynxsys opens */
+    int mx, my, sw, sh;
+    sx_pointer_monitor(V.app, &mx, &my, &sw, &sh);
     double sc = V.app->scale > 0 ? V.app->scale : 1;
     V.win = sx_window_new(V.app, _("slynxview"), (int) (sw * 0.66 / sc), (int) (sh * 0.7 / sc), 320, 240, NULL, layout,
                           NULL);

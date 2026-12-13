@@ -85,10 +85,12 @@ static int bubble_h(Bubble *b)
 
 static void place_all(void)
 {
-    int sw = DisplayWidth(A->dpy, A->screen), m = sx_px(A, 16), y = m;
+    int mx, my, mw, mh;                             /* top right of the main monitor, where the bar is */
+    sx_main_monitor(A, &mx, &my, &mw, &mh);
+    int m = sx_px(A, 16), y = my + m;
     for (int i = NB - 1; i >= 0; i--) {             /* the newest is last in the list: on top */
         int h = bubble_h(B[i]);
-        sx_window_move(B[i]->win, sw - bubble_w() - m, y, bubble_w(), h);
+        sx_window_move(B[i]->win, mx + mw - bubble_w() - m, y, bubble_w(), h);
         y += h + sx_px(A, 8);
     }
 }

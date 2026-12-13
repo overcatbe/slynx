@@ -1016,8 +1016,10 @@ void editor_open(const char *id, void (*saved)(const char *old_id, const char *i
     /* as big as slynxsys opens: 70 % of the screen's width, 60 % of its height */
     SxApp *app = sys_app();
     int k = sx_px(app, 1000);
-    int ww = DisplayWidth(app->dpy, app->screen) * 70 / 100 * 1000 / k;
-    int wh = DisplayHeight(app->dpy, app->screen) * 60 / 100 * 1000 / k;
+    int mx, my, mw, mh;                     /* the monitor it opens on, not all of them */
+    sx_pointer_monitor(app, &mx, &my, &mw, &mh);
+    int ww = mw * 70 / 100 * 1000 / k;
+    int wh = mh * 60 / 100 * 1000 / k;
     e->d = sys_dialog_new(N_("Persona"), NULL, ww > 900 ? ww : 900, wh > 520 ? wh : 520, gone, e);
     if (!e->d) {
         persona_free(&e->p);

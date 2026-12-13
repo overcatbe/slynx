@@ -3793,9 +3793,10 @@ int main(int argc, char **argv)
     A.chats = calloc((size_t) (A.np ? A.np : 1), sizeof *A.chats);
     for (int i = 0; i < A.np; i++)
         A.names[i] = A.p[i].name;
-    /* 1243 x 1529 (as on a 2560 x 1600 screen), never bigger than the screen */
-    int k = sx_px(A.app, 1000), ww = 1243, wh = 1529;
-    int sw = DisplayWidth(A.app->dpy, A.app->screen) * 1000 / k, sh = (DisplayHeight(A.app->dpy, A.app->screen) - 40) * 1000 / k;
+    /* 1243 x 1529 (as on a 2560 x 1600 screen), never bigger than the monitor it opens on */
+    int k = sx_px(A.app, 1000), ww = 1243, wh = 1529, mx, my, mw, mh;
+    sx_pointer_monitor(A.app, &mx, &my, &mw, &mh);
+    int sw = mw * 1000 / k, sh = (mh - 40) * 1000 / k;
     A.win = sx_window_new(A.app, "AIcoveSX", ww < sw ? ww : sw, wh < sh ? wh : sh, 560, 380, paint, layout, NULL);
     sx_window_main(A.win);
     A.win->on_key = on_key;

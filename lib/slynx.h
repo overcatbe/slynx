@@ -945,6 +945,9 @@ void sx_fit_on_screen(SxApp *app, int px, int py, int *x, int *y, int width, int
 /* the main monitor (XRandR's primary; else the first; else the whole screen), all of it: where
  * the bar is */
 void sx_main_monitor(SxApp *app, int *x, int *y, int *w, int *h);
+/* the monitor under the pointer, all of it: where slynx-wm opens a new window (size a new window
+ * for this one, not for the whole screen, which may be several monitors) */
+void sx_pointer_monitor(SxApp *app, int *x, int *y, int *w, int *h);
 /* a bubble: no frame like a popup, but it takes neither mouse nor keyboard (a notification) */
 SxWindow *sx_bubble_new(SxApp *app, int x, int y, int width, int height, SxPaint paint, SxLayout layout,
                         void *data);

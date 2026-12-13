@@ -154,16 +154,17 @@ void sys_dialog_near_pointer(SysDialog *d)
     unsigned mask;
     if (!XQueryPointer(a->dpy, a->root, &r, &ch, &x, &y, &wx, &wy, &mask))
         return;
-    int sw = DisplayWidth(a->dpy, a->screen), sh = DisplayHeight(a->dpy, a->screen);
+    int ax, ay, aw, ah;                     /* the pointer's monitor: never across the seam of two */
+    sx_screen_area(a, x, y, &ax, &ay, &aw, &ah);
     int w = d->win->w, h = d->win->h, gap = sx_px(a, 24);
-    int nx = x + gap + w <= sw ? x + gap : x - gap - w;     /* right of the pointer, else left of it */
+    int nx = x + gap + w <= ax + aw ? x + gap : x - gap - w;     /* right of the pointer, else left of it */
     int ny = y - h / 3;
-    if (nx < 0)
-        nx = 0;
-    if (ny + h > sh)
-        ny = sh - h;
-    if (ny < 0)
-        ny = 0;
+    if (nx < ax)
+        nx = ax;
+    if (ny + h > ay + ah)
+        ny = ay + ah - h;
+    if (ny < ay)
+        ny = ay;
     sx_window_move(d->win, nx, ny, w, h);
 }
 

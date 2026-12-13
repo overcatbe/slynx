@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 08:06+0200\n"
+"POT-Creation-Date: 2026-12-13 18:46+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: German\n"
@@ -869,7 +869,7 @@ msgstr "sein Name"
 #: apps/files/main.c:1396 apps/files/main.c:4302 apps/files/preview.c:970
 #: apps/files/props.c:690 apps/nav/main.c:274 apps/slynxsys/pages/keyring.c:835
 #: apps/slynxsys/pages/vault.c:530 apps/slynxsys/pages/models.c:1344
-#: apps/slynxsys/pages/network.c:605 apps/slynxsys/pages/remote.c:389
+#: apps/slynxsys/pages/network.c:605 apps/slynxsys/pages/remote.c:404
 #: apps/slynxsys/pages/updates.c:726 apps/slynxsys/pages/wireguard.c:333
 #: apps/slynxsys/sshkeygen.c:867 apps/slynxsys/tooldlg.c:253
 #: apps/slynxsys/xkbdlg.c:164 apps/mail/main.c:2696 apps/mail/contacts.c:1363
@@ -984,7 +984,7 @@ msgstr "Seinen Schlüssel erzeugen"
 msgid "Copy its line"
 msgstr "Seine Zeile kopieren"
 
-#: apps/aicovesx/editor.c:946 apps/slynxsys/pages/remote.c:393
+#: apps/aicovesx/editor.c:946 apps/slynxsys/pages/remote.c:408
 msgid "Key"
 msgstr "Schlüssel"
 
@@ -1969,7 +1969,7 @@ msgstr "%s (Kopie)"
 #: apps/aicovesx/main.c:3332 apps/files/sums.c:231
 #: apps/slynxsys/pages/docs.c:910 apps/slynxsys/pages/keyring.c:375
 #: apps/slynxsys/pages/keyring.c:675 apps/slynxsys/pages/programs.c:715
-#: apps/term/term.c:2800 apps/mail/main.c:1109
+#: apps/term/term.c:3051 apps/mail/main.c:1109
 msgid "Copy"
 msgstr "Kopieren"
 
@@ -2912,7 +2912,7 @@ msgstr "Kapitel %d"
 #: apps/aicovesx/writewin.c:715 apps/files/git.c:571
 #: apps/slynxsys/pages/appearance.c:2050 apps/slynxsys/pages/autostart.c:288
 #: apps/slynxsys/pages/programs.c:580 apps/slynxsys/pages/programs.c:583
-#: apps/slynxsys/pages/remote.c:395 apps/slynxsys/pages/ssh.c:1081
+#: apps/slynxsys/pages/remote.c:410 apps/slynxsys/pages/ssh.c:1081
 msgid "Add"
 msgstr "Hinzufügen"
 
@@ -3748,7 +3748,7 @@ msgstr "%s hat ungespeicherte Änderungen."
 msgid "Close without saving"
 msgstr "Ohne Speichern schließen"
 
-#: apps/edit/main.c:1607 apps/edit/main.c:3179 apps/term/term.c:2921
+#: apps/edit/main.c:1607 apps/edit/main.c:3179 apps/term/term.c:3172
 #: lib/w_text.c:957 lib/w_text.c:958
 msgid "Find"
 msgstr "Suchen"
@@ -3791,7 +3791,7 @@ msgid "Searching…"
 msgstr "Suche …"
 
 #: apps/edit/main.c:1793 apps/edit/main.c:1808 apps/edit/main.c:1837
-#: apps/term/term.c:1968
+#: apps/term/term.c:2031
 #, c-format
 msgid "Not found."
 msgstr "Nicht gefunden."
@@ -3961,7 +3961,7 @@ msgstr "Zeilen: %d   ·   Wörter: %d   ·   Zeichen: %d"
 msgid "New\tCtrl+N"
 msgstr "Neu\tCtrl+N"
 
-#: apps/edit/main.c:3011 apps/term/term.c:2804
+#: apps/edit/main.c:3011 apps/term/term.c:3055
 msgid "New window"
 msgstr "Neues Fenster"
 
@@ -4318,7 +4318,7 @@ msgstr ""
 #: apps/files/main.c:3791 apps/files/ops.c:330 apps/files/props.c:807
 #: apps/files/sums.c:241 apps/nav/main.c:892 apps/slynxsys/conndlg.c:426
 #: apps/slynxsys/dialog.c:195 apps/slynxsys/pages/models.c:966
-#: apps/slynxsys/pages/models.c:1383 apps/slynxsys/pages/remote.c:394
+#: apps/slynxsys/pages/models.c:1383 apps/slynxsys/pages/remote.c:409
 #: apps/slynxsys/pages/updates.c:644 apps/slynxsys/pages/wireguard.c:343
 #: apps/slynxsys/sshkeygen.c:464 apps/slynxsys/sshkeygen.c:944
 #: apps/slynxsys/sshkeygen.c:1151 apps/slynxsys/tooldlg.c:320
@@ -6590,33 +6590,38 @@ msgstr "Das Passwort von %s:"
 msgid "OK"
 msgstr "OK"
 
-#: apps/lock/main.c:197
+#: apps/lock/main.c:216
 msgid "CHEKKIN…"
 msgstr "PRÜFE GRAD…"
 
-#: apps/lock/main.c:244
+#: apps/lock/main.c:263
 msgid "OH NOES, WRONG PASSWERD"
 msgstr "OH NEIN, FALSCHES PASSWORT"
 
-#: apps/lock/main.c:515
+#: apps/lock/main.c:534
 msgid "CANT HAZ DAT KEYBORD"
 msgstr "KANN DIE TASTATUR NICHT HABEN"
 
-#: apps/lock/main.c:648
+#: apps/lock/main.c:667
 msgid "Keyboard layout, until unlocked"
 msgstr "Tastaturlayout, bis entsperrt"
 
-#: apps/lock/main.c:835
+#: apps/lock/main.c:863
 msgid "CAPS LOCK IZ ON. Y U SHOUT?"
 msgstr "FESTSTELLTASTE IS AN. WARUM SCHREISTE?"
 
-#: apps/lock/main.c:1176
+#: apps/lock/main.c:1381
 msgid "PASSWERD PLZ"
 msgstr "PASSWORT BIDDE"
 
-#: apps/lock/main.c:1182
+#: apps/lock/main.c:1387
 msgid "Show the password"
 msgstr "Das Passwort zeigen"
+
+#: apps/lock/main.c:1392 apps/slynxsys/pages/programs.c:742
+#: apps/slynxsys/pages/programs.c:998
+msgid "On-screen keyboard"
+msgstr "Bildschirmtastatur"
 
 #: apps/mount/mount.c:99
 msgid ""
@@ -7268,7 +7273,7 @@ msgid "tun (the usual)"
 msgstr "tun (üblich)"
 
 #: apps/slynxsys/conndlg.c:55 apps/slynxsys/pages/pages.c:108
-#: apps/slynxsys/pages/remote.c:485 apps/slynxsys/pages/web.c:635
+#: apps/slynxsys/pages/remote.c:500 apps/slynxsys/pages/web.c:635
 #: apps/slynxsys/pages/wireguard.c:428 apps/mail/main.c:2700
 #: apps/mail/main.c:2716
 msgid "Server"
@@ -7280,7 +7285,7 @@ msgstr "vpn.example.com (mehrere: a, b)"
 
 #. TRANSLATORS: the port the SSH server listens on
 #: apps/slynxsys/conndlg.c:56 apps/slynxsys/pages/firewall.c:313
-#: apps/slynxsys/pages/ports.c:253 apps/slynxsys/pages/remote.c:392
+#: apps/slynxsys/pages/ports.c:253 apps/slynxsys/pages/remote.c:407
 #: apps/slynxsys/pages/ssh.c:228 apps/mail/main.c:2701 apps/mail/main.c:2717
 msgid "Port"
 msgstr "Port"
@@ -7355,7 +7360,7 @@ msgstr "Gerät"
 
 #: apps/slynxsys/conndlg.c:143 apps/slynxsys/conndlg.c:147
 #: apps/slynxsys/pages/keyring.c:681 apps/slynxsys/pages/vault.c:406
-#: apps/slynxsys/pages/vault.c:540 apps/slynxsys/pages/remote.c:390
+#: apps/slynxsys/pages/vault.c:540 apps/slynxsys/pages/remote.c:405
 #: apps/slynxsys/pages/wireguard.c:334 apps/slynxsys/pages/wireguard.c:338
 #: apps/slynxsys/tooldlg.c:284 apps/mail/main.c:2698 apps/mail/contacts.c:1055
 #: apps/mail/contacts.c:1923
@@ -7699,7 +7704,7 @@ msgid "%s isn't running: start it first."
 msgstr "%s läuft nicht: Starte es zuerst."
 
 #: apps/slynxsys/pages/aihelp.c:302 apps/slynxsys/pages/models.c:1403
-#: apps/slynxsys/pages/remote.c:463 apps/slynxsys/pages/web.c:598
+#: apps/slynxsys/pages/remote.c:478 apps/slynxsys/pages/web.c:598
 #: apps/slynxsys/pages/wireguard.c:402
 msgid "such empty"
 msgstr "so leer"
@@ -9423,8 +9428,8 @@ msgstr ""
 "Noch keine. Deine eigenen beginnen als Kopie einer anderen Belegung, und du "
 "änderst die Tasten, die du willst."
 
-#: apps/slynxsys/pages/input.c:406 apps/slynxsys/pages/remote.c:466
-#: apps/slynxsys/pages/remote.c:473 apps/slynxsys/pages/web.c:611
+#: apps/slynxsys/pages/input.c:406 apps/slynxsys/pages/remote.c:481
+#: apps/slynxsys/pages/remote.c:488 apps/slynxsys/pages/web.c:611
 #: apps/slynxsys/pages/wireguard.c:407 apps/slynxsys/pages/wireguard.c:416
 msgid "Create new"
 msgstr "Neu anlegen"
@@ -9703,7 +9708,7 @@ msgid "Attributes"
 msgstr "Attribute"
 
 #: apps/slynxsys/pages/keyring.c:679 apps/slynxsys/pages/vault.c:404
-#: apps/slynxsys/pages/vault.c:538 apps/slynxsys/pages/remote.c:391
+#: apps/slynxsys/pages/vault.c:538 apps/slynxsys/pages/remote.c:406
 #: apps/slynxsys/sshkeygen.c:922
 msgid "User"
 msgstr "Benutzer"
@@ -11363,7 +11368,7 @@ msgstr "Updates"
 msgid "WireGuard"
 msgstr "WireGuard"
 
-#: apps/slynxsys/pages/pages.c:87 apps/slynxsys/pages/remote.c:485
+#: apps/slynxsys/pages/pages.c:87 apps/slynxsys/pages/remote.c:500
 msgid "Remote machines"
 msgstr "Entfernte Rechner"
 
@@ -12245,10 +12250,6 @@ msgstr "höher: schärfer, größer"
 msgid "slynxshot"
 msgstr "slynxshot"
 
-#: apps/slynxsys/pages/programs.c:742 apps/slynxsys/pages/programs.c:998
-msgid "On-screen keyboard"
-msgstr "Bildschirmtastatur"
-
 #: apps/slynxsys/pages/programs.c:744
 msgid "Small"
 msgstr "Klein"
@@ -12261,14 +12262,19 @@ msgstr "Groß"
 msgid ""
 "Along the bottom of the main monitor, in your layout. It never takes the "
 "focus: the keys go to the window you type in."
-msgstr "Am unteren Rand des Hauptmonitors, in deinem Layout. Sie nimmt nie den Fokus: Die Tasten gehen an das Fenster, in dem du tippst."
+msgstr ""
+"Am unteren Rand des Hauptmonitors, in deinem Layout. Sie nimmt nie den "
+"Fokus: Die Tasten gehen an das Fenster, in dem du tippst."
 
 #: apps/slynxsys/pages/programs.c:748
 msgid ""
 "Shown and hidden by slynxbar's keyboard button (Widgets), a swipe up from "
 "the touch handle, or ⌄. Shift, Ctrl, Alt, AltGr, ◆: tap once for the next "
 "key, twice to keep."
-msgstr "Gezeigt und versteckt mit der Tastatur-Taste von slynxbar (Widgets), einem Wischen nach oben vom Touch-Griff oder ⌄. Umschalt, Strg, Alt, AltGr, ◆: einmal tippen für die nächste Taste, zweimal zum Festhalten."
+msgstr ""
+"Gezeigt und versteckt mit der Tastatur-Taste von slynxbar (Widgets), einem "
+"Wischen nach oben vom Touch-Griff oder ⌄. Umschalt, Strg, Alt, AltGr, ◆: "
+"einmal tippen für die nächste Taste, zweimal zum Festhalten."
 
 #: apps/slynxsys/pages/programs.c:753
 msgid "slynxkbd"
@@ -12748,32 +12754,32 @@ msgstr "Standards"
 msgid "Services at boot"
 msgstr "Dienste beim Booten"
 
-#: apps/slynxsys/pages/remote.c:94
+#: apps/slynxsys/pages/remote.c:109
 msgid "checking …"
 msgstr "prüfe …"
 
-#: apps/slynxsys/pages/remote.c:97
+#: apps/slynxsys/pages/remote.c:112
 msgid "answers (under 1 ms)"
 msgstr "antwortet (unter 1 ms)"
 
-#: apps/slynxsys/pages/remote.c:99
+#: apps/slynxsys/pages/remote.c:114
 #, c-format
 msgid "answers (%d ms)"
 msgstr "antwortet (%d ms)"
 
-#: apps/slynxsys/pages/remote.c:102
+#: apps/slynxsys/pages/remote.c:117
 msgid "doesn't answer pings"
 msgstr "antwortet nicht auf Pings"
 
-#: apps/slynxsys/pages/remote.c:116
+#: apps/slynxsys/pages/remote.c:131
 msgid "ssh's default key"
 msgstr "Standardschlüssel von ssh"
 
-#: apps/slynxsys/pages/remote.c:120
+#: apps/slynxsys/pages/remote.c:135
 msgid "Terminal (ssh)"
 msgstr "Terminal (ssh)"
 
-#: apps/slynxsys/pages/remote.c:126
+#: apps/slynxsys/pages/remote.c:141
 #, c-format
 msgid "%d machine"
 msgid_plural "%d machines"
@@ -12781,73 +12787,73 @@ msgstr[0] "%d Rechner"
 msgstr[1] "%d Rechner"
 
 #. TRANSLATORS: %s is "3 machines"; then how many answer pings and how many don't
-#: apps/slynxsys/pages/remote.c:128
+#: apps/slynxsys/pages/remote.c:143
 #, c-format
 msgid "%s   ·   %d answers pings, %d don't"
 msgid_plural "%s   ·   %d answer pings, %d don't"
 msgstr[0] "%s   ·   %d antwortet auf Pings, %d nicht"
 msgstr[1] "%s   ·   %d antworten auf Pings, %d nicht"
 
-#: apps/slynxsys/pages/remote.c:239
+#: apps/slynxsys/pages/remote.c:254
 msgid "A name: letters, digits, . _ - (like vps or homeserver)."
 msgstr "Ein Name: Buchstaben, Ziffern, . _ - (etwa vps oder homeserver)."
 
-#: apps/slynxsys/pages/remote.c:243
+#: apps/slynxsys/pages/remote.c:258
 msgid "The address: a host name or an IP address."
 msgstr "Die Adresse: ein Hostname oder eine IP-Adresse."
 
-#: apps/slynxsys/pages/remote.c:247
+#: apps/slynxsys/pages/remote.c:262
 msgid "The user: letters, digits, . _ -"
 msgstr "Der Benutzer: Buchstaben, Ziffern, . _ -"
 
-#: apps/slynxsys/pages/remote.c:252
+#: apps/slynxsys/pages/remote.c:267
 msgid "The port: a number (22 if you leave it empty)."
 msgstr "Der Port: eine Zahl (22, wenn du ihn leer lässt)."
 
-#: apps/slynxsys/pages/remote.c:257
+#: apps/slynxsys/pages/remote.c:272
 msgid "There's a machine with that name already."
 msgstr "Es gibt schon einen Rechner mit diesem Namen."
 
-#: apps/slynxsys/pages/remote.c:318 apps/slynxsys/pages/remote.c:338
+#: apps/slynxsys/pages/remote.c:333 apps/slynxsys/pages/remote.c:353
 #: apps/slynxsys/pages/ssh.c:1019
 msgid "Couldn't write ~/.ssh/config."
 msgstr "~/.ssh/config konnte nicht geschrieben werden."
 
-#: apps/slynxsys/pages/remote.c:347
+#: apps/slynxsys/pages/remote.c:362
 msgid "Added to ~/.ssh/config."
 msgstr "Zu ~/.ssh/config hinzugefügt."
 
-#: apps/slynxsys/pages/remote.c:353
+#: apps/slynxsys/pages/remote.c:368
 msgid "New machine"
 msgstr "Neuer Rechner"
 
-#: apps/slynxsys/pages/remote.c:360
+#: apps/slynxsys/pages/remote.c:375
 msgid "a short name, used as: ssh <name>"
 msgstr "ein kurzer Name, benutzt als: ssh <name>"
 
-#: apps/slynxsys/pages/remote.c:361
+#: apps/slynxsys/pages/remote.c:376
 msgid "its host name or IP address"
 msgstr "sein Hostname oder seine IP-Adresse"
 
-#: apps/slynxsys/pages/remote.c:362
+#: apps/slynxsys/pages/remote.c:377
 msgid "your user there (empty: the same as here)"
 msgstr "dein Benutzer dort (leer: derselbe wie hier)"
 
-#: apps/slynxsys/pages/remote.c:363
+#: apps/slynxsys/pages/remote.c:378
 msgid "22"
 msgstr "22"
 
-#: apps/slynxsys/pages/remote.c:368 apps/slynxsys/pages/remote.c:423
+#: apps/slynxsys/pages/remote.c:383 apps/slynxsys/pages/remote.c:438
 msgid "ssh's default"
 msgstr "Standard von ssh"
 
 #. TRANSLATORS: the first line in the terminal: "ssh vps → user@example.org:22 · key ~/.ssh/id_ed25519"
-#: apps/slynxsys/pages/remote.c:422
+#: apps/slynxsys/pages/remote.c:437
 #, c-format
 msgid "ssh %s → %s%s%s:%d · key %s"
 msgstr "ssh %s → %s%s%s:%d · Schlüssel %s"
 
-#: apps/slynxsys/pages/remote.c:464
+#: apps/slynxsys/pages/remote.c:479
 msgid ""
 "The other machines you work with: the hosts in ~/.ssh/config. Each one is "
 "pinged to see whether it answers, and its terminal icon opens ssh to it. "
@@ -12857,7 +12863,7 @@ msgstr ""
 "Jeder wird angepingt, um zu sehen, ob er antwortet, und sein Terminalsymbol "
 "öffnet ssh zu ihm. Neu anlegen fügt einen hinzu."
 
-#: apps/slynxsys/pages/remote.c:471
+#: apps/slynxsys/pages/remote.c:486
 msgid "Check again"
 msgstr "Erneut prüfen"
 
@@ -13824,7 +13830,7 @@ msgstr ""
 msgid "Copy on select"
 msgstr "Beim Auswählen kopieren"
 
-#: apps/slynxsys/pages/terminal.c:827 apps/term/term.c:2801
+#: apps/slynxsys/pages/terminal.c:827 apps/term/term.c:3052
 msgid "Paste"
 msgstr "Einfügen"
 
@@ -15298,26 +15304,26 @@ msgstr "Kleinbuchstaben, Ziffern, _ und - (z. B. us_mine)"
 msgid "Starts as"
 msgstr "Beginnt als"
 
-#: apps/term/term.c:1230
+#: apps/term/term.c:1291
 #, c-format
 msgid " (exit %d)"
 msgstr " (Exit %d)"
 
 #. TRANSLATORS: shown dim in the terminal when its program ended; %s: " (exit 1)" or nothing
-#: apps/term/term.c:1233
+#: apps/term/term.c:1294
 #, c-format
 msgid "— it ended%s: Enter or Esc closes the window."
 msgstr "— es ist beendet%s: Enter oder Esc schließt das Fenster."
 
-#: apps/term/term.c:2802
+#: apps/term/term.c:3053
 msgid "Select all"
 msgstr "Alles auswählen"
 
-#: apps/term/term.c:2806
+#: apps/term/term.c:3057
 msgid "Terminal settings…"
 msgstr "Terminaleinstellungen …"
 
-#: apps/term/term.c:2902
+#: apps/term/term.c:3153
 msgid "slynxterm"
 msgstr "slynxterm"
 

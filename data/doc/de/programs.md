@@ -510,7 +510,10 @@ bleiben im Schlüsselbund; der Tresor gehört dir.
 
 ## slynxlock: der gesperrte Bildschirm
 
-Bildschirm sperren im Menü. Dein Passwort öffnet ihn wieder. Unter der Zeile steht das benutzte
+Bildschirm sperren im Menü. Dein Passwort öffnet ihn wieder. Der Tastatur-Knopf am Ende der Zeile
+öffnet unten eine Bildschirmtastatur, für ein Gerät ohne Tasten zur Hand (ein Tablet, ein
+umgeklapptes Convertible): Ihre Tasten schreiben direkt in die Zeile, im benutzten Layout, und nichts
+außerhalb des gesperrten Bildschirms sieht sie. Unter der Zeile steht das benutzte
 Tastaturlayout: Seine Liste hat zuerst deine (slynxsys → Eingabe), dann jedes Layout, das X kennt.
 Eins, das du dort wählst, gilt nur für das Passwort: Entsperrt ist deine Tastatur genau wie vorher,
 deine Einstellungen bleiben unberührt. Ist fortune installiert, steht ein

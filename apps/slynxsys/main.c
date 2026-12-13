@@ -919,8 +919,9 @@ int main(int argc, char **argv)
     /* 70 % of the screen's width, 60 % of its height (wide, on any resolution),
      * never under the smallest it can be; the WM puts it in the middle. sx_window_new wants sizes
      * as at scale 1: the pixels back through the scale */
-    int k = sx_px(app, 1000), ww = DisplayWidth(app->dpy, app->screen) * 70 / 100 * 1000 / k,
-        wh = DisplayHeight(app->dpy, app->screen) * 60 / 100 * 1000 / k;
+    int mx, my, mw, mh;                     /* the monitor it opens on (the pointer's), not all of them */
+    sx_pointer_monitor(app, &mx, &my, &mw, &mh);
+    int k = sx_px(app, 1000), ww = mw * 70 / 100 * 1000 / k, wh = mh * 60 / 100 * 1000 / k;
     s.win = sx_window_new(app, "slynxsys", ww > 900 ? ww : 900, wh > 520 ? wh : 520, 900, 520, paint, NULL, &s);   /* layout: once the widgets are there */
     s.search = sx_entry_new(s.win, "", _("Search settings…"));
     sx_entry_search(s.search, 1);

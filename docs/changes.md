@@ -3,6 +3,23 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.2.8
+
+- **slynxlock: an on-screen keyboard.** A keyboard button beside the eye opens slynxkbd's keys at
+  the bottom of the locked screen, so a machine with no keys at hand (a tablet, a convertible
+  folded back) can be unlocked too. Its keys type straight into the password line, in the layout in
+  use, dead keys and AltGr included; no XTest, nothing outside the lock sees them. Closed, nothing of
+  it runs. slynxkbd and slynxlock share one board now (apps/kbd/board.c).
+- **slynxlock on two monitors:** the password line, the layouts and the fortune sat in the middle
+  of the whole screen, on the seam between two monitors. Now they're in the middle of the main
+  (primary) one, and move there again when a monitor comes or goes.
+- **Two monitors, the rest of it:** slynxsys, slynxview, slynxcal's year and AIcoveSX's windows
+  took their size from the whole screen, so on two monitors they opened across both. Now they open
+  sized for the monitor under the mouse (where slynx-wm puts them). slynxcontrol (Super) fills the
+  monitor with the mouse instead of stretching over all; notifications show top right of the main
+  monitor, where the bar is; slynxsys's small windows by the mouse stay on its monitor. New in
+  libslynx: sx_pointer_monitor().
+
 ## 0.2.7
 
 - **Two monitors or more** (one X screen, as NVIDIA's driver and xrandr set them up): slynx-wm and
