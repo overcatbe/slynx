@@ -10,7 +10,8 @@
 #include <unistd.h>
 
 static const char *const WORDS[L_KINDS] = { "menu", "app", "drawer", "windows", "tray", "workspaces",
-                                            "network", "sound", "clipboard", "clock", "battery", "keyboard", "music" };
+                                            "network", "sound", "clipboard", "clock", "battery", "keyboard", "music",
+                                            "onscreen-keyboard" };
 
 const char *layout_word(int kind)
 {

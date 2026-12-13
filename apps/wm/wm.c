@@ -227,6 +227,11 @@ static Client *find(Window w)
  * stack: one shown, the others "behind" (their frames unmapped, as minimised ones), tabs in the
  * shown one's title bar. */
 #define MAX_STACK 16
+/* a zone's number: the monitor it's on × TILE_MAX_ZONES + the template's zone (each monitor has
+ * the workspace's template; one zone on one monitor is one stack). A monitor gone: the main one */
+#define ZONE_ID(m, z) ((m) * TILE_MAX_ZONES + (z))
+#define ZONE_OF(id) ((id) % TILE_MAX_ZONES)
+#define ZONE_MON(id) ((id) / TILE_MAX_ZONES < N_MON ? (id) / TILE_MAX_ZONES : MON_MAIN)
 static int same_zone(const Client *a, const Client *b)
 {
     return a->zone >= 0 && a->zone == b->zone && a->desk == b->desk;
@@ -627,10 +632,16 @@ static void place_grip(Client *c)
 }
 
 static void work_area(int *x, int *y, int *w, int *h);
+enum { M_LEFT, M_RIGHT, M_TOP, M_BOTTOM };     /* a monitor's edges (and a strut's, in this order) */
+static int mon_at(int x, int y);
+static int mon_edge_free(int m, int side);
+static void mon_area(int m, int *x, int *y, int *w, int *h);
 
 /* A window's title bar always within reach: never above the work area's top (the screen's, or under
  * a bar there), never below its bottom, and some of the window on the screen at either side. A
- * program placing itself at 0,0 lands just under; a drag stops at the edge. Not a fullscreen one. */
+ * program placing itself at 0,0 lands just under; a drag stops at the edge. Not a fullscreen one.
+ * Up and down by the monitor its title is on, where no other monitor lies beyond (a drag goes on
+ * to one below or above); sideways by the whole screen */
 static void keep_reachable(Client *c)
 {
     if (c->fullscreen)
@@ -641,9 +652,11 @@ static void keep_reachable(Client *c)
         c->x = ax + keep - c->w;
     if (c->x > ax + aw - keep)
         c->x = ax + aw - keep;
-    if (c->y > ay + ah - c->b - c->t)
+    int m = mon_at(c->x + c->w / 2, c->y + c->b + c->t / 2);
+    mon_area(m, &ax, &ay, &aw, &ah);
+    if (mon_edge_free(m, M_BOTTOM) && c->y > ay + ah - c->b - c->t)
         c->y = ay + ah - c->b - c->t;
-    if (c->y < ay)
+    if (mon_edge_free(m, M_TOP) && c->y < ay)
         c->y = ay;
 }
 
@@ -670,27 +683,127 @@ static void screen_size(int *w, int *h)
     *h = DisplayHeight(D, A->screen);
 }
 
+/* ---- the monitors (XRandR), kept: read at the start and when they change (xrandr, a plug).
+ * One workspace spans them all; a window is maximised, halved, put in a zone and opened on one
+ * of them. A zone number says which: monitor × TILE_MAX_ZONES + the template's zone ---- */
+#define MAX_MON 8
+static XRectangle MON[MAX_MON];
+static int N_MON, MON_MAIN;             /* how many; the primary one (the bar's) */
+
+static void mons_read(void)
+{
+    int n = 0, ev, er;
+    N_MON = MON_MAIN = 0;
+    if (XRRQueryExtension(D, &ev, &er)) {
+        XRRMonitorInfo *m = XRRGetMonitors(D, ROOT, True, &n);
+        for (int i = 0; m && i < n && N_MON < MAX_MON; i++) {
+            if (m[i].width <= 0 || m[i].height <= 0)
+                continue;
+            if (m[i].primary)
+                MON_MAIN = N_MON;
+            MON[N_MON++] = (XRectangle) { (short) m[i].x, (short) m[i].y, (unsigned short) m[i].width,
+                                          (unsigned short) m[i].height };
+        }
+        if (m)
+            XRRFreeMonitors(m);
+    }
+    if (!N_MON) {
+        int sw, sh;
+        screen_size(&sw, &sh);
+        MON[0] = (XRectangle) { 0, 0, (unsigned short) sw, (unsigned short) sh };
+        N_MON = 1;
+    }
+    /* word for the bars (they sit on the main one): the main monitor, then every one */
+    long v[4 * (MAX_MON + 1)];
+    const XRectangle *order[MAX_MON + 1] = { &MON[MON_MAIN] };
+    for (int i = 0; i < N_MON; i++)
+        order[i + 1] = &MON[i];
+    for (int i = 0; i <= N_MON; i++)
+        v[4 * i] = order[i]->x, v[4 * i + 1] = order[i]->y, v[4 * i + 2] = order[i]->width, v[4 * i + 3] = order[i]->height;
+    XChangeProperty(D, ROOT, XInternAtom(D, "_SLYNX_MONITORS", False), XA_CARDINAL, 32, PropModeReplace,
+                    (unsigned char *) v, 4 * (N_MON + 1));
+}
+
+/* the monitor a point is on, else the nearest (a dead corner of unequal ones) */
+static int mon_at(int x, int y)
+{
+    int best = 0;
+    long dist = -1;
+    for (int i = 0; i < N_MON; i++) {
+        const XRectangle *r = &MON[i];
+        long dx = x < r->x ? r->x - x : x >= r->x + r->width ? x - (r->x + r->width - 1) : 0;
+        long dy = y < r->y ? r->y - y : y >= r->y + r->height ? y - (r->y + r->height - 1) : 0;
+        if (dist < 0 || dx * dx + dy * dy < dist)
+            dist = dx * dx + dy * dy, best = i;
+    }
+    return best;
+}
+
+/* the monitor a window is on: where its middle is */
+static int mon_of(const Client *c)
+{
+    return mon_at(c->x + c->w / 2, c->y + c->h / 2);
+}
+
+/* the monitor under the pointer */
+static int mon_pointer(void)
+{
+    Window r, ch;
+    int rx = 0, ry = 0, wx, wy;
+    unsigned mask;
+    XQueryPointer(D, ROOT, &r, &ch, &rx, &ry, &wx, &wy, &mask);
+    return mon_at(rx, ry);
+}
+
+/* no other monitor beside this edge of m: the pointer stops there (a snap), a window stops there */
+static int mon_edge_free(int m, int side)
+{
+    const XRectangle *a = &MON[m];
+    for (int i = 0; i < N_MON; i++) {
+        const XRectangle *b = &MON[i];
+        if (i == m)
+            continue;
+        int across_x = b->x < a->x + a->width && b->x + b->width > a->x;
+        int across_y = b->y < a->y + a->height && b->y + b->height > a->y;
+        if ((side == M_LEFT && across_y && b->x + b->width == a->x) ||
+            (side == M_RIGHT && across_y && b->x == a->x + a->width) ||
+            (side == M_TOP && across_x && b->y + b->height == a->y) ||
+            (side == M_BOTTOM && across_x && b->y == a->y + a->height))
+            return 0;
+    }
+    return 1;
+}
+
 /* ---- docks (a bar, a panel): no frame, on top, and the room they keep at an edge ---- */
 #define MAX_DOCKS 8
 static struct {
     Window w;
     long left, right, top, bottom;      /* the room it keeps (_NET_WM_STRUT_PARTIAL / _STRUT) */
+    long span[4][2];                    /* along which part of each edge (from … to): the PARTIAL's */
 } DOCKS[MAX_DOCKS];
 static int N_DOCKS;
 
 static void read_strut(int i)
 {
     Atom type;
-    int format;
+    int format, sw, sh;
     unsigned long n, after;
     unsigned char *data = NULL;
+    screen_size(&sw, &sh);
     DOCKS[i].left = DOCKS[i].right = DOCKS[i].top = DOCKS[i].bottom = 0;
+    for (int e = 0; e < 4; e++) {       /* no PARTIAL: the whole edge */
+        DOCKS[i].span[e][0] = 0;
+        DOCKS[i].span[e][1] = (e < 2 ? sh : sw) - 1;
+    }
     Atom names[2] = { AT[NET_STRUT_PARTIAL], AT[NET_STRUT] };
     for (int k = 0; k < 2; k++) {
         if (XGetWindowProperty(D, DOCKS[i].w, names[k], 0, 12, False, XA_CARDINAL, &type, &format, &n, &after,
                                &data) == Success && data && n >= 4 && format == 32) {
             long *v = (long *) data;
             DOCKS[i].left = v[0], DOCKS[i].right = v[1], DOCKS[i].top = v[2], DOCKS[i].bottom = v[3];
+            if (n >= 12)
+                for (int e = 0; e < 4; e++)
+                    DOCKS[i].span[e][0] = v[4 + 2 * e], DOCKS[i].span[e][1] = v[5 + 2 * e];
             XFree(data);
             return;
         }
@@ -700,7 +813,34 @@ static void read_strut(int i)
     }
 }
 
-/* the screen without the docks' room: where windows are maximised and put */
+/* monitor m without the docks' room on it: where windows are maximised, halved, zoned and put.
+ * A dock's room counts on a monitor when its inner edge lies in it, along a part of the edge
+ * the monitor has (a bar on the left monitor leaves the right one whole) */
+static void mon_area(int m, int *x, int *y, int *w, int *h)
+{
+    int sw, sh;
+    screen_size(&sw, &sh);
+    const XRectangle *r = &MON[m];
+    long l = r->x, t = r->y, rt = r->x + r->width, b = r->y + r->height;
+    for (int i = 0; i < N_DOCKS; i++) {
+        long (*s)[2] = DOCKS[i].span;
+        int along_y = s[M_LEFT][0] < r->y + r->height && s[M_LEFT][1] >= r->y;
+        if (DOCKS[i].left > 0 && along_y && DOCKS[i].left > l && DOCKS[i].left < rt)
+            l = DOCKS[i].left;
+        along_y = s[M_RIGHT][0] < r->y + r->height && s[M_RIGHT][1] >= r->y;
+        if (DOCKS[i].right > 0 && along_y && sw - DOCKS[i].right < rt && sw - DOCKS[i].right > l)
+            rt = sw - DOCKS[i].right;
+        int along_x = s[M_TOP][0] < r->x + r->width && s[M_TOP][1] >= r->x;
+        if (DOCKS[i].top > 0 && along_x && DOCKS[i].top > t && DOCKS[i].top < b)
+            t = DOCKS[i].top;
+        along_x = s[M_BOTTOM][0] < r->x + r->width && s[M_BOTTOM][1] >= r->x;
+        if (DOCKS[i].bottom > 0 && along_x && sh - DOCKS[i].bottom < b && sh - DOCKS[i].bottom > t)
+            b = sh - DOCKS[i].bottom;
+    }
+    *x = (int) l, *y = (int) t, *w = (int) (rt - l), *h = (int) (b - t);
+}
+
+/* the whole screen without the docks' room (_NET_WORKAREA, one rectangle for all monitors) */
 static void work_area(int *x, int *y, int *w, int *h)
 {
     int sw, sh;
@@ -879,7 +1019,7 @@ static Client *zone_refill(int desk, int zone);
 static void zone_front(Client *c);
 static void zone_leave(Client *c, int back);
 static void zone_join(Client *c, int z);
-static int zone_pick(Client *c, int d);
+static int zone_pick(Client *c, int d, int m);
 
 /* ---- minimised: no panel to go to; the window waits in slynxcontrol (Super) ---- */
 static void end_drag(int cancel, Time t, const char *why);
@@ -1013,7 +1153,7 @@ static void move_to_desk(Client *c, int d)
     c->desk = d;
     set_wm_desktop(c);
     if (d >= 0 && tiling_zones(d) && !c->loose && !c->fullscreen && c->zone < 0)
-        zone_join(c, zone_pick(c, d));  /* a template workspace: no floating there */
+        zone_join(c, zone_pick(c, d, mon_of(c)));  /* a template workspace: no floating there */
     show_desk();
 }
 
@@ -1113,7 +1253,7 @@ static void border_to_comp(void)
 static void max_geometry(Client *c)
 {
     int x, y, w, h;
-    work_area(&x, &y, &w, &h);
+    mon_area(mon_of(c), &x, &y, &w, &h);
     c->x = c->maximized & MAX_H ? x : c->sx;
     c->w = c->maximized & MAX_H ? w : c->sw;
     c->y = c->maximized & MAX_V ? y : c->sy;
@@ -1166,9 +1306,9 @@ static void set_fullscreen(Client *c, int on)
     if (on) {
         if (!c->maximized)
             c->sx = c->x, c->sy = c->y, c->sw = c->w, c->sh = c->h;
+        const XRectangle *m = &MON[mon_of(c)];   /* its monitor, all of it */
         c->b = c->t = 0;
-        c->x = c->y = 0;
-        screen_size(&c->w, &c->h);
+        c->x = m->x, c->y = m->y, c->w = m->width, c->h = m->height;
         raise_client(c);                /* over everything, the bars too (SCerovec's Alt+F11) */
     } else {
         c->b = c->decorated ? border_px() : 0;
@@ -1241,8 +1381,8 @@ static void zone_place(Client *c)
     if (c->zone < 0 || c->maximized || c->fullscreen)
         return;
     int ax, ay, aw, ah;
-    work_area(&ax, &ay, &aw, &ah);
-    tiling_rect(c->desk, c->zone, ax, ay, aw, ah, &c->x, &c->y, &c->w, &c->h);
+    mon_area(ZONE_MON(c->zone), &ax, &ay, &aw, &ah);
+    tiling_rect(c->desk, ZONE_OF(c->zone), ax, ay, aw, ah, &c->x, &c->y, &c->w, &c->h);
     apply_geometry(c);
     update_round(c);
 }
@@ -1352,13 +1492,13 @@ static Window ZONE_HINT[4];
 
 static int zone_at(int desk, int rx, int ry)
 {
-    int ax, ay, aw, ah;
-    work_area(&ax, &ay, &aw, &ah);
+    int ax, ay, aw, ah, m = mon_at(rx, ry);
+    mon_area(m, &ax, &ay, &aw, &ah);
     for (int z = 0; z < tiling_zones(desk); z++) {
         int x, y, w, h;
         tiling_rect(desk, z, ax, ay, aw, ah, &x, &y, &w, &h);
         if (rx >= x && rx < x + w && ry >= y && ry < y + h)
-            return z;
+            return ZONE_ID(m, z);
     }
     return -1;
 }
@@ -1378,8 +1518,8 @@ static void zone_hint(Client *c, int rx, int ry)
         return;
     }
     int ax, ay, aw, ah, x, y, w, h, t = sx_px(A, 3) > 2 ? sx_px(A, 3) : 3;
-    work_area(&ax, &ay, &aw, &ah);
-    tiling_rect(c->desk, z, ax, ay, aw, ah, &x, &y, &w, &h);
+    mon_area(ZONE_MON(z), &ax, &ay, &aw, &ah);
+    tiling_rect(c->desk, ZONE_OF(z), ax, ay, aw, ah, &x, &y, &w, &h);
     int r[4][4] = { { x, y, w, t }, { x, y + h - t, w, t }, { x, y, t, h }, { x + w - t, y, t, h } };
     for (int i = 0; i < 4; i++) {
         if (!ZONE_HINT[i]) {
@@ -1543,7 +1683,7 @@ static int pending_for(Window w, const char *cls, const char *inst, int *zone)
     return -1;
 }
 
-static int zone_empty(int desk, int z, const Client *but)
+static int zone_empty(int desk, int z, const Client *but)     /* z: a zone's number (monitor and zone) */
 {
     for (Client *o = CLIENTS; o; o = o->next)
         if (o != but && o->zone == z && o->desk == desk && !o->minimized)
@@ -1551,10 +1691,10 @@ static int zone_empty(int desk, int z, const Client *but)
     return 1;
 }
 
-/* where c goes on template workspace d: its program's zone (empty first, else onto its stack),
- * else an empty zone without a program of its own, else a tab in the zone of the window you work
- * in (zone 1 if none). A zone kept for a program stays free for it. */
-static int zone_pick(Client *c, int d)
+/* where c goes on template workspace d, on monitor m: its program's zone (empty first, else onto
+ * its stack), else an empty zone without a program of its own, else a tab in the zone of the
+ * window you work in (zone 1 if none). A zone kept for a program stays free for it. */
+static int zone_pick(Client *c, int d, int m)
 {
     XClassHint ch = { 0 };
     XGetClassHint(D, c->win, &ch);
@@ -1563,8 +1703,8 @@ static int zone_pick(Client *c, int d)
          k = tiling_zone_for(d, ch.res_class, ch.res_name, k + 1)) {
         if (first < 0)
             first = k;
-        if (zone_empty(d, k, c)) {
-            z = k;
+        if (zone_empty(d, ZONE_ID(m, k), c)) {
+            z = ZONE_ID(m, k);
             break;
         }
     }
@@ -1572,14 +1712,14 @@ static int zone_pick(Client *c, int d)
         XFree(ch.res_name);
     if (ch.res_class)
         XFree(ch.res_class);
-    if (z < 0)
-        z = first;
+    if (z < 0 && first >= 0)
+        z = ZONE_ID(m, first);
     for (int k = 0; z < 0 && k < tiling_zones(d); k++)
-        if (!TILES[d].prog[k] && zone_empty(d, k, c))
-            z = k;
-    if (z < 0 && FOCUS && FOCUS != c && FOCUS->desk == d && FOCUS->zone >= 0)
+        if (!TILES[d].prog[k] && zone_empty(d, ZONE_ID(m, k), c))
+            z = ZONE_ID(m, k);
+    if (z < 0 && FOCUS && FOCUS != c && FOCUS->desk == d && FOCUS->zone >= 0 && ZONE_MON(FOCUS->zone) == m)
         z = FOCUS->zone;
-    return z < 0 ? 0 : z;
+    return z < 0 ? ZONE_ID(m, 0) : z;
 }
 
 /* a new window (fresh) or one found at a restart: its zone on a template workspace */
@@ -1595,10 +1735,10 @@ static void tile_new(Client *c, int fresh, Window parent, Atom type)
             XFree(pc.res_name);
         if (pc.res_class)
             XFree(pc.res_class);
-        if (d >= 0) {
+        if (d >= 0) {                   /* the login's programs: on the main monitor */
             c->desk = d;
             set_wm_desktop(c);
-            zone_join(c, z);
+            zone_join(c, ZONE_ID(MON_MAIN, z));
             return;
         }
     }
@@ -1612,15 +1752,15 @@ static void tile_new(Client *c, int fresh, Window parent, Atom type)
         long *v = NULL;
         if (XGetWindowProperty(D, c->win, ZONE_ATOM, 0, 1, False, XA_CARDINAL, &t, &fmt, &n, &after,
                                (unsigned char **) &v) == Success && v) {
-            if (n == 1 && v[0] >= 0 && v[0] < tiling_zones(c->desk))
+            if (n == 1 && v[0] >= 0 && ZONE_OF(v[0]) < tiling_zones(c->desk) && v[0] / TILE_MAX_ZONES < N_MON)
                 zone_join(c, (int) v[0]);
             XFree(v);
         }
         if (c->zone < 0)                /* none kept: as a new one */
-            zone_join(c, zone_pick(c, c->desk));
+            zone_join(c, zone_pick(c, c->desk, mon_of(c)));
         return;
     }
-    zone_join(c, zone_pick(c, c->desk));
+    zone_join(c, zone_pick(c, c->desk, mon_of(c)));
     return;
 }
 
@@ -1634,8 +1774,8 @@ static void tiling_saved(void)
             zone_leave(c, 0);
     for (Client *c = CLIENTS; c; c = c->next)
         if (c->desk >= 0 && tiling_zones(c->desk) && !c->loose && !c->fullscreen &&
-            (c->zone < 0 || c->zone >= tiling_zones(c->desk)))
-            zone_join(c, zone_pick(c, c->desk));
+            (c->zone < 0 || ZONE_OF(c->zone) >= tiling_zones(c->desk) || c->zone / TILE_MAX_ZONES >= N_MON))
+            zone_join(c, zone_pick(c, c->desk, mon_of(c)));
     for (Client *c = CLIENTS; c; c = c->next)
         if (c->zone >= 0)
             zone_place(c);
@@ -1652,7 +1792,7 @@ static void to_zone(Client *c, int d, int z)
     c->desk = d;
     set_wm_desktop(c);
     restore(c);
-    zone_join(c, z);
+    zone_join(c, ZONE_ID(mon_of(c), z));       /* on the monitor it's on */
     go_desk(d);
     show_desk();
     focus(c);
@@ -1738,9 +1878,9 @@ static void manage(Window w)
     } else if (asked && (wa.x || wa.y)) {
         c->x = wa.x;
         c->y = wa.y;
-    } else {                        /* in the middle of what the docks leave */
+    } else {                        /* in the middle of what the docks leave, on the pointer's monitor */
         int ax, ay, aw, ah;
-        work_area(&ax, &ay, &aw, &ah);
+        mon_area(mon_pointer(), &ax, &ay, &aw, &ah);
         c->x = ax + (aw - c->w) / 2;
         c->y = ay + (ah - c->h) / 2;
         (void) sw, (void) sh;
@@ -2059,7 +2199,7 @@ static void drag_to(int rx, int ry)
             h = minh;
         y = DRAG.y + DRAG.h - h;
         int ax, ay, aw, ah;             /* the top edge stops at the top: it grows no further */
-        work_area(&ax, &ay, &aw, &ah);
+        mon_area(mon_of(c), &ax, &ay, &aw, &ah);
         if (y < ay && !c->fullscreen) {
             h -= ay - y;
             y = ay;
@@ -2192,21 +2332,28 @@ static void on_button_press(XButtonEvent *e)
     start_drag(c, DRAG_MOVE, 0, e->x_root, e->y_root, e->time);
 }
 
+/* let go at an edge of the pointer's monitor where no other monitor lies beyond (the seam
+ * between two is crossed, not snapped at): the top maximises there, a side is its half */
 static void snap(Client *c, int rx, int ry)
 {
-    int sw, sh, edge = sx_px(A, TOUCH ? 12 : 2);     /* a finger stops a little short of the edge */
-    screen_size(&sw, &sh);
+    int edge = sx_px(A, TOUCH ? 12 : 2);     /* a finger stops a little short of the edge */
     if (c->fullscreen || c->maximized || c->zone >= 0)
         return;
-    if (ry <= edge) {
+    int m = mon_at(rx, ry);
+    const XRectangle *r = &MON[m];
+    if (ry <= r->y + edge && mon_edge_free(m, M_TOP)) {
+        if (mon_of(c) != m)             /* its middle onto this monitor first: maximised here */
+            c->x = rx - c->w / 2, c->y = r->y;
         set_maximized(c, 1);
         return;
     }
-    if (rx > edge && rx < sw - 1 - edge)
+    int left = rx <= r->x + edge && mon_edge_free(m, M_LEFT);
+    int right = rx >= r->x + r->width - 1 - edge && mon_edge_free(m, M_RIGHT);
+    if (!left && !right)
         return;
     int x, y, w, h;
-    work_area(&x, &y, &w, &h);
-    c->x = rx <= edge ? x : x + w - w / 2;
+    mon_area(m, &x, &y, &w, &h);
+    c->x = left ? x : x + w - w / 2;
     c->y = y;
     c->w = w / 2;
     c->h = h;
@@ -2528,7 +2675,7 @@ static void sw_show(void)
     if (SW.shown || !SW.active)
         return;
     int ax, ay, aw, ah;
-    work_area(&ax, &ay, &aw, &ah);
+    mon_area(mon_pointer(), &ax, &ay, &aw, &ah);       /* on the monitor you're looking at */
     XftFont *f = A->font_small ? A->font_small : A->font;
     int fh = sx_font_height(f);
     SW.gap = sx_px(A, 14);
@@ -3008,7 +3155,7 @@ static void tile(Client *c, int right)
         c->ux = c->x, c->uy = c->y, c->uw = c->w, c->uh = c->h;
     c->tiled = right ? 2 : 1;
     int x, y, w, h;
-    work_area(&x, &y, &w, &h);
+    mon_area(mon_of(c), &x, &y, &w, &h);
     c->x = right ? x + w - w / 2 : x;
     c->y = y;
     c->w = w / 2;
@@ -3676,20 +3823,22 @@ static void read_bar_zone(int i)
 
 static void bar_cover_check(void)
 {
-    int sw = DisplayWidth(D, A->screen), sh = DisplayHeight(D, A->screen);
+    const XRectangle *m = &MON[MON_MAIN];   /* the bars are on the main monitor */
     for (int i = 0; i < MAX_BARS; i++) {
         int covered = 0;
         long z = BAR_ZONE[i];
+        int bx = m->x, by = m->y, bw = m->width, bh = m->height;     /* the strip the bar may take */
+        switch (BAR_EDGE[i]) {
+        case 1:  bh = (int) z;                              break;     /* top */
+        case 2:  bw = (int) z;                              break;     /* left */
+        case 3:  bx = m->x + m->width - (int) z, bw = (int) z; break;  /* right */
+        default: by = m->y + m->height - (int) z, bh = (int) z; break; /* bottom */
+        }
         if (z > 0)
             for (Client *c = CLIENTS; c && !covered; c = c->next) {
                 if (!on_this_desk(c) || c->minimized || c->away)
                     continue;
-                switch (BAR_EDGE[i]) {
-                case 1:  covered = c->y < z;            break;     /* top */
-                case 2:  covered = c->x < z;            break;     /* left */
-                case 3:  covered = c->x + c->w > sw - z; break;    /* right */
-                default: covered = c->y + c->h > sh - z; break;    /* bottom */
-                }
+                covered = c->x < bx + bw && c->x + c->w > bx && c->y < by + bh && c->y + c->h > by;
             }
         if (covered == BAR_COVERED[i])
             continue;
@@ -3697,6 +3846,56 @@ static void bar_cover_check(void)
         long v = covered;
         XChangeProperty(D, ROOT, BAR_COVERED_ATOM[i], XA_CARDINAL, 32, PropModeReplace, (unsigned char *) &v, 1);
     }
+}
+
+/* the monitors changed (xrandr, one plugged in or out): read again. A window left on none comes to
+ * the main one, a zone on a monitor gone to the same zone there; maximised, fullscreen and zoned
+ * ones fit their monitor anew */
+static int RR_EV;                       /* XRandR's first event number, 0: none */
+
+/* a place kept for later (its own size behind maximised, before a zone or a half) whose middle
+ * is on no monitor now: the middle of the main one instead */
+static void kept_onto_main(int *x, int *y, int w, int h)
+{
+    if (w <= 0 || h <= 0)
+        return;
+    int cx = *x + w / 2, cy = *y + h / 2;
+    for (int i = 0; i < N_MON; i++)
+        if (cx >= MON[i].x && cx < MON[i].x + MON[i].width && cy >= MON[i].y && cy < MON[i].y + MON[i].height)
+            return;
+    int ax, ay, aw, ah;
+    mon_area(MON_MAIN, &ax, &ay, &aw, &ah);
+    *x = ax + (aw - w) / 2, *y = ay + (ah - h) / 2;
+}
+
+static void mons_changed(void)
+{
+    mons_read();
+    for (Client *c = CLIENTS; c; c = c->next) {
+        kept_onto_main(&c->sx, &c->sy, c->sw, c->sh);
+        kept_onto_main(&c->zx, &c->zy, c->zw, c->zh);
+        kept_onto_main(&c->ux, &c->uy, c->uw, c->uh);
+        if (c->zone >= 0 && c->zone / TILE_MAX_ZONES >= N_MON)
+            zone_join(c, ZONE_ID(MON_MAIN, ZONE_OF(c->zone)));
+        int cx = c->x + c->w / 2, cy = c->y + c->h / 2, on = 0;
+        for (int i = 0; i < N_MON; i++)
+            on |= cx >= MON[i].x && cx < MON[i].x + MON[i].width && cy >= MON[i].y && cy < MON[i].y + MON[i].height;
+        if (c->fullscreen) {
+            const XRectangle *r = &MON[on ? mon_of(c) : MON_MAIN];
+            c->x = r->x, c->y = r->y, c->w = r->width, c->h = r->height;
+            apply_geometry(c);
+        } else if (!on && !c->maximized && c->zone < 0) {
+            int ax, ay, aw, ah;
+            mon_area(MON_MAIN, &ax, &ay, &aw, &ah);
+            c->x = ax + (aw - c->w) / 2, c->y = ay + (ah - c->h) / 2;
+            if (c->tiled)               /* a half: the main monitor's */
+                c->x = c->tiled == 2 ? ax + aw - aw / 2 : ax, c->y = ay, c->w = aw / 2, c->h = ah;
+            apply_geometry(c);
+            update_round(c);
+        }
+    }
+    publish_workarea();
+    refit_maximized();                  /* maximised ones and zones, on their monitor */
 }
 
 /* wait for the next X event, or a SIGHUP. When nothing is waiting, the compositor draws a
@@ -3806,6 +4005,14 @@ int main(int argc, char **argv)
         return 1;
     }
     XSetErrorHandler(on_error);
+    mons_read();                        /* the monitors, and word when they change */
+    {
+        int er;
+        if (XRRQueryExtension(D, &RR_EV, &er))
+            XRRSelectInput(D, ROOT, RRScreenChangeNotifyMask);
+        else
+            RR_EV = 0;
+    }
 
     for (int i = 0; i < N_ATOMS; i++)
         AT[i] = XInternAtom(D, ATOM_NAMES[i], False);
@@ -3904,6 +4111,12 @@ int main(int argc, char **argv)
         next_event(&ev);
         comp_event(&ev);
         Client *c;
+        if (RR_EV && ev.type == RR_EV + RRScreenChangeNotify) {
+            XRRUpdateConfiguration(&ev);
+            mons_changed();
+            paint_desktop();            /* a picture per monitor: where they are now */
+            continue;
+        }
         switch (ev.type) {
         case MapRequest:
             if ((c = find(ev.xmaprequest.window)))
@@ -3928,8 +4141,10 @@ int main(int argc, char **argv)
                 unmanage(c, 1);
             break;
         case ConfigureNotify:
-            if (ev.xconfigure.window == ROOT)
-                paint_desktop();        /* the screen changed size (xrandr): a desktop to fit */
+            if (ev.xconfigure.window == ROOT) {
+                mons_changed();         /* the screen changed size (xrandr): its monitors anew */
+                paint_desktop();        /* and a desktop to fit */
+            }
             break;
         case ConfigureRequest:
             on_configure_request(&ev.xconfigurerequest);

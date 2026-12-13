@@ -736,6 +736,26 @@ const SysPage page_shot = {
     .build = build_shot, .load = form_theme_load, .apply = form_theme_apply,
 };
 
+/* slynxkbd: the on-screen keyboard (apps/kbd), off unless switched on here */
+static void build_osk(SysForm *f)
+{
+    form_setting_toggle(f, N_("On-screen keyboard"), "osk", "enabled", 0);
+    static const char *const SZ[] = { "small", "medium", "large" },
+                             *const SZ_NAMES[] = { N_("Small"), N_("Medium"), N_("Large") };
+    form_setting_choice(f, N_("Size"), "osk", "size", SZ, SZ_NAMES, 3, "medium");
+    form_text(f, N_("Along the bottom of the main monitor, in your layout. It never takes the focus: "
+                    "the keys go to the window you type in."));
+    form_text(f, N_("Shown and hidden by slynxbar's keyboard button (Widgets), a swipe up from the touch "
+                    "handle, or ⌄. Shift, Ctrl, Alt, AltGr, ◆: tap once for the next key, twice to keep."));
+}
+
+const SysPage page_osk = {
+    .area = N_("Desktop"), .name = N_("slynxkbd"), .id = "desktop/programs/slynxkbd",
+    .words = "slynxkbd on-screen onscreen screen keyboard virtual touch tablet keys svkbd osk",
+    .about = "The on-screen keyboard: on or off, and its size.",
+    .build = build_osk, .load = form_theme_load, .apply = form_theme_apply,
+};
+
 /* slynxlock: the locked screen, what it shows besides the password line (when it locks: Power).
  * Under the line: a fortune, or the MOTD, or nothing; the fortune from the collections ticked here
  * (none: fortune's own) and only with the words given (SCerovec: "-m Twain") */
@@ -961,7 +981,7 @@ static struct {
 } BP = { .shown = 1 };
 
 /* the widgets, each its own address for the tree's data */
-static const int WIDGETS[] = { L_MENU, L_WINDOWS, L_TRAY, L_DESKS, L_BAT, L_NET, L_SND, L_KBD, L_MUSIC, L_CLIP, L_CLOCK };
+static const int WIDGETS[] = { L_MENU, L_WINDOWS, L_TRAY, L_DESKS, L_BAT, L_NET, L_SND, L_KBD, L_MUSIC, L_CLIP, L_OSK, L_CLOCK };
 #define N_WIDGETS ((int) (sizeof WIDGETS / sizeof WIDGETS[0]))
 static const char *widget_name(int kind)
 {
@@ -975,6 +995,7 @@ static const char *widget_name(int kind)
     case L_KBD:     return _("Keyboard");
     case L_MUSIC:   return _("Music");
     case L_CLIP:    return _("Clipboard");
+    case L_OSK:     return _("On-screen keyboard");
     case L_BAT:     return _("Battery");
     case L_CLOCK:   return _("Clock");
     default:        return "";
@@ -1445,6 +1466,7 @@ static const char *widget_icon(int kind)
     case L_KBD:     return "slynxsys-input";
     case L_MUSIC:   return "slynxbar-music";
     case L_CLIP:    return "slynxbar-clipboard";
+    case L_OSK:     return "slynxbar-keyboard";
     default:        return "slynxbar";
     }
 }
@@ -1641,7 +1663,7 @@ static void widget_block(SysForm *f, int kind, SxWidget *beside)
 {
     SxWindow *win = form_window(f);
     char name[96];
-    snprintf(name, sizeof name, "%s%s", widget_name(kind), kind == L_CLOCK ? "/slynxcal" : kind == L_MENU ? "/slynxnav" : kind == L_CLIP ? "/slynxclip" : kind == L_MUSIC ? "/slynxmpw" : "");
+    snprintf(name, sizeof name, "%s%s", widget_name(kind), kind == L_CLOCK ? "/slynxcal" : kind == L_MENU ? "/slynxnav" : kind == L_CLIP ? "/slynxclip" : kind == L_MUSIC ? "/slynxmpw" : kind == L_OSK ? "/slynxkbd" : "");
     SxWidget *stack[2] = { sys_name_new(win, name), beside };
     form_indent(f, 0);
     form_beside(f, sys_icon_new(win, widget_icon(kind), 40), stack, beside ? 2 : 1);
@@ -1658,7 +1680,7 @@ static SxWidget *widget_link(SysForm *f, const char *label, const char *page)
 /* the Widgets tab, in this order (the open windows' settings are on the Bars tab, for all bars) */
 static void build_widgets(SysForm *f)
 {
-    static const int ORDER[] = { L_MENU, L_TRAY, L_CLOCK, L_DESKS, L_CLIP, L_MUSIC, L_BAT, L_NET, L_SND, L_KBD };
+    static const int ORDER[] = { L_MENU, L_TRAY, L_CLOCK, L_DESKS, L_CLIP, L_MUSIC, L_BAT, L_NET, L_SND, L_KBD, L_OSK };
     form_column(f, 0);
     for (unsigned k = 0; k < sizeof ORDER / sizeof ORDER[0]; k++) {
         int kind = ORDER[k];
@@ -1676,6 +1698,7 @@ static void build_widgets(SysForm *f)
         case L_NET:   widget_block(f, kind, widget_link(f, N_("Network…"), "system/network")); break;
         case L_SND:   widget_block(f, kind, widget_link(f, N_("Sound…"), "system/sound")); break;
         case L_KBD:   widget_block(f, kind, widget_link(f, N_("Input…"), "system/input")); break;
+        case L_OSK:   widget_block(f, kind, widget_link(f, N_("slynxkbd…"), "desktop/programs/slynxkbd")); break;
         case L_MUSIC:                   /* with two players: this one whenever it is there (or the music menu) */
             widget_block(f, kind, widget_link(f, N_("Keys…"), "system/keys"));
             form_setting_toggle(f, N_("Buttons on the bar"), "bar", "music-buttons", 0);
@@ -1898,6 +1921,7 @@ static const SysTab PROGRAM_TABS[] = {
     { "slynxmail", &page_mail, NULL },
     { "slynxshot", &page_shot, NULL },
     { "slynxlock", &page_lock, NULL },
+    { "slynxkbd", &page_osk, NULL },
 #ifndef SLYNX_NO_KEYRING                /* -Dkeyring=disabled: no vault */
     { "slynxvault", &page_vault, NULL },
 #endif

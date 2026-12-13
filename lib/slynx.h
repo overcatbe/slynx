@@ -942,6 +942,9 @@ SxWindow *sx_popup_new(SxApp *app, int x, int y, int width, int height, SxPaint 
  * least 4 px); and a box moved into it */
 void sx_screen_area(SxApp *app, int px, int py, int *x, int *y, int *w, int *h);
 void sx_fit_on_screen(SxApp *app, int px, int py, int *x, int *y, int width, int height);
+/* the main monitor (XRandR's primary; else the first; else the whole screen), all of it: where
+ * the bar is */
+void sx_main_monitor(SxApp *app, int *x, int *y, int *w, int *h);
 /* a bubble: no frame like a popup, but it takes neither mouse nor keyboard (a notification) */
 SxWindow *sx_bubble_new(SxApp *app, int x, int y, int width, int height, SxPaint paint, SxLayout layout,
                         void *data);

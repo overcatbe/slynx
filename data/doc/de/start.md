@@ -34,6 +34,10 @@ Wenn du trotzdem eine Leiste haben willst (oder bis zu vier, an jedem Rand), sch
   **×** oder **Alt+F4** schließt.
 - **Alt+Tab** geht zum Fenster davor; gehalten zeigt es alle Fenster dieser Arbeitsfläche, jedes
   mit einer Vorschau.
+- **Zwei Monitore oder mehr**: Eine Arbeitsfläche reicht über alle. Ein Fenster maximiert, geht ins
+  Vollbild, nimmt eine Hälfte (Super+← / →) und rastet auf dem Monitor ein, auf dem es ist; ein neues
+  öffnet sich auf dem Monitor unter der Maus. Eine Kachel-Vorlage gilt auf jedem Monitor. slynxbar
+  sitzt auf dem Hauptmonitor (dem primären von xrandr); steckst du einen ab, kommen seine Fenster herüber.
 
 ## Einstellungen
 

@@ -3,6 +3,33 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.2.7
+
+- **Two monitors or more** (one X screen, as NVIDIA's driver and xrandr set them up): slynx-wm and
+  slynxbar knew only the whole screen, so a maximised window spread over both and the bar ran across
+  both. Now one workspace still spans them all, but a window maximises, goes fullscreen, takes a half
+  (Super+← / →) and snaps at an edge on the monitor it's on (the seam between two is crossed, not
+  snapped at); a new window opens on the monitor under the mouse, a dialog over its window. A tiling
+  template counts on every monitor: each has the template's zones, a window is dragged into a zone
+  on either, and the programs a template starts land on the main monitor. slynxbar sits on the main
+  monitor (xrandr's primary) and keeps room only there. Unplug a monitor and its windows come over to
+  the others (zones into the same zone); the bar follows a new primary.
+- **slynxkbd, an on-screen keyboard** (off until switched on: slynxsys → Programs → slynxkbd). Along
+  the bottom of the main monitor, above a bar there, in the theme's colours; windows make room for
+  it. It never takes the focus: the keys go to the window you type in (XTest), in the layout in use,
+  and show what they type (us, Greek, your own; it follows a switch). Shift, Ctrl, Alt, AltGr and
+  Super are sticky (once: the next key, twice: kept). Shown and hidden by slynxbar's new keyboard
+  button (Widgets → On-screen keyboard), a swipe up from the touch handle (which then sits above it),
+  or its ⌄ key. Three sizes. Not on the lock screen. Needs libxkbcommon (stock everywhere).
+- **slynxsys → Server → Remote machines** shows what ssh will really use for each machine (`ssh -G`:
+  user, address, port, key), so a `User` from `Host *`, wildcard blocks, `Match` and `Include` count
+  as they do for ssh. A `Host` line with several names shows each of them (it was left out).
+- **slynxterm links**: the one under the mouse is underlined (the hand pointer), also an address
+  that runs on over lines slynxterm wrapped itself. OSC 8 links (`ls --hyperlink`, gcc, git,
+  systemd: text that stands for an address) work: underlined, their real address in a tip, opened
+  with Ctrl+click like the others, but only http(s), mailto and files on this machine
+  (`file://thishost/…`). Kept in the cells without making them bigger.
+
 ## 0.2.6
 
 - **The harmony wheel is a disc**, as colour wheels usually are: the hue round, white in the middle,

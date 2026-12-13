@@ -126,7 +126,10 @@ Ein Fenster, eine Shell, keine Tabs. Farben, Schrift und was der Rechtsklick tut
 in slynxsys einstellbar) und kopiert und fügt ein wie andere X-Programme: mit der Maus auswählen, mit
 der mittleren Taste einfügen, oder Strg+Umschalt+C und Strg+Umschalt+V. Strg+Umschalt+F sucht im
 Verlauf, Strg+Klick öffnet eine Adresse (http, https, www) im Browser, und Strg+Plus, Strg+Minus und
-Strg+0 machen die Schrift größer, kleiner und wieder wie vorher.
+Strg+0 machen die Schrift größer, kleiner und wieder wie vorher. Ein Link unter der Maus wird
+unterstrichen, auch einer, der über mehrere Zeilen geht, und die Links, die Programme ausgeben
+(`ls --hyperlink`, gcc, git: Text, der für eine Adresse steht), zeigen ihre echte Adresse daneben;
+Strg+Klick öffnet auch die, aber nur für den Browser, die Mail oder eine Datei auf diesem Rechner.
 
 `slynxterm -d folder` startet in diesem Ordner, `slynxterm -e command` führt darin einen Befehl aus. Wo ein neues
 startet, sagt Startet in (Persönlicher Ordner, Desktop oder ein Ordner von dir); in einem Ordner geöffnet
@@ -455,6 +458,22 @@ Passwörter bleiben nie: Was ein Passwortmanager als Passwort markiert, geht mit
 Wenn du willst, merkt es sich die zuletzt kopierten Texte, nur im Speicher, nie auf der Platte: Schalte das ein in
 [slynxsys → slynxbar → Elemente → Zwischenablage](page:desktop/programs/slynxbar/Widgets). slynxcontrol zeigt sie dann,
 ein Klick kopiert einen wieder.
+
+## slynxkbd: eine Tastatur auf dem Bildschirm
+
+Für einen Touchscreen oder eine kaputte Taste. Aus, bis du sie in
+[slynxsys → Programme → slynxkbd](page:desktop/programs/slynxkbd) einschaltest, dort auch ihre Größe.
+Dann zeigen und verstecken sie die Tastatur-Taste von slynxbar (unter Widgets hinzufügen), ein
+Wischen nach oben vom Touch-Griff oder ihre eigene ⌄-Taste.
+
+Sie sitzt am unteren Rand des Hauptmonitors, über einer Leiste dort, in den Farben des Themes, und
+Fenster machen ihr Platz. Sie nimmt nie den Fokus: Eine Taste geht an das Fenster, in dem du tippst,
+wie von der echten Tastatur, in deinem Layout (us, Griechisch, dein eigenes), und die Tasten zeigen,
+was sie tippen. Umschalt, Strg, Alt, AltGr und ◆ (Super) bleiben gedrückt: einmal tippen für die
+nächste Taste, zweimal zum Festhalten, noch einmal zum Loslassen. Eine gehaltene Taste wiederholt sich.
+
+Nicht dabei: Wortvorschläge, Wischen von Wörtern und der Sperrbildschirm (er behält Tastatur und Maus
+für sich).
 
 ## slynx-keyring: die Geheimnisse deiner Programme
 

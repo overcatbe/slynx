@@ -31,6 +31,7 @@
 #define _XOPEN_SOURCE 700
 #include "slynx.h"
 #include <X11/Xatom.h>
+#include <X11/cursorfont.h>
 #include <X11/keysym.h>
 #include <errno.h>
 #include <poll.h>
@@ -41,6 +42,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/ioctl.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -49,7 +51,8 @@
 #include <wchar.h>
 
 /* ---- a cell: one character and how it looks ---- */
-enum { A_BOLD = 1, A_ITALIC = 2, A_UNDER = 4, A_REVERSE = 8, A_DIM = 16, A_STRIKE = 32 };
+enum { A_BOLD = 1, A_ITALIC = 2, A_UNDER = 4, A_REVERSE = 8, A_DIM = 16, A_STRIKE = 32,
+       A_WRAP = 64 };               /* A_WRAP: on a line's last cell, the line went on (we wrapped it) */
 #define COL_DEFAULT 0x01000000u     /* the terminal's own fg / bg */
 #define COL_RGB 0x02000000u         /* | 0xRRGGBB */
 /* otherwise 0 … 255: the xterm palette */
@@ -58,8 +61,11 @@ typedef struct {
     uint32_t ch;                    /* a Unicode code point; 0 = empty; WIDE_TAIL = 2nd half of a wide one */
     uint32_t fg, bg;
     uint8_t attr;
+    uint8_t link_hi;                /* an OSC 8 link it belongs to: (link_hi << 16) | link_lo, 0 none */
+    uint16_t link_lo;               /* (in the padding after attr: a cell is no bigger for it) */
     uint32_t comb;                  /* a combining mark on it (é as e + ◌́), drawn over it; 0 none */
 } Cell;
+#define CELL_LINK(c) ((uint32_t) (c)->link_hi << 16 | (c)->link_lo)
 #define WIDE_TAIL 0xFFFFFFFFu
 
 typedef struct {
@@ -67,6 +73,7 @@ typedef struct {
     uint32_t fg, bg;
     uint8_t attr;
     uint8_t g[2], gl;               /* G0 / G1: 1 the line drawing set (ESC ( 0), else ASCII; gl: which is in use (SO / SI) */
+    uint32_t link;                  /* OSC 8: the link what's written now belongs to, 0 none */
 } Pen;                              /* where we write, in which colours and character set */
 
 
@@ -100,6 +107,7 @@ typedef struct {
     int csi_len;
     char osc[1024];
     int osc_len;
+    int osc_over;                   /* it was longer than osc[]: cut (an OSC 8 address is then no link) */
     /* the title: what runs in front ("ssh user@host", "mc /mnt/hd"), or the title set with OSC */
     int title_prog;                 /* the setting: show the program in front (on unless switched off) */
     char shell_title[256];          /* OSC 0/2 while the shell itself was in front ("" none yet) */
@@ -167,7 +175,7 @@ static Cell *line(int y)
 
 static Cell blank(void)
 {
-    return (Cell) { 0, T.cur.fg & COL_DEFAULT ? COL_DEFAULT : T.cur.fg, T.cur.bg, 0, 0 };
+    return (Cell) { .ch = 0, .fg = T.cur.fg & COL_DEFAULT ? COL_DEFAULT : T.cur.fg, .bg = T.cur.bg };
 }
 
 static void clear_cells(Cell *c, int n)
@@ -537,12 +545,14 @@ static void put_char(uint32_t ch)
         return;
     }
     if (T.wrapnext && T.mode_wrap) {
+        line(T.cur.y)[T.cols - 1].attr |= A_WRAP;      /* it goes on below: one line, for links */
         T.cur.x = 0;
         newline();
     }
     T.wrapnext = 0;
     if (T.cur.x + w > T.cols) {     /* a wide char that doesn't fit: next line */
         if (T.mode_wrap) {
+            line(T.cur.y)[T.cols - 1].attr |= A_WRAP;
             T.cur.x = 0;
             newline();
         } else {
@@ -553,9 +563,12 @@ static void put_char(uint32_t ch)
     if (T.mode_insert)
         memmove(&l[T.cur.x + w], &l[T.cur.x], sizeof(Cell) * (T.cols - T.cur.x - w));
     T.last_ch = ch;
-    l[T.cur.x] = (Cell) { ch, T.cur.fg, T.cur.bg, T.cur.attr, 0 };
-    if (w == 2)
-        l[T.cur.x + 1] = (Cell) { WIDE_TAIL, T.cur.fg, T.cur.bg, T.cur.attr, 0 };
+    l[T.cur.x] = (Cell) { .ch = ch, .fg = T.cur.fg, .bg = T.cur.bg, .attr = T.cur.attr,
+                          .link_hi = (uint8_t) (T.cur.link >> 16), .link_lo = (uint16_t) T.cur.link };
+    if (w == 2) {
+        l[T.cur.x + 1] = l[T.cur.x];
+        l[T.cur.x + 1].ch = WIDE_TAIL;
+    }
     if (T.cur.x + w >= T.cols)
         T.wrapnext = 1;
     else
@@ -696,6 +709,43 @@ static void title_tick(SxApp *a, void *data)
     sx_after(a, 1000, title_tick, NULL);
 }
 
+/* ---- OSC 8 links (ls --hyperlink, gcc, git …): text that stands for an address. Each address gets
+ * a number (24 bits, counted up, never 0) kept in the cells it covers; the addresses themselves in
+ * a table of LINKS. One that fell out of the table is no link any more: never someone else's */
+#define LINKS 8192
+static struct {
+    uint32_t id;
+    char *uri;
+} LINK[LINKS];
+static uint32_t LINK_NEXT = 1;
+
+static uint32_t link_add(const char *uri)
+{
+    for (uint32_t k = 1; k <= 8 && k < LINK_NEXT; k++) {    /* the same as one just before (ls: a file twice) */
+        const typeof(LINK[0]) *e = &LINK[(LINK_NEXT - k) % LINKS];
+        if (e->id == LINK_NEXT - k && e->uri && !strcmp(e->uri, uri))
+            return e->id;
+    }
+    char *copy = strdup(uri);
+    if (!copy)
+        return 0;
+    uint32_t id = LINK_NEXT;
+    LINK_NEXT = LINK_NEXT >= 0xFFFFFF ? 1 : LINK_NEXT + 1;
+    typeof(LINK[0]) *e = &LINK[id % LINKS];
+    free(e->uri);
+    e->uri = copy;
+    e->id = id;
+    return id;
+}
+
+static const char *link_uri(uint32_t id)
+{
+    if (!id)
+        return NULL;
+    const typeof(LINK[0]) *e = &LINK[id % LINKS];
+    return e->id == id ? e->uri : NULL;
+}
+
 static void osc(void)
 {
     T.osc[T.osc_len] = 0;
@@ -714,6 +764,13 @@ static void osc(void)
         update_title();
     } else if (num == 133) {
         sug_mark(arg);                  /* bash's prompt marks: suggestions as you type */
+    } else if (num == 8) {              /* OSC 8 ; params ; address: a link begins; an empty address ends it */
+        const char *uri = strchr(arg, ';');
+        uri = uri ? uri + 1 : "";
+        int ok = *uri && !T.osc_over;   /* a cut address would be a wrong one */
+        for (const char *s = uri; ok && *s; s++)
+            ok = (unsigned char) *s > ' ' && *s != 0x7f;
+        T.cur.link = ok ? link_add(uri) : 0;
     } else if ((num == 10 || num == 11) && !strcmp(arg, "?")) {
         /* programs ask for our colours (to pick theirs): answer like xterm */
         uint32_t c = num == 10 ? T.def_fg : T.def_bg;
@@ -1023,7 +1080,7 @@ static void esc(unsigned char c)
     T.state = S_GROUND;
     switch (c) {
     case '[': T.state = S_CSI; T.csi_len = 0; break;
-    case ']': T.state = S_OSC; T.osc_len = 0; break;
+    case ']': T.state = S_OSC; T.osc_len = 0; T.osc_over = 0; break;
     case 'P': T.state = S_DCS; break;                   /* device control strings: skipped */
     case '(': T.state = S_G0; break;                    /* a character set for G0 / G1 next */
     case ')': T.state = S_G1; break;
@@ -1080,8 +1137,11 @@ static void control(unsigned char c)
     }
 }
 
+static unsigned CHANGED;                 /* counts what came from the shell: a link under the mouse found before is stale */
+
 static void feed(const unsigned char *buf, size_t n)
 {
+    CHANGED++;
     for (size_t i = 0; i < n; i++) {
         unsigned char c = buf[i];
         switch (T.state) {
@@ -1105,6 +1165,7 @@ static void feed(const unsigned char *buf, size_t n)
             if (c == '\a') { osc(); T.state = S_GROUND; }
             else if (c == 0x1b) T.state = S_OSC_ESC;
             else if (T.osc_len < (int) sizeof T.osc - 1) T.osc[T.osc_len++] = (char) c;
+            else T.osc_over = 1;
             continue;
         case S_OSC_ESC: osc(); T.state = S_GROUND; if (c != '\\') esc(c); continue;
         case S_DCS: if (c == 0x1b) T.state = S_DCS_ESC; continue;
@@ -1271,7 +1332,7 @@ static void resize_grid(int cols, int rows)
         return;
     Cell *ns = calloc((size_t) cols * rows, sizeof(Cell)), *na = calloc((size_t) cols * rows, sizeof(Cell));
     for (int i = 0; i < cols * rows; i++)
-        ns[i] = na[i] = (Cell) { 0, COL_DEFAULT, COL_DEFAULT, 0, 0 };
+        ns[i] = na[i] = (Cell) { .ch = 0, .fg = COL_DEFAULT, .bg = COL_DEFAULT };
     if (T.screen) {
         /* keep the bottom of the old screen (where the cursor usually is); lines that fall off the
          * top go to the scrollback */
@@ -1662,6 +1723,8 @@ static void tell_opaque(SxWindow *w, int argb)
     }
 }
 
+static int in_hover(int x, int ay);     /* the link under the mouse (further down, with the links) */
+
 static void paint(SxWindow *w, SxCanvas *c, void *data)
 {
     (void) data;
@@ -1693,7 +1756,7 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
             memcpy(with_sug, l, sizeof *l * (size_t) T.cols);
             for (int i = 0; i < SUG.n && T.cur.x + i < T.cols; i++) {
                 Cell *c = &with_sug[T.cur.x + i];
-                *c = (Cell) { SUG.cp[i], 8, c->bg, 0, 0 };      /* bright black: the quiet one */
+                *c = (Cell) { .ch = SUG.cp[i], .fg = 8, .bg = c->bg };      /* bright black: the quiet one */
             }
             l = with_sug;
         }
@@ -1741,7 +1804,7 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
                     cfg = (cfg >> 1) & 0x7f7f7f;
                 int ink = cell->ch && cell->ch != ' ';
                 XftFont *cf = !ink ? NULL : drawn_art(cell->ch) ? BOX_FONT : font_for(cell->ch, cell->attr);
-                int cl = cell->attr & (A_UNDER | A_STRIKE);
+                int cl = (cell->attr & (A_UNDER | A_STRIKE)) | (in_hover(x, ay) ? A_UNDER : 0);   /* the link under the mouse */
                 if (x > start) {
                     /* a blank cell joins any run with its background; ink must match the run's */
                     int same = cbg == bg && cl == lines && (!ink || !font || (cf == font && cfg == fg));
@@ -2293,33 +2356,136 @@ static int is_word(uint32_t ch)
     return ch && ch != ' ' && !strchr("\"'`()[]{}<>|;,", (int) (ch < 128 ? ch : 'a'));
 }
 
-/* ---- links: Ctrl + click opens the address under the mouse (xdg-open) ---- */
+/* ---- links: the one under the mouse underlined (an OSC 8 one says its address in a tip), Ctrl +
+ * click opens it (xdg-open). A link goes on over lines slynxterm wrapped itself (A_WRAP on a line's
+ * last cell), never over a line that just ends at the edge ---- */
 static int url_char(uint32_t ch)
 {
     return ch == WIDE_TAIL || (ch > ' ' && ch != 0x7F && (ch >= 128 || !strchr("\"'<>`{}|\\^", (int) ch)));
 }
 
-/* the address under (px, py): http://, https://, file:// or www. up to the next blank, without
- * what closes a sentence after it (. , ; : ! ? and a ) or ] it didn't open); one line only, a
- * wrapped address counts to the line's end. Opened: 1; no address there: 0 (a normal click) */
-static int open_link(int px, int py)
+#define LINK_LINES 8                    /* how many wrapped lines one link may run over, up and down */
+typedef struct {
+    int a0, x0, a1, x1;                 /* from absolute row a0, column x0 to a1, x1 (both in) */
+} Span;
+
+typedef struct {
+    int ay, x;
+    const Cell *c;
+} JCell;
+
+/* line ay's last cell says it goes on below */
+static int wraps(int ay)
+{
+    int lw;
+    const Cell *l = line_abs(ay, &lw);
+    return l && lw > 0 && (l[lw - 1].attr & A_WRAP);
+}
+
+/* the cells of the lines that are one with row ay (wrapped), in reading order; how many, -1 no memory */
+static int joined(int ay, JCell **out)
+{
+    int a = ay, b = ay, lw;
+    while (a > 0 && ay - a < LINK_LINES && wraps(a - 1))
+        a--;
+    while (b - ay < LINK_LINES && wraps(b) && line_abs(b + 1, &lw))
+        b++;
+    int total = 0;
+    for (int r = a; r <= b; r++)
+        if (line_abs(r, &lw))
+            total += lw;
+    JCell *j = malloc(sizeof *j * (size_t) (total > 0 ? total : 1));
+    if (!j)
+        return -1;
+    int n = 0;
+    for (int r = a; r <= b; r++) {
+        const Cell *l = line_abs(r, &lw);
+        for (int x = 0; l && x < lw; x++)
+            j[n++] = (JCell) { r, x, &l[x] };
+    }
+    *out = j;
+    return n;
+}
+
+/* cells i0 … i1 of a joined row as UTF-8 (*s), where each starts in it (*at); the length, -1 no memory */
+static int jtext(const JCell *j, int i0, int i1, char **s, int **at)
+{
+    int n = i1 - i0 + 1;
+    *s = malloc((size_t) n * 4 + 1);
+    *at = malloc(sizeof(int) * (size_t) (n + 1));
+    if (!*s || !*at) {
+        free(*s), free(*at);
+        return -1;
+    }
+    int len = 0;
+    for (int i = 0; i < n; i++) {
+        (*at)[i] = len;
+        uint32_t ch = j[i0 + i].c->ch;
+        if (ch != WIDE_TAIL)
+            len += cell_utf8(ch ? ch : ' ', *s + len);
+    }
+    (*at)[n] = len;
+    (*s)[len] = 0;
+    return len;
+}
+
+/* the link at (px, py): where it runs (*sp) and its address (*url, malloc'd); *osc8: an OSC 8 one.
+ * A written one: http://, https://, file:// or www. up to the next blank, without what closes a
+ * sentence after it (. , ; : ! ? and a ) or ] it didn't open). 1: there is one */
+static int link_at(int px, int py, Span *sp, char **url, int *osc8)
 {
     int cx, cy, lw;
     cell_at(px, py, &cx, &cy);
-    const Cell *l = line_abs(abs_row(cy), &lw);
-    if (!l || cx >= lw || !url_char(l[cx].ch))
+    int ay = abs_row(cy);
+    const Cell *l = line_abs(ay, &lw);
+    if (!l || cx >= lw)
         return 0;
-    int a = cx, b = cx;
-    while (a > 0 && url_char(l[a - 1].ch))
+    JCell *j;
+    int n = joined(ay, &j);
+    if (n <= 0)
+        return 0;
+    int ci = 0;
+    while (ci < n && !(j[ci].ay == ay && j[ci].x == cx))
+        ci++;
+    int found = 0;
+    uint32_t id = ci < n ? CELL_LINK(j[ci].c) : 0;
+    if (ci == n) {
+        free(j);
+        return 0;
+    }
+    if (id) {                           /* OSC 8: the cells with its number, its address from the table */
+        const char *u = link_uri(id);
+        if (u) {
+            int i0 = ci, i1 = ci;
+            while (i0 > 0 && CELL_LINK(j[i0 - 1].c) == id)
+                i0--;
+            while (i1 < n - 1 && CELL_LINK(j[i1 + 1].c) == id)
+                i1++;
+            *sp = (Span) { j[i0].ay, j[i0].x, j[i1].ay, j[i1].x };
+            *url = strdup(u);
+            *osc8 = 1;
+            found = *url != NULL;
+        }
+        free(j);
+        return found;
+    }
+    if (!url_char(j[ci].c->ch)) {
+        free(j);
+        return 0;
+    }
+    int a = ci, b = ci;
+    while (a > 0 && url_char(j[a - 1].c->ch))
         a--;
-    while (b < lw - 1 && url_char(l[b + 1].ch))
+    while (b < n - 1 && url_char(j[b + 1].c->ch))
         b++;
     char *s;
     int *at;                                /* where each cell starts in s */
-    int len = cells_text(l, a, b, &s, &at);
-    if (len < 0)
+    int len = jtext(j, a, b, &s, &at);
+    if (len < 0) {
+        free(j);
         return 0;
-    int click = at[cx - a];
+    }
+    int click = at[ci - a];
     static const char *const START[] = { "https://", "http://", "file://", "www." };
     int start = -1, skip = 0;               /* the last address that starts at or before the click */
     for (int i = 0; i <= click && i < len; i++)
@@ -2354,20 +2520,105 @@ static int open_link(int px, int py)
         }
         break;
     }
-    int ok = start >= 0 && end > start + skip && click < end;
-    if (ok) {
+    found = start >= 0 && end > start + skip && click < end;
+    if (found) {
+        int k0 = a, k1 = b;                 /* its cells: from the one it starts in to the last before end */
+        while (k0 < b && at[k0 - a] < start)
+            k0++;
+        while (k1 > k0 && at[k1 - a] >= end)
+            k1--;
+        *sp = (Span) { j[k0].ay, j[k0].x, j[k1].ay, j[k1].x };
         s[end] = 0;
         size_t sz = (size_t) (end - start) + 9;
-        char *url = malloc(sz);
-        if (url) {
-            snprintf(url, sz, "%s%s", skip == 4 ? "https://" : "", s + start);
-            char *argv[] = { "xdg-open", url, NULL };
-            sx_spawn(argv, NULL);
-            free(url);
-        }
+        *url = malloc(sz);
+        if (*url)
+            snprintf(*url, sz, "%s%s", skip == 4 ? "https://" : "", s + start);
+        *osc8 = 0;
+        found = *url != NULL;
     }
-    free(s), free(at);
-    return ok;
+    free(s), free(at), free(j);
+    return found;
+}
+
+/* an address to xdg-open. An OSC 8 one comes from whatever printed it: only for a browser, mail, or
+ * a file on this machine (ls --hyperlink writes file://thishost/path) */
+static void open_url(const char *url, int osc8)
+{
+    char buf[1200];
+    if (osc8 && !strncasecmp(url, "file://", 7)) {
+        const char *host = url + 7, *path = strchr(host, '/');
+        char me[256] = "";
+        gethostname(me, sizeof me - 1);
+        size_t hl = path ? (size_t) (path - host) : 0;
+        if (!path || !(hl == 0 || (hl == 9 && !strncasecmp(host, "localhost", 9)) ||
+                       (*me && hl == strlen(me) && !strncasecmp(host, me, hl))))
+            return;                         /* a file on another machine: not ours to open */
+        snprintf(buf, sizeof buf, "file://%s", path);
+        url = buf;
+    } else if (osc8 && strncasecmp(url, "http://", 7) && strncasecmp(url, "https://", 8) &&
+               strncasecmp(url, "mailto:", 7)) {
+        return;
+    }
+    char *argv[] = { "xdg-open", (char *) url, NULL };
+    sx_spawn(argv, NULL);
+}
+
+/* Ctrl + click: the link there opened, 1; none there: 0 (a normal click) */
+static int open_link(int px, int py)
+{
+    Span sp;
+    char *url = NULL;
+    int osc8 = 0;
+    if (!link_at(px, py, &sp, &url, &osc8))
+        return 0;
+    open_url(url, osc8);
+    free(url);
+    return 1;
+}
+
+/* the link under the mouse: underlined, the hand; found again when the mouse moves */
+static struct {
+    int on;
+    Span s;
+    unsigned changed;                   /* CHANGED when found: new output makes it stale */
+    int view_off;                       /* scrolled since: stale too */
+} HOV;
+static Cursor HAND;
+
+static int in_hover(int x, int ay)
+{
+    if (!HOV.on || HOV.changed != CHANGED || HOV.view_off != T.view_off || !T.view->hover)
+        return 0;
+    return (ay > HOV.s.a0 || (ay == HOV.s.a0 && x >= HOV.s.x0)) && (ay < HOV.s.a1 || (ay == HOV.s.a1 && x <= HOV.s.x1));
+}
+
+static void hover_at(SxWidget *wd, int x, int y)
+{
+    Span sp;
+    char *url = NULL;
+    int osc8 = 0, on = link_at(x, y, &sp, &url, &osc8);
+    int same = on == HOV.on && (!on || (!memcmp(&sp, &HOV.s, sizeof sp) && HOV.changed == CHANGED &&
+                                        HOV.view_off == T.view_off));
+    if (!same) {
+        HOV.on = on;
+        if (on)
+            HOV.s = sp;
+        HOV.changed = CHANGED;
+        HOV.view_off = T.view_off;
+        if (!HAND)
+            HAND = XCreateFontCursor(T.app->dpy, XC_hand2);
+        if (on)
+            XDefineCursor(T.app->dpy, T.win->win, HAND);
+        else
+            XUndefineCursor(T.app->dpy, T.win->win);
+        sx_widget_redraw(wd);
+    }
+    if (on && osc8) {                   /* its text can say anything: the real address beside it */
+        int cx, cy;
+        cell_at(x, y, &cx, &cy);
+        sx_tip(wd, wd->x + T.pad + cx * T.cw, wd->y + T.pad + cy * T.ch, T.cw, T.ch, url);
+    }
+    free(url);
 }
 
 static void show_menu(void);            /* the right-click menu, further down */
@@ -2530,7 +2781,7 @@ static void view_release(SxWidget *wd, int x, int y, int inside)
 /* the mouse moving with no button held: told to a program that asked for every move (1003) */
 static void view_motion(SxWidget *wd, int x, int y)
 {
-    (void) wd;
+    hover_at(wd, x, y);                 /* a link under it: underlined, the hand */
     if (T.mouse != 1003 || T.mouse_btn >= 0)
         return;
     int cx, cy;

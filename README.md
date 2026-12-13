@@ -21,6 +21,12 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.2.7:**
+> - **Two monitors or more**: the bar on the main one; maximise, halves, snapping, tiling and new windows per monitor
+> - **slynxkbd**, an **on-screen keyboard** in your theme and layout (off until you switch it on)
+> - **slynxterm**: links underlined under the mouse, over wrapped lines, and `ls --hyperlink` links
+> - **Remote machines** show what ssh will really use
+>
 > **New in 0.2.6:**
 > - **The harmony wheel is a disc**: white in the middle, and a brightness bar beside it
 >
@@ -181,7 +187,7 @@ fine.
 To build (all stock Slackware packages):
 
 - X: `libX11` `libXext` `libXi` `libXrender` `libXft` `libXcomposite` `libXdamage` `libXfixes`
-  `libXpresent` `libXrandr` `libXtst` `libXScrnSaver` `libxkbfile` `fontconfig`
+  `libXpresent` `libXrandr` `libXtst` `libXScrnSaver` `libxkbfile` `libxkbcommon` `fontconfig`
 - pictures: `libpng` `libjpeg-turbo` `libwebp`
 - the rest: `dbus` `pulseaudio` (its library), `sqlite` `openssl` `qrencode` `parted`
   `libarchive` `keyutils` `libnetfilter_queue` `pam`

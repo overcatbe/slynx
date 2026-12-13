@@ -13,6 +13,7 @@
  * goes into ~/.ssh/config (Host, HostName, User, Port, IdentityFile). */
 #define _GNU_SOURCE
 #include "../sys.h"
+#include "../remote.h"
 #include <fcntl.h>
 #include <limits.h>
 #include <strings.h>
@@ -47,44 +48,58 @@ static struct {
     SxWidget *head, *check, *list, *name, *info, *term, *create, *create2;
 } P;
 
-static void read_config(void)
+/* what ssh will really use for a machine: ssh -G reads the settings (Host *, wildcard blocks,
+ * Match, Include: the first value wins, as for ssh) and connects to nothing. A key of its own comes
+ * back as a full path; ssh's own defaults (~/.ssh/id_*) as they are: those are "ssh's default key" */
+static void ssh_effective(Host *h)
 {
-    P.n = 0;
-    char p[600];
-    snprintf(p, sizeof p, "%s/.ssh/config", getenv("HOME") ? getenv("HOME") : "");
-    FILE *f = fopen(p, "r");
-    if (!f)
-        return;
-    char l[700];
-    Host *cur = NULL;
-    while (fgets(l, sizeof l, f)) {
+    char *argv[] = { "ssh", "-G", "--", h->host, NULL };
+    char *out = NULL;
+    if (sx_run(argv, NULL, NULL, SX_RUN_QUIET, &out) != 0 || !out) {
+        free(out);
+        return;                         /* no ssh, or it didn't like the settings: what the file says */
+    }
+    const char *home = getenv("HOME");
+    size_t hl = home ? strlen(home) : 0;
+    for (char *save = NULL, *l = strtok_r(out, "\n", &save); l; l = strtok_r(NULL, "\n", &save)) {
         char k[32], v[600];
-        if (sscanf(l, " %31s %599[^\n]", k, v) != 2 || k[0] == '#')
+        if (sscanf(l, "%31s %599[^\n]", k, v) != 2)
             continue;
-        size_t n = strlen(v);
-        while (n && (v[n - 1] == ' ' || v[n - 1] == '\r'))
-            v[--n] = 0;
-        if (!strcasecmp(k, "Host")) {
-            cur = NULL;
-            if (strpbrk(v, "*? ") || P.n >= MAXH)
-                continue;               /* patterns and several names: not one machine */
-            cur = &P.h[P.n++];
-            memset(cur, 0, sizeof *cur);
-            snprintf(cur->host, sizeof cur->host, "%.95s", v);
-            snprintf(cur->name, sizeof cur->name, "%.255s", v);
-            cur->port = 22;
-            cur->fd = -1;
-        } else if (cur && !strcasecmp(k, "HostName")) {
-            snprintf(cur->name, sizeof cur->name, "%.255s", v);
-        } else if (cur && !strcasecmp(k, "User")) {
-            snprintf(cur->user, sizeof cur->user, "%.63s", v);
-        } else if (cur && !strcasecmp(k, "Port")) {
-            cur->port = atoi(v);
-        } else if (cur && !strcasecmp(k, "IdentityFile")) {
-            snprintf(cur->key, sizeof cur->key, "%.299s", v);
+        if (!strcmp(k, "user"))
+            snprintf(h->user, sizeof h->user, "%.63s", v);
+        else if (!strcmp(k, "hostname"))
+            snprintf(h->name, sizeof h->name, "%.255s", v);
+        else if (!strcmp(k, "port"))
+            h->port = atoi(v) > 0 ? atoi(v) : 22;
+        else if (!strcmp(k, "identityfile") && !*h->key && strncmp(v, "~/.ssh/id_", 10)) {
+            if (hl && !strncmp(v, home, hl) && v[hl] == '/')    /* shown short: ~/.ssh/… */
+                snprintf(h->key, sizeof h->key, "~%.297s", v + hl);
+            else
+                snprintf(h->key, sizeof h->key, "%.299s", v);
         }
     }
-    fclose(f);
+    free(out);
+}
+
+/* the machines: every Host in ~/.ssh/config and its Includes (remote.c, as the other pages read
+ * them), each with what ssh will use for it */
+static void read_config(void)
+{
+    SshHost sh[MAXH];
+    int n = remote_ssh_hosts(sh, MAXH);
+    P.n = 0;
+    for (int i = 0; i < n && P.n < MAXH; i++) {
+        if (sh[i].name[0] == '-')
+            continue;                   /* never a name ssh could take for an option */
+        Host *cur = &P.h[P.n++];
+        memset(cur, 0, sizeof *cur);
+        snprintf(cur->host, sizeof cur->host, "%.95s", sh[i].name);
+        snprintf(cur->name, sizeof cur->name, "%.255s", *sh[i].address ? sh[i].address : sh[i].name);
+        snprintf(cur->user, sizeof cur->user, "%.63s", sh[i].user);
+        cur->port = 22;
+        cur->fd = -1;
+        ssh_effective(cur);
+    }
 }
 
 static const char *state_word(const Host *h, char *buf, size_t n)

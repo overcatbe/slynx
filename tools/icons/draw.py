@@ -733,6 +733,9 @@ def status_table():
         t[f'slynxbar-battery-{n}-plugged'] = (BODY + ' ' + PLUG_TOP, '', cells, 0)
     t['slynxbar-battery-low'] = (BODY, '', CELLS[0], 1)
     t['slynxbar-clipboard'] = ('M7 5 H25 V29 H7 Z M12 3 H20 V8 H12 Z M11 14 H21 M11 18 H21 M11 22 H17', '', '', 0)
+    # slynxkbd, the on-screen keyboard: a wide board, two rows of keys, the space bar
+    t['slynxbar-keyboard'] = ('M3 9 H29 V23 H3 Z M7 13 H8 M11 13 H12 M15 13 H16 M19 13 H20 M23 13 H24 '
+                              'M9 16 H10 M13 16 H14 M17 16 H18 M21 16 H22 M11 19.5 H21', '', '', 0)
     t['slynxbar-music'] = (NOTE, '', '', 0)
     t['slynxbar-music-none'] = ('', NOTE, '', 0)
     return t

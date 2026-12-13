@@ -156,7 +156,10 @@ theme's. It understands everything a modern terminal program needs
 as set in slynxsys), and copies and pastes like other X programs: select with the mouse, paste with
 the middle button, or use Ctrl+Shift+C and Ctrl+Shift+V. Ctrl+Shift+F finds text in the scrollback,
 Ctrl+click opens an address (http, https, www) in your browser, and Ctrl+plus, Ctrl+minus and
-Ctrl+0 make the text bigger, smaller and as it was.
+Ctrl+0 make the text bigger, smaller and as it was. A link under the mouse is underlined, also one
+that runs on over several lines, and the links programs give (`ls --hyperlink`, gcc, git: text
+that stands for an address) show their real address beside them; Ctrl+click opens those too, but
+only for a browser, mail or a file on this machine.
 
 `slynxterm -d folder` starts in that folder, `slynxterm -e command` runs a command in it.
 
@@ -471,6 +474,21 @@ If you want, it remembers the last copied texts, in memory only, never on disk: 
 [slynxsys → slynxbar → Widgets → Clipboard](page:desktop/programs/slynxbar/Widgets). slynxcontrol then shows them,
 a click copies one again.
 
+## slynxkbd: a keyboard on the screen
+
+For a touch screen, or a key that's broken. Off until you switch it on in
+[slynxsys → Programs → slynxkbd](page:desktop/programs/slynxkbd), with its size. Then slynxbar's
+keyboard button (add it in Widgets), a swipe up from the touch handle, or its own ⌄ key show and
+hide it.
+
+It sits along the bottom of the main monitor, above a bar there, in the theme's colours, and windows
+make room for it. It never takes the focus: a key goes to the window you type in, as from the real
+keyboard, in the layout you use (us, Greek, your own), and the keys show what they type. Shift, Ctrl,
+Alt, AltGr and ◆ (Super) are sticky: tap once for the next key, twice to keep it down, once more to
+let go. A key held down repeats.
+
+Not there: suggested words, swiping words, and the lock screen (it keeps keyboard and mouse to itself).
+
 ## slynx-keyring: your programs' secrets
 
 Works in the background, without a window: where Chromium, Signal and other programs keep their
@@ -561,7 +579,8 @@ turned out wrong is forgotten again.
 In touch mode ([slynxsys → Appearance → Touch](page:desktop/appearance/Touch)) a round handle,
 the size of a fingertip, sits in a bottom corner over every window. A tap opens slynxcontrol (the
 Super key a tablet hasn't got); a long press shows slynxbar, which a finger can't call up from the
-screen's edge. Touch mode off: it's gone.
+screen's edge; a swipe up shows or hides the on-screen keyboard (slynxkbd),
+when it's switched on. Touch mode off: it's gone.
 
 ## AIcoveSX: AI on your own machine
 

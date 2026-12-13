@@ -73,7 +73,7 @@ typedef struct {
     int ws;                             /* a window button: its workspace when it is another one, else -1 */
 } Cell;
 
-enum { K_S, K_PIN, K_TASK, K_TRAY, K_DESK, K_NET, K_SND, K_CLIP, K_DRAWER, K_CLOCK, K_MORE, K_BAT, K_KBD, K_MUSIC };
+enum { K_S, K_PIN, K_TASK, K_TRAY, K_DESK, K_NET, K_SND, K_CLIP, K_DRAWER, K_CLOCK, K_MORE, K_BAT, K_KBD, K_MUSIC, K_OSK };
 enum { HIDE_NEVER, HIDE_MOUSE, HIDE_SMART };
 enum { E_BOTTOM, E_TOP, E_LEFT, E_RIGHT };
 #define MAX_DESKS 8
@@ -90,12 +90,13 @@ static struct {
                                          * its items, centred on its edge, like a dock */
     int len;                            /* its length along the edge now */
     int bx, by, bw, bh;                 /* where it is on the screen (place) */
+    int mx, my, mw, mh;                 /* the monitor it's on: the main one (main_monitor) */
     int show, hide, up;                 /* hide: HIDE_NEVER, HIDE_MOUSE, HIDE_SMART */
     int covered;                        /* slynx-wm: a window lies over our strip */
     LayoutEnt ent[LAYOUT_MAX];          /* what it shows, in its order (layout.c) */
     int n_ent;
     int sh_s, sh_tasks, sh_tray;        /* … so each is on it or not */
-    int sh_desks, sh_net, sh_snd, sh_clip, sh_clock, sh_bat, sh_kbd, sh_music;
+    int sh_desks, sh_net, sh_snd, sh_clip, sh_clock, sh_bat, sh_kbd, sh_music, sh_osk;
     int grouping;                       /* the windows: one button per program */
     int music_buttons;                  /* the music: ⏮ ⏯ ⏹ ⏭ on the bar, beside its title */
     int music_width;                    /* its title's room: 0 none (the icon only), 1 narrow, 2 normal, 3 wide */
@@ -137,6 +138,7 @@ static struct {
     SxWidget *clock;
     Cell *clock_hit;             /* over the clock: a click opens slynxcal, a right click its settings */
     Cell *net, *snd, *clip;             /* the status, drawn by us (status.c tells what) */
+    Cell *osk;                          /* slynxkbd's button: the on-screen keyboard, shown or hidden */
     Cell *bat;                          /* the battery (shown only where there is one) */
     Cell *kbd;                          /* the keyboard layout: the active one's name */
     Cell *music;                        /* the music playing: its icon and "artist – title" */
@@ -345,6 +347,7 @@ static void conf_read(void)
     B.sh_bat = has[L_BAT];
     B.sh_kbd = has[L_KBD];
     B.sh_music = has[L_MUSIC];
+    B.sh_osk = has[L_OSK];
     B.sh_clock = has[L_CLOCK];
     /* the widgets' settings: one for all bars, in bar 1's file (slynxsys → slynxbar → Widgets) */
     B.grouping = sx_setting_bool("bar", "group", 0);
@@ -426,6 +429,8 @@ static void status_paint(Cell *k, SxCanvas *c, const XftColor *bg)
             snprintf(name, sizeof name, "slynxbar-sound-%d", waves);
     } else if (k->kind == K_CLIP) {
         snprintf(name, sizeof name, "slynxbar-clipboard");
+    } else if (k->kind == K_OSK) {
+        snprintf(name, sizeof name, "slynxbar-keyboard");
     } else if (k->kind == K_BAT) {      /* low on battery (slynx-power's warning level): the theme's red */
         const Battery *b = &B.battery;
         int low = sx_setting_int("power", "low-warn", 10, 0, 100);
@@ -471,6 +476,8 @@ static void status_tip(Cell *k, char *out, size_t n)
                      s->percent, s->desc);
     } else if (k->kind == K_CLIP) {
         snprintf(out, n, _("slynxclip keeps what you copied · click: what you copied before"));
+    } else if (k->kind == K_OSK) {
+        snprintf(out, n, _("On-screen keyboard · click: show or hide"));
     } else if (k->kind == K_BAT) {
         const Battery *b = &B.battery;
         char when[64] = "";
@@ -508,7 +515,7 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
     SxApp *a = w->win->app;
     SxTheme *t = &a->theme;
     XftColor bg;
-    if (k->kind == K_NET || k->kind == K_SND || k->kind == K_CLIP || k->kind == K_BAT) {
+    if (k->kind == K_NET || k->kind == K_SND || k->kind == K_CLIP || k->kind == K_BAT || k->kind == K_OSK) {
         bg = t->sidebar;
         if (w->hover || w->pressed) {
             sx_color_mix(a, &t->sidebar, &t->fg, w->pressed ? t->pressed : t->hover, &bg);
@@ -668,7 +675,7 @@ static void cell_motion(SxWidget *w, int x, int y)
     Cell *k = (Cell *) w;
     if (k->kind == K_DESK && B.desk_flyout)
         fly_hover(k->index);
-    if (k->kind == K_NET || k->kind == K_SND || k->kind == K_CLIP || k->kind == K_BAT) {
+    if (k->kind == K_NET || k->kind == K_SND || k->kind == K_CLIP || k->kind == K_BAT || k->kind == K_OSK) {
         char tip[400];
         status_tip(k, tip, sizeof tip);
         sx_tip(w, w->x, w->y, w->w, w->h, tip);
@@ -1125,7 +1132,6 @@ static SxMenu *menu_new(void)
  * under one at the top, beside a standing one; kept on the screen */
 static void beside(SxWidget *cell, int pw, int ph, int gap, int *x, int *y)
 {
-    int sw = DisplayWidth(B.a->dpy, B.a->screen), sh = DisplayHeight(B.a->dpy, B.a->screen);
     int cx = B.bx + cell->x, cy = B.by + cell->y;
     switch (B.edge) {
     case E_TOP:    *x = cx;                  *y = B.by + B.bh + gap; break;
@@ -1133,14 +1139,14 @@ static void beside(SxWidget *cell, int pw, int ph, int gap, int *x, int *y)
     case E_RIGHT:  *x = B.bx - pw - gap;     *y = cy;                break;
     default:       *x = cx;                  *y = B.by - ph - gap;   break;
     }
-    if (*x + pw > sw)
-        *x = sw - pw;
-    if (*y + ph > sh)
-        *y = sh - ph;
-    if (*x < 0)
-        *x = 0;
-    if (*y < 0)
-        *y = 0;
+    if (*x + pw > B.mx + B.mw)          /* on the bar's monitor */
+        *x = B.mx + B.mw - pw;
+    if (*y + ph > B.my + B.mh)
+        *y = B.my + B.mh - ph;
+    if (*x < B.mx)
+        *x = B.mx;
+    if (*y < B.my)
+        *y = B.my;
 }
 
 /* the point at the bar's inner edge by this cell (a tray program puts its own menu there) */
@@ -1928,6 +1934,11 @@ static void cell_press(SxWidget *w, int x, int y, int button)
         clip_menu(w);
         return;
     }
+    if (k->kind == K_OSK && button == Button1) {   /* slynxkbd toggles itself: shown, it closes */
+        char *argv[] = { "slynxkbd", NULL };
+        sx_spawn(argv, NULL);
+        return;
+    }
     if (k->kind == K_KBD && button == Button1) {
         kbd_menu(w);
         return;
@@ -2188,28 +2199,36 @@ static void read_covered(void)
 /* ---- where everything goes ----
  * One bar to an edge (slynxsys sees to it): the whole length of its edge ("full", bar 1 at first),
  * or as long as its items, centred on its edge, like a dock. No bar depends on another. */
+/* the main monitor: the bar's (slynx-wm says when the monitors change: _SLYNX_MONITORS) */
+static void main_monitor(void)
+{
+    sx_main_monitor(B.a, &B.mx, &B.my, &B.mw, &B.mh);
+}
+
 static void place(void)
 {
     int sw = DisplayWidth(B.a->dpy, B.a->screen), sh = DisplayHeight(B.a->dpy, B.a->screen), t = bar_h();
     long strut[12] = { 0 };             /* left, right, top, bottom, then each one's start and end */
-    int edge_len = standing() ? sh : sw;
+    int mx = B.mx, my = B.my, mw = B.mw, mh = B.mh;     /* its edge is the main monitor's */
+    int edge_len = standing() ? mh : mw;
     int l = B.full || B.len <= 0 || B.len > edge_len ? edge_len : B.len, s = (edge_len - l) / 2;
+    /* the room it keeps counts from the screen's edge (EWMH), along its own monitor only */
     switch (B.edge) {
     case E_TOP:
-        B.bx = s, B.by = 0, B.bw = l, B.bh = t;
-        strut[2] = t, strut[8] = s, strut[9] = s + l - 1;
+        B.bx = mx + s, B.by = my, B.bw = l, B.bh = t;
+        strut[2] = my + t, strut[8] = mx + s, strut[9] = mx + s + l - 1;
         break;
     case E_LEFT:
-        B.bx = 0, B.by = s, B.bw = t, B.bh = l;
-        strut[0] = t, strut[4] = s, strut[5] = s + l - 1;
+        B.bx = mx, B.by = my + s, B.bw = t, B.bh = l;
+        strut[0] = mx + t, strut[4] = my + s, strut[5] = my + s + l - 1;
         break;
     case E_RIGHT:
-        B.bx = sw - t, B.by = s, B.bw = t, B.bh = l;
-        strut[1] = t, strut[6] = s, strut[7] = s + l - 1;
+        B.bx = mx + mw - t, B.by = my + s, B.bw = t, B.bh = l;
+        strut[1] = sw - (mx + mw) + t, strut[6] = my + s, strut[7] = my + s + l - 1;
         break;
     default:
-        B.bx = s, B.by = sh - t, B.bw = l, B.bh = t;
-        strut[3] = t, strut[10] = s, strut[11] = s + l - 1;
+        B.bx = mx + s, B.by = my + mh - t, B.bw = l, B.bh = t;
+        strut[3] = sh - (my + mh) + t, strut[10] = mx + s, strut[11] = mx + s + l - 1;
         break;
     }
     sx_window_move(B.win, B.bx, B.by, B.bw, B.bh);
@@ -2258,6 +2277,7 @@ static int ent_len(int i, int cs, int gap)
     case L_NET:     return B.net->base.visible ? cs : 0;
     case L_SND:     return B.snd->base.visible ? cs : 0;
     case L_CLIP:    return B.clip->base.visible ? cs : 0;
+    case L_OSK:     return B.osk->base.visible ? cs : 0;
     case L_BAT:     return B.bat->base.visible ? cs : 0;
     case L_KBD:
         if (!B.kbd->base.visible)
@@ -2358,6 +2378,7 @@ static void place_ent(int i, int pos, int len, int cs, int gap, int thick)
     case L_NET:     put(&B.net->base, pos, cs, cs, thick); break;
     case L_SND:     put(&B.snd->base, pos, cs, cs, thick); break;
     case L_CLIP:    put(&B.clip->base, pos, cs, cs, thick); break;
+    case L_OSK:     put(&B.osk->base, pos, cs, cs, thick); break;
     case L_BAT:     put(&B.bat->base, pos, cs, cs, thick); break;
     case L_KBD:     put(&B.kbd->base, pos, len, cs, thick); break;
     case L_MUSIC:   put(&B.music->base, pos, len, cs, thick); break;
@@ -2429,7 +2450,7 @@ static void layout(SxWindow *w, void *data)
             fixed += len[i] + step;
     }
     int tasks = win >= 0 && B.sh_tasks;
-    int edge = standing() ? DisplayHeight(B.a->dpy, B.a->screen) : DisplayWidth(B.a->dpy, B.a->screen);
+    int edge = standing() ? B.mh : B.mw;
     int inner = 2 * pad + sx_px(B.a, 4);
     int most = (B.full ? full : edge) - inner + step;   /* the most it can be: room for every length and step */
     /* the launchers: as many as fit, leaving the windows room for up to five buttons */
@@ -2673,9 +2694,12 @@ static void poll(SxApp *a, void *data)
         int rx, ry, wx, wy;
         unsigned mask;
         XQueryPointer(a->dpy, a->root, &r, &ch, &rx, &ry, &wx, &wy, &mask);
-        int sw = DisplayWidth(a->dpy, a->screen), sh = DisplayHeight(a->dpy, a->screen);
-        /* how far the pointer is from our edge */
-        int d = B.edge == E_TOP ? ry : B.edge == E_LEFT ? rx : B.edge == E_RIGHT ? sw - 1 - rx : sh - 1 - ry;
+        /* how far the pointer is from our edge (of our monitor; on another one: far) */
+        int on = standing() ? ry >= B.my && ry < B.my + B.mh : rx >= B.mx && rx < B.mx + B.mw;
+        int d = B.edge == E_TOP ? ry - B.my : B.edge == E_LEFT ? rx - B.mx :
+                B.edge == E_RIGHT ? B.mx + B.mw - 1 - rx : B.my + B.mh - 1 - ry;
+        if (!on || d < 0)
+            d = 1 << 20;
         int near = d <= bar_h() + sx_px(a, 20);
         if (!B.up) {
             if (d < EDGE && !game_in_front() && !(mask & (Button1Mask | Button3Mask)))
@@ -2720,6 +2744,11 @@ static void on_other(SxApp *a, XEvent *ev, void *data)
     Atom p = ev->xproperty.atom;
     if (p == atom("_XKB_RULES_NAMES")) {   /* other active layouts (Desktop → Input) */
         read_kbd();
+        return;
+    }
+    if (p == atom("_SLYNX_MONITORS")) {   /* plugged in, out, moved: onto the main one again */
+        main_monitor();
+        place();
         return;
     }
     if (p == bar_atom("_SLYNX_BAR_COVERED")) {
@@ -2811,6 +2840,7 @@ static void status_show(void)
     sx_widget_show(&B.net->base, B.sh_net);
     sx_widget_show(&B.snd->base, B.sh_snd);
     sx_widget_show(&B.clip->base, B.sh_clip && status_clip_running());
+    sx_widget_show(&B.osk->base, B.sh_osk && sx_setting_bool("osk", "enabled", 0));   /* slynxkbd switched on */
     sx_widget_show(&B.bat->base, B.sh_bat && B.has_battery);
     sx_widget_show(&B.kbd->base, B.sh_kbd);
     music_on(B.sh_music);
@@ -2866,6 +2896,10 @@ static void on_settings(SxApp *a, const char *prog, void *data)
     if (!strcmp(prog, "cal")) {         /* 12 or 24 hours */
         B.hours12 = hours12();
         clock_restart();
+        return;
+    }
+    if (!strcmp(prog, "osk")) {         /* slynxkbd switched on or off: its button with it */
+        status_show();
         return;
     }
     if (strcmp(prog, B.prog) && strcmp(prog, "bar"))   /* its own file, or bar 1's: the widgets' for all */
@@ -2963,7 +2997,8 @@ int main(int argc, char **argv)
     Atom mine = atom(sel);
     if (XGetSelectionOwner(B.a->dpy, mine) != None)
         return 0;                       /* it runs already */
-    int sw = DisplayWidth(B.a->dpy, B.a->screen), sh = DisplayHeight(B.a->dpy, B.a->screen);
+    main_monitor();
+    int sw = B.mw, sh = B.mh;
     /* a dock before anyone sees it: mapped first and named after, slynx-wm could take it for a
      * window and frame it (it did, at a login). It shows when it should (poll). Made at its own
      * size from the start (standing: its width, the screen's height): never resized after */
@@ -2989,6 +3024,7 @@ int main(int argc, char **argv)
     B.net = cell_new(K_NET, 0);
     B.snd = cell_new(K_SND, 0);
     B.clip = cell_new(K_CLIP, 0);
+    B.osk = cell_new(K_OSK, 0);
     B.bat = cell_new(K_BAT, 0);
     B.kbd = cell_new(K_KBD, 0);
     B.music = cell_new(K_MUSIC, 0);

@@ -34,6 +34,10 @@ If you'd like a bar anyway (or up to four, at any edge), switch on **slynxbar** 
   **×** or **Alt+F4** closes.
 - **Alt+Tab** goes to the window before; held, it shows all of this workspace's windows with a
   preview each.
+- **Two monitors or more**: one workspace spans them all. A window maximises, goes fullscreen,
+  takes a half (Super+← / →) and snaps on the monitor it's on; a new one opens on the monitor under
+  the mouse. A tiling template counts on every monitor. slynxbar sits on the main monitor (xrandr's
+  primary); unplug one, and its windows come over.
 
 ## Settings
 

@@ -1,3 +1,14 @@
+slynx (0.2.7) unstable; urgency=medium
+
+  * Two monitors or more: the bar on the main one; maximise, fullscreen,
+    halves, snapping, tiling zones and new windows per monitor.
+  * slynxkbd: an on-screen keyboard, off unless switched on.
+  * slynxsys Remote machines: what ssh will really use (ssh -G).
+  * slynxterm: links underlined under the mouse, over wrapped lines, and
+    OSC 8 links.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Sun, 13 Dec 2026 08:28:59 +0200
+
 slynx (0.2.6) unstable; urgency=medium
 
   * The harmony wheel is a disc: the hue round, white in the middle, and a

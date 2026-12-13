@@ -215,6 +215,25 @@ void sx_screen_area(SxApp *app, int px, int py, int *x, int *y, int *w, int *h)
     *x += g, *y += g, *w -= 2 * g, *h -= 2 * g;
 }
 
+void sx_main_monitor(SxApp *app, int *x, int *y, int *w, int *h)
+{
+    *x = *y = 0;
+    *w = DisplayWidth(app->dpy, app->screen);
+    *h = DisplayHeight(app->dpy, app->screen);
+    int ev, er, n = 0;
+    if (!XRRQueryExtension(app->dpy, &ev, &er))
+        return;
+    XRRMonitorInfo *m = XRRGetMonitors(app->dpy, app->root, True, &n);
+    for (int i = 0; m && i < n; i++)
+        if (m[i].width > 0 && m[i].height > 0 && (m[i].primary || i == 0)) {
+            *x = m[i].x, *y = m[i].y, *w = m[i].width, *h = m[i].height;
+            if (m[i].primary)
+                break;
+        }
+    if (m)
+        XRRFreeMonitors(m);
+}
+
 /* x, y moved so that a width × height box at it lies in that area (at its left / top if too big) */
 void sx_fit_on_screen(SxApp *app, int px, int py, int *x, int *y, int width, int height)
 {
