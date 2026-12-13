@@ -21,6 +21,9 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.2.9:**
+> - **The root password works on Arch, Manjaro** and other systemd distributions with polkit 127 or newer (pamac, Open as root)
+>
 > **New in 0.2.8:**
 > - **slynxlock**: an **on-screen keyboard** beside the eye, so a tablet or a folded convertible unlocks too
 > - **Two monitors**: the lock screen, slynxsys, slynxview, slynxcontrol and notifications each on one monitor

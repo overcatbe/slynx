@@ -12,10 +12,13 @@
  *                                    Slackware), the password
  *   CancelAuthentication(cookie)     not needed any more: the window closes
  *
- * We never check the password ourselves: polkit's own helper does (polkit-agent-helper-1, setuid
- * root, through PAM's "polkit-1"). It's started with the user's name, gets the cookie, asks for
- * the password ("PAM_PROMPT_ECHO_OFF …") and tells polkit itself when it was right; then it says
- * SUCCESS (or FAILURE) and we answer BeginAuthentication. Only polkitd may ask (the owner of
+ * We never check the password ourselves: polkit's own helper does (polkit-agent-helper-1, through
+ * PAM's "polkit-1"). It gets the user's name, then the cookie, asks for the password
+ * ("PAM_PROMPT_ECHO_OFF …") and tells polkit itself when it was right; then it says SUCCESS (or
+ * FAILURE) and we answer BeginAuthentication. Where it waits behind polkit's socket
+ * (/run/polkit/agent-helper.socket: polkit 127 on, under systemd, e.g. Arch and Manjaro, where the
+ * helper isn't setuid any more) we talk to it there, as polkit's own agent library does; else
+ * (Slackware: no systemd, the helper setuid root) we start it ourselves with the name. Only polkitd may ask (the owner of
  * org.freedesktop.PolicyKit1 on the bus). The password goes from the field to the
  * helper's pipe and is wiped from our memory. */
 #define _GNU_SOURCE
@@ -27,12 +30,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
 #define PK "org.freedesktop.PolicyKit1"
 #define PK_PATH "/org/freedesktop/PolicyKit1/Authority"
 #define AGENT_PATH "/org/slynx/PolicyKit1/AuthenticationAgent"
+#define HELPER_SOCKET "/run/polkit/agent-helper.socket"   /* polkit 127 on, under systemd */
 #define I_AGENT "org.freedesktop.PolicyKit1.AuthenticationAgent"
 #define MAX_IDS 8
 #define TRIES 3
@@ -51,8 +57,9 @@ static struct {
     char cookie[256], user[64];
     SxWindow *win;
     SxWidget *text, *who, *field, *error, *go, *cancel;
-    pid_t helper;
-    int to_helper, from_helper;     /* the helper's stdin and stdout */
+    pid_t helper;                   /* ours, started; -1: the one behind polkit's socket */
+    int to_helper, from_helper;     /* the helper's stdin and stdout (the socket: both ends) */
+    int sock;                       /* it's the socket's */
     char got[1024];                 /* what the helper said, not a whole line yet */
     size_t n_got;
     char *password;                 /* only while the helper wants it */
@@ -90,8 +97,25 @@ static void helper_stop(void)
         waitpid(Q.helper, NULL, 0);
     }
     Q.helper = 0;
+    Q.sock = 0;
     Q.n_got = 0;
     wipe_password();
+}
+
+/* a line to the helper; to the socket without SIGPIPE when it has hung up (then its end comes as
+ * an empty read) */
+static void helper_say(const char *text)
+{
+    char b[600];
+    int n = snprintf(b, sizeof b, "%s\n", text);
+    if (n > 0 && n < (int) sizeof b) {
+        if (Q.sock)
+            (void) send(Q.to_helper, b, (size_t) n, MSG_NOSIGNAL);
+        else if (write(Q.to_helper, b, (size_t) n) < 0) {
+            /* gone: its end comes as an empty read */
+        }
+    }
+    explicit_bzero(b, sizeof b);    /* it may have been the password */
 }
 
 /* the answer to polkit: done (the helper told it whether the password was right) or not */
@@ -129,10 +153,10 @@ static void helper_line(const char *l)
 {
     if (!strncmp(l, "PAM_PROMPT_ECHO_OFF", 19) || !strncmp(l, "PAM_PROMPT_ECHO_ON", 18)) {
         if (Q.password) {               /* the password, once */
-            dprintf(Q.to_helper, "%s\n", Q.password);
+            helper_say(Q.password);
             wipe_password();
         } else {
-            dprintf(Q.to_helper, "\n");    /* a second question we have no answer for */
+            helper_say("");             /* a second question we have no answer for */
         }
     } else if (!strncmp(l, "PAM_ERROR_MSG ", 14) || !strncmp(l, "PAM_TEXT_INFO ", 14)) {
         sx_label_set(Q.error, l + 14);
@@ -184,12 +208,58 @@ static const char *helper_path(void)
     return NULL;
 }
 
+/* the helper is there (ours or the socket's): the cookie, which question this is; then it asks for
+ * the password (helper_line) */
+static void talk(const char *pw)
+{
+    Q.password = strdup(pw);
+    sx_entry_set(Q.field, "");          /* not in the field any more */
+    helper_say(Q.cookie);
+    sx_watch(A, Q.from_helper, from_helper, NULL);
+    sx_label_set(Q.error, _("Checking…"));
+    sx_widget_disable(Q.field, 1);
+    sx_widget_disable(Q.go, 1);
+}
+
+/* polkit's socket, connected: the helper systemd starts for us (-1: no socket, or nobody there) */
+static int helper_socket(void)
+{
+    if (access(HELPER_SOCKET, F_OK) != 0)
+        return -1;
+    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (fd < 0)
+        return -1;
+    struct sockaddr_un a = { .sun_family = AF_UNIX };
+    snprintf(a.sun_path, sizeof a.sun_path, "%s", HELPER_SOCKET);
+    if (connect(fd, (struct sockaddr *) &a, sizeof a) != 0) {
+        close(fd);
+        return -1;
+    }
+    return fd;
+}
+
 static void on_go(SxWidget *w, void *data)
 {
     (void) w; (void) data;
     const char *pw = sx_entry_get(Q.field);
     if (!*pw || Q.helper)
         return;
+    int fd = helper_socket();
+    if (fd >= 0) {                      /* behind polkit's socket: our name first, there */
+        int out = fcntl(fd, F_DUPFD_CLOEXEC, 0);
+        if (out < 0) {
+            close(fd);
+            say_error(_("Couldn't start the check."));
+            return;
+        }
+        Q.helper = -1;
+        Q.sock = 1;
+        Q.to_helper = out;
+        Q.from_helper = fd;
+        helper_say(Q.user);
+        talk(pw);
+        return;
+    }
     const char *helper = helper_path();
     if (!helper) {
         say_error(_("polkit's helper (polkit-agent-helper-1) isn't installed."));
@@ -218,13 +288,7 @@ static void on_go(SxWidget *w, void *data)
     Q.helper = p;
     Q.to_helper = in[1];
     Q.from_helper = out[0];
-    Q.password = strdup(pw);
-    sx_entry_set(Q.field, "");          /* not in the field any more */
-    dprintf(Q.to_helper, "%s\n", Q.cookie);      /* first the cookie: which question this is */
-    sx_watch(A, Q.from_helper, from_helper, NULL);
-    sx_label_set(Q.error, _("Checking…"));
-    sx_widget_disable(Q.field, 1);
-    sx_widget_disable(Q.go, 1);
+    talk(pw);
 }
 
 static void on_cancel(SxWidget *w, void *data)

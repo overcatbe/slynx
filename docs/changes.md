@@ -3,6 +3,14 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.2.9
+
+- **The root password on Arch, Manjaro and other systemd distributions:** since polkit 127 its
+  password checker (polkit-agent-helper-1) isn't setuid there any more but waits behind a socket
+  (/run/polkit/agent-helper.socket). slynx's polkit agent only knew the old way, so every password
+  looked wrong (pamac, Open as root, slynxsys). Now it asks at the socket first, as polkit's own
+  agent library does, and starts the checker itself only where there's no socket (Slackware).
+
 ## 0.2.8
 
 - **slynxlock: an on-screen keyboard.** A keyboard button beside the eye opens slynxkbd's keys at

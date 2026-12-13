@@ -1,3 +1,10 @@
+slynx (0.2.9) unstable; urgency=medium
+
+  * The root password works on systemd distributions with polkit 127 or
+    newer: slynx's polkit agent asks at polkit's helper socket first.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Sun, 13 Dec 2026 21:23:12 +0200
+
 slynx (0.2.8) unstable; urgency=medium
 
   * slynxlock: an on-screen keyboard beside the password line, for a machine
