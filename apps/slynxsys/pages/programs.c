@@ -1714,7 +1714,9 @@ static void build_widgets(SysForm *f)
             widget_block(f, kind, NULL);
             form_setting_toggle(f, N_("Remember copied texts"), "clip", "history", 0);
             form_setting_number(f, N_("Keep"), "clip", "keep", 5, 100, N_("texts"), 20);
-            form_text(f, N_("In memory only, never on disk."));
+            form_setting_toggle(f, N_("Keep them after a restart"), "clip", "history-disk", 0);
+            form_text(f, N_("Off: in memory only. On: also on disk, readable only by you. Passwords marked as "
+                            "secret are never kept."));
             break;
         default:      break;
         }

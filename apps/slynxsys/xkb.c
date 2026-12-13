@@ -4,11 +4,15 @@
  *
  *   X's own        /usr/share/X11/xkb/rules/evdev.lst: "! layout" (name, description) and
  *                  "! variant" ("  name   layout: description")
- *   yours          ~/.config/xkb/symbols/<name>: a symbols file (xkb_symbols "basic" { … },
- *                  more sections are its variants); also a file in X's symbols folder that the
- *                  list doesn't name (put there by hand)
+ *   yours          a symbols file (xkb_symbols "basic" { … }, more sections are its variants) in
+ *                  X's own folder, /usr/share/X11/xkb/symbols, with our line on top ("// slynx:
+ *                  your own layout"): setxkbmap looks nowhere else. Saved and deleted there through
+ *                  slynx-roothelper (root's password). A file only in ~/.config/xkb/symbols (made by
+ *                  hand, or before) is listed too, as not in X's folder yet: open it and Save.
+ *                  Also a file in X's folder that the list doesn't name (apl, one put there by
+ *                  hand): listed as X's.
  *
- * They are set with setxkbmap -I~/.config/xkb … | xkbcomp (../input.c), so your own need no root. */
+ * They are set with the plain setxkbmap -layout NAME (../input.c). */
 #define _GNU_SOURCE
 #include "xkb.h"
 #include "slynx.h"
@@ -23,6 +27,7 @@
 #include <unistd.h>
 
 #define XKB_DIR "/usr/share/X11/xkb"
+#define XKB_MARK "// slynx: your own layout"   /* slynx-roothelper puts it on top: ours */
 #define LIST XKB_DIR "/rules/evdev.lst"
 
 const char *const XKB_SWITCH[] = { "", "grp:win_space_toggle", "grp:ctrl_shift_toggle", "grp:alt_shift_toggle",
@@ -77,6 +82,32 @@ static int listed(char names[][48], int n, const char *name)
     return 0;
 }
 
+/* in X's folder: there at all, and ours (our line on top) */
+static int in_x(const char *name)
+{
+    char p[600];
+    snprintf(p, sizeof p, XKB_DIR "/symbols/%s", name);
+    return access(p, R_OK) == 0;
+}
+
+int xkb_ours(const char *name)
+{
+    char p[600], l[128] = "";
+    snprintf(p, sizeof p, XKB_DIR "/symbols/%s", name);
+    FILE *f = fopen(p, "r");
+    int ours = f && fgets(l, sizeof l, f) && !strncmp(l, XKB_MARK, strlen(XKB_MARK));
+    if (f)
+        fclose(f);
+    return ours;
+}
+
+int xkb_pending(const char *name)
+{
+    char p[1200];
+    snprintf(p, sizeof p, "%s/symbols/%s", xkb_user_dir(), name);
+    return access(p, R_OK) == 0 && !in_x(name);
+}
+
 static int by_desc(const void *a, const void *b)
 {
     const XkbLayout *x = a, *y = b;
@@ -92,8 +123,8 @@ static void add_own_from(const char *dir, char names[][48], int n_listed, XkbLay
         return;
     struct dirent *e;
     while ((e = readdir(d)) && *n < max) {
-        if (e->d_name[0] == '.' || e->d_type == DT_DIR || listed(names, n_listed, e->d_name))
-            continue;
+        if (e->d_name[0] == '.' || e->d_type == DT_DIR || listed(names, n_listed, e->d_name) || in_x(e->d_name))
+            continue;                   /* in X's folder: that copy is the one (listed with X's folder) */
         int dup = 0;
         for (int i = 0; i < *n; i++)
             dup |= !strcmp(out[i].name, e->d_name);
@@ -102,6 +133,7 @@ static void add_own_from(const char *dir, char names[][48], int n_listed, XkbLay
         snprintf(out[*n].name, sizeof out[0].name, "%.31s", e->d_name);
         snprintf(out[*n].desc, sizeof out[0].desc, "%.80s", e->d_name);       /* the file's name, as it is */
         out[*n].own = 1;
+        out[*n].pending = 1;
         (*n)++;
     }
     closedir(d);
@@ -136,11 +168,11 @@ int xkb_layouts(XkbLayout *out, int max)
                 dup |= !strcmp(out[i].name, e->d_name);
             if (!named || dup)
                 continue;
-            /* a layout file X's list doesn't name (apl, or one put there by hand): listed by its
-             * name, as X's; yours are the ones in ~/.config/xkb */
+            /* a layout file X's list doesn't name: yours with our line on top, else listed by its
+             * name as X's (apl, or one put there by hand) */
             snprintf(out[n].name, sizeof out[0].name, "%.31s", e->d_name);
             snprintf(out[n].desc, sizeof out[0].desc, "%.80s", e->d_name);
-            out[n].own = 0;
+            out[n].own = xkb_ours(e->d_name);
             n++;
         }
         closedir(d);
@@ -203,11 +235,8 @@ int xkb_variants(const char *layout, XkbVariant *out, int max)
     n++;
     char user[1100];
     snprintf(user, sizeof user, "%s/symbols/%s", xkb_user_dir(), layout);
-    FILE *t = fopen(user, "r");
-    if (t) {                            /* yours: its sections */
-        fclose(t);
+    if (xkb_pending(layout))            /* yours, only in ~/.config/xkb so far: its sections */
         return file_variants(user, out, n, max);
-    }
     static char names[1200][48], rests[1200][128];
     static int k = -1;                  /* X's list, read once: it doesn't change under us */
     if (k < 0)
@@ -235,12 +264,7 @@ int xkb_exists(const char *name)
 {
     if (!xkb_valid_name(name))
         return 0;
-    char p[1200];
-    snprintf(p, sizeof p, "%s/symbols/%s", xkb_user_dir(), name);
-    if (access(p, R_OK) == 0)
-        return 1;
-    snprintf(p, sizeof p, XKB_DIR "/symbols/%s", name);
-    return access(p, R_OK) == 0;
+    return in_x(name);                  /* what setxkbmap can load: X's folder only */
 }
 
 /* ---- your own layouts ---- */
@@ -263,23 +287,36 @@ static long long made_at(const char *dir, const char *name)
     return 0;
 }
 
+/* yours: ours in X's folder, then the ones only in ~/.config/xkb (not in X's folder yet) */
+static int own_add(const char *dir, int x, char names[][32], long long *when, int n, int max)
+{
+    DIR *d = opendir(dir);
+    if (!d)
+        return n;
+    struct dirent *e;
+    while ((e = readdir(d)) && n < max && n < 64) {
+        if (e->d_name[0] == '.' || !xkb_valid_name(e->d_name) || (x ? !xkb_ours(e->d_name) : in_x(e->d_name)))
+            continue;
+        int dup = 0;
+        for (int i = 0; i < n; i++)
+            dup |= !strcmp(names[i], e->d_name);
+        if (dup)
+            continue;
+        snprintf(names[n], 32, "%.31s", e->d_name);
+        when[n] = made_at(dir, e->d_name);
+        n++;
+    }
+    closedir(d);
+    return n;
+}
+
 int xkb_own(char names[][32], int max)
 {
     char dir[1100];
-    snprintf(dir, sizeof dir, "%s/symbols", xkb_user_dir());
-    DIR *d = opendir(dir);
-    if (!d)
-        return 0;
-    int n = 0;
     long long when[64];
-    struct dirent *e;
-    while ((e = readdir(d)) && n < max && n < 64)
-        if (e->d_name[0] != '.' && xkb_valid_name(e->d_name)) {
-            snprintf(names[n], 32, "%.31s", e->d_name);
-            when[n] = made_at(dir, e->d_name);
-            n++;
-        }
-    closedir(d);
+    int n = own_add(XKB_DIR "/symbols", 1, names, when, 0, max);
+    snprintf(dir, sizeof dir, "%s/symbols", xkb_user_dir());
+    n = own_add(dir, 0, names, when, n, max);
     for (int i = 1; i < n; i++)         /* a handful: insertion sort, oldest first, then by name */
         for (int k = i; k > 0 && (when[k] < when[k - 1] || (when[k] == when[k - 1] && strcmp(names[k], names[k - 1]) < 0)); k--) {
             char t[32];
@@ -300,30 +337,15 @@ int xkb_valid_name(const char *s)
     return 1;
 }
 
-int xkb_write(const char *name, const char *text)
-{
-    if (!xkb_valid_name(name))
-        return 0;
-    char dir[1100], path[1200], tmp[1300];
-    snprintf(dir, sizeof dir, "%s", xkb_user_dir());
-    mkdir(dir, 0755);
-    snprintf(dir, sizeof dir, "%s/symbols", xkb_user_dir());
-    mkdir(dir, 0755);
-    own_path(name, path, sizeof path);
-    snprintf(tmp, sizeof tmp, "%s.new", path);
-    FILE *f = fopen(tmp, "w");
-    if (!f)
-        return 0;
-    fputs(text, f);
-    if (*text && text[strlen(text) - 1] != '\n')
-        fputc('\n', f);
-    return fclose(f) == 0 && rename(tmp, path) == 0;
-}
-
 char *xkb_read(const char *name)
 {
     char path[1200];
-    own_path(name, path, sizeof path);
+    if (!xkb_valid_name(name))
+        return NULL;
+    if (in_x(name))                     /* X's copy is the one in use */
+        snprintf(path, sizeof path, XKB_DIR "/symbols/%s", name);
+    else
+        own_path(name, path, sizeof path);
     FILE *f = fopen(path, "r");
     if (!f)
         return NULL;
@@ -341,17 +363,17 @@ char *xkb_read(const char *name)
     return t;
 }
 
-int xkb_create(const char *name, const char *base, char *msg, int len)
+char *xkb_new_text(const char *name, const char *base, char *msg, int len)
 {
     if (!xkb_valid_name(name)) {
         snprintf(msg, (size_t) len, "%s", _("A name of small letters, digits, _ and - (it's the file's name)."));
-        return 0;
+        return NULL;
     }
     char path[1200];
     own_path(name, path, sizeof path);
-    if (access(path, F_OK) == 0) {
+    if (access(path, F_OK) == 0 || xkb_exists(name)) {
         snprintf(msg, (size_t) len, _("There is a layout called %s already."), name);
-        return 0;
+        return NULL;
     }
     char text[2000];
     snprintf(text, sizeof text,
@@ -371,14 +393,12 @@ int xkb_create(const char *name, const char *base, char *msg, int len)
              "    // for example: AltGr+e gives the euro sign\n"
              "    // key <AD03> { [ e, E, EuroSign, cent ] };\n"
              "};\n", name, base, base, name);
-    if (!xkb_write(name, text)) {
-        snprintf(msg, (size_t) len, _("Couldn't write %s."), path);
-        return 0;
-    }
-    snprintf(msg, (size_t) len, _("%s made: change it, Check, Save."), name);
-    return 1;
+    *msg = 0;
+    return strdup(text);             /* not saved yet: the editor's Save puts it into X's folder */
 }
 
+/* one only in ~/.config/xkb (not in X's folder): its file there away; X's copies go through
+ * slynx-roothelper (xkbdlg.c) */
 int xkb_remove(const char *name)
 {
     char path[1200];

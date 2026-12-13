@@ -12,8 +12,11 @@
  * one (x-kde-passwordManagerHint: KeePassXC, slynxsys' Passwords) is left alone, and it goes when
  * its program goes, as it should.
  *
- * The history, off unless switched on (slynxsys → Programs → slynxclip: ~/.config/slynx/clip,
- * history = yes, keep = 20): the last copied texts, in memory only. Their first words go onto our
+ * The history, off unless switched on (slynxsys → Programs → slynxbar → Widgets → Clipboard:
+ * ~/.config/slynx/clip, history = yes, keep = 20): the last copied texts, in memory only; with
+ * history-disk = yes also in ~/.local/state/slynx/clip-history (only you can read it), written at
+ * every change and read at the start, so they're still there after a restart. Switched off, that
+ * file goes at once. Their first words go onto our
  * window (_SLYNX_CLIP_HISTORY, newest first, one after another ending in a 0 byte), where
  * slynxcontrol shows them; it sends _SLYNX_CLIP_PICK with a number, and that text is copied again.
  * Switched off, the history is forgotten at once.
@@ -26,8 +29,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <fcntl.h>
 #include <sys/select.h>
+#include <sys/stat.h>
 #include <time.h>
+#include <unistd.h>
 
 #define MAX_KEPT 8                      /* the forms kept of one copy */
 #define WAIT_MS 2000                    /* an owner that doesn't answer: given up */
@@ -190,6 +196,67 @@ static void hist_publish(void)
     free(all);
 }
 
+/* ---- kept after a restart (history-disk): ~/.local/state/slynx/clip-history, only yours.
+ * Each text: its length in bytes on a line, then the text, then a newline. ---- */
+static int on_disk(void)
+{
+    return history_on() && sx_setting_bool("clip", "history-disk", 0);
+}
+
+static int disk_path(char *out, size_t n)
+{
+    const char *st = getenv("XDG_STATE_HOME"), *home = getenv("HOME");
+    char dir[900];
+    if (st && *st == '/')
+        snprintf(dir, sizeof dir, "%s/slynx", st);
+    else if (home && *home)
+        snprintf(dir, sizeof dir, "%s/.local/state/slynx", home);
+    else
+        return 0;
+    snprintf(out, n, "%s/clip-history", dir);
+    return 1;
+}
+
+/* the history as it is now onto the disk, whole (beside, then over the old one); not wanted: away */
+static void hist_save(void)
+{
+    char path[1000], tmp[1100];
+    if (!disk_path(path, sizeof path))
+        return;
+    if (!on_disk()) {
+        unlink(path);                   /* switched off: gone at once */
+        return;
+    }
+    char dir[1000];
+    snprintf(dir, sizeof dir, "%s", path);
+    *strrchr(dir, '/') = 0;
+    char *sl = strrchr(dir, '/');       /* ~/.local/state, then slynx in it */
+    if (sl) {
+        *sl = 0;
+        mkdir(dir, 0700);
+        *sl = '/';
+    }
+    mkdir(dir, 0700);
+    snprintf(tmp, sizeof tmp, "%s.new", path);
+    unlink(tmp);
+    int fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (fd < 0)
+        return;
+    FILE *f = fdopen(fd, "w");
+    if (!f) {
+        close(fd);
+        unlink(tmp);
+        return;
+    }
+    for (int i = HIST.n - 1; i >= 0; i--) {    /* oldest first: read back, each goes to the front */
+        fprintf(f, "%zu\n", HIST.len[i]);
+        fwrite(HIST.text[i], 1, HIST.len[i], f);
+        fputc('\n', f);
+    }
+    if (fclose(f) != 0 || rename(tmp, path) != 0)
+        unlink(tmp);
+}
+
 /* switched off: forgotten at once; fewer to keep: the oldest go */
 static void hist_check(void)
 {
@@ -199,6 +266,7 @@ static void hist_check(void)
         hist_drop(HIST.n - 1);
     if (HIST.n != was || !keep)
         hist_publish();
+    hist_save();                        /* the file follows: fewer, or gone when switched off */
 }
 
 static void hist_add(const char *t, size_t len)
@@ -218,8 +286,40 @@ static void hist_add(const char *t, size_t len)
     memcpy(HIST.text[0], t, len);
     HIST.len[0] = len;
     HIST.n++;
-    hist_check();                       /* no more than it should keep */
+    hist_check();                       /* no more than it should keep (and onto the disk, if wanted) */
     hist_publish();
+}
+
+/* at the start: what was kept on the disk, oldest first, so the newest ends up in front */
+static void hist_load(void)
+{
+    char path[1000];
+    if (!on_disk() || !disk_path(path, sizeof path))
+        return;
+    int fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0)
+        return;
+    FILE *f = fdopen(fd, "r");
+    if (!f) {
+        close(fd);
+        return;
+    }
+    char line[32];
+    while (fgets(line, sizeof line, f)) {
+        char *end;
+        unsigned long len = strtoul(line, &end, 10);
+        if (end == line || *end != '\n' || !len || len > 256 * 1024)
+            break;                      /* not ours, or broken: what came so far stays */
+        char *t = malloc(len);
+        if (!t || fread(t, 1, len, f) != len || fgetc(f) != '\n') {
+            free(t);
+            break;
+        }
+        hist_add(t, len);
+        explicit_bzero(t, len);
+        free(t);
+    }
+    fclose(f);
 }
 
 /* ---- fetching a new copy ---- */
@@ -539,6 +639,7 @@ int main(int argc, char **argv)
     XSelectInput(D, ROOT, PropertyChangeMask);  /* slynxsys saying our settings changed */
     XFixesSelectSelectionInput(D, ROOT, CLIPBOARD, XFixesSetSelectionOwnerNotifyMask |
                                XFixesSelectionWindowDestroyNotifyMask | XFixesSelectionClientCloseNotifyMask);
+    hist_load();                        /* kept from before (if wanted) */
     /* what is there already when we start */
     if (XGetSelectionOwner(D, CLIPBOARD) != None)
         fetch_start(CurrentTime);

@@ -18,7 +18,6 @@ fontconfig look for them. Here is every place outside its own folders, so nothin
 
 - `~/.config/mimeapps.list`: default programs
 - `~/.config/gtk-3.0/bookmarks`: bookmarks in millerSX
-- `~/.config/xkb`: your own keyboard layout
 - `~/.local/share/icons/slynx-colors`: slynx's icons with their colours written in, for GTK and Qt
   (Appearance → Render slynx icons for GTK; about 4 MB; switched off, it goes)
 - `~/.local/share/dbus-1/services`: the slynx keyring's files, while it's in use (they make every
@@ -57,6 +56,10 @@ personas, chats and writing are yours, in `~/AIcoveSX`.
 - Passwords & keyring → Move: three optional lines in `/etc/pam.d/system-auth`
 - Browsers: `slynx.json` in the browser's managed policies
 - WireGuard: `/etc/wireguard/NAME.conf`
+- Input → your own keyboard layouts: `/usr/share/X11/xkb/symbols/NAME`, X's own folder, the only
+  place setxkbmap looks. Only files with slynx's line on top (`// slynx: your own layout`) are
+  written or deleted; X's own layouts and files put there by hand are never touched. `slynx-clean`
+  leaves them too: they're yours.
 
 ## Going back: slynx-clean
 

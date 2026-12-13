@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 18:46+0200\n"
+"POT-Creation-Date: 2026-12-13 22:39+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -28,7 +28,7 @@ msgstr ""
 msgid "Holidays: %s, Nager.Date"
 msgstr ""
 
-#: apps/cal/main.c:782 apps/cal/year.c:1536
+#: apps/cal/main.c:782 apps/cal/year.c:1537
 msgid "slynxcal"
 msgstr ""
 
@@ -85,7 +85,7 @@ msgstr ""
 #: apps/files/ops.c:1080 apps/files/ops.c:1090 apps/files/ops.c:1104
 #: apps/files/props.c:604 apps/files/trash.c:490 apps/files/trash.c:506
 #: apps/files/udisks.c:933 apps/keyring/nmagent.c:323
-#: apps/keyring/polagent.c:340 apps/mount/mount.c:465 apps/mount/mount.c:471
+#: apps/keyring/polagent.c:404 apps/mount/mount.c:465 apps/mount/mount.c:471
 #: apps/mount/mount.c:597 apps/nav/main.c:182 apps/nav/main.c:277
 #: apps/nav/main.c:645 apps/nav/main.c:695 apps/power/main.c:590
 #: apps/shot/shot.c:840 apps/shot/shot.c:1539
@@ -111,7 +111,7 @@ msgstr ""
 
 #: apps/cal/year.c:714 apps/cal/year.c:726 apps/cal/year.c:904
 #: apps/keyring/main.c:432 apps/slynxsys/pages/wireguard.c:344
-#: apps/slynxsys/xkbdlg.c:168 apps/mail/contacts.c:219
+#: apps/slynxsys/xkbdlg.c:214 apps/mail/contacts.c:219
 msgid "Make it"
 msgstr ""
 
@@ -152,15 +152,15 @@ msgstr ""
 
 #: apps/cal/year.c:831 apps/cal/year.c:834 apps/cal/year.c:835
 #: apps/cal/year.c:1120 apps/cal/year.c:1121 apps/cal/year.c:1193
-#: apps/cal/year.c:1233 apps/cal/year.c:1576 apps/cal/edit.c:299
+#: apps/cal/year.c:1233 apps/cal/year.c:1577 apps/cal/edit.c:299
 #: apps/cal/edit.c:301 apps/aicovesx/history.c:912 apps/aicovesx/jobwin.c:621
 #: apps/aicovesx/main.c:2764 apps/aicovesx/main.c:2769
 #: apps/aicovesx/main.c:3369 apps/aicovesx/main.c:3374
-#: apps/aicovesx/main.c:3863 apps/aicovesx/writewin.c:752
+#: apps/aicovesx/main.c:3864 apps/aicovesx/writewin.c:752
 #: apps/aicovesx/writewin.c:755 apps/aicovesx/writewin.c:1066
-#: apps/aicovesx/writewin.c:1673 apps/files/ops.c:1053 apps/files/ops.c:1080
+#: apps/aicovesx/writewin.c:1674 apps/files/ops.c:1053 apps/files/ops.c:1080
 #: apps/files/trash.c:490 apps/slynxsys/pages/appearance.c:1241
-#: apps/slynxsys/pages/appearance.c:1699 apps/slynxsys/pages/input.c:60
+#: apps/slynxsys/pages/appearance.c:1699 apps/slynxsys/pages/input.c:63
 #: apps/slynxsys/pages/keyring.c:362 apps/slynxsys/pages/keyring.c:375
 #: apps/slynxsys/pages/keyring.c:726 apps/slynxsys/pages/vault.c:36
 #: apps/slynxsys/pages/vault.c:578 apps/slynxsys/pages/models.c:204
@@ -177,8 +177,8 @@ msgstr ""
 msgid "Delete “%s”?"
 msgstr ""
 
-#: apps/cal/year.c:862 apps/cal/year.c:1191 apps/cal/year.c:1574
-#: apps/aicovesx/main.c:3397 apps/aicovesx/writewin.c:1690
+#: apps/cal/year.c:862 apps/cal/year.c:1191 apps/cal/year.c:1575
+#: apps/aicovesx/main.c:3397 apps/aicovesx/writewin.c:1691
 #: apps/mail/contacts.c:693
 msgid "Edit…"
 msgstr ""
@@ -252,7 +252,7 @@ msgstr ""
 msgid "Search its dates"
 msgstr ""
 
-#: apps/cal/year.c:1189 apps/cal/year.c:1571
+#: apps/cal/year.c:1189 apps/cal/year.c:1572
 msgid "Add…"
 msgstr ""
 
@@ -323,32 +323,32 @@ msgstr ""
 msgid "Import"
 msgstr ""
 
-#: apps/cal/year.c:1551
+#: apps/cal/year.c:1552
 msgid "New list…"
 msgstr ""
 
-#: apps/cal/year.c:1553
+#: apps/cal/year.c:1554
 msgid "Import .ics…"
 msgstr ""
 
-#: apps/cal/year.c:1557
+#: apps/cal/year.c:1558
 msgid "The year before (Page Up)"
 msgstr ""
 
-#: apps/cal/year.c:1561
+#: apps/cal/year.c:1562
 msgid "The year after (Page Down)"
 msgstr ""
 
-#: apps/cal/year.c:1562
+#: apps/cal/year.c:1563
 msgid "Today"
 msgstr ""
 
-#: apps/cal/year.c:1564 apps/files/main.c:4248
+#: apps/cal/year.c:1565 apps/files/main.c:4248
 #: apps/slynxsys/pages/terminal.c:791
 msgid "Home"
 msgstr ""
 
-#: apps/cal/year.c:1573
+#: apps/cal/year.c:1574
 msgid "A date on this day (Enter, or a double click on the day)"
 msgstr ""
 
@@ -488,7 +488,7 @@ msgstr ""
 
 #. TRANSLATORS: a button: take the chosen file or folder
 #: apps/cal/edit.c:473 apps/aicovesx/editor.c:512 apps/aicovesx/editor.c:807
-#: apps/aicovesx/editor.c:1035 apps/aicovesx/history.c:873
+#: apps/aicovesx/editor.c:1037 apps/aicovesx/history.c:873
 #: apps/aicovesx/jobwin.c:444 apps/aicovesx/jobwin.c:799
 #: apps/aicovesx/main.c:1409 apps/aicovesx/main.c:1450
 #: apps/aicovesx/memwin.c:318 apps/aicovesx/memwin.c:388
@@ -498,7 +498,7 @@ msgstr ""
 #: apps/slynxsys/pages/appearance.c:1877 apps/slynxsys/pages/vault.c:543
 #: apps/slynxsys/pages/models.c:1384 apps/slynxsys/pages/programs.c:715
 #: apps/slynxsys/pages/terminal.c:480 apps/slynxsys/pages/updates.c:645
-#: apps/slynxsys/tooldlg.c:321 apps/slynxsys/xkbdlg.c:98 apps/mail/main.c:2748
+#: apps/slynxsys/tooldlg.c:321 apps/slynxsys/xkbdlg.c:134 apps/mail/main.c:2748
 #: apps/mail/contacts.c:1965
 msgid "Save"
 msgstr ""
@@ -536,7 +536,7 @@ msgstr ""
 msgid "Stopped: the stick is half written."
 msgstr ""
 
-#: apps/disk/main.c:272 apps/keyring/polagent.c:225 apps/mail/main.c:2571
+#: apps/disk/main.c:272 apps/keyring/polagent.c:219 apps/mail/main.c:2571
 msgid "Checking…"
 msgstr ""
 
@@ -624,7 +624,7 @@ msgstr ""
 msgid "Write…"
 msgstr ""
 
-#: apps/aicovesx/chat.c:238 apps/aicovesx/main.c:2905 apps/aicovesx/main.c:3882
+#: apps/aicovesx/chat.c:238 apps/aicovesx/main.c:2905 apps/aicovesx/main.c:3883
 #: apps/aicovesx/persona.c:43
 msgid "Thinking"
 msgstr ""
@@ -685,7 +685,7 @@ msgstr ""
 msgid "Prompt"
 msgstr ""
 
-#: apps/aicovesx/editor.c:39 apps/aicovesx/writewin.c:1705
+#: apps/aicovesx/editor.c:39 apps/aicovesx/writewin.c:1706
 #: apps/control/control.c:801 apps/control/control.c:804
 #: apps/slynxsys/pages/hardware.c:222 apps/slynxsys/pages/models.c:1348
 msgid "Memory"
@@ -705,8 +705,8 @@ msgid "Ratings"
 msgstr ""
 
 #: apps/aicovesx/editor.c:39 apps/aicovesx/jobwin.c:477
-#: apps/aicovesx/jobwin.c:845 apps/aicovesx/main.c:3820
-#: apps/control/control.c:1135 apps/slynxsys/pages/firewall.c:300
+#: apps/aicovesx/jobwin.c:845 apps/aicovesx/main.c:3821
+#: apps/control/control.c:1137 apps/slynxsys/pages/firewall.c:300
 #: apps/slynxsys/pages/vault.c:754 apps/slynxsys/pages/models.c:204
 #: apps/slynxsys/pages/network.c:647 lib/apps.c:34
 msgid "Settings"
@@ -772,7 +772,7 @@ msgid "%s isn't saved."
 msgstr ""
 
 #: apps/aicovesx/editor.c:518 apps/aicovesx/jobwin.c:445 apps/edit/main.c:1566
-#: apps/edit/main.c:2215
+#: apps/edit/main.c:2215 apps/slynxsys/xkbdlg.c:75
 msgid "Not saved"
 msgstr ""
 
@@ -860,7 +860,7 @@ msgstr ""
 #: apps/slynxsys/pages/network.c:605 apps/slynxsys/pages/remote.c:404
 #: apps/slynxsys/pages/updates.c:726 apps/slynxsys/pages/wireguard.c:333
 #: apps/slynxsys/sshkeygen.c:867 apps/slynxsys/tooldlg.c:253
-#: apps/slynxsys/xkbdlg.c:164 apps/mail/main.c:2696 apps/mail/contacts.c:1363
+#: apps/slynxsys/xkbdlg.c:210 apps/mail/main.c:2696 apps/mail/contacts.c:1363
 #: apps/mail/contacts.c:1900
 msgid "Name"
 msgstr ""
@@ -891,7 +891,7 @@ msgid "LoRA"
 msgstr ""
 
 #: apps/aicovesx/editor.c:882 apps/aicovesx/jobwin.c:776
-#: apps/aicovesx/main.c:2905 apps/aicovesx/main.c:3882
+#: apps/aicovesx/main.c:2905 apps/aicovesx/main.c:3883
 #: apps/slynxsys/pages/aihelp.c:350 apps/slynxsys/pages/pages.c:76
 msgid "Voice"
 msgstr ""
@@ -1000,7 +1000,7 @@ msgstr ""
 msgid "Not set"
 msgstr ""
 
-#: apps/aicovesx/editor.c:978 apps/slynxsys/pages/input.c:443
+#: apps/aicovesx/editor.c:978 apps/slynxsys/pages/input.c:554
 #: apps/slynxsys/pages/network.c:96 apps/slynxsys/pages/screen.c:625
 msgid "On"
 msgstr ""
@@ -1015,12 +1015,12 @@ msgstr ""
 msgid "not set"
 msgstr ""
 
-#: apps/aicovesx/editor.c:1021
+#: apps/aicovesx/editor.c:1023
 msgid "Persona"
 msgstr ""
 
-#: apps/aicovesx/editor.c:1034 apps/aicovesx/jobwin.c:801 apps/files/git.c:544
-#: apps/slynxsys/main.c:955 lib/w_preview.c:245 lib/w_preview.c:249
+#: apps/aicovesx/editor.c:1036 apps/aicovesx/jobwin.c:801 apps/files/git.c:544
+#: apps/slynxsys/main.c:956 lib/w_preview.c:245 lib/w_preview.c:249
 msgid "Revert"
 msgstr ""
 
@@ -1313,13 +1313,13 @@ msgid "Every"
 msgstr ""
 
 #: apps/aicovesx/jobwin.c:776 apps/aicovesx/main.c:2905
-#: apps/aicovesx/main.c:3882 apps/slynxsys/pages/pages.c:86
+#: apps/aicovesx/main.c:3883 apps/slynxsys/pages/pages.c:86
 #: apps/slynxsys/pages/web.c:635
 msgid "Web"
 msgstr ""
 
 #: apps/aicovesx/jobwin.c:776 apps/aicovesx/main.c:2905
-#: apps/aicovesx/main.c:3882 apps/slynxsys/pages/aihelp.c:344
+#: apps/aicovesx/main.c:3883 apps/slynxsys/pages/aihelp.c:344
 #: apps/slynxsys/pages/defaults.c:74 apps/slynxsys/pages/pages.c:76
 msgid "Pictures"
 msgstr ""
@@ -1347,8 +1347,8 @@ msgstr ""
 msgid "Task"
 msgstr ""
 
-#: apps/aicovesx/jobwin.c:824 apps/aicovesx/main.c:3821
-#: apps/aicovesx/main.c:3827
+#: apps/aicovesx/jobwin.c:824 apps/aicovesx/main.c:3822
+#: apps/aicovesx/main.c:3828
 msgid "Jobs"
 msgstr ""
 
@@ -1528,7 +1528,7 @@ msgstr ""
 msgid "Stop"
 msgstr ""
 
-#: apps/aicovesx/main.c:641 apps/aicovesx/main.c:3858
+#: apps/aicovesx/main.c:641 apps/aicovesx/main.c:3859
 #: apps/slynxsys/pages/models.c:204 apps/slynxsys/pages/services.c:70
 #: apps/slynxsys/pages/terminal.c:789 apps/slynxsys/pages/tools.c:39
 #: apps/slynxsys/pages/tools.c:193 apps/slynxsys/pages/web.c:142
@@ -1539,7 +1539,7 @@ msgstr ""
 
 #. TRANSLATORS: where pictures / voice are made: this computer
 #. TRANSLATORS: in search results, where a find is: in the searched folder itself
-#: apps/aicovesx/main.c:731 apps/aicovesx/main.c:758 apps/aicovesx/main.c:3888
+#: apps/aicovesx/main.c:731 apps/aicovesx/main.c:758 apps/aicovesx/main.c:3889
 #: apps/files/search.c:171
 msgid "here"
 msgstr ""
@@ -1622,7 +1622,7 @@ msgstr ""
 msgid "Heard: in the field, Send when it's right"
 msgstr ""
 
-#: apps/aicovesx/main.c:1097 apps/aicovesx/main.c:3881
+#: apps/aicovesx/main.c:1097 apps/aicovesx/main.c:3882
 #: apps/aicovesx/talk.c:1243 apps/mail/compose.c:985
 msgid "Send"
 msgstr ""
@@ -1707,7 +1707,7 @@ msgid "(not run)"
 msgstr ""
 
 #: apps/aicovesx/main.c:1617 apps/aicovesx/main.c:1642
-#: apps/aicovesx/writewin.c:1689 apps/slynxsys/pages/network.c:328
+#: apps/aicovesx/writewin.c:1690 apps/slynxsys/pages/network.c:328
 #: apps/slynxsys/pages/ssh.c:412
 msgid "No"
 msgstr ""
@@ -1875,16 +1875,16 @@ msgstr ""
 msgid "Title removed"
 msgstr ""
 
-#: apps/aicovesx/main.c:3168 apps/aicovesx/main.c:3868
+#: apps/aicovesx/main.c:3168 apps/aicovesx/main.c:3869
 #, c-format
 msgid "Say hello to %s."
 msgstr ""
 
-#: apps/aicovesx/main.c:3203 apps/aicovesx/main.c:3812
+#: apps/aicovesx/main.c:3203 apps/aicovesx/main.c:3813
 msgid "Choose a persona"
 msgstr ""
 
-#: apps/aicovesx/main.c:3203 apps/aicovesx/main.c:3812
+#: apps/aicovesx/main.c:3203 apps/aicovesx/main.c:3813
 msgid "No personas"
 msgstr ""
 
@@ -1979,140 +1979,140 @@ msgstr ""
 msgid "the model couldn't be started (the chat window says why)"
 msgstr ""
 
-#: apps/aicovesx/main.c:3810
+#: apps/aicovesx/main.c:3811
 msgid "+ New"
 msgstr ""
 
-#: apps/aicovesx/main.c:3813
+#: apps/aicovesx/main.c:3814
 msgid "Untitled chat (a title: type, Enter)"
 msgstr ""
 
-#: apps/aicovesx/main.c:3816
+#: apps/aicovesx/main.c:3817
 msgid "Personas"
 msgstr ""
 
-#: apps/aicovesx/main.c:3816
+#: apps/aicovesx/main.c:3817
 msgid "Your personas: show or hide the list"
 msgstr ""
 
-#: apps/aicovesx/main.c:3818
+#: apps/aicovesx/main.c:3819
 msgid "Edit this persona"
 msgstr ""
 
-#: apps/aicovesx/main.c:3818 apps/slynxsys/pages/appearance.c:1691
-#: apps/slynxsys/pages/appearance.c:1863 apps/slynxsys/pages/input.c:396
+#: apps/aicovesx/main.c:3819 apps/slynxsys/pages/appearance.c:1691
+#: apps/slynxsys/pages/appearance.c:1863 apps/slynxsys/pages/input.c:507
 #: apps/slynxsys/pages/vault.c:36 apps/slynxsys/pages/vault.c:411
 #: apps/slynxsys/pages/tools.c:194 apps/slynxsys/pages/updates.c:711
 msgid "Edit"
 msgstr ""
 
-#: apps/aicovesx/main.c:3820
+#: apps/aicovesx/main.c:3821
 msgid "AI settings (slynxsys)"
 msgstr ""
 
-#: apps/aicovesx/main.c:3821
+#: apps/aicovesx/main.c:3822
 msgid "Every persona's jobs"
 msgstr ""
 
-#: apps/aicovesx/main.c:3822 apps/aicovesx/writewin.c:1656
+#: apps/aicovesx/main.c:3823 apps/aicovesx/writewin.c:1657
 msgid "Writing"
 msgstr ""
 
-#: apps/aicovesx/main.c:3822
+#: apps/aicovesx/main.c:3823
 msgid "Stories, chapter by chapter"
 msgstr ""
 
-#: apps/aicovesx/main.c:3824 apps/aicovesx/never.c:252
+#: apps/aicovesx/main.c:3825 apps/aicovesx/never.c:252
 msgid "Never write"
 msgstr ""
 
-#: apps/aicovesx/main.c:3827
+#: apps/aicovesx/main.c:3828
 msgid "This persona's jobs"
 msgstr ""
 
-#: apps/aicovesx/main.c:3830 apps/slynxsys/main.c:959
+#: apps/aicovesx/main.c:3831 apps/slynxsys/main.c:960
 #: apps/slynxsys/pages/web.c:619
 msgid "Stop all"
 msgstr ""
 
-#: apps/aicovesx/main.c:3831
+#: apps/aicovesx/main.c:3832
 msgid "The model and every helper marked for it (pictures, voice …)"
 msgstr ""
 
-#: apps/aicovesx/main.c:3833
+#: apps/aicovesx/main.c:3834
 msgid "This persona's saved chats"
 msgstr ""
 
-#: apps/aicovesx/main.c:3833
+#: apps/aicovesx/main.c:3834
 msgid "Chats"
 msgstr ""
 
-#: apps/aicovesx/main.c:3834
+#: apps/aicovesx/main.c:3835
 msgid "Knowledge"
 msgstr ""
 
-#: apps/aicovesx/main.c:3849
+#: apps/aicovesx/main.c:3850
 msgid "AIcoveSX started"
 msgstr ""
 
-#: apps/aicovesx/main.c:3861
+#: apps/aicovesx/main.c:3862
 msgid "New chat"
 msgstr ""
 
-#: apps/aicovesx/main.c:3863
+#: apps/aicovesx/main.c:3864
 msgid "Delete this chat"
 msgstr ""
 
-#: apps/aicovesx/main.c:3893
+#: apps/aicovesx/main.c:3894
 msgid "Length"
 msgstr ""
 
-#: apps/aicovesx/main.c:3893
+#: apps/aicovesx/main.c:3894
 msgid "Short"
 msgstr ""
 
-#: apps/aicovesx/main.c:3893 apps/slynxsys/pages/appearance.c:2091
+#: apps/aicovesx/main.c:3894 apps/slynxsys/pages/appearance.c:2091
 #: apps/slynxsys/pages/programs.c:744
 msgid "Medium"
 msgstr ""
 
-#: apps/aicovesx/main.c:3893
+#: apps/aicovesx/main.c:3894
 msgid "Long"
 msgstr ""
 
-#: apps/aicovesx/main.c:3894
+#: apps/aicovesx/main.c:3895
 msgid "Style"
 msgstr ""
 
-#: apps/aicovesx/main.c:3894
+#: apps/aicovesx/main.c:3895
 msgid "Factual"
 msgstr ""
 
-#: apps/aicovesx/main.c:3894
+#: apps/aicovesx/main.c:3895
 msgid "Creative"
 msgstr ""
 
-#: apps/aicovesx/main.c:3894
+#: apps/aicovesx/main.c:3895
 msgid "Story"
 msgstr ""
 
-#: apps/aicovesx/main.c:3900
+#: apps/aicovesx/main.c:3901
 msgid ""
 "A picture with your message (a model with eyes sees it). Pasting or dropping "
 "one works too."
 msgstr ""
 
-#: apps/aicovesx/main.c:3903
+#: apps/aicovesx/main.c:3904
 msgid ""
 "Hold to talk; let go and your words land in the field (slynxsys → AI → "
 "Listen)"
 msgstr ""
 
-#: apps/aicovesx/main.c:3911
+#: apps/aicovesx/main.c:3912
 msgid "Summarise"
 msgstr ""
 
-#: apps/aicovesx/main.c:3917
+#: apps/aicovesx/main.c:3918
 #, c-format
 msgid "No personas in %s"
 msgstr ""
@@ -2742,11 +2742,11 @@ msgstr ""
 msgid "Yes"
 msgstr ""
 
-#: apps/aicovesx/writewin.c:483 apps/aicovesx/writewin.c:1691
+#: apps/aicovesx/writewin.c:483 apps/aicovesx/writewin.c:1692
 msgid "Take all"
 msgstr ""
 
-#: apps/aicovesx/writewin.c:483 apps/aicovesx/writewin.c:1692
+#: apps/aicovesx/writewin.c:483 apps/aicovesx/writewin.c:1693
 msgid "No to all"
 msgstr ""
 
@@ -2754,7 +2754,7 @@ msgstr ""
 msgid "Back to draft"
 msgstr ""
 
-#: apps/aicovesx/writewin.c:575 apps/aicovesx/writewin.c:1679
+#: apps/aicovesx/writewin.c:575 apps/aicovesx/writewin.c:1680
 #: apps/slynxsys/pages/firewall.c:243 apps/slynxsys/pages/framecap.c:220
 #: apps/slynxsys/pages/keyring.c:153 apps/slynxsys/pages/services.c:103
 #: apps/slynxsys/pages/ssh.c:560 apps/slynxsys/pages/ssh.c:741
@@ -2817,7 +2817,7 @@ msgstr ""
 msgid "Add"
 msgstr ""
 
-#: apps/aicovesx/writewin.c:717 apps/aicovesx/writewin.c:1671
+#: apps/aicovesx/writewin.c:717 apps/aicovesx/writewin.c:1672
 msgid "New chapter"
 msgstr ""
 
@@ -2995,30 +2995,30 @@ msgstr ""
 msgid "Add to the current project"
 msgstr ""
 
-#: apps/aicovesx/writewin.c:1638 apps/aicovesx/writewin.c:1708
+#: apps/aicovesx/writewin.c:1638 apps/aicovesx/writewin.c:1709
 msgid "Hide talk"
 msgstr ""
 
-#: apps/aicovesx/writewin.c:1638 apps/aicovesx/writewin.c:1705
-#: apps/aicovesx/writewin.c:1708
+#: apps/aicovesx/writewin.c:1638 apps/aicovesx/writewin.c:1706
+#: apps/aicovesx/writewin.c:1709
 msgid "Talk"
 msgstr ""
 
-#: apps/aicovesx/writewin.c:1663
+#: apps/aicovesx/writewin.c:1664
 msgid "Project"
 msgstr ""
 
-#: apps/aicovesx/writewin.c:1665 apps/files/preview.c:1230
+#: apps/aicovesx/writewin.c:1666 apps/files/preview.c:1230
 #: apps/slynxsys/pages/programs.c:728 apps/slynxsys/pages/terminal.c:794
 #: apps/slynxsys/sshkeygen.c:874 apps/slynxsys/tooldlg.c:281
 msgid "Folder"
 msgstr ""
 
-#: apps/aicovesx/writewin.c:1667
+#: apps/aicovesx/writewin.c:1668
 msgid "Copy for AO3"
 msgstr ""
 
-#: apps/aicovesx/writewin.c:1689
+#: apps/aicovesx/writewin.c:1690
 msgid "Take"
 msgstr ""
 
@@ -3259,11 +3259,11 @@ msgstr ""
 msgid "Sound settings …"
 msgstr ""
 
-#: apps/bar/bar.c:3009 apps/slynxsys/pages/programs.c:1901
+#: apps/bar/bar.c:3009 apps/slynxsys/pages/programs.c:1903
 msgid "slynxbar"
 msgstr ""
 
-#: apps/bar/bar.c:3021 apps/control/control.c:1105
+#: apps/bar/bar.c:3021 apps/control/control.c:1107
 msgid "00:00"
 msgstr ""
 
@@ -3287,7 +3287,7 @@ msgstr ""
 msgid "ALL PROGRAMS"
 msgstr ""
 
-#: apps/control/control.c:407 apps/control/control.c:1132
+#: apps/control/control.c:407 apps/control/control.c:1134
 msgid "PINNED"
 msgstr ""
 
@@ -3295,7 +3295,7 @@ msgstr ""
 msgid "Pinned"
 msgstr ""
 
-#: apps/control/control.c:408 apps/control/control.c:1133
+#: apps/control/control.c:408 apps/control/control.c:1135
 msgid "All apps"
 msgstr ""
 
@@ -3356,47 +3356,47 @@ msgstr ""
 msgid "GPU"
 msgstr ""
 
-#: apps/control/control.c:1114
+#: apps/control/control.c:1116
 msgid "SYSTEM"
 msgstr ""
 
-#: apps/control/control.c:1120
+#: apps/control/control.c:1122
 msgid "No tray icons"
 msgstr ""
 
-#: apps/control/control.c:1137
+#: apps/control/control.c:1139
 msgid "‹"
 msgstr ""
 
-#: apps/control/control.c:1139
+#: apps/control/control.c:1141
 msgid "›"
 msgstr ""
 
-#: apps/control/control.c:1141
+#: apps/control/control.c:1143
 msgid "1 / 1"
 msgstr ""
 
-#: apps/control/control.c:1142
+#: apps/control/control.c:1144
 msgid "Pin programs here: slynxsys → Programs → slynxcontrol"
 msgstr ""
 
-#: apps/control/control.c:1150
+#: apps/control/control.c:1152
 msgid "WINDOWS"
 msgstr ""
 
-#: apps/control/control.c:1151
+#: apps/control/control.c:1153
 msgid "No windows."
 msgstr ""
 
-#: apps/control/control.c:1158
+#: apps/control/control.c:1160
 msgid "CLIPBOARD"
 msgstr ""
 
-#: apps/control/control.c:1161
+#: apps/control/control.c:1163
 msgid "MESSAGES"
 msgstr ""
 
-#: apps/control/control.c:1163
+#: apps/control/control.c:1165
 msgid ""
 "Super or Esc closes  ·  a tap on empty space too  ·  Tab moves, Enter chooses"
 msgstr ""
@@ -4105,7 +4105,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: apps/vault/import.c:549 apps/slynxsys/pages/appearance.c:1528
-#: apps/slynxsys/pages/appearance.c:1636 apps/slynxsys/xkb.c:375
+#: apps/slynxsys/pages/appearance.c:1636
 #, c-format
 msgid "Couldn't write %s."
 msgstr ""
@@ -4178,12 +4178,13 @@ msgstr ""
 #: apps/files/archive.c:336 apps/files/compare.c:204 apps/files/main.c:3425
 #: apps/files/main.c:3791 apps/files/ops.c:330 apps/files/props.c:807
 #: apps/files/sums.c:241 apps/nav/main.c:892 apps/slynxsys/conndlg.c:426
-#: apps/slynxsys/dialog.c:195 apps/slynxsys/pages/models.c:966
+#: apps/slynxsys/dialog.c:196 apps/slynxsys/pages/models.c:966
 #: apps/slynxsys/pages/models.c:1383 apps/slynxsys/pages/remote.c:409
 #: apps/slynxsys/pages/updates.c:644 apps/slynxsys/pages/wireguard.c:343
 #: apps/slynxsys/sshkeygen.c:464 apps/slynxsys/sshkeygen.c:944
 #: apps/slynxsys/sshkeygen.c:1151 apps/slynxsys/tooldlg.c:320
-#: apps/slynxsys/xkbdlg.c:97 apps/slynxsys/xkbdlg.c:167 apps/mail/compose.c:743
+#: apps/slynxsys/xkbdlg.c:133 apps/slynxsys/xkbdlg.c:213
+#: apps/mail/compose.c:743
 msgid "Close"
 msgstr ""
 
@@ -6325,32 +6326,33 @@ msgstr ""
 msgid "Remember it in slynx-keyring"
 msgstr ""
 
-#: apps/keyring/polagent.c:149
+#: apps/keyring/polagent.c:173
 msgid "That wasn't it. Try again."
 msgstr ""
 
-#: apps/keyring/polagent.c:160
+#: apps/keyring/polagent.c:184
 msgid "The check ended without an answer. Try again."
 msgstr ""
 
-#: apps/keyring/polagent.c:195
-msgid "polkit's helper (polkit-agent-helper-1) isn't installed."
-msgstr ""
-
-#: apps/keyring/polagent.c:200 apps/keyring/polagent.c:215
+#: apps/keyring/polagent.c:252 apps/keyring/polagent.c:270
+#: apps/keyring/polagent.c:285
 msgid "Couldn't start the check."
 msgstr ""
 
-#: apps/keyring/polagent.c:330
+#: apps/keyring/polagent.c:265
+msgid "polkit's helper (polkit-agent-helper-1) isn't installed."
+msgstr ""
+
+#: apps/keyring/polagent.c:394
 msgid "Root password"
 msgstr ""
 
-#: apps/keyring/polagent.c:334
+#: apps/keyring/polagent.c:398
 #, c-format
 msgid "The password of %s:"
 msgstr ""
 
-#: apps/keyring/polagent.c:341 apps/mount/mount.c:585 apps/shot/shot.c:841
+#: apps/keyring/polagent.c:405 apps/mount/mount.c:585 apps/shot/shot.c:841
 #: apps/shot/shot.c:1540 apps/slynxsys/pages/network.c:326 lib/w_font.c:466
 msgid "OK"
 msgstr ""
@@ -6751,7 +6753,7 @@ msgstr ""
 msgid "Add to a bar… (no program found for it)"
 msgstr ""
 
-#: apps/note/note.c:383
+#: apps/note/note.c:385
 msgid "Close it, open nothing (a right click too)"
 msgstr ""
 
@@ -6980,7 +6982,7 @@ msgstr ""
 #: apps/slynxsys/pages/appearance.c:1957 apps/slynxsys/pages/hardware.c:105
 #: apps/slynxsys/pages/hardware.c:124 apps/slynxsys/pages/keys.c:525
 #: apps/slynxsys/pages/models.c:1216 apps/slynxsys/pages/web.c:183
-#: apps/slynxsys/xkb.c:30
+#: apps/slynxsys/xkb.c:35
 msgid "none"
 msgstr ""
 
@@ -7186,7 +7188,7 @@ msgid ""
 "fixed one you choose. Extra name servers (DNS) go with either."
 msgstr ""
 
-#: apps/slynxsys/dialog.c:194
+#: apps/slynxsys/dialog.c:195
 msgid "Nothing to show."
 msgstr ""
 
@@ -7213,15 +7215,15 @@ msgid ""
 "%s: no permission (the password window was closed, or pkexec is missing)."
 msgstr ""
 
-#: apps/slynxsys/main.c:925
+#: apps/slynxsys/main.c:926
 msgid "Search settings…"
 msgstr ""
 
-#: apps/slynxsys/main.c:956 lib/w_preview.c:241 lib/w_preview.c:244
+#: apps/slynxsys/main.c:957 lib/w_preview.c:241 lib/w_preview.c:244
 msgid "Apply"
 msgstr ""
 
-#: apps/slynxsys/main.c:960
+#: apps/slynxsys/main.c:961
 msgid ""
 "The model and every helper marked \"Stop all stops it too\" (pictures, voice "
 "…)"
@@ -7540,7 +7542,7 @@ msgstr ""
 msgid "Couldn't use \"%s\"."
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:1243 apps/slynxsys/pages/input.c:397
+#: apps/slynxsys/pages/appearance.c:1243 apps/slynxsys/pages/input.c:508
 #: apps/slynxsys/tooldlg.c:169
 msgid "Really delete?"
 msgstr ""
@@ -7820,7 +7822,7 @@ msgstr ""
 #: apps/slynxsys/pages/menu.c:709 apps/slynxsys/pages/programs.c:603
 #: apps/slynxsys/pages/programs.c:630 apps/slynxsys/pages/programs.c:663
 #: apps/slynxsys/pages/programs.c:733 apps/slynxsys/pages/programs.c:753
-#: apps/slynxsys/pages/programs.c:825 apps/slynxsys/pages/programs.c:1901
+#: apps/slynxsys/pages/programs.c:825 apps/slynxsys/pages/programs.c:1903
 #: apps/slynxsys/pages/terminal.c:791 apps/slynxsys/pages/terminal.c:915
 msgid "Desktop"
 msgstr ""
@@ -8150,7 +8152,7 @@ msgid "Remove the template from workspace %d? Its setup is forgotten."
 msgstr ""
 
 #: apps/slynxsys/pages/workspaces.c:466 apps/slynxsys/pages/autostart.c:279
-#: apps/slynxsys/pages/input.c:417 apps/slynxsys/pages/ssh.c:356
+#: apps/slynxsys/pages/input.c:528 apps/slynxsys/pages/ssh.c:356
 #: apps/slynxsys/pages/ssh.c:373 apps/slynxsys/pages/ssh.c:882
 #: apps/slynxsys/pages/ssh.c:1082 apps/slynxsys/pages/ssh.c:1117
 #: apps/mail/main.c:2660
@@ -8312,11 +8314,11 @@ msgstr ""
 msgid "   (a file of your own decides)"
 msgstr ""
 
-#: apps/slynxsys/pages/autostart.c:258 apps/slynxsys/pages/programs.c:1942
+#: apps/slynxsys/pages/autostart.c:258 apps/slynxsys/pages/programs.c:1944
 msgid "At login"
 msgstr ""
 
-#: apps/slynxsys/pages/autostart.c:258 apps/slynxsys/pages/programs.c:1943
+#: apps/slynxsys/pages/autostart.c:258 apps/slynxsys/pages/programs.c:1945
 msgid "On demand"
 msgstr ""
 
@@ -8389,17 +8391,17 @@ msgstr ""
 
 #: apps/slynxsys/pages/autostart.c:400 apps/slynxsys/pages/framecap.c:266
 #: apps/slynxsys/pages/hardware.c:213 apps/slynxsys/pages/hardware.c:252
-#: apps/slynxsys/pages/input.c:484 apps/slynxsys/pages/keys.c:600
+#: apps/slynxsys/pages/input.c:595 apps/slynxsys/pages/keys.c:600
 #: apps/slynxsys/pages/monitor.c:429 apps/slynxsys/pages/network.c:725
 #: apps/slynxsys/pages/pages.c:97 apps/slynxsys/pages/power.c:447
-#: apps/slynxsys/pages/programs.c:1949 apps/slynxsys/pages/sensors.c:223
+#: apps/slynxsys/pages/programs.c:1951 apps/slynxsys/pages/sensors.c:223
 #: apps/slynxsys/pages/services.c:195 apps/slynxsys/pages/sound.c:292
 #: lib/apps.c:34 lib/w_preview.c:194
 msgid "System"
 msgstr ""
 
 #: apps/slynxsys/pages/autostart.c:400 apps/slynxsys/pages/pages.c:96
-#: apps/slynxsys/pages/programs.c:1949
+#: apps/slynxsys/pages/programs.c:1951
 msgid "Startup"
 msgstr ""
 
@@ -8437,7 +8439,7 @@ msgstr ""
 #: apps/slynxsys/pages/control.c:236 apps/slynxsys/pages/docs.c:863
 #: apps/slynxsys/pages/docs.c:945 apps/slynxsys/pages/menu.c:613
 #: apps/slynxsys/pages/pages.c:89 apps/slynxsys/pages/programs.c:538
-#: apps/slynxsys/pages/programs.c:1931 lib/w_preview.c:194
+#: apps/slynxsys/pages/programs.c:1933 lib/w_preview.c:194
 msgid "Programs"
 msgstr ""
 
@@ -8811,7 +8813,8 @@ msgid ""
 "Then switch it on here and log in again."
 msgstr ""
 
-#: apps/slynxsys/pages/framecap.c:242
+#: apps/slynxsys/pages/framecap.c:242 apps/slynxsys/pages/input.c:130
+#: apps/slynxsys/xkbdlg.c:106
 msgid "Couldn't ask for the root password."
 msgstr ""
 
@@ -8919,8 +8922,8 @@ msgstr ""
 msgid "Cores"
 msgstr ""
 
-#: apps/slynxsys/pages/hardware.c:218 apps/slynxsys/pages/input.c:438
-#: apps/slynxsys/pages/input.c:450 apps/slynxsys/pages/models.c:1355
+#: apps/slynxsys/pages/hardware.c:218 apps/slynxsys/pages/input.c:549
+#: apps/slynxsys/pages/input.c:561 apps/slynxsys/pages/models.c:1355
 msgid "Speed"
 msgstr ""
 
@@ -8973,115 +8976,132 @@ msgstr ""
 msgid "Hardware"
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:59
+#: apps/slynxsys/pages/input.c:58
+#, c-format
+msgid "%s (not in X's folder yet: Edit, then Save)"
+msgstr ""
+
+#: apps/slynxsys/pages/input.c:62
 #, c-format
 msgid "Delete %s?"
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:90
-#, c-format
-msgid "Press \"Delete %s?\" to delete its file."
-msgstr ""
-
-#: apps/slynxsys/pages/input.c:94
+#: apps/slynxsys/pages/input.c:87 apps/slynxsys/pages/input.c:116
 #, c-format
 msgid "%s deleted."
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:94
+#: apps/slynxsys/pages/input.c:89
+msgid "Not deleted"
+msgstr ""
+
+#: apps/slynxsys/pages/input.c:110
+#, c-format
+msgid "Press \"Delete %s?\" to delete its file."
+msgstr ""
+
+#: apps/slynxsys/pages/input.c:116
 #, c-format
 msgid "Couldn't delete %s."
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:153
+#: apps/slynxsys/pages/input.c:122
+msgid "Still deleting the last one."
+msgstr ""
+
+#: apps/slynxsys/pages/input.c:132
+msgid "Deleting from X's folder … (root password needed)"
+msgstr ""
+
+#: apps/slynxsys/pages/input.c:219
 #, c-format
 msgid "%s (missing)"
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:385 apps/slynxsys/pages/programs.c:995
+#: apps/slynxsys/pages/input.c:496 apps/slynxsys/pages/programs.c:995
 msgid "Keyboard"
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:385 apps/slynxsys/pages/terminal.c:824
+#: apps/slynxsys/pages/input.c:496 apps/slynxsys/pages/terminal.c:824
 msgid "Mouse"
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:385
+#: apps/slynxsys/pages/input.c:496
 msgid "Touchpad"
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:392
+#: apps/slynxsys/pages/input.c:503
 msgid "Your own layouts"
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:404
+#: apps/slynxsys/pages/input.c:515
 msgid ""
 "None yet. Your own start as another layout, and you change the keys you want."
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:406 apps/slynxsys/pages/remote.c:481
+#: apps/slynxsys/pages/input.c:517 apps/slynxsys/pages/remote.c:481
 #: apps/slynxsys/pages/remote.c:488 apps/slynxsys/pages/web.c:611
 #: apps/slynxsys/pages/wireguard.c:407 apps/slynxsys/pages/wireguard.c:416
 msgid "Create new"
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:409
+#: apps/slynxsys/pages/input.c:520
 msgid "Active layouts"
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:415
+#: apps/slynxsys/pages/input.c:526
 msgid "↑"
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:416
+#: apps/slynxsys/pages/input.c:527
 msgid "↓"
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:424
+#: apps/slynxsys/pages/input.c:535
 msgid "Add a layout"
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:428
+#: apps/slynxsys/pages/input.c:539
 msgid "Typing"
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:430
+#: apps/slynxsys/pages/input.c:541
 msgid "Repeat after"
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:432
+#: apps/slynxsys/pages/input.c:543
 msgid "Repeat speed"
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:433
+#: apps/slynxsys/pages/input.c:544
 msgid "try it here: hold a key, ä ö ü …"
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:439
+#: apps/slynxsys/pages/input.c:550
 msgid "-100 slow … 0 as it comes … 100 fast (libinput's acceleration)."
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:444
+#: apps/slynxsys/pages/input.c:555
 msgid "Tap to click"
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:445
+#: apps/slynxsys/pages/input.c:556
 msgid "Natural scrolling (the page follows your fingers)"
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:452
+#: apps/slynxsys/pages/input.c:563
 msgid "No touchpad here."
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:478
+#: apps/slynxsys/pages/input.c:589
 msgid "Kept in ~/.config/slynx/input, and set again at every login."
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:479
+#: apps/slynxsys/pages/input.c:590
 msgid "Couldn't write ~/.config/slynx/input."
 msgstr ""
 
-#: apps/slynxsys/pages/input.c:484 apps/slynxsys/pages/pages.c:93
+#: apps/slynxsys/pages/input.c:595 apps/slynxsys/pages/pages.c:93
 #: apps/slynxsys/pages/sound.c:205
 msgid "Input"
 msgstr ""
@@ -11086,7 +11106,7 @@ msgstr ""
 msgid "Energy"
 msgstr ""
 
-#: apps/slynxsys/pages/power.c:373 apps/slynxsys/xkb.c:202
+#: apps/slynxsys/pages/power.c:373 apps/slynxsys/xkb.c:234
 msgid "as it is"
 msgstr ""
 
@@ -11729,8 +11749,8 @@ msgstr ""
 msgid "slynxkbd"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:796 apps/slynxsys/pages/programs.c:1742
-#: apps/slynxsys/pages/programs.c:1814
+#: apps/slynxsys/pages/programs.c:796 apps/slynxsys/pages/programs.c:1744
+#: apps/slynxsys/pages/programs.c:1816
 msgid "Widgets"
 msgstr ""
 
@@ -11891,7 +11911,7 @@ msgid "Clock"
 msgstr ""
 
 #: apps/slynxsys/pages/programs.c:1045 apps/slynxsys/pages/programs.c:1325
-#: apps/slynxsys/pages/programs.c:1875
+#: apps/slynxsys/pages/programs.c:1877
 msgid "Top"
 msgstr ""
 
@@ -11900,7 +11920,7 @@ msgid "Left side"
 msgstr ""
 
 #: apps/slynxsys/pages/programs.c:1046 apps/slynxsys/pages/programs.c:1325
-#: apps/slynxsys/pages/programs.c:1875
+#: apps/slynxsys/pages/programs.c:1877
 msgid "Bottom"
 msgstr ""
 
@@ -11937,16 +11957,16 @@ msgstr ""
 msgid "Remove from this bar"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:1310 apps/slynxsys/pages/programs.c:1789
+#: apps/slynxsys/pages/programs.c:1310 apps/slynxsys/pages/programs.c:1791
 msgid "New drawer…"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:1325 apps/slynxsys/pages/programs.c:1876
+#: apps/slynxsys/pages/programs.c:1325 apps/slynxsys/pages/programs.c:1878
 #: apps/slynxsys/pages/screen.c:635
 msgid "Left"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:1325 apps/slynxsys/pages/programs.c:1876
+#: apps/slynxsys/pages/programs.c:1325 apps/slynxsys/pages/programs.c:1878
 #: apps/slynxsys/pages/screen.c:635
 msgid "Right"
 msgstr ""
@@ -12108,79 +12128,85 @@ msgid "texts"
 msgstr ""
 
 #: apps/slynxsys/pages/programs.c:1717
-msgid "In memory only, never on disk."
+msgid "Keep them after a restart"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:1742
+#: apps/slynxsys/pages/programs.c:1718
+msgid ""
+"Off: in memory only. On: also on disk, readable only by you. Passwords "
+"marked as secret are never kept."
+msgstr ""
+
+#: apps/slynxsys/pages/programs.c:1744
 msgid "Bars"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:1752
+#: apps/slynxsys/pages/programs.c:1754
 msgid "All bars: open windows"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:1753
+#: apps/slynxsys/pages/programs.c:1755
 msgid "Grouping: one button per program"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:1754
+#: apps/slynxsys/pages/programs.c:1756
 msgid "Windows of all workspaces"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:1757
+#: apps/slynxsys/pages/programs.c:1759
 msgid "You have one workspace: Appearance → Workspaces sets more."
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:1760
+#: apps/slynxsys/pages/programs.c:1762
 msgid "Bar 1"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:1760
+#: apps/slynxsys/pages/programs.c:1762
 msgid "Bar 2"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:1760
+#: apps/slynxsys/pages/programs.c:1762
 msgid "Bar 3"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:1760
+#: apps/slynxsys/pages/programs.c:1762
 msgid "Bar 4"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:1772
+#: apps/slynxsys/pages/programs.c:1774
 msgid "What can be on a bar"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:1773
+#: apps/slynxsys/pages/programs.c:1775
 msgid "Find…"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:1783
+#: apps/slynxsys/pages/programs.c:1785
 msgid "This bar"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:1847
+#: apps/slynxsys/pages/programs.c:1849
 #, c-format
 msgid ""
 "%s is on bar %d now, at the end of its left side: put it where you like, "
 "then Apply."
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:1877
+#: apps/slynxsys/pages/programs.c:1879
 #, c-format
 msgid ""
 "Not saved: bar %d and bar %d are both on one edge (%s). One edge, one bar."
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:1889
+#: apps/slynxsys/pages/programs.c:1891
 msgid "Saved, but slynxbar isn't installed."
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:1914
+#: apps/slynxsys/pages/programs.c:1916
 msgid "Defaults"
 msgstr ""
 
-#: apps/slynxsys/pages/programs.c:1944 apps/slynxsys/pages/services.c:195
+#: apps/slynxsys/pages/programs.c:1946 apps/slynxsys/pages/services.c:195
 msgid "Services at boot"
 msgstr ""
 
@@ -14434,117 +14460,121 @@ msgstr ""
 msgid "Couldn't write %s: %s"
 msgstr ""
 
-#: apps/slynxsys/xkb.c:30
+#: apps/slynxsys/xkb.c:35
 msgid "Win + Space"
 msgstr ""
 
-#: apps/slynxsys/xkb.c:30
+#: apps/slynxsys/xkb.c:35
 msgid "Ctrl + Shift"
 msgstr ""
 
-#: apps/slynxsys/xkb.c:30
+#: apps/slynxsys/xkb.c:35
 msgid "Alt + Shift"
 msgstr ""
 
-#: apps/slynxsys/xkb.c:30
+#: apps/slynxsys/xkb.c:35
 msgid "Caps Lock"
 msgstr ""
 
-#: apps/slynxsys/xkb.c:31
+#: apps/slynxsys/xkb.c:36
 msgid "Menu key"
 msgstr ""
 
-#: apps/slynxsys/xkb.c:31
+#: apps/slynxsys/xkb.c:36
 msgid "Right Ctrl"
 msgstr ""
 
-#: apps/slynxsys/xkb.c:31
+#: apps/slynxsys/xkb.c:36
 msgid "Right Alt"
 msgstr ""
 
-#: apps/slynxsys/xkb.c:347
+#: apps/slynxsys/xkb.c:369
 msgid "A name of small letters, digits, _ and - (it's the file's name)."
 msgstr ""
 
-#: apps/slynxsys/xkb.c:353
+#: apps/slynxsys/xkb.c:375
 #, c-format
 msgid "There is a layout called %s already."
 msgstr ""
 
-#: apps/slynxsys/xkb.c:378
-#, c-format
-msgid "%s made: change it, Check, Save."
-msgstr ""
-
-#: apps/slynxsys/xkb.c:393
+#: apps/slynxsys/xkb.c:413
 msgid "Not a layout name."
 msgstr ""
 
-#: apps/slynxsys/xkb.c:398
+#: apps/slynxsys/xkb.c:418
 msgid "Couldn't check it (no temporary folder)."
 msgstr ""
 
-#: apps/slynxsys/xkb.c:416
+#: apps/slynxsys/xkb.c:436
 msgid "The layout's folder has too long a path to check it."
 msgstr ""
 
-#: apps/slynxsys/xkb.c:434
+#: apps/slynxsys/xkb.c:454
 msgid "Fine: X takes it."
 msgstr ""
 
-#: apps/slynxsys/xkb.c:444
+#: apps/slynxsys/xkb.c:464
 #, c-format
 msgid "X doesn't take it: %.400s"
 msgstr ""
 
-#: apps/slynxsys/xkb.c:444
+#: apps/slynxsys/xkb.c:464
 msgid "xkbcomp failed"
 msgstr ""
 
-#: apps/slynxsys/xkbdlg.c:55
-msgid "Couldn't write the file."
-msgstr ""
-
-#: apps/slynxsys/xkbdlg.c:64
+#: apps/slynxsys/xkbdlg.c:65
 #, c-format
-msgid "%s saved; if it's in use, it's on now."
+msgid "%s saved in X's folder; if it's in use, it's on now."
 msgstr ""
 
-#: apps/slynxsys/xkbdlg.c:73
-msgid "That layout's file can't be read."
+#: apps/slynxsys/xkbdlg.c:90
+msgid "Still saving the last one."
 msgstr ""
 
-#: apps/slynxsys/xkbdlg.c:79
+#: apps/slynxsys/xkbdlg.c:109
+msgid "Saving into X's folder … (root password needed)"
+msgstr ""
+
+#: apps/slynxsys/xkbdlg.c:118
 #, c-format
 msgid "Layout %s"
 msgstr ""
 
-#: apps/slynxsys/xkbdlg.c:83
+#: apps/slynxsys/xkbdlg.c:119
 #, c-format
 msgid ""
-"%s%s/symbols/%s: XKB's own words. Check says whether X takes it; Save keeps "
-"it and sets the keyboard again."
+"/usr/share/X11/xkb/symbols/%s: XKB's own words. Check says whether X takes "
+"it; Save puts it into X's folder (root's password) and sets the keyboard "
+"again."
 msgstr ""
 
-#: apps/slynxsys/xkbdlg.c:99
+#: apps/slynxsys/xkbdlg.c:135
 msgid "Check"
 msgstr ""
 
-#: apps/slynxsys/xkbdlg.c:153
+#: apps/slynxsys/xkbdlg.c:143
+msgid "That layout's file can't be read."
+msgstr ""
+
+#: apps/slynxsys/xkbdlg.c:181
+msgid "Change the keys you want, then Check and Save."
+msgstr ""
+
+#: apps/slynxsys/xkbdlg.c:199
 msgid ""
 "Your own layout starts with every key of another one; then you change the "
 "keys you want."
 msgstr ""
 
-#: apps/slynxsys/xkbdlg.c:154
+#: apps/slynxsys/xkbdlg.c:200
 msgid "New keyboard layout"
 msgstr ""
 
-#: apps/slynxsys/xkbdlg.c:162
+#: apps/slynxsys/xkbdlg.c:208
 msgid "small letters, digits, _ and - (e.g. us_mine)"
 msgstr ""
 
-#: apps/slynxsys/xkbdlg.c:166
+#: apps/slynxsys/xkbdlg.c:212
 msgid "Starts as"
 msgstr ""
 
@@ -14690,7 +14720,7 @@ msgstr ""
 msgid "Full screen\tF"
 msgstr ""
 
-#: apps/view/view.c:627
+#: apps/view/view.c:628
 msgid "slynxview"
 msgstr ""
 

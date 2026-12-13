@@ -1403,7 +1403,7 @@ static void kbd_menu(SxWidget *cell)
     menu_show(m, cell);
 }
 
-/* your layouts: "layout = us_at,us_at_game" in ~/.config/slynx/input; the one in use: X's layout
+/* your layouts: "layout = my_keyboard,rs(yz)" in ~/.config/slynx/input; the one in use: X's layout
  * name (_XKB_RULES_NAMES, which setxkbmap writes; told by X when it changes, on_other) */
 static void read_kbd(void)
 {

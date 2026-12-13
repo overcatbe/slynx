@@ -205,13 +205,13 @@ int input_load(Input *in)
         if (line[0] == '#' || !eq)
             continue;
         *eq = 0;
-        char key[64], val[160];
-        if (sscanf(line, " %63s", key) != 1 || sscanf(eq + 1, " %159s", val) != 1)
+        char key[64], val[320];
+        if (sscanf(line, " %63s", key) != 1 || sscanf(eq + 1, " %319s", val) != 1)
             continue;
         if (!strcmp(val, "-"))
             val[0] = 0;                 /* written for "none" */
         int on = !strcmp(val, "on") || !strcmp(val, "true") || !strcmp(val, "1");
-        if (!strcmp(key, "layout")) snprintf(in->layout, sizeof in->layout, "%.127s", val);
+        if (!strcmp(key, "layout")) snprintf(in->layout, sizeof in->layout, "%.319s", val);
         else if (!strcmp(key, "repeat-delay")) in->repeat_delay = atoi(val);
         else if (!strcmp(key, "repeat-rate")) in->repeat_rate = atoi(val);
         else if (!strcmp(key, "mouse-speed")) in->mouse_speed = atoi(val);

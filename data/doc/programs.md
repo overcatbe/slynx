@@ -154,7 +154,9 @@ blue, types cyan, strings green, numbers yellow, comments quiet); off, code keep
 theme's. It understands everything a modern terminal program needs
 (vim, mc, htop and the like, colours, the mouse), keeps 5 000 lines to scroll back (up to 50 000,
 as set in slynxsys), and copies and pastes like other X programs: select with the mouse, paste with
-the middle button, or use Ctrl+Shift+C and Ctrl+Shift+V. Ctrl+Shift+F finds text in the scrollback,
+the middle button, or use Ctrl+Shift+C and Ctrl+Shift+V. More than a screen: drag past the top or
+bottom and it scrolls on (faster the further out), or click where it starts, scroll, and Shift+click
+where it ends. Ctrl+Shift+F finds text in the scrollback,
 Ctrl+click opens an address (http, https, www) in your browser, and Ctrl+plus, Ctrl+minus and
 Ctrl+0 make the text bigger, smaller and as it was. A link under the mouse is underlined, also one
 that runs on over several lines, and the links programs give (`ls --hyperlink`, gcc, git: text
@@ -470,9 +472,10 @@ Works in the background, without a window. Copy something and close the program 
 from: in other desktops it's gone, here slynxclip keeps it, texts, pictures and files alike.
 Passwords never stay: what a password manager marks as one goes with its program.
 
-If you want, it remembers the last copied texts, in memory only, never on disk: switch it on in
+If you want, it remembers the last copied texts, in memory only: switch it on in
 [slynxsys → slynxbar → Widgets → Clipboard](page:desktop/programs/slynxbar/Widgets). slynxcontrol then shows them,
-a click copies one again.
+a click copies one again. "Keep them after a restart" (off at first) also writes them to
+`~/.local/state/slynx/clip-history`, readable only by you; switched off, that file goes at once.
 
 ## slynxkbd: a keyboard on the screen
 

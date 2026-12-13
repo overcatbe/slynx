@@ -3,6 +3,25 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.2.10
+
+- **Your own keyboard layouts, in X's own folder:** a layout only in ~/.config/xkb was listed but
+  never loaded, since setxkbmap looks only in X's folder (/usr/share/X11/xkb/symbols). Now Save in
+  slynxsys → Input puts it there (root's password, through slynx-roothelper), with slynx's line on
+  top; Delete takes it out again. X's own layouts and files put there by hand are never touched. A
+  file still only in ~/.config/xkb shows as "not in X's folder yet": Edit, then Save.
+- **Layout variants in a flyout:** in slynxsys → Input, a layout with variants opens them beside it
+  (▸): Serbian → "Cyrillic, ZE and ZHE swapped", "Latin, Unicode, QWERTY" … X's own, no file of
+  your own needed. Kept as XKB writes them (`rs(yz)`), set with the same one setxkbmap line.
+- **Menus jump by letter:** in every slynx menu a letter goes to the next item starting with it.
+- **The clipboard history after a restart, if you want:** slynxsys → Programs → slynxbar → Widgets →
+  Clipboard, "Keep them after a restart" (off at first): the remembered texts also go to
+  ~/.local/state/slynx/clip-history, readable only by you, and are back at the next login. Switched
+  off, the file goes at once. Passwords marked as secret are never kept, on disk or not.
+- **slynxterm, selecting more than a screen:** drag past the top or bottom of the window and it
+  scrolls on by itself (faster the further out), the selection with it; or click where it starts,
+  scroll, and Shift+click where it ends (as in xterm and VTE).
+
 ## 0.2.9
 
 - **The root password on Arch, Manjaro and other systemd distributions:** since polkit 127 its

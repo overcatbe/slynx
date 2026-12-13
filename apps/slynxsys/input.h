@@ -5,7 +5,7 @@
 #include <X11/Xlib.h>
 
 typedef struct {
-    char layout[128];                   /* "us_at,us_at_game": your layouts; the bar sets each one,
+    char layout[320];                   /* "my_keyboard,my_keyboard_game": your layouts; the bar sets each one,
                                          * login the first (setxkbmap -layout NAME) */
     int repeat_delay, repeat_rate;      /* ms, per second */
     int mouse_speed;                    /* -100 … 100 */

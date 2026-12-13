@@ -124,7 +124,9 @@ Ein Fenster, eine Shell, keine Tabs. Farben, Schrift und was der Rechtsklick tut
 [slynxsys → Programme → slynxterm](page:desktop/terminal). Es versteht alles, was ein modernes Terminalprogramm braucht
 (vim, mc, htop und Ähnliche, Farben, die Maus), behält 5 000 Zeilen zum Zurückblättern (bis 50 000,
 in slynxsys einstellbar) und kopiert und fügt ein wie andere X-Programme: mit der Maus auswählen, mit
-der mittleren Taste einfügen, oder Strg+Umschalt+C und Strg+Umschalt+V. Strg+Umschalt+F sucht im
+der mittleren Taste einfügen, oder Strg+Umschalt+C und Strg+Umschalt+V. Mehr als ein Bildschirm: über
+den oberen oder unteren Rand hinausziehen, dann blättert es weiter (schneller, je weiter draußen), oder
+dort klicken, wo es anfängt, blättern, und mit Umschalt+Klick dort, wo es endet. Strg+Umschalt+F sucht im
 Verlauf, Strg+Klick öffnet eine Adresse (http, https, www) im Browser, und Strg+Plus, Strg+Minus und
 Strg+0 machen die Schrift größer, kleiner und wieder wie vorher. Ein Link unter der Maus wird
 unterstrichen, auch einer, der über mehrere Zeilen geht, und die Links, die Programme ausgeben
@@ -455,9 +457,10 @@ Arbeitet im Hintergrund, ohne Fenster. Kopier etwas und schließ das Programm, a
 hast: Auf anderen Desktops ist es weg, hier behält slynxclip es, Texte, Bilder und Dateien gleichermaßen.
 Passwörter bleiben nie: Was ein Passwortmanager als Passwort markiert, geht mit seinem Programm.
 
-Wenn du willst, merkt es sich die zuletzt kopierten Texte, nur im Speicher, nie auf der Platte: Schalte das ein in
+Wenn du willst, merkt es sich die zuletzt kopierten Texte, nur im Speicher: Schalte das ein in
 [slynxsys → slynxbar → Elemente → Zwischenablage](page:desktop/programs/slynxbar/Widgets). slynxcontrol zeigt sie dann,
-ein Klick kopiert einen wieder.
+ein Klick kopiert einen wieder. „Auch nach einem Neustart behalten“ (anfangs aus) schreibt sie zusätzlich nach
+`~/.local/state/slynx/clip-history`, nur für dich lesbar; ausgeschaltet verschwindet die Datei sofort.
 
 ## slynxkbd: eine Tastatur auf dem Bildschirm
 

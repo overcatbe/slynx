@@ -1,3 +1,12 @@
+slynx (0.2.10) unstable; urgency=medium
+
+  * Own keyboard layouts are saved in X's folder, where setxkbmap finds them.
+  * Layout variants in a flyout; every menu jumps by letter.
+  * The clipboard history can be kept after a restart (off by default).
+  * slynxterm: select more than a screen (drag past the edge, Shift+click).
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Sun, 13 Dec 2026 22:53:12 +0200
+
 slynx (0.2.9) unstable; urgency=medium
 
   * The root password works on systemd distributions with polkit 127 or

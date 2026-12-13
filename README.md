@@ -21,6 +21,11 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.2.10:**
+> - **Your own keyboard layouts work everywhere**: saved in X's folder (root's password), and layout **variants in a flyout** (Serbian ▸ Latin, QWERTY …)
+> - **The clipboard history after a restart**, if you want it; **menus jump by letter**
+> - **slynxterm**: select more than a screen (drag past the edge, or Shift+click)
+>
 > **New in 0.2.9:**
 > - **The root password works on Arch, Manjaro** and other systemd distributions with polkit 127 or newer (pamac, Open as root)
 >

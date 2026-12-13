@@ -12,7 +12,9 @@
  * Keys: Ctrl+Shift+C copy, Ctrl+Shift+V paste, middle click pastes the selection, Ctrl+Shift+A
  * selects all, Ctrl+Shift+N opens a new window, Ctrl+Shift+F finds in the scrollback (Enter: the
  * next one up, Shift+Enter: down, Escape: done). Shift+PgUp/PgDn and the wheel scroll back,
- * Shift+Home/End go to its top and bottom. Select with the mouse; a double click takes a word.
+ * Shift+Home/End go to its top and bottom. Select with the mouse; a double click takes a word;
+ * dragging above or below the window scrolls on (faster the further out) and the selection with it;
+ * Shift + click moves the selection's end there (click, scroll, Shift + click: more than a screen).
  * Ctrl + click on an address (http://, https://, file://, www.) opens it with xdg-open.
  * A program that asks for the mouse (vim, mc, htop, tmux …: xterm's modes 1000/1002/1003,
  * coordinates the SGR way with 1006) gets clicks, drags and the wheel; on the alternate screen
@@ -92,6 +94,9 @@ typedef struct {
     int sb_n, sb_head, sb_cols;
     int sb_max;                     /* how many lines it keeps (slynxsys: 5 000 … 50 000), set at start */
     int view_off;                   /* how many lines we're looking back */
+    int drag_x, drag_y;             /* the mouse while selecting, in the view (outside it too) */
+    int autoscroll;                 /* the timer scrolling while it's above or below the view */
+    int anchor;                     /* a click set where a selection starts (sel_x0/sel_y0): Shift + click ends it */
     Pen cur, saved, saved_alt;
     int wrapnext;                   /* the cursor sits past the last column: the next char wraps */
     uint32_t last_ch;               /* the last character written (after the line set): CSI b repeats it */
@@ -832,7 +837,7 @@ static void switch_alt(int on)
     if (on == T.on_alt)
         return;
     T.on_alt = on;
-    T.sel_active = 0, T.selecting = 0;  /* another screen (mc, dialog, vim): an old highlight would shine
+    T.sel_active = 0, T.selecting = 0, T.anchor = 0;  /* another screen (mc, dialog, vim): an old highlight would shine
                                          * through it; the text stays for a middle click */
     if (on)
         for (int y = 0; y < T.rows; y++)
@@ -2332,7 +2337,7 @@ static int view_key(SxWidget *wd, KeySym ks, const char *text, unsigned state)
         send(text, n);
         T.view_off = 0;
         if (T.sel_active && !shift) {   /* typing: the highlight goes (the text stays for a middle click) */
-            T.sel_active = 0, T.selecting = 0;
+            T.sel_active = 0, T.selecting = 0, T.anchor = 0;
             sx_window_redraw(T.win);
         }
         return 1;
@@ -2709,6 +2714,17 @@ static void view_press(SxWidget *wd, int x, int y, int button)
     int cx, cy;
     cell_at(x, y, &cx, &cy);
     int ay = abs_row(cy);
+    if (shift && (T.sel_active || T.anchor)) {  /* Shift + click: the selection's end here (scrolled or not) */
+        T.sel_x1 = cx, T.sel_y1 = ay;
+        T.sel_active = T.sel_x1 != T.sel_x0 || T.sel_y1 != T.sel_y0;
+        T.selecting = 1;                    /* dragging on moves it further */
+        T.drag_x = x, T.drag_y = y;
+        own(XA_PRIMARY);
+        if (T.copy_on_select)
+            own(T.a_clipboard);
+        sx_window_redraw(T.win);
+        return;
+    }
     Time now = T.win->last_click;           /* this click; T.last_click is the one before */
     if (now - T.last_click < 400 && T.sel_y0 == ay && abs(T.sel_x0 - cx) <= 1) {
         /* a double click: the word under the mouse */
@@ -2730,11 +2746,52 @@ static void view_press(SxWidget *wd, int x, int y, int button)
     } else {
         T.sel_active = 0;
         T.selecting = 1;
+        T.anchor = 1;                       /* where a Shift + click later ends it */
         T.sel_x0 = T.sel_x1 = cx;
         T.sel_y0 = T.sel_y1 = ay;
     }
     T.last_click = now;
     sx_window_redraw(T.win);
+}
+
+/* the selection's end at the mouse (kept on the window's edge row while it's outside) */
+static void sel_end_at(int x, int y)
+{
+    int cx, cy;
+    cell_at(x, y, &cx, &cy);
+    T.sel_x1 = cx;
+    T.sel_y1 = abs_row(cy);
+    T.sel_active = T.sel_x1 != T.sel_x0 || T.sel_y1 != T.sel_y0;
+}
+
+/* selecting with the mouse above or below the window: every 50 ms a line on, more the further out
+ * (up to 10), the selection's end along with it; stops when the mouse is back or let go */
+static void autoscroll_tick(SxApp *a, void *data)
+{
+    (void) data;
+    T.autoscroll = 0;
+    if (!T.selecting)
+        return;
+    int top = T.pad, bottom = T.pad + T.rows * T.ch, out = 0, dir = 0;
+    if (T.drag_y < top)
+        out = top - T.drag_y, dir = 1;          /* above: back into the scrollback */
+    else if (T.drag_y >= bottom)
+        out = T.drag_y - bottom + 1, dir = -1;  /* below: towards the newest */
+    if (!dir)
+        return;
+    int lines = 1 + out / (T.ch > 0 ? T.ch : 1);
+    if (lines > 10)
+        lines = 10;
+    int was = T.view_off, most = T.on_alt ? 0 : T.sb_n;
+    T.view_off += dir * lines;
+    if (T.view_off > most)
+        T.view_off = most;
+    if (T.view_off < 0)
+        T.view_off = 0;
+    sel_end_at(T.drag_x, T.drag_y);
+    if (T.view_off != was || T.sel_active)
+        sx_window_redraw(T.win);
+    T.autoscroll = sx_after(a, 50, autoscroll_tick, NULL);
 }
 
 static void view_drag(SxWidget *wd, int x, int y)
@@ -2751,12 +2808,12 @@ static void view_drag(SxWidget *wd, int x, int y)
     }
     if (!T.selecting)
         return;
-    int cx, cy;
-    cell_at(x, y, &cx, &cy);
-    T.sel_x1 = cx;
-    T.sel_y1 = abs_row(cy);
-    T.sel_active = T.sel_x1 != T.sel_x0 || T.sel_y1 != T.sel_y0;
+    T.drag_x = x, T.drag_y = y;
+    sel_end_at(x, y);
     sx_window_redraw(T.win);
+    int outside = y < T.pad || y >= T.pad + T.rows * T.ch;
+    if (outside && !T.autoscroll)       /* past the top or bottom: it scrolls on by itself */
+        T.autoscroll = sx_after(T.app, 50, autoscroll_tick, NULL);
 }
 
 static void view_release(SxWidget *wd, int x, int y, int inside)
@@ -2776,6 +2833,10 @@ static void view_release(SxWidget *wd, int x, int y, int inside)
             own(T.a_clipboard);         /* and to the clipboard, if you want it so */
     }
     T.selecting = 0;
+    if (T.autoscroll) {
+        sx_after_cancel(T.app, T.autoscroll);
+        T.autoscroll = 0;
+    }
 }
 
 /* the mouse moving with no button held: told to a program that asked for every move (1003) */

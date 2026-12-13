@@ -32,7 +32,7 @@ static struct {
     XkbLayout *all;                 /* yours first, then X's */
     int n_all;
     const char **all_names;
-    char lay[ROWS][32];
+    char lay[ROWS][96];             /* "rs", "rs(latinunicodeyz)": a name (31) and a variant (47) */
     int n_rows;
     SxWidget *l_dd[ROWS], *up[ROWS], *down[ROWS], *rm[ROWS], *add;
     /* your own layouts */
@@ -41,7 +41,7 @@ static struct {
     char deleting[32];
     long long deleting_at;          /* ms: the confirm counts only after a moment (no double click) */
     int row_missing[ROWS];          /* the row's dropdown has the "(missing)" entry at its end */
-    char missing[ROWS][80];
+    char missing[ROWS][200];          /* the row's own entry: a variant in words, or "(missing)" */
     long long stamp;                /* ~/.config/xkb/symbols when the lists were read */
     SxWidget *o_name[OWN], *o_edit[OWN], *o_del[OWN], *o_new;
 } P;
@@ -54,7 +54,10 @@ static void show_own(void)
         form_show_group(P.form, G_OWN + k, on);
         if (!on)
             continue;
-        sx_label_set(P.o_name[k], P.own[k]);
+        char label[160];                /* only in ~/.config/xkb: X can't load it until it's saved */
+        snprintf(label, sizeof label, xkb_pending(P.own[k]) ? _("%s (not in X's folder yet: Edit, then Save)") : "%s",
+                 P.own[k]);
+        sx_label_set(P.o_name[k], label);
         char ask[80];
         snprintf(ask, sizeof ask, _("Delete %s?"), P.own[k]);
         sx_button_set_text(P.o_del[k], !strcmp(P.deleting, P.own[k]) ? ask : _("Delete"));
@@ -70,6 +73,23 @@ static long long now_ms(void)
 }
 
 static void refresh(void);
+
+/* Delete of one in X's folder: through slynx-roothelper, root's password */
+static pid_t DEL_PID;
+static char DEL_NAME[32];
+
+static void del_done(SxApp *app, int code, const char *out, void *data)
+{
+    (void) app; (void) data;
+    DEL_PID = 0;
+    char msg[400];
+    if (code == 0)
+        snprintf(msg, sizeof msg, _("%s deleted."), DEL_NAME);
+    else
+        sys_root_said(code, out ? out : "", "", _("Not deleted"), msg, sizeof msg);
+    sys_status(msg);
+    sys_go("system/input");             /* the lists as they are now */
+}
 
 static void on_own(SxWidget *w, void *data)
 {
@@ -91,10 +111,27 @@ static void on_own(SxWidget *w, void *data)
                 sys_status(msg);
             } else if (now_ms() - P.deleting_at >= 500) {   /* a double click isn't a yes */
                 char msg[200];
-                snprintf(msg, sizeof msg, xkb_remove(P.own[k]) ? _("%s deleted.") : _("Couldn't delete %s."), P.own[k]);
-                sys_status(msg);
                 P.deleting[0] = 0;
-                refresh();                      /* the lists without it; the rows as they are */
+                if (xkb_pending(P.own[k])) {    /* only in ~/.config/xkb: ours to delete */
+                    snprintf(msg, sizeof msg, xkb_remove(P.own[k]) ? _("%s deleted.") : _("Couldn't delete %s."), P.own[k]);
+                    sys_status(msg);
+                    refresh();                  /* the lists without it; the rows as they are */
+                    return;
+                }
+                if (DEL_PID) {
+                    sys_status(_("Still deleting the last one."));
+                    return;
+                }
+                const char *args[] = { "xkb-layout", "remove", P.own[k], NULL };
+                snprintf(DEL_NAME, sizeof DEL_NAME, "%s", P.own[k]);
+                DEL_PID = sys_root(args, NULL, del_done, NULL);
+                if (DEL_PID < 0) {
+                    DEL_PID = 0;
+                    sys_status(_("Couldn't ask for the root password."));
+                } else {
+                    sys_status(_("Deleting from X's folder … (root password needed)"));
+                }
+                show_own();
                 return;
             }
         }
@@ -102,17 +139,17 @@ static void on_own(SxWidget *w, void *data)
     show_own();
 }
 
-/* "us_at,us_at_game" into rows, and back */
+/* "my_keyboard,rs(yz)" into rows, and back */
 static void split(void)
 {
-    char l[128];
+    char l[sizeof P.in.layout];
     snprintf(l, sizeof l, "%s", P.in.layout);
     P.n_rows = 0;
     for (char *lp = l; lp && P.n_rows < ROWS;) {
         char *lc = strchr(lp, ',');
         if (lc)
             *lc = 0;
-        snprintf(P.lay[P.n_rows], sizeof P.lay[0], "%.31s", lp);
+        snprintf(P.lay[P.n_rows], sizeof P.lay[0], "%.95s", lp);
         if (*P.lay[P.n_rows])
             P.n_rows++;
         lp = lc ? lc + 1 : NULL;
@@ -140,6 +177,34 @@ static int layout_index(const char *name)
     return -1;
 }
 
+/* "rs(yz)": "Serbian (Cyrillic, ZE and ZHE swapped)" (X's words; ours: "my_keyboard · game"); 0 when
+ * it isn't a variant there is */
+static int variant_words(const char *code, char *out, size_t n)
+{
+    const char *o = strchr(code, '(');
+    size_t cl = strlen(code);
+    if (!o || cl < 3 || code[cl - 1] != ')')
+        return 0;
+    char name[48], var[48];
+    snprintf(name, sizeof name, "%.*s", (int) (o - code), code);
+    snprintf(var, sizeof var, "%.*s", (int) (cl - (size_t) (o - code) - 2), o + 1);
+    int li = layout_index(name);
+    if (li < 0)
+        return 0;
+    XkbVariant v[XKB_MAX_VARIANTS];
+    int nv = xkb_variants(name, v, XKB_MAX_VARIANTS);
+    for (int i = 1; i < nv; i++)
+        if (!strcmp(v[i].name, var)) {
+            size_t dl = strlen(P.all[li].desc);    /* X's say the language already: "Serbian (Latin)" */
+            if (!strncmp(v[i].desc, P.all[li].desc, dl))
+                snprintf(out, n, "%s", v[i].desc);
+            else
+                snprintf(out, n, "%s · %s", P.all[li].desc, v[i].desc);
+            return 1;
+        }
+    return 0;
+}
+
 /* the rows show P.lay */
 static void show_rows(void)
 {
@@ -149,8 +214,9 @@ static void show_rows(void)
         if (!on)
             continue;
         int li = layout_index(P.lay[k]);
-        if (li < 0) {                   /* its file is gone: said so, not another layout shown */
-            snprintf(P.missing[k], sizeof P.missing[k], _("%s (missing)"), P.lay[k]);
+        if (li < 0) {                   /* a variant ("rs(yz)") in words; its file gone: said so */
+            if (!variant_words(P.lay[k], P.missing[k], sizeof P.missing[k]))
+                snprintf(P.missing[k], sizeof P.missing[k], _("%s (missing)"), P.lay[k]);
             P.all_names[P.n_all] = P.missing[k];
             sx_dropdown_set_items(P.l_dd[k], P.all_names, P.n_all + 1, P.n_all);
             P.all_names[P.n_all] = NULL;
@@ -198,7 +264,7 @@ static void on_change(SxWidget *w, void *data)
     (void) data;
     int layouts = 0;
     for (int k = 0; k < ROWS; k++) {
-        char t[48];
+        char t[sizeof P.lay[0]];
         if (w == P.l_dd[k] && sx_dropdown_get(w) < P.n_all) {
             snprintf(P.lay[k], sizeof P.lay[0], "%s", P.all[sx_dropdown_get(w)].name);
             layouts = 1;
@@ -299,41 +365,86 @@ static void read_layouts(void)
         P.all_names[i] = P.all[i].desc;
 }
 
-/* a row's choice: yours, a line, X's */
+/* a row's choice: yours, a line, X's; a layout with variants opens them beside it (▸): the layout
+ * as it is first, then each variant. A pick is what setxkbmap -layout takes: "rs", "rs(yz)" */
 static SxWidget *PICKING;
+#define PICKS 2000
+static char PICK[PICKS][96];            /* the menu's codes, by the number its items carry */
+static int N_PICK;
+
+static long pick_add(const char *code)
+{
+    if (N_PICK >= PICKS)
+        return -1;
+    snprintf(PICK[N_PICK], sizeof PICK[0], "%s", code);
+    return N_PICK++;
+}
 
 static void on_pick(SxMenu *m, int item, void *data)
 {
     (void) m; (void) item;
-    int i = (int) (long) data;
-    if (PICKING && PICKING == P.add) {  /* Add a layout: a new row with it */
-        if (P.n_rows >= ROWS || i < 0 || i >= P.n_all)
+    long k = (long) data;
+    if (k < 0 || k >= N_PICK || !PICKING)
+        return;
+    int row = -1;
+    if (PICKING == P.add) {             /* Add a layout: a new row with it */
+        if (P.n_rows >= ROWS)
             return;
-        snprintf(P.lay[P.n_rows], sizeof P.lay[0], "%s", P.all[i].name);
-        P.n_rows++;
-        join();
-        input_apply_layout(dpy(), &P.in);
-        show_rows();
-        sx_window_relayout(form_window(P.form));
-        form_changed(P.form);
-    } else if (PICKING) {
-        sx_dropdown_pick(PICKING, i);
+        row = P.n_rows++;
+    } else {
+        for (int r = 0; r < P.n_rows; r++)
+            if (P.l_dd[r] == PICKING)
+                row = r;
+        if (row < 0)
+            return;
     }
+    snprintf(P.lay[row], sizeof P.lay[0], "%s", PICK[k]);
+    join();
+    input_apply_layout(dpy(), &P.in);   /* you feel it while you try */
+    show_rows();
+    sx_window_relayout(form_window(P.form));
+    form_changed(P.form);
+}
+
+/* one layout: an item, or (with variants) a flyout */
+static void menu_layout(SxApp *a, SxMenu *m, const XkbLayout *l)
+{
+    XkbVariant v[XKB_MAX_VARIANTS];
+    int nv = xkb_variants(l->name, v, XKB_MAX_VARIANTS);
+    long as_is = pick_add(l->name);
+    if (nv <= 1) {
+        sx_menu_add(m, l->desc, on_pick, (void *) as_is);
+        return;
+    }
+    SxMenu *sub = sx_menu_new(a);
+    sx_menu_add(sub, l->desc, on_pick, (void *) as_is);
+    sx_menu_add_separator(sub);
+    for (int i = 1; i < nv; i++) {
+        char code[96];
+        snprintf(code, sizeof code, "%s(%s)", l->name, v[i].name);
+        sx_menu_add(sub, v[i].desc, on_pick, (void *) pick_add(code));
+    }
+    sx_menu_add_sub(m, l->desc, sub);
 }
 
 static SxMenu *layout_menu(SxWidget *w, void *data)
 {
     (void) data;
     PICKING = w;
+    N_PICK = 0;
     SxApp *a = w->win->app;
     SxMenu *m = sx_menu_new(a);
-    int i = 0;
+    int i = 0, own = 0;
     for (; i < P.n_all && P.all[i].own; i++)
-        sx_menu_add(m, P.all[i].desc, on_pick, (void *) (long) i);
-    if (i && i < P.n_all)
+        if (!*P.all[i].variant) {       /* a part of your file: in its flyout */
+            menu_layout(a, m, &P.all[i]);
+            own = 1;
+        }
+    if (own && i < P.n_all)
         sx_menu_add_separator(m);
     for (; i < P.n_all; i++)
-        sx_menu_add(m, P.all[i].desc, on_pick, (void *) (long) i);
+        if (!*P.all[i].variant)
+            menu_layout(a, m, &P.all[i]);
     return m;
 }
 

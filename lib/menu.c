@@ -10,6 +10,7 @@
  * with an arrow at the top and the bottom (the mouse resting on it scrolls), and the keys keep the
  * picked item in view. */
 #include "slynx.h"
+#include <ctype.h>
 #include <X11/keysym.h>
 #include <stdlib.h>
 #include <string.h>
@@ -556,7 +557,6 @@ static void view_press(SxWidget *wd, int x, int y, int button)
 /* keys arrive at the first menu (it has the keyboard); the deepest open one acts on them */
 static int view_key(SxWidget *wd, KeySym ks, const char *text, unsigned state)
 {
-    (void) text; (void) state;
     SxMenu *m = wd->data;
     if (!m)
         return 1;
@@ -592,8 +592,28 @@ static int view_key(SxWidget *wd, KeySym ks, const char *text, unsigned state)
         if (m->hot >= 0)
             choose(m, m->hot);
         return 1;
-    default:
+    default: {
+        /* a letter: the next item starting with it (again: the one after), round to the top */
+        size_t tl = text ? strlen(text) : 0;
+        if (!tl || (unsigned char) text[0] < 0x20 || (state & (ControlMask | Mod1Mask)))
+            return 1;
+        for (int k = 1; k <= m->n; k++) {
+            int i = ((m->hot < 0 ? -1 : m->hot) + k + m->n) % m->n;
+            const Item *it = &m->items[i];
+            if (it->kind == IT_SEP || it->off || !it->label)
+                continue;
+            const char *l = it->label;
+            int same = tl == 1 ? tolower((unsigned char) l[0]) == tolower((unsigned char) text[0])
+                               : !strncmp(l, text, tl);
+            if (same) {
+                m->hot = i;
+                show_item(m, m->hot);
+                sx_window_redraw(m->win);
+                break;
+            }
+        }
         return 1;
+    }
     }
     if (jump) {
         /* Home / End: the first or last item; Page Up / Down: a page's worth of rows on, no wrap */
