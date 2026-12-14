@@ -5,7 +5,8 @@
  *
  * Each row is a kind of file and the programs that say they open it (their .desktop MimeType=);
  * Apply writes the choice for every type of that kind into ~/.config/mimeapps.list (lib/apps.c),
- * the file Thunar, millerX, the browsers and the file dialogs read too. What slynx chooses when
+ * the file Thunar, millerX, the browsers and the file dialogs read too; "Not chosen" takes yours
+ * away there (slynx's or the system's default opens them then). What slynx chooses when
  * you haven't (slynxedit for text) is in slynx-mimeapps.list and never overwrites yours. */
 #include "../sys.h"
 #include <stdlib.h>
@@ -86,6 +87,7 @@ typedef struct {
     const char **names[N_KINDS];
     SxWidget *pick[N_KINDS];
     int shown[N_KINDS];             /* the item chosen before (Other… goes back to it) */
+    int loaded[N_KINDS];            /* the item it showed when read: Apply writes only the rows changed */
 } State;
 
 static SysForm *FORM;
@@ -304,7 +306,7 @@ static void load(SysForm *f)
         if (!sel && !*def)
             sel = suite_for(s, k);      /* office: nothing chosen anywhere, the suite that's here */
         sx_dropdown_set(s->pick[k], sel);
-        s->shown[k] = sel;
+        s->shown[k] = s->loaded[k] = sel;
     }
 }
 
@@ -314,8 +316,30 @@ static int apply(SysForm *f, char *msg, int len)
     int done = 0, failed = 0;
     for (int k = 0; k < N_KINDS; k++) {
         int sel = sx_dropdown_get(s->pick[k]);
-        if (sel <= 0)
-            continue;                   /* "Not chosen": left as it is */
+        if (sel < 0 || sel > s->n_progs[k])
+            continue;
+        if (sel == s->loaded[k])
+            continue;                   /* as it was read (or slynx's suggestion): nothing written */
+        if (sel == 0) {                 /* changed to "Not chosen": your choice away; slynx's or the system's opens it */
+            if (is_term(k)) {
+                const char *v = sx_setting_get("defaults", "terminal");
+                if (!v || !*v)
+                    continue;
+                sx_setting_remove("defaults", "terminal");
+                sx_setting_remove("defaults", "terminal-exec");
+                failed += !sx_settings_save(form_window(f)->app, "defaults");
+                done++;
+                continue;
+            }
+            int gone = 0;
+            for (int t = 0; KINDS[k].types[t]; t++) {
+                int r = sx_set_default_program(KINDS[k].types[t], NULL);
+                failed += !r;
+                gone |= r == 1;
+            }
+            done += gone;
+            continue;
+        }
         const char *id = s->progs[k][sel - 1]->id;
         char def[256];
         if (is_term(k)) {               /* the terminal: slynx's own setting, every slynx program sees it */
@@ -337,6 +361,9 @@ static int apply(SysForm *f, char *msg, int len)
             failed += !sx_set_default_program(KINDS[k].types[t], id);
         done++;
     }
+    if (!failed)                        /* what is saved now is what the next Apply compares with */
+        for (int k = 0; k < N_KINDS; k++)
+            s->loaded[k] = sx_dropdown_get(s->pick[k]);
     if (failed)
         snprintf(msg, (size_t) len, "%s", _("Couldn't save it (~/.config/mimeapps.list, or slynx's defaults for the terminal)."));
     else

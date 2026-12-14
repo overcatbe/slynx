@@ -574,12 +574,20 @@ void sx_main(SxApp *app)
             if (!strcmp(prog, "terminal"))  /* the terminal theme: code views may draw in it (w_code.c) */
                 for (int i = 0; i < app->n_windows; i++)
                     sx_window_redraw(app->windows[i]);
+            /* our own save comes back here: what it changed (slynxsys's "Saved") shown now, not at
+             * the next mouse move */
+            if (!XPending(app->dpy))
+                for (int i = 0; i < app->n_windows; i++)
+                    sx_window_flush(app->windows[i]);
             continue;
         }
         if (sx_theme_event(app, &ev)) {     /* someone saved the theme: follow it */
             sx_theme_reload(app);
             if (app->on_theme)
                 app->on_theme(app, app->theme_data);
+            if (!XPending(app->dpy))
+                for (int i = 0; i < app->n_windows; i++)
+                    sx_window_flush(app->windows[i]);
             continue;
         }
         int mine = 0;

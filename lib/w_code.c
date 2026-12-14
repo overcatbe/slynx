@@ -21,6 +21,10 @@
  *   colours       a small tokenizer per language (by the file's name): keywords, types, strings,
  *                 comments (also over several lines), numbers, the preprocessor, tags; the colours
  *                 come from the theme (keywords the accent, strings "ok", comments the quiet colour …)
+ *   suggestions   sx_code_suggest, as slynxterm's: typing at a line's end (only spaces after the
+ *                 cursor), from two letters on, the rest of a word quiet after the cursor: the nearest
+ *                 in the text (above first), then the program's (slynxedit: the other open files),
+ *                 then the language's own words. → takes it; anything else and it's gone
  *
  * It tells (on_change) after every change. */
 #define _GNU_SOURCE
@@ -81,6 +85,11 @@ typedef struct {
     int n_marks, cap_marks, cur_mark;
     SxCallback on_scroll;           /* sx_code_on_scroll: the view moved by a hand (wheel, bar, keys, mouse) */
     void *scroll_data;
+    int suggest;                    /* sx_code_suggest: the rest of a word, quiet after the cursor */
+    char sug[128];                  /* that rest ("" none), for the cursor at sug_l, sug_c */
+    int sug_l, sug_c;
+    SxCodeWords sug_more;           /* the program's words (slynxedit: the other files) */
+    void *sug_data;
 } Code;
 
 #define MK_BASE 200                 /* a byte's kind from MK_BASE on: a mark's (kind | 8: the current one) */
@@ -641,6 +650,106 @@ static const Lang LANGS[] = {
                "any", 0, 0, 0 },
 };
 
+/* ---- suggestions: a word that starts as the one being typed, longer ---- */
+/* at a word's start i of line l: the word, if it starts with p (n bytes) and is longer; 1 found */
+static int word_here(Code *c, int l, int i, const char *p, size_t n, char *out, size_t outn)
+{
+    const char *t = c->line[l];
+    if ((size_t) (c->len[l] - i) <= n || memcmp(t + i, p, n))
+        return 0;
+    int e = i;
+    while (e < c->len[l] && word_ch((unsigned char) t[e]))
+        e++;
+    if ((size_t) (e - i) <= n || (size_t) (e - i) >= outn)
+        return 0;
+    memcpy(out, t + i, (size_t) (e - i));
+    out[e - i] = 0;
+    return 1;
+}
+
+/* in line l, between bytes from and to: the first such word (last: the last one); 1 found */
+static int line_word(Code *c, int l, int from, int to, int last, const char *p, size_t n, char *out, size_t outn)
+{
+    if (to - from < (int) n + 1 || !memmem(c->line[l] + from, (size_t) (to - from), p, n))
+        return 0;                       /* most lines: not there at all */
+    int found = 0;
+    for (int i = from; i < to; i++)
+        if ((i == 0 || !word_ch((unsigned char) c->line[l][i - 1])) && word_here(c, l, i, p, n, out, outn)) {
+            found = 1;
+            if (!last)
+                return 1;
+        }
+    return found;
+}
+
+/* the nearest word in the text that starts with p and is longer, not the one being typed (line sl,
+ * bytes s0 … s1): before it first, nearest first, then after it; 1 found */
+static int text_word(Code *c, int sl, int s0, int s1, const char *p, size_t n, char *out, size_t outn)
+{
+    for (int l = sl; l >= 0; l--)
+        if (line_word(c, l, 0, l == sl ? s0 : c->len[l], 1, p, n, out, outn))
+            return 1;
+    for (int l = sl; l < c->n; l++)
+        if (line_word(c, l, l == sl ? s1 : 0, c->len[l], 0, p, n, out, outn))
+            return 1;
+    return 0;
+}
+
+/* the language's own words (its keywords and types, as it colours them) */
+static int lang_word(Code *c, const char *p, size_t n, char *out, size_t outn)
+{
+    if (c->lang < 0 || c->lang >= (int) (sizeof LANGS / sizeof LANGS[0]))
+        return 0;
+    const char *lists[] = { LANGS[c->lang].keywords, LANGS[c->lang].types };
+    for (int k = 0; k < 2; k++)
+        for (const char *t = lists[k]; t && *t;) {
+            size_t wl = strcspn(t, " ");
+            if (wl > n && wl < outn && !memcmp(t, p, n)) {
+                memcpy(out, t, wl);
+                out[wl] = 0;
+                return 1;
+            }
+            t += wl;
+            while (*t == ' ')
+                t++;
+        }
+    return 0;
+}
+
+/* after a typed character: the rest of the word, if there is one to suggest */
+static void suggest_now(Code *c)
+{
+    c->sug[0] = 0;
+    if (!c->suggest || c->readonly || c->al != c->cl || c->ac != c->cc)
+        return;
+    const char *t = c->line[c->cl];
+    for (int i = c->cc; i < c->len[c->cl]; i++)
+        if (t[i] != ' ' && t[i] != '\t')
+            return;                     /* only at a line's end: it never covers text */
+    int s0 = c->cc;
+    while (s0 > 0 && word_ch((unsigned char) t[s0 - 1]))
+        s0--;
+    size_t n = (size_t) (c->cc - s0);
+    int chars = 0;
+    for (size_t i = 0; i < n; i++)
+        chars += ((unsigned char) t[s0 + i] & 0xc0) != 0x80;
+    if (chars < 2 || n >= sizeof c->sug || isdigit((unsigned char) t[s0]))
+        return;                         /* two letters at least; a number isn't a word */
+    char p[sizeof c->sug], word[256];
+    memcpy(p, t + s0, n);
+    p[n] = 0;
+    int ok = text_word(c, c->cl, s0, c->cc, p, n, word, sizeof word);
+    if (!ok && c->sug_more)
+        ok = c->sug_more(&c->base, p, n, word, sizeof word, c->sug_data) && strlen(word) > n && !memcmp(word, p, n);
+    if (!ok)
+        ok = lang_word(c, p, n, word, sizeof word);
+    if (!ok || strlen(word + n) >= sizeof c->sug)
+        return;
+    snprintf(c->sug, sizeof c->sug, "%s", word + n);
+    c->sug_l = c->cl;
+    c->sug_c = c->cc;
+}
+
 static int has_word(const char *list, const char *w, int n)
 {
     if (!list)
@@ -1144,6 +1253,11 @@ static void paint(SxWidget *w, SxCanvas *cv)
                 sx_fill(cv, &t->accent, RX(k), RY(k) + c->lh - bw2, c->cw, bw2);
             }
         }
+        /* the suggestion, quiet after the cursor */
+        if (l == c->cl && w->focus && *c->sug && c->sug_l == l && c->sug_c == c->cc && !sel_on) {
+            int k = column(c, l, c->cc);
+            sx_text_draw(cv, c->font, &t->dim, RX(k), RY(k) + base0, c->sug, (int) strlen(c->sug));
+        }
         /* the cursor */
         if (l == c->cl && w->focus) {
             int k = column(c, l, c->cc);
@@ -1510,6 +1624,18 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
     Code *c = (Code *) w;
     int ctrl = state & ControlMask, shift = state & ShiftMask;
     int r = rows(c);
+    int take = *c->sug && c->sug_l == c->cl && c->sug_c == c->cc && !has_sel(c);
+    char rest[sizeof c->sug];
+    snprintf(rest, sizeof rest, "%s", c->sug);
+    if (*c->sug) {                      /* any key: the suggestion goes (a typed one may bring the next) */
+        c->sug[0] = 0;
+        sx_widget_redraw(w);
+    }
+    if (ks == XK_Right && take && !shift && !ctrl && !(state & Mod1Mask) && !c->readonly) {
+        insert_here(c, rest, 1);        /* →: the rest of the word, as if typed */
+        c->want = column(c, c->cl, c->cc);
+        return 1;
+    }
     if ((state & Mod1Mask) && !ctrl && (ks == XK_Up || ks == XK_Down)) {   /* Alt+↑↓: the lines move */
         move_lines(c, ks == XK_Down);
         return 1;
@@ -1766,6 +1892,7 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
     if (text && *text && (unsigned char) text[0] >= 0x20 && text[0] != 0x7f) {
         insert_here(c, text, 1);
         c->want = column(c, c->cl, c->cc);
+        suggest_now(c);
         return 1;
     }
     return 0;
@@ -1882,6 +2009,7 @@ static void edit_menu(Code *c, int x, int y)
 static void press(SxWidget *w, int x, int y, int button)
 {
     Code *c = (Code *) w;
+    c->sug[0] = 0;
     if (button == 3) {
         if (!(sb_shown(c) && x >= w->w - sb_width(w)))
             edit_menu(c, x, y);
@@ -2091,6 +2219,7 @@ SxWidget *sx_code_new(SxWindow *win)
 void sx_code_set(SxWidget *w, const char *text)
 {
     Code *c = (Code *) w;
+    c->sug[0] = 0;
     c->n_marks = 0;                     /* a new text: its marks are set anew */
     c->cur_mark = -1;
     for (int i = 0; i < c->n; i++)
@@ -2602,4 +2731,28 @@ int sx_code_count(SxWidget *w, int *lines, int *words, int *chars)
             (*chars)++;                     /* the line's end */
     }
     return sel;
+}
+
+/* suggestions as you type (see the top): on or off; more: the program's words after the text's own */
+void sx_code_suggest(SxWidget *w, SxCodeWords more, void *data, int on)
+{
+    Code *c = (Code *) w;
+    c->suggest = on;
+    c->sug_more = more;
+    c->sug_data = data;
+    if (!on && *c->sug) {
+        c->sug[0] = 0;
+        sx_widget_redraw(w);
+    }
+}
+
+/* a word in w's text that starts with start (n bytes) and is longer (for another one's suggestions);
+ * 1 found, into out */
+int sx_code_word(SxWidget *w, const char *start, size_t n, char *out, size_t outn)
+{
+    Code *c = (Code *) w;
+    for (int l = 0; l < c->n; l++)
+        if (line_word(c, l, 0, c->len[l], 0, start, n, out, outn))
+            return 1;
+    return 0;
 }

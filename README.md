@@ -21,6 +21,11 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.3.0:**
+> - **slynxmail: tags that are groups** in your contacts: tag a mail, and all mail from that sender (or that GitHub repository) shows the group's colour
+> - **slynxedit: suggestions as you type**; **slynxlock**: the keyboard layout menu with variants
+> - **Default programs**: "Not chosen" really takes your choice away; **contacts**: a Region field
+>
 > **New in 0.2.10:**
 > - **Your own keyboard layouts work everywhere**: saved in X's folder (root's password), and layout **variants in a flyout** (Serbian ▸ Latin, QWERTY …)
 > - **The clipboard history after a restart**, if you want it; **menus jump by letter**

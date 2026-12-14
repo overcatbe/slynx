@@ -121,21 +121,30 @@ static void clean(char *s)                  /* no tabs or line ends inside a fie
             *s = ' ';
 }
 
-int store_head_set(Head *h, const char *from, const char *to, const char *subject, const char *msgid)
+int store_head_set(Head *h, const char *from, const char *to, const char *subject, const char *msgid,
+                   const char *kw, const char *list)
 {
-    size_t a = strlen(from) + 1, b = strlen(to) + 1, c = strlen(subject) + 1, d = strlen(msgid) + 1;
-    char *m = malloc(a + b + c + d);
+    if (!kw)
+        kw = "";
+    if (!list)
+        list = "";
+    size_t a = strlen(from) + 1, b = strlen(to) + 1, c = strlen(subject) + 1, d = strlen(msgid) + 1,
+           e = strlen(kw) + 1, g = strlen(list) + 1;
+    char *m = malloc(a + b + c + d + e + g);
     if (!m)
         return 0;
     memcpy(m, from, a);
     memcpy(m + a, to, b);
     memcpy(m + a + b, subject, c);
     memcpy(m + a + b + c, msgid, d);
-    for (size_t i = 0; i < a + b + c + d - 1; i++)
+    memcpy(m + a + b + c + d, kw, e);
+    memcpy(m + a + b + c + d + e, list, g);
+    for (size_t i = 0; i < a + b + c + d + e + g - 1; i++)
         if (m[i] == '\t' || m[i] == '\n' || m[i] == '\r')
             m[i] = ' ';
     free(h->from);
-    h->from = m, h->to = m + a, h->subject = m + a + b, h->msgid = m + a + b + c;
+    h->from = m, h->to = m + a, h->subject = m + a + b, h->msgid = m + a + b + c, h->kw = m + a + b + c + d;
+    h->list = m + a + b + c + d + e;
     return 1;
 }
 
@@ -159,9 +168,9 @@ Head *store_heads_read(const Account *a, const char *folder, int *n, unsigned *v
         goto done;                          /* not ours, or another version: as if none */
     while (h && (len = getline(&line, &cap, f)) > 0) {
         line[strcspn(line, "\n")] = 0;
-        char *fld[8];
+        char *fld[10];                      /* the 9th (keywords) and 10th (List-Id) are newer */
         int nf = 0;
-        for (char *s = line; nf < 8;) {
+        for (char *s = line; nf < 10;) {
             fld[nf++] = s;
             char *t = strchr(s, '\t');
             if (!t)
@@ -183,7 +192,8 @@ Head *store_heads_read(const Account *a, const char *folder, int *n, unsigned *v
         x->flags = (unsigned) strtoul(fld[1], NULL, 10);
         x->date = (time_t) strtoll(fld[2], NULL, 10);
         x->size = strtol(fld[3], NULL, 10);
-        if (x->uid && store_head_set(x, fld[4], fld[5], fld[6], fld[7]))
+        if (x->uid && store_head_set(x, fld[4], fld[5], fld[6], fld[7], nf > 8 ? fld[8] : "",
+                                     nf > 9 ? fld[9] : LIST_UNKNOWN))   /* not kept then: fetched once */
             k++;
     }
 done:
@@ -204,8 +214,9 @@ int store_heads_write(const Account *a, const char *folder, const Head *h, int n
     clean(name);
     fprintf(f, "slynxmail-heads 1\t%u\t%s\n", validity, name);
     for (int i = 0; i < n; i++)
-        fprintf(f, "%u\t%u\t%lld\t%ld\t%s\t%s\t%s\t%s\n", h[i].uid, h[i].flags, (long long) h[i].date, h[i].size,
-                h[i].from, h[i].to, h[i].subject, h[i].msgid);
+        fprintf(f, "%u\t%u\t%lld\t%ld\t%s\t%s\t%s\t%s\t%s\t%s\n", h[i].uid, h[i].flags, (long long) h[i].date,
+                h[i].size, h[i].from, h[i].to, h[i].subject, h[i].msgid, h[i].kw ? h[i].kw : "",
+                h[i].list ? h[i].list : "");
     return close_new(f, tmp, p);
 }
 
@@ -541,4 +552,30 @@ void store_trashed_forget(const Account *a, const char *const *msgid, int k)
     if (gone)
         trashed_write(a, v, n, 0);
     trashed_free(v, n);
+}
+
+/* ---- keywords ---- */
+/* kw with key in it (on) or not: into out, space-separated */
+void store_kw_with(const char *kw, const char *key, int on, char *out, size_t n)
+{
+    size_t k = 0, kl = strlen(key);
+    *out = 0;
+    for (const char *s = kw ? kw : ""; *s;) {
+        while (*s == ' ')
+            s++;
+        size_t l = strcspn(s, " ");
+        if (l && !(l == kl && !strncasecmp(s, key, kl)) && k + l + 2 < n) {
+            if (k)
+                out[k++] = ' ';
+            memcpy(out + k, s, l);
+            k += l;
+            out[k] = 0;
+        }
+        s += l;
+    }
+    if (on && k + kl + 2 < n) {
+        if (k)
+            out[k++] = ' ';
+        memcpy(out + k, key, kl + 1);
+    }
 }

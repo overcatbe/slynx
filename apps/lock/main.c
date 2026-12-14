@@ -16,11 +16,12 @@
  *
  *   the words     in lolcat : a wrong password, and Caps Lock on, which it checks four
  *                 times a second
- *   the keyboard  a dropdown under the line, the layout in use shown: yours (slynxsys → Input, the
- *                 bar's list) first, your own files (~/.config/xkb), then every layout X knows. One
- *                 picked here is only for the password: before the first switch the keyboard as it
- *                 is gets kept (xkbcomp's .xkm, its _XKB_RULES_NAMES, the group), and the right
- *                 password puts exactly that back. Your settings are never written
+ *   the keyboard  a dropdown under the line, the layout in use shown; its menu as in slynxsys →
+ *                 Input: yours (Input, the bar's list) first, then your own in X's folder, then
+ *                 X's, a layout with variants as a flyout (../slynxsys/xkb.c reads them all). A
+ *                 pick runs setxkbmap -layout NAME, as Input and the bar do. It is only for the
+ *                 password: the layout and variant in use are kept before the first pick, and the
+ *                 right password runs setxkbmap with them again. Your settings are never written
  *   the eye       at the end of the line (slynx's view-reveal icon): shows what you typed, again
  *                 hides it; hidden again after every try and with Escape
  *   the keys      a keyboard button beside the eye, for a machine with no keys at hand (a tablet,
@@ -37,6 +38,7 @@
  * Started by slynx-power (idle, lid, before sleeping), slynxnav's "Lock screen", or by hand. */
 #include "slynx.h"
 #include "../kbd/board.h"
+#include "../slynxsys/xkb.h"
 #include <X11/Xatom.h>
 #include <X11/XKBlib.h>
 #include <xkbcommon/xkbcommon.h>
@@ -63,17 +65,12 @@ static SxWindow *W;
 static SxWidget *FIELD, *SAY, *CAPS, *EYE;
 static SxWidget *KEYS, *PAD;            /* the keyboard button beside the eye, and its board */
 static SxWidget *KBD;                   /* the layouts' dropdown; NULL: X gave no layout at all */
-typedef struct {
-    char code[48];                      /* what setxkbmap takes */
-    char text[128];                     /* what the list shows */
-} Kbd;
-static Kbd *KB;
-static int N_KB, KB_CAP, KBD_SHOWN = -2;
-static char KEPT[300];                  /* the keyboard as it was, once one was picked here; "" none */
-static unsigned char *KEPT_NAMES;       /* its _XKB_RULES_NAMES, as it was */
-static unsigned long KEPT_LEN;
-static Atom KEPT_TYPE;
-static int KEPT_GROUP;
+static XkbLayout *LAYS;                 /* yours in X's folder, then X's (../slynxsys/xkb.c) */
+static int N_LAYS;
+static char KBD_SHOWN[256];             /* the layout the dropdown shows ("rs(yz)"); "" not yet */
+static char KBD_TEXT[256];              /* and its words */
+static int KEPT;                        /* the layout as it was, kept before the first pick here */
+static char KEPT_LAYOUT[256], KEPT_VARIANT[256];
 static int SHOWN;                       /* the eye open: what you typed is shown */
 static OskBoard OB;                     /* the board's keys (set up when it first opens) */
 static struct xkb_compose_state *COMPOSE;   /* its dead keys: the locale's compose table */
@@ -388,26 +385,35 @@ static void names_field(const unsigned char *p, unsigned long len, int field, ch
     }
 }
 
+/* the layout in use, as setxkbmap takes it: the group's layout, with its variant if X keeps that
+ * apart ("us" + "intl": "us(intl)"); a pick here or in Input is one already ("rs(yz)") */
 static void kbd_now(char *out, size_t n)
 {
     unsigned char *p;
     unsigned long len;
     Atom type;
-    char list[256];
+    char list[256], vars[256];
     *out = 0;
     if (!names_get(&p, &len, &type))
         return;
     names_field(p, len, 2, list, sizeof list);
+    names_field(p, len, 3, vars, sizeof vars);
     XFree(p);
     XkbStateRec st;
     int g = XkbGetState(A->dpy, XkbUseCoreKbd, &st) == Success ? st.group : 0;
-    const char *t = list;
-    for (int i = 0; i < g && strchr(t, ','); i++)
-        t = strchr(t, ',') + 1;
-    snprintf(out, n, "%.*s", (int) strcspn(t, ","), t);
+    const char *t = list, *v = vars;
+    for (int i = 0; i < g; i++) {
+        t = strchr(t, ',') ? strchr(t, ',') + 1 : t + strlen(t);
+        v = strchr(v, ',') ? strchr(v, ',') + 1 : v + strlen(v);
+    }
+    int tl = (int) strcspn(t, ","), vl = (int) strcspn(v, ",");
+    if (vl && !memchr(t, '(', (size_t) tl))
+        snprintf(out, n, "%.*s(%.*s)", tl, t, vl, v);
+    else
+        snprintf(out, n, "%.*s", tl, t);
 }
 
-static int popup_open(void)                 /* the dropdown's list (ours, not the lock's window) */
+static int popup_open(void)                 /* the dropdown's menu (ours, not the lock's window) */
 {
     for (int i = 0; i < A->n_windows; i++)
         if (A->windows[i] != W && (A->windows[i]->popup == SX_POPUP_LIST || A->windows[i]->popup == SX_POPUP_MENU))
@@ -415,257 +421,194 @@ static int popup_open(void)                 /* the dropdown's list (ours, not th
     return 0;
 }
 
-static void kbd_show(void)                  /* the one in use shown (when it changed), list closed */
+/* a layout in words, as Input says it: "German", "Serbian (Cyrillic, ZE and ZHE swapped)", for
+ * one of yours with a part "my_keyboard · game"; unknown: its name */
+static void kbd_words(const char *code, char *out, size_t n)
+{
+    char name[48], var[48] = "";
+    const char *o = strchr(code, '(');
+    size_t cl = strlen(code);
+    if (o && cl > 2 && code[cl - 1] == ')') {
+        snprintf(name, sizeof name, "%.*s", (int) (o - code), code);
+        snprintf(var, sizeof var, "%.*s", (int) (cl - (size_t) (o - code) - 2), o + 1);
+    } else
+        snprintf(name, sizeof name, "%s", code);
+    const char *desc = NULL;
+    int own = 0;
+    for (int i = 0; i < N_LAYS && !desc; i++)
+        if (!*LAYS[i].variant && !strcmp(LAYS[i].name, name)) {
+            desc = LAYS[i].desc;
+            own = LAYS[i].own;
+        }
+    snprintf(out, n, "%s", code);
+    if (!desc)
+        return;
+    if (!*var) {
+        snprintf(out, n, "%s", desc);
+        return;
+    }
+    XkbVariant v[XKB_MAX_VARIANTS];
+    int nv = xkb_variants(name, v, XKB_MAX_VARIANTS);
+    for (int i = 1; i < nv; i++)
+        if (!strcmp(v[i].name, var)) {
+            if (!own)                       /* X's say the language already: "English (US, intl., …)" */
+                snprintf(out, n, "%s", v[i].desc);
+            else
+                snprintf(out, n, "%s · %s", desc, v[i].desc);
+            return;
+        }
+}
+
+static void kbd_show(void)                  /* the one in use shown (when it changed), menu closed */
 {
     if (!KBD || popup_open())
         return;
     char now[256];
     kbd_now(now, sizeof now);
-    int k = -1;
-    for (int i = 0; i < N_KB; i++)
-        if (!strcmp(KB[i].code, now))
-            k = i;
-    if (k < 0 || k == KBD_SHOWN)
+    if (!*now || !strcmp(now, KBD_SHOWN))
         return;
-    KBD_SHOWN = k;
-    sx_dropdown_set(KBD, k);
+    snprintf(KBD_SHOWN, sizeof KBD_SHOWN, "%s", now);
+    kbd_words(now, KBD_TEXT, sizeof KBD_TEXT);
+    const char *items[] = { KBD_TEXT };
+    sx_dropdown_set_items(KBD, items, 1, 0);
 }
 
-/* the keyboard as it is now: kept once, before the first switch */
-static int kbd_keep(void)
+/* the layout and variant in use: kept once, before the first pick */
+static void kbd_keep(void)
 {
-    if (*KEPT)
-        return 1;
-    const char *rd = getenv("XDG_RUNTIME_DIR");
-    char dir[256], file[300];
-    snprintf(dir, sizeof dir, "%s/slynxlock-XXXXXX", rd && *rd ? rd : "/tmp");
-    if (!mkdtemp(dir))
-        return 0;
-    snprintf(file, sizeof file, "%s/kept.xkm", dir);
-    if (sx_run((char *const[]) { "xkbcomp", "-w", "0", "-xkm", DisplayString(A->dpy), file, NULL }, NULL, NULL,
-               SX_RUN_QUIET, NULL) != 0 || access(file, R_OK) != 0) {
-        unlink(file);
-        rmdir(dir);
-        return 0;
-    }
-    snprintf(KEPT, sizeof KEPT, "%s", file);
-    unsigned char *p;
-    if (names_get(&p, &KEPT_LEN, &KEPT_TYPE)) {
-        KEPT_NAMES = malloc(KEPT_LEN ? KEPT_LEN : 1);
-        if (KEPT_NAMES)
-            memcpy(KEPT_NAMES, p, KEPT_LEN);
-        XFree(p);
-    }
-    XkbStateRec st;
-    KEPT_GROUP = XkbGetState(A->dpy, XkbUseCoreKbd, &st) == Success ? st.group : 0;
-    return 1;
-}
-
-/* the right password: the keyboard exactly as it was before the first switch here */
-static void kbd_back(void)
-{
-    if (!*KEPT)
+    if (KEPT)
         return;
-    sx_run((char *const[]) { "xkbcomp", "-w", "0", KEPT, DisplayString(A->dpy), NULL }, NULL, NULL, SX_RUN_QUIET, NULL);
-    if (KEPT_NAMES)
-        XChangeProperty(A->dpy, A->root, XInternAtom(A->dpy, "_XKB_RULES_NAMES", False), KEPT_TYPE, 8,
-                        PropModeReplace, KEPT_NAMES, (int) KEPT_LEN);
-    XkbLockGroup(A->dpy, XkbUseCoreKbd, (unsigned) KEPT_GROUP);
-    XSync(A->dpy, False);
-    unlink(KEPT);
-    *strrchr(KEPT, '/') = 0;
-    rmdir(KEPT);
-    *KEPT = 0;
-}
-
-/* one layout, by its name: X's own or a file in ~/.config/xkb/symbols (setxkbmap -I … -print |
- * xkbcomp, as setxkbmap alone finds only X's); its name then in _XKB_RULES_NAMES, as setxkbmap
- * writes it, so the bar and this dropdown show it */
-static int kbd_put(const char *code)
-{
-    char dir[1024], inc[1100];
-    struct stat sb;
-    sx_config_path("xkb", dir, sizeof dir);
-    int own = stat(dir, &sb) == 0 && S_ISDIR(sb.st_mode);
-    snprintf(inc, sizeof inc, "-I%s", dir);
-    char *map = NULL;
-    char *print[] = { "setxkbmap", own ? inc : "-layout", own ? "-layout" : (char *) code,
-                      own ? (char *) code : "-print", own ? "-print" : NULL, NULL };
-    if (sx_run(print, NULL, NULL, SX_RUN_QUIET, &map) != 0 || !map || !*map) {
-        free(map);
-        return 0;
-    }
-    char *load[] = { "xkbcomp", "-w", "0", own ? inc : "-", own ? "-" : DisplayString(A->dpy),
-                     own ? DisplayString(A->dpy) : NULL, NULL };
-    int r = sx_run(load, map, NULL, SX_RUN_QUIET, NULL);
-    free(map);
-    if (r != 0)
-        return 0;
     unsigned char *p;
     unsigned long len;
     Atom type;
-    char f[5][256] = { "evdev", "pc105", "", "", "" };
-    if (names_get(&p, &len, &type)) {
-        for (int i = 0; i < 5; i++)
-            names_field(p, len, i, f[i], sizeof f[i]);
-        XFree(p);
-    }
-    snprintf(f[2], sizeof f[2], "%s", code);
-    f[3][0] = 0;
-    char all[1300];
-    int n = 0;
-    for (int i = 0; i < 5; i++)
-        n += snprintf(all + n, sizeof all - (size_t) n, "%s", f[i]) + 1;
-    XChangeProperty(A->dpy, A->root, XInternAtom(A->dpy, "_XKB_RULES_NAMES", False), XA_STRING, 8,
-                    PropModeReplace, (unsigned char *) all, n);
-    XkbLockGroup(A->dpy, XkbUseCoreKbd, 0);
-    XSync(A->dpy, False);
-    return 1;
+    if (!names_get(&p, &len, &type))
+        return;
+    names_field(p, len, 2, KEPT_LAYOUT, sizeof KEPT_LAYOUT);
+    names_field(p, len, 3, KEPT_VARIANT, sizeof KEPT_VARIANT);
+    XFree(p);
+    KEPT = *KEPT_LAYOUT != 0;
 }
 
-static void kbd_pick(SxWidget *w, void *data)
+/* the right password: setxkbmap with the kept layout and variant (-layout alone drops the variant) */
+static void kbd_back(void)
 {
-    (void) data;
-    int i = sx_dropdown_get(w);
+    if (!KEPT)
+        return;
+    sx_run((char *const[]) { "setxkbmap", "-layout", KEPT_LAYOUT, "-variant", KEPT_VARIANT, NULL }, NULL, NULL,
+           SX_RUN_QUIET, NULL);
+    KEPT = 0;
+}
+
+/* a pick: setxkbmap -layout NAME, as Input and the bar */
+#define PICKS 2000
+static char PICK[PICKS][96];                /* the menu's codes, by the number its items carry */
+static int N_PICK;
+
+static long pick_add(const char *code)
+{
+    if (N_PICK >= PICKS)
+        return -1;
+    snprintf(PICK[N_PICK], sizeof PICK[0], "%s", code);
+    return N_PICK++;
+}
+
+static void kbd_pick(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item;
+    long k = (long) data;
     char now[256];
     kbd_now(now, sizeof now);
-    if (i >= 0 && i < N_KB && strcmp(KB[i].code, now)) {
-        if (!kbd_keep() || !kbd_put(KB[i].code)) {
+    if (k >= 0 && k < N_PICK && strcmp(PICK[k], now)) {
+        kbd_keep();
+        if (!KEPT || sx_run((char *const[]) { "setxkbmap", "-layout", PICK[k], NULL }, NULL, NULL, SX_RUN_QUIET,
+                            NULL) != 0) {
             sx_label_set(SAY, _("CANT HAZ DAT KEYBORD"));
             SAID = 0;
         }
-        KBD_SHOWN = -2;
         kbd_show();                         /* what X has now, whatever happened */
     }
     sx_window_focus(W, FIELD);              /* the password goes on where it was */
 }
 
-static void kb_add(const char *code, const char *text)
+/* one layout: an item, or (with variants) a flyout: the layout as it is first, then each variant */
+static void menu_layout(SxMenu *m, const XkbLayout *l)
 {
-    for (int i = 0; i < N_KB; i++)
-        if (!strcmp(KB[i].code, code))
-            return;
-    if (N_KB == KB_CAP) {
-        int cap = KB_CAP ? 2 * KB_CAP : 64;
-        Kbd *m = realloc(KB, (size_t) cap * sizeof *KB);
-        if (!m)
-            return;
-        KB = m;
-        KB_CAP = cap;
+    XkbVariant v[XKB_MAX_VARIANTS];
+    int nv = xkb_variants(l->name, v, XKB_MAX_VARIANTS);
+    long as_is = pick_add(l->name);
+    if (nv <= 1) {
+        sx_menu_add(m, l->desc, kbd_pick, (void *) as_is);
+        return;
     }
-    snprintf(KB[N_KB].code, sizeof KB[0].code, "%s", code);
-    snprintf(KB[N_KB].text, sizeof KB[0].text, "%s", text);
-    N_KB++;
-}
-
-static int by_text(const void *a, const void *b)
-{
-    return strcasecmp(((const Kbd *) a)->text, ((const Kbd *) b)->text);
-}
-
-/* X's layouts: evdev.lst's "! layout", "  name   description", by their description */
-static int x_layouts(Kbd **out)
-{
-    *out = NULL;
-    FILE *f = fopen("/usr/share/X11/xkb/rules/evdev.lst", "r");
-    if (!f)
-        return 0;
-    Kbd *k = NULL;
-    int n = 0, cap = 0, in = 0;
-    char line[512];
-    while (fgets(line, sizeof line, f)) {
-        if (line[0] == '!') {
-            char sec[32] = "";
-            sscanf(line, "! %31s", sec);
-            in = !strcmp(sec, "layout");
-            continue;
-        }
-        char code[48];
-        int used = 0;
-        if (!in || sscanf(line, " %47s %n", code, &used) != 1)
-            continue;
-        if (n == cap) {
-            Kbd *m = realloc(k, (size_t) (cap = cap ? 2 * cap : 128) * sizeof *k);
-            if (!m)
-                break;
-            k = m;
-        }
-        char *d = line + used, file[300];
-        d[strcspn(d, "\n")] = 0;
-        snprintf(file, sizeof file, "/usr/share/X11/xkb/symbols/%s", code);
-        if (access(file, R_OK) != 0)        /* named, no file ("custom", until someone makes it) */
-            continue;
-        snprintf(k[n].code, sizeof k[0].code, "%s", code);
-        snprintf(k[n].text, sizeof k[0].text, "%s", *d ? d : code);
-        n++;
+    SxMenu *sub = sx_menu_new(A);
+    sx_menu_add(sub, l->desc, kbd_pick, (void *) as_is);
+    sx_menu_add_separator(sub);
+    for (int i = 1; i < nv; i++) {
+        char code[96];
+        snprintf(code, sizeof code, "%s(%s)", l->name, v[i].name);
+        sx_menu_add(sub, v[i].desc, kbd_pick, (void *) pick_add(code));
     }
-    fclose(f);
-    qsort(k, (size_t) n, sizeof *k, by_text);
-    *out = k;
-    return n;
+    sx_menu_add_sub(m, l->desc, sub);
 }
 
-static const char *text_of(const Kbd *x, int n, const char *code)
+/* the menu, made each time it opens: yours from Input ("layout = my_keyboard,rs(yz)"), then the
+ * menu Input has (your own in X's folder, X's) */
+static SxMenu *kbd_menu(SxWidget *w, void *data)
 {
-    for (int i = 0; i < n; i++)
-        if (!strcmp(x[i].code, code))
-            return x[i].text;
-    return code;
-}
-
-static void kbd_read(void)
-{
-    Kbd *x;
-    int nx = x_layouts(&x);
-    char now[256];
-    kbd_now(now, sizeof now);
-    char path[1024], line[512], list[256] = "";
+    (void) w; (void) data;
+    N_PICK = 0;
+    SxMenu *m = sx_menu_new(A);
+    char path[1024], line[512], list[320] = "";
     sx_config_path("slynx/input", path, sizeof path);
     FILE *f = fopen(path, "r");
     while (f && fgets(line, sizeof line, f)) {
-        char key[32], val[256];
-        if (sscanf(line, " %31[^= ] = %255s", key, val) == 2 && !strcmp(key, "layout"))
+        char key[32], val[320];
+        if (sscanf(line, " %31[^= ] = %319s", key, val) == 2 && !strcmp(key, "layout"))
             snprintf(list, sizeof list, "%s", val);
     }
     if (f)
         fclose(f);
-    int in_list = 0;                        /* the one in use first, if it isn't one of yours */
-    for (char *t = list; *now && t && *t; t = strchr(t, ',') ? strchr(t, ',') + 1 : NULL)
-        in_list |= (size_t) strcspn(t, ",") == strlen(now) && !strncmp(t, now, strlen(now));
-    if (*now && !in_list)
-        kb_add(now, text_of(x, nx, now));
-    for (char *ls = list; ls;) {            /* yours, as in Input */
+    int yours = 0;
+    for (char *ls = list; ls;) {
         char *lc = strchr(ls, ',');
         if (lc)
             *lc = 0;
-        if (*ls)
-            kb_add(ls, text_of(x, nx, ls));
+        if (*ls) {
+            char words[256];
+            kbd_words(ls, words, sizeof words);
+            sx_menu_add(m, words, kbd_pick, (void *) pick_add(ls));
+            yours = 1;
+        }
         ls = lc ? lc + 1 : NULL;
     }
-    char sym[1100];                         /* your own files */
-    sx_config_path("xkb", path, sizeof path);
-    snprintf(sym, sizeof sym, "%s/symbols", path);
-    DIR *d = opendir(sym);
-    struct dirent *e;
-    while (d && (e = readdir(d)))
-        if (e->d_name[0] != '.' && e->d_type != DT_DIR && strlen(e->d_name) < sizeof KB[0].code)
-            kb_add(e->d_name, e->d_name);
-    if (d)
-        closedir(d);
-    for (int i = 0; i < nx; i++)            /* X's */
-        kb_add(x[i].code, x[i].text);
-    free(x);
-    if (!N_KB)
+    if (yours && N_LAYS)
+        sx_menu_add_separator(m);
+    int i = 0, own = 0;
+    for (; i < N_LAYS && LAYS[i].own; i++)
+        if (!*LAYS[i].variant && !LAYS[i].pending) {    /* a part of your file: in its flyout */
+            menu_layout(m, &LAYS[i]);
+            own = 1;
+        }
+    if (own && i < N_LAYS)
+        sx_menu_add_separator(m);
+    for (; i < N_LAYS; i++)
+        if (!*LAYS[i].variant)
+            menu_layout(m, &LAYS[i]);
+    return m;
+}
+
+static void kbd_read(void)
+{
+    char now[256];
+    kbd_now(now, sizeof now);
+    if (!*now)                              /* X gave no layout at all: no dropdown */
         return;
-    const char **items = malloc((size_t) N_KB * sizeof *items);
-    if (!items)
-        return;
-    for (int i = 0; i < N_KB; i++)
-        items[i] = KB[i].text;
-    KBD = sx_dropdown_new(W, items, N_KB, 0);
-    free(items);
+    LAYS = malloc(XKB_MAX_LAYOUTS * sizeof *LAYS);
+    N_LAYS = LAYS ? xkb_layouts(LAYS, XKB_MAX_LAYOUTS) : 0;
+    const char *items[] = { "" };
+    KBD = sx_dropdown_new(W, items, 1, 0);
+    sx_dropdown_use_menu(KBD, kbd_menu, NULL);
     sx_widget_tip(KBD, _("Keyboard layout, until unlocked"));
-    sx_widget_on_change(KBD, kbd_pick, NULL);
     kbd_show();
 }
 

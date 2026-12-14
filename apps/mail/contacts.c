@@ -68,11 +68,53 @@ static void known_free(char **v, int n)
     free(v);
 }
 
+/* a card's tags (CATEGORIES: names, "," between, "\," inside one) as names with a line end after each */
+static void card_tags(const SxCard *c, char *out, size_t n)
+{
+    size_t k = 0;
+    *out = 0;
+    for (int p = sx_card_find(c, "CATEGORIES", 0); p >= 0; p = sx_card_find(c, "CATEGORIES", p + 1))
+        for (const char *s = c->p[p].value; s && *s;) {
+            char one[128];
+            size_t l = 0;
+            for (; *s && *s != ','; s++) {
+                if (*s == '\\' && s[1])
+                    s++;
+                if (l + 1 < sizeof one)
+                    one[l++] = *s;
+            }
+            one[l] = 0;
+            if (*s == ',')
+                s++;
+            char *t = sx_trim(one);
+            if (*t && k + strlen(t) + 2 < n)
+                k += (size_t) snprintf(out + k, n - k, "%s\n", t);
+        }
+}
+
+/* the same, as an array of names */
+static void declared_names(const SxCard *c, char out[][128], int *n, int max)
+{
+    char all[2048];
+    card_tags(c, all, sizeof all);
+    *n = 0;
+    for (const char *t = all; *t && *n < max;) {
+        size_t l = strcspn(t, "\n");
+        snprintf(out[*n], 128, "%.*s", (int) l, t);
+        if (*out[*n])
+            (*n)++;
+        t += l + (t[l] == '\n');
+    }
+}
+
+/* the addresses in the book, lower case, sorted: each "address\0its tags" (strcmp sees the address) */
 static void known_sync(void)
 {
     char **v = NULL;
     int n = 0, cap = 0;
-    for (int i = 0; B.open && i < B.n; i++)
+    for (int i = 0; B.open && i < B.n; i++) {
+        char tags[2048];
+        card_tags(&B.c[i], tags, sizeof tags);
         for (int k = sx_card_find(&B.c[i], "EMAIL", 0); k >= 0; k = sx_card_find(&B.c[i], "EMAIL", k + 1)) {
             char *a = sx_vtext(B.c[i].p[k].value), *t = a ? sx_trim(a) : NULL;
             if (t && *t && n == cap) {
@@ -82,13 +124,38 @@ static void known_sync(void)
                 else
                     cap = n;
             }
-            if (t && *t && n < cap && (v[n] = strdup(t))) {
+            size_t tl = t ? strlen(t) : 0;
+            if (t && *t && n < cap && (v[n] = malloc(tl + strlen(tags) + 2))) {
+                memcpy(v[n], t, tl + 1);
+                memcpy(v[n] + tl + 1, tags, strlen(tags) + 1);
                 for (char *c = v[n]; *c; c++)
                     *c = (char) tolower((unsigned char) *c);
                 n++;
             }
             free(a);
         }
+        for (int k = sx_card_find(&B.c[i], "X-SLYNX-LIST", 0); k >= 0;   /* a mailing list's card: "list:<id>" */
+             k = sx_card_find(&B.c[i], "X-SLYNX-LIST", k + 1)) {
+            char *a = sx_vtext(B.c[i].p[k].value), *t = a ? sx_trim(a) : NULL;
+            if (t && *t && n == cap) {
+                char **nv = realloc(v, sizeof *v * (size_t) (cap = cap ? cap * 2 : 64));
+                if (nv)
+                    v = nv;
+                else
+                    cap = n;
+            }
+            size_t tl = t ? strlen(t) : 0;
+            if (t && *t && n < cap && (v[n] = malloc(5 + tl + strlen(tags) + 2))) {
+                memcpy(v[n], "list:", 5);
+                memcpy(v[n] + 5, t, tl + 1);
+                memcpy(v[n] + 5 + tl + 1, tags, strlen(tags) + 1);
+                for (char *c = v[n]; *c; c++)
+                    *c = (char) tolower((unsigned char) *c);
+                n++;
+            }
+            free(a);
+        }
+    }
     if (n > 1)
         qsort(v, (size_t) n, sizeof *v, by_str);
     pthread_mutex_lock(&KNOWN_LOCK);
@@ -97,6 +164,7 @@ static void known_sync(void)
     KNOWN = v, N_KNOWN = n;
     pthread_mutex_unlock(&KNOWN_LOCK);
     known_free(old, old_n);
+    mail_list_again();                      /* the contacts' tags: their mail's colours */
 }
 
 int contacts_known(const char *addr)
@@ -110,6 +178,23 @@ int contacts_known(const char *addr)
     int hit = N_KNOWN && bsearch(&key, KNOWN, (size_t) N_KNOWN, sizeof *KNOWN, by_str) != NULL;
     pthread_mutex_unlock(&KNOWN_LOCK);
     return hit;
+}
+
+/* the tags of the contact with this address (its names, a line end after each); 0 not a contact */
+int contacts_tags(const char *addr, char *out, size_t n)
+{
+    char low[420];
+    snprintf(low, sizeof low, "%s", addr);
+    for (char *c = low; *c; c++)
+        *c = (char) tolower((unsigned char) *c);
+    const char *key = low;
+    *out = 0;
+    pthread_mutex_lock(&KNOWN_LOCK);
+    char **hit = N_KNOWN ? bsearch(&key, KNOWN, (size_t) N_KNOWN, sizeof *KNOWN, by_str) : NULL;
+    if (hit)
+        snprintf(out, n, "%s", *hit + strlen(*hit) + 1);
+    pthread_mutex_unlock(&KNOWN_LOCK);
+    return hit != NULL;
 }
 
 /* ---- the book: open, made, saved ---- */
@@ -347,6 +432,165 @@ void contacts_add(const char *addr, const char *name)
     mail_copy(ADD_WHO.addr, sizeof ADD_WHO.addr, addr);
     mail_copy(ADD_WHO.name, sizeof ADD_WHO.name, name ? name : "");
     book_ready(add_ready, NULL);
+}
+
+/* ---- groups from the mail window: a tag on a mail is a group on its sender. The
+ * sender's card gets it (a new card, name and address from the mail, when they aren't a contact),
+ * or loses it; the book opens (or is made) first ---- */
+#define GROUP_MAX 256
+static struct {
+    char addr[GROUP_MAX][420], name[GROUP_MAX][200];      /* an address, or "list:" and a List-Id */
+    int n, on;
+    char tag[96];
+    void (*done)(void);
+} GR;
+
+static void declared_names(const SxCard *c, char out[][128], int *n, int max);
+static void set_text(SxCard *c, const char *name, const char *text);
+
+/* a card's CATEGORIES anew: names[] escaped ("," and "\\"), one line, or none */
+static void card_set_tags(SxCard *c, char names[][128], int n)
+{
+    char v[4096] = "";
+    size_t k = 0;
+    for (int i = 0; i < n; i++)
+        for (const char *ch = names[i]; *ch && k + 4 < sizeof v; ch++) {
+            if (ch == names[i] && k)
+                v[k++] = ',';
+            if (*ch == ',' || *ch == '\\')
+                v[k++] = '\\';
+            v[k++] = *ch;
+            v[k] = 0;
+        }
+    while (sx_card_find(c, "CATEGORIES", 0) >= 0)
+        sx_card_drop(c, "CATEGORIES");
+    if (*v)
+        sx_card_add(c, "CATEGORIES", "", v);
+}
+
+/* the card of a mailing list (its List-Id, lower case); -1 none */
+static int book_find_list(const char *id)
+{
+    for (int i = 0; i < B.n; i++)
+        for (int k = sx_card_find(&B.c[i], "X-SLYNX-LIST", 0); k >= 0; k = sx_card_find(&B.c[i], "X-SLYNX-LIST", k + 1)) {
+            char *a = sx_vtext(B.c[i].p[k].value);
+            int hit = a && !strcasecmp(sx_trim(a), id);
+            free(a);
+            if (hit)
+                return i;
+        }
+    return -1;
+}
+
+static void group_ready(void *d)
+{
+    (void) d;
+    SxTag tags[64];
+    int nt = sx_tags(tags, 64);
+    const SxTag *want = sx_tag_named(tags, nt, GR.tag);
+    int changed = 0;
+    for (int w = 0; w < GR.n; w++) {
+        int list = !strncmp(GR.addr[w], "list:", 5);
+        const char *id = list ? GR.addr[w] + 5 : GR.addr[w];
+        int i = list ? book_find_list(id) : sx_book_find_email(&B, id);
+        if (i < 0) {
+            if (!GR.on)
+                continue;
+            SxCard *nc = sx_book_add(&B);   /* a new contact: name and address (or list) from the mail */
+            if (!nc)
+                continue;
+            set_text(nc, "FN", *GR.name[w] ? GR.name[w] : id);
+            char *ev = sx_vescape(id, 0);
+            if (ev) {
+                if (list)                   /* a mailing list (GitHub's repositories …): its List-Id */
+                    sx_card_add(nc, "X-SLYNX-LIST", "", ev);
+                else
+                    sx_card_add(nc, "EMAIL", "TYPE=home", ev);     /* Private, as Add to contacts */
+                free(ev);
+            }
+            i = list ? book_find_list(id) : sx_book_find_email(&B, id);
+            if (i < 0)
+                continue;
+        }
+        char names[32][128];
+        int n = 0, had = 0;
+        declared_names(&B.c[i], names, &n, 32);
+        int k = 0;                          /* the tag (by its name or one it had) away, then back if on */
+        for (int j = 0; j < n; j++) {
+            const SxTag *t = sx_tag_named(tags, nt, names[j]);
+            int same = want ? t == want : !strcasecmp(names[j], GR.tag);
+            if (same) {
+                had = 1;
+                continue;
+            }
+            memcpy(names[k++], names[j], sizeof names[0]);
+        }
+        if (GR.on && k < 32)
+            snprintf(names[k++], sizeof names[0], "%s", want ? want->name : GR.tag);
+        if (had == GR.on)
+            continue;                       /* as it was */
+        card_set_tags(&B.c[i], names, k);
+        sx_card_touch(&B.c[i]);
+        changed = 1;
+    }
+    if (changed) {
+        sx_book_sort(&B);
+        book_save();                        /* the index anew: the list's colours */
+    }
+    if (GR.done)
+        GR.done();
+}
+
+/* deleted tags (retired, lib/tags.c) off every card: a deleted tag is off the contacts too. Only when the
+ * book is open (it is from the start with the keyring); saved once when anything changed */
+void contacts_drop_retired(void)
+{
+    if (!B.open)
+        return;
+    SxTag gone[64];
+    int ng = sx_tags_retired(gone, 64), changed = 0;
+    if (!ng)
+        return;
+    SxTag live[64];
+    int nl = sx_tags(live, 64);
+    for (int i = 0; i < B.n; i++) {
+        char names[32][128];
+        int n = 0, k = 0;
+        declared_names(&B.c[i], names, &n, 32);
+        for (int j = 0; j < n; j++)
+            if (sx_tag_named(live, nl, names[j]) || !sx_tag_named(gone, ng, names[j]))
+                memcpy(names[k++], names[j], sizeof names[0]);
+        if (k == n)
+            continue;
+        card_set_tags(&B.c[i], names, k);
+        sx_card_touch(&B.c[i]);
+        changed = 1;
+    }
+    if (changed)
+        book_save();
+}
+
+void contacts_group(const char *const *addrs, const char *const *names, int n, const char *tag, int on,
+                    void (*done)(void))
+{
+    GR.n = 0;
+    for (int i = 0; i < n && GR.n < GROUP_MAX; i++) {
+        if (!addrs[i] || (!strchr(addrs[i], '@') && strncmp(addrs[i], "list:", 5)))
+            continue;
+        int dup = 0;
+        for (int k = 0; k < GR.n && !dup; k++)
+            dup = !strcasecmp(GR.addr[k], addrs[i]);
+        if (dup)
+            continue;
+        mail_copy(GR.addr[GR.n], sizeof GR.addr[0], addrs[i]);
+        mail_copy(GR.name[GR.n], sizeof GR.name[0], names && names[i] ? names[i] : "");
+        GR.n++;
+    }
+    mail_copy(GR.tag, sizeof GR.tag, tag);
+    GR.on = on;
+    GR.done = done;
+    if (GR.n)
+        book_ready(group_ready, NULL);
 }
 
 /* at the start, before the mailboxes read anything: the book open when the keyring has its key */
@@ -1389,7 +1633,7 @@ typedef struct {
     int kind;
     int orig;                               /* its line in the card when opened; -1 new */
     int type0;                              /* the type shown at the start (changed: TYPE written anew) */
-    SxWidget *type, *e[4], *x;              /* ADR: street, postal code, city, country */
+    SxWidget *type, *e[5], *x;              /* ADR: street, postal code, city, region, country */
 } Line;
 
 #define MAX_LINES 64
@@ -1398,6 +1642,11 @@ static struct {
     SxScroll *scroll;
     char uid[256], rev[64];                 /* which card ("" a new one), and as it was opened */
     SxWidget *lab[8], *name, *given, *family, *org, *title, *bday, *anniv, *note;
+    SxWidget *lab_tags, *tags;              /* its tags (= its groups): a button, its menu ticks them */
+    SxTag tag[64];                          /* your tags, as the editor opened (and New tag… added) */
+    int n_tag;
+    unsigned char tag_on[64];
+    char foreign[2048];                     /* CATEGORIES that are no tag of yours: kept as they are */
     SxWidget *head[K_KINDS], *add[K_KINDS];
     Line line[MAX_LINES];
     int nl;
@@ -1434,9 +1683,10 @@ static Line *line_new(int kind, int orig, const char *type, const char *const *v
         l->type0 = type_index(kind, type ? type : "");
         l->type = sx_dropdown_new(EW.win, SHOWN, n, l->type0);
     }
-    static const char *HINT[4];
-    HINT[0] = _("Street"), HINT[1] = _("Postal code"), HINT[2] = _("City"), HINT[3] = _("Country");
-    int ne = kind == K_ADR ? 4 : 1;
+    static const char *HINT[5];
+    HINT[0] = _("Street"), HINT[1] = _("Postal code"), HINT[2] = _("City"), HINT[3] = _("State, province, region"),
+    HINT[4] = _("Country");
+    int ne = kind == K_ADR ? 5 : 1;
     for (int i = 0; i < ne; i++)
         l->e[i] = sx_entry_new(EW.win, vals ? vals[i] : "", kind == K_ADR ? HINT[i]
                                                          : kind == K_EMAIL ? "name@example.org"
@@ -1458,7 +1708,7 @@ static void ew_x(SxWidget *w, void *d)
         EW.gone[EW.ngone++] = l->orig;
     if (l->type)
         sx_widget_destroy(l->type);
-    for (int k = 0; k < 4; k++)
+    for (int k = 0; k < 5; k++)
         if (l->e[k])
             sx_widget_destroy(l->e[k]);
     sx_widget_destroy(l->x);
@@ -1531,10 +1781,12 @@ static void ew_layout(SxWindow *w, void *d)
             }
             sx_scroll_place(EW.scroll, l->e[0], x, y, right - x, ch);   /* street */
             y += ch + gap;
-            int cw = sx_px(a, 90), rest = right - x - cw - gap;
-            sx_scroll_place(EW.scroll, l->e[1], x, y, cw, ch);           /* postal code, city, country */
-            sx_scroll_place(EW.scroll, l->e[2], x + cw + gap, y, rest * 3 / 5, ch);
-            sx_scroll_place(EW.scroll, l->e[3], x + cw + gap + rest * 3 / 5 + gap, y, rest - rest * 3 / 5 - gap, ch);
+            int cw = sx_px(a, 90), rest = right - x - cw - gap, half = (right - x - gap) / 2;
+            sx_scroll_place(EW.scroll, l->e[1], x, y, cw, ch);           /* postal code, city */
+            sx_scroll_place(EW.scroll, l->e[2], x + cw + gap, y, rest, ch);
+            y += ch + gap;
+            sx_scroll_place(EW.scroll, l->e[3], x, y, half, ch);         /* region, country */
+            sx_scroll_place(EW.scroll, l->e[4], x + half + gap, y, right - x - half - gap, ch);
             y += ch + gap;
         }
     }
@@ -1548,6 +1800,14 @@ static void ew_layout(SxWindow *w, void *d)
         y += ch + gap;
     }
     int x, h;
+    if (EW.tags) {                          /* its tags */
+        int tw2;
+        sx_widget_size(EW.lab_tags, &x, &h);
+        sx_scroll_place(EW.scroll, EW.lab_tags, pad, y + (ch - h) / 2, x, h);
+        sx_widget_size(EW.tags, &tw2, &h);
+        sx_scroll_place(EW.scroll, EW.tags, fx, y, tw2 < fw ? tw2 : fw, ch);
+        y += ch + gap;
+    }
     sx_widget_size(EW.lab[k], &x, &h);
     sx_scroll_place(EW.scroll, EW.lab[k], pad, y + (ch - h) / 2, x, h);
     sx_scroll_place(EW.scroll, EW.note, fx, y, fw, EW.note_h);
@@ -1569,6 +1829,122 @@ static void ew_gone(SxWindow *w, void *d)
 {
     (void) w, (void) d;
     memset(&EW, 0, sizeof EW);
+}
+
+/* ---- its tags ---- */
+static void ew_tags_shown(void)
+{
+    char t[600] = "";
+    size_t k = 0;
+    for (int i = 0; i < EW.n_tag; i++)
+        if (EW.tag_on[i] && k + strlen(EW.tag[i].name) + 3 < sizeof t)
+            k += (size_t) snprintf(t + k, sizeof t - k, "%s%s", k ? ", " : "", EW.tag[i].name);
+    sx_button_set_text(EW.tags, k ? t : _("None"));
+    if (EW.note)                            /* built: laid out anew (the button's width) */
+        sx_window_relayout(EW.win);
+}
+
+static void ew_tag_pick(SxMenu *m, int item, void *d)
+{
+    (void) m, (void) item;
+    int i = (int) (intptr_t) d;
+    if (i >= 0 && i < EW.n_tag)
+        EW.tag_on[i] = !EW.tag_on[i];
+    ew_tags_shown();
+}
+
+static void ew_tag_named(int button, const char *text, void *d)
+{
+    (void) d;
+    if (button != 1 || !text || !EW.win)
+        return;
+    SxTag all[64], nt;                      /* the file as it is now (slynxmail may have made one meanwhile) */
+    int n = sx_tags(all, 64);
+    const SxTag *had = sx_tag_named(all, n, text);
+    if (!had) {
+        if (n >= 64 || !sx_tag_make(mail_app(), all, n, text, &nt))
+            return;
+        all[n++] = nt;
+        if (!sx_tags_save(mail_app(), all, n, NULL, 0)) {
+            sx_label_set(EW.say, _("Couldn't save the tags (~/.config/slynx/tags)."));
+            return;
+        }
+        had = &all[n - 1];
+    }
+    unsigned char on[64] = { 0 };           /* the ticks carried over to the list as it is now */
+    for (int i = 0; i < n; i++)
+        for (int k = 0; k < EW.n_tag; k++)
+            if (EW.tag_on[k] && !strcmp(EW.tag[k].key, all[i].key))
+                on[i] = 1;
+    on[had - all] = 1;
+    memcpy(EW.tag, all, sizeof *all * (size_t) n);
+    memcpy(EW.tag_on, on, sizeof on);
+    EW.n_tag = n;
+    ew_tags_shown();
+}
+
+static void ew_tag_new(SxMenu *m, int item, void *d)
+{
+    (void) m, (void) item, (void) d;
+    const char *b[] = { _("Cancel"), _("Make it") };
+    sx_ask_text(mail_app(), EW.win, _("New tag"), _("Its name (its colour comes by itself; slynxsys → Programs → "
+                                                   "slynxmail changes it):"), "", -1, b, 2, ew_tag_named, NULL);
+}
+
+static void ew_menu_done(SxMenu *m, void *d)
+{
+    (void) d;
+    sx_menu_free(m);
+}
+
+static void ew_tags_menu(SxWidget *w, void *d)
+{
+    (void) d;
+    SxMenu *m = sx_menu_new(mail_app());
+    for (int i = 0; i < EW.n_tag; i++)
+        sx_menu_add_check(m, EW.tag[i].name, EW.tag_on[i], ew_tag_pick, (void *) (intptr_t) i);
+    if (EW.n_tag)
+        sx_menu_add_separator(m);
+    sx_menu_add(m, _("New tag…"), ew_tag_new, NULL);
+    sx_menu_on_done(m, ew_menu_done, NULL);
+    int rx, ry;
+    Window child;
+    XTranslateCoordinates(w->win->app->dpy, w->win->win, w->win->app->root, w->x, w->y + w->h, &rx, &ry, &child);
+    sx_menu_popup(m, rx, ry, 1);
+}
+
+/* CATEGORIES anew: your ticked tags (by their names now), then the others as they were */
+static void ew_tags_save(SxCard *card)
+{
+    char v[4096] = "";
+    size_t k = 0;
+    for (int pass = 0; pass < 2; pass++) {
+        const char *s = EW.foreign;
+        for (int i = 0; pass == 0 ? i < EW.n_tag : *s != 0; i++) {
+            char one[128];
+            if (pass == 0) {
+                if (!EW.tag_on[i])
+                    continue;
+                snprintf(one, sizeof one, "%s", EW.tag[i].name);
+            } else {
+                size_t l = strcspn(s, "\n");
+                snprintf(one, sizeof one, "%.*s", (int) l, s);
+                s += l + (s[l] == '\n');
+            }
+            for (const char *c = one; *c && k + 4 < sizeof v; c++) {   /* "," and "\" escaped (vCard) */
+                if (c == one && k)
+                    v[k++] = ',';
+                if (*c == ',' || *c == '\\')
+                    v[k++] = '\\';
+                v[k++] = *c;
+            }
+            v[k] = 0;
+        }
+    }
+    while (sx_card_find(card, "CATEGORIES", 0) >= 0)
+        sx_card_drop(card, "CATEGORIES");
+    if (*v)
+        sx_card_add(card, "CATEGORIES", "", v);
 }
 
 static void ew_cancel(SxWidget *w, void *d)
@@ -1766,8 +2142,8 @@ static void ew_save(SxWidget *w, void *d)
         Line *l = &EW.line[i];
         char *value = NULL;
         if (l->kind == K_ADR) {
-            const char *parts[7] = { NULL, NULL, sx_entry_get(l->e[0]), sx_entry_get(l->e[2]), NULL,
-                                     sx_entry_get(l->e[1]), sx_entry_get(l->e[3]) };
+            const char *parts[7] = { NULL, NULL, sx_entry_get(l->e[0]), sx_entry_get(l->e[2]), sx_entry_get(l->e[3]),
+                                     sx_entry_get(l->e[1]), sx_entry_get(l->e[4]) };
             value = parts_join(l->orig >= 0 ? card->p[l->orig].value : NULL, parts, 7, 0);
         } else {
             char t[1024];
@@ -1829,6 +2205,7 @@ static void ew_save(SxWidget *w, void *d)
     set_one(card, "BDAY", bday);
     set_one(card, "ANNIVERSARY", anniv);
     set_text(card, "NOTE", sx_textbox_get(EW.note));
+    ew_tags_save(card);
     for (int i = 0; i < nadd; i++) {
         sx_card_add(card, PROP[add[i].kind], add[i].params ? add[i].params : "", add[i].value);
         free(add[i].params);
@@ -1934,19 +2311,20 @@ static void edit_open(int card, const char *addr, const char *name)
             for (int k = 0; k < K_KINDS; k++) {
                 if (!sx_card_is(&c->p[i], PROP[k]))
                     continue;
-                char type[32], v[4][512];
+                char type[32], v[5][512];
                 sx_card_type(&c->p[i], type, sizeof type);
-                if (k == K_ADR) {
+                if (k == K_ADR) {           /* street, postal code, city, region, country (vCard's 2 5 3 4 6) */
                     sx_vpart(c->p[i].value, 2, v[0], sizeof v[0]);
                     sx_vpart(c->p[i].value, 5, v[1], sizeof v[1]);
                     sx_vpart(c->p[i].value, 3, v[2], sizeof v[2]);
-                    sx_vpart(c->p[i].value, 6, v[3], sizeof v[3]);
+                    sx_vpart(c->p[i].value, 4, v[3], sizeof v[3]);
+                    sx_vpart(c->p[i].value, 6, v[4], sizeof v[4]);
                 } else {
                     char *t = sx_vtext(c->p[i].value);
                     snprintf(v[0], sizeof v[0], "%s", t ? t : "");
                     free(t);
                 }
-                const char *vals[4] = { v[0], v[1], v[2], v[3] };
+                const char *vals[5] = { v[0], v[1], v[2], v[3], v[4] };
                 line_new(k, i, type, vals);
             }
     else if (addr && *addr) {
@@ -1958,6 +2336,33 @@ static void edit_open(int card, const char *addr, const char *name)
     date_shown(c, "ANNIVERSARY", an, sizeof an);
     EW.bday = sx_entry_new(EW.win, bd, _("1985-04-12, or 04-12"));
     EW.anniv = sx_entry_new(EW.win, an, _("1985-04-12, or 04-12"));
+    EW.n_tag = sx_tags(EW.tag, 64);         /* its tags: yours ticked, the others kept aside */
+    {
+        static SxTag gone[64];
+        int ng = sx_tags_retired(gone, 64);
+        char ct[2048];
+        if (c)
+            card_tags(c, ct, sizeof ct);
+        else
+            *ct = 0;
+        size_t fk = 0;
+        for (const char *s = ct; *s;) {
+            size_t l = strcspn(s, "\n");
+            char one[128];
+            snprintf(one, sizeof one, "%.*s", (int) l, s);
+            const SxTag *t = sx_tag_named(EW.tag, EW.n_tag, one);
+            if (t)
+                EW.tag_on[t - EW.tag] = 1;
+            else if (*one && !sx_tag_named(gone, ng, one) && fk + l + 2 < sizeof EW.foreign)   /* deleted: away */
+                fk += (size_t) snprintf(EW.foreign + fk, sizeof EW.foreign - fk, "%s\n", one);
+            s += l + (s[l] == '\n');
+        }
+    }
+    EW.lab_tags = sx_label_new(EW.win, _("Tags"), SX_LABEL_NORMAL);
+    EW.tags = sx_button_new(EW.win, _("None"), SX_BUTTON_NORMAL);
+    sx_widget_tip(EW.tags, _("Mail from this contact shows these tags (slynxmail)"));
+    sx_widget_on_change(EW.tags, ew_tags_menu, NULL);
+    ew_tags_shown();
     EW.note = sx_textbox_new(EW.win, note, 4);
     sx_textbox_wrap(EW.note, 1);
     EW.note_h = sx_textbox_row_height(EW.note) * 4 + 2 * sx_px(mail_app(), 6);

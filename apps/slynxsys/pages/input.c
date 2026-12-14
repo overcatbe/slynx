@@ -195,8 +195,7 @@ static int variant_words(const char *code, char *out, size_t n)
     int nv = xkb_variants(name, v, XKB_MAX_VARIANTS);
     for (int i = 1; i < nv; i++)
         if (!strcmp(v[i].name, var)) {
-            size_t dl = strlen(P.all[li].desc);    /* X's say the language already: "Serbian (Latin)" */
-            if (!strncmp(v[i].desc, P.all[li].desc, dl))
+            if (!P.all[li].own)             /* X's say the language already: "English (US, intl., …)" */
                 snprintf(out, n, "%s", v[i].desc);
             else
                 snprintf(out, n, "%s · %s", P.all[li].desc, v[i].desc);

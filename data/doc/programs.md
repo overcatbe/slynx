@@ -268,6 +268,10 @@ its × does. A window whose last tab was moved away closes.
 - A file another program changes on the disk (an AI, a script, git) is reloaded by itself. If you
   changed it too and haven't saved, slynxedit doesn't overwrite your work: it tells you, and
   Reload takes the disk's version.
+- **Suggestions as you type** (off at first; slynxsys → Programs → slynxedit), as in slynxterm:
+  typing at a line's end, from two letters on, the rest of a word shows quiet after the cursor,
+  from this file (the nearest one first), your other open files, then the language's own words
+  (`uns` → unsigned in C). → takes it; any other key and it's gone.
 - It never closes an unsaved file without asking.
 
 `slynxedit folder` opens that folder, `slynxedit file …` opens files.
@@ -397,6 +401,19 @@ birthday, goes into the note), **Keep both** never asks about these two again. N
 merged by itself. **Block…** (a right click) puts a contact's addresses on the spam list: their mail
 is deleted as it comes, the card stays unless you tick it away; only the addresses, never their
 domain. The other way round, a domain on the spam list never sends a contact's mail into Junk.
+
+**Tags** are yours, and they are groups: there are none until you make one, each with a name and a
+colour. A right click on mails → **Tag ▸** puts their sender into that group (or out of it): every mail
+from them, old and new, shows the group's colour at once, and a sender in two groups gets both colours.
+A sender who isn't a contact yet becomes one right then, with the group on the card (the card's **Tags**
+line shows and changes them too). Mail from a mailing list counts as from its list, not its address:
+GitHub sends every repository's notifications from one address, so tagging an overcatbe/slynx mail puts
+the list overcatbe/slynx into the group (a contact of its own), and other repositories stay as they are. The tags also go onto their mails on the server (IMAP keywords, as
+Thunderbird and Betterbird keep theirs), so other mail programs see them; a server that keeps none says
+so. **New tag…** in that menu makes one. With your first tag, a **tag picker** comes into the bar beside
+the folders, as the mailboxes have: Every tag or one of yours (its colour as a dot) shows only its mails;
+at its end New tag… and Tags… (slynxsys → Programs → slynxmail → Tags: rename, colour, order, where the
+first one colours a row first, and delete, off the contacts and the mails too).
 
 The book is one sealed file (~/.local/share/slynx/contacts/book, AES-256-GCM): without its key nobody
 can read it, not even the names. The key is in your keyring (slynx-keyring, gnome-keyring, KWallet,
@@ -532,9 +549,9 @@ line shows what you typed (hidden again after every try and with Esc). The keybo
 opens an on-screen keyboard at the bottom, for a machine with no keys at hand (a tablet, a
 convertible folded back): its keys type straight into the line, in the layout in use, and nothing
 outside the locked screen sees them. Under the line, the keyboard
-layout in use: its list has yours (slynxsys → Input) first, then every layout X knows. One picked
-there is only for the password: unlocked, your keyboard is exactly as it was, and your settings are
-never touched. When the system has fortune
+layout in use: its menu is the one in slynxsys → Input, yours first, a layout with variants opening
+them beside it. One picked there is only for the password: unlocked, your layout is back as it was,
+and your settings are never touched. When the system has fortune
 (bsd-games, fortune-mod), one waits under the line, a new one every time. In [slynxsys →
 Programs → slynxlock](page:desktop/programs/slynxlock) you pick its collections, only fortunes with
 certain words ("Twain, Wilde"), the MOTD (/etc/motd) instead, or nothing. Your password opens it

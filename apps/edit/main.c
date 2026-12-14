@@ -27,6 +27,9 @@
  *   Ctrl+H find and replace (Replace: this one, then the next; All: every one, one undo step); Replace…
  *   in the find bar opens it up the same way, with what you looked for
  *   Ctrl+N a new file (its first Save asks where)   Ctrl+Shift+S save as (the bar at the bottom)
+ *   Suggestions as you type (its setting, off at first): at a line's end, from two letters on, the
+ *   rest of a word quiet after the cursor, from this file, the other open ones, then the language's
+ *   own words (lib/w_code.c); → takes it
  *   The line at the bottom counts the words (the selection's while there is one): 2 s after the
  *   typing stops, at once for a selection or another file; nothing is counted while you type
  *   Ctrl+G go to a line   Ctrl+W close the tab   Ctrl+Tab / Ctrl+Shift+Tab the next / the one before
@@ -133,6 +136,7 @@ static struct {
     int spaces;
     int show_ws, trim;              /* spaces and tabs shown; trailing ones away when saving */
     int wrap;                       /* long lines wrap (F10, and its setting) */
+    int suggest;                    /* suggestions as you type (its setting, off at first) */
     int zoom;                       /* Ctrl+plus / minus: points more or less (kept with what's open) */
     SxWidget *hits;                 /* Ctrl+Shift+F: the folder searched, a row per line found */
     char **hit_path, **hit_rows;
@@ -164,13 +168,25 @@ static void read_settings(void)
     E.show_ws = sx_setting_bool("edit", "show-spaces", 0);
     E.trim = sx_setting_bool("edit", "trim-trailing", 1);
     E.wrap = sx_setting_bool("edit", "wrap", 1);
+    E.suggest = sx_setting_bool("edit", "suggest", 0);
     const char *st = sx_setting_get("edit", "start");
     E.start_last = st && !strcmp(st, "last");
+}
+
+/* suggestions: a word from the other open files, after the one being typed in found none */
+static int other_words(SxWidget *w, const char *start, size_t n, char *out, size_t outn, void *data)
+{
+    (void) data;
+    for (int i = 0; i < E.n_doc; i++)
+        if (E.doc[i].code != w && sx_code_word(E.doc[i].code, start, n, out, outn))
+            return 1;
+    return 0;
 }
 
 /* a file's editor as the settings and the zoom say */
 static void setup_code(SxWidget *code)
 {
+    sx_code_suggest(code, other_words, NULL, E.suggest);
     sx_code_tabs(code, E.tab_w, E.spaces);
     sx_code_show_space(code, E.show_ws);
     sx_code_wrap(code, E.wrap);

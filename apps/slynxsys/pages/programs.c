@@ -624,15 +624,169 @@ static void build_edit(SysForm *f)
     form_setting_check(f, N_("Show spaces and tabs"), "edit", "show-spaces", 0);
     form_setting_check(f, N_("Trim line ends on save"), "edit", "trim-trailing", 1);
     form_setting_check(f, N_("Wrap long lines"), "edit", "wrap", 1);
+    form_heading(f, N_("Suggestions"));
+    form_setting_toggle(f, N_("Suggestions as you type"), "edit", "suggest", 0);
+    form_text(f, N_("At a line's end, the rest of a word, quiet after the cursor: from this file, your other open "
+                    "files, then the language's own words. → takes it."));
 }
 
 const SysPage page_edit = {
     .area = N_("Desktop"), .name = N_("slynxedit"), .id = "desktop/programs/slynxedit",
-    .words = "slynxedit editor code text tab width spaces indent whitespace trailing trim show start session last time new document",
+    .words = "slynxedit editor code text tab width spaces indent whitespace trailing trim show start session last time new document "
+             "suggestions complete completion autocomplete words",
     .about = "The text editor: what the Tab key types.",
     .build = build_edit, .load = form_theme_load, .apply = form_theme_apply,
 };
 
+
+/* ---- slynxmail's tags (lib/tags.c: ~/.config/slynx/tags): yours, a row each: name, colour, ↑ ↓,
+ * Delete; New tag. Saved with Apply: a new one gets its key then, a renamed one keeps its key (and its
+ * old name, so contacts that say it still find it), a deleted one is retired (off every mail) ---- */
+#define TAG_ROWS 32
+#define G_TAG 20                        /* rows 20 … 51 (a form has groups 1 … 63) */
+static struct {
+    SysForm *form;
+    SxTag t[TAG_ROWS], was[TAG_ROWS];       /* the rows; as they were read (by key: renamed?) */
+    int n, n_was;
+    SxTag gone[TAG_ROWS];
+    int n_gone;
+    SxWidget *name[TAG_ROWS], *up[TAG_ROWS], *down[TAG_ROWS], *del[TAG_ROWS], *add;
+    SxColorField *col[TAG_ROWS];
+    int filling;
+} TG;
+
+static void tg_from_widgets(void)
+{
+    for (int i = 0; i < TG.n; i++) {
+        snprintf(TG.t[i].name, sizeof TG.t[i].name, "%s", sx_entry_get(TG.name[i]));
+        const char *c = sx_color_field_get(TG.col[i]);
+        if (c && *c == '#' && strlen(c) == 7)
+            snprintf(TG.t[i].colour, sizeof TG.t[i].colour, "%s", c);
+    }
+}
+
+static void tg_show(void)
+{
+    TG.filling = 1;
+    for (int i = 0; i < TAG_ROWS; i++) {
+        int on = i < TG.n;
+        form_show_group(TG.form, G_TAG + i, on);
+        if (!on)
+            continue;
+        sx_entry_set(TG.name[i], TG.t[i].name);
+        sx_color_field_set(TG.col[i], TG.t[i].colour);
+        sx_widget_disable(TG.up[i], i == 0);
+        sx_widget_disable(TG.down[i], i == TG.n - 1);
+    }
+    sx_widget_disable(TG.add, TG.n >= TAG_ROWS);
+    TG.filling = 0;
+    sx_window_relayout(form_window(TG.form));
+}
+
+static void tg_read(void)
+{
+    TG.n = TG.n_was = sx_tags(TG.t, TAG_ROWS);
+    memcpy(TG.was, TG.t, sizeof TG.t);
+    TG.n_gone = 0;
+}
+
+static void tg_changed(SxWidget *w, void *d)
+{
+    (void) d;
+    if (TG.filling)
+        return;
+    tg_from_widgets();
+    for (int i = 0; i < TG.n; i++) {
+        if (w == TG.up[i] || w == TG.down[i]) {     /* the order: the first one colours a row first */
+            int j = w == TG.up[i] ? i - 1 : i + 1;
+            if (j < 0 || j >= TG.n)
+                return;
+            SxTag x = TG.t[i];
+            TG.t[i] = TG.t[j], TG.t[j] = x;
+            tg_show();
+            break;
+        }
+        if (w == TG.del[i]) {               /* a saved one: retired with Apply */
+            if (*TG.t[i].key && TG.n_gone < TAG_ROWS)
+                TG.gone[TG.n_gone++] = TG.t[i];
+            memmove(&TG.t[i], &TG.t[i + 1], sizeof *TG.t * (size_t) (TG.n - i - 1));
+            TG.n--;
+            tg_show();
+            break;
+        }
+    }
+    if (w == TG.add && TG.n < TAG_ROWS) {   /* a new one: named here, its key with Apply */
+        memset(&TG.t[TG.n], 0, sizeof TG.t[0]);
+        sx_tag_colour(form_window(TG.form)->app, TG.n, TG.t[TG.n].colour);
+        TG.n++;
+        tg_show();
+        sx_window_focus(form_window(TG.form), TG.name[TG.n - 1]);
+    }
+    form_changed(TG.form);
+}
+
+static void tg_colour(SxColorField *cf, void *d)
+{
+    (void) cf, (void) d;
+    if (!TG.filling)
+        form_changed(TG.form);
+}
+
+static void tg_free(SysForm *f, void *d)
+{
+    (void) f, (void) d;
+    for (int i = 0; i < TAG_ROWS; i++)
+        sx_color_field_free(TG.col[i]);
+    memset(&TG, 0, sizeof TG);
+}
+
+static void load_mail(SysForm *f)
+{
+    form_theme_load(f);
+    tg_read();
+    tg_show();
+}
+
+static int apply_mail(SysForm *f, char *msg, int len)
+{
+    int ok = form_theme_apply(f, msg, len);
+    tg_from_widgets();
+    SxTag out[TAG_ROWS];
+    int n = 0;
+    for (int i = 0; i < TG.n; i++) {
+        char *nm = sx_trim(TG.t[i].name);
+        if (!*nm)
+            continue;                       /* a row left without a name: not a tag */
+        for (int k = 0; k < n; k++)
+            if (!strcasecmp(out[k].name, nm)) {
+                snprintf(msg, (size_t) len, _("Two tags are called %s."), nm);
+                return 0;
+            }
+        SxTag t = TG.t[i];
+        snprintf(t.name, sizeof t.name, "%s", nm);
+        if (!*t.key) {                      /* new: its key now */
+            SxTag made;
+            if (!sx_tag_make(form_window(f)->app, out, n, t.name, &made))
+                continue;
+            snprintf(t.key, sizeof t.key, "%s", made.key);
+        } else {                            /* renamed: the old name stays known (contacts that say it) */
+            const SxTag *w = sx_tag_keyed(TG.was, TG.n_was, t.key);
+            if (w && strcasecmp(w->name, t.name)) {
+                memmove(&t.aka[1], &t.aka[0], sizeof t.aka[0] * (SX_TAG_AKA - 1));
+                snprintf(t.aka[0], sizeof t.aka[0], "%s", w->name);
+                t.n_aka = t.n_aka < SX_TAG_AKA ? t.n_aka + 1 : SX_TAG_AKA;
+            }
+        }
+        out[n++] = t;
+    }
+    if (!sx_tags_save(form_window(f)->app, out, n, TG.gone, TG.n_gone)) {
+        snprintf(msg, (size_t) len, "%s", _("Couldn't save the tags (~/.config/slynx/tags)."));
+        return 0;
+    }
+    tg_read();
+    tg_show();
+    return ok;
+}
 
 /* slynxmail: ~/.config/slynx/slynxmail (its mailboxes are in its own window: Mailboxes ▾) */
 static void build_mail(SysForm *f)
@@ -657,13 +811,47 @@ static void build_mail(SysForm *f)
                           *const NN[] = { N_("Off"), N_("From everyone"), N_("Only from people I wrote to") };
         form_setting_choice(f, N_("Tell me"), "slynxmail", "notify", NV, NN, 3, "off");
     }
+    form_column(f, 1);
+    form_heading(f, N_("Tags"));
+    form_text(f, N_("Yours: a mail's row takes its tags' colours, the first in this order first. A contact's tags "
+                    "(its card) tag their mail by themselves. Deleting one takes it off the contacts and the mails."));
+    SxWindow *win = form_window(f);
+    TG.form = f;
+    for (int i = 0; i < TAG_ROWS; i++) {
+        form_group(f, G_TAG + i);
+        TG.name[i] = sx_entry_new(win, "", _("Name"));
+        sx_entry_chars(TG.name[i], 14);
+        TG.col[i] = sx_color_field_new(win, tg_colour, NULL);
+        SxWidget **cw;
+        int nc = sx_color_field_widgets(TG.col[i], &cw);
+        TG.up[i] = sx_button_new(win, _("↑"), SX_BUTTON_NORMAL);
+        TG.down[i] = sx_button_new(win, _("↓"), SX_BUTTON_NORMAL);
+        TG.del[i] = sx_button_new(win, _("Delete"), SX_BUTTON_NORMAL);
+        SxWidget *row[8];
+        int k = 0;
+        row[k++] = TG.name[i];
+        for (int c = 0; c < nc && c < 2; c++)
+            row[k++] = cw[c];
+        row[k++] = TG.up[i], row[k++] = TG.down[i], row[k++] = TG.del[i];
+        form_line_left(f, row, k);
+        sx_widget_on_change(TG.name[i], tg_changed, NULL);
+        sx_widget_on_change(TG.up[i], tg_changed, NULL);
+        sx_widget_on_change(TG.down[i], tg_changed, NULL);
+        sx_widget_on_change(TG.del[i], tg_changed, NULL);
+    }
+    form_group(f, 0);
+    TG.add = sx_button_new(win, _("New tag"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(TG.add, tg_changed, NULL);
+    form_line_left(f, &TG.add, 1);
+    form_on_free(f, tg_free, NULL);
 }
 
 const SysPage page_mail = {
     .area = N_("Desktop"), .name = N_("slynxmail"), .id = "desktop/programs/slynxmail",
-    .words = "slynxmail mail email html browser firefox chromium locked sandbox links trash empty cat bin icon days new mail check interval minutes notification notify tell known people",
+    .words = "slynxmail mail email html browser firefox chromium locked sandbox links trash empty cat bin icon days new mail check interval minutes notification notify tell known people "
+             "tags tag colour color label category categories groups filter",
     .about = "The mail program: which browser shows HTML mails, locked.",
-    .build = build_mail, .load = form_theme_load, .apply = form_theme_apply,
+    .build = build_mail, .load = load_mail, .apply = apply_mail,
 };
 
 /* slynxshot's folder: Choose… asks millerSX for one, starting where it is now (else Pictures) */

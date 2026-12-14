@@ -243,6 +243,10 @@ die Markierungen verschwinden. Datei → Beenden (Strg+Q) schließt das Fenster,
 - Eine Datei, die ein anderes Programm auf der Platte ändert (eine KI, ein Skript, git), wird von selbst neu geladen. Wenn du
   sie auch geändert und nicht gespeichert hast, überschreibt slynxedit deine Arbeit nicht: Es sagt es dir, und
   Neu laden nimmt die Fassung von der Platte.
+- **Vorschläge beim Tippen** (anfangs aus; slynxsys → Programme → slynxedit), wie in slynxterm:
+  tippst du am Ende einer Zeile, steht ab zwei Buchstaben der Rest eines Worts leise hinter dem Cursor,
+  aus dieser Datei (das nächste zuerst), deinen anderen offenen Dateien, dann den eigenen Wörtern
+  der Sprache (`uns` → unsigned in C). → übernimmt ihn; jede andere Taste, und er ist weg.
 - Es schließt nie eine ungespeicherte Datei, ohne zu fragen.
 
 `slynxedit folder` öffnet diesen Ordner, `slynxedit file …` öffnet Dateien.
@@ -384,6 +388,21 @@ Rechtsklick) setzt die Adressen eines Kontakts auf die Spam-Liste: Mail von dort
 sie kommt, die Karte bleibt, außer du hakst sie weg; nur die Adressen, nie die Domain. Umgekehrt
 schickt eine Domain auf der Spam-Liste die Mail eines Kontakts nie in den Junk.
 
+**Tags** sind deine, und sie sind Gruppen: Es gibt keine, bis du einen machst, jeden mit Namen und
+Farbe. Ein Rechtsklick auf Mails → **Tag ▸** setzt ihren Absender in diese Gruppe (oder heraus): Jede
+Mail von ihm, alte und neue, zeigt sofort die Farbe der Gruppe, und ein Absender in zwei Gruppen bekommt
+beide Farben. Ein Absender, der noch kein Kontakt ist, wird in dem Moment einer, mit der Gruppe auf der
+Karte (die Zeile **Tags** der Karte zeigt und ändert sie auch). Mail von einer Mailingliste zählt als
+von ihrer Liste, nicht von ihrer Adresse: GitHub schickt die Meldungen jedes Repositorys von einer
+Adresse, also setzt ein Tag auf eine overcatbe/slynx-Mail die Liste overcatbe/slynx in die Gruppe (ein
+eigener Kontakt), und andere Repositorys bleiben, wie sie sind. Die Tags kommen außerdem auf dem Server
+an seine Mails (IMAP-Schlüsselwörter, wie Thunderbird und Betterbird ihre speichern), damit andere
+Mailprogramme sie sehen; ein Server, der keine speichert, sagt es. **Neuer Tag…** in diesem Menü macht
+einen. Mit deinem ersten Tag kommt eine **Tag-Auswahl** in die Leiste neben die Ordner, wie bei den
+Postfächern: Jeder Tag oder einer von deinen (seine Farbe als Punkt) zeigt nur seine Mails; am Ende Neuer
+Tag… und Tags… (slynxsys → Programme → slynxmail → Tags: umbenennen, Farbe, Reihenfolge, wobei der erste
+eine Zeile zuerst färbt, und löschen, auch von den Kontakten und Mails).
+
 Das Adressbuch ist eine versiegelte Datei (~/.local/share/slynx/contacts/book, AES-256-GCM): Ohne
 ihren Schlüssel kann niemand sie lesen, nicht einmal die Namen. Der Schlüssel liegt in deinem
 Schlüsselbund (slynx-keyring, gnome-keyring, KWallet, KeePassXC: jeder, der den Secret Service
@@ -517,8 +536,8 @@ Bildschirm sperren im Menü. Dein Passwort öffnet ihn wieder. Der Tastatur-Knop
 öffnet unten eine Bildschirmtastatur, für ein Gerät ohne Tasten zur Hand (ein Tablet, ein
 umgeklapptes Convertible): Ihre Tasten schreiben direkt in die Zeile, im benutzten Layout, und nichts
 außerhalb des gesperrten Bildschirms sieht sie. Unter der Zeile steht das benutzte
-Tastaturlayout: Seine Liste hat zuerst deine (slynxsys → Eingabe), dann jedes Layout, das X kennt.
-Eins, das du dort wählst, gilt nur für das Passwort: Entsperrt ist deine Tastatur genau wie vorher,
+Tastaturlayout: Sein Menü ist das aus slynxsys → Eingabe, deine zuerst, ein Layout mit Varianten
+öffnet sie daneben. Eins, das du dort wählst, gilt nur für das Passwort: Entsperrt ist dein Layout wieder wie vorher,
 deine Einstellungen bleiben unberührt. Ist fortune installiert, steht ein
 Spruch unter der Zeile. In [slynxsys → Programme → slynxlock](page:desktop/programs/slynxlock) wählst du seine
 Sammlungen, nur Sprüche mit bestimmten Wörtern („Twain, Wilde“), stattdessen die MOTD (/etc/motd) oder nichts.

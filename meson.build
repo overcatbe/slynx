@@ -1,5 +1,5 @@
 project('slynx', 'c',
-  version : '0.2.10',
+  version : '0.3.0',
   license : 'GPL-3.0-or-later',
   meson_version : '>= 0.60',
   default_options : ['c_std=gnu11', 'warning_level=2', 'b_pie=true'])
@@ -88,7 +88,7 @@ libslynx = shared_library('slynx',
   'lib/version.c', version_git, 'lib/w_menubar.c',
   'lib/app.c', 'lib/theme.c', 'lib/window.c', 'lib/draw.c', 'lib/widget.c',
   'lib/w_basic.c', 'lib/w_input.c', 'lib/w_wheel.c', 'lib/w_text.c', 'lib/w_code.c', 'lib/w_grip.c', 'lib/clip.c', 'lib/dnd.c', 'lib/apps.c', 'lib/spawn.c', 'lib/run.c', 'lib/str.c', 'lib/json.c', 'lib/dbus.c', 'lib/settings.c', 'lib/w_list.c', 'lib/menu.c', 'lib/w_fold.c',
-  'lib/w_sidebar.c', 'lib/scroll.c', 'lib/w_suggest.c', 'lib/w_font.c', 'lib/w_color.c', 'lib/w_colorpick.c', 'lib/palette.c', 'lib/termtheme.c', 'lib/notify.c', 'lib/w_preview.c', 'lib/w_tabs.c', 'lib/ask.c', 'lib/trash.c', 'lib/w_thumb.c', 'lib/image.c', 'lib/icon.c', 'lib/text.c', 'lib/pic.c', 'lib/crash.c', 'lib/w_tree.c', 'lib/tip.c', 'lib/touch.c', 'lib/sysinfo.c', 'lib/gpu.c', 'lib/secret.c', 'lib/servers.c', 'lib/crypt.c', 'lib/contacts.c',
+  'lib/w_sidebar.c', 'lib/scroll.c', 'lib/w_suggest.c', 'lib/w_font.c', 'lib/w_color.c', 'lib/w_colorpick.c', 'lib/palette.c', 'lib/termtheme.c', 'lib/notify.c', 'lib/w_preview.c', 'lib/w_tabs.c', 'lib/ask.c', 'lib/trash.c', 'lib/w_thumb.c', 'lib/image.c', 'lib/icon.c', 'lib/text.c', 'lib/pic.c', 'lib/crash.c', 'lib/w_tree.c', 'lib/tip.c', 'lib/touch.c', 'lib/sysinfo.c', 'lib/gpu.c', 'lib/secret.c', 'lib/servers.c', 'lib/crypt.c', 'lib/contacts.c', 'lib/tags.c',
   dependencies : [x11, xi, xft, xrender, fontconfig, xcomposite, libpng, dependency('libjpeg'), dependency('libwebp'), m,
                   dependency('xrandr'),       # popups and tooltips stay on the monitor they open on
                   dependency('dbus-1'),
@@ -212,7 +212,7 @@ slynxbar_exe = executable('slynxbar', 'apps/bar/bar.c', 'apps/bar/status.c', 'ap
   include_directories : include_directories('apps/nav', 'apps/control', 'apps/slynxsys', 'apps/power'),
   dependencies : [slynx, dependency('dbus-1'), dependency('libpulse'), dependency('threads'), dependency('xfixes'), m],
   install : true)
-slynxlock_exe = executable('slynxlock', 'apps/lock/main.c', 'apps/kbd/board.c', dependencies : [slynx, dependency('pam'), dependency('xkbcommon')], install : true)
+slynxlock_exe = executable('slynxlock', 'apps/lock/main.c', 'apps/kbd/board.c', 'apps/slynxsys/xkb.c', dependencies : [slynx, dependency('pam'), dependency('xkbcommon')], install : true)
 slynxhandle_exe = executable('slynxhandle', 'apps/handle/handle.c', dependencies : [slynx, dependency('xext')], install : true)   # touch mode's handle
 slynxkbd_exe = executable('slynxkbd', 'apps/kbd/main.c', 'apps/kbd/board.c', dependencies : [slynx, dependency('xtst'), dependency('xkbcommon')], install : true)   # the on-screen keyboard (off unless switched on)
 slynxsvg_exe = executable('slynxsvg', 'apps/svg/main.c', dependencies : [slynx, m], install : true)   # pull the points of an SVG

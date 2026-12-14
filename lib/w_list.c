@@ -45,6 +45,8 @@ typedef struct {
     void *action_data;
     int hot_act;            /* the icon under the mouse in the hot row, -1 none */
     unsigned char *marks;   /* sx_list_row_mark: l->n of them, or NULL */
+    XRenderColor (*tints)[4];   /* sx_list_row_tint: up to 4 colours a row (l->n of them), or NULL */
+    unsigned char *n_tints;
     int multi;              /* sx_list_multi: Ctrl / Shift + click pick several rows */
     unsigned char *picked;  /* l->n of them (multi), or NULL */
     int anchor;             /* where a Shift range starts */
@@ -376,6 +378,58 @@ static SxImage *act_icon(List *l, const char *name, int size)
     return im;
 }
 
+/* a row washed in up to four colours, left to right (slynxmail's tags); n 0: none */
+void sx_list_row_tint(SxWidget *w, int row, const XRenderColor *c, int n)
+{
+    List *l = (List *) w;
+    if (row < 0 || row >= l->n)
+        return;
+    if (!l->tints) {
+        l->tints = calloc((size_t) l->n, sizeof *l->tints);
+        l->n_tints = calloc((size_t) l->n, 1);
+        if (!l->tints || !l->n_tints) {
+            free(l->tints), free(l->n_tints);
+            l->tints = NULL, l->n_tints = NULL;
+            return;
+        }
+    }
+    n = n < 0 ? 0 : n > 4 ? 4 : n;
+    for (int i = 0; i < n; i++)
+        l->tints[row][i] = c[i];
+    l->n_tints[row] = (unsigned char) n;
+    sx_widget_redraw(w);
+}
+
+/* the wash: each colour mixed lightly into the ground, flat for one, a gradient between more */
+static void paint_tint(SxCanvas *c, SxApp *a, const XftColor *ground, const XRenderColor *t, int n, int x, int y,
+                       int w, int h)
+{
+    const int pct = 18;                 /* light: the text keeps its colour and contrast */
+    XRenderColor stop[4];
+    for (int i = 0; i < n; i++) {
+        stop[i].red = (unsigned short) ((ground->color.red * (100 - pct) + t[i].red * pct) / 100);
+        stop[i].green = (unsigned short) ((ground->color.green * (100 - pct) + t[i].green * pct) / 100);
+        stop[i].blue = (unsigned short) ((ground->color.blue * (100 - pct) + t[i].blue * pct) / 100);
+        stop[i].alpha = 0xffff;
+    }
+    int step = sx_px(a, 4) > 2 ? sx_px(a, 4) : 2;
+    for (int px = 0; px < w; px += step) {
+        double f = n > 1 ? (double) px / (w > 1 ? w - 1 : 1) * (n - 1) : 0;
+        int k = (int) f;
+        if (k >= n - 1)
+            k = n - 1, f = k;
+        double u = f - k;
+        const XRenderColor *p = &stop[k], *q = &stop[k + 1 < n ? k + 1 : k];
+        XRenderColor m = { (unsigned short) (p->red + (q->red - p->red) * u),
+                           (unsigned short) (p->green + (q->green - p->green) * u),
+                           (unsigned short) (p->blue + (q->blue - p->blue) * u), 0xffff };
+        XftColor xc;
+        xc.pixel = 0;
+        xc.color = m;
+        sx_fill(c, &xc, x + px, y, px + step > w ? w - px : step, h);
+    }
+}
+
 void sx_list_row_mark(SxWidget *w, int row, int mark)
 {
     List *l = (List *) w;
@@ -538,6 +592,8 @@ static void list_paint(SxWidget *w, SxCanvas *c)
             XftColor h;
             sx_color_mix(a, &t->sidebar, &t->fg, t->hover, &h);
             sx_fill(c, &h, w->x, y, w->w, rh);
+        } else if (l->n_tints && l->n_tints[i]) {      /* its colours (slynxmail's tags) */
+            paint_tint(c, a, &t->sidebar, l->tints[i], l->n_tints[i], w->x, y, w->w, rh);
         } else if (l->marks && l->marks[i] == SX_MARK_STAR) {   /* starred: a faint accent over the row */
             XftColor tint;
             sx_color_mix(a, &t->sidebar, &t->accent, 7, &tint);
@@ -1001,6 +1057,8 @@ static void list_destroy(SxWidget *w)
     List *l = (List *) w;
     acts_free(l);
     free(l->marks);
+    free(l->tints);
+    free(l->n_tints);
     free(l->picked);
     free(l->head);
     if (l->arrows) {
@@ -1045,6 +1103,10 @@ void sx_list_set_items(SxWidget *w, const char *const *items, int n, int selecte
     acts_free(l);                       /* new rows: their icons are set anew */
     free(l->marks);
     l->marks = NULL;
+    free(l->tints);                     /* and their colours */
+    free(l->n_tints);
+    l->tints = NULL;
+    l->n_tints = NULL;
     free(l->picked);                    /* and what's picked: the program picks again (sx_list_pick) */
     l->picked = NULL;
     l->anchor = l->press_row = -1;

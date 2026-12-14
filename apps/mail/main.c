@@ -66,6 +66,7 @@ static struct {
     int na;
     Box box[MAIL_ACCOUNTS];
     int pipe[2];
+    SxWidget *pick_tag;                     /* the tag filter (its tick in slynxsys), else hidden */
     SxWidget *pick_box, *pick_folder, *unread, *search, *b_refresh, *b_boxes, *b_write, *b_trash, *b_contacts;
     char trash_icon[32], trash_tip[160];    /* the cat as last set (set again only when it changes) */
     SxWidget *b_reply, *b_reply_all, *b_forward, *b_html, *b_html_full;   /* over the mail shown */
@@ -299,6 +300,183 @@ static void fill_pickers(void)
     sx_dropdown_set_items(M.pick_folder, names, M.nfp, sel);
 }
 
+/* ---- your tags (lib/tags.c) are groups: a tag on a mail is a group on its sender,
+ * on their contact card; every mail from them shows their groups' colours. The tags also go onto
+ * their mails on the server as IMAP keywords, so other mail programs see them ---- */
+#define TAGS_MAX 64
+static SxTag TAGS[TAGS_MAX], RETIRED[TAGS_MAX];     /* yours; deleted ones (off every mail) */
+static int N_TAGS, N_RETIRED;
+
+static void sender_of(const char *from, char *name, size_t nn, char *addr, size_t an);
+
+/* who a mail is from, for its groups: a mailing list's mail its list ("list:" and the id inside its
+ * List-Id's <>, lower case; the name before them), else the sender's address */
+static void sender_key(const Head *h, char *name, size_t nn, char *key, size_t kn)
+{
+    const char *l = h->list;
+    if (l && *l && strcmp(l, LIST_UNKNOWN)) {
+        const char *lt = strchr(l, '<'), *gt = lt ? strchr(lt, '>') : NULL;
+        char id[400];
+        if (lt && gt && gt > lt + 1)
+            snprintf(id, sizeof id, "%.*s", (int) (gt - lt - 1), lt + 1);
+        else
+            snprintf(id, sizeof id, "%s", l);
+        for (char *c = id; *c; c++)
+            *c = (char) tolower((unsigned char) *c);
+        snprintf(key, kn, "list:%s", sx_trim(id));
+        char nm[300];
+        snprintf(nm, sizeof nm, "%.*s", (int) (lt ? (size_t) (lt - l) : strlen(l)), l);
+        snprintf(name, nn, "%s", *sx_trim(nm) ? sx_trim(nm) : key + 5);
+        return;
+    }
+    sender_of(h->from, name, nn, key, kn);
+}
+
+static void tags_read(void)
+{
+    N_TAGS = sx_tags(TAGS, TAGS_MAX);
+    N_RETIRED = sx_tags_retired(RETIRED, TAGS_MAX);
+    static const char *names[TAGS_MAX + 1];
+    names[0] = _("Every tag");
+    for (int i = 0; i < N_TAGS; i++)
+        names[i + 1] = TAGS[i].name;
+    if (M.pick_tag) {
+        int was = sx_dropdown_get(M.pick_tag);
+        sx_dropdown_set_items(M.pick_tag, names, N_TAGS + 1, was > N_TAGS ? 0 : was < 0 ? 0 : was);
+        sx_widget_show(M.pick_tag, N_TAGS > 0);    /* the picker comes with your first tag */
+    }
+}
+
+static int kw_has(const char *kw, const char *key)
+{
+    size_t kl = strlen(key);
+    for (const char *s = kw ? kw : ""; *s;) {
+        while (*s == ' ')
+            s++;
+        size_t l = strcspn(s, " ");
+        if (l == kl && !strncasecmp(s, key, kl))
+            return 1;
+        s += l;
+    }
+    return 0;
+}
+
+/* tag i on this mail: its sender is in that group (contact_tags: the sender's, contacts_tags) */
+static int tag_on(int a, const Head *h, int i, const char *contact_tags)
+{
+    (void) a, (void) h;
+    for (const char *s = contact_tags; s && *s;) {
+        size_t l = strcspn(s, "\n");
+        char one[128];
+        snprintf(one, sizeof one, "%.*s", (int) l, s);
+        const SxTag *t = *one ? sx_tag_named(TAGS, N_TAGS, one) : NULL;
+        if (t && t == &TAGS[i])
+            return 1;
+        s += l + (s[l] == '\n');
+    }
+    return 0;
+}
+
+static void contact_tags_of(const Head *h, char *out, size_t n)
+{
+    char name[200], addr[420];
+    sender_key(h, name, sizeof name, addr, sizeof addr);
+    if (!contacts_tags(addr, out, n))
+        *out = 0;
+}
+
+/* a tag's key onto (on) or off every mail from these senders, each folder in one go; shown at once */
+static void keywords_sync(const char *key, int on, char senders[][420], int ns)
+{
+    for (int a = 0; a < M.na; a++)
+        for (int f = 0; f < M.box[a].nf; f++) {
+            unsigned *uids = NULL;
+            int n = 0, cap = 0;
+            for (int i = 0; i < M.box[a].nh[f]; i++) {
+                Head *h = &M.box[a].h[f][i];
+                if (kw_has(h->kw, key) == on)
+                    continue;
+                char name[200], addr[420];
+                sender_key(h, name, sizeof name, addr, sizeof addr);
+                int mine = !senders;
+                for (int k = 0; senders && k < ns && !mine; k++)
+                    mine = !strcasecmp(senders[k], addr);
+                if (!mine)
+                    continue;
+                if (n == cap) {
+                    unsigned *m = realloc(uids, sizeof *m * (size_t) (cap = cap ? cap * 2 : 64));
+                    if (!m)
+                        break;
+                    uids = m;
+                }
+                uids[n++] = h->uid;
+                char kw[1024];
+                store_kw_with(h->kw, key, on, kw, sizeof kw);
+                store_head_set(h, h->from, h->to, h->subject, h->msgid, kw, h->list);
+            }
+            if (n)
+                imap_tag(a, M.box[a].f[f].name, f, uids, n, key, on);
+            free(uids);
+        }
+}
+
+/* at every new list, one pass: a group member's mail that hasn't its tags as keywords yet gets them
+ * (new mail from them); a deleted tag's key goes; per folder and tag, one command */
+static void tags_sync(void)
+{
+    if (!N_TAGS && !N_RETIRED)
+        return;
+    if (N_RETIRED)                          /* deleted tags off the cards (saved only when one had it) */
+        contacts_drop_retired();
+    int nk = N_TAGS + N_RETIRED;
+    for (int a = 0; a < M.na; a++)
+        for (int f = 0; f < M.box[a].nf; f++) {
+            int nh = M.box[a].nh[f];
+            if (!nh)
+                continue;
+            int *at = malloc(sizeof *at * (size_t) nh * (size_t) (nk + N_TAGS));   /* per key (and off): heads */
+            unsigned *uids = malloc(sizeof *uids * (size_t) nh);
+            int *cnt = calloc((size_t) (nk + N_TAGS), sizeof *cnt);   /* nk + t: tag t off a contact's mail */
+            if (!at || !uids || !cnt) {
+                free(at), free(uids), free(cnt);
+                return;
+            }
+            for (int i = 0; i < nh; i++) {
+                Head *h = &M.box[a].h[f][i];
+                for (int r = 0; r < N_RETIRED; r++)
+                    if (kw_has(h->kw, RETIRED[r].key))
+                        at[(size_t) (N_TAGS + r) * (size_t) nh + (size_t) cnt[N_TAGS + r]++] = i;
+                char ct[2048], name[200], addr[420];
+                sender_key(h, name, sizeof name, addr, sizeof addr);
+                if (!contacts_tags(addr, ct, sizeof ct))
+                    continue;                   /* not a contact (or the book is shut): left as it is */
+                for (int t = 0; t < N_TAGS; t++) {
+                    int want = tag_on(a, h, t, ct), has = kw_has(h->kw, TAGS[t].key);
+                    if (want && !has)
+                        at[(size_t) t * (size_t) nh + (size_t) cnt[t]++] = i;
+                    else if (!want && has)      /* out of the group (its card changed): off the mail */
+                        at[(size_t) (nk + t) * (size_t) nh + (size_t) cnt[nk + t]++] = i;
+                }
+            }
+            for (int k = 0; k < nk + N_TAGS; k++) {
+                if (!cnt[k])
+                    continue;
+                const char *key = k < N_TAGS ? TAGS[k].key : k < nk ? RETIRED[k - N_TAGS].key : TAGS[k - nk].key;
+                int on = k < N_TAGS;
+                const int *ix = &at[(size_t) k * (size_t) nh];
+                for (int x = 0; x < cnt[k]; x++) {      /* shown in the heads at once */
+                    Head *h = &M.box[a].h[f][ix[x]];
+                    char kw[1024];
+                    uids[x] = h->uid;
+                    store_kw_with(h->kw, key, on, kw, sizeof kw);
+                    store_head_set(h, h->from, h->to, h->subject, h->msgid, kw, h->list);
+                }
+                imap_tag(a, M.box[a].f[f].name, f, uids, cnt[k], key, on);
+            }
+            free(at), free(uids), free(cnt);
+        }
+}
+
 static int wanted(int a, int f, const Head *h)
 {
     int pb = sx_dropdown_get(M.pick_box), pf = sx_dropdown_get(M.pick_folder);
@@ -318,6 +496,13 @@ static int wanted(int a, int f, const Head *h)
     const char *q = sx_entry_get(M.search);
     if (q && *q && !sx_fold_contains(h->from, q) && !sx_fold_contains(h->subject, q) && !sx_fold_contains(h->to, q))
         return 0;
+    int pt = M.pick_tag && N_TAGS ? sx_dropdown_get(M.pick_tag) : 0;
+    if (pt > 0 && pt <= N_TAGS) {           /* only the mails with this tag (by hand or by their sender) */
+        char ct[2048];
+        contact_tags_of(h, ct, sizeof ct);
+        if (!tag_on(a, h, pt - 1, ct))
+            return 0;
+    }
     return 1;
 }
 
@@ -363,6 +548,7 @@ static void rebuild_now(SxApp *app, void *d)
     (void) app, (void) d;
     M.rebuild_at = 0;
     unread_publish();
+    tags_sync();
     /* what's picked (more than one): picked again in the new list (a sync comes while you pick) */
     static Ref keep[SHOW_MAX];
     int nk = 0;
@@ -436,6 +622,22 @@ full:
             sx_list_row_actions(M.list, i, ICONS, tips, 3);
             if (head_of(&M.ref[i])->flags & F_FLAGGED)
                 sx_list_row_mark(M.list, i, SX_MARK_STAR);
+        }
+        for (int i = 0; N_TAGS && i < M.n_items; i++) {     /* its tags: the row washed in their colours */
+            const Head *h = head_of(&M.ref[i]);
+            char ct[2048];
+            contact_tags_of(h, ct, sizeof ct);
+            XRenderColor c[4];
+            int nc = 0;
+            for (int t = 0; t < N_TAGS && nc < 4; t++)
+                if (tag_on(M.ref[i].a, h, t, ct)) {
+                    unsigned rgb = (unsigned) strtoul(TAGS[t].colour + 1, NULL, 16);
+                    c[nc++] = (XRenderColor) { (unsigned short) (((rgb >> 16) & 0xff) * 257),
+                                               (unsigned short) (((rgb >> 8) & 0xff) * 257),
+                                               (unsigned short) ((rgb & 0xff) * 257), 0xffff };
+                }
+            if (nc)
+                sx_list_row_tint(M.list, i, c, nc);
         }
     }
     for (int k = 0; k < nk; k++)            /* few picked, many rows: a search each */
@@ -1700,6 +1902,147 @@ static void row_act(SxMenu *m, int item, void *d)
     act((int) (intptr_t) d);
 }
 
+/* Tag ▸: tag t is a group on the picked mails' senders: into it (their cards; a new card for one who
+ * isn't a contact), or out of it when all of them were in; their mails follow, on the server too */
+static Ref TAG_FOR[SHOW_MAX];
+static int N_TAG_FOR;
+static struct {
+    char addr[SHOW_MAX][420];               /* an address, or "list:" and a List-Id */
+    int n, on;
+    char key[48];
+} GROUPED;
+
+static void grouped(void)                   /* the book saved: their mails' keywords as the group says */
+{
+    keywords_sync(GROUPED.key, GROUPED.on, GROUPED.addr, GROUPED.n);
+    rebuild_now(M.app, NULL);
+}
+
+static void tag_set(int t, int on)
+{
+    static char names[SHOW_MAX][200];
+    static const char *ap[SHOW_MAX], *np[SHOW_MAX];
+    int n = 0;
+    for (int i = 0; i < N_TAG_FOR && n < SHOW_MAX; i++) {
+        char name[200], addr[420];
+        sender_key(head_of(&TAG_FOR[i]), name, sizeof name, addr, sizeof addr);
+        snprintf(GROUPED.addr[n], sizeof GROUPED.addr[0], "%s", addr);
+        snprintf(names[n], sizeof names[0], "%s", name);
+        ap[n] = GROUPED.addr[n], np[n] = names[n];
+        n++;
+    }
+    if (!n)
+        return;
+    GROUPED.n = n, GROUPED.on = on;
+    snprintf(GROUPED.key, sizeof GROUPED.key, "%s", TAGS[t].key);
+    contacts_group(ap, np, n, TAGS[t].name, on, grouped);
+}
+
+static void tag_pick(SxMenu *m, int item, void *d)
+{
+    (void) m, (void) item;
+    int t = (int) (intptr_t) d, all = N_TAG_FOR > 0;
+    if (t < 0 || t >= N_TAGS)
+        return;
+    for (int i = 0; i < N_TAG_FOR && all; i++) {
+        char ct[2048];
+        const Head *h = head_of(&TAG_FOR[i]);
+        contact_tags_of(h, ct, sizeof ct);
+        all = tag_on(TAG_FOR[i].a, h, t, ct);
+    }
+    tag_set(t, !all);
+}
+
+static void tag_named(int button, const char *text, void *d)
+{
+    (void) d;
+    if (button != 1 || !text)
+        return;
+    SxTag nt;
+    if (N_TAGS >= TAGS_MAX || !sx_tag_make(M.app, TAGS, N_TAGS, text, &nt)) {
+        const SxTag *had = sx_tag_named(TAGS, N_TAGS, text);
+        if (had && N_TAG_FOR)               /* that name is one already: that one, then */
+            tag_set((int) (had - TAGS), 1);
+        return;
+    }
+    TAGS[N_TAGS++] = nt;
+    if (!sx_tags_save(M.app, TAGS, N_TAGS, NULL, 0)) {
+        N_TAGS--;
+        sx_label_set(M.status, _("Couldn't save the tags (~/.config/slynx/tags)."));
+        return;
+    }
+    tags_read();
+    if (N_TAG_FOR)                          /* made from a mail: its sender into it */
+        tag_set(N_TAGS - 1, 1);
+}
+
+static void tag_new(SxMenu *m, int item, void *d)
+{
+    (void) m, (void) item, (void) d;
+    const char *b[] = { _("Cancel"), _("Make it") };
+    sx_ask_text(M.app, M.win, _("New tag"), _("Its name (its colour comes by itself; slynxsys → Programs → "
+                                              "slynxmail changes it):"), "", -1, b, 2, tag_named, NULL);
+}
+
+/* the tag picker in the bar, as the mailboxes': every tag, each of yours (its dot), then New tag…
+ * and Tags… (slynxsys, where they're renamed, coloured, ordered, deleted) */
+static void pick_tag_to(SxMenu *m, int item, void *d)
+{
+    (void) m, (void) item;
+    sx_dropdown_set(M.pick_tag, (int) (intptr_t) d);
+    rebuild_now(M.app, NULL);
+}
+
+static void tags_manage(SxMenu *m, int item, void *d)
+{
+    (void) m, (void) item, (void) d;
+    char *const argv[] = { "slynxsys", "--page", "desktop/programs/slynxmail", NULL };
+    sx_spawn(argv, NULL);
+}
+
+static void tag_new_alone(SxMenu *m, int item, void *d)    /* from the picker: made, on no mail */
+{
+    N_TAG_FOR = 0;
+    tag_new(m, item, d);
+}
+
+static SxMenu *tag_picker_menu(SxWidget *w, void *d)
+{
+    (void) w, (void) d;
+    SxMenu *m = sx_menu_new(M.app);
+    sx_menu_add(m, _("Every tag"), pick_tag_to, (void *) (intptr_t) 0);
+    for (int i = 0; i < N_TAGS; i++) {
+        sx_menu_add(m, TAGS[i].name, pick_tag_to, (void *) (intptr_t) (i + 1));
+        sx_menu_color(m, TAGS[i].colour);   /* its colour, as a dot */
+    }
+    sx_menu_add_separator(m);
+    sx_menu_add(m, _("New tag…"), tag_new_alone, NULL);
+    sx_menu_add(m, _("Tags…"), tags_manage, NULL);
+    return m;
+}
+
+/* the Tag ▸ flyout: your tags, ticked when every picked mail's sender is in that group */
+static void tag_menu(SxMenu *m, const Ref *r, int n)
+{
+    N_TAG_FOR = n < SHOW_MAX ? n : SHOW_MAX;
+    memcpy(TAG_FOR, r, sizeof *r * (size_t) N_TAG_FOR);
+    SxMenu *sub = sx_menu_new(M.app);
+    for (int t = 0; t < N_TAGS; t++) {
+        int all = n > 0;
+        for (int i = 0; i < n && all; i++) {
+            char ct[2048];
+            const Head *h = head_of(&r[i]);
+            contact_tags_of(h, ct, sizeof ct);
+            all = tag_on(r[i].a, h, t, ct);
+        }
+        sx_menu_add_check(sub, TAGS[t].name, all, tag_pick, (void *) (intptr_t) t);
+    }
+    if (N_TAGS)
+        sx_menu_add_separator(sub);
+    sx_menu_add(sub, _("New tag…"), tag_new, NULL);
+    sx_menu_add_sub(m, _("Tag"), sub);
+}
+
 static void on_row_menu(SxWidget *w, int row, void *d)
 {
     (void) w, (void) d;
@@ -1735,6 +2078,7 @@ static void on_row_menu(SxWidget *w, int row, void *d)
         sx_menu_add_separator(m);
     }
     ITEM(starred == n ? _("Not important any more") : _("Important ★"), A_STAR);
+    tag_menu(m, r, n);
     if (unread)
         ITEM(n == 1 ? _("Mark as read") : _("Mark them as read"), A_READ);
     if (unread < n)
@@ -1769,6 +2113,13 @@ static int box_for_new(void)                /* the mailbox the list shows, else 
 {
     int pb = sx_dropdown_get(M.pick_box);
     return pb > 0 && pb <= M.na ? pb - 1 : 0;
+}
+
+/* the list drawn again (a contact's tags changed: its mail's colours) */
+void mail_list_again(void)
+{
+    if (M.list)
+        rebuild_now(M.app, NULL);
 }
 
 int mail_box_for_new(void)
@@ -1946,6 +2297,11 @@ static void on_trash_menu(SxWidget *w, void *d)
 static void settings_saved(SxApp *a, const char *prog, void *d)
 {
     (void) a, (void) d;
+    if (!strcmp(prog, "tags") || !strcmp(prog, "slynxmail")) {   /* your tags, or the filter's tick */
+        tags_read();
+        sx_window_relayout(M.win);
+        rebuild_now(M.app, NULL);
+    }
     if (!strcmp(prog, "slynxmail")) {
         imap_trash_every(sx_setting_int("slynxmail", "trash-every", 0, 0, 365));
         imap_sync_every(sx_setting_int("slynxmail", "check-every", 5, 1, 120));
@@ -2795,7 +3151,13 @@ static void layout(SxWindow *w, void *d)
     sx_widget_place(M.pick_box, x, y, dw, ch);
     x += dw + pad / 2;
     sx_widget_place(M.pick_folder, x, y, sx_px(a, 160), ch);
-    x += sx_px(a, 160) + pad;
+    x += sx_px(a, 160) + pad / 2;
+    if (N_TAGS) {                           /* the tags, as the mailboxes: with your first tag */
+        sx_widget_place(M.pick_tag, x, y, sx_px(a, 140), ch);
+        x += sx_px(a, 140) + pad;
+    } else {
+        x += pad / 2;
+    }
     sx_widget_size(M.unread, &bw, &bh);
     sx_widget_place(M.unread, x, y + (ch - bh) / 2, bw, bh);
     x += bw + pad;
@@ -3049,6 +3411,10 @@ int main(int argc, char **argv)
     sx_widget_on_change(M.pick_folder, on_filter, NULL);
     M.unread = sx_check_new(M.win, _("Unread"), 0);
     sx_widget_on_change(M.unread, on_filter, NULL);
+    M.pick_tag = sx_dropdown_new(M.win, NULL, 0, 0);
+    sx_dropdown_use_menu(M.pick_tag, tag_picker_menu, NULL);
+    sx_widget_tip(M.pick_tag, _("Only the mails with this tag (by hand, or from their contact)"));
+    tags_read();
     M.search = sx_entry_new(M.win, "", _("Search: sender, receiver, subject"));
     sx_entry_live(M.search, 1);
     sx_entry_clearable(M.search, 1);        /* ×: the whole list again */
@@ -3132,6 +3498,7 @@ int main(int argc, char **argv)
     if (open_this)
         open_line(open_this);
     sx_main(a);
+    M.list = NULL;                          /* its window is gone: nothing redraws it now (the book's wipe) */
     for (int i = 0; i < MAIL_ACCOUNTS; i++)
         imap_stop(i);
     open_dir_clear();                       /* the copies opened from mails go */

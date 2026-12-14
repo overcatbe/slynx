@@ -29,6 +29,8 @@ typedef struct {
     char *icon;                 /* sx_menu_icon: a theme's icon name, or a file */
     SxImage *im;                /* …read at the menu's size when first painted */
     int im_tried;
+    int dot;                    /* sx_menu_color: a round dot in dot_rgb where the icon goes */
+    XRenderColor dot_rgb;
 } Item;
 
 struct SxMenu {
@@ -100,6 +102,19 @@ void sx_menu_icon(SxMenu *m, const char *icon)
     it->icon = strdup(icon);
 }
 
+/* the item added last gets a round dot in this colour (#rrggbb) where an icon goes: a tag's, a list's */
+void sx_menu_color(SxMenu *m, const char *hex)
+{
+    if (!m->n || !hex || hex[0] != '#' || strlen(hex) != 7)
+        return;
+    Item *it = &m->items[m->n - 1];
+    unsigned rgb = (unsigned) strtoul(hex + 1, NULL, 16);
+    it->dot = 1;
+    it->dot_rgb = (XRenderColor) { (unsigned short) (((rgb >> 16) & 0xff) * 257),
+                                   (unsigned short) (((rgb >> 8) & 0xff) * 257),
+                                   (unsigned short) ((rgb & 0xff) * 257), 0xffff };
+}
+
 void sx_menu_add_separator(SxMenu *m)
 {
     if (m->n && m->items[m->n - 1].kind != IT_SEP)
@@ -169,7 +184,7 @@ static int has_checks(SxMenu *m)
 static int has_icons(SxMenu *m)
 {
     for (int i = 0; i < m->n; i++)
-        if (m->items[i].icon)
+        if (m->items[i].icon || m->items[i].dot)
             return 1;
     return 0;
 }
@@ -339,6 +354,13 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
             }
             if (it->im)
                 sx_image_draw(c, it->im, 1 + pad, y + (ih - isz) / 2, isz, isz);
+        }
+        if (it->dot) {                  /* sx_menu_color: its colour as a dot, where an icon would be */
+            int isz = icon_px(a);
+            XftColor dc;
+            dc.pixel = 0;
+            dc.color = it->dot_rgb;
+            sx_circle(c, &dc, 1 + pad + isz / 2.0, y + ih / 2.0, isz * 0.32);
         }
         sx_text_n(c, a->font, it->off ? &t->disabled : it->dim && !hot ? &t->dim : &t->fg, 1 + g, ty, it->label,
                   label_len(it->label));

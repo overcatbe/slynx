@@ -34,13 +34,14 @@
 static int SYNC_EVERY_S = 300;      /* a sync every 5 minutes (slynxsys → Programs → slynxmail) */
 #define CHUNK 300                   /* new heads fetched at a time */
 
-enum { J_FETCH, J_DELETE, J_SEEN, J_ANSWERED, J_APPEND_SENT, J_ARCHIVE, J_FLAGGED, J_EMPTY_TRASH, J_TRASH, J_BACK };
+enum { J_FETCH, J_DELETE, J_SEEN, J_ANSWERED, J_APPEND_SENT, J_ARCHIVE, J_FLAGGED, J_EMPTY_TRASH, J_TRASH, J_BACK, J_TAG };
 
 typedef struct Job {
     int kind, fi, on;
     unsigned uid;
     char folder[512];
-    char *data;                     /* J_APPEND_SENT: the mail; J_BACK: the folder it goes back to (malloc'd) */
+    char *data;                     /* J_APPEND_SENT: the mail; J_BACK: the folder it goes back to; J_TAG: the key (malloc'd) */
+    char *uids;                     /* J_TAG: its mails, "3,7,12" (malloc'd) */
     size_t n;
     struct Job *next;
 } Job;
@@ -48,7 +49,7 @@ typedef struct Job {
 static void job_free(Job *j)
 {
     if (j)
-        free(j->data);
+        free(j->data), free(j->uids);
     free(j);
 }
 
@@ -56,6 +57,7 @@ typedef struct {
     int i;
     unsigned gen;
     int stop, want_sync, auth_failed;
+    int said_no_kw;                 /* "keeps no tags" said once */
     Account a;
     char pw[512];
     pthread_mutex_t lock;
@@ -714,11 +716,20 @@ static Head *head_find(Heads *hs, unsigned uid)
     return NULL;
 }
 
-static unsigned flags_of(Node *l)
+/* the flags we keep; the keywords (anything not \System) into kw, space-separated */
+static unsigned flags_of(Node *l, char *kw, size_t kn)
 {
     unsigned f = 0;
+    size_t k = 0;
+    if (kw && kn)
+        *kw = 0;
     for (Node *x = l ? l->kid : NULL; x; x = x->next) {
         const char *s = str(x);
+        if (kw && *s && *s != '\\' && k + strlen(s) + 2 < kn) {
+            if (k)
+                kw[k++] = ' ';
+            k += (size_t) snprintf(kw + k, kn - k, "%s", s);
+        }
         if (!strcasecmp(s, "\\Seen"))
             f |= F_SEEN;
         else if (!strcasecmp(s, "\\Answered"))
@@ -773,11 +784,15 @@ static void on_fetch_heads(Worker *w, Resp *r, Node *t, void *data)
     }
     if (!x.uid)
         return;
-    x.flags = flags_of(flags);
+    char kw[1024];
+    x.flags = flags_of(flags, kw, sizeof kw);
     if (hs->flags_only) {
         Head *have = head_find(hs, x.uid);
-        if (have && flags)
+        if (have && flags) {
             have->flags = x.flags;
+            if (strcmp(have->kw ? have->kw : "", kw))   /* tags set elsewhere (another machine, Betterbird) */
+                store_head_set(have, have->from, have->to, have->subject, have->msgid, kw, have->list);
+        }
         return;
     }
     char raw[4096], from[1024], to[1024], subject[1024], id[512];
@@ -798,8 +813,36 @@ static void on_fetch_heads(Worker *w, Resp *r, Node *t, void *data)
         hs->h = p;
         hs->cap = nc;
     }
-    if (store_head_set(&x, from, to, subject, id))
+    char list[512];
+    mime_header(hb, hn, "List-Id", raw, sizeof raw);
+    mime_words(raw, list, sizeof list);
+    if (store_head_set(&x, from, to, subject, id, kw, sx_trim(list)))
         hs->h[hs->n++] = x;
+}
+
+/* the List-Id of mails cached before slynxmail kept it (a header line each, once) */
+static void on_fetch_list(Worker *w, Resp *r, Node *t, void *data)
+{
+    (void) w, (void) r;
+    Heads *hs = data;
+    if (!t || !is(t->next, "FETCH") || !t->next->next || t->next->next->kind != 'l')
+        return;
+    unsigned uid = 0;
+    Node *hdr = NULL;
+    for (Node *k = t->next->next->kid; k && k->next; k = k->next->next) {
+        const char *key = str(k);
+        if (!strcasecmp(key, "UID"))
+            uid = (unsigned) strtoul(str(k->next), NULL, 10);
+        else if (!strncasecmp(key, "BODY[", 5))
+            hdr = k->next;
+    }
+    Head *have = uid ? head_find(hs, uid) : NULL;
+    if (!have)
+        return;
+    char raw[4096], list[512];
+    mime_header(hdr && hdr->s ? hdr->s : "", hdr && hdr->s ? hdr->n : 0, "List-Id", raw, sizeof raw);
+    mime_words(raw, list, sizeof list);
+    store_head_set(have, have->from, have->to, have->subject, have->msgid, have->kw, sx_trim(list));
 }
 
 static int by_uid(const void *a, const void *b)
@@ -884,6 +927,25 @@ static int sync_folder(Worker *w, int fi)
             sum2 = sum2 * 31 + hs.h[i].flags;
         changed |= sum != sum2;
     }
+    {                                           /* cached before the List-Id was kept: fetched once */
+        Uids old = { 0 };
+        for (int i = 0; i < hs.n; i++)
+            if (hs.h[i].list && !strcmp(hs.h[i].list, LIST_UNKNOWN))
+                uid_add(&old, hs.h[i].uid);
+        for (int i = 0; i < old.n && rc == 1; i += CHUNK) {
+            int nn = old.n - i < CHUNK ? old.n - i : CHUNK;
+            char set[CHUNK * 12];
+            uid_set(old.u + i, nn, set, sizeof set);
+            rc = cmd(w, on_fetch_list, &hs, "UID FETCH %s (UID BODY.PEEK[HEADER.FIELDS (LIST-ID)])", set);
+            changed = 1;
+        }
+        for (int i = 0; rc == 1 && i < hs.n; i++)   /* none came back (gone meanwhile): none */
+            if (hs.h[i].list && !strcmp(hs.h[i].list, LIST_UNKNOWN))
+                store_head_set(&hs.h[i], hs.h[i].from, hs.h[i].to, hs.h[i].subject, hs.h[i].msgid, hs.h[i].kw, "");
+        free(old.u);
+        if (rc != 1)
+            goto out;
+    }
     if (changed) {
         store_heads_write(&w->a, name, hs.h, hs.n, validity);
         note(w, N_FOLDER, fi, 0, NULL);
@@ -902,7 +964,7 @@ static int sync_folder(Worker *w, int fi)
         uid_set(fresh.u + i, nn, set, sizeof set);
         int had = hs.n;
         rc = cmd(w, on_fetch_heads, &hs, "UID FETCH %s (UID FLAGS INTERNALDATE RFC822.SIZE "
-                 "BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT MESSAGE-ID)])", set);
+                 "BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT MESSAGE-ID LIST-ID)])", set);
         if (rc != 1)
             break;
         if (spam_here)                  /* the address on the list: deleted; its domain: into Junk (not a contact's) */
@@ -1105,6 +1167,45 @@ static int heads_update(Worker *w, const char *folder, unsigned uid, int remove,
     return hit;
 }
 
+static int in_set(const char *set, unsigned uid)     /* "3,7,12" */
+{
+    for (const char *s = set; *s;) {
+        if ((unsigned) strtoul(s, NULL, 10) == uid)
+            return 1;
+        s += strcspn(s, ",");
+        if (*s == ',')
+            s++;
+    }
+    return 0;
+}
+
+/* a tag's key on these mails, or off them, in the sync's copy and the cache */
+static void heads_kw(Worker *w, const char *folder, const char *set, const char *key, int on)
+{
+    char kw[1024];
+    Heads *live = w->live;
+    if (live && !strcmp(w->live_folder, folder))
+        for (int i = 0; i < live->n; i++)
+            if (in_set(set, live->h[i].uid)) {
+                Head *x = &live->h[i];
+                store_kw_with(x->kw, key, on, kw, sizeof kw);
+                store_head_set(x, x->from, x->to, x->subject, x->msgid, kw, x->list);
+            }
+    int n;
+    unsigned v;
+    Head *h = store_heads_read(&w->a, folder, &n, &v);
+    int hit = 0;
+    for (int i = 0; i < n; i++)
+        if (in_set(set, h[i].uid)) {
+            hit = 1;
+            store_kw_with(h[i].kw, key, on, kw, sizeof kw);
+            store_head_set(&h[i], h[i].from, h[i].to, h[i].subject, h[i].msgid, kw, h[i].list);
+        }
+    if (hit)
+        store_heads_write(&w->a, folder, h, n, v);
+    store_heads_free(h, n);
+}
+
 /* the folder for a use (Sent, Archive): its index; none: made (CREATE), the list read again; -1 not */
 static int folder_for(Worker *w, int use, const char *name)
 {
@@ -1213,6 +1314,23 @@ static int job(Worker *w, Job *j)
         return rc;
     case J_EMPTY_TRASH:
         return empty_trash(w);
+    case J_TAG: {                           /* one of your tags: an IMAP keyword */
+        if ((rc = select_(w, j->folder, 1)) != 1)
+            return rc;
+        rc = cmd(w, NULL, NULL, "UID STORE %s %cFLAGS.SILENT (%s)", j->uids, j->on ? '+' : '-', j->data);
+        if (rc == 1) {
+            heads_kw(w, j->folder, j->uids, j->data, j->on);
+            note(w, N_FOLDER, j->fi, 0, NULL);
+        } else if (rc == -1) {              /* NO: this server keeps no keywords (the colours come from the groups) */
+            if (!w->said_no_kw) {
+                w->said_no_kw = 1;
+                note(w, N_STATUS, -1, 0, _("%s keeps no tags on the server: other mail programs won't see them."),
+                     w->a.name);
+            }
+            rc = 1;
+        }
+        return rc;
+    }
     case J_FLAGGED:                         /* the star: important */
         if ((rc = select_(w, j->folder, 1)) != 1)
             return rc;
@@ -1466,6 +1584,34 @@ void imap_empty_trash(int i)
 void imap_flagged(int i, const char *folder, unsigned uid, int on)
 {
     push(i, new_job(J_FLAGGED, folder, -1, uid, on), 0);
+}
+
+void imap_tag(int i, const char *folder, int fi, const unsigned *uids, int n, const char *key, int on)
+{
+    for (int at = 0; at < n;) {             /* a few hundred a command */
+        size_t cap = 0, len = 0;
+        char *set = NULL;
+        int k = 0;
+        for (; at < n && k < 400; at++, k++) {
+            if (len + 16 >= cap) {
+                char *m = realloc(set, cap = cap ? cap * 2 : 1024);
+                if (!m) {
+                    free(set);
+                    return;
+                }
+                set = m;
+            }
+            len += (size_t) snprintf(set + len, cap - len, "%s%u", k ? "," : "", uids[at]);
+        }
+        Job *j = new_job(J_TAG, folder, fi, 0, on);
+        if (!j || !(j->data = strdup(key))) {
+            job_free(j);
+            free(set);
+            return;
+        }
+        j->uids = set;
+        push(i, j, 0);
+    }
 }
 
 void imap_answered(int i, const char *folder, unsigned uid)

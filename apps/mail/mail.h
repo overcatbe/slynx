@@ -50,7 +50,11 @@ typedef struct {
     time_t date;                    /* when it arrived (the server's INTERNALDATE) */
     long size;
     char *from, *to, *subject, *msgid;      /* one malloc, from first */
+    char *kw;                       /* its keywords on the server (your tags' keys among them), space-separated */
+    char *list;                     /* its List-Id as it came ("overcatbe/slynx <slynx.overcatbe.github.com>"),
+                                     * "" none, LIST_UNKNOWN: cached before slynxmail kept it (fetched once) */
 } Head;
+#define LIST_UNKNOWN "\x01"
 
 /* s into d (n bytes), cut short on a character's edge if it must */
 static inline void mail_copy(char *d, size_t n, const char *s)
@@ -133,7 +137,9 @@ int store_folders_write(const Account *a, const Folder *f, int n);
 Head *store_heads_read(const Account *a, const char *folder, int *n, unsigned *validity);
 int store_heads_write(const Account *a, const char *folder, const Head *h, int n, unsigned validity);
 void store_heads_free(Head *h, int n);
-int store_head_set(Head *h, const char *from, const char *to, const char *subject, const char *msgid);
+void store_kw_with(const char *kw, const char *key, int on, char *out, size_t n);  /* key added or taken out */
+int store_head_set(Head *h, const char *from, const char *to, const char *subject, const char *msgid,
+                   const char *kw, const char *list);
 /* a whole mail as fetched: where it is kept (malloc'd text, *n), NULL not here */
 char *store_mail_read(const Account *a, const char *folder, unsigned uid, size_t *n);
 int store_mail_write(const Account *a, const char *folder, unsigned uid, const char *raw, size_t n);
@@ -195,6 +201,10 @@ void imap_delete(int i, const char *folder, int fi, unsigned uid);
 void imap_seen(int i, const char *folder, unsigned uid, int on);
 void imap_answered(int i, const char *folder, unsigned uid);
 void imap_flagged(int i, const char *folder, unsigned uid, int on);     /* the star: important */
+/* one of your tags (its key, as an IMAP keyword) onto these mails of a folder, or off them: what other
+ * mail programs see (slynxmail's colours come from the senders' groups); a server that keeps no
+ * keywords says so once */
+void imap_tag(int i, const char *folder, int fi, const unsigned *uids, int n, const char *key, int on);
 void imap_empty_trash(int i);               /* its Trash emptied, but for starred mails */
 int imap_check(const Account *a, const char *pw, char *err, size_t en);  /* connect + log in + out: 1 worked */
 void imap_trash_every(int days);            /* emptied by itself every so many days (0: only when asked) */
@@ -246,6 +256,13 @@ void contacts_forget(void);                 /* closing: the book wiped from memo
 void contacts_start(void);                  /* at the start: the book open if the keyring has its key */
 /* the address is on a card (any thread: a copy of the book's addresses, made when it opens or is saved) */
 int contacts_known(const char *addr);
+/* a tag on these senders as a group (their cards; made when they aren't contacts), or off them; the book
+ * opened or made first (it may ask its password); then done() */
+void contacts_group(const char *const *addrs, const char *const *names, int n, const char *tag, int on,
+                    void (*done)(void));
+void contacts_drop_retired(void);          /* deleted tags off every card (book open) */
+void mail_list_again(void);                 /* main.c: the list drawn again (tags changed) */
+int contacts_tags(const char *addr, char *out, size_t n);    /* its tags' names, \n after each; 0 not one */
 void mail_spam_changed(void);               /* the spam list changed elsewhere: its window shown anew */
 /* ---- tray.c: slynxmail in the tray while it runs, the unread count on its logo ---- */
 void mail_tray_start(struct SxApp *app);

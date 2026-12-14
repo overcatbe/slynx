@@ -796,8 +796,25 @@ void sx_default_program(const char *mime, char *out, size_t n)
         default_in(files[i], mime, out, n);
 }
 
+/* one id in a "a.desktop;b.desktop;" list */
+static int id_listed(const char *list, const char *id, size_t il)
+{
+    for (const char *t = list; *t;) {
+        size_t l = strcspn(t, ";");
+        if (l == il && !strncmp(t, id, il))
+            return 1;
+        t += l;
+        if (*t == ';')
+            t++;
+    }
+    return 0;
+}
+
 /* from now on id opens mime: into ~/.config/mimeapps.list's [Default Applications] (the line
- * replaced, or added; the rest of the file as it was), as millerX's "Set default" does. 0: failed */
+ * replaced, or added; the rest of the file as it was), as millerX's "Set default" does. id NULL:
+ * your line for mime away, and the program it named out of mime's [Added Associations] too (the
+ * spec picks the first one there when there is no default): then slynx's or the system's default
+ * opens it. 0: failed, 1: done, 2: id NULL and you had no line for it (the file untouched) */
 int sx_set_default_program(const char *mime, const char *id)
 {
     char path[1024], tmp[1100];
@@ -811,13 +828,25 @@ int sx_set_default_program(const char *mime, const char *id)
     }
     char line[4096], group[64] = "";
     size_t ml = strlen(mime);
-    int done = 0, had_group = 0;
+    int done = 0, had_group = 0, removed = 0;
+    char gone[4096] = "";                   /* id NULL: the program(s) your line named */
+    if (!id && in) {
+        while (fgets(line, sizeof line, in)) {
+            line[strcspn(line, "\r\n")] = 0;
+            if (line[0] == '[')
+                snprintf(group, sizeof group, "%.63s", line);
+            else if (!strcmp(group, "[Default Applications]") && !strncmp(line, mime, ml) && line[ml] == '=')
+                snprintf(gone, sizeof gone, "%s", line + ml + 1);
+        }
+        rewind(in);
+        *group = 0;
+    }
     while (in && fgets(line, sizeof line, in)) {
         char bare[4096];
         snprintf(bare, sizeof bare, "%s", line);
         bare[strcspn(bare, "\r\n")] = 0;
         if (bare[0] == '[') {
-            if (!strcmp(group, "[Default Applications]") && !done) {   /* the group ends: ours goes last */
+            if (!strcmp(group, "[Default Applications]") && !done && id) {   /* the group ends: ours goes last */
                 fprintf(out, "%s=%s\n", mime, id);
                 done = 1;
             }
@@ -826,16 +855,46 @@ int sx_set_default_program(const char *mime, const char *id)
             if (!strcmp(group, "[Default Applications]"))
                 had_group = 1;
         } else if (!strcmp(group, "[Default Applications]") && !strncmp(bare, mime, ml) && bare[ml] == '=') {
+            if (!id) {                      /* away, every such line */
+                removed = 1;
+                continue;
+            }
             if (!done)
                 fprintf(out, "%s=%s\n", mime, id);
             done = 1;
+            continue;
+        } else if (!id && *gone && !strcmp(group, "[Added Associations]") && !strncmp(bare, mime, ml) &&
+                   bare[ml] == '=') {       /* the same program(s) out of the associations; others stay */
+            char keep[4096] = "";
+            size_t kl = 0;
+            for (const char *t = bare + ml + 1; *t;) {
+                size_t l = strcspn(t, ";");
+                if (l && !id_listed(gone, t, l) && kl + l + 2 < sizeof keep) {
+                    memcpy(keep + kl, t, l);
+                    kl += l;
+                    keep[kl++] = ';';
+                    keep[kl] = 0;
+                }
+                t += l;
+                if (*t == ';')
+                    t++;
+            }
+            if (kl)
+                fprintf(out, "%s=%s\n", mime, keep);
             continue;
         }
         fputs(line, out);
         if (!strchr(line, '\n'))
             fputc('\n', out);
     }
-    if (!done) {
+    if (!id && !removed) {                  /* nothing of yours to take away */
+        if (in)
+            fclose(in);
+        fclose(out);
+        unlink(tmp);
+        return 2;
+    }
+    if (!done && id) {
         if (!had_group)
             fprintf(out, "\n[Default Applications]\n");
         fprintf(out, "%s=%s\n", mime, id);

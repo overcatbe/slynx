@@ -549,6 +549,11 @@ int sx_code_lines(SxWidget *w);
 void sx_code_show_space(SxWidget *w, int on);   /* spaces as ·, tabs as → */
 void sx_code_zoom(SxWidget *w, int points);     /* bigger / smaller than font-mono, in points */
 void sx_code_wrap(SxWidget *w, int on);         /* long lines go on in the next row */
+/* suggestions as you type: the rest of a word, quiet after the cursor, → takes it (w_code.c's top);
+ * more: the program's own words after the text's (a word starting with start, n bytes, longer) */
+typedef int (*SxCodeWords)(SxWidget *w, const char *start, size_t n, char *out, size_t outn, void *data);
+void sx_code_suggest(SxWidget *w, SxCodeWords more, void *data, int on);
+int sx_code_word(SxWidget *w, const char *start, size_t n, char *out, size_t outn);   /* one in w's text; 1 found */
 int sx_code_selection(SxWidget *w, size_t *from, size_t *to);   /* bytes in its text; 0: none (the cursor) */
 /* marks: ranges of its text shown otherwise, moved along as it's edited (typing at a mark's edge
  * stays outside it); old: dim with a line through, new: on a faint accent ground, note: dotted under.
@@ -594,6 +599,7 @@ void sx_list_actions_on_hover(SxWidget *w, int on);
  * clears them): SX_MARK_WARN, a yellow triangle with "!" (a security fix) */
 enum { SX_MARK_NONE, SX_MARK_WARN, SX_MARK_STAR };     /* STAR: a filled star in the accent, as tall as the text, at the first column's end, and the row faintly tinted (important) */
 void sx_list_row_mark(SxWidget *w, int row, int mark);
+void sx_list_row_tint(SxWidget *w, int row, const XRenderColor *c, int n);   /* washed in up to 4 colours */
 /* a row of the columns' names above them; a click on one calls cb (sorted by col, desc: the other
  * way round; a second click turns it), the program sorts its rows and sets them anew */
 void sx_list_headers(SxWidget *w, const char *const *names, int n);
@@ -684,6 +690,24 @@ int sx_palette_make_on(const char *base, const char *const own[2], int light, in
 int sx_color_hue(const char *hex, double *hue);                    /* palette.c: 0 = not #rrggbb */
 int sx_color_stand_out(const char *hex, const char *bg, double ratio, char out[8]);  /* lighter/darker until it reads */
 int sx_color_at_hue(const char *hex, double hue, char out[8]);      /* same S and L, another hue */
+
+/* ---- your tags (tags.c): slynxmail's, and the contact book's (a contact's tags are its groups) ---- */
+#define SX_TAG_AKA 4
+typedef struct {
+    char key[48];                   /* on the server (IMAP keyword); made from the name, never changed */
+    char colour[8];                 /* #rrggbb */
+    char name[96];
+    char aka[SX_TAG_AKA][96];       /* names it had before: contacts that still say one find it */
+    int n_aka;
+} SxTag;
+int sx_tags(SxTag *out, int max);                               /* ~/.config/slynx/tags, in your order */
+/* saved, and every slynx program hears "tags"; gone: deleted now (kept as retired, their key never again) */
+int sx_tags_save(SxApp *app, const SxTag *t, int n, const SxTag *gone, int ng);
+int sx_tags_retired(SxTag *out, int max);                       /* deleted ones: off every mail */
+const SxTag *sx_tag_named(const SxTag *t, int n, const char *name);    /* by its name or one it had */
+const SxTag *sx_tag_keyed(const SxTag *t, int n, const char *key);
+void sx_tag_colour(SxApp *app, int i, char out[8]);            /* the i-th: the accent round the wheel */
+int sx_tag_make(SxApp *app, const SxTag *t, int n, const char *name, SxTag *out);   /* not saved; 0: taken */
 /* the colour wheel (w_wheel.c): three dots on a disc of colours (hue round, white in the middle) and a
  * brightness bar beside it for the dot last touched */
 SxWidget *sx_wheel_new(SxWindow *win);
@@ -881,6 +905,7 @@ void sx_menu_add_check(SxMenu *m, const char *label, int on, SxMenuAction act, v
 void sx_menu_add_sub(SxMenu *m, const char *label, SxMenu *sub);    /* the menu owns sub from now on */
 void sx_menu_add_separator(SxMenu *m);
 void sx_menu_icon(SxMenu *m, const char *icon);   /* the item added last gets this icon (a name or a file) */
+void sx_menu_color(SxMenu *m, const char *hex);   /* …or a round dot in this colour (#rrggbb) */
 int sx_menu_count(SxMenu *m);
 void sx_menu_size(SxMenu *m, int *w, int *h);    /* how big it opens (to put it above a bar) */
 void sx_menu_disable(SxMenu *m, int item);  /* greyed out (item: its number, sx_menu_count - 1 for the last) */
@@ -1063,6 +1088,6 @@ void sx_mime_by_name(const char *path, char *out, size_t n);    /* by the name o
 void sx_mime_content(int on);    /* sx_mime_type also reads the content: another family than the name wins */
 int sx_programs_for(SxProgram **all, int n, const char *mime, SxProgram ***out);   /* who opens it */
 void sx_default_program(const char *mime, char *out, size_t n); /* your default's id, "" none */
-int sx_set_default_program(const char *mime, const char *id);    /* ~/.config/mimeapps.list; 1 done */
+int sx_set_default_program(const char *mime, const char *id);    /* ~/.config/mimeapps.list; id NULL: yours away; 0 failed */
 
 #endif
