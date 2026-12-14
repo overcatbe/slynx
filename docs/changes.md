@@ -5,31 +5,21 @@ The downloads, with the full lists, are on the
 
 ## 0.3.2
 
-0.3.0 was withdrawn within the hour: it wrote your tags onto the mails on your mail server (IMAP
-keywords). 0.3.2 writes nothing there, and takes off what 0.3.0 wrote the next time it looks at a folder.
-(0.3.1 was taken back the same hour, to come out with the tags over the subject.)
-
 - **slynxmail: tags, and they are groups.** Yours only (none until you make one), each with a name
   and a colour. A right click on mails → Tag ▸ puts their sender into that group (or out of it):
   every mail from them, old and new, shows the group's colour, and a sender in two groups gets both
   colours. A sender who isn't a contact yet becomes one right then; a contact's card has a Tags line.
-  Mail from a mailing list counts as from its list (GitHub's notifications: each repository on its
-  own). Your tags never leave this computer: they are on your contact cards. With your first tag a tag picker comes into the bar beside the folders: only the
-  mails with that tag; New tag… and Tags… at its end. slynxsys → Programs → slynxmail → Tags renames
-  them, changes colours and order, and deletes them (off the contacts and the mails too).
-- **slynxmail: an open mail shows its tags over its subject**, as small chips in their colours; a
-  click on one lists all mail with that tag.
+  Mail from a mailing list counts as from its list (GitHub: each repository on its own). An open
+  mail shows its tags over the subject; a click on one lists all mail with that tag. With your
+  first tag a tag picker comes into the bar; slynxsys → Programs → slynxmail → Tags renames,
+  recolours, reorders and deletes them.
 - **slynxedit: suggestions as you type** (slynxsys → Programs → slynxedit, off at first), as in
-  slynxterm: typing at a line's end, the rest of a word quiet after the cursor, from this file, your
-  other open files, then the language's own words. → takes it.
-- **slynxlock: the keyboard layout menu as in slynxsys → Input:** yours first, then X's, variants in
-  a flyout; set with the plain setxkbmap line, and back as it was after the right password.
-- **Default programs: "Not chosen" takes your choice away** (it used to keep it), and Apply writes
-  only the rows you changed (slynx's suggestions, the office suite, slynxterm, are no longer saved
-  as yours).
-- **Contacts: a Region field** (state, province, region) in the address.
-- **Fixes:** slynxmail no longer crashes when it's closed; a program's "Saved" shows at once, not at
-  the next mouse move; a layout variant reads "English (US, intl., …)", not the language twice.
+  slynxterm: the rest of a word quiet after the cursor at a line's end; → takes it.
+- **slynxlock:** the keyboard layout menu as in slynxsys → Input, with variants.
+- **Default programs:** "Not chosen" now really takes your choice away; Apply writes only what you
+  changed.
+- **Contacts:** a Region field (state, province, region).
+- **Fixes:** slynxmail no longer crashes when closed; "Saved" shows at once.
 
 ## 0.2.10
 
