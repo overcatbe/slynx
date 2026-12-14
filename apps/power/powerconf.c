@@ -2,6 +2,7 @@
  * Copyright (C) 2026 overcatbe */
 /* The power settings: ~/.config/slynx/power, "name = value" lines (minutes, 0 = never).
  *
+ *   ac-saver = 0    bat-saver = 0    (the screensaver; 0 = off, as it comes)
  *   ac-dim = 0      ac-off = 60      ac-lock = 60      ac-sleep = 0       plugged in
  *   bat-dim = 3     bat-off = 5      bat-lock = 5      bat-sleep = 15     on battery
  *   dim-to = 30     (% of the brightness it had)
@@ -60,6 +61,7 @@ void power_conf_load(PowerConf *c)
             { "ac-dim", &c->dim[PW_AC] }, { "bat-dim", &c->dim[PW_BAT] }, { "ac-off", &c->off[PW_AC] },
             { "bat-off", &c->off[PW_BAT] }, { "ac-lock", &c->lock[PW_AC] }, { "bat-lock", &c->lock[PW_BAT] },
             { "ac-sleep", &c->sleep[PW_AC] }, { "bat-sleep", &c->sleep[PW_BAT] }, { "dim-to", &c->dim_to },
+            { "ac-saver", &c->saver[PW_AC] }, { "bat-saver", &c->saver[PW_BAT] },
             { "low-warn", &c->low_warn }, { "low-sleep", &c->low_sleep }, { "charge-limit", &c->charge_limit },
         };
         for (size_t i = 0; i < sizeof I / sizeof I[0]; i++)
@@ -102,6 +104,7 @@ int power_conf_save(const PowerConf *c)
     if (!f)
         return 0;
     fprintf(f, "# slynx power settings (slynxsys → system → power); minutes, 0 = never\n");
+    fprintf(f, "ac-saver = %d\nbat-saver = %d\n", c->saver[PW_AC], c->saver[PW_BAT]);
     fprintf(f, "ac-dim = %d\nac-off = %d\nac-lock = %d\nac-sleep = %d\n", c->dim[PW_AC], c->off[PW_AC],
             c->lock[PW_AC], c->sleep[PW_AC]);
     fprintf(f, "bat-dim = %d\nbat-off = %d\nbat-lock = %d\nbat-sleep = %d\n", c->dim[PW_BAT], c->off[PW_BAT],

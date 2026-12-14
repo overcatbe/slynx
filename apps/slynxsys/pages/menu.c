@@ -16,8 +16,11 @@
  *   ▸ / ▾ (← →)                                    fold a category (they start folded)
  *
  * A category whose last program leaves goes by itself (a new one stays until something was in
- * it; still empty at Apply, it isn't saved). Fixed rows show slynxsys on top and the terminal,
- * create and session items at the bottom: they are always in the menu and can't be moved.
+ * it; still empty at Apply, it isn't saved). A fixed row shows slynxsys on top.
+ * Under a line, the menu's bottom: the Tools flyout (Run … Create file) and the Session flyout
+ * (Lock screen … Shut down); a row dragged out of one stands on its own, above them, back in it goes
+ * in again. Nothing there can be removed, and each row goes only into its own flyout (a locked
+ * tree). [menu] loose= / tools= / session= in nav.conf, with Apply.
  *
  * A program installed since you last looked has a ★, on its category too; the ★ goes once you've
  * opened that category. What has been seen is kept in ~/.local/state/slynx/nav-known straight away
@@ -35,6 +38,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
 
 static struct {
     SysForm *form;
@@ -43,7 +47,8 @@ static struct {
     SxProgram **apps;
     int n_apps;
     SxWidget *search, *fold, *tree, *newcat;
-    char **known;               /* programs already seen (★ for the others) */
+    SxWidget *bottom;           /* the menu's bottom, under the line: rows of their own, Tools, Session */
+    char **known;              /* programs already seen (★ for the others) */
     int n_known;
     int menu_row;               /* the row the right click was on, for its answers */
 } M;
@@ -579,6 +584,30 @@ static void fill_tree(void)
     }
 }
 
+/* the menu's bottom: its rows of their own, then the two flyouts with theirs (open), as nav.conf
+ * has them. An item is its number + 1; a flyout's data is its key, an item's home its flyout's */
+static const char TOOLS_KEY[] = "tools", SESSION_KEY[] = "session";
+
+static void bottom_add(int group, int b)
+{
+    int row = sx_tree_add_item(M.bottom, group, _(NAV_BOTTOM_LABEL[b]), (void *) (intptr_t) (b + 1));
+    sx_tree_set_home(M.bottom, row, (void *) (b < BOTTOM_SESSION ? TOOLS_KEY : SESSION_KEY));
+}
+
+static void fill_bottom(void)
+{
+    const Conf *c = &M.conf;
+    sx_tree_clear(M.bottom);
+    for (int i = 0; i < c->n_loose; i++)
+        bottom_add(-1, c->loose[i]);
+    int g = sx_tree_insert_group(M.bottom, -1, _("Tools"), (void *) TOOLS_KEY);
+    for (int i = 0; i < c->n_tools; i++)
+        bottom_add(g, c->in_tools[i]);
+    g = sx_tree_insert_group(M.bottom, -1, _("Session"), (void *) SESSION_KEY);
+    for (int i = 0; i < c->n_session; i++)
+        bottom_add(g, c->in_session[i]);
+}
+
 static void load(SysForm *f)
 {
     (void) f;
@@ -590,6 +619,13 @@ static void load(SysForm *f)
     fill_fold();
     fill_tree();
     ticks_follow();
+    fill_bottom();
+}
+
+static void on_bottom(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    form_changed(M.form);               /* saved with Apply, as the rest of the menu */
 }
 
 /* the programs' icons in the menu: off unless switched on; saved at once, slynxnav reads it the
@@ -626,14 +662,21 @@ static void build(SysForm *f)
     SxWidget *icons = sx_toggle_new(win, _("Icons in the menu"), sx_setting_bool("nav", "icons", 0));
     sx_widget_on_change(icons, on_icons, NULL);
     form_line_left(f, &icons, 1);
+    M.newcat = sx_button_new(win, _("New category…"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(M.newcat, on_new_button, NULL);
+    form_line_left(f, &M.newcat, 1);
     M.tree = sx_tree_new(win);
     sx_widget_on_change(M.tree, on_tree, NULL);
     sx_tree_on_menu(M.tree, on_menu, NULL);
-    sx_tree_set_fixed(M.tree, "slynxsys", _("Terminal, Create…, Lock / Log out…"));
+    sx_tree_set_fixed(M.tree, "slynxsys", NULL);
     form_fill(f, M.tree, 400, 60);
-    M.newcat = sx_button_new(win, _("New category…"), SX_BUTTON_NORMAL);
-    sx_widget_on_change(M.newcat, on_new_button, NULL);
-    form_row(f, NULL, M.newcat);
+    /* under a line, the menu's bottom: Tools and Session, their rows dragged out to stand on their
+     * own or back in; nothing taken out, no other rows in (locked) */
+    form_wide(f, sx_rule_new(win));
+    M.bottom = sx_tree_new(win);
+    sx_tree_locked(M.bottom, 1);
+    sx_widget_on_change(M.bottom, on_bottom, NULL);
+    form_tall(f, M.bottom, 12 * 28 + 10);   /* its twelve rows, always all there */
 }
 
 static void free_list(char **v, int n)
@@ -699,6 +742,20 @@ static int apply(SysForm *f, char *msg, int len)
             c->shown[c->n_shown++] = strdup(((SxProgram *) sx_tree_data(M.tree, r))->id);
     for (c->n_pinned = 0; c->n_pinned < c->n_top; c->n_pinned++)
         c->pinned[c->n_pinned] = strdup(c->top[c->n_pinned]);
+    c->n_loose = c->n_tools = c->n_session = 0;  /* the bottom as it stands under the line */
+    int *into = c->loose, *nn = &c->n_loose;
+    for (int r = 0; r < sx_tree_count(M.bottom); r++) {
+        void *d = sx_tree_data(M.bottom, r);
+        if (sx_tree_is_group(M.bottom, r)) {
+            int t = d == (void *) TOOLS_KEY;
+            into = t ? c->in_tools : c->in_session;
+            nn = t ? &c->n_tools : &c->n_session;
+        } else if (sx_tree_depth(M.bottom, r) == 0) {
+            c->loose[c->n_loose++] = (int) (intptr_t) d - 1;
+        } else {
+            into[(*nn)++] = (int) (intptr_t) d - 1;
+        }
+    }
     int ok = conf_save(c);
     snprintf(msg, (size_t) len, "%s", ok ? _("Saved to ~/.config/slynx/nav.conf: the menu uses it now.")
                                           : _("Couldn't write ~/.config/slynx/nav.conf."));

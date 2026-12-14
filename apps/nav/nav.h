@@ -9,6 +9,10 @@
 
 /* ---- the settings: ~/.config/slynx/nav.conf, written by slynxsys (conf.c) ---- */
 enum { ACT_LOCK, ACT_SUSPEND, ACT_HIBERNATE, ACT_LOGOUT, ACT_REBOOT, ACT_POWEROFF, N_ACTIONS };
+/* the menu's bottom: Tools (Run … Create file), then Session (the actions above, BOTTOM_SESSION + act) */
+enum { BOTTOM_RUN, BOTTOM_TERMINAL, BOTTOM_FOLDER, BOTTOM_FILE, BOTTOM_SESSION, N_BOTTOM = BOTTOM_SESSION + N_ACTIONS };
+extern const char *const NAV_BOTTOM_KEY[N_BOTTOM];     /* run, terminal, folder, file, lock … poweroff */
+extern const char *const NAV_BOTTOM_LABEL[N_BOTTOM];   /* N_(): Run…, Open terminal here … Shut down */
 typedef struct {
     char *name;
     char **ids;             /* its programs, in your order */
@@ -21,6 +25,11 @@ typedef struct {
     int n_shown, n_pinned;
     char *cmd[N_ACTIONS];   /* "auto" or a command */
     int show[N_ACTIONS];
+    /* the menu's bottom, under a line: rows of their own (loose), then the Tools and Session
+     * flyouts with theirs, each in order; every one is always somewhere (none taken out).
+     * [menu] loose= / tools= / session=, the keys of NAV_BOTTOM_KEY */
+    int loose[N_BOTTOM], in_tools[N_BOTTOM], in_session[N_BOTTOM];
+    int n_loose, n_tools, n_session;
     char **cat_id, **cat_name;  /* your own category for a program: [categories] firefox.desktop=Web */
     int n_cat;
     /* the menu as you sorted it (slynxsys): when there, it's the whole menu and

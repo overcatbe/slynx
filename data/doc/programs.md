@@ -19,13 +19,17 @@ Apply and Revert at the bottom.
 The classic Blackbox/Fluxbox menu, but you can finally edit it with a UI.
 
 A right click on the empty desktop opens it, at the mouse: slynxsys at the top, your programs in
-your categories (slynx's own programs together under slynx, first), a terminal here, Create folder / file, Lock, Suspend, Hibernate (only when the
-machine can: swap and resume set up), Log out, Restart and Shut down (the last three ask first).
+your categories (slynx's own programs together under slynx, first), then two flyouts: Tools (Run, a
+terminal here, Create folder / file) and Session (Lock, Suspend, Hibernate (only when the machine can:
+swap and resume set up), Log out, Restart and Shut down; the last three ask first). Show all and Nav
+settings… are at the very bottom.
 
 What it shows and in which order is set in [slynxsys → Programs → slynxnav](page:desktop/slynxnav): tick or drag programs
 into your menu, sort it by dragging, right click there for categories. Show all, in the menu,
 shows every program for a moment. Icons in the menu (off as it comes): each program with its icon,
-each category with slynx's own.
+each category with slynx's own. Under a line there: Tools and Session. Drag a row out of one and it
+stands on its own in the menu, above them; drag it back in and it's in the flyout again. They can't
+be removed.
 
 A menu longer than three quarters of the screen scrolls: the wheel, the mouse resting on the arrow
 at its top or bottom, or the keys (↑ ↓, Home, End, Page Up, Page Down). The same in every slynx menu.
@@ -62,7 +66,8 @@ changes), the network, the sound, the clipboard and the date and time.
 - Network: cable or Wi-Fi with its strength, a small lock while a VPN is up. A click opens
   [Network](page:system/network), a right click lists your VPNs to switch on or off.
 - Sound: a click opens a small window with a volume slider, mute and the way to [Sound](page:system/sound);
-  the wheel makes it louder or quieter, a middle click mutes.
+  under them every program playing with its own volume, and the microphone: who records from it,
+  and its Mute. The wheel makes it louder or quieter, a middle click mutes.
 - Clipboard: shown while slynxclip runs; a click shows what you copied before (when its history is on).
 - Keyboard (add it in slynxsys → slynxbar): the layout in use, by its name (my_keyboard, de). A click
   lists the active layouts from [Input](page:system/input), the one in use ticked; a click on
@@ -556,6 +561,23 @@ Programs → slynxlock](page:desktop/programs/slynxlock) you pick its collection
 certain words ("Twain, Wilde"), the MOTD (/etc/motd) instead, or nothing. Your password opens it
 again.
 
+## slynxsaver: the screensaver
+
+When you leave the machine alone (Screensaver after, in [slynxsys → System → Power](page:system/power);
+off as it comes), it shows what you picked in [slynxsys → Programs → slynxsaver](page:desktop/programs/slynxsaver):
+
+- The slynx clock: hours and minutes on two cards that flip at every minute, in the theme's colours.
+  The background (the theme's or the desktop), the cards (the surface or one of the theme's three
+  colours) and the digits (Automatic: whichever stands out best) are yours to pick.
+- The slynx logo on black, the theme's colours flowing through it, drifting slowly.
+- Pictures from a folder you choose, shuffled, one fading into the next.
+- Fortunes, a new one every minute, as slynxlock has them set.
+- A command of your own: it gets the window in XSCREENSAVER_WINDOW, as XScreenSaver's hacks do.
+
+A key or the mouse ends it and goes nowhere else. When the lock comes while it shows, it goes on over
+the locked screen until a key or the mouse, then the password line is there. Test now on the page
+shows it at once.
+
 ## slynxnote: notifications
 
 Shows what programs announce, top right, newest on top, with their buttons; a critical one (the
@@ -573,7 +595,7 @@ battery, an error) stays until you click it. You don't start it: the session doe
 Works in the background, without a window; the session starts it. It does what
 [slynxsys → System → Power](page:system/power) says, plugged in and on battery each its own:
 
-- Left alone: dims the screen, turns it off, locks, then sleeps. Not while a game runs full screen
+- Left alone: the screensaver (slynxsaver), dims the screen, turns it off, locks, then sleeps. Not while a game runs full screen
   or a program asks to keep the screen on (a video playing).
 - The charger: a note when it's plugged in or out, a warning when the battery runs low, and sleep
   at the very end.

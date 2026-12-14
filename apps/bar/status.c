@@ -11,7 +11,9 @@
  *                  outputs and the server: when the default output's volume or mute changes, the
  *                  thread writes a byte into a pipe and the bar's main loop wakes on it. PipeWire
  *                  answers it too (pipewire-pulse). Gone away: a new connection that waits for the
- *                  server to come back (PA_CONTEXT_NOFAIL, libpulse's own waiting)
+ *                  server to come back (PA_CONTEXT_NOFAIL, libpulse's own waiting). While the
+ *                  volume popup is open, also the programs playing and the microphone (its mute,
+ *                  who records from it): subscribed to only meanwhile, nothing read when it's shut
  *   slynxclip      XFixes tells us when CLIPBOARD_MANAGER gets an owner or loses it; its history
  *                  is read only when you click
  *
@@ -308,6 +310,11 @@ static BarSound SND;                    /* the main loop's copy */
 static BarSound T_SND;
 static uint32_t T_SINK;
 static pa_cvolume T_VOL;
+/* the popup's: followed only while it's open (T_MORE_ON); MORE is the main loop's copy */
+static int T_MORE_ON;
+static BarSoundMore T_MORE, MORE;
+static pa_cvolume T_SVOL[BAR_MAX_STREAMS];      /* the programs' volumes, as T_MORE.s */
+static uint32_t T_SOURCE = PA_INVALID_INDEX;    /* the microphone */
 
 static void wake(char c)
 {
@@ -342,12 +349,141 @@ static void query(pa_context *c)
         pa_operation_unref(o);
 }
 
+/* ---- the popup's: programs playing, the microphone and who records from it. Each list is read
+ * into its own buffer (two reads at once don't mix) and copied over when it's complete ---- */
+typedef struct {
+    BarSoundMore m;
+    pa_cvolume vol[BAR_MAX_STREAMS];
+} StreamRead;
+
+static void on_input(pa_context *c, const pa_sink_input_info *i, int eol, void *data)
+{
+    (void) c;
+    StreamRead *r = data;
+    if (eol) {
+        T_MORE.n = r->m.n;
+        memcpy(T_MORE.s, r->m.s, sizeof T_MORE.s);
+        memcpy(T_SVOL, r->vol, sizeof T_SVOL);
+        free(r);
+        wake('m');
+        return;
+    }
+    if (!i || i->corked || !i->has_volume || !i->volume_writable || r->m.n == BAR_MAX_STREAMS)
+        return;                         /* paused, or nothing to set */
+    const char *role = pa_proplist_gets(i->proplist, PA_PROP_MEDIA_ROLE);
+    if (role && (!strcmp(role, "event") || !strcmp(role, "abstract")))
+        return;                         /* a click, a beep, a meter: not a program playing */
+    BarStream *b = &r->m.s[r->m.n];
+    const char *app = pa_proplist_gets(i->proplist, PA_PROP_APPLICATION_NAME);
+    b->index = i->index;
+    snprintf(b->name, sizeof b->name, "%s", app ? app : i->name ? i->name : "?");
+    b->percent = (int) (((unsigned long long) pa_cvolume_max(&i->volume) * 100 + PA_VOLUME_NORM / 2) / PA_VOLUME_NORM);
+    r->vol[r->m.n++] = i->volume;
+}
+
+static void query_streams(pa_context *c)
+{
+    StreamRead *r = calloc(1, sizeof *r);
+    pa_operation *o = r ? pa_context_get_sink_input_info_list(c, on_input, r) : NULL;
+    if (o)
+        pa_operation_unref(o);
+    else
+        free(r);
+}
+
+static void on_recorder(pa_context *c, const pa_source_output_info *i, int eol, void *data)
+{
+    (void) c;
+    char *users = data;                 /* 96 bytes, "Discord, OBS" */
+    if (eol) {
+        snprintf(T_MORE.mic_users, sizeof T_MORE.mic_users, "%s", users);
+        free(users);
+        wake('m');
+        return;
+    }
+    if (!i || i->corked || i->source != T_SOURCE)
+        return;
+    const char *role = pa_proplist_gets(i->proplist, PA_PROP_MEDIA_ROLE);
+    if (role && !strcmp(role, "abstract"))      /* volume meters, peak detectors: not a program */
+        return;
+    const char *app = pa_proplist_gets(i->proplist, PA_PROP_APPLICATION_NAME);
+    const char *name = app ? app : i->name ? i->name : "?";
+    size_t nl = strlen(name);
+    for (const char *p = users; *p;) {          /* each program once: "a, b, c" */
+        const char *end = strstr(p, ", ");
+        size_t k = end ? (size_t) (end - p) : strlen(p);
+        if (k == nl && !strncmp(p, name, nl))
+            return;
+        p += k + (end ? 2 : 0);
+    }
+    size_t len = strlen(users);
+    snprintf(users + len, 96 - len, "%s%s", len ? ", " : "", name);
+}
+
+static void query_recorders(pa_context *c)
+{
+    char *users = calloc(1, 96);
+    pa_operation *o = users ? pa_context_get_source_output_info_list(c, on_recorder, users) : NULL;
+    if (o)
+        pa_operation_unref(o);
+    else
+        free(users);
+}
+
+static void on_source(pa_context *c, const pa_source_info *i, int eol, void *data)
+{
+    (void) data;
+    if (eol < 0) {                      /* no microphone */
+        T_MORE.mic = 0;
+        T_SOURCE = PA_INVALID_INDEX;
+        T_MORE.mic_users[0] = 0;
+        wake('m');
+        return;
+    }
+    if (eol || !i)
+        return;
+    if (i->monitor_of_sink != PA_INVALID_INDEX) {   /* only an output's monitor: no microphone */
+        T_MORE.mic = 0;
+        T_SOURCE = PA_INVALID_INDEX;
+    } else {
+        T_MORE.mic = i->mute ? 2 : 1;
+        T_SOURCE = i->index;
+    }
+    query_recorders(c);                 /* who records from this one */
+}
+
+static void query_mic(pa_context *c)
+{
+    pa_operation *o = pa_context_get_source_info_by_name(c, "@DEFAULT_SOURCE@", on_source, NULL);
+    if (o)
+        pa_operation_unref(o);
+}
+
+/* what we follow: the output and the server always; with the popup open the rest too */
+static void subscribe(pa_context *c)
+{
+    pa_subscription_mask_t m = PA_SUBSCRIPTION_MASK_SINK | PA_SUBSCRIPTION_MASK_SERVER;
+    if (T_MORE_ON)
+        m |= PA_SUBSCRIPTION_MASK_SINK_INPUT | PA_SUBSCRIPTION_MASK_SOURCE | PA_SUBSCRIPTION_MASK_SOURCE_OUTPUT;
+    pa_operation *o = pa_context_subscribe(c, m, NULL, NULL);
+    if (o)
+        pa_operation_unref(o);
+}
+
 static void on_event(pa_context *c, pa_subscription_event_type_t t, uint32_t idx, void *data)
 {
     (void) idx; (void) data;
     unsigned f = t & PA_SUBSCRIPTION_EVENT_FACILITY_MASK;
     if (f == PA_SUBSCRIPTION_EVENT_SINK || f == PA_SUBSCRIPTION_EVENT_SERVER)   /* a volume; another default */
         query(c);
+    if (!T_MORE_ON)
+        return;
+    if (f == PA_SUBSCRIPTION_EVENT_SINK_INPUT)
+        query_streams(c);
+    else if (f == PA_SUBSCRIPTION_EVENT_SOURCE || f == PA_SUBSCRIPTION_EVENT_SERVER)
+        query_mic(c);
+    else if (f == PA_SUBSCRIPTION_EVENT_SOURCE_OUTPUT)
+        query_recorders(c);
 }
 
 static void on_state(pa_context *c, void *data)
@@ -356,10 +492,12 @@ static void on_state(pa_context *c, void *data)
     switch (pa_context_get_state(c)) {
     case PA_CONTEXT_READY: {
         pa_context_set_subscribe_callback(c, on_event, NULL);
-        pa_operation *o = pa_context_subscribe(c, PA_SUBSCRIPTION_MASK_SINK | PA_SUBSCRIPTION_MASK_SERVER, NULL, NULL);
-        if (o)
-            pa_operation_unref(o);
+        subscribe(c);
         query(c);
+        if (T_MORE_ON) {
+            query_streams(c);
+            query_mic(c);
+        }
         break;
     }
     case PA_CONTEXT_FAILED:
@@ -398,11 +536,13 @@ static void on_pipe(SxApp *a, void *data)
             failed |= buf[i] == 'f';
     pa_threaded_mainloop_lock(TL);
     BarSound s = T_SND;
+    BarSoundMore m = T_MORE;
     if (failed)
         pa_connect_new();
     pa_threaded_mainloop_unlock(TL);
-    int changed = memcmp(&s, &SND, sizeof s) != 0;
+    int changed = memcmp(&s, &SND, sizeof s) != 0 || memcmp(&m, &MORE, sizeof m) != 0;
     SND = s;
+    MORE = m;
     if (changed && CHANGED)
         CHANGED();
 }
@@ -428,6 +568,68 @@ static void sound_start(void)
 const BarSound *status_sound(void)
 {
     return &SND;
+}
+
+void status_sound_more(int on)
+{
+    if (!TL)
+        return;
+    pa_threaded_mainloop_lock(TL);
+    T_MORE_ON = on;
+    if (on) {                           /* fresh: not what it was the last time it was open */
+        memset(&T_MORE, 0, sizeof T_MORE);
+        memset(&MORE, 0, sizeof MORE);
+    }
+    if (PC && pa_context_get_state(PC) == PA_CONTEXT_READY) {
+        subscribe(PC);
+        if (on) {
+            query_streams(PC);
+            query_mic(PC);
+        }
+    }
+    pa_threaded_mainloop_unlock(TL);
+}
+
+void status_mic_mute(int mute)
+{
+    if (!TL)
+        return;
+    pa_threaded_mainloop_lock(TL);
+    if (PC && pa_context_get_state(PC) == PA_CONTEXT_READY && T_SOURCE != PA_INVALID_INDEX) {
+        pa_operation *o = pa_context_set_source_mute_by_index(PC, T_SOURCE, mute, NULL, NULL);
+        if (o)
+            pa_operation_unref(o);
+    }
+    pa_threaded_mainloop_unlock(TL);
+}
+
+const BarSoundMore *status_sound_more_now(void)
+{
+    return &MORE;
+}
+
+void status_stream_volume(uint32_t index, int pct)
+{
+    if (!TL)
+        return;
+    pa_threaded_mainloop_lock(TL);
+    for (int k = 0; k < T_MORE.n; k++) {
+        if (T_MORE.s[k].index != index || !T_SVOL[k].channels)
+            continue;
+        pa_cvolume v = T_SVOL[k];
+        pct = pct < 0 ? 0 : pct > 100 ? 100 : pct;
+        pa_volume_t to = (pa_volume_t) ((unsigned long long) PA_VOLUME_NORM * (unsigned) pct / 100);
+        if (pa_cvolume_max(&v) == PA_VOLUME_MUTED)
+            pa_cvolume_set(&v, v.channels, to);
+        else
+            pa_cvolume_scale(&v, to);   /* its balance stays */
+        pa_operation *o = PC ? pa_context_set_sink_input_volume(PC, index, &v, NULL, NULL) : NULL;
+        if (o)
+            pa_operation_unref(o);
+        T_SVOL[k] = v;
+        break;
+    }
+    pa_threaded_mainloop_unlock(TL);
 }
 
 /* the default output to pct (0 … 100), its balance kept; with the loop's lock held */

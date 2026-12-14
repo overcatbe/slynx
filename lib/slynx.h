@@ -323,6 +323,10 @@ int sx_icon_path(SxApp *app, const char *name, int size, char *out, size_t n);
 SxImage *sx_icon_load(SxApp *app, const char *name, int size);
 SxImage *sx_icon_load_ours(SxApp *app, const char *name, int size);   /* only slynx's own, else NULL */
 void sx_icon_colors(SxApp *app, char out[2][8]);   /* the two slynx's icons are drawn in (1 → 2) now */
+/* the screensaver as slynxsys → slynxsaver sets it, started into a window (slynx-power, slynxlock);
+ * 0: nothing started. Stopped with it whatever it started (lib/saver.c; sx_run_async) */
+pid_t sx_saver_start(SxApp *app, Window win);
+void sx_saver_stop(pid_t pid);
 const char *sx_icon_for_file(const char *path, int is_dir);   /* the icon name a file gets, never NULL */
 int sx_icons_ours_only(void);              /* icons-ours-only: slynx's own icons, and letters */
 /* the program's letter (letters/s.svg for "Steam"); NULL if not drawn yet: then write `letter` */
@@ -871,6 +875,10 @@ int sx_tree_menu_at(SxWidget *w);                       /* the row it was on, -1
 int sx_tree_drop_hint(SxWidget *w, int wx, int wy, const char *label);
 int sx_tree_drop_new(SxWidget *w, int wx, int wy, const char *label, void *data);  /* its row, -1 */
 int sx_tree_drop_move(SxWidget *w, int row, int wx, int wy);   /* an item already in it */
+/* locked: no Delete, groups stay (empty too) and stay put, an item goes only into its home group
+ * (the group's data) or out on its own (slynxsys → slynxnav: Tools and Session) */
+void sx_tree_locked(SxWidget *w, int on);
+void sx_tree_set_home(SxWidget *w, int row, void *group_data);
 
 /* sidebar: pages to pick, under headings that can't be picked (w_sidebar.c); on_change: picked */
 SxWidget *sx_sidebar_new(SxWindow *win);
@@ -1052,6 +1060,9 @@ const char *sx_sh_quote(const char *s, char *out, size_t n); /* one safe word fo
 int sx_in_path(const char *prog);
 int sx_which(const char *prog, char *out, size_t n);         /* its full path; also sbin and ~/bin */
 int sx_fortune_collections(char (*out)[64], int max);         /* fortune's collections here, by name */
+/* a fortune as slynxsys → slynxlock sets it (collections, words, or the MOTD), in the background:
+ * take() gets each text and says whether it used it (fortune.c; none on the system: never called) */
+void sx_fortune_ask(SxApp *app, int (*take)(const char *text, void *data), void *data);
 /* run.c: a program run (no shell) and what it said; see there */
 enum { SX_RUN_STDERR = 1, SX_RUN_QUIET = 2 };               /* stderr into the output (2>&1), or away (2>/dev/null) */
 typedef void (*SxRunDone)(SxApp *app, int code, const char *out, void *data);

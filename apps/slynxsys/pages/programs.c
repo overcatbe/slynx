@@ -2098,7 +2098,7 @@ const SysPage page_bar = {
     .own_tabs = 1,
 };
 
-extern const SysPage page_menu, page_control, page_terminal, page_defaults, page_vault;
+extern const SysPage page_menu, page_control, page_terminal, page_defaults, page_vault, page_saver;
 
 static const SysTab PROGRAM_TABS[] = {
     { N_("Defaults"), &page_defaults, NULL },
@@ -2111,6 +2111,7 @@ static const SysTab PROGRAM_TABS[] = {
     { "slynxmail", &page_mail, NULL },
     { "slynxshot", &page_shot, NULL },
     { "slynxlock", &page_lock, NULL },
+    { "slynxsaver", &page_saver, NULL },
     { "slynxkbd", &page_osk, NULL },
 #ifndef SLYNX_NO_KEYRING                /* -Dkeyring=disabled: no vault */
     { "slynxvault", &page_vault, NULL },

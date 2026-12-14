@@ -21,6 +21,11 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.3.3:**
+> - **slynxsaver, the screensaver**: the slynx flip clock in your theme's colours, the lynx, your pictures, fortunes, or a command of your own; Power → Screensaver after (off as it comes)
+> - **The volume popup**: every program's own volume, and the microphone with Mute
+> - **The menu**: Tools and Session as folders, drag out what you want on its own; **slynxterm**: the scrollbar drags
+>
 > **New in 0.3.2:**
 > - **slynxmail: tags that are groups** in your contacts: tag a mail, and all mail from that sender (or that GitHub repository) shows the group's colour; your tags never leave your computer
 > - **slynxedit: suggestions as you type**; **slynxlock**: the keyboard layout menu with variants

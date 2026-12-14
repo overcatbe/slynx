@@ -30,7 +30,7 @@ static struct {
     SysForm *form;
     PowerConf c;
     SxWidget *charge, *energy, *rate, *limit, *light;
-    SxWidget *dim[2], *off[2], *lock[2], *sleep[2], *lid[2];
+    SxWidget *saver[2], *dim[2], *off[2], *lock[2], *sleep[2], *lid[2];
     int lid_here;                       /* a lid to close (lid_present) */
     SxWidget *dim_to, *button, *warn, *low, *lock_sleep, *limit_dd, *boot;
     unsigned token;
@@ -292,6 +292,7 @@ static void load(SysForm *f)
 {
     power_conf_load(&P.c);
     for (int k = 0; k < 2; k++) {
+        set_minutes(P.saver[k], P.c.saver[k]);
         set_minutes(P.dim[k], P.c.dim[k]);
         set_minutes(P.off[k], P.c.off[k]);
         set_minutes(P.lock[k], P.c.lock[k]);
@@ -320,6 +321,7 @@ static void load(SysForm *f)
 static int apply(SysForm *f, char *msg, int len)
 {
     for (int k = 0; k < 2; k++) {
+        P.c.saver[k] = get_minutes(P.saver[k], P.c.saver[k]);
         P.c.dim[k] = get_minutes(P.dim[k], P.c.dim[k]);
         P.c.off[k] = get_minutes(P.off[k], P.c.off[k]);
         P.c.lock[k] = get_minutes(P.lock[k], P.c.lock[k]);
@@ -399,6 +401,8 @@ static void build(SysForm *f)
             form_heading(f, N_("When it's left alone"));
         }
         form_group(f, k == 0 ? 0 : G_BAT);
+        P.saver[k] = dropdown(win, P.min_names, N_MIN);     /* what it shows: Programs → slynxsaver */
+        form_row(f, N_("Screensaver after"), P.saver[k]);
         P.dim[k] = dropdown(win, P.min_names, N_MIN);
         form_row(f, N_("Dim the screen after"), P.dim[k]);
         P.off[k] = dropdown(win, P.min_names, N_MIN);
@@ -413,8 +417,6 @@ static void build(SysForm *f)
         form_row(f, N_("Closing the lid"), P.lid[k]);
         form_group(f, 0);
     }
-    form_text(f, N_("The times count from the last key or mouse movement. A video playing or a game running "
-                 "fullscreen keeps the screen on."));
 
     form_column(f, 0);
     form_heading(f, N_("More"));

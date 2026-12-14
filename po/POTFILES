@@ -54,6 +54,7 @@ apps/keyring/polagent.c
 apps/lock/main.c
 apps/mount/mount.c
 apps/nav/main.c
+apps/nav/conf.c
 apps/note/note.c
 apps/power/main.c
 apps/shot/shot.c
@@ -87,6 +88,7 @@ apps/slynxsys/pages/network.c
 apps/slynxsys/pages/pages.c
 apps/slynxsys/pages/ports.c
 apps/slynxsys/pages/power.c
+apps/slynxsys/pages/saver.c
 apps/slynxsys/pages/programs.c
 apps/slynxsys/pages/remote.c
 apps/slynxsys/pages/screen.c

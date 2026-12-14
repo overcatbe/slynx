@@ -35,6 +35,11 @@
  *                 slynxlock (SCerovec): from the collections ticked there, only fortunes with the
  *                 words given (fortune -i -m, one of them at random), or the MOTD instead, or nothing
  *
+ *   the saver     slynxlock --saver (slynx-power, when the lock comes while the screensaver shows):
+ *                 the screensaver goes on in a window over the lock (sx_saver_start, as slynxsys →
+ *                 slynxsaver sets it) until a key or the mouse; that key only ends it, the password
+ *                 line is there after it. The lock never waits for it: locked first, then it starts
+ *
  * Started by slynx-power (idle, lid, before sleeping), slynxnav's "Lock screen", or by hand. */
 #include "slynx.h"
 #include "../kbd/board.h"
@@ -760,11 +765,53 @@ static void grab(SxApp *app, void *data)
 /* held, every quarter second: the toolkit takes the pointer again when the window maps (without
  * keeping it inside), and whatever else happened, it is ours and kept in again within 250 ms. The
  * dropdown's list open: it has them (ours too); it gives them back to the lock when it closes */
+/* ---- the screensaver over the lock (--saver) ---- */
+static Window SAVER_W;
+static pid_t SAVER_P;
+static int SAVER_X, SAVER_Y;            /* the pointer when it began: a little shake isn't a move */
+
+static void saver_off(void)
+{
+    if (!SAVER_W)
+        return;
+    sx_saver_stop(SAVER_P);
+    XDestroyWindow(A->dpy, SAVER_W);
+    SAVER_W = 0;
+    SAVER_P = 0;
+    sx_window_redraw(W);
+    XFlush(A->dpy);
+}
+
+/* over the whole lock window, in the screen's own visual (the lock's may be see-through) */
+static void saver_on(int sw, int sh)
+{
+    Display *d = A->dpy;
+    XSetWindowAttributes at = { .background_pixel = BlackPixel(d, A->screen), .border_pixel = 0,
+                                .colormap = DefaultColormap(d, A->screen) };
+    SAVER_W = XCreateWindow(d, W->win, 0, 0, (unsigned) sw, (unsigned) sh, 0, DefaultDepth(d, A->screen), InputOutput,
+                            DefaultVisual(d, A->screen), CWBackPixel | CWBorderPixel | CWColormap, &at);
+    XMapRaised(d, SAVER_W);
+    Window r, c;
+    int wx, wy;
+    unsigned mask;
+    XQueryPointer(d, A->root, &r, &c, &SAVER_X, &SAVER_Y, &wx, &wy, &mask);
+    SAVER_P = sx_saver_start(A, SAVER_W);
+    XFlush(d);
+}
+
 static void keep(SxApp *app, void *data)
 {
     (void) data;
     if (GRABBED && !popup_open())
         take();
+    if (SAVER_W) {                      /* the mouse moved or a button: the lock's own screen */
+        Window r, c;
+        int x, y, wx, wy;
+        unsigned mask;
+        if (XQueryPointer(app->dpy, app->root, &r, &c, &x, &y, &wx, &wy, &mask) &&
+            (abs(x - SAVER_X) > 4 || abs(y - SAVER_Y) > 4 || (mask & (Button1Mask | Button2Mask | Button3Mask))))
+            saver_off();
+    }
     sx_after(app, 250, keep, NULL);
 }
 
@@ -780,6 +827,10 @@ static void stay(SxWindow *w, void *data)
 static int on_key(SxWindow *w, KeySym ks, unsigned state, void *data)
 {
     (void) w; (void) state; (void) data;
+    if (SAVER_W) {                      /* the screensaver showing: this key only ends it */
+        saver_off();
+        return 1;
+    }
     if (ks == XK_Escape) {
         if (COMPOSE)
             xkb_compose_state_reset(COMPOSE);
@@ -1125,186 +1176,26 @@ static int fortune_take(const char *out)
     return 1;
 }
 
-/* is it UTF-8 all through? */
-static int valid_utf8(const unsigned char *s)
+/* a fortune (lib/fortune.c, from slynxsys → slynxlock's settings), taken when it fits under the line */
+static int lock_take(const char *text, void *data)
 {
-    while (*s) {
-        int more = *s < 0x80 ? 0 : (*s & 0xe0) == 0xc0 ? 1 : (*s & 0xf0) == 0xe0 ? 2 : (*s & 0xf8) == 0xf0 ? 3 : -1;
-        if (more < 0)
-            return 0;
-        s++;
-        for (int i = 0; i < more; i++, s++)
-            if ((*s & 0xc0) != 0x80)
-                return 0;
-    }
+    (void) data;
+    if (!fortune_take(text))
+        return 0;
+    sx_window_redraw(W);
     return 1;
 }
 
-/* fortune's text as we can draw it (boxes otherwise): old fortune files are Latin-1, so text that
- * isn't UTF-8 is read as Latin-1; typewriter tricks (X backspace X: bold, _ backspace X: underlined)
- * give the letter; other control characters go (tabs and line ends stay) */
-static char *fortune_clean(const char *in)
-{
-    int utf8 = valid_utf8((const unsigned char *) in);
-    size_t n = strlen(in), k = 0;
-    char *o = malloc(n * 2 + 1);
-    if (!o)
-        return NULL;
-    for (size_t i = 0; i < n; i++) {
-        unsigned char ch = (unsigned char) in[i];
-        if (ch == '\b') {               /* the character before it goes (the one after stays) */
-            if (k) {
-                k--;
-                while (k && ((unsigned char) o[k] & 0xc0) == 0x80)
-                    k--;
-            }
-            continue;
-        }
-        if ((ch < 0x20 && ch != '\n' && ch != '\t') || ch == 0x7f)
-            continue;
-        if (ch >= 0x80 && !utf8) {      /* Latin-1 → UTF-8 */
-            o[k++] = (char) (0xc0 | ch >> 6);
-            o[k++] = (char) (0x80 | (ch & 0x3f));
-            continue;
-        }
-        o[k++] = (char) ch;
-    }
-    o[k] = 0;
-    return o;
-}
-
-static void fortune_ask(void);
-static int WORDS;                       /* asked with -m: every fortune with the words came, one is picked */
-
-/* fortune -m's answer: the fortunes it found, between lines of "%" ("%% (file)" before each file's) */
-static int fortune_pick(char *all)
-{
-    char *start[512];
-    int n = 0;
-    char *p = all, *from = all;
-    while (*p && n < 512) {
-        char *eol = strchr(p, '\n');
-        size_t len = eol ? (size_t) (eol - p) : strlen(p);
-        int sep = (len == 1 && p[0] == '%') || (len >= 2 && p[0] == '%' && p[1] == '%');
-        if (sep) {
-            *p = 0;                     /* the one before ends here */
-            if (p > from && strspn(from, " \t\n") < (size_t) (p - from))
-                start[n++] = from;
-            from = eol ? eol + 1 : p + len;
-        }
-        p = eol ? eol + 1 : p + len;
-    }
-    if (*from && n < 512 && strspn(from, " \t\n") < strlen(from))
-        start[n++] = from;
-    /* from a random one on, the first that fits the room */
-    for (int k = 0, at = n ? rand() % n : 0; k < n; k++)
-        if (fortune_take(start[(at + k) % n]))
-            return 1;
-    return 0;
-}
-
-static void fortune_got(SxApp *app, int code, const char *out, void *data)
-{
-    (void) app; (void) data;
-    static int tries;
-    /* bsd-games' fortune ends -m with exit code 1 even when it found some: then its text counts */
-    char *clean = (code == 0 || WORDS) && out ? fortune_clean(out) : NULL;
-    int ok = clean && *clean && (WORDS ? fortune_pick(clean) : fortune_take(clean));
-    free(clean);
-    if (ok) {
-        sx_window_redraw(W);
-        return;
-    }
-    if (code == 0 && !WORDS && ++tries < 5)     /* too long for the room: another one */
-        fortune_ask();
-}
-
-/* the MOTD (/etc/motd) instead of a fortune: as it is, when it fits */
-static void motd_show(void)
-{
-    FILE *f = fopen("/etc/motd", "r");
-    if (!f)
-        return;
-    char buf[4096];
-    size_t got = fread(buf, 1, sizeof buf - 1, f);
-    fclose(f);
-    buf[got] = 0;
-    char *clean = fortune_clean(buf);
-    if (clean && *clean && fortune_take(clean))
-        sx_window_redraw(W);
-    free(clean);
-}
-
-/* "Twain, Wilde" → Twain|Wilde for fortune -m (a regular expression: the words as they are) */
-static int words_pattern(const char *in, char *out, size_t n)
-{
-    size_t o = 0;
-    int words = 0;
-    for (const char *p = in; *p && o + 4 < n;) {
-        while (*p == ',' || *p == ' ' || *p == '\t')
-            p++;
-        const char *e = p;
-        while (*e && *e != ',')
-            e++;
-        const char *end = e;
-        while (end > p && (end[-1] == ' ' || end[-1] == '\t'))
-            end--;
-        if (end > p) {
-            if (words++)
-                out[o++] = '|';
-            for (const char *c = p; c < end && o + 3 < n; c++) {
-                if (strchr("\\^$.|?*+()[]{}", *c))
-                    out[o++] = '\\';
-                out[o++] = *c;
-            }
-        }
-        p = e;
-    }
-    out[o] = 0;
-    return words;
-}
-
-/* fortune, when there is one (Slackware keeps it in /usr/games): asked in the background, from the
- * collections ticked in slynxsys (none: fortune's own) and with the words given there */
+/* asked in the background, so locking never waits for it; switched off: not even run */
 static void fortune_ask(void)
 {
-    static char path[PATH_MAX];
-    if (!sx_setting_bool("lock", "fortune", 1))
-        return;                         /* switched off (slynxsys → Programs → slynxlock): not even run */
-    const char *src = sx_setting_get("lock", "text");
-    if (src && !strcmp(src, "motd")) {
-        motd_show();
-        return;
-    }
-    if (!*path && !sx_which("fortune", path, sizeof path)) {
-        if (access("/usr/games/fortune", X_OK) != 0)
-            return;                     /* none: nothing, no word about it */
-        snprintf(path, sizeof path, "/usr/games/fortune");
-    }
-    static char pattern[512], names[64][64];
-    char *argv[72];
-    int a = 0;
-    argv[a++] = path;
-    WORDS = words_pattern(sx_setting_get("lock", "fortune-words") ? sx_setting_get("lock", "fortune-words") : "",
-                          pattern, sizeof pattern);
-    if (WORDS) {
-        argv[a++] = "-i";
-        argv[a++] = "-m";
-        argv[a++] = pattern;
-    }
-    int n = sx_fortune_collections(names, 64);
-    for (int i = 0; i < n && a < 71; i++) {
-        char key[80];
-        snprintf(key, sizeof key, "fortune-%.63s", names[i]);
-        if (sx_setting_bool("lock", key, 0))
-            argv[a++] = names[i];
-    }
-    argv[a] = NULL;
-    sx_run_async(A, argv, NULL, NULL, SX_RUN_QUIET, fortune_got, NULL);
+    if (sx_setting_bool("lock", "fortune", 1))
+        sx_fortune_ask(A, lock_take, NULL);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    int with_saver = argc > 1 && !strcmp(argv[1], "--saver");
     srand((unsigned) time(NULL) ^ (unsigned) getpid());    /* each lock its own pick of the fortunes found */
     struct passwd *pw = getpwuid(getuid());
     if (!pw) {
@@ -1351,6 +1242,8 @@ int main(void)
     XMapRaised(A->dpy, W->win);
     XSync(A->dpy, False);
     grab(A, NULL);
+    if (with_saver)                     /* locked first; the screensaver over it */
+        saver_on(sw, sh);
     sx_after(A, 250, keep, NULL);
     caps_check(A, NULL);
     signal(SIGPIPE, SIG_IGN);           /* a helper that ended never takes the lock screen with it */

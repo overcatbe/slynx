@@ -5,6 +5,9 @@
  *   [menu]
  *   shown=firefox.desktop;millerx.desktop;
  *   pinned=millerx.desktop;
+ *   loose=lock;                     (the menu's bottom, under a line: rows of their own, in order,
+ *   tools=run;terminal;folder;file; then the Tools flyout and the Session flyout with theirs;
+ *   session=suspend;hibernate;logout;reboot;poweroff;   none there: all in their flyouts)
  *   [session]
  *   lock=auto
  *   show_lock=true
@@ -72,6 +75,40 @@ static char **split(const char *v, int *n)
 
 static const char *ACTION_KEYS[N_ACTIONS] = { "lock", "suspend", "hibernate", "logout", "reboot", "poweroff" };
 
+const char *const NAV_BOTTOM_KEY[N_BOTTOM] = { "run", "terminal", "folder", "file", "lock", "suspend",
+                                                 "hibernate", "logout", "reboot", "poweroff" };
+const char *const NAV_BOTTOM_LABEL[N_BOTTOM] = { N_("Run…"), N_("Open terminal here"), N_("Create folder…"),
+                                                   N_("Create file…"), N_("Lock screen"), N_("Suspend"),
+                                                   N_("Hibernate"), N_("Log out"), N_("Restart"), N_("Shut down") };
+
+/* "lock;run;" → their numbers into out (each once: seen); one of the other flyout's, or unknown, is left out */
+static void bottom_list(const char *val, int from, int to, int *out, int *n, int *seen)
+{
+    int k;
+    char **v = split(val, &k);
+    for (int i = 0; i < k; i++) {
+        for (int b = from; b < to; b++)
+            if (!strcmp(v[i], NAV_BOTTOM_KEY[b]) && !seen[b]) {
+                seen[b] = 1;
+                out[(*n)++] = b;
+            }
+        free(v[i]);
+    }
+    free(v);
+}
+
+/* every one somewhere: one not named goes into its own flyout, at the end */
+static void bottom_fill(Conf *c, const int *seen)
+{
+    for (int b = 0; b < N_BOTTOM; b++)
+        if (!seen[b]) {
+            if (b < BOTTOM_SESSION)
+                c->in_tools[c->n_tools++] = b;
+            else
+                c->in_session[c->n_session++] = b;
+        }
+}
+
 void conf_load(Conf *c)
 {
     memset(c, 0, sizeof *c);
@@ -79,10 +116,13 @@ void conf_load(Conf *c)
         c->cmd[i] = strdup("auto");
         c->show[i] = 1;
     }
+    int seen[N_BOTTOM] = { 0 };
     sx_config_path("slynx/nav.conf", FILE_READ, sizeof FILE_READ);
     FILE *f = fopen(FILE_READ, "r");
-    if (!f)
+    if (!f) {
+        bottom_fill(c, seen);                   /* as it comes: all in their flyouts */
         return;
+    }
     /* every line whole, however long: the menu's programs are one line (shown=…, a category's in
      * [layout]); a fixed buffer cut it after about 160 and the rest was gone, on the next save too */
     char *line = NULL, group[256] = "";
@@ -108,6 +148,12 @@ void conf_load(Conf *c)
             c->shown = split(val, &c->n_shown);
         } else if (!strcmp(group, "menu") && !strcmp(key, "pinned")) {
             c->pinned = split(val, &c->n_pinned);
+        } else if (!strcmp(group, "menu") && !strcmp(key, "loose")) {
+            bottom_list(val, 0, N_BOTTOM, c->loose, &c->n_loose, seen);
+        } else if (!strcmp(group, "menu") && !strcmp(key, "tools")) {
+            bottom_list(val, 0, BOTTOM_SESSION, c->in_tools, &c->n_tools, seen);
+        } else if (!strcmp(group, "menu") && !strcmp(key, "session")) {
+            bottom_list(val, BOTTOM_SESSION, N_BOTTOM, c->in_session, &c->n_session, seen);
         } else if (!strcmp(group, "session")) {
             for (int i = 0; i < N_ACTIONS; i++) {
                 char sk[32];
@@ -150,6 +196,7 @@ void conf_load(Conf *c)
     }
     free(line);
     fclose(f);
+    bottom_fill(c, seen);
 }
 
 int conf_is_shown(const Conf *c, const char *id)
@@ -228,6 +275,15 @@ int conf_save(const Conf *c)
     fprintf(f, "# slynxnav, the slynx menu (slynxsys → Desktop → slynxnav writes this)\n[menu]\n");
     put_list(f, "shown", c->shown, c->n_shown);
     put_list(f, "pinned", c->pinned, c->n_pinned);
+    const int *lists[3] = { c->loose, c->in_tools, c->in_session };
+    const int ns[3] = { c->n_loose, c->n_tools, c->n_session };
+    static const char *const LK[3] = { "loose", "tools", "session" };
+    for (int l = 0; l < 3; l++) {
+        fprintf(f, "%s=", LK[l]);
+        for (int i = 0; i < ns[l]; i++)
+            fprintf(f, "%s;", NAV_BOTTOM_KEY[lists[l][i]]);
+        fputc('\n', f);
+    }
     fprintf(f, "\n[categories]\n");
     for (int i = 0; i < c->n_cat; i++)
         fprintf(f, "%s=%s\n", c->cat_id[i], c->cat_name[i]);

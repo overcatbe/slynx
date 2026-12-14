@@ -12,7 +12,8 @@
  * Keys: Ctrl+Shift+C copy, Ctrl+Shift+V paste, middle click pastes the selection, Ctrl+Shift+A
  * selects all, Ctrl+Shift+N opens a new window, Ctrl+Shift+F finds in the scrollback (Enter: the
  * next one up, Shift+Enter: down, Escape: done). Shift+PgUp/PgDn and the wheel scroll back,
- * Shift+Home/End go to its top and bottom. Select with the mouse; a double click takes a word;
+ * Shift+Home/End go to its top and bottom; scrolled back, the bar on the right drags (a click
+ * above or below its thumb: a screen back or on). Select with the mouse; a double click takes a word;
  * dragging above or below the window scrolls on (faster the further out) and the selection with it;
  * Shift + click moves the selection's end there (click, scroll, Shift + click: more than a screen).
  * Ctrl + click on an address (http://, https://, file://, www.) opens it with xdg-open.
@@ -96,7 +97,8 @@ typedef struct {
     int view_off;                   /* how many lines we're looking back */
     int drag_x, drag_y;             /* the mouse while selecting, in the view (outside it too) */
     int autoscroll;                 /* the timer scrolling while it's above or below the view */
-    int anchor;                     /* a click set where a selection starts (sel_x0/sel_y0): Shift + click ends it */
+    int bar_drag, bar_grab;         /* the scrollback bar held (1), where on it it was grabbed (px) */
+    int anchor;                    /* a click set where a selection starts (sel_x0/sel_y0): Shift + click ends it */
     Pen cur, saved, saved_alt;
     int wrapnext;                   /* the cursor sits past the last column: the next char wraps */
     uint32_t last_ch;               /* the last character written (after the line set): CSI b repeats it */
@@ -1730,6 +1732,53 @@ static void tell_opaque(SxWindow *w, int argb)
 
 static int in_hover(int x, int ay);     /* the link under the mouse (further down, with the links) */
 
+/* scrolled back: where we are, a thin bar on the right edge (the whole height is the scrollback
+ * plus the screen; the thumb is the part in view). Drawn by paint, held and dragged with the mouse
+ * (view_press): the same numbers for both. */
+typedef struct {
+    int x, bw, m, track;            /* its left edge, width, margin, the track's height */
+    int top, bh;                    /* the thumb: from the track's top, its height */
+    int total;                      /* the scrollback plus the screen, in lines */
+} Bar;
+
+static int bar_geom(SxWindow *w, Bar *b)     /* its numbers, shown or not (a drag goes on at the bottom) */
+{
+    if (T.sb_n <= 0 || T.on_alt)
+        return 0;
+    SxApp *a = w->app;
+    b->total = T.sb_n + T.rows;
+    b->bw = sx_px(a, 4) > 3 ? sx_px(a, 4) : 3;
+    b->m = sx_px(a, 2);
+    b->x = w->w - b->bw - b->m;
+    b->track = w->h - 2 * b->m;
+    b->bh = b->track * T.rows / b->total;
+    b->top = b->track * (T.sb_n - T.view_off) / b->total;
+    if (b->bh < sx_px(a, 24))
+        b->bh = sx_px(a, 24);
+    if (b->top + b->bh > b->track)
+        b->top = b->track - b->bh;
+    return 1;
+}
+
+static int bar_at(SxWindow *w, Bar *b)       /* shown: only while scrolled back */
+{
+    return T.view_off > 0 && bar_geom(w, b);
+}
+
+/* the thumb's top at y (in the track): the view there, newest at the bottom */
+static void bar_to(const Bar *b, int top)
+{
+    int off = b->track > 0 ? T.sb_n - (int) ((long) top * b->total / b->track) : T.view_off;
+    if (off > T.sb_n)
+        off = T.sb_n;
+    if (off < 0)
+        off = 0;
+    if (off != T.view_off) {
+        T.view_off = off;
+        sx_window_redraw(T.win);
+    }
+}
+
 static void paint(SxWindow *w, SxCanvas *c, void *data)
 {
     (void) data;
@@ -1884,19 +1933,10 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
         XftColorAllocValue(T.app->dpy, T.app->visual, T.app->cmap, &rc, &fl);
         sx_fill(c, &fl, 0, 0, w->w, w->h);
     }
-    /* scrolled back: where we are, a thin bar on the right edge (the whole height is the
-     * scrollback plus the screen; the bar is the part in view) */
-    if (T.view_off > 0 && T.sb_n > 0) {
-        SxApp *a = w->app;
-        int total = T.sb_n + T.rows, bw = sx_px(a, 4) > 3 ? sx_px(a, 4) : 3, m = sx_px(a, 2);
-        int track = w->h - 2 * m;
-        int bh = track * T.rows / total, top = track * (T.sb_n - T.view_off) / total;
-        if (bh < sx_px(a, 24))
-            bh = sx_px(a, 24);
-        if (top + bh > track)
-            top = track - bh;
-        sx_rrect(c, &a->theme.border, w->w - bw - m, m, bw, track, bw / 2);
-        sx_rrect(c, &a->theme.accent, w->w - bw - m, m + top, bw, bh, bw / 2);
+    Bar b;                              /* the scrollback bar, when scrolled back */
+    if (bar_at(w, &b)) {
+        sx_rrect(c, &w->app->theme.border, b.x, b.m, b.bw, b.track, b.bw / 2);
+        sx_rrect(c, &w->app->theme.accent, b.x, b.m + b.top, b.bw, b.bh, b.bw / 2);
     }
 }
 
@@ -2668,6 +2708,24 @@ static void view_press(SxWidget *wd, int x, int y, int button)
         zoom(button == Button4 ? 1 : -1);
         return;
     }
+    Bar b;
+    if (button == Button1 && !shift && bar_at(T.win, &b) && x >= b.x - sx_px(T.app, 8)) {
+        /* the scrollback bar (a little wider than drawn, to be hit): the thumb is held and
+         * dragged; above or below it, a screen back or on */
+        int top = b.m + b.top;
+        if (y >= top && y < top + b.bh) {
+            T.bar_drag = 1;
+            T.bar_grab = y - top;
+        } else {
+            T.view_off += y < top ? T.rows : -T.rows;
+            if (T.view_off > T.sb_n)
+                T.view_off = T.sb_n;
+            if (T.view_off < 0)
+                T.view_off = 0;
+            sx_window_redraw(T.win);
+        }
+        return;
+    }
     if (T.mouse && !shift && button >= Button1 && button <= Button5) {   /* the program's */
         int cx, cy;
         cell_at(x, y, &cx, &cy);
@@ -2797,6 +2855,12 @@ static void autoscroll_tick(SxApp *a, void *data)
 static void view_drag(SxWidget *wd, int x, int y)
 {
     (void) wd;
+    if (T.bar_drag) {                   /* the scrollback bar's thumb, held */
+        Bar b;
+        if (bar_geom(T.win, &b))
+            bar_to(&b, y - b.m - T.bar_grab);
+        return;
+    }
     if (T.mouse_btn >= 0) {             /* held for the program: it hears the moves if it asked */
         int cx, cy;
         cell_at(x, y, &cx, &cy);
@@ -2819,6 +2883,10 @@ static void view_drag(SxWidget *wd, int x, int y)
 static void view_release(SxWidget *wd, int x, int y, int inside)
 {
     (void) wd; (void) inside;
+    if (T.bar_drag) {
+        T.bar_drag = 0;
+        return;
+    }
     if (T.mouse_btn >= 0) {
         int cx, cy;
         cell_at(x, y, &cx, &cy);

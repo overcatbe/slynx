@@ -2,7 +2,7 @@
  * Copyright (C) 2026 overcatbe */
 /* slynx-power: does what System → power says (~/.config/slynx/power, read again when it changes).
  *
- *   left alone        dim the screen, turn it off (DPMS), lock (slynxlock), sleep: from the last
+ *   left alone        the screensaver, dim the screen, turn it off (DPMS), lock (slynxlock), sleep: from the last
  *                     key or mouse movement (X's idle time), each plugged in and on battery its
  *                     own; not while the window in front is fullscreen (a game, a film: its
  *                     _NET_WM_STATE, or slynx-wm's _SLYNX_DIRECT) or a program asks to keep the
@@ -15,6 +15,10 @@
  *   lid, power key    elogind leaves them to us (a "block" inhibitor), we do as set: the lid
  *                     from LidClosed, the power key as X's XF86PowerOff (ask: a window)
  *   before a sleep    a "delay" inhibitor: elogind waits for us to lock first
+ *   the screensaver   what slynxsys → slynxsaver says (sx_saver_start) in a full-screen window of ours
+ *                     that holds keyboard and mouse, so the first key or movement only ends it (and
+ *                     goes nowhere else). The screen going off ends it; the lock coming starts
+ *                     slynxlock --saver, which shows it on behind the lock until a key or the mouse
  *
  * Sleep, restart and shut down go through elogind (org.freedesktop.login1): no root needed for
  * the session in front of the screen. */
@@ -48,6 +52,9 @@ static time_t CONF_MTIME;
 /* what we did, so it can be undone */
 static int DIMMED, DIM_FROM;            /* the brightness before dimming */
 static int OFF, LOCKED_BY_IDLE, SLEPT_BY_IDLE;
+static Window SAVER_WIN;                /* the screensaver's window while it shows */
+static pid_t SAVER_PID;
+static int SAVER_X, SAVER_Y;            /* the pointer when it began: a little shake isn't a move */
 static int WAS_PLUGGED = -1, WARNED, LOW_SLEPT;
 static int BLOCK_FD = -1, DELAY_FD = -1;   /* elogind inhibitors (held open: closing one ends it) */
 static int LID_CLOSED;
@@ -170,6 +177,55 @@ static void lock_now(void)
 {
     if (!locker_running())
         sx_spawn_sh("slynxlock", NULL);
+}
+
+/* ---- the screensaver ---- */
+static void saver_stop(void)
+{
+    if (!SAVER_WIN)
+        return;
+    XUngrabKeyboard(A->dpy, CurrentTime);
+    XUngrabPointer(A->dpy, CurrentTime);
+    sx_saver_stop(SAVER_PID);
+    XDestroyWindow(A->dpy, SAVER_WIN);
+    XFlush(A->dpy);
+    SAVER_WIN = 0;
+    SAVER_PID = 0;
+}
+
+/* full screen, the pointer hidden, keyboard and mouse ours: a key or a movement ends it at once and
+ * reaches nothing under it. Another program holding them (a menu open): not now, the next tick */
+static void saver_start(void)
+{
+    Display *d = A->dpy;
+    int sw = DisplayWidth(d, A->screen), sh = DisplayHeight(d, A->screen);
+    XSetWindowAttributes at = { .override_redirect = True, .background_pixel = BlackPixel(d, A->screen),
+                                .event_mask = KeyPressMask | ButtonPressMask | PointerMotionMask };
+    Window w = XCreateWindow(d, A->root, 0, 0, (unsigned) sw, (unsigned) sh, 0, CopyFromParent, InputOutput,
+                             CopyFromParent, CWOverrideRedirect | CWBackPixel | CWEventMask, &at);
+    static char none[8];
+    XColor black = { 0 };
+    Pixmap blank = XCreateBitmapFromData(d, w, none, 8, 8);
+    Cursor hidden = XCreatePixmapCursor(d, blank, blank, &black, &black, 0, 0);
+    XFreePixmap(d, blank);
+    XDefineCursor(d, w, hidden);
+    XMapRaised(d, w);
+    XSync(d, False);
+    if (XGrabKeyboard(d, w, False, GrabModeAsync, GrabModeAsync, CurrentTime) != GrabSuccess ||
+        XGrabPointer(d, w, False, ButtonPressMask | PointerMotionMask, GrabModeAsync, GrabModeAsync, None, hidden,
+                     CurrentTime) != GrabSuccess) {
+        XUngrabKeyboard(d, CurrentTime);
+        XDestroyWindow(d, w);
+        XFreeCursor(d, hidden);
+        return;
+    }
+    XFreeCursor(d, hidden);
+    Window r, c;
+    int wx, wy;
+    unsigned mask;
+    XQueryPointer(d, A->root, &r, &c, &SAVER_X, &SAVER_Y, &wx, &wy, &mask);
+    SAVER_WIN = w;
+    SAVER_PID = sx_saver_start(A, w);
 }
 
 /* slynxlock holds keyboard and mouse: it says so with _SLYNX_LOCKED (its pid) on the root window,
@@ -395,6 +451,7 @@ static void idle_tick(int where)
     long idle_s = (long) (info->idle / 1000);
     XFree(info);
     if (idle_s < TICK_MS / 1000 + 1) {  /* someone's there: everything back */
+        saver_stop();
         undim();
         OFF = LOCKED_BY_IDLE = SLEPT_BY_IDLE = 0;
         return;
@@ -402,6 +459,9 @@ static void idle_tick(int where)
     if (screen_kept_on())
         return;
     int dim = C.dim[where] * 60, off = C.off[where] * 60, lock = C.lock[where] * 60, sleep = C.sleep[where] * 60;
+    int saver = C.saver[where] * 60;
+    if (saver && idle_s >= saver && !SAVER_WIN && !OFF && !LOCKED_BY_IDLE && !locker_running())
+        saver_start();
     if (dim && idle_s >= dim && !DIMMED && !OFF) {
         int now, max;
         if (backlight_get(&now, &max) && now > 0) {
@@ -416,14 +476,21 @@ static void idle_tick(int where)
             DIMMED = 1;
         }
     }
-    if (off && idle_s >= off && !OFF)
+    if (off && idle_s >= off && !OFF) {
+        saver_stop();                   /* dark anyway: the graphics card may rest */
         screen_off();
+    }
     if (lock && idle_s >= lock && !LOCKED_BY_IDLE) {
-        lock_now();
+        /* the screensaver showing (or due by now): slynxlock shows it on behind the lock */
+        int with_saver = SAVER_WIN || (saver && !OFF);
+        saver_stop();
+        if (!locker_running())
+            sx_spawn_sh(with_saver ? "slynxlock --saver" : "slynxlock", NULL);
         LOCKED_BY_IDLE = 1;
     }
     if (sleep && idle_s >= sleep && !SLEPT_BY_IDLE) {
         SLEPT_BY_IDLE = 1;
+        saver_stop();
         go_to_sleep();
     }
 }
@@ -517,6 +584,7 @@ static void tick(SxApp *app, void *data)
 {
     (void) data;
     if (QUIT) {
+        saver_stop();                   /* nothing of ours left on the screen */
         undim();
         x_timers_give_back();
         app->quit = 1;
@@ -617,6 +685,15 @@ static void brightness_key(int up)
 static void on_x(SxApp *app, XEvent *ev, void *data)
 {
     (void) app; (void) data;
+    if (SAVER_WIN && (ev->type == KeyPress || ev->type == ButtonPress)) {
+        saver_stop();                   /* the screensaver's: it only ends it */
+        return;
+    }
+    if (SAVER_WIN && ev->type == MotionNotify) {
+        if (abs(ev->xmotion.x_root - SAVER_X) > 4 || abs(ev->xmotion.y_root - SAVER_Y) > 4)
+            saver_stop();
+        return;
+    }
     if (ev->type != KeyPress)
         return;
     KeySym ks = XLookupKeysym(&ev->xkey, 0);

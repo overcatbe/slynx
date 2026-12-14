@@ -1455,13 +1455,21 @@ static void read_kbd(void)
     sx_window_relayout(B.win);          /* another name may be longer */
 }
 
-/* ---- the volume, a click on the speaker: the output's name, a slider, mute, and
- * the way to the Sound page; outputs, programs, the microphone stay there. Esc or a click outside
- * closes it (a popup does that itself). It follows changes made elsewhere while open. ---- */
+/* ---- the volume, a click on the speaker: the output's name, a slider, mute, and the way to the
+ * Sound page; under them every program playing with its own volume, and the microphone: who
+ * records from it, and its Mute (Sound settings … has the rest). Outputs, a
+ * program's output, the microphone's volume stay on the Sound page. Programs and microphone are
+ * followed only while it's open (status_sound_more). Esc or a click outside closes it (a popup
+ * does that itself); it follows changes made elsewhere and grows or shrinks as programs come
+ * and go. ---- */
 static struct {
     SxWindow *win;
+    SxWidget *cell;                     /* the speaker it belongs to */
     SxWidget *name, *vol, *mute, *more;
-    int x;                              /* the speaker's middle on the screen */
+    SxWidget *rule_p, *rule_m, *mic, *mic_mute;
+    SxWidget *p_name[BAR_MAX_STREAMS], *p_vol[BAR_MAX_STREAMS];
+    uint32_t p_index[BAR_MAX_STREAMS];
+    int rows, has_mic;                  /* what it's sized for now */
 } SP;
 
 static void sp_paint(SxWindow *w, SxCanvas *c, void *data)
@@ -1478,42 +1486,127 @@ static int sp_pad(void)
 
 static int sp_width(void)
 {
-    return sx_px(B.a, 300);
+    return sx_px(B.a, 340);
 }
 
-static int sp_height(void)
+static int sp_height(int rows, int mic)
 {
-    int ch = sx_control_height(B.a), gap = sx_px(B.a, 8);
-    return 2 * sp_pad() + sx_font_height(B.a->font) + gap + ch + gap + ch;
+    int ch = sx_control_height(B.a), gap = sx_px(B.a, 8), fh = sx_font_height(B.a->font);
+    int h = 2 * sp_pad() + fh + gap + ch + gap + ch;
+    if (rows)                           /* a line, then a row per program */
+        h += 2 * gap + 1 + rows * ch + (rows - 1) * gap;
+    if (mic)                            /* a line, the microphone and its Mute */
+        h += 2 * gap + 1 + ch;
+    return h;
 }
 
 static void sp_layout(SxWindow *w, void *data)
 {
     (void) data;
-    int pad = sp_pad(), gap = sx_px(B.a, 8), ch = sx_control_height(B.a), cw, chh, y = pad, inner = w->w - 2 * pad;
-    sx_widget_place(SP.name, pad, y, inner, sx_font_height(B.a->font));
-    y += sx_font_height(B.a->font) + gap;
+    int pad = sp_pad(), gap = sx_px(B.a, 8), ch = sx_control_height(B.a), fh = sx_font_height(B.a->font);
+    int cw, chh, y = pad, inner = w->w - 2 * pad, nw = sx_px(B.a, 96);
+    sx_widget_place(SP.name, pad, y, inner, fh);
+    y += fh + gap;
     sx_widget_place(SP.vol, pad, y, inner, ch);
     y += ch + gap;
     sx_widget_size(SP.mute, &cw, &chh);
     sx_widget_place(SP.mute, pad, y, cw, ch);
     sx_widget_size(SP.more, &cw, &chh);
     sx_widget_place(SP.more, w->w - pad - cw, y, cw, ch);
+    y += ch;
+    if (SP.rows) {
+        y += gap;
+        sx_widget_place(SP.rule_p, pad, y, inner, 1);
+        y += 1 + gap;
+    }
+    for (int k = 0; k < SP.rows; k++) {
+        sx_widget_place(SP.p_name[k], pad, y + (ch - fh) / 2, nw - gap, fh);
+        sx_widget_place(SP.p_vol[k], pad + nw, y, inner - nw, ch);
+        y += ch + gap;
+    }
+    if (SP.rows)
+        y -= gap;
+    if (SP.has_mic) {
+        y += gap;
+        sx_widget_place(SP.rule_m, pad, y, inner, 1);
+        y += 1 + gap;
+        sx_widget_size(SP.mic_mute, &cw, &chh);
+        sx_widget_place(SP.mic_mute, w->w - pad - cw, y, cw, ch);
+        sx_widget_place(SP.mic, pad, y + (ch - fh) / 2, inner - cw - gap, fh);
+    }
 }
 
-/* what the sound server says now, onto the popup (not while the slider is held: it is the one
- * changing it) */
+/* where it goes: beside the speaker, lying bars centred on it */
+static void sp_place(int pw, int ph, int *x, int *y)
+{
+    beside(SP.cell, pw, ph, sx_px(B.a, 4), x, y);
+    if (!standing())
+        *x += SP.cell->w / 2 - pw / 2;
+}
+
+/* a program's name, short enough for its place */
+static void sp_short(char *out, size_t n, const char *name)
+{
+    if (strlen(name) <= 14) {
+        snprintf(out, n, "%s", name);
+        return;
+    }
+    snprintf(out, n, "%.13s…", name);
+}
+
+/* what the sound server says now, onto the popup (not while a slider is held: it is the one
+ * changing it); a program more or less, or the microphone come or gone: its size too */
 static void sp_update(void)
 {
     if (!SP.win)
         return;
     const BarSound *s = status_sound();
+    const BarSoundMore *m = status_sound_more_now();
     sx_label_set(SP.name, s->ok ? s->desc : _("No sound server"));
     if (!SP.vol->pressed)
         sx_slider_set(SP.vol, s->percent > 100 ? 100 : s->percent);
     sx_check_set(SP.mute, s->mute);
     sx_widget_disable(SP.vol, !s->ok);
     sx_widget_disable(SP.mute, !s->ok);
+    int rows = s->ok ? m->n : 0, mic = s->ok && m->mic;
+    for (int k = 0; k < BAR_MAX_STREAMS; k++) {
+        int on = k < rows;
+        sx_widget_show(SP.p_name[k], on);
+        sx_widget_show(SP.p_vol[k], on);
+        if (!on)
+            continue;
+        char nm[80];
+        sp_short(nm, sizeof nm, m->s[k].name);
+        sx_label_set(SP.p_name[k], nm);
+        if (!SP.p_vol[k]->pressed || SP.p_index[k] != m->s[k].index)
+            sx_slider_set(SP.p_vol[k], m->s[k].percent > 100 ? 100 : m->s[k].percent);
+        SP.p_index[k] = m->s[k].index;
+    }
+    sx_widget_show(SP.rule_p, rows > 0);
+    sx_widget_show(SP.rule_m, mic);
+    sx_widget_show(SP.mic, mic);
+    sx_widget_show(SP.mic_mute, mic);
+    if (mic) {                          /* "Microphone · in use by Discord", its Mute beside it */
+        char line[256];
+        if (m->mic_users[0]) {
+            char use[160];
+            snprintf(use, sizeof use, _("in use by %s"), m->mic_users);
+            snprintf(line, sizeof line, "%s · %s", _("Microphone"), use);
+        } else {
+            snprintf(line, sizeof line, "%s", _("Microphone"));
+        }
+        sx_label_set(SP.mic, line);
+        sx_check_set(SP.mic_mute, m->mic == 2);
+    }
+    if (rows != SP.rows || mic != SP.has_mic) {
+        SP.rows = rows;
+        SP.has_mic = mic;
+        int pw = sp_width(), ph = sp_height(rows, mic), x, y;
+        sp_place(pw, ph, &x, &y);
+        sx_window_move(SP.win, x, y, pw, ph);
+        SP.win->w = pw, SP.win->h = ph;
+        sx_window_relayout(SP.win);
+    }
     sx_window_redraw(SP.win);
 }
 
@@ -1523,11 +1616,24 @@ static void sp_on_vol(SxWidget *w, void *data)
     status_volume_set(sx_slider_get(w));
 }
 
+static void sp_on_stream(SxWidget *w, void *data)
+{
+    int k = (int) (intptr_t) data;
+    status_stream_volume(SP.p_index[k], sx_slider_get(w));
+}
+
 static void sp_on_mute(SxWidget *w, void *data)
 {
     (void) data;
     if (sx_check_get(w) != status_sound()->mute)
         status_mute_toggle();
+}
+
+static void sp_on_mic_mute(SxWidget *w, void *data)
+{
+    (void) data;
+    if (sx_check_get(w) != (status_sound_more_now()->mic == 2))
+        status_mic_mute(sx_check_get(w));
 }
 
 static void sp_on_more(SxWidget *w, void *data)
@@ -1542,6 +1648,7 @@ static void sp_gone(SxWindow *w, void *data)
 {
     (void) w; (void) data;
     SP.win = NULL;                      /* its widgets went with it */
+    status_sound_more(0);               /* programs and microphone: no longer followed */
 }
 
 static void sound_popup(SxWidget *cell)
@@ -1550,10 +1657,10 @@ static void sound_popup(SxWidget *cell)
         sx_window_close(SP.win);
         return;
     }
-    int pw = sp_width(), ph = sp_height(), x, y;
-    beside(cell, pw, ph, sx_px(B.a, 4), &x, &y);
-    if (!standing())
-        x += cell->w / 2 - pw / 2;      /* centred on the speaker */
+    SP.cell = cell;
+    SP.rows = SP.has_mic = 0;
+    int pw = sp_width(), ph = sp_height(0, 0), x, y;
+    sp_place(pw, ph, &x, &y);
     SP.win = sx_popup_new(B.a, x, y, pw, ph, sp_paint, NULL, NULL);
     if (!SP.win)
         return;
@@ -1566,9 +1673,20 @@ static void sound_popup(SxWidget *cell)
     sx_widget_on_change(SP.mute, sp_on_mute, NULL);
     SP.more = sx_button_new(SP.win, _("Sound settings …"), SX_BUTTON_NORMAL);
     sx_widget_on_change(SP.more, sp_on_more, NULL);
+    SP.rule_p = sx_rule_new(SP.win);
+    for (int k = 0; k < BAR_MAX_STREAMS; k++) {
+        SP.p_name[k] = sx_label_new(SP.win, "", SX_LABEL_NORMAL);
+        SP.p_vol[k] = sx_slider_new(SP.win, 0, 100, 0, "%");
+        sx_widget_on_change(SP.p_vol[k], sp_on_stream, (void *) (intptr_t) k);
+    }
+    SP.rule_m = sx_rule_new(SP.win);
+    SP.mic = sx_label_new(SP.win, "", SX_LABEL_NORMAL);
+    SP.mic_mute = sx_toggle_new(SP.win, _("Mute"), 0);
+    sx_widget_on_change(SP.mic_mute, sp_on_mic_mute, NULL);
     SP.win->layout = sp_layout;
-    sx_window_relayout(SP.win);
+    status_sound_more(1);               /* the programs and the microphone, from now on */
     sp_update();
+    sx_window_relayout(SP.win);
     sx_window_focus(SP.win, SP.vol);    /* ← → at once */
 }
 

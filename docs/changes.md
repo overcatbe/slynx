@@ -3,6 +3,22 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.3.3
+
+- **slynxsaver, the screensaver.** Off as it comes: System → Power → Screensaver after. What it
+  shows is set in slynxsys → Programs → slynxsaver, with a preview and Test now: the slynx clock (two
+  cards that flip every minute, slynx's own digits; background, cards and digits in your theme's
+  colours), the lynx (your theme's colours flowing through it, drifting slowly), pictures from a
+  folder (shuffled, fading, every 10 s … 5 min), fortunes (one a minute, as slynxlock has them set)
+  or a command of your own (it gets XSCREENSAVER_WINDOW). A key or the mouse ends it and goes
+  nowhere else; when the lock comes, it goes on over the locked screen.
+- **slynxbar's volume popup:** every program playing with its own volume, and the microphone: who
+  records from it, and its Mute.
+- **slynxnav:** Tools (Run … Create file) and Session (Lock screen … Shut down) as folders; in
+  slynxsys a row dragged out stands on its own. Show all and Nav settings… at the bottom, New
+  category… above the menu.
+- **slynxterm:** the scrollbar can be dragged; a click above or below its thumb jumps a screen.
+
 ## 0.3.2
 
 - **slynxmail: tags, and they are groups.** Yours only (none until you make one), each with a name

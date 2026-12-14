@@ -17,14 +17,17 @@ unten Übernehmen und Zurücksetzen.
 ## slynxnav: das Menü
 
 Ein Rechtsklick auf den leeren Desktop öffnet es, an der Maus: slynxsys ganz oben, deine Programme in
-deinen Kategorien, ein Terminal hier, Ordner / Datei anlegen, Bildschirm sperren, Bereitschaft, Ruhezustand (nur
-wenn der Rechner kann: Swap und Resume eingerichtet), Abmelden, Neu starten und Herunterfahren (die letzten drei
-fragen erst).
+deinen Kategorien, dann zwei Untermenüs: Werkzeuge (Ausführen, ein Terminal hier, Ordner / Datei anlegen) und
+Sitzung (Bildschirm sperren, Bereitschaft, Ruhezustand (nur wenn der Rechner kann: Swap und Resume eingerichtet),
+Abmelden, Neu starten und Herunterfahren; die letzten drei fragen erst). Alle zeigen und Nav-Einstellungen …
+stehen ganz unten.
 
 Was es zeigt und in welcher Reihenfolge, stellst du in [slynxsys → Programme → slynxnav](page:desktop/slynxnav) ein: Hak Programme an oder zieh
 sie in dein Menü, sortiere es durch Ziehen, Rechtsklick dort für Kategorien. Alle zeigen im Menü
 zeigt kurz jedes Programm. Icons in the menu (zuerst aus): jedes Programm mit seinem Symbol, jede
-Kategorie mit dem von slynx.
+Kategorie mit dem von slynx. Unter einer Linie dort: Werkzeuge und Sitzung. Zieh eine Zeile aus einem
+heraus, dann steht sie für sich im Menü, über ihnen; zieh sie zurück, dann ist sie wieder im Untermenü.
+Entfernen lassen sie sich nicht.
 
 ## slynxcontrol: alles auf der Super-Taste
 
@@ -56,7 +59,8 @@ wechselt), das Netzwerk, der Ton, die Zwischenablage und Datum und Uhrzeit.
 - Netzwerk: Kabel oder WLAN mit seiner Stärke, ein kleines Schloss, solange ein VPN läuft. Ein Klick öffnet
   [Netzwerk](page:system/network), ein Rechtsklick listet deine VPNs zum Ein- oder Ausschalten.
 - Ton: Ein Klick öffnet ein kleines Fenster mit einem Lautstärkeregler, Stumm und dem Weg zu [Ton](page:system/sound);
-  das Mausrad macht lauter oder leiser, ein Mittelklick schaltet stumm.
+  darunter jedes Programm, das gerade spielt, mit seiner eigenen Lautstärke, und das Mikrofon: wer gerade
+  aufnimmt, und sein Stumm. Das Mausrad macht lauter oder leiser, ein Mittelklick schaltet stumm.
 - Zwischenablage: wird gezeigt, solange slynxclip läuft; ein Klick zeigt, was du vorher kopiert hast (wenn der Verlauf an ist).
 - Tastatur (in slynxsys → slynxbar hinzufügen): die Belegung, die gerade gilt, mit ihrem Namen (my_keyboard, de). Ein Klick zeigt die aktiven Belegungen aus [Eingabe](page:system/input), die aktuelle abgehakt; ein Klick auf eine andere wechselt. Es folgt Win + Leertaste und jedem anderen Wechsel sofort.
 - Musik: was spielt, von jedem Player, der MPRIS spricht (Strawberry, VLC, Spotify, die Browser),
@@ -540,6 +544,24 @@ Tastaturlayout: Sein Menü ist das aus slynxsys → Eingabe, deine zuerst, ein L
 deine Einstellungen bleiben unberührt. Ist fortune installiert, steht ein
 Spruch unter der Zeile. In [slynxsys → Programme → slynxlock](page:desktop/programs/slynxlock) wählst du seine
 Sammlungen, nur Sprüche mit bestimmten Wörtern („Twain, Wilde“), stattdessen die MOTD (/etc/motd) oder nichts.
+
+## slynxsaver: der Bildschirmschoner
+
+Wenn der Rechner unbenutzt bleibt (Bildschirmschoner nach, in [slynxsys → System → Energie](page:system/power);
+anfangs aus), zeigt er, was du in [slynxsys → Programme → slynxsaver](page:desktop/programs/slynxsaver)
+gewählt hast:
+
+- Die slynx-Uhr: Stunden und Minuten auf zwei Karten, die jede Minute umklappen, in den Farben des
+  Themas. Hintergrund (der des Themas oder der Desktop), Karten (die Fläche oder eine der drei
+  Farben des Themas) und Ziffern (Automatisch: was sich am besten abhebt) wählst du selbst.
+- Das slynx-Logo auf Schwarz, die Farben des Themas fließen hindurch, es wandert langsam.
+- Bilder aus einem Ordner deiner Wahl, gemischt, eines blendet ins nächste über.
+- Glückskekse, jede Minute ein neuer, so wie slynxlock sie eingestellt hat.
+- Ein eigener Befehl: er bekommt das Fenster in XSCREENSAVER_WINDOW, wie die Hacks von XScreenSaver.
+
+Eine Taste oder die Maus beendet ihn, und sie geht sonst nirgendwohin. Kommt die Sperre, während er
+läuft, läuft er über dem gesperrten Bildschirm weiter bis zu einer Taste oder der Maus, dann ist die
+Passwortzeile da. Jetzt testen auf der Seite zeigt ihn sofort.
 
 ## slynxnote: Benachrichtigungen
 

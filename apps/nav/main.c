@@ -369,6 +369,23 @@ static void on_slynxsys(SxMenu *m, int item, void *data)
 
 static SxMenu *build(void);
 
+/* one of the menu's bottom rows (nav.h: Tools, then Session); a session action this machine can't
+ * do, or switched off in nav.conf, isn't added */
+static void add_bottom(SxMenu *m, int b)
+{
+    switch (b) {
+    case BOTTOM_RUN: sx_menu_add(m, _("Run…"), on_run, NULL); return;
+    case BOTTOM_TERMINAL: sx_menu_add(m, _("Open terminal here"), on_terminal, NULL); return;
+    case BOTTOM_FOLDER: sx_menu_add(m, _("Create folder…"), on_make, (void *) MAKE_FOLDER); return;
+    case BOTTOM_FILE: sx_menu_add(m, _("Create file…"), on_make, (void *) MAKE_FILE); return;
+    }
+    int act = b - BOTTOM_SESSION;
+    char *cmd = act >= 0 && act < N_ACTIONS && CONF.show[act] ? session_command(act) : NULL;
+    if (cmd)
+        sx_menu_add(m, _(ACTION_LABEL[act]), on_action, (void *) (long) act);
+    free(cmd);
+}
+
 static void on_show_all(SxMenu *m, int item, void *data)
 {
     (void) m; (void) item; (void) data;
@@ -445,7 +462,7 @@ static void build_layout(SxMenu *root)
             }
         }
     if (!any && !CONF.n_top)
-        sx_menu_add(root, _("Nothing picked yet: Menu settings…"), on_settings, NULL);
+        sx_menu_add(root, _("Nothing picked yet: Nav settings…"), on_settings, NULL);
 }
 
 static SxMenu *build(void)
@@ -491,24 +508,30 @@ static SxMenu *build(void)
         }
     }
     if (!any)
-        sx_menu_add(root, _("Nothing picked yet: Menu settings…"), on_settings, NULL);
+        sx_menu_add(root, _("Nothing picked yet: Nav settings…"), on_settings, NULL);
 rest:
+    /* the bottom, as sorted in slynxsys → slynxnav: rows of their own, then the Tools and Session
+     * flyouts (one whose rows are all out, or can't be done here, isn't shown) */
     sx_menu_add_separator(root);
-    sx_menu_add(root, _("Run…"), on_run, NULL);
-    sx_menu_add(root, _("Open terminal here"), on_terminal, NULL);
-    sx_menu_add(root, _("Create folder…"), on_make, (void *) MAKE_FOLDER);
-    sx_menu_add(root, _("Create file…"), on_make, (void *) MAKE_FILE);
+    for (int i = 0; i < CONF.n_loose; i++)
+        add_bottom(root, CONF.loose[i]);
+    SxMenu *tools = sx_menu_new(A);
+    for (int i = 0; i < CONF.n_tools; i++)
+        add_bottom(tools, CONF.in_tools[i]);
+    if (sx_menu_count(tools))
+        sx_menu_add_sub(root, _("Tools"), tools);
+    else
+        sx_menu_free(tools);
+    SxMenu *session = sx_menu_new(A);
+    for (int i = 0; i < CONF.n_session; i++)
+        add_bottom(session, CONF.in_session[i]);
+    if (sx_menu_count(session))
+        sx_menu_add_sub(root, _("Session"), session);
+    else
+        sx_menu_free(session);
     sx_menu_add_separator(root);
     sx_menu_add_check(root, _("Show all"), SHOW_ALL, on_show_all, NULL);
-    sx_menu_add_separator(root);
-    for (int act = 0; act < N_ACTIONS; act++) {
-        char *cmd = CONF.show[act] ? session_command(act) : NULL;
-        if (cmd)
-            sx_menu_add(root, _(ACTION_LABEL[act]), on_action, (void *) (long) act);
-        free(cmd);
-    }
-    sx_menu_add_separator(root);
-    sx_menu_add(root, _("Menu settings…"), on_settings, NULL);
+    sx_menu_add(root, _("Nav settings…"), on_settings, NULL);
     return root;
 }
 

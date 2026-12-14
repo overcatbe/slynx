@@ -25,6 +25,21 @@ typedef struct {
     char desc[128];                 /* the output: "Speaker", "USB headset" */
 } BarSound;
 
+/* while the volume popup is open (status_sound_more(1)): the programs playing and the microphone */
+#define BAR_MAX_STREAMS 8
+typedef struct {
+    uint32_t index;                 /* the sound server's, for status_stream_volume */
+    char name[64];                  /* the program: "Firefox", "Strawberry" */
+    int percent;
+} BarStream;
+
+typedef struct {
+    int n;
+    BarStream s[BAR_MAX_STREAMS];   /* playing (a paused one isn't), in the server's order */
+    int mic;                        /* 0 none, 1 on, 2 muted */
+    char mic_users[96];             /* the programs recording from it now: "Discord, OBS" ("" none) */
+} BarSoundMore;
+
 /* changed() is called (in the main loop) whenever one of them changed */
 void status_start(SxApp *app, void (*changed)(void));
 const BarNet *status_net(void);
@@ -32,6 +47,10 @@ const BarSound *status_sound(void);
 void status_volume_step(int percent);   /* + louder, − quieter; up to 100 % */
 void status_volume_set(int percent);    /* 0 … 100, the balance kept */
 void status_mute_toggle(void);
+void status_sound_more(int on);         /* the popup opened (1) or closed (0): followed only meanwhile */
+const BarSoundMore *status_sound_more_now(void);
+void status_stream_volume(uint32_t index, int percent);  /* a program's, 0 … 100, its balance kept */
+void status_mic_mute(int mute);         /* the microphone muted (1) or on (0) */
 
 /* slynxclip: running (it owns CLIPBOARD_MANAGER), and its history (newest first) */
 int status_clip_running(void);
