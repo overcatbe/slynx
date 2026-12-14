@@ -301,8 +301,8 @@ static void fill_pickers(void)
 }
 
 /* ---- your tags (lib/tags.c) are groups: a tag on a mail is a group on its sender,
- * on their contact card; every mail from them shows their groups' colours. The tags also go onto
- * their mails on the server as IMAP keywords, so other mail programs see them ---- */
+ * on their contact card; every mail from them shows their groups' colours. Your tags never leave
+ * this computer ---- */
 #define TAGS_MAX 64
 static SxTag TAGS[TAGS_MAX], RETIRED[TAGS_MAX];     /* yours; deleted ones (off every mail) */
 static int N_TAGS, N_RETIRED;
@@ -385,93 +385,49 @@ static void contact_tags_of(const Head *h, char *out, size_t n)
         *out = 0;
 }
 
-/* a tag's key onto (on) or off every mail from these senders, each folder in one go; shown at once */
-static void keywords_sync(const char *key, int on, char senders[][420], int ns)
-{
-    for (int a = 0; a < M.na; a++)
-        for (int f = 0; f < M.box[a].nf; f++) {
-            unsigned *uids = NULL;
-            int n = 0, cap = 0;
-            for (int i = 0; i < M.box[a].nh[f]; i++) {
-                Head *h = &M.box[a].h[f][i];
-                if (kw_has(h->kw, key) == on)
-                    continue;
-                char name[200], addr[420];
-                sender_key(h, name, sizeof name, addr, sizeof addr);
-                int mine = !senders;
-                for (int k = 0; senders && k < ns && !mine; k++)
-                    mine = !strcasecmp(senders[k], addr);
-                if (!mine)
-                    continue;
-                if (n == cap) {
-                    unsigned *m = realloc(uids, sizeof *m * (size_t) (cap = cap ? cap * 2 : 64));
-                    if (!m)
-                        break;
-                    uids = m;
-                }
-                uids[n++] = h->uid;
-                char kw[1024];
-                store_kw_with(h->kw, key, on, kw, sizeof kw);
-                store_head_set(h, h->from, h->to, h->subject, h->msgid, kw, h->list);
-            }
-            if (n)
-                imap_tag(a, M.box[a].f[f].name, f, uids, n, key, on);
-            free(uids);
-        }
-}
-
-/* at every new list, one pass: a group member's mail that hasn't its tags as keywords yet gets them
- * (new mail from them); a deleted tag's key goes; per folder and tag, one command */
+/* your tags never leave this computer: they live in your contacts. slynx 0.3.0 also wrote them onto
+ * the mails on the server (IMAP keywords); at every new list, any keyword with one of your tags' keys
+ * (or a deleted one's) is taken off again, per folder and key in one command. Nothing else is touched */
 static void tags_sync(void)
 {
-    if (!N_TAGS && !N_RETIRED)
-        return;
     if (N_RETIRED)                          /* deleted tags off the cards (saved only when one had it) */
         contacts_drop_retired();
     int nk = N_TAGS + N_RETIRED;
+    if (!nk)
+        return;
     for (int a = 0; a < M.na; a++)
         for (int f = 0; f < M.box[a].nf; f++) {
             int nh = M.box[a].nh[f];
             if (!nh)
                 continue;
-            int *at = malloc(sizeof *at * (size_t) nh * (size_t) (nk + N_TAGS));   /* per key (and off): heads */
+            int *at = malloc(sizeof *at * (size_t) nh * (size_t) nk);
             unsigned *uids = malloc(sizeof *uids * (size_t) nh);
-            int *cnt = calloc((size_t) (nk + N_TAGS), sizeof *cnt);   /* nk + t: tag t off a contact's mail */
+            int *cnt = calloc((size_t) nk, sizeof *cnt);
             if (!at || !uids || !cnt) {
                 free(at), free(uids), free(cnt);
                 return;
             }
             for (int i = 0; i < nh; i++) {
-                Head *h = &M.box[a].h[f][i];
-                for (int r = 0; r < N_RETIRED; r++)
-                    if (kw_has(h->kw, RETIRED[r].key))
-                        at[(size_t) (N_TAGS + r) * (size_t) nh + (size_t) cnt[N_TAGS + r]++] = i;
-                char ct[2048], name[200], addr[420];
-                sender_key(h, name, sizeof name, addr, sizeof addr);
-                if (!contacts_tags(addr, ct, sizeof ct))
-                    continue;                   /* not a contact (or the book is shut): left as it is */
-                for (int t = 0; t < N_TAGS; t++) {
-                    int want = tag_on(a, h, t, ct), has = kw_has(h->kw, TAGS[t].key);
-                    if (want && !has)
-                        at[(size_t) t * (size_t) nh + (size_t) cnt[t]++] = i;
-                    else if (!want && has)      /* out of the group (its card changed): off the mail */
-                        at[(size_t) (nk + t) * (size_t) nh + (size_t) cnt[nk + t]++] = i;
-                }
+                const char *kw = M.box[a].h[f][i].kw;
+                if (!kw || !*kw)
+                    continue;
+                for (int k = 0; k < nk; k++)
+                    if (kw_has(kw, k < N_TAGS ? TAGS[k].key : RETIRED[k - N_TAGS].key))
+                        at[(size_t) k * (size_t) nh + (size_t) cnt[k]++] = i;
             }
-            for (int k = 0; k < nk + N_TAGS; k++) {
+            for (int k = 0; k < nk; k++) {
                 if (!cnt[k])
                     continue;
-                const char *key = k < N_TAGS ? TAGS[k].key : k < nk ? RETIRED[k - N_TAGS].key : TAGS[k - nk].key;
-                int on = k < N_TAGS;
+                const char *key = k < N_TAGS ? TAGS[k].key : RETIRED[k - N_TAGS].key;
                 const int *ix = &at[(size_t) k * (size_t) nh];
                 for (int x = 0; x < cnt[k]; x++) {      /* shown in the heads at once */
                     Head *h = &M.box[a].h[f][ix[x]];
                     char kw[1024];
                     uids[x] = h->uid;
-                    store_kw_with(h->kw, key, on, kw, sizeof kw);
+                    store_kw_with(h->kw, key, 0, kw, sizeof kw);
                     store_head_set(h, h->from, h->to, h->subject, h->msgid, kw, h->list);
                 }
-                imap_tag(a, M.box[a].f[f].name, f, uids, cnt[k], key, on);
+                imap_tag(a, M.box[a].f[f].name, f, uids, cnt[k], key, 0);
             }
             free(at), free(uids), free(cnt);
         }
@@ -1903,7 +1859,7 @@ static void row_act(SxMenu *m, int item, void *d)
 }
 
 /* Tag ▸: tag t is a group on the picked mails' senders: into it (their cards; a new card for one who
- * isn't a contact), or out of it when all of them were in; their mails follow, on the server too */
+ * isn't a contact), or out of it when all of them were in; their mails' colours follow */
 static Ref TAG_FOR[SHOW_MAX];
 static int N_TAG_FOR;
 static struct {
@@ -1912,9 +1868,8 @@ static struct {
     char key[48];
 } GROUPED;
 
-static void grouped(void)                   /* the book saved: their mails' keywords as the group says */
+static void grouped(void)                   /* the book saved: their mails' colours anew */
 {
-    keywords_sync(GROUPED.key, GROUPED.on, GROUPED.addr, GROUPED.n);
     rebuild_now(M.app, NULL);
 }
 

@@ -1,5 +1,6 @@
-slynx (0.3.0) unstable; urgency=medium
+slynx (0.3.1) unstable; urgency=medium
 
+  * Your tags never leave your computer (0.3.0 wrote them onto the mail server; withdrawn).
   * slynxmail: tags are groups in your contacts; rows in their colours, a tag picker.
   * slynxedit: suggestions as you type (off by default).
   * slynxlock: the layout flyout as in slynxsys → Input.

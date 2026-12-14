@@ -3,15 +3,17 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
-## 0.3.0
+## 0.3.1
+
+0.3.0 was withdrawn within the hour: it wrote your tags onto the mails on your mail server (IMAP
+keywords). 0.3.1 writes nothing there, and takes off what 0.3.0 wrote the next time it looks at a folder.
 
 - **slynxmail: tags, and they are groups.** Yours only (none until you make one), each with a name
   and a colour. A right click on mails → Tag ▸ puts their sender into that group (or out of it):
   every mail from them, old and new, shows the group's colour, and a sender in two groups gets both
   colours. A sender who isn't a contact yet becomes one right then; a contact's card has a Tags line.
   Mail from a mailing list counts as from its list (GitHub's notifications: each repository on its
-  own). The tags also go onto the mails on the server (IMAP keywords, as Thunderbird and Betterbird
-  keep theirs). With your first tag a tag picker comes into the bar beside the folders: only the
+  own). Your tags never leave this computer: they are on your contact cards. With your first tag a tag picker comes into the bar beside the folders: only the
   mails with that tag; New tag… and Tags… at its end. slynxsys → Programs → slynxmail → Tags renames
   them, changes colours and order, and deletes them (off the contacts and the mails too).
 - **slynxedit: suggestions as you type** (slynxsys → Programs → slynxedit, off at first), as in

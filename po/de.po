@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 09:12+0200\n"
+"POT-Creation-Date: 2026-12-14 10:12+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: German\n"
@@ -97,20 +97,20 @@ msgstr "(kein Titel)"
 #: apps/slynxsys/pages/network.c:625 apps/slynxsys/pages/programs.c:115
 #: apps/slynxsys/pages/programs.c:1467 apps/slynxsys/pages/ssh.c:843
 #: apps/slynxsys/pages/terminal.c:480 apps/slynxsys/pages/terminal.c:624
-#: lib/w_font.c:465 lib/w_text.c:957 apps/mail/main.c:1340
-#: apps/mail/main.c:1380 apps/mail/main.c:1980 apps/mail/main.c:2260
-#: apps/mail/main.c:2364 apps/mail/main.c:3014 apps/mail/main.c:3106
+#: lib/w_font.c:465 lib/w_text.c:957 apps/mail/main.c:1298
+#: apps/mail/main.c:1338 apps/mail/main.c:1937 apps/mail/main.c:2217
+#: apps/mail/main.c:2321 apps/mail/main.c:2971 apps/mail/main.c:3063
 #: apps/mail/contacts.c:262 apps/mail/contacts.c:304 apps/mail/contacts.c:330
-#: apps/mail/contacts.c:778 apps/mail/contacts.c:859 apps/mail/contacts.c:1137
-#: apps/mail/contacts.c:1860 apps/mail/contacts.c:2217
-#: apps/mail/contacts.c:2343
+#: apps/mail/contacts.c:807 apps/mail/contacts.c:888 apps/mail/contacts.c:1166
+#: apps/mail/contacts.c:1889 apps/mail/contacts.c:2246
+#: apps/mail/contacts.c:2372
 msgid "Cancel"
 msgstr "Abbrechen"
 
 #: apps/cal/year.c:714 apps/cal/year.c:726 apps/cal/year.c:904
 #: apps/keyring/main.c:432 apps/slynxsys/pages/wireguard.c:344
-#: apps/slynxsys/xkbdlg.c:214 apps/mail/main.c:1980 apps/mail/contacts.c:304
-#: apps/mail/contacts.c:1860
+#: apps/slynxsys/xkbdlg.c:214 apps/mail/main.c:1937 apps/mail/contacts.c:304
+#: apps/mail/contacts.c:1889
 msgid "Make it"
 msgstr "Anlegen"
 
@@ -166,9 +166,9 @@ msgstr "Diesen Tag"
 #: apps/slynxsys/pages/models.c:544 apps/slynxsys/pages/models.c:546
 #: apps/slynxsys/pages/programs.c:829 apps/slynxsys/pages/terminal.c:624
 #: apps/slynxsys/pages/terminal.c:626 apps/slynxsys/pages/terminal.c:700
-#: apps/slynxsys/tooldlg.c:318 apps/mail/contacts.c:778
-#: apps/mail/contacts.c:780 apps/mail/contacts.c:2217 apps/mail/contacts.c:2219
-#: apps/mail/contacts.c:2346
+#: apps/slynxsys/tooldlg.c:318 apps/mail/contacts.c:807
+#: apps/mail/contacts.c:809 apps/mail/contacts.c:2246 apps/mail/contacts.c:2248
+#: apps/mail/contacts.c:2375
 msgid "Delete"
 msgstr "Löschen"
 
@@ -179,12 +179,12 @@ msgstr "„%s“ löschen?"
 
 #: apps/cal/year.c:862 apps/cal/year.c:1191 apps/cal/year.c:1575
 #: apps/aicovesx/main.c:3397 apps/aicovesx/writewin.c:1691
-#: apps/mail/contacts.c:908
+#: apps/mail/contacts.c:937
 msgid "Edit…"
 msgstr "Bearbeiten …"
 
 #: apps/cal/year.c:863 apps/cal/year.c:1250 apps/cal/edit.c:468
-#: apps/aicovesx/main.c:3400 apps/mail/contacts.c:921
+#: apps/aicovesx/main.c:3400 apps/mail/contacts.c:950
 #, c-format
 msgid "Delete…"
 msgstr "Löschen…"
@@ -319,7 +319,7 @@ msgid "Import the dates of “%s” as a new list?"
 msgstr "Die Termine aus „%s“ als neue Liste importieren?"
 
 #: apps/cal/year.c:1340 apps/cal/year.c:1341 apps/aicovesx/writewin.c:1414
-#: apps/aicovesx/writewin.c:1446 apps/mail/contacts.c:1139
+#: apps/aicovesx/writewin.c:1446 apps/mail/contacts.c:1168
 msgid "Import"
 msgstr "Importieren"
 
@@ -442,7 +442,7 @@ msgstr "Letzter Tag"
 msgid "Repeats"
 msgstr "Wiederholt sich"
 
-#: apps/cal/edit.c:425 apps/mail/contacts.c:1272 apps/mail/contacts.c:2249
+#: apps/cal/edit.c:425 apps/mail/contacts.c:1301 apps/mail/contacts.c:2278
 msgid "Note"
 msgstr "Notiz"
 
@@ -499,8 +499,8 @@ msgstr "Jahre zählen (Geburtstage, Jahrestage): „Anna (36)“"
 #: apps/slynxsys/pages/appearance.c:1877 apps/slynxsys/pages/vault.c:543
 #: apps/slynxsys/pages/models.c:1384 apps/slynxsys/pages/programs.c:903
 #: apps/slynxsys/pages/terminal.c:480 apps/slynxsys/pages/updates.c:645
-#: apps/slynxsys/tooldlg.c:321 apps/slynxsys/xkbdlg.c:134 apps/mail/main.c:3102
-#: apps/mail/contacts.c:2341
+#: apps/slynxsys/tooldlg.c:321 apps/slynxsys/xkbdlg.c:134 apps/mail/main.c:3059
+#: apps/mail/contacts.c:2370
 msgid "Save"
 msgstr "Speichern"
 
@@ -537,7 +537,7 @@ msgstr "Nicht geschrieben: kein Passwort."
 msgid "Stopped: the stick is half written."
 msgstr "Abgebrochen: der Stick ist halb beschrieben."
 
-#: apps/disk/main.c:272 apps/keyring/polagent.c:219 apps/mail/main.c:2925
+#: apps/disk/main.c:272 apps/keyring/polagent.c:219 apps/mail/main.c:2882
 msgid "Checking…"
 msgstr "Prüfe …"
 
@@ -623,7 +623,7 @@ msgstr "Wählen…"
 msgid "Stick"
 msgstr "Stick"
 
-#: apps/disk/main.c:511 apps/mail/main.c:3424
+#: apps/disk/main.c:511 apps/mail/main.c:3381
 msgid "Write…"
 msgstr "Schreiben …"
 
@@ -875,8 +875,8 @@ msgstr "sein Name"
 #: apps/slynxsys/pages/network.c:605 apps/slynxsys/pages/programs.c:822
 #: apps/slynxsys/pages/remote.c:404 apps/slynxsys/pages/updates.c:726
 #: apps/slynxsys/pages/wireguard.c:333 apps/slynxsys/sshkeygen.c:867
-#: apps/slynxsys/tooldlg.c:253 apps/slynxsys/xkbdlg.c:210 apps/mail/main.c:3050
-#: apps/mail/contacts.c:1578 apps/mail/contacts.c:2248
+#: apps/slynxsys/tooldlg.c:253 apps/slynxsys/xkbdlg.c:210 apps/mail/main.c:3007
+#: apps/mail/contacts.c:1607 apps/mail/contacts.c:2277
 msgid "Name"
 msgstr "Name"
 
@@ -894,7 +894,7 @@ msgstr "Bild"
 #: apps/aicovesx/picwin.c:170 apps/files/archive.c:547
 #: apps/slynxsys/pages/appearance.c:2091 apps/slynxsys/pages/appearance.c:2094
 #: apps/slynxsys/pages/programs.c:1134 apps/slynxsys/pages/programs.c:1829
-#: apps/mail/contacts.c:1813 apps/mail/contacts.c:2333
+#: apps/mail/contacts.c:1842 apps/mail/contacts.c:2362
 msgid "None"
 msgstr "Keine"
 
@@ -1320,7 +1320,7 @@ msgstr "Freitag"
 msgid "Saturday"
 msgstr "Samstag"
 
-#: apps/aicovesx/jobwin.c:755 apps/mail/main.c:588 apps/mail/main.c:589
+#: apps/aicovesx/jobwin.c:755 apps/mail/main.c:546 apps/mail/main.c:547
 msgid "Date"
 msgstr "Datum"
 
@@ -1973,7 +1973,7 @@ msgstr "%s (Kopie)"
 #: apps/aicovesx/main.c:3332 apps/files/sums.c:231
 #: apps/slynxsys/pages/docs.c:910 apps/slynxsys/pages/keyring.c:375
 #: apps/slynxsys/pages/keyring.c:675 apps/slynxsys/pages/programs.c:903
-#: apps/term/term.c:3112 apps/mail/main.c:1309
+#: apps/term/term.c:3112 apps/mail/main.c:1267
 msgid "Copy"
 msgstr "Kopieren"
 
@@ -3035,7 +3035,7 @@ msgstr "Neues Projekt…"
 
 #: apps/aicovesx/writewin.c:1093 apps/slynxsys/pages/appearance.c:1673
 #: apps/slynxsys/pages/appearance.c:2174 apps/slynxsys/pages/vault.c:800
-#: apps/slynxsys/pages/terminal.c:698 apps/mail/contacts.c:1571
+#: apps/slynxsys/pages/terminal.c:698 apps/mail/contacts.c:1600
 msgid "Import…"
 msgstr "Importieren …"
 
@@ -4054,7 +4054,7 @@ msgstr "Alle"
 msgid "Replace…"
 msgstr "Ersetzen …"
 
-#: apps/vault/import.c:119 apps/mail/contacts.c:1041
+#: apps/vault/import.c:119 apps/mail/contacts.c:1070
 #, c-format
 msgid "Import %d"
 msgid_plural "Import %d"
@@ -4172,8 +4172,8 @@ msgid "That file couldn't be read."
 msgstr "Diese Datei konnte nicht gelesen werden."
 
 #: apps/vault/import.c:429 apps/vault/import.c:606
-#: apps/slynxsys/pages/terminal.c:568 apps/mail/contacts.c:996
-#: apps/mail/contacts.c:1239
+#: apps/slynxsys/pages/terminal.c:568 apps/mail/contacts.c:1025
+#: apps/mail/contacts.c:1268
 msgid "millerSX isn't there to choose a file."
 msgstr "millerSX ist nicht da, um eine Datei zu wählen."
 
@@ -4197,8 +4197,8 @@ msgstr "Aus einem slynxvault-Export importieren"
 #: apps/files/main.c:3417 apps/files/main.c:4222 apps/files/main.c:4233
 #: apps/files/openwith.c:62 apps/files/openwith.c:153
 #: apps/slynxsys/pages/vault.c:789 apps/slynxsys/pages/tools.c:189
-#: apps/slynxsys/pages/web.c:143 apps/mail/main.c:1340 apps/mail/main.c:1380
-#: apps/mail/contacts.c:262 apps/mail/contacts.c:1587
+#: apps/slynxsys/pages/web.c:143 apps/mail/main.c:1298 apps/mail/main.c:1338
+#: apps/mail/contacts.c:262 apps/mail/contacts.c:1616
 msgid "Open"
 msgstr "Öffnen"
 
@@ -4303,8 +4303,8 @@ msgstr "Entpacken"
 #: apps/files/archive.c:317 apps/files/archive.c:853 apps/keyring/nmagent.c:123
 #: apps/slynxsys/pages/keyring.c:677 apps/slynxsys/pages/vault.c:402
 #: apps/slynxsys/pages/vault.c:536 apps/slynxsys/pages/network.c:609
-#: apps/mail/main.c:2366 apps/mail/main.c:3066 apps/mail/main.c:3079
-#: apps/mail/contacts.c:1584
+#: apps/mail/main.c:2323 apps/mail/main.c:3023 apps/mail/main.c:3036
+#: apps/mail/contacts.c:1613
 msgid "Password"
 msgstr "Passwort"
 
@@ -4439,7 +4439,7 @@ msgstr "keins: ein normales zip"
 msgid "Repeat"
 msgstr "Wiederholen"
 
-#: apps/files/archive.c:863 apps/mail/main.c:3057 apps/mail/main.c:3073
+#: apps/files/archive.c:863 apps/mail/main.c:3014 apps/mail/main.c:3030
 msgid "Encryption"
 msgstr "Verschlüsselung"
 
@@ -4685,16 +4685,16 @@ msgid_plural "Trash: %d items (right click: Empty trash…)"
 msgstr[0] "Papierkorb: %d Eintrag (Rechtsklick: Papierkorb leeren …)"
 msgstr[1] "Papierkorb: %d Einträge (Rechtsklick: Papierkorb leeren …)"
 
-#: apps/files/main.c:180 apps/mail/main.c:2215
+#: apps/files/main.c:180 apps/mail/main.c:2172
 msgid "Trash: empty"
 msgstr "Papierkorb: leer"
 
-#: apps/files/main.c:221 apps/mail/main.c:2286
+#: apps/files/main.c:221 apps/mail/main.c:2243
 msgid "Open the trash"
 msgstr "Papierkorb öffnen"
 
 #: apps/files/main.c:222 apps/files/main.c:1392 apps/files/main.c:4307
-#: apps/mail/main.c:2287
+#: apps/mail/main.c:2244
 msgid "Empty trash…"
 msgstr "Papierkorb leeren …"
 
@@ -4785,7 +4785,7 @@ msgstr ""
 #: apps/mount/mount.c:597 apps/slynxsys/pages/network.c:120
 #: apps/slynxsys/pages/network.c:387 apps/slynxsys/pages/network.c:401
 #: apps/slynxsys/pages/network.c:610 apps/slynxsys/pages/network.c:624
-#: apps/slynxsys/pages/network.c:635 apps/mail/main.c:2364
+#: apps/slynxsys/pages/network.c:635 apps/mail/main.c:2321
 msgid "Connect"
 msgstr "Verbinden"
 
@@ -5409,8 +5409,8 @@ msgstr "Ein Ordner oder eine Datei, dann Eingabe"
 
 #: apps/files/main.c:4261 apps/slynxsys/pages/aihelp.c:356
 #: apps/slynxsys/pages/network.c:90 apps/slynxsys/pages/network.c:695
-#: apps/slynxsys/pages/pages.c:77 apps/mail/main.c:1551
-#: apps/mail/contacts.c:1560
+#: apps/slynxsys/pages/pages.c:77 apps/mail/main.c:1509
+#: apps/mail/contacts.c:1589
 msgid "Search"
 msgstr "Suchen"
 
@@ -5619,11 +5619,11 @@ msgid "Skip"
 msgstr "Überspringen"
 
 #: apps/files/ops.c:722 apps/files/ops.c:723 apps/files/trash.c:421
-#: apps/mail/contacts.c:1462
+#: apps/mail/contacts.c:1491
 msgid "Keep both"
 msgstr "Beide behalten"
 
-#: apps/files/ops.c:723 apps/mail/contacts.c:1465
+#: apps/files/ops.c:723 apps/mail/contacts.c:1494
 msgid "Merge"
 msgstr "Zusammenführen"
 
@@ -6397,8 +6397,8 @@ msgid_plural "Delete all %d items in the trash for good?"
 msgstr[0] "Den %d Eintrag im Papierkorb endgültig löschen?"
 msgstr[1] "Alle %d Einträge im Papierkorb endgültig löschen?"
 
-#: apps/files/trash.c:506 apps/files/trash.c:507 apps/mail/main.c:2260
-#: apps/mail/main.c:2263
+#: apps/files/trash.c:506 apps/files/trash.c:507 apps/mail/main.c:2217
+#: apps/mail/main.c:2220
 msgid "Empty trash"
 msgstr "Papierkorb leeren"
 
@@ -7280,8 +7280,8 @@ msgstr "tun (üblich)"
 
 #: apps/slynxsys/conndlg.c:55 apps/slynxsys/pages/pages.c:108
 #: apps/slynxsys/pages/remote.c:500 apps/slynxsys/pages/web.c:635
-#: apps/slynxsys/pages/wireguard.c:428 apps/mail/main.c:3054
-#: apps/mail/main.c:3070
+#: apps/slynxsys/pages/wireguard.c:428 apps/mail/main.c:3011
+#: apps/mail/main.c:3027
 msgid "Server"
 msgstr "Server"
 
@@ -7292,7 +7292,7 @@ msgstr "vpn.example.com (mehrere: a, b)"
 #. TRANSLATORS: the port the SSH server listens on
 #: apps/slynxsys/conndlg.c:56 apps/slynxsys/pages/firewall.c:313
 #: apps/slynxsys/pages/ports.c:253 apps/slynxsys/pages/remote.c:407
-#: apps/slynxsys/pages/ssh.c:228 apps/mail/main.c:3055 apps/mail/main.c:3071
+#: apps/slynxsys/pages/ssh.c:228 apps/mail/main.c:3012 apps/mail/main.c:3028
 msgid "Port"
 msgstr "Port"
 
@@ -7324,7 +7324,7 @@ msgstr "Dein Zertifikat"
 msgid "Your key"
 msgstr "Dein Schlüssel"
 
-#: apps/slynxsys/conndlg.c:62 apps/mail/main.c:3062 apps/mail/main.c:3075
+#: apps/slynxsys/conndlg.c:62 apps/mail/main.c:3019 apps/mail/main.c:3032
 msgid "User name"
 msgstr "Benutzername"
 
@@ -7368,8 +7368,8 @@ msgstr "Gerät"
 #: apps/slynxsys/pages/keyring.c:681 apps/slynxsys/pages/vault.c:406
 #: apps/slynxsys/pages/vault.c:540 apps/slynxsys/pages/remote.c:405
 #: apps/slynxsys/pages/wireguard.c:334 apps/slynxsys/pages/wireguard.c:338
-#: apps/slynxsys/tooldlg.c:284 apps/mail/main.c:3052 apps/mail/contacts.c:1270
-#: apps/mail/contacts.c:2271
+#: apps/slynxsys/tooldlg.c:284 apps/mail/main.c:3009 apps/mail/contacts.c:1299
+#: apps/mail/contacts.c:2300
 msgid "Address"
 msgstr "Adresse"
 
@@ -8518,7 +8518,7 @@ msgstr ""
 #: apps/slynxsys/pages/input.c:527 apps/slynxsys/pages/ssh.c:356
 #: apps/slynxsys/pages/ssh.c:373 apps/slynxsys/pages/ssh.c:882
 #: apps/slynxsys/pages/ssh.c:1082 apps/slynxsys/pages/ssh.c:1117
-#: apps/mail/main.c:3014
+#: apps/mail/main.c:2971
 msgid "Remove"
 msgstr "Entfernen"
 
@@ -10037,7 +10037,7 @@ msgstr "Deine Passwörter. Das Master-Passwort öffnet sie."
 msgid "Find… (name, user, site)"
 msgstr "Suchen … (Name, Benutzer, Seite)"
 
-#: apps/slynxsys/pages/vault.c:800 apps/mail/contacts.c:1568
+#: apps/slynxsys/pages/vault.c:800 apps/mail/contacts.c:1597
 msgid "New…"
 msgstr "Neu …"
 
@@ -11093,8 +11093,8 @@ msgstr "Koppeln"
 msgid "Unblock"
 msgstr "Entsperren"
 
-#: apps/slynxsys/pages/network.c:121 apps/mail/contacts.c:859
-#: apps/mail/contacts.c:862
+#: apps/slynxsys/pages/network.c:121 apps/mail/contacts.c:888
+#: apps/mail/contacts.c:891
 msgid "Block"
 msgstr "Sperren"
 
@@ -12187,8 +12187,8 @@ msgstr ""
 msgid "Two tags are called %s."
 msgstr "Zwei Tags heißen %s."
 
-#: apps/slynxsys/pages/programs.c:783 apps/mail/main.c:1969
-#: apps/mail/contacts.c:1840
+#: apps/slynxsys/pages/programs.c:783 apps/mail/main.c:1926
+#: apps/mail/contacts.c:1869
 msgid "Couldn't save the tags (~/.config/slynx/tags)."
 msgstr "Die Tags ließen sich nicht speichern (~/.config/slynx/tags)."
 
@@ -12245,7 +12245,7 @@ msgstr "Nur von Leuten, denen ich geschrieben habe"
 msgid "Tell me"
 msgstr "Bescheid geben"
 
-#: apps/slynxsys/pages/programs.c:815 apps/mail/contacts.c:2332
+#: apps/slynxsys/pages/programs.c:815 apps/mail/contacts.c:2361
 msgid "Tags"
 msgstr "Tags"
 
@@ -12259,8 +12259,8 @@ msgstr ""
 "dieser Reihenfolge zuerst. Die Tags eines Kontakts (seine Karte) taggen "
 "seine Mails von selbst. Löschen nimmt einen von den Kontakten und den Mails."
 
-#: apps/slynxsys/pages/programs.c:843 apps/mail/main.c:1981
-#: apps/mail/contacts.c:1861
+#: apps/slynxsys/pages/programs.c:843 apps/mail/main.c:1938
+#: apps/mail/contacts.c:1890
 msgid "New tag"
 msgstr "Neuer Tag"
 
@@ -12367,7 +12367,7 @@ msgstr "Ein Spruch (fortune)"
 msgid "The MOTD (/etc/motd)"
 msgstr "Die MOTD (/etc/motd)"
 
-#: apps/slynxsys/pages/programs.c:988 apps/mail/main.c:588 apps/mail/main.c:589
+#: apps/slynxsys/pages/programs.c:988 apps/mail/main.c:546 apps/mail/main.c:547
 msgid "From"
 msgstr "Woher"
 
@@ -12493,7 +12493,7 @@ msgstr "die der Region"
 msgid "Fetch now"
 msgstr "Jetzt holen"
 
-#: apps/slynxsys/pages/programs.c:1142 apps/mail/contacts.c:1659
+#: apps/slynxsys/pages/programs.c:1142 apps/mail/contacts.c:1688
 msgid "Country"
 msgstr "Land"
 
@@ -12735,7 +12735,7 @@ msgid "Remember copied texts"
 msgstr "Kopierte Texte merken"
 
 #: apps/slynxsys/pages/programs.c:1904 apps/slynxsys/pages/terminal.c:822
-#: apps/mail/main.c:1622
+#: apps/mail/main.c:1580
 msgid "Keep"
 msgstr "Behalten"
 
@@ -13006,7 +13006,7 @@ msgstr "Drehung"
 msgid "XRandR shows no connected screen here."
 msgstr "XRandR zeigt hier keinen angeschlossenen Bildschirm."
 
-#: apps/slynxsys/pages/screen.c:646 apps/mail/main.c:1711
+#: apps/slynxsys/pages/screen.c:646 apps/mail/main.c:1669
 msgid "Keep it"
 msgstr "Behalten"
 
@@ -15665,7 +15665,7 @@ msgstr "Wissenschaft"
 msgid "Other"
 msgstr "Sonstiges"
 
-#: lib/ask.c:176 apps/mail/main.c:3085
+#: lib/ask.c:176 apps/mail/main.c:3042
 msgid "Show or hide the password"
 msgstr "Passwort zeigen oder verbergen"
 
@@ -15848,7 +15848,7 @@ msgid_plural "%d mails."
 msgstr[0] "%d Mail."
 msgstr[1] "%d Mails."
 
-#: apps/mail/main.c:244 apps/mail/main.c:1738 apps/mail/imap.c:579
+#: apps/mail/main.c:244 apps/mail/main.c:1696 apps/mail/imap.c:578
 msgid "Inbox"
 msgstr "Posteingang"
 
@@ -15876,81 +15876,81 @@ msgstr "Alle Postfächer"
 msgid "All folders"
 msgstr "Alle Ordner"
 
-#: apps/mail/main.c:340 apps/mail/main.c:2011
+#: apps/mail/main.c:340 apps/mail/main.c:1968
 msgid "Every tag"
 msgstr "Jeder Tag"
 
-#: apps/mail/main.c:588
+#: apps/mail/main.c:546
 msgid "Mailbox"
 msgstr "Postfach"
 
-#: apps/mail/main.c:588 apps/mail/main.c:589
+#: apps/mail/main.c:546 apps/mail/main.c:547
 msgid "Subject"
 msgstr "Betreff"
 
-#: apps/mail/main.c:603 apps/mail/main.c:714 apps/mail/main.c:1130
-#: apps/mail/main.c:1138
+#: apps/mail/main.c:561 apps/mail/main.c:672 apps/mail/main.c:1088
+#: apps/mail/main.c:1096
 msgid "(no subject)"
 msgstr "(kein Betreff)"
 
-#: apps/mail/main.c:617
+#: apps/mail/main.c:575
 msgid "Important (star)"
 msgstr "Wichtig (Stern)"
 
-#: apps/mail/main.c:617
+#: apps/mail/main.c:575
 msgid "Spam: delete it, and its sender's mail from now on"
 msgstr "Spam: löschen, und ab jetzt die Mail dieses Absenders"
 
-#: apps/mail/main.c:618
+#: apps/mail/main.c:576
 msgid "Trash it"
 msgstr "In den Papierkorb"
 
-#: apps/mail/main.c:719 apps/mail/main.c:733 apps/mail/main.c:1140
+#: apps/mail/main.c:677 apps/mail/main.c:691 apps/mail/main.c:1098
 #: apps/mail/compose.c:965 apps/mail/compose.c:1004
 msgid "From:"
 msgstr "Von:"
 
-#: apps/mail/main.c:719 apps/mail/main.c:736 apps/mail/main.c:1148
+#: apps/mail/main.c:677 apps/mail/main.c:694 apps/mail/main.c:1106
 #: apps/mail/compose.c:1004
 msgid "Date:"
 msgstr "Datum:"
 
-#: apps/mail/main.c:721
+#: apps/mail/main.c:679
 msgid "Loading…"
 msgstr "Wird geladen …"
 
-#: apps/mail/main.c:733 apps/mail/main.c:1144 apps/mail/compose.c:967
+#: apps/mail/main.c:691 apps/mail/main.c:1102 apps/mail/compose.c:967
 #: apps/mail/compose.c:1004
 msgid "To:"
 msgstr "An:"
 
-#: apps/mail/main.c:735 apps/mail/compose.c:969
+#: apps/mail/main.c:693 apps/mail/compose.c:969
 msgid "Cc:"
 msgstr "Cc:"
 
-#: apps/mail/main.c:751
+#: apps/mail/main.c:709
 msgid "Save into Downloads"
 msgstr "In Downloads speichern"
 
-#: apps/mail/main.c:757
+#: apps/mail/main.c:715
 msgid "(no text)"
 msgstr "(kein Text)"
 
-#: apps/mail/main.c:815
+#: apps/mail/main.c:773
 #, c-format
 msgid "Saved in Downloads: %s"
 msgstr "In Downloads gespeichert: %s"
 
-#: apps/mail/main.c:817
+#: apps/mail/main.c:775
 #, c-format
 msgid "Couldn't save it in %s."
 msgstr "Konnte nicht in %s gespeichert werden."
 
-#: apps/mail/main.c:952 apps/mail/main.c:1109
+#: apps/mail/main.c:910 apps/mail/main.c:1067
 msgid "Couldn't make a copy to open."
 msgstr "Konnte keine Kopie zum Öffnen anlegen."
 
-#: apps/mail/main.c:971
+#: apps/mail/main.c:929
 #, c-format
 msgid ""
 "“%s” is a program or a script (%s): slynxmail doesn't open those. Save it "
@@ -15959,47 +15959,47 @@ msgstr ""
 "„%s“ ist ein Programm oder Skript (%s): so etwas öffnet slynxmail nicht. "
 "Speichere es in Downloads, wenn du ihm traust."
 
-#: apps/mail/main.c:978
+#: apps/mail/main.c:936
 #, c-format
 msgid "“%s” is really %s: opened as that."
 msgstr "„%s“ ist in Wahrheit %s: so geöffnet."
 
-#: apps/mail/main.c:997
+#: apps/mail/main.c:955
 #, c-format
 msgid "No program here opens %s. Save it into Downloads (⤓)."
 msgstr "Kein Programm hier öffnet %s. Speichere es in Downloads (⤓)."
 
-#: apps/mail/main.c:1173
+#: apps/mail/main.c:1131
 msgid "As HTML needs Firefox (or Chromium, slynxsys → Programs → slynxmail)."
 msgstr ""
 "Als HTML braucht Firefox (oder Chromium, slynxsys → Programme → slynxmail)."
 
-#: apps/mail/main.c:1288
+#: apps/mail/main.c:1246
 #, c-format
 msgid "Write to %s"
 msgstr "An %s schreiben"
 
-#: apps/mail/main.c:1290
+#: apps/mail/main.c:1248
 msgid "The contact…"
 msgstr "Der Kontakt …"
 
-#: apps/mail/main.c:1290
+#: apps/mail/main.c:1248
 msgid "Add to contacts…"
 msgstr "Zu den Kontakten …"
 
-#: apps/mail/main.c:1291
+#: apps/mail/main.c:1249
 msgid "Copy address"
 msgstr "Adresse kopieren"
 
-#: apps/mail/main.c:1309
+#: apps/mail/main.c:1267
 msgid "Copy link"
 msgstr "Link kopieren"
 
-#: apps/mail/main.c:1337 apps/mail/main.c:1377
+#: apps/mail/main.c:1295 apps/mail/main.c:1335
 msgid "Open in your browser?"
 msgstr "In deinem Browser öffnen?"
 
-#: apps/mail/main.c:1338 apps/mail/main.c:1378
+#: apps/mail/main.c:1296 apps/mail/main.c:1336
 msgid ""
 "\n"
 "\n"
@@ -16011,7 +16011,7 @@ msgstr ""
 "Vorsicht: vor dem Namen steht etwas (ein Benutzer und @): der Name ist das, "
 "was danach kommt."
 
-#: apps/mail/main.c:1339 apps/mail/main.c:1379
+#: apps/mail/main.c:1297 apps/mail/main.c:1337
 msgid ""
 "\n"
 "\n"
@@ -16021,23 +16021,23 @@ msgstr ""
 "\n"
 "Vorsicht: Buchstaben aus anderen Alphabeten im Namen. Schau ihn dir genau an."
 
-#: apps/mail/main.c:1347 apps/mail/main.c:1381
+#: apps/mail/main.c:1305 apps/mail/main.c:1339
 msgid "A link from a mail"
 msgstr "Ein Link aus einer Mail"
 
-#: apps/mail/main.c:1482
+#: apps/mail/main.c:1440
 msgid "its mail into Junk"
 msgstr "seine Mail in Junk"
 
-#: apps/mail/main.c:1483
+#: apps/mail/main.c:1441
 msgid "deleted as it comes"
 msgstr "gelöscht, sobald sie kommt"
 
-#: apps/mail/main.c:1489
+#: apps/mail/main.c:1447
 msgid "Off the list"
 msgstr "Von der Liste"
 
-#: apps/mail/main.c:1493
+#: apps/mail/main.c:1451
 #, c-format
 msgid ""
 "%d entry. Spam (⊘) puts a sender here: the address, and its domain for Junk."
@@ -16051,19 +16051,19 @@ msgstr[1] ""
 "%d Einträge. Spam (⊘) setzt einen Absender hierher: die Adresse, und seine "
 "Domain für Junk."
 
-#: apps/mail/main.c:1549
+#: apps/mail/main.c:1507
 msgid "Spam list"
 msgstr "Spam-Liste"
 
-#: apps/mail/main.c:1557
+#: apps/mail/main.c:1515
 msgid "Sender"
 msgstr "Absender"
 
-#: apps/mail/main.c:1557
+#: apps/mail/main.c:1515
 msgid "What happens"
 msgstr "Was passiert"
 
-#: apps/mail/main.c:1619
+#: apps/mail/main.c:1577
 #, c-format
 msgid ""
 "Delete this mail for good? It's gone on the server, no trash in between."
@@ -16077,42 +16077,42 @@ msgstr[1] ""
 "Diese %d Mails endgültig löschen? Sie sind auch auf dem Server weg, ohne "
 "Papierkorb dazwischen."
 
-#: apps/mail/main.c:1622 apps/mail/main.c:1625
+#: apps/mail/main.c:1580 apps/mail/main.c:1583
 msgid "Delete now"
 msgstr "Jetzt löschen"
 
-#: apps/mail/main.c:1706
+#: apps/mail/main.c:1664
 msgid "This mail is starred (important). Spam all the same, and delete it?"
 msgstr "Diese Mail hat einen Stern (wichtig). Trotzdem Spam, und löschen?"
 
-#: apps/mail/main.c:1707
+#: apps/mail/main.c:1665
 msgid "This mail is starred (important). Delete it all the same?"
 msgstr "Diese Mail hat einen Stern (wichtig). Trotzdem löschen?"
 
-#: apps/mail/main.c:1709
+#: apps/mail/main.c:1667
 #, c-format
 msgid "%d of them is starred (important). Delete it too?"
 msgid_plural "%d of them are starred (important). Delete those too?"
 msgstr[0] "%d davon hat einen Stern (wichtig). Die auch löschen?"
 msgstr[1] "%d davon haben einen Stern (wichtig). Die auch löschen?"
 
-#: apps/mail/main.c:1711
+#: apps/mail/main.c:1669
 msgid "Keep them"
 msgstr "Behalten"
 
-#: apps/mail/main.c:1711
+#: apps/mail/main.c:1669
 msgid "Delete it"
 msgstr "Löschen"
 
-#: apps/mail/main.c:1711
+#: apps/mail/main.c:1669
 msgid "Delete them too"
 msgstr "Die auch löschen"
 
-#: apps/mail/main.c:1714
+#: apps/mail/main.c:1672
 msgid "Starred"
 msgstr "Mit Stern"
 
-#: apps/mail/main.c:1865
+#: apps/mail/main.c:1823
 #, c-format
 msgid ""
 "%s is spam now: its mail is deleted as it comes; other mail from %s goes "
@@ -16121,7 +16121,7 @@ msgstr ""
 "%s ist jetzt Spam: seine Mail wird gelöscht, sobald sie kommt; andere Mail "
 "von %s kommt in Junk."
 
-#: apps/mail/main.c:1868
+#: apps/mail/main.c:1826
 #, c-format
 msgid ""
 "%s is spam now: its mail is deleted as it comes (only this address: %s is "
@@ -16130,47 +16130,47 @@ msgstr ""
 "%s ist jetzt Spam: seine Mail wird gelöscht, sobald sie kommt (nur diese "
 "Adresse: %s bleibt)."
 
-#: apps/mail/main.c:1871
+#: apps/mail/main.c:1829
 #, c-format
 msgid "%s is spam now: deleted, and so is all mail from it from now on."
 msgstr "%s ist jetzt Spam: gelöscht, und ab jetzt auch jede Mail von dort."
 
-#: apps/mail/main.c:1873
+#: apps/mail/main.c:1831
 #, c-format
 msgid "%d sender is spam now."
 msgid_plural "%d senders are spam now."
 msgstr[0] "%d Absender ist jetzt Spam."
 msgstr[1] "%d Absender sind jetzt Spam."
 
-#: apps/mail/main.c:1876
+#: apps/mail/main.c:1834
 #, c-format
 msgid "%d mail into the archive."
 msgid_plural "%d mails into the archive."
 msgstr[0] "%d Mail ins Archiv."
 msgstr[1] "%d Mails ins Archiv."
 
-#: apps/mail/main.c:1878
+#: apps/mail/main.c:1836
 #, c-format
 msgid "%d mail deleted."
 msgid_plural "%d mails deleted."
 msgstr[0] "%d Mail gelöscht."
 msgstr[1] "%d Mails gelöscht."
 
-#: apps/mail/main.c:1880
+#: apps/mail/main.c:1838
 #, c-format
 msgid "%d mail in the trash."
 msgid_plural "%d mails in the trash."
 msgstr[0] "%d Mail im Papierkorb."
 msgstr[1] "%d Mails im Papierkorb."
 
-#: apps/mail/main.c:1882
+#: apps/mail/main.c:1840
 #, c-format
 msgid "%d mail back in %s."
 msgid_plural "%d mails back in %s."
 msgstr[0] "%d Mail wieder in %s."
 msgstr[1] "%d Mails wieder in %s."
 
-#: apps/mail/main.c:1981 apps/mail/contacts.c:1861
+#: apps/mail/main.c:1938 apps/mail/contacts.c:1890
 msgid ""
 "Its name (its colour comes by itself; slynxsys → Programs → slynxmail "
 "changes it):"
@@ -16178,135 +16178,135 @@ msgstr ""
 "Sein Name (die Farbe kommt von selbst; slynxsys → Programme → slynxmail "
 "ändert sie):"
 
-#: apps/mail/main.c:2017 apps/mail/main.c:2040 apps/mail/contacts.c:1879
+#: apps/mail/main.c:1974 apps/mail/main.c:1997 apps/mail/contacts.c:1908
 msgid "New tag…"
 msgstr "Neuer Tag…"
 
-#: apps/mail/main.c:2018
+#: apps/mail/main.c:1975
 msgid "Tags…"
 msgstr "Tags…"
 
-#: apps/mail/main.c:2041
+#: apps/mail/main.c:1998
 msgid "Tag"
 msgstr "Tag"
 
-#: apps/mail/main.c:2061
+#: apps/mail/main.c:2018
 msgid "Reply\tCtrl+R"
 msgstr "Antworten\tStrg+R"
 
-#: apps/mail/main.c:2062
+#: apps/mail/main.c:2019
 msgid "Reply all\tCtrl+Shift+R"
 msgstr "Allen antworten\tStrg+Umschalt+R"
 
-#: apps/mail/main.c:2063
+#: apps/mail/main.c:2020
 msgid "Forward\tCtrl+L"
 msgstr "Weiterleiten\tStrg+L"
 
-#: apps/mail/main.c:2064
+#: apps/mail/main.c:2021
 msgid "Source in slynxedit"
 msgstr "Quelltext in slynxedit"
 
-#: apps/mail/main.c:2073
+#: apps/mail/main.c:2030
 #, c-format
 msgid "Back to %s"
 msgstr "Zurück nach %s"
 
-#: apps/mail/main.c:2078
+#: apps/mail/main.c:2035
 msgid "Not important any more"
 msgstr "Nicht mehr wichtig"
 
-#: apps/mail/main.c:2078
+#: apps/mail/main.c:2035
 msgid "Important ★"
 msgstr "Wichtig ★"
 
-#: apps/mail/main.c:2081
+#: apps/mail/main.c:2038
 msgid "Mark as read"
 msgstr "Als gelesen markieren"
 
-#: apps/mail/main.c:2081
+#: apps/mail/main.c:2038
 msgid "Mark them as read"
 msgstr "Als gelesen markieren"
 
-#: apps/mail/main.c:2083
+#: apps/mail/main.c:2040
 msgid "Mark as unread"
 msgstr "Als ungelesen markieren"
 
-#: apps/mail/main.c:2083
+#: apps/mail/main.c:2040
 msgid "Mark them as unread"
 msgstr "Als ungelesen markieren"
 
-#: apps/mail/main.c:2085
+#: apps/mail/main.c:2042
 msgid "Archive\tA"
 msgstr "Archivieren\tA"
 
-#: apps/mail/main.c:2087
+#: apps/mail/main.c:2044
 #, c-format
 msgid "Archive %d mail\tA"
 msgid_plural "Archive %d mails\tA"
 msgstr[0] "%d Mail archivieren\tA"
 msgstr[1] "%d Mails archivieren\tA"
 
-#: apps/mail/main.c:2091
+#: apps/mail/main.c:2048
 msgid "Trash it\tDel"
 msgstr "In den Papierkorb\tEntf"
 
-#: apps/mail/main.c:2093
+#: apps/mail/main.c:2050
 #, c-format
 msgid "Trash %d mail\tDel"
 msgid_plural "Trash %d mails\tDel"
 msgstr[0] "%d Mail in den Papierkorb\tEntf"
 msgstr[1] "%d Mails in den Papierkorb\tEntf"
 
-#: apps/mail/main.c:2097
+#: apps/mail/main.c:2054
 msgid "Delete now\tShift+Del"
 msgstr "Jetzt löschen\tUmschalt+Entf"
 
-#: apps/mail/main.c:2099
+#: apps/mail/main.c:2056
 #, c-format
 msgid "Delete %d mail now\tShift+Del"
 msgid_plural "Delete %d mails now\tShift+Del"
 msgstr[0] "%d Mail jetzt löschen\tUmschalt+Entf"
 msgstr[1] "%d Mails jetzt löschen\tUmschalt+Entf"
 
-#: apps/mail/main.c:2102
+#: apps/mail/main.c:2059
 msgid "Spam: delete it, and all mail from this sender from now on"
 msgstr "Spam: löschen, und ab jetzt jede Mail von diesem Absender"
 
-#: apps/mail/main.c:2103
+#: apps/mail/main.c:2060
 msgid "Spam: delete them, and all mail from these senders from now on"
 msgstr "Spam: löschen, und ab jetzt jede Mail von diesen Absendern"
 
-#: apps/mail/main.c:2212
+#: apps/mail/main.c:2169
 #, c-format
 msgid "Trash: %d mail (right click: Empty trash…)"
 msgid_plural "Trash: %d mails (right click: Empty trash…)"
 msgstr[0] "Papierkorb: %d Mail (Rechtsklick: Papierkorb leeren …)"
 msgstr[1] "Papierkorb: %d Mails (Rechtsklick: Papierkorb leeren …)"
 
-#: apps/mail/main.c:2242
+#: apps/mail/main.c:2199
 msgid "Emptying the Trash…"
 msgstr "Papierkorb wird geleert …"
 
-#: apps/mail/main.c:2257
+#: apps/mail/main.c:2214
 #, c-format
 msgid " %d starred one stays."
 msgid_plural " %d starred ones stay."
 msgstr[0] " %d mit Stern bleibt."
 msgstr[1] " %d mit Stern bleiben."
 
-#: apps/mail/main.c:2258
+#: apps/mail/main.c:2215
 #, c-format
 msgid "Delete %d mail in the Trash for good?%s"
 msgid_plural "Delete %d mails in the Trash for good?%s"
 msgstr[0] "%d Mail im Papierkorb endgültig löschen?%s"
 msgstr[1] "%d Mails im Papierkorb endgültig löschen?%s"
 
-#: apps/mail/main.c:2323
+#: apps/mail/main.c:2280
 #, c-format
 msgid "%s: no password in the keyring (Mailboxes ▾ → %s)"
 msgstr "%s: kein Passwort im Schlüsselbund (Postfächer ▾ → %s)"
 
-#: apps/mail/main.c:2361
+#: apps/mail/main.c:2318
 #, c-format
 msgid ""
 "The password for %s:\n"
@@ -16315,35 +16315,35 @@ msgstr ""
 "Das Passwort für %s:\n"
 "%s auf %s"
 
-#: apps/mail/main.c:2452
+#: apps/mail/main.c:2409
 #, c-format
 msgid "New mail from %s"
 msgstr "Neue Mail von %s"
 
-#: apps/mail/main.c:2454
+#: apps/mail/main.c:2411
 #, c-format
 msgid "%d new mail"
 msgid_plural "%d new mails"
 msgstr[0] "%d neue Mail"
 msgstr[1] "%d neue Mails"
 
-#: apps/mail/main.c:2606 apps/mail/main.c:3482
+#: apps/mail/main.c:2563 apps/mail/main.c:3439
 msgid "Add a mailbox…"
 msgstr "Postfach hinzufügen …"
 
-#: apps/mail/main.c:2607 apps/mail/main.c:3480
+#: apps/mail/main.c:2564 apps/mail/main.c:3437
 msgid "From Thunderbird"
 msgstr "Aus Thunderbird"
 
-#: apps/mail/main.c:2609
+#: apps/mail/main.c:2566
 msgid "Spam list…"
 msgstr "Spam-Liste …"
 
-#: apps/mail/main.c:2831
+#: apps/mail/main.c:2788
 msgid "The incoming server, its port and your user name are needed."
 msgstr "Eingangsserver, sein Port und dein Benutzername werden gebraucht."
 
-#: apps/mail/main.c:2836
+#: apps/mail/main.c:2793
 msgid ""
 "Without encryption only to this computer: your password would go over the "
 "network readable."
@@ -16351,38 +16351,38 @@ msgstr ""
 "Ohne Verschlüsselung nur zu diesem Computer: dein Passwort ginge lesbar "
 "übers Netz."
 
-#: apps/mail/main.c:2857
+#: apps/mail/main.c:2814
 msgid "Incoming: logged in."
 msgstr "Eingang: angemeldet."
 
-#: apps/mail/main.c:2859
+#: apps/mail/main.c:2816
 #, c-format
 msgid "Incoming: %.170s"
 msgstr "Eingang: %.170s"
 
-#: apps/mail/main.c:2864
+#: apps/mail/main.c:2821
 msgid "Outgoing: logged in."
 msgstr "Ausgang: angemeldet."
 
-#: apps/mail/main.c:2866
+#: apps/mail/main.c:2823
 #, c-format
 msgid "Outgoing: %.170s"
 msgstr "Ausgang: %.170s"
 
-#: apps/mail/main.c:2911
+#: apps/mail/main.c:2868
 msgid "Type the password first."
 msgstr "Erst das Passwort eingeben."
 
-#: apps/mail/main.c:2964
+#: apps/mail/main.c:2921
 msgid "Couldn't write ~/.config/slynx/mail."
 msgstr "~/.config/slynx/mail konnte nicht geschrieben werden."
 
-#: apps/mail/main.c:2969
+#: apps/mail/main.c:2926
 msgid "The password is kept until slynxmail closes, then asked for again."
 msgstr ""
 "Das Passwort wird behalten, bis slynxmail schließt, dann wieder erfragt."
 
-#: apps/mail/main.c:3012
+#: apps/mail/main.c:2969
 #, c-format
 msgid ""
 "Remove %s from slynxmail? Its mail stays on the server; its copy here and "
@@ -16391,124 +16391,124 @@ msgstr ""
 "%s aus slynxmail entfernen? Die Mail bleibt auf dem Server; die Kopie hier "
 "und die Passwörter im Schlüsselbund gehen."
 
-#: apps/mail/main.c:3017
+#: apps/mail/main.c:2974
 msgid "Remove a mailbox"
 msgstr "Postfach entfernen"
 
-#: apps/mail/main.c:3042
+#: apps/mail/main.c:2999
 msgid "A new mailbox"
 msgstr "Ein neues Postfach"
 
-#: apps/mail/main.c:3050
+#: apps/mail/main.c:3007
 msgid "as the list shows it"
 msgstr "wie die Liste es zeigt"
 
-#: apps/mail/main.c:3051
+#: apps/mail/main.c:3008
 msgid "Your name"
 msgstr "Dein Name"
 
-#: apps/mail/main.c:3053
+#: apps/mail/main.c:3010
 msgid "Incoming (IMAP)"
 msgstr "Eingang (IMAP)"
 
-#: apps/mail/main.c:3058
+#: apps/mail/main.c:3015
 msgid "SSL/TLS"
 msgstr "SSL/TLS"
 
-#: apps/mail/main.c:3059
+#: apps/mail/main.c:3016
 msgid "STARTTLS"
 msgstr "STARTTLS"
 
-#: apps/mail/main.c:3060
+#: apps/mail/main.c:3017
 msgid "None (this computer only)"
 msgstr "Keine (nur dieser Computer)"
 
-#: apps/mail/main.c:3066 apps/mail/main.c:3079
+#: apps/mail/main.c:3023 apps/mail/main.c:3036
 msgid "kept until slynxmail closes (type to change)"
 msgstr "behalten, bis slynxmail schließt (tippen, um es zu ändern)"
 
-#: apps/mail/main.c:3067 apps/mail/main.c:3080
+#: apps/mail/main.c:3024 apps/mail/main.c:3037
 msgid "in the keyring (type to change)"
 msgstr "im Schlüsselbund (tippen zum Ändern)"
 
-#: apps/mail/main.c:3069
+#: apps/mail/main.c:3026
 msgid "Outgoing (SMTP), for sending"
 msgstr "Ausgang (SMTP), zum Senden"
 
-#: apps/mail/main.c:3075 apps/mail/main.c:3080
+#: apps/mail/main.c:3032 apps/mail/main.c:3037
 msgid "empty: the same"
 msgstr "leer: dasselbe"
 
-#: apps/mail/main.c:3092
+#: apps/mail/main.c:3049
 msgid "Open the keyring"
 msgstr "Den Schlüsselbund öffnen"
 
-#: apps/mail/main.c:3096
+#: apps/mail/main.c:3053
 msgid "Signature"
 msgstr "Signatur"
 
-#: apps/mail/main.c:3104
+#: apps/mail/main.c:3061
 msgid "Check connection"
 msgstr "Verbindung prüfen"
 
-#: apps/mail/main.c:3106
+#: apps/mail/main.c:3063
 msgid "Remove this mailbox"
 msgstr "Dieses Postfach entfernen"
 
-#: apps/mail/main.c:3410
+#: apps/mail/main.c:3367
 msgid "Unread"
 msgstr "Ungelesen"
 
-#: apps/mail/main.c:3414
+#: apps/mail/main.c:3371
 msgid "Only the mails with this tag (by hand, or from their contact)"
 msgstr "Nur die Mails mit diesem Tag (von Hand oder von ihrem Kontakt)"
 
-#: apps/mail/main.c:3416
+#: apps/mail/main.c:3373
 msgid "Search: sender, receiver, subject"
 msgstr "Suche: Absender, Empfänger, Betreff"
 
-#: apps/mail/main.c:3426
+#: apps/mail/main.c:3383
 msgid "A new mail (Ctrl+N)"
 msgstr "Eine neue Mail (Strg+N)"
 
-#: apps/mail/main.c:3427 apps/mail/contacts.c:264 apps/mail/contacts.c:306
-#: apps/mail/contacts.c:337 apps/mail/contacts.c:1557
+#: apps/mail/main.c:3384 apps/mail/contacts.c:264 apps/mail/contacts.c:306
+#: apps/mail/contacts.c:337 apps/mail/contacts.c:1586
 msgid "Contacts"
 msgstr "Kontakte"
 
-#: apps/mail/main.c:3429
+#: apps/mail/main.c:3386
 msgid "Your contact book (Ctrl+Shift+C)"
 msgstr "Dein Adressbuch (Strg+Umschalt+C)"
 
-#: apps/mail/main.c:3430 apps/mail/compose.c:949
+#: apps/mail/main.c:3387 apps/mail/compose.c:949
 msgid "Reply"
 msgstr "Antworten"
 
-#: apps/mail/main.c:3432
+#: apps/mail/main.c:3389
 msgid "Ctrl+R"
 msgstr "Strg+R"
 
-#: apps/mail/main.c:3433
+#: apps/mail/main.c:3390
 msgid "Reply all"
 msgstr "Allen antworten"
 
-#: apps/mail/main.c:3435
+#: apps/mail/main.c:3392
 msgid "Ctrl+Shift+R"
 msgstr "Strg+Umschalt+R"
 
-#: apps/mail/main.c:3436 apps/mail/compose.c:949
+#: apps/mail/main.c:3393 apps/mail/compose.c:949
 msgid "Forward"
 msgstr "Weiterleiten"
 
-#: apps/mail/main.c:3438
+#: apps/mail/main.c:3395
 msgid "Ctrl+L"
 msgstr "Strg+L"
 
-#: apps/mail/main.c:3439
+#: apps/mail/main.c:3396
 msgid "Private HTML"
 msgstr "Privates HTML"
 
-#: apps/mail/main.c:3441
+#: apps/mail/main.c:3398
 msgid ""
 "The mail as its sender made it, in a locked browser window: no JavaScript, "
 "nothing loaded from the web"
@@ -16516,11 +16516,11 @@ msgstr ""
 "Die Mail, wie ihr Absender sie gemacht hat, in einem gesperrten "
 "Browserfenster: kein JavaScript, nichts aus dem Netz geladen"
 
-#: apps/mail/main.c:3443
+#: apps/mail/main.c:3400
 msgid "HTML full"
 msgstr "HTML voll"
 
-#: apps/mail/main.c:3445
+#: apps/mail/main.c:3402
 msgid ""
 "The same, with its pictures from the web (only pictures, still no "
 "JavaScript): the sender learns you opened it"
@@ -16528,19 +16528,19 @@ msgstr ""
 "Dasselbe, mit ihren Bildern aus dem Netz (nur Bilder, weiter kein "
 "JavaScript): der Absender erfährt, dass du sie geöffnet hast"
 
-#: apps/mail/main.c:3447
+#: apps/mail/main.c:3404
 msgid "Sync now"
 msgstr "Jetzt abgleichen"
 
-#: apps/mail/main.c:3449
+#: apps/mail/main.c:3406
 msgid "Fetch new mail now (F5)"
 msgstr "Neue Mail jetzt holen (F5)"
 
-#: apps/mail/main.c:3450
+#: apps/mail/main.c:3407
 msgid "Mailboxes ▾"
 msgstr "Postfächer ▾"
 
-#: apps/mail/main.c:3478
+#: apps/mail/main.c:3435
 msgid ""
 "No mailboxes yet. Bring Thunderbird's in (passwords too, when it has no "
 "primary password), or add one by hand."
@@ -16548,45 +16548,39 @@ msgstr ""
 "Noch keine Postfächer. Hol die von Thunderbird (auch die Passwörter, wenn es "
 "kein Hauptpasswort hat), oder füg eins von Hand hinzu."
 
-#: apps/mail/imap.c:450
+#: apps/mail/imap.c:449
 #, c-format
 msgid "%s: connecting…"
 msgstr "%s: verbinde …"
 
-#: apps/mail/imap.c:490
+#: apps/mail/imap.c:489
 #, c-format
 msgid "the server refused the login (%.200s); fix the password, then Refresh"
 msgstr ""
 "der Server hat die Anmeldung abgelehnt (%.200s); Passwort richten, dann "
 "Aktualisieren"
 
-#: apps/mail/imap.c:880
+#: apps/mail/imap.c:879
 #, c-format
 msgid "%s: %s…"
 msgstr "%s: %s …"
 
-#: apps/mail/imap.c:985
+#: apps/mail/imap.c:984
 #, c-format
 msgid "%s: %s, %d of %d new…"
 msgstr "%s: %s, %d von %d neuen …"
 
-#: apps/mail/imap.c:1086
+#: apps/mail/imap.c:1085
 #, c-format
 msgid "%s: the Trash emptied (every %d days)."
 msgstr "%s: Papierkorb geleert (alle %d Tage)."
 
-#: apps/mail/imap.c:1104
+#: apps/mail/imap.c:1103
 #, c-format
 msgid "%s: the connection broke off (%s)"
 msgstr "%s: die Verbindung ist abgerissen (%s)"
 
-#: apps/mail/imap.c:1327
-#, c-format
-msgid "%s keeps no tags on the server: other mail programs won't see them."
-msgstr ""
-"%s speichert keine Tags auf dem Server: Andere Mailprogramme sehen sie nicht."
-
-#: apps/mail/imap.c:1428
+#: apps/mail/imap.c:1422
 msgid "no connection"
 msgstr "keine Verbindung"
 
@@ -16788,11 +16782,11 @@ msgstr ""
 "Gib dem Adressbuch stattdessen ein eigenes Passwort (mindestens 12 Zeichen). "
 "Ohne es lassen sich die Kontakte nicht öffnen: Niemand kann sie zurückholen."
 
-#: apps/mail/contacts.c:635
+#: apps/mail/contacts.c:664
 msgid "The contact book has a password of its own."
 msgstr "Das Adressbuch hat ein eigenes Passwort."
 
-#: apps/mail/contacts.c:667
+#: apps/mail/contacts.c:696
 msgid ""
 "No contacts yet: New… or Import… (Google: contacts.google.com → Export → "
 "vCard)."
@@ -16800,67 +16794,67 @@ msgstr ""
 "Noch keine Kontakte: Neu … oder Importieren … (Google: contacts.google.com → "
 "Exportieren → vCard)."
 
-#: apps/mail/contacts.c:669
+#: apps/mail/contacts.c:698
 #, c-format
 msgid "%d contact, sealed: %s Export is the backup."
 msgid_plural "%d contacts, sealed: %s Export is the backup."
 msgstr[0] "%d Kontakt, versiegelt: %s Der Export ist die Sicherung."
 msgstr[1] "%d Kontakte, versiegelt: %s Der Export ist die Sicherung."
 
-#: apps/mail/contacts.c:671
+#: apps/mail/contacts.c:700
 msgid "opened with its own password."
 msgstr "mit seinem eigenen Passwort geöffnet."
 
-#: apps/mail/contacts.c:671
+#: apps/mail/contacts.c:700
 msgid "its key is in the keyring."
 msgstr "sein Schlüssel ist im Schlüsselbund."
 
-#: apps/mail/contacts.c:675
+#: apps/mail/contacts.c:704
 #, c-format
 msgid "Duplicates (%d)"
 msgstr "Doppelte (%d)"
 
-#: apps/mail/contacts.c:750
+#: apps/mail/contacts.c:779
 #, c-format
 msgid "%d contact deleted."
 msgid_plural "%d contacts deleted."
 msgstr[0] "%d Kontakt gelöscht."
 msgstr[1] "%d Kontakte gelöscht."
 
-#: apps/mail/contacts.c:773 apps/mail/contacts.c:2215
+#: apps/mail/contacts.c:802 apps/mail/contacts.c:2244
 #, c-format
 msgid "Delete %s from the contact book?"
 msgstr "%s aus dem Adressbuch löschen?"
 
-#: apps/mail/contacts.c:775
+#: apps/mail/contacts.c:804
 #, c-format
 msgid "Delete %d contact from the contact book?"
 msgid_plural "Delete %d contacts from the contact book?"
 msgstr[0] "%d Kontakt aus dem Adressbuch löschen?"
 msgstr[1] "%d Kontakte aus dem Adressbuch löschen?"
 
-#: apps/mail/contacts.c:818
+#: apps/mail/contacts.c:847
 msgid "The spam list couldn't be written."
 msgstr "Die Spam-Liste kann nicht geschrieben werden."
 
-#: apps/mail/contacts.c:820
+#: apps/mail/contacts.c:849
 #, c-format
 msgid "%s is blocked and deleted from the book."
 msgstr "%s ist gesperrt und aus dem Adressbuch gelöscht."
 
-#: apps/mail/contacts.c:821
+#: apps/mail/contacts.c:850
 #, c-format
 msgid "%s is blocked: their mail is deleted as it comes."
 msgstr "%s ist gesperrt: Mail von dort wird gelöscht, sobald sie kommt."
 
-#: apps/mail/contacts.c:823
+#: apps/mail/contacts.c:852
 #, c-format
 msgid "%d contact blocked."
 msgid_plural "%d contacts blocked."
 msgstr[0] "%d Kontakt gesperrt."
 msgstr[1] "%d Kontakte gesperrt."
 
-#: apps/mail/contacts.c:851
+#: apps/mail/contacts.c:880
 #, c-format
 msgid ""
 "Block %s? Mail from their addresses is deleted as it comes, from now on. "
@@ -16869,7 +16863,7 @@ msgstr ""
 "%s sperren? Mail von diesen Adressen wird ab jetzt gelöscht, sobald sie "
 "kommt. Die Domain wird nicht gesperrt."
 
-#: apps/mail/contacts.c:854
+#: apps/mail/contacts.c:883
 #, c-format
 msgid ""
 "Block %d contact? Mail from their addresses is deleted as it comes, from now "
@@ -16884,58 +16878,58 @@ msgstr[1] ""
 "%d Kontakte sperren? Mail von diesen Adressen wird ab jetzt gelöscht, sobald "
 "sie kommt. Die Domains werden nicht gesperrt."
 
-#: apps/mail/contacts.c:861
+#: apps/mail/contacts.c:890
 msgid "Delete the card too"
 msgstr "Auch die Karte löschen"
 
-#: apps/mail/contacts.c:861
+#: apps/mail/contacts.c:890
 msgid "Delete the cards too"
 msgstr "Auch die Karten löschen"
 
-#: apps/mail/contacts.c:905
+#: apps/mail/contacts.c:934
 msgid "Write to…"
 msgstr "Schreiben an …"
 
-#: apps/mail/contacts.c:917
+#: apps/mail/contacts.c:946
 #, c-format
 msgid "Block %d…"
 msgstr "%d sperren …"
 
-#: apps/mail/contacts.c:917
+#: apps/mail/contacts.c:946
 #, c-format
 msgid "Block…"
 msgstr "Sperren …"
 
-#: apps/mail/contacts.c:921
+#: apps/mail/contacts.c:950
 #, c-format
 msgid "Delete %d…"
 msgstr "%d löschen …"
 
-#: apps/mail/contacts.c:975
+#: apps/mail/contacts.c:1004
 #, c-format
 msgid "%d contact written to %s (only you can read it)."
 msgid_plural "%d contacts written to %s (only you can read it)."
 msgstr[0] "%d Kontakt nach %s geschrieben (nur du kannst es lesen)."
 msgstr[1] "%d Kontakte nach %s geschrieben (nur du kannst es lesen)."
 
-#: apps/mail/contacts.c:978
+#: apps/mail/contacts.c:1007
 #, c-format
 msgid "%s couldn't be written."
 msgstr "%s konnte nicht geschrieben werden."
 
-#: apps/mail/contacts.c:1007
+#: apps/mail/contacts.c:1036
 #, c-format
 msgid "All %d contact…"
 msgid_plural "All %d contacts…"
 msgstr[0] "Den %d Kontakt …"
 msgstr[1] "Alle %d Kontakte …"
 
-#: apps/mail/contacts.c:1010
+#: apps/mail/contacts.c:1039
 #, c-format
 msgid "The %d picked…"
 msgstr "Die %d ausgewählten …"
 
-#: apps/mail/contacts.c:1086
+#: apps/mail/contacts.c:1115
 #, c-format
 msgid ""
 "%d contact came in. Some look like people already in the book: see "
@@ -16950,33 +16944,33 @@ msgstr[1] ""
 "%d Kontakte kamen herein. Manche sehen aus wie Leute, die schon im "
 "Adressbuch sind: siehe Doppelte."
 
-#: apps/mail/contacts.c:1090
+#: apps/mail/contacts.c:1119
 #, c-format
 msgid "%d contact came in."
 msgid_plural "%d contacts came in."
 msgstr[0] "%d Kontakt kam herein."
 msgstr[1] "%d Kontakte kamen herein."
 
-#: apps/mail/contacts.c:1133
+#: apps/mail/contacts.c:1162
 msgid "Import contacts"
 msgstr "Kontakte importieren"
 
-#: apps/mail/contacts.c:1141
+#: apps/mail/contacts.c:1170
 msgid "New"
 msgstr "Neu"
 
-#: apps/mail/contacts.c:1152
+#: apps/mail/contacts.c:1181
 msgid "Already in the book (not ticked)"
 msgstr "Schon im Adressbuch (nicht angehakt)"
 
-#: apps/mail/contacts.c:1159
+#: apps/mail/contacts.c:1188
 #, c-format
 msgid " %d picture was left out: the contact book keeps none."
 msgid_plural " %d pictures were left out: the contact book keeps none."
 msgstr[0] " %d Bild wurde weggelassen: Das Adressbuch hebt keine auf."
 msgstr[1] " %d Bilder wurden weggelassen: Das Adressbuch hebt keine auf."
 
-#: apps/mail/contacts.c:1163
+#: apps/mail/contacts.c:1192
 #, c-format
 msgid ""
 "%s: %d contact found, %d of them already in the book.%s Tick who should come "
@@ -16991,79 +16985,79 @@ msgstr[1] ""
 "%s: %d Kontakte gefunden, %d davon schon im Adressbuch.%s Hake an, wer "
 "hinein soll."
 
-#: apps/mail/contacts.c:1167
+#: apps/mail/contacts.c:1196
 #, c-format
 msgid "%s: %d contact found.%s Tick who should come in."
 msgid_plural "%s: %d contacts found.%s Tick who should come in."
 msgstr[0] "%s: %d Kontakt gefunden.%s Hake an, wer hinein soll."
 msgstr[1] "%s: %d Kontakte gefunden.%s Hake an, wer hinein soll."
 
-#: apps/mail/contacts.c:1211
+#: apps/mail/contacts.c:1240
 #, c-format
 msgid "%s can't be read."
 msgstr "%s kann nicht gelesen werden."
 
-#: apps/mail/contacts.c:1226
+#: apps/mail/contacts.c:1255
 msgid ""
 "No contacts found in that file (a .vcf, or a .csv from Google or Outlook)."
 msgstr ""
 "In dieser Datei wurden keine Kontakte gefunden (eine .vcf, oder eine .csv "
 "von Google oder Outlook)."
 
-#: apps/mail/contacts.c:1270 apps/mail/contacts.c:1578
-#: apps/mail/contacts.c:2271
+#: apps/mail/contacts.c:1299 apps/mail/contacts.c:1607
+#: apps/mail/contacts.c:2300
 msgid "Email"
 msgstr "E-Mail"
 
-#: apps/mail/contacts.c:1270 apps/mail/contacts.c:1578
-#: apps/mail/contacts.c:2271
+#: apps/mail/contacts.c:1299 apps/mail/contacts.c:1607
+#: apps/mail/contacts.c:2300
 msgid "Phone"
 msgstr "Telefon"
 
-#: apps/mail/contacts.c:1270 apps/mail/contacts.c:2248
+#: apps/mail/contacts.c:1299 apps/mail/contacts.c:2277
 msgid "Organisation"
 msgstr "Organisation"
 
-#: apps/mail/contacts.c:1271 apps/mail/contacts.c:2249
+#: apps/mail/contacts.c:1300 apps/mail/contacts.c:2278
 msgid "Job title"
 msgstr "Position"
 
-#: apps/mail/contacts.c:1271 apps/mail/contacts.c:2271
+#: apps/mail/contacts.c:1300 apps/mail/contacts.c:2300
 msgid "Website"
 msgstr "Website"
 
-#: apps/mail/contacts.c:1271 apps/mail/contacts.c:2249
+#: apps/mail/contacts.c:1300 apps/mail/contacts.c:2278
 msgid "Birthday"
 msgstr "Geburtstag"
 
-#: apps/mail/contacts.c:1272 apps/mail/contacts.c:2249
+#: apps/mail/contacts.c:1301 apps/mail/contacts.c:2278
 msgid "Anniversary"
 msgstr "Jahrestag"
 
-#: apps/mail/contacts.c:1299
+#: apps/mail/contacts.c:1328
 msgid "private"
 msgstr "privat"
 
-#: apps/mail/contacts.c:1299
+#: apps/mail/contacts.c:1328
 msgid "work"
 msgstr "Arbeit"
 
-#: apps/mail/contacts.c:1300
+#: apps/mail/contacts.c:1329
 msgid "mobile"
 msgstr "mobil"
 
-#: apps/mail/contacts.c:1300
+#: apps/mail/contacts.c:1329
 msgid "fax"
 msgstr "Fax"
 
-#: apps/mail/contacts.c:1313
+#: apps/mail/contacts.c:1342
 #, c-format
 msgid "and %d more line (kept as it is)\n"
 msgid_plural "and %d more lines (kept as they are)\n"
 msgstr[0] "und %d weitere Zeile (bleibt, wie sie ist)\n"
 msgstr[1] "und %d weitere Zeilen (bleiben, wie sie sind)\n"
 
-#: apps/mail/contacts.c:1363
+#: apps/mail/contacts.c:1392
 #, c-format
 msgid "%d pair looks like one person: an address in common, or the same name."
 msgid_plural ""
@@ -17075,32 +17069,32 @@ msgstr[1] ""
 "%d Paare sehen aus wie eine Person: eine gemeinsame Adresse oder derselbe "
 "Name."
 
-#: apps/mail/contacts.c:1367
+#: apps/mail/contacts.c:1396
 msgid "No duplicates."
 msgstr "Keine Doppelten."
 
-#: apps/mail/contacts.c:1451 apps/mail/contacts.c:1565
+#: apps/mail/contacts.c:1480 apps/mail/contacts.c:1594
 msgid "Duplicates"
 msgstr "Doppelte"
 
-#: apps/mail/contacts.c:1463
+#: apps/mail/contacts.c:1492
 msgid "Two people: never asked about these two again"
 msgstr "Zwei Personen: zu diesen beiden nie wieder gefragt"
 
-#: apps/mail/contacts.c:1466
+#: apps/mail/contacts.c:1495
 msgid "One person: one card with everything from both, nothing lost"
 msgstr "Eine Person: eine Karte mit allem aus beiden, nichts geht verloren"
 
-#: apps/mail/contacts.c:1566
+#: apps/mail/contacts.c:1595
 msgid "Cards that look like one person: merge them, or keep both"
 msgstr ""
 "Karten, die nach einer Person aussehen: zusammenführen oder beide behalten"
 
-#: apps/mail/contacts.c:1569
+#: apps/mail/contacts.c:1598
 msgid "A new contact (Ctrl+N)"
 msgstr "Ein neuer Kontakt (Strg+N)"
 
-#: apps/mail/contacts.c:1572
+#: apps/mail/contacts.c:1601
 msgid ""
 "A .vcf, or a .csv from Google or Outlook (Google: contacts.google.com → "
 "Export)"
@@ -17108,71 +17102,71 @@ msgstr ""
 "Eine .vcf, oder eine .csv von Google oder Outlook (Google: "
 "contacts.google.com → Exportieren)"
 
-#: apps/mail/contacts.c:1574
+#: apps/mail/contacts.c:1603
 msgid "Export ▾"
 msgstr "Exportieren ▾"
 
-#: apps/mail/contacts.c:1575
+#: apps/mail/contacts.c:1604
 msgid "Into a .vcf: the backup, and for any other program"
 msgstr "In eine .vcf: die Sicherung, und für jedes andere Programm"
 
-#: apps/mail/contacts.c:1598 apps/mail/contacts.c:1600
+#: apps/mail/contacts.c:1627 apps/mail/contacts.c:1629
 msgid "Private"
 msgstr "Privat"
 
-#: apps/mail/contacts.c:1598 apps/mail/contacts.c:1600
+#: apps/mail/contacts.c:1627 apps/mail/contacts.c:1629
 msgid "Work"
 msgstr "Arbeit"
 
-#: apps/mail/contacts.c:1598
+#: apps/mail/contacts.c:1627
 msgid "Other address"
 msgstr "Andere Adresse"
 
-#: apps/mail/contacts.c:1600
+#: apps/mail/contacts.c:1629
 msgid "Mobile"
 msgstr "Mobil"
 
-#: apps/mail/contacts.c:1600
+#: apps/mail/contacts.c:1629
 msgid "Fax"
 msgstr "Fax"
 
-#: apps/mail/contacts.c:1600
+#: apps/mail/contacts.c:1629
 msgid "Other number"
 msgstr "Andere Nummer"
 
-#: apps/mail/contacts.c:1658
+#: apps/mail/contacts.c:1687
 msgid "Street"
 msgstr "Straße"
 
-#: apps/mail/contacts.c:1658
+#: apps/mail/contacts.c:1687
 msgid "Postal code"
 msgstr "PLZ"
 
-#: apps/mail/contacts.c:1658
+#: apps/mail/contacts.c:1687
 msgid "City"
 msgstr "Ort"
 
-#: apps/mail/contacts.c:1658
+#: apps/mail/contacts.c:1687
 msgid "State, province, region"
 msgstr "Bundesland, Provinz, Region"
 
-#: apps/mail/contacts.c:1666
+#: apps/mail/contacts.c:1695
 msgid "Take it away"
 msgstr "Weg damit"
 
-#: apps/mail/contacts.c:2079
+#: apps/mail/contacts.c:2108
 msgid "A date as 1985-04-12, 12.04.1985, or 04-12 without the year."
 msgstr "Ein Datum wie 1985-04-12, 12.04.1985, oder 04-12 ohne Jahr."
 
-#: apps/mail/contacts.c:2086
+#: apps/mail/contacts.c:2115
 msgid "An email address needs an @."
 msgstr "Eine E-Mail-Adresse braucht ein @."
 
-#: apps/mail/contacts.c:2093
+#: apps/mail/contacts.c:2122
 msgid "A name, or an address or a number at least."
 msgstr "Mindestens ein Name, eine Adresse oder eine Nummer."
 
-#: apps/mail/contacts.c:2100
+#: apps/mail/contacts.c:2129
 msgid ""
 "This contact was changed meanwhile (merged?): close this window and open it "
 "again."
@@ -17180,45 +17174,51 @@ msgstr ""
 "Dieser Kontakt wurde inzwischen geändert (zusammengeführt?): Schließ dieses "
 "Fenster und öffne es neu."
 
-#: apps/mail/contacts.c:2233
+#: apps/mail/contacts.c:2262
 msgid "Save or cancel this one first."
 msgstr "Speichere oder verwirf zuerst diesen."
 
-#: apps/mail/contacts.c:2240
+#: apps/mail/contacts.c:2269
 msgid "A new contact"
 msgstr "Ein neuer Kontakt"
 
-#: apps/mail/contacts.c:2248
+#: apps/mail/contacts.c:2277
 msgid "First name"
 msgstr "Vorname"
 
-#: apps/mail/contacts.c:2248
+#: apps/mail/contacts.c:2277
 msgid "Last name"
 msgstr "Nachname"
 
-#: apps/mail/contacts.c:2266
+#: apps/mail/contacts.c:2295
 msgid "as it is shown"
 msgstr "wie er angezeigt wird"
 
-#: apps/mail/contacts.c:2272
+#: apps/mail/contacts.c:2301
 msgid "Add an address"
 msgstr "Eine Adresse hinzufügen"
 
-#: apps/mail/contacts.c:2272
+#: apps/mail/contacts.c:2301
 msgid "Add a number"
 msgstr "Eine Nummer hinzufügen"
 
-#: apps/mail/contacts.c:2273
+#: apps/mail/contacts.c:2302
 msgid "Add a website"
 msgstr "Eine Website hinzufügen"
 
-#: apps/mail/contacts.c:2308 apps/mail/contacts.c:2309
+#: apps/mail/contacts.c:2337 apps/mail/contacts.c:2338
 msgid "1985-04-12, or 04-12"
 msgstr "1985-04-12, oder 04-12"
 
-#: apps/mail/contacts.c:2334
+#: apps/mail/contacts.c:2363
 msgid "Mail from this contact shows these tags (slynxmail)"
 msgstr "Mails von diesem Kontakt zeigen diese Tags (slynxmail)"
+
+#, c-format
+#~ msgid "%s keeps no tags on the server: other mail programs won't see them."
+#~ msgstr ""
+#~ "%s speichert keine Tags auf dem Server: Andere Mailprogramme sehen sie "
+#~ "nicht."
 
 #, c-format
 #~ msgid "%s · contact"

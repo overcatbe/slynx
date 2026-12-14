@@ -57,7 +57,6 @@ typedef struct {
     int i;
     unsigned gen;
     int stop, want_sync, auth_failed;
-    int said_no_kw;                 /* "keeps no tags" said once */
     Account a;
     char pw[512];
     pthread_mutex_t lock;
@@ -1314,19 +1313,14 @@ static int job(Worker *w, Job *j)
         return rc;
     case J_EMPTY_TRASH:
         return empty_trash(w);
-    case J_TAG: {                           /* one of your tags: an IMAP keyword */
+    case J_TAG: {                           /* a tag's IMAP keyword off mails (0.3.0 wrote them; nothing is written now) */
         if ((rc = select_(w, j->folder, 1)) != 1)
             return rc;
-        rc = cmd(w, NULL, NULL, "UID STORE %s %cFLAGS.SILENT (%s)", j->uids, j->on ? '+' : '-', j->data);
+        rc = cmd(w, NULL, NULL, "UID STORE %s -FLAGS.SILENT (%s)", j->uids, j->data);   /* only ever off */
         if (rc == 1) {
-            heads_kw(w, j->folder, j->uids, j->data, j->on);
+            heads_kw(w, j->folder, j->uids, j->data, 0);
             note(w, N_FOLDER, j->fi, 0, NULL);
-        } else if (rc == -1) {              /* NO: this server keeps no keywords (the colours come from the groups) */
-            if (!w->said_no_kw) {
-                w->said_no_kw = 1;
-                note(w, N_STATUS, -1, 0, _("%s keeps no tags on the server: other mail programs won't see them."),
-                     w->a.name);
-            }
+        } else if (rc == -1) {              /* NO: this server keeps no keywords, so none of ours are there */
             rc = 1;
         }
         return rc;

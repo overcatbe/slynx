@@ -201,9 +201,8 @@ void imap_delete(int i, const char *folder, int fi, unsigned uid);
 void imap_seen(int i, const char *folder, unsigned uid, int on);
 void imap_answered(int i, const char *folder, unsigned uid);
 void imap_flagged(int i, const char *folder, unsigned uid, int on);     /* the star: important */
-/* one of your tags (its key, as an IMAP keyword) onto these mails of a folder, or off them: what other
- * mail programs see (slynxmail's colours come from the senders' groups); a server that keeps no
- * keywords says so once */
+/* a tag's key (an IMAP keyword) off these mails of a folder: slynx 0.3.0 wrote your tags onto the server;
+ * now they never leave this computer, and what it wrote is taken off */
 void imap_tag(int i, const char *folder, int fi, const unsigned *uids, int n, const char *key, int on);
 void imap_empty_trash(int i);               /* its Trash emptied, but for starred mails */
 int imap_check(const Account *a, const char *pw, char *err, size_t en);  /* connect + log in + out: 1 worked */

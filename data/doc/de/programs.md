@@ -395,9 +395,8 @@ beide Farben. Ein Absender, der noch kein Kontakt ist, wird in dem Moment einer,
 Karte (die Zeile **Tags** der Karte zeigt und ändert sie auch). Mail von einer Mailingliste zählt als
 von ihrer Liste, nicht von ihrer Adresse: GitHub schickt die Meldungen jedes Repositorys von einer
 Adresse, also setzt ein Tag auf eine overcatbe/slynx-Mail die Liste overcatbe/slynx in die Gruppe (ein
-eigener Kontakt), und andere Repositorys bleiben, wie sie sind. Die Tags kommen außerdem auf dem Server
-an seine Mails (IMAP-Schlüsselwörter, wie Thunderbird und Betterbird ihre speichern), damit andere
-Mailprogramme sie sehen; ein Server, der keine speichert, sagt es. **Neuer Tag…** in diesem Menü macht
+eigener Kontakt), und andere Repositorys bleiben, wie sie sind. Deine Tags verlassen nie diesen Rechner: Sie stehen auf deinen Kontaktkarten, nichts wird an die
+Mails oder auf den Server geschrieben. **Neuer Tag…** in diesem Menü macht
 einen. Mit deinem ersten Tag kommt eine **Tag-Auswahl** in die Leiste neben die Ordner, wie bei den
 Postfächern: Jeder Tag oder einer von deinen (seine Farbe als Punkt) zeigt nur seine Mails; am Ende Neuer
 Tag… und Tags… (slynxsys → Programme → slynxmail → Tags: umbenennen, Farbe, Reihenfolge, wobei der erste
