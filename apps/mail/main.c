@@ -71,6 +71,7 @@ static struct {
     char trash_icon[32], trash_tip[160];    /* the cat as last set (set again only when it changes) */
     SxWidget *b_reply, *b_reply_all, *b_forward, *b_html, *b_html_full;   /* over the mail shown */
     SxWidget *list, *grip, *subject, *head, *atts, *body, *status;
+    SxWidget *chips;                        /* the open mail's tags, over its subject (a click: that tag's mails) */
     SxWidget *empty, *b_import, *b_add;
     FolderPick fp[MAIL_FOLDERS + 8];
     int nfp;
@@ -433,6 +434,36 @@ static void tags_sync(void)
         }
 }
 
+static void rebuild_now(SxApp *app, void *d);
+
+/* the open mail's tags as chips over its subject; CHIP_TAG: which tag each one is */
+static int CHIP_TAG[TAGS_MAX];
+
+static void chips_for(const Head *h)
+{
+    char ct[2048];
+    const char *names[TAGS_MAX], *cols[TAGS_MAX];
+    int n = 0;
+    contact_tags_of(h, ct, sizeof ct);
+    for (int t = 0; *ct && t < N_TAGS; t++)
+        if (tag_on(0, h, t, ct)) {
+            names[n] = TAGS[t].name, cols[n] = TAGS[t].colour;
+            CHIP_TAG[n++] = t;
+        }
+    sx_chips_set(M.chips, names, cols, n);
+    sx_window_relayout(M.win);              /* none: no room taken */
+}
+
+static void on_chip(SxWidget *w, void *d)   /* a chip: the bar's tag picker on it, its mails listed */
+{
+    (void) d;
+    int i = sx_chips_picked(w);
+    if (i < 0 || CHIP_TAG[i] >= N_TAGS)
+        return;
+    sx_dropdown_set(M.pick_tag, CHIP_TAG[i] + 1);
+    rebuild_now(M.app, NULL);
+}
+
 static int wanted(int a, int f, const Head *h)
 {
     int pb = sx_dropdown_get(M.pick_box), pf = sx_dropdown_get(M.pick_folder);
@@ -628,6 +659,7 @@ static void reader_clear(void)
     M.cur_raw = NULL;
     M.have_cur = 0;
     sx_label_set(M.subject, "");
+    sx_chips_set(M.chips, NULL, NULL, 0);
     head_set("");
     sx_list_set_items(M.atts, NULL, 0, -1);
     sx_widget_show(M.atts, 0);
@@ -670,6 +702,7 @@ static void show_current(void)
     size_t n = 0;
     M.cur_raw = store_mail_read(a, folder, M.cur_uid, &n);
     sx_label_set(M.subject, *h->subject ? h->subject : _("(no subject)"));
+    chips_for(h);
     if (!M.cur_raw) {                       /* not here yet: fetched, shown when it comes */
         char d[80];
         when(h->date, d, sizeof d);
@@ -3136,6 +3169,7 @@ static void layout(SxWindow *w, void *d)
         sx_widget_place(M.list, off, 0, 10, 10);
         sx_widget_place(M.grip, off, 0, 10, 10);
         sx_widget_place(M.subject, off, 0, 10, 10);
+        sx_widget_place(M.chips, off, 0, 10, 10);
         sx_widget_place(M.head, off, 0, 10, 10);
         sx_widget_place(M.atts, off, 0, 10, 10);
         sx_widget_place(M.body, off, 0, 10, 10);
@@ -3171,6 +3205,10 @@ static void layout(SxWindow *w, void *d)
             y += ch + pad;
     }
     int sw2, shh;
+    sx_widget_size(M.chips, &sw2, &shh);    /* its tags, over the subject (none: no room) */
+    sx_widget_place(M.chips, rx, y, rw, shh);
+    if (shh)
+        y += shh + pad / 2;
     sx_widget_size(M.subject, &sw2, &shh);
     sx_widget_place(M.subject, rx, y, rw, shh);
     y += shh + pad / 2;
@@ -3417,6 +3455,9 @@ int main(int argc, char **argv)
     M.grip = sx_grip_new(M.win, 1);
     sx_grip_on_drag(M.grip, grip_drag, NULL);
     M.subject = sx_label_new(M.win, "", SX_LABEL_HEADING);
+    M.chips = sx_chips_new(M.win);
+    sx_widget_on_change(M.chips, on_chip, NULL);
+    sx_widget_tip(M.chips, _("Its tags (its sender's groups): a click shows all mail with that tag"));
     M.head = sx_textbox_new(M.win, "", 3);
     sx_textbox_readonly(M.head, 1);
     sx_textbox_wrap(M.head, 1);

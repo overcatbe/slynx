@@ -3,10 +3,11 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
-## 0.3.1
+## 0.3.2
 
 0.3.0 was withdrawn within the hour: it wrote your tags onto the mails on your mail server (IMAP
-keywords). 0.3.1 writes nothing there, and takes off what 0.3.0 wrote the next time it looks at a folder.
+keywords). 0.3.2 writes nothing there, and takes off what 0.3.0 wrote the next time it looks at a folder.
+(0.3.1 was taken back the same hour, to come out with the tags over the subject.)
 
 - **slynxmail: tags, and they are groups.** Yours only (none until you make one), each with a name
   and a colour. A right click on mails → Tag ▸ puts their sender into that group (or out of it):
@@ -16,6 +17,8 @@ keywords). 0.3.1 writes nothing there, and takes off what 0.3.0 wrote the next t
   own). Your tags never leave this computer: they are on your contact cards. With your first tag a tag picker comes into the bar beside the folders: only the
   mails with that tag; New tag… and Tags… at its end. slynxsys → Programs → slynxmail → Tags renames
   them, changes colours and order, and deletes them (off the contacts and the mails too).
+- **slynxmail: an open mail shows its tags over its subject**, as small chips in their colours; a
+  click on one lists all mail with that tag.
 - **slynxedit: suggestions as you type** (slynxsys → Programs → slynxedit, off at first), as in
   slynxterm: typing at a line's end, the rest of a word quiet after the cursor, from this file, your
   other open files, then the language's own words. → takes it.

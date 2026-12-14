@@ -21,7 +21,7 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
-> **New in 0.3.1:**
+> **New in 0.3.2:**
 > - **slynxmail: tags that are groups** in your contacts: tag a mail, and all mail from that sender (or that GitHub repository) shows the group's colour; your tags never leave your computer
 > - **slynxedit: suggestions as you type**; **slynxlock**: the keyboard layout menu with variants
 > - **Default programs**: "Not chosen" really takes your choice away; **contacts**: a Region field

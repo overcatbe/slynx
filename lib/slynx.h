@@ -422,6 +422,10 @@ enum { SX_LABEL_NORMAL, SX_LABEL_DIM, SX_LABEL_HEADING, SX_LABEL_SMALL, SX_LABEL
 SxWidget *sx_label_new(SxWindow *win, const char *text, int style);
 void sx_label_set(SxWidget *w, const char *text);
 void sx_label_color(SxWidget *w, const XftColor *ink);  /* its own colour (NULL: the theme's again) */
+/* chips: a row of small coloured labels (a mail's tags); on_change when one is clicked: sx_chips_picked */
+SxWidget *sx_chips_new(SxWindow *win);
+void sx_chips_set(SxWidget *w, const char *const *names, const char *const *colours, int n);   /* #rrggbb */
+int sx_chips_picked(SxWidget *w);
 
 enum { SX_BUTTON_NORMAL, SX_BUTTON_ACCENT, SX_BUTTON_DANGER };
 /* text over several lines, wrapped at the widget's width (a page's explanations) */

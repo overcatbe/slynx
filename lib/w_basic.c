@@ -742,3 +742,111 @@ SxWidget *sx_rule_new(SxWindow *win)
     sx_window_add(win, w);
     return w;
 }
+
+/* ---- chips: a row of small coloured labels (slynxmail's tags over a mail); a click picks one ---- */
+#define CHIPS_MAX 16
+typedef struct {
+    SxWidget base;
+    int n, picked;
+    char *name[CHIPS_MAX];
+    XRenderColor col[CHIPS_MAX];
+    int x0[CHIPS_MAX], x1[CHIPS_MAX];   /* where each was drawn (for the click) */
+} Chips;
+
+static int chip_w(SxApp *a, const char *s)
+{
+    int pad = sx_px(a, 8), dot = sx_font_height(a->font) / 2;
+    return pad + dot + sx_px(a, 5) + sx_text_measure(a, a->font, s, (int) strlen(s)) + pad;
+}
+
+static void chips_size(SxWidget *w, int *width, int *height)
+{
+    Chips *c = (Chips *) w;
+    SxApp *a = w->win->app;
+    int x = 0;
+    for (int i = 0; i < c->n; i++)
+        x += chip_w(a, c->name[i]) + (i ? sx_px(a, 6) : 0);
+    *width = x;
+    *height = c->n ? sx_font_height(a->font) + sx_px(a, 6) : 0;
+}
+
+static void chips_paint(SxWidget *w, SxCanvas *cv)
+{
+    Chips *c = (Chips *) w;
+    SxApp *a = w->win->app;
+    SxTheme *t = &a->theme;
+    int x = w->x, fh = sx_font_height(a->font), h = fh + sx_px(a, 6), pad = sx_px(a, 8), dot = fh / 2;
+    for (int i = 0; i < c->n; i++) {
+        int cw = chip_w(a, c->name[i]);
+        if (x + cw > w->x + w->w)
+            break;                          /* no room: the rest left out */
+        XftColor tag, ground;
+        tag.pixel = 0;
+        tag.color = c->col[i];
+        sx_color_mix(a, &t->bg, &tag, 22, &ground);     /* as a tagged row: a light wash */
+        sx_rrect(cv, &ground, x, w->y, cw, h, h / 2);
+        sx_circle(cv, &tag, x + pad + dot / 2.0, w->y + h / 2.0, dot / 2.0);
+        sx_text(cv, a->font, &t->fg, x + pad + dot + sx_px(a, 5), w->y + (h - fh) / 2, c->name[i]);
+        c->x0[i] = x - w->x, c->x1[i] = x - w->x + cw;
+        x += cw + sx_px(a, 6);
+    }
+}
+
+static void chips_press(SxWidget *w, int x, int y, int button)
+{
+    (void) y;
+    Chips *c = (Chips *) w;
+    if (button != 1)
+        return;
+    for (int i = 0; i < c->n; i++)
+        if (x >= c->x0[i] && x < c->x1[i]) {
+            c->picked = i;
+            sx_widget_changed(w);
+            return;
+        }
+}
+
+static void chips_destroy(SxWidget *w)
+{
+    Chips *c = (Chips *) w;
+    for (int i = 0; i < c->n; i++)
+        free(c->name[i]);
+}
+
+static const SxClass CHIPS = { .name = "chips", .paint = chips_paint, .size = chips_size, .press = chips_press,
+                               .destroy = chips_destroy };
+
+SxWidget *sx_chips_new(SxWindow *win)
+{
+    Chips *c = calloc(1, sizeof *c);
+    c->base.cls = &CHIPS;
+    c->base.visible = 1;
+    c->picked = -1;
+    sx_window_add(win, &c->base);
+    return &c->base;
+}
+
+/* the chips anew: names and their colours (#rrggbb); n 0: none (no height) */
+void sx_chips_set(SxWidget *w, const char *const *names, const char *const *colours, int n)
+{
+    Chips *c = (Chips *) w;
+    for (int i = 0; i < c->n; i++)
+        free(c->name[i]);
+    c->n = 0;
+    c->picked = -1;
+    for (int i = 0; i < n && c->n < CHIPS_MAX; i++) {
+        unsigned rgb = colours[i] && colours[i][0] == '#' ? (unsigned) strtoul(colours[i] + 1, NULL, 16) : 0x808080;
+        c->col[c->n] = (XRenderColor) { (unsigned short) (((rgb >> 16) & 0xff) * 257),
+                                        (unsigned short) (((rgb >> 8) & 0xff) * 257),
+                                        (unsigned short) ((rgb & 0xff) * 257), 0xffff };
+        c->name[c->n] = strdup(names[i]);
+        if (c->name[c->n])
+            c->n++;
+    }
+    sx_widget_redraw(w);
+}
+
+int sx_chips_picked(SxWidget *w)
+{
+    return ((Chips *) w)->picked;
+}

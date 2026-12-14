@@ -408,7 +408,7 @@ from them, old and new, shows the group's colour at once, and a sender in two gr
 A sender who isn't a contact yet becomes one right then, with the group on the card (the card's **Tags**
 line shows and changes them too). Mail from a mailing list counts as from its list, not its address:
 GitHub sends every repository's notifications from one address, so tagging an overcatbe/slynx mail puts
-the list overcatbe/slynx into the group (a contact of its own), and other repositories stay as they are. Your tags never leave this computer: they are on your contact cards, and nothing is written onto
+the list overcatbe/slynx into the group (a contact of its own), and other repositories stay as they are. An open mail shows its tags over its subject; a click on one lists all mail with that tag. Your tags never leave this computer: they are on your contact cards, and nothing is written onto
 the mails or the server. **New tag…** in that menu makes one. With your first tag, a **tag picker** comes into the bar beside
 the folders, as the mailboxes have: Every tag or one of yours (its colour as a dot) shows only its mails;
 at its end New tag… and Tags… (slynxsys → Programs → slynxmail → Tags: rename, colour, order, where the
