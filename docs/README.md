@@ -77,7 +77,7 @@ private AI built in. Every setting in one place.
 
 ## Guides
 
-[Getting started](../data/doc/start.md) · [Tiling](tiling.md) · [Keys](../data/doc/keys.md) ·
+[Getting started](../data/doc/start.md) · [Voices](voices.md) · [Tiling](tiling.md) · [Keys](../data/doc/keys.md) ·
 [Themes](../data/doc/themes.md) · [Language & locale](language.md) · [Security](security.md) ·
 [Where slynx writes](where-slynx-writes.md) · [FAQ](faq.md) · [Changes](changes.md)
 

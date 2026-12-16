@@ -26,6 +26,7 @@ PAGES = {                       # source in the repository → wiki page
     "docs/security.md": "Security",
     "docs/where-slynx-writes.md": "Where-slynx-writes",
     "docs/faq.md": "FAQ",
+    "docs/voices.md": "Voices",
     "docs/changes.md": "Changes",
     "data/doc/credits.md": "Credits",
 }
