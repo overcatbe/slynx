@@ -139,6 +139,11 @@ static void build(SysForm *f)
     memset(&P, 0, sizeof P);
     P.form = f;
     P.n = tools_load(P.t, TOOL_MAX);
+    for (int i = 0; i < P.n;)           /* the ones slynxsys builds (AI → Listen …): no file to edit */
+        if (P.t[i].built)
+            memmove(&P.t[i], &P.t[i + 1], (size_t) (--P.n - i) * sizeof P.t[0]);
+        else
+            i++;
     SxWidget *add = sx_button_new(win, _("New tool…"), SX_BUTTON_ACCENT);
     sx_widget_on_change(add, on_new, NULL);
     if (!P.n) {
@@ -200,7 +205,7 @@ static void build(SysForm *f)
     form_tab(f, 0);
     char s[1300];
     snprintf(s, sizeof s, _("Your tools are files in %s. Commands marked \"terminal\" (asking for a password) "
-                            "open in a terminal window. A LoRA folder in a start line: \"$SLYNX_LORAS\"."), shown_dir());
+                            "open in a terminal window. The personas' LoRAs in a start line: \"$SLYNX_LORAS\"."), shown_dir());
     form_text(f, s);
 }
 

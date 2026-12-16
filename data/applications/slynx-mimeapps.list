@@ -1,6 +1,7 @@
 # slynx's own defaults (only in a slynx session; what you chose yourself in ~/.config/mimeapps.list
 # always wins). Change them in slynxsys → Default programs, or millerSX's "Set default".
 [Default Applications]
+application/x-slynx-voice=slynxvoice.desktop
 text/plain=slynxedit.desktop
 text/x-csrc=slynxedit.desktop
 text/x-chdr=slynxedit.desktop

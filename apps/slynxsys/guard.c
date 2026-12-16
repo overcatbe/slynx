@@ -318,7 +318,7 @@ static int write_file(DSvc *s, int n, int on)
     if (!f)
         return 0;
     fprintf(f, "# What may be started on demand over D-Bus: allow, block, or new (came since the last\n"
-               "# login, blocked until you decide). slynxsys → desktop → autostart → on demand.\n"
+               "# login, blocked until you decide). slynxsys → System → Startup → On demand.\n"
                "guard %s\n", on ? "on" : "off");
     for (int i = 0; i < n; i++)
         fprintf(f, "%s %s\n", s[i].state == G_ALLOW ? "allow" : s[i].state == G_BLOCK ? "block" : "new", s[i].name);

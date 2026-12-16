@@ -3,10 +3,12 @@
 /* The strip at the bottom: what's happening, the newest lines, in the monospace font like a terminal.
  * AIcoveSX's own steps (starting a model, an answer and its speed, errors) with the time in front;
  * llama-server's own log lines (followed while its file grows) quieter, without their timestamps.
- * The last 400 lines are kept; the wheel scrolls back through them, right-click: Copy all.
+ * The last 400 lines are kept; the wheel scrolls back through them. Drag over lines to choose them,
+ * Ctrl+C copies them; right-click: Copy (the chosen ones), Copy this line, Copy all.
  * Following the file costs one stat() a second; it's only read when it grew. */
 #define _GNU_SOURCE
 #include "log.h"
+#include <X11/keysym.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,6 +30,8 @@ typedef struct {
     off_t at;                       /* read up to here */
     char partial[1024];             /* a line not ended yet */
     int timer;
+    int sel_a, sel_b;               /* the lines chosen (from the oldest kept, 0 …), -1 none */
+    int menu_line;                  /* the line a right-click was on */
 } Log;
 
 static XftFont *mono(Log *l)
@@ -69,6 +73,8 @@ static void push(Log *l, const char *text, int server)
         l->first = (l->first + 1) % KEEP;
         l->n--;
         i = (l->first + l->n) % KEEP;
+        if (l->sel_a >= 0 && (--l->sel_a < 0 || --l->sel_b < 0))   /* the chosen ones move up with it */
+            l->sel_a = l->sel_b = -1;
     }
     l->line[i] = strdup(text);
     l->server[i] = (char) server;
@@ -183,9 +189,16 @@ static void paint(SxWidget *w, SxCanvas *c)
     int from = l->n - show - l->back;
     if (from < 0)
         from = 0;
+    int lo = l->sel_a < l->sel_b ? l->sel_a : l->sel_b, hi = l->sel_a < l->sel_b ? l->sel_b : l->sel_a;
     for (int k = 0; k < show; k++) {
         int i = (l->first + from + k) % KEEP;
         char fit[1100];
+        if (lo >= 0 && from + k >= lo && from + k <= hi) {   /* chosen: marked */
+            XftColor mark;
+            sx_color_mix(a, &t->sidebar, &t->accent, 30, &mark);
+            sx_fill(c, &mark, w->x, y + k * lh, w->w, lh);
+            XftColorFree(a->dpy, a->visual, a->cmap, &mark);
+        }
         sx_text_fit(a, f, l->line[i], w->w - 2 * p, fit, sizeof fit);
         sx_text(c, f, l->server[i] ? &t->dim : &t->fg, w->x + p, y + k * lh, fit);
     }
@@ -212,28 +225,72 @@ static int scroll(SxWidget *w, int x, int y, int dir)
     return l->back != was;
 }
 
-/* right-click: Copy all */
-static void copy_all(SxMenu *m, int item, void *data)
+/* lines lo … hi (from the oldest kept) to the clipboard, one a line */
+static void copy_lines(Log *l, int lo, int hi)
 {
-    (void) m;
-    (void) item;
-    Log *l = data;
+    if (lo < 0 || hi >= l->n || lo > hi)
+        return;
     size_t total = 1;
-    for (int k = 0; k < l->n; k++)
+    for (int k = lo; k <= hi; k++)
         total += strlen(l->line[(l->first + k) % KEEP]) + 1;
     char *all = malloc(total), *o = all;
     if (!all)
         return;
-    for (int k = 0; k < l->n; k++) {
+    for (int k = lo; k <= hi; k++) {
         const char *s = l->line[(l->first + k) % KEEP];
         size_t n = strlen(s);
         memcpy(o, s, n);
         o += n;
         *o++ = '\n';
     }
+    if (o > all)                        /* no newline after the last */
+        o--;
     *o = 0;
     sx_clip_set(l->base.win->app, all, 0);
     free(all);
+}
+
+static void copy_chosen(Log *l)
+{
+    if (l->sel_a >= 0)
+        copy_lines(l, l->sel_a < l->sel_b ? l->sel_a : l->sel_b, l->sel_a < l->sel_b ? l->sel_b : l->sel_a);
+}
+
+static void copy_sel(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item;
+    copy_chosen(data);
+}
+
+static void copy_line(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item;
+    Log *l = data;
+    copy_lines(l, l->menu_line, l->menu_line);
+}
+
+static void copy_all(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item;
+    Log *l = data;
+    copy_lines(l, 0, l->n - 1);
+}
+
+/* the line at y in the widget (from the oldest kept), -1 none */
+static int line_at(Log *l, int y)
+{
+    SxApp *a = l->base.win->app;
+    int lh = sx_font_height(mono(l)), p = pad(a);
+    int show = l->n < l->rows ? l->n : l->rows;
+    int from = l->n - show - l->back;
+    if (from < 0)
+        from = 0;
+    int row = (y - p / 2) / (lh > 0 ? lh : 1);
+    if (row < 0)
+        row = 0;
+    if (row >= show)
+        row = show - 1;
+    return show > 0 ? from + row : -1;
 }
 
 static void menu_done(SxMenu *m, void *data)
@@ -245,13 +302,51 @@ static void menu_done(SxMenu *m, void *data)
 static void press(SxWidget *w, int x, int y, int button)
 {
     (void) x;
-    (void) y;
+    Log *l = (Log *) w;
+    if (button == 1) {                  /* a line chosen, dragging chooses more */
+        l->sel_a = l->sel_b = line_at(l, y);
+        sx_widget_redraw(w);
+        return;
+    }
     if (button != 3)
         return;
+    l->menu_line = line_at(l, y);
     SxMenu *m = sx_menu_new(w->win->app);
+    if (l->sel_a >= 0)
+        sx_menu_add(m, _("Copy"), copy_sel, w);
+    if (l->menu_line >= 0)
+        sx_menu_add(m, _("Copy this line"), copy_line, w);
     sx_menu_add(m, _("Copy all"), copy_all, w);
     sx_menu_on_done(m, menu_done, NULL);
     sx_menu_popup_at_pointer(m, 1);
+}
+
+static void drag(SxWidget *w, int x, int y)
+{
+    (void) x;
+    Log *l = (Log *) w;
+    if (l->sel_a < 0)
+        return;
+    int was = l->sel_b;
+    l->sel_b = line_at(l, y);
+    if (l->sel_b != was)
+        sx_widget_redraw(w);
+}
+
+static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
+{
+    (void) text;
+    Log *l = (Log *) w;
+    if ((ks == XK_c || ks == XK_C || ks == XK_Insert) && (state & ControlMask) && l->sel_a >= 0) {
+        copy_chosen(l);
+        return 1;
+    }
+    if (ks == XK_Escape && l->sel_a >= 0) {
+        l->sel_a = l->sel_b = -1;
+        sx_widget_redraw(w);
+        return 1;
+    }
+    return 0;
 }
 
 static void destroy(SxWidget *w)
@@ -263,8 +358,8 @@ static void destroy(SxWidget *w)
         free(l->line[(l->first + k) % KEEP]);
 }
 
-static const SxClass LOG = { .name = "log", .paint = paint, .size = size, .press = press, .scroll = scroll,
-                             .destroy = destroy };
+static const SxClass LOG = { .name = "log", .paint = paint, .size = size, .press = press, .drag = drag,
+                             .key = key, .scroll = scroll, .destroy = destroy };
 
 SxWidget *log_new(SxWindow *win, int rows)
 {
@@ -272,6 +367,8 @@ SxWidget *log_new(SxWindow *win, int rows)
     if (!l)
         return NULL;
     l->base.cls = &LOG;
+    l->base.focusable = 1;              /* a click gives it the keyboard: Ctrl+C copies the chosen lines */
+    l->sel_a = l->sel_b = l->menu_line = -1;
     l->base.visible = 1;
     l->rows = rows;
     sx_window_add(win, &l->base);

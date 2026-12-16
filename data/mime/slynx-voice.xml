@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- slynxvoice's voice as one file (Export…): a zip with <name>/clip.wav and <name>/voice.txt -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-slynx-voice">
+    <comment>slynx voice</comment>
+    <comment xml:lang="de">slynx-Stimme</comment>
+    <comment xml:lang="el">Φωνή slynx</comment>
+    <comment xml:lang="es">Voz de slynx</comment>
+    <sub-class-of type="application/zip"/>
+    <generic-icon name="application-x-slynx-voice"/>
+    <glob pattern="*.voice.zip" weight="60"/>
+  </mime-type>
+</mime-info>

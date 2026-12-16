@@ -472,6 +472,141 @@ and the last one used stays. JPG's quality is set in slynxsys (90 as it comes); 
 The clipboard always gets PNG. For one window: the region mode and a click on it, or Active window
 with a delay (time to bring the window you want to the front).
 
+## slynxmedia: recording the screen and its sound
+
+Records what's on the screen, what you hear and you, like streamers do: a game with your voice
+and your face over it, a commentary on a video you show, just your voice.
+
+It opens quiet: nothing is read, not the screen, the camera, the microphone nor the sound's
+levels, until you press **▶ Preview** (the picture, the camera and the levels, live; ■ stops it
+all) or **Record** (the levels show while it records).
+
+- **Picture**: Off (sound only), the whole Screen, a Window (click it; recorded where it is now, a
+  window moved afterwards isn't followed) or a Region (drag a frame). The preview shows it as it
+  will be and rests while recording.
+- **Camera**: On records it too; the corner (◰ ◳ ◱ ◲) and the size (S M L) are where the preview
+  shows it and where the editor puts it to start with. Off at every start, like the microphone; ticked, it's
+  still only read in the preview or a recording. Which camera, the corner and the size are kept.
+- **Sound**: Screen sound (what's playing: games, videos, the browser) and the Microphone, each
+  with its level and its recording level. Beside Screen sound: Everything, or one
+  program's sound only (the programs playing now; one that's quiet for a while stays chosen, its
+  sound comes back when it plays; a program with several sounds at once: its first). They follow the default output and input
+  (slynxsys → Sound). The microphone is off at every start: nothing listens until you tick it, and
+  while it's ticked slynxbar shows slynxmedia among who records from it.
+- **Record, Pause, Resume, Stop.** A pause ends a part, Resume starts the next; Stop joins them into
+  one file (no re-encoding). While it records, a red dot is in the tray (a ring while paused); a
+  click on it stops and saves.
+- **Keys**: none are taken. For your own (Keys → your own): slynxmedia --record starts or stops
+  (slynxmedia opens if it isn't), slynxmedia --pause pauses, slynxmedia --replay saves the replay
+  buffer.
+- **Replay buffer** (off as it comes; slynxsys → Programs → slynxmedia): while slynxmedia is open
+  and doesn't record, it keeps the last seconds of what its window says (30 as it comes), the
+  microphone too if it's ticked; a thin ring with a dot in the tray shows it. Save the last … s
+  (or a click on the ring) puts them into the project as Replay 1, Replay 2 …. Record stops it,
+  and it comes back after. It costs: the graphics chip and the disk work all the time.
+
+Everything goes into a **project**: a folder of its own in ~/slynxmedia. slynxmedia starts with
+them: **New project** (its name, the date and time as it comes; Enter or Create) on the left, the
+**projects** on the right (the newest first: when changed, how many recordings, how long; a double
+click or Open opens one in Edit; Elsewhere… one in another folder, millerSX chooses). Nothing is
+saved by hand: the recordings land in the folder, every change in the editor is kept at once. A new
+project's folder is made at its first recording, so one left without any leaves nothing behind.
+The recordings are Recording 1, Recording 2 … in it and are never changed afterwards.
+
+The menu bar: **Project** (New project Ctrl+N, Open project… Ctrl+O, Open recent, Open from
+elsewhere…, Rename…, Import from disk…, Open its folder (in millerSX), Export… Ctrl+E, Close project Ctrl+W: back
+to the start, Quit Ctrl+Q), **Edit** (the editor's: Undo, Redo, Cut, Copy, Paste, Delete, Louder, Quieter, Razor, each with its
+key) and **View** (Record or Edit, zoom, Play). The projects opened lately are kept in
+~/.local/state/slynx/media.
+
+In [slynxsys → Programs → slynxmedia](page:desktop/programs/slynxmedia): the projects folder, 30 or
+60 frames a second, and whether the preview is on at start (off as it comes).
+
+**Every source is a track of its own**, nothing mixed: the screen, the camera, the screen sound,
+the microphone, each named in the file. So the editor can turn each up or down, switch it off, cut
+it or put the camera anywhere; the finished video comes out of the editor.
+
+Video goes into an MKV (a crash never loses what was recorded so far): H.264 made by the graphics
+chip where it can (VAAPI on AMD and Intel, NVENC on NVIDIA), so a game doesn't suffer; else in
+software (libx264, VP9, MPEG-4). The sound in it is Opus; sound only is FLAC (two sources: an MKA
+with two FLAC tracks). ffmpeg does the
+recording, so it must be installed; X11 only. Each source has an ffmpeg of its own (all in one, the
+screen loses frames waiting for the sound); Stop puts them side by side into the one file, by the
+time each started, without re-encoding. Should slynxmedia crash, they stay in the project as they
+are ("Recording 1 (part 1) (screen).mkv" and so on), each a good file the editor can use.
+
+**Edit** (the second tab) works on the project: its recordings on the left (Add, or a double
+click, puts one at the end of the timeline, each of its tracks on its row: Screen, Camera, Screen
+sound, Microphone), the preview (the finished picture at the playhead: the camera in its corner,
+rows switched off left out), the timeline under it. **Import…** (beside Add, or Project → Import
+from disk…) copies a video or sound file into the project folder (mp4, mov, mkv, webm, mp3, m4a,
+wav, ogg, opus, flac; a phone's upright video stays upright); then it's in the list like a
+recording.
+
+- **The playhead**: click or drag on the ruler (or in empty space); Home / End, ← → a frame
+  (Shift: a second). **▶ Play** (Space) plays it with its sound from there.
+- **Cut** (S): every row in two at the playhead; Shift+S only the chosen clip's row. Click a
+  part to choose it (Shift+click: one more).
+- **Razor** (C; V or Esc: back to the arrow): a click cuts a part right where the mouse is, only
+  its row; with Shift every row. A line shows where; it snaps to the playhead and the other cuts.
+- **Delete**: the chosen parts away, a gap stays (that row is black, see-through or quiet there).
+- **Copy** (Ctrl+C) / **Paste** (Ctrl+V): the chosen parts, pasted at the playhead, each on its
+  row, over what's there.
+- **Right click** on the timeline: Normal (the arrow), Razor, Copy, Paste, Fade in, Fade out, Blend
+  into the next, Delete. It works on what you chose with a left click.
+- **Fade in / Fade out** (right click): from or to black or white, 0.5, 1 or 2 s (None takes it
+  away). A picture fades its own part (a camera in its corner: that corner); a sound part fades
+  its volume. Shown as a dark or light corner on the part.
+- **Blend into the next** (right click, a part another follows right after on its row): the two
+  run into each other across the cut, 0.5, 1 or 2 s, half before and half after it. It uses the
+  recordings past the cut, so the timeline keeps its length; where a recording doesn't reach
+  that far, the blend is shorter. Shown as a cross over the cut. Picture and sound alike.
+- **Gain** (↑ / ↓, Shift: 6 dB; Edit → Louder / Quieter): the chosen sound parts louder or quieter,
+  from silent up to +12 dB. The part shows it ("+4 dB"), its waveform follows.
+- **The line on a part**: on a sound part its volume, on a picture part how much of it shows (at
+  the top: all of it). A click on the line makes a point there, drag points along and up or down,
+  a double click takes one away; between the points the line runs straight. Fades in and out,
+  a picture fading over the one under it, the music dipped while someone talks: all with the line.
+- **Clean the sound…** (a right click on a sound row's name): Hum (rumble and the mains hum, 50 Hz
+  and its overtones), Noise (steady hiss and fans; the row's noise level is measured once when
+  ticked) and Level (loud and quiet speech evened out), for the whole row, before each part's
+  gain. **▶ Listen** plays only that row from the playhead, cleaned as ticked; a tick changes it
+  as it plays.
+- **Move**: drag a part along its row, or up and down onto another row of its kind (picture or
+  sound); it snaps to the playhead and other parts' edges, never onto another part.
+- **Rows**: the picture rows on top, a line, then the sound rows. The upper picture row is on top
+  in the picture: drag a row by its name up or down to change that. The box switches a whole row
+  off (not seen, not heard); a sound row's volume: drag its bar (0 … 200 %, a double click:
+  100 %) or the mouse wheel over its header. A right click on the headers: **New video track**,
+  **New sound track**, **Clean the sound…** (sound rows), **Remove track** (only an empty one).
+  More rows than fit: a scroll bar at the right, or Shift+wheel.
+- **Format** (beside Export): the finished picture's shape. As recorded (the first recording's
+  size), 16:9 (1920 × 1080, YouTube), 9:16 (1080 × 1920, Shorts, Reels) or 1:1 (1080 × 1080). In
+  the preview each picture is placed by hand: drag it to move it (it snaps to the middle and the
+  edges), the wheel over it or a drag on its corners makes it bigger or smaller (bigger than the
+  canvas too: what reaches past the edge is cut off; blown up, it gets softer), a double click
+  puts it back. With Shift it's
+  every part of that row at once. Each part keeps its place, so after a cut one part can show a
+  detail close up. A frame shows the picture under the mouse, all of it.
+- **Undo / Redo** (Ctrl+Z, Ctrl+Shift+Z), as far back as the project was opened.
+- **Zoom**: Ctrl+wheel around the mouse, − / + around the playhead; a double click on the ruler
+  shows all of it. The wheel alone goes along the timeline.
+- **Export** asks every time: the format, the size, the name (the last ones chosen come first;
+  a video's and the sound's apart), then makes it in the project. **Even loudness** evens the
+  finished sound out to -14 LUFS (what YouTube and the others play at), the loudest peaks under
+  -1 dB.
+  - A video: MP4 (H.264 + Opus; YouTube, browsers, phones), MP4 with MP3 (for old devices that
+    don't know Opus), MKV, WebM (AV1 + Opus, small; only where the graphics chip makes AV1). Size:
+    as recorded (or the format's size), 1080p or 720p (the shorter side). H.264 and AV1 by the graphics chip where it can.
+  - The sound only (a project without picture: only these; a video's mix as a podcast): MP3,
+    Opus, FLAC (lossless), WAV (uncompressed, for other programs).
+  - Only what this ffmpeg can make is offered: Slackware's has no AAC (so no M4A), and an AMD chip
+    makes no VP9.
+
+The timeline is kept in the project folder as slynxmedia.edit (plain text), saved with every
+change; the recordings are never changed. **Open…** works on another project (Record records into
+it then, too). Not yet: blends (to black, A/B), keyframes.
+
 ## slynxtraffic: who talks to where
 
 Every outgoing connection, by program: which program connected, to which name and address. Root
@@ -629,15 +764,200 @@ when it's switched on. Touch mode off: it's gone.
 ## AIcoveSX: AI on your own machine
 
 Chat with your own AI models, on your own computer: nothing goes to a cloud. The models are set up
-in [slynxsys → AI](page:ai/models), AIcoveSX starts and stops them; nothing starts by itself, except
-the jobs you give a persona.
+in [slynxsys → AI](page:ai/chat), AIcoveSX starts and stops them; nothing starts by itself, except
+the jobs you give a persona. Which ones it takes when a persona doesn't say:
+[slynxsys → AI → Defaults](page:ai/defaults); what nobody uses stops after a while.
 
 - **Personas** on the left, each with its own character, settings and chats, the chat on the
   right, the answer word by word as the model writes it.
-- **Tools** a persona may use if you let it: web search, pictures.
-- **Voice**: answers read out loud.
+- **Web, Pictures, Voice** under the field: yes or no for each message, nothing more, nothing less.
+  Web on: what you wrote is searched first, and the persona answers with what was found. Pictures
+  on: the answer gets a picture (the persona describes it, AIcoveSX paints it; when the chosen image
+  server can't be reached, one on this machine paints it, and a line under the answer says so, or
+  that there's none). Voice on: the answer is read aloud, after its picture. Off: none of it. An
+  answer you stop gets neither (its speaker button still reads it).
+- **Voice**: answers read out loud, in the persona's voice. Through Fish Audio S2 Pro
+  ([slynxsys → AI → Voice](page:ai/voice) downloads it; moods and sounds in brackets, such as
+  [laughing] or [whisper]). S2 Pro is Fish Audio's, under their
+  research licence: personal, non-commercial use only. Built with Fish Audio.
+- **Everything of a persona is in its folder** (~/AIcoveSX/personas/<persona>): its prompt,
+  memories, picture, knowledge, jobs, chats, **its LoRAs** (loras/) and **its voices** (voices/).
+  **Every chat has a folder of its own** (chats/<when it began>): its words in chat.json (every
+  message, its title and settings, its Story so far: every summary of the older messages, the
+  newest in use), the pictures it made and the ones you sent along (pictures/), what was read aloud
+  (audio/; what each sound was made from is in chat.json with its answer: the voice, the seed, its
+  settings, and for each piece what went to the voice server and its reference, so a good take can
+  be made again). Deleting a chat puts
+  the whole folder into the trash; trashed, exported or copied, all of it goes along. Chats from
+  before chat.json (a chat.txt) aren't opened any more. What a persona used from the shared ~/loras and
+  ~/AIcoveSX/voices before is copied into its folder once; those places stay as they were.
+- **Story so far**, each chat's own, folded at the top of the chat: when a chat grows long, its
+  oldest messages are summed up and the persona gets the summary instead of them; right-click a
+  message → Add to this chat's story puts its words in by hand. Open it to read it, edit or drop
+  it; ◀ older · newer ▶ show the ones before (kept in the chat, not in use). What holds in every
+  chat goes into the persona's memories instead (About me, World, Style and rules).
+- **Pictures** (in a persona's window): its LoRA and trigger word, **Add LoRA…** (a .safetensors
+  copied into its folder), **Remove** (into the trash), Pictures with: its own image server (a LoRA
+  works with one picture model only), else as in Defaults. On another machine, its LoRA is copied
+  there before the first picture, once.
+- **Voice** (in a persona's window): the voice it speaks with, one of its own (a persona can have
+  several). **Edit…** opens it in slynxvoice: its clip, words and settings, Rename…, Delete….
+  **+ New**: In slynxvoice… (make one there; Save as… is for this persona already), From
+  slynxvoice… or From another persona… (a voice's folder, its clip.wav and voice.txt, never the clip
+  alone, copied in at once as Nate_1, Nate_2 …, its settings with it). Voice from (else as in
+  Defaults), and Sound tags: [laughing] … in its answers are for the voice only, not shown in the
+  chat (there only for a voice model that takes tags).
+- **Voice cues** (a persona's window → Voice cues…): one short how-to for every persona whose voice is Fish Audio
+  S2 Pro with Sound tags on: which cues in square brackets it may use ([laughing], [whisper],
+  [calm, a bit slower] …) and how sparingly. Change it there for all of them at once; slynx's own
+  wording comes back with one click. The Sound tags switch is there only when the persona's voice is
+  S2 Pro.
+  An answer that has its sound made gets ▶ under it, next to the speaker: it plays that sound again,
+  never makes a new one. Right-click → Show its sound (millerSX, the file picked) or Copy its sound's
+  path. A take that went wrong (S2 Pro rolls the dice): right-click the answer, Say it again: new
+  dice, a new seed. The first take: the voice's own seed if it keeps one, else new dice; an edited
+  answer keeps the seed its sound had, so only your change makes the difference. Each answer
+  remembers its sound's seed in the chat (chat.json).
+- **An answer's window** (✎ under it, or right-click → Voice text…), with four tabs:
+  **Answer** (its words, to change and Save), **Thinking** (what it thought first, the same),
+  **Voice** (what the voice gets, its cues and a mood in front if you give one; the seed of its last
+  take with 🎲 for another throw, empty for new dice; Speak makes the new take, kept as the answer's;
+  Save sound… copies it where you choose, your Music folder first; under it what went to the voice
+  server for each piece), **Picture** (the description that went to the image model, the Picture
+  window to change it and paint again, Save picture… into your Pictures folder; none yet: Paint one
+  has the persona describe one for this answer and paints it). Your own messages' ✎ only edits them.
+  While its voice is made, the persona's portrait has a green ring and the line under the title says
+  which part; it's heard in one go once all of it is made, so there are no gaps. Stop all stops it too. The ring's colours come from the theme (ok, dim,
+  theme-color2, theme-color3), else green, grey, orange and purple.
 - **Knowledge**: a persona's own material (texts, PDF, EPUB) in its folder.
 - **Writing**: longer texts and stories, chapter by chapter, with a memory of what happened in
   each; exported as Markdown, text, HTML, EPUB or Word.
 - **Jobs**: tasks a persona does on its own (daily, weekly, hourly or once), with a note when one is
-  done.
+  done. Each run is a chat: talk on in it, and the task's rules (how short, what form) were for its
+  first answer only.
+- **Export… and Import…** under + New: a persona as one zip, to pass on. You tick what goes along
+  (its picture, its memories, its LoRA as the file or only a link, knowledge, jobs, its voice); what's
+  private or big starts unticked. An imported persona arrives with no rights (no files, no machines),
+  its jobs paused, a LoRA by link only downloaded when you say so and checked against its checksum.
+  Its voice goes only with a second tick (your own or a made-up voice, and you're responsible for
+  it): its clip as a plain WAV (15 to 30 s, 5 MB at most) with the words said in it, which any voice
+  server can clone from. On import it's checked again and lands in its voices, its LoRA in its loras.
+
+## slynxvoice: a voice tried on any text
+
+slynxvoice says any text you write with a voice, through the voice server slynxsys runs (AI → Voice:
+S2 Pro, started when needed). Start it from the menu (slynx group), from slynxsys → AI → Voice
+(Open slynxvoice), or with `slynxvoice`. `slynxvoice <folder>` opens a voice (AIcoveSX → a persona
+→ Voice → Edit… does that), `slynxvoice <sound file>` takes the file as Other clip…,
+`slynxvoice name.voice.zip` imports it. It works on its own; AIcoveSX's voices are simply there
+when you have any, and whatever you change for a persona's voice here, AIcoveSX follows at once.
+
+- **Voice**: your own voices first, then your personas' (from AIcoveSX), or any sound file (Other
+  clip…: its first 30 s), or ● Record (30 s at most). ▶ plays the clip. **Save** (under the table)
+  saves the words and the table into the voice that's open, wherever it lives (a persona's or your
+  own); on a clip that isn't a voice yet it's Save as…. **Save as…** makes the clip, its words and
+  the table a new voice. **For** says whose: one of your
+  own (for anything: narrating a video, a persona later through AIcoveSX → a persona → + New → From
+  slynxvoice…) or a persona's. Opened from a persona's voice it starts on that persona, and the name
+  is its next free one (Nate_1 …). It asks whose voice it is; 15 s of clip at least. Your own voices live in ~/.local/share/slynx/voices,
+  a folder each (clip.wav and voice.txt, the same as a persona's).
+- **Voice ▾** (next to Save as…): **Rename…** (its name and whose voice it is; a persona
+  that speaks with it follows), **Delete…** (into the trash), **Export…**, **Import…**.
+- **Export…** packs a saved voice into one file, `name.voice.zip` (a zip): its clip, its words and
+  its settings for every model, for passing on or keeping (only with "my own or a made-up voice"
+  ticked). millerSX shows it with a voice's icon, and a double click imports it into slynxvoice.
+  **Import…** takes such a file, any zip with a voice in it, or the voice out of an AIcoveSX persona's zip, as one of your own voices: only the
+  clip (15 to 30 s, 5 MB at most, made anew) and its voice.txt are taken, and it has to say whose
+  voice it is.
+- **Words**: what's said in the clip. The voice clones closer with them. Listen fills them in
+  through slynxsys's speech server.
+- **The table** (right), every row with what it does beside it. Its heading names the model the
+  voice server runs (slynxsys → AI → Voice): the table is that model's. A voice keeps one set per
+  model, so switching models loses nothing.
+  - **Seed**: the dice. The same number gives the same take again; empty is a new one each time.
+    Keep this seed (at the bottom) holds the last take's.
+  - **How** the voice puts a text together: **carry on** (the one it starts with: in pieces, each
+    hearing the piece before, so it sounds of a piece and stays level), **all at once** (cut only
+    where it gets long), **in pieces** (also where the volume turns). It's the voice's own, kept
+    with it; AIcoveSX speaks the same way.
+  - **The model**: temperature (how daring, up to 3), top-p and top-k (how many likely sounds it
+    may pick from), repetition and its window (how hard it avoids sounds it just made, over how
+    many: 16 is about 0.75 s), fine detail (sampled: the voice's colour varies, as in Fish Audio's
+    own code; safest: always the likeliest, flatter), and the max length of a piece (3000 is about
+    2 minutes). Empty is the model's own (S2 Pro in llama.cpp: 0.8, 0.8, 30, 1.1 over 16). S2 Pro
+    in llama.cpp as it comes uses only its own; a llama.cpp that takes them from the request is
+    needed for these. A model that doesn't take them has them greyed out.
+  - **The sound afterwards**, made by slynxvoice for every voice server: speed (0.5 to 2, the voice
+    stays the same), loudness (each piece kept at that many LUFS, so the voice doesn't fade away;
+    empty is -16, speech level; a piece that starts with a whisper, `[low voice]`, `[volume down]` …
+    8 quieter, one with `[shouting]`, `[loud]` … 4 louder, and a sentence that turns the volume
+    starts a new piece; 0 leaves the sound as the model made it), the gap between pieces, the
+    piece (a long text is cut at a sentence's end after that many characters, which keeps the
+    voice from drifting), and denoise (off, light, strong: hiss and hum taken out of the finished
+    sound; strong can make the voice sound thin. Off is the default. A clean clip is the better
+    cure: clean, about 15 s, and its exact words written down).
+  - Each row has a slider and a box; empty is the model's own. **Reset** empties them all, **Fish
+    defaults** sets Fish Audio's own (0.7, 0.7, 30, repetition off, window 10). **Save** writes
+    the words and the whole table into the voice that's open, as that model's settings
+    (its voice.txt: a `[s2-pro]` … section each; the others stay). AIcoveSX speaks
+    with them: the same settings, sent the same way, for the model its voice server runs.
+- The text goes to the model as How says; a `[pause 2s]` is always silence made by slynxvoice.
+- **The text**: yours, as long as you like. **Tags…** (under it) opens the Tags window, a window of
+  its own to put wherever you like (next to it, on another screen; it opens again where it was):
+  Moods, Speaking, Sounds and Pauses, each folding, with its families (Anger, Sadness, Pace, Laughs
+  …) and every tag as a small button; a click puts its tag where the cursor is:
+  `[furious]`, `[speaking through tears]`, `[whisper]`, `[inhale]`, `[short pause]`, or your own
+  words with Add (`[tired, a bit amused]`). S2 Pro knows the 34 its makers name (all in the window)
+  and takes any description besides. A tag colours what follows it, up to the next one; two at once
+  at most. Tags go anywhere, in the middle of a sentence too.
+  `[pause 2s]` is that much silence (0.1 to 10 s), made by slynxvoice itself.
+  Tags belong to the model: S2 Pro takes them anywhere in the sentence; a model that takes none
+  gets the text without them (it would say "laughing" out loud), and the Tags window greys them
+  out. Pauses work with every model.
+- **Generate** says it, and it plays straight away. **Save sound…** keeps it as an MP3 (or a WAV).
+  The text and what you chose are still there next time.
+
+### Voices: what goes where, why llama.cpp, and the patch
+
+**What a voice is.** A voice model is the engine: a big file (S2 Pro …) that has learned to
+turn text into speech. A voice is what you give it: a clip of 15 to 30 s and the words said in it.
+The model listens to the clip and speaks like it, no training needed (cloning). So a voice isn't
+tied to one model: models come and go, your voices stay. Next to its clip a voice keeps its
+settings, one set per model.
+
+**What goes where.**
+- [slynxsys → AI → Voice](page:ai/voice): the voice server and its models (download S2 Pro there).
+- slynxvoice: making voices and tuning them. Your own voices, and your personas'.
+- AIcoveSX: personas speaking with their voice, with exactly the settings you saved in slynxvoice.
+
+**To start, the way we use it ourselves:**
+1. slynxsys → AI → Voice: Download S2 Pro (read Fish Audio's licence first: personal,
+   non-commercial use). llama-server is found by itself, or choose it there.
+2. slynxvoice: ● Record or Other clip… (15 to 30 s of one voice, clear, no music), Listen fills in
+   its words, Generate, tune the table, **Save as…**
+3. AIcoveSX → a persona → Voice: + New → From slynxvoice…, pick it, Save. (Or the other way
+   round: + New → In slynxvoice…, and Save as… there is for that persona already.)
+
+More when you want it: other voice models in AI → Voice (each its own line, its own settings in
+every voice), every knob in the table, Export… and Import… to pass a voice on.
+
+**Why llama.cpp.** One program for every model: the chat and the voice run on the same
+llama-server, no Python, on AMD, NVIDIA or only the processor. A new model is a new file, not a new
+program. Its voice support is new, though, and will change: some knobs aren't there yet, some
+models can't do everything their makers' own code can.
+
+**The patch.** llama.cpp as it comes runs S2 Pro with fixed settings: the table's model knobs do
+nothing, and the fine detail of the voice is always the safest, which sounds flat. slynx brings a
+patch for that, in two parts: `common.patch` (the server takes the knobs from the request, for any
+model) and `s2-pro.patch` (S2 Pro uses them, and its fine detail is sampled as in Fish Audio's own
+code). They're in /usr/local/share/slynx/llama/ (or /usr/share/slynx/llama/ from a package). In
+llama.cpp's folder:
+
+    git apply /usr/local/share/slynx/llama/common.patch
+    git apply /usr/local/share/slynx/llama/s2-pro.patch
+
+then build llama.cpp as its own guide says (docs/build.md, with the flags for your graphics card),
+and choose that llama-server in slynxsys → AI → Voice if it isn't the one found. Without the patch
+everything still works, with the model's own settings. `git apply --check` first says whether it
+fits: llama.cpp changes every day, and when it moves on so far that the patch no longer applies,
+a newer slynx brings a new one. Each patch says at its top which llama.cpp it was made for.

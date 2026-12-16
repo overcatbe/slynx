@@ -94,13 +94,31 @@ aus, bevor du speicherst. Sie sind Dateien in ~/.config/slynx/tools.
 
 ## KI: die Modelle und ihre Helfer
 
-- [Modelle](page:ai/models): die Sprachmodelle auf diesem Rechner: sie starten, ihre Einstellungen, löschen,
+- [Standards](page:ai/defaults): welches Modell, welchen Bildserver, welche Stimme, welche Spracherkennung
+  und welche Websuche AIcoveSX nimmt, wenn eine Persona nichts sagt (Automatisch: der laufende, sonst
+  der erste; auch der eines anderen Rechners), und wann stoppt, was niemand nutzt: das Modell und
+  jeder Helfer. Ein beschäftigter Helfer (ein Bild, das lange dauert) zählt als genutzt.
+- [Chat](page:ai/chat): die Sprachmodelle auf diesem Rechner: sie starten, ihre Einstellungen, löschen,
   was du nicht brauchst; Modelle suchen lädt neue von Hugging Face herunter.
 - [Rechner](page:ai/machines): deine anderen Computer (jeder Host in ~/.ssh/config), deren Modelle
   und Helfer slynx über ssh nutzen darf.
 - [Bilder](page:ai/pictures), [Stimme](page:ai/voice), [Listen](page:ai/listen),
   [Suchen](page:ai/search): die Bildserver, die Stimme, Sprache zu Text (whisper) und die Websuche,
-  die die KIs nutzen.
+  die die KIs nutzen. Stimme lädt auch Fish Audio S2 Pro herunter (5,9 GB, nur für den privaten
+  Gebrauch) und startet es mit llama-server: von selbst gefunden, sobald es da ist (llama-server und
+  Modelle-Ordner wie bei Chat, außer du stellst andere ein). Sie stoppt nach einer Minute ohne
+  Nutzung (5, 10, oder wie in Standards), und für eine kleine GPU kann das Chat-Modell stoppen, während
+  sie spricht (sie wechseln sich ab). Listen findet den whisper-server von whisper.cpp und seine
+  Modelle von selbst (oder dort, wo du sie einstellst) und zeigt ein Whisper pro Modell: ▶ startet es,
+  eines nach dem anderen. Du sprichst: jede Sprache (es hört, welche) oder immer eine; ein Modell nur
+  für Englisch (.en) hört immer Englisch. Bilder findet den sd-server von stable-diffusion.cpp und die
+  Bildmodelle (Z-Image, Qwen-Image, FLUX.2, jedes mit seinem VAE und Text-Encoder) im Ordner für
+  Bildmodelle und in den images-Ordnern angesteckter Laufwerke und zeigt jedes mit ▶, eines nach dem
+  anderen. Wer eines startet, stoppt, was sonst von seiner Art hier läuft. Jeder Server und jedes
+  Modell hat seinen Ordner-Knopf: er öffnet, wo seine Modelldatei liegt (bei einem eigenen Werkzeug
+  dessen Ordner), in deinem Programm für Ordner. Suchen findet ein eigenes
+  SearXNG (seinen Ordner, seine Python-Umgebung, seine settings.yml) und startet es; json muss in
+  seiner settings.yml eingeschaltet sein, und die Seite sagt es, wenn nicht.
 
 ## Sicherheit: was diesen Rechner erreichen kann
 

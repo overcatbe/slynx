@@ -497,6 +497,8 @@ const char *sx_icon_for_file(const char *path, int is_dir)
     for (size_t i = 0; i < sizeof TARS / sizeof TARS[0]; i++)   /* two endings: a packed tar */
         if (bl > strlen(TARS[i]) && !strcasecmp(base + bl - strlen(TARS[i]), TARS[i]))
             return "application-x-compressed-tar";
+    if (bl > 10 && !strcasecmp(base + bl - 10, ".voice.zip"))   /* a slynx voice (slynxvoice's Export…) */
+        return "application-x-slynx-voice";
     for (size_t i = 0; *e && i < sizeof T / sizeof T[0]; i++)
         if (!strcasecmp(e, T[i].ext))
             return T[i].icon;

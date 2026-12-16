@@ -11,13 +11,16 @@
  *                   else the first), saved in the persona's folder as pictures/<when>.jpg and shown
  *                   in the chat; beside it pictures/<when>.jpg.txt: its description, shape, seed and
  *                   LoRA, to make it again (changed) from the chat. "me": the persona is in it, so its
- *                   LoRA (lora: in persona.txt) goes with it, through the server's LoRA route (the
- *                   face fix too when the server has one, --ad-model)
+ *                   LoRA (lora: in persona.txt, the file in <persona>/loras) goes with it, through the
+ *                   server's LoRA route as "<persona>/loras/<file>" (sd-server's LoRA folder is the
+ *                   personas' folder); on another machine it's copied there first, once (same size:
+ *                   left as it is); the face fix too when the server has one, --ad-model
  *
  * A server that isn't running is started the slynxsys way (tools.c) and waited for: in the window
  * by a timer, so the window stays alive; in a job by sleeping. Everything goes through curl, as
  * the chat does; pages are fetched with a browser's name (some sites send nothing to others). */
 #define _GNU_SOURCE
+#include "persona.h"
 #include "aitools.h"
 #include "history.h"
 #include "../slynxsys/tools.h"
@@ -357,45 +360,36 @@ static int save_picture(const char *json, const char *dir, char *rel, size_t n, 
 }
 
 /* ---- servers: slynxsys's tools ---- */
-static const char *const SEARCH_KIND[] = { "searxng", NULL };
-static const char *const PICTURE_KIND[] = { "pictures", "image", "sd-", NULL };
-
-/* where pictures are made: Settings' "pictures-from" (the chat's dropdown): "" or "here" this
- * machine (another machine's when it has none), else that machine only */
-static int pictures_elsewhere(char *host, size_t n)
+/* the helper of a kind: for pictures the persona's own (its pictures-server:, dir its folder), else
+ * slynxsys's Defaults, else Auto (ai_helper). The one chosen can't be had (another machine that
+ * doesn't answer): one of this machine's instead, and fell says so ("studio can't be reached"); 0 none,
+ * fell then says what was chosen and that there's none here */
+static int find_tool(int kind, const char *dir, Tool *out, char *fell, size_t fn)
 {
-    const char *v = sx_setting_get("ai", "pictures-from");
-    if (!v || !*v || !strcmp(v, "here"))
-        return 0;
-    snprintf(host, n, "%s", v);
-    return 1;
-}
-
-/* the tool of that kind: the one that runs, else the first; 0 none */
-static int find_tool(const char *const *kind, Tool *out)
-{
-    char host[64];
-    if (kind == PICTURE_KIND && pictures_elsewhere(host, sizeof host))
-        return remote_helper_tool_on(kind, host, out);
+    char want[160] = "";
+    if (fell)
+        *fell = 0;
+    if (kind == TOOL_KIND_PICTURES)
+        persona_head(dir, "pictures-server", want, sizeof want);
+    if (ai_helper(kind, want, NULL, out))
+        return 1;
+    char chosen[160];
+    if (*want)
+        snprintf(chosen, sizeof chosen, "%s", want);
+    else
+        ai_server_choice(kind, chosen, sizeof chosen);
     static Tool t[TOOL_MAX];
-    int nt = tools_load(t, TOOL_MAX), first = -1;
-    for (int i = 0; i < nt; i++) {
-        int is = 0;
-        for (int k = 0; kind[k] && !is; k++)
-            is = !strncmp(t[i].id, kind[k], strlen(kind[k]));
-        if (!is || !*t[i].address)
-            continue;
-        if (first < 0)
-            first = i;
-        if (tool_state(&t[i]) == TOOL_RUNNING) {
+    int n = tools_load(t, TOOL_MAX);
+    for (int i = 0; i < n; i++)
+        if (*t[i].address && !*t[i].remote && tool_kind(t[i].id) == kind) {
             *out = t[i];
+            if (fell && *chosen)
+                snprintf(fell, fn, "%s can't be reached: ", *chosen == '@' ? chosen + 1 : chosen);
             return 1;
         }
-    }
-    if (first < 0)                  /* none here: another machine's (remote.c), through a tunnel */
-        return remote_helper_tool(kind, out);
-    *out = t[first];
-    return 1;
+    if (fell && *chosen)
+        snprintf(fell, fn, "%s can't be reached, and there's none on this machine", *chosen == '@' ? chosen + 1 : chosen);
+    return 0;
 }
 
 static int answers(const char *addr)
@@ -424,12 +418,17 @@ typedef struct {
     char addr[300];                 /* the server it needs ("" none) */
     Tool tool;
     int have_tool;
-    char dir[1024];                 /* the persona's folder (pictures go there) */
+    char dir[1024];                 /* the persona's folder (its image server, its LoRA) */
+    char where[1300];               /* the chat's folder: its pictures go there (pictures/) */
     char lora[300];                 /* a picture's LoRA and trigger ("" none) */
+    char lora_here[1400];           /* its file in the persona's folder, when it goes along ("" none) */
+    char lora_there[1400];          /* …its path on the machine that paints (another machine's) */
+    int put;                        /* that copy was tried */
     char desc[4000], shape[24];
     long seed;
     int facefix;                    /* the face fix (the server's own route, when it has --ad-model) */
     char note[600];
+    char fell[300];                 /* a picture: the server chosen didn't answer ("studio can't be reached: ") */
     int part, ticks, wait_max;
     SxApp *app;
     void (*done)(char *result, const char *note, const char *picture, void *data);
@@ -477,8 +476,19 @@ static void picture_request(Call *c)
         sx_json_set(b, "cfg_scale", sx_json_new_double(1.0));
         sx_json_set(b, "seed", sx_json_new_int(c->seed));
         if (*c->lora) {
+            /* the persona's own: <persona>/loras/<file>, as sd-server finds it under the personas */
+            const char *id = strrchr(c->dir, '/');
+            char rel[700];
+            snprintf(rel, sizeof rel, "%.300s/loras/%.300s", id ? id + 1 : c->dir, file);
+            snprintf(c->lora_here, sizeof c->lora_here, "%.1000s/loras/%.300s", c->dir, file);
+            if (*c->tool.remote) {      /* painted there: put there first (go) */
+                char ld[1024];
+                remote_loras_dir(c->tool.remote, ld, sizeof ld);
+                const char *base = !strncmp(ld, "~/", 2) ? ld + 2 : ld;    /* ~: its home, where ssh starts */
+                snprintf(c->lora_there, sizeof c->lora_there, "%.700s/%.690s", base, rel);
+            }
             SxJson *l = sx_json_new_array(), *one = sx_json_new_object();
-            sx_json_set(one, "path", sx_json_new_string(file));
+            sx_json_set(one, "path", sx_json_new_string(rel));
             sx_json_set(one, "multiplier", sx_json_new_double(1.0));
             sx_json_push(l, one);
             sx_json_set(b, "lora", l);
@@ -510,7 +520,12 @@ static void picture_request(Call *c)
     free(c->body);
     c->body = sx_json_write(b, 0);
     sx_json_free(b);
-    snprintf(c->note, sizeof c->note, "painting: %.500s", c->desc);
+    if (*c->tool.remote)                /* where it's painted, when that's not the plain way */
+        snprintf(c->note, sizeof c->note, "painting on %.60s: %.500s", c->tool.remote, c->desc);
+    else if (*c->fell)
+        snprintf(c->note, sizeof c->note, "%.80spainting here: %.480s", c->fell, c->desc);
+    else
+        snprintf(c->note, sizeof c->note, "painting: %.500s", c->desc);
     c->kind = K_PICTURE;
     c->wait_max = 300;
 }
@@ -523,7 +538,9 @@ static int prepare(Call *c, const char *name, const char *args, char *why, size_
     if (!strcmp(name, "web_search")) {
         const char *q = sx_json_str(sx_json_get(a, "query"));
         char enc[900];
-        c->have_tool = find_tool(SEARCH_KIND, &c->tool);
+        c->have_tool = find_tool(TOOL_KIND_SEARCH, c->dir, &c->tool, NULL, 0);
+        if (c->have_tool)
+            remote_tool_used(&c->tool);   /* its idle stop */
         snprintf(c->addr, sizeof c->addr, "%s", c->have_tool ? c->tool.address : "http://127.0.0.1:8081");
         urlencode(q ? q : "", enc, sizeof enc);
         snprintf(c->url, sizeof c->url, "%s/search?q=%s&format=json", c->addr, enc);
@@ -547,16 +564,19 @@ static int prepare(Call *c, const char *name, const char *args, char *why, size_
     } else if (!strcmp(name, "make_picture")) {
         const char *d = sx_json_str(sx_json_get(a, "description")), *sh = sx_json_str(sx_json_get(a, "shape"));
         int me = sx_json_is(sx_json_get(a, "me"), SX_JSON_BOOL) && sx_json_bool(sx_json_get(a, "me"), 0);
-        c->have_tool = find_tool(PICTURE_KIND, &c->tool);
+        char fell[300];
+        c->have_tool = find_tool(TOOL_KIND_PICTURES, c->dir, &c->tool, fell, sizeof fell);
         if (!c->have_tool) {
-            snprintf(why, wn, "There's no image server (slynxsys → AI → Pictures).");
+            if (*fell)
+                snprintf(why, wn, "No picture: %s.", fell);
+            else
+                snprintf(why, wn, "There's no image server (slynxsys → AI → Pictures).");
         } else if (!d || !*d) {
             snprintf(why, wn, "It needs a description.");
         } else {
             snprintf(c->addr, sizeof c->addr, "%s", c->tool.address);
             snprintf(c->desc, sizeof c->desc, "%s", d);
-            if (*c->tool.remote)
-                snprintf(c->note, sizeof c->note, "painting on %s …", c->tool.remote);
+            snprintf(c->fell, sizeof c->fell, "%s", fell);   /* the one chosen didn't answer: this machine's */
             remote_tool_used(&c->tool);
             snprintf(c->shape, sizeof c->shape, "%s", sh && *sh ? sh : SHAPES[0].name);
             if (!me)                /* its face only when it's in the picture */
@@ -590,10 +610,10 @@ static char *result_of(Call *c, int code, const char *out, char *pic, size_t pn)
     char err[400];
     if (code != 0 || !out)
         return strdup("The image server didn't answer.");
-    if (save_picture(out, c->dir, pic, pn, err, sizeof err))
+    if (save_picture(out, c->where, pic, pn, err, sizeof err))
         return strdup(err);
     char side[1500], text[4600];        /* how it was made, beside it: to make it again */
-    snprintf(side, sizeof side, "%s/%s.txt", c->dir, pic);
+    snprintf(side, sizeof side, "%s/%s.txt", c->where, pic);
     snprintf(text, sizeof text, "shape: %s\nseed: %ld\nlora: %s\nfacefix: %s\nmade on: %s\n\n%s\n", c->shape, c->seed,
              c->lora, c->facefix ? "on" : "off", *c->tool.remote ? c->tool.remote : "this machine", c->desc);
     text_write(side, text);
@@ -601,8 +621,17 @@ static char *result_of(Call *c, int code, const char *out, char *pic, size_t pn)
     return strdup("Done: the picture is shown in the chat.");
 }
 
+/* a picture being made: its server busy from the ask (also while it loads) to the answer, never
+ * stopped to make room meanwhile (tools.c tool_busy) */
+static void paint_busy(const Call *c, int on)
+{
+    if (c->kind == K_PICTURE && c->have_tool)
+        tool_busy(&c->tool, on);
+}
+
 static void call_free(Call *c)
 {
+    paint_busy(c, 0);
     free(c->body);
     free(c);
 }
@@ -618,8 +647,23 @@ static void fetched(SxApp *app, int code, const char *out, void *data)
     call_free(c);
 }
 
+static void go(Call *c);
+
+static void put_done(SxApp *app, int code, const char *out, void *data)
+{
+    (void) app; (void) code; (void) out;
+    go(data);                           /* not there after all: the server says so */
+}
+
 static void go(Call *c)
 {
+    if (*c->lora_there && !c->put) {    /* the persona's LoRA onto the machine that paints */
+        c->put = 1;
+        char *argv[8];
+        remote_put_argv(c->tool.remote, c->lora_here, c->lora_there, argv);
+        if (sx_run_async(c->app, argv, NULL, NULL, SX_RUN_QUIET, put_done, c) >= 0)
+            return;
+    }
     char *argv_get[] = { "curl", "-sL", "--max-time", "25", "--max-filesize", "3000000", "-A", AGENT, c->url, NULL };
     char *argv_post[] = { "curl", "-s", "--max-time", "1800", "-H", "Content-Type: application/json",
                           "--data-binary", "@-", c->url, NULL };
@@ -647,7 +691,7 @@ static void wait_server(SxApp *app, void *data)
 
 static void start_call(SxApp *app, Call *c, void (*done)(char *, const char *, const char *, void *), void *data);
 
-void aitools_run(SxApp *app, const char *dir, const char *lora, const char *name, const char *args,
+void aitools_run(SxApp *app, const char *dir, const char *where, const char *lora, const char *name, const char *args,
                  void (*done)(char *result, const char *note, const char *picture, void *data), void *data)
 {
     Call *c = calloc(1, sizeof *c);
@@ -657,6 +701,7 @@ void aitools_run(SxApp *app, const char *dir, const char *lora, const char *name
         return;
     }
     snprintf(c->dir, sizeof c->dir, "%s", dir ? dir : "");
+    snprintf(c->where, sizeof c->where, "%s", where && *where ? where : dir ? dir : "");
     snprintf(c->lora, sizeof c->lora, "%s", lora ? lora : "");
     if (!prepare(c, name, args, why, sizeof why)) {
         done(strdup(why), c->note, NULL, data);
@@ -671,6 +716,7 @@ static void start_call(SxApp *app, Call *c, void (*done)(char *, const char *, c
     c->app = app;
     c->done = done;
     c->data = data;
+    paint_busy(c, 1);
     if (*c->addr && !answers(c->addr)) {   /* its server first: started, then waited for */
         if (!c->have_tool) {
             done(strdup("The server for it isn't there (slynxsys → AI)."), c->note, NULL, data);
@@ -685,17 +731,21 @@ static void start_call(SxApp *app, Call *c, void (*done)(char *, const char *, c
 }
 
 /* ---- in a job: the same, waiting ---- */
-char *aitools_run_now(const char *dir, const char *lora, const char *name, const char *args, char *picture, size_t pn)
+char *aitools_run_now(const char *dir, const char *where, const char *lora, const char *name, const char *args,
+                      char *picture, size_t pn)
 {
     Call c = { 0 };
     char why[400] = "";
     *picture = 0;
     snprintf(c.dir, sizeof c.dir, "%s", dir ? dir : "");
+    snprintf(c.where, sizeof c.where, "%s", where && *where ? where : dir ? dir : "");
     snprintf(c.lora, sizeof c.lora, "%s", lora ? lora : "");
     if (!prepare(&c, name, args, why, sizeof why))
         return strdup(why);
+    paint_busy(&c, 1);
     if (*c.addr && !answers(c.addr)) {
         if (!c.have_tool) {
+            paint_busy(&c, 0);
             free(c.body);
             return strdup("The server for it isn't there.");
         }
@@ -706,9 +756,15 @@ char *aitools_run_now(const char *dir, const char *lora, const char *name, const
             up = answers(c.addr);
         }
         if (!up) {
+            paint_busy(&c, 0);
             free(c.body);
             return strdup("The server didn't start.");
         }
+    }
+    if (*c.lora_there) {                /* the persona's LoRA onto the machine that paints */
+        char *argv[8];
+        remote_put_argv(c.tool.remote, c.lora_here, c.lora_there, argv);
+        sx_run(argv, NULL, NULL, SX_RUN_QUIET, NULL);
     }
     char *argv_get[] = { "curl", "-sL", "--max-time", "25", "--max-filesize", "3000000", "-A", AGENT, c.url, NULL };
     char *argv_post[] = { "curl", "-s", "--max-time", "1800", "-H", "Content-Type: application/json",
@@ -717,12 +773,14 @@ char *aitools_run_now(const char *dir, const char *lora, const char *name, const
     int code = sx_run(c.body ? argv_post : argv_get, c.body, NULL, SX_RUN_QUIET, &out);
     char *r = result_of(&c, code, out, picture, pn);
     sx_run_free(out);
+    paint_busy(&c, 0);
     free(c.body);
     return r;
 }
 
 /* ---- a picture again, its settings changed (the picture window) ---- */
-void aitools_picture(SxApp *app, const char *dir, const char *desc, const char *shape, long seed, const char *lora,
+void aitools_picture(SxApp *app, const char *dir, const char *where, const char *desc, const char *shape, long seed,
+                     const char *lora,
                      int facefix, void (*done)(char *result, const char *note, const char *picture, void *data),
                      void *data)
 {
@@ -731,13 +789,21 @@ void aitools_picture(SxApp *app, const char *dir, const char *desc, const char *
         done(strdup("No memory."), "", NULL, data);
         return;
     }
-    c->have_tool = find_tool(PICTURE_KIND, &c->tool);
+    snprintf(c->dir, sizeof c->dir, "%s", dir);
+    snprintf(c->where, sizeof c->where, "%s", where && *where ? where : dir);
+    char fell[300];                     /* making it again (from the chat): the same fallback */
+    c->have_tool = find_tool(TOOL_KIND_PICTURES, c->dir, &c->tool, fell, sizeof fell);
     if (!c->have_tool) {
         free(c);
-        done(strdup("There's no image server (slynxsys → AI → Pictures)."), "", NULL, data);
+        char why[400];
+        if (*fell)
+            snprintf(why, sizeof why, "No picture: %s.", fell);
+        else
+            snprintf(why, sizeof why, "There's no image server (slynxsys → AI → Pictures).");
+        done(strdup(why), "", NULL, data);
         return;
     }
-    snprintf(c->dir, sizeof c->dir, "%s", dir);
+    snprintf(c->fell, sizeof c->fell, "%s", fell);
     snprintf(c->addr, sizeof c->addr, "%s", c->tool.address);
     snprintf(c->desc, sizeof c->desc, "%s", desc);
     snprintf(c->shape, sizeof c->shape, "%s", shape && *shape ? shape : SHAPES[0].name);

@@ -8,6 +8,7 @@
 #     (a rename otherwise leaves the old one in the menu: smillerx and millerxs)
 #  2. the menu cache other programs read (mimeinfo.cache, for millerX, Thunar, browsers' "open
 #     with") is made again; slynx itself reads the menu entries fresh every time, it has no cache
+#  3. the mime database, for the kinds of files slynx adds (a voice: *.voice.zip)
 #
 # Into a package folder (DESTDIR set: a SlackBuild, a .deb) only step 1 runs, inside it; the
 # package's own install script refreshes the cache on the machine.
@@ -40,6 +41,11 @@ done
 
 if [ -z "$DESTDIR" ] && command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "$prefix/share/applications" && echo "slynx: menu cache refreshed"
+fi
+
+# the kinds of files slynx adds (share/mime/packages: a voice, *.voice.zip): the mime database again
+if [ -z "$DESTDIR" ] && command -v update-mime-database >/dev/null 2>&1; then
+    update-mime-database "$prefix/share/mime" && echo "slynx: file kinds refreshed"
 fi
 
 # slynx's own rc.firewall from before the rename still calls slynxsys-root, which is gone: at boot the

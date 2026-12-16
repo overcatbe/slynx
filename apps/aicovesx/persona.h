@@ -23,7 +23,13 @@ typedef struct {
     char name[128];                 /* name: */
     char models[512];               /* models: as written ("defiant, fable9"), "" none */
     char lora[300];                 /* lora: its file and trigger word ("wizard.safetensors wizardwz"), "" none */
-    char voice[96];                 /* voice: its voice profile (the voice server's, "Wizard1__en"), "" none */
+    char voice[96];                 /* voice: its voice (Voices: "Wizard", or an old profile "Wizard1__en"), "" none */
+    char voice_mood[200];           /* voice-mood: how it speaks ("warm, a bit amused"): wins over the voice's */
+    int sound_tags;                 /* sound-tags: yes: [laughing] … in its answers are for the voice only
+                                     * (hidden in the chat) */
+    char pictures_server[160];      /* pictures-server: the image server it paints with (a tool's id, "@host"
+                                     * another machine's), "" as in slynxsys → AI → Defaults */
+    char voice_server[160];         /* voice-server: the same for its voice */
     char files[8];                  /* files: read | write: what it may do with this machine's files ("" nothing) */
     char machines[512];             /* machines: the ones it may reach ("here, box, server": here = this one,
                                      * the rest Hosts in ~/.ssh/config), "" none */
@@ -49,7 +55,7 @@ extern const int N_PERSONA_KNOBS;
 int persona_knob(const char *key);              /* its index, -1 not one */
 
 /* the four memory files (memory/<file>.txt) and their names in the window (N_()) */
-enum { MEMORY_ABOUT_ME, MEMORY_STORY, MEMORY_WORLD, MEMORY_STYLE, N_MEMORY };
+enum { MEMORY_ABOUT_ME, MEMORY_WORLD, MEMORY_STYLE, N_MEMORY };    /* Story so far: each chat's own (chat.json) */
 extern const char *const MEMORY_FILES[N_MEMORY];
 extern const char *const MEMORY_NAMES[N_MEMORY];
 
@@ -76,6 +82,10 @@ int persona_rename_folder(Persona *p);
 /* a picture as its face: cut square from the middle, made small, saved as picture.png */
 int persona_set_picture(Persona *p, const char *from);
 int persona_drop_picture(Persona *p);           /* into the trash */
+/* one file copied, never over one that's there (its folders made); 0 = done, else errno */
+int persona_copy_file(const char *from, const char *to);
+/* one head line of the persona in that folder ("voice-server"), read from its persona.txt; "" none */
+void persona_head(const char *dir, const char *key, char *out, size_t n);
 
 /* memory: the file's text (malloc'd, "" when there's none); written back (empty: the file goes) */
 char *persona_memory_read(const Persona *p, int which);
@@ -89,8 +99,9 @@ const char *settings_get(const PersonaSettings *s, const char *key);   /* NULL: 
 void settings_put(PersonaSettings *s, const char *key, const char *value);   /* "" or NULL: unset */
 
 /* slynxsys's LoRA folder (AI → Pictures: ai loras, ~/loras): its .safetensors files, sorted; how many */
-void loras_dir(char *out, size_t n);
-int loras_list(char (*names)[200], int max);
+void persona_loras_dir(const char *pdir, char *out, size_t n);   /* <its folder>/loras */
+int persona_loras(const char *pdir, char (*names)[200], int max);  /* its .safetensors, by name */
+void loras_old_dir(char *out, size_t n);        /* ~/loras: the shared folder before (only to move from) */
 
 /* slynxsys's models (~/.config/slynx/models/<model>.txt): their file names (without .txt) and the
  * name: they show, sorted by it; how many */

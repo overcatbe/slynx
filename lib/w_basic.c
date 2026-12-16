@@ -286,12 +286,13 @@ typedef struct {
     char *text;
     int on;
     int radio, group;               /* radio: 1 a radio button, 2 a toggle switch (a pill and its knob),
-                                     * 3 an accordion's header (▸ closed, ▾ open) */
+                                     * 3 an accordion's header (▸ closed, ▾ open), 4 the same as a
+                                     * section's heading: the heading font, a line under it */
 } Check;
 
 static int box_w(SxApp *a, const Check *k)
 {
-    return k->radio == 2 ? sx_px(a, 32) : k->radio == 3 ? sx_px(a, 10) : sx_px(a, 16);
+    return k->radio == 2 ? sx_px(a, 32) : k->radio == 3 ? sx_px(a, 10) : k->radio == 4 ? sx_px(a, 12) : sx_px(a, 16);
 }
 
 static int box_size(SxApp *a)
@@ -306,8 +307,16 @@ static void check_paint(SxWidget *w, SxCanvas *c)
     SxTheme *t = &a->theme;
     int s = box_size(a), x = w->x, y = w->y + (w->h - s) / 2;
     XftColor fill;
-    if (k->radio == 3) {                /* the accordion: a small triangle, right when closed, down when open */
-        double z = sx_px(a, 10), ty = w->y + (w->h - z) / 2.0;
+    XftFont *font = k->radio == 4 ? a->font_heading : a->font;
+    int line = k->radio == 4 ? sx_px(a, 1) : 0;    /* a section's: its line at the bottom, the rest above it */
+    if (k->radio == 4) {                /* its line: the accent, softened (a row's line is the border's) */
+        XftColor lc;
+        sx_color_mix(a, &t->bg, &t->accent, 45, &lc);
+        sx_fill(c, &lc, w->x, w->y + w->h - line, w->w, line);
+        y = w->y + (w->h - line - s) / 2;
+    }
+    if (k->radio == 3 || k->radio == 4) {   /* the accordion: a small triangle, right when closed, down when open */
+        double z = box_w(a, k), ty = w->y + (w->h - line - z) / 2.0;
         const XftColor *col = w->hover ? &t->fg : &t->dim;
         if (k->on)
             sx_triangle(c, col, x, ty + z * 0.2, x + z, ty + z * 0.2, x + z / 2, ty + z * 0.85);
@@ -357,17 +366,20 @@ static void check_paint(SxWidget *w, SxCanvas *c)
     /* one line, never wrapped: what doesn't fit the room it was given ends in "…" (a narrow column must not have it drawn over its neighbour) */
     int tx = x + s + sx_px(a, t->spacing);
     char fit[512];
-    sx_text_fit(a, a->font, k->text, w->x + w->w - tx, fit, sizeof fit);
-    sx_text(c, a->font, w->disabled ? &t->disabled : &t->fg, tx,
-            w->y + (w->h - sx_font_height(a->font)) / 2, fit);
+    sx_text_fit(a, font, k->text, w->x + w->w - tx, fit, sizeof fit);
+    sx_text(c, font, w->disabled ? &t->disabled : &t->fg, tx,
+            w->y + (w->h - line - sx_font_height(font)) / 2, fit);
     sx_focus_ring(w, c, x, y, s, box_size(a));
 }
 
 static void check_size(SxWidget *w, int *width, int *height)
 {
     SxApp *a = w->win->app;
-    *width = box_w(a, (Check *) w) + sx_px(a, a->theme.spacing) + sx_text_width(a, a->font, ((Check *) w)->text);
-    *height = sx_control_height(a);
+    const Check *k = (Check *) w;
+    XftFont *font = k->radio == 4 ? a->font_heading : a->font;
+    *width = box_w(a, k) + sx_px(a, a->theme.spacing) + sx_text_width(a, font, k->text);
+    *height = k->radio == 4 ? sx_font_height(font) + 2 * sx_px(a, a->theme.padding) + sx_px(a, 1)
+                            : sx_control_height(a);
 }
 
 static void check_toggle(SxWidget *w)
@@ -425,6 +437,13 @@ SxWidget *sx_check_new(SxWindow *win, const char *text, int on)
 SxWidget *sx_radio_new(SxWindow *win, const char *text, int group, int on)
 {
     return check_new(win, text, on, 1, group);
+}
+
+/* a section's heading that folds: ▾ text in the heading font, a line under it the whole width; a click
+ * folds it (▸) and opens it again; on_change, sx_check_get open */
+SxWidget *sx_fold_heading_new(SxWindow *win, const char *text, int open)
+{
+    return check_new(win, text, open, 4, 0);
 }
 
 /* an accordion's header: ▸ text, a click opens (▾) and closes it; on_change, sx_check_get open */

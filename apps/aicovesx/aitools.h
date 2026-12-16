@@ -9,13 +9,13 @@
 SxJson *aitools_defs(int tools);
 /* one call, in the background: done(result, note, picture) once (result malloc'd, the caller frees
  * it; note: what it did, "searching: …"; picture: a picture it made, "pictures/…" in dir, or NULL).
- * dir: the persona's folder */
-void aitools_run(SxApp *app, const char *dir, const char *lora, const char *name, const char *args,
+ * dir: the persona's folder; where: the chat's (its pictures go there; "" or NULL: dir) */
+void aitools_run(SxApp *app, const char *dir, const char *where, const char *lora, const char *name, const char *args,
                  void (*done)(char *result, const char *note, const char *picture, void *data), void *data);
 /* the same, waiting (no window: jobs); a picture's name into picture ("" none) */
-char *aitools_run_now(const char *dir, const char *lora, const char *name, const char *args, char *picture, size_t pn);
+char *aitools_run_now(const char *dir, const char *where, const char *lora, const char *name, const char *args, char *picture, size_t pn);
 /* a picture again with its settings (the picture window): seed 0 a new one, lora "" none */
-void aitools_picture(SxApp *app, const char *dir, const char *desc, const char *shape, long seed, const char *lora,
+void aitools_picture(SxApp *app, const char *dir, const char *where, const char *desc, const char *shape, long seed, const char *lora,
                      int facefix, void (*done)(char *result, const char *note, const char *picture, void *data),
                      void *data);
 /* how a picture was made (pictures/<name>.txt beside it); 0: not known */

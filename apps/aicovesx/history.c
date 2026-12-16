@@ -1,27 +1,30 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* Saved chats. Each chat is a plain text file in its persona's folder, chats/<when it began>.txt
- * (2026-12-01-184512.txt), written again after every message, so nothing is lost and there's no
- * Save. Easy to read and to change by hand:
+/* Saved chats. Each chat is a folder of its own in its persona's folder, chats/<when it began>/
+ * (2026-12-01-184512/): its words in chat.json, written again after every message (a new file, then
+ * renamed: never half written), so nothing is lost and there's no Save; what it made and what you
+ * sent along in pictures/, what was read aloud in audio/. Trashed, the whole folder goes.
  *
- *   >> you
- *   Hello, who are you?
+ *   {
+ *     "title": "…",                         a name you gave it (kept when the chat is written again)
+ *     "model": "…",                         the model that answered a job's run (a note on top; kept)
+ *     "tools": ["web", "pictures", "voice"], "thinking": "on", "length": "short", "style": "story"
+ *                                           its own settings (none: as the persona has them)
+ *     "story": [ { "text": "…", "covers": 36, "digest": "…", "edited": false, "made": "…" } … ]
+ *                                           Story so far: every summary of the older messages
+ *                                           (longchat.c), the newest last and in use unless
+ *                                           "dropped"; the persona gets it instead of them
+ *     "messages": [
+ *       { "who": "you", "text": "…", "picture": "pictures/you-….png" },
+ *       { "who": "model", "name": "Buddy", "text": "…", "thinking": "…", "made": { … } },
+ *       { "who": "picture", "text": "pictures/….png", "made": { … } }
+ *     ]
+ *   }
  *
- *   >> Buddy
- *   I'm Buddy …
- *
- * First lines (none: as the persona has it): "title: …" a name you gave it (kept when the chat is
- * written again), "model: …" the model that answered a job's run (shown as a note on top; kept),
- * "tools: web, pictures" what the chat may use,
- * "thinking: on|off", "length: short|medium|long", "style: factual|creative|story".
- * A ">> " line starts a message: "you" is you, "picture" a picture it made (its file, in the
- * persona's folder: pictures/…), any other name the persona (its name is only for
- * reading; renamed later, the chat still loads). A line of a message that itself begins with ">>"
- * is saved with a space in front. Notes (errors, hints) aren't saved. An answer the model thought
- * about first has its thinking between ">>> thinking" and ">>> answer" (shown only, never sent).
- * A long chat's summary (longchat.c) comes before the messages: ">>> so far <how many messages it
- * covers> <their fingerprint> [edited]", its text, ">>> end". A picture that went with one of
- * yours: ">>> picture pictures/you-….png" as its first line.
+ * "name" is only for reading (renamed later, the chat still loads). Notes (errors, hints) aren't
+ * saved. "thinking" is shown only, never sent. "made" is what a message was made with (the switches,
+ * the search, a picture's description, its sound and seed: chat_made), kept for you and AIcoveSX,
+ * never sent to the model.
  *
  * The history window lists one persona's chats, newest first: date, title, first words; a click
  * opens the chat in the main window, ✎ (or right-click → Title…) names it, 🗑 (or right-click →
@@ -29,6 +32,7 @@
 #define _GNU_SOURCE
 #include "history.h"
 #include "chat.h"
+#include "voice.h"
 #include "../slynxsys/llama.h"
 #include <X11/keysym.h>
 #include <dirent.h>
@@ -47,49 +51,54 @@ static void chats_dir(const Persona *p, char *out, size_t n)
     snprintf(out, n, "%s/chats", p->dir);
 }
 
+static char *read_file(const char *path);
+
+/* an entry of chats/ that is a chat: its name ("<when>/chat.json"); 0 not one */
+static int chat_entry(const char *dir, const char *entry, char *out, size_t n)
+{
+    char p[1500];
+    if (entry[0] == '.')
+        return 0;
+    return snprintf(p, sizeof p, "%s/%s/chat.json", dir, entry) < (int) sizeof p && access(p, R_OK) == 0 &&
+           sx_fitsn(out, n, "%s/chat.json", entry);
+}
+
+void history_chat_dir(const Persona *p, const char *file, char *out, size_t n)
+{
+    const char *slash = file ? strrchr(file, '/') : NULL;
+    if (!file || !*file)
+        *out = 0;
+    else if (!slash)                    /* an old one, not moved: the persona's folder, as it was */
+        snprintf(out, n, "%s", p->dir);
+    else
+        snprintf(out, n, "%s/chats/%.*s", p->dir, (int) (slash - file), file);
+}
+
+void history_name_new(const Persona *p, char file[CHAT_FILE])
+{
+    time_t now = time(NULL);
+    struct tm tm;
+    localtime_r(&now, &tm);
+    char stamp[32], dir[1300];
+    strftime(stamp, sizeof stamp, "%Y-%m-%d-%H%M%S", &tm);
+    snprintf(dir, sizeof dir, "%s/chats/%s", p->dir, stamp);
+    for (int k = 2; access(dir, F_OK) == 0 && k < 100; k++) {      /* two in one second */
+        strftime(stamp, sizeof stamp, "%Y-%m-%d-%H%M%S", &tm);
+        snprintf(stamp + strlen(stamp), sizeof stamp - strlen(stamp), "-%d", k);
+        snprintf(dir, sizeof dir, "%s/chats/%s", p->dir, stamp);
+    }
+    sx_mkdirs(dir, 0755);
+    snprintf(file, CHAT_FILE, "%s/chat.json", stamp);
+}
+
+/* a chat's name as it is now: the same (job states keep theirs) */
+void history_resolve(const Persona *p, const char *file, char *out, size_t n)
+{
+    (void) p;
+    snprintf(out, n, "%s", file ? file : "");
+}
+
 /* ---- writing ---- */
-typedef struct {
-    char *s;
-    size_t len, cap;
-} Buf;
-
-static int put(Buf *b, const char *s, size_t n)
-{
-    if (b->len + n + 1 > b->cap) {
-        size_t cap = b->cap ? b->cap : 1024;
-        while (b->len + n + 1 > cap)
-            cap *= 2;
-        char *t = realloc(b->s, cap);
-        if (!t)
-            return 0;
-        b->s = t;
-        b->cap = cap;
-    }
-    memcpy(b->s + b->len, s, n);
-    b->len += n;
-    b->s[b->len] = 0;
-    return 1;
-}
-
-static void put_s(Buf *b, const char *s)
-{
-    put(b, s, strlen(s));
-}
-
-/* a message's text, line by line: one that begins with ">>" gets a space in front */
-static void put_lines(Buf *b, const char *text)
-{
-    for (const char *line = text; *line;) {
-        const char *eol = strchr(line, '\n');
-        size_t n = eol ? (size_t) (eol - line) : strlen(line);
-        if (n >= 2 && line[0] == '>' && line[1] == '>')
-            put_s(b, " ");
-        put(b, line, n);
-        put_s(b, "\n");
-        line += n + (eol ? 1 : 0);
-    }
-}
-
 static const char *const TOOL_NAMES[] = { "web", "pictures", "voice" };
 
 void tools_text(int tools, char *out, size_t n)
@@ -113,24 +122,22 @@ int tools_parse(const char *text)
 
 static char *read_file(const char *path);
 
-/* a first line's value ("title:", "model:" …) among the head lines, "" none */
+/* a chat.json's top-level text ("title:", "model:" …: the key, its colon dropped), "" none */
 static void head_of(const char *text, const char *key, char *out, size_t n)
 {
     *out = 0;
-    size_t kl = strlen(key);
-    for (const char *at = text; at && *at && strncmp(at, ">> ", 3) && strncmp(at, ">>> so far", 10);) {
-        size_t k = strcspn(at, "\n");
-        if (k > kl && !strncmp(at, key, kl)) {
-            const char *v = at + kl;
-            while (*v == ' ')
-                v++;
-            size_t vl = (size_t) (at + k - v);
-            snprintf(out, n, "%.*s", (int) (vl < n ? vl : n - 1), v);
-            sx_trim(out);
-            return;
-        }
-        at += k + (at[k] ? 1 : 0);
+    SxJson *j = text && *text ? sx_json_parse(text, (size_t) -1, NULL) : NULL;
+    char k[32];
+    snprintf(k, sizeof k, "%s", key);
+    size_t kl = strlen(k);
+    if (kl && k[kl - 1] == ':')
+        k[kl - 1] = 0;
+    const char *v = sx_json_str(sx_json_get(j, k));
+    if (v) {
+        snprintf(out, n, "%s", v);
+        sx_trim(out);
     }
+    sx_json_free(j);
 }
 
 /* an older job run's title: "Shout · /storage/models/x.gguf" (the model in it): its " · …" part */
@@ -198,11 +205,11 @@ int history_next_run(const Persona *p, const char *job)
     int count = 0, most = 0;
     struct dirent *de;
     while (d && (de = readdir(d))) {
-        size_t l = strlen(de->d_name);
-        if (de->d_name[0] == '.' || l < 5 || strcmp(de->d_name + l - 4, ".txt"))
+        char name[CHAT_FILE];
+        if (!chat_entry(dir, de->d_name, name, sizeof name))
             continue;
         char path[1500], title[400];
-        snprintf(path, sizeof path, "%s/%s", dir, de->d_name);
+        snprintf(path, sizeof path, "%s/%s", dir, name);
         char *text = read_file(path);
         head_of(text, "title:", title, sizeof title);
         free(text);
@@ -247,111 +254,137 @@ const char *history_pending(const char *persona_id)
     return "";
 }
 
-int history_save(const Persona *p, char file[CHAT_FILE], SxWidget *chat, int tools)
+/* a copy of j (through its text) */
+static SxJson *json_copy(const SxJson *j)
 {
-    Buf b = { 0 };
-    int any = 0;
-    if (!*file && *history_pending(p->id)) {      /* a new one, named before it had a file */
-        put_s(&b, "title: ");
-        put_s(&b, history_pending(p->id));
-        put_s(&b, "\n");
+    char *t = j ? sx_json_write(j, 0) : NULL;
+    SxJson *c = t ? sx_json_parse(t, (size_t) -1, NULL) : NULL;
+    free(t);
+    return c;
+}
+
+/* Story so far: the chat file's list (old), the chat's summary now as its newest: the same one (the
+ * same messages covered) kept in place with its text as it is now, another one added; none any more:
+ * the newest marked dropped */
+static SxJson *story_now(const SxJson *old, SxWidget *chat)
+{
+    SxJson *list = json_copy(sx_json_get(old, "story"));
+    if (!sx_json_is(list, SX_JSON_ARRAY)) {
+        sx_json_free(list);
+        list = sx_json_new_array();
     }
-    if (*file) {                        /* a title it was given stays */
-        char path[1300], title[400];
-        snprintf(path, sizeof path, "%s/chats/%s", p->dir, file);
-        char *old = read_file(path);
-        head_of(old, "title:", title, sizeof title);
-        char model[300];
-        head_of(old, "model:", model, sizeof model);
-        free(old);
-        if (*title) {
-            put_s(&b, "title: ");
-            put_s(&b, title);
-            put_s(&b, "\n");
-        }
-        if (*model) {                   /* a job run's model stays with it */
-            put_s(&b, "model: ");
-            put_s(&b, model);
-            put_s(&b, "\n");
-        }
-    }
-    static const char *const LEN[] = { "", "short", "medium", "long" }, *const STY[] = { "", "factual", "creative", "story" };
-    int head = 0;
-    if (tools & 7) {
-        char t[64];
-        tools_text(tools & 7, t, sizeof t);
-        put_s(&b, "tools: ");
-        put_s(&b, t);
-        put_s(&b, "\n");
-        head = 1;
-    }
-    if (tools & CHAT_THINK_SET) {
-        put_s(&b, tools & CHAT_THINK_ON ? "thinking: on\n" : "thinking: off\n");
-        head = 1;
-    }
-    if (CHAT_LENGTH(tools)) {
-        put_s(&b, "length: ");
-        put_s(&b, LEN[CHAT_LENGTH(tools)]);
-        put_s(&b, "\n");
-        head = 1;
-    }
-    if (CHAT_STYLE(tools)) {
-        put_s(&b, "style: ");
-        put_s(&b, STY[CHAT_STYLE(tools)]);
-        put_s(&b, "\n");
-        head = 1;
-    }
-    if (head || b.len)
-        put_s(&b, "\n");
     int covered, edited;
     const char *digest, *sum = chat_summary(chat, &covered, &digest, &edited);
-    if (sum) {
-        char line[120];
-        snprintf(line, sizeof line, ">>> so far %d %s%s\n", covered, digest, edited ? " edited" : "");
-        put_s(&b, line);
-        put_lines(&b, sum);
-        put_s(&b, ">>> end\n\n");
+    size_t n = sx_json_len(list);
+    SxJson *last = n ? sx_json_at(list, n - 1) : NULL;
+    int live = last && !sx_json_bool(sx_json_get(last, "dropped"), 0);
+    if (!sum) {
+        if (live)
+            sx_json_set(last, "dropped", sx_json_new_bool(1));
+        return list;
     }
+    if (live && sx_json_int(sx_json_get(last, "covers"), -1) == covered &&
+        !strcmp(sx_json_str_or(sx_json_get(last, "digest"), ""), digest ? digest : "")) {
+        sx_json_set(last, "text", sx_json_new_string(sum));
+        sx_json_set(last, "edited", sx_json_new_bool(edited));
+        return list;
+    }
+    char when[40];
+    time_t now = time(NULL);
+    strftime(when, sizeof when, "%Y-%m-%d %H:%M", localtime(&now));
+    SxJson *e = sx_json_new_object();
+    sx_json_set(e, "text", sx_json_new_string(sum));
+    sx_json_set(e, "covers", sx_json_new_int(covered));
+    sx_json_set(e, "digest", sx_json_new_string(digest ? digest : ""));
+    sx_json_set(e, "edited", sx_json_new_bool(edited));
+    sx_json_set(e, "made", sx_json_new_string(when));
+    sx_json_push(list, e);
+    return list;
+}
+
+/* the older stories of a chat.json's list (all but the one in use) into the chat's box */
+static void story_older_to(SxWidget *chat, const SxJson *list)
+{
+    size_t n = sx_json_len(list);
+    SxJson *last = n ? sx_json_at(list, n - 1) : NULL;
+    size_t older = last && !sx_json_bool(sx_json_get(last, "dropped"), 0) ? n - 1 : n;
+    const char **t = older ? calloc(older, sizeof *t) : NULL;
+    for (size_t i = 0; t && i < older; i++)
+        t[i] = sx_json_str_or(sx_json_get(sx_json_at(list, i), "text"), "");
+    chat_story_older(chat, t, t ? (int) older : 0);
+    free(t);
+}
+
+int history_save(const Persona *p, char file[CHAT_FILE], SxWidget *chat, int tools)
+{
+    char was[1400];                     /* not written yet (its folder may be: a picture came first) */
+    int fresh = !*file || (sx_fits(was, "%s/chats/%s", p->dir, file) && access(was, F_OK) != 0);
+    SxJson *old = !fresh ? sx_json_read_file(was, NULL) : NULL;
+    SxJson *d = sx_json_new_object();
+    const char *title = fresh ? history_pending(p->id) : sx_json_str_or(sx_json_get(old, "title"), "");
+    if (*title)                         /* a title it was given stays (a new one: named before its file) */
+        sx_json_set(d, "title", sx_json_new_string(title));
+    const char *model = sx_json_str_or(sx_json_get(old, "model"), "");
+    if (*model)                         /* a job run's model stays with it */
+        sx_json_set(d, "model", sx_json_new_string(model));
+    if (tools & 7) {
+        SxJson *t = sx_json_new_array();
+        for (int i = 0; i < 3; i++)
+            if (tools & (1 << i))
+                sx_json_push(t, sx_json_new_string(TOOL_NAMES[i]));
+        sx_json_set(d, "tools", t);
+    }
+    static const char *const LEN[] = { "", "short", "medium", "long" }, *const STY[] = { "", "factual", "creative", "story" };
+    if (tools & CHAT_THINK_SET)
+        sx_json_set(d, "thinking", sx_json_new_string(tools & CHAT_THINK_ON ? "on" : "off"));
+    if (CHAT_LENGTH(tools))
+        sx_json_set(d, "length", sx_json_new_string(LEN[CHAT_LENGTH(tools)]));
+    if (CHAT_STYLE(tools))
+        sx_json_set(d, "style", sx_json_new_string(STY[CHAT_STYLE(tools)]));
+    SxJson *story = story_now(old, chat);
+    story_older_to(chat, story);
+    if (sx_json_len(story))
+        sx_json_set(d, "story", story);
+    else
+        sx_json_free(story);
+    sx_json_free(old);
+    SxJson *ms = sx_json_new_array();
     for (int i = 0; i < chat_count(chat); i++) {
         int who = chat_who(chat, i);
         const char *text = chat_text(chat, i);
         const char *pic = who == CHAT_YOU ? chat_picture(chat, i) : NULL;
-        if (who == CHAT_NOTE || who == CHAT_INFO ||
-            (!*text && !pic && !(who == CHAT_MODEL && *chat_think(chat, i))))     /* thinking alone is kept */
-            continue;
-        put_s(&b, any ? "\n>> " : ">> ");
-        put_s(&b, who == CHAT_YOU ? "you" : who == CHAT_PICTURE ? "picture" : p->name);
-        put_s(&b, "\n");
-        if (pic) {
-            put_s(&b, ">>> picture ");
-            put_s(&b, pic);
-            put_s(&b, "\n");
-        }
         const char *think = who == CHAT_MODEL ? chat_think(chat, i) : "";
-        if (*think) {
-            put_s(&b, ">>> thinking\n");
-            put_lines(&b, think);
-            put_s(&b, ">>> answer\n");
-        }
-        put_lines(&b, text);
-        any = 1;
+        if (who == CHAT_NOTE || who == CHAT_INFO || (!*text && !pic && !*think))    /* thinking alone is kept */
+            continue;
+        SxJson *m = sx_json_new_object();
+        sx_json_set(m, "who", sx_json_new_string(who == CHAT_YOU ? "you" : who == CHAT_PICTURE ? "picture" : "model"));
+        if (who == CHAT_MODEL)
+            sx_json_set(m, "name", sx_json_new_string(p->name));
+        sx_json_set(m, "text", sx_json_new_string(text));
+        if (pic && *pic)
+            sx_json_set(m, "picture", sx_json_new_string(pic));
+        if (*think)
+            sx_json_set(m, "thinking", sx_json_new_string(think));
+        SxJson *made = *chat_made(chat, i) ? sx_json_parse(chat_made(chat, i), (size_t) -1, NULL) : NULL;
+        if (made)
+            sx_json_set(m, "made", made);
+        sx_json_push(ms, m);
     }
-    if (!any) {                     /* nothing said yet: no file */
-        free(b.s);
+    if (!sx_json_len(ms)) {             /* nothing said yet: no file */
+        sx_json_free(ms);
+        sx_json_free(d);
         return 0;
     }
-    int fresh = !*file;
-    if (fresh) {                    /* a new chat: named by when it began */
-        time_t now = time(NULL);
-        struct tm tm;
-        localtime_r(&now, &tm);
-        strftime(file, CHAT_FILE, "%Y-%m-%d-%H%M%S.txt", &tm);
-    }
+    sx_json_set(d, "messages", ms);
+    char *text = sx_json_write(d, 1);
+    sx_json_free(d);
+    if (!*file)                         /* a new chat: a folder named by when it began */
+        history_name_new(p, file);
     char path[1300];
     snprintf(path, sizeof path, "%s/chats/%s", p->dir, file);
-    int err = b.s ? text_write(path, b.s) : ENOMEM;
-    free(b.s);
-    if (fresh && !err)              /* its title is in its file now */
+    int err = text ? text_write(path, text) : ENOMEM;
+    free(text);
+    if (fresh && !err)                  /* its title is in its file now */
         history_pending_title(p->id, "");
     return err;
 }
@@ -373,61 +406,29 @@ static char *read_file(const char *path)
     return s;
 }
 
-static char *trimmed(Buf *b)
+/* each message of a chat.json: who (CHAT_YOU / CHAT_MODEL / CHAT_PICTURE), its text, an answer's
+ * thinking, a picture of yours (malloc'd, NULL none; cb frees them), to cb */
+static void each_json(const SxJson *j, void (*cb)(int who, char *msg, char *think, char *pic, void *data), void *data)
 {
-    while (b->len && b->s[b->len - 1] == '\n')
-        b->s[--b->len] = 0;
-    return b->s;
+    SxJson *ms = sx_json_get(j, "messages");
+    for (size_t i = 0; i < sx_json_len(ms); i++) {
+        SxJson *m = sx_json_at(ms, i);
+        const char *w = sx_json_str_or(sx_json_get(m, "who"), "");
+        int who = !strcmp(w, "you") ? CHAT_YOU : !strcmp(w, "picture") ? CHAT_PICTURE : !strcmp(w, "model") ? CHAT_MODEL : -1;
+        if (who < 0)
+            continue;
+        const char *t = sx_json_str(sx_json_get(m, "thinking")), *pic = sx_json_str(sx_json_get(m, "picture"));
+        cb(who, strdup(sx_json_str_or(sx_json_get(m, "text"), "")), t && *t ? strdup(t) : NULL,
+           pic && *pic ? strdup(pic) : NULL, data);
+    }
 }
 
-/* each message: who (CHAT_YOU / CHAT_MODEL), its text and an answer's thinking (malloc'd, NULL
- * none; cb frees them), to cb */
 static void each_message(const char *text, void (*cb)(int who, char *msg, char *think, char *pic, void *data),
                          void *data)
 {
-    int who = -1;
-    Buf msg = { 0 }, think = { 0 }, *into = &msg;
-    char *pic = NULL;
-    for (const char *at = text;;) {
-        int end = !*at;
-        const char *eol = end ? NULL : strchr(at, '\n');
-        size_t n = end ? 0 : eol ? (size_t) (eol - at) : strlen(at);
-        if (end || (n >= 3 && !strncmp(at, ">> ", 3))) {
-            if (who >= 0) {         /* the one before is complete: its trailing empty lines go */
-                char *m = trimmed(&msg);
-                cb(who, m ? m : strdup(""), trimmed(&think), pic, data);
-                msg = think = (Buf) { 0 };
-                pic = NULL;
-            }
-            into = &msg;
-            if (end)
-                break;
-            char name[200];
-            snprintf(name, sizeof name, "%.*s", (int) (n - 3 < sizeof name ? n - 3 : sizeof name - 1), at + 3);
-            sx_trim(name);
-            who = !strcmp(name, "you") ? CHAT_YOU : !strcmp(name, "picture") ? CHAT_PICTURE : CHAT_MODEL;
-        } else if (who == CHAT_YOU && n > 12 && !strncmp(at, ">>> picture ", 12)) {
-            free(pic);
-            pic = strndup(at + 12, n - 12);
-        } else if (who == CHAT_MODEL && n == 12 && !strncmp(at, ">>> thinking", 12)) {
-            into = &think;
-        } else if (who == CHAT_MODEL && n == 10 && !strncmp(at, ">>> answer", 10)) {
-            into = &msg;
-        } else if (who >= 0) {
-            const char *line = at;
-            size_t k = n;
-            if (k >= 3 && line[0] == ' ' && line[1] == '>' && line[2] == '>') {      /* saved with a space */
-                line++;
-                k--;
-            }
-            put(into, line, k);
-            put(into, "\n", 1);
-        }
-        at += n + (eol ? 1 : 0);
-    }
-    free(msg.s);
-    free(think.s);
-    free(pic);
+    SxJson *j = text && *text ? sx_json_parse(text, (size_t) -1, NULL) : NULL;
+    each_json(j, cb, data);
+    sx_json_free(j);
 }
 
 static void add_to_chat(int who, char *msg, char *think, char *pic, void *data)
@@ -442,36 +443,48 @@ static void add_to_chat(int who, char *msg, char *think, char *pic, void *data)
     free(pic);
 }
 
+int history_job_run(const Persona *p, const char *file)
+{
+    char path[1300];
+    if (!file || !*file || !sx_fits(path, "%s/chats/%s", p->dir, file))
+        return 0;
+    char *text = read_file(path);
+    if (!text)
+        return 0;
+    char model[300], raw[400];
+    head_of(text, "model:", model, sizeof model);
+    head_of(text, "title:", raw, sizeof raw);
+    int job = *model || old_run_part(raw) != NULL;     /* a run's model, or an older run's title */
+    free(text);
+    return job;
+}
+
 int history_load(const Persona *p, const char *file, SxWidget *chat, int *tools)
 {
     char path[1300];
     snprintf(path, sizeof path, "%s/chats/%s", p->dir, file);
-    char *text = read_file(path);
-    if (!text)
+    errno = 0;
+    SxJson *j = sx_json_read_file(path, NULL);
+    if (!j)
         return errno ? errno : ENOENT;
-    if (tools) {                    /* the head lines, up to the first message */
+    if (tools) {                        /* its own settings */
         *tools = 0;
-        for (const char *at = text; *at && strncmp(at, ">> ", 3) && strncmp(at, ">>> so far", 10);) {
-            size_t n = strcspn(at, "\n");
-            char line[160];
-            snprintf(line, sizeof line, "%.*s", (int) (n < sizeof line ? n : sizeof line - 1), at);
-            if (!strncmp(line, "tools:", 6))
-                *tools |= tools_parse(line + 6);
-            else if (!strncmp(line, "thinking:", 9))
-                *tools |= CHAT_THINK_SET | (strstr(line + 9, "on") ? CHAT_THINK_ON : 0);
-            else if (!strncmp(line, "length:", 7))
-                *tools = CHAT_WITH_LENGTH(*tools, strstr(line, "short") ? 1 : strstr(line, "medium") ? 2 :
-                                                  strstr(line, "long") ? 3 : 0);
-            else if (!strncmp(line, "style:", 6))
-                *tools = CHAT_WITH_STYLE(*tools, strstr(line, "factual") ? 1 : strstr(line, "creative") ? 2 :
-                                                 strstr(line, "story") ? 3 : 0);
-            at += n + (at[n] ? 1 : 0);
-        }
+        SxJson *t = sx_json_get(j, "tools");
+        for (size_t i = 0; i < sx_json_len(t); i++)
+            *tools |= tools_parse(sx_json_str_or(sx_json_at(t, i), ""));
+        const char *th = sx_json_str(sx_json_get(j, "thinking"));
+        if (th)
+            *tools |= CHAT_THINK_SET | (!strcmp(th, "on") ? CHAT_THINK_ON : 0);
+        const char *len = sx_json_str_or(sx_json_get(j, "length"), ""), *sty = sx_json_str_or(sx_json_get(j, "style"), "");
+        *tools = CHAT_WITH_LENGTH(*tools, !strcmp(len, "short") ? 1 : !strcmp(len, "medium") ? 2 :
+                                          !strcmp(len, "long") ? 3 : 0);
+        *tools = CHAT_WITH_STYLE(*tools, !strcmp(sty, "factual") ? 1 : !strcmp(sty, "creative") ? 2 :
+                                         !strcmp(sty, "story") ? 3 : 0);
     }
     chat_clear(chat);
     char model[300], raw[400];
-    head_of(text, "model:", model, sizeof model);
-    head_of(text, "title:", raw, sizeof raw);
+    snprintf(model, sizeof model, "%s", sx_json_str_or(sx_json_get(j, "model"), ""));
+    snprintf(raw, sizeof raw, "%s", sx_json_str_or(sx_json_get(j, "title"), ""));
     char *old = old_run_part(raw);
     if (!*model && old)                 /* an older run: its model was in the title */
         history_model_name(old + strlen(" · "), model, sizeof model);
@@ -480,34 +493,31 @@ int history_load(const Persona *p, const char *file, SxWidget *chat, int *tools)
         snprintf(note, sizeof note, _("Answered by %s"), model);
         chat_add(chat, CHAT_INFO, note);
     }
-    each_message(text, add_to_chat, chat);
-    const char *sf = !strncmp(text, ">>> so far ", 11) ? text : strstr(text, "\n>>> so far ");
-    if (sf) {                       /* the summary, before the messages */
-        sf += *sf == '\n';
-        int covered = 0;
-        char digest[40] = "", rest[40] = "";
-        sscanf(sf + 11, "%d %39s %39[^\n]", &covered, digest, rest);
-        const char *at = strchr(sf, '\n');
-        Buf sum = { 0 };
-        while (at && *++at && strncmp(at, ">>> end", 7)) {
-            size_t n = strcspn(at, "\n");
-            const char *line = at;
-            size_t k = n;
-            if (k >= 3 && line[0] == ' ' && line[1] == '>' && line[2] == '>') {
-                line++;
-                k--;
-            }
-            put(&sum, line, k);
-            put(&sum, "\n", 1);
-            at += n;
-            if (!*at)
-                break;
+    int first = chat_count(chat);
+    each_json(j, add_to_chat, chat);
+    SxJson *ms = sx_json_get(j, "messages");    /* what each was made with: the same order */
+    for (size_t i = 0, k = (size_t) first; i < sx_json_len(ms); i++) {
+        SxJson *m = sx_json_at(ms, i);
+        const char *w = sx_json_str_or(sx_json_get(m, "who"), "");
+        if (strcmp(w, "you") && strcmp(w, "model") && strcmp(w, "picture"))
+            continue;
+        SxJson *made = sx_json_get(m, "made");
+        if (made) {
+            char *t = sx_json_write(made, 0);
+            chat_made_set(chat, (int) k, t);
+            free(t);
         }
-        char *t = trimmed(&sum);
-        chat_summary_set(chat, t, covered, digest, !strcmp(rest, "edited"));
-        free(sum.s);
+        k++;
     }
-    free(text);
+    SxJson *story = sx_json_get(j, "story");    /* Story so far: the newest, unless dropped */
+    story_older_to(chat, story);
+    size_t ns = sx_json_len(story);
+    SxJson *last = ns ? sx_json_at(story, ns - 1) : NULL;
+    if (last && !sx_json_bool(sx_json_get(last, "dropped"), 0))
+        chat_summary_set(chat, sx_json_str_or(sx_json_get(last, "text"), ""),
+                         (int) sx_json_int(sx_json_get(last, "covers"), 0),
+                         sx_json_str_or(sx_json_get(last, "digest"), ""), sx_json_bool(sx_json_get(last, "edited"), 0));
+    sx_json_free(j);
     chat_to_end(chat);
     return 0;
 }
@@ -587,8 +597,8 @@ int history_runs(const Persona *p, const char *job, const char *task, char (*fil
     int nn = 0, cap = 0;
     struct dirent *de;
     while ((de = readdir(d))) {
-        size_t l = strlen(de->d_name);
-        if (de->d_name[0] == '.' || l < 5 || l >= CHAT_FILE || strcmp(de->d_name + l - 4, ".txt"))
+        char name[CHAT_FILE];
+        if (!chat_entry(dir, de->d_name, name, sizeof name))
             continue;
         if (nn == cap) {
             char **t = realloc(names, sizeof *t * (size_t) (cap = cap ? cap * 2 : 64));
@@ -596,7 +606,7 @@ int history_runs(const Persona *p, const char *job, const char *task, char (*fil
                 break;
             names = t;
         }
-        names[nn++] = strdup(de->d_name);
+        names[nn++] = strdup(name);
     }
     closedir(d);
     if (nn)
@@ -669,8 +679,8 @@ static void fill(void)
     struct dirent *de;
     int cap = 0;
     while (d && (de = readdir(d))) {
-        size_t l = strlen(de->d_name);
-        if (de->d_name[0] == '.' || l < 5 || l >= CHAT_FILE || strcmp(de->d_name + l - 4, ".txt"))
+        char name[CHAT_FILE];
+        if (!chat_entry(dir, de->d_name, name, sizeof name))
             continue;
         if (H.n == cap) {
             Entry *t = realloc(H.e, sizeof *t * (size_t) (cap = cap ? cap * 2 : 32));
@@ -679,7 +689,7 @@ static void fill(void)
             H.e = t;
         }
         Entry *e = &H.e[H.n++];
-        memcpy(e->file, de->d_name, l + 1);     /* fits: l < CHAT_FILE, checked above */
+        snprintf(e->file, sizeof e->file, "%s", name);
     }
     if (d)
         closedir(d);
@@ -755,11 +765,15 @@ static void picked(SxWidget *w, void *d)
 
 int history_trash(const Persona *p, const char *file)
 {
-    if (!file || !*file || strchr(file, '/'))
+    const char *slash = file ? strchr(file, '/') : NULL;
+    if (!file || !*file || file[0] == '.' || strstr(file, "..") || !slash || strcmp(slash, "/chat.json"))
         return -1;
     char path[1400], dir[1200];
     chats_dir(p, dir, sizeof dir);
-    snprintf(path, sizeof path, "%s/%s", dir, file);
+    if (slash)                          /* its folder: its pictures and sounds go with it */
+        snprintf(path, sizeof path, "%s/%.*s", dir, (int) (slash - file), file);
+    else
+        snprintf(path, sizeof path, "%s/%s", dir, file);
     return sx_trash(path);
 }
 
@@ -791,40 +805,21 @@ static void menu_delete(SxMenu *m, int item, void *d)
 /* a title into a chat's file: its "title:" line first (none: gone), the rest as it was; 0 done */
 static int set_title(const char *path, const char *title)
 {
-    char *old = read_file(path);
+    SxJson *old = sx_json_read_file(path, NULL);
     if (!old)
         return -1;
-    Buf b = { 0 };
-    if (*title) {
-        put_s(&b, "title: ");
-        put_s(&b, title);
-        put_s(&b, "\n");
-    }
-    const char *at = old;
-    while (*at && strncmp(at, ">> ", 3) && strncmp(at, ">>> so far", 10)) {  /* the first lines */
-        size_t k = strcspn(at, "\n");
-        if (k && !(k >= 6 && !strncmp(at, "title:", 6))) {
-            put(&b, at, k);
-            put(&b, "\n", 1);
-        }
-        at += k + (at[k] ? 1 : 0);
-    }
-    if (b.len)                          /* an empty line after the first lines */
-        put_s(&b, "\n");
-    put_s(&b, at);
-    char tmp[1500];
-    snprintf(tmp, sizeof tmp, "%s.tmp", path);
-    FILE *f = fopen(tmp, "we");
-    int ok = f && b.s && fputs(b.s, f) >= 0;
-    if (f && fclose(f))
-        ok = 0;
-    if (ok)
-        ok = rename(tmp, path) == 0;
-    else
-        unlink(tmp);
-    free(b.s);
-    free(old);
-    return ok ? 0 : -1;
+    SxJson *d = sx_json_new_object();   /* the title first, the rest as it was */
+    if (*title)
+        sx_json_set(d, "title", sx_json_new_string(title));
+    for (size_t i = 0; i < sx_json_len(old); i++)
+        if (strcmp(sx_json_key_at(old, i), "title"))
+            sx_json_set(d, sx_json_key_at(old, i), json_copy(sx_json_at(old, i)));
+    sx_json_free(old);
+    char *text = sx_json_write(d, 1);
+    sx_json_free(d);
+    int err = text ? text_write(path, text) : -1;
+    free(text);
+    return err ? -1 : 0;
 }
 
 int history_set_title(const Persona *p, const char *file, const char *title)

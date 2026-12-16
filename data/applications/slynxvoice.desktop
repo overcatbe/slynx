@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=slynxvoice
+GenericName=Voice tester
+Comment=Try a voice on any text, with moods, breaths and pauses, and keep its settings
+Exec=slynxvoice %f
+Icon=slynxvoice
+Categories=AudioVideo;Audio;
+MimeType=application/x-slynx-voice;
+Terminal=false

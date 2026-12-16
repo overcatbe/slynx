@@ -21,7 +21,7 @@ typedef struct Win Win;
 struct Win {
     Win *next;
     SysDialog *d;
-    char dir[1024], picture[200];
+    char dir[1024], where[1300], picture[200];     /* the persona's folder; the chat's (its pictures) */
     SxWidget *desc, *shape, *seed, *lora, *trigger, *again, *facefix;
     char lora_files[MAX_LORAS + 2][200];
     int n_loras;
@@ -92,7 +92,7 @@ static void again_clicked(SxWidget *wd, void *data)
     j->data = w->data;
     if (j->busy)
         j->busy(1);
-    aitools_picture(sys_app(), w->dir, desc, SHAPE_IDS[sh >= 0 && sh < 4 ? sh : 0], seed, lora,
+    aitools_picture(sys_app(), w->dir, w->where, desc, SHAPE_IDS[sh >= 0 && sh < 4 ? sh : 0], seed, lora,
                     sx_check_get(w->facefix), painted, j);
     sys_dialog_close(w->d);         /* the picture comes into the chat by itself */
 }
@@ -109,7 +109,7 @@ static void gone(SysDialog *d, void *data)
     free(w);
 }
 
-void picwin_open(const char *dir, const char *lora, const char *picture,
+void picwin_open(const char *dir, const char *where, const char *lora, const char *picture,
                  void (*made)(const char *dir, const char *picture, const char *why, void *data),
                  void (*busy)(int on), void *data)
 {
@@ -117,13 +117,14 @@ void picwin_open(const char *dir, const char *lora, const char *picture,
     if (!w)
         return;
     snprintf(w->dir, sizeof w->dir, "%s", dir);
+    snprintf(w->where, sizeof w->where, "%s", where && *where ? where : dir);
     snprintf(w->picture, sizeof w->picture, "%s", picture);
     w->made = made;
     w->busy_cb = busy;
     w->data = data;
     char desc[4000], shape[24], used[420];
     long seed;
-    aitools_picture_info(dir, picture, desc, sizeof desc, shape, sizeof shape, &seed, used, sizeof used);
+    aitools_picture_info(w->where, picture, desc, sizeof desc, shape, sizeof shape, &seed, used, sizeof used);
     w->d = sys_dialog_new(N_("Picture"), NULL, 640, 560, gone, w);
     if (!w->d) {
         free(w);
@@ -150,9 +151,9 @@ void picwin_open(const char *dir, const char *lora, const char *picture,
     sx_entry_digits(w->seed, 1);
     sx_entry_chars(w->seed, 12);
     form_row(f, _("Seed"), w->seed);
-    /* the LoRA: the one it was made with, else none; the persona's own and the folder's to choose */
+    /* the LoRA: the one it was made with, else none; the persona's own (its loras folder) to choose */
     char files[MAX_LORAS][200];
-    int n = loras_list(files, MAX_LORAS);
+    int n = persona_loras(dir, files, MAX_LORAS);
     char ufile[300] = "", utrig[200] = "", pfile[300] = "", ptrig[200] = "";
     sscanf(used, "%299s %199s", ufile, utrig);
     sscanf(lora ? lora : "", "%299s %199s", pfile, ptrig);

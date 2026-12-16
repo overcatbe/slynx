@@ -40,18 +40,16 @@
 #include <time.h>
 #include <unistd.h>
 
-/* ---- which kind a tool is (its id) ---- */
-static int tool_kind(const char *id)
+/* ---- which kind a tool is (its id: tools.c's tool_kind), as another machine sees it ---- */
+static int remote_kind(const char *id)
 {
-    static const struct { const char *prefix; int kind; } K[] = {
-        { "pictures", RK_PICTURES }, { "image", RK_PICTURES }, { "sd-", RK_PICTURES },
-        { "voice", RK_VOICE }, { "tts", RK_VOICE }, { "speech", RK_VOICE }, { "searxng", RK_SEARCH },
-        { "whisper", RK_LISTEN }, { "listen", RK_LISTEN }, { "stt", RK_LISTEN },
-    };
-    for (size_t i = 0; i < sizeof K / sizeof K[0]; i++)
-        if (!strncmp(id, K[i].prefix, strlen(K[i].prefix)))
-            return K[i].kind;
-    return -1;
+    switch (tool_kind(id)) {
+    case TOOL_KIND_PICTURES: return RK_PICTURES;
+    case TOOL_KIND_VOICE: return RK_VOICE;
+    case TOOL_KIND_LISTEN: return RK_LISTEN;
+    case TOOL_KIND_SEARCH: return RK_SEARCH;
+    default: return -1;
+    }
 }
 
 static const char *const KIND_NAMES[RK_KINDS] = { "model", "pictures", "voice", "search", "listen" };
@@ -83,7 +81,7 @@ char *remote_info_json(void)
     static Tool t[TOOL_MAX];
     int nt = tools_load(t, TOOL_MAX);
     for (int i = 0; i < nt; i++) {
-        int k = tool_kind(t[i].id), port = port_of(t[i].address);
+        int k = remote_kind(t[i].id), port = port_of(t[i].address);
         if (k < 0 || !port)
             continue;
         SxJson *o = sx_json_new_object();
@@ -96,16 +94,19 @@ char *remote_info_json(void)
         sx_json_push(items, o);
     }
     sx_json_set(all, "items", items);
+    char lp[1024];                      /* where its LoRAs are: the asking machine puts a persona's there */
+    tools_loras_dir(lp, sizeof lp);
+    sx_json_set(all, "loras", sx_json_new_string(lp));
     /* what keeps its models from running, in words the asking machine shows as they are */
     SxJson *problems = sx_json_new_array();
     char p[1024], line[1300];
     llama_server_path(p, sizeof p);
     if (!*p)
-        sx_json_push(problems, sx_json_new_string("llama-server isn't found there (Settings → Models there)"));
+        sx_json_push(problems, sx_json_new_string("llama-server isn't found there (slynxsys → AI → Chat there)"));
     llama_models_dir(p, sizeof p);
     struct stat st;
     if (nl && (stat(p, &st) != 0 || !S_ISDIR(st.st_mode))) {
-        snprintf(line, sizeof line, "its models folder %s isn't there (Settings → Models there)", p);
+        snprintf(line, sizeof line, "its models folder %s isn't there (slynxsys → AI → Chat there)", p);
         sx_json_push(problems, sx_json_new_string(line));
     }
     sx_json_set(all, "problems", problems);
@@ -146,6 +147,7 @@ int remote_local_start(const char *id, int idle, char *msg, int len)
                 snprintf(msg, (size_t) len, "%s runs.", t[i].title);
                 return 1;
             }
+            tool_idle_watch = idle;
             return tool_start(t, nt, &t[i], msg, len);
         }
     snprintf(msg, (size_t) len, "No %s here.", id);
@@ -312,7 +314,6 @@ static const struct { int port, kind; const char *id, *name; } SERVERS[] = {
     { 1234, RK_MODEL, "model", "LM Studio" },
     { 11434, RK_MODEL, "model", "Ollama" },
     { 7860, RK_PICTURES, "pictures", "AUTOMATIC1111 / Forge / sd-server" },
-    { 7872, RK_VOICE, "voice", "voxcpm-voices" },
     { 8888, RK_SEARCH, "searxng", "SearXNG" },
     { 7880, RK_LISTEN, "listen", "whisper-server" },
 };
@@ -419,7 +420,7 @@ static char *with_servers(const char *out)
         }
         sx_json_push(problems, sx_json_new_string("neither AIcove nor slynx is there, and no server runs on the ports "
                                                   "such servers use (llama-server 8080, LM Studio 1234, Ollama 11434, "
-                                                  "Forge or sd-server 7860, voxcpm-voices 7872, SearXNG 8888)"));
+                                                  "Forge or sd-server 7860, SearXNG 8888)"));
     }
     char *text = sx_json_write(all, 0);
     sx_json_free(all);
@@ -995,10 +996,126 @@ void remote_used(int local)
     }
 }
 
+/* ---- which helper of a kind is used (AIcoveSX; slynxsys → AI → Defaults) ---- */
+static const char *const SERVER_KEY[TOOL_N_KINDS] = {
+    [TOOL_KIND_PICTURES] = "pictures-server", [TOOL_KIND_VOICE] = "voice-server",
+    [TOOL_KIND_LISTEN] = "listen-server", [TOOL_KIND_SEARCH] = "search-server",
+};
+static const char *const FROM_KEY[TOOL_N_KINDS] = {    /* before Defaults: the chat's dropdowns */
+    [TOOL_KIND_PICTURES] = "pictures-from", [TOOL_KIND_VOICE] = "voice-from", [TOOL_KIND_LISTEN] = "listen-from",
+};
+
+const char *ai_server_key(int kind)
+{
+    return kind > TOOL_KIND_NONE && kind < TOOL_N_KINDS ? SERVER_KEY[kind] : NULL;
+}
+
+void ai_server_choice(int kind, char *out, size_t n)
+{
+    *out = 0;
+    const char *key = ai_server_key(kind);
+    const char *v = key ? sx_setting_get("ai", key) : NULL;
+    if (v) {
+        snprintf(out, n, "%s", v);
+        return;
+    }
+    const char *from = FROM_KEY[kind] ? sx_setting_get("ai", FROM_KEY[kind]) : NULL;
+    if (from && *from && strcmp(from, "here"))
+        snprintf(out, n, "@%s", from);     /* set before there were Defaults: that machine's */
+}
+
+/* where an id stands in a prefer list ("voice-s2pro,voice-slynx-*": best first, * a start); -1 not in it */
+static int prefer_rank(const char *prefer, const char *id)
+{
+    int rank = 0;
+    for (const char *p = prefer; p && *p; rank++) {
+        size_t l = strcspn(p, ",");
+        int star = l && p[l - 1] == '*';
+        size_t cl = star ? l - 1 : l;
+        if (star ? !strncmp(id, p, cl) : (strlen(id) == cl && !strncmp(id, p, cl)))
+            return rank;
+        p += l + (p[l] == ',');
+    }
+    return -1;
+}
+
+int ai_helper(int kind, const char *want, const char *prefer, Tool *out)
+{
+    const char *const *pre = tool_kind_prefixes(kind);
+    if (!pre)
+        return 0;
+    char choice[160];
+    if (want && *want)
+        snprintf(choice, sizeof choice, "%s", want);
+    else
+        ai_server_choice(kind, choice, sizeof choice);
+    if (*choice == '@')                 /* that machine's, and only that */
+        return remote_helper_tool_on(pre, choice + 1, out);
+    static Tool t[TOOL_MAX];
+    int nt = tools_load(t, TOOL_MAX), first = -1, running = -1, pref = -1, pref_rank = 1 << 30;
+    for (int i = 0; i < nt; i++) {
+        if (!*t[i].address || tool_kind(t[i].id) != kind)
+            continue;
+        if (*choice && !strcmp(t[i].id, choice)) {
+            *out = t[i];                /* the one chosen, running or not */
+            return 1;
+        }
+        if (first < 0)
+            first = i;
+        int rank = prefer_rank(prefer, t[i].id);
+        if (rank >= 0 && rank < pref_rank) {
+            pref = i;
+            pref_rank = rank;
+        }
+        if (running < 0 && tool_state(&t[i]) == TOOL_RUNNING)
+            running = i;
+    }
+    /* Auto (or the chosen one is gone): a running one, else the preferred, else the first */
+    int k = running >= 0 ? running : pref >= 0 ? pref : first;
+    if (k < 0)                          /* none here: another machine's, through a tunnel */
+        return remote_helper_tool(pre, out);
+    *out = t[k];
+    return 1;
+}
+
+void remote_loras_dir(const char *host, char *out, size_t n)
+{
+    char p[1200];
+    host_file(host, "json", p, sizeof p);
+    SxJson *j = sx_json_read_file(p, NULL);
+    const char *v = sx_json_str(sx_json_get(j, "loras"));
+    snprintf(out, n, "%s", v && *v == '/' ? v : "~/loras");     /* a slynx from before: its ~/loras */
+    sx_json_free(j);
+}
+
+/* $1 the file here, $2 the machine, $3 its path there: nothing when one of the same size is there,
+ * else its folder made and the file copied (q: a path quoted for the shell there; scp takes it as is) */
+static const char PUT[] =
+    "want=$(stat -c %s \"$1\") || exit 1\n"
+    "q() { printf \"'%s'\" \"$(printf %s \"$1\" | sed \"s/'/'\\\\\\\\''/g\")\"; }\n"
+    "have=$(ssh -o BatchMode=yes -o ConnectTimeout=5 \"$2\" stat -c %s \"$(q \"$3\")\" 2>/dev/null)\n"
+    "[ \"$want\" = \"$have\" ] && exit 0\n"
+    "ssh -o BatchMode=yes -o ConnectTimeout=5 \"$2\" mkdir -p \"$(q \"$(dirname \"$3\")\")\" || exit 1\n"
+    "exec scp -q -o BatchMode=yes \"$1\" \"$2:$3\"\n";
+
+void remote_put_argv(const char *host, const char *local, const char *there, char *argv[8])
+{
+    argv[0] = "sh";
+    argv[1] = "-c";
+    argv[2] = (char *) PUT;
+    argv[3] = "remote-put";
+    argv[4] = (char *) local;
+    argv[5] = (char *) host;
+    argv[6] = (char *) there;
+    argv[7] = NULL;
+}
+
 void remote_tool_used(const Tool *t)
 {
     if (*t->remote)
         remote_used(port_of(t->address));
+    else
+        tool_used(t);               /* one of ours: its idle stop (tools.c) */
 }
 
 int remote_helper_hosts(const char *const *prefixes, char (*hosts)[64], int max)

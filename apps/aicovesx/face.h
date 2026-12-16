@@ -6,7 +6,7 @@
 #define AICOVESX_FACE_H
 #include "slynx.h"
 
-enum { FACE_QUIET, FACE_THINKING, FACE_WRITING, FACE_LOADING, FACE_PAINTING };
+enum { FACE_QUIET, FACE_THINKING, FACE_WRITING, FACE_LOADING, FACE_PAINTING, FACE_SPEAKING };
 
 SxWidget *face_new(SxWindow *win, int size);            /* size: pixels at scale 1 */
 void face_set(SxWidget *w, const char *picture, const char *name);   /* picture "" or NULL: the letter */

@@ -743,6 +743,7 @@ int job_run(const char *persona_id, const char *job_id)
     int ok = answering(running, sizeof running) || start_model(&p, j.model, running, sizeof running, err, sizeof err);
     char *answer = NULL;
     char pics[8][200];              /* pictures it made */
+    char cfile[CHAT_FILE] = "";     /* its chat (chats/<when>/chat.json): named with its first picture, else at the end */
     int n_pics = 0;
     if (ok) {
         used_now();
@@ -861,7 +862,14 @@ int job_run(const char *persona_id, const char *job_id)
                     else if (knowledge_is_tool(name))
                         result = knowledge_run(&p, name, args ? args : "{}");
                     else
-                        result = aitools_run_now(p.dir, p.lora, name ? name : "", args ? args : "{}", pic, sizeof pic);
+                    {                   /* a picture: into the run's chat folder (named with the first) */
+                        char where[1300];
+                        if (!*cfile)
+                            history_name_new(&p, cfile);
+                        history_chat_dir(&p, cfile, where, sizeof where);
+                        result = aitools_run_now(p.dir, where, p.lora, name ? name : "", args ? args : "{}", pic,
+                                                 sizeof pic);
+                    }
                     if (*pic && n_pics < 8)     /* goes into its chat, after the answer */
                         snprintf(pics[n_pics++], sizeof pics[0], "%s", pic);
                     SxJson *t = sx_json_new_object();
@@ -905,11 +913,10 @@ int job_run(const char *persona_id, const char *job_id)
         if (strlen(answer) > k)
             snprintf(gist + k, sizeof gist - k, " …");
     }
-    if (answer) {                   /* a chat of its own, as the chats window shows them */
-        struct tm tm;
-        localtime_r(&j.last_run, &tm);
-        char file[64];
-        strftime(file, sizeof file, "%Y-%m-%d-%H%M%S.txt", &tm);
+    if (answer) {                   /* a chat of its own, as the chats window shows them (its folder) */
+        if (!*cfile)
+            history_name_new(&p, cfile);
+        const char *file = cfile;
         Buf c = { 0 };
         char num[32], model[300];       /* "Shout 12", and the model that really answered */
         snprintf(num, sizeof num, " %d", history_next_run(&p, j.name));

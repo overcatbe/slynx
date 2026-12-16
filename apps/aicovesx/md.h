@@ -37,6 +37,13 @@ void md_layout(SxApp *a, MdFonts *f, const char *text, int len, int room, MdLayo
 void md_paint(SxCanvas *cv, SxApp *a, MdFonts *f, const MdLayout *l, int x, int y, int room, const XftColor *fg);
 void md_free(MdLayout *l);
 char *md_plain(const char *text);     /* for speech: the words alone, one line (malloc'd) */
+/* sound tags ("[laughing]", "[calm, slower]": letters, spaces, commas, - and ' between brackets, not
+ * a link's words): the one at s[i], its length (0 none); the text without them, code as it is (malloc'd) */
+int md_sound_tag(const char *s, size_t n, size_t i);
+char *md_drop_tags(const char *text, size_t len);
+/* what the voice says (md_plain), without [x], [1] and other brackets that aren't links, none in
+ * code; tags: its sound tags stay (the persona uses them), else they go too (malloc'd) */
+char *md_voice_text(const char *text, int tags);
 void md_fonts_free(SxApp *a, MdFonts *f);
 
 #endif

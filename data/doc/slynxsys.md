@@ -96,13 +96,36 @@ They're files in ~/.config/slynx/tools.
 
 ## AI: the models and their helpers
 
-- [Models](page:ai/models): the language models on this machine: start them, their settings, delete
+- [Defaults](page:ai/defaults): which model, image server, voice, speech to text and web search
+  AIcoveSX uses when a persona doesn't say (Auto: the one that runs, else the first; another
+  machine's too), and when what nobody uses stops: the model and every helper. A helper that's busy
+  (a picture that takes long) counts as used. **Models on this machine**: Auto (the chat model, the
+  picture server and the voice stay loaded together while they fit in the GPU's memory; when one
+  doesn't, what isn't needed steps aside, the helpers first, the chat model last, and the chat model
+  comes back after the picture or the voice), Always together, or One at a time. Recommended for
+  the machine (Auto where its GPU's memory can be read: AMD, NVIDIA with nvidia-smi, or none and the
+  computer's memory; else One at a time). What each server takes is measured when it starts and
+  shown there. A server marked to always take turns with the chat model (its window, Programs)
+  does so whatever this says.
+- [Chat](page:ai/chat): the language models on this machine: start them, their settings, delete
   what you don't need; Find models downloads new ones from Hugging Face.
 - [Machines](page:ai/machines): your other computers (every Host in ~/.ssh/config) whose models
   and helpers slynx may use, over ssh.
 - [Pictures](page:ai/pictures), [Voice](page:ai/voice), [Listen](page:ai/listen),
   [Search](page:ai/search): the image servers, the voice, speech to text (whisper) and the web search
-  the AIs use.
+  the AIs use. Voice also downloads Fish Audio S2 Pro (5.9 GB, personal use only) and runs it with
+  llama-server: found by itself once it's there (Chat's llama-server and models folder, unless you
+  set others). It stops when unused for a minute (5, 10, or as in Defaults); whether it and the chat
+  model stay loaded together is Defaults' Models on this machine. Listen finds whisper.cpp's whisper-server and its models by itself (or where you set
+  them) and lists one Whisper per model: ▶ starts it, one at a time. You speak: any language (it
+  hears which), or always one; an English-only model (.en) always listens to English. Pictures finds
+  stable-diffusion.cpp's sd-server and the picture models (Z-Image, Qwen-Image, FLUX.2, each with its
+  VAE and text encoder) in the image models folder and in the images folders of plugged-in drives,
+  and lists each with ▶, one at a time. Starting one stops whatever else of its kind runs here.
+  Every server and model has its folder button: it opens where its model file is (a tool of
+  yours: its folder), in your program for folders.
+  Search finds a SearXNG of your own (its folder, its Python environment, its settings.yml) and
+  starts it; json has to be switched on in its settings.yml, and the page says when it isn't.
 
 ## Security: what can reach this machine
 

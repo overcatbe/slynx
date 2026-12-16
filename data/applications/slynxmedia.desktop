@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=slynxmedia
+GenericName=Screen and sound recorder
+Comment=Record the screen, a window or a region, what's playing and the microphone, into projects
+Exec=slynxmedia
+Icon=slynxmedia
+Categories=AudioVideo;Recorder;
+Terminal=false

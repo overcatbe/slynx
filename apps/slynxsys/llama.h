@@ -23,7 +23,10 @@ void llama_launchers_dir(char *out, size_t n);  /* ~/.config/slynx/models */
 void llama_launcher_path(const char *id, char *out, size_t n);
 void llama_file(const char *f, char *out, size_t n);   /* a model or eyes file: relative ones in the models folder */
 int llama_launchers_load(Launcher *l, int max); /* this machine's first, by name */
-pid_t llama_running(char *model, size_t n);     /* a llama-server of yours: its pid and model file; 0 none */
+/* a llama-server of yours on LLAMA_PORT: its pid and model file; 0 none (one on another port is a
+ * helper, such as the voice server, never the model) */
+pid_t llama_running(char *model, size_t n);
+void fit_settle_model(const char *model);   /* just started and answering: what it took is learned */
 /* started on its own (no shell), its output into ~/.cache/slynx/llama-server.log; 1 started, else msg */
 int llama_start(const Launcher *l, char *msg, int len);
 int llama_start_file(const char *path, char *msg, int len);
@@ -34,5 +37,14 @@ int llama_stop_wait(char *msg, int len);        /* the same, and back when it's 
 void llama_used(void);
 int llama_idle_minutes(void);
 extern int llama_idle_watch;                    /* 0: the next start gets no idle stop here */
+
+/* downloads (Find models, the voice server's files): curl in the background, file by file, resuming
+ * after a broken connection, each into dests[i].part, then moved; name: the job's (a repo). 1 started,
+ * else msg says why */
+void llama_download_dir(char *out, size_t n);   /* ~/.cache/slynx/downloads: one job file each */
+int llama_download(const char *name, const char *const *urls, const char *const *dests, const long long *sizes,
+                   int n, char *msg, int len);
+/* the downloads still going (dest: only the job with that file, NULL: all): how many, their bytes */
+int llama_downloads(const char *dest, long long *have, long long *total);
 
 #endif

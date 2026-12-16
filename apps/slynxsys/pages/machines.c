@@ -11,7 +11,7 @@
  *   the picked one, under the list: its address, its models and helpers, its problems
  *
  * A machine in use is asked when the tab opens (ssh, in the background, 5 s at most). Its models
- * then show in Models, its helpers in Pictures, Voice and Search, marked with its name. The tab
+ * then show in Chat, its helpers in Pictures, Voice, Listen and Search, marked with its name. The tab
  * saves by itself: no Apply. */
 #define _GNU_SOURCE
 #include "../sys.h"

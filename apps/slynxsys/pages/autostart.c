@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* Desktop → Autostart: what the session starts when you log in.
+/* System → Startup → At login: what the session starts when you log in.
  *
  * ~/.config/slynx/autostart, one command per line, started in that order from your home folder
  * (tools/slynx-session reads it). A line that starts with "off:" is kept but not started. Only
@@ -357,7 +357,7 @@ static int apply(SysForm *f, char *msg, int len)
     if (fp) {
         fprintf(fp, "# slynx autostart: one command per line, started in this order when you log in,\n"
                     "# from your home folder. A line that starts with \"off:\" is not started.\n"
-                    "# slynxsys → Desktop → Autostart writes this file; editing it by hand is fine too.\n");
+                    "# slynxsys → System → Startup → At login writes this file; editing it by hand is fine too.\n");
         for (int i = 0; i < A.n; i++)
             fprintf(fp, "%s%s\n", A.on[i] ? "" : "off: ", A.cmd[i]);
         ok = fclose(fp) == 0 && rename(tmp, p) == 0;

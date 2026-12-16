@@ -8,8 +8,13 @@
  *     models: defiant, fable9          what it likes to run on (slynxsys's model files)
  *     temperature: 0.7                 settings: they go with every message and win over the model's
  *     thinking: off
- *     lora: wizard.safetensors wizardwz         its LoRA and trigger word: its face in pictures of it
- *     voice: Wizard1__en               its voice (a profile of the voice server): answers read aloud
+ *     lora: wizard.safetensors wizardwz         its LoRA (in its loras folder) and trigger word: its face
+ *                                      in pictures of it
+ *     voice: Wizard                    its voice (in its voices folder): answers read aloud
+ *     voice-mood: …                    before: how it spoke; moved into its voice's mood once (main.c)
+ *     sound-tags: yes                  [laughing], [whisper] … in its answers: for the voice, hidden in the chat
+ *     pictures-server: pictures-qwen   the image server it paints with (a tool's id, "@studio" that machine's);
+ *     voice-server: voice-s2pro        the voice server: none of the two, as in slynxsys → AI → Defaults
  *     files: read                      this machine's files: read, or write (each change asks you first)
  *     machines: here, box, server     the machines it may reach: here = this one, the others Hosts in
  *                                      ~/.ssh/config; it looks there, nothing more
@@ -17,11 +22,16 @@
  *                                      an empty line, then
  *     You are a historian …            the prompt, as long as it likes
  *
- *   memory/about-me.txt, story-so-far.txt, world.txt, style-and-rules.txt
+ *   memory/about-me.txt, world.txt, style-and-rules.txt (a story is each chat's own: chat.json)
  *                                      what it remembers, one memory per line
  *   models/<model>.txt                 settings for that one model, the same lines; they win over the
  *                                      ones in persona.txt while that model runs
  *   picture.png                        its face
+ *   loras/<file>.safetensors           its LoRAs (Add LoRA… in its window); sd-server finds them as
+ *                                      "<id>/loras/<file>" (its LoRA folder is ~/AIcoveSX/personas)
+ *   voices/<name>/clip.wav, voice.txt  its voices (made and tuned in slynxvoice: voices.c)
+ *
+ * Everything of a persona is in its folder: trashed, exported, copied, it goes along.
  *
  * Lines it doesn't know are kept as they are when it saves. No persona at all: Buddy is
  * made: the personas slynx ships (<datadir>/slynx/aicovesx/personas: Buddy, Balthazar, Scotty) are copied
@@ -55,8 +65,8 @@ const PersonaKnob PERSONA_KNOBS[] = {
 };
 const int N_PERSONA_KNOBS = (int) (sizeof PERSONA_KNOBS / sizeof PERSONA_KNOBS[0]);
 
-const char *const MEMORY_FILES[N_MEMORY] = { "about-me", "story-so-far", "world", "style-and-rules" };
-const char *const MEMORY_NAMES[N_MEMORY] = { N_("About me"), N_("Story so far"), N_("World"), N_("Style and rules") };
+const char *const MEMORY_FILES[N_MEMORY] = { "about-me", "world", "style-and-rules" };
+const char *const MEMORY_NAMES[N_MEMORY] = { N_("About me"), N_("World"), N_("Style and rules") };
 
 static const char *const PICTURE_EXT[] = { "png", "jpg", "jpeg", "webp" };
 #define N_PICTURE_EXT ((int) (sizeof PICTURE_EXT / sizeof PICTURE_EXT[0]))
@@ -204,6 +214,18 @@ static const char *read_head(const char *text, Persona *p, PersonaSettings *s, B
             } else if (p && !strcmp(key, "voice")) {
                 snprintf(p->voice, sizeof p->voice, "%s", value);
                 used = 1;
+            } else if (p && !strcmp(key, "voice-mood")) {
+                snprintf(p->voice_mood, sizeof p->voice_mood, "%s", value);
+                used = 1;
+            } else if (p && !strcmp(key, "sound-tags")) {
+                p->sound_tags = !strcmp(value, "yes");
+                used = 1;
+            } else if (p && !strcmp(key, "pictures-server")) {
+                snprintf(p->pictures_server, sizeof p->pictures_server, "%s", value);
+                used = 1;
+            } else if (p && !strcmp(key, "voice-server")) {
+                snprintf(p->voice_server, sizeof p->voice_server, "%s", value);
+                used = 1;
             } else if (p && !strcmp(key, "files")) {
                 snprintf(p->files, sizeof p->files, "%s", !strcmp(value, "read") || !strcmp(value, "write") ? value : "");
                 used = 1;
@@ -324,7 +346,7 @@ int personas_save_order(const char *const *ids, int n)
     return 0;
 }
 
-static int copy_file(const char *from, const char *to);
+int persona_copy_file(const char *from, const char *to);
 
 /* the personas slynx ships: copied in as they are (never over one that is there) */
 static void copy_shipped(const char *dir)
@@ -349,7 +371,7 @@ static void copy_shipped(const char *dir)
             snprintf(a, sizeof a, "%s/%s", src, f->d_name);
             snprintf(b, sizeof b, "%s/%s", dst, f->d_name);
             if (f->d_name[0] != '.' && stat(a, &st) == 0 && S_ISREG(st.st_mode))
-                copy_file(a, b);
+                persona_copy_file(a, b);
         }
         if (pd)
             closedir(pd);
@@ -468,6 +490,23 @@ int persona_save(const Persona *p)
     if (*p->voice) {
         put(&b, "voice: ");
         put(&b, p->voice);
+        put(&b, "\n");
+    }
+    if (*p->voice_mood) {
+        put(&b, "voice-mood: ");
+        put(&b, p->voice_mood);
+        put(&b, "\n");
+    }
+    if (p->sound_tags)
+        put(&b, "sound-tags: yes\n");
+    if (*p->pictures_server) {
+        put(&b, "pictures-server: ");
+        put(&b, p->pictures_server);
+        put(&b, "\n");
+    }
+    if (*p->voice_server) {
+        put(&b, "voice-server: ");
+        put(&b, p->voice_server);
         put(&b, "\n");
     }
     if (*p->files) {
@@ -608,7 +647,7 @@ int persona_create(const char *name, char *id_out, size_t n)
     return err;
 }
 
-static int copy_file(const char *from, const char *to)
+int persona_copy_file(const char *from, const char *to)
 {
     FILE *in = fopen(from, "re");
     if (!in)
@@ -652,7 +691,7 @@ static void copy_folder_files(const char *from_dir, const char *to_dir, const ch
         snprintf(b, sizeof b, "%s/%s/%s", to_dir, sub, e->d_name);
         struct stat st;
         if (stat(a, &st) == 0 && S_ISREG(st.st_mode))
-            copy_file(a, b);
+            persona_copy_file(a, b);
     }
     if (d)
         closedir(d);
@@ -673,7 +712,7 @@ int persona_duplicate(const Persona *p, const char *name, char *id_out, size_t n
         const char *ext = strrchr(p->picture, '.');
         char to[1200];
         snprintf(to, sizeof to, "%s/picture%s", c.dir, ext ? ext : ".png");
-        copy_file(p->picture, to);
+        persona_copy_file(p->picture, to);
     }
     copy_folder_files(p->dir, c.dir, "memory");
     copy_folder_files(p->dir, c.dir, "models");
@@ -812,8 +851,10 @@ int persona_model_settings_write(const Persona *p, const char *model, const Pers
     return err;
 }
 
-/* ---- slynxsys's LoRA folder ---- */
-void loras_dir(char *out, size_t n)
+/* ---- LoRAs: each persona's own, <persona>/loras (sd-server gets ~/AIcoveSX/personas as its LoRA
+ * folder and is asked for "<id>/loras/<file>"); ~/loras (the old shared folder, the ai setting
+ * "loras") is only read to move a persona's LoRA into its folder once ---- */
+void loras_old_dir(char *out, size_t n)
 {
     const char *v = sx_setting_get("ai", "loras"), *home = getenv("HOME");
     if (v && *v == '~')
@@ -829,10 +870,15 @@ static int by_str(const void *a, const void *b)
     return strcmp((const char *) a, (const char *) b);
 }
 
-int loras_list(char (*names)[200], int max)
+void persona_loras_dir(const char *pdir, char *out, size_t n)
 {
-    char dir[1024];
-    loras_dir(dir, sizeof dir);
+    snprintf(out, n, "%s/loras", pdir);
+}
+
+int persona_loras(const char *pdir, char (*names)[200], int max)
+{
+    char dir[1100];
+    persona_loras_dir(pdir, dir, sizeof dir);
     DIR *d = opendir(dir);
     int n = 0;
     struct dirent *e;
@@ -1017,4 +1063,28 @@ int persona_likes_model(const Persona *p, const char *running)
             return 1;
     }
     return 0;
+}
+
+void persona_head(const char *dir, const char *key, char *out, size_t n)
+{
+    *out = 0;
+    char path[1200], line[1200];
+    if (!dir || !*dir || !sx_fits(path, "%s/persona.txt", dir))
+        return;
+    FILE *f = fopen(path, "re");
+    size_t kl = strlen(key);
+    while (f && fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\r\n")] = 0;
+        if (!*line)
+            break;                      /* the prompt starts: no more head lines */
+        if (!strncasecmp(line, key, kl) && line[kl] == ':') {
+            const char *v = line + kl + 1;
+            while (*v == ' ')
+                v++;
+            snprintf(out, n, "%s", v);
+            break;
+        }
+    }
+    if (f)
+        fclose(f);
 }

@@ -10,9 +10,16 @@
  *                                       its own session (setsid), its pid and its output there
  *
  * Running or not: kept ones by their pid (still the leader of its session), anything with an
- * address by whether it answers there; with neither there's no telling. */
+ * address by whether it answers there; with neither there's no telling.
+ *
+ * The idle stop: a kept AI helper (pictures, voice, listening, search: tool_kind) gets a watcher
+ * when it starts, as a model does (llama.c): stopped when nobody used it for the ai idle-stop
+ * minutes. Used = tool_used (AIcoveSX, ~/.cache/slynx/tools/<id>.used), or its processes busy
+ * (more than a second of CPU in the last 30 s: a picture that takes long isn't cut off). */
 #define _GNU_SOURCE
 #include "tools.h"
+#include "aiservers.h"
+#include "gpufit.h"
 #include "llama.h"
 #include "remote.h"
 #include "slynx.h"
@@ -28,6 +35,7 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 static const char *home(void)
@@ -52,6 +60,28 @@ static const char *run_dir(void)
     else
         snprintf(d, sizeof d, "%s/.cache/slynx/tools", home());
     return d;
+}
+
+/* what kind of AI helper a tool is, by the start of its id (as AIcoveSX finds them) */
+static const char *const KIND_PREFIX[TOOL_N_KINDS][5] = {
+    [TOOL_KIND_PICTURES] = { "pictures", "image", "sd-", NULL },
+    [TOOL_KIND_VOICE] = { "voice", "tts", "speech", NULL },
+    [TOOL_KIND_LISTEN] = { "whisper", "listen", "stt", NULL },
+    [TOOL_KIND_SEARCH] = { "searxng", "search", NULL },
+};
+
+const char *const *tool_kind_prefixes(int kind)
+{
+    return kind > TOOL_KIND_NONE && kind < TOOL_N_KINDS ? KIND_PREFIX[kind] : NULL;
+}
+
+int tool_kind(const char *id)
+{
+    for (int k = TOOL_KIND_NONE + 1; k < TOOL_N_KINDS; k++)
+        for (int i = 0; KIND_PREFIX[k][i]; i++)
+            if (!strncmp(id, KIND_PREFIX[k][i], strlen(KIND_PREFIX[k][i])))
+                return k;
+    return TOOL_KIND_NONE;
 }
 
 static int yes(const char *v)
@@ -123,11 +153,9 @@ static int by_group(const void *a, const void *b)
 int tools_load(Tool *t, int max)
 {
     DIR *d = opendir(tools_dir());
-    if (!d)
-        return 0;
     int n = 0;
     struct dirent *e;
-    while ((e = readdir(d)) && n < max) {
+    while (d && (e = readdir(d)) && n < max) {
         size_t l = strlen(e->d_name);
         if (e->d_name[0] == '.' || l < 5 || strcmp(e->d_name + l - 4, ".txt"))
             continue;
@@ -138,7 +166,9 @@ int tools_load(Tool *t, int max)
         if (read_tool(path, &t[n]))
             n++;
     }
-    closedir(d);
+    if (d)
+        closedir(d);
+    n += ai_built_tools(t + n, max - n);    /* the ones slynxsys builds itself (no file) */
     qsort(t, (size_t) n, sizeof *t, by_group);
     return n;
 }
@@ -228,9 +258,21 @@ int tool_state(const Tool *t)
             return TOOL_STOPPED;
         return answers(t) ? TOOL_RUNNING : TOOL_STARTING;
     }
+    if (t->built) {                     /* several on one port: only by its own pid */
+        if (!tool_pid(t))
+            return TOOL_STOPPED;
+        if (!answers(t))
+            return TOOL_STARTING;
+        fit_settle(t->id);              /* just started: what it took is learned (gpufit.c) */
+        return TOOL_RUNNING;
+    }
     int has_port = *t->address != 0;
-    if (kept(t) && tool_pid(t))
-        return has_port && !answers(t) ? TOOL_STARTING : TOOL_RUNNING;
+    if (kept(t) && tool_pid(t)) {
+        if (has_port && !answers(t))
+            return TOOL_STARTING;
+        fit_settle(t->id);
+        return TOOL_RUNNING;
+    }
     if (has_port)
         return answers(t) ? TOOL_RUNNING : TOOL_STOPPED;
     return kept(t) ? TOOL_STOPPED : TOOL_UNKNOWN;
@@ -245,12 +287,12 @@ static void expand(const char *in, char *out, size_t n)    /* ~ at the start */
         snprintf(out, n, "%s", in);
 }
 
-/* the LoRA folder (AI → Pictures; ~/.config/slynx/ai "loras", ~/loras by default) for the tools'
- * start lines: --lora-model-dir "$SLYNX_LORAS" */
+/* the LoRA folder for the tools' start lines (--lora-model-dir "$SLYNX_LORAS"): AIcoveSX's personas,
+ * each with its own LoRAs in <persona>/loras; sd-server looks in subfolders and is asked for
+ * "<persona>/loras/<file>" */
 void tools_loras_dir(char *out, size_t n)
 {
-    const char *v = sx_setting_get("ai", "loras");
-    expand(v && *v ? v : "~/loras", out, n);
+    expand("~/AIcoveSX/personas", out, n);
 }
 
 static void loras_env(void)
@@ -334,13 +376,167 @@ static void run_background(const void *arg)
 static pid_t in_background(const Tool *t, const char *script, int keep)
 {
     expand(*t->folder ? t->folder : "~", BG.dir, sizeof BG.dir);
-    mkdir(run_dir(), 0755);
+    sx_mkdirs(run_dir(), 0755);         /* ~/.cache/slynx may not be there yet (a new account) */
     if (keep)
         snprintf(BG.out, sizeof BG.out, "%s/%s.log", run_dir(), t->id);
     else
         snprintf(BG.out, sizeof BG.out, "/dev/null");
     BG.script = script;
     return detached(run_background, NULL);
+}
+
+/* ---- the idle stop ---- */
+int tool_idle_watch = 1;
+
+static void used_stamp(const Tool *t, char *out, size_t n)
+{
+    snprintf(out, n, "%s/%s.used", run_dir(), t->id);
+}
+
+/* busy: a program waits for its answer (a picture being painted, a voice being made): <id>.busy with
+ * that program's pid, while it waits; such a helper is never stopped to make room */
+static void busy_mark(const Tool *t, char *out, size_t n)
+{
+    snprintf(out, n, "%s/%s.busy", run_dir(), t->id);
+}
+
+void tool_busy(const Tool *t, int on)
+{
+    if (*t->remote)
+        return;
+    char p[1300];
+    busy_mark(t, p, sizeof p);
+    if (!on) {
+        unlink(p);
+        return;
+    }
+    sx_mkdirs_for(p, 0755);
+    FILE *f = fopen(p, "we");
+    if (f) {
+        fprintf(f, "%d\n", (int) getpid());
+        fclose(f);
+    }
+}
+
+int tool_is_busy(const Tool *t)
+{
+    char p[1300];
+    busy_mark(t, p, sizeof p);
+    FILE *f = fopen(p, "re");
+    int pid = 0;
+    if (!f)
+        return 0;
+    if (fscanf(f, "%d", &pid) != 1)
+        pid = 0;
+    fclose(f);
+    struct stat st;                     /* its waiter gone, or hours old: not busy any more */
+    if (pid <= 0 || kill(pid, 0) != 0 || stat(p, &st) != 0 || time(NULL) - st.st_mtime > 2 * 3600) {
+        unlink(p);
+        return 0;
+    }
+    return 1;
+}
+
+void tool_used(const Tool *t)
+{
+    if (*t->remote)
+        return;
+    char stamp[1300];
+    used_stamp(t, stamp, sizeof stamp);
+    sx_mkdirs_for(stamp, 0755);
+    int fd = open(stamp, O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
+    if (fd >= 0) {
+        futimens(fd, NULL);         /* now */
+        close(fd);
+    }
+}
+
+/* a helper's idle minutes: the voice its own (AI → Voice: 1 by default, "defaults" as the rest), the
+ * others AI → Defaults' (llama_idle_minutes); 0 never */
+static int idle_minutes(const Tool *t)
+{
+    if (tool_kind(t->id) == TOOL_KIND_VOICE) {
+        const char *v = sx_setting_get("ai", "voice-idle-stop");
+        if (!v || !*v)
+            return 1;
+        if (strcmp(v, "defaults")) {
+            int m = atoi(v);
+            return m > 0 ? m : 1;
+        }
+    }
+    return llama_idle_minutes();
+}
+
+/* the CPU time (clock ticks) of every process in the group, the session it leads */
+static unsigned long long group_ticks(pid_t group)
+{
+    unsigned long long sum = 0;
+    DIR *d = opendir("/proc");
+    struct dirent *e;
+    while (d && (e = readdir(d))) {
+        if (e->d_name[0] < '1' || e->d_name[0] > '9')
+            continue;
+        char path[300], buf[1024];
+        snprintf(path, sizeof path, "/proc/%s/stat", e->d_name);
+        FILE *f = fopen(path, "re");
+        size_t k = f ? fread(buf, 1, sizeof buf - 1, f) : 0;
+        if (f)
+            fclose(f);
+        buf[k] = 0;
+        char *close_ = strrchr(buf, ')');   /* after the name, which may hold anything */
+        int pgrp = 0;
+        unsigned long long ut = 0, st = 0;
+        if (close_ && sscanf(close_ + 2, "%*c %*d %d %*d %*d %*d %*u %*u %*u %*u %*u %llu %llu", &pgrp, &ut, &st) == 3 &&
+            pgrp == (int) group)
+            sum += ut + st;
+    }
+    if (d)
+        closedir(d);
+    return sum;
+}
+
+int tool_stop(const Tool *t, char *msg, int len);
+
+/* a process of its own beside the helper: every 30 s, has nobody used it for the idle minutes?
+ * Then it's stopped. It ends with the helper it was started for. */
+static void watch_idle(const Tool *t, pid_t helper)
+{
+    pid_t p = fork();
+    if (p != 0) {
+        if (p > 0)
+            while (waitpid(p, NULL, 0) < 0 && errno == EINTR)
+                ;
+        return;
+    }
+    if (fork() != 0)
+        _exit(0);
+    setsid();
+    sx_close_from(0);
+    Tool me = *t;
+    char stamp[1300];
+    used_stamp(&me, stamp, sizeof stamp);
+    tool_used(&me);                 /* just started: it counts as used */
+    long hz = sysconf(_SC_CLK_TCK);
+    unsigned long long was = group_ticks(helper);
+    for (;;) {
+        sleep(30);
+        if (tool_pid(&me) != helper)
+            break;                  /* stopped, or started anew (with its own watcher) */
+        unsigned long long now = group_ticks(helper);
+        if (now > was + (unsigned long long) (hz > 0 ? hz : 100))
+            tool_used(&me);         /* busy: more than a second of CPU in 30 s */
+        was = now;
+        int m = idle_minutes(&me);
+        struct stat st;
+        if (m <= 0 || stat(stamp, &st) != 0)
+            continue;
+        if (time(NULL) - st.st_mtime >= (time_t) m * 60) {
+            char msg[300];
+            tool_stop(&me, msg, sizeof msg);
+            break;
+        }
+    }
+    _exit(0);
 }
 
 int tool_stop(const Tool *t, char *msg, int len)
@@ -392,6 +588,16 @@ int tool_start(const Tool *all, int n, const Tool *t, char *msg, int len)
         snprintf(msg, (size_t) len, _("%s has no start command."), t->title);
         return 0;
     }
+    /* a built one: whatever of its kind runs here goes first (the built ones share a port; one
+     * picture model or one listener at a time on the GPU, as hand-made ones say with not_with) */
+    for (int i = 0; t->built && i < n; i++)
+        if (!*all[i].remote && strcmp(all[i].id, t->id) && tool_kind(all[i].id) == tool_kind(t->id) &&
+            tool_state(&all[i]) >= TOOL_STARTING) {
+            char m[200];
+            tool_stop(&all[i], m, sizeof m);
+            for (int k = 0; k < 30 && tool_pid(&all[i]); k++)
+                usleep(100000);
+        }
     /* the ones that can't run together with it go first */
     char list[256];
     snprintf(list, sizeof list, "%s", t->not_with);
@@ -401,11 +607,16 @@ int tool_start(const Tool *all, int n, const Tool *t, char *msg, int len)
                 char m[200];
                 tool_stop(&all[i], m, sizeof m);
             }
-    /* never with a model loaded here (one GPU's memory for both): the model goes first, and is
-     * gone before it starts. Another machine's model takes nothing here. */
-    if (t->not_with_model && tool_state(t) < TOOL_STARTING && llama_running(NULL, 0)) {
-        char m[200];
-        llama_stop_wait(m, sizeof m);
+    /* room on this machine's GPU (gpufit.c): what's in the way steps aside, then its start is
+     * measured. Another machine's model takes nothing here. */
+    if (gpu_user(t) && tool_state(t) < TOOL_STARTING) {
+        long long need = fit_need(t->id, t->start);
+        char busy[128];
+        if (!tools_make_room(all, n, t, need, t->not_with_model, busy, sizeof busy)) {
+            snprintf(msg, (size_t) len, _("%s waits: %s is busy, and both don't fit."), t->title, busy);
+            return 0;
+        }
+        fit_before(t->id, need);
     }
     if (kept(t)) {
         if (tool_state(t) >= TOOL_STARTING) {
@@ -424,6 +635,9 @@ int tool_start(const Tool *all, int n, const Tool *t, char *msg, int len)
             fprintf(f, "%d\n", (int) p);
             fclose(f);
         }
+        if (tool_kind(t->id) != TOOL_KIND_NONE && tool_idle_watch)
+            watch_idle(t, p);       /* (started for another machine: that one stops it) */
+        tool_idle_watch = 1;
         snprintf(msg, (size_t) len, _("Starting %s …"), t->title);
         return 1;
     }
@@ -435,15 +649,65 @@ int tool_start(const Tool *all, int n, const Tool *t, char *msg, int len)
     return 1;
 }
 
-void tools_stop_for_model(void)
+/* a helper that takes GPU memory here: pictures, voice, listening, or one marked never-together */
+int gpu_user(const Tool *t)
+{
+    int k = tool_kind(t->id);
+    return !*t->remote && (k == TOOL_KIND_PICTURES || k == TOOL_KIND_VOICE || k == TOOL_KIND_LISTEN ||
+                           t->not_with_model);
+}
+
+static void stop_and_wait(const Tool *t)
+{
+    char m[200];
+    tool_stop(t, m, sizeof m);
+    for (int k = 0; k < 50 && tool_pid(t); k++)     /* its memory free first */
+        usleep(100000);
+}
+
+/* room for one that starts (self, NULL the chat model) needing need bytes, by the choice (gpufit.c):
+ * together: nothing; one at a time: every other GPU user here goes, the chat model too; Auto: the
+ * other helpers step aside until it fits, the chat model last. One marked never-together (turns)
+ * always takes turns with the chat model. A busy helper (tool_busy) is never stopped: when one is in
+ * the way, nothing more is stopped, 0, and busy says which. */
+int tools_make_room(const Tool *all, int n, const Tool *self, long long need, int turns, char *busy, size_t bn)
+{
+    int mode = fit_mode();
+    int every = mode == FIT_TURNS;
+    if (busy && bn)
+        *busy = 0;
+    for (int i = 0; i < n; i++) {       /* a busy one that would have to go: wait for it */
+        const Tool *o = &all[i];
+        if ((self && !strcmp(o->id, self->id)) || !gpu_user(o) || tool_state(o) < TOOL_STARTING || !tool_is_busy(o))
+            continue;
+        int forced = !self && o->not_with_model;
+        if (!forced && (mode == FIT_TOGETHER || (!every && fit_room(need))))
+            continue;
+        if (busy && bn)
+            snprintf(busy, bn, "%s", o->title);
+        return 0;
+    }
+    for (int i = 0; i < n; i++) {
+        const Tool *o = &all[i];
+        if ((self && !strcmp(o->id, self->id)) || !gpu_user(o) || tool_state(o) < TOOL_STARTING)
+            continue;
+        int forced = !self && o->not_with_model;    /* the chat model loads: never-together ones go */
+        if (!forced && (mode == FIT_TOGETHER || (!every && fit_room(need))))
+            continue;
+        stop_and_wait(o);
+    }
+    if (self && llama_running(NULL, 0) && (turns || (mode != FIT_TOGETHER && (every || !fit_room(need))))) {
+        char m[200];
+        llama_stop_wait(m, sizeof m);
+    }
+    return 1;
+}
+
+int tools_room_for_model(long long need, char *busy, size_t bn)
 {
     static Tool all[TOOL_MAX];
     int n = tools_load(all, TOOL_MAX);
-    for (int i = 0; i < n; i++)
-        if (all[i].not_with_model && !*all[i].remote && tool_state(&all[i]) >= TOOL_STARTING) {
-            char m[200];
-            tool_stop(&all[i], m, sizeof m);
-        }
+    return tools_make_room(all, n, NULL, need, 0, busy, bn);
 }
 
 int tools_stop_all(char *msg, int len)
@@ -465,7 +729,7 @@ int tools_stop_all(char *msg, int len)
         snprintf(msg, (size_t) len, "%s", _("Nothing ran."));
         return 0;
     }
-    /* TRANSLATORS: %s is a list: "the model, Pictures, Voice configurator" */
+    /* TRANSLATORS: %s is a list: "the model, Pictures, Voice" */
     snprintf(msg, (size_t) len, _("Stopped: %s"), done);
     return 1;
 }

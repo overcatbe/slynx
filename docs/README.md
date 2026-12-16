@@ -62,6 +62,7 @@ private AI built in. Every setting in one place.
 [slynxcal](../data/doc/programs.md#slynxcal-your-calendar) ·
 [slynxview](../data/doc/programs.md#slynxview-pictures) ·
 [slynxshot](../data/doc/programs.md#slynxshot-pictures-of-the-screen) ·
+[slynxmedia](../data/doc/programs.md#slynxmedia-recording-the-screen-and-its-sound) ·
 [slynxdisk](../data/doc/programs.md#slynxdisk-an-image-onto-a-usb-stick) ·
 [slynxclip](../data/doc/programs.md#slynxclip-what-you-copied-stays) ·
 [slynxlock](../data/doc/programs.md#slynxlock-the-locked-screen) ·

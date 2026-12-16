@@ -7,7 +7,7 @@
  *
  *   Name and picture    its name, its face (cut square, kept small as picture.png)
  *   Prompt              who it is: your words, only yours
- *   Memory              About me, Story so far, World, Style and rules: one memory per line
+ *   Memory              About me, World, Style and rules: one memory per line (a story: each chat's)
  *   Machines            which machines it may reach: this one, and the Hosts in ~/.ssh/config
  *   Model               which of slynxsys's models it likes to run on
  *   Settings            for all models, or for one model only (models/<model>.txt): empty is the
@@ -20,6 +20,8 @@
 #include "editor.h"
 #include "persona.h"
 #include "voice.h"
+#include "voicewin.h"
+#include "voices.h"
 #include "files.h"
 #include "machines.h"
 #include "knowledge.h"
@@ -34,9 +36,10 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-enum { F_NAME, F_PROMPT, F_MEMORY, F_MACHINES, F_MODEL, F_RATINGS, F_SETTINGS, N_FOLD };
+enum { F_NAME, F_PICTURES, F_VOICE, F_PROMPT, F_MEMORY, F_MACHINES, F_MODEL, F_RATINGS, F_SETTINGS, N_FOLD };
 static const char *const FOLD_TITLES[N_FOLD] = {
-    N_("Name and picture"), N_("Prompt"), N_("Memory"), N_("Machines"), N_("Model"), N_("Ratings"), N_("Settings"),
+    N_("Name and picture"), N_("Pictures"), N_("Voice"), N_("Prompt"), N_("Memory"), N_("Machines"), N_("Model"),
+    N_("Ratings"), N_("Chat settings"),
 };
 #define MAX_MODELS 64
 #define MAX_HOSTS 33                /* this machine and 32 from ~/.ssh/config */
@@ -54,12 +57,22 @@ struct Editor {
     int choosing;                   /* millerSX is open to choose a picture */
     SxWidget *name, *face, *pic_choose, *pic_drop, *pic_note, *prompt, *memory[N_MEMORY];
     SxWidget *lora, *trigger;       /* its LoRA and trigger word (its face in pictures of it) */
-    SxWidget *voice;                /* its voice (the voice server's profiles) */
+    SxWidget *voice;                /* its voice (its voices folder) */
+    SxWidget *vedit, *vnew;         /* Edit… (slynxvoice on it), + New ▾ (slynxvoice, From …) */
+    int vchoosing;                  /* From …: millerSX is open for it */
+    SxWidget *tags;                 /* Sound tags (S2 Pro only) */
+    SxWidget *fold[N_FOLD];         /* the sections' headers: ▾ open, ▸ folded (section, folds_*) */
+    int col_used[2];                /* a section in that column already: the next gets a line above */
+    SxWidget *lora_remove;          /* Remove: the LoRA picked, into the trash (asks first) */
+    int lora_armed, lora_timer;
     SxWidget *files;                /* this machine's files: none, read, write */
     char voices[66][96];
     int n_voices;
     char lora_files[66][200];
     int n_loras;
+    SxWidget *srv[2];               /* its image server and voice server ("as in Defaults" first) */
+    char srv_val[2][40][160], srv_name[2][40][200];
+    int n_srv[2];
     /* models: slynxsys's, a tick each */
     int n_models;
     char mids[MAX_MODELS][64], mnames[MAX_MODELS][128];
@@ -80,6 +93,7 @@ struct Editor {
 };
 
 static Editor *EDITORS;
+static void voice_edit_state(Editor *e);     /* Edit…: only with a voice picked */
 
 /* form.c frees a page's theme bindings (slynxsys's bind.c) with the form; AIcoveSX binds nothing to
  * the theme, so there's nothing to free */
@@ -184,6 +198,44 @@ static void touched(SxWidget *w, void *data)
     update_buttons(e);
 }
 
+enum { SRV_PICTURES, SRV_VOICE };
+
+static void server_show(Editor *e, int which, const char *cur)
+{
+    int pick = 0;
+    for (int i = 0; i < e->n_srv[which]; i++)
+        if (*cur && !strcmp(e->srv_val[which][i], cur))
+            pick = i + 1;
+    sx_dropdown_set(e->srv[which], pick);
+}
+
+static void server_get(const Editor *e, int which, char *out, size_t n)
+{
+    int k = sx_dropdown_get(e->srv[which]);
+    snprintf(out, n, "%s", k > 0 && k <= e->n_srv[which] ? e->srv_val[which][k - 1] : "");
+}
+
+/* Sound tags only mean something to a model that takes them (S2 Pro):
+ * the row is there only then */
+enum { G_TAGS = 1 };
+static void tags_state(Editor *e)
+{
+    if (!e->tags || !e->srv[SRV_VOICE] || !e->f)
+        return;
+    char want[160];
+    server_get(e, SRV_VOICE, want, sizeof want);
+    form_show_group(e->f, G_TAGS, voice_tags_for(e->p.dir, want) &&
+                                  (!e->fold[F_VOICE] || sx_check_get(e->fold[F_VOICE])));   /* Voice folded: gone too */
+    sx_window_relayout(form_window(e->f));
+}
+
+static void voice_from_changed(SxWidget *w, void *data)
+{
+    touched(w, data);
+    tags_state(data);
+}
+
+
 /* ---- the settings shown: what's typed goes into its set first ---- */
 static void store_shown(Editor *e)
 {
@@ -281,7 +333,9 @@ static void fill(Editor *e)
             if (*file && !strcmp(e->lora_files[i], file))
                 pick = i + 1;
         sx_dropdown_set(e->lora, pick);
+        sx_widget_disable(e->lora_remove, pick == 0);
         sx_entry_set(e->trigger, trig);
+        server_show(e, SRV_PICTURES, p->pictures_server);
     }
     {
         int pick = 0;
@@ -289,6 +343,10 @@ static void fill(Editor *e)
             if (*p->voice && !strcmp(e->voices[i], p->voice))
                 pick = i + 1;
         sx_dropdown_set(e->voice, pick);
+        voice_edit_state(e);            /* Edit…: only with a voice picked */
+        server_show(e, SRV_VOICE, p->voice_server);
+        tags_state(e);
+        sx_check_set(e->tags, p->sound_tags);
     }
     sx_dropdown_set(e->files, !strcmp(p->files, "read") ? 1 : !strcmp(p->files, "write") ? 2 : 0);
     sx_dropdown_set(e->mcommands, p->machine_commands ? 1 : 0);
@@ -434,6 +492,9 @@ static int save(Editor *e)
     }
     int vk = sx_dropdown_get(e->voice);
     snprintf(p.voice, sizeof p.voice, "%s", vk > 0 && vk <= e->n_voices ? e->voices[vk - 1] : "");
+    p.sound_tags = sx_check_get(e->tags);
+    server_get(e, SRV_PICTURES, p.pictures_server, sizeof p.pictures_server);
+    server_get(e, SRV_VOICE, p.voice_server, sizeof p.voice_server);
     int fk = sx_dropdown_get(e->files);
     snprintf(p.files, sizeof p.files, "%s", fk == 1 ? "read" : fk == 2 ? "write" : "");
     char *prompt = strdup(sx_textbox_get(e->prompt));
@@ -592,11 +653,82 @@ static void key_copy_clicked(SxWidget *w, void *data)
     }
 }
 
-/* ---- the sections: two columns like slynxsys's pages, everything in view ---- */
+/* ---- the sections: two columns like slynxsys's pages; a line between two, each one folds ----
+ * ▾ Pictures: open, a click folds it to ▸ Pictures (its rows gone, the column closes up). What's
+ * folded is the same for every persona: ~/.local/state/aicovesx/folded, a section's key a line
+ * (none: everything open). */
+static const char *const FOLD_KEYS[N_FOLD] = {
+    "name", "pictures", "voice", "prompt", "memory", "machines", "model", "ratings", "settings",
+};
+#define G_SECTION 10                /* the form's group of section i: G_SECTION + i (G_TAGS is 1) */
+
+static void folds_path(char *out, size_t n)
+{
+    const char *home = getenv("HOME");
+    snprintf(out, n, "%s/.local/state/aicovesx/folded", home ? home : "");
+}
+
+static int folded_saved(int i)
+{
+    char p[1100], line[64];
+    folds_path(p, sizeof p);
+    FILE *f = fopen(p, "re");
+    int yes = 0;
+    while (f && !yes && fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\r\n")] = 0;
+        yes = !strcmp(line, FOLD_KEYS[i]);
+    }
+    if (f)
+        fclose(f);
+    return yes;
+}
+
+static void folds_save(const Editor *e)
+{
+    char p[1100], tmp[1200];
+    folds_path(p, sizeof p);
+    snprintf(tmp, sizeof tmp, "%s.new", p);
+    if (sx_mkdirs_for(p, 0755) != 0)
+        return;
+    FILE *f = fopen(tmp, "w");
+    if (!f)
+        return;
+    for (int i = 0; i < N_FOLD; i++)
+        if (e->fold[i] && !sx_check_get(e->fold[i]))
+            fprintf(f, "%s\n", FOLD_KEYS[i]);
+    if (fclose(f) != 0 || rename(tmp, p) != 0)
+        unlink(tmp);
+}
+
+static void fold_show(Editor *e, int i)
+{
+    form_show_group(e->f, G_SECTION + i, sx_check_get(e->fold[i]));
+    if (i == F_VOICE)
+        tags_state(e);                  /* the Sound tags row: with its section */
+}
+
+static void fold_clicked(SxWidget *w, void *data)
+{
+    Editor *e = data;
+    for (int i = 0; i < N_FOLD; i++)
+        if (e->fold[i] == w)
+            fold_show(e, i);
+    folds_save(e);
+    sx_window_relayout(form_window(e->f));
+}
+
 static void section(Editor *e, int i, int col)
 {
+    SxWindow *win = form_window(e->f);
     form_column(e->f, col);
-    form_heading(e->f, FOLD_TITLES[i]);
+    form_group(e->f, 0);
+    if (e->col_used[col])               /* room between two sections */
+        form_gap(e->f);
+    e->col_used[col] = 1;
+    e->fold[i] = sx_fold_heading_new(win, _(FOLD_TITLES[i]), !folded_saved(i));   /* its line under it */
+    sx_widget_on_change(e->fold[i], fold_clicked, e);
+    form_wide(e->f, e->fold[i]);
+    form_group(e->f, G_SECTION + i);    /* its rows fold with it */
 }
 
 /* the boxes' heights as you dragged them, the same for every persona:
@@ -763,6 +895,390 @@ static void access_save(SxWidget *w, void *data)
         sys_dialog_status(a->d, _("Couldn't save it."));
 }
 
+/* a server dropdown: "as in Defaults", this machine's helpers of the kind, the machines that have one,
+ * and its own (cur) when it isn't among them now */
+static SxWidget *server_drop(Editor *e, SxWindow *win, int which, int kind, const char *cur)
+{
+    int n = 0;
+    char (*val)[160] = e->srv_val[which], (*name)[200] = e->srv_name[which];
+    static Tool t[TOOL_MAX];
+    int nt = tools_load(t, TOOL_MAX);
+    for (int i = 0; i < nt && n < 36; i++)
+        if (*t[i].address && tool_kind(t[i].id) == kind) {
+            snprintf(val[n], 160, "%.159s", t[i].id);
+            snprintf(name[n], 200, "%.199s", t[i].title);
+            n++;
+        }
+    char hosts[16][64];
+    int nh = remote_helper_hosts(tool_kind_prefixes(kind), hosts, 16);
+    for (int i = 0; i < nh && n < 38; i++) {
+        snprintf(val[n], 160, "@%.60s", hosts[i]);
+        snprintf(name[n], 200, "🖥 %.60s", hosts[i]);
+        n++;
+    }
+    int have = !*cur;
+    for (int i = 0; i < n && !have; i++)
+        have = !strcmp(val[i], cur);
+    if (!have && n < 40) {
+        snprintf(val[n], 160, "%.159s", cur);
+        snprintf(name[n], 200, *cur == '@' ? _("🖥 %.60s (not available now)") : _("%.100s (not here now)"),
+                 *cur == '@' ? cur + 1 : cur);
+        n++;
+    }
+    e->n_srv[which] = n;
+    const char *items[41];
+    items[0] = _("as in Defaults");
+    for (int i = 0; i < n; i++)
+        items[i + 1] = name[i];
+    SxWidget *d = sx_dropdown_new(win, items, n + 1, 0);
+    sx_widget_on_change(d, touched, e);
+    return d;
+}
+
+/* ---- its voices: made and tuned in slynxvoice; Edit… opens the one picked there ---- */
+static const char *voice_picked(const Editor *e);
+
+static int editor_alive(const Editor *e)   /* still open (a chooser's answer can come after it closed) */
+{
+    for (Editor *x = EDITORS; x; x = x->next)
+        if (x == e)
+            return 1;
+    return 0;
+}
+
+static void slynxvoice_run(const Editor *e, char *const argv[])
+{
+    if (!sx_in_path("slynxvoice")) {
+        sys_dialog_status(e->d, _("slynxvoice isn't installed."));
+        return;
+    }
+    sx_spawn(argv, NULL);
+}
+
+static void voice_edit(SxWidget *w, void *data)
+{
+    (void) w;
+    Editor *e = data;
+    const char *name = voice_picked(e);
+    char vdir[1300];
+    if (!*name || !sx_fits(vdir, "%s/voices/%s", e->p.dir, name))
+        return;
+    char *argv[] = { "slynxvoice", vdir, NULL };
+    slynxvoice_run(e, argv);
+}
+
+static void voice_edit_state(Editor *e)
+{
+    if (e->vedit)
+        sx_widget_disable(e->vedit, !*voice_picked(e));
+}
+
+static void voice_chose(SxWidget *w, void *data)    /* the dropdown: touched, and Edit… follows */
+{
+    touched(w, data);
+    voice_edit_state(data);
+}
+
+static void voice_select(Editor *e, const char *name);
+
+/* From …: a voice's folder, copied in as <persona>_<n> with its whole voice.txt (voices.c) */
+static void from_chosen(SxApp *app, int code, const char *out, void *data)
+{
+    (void) app;
+    Editor *e = data;
+    if (!editor_alive(e))
+        return;
+    e->vchoosing = 0;
+    if (code != 0 || !out || !*out)
+        return;
+    char path[4096], name[96], msg[600];
+    snprintf(path, sizeof path, "%s", out);
+    path[strcspn(path, "\r\n")] = 0;
+    size_t l = strlen(path);
+    while (l > 1 && path[l - 1] == '/')
+        path[--l] = 0;
+    if (!voice_copy_in(e->p.dir, e->p.name, path, name, sizeof name, msg, sizeof msg)) {
+        sys_dialog_status(e->d, msg);
+        return;
+    }
+    voices_tell(e->p.dir, "", name);    /* the list, this window */
+    voice_select(e, name);
+    snprintf(msg, sizeof msg, _("Copied in as %s."), name);
+    sys_dialog_status(e->d, msg);
+}
+
+static void from_folder(Editor *e, const char *start)
+{
+    if (e->vchoosing)
+        return;
+    char *argv[] = { "millersx", "--choose", "folder", (char *) start, NULL };   /* a voice: its folder */
+    if (sx_run_async(e->win->app, argv, NULL, NULL, SX_RUN_QUIET, from_chosen, e) > 0)
+        e->vchoosing = 1;
+    else
+        sys_dialog_status(e->d, _("The file chooser didn't start."));
+}
+
+static void new_pick(SxMenu *m, int item, void *data)
+{
+    (void) m;
+    Editor *e = data;
+    char dir[1200];
+    if (item == 0) {                    /* a new one in slynxvoice: Save as… for this persona */
+        char *argv[] = { "slynxvoice", "--for", e->p.dir, NULL };
+        slynxvoice_run(e, argv);
+    } else if (item == 1) {
+        char home[1024];
+        voices_own_home(home, sizeof home);
+        voices_dir(home, dir, sizeof dir);
+        if (access(dir, F_OK) != 0) {
+            sys_dialog_status(e->d, _("slynxvoice has no voices yet."));
+            return;
+        }
+        from_folder(e, dir);
+    } else {
+        personas_dir(dir, sizeof dir);
+        from_folder(e, dir);
+    }
+}
+
+static SxMenu *new_menu(SxWidget *w, void *data)
+{
+    (void) w;
+    SxMenu *m = sx_menu_new(((Editor *) data)->win->app);
+    sx_menu_add(m, _("In slynxvoice…"), new_pick, data);
+    sx_menu_add(m, _("From slynxvoice…"), new_pick, data);
+    sx_menu_add(m, _("From another persona…"), new_pick, data);
+    return m;
+}
+
+static void cues_open(SxWidget *w, void *data)
+{
+    (void) data;
+    voice_cues_window(w->win->app);
+}
+
+/* ---- its LoRAs and voices: the dropdowns, from its folder (and the one it names, when it isn't there) ---- */
+static void loras_fill(Editor *e, const char *pick)
+{
+    char files[64][200];
+    int n = persona_loras(e->p.dir, files, 64);
+    e->n_loras = 0;
+    for (int i = 0; i < n; i++)
+        e->n_loras += sx_fitsn(e->lora_files[e->n_loras], 200, "%s", files[i]);   /* a cut name: left out */
+    char file[300] = "";
+    sscanf(e->p.lora, "%299s", file);
+    int have = !*file;
+    for (int i = 0; i < e->n_loras && !have; i++)
+        have = !strcmp(e->lora_files[i], file);
+    if (!have && e->n_loras < 66)
+        snprintf(e->lora_files[e->n_loras++], 200, "%.199s", file);
+    const char *items[67];
+    items[0] = _("None");
+    int sel = 0;
+    for (int i = 0; i < e->n_loras; i++) {
+        items[i + 1] = e->lora_files[i];
+        if (pick && !strcmp(pick, e->lora_files[i]))
+            sel = i + 1;
+    }
+    sx_dropdown_set_items(e->lora, items, e->n_loras + 1, sel);
+    if (e->lora_remove)
+        sx_widget_disable(e->lora_remove, sel == 0);
+}
+
+static void voices_fill(Editor *e, const char *pick)
+{
+    e->n_voices = voice_profiles(e->p.dir, e->voices, 64);
+    int have = !*e->p.voice;
+    for (int i = 0; i < e->n_voices && !have; i++)
+        have = !strcmp(e->voices[i], e->p.voice);
+    if (!have && e->n_voices < 66)
+        snprintf(e->voices[e->n_voices++], 96, "%s", e->p.voice);
+    const char *items[67];
+    items[0] = _("None");
+    int sel = 0;
+    for (int i = 0; i < e->n_voices; i++) {
+        items[i + 1] = e->voices[i];
+        if (pick && !strcmp(pick, e->voices[i]))
+            sel = i + 1;
+    }
+    sx_dropdown_set_items(e->voice, items, e->n_voices + 1, sel);
+    voice_edit_state(e);
+}
+
+/* the picked one (dropdown i, 0 none) by name, "" none */
+static const char *voice_picked(const Editor *e)
+{
+    int k = sx_dropdown_get(e->voice);
+    return k > 0 && k <= e->n_voices ? e->voices[k - 1] : "";
+}
+
+/* one of its voices picked in the dropdown (a copy just made: it speaks with that one after Apply) */
+static void voice_select(Editor *e, const char *name)
+{
+    for (int i = 0; i < e->n_voices; i++)
+        if (!strcmp(e->voices[i], name)) {
+            sx_dropdown_set(e->voice, i + 1);
+            touched(e->voice, e);
+        }
+    voice_edit_state(e);
+}
+
+/* a voice of a persona added, renamed or gone (slynxvoice, From …): its window's dropdown follows */
+static void voices_changed(const char *pdir, const char *was, const char *now)
+{
+    for (Editor *e = EDITORS; e; e = e->next) {
+        if (strcmp(e->p.dir, pdir))
+            continue;
+        char keep[96];
+        snprintf(keep, sizeof keep, "%s", voice_picked(e));
+        if (*was && !strcmp(keep, was))
+            snprintf(keep, sizeof keep, "%s", now);     /* renamed (or gone: none) */
+        if (*was && !strcmp(e->p.voice, was))           /* persona.txt followed by itself */
+            snprintf(e->p.voice, sizeof e->p.voice, "%s", now);
+        if (!*keep && !*e->p.voice && *now && !*was)
+            snprintf(keep, sizeof keep, "%s", now);     /* its first voice: picked */
+        int was_loading = e->loading;
+        e->loading = 1;
+        voices_fill(e, keep);
+        e->loading = was_loading;
+        sx_window_relayout(form_window(e->f));  /* its width: the longest name now */
+    }
+}
+
+/* Add LoRA…: a .safetensors copied into its folder (big: in the background), then picked */
+typedef struct {
+    char id[128], name[200], to[1300];
+} LoraAdd;
+
+static void lora_copied(SxApp *a, int code, const char *out, void *data)
+{
+    (void) a; (void) out;
+    LoraAdd *x = data;
+    Editor *e = find(x->id);
+    if (e) {
+        e->choosing = 0;
+        if (code == 0) {
+            loras_fill(e, x->name);
+            touched(NULL, e);
+            sys_dialog_status(e->d, _("The LoRA is in its folder now."));
+        } else {
+            unlink(x->to);
+            sys_dialog_status(e->d, _("Couldn't copy the LoRA."));
+        }
+    }
+    free(x);
+}
+
+static void lora_chosen(SxApp *a, int code, const char *out, void *data)
+{
+    char *id = data;
+    Editor *e = find(id);
+    LoraAdd *x = calloc(1, sizeof *x);
+    char path[1024] = "";
+    if (code == 0 && out)
+        snprintf(path, sizeof path, "%.*s", (int) strcspn(out, "\n"), out);
+    size_t l = strlen(path);
+    const char *base = strrchr(path, '/');
+    if (!e || !x || !*path || !base) {
+        if (e)
+            e->choosing = 0;
+        free(x);
+        free(id);
+        return;
+    }
+    base++;
+    if (l < 13 || strcasecmp(path + l - 12, ".safetensors") || strlen(base) >= sizeof x->name) {
+        e->choosing = 0;
+        sys_dialog_status(e->d, _("A LoRA is a .safetensors file."));
+        free(x);
+        free(id);
+        return;
+    }
+    char dir[1100];
+    persona_loras_dir(e->p.dir, dir, sizeof dir);
+    snprintf(x->id, sizeof x->id, "%s", id);
+    snprintf(x->name, sizeof x->name, "%s", base);
+    snprintf(x->to, sizeof x->to, "%s/%s", dir, base);
+    free(id);
+    if (access(x->to, F_OK) == 0) {    /* there already: only picked */
+        e->choosing = 0;
+        loras_fill(e, x->name);
+        touched(NULL, e);
+        free(x);
+        return;
+    }
+    sx_mkdirs(dir, 0755);
+    char *argv[] = { "cp", "--", path, x->to, NULL };
+    if (sx_run_async(a, argv, NULL, NULL, SX_RUN_QUIET, lora_copied, x) < 0) {
+        e->choosing = 0;
+        free(x);
+        return;
+    }
+    sys_dialog_status(e->d, _("Copying the LoRA into its folder …"));
+}
+
+static void lora_add(SxWidget *w, void *data)
+{
+    (void) w;
+    Editor *e = data;
+    if (e->choosing)
+        return;
+    const char *home = getenv("HOME");
+    char *argv[] = { "millersx", "--choose", "file", (char *) (home ? home : "/"), NULL };
+    char *id = strdup(e->id);
+    if (id && sx_run_async(e->win->app, argv, NULL, NULL, SX_RUN_QUIET, lora_chosen, id) >= 0)
+        e->choosing = 1;
+    else
+        free(id);
+}
+
+static void lora_disarm(SxApp *a, void *data)
+{
+    (void) a;
+    Editor *e = find(data);
+    free(data);
+    if (!e)
+        return;
+    e->lora_timer = e->lora_armed = 0;
+    sx_button_set_text(e->lora_remove, _("Remove"));
+}
+
+/* Remove: the LoRA picked, out of its folder into the trash (a second click within 4 s) */
+static void lora_remove(SxWidget *w, void *data)
+{
+    (void) w;
+    Editor *e = data;
+    int k = sx_dropdown_get(e->lora);
+    if (k <= 0 || k > e->n_loras)
+        return;
+    if (!e->lora_armed) {
+        e->lora_armed = 1;
+        sx_button_set_text(e->lora_remove, _("Into the trash?"));
+        e->lora_timer = sx_after(e->win->app, 4000, lora_disarm, strdup(e->id));
+        return;
+    }
+    if (e->lora_timer)
+        sx_after_cancel(e->win->app, e->lora_timer);
+    e->lora_timer = e->lora_armed = 0;
+    sx_button_set_text(e->lora_remove, _("Remove"));
+    char dir[1100], p[1400];
+    persona_loras_dir(e->p.dir, dir, sizeof dir);
+    snprintf(p, sizeof p, "%s/%s", dir, e->lora_files[k - 1]);
+    if (sx_trash(p) != 0) {
+        sys_dialog_status(e->d, _("Couldn't put it into the trash."));
+        return;
+    }
+    loras_fill(e, NULL);
+    touched(NULL, e);
+}
+
+static void lora_picked(SxWidget *w, void *data)
+{
+    Editor *e = data;
+    sx_widget_disable(e->lora_remove, sx_dropdown_get(w) == 0);
+    touched(w, data);
+}
+
 static void access_open(SxWidget *w, void *data)
 {
     (void) w;
@@ -842,45 +1358,6 @@ static void build(Editor *e)
     sx_widget_on_change(e->pic_drop, drop_picture, e);
     SxWidget *pic_line[] = { e->face, e->pic_choose, e->pic_drop };
     form_line(f, _("Picture"), pic_line, 3);
-    {                               /* its LoRA: slynxsys's LoRA folder, plus its own when it isn't there */
-        char files[64][200], file[300] = "";
-        int n = loras_list(files, 64);
-        sscanf(e->p.lora, "%299s", file);
-        for (int i = 0; i < n; i++)
-            e->n_loras += sx_fitsn(e->lora_files[e->n_loras], 200, "%s", files[i]);   /* a cut name: left out */
-        int have = !*file;
-        for (int i = 0; i < e->n_loras && !have; i++)
-            have = !strcmp(e->lora_files[i], file);
-        if (!have)
-            snprintf(e->lora_files[e->n_loras++], 200, "%.199s", file);
-        const char *items[66];
-        items[0] = _("None");
-        for (int i = 0; i < e->n_loras; i++)
-            items[i + 1] = e->lora_files[i];
-        e->lora = sx_dropdown_new(win, items, e->n_loras + 1, 0);
-        sx_widget_on_change(e->lora, touched, e);
-        e->trigger = sx_entry_new(win, "", _("trigger word"));
-        sx_entry_live(e->trigger, 1);
-        sx_entry_chars(e->trigger, 16);
-        sx_widget_on_change(e->trigger, touched, e);
-        SxWidget *lline[] = { e->lora, e->trigger };
-        form_line(f, _("LoRA"), lline, 2);
-    }
-    {                               /* its voice: the voice server's profiles, plus its own when it isn't there */
-        e->n_voices = voice_profiles(e->voices, 64);
-        int have = !*e->p.voice;
-        for (int i = 0; i < e->n_voices && !have; i++)
-            have = !strcmp(e->voices[i], e->p.voice);
-        if (!have)
-            snprintf(e->voices[e->n_voices++], 96, "%s", e->p.voice);
-        const char *items[66];
-        items[0] = _("None");
-        for (int i = 0; i < e->n_voices; i++)
-            items[i + 1] = e->voices[i];
-        e->voice = sx_dropdown_new(win, items, e->n_voices + 1, 0);
-        sx_widget_on_change(e->voice, touched, e);
-        form_row(f, _("Voice"), e->voice);
-    }
     {                               /* this machine's files (as AIcove's persona page) */
         const char *items[] = { _("No access to the files of this machine"),
                                 _("May read files (what File access allows)"),
@@ -897,6 +1374,57 @@ static void build(Editor *e)
         form_text(f, N_("Reading and writing happen through the chat's file tools. It can never run commands. "
                         "Its own folder: put files for it into \"knowledge\"; it keeps what it should remember "
                         "in \"notes\"."));
+    }
+
+    section(e, F_PICTURES, 0);
+    {                               /* its LoRAs: <persona>/loras; Add LoRA… copies one in */
+        const char *none[] = { _("None") };
+        e->lora = sx_dropdown_new(win, none, 1, 0);
+        sx_widget_on_change(e->lora, lora_picked, e);
+        e->trigger = sx_entry_new(win, "", _("trigger word"));
+        sx_entry_live(e->trigger, 1);
+        sx_entry_chars(e->trigger, 16);
+        sx_widget_on_change(e->trigger, touched, e);
+        SxWidget *lline[] = { e->lora, e->trigger };
+        form_line(f, _("LoRA"), lline, 2);
+        SxWidget *add = sx_button_new(win, _("Add LoRA…"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(add, lora_add, e);
+        e->lora_remove = sx_button_new(win, _("Remove"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(e->lora_remove, lora_remove, e);
+        SxWidget *bline[] = { add, e->lora_remove };
+        form_line(f, "", bline, 2);
+        loras_fill(e, NULL);
+        e->srv[SRV_PICTURES] = server_drop(e, win, SRV_PICTURES, TOOL_KIND_PICTURES, e->p.pictures_server);
+        form_row(f, _("Pictures with"), e->srv[SRV_PICTURES]);
+    }
+    section(e, F_VOICE, 0);
+    {                               /* its voices: <persona>/voices, made and tuned in slynxvoice */
+        const char *none[] = { _("None") };
+        e->voice = sx_dropdown_new(win, none, 1, 0);
+        sx_widget_on_change(e->voice, voice_chose, e);
+        e->vedit = sx_button_new(win, _("Edit…"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(e->vedit, voice_edit, e);
+        sx_widget_tip(e->vedit, _("In slynxvoice: its clip, words and settings, rename, delete"));
+        const char *plus[] = { _("+ New") };
+        e->vnew = sx_dropdown_new(win, plus, 1, 0);
+        sx_dropdown_use_menu(e->vnew, new_menu, e);
+        SxWidget *vline[] = { e->voice, e->vedit, e->vnew };
+        form_line(f, _("Voice"), vline, 3);
+        voices_fill(e, NULL);
+        static int listening;
+        if (!listening++)
+            voices_on_change(voices_changed);
+        e->srv[SRV_VOICE] = server_drop(e, win, SRV_VOICE, TOOL_KIND_VOICE, e->p.voice_server);
+        sx_widget_on_change(e->srv[SRV_VOICE], voice_from_changed, e);
+        form_row(f, _("Voice from"), e->srv[SRV_VOICE]);
+        form_group(f, G_TAGS);
+        e->tags = sx_toggle_new(win, "", 0);
+        sx_widget_on_change(e->tags, touched, e);
+        SxWidget *cues = sx_button_new(win, _("Voice cues…"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(cues, cues_open, e);
+        SxWidget *tline[] = { e->tags, cues };
+        form_line(f, _("Sound tags"), tline, 2);
+        form_group(f, G_SECTION + F_VOICE);
     }
 
     section(e, F_PROMPT, 1);
@@ -950,7 +1478,7 @@ static void build(Editor *e)
     section(e, F_MODEL, 0);
     e->n_models = slynx_models(e->mids, e->mnames, MAX_MODELS);
     if (!e->n_models) {
-        form_text(f, N_("No models (slynxsys → AI → Models)"));
+        form_text(f, N_("No models (slynxsys → AI → Chat)"));
     } else {
         form_text(f, N_("The models it prefers."));
         for (int i = 0; i < e->n_models; i++) {
@@ -994,7 +1522,11 @@ static void build(Editor *e)
         form_line(f, _(kn->label), line, 2);
         form_tip(f, kn->tip);
     }
+    form_group(f, 0);
     form_column(f, 0);
+    for (int i = 0; i < N_FOLD; i++)    /* what was folded last time */
+        if (e->fold[i] && !sx_check_get(e->fold[i]))
+            form_show_group(f, G_SECTION + i, 0);
 }
 
 void editor_open(const char *id, void (*saved)(const char *old_id, const char *id))

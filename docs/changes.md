@@ -3,6 +3,79 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## Next
+
+## 0.4.0
+
+- **slynxvoice, the voice workshop.** Try a voice on any text, with moods, breaths and pauses
+  ([pause 2s]). S2 Pro's settings as a table, each with what it does; Keep this seed; Save sound….
+  How: carry on (each piece hears the one before), all at once, or in pieces; afterwards: speed,
+  loudness, the gap, Denoise. Voices of your own or a persona's: Record, Save, Save as…, and one
+  file to pass on (.voice.zip). The settings are kept with the voice for each model, and AIcoveSX
+  speaks with exactly them.
+- **AIcoveSX: Web, Pictures, Voice under the field are yes or no for every message.** Web: what you
+  wrote is searched first. Pictures: every answer gets a picture the persona describes. Voice: read
+  aloud, after its picture. An image server that can't be reached: one on this machine paints, and
+  a line says so. An answer you stop gets neither.
+- **Every answer remembers what it was made with** (chat.json): the switches, the search, its
+  picture's description, its sound with the voice and the seed. Its window (✎): Answer, Thinking,
+  Voice (the seed, 🎲 another throw, Speak, Save sound…), Picture (its description, the picture
+  window, Save picture…, Paint one). Say it again rolls new dice; changed words keep the seed.
+  Chats from before (chat.txt) aren't opened any more.
+- **Story so far is each chat's own:** folded at the top, ◀ older · newer ▶ through the summaries
+  before, right-click a message → Add to this chat's story. The persona keeps About me, World, and
+  Style and rules.
+- **Models on this machine** (slynxsys → AI → Defaults): the chat model, the picture server and the
+  voice stay loaded together while they fit in the GPU's memory (measured, not guessed: AMD, NVIDIA
+  or the computer's memory); otherwise what isn't needed steps aside and the chat model comes back
+  right after. Recommended for each machine. A helper that's busy is never cut off.
+- **Voices are S2 Pro**; the VoxCPM voice configurator isn't used any more. **AIcoveSX** has its
+  armchair icon again; the log strip copies (drag over lines, Ctrl+C).
+
+- **slynxmedia, recording the screen and its sound.** Picture: the whole screen, a window (click it)
+  or a region (drag a frame), or none; the camera; sound: what's playing and the microphone. Each
+  its own track in the file, nothing mixed: the editor (later) turns them up, down, off, cuts them
+  and puts the camera where it likes. Record, Pause,
+  Resume, Stop. Everything goes into a project, a folder of its own in ~/slynxmedia, named by the
+  date and time, renamable. The graphics chip makes the video where it can (VAAPI, NVENC); ffmpeg
+  does the recording. It opens quiet: nothing is read until ▶ Preview or Record; the microphone
+  and the camera are off at every start.
+  slynxsys → Programs → slynxmedia: the projects folder, 30 / 60 fps, the preview at start.
+  One program's sound only; a red dot in the tray while it records (a click stops); slynxmedia
+  --record / --pause / --replay for keys of your own; a replay buffer that keeps the last seconds
+  (off as it comes).
+  **Edit**: the recordings on a timeline, a row per track (each with its small pictures or its
+  waveform; switched off whole, a sound row's volume), cut at the playhead, delete a part (the
+  gap stays, or closed in every row), drag parts along, undo; the preview, Play with sound, and
+  Export, its format, size and name asked each time: MP4, MKV, WebM (AV1), or the sound only as
+  MP3, Opus, FLAC or WAV.
+- **slynxsys → AI, rebuilt: Defaults · Machines · Chat · Pictures · Voice · Listen · Search.**
+  Defaults: which model, image server, voice, speech to text and web search AIcoveSX takes when a
+  persona doesn't say (Auto: the one that runs, else the first; another machine's too), and when
+  what nobody uses stops: the model and now every helper too; a helper that's busy counts as used.
+  Models is called Chat.
+- **The AI helpers start by themselves.** Each tab finds its program and its models and lists them
+  with ▶, no command line to write: Listen (whisper.cpp's whisper-server, a Whisper per model, the
+  language you speak), Pictures (stable-diffusion.cpp's sd-server with Z-Image, Qwen-Image or
+  FLUX.2, also from plugged-in drives), Voice (Fish Audio S2 Pro through llama-server, downloaded
+  right there), Search (a SearXNG of your own). What isn't found can be set in its fields. One of a
+  kind runs at a time.
+- **AIcoveSX speaks with Fish Audio S2 Pro.** A persona's voices: a clip of 15 to 30 s (a file, or
+  recorded right there), how it speaks, whose voice it is; Speak tries one. Sound tags: [laughing],
+  [whisper] … in its answers are heard, not shown, and one short how-to (Voice cues…) tells every
+  persona with S2 Pro how to use them. A take gone wrong: right-click the answer, Say it again.
+  S2 Pro is Fish Audio's, for personal, non-commercial use. Built with Fish Audio.
+- **AIcoveSX personas as zips.** Export… and Import… under + New: its picture, memories, LoRA (the
+  file, or a link checked against its checksum), knowledge, jobs (they arrive paused) and its voice
+  (only with a second tick: your own or a made-up one, and you're responsible for it). An imported
+  persona arrives with no rights: no files, no machines.
+- **Everything of a persona in its folder**, its LoRAs and voices too: trashed, exported or copied,
+  it all goes along. The persona window in parts: Pictures, Voice, Chat settings. Painting on
+  another machine, its LoRA is copied there first.
+- **slynxterm's scroll bar is always there** when there's a scrollback, ready to drag back to the
+  start. Output no longer pulls you down while you're scrolled back (typing and pasting still do), so
+  the bar stops jumping in and out at every new prompt (brobr).
+
 ## 0.3.3
 
 - **slynxsaver, the screensaver.** Off as it comes: System → Power → Screensaver after. What it

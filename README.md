@@ -21,6 +21,11 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.4.0:**
+> - **slynxvoice, the voice workshop**: try voices, tune them, record your own; AIcoveSX speaks with them
+> - **AIcoveSX**: a picture and a voice for every answer if you want, each answer keeps how it was made (seed, picture) and has its own window to change and make it again; Story so far for each chat
+> - **slynxmedia**: record the screen, camera and sound, cut on a timeline, export; **the AI helpers** are found and started by themselves and take turns on a small GPU
+>
 > **New in 0.3.3:**
 > - **slynxsaver, the screensaver**: the slynx flip clock in your theme's colours, the lynx, your pictures, fortunes, or a command of your own; Power → Screensaver after (off as it comes)
 > - **The volume popup**: every program's own volume, and the microphone with Mute

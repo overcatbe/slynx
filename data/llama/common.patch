@@ -1,0 +1,66 @@
+slynx's llama.cpp patch, part 1 of 2: common (any voice model)
+
+The voice server (llama-server's /tts) takes these from the request too:
+repeat_penalty, repeat_last_n and fine_greedy (temperature, top_p, top_k and seed it
+takes already). Nothing changes for a request that doesn't send them.
+
+Made against llama.cpp 6790357d. Apply in llama.cpp's folder, this one first:
+    git apply /usr/local/share/slynx/llama/common.patch
+slynx's docs: slynxsys -> Documentation -> Programs -> slynxvoice.
+
+diff --git a/tools/mtmd/mtmd-helper-gen.cpp b/tools/mtmd/mtmd-helper-gen.cpp
+index 34011eeb..c2c5ad55 100644
+--- a/tools/mtmd/mtmd-helper-gen.cpp
++++ b/tools/mtmd/mtmd-helper-gen.cpp
+@@ -5663,6 +5696,9 @@ struct mtmd_helper_gen_audio_inp mtmd_helper_gen_audio_inp_default(void) {
+     inp.top_p    = 1.0f;
+     inp.temp     = -1.0f; // model default
+     inp.seed     = UINT32_MAX; // random
++    inp.repeat_penalty = 0.0f; // model default
++    inp.repeat_last_n  = 0;    // model default
++    inp.fine_greedy    = 0;    // sampled, as the reference
+     inp.speed    = 1.0f;
+     inp.loudness = 0.0f;
+     inp.cfg_scale  = 0.0f; // model default
+diff --git a/tools/mtmd/mtmd-helper.h b/tools/mtmd/mtmd-helper.h
+index b4639de3..4ac2930c 100644
+--- a/tools/mtmd/mtmd-helper.h
++++ b/tools/mtmd/mtmd-helper.h
+@@ -324,6 +324,13 @@ struct mtmd_helper_gen_audio_inp {
+     float    temp; // audio frame temperature if the model supports it, < 0 = model default, 0 = greedy
+     uint32_t seed; // UINT32_MAX for random (default: random)
+ 
++    // repetition penalty of the audio frames and how many past frames it looks at (Fish S2 Pro);
++    // <= 0 = the model's own (S2 Pro: 1.1 over the last 16)
++    float   repeat_penalty;
++    int32_t repeat_last_n;
++    // Fish S2 Pro: the 9 fine codes of a frame greedy (1) instead of sampled like the main code (0, as fish-speech)
++    int32_t fine_greedy;
++
+     // delivery (only for models that support it); other models reject non-default values
+     float speed;    // speaking speed relative to a typical pace, > 0 (default: 1.0 = the model's own pace)
+     float loudness; // target loudness in LUFS, < 0 (default: 0.0 = the model's own loudness)
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index 06f18146..b6a5d156 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -5744,7 +5744,7 @@ json server_routes::get_model_info() const {
+ // body of /tts and /v1/audio/speech; multipart form fields arrive as strings, the numeric and boolean params get their types back
+ static json parse_tts_body(const server_http_req & req) {
+     json body = json::parse(req.body);
+-    for (const char * k : { "top_k", "n_predict", "max_tokens", "seed", "flow_steps" }) {
++    for (const char * k : { "top_k", "n_predict", "max_tokens", "seed", "flow_steps", "repeat_last_n", "fine_greedy" }) {
+         if (body.contains(k) && body[k].is_string()) {
+             body[k] = std::stoll(body[k].get<std::string>());
+         }
+@@ -7133,6 +7133,10 @@ std::unique_ptr<server_res_generator> server_routes::handle_tts_impl(const serve
+     if (task.tts_inp.data.temp >= 0) {
+         task.params.sampling.temp = task.tts_inp.data.temp;
+     }
++    // the audio frames' own repetition penalty (Fish S2 Pro), when given
++    task.tts_inp.data.repeat_penalty = json_value(body, "repeat_penalty", json_value(body, "repetition_penalty", 0.0f));
++    task.tts_inp.data.repeat_last_n  = json_value(body, "repeat_last_n", 0);
++    task.tts_inp.data.fine_greedy    = json_value(body, "fine_greedy", 0);
+ 
+     // speaker reference: either an uploaded form file ("speaker_ref") or a base64 JSON field ("speaker_ref_b64")
+     const unsigned char * speaker_ref_data = nullptr;

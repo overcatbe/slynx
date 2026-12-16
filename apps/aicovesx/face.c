@@ -3,10 +3,13 @@
 /* The persona's portrait at the top right of the chat: its picture cut round (or the first letter of
  * its name), and a ring around it while the model works, pulsing slowly:
  *
- *   thinking   orange
+ *   thinking   the theme's theme-color2, else orange
  *   writing    the theme's accent colour
- *   loading    grey, slower (a model is starting)
- *   painting   purple (a picture is being made)
+ *   loading    its dim colour, slower (a model is starting)
+ *   painting   its theme-color3, else purple (a picture is being made)
+ *   speaking   its ok colour, else green (its voice is being made, or plays)
+ *
+ * The colours follow the theme: read again when it changes.
  *
  * Quiet: no ring and no timer at all. Only while the ring shows, the portrait alone is drawn again
  * about 25 times a second. A ↓ in its corner says an answer is ready further down the chat (you had
@@ -28,19 +31,39 @@ typedef struct {
     double phase;
     int timer;                      /* sx_after id while the ring pulses, 0 none */
     int have_colours;
-    XftColor orange, grey, purple;
+    char spec[4][16];               /* what they were made from: made again when the theme changes */
+    XftColor col[4];                /* RING_* */
 } Face;
+
+enum { RING_THINKING, RING_LOADING, RING_PAINTING, RING_SPEAKING };
 
 static int ring(SxWidget *w) { return sx_px(w->win->app, 5); }
 
+/* a colour of the theme ("#rrggbb"), else the default */
+static void ring_spec(const char *name, const char *dflt, char *out, size_t n)
+{
+    const char *v = name ? sx_theme_get(name) : NULL;
+    snprintf(out, n, "%s", v && *v == '#' && strlen(v) == 7 ? v : dflt);
+}
+
 static void colours(Face *f)
 {
-    if (f->have_colours)
-        return;
+    static const struct { const char *name, *dflt; } FROM[4] = {
+        [RING_THINKING] = { "theme-color2", "#e08a1e" }, [RING_LOADING] = { "dim", "#8a8a8a" },
+        [RING_PAINTING] = { "theme-color3", "#b05cff" }, [RING_SPEAKING] = { "ok", "#2fbf71" },
+    };
     SxApp *a = f->base.win->app;
-    XftColorAllocName(a->dpy, a->visual, a->cmap, "#e08a1e", &f->orange);
-    XftColorAllocName(a->dpy, a->visual, a->cmap, "#8a8a8a", &f->grey);
-    XftColorAllocName(a->dpy, a->visual, a->cmap, "#b05cff", &f->purple);
+    for (int i = 0; i < 4; i++) {
+        char spec[16];
+        ring_spec(FROM[i].name, FROM[i].dflt, spec, sizeof spec);
+        if (f->have_colours && !strcmp(spec, f->spec[i]))
+            continue;
+        if (f->have_colours)
+            XftColorFree(a->dpy, a->visual, a->cmap, &f->col[i]);
+        snprintf(f->spec[i], sizeof f->spec[i], "%s", spec);
+        if (!XftColorAllocName(a->dpy, a->visual, a->cmap, spec, &f->col[i]))
+            XftColorAllocName(a->dpy, a->visual, a->cmap, FROM[i].dflt, &f->col[i]);
+    }
     f->have_colours = 1;
 }
 
@@ -53,8 +76,10 @@ static void paint(SxWidget *w, SxCanvas *c)
     int r = ring(w), inner = w->w - 2 * (r + 1);
     if (f->state != FACE_QUIET) {
         colours(f);
-        const XftColor *col = f->state == FACE_THINKING ? &f->orange : f->state == FACE_LOADING ? &f->grey
-                              : f->state == FACE_PAINTING ? &f->purple : &t->accent;
+        const XftColor *col = f->state == FACE_THINKING ? &f->col[RING_THINKING]
+                              : f->state == FACE_LOADING ? &f->col[RING_LOADING]
+                              : f->state == FACE_PAINTING ? &f->col[RING_PAINTING]
+                              : f->state == FACE_SPEAKING ? &f->col[RING_SPEAKING] : &t->accent;
         double glow = 0.5 + 0.5 * sin(f->phase);
         XftColor mixed, bg = t->bg;
         sx_color_mix(a, &bg, col, (int) (25 + 75 * glow), &mixed);     /* fades in and out */
@@ -111,9 +136,8 @@ static void destroy(SxWidget *w)
         sx_image_free(f->im);
     if (f->have_colours) {
         SxApp *a = w->win->app;
-        XftColorFree(a->dpy, a->visual, a->cmap, &f->orange);
-        XftColorFree(a->dpy, a->visual, a->cmap, &f->grey);
-        XftColorFree(a->dpy, a->visual, a->cmap, &f->purple);
+        for (int i = 0; i < 4; i++)
+            XftColorFree(a->dpy, a->visual, a->cmap, &f->col[i]);
     }
 }
 

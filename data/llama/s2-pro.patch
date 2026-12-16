@@ -1,0 +1,210 @@
+slynx's llama.cpp patch, part 2 of 2: Fish Audio S2 Pro
+
+S2 Pro follows the request's sampling: temperature, top-p, top-k, the repetition penalty
+and its window, for the main code of each frame and for its 9 fine codes. Without it, S2
+Pro in llama.cpp always uses its own (0.8, 0.8, 30, 1.1 over 16) and takes the safest fine
+codes, which makes the voice flat. With it the fine codes are sampled as in Fish Audio's own
+code (fine_greedy=1: the safest again). The same seed still gives the same take.
+Qwen3-TTS shares the sampler and stays as it was.
+
+Made against llama.cpp 6790357d, after common.patch:
+    git apply /usr/local/share/slynx/llama/s2-pro.patch
+
+diff --git a/tools/mtmd/models/fish-s2-gen.cpp b/tools/mtmd/models/fish-s2-gen.cpp
+index 4ac93f7..e5154a6 100644
+--- a/tools/mtmd/models/fish-s2-gen.cpp
++++ b/tools/mtmd/models/fish-s2-gen.cpp
+@@ -4,7 +4,8 @@
+ #include <vector>
+ 
+ // one frame: backbone hidden + semantic code -> the codes of this frame + next backbone input
+-// fast AR row 0 is the backbone hidden, row p > 0 is the embedding of code p - 1 and picks code p (greedy, as the reference)
++// fast AR row 0 is the backbone hidden, row p > 0 is the embedding of code p - 1 and picks code p:
++// sampled with the temperature, top-k and top-p of the main token as fish-speech does (temp > 0), else greedy
+ ggml_cgraph * mtmd_graph_fish_s2_gen::build_fast_ar() {
+     const int64_t n_cb      = model.gen_code_embd_w->ne[2];
+     const int64_t n_embd_cb = model.gen_code_embd_w->ne[0];
+@@ -20,7 +21,16 @@ ggml_cgraph * mtmd_graph_fish_s2_gen::build_fast_ar() {
+     ggml_set_name(inp_code0, "inp_code0");
+     ggml_set_input(inp_code0);
+ 
+-    mtmd_graph_qwen3tts_gen::code_gen cg(*this, top_k, top_p);
++    mtmd_graph_qwen3tts_gen::code_gen cg(*this, top_k > 0 ? top_k : 0, top_p > 0.0f ? top_p : 1.0f);
++
++    // one uniform number per sampled code
++    const bool sampled = temp > 0.0f;
++    ggml_tensor * inp_rand = nullptr;
++    if (sampled) {
++        inp_rand = ggml_new_tensor_1d(ctx0, GGML_TYPE_F32, n_cb - 1);
++        ggml_set_name(inp_rand, "inp_rand");
++        ggml_set_input(inp_rand);
++    }
+ 
+     std::vector<ggml_tensor *> k_cache(n_layer), v_cache(n_layer);
+     for (int il = 0; il < n_layer; il++) {
+@@ -46,7 +56,10 @@ ggml_cgraph * mtmd_graph_fish_s2_gen::build_fast_ar() {
+         }
+         cur = ggml_mul(ctx0, ggml_rms_norm(ctx0, cur, hparams.eps), model.gen_code_norm_w);
+         ggml_tensor * logits = ggml_mul_mat(ctx0, model.gen_code_head_w, cur);
+-        out_codes = cg.cache_set(out_codes, p, ggml_argmax(ctx0, logits));
++        ggml_tensor * code = sampled
++            ? cg.do_sampling(logits, ggml_view_1d(ctx0, inp_rand, 1, (size_t) (p - 1) * sizeof(float)), temp)
++            : ggml_argmax(ctx0, logits);
++        out_codes = cg.cache_set(out_codes, p, code);
+     }
+ 
+     out_codes = ggml_cont(ctx0, out_codes);
+diff --git a/tools/mtmd/models/models.h b/tools/mtmd/models/models.h
+index 96a3691..0f22fc0 100644
+--- a/tools/mtmd/models/models.h
++++ b/tools/mtmd/models/models.h
+@@ -503,7 +503,8 @@ struct mtmd_graph_qwen3tts_gen : mtmd_graph {
+         float top_p;
+ 
+         ggml_tensor * cache_set(ggml_tensor * cache, int row_idx, ggml_tensor * value) const;
+-        ggml_tensor * do_sampling(ggml_tensor * logits, ggml_tensor * inp_rand) const;
++        // temp: applied after the top-k/top-p cut (fish-speech: cut on the untempered logits, then temperature)
++        ggml_tensor * do_sampling(ggml_tensor * logits, ggml_tensor * inp_rand, float temp = 1.0f) const;
+ 
+         ggml_tensor * const_i32(ggml_tensor * anchor, float value) const;
+         ggml_tensor * causal_mask_row(int64_t n_kv_pad, int pos) const;
+diff --git a/tools/mtmd/models/qwen3tts-gen.cpp b/tools/mtmd/models/qwen3tts-gen.cpp
+index 8cee944..ccea6c7 100644
+--- a/tools/mtmd/models/qwen3tts-gen.cpp
++++ b/tools/mtmd/models/qwen3tts-gen.cpp
+@@ -3,7 +3,7 @@
+ #include <string>
+ 
+ // on-device sampling: top-k, top-p, then a random draw
+-ggml_tensor * mtmd_graph_qwen3tts_gen::code_gen::do_sampling(ggml_tensor * logits, ggml_tensor * inp_rand) const {
++ggml_tensor * mtmd_graph_qwen3tts_gen::code_gen::do_sampling(ggml_tensor * logits, ggml_tensor * inp_rand, float temp) const {
+     logits = ggml_reshape_1d(ctx0, logits, ggml_nelements(logits));
+     const int64_t n_vocab = logits->ne[0];
+ 
+@@ -49,6 +49,10 @@ ggml_tensor * mtmd_graph_qwen3tts_gen::code_gen::do_sampling(ggml_tensor * logit
+         cb(cur, "sample_top_p_logits", -1);
+     }
+ 
++    if (temp > 0.0f && temp != 1.0f) {
++        cur = ggml_scale(ctx0, cur, 1.0f / temp);
++    }
++
+     // draw one token: find where the cdf crosses inp_rand
+     ggml_tensor * probs  = ggml_soft_max(ctx0, cur);
+     ggml_tensor * cumsum = ggml_cumsum(ctx0, probs);
+diff --git a/tools/mtmd/mtmd-helper-gen.cpp b/tools/mtmd/mtmd-helper-gen.cpp
+index fc18b39..c2c5ad5 100644
+--- a/tools/mtmd/mtmd-helper-gen.cpp
++++ b/tools/mtmd/mtmd-helper-gen.cpp
+@@ -2802,6 +2802,13 @@ public:
+             return 1;
+         }
+         rng.seed(inp->seed == UINT32_MAX ? std::random_device{}() : inp->seed);
++        // the request's sampling (S2 Pro uses it; not given: the reference's values)
++        req_temp   = inp->temp;
++        req_top_p  = inp->top_p;
++        req_top_k  = inp->top_k;
++        req_rep    = inp->repeat_penalty;
++        req_fine_greedy = inp->fine_greedy != 0;
++        hist_window = inp->repeat_last_n > 0 ? (size_t) inp->repeat_last_n : ras_window;
+         return gen_state || init_gen_state(inp->seed) ? 0 : 1;
+     }
+ 
+@@ -2869,7 +2876,7 @@ public:
+             return 0;
+         }
+         hist.push_back(main);
+-        if (hist.size() > ras_window) {
++        while (hist.size() > hist_window) {
+             hist.erase(hist.begin());
+         }
+ 
+@@ -3080,6 +3087,13 @@ protected:
+     // repetition-aware sampling: if a semantic draw repeats one of the last ras_window main tokens, draw again with fixed settings
+     static constexpr size_t ras_window = 16;
+     static constexpr size_t n_cb       = 10;
++    // the request's sampling: < 0 / 0 = not given
++    float   req_temp    = -1.0f;
++    bool    req_fine_greedy = false;
++    float   req_top_p   = 0.0f;
++    int32_t req_top_k   = 0;
++    float   req_rep     = 0.0f;
++    size_t  hist_window = ras_window;
+     // codebook tower KV rows (mtmd_graph_drama3_gen::n_pos_max): one per prompt row but the last, one per frame
+     static constexpr size_t n_tower_rows = 4096;
+ 
+@@ -3139,6 +3153,9 @@ protected:
+         return first;
+     }
+ 
++    // the sampling of the tower's codes: the model's defaults here, S2 Pro follows the request
++    virtual void tower_sampling(mtmd_gen_inp & inp) { GGML_UNUSED(inp); }
++
+     // code0 < 0 for a prompt row, else the main code of the next frame
+     // returns the next backbone input, the codes of the next frame go to frame
+     const float * run_tower(int32_t code0, const float * h) {
+@@ -3148,6 +3165,7 @@ protected:
+         inp.embd    = const_cast<float *>(h);
+         inp.codes   = frame.empty() ? nullptr : frame.data();
+         inp.n_codes = frame.size();
++        tower_sampling(inp);
+         mtmd_gen_out out{};
+         if (mtmd_gen_audio_process(mctx, gen_state.get(), &inp, &out) != 0 || (code0 >= 0 && out.n_codes != n_cb)) {
+             LOG_ERR("mtmd_helper_gen_audio: codebook tower failed\n");
+@@ -3335,9 +3353,21 @@ protected:
+     // same as the reference: repetition penalty over the last ras_window main tokens, top-k, top-p on the
+     // untempered logits (the crossing token is dropped), then temperature
+     // a repeat within the last 4 main tokens switches to the RAS settings
++    // the fine codes: sampled with the main code's temperature, top-k and top-p (fish-speech), or greedy
++    void tower_sampling(mtmd_gen_inp & inp) override {
++        if (req_fine_greedy) {
++            inp.temp = 0.0f;
++            return;
++        }
++        inp.temp  = req_temp >= 0.0f ? std::max(req_temp, 0.01f) : 0.8f;
++        inp.top_p = req_top_p > 0.0f ? std::min(req_top_p, 1.0f) : 0.8f;
++        inp.top_k = req_top_k > 0 ? req_top_k : 30;
++    }
++
+     llama_token sample_main(const float * logits) override {
+-        static constexpr int32_t top_k       = 30;
+-        static constexpr float   rep_penalty = 1.1f;
++        // the request's values when given (temperature, top-p, top-k, repetition penalty and window)
++        const int32_t top_k       = req_top_k > 0 ? req_top_k : 30;
++        const float   rep_penalty = req_rep > 0.0f ? req_rep : 1.1f;
+ 
+         std::vector<std::pair<float, llama_token>> cand;
+         cand.reserve(n_cb_vocab + 1);
+@@ -3357,8 +3387,11 @@ protected:
+             std::sort(last4.begin(), last4.end());
+             ras = std::adjacent_find(last4.begin(), last4.end()) != last4.end();
+         }
+-        const float temp  = ras ? 1.0f : 0.8f;
+-        const float top_p = ras ? 0.9f : 0.8f;
++        const float base_temp  = req_temp >= 0.0f ? std::max(req_temp, 0.01f) : 0.8f;
++        const float base_top_p = req_top_p > 0.0f ? std::min(req_top_p, 1.0f) : 0.8f;
++        // repeating: the reference's way out (a bit hotter and wider than what was asked)
++        const float temp  = ras ? std::max(1.0f, base_temp) : base_temp;
++        const float top_p = ras ? std::max(0.9f, base_top_p) : base_top_p;
+ 
+         const size_t k = std::min<size_t>(top_k, cand.size());
+         std::partial_sort(cand.begin(), cand.begin() + k, cand.end(), [](const auto & a, const auto & b) { return a.first > b.first; });
+diff --git a/tools/mtmd/mtmd-subcontext.cpp b/tools/mtmd/mtmd-subcontext.cpp
+index 49039bf..98e1d2c 100644
+--- a/tools/mtmd/mtmd-subcontext.cpp
++++ b/tools/mtmd/mtmd-subcontext.cpp
+@@ -2445,6 +2445,14 @@ bool mtmd_subcontext::encode(mtmd_subctx_encode_params * params) {
+                     }
+                     std::vector<int32_t> code0 = { params->code0 };
+                     set_input_i32("inp_code0", code0);
++                    if (ggml_graph_get_tensor(gf, "inp_rand") != nullptr) {
++                        std::uniform_real_distribution<float> dist(0.0f, 1.0f);
++                        std::vector<float> r(n_cb - 1);
++                        for (auto & v : r) {
++                            v = dist(params->gen_state->rng);
++                        }
++                        set_input_f32("inp_rand", r);
++                    }
+                 } else {
+                     // code0 < 0: next row is text (prompt), the tower only fills its KV
+                     // codes: input frame codes for a speech row, empty for a text row

@@ -15,7 +15,7 @@ typedef struct SysTab SysTab;
 typedef struct {
     const char *area;           /* the sidebar heading: Desktop, AI, Services, Security, Server */
     const char *name;           /* shown in the sidebar and as the page's title */
-    const char *id;             /* for --page: "ai/models" */
+    const char *id;             /* for --page: "ai/chat" */
     const char *words;          /* what the search finds it by, besides its name */
     const char *about;          /* one or two sentences under the title */
     const char *const *plan;    /* a page that isn't built yet: what will be on it (NULL-terminated) */
@@ -159,6 +159,7 @@ SysForm *sys_form(void);                            /* the page's form on screen
 unsigned form_token(SysForm *f);                    /* the page's own number, kept at build */
 int sys_form_is(SysForm *f, unsigned token);
 void sys_spawn(char *const argv[]);                 /* a program on its own (detached) */
+void sys_open_folder(const char *folder);           /* in your default for folders, else millerSX (~ allowed) */
 /* slynx-roothelper through pkexec, in the background (args: its job, e.g. {"service", "start",
  * name, NULL}); done gets the exit code and what it said (with stderr). -1: couldn't start */
 pid_t sys_root(const char *const args[], const char *input, SxRunDone done, void *data);

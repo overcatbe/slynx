@@ -122,6 +122,10 @@ APPS = {
     'slynxcal': 'M4 7 H28 V28 H4 Z M4 13 H28 M10 4 V10 M22 4 V10 M8 17 H11 M14.5 17 H17.5 M21 17 H24 M8 22 H11 M14.5 22 H17.5 M20 20 H25 V25 H20 Z',   # a page of days, one picked
     'edit-select-all': 'M10 8 H22 L27 13 V29 H10 Z M22 8 V13 H27 M5 3 H17 L20 6 M5 3 V24 H10',
     'slynxshot': 'M3 10 V3 H10 M22 3 H29 V10 M29 22 V29 H22 M10 29 H3 V22 M16 10 V22 M10 16 H22',
+    # a screen with the record dot in it, the timeline under it (two cuts): record, then cut
+    'slynxmedia': ('M3 4 H29 V21 H3 Z M3 27 H29 M10 24.5 V29.5 M21 24.5 V29.5 ' + circle(16, 12.5, 5), circle(16, 12.5, 2.5)),
+    # a speech bubble (its tail cut at 45°) with a voice's wave in it
+    'slynxvoice': 'M3 4 H29 V21 H13 L8 26 V21 H3 Z M8 11 V14 M11.5 8.5 V16.5 M15 10 V15 M18.5 7 V18 M22 9.5 V15.5 M25 11 V14',
     'slynxtraffic': 'M11 26 V6 M6 11 L11 6 L16 11 M21 6 V26 M16 21 L21 26 L26 21',
     'slynx-guardd': 'M16 3 L27 7 V16 L16 29 L5 16 V7 Z M11 16 L15 20 L21 12',
 }
@@ -234,6 +238,8 @@ MIME = {
     'font-otf': page('OTF'),
     # archives (a page with what it is) and packages (the box)
     'application-zip': page('ZIP'),
+    # a voice (slynxvoice's .voice.zip): the page with slynxvoice's bubble and wave on it
+    'application-x-slynx-voice': PAGE + ' M10 13 H22 V22 H15 L12 25 V22 H10 Z M13 16.5 V18.5 M16 15 V20 M19 16.5 V18.5',
     'application-x-tar': page('TAR'),
     'application-x-compressed-tar': page('TGZ'),
     'application-x-zstd-compressed-tar': page('ZST'),

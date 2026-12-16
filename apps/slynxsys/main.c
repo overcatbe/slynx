@@ -9,7 +9,7 @@
  * applied when you leave the page (or close the window) is dropped, and the status line says so.
  *
  *   slynxsys                 the window, first page
- *   slynxsys --page ai/models   straight to a page; with a tab: --page desktop/programs/millersx.
+ *   slynxsys --page ai/chat     straight to a page; with a tab: --page desktop/programs/millersx.
  *                               Only one slynxsys: an open one shows the page and comes forward
  *   slynxsys --list          the pages' ids */
 #include <fcntl.h>
@@ -622,6 +622,8 @@ int sys_embedded(void)
 static int page_and_tab(const char *arg)
 {
     TAB_WANTED[0] = 0;
+    if (!strcmp(arg, "ai/models"))     /* AI → Models is Chat now */
+        arg = "ai/chat";
     int i = page_by_id(arg);
     if (i >= 0)
         return i;
@@ -675,6 +677,32 @@ SxApp *sys_app(void)
 }
 
 /* a program started on its own (a terminal, a browser): detached, it outlives slynxsys */
+/* a folder in your default program for folders (slynxsys → Programs → Defaults), else millerSX */
+void sys_open_folder(const char *folder)
+{
+    char dir[1100];
+    const char *home = getenv("HOME");
+    if (folder[0] == '~' && (folder[1] == '/' || !folder[1]))
+        snprintf(dir, sizeof dir, "%s%s", home ? home : "", folder + 1);
+    else
+        snprintf(dir, sizeof dir, "%s", *folder ? folder : (home ? home : "/"));
+    char id[256] = "";
+    sx_default_program("inode/directory", id, sizeof id);
+    if (*id) {
+        int n = 0;
+        SxProgram **all = sx_programs_load(&n);
+        for (int i = 0; i < n; i++)
+            if (!strcmp(all[i]->id, id)) {
+                sx_program_run(all[i], dir);
+                sx_programs_free(all, n);
+                return;
+            }
+        sx_programs_free(all, n);
+    }
+    char *argv[] = { "millersx", dir, NULL };
+    sys_spawn(argv);
+}
+
 void sys_spawn(char *const argv[])
 {
     sx_spawn(argv, NULL);               /* libslynx: the same as every slynx program starts things */

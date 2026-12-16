@@ -3,7 +3,7 @@
 # When slynx-wm ends, the session ends and you're back on the console.
 
 # a D-Bus session: sound, browsers and many programs need one. slynx's own bus: it looks into
-# ~/.local/share/slynx/dbus-services first, where slynxsys → autostart → On demand puts what's
+# ~/.local/share/slynx/dbus-services first, where slynxsys → System → Startup → On demand puts what's
 # blocked; then everything as usual (the standard config is included). Other sessions (XFCE …)
 # start their bus without this, so slynx's choices never reach them.
 if [ -z "$DBUS_SESSION_BUS_ADDRESS" ]; then
@@ -64,7 +64,7 @@ fi
 # desktops do through /etc/xdg/autostart: only what is missing, nothing moved or renamed
 command -v xdg-user-dirs-update >/dev/null && xdg-user-dirs-update
 # D-Bus services a package added since the last login: blocked until you decide, before anything
-# can ask for them (slynxsys → autostart → On demand); the first time, everything there is allowed
+# can ask for them (slynxsys → System → Startup → On demand); the first time, everything there is allowed
 new_services=$("$BIN/slynxsys" --guard)
 [ -x /usr/bin/pipewire-start ] && /usr/bin/pipewire-start &   # sound
 
@@ -111,7 +111,7 @@ fi
     "$BIN/slynxclip" &                              # what you copied stays when its program closes
     if [ -n "$new_services" ] && command -v notify-send >/dev/null; then
         (sleep 2; notify-send "New services blocked" \
-            "$new_services D-Bus service(s) came with a package and can't be started until you tick them: slynxsys → autostart → On demand") &
+            "$new_services D-Bus service(s) came with a package and can't be started until you tick them: slynxsys → System → Startup → On demand") &
     fi
     "$BIN/slynx-power" &                            # idle, lid, power key, battery (System → power)
     # the bars (Programs → slynxbar): bar 1 unless switched off, bars 2 … 4 when switched on

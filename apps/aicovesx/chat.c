@@ -37,10 +37,12 @@ typedef struct {
     int think_hw;                   /* the fold's line: its width */
     SxImage *im;                    /* a picture: as shown (loaded the first time it's drawn) */
     int marks;                      /* 👍 👎 ★ done on it (1 << CHAT_A_UP …) */
+    int sound;                      /* an answer with its sound made: ▶ under it */
     int im_box;                     /* the size it was loaded for */
     MdLayout md;                    /* an answer: laid out as markdown (for wrap_w) */
     char *pic;                      /* yours: a picture that goes with it (its name in the chat's folder) */
     SxImage *pim;                   /* …as shown (small) */
+    char *made;                     /* what it was made with (JSON: switches, search, picture, sound), NULL none */
 } Msg;
 
 typedef struct {
@@ -55,6 +57,7 @@ typedef struct {
     SxImage *edit_icon;             /* the icon at a picture's corner */
     SxImage *act_icon[CHAT_N_ACTIONS];  /* the icons under messages */
     int listen;                     /* answers get 🔊 */
+    int hide_tags;                  /* [laughing] … in answers: for the voice, not shown */
     void (*on_remember)(SxWidget *w, int i, int which, void *data);
     void *remember_data;
     int remember_first;             /* the menu's first Remember item */
@@ -74,6 +77,12 @@ typedef struct {
     MdLayout sofar_md;
     int sofar_room;                 /* the width it's laid out for; -1 again */
     int link_top, edit_x0, edit_x1, drop_x0, drop_x1;   /* where its edit · drop were drawn */
+    /* Story so far: folded unless opened; the older ones (chat.json's story) to look back at */
+    int sofar_open;
+    char **older;
+    int nolder, view;               /* view: the older one shown, -1 the one in use */
+    int head_top;                   /* where its title line was drawn */
+    int old_x0, old_x1, new_x0, new_x1;     /* ◀ older · newer ▶ */
 } Chat;
 
 /* ---- sizes ---- */
@@ -293,7 +302,10 @@ static int msg_height(Chat *c, Msg *m)
     if (m->who == CHAT_MODEL) {     /* markdown, under its thinking's fold */
         int room = bubble_room(c);
         if (m->wrap_w != room) {
-            md_layout(a, &c->md_fonts, m->text ? m->text : "", (int) m->len, room, &m->md);
+            char *bare = c->hide_tags && m->text ? md_drop_tags(m->text, m->len) : NULL;
+            const char *t = bare ? bare : m->text ? m->text : "";
+            md_layout(a, &c->md_fonts, t, bare ? (int) strlen(bare) : (int) m->len, room, &m->md);
+            free(bare);
             m->wrap_w = room;
         }
         int th = think_height(c, m), tw = m->md.w;
@@ -326,8 +338,7 @@ static int act_size(SxApp *a) { return sx_px(a, 30); }
 static int acts_of(const Chat *c, const Msg *m, int *out)
 {
     static const int YOU[] = { CHAT_A_COPY, CHAT_A_EDIT, CHAT_A_DELETE },
-                     MODEL[] = { CHAT_A_COPY, CHAT_A_EDIT, CHAT_A_AGAIN, CHAT_A_UP, CHAT_A_DOWN, CHAT_A_STAR,
-                                 CHAT_A_LISTEN };
+                     MODEL[] = { CHAT_A_COPY, CHAT_A_EDIT, CHAT_A_AGAIN, CHAT_A_UP, CHAT_A_DOWN, CHAT_A_STAR };
     if (c->copy_only) {
         if ((m->who == CHAT_YOU || m->who == CHAT_MODEL) && m->len) {
             out[0] = CHAT_A_COPY;
@@ -353,7 +364,11 @@ static int acts_of(const Chat *c, const Msg *m, int *out)
     }
     if (m->who == CHAT_MODEL && m->len) {
         memcpy(out, MODEL, sizeof MODEL);
-        int k = 6 + (c->listen != 0);
+        int k = 6;
+        if (c->listen && m->sound)      /* its sound: ▶ plays it */
+            out[k++] = CHAT_A_PLAY;
+        if (c->listen)
+            out[k++] = CHAT_A_LISTEN;
         return k;
     }
     return 0;
@@ -375,12 +390,18 @@ static int saved_msg(const Msg *m)
 /* the message the summary's line goes above (-1 none) */
 static int divider_at(Chat *c)
 {
-    if (!c->sofar)
+    if (!c->sofar || c->sum_covered <= 0 || !c->sofar_open)   /* a story of yours covers none */
         return -1;
     for (int i = 0, n = c->sum_covered; i < c->n; i++)
         if (saved_msg(&c->m[i]) && n-- == 0)
             return i;
     return -1;
+}
+
+/* the story shown: the one in use, or an older one looked at */
+static const char *sofar_text(Chat *c)
+{
+    return c->view >= 0 && c->view < c->nolder ? c->older[c->view] : c->sum;
 }
 
 static int sofar_height(Chat *c)
@@ -389,8 +410,11 @@ static int sofar_height(Chat *c)
         return 0;
     SxApp *a = c->base.win->app;
     int p = pad(a), room = c->base.w - 4 * p;
+    if (!c->sofar_open)                 /* folded: its title line */
+        return 2 * p + sx_font_height(a->font_bold);
     if (c->sofar_room != room) {
-        md_layout(a, &c->md_fonts, c->sum, (int) strlen(c->sum), room, &c->sofar_md);
+        const char *t = sofar_text(c);
+        md_layout(a, &c->md_fonts, t, (int) strlen(t), room, &c->sofar_md);
         c->sofar_room = room;
     }
     return 2 * p + sx_font_height(a->font_bold) + sx_px(a, 4) + c->sofar_md.h + sx_px(a, 4) +
@@ -430,27 +454,56 @@ static void sofar_paint(Chat *c, SxCanvas *cv, int y)
     sx_rrect(cv, &soft, w->x + p, y, bw, bh, sx_px(a, t->radius > 0 ? t->radius : 6));
     XftColorFree(a->dpy, a->visual, a->cmap, &soft);
     int x = w->x + 2 * p, ty = y + p, hb = sx_font_height(a->font_bold);
-    const char *head = _("So far");
+    const char *head = c->sofar_open ? _("▾ Story so far") : _("▸ Story so far");
     sx_text(cv, a->font_bold, &t->fg, x, ty, head);
+    c->head_top = ty - w->y;
     char what[400];
-    /* TRANSLATORS: the persona; how many messages the summary covers */
-    snprintf(what, sizeof what, _(" — what %s knows of the first %d messages%s"), c->sofar_name, c->sum_covered,
-             c->sum_edited ? _(" (edited by you)") : "");
+    if (c->view >= 0 && c->view < c->nolder)
+        /* TRANSLATORS: an older summary looked at: which of how many */
+        snprintf(what, sizeof what, _(" — an older one (%d of %d), not in use"), c->view + 1, c->nolder + 1);
+    else if (c->sum_covered > 0)
+        /* TRANSLATORS: the persona; how many messages the summary covers */
+        snprintf(what, sizeof what, _(" — what %s knows of the first %d messages%s"), c->sofar_name, c->sum_covered,
+                 c->sum_edited ? _(" (edited by you)") : "");
+    else
+        /* TRANSLATORS: the persona; a story you started yourself, covering no messages yet */
+        snprintf(what, sizeof what, _(" — what %s knows, from you"), c->sofar_name);
     sx_text(cv, a->font_small, &t->dim, x + sx_text_width(a, a->font_bold, head),
             ty + (hb - sx_font_height(a->font_small)), what);
+    c->link_top = -100000;
+    c->edit_x0 = c->edit_x1 = c->drop_x0 = c->drop_x1 = -1;
+    c->old_x0 = c->old_x1 = c->new_x0 = c->new_x1 = -1;
+    if (!c->sofar_open)
+        return;
     ty += hb + sx_px(a, 4);
     md_paint(cv, a, &c->md_fonts, &c->sofar_md, x, ty, bw - 2 * p, &t->fg);
     ty += c->sofar_md.h + sx_px(a, 4);
-    const char *e = _("edit"), *d = _("drop"), *dot = " · ";
-    int ew = sx_text_width(a, a->font_small, e), dw = sx_text_width(a, a->font_small, dot);
-    sx_text(cv, a->font_small, &t->accent, x, ty, e);
-    sx_text(cv, a->font_small, &t->dim, x + ew, ty, dot);
-    sx_text(cv, a->font_small, &t->accent, x + ew + dw, ty, d);
+    /* the links: edit · drop on the one in use; ◀ older · newer ▶ while there are older ones */
+    const char *dot = " · ";
+    int dw = sx_text_width(a, a->font_small, dot), lx = x, any = 0;
     c->link_top = ty - w->y;
-    c->edit_x0 = x - w->x;
-    c->edit_x1 = c->edit_x0 + ew;
-    c->drop_x0 = c->edit_x1 + dw;
-    c->drop_x1 = c->drop_x0 + sx_text_width(a, a->font_small, d);
+#define LINK(label, x0, x1)                                                                         \
+    do {                                                                                            \
+        if (any) {                                                                                  \
+            sx_text(cv, a->font_small, &t->dim, lx, ty, dot);                                       \
+            lx += dw;                                                                               \
+        }                                                                                           \
+        sx_text(cv, a->font_small, &t->accent, lx, ty, label);                                      \
+        x0 = lx - w->x;                                                                             \
+        lx += sx_text_width(a, a->font_small, label);                                               \
+        x1 = lx - w->x;                                                                             \
+        any = 1;                                                                                    \
+    } while (0)
+    int newest = c->view < 0 || c->view >= c->nolder;
+    if (newest) {
+        LINK(_("edit"), c->edit_x0, c->edit_x1);
+        LINK(_("drop"), c->drop_x0, c->drop_x1);
+    }
+    if (c->nolder && (newest || c->view > 0))
+        LINK(_("◀ older"), c->old_x0, c->old_x1);
+    if (!newest)
+        LINK(_("newer ▶"), c->new_x0, c->new_x1);
+#undef LINK
 }
 
 static void divider_paint(Chat *c, SxCanvas *cv, int y)
@@ -481,6 +534,7 @@ static void chat_paint(SxWidget *w, SxCanvas *cv)
     Chat *c = (Chat *) w;
     SxApp *a = w->win->app;
     SxTheme *t = &a->theme;
+    c->head_top = c->link_top = -100000;   /* the box's spots: only where it's drawn this time */
     sx_canvas_clip(cv, w->x, w->y, w->w, w->h);
     sx_fill(cv, &t->bg, w->x, w->y, w->w, w->h);
     if (!c->n && c->empty) {
@@ -561,7 +615,8 @@ static void chat_paint(SxWidget *w, SxCanvas *cv)
                 /* under it its icons: clear while the mouse is on the message, quiet otherwise */
                 int acts[CHAT_N_ACTIONS], na = acts_of(c, m, acts), as = act_size(a), isz = sx_px(a, 20);
                 static const char *const NAMES[] = { "edit-copy", "document-edit", "edit-delete", "view-refresh",
-                                                     "rating-up", "rating-down", "starred", "audio-volume-high" };
+                                                     "rating-up", "rating-down", "starred", "audio-volume-high",
+                                                     "media-playback-start" };
                 int ax = you ? bx + bw - na * as : bx, lit = w->hover && i == c->hover_msg;
                 for (int k = 0; k < na; k++) {
                     int act = acts[k];
@@ -631,6 +686,42 @@ static void copy_picture(SxMenu *menu, int item, void *data)
     sx_clip_set_image(c->base.win->app, path);
 }
 
+static void say_again(SxMenu *menu, int item, void *data)
+{
+    (void) menu;
+    (void) item;
+    Chat *c = data;
+    if (c->on_action && c->menu_msg >= 0 && c->menu_msg < c->n)
+        c->on_action(&c->base, c->menu_msg, CHAT_A_SAY_AGAIN, c->action_data);
+}
+
+static void show_sound(SxMenu *menu, int item, void *data)
+{
+    (void) menu;
+    (void) item;
+    Chat *c = data;
+    if (c->on_action && c->menu_msg >= 0 && c->menu_msg < c->n)
+        c->on_action(&c->base, c->menu_msg, CHAT_A_SHOW_SOUND, c->action_data);
+}
+
+static void copy_sound(SxMenu *menu, int item, void *data)
+{
+    (void) menu;
+    (void) item;
+    Chat *c = data;
+    if (c->on_action && c->menu_msg >= 0 && c->menu_msg < c->n)
+        c->on_action(&c->base, c->menu_msg, CHAT_A_COPY_SOUND, c->action_data);
+}
+
+static void voice_text(SxMenu *menu, int item, void *data)
+{
+    (void) menu;
+    (void) item;
+    Chat *c = data;
+    if (c->on_action && c->menu_msg >= 0 && c->menu_msg < c->n)
+        c->on_action(&c->base, c->menu_msg, CHAT_A_VOICE_TEXT, c->action_data);
+}
+
 static void remember_item(SxMenu *menu, int item, void *data)
 {
     (void) menu;
@@ -676,7 +767,26 @@ static void chat_press(SxWidget *w, int x, int y, int button)
     Chat *c = (Chat *) w;
     if (button == 1 && c->n) {      /* a picture: open it in slynxview */
         SxApp *a = w->win->app;
-        if (c->sofar && c->on_action && y >= c->link_top && y < c->link_top + sx_font_height(a->font_small)) {
+        if (c->sofar && y >= c->head_top && y < c->head_top + sx_font_height(a->font_bold) &&
+            x < w->w / 2) {             /* Story so far: open or fold it */
+            c->sofar_open = !c->sofar_open;
+            c->view = -1;
+            c->sofar_room = -1;
+            sx_widget_redraw(w);
+            return;
+        }
+        if (c->sofar && c->link_top > -100000 && y >= c->link_top && y < c->link_top + sx_font_height(a->font_small)) {
+            int to = x >= c->old_x0 && x < c->old_x1 ? (c->view < 0 ? c->nolder - 1 : c->view - 1)
+                     : x >= c->new_x0 && x < c->new_x1 ? (c->view + 1 >= c->nolder ? -1 : c->view + 1) : -2;
+            if (to != -2) {             /* ◀ older · newer ▶: another one to read */
+                c->view = to;
+                c->sofar_room = -1;
+                sx_widget_redraw(w);
+                return;
+            }
+        }
+        if (c->sofar && c->on_action && c->link_top > -100000 && y >= c->link_top &&
+            y < c->link_top + sx_font_height(a->font_small)) {
             if (x >= c->edit_x0 && x < c->edit_x1) {        /* So far: edit · drop */
                 c->on_action(w, -1, CHAT_A_EDIT, c->action_data);
                 return;
@@ -769,6 +879,16 @@ static void chat_press(SxWidget *w, int x, int y, int button)
             snprintf(label, sizeof label, _("Remember: %s"), _(MEMORY_NAMES[k]));
             sx_menu_add(m, label, remember_item, c);
         }
+        sx_menu_add(m, _("Add to this chat's story"), remember_item, c);   /* which: N_MEMORY */
+    }
+    if (c->listen && c->on_action && c->menu_msg >= 0 && c->m[c->menu_msg].who == CHAT_MODEL &&
+        c->m[c->menu_msg].len) {
+        sx_menu_add(m, _("Say it again (a new take)"), say_again, c);
+        sx_menu_add(m, _("Voice text…"), voice_text, c);
+        if (c->m[c->menu_msg].sound) {
+            sx_menu_add(m, _("Show its sound"), show_sound, c);
+            sx_menu_add(m, _("Copy its sound's path"), copy_sound, c);
+        }
     }
     sx_menu_on_done(m, menu_free, NULL);
     sx_menu_popup_at_pointer(m, 1);
@@ -822,6 +942,8 @@ SxWidget *chat_new(SxWindow *win, const char *empty)
     c->base.visible = 1;
     c->stick = 1;
     c->hover_msg = -1;
+    c->view = -1;                       /* the story in use */
+    c->link_top = c->head_top = -100000;
     c->empty = empty ? strdup(empty) : NULL;
     sx_window_add(win, &c->base);
     return &c->base;
@@ -923,6 +1045,21 @@ void chat_think_set(SxWidget *w, int i, const char *words)
     sx_widget_redraw(w);
 }
 
+void chat_made_set(SxWidget *w, int i, const char *json)
+{
+    Chat *c = (Chat *) w;
+    if (i < 0 || i >= c->n)
+        return;
+    free(c->m[i].made);
+    c->m[i].made = json && *json ? strdup(json) : NULL;
+}
+
+const char *chat_made(SxWidget *w, int i)
+{
+    Chat *c = (Chat *) w;
+    return i >= 0 && i < c->n && c->m[i].made ? c->m[i].made : "";
+}
+
 void chat_set_picture(SxWidget *w, int i, const char *name)
 {
     Chat *c = (Chat *) w;
@@ -968,6 +1105,7 @@ void chat_remove(SxWidget *w, int i)
     free(c->m[i].text);
     free(c->m[i].think);
     free(c->m[i].pic);
+    free(c->m[i].made);
     if (c->m[i].pim)
         sx_image_free(c->m[i].pim);
     lines_free(&c->m[i].ln);
@@ -992,6 +1130,15 @@ void chat_on_action(SxWidget *w, void (*cb)(SxWidget *w, int i, int action, void
     ((Chat *) w)->action_data = data;
 }
 
+void chat_set_sound(SxWidget *w, int i, int has)
+{
+    Chat *c = (Chat *) w;
+    if (i < 0 || i >= c->n || c->m[i].sound == (has != 0))
+        return;
+    c->m[i].sound = has != 0;
+    sx_widget_redraw(w);
+}
+
 void chat_mark(SxWidget *w, int i, int action)
 {
     Chat *c = (Chat *) w;
@@ -1013,6 +1160,17 @@ void chat_listen(SxWidget *w, int on)
 {
     Chat *c = (Chat *) w;
     c->listen = on;
+    sx_widget_redraw(w);
+}
+
+void chat_hide_tags(SxWidget *w, int on)
+{
+    Chat *c = (Chat *) w;
+    if (c->hide_tags == !!on)
+        return;
+    c->hide_tags = !!on;
+    for (int i = 0; i < c->n; i++)
+        c->m[i].wrap_w = -1;            /* laid out again, with or without them */
     sx_widget_redraw(w);
 }
 
@@ -1042,7 +1200,9 @@ void chat_clear(SxWidget *w)
     while (c->n)
         chat_remove(w, c->n - 1);
     chat_summary_set(w, NULL, 0, NULL, 0);
+    chat_story_older(w, NULL, 0);
     c->sofar = 0;
+    c->sofar_open = 0;
     c->offset = 0;
     c->stick = 1;
 }
@@ -1078,6 +1238,23 @@ const char *chat_summary(SxWidget *w, int *covered, const char **digest, int *ed
     if (edited)
         *edited = c->sum_edited;
     return c->sum;
+}
+
+void chat_story_older(SxWidget *w, const char *const *texts, int n)
+{
+    Chat *c = (Chat *) w;
+    for (int i = 0; i < c->nolder; i++)
+        free(c->older[i]);
+    free(c->older);
+    c->older = NULL;
+    c->nolder = 0;
+    c->view = -1;
+    if (n > 0 && (c->older = calloc((size_t) n, sizeof *c->older)))
+        for (int i = 0; i < n; i++)
+            if ((c->older[c->nolder] = strdup(texts[i] ? texts[i] : "")))
+                c->nolder++;
+    c->sofar_room = -1;
+    sx_widget_redraw(w);
 }
 
 void chat_sofar(SxWidget *w, int shown, const char *name)

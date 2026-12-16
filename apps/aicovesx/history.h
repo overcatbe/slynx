@@ -6,7 +6,7 @@
 #define AICOVESX_HISTORY_H
 #include "persona.h"
 
-#define CHAT_FILE 64                /* a chat file's name: 2026-12-01-184512.txt */
+#define CHAT_FILE 64                /* a chat's name in chats/: 2026-12-01-184512/chat.json */
 
 /* the chat as it is into its file (file "": a new one, its name written back); 0 = done.
  * An empty chat writes nothing. */
@@ -31,6 +31,14 @@ void history_pending_title(const char *persona_id, const char *title);
 const char *history_pending(const char *persona_id);
 /* a saved chat into the chat widget (cleared first), its tools into *tools; 0 = done */
 int history_load(const Persona *p, const char *file, SxWidget *chat, int *tools);
+/* a chat's own folder (its pictures/, its audio/): chats/<when>; "" not saved yet (an old one that is
+ * still one file: the persona's folder, as it was) */
+void history_chat_dir(const Persona *p, const char *file, char *out, size_t n);
+void history_name_new(const Persona *p, char file[CHAT_FILE]);     /* a name, its folder made */
+/* a chat's name as it is now ("<when>/chat.json") */
+void history_resolve(const Persona *p, const char *file, char *out, size_t n);
+/* the chat a job's run made (its first message the job's task): 1 */
+int history_job_run(const Persona *p, const char *file);
 
 /* a job's runs (the chats it wrote), newest first: files and "date time\tfirst words"; how many */
 int history_runs(const Persona *p, const char *job, const char *task, char (*files)[CHAT_FILE], char (*lines)[300],

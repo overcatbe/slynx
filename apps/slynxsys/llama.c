@@ -23,6 +23,7 @@
  * (-b/-ub 2048) unless it says otherwise, or pictures don't fit. */
 #define _GNU_SOURCE
 #include "llama.h"
+#include "gpufit.h"
 #include "tools.h"
 #include "slynx.h"
 #include <ctype.h>
@@ -252,6 +253,7 @@ pid_t llama_running(char *model, size_t n)
     if (!d)
         return 0;
     pid_t found = 0;
+    char mp[1100] = "";                 /* its model file (what it took is learned under it) */
     struct dirent *e;
     while (!found && (e = readdir(d))) {
         if (!isdigit((unsigned char) e->d_name[0]))
@@ -290,17 +292,67 @@ pid_t llama_running(char *model, size_t n)
         size_t got = fread(buf, 1, sizeof buf - 1, f);
         fclose(f);
         buf[got] = 0;
+        int port = LLAMA_PORT;          /* llama-server's own default */
         for (size_t i = 0; i < got;) {
             const char *arg = buf + i;
             size_t al = strlen(arg);
-            if ((!strcmp(arg, "-m") || !strcmp(arg, "--model")) && i + al + 1 < got && model)
-                snprintf(model, n, "%s", arg + al + 1);
+            if ((!strcmp(arg, "-m") || !strcmp(arg, "--model")) && i + al + 1 < got) {
+                snprintf(mp, sizeof mp, "%s", arg + al + 1);
+                if (model)
+                    snprintf(model, n, "%s", arg + al + 1);
+            }
+            if (!strcmp(arg, "--port") && i + al + 1 < got)
+                port = atoi(arg + al + 1);
+            else if (!strncmp(arg, "--port=", 7))
+                port = atoi(arg + 7);
             i += al + 1;
+        }
+        if (port != LLAMA_PORT) {       /* on another port: a helper (the voice server …), not the model */
+            if (model && n)
+                *model = 0;
+            *mp = 0;
+            continue;
         }
         found = (pid_t) atoi(e->d_name);
     }
     closedir(d);
+    if (found && *mp)                   /* just started and answering: what it took is learned */
+        fit_settle_model(mp);
     return found;
+}
+
+/* ---- its memory (gpufit.c): room before it loads, what it took once it answers ---- */
+static void fit_key(const char *model, char *out, size_t n)
+{
+    snprintf(out, n, "model:%s", model);
+}
+
+void fit_settle_model(const char *model)
+{
+    char key[1200];
+    fit_key(model, key, sizeof key);
+    if (!fit_pending(key))
+        return;
+    char url[64];
+    snprintf(url, sizeof url, "http://127.0.0.1:%d/health", LLAMA_PORT);
+    char *argv[] = { "curl", "-s", "--fail", "--max-time", "1", "-o", "/dev/null", url, NULL };
+    if (sx_run(argv, NULL, NULL, SX_RUN_QUIET, NULL) == 0)     /* loaded: it answers */
+        fit_settle(key);
+}
+
+/* room for it (what's in the way here steps aside first); 0: a busy helper is in the way (msg) */
+static int fit_room_model(const char *model, const char *eyes, char *msg, int len)
+{
+    char key[1200], line[2300], busy[128];
+    fit_key(model, key, sizeof key);
+    snprintf(line, sizeof line, "%s %s", model, eyes ? eyes : "");
+    long long need = fit_need(key, line);
+    if (!tools_room_for_model(need, busy, sizeof busy)) {
+        snprintf(msg, (size_t) len, _("The model waits: %s is busy, and both don't fit."), busy);
+        return 0;
+    }
+    fit_before(key, need);
+    return 1;
 }
 
 /* ---- the command line ---- */
@@ -487,7 +539,7 @@ static int base(Argv *a, const char *model, char *msg, int len)
     char server[1024], port[16];
     llama_server_path(server, sizeof server);
     if (!*server) {
-        snprintf(msg, (size_t) len, "%s", _("llama-server isn't there: set where it is under AI → Models."));
+        snprintf(msg, (size_t) len, "%s", _("llama-server isn't there: set where it is under AI → Chat."));
         return 0;
     }
     if (access(model, R_OK) != 0) {
@@ -552,7 +604,11 @@ int llama_start(const Launcher *l, char *msg, int len)
             add(&a, "2048");
         }
     }
-    tools_stop_for_model();             /* the helpers that never share the GPU with a model go first */
+    char eyes[1100] = "";
+    if (*l->eyes)
+        llama_file(l->eyes, eyes, sizeof eyes);
+    if (!fit_room_model(model, eyes, msg, len))     /* room on the GPU (gpufit.c) */
+        return 0;
     return launch(&a, msg, len);
 }
 
@@ -563,7 +619,8 @@ int llama_start_file(const char *path, char *msg, int len)
         return 0;
     add(&a, "-ngl");
     add(&a, "999");
-    tools_stop_for_model();
+    if (!fit_room_model(path, NULL, msg, len))
+        return 0;
     return launch(&a, msg, len);
 }
 
@@ -593,4 +650,111 @@ int llama_stop_wait(char *msg, int len)
         return 0;
     }
     return 1;
+}
+
+/* ---- downloads: curl in the background, file by file, resuming; a job file each in
+ * ~/.cache/slynx/downloads (its files' addresses, destinations and sizes), gone when all is there ---- */
+void llama_download_dir(char *out, size_t n)
+{
+    snprintf(out, n, "%s/.cache/slynx/downloads", getenv("HOME") ? getenv("HOME") : "");
+}
+
+int llama_download(const char *name, const char *const *urls, const char *const *dests, const long long *sizes,
+                   int n, char *msg, int len)
+{
+    SxJson *job = sx_json_new_object(), *files = sx_json_new_array();
+    for (int i = 0; i < n; i++) {
+        SxJson *it = sx_json_new_object();
+        sx_json_set(it, "url", sx_json_new_string(urls[i]));
+        sx_json_set(it, "dest", sx_json_new_string(dests[i]));
+        sx_json_set(it, "size", sx_json_new_int(sizes[i]));
+        sx_json_push(files, it);
+    }
+    sx_json_set(job, "files", files);
+    char dir[600], base[800], jpath[900], nm[200];
+    llama_download_dir(dir, sizeof dir);
+    sx_mkdirs(dir, 0755);
+    snprintf(nm, sizeof nm, "%.150s", name);
+    for (char *c = nm; *c; c++)
+        if (*c == '/')
+            *c = '_';
+    snprintf(base, sizeof base, "%.400s/%.150s-%ld", dir, nm, (long) time(NULL));
+    snprintf(jpath, sizeof jpath, "%s.json", base);
+    if (sx_json_write_file(jpath, job, 0) != 0) {
+        sx_json_free(job);
+        snprintf(msg, (size_t) len, "%s", _("Couldn't write the download job."));
+        return 0;
+    }
+    sx_json_free(job);
+    /* as long as it needs to be: a script cut short could end inside a quote */
+    char *script = NULL;
+    size_t size = 0;
+    FILE *sf = open_memstream(&script, &size);
+    if (!sf) {
+        unlink(jpath);
+        snprintf(msg, (size_t) len, "%s", _("Couldn't start the download."));
+        return 0;
+    }
+    fputs("set -e\n", sf);
+    for (int i = 0; i < n; i++) {
+        char qd[2100], qu[2100];        /* from a downloaded list: quoted, whatever it says */
+        sx_sh_quote(dests[i], qd, sizeof qd);
+        sx_sh_quote(urls[i], qu, sizeof qu);
+        fprintf(sf, "curl -L -f -C - -A slynx/1.0 -o %s.part %s\nmv %s.part %s\n", qd, qu, qd, qd);
+    }
+    char qj[2100];
+    fprintf(sf, "rm -f %s\n", sx_sh_quote(jpath, qj, sizeof qj));
+    int ok = fclose(sf) == 0 && script;
+    if (ok) {
+        char *argv[] = { "sh", "-c", script, NULL };
+        sx_spawn(argv, NULL);           /* forks at once: the script can go after it */
+    } else {
+        unlink(jpath);
+        snprintf(msg, (size_t) len, "%s", _("Couldn't start the download."));
+    }
+    free(script);
+    return ok;
+}
+
+int llama_downloads(const char *dest, long long *have, long long *total)
+{
+    *have = *total = 0;
+    char dir[600];
+    llama_download_dir(dir, sizeof dir);
+    DIR *d = opendir(dir);
+    if (!d)
+        return 0;
+    int jobs = 0;
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        size_t l = strlen(e->d_name);
+        if (l < 6 || strcmp(e->d_name + l - 5, ".json"))
+            continue;
+        char p[1200];
+        snprintf(p, sizeof p, "%s/%s", dir, e->d_name);
+        SxJson *o = sx_json_read_file(p, NULL), *files = sx_json_get(o, "files");
+        if (!o)
+            continue;
+        if (sx_json_is(files, SX_JSON_ARRAY)) {
+            int mine = !dest;
+            for (size_t i = 0; i < sx_json_len(files) && !mine; i++)
+                mine = !strcmp(sx_json_str_or(sx_json_get(sx_json_at(files, i), "dest"), ""), dest);
+            for (size_t i = 0; mine && i < sx_json_len(files); i++) {
+                SxJson *it = sx_json_at(files, i);
+                *total += sx_json_int(sx_json_get(it, "size"), 0);
+                const char *to = sx_json_str(sx_json_get(it, "dest"));
+                if (to) {
+                    struct stat st;
+                    char part[1100];
+                    snprintf(part, sizeof part, "%s.part", to);
+                    if (stat(to, &st) == 0 || stat(part, &st) == 0)
+                        *have += st.st_size;
+                }
+            }
+            jobs += mine;
+        }
+        sx_json_free(o);
+    }
+    closedir(d);
+    return jobs;
 }

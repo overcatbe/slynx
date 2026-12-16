@@ -290,8 +290,9 @@ void tool_window_open(const Tool *t, const Tool *all, int n, void (*done)(void))
     form_row(f, N_("Stop first"), w->not_with);
     w->stop_all = sx_check_new(win, _("Stop all stops it too"), t && t->stop_all);
     form_wide(f, w->stop_all);
-    w->not_with_model = sx_check_new(win, _("Never on together with a model loaded here: starting it stops the model, "
-                                            "loading a model stops it (one GPU's memory)"), t && t->not_with_model);
+    w->not_with_model = sx_check_new(win, _("Always take turns with the chat model, whatever AI → Defaults says: "
+                                            "starting it stops the model, loading the model stops it"),
+                                     t && t->not_with_model);
     form_wide(f, w->not_with_model);
     form_text(f, _("Those are stopped before this one starts (two that want the same port or the GPU)."));
 

@@ -4,6 +4,6 @@ Name=AIcoveSX
 GenericName=AI chat
 Comment=Chat with your personas on the model slynxsys runs
 Exec=aicovesx
-Icon=aicove
+Icon=aicovesx
 Categories=Utility;
 Terminal=false

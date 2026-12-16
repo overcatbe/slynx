@@ -107,11 +107,17 @@ int lc_current(SxWidget *chat, const char **text)
     int covered = 0, edited = 0;
     const char *dg = NULL, *t = chat_summary(chat, &covered, &dg, &edited);
     *text = "";
-    if (!t || covered <= 0 || covered > lc_saved(chat))
+    if (!t || covered < 0 || covered > lc_saved(chat))
         return 0;
     const char *p = t;
     while (*p == ' ' || *p == '\n' || *p == '\t')
         p++;
+    if (!*p)
+        return 0;
+    if (!covered) {                     /* a story you started: in force, covering no message yet */
+        *text = t;
+        return 0;
+    }
     char now[17];
     digest(chat, covered, now);
     if (!*p || !dg || strcmp(dg, now))
@@ -124,7 +130,7 @@ void lc_set_text(SxWidget *chat, const char *text)
 {
     const char *old;
     int covered = lc_current(chat, &old);
-    if (!covered)
+    if (!*old)
         return;
     char *t = strdup(text), dg[17];
     if (!t)

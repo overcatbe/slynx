@@ -16,7 +16,8 @@
 
 extern const char LC_HEADER[];      /* goes before the summary, after the system prompt */
 
-/* the valid summary: how many saved messages it covers (0: none valid), its text */
+/* the story in force: its text ("" none) and how many saved messages it covers (0: none, or a
+ * story you started yourself that covers none yet: in force all the same when *text isn't "") */
 int lc_current(SxWidget *chat, const char **text);
 /* the chat widget's index of saved message number n (chat_count when there are fewer) */
 int lc_index(SxWidget *chat, int n);

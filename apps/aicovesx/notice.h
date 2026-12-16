@@ -5,7 +5,7 @@
 #define AICOVESX_NOTICE_H
 
 int notice_send(const char *summary, const char *body);    /* 0: no desktop to tell */
-/* the same; a click on it opens the chat open (persona/chat.txt) in AIcoveSX, waited for while it shows */
+/* the same; a click on it opens the chat open (persona/<when>/chat.json) in AIcoveSX, waited for while it shows */
 int notice_send_open(const char *summary, const char *body, const char *open);
 
 #endif

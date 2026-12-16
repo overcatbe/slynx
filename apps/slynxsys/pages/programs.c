@@ -924,6 +924,35 @@ const SysPage page_shot = {
     .build = build_shot, .load = form_theme_load, .apply = form_theme_apply,
 };
 
+/* slynxmedia: where its projects go, frames a second, the preview (apps/media) */
+static void build_media(SysForm *f)
+{
+    form_heading(f, N_("Projects"));
+    form_setting_path(f, N_("Folder"), "media", "projects", "~/slynxmedia", "", 0);
+    form_text(f, N_("A folder in it per project. A change counts for new projects."));
+    form_heading(f, N_("Recording"));
+    static const char *const FPS[] = { "30", "60" }, *const FPS_NAMES[] = { N_("30 fps"), N_("60 fps") };
+    form_setting_choice(f, N_("Frames a second"), "media", "fps", FPS, FPS_NAMES, 2, "30");
+    form_setting_check(f, N_("Preview on at start"), "media", "preview", 0);
+    form_heading(f, N_("Replay buffer"));
+    form_setting_check(f, N_("Keep the last seconds"), "media", "replay", 0);
+    form_setting_number(f, N_("How many"), "media", "replay-seconds", 10, 600, N_("seconds"), 30);
+    form_text(f, N_("While slynxmedia is open and not recording, it keeps recording what its window says, the "
+                    "microphone too if it's ticked; the tray shows it. Save the last seconds keeps them in the project. "
+                    "It costs: the graphics chip and the disk work all the time."));
+    form_heading(f, N_("Keys"));
+    form_text(f, N_("For a key of your own (Keys → your own): slynxmedia --record starts or stops, "
+                    "slynxmedia --pause pauses, slynxmedia --replay saves the last seconds."));
+}
+
+const SysPage page_media = {
+    .area = N_("Desktop"), .name = N_("slynxmedia"), .id = "desktop/programs/slynxmedia",
+    .words = "slynxmedia record recording screen video sound microphone mic projects folder fps frames preview stream "
+             "replay buffer last seconds keys shortcut",
+    .about = "Recording the screen: where the projects go, frames a second, the preview.",
+    .build = build_media, .load = form_theme_load, .apply = form_theme_apply,
+};
+
 /* slynxkbd: the on-screen keyboard (apps/kbd), off unless switched on here */
 static void build_osk(SysForm *f)
 {
@@ -2110,6 +2139,7 @@ static const SysTab PROGRAM_TABS[] = {
     { "slynxedit", &page_edit, NULL },
     { "slynxmail", &page_mail, NULL },
     { "slynxshot", &page_shot, NULL },
+    { "slynxmedia", &page_media, NULL },
     { "slynxlock", &page_lock, NULL },
     { "slynxsaver", &page_saver, NULL },
     { "slynxkbd", &page_osk, NULL },

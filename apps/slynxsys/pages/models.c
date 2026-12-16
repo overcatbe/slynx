@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* AI → Models: the language models on this machine, found by themselves, in one list:
+/* AI → Chat: the language models on this machine, found by themselves, in one list:
  *
  *   your models         ~/.config/slynx/models/NAME.txt: name, description, model file, eyes, GPU layers,
  *                       options (../llama.c); whether the model file is there; Start / Stop, Settings
@@ -19,6 +19,7 @@
 #include "../sys.h"
 #include "../llama.h"
 #include "../remote.h"
+#include "../tools.h"
 #include <ctype.h>
 #include <dirent.h>
 #include <fcntl.h>
@@ -57,7 +58,7 @@ static struct {
     int nl;
     SxWidget *head, *stop, *find, *list, *title, *desc, *downloads;
     int idx_kind[MAXL + MAXF + MAXO + REMOTE_MAX], idx[MAXL + MAXF + MAXO + REMOTE_MAX], n_rows, picked;
-    int act[MAXL + MAXF + MAXO + REMOTE_MAX][3]; /* what each row's icons do (M_*) */
+    int act[MAXL + MAXF + MAXO + REMOTE_MAX][4]; /* what each row's icons do (M_*) */
     char text[MAXL + MAXF + MAXO + REMOTE_MAX][400];
     const char *rows[MAXL + MAXF + MAXO + REMOTE_MAX];
     /* the other machines' (Settings → Machines), as last asked */
@@ -172,9 +173,13 @@ static void scan(const char *dir, int depth)
     closedir(d);
 }
 
+static Tool TOOLS[TOOL_MAX];         /* your tools: a GGUF one of them runs (the voice server's) isn't a model */
+static int NTOOLS;
+
 static void read_files(void)
 {
     P.nf = 0;
+    NTOOLS = tools_load(TOOLS, TOOL_MAX);
     const char *h = getenv("HOME") ? getenv("HOME") : "";
     char d[700];
     if (*P.models_dir)
@@ -197,11 +202,12 @@ static void find_llama(void)
 enum { K_LAUNCHER, K_FILE, K_OLLAMA, K_REMOTE };
 
 /* a row's icons: ▶ or ■, ⚙ (a launcher's settings) or + (a new launcher for a
- * bare file), 🗑 (asks first, saying what goes) */
-enum { M_START, M_STOP, M_SETTINGS, M_NEW, M_DELETE };
+ * bare file), its file's folder, 🗑 (asks first, saying what goes) */
+enum { M_START, M_STOP, M_SETTINGS, M_NEW, M_DELETE, M_FOLDER };
 static const char *const M_ICON[] = { "media-playback-start", "media-playback-stop", "configure", "list-add",
-                                      "edit-delete" };
-static const char *const M_TIP[] = { N_("Start"), N_("Stop"), N_("Settings"), N_("Add as a model"), N_("Delete") };
+                                      "edit-delete", "folder-open" };
+static const char *const M_TIP[] = { N_("Start"), N_("Stop"), N_("Settings"), N_("Add as a model"), N_("Delete"),
+                                     N_("Open folder") };
 
 static void show_downloads(void);
 static void open_find(void);
@@ -243,6 +249,12 @@ static int used_by_launcher(const File *x)
             continue;
         const char *m = P.l[i].model, *b = strrchr(m, '/');
         if (!strcmp(b ? b + 1 : m, x->name))
+            return 1;
+    }
+    for (int i = 0; i < NTOOLS; i++) {
+        const char *at = strstr(TOOLS[i].start, x->name);
+        size_t l = strlen(x->name);
+        if (at && (at == TOOLS[i].start || strchr("/ '\"", at[-1])) && strchr(" '\"", at[l] ? at[l] : ' '))
             return 1;
     }
     return 0;
@@ -328,7 +340,7 @@ static void fill(void)
         int kind = P.idx_kind[k], i = P.idx[k], n = 0, *a = P.act[k];
         if (kind == K_LAUNCHER) {
             if (!*P.l[i].host)          /* another machine's: listed, nothing to start or set here */
-                a[n++] = i == rl ? M_STOP : M_START, a[n++] = M_SETTINGS, a[n++] = M_DELETE;
+                a[n++] = i == rl ? M_STOP : M_START, a[n++] = M_SETTINGS, a[n++] = M_FOLDER, a[n++] = M_DELETE;
         } else if (kind == K_REMOTE) {
             if (remote_available(P.r[i].host))
                 a[n++] = remote_runs(&P.r[i]) ? M_STOP : M_START;
@@ -337,14 +349,15 @@ static void fill(void)
             if (*P.llama_server)
                 a[n++] = runs ? M_STOP : M_START;
             a[n++] = M_NEW;
+            a[n++] = M_FOLDER;
             a[n++] = M_DELETE;
         } else {
             a[n++] = P.o[i].loaded ? M_STOP : M_START;
             a[n++] = M_DELETE;
         }
-        const char *icons[3], *tips[3];
+        const char *icons[4], *tips[4];
         for (int j = 0; j < n; j++)
-            icons[j] = M_ICON[a[j]], tips[j] = M_TIP[a[j]];
+            icons[j] = M_ICON[a[j]], tips[j] = _(M_TIP[a[j]]);
         sx_list_row_actions(P.list, k, icons, tips, n);
     }
     sx_window_relayout(form_window(P.form));
@@ -549,7 +562,7 @@ static void ask_delete(int kind, int i)
 static void on_action(SxWidget *w, int row, int act, void *data)
 {
     (void) w; (void) data;
-    if (row < 0 || row >= P.n_rows || act < 0 || act > 2)
+    if (row < 0 || row >= P.n_rows || act < 0 || act > 3)
         return;
     P.picked = row;
     int kind = P.idx_kind[row], i = P.idx[row], what = P.act[row][act];
@@ -561,6 +574,18 @@ static void on_action(SxWidget *w, int row, int act, void *data)
     case M_DELETE:
         ask_delete(kind, i);
         break;
+    case M_FOLDER: {                    /* the folder its model file is in */
+        char full[1200];
+        if (kind == K_LAUNCHER)
+            llama_file(P.l[i].model, full, sizeof full);
+        else
+            snprintf(full, sizeof full, "%s", P.f[i].path);
+        char *slash = strrchr(full, '/');
+        if (slash)
+            *slash = 0;
+        sys_open_folder(slash ? full : "~");
+        return;
+    }
     case M_START:
         if (kind == K_REMOTE) {
             char m[600];
@@ -622,48 +647,10 @@ static void load(SysForm *f)
 }
 
 /* ---- downloads in progress: our jobs (the .json files in ~/.cache/slynx/downloads) ---- */
-static void job_dir(char *out, size_t n)
-{
-    snprintf(out, n, "%s/.cache/slynx/downloads", getenv("HOME") ? getenv("HOME") : "");
-}
-
 static void show_downloads(void)
 {
-    char dir[600];
-    job_dir(dir, sizeof dir);
-    DIR *d = opendir(dir);
-    long long have = 0, total = 0;
-    int jobs = 0;
-    if (d) {
-        struct dirent *e;
-        while ((e = readdir(d))) {
-            size_t l = strlen(e->d_name);
-            if (l < 6 || strcmp(e->d_name + l - 5, ".json"))
-                continue;
-            char p[1200];
-            snprintf(p, sizeof p, "%s/%s", dir, e->d_name);
-            SxJson *o = sx_json_read_file(p, NULL), *files = sx_json_get(o, "files");
-            if (!o)
-                continue;
-            if (sx_json_is(files, SX_JSON_ARRAY)) {
-                jobs++;
-                for (size_t i = 0; i < sx_json_len(files); i++) {
-                    SxJson *it = sx_json_at(files, i);
-                    total += sx_json_int(sx_json_get(it, "size"), 0);
-                    const char *dest = sx_json_str(sx_json_get(it, "dest"));
-                    if (dest) {
-                        struct stat st;
-                        char part[1100];
-                        snprintf(part, sizeof part, "%s.part", dest);
-                        if (stat(dest, &st) == 0 || stat(part, &st) == 0)
-                            have += st.st_size;
-                    }
-                }
-            }
-            sx_json_free(o);
-        }
-        closedir(d);
-    }
+    long long have, total;
+    int jobs = llama_downloads(NULL, &have, &total);
     char t[200] = "";
     if (jobs)
         snprintf(t, sizeof t, _("Downloading: %.1f of %.1f GB   (%lld%%)"), have / 1073741824.0, total / 1073741824.0,
@@ -840,82 +827,41 @@ static void find_download(SxWidget *w, void *data)
     char dest_dir[1024];
     llama_models_dir(dest_dir, sizeof dest_dir);
     sx_mkdirs(dest_dir, 0755);
-    SxJson *job = sx_json_new_object(), *files = sx_json_new_array();
+    static char url[FILE_MAX][700], dest[FILE_MAX][1400];
+    const char *urls[FILE_MAX], *dests[FILE_MAX];
+    long long sizes[FILE_MAX], total = 0;
     int n = 0;
-    long long total = 0;
-    for (int i = 0; i < sx_fold_count(f->files); i++) {
+    for (int i = 0; i < sx_fold_count(f->files) && n < FILE_MAX; i++) {
         if (!sx_fold_checked(f->files, i))
             continue;
         int k = (int) (long) sx_fold_data(f->files, i);
         if (k < 0 || k >= f->nf)
             continue;
         const char *base = strrchr(f->path[k], '/') ? strrchr(f->path[k], '/') + 1 : f->path[k];
-        char url[700], dest[1400], ppart[600];
+        char ppart[600];
         url_part(f->path[k], ppart, sizeof ppart);
         /* the path's slashes stay slashes */
         for (char *c; (c = strstr(ppart, "%2F"));) {
             *c = '/';
             memmove(c + 1, c + 3, strlen(c + 3) + 1);
         }
-        snprintf(url, sizeof url, "https://huggingface.co/%.159s/resolve/main/%.500s", f->repo[f->picked], ppart);
-        snprintf(dest, sizeof dest, "%s/%s", dest_dir, base);
-        SxJson *it = sx_json_new_object();
-        sx_json_set(it, "url", sx_json_new_string(url));
-        sx_json_set(it, "dest", sx_json_new_string(dest));
-        sx_json_set(it, "size", sx_json_new_int(f->size[k]));
-        sx_json_push(files, it);
+        snprintf(url[n], sizeof url[n], "https://huggingface.co/%.159s/resolve/main/%.500s", f->repo[f->picked], ppart);
+        snprintf(dest[n], sizeof dest[n], "%s/%s", dest_dir, base);
+        urls[n] = url[n];
+        dests[n] = dest[n];
+        sizes[n] = f->size[k];
         total += f->size[k];
         n++;
     }
     if (!n) {
-        sx_json_free(job);
-        sx_json_free(files);
         sys_dialog_status(f->d, _("Tick a file first."));
         return;
     }
-    sx_json_set(job, "files", files);
-    char dir[600], base[700], name[200];
-    job_dir(dir, sizeof dir);
-    sx_mkdirs(dir, 0755);
-    snprintf(name, sizeof name, "%.150s", f->repo[f->picked]);
-    for (char *c = name; *c; c++)
-        if (*c == '/')
-            *c = '_';
-    snprintf(base, sizeof base, "%.400s/%.150s-%ld", dir, name, (long) time(NULL));
-    char jpath[800];
-    snprintf(jpath, sizeof jpath, "%s.json", base);
-    if (sx_json_write_file(jpath, job, 0) != 0) {
-        sx_json_free(job);
-        sys_dialog_status(f->d, _("Couldn't write the download job."));
-        return;
-    }
-    /* curl, file by file, resuming; the job file goes when all is there */
-    /* as long as it needs to be: a script cut short could end inside a quote */
-    char *script = NULL;
-    size_t size = 0;
-    FILE *sf = open_memstream(&script, &size);
-    if (!sf) {
-        sx_json_free(job);
-        sys_dialog_status(f->d, _("Couldn't start the download."));
-        return;
-    }
-    fputs("set -e\n", sf);
-    for (size_t i = 0; i < sx_json_len(files); i++) {
-        SxJson *it = sx_json_at(files, i);
-        char qd[2100], qu[2100];        /* from a downloaded list: quoted, whatever it says */
-        sx_sh_quote(sx_json_str_or(sx_json_get(it, "dest"), ""), qd, sizeof qd);
-        sx_sh_quote(sx_json_str_or(sx_json_get(it, "url"), ""), qu, sizeof qu);
-        fprintf(sf, "curl -L -f -C - -A slynx/1.0 -o %s.part %s\nmv %s.part %s\n", qd, qu, qd, qd);
-    }
-    char qj[2100];
-    fprintf(sf, "rm -f %s\n", sx_sh_quote(jpath, qj, sizeof qj));
-    if (fclose(sf) == 0 && script) {
-        char *argv[] = { "sh", "-c", script, NULL };
-        sys_spawn(argv);                /* forks at once: the script can go after it */
-    }
-    free(script);
-    sx_json_free(job);
     char m[300];
+    if (!llama_download(f->repo[f->picked], urls, dests, sizes, n, m, sizeof m)) {
+        sys_dialog_status(f->d, m);
+        return;
+    }
     snprintf(m, sizeof m, ngettext("Downloading %d file, %.1f GB, into %.150s. It goes on when this window closes.",
                                    "Downloading %d files, %.1f GB, into %.150s. It goes on when this window closes.",
                                    (unsigned long) n), n, total / 1073741824.0, dest_dir);
@@ -1432,14 +1378,11 @@ static void build(SysForm *f)
         snprintf(found_server, sizeof found_server, "%s", _("not found: install llama.cpp, or choose it"));
     form_setting_path(f, N_("Models folder"), "ai", "models-dir", found_dir, "", 0);
     form_setting_path(f, N_("llama-server"), "ai", "llama-server", found_server, "", 1);
-    static const char *const IDLE[] = { "5", "10", "30", "60", "never" },
-                             *const IDLE_N[] = { N_("after 5 minutes"), N_("after 10 minutes"), N_("after 30 minutes"),
-                                                 N_("after an hour"), N_("never") };
-    form_setting_choice(f, N_("Stop a model nobody uses"), "ai", "idle-stop", IDLE, IDLE_N, 5, "10");
+    /* when one nobody uses stops: AI → Defaults (for every helper too) */
 }
 
 const SysPage page_models = {
-    .area = N_("AI"), .name = N_("Models"), .id = "ai/models",
+    .area = N_("AI"), .name = N_("Chat"), .id = "ai/chat",       /* "ai/models" before: main.c takes it too */
     .words = "models llm language llama gguf ollama launcher start stop huggingface lm studio llama-server folder",
     .about = "The language models on this machine.",
 

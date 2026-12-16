@@ -556,3 +556,101 @@ void md_free(MdLayout *l)
     free(l->ln);
     memset(l, 0, sizeof *l);
 }
+
+/* ---- sound tags: "[laughing]", "[calm, a bit slower]": for the voice (S2 Pro), not the eyes ---- */
+int md_sound_tag(const char *s, size_t n, size_t i)
+{
+    if (i >= n || s[i] != '[')
+        return 0;
+    size_t k = i + 1;
+    int letters = 0;
+    for (; k < n && k - i <= 60 && s[k] != ']'; k++) {
+        unsigned char c = (unsigned char) s[k];
+        if (c == 0xE2)
+            return 0;                   /* … – “ and the like: not a tag's */
+        if (c >= 0x80)
+            letters += c >= 0xC3;       /* a letter of another script (é, λ, я …) */
+        else if (isalpha(c))
+            letters++;
+        else if (!strchr(" ,-'", c))
+            return 0;                   /* digits ([1]), ( / : … */
+    }
+    if (k >= n || s[k] != ']' || letters < 2 || (k + 1 < n && s[k + 1] == '('))
+        return 0;                       /* a list's [x] or [ ], a link's [words](address) */
+    return (int) (k - i + 1);
+}
+
+/* [ … ] at s[i] that isn't a link's words: its length, 0 none (one line, 60 at most) */
+static int bracket(const char *s, size_t n, size_t i)
+{
+    if (i >= n || s[i] != '[')
+        return 0;
+    size_t k = i + 1;
+    while (k < n && k - i <= 60 && s[k] != ']' && s[k] != '[' && s[k] != '\n')
+        k++;
+    if (k >= n || s[k] != ']' || (k + 1 < n && s[k + 1] == '('))
+        return 0;
+    return (int) (k - i + 1);
+}
+
+enum { FOR_EYES, FOR_VOICE, FOR_VOICE_TAGS };
+
+/* the text without: (eyes) sound tags outside code; (voice) every [ … ] that isn't a link, its
+ * sound tags kept when it uses them (FOR_VOICE_TAGS), never in code */
+static char *without(const char *text, size_t len, int mode)
+{
+    char *out = malloc(len + 1);
+    if (!out)
+        return NULL;
+    size_t o = 0;
+    int code = 0, fence = 0;            /* inside `code` or a ``` block */
+    for (size_t i = 0; i < len;) {
+        if (text[i] == '`') {
+            size_t r = i;
+            while (r < len && text[r] == '`')
+                r++;
+            if (r - i >= 3)
+                fence = !fence;
+            else if (!fence)
+                code = !code;
+            memcpy(out + o, text + i, r - i);
+            o += r - i;
+            i = r;
+            continue;
+        }
+        if (text[i] == '\n')
+            code = 0;
+        int t = 0;
+        if (mode == FOR_EYES)
+            t = code || fence ? 0 : md_sound_tag(text, len, i);
+        else if ((t = bracket(text, len, i)) && mode == FOR_VOICE_TAGS && !code && !fence &&
+                 md_sound_tag(text, len, i))
+            t = 0;                      /* a sound tag it means: the voice hears it */
+        if (t) {
+            i += (size_t) t;
+            if (i < len && text[i] == ' ' && (!o || out[o - 1] == ' ' || out[o - 1] == '\n'))
+                i++;                    /* no double space where it was */
+            else if (i < len && strchr(".,!?;:", text[i]) && o && out[o - 1] == ' ')
+                o--;                    /* "back [laughing]." → "back." */
+            continue;
+        }
+        out[o++] = text[i++];
+    }
+    out[o] = 0;
+    return out;
+}
+
+char *md_drop_tags(const char *text, size_t len)
+{
+    return without(text, len, FOR_EYES);
+}
+
+char *md_voice_text(const char *text, int tags)
+{
+    char *raw = without(text, strlen(text), tags ? FOR_VOICE_TAGS : FOR_VOICE);
+    if (!raw)
+        return NULL;
+    char *plain = md_plain(raw);
+    free(raw);
+    return plain;
+}

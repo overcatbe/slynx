@@ -60,6 +60,9 @@ if [ -f etc/rc.d/rc.firewall ] && [ ! -L etc/rc.d/rc.firewall ] \
   sed -i 's/slynxsys-root/slynx-roothelper/g' etc/rc.d/rc.firewall
 fi
 
+if [ -x /usr/bin/update-mime-database ]; then
+  /usr/bin/update-mime-database usr/share/mime >/dev/null 2>&1
+fi
 if [ -x /usr/bin/update-desktop-database ]; then
   /usr/bin/update-desktop-database -q usr/share/applications >/dev/null 2>&1
 fi

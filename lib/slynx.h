@@ -463,6 +463,7 @@ SxWidget *sx_check_new(SxWindow *win, const char *text, int on);
 SxWidget *sx_radio_new(SxWindow *win, const char *text, int group, int on);   /* same group: one of them */
 SxWidget *sx_toggle_new(SxWindow *win, const char *text, int on);             /* a switch; get/set as a check */
 SxWidget *sx_fold_header_new(SxWindow *win, const char *text, int open);     /* ▸ an accordion's header */
+SxWidget *sx_fold_heading_new(SxWindow *win, const char *text, int open);    /* ▾ a section's heading, a line under it */
 int sx_check_get(SxWidget *w);
 void sx_check_set(SxWidget *w, int on);
 void sx_check_set_text(SxWidget *w, const char *text);

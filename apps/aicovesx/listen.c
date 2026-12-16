@@ -19,35 +19,12 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-static const char *const KIND[] = { "whisper", "listen", "stt", NULL };
 
-/* another machine's when the setting says so, else a running one here, else the first here, else
- * another machine's that has one */
+/* slynxsys's Defaults (Listen), else Auto: a running one here, else the first here, else another
+ * machine's (ai_helper) */
 static int find_listen(Tool *out)
 {
-    const char *from = sx_setting_get("ai", "listen-from");
-    if (from && *from && strcmp(from, "here"))
-        return remote_helper_tool_on(KIND, from, out);
-    static Tool t[TOOL_MAX];
-    int nt = tools_load(t, TOOL_MAX), first = -1, running = -1;
-    for (int i = 0; i < nt; i++) {
-        if (!*t[i].address)
-            continue;
-        int is = 0;
-        for (int k = 0; KIND[k] && !is; k++)
-            is = !strncmp(t[i].id, KIND[k], strlen(KIND[k]));
-        if (!is)
-            continue;
-        if (first < 0)
-            first = i;
-        if (running < 0 && tool_state(&t[i]) == TOOL_RUNNING)
-            running = i;
-    }
-    int k = running >= 0 ? running : first;
-    if (k < 0)
-        return remote_helper_tool(KIND, out);
-    *out = t[k];
-    return 1;
+    return ai_helper(TOOL_KIND_LISTEN, NULL, NULL, out);
 }
 
 static int answers(const char *base)
@@ -163,7 +140,8 @@ static void recorded(SxApp *app, int code, const char *out, void *data)
     wait_server(NULL, NULL);
 }
 
-int listen_begin(SxApp *app, ListenDone done, void *data, char *msg, int len)
+/* the speech server and the recording's file: 0 busy or none (msg says) */
+static int setup(SxApp *app, ListenDone done, void *data, char *msg, int len)
 {
     if (L.rec || L.ending) {
         snprintf(msg, (size_t) len, "%s", _("Still busy with the last one."));
@@ -189,21 +167,13 @@ int listen_begin(SxApp *app, ListenDone done, void *data, char *msg, int len)
     sx_mkdirs(dir, 0700);
     snprintf(L.wav, sizeof L.wav, "%s/listen.wav", dir);
     unlink(L.wav);
-    char *pw[] = { "pw-record", "--rate", "16000", "--channels", "1", "--format", "s16", L.wav, NULL };
-    char *ar[] = { "arecord", "-q", "-f", "S16_LE", "-r", "16000", "-c", "1", "-t", "wav", L.wav, NULL };
-    char **argv = have("pw-record") ? pw : have("arecord") ? ar : NULL;
-    if (!argv) {
-        snprintf(msg, (size_t) len, "%s", _("Nothing to record with: pw-record or arecord."));
-        return 0;
-    }
     L.ending = 0;
-    L.rec = sx_run_async(app, argv, NULL, NULL, SX_RUN_QUIET, recorded, NULL);
-    if (L.rec <= 0) {
-        L.rec = 0;
-        snprintf(msg, (size_t) len, "%s", _("The recording didn't start."));
-        return 0;
-    }
-    /* the server meanwhile, so it's there when you let go */
+    return 1;
+}
+
+/* the server, started when it isn't running (it has a while to come up) */
+static void server_up(void)
+{
     remote_tool_used(&L.tool);
     if (!answers(L.base)) {
         static Tool all[TOOL_MAX];
@@ -211,7 +181,59 @@ int listen_begin(SxApp *app, ListenDone done, void *data, char *msg, int len)
         char m[300];
         tool_start(all, na, &L.tool, m, sizeof m);
     }
+}
+
+int listen_begin(SxApp *app, ListenDone done, void *data, char *msg, int len)
+{
+    if (!setup(app, done, data, msg, len))
+        return 0;
+    L.rec = rec_start(app, L.wav, 16000, recorded, NULL, msg, len);
+    if (L.rec <= 0) {
+        L.rec = 0;
+        return 0;
+    }
+    server_up();                        /* meanwhile, so it's there when you let go */
     return 1;
+}
+
+int listen_file(SxApp *app, const char *path, ListenDone done, void *data, char *msg, int len)
+{
+    if (!setup(app, done, data, msg, len))
+        return 0;
+    char *argv[] = { "ffmpeg", "-v", "error", "-y", "-i", (char *) path, "-t", "30", "-ac", "1", "-ar", "16000",
+                     "-c:a", "pcm_s16le", L.wav, NULL };
+    if (sx_run(argv, NULL, NULL, SX_RUN_QUIET, NULL) != 0) {
+        unlink(L.wav);
+        snprintf(msg, (size_t) len, "%s", _("ffmpeg couldn't read it."));
+        return 0;
+    }
+    L.ending = 1;
+    L.waits = 0;
+    server_up();
+    wait_server(NULL, NULL);
+    return 1;
+}
+
+/* ---- recording (the microphone here, Voices' Record) ---- */
+pid_t rec_start(SxApp *app, const char *wav, int rate, SxRunDone ended, void *data, char *msg, int len)
+{
+    char r[16], file[1400];
+    snprintf(r, sizeof r, "%d", rate);
+    snprintf(file, sizeof file, "%s", wav);
+    char *pw[] = { "pw-record", "--rate", r, "--channels", "1", "--format", "s16", file, NULL };
+    char *ar[] = { "arecord", "-q", "-f", "S16_LE", "-r", r, "-c", "1", "-t", "wav", file, NULL };
+    char **argv = have("pw-record") ? pw : have("arecord") ? ar : NULL;
+    if (!argv) {
+        snprintf(msg, (size_t) len, "%s", _("Nothing to record with: pw-record or arecord."));
+        return 0;
+    }
+    unlink(file);
+    pid_t pid = sx_run_async(app, argv, NULL, NULL, SX_RUN_QUIET, ended, data);
+    if (pid <= 0) {
+        snprintf(msg, (size_t) len, "%s", _("The recording didn't start."));
+        return 0;
+    }
+    return pid;
 }
 
 /* sx_run_async's pid is the small process that waits for the program: the recorder is its child.
@@ -229,20 +251,42 @@ static pid_t recorder(pid_t m)
     return (pid_t) atoi(buf);
 }
 
+typedef struct {
+    SxApp *app;
+    pid_t rec;
+    int round;
+} Nudge;
+
 static void nudge(SxApp *app, void *data)
 {
     (void) app;
-    long round = (long) (intptr_t) data;
-    if (!L.rec)                     /* it ended: recorded() has it */
+    Nudge *n = data;
+    if (kill(n->rec, 0) != 0) {     /* it ended: its ended() has it */
+        free(n);
         return;
-    pid_t r = recorder(L.rec);
-    if (round == 0) {               /* SIGINT ignored (started from a script): SIGTERM closes it too */
+    }
+    pid_t r = recorder(n->rec);
+    if (n->round++ == 0) {          /* SIGINT ignored (started from a script): SIGTERM closes it too */
         if (r > 0)
             kill(r, SIGTERM);
-        sx_after(L.app, 1500, nudge, (void *) (intptr_t) 1);
+        sx_after(n->app, 1500, nudge, n);
     } else {
-        kill(-L.rec, SIGKILL);      /* it hangs: it and its waiter go */
+        kill(-n->rec, SIGKILL);     /* it hangs: it and its waiter go */
+        free(n);
     }
+}
+
+void rec_stop(SxApp *app, pid_t rec)
+{
+    if (rec <= 0)
+        return;
+    pid_t r = recorder(rec);
+    kill(r > 0 ? r : rec, SIGINT);  /* the recorder closes its file and ends: ended() goes on */
+    Nudge *n = calloc(1, sizeof *n);
+    if (!n)
+        return;
+    *n = (Nudge) { app, rec, 0 };
+    sx_after(app, 1500, nudge, n);
 }
 
 void listen_end(void)
@@ -250,9 +294,7 @@ void listen_end(void)
     if (!L.rec)
         return;
     L.ending = 1;
-    pid_t r = recorder(L.rec);
-    kill(r > 0 ? r : L.rec, SIGINT);   /* the recorder closes its file and ends: recorded() goes on */
-    sx_after(L.app, 1500, nudge, (void *) (intptr_t) 0);
+    rec_stop(L.app, L.rec);
 }
 
 int listen_busy(void) { return L.rec || L.ending; }

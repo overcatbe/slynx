@@ -61,7 +61,19 @@ int remote_problems(const char *host, char (*out)[300], int max);   /* what it s
 int remote_helper_tool(const char *const *prefixes, Tool *out);
 int remote_helper_tool_on(const char *const *prefixes, const char *host, Tool *out);   /* that machine's only */
 int remote_helper_hosts(const char *const *prefixes, char (*hosts)[64], int max);   /* the machines that have one */
-void remote_tool_used(const Tool *t);                       /* another machine's helper was used (its idle stop) */
+/* the helper of a kind (TOOL_KIND_*) to use: want (a persona's: "" none) or else the setting
+ * (ai_server_choice): a tool's id, "@host" that machine's; Auto ("", or the one chosen is gone):
+ * a running one here, else prefer ("a,b*": ids best first, * a start; NULL none), else the first
+ * here, else another machine's.
+ * 1 found */
+int ai_helper(int kind, const char *want, const char *prefer, Tool *out);
+const char *ai_server_key(int kind);            /* its setting in ~/.config/slynx/ai: "pictures-server" … */
+void ai_server_choice(int kind, char *out, size_t n);    /* the setting ("" Auto), or an old "-from" as "@host" */
+void remote_tool_used(const Tool *t);
+/* LoRAs on another machine: where its are (it says so when it's asked; a slynx from before: ~/loras),
+ * and an argv (sh -c) that puts a file there at a path: skipped when one of the same size is there */
+void remote_loras_dir(const char *host, char *out, size_t n);
+void remote_put_argv(const char *host, const char *local, const char *there, char *argv[8]);                       /* another machine's helper was used (its idle stop) */
 int remote_find(const char *host, const char *id, RemoteItem *out);  /* one machine's item, as last asked */
 int remote_runs(const RemoteItem *it);
 /* the model name the server behind this machine's model tunnel wants in a request ("" none: llama-server
