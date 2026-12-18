@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* slynxsaver: slynx's screensaver, in four kinds (--mode, else slynxsys → Programs → slynxsaver's):
+/* slynxsaver: slynx's screensaver, in five kinds (--mode, else slynxsys → Programs → slynxsaver's):
  *
  *   clock      the slynx clock: two cards, the hours and the minutes, that flip at every minute (the
  *              old card's top folds down over the new one), in the theme's colours, soft shadows under
@@ -8,6 +8,10 @@
  *              strokes, round ends), as big as the card lets them: not a font (a bitmap font,
  *              Terminus, can't be drawn big). 12 or 24 hours as the bar's clock (cal: 12-hours); in
  *              12 hours AM / PM small in the hours card's corner. No seconds
+ *   analog     a round face without numbers: 60 marks (the hours' bold), the hour and the minute hand
+ *              reaching a little past the middle, a round cap with a little light on it, soft shadows
+ *              under the face and the hands; an SVG made once a minute and drawn by slynx's own
+ *              renderer. The same colours as the clock's: --cards the face, --digits marks and hands
  *   logo       the slynx lynx (saver/lynx.svg: the logo's lynx without the word, its shape only) on black, the theme's colours 1, 2
  *              and 3 flowing through it as a gradient, drifting slowly over the screen so nothing
  *              burns in
@@ -74,6 +78,8 @@ typedef struct {
     SxImage *pic, *pic_old;             /* pictures: the one now and the one fading out */
     long long pic_at;                   /* when it began fading in */
     XftFont *ffont;                     /* fortune: the theme's font, big */
+    SxImage *face, *fshadow;            /* analog: the clock now and its hands' shadow */
+    int fmin;                           /* the minute (or second) they were made for, -1 none */
 } Mon;
 
 static SxApp *A;
@@ -90,7 +96,7 @@ static int DESK_ON;
 static char BG_ARG[16], CARDS_ARG[16], DIGITS_ARG[16];
 static char CMD[2048];                  /* --command: it draws, we only hold the window */
 static pid_t CMD_PID;
-enum { MODE_CLOCK, MODE_LOGO, MODE_PICTURES, MODE_FORTUNE };
+enum { MODE_CLOCK, MODE_LOGO, MODE_PICTURES, MODE_FORTUNE, MODE_ANALOG };
 static int MODE;
 static char MODE_ARG[16], FOLDER_ARG[1024], EVERY_ARG[16];
 static XftColor HARM[3];                /* the theme's three colours (the icons') */
@@ -190,6 +196,7 @@ static void colors(void)
                 best = contrast(cand[i], &CARD), DIGIT = *cand[i];
     }
     SMALL = mix(&DIGIT, &CARD, 0.3);
+
     XftColor black = { 0 };
     black.color.alpha = 0xffff;
     LINE = mix(&CARD, &black, 0.55);    /* the line through the middle: the card, darker */
@@ -288,6 +295,10 @@ static void mon_free(Mon *m)
         sx_image_free(m->pic_old);
     if (m->ffont)
         XftFontClose(A->dpy, m->ffont);
+    if (m->face)
+        sx_image_free(m->face);
+    if (m->fshadow)
+        sx_image_free(m->fshadow);
     *m = (Mon) { 0 };
 }
 
@@ -546,6 +557,160 @@ static void clock_paint(void)
     }
 }
 
+/* ---- analog: a face without numbers, an SVG made once a minute, drawn by slynx's renderer ---- */
+static void hex_of(const XftColor *c, char out[8])
+{
+    snprintf(out, 8, "#%02x%02x%02x", c->color.red >> 8, c->color.green >> 8, c->color.blue >> 8);
+}
+
+/* the clock at this time as an SVG (viewBox -100 … 100), its colours the clock's: the face the cards',
+ * marks, hands and cap the digits'; shadow: only the hands and the cap, in black */
+static char *analog_svg(const struct tm *tm, int shadow)
+{
+    char hands[8], face[8];
+    hex_of(&DIGIT, hands);
+    hex_of(&CARD, face);
+    char *out = NULL;
+    size_t len = 0;
+    FILE *f = open_memstream(&out, &len);
+    if (!f)
+        return NULL;
+    fprintf(f, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-100 -100 200 200\" width=\"200\" "
+               "height=\"200\">\n");
+    const char *ink = shadow ? "#000000" : hands;
+    if (!shadow)                        /* the face, then 60 marks, the hours' longer and bolder */
+        fprintf(f, "<circle cx=\"0\" cy=\"0\" r=\"100\" fill=\"%s\"/>\n", face);
+    if (!shadow)
+        for (int i = 0; i < 60; i++) {
+            int hour = i % 5 == 0;
+            double w = hour ? 3.4 : 1.3, l = hour ? 10.5 : 5.0;
+            fprintf(f, "<rect x=\"%.2f\" y=\"-93\" width=\"%.2f\" height=\"%.2f\" fill=\"%s\" "
+                       "transform=\"rotate(%d)\"/>\n", -w / 2, w, l, hands, i * 6);
+        }
+    double ha = (tm->tm_hour % 12 + tm->tm_min / 60.0) * 30, ma = tm->tm_min * 6;
+    fprintf(f, "<rect x=\"-2.6\" y=\"-50\" width=\"5.2\" height=\"62\" fill=\"%s\" transform=\"rotate(%.2f)\"/>\n",
+            ink, ha);
+    fprintf(f, "<rect x=\"-1.7\" y=\"-84\" width=\"3.4\" height=\"98\" fill=\"%s\" transform=\"rotate(%.2f)\"/>\n",
+            ink, ma);
+    fprintf(f, "<circle cx=\"0\" cy=\"0\" r=\"7\" fill=\"%s\"/>\n", shadow ? "#000000" : hands);
+    if (!shadow)                        /* a little light on the cap */
+        fprintf(f, "<circle cx=\"-1.6\" cy=\"-1.8\" r=\"3.2\" fill=\"#ffffff\" fill-opacity=\"0.35\"/>\n");
+    fputs("</svg>\n", f);
+    fclose(f);
+    return out;
+}
+
+/* svg drawn box pixels big (through a file of ours: slynx's renderer reads files) */
+static uint32_t *svg_draw(const char *svg, int box, int *w, int *h)
+{
+    char p[512];
+    const char *run = getenv("XDG_RUNTIME_DIR");
+    snprintf(p, sizeof p, "%s/slynxsaver-%d.svg", run && *run ? run : "/tmp", (int) getpid());
+    FILE *f = fopen(p, "we");
+    if (!f)
+        return NULL;
+    fputs(svg, f);
+    fclose(f);
+    uint32_t *px = sx_svg_pixels(p, box, NULL, w, h);
+    unlink(p);
+    return px;
+}
+
+/* a soft shadow: the alpha blurred (three box passes), a little see-through */
+static void soften(uint32_t *px, int w, int h, int r)
+{
+    unsigned char *a = malloc((size_t) w * h), *b = malloc((size_t) w * h);
+    if (!a || !b) {
+        free(a);
+        free(b);
+        return;
+    }
+    for (int i = 0; i < w * h; i++)
+        a[i] = (unsigned char) (px[i] >> 24);
+    for (int pass = 0; pass < 3; pass++) {
+        for (int y = 0; y < h; y++)     /* across */
+            for (int x = 0; x < w; x++) {
+                int s = 0, n = 0;
+                for (int k = -r; k <= r; k++)
+                    if (x + k >= 0 && x + k < w)
+                        s += a[y * w + x + k], n++;
+                b[y * w + x] = (unsigned char) (s / n);
+            }
+        for (int y = 0; y < h; y++)     /* down */
+            for (int x = 0; x < w; x++) {
+                int s = 0, n = 0;
+                for (int k = -r; k <= r; k++)
+                    if (y + k >= 0 && y + k < h)
+                        s += b[(y + k) * w + x], n++;
+                a[y * w + x] = (unsigned char) (s / n);
+            }
+    }
+    for (int i = 0; i < w * h; i++)
+        px[i] = (uint32_t) (a[i] * 45 / 100) << 24;     /* black, 45 % at the darkest */
+    free(a);
+    free(b);
+}
+
+/* the monitor's clock for now (made again when the minute changes) */
+static void analog_update(Mon *m)
+{
+    time_t now = time(NULL);
+    struct tm tm;
+    localtime_r(&now, &tm);
+    int key = tm.tm_hour * 60 + tm.tm_min;
+    if (m->face && m->fmin == key)
+        return;
+    int box = (m->w < m->h ? m->w : m->h) * 78 / 100;
+    if (box < 32)
+        return;
+    for (int s = 0; s < 2; s++) {
+        char *svg = analog_svg(&tm, s);
+        int w, h;
+        uint32_t *px = svg ? svg_draw(svg, box, &w, &h) : NULL;
+        free(svg);
+        if (!px)
+            continue;
+        if (s)
+            soften(px, w, h, box / 160 > 1 ? box / 160 : 1);
+        SxImage *im = sx_image_new(A, px, w, h);
+        free(px);
+        SxImage **slot = s ? &m->fshadow : &m->face;
+        if (*slot)
+            sx_image_free(*slot);
+        *slot = im;
+    }
+    m->fmin = key;
+}
+
+static void analog_paint(void)
+{
+    if (DESK_ON)
+        desktop_paint();
+    else
+        sx_fill(&FRAME, &SCREEN, 0, 0, WW, WH);
+    for (int i = 0; i < NM; i++) {
+        Mon *m = &M[i];
+        analog_update(m);
+        if (!m->face)
+            continue;
+        int x = m->x + (m->w - m->face->w) / 2, y = m->y + (m->h - m->face->h) / 2;
+        if (!m->shadow) {               /* under the face: the cards' soft shadow, round */
+            m->spread = m->face->w * 6 / 100 > 4 ? m->face->w * 6 / 100 : 4;
+            m->shadow = shadow_make(m->face->w, m->face->h, m->face->w / 2, m->spread);
+        }
+        if (m->shadow)
+            XRenderComposite(A->dpy, PictOpOver, m->shadow->pic, None, FRAME.pic, 0, 0, 0, 0, x - m->spread,
+                             y - m->spread + m->face->h * 3 / 100 + 1, (unsigned) m->shadow->w,
+                             (unsigned) m->shadow->h);
+        int drop = m->face->w / 90 + 1; /* the hands' shadow a little to the right and below */
+        if (m->fshadow)
+            XRenderComposite(A->dpy, PictOpOver, m->fshadow->pic, None, FRAME.pic, 0, 0, 0, 0, x + drop,
+                             y + drop * 3 / 2, (unsigned) m->fshadow->w, (unsigned) m->fshadow->h);
+        XRenderComposite(A->dpy, PictOpOver, m->face->pic, None, FRAME.pic, 0, 0, 0, 0, x, y, (unsigned) m->face->w,
+                         (unsigned) m->face->h);
+    }
+}
+
 /* ---- the slynx logo: its shape, the theme's colours flowing through it, drifting ---- */
 static XRenderColor flow(double p)     /* p along 1 → 2 → 3 → 1 (0 … 3) */
 {
@@ -796,6 +961,7 @@ static void paint(void)
     case MODE_LOGO: logo_paint(); break;
     case MODE_PICTURES: pictures_paint(); break;
     case MODE_FORTUNE: fortune_paint(); break;
+    case MODE_ANALOG: analog_paint(); break;
     default: clock_paint(); break;
     }
     sx_canvas_show(&FRAME, WIN);
@@ -850,6 +1016,10 @@ static void tick(SxApp *app, void *data)
         break;
     case MODE_FORTUNE:
         return;                         /* fortune_tick asks; the answer paints */
+    case MODE_ANALOG:                   /* just past the minute */
+        paint();
+        wait = (int) (60000 - now_ms() % 60000) + 5;
+        break;
     default:
         if (update(0) || flipping())
             paint();
@@ -936,7 +1106,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--every") && i + 1 < argc)
             snprintf(EVERY_ARG, sizeof EVERY_ARG, "%s", argv[++i]);
         else {
-            fprintf(stderr, "usage: slynxsaver [--window-id ID | --command CMD] [--mode clock|logo|pictures|fortune]\n"
+            fprintf(stderr, "usage: slynxsaver [--window-id ID | --command CMD] [--mode clock|analog|logo|pictures|fortune]\n"
                             "                  [--background theme|desktop] [--cards surface|1|2|3]\n"
                             "                  [--digits auto|text|background|1|2|3] [--folder DIR] [--every SECONDS]\n");
             return 2;
@@ -951,14 +1121,15 @@ int main(int argc, char **argv)
     A->on_other = on_x;
     const char *mode = *MODE_ARG ? MODE_ARG : sx_setting_get("saver", "kind");
     MODE = !mode ? MODE_CLOCK : !strcmp(mode, "logo") ? MODE_LOGO : !strcmp(mode, "pictures") ? MODE_PICTURES
-         : !strcmp(mode, "fortune") ? MODE_FORTUNE : MODE_CLOCK;
+         : !strcmp(mode, "fortune") ? MODE_FORTUNE : !strcmp(mode, "analog") ? MODE_ANALOG : MODE_CLOCK;
+
     const char *ev = *EVERY_ARG ? EVERY_ARG : sx_setting_get("saver", "every");
     EVERY = ev ? atoi(ev) : 30;
     if (EVERY < 5)
         EVERY = 30;
     H12 = hours12();
     colors();
-    if (DESK_ON && MODE == MODE_CLOCK)
+    if (DESK_ON && (MODE == MODE_CLOCK || MODE == MODE_ANALOG))
         desk_picture();
     if (given) {
         WIN = given;

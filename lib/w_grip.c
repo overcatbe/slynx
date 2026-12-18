@@ -19,11 +19,14 @@ typedef struct {
     int dragging;                       /* a press that's a drag (not the second of a double click) */
     struct timeval last;                /* the press before: a double click? */
     Cursor arrows;
+    int shown;                          /* its arrows are the window's pointer now */
     void (*on_drag)(SxWidget *w, int moved, int phase, void *data);
     void *drag_data;
     SxCallback on_double;
     void *double_data;
 } Grip;
+
+static const SxClass GRIP;
 
 static void paint(SxWidget *w, SxCanvas *c)
 {
@@ -31,10 +34,12 @@ static void paint(SxWidget *w, SxCanvas *c)
     SxApp *a = w->win->app;
     if (!g->arrows)
         g->arrows = XCreateFontCursor(a->dpy, g->standing ? XC_sb_h_double_arrow : XC_sb_v_double_arrow);
-    if (w->hover || w->pressed)         /* the pointer shows which way it goes */
+    int show = w->hover || w->pressed;
+    if (show)                           /* the pointer shows which way it goes */
         XDefineCursor(a->dpy, w->win->win, g->arrows);
-    else
-        XUndefineCursor(a->dpy, w->win->win);
+    else if (g->shown && !(w->win->hover && w->win->hover->cls == &GRIP))
+        XUndefineCursor(a->dpy, w->win->win);   /* only its own, and not another grip's */
+    g->shown = show;
     const XftColor *ink = w->hover || w->pressed ? &a->theme.accent : &a->theme.border;
     int len = sx_px(a, 36), thick = sx_px(a, 3);
     if (g->standing)

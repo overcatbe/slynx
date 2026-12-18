@@ -113,7 +113,7 @@ fi
         (sleep 2; notify-send "New services blocked" \
             "$new_services D-Bus service(s) came with a package and can't be started until you tick them: slynxsys → System → Startup → On demand") &
     fi
-    "$BIN/slynx-power" &                            # idle, lid, power key, battery (System → power)
+    "$BIN/slynx-power" --login &                    # idle, lid, power key, battery (System → power)
     # the bars (Programs → slynxbar): bar 1 unless switched off, bars 2 … 4 when switched on
     if ! grep -qsE '^show *= *(no|off|false|0) *$' "${XDG_CONFIG_HOME:-$HOME/.config}/slynx/bar"; then
         "$BIN/slynxbar" --bar 1 &

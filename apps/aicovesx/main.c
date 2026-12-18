@@ -48,8 +48,6 @@
 #include <time.h>
 #include <fcntl.h>
 #include <unistd.h>
-#include <sys/socket.h>
-#include <sys/un.h>
 
 static struct {
     SxApp *app;
@@ -77,7 +75,7 @@ static struct {
     int chosen;                     /* a persona has been chosen (at the start: nobody) */
     char (*files)[CHAT_FILE];       /* each persona's chat: its file in chats/ ("" not saved yet) */
     int *tools;                     /* each persona's chat: the tools it may use (TOOL_*) */
-    SxWidget *tool_btn[4];          /* Web, Pictures, Voice, Thinking: lit when on (for the chat shown) */
+    SxWidget *tool_btn[4];          /* Web/links, Pictures, Voice, Thinking: lit when on (for the chat shown) */
     SxWidget *len_drop, *style_drop;    /* the chat's length and style ("Length", "Style": as set) */
     /* where Pictures and Voice are made: here, or one of your other machines (Settings → Machines);
      * shown beside their switch only when there's a choice */
@@ -101,11 +99,16 @@ static struct {
     int text_gap;                   /* a new round after tools: its words a paragraph of their own */
     size_t round_from;              /* where this round's words start in the answer (a round's own words
                                      * go back with its tool calls, never the earlier rounds' again) */
-    /* the chat's switches, yes or no for each message: Web searched before the answer, a Picture made
-     * after it, then the Voice (each by AIcoveSX itself, never left to the model to decide) */
-    char *web_ctx;                  /* this answer's search results, added to your message; NULL none */
-    char *web_q, *web_res;          /* …what was searched and what came (its "made") */
+    /* the chat's switches, yes or no for each message: a Picture made after the answer, then the Voice
+     * (by AIcoveSX itself, never left to the model to decide); Web/links: the links in your message
+     * opened first, then the model searches and opens pages as it likes (one that can't call tools
+     * gets a search of your message when there's no link in it) */
+    char *web_ctx;                  /* what was read before this answer, added to your message; NULL none */
+    SxJson *web_log;                /* this answer's searches and pages, with what came (its "made") */
     int web_for;                    /* whose answer they are for, -1 none */
+    char web_links[8][2000];        /* your message's links, opened one after the other */
+    int web_n, web_i;
+    int no_calls;                   /* the running model can't call tools (/props, or its server said so) */
     Stream *pic_stream;             /* the picture's description being written, NULL none */
     char *pic_text;                 /* what came of it so far */
     char *pic_desc;                 /* the description sent to be painted (the picture's "made") */
@@ -154,6 +157,7 @@ static struct {
 } A;
 
 static void show_bar(int open);
+static void chat_marked(SxWidget *w, void *d);
 
 /* ---- an icon alone (the general bar): no frame, a soft square under it on hover, a tip ---- */
 /* the size buttons draw their icons at (the font's height and 2), so they look the same */
@@ -681,15 +685,17 @@ static void sofar_update(int who);
 static void drop_answer(int button, const char *text, int ticked, void *d);
 static int index_of(const char *id);
 
-/* llama-server's /props: how big its context is */
+/* llama-server's /props: how big its context is, and whether its model can call tools */
 static void props_done(SxApp *app, int code, const char *out, void *data)
 {
     (void) app;
     (void) data;
     SxJson *j = code == 0 ? sx_json_parse(out, (size_t) -1, NULL) : NULL;
     long n = sx_json_int(sx_json_get(sx_json_get(j, "default_generation_settings"), "n_ctx"), 0);
-    sx_json_free(j);
     A.n_ctx = n > 0 ? (int) n : 0;
+    if (!sx_json_bool(sx_json_get(sx_json_get(j, "chat_template_caps"), "supports_tool_calls"), 1))
+        A.no_calls = 1;             /* older servers don't say: it can, until one refuses (on_done) */
+    sx_json_free(j);
 }
 
 static void end_answer(const char *error);
@@ -712,6 +718,7 @@ static void models_done(SxApp *app, int code, const char *out, void *data)
     if (strcmp(asked, A.running)) {
         snprintf(asked, sizeof asked, "%s", A.running);
         A.n_ctx = 0;
+        A.no_calls = 0;
         if (*A.running) {
             char *argv[] = { "curl", "-s", "--max-time", "2", (char *) ai_url("/props"), NULL };
             sx_run_async(A.app, argv, NULL, NULL, SX_RUN_QUIET, props_done, NULL);
@@ -1235,6 +1242,9 @@ static void voice_after(int who, int i);
 static void picture_busy(int on);
 static void chat_folder(int who, char *out, size_t n);
 static void tool_round(void);
+static void answer_go(int who);
+static SxJson *json_copy(SxJson *j);
+static void answer_now(int who);
 
 static void on_tool_calls(const char *calls, void *data)
 {
@@ -1252,7 +1262,40 @@ static void on_done(const char *error, void *data)
         tool_round();
         return;
     }
+    /* a server started without its model's own template takes no tools: Web the plain way then */
+    if (error && strstr(error, "--jinja") && !A.no_calls && !A.rounds && !A.stopped &&
+        (A.tools[A.stream_of] & TOOL_WEB)) {
+        A.no_calls = 1;
+        chat_remove(A.chats[A.stream_of], A.answer);
+        if (A.web_log)                  /* your link is read already */
+            answer_go(A.stream_of);
+        else
+            answer_now(A.stream_of);
+        return;
+    }
     end_answer(error);
+}
+
+/* what was read for an answer, gone */
+static void web_forget(void)
+{
+    free(A.web_ctx);
+    A.web_ctx = NULL;
+    sx_json_free(A.web_log);
+    A.web_log = NULL;
+    A.web_for = -1;
+    A.web_n = A.web_i = 0;
+}
+
+/* a search or a page into this answer's list: kind "query" or "page", what it was, what came */
+static void web_keep(const char *kind, const char *what, const char *found)
+{
+    SxJson *w = sx_json_new_object();
+    sx_json_set(w, kind, sx_json_new_string(what ? what : ""));
+    sx_json_set(w, "found", sx_json_new_string(found ? found : ""));
+    if (!A.web_log)
+        A.web_log = sx_json_new_array();
+    sx_json_push(A.web_log, w);
 }
 
 /* the answer is over: tidy up, save, Send again */
@@ -1297,12 +1340,7 @@ static void end_answer(const char *error)
         if (!A.badge_timer)
             A.badge_timer = sx_after(A.app, 300, badge_watch, NULL);
     }
-    free(A.web_ctx);                /* its search results: this answer's only */
-    A.web_ctx = NULL;
-    free(A.web_q);
-    free(A.web_res);
-    A.web_q = A.web_res = NULL;
-    A.web_for = -1;
+    web_forget();                   /* what it read: this answer's only */
     int said = !error && !stopped && A.stream_of >= 0 && A.stream_of < A.np && A.answer < chat_count(chat) &&
                chat_who(chat, A.answer) == CHAT_MODEL && *chat_text(chat, A.answer);
     show_chosen();
@@ -2020,8 +2058,8 @@ static void mw_open(int who, SxWidget *chat, int i, int tab)
         snprintf(seed, sizeof seed, "%ld", was);
     MW.seed = sx_entry_new(win, seed, _("new dice"));
     sx_entry_digits(MW.seed, 1);
-    SxWidget *dice = sx_button_new(win, "🎲", SX_BUTTON_NORMAL);
-    sx_widget_tip(dice, _("Another throw of the dice: a new seed"));
+    SxWidget *dice = sx_button_new(win, "", SX_BUTTON_NORMAL);
+    sx_button_set_icon(dice, "media-playlist-shuffle", N_("A new seed"));     /* slynx's own, as in Appearance */
     sx_widget_on_change(dice, mw_dice, NULL);
     SxWidget *speak = sx_button_new(win, _("Speak"), SX_BUTTON_ACCENT);
     sx_widget_on_change(speak, mw_speak, NULL);
@@ -2355,6 +2393,16 @@ static void tool_done(char *result, const char *note, const char *picture, void 
 {
     (void) data;
     SxWidget *chat = A.chats[A.stream_of];
+    SxJson *asked = sx_json_get(sx_json_at(A.queue, A.qi), "function");
+    const char *tool = sx_json_str(sx_json_get(asked, "name"));
+    if (aitools_is_web(tool) && (A.tools[A.stream_of] & TOOL_WEB)) {    /* kept with the answer */
+        const char *args = sx_json_str(sx_json_get(asked, "arguments"));
+        SxJson *a = sx_json_parse(args ? args : "{}", (size_t) -1, NULL);
+        int page = !strcmp(tool, "read_web_page");
+        web_keep(page ? "page" : "query", sx_json_str(sx_json_get(a, page ? "url" : "query")), result);
+        sx_json_free(a);
+        made_put(chat, A.answer, "search", json_copy(A.web_log));
+    }
     if (note && *note) {
         chat_add(chat, CHAT_INFO, note);
         tell("%s", note);
@@ -2476,6 +2524,13 @@ static void next_call(void)
             tool_done(result, note, NULL, NULL);
             free(note);
             return;
+        }
+        if (aitools_is_web(name)) {
+            if (!(A.tools[A.stream_of] & TOOL_WEB)) {   /* never offered: off is off */
+                tool_done(strdup("The web is switched off."), NULL, NULL, NULL);
+                return;
+            }
+            tell(_("%s: on the web …"), A.p[A.stream_of].name);
         }
         A.call_paints = name && !strcmp(name, "make_picture");
         if (A.call_paints)
@@ -2931,15 +2986,15 @@ static void join_content(SxJson *msg, SxJson *add)
     sx_json_set(msg, "content", parts);
 }
 
-/* the tools that go along: files, machines, knowledge (when it's looked up); NULL none. Web and Pictures
- * aren't the model's to choose: on, AIcoveSX searches before the answer and paints after it.
+/* the tools that go along: files, machines, knowledge (when it's looked up), web (its switch on); NULL
+ * none. Pictures aren't the model's to choose: on, AIcoveSX paints after the answer.
  * prompt_for first: it says whether knowledge is looked up */
 static SxJson *tools_for(int who)
 {
     /* as AIcove: the file tools (its "files:"), knowledge (when looked up), then web, pictures, voice */
     SxJson *defs = files_tools(A.p[who].files), *parts[3] = { machines_tools(A.p[who].machines, A.p[who].machine_commands),
                                                               A.look_up ? knowledge_tools() : NULL,
-                                                              NULL };   /* web, pictures: done by AIcoveSX */
+                                                              A.no_calls ? NULL : aitools_defs(A.tools[who] & TOOL_WEB) };
     for (int k = 0; k < 3; k++) {
         if (!parts[k])
             continue;
@@ -3018,7 +3073,7 @@ static char *request_for(int who)
         sx_json_set(m, "content", content);
         sx_json_push(msgs, m);
     }
-    if (A.web_ctx && who == A.web_for)     /* Web on: what the search found, with your message */
+    if (A.web_ctx && who == A.web_for)     /* Web on: what was read first, with your message */
         for (int i = (int) sx_json_len(msgs) - 1; i >= 0; i--) {
             SxJson *m = sx_json_at(msgs, (size_t) i);
             const char *role = sx_json_str(sx_json_get(m, "role"));
@@ -3287,6 +3342,7 @@ static void send_message(void)
     if (A.tooling) {                /* a tool runs: the answer ends when it's back */
         A.cancel = 1;
         machines_stop();            /* a command on a machine: ended now */
+        aitools_stop();             /* a page, a search */
         lc_cancel();                /* and the tools being summed up */
         tell("%s", _("Stopping …"));
         return;
@@ -3519,56 +3575,97 @@ static void drop_answer(int button, const char *text, int ticked, void *d)
     measure(1);
 }
 
-static void answer_go(int who);
+/* ---- Web on, before the answer: the links in your message opened (aitools.c), what they say goes
+ * with it. Without one a model that can call tools starts at once and searches as it likes; for one
+ * that can't your message is searched ---- */
+static void web_next(int who);
 
-/* Web on: what you wrote searched first (AIcoveSX's own call, aitools.c), the results with your message */
-static void web_found(char *result, const char *note, const char *picture, void *data)
+static void web_first(char *result, const char *note, const char *picture, void *data)
 {
     (void) picture;
-    int who = (int) (intptr_t) data;
-    if (who < 0 || who >= A.np)
+    int who = (int) (intptr_t) data, page = A.web_n > 0;
+    A.tooling = 0;
+    if (who < 0 || who >= A.np) {
+        free(result);
+        web_forget();
+        set_busy(0);
         return;
-    if (note && *note)
+    }
+    if (note && *note) {
         chat_add(A.chats[who], CHAT_INFO, note);
-    free(A.web_ctx);
-    A.web_ctx = NULL;
-    if (result && *result && asprintf(&A.web_ctx, "\n\n[What a web search for this found:]\n%s", result) < 0)
-        A.web_ctx = NULL;
-    free(A.web_res);
-    A.web_res = result && *result ? strdup(result) : NULL;
-    A.web_for = who;
+        tell("%s", note);
+    }
+    if (A.cancel) {                 /* Stop meanwhile: no answer, your message stays */
+        A.cancel = 0;
+        free(result);
+        web_forget();
+        tell("%s", _("Stopped"));
+        set_busy(0);
+        measure(1);
+        return;
+    }
+    if (result && *result) {
+        char *more = NULL;
+        if (asprintf(&more, "%s\n\n%s%s", A.web_ctx ? A.web_ctx : "",
+                     page ? "" : "[What a web search for this found:]\n", result) >= 0) {
+            free(A.web_ctx);
+            A.web_ctx = more;
+        }
+    }
+    if (page)                       /* a search: kept as it was asked for (web_search) */
+        web_keep("page", A.web_links[A.web_i], result);
+    else
+        web_keep("query", A.web_links[0], result);
     free(result);
+    A.web_i++;
+    /* the next one while there's room: a page is about a third as many tokens as characters (the model
+     * can open the rest itself) */
+    if (page && A.web_i < A.web_n && strlen(A.web_ctx ? A.web_ctx : "") < (size_t) (A.n_ctx > 0 ? A.n_ctx : 8192)) {
+        web_next(who);
+        return;
+    }
     answer_go(who);
+}
+
+/* one call of AIcoveSX's own: web_links[web_i], a page or (web_n 0) what to search */
+static void web_next(int who)
+{
+    int page = A.web_n > 0;
+    SxJson *a = sx_json_new_object();
+    sx_json_set(a, page ? "url" : "query", sx_json_new_string(A.web_links[A.web_i]));
+    char *args = sx_json_write(a, 0), where[1300];
+    sx_json_free(a);
+    chat_folder(who, where, sizeof where);
+    A.web_for = A.stream_of = who;
+    snprintf(A.stream_id, sizeof A.stream_id, "%s", A.p[who].id);
+    A.cancel = 0;
+    A.tooling = 1;                  /* Send says Stop */
+    tell(page ? _("%s: opening your link …") : _("%s: searching the web first …"), A.p[who].name);
+    set_busy(1);
+    aitools_run(A.app, A.p[who].dir, where, A.p[who].lora, page ? "read_web_page" : "web_search", args ? args : "{}",
+                web_first, (void *) (intptr_t) who);
+    free(args);
 }
 
 static void answer_now(int who)
 {
     SxWidget *chat = A.chats[who];
-    free(A.web_ctx);
-    A.web_ctx = NULL;
-    A.web_for = -1;
+    web_forget();
     int you = chat_count(chat) - 1;
     while (you >= 0 && chat_who(chat, you) != CHAT_YOU)
         you--;
     if ((A.tools[who] & TOOL_WEB) && you >= 0 && *chat_text(chat, you)) {
-        SxJson *a = sx_json_new_object();
-        char q[400];                    /* the first words of yours: a search, not a page */
-        snprintf(q, sizeof q, "%.390s", chat_text(chat, you));
-        for (char *c = q; *c; c++)
-            if (*c == '\n')
-                *c = ' ';
-        sx_json_set(a, "query", sx_json_new_string(q));
-        free(A.web_q);
-        A.web_q = strdup(q);
-        char *args = sx_json_write(a, 0), where[1300];
-        sx_json_free(a);
-        chat_folder(who, where, sizeof where);
-        tell(_("%s: searching the web first …"), A.p[who].name);
-        set_busy(1);
-        aitools_run(A.app, A.p[who].dir, where, A.p[who].lora, "web_search", args ? args : "{}", web_found,
-                    (void *) (intptr_t) who);
-        free(args);
-        return;
+        A.web_n = aitools_links(chat_text(chat, you), A.web_links, (int) (sizeof A.web_links / sizeof A.web_links[0]));
+        if (!A.web_n && A.no_calls) {   /* the first words of yours: a search, not a page */
+            snprintf(A.web_links[0], sizeof A.web_links[0], "%.390s", chat_text(chat, you));
+            for (char *c = A.web_links[0]; *c; c++)
+                if (*c == '\n')
+                    *c = ' ';
+        }
+        if (A.web_n || A.no_calls) {
+            web_next(who);
+            return;
+        }
     }
     answer_go(who);
 }
@@ -3588,12 +3685,8 @@ static void answer_go(int who)
         if (A.tools[who] & (1 << b))
             sx_json_push(on, sx_json_new_string(ON[b]));
     made_put(chat, A.answer, "on", on);
-    if (A.web_for == who && A.web_q) {  /* and what the web gave it */
-        SxJson *w = sx_json_new_object();
-        sx_json_set(w, "query", sx_json_new_string(A.web_q));
-        sx_json_set(w, "found", sx_json_new_string(A.web_res ? A.web_res : ""));
-        made_put(chat, A.answer, "search", w);
-    }
+    if (A.web_for == who && A.web_log)  /* and what the web gave it, in order */
+        made_put(chat, A.answer, "search", json_copy(A.web_log));
     static const StreamCalls calls = { on_piece, on_thinking, on_done, on_stats, on_tool_calls, NULL };
     A.rounds = A.tooling = A.cancel = A.resume = 0;
     A.answer_model = running_index();
@@ -3812,6 +3905,7 @@ static void stopall_clicked(SxWidget *w, void *d)
     if (A.tooling) {
         A.cancel = 1;
         machines_stop();
+        aitools_stop();
         lc_cancel();
     }
     A.start_next = -1;
@@ -3846,7 +3940,7 @@ static void tool_clicked(SxWidget *w, void *d)
     else
         A.tools[A.cur] &= ~(1 << k);
     save_settings();
-    static const char *const NAMES[] = { N_("Web"), N_("Pictures"), N_("Voice"), N_("Thinking") };
+    static const char *const NAMES[] = { N_("Web/links"), N_("Pictures"), N_("Voice"), N_("Thinking") };
     tell(((Pill *) w)->on ? _("%s on for this chat") : _("%s off for this chat"), _(NAMES[(int) (intptr_t) d]));
 }
 
@@ -4118,6 +4212,7 @@ static void reload(const char *select)
         chat_hide_tags(chats[i], np[i].sound_tags);
         chat_on_picture(chats[i], picture_icon, NULL);
         chat_on_action(chats[i], msg_action, NULL);
+        sx_widget_on_change(chats[i], chat_marked, NULL);
         chat_on_remember(chats[i], remember, NULL);
         sx_widget_show(chats[i], 0);
     }
@@ -4452,9 +4547,24 @@ static void list_menu(SxWidget *w, int row, void *d)
 }
 
 /* ---- the window ---- */
+/* words marked in the chat: they're the selection now, not the message field's; its cursor stays there */
+static void chat_marked(SxWidget *w, void *d)
+{
+    (void) w, (void) d;
+    size_t from, to;
+    if (sx_textbox_selection(A.input, &from, &to))
+        sx_textbox_select_bytes(A.input, to, to);
+    sx_window_focus(A.win, A.input);
+}
+
 static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
 {
     (void) d;
+    size_t from, to;
+    if ((state & ControlMask) && (ks == XK_c || ks == XK_C || ks == XK_Insert) && A.np && A.chosen &&
+        (!w->focus || (w->focus == A.input && !sx_textbox_selection(A.input, &from, &to))) &&
+        chat_copy_marked(A.chats[A.cur]))
+        return 1;
     if ((state & ControlMask) && (ks == XK_v || ks == XK_V) && w->focus == A.input && A.np && A.chosen) {
         sx_clip_get_image(A.app, pasted_image, NULL);   /* a picture pasted goes with the message */
         return 1;
@@ -4472,6 +4582,7 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
     if (ks == XK_Escape && A.tooling) {
         A.cancel = 1;
         machines_stop();
+        aitools_stop();
         lc_cancel();
         return 1;
     }
@@ -4663,30 +4774,6 @@ static void paint(SxWindow *w, SxCanvas *c, void *d)
  * The one that runs listens on $XDG_RUNTIME_DIR/aicovesx.sock; a second one only hands the line
  * over and is gone. slynxvoice tells it there of a persona's voice renamed, added or gone
  * ("voice\t<persona folder>\t<was>\t<now>", voices.c): its persona window and list follow. */
-static void sock_path(char *out, size_t n)
-{
-    const char *run = getenv("XDG_RUNTIME_DIR");
-    if (run && *run)
-        snprintf(out, n, "%s/aicovesx.sock", run);
-    else
-        snprintf(out, n, "/tmp/aicovesx-%u.sock", (unsigned) getuid());
-}
-
-static int hand_over(const char *what)     /* 1: the running one has it */
-{
-    struct sockaddr_un a = { .sun_family = AF_UNIX };
-    sock_path(a.sun_path, sizeof a.sun_path);
-    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    if (fd < 0)
-        return 0;
-    int ok = connect(fd, (struct sockaddr *) &a, sizeof a) == 0;
-    if (ok) {
-        size_t k = strlen(what);
-        ok = write(fd, what, k) == (ssize_t) k && write(fd, "\n", 1) == 1;
-    }
-    close(fd);
-    return ok;
-}
 
 /* a chat's name after "persona/": "<when>/chat.json", nothing that climbs out */
 static int chat_name_ok(const char *name)
@@ -4708,21 +4795,8 @@ static void open_line(const char *line)     /* "persona/<when>/chat.json" */
     sx_window_present(A.win);
 }
 
-static void sock_ready(SxApp *app, void *data)
+static void asked(char *line)
 {
-    (void) app;
-    int lfd = (int) (intptr_t) data;
-    int fd = accept4(lfd, NULL, NULL, SOCK_CLOEXEC);
-    if (fd < 0)
-        return;
-    struct timeval tv = { 1, 0 };                   /* a line, at once; never waited for long */
-    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
-    char line[1400];
-    ssize_t k = read(fd, line, sizeof line - 1);
-    close(fd);
-    if (k <= 0)
-        return;
-    line[k] = 0;
     if (!strncmp(line, "voice\t", 6)) {    /* slynxvoice: "voice\t<persona folder>\t<was>\t<now>" */
         char *pdir = line + 6, *was = strchr(pdir, '\t'), *now = was ? strchr(was + 1, '\t') : NULL;
         if (!now)
@@ -4738,25 +4812,6 @@ static void sock_ready(SxApp *app, void *data)
         return;
     }
     open_line(line);
-}
-
-static void listen_for_opens(void)
-{
-    struct sockaddr_un a = { .sun_family = AF_UNIX };
-    sock_path(a.sun_path, sizeof a.sun_path);
-    int probe = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    if (probe >= 0 && connect(probe, (struct sockaddr *) &a, sizeof a) == 0) {
-        close(probe);                   /* another AIcoveSX listens: it keeps doing it */
-        return;
-    }
-    if (probe >= 0)
-        close(probe);
-    unlink(a.sun_path);                 /* one left behind */
-    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    if (fd < 0)
-        return;
-    if (bind(fd, (struct sockaddr *) &a, sizeof a) || listen(fd, 4) || !sx_watch(A.app, fd, sock_ready, (void *) (intptr_t) fd))
-        close(fd);
 }
 
 /* ---- for the Writing window (app.h) ---- */
@@ -4847,7 +4902,7 @@ int main(int argc, char **argv)
     }
     const char *open_this = NULL;
     if (argc > 2 && !strcmp(argv[1], "--open")) {   /* a chat: to the AIcoveSX that runs, else here */
-        if (hand_over(argv[2]))
+        if (sx_one_ask("aicovesx", argv[2]))
             return 0;
         open_this = argv[2];
     }
@@ -4953,6 +5008,7 @@ int main(int argc, char **argv)
         chat_hide_tags(A.chats[i], A.p[i].sound_tags);
         chat_on_picture(A.chats[i], picture_icon, NULL);
         chat_on_action(A.chats[i], msg_action, NULL);
+        sx_widget_on_change(A.chats[i], chat_marked, NULL);
         chat_on_remember(A.chats[i], remember, NULL);
         sx_widget_show(A.chats[i], 0);     /* shown once its persona is chosen */
     }
@@ -4961,7 +5017,7 @@ int main(int argc, char **argv)
     sx_textbox_wrap(A.input, 1);    /* long messages go on in the next row */
     sx_widget_on_change(A.input, input_changed, NULL);
     A.send = sx_button_new(A.win, _("Send"), SX_BUTTON_ACCENT);
-    const char *tnames[4] = { _("Web"), _("Pictures"), _("Voice"), _("Thinking") };
+    const char *tnames[4] = { _("Web/links"), _("Pictures"), _("Voice"), _("Thinking") };
     for (int k = 0; k < 4; k++) {
         A.tool_btn[k] = pill_new(A.win, tnames[k]);
         sx_widget_on_change(A.tool_btn[k], tool_clicked, (void *) (intptr_t) k);
@@ -5008,7 +5064,7 @@ int main(int argc, char **argv)
     sx_window_relayout(A.win);
     sx_window_focus(A.win, A.input);
     check_model();
-    listen_for_opens();
+    sx_one_listen(A.app, "aicovesx", asked);
     if (open_this)
         open_line(open_this);
     sx_main(A.app);

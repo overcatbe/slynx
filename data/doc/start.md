@@ -1,8 +1,8 @@
 # Getting started
 
 slynx is a desktop for X11: a window manager, a menu, a terminal, an editor and one settings
-program, all in one look. It stays out of your way: no panels, no icons on the desktop, nothing
-running that you didn't ask for.
+program, all in one look. It stays out of your way: no icons on the desktop, a bar that
+hides, nothing running that you didn't ask for.
 
 ## Starting slynx
 
@@ -16,14 +16,15 @@ LightDM), pick **slynx** in its list of sessions.
 
 The desktop is empty on purpose. Two things open everything:
 
-- **Super** (the Windows key), tapped alone: **slynxcontrol** comes up in the middle of the screen.
-  Type to search programs and windows, Enter takes the first. It also shows your open windows,
-  your pinned programs, the clock, battery, sound, network, recent notifications and the tray.
-  Super again, Esc or a click beside it closes it.
-- **A right click on the empty desktop**: the **menu**. Your programs by category, Open terminal
-  here, Create folder / file, Lock screen, Suspend, Log out, Restart, Shut down.
+- **Super** (the Windows key), tapped alone: **slynxcontrol** takes the whole screen. Your pinned
+  programs, **All apps**, every open window as a live picture, the clock, battery, sound, network,
+  the latest notifications and the tray. Super again, Esc or a click on empty space closes it.
+- **A right click on the empty desktop**: the **menu**. Your programs by category, then two
+  flyouts: **Tools** (Run, a terminal here, Create folder / file) and **Session** (Lock, Suspend,
+  Log out, Restart, Shut down).
 
-If you'd like a bar anyway (or up to four, at any edge), switch on **slynxbar** in [slynxsys → Programs → slynxbar](page:desktop/programs/slynxbar). A click on its clock shows the month.
+**slynxbar** waits hidden at the bottom edge: move the mouse there. Keep it in sight, add more (up
+to four, one at each edge) or switch it off in [slynxsys → Programs → slynxbar](page:desktop/programs/slynxbar). A click on its clock shows the month.
 
 ## Windows
 

@@ -12,6 +12,7 @@
  * Import takes pasted text, an HTML file (an AO3 download, a saved page) or a PDF (through
  * pdftotext), turns it into Markdown and splits it into chapters at their headings. */
 #define _GNU_SOURCE
+#include "buf.h"
 #include "writing.h"
 #include "persona.h"
 #include <dirent.h>
@@ -31,45 +32,6 @@ const char *const WR_SPLITS[4] = { N_("Chapter headings"), N_("Markdown headings
                                    N_("Lines that start with…"), N_("Don't split") };
 
 /* ---- text ---- */
-typedef struct {
-    char *s;
-    size_t len, cap;
-} Buf;
-
-static void put(Buf *b, const char *s, size_t n)
-{
-    if (b->len + n + 1 > b->cap) {
-        size_t cap = b->cap ? b->cap : 1024;
-        while (b->len + n + 1 > cap)
-            cap *= 2;
-        char *t = realloc(b->s, cap);
-        if (!t)
-            return;
-        b->s = t;
-        b->cap = cap;
-    }
-    memcpy(b->s + b->len, s, n);
-    b->len += n;
-    b->s[b->len] = 0;
-}
-
-static void puts_(Buf *b, const char *s) { put(b, s, strlen(s)); }
-
-static void putf(Buf *b, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
-static void putf(Buf *b, const char *fmt, ...)
-{
-    char *t = NULL;
-    va_list ap;
-    va_start(ap, fmt);
-    int n = vasprintf(&t, fmt, ap);
-    va_end(ap);
-    if (n >= 0)
-        put(b, t, (size_t) n);
-    free(t);
-}
-
-static char *take(Buf *b) { return b->s ? b->s : strdup(""); }
-
 static int is_space(int c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v'; }
 
 /* the character at s (UTF-8): its code, its length */
@@ -124,22 +86,6 @@ static int word_before(const char *start, const char *s)
     while (p > start && ((unsigned char) *p & 0xC0) == 0x80)
         p--;
     return word_byte_at(p);
-}
-
-static char *read_all(const char *path, size_t *len)
-{
-    FILE *f = fopen(path, "rbe");
-    if (!f)
-        return NULL;
-    Buf b = { 0 };
-    char tmp[65536];
-    size_t n;
-    while ((n = fread(tmp, 1, sizeof tmp, f)) > 0)
-        put(&b, tmp, n);
-    fclose(f);
-    if (len)
-        *len = b.len;
-    return take(&b);
 }
 
 static int write_whole(const char *path, const char *text)
@@ -277,9 +223,9 @@ static char *one_line_each(const char *text)
     Buf b = { 0 };
     for (size_t i = 0; i < n; i++)
         if (keep[i])
-            put(&b, text + i, 1);
+            buf_add(&b, text + i, 1);
     free(keep);
-    return take(&b);
+    return buf_take(&b);
 }
 
 static char *stripped(const char *s)
@@ -365,7 +311,7 @@ int wr_read(const char *id, WrProject *p)
     char path[1300];
     wr_folder(id, path, sizeof path);
     strncat(path, "/" PROJECT_FILE, sizeof path - strlen(path) - 1);
-    char *text = read_all(path, NULL);
+    char *text = file_bytes(path, NULL);
     if (!text)
         return errno ? errno : ENOENT;
     Buf cast = { 0 };
@@ -405,7 +351,7 @@ int wr_read(const char *id, WrProject *p)
             free(status);
         } else if (!strcmp(key, "cast")) {
             *colon = ':';
-            putf(&cast, "%s\n", line);
+            buf_putf(&cast, "%s\n", line);
         }
         free(key);
         free(value);
@@ -449,16 +395,16 @@ int wr_write(const WrProject *p)
     if (sx_mkdirs(cd, 0755) != 0)
         return errno ? errno : EIO;
     Buf b = { 0 };
-    putf(&b, "title: %s\n", p->title);
+    buf_putf(&b, "title: %s\n", p->title);
     if (*p->author)
-        putf(&b, "author: %s\n", p->author);
+        buf_putf(&b, "author: %s\n", p->author);
     if (*p->persona)
-        putf(&b, "persona: %s\n", p->persona);
+        buf_putf(&b, "persona: %s\n", p->persona);
     if (*p->memory_model)
-        putf(&b, "memory model: %s\n", p->memory_model);
-    putf(&b, "paragraphs: %s\ngit: %s\n\n", p->paragraphs, p->git ? "on" : "off");
+        buf_putf(&b, "memory model: %s\n", p->memory_model);
+    buf_putf(&b, "paragraphs: %s\ngit: %s\n\n", p->paragraphs, p->git ? "on" : "off");
     for (int i = 0; i < p->n; i++)
-        putf(&b, "chapter: %s | %s\n", p->ch[i].file, p->ch[i].done ? "done" : "draft");
+        buf_putf(&b, "chapter: %s | %s\n", p->ch[i].file, p->ch[i].done ? "done" : "draft");
     /* the cast lines of the chapters still there, in their order */
     for (int i = 0; p->cast && i < p->n; i++)
         for (const char *l = p->cast; *l;) {
@@ -469,7 +415,7 @@ int wr_write(const WrProject *p)
                 char *f = bar ? strndup(colon + 1, (size_t) (bar - colon - 1)) : NULL;
                 char *fs = f ? stripped(f) : NULL;
                 if (fs && !strcmp(fs, p->ch[i].file))
-                    putf(&b, "%s\n", c);
+                    buf_putf(&b, "%s\n", c);
                 free(f);
                 free(fs);
             }
@@ -542,7 +488,7 @@ char *wr_chapter(const WrProject *p, const char *file)
     char cd[1300], path[1400];
     chapter_dir(p, cd, sizeof cd);
     snprintf(path, sizeof path, "%s/%s", cd, file);
-    char *t = read_all(path, NULL);
+    char *t = file_bytes(path, NULL);
     return t ? t : strdup("");
 }
 
@@ -694,7 +640,7 @@ char *wr_commit(const WrProject *p, const char *message)
         free(out);
         write_whole(ignore, IGNORED);
     }
-    char *had = read_all(ignore, NULL);
+    char *had = file_bytes(ignore, NULL);
     int missing = 0;
     char copy[sizeof IGNORED];
     snprintf(copy, sizeof copy, "%s", IGNORED);
@@ -934,8 +880,8 @@ static const char *const SKIP[] = { "script", "style", "head", "title", "noscrip
 static void out_par(Md *m, const char *p)
 {
     if (m->out.len)
-        put(&m->out, "\n", 1);
-    puts_(&m->out, p);
+        buf_add(&m->out, "\n", 1);
+    buf_puts(&m->out, p);
 }
 
 static int all_of(const char *s, const char *set)
@@ -993,10 +939,10 @@ static void md_flush(Md *m)
         if (is_space((unsigned char) *p) || (*p == '\xc2' && p[1] == '\xa0')) {
             while (is_space((unsigned char) *p) || (*p == '\xc2' && p[1] == '\xa0'))
                 p += *p == '\xc2' ? 2 : 1;
-            put(&t, " ", 1);
+            buf_add(&t, " ", 1);
             continue;
         }
-        put(&t, p++, 1);
+        buf_add(&t, p++, 1);
     }
     free(m->line.s);
     m->line = (Buf) { 0 };
@@ -1020,19 +966,19 @@ static void md_flush(Md *m)
     Buf p = { 0 };
     if (m->heading) {
         for (int i = 0; i < m->heading; i++)
-            put(&p, "#", 1);
+            buf_add(&p, "#", 1);
         const char *a = text, *z = text + strlen(text);
         while (a < z && (*a == '*' || *a == ' '))
             a++;
         while (z > a && (z[-1] == '*' || z[-1] == ' '))
             z--;
-        put(&p, " ", 1);
-        put(&p, a, (size_t) (z - a));
+        buf_add(&p, " ", 1);
+        buf_add(&p, a, (size_t) (z - a));
     } else if (m->quote) {
-        puts_(&p, "> ");
-        puts_(&p, text);
+        buf_puts(&p, "> ");
+        buf_puts(&p, text);
     } else
-        puts_(&p, text);
+        buf_puts(&p, text);
     out_par(m, p.s ? p.s : "");
     free(p.s);
     free(text);
@@ -1075,20 +1021,20 @@ static void unescape_into(Buf *b, const char *s, size_t n)
                             u[2] = (char) (0x80 | (c >> 6 & 63));
                             u[3] = (char) (0x80 | (c & 63));
                         }
-                        puts_(b, u);
+                        buf_puts(b, u);
                         i += l + 2;
                         continue;
                     }
                 } else
                     for (size_t k = 0; k < sizeof E / sizeof E[0]; k++)
                         if (strlen(E[k].name) == l && !strncmp(s + i + 1, E[k].name, l)) {
-                            puts_(b, E[k].utf8);
+                            buf_puts(b, E[k].utf8);
                             i += l + 2;
                             goto next;
                         }
             }
         }
-        put(b, s + i, 1);
+        buf_add(b, s + i, 1);
         i++;
     next:;
     }
@@ -1114,21 +1060,21 @@ static char *fix_markers(const char *p)
                     while (e > j + sp && is_space((unsigned char) p[e - 1]))
                         e--;
                     if (e < k && e > j + sp) {
-                        put(&b, p + j, sp);
-                        put(&b, p + i, m);
-                        put(&b, p + j + sp, e - j - sp);
-                        put(&b, p + i, m);
-                        put(&b, p + e, k - e);
+                        buf_add(&b, p + j, sp);
+                        buf_add(&b, p + i, m);
+                        buf_add(&b, p + j + sp, e - j - sp);
+                        buf_add(&b, p + i, m);
+                        buf_add(&b, p + e, k - e);
                         i = k + m;
                         continue;
                     }
                 }
             }
         }
-        put(&b, p + i, 1);
+        buf_add(&b, p + i, 1);
         i++;
     }
-    char *t = take(&b);
+    char *t = buf_take(&b);
     if (!strcmp(t, "* * *"))
         return t;
     Buf c = { 0 };                      /* re.sub(r" {2,}", " "), then (\*) +([.,;:!?…]) -> \1\2 */
@@ -1136,13 +1082,13 @@ static char *fix_markers(const char *p)
         if (*q == ' ' && q[1] == ' ') {
             while (*q == ' ')
                 q++;
-            put(&c, " ", 1);
+            buf_add(&c, " ", 1);
             continue;
         }
-        put(&c, q++, 1);
+        buf_add(&c, q++, 1);
     }
     free(t);
-    t = take(&c);
+    t = buf_take(&c);
     Buf d = { 0 };
     for (const char *q = t; *q;) {
         if (*q == '*' && q[1] == ' ') {
@@ -1150,15 +1096,15 @@ static char *fix_markers(const char *p)
             while (*r == ' ')
                 r++;
             if (*r && (strchr(".,;:!?", *r) || !strncmp(r, "…", 3))) {
-                put(&d, "*", 1);
+                buf_add(&d, "*", 1);
                 q = r;
                 continue;
             }
         }
-        put(&d, q++, 1);
+        buf_add(&d, q++, 1);
     }
     free(t);
-    return take(&d);
+    return buf_take(&d);
 }
 
 static char *html_to_markdown(const char *h)
@@ -1197,16 +1143,16 @@ static char *html_to_markdown(const char *h)
                     else if (!strcmp(tag, "blockquote"))
                         m.quote++;
                     else if (!strcmp(tag, "li"))
-                        puts_(&m.line, "- ");
+                        buf_puts(&m.line, "- ");
                 } else if (!strcmp(tag, "br"))
                     md_flush(&m);
                 else if (!strcmp(tag, "hr")) {
                     md_flush(&m);
                     out_par(&m, "* * *");
                 } else if (!strcmp(tag, "em") || !strcmp(tag, "i") || !strcmp(tag, "cite"))
-                    puts_(&m.line, "*");
+                    buf_puts(&m.line, "*");
                 else if (!strcmp(tag, "strong") || !strcmp(tag, "b"))
-                    puts_(&m.line, "**");
+                    buf_puts(&m.line, "**");
             } else {
                 if (in(tag, SKIP)) {
                     if (m.skip)
@@ -1222,9 +1168,9 @@ static char *html_to_markdown(const char *h)
                     else if (!strcmp(tag, "blockquote") && m.quote)
                         m.quote--;
                 } else if (!strcmp(tag, "em") || !strcmp(tag, "i") || !strcmp(tag, "cite"))
-                    puts_(&m.line, "*");
+                    buf_puts(&m.line, "*");
                 else if (!strcmp(tag, "strong") || !strcmp(tag, "b"))
-                    puts_(&m.line, "**");
+                    buf_puts(&m.line, "**");
             }
             continue;
         }
@@ -1240,15 +1186,15 @@ static char *html_to_markdown(const char *h)
     for (const char *l = m.out.s ? m.out.s : ""; *l;) {
         size_t n = strcspn(l, "\n");
         char *par = strndup(l, n), *f = fix_markers(par);
-        puts_(&out, f);
-        put(&out, "\n", 1);
+        buf_puts(&out, f);
+        buf_add(&out, "\n", 1);
         free(par);
         free(f);
         l += n + (l[n] == '\n');
     }
     free(m.out.s);
     free(m.line.s);
-    return take(&out);
+    return buf_take(&out);
 }
 
 /* Text out of a PDF: lines put back into paragraphs, page numbers and hyphenation at line ends
@@ -1377,7 +1323,7 @@ static char *reflow(const char *text)
         char *s = stripped(lines[i]);
         if (!*s) {
             if (cur.len) {
-                putf(&out, "%s\n", cur.s);
+                buf_putf(&out, "%s\n", cur.s);
                 free(cur.s);
                 cur = (Buf) { 0 };
             }
@@ -1386,11 +1332,11 @@ static char *reflow(const char *text)
         }
         if (chapter_line(s) && u8len(s) < 80) {
             if (cur.len) {
-                putf(&out, "%s\n", cur.s);
+                buf_putf(&out, "%s\n", cur.s);
                 free(cur.s);
                 cur = (Buf) { 0 };
             }
-            putf(&out, "%s\n", s);
+            buf_putf(&out, "%s\n", s);
             free(s);
             continue;
         }
@@ -1398,27 +1344,27 @@ static char *reflow(const char *text)
         int lower = (c0 >= 'a' && c0 <= 'z') || (c0 == 0xC3 && (unsigned char) s[1] >= 0x9F);
         if (cur.len && cur.s[cur.len - 1] == '-' && lower) {
             cur.s[--cur.len] = 0;
-            puts_(&cur, s);
+            buf_puts(&cur, s);
         } else {
             if (cur.len)
-                put(&cur, " ", 1);
-            puts_(&cur, s);
+                buf_add(&cur, " ", 1);
+            buf_puts(&cur, s);
         }
         if (by_length && (double) u8len(s) < width * 0.8) {
-            putf(&out, "%s\n", cur.s ? cur.s : "");
+            buf_putf(&out, "%s\n", cur.s ? cur.s : "");
             free(cur.s);
             cur = (Buf) { 0 };
         }
         free(s);
     }
     if (cur.len)
-        putf(&out, "%s\n", cur.s);
+        buf_putf(&out, "%s\n", cur.s);
     free(cur.s);
     free(lines);
     free(copy);
     if (!out.len)
-        puts_(&out, "\n");
-    return take(&out);
+        buf_puts(&out, "\n");
+    return buf_take(&out);
 }
 
 char *wr_read_file(const char *path, char *why, size_t wn)
@@ -1448,7 +1394,7 @@ char *wr_read_file(const char *path, char *why, size_t wn)
         return t;
     }
     size_t len;
-    char *raw = read_all(path, &len);
+    char *raw = file_bytes(path, &len);
     if (!raw) {
         snprintf(why, wn, "%s", strerror(errno));
         return NULL;
@@ -1481,9 +1427,9 @@ char *wr_read_file(const char *path, char *why, size_t wn)
     Buf b = { 0 };                      /* \r\n -> \n */
     for (const char *p = raw; *p; p++)
         if (!(*p == '\r' && p[1] == '\n'))
-            put(&b, p, 1);
+            buf_add(&b, p, 1);
     free(raw);
-    return take(&b);
+    return buf_take(&b);
 }
 
 int wr_split(const char *text, int how, const char *start, char ***titles, char ***bodies, int **chapter)
@@ -1491,8 +1437,8 @@ int wr_split(const char *text, int how, const char *start, char ***titles, char 
     Buf norm = { 0 };
     for (const char *p = text; *p; p++)
         if (!(*p == '\r' && p[1] == '\n'))
-            put(&norm, p, 1);
-    char *t = take(&norm), *st = stripped(start ? start : "");
+            buf_add(&norm, p, 1);
+    char *t = buf_take(&norm), *st = stripped(start ? start : "");
     for (char *c = st; *c; c++)
         *c = (char) (*c >= 'A' && *c <= 'Z' ? *c + 32 : *c);
     int n = 0, cap = 16;
@@ -1568,8 +1514,8 @@ int wr_split(const char *text, int how, const char *start, char ***titles, char 
             is_ch = 1;
         } else {
             if (body_lines++)
-                put(&body, "\n", 1);
-            puts_(&body, l);
+                buf_add(&body, "\n", 1);
+            buf_puts(&body, l);
         }
         free(s);
         if (!e)

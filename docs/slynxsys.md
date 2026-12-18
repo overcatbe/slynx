@@ -41,10 +41,10 @@ keyboard) live in `apps/bridges/`; see [design.md](design.md).
 | Area | Pages |
 | --- | --- |
 | Appearance | Themes, Edit (colours, harmony, shape, scale, shadows and fades), Fonts, Screen (monitors, snap, games straight to the screen), Workspaces (tiling), Touch, Language & locale |
-| Programs | Default programs, and the settings of slynxnav, slynxcontrol, slynxbar, slynxterm, millerSX, slynxedit, slynxmail, slynxshot, slynxlock, slynxvault |
-| System | Input, Keys, Sound, Network (with Bluetooth), Power, Hardware, Frame rate limit, Sensors, Monitor, Startup |
+| Programs | Default programs, and the settings of slynxnav, slynxcontrol, slynxbar, slynxterm, millerSX, slynxedit, slynxmail, slynxmedia, slynxshot, slynxlock, slynxsaver, slynxkbd, slynxvault |
+| System | Input, Keys, Sound, Network (with Bluetooth), Power, Hardware, Frame rate limit, Sensors, Monitor, Task manager, Startup |
 | Tools | the local services and helpers you run (sites, servers, AI helpers): state, start, stop, logs |
-| AI | Models, Machines, Pictures, Voice, Listen, Search |
+| AI | Defaults, Machines, Chat, Pictures, Voice, Listen, Search |
 | Security | Open ports, SSH, Browsers, Firewall, Traffic, Updates, Passwords & keyring |
 | Server | Web, WireGuard, Remote machines |
 | Documentation | Getting started, Keys, Programs, slynxsys, Themes, Icons, About slynx |
@@ -75,8 +75,8 @@ control.
 
 - **slynx's own:** `~/.config/slynx/` (the theme, and one file per program: input, nav.conf,
   autostart, miller, …).
-- **Other programs' formats** are written by the bridges: GTK's settings.ini and gtk.css,
-  Xresources, Qt's colour scheme, fontconfig, XSETTINGS.
+- **Other programs' formats** are written by the bridges: GTK's gtk.css, Qt's colour
+  scheme, fontconfig, X resources (xrdb), XSETTINGS.
 - **AI:** slynx's own, nothing shared with any other program. `~/.config/slynx/models/*.txt` (a model's
   settings: file, eyes, GPU layers, options), `~/.config/slynx/tools/*.txt` (the tools),
   `~/.config/slynx/ai` (models folder, llama-server, LoRA folder). Unknown keys and comments are

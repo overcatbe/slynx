@@ -30,6 +30,7 @@
  * opens the chat in the main window, ✎ (or right-click → Title…) names it, 🗑 (or right-click →
  * Delete) moves it into the trash. */
 #define _GNU_SOURCE
+#include "buf.h"
 #include "history.h"
 #include "chat.h"
 #include "voice.h"
@@ -50,8 +51,6 @@ static void chats_dir(const Persona *p, char *out, size_t n)
 {
     snprintf(out, n, "%s/chats", p->dir);
 }
-
-static char *read_file(const char *path);
 
 /* an entry of chats/ that is a chat: its name ("<when>/chat.json"); 0 not one */
 static int chat_entry(const char *dir, const char *entry, char *out, size_t n)
@@ -119,8 +118,6 @@ int tools_parse(const char *text)
             t |= 1 << i;
     return t;
 }
-
-static char *read_file(const char *path);
 
 /* a chat.json's top-level text ("title:", "model:" …: the key, its colon dropped), "" none */
 static void head_of(const char *text, const char *key, char *out, size_t n)
@@ -210,7 +207,7 @@ int history_next_run(const Persona *p, const char *job)
             continue;
         char path[1500], title[400];
         snprintf(path, sizeof path, "%s/%s", dir, name);
-        char *text = read_file(path);
+        char *text = file_text(path);
         head_of(text, "title:", title, sizeof title);
         free(text);
         int k = run_number(title, job);
@@ -390,22 +387,6 @@ int history_save(const Persona *p, char file[CHAT_FILE], SxWidget *chat, int too
 }
 
 /* ---- reading ---- */
-static char *read_file(const char *path)
-{
-    FILE *f = fopen(path, "re");
-    if (!f)
-        return NULL;
-    char *s = NULL;
-    size_t n = 0;
-    ssize_t got = getdelim(&s, &n, '\0', f);
-    fclose(f);
-    if (got < 0) {
-        free(s);
-        return strdup("");
-    }
-    return s;
-}
-
 /* each message of a chat.json: who (CHAT_YOU / CHAT_MODEL / CHAT_PICTURE), its text, an answer's
  * thinking, a picture of yours (malloc'd, NULL none; cb frees them), to cb */
 static void each_json(const SxJson *j, void (*cb)(int who, char *msg, char *think, char *pic, void *data), void *data)
@@ -448,7 +429,7 @@ int history_job_run(const Persona *p, const char *file)
     char path[1300];
     if (!file || !*file || !sx_fits(path, "%s/chats/%s", p->dir, file))
         return 0;
-    char *text = read_file(path);
+    char *text = file_text(path);
     if (!text)
         return 0;
     char model[300], raw[400];
@@ -616,7 +597,7 @@ int history_runs(const Persona *p, const char *job, const char *task, char (*fil
         if (k < max && names[i]) {
             char path[1400], title[400];
             snprintf(path, sizeof path, "%s/%s", dir, names[i]);
-            char *text = read_file(path);
+            char *text = file_text(path);
             head_of(text, "title:", title, sizeof title);
             RunCheck r = { task, 0, 0, "" };
             if (text)
@@ -709,7 +690,7 @@ static void fill(void)
         First f = { "" };
         char path[1400];
         snprintf(path, sizeof path, "%s/%s", dir, e->file);
-        char *text = read_file(path);
+        char *text = file_text(path);
         if (text)
             each_message(text, first_words, &f);
         char named[400] = "", raw[400];
@@ -833,7 +814,7 @@ void history_title(const Persona *p, const char *file, char *out, size_t n)
 {
     char path[1300];
     snprintf(path, sizeof path, "%s/chats/%s", p->dir, file);
-    char *text = read_file(path);
+    char *text = file_text(path);
     title_of(text, out, n);
     free(text);
 }
@@ -862,7 +843,7 @@ static void ask_title(int row)
     char path[1400], dir[1200], now[400] = "";
     chats_dir(&H.p, dir, sizeof dir);
     snprintf(path, sizeof path, "%s/%s", dir, H.e[row].file);
-    char *text = read_file(path);
+    char *text = file_text(path);
     title_of(text, now, sizeof now);
     free(text);
     static const char *const B[] = { N_("Cancel"), N_("Save") };

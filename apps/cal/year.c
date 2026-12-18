@@ -23,10 +23,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
-#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/time.h>
-#include <sys/un.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -1443,61 +1441,11 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
 }
 
 /* ---- one year window: a second slynxcal hands its wish over ---- */
-static void sock_path(char *out, size_t n)
+static void asked(char *line)
 {
-    const char *run = getenv("XDG_RUNTIME_DIR");
-    if (run && *run)
-        snprintf(out, n, "%s/slynxcal.sock", run);
-    else
-        snprintf(out, n, "/tmp/slynxcal-%u.sock", (unsigned) getuid());
-}
-
-static int hand_over(const char *what)
-{
-    struct sockaddr_un a = { .sun_family = AF_UNIX };
-    sock_path(a.sun_path, sizeof a.sun_path);
-    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    if (fd < 0)
-        return 0;
-    int ok = connect(fd, (struct sockaddr *) &a, sizeof a) == 0;
-    if (ok) {
-        size_t k = strlen(what);
-        ok = write(fd, what, k) == (ssize_t) k && write(fd, "\n", 1) == 1;
-    }
-    close(fd);
-    return ok;
-}
-
-static void sock_ready(SxApp *app, void *data)
-{
-    (void) app;
-    int fd = accept4((int) (intptr_t) data, NULL, NULL, SOCK_CLOEXEC);
-    if (fd < 0)
-        return;
-    struct timeval tv = { 1, 0 };
-    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
-    char line[1200];
-    ssize_t k = read(fd, line, sizeof line - 1);
-    close(fd);
-    if (k <= 0)
-        return;
-    line[k] = 0;
-    line[strcspn(line, "\n")] = 0;
     sx_window_present(Y.win);
     if (!strncmp(line, "import ", 7))
         import_ask(line + 7);
-}
-
-static void listen_here(void)
-{
-    struct sockaddr_un a = { .sun_family = AF_UNIX };
-    sock_path(a.sun_path, sizeof a.sun_path);
-    unlink(a.sun_path);
-    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    if (fd < 0)
-        return;
-    if (bind(fd, (struct sockaddr *) &a, sizeof a) || listen(fd, 4) || !sx_watch(Y.a, fd, sock_ready, (void *) (intptr_t) fd))
-        close(fd);
 }
 
 static void after_start(SxApp *a, void *d)
@@ -1520,7 +1468,7 @@ int year_main(SxApp *a, const char *import_path)
     }
     char wish[1100];
     snprintf(wish, sizeof wish, "%s%s", *abs ? "import " : "show", abs);
-    if (hand_over(wish))
+    if (sx_one_ask("slynxcal", wish))
         return 0;
     Y.a = a;
     cal_colours_from(a);
@@ -1583,7 +1531,7 @@ int year_main(SxApp *a, const char *import_path)
     set_year(Y.year);
     sx_window_relayout(Y.win);
     sx_window_focus(Y.win, &Y.grid->base);
-    listen_here();
+    sx_one_listen(Y.a, "slynxcal", asked);
     static char keep[1024];
     if (*abs) {
         snprintf(keep, sizeof keep, "%s", abs);

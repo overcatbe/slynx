@@ -13,7 +13,7 @@
  *   Name/knowledge/…        its own material, when ticked
  *   Name/jobs/…txt           its jobs, when ticked: paused, always
  *   Name/voice/clip.wav     its voice, when ticked and "my own or a made-up voice, I'm responsible" is
- *   Name/voice/voice.txt    too: its clip as it is (WAV, mono, 44.1 kHz, 16-bit, 15 to 30 s, 5 MB at
+ *   Name/voice/voice.txt    too: its clip as it is (WAV, mono, 44.1 kHz, 16-bit, 5 to 30 s, 5 MB at
  *                           most: any voice server can clone from it) and its mood, source and words
  *
  * Export: a window with what goes (what's private or big starts unticked), Save as… (millerSX), the
@@ -23,9 +23,10 @@
  * also from a hand-edited zip), a name that's taken gets (2), a LoRA into its own loras folder,
  * a LoRA by link downloaded only when ticked, checked against its SHA-256, only
  * .safetensors (other model files can run code). Jobs come paused: they'd run by themselves via cron
- * otherwise. A voice is checked again (15 to 30 s, 5 MB), made anew by ffmpeg (WAV only), kept in its voices
+ * otherwise. A voice is checked again (5 to 30 s, 5 MB), made anew by ffmpeg (WAV only), kept in its voices
  * under a name that's free, its source saying which persona it came with. */
 #define _GNU_SOURCE
+#include "buf.h"
 #include "share.h"
 #include "../slynxsys/sys.h"
 #include "face.h"
@@ -41,7 +42,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define SHARE_VOICE_MB 5                /* a shared voice: its clip (15 to 30 s, as in Voices), 5 MB at most */
+#define SHARE_VOICE_MB 5                /* a shared voice: its clip (5 to 30 s, as in Voices), 5 MB at most */
 #define SHARE_VOICE_BYTES ((long long) SHARE_VOICE_MB * 1024 * 1024)
 
 /* ---- what it says: AIcoveSX's strip at the bottom (share_on_tell) ---- */
@@ -142,31 +143,6 @@ static void size_text(long long b, char *out, size_t n)
         snprintf(out, n, "%lld KB", (b + 1023) / 1024);
 }
 
-static char *read_all(const char *path)
-{
-    FILE *f = fopen(path, "re");
-    if (!f)
-        return NULL;
-    size_t cap = 4096, len = 0;
-    char *s = malloc(cap);
-    size_t k;
-    while (s && (k = fread(s + len, 1, cap - len - 1, f)) > 0) {
-        len += k;
-        if (len + 1 >= cap) {
-            char *m = realloc(s, cap *= 2);
-            if (!m) {
-                free(s);
-                s = NULL;
-            }
-            s = m;
-        }
-    }
-    fclose(f);
-    if (s)
-        s[len] = 0;
-    return s;
-}
-
 /* a job's text with "paused: yes" (the line changed, or added at the top) */
 static char *job_paused(const char *text)
 {
@@ -215,7 +191,7 @@ static void jobs_copy_paused(const char *from, const char *to)
         snprintf(b, sizeof b, "%s/%s", to, e->d_name);
         if (!plain_file(a, NULL))
             continue;
-        char *t = read_all(a), *p = t ? job_paused(t) : NULL;
+        char *t = file_text(a), *p = t ? job_paused(t) : NULL;
         if (p && sx_mkdirs_for(b, 0755) == 0)
             text_write(b, p);
         free(t);
@@ -827,7 +803,7 @@ static void unzipped(SxApp *app, int code, const char *out, void *data)
         return;
     }
     snprintf(p, sizeof p, "%s/persona.txt", I.base);
-    char *text = read_all(p);
+    char *text = file_text(p);
     char lora[600] = "";
     head_value(text ? text : "", "name", I.name, sizeof I.name);
     head_value(text ? text : "", "voice", I.iv.name, sizeof I.iv.name);
@@ -918,7 +894,7 @@ static void unzipped(SxApp *app, int code, const char *out, void *data)
         snprintf(line, sizeof line, ngettext("Jobs (%d, it arrives paused)", "Jobs (%d, they arrive paused)", nj), nj);
         form_wide(f, sx_label_new(win, line, SX_LABEL_NORMAL));
     }
-    /* its voice: a plain WAV of 15 to 30 s, 5 MB at most (made anew by ffmpeg on Import) */
+    /* its voice: a plain WAV of 5 to 30 s, 5 MB at most (made anew by ffmpeg on Import) */
     *I.voice_in = 0;
     snprintf(p, sizeof p, "%s/voice/clip.wav", I.base);
     double secs = plain_file(p, &sz) && sz <= SHARE_VOICE_BYTES ? voice_wav_seconds(p) : 0;

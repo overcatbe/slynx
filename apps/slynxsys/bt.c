@@ -6,11 +6,12 @@
  *             devices (Device1: Address, Alias, Icon, Paired, Connected, Trusted, RSSI) and their
  *             battery (Battery1: Percentage)
  *   live      the bus is watched in the app's own loop; InterfacesAdded / Removed and
- *             PropertiesChanged from org.bluez tell the page to read again
+ *             PropertiesChanged from org.bluez tell the page to read again, and bluetoothd starting or
+ *             stopping (NameOwnerChanged)
  *   acting    Powered (Properties.Set), StartDiscovery / StopDiscovery, Device1.Connect /
  *             Disconnect / Pair, Trusted, Adapter1.RemoveDevice: all asynchronous, the answer comes
  *             back through the loop
- *   pairing   an agent of our own (org.bluez.Agent1, "KeyboardDisplay"), registered as the default:
+ *   pairing   slynxsys only: an agent of our own (org.bluez.Agent1, "KeyboardDisplay"), the default:
  *             BlueZ asks it "does this code match", "the PIN?", "may it connect?"; the page shows a
  *             window and answers (bt_answer). BlueZ allows only who its policy allows (the console
  *             user, the netdev or bluetooth group): no root here. */
@@ -30,14 +31,19 @@ static DBusMessage *PENDING;        /* the agent's question waiting for bt_answe
 static int PENDING_KIND;
 
 /* ---- the bus in the app's loop ---- */
+static char ADAPTER[64];
+
 static DBusHandlerResult on_signal(DBusConnection *c, DBusMessage *m, void *data)
 {
     (void) c; (void) data;
     if (dbus_message_get_type(m) == DBUS_MESSAGE_TYPE_SIGNAL && CHANGED) {
-        const char *s = dbus_message_get_sender(m), *i = dbus_message_get_interface(m);
-        (void) s;
-        if (i && (!strcmp(i, "org.freedesktop.DBus.ObjectManager") || !strcmp(i, "org.freedesktop.DBus.Properties")))
+        const char *i = dbus_message_get_interface(m);
+        if (dbus_message_is_signal(m, "org.freedesktop.DBus", "NameOwnerChanged")) {
+            ADAPTER[0] = 0;             /* bluetoothd started or stopped: its adapter read anew */
             CHANGED();
+        } else if (i && (!strcmp(i, "org.freedesktop.DBus.ObjectManager") || !strcmp(i, "org.freedesktop.DBus.Properties"))) {
+            CHANGED();
+        }
     }
     return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
 }
@@ -154,7 +160,7 @@ static void register_agent(void)
     dbus_message_unref(m);
 }
 
-int bt_init(SxApp *app, void (*changed)(void))
+int bt_init(SxApp *app, void (*changed)(void), int agent)
 {
     CHANGED = changed;
     if (C)
@@ -163,9 +169,13 @@ int bt_init(SxApp *app, void (*changed)(void))
     if (!C)
         return 0;
     dbus_connection_set_exit_on_disconnect(C, FALSE);
-    dbus_bus_add_match(C, "type='signal',sender='org.bluez'", NULL);
-    dbus_connection_add_filter(C, on_signal, NULL, NULL);
-    register_agent();
+    if (changed) {                  /* nobody to tell: nothing heard, nothing to wake up for */
+        dbus_bus_add_match(C, "type='signal',sender='org.bluez'", NULL);
+        dbus_bus_add_match(C, "type='signal',sender='org.freedesktop.DBus',member='NameOwnerChanged',arg0='org.bluez'", NULL);
+        dbus_connection_add_filter(C, on_signal, NULL, NULL);
+    }
+    if (agent)
+        register_agent();
     dbus_connection_flush(C);
     sx_dbus_watch(app, C, NULL);
     return 1;
@@ -233,16 +243,11 @@ static int by_kind(const void *x, const void *y)
     return strcasecmp(a->name, b->name);
 }
 
-int bt_read(BtAdapter *a, BtDev *out, int max)
+/* GetManagedObjects' answer: the first adapter, the devices */
+static int parse(DBusMessage *r, BtAdapter *a, BtDev *out, int max)
 {
     memset(a, 0, sizeof *a);
-    if (!C)
-        return 0;
-    DBusMessage *m = dbus_message_new_method_call("org.bluez", "/", "org.freedesktop.DBus.ObjectManager",
-                                                  "GetManagedObjects");
-    DBusMessage *r = dbus_connection_send_with_reply_and_block(C, m, 2000, NULL);
-    dbus_message_unref(m);
-    if (!r)
+    if (!r || dbus_message_get_type(r) != DBUS_MESSAGE_TYPE_METHOD_RETURN)
         return 0;
     int n = 0;
     DBusMessageIter it, objs;
@@ -290,9 +295,59 @@ int bt_read(BtAdapter *a, BtDev *out, int max)
             dbus_message_iter_next(&objs);
         }
     }
-    dbus_message_unref(r);
     qsort(out, (size_t) n, sizeof *out, by_kind);
     return n;
+}
+
+static DBusMessage *objects_call(void)
+{
+    return dbus_message_new_method_call("org.bluez", "/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects");
+}
+
+int bt_read(BtAdapter *a, BtDev *out, int max)
+{
+    memset(a, 0, sizeof *a);
+    if (!C)
+        return 0;
+    DBusMessage *m = objects_call();
+    DBusMessage *r = dbus_connection_send_with_reply_and_block(C, m, 2000, NULL);
+    dbus_message_unref(m);
+    int n = parse(r, a, out, max);
+    if (r)
+        dbus_message_unref(r);
+    return n;
+}
+
+static void objects_came(DBusPendingCall *pc, void *data)
+{
+    BtGot got = (BtGot) data;
+    DBusMessage *r = dbus_pending_call_steal_reply(pc);
+    BtAdapter a;
+    static BtDev dev[BT_MAX];
+    int n = parse(r, &a, dev, BT_MAX);
+    if (r)
+        dbus_message_unref(r);
+    dbus_pending_call_unref(pc);
+    if (a.present)
+        snprintf(ADAPTER, sizeof ADAPTER, "%s", a.path);
+    got(&a, dev, n);
+}
+
+void bt_read_async(BtGot got)
+{
+    DBusPendingCall *pc = NULL;
+    DBusMessage *m = C ? objects_call() : NULL;
+    if (!m || !dbus_connection_send_with_reply(C, m, &pc, 5000) || !pc) {
+        if (m)
+            dbus_message_unref(m);
+        BtAdapter none;
+        memset(&none, 0, sizeof none);
+        got(&none, NULL, 0);
+        return;
+    }
+    dbus_message_unref(m);
+    dbus_pending_call_set_notify(pc, objects_came, (void *) got, NULL);
+    dbus_connection_flush(C);
 }
 
 /* ---- acting ---- */
@@ -324,8 +379,6 @@ static void call(DBusMessage *m, int timeout_ms, BtDone done)
     dbus_message_unref(m);
     dbus_connection_flush(C);
 }
-
-static char ADAPTER[64];
 
 static const char *adapter(void)
 {

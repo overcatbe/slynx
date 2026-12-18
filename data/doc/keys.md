@@ -133,6 +133,14 @@ at the Keys page's top right, under Remapped keys (my_keyboard: Left Alt → Alt
 | Ctrl+W | close the file |
 | Ctrl+F | find; Enter: the next, Shift+Enter: the one before, Esc: done |
 | Ctrl+G | go to a line |
+| Ctrl+H | find and replace |
+| Ctrl+Shift+F | search the whole folder |
+| Ctrl+\ | column view: two files side by side, or one again |
+| F4 | a terminal under the file |
+| F10 | long lines wrap, or go on to the right |
+| Ctrl+plus, Ctrl+minus, Ctrl+0 | bigger, smaller, as it was |
+| Ctrl+, | its settings (in slynxsys) |
+| Ctrl+Q | close the window |
 | Ctrl+Tab / Ctrl+Shift+Tab | the next / the file before |
 | Ctrl+Z, Ctrl+Y | undo, redo |
 | Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+A | copy, cut, paste, select all |
@@ -145,3 +153,68 @@ at the Keys page's top right, under Remapped keys (my_keyboard: Left Alt → Alt
 | Shift + any move | select |
 | Tab / Shift+Tab | indent / unindent (a whole selection too) |
 | double click, triple click | select a word, the line |
+
+## slynxmail (your mail)
+
+| Keys | What |
+|---|---|
+| Ctrl+N | write a mail |
+| Ctrl+R, Ctrl+Shift+R | reply, reply to all |
+| Ctrl+L | forward |
+| Ctrl+Enter | send (in the writing window) |
+| Delete, Shift+Delete | into the Trash, delete now (asks first) |
+| A | into the Archive |
+| Ctrl+A, Ctrl + click, Shift + click | pick all, one more, everything up to there |
+| Ctrl+F | search (Escape empties it) |
+| Ctrl+Shift+C | the contacts |
+| F5 | sync now |
+
+## slynxcal (your calendar)
+
+| Keys | What |
+|---|---|
+| Left / Right | a day back / on |
+| Up / Down | a week back / on |
+| PgUp / PgDn | a year back / on |
+| Home | today |
+| Enter | add a date (Ctrl+Enter saves it) |
+| Delete | delete the date picked |
+| Escape | close |
+
+## slynxview (pictures)
+
+| Keys | What |
+|---|---|
+| Right, Space, PgDn | the next picture, or a PDF's next page |
+| Left, Backspace, PgUp | the one before |
+| Home / End | the first / the last |
+| + / −, the wheel | bigger / smaller |
+| 1, 0 | as big as it is, fitted to the window |
+| R / L | turn it right / left |
+| F, F11 | full screen |
+| Ctrl+W, Ctrl+Q | close |
+
+## slynxmedia (recording and cutting)
+
+| Keys | What |
+|---|---|
+| Ctrl+N, Ctrl+O, Ctrl+W | new project, open one, close it |
+| Ctrl+E | export |
+| Space | play, stop |
+| S, Shift+S | cut every row at the playhead, only the chosen clip's |
+| C, V | the razor, the arrow again |
+| Delete | the chosen parts away |
+| Ctrl+C, Ctrl+V | copy, paste at the playhead |
+| Up / Down | the chosen sound louder / quieter (Shift: 6 dB) |
+| Left / Right | a frame back / on (Shift: a second) |
+| Home / End | the start / the end |
+| + / −, Ctrl + wheel | zoom |
+| Ctrl+Z, Ctrl+Shift+Z | undo, redo |
+
+## AIcoveSX
+
+| Keys | What |
+|---|---|
+| Enter, Shift+Enter | send, a new line |
+| Escape | stop an answer |
+| Ctrl+C | copy what's marked in the chat |

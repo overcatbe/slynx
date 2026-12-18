@@ -65,6 +65,13 @@ changes), the network, the sound, the clipboard and the date and time.
   of other workspaces.
 - Network: cable or Wi-Fi with its strength, a small lock while a VPN is up. A click opens
   [Network](page:system/network), a right click lists your VPNs to switch on or off.
+- Bluetooth (only where there is an adapter): the Bluetooth sign, faint while it's off, with a dot
+  either side while something is connected; its words name what's connected and its battery. A
+  click opens a small window: Bluetooth on or off, every paired device with its switch (connected
+  or not), Send a file … and Bluetooth settings …. A right click has the same as one menu, with
+  Search for devices … (the [Bluetooth](page:system/network/Bluetooth) tab, searching) and Remove
+  from the bar. Pairing stays on that tab. New bars have it; on yours, tick "Show on the bar" there,
+  or add "Bluetooth" in slynxsys → slynxbar.
 - Sound: a click opens a small window with a volume slider, mute and the way to [Sound](page:system/sound);
   under them every program playing with its own volume, and the microphone: who records from it,
   and its Mute. The wheel makes it louder or quieter, a middle click mutes.
@@ -80,6 +87,8 @@ changes), the network, the sound, the clipboard and the date and time.
   and from MPD, if its address is set. A click: play, stop, next, the players; "Always prefer this
   one" keeps it on yours whenever it's open. A right click: its settings (buttons on the bar, the title's width, scrolling, MPD,
   a playlist editor).
+  The player you pick or prefer is the only one it minds: while it's away the widget waits for it, and
+  "The last one playing" lets it follow whatever plays again. The media keys then reach what plays.
 - Clock: the time, as slynxsys → slynxbar → Widgets → Clock has it (24 or 12 hours, the date,
   seconds). A click opens the calendar beside the bar: one, two or three months under each other,
   today and the weekends in the theme's colours, the wheel or ‹ › for the months before and after,
@@ -389,7 +398,7 @@ slynxmail runs. While slynxmail runs it's in the tray: its logo, the unread mail
 a number on it; a click brings slynxmail to the front. The window is never hidden: minimised, it's
 in the bar like any window, and closed, slynxmail ends, its tray icon with it. The list comes from the
 copy in ~/.cache/slynxmail, so it's there at once, offline too. A refused login isn't tried again by
-itself (servers lock you out): fix the password, then Refresh.
+itself (servers lock you out): fix the password, then Sync now.
 
 **Contacts** (the button beside Write…, or Ctrl+Shift+C): your contact book. A card holds a name,
 email addresses, phone numbers and postal addresses (each private, work or other), websites, an
@@ -431,6 +440,16 @@ An ISO or a .img onto a USB stick or an SD card, byte for byte (Linux ISOs boot 
 and compared. In millerSX: right click on the image → **Write to USB stick…**. Only sticks and SD
 cards are offered, never a disk with the system on it; root's password is asked.
 
+## slynx-btsend: files to a phone over Bluetooth
+
+A file (or several) to a paired phone or any other paired device: OBEX Object Push, through obexd,
+which comes with bluez. In millerSX: right click → **Send to a device…**; on the bar: Bluetooth →
+Send a file …. Pick the device (a connected phone comes first), Send: the phone asks whether to take
+it, a bar shows how far it is, Cancel stops it. Sent: a notification says so. A no stays in the
+window with its reason (the phone said no, it didn't answer, obexd isn't there). Blocked in
+[Startup → On demand](page:system/startup/On demand)? Then allow org.bluez.obex there; the window's
+On demand… button opens it.
+
 ## slynxview: pictures
 
 Opens a picture fitted to the window, never bigger than it is: JPEG, PNG, WebP, SVG, and with
@@ -445,6 +464,19 @@ ffmpeg also AVIF, HEIC, TIFF and GIF (its first frame).
 - F full screen, R and L turn it, a right click has Open with, Show in millerSX and the rest.
 
 `slynxview picture` or `slynxview folder` opens there.
+
+## slynxsvg: the icon editor
+
+For simple drawings: an icon, a logo. Shapes made of points, straight lines and curves, filled,
+outlined or both. slynx's own icons are drawn in the theme's colours, and so is what you make here.
+
+- A click on the empty canvas sets a point, a click on a line puts one into it. Drag a point, or a
+  frame round several and move them together; a curve bends by its handles.
+- **M** merges the chosen points, **B** makes a line a curve or straight again, **C** closes a path,
+  **N** begins a new shape, **F** and **O** fill and outline it, **G** changes the grid.
+- It opens simple SVGs and saves SVG. No text, no layers.
+
+`slynxsvg file.svg` opens it; or drop one on the window.
 
 ## slynxshot: pictures of the screen
 
@@ -539,28 +571,56 @@ are ("Recording 1 (part 1) (screen).mkv" and so on), each a good file the editor
 click, puts one at the end of the timeline, each of its tracks on its row: Screen, Camera, Screen
 sound, Microphone), the preview (the finished picture at the playhead: the camera in its corner,
 rows switched off left out), the timeline under it. **Import…** (beside Add, or Project → Import
-from disk…) copies a video or sound file into the project folder (mp4, mov, mkv, webm, mp3, m4a,
+from disk…) copies a video, sound or picture file into the project folder (mp4, mov, mkv, webm, mp3, m4a,
 wav, ogg, opus, flac; a phone's upright video stays upright); then it's in the list like a
-recording.
+recording. A right click in the list has Add and Import… too.
+
+**Pictures** (png, jpg, webp) come in the same way. Add puts one on the row Pictures, over the others,
+at the playhead (or right after the picture that's there): 5 seconds, as big as it is, a big one as
+big as fits. **Drag its end** to show it longer or shorter. What's see-through in it stays so: a logo
+shows the video round it. Moving, sizing, turning and blending go as with a video.
 
 - **The playhead**: click or drag on the ruler (or in empty space); Home / End, ← → a frame
   (Shift: a second). **▶ Play** (Space) plays it with its sound from there.
-- **Cut** (S): every row in two at the playhead; Shift+S only the chosen clip's row. Click a
+- **Cut at the playhead** (S, or the Edit menu): every row in two; Shift+S only the chosen clip's
+  row. Click a
   part to choose it (Shift+click: one more).
-- **Razor** (C; V or Esc: back to the arrow): a click cuts a part right where the mouse is, only
+- **Razor** (the blade button, a right click, or C; V or Esc: back to the arrow): a click cuts a part right where the mouse is, only
   its row; with Shift every row. A line shows where; it snaps to the playhead and the other cuts.
-- **Delete**: the chosen parts away, a gap stays (that row is black, see-through or quiet there).
+- **Delete** (the key, or a right click): the chosen parts away, a gap stays (that row is black, see-through or quiet there).
 - **Copy** (Ctrl+C) / **Paste** (Ctrl+V): the chosen parts, pasted at the playhead, each on its
   row, over what's there.
-- **Right click** on the timeline: Normal (the arrow), Razor, Copy, Paste, Fade in, Fade out, Blend
-  into the next, Delete. It works on what you chose with a left click.
-- **Fade in / Fade out** (right click): from or to black or white, 0.5, 1 or 2 s (None takes it
-  away). A picture fades its own part (a camera in its corner: that corner); a sound part fades
-  its volume. Shown as a dark or light corner on the part.
-- **Blend into the next** (right click, a part another follows right after on its row): the two
-  run into each other across the cut, 0.5, 1 or 2 s, half before and half after it. It uses the
-  recordings past the cut, so the timeline keeps its length; where a recording doesn't reach
-  that far, the blend is shorter. Shown as a cross over the cut. Picture and sound alike.
+- **Right click** on the timeline: Normal (the arrow), Razor, Copy, Paste, Blend at the start,
+  Blend at the end, Add mask, Add text…, Delete. It works on what you chose with a left click.
+- **Keys**: a picture that moves, grows or turns. A chosen picture has a dark lane along its foot: a
+  click in it makes a **key** (a diamond) with the place, size and angle it has there. Then go to
+  another time and move, size or turn it in the preview: that makes the next key by itself, and it
+  goes evenly from one to the other; before the first and after the last it stays. A click on a key
+  takes the playhead to it, so what you change in the preview is that key; dragging it makes it
+  sooner or later. A right click on it: **Edit** (the playhead there) and **Delete** (a double click
+  too). A clip with keys takes longer to export.
+- **Add text…** (right click on the timeline): a title. It comes on the row Text, over the others, at the
+  playhead, for 5 seconds, and its window opens: the words (Enter: a new line), font, size (how high
+  the letters are in the finished picture), colour and, if you like, a dark box behind. The preview
+  shows it as you type. A double click on it in the timeline opens the window again. Otherwise it's
+  like a picture: drag its end, move, size and turn it, blends, keys, a mask. It's drawn anew for the
+  size it's shown in, so it stays sharp.
+- **Add mask** (right click, on a chosen picture or video): only what's inside shows, round it you see the
+  rows below. A thin amber row opens over the layer, and in the preview the mask has an amber frame:
+  drag its sides or corners, or all of it (the wheel: bigger or smaller); it catches at the picture's
+  edges and middle. Esc or a click beside it: done; a click on the thin row: back to it. A right click
+  on it: **Rectangle**, **Ellipse** (with equal sides it catches as a circle), **Remove mask**. It sticks
+  to its picture, moved, sized or turned. **Keys of its own**: while it's worked on, a click in its thin
+  row makes one, then as with a picture's keys. Half and half: two videos, each with a mask over its
+  half; what shows catches at the middle.
+- **Blend at the start / Blend at the end** (right click, on the chosen parts): half a second, there at
+  once. Where another part follows right after, it goes across the cut: one runs into the other.
+  **Drag its end** to make it shorter or longer (it catches at 0.25, 0.5, 1 and 2 s). A **right click on
+  the blend**: **See-through** (from or to nothing, the rows below show; on the lowest row that's
+  black), **Black**, **White**, and **Remove**. A picture blends its own part only (a camera in its
+  corner: that corner); a sound gets louder or quieter. See-through is drawn as a slope, across a
+  cut as a cross, black and white as a corner of the part. The timeline keeps its length: a blend
+  uses the recordings past the cut, and where one ends there, its last (or first) picture is held.
 - **Gain** (↑ / ↓, Shift: 6 dB; Edit → Louder / Quieter): the chosen sound parts louder or quieter,
   from silent up to +12 dB. The part shows it ("+4 dB"), its waveform follows.
 - **The line on a part**: on a sound part its volume, on a picture part how much of it shows (at
@@ -572,25 +632,36 @@ recording.
   ticked) and Level (loud and quiet speech evened out), for the whole row, before each part's
   gain. **▶ Listen** plays only that row from the playhead, cleaned as ticked; a tick changes it
   as it plays.
+- **Tone…** (a right click on a sound row's name): what's in the row's sound from low (left) to high
+  (right), the loud parts as hills: a mains hum is a spike at 50 Hz, hiss a carpet at the right. **The
+  line over it**: click it and pull that point down or up, and that part of the sound gets quieter or
+  louder (-36 to +12 dB; a double click: the point away). **Its two ends** pulled in cut the lows and
+  the highs. For the whole row, after its cleaning; a flat line changes nothing. **▶ Listen** plays only
+  that row with it; what you change is heard when you let go.
 - **Move**: drag a part along its row, or up and down onto another row of its kind (picture or
   sound); it snaps to the playhead and other parts' edges, never onto another part.
 - **Rows**: the picture rows on top, a line, then the sound rows. The upper picture row is on top
   in the picture: drag a row by its name up or down to change that. The box switches a whole row
   off (not seen, not heard); a sound row's volume: drag its bar (0 … 200 %, a double click:
   100 %) or the mouse wheel over its header. A right click on the headers: **New video track**,
-  **New sound track**, **Clean the sound…** (sound rows), **Remove track** (only an empty one).
+  **New sound track**, **Clean the sound…** and **Tone…** (sound rows), **Remove track** (only an empty one).
   More rows than fit: a scroll bar at the right, or Shift+wheel.
 - **Format** (beside Export): the finished picture's shape. As recorded (the first recording's
   size), 16:9 (1920 × 1080, YouTube), 9:16 (1080 × 1920, Shorts, Reels) or 1:1 (1080 × 1080). In
   the preview each picture is placed by hand: drag it to move it (it snaps to the middle and the
   edges), the wheel over it or a drag on its corners makes it bigger or smaller (bigger than the
-  canvas too: what reaches past the edge is cut off; blown up, it gets softer), a double click
-  puts it back. With Shift it's
+  canvas too: what reaches past the edge is cut off; blown up, it gets softer). Just outside a
+  corner the mouse turns it, to any angle (it catches at 0°, 45°, 90° …); a right click on it has
+  **Turn left** and **Turn right**, a quarter each, and one that filled the canvas fits it again.
+  A double click puts it back, straight. With Shift it's
   every part of that row at once. Each part keeps its place, so after a cut one part can show a
   detail close up. A frame shows the picture under the mouse, all of it.
 - **Undo / Redo** (Ctrl+Z, Ctrl+Shift+Z), as far back as the project was opened.
 - **Zoom**: Ctrl+wheel around the mouse, − / + around the playhead; a double click on the ruler
-  shows all of it. The wheel alone goes along the timeline.
+  shows all of it, from the start.
+- **More room**: drag the line between the recordings and the preview, or the one over the timeline (a
+  double click on it: as it was). slynxmedia remembers both. View → Reset view puts them back and
+  shows the whole timeline. The wheel alone goes along the timeline.
 - **Export** asks every time: the format, the size, the name (the last ones chosen come first;
   a video's and the sound's apart), then makes it in the project. **Even loudness** evens the
   finished sound out to -14 LUFS (what YouTube and the others play at), the loudest peaks under
@@ -604,8 +675,8 @@ recording.
     makes no VP9.
 
 The timeline is kept in the project folder as slynxmedia.edit (plain text), saved with every
-change; the recordings are never changed. **Open…** works on another project (Record records into
-it then, too). Not yet: blends (to black, A/B), keyframes.
+change; the recordings are never changed. **Open project…** works on another one (Record records into
+it then, too).
 
 ## slynxtraffic: who talks to where
 
@@ -704,6 +775,7 @@ off as it comes), it shows what you picked in [slynxsys → Programs → slynxsa
 - The slynx clock: hours and minutes on two cards that flip at every minute, in the theme's colours.
   The background (the theme's or the desktop), the cards (the surface or one of the theme's three
   colours) and the digits (Automatic: whichever stands out best) are yours to pick.
+- An analog clock: a round face without numbers, 60 marks, two hands, soft shadows, in the same colours.
 - The slynx logo on black, the theme's colours flowing through it, drifting slowly.
 - Pictures from a folder you choose, shuffled, one fading into the next.
 - Fortunes, a new one every minute, as slynxlock has them set.
@@ -735,6 +807,8 @@ Works in the background, without a window; the session starts it. It does what
 - The charger: a note when it's plugged in or out, a warning when the battery runs low, and sleep
   at the very end.
 - The lid and the power key: as you set them; the power key can also ask.
+- At login: the screen's brightness, if you set one (Screen → At login), and Bluetooth off, if you ticked
+  that (System → Network → [Bluetooth](page:system/network/Bluetooth) → Off at login).
 - Before every sleep the screen locks first (Lock the screen before every sleep, on as it comes).
 
 Suspend, Hibernate, Restart and Shut down go through logind (elogind on Slackware, systemd-logind
@@ -769,9 +843,12 @@ the jobs you give a persona. Which ones it takes when a persona doesn't say:
 [slynxsys → AI → Defaults](page:ai/defaults); what nobody uses stops after a while.
 
 - **Personas** on the left, each with its own character, settings and chats, the chat on the
-  right, the answer word by word as the model writes it.
-- **Web, Pictures, Voice** under the field: yes or no for each message, nothing more, nothing less.
-  Web on: what you wrote is searched first, and the persona answers with what was found. Pictures
+  right, the answer word by word as the model writes it. Mark words with the mouse (a double click:
+  one word) and copy them with Ctrl+C or a right click → Copy: as you see them. The Copy icon under
+  an answer gives all of it, with its Markdown.
+- **Web/links, Pictures, Voice** under the field: yes or no for each message.
+  Web/links on: a link in your message is opened and read first, and the persona searches and opens pages
+  itself, as it needs them (localhost and your own network too); grey lines say where it went. Pictures
   on: the answer gets a picture (the persona describes it, AIcoveSX paints it; when the chosen image
   server can't be reached, one on this machine paints it, and a line under the answer says so, or
   that there's none). Voice on: the answer is read aloud, after its picture. Off: none of it. An
@@ -804,7 +881,7 @@ the jobs you give a persona. Which ones it takes when a persona doesn't say:
   several). **Edit…** opens it in slynxvoice: its clip, words and settings, Rename…, Delete….
   **+ New**: In slynxvoice… (make one there; Save as… is for this persona already), From
   slynxvoice… or From another persona… (a voice's folder, its clip.wav and voice.txt, never the clip
-  alone, copied in at once as Nate_1, Nate_2 …, its settings with it). Voice from (else as in
+  alone, copied in at once as Buddy_1, Buddy_2 …, its settings with it). Voice from (else as in
   Defaults), and Sound tags: [laughing] … in its answers are for the voice only, not shown in the
   chat (there only for a voice model that takes tags).
 - **Voice cues** (a persona's window → Voice cues…): one short how-to for every persona whose voice is Fish Audio
@@ -840,7 +917,7 @@ the jobs you give a persona. Which ones it takes when a persona doesn't say:
   private or big starts unticked. An imported persona arrives with no rights (no files, no machines),
   its jobs paused, a LoRA by link only downloaded when you say so and checked against its checksum.
   Its voice goes only with a second tick (your own or a made-up voice, and you're responsible for
-  it): its clip as a plain WAV (15 to 30 s, 5 MB at most) with the words said in it, which any voice
+  it): its clip as a plain WAV (5 to 30 s, 5 MB at most) with the words said in it, which any voice
   server can clone from. On import it's checked again and lands in its voices, its LoRA in its loras.
 
 ## slynxvoice: a voice tried on any text
@@ -859,7 +936,7 @@ when you have any, and whatever you change for a persona's voice here, AIcoveSX 
   the table a new voice. **For** says whose: one of your
   own (for anything: narrating a video, a persona later through AIcoveSX → a persona → + New → From
   slynxvoice…) or a persona's. Opened from a persona's voice it starts on that persona, and the name
-  is its next free one (Nate_1 …). It asks whose voice it is; 15 s of clip at least. Your own voices live in ~/.local/share/slynx/voices,
+  is its next free one (Buddy_1 …). It asks whose voice it is; 5 s of clip at least. Your own voices live in ~/.local/share/slynx/voices,
   a folder each (clip.wav and voice.txt, the same as a persona's).
 - **Voice ▾** (next to Save as…): **Rename…** (its name and whose voice it is; a persona
   that speaks with it follows), **Delete…** (into the trash), **Export…**, **Import…**.
@@ -867,7 +944,7 @@ when you have any, and whatever you change for a persona's voice here, AIcoveSX 
   its settings for every model, for passing on or keeping (only with "my own or a made-up voice"
   ticked). millerSX shows it with a voice's icon, and a double click imports it into slynxvoice.
   **Import…** takes such a file, any zip with a voice in it, or the voice out of an AIcoveSX persona's zip, as one of your own voices: only the
-  clip (15 to 30 s, 5 MB at most, made anew) and its voice.txt are taken, and it has to say whose
+  clip (5 to 30 s, 5 MB at most, made anew) and its voice.txt are taken, and it has to say whose
   voice it is.
 - **Words**: what's said in the clip. The voice clones closer with them. Listen fills them in
   through slynxsys's speech server.
@@ -920,7 +997,7 @@ when you have any, and whatever you change for a persona's voice here, AIcoveSX 
 ### Voices: what goes where, why llama.cpp, and the patch
 
 **What a voice is.** A voice model is the engine: a big file (S2 Pro …) that has learned to
-turn text into speech. A voice is what you give it: a clip of 15 to 30 s and the words said in it.
+turn text into speech. A voice is what you give it: a clip of 5 to 30 s and the words said in it.
 The model listens to the clip and speaks like it, no training needed (cloning). So a voice isn't
 tied to one model: models come and go, your voices stay. Next to its clip a voice keeps its
 settings, one set per model.
@@ -933,7 +1010,7 @@ settings, one set per model.
 **To start, the way we use it ourselves:**
 1. slynxsys → AI → Voice: Download S2 Pro (read Fish Audio's licence first: personal,
    non-commercial use). llama-server is found by itself, or choose it there.
-2. slynxvoice: ● Record or Other clip… (15 to 30 s of one voice, clear, no music), Listen fills in
+2. slynxvoice: ● Record or Other clip… (5 to 30 s of one voice, clear, no music), Listen fills in
    its words, Generate, tune the table, **Save as…**
 3. AIcoveSX → a persona → Voice: + New → From slynxvoice…, pick it, Save. (Or the other way
    round: + New → In slynxvoice…, and Save as… there is for that persona already.)

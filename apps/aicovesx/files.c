@@ -11,6 +11,7 @@
  * The same rules, numbers and answers as there. Not here: read_guide (it reads AIcove's own guide
  * to the AIcove app). The answers that named AIcove's Settings tab name AIcoveSX's File access. */
 #define _GNU_SOURCE
+#include "buf.h"
 #include "files.h"
 #include <dirent.h>
 #include <errno.h>
@@ -60,45 +61,6 @@ static const char *const OWN_PARTS[] = { "knowledge", "notes", NULL };
 #define WHERE_SET "AIcoveSX, File access"
 
 /* ---- text ---- */
-typedef struct {
-    char *s;
-    size_t len, cap;
-} Buf;
-
-static void put(Buf *b, const char *s, size_t n)
-{
-    if (b->len + n + 1 > b->cap) {
-        size_t cap = b->cap ? b->cap : 1024;
-        while (b->len + n + 1 > cap)
-            cap *= 2;
-        char *t = realloc(b->s, cap);
-        if (!t)
-            return;
-        b->s = t;
-        b->cap = cap;
-    }
-    memcpy(b->s + b->len, s, n);
-    b->len += n;
-    b->s[b->len] = 0;
-}
-
-static void puts_(Buf *b, const char *s) { put(b, s, strlen(s)); }
-
-static void putf(Buf *b, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
-static void putf(Buf *b, const char *fmt, ...)
-{
-    char *t = NULL;
-    va_list ap;
-    va_start(ap, fmt);
-    int n = vasprintf(&t, fmt, ap);
-    va_end(ap);
-    if (n >= 0)
-        put(b, t, (size_t) n);
-    free(t);
-}
-
-static char *take(Buf *b) { return b->s ? b->s : strdup(""); }
-
 static char *fmt(const char *f, ...) __attribute__((format(printf, 1, 2)));
 static char *fmt(const char *f, ...)
 {
@@ -109,25 +71,6 @@ static char *fmt(const char *f, ...)
         t = NULL;
     va_end(ap);
     return t ? t : strdup("");
-}
-
-static size_t chars(const char *s, size_t len)
-{
-    size_t n = 0;
-    for (size_t i = 0; i < len; i++)
-        n += ((unsigned char) s[i] & 0xC0) != 0x80;
-    return n;
-}
-
-static size_t first_chars(const char *s, size_t len, size_t n)
-{
-    size_t i = 0;
-    for (; i < len && n; n--) {
-        i++;
-        while (i < len && ((unsigned char) s[i] & 0xC0) == 0x80)
-            i++;
-    }
-    return i;
 }
 
 static void lower_ascii(char *s)
@@ -261,7 +204,7 @@ void files_access_load(FilesAccess *a)
 int files_access_save(const FilesAccess *a)
 {
     Buf b = { 0 };
-    puts_(&b, "# What personas with file access may reach (AIcoveSX: persona window, File access…).\n"
+    buf_puts(&b, "# What personas with file access may reach (AIcoveSX: persona window, File access…).\n"
               "# read: a folder they may read; write: one they may also write in (each change asks first);\n"
               "# never: a folder or a name pattern (*.sql) never read; system: on lets them read /etc, /var/log …\n");
     const char *keys[] = { "read", "write", "never" }, *vals[] = { a->read, a->write, a->never };
@@ -271,10 +214,10 @@ int files_access_save(const FilesAccess *a)
         for (char *save = NULL, *l = strtok_r(copy, "\n,", &save); l; l = strtok_r(NULL, "\n,", &save)) {
             sx_trim(l);
             if (*l)
-                putf(&b, "%s: %s\n", keys[k], l);
+                buf_putf(&b, "%s: %s\n", keys[k], l);
         }
     }
-    putf(&b, "system: %s\n", a->system ? "on" : "off");
+    buf_putf(&b, "system: %s\n", a->system ? "on" : "off");
     char path[1100];
     files_access_path(path, sizeof path);
     int err = text_write(path, b.s ? b.s : "");
@@ -478,18 +421,18 @@ static char *readable_places(const Rules *r)
 {
     Buf b = { 0 };
     for (int i = 0; i < r->write.n; i++)
-        putf(&b, "%s%s", b.len ? "; " : "", r->write.v[i]);
+        buf_putf(&b, "%s%s", b.len ? "; " : "", r->write.v[i]);
     for (int i = 0; i < r->read.n; i++)
-        putf(&b, "%s%s", b.len ? "; " : "", r->read.v[i]);
+        buf_putf(&b, "%s%s", b.len ? "; " : "", r->read.v[i]);
     if (r->system) {
-        putf(&b, "%ssystem files (", b.len ? "; " : "");
+        buf_putf(&b, "%ssystem files (", b.len ? "; " : "");
         for (int i = 0; SYSTEM_ROOTS[i]; i++)
-            putf(&b, "%s%s", i ? ", " : "", SYSTEM_ROOTS[i]);
-        puts_(&b, ")");
+            buf_putf(&b, "%s%s", i ? ", " : "", SYSTEM_ROOTS[i]);
+        buf_puts(&b, ")");
     }
     if (!b.len)
-        puts_(&b, "nothing — the user has not allowed any folder yet (" WHERE_SET ")");
-    return take(&b);
+        buf_puts(&b, "nothing — the user has not allowed any folder yet (" WHERE_SET ")");
+    return buf_take(&b);
 }
 
 static char *why_not_read(const char *path, const Rules *r)
@@ -528,10 +471,10 @@ static char *why_not_write(const char *path, const Rules *r)
     if (!root || !strcmp(path, root)) {
         Buf b = { 0 };
         for (int i = 0; i < r->write.n; i++)
-            putf(&b, "%s%s", i ? "; " : "", r->write.v[i]);
+            buf_putf(&b, "%s%s", i ? "; " : "", r->write.v[i]);
         if (!b.len)
-            puts_(&b, "nowhere — the user has not allowed a folder for writing (" WHERE_SET ")");
-        char *places = take(&b), *t = fmt("Not allowed: you may only write inside: %s. %s", places, NO_COMMANDS);
+            buf_puts(&b, "nowhere — the user has not allowed a folder for writing (" WHERE_SET ")");
+        char *places = buf_take(&b), *t = fmt("Not allowed: you may only write inside: %s. %s", places, NO_COMMANDS);
         free(places);
         return t;
     }
@@ -736,35 +679,35 @@ static char *do_read(const char *given, long start, long max_lines, const Rules 
     long stop = start + count - 1 < nl ? start + count - 1 : nl;
     for (long number = start; number <= stop; number++) {
         const char *line = lines[number - 1];
-        size_t len = strlen(line), lc = chars(line, len);
+        size_t len = strlen(line), lc = utf8_chars(line, len);
         char *shown = NULL;
         if (lc > MAX_LINE) {
-            shown = fmt("%.*s […line cut]", (int) first_chars(line, len, MAX_LINE), line);
+            shown = fmt("%.*s […line cut]", (int) utf8_first(line, len, MAX_LINE), line);
             line = shown;
-            lc = chars(line, strlen(line));
+            lc = utf8_chars(line, strlen(line));
         }
         if (used + (long) lc > MAX_OUTPUT) {
             free(shown);
             break;
         }
         if (out.len || number > start)
-            put(&out, "\n", 1);
-        puts_(&out, line);
+            buf_add(&out, "\n", 1);
+        buf_puts(&out, line);
         free(shown);
         used += (long) lc + 1;
         last = number;
     }
     Buf head = { 0 };
-    putf(&head, "%s: lines %ld-%ld of %d%s", path, start, last, nl, note);
+    buf_putf(&head, "%s: lines %ld-%ld of %d%s", path, start, last, nl, note);
     if (last < nl)
-        putf(&head, ". More: call again with start_line=%ld", last + 1);
-    putf(&head, "\n%s", out.s ? out.s : "");
+        buf_putf(&head, ". More: call again with start_line=%ld", last + 1);
+    buf_putf(&head, "\n%s", out.s ? out.s : "");
     free(out.s);
     free(note);
     free(lines);
     free(text);
     *outcome = "ok";
-    return take(&head);
+    return buf_take(&head);
 }
 
 static int by_lower(const void *a, const void *b)
@@ -800,23 +743,23 @@ static char *do_list(const char *given, const Rules *r, const char **outcome)
     if (names.n)
         qsort(names.v, (size_t) names.n, sizeof *names.v, by_lower);
     Buf b = { 0 };
-    putf(&b, "%s: %d entries", path, names.n);
+    buf_putf(&b, "%s: %d entries", path, names.n);
     for (int i = 0; i < names.n && i < 400; i++) {
         char full[PATH_MAX * 2 + 2];
         snprintf(full, sizeof full, "%s/%s", path, names.v[i]);
         struct stat st;
         if (stat(full, &st) != 0)
-            putf(&b, "\n%s", names.v[i]);
+            buf_putf(&b, "\n%s", names.v[i]);
         else if (S_ISDIR(st.st_mode))
-            putf(&b, "\n%s/", names.v[i]);
+            buf_putf(&b, "\n%s/", names.v[i]);
         else
-            putf(&b, "\n%s  (%lld bytes)", names.v[i], (long long) st.st_size);
+            buf_putf(&b, "\n%s  (%lld bytes)", names.v[i], (long long) st.st_size);
     }
     if (names.n > 400)
-        putf(&b, "\n… and %d more", names.n - 400);
+        buf_putf(&b, "\n… and %d more", names.n - 400);
     list_free(&names);
     *outcome = "ok";
-    return take(&b);
+    return buf_take(&b);
 }
 
 static double now_s(void)
@@ -874,12 +817,12 @@ static char *do_find(const char *given, const char *name, const Rules *r, const 
     int seen = 0;
     walk(folder, r, &seen, 20000, find_one, &f);
     Buf b = { 0 };
-    putf(&b, "%d file(s) named like %s under %s%s:", f.found.n, name, folder, f.found.n >= 200 ? " (stopped at 200)" : "");
+    buf_putf(&b, "%d file(s) named like %s under %s%s:", f.found.n, name, folder, f.found.n >= 200 ? " (stopped at 200)" : "");
     for (int i = 0; i < f.found.n; i++)
-        putf(&b, "\n%s", f.found.v[i]);
+        buf_putf(&b, "\n%s", f.found.v[i]);
     list_free(&f.found);
     *outcome = "ok";
-    return take(&b);
+    return buf_take(&b);
 }
 
 typedef struct {
@@ -924,7 +867,7 @@ static int search_one(const char *path, void *data)
                     a++;
                 while (z > a && (z[-1] == ' ' || z[-1] == '\t' || z[-1] == '\r'))
                     z--;
-                char *hit = fmt("%s:%d: %.*s", path, number, (int) first_chars(a, (size_t) (z - a), 300), a);
+                char *hit = fmt("%s:%d: %.*s", path, number, (int) utf8_first(a, (size_t) (z - a), 300), a);
                 add(&s->hits, hit);
                 free(hit);
             }
@@ -967,13 +910,13 @@ static char *do_search(const char *given, const char *text, const char *name, co
     int seen = 0;
     walk(folder, r, &seen, 20000, search_one, &s);
     Buf b = { 0 };
-    putf(&b, "%d line(s) with \"%s\" under %s%s, %d files looked at:", s.hits.n, text, folder,
+    buf_putf(&b, "%d line(s) with \"%s\" under %s%s, %d files looked at:", s.hits.n, text, folder,
          s.hits.n >= 60 ? " (stopped at 60)" : "", s.files);
     for (int i = 0; i < s.hits.n; i++)
-        putf(&b, "\n%s", s.hits.v[i]);
+        buf_putf(&b, "\n%s", s.hits.v[i]);
     list_free(&s.hits);
     *outcome = "ok";
-    return take(&b);
+    return buf_take(&b);
 }
 
 typedef struct {
@@ -1041,23 +984,23 @@ static char *do_own(const Rules *r, const char **outcome)
         own_walk(dir, &o);
     }
     Buf b = { 0 };
-    putf(&b, "Your own folder is %s\n"
+    buf_putf(&b, "Your own folder is %s\n"
              "- %s/knowledge: what the user put there for you to work from\n"
              "- %s/notes: your notes from earlier chats. To remember something for later chats, "
              "write it to a file in there (write_file or edit_file, if you have them; the user approves it).\n\n",
          own, own, own);
     if (!o.rows.n)
-        puts_(&b, "It is still empty.");
+        buf_puts(&b, "It is still empty.");
     else {
-        putf(&b, "%d file(s):", o.rows.n);
+        buf_putf(&b, "%d file(s):", o.rows.n);
         for (int i = 0; i < o.rows.n && i < 300; i++)
-            putf(&b, "\n%s", o.rows.v[i]);
+            buf_putf(&b, "\n%s", o.rows.v[i]);
         if (o.rows.n > 300)
-            putf(&b, "\n… and %d more; use list_folder", o.rows.n - 300);
+            buf_putf(&b, "\n… and %d more; use list_folder", o.rows.n - 300);
     }
     list_free(&o.rows);
     *outcome = "ok";
-    return take(&b);
+    return buf_take(&b);
 }
 
 /* ---- writing: shown to you first, then done ---- */
@@ -1069,18 +1012,18 @@ static char *change_summary(const char *path, const char *old, const char *new)
         int lines = 1;
         for (const char *p = new; *p; p++)
             lines += *p == '\n';
-        putf(&b, "NEW FILE: %s\n%d lines, %zu bytes\n\n", path, lines, strlen(new));
+        buf_putf(&b, "NEW FILE: %s\n%d lines, %zu bytes\n\n", path, lines, strlen(new));
         const char *p = new;
         for (int i = 0; i < 25 && *p; i++) {
             size_t n = strcspn(p, "\n");
             if (i)
-                put(&b, "\n", 1);
-            put(&b, p, n);
+                buf_add(&b, "\n", 1);
+            buf_add(&b, p, n);
             p += n + (p[n] == '\n');
         }
         if (lines > 25)
-            puts_(&b, "\n…");
-        return take(&b);
+            buf_puts(&b, "\n…");
+        return buf_take(&b);
     }
     /* the two into files of ours, diff between them */
     const char *run = getenv("XDG_RUNTIME_DIR");
@@ -1120,17 +1063,17 @@ static char *change_summary(const char *path, const char *old, const char *new)
             removed++;
         if (n < 40) {
             if (n)
-                put(&shown, "\n", 1);
-            put(&shown, p, first_chars(p, len, 200));
+                buf_add(&shown, "\n", 1);
+            buf_add(&shown, p, utf8_first(p, len, 200));
         }
         n++;
         p += len + (p[len] == '\n');
     }
     free(out);
-    putf(&b, "CHANGE: %s\n%d lines added, %d removed (the old version is kept)\n\n%s%s", path, added, removed,
+    buf_putf(&b, "CHANGE: %s\n%d lines added, %d removed (the old version is kept)\n\n%s%s", path, added, removed,
          shown.s ? shown.s : "", n > 40 ? "\n…" : "");
     free(shown.s);
-    return take(&b);
+    return buf_take(&b);
 }
 
 static int save(const char *path, const char *old, const char *new, int *no_backup)
@@ -1560,14 +1503,14 @@ char *files_describe(const char *name, const char *arguments)
     if (!target || !*target)
         target = sx_json_str(sx_json_get(a, "topic"));
     Buf b = { 0 };
-    putf(&b, "%s %s", what, target ? target : "");
+    buf_putf(&b, "%s %s", what, target ? target : "");
     const char *t = sx_json_str(sx_json_get(a, "text")), *n = sx_json_str(sx_json_get(a, "name"));
     if (!strcmp(name, "search_text") && t && *t)
-        putf(&b, " for \"%s\"", t);
+        buf_putf(&b, " for \"%s\"", t);
     if (!strcmp(name, "find_files") && n && *n)
-        putf(&b, " (%s)", n);
+        buf_putf(&b, " (%s)", n);
     sx_json_free(a);
-    char *s = take(&b);
+    char *s = buf_take(&b);
     sx_trim(s);
     return s;
 }

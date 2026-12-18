@@ -15,6 +15,9 @@ typedef struct {
     int top, h, ascent;
     unsigned char kind;             /* MD_TEXT, MD_CODE (a code block's line), MD_RULE, MD_QUOTE */
     int indent;
+    int s;                          /* in shown: where it begins */
+    int mark, deep;                 /* a list's: its mark's bytes, the spaces it's indented by */
+    unsigned char cont;             /* the line before goes on here (wrapped) */
 } MdLine;
 
 typedef struct {
@@ -34,7 +37,12 @@ typedef struct {
 } MdFonts;
 
 void md_layout(SxApp *a, MdFonts *f, const char *text, int len, int room, MdLayout *out);
-void md_paint(SxCanvas *cv, SxApp *a, MdFonts *f, const MdLayout *l, int x, int y, int room, const XftColor *fg);
+void md_paint(SxCanvas *cv, SxApp *a, MdFonts *f, const MdLayout *l, int x, int y, int room, const XftColor *fg,
+              int from, int to, const XftColor *marked);    /* from … to (bytes of shown): marked; to 0 none */
+/* marking by the mouse: the place in shown at x, y (from where it's drawn); the words between two places
+ * as they're seen: no marks, lines and paragraphs as they are, not where they wrap (malloc'd, NULL none) */
+int md_at(SxApp *a, MdFonts *f, const MdLayout *l, int x, int y);
+char *md_copy(const MdLayout *l, int from, int to);
 void md_free(MdLayout *l);
 char *md_plain(const char *text);     /* for speech: the words alone, one line (malloc'd) */
 /* sound tags ("[laughing]", "[calm, slower]": letters, spaces, commas, - and ' between brackets, not

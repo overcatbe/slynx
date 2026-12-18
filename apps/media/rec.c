@@ -174,7 +174,7 @@ typedef struct {
 
 static Proc PR[MAX_PROCS];
 static int NPR, STOPPED, KILL_TIMER = -1, MERGING, SEGMODE;
-static char OUT_FILE[4096], CAM_TAG[64], FAIL_WHY[600];
+static char OUT_FILE[4096], CAM_TAG[64], FAIL_WHY[700];
 static void (*ENDED)(int ok, const char *why, void *data);
 static void *ENDED_DATA;
 

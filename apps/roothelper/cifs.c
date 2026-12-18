@@ -151,9 +151,11 @@ static int cifs_mount(int argc, char **argv)
     epass[o] = 0;
     explicit_bzero(pass, sizeof pass);
     char opts[2000], src[400], target[64];
+    /* noserverino: the client numbers the files itself. Some servers (the FRITZ!Box) hand out inode
+     * numbers that don't stay put, and opening a file then fails with "Stale file handle". */
     snprintf(opts, sizeof opts,
              "ip=%s,port=%d,username=%s,password=%s,uid=%u,gid=%u,forceuid,forcegid,file_mode=0600,"
-             "dir_mode=0700,iocharset=utf8,echo_interval=15",
+             "dir_mode=0700,iocharset=utf8,echo_interval=15,noserverino",
              ip, port, user, epass, (unsigned) uid, (unsigned) pw->pw_gid);
     explicit_bzero(epass, sizeof epass);
     snprintf(src, sizeof src, "//%s/%s", host, share);

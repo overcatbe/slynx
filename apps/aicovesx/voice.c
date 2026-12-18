@@ -2,7 +2,7 @@
  * Copyright (C) 2026 overcatbe */
 /* Answers read aloud: the voice server is a slynxsys tool (AI → Voice), started when needed; a
  * running one first, else S2 Pro (voice-s2pro, else the built one). A persona names its voice in
- * persona.txt ("voice: Nate_1": a folder in its voices/, voices.c). The server is llama-server:
+ * persona.txt ("voice: Buddy_1": a folder in its voices/, voices.c). The server is llama-server:
  *
  *   llama-server (S2 Pro; it answers /props): POST /tts, the text and the voice's reference clip,
  *   a few sentences at a time (it stops a clip after a while; a new part where the volume turns), no

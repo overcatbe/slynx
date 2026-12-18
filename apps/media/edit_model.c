@@ -8,6 +8,14 @@
  *   row video on 100 Screen
  *   clip AT IN OUT STREAM Recording 1.mkv      (seconds; the track's number among its kind)
  *   place X Y SIZE                             (the clip above, placed by hand: its middle, its size)
+ *   turn ANGLE                                 (and turned: degrees clockwise)
+ *   move T X Y SIZE ANGLE                      (a key: so it lies T seconds after the clip's start)
+ *   font SPEC / ink RRGGBB box | plain / text WORDS     (a clip of words, its file TEXT_FILE; \n, \\ in them)
+ *   mask rect | ellipse X Y W H               (only that of the picture shows: its middle, its size, 0 … 1)
+ *   maskkey T X Y W H                          (the mask's key)
+ *   fade in 0.5 clear | black | white          (its blend at the start; fade out: at the end)
+ *   blend 0.5 clear | black | white            (across the cut into the clip after it)
+ *   tone 80 9000 300:-6 3000:3                 (a sound row's: lows and highs cut (0 not), its line, Hz:dB)
  * Clips belong to the row above them. */
 #define _GNU_SOURCE
 #include "edit.h"
@@ -60,6 +68,30 @@ double tl_key_line(const Clip *c, double t)
     return c->keys[c->n_keys - 1].v;
 }
 
+double tl_tone(const Row *w, double hz)  /* straight between the points as it's heard (by octaves) */
+{
+    const Key *k = w->tone;
+    int n = w->n_tone;
+    if (!n)
+        return 0;
+    if (hz <= k[0].t)
+        return k[0].v;
+    for (int i = 1; i < n; i++)
+        if (hz < k[i].t)
+            return k[i - 1].v + (k[i].v - k[i - 1].v) * log(hz / k[i - 1].t) / log(k[i].t / k[i - 1].t);
+    return k[n - 1].v;
+}
+
+double tl_tone_all(const Row *w, double hz)     /* (two filters each, as edit_render.c makes them) */
+{
+    double v = tl_tone(w, hz);
+    if (w->cut_lo > 0)
+        v -= 20 * log10(1 + pow(w->cut_lo / hz, 4));
+    if (w->cut_hi > 0)
+        v -= 20 * log10(1 + pow(hz / w->cut_hi, 4));
+    return v;
+}
+
 double tl_clip_level(int kind, const Clip *c, double t)
 {
     if (kind == ROW_VIDEO)
@@ -70,8 +102,189 @@ double tl_clip_level(int kind, const Clip *c, double t)
 
 /* the part a … b (from its start) of a clip's line, then from 0: the points in it, and where it
  * crosses a and b (its shape stays) */
+/* ---- the keys of a picture's place ---- */
+Move tl_move_at(const Clip *c, double t)
+{
+    const Move *m = c->moves;
+    int n = c->n_moves;
+    if (!n)
+        return (Move) { t, c->px, c->py, c->scale, c->angle };
+    int i = 0;
+    while (i < n && m[i].t <= t)
+        i++;
+    Move o = m[i ? i - 1 : 0];          /* the key before (none: the first) */
+    if (i > 0 && i < n && m[i].t - o.t > 1e-6) {
+        double f = (t - o.t) / (m[i].t - o.t);
+        o.px += (m[i].px - o.px) * f, o.py += (m[i].py - o.py) * f;
+        o.scale *= pow(m[i].scale / o.scale, f);        /* evenly, as the eye sees it */
+        o.angle = tl_angle(o.angle + tl_angle(m[i].angle - o.angle) * f);   /* the short way round */
+    }
+    o.t = t;
+    return o;
+}
+
+Clip tl_clip_at(const Clip *c, double t)
+{
+    Clip o = *c;
+    if (c->n_moves) {
+        Move m = tl_move_at(c, t);
+        o.placed = 1, o.px = m.px, o.py = m.py, o.scale = m.scale, o.angle = m.angle, o.n_moves = 0;
+    }
+    return o;
+}
+
+static int same_place(const Move *a, const Move *b)
+{
+    return fabs(a->px - b->px) < 1e-5 && fabs(a->py - b->py) < 1e-5 && fabs(a->scale - b->scale) < 1e-5 * a->scale &&
+           fabs(tl_angle(a->angle - b->angle)) < 1e-3;
+}
+
+int tl_moving(const Clip *c, double a, double b)
+{
+    Move from = tl_move_at(c, a), to = tl_move_at(c, b);
+    if (!c->n_moves)
+        return 0;
+    if (!same_place(&from, &to))
+        return 1;
+    for (int i = 0; i < c->n_moves; i++)
+        if (c->moves[i].t > a && c->moves[i].t < b && !same_place(&from, &c->moves[i]))
+            return 1;
+    return 0;
+}
+
+int tl_move_put(Clip *c, Move m)
+{
+    int i = 0;
+    while (i < c->n_moves && c->moves[i].t < m.t - PICTURE_T / 2)
+        i++;
+    if (i < c->n_moves && c->moves[i].t <= m.t + PICTURE_T / 2) {
+        m.t = c->moves[i].t;            /* it's that one */
+    } else {
+        if (c->n_moves >= MAX_MOVES)
+            return -1;
+        memmove(&c->moves[i + 1], &c->moves[i], sizeof m * (size_t) (c->n_moves - i));
+        c->n_moves++;
+    }
+    c->moves[i] = m;
+    c->placed = 1, c->px = m.px, c->py = m.py, c->scale = m.scale, c->angle = m.angle;
+    return i;
+}
+
+void tl_move_remove(Clip *c, int k)
+{
+    if (k < 0 || k >= c->n_moves)
+        return;
+    Move m = c->moves[k];
+    memmove(&c->moves[k], &c->moves[k + 1], sizeof m * (size_t) (c->n_moves - k - 1));
+    if (!--c->n_moves)
+        c->placed = 1, c->px = m.px, c->py = m.py, c->scale = m.scale, c->angle = m.angle;
+}
+
+/* a part of a clip, a … b of it: the keys in it, and one where it was cut half way along */
+static void moves_part(Clip *c, double a, double b)
+{
+    if (!c->n_moves)
+        return;
+    Move k[MAX_MOVES + 2], first = tl_move_at(c, a), last = tl_move_at(c, b);
+    int n = 0, N = c->n_moves;
+    if (a > c->moves[0].t + 1e-4 && a < c->moves[N - 1].t - 1e-4)
+        k[n++] = first;
+    for (int i = 0; i < N; i++)
+        if (c->moves[i].t >= a - 1e-4 && c->moves[i].t <= b + 1e-4)
+            k[n++] = c->moves[i];
+    if (b > c->moves[0].t + 1e-4 && b < c->moves[N - 1].t - 1e-4)
+        k[n++] = last;
+    if (!n) {                           /* none in it: it lies still */
+        c->placed = 1, c->px = first.px, c->py = first.py, c->scale = first.scale, c->angle = first.angle;
+    } else if (n > MAX_MOVES) {
+        k[MAX_MOVES - 1] = k[n - 1], n = MAX_MOVES;
+    }
+    c->n_moves = 0;
+    for (int i = 0; i < n; i++) {
+        k[i].t = k[i].t > a ? k[i].t - a : 0;
+        if (!c->n_moves || k[i].t > c->moves[c->n_moves - 1].t + 1e-4)
+            c->moves[c->n_moves++] = k[i];
+    }
+}
+
+int tl_is_text(const Clip *c)
+{
+    return !strcmp(c->file, TEXT_FILE);
+}
+
+/* ---- the mask and its keys ---- */
+MaskAt tl_mask_at(const Clip *c, double t)
+{
+    const MaskAt *m = c->mask_keys;
+    int n = c->n_mask, i = 0;
+    MaskAt o = c->mask_at;
+    while (i < n && m[i].t <= t)
+        i++;
+    if (n)
+        o = m[i ? i - 1 : 0];
+    if (i > 0 && i < n && m[i].t - o.t > 1e-6) {
+        double f = (t - o.t) / (m[i].t - o.t);
+        o.x += (m[i].x - o.x) * f, o.y += (m[i].y - o.y) * f, o.w += (m[i].w - o.w) * f, o.h += (m[i].h - o.h) * f;
+    }
+    o.t = t;
+    return o;
+}
+
+int tl_mask_put(Clip *c, MaskAt m)
+{
+    int i = 0;
+    while (i < c->n_mask && c->mask_keys[i].t < m.t - PICTURE_T / 2)
+        i++;
+    if (i < c->n_mask && c->mask_keys[i].t <= m.t + PICTURE_T / 2) {
+        m.t = c->mask_keys[i].t;
+    } else {
+        if (c->n_mask >= MAX_MOVES)
+            return -1;
+        memmove(&c->mask_keys[i + 1], &c->mask_keys[i], sizeof m * (size_t) (c->n_mask - i));
+        c->n_mask++;
+    }
+    c->mask_keys[i] = c->mask_at = m;
+    return i;
+}
+
+void tl_mask_remove(Clip *c, int k)
+{
+    if (k < 0 || k >= c->n_mask)
+        return;
+    MaskAt m = c->mask_keys[k];
+    memmove(&c->mask_keys[k], &c->mask_keys[k + 1], sizeof m * (size_t) (c->n_mask - k - 1));
+    if (!--c->n_mask)
+        c->mask_at = m;
+}
+
+static void mask_part(Clip *c, double a, double b)      /* as moves_part */
+{
+    if (!c->n_mask)
+        return;
+    MaskAt k[MAX_MOVES + 2], first = tl_mask_at(c, a), last = tl_mask_at(c, b);
+    int n = 0, N = c->n_mask;
+    double t0 = c->mask_keys[0].t, t1 = c->mask_keys[N - 1].t;
+    if (a > t0 + 1e-4 && a < t1 - 1e-4)
+        k[n++] = first;
+    for (int i = 0; i < N; i++)
+        if (c->mask_keys[i].t >= a - 1e-4 && c->mask_keys[i].t <= b + 1e-4)
+            k[n++] = c->mask_keys[i];
+    if (b > t0 + 1e-4 && b < t1 - 1e-4)
+        k[n++] = last;
+    if (n > MAX_MOVES)
+        k[MAX_MOVES - 1] = k[n - 1], n = MAX_MOVES;
+    c->mask_at = first, c->n_mask = 0;
+    for (int i = 0; i < n; i++) {
+        k[i].t = k[i].t > a ? k[i].t - a : 0;
+        if (!c->n_mask || k[i].t > c->mask_keys[c->n_mask - 1].t + 1e-4)
+            c->mask_keys[c->n_mask++] = k[i];
+    }
+}
+
 static void keys_part(Clip *c, double a, double b)
 {
+    moves_part(c, a, b);
+    mask_part(c, a, b);
     if (!c->n_keys)
         return;
     Key k[MAX_KEYS];
@@ -90,35 +303,104 @@ int tl_touches_next(const Row *w, int i)
     return i >= 0 && i + 1 < w->n && fabs(w->clips[i].at + tl_clip_len(&w->clips[i]) - w->clips[i + 1].at) < 0.002;
 }
 
-int tl_fade_selected(int out, double len, int white)
+void tl_stretch(Row *w, int i, double len)
+{
+    Clip *c = &w->clips[i];
+    if (i + 1 < w->n && len > w->clips[i + 1].at - c->at)
+        len = w->clips[i + 1].at - c->at;
+    c->out = c->in + (len < BLEND_MIN ? BLEND_MIN : len);
+}
+
+void tl_stretched(Clip *c)
+{
+    double len = tl_clip_len(c);
+    if ((c->n_keys && c->keys[c->n_keys - 1].t > len) || (c->n_moves && c->moves[c->n_moves - 1].t > len) ||
+        (c->n_mask && c->mask_keys[c->n_mask - 1].t > len))
+        keys_part(c, 0, len);
+    c->fade_in = fmin(c->fade_in, len);
+    c->fade_out = fmin(c->fade_out, len - c->fade_in);
+}
+
+int tl_edge(const Row *w, int i, int end, int *ci)
+{
+    int cut = end ? tl_touches_next(w, i) : tl_touches_next(w, i - 1);
+    *ci = cut && !end ? i - 1 : i;
+    return cut ? EDGE_CUT : end ? EDGE_OUT : EDGE_IN;
+}
+
+/* what the blends at clip i's start (end) take of it */
+static double taken(const Row *w, int i, int end)
+{
+    const Clip *c = &w->clips[i];
+    if (end)
+        return c->fade_out + (tl_touches_next(w, i) ? c->blend / 2 : 0);
+    return c->fade_in + (tl_touches_next(w, i - 1) ? w->clips[i - 1].blend / 2 : 0);
+}
+
+double tl_blend_room(const Row *w, int i, int edge)
+{
+    double len = tl_clip_len(&w->clips[i]), room;
+    if (edge == EDGE_CUT) {             /* half of it in each clip */
+        if (!tl_touches_next(w, i))
+            return 0;
+        double next = tl_clip_len(&w->clips[i + 1]);
+        double a = fmin(len / 2, len - taken(w, i, 0)), b = fmin(next / 2, next - taken(w, i + 1, 1));
+        room = fmin(2 * fmin(a, b), 10);
+    } else {
+        room = len - taken(w, i, edge == EDGE_IN);
+    }
+    return room > 0 ? room : 0;
+}
+
+double tl_blend(const Row *w, int i, int edge)
+{
+    const Clip *c = &w->clips[i];
+    double l = edge == EDGE_IN ? c->fade_in : edge == EDGE_OUT ? c->fade_out : c->blend;
+    return l > 0 ? fmin(l, edge == EDGE_CUT ? tl_blend_room(w, i, edge) : tl_clip_len(c)) : 0;
+}
+
+void tl_blend_set(Row *w, int i, int edge, double len)
+{
+    Clip *c = &w->clips[i];
+    double room = tl_blend_room(w, i, edge);
+    len = len > room ? room : len < 0 ? 0 : len;
+    *(edge == EDGE_IN ? &c->fade_in : edge == EDGE_OUT ? &c->fade_out : &c->blend) = len;
+}
+
+int *tl_blend_how(Row *w, int i, int edge)
+{
+    Clip *c = &w->clips[i];
+    return edge == EDGE_IN ? &c->in_how : edge == EDGE_OUT ? &c->out_how : &c->blend_how;
+}
+
+int tl_blend_selected(int end, int does)
 {
     int n = 0;
     for (int r = 0; r < TL.n_rows; r++)
         for (int i = 0; i < TL.rows[r].n; i++) {
-            Clip *c = &TL.rows[r].clips[i];
-            if (!c->sel)
+            Row *w = &TL.rows[r];
+            int k, e = tl_edge(w, i, end, &k);
+            if (!w->clips[i].sel || tl_blend(w, k, e) > 0)
                 continue;
-            double room = tl_clip_len(c) - (out ? c->fade_in : c->fade_out);     /* both fit in it */
-            double l = len < room ? len : room > 0 ? room : 0;
-            if (out)
-                c->fade_out = l, c->out_white = white;
-            else
-                c->fade_in = l, c->in_white = white;
+            if (does) {
+                if (e == EDGE_CUT)      /* one blend at a cut, not a fade each besides */
+                    w->clips[k].fade_out = 0, w->clips[k + 1].fade_in = 0;
+                tl_blend_set(w, k, e, BLEND_NEW);
+                *tl_blend_how(w, k, e) = HOW_CLEAR;
+            }
             n++;
         }
     return n;
 }
 
-int tl_blend_selected(double len)
+static const char *const HOW[N_HOW] = { "clear", "black", "white" };
+
+static int how_of(const char *word, int dflt)
 {
-    int n = 0;
-    for (int r = 0; r < TL.n_rows; r++)
-        for (int i = 0; i < TL.rows[r].n; i++)
-            if (TL.rows[r].clips[i].sel && (tl_touches_next(&TL.rows[r], i) || len == 0)) {
-                TL.rows[r].clips[i].blend = len;
-                n++;
-            }
-    return n;
+    for (int i = 0; i < N_HOW; i++)
+        if (!strcmp(word, HOW[i]))
+            return i;
+    return dflt;
 }
 
 int tl_gain_selected(double db)
@@ -197,21 +479,49 @@ static char *to_text(void)
         if (w->clean || w->floor < 0)
             fprintf(f, "clean%s%s%s floor=%.1f\n", w->clean & CLEAN_HUM ? " hum" : "",
                     w->clean & CLEAN_NOISE ? " noise" : "", w->clean & CLEAN_LEVEL ? " level" : "", w->floor);
+        if (w->n_tone || w->cut_lo > 0 || w->cut_hi > 0) {
+            fprintf(f, "tone %.1f %.1f", w->cut_lo, w->cut_hi);
+            for (int i = 0; i < w->n_tone; i++)
+                fprintf(f, " %.1f:%.2f", w->tone[i].t, w->tone[i].v);
+            fprintf(f, "\n");
+        }
         for (int i = 0; i < w->n; i++) {
             const Clip *c = &w->clips[i];
             fprintf(f, "clip %.4f %.4f %.4f %d %s\n", c->at, c->in, c->out, c->stream, c->file);
             if (c->placed)
                 fprintf(f, "place %.5f %.5f %.5f\n", c->px, c->py, c->scale);
+            if (c->placed && c->angle != 0)
+                fprintf(f, "turn %.3f\n", c->angle);
+            if (tl_is_text(c)) {
+                fprintf(f, "font %s\nink %06x %s\ntext ", c->text_font, c->text_color, c->text_box ? "box" : "plain");
+                for (const char *p = c->text; *p; p++)
+                    if (*p == '\n')
+                        fputs("\\n", f);
+                    else if (*p == '\\')
+                        fputs("\\\\", f);
+                    else
+                        fputc(*p, f);
+                fputc('\n', f);
+            }
+            if (c->mask)
+                fprintf(f, "mask %s %.5f %.5f %.5f %.5f\n", c->mask == MASK_ELLIPSE ? "ellipse" : "rect", c->mask_at.x,
+                        c->mask_at.y, c->mask_at.w, c->mask_at.h);
+            for (int k = 0; k < c->n_mask && c->mask; k++)
+                fprintf(f, "maskkey %.4f %.5f %.5f %.5f %.5f\n", c->mask_keys[k].t, c->mask_keys[k].x,
+                        c->mask_keys[k].y, c->mask_keys[k].w, c->mask_keys[k].h);
+            for (int k = 0; k < c->n_moves; k++)
+                fprintf(f, "move %.4f %.5f %.5f %.5f %.3f\n", c->moves[k].t, c->moves[k].px, c->moves[k].py,
+                        c->moves[k].scale, c->moves[k].angle);
             if (c->gain != 0)
                 fprintf(f, "gain %.2f\n", c->gain);
             for (int k = 0; k < c->n_keys; k++)
                 fprintf(f, "key %.4f %.4f\n", c->keys[k].t, c->keys[k].v);
             if (c->fade_in > 0)
-                fprintf(f, "fade in %.3f %s\n", c->fade_in, c->in_white ? "white" : "black");
+                fprintf(f, "fade in %.3f %s\n", c->fade_in, HOW[c->in_how]);
             if (c->fade_out > 0)
-                fprintf(f, "fade out %.3f %s\n", c->fade_out, c->out_white ? "white" : "black");
+                fprintf(f, "fade out %.3f %s\n", c->fade_out, HOW[c->out_how]);
             if (c->blend > 0)
-                fprintf(f, "blend %.3f\n", c->blend);
+                fprintf(f, "blend %.3f %s\n", c->blend, HOW[c->blend_how]);
         }
     }
     fclose(f);
@@ -225,7 +535,7 @@ static void from_text(const char *text)
     const char *pos = text;
     char line[1024];
     while (sx_next_line(&pos, line, sizeof line)) {
-        char kind[16], on[8], name[96] = "";
+        char kind[16], on[8] = "", name[96] = "";
         int vol, k;
         Clip c = { 0 };
         if (!strncmp(line, "camera = ", 9)) {
@@ -245,6 +555,39 @@ static void from_text(const char *text)
             Clip *last = &w->clips[w->n - 1];
             if (c.scale > 0.01 && c.scale < 100 && fabs(c.px) < 10 && fabs(c.py) < 10)
                 last->placed = 1, last->px = c.px, last->py = c.py, last->scale = c.scale;
+        } else if (w && w->n && tl_is_text(&w->clips[w->n - 1]) && !strncmp(line, "font ", 5)) {
+            snprintf(w->clips[w->n - 1].text_font, TEXT_FONT, "%.*s", TEXT_FONT - 1, line + 5);
+        } else if (w && w->n && tl_is_text(&w->clips[w->n - 1]) && !strncmp(line, "ink ", 4)) {
+            unsigned ink = 0xffffff;
+            sscanf(line + 4, "%6x %7s", &ink, on);
+            w->clips[w->n - 1].text_color = ink & 0xffffff, w->clips[w->n - 1].text_box = !strcmp(on, "box");
+        } else if (w && w->n && tl_is_text(&w->clips[w->n - 1]) && !strncmp(line, "text ", 5)) {
+            char *o = w->clips[w->n - 1].text, *end = o + TEXT_LEN - 1;
+            for (const char *p = line + 5; *p && o < end; p++)
+                *o++ = *p == '\\' && p[1] ? (*++p == 'n' ? '\n' : *p) : *p;
+            *o = 0;
+        } else if (w && w->n && !strncmp(line, "mask", 4)) {
+            Clip *last = &w->clips[w->n - 1];
+            MaskAt m = { 0 };
+            int key = !strncmp(line, "maskkey ", 8);
+            int ok = key ? sscanf(line, "maskkey %lf %lf %lf %lf %lf", &m.t, &m.x, &m.y, &m.w, &m.h) == 5
+                         : sscanf(line, "mask %7s %lf %lf %lf %lf", on, &m.x, &m.y, &m.w, &m.h) == 5;
+            ok = ok && fabs(m.x) < 10 && fabs(m.y) < 10 && m.w > 0 && m.w < 20 && m.h > 0 && m.h < 20;
+            if (ok && !key)
+                last->mask = !strcmp(on, "ellipse") ? MASK_ELLIPSE : MASK_RECT, last->mask_at = m;
+            else if (ok && last->mask && last->n_mask < MAX_MOVES && m.t >= 0 && m.t <= tl_clip_len(last) + 2e-3 &&
+                     (!last->n_mask || m.t > last->mask_keys[last->n_mask - 1].t))
+                last->mask_keys[last->n_mask++] = m;
+        } else if (w && w->n && sscanf(line, "move %lf %lf %lf %lf %lf", &c.at, &c.px, &c.py, &c.scale, &c.angle) == 5) {
+            Clip *last = &w->clips[w->n - 1];
+            Move m = { c.at, c.px, c.py, c.scale, tl_angle(c.angle) };
+            if (last->n_moves < MAX_MOVES && m.t >= 0 && m.t <= tl_clip_len(last) + 2e-3 && m.scale > 0.01 &&
+                m.scale < 100 && fabs(m.px) < 10 && fabs(m.py) < 10 &&
+                (!last->n_moves || m.t > last->moves[last->n_moves - 1].t))
+                last->moves[last->n_moves++] = m, last->placed = 1;
+        } else if (w && w->n && sscanf(line, "turn %lf", &c.angle) == 1) {
+            if (w->clips[w->n - 1].placed && fabs(c.angle) <= 360)
+                w->clips[w->n - 1].angle = tl_angle(c.angle);
         } else if (w && w->n && sscanf(line, "gain %lf", &c.gain) == 1) {
             w->clips[w->n - 1].gain = c.gain < GAIN_MIN ? GAIN_MIN : c.gain > GAIN_MAX ? GAIN_MAX : c.gain;
         } else if (w && w->n && sscanf(line, "key %lf %lf", &c.px, &c.py) == 2) {
@@ -256,14 +599,28 @@ static void from_text(const char *text)
             Clip *last = &w->clips[w->n - 1];
             char io[8] = "", col[8] = "";
             double l = 0;
-            if (sscanf(line + 5, "%7s %lf %7s", io, &l, col) >= 2 && l > 0 && l <= tl_clip_len(last)) {
+            if (sscanf(line + 5, "%7s %lf %7s", io, &l, col) >= 2 && l > 0 && l <= tl_clip_len(last) + 2e-3) {
+                l = fmin(l, tl_clip_len(last));
                 if (!strcmp(io, "in"))
-                    last->fade_in = l, last->in_white = !strcmp(col, "white");
+                    last->fade_in = l, last->in_how = how_of(col, HOW_BLACK);
                 else if (!strcmp(io, "out"))
-                    last->fade_out = l, last->out_white = !strcmp(col, "white");
+                    last->fade_out = l, last->out_how = how_of(col, HOW_BLACK);
             }
-        } else if (w && w->n && sscanf(line, "blend %lf", &c.px) == 1) {
-            w->clips[w->n - 1].blend = c.px > 0 && c.px < 10 ? c.px : 0;
+        } else if (w && w->n && sscanf(line, "blend %lf %7s", &c.px, on) >= 1) {
+            w->clips[w->n - 1].blend = c.px > 0 && c.px <= 10 ? c.px : 0;
+            w->clips[w->n - 1].blend_how = how_of(on, HOW_CLEAR);
+        } else if (w && !strncmp(line, "tone ", 5)) {
+            int at = 0, more;
+            double lo = 0, hi = 0, hz, db;
+            if (sscanf(line + 5, "%lf %lf%n", &lo, &hi, &at) >= 2) {
+                w->cut_lo = lo > TONE_LO && lo < TONE_HI ? lo : 0;
+                w->cut_hi = hi > TONE_LO && hi < TONE_HI ? hi : 0;
+                w->n_tone = 0;
+                for (const char *p = line + 5 + at; sscanf(p, " %lf:%lf%n", &hz, &db, &more) >= 2; p += more)
+                    if (w->n_tone < TONE_MAX && hz >= TONE_LO && hz <= TONE_HI &&
+                        (!w->n_tone || hz > w->tone[w->n_tone - 1].t))
+                        w->tone[w->n_tone++] = (Key) { hz, fmin(fmax(db, TONE_DOWN), TONE_UP) };
+            }
         } else if (w && !strncmp(line, "clean", 5)) {
             w->clean = (strstr(line, " hum") ? CLEAN_HUM : 0) | (strstr(line, " noise") ? CLEAN_NOISE : 0) |
                        (strstr(line, " level") ? CLEAN_LEVEL : 0);
@@ -691,8 +1048,12 @@ double tl_snap_time(double t, double playhead, double tol, int skip_selected)
 }
 
 /* ---- the picture ---- */
-int tl_first_video(void)
+int tl_first_video(void)                /* the lowest with a video (a logo added first isn't "the screen") */
 {
+    for (int r = 0; r < TL.n_rows; r++)
+        for (int i = 0; TL.rows[r].kind == ROW_VIDEO && i < TL.rows[r].n; i++)
+            if (!media_is_picture(TL.rows[r].clips[i].file))
+                return r;
     for (int r = 0; r < TL.n_rows; r++)
         if (TL.rows[r].kind == ROW_VIDEO && TL.rows[r].n)
             return r;
@@ -710,7 +1071,7 @@ void tl_place(int r, const Clip *c, int sw, int sh, double cw, double ch, double
     double cx = 0.5, cy = 0.5, s = 1;
     if (c->placed) {
         cx = c->px, cy = c->py, s = c->scale;
-    } else if (r != tl_first_video()) { /* a camera: its corner, its width a part of the canvas' */
+    } else if (r != tl_first_video() && !media_is_picture(c->file)) {   /* a camera: its corner, its width a part of the canvas' */
         double ww = cw * TL.cam_pct / 100, hh = ww * sh / sw, m = cw / 50;
         s = ww / fw;
         double left = TL.corner == CORNER_TL || TL.corner == CORNER_BL ? m : cw - ww - m;
@@ -731,4 +1092,35 @@ void tl_fix_place(int r, Clip *c, int sw, int sh, double cw, double ch)
     if (fh > ch)
         fw = ch * (sw > 0 ? sw : 16) / (sh > 0 ? sh : 9);
     c->placed = 1, c->px = (x + w / 2) / cw, c->py = (y + h / 2) / ch, c->scale = w / fw;
+}
+
+double tl_angle(double deg)
+{
+    deg = fmod(deg, 360);
+    if (deg > 180)
+        deg -= 360;
+    else if (deg <= -180)
+        deg += 360;
+    return fabs(deg) < 0.0005 ? 0 : deg;
+}
+
+/* the size (as Clip's scale) at which a picture turned by deg just fits the canvas */
+static double fit_turned(int sw, int sh, double cw, double ch, double deg)
+{
+    if (sw <= 0 || sh <= 0)
+        sw = 16, sh = 9;
+    double fw = cw, fh = cw * sh / sw;
+    if (fh > ch)
+        fh = ch, fw = ch * sw / sh;
+    double a = deg * M_PI / 180, co = fabs(cos(a)), si = fabs(sin(a));
+    double f = cw / (fw * co + fh * si), g = ch / (fw * si + fh * co);
+    return f < g ? f : g;
+}
+
+void tl_turn(Clip *c, int sw, int sh, double cw, double ch, double deg)
+{
+    double was = fit_turned(sw, sh, cw, ch, c->angle), to = tl_angle(c->angle + deg);
+    if (fabs(c->scale - was) < was * 0.01)
+        c->scale = fit_turned(sw, sh, cw, ch, to);
+    c->angle = to;
 }

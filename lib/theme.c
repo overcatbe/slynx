@@ -58,7 +58,7 @@ static const char *DEFAULTS[][2] = {
     { "gtk-theme", "" },               /* what you call it (slynxsys keeps it in themes/ under this name) */
     { "desktop", "$background" },       /* the desktop behind all windows */
     { "desktop-mode", "color" },        /* color, or gradient: from desktop to desktop-to */
-    { "desktop-to", "$sidebar" },       /* the gradient's other end */
+    { "desktop-to", "$background-dark" },       /* the gradient's other end */
     { "desktop-direction", "vertical" },/* vertical (top to bottom), horizontal (left to right), or an angle
                                          * in degrees (0 up, 90 right, 180 down; 160: a gentle diagonal) */
     { "desktop-mirror", "off" },        /* on: there and back, desktop → desktop-to → desktop */
@@ -876,81 +876,6 @@ int sx_theme_write_clean(const char *from, const char *to)
             fprintf(out, "%s = \n", WORDS[w]);
     }
     return fclose(out) == 0 && rename(tmp, to) == 0;
-}
-
-/* TEMPORARY (2026-12-11): the themes in the new format, once at login (slynx-wm). The theme in
- * use and your saved ones written clean: no comments, no fonts (fonts), nothing of the terminal
- * (term, terminal), theme-author and theme-about there, desktop-direction in degrees (vertical 180,
- * horizontal 90); a saved one's file name without spaces (Cobalt Dawn → Cobalt_Dawn, its theme-name
- * kept). A clean one stays untouched. In for two
- * releases (0.2.3, 0.2.4), out again in 0.2.5. Returns how many it rewrote. */
-static int tidy_one(const char *path)
-{
-    char tmp[1400];
-    const char *base = strrchr(path, '/');
-    if (!base || !sx_fits(tmp, "%.*s/.%s.tidy", (int) (base - path), path, base + 1))
-        return 0;
-    if (!sx_theme_write_clean(path, tmp))
-        return 0;
-    FILE *a = fopen(path, "r"), *b = fopen(tmp, "r");
-    int same = a && b;
-    while (same) {
-        int x = fgetc(a), y = fgetc(b);
-        same = x == y;
-        if (x == EOF || y == EOF)
-            break;
-    }
-    if (a)
-        fclose(a);
-    if (b)
-        fclose(b);
-    if (same || rename(tmp, path) != 0) {
-        unlink(tmp);
-        return 0;
-    }
-    return 1;
-}
-
-int sx_themes_tidy(void)
-{
-    char path[1024], dir[1024];
-    int n = 0;
-    struct stat st;
-    theme_path(path, sizeof path);
-    if (stat(path, &st) == 0 && S_ISREG(st.st_mode))
-        n += tidy_one(path);
-    sx_themes_dir(dir, sizeof dir);
-    DIR *d = opendir(dir);
-    if (!d)
-        return n;
-    struct dirent *e;
-    while ((e = readdir(d))) {
-        char p[1400];
-        if (e->d_name[0] == '.' || strstr(e->d_name, ".new") || !sx_fits(p, "%s/%s", dir, e->d_name))
-            continue;
-        if (stat(p, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size > 65536)
-            continue;
-        n += tidy_one(p);
-        if (strchr(e->d_name, ' ')) {   /* no spaces in the file name: its name stays inside */
-            char file[256], to[1400];
-            sx_theme_file_name(e->d_name, file, sizeof file);
-            SxThemeFile *tf = sx_theme_file_load(p);
-            int named = tf && sx_theme_file_get(tf, "theme-name") && *sx_theme_file_get(tf, "theme-name");
-            if (tf)
-                sx_theme_file_free(tf);
-            if (!named) {               /* its name was only the file's: into it, with the spaces */
-                FILE *f = fopen(p, "a");
-                if (f) {
-                    fprintf(f, "theme-name  = %s\n", e->d_name);
-                    fclose(f);
-                }
-            }
-            if (sx_fits(to, "%s/%s", dir, file) && lstat(to, &st) != 0 && rename(p, to) == 0)
-                n++;
-        }
-    }
-    closedir(d);
-    return n;
 }
 
 /* a theme's file name: its name with _ for the spaces ("Cobalt Dawn" → Cobalt_Dawn); the name

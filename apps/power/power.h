@@ -18,6 +18,7 @@ typedef struct {
     int button;                             /* BTN_* */
     int low_warn, low_sleep;                /* battery %: a warning; sleep (0 = never) */
     int lock_sleep;                         /* lock before every sleep */
+    int login_light;                        /* the brightness at each login, %; 0: left as it is */
     int charge_limit;                       /* the battery charges up to this % (50 … 100); 0: left alone */
 } PowerConf;
 

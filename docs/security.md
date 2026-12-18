@@ -60,12 +60,17 @@ the screen before every sleep, on as it comes).
 
 ## Going online
 
-slynx itself never phones home. What goes online, and only when you press it:
+slynx itself never phones home. What goes online, and only when you press it or set it up:
 
 - **More languages…** (Language & locale): one language file from slynx's GitHub
 - **Fetch now** (the bar clock's holidays): one country and one year to Nager.Date
+- **Find models…** and the voice model's **Download** (slynxsys → AI): Hugging Face
+- **An imported persona's LoRA** that came as a link: downloaded when you say so
+- **AIcoveSX's Web/links**: your own SearXNG, and the pages you or the persona open
+- **slynxmail**: your mail servers, while it's open; a mail's pictures only with HTML full
+- **Updates**: the system's own updater, when you press Refresh or update
 
-Both anonymous: no name, no address, no ID; the User-Agent is just `slynx`.
+The first two are anonymous: no name, no address, no ID; the User-Agent is just `slynx`.
 
 One more connection: the bar's music talks to **MPD**: if MPD is installed, on this machine only
 (its socket, or localhost:6600), else at the address you give it (slynxsys → slynxbar → Widgets →

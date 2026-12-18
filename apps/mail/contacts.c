@@ -1860,7 +1860,16 @@ static void ew_tag_named(int button, const char *text, void *d)
         return;
     SxTag all[64], nt;                      /* the file as it is now (slynxmail may have made one meanwhile) */
     int n = sx_tags(all, 64);
+    char nm[200];
+    snprintf(nm, sizeof nm, "%s", text);
+    text = sx_trim(nm);
     const SxTag *had = sx_tag_named(all, n, text);
+    if (had && strcasecmp(had->name, text)) {   /* one it had before: said, nothing made */
+        char say[400];
+        snprintf(say, sizeof say, _("%s is an old name of %s: take another one."), text, had->name);
+        sx_label_set(EW.say, say);
+        return;
+    }
     if (!had) {
         if (n >= 64 || !sx_tag_make(mail_app(), all, n, text, &nt))
             return;
@@ -1871,6 +1880,7 @@ static void ew_tag_named(int button, const char *text, void *d)
         }
         had = &all[n - 1];
     }
+    sx_label_set(EW.say, "");
     unsigned char on[64] = { 0 };           /* the ticks carried over to the list as it is now */
     for (int i = 0; i < n; i++)
         for (int k = 0; k < EW.n_tag; k++)

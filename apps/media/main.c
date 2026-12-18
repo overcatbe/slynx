@@ -24,7 +24,8 @@
  *   slynxmedia --pause    pause it, or go on
  *   slynxmedia --replay   the replay buffer's last seconds into the project (it's on in slynxsys)
  *
- * The projects opened lately: ~/.local/state/slynx/media ("recent PATH" lines, the newest first).
+ * The projects opened lately: ~/.local/state/slynx/media ("recent PATH" lines, the newest first), and
+ * the Edit tab's sizes ("edit-sizes WIDTH PART": edit_sizes).
  *
  * SLYNXMEDIA_DEBUG=1 prints ffmpeg's command. */
 #define _GNU_SOURCE
@@ -661,8 +662,8 @@ static void fill_programs(void *data)
     snprintf(M.prog_label[0], sizeof M.prog_label[0], "%s", _("Everything"));
     M.n_prog = 1;
     for (int i = 0; i < n && M.n_prog < 33; i++, M.n_prog++) {
-        snprintf(M.progs[M.n_prog], sizeof M.progs[0], "%s", now[i]);
-        snprintf(M.prog_label[M.n_prog], sizeof M.prog_label[0], "%s", now[i]);
+        snprintf(M.progs[M.n_prog], sizeof M.progs[0], "%.127s", now[i]);
+        snprintf(M.prog_label[M.n_prog], sizeof M.prog_label[0], "%.127s", now[i]);
         if (*want && !strcmp(want, now[i]))
             sel = M.n_prog;
     }
@@ -1260,8 +1261,11 @@ static void recent_load(void)
     M.n_recent = 0;
     while (f && fgets(l, sizeof l, f) && M.n_recent < MAX_RECENT) {
         l[strcspn(l, "\n")] = 0;
-        if (!strncmp(l, "recent /", 8))
-            snprintf(M.recent[M.n_recent++], sizeof M.recent[0], "%s", l + 7);
+        if (!strncmp(l, "recent /", 8) && sx_fits(M.recent[M.n_recent], "%s", l + 7))
+            M.n_recent++;
+        int side, part;
+        if (sscanf(l, "edit-sizes %d %d", &side, &part) == 2)
+            edit_set_sizes(side, part);
     }
     if (f)
         fclose(f);
@@ -1281,10 +1285,19 @@ static void recent_save(void)
     FILE *f = fopen(tmp, "we");
     if (!f)
         return;
+    int side, part;
+    edit_sizes(&side, &part);
+    if (side != SIDE_W || part != PV_PART)
+        fprintf(f, "edit-sizes %d %d\n", side, part);
     for (int i = 0; i < M.n_recent; i++)
         fprintf(f, "recent %s\n", M.recent[i]);
     if (fclose(f) == 0)
         rename(tmp, p);
+}
+
+void main_state_save(void)
+{
+    recent_save();
 }
 
 static void recent_note(const char *path)  /* to the top */
@@ -1637,7 +1650,7 @@ static void import_chosen(SxApp *a, int code, const char *out, void *d)
     const char *base = strrchr(src, '/');
     base = base ? base + 1 : src;
     if (!media_is_file(base)) {
-        say(_("Not a video or sound file it takes (mp4, mov, mkv, webm, mp3, m4a, wav, ogg, opus, flac)."));
+        say(_("Not a file it takes (mp4, mov, mkv, webm, mp3, m4a, wav, ogg, opus, flac, png, jpg, webp)."));
         return;
     }
     if (!make_project())
@@ -1833,7 +1846,7 @@ static SxMenu *menu_view(SxWidget *w, void *d)
     sx_menu_add_separator(m);
     static const char *const ITEMS[][2] = {
         { N_("Zoom in\t+"), "zoom-in" }, { N_("Zoom out\t−"), "zoom-out" },
-        { N_("All of it\tdouble click on the ruler"), "fit" }, { N_("Play / Stop\tSpace"), "play" },
+        { N_("Reset view"), "reset-view" }, { N_("Play / Stop\tSpace"), "play" },
     };
     int on = !M.start && M.tab == 1;
     for (size_t i = 0; i < sizeof ITEMS / sizeof ITEMS[0]; i++) {

@@ -5,11 +5,12 @@
  *
  *   Test now, Power…   the screensaver full screen at once, as the page has it now (before Apply
  *                      too; a key, a click or the mouse ends it); the way to Power (the minutes)
- *   Shows        the slynx clock, the slynx logo (on black, in the theme's colours, drifting),
+ *   Shows        the slynx clock, an analog clock (a round face without numbers), the slynx logo (on black, in the theme's colours, drifting),
  *                pictures from a folder (shuffled, one every so often), fortunes (as slynxlock
  *                has them set: slynxlock… goes there), or a command of your own (it gets the
  *                window in XSCREENSAVER_WINDOW; what it does there is its business)
- *   Colours      for the slynx clock, always the theme in use: Background (the theme's, or the
+ *   Colours      for both clocks (the analog's face takes the Cards colour, its marks and hands the
+ *                Digits'), always the theme in use: Background (the theme's, or the
  *                desktop), Cards (surface, or one of the theme's three colours, the icons' ones),
  *                Digits (automatic: whichever stands out best on the card)
  *   Preview      slynxsaver itself, small, in a window of its own inside the page: the choices as
@@ -25,9 +26,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const char *const KINDS[] = { "clock", "logo", "pictures", "fortune", "command" };
-static const char *const KIND_NAMES[] = { N_("The slynx clock"), N_("The slynx logo"), N_("Pictures"),
-                                          N_("Fortunes"), N_("A command") };
+static const char *const KINDS[] = { "clock", "analog", "logo", "pictures", "fortune", "command" };
+static const char *const KIND_NAMES[] = { N_("The slynx clock"), N_("An analog clock"), N_("The slynx logo"),
+                                          N_("Pictures"), N_("Fortunes"), N_("A command") };
 static const char *const BGS[] = { "theme", "desktop" };
 static const char *const BG_NAMES[] = { N_("The theme's background"), N_("The desktop") };
 static const char *const CARDS[] = { "surface", "1", "2", "3" };
@@ -184,7 +185,7 @@ static void grey(void)
     form_show_group(S.form, G_PICTURES, !strcmp(kind, "pictures"));
     form_show_group(S.form, G_FORTUNE, !strcmp(kind, "fortune"));
     form_show_group(S.form, G_COMMAND, !strcmp(kind, "command"));
-    form_show_group(S.form, G_COLOURS, !strcmp(kind, "clock"));
+    form_show_group(S.form, G_COLOURS, !strcmp(kind, "clock") || !strcmp(kind, "analog"));
 }
 
 static void on_set(SysForm *f, const char *var)
@@ -246,7 +247,7 @@ static void build(SysForm *f)
     line[1] = sx_button_new(win, _("Power…"), SX_BUTTON_NORMAL);
     sx_widget_on_change(line[1], to_power, NULL);
     form_line_left(f, line, 2);
-    form_setting_dropdown(f, N_("Shows"), "saver", "kind", KINDS, KIND_NAMES, 5, "clock");
+    form_setting_dropdown(f, N_("Shows"), "saver", "kind", KINDS, KIND_NAMES, 6, "clock");
     form_group(f, G_PICTURES);
     form_setting_path(f, N_("Folder"), "saver", "folder", N_("e.g. ~/Pictures"), "", 0);
     form_setting_steps(f, N_("A new one every"), "saver", "every", EVERY, EVERY_NAMES, 4, "30");
@@ -257,7 +258,7 @@ static void build(SysForm *f)
     form_group(f, G_COMMAND);
     form_setting_text(f, N_("Command"), "saver", "command", N_("e.g. gluqlo"), "");
     form_group(f, G_COLOURS);
-    form_heading(f, N_("Colours of the slynx clock"));
+    form_heading(f, N_("Colours of the clock"));
     form_setting_dropdown(f, N_("Background"), "saver", "background", BGS, BG_NAMES, 2, "theme");
     form_setting_dropdown(f, N_("Cards"), "saver", "cards", CARDS, CARD_NAMES, 4, "surface");
     form_setting_dropdown(f, N_("Digits"), "saver", "digits", DIGITS, DIGIT_NAMES, 6, "auto");

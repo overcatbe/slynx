@@ -450,6 +450,10 @@ ACTIONS = {
     'network-disconnect': 'M11 3 V9 M21 3 V9 M7 9 H25 V16 L19 22 H13 L7 16 Z M16 22 V29 M4 28 L28 4',
     'system-shutdown': 'M16 3 V14 M10 7 A11 11 0 1 0 22 7',                             # on at boot (round)
     'appointment-soon': circle(16, 16, 12) + ' M16 9 V16 H22',                          # a clock: jobs (round)
+    'edit-undo': 'M11 5 L5 11 L11 17 M5 11 H20 Q27 11 27 18 Q27 25 20 25 H11',        # back: an arrow that turns round
+    'edit-redo': 'M21 5 L27 11 L21 17 M27 11 H12 Q5 11 5 18 Q5 25 12 25 H21',
+    # slynxmedia: a razor blade, aslant, its slot in the middle
+    'slynx-razor': 'M4.0 18.1 L18.1 4.0 L20.2 6.1 L22.4 4.0 L28.0 9.6 L25.9 11.8 L28.0 13.9 L13.9 28.0 L11.8 25.9 L9.6 28.0 L4.0 22.4 L6.1 20.2 Z M10.3 20.2 L13.2 17.4 L11.8 16.0 L16.0 11.8 L17.4 13.2 L20.2 10.3 L21.7 11.8 L18.8 14.6 L20.2 16.0 L16.0 20.2 L14.6 18.8 L11.8 21.7 Z',
     'edit-copy': 'M11 10 H27 V29 H11 Z M6 23 V3 H21 V7',                               # copy: two pages
     'window-close': 'M8 8 L24 24 M24 8 L8 24',                                          # close, gone now: ×
     'starred': 'M' + ' L'.join(f'{16 + (12 if i % 2 == 0 else 5) * math.sin(i * math.pi / 5):.2f} '
@@ -545,6 +549,9 @@ CELLS = [f'M{5.5 + i * 5.05:g} 15.5 H{9.3 + i * 5.05:g} V22.5 H{5.5 + i * 5.05:g
 BOLT = 'M18 2 L13.5 7 H18.5 L14 11.5'
 PLUG_TOP = 'M13 7 H19 V10.5 H13 Z M14.5 4 V7 M17.5 4 V7'
 NOTE = 'M12 24 V8 L25 5 V21 M12 12 L25 9 ' + circle(9, 24, 3) + ' ' + circle(22, 21, 3)
+# Bluetooth's rune (ᛒ); connected: a dot either side of it
+RUNE = 'M9 10 L23 22 L16 28 V4 L23 10 L9 22'
+RUNE_DOTS = 'M4.5 16 H4.6 M27.4 16 H27.5'
 
 
 
@@ -744,6 +751,9 @@ def status_table():
                               'M9 16 H10 M13 16 H14 M17 16 H18 M21 16 H22 M11 19.5 H21', '', '', 0)
     t['slynxbar-music'] = (NOTE, '', '', 0)
     t['slynxbar-music-none'] = ('', NOTE, '', 0)
+    t['slynxbar-bluetooth-off'] = ('', RUNE, '', 0)
+    t['slynxbar-bluetooth-on'] = (RUNE, '', '', 0)
+    t['slynxbar-bluetooth-connected'] = (RUNE + ' ' + RUNE_DOTS, '', '', 0)
     return t
 
 

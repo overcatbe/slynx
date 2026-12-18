@@ -167,7 +167,7 @@ static void probed(int code, char *out, size_t len, void *data)
 {
     ProbeAsk *p = data;
     Track t[16];
-    int n = 0, nv = 0, na = 0;
+    int n = 0, nv = 0, na = 0, still = media_is_picture(p->path);
     char cam[64] = "";
     SxJson *j = code == 0 && out ? sx_json_parse(out, len, NULL) : NULL;
     SxJson *st = sx_json_get(j, "streams");
@@ -197,6 +197,11 @@ static void probed(int code, char *out, size_t len, void *data)
         SxJson *sd = sx_json_get(s, "side_data_list");
         for (size_t q = 0; q < sx_json_len(sd) && !rot; q++)
             rot = (long) sx_json_int(sx_json_get(sx_json_at(sd, q), "rotation"), 0);
+        if (still) {                    /* a photo's is told with its one frame */
+            sd = sx_json_get(sx_json_at(sx_json_get(j, "frames"), 0), "side_data_list");
+            for (size_t q = 0; q < sx_json_len(sd) && !rot; q++)
+                rot = (long) sx_json_int(sx_json_get(sx_json_at(sd, q), "rotation"), 0);
+        }
         if (video && (labs(rot) % 180) == 90) {
             int w = k->w;
             k->w = k->h, k->h = w;
@@ -206,6 +211,8 @@ static void probed(int code, char *out, size_t len, void *data)
             k->dur = atof(sx_json_str_or(sx_json_get(s, "duration"), "0"));
         if (k->dur <= 0)
             k->dur = fdur;
+        if (still)
+            k->dur = PICTURE_LEN;
     }
     const char *c = sx_json_str(sx_json_get(sx_json_get(sx_json_get(j, "format"), "tags"), "SLYNXMEDIA_CAMERA"));
     if (c)
@@ -242,11 +249,25 @@ void media_probe(SxApp *app, const char *path, void (*done)(int ok, const Track 
                            "stream_side_data=rotation:stream_disposition=attached_pic:format=duration:"
                            "format_tags=SLYNXMEDIA_CAMERA",
                            "-of", "json", path, NULL };
-    job(app, argv, probed, p);
+    const char *still[] = { "ffprobe", "-v", "error", "-show_entries",
+                            "stream=codec_type,width,height:frame_side_data=rotation", "-of", "json", path, NULL };
+    job(app, media_is_picture(path) ? still : argv, probed, p);
+}
+
+int media_is_picture(const char *name)
+{
+    static const char *const EXT[] = { ".png", ".jpg", ".jpeg", ".webp" };
+    const char *dot = strrchr(name, '.');
+    for (size_t i = 0; dot && i < sizeof EXT / sizeof EXT[0]; i++)
+        if (!strcasecmp(dot, EXT[i]))
+            return 1;
+    return 0;
 }
 
 int media_is_file(const char *name)
 {
+    if (media_is_picture(name))
+        return 1;
     static const char *const EXT[] = { ".mkv", ".mka", ".flac", ".mp4", ".mov", ".m4v", ".webm", ".avi",
                                        ".mp3", ".m4a", ".aac", ".wav", ".ogg", ".oga", ".opus" };
     const char *dot = strrchr(name, '.');
@@ -358,6 +379,10 @@ static Look *look(SxApp *app, const char *path, int kind, int nth)
     snprintf(map, sizeof map, "0:%c:%d", kind == ROW_AUDIO ? 'a' : 'v', nth);
     snprintf(vf, sizeof vf, "fps=1/%g,scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2",
              THUMB_EVERY, THUMB_W, THUMB_H, THUMB_W, THUMB_H);
+    if (media_is_picture(path))         /* just the one; black where it's see-through */
+        snprintf(vf, sizeof vf, "format=gbrap,premultiply=inplace=1,scale=%d:%d:force_original_aspect_ratio=decrease,"
+                                "pad=%d:%d:(ow-iw)/2:(oh-ih)/2",
+                 THUMB_W, THUMB_H, THUMB_W, THUMB_H);
     /* a sound that starts later in its file (its own ffmpeg took longer to open): silence before
      * it, so the waveform sits where it plays */
     const char *aud[] = { "ffmpeg", "-nostdin", "-v", "error", "-i", path, "-map", map, "-af",
@@ -384,6 +409,107 @@ const uint32_t *media_thumbs(SxApp *app, const char *path, int nth, int *n)
         return NULL;
     *n = l->n;
     return l->thumbs;
+}
+
+/* ---- a sound's tone: how loud from low to high ---- */
+#define FFT_N 16384                     /* 2.9 Hz apart at 48000 a second: the hum stands alone */
+#define SPEC_RATE 48000
+#define SPEC_LOOKS 200                  /* so many places in it, evenly spread */
+
+typedef struct {
+    void (*done)(const float *db, void *data);
+    void *data;
+} SpecAsk;
+
+static void fft(float *re, float *im)   /* in place, FFT_N of them */
+{
+    static float co[FFT_N / 2], si[FFT_N / 2];
+    if (co[0] == 0)
+        for (int i = 0; i < FFT_N / 2; i++)
+            co[i] = (float) cos(2 * M_PI * i / FFT_N), si[i] = (float) -sin(2 * M_PI * i / FFT_N);
+    for (int i = 1, j = 0; i < FFT_N; i++) {
+        int bit = FFT_N >> 1;
+        for (; j & bit; bit >>= 1)
+            j ^= bit;
+        j ^= bit;
+        if (i < j) {
+            float t = re[i];
+            re[i] = re[j], re[j] = t;
+            t = im[i], im[i] = im[j], im[j] = t;
+        }
+    }
+    for (int len = 2; len <= FFT_N; len <<= 1)
+        for (int i = 0, half = len / 2, step = FFT_N / len; i < FFT_N; i += len)
+            for (int k = 0; k < half; k++) {
+                float c = co[k * step], s = si[k * step], *ar = re + i + k, *ai = im + i + k;
+                float tr = ar[half] * c - ai[half] * s, ti = ar[half] * s + ai[half] * c;
+                ar[half] = *ar - tr, ai[half] = *ai - ti;
+                *ar += tr, *ai += ti;
+            }
+}
+
+static void spectrum_came(int code, char *out, size_t len, void *data)
+{
+    SpecAsk *q = data;
+    const int16_t *s = (const int16_t *) out;
+    size_t n = out ? len / 2 : 0;
+    float *re = malloc(sizeof *re * FFT_N), *im = malloc(sizeof *im * FFT_N);
+    double *pw = calloc(FFT_N / 2 + 1, sizeof *pw), top = 0;
+    static float db[SPEC_N];
+    int ok = code == 0 && n > 0 && re && im && pw;
+    if (ok) {
+        size_t room = n > FFT_N ? n - FFT_N : 0;
+        int looks = (int) (room / (FFT_N / 2)) + 1;
+        looks = looks > SPEC_LOOKS ? SPEC_LOOKS : looks;
+        for (int l = 0; l < looks; l++) {
+            size_t at = looks > 1 ? room * (size_t) l / (size_t) (looks - 1) : 0;
+            for (int i = 0; i < FFT_N; i++) {
+                float v = at + (size_t) i < n ? s[at + (size_t) i] / 32768.0f : 0;
+                re[i] = v * (float) (0.5 - 0.5 * cos(2 * M_PI * i / FFT_N)), im[i] = 0;
+            }
+            fft(re, im);
+            for (int i = 0; i <= FFT_N / 2; i++)
+                pw[i] += (double) re[i] * re[i] + (double) im[i] * im[i];
+        }
+        double bin = (double) SPEC_RATE / FFT_N, half = pow(TONE_HI / TONE_LO, 0.5 / (SPEC_N - 1));
+        static double v[SPEC_N];
+        for (int b = 0; b < SPEC_N; b++) {
+            double hz = TONE_LO * pow(TONE_HI / TONE_LO, (double) b / (SPEC_N - 1));
+            int i0 = (int) ceil(hz / half / bin), i1 = (int) floor(hz * half / bin);
+            if (i1 - i0 < 1) {          /* closer together than what Fourier tells apart: between its two */
+                double p = hz / bin;
+                int i = (int) p;
+                v[b] = pw[i] + (pw[i + 1] - pw[i]) * (p - i);
+            } else {                    /* the loudest there: a whistle isn't lost among its quiet neighbours */
+                v[b] = 0;
+                for (int i = i0; i <= i1 && i <= FFT_N / 2; i++)
+                    v[b] = pw[i] > v[b] ? pw[i] : v[b];
+            }
+            top = v[b] > top ? v[b] : top;
+        }
+        ok = top > 0;
+        for (int b = 0; b < SPEC_N && ok; b++)
+            db[b] = v[b] > top * 1e-12 ? (float) (10 * log10(v[b] / top)) : -120;
+    }
+    free(re), free(im), free(pw);
+    q->done(ok ? db : NULL, q->data);
+    free(q);
+}
+
+void media_spectrum(SxApp *app, const char *path, int nth, double in, double len, const char *af,
+                    void (*done)(const float *db, void *data), void *data)
+{
+    SpecAsk *q = calloc(1, sizeof *q);
+    if (!q)
+        return;
+    q->done = done, q->data = data;
+    char ss[32], tt[32], map[32];
+    snprintf(ss, sizeof ss, "%.3f", in);
+    snprintf(tt, sizeof tt, "%.3f", len < 300 ? len : 300.0);
+    snprintf(map, sizeof map, "0:a:%d", nth);
+    const char *argv[] = { "ffmpeg", "-nostdin", "-v", "error", "-ss", ss, "-t", tt, "-i", path, "-map", map, "-af",
+                           *af ? af : "anull", "-ac", "1", "-ar", "48000", "-f", "s16le", "-", NULL };
+    job(app, argv, spectrum_came, q);
 }
 
 void media_forget(void)

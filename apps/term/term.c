@@ -3265,7 +3265,6 @@ int main(int argc, char **argv)
     if (!T.app)
         return 1;
     SxApp *a = T.app;
-    sx_term_settings_from_theme(a);     /* what the theme said once (terminal-…), now its own */
     /* the terminal theme in use (none chosen yet: the desktop theme's old terminal colours) */
     read_theme();
     a->embed = (Window) into;

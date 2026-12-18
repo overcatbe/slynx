@@ -28,6 +28,8 @@ void chat_clear(SxWidget *w);
 int chat_count(SxWidget *w);
 int chat_who(SxWidget *w, int i);
 const char *chat_text(SxWidget *w, int i);
+/* words marked with the mouse (its on_change: just done): onto the clipboard as they're seen; 0 none are */
+int chat_copy_marked(SxWidget *w);
 void chat_to_end(SxWidget *w);                           /* scroll to the last one */
 void chat_set_dir(SxWidget *w, const char *dir);         /* where its pictures' names are from */
 /* the icons under a message: yours copy, edit, delete; an answer copy, edit, again, 👍, 👎, ★ */

@@ -27,13 +27,16 @@ typedef struct {
 void music_start(SxApp *app, void (*changed)(void));
 int music_count(void);
 const MusicPlayer *music_player(int i);
-int music_current(void);            /* the one followed: picked, else the preferred one, else playing,
-                                       else the last one; -1 none */
-void music_follow(int i);           /* picked by hand (until it goes) */
-void music_prefer(const char *id);  /* the preferred player, whenever it is there (bar: music-prefer); NULL none */
+int music_current(void);            /* the one followed: picked, else the preferred one, and only that one;
+                                       none chosen: playing, else the last one; -1 none */
+int music_is_chosen(void);          /* one is picked or preferred */
+const char *music_waiting(void);    /* the chosen one isn't there: its name; else NULL */
+void music_follow(int i);           /* picked by hand (until the bar ends); -1 none any more */
+void music_prefer(const char *id);  /* the preferred player (bar: music-prefer), instead of a picked one; NULL none */
 const char *music_preferred(void);  /* as set, "" none */
 int music_is_preferred(const MusicPlayer *p);
 void music_send(const char *method);    /* to the one followed: "PlayPause", "Next", "Previous", "Stop" */
+void music_key(const char *method);     /* a media key: the same; the chosen one away: what plays */
 /* MPD as a player too: its address (host[:port], password@host[:port], /a/socket; NULL or "": off)
  * and a playlist editor to start from the menu (a command line) */
 void music_mpd(SxApp *app, const char *addr, const char *editor);

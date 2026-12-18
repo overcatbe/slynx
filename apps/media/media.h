@@ -2,19 +2,14 @@
  * Copyright (C) 2026 overcatbe */
 /* slynxmedia: recording the screen, its sound and the microphone into projects (main.c); the
  * sound levels through libpulse (meter.c); ffmpeg doing the recording (rec.c); the part of the
- * screen chosen by hand (pick.c). */
+ * screen chosen by hand (../shot/pick.c). */
 #ifndef MEDIA_H
 #define MEDIA_H
 
 #include "slynx.h"
+#include "../shot/pick.h"
 #include <stdint.h>
 #include <sys/types.h>
-
-/* ---- pick.c ---- */
-uint32_t *pick_screen_grab(SxApp *app, int *sw, int *sh);   /* the whole screen now, 0xAARRGGBB; free() */
-/* 1 with the part chosen in x, y, w, h; 0 cancelled. px: the frozen screen (pick_screen_grab) */
-int pick_area(SxApp *app, const uint32_t *px, int sw, int sh, const char *title, const char *hint, int *x, int *y,
-              int *w, int *h);
 
 /* ---- meter.c: the sound server (PipeWire or PulseAudio, through libpulse) ---- */
 enum { SRC_SCREEN, SRC_MIC, N_SRC };    /* what's playing (the default output's monitor), the default input */

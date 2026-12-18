@@ -3,7 +3,117 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
-## Next
+## 0.4.1
+
+### New
+
+- **Bluetooth on slynxbar** (thanks, random_guy). An icon beside the network, only where there is an
+  adapter: off, on, or something connected, with its battery in the tooltip. A click: Bluetooth on
+  or off and the paired devices, each with its switch. A right click: the same as one menu, with
+  Search for devices … and Remove from the bar. A bar with a layout of its own gets it with
+  slynxsys → System → Network → Bluetooth → Show on the bar.
+- **Files to a phone over Bluetooth** (thanks, random_guy): the bar's Send a file …, or in millerSX
+  a right click → Send to a device…, or `slynx-btsend photo.jpg` in a terminal. It goes through obexd, which comes with bluez. If obexd is
+  blocked in Startup → On demand, the window says so and has a button to that page.
+- **At login** (thanks, brobr): the screen at a brightness you choose (slynxsys → System → Power → Screen),
+  and Bluetooth off (System → Network → Bluetooth → Off at login). Both are off as they come.
+- **AIcoveSX: Web is Web/links, and the persona uses it itself.** Post a link and it's opened and read,
+  not searched for, localhost and your own network too. It searches, opens pages and follows the links in
+  them as it needs to; grey lines show where it went and why a page didn't open. Jobs get the links in
+  a page too. Stop ends a page that hangs at once.
+- **AIcoveSX: words in the chat can be marked and copied.** With the mouse, in an answer, in your own
+  message or across several; a double click marks a word. Ctrl+C, or a right click → Copy; a middle
+  click pastes it. You get what you see, without the Markdown marks.
+- **AIcoveSX: a scroll bar in the chat.** On the right, in a strip of its own: drag it, or click above or
+  below it to jump there. Pulled right down, the chat follows a coming answer again.
+- **AIcoveSX**: the new-seed button has slynx's own shuffle icon.
+- **Voices from 5 seconds on.** slynxvoice, AIcoveSX's Export… and Import… took a clip of 15 to 30 s;
+  now 5 to 30 s does. A longer clip still clones closer.
+- **slynxmedia: pictures on the timeline** (png, jpg, webp). Import… takes them; Add puts one on a row
+  of its own over the video, at the playhead, for 5 seconds. Drag its end to show it longer or shorter.
+  See-through parts stay see-through: a logo shows the video round it.
+- **slynxmedia: text.** Right click on the timeline → Add text…: words, font, size, colour, a dark box
+  behind. It's on a row of its own over the video, moves, turns, blends and has keys as a picture does,
+  and stays sharp at any size. A double click on it changes it.
+- **slynxmedia: masks.** Right click on a clip → Add mask: a rectangle or an ellipse, and only what's in it
+  shows. It has a thin row of its own over the layer, with keys of its own, and sticks to its picture.
+- **slynxmedia: pictures can be turned.** Just outside a corner the mouse turns a picture in the
+  preview, to any angle (it catches at 0°, 45°, 90° …); a right click has Turn left and Turn right.
+  A quarter turn keeps every pixel. Undo, Copy and the Razor take the angle along.
+- **slynxmedia: keys.** Pictures and videos move, grow and turn over time: click in the lane along a chosen
+  clip's foot to keep how it lies there, go on, change it in the preview, and it goes from one to the
+  other. Right click on a key: Edit, Delete.
+- **slynxmedia: one kind of blend, dragged to length.** A right click has Blend at the start and Blend
+  at the end: half a second, across the cut where another part follows. Drag its end; a right click on
+  it has See-through, Black, White and Remove. This takes the place of the Fade in, Fade out and Blend
+  menus; the ones in your projects stay and can be dragged too. Two whole recordings side by side
+  blend as well now.
+- **slynxmedia: Tone…** A right click on a sound row's name shows its sound from low to high, with a line
+  over it. Pull the line down where something disturbs, or up; pull its ends in to cut the lows or the
+  highs. Listen plays it. For more than the ticks in Clean the sound… can do.
+- **slynxmedia: the parts of the Edit tab can be sized.** Drag the line between the recordings and the
+  preview, or the one over the timeline; a double click puts it back. Both are remembered.
+- **slynxmedia**: View → Reset view (it was "All of it"; it puts the sizes back too); a right click in the recordings has Add and
+  Import….
+- **slynxmedia: fewer buttons over the timeline.** Razor, Undo and Redo are icons; Cut and Delete
+  are gone from there. Both have their keys (S, Delete) and the Edit menu, Delete the right click too.
+- **slynxsaver: an analog clock.** A round face without numbers, 60 marks, the hour and the
+  minute hand, with soft shadows, in the same colours as the flip clock: Background, Cards (the
+  face), Digits (marks and hands). Thanks, SCerovec. slynxsys → Programs → slynxsaver → Shows.
+
+### Fixed
+
+- **The active window is always one you see** (thanks, SCerovec). When the active window closed (a fullscreen
+  program, say), moved to another workspace, or a program elsewhere asked for attention, a window of
+  another workspace could become the active one, and the keys went there.
+- **The music widget minds the player you chose** (thanks, SCerovec). MPD away for a moment, and a video
+  took its place; now the widget waits for it. "The last one playing" in its menu follows whatever plays.
+- **Tags** (thanks, random_guy): in slynxsys → Programs → slynxmail, Apply wiped tags made meanwhile in
+  slynxmail or a contact, and those past the 32nd; now they stay, and the page shows them. Typing over a
+  tag's name makes Apply available at once (it stayed grey until Enter). A new tag with a name another tag
+  had before vanished without a word; now it says so, in slynxmail and the contacts too.
+- **millerSX: files on a FRITZ!Box open again** (thanks, brobr). Smb shares are mounted with
+  noserverino now. Before, folders listed fine, but opening a file could fail with "Stale file
+  handle".
+- **millerSX: a double click in the gallery or Details opens the file** (thanks, random_guy), as in its
+  column: a program or a script asks first. Enter does the same. Before, it only went to the file in the
+  columns.
+- **AIcoveSX: what a job wrote opens again.** Its answer was saved as plain text, so the chat didn't open
+  ("Couldn't open that chat"), its runs were missing in Jobs, and every run was number 1.
+- **AIcoveSX: long lines in a code block wrap.** They ran out of the bubble and were cut off at the chat's
+  edge. They go on as far in as the line begins, and copied they're one line again.
+- **AIcoveSX: only real characters go to the model.** A broken web page could have some that don't exist,
+  and the model's server refused the whole message.
+- **slynxmedia: picture and sound stay together.** With many cuts the pictures ran ahead of the sound,
+  about 0.1 s after 24 cuts. Every part starts and ends on a picture now.
+- **slynxmedia: a blend after a hard cut** on the same picture row made playing and exporting fail
+  (an empty file). It works now.
+- **slynxmedia: a blend of two that differ in size or place** no longer goes dark where only one of them
+  shows.
+- **slynxmedia: Listen in Clean the sound…** plays again with more than one sound row in the project (it
+  stayed silent).
+- **slynxsys: lists reach the window's bottom.** With two columns, a tall one made the other's lists
+  short: slynxnav's program list stopped halfway. Each column fills down by itself now.
+- **slynxsys shows long guides whole.** The end of slynxmedia's was missing.
+- **Theme preview**: a gradient without a second colour ends in the dark background, as it does on the desktop.
+- **No compiler warnings** with -O2 (slynxmedia, AIcoveSX; thanks, random_guy).
+- **Fedora**: the package's file list has the voice file type (slynx-voice.xml); without it the .rpm didn't build.
+
+### Also
+
+- **German, Greek and Spanish are complete**: 4258 texts each. Machines, Tasks, the saved passwords and a persona's
+  knowledge had never been translated.
+- **New guides**: [AI: getting started](https://github.com/overcatbe/slynx/blob/main/docs/aicovesx.md) and [Voices](https://github.com/overcatbe/slynx/blob/main/docs/voices.md). The FAQ is shorter and answers more,
+  and the README says how to install on Slackware, Debian, Arch, Manjaro and Fedora from repo.slynx.org.
+- **The guides gone through:** what had changed put right, slynxsvg and more keys added. **Scotty** no longer
+  asks for a fleet.md that didn't come with him.
+- **The documentation is in English only**, for every language: the German, Greek and fun ones lagged behind.
+  slynx itself speaks all of them as before.
+- **The temporary theme converter is gone** (in since 0.2.3): slynx-wm no longer rewrites your
+  themes at login. Themes from before 0.2.3 still work and are written clean when you use or save
+  them; only slynxterm's opacity, copy on select and right click aren't taken out of them any more.
+- **Under the hood**: the tray icons, running only once, choosing a part of the screen and AIcoveSX's text
+  helpers are there once now, not in each program: about 700 lines less.
 
 ## 0.4.0
 

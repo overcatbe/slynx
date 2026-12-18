@@ -14,6 +14,9 @@
  *                     low, and sleep at the very end
  *   lid, power key    elogind leaves them to us (a "block" inhibitor), we do as set: the lid
  *                     from LidClosed, the power key as X's XF86PowerOff (ask: a window)
+ *   at login          --login (the session's start, tools/slynx-session: once, not when we're started
+ *                     again): the brightness set for it (login-light), and Bluetooth off when
+ *                     ~/.config/slynx/bluetooth says off-at-login (slynxsys → Network → Bluetooth)
  *   before a sleep    a "delay" inhibitor: elogind waits for us to lock first
  *   the screensaver   what slynxsys → slynxsaver says (sx_saver_start) in a full-screen window of ours
  *                     that holds keyboard and mouse, so the first key or movement only ends it (and
@@ -25,6 +28,7 @@
 #define _GNU_SOURCE
 #include "slynx.h"
 #include "power.h"
+#include "bt.h"
 #include <X11/XF86keysym.h>
 #include <X11/Xatom.h>
 #include <X11/extensions/dpms.h>
@@ -434,6 +438,48 @@ static void undim_left_over(void)
     unlink(dim_file());
 }
 
+/* ---- at login, once ---- */
+/* Bluetooth off: BlueZ switches an adapter on by itself when it finds it, maybe a moment after us, so it's
+ * looked at each second, 30 at most, until it was on (and goes off) or has stayed off */
+static int BT_LOOKS, BT_STAYED_OFF;
+
+static void bt_look(SxApp *a, void *d);
+
+static void bt_off_done(int ok, const char *why)
+{
+    if (ok)
+        return;
+    fprintf(stderr, "slynx-power: Bluetooth not off: %s\n", why);
+    if (++BT_LOOKS < 30)
+        sx_after(A, 1000, bt_look, NULL);
+}
+
+static void bt_seen(const BtAdapter *a, const BtDev *dev, int n)
+{
+    (void) dev, (void) n;
+    if (a->present && a->powered)
+        bt_power(0, bt_off_done);
+    else if (!(a->present && ++BT_STAYED_OFF >= 3) && ++BT_LOOKS < 30)
+        sx_after(A, 1000, bt_look, NULL);
+}
+
+static void bt_look(SxApp *a, void *d)
+{
+    (void) a, (void) d;
+    bt_read_async(bt_seen);
+}
+
+static void at_login(void)
+{
+    int now, max;
+    if (C.login_light && backlight_get(&now, &max)) {
+        int to = (int) ((long) max * C.login_light / 100);
+        backlight_set(to > 0 ? to : 1);
+    }
+    if (sx_setting_bool("bluetooth", "off-at-login", 0) && bt_init(A, NULL, 0))
+        bt_look(A, NULL);
+}
+
 /* SIGTERM, SIGINT, SIGHUP: brightness back first, then gone */
 static volatile sig_atomic_t QUIT;
 static void on_quit(int sig)
@@ -829,7 +875,7 @@ static void start_buses(void)
     }
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     struct sigaction sq = { .sa_handler = on_quit };   /* no SA_RESTART: the wait wakes up */
     sigaction(SIGTERM, &sq, NULL);
@@ -866,6 +912,8 @@ int main(void)
     struct stat st;
     CONF_MTIME = stat(power_conf_path(), &st) == 0 ? st.st_mtime : 0;
     undim_left_over();
+    if (argc > 1 && !strcmp(argv[1], "--login"))
+        at_login();
     x_timers_take();
     start_buses();
     tick(A, NULL);

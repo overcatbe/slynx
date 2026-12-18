@@ -26,6 +26,7 @@
  * something else is copied. */
 #define _GNU_SOURCE
 #include "slynx.h"
+#include "pick.h"
 #include <X11/Xatom.h>
 #include <X11/Xutil.h>
 #include <X11/keysym.h>
@@ -50,52 +51,10 @@ static int SW, SH;
 static uint32_t *PX;                    /* the frozen screen, 0xAARRGGBB, SW × SH */
 
 /* ---- the screen as it is now ---- */
-static int mask_shift(unsigned long m)
-{
-    int s = 0;
-    while (m && !(m & 1))
-        m >>= 1, s++;
-    return s;
-}
-
-static int mask_bits(unsigned long m)
-{
-    int b = 0;
-    for (; m; m >>= 1)
-        b += (int) (m & 1);
-    return b;
-}
-
 static int grab_screen(void)
 {
-    XImage *im = XGetImage(D, A->root, 0, 0, (unsigned) SW, (unsigned) SH, AllPlanes, ZPixmap);
-    if (!im)
-        return 0;
-    PX = malloc((size_t) SW * (size_t) SH * 4);
-    if (!PX) {
-        XDestroyImage(im);
-        return 0;
-    }
-    unsigned long m[3] = { im->red_mask, im->green_mask, im->blue_mask };
-    int sh[3], bits[3];
-    for (int i = 0; i < 3; i++)
-        sh[i] = mask_shift(m[i]), bits[i] = mask_bits(m[i]);
-    for (int y = 0; y < SH; y++)
-        for (int x = 0; x < SW; x++) {
-            unsigned long p = XGetPixel(im, x, y);
-            uint32_t c = 0xff000000u;
-            for (int i = 0; i < 3; i++) {
-                unsigned v = (unsigned) ((p & m[i]) >> sh[i]);
-                if (bits[i] < 8)
-                    v = bits[i] ? v * 255 / ((1u << bits[i]) - 1) : 0;
-                else if (bits[i] > 8)
-                    v >>= bits[i] - 8;
-                c |= (uint32_t) v << (16 - 8 * i);
-            }
-            PX[(size_t) y * (size_t) SW + (size_t) x] = c;
-        }
-    XDestroyImage(im);
-    return 1;
+    PX = pick_screen_grab(A, &SW, &SH);
+    return PX != NULL;
 }
 
 /* ---- saving ---- */
@@ -423,200 +382,6 @@ static void note(const char *summary, const char *body)
     sx_notify("slynxshot", "slynxshot", summary, body, 5000);
 }
 
-/* ---- choosing ---- */
-static Window WIN;
-static Pixmap BRIGHT, DIM, BACK;
-static GC G;
-static int DOWN, DX, DY, CX, CY;        /* the drag: from, to */
-static SxCanvas HINT;
-static int HINT_W, HINT_H;
-
-static Pixmap to_pixmap(double light)
-{
-    XImage *im = XCreateImage(D, A->visual, (unsigned) A->depth, ZPixmap, 0, NULL, (unsigned) SW, (unsigned) SH, 32, 0);
-    if (!im)
-        return None;
-    im->data = malloc((size_t) im->bytes_per_line * (size_t) SH);
-    if (!im->data) {
-        XDestroyImage(im);
-        return None;
-    }
-    unsigned long m[3] = { im->red_mask, im->green_mask, im->blue_mask };
-    int sh[3], bits[3];
-    for (int i = 0; i < 3; i++)
-        sh[i] = mask_shift(m[i]), bits[i] = mask_bits(m[i]);
-    for (int y = 0; y < SH; y++)
-        for (int x = 0; x < SW; x++) {
-            uint32_t c = PX[(size_t) y * (size_t) SW + (size_t) x];
-            unsigned long p = 0;
-            for (int i = 0; i < 3; i++) {
-                unsigned v = (unsigned) (((c >> (16 - 8 * i)) & 0xff) * light);
-                p |= ((unsigned long) (bits[i] >= 8 ? v << (bits[i] - 8) : v >> (8 - bits[i])) << sh[i]) & m[i];
-            }
-            XPutPixel(im, x, y, p);
-        }
-    Pixmap pm = XCreatePixmap(D, A->root, (unsigned) SW, (unsigned) SH, (unsigned) A->depth);
-    XPutImage(D, pm, G, im, 0, 0, 0, 0, (unsigned) SW, (unsigned) SH);
-    XDestroyImage(im);
-    return pm;
-}
-
-static void sel_rect(int *x, int *y, int *w, int *h)
-{
-    *x = DX < CX ? DX : CX;
-    *y = DY < CY ? DY : CY;
-    *w = abs(CX - DX) + 1;
-    *h = abs(CY - DY) + 1;
-}
-
-static void paint(void)
-{
-    XCopyArea(D, DIM, BACK, G, 0, 0, (unsigned) SW, (unsigned) SH, 0, 0);
-    if (DOWN) {
-        int x, y, w, h;
-        sel_rect(&x, &y, &w, &h);
-        XCopyArea(D, BRIGHT, BACK, G, x, y, (unsigned) w, (unsigned) h, x, y);
-        XSetForeground(D, G, A->theme.accent.pixel);
-        XSetLineAttributes(D, G, (unsigned) (sx_px(A, 2) > 0 ? sx_px(A, 2) : 1), LineSolid, CapButt, JoinMiter);
-        XDrawRectangle(D, BACK, G, x, y, (unsigned) (w > 1 ? w - 1 : 1), (unsigned) (h > 1 ? h - 1 : 1));
-    } else {                            /* what to do, at the top, until the drag begins */
-        XCopyArea(D, HINT.pix, BACK, G, 0, 0, (unsigned) HINT_W, (unsigned) HINT_H, (SW - HINT_W) / 2, sx_px(A, 24));
-    }
-    XCopyArea(D, BACK, WIN, G, 0, 0, (unsigned) SW, (unsigned) SH, 0, 0);
-}
-
-static void make_hint(void)
-{
-    const char *s = _("Esc: cancel");   /* only that: what to do was chosen before (SCerovec took the
-                                         * list of ways for buttons) */
-    int pad = sx_px(A, 12);
-    HINT_W = sx_text_width(A, A->font, s) + 2 * pad;
-    HINT_H = sx_font_height(A->font) + 2 * pad;
-    sx_canvas_resize(&HINT, A, A->root, HINT_W, HINT_H);
-    sx_fill(&HINT, &A->theme.border, 0, 0, HINT_W, HINT_H);
-    sx_fill(&HINT, &A->theme.surface, 1, 1, HINT_W - 2, HINT_H - 2);
-    sx_text(&HINT, A->font, &A->theme.fg, pad, pad, s);
-}
-
-/* the top window (a frame, with its title) under x, y: its box; 0 if only the desktop is there */
-static int window_at(int px, int py, int *x, int *y, int *w, int *h)
-{
-    Window r, p, *kids;
-    unsigned n;
-    if (!XQueryTree(D, A->root, &r, &p, &kids, &n))
-        return 0;
-    int found = 0;
-    for (int i = (int) n - 1; i >= 0 && !found; i--) {
-        XWindowAttributes wa;
-        if (kids[i] == WIN || !XGetWindowAttributes(D, kids[i], &wa) || wa.map_state != IsViewable ||
-            wa.class != InputOutput || wa.override_redirect)
-            continue;
-        int bw = wa.border_width;
-        if (px >= wa.x && py >= wa.y && px < wa.x + wa.width + 2 * bw && py < wa.y + wa.height + 2 * bw) {
-            *x = wa.x, *y = wa.y, *w = wa.width + 2 * bw, *h = wa.height + 2 * bw;
-            found = 1;
-        }
-    }
-    XFree(kids);
-    if (!found)
-        return 0;
-    /* on the screen only */
-    if (*x < 0)
-        *w += *x, *x = 0;
-    if (*y < 0)
-        *h += *y, *y = 0;
-    if (*x + *w > SW)
-        *w = SW - *x;
-    if (*y + *h > SH)
-        *h = SH - *y;
-    return *w > 0 && *h > 0;
-}
-
-/* 1 with the part chosen in x, y, w, h; 0: cancelled */
-static int choose(int *x, int *y, int *w, int *h)
-{
-    XSetWindowAttributes wa = { .override_redirect = True, .background_pixmap = None,
-                                .event_mask = ButtonPressMask | ButtonReleaseMask | PointerMotionMask |
-                                              KeyPressMask | ExposureMask };
-    WIN = XCreateWindow(D, A->root, 0, 0, (unsigned) SW, (unsigned) SH, 0, CopyFromParent, InputOutput,
-                        CopyFromParent, CWOverrideRedirect | CWBackPixmap | CWEventMask, &wa);
-    XStoreName(D, WIN, "slynxshot");
-    G = XCreateGC(D, WIN, 0, NULL);
-    BRIGHT = to_pixmap(1.0);
-    DIM = to_pixmap(0.55);
-    BACK = XCreatePixmap(D, A->root, (unsigned) SW, (unsigned) SH, (unsigned) A->depth);
-    if (!BRIGHT || !DIM)
-        return 0;
-    make_hint();
-    XDefineCursor(D, WIN, XCreateFontCursor(D, 34 /* XC_crosshair */));
-    XMapRaised(D, WIN);
-    /* the keyboard and the mouse are ours; the window manager may still hold the keyboard for a
-     * moment (Super is down when it started us): try again, up to five seconds */
-    int kb = GrabNotViewable, ms = 0;
-    for (; ms < 5000; ms += 20) {
-        if (kb != GrabSuccess)
-            kb = XGrabKeyboard(D, WIN, True, GrabModeAsync, GrabModeAsync, CurrentTime);
-        int pt = XGrabPointer(D, WIN, False, ButtonPressMask | ButtonReleaseMask | PointerMotionMask, GrabModeAsync,
-                              GrabModeAsync, None, None, CurrentTime);
-        if (kb == GrabSuccess && pt == GrabSuccess)
-            break;
-        usleep(20000);
-    }
-    if (ms >= 5000)
-        return 0;                       /* someone holds them: nothing (better than a frozen screen) */
-    for (;;) {
-        XEvent ev;
-        XNextEvent(D, &ev);
-        switch (ev.type) {
-        case Expose:
-            if (ev.xexpose.count == 0)
-                paint();
-            break;
-        case KeyPress: {
-            KeySym ks = XLookupKeysym(&ev.xkey, 0);
-            if (ks == XK_Escape)
-                return 0;
-            if (ks == XK_Return || ks == XK_KP_Enter || ks == XK_space) {
-                *x = 0, *y = 0, *w = SW, *h = SH;
-                return 1;
-            }
-            break;
-        }
-        case ButtonPress:
-            if (ev.xbutton.button == 3)
-                return 0;               /* the right button: never mind */
-            if (ev.xbutton.button != 1)
-                break;
-            DOWN = 1;
-            DX = CX = ev.xbutton.x_root;
-            DY = CY = ev.xbutton.y_root;
-            paint();
-            break;
-        case MotionNotify:
-            if (!DOWN)
-                break;
-            while (XCheckTypedEvent(D, MotionNotify, &ev))
-                ;                       /* only the newest place */
-            CX = ev.xmotion.x_root;
-            CY = ev.xmotion.y_root;
-            paint();
-            break;
-        case ButtonRelease:
-            if (ev.xbutton.button != 1 || !DOWN)
-                break;
-            CX = ev.xbutton.x_root;
-            CY = ev.xbutton.y_root;
-            sel_rect(x, y, w, h);
-            if (*w >= 4 && *h >= 4)
-                return 1;
-            DOWN = 0;                   /* a click: the window there (or all, on the desktop) */
-            if (!window_at(CX, CY, x, y, w, h))
-                *x = 0, *y = 0, *w = SW, *h = SH;
-            return 1;
-        }
-    }
-}
-
 /* ---- the clipboard: the picture as image/png, until something else is copied ---- */
 /* 0 when it couldn't (too big to hand over in one piece) */
 static int serve(void)
@@ -678,21 +443,8 @@ static int serve(void)
 
 static int choose_region(int *x, int *y, int *w, int *h)
 {
-    int ok = choose(x, y, w, h);
-    XUngrabPointer(D, CurrentTime);
-    XUngrabKeyboard(D, CurrentTime);
-    if (WIN)
-        XDestroyWindow(D, WIN);
-    if (BRIGHT)
-        XFreePixmap(D, BRIGHT);
-    if (DIM)
-        XFreePixmap(D, DIM);
-    if (BACK)
-        XFreePixmap(D, BACK);
-    WIN = BRIGHT = DIM = BACK = None;
-    DOWN = 0;
-    XSync(D, False);
-    return ok;
+    /* the hint is only that: what to do was chosen before (SCerovec took the list of ways for buttons) */
+    return pick_area(A, PX, SW, SH, "slynxshot", _("Esc: cancel"), x, y, w, h);
 }
 
 /* ---- the two windows, as XFCE's ---- */

@@ -25,6 +25,7 @@
 #include <dirent.h>
 
 #define MAX_ROWS 64
+#define ROW_MAX 1600                    /* a table's row, in bytes: Greek letters take two each */
 
 /* **, ` taken out */
 static void plain(char *s)
@@ -72,7 +73,7 @@ static struct {
     char icon[CAT_MAX][80];             /* its icon's name (with icons) */
     int n_names;
     SxWidget *target[CAT_MAX];          /* each one's block, to go to */
-    char name[64], tag[200], desc[12000];
+    char name[64], tag[400], desc[48000];
     int n_blocks;
 } CAT;
 
@@ -524,14 +525,14 @@ static void flush(SysForm *f, char *buf, int bullet)
         buf[0] = 0;
         return;
     }
-    char line[4200];
+    char line[8300];
     snprintf(line, sizeof line, "%s%s", bullet ? "•  " : "", buf);
     form_wide(f, text_new(form_window(f), line));
     buf[0] = 0;
 }
 
 /* a table: a list in columns, as tall as its rows */
-static void table(SysForm *f, char rows[][400], int n)
+static void table(SysForm *f, char rows[][ROW_MAX], int n)
 {
     if (!n)
         return;
@@ -562,31 +563,17 @@ static void build(SysForm *f)
     const SysPage *pg = form_page(f);
     const char *dir = getenv("SLYNX_DOCDIR");
     char path[1024];
-    /* the page in your language (doc/de/…, doc/pirate/…; de_AT tries de too), else English */
     const char *base = dir && *dir ? dir : SLYNX_DATADIR "/doc", *name = strchr(pg->id, '/') + 1;
-    char lang[32];
-    snprintf(lang, sizeof lang, "%s", sx_language_code());
-    FILE *fp = NULL;
-    for (int t = 0; t < 2 && !fp && *lang; t++) {
-        snprintf(path, sizeof path, "%s/%s/%s.md", base, lang, name);
-        fp = fopen(path, "r");
-        lang[strcspn(lang, "_")] = 0;   /* de_AT → de */
-    }
-    char en_path[1024];
-    snprintf(en_path, sizeof en_path, "%s/%s.md", base, name);
-    int translated = fp != NULL;
-    if (!fp) {
-        snprintf(path, sizeof path, "%s", en_path);
-        fp = fopen(path, "r");
-    }
+    snprintf(path, sizeof path, "%s/%s.md", base, name);       /* the documentation is in English only */
+    FILE *fp = fopen(path, "r");
     if (!fp) {
         char m[1200];
         snprintf(m, sizeof m, _("This page's text isn't installed (%s)."), path);
         form_text(f, m);
         return;
     }
-    char raw[2048], buf[4096] = "";
-    char rows[MAX_ROWS][400];
+    char raw[4096], buf[8192] = "";
+    char rows[MAX_ROWS][ROW_MAX];
     int bullet = 0, n_rows = 0, header_done = 0;
     memset(&CAT, 0, sizeof CAT);
     CAT.on = 1;                         /* every page a catalogue */
@@ -607,24 +594,6 @@ static void build(SysForm *f)
                 memcpy(CAT.icon[k], name, sizeof name);
             }
         }
-    /* a translation names the pages in its language ("Holodeck", "Aussehen"): the icons come from
-     * the English page, section by section, when it has as many */
-    FILE *en = slynxsys_doc && translated ? fopen(en_path, "r") : NULL;
-    if (en) {
-        char icons[CAT_MAX][80];
-        int m = 0;
-        while (fgets(raw, sizeof raw, en) && m < CAT_MAX)
-            if (!strncmp(raw, "## ", 3)) {
-                char *n = raw + 3;
-                n[strcspn(n, ":\n")] = 0;
-                plain(n);
-                page_icon(trimmed(n), icons[m], sizeof icons[0]);
-                m++;
-            }
-        fclose(en);
-        if (m == CAT.n_names)
-            memcpy(CAT.icon, icons, sizeof icons[0] * (size_t) m);
-    }
     rewind(fp);
     while (fgets(raw, sizeof raw, fp)) {
         int indented = raw[0] == ' ';
@@ -699,7 +668,7 @@ static void build(SysForm *f)
             if (strspn(l, "|-: ") == strlen(l))
                 continue;                   /* |---|---| */
             /* | a | b | → a\tb */
-            char row[400] = "";
+            char row[ROW_MAX] = "";
             size_t o = 0;
             char *cell = l + 1;
             for (char *bar; (bar = strchr(cell, '|')); cell = bar + 1) {

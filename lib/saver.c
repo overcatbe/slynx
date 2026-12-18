@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* The screensaver as slynxsys → Programs → slynxsaver sets it (~/.config/slynx/saver: kind = clock |
+/* The screensaver as slynxsys → Programs → slynxsaver sets it (~/.config/slynx/saver: kind = clock | analog |
  * logo | pictures | fortune | command, command = a line for sh), started into a window: slynx-power's
  * while the machine is left alone, slynxlock's after it locked (slynxlock --saver).
  *

@@ -35,7 +35,8 @@ static DBusConnection *BUS;
 static void (*CHANGED)(void);
 static MusicPlayer P[MUSIC_MAX];
 static int N;
-static char FOLLOW[160];                /* picked by hand */
+static char FOLLOW[160], FOLLOW_ID[64]; /* picked by hand: that one, or (started again) its program */
+static char CHOSEN[96];                 /* the name of the one picked or preferred, as it said it */
 static char PREFER[64];                 /* slynxsys → slynxbar → Widgets → Music, or the music menu */
 static unsigned long CLOCK;
 
@@ -240,8 +241,6 @@ static void drop(const char *bus)
         if (!strcmp(P[i].bus, bus)) {
             memmove(P + i, P + i + 1, sizeof *P * (size_t) (N - i - 1));
             N--;
-            if (!strcmp(FOLLOW, bus))
-                FOLLOW[0] = 0;
             tell();
             return;
         }
@@ -338,15 +337,28 @@ const MusicPlayer *music_player(int i)
     return i >= 0 && i < N ? &P[i] : NULL;
 }
 
-int music_current(void)
+/* the one chosen, picked or preferred: -1 it isn't there (now) */
+static int chosen(void)
 {
-    int best = -1;
+    if (FOLLOW[0]) {
+        for (int i = 0; i < N; i++)
+            if (!strcmp(P[i].bus, FOLLOW))
+                return i;
+        for (int i = 0; i < N; i++)     /* started again: another name on the bus */
+            if (!strcmp(P[i].id, FOLLOW_ID))
+                return i;
+        return -1;
+    }
     for (int i = 0; i < N; i++)
-        if (FOLLOW[0] && !strcmp(P[i].bus, FOLLOW))
-            return i;
-    for (int i = 0; i < N; i++)         /* the preferred one, whenever it is there */
         if (music_is_preferred(&P[i]))
             return i;
+    return -1;
+}
+
+/* nobody chosen, or the chosen one gone: playing, the one that began last */
+static int last_playing(void)
+{
+    int best = -1;
     for (int i = 0; i < N; i++)         /* playing: the one that began last */
         if (P[i].state == MUSIC_PLAYING && (best < 0 || P[i].played > P[best].played))
             best = i;
@@ -358,9 +370,42 @@ int music_current(void)
     return best;
 }
 
+int music_is_chosen(void)
+{
+    return FOLLOW[0] || PREFER[0];
+}
+
+/* the chosen one, and only that (SCerovec: MPD away for a moment, a video took its place); it isn't
+ * there: -1, waited for */
+int music_current(void)
+{
+    if (!music_is_chosen())
+        return last_playing();
+    int i = chosen();
+    if (i >= 0)
+        snprintf(CHOSEN, sizeof CHOSEN, "%s", P[i].name);
+    return i;
+}
+
+const char *music_waiting(void)
+{
+    if (!music_is_chosen() || chosen() >= 0)
+        return NULL;
+    if (!CHOSEN[0]) {                   /* never there yet: "Strawberry" from org.….strawberry */
+        const char *id = FOLLOW[0] ? FOLLOW_ID : PREFER, *dot = strrchr(id, '.');
+        snprintf(CHOSEN, sizeof CHOSEN, "%s", !strcmp(id, "mpd") ? "MPD" : dot && dot[1] ? dot + 1 : id);
+        if (CHOSEN[0] >= 'a' && CHOSEN[0] <= 'z')
+            CHOSEN[0] = (char) (CHOSEN[0] - 'a' + 'A');
+    }
+    return CHOSEN;
+}
+
 void music_prefer(const char *id)
 {
+    if (!strcmp(PREFER, id ? id : ""))
+        return;                         /* as it was (a bar's other setting saved) */
     snprintf(PREFER, sizeof PREFER, "%s", id ? id : "");
+    FOLLOW[0] = CHOSEN[0] = 0;
     tell();
 }
 
@@ -386,8 +431,11 @@ int music_is_preferred(const MusicPlayer *p)
 
 void music_follow(int i)
 {
-    if (i >= 0 && i < N)
+    FOLLOW[0] = CHOSEN[0] = 0;
+    if (i >= 0 && i < N) {
         snprintf(FOLLOW, sizeof FOLLOW, "%s", P[i].bus);
+        snprintf(FOLLOW_ID, sizeof FOLLOW_ID, "%s", P[i].id);
+    }
     tell();
 }
 
@@ -404,13 +452,23 @@ static void bus_send(const char *bus, const char *iface, const char *method)
 
 static void mpd_send(const char *method);
 
-void music_send(const char *method)
+static void send_to(int i, const char *method)
 {
-    int i = music_current();
     if (i >= 0 && !strcmp(P[i].bus, "mpd"))
         mpd_send(method);
     else if (BUS && i >= 0)
         bus_send(P[i].bus, PLAYER, method);
+}
+
+void music_send(const char *method)
+{
+    send_to(music_current(), method);
+}
+
+void music_key(const char *method)
+{
+    int i = music_current();
+    send_to(i >= 0 ? i : last_playing(), method);
 }
 
 static char EDITOR[256];                /* MPD's playlist editor (bar.c starts it): set or not */

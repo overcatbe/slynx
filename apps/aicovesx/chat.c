@@ -4,15 +4,21 @@
  * notes (an error, a hint) in between without a bubble. Text wraps at words; a word longer than the
  * bubble (a link) is broken between characters. Each message keeps its wrapped lines for the width
  * it was last drawn at, so an answer streaming in measures only itself again, not the whole chat.
- * The wheel scrolls; while you're at the bottom it stays there as text comes, scrolled up it stays
+ * The wheel scrolls, and so does the bar on the right, in a strip of its own beside the bubbles: dragged,
+ * or a click above or below it jumps there. While you're at the bottom it stays there as text comes, scrolled up it stays
  * where you are. Right-click a message: Copy. The persona's answers in markdown (md.c); yours and
  * notes as they are. An answer's thinking sits in a fold at its top, dim: open while the model
  * thinks, shut once the answer begins, a click opens or shuts it. Only shown: not copied, not sent.
+ * The mouse marks words, in one message or across several (dragged past the edge it scrolls), a double
+ * click one word: the selection of X (a middle click pastes it), Copy in the menu, Ctrl+C (the window's).
  * A long chat's summary ("So far", longchat.c) is a box at the top, with a line where it ends. */
 #define _GNU_SOURCE
 #include "chat.h"
 #include "md.h"
 #include "persona.h"
+#include <ctype.h>
+#include <limits.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -45,12 +51,23 @@ typedef struct {
     char *made;                     /* what it was made with (JSON: switches, search, picture, sound), NULL none */
 } Msg;
 
+/* a place in the chat's words: the message, its thinking (0) or its text (1), the byte in what's shown */
+typedef struct {
+    int m, part, at;
+} Place;
+
 typedef struct {
     SxWidget base;
     Msg *m;
     int n, cap;
     int offset;                     /* pixels scrolled from the top */
     int stick;                      /* at the bottom: stays there as text comes */
+    Place sel_a, sel_b;             /* the words marked: where it began, where the mouse is (the same: none) */
+    int selecting, sel_x, sel_y;    /* the mouse held: where it is */
+    int sel_stuck;                  /* the chat was at its bottom then */
+    int press_x, press_y, sel_timer;    /* where it was pressed; scrolling while it's past the edge */
+    Time click_at;
+    int bar_drag, bar_grab, bar_hot;    /* the bar held: where on it; the mouse by it: drawn wider */
     char *empty;
     int menu_msg;
     char dir[1024];                 /* where pictures' names are from (the persona's folder) */
@@ -88,7 +105,9 @@ typedef struct {
 /* ---- sizes ---- */
 static int pad(SxApp *a) { return sx_px(a, a->theme.padding > 0 ? a->theme.padding : 8); }
 static int gap(SxApp *a) { return sx_px(a, 10); }
-static int bubble_room(Chat *c) { return c->base.w * 3 / 4 - 2 * pad(c->base.win->app); }
+static int strip(SxApp *a) { return sx_px(a, 12); }         /* the bar's, on the right */
+static int room_w(const Chat *c) { return c->base.w - strip(c->base.win->app); }    /* what the messages have */
+static int bubble_room(Chat *c) { return room_w(c) * 3 / 4 - 2 * pad(c->base.win->app); }
 
 static int utf8_next(const char *s, int i, int len)
 {
@@ -192,7 +211,7 @@ static void picture_path(Chat *c, const Msg *m, char *out, size_t n)
 static void picture_room(Chat *c, int *mw, int *mh)
 {
     SxApp *a = c->base.win->app;
-    *mw = c->base.w - 2 * pad(a) - sx_px(a, 8);
+    *mw = room_w(c) - 2 * pad(a) - sx_px(a, 8);
     *mh = c->base.h - 2 * gap(a);
     if (*mw < sx_px(a, 80))
         *mw = sx_px(a, 80);
@@ -290,6 +309,45 @@ static void your_picture_size(Chat *c, Msg *m, int *w, int *h)
     }
 }
 
+/* ---- the words marked ---- */
+static int before(Place a, Place b)
+{
+    return a.m != b.m ? a.m < b.m : a.part != b.part ? a.part < b.part : a.at < b.at;
+}
+
+static int has_sel(const Chat *c) { return before(c->sel_a, c->sel_b) || before(c->sel_b, c->sel_a); }
+
+static void sel_none(Chat *c)
+{
+    if (has_sel(c))
+        sx_widget_redraw(&c->base);
+    c->sel_a = c->sel_b = (Place) { 0, 0, 0 };
+}
+
+/* which bytes of message i's part are: 1, from … to */
+static int sel_in(const Chat *c, int i, int part, int *from, int *to)
+{
+    Place a = c->sel_a, b = c->sel_b, p = { i, part, 0 };
+    if (before(b, a))
+        a = c->sel_b, b = c->sel_a;
+    *from = a.m == i && a.part == part ? a.at : 0;
+    p.at = *from;
+    *to = b.m == i && b.part == part ? b.at : INT_MAX;
+    return has_sel(c) && !before(p, a) && before(p, b);
+}
+
+/* an answer laid out anew as it comes: a mark that closed is gone from what's shown ("**so" is "so" now),
+ * the place moves with its letter */
+static int moved(const char *was, const char *now, int at)
+{
+    int j = 0;
+    for (int i = 0; i < at && was[i]; i++)
+        j += now[j] && now[j] == was[i];
+    while (j && ((unsigned char) now[j] & 0xC0) == 0x80)
+        j--;
+    return j;
+}
+
 /* how tall a message is, its bubble included */
 static int msg_height(Chat *c, Msg *m)
 {
@@ -304,7 +362,16 @@ static int msg_height(Chat *c, Msg *m)
         if (m->wrap_w != room) {
             char *bare = c->hide_tags && m->text ? md_drop_tags(m->text, m->len) : NULL;
             const char *t = bare ? bare : m->text ? m->text : "";
+            int i = (int) (m - c->m), keep = has_sel(c) && (c->sel_a.m == i || c->sel_b.m == i);
+            char *was = keep && m->md.shown ? strdup(m->md.shown) : NULL;
             md_layout(a, &c->md_fonts, t, bare ? (int) strlen(bare) : (int) m->len, room, &m->md);
+            if (was && m->md.shown) {
+                if (c->sel_a.m == i && c->sel_a.part)
+                    c->sel_a.at = moved(was, m->md.shown, c->sel_a.at);
+                if (c->sel_b.m == i && c->sel_b.part)
+                    c->sel_b.at = moved(was, m->md.shown, c->sel_b.at);
+            }
+            free(was);
             free(bare);
             m->wrap_w = room;
         }
@@ -317,7 +384,7 @@ static int msg_height(Chat *c, Msg *m)
         return th + m->md.h + 2 * pad(a);
     }
     XftFont *f = is_note(m) ? a->font_small : a->font;
-    wrap(a, f, m->text, (int) m->len, &m->ln, is_note(m) ? c->base.w - 2 * pad(a) : bubble_room(c));
+    wrap(a, f, m->text, (int) m->len, &m->ln, is_note(m) ? room_w(c) - 2 * pad(a) : bubble_room(c));
     m->text_w = m->ln.w;
     int lines = m->ln.n ? m->ln.n : 1, ph = 0;
     if (m->pic) {                   /* yours with a picture: it above the words */
@@ -409,7 +476,7 @@ static int sofar_height(Chat *c)
     if (!c->sofar || !c->sum)
         return 0;
     SxApp *a = c->base.win->app;
-    int p = pad(a), room = c->base.w - 4 * p;
+    int p = pad(a), room = room_w(c) - 4 * p;
     if (!c->sofar_open)                 /* folded: its title line */
         return 2 * p + sx_font_height(a->font_bold);
     if (c->sofar_room != room) {
@@ -448,7 +515,7 @@ static void sofar_paint(Chat *c, SxCanvas *cv, int y)
     SxWidget *w = &c->base;
     SxApp *a = w->win->app;
     SxTheme *t = &a->theme;
-    int p = pad(a), bw = w->w - 2 * p, bh = sofar_height(c);
+    int p = pad(a), bw = room_w(c) - 2 * p, bh = sofar_height(c);
     XftColor soft;
     sx_color_mix(a, &t->bg, &t->accent, 15, &soft);
     sx_rrect(cv, &soft, w->x + p, y, bw, bh, sx_px(a, t->radius > 0 ? t->radius : 6));
@@ -476,7 +543,7 @@ static void sofar_paint(Chat *c, SxCanvas *cv, int y)
     if (!c->sofar_open)
         return;
     ty += hb + sx_px(a, 4);
-    md_paint(cv, a, &c->md_fonts, &c->sofar_md, x, ty, bw - 2 * p, &t->fg);
+    md_paint(cv, a, &c->md_fonts, &c->sofar_md, x, ty, bw - 2 * p, &t->fg, 0, 0, NULL);
     ty += c->sofar_md.h + sx_px(a, 4);
     /* the links: edit · drop on the one in use; ◀ older · newer ▶ while there are older ones */
     const char *dot = " · ";
@@ -513,7 +580,7 @@ static void divider_paint(Chat *c, SxCanvas *cv, int y)
     char line[300];
     snprintf(line, sizeof line, _("— above this line %s sees only the summary —"), c->sofar_name);
     int tw = sx_text_width(a, a->font_small, line);
-    sx_text(cv, a->font_small, &a->theme.dim, w->x + (w->w - tw) / 2, y, line);
+    sx_text(cv, a->font_small, &a->theme.dim, w->x + (room_w(c) - tw) / 2, y, line);
 }
 
 static void clamp(Chat *c)
@@ -525,7 +592,211 @@ static void clamp(Chat *c)
         c->offset = most;
     if (c->offset < 0)
         c->offset = 0;
-    c->stick = c->offset >= most;
+    c->stick = c->offset >= most && !c->selecting;  /* (words being marked don't run away) */
+}
+
+/* the bar: where along the chat, how long; 0 when all of it fits */
+static int bar_box(Chat *c, int *by, int *bh)
+{
+    SxApp *a = c->base.win->app;
+    int total = content_height(c), h = c->base.h, inset = sx_px(a, 2), track = h - 2 * inset;
+    if (total <= h || track <= 0)
+        return 0;
+    *bh = (int) ((long long) track * h / total);
+    if (*bh < sx_px(a, 32))
+        *bh = sx_px(a, 32) < track ? sx_px(a, 32) : track;
+    *by = inset + (int) ((long long) (track - *bh) * c->offset / (total - h));
+    return 1;
+}
+
+static int on_bar(Chat *c, int x)
+{
+    int by, bh;
+    return x >= room_w(c) && x < c->base.w && bar_box(c, &by, &bh);
+}
+
+/* the bar's top at y: the chat follows; right at the bottom it stays there again as text comes */
+static void bar_to(Chat *c, int y)
+{
+    int by, bh, inset = sx_px(c->base.win->app, 2);
+    if (!bar_box(c, &by, &bh))
+        return;
+    int way = c->base.h - 2 * inset - bh, most = content_height(c) - c->base.h;
+    y -= inset;
+    y = y < 0 ? 0 : y > way ? way : y;
+    c->stick = 0;
+    c->offset = way > 0 ? (int) ((long long) most * y / way) : 0;
+    clamp(c);
+    sx_widget_redraw(&c->base);
+}
+
+/* where a message's bubble begins, how wide it is (laid out: msg_height) */
+static int bubble_x(Chat *c, const Msg *m, int *bw)
+{
+    SxApp *a = c->base.win->app;
+    int p = pad(a), lh = sx_font_height(a->font);
+    *bw = m->text_w + 2 * p < lh + 2 * p ? lh + 2 * p : m->text_w + 2 * p;
+    return m->who == CHAT_YOU ? room_w(c) - p - *bw : p;
+}
+
+/* the byte of a wrapped text at x, y (from its first line) */
+static int lines_at(SxApp *a, XftFont *f, const char *t, const Lines *l, int x, int y)
+{
+    int i = y < 0 ? 0 : y / sx_font_height(f);
+    if (y < 0 || !l->n || !t)
+        return 0;
+    if (i >= l->n)
+        return l->start[l->n - 1] + l->count[l->n - 1];
+    int k = l->start[i], end = k + l->count[i];
+    for (int n; k < end; k = n) {
+        n = utf8_next(t, k, end);
+        int cw = sx_text_measure(a, f, t + k, n - k);
+        if (x < (cw + 1) / 2)
+            break;
+        x -= cw;
+    }
+    return k;
+}
+
+/* the place in the words nearest to x, y in the widget */
+static Place place_at(Chat *c, int x, int y)
+{
+    SxApp *a = c->base.win->app;
+    int top = gap(a) - c->offset, p = pad(a);
+    for (int i = 0; i < c->n; i++) {
+        Msg *m = &c->m[i];
+        top += extra_before(c, i);
+        int h = msg_height(c, m), full = full_height(c, m), bw, bx = bubble_x(c, m, &bw);
+        if (y < top)                    /* between two */
+            return (Place) { i, 0, 0 };
+        if (y >= top + full) {
+            top += full + gap(a);
+            continue;
+        }
+        if (m->who == CHAT_PICTURE)
+            return (Place) { i, y >= top + h / 2, 0 };
+        if (m->who == CHAT_MODEL) {
+            int th = think_height(c, m), ty = y - top - p;
+            if (ty < th)
+                return (Place) { i, 0, m->think_open ? lines_at(a, a->font_small, m->think, &m->tl, x - bx - p,
+                                                               ty - think_line_h(a) - sx_px(a, 2)) : 0 };
+            return (Place) { i, 1, md_at(a, &c->md_fonts, &m->md, x - bx - p, ty - th) };
+        }
+        if (is_note(m))
+            return (Place) { i, 1, lines_at(a, a->font_small, m->text, &m->ln, x - p, y - top) };
+        int pw, ph = 0;
+        if (m->pic) {
+            your_picture_size(c, m, &pw, &ph);
+            ph += sx_px(a, 6);
+        }
+        return (Place) { i, 1, lines_at(a, a->font, m->text, &m->ln, x - bx - p, y - top - p - ph) };
+    }
+    return (Place) { c->n, 0, 0 };
+}
+
+/* the words marked, as they're seen; an empty line between two messages */
+static char *marked_text(SxWidget *w)
+{
+    Chat *c = (Chat *) w;
+    char *out = NULL;
+    size_t n = 0;
+    int any = 0, from, to;
+    FILE *f = has_sel(c) ? open_memstream(&out, &n) : NULL;
+    if (!f)
+        return NULL;
+    for (int i = 0; i < c->n; i++)
+        for (int part = 0; part < 2; part++) {
+            Msg *m = &c->m[i];
+            if (m->who == CHAT_PICTURE || !sel_in(c, i, part, &from, &to))
+                continue;
+            msg_height(c, m);           /* (laid out as it is now; the places with it) */
+            sel_in(c, i, part, &from, &to);
+            const char *t = part ? m->text : m->think;
+            char *some = NULL;
+            if (part && m->who == CHAT_MODEL) {
+                some = md_copy(&m->md, from, to);
+            } else if (t && (part || m->think_open)) {
+                int len = (int) strlen(t);
+                to = to > len ? len : to;
+                some = from < to ? strndup(t + from, (size_t) (to - from)) : NULL;
+            }
+            if (some && *some) {
+                fprintf(f, "%s%s", any ? "\n\n" : "", some);
+                any = 1;
+            }
+            free(some);
+        }
+    fclose(f);
+    if (any)
+        return out;
+    free(out);
+    return NULL;
+}
+
+int chat_copy_marked(SxWidget *w)
+{
+    char *t = marked_text(w);
+    if (t)
+        sx_clip_set(w->win->app, t, 0);
+    free(t);
+    return t != NULL;
+}
+
+/* a double click: the word there (letters and digits; ' within it) */
+static int word_byte(const char *t, int i, int len)
+{
+    unsigned char ch = (unsigned char) t[i];
+    if (ch == '\'')
+        return i > 0 && i + 1 < len && isalnum((unsigned char) t[i - 1]) && isalnum((unsigned char) t[i + 1]);
+    while (i > 0 && ((unsigned char) t[i] & 0xC0) == 0x80)
+        i--;
+    if ((unsigned char) t[i] == 0xC2 || ((unsigned char) t[i] == 0xE2 && i + 1 < len && (unsigned char) t[i + 1] <= 0x81))
+        return 0;                       /* « » “ ” … – and the like */
+    return isalnum(ch) || ch == '_' || ch >= 0x80;
+}
+
+static void mark_word(Chat *c, Place p)
+{
+    if (p.m >= c->n)
+        return;
+    const Msg *m = &c->m[p.m];
+    const char *t = !p.part ? m->think : m->who == CHAT_MODEL ? m->md.shown : m->text;
+    int len = t ? (int) strlen(t) : 0, b = p.at, e = p.at;
+    if (p.at > len || m->who == CHAT_PICTURE || (!p.part && !m->think_open))
+        return;
+    while (b > 0 && word_byte(t, b - 1, len))
+        b--;
+    while (e < len && word_byte(t, e, len))
+        e++;
+    c->sel_a = c->sel_b = p;
+    c->sel_a.at = b, c->sel_b.at = e;
+}
+
+/* while the mouse is held past the edge: the chat comes along */
+static void sel_scroll(SxApp *app, void *data)
+{
+    Chat *c = data;
+    c->sel_timer = 0;
+    int past = c->sel_y < 0 ? c->sel_y : c->sel_y >= c->base.h ? c->sel_y - c->base.h + 1 : 0;
+    if (!c->selecting || !past)
+        return;
+    int step = sx_px(app, 6) + abs(past) / 3, most = sx_font_height(app->font) * 4;
+    c->offset += (past < 0 ? -1 : 1) * (step > most ? most : step);
+    clamp(c);
+    c->sel_b = place_at(c, c->sel_x, c->sel_y < 0 ? 0 : c->base.h - 1);
+    c->sel_timer = sx_after(app, 40, sel_scroll, c);
+    sx_widget_redraw(&c->base);
+}
+
+/* the marked part of a wrapped text's line, under its words */
+static void line_marked(SxCanvas *cv, SxApp *a, XftFont *f, const char *t, int start, int count, int from, int to, int x, int y,
+                        const XftColor *col)
+{
+    int b = from > start ? from : start, e = to < start + count ? to : start + count;
+    if (b >= e)
+        return;
+    int bx = sx_text_measure(a, f, t + start, b - start);
+    sx_fill(cv, col, x + bx, y, sx_text_measure(a, f, t + start, e - start) - bx, sx_font_height(f));
 }
 
 /* ---- drawing ---- */
@@ -556,7 +827,12 @@ static void chat_paint(SxWidget *w, SxCanvas *cv)
         int h = msg_height(c, m);
         if (y + h >= w->y && y < w->y + w->h) {
             XftFont *f = is_note(m) ? a->font_small : a->font;
-            int lh = sx_font_height(f);
+            int lh = sx_font_height(f), from, to, tfrom, tto;
+            int sel = sel_in(c, i, 1, &from, &to), tsel = sel_in(c, i, 0, &tfrom, &tto);
+            XftColor mark;
+            if (sel || tsel)
+                sx_color_mix(a, is_note(m) ? &t->bg : m->who == CHAT_YOU ? &t->accent : &t->surface,
+                             m->who == CHAT_YOU ? &t->accent_text : &t->accent, m->who == CHAT_YOU ? 30 : 40, &mark);
             if (m->who == CHAT_PICTURE) {
                 int pw, ph;
                 picture_size(c, m, &pw, &ph);
@@ -573,14 +849,17 @@ static void chat_paint(SxWidget *w, SxCanvas *cv)
                 } else
                     sx_text(cv, a->font_small, &t->dim, w->x + p, y, _("(a picture that isn't there any more)"));
             } else if (is_note(m)) {
-                for (int l = 0; l < m->ln.n; l++)
+                for (int l = 0; l < m->ln.n; l++) {
+                    if (sel)
+                        line_marked(cv, a, f, m->text, m->ln.start[l], m->ln.count[l], from, to, w->x + p, y + l * lh, &mark);
                     sx_text_draw(cv, f, m->who == CHAT_NOTE ? &t->danger : &t->dim, w->x + p, y + l * lh,
                                  m->text + m->ln.start[l], m->ln.count[l]);
+                }
             } else {
                 int you = m->who == CHAT_YOU, bw = m->text_w + 2 * p;
                 if (bw < lh + 2 * p)
                     bw = lh + 2 * p;
-                int bx = you ? w->x + w->w - p - bw : w->x + p;
+                int bx = you ? w->x + room_w(c) - p - bw : w->x + p;
                 sx_rrect(cv, you ? &t->accent : &t->surface, bx, y, bw, h, r);
                 const XftColor *col = you ? &t->accent_text : &t->fg;
                 if (!m->len && !m->think_len && !m->pic)         /* an answer that hasn't begun */
@@ -591,12 +870,16 @@ static void chat_paint(SxWidget *w, SxCanvas *cv)
                     think_label(m, label, sizeof label);
                     sx_text(cv, a->font_small, &t->dim, bx + p, y + p, label);
                     int sl = sx_font_height(a->font_small), ty = y + p + think_line_h(a) + sx_px(a, 2);
+                    for (int l = 0; tsel && m->think_open && l < m->tl.n; l++)
+                        line_marked(cv, a, a->font_small, m->think, m->tl.start[l], m->tl.count[l], tfrom, tto, bx + p,
+                                    ty + l * sl, &mark);
                     for (int l = 0; m->think_open && l < m->tl.n; l++)
                         sx_text_draw(cv, a->font_small, &t->dim, bx + p, ty + l * sl, m->think + m->tl.start[l],
                                      m->tl.count[l]);
                 }
                 if (m->who == CHAT_MODEL)
-                    md_paint(cv, a, &c->md_fonts, &m->md, bx + p, y + p + th, bw - 2 * p, col);
+                    md_paint(cv, a, &c->md_fonts, &m->md, bx + p, y + p + th, bw - 2 * p, col, from,
+                             sel ? to : 0, sel ? &mark : NULL);
                 else
                 {
                     int ty = y + p;
@@ -609,6 +892,8 @@ static void chat_paint(SxWidget *w, SxCanvas *cv)
                             sx_text(cv, a->font_small, &t->accent_text, bx + p, ty, _("(a picture that isn't there any more)"));
                         ty += ph + sx_px(a, 6);
                     }
+                    for (int l = 0; sel && m->len && l < m->ln.n; l++)
+                        line_marked(cv, a, f, m->text, m->ln.start[l], m->ln.count[l], from, to, bx + p, ty + l * lh, &mark);
                     for (int l = 0; m->len && l < m->ln.n; l++)
                         sx_text_draw(cv, f, col, bx + p, ty + l * lh, m->text + m->ln.start[l], m->ln.count[l]);
                 }
@@ -634,19 +919,15 @@ static void chat_paint(SxWidget *w, SxCanvas *cv)
                                             isz, isz, lit || (m->marks & (1 << act)) ? 100 : 30);
                 }
             }
+            if (sel || tsel)
+                XftColorFree(a->dpy, a->visual, a->cmap, &mark);
         }
         y += full_height(c, m) + gap(a);
     }
-    int bx, by, bw2, bh;            /* a thin bar while there's more than fits */
-    int total = content_height(c);
-    if (total > w->h) {
-        bh = w->h * w->h / total;
-        if (bh < sx_px(a, 24))
-            bh = sx_px(a, 24);
-        by = w->y + (int) ((long long) (w->h - bh) * c->offset / (total - w->h));
-        bw2 = sx_px(a, 4);
-        bx = w->x + w->w - bw2 - sx_px(a, 2);
-        sx_rrect(cv, &t->border, bx, by, bw2, bh, bw2 / 2);
+    int by, bh;                     /* the bar, while there's more than fits */
+    if (bar_box(c, &by, &bh)) {
+        int wide = (c->bar_hot && w->hover) || c->bar_drag ? sx_px(a, 8) : sx_px(a, 5);
+        sx_rrect(cv, c->bar_drag ? &t->fg : &t->dim, w->x + w->w - wide - sx_px(a, 2), w->y + by, wide, bh, wide / 2);
     }
     sx_canvas_unclip(cv);
 }
@@ -665,6 +946,13 @@ static int chat_scroll(SxWidget *w, int x, int y, int dir)
 }
 
 /* ---- right click: Copy ---- */
+static void copy_marked(SxMenu *menu, int item, void *data)
+{
+    (void) menu;
+    (void) item;
+    chat_copy_marked(data);
+}
+
 static void copy_one(SxMenu *menu, int item, void *data)
 {
     (void) menu;
@@ -765,6 +1053,17 @@ static void menu_free(SxMenu *m, void *data)
 static void chat_press(SxWidget *w, int x, int y, int button)
 {
     Chat *c = (Chat *) w;
+    if (button == 1 && on_bar(c, x)) {      /* the bar: held, the chat follows the mouse */
+        int by, bh;
+        bar_box(c, &by, &bh);
+        c->bar_drag = 1;
+        c->bar_grab = y >= by && y < by + bh ? y - by : bh / 2;     /* beside it: its middle jumps there */
+        bar_to(c, y - c->bar_grab);
+        sx_widget_redraw(w);
+        return;
+    }
+    if (button == 1)
+        sel_none(c);
     if (button == 1 && c->n) {      /* a picture: open it in slynxview */
         SxApp *a = w->win->app;
         if (c->sofar && y >= c->head_top && y < c->head_top + sx_font_height(a->font_bold) &&
@@ -806,11 +1105,12 @@ static void chat_press(SxWidget *w, int x, int y, int button)
                 int p = pad(a), lh = sx_font_height(a->font), bw = m->text_w + 2 * p;
                 if (bw < lh + 2 * p)
                     bw = lh + 2 * p;
-                int you = m->who == CHAT_YOU, bx = you ? w->w - p - bw : p, ax = you ? bx + bw - na * as : bx;
+                int you = m->who == CHAT_YOU, bx = you ? room_w(c) - p - bw : p, ax = you ? bx + bw - na * as : bx;
                 int k = x >= ax ? (x - ax) / as : -1;
-                if (k >= 0 && k < na)
+                if (k >= 0 && k < na) {
                     c->on_action(w, i, acts[k], c->action_data);
-                return;
+                    return;
+                }
             }
             Msg *m = &c->m[i];
             if (m->who == CHAT_MODEL && m->think_len && y >= top && y < top + pad(a) + think_line_h(a) &&
@@ -850,6 +1150,18 @@ static void chat_press(SxWidget *w, int x, int y, int button)
             }
             top += full_height(c, &c->m[i]) + gap(a);
         }
+        /* none of those: words are marked from here */
+        int twice = w->win->last_click - c->click_at < 400 && abs(x - c->press_x) < sx_px(a, 5) &&
+                    abs(y - c->press_y) < sx_px(a, 5);
+        c->click_at = twice ? 0 : w->win->last_click;
+        c->selecting = 1;
+        c->sel_stuck = c->stick;
+        c->press_x = c->sel_x = x, c->press_y = c->sel_y = y;
+        c->sel_a = c->sel_b = place_at(c, x, y);
+        if (twice)
+            mark_word(c, c->sel_a);
+        sx_widget_redraw(w);
+        return;
     }
     if (button != 3 || !c->n)
         return;
@@ -864,16 +1176,20 @@ static void chat_press(SxWidget *w, int x, int y, int button)
         top += h + gap(a);
     }
     SxMenu *m = sx_menu_new(a);
+    if (has_sel(c)) {
+        sx_menu_add(m, _("Copy"), copy_marked, c);
+        sx_menu_add_separator(m);
+    }
     if (c->menu_msg >= 0 && c->m[c->menu_msg].who == CHAT_PICTURE)
         sx_menu_add(m, _("Copy picture"), copy_picture, c);
     else
         sx_menu_add(m, _("Copy this message"), copy_one, c);
     if (c->menu_msg < 0)
-        sx_menu_disable(m, 0);
+        sx_menu_disable(m, sx_menu_count(m) - 1);
     sx_menu_add(m, _("Copy the whole chat"), copy_all, c);
     if (c->on_remember && c->menu_msg >= 0 &&
         (c->m[c->menu_msg].who == CHAT_YOU || c->m[c->menu_msg].who == CHAT_MODEL) && c->m[c->menu_msg].len) {
-        c->remember_first = 2;
+        c->remember_first = sx_menu_count(m);
         for (int k = 0; k < N_MEMORY; k++) {
             char label[120];
             snprintf(label, sizeof label, _("Remember: %s"), _(MEMORY_NAMES[k]));
@@ -894,10 +1210,52 @@ static void chat_press(SxWidget *w, int x, int y, int button)
     sx_menu_popup_at_pointer(m, 1);
 }
 
+static void chat_drag(SxWidget *w, int x, int y)
+{
+    Chat *c = (Chat *) w;
+    if (c->bar_drag)
+        bar_to(c, y - c->bar_grab);
+    if (!c->selecting)
+        return;
+    int near = sx_px(w->win->app, 3);
+    if (c->sel_x == c->press_x && c->sel_y == c->press_y && abs(x - c->press_x) < near && abs(y - c->press_y) < near)
+        return;                     /* only a shaky click */
+    c->sel_x = x, c->sel_y = y;
+    c->sel_b = place_at(c, x, y < 0 ? 0 : y >= w->h ? w->h - 1 : y);
+    if ((y < 0 || y >= w->h) && !c->sel_timer)
+        c->sel_timer = sx_after(w->win->app, 40, sel_scroll, c);
+    sx_widget_redraw(w);
+}
+
+static void chat_release(SxWidget *w, int x, int y, int inside)
+{
+    (void) y;
+    Chat *c = (Chat *) w;
+    if (c->selecting) {
+        c->selecting = 0;
+        if (has_sel(c)) {
+            sx_primary_claim(w, marked_text);
+            if (w->on_change)
+                w->on_change(w, w->data);
+        } else if (c->sel_stuck) {
+            c->stick = 1;           /* only a click: it goes on following the answer */
+        }
+        sx_widget_redraw(w);
+    }
+    if (c->bar_drag) {
+        c->bar_drag = 0;
+        c->bar_hot = inside && on_bar(c, x);
+        sx_widget_redraw(w);
+    }
+}
+
 static void chat_motion(SxWidget *w, int x, int y)
 {
-    (void) x;
     Chat *c = (Chat *) w;
+    if (on_bar(c, x) != c->bar_hot) {
+        c->bar_hot = !c->bar_hot;
+        sx_widget_redraw(w);
+    }
     SxApp *a = w->win->app;
     int top = gap(a) - c->offset, at = -1;
     for (int i = 0; i < c->n && at < 0; i++) {
@@ -916,6 +1274,9 @@ static void chat_motion(SxWidget *w, int x, int y)
 static void chat_destroy(SxWidget *w)
 {
     Chat *c = (Chat *) w;
+    sx_primary_release(w);
+    if (c->sel_timer)
+        sx_after_cancel(w->win->app, c->sel_timer);
     if (c->edit_icon)
         sx_image_free(c->edit_icon);
     for (int k = 0; k < CHAT_N_ACTIONS; k++)
@@ -929,7 +1290,7 @@ static void chat_destroy(SxWidget *w)
 }
 
 static const SxClass CHAT = { .name = "chat", .paint = chat_paint, .scroll = chat_scroll, .press = chat_press,
-                              .motion = chat_motion,
+                              .motion = chat_motion, .drag = chat_drag, .release = chat_release,
                               .destroy = chat_destroy, .swipe = 1 };
 
 /* ---- the outside ---- */
@@ -1091,6 +1452,8 @@ void chat_set(SxWidget *w, int i, const char *text)
 {
     Chat *c = (Chat *) w;
     if (i >= 0 && i < c->n) {
+        if (c->m[i].who != CHAT_MODEL && (c->sel_a.m == i || c->sel_b.m == i))
+            sel_none(c);
         c->m[i].len = 0;
         put(&c->m[i], text ? text : "", text ? strlen(text) : 0);
         sx_widget_redraw(w);
@@ -1102,6 +1465,8 @@ void chat_remove(SxWidget *w, int i)
     Chat *c = (Chat *) w;
     if (i < 0 || i >= c->n)
         return;
+    if (c->sel_a.m >= i || c->sel_b.m >= i)     /* it, or after it */
+        sel_none(c);
     free(c->m[i].text);
     free(c->m[i].think);
     free(c->m[i].pic);

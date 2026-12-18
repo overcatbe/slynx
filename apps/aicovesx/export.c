@@ -8,9 +8,9 @@
  *   .docx  Word: title, a heading per chapter on a new page, *italic*, **bold**, quotes, A4
  * Copy for posting (AO3): a chapter's body as <p>s, scene breaks centred. */
 #define _GNU_SOURCE
+#include "buf.h"
 #include "export.h"
 #include <ctype.h>
-#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,66 +28,23 @@ static const char STYLE[] =
     "padding: 0 1em; } h1, h2 { text-align: center; } h2 { margin-top: 3em; } "
     ".break { text-align: center; } blockquote { font-style: italic; }";
 
-/* ---- a growing string ---- */
-typedef struct {
-    char *s;
-    size_t n, cap;
-} Buf;
-
-static void addn(Buf *b, const char *s, size_t k)
-{
-    if (b->n + k + 1 > b->cap) {
-        size_t cap = (b->n + k + 1) * 2;
-        char *t = realloc(b->s, cap);
-        if (!t)
-            return;
-        b->s = t;
-        b->cap = cap;
-    }
-    memcpy(b->s + b->n, s, k);
-    b->n += k;
-    b->s[b->n] = 0;
-}
-
-static void add(Buf *b, const char *s)
-{
-    addn(b, s, strlen(s));
-}
-
-static void addf(Buf *b, const char *fmt, ...)
-{
-    va_list ap;
-    va_start(ap, fmt);
-    char *t = NULL;
-    if (vasprintf(&t, fmt, ap) >= 0) {
-        add(b, t);
-        free(t);
-    }
-    va_end(ap);
-}
-
-static char *done(Buf *b)
-{
-    return b->s ? b->s : strdup("");
-}
-
 /* text for HTML/XML: & < > (and " with quotes) */
 static void esc(Buf *b, const char *s, size_t k, int quotes)
 {
     for (size_t i = 0; i < k; i++) {
         char c = s[i];
         if (c == '&')
-            add(b, "&amp;");
+            buf_puts(b, "&amp;");
         else if (c == '<')
-            add(b, "&lt;");
+            buf_puts(b, "&lt;");
         else if (c == '>')
-            add(b, "&gt;");
+            buf_puts(b, "&gt;");
         else if (c == '"' && quotes)
-            add(b, "&quot;");
+            buf_puts(b, "&quot;");
         else if (c == '\'' && quotes)
-            add(b, "&#x27;");
+            buf_puts(b, "&#x27;");
         else
-            addn(b, &c, 1);
+            buf_add(b, &c, 1);
     }
 }
 
@@ -150,14 +107,14 @@ static size_t special(Buf *out, const char *s, size_t i, size_t n)
                 while (z > a && s[z - 1] == ' ')
                     z--;
                 if (out) {
-                    add(out, "<code>");
+                    buf_puts(out, "<code>");
                     esc(out, s + a, z - a, 0);
-                    add(out, "</code>");
+                    buf_puts(out, "</code>");
                 }
                 return j + k;
             }
         if (out)
-            addn(out, s + i, k);
+            buf_add(out, s + i, k);
         return i + k;
     }
     if (c == '\\' && i + 1 < n && strchr(ESCAPABLE, s[i + 1])) {
@@ -182,17 +139,17 @@ static size_t special(Buf *out, const char *s, size_t i, size_t n)
                     }
                     while (urlend > u && s[urlend - 1] == ' ')
                         urlend--;
-                    add(out, "<a href=\"");
+                    buf_puts(out, "<a href=\"");
                     esc(out, s + u, urlend - u, 1);
-                    add(out, "\"");
+                    buf_puts(out, "\"");
                     if (title) {
-                        add(out, " title=\"");
+                        buf_puts(out, " title=\"");
                         esc(out, title, tl, 1);
-                        add(out, "\"");
+                        buf_puts(out, "\"");
                     }
-                    add(out, ">");
+                    buf_puts(out, ">");
                     inl(out, s + i + 1, (size_t) close - i - 1);
-                    add(out, "</a>");
+                    buf_puts(out, "</a>");
                 }
                 return ue + 1;
             }
@@ -204,18 +161,18 @@ static size_t special(Buf *out, const char *s, size_t i, size_t n)
             const char *e = memchr(s + i, '>', n - i);
             if (e && !memchr(s + i + 1, '<', (size_t) (e - s) - i - 1)) {
                 if (out) {
-                    add(out, "<a href=\"");
+                    buf_puts(out, "<a href=\"");
                     esc(out, s + i + 1, (size_t) (e - s) - i - 1, 1);
-                    add(out, "\">");
+                    buf_puts(out, "\">");
                     esc(out, s + i + 1, (size_t) (e - s) - i - 1, 0);
-                    add(out, "</a>");
+                    buf_puts(out, "</a>");
                 }
                 return (size_t) (e - s) + 1;
             }
         }
         size_t t = html_tag(s, i, n);
         if (t && out)
-            addn(out, s + i, t - i);
+            buf_add(out, s + i, t - i);
         return t;
     }
     if (c == '&') {                     /* an entity stays one */
@@ -236,7 +193,7 @@ static size_t special(Buf *out, const char *s, size_t i, size_t n)
         }
         if (j > i + 1 && j < n && s[j] == ';' && s[j - 1] != '#' && s[j - 1] != 'x') {
             if (out)
-                addn(out, s + i, j + 1 - i);
+                buf_add(out, s + i, j + 1 - i);
             return j + 1;
         }
     }
@@ -358,12 +315,12 @@ static void inl(Buf *b, const char *s, size_t n)
         if (q < nr && r[q].at == i) {
             Run *x = &r[q++];
             for (int k = 0; k < x->nc; k++)
-                add(b, x->ctag[k] == 2 ? "</strong>" : "</em>");
+                buf_puts(b, x->ctag[k] == 2 ? "</strong>" : "</em>");
             int mid = (int) x->len - x->lead - x->tail;
             if (mid > 0)
-                addn(b, s + i, (size_t) mid);
+                buf_add(b, s + i, (size_t) mid);
             for (int k = x->no - 1; k >= 0; k--)
-                add(b, x->otag[k] == 2 ? "<strong>" : "<em>");
+                buf_puts(b, x->otag[k] == 2 ? "<strong>" : "<em>");
             i += x->len;
             continue;
         }
@@ -450,11 +407,11 @@ static void block_lines(Buf *b, char **lines, int n);
 static void one_block(Buf *b, const char *l)
 {
     if (raw_block(l)) {
-        add(b, l);
+        buf_puts(b, l);
         return;
     }
     if (is_rule(l)) {
-        add(b, "<hr />");
+        buf_puts(b, "<hr />");
         return;
     }
     if (*l == '#') {
@@ -469,17 +426,17 @@ static void one_block(Buf *b, const char *l)
             k--;
         while (k && t[k - 1] == ' ')
             k--;
-        addf(b, "<h%d>", lv);
+        buf_putf(b, "<h%d>", lv);
         inl(b, t, k);
-        addf(b, "</h%d>", lv);
+        buf_putf(b, "</h%d>", lv);
         return;
     }
     const char *t = l;
     while (*t == ' ')
         t++;
-    add(b, "<p>");
+    buf_puts(b, "<p>");
     inl(b, t, strlen(t));
-    add(b, "</p>");
+    buf_puts(b, "</p>");
 }
 
 /* the blocks: one a line (empty lines between don't count); quotes and list items next to each
@@ -494,7 +451,7 @@ static void block_lines(Buf *b, char **lines, int n)
             continue;
         }
         if (!first)
-            add(b, "\n");
+            buf_puts(b, "\n");
         first = 0;
         int sp = 0;
         while (l[sp] == ' ' && sp < 3)
@@ -517,11 +474,11 @@ static void block_lines(Buf *b, char **lines, int n)
             for (int q = 0; q < k && !any; q++)
                 any = *inner[q] != 0;
             if (any) {
-                add(b, "<blockquote>\n");
+                buf_puts(b, "<blockquote>\n");
                 block_lines(b, inner, k);
-                add(b, "\n</blockquote>");
+                buf_puts(b, "\n</blockquote>");
             } else {
-                add(b, "<blockquote></blockquote>");
+                buf_puts(b, "<blockquote></blockquote>");
             }
             free(inner);
             continue;
@@ -531,9 +488,9 @@ static void block_lines(Buf *b, char **lines, int n)
         int kind = list_item(l, &text, &num);
         if (kind && !is_rule(l)) {
             if (kind == 'o' && num != 1)
-                addf(b, "<ol start=\"%ld\">\n", num);
+                buf_putf(b, "<ol start=\"%ld\">\n", num);
             else
-                add(b, kind == 'u' ? "<ul>\n" : "<ol>\n");
+                buf_puts(b, kind == 'u' ? "<ul>\n" : "<ol>\n");
             const char *items[4096];
             int ni = 0;
             while (i < n) {
@@ -557,20 +514,20 @@ static void block_lines(Buf *b, char **lines, int n)
                 if ((list_item(items[q], &t2, &n2) && !is_rule(items[q])) || items[q][sp2] == '#' ||
                     items[q][sp2] == '>') {     /* a list, heading or quote in it: blocks */
                     char *one[1] = { (char *) items[q] };
-                    add(b, "<li>\n");
+                    buf_puts(b, "<li>\n");
                     block_lines(b, one, 1);
-                    add(b, "\n</li>\n");
+                    buf_puts(b, "\n</li>\n");
                 } else if (ni == 1) {   /* one item: tight, no <p> */
-                    add(b, "<li>");
+                    buf_puts(b, "<li>");
                     inl(b, items[q], strlen(items[q]));
-                    add(b, "</li>\n");
+                    buf_puts(b, "</li>\n");
                 } else {
-                    add(b, "<li>\n");
+                    buf_puts(b, "<li>\n");
                     one_block(b, items[q]);
-                    add(b, "\n</li>\n");
+                    buf_puts(b, "\n</li>\n");
                 }
             }
-            add(b, kind == 'u' ? "</ul>" : "</ol>");
+            buf_puts(b, kind == 'u' ? "</ul>" : "</ol>");
             continue;
         }
         one_block(b, l);
@@ -580,7 +537,7 @@ static void block_lines(Buf *b, char **lines, int n)
             for (int q = i; q < n && !more; q++)
                 more = *lines[q] != 0;
             if (more)
-                add(b, "\n");
+                buf_puts(b, "\n");
         }
     }
 }
@@ -626,7 +583,7 @@ char *ex_md_html(const char *body)
     }
     free(lines);
     free(t);
-    return done(&b);
+    return buf_take(&b);
 }
 
 char *ex_for_posting(const char *body)
@@ -636,20 +593,20 @@ char *ex_for_posting(const char *body)
     const char *brk = "<p class=\"break\">* * *</p>";
     for (const char *p = h; *p;) {
         if (!strncmp(p, brk, strlen(brk))) {
-            add(&b, "<p align=\"center\">* * *</p>");
+            buf_puts(&b, "<p align=\"center\">* * *</p>");
             p += strlen(brk);
         } else if (*p == '\n') {
             while (p[1] == '\n')
                 p++;
-            add(&b, "\n");
+            buf_puts(&b, "\n");
             p++;
         } else {
-            addn(&b, p, 1);
+            buf_add(&b, p, 1);
             p++;
         }
     }
     free(h);
-    char *o = done(&b);
+    char *o = buf_take(&b);
     size_t k = strlen(o);
     while (k && isspace((unsigned char) o[k - 1]))
         o[--k] = 0;
@@ -708,24 +665,24 @@ static void as_markdown(Buf *b, const char *body)
 {
     for (const char *p = body; *p; p++) {
         if (*p == '\n')
-            add(b, "\n\n");
+            buf_puts(b, "\n\n");
         else
-            addn(b, p, 1);
+            buf_add(b, p, 1);
     }
 }
 
 static char *to_markdown(const char *title, Ch *c, int n)
 {
     Buf b = { 0 };
-    addf(&b, "# %s\n\n", title);
+    buf_putf(&b, "# %s\n\n", title);
     for (int i = 0; i < n; i++) {
         if (i)
-            add(&b, "\n\n");
-        addf(&b, "## %s\n\n", c[i].title);
+            buf_puts(&b, "\n\n");
+        buf_putf(&b, "## %s\n\n", c[i].title);
         as_markdown(&b, c[i].body);
     }
-    add(&b, "\n");
-    return done(&b);
+    buf_puts(&b, "\n");
+    return buf_take(&b);
 }
 
 /* plain: no #s at line starts, > as four spaces, *x* **x** _x_ without their marks */
@@ -746,7 +703,7 @@ static void plain(Buf *b, const char *text)
             s++;
             if (s < end && isspace((unsigned char) *s))
                 s++;
-            add(b, "    ");
+            buf_puts(b, "    ");
         }
         while (s < end) {               /* INLINE: **x**, *x*, _x_ (no newline inside) */
             if (*s == '*' && s + 1 < end && s[1] == '*') {
@@ -754,7 +711,7 @@ static void plain(Buf *b, const char *text)
                 while (z < end && *z != '*')
                     z++;
                 if (z > s + 2 && z + 1 < end && z[1] == '*') {
-                    addn(b, s + 2, (size_t) (z - s - 2));
+                    buf_add(b, s + 2, (size_t) (z - s - 2));
                     s = z + 2;
                     continue;
                 }
@@ -764,17 +721,17 @@ static void plain(Buf *b, const char *text)
                 while (z < end && *z != *s && !(*s == '*' && *z == '*'))
                     z++;
                 if (z > s + 1 && z < end && *z == *s) {
-                    addn(b, s + 1, (size_t) (z - s - 1));
+                    buf_add(b, s + 1, (size_t) (z - s - 1));
                     s = z + 1;
                     continue;
                 }
             }
-            addn(b, s, 1);
+            buf_add(b, s, 1);
             s++;
         }
         if (!e)
             break;
-        add(b, "\n");
+        buf_puts(b, "\n");
         l = e + 1;
     }
 }
@@ -782,37 +739,37 @@ static void plain(Buf *b, const char *text)
 static char *to_plain(const char *title, Ch *c, int n)
 {
     Buf b = { 0 };
-    addf(&b, "%s\n\n\n", title);
+    buf_putf(&b, "%s\n\n\n", title);
     for (int i = 0; i < n; i++) {
         if (i)
-            add(&b, "\n\n\n");
-        addf(&b, "%s\n\n", c[i].title);
+            buf_puts(&b, "\n\n\n");
+        buf_putf(&b, "%s\n\n", c[i].title);
         plain(&b, c[i].body);
     }
-    add(&b, "\n");
-    return done(&b);
+    buf_puts(&b, "\n");
+    return buf_take(&b);
 }
 
 static char *to_html(const char *title, Ch *c, int n)
 {
     Buf b = { 0 };
-    add(&b, "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>");
+    buf_puts(&b, "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>");
     esc(&b, title, strlen(title), 1);
-    addf(&b, "</title><style>%s</style></head>\n<body>\n<h1>", STYLE);
+    buf_putf(&b, "</title><style>%s</style></head>\n<body>\n<h1>", STYLE);
     esc(&b, title, strlen(title), 1);
-    add(&b, "</h1>\n");
+    buf_puts(&b, "</h1>\n");
     for (int i = 0; i < n; i++) {
         if (i)
-            add(&b, "\n");
-        add(&b, "<h2>");
+            buf_puts(&b, "\n");
+        buf_puts(&b, "<h2>");
         esc(&b, c[i].title, strlen(c[i].title), 1);
-        add(&b, "</h2>\n");
+        buf_puts(&b, "</h2>\n");
         char *h = ex_md_html(c[i].body);
-        add(&b, h);
+        buf_puts(&b, h);
         free(h);
     }
-    add(&b, "\n</body></html>\n");
-    return done(&b);
+    buf_puts(&b, "\n</body></html>\n");
+    return buf_take(&b);
 }
 
 /* ---- files ---- */
@@ -919,49 +876,49 @@ static int write_epub(const char *path, const char *title, Ch *c, int n, const c
         char name[32];
         snprintf(name, sizeof name, "c%03d.xhtml", i + 1);
         Buf p = { 0 };
-        add(&p, X1);
+        buf_puts(&p, X1);
         esc_s(&p, c[i].title);
-        add(&p, X2);
-        add(&p, "<h2>");
+        buf_puts(&p, X2);
+        buf_puts(&p, "<h2>");
         esc_s(&p, c[i].title);
-        add(&p, "</h2>");
+        buf_puts(&p, "</h2>");
         char *h = ex_md_html(c[i].body);
-        add(&p, h);
+        buf_puts(&p, h);
         free(h);
-        add(&p, X3);
+        buf_puts(&p, X3);
         char rel[64];
         snprintf(rel, sizeof rel, "OEBPS/%s", name);
         bad |= put(dir, rel, p.s ? p.s : "");
         free(p.s);
-        addf(&items, "<item id=\"c%d\" href=\"%s\" media-type=\"application/xhtml+xml\"/>", i + 1, name);
-        addf(&spine, "<itemref idref=\"c%d\"/>", i + 1);
-        addf(&nav, "<li><a href=\"%s\">", name);
+        buf_putf(&items, "<item id=\"c%d\" href=\"%s\" media-type=\"application/xhtml+xml\"/>", i + 1, name);
+        buf_putf(&spine, "<itemref idref=\"c%d\"/>", i + 1);
+        buf_putf(&nav, "<li><a href=\"%s\">", name);
         esc_s(&nav, c[i].title);
-        add(&nav, "</a></li>");
+        buf_puts(&nav, "</a></li>");
     }
     Buf p = { 0 };
-    add(&p, "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!DOCTYPE html>\n<html xmlns:epub=\"http://www.idpf.org/2007/ops\" "
+    buf_puts(&p, "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!DOCTYPE html>\n<html xmlns:epub=\"http://www.idpf.org/2007/ops\" "
             "xmlns=\"http://www.w3.org/1999/xhtml\"><head><meta charset=\"utf-8\"/><title>Contents");
-    add(&p, X2);
-    add(&p, "<nav xmlns:epub=\"http://www.idpf.org/2007/ops\" epub:type=\"toc\"><h1>");
+    buf_puts(&p, X2);
+    buf_puts(&p, "<nav xmlns:epub=\"http://www.idpf.org/2007/ops\" epub:type=\"toc\"><h1>");
     esc_s(&p, title);
-    add(&p, "</h1><ol>");
-    add(&p, nav.s ? nav.s : "");
-    add(&p, "</ol></nav>");
-    add(&p, X3);
+    buf_puts(&p, "</h1><ol>");
+    buf_puts(&p, nav.s ? nav.s : "");
+    buf_puts(&p, "</ol></nav>");
+    buf_puts(&p, X3);
     bad |= put(dir, "OEBPS/nav.xhtml", p.s ? p.s : "");
     free(p.s);
     char when[32];
     time_t now = time(NULL);
     strftime(when, sizeof when, "%Y-%m-%dT%H:%M:%SZ", gmtime(&now));
     Buf o = { 0 };
-    addf(&o, "<?xml version=\"1.0\" encoding=\"utf-8\"?><package xmlns=\"http://www.idpf.org/2007/opf\" "
+    buf_putf(&o, "<?xml version=\"1.0\" encoding=\"utf-8\"?><package xmlns=\"http://www.idpf.org/2007/opf\" "
              "version=\"3.0\" unique-identifier=\"id\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\">"
              "<dc:identifier id=\"id\">%s</dc:identifier><dc:title>", book);
     esc_s(&o, title);
-    add(&o, "</dc:title><dc:creator>");
+    buf_puts(&o, "</dc:title><dc:creator>");
     esc_s(&o, author ? author : "");
-    addf(&o, "</dc:creator><dc:language>en</dc:language><meta property=\"dcterms:modified\">%s</meta>"
+    buf_putf(&o, "</dc:creator><dc:language>en</dc:language><meta property=\"dcterms:modified\">%s</meta>"
              "</metadata><manifest><item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" "
              "properties=\"nav\"/><item id=\"css\" href=\"style.css\" media-type=\"text/css\"/>%s"
              "</manifest><spine>%s</spine></package>", when, items.s ? items.s : "", spine.s ? spine.s : "");
@@ -1020,12 +977,12 @@ static void docx_runs(Buf *b, const char *t)
                 else
                     a += 1, e -= 1, props = "<w:i/>";
             }
-            add(b, "<w:r>");
+            buf_puts(b, "<w:r>");
             if (*props)
-                addf(b, "<w:rPr>%s</w:rPr>", props);
-            add(b, "<w:t xml:space=\"preserve\">");
+                buf_putf(b, "<w:rPr>%s</w:rPr>", props);
+            buf_puts(b, "<w:t xml:space=\"preserve\">");
             esc(b, a, (size_t) (e - a), 0);
-            add(b, "</w:t></w:r>");
+            buf_puts(b, "</w:t></w:r>");
         }
         if (!kind)
             break;
@@ -1035,19 +992,19 @@ static void docx_runs(Buf *b, const char *t)
 
 static void para(Buf *b, const char *text, const char *style, int center, int page_break)
 {
-    add(b, "<w:p>");
+    buf_puts(b, "<w:p>");
     if (*style || center || page_break) {
-        add(b, "<w:pPr>");
+        buf_puts(b, "<w:pPr>");
         if (*style)
-            addf(b, "<w:pStyle w:val=\"%s\"/>", style);
+            buf_putf(b, "<w:pStyle w:val=\"%s\"/>", style);
         if (center)
-            add(b, "<w:jc w:val=\"center\"/>");
+            buf_puts(b, "<w:jc w:val=\"center\"/>");
         if (page_break)
-            add(b, "<w:pageBreakBefore/>");
-        add(b, "</w:pPr>");
+            buf_puts(b, "<w:pageBreakBefore/>");
+        buf_puts(b, "</w:pPr>");
     }
     docx_runs(b, text);
-    add(b, "</w:p>");
+    buf_puts(b, "</w:p>");
 }
 
 static int write_docx(const char *path, const char *title, Ch *c, int n, char *why, size_t wn)
@@ -1095,8 +1052,8 @@ static int write_docx(const char *path, const char *title, Ch *c, int n, char *w
     }
     const char *ns = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
     Buf st = { 0 };
-    addf(&st, "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:styles %s>", ns);
-    add(&st, "<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"Georgia\" w:hAnsi=\"Georgia\"/><w:sz w:val=\"24\"/>"
+    buf_putf(&st, "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:styles %s>", ns);
+    buf_puts(&st, "<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"Georgia\" w:hAnsi=\"Georgia\"/><w:sz w:val=\"24\"/>"
              "</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after=\"160\" w:line=\"300\" w:lineRule=\"auto\"/>"
              "</w:pPr></w:pPrDefault></w:docDefaults>"
              "<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/></w:style>"
@@ -1109,7 +1066,7 @@ static int write_docx(const char *path, const char *title, Ch *c, int n, char *w
              "<w:style w:type=\"paragraph\" w:styleId=\"Quote\"><w:name w:val=\"Quote\"/><w:pPr><w:ind w:left=\"720\"/></w:pPr>"
              "<w:rPr><w:i/></w:rPr></w:style></w:styles>");
     Buf doc = { 0 };
-    addf(&doc, "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:document %s><w:body>%s"
+    buf_putf(&doc, "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:document %s><w:body>%s"
                "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" "
                "w:left=\"1440\"/></w:sectPr></w:body></w:document>", ns, body.s ? body.s : "");
     int bad = put(dir, "[Content_Types].xml",

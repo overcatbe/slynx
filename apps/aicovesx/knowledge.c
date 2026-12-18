@@ -9,10 +9,10 @@
  * The same numbers, texts and steps as there. Lengths count characters as Python does (UTF-8
  * characters, not bytes); "lower case" for the search is ASCII and Latin-1 letters. */
 #define _GNU_SOURCE
+#include "buf.h"
 #include "knowledge.h"
 #include <dirent.h>
 #include <errno.h>
-#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -40,65 +40,6 @@ static const char *const CONVERTED[] = { ".pdf", ".epub", ".docx", ".odt", ".htm
 #define MAX_OUTPUT 12000
 
 /* ---- small text helpers ---- */
-typedef struct {
-    char *s;
-    size_t len, cap;
-} Buf;
-
-static void put(Buf *b, const char *s, size_t n)
-{
-    if (b->len + n + 1 > b->cap) {
-        size_t cap = b->cap ? b->cap : 1024;
-        while (b->len + n + 1 > cap)
-            cap *= 2;
-        char *t = realloc(b->s, cap);
-        if (!t)
-            return;
-        b->s = t;
-        b->cap = cap;
-    }
-    memcpy(b->s + b->len, s, n);
-    b->len += n;
-    b->s[b->len] = 0;
-}
-
-static void puts_(Buf *b, const char *s) { put(b, s, strlen(s)); }
-
-static void putf(Buf *b, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
-static void putf(Buf *b, const char *fmt, ...)
-{
-    char *t = NULL;
-    va_list ap;
-    va_start(ap, fmt);
-    int n = vasprintf(&t, fmt, ap);
-    va_end(ap);
-    if (n >= 0)
-        put(b, t, (size_t) n);
-    free(t);
-}
-
-static char *take(Buf *b) { return b->s ? b->s : strdup(""); }
-
-static size_t chars(const char *s, size_t len)       /* UTF-8 characters */
-{
-    size_t n = 0;
-    for (size_t i = 0; i < len; i++)
-        n += ((unsigned char) s[i] & 0xC0) != 0x80;
-    return n;
-}
-
-/* the bytes of the first n characters */
-static size_t first_chars(const char *s, size_t len, size_t n)
-{
-    size_t i = 0;
-    for (; i < len && n; n--) {
-        i++;
-        while (i < len && ((unsigned char) s[i] & 0xC0) == 0x80)
-            i++;
-    }
-    return i;
-}
-
 static int is_space(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v'; }
 
 /* s.strip() */
@@ -121,22 +62,6 @@ static int ext_in(const char *path, const char *const *list)
         if (!strcasecmp(dot, list[i]))
             return 1;
     return 0;
-}
-
-static char *read_all(const char *path, size_t *len)
-{
-    FILE *f = fopen(path, "rbe");
-    if (!f)
-        return NULL;
-    Buf b = { 0 };
-    char tmp[65536];
-    size_t n;
-    while ((n = fread(tmp, 1, sizeof tmp, f)) > 0)
-        put(&b, tmp, n);
-    fclose(f);
-    if (len)
-        *len = b.len;
-    return take(&b);
 }
 
 /* ---- HTML (and Word/LibreOffice/EPUB inside) to text, as strip_tags ---- */
@@ -177,7 +102,7 @@ static void put_cp(Buf *b, unsigned long c)
         u[3] = (char) (0x80 | (c & 63));
         n = 4;
     }
-    put(b, u, (size_t) n);
+    buf_add(b, u, (size_t) n);
 }
 
 static int tag_is(const char *p, const char *name)     /* <name followed by not a letter or digit */
@@ -203,7 +128,7 @@ static char *strip_tags(const char *m)
                 while (*e && strncasecmp(e, close, cl))
                     e++;
                 if (*e) {
-                    put(&b, " ", 1);
+                    buf_add(&b, " ", 1);
                     p = e + cl;
                     continue;
                 }
@@ -216,7 +141,7 @@ static char *strip_tags(const char *m)
                 if (*e == '/')
                     e++;
                 if (*e == '>') {
-                    put(&b, "\n", 1);
+                    buf_add(&b, "\n", 1);
                     p = e + 1;
                     continue;
                 }
@@ -234,7 +159,7 @@ static char *strip_tags(const char *m)
                     hit = 1;
                 }
                 if (hit) {
-                    put(&b, "\n", 1);
+                    buf_add(&b, "\n", 1);
                     continue;
                 }
             }
@@ -260,7 +185,7 @@ static char *strip_tags(const char *m)
                     for (size_t k = 0; k < sizeof ENTITIES / sizeof ENTITIES[0] && !found; k++)
                         if ((size_t) (semi - p - 1) == strlen(ENTITIES[k].name) &&
                             !strncmp(p + 1, ENTITIES[k].name, (size_t) (semi - p - 1))) {
-                            puts_(&b, ENTITIES[k].utf8);
+                            buf_puts(&b, ENTITIES[k].utf8);
                             found = 1;
                         }
                     if (found) {
@@ -270,23 +195,23 @@ static char *strip_tags(const char *m)
                 }
             }
         }
-        put(&b, p, 1);
+        buf_add(&b, p, 1);
         p++;
     }
-    char *t = take(&b);
+    char *t = buf_take(&b);
     /* [ \t]+ -> " ", then \n\s*\n\s*\n+ -> "\n\n", stripped */
     Buf o = { 0 };
     for (const char *s = t; *s;) {
         if (*s == ' ' || *s == '\t') {
             while (*s == ' ' || *s == '\t')
                 s++;
-            put(&o, " ", 1);
+            buf_add(&o, " ", 1);
             continue;
         }
-        put(&o, s++, 1);
+        buf_add(&o, s++, 1);
     }
     free(t);
-    t = take(&o);
+    t = buf_take(&o);
     Buf r = { 0 };
     for (size_t i = 0, n = strlen(t); i < n;) {
         if (t[i] == '\n') {             /* \n\s*\n\s*\n+ */
@@ -301,16 +226,16 @@ static char *strip_tags(const char *m)
                 j++;
             }
             if (nl >= 3) {
-                put(&r, "\n\n", 2);
+                buf_add(&r, "\n\n", 2);
                 i = last_nl + 1;
                 continue;
             }
         }
-        put(&r, t + i, 1);
+        buf_add(&r, t + i, 1);
         i++;
     }
     free(t);
-    t = take(&r);
+    t = buf_take(&r);
     size_t a, z;
     strip_span(t, strlen(t), &a, &z);
     memmove(t, t + a, z - a);
@@ -330,12 +255,12 @@ static char *replace_all(const char *s, const char *a, const char *b)
     size_t al = strlen(a);
     for (const char *p = s; *p;) {
         if (!strncmp(p, a, al)) {
-            puts_(&o, b);
+            buf_puts(&o, b);
             p += al;
         } else
-            put(&o, p++, 1);
+            buf_add(&o, p++, 1);
     }
-    return take(&o);
+    return buf_take(&o);
 }
 
 /* The text of a PDF, EPUB, Word/LibreOffice or HTML file, or NULL if it can't be had. */
@@ -355,7 +280,7 @@ static char *convert(const char *path)
         return NULL;
     }
     if (!strcmp(ext, ".html") || !strcmp(ext, ".htm")) {
-        char *m = read_all(path, NULL);
+        char *m = file_bytes(path, NULL);
         if (!m)
             return NULL;
         char *t = strip_tags(m);
@@ -404,15 +329,15 @@ static char *convert(const char *path)
         if (run_out(a2, &part) == 0 && part) {
             char *t = strip_tags(part);
             if (!first)
-                put(&all, "\n\n", 2);
-            puts_(&all, t);
+                buf_add(&all, "\n\n", 2);
+            buf_puts(&all, t);
             first = 0;
             free(t);
         }
         free(part);
     }
     free(out);
-    return take(&all);
+    return buf_take(&all);
 }
 
 /* the text of one knowledge file (converted ones from the cache), or NULL; kept while it's unchanged */
@@ -432,7 +357,7 @@ static char *text_of(const char *path)
             return CACHED[i].text ? strdup(CACHED[i].text) : NULL;
     char *text = NULL;
     if (ext_in(path, PLAIN))
-        text = read_all(path, NULL);
+        text = file_bytes(path, NULL);
     else if (ext_in(path, CONVERTED)) {
         char dir[4096], cached[4200];
         const char *slash = strrchr(path, '/');
@@ -441,7 +366,7 @@ static char *text_of(const char *path)
         struct stat cs;
         if (cache && stat(cached, &cs) == 0 && (cs.st_mtim.tv_sec > st.st_mtim.tv_sec ||
                                        (cs.st_mtim.tv_sec == st.st_mtim.tv_sec && cs.st_mtim.tv_nsec >= st.st_mtim.tv_nsec)))
-            text = read_all(cached, NULL);
+            text = file_bytes(cached, NULL);
         if (!text) {
             text = convert(path);
             if (text && cache) {
@@ -561,7 +486,7 @@ int knowledge_count(const Persona *p, long *tokens)
     int n = texts(p, &it);
     double size = 0;
     for (int i = 0; i < n; i++)
-        size += (double) chars(it[i].text, strlen(it[i].text));
+        size += (double) utf8_chars(it[i].text, strlen(it[i].text));
     if (tokens)
         *tokens = (long) (size * PER_CHAR);
     items_free(it, n);
@@ -579,7 +504,7 @@ int knowledge_files(const Persona *p, KnowFile **out)
     }
     for (int i = 0; i < n; i++) {
         snprintf((*out)[i].name, sizeof (*out)[i].name, "%s", it[i].name);
-        (*out)[i].tokens = (long) ((double) chars(it[i].text, strlen(it[i].text)) * PER_CHAR);
+        (*out)[i].tokens = (long) ((double) utf8_chars(it[i].text, strlen(it[i].text)) * PER_CHAR);
     }
     items_free(it, n);
     return n;
@@ -639,8 +564,8 @@ static void heads(const char *text, Buf *out)
                 a++;
             while (z > a && is_space(z[-1]))
                 z--;
-            puts_(out, found ? "; " : ": ");
-            put(out, a, first_chars(a, (size_t) (z - a), 60));
+            buf_puts(out, found ? "; " : ": ");
+            buf_add(out, a, utf8_first(a, (size_t) (z - a), 60));
             found++;
         }
         line += n + (line[n] == '\n');
@@ -656,40 +581,40 @@ char *knowledge_for_prompt(const Persona *p, int n_ctx, int tools_possible, int 
         return strdup("");
     double size = 0;
     for (int i = 0; i < n; i++)
-        size += (double) chars(it[i].text, strlen(it[i].text)) * PER_CHAR;
+        size += (double) utf8_chars(it[i].text, strlen(it[i].text)) * PER_CHAR;
     Buf b = { 0 };
     if (size <= SHARE * n_ctx || !tools_possible) {
         /* Without tools only what fits can be shown; the rest is cut off. */
         size_t room = (size_t) (SHARE * n_ctx / PER_CHAR), used = 0;
         int cut = size > SHARE * n_ctx;
-        puts_(&b, HEADER);
-        puts_(&b, "\n\n");
+        buf_puts(&b, HEADER);
+        buf_puts(&b, "\n\n");
         for (int i = 0; i < n; i++) {
             const char *t = it[i].text;
             size_t len = strlen(t);
             if (cut) {
                 if (used >= room)
                     break;
-                len = first_chars(t, len, room - used);
-                used += chars(t, len);
+                len = utf8_first(t, len, room - used);
+                used += utf8_chars(t, len);
             }
             size_t a, z;
             strip_span(t, len, &a, &z);
-            putf(&b, "%s=== %s ===\n", i ? "\n\n" : "", it[i].name);
-            put(&b, t + a, z - a);
+            buf_putf(&b, "%s=== %s ===\n", i ? "\n\n" : "", it[i].name);
+            buf_add(&b, t + a, z - a);
         }
         items_free(it, n);
-        return take(&b);
+        return buf_take(&b);
     }
-    puts_(&b, TOOLS_HEADER);
-    puts_(&b, "\n");
+    buf_puts(&b, TOOLS_HEADER);
+    buf_puts(&b, "\n");
     for (int i = 0; i < n; i++) {
-        putf(&b, "%s- %s (%d lines)", i ? "\n" : "", it[i].name, count_lines(it[i].text));
+        buf_putf(&b, "%s- %s (%d lines)", i ? "\n" : "", it[i].name, count_lines(it[i].text));
         heads(it[i].text, &b);
     }
     items_free(it, n);
     *look_up = 1;
-    return take(&b);
+    return buf_take(&b);
 }
 
 /* ---- the tools ---- */
@@ -783,7 +708,7 @@ static char *search(const Persona *p, const char *words)
         char *e = s;
         while (*e && word_char((unsigned char) *e))
             e++;
-        if (e > s && chars(s, (size_t) (e - s)) > 1)
+        if (e > s && utf8_chars(s, (size_t) (e - s)) > 1)
             terms[nt++] = strndup(s, (size_t) (e - s));
         s = e;
     }
@@ -802,10 +727,10 @@ static char *search(const Persona *p, const char *words)
             Buf c = { 0 };
             for (int k = start; k < start + 12 && k < nl; k++) {
                 if (k > start)
-                    put(&c, "\n", 1);
-                puts_(&c, lines[k]);
+                    buf_add(&c, "\n", 1);
+                buf_puts(&c, lines[k]);
             }
-            char *chunk = take(&c), *low = lower(chunk);
+            char *chunk = buf_take(&c), *low = lower(chunk);
             int score = 0, all = 1;
             for (int t = 0; t < nt; t++) {
                 int cnt = count_in(low, terms[t]);
@@ -833,7 +758,7 @@ static char *search(const Persona *p, const char *words)
     }
     Buf b = { 0 };
     if (!nh) {
-        putf(&b, "Nothing in your knowledge matches \"%s\". Try other words.", words);
+        buf_putf(&b, "Nothing in your knowledge matches \"%s\". Try other words.", words);
     } else {
         qsort(hits, (size_t) nh, sizeof *hits, by_score);
         Buf out = { 0 };
@@ -858,20 +783,20 @@ static char *search(const Persona *p, const char *words)
             if (asprintf(&piece, "--- %s, from line %d ---\n%.*s", hits[i].name, hits[i].line, (int) (z - a),
                          hits[i].chunk + a) < 0)
                 break;
-            size_t pl = chars(piece, strlen(piece));
+            size_t pl = utf8_chars(piece, strlen(piece));
             if (used + pl > MAX_OUTPUT || got >= 8) {
                 free(piece);
                 break;
             }
             if (got)
-                puts_(&out, "\n\n");
-            puts_(&out, piece);
+                buf_puts(&out, "\n\n");
+            buf_puts(&out, piece);
             free(piece);
             used += pl;
             got++;
         }
-        char *body = take(&out);
-        putf(&b, "%d best passages for \"%s\":\n\n%s", got, words, body);
+        char *body = buf_take(&out);
+        buf_putf(&b, "%d best passages for \"%s\":\n\n%s", got, words, body);
         free(body);
     }
     for (int i = 0; i < nh; i++)
@@ -880,7 +805,7 @@ static char *search(const Persona *p, const char *words)
     for (int t = 0; t < nt; t++)
         free(terms[t]);
     items_free(it, n);
-    return take(&b);
+    return buf_take(&b);
 }
 
 static const char *base_name(const char *s)
@@ -901,12 +826,12 @@ static char *read_file(const Persona *p, const char *file, long start_line, long
             at = i;
     Buf b = { 0 };
     if (at < 0) {
-        putf(&b, "There is no knowledge file called %s. Yours: ", file);
+        buf_putf(&b, "There is no knowledge file called %s. Yours: ", file);
         for (int i = 0; i < n; i++)
-            putf(&b, "%s%s", i ? ", " : "", it[i].name);
-        puts_(&b, n ? "." : "none.");
+            buf_putf(&b, "%s%s", i ? ", " : "", it[i].name);
+        buf_puts(&b, n ? "." : "none.");
         items_free(it, n);
-        return take(&b);
+        return buf_take(&b);
     }
     char *copy = strdup(it[at].text);
     int nl;
@@ -920,21 +845,21 @@ static char *read_file(const Persona *p, const char *file, long start_line, long
     Buf part = { 0 };
     for (long k = start - 1; k < start - 1 + count && k < nl; k++) {
         if (k > start - 1)
-            put(&part, "\n", 1);
-        puts_(&part, lines[k]);
+            buf_add(&part, "\n", 1);
+        buf_puts(&part, lines[k]);
     }
-    char *pt = take(&part);
-    pt[first_chars(pt, strlen(pt), MAX_OUTPUT)] = 0;
+    char *pt = buf_take(&part);
+    pt[utf8_first(pt, strlen(pt), MAX_OUTPUT)] = 0;
     long end = start - 1 + count < nl ? start - 1 + count : nl;
-    putf(&b, "%s: lines %ld-%ld of %d.", it[at].name, start, end, nl);
+    buf_putf(&b, "%s: lines %ld-%ld of %d.", it[at].name, start, end, nl);
     if (end < nl)
-        putf(&b, " More: start_line=%ld.", end + 1);
-    putf(&b, "\n%s", pt);
+        buf_putf(&b, " More: start_line=%ld.", end + 1);
+    buf_putf(&b, "\n%s", pt);
     free(pt);
     free(lines);
     free(copy);
     items_free(it, n);
-    return take(&b);
+    return buf_take(&b);
 }
 
 /* a number argument: an integer, or a string with one (int() would take it), else why not */

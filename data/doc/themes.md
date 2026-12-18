@@ -6,23 +6,25 @@ slynx's (GTK and Qt programs, browsers) get the fonts and as much of the look as
 
 ## Choosing and making themes
 
-Appearance has six tabs: **Themes**, **Edit**, **Fonts**, **Screen**, **Touch** and **Language**.
+Appearance has seven tabs: **Themes**, **Edit**, **Fonts**, **Screen**, **Workspaces**, **Touch** and
+**Language & locale**.
 
 - [Themes](page:desktop/appearance/Themes) lists your themes and the ones that come with slynx. **Use** switches to
   one, **Edit** opens it on the Edit tab, **Delete** removes one of yours (click it twice).
-  slynx comes with **mars** (dark: the one you start with), **sunny** (light), **slynx** and
-  **TheOriginalSlynx** (green on deep plum: the colours slynx was made in). A
-  theme you save is in the list straight away.
+  slynx comes with **mars** (dark: the one you start with), **sunny** and
+  **Cobalt Dawn** (light), **slynx** and **TheOriginalSlynx** (green on deep plum: the colours slynx
+  was made in). A theme you save is in the list straight away.
 - [Edit](page:desktop/appearance/Edit) shows at the top which theme you're editing. **Save** keeps your changes.
   To make a new theme instead, type a name under **or create new** (or let the die think of one) and
   then Save. **↺** beside the name brings the theme back as it was last saved.
 - [Fonts](page:desktop/appearance/Fonts): the fonts, and how text is drawn. They're yours, not the theme's:
   they live in a file of their own, so switching or importing themes never changes your fonts.
-- [Screen](page:desktop/appearance/Screen): the screens and their sizes, slynxbar (a bar at the bottom, if you
-  want one), how fullscreen games are shown, shadows and fades, the workspaces.
-- [Touch](page:desktop/appearance/Touch): bigger rows and buttons for fingers, the long-press, the handle in a
-  bottom corner, and snapping windows to half the screen.
-- [Language](page:desktop/appearance/Language): which language slynx speaks.
+- [Screen](page:desktop/appearance/Screen): the screens and their sizes, the way to slynxbar's
+  settings, windows snapping to half the screen, how fullscreen games are shown, the frame rate limit.
+- [Workspaces](page:desktop/appearance/Workspaces): how many, and a tiling template for each that wants one.
+- [Touch](page:desktop/appearance/Touch): bigger rows and buttons for fingers, the long-press, and the handle in
+  a bottom corner.
+- [Language & locale](page:desktop/appearance/Language): how dates and numbers look, and which language slynx speaks.
 
 ## One colour, worked out
 
@@ -68,6 +70,9 @@ programs get, and the **Icons**: slynx's own, slynx's with another theme as a ba
 Their **Colours**: the two they're drawn in, one into the other (the same twice: one colour). They
 follow the theme (made to stand out from the background) until you set them; **↺** gives the
 theme's back. The desktop's colours have a **↺** of their own too.
+
+Under them: **3D look**, **Soft shadows under windows** and **Windows fade in and out**, the last two off
+unless a theme switches them on.
 
 GTK and Qt programs can't colour slynx's icons themselves (they'd be black): **Render slynx icons for
 GTK**, beside the GTK theme, gives them a copy with the colours written in (about 4 MB, in

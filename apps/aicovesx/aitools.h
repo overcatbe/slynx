@@ -12,7 +12,13 @@ SxJson *aitools_defs(int tools);
  * dir: the persona's folder; where: the chat's (its pictures go there; "" or NULL: dir) */
 void aitools_run(SxApp *app, const char *dir, const char *where, const char *lora, const char *name, const char *args,
                  void (*done)(char *result, const char *note, const char *picture, void *data), void *data);
-/* the same, waiting (no window: jobs); a picture's name into picture ("" none) */
+/* web_search or read_web_page */
+int aitools_is_web(const char *name);
+/* Stop: the one under way ends now (its done still comes) */
+void aitools_stop(void);
+/* the links in a text of yours, whole addresses, each once; how many */
+int aitools_links(const char *text, char (*out)[2000], int max);
+/* the same as aitools_run, waiting (no window: jobs); a picture's name into picture ("" none) */
 char *aitools_run_now(const char *dir, const char *where, const char *lora, const char *name, const char *args, char *picture, size_t pn);
 /* a picture again with its settings (the picture window): seed 0 a new one, lora "" none */
 void aitools_picture(SxApp *app, const char *dir, const char *where, const char *desc, const char *shape, long seed, const char *lora,

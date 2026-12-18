@@ -39,6 +39,7 @@
 #include "music.h"
 #include <X11/XF86keysym.h>
 #include "net.h"
+#include "bt.h"                         /* Bluetooth: slynxsys's own BlueZ code (apps/slynxsys/bt.c) */
 #include "power.h"                      /* the battery (apps/power/battery.c, slynx-power's) */
 #include <math.h>
 #include <stdint.h>
@@ -73,7 +74,7 @@ typedef struct {
     int ws;                             /* a window button: its workspace when it is another one, else -1 */
 } Cell;
 
-enum { K_S, K_PIN, K_TASK, K_TRAY, K_DESK, K_NET, K_SND, K_CLIP, K_DRAWER, K_CLOCK, K_MORE, K_BAT, K_KBD, K_MUSIC, K_OSK };
+enum { K_S, K_PIN, K_TASK, K_TRAY, K_DESK, K_NET, K_SND, K_CLIP, K_DRAWER, K_CLOCK, K_MORE, K_BAT, K_KBD, K_MUSIC, K_OSK, K_BT };
 enum { HIDE_NEVER, HIDE_MOUSE, HIDE_SMART };
 enum { E_BOTTOM, E_TOP, E_LEFT, E_RIGHT };
 #define MAX_DESKS 8
@@ -96,7 +97,7 @@ static struct {
     LayoutEnt ent[LAYOUT_MAX];          /* what it shows, in its order (layout.c) */
     int n_ent;
     int sh_s, sh_tasks, sh_tray;        /* … so each is on it or not */
-    int sh_desks, sh_net, sh_snd, sh_clip, sh_clock, sh_bat, sh_kbd, sh_music, sh_osk;
+    int sh_desks, sh_net, sh_snd, sh_clip, sh_clock, sh_bat, sh_kbd, sh_music, sh_osk, sh_bt;
     int grouping;                       /* the windows: one button per program */
     int music_buttons;                  /* the music: ⏮ ⏯ ⏹ ⏭ on the bar, beside its title */
     int music_width;                    /* its title's room: 0 none (the icon only), 1 narrow, 2 normal, 3 wide */
@@ -142,6 +143,11 @@ static struct {
     Cell *bat;                          /* the battery (shown only where there is one) */
     Cell *kbd;                          /* the keyboard layout: the active one's name */
     Cell *music;                        /* the music playing: its icon and "artist – title" */
+    Cell *bt;                           /* Bluetooth (shown only while there is an adapter) */
+    int bt_on;                          /* BlueZ followed (only with the widget on this bar): 1, -1 no system bus */
+    BtAdapter bt_ad;                    /* as BlueZ said last */
+    BtDev bt_dev[BT_MAX];
+    int bt_n;
     Window music_win;                   /* holds _SLYNX_MUSIC: slynxbar --music and the media keys come to it */
     int xkb_event;                      /* XKB's event number (0: no XKB) */
     char kbd_name[4][256];              /* the active layouts, whole (they go to setxkbmap: never cut) */
@@ -348,6 +354,7 @@ static void conf_read(void)
     B.sh_kbd = has[L_KBD];
     B.sh_music = has[L_MUSIC];
     B.sh_osk = has[L_OSK];
+    B.sh_bt = has[L_BT];
     B.sh_clock = has[L_CLOCK];
     /* the widgets' settings: one for all bars, in bar 1's file (slynxsys → slynxbar → Widgets) */
     B.grouping = sx_setting_bool("bar", "group", 0);
@@ -431,6 +438,11 @@ static void status_paint(Cell *k, SxCanvas *c, const XftColor *bg)
         snprintf(name, sizeof name, "slynxbar-clipboard");
     } else if (k->kind == K_OSK) {
         snprintf(name, sizeof name, "slynxbar-keyboard");
+    } else if (k->kind == K_BT) {
+        int conn = 0;
+        for (int i = 0; i < B.bt_n; i++)
+            conn |= B.bt_dev[i].connected;
+        snprintf(name, sizeof name, "slynxbar-bluetooth-%s", !B.bt_ad.powered ? "off" : conn ? "connected" : "on");
     } else if (k->kind == K_BAT) {      /* low on battery (slynx-power's warning level): the theme's red */
         const Battery *b = &B.battery;
         int low = sx_setting_int("power", "low-warn", 10, 0, 100);
@@ -478,6 +490,24 @@ static void status_tip(Cell *k, char *out, size_t n)
         snprintf(out, n, _("slynxclip keeps what you copied · click: what you copied before"));
     } else if (k->kind == K_OSK) {
         snprintf(out, n, _("On-screen keyboard · click: show or hide"));
+    } else if (k->kind == K_BT) {
+        char who[300] = "";
+        size_t l = 0;
+        for (int i = 0; i < B.bt_n && l < sizeof who - 1; i++) {
+            const BtDev *d = &B.bt_dev[i];
+            if (!d->connected)
+                continue;
+            char bat[32] = "";
+            if (d->battery >= 0)
+                snprintf(bat, sizeof bat, " (%d %%)", d->battery);
+            l += (size_t) snprintf(who + l, sizeof who - l, "%s%s%s", l ? ", " : "", d->name, bat);
+        }
+        if (!B.bt_ad.powered)
+            snprintf(out, n, "%s", _("Bluetooth off · click: devices · right click: menu"));
+        else if (*who)
+            snprintf(out, n, _("Connected: %s · click: devices · right click: menu"), who);
+        else
+            snprintf(out, n, "%s", _("Bluetooth on, nothing connected · click: devices · right click: menu"));
     } else if (k->kind == K_BAT) {
         const Battery *b = &B.battery;
         char when[64] = "";
@@ -515,7 +545,7 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
     SxApp *a = w->win->app;
     SxTheme *t = &a->theme;
     XftColor bg;
-    if (k->kind == K_NET || k->kind == K_SND || k->kind == K_CLIP || k->kind == K_BAT || k->kind == K_OSK) {
+    if (k->kind == K_NET || k->kind == K_SND || k->kind == K_CLIP || k->kind == K_BAT || k->kind == K_OSK || k->kind == K_BT) {
         bg = t->sidebar;
         if (w->hover || w->pressed) {
             sx_color_mix(a, &t->sidebar, &t->fg, w->pressed ? t->pressed : t->hover, &bg);
@@ -531,7 +561,7 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
         }
         int is = icon_px(), pad = sx_px(a, 6);
         int ix = standing() || !k->text[0] ? w->x + (w->w - is) / 2 : w->x + pad;
-        SxImage *note = status_icon(music_count() ? "slynxbar-music" : "slynxbar-music-none");
+        SxImage *note = status_icon(music_current() >= 0 ? "slynxbar-music" : "slynxbar-music-none");
         if (note)                       /* no player: the note faint */
             sx_image_draw(c, note, ix, w->y + (w->h - is) / 2, is, is);
         int room_end = w->x + w->w - MUSIC_BUTTONS * music_btn_w();
@@ -675,7 +705,7 @@ static void cell_motion(SxWidget *w, int x, int y)
     Cell *k = (Cell *) w;
     if (k->kind == K_DESK && B.desk_flyout)
         fly_hover(k->index);
-    if (k->kind == K_NET || k->kind == K_SND || k->kind == K_CLIP || k->kind == K_BAT || k->kind == K_OSK) {
+    if (k->kind == K_NET || k->kind == K_SND || k->kind == K_CLIP || k->kind == K_BAT || k->kind == K_OSK || k->kind == K_BT) {
         char tip[400];
         status_tip(k, tip, sizeof tip);
         sx_tip(w, w->x, w->y, w->w, w->h, tip);
@@ -698,6 +728,8 @@ static void cell_motion(SxWidget *w, int x, int y)
         char tip[700];
         if (p && p->title[0])           /* "VLC: Artist – Title" */
             snprintf(tip, sizeof tip, "%s: %s%s%s", p->name, p->artist, p->artist[0] ? " – " : "", p->title);
+        else if (music_waiting())
+            snprintf(tip, sizeof tip, _("%s isn't running"), music_waiting());
         else
             snprintf(tip, sizeof tip, "%s", p ? p->name : _("No player"));
         sx_tip(w, w->x, w->y, w->w, w->h, tip);
@@ -1316,6 +1348,26 @@ static void on_music_pick(SxMenu *m, int item, void *data)
     music_follow((int) (intptr_t) data);
 }
 
+/* "The last one playing": nobody picked, nobody preferred (as Preferred player in slynxsys says it) */
+static void on_music_any(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item; (void) data;
+    music_follow(-1);
+    if (!*music_preferred())
+        return;
+    sx_setting_remove("bar", "music-prefer");
+    sx_settings_save(B.a, "bar");       /* every bar reads it again (on_settings) */
+    music_prefer(NULL);
+}
+
+/* the players to pick from */
+static void music_list(SxMenu *m, int cur)
+{
+    sx_menu_add_check(m, _("The last one playing"), !music_is_chosen(), on_music_any, NULL);
+    for (int i = 0; i < music_count(); i++)
+        sx_menu_add_check(m, music_player(i)->name, i == cur, on_music_pick, (void *) (intptr_t) i);
+}
+
 /* "Always prefer this one": the player followed, saved for all bars (bar 1's file); again: none */
 static void on_music_prefer(SxMenu *m, int item, void *data)
 {
@@ -1336,9 +1388,15 @@ static void music_menu(SxWidget *cell)
     int cur = music_current();
     const MusicPlayer *p = music_player(cur);
     SxMenu *m = menu_new();
-    if (!p) {                           /* nothing on the bus that speaks MPRIS */
-        sx_menu_add(m, _("No player"), NULL, NULL);
+    if (!p) {                           /* nothing on the bus that speaks MPRIS, or not the chosen one */
+        char gone[160];
+        snprintf(gone, sizeof gone, _("%s isn't running"), music_waiting() ? music_waiting() : "");
+        sx_menu_add(m, music_waiting() ? gone : _("No player"), NULL, NULL);
         sx_menu_disable(m, 0);
+        if (music_waiting()) {
+            sx_menu_add_separator(m);
+            music_list(m, -1);
+        }
         menu_show(m, cell);
         return;
     }
@@ -1359,10 +1417,9 @@ static void music_menu(SxWidget *cell)
     sx_menu_add(m, _("Previous"), on_music, "Previous");
     if (!p->can_prev)
         sx_menu_disable(m, sx_menu_count(m) - 1);
-    if (music_count() > 1) {
+    if (music_count() > 1 || music_is_chosen()) {
         sx_menu_add_separator(m);
-        for (int i = 0; i < music_count(); i++)
-            sx_menu_add_check(m, music_player(i)->name, i == cur, on_music_pick, (void *) (intptr_t) i);
+        music_list(m, cur);
         sx_menu_add_separator(m);
         sx_menu_add_check(m, _("Always prefer this one"), music_is_preferred(p), on_music_prefer, NULL);
     }
@@ -1688,6 +1745,331 @@ static void sound_popup(SxWidget *cell)
     sp_update();
     sx_window_relayout(SP.win);
     sx_window_focus(SP.win, SP.vol);    /* ← → at once */
+}
+
+/* ---- Bluetooth: BlueZ followed (bt.c, slynxsys's own code) only while the widget is on this bar.
+ * A click: a popup like the volume one (on or off, the paired devices each with its switch,
+ * Send a file…, Bluetooth settings…); a right click: the same as a menu, with Search for devices…
+ * and Remove from the bar. Pairing stays on slynxsys's Bluetooth tab (its agent answers the codes);
+ * sending is slynx-btsend's. What BlueZ says no to comes as a notification. ---- */
+#define BTP_MAX 8                       /* paired devices in the popup */
+static void status_show(void);
+static struct {
+    SxWindow *win;
+    SxWidget *cell;
+    SxWidget *power, *rule_d, *none, *rule_b, *send, *more;
+    SxWidget *dev[BTP_MAX];
+    char path[BTP_MAX][128];            /* each switch's device */
+    int rows;                           /* what it's sized for now */
+} BTP;
+
+static char BT_WHO[160];                /* the device being connected or disconnected, for a no */
+
+static int bt_by_name(const void *x, const void *y)
+{
+    return strcasecmp(B.bt_dev[*(const int *) x].name, B.bt_dev[*(const int *) y].name);
+}
+
+/* the paired devices' indexes in B.bt_dev, by name: a device connecting doesn't move under the mouse */
+static int bt_paired(int *idx, int max)
+{
+    int n = 0;
+    for (int i = 0; i < B.bt_n && n < max; i++)
+        if (B.bt_dev[i].paired)
+            idx[n++] = i;
+    qsort(idx, (size_t) n, sizeof *idx, bt_by_name);
+    return n;
+}
+
+static void bt_label(const BtDev *d, char *out, size_t n)   /* "Pixel 7 · 80 %" */
+{
+    if (d->battery >= 0)
+        snprintf(out, n, "%.100s · %d %%", d->name, d->battery);
+    else
+        snprintf(out, n, "%.100s", d->name);
+}
+
+static void bt_changed(void);
+
+static void bt_said(int ok, const char *why)
+{
+    if (!ok)
+        status_notify(*BT_WHO ? BT_WHO : _("Bluetooth"), *why ? why : _("Bluetooth said no."));
+    bt_changed();                       /* a no changes nothing at BlueZ: the switches back as they are */
+}
+
+static void bt_toggle_power(void)
+{
+    snprintf(BT_WHO, sizeof BT_WHO, "%s", _("Bluetooth"));
+    bt_power(!B.bt_ad.powered, bt_said);
+}
+
+static void bt_toggle_dev(const char *path)
+{
+    for (int i = 0; i < B.bt_n; i++) {
+        const BtDev *d = &B.bt_dev[i];
+        if (strcmp(d->path, path))
+            continue;
+        snprintf(BT_WHO, sizeof BT_WHO, d->connected ? _("%.100s didn't disconnect") : _("%.100s didn't connect"), d->name);
+        (d->connected ? bt_disconnect : bt_connect)(d->path, bt_said);
+        return;
+    }
+}
+
+static void bt_send_file(void)
+{
+    char *argv[] = { "slynx-btsend", NULL };
+    sx_spawn(argv, NULL);
+}
+
+static void btp_paint(SxWindow *w, SxCanvas *c, void *data)
+{
+    (void) data;
+    SxTheme *t = &B.a->theme;
+    sx_rrect_border(c, &t->bg, &t->border, 0, 0, w->w, w->h, sx_px(B.a, t->radius), 1);
+}
+
+static int btp_height(int rows)
+{
+    int pad = sp_pad(), gap = sx_px(B.a, 8), ch = sx_control_height(B.a);
+    return 2 * pad + ch + 2 * gap + 1 + (rows ? rows * ch + (rows - 1) * gap : ch) + 2 * gap + 1 + ch;
+}
+
+static void btp_layout(SxWindow *w, void *data)
+{
+    (void) data;
+    int pad = sp_pad(), gap = sx_px(B.a, 8), ch = sx_control_height(B.a), cw, chh;
+    int y = pad, inner = w->w - 2 * pad;
+    sx_widget_place(BTP.power, pad, y, inner, ch);
+    y += ch + gap;
+    sx_widget_place(BTP.rule_d, pad, y, inner, 1);
+    y += 1 + gap;
+    if (!BTP.rows) {
+        sx_widget_place(BTP.none, pad, y, inner, ch);
+        y += ch;
+    }
+    for (int k = 0; k < BTP.rows; k++) {
+        sx_widget_place(BTP.dev[k], pad, y, inner, ch);
+        y += ch + (k + 1 < BTP.rows ? gap : 0);
+    }
+    y += gap;
+    sx_widget_place(BTP.rule_b, pad, y, inner, 1);
+    y += 1 + gap;
+    sx_widget_size(BTP.send, &cw, &chh);
+    sx_widget_place(BTP.send, pad, y, cw, ch);
+    sx_widget_size(BTP.more, &cw, &chh);
+    sx_widget_place(BTP.more, w->w - pad - cw, y, cw, ch);
+}
+
+static void btp_place(int pw, int ph, int *x, int *y)
+{
+    beside(BTP.cell, pw, ph, sx_px(B.a, 4), x, y);
+    if (!standing())
+        *x += BTP.cell->w / 2 - pw / 2;
+}
+
+/* what BlueZ says now, onto the popup; a device more or less: its size too */
+static void btp_update(void)
+{
+    if (!BTP.win)
+        return;
+    int idx[BTP_MAX], rows = bt_paired(idx, BTP_MAX), on = B.bt_ad.powered;
+    sx_check_set(BTP.power, on);
+    sx_widget_show(BTP.none, !rows);
+    for (int k = 0; k < BTP_MAX; k++) {
+        sx_widget_show(BTP.dev[k], k < rows);
+        if (k >= rows)
+            continue;
+        const BtDev *d = &B.bt_dev[idx[k]];
+        char label[160];
+        bt_label(d, label, sizeof label);
+        sx_check_set_text(BTP.dev[k], label);
+        sx_check_set(BTP.dev[k], d->connected);
+        sx_widget_disable(BTP.dev[k], !on || d->blocked);
+        snprintf(BTP.path[k], sizeof BTP.path[k], "%s", d->path);
+    }
+    sx_widget_disable(BTP.send, !on || !rows);
+    if (rows != BTP.rows) {
+        BTP.rows = rows;
+        int pw = sp_width(), ph = btp_height(rows), x, y;
+        btp_place(pw, ph, &x, &y);
+        sx_window_move(BTP.win, x, y, pw, ph);
+        BTP.win->w = pw, BTP.win->h = ph;
+        sx_window_relayout(BTP.win);
+    }
+    sx_window_redraw(BTP.win);
+}
+
+static void btp_on_power(SxWidget *w, void *data)
+{
+    (void) data;
+    if (sx_check_get(w) != B.bt_ad.powered)
+        bt_toggle_power();
+}
+
+static void btp_on_dev(SxWidget *w, void *data)
+{
+    int k = (int) (intptr_t) data;
+    (void) w;
+    if (k >= 0 && k < BTP.rows)
+        bt_toggle_dev(BTP.path[k]);
+}
+
+static void btp_on_send(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    bt_send_file();
+    sx_window_close(BTP.win);
+}
+
+static void btp_on_more(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    char *argv[] = { "slynxsys", "--page", "system/network/Bluetooth", NULL };
+    sx_spawn(argv, NULL);
+    sx_window_close(BTP.win);
+}
+
+static void btp_gone(SxWindow *w, void *data)
+{
+    (void) w; (void) data;
+    BTP.win = NULL;
+}
+
+static void bt_popup(SxWidget *cell)
+{
+    if (BTP.win) {
+        sx_window_close(BTP.win);
+        return;
+    }
+    BTP.cell = cell;
+    BTP.rows = -1;                      /* btp_update sizes it */
+    int pw = sp_width(), ph = btp_height(0), x, y;
+    btp_place(pw, ph, &x, &y);
+    BTP.win = sx_popup_new(B.a, x, y, pw, ph, btp_paint, NULL, NULL);
+    if (!BTP.win)
+        return;
+    BTP.win->on_destroy = btp_gone;
+    BTP.power = sx_toggle_new(BTP.win, _("Bluetooth"), B.bt_ad.powered);
+    sx_widget_on_change(BTP.power, btp_on_power, NULL);
+    BTP.rule_d = sx_rule_new(BTP.win);
+    BTP.none = sx_label_new(BTP.win, _("No paired devices yet: Bluetooth settings … pairs them."), SX_LABEL_DIM);
+    for (int k = 0; k < BTP_MAX; k++) {
+        BTP.dev[k] = sx_toggle_new(BTP.win, "", 0);
+        sx_widget_on_change(BTP.dev[k], btp_on_dev, (void *) (intptr_t) k);
+    }
+    BTP.rule_b = sx_rule_new(BTP.win);
+    BTP.send = sx_button_new(BTP.win, _("Send a file …"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(BTP.send, btp_on_send, NULL);
+    BTP.more = sx_button_new(BTP.win, _("Bluetooth settings …"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(BTP.more, btp_on_more, NULL);
+    BTP.win->layout = btp_layout;
+    btp_update();
+    sx_window_relayout(BTP.win);
+    sx_window_focus(BTP.win, BTP.power);
+}
+
+/* the right click: random_guy's one column, as blueman-applet's */
+static void on_bt_menu(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item;
+    const char *what = data;
+    if (!strcmp(what, "power"))
+        bt_toggle_power();
+    else if (!strcmp(what, "send"))
+        bt_send_file();
+}
+
+static char BT_MENU_PATH[BT_MAX][128];  /* the menu's devices (BlueZ may be read again while it is open) */
+
+static void on_bt_dev(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item;
+    int j = (int) (intptr_t) data;
+    if (j >= 0 && j < BT_MAX && *BT_MENU_PATH[j])
+        bt_toggle_dev(BT_MENU_PATH[j]);
+}
+
+static void on_bt_remove(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item; (void) data;
+    LayoutEnt e[LAYOUT_MAX];
+    int n = layout_read(B.prog, B.n, e, LAYOUT_MAX), k = 0;
+    for (int i = 0; i < n; i++)
+        if (e[i].kind != L_BT)
+            e[k++] = e[i];
+    layout_put(B.prog, e, k);
+    sx_settings_save(B.a, B.prog);      /* every bar and slynxsys hear of it; ours takes it as they do */
+}
+
+static void bt_menu(SxWidget *cell)
+{
+    SxMenu *m = menu_new();
+    int on = B.bt_ad.powered, idx[BT_MAX], n = bt_paired(idx, BT_MAX), any = 0;
+    sx_menu_add_check(m, _("Bluetooth on"), on, on_bt_menu, "power");
+    sx_menu_add_separator(m);
+    for (int j = 0; j < n; j++) {
+        int i = idx[j];
+        const BtDev *d = &B.bt_dev[i];
+        char label[160];
+        bt_label(d, label, sizeof label);
+        snprintf(BT_MENU_PATH[j], sizeof BT_MENU_PATH[j], "%s", d->path);
+        sx_menu_add_check(m, label, d->connected, on_bt_dev, (void *) (intptr_t) j);
+        if (!on || d->blocked)
+            sx_menu_disable(m, sx_menu_count(m) - 1);
+        any = 1;
+    }
+    if (!any) {
+        sx_menu_add(m, _("No paired devices yet"), NULL, NULL);
+        sx_menu_disable(m, sx_menu_count(m) - 1);
+    }
+    sx_menu_add_separator(m);
+    sx_menu_add(m, _("Search for devices …"), on_page, "system/network/Bluetooth/Search");
+    sx_menu_add(m, _("Send a file …"), on_bt_menu, "send");
+    if (!on || !any)
+        sx_menu_disable(m, sx_menu_count(m) - 1);
+    sx_menu_add(m, _("Bluetooth settings …"), on_page, "system/network/Bluetooth");
+    sx_menu_add_separator(m);
+    sx_menu_add(m, _("Remove from the bar"), on_bt_remove, NULL);
+    menu_show(m, cell);
+}
+
+/* BlueZ said something changed: read again a moment later (once for a burst), without waiting */
+static int BT_SOON;
+
+static void bt_got(const BtAdapter *a, const BtDev *dev, int n)
+{
+    int was = B.bt_ad.present;
+    B.bt_ad = *a;
+    B.bt_n = n > BT_MAX ? BT_MAX : n;
+    if (B.bt_n)
+        memcpy(B.bt_dev, dev, sizeof B.bt_dev[0] * (size_t) B.bt_n);
+    if (was != a->present)
+        status_show();
+    sx_widget_redraw(&B.bt->base);
+    btp_update();
+}
+
+static void bt_read_now(SxApp *a, void *data)
+{
+    (void) a; (void) data;
+    BT_SOON = 0;
+    bt_read_async(bt_got);
+}
+
+static void bt_changed(void)
+{
+    if (!BT_SOON)
+        BT_SOON = sx_after(B.a, 300, bt_read_now, NULL);
+}
+
+static void bt_start(void)
+{
+    if (B.bt_on || !B.sh_bt)
+        return;
+    B.bt_on = bt_init(B.a, bt_changed, 0) ? 1 : -1;     /* no agent: pairing is slynxsys's; tried once */
+    if (B.bt_on > 0)
+        bt_read_async(bt_got);
 }
 
 /* ---- clicks ---- */
@@ -2080,6 +2462,10 @@ static void cell_press(SxWidget *w, int x, int y, int button)
         vpn_menu(w);
         return;
     }
+    if (k->kind == K_BT && button == Button3) {
+        bt_menu(w);
+        return;
+    }
     if (k->kind == K_MORE && (button == Button1 || button == Button3)) {   /* what didn't fit */
         more_menu(w);
         return;
@@ -2236,6 +2622,9 @@ static void cell_release(SxWidget *w, int x, int y, int inside)
     if (k->kind == K_SND) {
         if (k->pressed_button == Button1)
             sound_popup(w);
+    } else if (k->kind == K_BT) {
+        if (k->pressed_button == Button1)
+            bt_popup(w);
     } else if (k->kind == K_NET) {
         if (k->pressed_button != Button1)
             return;
@@ -2397,6 +2786,7 @@ static int ent_len(int i, int cs, int gap)
     case L_CLIP:    return B.clip->base.visible ? cs : 0;
     case L_OSK:     return B.osk->base.visible ? cs : 0;
     case L_BAT:     return B.bat->base.visible ? cs : 0;
+    case L_BT:      return B.bt->base.visible ? cs : 0;
     case L_KBD:
         if (!B.kbd->base.visible)
             return 0;
@@ -2498,6 +2888,7 @@ static void place_ent(int i, int pos, int len, int cs, int gap, int thick)
     case L_CLIP:    put(&B.clip->base, pos, cs, cs, thick); break;
     case L_OSK:     put(&B.osk->base, pos, cs, cs, thick); break;
     case L_BAT:     put(&B.bat->base, pos, cs, cs, thick); break;
+    case L_BT:      put(&B.bt->base, pos, cs, cs, thick); break;
     case L_KBD:     put(&B.kbd->base, pos, len, cs, thick); break;
     case L_MUSIC:   put(&B.music->base, pos, len, cs, thick); break;
     case L_WINDOWS: place_tasks(pos, len, cs, gap, thick); break;
@@ -2915,17 +3306,17 @@ static int music_event(XEvent *ev)
         static const char *const M[] = { "PlayPause", "Next", "Previous" };
         long i = ev->xclient.data.l[0];
         if (i >= 0 && i < 3)
-            music_send(M[i]);
+            music_key(M[i]);
         return 1;
     }
     if (ev->type == KeyPress) {
         KeySym ks = XLookupKeysym(&ev->xkey, 0);
         if (ks == XF86XK_AudioPlay || ks == XF86XK_AudioPause)
-            music_send("PlayPause");
+            music_key("PlayPause");
         else if (ks == XF86XK_AudioNext)
-            music_send("Next");
+            music_key("Next");
         else if (ks == XF86XK_AudioPrev)
-            music_send("Previous");
+            music_key("Previous");
         else
             return 0;
         return 1;
@@ -2952,7 +3343,9 @@ static void battery_tick(SxApp *app, void *data)
     sx_after(app, 10000, battery_tick, NULL);
 }
 
-/* the status cells: shown as set, slynxclip's only while it runs */
+static void bt_start(void);
+
+/* the status cells: shown as set, slynxclip's only while it runs, Bluetooth's while there's an adapter */
 static void status_show(void)
 {
     sx_widget_show(&B.net->base, B.sh_net);
@@ -2960,6 +3353,8 @@ static void status_show(void)
     sx_widget_show(&B.clip->base, B.sh_clip && status_clip_running());
     sx_widget_show(&B.osk->base, B.sh_osk && sx_setting_bool("osk", "enabled", 0));   /* slynxkbd switched on */
     sx_widget_show(&B.bat->base, B.sh_bat && B.has_battery);
+    bt_start();                         /* the widget put on this bar: BlueZ followed from now on */
+    sx_widget_show(&B.bt->base, B.sh_bt && B.bt_ad.present);
     sx_widget_show(&B.kbd->base, B.sh_kbd);
     music_on(B.sh_music);
     sx_widget_show(&B.music->base, B.sh_music);   /* no player: the note, dim */
@@ -2974,7 +3369,7 @@ static void music_changed(void)
     if (p && p->title[0])
         snprintf(all, sizeof all, "%s%s%s", p->artist, p->artist[0] ? " – " : "", p->title);
     else
-        snprintf(all, sizeof all, "%s", p ? p->name : "");
+        snprintf(all, sizeof all, "%s", p ? p->name : music_waiting() ? music_waiting() : "");
     size_t n = strlen(all), room = sizeof B.music->text - 1;
     if (n > room) {                     /* cut whole characters only */
         n = room;
@@ -3146,6 +3541,7 @@ int main(int argc, char **argv)
     B.bat = cell_new(K_BAT, 0);
     B.kbd = cell_new(K_KBD, 0);
     B.music = cell_new(K_MUSIC, 0);
+    B.bt = cell_new(K_BT, 0);
     int xkb_op, xkb_err, xkb_maj = XkbMajorVersion, xkb_min = XkbMinorVersion;
     if (XkbQueryExtension(B.a->dpy, &xkb_op, &B.xkb_event, &xkb_err, &xkb_maj, &xkb_min))
         XkbSelectEventDetails(B.a->dpy, XkbUseCoreKbd, XkbStateNotify, XkbGroupStateMask, XkbGroupStateMask);

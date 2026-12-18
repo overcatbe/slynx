@@ -23,6 +23,5 @@ foreach lang : FUN
 endforeach
 if get_option('fun_languages')
   meson.add_install_script('install-fun-languages.sh', get_option('prefix') / get_option('localedir'),
-                           meson.current_build_dir(), meson.project_source_root() / 'extras' / 'languages' / 'doc',
-                           get_option('prefix') / get_option('datadir') / 'slynx' / 'doc', FUN)
+                           meson.current_build_dir(), FUN)
 endif

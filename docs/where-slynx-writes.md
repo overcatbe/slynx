@@ -29,7 +29,8 @@ fontconfig look for them. Here is every place outside its own folders, so nothin
 slynxvault, slynxcal's lists, your own languages), `~/.local/state/slynx` (the session's log). Two
 programs keep a folder of their own beside them: `~/.cache/slynxmail` (copies of your mails) and
 `~/.local/state/aicovesx` (AIcoveSX's log and the backups of files an AI changed). AIcoveSX's
-personas, chats and writing are yours, in `~/AIcoveSX`.
+personas, chats and writing are yours, in `~/AIcoveSX`; so are slynxmedia's recordings in `~/slynxmedia`
+and the AI models you download in `~/models` (both folders: yours to change in slynxsys).
 
 ## The system, at install
 

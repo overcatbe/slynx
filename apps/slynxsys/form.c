@@ -1082,7 +1082,9 @@ void form_layout(SysForm *f, int x, int width)
     /* the page as one: the lists share what's left under all of it (the page scrolls: all rows) */
     int shared = f->view_h > used ? (f->view_h - used) / all : -1;
     extra[0] = extra[1] = extra[2] = shared;
-    if (two && shared >= 0)             /* side by side: each column shares what's left under it */
+    /* side by side: each column shares what's left under it, on its own: a column longer than the
+     * window (the page scrolls) doesn't keep the other's lists from reaching the window's bottom */
+    if (two)
         for (int c = 0; c < 2; c++)
             if (n_fill[c])
                 extra[c] = f->view_h > end[c] ? (f->view_h - end[c]) / n_fill[c] : -1;

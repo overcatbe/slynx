@@ -175,6 +175,23 @@ void sx_unwatch(SxApp *app, int fd);
 /* dbus.c: a D-Bus connection in the main loop; lost(app) when the bus goes away (may be NULL) */
 struct DBusConnection;
 int sx_dbus_watch(SxApp *app, struct DBusConnection *c, void (*lost)(SxApp *app));        /* not any more (before closing it) */
+/* one.c: a program that runs only once: the line handed to the one that runs (1 it has it; 0 none runs);
+ * listening for such lines (got: without its line end; may be changed); 0: another one does, or it can't */
+int sx_one_ask(const char *name, const char *line);
+int sx_one_listen(SxApp *app, const char *name, void (*got)(char *line));
+/* tray.c: the program's icon in the tray. The texts are asked for when a tray wants them (good until the
+ * next call) */
+typedef struct {
+    const char *id, *category;          /* "slynxmail"; "Communications", "ApplicationStatus" */
+    const char *head;                   /* the tooltip's first line; NULL: the title */
+    const char *(*title)(void), *(*text)(void);     /* text: the tooltip's second line */
+    uint8_t *(*draw)(SxApp *app, int size);     /* its picture: A R G B a pixel, size × size; malloc'd */
+    void (*click)(void);
+    SxWindow *(*window)(void);          /* the middle button: to the front */
+} SxTrayItem;
+void sx_tray_start(SxApp *app, const SxTrayItem *is);   /* not shown yet */
+void sx_tray_show(int on);
+void sx_tray_changed(void);             /* drawn and told anew */
 /* notify.c: a notification (slynxnote or any other server); 0 not shown, 1 shown, 2 shown and
  * clicked (only with click and wait) */
 typedef struct {
@@ -345,7 +362,6 @@ void sx_line(SxCanvas *c, const XftColor *col, double x1, double y1, double x2, 
 #define SX_THEME_ABOUT_MAX 80           /* theme-about: one line about it */
 void sx_theme_words(char *s, int max);  /* text only, one line, at most max characters, no # */
 int sx_theme_write_clean(const char *from, const char *to);   /* data and a name: no comments (may be the same file) */
-int sx_themes_tidy(void);               /* TEMPORARY (0.2.3, 0.2.4): yours into the new format at login (slynx-wm) */
 void sx_theme_file_name(const char *name, char *out, size_t n);   /* its file name: _ for the spaces */
 #define SX_THEME_EXT ".slynxtheme"      /* a theme that travels (Export, slynx.org); yours in themes/ have none */
 double sx_gradient_angle(const char *dir);          /* desktop-direction: vertical 180, horizontal 90, or degrees */
@@ -1032,7 +1048,6 @@ int sx_setting_int(const char *prog, const char *key, int dflt, int min, int max
 void sx_setting_put(const char *prog, const char *key, const char *value);   /* slynxsys */
 void sx_setting_remove(const char *prog, const char *key);   /* slynxsys: the line away */
 int sx_settings_save(SxApp *app, const char *prog);                         /* slynxsys; 1 done */
-void sx_term_settings_from_theme(SxApp *app);   /* the theme's old terminal-… into slynxterm's own, once */
 void sx_settings_forget(const char *prog);                                  /* slynxsys: Revert */
 int sx_settings_event(SxApp *app, const XEvent *ev, char *prog, size_t n);  /* sx_main */
 

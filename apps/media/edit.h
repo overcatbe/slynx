@@ -18,6 +18,15 @@ enum { ROW_VIDEO, ROW_AUDIO };
 #define MAX_ROWS 16
 #define MAX_CLIPS 512
 #define MAX_KEYS 24
+#define MAX_MOVES 24                    /* keys of a picture's place, size and angle */
+#define TEXT_LEN 400                    /* bytes of a title */
+#define TEXT_FONT 120
+#define TEXT_FILE "/text.png"           /* no file has that name: media_is_picture says yes to it */
+#define TONE_MAX 12                     /* points of a row's tone */
+#define TONE_LO 20.0                    /* Hz: what can be heard */
+#define TONE_HI 20000.0
+#define TONE_UP 12.0                    /* dB */
+#define TONE_DOWN -36.0
 #define GAIN_MIN (-60.0)                /* dB: silent from here down */
 #define GAIN_MAX 12.0
 
@@ -39,12 +48,31 @@ typedef struct {
      * a camera row's in its corner */
     int placed;
     double px, py, scale;
+    double angle;                       /* turned about its middle: degrees clockwise, -180 … 180 (placed ones) */
+    /* keys: where it is, how big and how turned at t (from its start); between two it goes straight from one
+     * to the other, before the first and after the last it stays. With any, they count, not the above */
+    struct Move {
+        double t, px, py, scale, angle;
+    } moves[MAX_MOVES];
+    int n_moves;
+    /* a mask: only what's in it shows. It sticks to the picture: its middle and size in parts of the
+     * picture's width and height (0 … 1); with keys of its own, as above */
+    int mask;                           /* MASK_* */
+    struct MaskAt {
+        double t, x, y, w, h;
+    } mask_at, mask_keys[MAX_MOVES];
+    int n_mask;
+    /* words instead of a file (file is TEXT_FILE): drawn as a picture (edit_text.c) */
+    char text[TEXT_LEN], text_font[TEXT_FONT];  /* UTF-8, \n between lines; a fontconfig name without its size */
+    uint32_t text_color;                /* 0xRRGGBB */
+    int text_box;                       /* a dark box behind them */
     double gain;                        /* sound: dB (0 as recorded) */
     Key keys[MAX_KEYS];                 /* its line (none: flat, the gain / all of it) */
     int n_keys;
-    double fade_in, fade_out;           /* seconds (0 none): from / to black or white (sound: silence) */
-    int in_white, out_white;
-    double blend;                       /* seconds: into the clip right after it, across the cut (0 none) */
+    /* its blends, in seconds (0 none), each see-through, through black or white (HOW_*; sound: the
+     * volume): at its start, at its end, and across the cut into the clip right after it */
+    double fade_in, fade_out, blend;
+    int in_how, out_how, blend_how;
 } Clip;
 
 typedef struct {
@@ -53,10 +81,14 @@ typedef struct {
     int on, vol;                        /* switched on; volume in % (sound rows) */
     int clean;                          /* sound rows: CLEAN_* */
     double floor;                       /* its noise floor (dB, measured when Noise is ticked); 0 not yet */
+    Key tone[TONE_MAX];                 /* its tone: a line of points, t in Hz, v in dB; none: flat */
+    int n_tone;
+    double cut_lo, cut_hi;              /* under and over these (Hz) it's cut; 0 not */
     Clip clips[MAX_CLIPS];
     int n;
 } Row;
 
+enum { HOW_CLEAR, HOW_BLACK, HOW_WHITE, N_HOW };   /* a blend: see-through, black, white */
 enum { CLEAN_HUM = 1, CLEAN_NOISE = 2, CLEAN_LEVEL = 4 };   /* a sound row cleaned of */
 #define CLEAN_HUM_FILTER "highpass=f=75,highpass=f=75,bandreject=f=50:width_type=q:w=10," \
                          "bandreject=f=100:width_type=q:w=10,bandreject=f=150:width_type=q:w=10"
@@ -78,11 +110,24 @@ double tl_clip_len(const Clip *c);
  * much shows (0 … 1) */
 double tl_clip_level(int kind, const Clip *c, double t);
 double tl_key_line(const Clip *c, double t);    /* the points alone (0 without any) */
+double tl_tone(const Row *w, double hz);        /* a sound row's tone there, in dB: its points … */
+double tl_tone_all(const Row *w, double hz);    /* … and its cuts */
 int tl_gain_selected(double db);        /* the chosen sound clips louder or quieter; how many */
 int tl_touches_next(const Row *w, int i);       /* clip i ends where the next one starts */
-/* the chosen clips: a fade in / out of so long (0: none; white or black); a blend into the next */
-int tl_fade_selected(int out, double len, int white);
-int tl_blend_selected(double len);
+/* a still picture's clip made len long (as far as the next clip); done: its blends and points fitted in */
+void tl_stretch(Row *w, int i, double len);
+void tl_stretched(Clip *c);
+/* a blend belongs to an edge of clip i: its start, its end, or the cut between it and the next */
+enum { EDGE_IN, EDGE_OUT, EDGE_CUT };
+#define BLEND_NEW 0.5                   /* seconds: as it's made */
+#define BLEND_MIN 0.1
+int tl_edge(const Row *w, int i, int end, int *ci);     /* clip i's start or end: which edge (ci: whose) */
+double tl_blend_room(const Row *w, int i, int edge);    /* how long it can be there */
+double tl_blend(const Row *w, int i, int edge);         /* how long it is (0 none) */
+void tl_blend_set(Row *w, int i, int edge, double len);
+int *tl_blend_how(Row *w, int i, int edge);
+/* the chosen clips without one at their start (end): a new one there; how many (do 0: only counted) */
+int tl_blend_selected(int end, int does);
 Row *tl_row(int kind, const char *name);        /* found or made (video rows before sound rows) */
 int tl_load(const char *path);          /* 1 read */
 int tl_save(const char *path);
@@ -114,6 +159,21 @@ double tl_snap_time(double t, double playhead, double tol, int skip_selected);
  * past the edges) */
 void tl_place(int r, const Clip *c, int sw, int sh, double cw, double ch, double *x, double *y, double *w, double *h);
 void tl_fix_place(int r, Clip *c, int sw, int sh, double cw, double ch);   /* where it's shown now, set by hand */
+typedef struct Move Move;
+enum { MASK_NONE, MASK_RECT, MASK_ELLIPSE };
+typedef struct MaskAt MaskAt;
+MaskAt tl_mask_at(const Clip *c, double t);
+int tl_mask_put(Clip *c, MaskAt m);         /* a key there (one at that picture: changed); which, -1 no room */
+void tl_mask_remove(Clip *c, int k);        /* the last one: it stays as that had it */
+Move tl_move_at(const Clip *c, double t);   /* its place, size and angle at t (from its start) */
+Clip tl_clip_at(const Clip *c, double t);   /* the clip as it lies there at t, without keys */
+int tl_moving(const Clip *c, double a, double b);   /* does it change from a to b? */
+int tl_move_put(Clip *c, Move m);           /* a key there (one at that picture: changed); which, -1 no room */
+void tl_move_remove(Clip *c, int k);        /* the last one: it stays as that had it */
+#define PICTURE_T (1 / 30.0)                /* one picture of what comes out */
+double tl_angle(double deg);                /* the same angle as -180 … 180 */
+/* a placed picture turned by deg more; one that just fitted the canvas fits it again */
+void tl_turn(Clip *c, int sw, int sh, double cw, double ch, double deg);
 int tl_first_video(void);               /* the first picture row with clips (the canvas' size); -1 none */
 const char *tl_format_name(int f);      /* "16:9 (YouTube)" */
 
@@ -125,8 +185,10 @@ typedef struct {
     int w, h;
     double dur;
 } Track;
-int media_is_file(const char *name);
-double media_length(const char *path, int kind, int nth);    /* a track's seconds; 0 not known yet */    /* a video or sound file it takes (by its ending) */
+int media_is_file(const char *name);    /* a video, sound or picture file it takes (by its ending) */
+int media_is_picture(const char *name); /* a still one (png, jpg, webp): as long as you like, no sound */
+#define PICTURE_LEN 5.0                 /* seconds: as it's added; its end is dragged */
+double media_length(const char *path, int kind, int nth);    /* a track's seconds; 0 not known yet */
 /* the tracks of a recording: done(ok, tracks, n, camera tag "bottom-right 25%" or "", data) */
 void media_probe(SxApp *app, const char *path, void (*done)(int ok, const Track *t, int n, const char *cam,
                                                              void *data), void *data);
@@ -135,6 +197,11 @@ void media_probe(SxApp *app, const char *path, void (*done)(int ok, const Track 
 const unsigned char *media_peaks(SxApp *app, const char *path, int nth, int *n);
 /* a picture track's small pictures, one every 2 s, 64 × 36 (0xAARRGGBB each, row after row) */
 const uint32_t *media_thumbs(SxApp *app, const char *path, int nth, int *n);
+/* how loud a sound track is from low to high (Fourier): SPEC_N steps from TONE_LO to TONE_HI, each as far
+ * apart as they're heard, in dB under the loudest; af: what's done to it before ("" nothing); done(NULL): no */
+#define SPEC_N 240
+void media_spectrum(SxApp *app, const char *path, int nth, double in, double len, const char *af,
+                    void (*done)(const float *db, void *data), void *data);
 #define THUMB_W 64
 #define THUMB_H 36
 #define THUMB_EVERY 2.0
@@ -155,7 +222,8 @@ int render_play(SxApp *app, const char *dir, double t, int w, int h,
 void render_stop(void);
 /* one sound row alone, from t (the cleaning's Listen); ended as render_play's */
 int render_play_solo(SxApp *app, const char *dir, double t, int row, void (*ended)(void *data), void *data);
-double render_blend_half(const char *dir, const Row *w, int i);  /* half a blend's length, as it'll be */
+void render_unmasked(int r, int i);     /* a still shows all of this clip: its mask is worked on (-1 none) */
+void render_clean_text(const Row *w, char *out, size_t n);      /* a sound row's cleaning, as ffmpeg's filters */
 int render_playing(void);
 double render_position(void);           /* the time shown last while playing */
 /* the export's formats: a video, or the sound only (the mix) */
@@ -177,16 +245,31 @@ int render_export(SxApp *app, const char *dir, const char *out, const ExportOpts
 void render_export_stop(void);
 int render_exporting(void);
 
+/* ---- edit_text.c: words as pictures ---- */
+int tl_is_text(const Clip *c);
+void text_init(SxApp *app);
+int text_size(const Clip *c, int *w, int *h);   /* its own size: letters 100 pixels high; 0 no font */
+/* that, k times: drawn, its file into path, its size; 0 couldn't */
+int text_file(const Clip *c, double k, char *path, size_t n, int *w, int *h);
+
 /* ---- edit_ui.c: the Edit tab ---- */
 void edit_init(SxApp *app, SxWindow *win);
 void edit_show(int on);                 /* the tab chosen or left */
 void edit_layout(int x, int y, int w, int h);
+#define SIDE_W 240                      /* the recordings' width (px at scale 1), as it comes */
+#define PV_PART 450                     /* the preview's height, in thousandths of the tab's */
+void edit_sizes(int *side, int *part);  /* both now, as dragged */
+void edit_set_sizes(int side, int part);
+void main_state_save(void);             /* main.c: they changed: kept for the next time */
 int edit_key(KeySym ks, unsigned state);        /* 1 used */
 void edit_project(const char *dir);     /* the project (a folder; "" none yet) the Edit tab works on */
 void edit_say(const char *t);           /* main.c's status line */
 void main_import(void);                 /* main.c: a file from disk into the project */
 void edit_pick(const char *name);       /* that file chosen in the list */
-/* the menu's commands: undo, redo, razor, cut, cut-row, copy, paste, delete, louder, quieter, clean, fi:b:1 (fade in black 1 s; fo: out, w white, n none), bl:1 (blend), normal, razor-on, new-video, new-sound, remove-row, zoom-in, zoom-out, fit,
+/* the menu's commands: undo, redo, razor, cut, cut-row, copy, paste, delete, louder, quieter, clean,
+ * blend-start, blend-end (the chosen), blend:c, blend:b, blend:w, blend:x (the one clicked: see-through, black,
+ * white, away), tone, key-edit, key-delete (the key clicked), text-add, mask-add (the
+ * chosen), mask-rect, mask-ellipse, mask-remove (the mask clicked), mkey-edit, mkey-delete (its key), normal, razor-on, new-video, new-sound, remove-row, zoom-in, zoom-out, reset-view,
  * export, play (only while the Edit tab is shown) */
 void edit_command(const char *what);
 int edit_razor_on(void);

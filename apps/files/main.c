@@ -1048,7 +1048,7 @@ static void extract_to(char **paths, int n)
 
 enum { CM_OPEN, CM_WINDOW, CM_CUT, CM_COPY, CM_PASTE, CM_PASTE_LINK, CM_RENAME, CM_TRASH, CM_DELETE, CM_NEWDIR, CM_NEWFILE,
        CM_PATH, CM_TERMINAL, CM_BOOKMARK, CM_PROPS, CM_COMPARE, CM_EXTRACT, CM_EXTRACT_DIR, CM_EXTRACT_TO, CM_COMPRESS, CM_ROOT, CM_SUMS,
-       CM_WALLPAPER, CM_DISK };
+       CM_WALLPAPER, CM_DISK, CM_BTSEND };
 
 
 static void context_do(SxMenu *m, int item, void *d)
@@ -1137,6 +1137,20 @@ static void context_do(SxMenu *m, int item, void *d)
     case CM_DISK: {                     /* slynxdisk, with the image filled in */
         char *argv[] = { "slynxdisk", p, NULL };
         sx_spawn(argv, NULL);
+        break;
+    }
+    case CM_BTSEND: {                   /* slynx-btsend, with the marked files (it picks the device) */
+        char **v;
+        int n = files_selected_paths(&v);
+        char **argv = calloc((size_t) n + 2, sizeof *argv);
+        if (argv) {
+            argv[0] = "slynx-btsend";
+            for (int i = 0; i < n; i++)
+                argv[i + 1] = v[i];
+            sx_spawn(argv, NULL);
+            free(argv);
+        }
+        files_free_paths(v, n);
         break;
     }
     case CM_WALLPAPER: {                /* handed to slynxsys (settings are its): a note with the
@@ -1449,6 +1463,19 @@ void files_trash_shown(void)
         }
 }
 
+/* a Bluetooth adapter in this machine (the kernel's list; whether it's on is BlueZ's, slynx-btsend says) */
+static int has_bluetooth(void)
+{
+    DIR *d = opendir("/sys/class/bluetooth");
+    struct dirent *e;
+    int any = 0;
+    while (d && !any && (e = readdir(d)))
+        any = e->d_name[0] != '.';
+    if (d)
+        closedir(d);
+    return any;
+}
+
 static void context_menu(int on_item)
 {
     if (!*M.col[M.ac]->path) {          /* the Computer column: what disks can do */
@@ -1485,6 +1512,8 @@ static void context_menu(int on_item)
             const char *dot = strrchr(p, '.');
             if (marked_count() <= 1 && dot && (!strcasecmp(dot, ".iso") || !strcasecmp(dot, ".img")))
                 CM(_("Write to USB stick…"), CM_DISK);
+            if (has_bluetooth())
+                CM(_("Send to a device…"), CM_BTSEND);
         }
         sx_menu_add_separator(m);
         CM(_("Cut\tCtrl+X"), CM_CUT);

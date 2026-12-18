@@ -10,6 +10,7 @@ apps/aicovesx/share.c
 apps/aicovesx/history.c
 apps/aicovesx/jobs.c
 apps/aicovesx/jobwin.c
+apps/aicovesx/knowwin.c
 apps/aicovesx/listen.c
 apps/voice/main.c
 apps/aicovesx/log.c
@@ -29,6 +30,7 @@ apps/aicovesx/voicewin.c
 apps/aicovesx/writewin.c
 apps/aicovesx/writing.c
 apps/bar/bar.c
+apps/btsend/btsend.c
 apps/control/control.c
 apps/edit/main.c
 apps/vault/import.c
@@ -65,13 +67,19 @@ apps/power/main.c
 apps/shot/shot.c
 apps/media/main.c
 apps/media/meter.c
-apps/media/pick.c
 apps/media/cam.c
 apps/media/tray.c
 apps/media/edit_media.c
+apps/media/edit_model.c
 apps/media/edit_render.c
 apps/media/edit_ui.c
 apps/media/rec.c
+apps/slynxsys/askpass.c
+apps/slynxsys/form.c
+apps/slynxsys/savedpw.c
+apps/slynxsys/savedwin.c
+apps/slynxsys/pages/machines.c
+apps/slynxsys/pages/tasks.c
 apps/slynxsys/bind.c
 apps/slynxsys/bt.c
 apps/slynxsys/conndlg.c

@@ -6,7 +6,7 @@
 #include <stddef.h>
 
 #define VOICE_MAX_SECONDS 30
-#define VOICE_MIN_SECONDS 15         /* Fish Audio: 10 to 30 s; 15 for a voice worth sharing */
+#define VOICE_MIN_SECONDS 5          /* 5 at least; longer clones closer */
 
 typedef struct {
     char name[96];                  /* its folder's name */
@@ -45,7 +45,6 @@ void voice_persona_follows(const char *pdir, const char *was, const char *now);
 /* the AIcoveSX that runs hears of it (its persona window and list follow): a voice of pdir was
  * renamed (was → now), added ("" → now) or is gone (was → ""); nothing when none runs */
 void voices_tell_aicovesx(const char *pdir, const char *was, const char *now);
-void voices_sock_path(char *out, size_t n);     /* where the AIcoveSX that runs listens */
 int voice_txt_write(const char *path, const Voice *v);  /* 0 written */
 double voice_wav_seconds(const char *path);     /* a WAV's length, 0 not one */
 #endif

@@ -37,6 +37,7 @@
  * made: the personas slynx ships (<datadir>/slynx/aicovesx/personas: Buddy, Balthazar, Scotty) are copied
  * in, Buddy first in the bar (not installed: Buddy with a name only). */
 #define _GNU_SOURCE
+#include "buf.h"
 #include "persona.h"
 #include <ctype.h>
 #include <dirent.h>
@@ -86,22 +87,6 @@ void personas_dir(char *out, size_t n)
     snprintf(out, n, "%s/AIcoveSX/personas", home ? home : "");
 }
 
-static char *read_all(const char *path)
-{
-    FILE *f = fopen(path, "re");
-    if (!f)
-        return NULL;
-    char *s = NULL;
-    size_t n = 0;
-    ssize_t got = getdelim(&s, &n, '\0', f);   /* the whole file (it has no zero bytes) */
-    fclose(f);
-    if (got < 0) {
-        free(s);
-        return strdup("");          /* an empty file */
-    }
-    return s;
-}
-
 /* a file written whole or not at all: into a new one beside it, then renamed over it */
 int text_write(const char *path, const char *text)
 {
@@ -124,29 +109,6 @@ int text_write(const char *path, const char *text)
     if (err)
         unlink(tmp);
     return err;
-}
-
-/* a growing text */
-typedef struct {
-    char *s;
-    size_t len, cap;
-} Buf;
-
-static void put(Buf *b, const char *s)
-{
-    size_t n = strlen(s);
-    if (b->len + n + 1 > b->cap) {
-        size_t cap = b->cap ? b->cap : 256;
-        while (b->len + n + 1 > cap)
-            cap *= 2;
-        char *t = realloc(b->s, cap);
-        if (!t)
-            return;
-        b->s = t;
-        b->cap = cap;
-    }
-    memcpy(b->s + b->len, s, n + 1);
-    b->len += n;
 }
 
 const char *settings_get(const PersonaSettings *s, const char *key)
@@ -243,8 +205,8 @@ static const char *read_head(const char *text, Persona *p, PersonaSettings *s, B
         }
         if (!used && other) {
             sx_trim(raw);
-            put(other, raw);
-            put(other, "\n");
+            buf_puts(other, raw);
+            buf_puts(other, "\n");
         }
     }
     return at;
@@ -267,7 +229,7 @@ static int load_one(const char *dir, const char *id, Persona *p)
 {
     char path[1200];
     snprintf(path, sizeof path, "%s/%s/persona.txt", dir, id);
-    char *text = read_all(path);
+    char *text = file_text(path);
     if (!text)
         return 0;
     memset(p, 0, sizeof *p);
@@ -313,7 +275,7 @@ static void apply_order(Persona *v, int n)
 {
     char path[1100];
     order_path(path, sizeof path);
-    char *t = read_all(path);
+    char *t = file_text(path);
     if (!t)
         return;
     int placed = 0;
@@ -463,10 +425,10 @@ static void put_settings(Buf *b, const PersonaSettings *s)
     for (int k = 0; k < N_PERSONA_KNOBS; k++) {
         const char *v = settings_get(s, PERSONA_KNOBS[k].key);
         if (v && *v) {
-            put(b, PERSONA_KNOBS[k].key);
-            put(b, ": ");
-            put(b, v);
-            put(b, "\n");
+            buf_puts(b, PERSONA_KNOBS[k].key);
+            buf_puts(b, ": ");
+            buf_puts(b, v);
+            buf_puts(b, "\n");
         }
     }
 }
@@ -474,59 +436,59 @@ static void put_settings(Buf *b, const PersonaSettings *s)
 int persona_save(const Persona *p)
 {
     Buf b = { 0 };
-    put(&b, "name: ");
-    put(&b, p->name);
-    put(&b, "\n");
+    buf_puts(&b, "name: ");
+    buf_puts(&b, p->name);
+    buf_puts(&b, "\n");
     if (*p->models) {
-        put(&b, "models: ");
-        put(&b, p->models);
-        put(&b, "\n");
+        buf_puts(&b, "models: ");
+        buf_puts(&b, p->models);
+        buf_puts(&b, "\n");
     }
     if (*p->lora) {
-        put(&b, "lora: ");
-        put(&b, p->lora);
-        put(&b, "\n");
+        buf_puts(&b, "lora: ");
+        buf_puts(&b, p->lora);
+        buf_puts(&b, "\n");
     }
     if (*p->voice) {
-        put(&b, "voice: ");
-        put(&b, p->voice);
-        put(&b, "\n");
+        buf_puts(&b, "voice: ");
+        buf_puts(&b, p->voice);
+        buf_puts(&b, "\n");
     }
     if (*p->voice_mood) {
-        put(&b, "voice-mood: ");
-        put(&b, p->voice_mood);
-        put(&b, "\n");
+        buf_puts(&b, "voice-mood: ");
+        buf_puts(&b, p->voice_mood);
+        buf_puts(&b, "\n");
     }
     if (p->sound_tags)
-        put(&b, "sound-tags: yes\n");
+        buf_puts(&b, "sound-tags: yes\n");
     if (*p->pictures_server) {
-        put(&b, "pictures-server: ");
-        put(&b, p->pictures_server);
-        put(&b, "\n");
+        buf_puts(&b, "pictures-server: ");
+        buf_puts(&b, p->pictures_server);
+        buf_puts(&b, "\n");
     }
     if (*p->voice_server) {
-        put(&b, "voice-server: ");
-        put(&b, p->voice_server);
-        put(&b, "\n");
+        buf_puts(&b, "voice-server: ");
+        buf_puts(&b, p->voice_server);
+        buf_puts(&b, "\n");
     }
     if (*p->files) {
-        put(&b, "files: ");
-        put(&b, p->files);
-        put(&b, "\n");
+        buf_puts(&b, "files: ");
+        buf_puts(&b, p->files);
+        buf_puts(&b, "\n");
     }
     if (*p->machines) {
-        put(&b, "machines: ");
-        put(&b, p->machines);
-        put(&b, "\n");
+        buf_puts(&b, "machines: ");
+        buf_puts(&b, p->machines);
+        buf_puts(&b, "\n");
     }
     if (p->machine_commands)
-        put(&b, "machine-commands: ask\n");
+        buf_puts(&b, "machine-commands: ask\n");
     put_settings(&b, &p->set);
-    put(&b, p->other ? p->other : "");
-    put(&b, "\n");
-    put(&b, p->prompt ? p->prompt : "");
+    buf_puts(&b, p->other ? p->other : "");
+    buf_puts(&b, "\n");
+    buf_puts(&b, p->prompt ? p->prompt : "");
     if (p->prompt && *p->prompt)
-        put(&b, "\n");
+        buf_puts(&b, "\n");
     if (!b.s)
         return ENOMEM;
     char path[1200];
@@ -783,7 +745,7 @@ char *persona_memory_read(const Persona *p, int which)
 {
     char path[1200];
     memory_path(p, which, path, sizeof path);
-    char *s = read_all(path);
+    char *s = file_text(path);
     return s ? s : strdup("");
 }
 
@@ -818,7 +780,7 @@ void persona_model_settings_read(const Persona *p, const char *model, PersonaSet
     memset(s, 0, sizeof *s);
     char path[1300];
     model_path(p, model, path, sizeof path);
-    char *text = read_all(path);
+    char *text = file_text(path);
     if (!text)
         return;
     read_head(text, NULL, s, NULL);
@@ -831,7 +793,7 @@ int persona_model_settings_write(const Persona *p, const char *model, const Pers
     model_path(p, model, path, sizeof path);
     /* lines it doesn't know stay */
     Buf other = { 0 };
-    char *old = read_all(path);
+    char *old = file_text(path);
     if (old) {
         PersonaSettings ignore = { 0 };
         read_head(old, NULL, &ignore, &other);
@@ -840,7 +802,7 @@ int persona_model_settings_write(const Persona *p, const char *model, const Pers
     Buf b = { 0 };
     put_settings(&b, s);
     if (other.s)
-        put(&b, other.s);
+        buf_puts(&b, other.s);
     free(other.s);
     int err;
     if (!b.s || !*b.s)              /* nothing for this model: no file */
@@ -907,7 +869,7 @@ static void model_line(const char *model, const char *key, char *out, size_t n)
     char dir[1024], path[1200];
     models_dir(dir, sizeof dir);
     snprintf(path, sizeof path, "%s/%s.txt", dir, model);
-    char *text = read_all(path);
+    char *text = file_text(path);
     if (!text)
         return;
     size_t kl = strlen(key);

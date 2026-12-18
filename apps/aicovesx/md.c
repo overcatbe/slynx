@@ -9,6 +9,7 @@
 #define _GNU_SOURCE
 #include "md.h"
 #include <ctype.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -206,6 +207,7 @@ static MdLine *new_line(MdLayout *l, int kind, int indent)
     memset(ln, 0, sizeof *ln);
     ln->kind = (unsigned char) kind;
     ln->indent = indent;
+    ln->s = l->shown_len;
     return ln;
 }
 
@@ -243,8 +245,11 @@ static int next_char(const char *s, int i, int n)
 static void wrap_runs(SxApp *a, MdFonts *f, MdLayout *l, int jump, int kind, int indent, int x0, int hang,
                       int room)
 {
-    if (!new_line(l, kind, indent))
+    MdLine *first = new_line(l, kind, indent);
+    if (!first)
         return;
+    first->s = NRUNS ? RUNS[0].s : l->shown_len;
+    first->mark = jump == 0 && NRUNS ? RUNS[0].n : 0;
     int x = x0;
     for (int r = 0; r < NRUNS; r++) {
         if (r == jump + 1 && jump >= 0 && x < hang) {
@@ -264,15 +269,16 @@ static void wrap_runs(SxApp *a, MdFonts *f, MdLayout *l, int jump, int kind, int
             while (sp < end && l->shown[sp] == ' ')
                 sp++;
             int ww = sx_text_measure(a, ft, l->shown + i, we - i);
-            if (x + ww > room && x > hang && kind != MD_CODE) {     /* the next line */
+            if (x + ww > room && x > hang) {     /* the next line */
                 if (!new_line(l, kind, indent))
                     return;
                 x = hang;
                 while (i < we && l->shown[i] == ' ')
                     i++;
+                l->ln[l->nln - 1].s = i, l->ln[l->nln - 1].cont = 1;
                 ww = sx_text_measure(a, ft, l->shown + i, we - i);
             }
-            if (x + ww > room && kind != MD_CODE) {      /* wider than all of it: cut */
+            if (x + ww > room) {        /* wider than all of it: cut */
                 int k = i;
                 while (k < we) {
                     int nk = next_char(l->shown, k, we);
@@ -284,6 +290,7 @@ static void wrap_runs(SxApp *a, MdFonts *f, MdLayout *l, int jump, int kind, int
                 if (k < we) {
                     if (!new_line(l, kind, indent))
                         return;
+                    l->ln[l->nln - 1].s = k, l->ln[l->nln - 1].cont = 1;
                     x = hang;
                 }
                 i = k;
@@ -352,7 +359,11 @@ void md_layout(SxApp *a, MdFonts *f, const char *text, int len, int room, MdLayo
             shown_put(l, line, n ? n : 0, ST_CODE);
             if (!n)
                 shown_put(l, " ", 1, ST_CODE);
-            wrap_runs(a, f, l, -1, MD_CODE, 0, 0, 0, room);
+            int in = 0;             /* a long line goes on as far in as it begins */
+            while (in < n && line[in] == ' ')
+                in++;
+            int hang = in < n ? sx_text_measure(a, font_of(a, f, ST_CODE), line, in) : 0;
+            wrap_runs(a, f, l, -1, MD_CODE, 0, 0, hang < room / 2 ? hang : room / 2, room);
         } else if (!n || n == ind) {        /* an empty line: a little room */
             if (l->nln)
                 new_line(l, MD_TEXT, 0)->h = -1;
@@ -391,7 +402,10 @@ void md_layout(SxApp *a, MdFonts *f, const char *text, int len, int room, MdLayo
                 int hang = base + (markw + em > em * 2 ? markw + em : em * 2);
                 NO_MERGE = 1;
                 inline_md(l, line + deep + mark, n - deep - mark, 0);
+                int at = l->nln;
                 wrap_runs(a, f, l, 0, MD_TEXT, 0, base, hang, room);
+                if (at < l->nln)
+                    l->ln[at].deep = deep;
             } else {
                 inline_md(l, line, n, 0);
                 wrap_runs(a, f, l, -1, MD_TEXT, 0, 0, 0, room);
@@ -443,7 +457,8 @@ void md_layout(SxApp *a, MdFonts *f, const char *text, int len, int room, MdLayo
         l->w = room;
 }
 
-void md_paint(SxCanvas *cv, SxApp *a, MdFonts *f, const MdLayout *l, int x, int y, int room, const XftColor *fg)
+void md_paint(SxCanvas *cv, SxApp *a, MdFonts *f, const MdLayout *l, int x, int y, int room, const XftColor *fg,
+              int from, int to, const XftColor *marked)
 {
     SxTheme *t = &a->theme;
     XftColor soft;
@@ -465,12 +480,86 @@ void md_paint(SxCanvas *cv, SxApp *a, MdFonts *f, const MdLayout *l, int x, int 
         int pw = sx_text_measure(a, ft, l->shown + pc->s, pc->n);
         if ((pc->style & ST_CODE) && ln->kind != MD_CODE)
             sx_rrect(cv, &soft, px - sx_px(a, 2), y + ln->top, pw + sx_px(a, 4), ln->h, sx_px(a, 4));
+        int b = from > pc->s ? from : pc->s, e = to < pc->s + pc->n ? to : pc->s + pc->n;
+        if (marked && b < e) {
+            int bx = px + sx_text_measure(a, ft, l->shown + pc->s, b - pc->s);
+            sx_fill(cv, marked, bx, y + ln->top, px + sx_text_measure(a, ft, l->shown + pc->s, e - pc->s) - bx, ln->h);
+        }
         const XftColor *col = pc->style & ST_LINK ? &t->accent : pc->style & ST_DIM ? &t->dim : fg;
         sx_text_draw(cv, ft, col, px, py, l->shown + pc->s, pc->n);
         if (pc->style & ST_STRIKE)
             sx_fill(cv, col, px, py + ft->ascent * 2 / 3, pw, sx_px(a, 1) > 0 ? sx_px(a, 1) : 1);
     }
     XftColorFree(a->dpy, a->visual, a->cmap, &soft);
+}
+
+int md_at(SxApp *a, MdFonts *f, const MdLayout *l, int x, int y)
+{
+    int i = l->nln - 1;
+    if (y < 0 || i < 0)
+        return 0;
+    if (y >= l->h)
+        return l->shown_len;
+    while (i > 0 && l->ln[i].top > y)
+        i--;
+    int at = l->ln[i].s;
+    for (int k = 0; k < l->npc; k++) {
+        const MdPiece *pc = &l->pc[k];
+        if (pc->line != i)
+            continue;
+        if (x < pc->x)
+            return pc->s;
+        XftFont *ft = font_of(a, f, pc->style);
+        int px = pc->x, end = pc->s + pc->n;
+        for (int c = pc->s, n; c < end; c = n) {    /* the nearer side of the letter under it */
+            n = next_char(l->shown, c, end);
+            int cw = sx_text_measure(a, ft, l->shown + c, n - c);
+            if (x < px + (cw + 1) / 2)
+                return c;
+            px += cw;
+        }
+        at = end;
+    }
+    while (at > l->ln[i].s && l->shown[at - 1] == ' ')      /* right of the line: after its last word */
+        at--;
+    return at;
+}
+
+char *md_copy(const MdLayout *l, int from, int to)
+{
+    char *out = NULL;
+    size_t n = 0;
+    int gap = 0, any = 0;               /* line ends since the last words */
+    if (!l->shown)
+        return NULL;
+    FILE *f = open_memstream(&out, &n);
+    if (!f)
+        return NULL;
+    for (int i = 0, next; i < l->nln; i = next) {
+        const MdLine *ln = &l->ln[i];
+        for (next = i + 1; next < l->nln && l->ln[next].cont; next++)
+            ;
+        int s = ln->s, e = next < l->nln ? l->ln[next].s : l->shown_len;
+        int b = from > s ? from : s, t = to < e ? to : e;
+        if (b < t && !(ln->kind == MD_CODE && e - s == 1 && l->shown[s] == ' ')) {      /* (an empty line of code) */
+            while (any && gap-- > 0)
+                fputc('\n', f);
+            if (b == s)
+                fprintf(f, "%*s", ln->deep, "");
+            int m = s + ln->mark;
+            if (ln->mark && b < m && t > m)     /* the list's mark, and the room after it */
+                fprintf(f, "%.*s %.*s", m - b, l->shown + b, t - m, l->shown + m);
+            else
+                fprintf(f, "%.*s", t - b, l->shown + b);
+            any = 1, gap = 0;
+        }
+        gap++;
+    }
+    fclose(f);
+    if (any)
+        return out;
+    free(out);
+    return NULL;
 }
 
 /* the words alone, as one line of speech: no marks, no code blocks, no addresses; a line that ends

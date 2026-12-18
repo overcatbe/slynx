@@ -14,6 +14,7 @@
 #include "edit.h"
 #include <errno.h>
 #include <fcntl.h>
+#include <math.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -142,10 +143,16 @@ int render_canvas(const char *dir, int *w, int *h)
     }
     int cw = 0, ch = 0;
     char path[4400];
-    for (int i = 0; i < TL.rows[fv].n && !cw; i++) {
-        snprintf(path, sizeof path, "%s/%s", dir, TL.rows[fv].clips[i].file);
-        media_size(path, TL.rows[fv].clips[i].stream, &cw, &ch);
-    }
+    for (int still = 0; still < 2 && !cw; still++)  /* the first video's size; only pictures: the first's */
+        for (int i = 0; i < TL.rows[fv].n && !cw; i++) {
+            const Clip *c = &TL.rows[fv].clips[i];
+            snprintf(path, sizeof path, "%s/%s", dir, c->file);
+            if (media_is_picture(c->file) == still && media_size(path, c->stream, &cw, &ch) && still) {
+                int most = cw > ch ? cw : ch;       /* a photo's are far more than a video's */
+                if (most > 1920)
+                    cw = (int) (cw * 1920.0 / most + 0.5), ch = (int) (ch * 1920.0 / most + 0.5);
+            }
+        }
     *w = even(cw > 0 ? cw : 1280), *h = even(ch > 0 ? ch : 720);
     return 1;
 }
@@ -236,52 +243,100 @@ static void clean_chain(FILE *g, const Row *w)
         fprintf(g, ",speechnorm=e=6:r=0.0001:l=1");
 }
 
-/* half of the blend from row w's clip i into the next: as much as asked, as far as both recordings
- * reach past the cut (the first's after its end, the next's before its start); 0 none */
-static double blend_half(const char *dir, const Row *w, int i)
+/* a sound row's tone: its lows and highs cut (24 dB an octave), its line by Fourier (firequalizer; a
+ * tenth of a second deep, so it follows the line in the bass too). In time to the sample */
+static void tone_chain(FILE *g, const Row *w)
 {
-    if (!tl_touches_next(w, i) || w->clips[i].blend <= 0)
-        return 0;
+    if (w->cut_lo > 0)
+        fprintf(g, ",highpass=f=%.1f,highpass=f=%.1f", w->cut_lo, w->cut_lo);
+    if (w->cut_hi > 0)
+        fprintf(g, ",lowpass=f=%.1f,lowpass=f=%.1f", w->cut_hi, w->cut_hi);
+    const Key *k = w->tone;
+    int n = w->n_tone, bent = 0;
+    for (int i = 0; i < n; i++)
+        bent |= fabs(k[i].v) > 0.05;
+    if (!bent)
+        return;
+    fprintf(g, ",firequalizer=zero_phase=on:delay=0.1:gain='if(lte(f,%.1f),%.2f,", k[0].t, k[0].v);
+    for (int i = 1; i < n; i++)         /* as tl_tone */
+        fprintf(g, "if(lt(f,%.1f),%.2f+(%.2f)*log(f/%.1f)/%.6f,", k[i].t, k[i - 1].v, k[i].v - k[i - 1].v, k[i - 1].t,
+                log(k[i].t / k[i - 1].t));
+    fprintf(g, "%.2f", k[n - 1].v);
+    for (int i = 0; i < n; i++)
+        fputc(')', g);
+    fprintf(g, "',atrim=start=0,asetpts=PTS-STARTPTS");
+}
+
+void render_clean_text(const Row *w, char *out, size_t n)
+{
+    char *t = NULL;
+    size_t l = 0;
+    FILE *g = open_memstream(&t, &l);
+    if (g) {
+        clean_chain(g, w);
+        fclose(g);
+    }
+    snprintf(out, n, "%s", t && *t ? t + 1 : "");       /* (without the comma before it) */
+    free(t);
+}
+
+/* half of the blend from row w's clip i into the next; 0 none */
+static double blend_half(const Row *w, int i)
+{
+    double l = tl_touches_next(w, i) ? tl_blend(w, i, EDGE_CUT) : 0;
+    return l >= 0.04 ? l / 2 : 0;
+}
+
+/* clip i and the next don't cover just the same: somewhere one shows and the other doesn't */
+static int covers_differ(const char *dir, const Row *w, int i)
+{
     const Clip *a = &w->clips[i], *b = &w->clips[i + 1];
     char p[4400];
+    int aw = 0, ah = 0, bw = 0, bh = 0;
+    if (media_is_picture(a->file) || media_is_picture(b->file) || a->n_keys || b->n_keys || a->n_moves || b->n_moves || a->mask || b->mask ||
+        a->placed != b->placed ||
+        (a->placed && (a->px != b->px || a->py != b->py || a->scale != b->scale || a->angle != b->angle)))
+        return 1;
     snprintf(p, sizeof p, "%s/%s", dir, a->file);
-    double h = a->blend / 2, after = media_length(p, w->kind, a->stream) - a->out;
-    if (after < h)
-        h = after;
-    if (b->in < h)
-        h = b->in;
-    if (tl_clip_len(a) / 2 < h)
-        h = tl_clip_len(a) / 2;
-    if (tl_clip_len(b) / 2 < h)
-        h = tl_clip_len(b) / 2;
-    return h >= 0.02 ? h : 0;
+    media_size(p, a->stream, &aw, &ah);
+    snprintf(p, sizeof p, "%s/%s", dir, b->file);
+    media_size(p, b->stream, &bw, &bh);
+    return (long) aw * bh != (long) bw * ah;        /* another shape */
 }
+
+/* a picture's or a sound's way in (out), from st on, len long */
+static void fade_one(FILE *g, int video, int out, double st, double len, int how)
+{
+    const char *io = out ? "out" : "in";
+    if (!video)
+        fprintf(g, ",afade=t=%s:st=%.4f:d=%.4f", io, st, len);
+    else if (how == HOW_CLEAR)          /* what's below shows through */
+        fprintf(g, ",fade=t=%s:st=%.4f:d=%.4f:alpha=1", io, st, len);
+    else
+        fprintf(g, ",fade=t=%s:st=%.4f:d=%.4f:color=%s", io, st, len, how == HOW_WHITE ? "white" : "black");
+}
+
+/* a blend through black or white across a cut: each clip's own half of it, to and from that colour
+ * (no overlap, and only where the pictures are: a camera's corner, not the whole canvas) */
+typedef struct {
+    double in, out;                     /* seconds (0 none) */
+    int in_how, out_how;
+} Dip;
 
 /* a clip's fades on a piece of it (off: where the piece starts in it, never part way into a fade) */
-static void fades(FILE *g, const Clip *c, double off, double d, int video)
+static void fades(FILE *g, const Clip *c, double off, double d, int video, const Dip *dip)
 {
     double len = tl_clip_len(c);
-    if (c->fade_in > 0 && off < c->fade_in - 1e-4) {
-        double st = off < 0 ? -off : 0;
-        if (video)
-            fprintf(g, ",fade=t=in:st=%.4f:d=%.4f:color=%s", st, c->fade_in, c->in_white ? "white" : "black");
-        else
-            fprintf(g, ",afade=t=in:st=%.4f:d=%.4f", st, c->fade_in);
+    for (int k = 0; k < 2; k++) {       /* its own, then the cut's */
+        double l = k ? dip->in : c->fade_in;
+        if (l > 0 && off < l - 1e-4)
+            fade_one(g, video, 0, off < 0 ? -off : 0, l, k ? dip->in_how : c->in_how);
     }
-    double st = len - c->fade_out - off;
-    if (c->fade_out > 0 && st < d) {
-        if (st < 0)
-            st = 0;
-        if (video)
-            fprintf(g, ",fade=t=out:st=%.4f:d=%.4f:color=%s", st, c->fade_out, c->out_white ? "white" : "black");
-        else
-            fprintf(g, ",afade=t=out:st=%.4f:d=%.4f", st, c->fade_out);
+    for (int k = 0; k < 2; k++) {
+        double l = k ? dip->out : c->fade_out, st = len - l - off;
+        if (l > 0 && st < d)
+            fade_one(g, video, 1, st < 0 ? 0 : st, l, k ? dip->out_how : c->out_how);
     }
-}
-
-double render_blend_half(const char *dir, const Row *w, int i)
-{
-    return blend_half(dir, w, i);
 }
 
 int render_play_solo(SxApp *app, const char *dir, double t, int row, void (*ended)(void *data), void *data)
@@ -290,6 +345,306 @@ int render_play_solo(SxApp *app, const char *dir, double t, int row, void (*ende
     int ok = render_play(app, dir, t, 0, 0, NULL, ended, data);
     SOLO = -1;
     return ok;
+}
+
+/* a turned picture on the canvas (pw × ph): the part of the recording that can be seen (only that is
+ * taken, so a big one costs no more than the canvas), scaled, turned, and where that goes */
+typedef struct {
+    int cx, cy, cw, ch;                 /* taken from the recording */
+    int vw, vh;                         /* scaled to */
+    int quarter;                        /* 1 … 3 quarter turns clockwise, 0: any angle */
+    double rad;
+    int tw, th;                         /* turned: its size */
+    int bx, by, bw, bh;                 /* of that, what's on the canvas */
+    int ox, oy;                         /* and where there */
+} Turned;
+
+#define TURN_RIM 2                      /* see-through rim round it while it turns: smooth edges */
+
+/* x, y, w, h: where it would lie straight (tl_place); 0: all of it off the canvas */
+static int turned(double deg, int sw, int sh, int pw, int ph, double x, double y, double w, double h, Turned *t)
+{
+    memset(t, 0, sizeof *t);
+    t->rad = deg * M_PI / 180;
+    double q = deg / 90;
+    if (fabs(q - lround(q)) < 1e-5)
+        t->quarter = (int) ((lround(q) % 4 + 4) % 4);
+    double co = cos(t->rad), si = sin(t->rad), mx = x + w / 2, my = y + h / 2;
+    /* the canvas as the straight picture sees it (from its middle): its part of it */
+    double u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+    for (int k = 0; k < 4; k++) {
+        double dx = (k & 1 ? pw : 0) - mx, dy = (k & 2 ? ph : 0) - my;
+        double u = dx * co + dy * si, v = -dx * si + dy * co;
+        u0 = u < u0 ? u : u0, u1 = u > u1 ? u : u1, v0 = v < v0 ? v : v0, v1 = v > v1 ? v : v1;
+    }
+    u0 = u0 - 2 > -w / 2 ? u0 - 2 : -w / 2, u1 = u1 + 2 < w / 2 ? u1 + 2 : w / 2;
+    v0 = v0 - 2 > -h / 2 ? v0 - 2 : -h / 2, v1 = v1 + 2 < h / 2 ? v1 + 2 : h / 2;
+    if (u1 - u0 < 2 || v1 - v0 < 2)
+        return 0;
+    double kx = w / sw, ky = h / sh;    /* canvas pixels a picture pixel */
+    t->cx = (int) ((u0 + w / 2) / kx) & ~1, t->cy = (int) ((v0 + h / 2) / ky) & ~1;
+    t->cw = even((int) ceil((u1 + w / 2) / kx) - t->cx + 1), t->ch = even((int) ceil((v1 + h / 2) / ky) - t->cy + 1);
+    if (t->cx + t->cw > sw)
+        t->cw = even(sw - t->cx);
+    if (t->cy + t->ch > sh)
+        t->ch = even(sh - t->cy);
+    t->vw = even((int) (t->cw * kx + 0.5)), t->vh = even((int) (t->ch * ky + 0.5));
+    /* that part's middle, turned with the picture */
+    double uc = (t->cx + t->cw / 2.0) * kx - w / 2, vc = (t->cy + t->ch / 2.0) * ky - h / 2;
+    double gx = mx + uc * co - vc * si, gy = my + uc * si + vc * co;
+    if (t->quarter) {
+        t->tw = t->quarter & 1 ? t->vh : t->vw, t->th = t->quarter & 1 ? t->vw : t->vh;
+    } else {
+        double iw = t->vw + 2 * TURN_RIM, ih = t->vh + 2 * TURN_RIM;
+        t->tw = even((int) ceil(iw * fabs(co) + ih * fabs(si)) + 1);
+        t->th = even((int) ceil(iw * fabs(si) + ih * fabs(co)) + 1);
+    }
+    int left = (int) lround((gx - t->tw / 2.0) / 2) * 2, top = (int) lround((gy - t->th / 2.0) / 2) * 2;
+    int x0 = left > 0 ? left : 0, y0 = top > 0 ? top : 0;
+    int x1 = left + t->tw < pw ? left + t->tw : pw, y1 = top + t->th < ph ? top + t->th : ph;
+    if (x1 - x0 < 2 || y1 - y0 < 2)
+        return 0;
+    t->bx = x0 - left, t->by = y0 - top, t->bw = x1 - x0, t->bh = y1 - y0;
+    t->ox = x0, t->oy = y0;
+    return 1;
+}
+
+static void turn_filters(FILE *g, const Turned *t, int rimmed)      /* rimmed: it has its rim (spread_colours) */
+{
+    if (t->quarter)                     /* exact, no pixel made up */
+        fprintf(g, t->quarter == 1 ? ",transpose=clock" : t->quarter == 2 ? ",hflip,vflip" : ",transpose=cclock");
+    else {
+        if (!rimmed)
+            fprintf(g, ",pad=iw+%d:ih+%d:%d:%d:color=black@0.0", 2 * TURN_RIM, 2 * TURN_RIM, TURN_RIM, TURN_RIM);
+        fprintf(g, ",rotate=%.7f:ow=%d:oh=%d:c=black@0.0", t->rad, t->tw, t->th);
+    }
+    if (t->bw != t->tw || t->bh != t->th)
+        fprintf(g, ",crop=%d:%d:%d:%d", t->bw, t->bh, t->bx, t->by);
+}
+
+/* ---- a picture that moves (its keys) ----
+ * perspective takes the four corners of a raster to where they go, anew for each picture. The raster is
+ * the canvas, or more of it (times) where the picture is shown bigger than that and has more to show, or
+ * gets so small that it'd flicker */
+typedef struct {
+    int times, W, H;                    /* the raster: so many times the canvas */
+    int vw, vh, ox, oy;                 /* the picture in it: its size, where */
+    double fx, fy;                      /* raster pixels a pixel of it, at scale 1 */
+} Moving;
+
+static void moving(int r, const Clip *c, double off, double d, int sw, int sh, int pw, int ph, int mode, Moving *m)
+{
+    Clip one = *c;
+    one.placed = 1, one.px = one.py = 0.5, one.scale = 1, one.angle = 0, one.n_moves = 0;
+    double x, y, w, h, big = tl_move_at(c, off).scale, small = big, e = tl_move_at(c, off + d).scale;
+    tl_place(r, &one, sw, sh, pw, ph, &x, &y, &w, &h);
+    big = e > big ? e : big, small = e < small ? e : small;
+    for (int i = 0; i < c->n_moves; i++)
+        if (c->moves[i].t > off && c->moves[i].t < off + d) {
+            big = c->moves[i].scale > big ? c->moves[i].scale : big;
+            small = c->moves[i].scale < small ? c->moves[i].scale : small;
+        }
+    double want = big < sw / w ? big : sw / w;      /* what it has to show at its biggest */
+    int most = mode == R_STILL ? 4 : 2;
+    m->times = want > 1.05 ? (int) ceil(want - 0.05) : 1;
+    if (small < want / 2 && m->times < 2)
+        m->times = 2;
+    m->times = m->times > most ? most : m->times;
+    m->W = pw * m->times, m->H = ph * m->times;
+    double q = want;
+    q = q < (m->W - 4) / w ? q : (m->W - 4) / w;
+    q = q < (m->H - 4) / h ? q : (m->H - 4) / h;
+    m->vw = even((int) (w * q + 0.5)), m->vh = even((int) (h * q + 0.5));
+    m->ox = (m->W - m->vw) / 2 & ~1, m->oy = (m->H - m->vh) / 2 & ~1;
+    m->fx = w * m->times / m->vw, m->fy = h * m->times / m->vh;
+}
+
+/* a value over time (T: from the clip's start), straight between n points */
+static void line_expr(FILE *g, const double *t, const double *v, int n)
+{
+    fprintf(g, "if(lt(T,%.5f),%.7f,", t[0], v[0]);
+    for (int i = 1; i < n; i++)
+        fprintf(g, "if(lt(T,%.5f),%.7f+(%.8f)*(T-%.5f),", t[i], v[i - 1], (v[i] - v[i - 1]) / (t[i] - t[i - 1]), t[i - 1]);
+    fprintf(g, "%.7f", v[n - 1]);
+    for (int i = 0; i < n; i++)
+        fputc(')', g);
+}
+
+static void timed(FILE *g, const char *text, double off)        /* T: this picture's time in the clip */
+{
+    for (const char *p = text; *p; p++)
+        if (*p == 'T')
+            fprintf(g, "((on-1)/%d+(%.5f))", FPS, off);
+        else
+            fputc(*p, g);
+}
+
+/* ---- a clip's mask: how much of each pixel is in it, as a grey picture, made once; with keys it's
+ * moved and sized for each picture (perspective, as the picture's own keys). It's laid on the picture
+ * before that goes to its place, so it sticks to it */
+static int UN_R = -1, UN_I = -1;
+
+void render_unmasked(int r, int i)
+{
+    UN_R = r, UN_I = i;
+}
+
+static void mask_shape(FILE *g, int ellipse, double x, double y, double hw, double hh)  /* middle, half its size */
+{
+    hw = hw < 0.5 ? 0.5 : hw, hh = hh < 0.5 ? 0.5 : hh;
+    if (ellipse)                        /* how far inside its line: by its slope there, smooth all round */
+        fprintf(g, "st(0,(X+0.5-(%.4f))/%.4f);st(1,(Y+0.5-(%.4f))/%.4f);st(2,hypot(ld(0),ld(1)));"
+                   "255*clip((1-ld(2))*ld(2)/max(hypot(ld(0)/%.4f,ld(1)/%.4f),0.000001)+0.5,0,1)", x, hw, y, hh, hw, hh);
+    else
+        fprintf(g, "255*clip(%.4f-abs(X+0.5-(%.4f)),0,1)*clip(%.4f-abs(Y+0.5-(%.4f)),0,1)", hw + 0.5, x, hh + 0.5, y);
+}
+
+/* on the strand being written (it ends with a comma, as it came): the picture is w × h now, its own
+ * (0 … 1) across being ax wide from bx on, down ay from by on; seen: it has see-through parts itself */
+static void mask_filters(FILE *g, const Clip *c, double off, double d, int seen, const char *lab, int w, int h, double ax,
+                         double bx, double ay, double by)
+{
+    MaskAt m = tl_mask_at(c, off);
+    int n = c->n_mask, moves = 0;
+    for (int i = 0; i < n; i++) {
+        const MaskAt *k = &c->mask_keys[i], e = tl_mask_at(c, off + d), *q = k->t > off && k->t < off + d ? k : &e;
+        moves |= fabs(q->x - m.x) > 1e-5 || fabs(q->y - m.y) > 1e-5 || fabs(q->w - m.w) > 1e-5 || fabs(q->h - m.h) > 1e-5;
+    }
+    fprintf(g, "format=yuva420p[%sq];", lab);
+    if (seen)
+        fprintf(g, "[%sq]split[%su][%sp];[%sp]alphaextract[%sa];", lab, lab, lab, lab, lab);
+    fprintf(g, "color=c=black:s=%dx%d:r=%d:d=0.04,format=gray,geq=lum='", w, h, FPS);
+    double uw = w - 8, uh = h - 8;      /* moving: as big as the raster, its edge seen */
+    if (moves)
+        mask_shape(g, c->mask == MASK_ELLIPSE, w / 2.0, h / 2.0, uw / 2, uh / 2);
+    else
+        mask_shape(g, c->mask == MASK_ELLIPSE, m.x * ax + bx, m.y * ay + by, m.w * ax / 2, m.h * ay / 2);
+    fprintf(g, "',settb=1/%d,loop=loop=-1:size=1:start=0,setpts=N,fps=%d", FPS, FPS);
+    if (moves) {
+        double t[MAX_MOVES], v[4][MAX_MOVES];
+        for (int i = 0; i < n; i++) {
+            const MaskAt *k = &c->mask_keys[i];
+            t[i] = k->t, v[0][i] = k->x * ax + bx, v[1][i] = k->y * ay + by;
+            v[2][i] = fmax(k->w * ax, 1) / uw, v[3][i] = fmax(k->h * ay, 1) / uh;
+        }
+        fprintf(g, ",perspective=sense=destination:eval=frame:interpolation=linear");
+        for (int k = 0; k < 8; k++) {
+            char *s = NULL;
+            size_t l = 0;
+            int yy = k & 1;
+            FILE *e = open_memstream(&s, &l);
+            if (!e)
+                break;
+            line_expr(e, t, v[yy], n);
+            fputc('+', e);
+            line_expr(e, t, v[2 + yy], n);
+            fprintf(e, "*(%.4f)-0.5", yy ? (k & 4 ? h : 0) + 0.5 - h / 2.0 : (k & 2 ? w : 0) + 0.5 - w / 2.0);
+            fclose(e);
+            fprintf(g, ":%c%d='", yy ? 'y' : 'x', k / 2);
+            timed(g, s, off);
+            fputc('\'', g);
+            free(s);
+        }
+    }
+    fprintf(g, "[%sm];", lab);
+    if (seen)                           /* what it lets through, and the mask */
+        fprintf(g, "[%sa][%sm]blend=all_mode=multiply[%sn];[%su][%sn]alphamerge,", lab, lab, lab, lab, lab);
+    else
+        fprintf(g, "[%sq][%sm]alphamerge,", lab, lab);
+}
+
+/* one of a key's values over time (T: from the clip's start), straight between the keys */
+static void move_expr(FILE *g, const Clip *c, int what, double times)
+{
+    int n = c->n_moves;
+    double v[MAX_MOVES], t[MAX_MOVES];
+    for (int i = 0; i < n; i++) {
+        const Move *k = &c->moves[i];
+        t[i] = k->t;
+        v[i] = what == 0 ? k->px * times : what == 1 ? k->py * times : what == 2 ? log(k->scale) : k->angle * M_PI / 180;
+        if (what == 3 && i)             /* the short way round */
+            v[i] = v[i - 1] + tl_angle(k->angle - c->moves[i - 1].angle) * M_PI / 180;
+    }
+    line_expr(g, t, v, n);
+}
+
+static void move_filters(FILE *g, const Clip *c, double off, const Moving *m, int pw, int ph, int mode, int rim)
+{
+    char *t = NULL;
+    size_t l = 0;
+    fprintf(g, ",pad=%d:%d:%d:%d:color=black@0.0,perspective=sense=destination:eval=frame:interpolation=%s", m->W, m->H,
+            m->ox - rim, m->oy - rim, mode == R_PLAY ? "linear" : "cubic");
+    for (int k = 0; k < 8; k++) {       /* x0, y0 (top left), x1 (top right), x2 (bottom left), x3 */
+        int yy = k & 1;
+        /* (it counts pixels by their corners: half a pixel; and its pictures from 1) */
+        double u = (k & 2 ? m->W : 0) + 0.5 - (m->ox + m->vw / 2.0), v = (k & 4 ? m->H : 0) + 0.5 - (m->oy + m->vh / 2.0);
+        FILE *e = open_memstream(&t, &l);
+        if (!e)
+            return;
+        fprintf(e, "st(0,");
+        move_expr(e, c, yy, yy ? m->H : m->W);
+        fprintf(e, ");st(1,exp(");
+        move_expr(e, c, 2, 1);
+        fprintf(e, "));st(2,");
+        move_expr(e, c, 3, 1);
+        if (yy)
+            fprintf(e, ");ld(0)+ld(1)*((%.5f)*sin(ld(2))+(%.5f)*cos(ld(2)))-0.5", u * m->fx, v * m->fy);
+        else
+            fprintf(e, ");ld(0)+ld(1)*((%.5f)*cos(ld(2))-(%.5f)*sin(ld(2)))-0.5", u * m->fx, v * m->fy);
+        fclose(e);
+        fprintf(g, ":%c%d='", yy ? 'y' : 'x', k / 2);
+        timed(g, t, off);
+        fputc('\'', g);
+        free(t), t = NULL;
+    }
+    if (m->times > 1)
+        fprintf(g, ",scale=%d:%d:flags=area", pw, ph);
+}
+
+/* a still picture that's turned or moves: each pixel it's shown with is mixed from a few of its own, and the
+ * see-through ones among them (inside it, and round it: rim of them) are black, a dark line along its edges.
+ * So they get the colours next to them, as see-through as before. On the strand being written, its colours
+ * still weighed (premultiplied); once, before the picture is shown again and again */
+static void spread_colours(FILE *g, const char *l, int rim)
+{
+    fprintf(g, "pad=iw+%d:ih+%d:%d:%d:color=black@0.0,split=3[%sba][%sbb][%sbc];", 2 * rim, 2 * rim, rim, rim, l, l, l);
+    fprintf(g, "[%sbb]format=gbrap16le,gblur=sigma=2:steps=2,unpremultiply=inplace=1,format=gbrap,colorchannelmixer=aa=0[%sbd];",
+            l, l);
+    fprintf(g, "[%sbc]alphaextract,lut=c0='if(val,255,0)',mergeplanes=0x00000000:gbrap[%sbe];", l, l);
+    fprintf(g, "[%sba]unpremultiply=inplace=1[%sbf];[%sbd][%sbf][%sbe]maskedmerge,", l, l, l, l, l);
+}
+
+/* a title's picture for the canvas pw × ph: drawn as big as it's shown (at its biggest, with keys); while
+ * it's worked on in steps of a fifth, so that not every little drag draws a new one */
+static int words_file(int r, const Clip *c, int pw, int ph, int mode, char *path, size_t n, int *w, int *h)
+{
+    int ow, oh;
+    double x, y, fw, fh, big = c->scale, k;
+    if (!text_size(c, &ow, &oh))
+        return 0;
+    for (int i = 0; i < c->n_moves; i++)
+        big = !i || c->moves[i].scale > big ? c->moves[i].scale : big;
+    Clip one = *c;
+    one.placed = 1, one.px = one.py = 0.5, one.scale = 1, one.n_moves = 0;
+    tl_place(r, &one, ow, oh, pw, ph, &x, &y, &fw, &fh);
+    k = fw * (c->placed || c->n_moves ? big : 1) / ow;
+    if (mode != R_EXPORT)
+        k = pow(1.2, ceil(log(k) / log(1.2) - 1e-6));
+    k = k < 0.5 ? 0.5 : k;              /* small letters: drawn bigger and scaled, so they're spaced evenly */
+    return text_file(c, k, path, n, w, h);
+}
+
+/* a time on the output's pictures (from r0 on). Every piece of a picture row starts and ends on one:
+ * each rounded by itself, they ran away from the sound, a bit more with every cut */
+static double on_frame(double r0, double t)
+{
+    return r0 + (double) lround((t - r0) * FPS) / FPS;
+}
+
+/* is row r in it: switched on and not empty; Listen: that one row alone, switched on or not */
+static int row_in(int r)
+{
+    return TL.rows[r].n && (SOLO >= 0 ? r == SOLO : TL.rows[r].on);
 }
 
 /* fills a (the inputs, -filter_complex); sh: what comes out; 0: nothing to show */
@@ -319,14 +674,26 @@ static int build(Argv *a, const char *dir, double t0, double t1, int mode, int f
     }
     for (int r = 0; r < TL.n_rows; r++) {
         const Row *w = &TL.rows[r];
-        if (!w->n || (SOLO < 0 && !w->on) || (SOLO >= 0 && r != SOLO) || (w->kind == ROW_VIDEO && !pic))
+        if (!row_in(r) || (w->kind == ROW_VIDEO && !pic))
             continue;
         int video = w->kind == ROW_VIDEO;
         int pw = ww, ph = wh;           /* this strand's size: the canvas' */
-        /* its blends: half of each (clip i into the next), as far as the recordings reach past the cut */
+        /* its blends: half of each (clip i into the next); through black or white: each clip's own part */
         static double half[MAX_CLIPS];
-        for (int i = 0; i < w->n; i++)
-            half[i] = blend_half(dir, w, i);
+        static Dip dip[MAX_CLIPS + 1];
+        memset(dip, 0, sizeof dip);
+        int weigh = 0;                  /* a blend of two that don't cover the same: their colours weighed by
+                                         * how much they show, else black from the see-through parts gets in */
+        for (int i = 0; i < w->n; i++) {
+            half[i] = blend_half(w, i);
+            if (video && half[i] > 0 && w->clips[i].blend_how == HOW_CLEAR && covers_differ(dir, w, i))
+                weigh = 1;
+            if (video && w->clips[i].blend_how != HOW_CLEAR && half[i] > 0) {
+                dip[i].out = dip[i + 1].in = half[i];
+                dip[i].out_how = dip[i + 1].in_how = w->clips[i].blend_how;
+                half[i] = 0;
+            }
+        }
         /* a fade or a blend can't start part way: a row whose start (or end) falls in one is made
          * from that one's start (to its end), then trimmed */
         double r0 = t0, r1 = t1;
@@ -335,8 +702,9 @@ static int build(Argv *a, const char *dir, double t0, double t1, int mode, int f
             for (int i = 0; i < w->n; i++) {
                 const Clip *c = &w->clips[i];
                 double cs = c->at, ce = cs + tl_clip_len(c);
-                double zs[3] = { cs, ce - c->fade_out, ce - half[i] }, ze[3] = { cs + c->fade_in, ce, ce + half[i] };
-                for (int z = 0; z < 3; z++) {
+                double zs[5] = { cs, ce - c->fade_out, ce - half[i], cs, ce - dip[i].out },
+                       ze[5] = { cs + c->fade_in, ce, ce + half[i], cs + dip[i].in, ce };
+                for (int z = 0; z < 5; z++) {
                     if (ze[z] - zs[z] < 1e-3)
                         continue;
                     if (r0 > zs[z] + 1e-4 && r0 < ze[z] - 1e-4)
@@ -350,6 +718,8 @@ static int build(Argv *a, const char *dir, double t0, double t1, int mode, int f
             r0 = 0;
         /* its pieces from r0 to r1: clips (a blended one reaching into its neighbour) and gaps */
         static double plen[2 * MAX_CLIPS + 2], pinto[2 * MAX_CLIPS + 2];
+        const char *wg = weigh ? ",format=gbrap,premultiply=inplace=1" : "";
+        const char *un = weigh ? "unpremultiply=inplace=1,format=yuva420p," : "";
         int k = 0, last = -1;           /* the clip the piece before was */
         double cur = r0;
         char lab[32];
@@ -359,6 +729,10 @@ static int build(Argv *a, const char *dir, double t0, double t1, int mode, int f
             if (c) {
                 double hb = i > 0 ? half[i - 1] : 0;    /* blended from the one before */
                 s = c->at - hb, e = c->at + tl_clip_len(c) + half[i], off = -hb;
+                if (video) {
+                    double s1 = on_frame(r0, s);
+                    off += s1 - s, s = s1, e = on_frame(r0, e);
+                }
                 if (e <= r0 + 1e-4 || s >= r1)
                     continue;
                 if (s < r0)
@@ -375,8 +749,8 @@ static int build(Argv *a, const char *dir, double t0, double t1, int mode, int f
                 snprintf(lab, sizeof lab, "r%dp%d", r, k);
                 plen[k] = d, pinto[k++] = 0;
                 if (video)
-                    fprintf(g, "color=c=black@0.0:s=%dx%d:r=%d:d=%.4f,format=yuva420p,setsar=1[%s];", pw, ph, FPS,
-                            d, lab);
+                    fprintf(g, "color=c=black@0.0:s=%dx%d:r=%d:d=%.4f,format=yuva420p,setsar=1%s[%s];", pw, ph, FPS,
+                            d, wg, lab);
                 else
                     fprintf(g, "anullsrc=r=48000:cl=stereo,aformat=sample_fmts=fltp,atrim=duration=%.4f[%s];", d,
                             lab);
@@ -389,15 +763,35 @@ static int build(Argv *a, const char *dir, double t0, double t1, int mode, int f
             snprintf(path, sizeof path, "%s/%s", dir, c->file);
             /* a picture: where it lies on the canvas, and the part of it that's on the canvas */
             int sw = 0, shh = 0, cx = 0, cy = 0, cwid = 0, chei = 0, vw = 0, vh = 0, ox = 0, oy = 0;
-            if (video && media_size(path, c->stream, &sw, &shh) && sw > 0 && shh > 0) {
+            Turned tu;
+            Moving mo;
+            static Clip still_one;
+            int moves = video && tl_moving(c, off, off + d);
+            if (video && c->n_moves && !moves) {    /* its keys, but none of their way in this piece: as it lies */
+                still_one = tl_clip_at(c, off);
+                c = &still_one;
+            }
+            int turns = video && !moves && c->placed && c->angle != 0;
+            int words = video && tl_is_text(c);
+            if (words && !words_file(r, c, pw, ph, mode, path, sizeof path, &sw, &shh)) {   /* no font, no room on the disk */
+                snprintf(lab, sizeof lab, "r%dp%d", r, k);
+                plen[k] = d, pinto[k++] = into;
+                fprintf(g, "color=c=black@0.0:s=%dx%d:r=%d:d=%.4f,format=yuva420p,setsar=1%s[%s];", pw, ph, FPS, d, wg,
+                        lab);
+                cur = e;
+                continue;
+            }
+            if (video && (words || media_size(path, c->stream, &sw, &shh)) && sw > 0 && shh > 0) {
                 double x, y, pw2, ph2;
                 tl_place(r, c, sw, shh, pw, ph, &x, &y, &pw2, &ph2);
                 double x0 = x > 0 ? x : 0, y0 = y > 0 ? y : 0;
                 double x1 = x + pw2 < pw ? x + pw2 : pw, y1 = y + ph2 < ph ? y + ph2 : ph;
-                if (x1 - x0 < 2 || y1 - y0 < 2) {   /* all of it off the canvas: as a gap */
-                    snprintf(lab, sizeof lab, "r%dp%d", r, k++);
-                    fprintf(g, "color=c=black@0.0:s=%dx%d:r=%d:d=%.4f,format=yuva420p,setsar=1[%s];", pw, ph,
-                            FPS, d, lab);
+                int seen = moves ? 1 : turns ? turned(c->angle, sw, shh, pw, ph, x, y, pw2, ph2, &tu) : x1 - x0 >= 2 && y1 - y0 >= 2;
+                if (!seen) {            /* all of it off the canvas: as a gap */
+                    snprintf(lab, sizeof lab, "r%dp%d", r, k);
+                    plen[k] = d, pinto[k++] = into;
+                    fprintf(g, "color=c=black@0.0:s=%dx%d:r=%d:d=%.4f,format=yuva420p,setsar=1%s[%s];", pw, ph,
+                            FPS, d, wg, lab);
                     cur = e;
                     continue;
                 }
@@ -414,11 +808,28 @@ static int build(Argv *a, const char *dir, double t0, double t1, int mode, int f
                     vw = even(pw - ox);
                 if (oy + vh > ph)
                     vh = even(ph - oy);
+                if (moves) {            /* all of it: where it goes comes after */
+                    moving(r, c, off, d, sw, shh, pw, ph, mode, &mo);
+                    cx = cy = 0, cwid = even(sw), chei = even(shh), vw = mo.vw, vh = mo.vh, ox = oy = 0;
+                } else if (turns)
+                    cx = tu.cx, cy = tu.cy, cwid = tu.cw, chei = tu.ch, vw = tu.vw, vh = tu.vh, ox = tu.ox, oy = tu.oy;
             }
-            addf(a, "-ss");
-            addf(a, "%.4f", c->in + off);
-            addf(a, "-t");
-            addf(a, "%.4f", d);
+            /* blended past what was recorded (two whole recordings side by side): its first picture
+             * held before its start, its last one past its end; a sound is silent there */
+            double from = c->in + off, head = from < -0.5 / FPS ? -from : 0, hold = 0;
+            int still = video && media_is_picture(c->file);
+            if (still)
+                head = 0;
+            else if (half[i] > 0) {
+                double full = media_length(path, w->kind, c->stream);
+                hold = (full > 0 && from + d > full ? from + d - full : 0) + 0.2;
+            }
+            if (!still) {
+                addf(a, "-ss");
+                addf(a, "%.4f", from < 0 ? 0 : from);
+                addf(a, "-t");
+                addf(a, "%.4f", d - head + (video ? 0.1 : 0));  /* (a bit more: its last picture is surely there) */
+            }
             add(a, "-i");
             add(a, path);
             snprintf(lab, sizeof lab, "r%dp%d", r, k);
@@ -426,27 +837,58 @@ static int build(Argv *a, const char *dir, double t0, double t1, int mode, int f
             char fade[32];                  /* a picture's line: how much of it shows */
             snprintf(fade, sizeof fade, "o%d_%d", r, i);
             if (video && vw) {
-                fprintf(g, "[%d:v:%d]setpts=PTS-STARTPTS,crop=%d:%d:%d:%d,scale=%d:%d,setsar=1,fps=%d,", in, c->stream,
-                        cwid, chei, cx, cy, vw, vh, FPS);
+                int rim = still && !(words && !c->text_box) && (moves || (turns && !tu.quarter)) ? TURN_RIM : 0;
+                if (words && !c->text_box)  /* (its see-through pixels have its letters' colour: nothing to weigh) */
+                    fprintf(g, "[%d:v:%d]crop=%d:%d:%d:%d,scale=%d:%d,setsar=1,settb=1/%d,loop=loop=-1:size=1:start=0,"
+                               "setpts=N,fps=%d,", in, c->stream, cwid, chei, cx, cy, vw, vh, FPS, FPS);
+                else if (still) {       /* scaled once, then again and again (its colours weighed by how much
+                                         * they show: no dark rim from its see-through pixels) */
+                    fprintf(g, "[%d:v:%d]format=gbrap,crop=%d:%d:%d:%d,premultiply=inplace=1,scale=%d:%d,", in, c->stream,
+                            cwid, chei, cx, cy, vw, vh);
+                    if (rim)
+                        spread_colours(g, lab, rim);
+                    else
+                        fprintf(g, "unpremultiply=inplace=1,");
+                    fprintf(g, "setsar=1,settb=1/%d,loop=loop=-1:size=1:start=0,setpts=N,fps=%d,", FPS, FPS);
+                } else
+                    fprintf(g, "[%d:v:%d]setpts=PTS-STARTPTS,crop=%d:%d:%d:%d,scale=%d:%d,setsar=1,fps=%d,", in, c->stream,
+                            cwid, chei, cx, cy, vw, vh, FPS);
+                if (head > 1e-3 || hold > 0)
+                    fprintf(g, "tpad=start_mode=clone:start_duration=%.4f:stop_mode=clone:stop_duration=%.4f,", head,
+                            hold);
+                if (c->mask && !(mode == R_STILL && r == UN_R && i == UN_I)) {
+                    double kw = (double) vw / cwid, kh = (double) vh / chei;    /* (the part taken, as it's scaled) */
+                    mask_filters(g, c, off, d, still, lab, vw + 2 * rim, vh + 2 * rim, sw * kw, rim - cx * kw, shh * kh,
+                                 rim - cy * kh);
+                }
                 if (c->n_keys)
                     alpha_cmds(g, c, off, d, fade);
                 fprintf(g, "format=yuva420p");
-                fades(g, c, off, d, 1);
-                fprintf(g, ",pad=%d:%d:%d:%d:color=black@0.0,trim=duration=%.4f,settb=1/%d[%s];", pw, ph, ox, oy, d,
-                        FPS, lab);
+                fades(g, c, off, d, 1, &dip[i]);
+                if (turns)
+                    turn_filters(g, &tu, rim > 0);
+                if (moves)
+                    move_filters(g, c, off, &mo, pw, ph, mode, rim);
+                fprintf(g, ",pad=%d:%d:%d:%d:color=black@0.0,trim=duration=%.4f%s,settb=1/%d[%s];", pw, ph, ox, oy, d,
+                        wg, FPS, lab);
             } else if (video) {             /* its size not known yet: fitted, in the middle */
-                fprintf(g, "[%d:v:%d]setpts=PTS-STARTPTS,scale=%d:%d:force_original_aspect_ratio=decrease", in,
-                        c->stream, pw, ph);
-                fades(g, c, off, d, 1);
+                fprintf(g, "[%d:v:%d]setpts=PTS-STARTPTS,scale=%d:%d:force_original_aspect_ratio=decrease,format=yuva420p",
+                        in, c->stream, pw, ph);
+                if (still)
+                    fprintf(g, ",settb=1/%d,loop=loop=-1:size=1:start=0,setpts=N,fps=%d", FPS, FPS);
+                fades(g, c, off, d, 1, &dip[i]);
                 fprintf(g, ",pad=%d:%d:(ow-iw)/2:(oh-ih)/2:color=black@0.0,setsar=1,fps=%d,format=yuva420p,"
-                           "trim=duration=%.4f,settb=1/%d[%s];",
-                        pw, ph, FPS, d, FPS, lab);
+                           "trim=duration=%.4f%s,settb=1/%d[%s];",
+                        pw, ph, FPS, d, wg, FPS, lab);
             } else {
                 fprintf(g, "[%d:a:%d]asetpts=PTS-STARTPTS,aresample=48000", in, c->stream);
                 clean_chain(g, w);      /* on it as recorded (as its noise was measured) */
+                tone_chain(g, w);
                 fprintf(g, ",aformat=sample_fmts=fltp:channel_layouts=stereo");
+                if (head > 1e-3)
+                    fprintf(g, ",adelay=delays=%d:all=1", (int) lround(head * 1000));
                 volume_expr(g, c, off);
-                fades(g, c, off, d, 0);
+                fades(g, c, off, d, 0, &dip[i]);
                 fprintf(g, ",apad,atrim=duration=%.4f[%s];", d, lab);
             }
             in++;
@@ -467,7 +909,8 @@ static int build(Argv *a, const char *dir, double t0, double t1, int mode, int f
             for (int j = 0; j < k; j++)
                 fprintf(g, "[r%dp%d]", r, j);
             if (video)
-                fprintf(g, "concat=n=%d:v=1:a=0%s[r%d];", k, tail, r);
+                fprintf(g, "concat=n=%d:v=1:a=0%s%s%s[r%d];", k, tail, weigh ? "," : "",
+                        weigh ? "unpremultiply=inplace=1,format=yuva420p" : "", r);
             else
                 fprintf(g, "concat=n=%d:v=0:a=1%s,volume=%.2f[r%d];", k, tail, w->vol / 100.0, r);
         } else {                        /* one after the other: across the cuts that blend, else joined */
@@ -482,13 +925,15 @@ static int build(Argv *a, const char *dir, double t0, double t1, int mode, int f
                             alen - D, nx);
                 else if (D > 0)
                     fprintf(g, "[%s][r%dp%d]acrossfade=d=%.4f:c1=tri:c2=tri[%s];", acc, r, j, D, nx);
-                else
-                    fprintf(g, "[%s][r%dp%d]concat=n=2:v=%d:a=%d[%s];", acc, r, j, video, !video, nx);
+                else                    /* (concat counts in its own time base: xfade wants the pieces') */
+                    fprintf(g, video ? "[%s][r%dp%d]concat=n=2:v=1:a=0,settb=1/%d[%s];"
+                                     : "[%s][r%dp%d]concat=n=2:v=0:a=1,asettb=1/%d[%s];",
+                            acc, r, j, video ? FPS : 48000, nx);
                 alen += plen[j] - D;
                 snprintf(acc, sizeof acc, "%s", nx);
             }
             if (video)
-                fprintf(g, "[%s]null%s[r%d];", acc, tail, r);
+                fprintf(g, "[%s]%snull%s[r%d];", acc, un, tail, r);
             else
                 fprintf(g, "[%s]anull%s,volume=%.2f[r%d];", acc, tail, w->vol / 100.0, r);
         }
@@ -531,7 +976,7 @@ static int build(Argv *a, const char *dir, double t0, double t1, int mode, int f
     if (n_au && mode != R_STILL) {
         fprintf(g, "%s", sh->has_video ? ";" : "");
         for (int r = 0; r < TL.n_rows; r++)
-            if (TL.rows[r].kind == ROW_AUDIO && TL.rows[r].on && TL.rows[r].n)
+            if (TL.rows[r].kind == ROW_AUDIO && row_in(r))
                 fprintf(g, "[r%d]", r);
         if (n_au > 1)
             fprintf(g, "amix=inputs=%d:normalize=0:duration=longest,", n_au);

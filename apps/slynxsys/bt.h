@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* Bluetooth through BlueZ on the system bus (bt.c). */
+/* Bluetooth through BlueZ on the system bus (bt.c): slynxsys's Network page, slynxbar's Bluetooth
+ * widget, slynx-btsend and slynx-power (off at login) each have it compiled in. */
 #ifndef SYS_BT_H
 #define SYS_BT_H
 
@@ -21,9 +22,13 @@ typedef struct {
     int powered, discovering, visible;      /* visible: discoverable (others see it) */
 } BtAdapter;
 
-/* the bus, watched in the app's loop; changed() whenever BlueZ says something changed */
-int bt_init(SxApp *app, void (*changed)(void));
-int bt_read(BtAdapter *a, BtDev *out, int max);    /* paired first, then by name */
+/* the bus, watched in the app's loop; changed() whenever BlueZ says something changed, or
+ * bluetoothd came or went (NULL: nothing is watched). agent: we answer BlueZ's pairing questions (bt_on_ask; slynxsys only) */
+int bt_init(SxApp *app, void (*changed)(void), int agent);
+int bt_read(BtAdapter *a, BtDev *out, int max);    /* paired first, then by name; waits for BlueZ */
+/* the same without waiting: got() in the loop once BlueZ answered (no answer: no adapter, none) */
+typedef void (*BtGot)(const BtAdapter *a, const BtDev *dev, int n);
+void bt_read_async(BtGot got);
 
 /* actions; done(ok, why) when BlueZ answers (why: its error, "" none) */
 typedef void (*BtDone)(int ok, const char *why);

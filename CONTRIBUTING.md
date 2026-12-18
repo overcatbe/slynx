@@ -79,8 +79,7 @@ LOLCAT, USS Enterprise) are in `extras/languages/` and installed with `-Dfun_lan
 
 - `docs/` describes how slynx is built, `data/doc/` is what users read in slynxsys →
   Documentation. Keep both in step with the code in the same pull request.
-- In `data/doc/`, keep the `##` headings in the same number and order as the English file: the
-  section icons are matched by position.
+- The documentation is in English only; slynx's own texts are what gets translated.
 
 ## Licence
 

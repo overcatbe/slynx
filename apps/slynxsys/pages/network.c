@@ -15,6 +15,8 @@
 #include "../net.h"
 #include "../conndlg.h"
 #include "../bt.h"
+#include "layout.h"                     /* "Show on the bar": the bars' layouts (apps/bar/layout.c) */
+#include <strings.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,6 +48,8 @@ static struct {
     SxWidget *ovpn, *ovpn_go;
     /* Bluetooth */
     SxWidget *tabs, *bt_on, *bt_scan, *bt_vis, *bt_state, *bt_list, *bt_title, *bt_info, *bt_conn, *bt_block, *bt_forget;
+    SxWidget *bt_bar, *bt_login;    /* Show on the bar, Off at login (slynx-power --login) */
+    int search_now;                 /* opened as …/Bluetooth/Search (slynxbar's menu): searching at once */
     BtAdapter ad;
     BtDev dev[BT_MAX];
     int n_dev, picked_bt, busy_bt, forget_armed;
@@ -163,6 +167,60 @@ static void bt_stop_scan(SysForm *f)
         bt_scan(0, NULL);
 }
 
+/* the Bluetooth widget on a bar: on any bar? */
+static const char *const BAR_PROG[] = { "bar", "bar2", "bar3", "bar4" };
+
+static int bt_on_a_bar(void)
+{
+    LayoutEnt e[LAYOUT_MAX];
+    for (int b = 0; b < 4; b++) {
+        int n = layout_read(BAR_PROG[b], b + 1, e, LAYOUT_MAX);
+        for (int i = 0; i < n; i++)
+            if (e[i].kind == L_BT)
+                return 1;
+    }
+    return 0;
+}
+
+/* on: onto bar 1's right side, after the network (else before the sound, else before the clock,
+ * else at its end); off: off every bar. Saved at once: the bars take it as they come */
+static void bt_on_bar(int on)
+{
+    LayoutEnt e[LAYOUT_MAX];
+    if (on) {
+        if (bt_on_a_bar())
+            return;
+        int n = layout_read("bar", 1, e, LAYOUT_MAX), at = -1;
+        for (int i = 0; i < n && at < 0; i++)
+            if (e[i].kind == L_NET && e[i].side == 1)
+                at = i + 1;
+        for (int i = 0; i < n && at < 0; i++)
+            if ((e[i].kind == L_SND || e[i].kind == L_CLOCK) && e[i].side == 1)
+                at = i;
+        if (at < 0)
+            at = n;
+        if (n >= LAYOUT_MAX)
+            return;
+        memmove(&e[at + 1], &e[at], sizeof e[0] * (size_t) (n - at));
+        memset(&e[at], 0, sizeof e[at]);
+        e[at].kind = L_BT;
+        e[at].side = 1;
+        layout_put("bar", e, n + 1);
+        sx_settings_save(sys_app(), "bar");
+        return;
+    }
+    for (int b = 0; b < 4; b++) {
+        int n = layout_read(BAR_PROG[b], b + 1, e, LAYOUT_MAX), k = 0;
+        for (int i = 0; i < n; i++)
+            if (e[i].kind != L_BT)
+                e[k++] = e[i];
+        if (k != n) {
+            layout_put(BAR_PROG[b], e, k);
+            sx_settings_save(sys_app(), BAR_PROG[b]);
+        }
+    }
+}
+
 static void on_bt(SxWidget *w, void *data)
 {
     (void) data;
@@ -173,6 +231,20 @@ static void on_bt(SxWidget *w, void *data)
     if (w == P.bt_vis) {
         bt_visible(sx_check_get(w), bt_done);
         sys_status(sx_check_get(w) ? _("Visible for 3 minutes, then by itself not.") : _("Not visible."));
+        return;
+    }
+    if (w == P.bt_login) {
+        if (sx_check_get(w))
+            sx_setting_put("bluetooth", "off-at-login", "yes");
+        else
+            sx_setting_remove("bluetooth", "off-at-login");
+        if (!sx_settings_save(sys_app(), "bluetooth"))
+            sys_status(_("Couldn't write a settings file."));
+        return;
+    }
+    if (w == P.bt_bar) {
+        bt_on_bar(sx_check_get(w));
+        sys_status(sx_check_get(w) ? _("On the bar, beside the network.") : _("Off every bar."));
         return;
     }
     if (w == P.bt_scan) {
@@ -406,9 +478,13 @@ static void show(void)
 }
 
 /* every few seconds: what NetworkManager has now (the timer ends with the page) */
+static int bt_on_a_bar(void);
+
 static void tick(SysForm *f)
 {
     show();
+    if (sys_form_is(P.form, P.token))   /* the bar's own Remove from the bar: the tick follows */
+        sx_check_set(P.bt_bar, bt_on_a_bar());
     form_after(f, 4000, tick);
 }
 
@@ -573,6 +649,10 @@ static void build(SysForm *f)
     P.picked_bt = -1;
     static const char *const TAB_NAMES[] = { N_("Connections"), N_("Bluetooth") };
     TAB = sys_page_tab_index(TAB_NAMES, 2, TAB - 1) + 1;     /* a link to one of them (the docs) */
+    if (!strcasecmp(sys_page_tab(), "Bluetooth/Search")) {  /* slynxbar's Search for devices …: searching at once */
+        TAB = TAB_BT;
+        P.search_now = 1;
+    }
     P.tabs = sx_tabs_new(win, TAB_NAMES, 2, TAB - 1);
     sx_widget_on_change(P.tabs, on_tab, NULL);
     form_header(f, P.tabs);
@@ -704,6 +784,13 @@ static void build(SysForm *f)
     sx_widget_on_change(P.bt_list, on_bt_pick, NULL);
     sx_list_on_action(P.bt_list, on_bt_action, NULL);
     form_fill(f, P.bt_list, 200, 20);
+    P.bt_bar = sx_check_new(win, _("Show on the bar"), 0);
+    sx_widget_on_change(P.bt_bar, on_bt, NULL);
+    form_wide(f, P.bt_bar);
+    P.bt_login = sx_check_new(win, _("Off at login"), 0);
+    sx_widget_tip(P.bt_login, _("A Bluetooth mouse or keyboard goes off too."));
+    sx_widget_on_change(P.bt_login, on_bt, NULL);
+    form_wide(f, P.bt_login);
     form_column(f, 1);                  /* the right column, as in Appearance */
     form_group(f, 0);
     form_column(f, 0);
@@ -715,8 +802,19 @@ static void load(SysForm *f)
     form_show_group(f, G_HIDDEN, 0);    /* until "Hidden network…" is pressed */
     form_show_tab(f, TAB);
     bt_on_ask(bt_ask);
-    bt_init(sys_app(), bt_changed);
+    bt_init(sys_app(), bt_changed, 1);
     bt_fill();
+    sx_check_set(P.bt_bar, bt_on_a_bar());
+    sx_check_set(P.bt_login, sx_setting_bool("bluetooth", "off-at-login", 0));
+    if (P.search_now) {
+        P.search_now = 0;
+        if (P.ad.present && !P.ad.powered)
+            sys_status(_("Bluetooth is off: switch it on, then Search."));
+        else if (P.ad.present && !P.ad.discovering) {
+            bt_scan(1, bt_done);
+            form_after(f, 20000, bt_stop_scan);
+        }
+    }
     show();
     form_after(f, 4000, tick);
 }

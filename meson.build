@@ -1,5 +1,5 @@
 project('slynx', 'c',
-  version : '0.4.0',
+  version : '0.4.1',
   license : 'GPL-3.0-or-later',
   meson_version : '>= 0.60',
   default_options : ['c_std=gnu11', 'warning_level=2', 'b_pie=true'])
@@ -87,7 +87,7 @@ version_git = vcs_tag(input : 'lib/version-git.h.in', output : 'sx_version_git.h
 libslynx = shared_library('slynx',
   'lib/version.c', version_git, 'lib/w_menubar.c',
   'lib/app.c', 'lib/theme.c', 'lib/window.c', 'lib/draw.c', 'lib/widget.c',
-  'lib/w_basic.c', 'lib/w_input.c', 'lib/w_wheel.c', 'lib/w_text.c', 'lib/w_code.c', 'lib/w_grip.c', 'lib/clip.c', 'lib/dnd.c', 'lib/apps.c', 'lib/spawn.c', 'lib/run.c', 'lib/str.c', 'lib/json.c', 'lib/dbus.c', 'lib/settings.c', 'lib/w_list.c', 'lib/menu.c', 'lib/w_fold.c',
+  'lib/w_basic.c', 'lib/w_input.c', 'lib/w_wheel.c', 'lib/w_text.c', 'lib/w_code.c', 'lib/w_grip.c', 'lib/clip.c', 'lib/dnd.c', 'lib/apps.c', 'lib/spawn.c', 'lib/run.c', 'lib/str.c', 'lib/json.c', 'lib/dbus.c', 'lib/tray.c', 'lib/one.c', 'lib/settings.c', 'lib/w_list.c', 'lib/menu.c', 'lib/w_fold.c',
   'lib/w_sidebar.c', 'lib/scroll.c', 'lib/w_suggest.c', 'lib/w_font.c', 'lib/w_color.c', 'lib/w_colorpick.c', 'lib/palette.c', 'lib/termtheme.c', 'lib/notify.c', 'lib/w_preview.c', 'lib/w_tabs.c', 'lib/ask.c', 'lib/trash.c', 'lib/w_thumb.c', 'lib/image.c', 'lib/icon.c', 'lib/saver.c', 'lib/fortune.c', 'lib/text.c', 'lib/pic.c', 'lib/crash.c', 'lib/w_tree.c', 'lib/tip.c', 'lib/touch.c', 'lib/sysinfo.c', 'lib/gpu.c', 'lib/secret.c', 'lib/servers.c', 'lib/crypt.c', 'lib/contacts.c', 'lib/tags.c',
   dependencies : [x11, xi, xft, xrender, fontconfig, xcomposite, libpng, dependency('libjpeg'), dependency('libwebp'), m,
                   dependency('xrandr'),       # popups and tooltips stay on the monitor they open on
@@ -172,10 +172,10 @@ slynxmail_exe = executable('slynxmail', 'apps/mail/main.c', 'apps/mail/imap.c', 
   dependencies : [slynx, dependency('threads'), dependency('libssl'), dependency('libcrypto'), dependency('sqlite3'), dependency('dbus-1')],
   install : true)
 slynxview_exe = executable('slynxview', 'apps/view/view.c', dependencies : [slynx, m], install : true)   # pictures (apps/view)
-slynxshot_exe = executable('slynxshot', 'apps/shot/shot.c',
+slynxshot_exe = executable('slynxshot', 'apps/shot/shot.c', 'apps/shot/pick.c',
   dependencies : [slynx, dependency('xfixes'), dependency('libpng'), dependency('libjpeg'), dependency('libwebp')],
   install : true)
-slynxmedia_exe = executable('slynxmedia', 'apps/media/main.c', 'apps/media/meter.c', 'apps/media/rec.c', 'apps/media/pick.c', 'apps/media/cam.c', 'apps/media/tray.c', 'apps/media/edit_model.c', 'apps/media/edit_media.c', 'apps/media/edit_render.c', 'apps/media/edit_ui.c',
+slynxmedia_exe = executable('slynxmedia', 'apps/media/main.c', 'apps/media/meter.c', 'apps/media/rec.c', 'apps/shot/pick.c', 'apps/media/cam.c', 'apps/media/tray.c', 'apps/media/edit_model.c', 'apps/media/edit_media.c', 'apps/media/edit_render.c', 'apps/media/edit_text.c', 'apps/media/edit_ui.c',
   dependencies : [slynx, dependency('libpulse'), dependency('dbus-1'), m], install : true)   # recording the screen, its sound, the microphone (ffmpeg does it)
 slynxtraffic_exe = executable('slynxtraffic', 'apps/traffic/main.c', dependencies : [slynx], install : true,
   c_args : ['-DLIBEXECDIR="' + libexecdir + '"'])
@@ -190,6 +190,9 @@ slynxcontrol_exe = executable('slynxcontrol', 'apps/control/control.c', 'apps/co
   include_directories : include_directories('apps/nav', 'apps/bar', 'apps/slynxsys'),
   dependencies : [slynx, dependency('dbus-1'), dependency('libpulse'), dependency('threads'), dependency('xfixes'), m],
   install : true)
+slynx_btsend_exe = executable('slynx-btsend', 'apps/btsend/btsend.c', 'apps/slynxsys/bt.c',   # files to a phone: OBEX through obexd
+  include_directories : include_directories('apps/slynxsys'),
+  dependencies : [slynx, dependency('dbus-1')], install : true)
 slynxdisk_exe = executable('slynxdisk', 'apps/disk/main.c', c_args : ['-DLIBEXECDIR="' + libexecdir + '"'],
   dependencies : slynx, install : true)   # an image (ISO, .img) onto a USB stick or an SD card
 slynxcal_exe = executable('slynxcal', 'apps/cal/main.c', 'apps/cal/ics.c', 'apps/cal/store.c', 'apps/cal/year.c', 'apps/cal/edit.c', dependencies : slynx, install : true)   # the calendar: the year window, and the month beside slynxbar's clock
@@ -205,12 +208,15 @@ slynx_keyring_exe = executable('slynx-keyring', 'apps/keyring/agentonly.c', 'app
   dependencies : [slynx, dependency('dbus-1')], install : true)
 endif
 slynx_power_exe = executable('slynx-power', 'apps/power/main.c', 'apps/power/powerconf.c', 'apps/power/battery.c',
+  'apps/slynxsys/bt.c',               # Bluetooth off at login
+  include_directories : include_directories('apps/slynxsys'),
   c_args : ['-DLIBEXECDIR="' + libexecdir + '"'],
   dependencies : [slynx, dependency('dbus-1'), dependency('xscrnsaver'), dependency('xext')], install : true)
 slynxbar_exe = executable('slynxbar', 'apps/bar/bar.c', 'apps/bar/status.c', 'apps/bar/music.c', 'apps/bar/layout.c', 'apps/control/tray.c',
   'apps/power/battery.c',             # the battery: slynx-power's own reading
   'apps/control/launchers.c', 'apps/nav/conf.c',
   'apps/slynxsys/net.c',              # the VPNs, up and down: the Network page's own code
+  'apps/slynxsys/bt.c',               # Bluetooth: the Network page's own BlueZ code (no agent here)
   include_directories : include_directories('apps/nav', 'apps/control', 'apps/slynxsys', 'apps/power'),
   dependencies : [slynx, dependency('dbus-1'), dependency('libpulse'), dependency('threads'), dependency('xfixes'), m],
   install : true)
@@ -245,12 +251,12 @@ slynxnav_exe = executable('slynxnav', 'apps/nav/main.c', 'apps/nav/conf.c', 'app
 # slynxvoice: a voice tried on any text, with moods, breaths and pauses (apps/voice); through the
 # voice server slynxsys runs, the personas' voices from AIcoveSX
 slynxvoice_exe = executable('slynxvoice', 'apps/voice/main.c', 'apps/voice/render.c', 'apps/voice/voiceset.c',
-  'apps/aicovesx/voices.c', 'apps/aicovesx/persona.c', 'apps/aicovesx/listen.c',
+  'apps/aicovesx/voices.c', 'apps/aicovesx/persona.c', 'apps/aicovesx/buf.c', 'apps/aicovesx/listen.c',
   'apps/slynxsys/llama.c', 'apps/slynxsys/tools.c', 'apps/slynxsys/gpufit.c', 'apps/slynxsys/aiservers.c', 'apps/slynxsys/remote.c',
   include_directories : include_directories('apps/aicovesx', 'apps/slynxsys'),
   dependencies : [slynx, m], install : true)
 # AIcoveSX: personas and the chat with them, on the model slynxsys runs (apps/aicovesx)
-aicovesx_exe = executable('aicovesx', 'apps/aicovesx/main.c', 'apps/aicovesx/persona.c', 'apps/aicovesx/stream.c', 'apps/aicovesx/chat.c',
+aicovesx_exe = executable('aicovesx', 'apps/aicovesx/main.c', 'apps/aicovesx/persona.c', 'apps/aicovesx/buf.c', 'apps/aicovesx/stream.c', 'apps/aicovesx/chat.c',
   'apps/aicovesx/editor.c', 'apps/aicovesx/face.c', 'apps/aicovesx/history.c', 'apps/aicovesx/log.c', 'apps/aicovesx/jobs.c', 'apps/aicovesx/jobwin.c', 'apps/aicovesx/aitools.c', 'apps/aicovesx/picwin.c', 'apps/aicovesx/plist.c', 'apps/aicovesx/notice.c', 'apps/aicovesx/md.c', 'apps/aicovesx/voice.c', 'apps/aicovesx/voices.c', 'apps/voice/voiceset.c', 'apps/aicovesx/voicewin.c', 'apps/aicovesx/listen.c', 'apps/aicovesx/longchat.c', 'apps/aicovesx/knowledge.c', 'apps/aicovesx/knowwin.c', 'apps/aicovesx/files.c', 'apps/aicovesx/machines.c', 'apps/aicovesx/writing.c', 'apps/aicovesx/writewin.c', 'apps/aicovesx/never.c', 'apps/aicovesx/export.c', 'apps/aicovesx/share.c', 'apps/aicovesx/talk.c', 'apps/aicovesx/suggest.c', 'apps/aicovesx/memory.c', 'apps/aicovesx/memwin.c', 'apps/slynxsys/form.c', 'apps/slynxsys/dialog.c', 'apps/slynxsys/llama.c', 'apps/slynxsys/tools.c', 'apps/slynxsys/gpufit.c', 'apps/slynxsys/aiservers.c', 'apps/slynxsys/remote.c',
   dependencies : [slynx], install : true)
 
@@ -329,16 +335,9 @@ install_data('data/logo/slynx-logo.svg', 'data/logo/slynx-logo-wide.svg', instal
 
 subdir('po')                            # the translations
 
-# the user documentation slynxsys shows (Documentation)
+# the user documentation slynxsys shows (Documentation): in English only
 DOCS = ['start.md', 'keys.md', 'programs.md', 'slynxsys.md', 'themes.md']
 foreach d : DOCS
   install_data('data/doc' / d, install_dir : get_option('datadir') / 'slynx' / 'doc')
 endforeach
-install_data('data/doc/credits.md', install_dir : get_option('datadir') / 'slynx' / 'doc')   # English: licences
-# the same in the languages that come with slynx: share/slynx/doc/<lang>/ (docs.c picks yours,
-# English where there is none)
-foreach lang : ['de', 'el']
-  foreach d : DOCS
-    install_data('data/doc' / lang / d, install_dir : get_option('datadir') / 'slynx' / 'doc' / lang)
-  endforeach
-endforeach
+install_data('data/doc/credits.md', install_dir : get_option('datadir') / 'slynx' / 'doc')   # licences

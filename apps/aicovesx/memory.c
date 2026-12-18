@@ -12,6 +12,7 @@
  * A note or section you edit is locked: reading again never overwrites it. The archivist has no
  * persona and records what happens plainly. Same files as AIcove's. */
 #define _GNU_SOURCE
+#include "buf.h"
 #include "memory.h"
 #include "stream.h"
 #include "app.h"
@@ -122,20 +123,10 @@ static void bible_path(const WrProject *p, const char *name, char *out, size_t n
         *out = 0;
 }
 
-static char *read_all(const char *path)
+static char *read_all(const char *path)        /* none: "" */
 {
-    FILE *f = fopen(path, "re");
-    if (!f)
-        return strdup("");
-    char *s = NULL;
-    size_t cap = 0;
-    ssize_t got = getdelim(&s, &cap, '\0', f);
-    fclose(f);
-    if (got < 0) {
-        free(s);
-        return strdup("");
-    }
-    return s;
+    char *s = file_text(path);
+    return s ? s : strdup("");
 }
 
 static void write_page(const char *path, const char *text)    /* its end trimmed, one newline */

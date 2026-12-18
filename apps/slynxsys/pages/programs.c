@@ -641,8 +641,10 @@ const SysPage page_edit = {
 
 /* ---- slynxmail's tags (lib/tags.c: ~/.config/slynx/tags): yours, a row each: name, colour, ↑ ↓,
  * Delete; New tag. Saved with Apply: a new one gets its key then, a renamed one keeps its key (and its
- * old name, so contacts that say it still find it), a deleted one is retired (off every mail) ---- */
+ * old name, so contacts that say it still find it), a deleted one is retired (off every mail). Tags made
+ * meanwhile in slynxmail or a contact, and any past the rows here, stay ---- */
 #define TAG_ROWS 32
+#define TAG_MOST 64                     /* as many as slynxmail has */
 #define G_TAG 20                        /* rows 20 … 51 (a form has groups 1 … 63) */
 static struct {
     SysForm *form;
@@ -732,9 +734,21 @@ static void tg_colour(SxColorField *cf, void *d)
         form_changed(TG.form);
 }
 
+/* made in slynxmail or a contact while this page is open: shown, unless you're changing something here
+ * (Apply keeps them) */
+static void tg_heard(SxApp *app, const char *prog, void *d)
+{
+    (void) app, (void) d;
+    if (strcmp(prog, "tags") || !TG.form || form_dirty(TG.form))
+        return;
+    tg_read();
+    tg_show();
+}
+
 static void tg_free(SysForm *f, void *d)
 {
-    (void) f, (void) d;
+    (void) d;
+    form_window(f)->app->on_settings = NULL;
     for (int i = 0; i < TAG_ROWS; i++)
         sx_color_field_free(TG.col[i]);
     memset(&TG, 0, sizeof TG);
@@ -747,14 +761,29 @@ static void load_mail(SysForm *f)
     tg_show();
 }
 
+/* a new tag's key: none that a tag here or in the file has */
+static int made_key(SxApp *app, const SxTag *out, int n, const SxTag *now, int n_now, const char *name, SxTag *made)
+{
+    static SxTag all[2 * TAG_MOST];
+    if (!sx_tag_make(app, out, n, name, made))
+        return 0;
+    memcpy(all, out, sizeof *all * (size_t) n);
+    memcpy(all + n, now, sizeof *all * (size_t) n_now);
+    for (int i = n; i < n + n_now; i++)     /* only their keys count: a name may be free again */
+        all[i].name[0] = 0, all[i].n_aka = 0;
+    return sx_tag_make(app, all, n + n_now, name, made);
+}
+
 static int apply_mail(SysForm *f, char *msg, int len)
 {
     int ok = form_theme_apply(f, msg, len);
     tg_from_widgets();
-    SxTag out[TAG_ROWS];
-    int n = 0;
+    static SxTag out[TAG_MOST], now[TAG_MOST];
+    int n = 0, n_now = sx_tags(now, TAG_MOST);      /* the file as it is now */
+    for (int i = 0; i < TG.n; i++)
+        sx_trim(TG.t[i].name);
     for (int i = 0; i < TG.n; i++) {
-        char *nm = sx_trim(TG.t[i].name);
+        const char *nm = TG.t[i].name;
         if (!*nm)
             continue;                       /* a row left without a name: not a tag */
         for (int k = 0; k < n; k++)
@@ -764,13 +793,35 @@ static int apply_mail(SysForm *f, char *msg, int len)
             }
         SxTag t = TG.t[i];
         snprintf(t.name, sizeof t.name, "%s", nm);
+        const SxTag *w = *t.key ? sx_tag_keyed(TG.was, TG.n_was, t.key) : NULL;
+        if (!w || strcasecmp(w->name, t.name))      /* a new name: not one another tag had (contacts may say it) */
+            for (int k = 0; k < TG.n; k++) {
+                const SxTag *o = &TG.t[k], *ow = *o->key ? sx_tag_keyed(TG.was, TG.n_was, o->key) : NULL;
+                int old = k != i && ow && !strcasecmp(ow->name, t.name) && strcasecmp(o->name, t.name);   /* renamed just now */
+                for (int a = 0; k != i && a < o->n_aka; a++)
+                    old |= !strcasecmp(o->aka[a], t.name);
+                if (old && *o->name) {
+                    snprintf(msg, (size_t) len, _("%s is an old name of %s: take another one."), t.name, o->name);
+                    return 0;
+                }
+            }
         if (!*t.key) {                      /* new: its key now */
+            const SxTag *had = sx_tag_named(now, n_now, t.name);
             SxTag made;
-            if (!sx_tag_make(form_window(f)->app, out, n, t.name, &made))
-                continue;
-            snprintf(t.key, sizeof t.key, "%s", made.key);
+            if (had && !sx_tag_keyed(TG.t, TG.n, had->key) && !sx_tag_keyed(TG.gone, TG.n_gone, had->key)) {
+                if (strcasecmp(had->name, t.name)) {
+                    snprintf(msg, (size_t) len, _("%s is an old name of %s: take another one."), t.name, had->name);
+                    return 0;
+                }
+                snprintf(made.colour, sizeof made.colour, "%s", t.colour);
+                t = *had;                   /* made elsewhere meanwhile: that one, in the colour here */
+                snprintf(t.colour, sizeof t.colour, "%s", made.colour);
+            } else if (!made_key(form_window(f)->app, out, n, now, n_now, t.name, &made)) {
+                snprintf(msg, (size_t) len, _("Two tags are called %s."), nm);
+                return 0;
+            } else
+                snprintf(t.key, sizeof t.key, "%s", made.key);
         } else {                            /* renamed: the old name stays known (contacts that say it) */
-            const SxTag *w = sx_tag_keyed(TG.was, TG.n_was, t.key);
             if (w && strcasecmp(w->name, t.name)) {
                 memmove(&t.aka[1], &t.aka[0], sizeof t.aka[0] * (SX_TAG_AKA - 1));
                 snprintf(t.aka[0], sizeof t.aka[0], "%s", w->name);
@@ -779,6 +830,16 @@ static int apply_mail(SysForm *f, char *msg, int len)
         }
         out[n++] = t;
     }
+    for (int i = 0; i < n_now && n < TAG_MOST; i++)     /* the file's others: made meanwhile, or past the rows */
+        if (!sx_tag_keyed(TG.t, TG.n, now[i].key) && !sx_tag_keyed(TG.gone, TG.n_gone, now[i].key) &&
+            !sx_tag_keyed(out, n, now[i].key)) {
+            for (int k = 0; k < n; k++)
+                if (!strcasecmp(out[k].name, now[i].name)) {
+                    snprintf(msg, (size_t) len, _("Two tags are called %s."), now[i].name);
+                    return 0;
+                }
+            out[n++] = now[i];
+        }
     if (!sx_tags_save(form_window(f)->app, out, n, TG.gone, TG.n_gone)) {
         snprintf(msg, (size_t) len, "%s", _("Couldn't save the tags (~/.config/slynx/tags)."));
         return 0;
@@ -834,7 +895,7 @@ static void build_mail(SysForm *f)
             row[k++] = cw[c];
         row[k++] = TG.up[i], row[k++] = TG.down[i], row[k++] = TG.del[i];
         form_line_left(f, row, k);
-        sx_widget_on_change(TG.name[i], tg_changed, NULL);
+        sx_entry_on_edit(TG.name[i], tg_changed, NULL);     /* every letter: Apply is there at once */
         sx_widget_on_change(TG.up[i], tg_changed, NULL);
         sx_widget_on_change(TG.down[i], tg_changed, NULL);
         sx_widget_on_change(TG.del[i], tg_changed, NULL);
@@ -844,6 +905,7 @@ static void build_mail(SysForm *f)
     sx_widget_on_change(TG.add, tg_changed, NULL);
     form_line_left(f, &TG.add, 1);
     form_on_free(f, tg_free, NULL);
+    win->app->on_settings = tg_heard;
 }
 
 const SysPage page_mail = {
@@ -1198,7 +1260,7 @@ static struct {
 } BP = { .shown = 1 };
 
 /* the widgets, each its own address for the tree's data */
-static const int WIDGETS[] = { L_MENU, L_WINDOWS, L_TRAY, L_DESKS, L_BAT, L_NET, L_SND, L_KBD, L_MUSIC, L_CLIP, L_OSK, L_CLOCK };
+static const int WIDGETS[] = { L_MENU, L_WINDOWS, L_TRAY, L_DESKS, L_BAT, L_NET, L_BT, L_SND, L_KBD, L_MUSIC, L_CLIP, L_OSK, L_CLOCK };
 #define N_WIDGETS ((int) (sizeof WIDGETS / sizeof WIDGETS[0]))
 static const char *widget_name(int kind)
 {
@@ -1209,6 +1271,7 @@ static const char *widget_name(int kind)
     case L_DESKS:   return _("Workspaces");
     case L_NET:     return _("Network");
     case L_SND:     return _("Sound");
+    case L_BT:      return _("Bluetooth");
     case L_KBD:     return _("Keyboard");
     case L_MUSIC:   return _("Music");
     case L_CLIP:    return _("Clipboard");
@@ -1680,6 +1743,7 @@ static const char *widget_icon(int kind)
     case L_BAT:     return "slynxbar-battery-3";
     case L_NET:     return "slynxbar-wifi-4";
     case L_SND:     return "slynxbar-sound-3";
+    case L_BT:      return "slynxbar-bluetooth-on";
     case L_KBD:     return "slynxsys-input";
     case L_MUSIC:   return "slynxbar-music";
     case L_CLIP:    return "slynxbar-clipboard";
@@ -1897,7 +1961,7 @@ static SxWidget *widget_link(SysForm *f, const char *label, const char *page)
 /* the Widgets tab, in this order (the open windows' settings are on the Bars tab, for all bars) */
 static void build_widgets(SysForm *f)
 {
-    static const int ORDER[] = { L_MENU, L_TRAY, L_CLOCK, L_DESKS, L_CLIP, L_MUSIC, L_BAT, L_NET, L_SND, L_KBD, L_OSK };
+    static const int ORDER[] = { L_MENU, L_TRAY, L_CLOCK, L_DESKS, L_CLIP, L_MUSIC, L_BAT, L_NET, L_BT, L_SND, L_KBD, L_OSK };
     form_column(f, 0);
     for (unsigned k = 0; k < sizeof ORDER / sizeof ORDER[0]; k++) {
         int kind = ORDER[k];
@@ -1914,6 +1978,7 @@ static void build_widgets(SysForm *f)
         case L_BAT:   widget_block(f, kind, widget_link(f, N_("Power…"), "system/power")); break;
         case L_NET:   widget_block(f, kind, widget_link(f, N_("Network…"), "system/network")); break;
         case L_SND:   widget_block(f, kind, widget_link(f, N_("Sound…"), "system/sound")); break;
+        case L_BT:    widget_block(f, kind, widget_link(f, N_("Bluetooth…"), "system/network/Bluetooth")); break;
         case L_KBD:   widget_block(f, kind, widget_link(f, N_("Input…"), "system/input")); break;
         case L_OSK:   widget_block(f, kind, widget_link(f, N_("slynxkbd…"), "desktop/programs/slynxkbd")); break;
         case L_MUSIC:                   /* with two players: this one whenever it is there (or the music menu) */

@@ -21,6 +21,11 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.4.1:**
+> - **Bluetooth on the bar**: on or off, your devices with a switch each, and files to your phone; at login, Bluetooth off and the screen at a brightness you choose, if you want
+> - **slynxmedia**: pictures, text, masks, turning, movement over time, blends you drag to length, and Tone… for the sound
+> - **AIcoveSX**: post a link and the persona reads it, searches and opens pages itself; words in the chat can be marked and copied
+>
 > **New in 0.4.0:**
 > - **slynxvoice, the voice workshop**: try voices, tune them, record your own; AIcoveSX speaks with them
 > - **AIcoveSX**: a picture and a voice for every answer if you want, each answer keeps how it was made (seed, picture) and has its own window to change and make it again; Story so far for each chat
@@ -165,8 +170,8 @@ Early days. What is there:
   Super+L, Super+arrows …), set in System → Keys
 - `apps/nav/`: **slynxnav**, the menu: right-click on the empty desktop; also the run box (Alt+F2),
   the window menu (Alt+Space) and log out / shut down (Ctrl+Alt+Delete)
-- `apps/bar/`: **slynxbar**, the panel with the window buttons; always there, hiding intelligently,
-  or only at the bottom edge
+- `apps/bar/`: **slynxbar**, up to four bars, one at each edge; always there, out of a window's way, or
+  hidden until the mouse comes
 - `apps/control/`: **slynxcontrol**, everything on the Super key: pinned programs, every window as a
   live picture, the system
 - `apps/term/`: **slynxterm**, the terminal: one window, no tabs, its own VT parser; its colours a
@@ -181,8 +186,13 @@ Early days. What is there:
 - `apps/view/`: **slynxview**, the picture viewer
 - `apps/shot/`: **slynxshot**, screenshots
 - `apps/svg/`: **slynxsvg**, the icon editor
+- `apps/media/`: **slynxmedia**, record the screen, camera and sound, cut, export
+- `apps/voice/`: **slynxvoice**, the voice workshop for AIcoveSX's personas
+- `apps/btsend/`: **slynx-btsend**, files to a phone over Bluetooth
 - `apps/note/`: **slynxnote**, notifications
 - `apps/lock/`: **slynxlock**, the screen locker
+- `apps/saver/`: **slynxsaver**, the screensaver
+- `apps/kbd/`: **slynxkbd**, the on-screen keyboard
 - `apps/power/`: **slynx-power**, the power key, lid and battery
 - `apps/keyring/`: **slynx-keyring**, the password keyring (Secret Service), with its PAM module
 - `apps/guard/` + `apps/traffic/`: **slynx-guardd** and **slynxtraffic**, the traffic guard
@@ -198,7 +208,39 @@ Early days. What is there:
 - `examples/hello.c`: lesson 1, a window with text in it, every line explained
 - `data/themes/`: ready-made themes
 
-## Install on Slackware
+## Install
+
+Ready packages, signed, at **[repo.slynx.org](https://repo.slynx.org/releases/)**. All of it as root.
+
+**Slackware -current with slackpkg+**: in `/etc/slackpkg/slackpkgplus.conf`, and `slynx` in `REPOPLUS`:
+
+```sh
+MIRRORPLUS['slynx']=https://repo.slynx.org/slackware/current/x86_64/
+```
+
+Then:
+
+```sh
+slackpkg update gpg
+slackpkg update
+slackpkg install slynx        # already have slynx: slackpkg upgrade slynx
+```
+
+From then on `slackpkg upgrade-all` brings every new one.
+
+**The others**: download the file for yours from [the newest release](https://repo.slynx.org/releases/), then:
+
+```sh
+upgradepkg --install-new slynx-*.txz      # Slackware -current without slackpkg+
+apt install ./slynx_*_amd64.deb           # Debian 13
+pacman -U slynx-*.pkg.tar.zst             # Arch, Manjaro
+dnf install ./slynx-*.rpm                 # Fedora
+```
+
+A new version goes over the old one, the same way. Then pick **slynx** at the login screen, or type
+`slynx` on the console. Everything else: from source, below.
+
+## Install from source, on Slackware
 
 Made and used on **Slackware-current**. Everything it needs is stock Slackware, nothing from
 SlackBuilds.org. **On Slackware 15.0** (OpenSSL 1.1.1) the keyring and slynxvault take Argon2id
@@ -235,7 +277,7 @@ What it talks to while running (a full Slackware install has them all):
 ### Build (as you)
 
 ```sh
-git clone https://github.com/overcatbe/slynx
+git clone https://repo.slynx.org/slynx.git
 cd slynx
 meson setup build
 ninja -C build

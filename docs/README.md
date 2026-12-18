@@ -19,7 +19,7 @@ private AI built in. Every setting in one place.
 
 ## How
 
-- Packages for Slackware, Debian 13 and Arch: [releases](https://github.com/overcatbe/slynx/releases)
+- Packages for Slackware, Debian 13, Arch and Fedora: [releases](https://github.com/overcatbe/slynx/releases)
 - From source: the [README](https://github.com/overcatbe/slynx#readme)
 - Then type `slynx`, or pick it in your login manager: [Getting started](../data/doc/start.md)
 
@@ -61,23 +61,28 @@ private AI built in. Every setting in one place.
 [slynxmail](../data/doc/programs.md#slynxmail-your-mail) ·
 [slynxcal](../data/doc/programs.md#slynxcal-your-calendar) ·
 [slynxview](../data/doc/programs.md#slynxview-pictures) ·
+[slynxsvg](../data/doc/programs.md#slynxsvg-the-icon-editor) ·
 [slynxshot](../data/doc/programs.md#slynxshot-pictures-of-the-screen) ·
 [slynxmedia](../data/doc/programs.md#slynxmedia-recording-the-screen-and-its-sound) ·
 [slynxdisk](../data/doc/programs.md#slynxdisk-an-image-onto-a-usb-stick) ·
 [slynxclip](../data/doc/programs.md#slynxclip-what-you-copied-stays) ·
 [slynxlock](../data/doc/programs.md#slynxlock-the-locked-screen) ·
+[slynxsaver](../data/doc/programs.md#slynxsaver-the-screensaver) ·
 [slynxnote](../data/doc/programs.md#slynxnote-notifications) ·
 [slynxtraffic](../data/doc/programs.md#slynxtraffic-who-talks-to-where) ·
 [slynx-keyring](../data/doc/programs.md#slynx-keyring-your-programs-secrets) ·
 [slynxvault](../data/doc/programs.md#slynxvault-your-passwords) ·
 [slynx-power](../data/doc/programs.md#slynx-power-battery-screen-and-sleep) ·
 [slynx-mount](../data/doc/programs.md#slynx-mount-network-places-as-folders) ·
+[slynx-btsend](../data/doc/programs.md#slynx-btsend-files-to-a-phone-over-bluetooth) ·
 [slynxhandle](../data/doc/programs.md#slynxhandle-for-touch-screens) ·
+[slynxkbd](../data/doc/programs.md#slynxkbd-a-keyboard-on-the-screen) ·
+[slynxvoice](../data/doc/programs.md#slynxvoice-a-voice-tried-on-any-text) ·
 [AIcoveSX](../data/doc/programs.md#aicovesx-ai-on-your-own-machine)
 
 ## Guides
 
-[Getting started](../data/doc/start.md) · [Voices](voices.md) · [Tiling](tiling.md) · [Keys](../data/doc/keys.md) ·
+[Getting started](../data/doc/start.md) · [AI: getting started](aicovesx.md) · [Voices](voices.md) · [Tiling](tiling.md) · [Keys](../data/doc/keys.md) ·
 [Themes](../data/doc/themes.md) · [Language & locale](language.md) · [Security](security.md) ·
 [Where slynx writes](where-slynx-writes.md) · [FAQ](faq.md) · [Changes](changes.md)
 

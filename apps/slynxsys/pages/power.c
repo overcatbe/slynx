@@ -24,6 +24,7 @@ static const int MINUTES[] = { 0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120, 1
 static const int DIM_TO[] = { 10, 20, 30, 50, 70 };
 static const int WARN[] = { 5, 10, 15, 20, 25 };
 static const int LOW[] = { 0, 2, 3, 5, 10 };
+static const int LIGHT[] = { 0, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100 };
 static const int LIMIT[] = { 0, 100, 90, 80, 70, 60 };
 
 static struct {
@@ -32,7 +33,7 @@ static struct {
     SxWidget *charge, *energy, *rate, *limit, *light;
     SxWidget *saver[2], *dim[2], *off[2], *lock[2], *sleep[2], *lid[2];
     int lid_here;                       /* a lid to close (lid_present) */
-    SxWidget *dim_to, *button, *warn, *low, *lock_sleep, *limit_dd, *boot;
+    SxWidget *dim_to, *button, *warn, *low, *lock_sleep, *limit_dd, *boot, *login_light;
     unsigned token;
     int boot_busy;
     const char *min_names[N_MIN + 1];
@@ -305,6 +306,7 @@ static void load(SysForm *f)
     sx_dropdown_set(P.low, pick(LOW, 5, P.c.low_sleep));
     sx_check_set(P.lock_sleep, P.c.lock_sleep);
     form_show_group(f, G_ACPID, acpid_shuts_down());
+    sx_dropdown_set(P.login_light, pick(LIGHT, 12, P.c.login_light));
     sx_dropdown_set(P.limit_dd, pick(LIMIT, 6, P.c.charge_limit));
     boot_show();
     int now, max;
@@ -333,6 +335,7 @@ static int apply(SysForm *f, char *msg, int len)
     P.c.low_warn = WARN[sx_dropdown_get(P.warn)];
     P.c.low_sleep = LOW[sx_dropdown_get(P.low)];
     P.c.lock_sleep = sx_check_get(P.lock_sleep);
+    P.c.login_light = LIGHT[sx_dropdown_get(P.login_light)];
     P.c.charge_limit = LIMIT[sx_dropdown_get(P.limit_dd)];
     int ok = power_conf_save(&P.c);
     if (ok && !P.c.charge_limit && boot_on() && !P.boot_busy)
@@ -387,6 +390,10 @@ static void build(SysForm *f)
     P.light = sx_slider_new(win, 1, 100, 50, "%");
     sx_widget_on_change(P.light, on_light, NULL);
     form_row(f, N_("Brightness"), P.light);
+    static const char *const LIGHT_N[] = { N_("as it is"), "5 %", "10 %", "20 %", "30 %", "40 %", "50 %", "60 %",
+                                           "70 %", "80 %", "90 %", "100 %" };
+    P.login_light = dropdown(win, LIGHT_N, 12);
+    form_row(f, N_("At login"), P.login_light);
     form_group(f, 0);
 
     form_column(f, 1);                  /* the right column, as in Appearance */
@@ -448,7 +455,7 @@ static void build(SysForm *f)
 const SysPage page_power = {
     .area = N_("System"), .name = N_("Power"), .id = "system/power",
     .words = "power battery energy brightness screen sleep suspend lock lid button idle dim charge limit "
-             "laptop backlight boot",
+             "laptop backlight boot login",
     .about = "The battery, the screen's brightness, and what happens when you leave the computer alone, "
                 "close the lid or press the power button.",
 

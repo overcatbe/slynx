@@ -1092,7 +1092,18 @@ int talk_key(KeySym ks, unsigned state)
         send();
         return 1;
     }
-    return 0;
+    size_t from, to;
+    return (state & ControlMask) && (ks == XK_c || ks == XK_C || ks == XK_Insert) &&
+           !sx_textbox_selection(T.input, &from, &to) && chat_copy_marked(T.view);
+}
+
+static void view_marked(SxWidget *w, void *d)       /* words marked in the talk: the selection now */
+{
+    (void) w, (void) d;
+    size_t from, to;
+    if (sx_textbox_selection(T.input, &from, &to))
+        sx_textbox_select_bytes(T.input, to, to);
+    sx_window_focus(T.win, T.input);
 }
 
 /* ---- the grip on the box's top edge (libslynx's): dragged up, a taller box (remembered) ---- */
@@ -1225,6 +1236,7 @@ void talk_init(SxApp *app, SxWindow *win, const TalkHost *host)
     T.view = chat_new(win, _("Talk about this chapter."));
     chat_copy_only(T.view);
     chat_on_action(T.view, view_action, NULL);
+    sx_widget_on_change(T.view, view_marked, NULL);
     T.target = sx_label_new(win, "", SX_LABEL_SMALL);
     T.input = sx_textbox_new(win, "", 3);
     sx_textbox_wrap(T.input, 1);

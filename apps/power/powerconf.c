@@ -6,6 +6,7 @@
  *   ac-dim = 0      ac-off = 60      ac-lock = 60      ac-sleep = 0       plugged in
  *   bat-dim = 3     bat-off = 5      bat-lock = 5      bat-sleep = 15     on battery
  *   dim-to = 30     (% of the brightness it had)
+ *   login-light = 20                 (the brightness at each login, %; 0 = left as it is)
  *   ac-lid = sleep  bat-lid = sleep  (sleep, lock, nothing)
  *   power-button = ask               (ask, sleep, off)
  *   low-warn = 10   low-sleep = 5    (battery %)
@@ -63,6 +64,7 @@ void power_conf_load(PowerConf *c)
             { "ac-sleep", &c->sleep[PW_AC] }, { "bat-sleep", &c->sleep[PW_BAT] }, { "dim-to", &c->dim_to },
             { "ac-saver", &c->saver[PW_AC] }, { "bat-saver", &c->saver[PW_BAT] },
             { "low-warn", &c->low_warn }, { "low-sleep", &c->low_sleep }, { "charge-limit", &c->charge_limit },
+            { "login-light", &c->login_light },
         };
         for (size_t i = 0; i < sizeof I / sizeof I[0]; i++)
             if (!strcmp(key, I[i].name))
@@ -79,6 +81,8 @@ void power_conf_load(PowerConf *c)
     fclose(f);
     if (c->dim_to < 5 || c->dim_to > 100)
         c->dim_to = 30;
+    if (c->login_light > 100)
+        c->login_light = 100;
     if (c->charge_limit && (c->charge_limit < 50 || c->charge_limit > 100))
         c->charge_limit = 0;
 }
@@ -113,6 +117,7 @@ int power_conf_save(const PowerConf *c)
             LID[c->lid[PW_BAT]], BTN[c->button]);
     fprintf(f, "low-warn = %d\nlow-sleep = %d\nlock-sleep = %s\ncharge-limit = %d\n", c->low_warn, c->low_sleep,
             c->lock_sleep ? "yes" : "no", c->charge_limit);
+    fprintf(f, "login-light = %d\n", c->login_light);
     int ok = fclose(f) == 0;
     return ok && rename(tmp, path) == 0;
 }

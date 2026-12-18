@@ -11,7 +11,7 @@
 
 static const char *const WORDS[L_KINDS] = { "menu", "app", "drawer", "windows", "tray", "workspaces",
                                             "network", "sound", "clipboard", "clock", "battery", "keyboard", "music",
-                                            "onscreen-keyboard" };
+                                            "onscreen-keyboard", "bluetooth" };
 
 const char *layout_word(int kind)
 {
@@ -97,7 +97,7 @@ static int from_switches(const char *prog, int bar, LayoutEnt *out, int max)
     struct { const char *key; int kind, side, dflt; } S[] = {
         { "menu", L_MENU, 0, one },       { "launchers", L_APP, 0, 1 },     { "windows", L_WINDOWS, 0, one },
         { "tray", L_TRAY, 1, one },       { "workspaces", L_DESKS, 1, one }, { "battery", L_BAT, 1, one },
-        { "network", L_NET, 1, one },
+        { "network", L_NET, 1, one },     { "bluetooth", L_BT, 1, one },
         { "sound", L_SND, 1, one },       { "clipboard", L_CLIP, 1, one },   { "clock", L_CLOCK, 1, one },
     };
     for (size_t i = 0; i < sizeof S / sizeof S[0] && n < max; i++) {

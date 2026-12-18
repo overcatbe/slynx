@@ -25,10 +25,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
-#include <sys/socket.h>
 #include <sys/stat.h>
-#include <sys/time.h>
-#include <sys/un.h>
 #include <time.h>
 #include <unistd.h>
 #include <X11/keysym.h>
@@ -1947,9 +1944,16 @@ static void tag_named(int button, const char *text, void *d)
     if (button != 1 || !text)
         return;
     SxTag nt;
+    char nm[200];
+    snprintf(nm, sizeof nm, "%s", text);
+    text = sx_trim(nm);
     if (N_TAGS >= TAGS_MAX || !sx_tag_make(M.app, TAGS, N_TAGS, text, &nt)) {
         const SxTag *had = sx_tag_named(TAGS, N_TAGS, text);
-        if (had && N_TAG_FOR)               /* that name is one already: that one, then */
+        if (had && strcasecmp(had->name, text)) {   /* one it had before: said, nothing made */
+            char say[400];
+            snprintf(say, sizeof say, _("%s is an old name of %s: take another one."), text, had->name);
+            sx_label_set(M.status, say);
+        } else if (had && N_TAG_FOR)        /* that name is one already: that one, then */
             tag_set((int) (had - TAGS), 1);
         return;
     }
@@ -3280,77 +3284,15 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
 /* ---- slynxmail mailto:… (a link in the browser): the slynxmail that runs opens it ----
  * It listens on $XDG_RUNTIME_DIR/slynxmail.sock (yours only); a second slynxmail just hands the
  * link over and is gone, so your mailboxes are never logged into twice. */
-static void sock_path(char *out, size_t n)
-{
-    const char *run = getenv("XDG_RUNTIME_DIR");
-    if (run && *run)
-        snprintf(out, n, "%s/slynxmail.sock", run);
-    else
-        snprintf(out, n, "/tmp/slynxmail-%u.sock", (unsigned) getuid());
-}
-
-static int hand_over(const char *what)     /* 1: the running one has it */
-{
-    struct sockaddr_un a = { .sun_family = AF_UNIX };
-    sock_path(a.sun_path, sizeof a.sun_path);
-    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    if (fd < 0)
-        return 0;
-    int ok = connect(fd, (struct sockaddr *) &a, sizeof a) == 0;
-    if (ok) {
-        size_t k = strlen(what);
-        ok = write(fd, what, k) == (ssize_t) k && write(fd, "\n", 1) == 1;
-    }
-    close(fd);
-    return ok;
-}
-
 static void open_line(const char *line)
 {
     if (!strncasecmp(line, "mailto:", 7) && M.na)
         compose_mailto(box_for_new(), line);
 }
 
-static void sock_ready(SxApp *app, void *data)
+static void asked(char *line)               /* by a second slynxmail */
 {
-    (void) app;
-    int lfd = (int) (intptr_t) data;
-    int fd = accept4(lfd, NULL, NULL, SOCK_CLOEXEC);
-    if (fd < 0)
-        return;
-    struct timeval tv = { 1, 0 };                   /* a line, at once; never waited for long */
-    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
-    static char line[70000];
-    size_t got = 0;
-    ssize_t k;
-    while (got + 1 < sizeof line && (k = read(fd, line + got, sizeof line - 1 - got)) > 0)
-        got += (size_t) k;
-    close(fd);
-    line[got] = 0;
-    char *nl = strchr(line, '\n');
-    if (nl)
-        *nl = 0;
-    if (*line)
-        open_line(line);
-}
-
-static void listen_for_opens(void)
-{
-    struct sockaddr_un a = { .sun_family = AF_UNIX };
-    sock_path(a.sun_path, sizeof a.sun_path);
-    int probe = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    if (probe >= 0 && connect(probe, (struct sockaddr *) &a, sizeof a) == 0) {
-        close(probe);                   /* another slynxmail listens: it keeps doing it */
-        return;
-    }
-    if (probe >= 0)
-        close(probe);
-    unlink(a.sun_path);                 /* one left behind */
-    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    if (fd < 0)
-        return;
-    if (bind(fd, (struct sockaddr *) &a, sizeof a) || listen(fd, 4) || !sx_watch(M.app, fd, sock_ready, (void *) (intptr_t) fd))
-        close(fd);
+    open_line(line);
 }
 
 int main(int argc, char **argv)
@@ -3370,7 +3312,7 @@ int main(int argc, char **argv)
     }
     const char *open_this = NULL;
     if (argc > 1 && !strncasecmp(argv[1], "mailto:", 7)) {     /* a link: to the slynxmail that runs */
-        if (hand_over(argv[1]))
+        if (sx_one_ask("slynxmail", argv[1]))
             return 0;
         open_this = argv[1];
     }
@@ -3490,7 +3432,7 @@ int main(int argc, char **argv)
         start(i);
     status();
     sx_window_focus(M.win, M.list);
-    listen_for_opens();
+    sx_one_listen(M.app, "slynxmail", asked);
     if (open_this)
         open_line(open_this);
     sx_main(a);

@@ -970,7 +970,7 @@ static void on_save_as(SxWidget *w, void *d)
 
 /* ---- a voice as one file: Export… and Import… ----
  * <name>.voice.zip (a zip; millerSX knows the ending: its icon, a double click imports it here) with
- * <name>/clip.wav (a WAV of 15 to 30 s, 5 MB at most) and <name>/voice.txt (its source,
+ * <name>/clip.wav (a WAV of 5 to 30 s, 5 MB at most) and <name>/voice.txt (its source,
  * words and a [section] of settings per model): what AIcoveSX's persona export carries as
  * Name/voice/, which Import takes too. Export only with "my own or a made-up voice" ticked. Import:
  * unzipped into a folder of its own (unzip refuses names that climb out), only plain files taken
@@ -1006,7 +1006,7 @@ static int plain_file(const char *path, long long *size)  /* a plain file, not a
     return 1;
 }
 
-/* a clip fit to pass on: a plain WAV file of 15 to 30 s, 5 MB at most; why not into msg */
+/* a clip fit to pass on: a plain WAV file of 5 to 30 s, 5 MB at most; why not into msg */
 static int clip_fits(const char *clip, char *msg, size_t n)
 {
     long long size;

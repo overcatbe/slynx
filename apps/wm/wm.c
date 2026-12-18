@@ -1144,6 +1144,39 @@ static void go_desk(int d)
                                          * (open while you pick a workspace) stays on top */
 }
 
+/* the active window isn't shown (closed, moved to another workspace): the one used last on this one is
+ * active then, or none; never one you can't see, where the keys would go (SCerovec) */
+static void focus_here(void)
+{
+    if (FOCUS && on_this_desk(FOCUS) && !FOCUS->minimized && !FOCUS->behind)
+        return;
+    Client *n = NULL;
+    for (Client *o = CLIENTS; o && !n; o = o->next)
+        if (on_this_desk(o) && !o->minimized && !o->behind)
+            n = o;
+    if (!n && !FOCUS)
+        return;
+    FOCUS = NULL;
+    focus(n);
+}
+
+/* c the one used last on its own workspace (not the one shown): on top and active when you go there */
+static void first_there(Client *c)
+{
+    Client **pp = &CLIENTS;
+    while (*pp && *pp != c)
+        pp = &(*pp)->next;
+    if (!*pp)
+        return;
+    *pp = c->next;
+    for (pp = &CLIENTS; *pp && (*pp)->desk != c->desk;)
+        pp = &(*pp)->next;
+    c->next = *pp;
+    *pp = c;
+    update_client_list();
+    raise_client(c);
+}
+
 static void move_to_desk(Client *c, int d)
 {
     if (!c || d < -1 || d >= N_DESKS)   /* -1: on every workspace (a window's menu, a pager) */
@@ -1155,6 +1188,7 @@ static void move_to_desk(Client *c, int d)
     if (d >= 0 && tiling_zones(d) && !c->loose && !c->fullscreen && c->zone < 0)
         zone_join(c, zone_pick(c, d, mon_of(c)));  /* a template workspace: no floating there */
     show_desk();
+    focus_here();
 }
 
 /* how many there are (the setting; fewer: the windows of those gone come to the last one left) */
@@ -1174,6 +1208,7 @@ static void set_n_desks(int n)
     if (CUR_DESK >= N_DESKS)
         CUR_DESK = N_DESKS - 1;
     show_desk();
+    focus_here();
     publish_desks();
 }
 
@@ -2014,10 +2049,14 @@ static void unmanage(Client *c, int destroyed)
     Client *front = c->zone >= 0 ? zone_refill(c->desk, c->zone) : NULL;   /* its stack's next */
     if (FOCUS == c) {
         FOCUS = NULL;
-        Client *n = front && !c->behind ? front : CLIENTS;   /* else the one used before it */
-        focus(n);
-        if (n)
-            raise_client(n);
+        if (front && !c->behind && on_this_desk(front))
+            focus(front);
+        else
+            focus_here();               /* else the one used before it, of those shown */
+        if (FOCUS)
+            raise_client(FOCUS);
+        else
+            focus(NULL);
     }
     int had_note = c->fx_note >= 0;
     free(c);
@@ -2527,8 +2566,12 @@ static void on_client_message(XClientMessageEvent *e)
             restore(c);
             if (c->behind)
                 zone_front(c);
-            focus(c);
-            raise_client(c);
+            if (on_this_desk(c)) {
+                focus(c);
+                raise_client(c);
+            } else {                    /* on another workspace: the keys stay with what you see */
+                first_there(c);
+            }
         }
     } else if (e->message_type == AT[WM_CHANGE] && e->data.l[0] == IconicState) {
         minimize(c);                    /* the program asks (ICCCM) */
@@ -3974,10 +4017,6 @@ int main(int argc, char **argv)
     A = sx_open();
     if (!A)
         return 1;
-    /* TEMPORARY (2026-12-11): what the themes still carry of the terminal moves to its own files,
-     * then your themes go into the new format; both go once everybody has it */
-    sx_term_settings_from_theme(A);
-    sx_themes_tidy();
     D = A->dpy;
     ROOT = A->root;
     signal(SIGCHLD, SIG_IGN);           /* programs we start are not our children to wait for */

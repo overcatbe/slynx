@@ -16,7 +16,7 @@
  *   a folder       a gallery of its files, a moment after it was picked: thumbnails of what has a
  *                  picture (from the shared cache, made in the background when missing), the
  *                  type's icon for the rest, the name under each. The wheel scrolls it, a click
- *                  marks one, a double click goes to it in the columns. A folder whose view is
+ *                  marks one, a double click opens it as in its column. A folder whose view is
  *                  Details (Show "…" → View) lists its files instead, one row each: name, size,
  *                  type, modified, permissions, owner; a click on a header sorts the folder.
  *   the details    at the bottom: size, modified, permissions, owner, type, where a link points
@@ -1610,6 +1610,20 @@ static int scroll(SxWidget *w, int x, int y, int dir)
     return p->top != was || dir > 0;
 }
 
+/* a tile's double click (or Enter), as in its column: a folder is gone to, a file opens in its
+ * program (questions included); a single click already marks it in its column */
+static void open_tile(Prev *p, int i)
+{
+    char full[PATH_MAX];
+    struct stat st;
+    if (!join(full, sizeof full, p->path, p->tile[i].name))
+        return;
+    if (!stat(full, &st) && S_ISDIR(st.st_mode))
+        files_go(full);
+    else
+        files_open_path(full);
+}
+
 static void press(SxWidget *w, int x, int y, int button)
 {
     Prev *p = (Prev *) w;
@@ -1717,11 +1731,8 @@ static void press(SxWidget *w, int x, int y, int button)
     p->last_tile = twice ? -1 : i;
     p->sel = i;
     sx_widget_redraw(w);
-    if (twice) {                    /* there, in the columns */
-        char full[PATH_MAX];
-        if (join(full, sizeof full, p->path, p->tile[i].name))
-            files_go(full);
-    }
+    if (twice)
+        open_tile(p, i);
 }
 
 /* the tiles a drag or a key acts on: the marked ones if this is among them, else this one */
@@ -1839,9 +1850,7 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
         return 1;
     }
     if ((ks == XK_Return || ks == XK_KP_Enter) && !(state & Mod1Mask) && p->sel >= 0) {
-        char full[PATH_MAX];            /* there, in the columns */
-        if (join(full, sizeof full, p->path, p->tile[p->sel].name))
-            files_go(full);
+        open_tile(p, p->sel);
         return 1;
     }
     if (p->sel >= 0 && p->sel < p->n_tile) {

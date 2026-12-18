@@ -54,10 +54,10 @@ Every slynx program starts with **slynx**. Two forms:
 
 - **Programs a user opens** are one word: slynxsys, slynxterm, slynxedit, slynxmail, slynxcal,
   slynxsvg, slynxview, slynxshot, slynxdisk, slynxvault, slynxtraffic, slynxcontrol, slynxnav,
-  slynxbar, slynxlock, slynxnote, slynxclip, slynxhandle. The file manager, millerSX, and the AI,
+  slynxbar, slynxlock, slynxnote, slynxclip, slynxhandle, slynxkbd, slynxsaver, slynxmedia, slynxvoice. The file manager, millerSX, and the AI,
   AIcoveSX, are the exceptions.
-- **Background components** carry a hyphen: slynx-wm, slynx-keyring, slynx-power, slynx-guardd,
-  slynx-roothelper, slynx-mount.
+- **Background components and helpers** carry a hyphen: slynx-wm, slynx-keyring, slynx-power, slynx-guardd,
+  slynx-roothelper, slynx-mount, slynx-btsend.
 
 ## One theme for every program
 
@@ -67,12 +67,12 @@ For the others, slynx writes their native formats:
 | Programs | Mechanism |
 | --- | --- |
 | slynx programs, slynx-wm | read the theme file directly |
-| GTK 3 (Firefox, Thunderbird, GIMP …) | `~/.config/gtk-3.0/settings.ini` and a generated block in `gtk.css` |
+| GTK 3 (Firefox, Thunderbird, GIMP …) | a generated block in `~/.config/gtk-3.0/gtk.css` |
 | GTK 4 | a generated block in `~/.config/gtk-4.0/gtk.css` (partly honoured) |
-| live changes | XSETTINGS, served by slynx-wm |
+| theme name, icons, font in GTK programs, live | XSETTINGS, served by slynx-wm |
 | Qt | the colour scheme in `kdeglobals` |
 | fonts for every program | a user fontconfig file |
-| classic X11 programs (xterm, xpdf, Motif) | `~/.Xresources` |
+| X programs that draw with Xft | `Xft.*` X resources, set with xrdb |
 
 GTK programs take colours, font, icons and cursor from slynx; widget shapes come from a plain
 base GTK theme.
@@ -83,16 +83,17 @@ Complete and in daily use:
 - **libslynx**: the toolkit, with input methods (dead keys, compose), touch input, HiDPI scaling
   and translations
 - **the desktop**: slynx-wm with its compositor and workspaces, slynxbar, slynxcontrol,
-  slynxnav, slynxnote with the system tray, slynxclip, slynxlock, slynx-power, slynxhandle
+  slynxnav, slynxnote with the system tray, slynxclip, slynxlock, slynx-power, slynxhandle,
+  slynxsaver, slynxkbd
 - **slynxsys**: all settings, the theme bridges, and the system, network, security, server and
   AI pages
 - **security**: slynx-roothelper with polkit, the firewall and traffic guard, slynx-keyring, SSH
   access with keys or a time-based one-time code
 - **programs**: millerSX, slynxterm, slynxedit, slynxmail, slynxcal, slynxview, slynxshot, slynxsvg,
-  slynxdisk, slynxvault, slynx-mount, and AIcoveSX (chat, pictures, speech-to-text with Listen)
+  slynxdisk, slynxvault, slynxmedia, slynxvoice, slynx-mount, slynx-btsend, and AIcoveSX (chat, pictures,
+  voice, speech-to-text with Listen)
 
 Planned:
-- an on-screen keyboard for touch screens
 - testing on more machines: other distributions, NVIDIA graphics
 
 ## The elements
@@ -148,7 +149,7 @@ The window manager frames every window, drawn from the same theme.
   window's button on a bar (beside the bar), or Alt+Space.
 - Close asks the program first (`WM_DELETE_WINDOW`); programs that cannot be asked are closed.
 - Click to focus; Alt+Tab returns to the previous window, Alt+F4 closes.
-- Workspaces (one to four), fullscreen (`_NET_WM_STATE_FULLSCREEN`), reserved space for docks
+- Workspaces (one to eight), fullscreen (`_NET_WM_STATE_FULLSCREEN`), reserved space for docks
   (`_NET_WM_STRUT`), optional edge snapping.
 - No frame for docks, splash screens, notifications, menus, and windows that request none
   (Motif hints).
@@ -161,7 +162,7 @@ picture; slynx-wm assembles the screen (desktop, then windows from bottom to top
 blended, shaped ones clipped) and Present shows it at the next vertical blank. Two back buffers
 alternate, each redrawing only what changed since it was last shown. If Present fails, the
 compositor reports it and continues without vsync rather than freezing. Shadows and fades are
-optional (Appearance → Screen). Fullscreen windows that cover the screen, or that request it with
+optional (Appearance → Edit). Fullscreen windows that cover the screen, or that request it with
 `_NET_WM_BYPASS_COMPOSITOR`, are shown directly, so games run uncomposited. If another compositor
 is already running, slynx-wm does not composite and says why.
 

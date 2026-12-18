@@ -114,7 +114,7 @@ The freedesktop Icon Naming Specification, so programs find them: `apps/slynxter
 Letters for programs without an icon of their own: `letters/a.svg` … `letters/z.svg`,
 `letters/0.svg` … `letters/9.svg`.
 
-**Only slynx icons** (Appearance → Theme, `icons-ours-only`): the tray and the title bars show
+**Only slynx icons** (Appearance → Edit → Icons → slynx only, `icons-ours-only`): the tray and the title bars show
 only icons from this theme, never a program's own picture or another theme; a program without
 one shows its letter. Icons are read again when the theme changes (they take its colours as
 they're read).

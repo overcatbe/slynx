@@ -47,7 +47,7 @@ that plays it changes with it.
 | --- | --- | --- |
 | `background` | `#1d1f24` | the window |
 | `surface` | `#26282e` | things on it: fields, buttons, cards |
-| `sidebar` | `#16181c` | the sidebar |
+| `background-dark` | `#16181c` | sidebars, the editor |
 | `desktop` | `$background` | the desktop behind all windows (slynx-wm paints it) |
 | `theme-mode` | `custom` | `auto`: slynxsys works out every colour above from the next three (and writes them); `custom`: as set |
 | `theme-tone` | `dark` | `dark` or `light` (automatic) |
@@ -60,8 +60,8 @@ that plays it changes with it.
 | `theme-about` | (empty) | one line about it: text only, 80 characters at most (slynxsys' dice writes one from the theme) |
 | `gtk-theme` | (empty) | the GTK theme for GTK programs' shapes (Breeze-Dark, Greybird …); empty: Adwaita, dark or light as `background` is. Their colours come from this theme either way |
 | `desktop-mode` | `color` | `color`, or `gradient`: from `desktop` to `desktop-to` |
-| `desktop-to` | `$sidebar` | the gradient's other end |
-| `desktop-direction` | `vertical` | the gradient's angle in degrees, as CSS: `0` up, `90` to the right, `180` down (`160`: a gentle diagonal); `vertical` (= 180) and `horizontal` (= 90) still read, and become the number when the theme is written clean (at login, Import, Export, Save as) |
+| `desktop-to` | `$background-dark` | the gradient's other end |
+| `desktop-direction` | `vertical` | the gradient's angle in degrees, as CSS: `0` up, `90` to the right, `180` down (`160`: a gentle diagonal); `vertical` (= 180) and `horizontal` (= 90) still read, and become the number when the theme is written clean (Import, Export, Save as) |
 | `desktop-mirror` | `off` | `on`: there and back, desktop → desktop-to → desktop |
 | `desktop-picture` | (empty) | a wallpaper over the colour or gradient: the path to a PNG, JPEG, WebP or SVG on this machine. It fills each screen, keeps its shape and is cut off evenly where it doesn't fit. A missing file leaves the colour |
 | `desktop-picture-strength` | `100` | how strongly the picture covers, 0 … 100: below 100 the colour or gradient shows through |
@@ -111,7 +111,7 @@ system's fontconfig rules (Slackware's `/etc/fonts` turns antialiasing on for ev
 other program gets them through `~/.config/fontconfig/conf.d/50-slynx.conf`
 (`apps/bridges/fontconfig.c`: fontconfig's own rules, which win over the system's, in every session,
 XFCE too; delete the file to give the drawing back to the system) and as `Xft.*` X resources
-(`apps/bridges/xft.c`). slynxsys → Desktop → Fonts sets all of this.
+(`apps/bridges/xft.c`). slynxsys → Appearance → Fonts sets all of this.
 
 ### When the theme is saved
 
@@ -135,8 +135,8 @@ dialog's settings in kdeglobals …). They hold in every session, XFCE too.
 Not in the theme: terminal is terminal. slynxterm's colours are a terminal theme of their own
 (`~/.config/slynx/terminal`), its opacity, copy on select and right click its own settings
 (`~/.config/slynx/term`), all in slynxsys → Programs → slynxterm. Only its font, `font-mono`, is
-yours (`~/.config/slynx/fonts`, like the other fonts). A theme's old `terminal-…` lines are moved
-there once and left out when slynxsys saves a theme.
+yours (`~/.config/slynx/fonts`, like the other fonts). A theme's old `terminal-…` lines do nothing
+and are left out when slynxsys saves a theme.
 
 ### Shape and space
 

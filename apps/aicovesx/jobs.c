@@ -20,6 +20,7 @@
  * own in the persona's chats/ (your task, its answer), so it shows in the chats window. A job that
  * runs once is paused after it ran. */
 #define _GNU_SOURCE
+#include "buf.h"
 #include "jobs.h"
 #include "notice.h"
 #include "aitools.h"
@@ -33,7 +34,6 @@
 #include "../slynxsys/llama.h"
 #include <ctype.h>
 #include <dirent.h>
-#include <stdarg.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -48,55 +48,6 @@ static const char *const DAYS[] = { "sun", "mon", "tue", "wed", "thu", "fri", "s
 #define MARK "# aicovesx"
 
 /* ---- small things ---- */
-static char *read_file(const char *path)
-{
-    FILE *f = fopen(path, "re");
-    if (!f)
-        return NULL;
-    char *s = NULL;
-    size_t n = 0;
-    ssize_t got = getdelim(&s, &n, '\0', f);
-    fclose(f);
-    if (got < 0) {
-        free(s);
-        return strdup("");
-    }
-    return s;
-}
-
-typedef struct {
-    char *s;
-    size_t len, cap;
-} Buf;
-
-static void put(Buf *b, const char *s)
-{
-    size_t n = strlen(s);
-    if (b->len + n + 1 > b->cap) {
-        size_t cap = b->cap ? b->cap : 512;
-        while (b->len + n + 1 > cap)
-            cap *= 2;
-        char *t = realloc(b->s, cap);
-        if (!t)
-            return;
-        b->s = t;
-        b->cap = cap;
-    }
-    memcpy(b->s + b->len, s, n + 1);
-    b->len += n;
-}
-
-static void putf(Buf *b, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
-static void putf(Buf *b, const char *fmt, ...)
-{
-    char line[1200];
-    va_list ap;
-    va_start(ap, fmt);
-    vsnprintf(line, sizeof line, fmt, ap);
-    va_end(ap);
-    put(b, line);
-}
-
 static void jobs_dir(const Persona *p, char *out, size_t n)
 {
     snprintf(out, n, "%s/jobs", p->dir);
@@ -139,7 +90,7 @@ static void read_state(const Persona *p, Job *j)
 {
     char path[1300];
     snprintf(path, sizeof path, "%s/jobs/%s.state", p->dir, j->id);
-    char *text = read_file(path);
+    char *text = file_text(path);
     if (!text)
         return;
     for (char *save = NULL, *line = strtok_r(text, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
@@ -163,7 +114,7 @@ int job_load(const Persona *p, const char *id, Job *j)
     memset(j, 0, sizeof *j);
     char path[1300];
     snprintf(path, sizeof path, "%s/jobs/%s.txt", p->dir, id);
-    char *text = read_file(path);
+    char *text = file_text(path);
     if (!text)
         return 0;
     snprintf(j->id, sizeof j->id, "%s", id);
@@ -201,8 +152,8 @@ int job_load(const Persona *p, const char *id, Job *j)
                 snprintf(j->model, sizeof j->model, "%s", v), used = 1;
         }
         if (!used) {
-            put(&other, sx_trim(raw));
-            put(&other, "\n");
+            buf_puts(&other, sx_trim(raw));
+            buf_puts(&other, "\n");
         }
     }
     j->task = strdup(at);
@@ -320,19 +271,19 @@ int job_save(const Persona *p, Job *j)
     char when[80];
     when_line(j, when, sizeof when);
     Buf b = { 0 };
-    putf(&b, "name: %s\nwhen: %s\npaused: %s\n", j->name, when, j->paused ? "yes" : "no");
+    buf_putf(&b, "name: %s\nwhen: %s\npaused: %s\n", j->name, when, j->paused ? "yes" : "no");
     if (j->tools) {
         char t[64];
         tools_text(j->tools, t, sizeof t);
-        putf(&b, "tools: %s\n", t);
+        buf_putf(&b, "tools: %s\n", t);
     }
     if (*j->model)
-        putf(&b, "model: %s\n", j->model);
-    put(&b, j->other ? j->other : "");
-    put(&b, "\n");
-    put(&b, j->task ? j->task : "");
+        buf_putf(&b, "model: %s\n", j->model);
+    buf_puts(&b, j->other ? j->other : "");
+    buf_puts(&b, "\n");
+    buf_puts(&b, j->task ? j->task : "");
     if (j->task && *j->task)
-        put(&b, "\n");
+        buf_puts(&b, "\n");
     char path[1300];
     snprintf(path, sizeof path, "%s/jobs/%s.txt", p->dir, j->id);
     int err = b.s ? text_write(path, b.s) : ENOMEM;
@@ -490,7 +441,7 @@ static int run(char *const argv[], const char *input, Buf *out)
     while ((got = read(o[0], buf, sizeof buf - 1)) > 0) {
         buf[got] = 0;
         if (out)
-            put(out, buf);
+            buf_puts(out, buf);
     }
     close(o[0]);
     int st = 0;
@@ -516,9 +467,9 @@ int jobs_cron_sync(char *msg, size_t n)
     const char *file = getenv("AICOVESX_CRONTAB");
     Buf old = { 0 };
     if (file && *file) {
-        char *t = read_file(file);
+        char *t = file_text(file);
         if (t) {
-            put(&old, t);
+            buf_puts(&old, t);
             free(t);
         }
     } else {
@@ -526,12 +477,12 @@ int jobs_cron_sync(char *msg, size_t n)
         run(argv, NULL, &old);      /* none yet: nothing (and a non-zero exit) */
     }
     Buf now = { 0 };
-    put(&now, "");
+    buf_puts(&now, "");
     for (char *save = NULL, *line = strtok_r(old.s ? old.s : (char[]) { 0 }, "\n", &save); line;
          line = strtok_r(NULL, "\n", &save))
         if (!strstr(line, MARK)) {  /* yours: as it is */
-            put(&now, line);
-            put(&now, "\n");
+            buf_puts(&now, line);
+            buf_puts(&now, "\n");
         }
     free(old.s);
     char exe[1024];
@@ -546,7 +497,7 @@ int jobs_cron_sync(char *msg, size_t n)
                 continue;
             char when[64];
             cron_when(&js[k], when, sizeof when);
-            putf(&now, "%s '%s' --job '%s/%s' %s %s\n", when, exe, ps[i].id, js[k].id, MARK, js[k].name);
+            buf_putf(&now, "%s '%s' --job '%s/%s' %s %s\n", when, exe, ps[i].id, js[k].id, MARK, js[k].name);
             lines++;
         }
         jobs_free(js, nj);
@@ -701,29 +652,16 @@ static int start_model(const Persona *p, const char *wanted, char *running, size
     return 0;
 }
 
-/* the chat it makes: your task, its answer, as in the chats window */
-static void put_message(Buf *b, const char *who, const char *text)
+/* a message of the chat it makes, as history_save writes them: who "you", "model" (name: the persona's)
+ * or "picture" */
+static void put_message(SxJson *messages, const char *who, const char *name, const char *text)
 {
-    putf(b, ">> %s\n", who);
-    for (const char *line = text; *line;) {
-        const char *eol = strchr(line, '\n');
-        size_t len = eol ? (size_t) (eol - line) : strlen(line);
-        if (len >= 2 && line[0] == '>' && line[1] == '>')
-            put(b, " ");
-        char part[2048];
-        while (len) {
-            size_t k = len < sizeof part - 1 ? len : sizeof part - 1;
-            memcpy(part, line, k);
-            part[k] = 0;
-            put(b, part);
-            line += k;
-            len -= k;
-        }
-        put(b, "\n");
-        line = eol ? eol + 1 : line;
-        if (!eol)
-            break;
-    }
+    SxJson *m = sx_json_new_object();
+    sx_json_set(m, "who", sx_json_new_string(who));
+    if (name)
+        sx_json_set(m, "name", sx_json_new_string(name));
+    sx_json_set(m, "text", sx_json_new_string(text));
+    sx_json_push(messages, m);
 }
 
 int job_run(const char *persona_id, const char *job_id)
@@ -917,30 +855,28 @@ int job_run(const char *persona_id, const char *job_id)
         if (!*cfile)
             history_name_new(&p, cfile);
         const char *file = cfile;
-        Buf c = { 0 };
-        char num[32], model[300];       /* "Shout 12", and the model that really answered */
-        snprintf(num, sizeof num, " %d", history_next_run(&p, j.name));
+        char *title = NULL, model[300];     /* "Shout 12", and the model that really answered */
+        if (asprintf(&title, "%s %d", j.name, history_next_run(&p, j.name)) < 0)
+            title = NULL;
         history_model_name(running, model, sizeof model);
-        put(&c, "title: ");
-        put(&c, j.name);
-        put(&c, num);
-        put(&c, "\nmodel: ");
-        put(&c, model);
-        put(&c, "\n\n");
-        put_message(&c, "you", j.task);
-        put(&c, "\n");
-        put_message(&c, p.name, answer);
-        for (int k = 0; k < n_pics; k++) {
-            put(&c, "\n");
-            put_message(&c, "picture", pics[k]);
-        }
+        SxJson *c = sx_json_new_object(), *ms = sx_json_new_array();
+        sx_json_set(c, "title", sx_json_new_string(title ? title : j.name));
+        sx_json_set(c, "model", sx_json_new_string(model));
+        put_message(ms, "you", NULL, j.task);
+        put_message(ms, "model", p.name, answer);
+        for (int k = 0; k < n_pics; k++)
+            put_message(ms, "picture", NULL, pics[k]);
+        sx_json_set(c, "messages", ms);
+        char *text = sx_json_write(c, 1);
+        sx_json_free(c);
+        free(title);
         char path[1300];
         snprintf(path, sizeof path, "%s/chats/%s", p.dir, file);
-        if (c.s && text_write(path, c.s) == 0)
+        if (text && text_write(path, text) == 0)
             snprintf(j.last_result, sizeof j.last_result, "%s", file);
         else
             snprintf(j.last_error, sizeof j.last_error, "%s", _("Couldn't save the answer"));
-        free(c.s);
+        free(text);
         free(answer);
     } else {
         snprintf(j.last_error, sizeof j.last_error, "%.299s", err);

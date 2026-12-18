@@ -3,7 +3,7 @@
 /* A persona's voices, one folder each in its folder: <persona>/voices (it may have several; persona.txt
  * names the one it speaks with, "voice: Wizard"):
  *
- *   <name>/clip.wav     the voice to speak in: 15 to 30 s, mono, 16-bit (made by ffmpeg in the Voices
+ *   <name>/clip.wav     the voice to speak in: 5 to 30 s, mono, 16-bit (made by ffmpeg in the Voices
  *                       window, from a file or a recording)
  *   <name>/voice.txt    mood: warm, a bit amused     before every saying, in brackets
  *                       source: own voice            whose it is (required)
@@ -23,9 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
-#include <sys/socket.h>
 #include <sys/stat.h>
-#include <sys/un.h>
 #include <unistd.h>
 
 void voices_dir(const char *pdir, char *out, size_t n)
@@ -339,28 +337,10 @@ void voice_persona_follows(const char *pdir, const char *was, const char *now)
     persona_free(&p);
 }
 
-void voices_sock_path(char *out, size_t n)
-{
-    const char *run = getenv("XDG_RUNTIME_DIR");
-    if (run && *run)
-        snprintf(out, n, "%s/aicovesx.sock", run);
-    else
-        snprintf(out, n, "/tmp/aicovesx-%u.sock", (unsigned) getuid());
-}
-
 void voices_tell_aicovesx(const char *pdir, const char *was, const char *now)
 {
-    struct sockaddr_un a = { .sun_family = AF_UNIX };
-    voices_sock_path(a.sun_path, sizeof a.sun_path);
-    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    if (fd < 0)
-        return;
     char line[1400];
-    int k = snprintf(line, sizeof line, "voice\t%s\t%s\t%s\n", pdir, was, now);
-    if (connect(fd, (struct sockaddr *) &a, sizeof a) == 0 && k > 0 && (size_t) k < sizeof line &&
-        write(fd, line, (size_t) k) != k) {
-        /* nobody listening, or it went: AIcoveSX reads the folders anew when it starts */
-    }
-    close(fd);
+    if (sx_fits(line, "voice\t%s\t%s\t%s", pdir, was, now))
+        sx_one_ask("aicovesx", line);   /* nobody listening: AIcoveSX reads the folders anew when it starts */
 }
 
