@@ -21,6 +21,10 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.4.2:**
+> - **Drag and drop you can see**: a picture of what you carry beside the pointer, and millerSX frames the folder it will land in
+> - **Questions stay with their program**: above it, with the keys, and on top of everything when they have no window of their own
+>
 > **New in 0.4.1:**
 > - **Bluetooth on the bar**: on or off, your devices with a switch each, and files to your phone; at login, Bluetooth off and the screen at a brightness you choose, if you want
 > - **slynxmedia**: pictures, text, masks, turning, movement over time, blends you drag to length, and Tone… for the sound

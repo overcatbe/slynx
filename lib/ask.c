@@ -11,6 +11,7 @@
  *                     question whose first button isn't Cancel, "Skip" in Put back)
  *   answer(button, text, ticked, data)    once; text "" without a field */
 #include "slynx.h"
+#include <X11/Xatom.h>
 #include <X11/Xutil.h>
 #include <X11/keysym.h>
 #include <stdlib.h>
@@ -162,9 +163,22 @@ SxWindow *sx_ask_full(SxApp *app, SxWindow *parent, const char *title, const cha
         w = 420;
     if (strlen(text) > 160 && w < 520)  /* a long explanation reads better a little wider */
         w = 520;
-    q->win = sx_window_new(app, title, w, h, 320, h - 20, NULL, NULL, q);
+    q->win = sx_window_new_hidden(app, title, w, h, 320, h - 20, NULL, NULL, q);
+    if (!q->win) {
+        free(q);
+        return NULL;
+    }
+    /* said before it shows, so the window manager knows it at once: a dialog, the program can't go
+     * on without it (over its window, or over everything when it has none), and whose it is */
     if (parent)
         XSetTransientForHint(app->dpy, q->win->win, parent->win);
+    Atom dialog = XInternAtom(app->dpy, "_NET_WM_WINDOW_TYPE_DIALOG", False);
+    Atom modal = XInternAtom(app->dpy, "_NET_WM_STATE_MODAL", False);
+    XChangeProperty(app->dpy, q->win->win, XInternAtom(app->dpy, "_NET_WM_WINDOW_TYPE", False), XA_ATOM, 32,
+                    PropModeReplace, (unsigned char *) &dialog, 1);
+    XChangeProperty(app->dpy, q->win->win, XInternAtom(app->dpy, "_NET_WM_STATE", False), XA_ATOM, 32,
+                    PropModeReplace, (unsigned char *) &modal, 1);
+    XMapWindow(app->dpy, q->win->win);
     q->para = sx_para_new(q->win, text, SX_LABEL_NORMAL);
     if (o->value) {
         q->entry = sx_entry_new(q->win, o->value, "");

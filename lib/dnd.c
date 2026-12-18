@@ -25,6 +25,7 @@
 #include <X11/extensions/Xcomposite.h>
 #include <X11/keysym.h>
 #include <sys/select.h>
+#include <sys/stat.h>
 #include <sys/time.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -348,6 +349,104 @@ static Atom action_of(unsigned state)
     return state & (Mod1Mask | Button3Mask) ? ASK : ctrl && shift ? LINK : shift ? MOVE : COPY;
 }
 
+/* ---- what's carried, beside the pointer: a picture's thumbnail or the file's icon, its name, and
+ * "+2" when more go along. A bubble (takes neither mouse nor keyboard), skipped when looking for
+ * the target, a little below and right of the pointer (left or above it near the monitor's edge) ---- */
+static struct {
+    SxWindow *bubble;
+    SxImage *pic;
+    char name[96];
+    int more;
+} CARRY;
+
+static void carry_paint(SxWindow *w, SxCanvas *c, void *data)
+{
+    (void) data;
+    SxApp *a = w->app;
+    SxTheme *t = &a->theme;
+    sx_rrect_border(c, &t->sidebar, &t->accent, 0, 0, w->w, w->h, sx_px(a, t->radius), sx_px(a, 1));
+    int pad = sx_px(a, 6), box = w->h - 2 * pad;
+    if (CARRY.pic)
+        sx_image_draw(c, CARRY.pic, pad, pad, box, box);
+    int x = pad + (CARRY.pic ? box + pad : 0);
+    sx_text(c, a->font, &t->fg, x, (w->h - sx_font_height(a->font)) / 2, CARRY.name);
+    if (CARRY.more) {
+        XftFont *sf = a->font_small ? a->font_small : a->font;
+        char m[16];
+        snprintf(m, sizeof m, "+%d", CARRY.more);
+        int mw = sx_text_width(a, sf, m) + 2 * pad, mh = sx_font_height(sf) + pad / 2;
+        int mx = w->w - pad - mw, my = (w->h - mh) / 2;
+        sx_rrect(c, &t->accent, mx, my, mw, mh, mh / 2);
+        sx_text(c, sf, &t->accent_text, mx + pad, my + pad / 4, m);
+    }
+}
+
+static void carry_place(SxApp *a, int rx, int ry, int *x, int *y)
+{
+    int ax, ay, aw, ah, bw = CARRY.bubble->w, bh = CARRY.bubble->h;
+    *x = rx + sx_px(a, 16), *y = ry + sx_px(a, 16);
+    sx_screen_area(a, rx, ry, &ax, &ay, &aw, &ah);
+    if (*x + bw > ax + aw)
+        *x = rx - sx_px(a, 16) - bw;
+    if (*y + bh > ay + ah)
+        *y = ry - sx_px(a, 16) - bh;
+}
+
+static void carry_start(SxApp *a, char *const *paths, int n)
+{
+    memset(&CARRY, 0, sizeof CARRY);
+    const char *path = paths[0], *base = strrchr(path, '/');
+    base = base && base[1] ? base + 1 : path;
+    int box = sx_px(a, 40);
+    struct stat st;
+    int isdir = stat(path, &st) == 0 && S_ISDIR(st.st_mode);
+    /* a picture we read ourselves, not a huge one (read at drag time, the pointer waits for it) */
+    if (!isdir && sx_pic_is_picture(path) && st.st_size < 64L * 1024 * 1024)
+        CARRY.pic = sx_pic_load(a, path, box);
+    if (!CARRY.pic)
+        CARRY.pic = sx_icon_load(a, sx_icon_for_file(path, isdir), sx_px(a, 32));
+    CARRY.more = n - 1;
+    int pad = sx_px(a, 6), room = sx_px(a, 220);
+    sx_text_fit(a, a->font, base, room, CARRY.name, sizeof CARRY.name);
+    XftFont *sf = a->font_small ? a->font_small : a->font;
+    char m[16];
+    snprintf(m, sizeof m, "+%d", CARRY.more);
+    int bw = pad + (CARRY.pic ? box + pad : 0) + sx_text_width(a, a->font, CARRY.name) + pad +
+             (CARRY.more ? sx_text_width(a, sf, m) + 3 * pad : 0);
+    int bh = box + 2 * pad;
+    Window r, ch;
+    int rx = 0, ry = 0, wx, wy;
+    unsigned mask;
+    XQueryPointer(a->dpy, a->root, &r, &ch, &rx, &ry, &wx, &wy, &mask);
+    CARRY.bubble = sx_bubble_new(a, rx + sx_px(a, 16), ry + sx_px(a, 16), bw, bh, carry_paint, NULL, NULL);
+    if (CARRY.bubble) {
+        int x, y;
+        carry_place(a, rx, ry, &x, &y);
+        XMoveWindow(a->dpy, CARRY.bubble->win, x, y);
+        sx_window_flush(CARRY.bubble);
+    }
+}
+
+static void carry_move(SxApp *a, int rx, int ry)
+{
+    if (!CARRY.bubble)
+        return;
+    int x, y;
+    carry_place(a, rx, ry, &x, &y);
+    XMoveWindow(a->dpy, CARRY.bubble->win, x, y);
+}
+
+static void carry_end(SxApp *a)
+{
+    if (CARRY.bubble) {
+        XUnmapWindow(a->dpy, CARRY.bubble->win);   /* gone at once; freed after this event */
+        sx_window_close(CARRY.bubble);
+    }
+    if (CARRY.pic)
+        sx_image_free(CARRY.pic);
+    memset(&CARRY, 0, sizeof CARRY);
+}
+
 int sx_drag_files(SxWindow *w, char *const *paths, int n)
 {
     SxApp *app = w->app;
@@ -365,6 +464,7 @@ int sx_drag_files(SxWindow *w, char *const *paths, int n)
     XGrabPointer(d, src, False, ButtonReleaseMask | PointerMotionMask, GrabModeAsync, GrabModeAsync, None, hand,
                  CurrentTime);
     XGrabKeyboard(d, src, False, GrabModeAsync, GrabModeAsync, CurrentTime);
+    carry_start(app, paths, n);
     Window target = None;
     int version = 0, accepted = 0, dropped = 0, done = 0, took = 0;
     unsigned last_state = 0;
@@ -409,7 +509,8 @@ int sx_drag_files(SxWindow *w, char *const *paths, int n)
             int rx = ev.xmotion.x_root, ry = ev.xmotion.y_root, ver = 0;
             last_state = ev.xmotion.state;
             last_rx = rx, last_ry = ry;
-            Window t = target_at(d, app->root, None, rx, ry, &ver);
+            carry_move(app, rx, ry);
+            Window t = target_at(d, app->root, CARRY.bubble ? CARRY.bubble->win : None, rx, ry, &ver);
             if (t != target) {
                 if (target)
                     tell(d, target, src, LEAVE, 0, 0, 0, 0);
@@ -437,6 +538,7 @@ int sx_drag_files(SxWindow *w, char *const *paths, int n)
             }
             XUngrabPointer(d, CurrentTime);
             XUngrabKeyboard(d, CurrentTime);
+            carry_end(app);             /* let go: the picture goes with the button */
             break;
         case KeyPress:
             if (XLookupKeysym(&ev.xkey, 0) == XK_Escape && !dropped) {
@@ -484,6 +586,8 @@ int sx_drag_files(SxWindow *w, char *const *paths, int n)
             for (int i = 0; i < app->n_windows; i++)
                 if (app->windows[i]->win == ev.xany.window) {
                     sx_window_event(app->windows[i], &ev);
+                    if (app->windows[i] == CARRY.bubble)
+                        sx_window_flush(CARRY.bubble);   /* our main loop doesn't run meanwhile */
                     break;
                 }
             break;
@@ -491,6 +595,7 @@ int sx_drag_files(SxWindow *w, char *const *paths, int n)
     }
     XUngrabPointer(d, CurrentTime);
     XUngrabKeyboard(d, CurrentTime);
+    carry_end(app);
     XFreeCursor(d, hand);
     XFlush(d);
     free(list);

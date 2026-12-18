@@ -270,6 +270,14 @@ static struct {
 static void held_clear(void);
 static void hold(Col *c, int row);
 static int DRAG_FROM = -1;              /* the column a drag from this window started in, -1: none */
+static char *const *DRAGGING;           /* what a drag from this window carries (DRAG_FROM >= 0) */
+static int NDRAGGING;
+/* where files dragged over us would land, framed in the accent: a folder's row (row), or the column's
+ * folder (row -1); col NULL: nowhere */
+static struct {
+    void *col;
+    int row;
+} DROPHL = { NULL, -1 };
 
 /* ---- paths ---- */
 static void join(char *out, size_t n, const char *dir, const char *name)
@@ -795,6 +803,18 @@ static XftFont *italic_font(SxApp *a)
     return f ? f : a->font;
 }
 
+/* the drop's place: a frame in the accent, 2 px, inside the box (on the picked row's accent: in its
+ * text colour, else it wouldn't show) */
+static void drop_frame(SxCanvas *cv, SxApp *a, int x, int y, int w, int h, int on_accent)
+{
+    const XftColor *ac = on_accent ? &a->theme.accent_text : &a->theme.accent;
+    int b = sx_px(a, 2) > 1 ? sx_px(a, 2) : 2;
+    sx_fill(cv, ac, x, y, w, b);
+    sx_fill(cv, ac, x, y + h - b, w, b);
+    sx_fill(cv, ac, x, y, b, h);
+    sx_fill(cv, ac, x + w - b, y, b, h);
+}
+
 static void col_paint(SxWidget *w, SxCanvas *cv)
 {
     Col *c = (Col *) w;
@@ -810,6 +830,8 @@ static void col_paint(SxWidget *w, SxCanvas *cv)
         sx_text(cv, a->font, &t->dim, w->x + pad, w->y + sx_px(a, a->theme.spacing),
                 /* TRANSLATORS: shown in a column whose folder has nothing in it */
                 strcmp(c->path, TRASH_COL) && access(c->path, R_OK | X_OK) ? _("No permission") : _("Empty"));
+        if (DROPHL.col == c)
+            drop_frame(cv, a, w->x, w->y, w->w - 1, w->h, 0);
         sx_canvas_unclip(cv);
         return;
     }
@@ -938,7 +960,11 @@ static void col_paint(SxWidget *w, SxCanvas *cv)
                         ty, "⇅");
             }
         }
+        if (DROPHL.col == c && DROPHL.row == i)
+            drop_frame(cv, a, w->x, y, w->w - 1, rh, i == c->sel && active);
     }
+    if (DROPHL.col == c && DROPHL.row < 0)
+        drop_frame(cv, a, w->x, w->y, w->w - 1, w->h, 0);
     if (bar) {                              /* the thumb: a thin rounded line */
         int ty, th, tw = sx_px(a, 5);
         vbar_thumb(c, &ty, &th);
@@ -1929,17 +1955,21 @@ static void col_drag(SxWidget *w, int x, int y)
             hold(c, c->press_row);
             char *one[1] = { HELD.path };
             DRAG_FROM = col_index(c);
+            DRAGGING = one, NDRAGGING = 1;
             sx_drag_files(M.win, one, 1);   /* till it is dropped (or Escape) */
             DRAG_FROM = -1;
+            DRAGGING = NULL, NDRAGGING = 0;
             held_clear();
             return;
         }
         char **v;
         int n = files_selected_paths(&v);
         DRAG_FROM = col_index(c);
+        DRAGGING = v, NDRAGGING = n;
         if (n > 0)
             sx_drag_files(M.win, v, n);
         DRAG_FROM = -1;
+        DRAGGING = NULL, NDRAGGING = 0;
         files_free_paths(v, n);
         return;
     }
@@ -3745,10 +3775,63 @@ static struct {
     struct timeval since;
 } SPRING;
 
+static void drop_mark(void *col, int row)
+{
+    if (DROPHL.col == col && DROPHL.row == row)
+        return;
+    DROPHL.col = col, DROPHL.row = row;
+    sx_window_redraw(M.win);
+    sx_window_flush(M.win);             /* seen now: inside our own drag nothing else paints */
+}
+
+static int dragged(const char *path)
+{
+    for (int i = 0; i < NDRAGGING; i++)
+        if (!strcmp(DRAGGING[i], path))
+            return 1;
+    return 0;
+}
+
+/* where a drop at x, y would go, as dropped() decides it: a folder's row, else the column's folder;
+ * the trash column as a whole; nowhere in Computer, or onto a dragged folder itself */
+static void drop_target(int x, int y)
+{
+    for (int i = 0; i < M.n; i++) {
+        Col *c = M.col[i];
+        SxWidget *cw = &c->base;
+        if (!cw->visible || x < cw->x || x >= cw->x + cw->w || y < cw->y || y >= cw->y + cw->h)
+            continue;
+        if (!*c->path) {
+            drop_mark(NULL, -1);
+            return;
+        }
+        if (!strcmp(c->path, TRASH_COL)) {
+            drop_mark(c, -1);
+            return;
+        }
+        int row = c->top + (y - cw->y - bar_h(c)) / row_h(M.app);
+        if (y - cw->y >= bar_h(c) && row >= 0 && row < c->n && c->e[row].dir) {
+            char p[PATH_MAX];
+            join(p, sizeof p, c->path, c->e[row].name);
+            drop_mark(dragged(p) ? NULL : c, dragged(p) ? -1 : row);
+            return;
+        }
+        drop_mark(c, -1);
+        return;
+    }
+    drop_mark(NULL, -1);
+}
+
 static void drop_over(SxWindow *win, int x, int y, int gone, void *data)
 {
     (void) win; (void) data;
-    if (gone || !unleashed()) {
+    if (gone) {
+        SPRING.col = NULL;
+        drop_mark(NULL, -1);
+        return;
+    }
+    drop_target(x, y);                  /* where it would land: framed */
+    if (!unleashed()) {
         SPRING.col = NULL;
         return;
     }

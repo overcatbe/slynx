@@ -51,7 +51,7 @@ enum {
     NET_TYPE_DESKTOP, NET_TYPE_SPLASH, NET_TYPE_NOTIFICATION, NET_TYPE_TOOLTIP, NET_TYPE_DROPDOWN,
     NET_TYPE_POPUP, NET_TYPE_DIALOG, NET_CLOSE, NET_EXTENTS, MOTIF_HINTS, WM_CHANGE, NET_HIDDEN, NET_WM_ICON,
     NET_STRUT, NET_STRUT_PARTIAL, NET_WORKAREA, NET_N_DESKTOPS, NET_CUR_DESKTOP, NET_WM_DESKTOP,
-    NET_DESKTOP_NAMES, NET_ABOVE, N_ATOMS
+    NET_DESKTOP_NAMES, NET_ABOVE, NET_MODAL, N_ATOMS
 };
 static const char *ATOM_NAMES[N_ATOMS] = {
     "WM_PROTOCOLS", "WM_DELETE_WINDOW", "WM_TAKE_FOCUS", "WM_STATE", "UTF8_STRING", "_NET_SUPPORTED",
@@ -62,7 +62,7 @@ static const char *ATOM_NAMES[N_ATOMS] = {
     "_NET_WM_WINDOW_TYPE_DROPDOWN_MENU", "_NET_WM_WINDOW_TYPE_POPUP_MENU", "_NET_WM_WINDOW_TYPE_DIALOG",
     "_NET_CLOSE_WINDOW", "_NET_FRAME_EXTENTS", "_MOTIF_WM_HINTS", "WM_CHANGE_STATE", "_NET_WM_STATE_HIDDEN", "_NET_WM_ICON",
     "_NET_WM_STRUT", "_NET_WM_STRUT_PARTIAL", "_NET_WORKAREA", "_NET_NUMBER_OF_DESKTOPS",
-    "_NET_CURRENT_DESKTOP", "_NET_WM_DESKTOP", "_NET_DESKTOP_NAMES", "_NET_WM_STATE_ABOVE",
+    "_NET_CURRENT_DESKTOP", "_NET_WM_DESKTOP", "_NET_DESKTOP_NAMES", "_NET_WM_STATE_ABOVE", "_NET_WM_STATE_MODAL",
 };
 static Atom AT[N_ATOMS];
 
@@ -82,6 +82,8 @@ typedef struct Client {
     int decorated, fullscreen, minimized;
     int maximized;              /* MAX_V (tall), MAX_H (wide), MAX_BOTH (maximised) or 0 */
     int above;                  /* pinned: always on top of the others (the pin, _NET_WM_STATE_ABOVE) */
+    Window owner;               /* the window it belongs to (WM_TRANSIENT_FOR: a dialog's program), None */
+    int modal;                  /* the program can't go on until it's answered (_NET_WM_STATE_MODAL) */
     int sx, sy, sw, sh;         /* where it was before maximising / fullscreen */
     int min_w, min_h;
     int ignore_unmap;           /* unmaps we caused ourselves (reparenting) */
@@ -471,7 +473,7 @@ static void update_client_list(void)
 
 static void set_net_state(Client *c)
 {
-    Atom s[5];
+    Atom s[6];
     int n = 0;
     if (c->minimized)
         s[n++] = AT[NET_HIDDEN];
@@ -483,6 +485,8 @@ static void set_net_state(Client *c)
         s[n++] = AT[NET_MAX_H];
     if (c->above)
         s[n++] = AT[NET_ABOVE];
+    if (c->modal)
+        s[n++] = AT[NET_MODAL];
     XChangeProperty(D, c->win, AT[NET_STATE], XA_ATOM, 32, PropModeReplace, (unsigned char *) s, n);
 }
 
@@ -897,18 +901,55 @@ static void remove_dock(Window w)
 }
 
 /* ---- focus and stacking ---- */
+/* whose dialog it is: the program's window it says it belongs to (WM_TRANSIENT_FOR), when we frame
+ * that one; None for the root or itself (GTK's "the whole program") */
+static void read_owner(Client *c)
+{
+    Window o = None;
+    c->owner = XGetTransientForHint(D, c->win, &o) && o != ROOT && o != c->win ? o : None;
+}
+
+static Client *owner_of(Client *c)
+{
+    Client *o = c->owner ? find(c->owner) : NULL;
+    return o && o->win == c->owner ? o : NULL;
+}
+
+/* a question that belongs to no window of ours (a tool in the background asks): over everything
+ * until it's answered, as a pinned one */
+static int on_top(Client *c)
+{
+    return c->above || (c->modal && !owner_of(c));
+}
+
+/* its dialogs over it, theirs over them (a loop of owners stops after a few) */
+static void raise_owned(Client *c, int depth)
+{
+    if (depth > 8)
+        return;
+    for (Client *p = CLIENTS; p; p = p->next)
+        if (p != c && p->owner == c->win && !p->minimized && !p->away) {
+            XRaiseWindow(D, p->frame);
+            place_grip(p);
+            raise_owned(p, depth + 1);
+        }
+}
+
 static void raise_client(Client *c)
 {
     XRaiseWindow(D, c->frame);
     place_grip(c);
+    raise_owned(c, 0);              /* a program's question never slips behind it */
     if (c->fullscreen)
-        return;                     /* a fullscreen game stays over everything */
-    /* the pinned ones stay over the others: up again, unless this is one of them */
-    if (!c->above)
+        return;                     /* a fullscreen game stays over everything (its own dialogs too) */
+    /* the pinned ones, and questions without a window, stay over the others: up again, unless this
+     * is one of them */
+    if (!on_top(c))
         for (Client *p = CLIENTS; p; p = p->next)
-            if (p->above && p != c && !p->minimized && !p->away) {
+            if (on_top(p) && p != c && !p->minimized && !p->away) {
                 XRaiseWindow(D, p->frame);
                 place_grip(p);
+                raise_owned(p, 0);
             }
     docks_on_top();                 /* a bar stays over windows */
 }
@@ -969,6 +1010,16 @@ static void budgets(void)
 
 static void focus(Client *c)
 {
+    /* a program waiting on its question: the keys go to the question (Enter, Escape answer it) */
+    for (int k = 0; c && k < 8; k++) {
+        Client *q = NULL;
+        for (Client *p = CLIENTS; p && !q; p = p->next)
+            if (p != c && p->owner == c->win && p->modal && !p->minimized && !p->away)
+                q = p;
+        if (!q)
+            break;
+        c = q;
+    }
     Client *old = FOCUS;
     FOCUS = c;
     comp_set_focus(c ? c->frame : None);
@@ -1890,6 +1941,20 @@ static void manage(Window w)
     manage_log(w, &wa, c->title, "took in");
     read_icon(c);
     read_hints(c);
+    read_owner(c);
+    {                                   /* a question the program waits on: known before it's raised */
+        Atom ty;
+        int fm;
+        unsigned long nn, af;
+        Atom *sv = NULL;
+        if (XGetWindowProperty(D, w, AT[NET_STATE], 0, 8, False, XA_ATOM, &ty, &fm, &nn, &af,
+                               (unsigned char **) &sv) == Success && sv) {
+            for (unsigned long i = 0; i < nn; i++)
+                if (sv[i] == AT[NET_MODAL])
+                    c->modal = 1;
+            XFree(sv);
+        }
+    }
 
     /* where: where it asked, or in the middle (over its parent, for a dialog) */
     int sw, sh;
@@ -2552,6 +2617,11 @@ static void on_client_message(XClientMessageEvent *e)
                 dirs |= MAX_H;
             else if (s == AT[NET_ABOVE])     /* a program pins itself (a video's picture-in-picture), or a menu */
                 set_above(c, act == 2 ? !c->above : act);
+            else if (s == AT[NET_MODAL]) {   /* a question now, or not any more */
+                c->modal = act == 2 ? !c->modal : !!act;
+                set_net_state(c);
+                raise_client(c);
+            }
         }
         /* tall, wide or both (as programs mostly ask) in one change; toggled: off if all it names
          * are on, else on */
@@ -4073,7 +4143,7 @@ int main(int argc, char **argv)
                          AT[NET_STATE], AT[NET_FULLSCREEN], AT[NET_MAX_V], AT[NET_MAX_H], AT[NET_TYPE],
                          AT[NET_CLOSE], AT[NET_EXTENTS], AT[NET_STRUT], AT[NET_STRUT_PARTIAL],
                          AT[NET_WORKAREA], AT[NET_N_DESKTOPS], AT[NET_CUR_DESKTOP], AT[NET_WM_DESKTOP],
-                         AT[NET_DESKTOP_NAMES], AT[NET_HIDDEN], AT[NET_ABOVE],
+                         AT[NET_DESKTOP_NAMES], AT[NET_HIDDEN], AT[NET_ABOVE], AT[NET_MODAL],
                          XInternAtom(D, "_NET_WM_MOVERESIZE", False) };
     XChangeProperty(D, ROOT, AT[NET_SUPPORTED], XA_ATOM, 32, PropModeReplace, (unsigned char *) supported,
                     sizeof supported / sizeof supported[0]);
@@ -4242,6 +4312,10 @@ int main(int argc, char **argv)
                 } else if (ev.xproperty.atom == AT[NET_WM_ICON]) {
                     read_icon(c);
                     draw_frame(c);
+                } else if (ev.xproperty.atom == XA_WM_TRANSIENT_FOR) {
+                    read_owner(c);  /* said only after it was shown: over its program from now on */
+                    if (FOCUS == c)
+                        raise_client(c);
                 } else if (ev.xproperty.atom == XA_WM_NORMAL_HINTS || ev.xproperty.atom == XA_WM_HINTS ||
                            ev.xproperty.atom == AT[WM_PROTOCOLS]) {
                     read_hints(c);

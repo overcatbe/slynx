@@ -3,6 +3,26 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.4.2
+
+### New
+
+- **You see what you drag.** While files are carried, a small picture goes along beside the pointer:
+  a picture's thumbnail or the file's icon, its name, and +2, +3 … when more go along. In every slynx
+  program that drags files.
+- **millerSX shows where a drop will land**, framed in your theme's accent: the folder under the
+  mouse, or, over anything else in a column, the whole column, because that's the folder it goes
+  into. The trash column as a whole; nothing in Computer, or on a folder that's being dragged itself.
+- **A question stays with its program.** A window a program waits on (Delete?, Overwrite?, a
+  password …) stays above that program, also when you click the program; the keys go to the question,
+  so Enter and Escape answer it at once. A question without a window of its own stays over everything
+  until it's answered. For every program, not only slynx's.
+
+### Fixed
+
+- slynx's own questions slipped behind their window now and then: they said whose they are only after
+  they showed. They say it first now, and the window manager also listens when a program says it late.
+
 ## 0.4.1
 
 ### New

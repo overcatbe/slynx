@@ -1,3 +1,10 @@
+slynx (0.4.2) unstable; urgency=medium
+
+  * Drag and drop: a picture of what's carried beside the pointer; millerSX frames where it lands.
+  * slynx-wm: a program's question stays above it and gets the keys; one without a window stays on top.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Fri, 18 Dec 2026 17:30:00 +0200
+
 slynx (0.4.1) unstable; urgency=medium
 
   * slynxbar: Bluetooth, and files to a phone (slynx-btsend); at login: the screen's brightness,
