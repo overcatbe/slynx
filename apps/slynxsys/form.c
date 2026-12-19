@@ -29,6 +29,7 @@ typedef struct {
     int n_line;
     int height;                     /* R_WIDE: this tall (pixels at scale 1); 0 = as it asks */
     int fill_room;                  /* R_WIDE from form_fill: shares what's left down to the window's bottom */
+    int (*tall)(SxWidget *w);       /* form_fill_as: what it needs, asked anew each time */
     SxWidget *grip;                 /* form_grow: the bar under it, dragged: its height */
     int fixed;                      /* form_grow: the height it was dragged to (px at scale 1; 0 growing) */
     int grip_from;                  /* form_grow: its height when the drag began (px) */
@@ -61,6 +62,7 @@ struct SysForm {
     SxWidget *header;               /* stays above the scrolling content (a page's tabs) */
     int full_width;                 /* a page of lists: as wide as the window, not a reading width */
     int left_wide;                  /* form_left_wide: the left column 2/3, the right 1/3 */
+    int hungry;                     /* growing lists that would show more rows with more room (layout_pass) */
     int view_h;                     /* how tall the page's visible part is (form_fill rows use it) */
     int grow_h;                     /* the same for form_grow rows only (a dialog's) */
     void (*on_change)(void *data);
@@ -463,6 +465,17 @@ void form_fill(SysForm *f, SxWidget *control, int least, int room)
     }
 }
 
+/* a growing list that says what it needs: only that, at most its share; what it doesn't need goes to the
+ * other lists of the window */
+void form_fill_as(SysForm *f, SxWidget *control, int (*tall)(SxWidget *w))
+{
+    Row *r = add(f, R_WIDE, NULL, control);
+    if (r) {
+        r->fill_room = 1;
+        r->tall = tall;
+    }
+}
+
 /* a list down to the window's bottom however few its rows (folded sections still reach it): at
  * least `least` */
 void form_fill_down(SysForm *f, SxWidget *control, int least)
@@ -686,6 +699,7 @@ static int is_row(int kind)
  * height it all took */
 static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_fill[3], int n_grow[3], int col_end[3], int *two_out)
 {
+    f->hungry = 0;
     SxApp *a = f->win->app;
     int pad = sx_px(a, a->theme.padding), gap = sx_px(a, a->theme.spacing), ch = sx_control_height(a);
     int lw = 0, w, h;
@@ -867,6 +881,10 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
                         n_grow[r->col]++;
                     } else if (r->fill_room == 3 && ex >= 0) {     /* down to the bottom, rows or not */
                         h = least + ex;
+                    } else if (r->tall) {              /* what it needs, as far as its share goes */
+                        int need = r->tall(r->control);
+                        h = ex >= 0 && ex < need ? ex : need;
+                        f->hungry += need > h;
                     } else if (ex < 0) {               /* the page scrolls anyway: all its rows, no box in a box */
                         int most = f->view_h * 2 / 3;
                         h = natural > ch ? (natural < most ? natural : most) : least;
@@ -874,6 +892,7 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
                         h = least + ex;
                         if (natural > ch && natural < h)
                             h = natural > least ? natural : least;
+                        f->hungry += natural > h;
                     }
                     n_fill[r->col]++;
                 } else if (r->height) {
@@ -1088,5 +1107,10 @@ void form_layout(SysForm *f, int x, int width)
         for (int c = 0; c < 2; c++)
             if (n_fill[c])
                 extra[c] = f->view_h > end[c] ? (f->view_h - end[c]) / n_fill[c] : -1;
-    layout_pass(f, x, width, extra, d1, d4, d2, &d3);
+    int tall = layout_pass(f, x, width, extra, d1, d4, d2, &d3);
+    /* one under the other: what a short list leaves goes to those with more rows than they show */
+    for (int again = 0; again < 4 && !two && shared >= 0 && f->hungry && f->view_h - tall >= f->hungry; again++) {
+        extra[0] = extra[1] = extra[2] = shared += (f->view_h - tall) / f->hungry;
+        tall = layout_pass(f, x, width, extra, d1, d4, d2, &d3);
+    }
 }

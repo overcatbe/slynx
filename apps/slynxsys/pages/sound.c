@@ -4,12 +4,15 @@
  *
  * Everything takes effect at once, there is no Apply: the sound server (PipeWire, or PulseAudio)
  * keeps it, WirePlumber remembers volumes and the default output by itself. The page reads the
- * server when it opens and after every change; Refresh reads it again (a program that started
- * playing meanwhile). ../sound.c talks to the server. */
+ * server when it opens, after every change here, and whenever something changed elsewhere while it's
+ * open (snd_watch: a program starts playing, a volume key, headphones); not under your hand: a slider
+ * held or a list open waits until you let go. The server gone, it's looked for until it's back.
+ * ../sound.c talks to the server. */
 #include "../sys.h"
 #include "../sound.h"
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 /* groups: programs playing 1…12, then the rest; programs recording and cards after */
 enum { G_PLAY = 1, G_NONE = SND_MAX_STREAM + 1, G_SOUND, G_NOSERVER, G_OUTPORT, G_INPORT, G_BAL,
@@ -24,6 +27,7 @@ static struct {
     SxWidget *out_port, *in_port, *balance;
     SxWidget *r_name[SND_MAX_STREAM], *r_vol[SND_MAX_STREAM], *r_mute[SND_MAX_STREAM], *r_from[SND_MAX_STREAM];
     SxWidget *c_name[SND_MAX_CARD], *c_prof[SND_MAX_CARD];
+    int fd, soon, up;               /* snd_watch's, -1 none; a reading is coming; the server answers */
 } P;
 
 /* a device's connectors into a dropdown; the row only when there is a choice */
@@ -76,7 +80,7 @@ static int def_of(const SndDev *d, int n)
 static void show(void)
 {
     SysForm *f = P.form;
-    int ok = snd_read(&P.s);
+    int ok = P.up = snd_read(&P.s);
     form_show_group(f, G_SOUND, ok);
     form_show_group(f, G_NOSERVER, !ok);
     const char *names[SND_MAX_DEV];
@@ -170,10 +174,76 @@ static void on_change(SxWidget *w, void *data)
     show();                             /* as the server has it now */
 }
 
+/* ---- changed elsewhere ---- */
+static int in_hand(void)                /* a slider held, a dropdown's list open */
+{
+    SxWindow *w = form_window(P.form);
+    for (int i = 0; i < w->app->n_windows; i++)
+        if (w->app->windows[i]->popup)
+            return 1;
+    return w->grab != NULL;
+}
+
+static void watch_end(SysForm *f, void *data)
+{
+    (void) f; (void) data;
+    if (P.fd >= 0)
+        sx_unwatch(sys_app(), P.fd);
+    P.fd = -1;
+    snd_watch_end();
+}
+
+static void watch_start(void);
+
+static void server_back(SysForm *f)     /* it went (restarted, updated): looked for until it's there */
+{
+    show();
+    if (P.up)
+        watch_start();
+    else
+        form_after(f, 3000, server_back);
+}
+
+static void changed_soon(SysForm *f)
+{
+    if (in_hand()) {
+        form_after(f, 300, changed_soon);
+        return;
+    }
+    P.soon = 0;
+    show();
+    if (!P.up) {
+        watch_end(f, NULL);
+        form_after(f, 3000, server_back);
+    }
+}
+
+static void on_watch(SxApp *app, void *data)
+{
+    (void) app; (void) data;
+    char b[256];
+    ssize_t n;
+    while ((n = read(P.fd, b, sizeof b)) == (ssize_t) sizeof b)
+        ;
+    if (!P.soon) {                      /* several at once (a program starts): read once, a moment later */
+        P.soon = 1;
+        form_after(P.form, 120, changed_soon);
+    }
+}
+
+static void watch_start(void)
+{
+    watch_end(P.form, NULL);
+    P.fd = snd_watch();
+    if (P.fd >= 0 && !sx_watch(sys_app(), P.fd, on_watch, NULL))
+        watch_end(P.form, NULL);
+}
+
 static void on_refresh(SxWidget *w, void *data)
 {
     (void) w; (void) data;
     show();
+    watch_start();
 }
 
 static void build(SysForm *f)
@@ -181,6 +251,8 @@ static void build(SysForm *f)
     SxWindow *win = form_window(f);
     memset(&P, 0, sizeof P);
     P.form = f;
+    P.fd = -1;
+    form_on_free(f, watch_end, NULL);
 
     form_group(f, G_NOSERVER);
     form_text(f, N_("No sound server answers (PipeWire with pipewire-pulse, or PulseAudio). Is it running?"));
@@ -286,6 +358,7 @@ static void load(SysForm *f)
 {
     (void) f;
     show();
+    watch_start();
 }
 
 const SysPage page_sound = {

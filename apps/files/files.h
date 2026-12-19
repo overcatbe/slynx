@@ -40,6 +40,8 @@ void preview_show(SxWidget *w, const char *path);  /* NULL: empty */
 void preview_many(SxWidget *w, char *const *paths, int n);   /* several picked: how many, how big */
 void files_preview_width(int real_px);       /* main.c: the preview this wide (0: as it was) */
 int files_window_width(void);
+int preview_is_folder(SxWidget *w, const char *path);   /* it shows this folder's gallery or list */
+int preview_how_many(SxWidget *w);                     /* it says "n items selected": n, else 0 */
 void preview_detail(SxWidget *w, const char *label, const char *value);   /* one more row */
 
 /* sort.c: folders sorted (and shown) their own way (~/.config/slynx/miller-sorting.conf) */

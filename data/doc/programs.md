@@ -224,8 +224,11 @@ settings, search, open as root, hidden files).
   for good after asking. When something is already there, you choose: Skip, Keep both, Replace or
   Merge. Copying and moving run in the background.
 - The right-click menu: Open with (your programs for it, Other application…, Check file type),
-  Set default, archives (Extract here, Extract to…, Compress…), Compare two (the older one first;
-  in our own window Swap sides and Save as .diff…), Checksums, Copy path, Open terminal here,
+  Set default, archives (Extract here, Extract to…, Compress…), Compare two (text files side by side
+  in slynxedit, to take changes over, or in the program you choose in slynxsys → Programs →
+  [Defaults](page:desktop/programs/defaults); folders in meld, kdiff3 or kompare if one is installed, else
+  as a list of differences), Checksums, Copy path, Open terminal here,
+  What's in here? (a folder's sizes as a cake, slynxsys → System → Disks),
   Properties (Alt+Enter, permissions too) and Open as root.
 - Compress… opens a window: the name and kind (zip, tar.gz, tar.xz, tar.zst, 7z), where it is
   saved (Choose… picks another folder), how hard it packs (None, Fast, Normal, Best) and, for zip,
@@ -272,7 +275,17 @@ column. **Compare** (at the right of the tabs, only then) marks the lines that d
 you're in as new, in the other one (what it's compared against) as old, as they are in the editor,
 saved or not; the line at the bottom says against which. While the marks are on, the two scroll
 together, the lines both have level (where one side has lines the other hasn't, the other waits).
-Compare again, or one column again, and the marks go. File → Quit (Ctrl+Q) closes the window, as
+Beside Compare, ↑ ↓ (F7, F8) go from change to change, and ← → (Alt+←, Alt+→) take the one you're at over to
+that side; Ctrl+Z undoes it, and nothing is written until you save. What you type is compared again
+by itself. Text → Swap the two sides turns the columns round, Text → Differences as a .diff writes them
+out as `diff -u` does, in a window of its own. Compare again, or one column again, and the marks go.
+
+**A .new file after an update** (Slackware): in millerSX mark `ntp.conf` and `ntp.conf.new`, right
+click → Compare. Yours is on the left. ↓ goes to the next change; ← takes the new lines, or go on and
+keep yours; Ctrl+S saves your file. For files in /etc, open the folder as root first (right click →
+Open as root…). In a terminal: `slynxedit --compare ntp.conf ntp.conf.new`.
+
+File → Quit (Ctrl+Q) closes the window, as
 its × does. A window whose last tab was moved away closes.
 
 - Colours by language: C, shell, Python, PHP, JavaScript, CSS, HTML, Lua, Markdown, JSON,
@@ -767,6 +780,12 @@ Programs → slynxlock](page:desktop/programs/slynxlock) you pick its collection
 certain words ("Twain, Wilde"), the MOTD (/etc/motd) instead, or nothing. Your password opens it
 again.
 
+Nothing there works without the password, as it comes. Under Security on the same page you can put
+Sleep, and Restart and Shut down, on the locked screen, as icons at its bottom: anyone at your screen can do
+it then. Nobody gets into your session that way, but what isn't saved is lost (sleep keeps it), so
+the last two ask first. Somebody else logged in: it says no. Log out isn't offered, on purpose: if
+slynx was started on the console, you'd be back there, still logged in.
+
 ## slynxsaver: the screensaver
 
 When you leave the machine alone (Screensaver after, in [slynxsys → System → Power](page:system/power);
@@ -807,6 +826,7 @@ Works in the background, without a window; the session starts it. It does what
 - The charger: a note when it's plugged in or out, a warning when the battery runs low, and sleep
   at the very end.
 - The lid and the power key: as you set them; the power key can also ask.
+- The disks: a note when one gets nearly full (System → [Disks](page:system/disks)), once for each.
 - At login: the screen's brightness, if you set one (Screen → At login), and Bluetooth off, if you ticked
   that (System → Network → [Bluetooth](page:system/network/Bluetooth) → Off at login).
 - Before every sleep the screen locks first (Lock the screen before every sleep, on as it comes).

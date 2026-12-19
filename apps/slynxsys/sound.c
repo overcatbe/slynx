@@ -6,9 +6,15 @@
  * We keep one connection while slynxsys runs and use it one question at a time: ask, then turn
  * the library's own loop until the answer is in (it is quick, everything is local). Changes are
  * sent the same way; the server keeps them (WirePlumber remembers volumes and the default
- * output), so there is nothing for us to save. */
+ * output), so there is nothing for us to save.
+ *
+ * snd_watch: a second connection in libpulse's own thread, only while a page shows the sound. It asks
+ * nothing, it only passes on "something changed" as a byte in a pipe. */
+#define _GNU_SOURCE
 #include "sound.h"
 #include "slynx.h"
+#include <fcntl.h>
+#include <unistd.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -17,6 +23,8 @@ static pa_context *CTX;
 
 static int connected(void)
 {
+    while (CTX && pa_mainloop_iterate(ML, 0, NULL) > 0)
+        ;                           /* what came meanwhile: the server may be gone */
     if (CTX && pa_context_get_state(CTX) == PA_CONTEXT_READY)
         return 1;
     if (CTX) {                      /* it went away (the server restarted): start over */
@@ -301,4 +309,69 @@ void snd_rec_move(uint32_t index, uint32_t source)
 {
     if (connected())
         wait_for(pa_context_move_source_output_by_index(CTX, index, source, NULL, NULL));
+}
+
+/* ---- told of changes ---- */
+static pa_threaded_mainloop *WL;
+static pa_context *WC;
+static int WATCH[2] = { -1, -1 };
+
+static void watch_event(pa_context *c, pa_subscription_event_type_t t, uint32_t idx, void *data)
+{
+    (void) c; (void) t; (void) idx; (void) data;
+    ssize_t n = write(WATCH[1], "x", 1);    /* full: one is waiting already */
+    (void) n;
+}
+
+static void watch_state(pa_context *c, void *data)
+{
+    (void) data;
+    pa_context_state_t st = pa_context_get_state(c);
+    if (st == PA_CONTEXT_READY) {
+        pa_context_set_subscribe_callback(c, watch_event, NULL);
+        pa_operation *o = pa_context_subscribe(c, PA_SUBSCRIPTION_MASK_SINK | PA_SUBSCRIPTION_MASK_SOURCE |
+                                               PA_SUBSCRIPTION_MASK_SINK_INPUT | PA_SUBSCRIPTION_MASK_SOURCE_OUTPUT |
+                                               PA_SUBSCRIPTION_MASK_SERVER | PA_SUBSCRIPTION_MASK_CARD, NULL, NULL);
+        if (o)
+            pa_operation_unref(o);
+    } else if (!PA_CONTEXT_IS_GOOD(st)) {   /* the server went: shown, too (Refresh finds it again) */
+        watch_event(c, 0, 0, NULL);
+    }
+}
+
+void snd_watch_end(void)
+{
+    if (WL)
+        pa_threaded_mainloop_stop(WL);      /* its thread is gone after this: no more callbacks */
+    if (WC) {
+        pa_context_set_state_callback(WC, NULL, NULL);
+        pa_context_disconnect(WC);
+        pa_context_unref(WC);
+    }
+    if (WL)
+        pa_threaded_mainloop_free(WL);
+    WL = NULL, WC = NULL;
+    for (int i = 0; i < 2; i++) {
+        if (WATCH[i] >= 0)
+            close(WATCH[i]);
+        WATCH[i] = -1;
+    }
+}
+
+int snd_watch(void)
+{
+    snd_watch_end();
+    if (pipe2(WATCH, O_CLOEXEC | O_NONBLOCK) != 0) {
+        WATCH[0] = WATCH[1] = -1;
+        return -1;
+    }
+    WL = pa_threaded_mainloop_new();
+    WC = WL ? pa_context_new(pa_threaded_mainloop_get_api(WL), "slynxsys") : NULL;
+    if (WC)
+        pa_context_set_state_callback(WC, watch_state, NULL);
+    if (!WC || pa_context_connect(WC, NULL, PA_CONTEXT_NOAUTOSPAWN, NULL) < 0 || pa_threaded_mainloop_start(WL) < 0) {
+        snd_watch_end();
+        return -1;
+    }
+    return WATCH[0];
 }

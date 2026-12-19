@@ -1122,6 +1122,23 @@ static void paint(SxWidget *w, SxCanvas *cv)
             int fy = y < w->y ? w->y : y;
             sx_fill(cv, &lineh, w->x + g - c->cw / 2, fy, w->w - g + c->cw / 2, y + c->lh * nr - fy);
         }
+        /* whole lines marked (SX_MARK_LINE): a ground from edge to edge under the selection and the text, which
+         * keeps its colours; the accent itself is the bar at the left, wider on the current one. The
+         * desktop theme's, always: the terminal's colours have none, theirs is the selection's */
+        int lined = 0;
+        for (int i = 0; i < c->n_marks && lined < 2; i++) {
+            SxCodeMark *m = &c->marks[i];
+            size_t le = line_off + (size_t) c->len[l];
+            if (m->kind == SX_MARK_LINE && m->to > m->from && m->from <= le && m->to > line_off &&
+                !(m->from == le && m->to > le))
+                lined = i == c->cur_mark ? 2 : 1;
+        }
+        if (lined) {
+            XftColor ground;
+            sx_color_mix(a, &t->sidebar, &a->theme.accent, lined == 2 ? 26 : 13, &ground);
+            int fy = y < w->y ? w->y : y;
+            sx_fill(cv, &ground, w->x + g - c->cw / 2, fy, w->w - g + c->cw / 2, y + c->lh * nr - fy);
+        }
         /* its number (on its first row) */
         char num[16];
         snprintf(num, sizeof num, "%d", l + 1);
@@ -1164,13 +1181,16 @@ static void paint(SxWidget *w, SxCanvas *cv)
                 continue;
             marked = 1;
             size_t ma = m->from > ls ? m->from - ls : 0, mz = m->to - ls < (size_t) c->len[l] ? m->to - ls : (size_t) c->len[l];
-            for (size_t k = ma; k < mz; k++)
+            for (size_t k = ma; k < mz && m->kind != SX_MARK_LINE; k++)
                 kinds[k] = (unsigned char) (MK_BASE + m->kind + (i == c->cur_mark ? 8 : 0));
         }
         if (marked) {
             int bw2 = sx_px(a, 3) > 2 ? sx_px(a, 3) : 2, fy = y < w->y ? w->y : y;
+            int more = lined == 2 ? c->cw / 2 - 1 : 0;      /* towards the text: the numbers stay whole */
+            if (lined)
+                bw2 += bw2 / 3;
             sx_canvas_unclip(cv);
-            sx_fill(cv, &t->accent, w->x + g - c->cw / 2 - bw2, fy, bw2, y + c->lh * nr - fy);
+            sx_fill(cv, &a->theme.accent, w->x + g - c->cw / 2 - bw2, fy, bw2 + more, y + c->lh * nr - fy);
             sx_canvas_clip(cv, w->x + g, w->y, w->w - g, w->h);
         }
         int col = 0;

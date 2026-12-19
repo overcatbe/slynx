@@ -187,31 +187,57 @@ int hw_disks(HwDisk *d, int max)
     return n;
 }
 
+/* a name from /proc/mounts: a space is written \040 there */
+void hw_mount_name(const char *in, char *out, size_t n)
+{
+    size_t k = 0;
+    while (*in && k + 1 < n) {
+        if (in[0] == '\\' && in[1] >= '0' && in[1] <= '3' && in[2] >= '0' && in[2] <= '7' && in[3] >= '0' && in[3] <= '7') {
+            out[k++] = (char) ((in[1] - '0') * 64 + (in[2] - '0') * 8 + in[3] - '0');
+            in += 4;
+        } else {
+            out[k++] = *in++;
+        }
+    }
+    out[k] = 0;
+}
+
 int hw_mounts(HwMount *m, int max)
 {
     int n = 0;
-    FILE *f = fopen("/proc/mounts", "r");
+    FILE *f = fopen("/proc/mounts", "re");
     if (!f)
         return 0;
-    char dev[256], dir[256], type[32];
-    while (n < max && fscanf(f, "%255s %255s %31s %*s %*d %*d", dev, dir, type) == 3) {
-        if (strncmp(dev, "/dev/", 5) || !strncmp(dev, "/dev/loop", 9))
-            continue;                       /* real drives only */
+    char *line = NULL;
+    size_t cap = 0;
+    while (n < max && getline(&line, &cap, f) > 0) {
+        char *save = NULL, *dev = strtok_r(line, " ", &save), *dir = strtok_r(NULL, " ", &save);
+        char *type = strtok_r(NULL, " ", &save), *opts = strtok_r(NULL, " ", &save);
+        if (!dev || !dir || !type || !opts)
+            continue;
+        /* real drives only; a ZFS pool has no /dev/ in front */
+        if ((strncmp(dev, "/dev/", 5) && strcmp(type, "zfs")) || !strncmp(dev, "/dev/loop", 9))
+            continue;
+        HwMount x;
+        memset(&x, 0, sizeof x);
+        hw_mount_name(dev, x.dev, sizeof x.dev);
+        hw_mount_name(dir, x.dir, sizeof x.dir);
+        snprintf(x.type, sizeof x.type, "%s", type);
         int dup = 0;
         for (int i = 0; i < n; i++)
-            dup |= !strcmp(m[i].dev, dev);  /* the same partition mounted twice: once */
+            dup |= !strcmp(m[i].dev, x.dev);  /* the same partition mounted twice: once */
         if (dup)
             continue;
         struct statvfs s;
-        if (statvfs(dir, &s) != 0)
+        if (statvfs(x.dir, &s) != 0)
             continue;
-        HwMount *x = &m[n++];
-        snprintf(x->dev, sizeof x->dev, "%.63s", dev);
-        snprintf(x->dir, sizeof x->dir, "%.127s", dir);
-        snprintf(x->type, sizeof x->type, "%.15s", type);
-        x->size = (long long) s.f_blocks * (long long) s.f_frsize;
-        x->free = (long long) s.f_bavail * (long long) s.f_frsize;
+        x.size = (long long) s.f_blocks * (long long) s.f_frsize;
+        x.used = (long long) (s.f_blocks - s.f_bfree) * (long long) s.f_frsize;
+        x.free = (long long) s.f_bavail * (long long) s.f_frsize;
+        x.noatime = strstr(opts, "noatime") != NULL;
+        m[n++] = x;
     }
+    free(line);
     fclose(f);
     return n;
 }

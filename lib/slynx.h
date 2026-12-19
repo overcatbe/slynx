@@ -492,8 +492,9 @@ void sx_slider_quiet(SxWidget *w, int on);    /* no value beside it: a number bo
 /* a text of several lines to edit (w_text.c): rows = how high it likes to be; on_change after
  * every edit. Enter makes a new line, Tab goes on to the next field. The mouse selects (dragged),
  * Ctrl+C copies, a middle click elsewhere pastes it. */
-/* marks over a text (sx_code and sx_textbox): old, new, a note */
-enum { SX_MARK_OLD = 1, SX_MARK_NEW, SX_MARK_NOTE };
+/* marks over a text (sx_code and sx_textbox): old, new, a note; line (sx_code): whole lines, an accent bar at
+ * their left and a ground under them, the text as it is (slynxedit's Compare) */
+enum { SX_MARK_OLD = 1, SX_MARK_NEW, SX_MARK_NOTE, SX_MARK_LINE };
 typedef struct {
     size_t from, to;                    /* bytes in sx_code_get's text */
     int kind;
@@ -609,6 +610,23 @@ void sx_entry_spin(SxWidget *w, int min, int max);  /* a number with ▲▼ on t
 void sx_tip(SxWidget *owner, int x, int y, int w, int h, const char *text);
 void sx_tip_hide(void);
 void sx_tip_forget(SxWidget *w);            /* w goes away (window.c does it) */
+
+/* a cake (w_cake.c): shares of a whole as a ring, in the theme's harmony (color: 0 … 2 its colours, 3 …
+ * the same darker, -1: the next one). One slice can be open: those in it (inner: its index, else -1) lie around it as an
+ * arc, and it sticks out. The middle says big and
+ * small (warn: in red), or the slice under the mouse: its note, its name. on_change: a click */
+enum { SX_SLICE_THING, SX_SLICE_SMALL, SX_SLICE_KEPT, SX_SLICE_FREE };  /* all but THING are greys */
+typedef struct {
+    const char *name, *note;
+    double size;
+    int kind, color, inner;
+} SxSlice;
+SxWidget *sx_cake_new(SxWindow *win);
+void sx_cake_set(SxWidget *w, const SxSlice *s, int n, const char *big, const char *small, int warn);
+int sx_cake_clicked(SxWidget *w);               /* the slice clicked last, -1: the middle */
+void sx_cake_on_hover(SxWidget *w, void (*cb)(SxWidget *w, int slice, void *data), void *data);    /* -1: none */
+void sx_cake_light(SxWidget *w, int slice);     /* lit, as under the mouse (-1: none) */
+int sx_cake_color(SxWidget *w, int slice, XRenderColor *out);   /* its colour (for a list beside it) */
 
 SxWidget *sx_list_new(SxWindow *win, const char *const *items, int n, int selected);
 /* row icons: small buttons at a row's right end, slynx's own icons (actions/),
@@ -835,6 +853,7 @@ int sx_fold_section(SxWidget *w, const char *label);                   /* its in
 int sx_fold_item(SxWidget *w, int section, const char *label, int checked, void *data);
 void sx_fold_clear(SxWidget *w);
 int sx_fold_count(SxWidget *w);
+int sx_fold_height(SxWidget *w);        /* of all it shows now, open section and all */
 int sx_fold_checked(SxWidget *w, int item);
 void sx_fold_set_checked(SxWidget *w, int item, int on);
 void *sx_fold_data(SxWidget *w, int item);

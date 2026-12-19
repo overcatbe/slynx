@@ -1,5 +1,5 @@
 project('slynx', 'c',
-  version : '0.4.2',
+  version : '0.4.3',
   license : 'GPL-3.0-or-later',
   meson_version : '>= 0.60',
   default_options : ['c_std=gnu11', 'warning_level=2', 'b_pie=true'])
@@ -88,7 +88,7 @@ libslynx = shared_library('slynx',
   'lib/version.c', version_git, 'lib/w_menubar.c',
   'lib/app.c', 'lib/theme.c', 'lib/window.c', 'lib/draw.c', 'lib/widget.c',
   'lib/w_basic.c', 'lib/w_input.c', 'lib/w_wheel.c', 'lib/w_text.c', 'lib/w_code.c', 'lib/w_grip.c', 'lib/clip.c', 'lib/dnd.c', 'lib/apps.c', 'lib/spawn.c', 'lib/run.c', 'lib/str.c', 'lib/json.c', 'lib/dbus.c', 'lib/tray.c', 'lib/one.c', 'lib/settings.c', 'lib/w_list.c', 'lib/menu.c', 'lib/w_fold.c',
-  'lib/w_sidebar.c', 'lib/scroll.c', 'lib/w_suggest.c', 'lib/w_font.c', 'lib/w_color.c', 'lib/w_colorpick.c', 'lib/palette.c', 'lib/termtheme.c', 'lib/notify.c', 'lib/w_preview.c', 'lib/w_tabs.c', 'lib/ask.c', 'lib/trash.c', 'lib/w_thumb.c', 'lib/image.c', 'lib/icon.c', 'lib/saver.c', 'lib/fortune.c', 'lib/text.c', 'lib/pic.c', 'lib/crash.c', 'lib/w_tree.c', 'lib/tip.c', 'lib/touch.c', 'lib/sysinfo.c', 'lib/gpu.c', 'lib/secret.c', 'lib/servers.c', 'lib/crypt.c', 'lib/contacts.c', 'lib/tags.c',
+  'lib/w_sidebar.c', 'lib/scroll.c', 'lib/w_suggest.c', 'lib/w_font.c', 'lib/w_color.c', 'lib/w_colorpick.c', 'lib/palette.c', 'lib/termtheme.c', 'lib/notify.c', 'lib/w_preview.c', 'lib/w_cake.c', 'lib/w_tabs.c', 'lib/ask.c', 'lib/trash.c', 'lib/w_thumb.c', 'lib/image.c', 'lib/icon.c', 'lib/saver.c', 'lib/fortune.c', 'lib/text.c', 'lib/pic.c', 'lib/crash.c', 'lib/w_tree.c', 'lib/tip.c', 'lib/touch.c', 'lib/sysinfo.c', 'lib/gpu.c', 'lib/secret.c', 'lib/servers.c', 'lib/crypt.c', 'lib/contacts.c', 'lib/tags.c',
   dependencies : [x11, xi, xft, xrender, fontconfig, xcomposite, libpng, dependency('libjpeg'), dependency('libwebp'), m,
                   dependency('xrandr'),       # popups and tooltips stay on the monitor they open on
                   dependency('dbus-1'),
@@ -105,7 +105,7 @@ slynxsys_exe = executable('slynxsys', 'apps/slynxsys/main.c', 'apps/slynxsys/for
   'apps/slynxsys/bind.c', 'apps/slynxsys/pages/screen.c', 'apps/slynxsys/pages/workspaces.c', 'apps/slynxsys/pages/traffic.c', 'apps/slynxsys/pages/framecap.c', 'apps/slynxsys/pages/languages.c', 'apps/wm/tiling.c', 'apps/slynxsys/pages/terminal.c', 'apps/slynxsys/pages/saver.c',
   'apps/slynxsys/pages/appearance.c', 'apps/slynxsys/pages/menu.c', 'apps/slynxsys/pages/input.c', 'apps/slynxsys/pages/keys.c', 'apps/slynxsys/pages/autostart.c',
   'apps/slynxsys/input.c', 'apps/slynxsys/xkb.c', 'apps/slynxsys/xkbdlg.c', 'apps/slynxsys/pages/sound.c', 'apps/slynxsys/sound.c',
-  'apps/slynxsys/pages/network.c', 'apps/slynxsys/net.c', 'apps/slynxsys/pages/power.c', 'apps/slynxsys/pages/keyring.c', 'apps/slynxsys/pages/vault.c', 'apps/slynxsys/pass.c', 'apps/slynxsys/passio.c', 'apps/slynxsys/savedpw.c', 'apps/slynxsys/savedwin.c', 'apps/vault/vault.c', 'apps/vault/import.c', 'apps/slynxsys/guard.c', 'apps/slynxsys/upd.c', 'apps/slynxsys/fw.c', 'apps/slynxsys/webdet.c', 'apps/slynxsys/bt.c', 'apps/slynxsys/pages/hardware.c', 'apps/slynxsys/pages/sensors.c', 'apps/slynxsys/pages/monitor.c', 'apps/slynxsys/pages/tasks.c', 'apps/slynxsys/pages/models.c', 'apps/slynxsys/llama.c', 'apps/slynxsys/remote.c', 'apps/slynxsys/pages/aidefaults.c', 'apps/slynxsys/pages/aihelp.c', 'apps/slynxsys/pages/updates.c', 'apps/slynxsys/pages/firewall.c', 'apps/slynxsys/pages/web.c', 'apps/slynxsys/pages/wireguard.c', 'apps/slynxsys/pages/remote.c', 'apps/slynxsys/pages/docs.c', 'apps/slynxsys/browsers.c', 'apps/slynxsys/pages/browsers.c', 'apps/slynxsys/ports.c', 'apps/slynxsys/pages/ports.c', 'apps/slynxsys/pages/ssh.c', 'apps/slynxsys/sshkeygen.c', 'apps/slynxsys/pages/tools.c', 'apps/slynxsys/pages/programs.c', 'apps/slynxsys/pages/defaults.c', 'apps/slynxsys/tools.c', 'apps/slynxsys/gpufit.c', 'apps/slynxsys/aiservers.c', 'apps/slynxsys/tooldlg.c', 'apps/slynxsys/pages/services.c', 'apps/slynxsys/svc.c', 'apps/power/powerconf.c', 'apps/power/battery.c', 'apps/slynxsys/pages/control.c',
+  'apps/slynxsys/pages/network.c', 'apps/slynxsys/net.c', 'apps/slynxsys/pages/power.c', 'apps/slynxsys/pages/keyring.c', 'apps/slynxsys/pages/vault.c', 'apps/slynxsys/pass.c', 'apps/slynxsys/passio.c', 'apps/slynxsys/savedpw.c', 'apps/slynxsys/savedwin.c', 'apps/vault/vault.c', 'apps/vault/import.c', 'apps/slynxsys/guard.c', 'apps/slynxsys/upd.c', 'apps/slynxsys/fw.c', 'apps/slynxsys/webdet.c', 'apps/slynxsys/bt.c', 'apps/slynxsys/pages/hardware.c', 'apps/slynxsys/pages/disks.c', 'apps/slynxsys/dusage.c', 'apps/slynxsys/pages/sensors.c', 'apps/slynxsys/pages/monitor.c', 'apps/slynxsys/pages/tasks.c', 'apps/slynxsys/pages/models.c', 'apps/slynxsys/llama.c', 'apps/slynxsys/remote.c', 'apps/slynxsys/pages/aidefaults.c', 'apps/slynxsys/pages/aihelp.c', 'apps/slynxsys/pages/updates.c', 'apps/slynxsys/pages/firewall.c', 'apps/slynxsys/pages/web.c', 'apps/slynxsys/pages/wireguard.c', 'apps/slynxsys/pages/remote.c', 'apps/slynxsys/pages/docs.c', 'apps/slynxsys/browsers.c', 'apps/slynxsys/pages/browsers.c', 'apps/slynxsys/ports.c', 'apps/slynxsys/pages/ports.c', 'apps/slynxsys/pages/ssh.c', 'apps/slynxsys/sshkeygen.c', 'apps/slynxsys/pages/tools.c', 'apps/slynxsys/pages/programs.c', 'apps/slynxsys/pages/defaults.c', 'apps/slynxsys/tools.c', 'apps/slynxsys/gpufit.c', 'apps/slynxsys/aiservers.c', 'apps/slynxsys/tooldlg.c', 'apps/slynxsys/pages/services.c', 'apps/slynxsys/svc.c', 'apps/power/powerconf.c', 'apps/power/battery.c', 'apps/slynxsys/pages/control.c',
   'apps/control/launchers.c', 'apps/bar/layout.c', 'apps/files/trust.c', 'apps/totp/totp.c',
   'apps/bridges/xft.c', 'apps/bridges/fontconfig.c', 'apps/bridges/util.c',
   'apps/bridges/gtk.c', 'apps/bridges/qt.c', 'apps/bridges/icons.c', 'apps/bridges/xsettings.c', 'apps/nav/conf.c',
@@ -207,7 +207,7 @@ else                                    # -Dkeyring=disabled: only polkit's agen
 slynx_keyring_exe = executable('slynx-keyring', 'apps/keyring/agentonly.c', 'apps/keyring/polagent.c',
   dependencies : [slynx, dependency('dbus-1')], install : true)
 endif
-slynx_power_exe = executable('slynx-power', 'apps/power/main.c', 'apps/power/powerconf.c', 'apps/power/battery.c',
+slynx_power_exe = executable('slynx-power', 'apps/power/main.c', 'apps/power/powerconf.c', 'apps/power/battery.c', 'apps/power/diskfull.c',
   'apps/slynxsys/bt.c',               # Bluetooth off at login
   include_directories : include_directories('apps/slynxsys'),
   c_args : ['-DLIBEXECDIR="' + libexecdir + '"'],

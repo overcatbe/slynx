@@ -19,7 +19,7 @@ static struct {
     SxWidget *mem, *avail, *swap;
     SxWidget *g_name[GPU_SHOWN], *g_vram[GPU_SHOWN], *g_gtt[GPU_SHOWN], *g_busy[GPU_SHOWN];
     SxWidget *users, *disks, *mounts, *sensors;
-    char u_text[GPU_USERS][120], d_text[HW_DISKS][200], m_text[HW_MOUNTS][300], s_text[HW_SENSORS][120];
+    char u_text[GPU_USERS][120], d_text[HW_DISKS][200], m_text[HW_MOUNTS][1500], s_text[HW_SENSORS][120];
     const char *u_rows[GPU_USERS], *d_rows[HW_DISKS], *m_rows[HW_MOUNTS], *s_rows[HW_SENSORS];
 } P;
 
@@ -162,7 +162,7 @@ static void fill(void)
         gb(sz, sizeof sz, mt[i].size);
         /* TRANSLATORS: a list row (a mounted disk); the tabs separate its columns, keep them */
         snprintf(P.m_text[i], sizeof P.m_text[0], _("%s\t%s free\tof %s\t%s\t%s"), mt[i].dir, fr, sz,
-                 mt[i].dev + 5, mt[i].type);
+                 strncmp(mt[i].dev, "/dev/", 5) ? mt[i].dev : mt[i].dev + 5, mt[i].type);
         P.m_rows[i] = P.m_text[i];
     }
     sx_list_set_items(P.mounts, P.m_rows, nm, -1);

@@ -433,6 +433,7 @@ def gear(cx=16, cy=16, r_in=8.5, r_out=12.5, teeth=8, hole=3.5):
 # freedesktop's action icons so other themes have them too
 ACTIONS = {
     'media-playback-start': 'M10 6 L24 16 L10 26 Z',
+    'media-playback-pause': 'M8 8 H13 V24 H8 Z M19 8 H24 V24 H19 Z',
     'media-playback-stop': 'M9 9 H23 V23 H9 Z',
     'configure': gear(),
     'edit-delete': TRASH + ' M13.5 14 V24 M18.5 14 V24',
@@ -448,6 +449,8 @@ ACTIONS = {
     'action-unavailable': circle(16, 16, 12) + ' M7.5 7.5 L24.5 24.5',                  # block (round: a sign)
     'network-connect': 'M11 3 V9 M21 3 V9 M7 9 H25 V16 L19 22 H13 L7 16 Z M16 22 V29',  # a plug
     'network-disconnect': 'M11 3 V9 M21 3 V9 M7 9 H25 V16 L19 22 H13 L7 16 Z M16 22 V29 M4 28 L28 4',
+    'system-suspend': 'M20 4 A12 12 0 1 0 28 20 A10.5 10.5 0 0 1 20 4 Z',                  # a moon
+    'system-reboot': 'M26 8 V14 H20 M25.5 13.5 A10.5 10.5 0 1 0 26.5 17',                  # round again
     'system-shutdown': 'M16 3 V14 M10 7 A11 11 0 1 0 22 7',                             # on at boot (round)
     'appointment-soon': circle(16, 16, 12) + ' M16 9 V16 H22',                          # a clock: jobs (round)
     'edit-undo': 'M11 5 L5 11 L11 17 M5 11 H20 Q27 11 27 18 Q27 25 20 25 H11',        # back: an arrow that turns round
@@ -503,6 +506,7 @@ NAV = {
     'slynxsys-power': 'M10 8 L5 13 V20 L11 27 H21 L27 20 V13 L22 8 M16 3 V15',  # the power symbol (a battery looked wrong on a desktop)
     'slynxsys-hardware': 'M3 10 H29 V20 H3 Z M7 13 H11 V17 H7 Z M14 13 H18 V17 H14 Z M21 13 H25 V17 H21 Z '
                          'M6 20 V24 M10 20 V24 M14 20 V24 M18 20 V24 M22 20 V24 M26 20 V24',      # a memory stick
+    'slynxsys-disks': 'M14 18 V6 A12 12 0 1 0 26 18 Z M18 14 V3 A11 11 0 0 1 29 14 Z',           # a cake, a slice out
     'slynxsys-sensors': 'M13 18.5 V5 H19 V18.5 ' + circle(16, 23, 5.5) + ' M16 9 V23 M21 8 H24 M21 12 H24 M21 16 H24',
     'slynxsys-startup': 'M16 3 L22 9 V20 H10 V9 Z M10 15 L5 21 V25 L10 21 M22 15 L27 21 V25 L22 21 M13 24 L16 29 '
                         'L19 24 M14 11 H18 V14 H14 Z',                                            # a rocket

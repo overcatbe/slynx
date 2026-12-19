@@ -1074,7 +1074,7 @@ static void extract_to(char **paths, int n)
 
 enum { CM_OPEN, CM_WINDOW, CM_CUT, CM_COPY, CM_PASTE, CM_PASTE_LINK, CM_RENAME, CM_TRASH, CM_DELETE, CM_NEWDIR, CM_NEWFILE,
        CM_PATH, CM_TERMINAL, CM_BOOKMARK, CM_PROPS, CM_COMPARE, CM_EXTRACT, CM_EXTRACT_DIR, CM_EXTRACT_TO, CM_COMPRESS, CM_ROOT, CM_SUMS,
-       CM_WALLPAPER, CM_DISK, CM_BTSEND };
+       CM_WALLPAPER, CM_DISK, CM_BTSEND, CM_SPACE };
 
 
 static void context_do(SxMenu *m, int item, void *d)
@@ -1162,6 +1162,13 @@ static void context_do(SxMenu *m, int item, void *d)
     case CM_SUMS: sums_open(M.app, p); break;
     case CM_DISK: {                     /* slynxdisk, with the image filled in */
         char *argv[] = { "slynxdisk", p, NULL };
+        sx_spawn(argv, NULL);
+        break;
+    }
+    case CM_SPACE: {                    /* its sizes as a cake: slynxsys → System → Disks, at this folder */
+        char page[PATH_MAX + 16];
+        snprintf(page, sizeof page, "system/disks/%s", p);
+        char *argv[] = { "slynxsys", "--page", page, NULL };
         sx_spawn(argv, NULL);
         break;
     }
@@ -1526,6 +1533,10 @@ static void context_menu(int on_item)
         CM(_("Open\tEnter"), CM_OPEN);
         if (dir) {
             CM(_("Open in new window\tMiddle click"), CM_WINDOW);
+            char sp[PATH_MAX];
+            files_selected_path(sp, sizeof sp);
+            if (marked_count() <= 1 && !sx_path_on_network(sp))
+                CM(_("What's in here?"), CM_SPACE);
         } else {
             char p[PATH_MAX];
             files_selected_path(p, sizeof p);
@@ -2787,9 +2798,21 @@ void files_reload_all(void)
     }
     if (M.ac >= M.n)
         M.ac = M.n - 1;
-    char sel[PATH_MAX];
-    files_selected_path(sel, sizeof sel);
-    preview_show(M.preview, sel);      /* nothing picked: the folder itself */
+    /* what you look at stays: a folder's list, though one of its files is picked in the column too (a click
+     * or the menu in the list); several picked. Read again because of any change, it never jumps */
+    if (preview_is_folder(M.preview, M.col[M.ac]->path)) {
+        preview_show(M.preview, M.col[M.ac]->path);
+    } else if (marked_count() > 1) {
+        char **v;
+        int n = files_selected_paths(&v);
+        if (preview_how_many(M.preview) != n)
+            preview_many(M.preview, v, n);
+        files_free_paths(v, n);
+    } else {
+        char sel[PATH_MAX];
+        files_selected_path(sel, sizeof sel);
+        preview_show(M.preview, sel);  /* nothing picked: the folder itself */
+    }
     show_state();
     sx_window_relayout(M.win);
 }

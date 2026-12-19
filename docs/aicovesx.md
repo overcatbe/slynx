@@ -138,8 +138,10 @@ inside your llama.cpp folder.
 2. Type a name into the search, for example the name of one of the first picks above. The most
    downloaded come first.
 3. Click a model: its files show with their sizes. Tick one file (Q4_K_M is a good start) and press
-   **Download**. It goes into your models folder (`~/models` as it comes); the progress shows above
-   the list, and a broken connection carries on where it stopped.
+   **Download**. It goes into your models folder (`~/models` as it comes). The downloads show above
+   your models: pause, resume or cancel each, or all of them. A broken connection is tried again
+   by itself; after a reboot, Resume goes on where it stopped.
+   Each file is checked once it's there; if one says "damaged", Resume loads it again.
 4. When it's done, the file shows in the list. Press **+** (Add as a model): a window opens with
    its name and settings. Tick **The model's own chat template (Jinja)**: without it the model
    can't search the web, use your files or think first. The rest can stay as it is; press Save.
@@ -314,24 +316,22 @@ its own, and after how many minutes what nobody uses stops (5, 10, 30, 60, or ne
 ## Pictures
 
 You need stable-diffusion.cpp's `sd-server`, built like llama.cpp
-(https://github.com/leejet/stable-diffusion.cpp), and a picture model. A picture model is three
-files, and slynx recognises them by their names:
+(https://github.com/leejet/stable-diffusion.cpp), and a picture model.
 
-- **Z-Image**: the model, the VAE `ae.safetensors`, and the Qwen3-4B text encoder. Fast (8
-  steps), runs even on a card with 4 GB, and the best start.
-  https://github.com/leejet/stable-diffusion.cpp/blob/master/docs/models/z_image.md
-- **Qwen-Image**: the model, its VAE, and a Qwen2.5-VL or Qwen3-VL text encoder. Slower, but it
-  can write readable text into pictures.
-  https://github.com/leejet/stable-diffusion.cpp/blob/master/docs/models/qwen_image.md
-- **FLUX.2** (dev): the model, its VAE, and the Mistral Small text encoder. Big and slow, for big
-  machines. https://github.com/leejet/stable-diffusion.cpp/blob/master/docs/models/flux2.md
+A picture model is usually three files that belong together: the model itself, a VAE (turns the result
+into a picture) and a text encoder (understands your words). They come from different places and
+change often, so there's no Find models for them. stable-diffusion.cpp keeps a
+[page for each model](https://github.com/leejet/stable-diffusion.cpp/tree/master/docs/models) it runs: which
+files, and where they are.
 
-Each of those pages says which three files belong together and where to download them.
+Put them into `~/models/images`, or any folder you choose in slynxsys → AI → Pictures; folders called
+`images` on a plugged-in drive count too. slynx knows three families by their file names: **Z-Image**,
+**Qwen-Image** and **FLUX.2 dev**. A model shows up once all its files are there. For any other, start
+your own server: slynx takes ComfyUI, AUTOMATIC1111 and Forge too.
 
-Put the three into `~/models/images` (or any folder you choose in slynxsys → AI → Pictures). slynx
-also looks in every folder called `images` on a plugged-in drive, so a USB disk full of models
-works without copying. A model shows in the list only when all three of its files are there. The
-text encoder runs on the processor, so the picture model alone has the graphics card.
+Our suggestion to start with: Z-Image Turbo. It's fast, and it runs even on a small card.
+
+The text encoder runs on the processor, so the picture model alone has the graphics card.
 
 **A persona's own face.** A LoRA is a small add-on file that teaches the picture model one face or
 one style. In the persona's window under **Pictures**: **Add LoRA…** and its trigger word. When the
@@ -347,10 +347,11 @@ Everything about voices is in its own guide: [Voices](voices.md).
 
 ## Listen
 
-Build whisper.cpp (https://github.com/ggml-org/whisper.cpp) and download a model into its `models`
-folder, as its own guide shows. slynxsys → AI → **Listen** finds `whisper-server` and the models by
+Build whisper.cpp (https://github.com/ggml-org/whisper.cpp) and put one of
+[its models](https://huggingface.co/ggerganov/whisper.cpp) into its `models` folder: one file each, small ones are
+fast, bigger ones hear better. slynxsys → AI → **Listen** finds `whisper-server` and the models by
 itself. In AIcoveSX, hold the microphone button, talk, let go: your words land in the field, and you
-send them when they're right. A small model (base, small) is fast; a bigger one hears better.
+send them when they're right.
 
 ## Search
 

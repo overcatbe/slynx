@@ -138,7 +138,8 @@ void sys_keyring_marks(void)
 }
 /* the tab a page was asked for ("desktop/programs/millersx": millerSX), "" none; the page
  * reads it while it's built (sys_page_tab); EMBEDDED: it is shown as a group's tab */
-static char TAB_WANTED[128];
+#define WANTED_MAX 1200         /* a folder's path can be in it (system/disks/…) */
+static char TAB_WANTED[WANTED_MAX];
 static int EMBEDDED;
 
 static int side_width(SxApp *a)
@@ -157,7 +158,7 @@ static int bar_height(SxApp *a)
 static const char *nav_icon(const char *id, char *out, size_t n)
 {
     static const char *const HAVE[] = { "appearance", "programs", "system", "tools", "ai", "security", "server",
-                                        "documentation", "input", "sound", "network", "power", "hardware", "sensors",
+                                        "documentation", "input", "sound", "network", "power", "hardware", "disks", "sensors",
                                         "startup", "web", "wireguard", "remote" };
     const char *last = strrchr(id, '/') ? strrchr(id, '/') + 1 : id;
     if (!strcmp(last, "doc"))
@@ -376,7 +377,7 @@ static void open_page(Sys *s, int i)
     s->page = i;
     const SysPage *g = PAGES[i], *p = g;
     const char *sub = NULL, *title = g->name;
-    char w1[128] = "", *w2 = NULL;  /* what was asked for: "Startup/services" */
+    char w1[WANTED_MAX] = "", *w2 = NULL;  /* what was asked for: "Startup/services" */
     snprintf(w1, sizeof w1, "%s", TAB_WANTED);
     if ((w2 = strchr(w1, '/')))
         *w2++ = 0;
@@ -640,15 +641,16 @@ static int page_and_tab(const char *arg)
                     return g;
                 }
         }
-    char id[200];
-    snprintf(id, sizeof id, "%s", arg);
+    char id[WANTED_MAX];
+    if (!sx_fits(id, "%s", arg))
+        return -1;
     char *slash = strrchr(id, '/');
     if (!slash)
         return -1;
     *slash = 0;
     i = page_and_tab(id);
     if (i >= 0) {                       /* the last part: one tab further down */
-        char more[128];
+        char more[WANTED_MAX];
         if (sx_fits(more, "%s%s%s", TAB_WANTED, *TAB_WANTED ? "/" : "", slash + 1))   /* else: the tab as it was */
             snprintf(TAB_WANTED, sizeof TAB_WANTED, "%s", more);
     }

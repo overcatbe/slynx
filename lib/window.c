@@ -413,7 +413,7 @@ static int has_embedded(SxApp *app, Window f)
     return 0;
 }
 
-void sx_window_focus(SxWindow *w, SxWidget *wd)
+static void focus_on(SxWindow *w, SxWidget *wd, int show)
 {
     if (w->focus == wd)
         return;
@@ -422,11 +422,16 @@ void sx_window_focus(SxWindow *w, SxWidget *wd)
     w->focus = wd;
     if (wd)
         wd->focus = 1;
-    if (wd && wd->scroll)
+    if (show && wd && wd->scroll)
         sx_scroll_show(wd->scroll, wd);     /* the keyboard went somewhere you can't see: go there */
     w->dirty = 1;
     if (w->on_focus)
         w->on_focus(w, wd, w->data);
+}
+
+void sx_window_focus(SxWindow *w, SxWidget *wd)
+{
+    focus_on(w, wd, 1);
 }
 
 /* A page that is replaced takes its widgets with it. */
@@ -719,8 +724,10 @@ void sx_window_event(SxWindow *w, XEvent *ev)
         if (ev->xbutton.button <= 3) {
             w->grab = wd;
             wd->pressed = 1;
+            /* the page stays where it is: what you click you see, and scrolled under the mouse the
+             * click would land on another row of a list that's only partly on it */
             if (wd->focusable)
-                sx_window_focus(w, wd);
+                focus_on(w, wd, 0);
         }
         w->last_click = ev->xbutton.time;      /* before: a widget may compare it with the last one */
         if (wd->cls->press)

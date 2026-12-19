@@ -36,12 +36,13 @@ tufts, the cheek ruff, slanted eyes, a nose. slynxcontrol is the same lynx with 
 
 Small buttons at the end of a list's row (slynxsys: AI, Passwords, Web; `sx_list_row_actions`),
 named as freedesktop's action icons so other themes have them too:
-`media-playback-start` ▶, `media-playback-stop` ■, `configure` (a gear with straight teeth),
+`media-playback-start` ▶, `media-playback-pause` ⏸, `media-playback-stop` ■, `configure` (a gear with straight teeth),
 `edit-delete` (the bin), `go-jump` (open it), `list-add` +, `view-reveal` (an eye: show),
 `dialog-password` (a key: copy the password), `avatar-default` (a person: copy the user),
 `document-edit` (a pen), `dialog-information` (details), `view-refresh` (sync, restart),
 `text-x-log` (a log), `action-unavailable` (block), `network-connect` / `network-disconnect`
-(a plug), `system-shutdown` (on at boot). Quiet until the mouse is on the row; each has a tooltip.
+(a plug), `system-shutdown` (on at boot; with `system-suspend`, a moon, and `system-reboot` on the locked
+screen). Quiet until the mouse is on the row; each has a tooltip.
 
 ## The menu's categories (categories/)
 

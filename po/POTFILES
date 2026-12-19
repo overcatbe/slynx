@@ -64,6 +64,7 @@ apps/nav/main.c
 apps/nav/conf.c
 apps/note/note.c
 apps/power/main.c
+apps/power/diskfull.c
 apps/shot/shot.c
 apps/media/main.c
 apps/media/meter.c
@@ -101,6 +102,7 @@ apps/slynxsys/pages/docs.c
 apps/slynxsys/pages/firewall.c
 apps/slynxsys/pages/framecap.c
 apps/slynxsys/pages/hardware.c
+apps/slynxsys/pages/disks.c
 apps/slynxsys/pages/input.c
 apps/slynxsys/pages/keyring.c
 apps/slynxsys/pages/vault.c

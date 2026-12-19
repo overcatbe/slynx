@@ -43,6 +43,9 @@ typedef struct {
 
 int battery_read(Battery *b);               /* 0: no battery (a desktop) */
 
+/* a disk getting full: told once each, through notify (diskfull.c) */
+void disk_full_check(void (*notify)(const char *summary, const char *body));
+
 /* ---- the screen's brightness (/sys/class/backlight; set through elogind: no root) ---- */
 int backlight_get(int *now, int *max);      /* 0: no backlight */
 int backlight_set(int value);               /* 1 done */

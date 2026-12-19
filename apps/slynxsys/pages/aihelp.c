@@ -345,8 +345,10 @@ static void load_pictures(SysForm *f)
 /* ---- Voice: Fish Audio S2 Pro through llama-server ---- */
 #define S2_REPO "ggml-org/s2-pro-GGUF"
 #define S2_LICENCE "https://huggingface.co/fishaudio/s2-pro/blob/main/LICENSE.md"
-static const struct { const char *file; long long size; } S2[2] = {
-    { "s2-pro-Q8_0.gguf", 4290962464LL }, { "mmproj-s2-pro-BF16.gguf", 2045798720LL },
+#define S2_REV "9328989ae2daa49da5ae2da76d63c75a06f26c25"      /* the version these sizes and sums are of */
+static const struct { const char *file; long long size; const char *sum; } S2[2] = {
+    { "s2-pro-Q8_0.gguf", 4290962464LL, "b7dc9183a192b2a0314d938fa7ead37ed8527fd55800d213681a8fdd07be21d6" },
+    { "mmproj-s2-pro-BF16.gguf", 2045798720LL, "ecb53fd8d0ca3df51b92983bbb5b69da2589a1e30dceb3da02dd5c04f16ab883" },
 };
 
 static void s2_path(int i, char *out, size_t n)
@@ -378,17 +380,22 @@ static int s2_built(void)
 
 static void s2_fill(void)
 {
-    char d0[1100];
+    char d0[1100], d1[1100];            /* either: with one of them here only the other is loaded */
     s2_path(0, d0, sizeof d0);
-    long long have, total;
-    int busy = llama_downloads(d0, &have, &total) > 0, ready = !busy && (s2_have() || s2_built()), told = 0;
+    s2_path(1, d1, sizeof d1);
+    LlamaDownload dl;
+    int busy = llama_download_of(d0, &dl) || llama_download_of(d1, &dl), ready = !busy && (s2_have() || s2_built()), told = 0;
     if (ready && !s2_built()) {         /* the files, but nothing to run them with */
         sx_label_set(P.s2_busy, _("Downloaded. llama-server isn't found: set it below, or under AI → Chat."));
         told = 1;
     } else if (busy) {
         char t[200];
-        snprintf(t, sizeof t, _("Downloading: %.1f of %.1f GB   (%lld%%)"), have / 1073741824.0, total / 1073741824.0,
-                 total ? have * 100 / total : 0);
+        if (dl.state == LLAMA_DL_RUNNING)
+            snprintf(t, sizeof t, _("Downloading: %.1f of %.1f GB   (%lld%%)"), dl.have / 1073741824.0,
+                     dl.total / 1073741824.0, dl.total ? dl.have * 100 / dl.total : 0);
+        else
+            snprintf(t, sizeof t, _("The download waits at %.1f of %.1f GB: resume it in AI → Chat."),
+                     dl.have / 1073741824.0, dl.total / 1073741824.0);
         sx_label_set(P.s2_busy, t);
     }
     form_show_group(P.form, G_S2_GET, !busy && !ready);
@@ -430,7 +437,7 @@ static void s2_download(SxWidget *w, void *d)
     voice_models_dir(dir, sizeof dir);
     sx_mkdirs(dir, 0755);
     static char url[2][300], dest[2][1100];
-    const char *urls[2], *dests[2];
+    const char *urls[2], *dests[2], *sums[2];
     long long sizes[2], total = 0;
     int n = 0;
     for (int i = 0; i < 2; i++) {
@@ -438,16 +445,17 @@ static void s2_download(SxWidget *w, void *d)
         s2_path(i, p, sizeof p);
         if (access(p, R_OK) == 0)       /* there already: only what's missing */
             continue;
-        snprintf(url[n], sizeof url[n], "https://huggingface.co/%s/resolve/main/%s", S2_REPO, S2[i].file);
+        snprintf(url[n], sizeof url[n], "https://huggingface.co/%s/resolve/" S2_REV "/%s", S2_REPO, S2[i].file);
         snprintf(dest[n], sizeof dest[n], "%s", p);
         urls[n] = url[n];
         dests[n] = dest[n];
         sizes[n] = S2[i].size;
+        sums[n] = S2[i].sum;
         total += S2[i].size;
         n++;
     }
     char m[300];
-    if (!n || !llama_download(S2_REPO, urls, dests, sizes, n, m, sizeof m)) {
+    if (!n || !llama_download(S2_REPO, urls, dests, sizes, sums, n, m, sizeof m)) {
         if (n)
             sys_status(m);
         fill();

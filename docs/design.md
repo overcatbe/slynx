@@ -93,9 +93,6 @@ Complete and in daily use:
   slynxdisk, slynxvault, slynxmedia, slynxvoice, slynx-mount, slynx-btsend, and AIcoveSX (chat, pictures,
   voice, speech-to-text with Listen)
 
-Planned:
-- testing on more machines: other distributions, NVIDIA graphics
-
 ## The elements
 
 All in `lib/`, all drawn from the theme. Every one shows hover, pressed, disabled, and a focus
@@ -118,6 +115,7 @@ ring while you use the keyboard (Tab moves between them, like everywhere else).
 | sample (a text in a font of its own) | `sx_sample_new`, `sx_sample_set_font` | |
 | colour field | `sx_color_field_new`: `#rrggbb` and a box showing it; taken once it is a whole colour; a click on the box opens the chooser | |
 | tabs | `sx_tabs_new`: names in a row, the chosen one with the accent bar under it (slynxsys pages: `form_tab`, `form_show_tab`) | ← → |
+| cake | `sx_cake_new`, `sx_cake_set`: shares of a whole as a ring; one slice can stick out with what's in it around it (slynxsys → Disks) | |
 | theme preview | `sx_preview_new`: the live theme, small (desktop, window, sidebar, field, buttons, terminal) | |
 | colour chooser | `sx_color_pick`: a small window with a saturation/brightness square, a hue strip, `#rrggbb`, the theme's colours and some more; every change at once; Use takes it and closes | type in the field; Enter takes it and closes, Esc or a click outside closes |
 | swatch (a box in one colour) | `sx_swatch_new`, `sx_swatch_set` | |

@@ -652,109 +652,378 @@ int llama_stop_wait(char *msg, int len)
     return 1;
 }
 
-/* ---- downloads: curl in the background, file by file, resuming; a job file each in
- * ~/.cache/slynx/downloads (its files' addresses, destinations and sizes), gone when all is there ---- */
+/* ---- downloads: curl in the background, file by file; a job each in ~/.cache/slynx/downloads:
+ *
+ *   NAME-STARTED.json       its files' addresses, destinations, sizes and SHA-256; "paused": true
+ *   NAME-STARTED.json.why   it gave up: curl's exit code, or LLAMA_DL_DAMAGED
+ *   NAME-STARTED.json.sum   a file is all there and being checked
+ *   NAME-STARTED.done       the same file once everything is there (forgotten after a day)
+ *
+ * Whether one goes on is asked of /proc, not of the file: a shell of yours with the job's path on its
+ * command line. So one that died (a reboot, kill) shows as stopped, and is never counted as going. ---- */
+#define DL_KEEP_DONE 86400
+
+/* sh -c this, slynx-download, the job file, then address, destination, size and SHA-256 ("-": not known)
+ * of each file. A connection that drops, or gives nothing for a minute, is tried again every 15 seconds,
+ * up to 20 times without a byte more (a server's "no": 3 times); what can't be written isn't tried again.
+ * A file gets its name only when its sum is right; a wrong one is deleted, Resume loads it anew */
+static const char DL_SCRIPT[] =
+    "j=$1; shift; rm -f \"$j.why\" \"$j.sum\"\n"
+    "gave_up() { rm -f \"$j.sum\"; echo \"$1\" > \"$j.why\"; exit 1; }\n"
+    "while [ $# -ge 4 ]; do\n"
+    "  n=0; had=0\n"
+    "  while :; do\n"
+    "    [ \"$3\" -gt 0 ] && [ -f \"$2.part\" ] && [ \"$(wc -c < \"$2.part\")\" -eq \"$3\" ] && break\n"
+    "    curl -s -L -f -C - --connect-timeout 30 --speed-limit 1 --speed-time 60 -A slynx/1.0 -o \"$2.part\" \"$1\"\n"
+    "    c=$?\n"
+    "    [ $c = 0 ] && break\n"
+    "    [ $c = 23 ] && gave_up $c\n"
+    "    now=0; [ -f \"$2.part\" ] && now=$(wc -c < \"$2.part\")\n"
+    "    [ \"$now\" -gt \"$had\" ] && { n=0; had=$now; }\n"
+    "    n=$((n + 1)); most=20; [ $c = 22 ] && most=3\n"
+    "    [ $n -ge $most ] && gave_up $c\n"
+    "    sleep 15\n"
+    "  done\n"
+    "  if [ \"$4\" != - ]; then\n"
+    "    : > \"$j.sum\"\n"
+    "    s=$(sha256sum < \"$2.part\") || gave_up 200\n"
+    "    [ \"${s%% *}\" = \"$4\" ] || { rm -f \"$2.part\"; gave_up 200; }\n"
+    "    rm -f \"$j.sum\"\n"
+    "  fi\n"
+    "  mv -f \"$2.part\" \"$2\" || gave_up 23\n"
+    "  shift 4\n"
+    "done\n"
+    "touch \"$j\"; mv -f \"$j\" \"${j%.json}.done\"\n";
+
 void llama_download_dir(char *out, size_t n)
 {
     snprintf(out, n, "%s/.cache/slynx/downloads", getenv("HOME") ? getenv("HOME") : "");
 }
 
-int llama_download(const char *name, const char *const *urls, const char *const *dests, const long long *sizes,
-                   int n, char *msg, int len)
+static long long file_size(const char *path)        /* -1: not there */
 {
+    struct stat st;
+    return stat(path, &st) == 0 && S_ISREG(st.st_mode) ? (long long) st.st_size : -1;
+}
+
+/* the jobs' shells: d[i].pid, 0 none. /proc read once for all of them */
+static void dl_find_pids(LlamaDownload *d, int n)
+{
+    for (int i = 0; i < n; i++)
+        d[i].pid = 0;
+    DIR *pr = n ? opendir("/proc") : NULL;
+    if (!pr)
+        return;
+    const size_t MAX = 256 * 1024;
+    char *buf = malloc(MAX);
+    struct dirent *e;
+    while (buf && (e = readdir(pr))) {
+        if (!isdigit((unsigned char) e->d_name[0]))
+            continue;
+        char p[300], comm[32] = "";
+        snprintf(p, sizeof p, "/proc/%s/comm", e->d_name);
+        FILE *f = fopen(p, "re");
+        if (!f)
+            continue;
+        if (fgets(comm, sizeof comm, f))
+            comm[strcspn(comm, "\n")] = 0;
+        fclose(f);
+        struct stat st;
+        snprintf(p, sizeof p, "/proc/%s", e->d_name);
+        if (strcmp(comm, "sh") || stat(p, &st) != 0 || st.st_uid != getuid())
+            continue;                   /* yours only */
+        snprintf(p, sizeof p, "/proc/%s/cmdline", e->d_name);
+        f = fopen(p, "re");
+        if (!f)
+            continue;
+        size_t got = fread(buf, 1, MAX - 1, f);
+        fclose(f);
+        for (size_t i = 0; i < got; i++)
+            if (!buf[i])
+                buf[i] = '\n';
+        buf[got] = 0;
+        for (int i = 0; i < n; i++)
+            if (strstr(buf, d[i].job))
+                d[i].pid = (pid_t) atoi(e->d_name);
+    }
+    free(buf);
+    closedir(pr);
+}
+
+static pid_t dl_pid(const char *job)
+{
+    LlamaDownload d = { 0 };
+    snprintf(d.job, sizeof d.job, "%s", job);
+    dl_find_pids(&d, 1);
+    return d.pid;
+}
+
+/* one job's file into d; 0: not one */
+static int dl_read(const char *dir, const char *file, LlamaDownload *d)
+{
+    memset(d, 0, sizeof *d);
+    size_t l = strlen(file), cut = 0;
+    if (l > 5 && !strcmp(file + l - 5, ".json"))
+        cut = 5;
+    else if (l > 5 && !strcmp(file + l - 5, ".done"))
+        cut = 5, d->state = LLAMA_DL_DONE;
+    if (!cut || (size_t) snprintf(d->job, sizeof d->job, "%s/%s", dir, file) >= sizeof d->job)
+        return 0;
+    SxJson *o = sx_json_read_file(d->job, NULL), *files = sx_json_get(o, "files");
+    if (!sx_json_is(files, SX_JSON_ARRAY) || !sx_json_len(files)) {
+        sx_json_free(o);
+        return 0;
+    }
+    const char *dash = strrchr(file, '-');
+    d->started = dash ? (time_t) atoll(dash + 1) : 0;
+    d->files = (int) sx_json_len(files);
+    int there = 0;
+    for (int i = 0; i < d->files; i++) {
+        SxJson *it = sx_json_at(files, (size_t) i);
+        const char *to = sx_json_str_or(sx_json_get(it, "dest"), "");
+        char part[1600];
+        snprintf(part, sizeof part, "%s.part", to);
+        long long whole = file_size(to), half = file_size(part);
+        d->total += sx_json_int(sx_json_get(it, "size"), 0);
+        d->have += half >= 0 ? half : whole > 0 ? whole : 0;
+        there += whole >= 0;
+        if (!i) {
+            const char *b = strrchr(to, '/');
+            snprintf(d->name, sizeof d->name, "%.199s", b ? b + 1 : to);
+        }
+    }
+    if (d->state == LLAMA_DL_DONE) {
+        struct stat st;
+        d->finished = stat(d->job, &st) == 0 ? st.st_mtime : 0;
+        if (!there || time(NULL) - d->finished > DL_KEEP_DONE) {        /* old, or deleted since */
+            unlink(d->job);
+            sx_json_free(o);
+            return 0;
+        }
+    } else {
+        d->state = sx_json_bool(sx_json_get(o, "paused"), 0) ? LLAMA_DL_PAUSED : LLAMA_DL_STOPPED;
+        char why[1100];
+        snprintf(why, sizeof why, "%s.why", d->job);
+        FILE *f = fopen(why, "re");
+        if (f) {
+            if (fscanf(f, "%d", &d->why) != 1)
+                d->why = 0;
+            fclose(f);
+        }
+    }
+    sx_json_free(o);
+    return 1;
+}
+
+/* what isn't done first, in the order they were started; then the done ones, the latest first */
+static int by_dl(const void *a, const void *b)
+{
+    const LlamaDownload *x = a, *y = b;
+    int dx = x->state == LLAMA_DL_DONE, dy = y->state == LLAMA_DL_DONE;
+    if (dx != dy)
+        return dx - dy;
+    if (dx && x->finished != y->finished)
+        return x->finished < y->finished ? 1 : -1;
+    if (x->started != y->started)
+        return x->started < y->started ? -1 : 1;
+    return strcmp(x->job, y->job);
+}
+
+int llama_downloads(LlamaDownload *d, int max)
+{
+    char dir[600];
+    llama_download_dir(dir, sizeof dir);
+    DIR *dp = opendir(dir);
+    if (!dp)
+        return 0;
+    int n = 0;
+    struct dirent *e;
+    while (n < max && (e = readdir(dp)))
+        n += dl_read(dir, e->d_name, &d[n]);
+    closedir(dp);
+    dl_find_pids(d, n);
+    for (int i = 0; i < n; i++)
+        if (d[i].pid && d[i].state != LLAMA_DL_DONE) {
+            char sum[1100];
+            snprintf(sum, sizeof sum, "%s.sum", d[i].job);
+            d[i].state = LLAMA_DL_RUNNING;
+            d[i].checking = access(sum, F_OK) == 0;
+        }
+    qsort(d, (size_t) n, sizeof *d, by_dl);
+    return n;
+}
+
+/* a job that isn't done with this file in it */
+int llama_download_of(const char *dest, LlamaDownload *out)
+{
+    static LlamaDownload d[LLAMA_DL_MAX];
+    int n = llama_downloads(d, LLAMA_DL_MAX), found = 0;
+    for (int i = 0; i < n && !found; i++) {
+        if (d[i].state == LLAMA_DL_DONE)
+            continue;
+        SxJson *o = sx_json_read_file(d[i].job, NULL), *files = sx_json_get(o, "files");
+        for (size_t k = 0; k < sx_json_len(files) && !found; k++)
+            found = !strcmp(sx_json_str_or(sx_json_get(sx_json_at(files, k), "dest"), ""), dest);
+        sx_json_free(o);
+        if (found && out)
+            *out = d[i];
+    }
+    return found;
+}
+
+static int is_sha256(const char *s)
+{
+    return s && strlen(s) == 64 && strspn(s, "0123456789abcdef") == 64;
+}
+
+/* the job's shell on what's still missing. fresh: just asked for, so a file that's there already is
+ * loaded again (a broken one) */
+static int dl_go(const char *job, int fresh, char *msg, int len)
+{
+    SxJson *o = sx_json_read_file(job, NULL), *files = sx_json_get(o, "files");
+    size_t n = sx_json_len(files);
+    char (*num)[24] = n ? calloc(n, sizeof *num) : NULL;
+    char **argv = num ? calloc(4 * n + 6, sizeof *argv) : NULL;
+    if (!argv) {
+        free(num);
+        sx_json_free(o);
+        snprintf(msg, (size_t) len, "%s", _("Couldn't start the download."));
+        return 0;
+    }
+    int k = 0;
+    argv[k++] = "sh";
+    argv[k++] = "-c";
+    argv[k++] = (char *) DL_SCRIPT;
+    argv[k++] = "slynx-download";
+    argv[k++] = (char *) job;
+    for (size_t i = 0; i < n; i++) {
+        SxJson *it = sx_json_at(files, i);
+        const char *url = sx_json_str(sx_json_get(it, "url")), *to = sx_json_str(sx_json_get(it, "dest"));
+        const char *sum = sx_json_str(sx_json_get(it, "sha256"));
+        long long size = sx_json_int(sx_json_get(it, "size"), 0);
+        if (!url || !to || !*url || !*to)
+            continue;
+        char part[1600];
+        snprintf(part, sizeof part, "%s.part", to);
+        long long half = file_size(part);
+        if (size > 0 && half > size)
+            unlink(part);               /* more than the whole: it can only be wrong */
+        if (!fresh && size > 0 && half < 0 && file_size(to) == size)
+            continue;                   /* this one was finished before */
+        argv[k++] = (char *) url;
+        argv[k++] = (char *) to;
+        snprintf(num[i], sizeof num[i], "%lld", size);
+        argv[k++] = num[i];
+        argv[k++] = is_sha256(sum) ? (char *) sum : "-";
+    }
+    sx_spawn(argv, NULL);
+    free(argv);
+    free(num);
+    sx_json_free(o);
+    for (int i = 0; i < 50 && access(job, F_OK) == 0 && !dl_pid(job); i++)
+        usleep(10000);                  /* until it shows, so nobody starts it twice */
+    return 1;
+}
+
+int llama_download(const char *name, const char *const *urls, const char *const *dests, const long long *sizes,
+                   const char *const *sums, int n, char *msg, int len)
+{
+    for (int i = 0; i < n; i++)         /* two into one file would ruin it */
+        if (llama_download_of(dests[i], NULL)) {
+            const char *b = strrchr(dests[i], '/');
+            snprintf(msg, (size_t) len, _("%.150s is in the downloads already."), b ? b + 1 : dests[i]);
+            return 0;
+        }
     SxJson *job = sx_json_new_object(), *files = sx_json_new_array();
     for (int i = 0; i < n; i++) {
         SxJson *it = sx_json_new_object();
         sx_json_set(it, "url", sx_json_new_string(urls[i]));
         sx_json_set(it, "dest", sx_json_new_string(dests[i]));
         sx_json_set(it, "size", sx_json_new_int(sizes[i]));
+        if (is_sha256(sums[i]))
+            sx_json_set(it, "sha256", sx_json_new_string(sums[i]));
         sx_json_push(files, it);
     }
     sx_json_set(job, "files", files);
-    char dir[600], base[800], jpath[900], nm[200];
+    char dir[600], jpath[900], nm[200];
     llama_download_dir(dir, sizeof dir);
     sx_mkdirs(dir, 0755);
     snprintf(nm, sizeof nm, "%.150s", name);
     for (char *c = nm; *c; c++)
         if (*c == '/')
             *c = '_';
-    snprintf(base, sizeof base, "%.400s/%.150s-%ld", dir, nm, (long) time(NULL));
-    snprintf(jpath, sizeof jpath, "%s.json", base);
-    if (sx_json_write_file(jpath, job, 0) != 0) {
-        sx_json_free(job);
+    time_t at = time(NULL);
+    do                                  /* the same model twice in a second: the next one's free */
+        snprintf(jpath, sizeof jpath, "%.400s/%.150s-%lld.json", dir, nm, (long long) at++);
+    while (access(jpath, F_OK) == 0);
+    int ok = sx_json_write_file(jpath, job, 0) == 0;
+    sx_json_free(job);
+    if (!ok) {
         snprintf(msg, (size_t) len, "%s", _("Couldn't write the download job."));
         return 0;
     }
-    sx_json_free(job);
-    /* as long as it needs to be: a script cut short could end inside a quote */
-    char *script = NULL;
-    size_t size = 0;
-    FILE *sf = open_memstream(&script, &size);
-    if (!sf) {
+    if (!dl_go(jpath, 1, msg, len)) {
         unlink(jpath);
-        snprintf(msg, (size_t) len, "%s", _("Couldn't start the download."));
         return 0;
     }
-    fputs("set -e\n", sf);
-    for (int i = 0; i < n; i++) {
-        char qd[2100], qu[2100];        /* from a downloaded list: quoted, whatever it says */
-        sx_sh_quote(dests[i], qd, sizeof qd);
-        sx_sh_quote(urls[i], qu, sizeof qu);
-        fprintf(sf, "curl -L -f -C - -A slynx/1.0 -o %s.part %s\nmv %s.part %s\n", qd, qu, qd, qd);
-    }
-    char qj[2100];
-    fprintf(sf, "rm -f %s\n", sx_sh_quote(jpath, qj, sizeof qj));
-    int ok = fclose(sf) == 0 && script;
-    if (ok) {
-        char *argv[] = { "sh", "-c", script, NULL };
-        sx_spawn(argv, NULL);           /* forks at once: the script can go after it */
-    } else {
-        unlink(jpath);
-        snprintf(msg, (size_t) len, "%s", _("Couldn't start the download."));
-    }
-    free(script);
-    return ok;
+    return 1;
 }
 
-int llama_downloads(const char *dest, long long *have, long long *total)
+/* its shell and the curl in it ended; 1 when nothing of it runs any more */
+static int dl_end(const char *job)
 {
-    *have = *total = 0;
-    char dir[600];
-    llama_download_dir(dir, sizeof dir);
-    DIR *d = opendir(dir);
-    if (!d)
-        return 0;
-    int jobs = 0;
-    struct dirent *e;
-    while ((e = readdir(d))) {
-        size_t l = strlen(e->d_name);
-        if (l < 6 || strcmp(e->d_name + l - 5, ".json"))
-            continue;
-        char p[1200];
-        snprintf(p, sizeof p, "%s/%s", dir, e->d_name);
-        SxJson *o = sx_json_read_file(p, NULL), *files = sx_json_get(o, "files");
-        if (!o)
-            continue;
-        if (sx_json_is(files, SX_JSON_ARRAY)) {
-            int mine = !dest;
-            for (size_t i = 0; i < sx_json_len(files) && !mine; i++)
-                mine = !strcmp(sx_json_str_or(sx_json_get(sx_json_at(files, i), "dest"), ""), dest);
-            for (size_t i = 0; mine && i < sx_json_len(files); i++) {
-                SxJson *it = sx_json_at(files, i);
-                *total += sx_json_int(sx_json_get(it, "size"), 0);
-                const char *to = sx_json_str(sx_json_get(it, "dest"));
-                if (to) {
-                    struct stat st;
-                    char part[1100];
-                    snprintf(part, sizeof part, "%s.part", to);
-                    if (stat(to, &st) == 0 || stat(part, &st) == 0)
-                        *have += st.st_size;
-                }
-            }
-            jobs += mine;
-        }
-        sx_json_free(o);
+    pid_t p = 0;
+    for (int i = 0; i < 100 && (p = dl_pid(job)); i++) {
+        if (i == 0 || i == 50)          /* a group of its own (sx_spawn) */
+            kill(getpgid(p) == p ? -p : p, i ? SIGKILL : SIGTERM);
+        usleep(20000);
     }
-    closedir(d);
-    return jobs;
+    return !p;
+}
+
+static void dl_mark_paused(const char *job, int paused)
+{
+    SxJson *o = sx_json_read_file(job, NULL);   /* gone: it finished just now */
+    if (o && sx_json_set(o, "paused", sx_json_new_bool(paused)))
+        sx_json_write_file(job, o, 0);
+    sx_json_free(o);
+}
+
+void llama_download_pause(const char *job)
+{
+    if (dl_end(job))
+        dl_mark_paused(job, 1);
+}
+
+int llama_download_resume(const char *job, char *msg, int len)
+{
+    if (dl_pid(job))
+        return 1;
+    dl_mark_paused(job, 0);
+    return dl_go(job, 0, msg, len);
+}
+
+void llama_download_cancel(const char *job)
+{
+    size_t l = strlen(job);
+    if (l > 5 && !strcmp(job + l - 5, ".done")) {       /* only off the list: its files stay */
+        unlink(job);
+        return;
+    }
+    if (!dl_end(job))
+        return;
+    SxJson *o = sx_json_read_file(job, NULL), *files = sx_json_get(o, "files");
+    for (size_t i = 0; i < sx_json_len(files); i++) {
+        const char *to = sx_json_str(sx_json_get(sx_json_at(files, i), "dest"));
+        char part[1600];
+        if (to && *to && (size_t) snprintf(part, sizeof part, "%s.part", to) < sizeof part)
+            unlink(part);
+    }
+    sx_json_free(o);
+    char why[1100];
+    snprintf(why, sizeof why, "%.1000s.why", job);
+    unlink(why);
+    snprintf(why, sizeof why, "%.1000s.sum", job);
+    unlink(why);
+    unlink(job);
 }

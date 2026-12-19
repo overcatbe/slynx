@@ -7,7 +7,8 @@
  * Apply writes the choice for every type of that kind into ~/.config/mimeapps.list (lib/apps.c),
  * the file Thunar, millerX, the browsers and the file dialogs read too; "Not chosen" takes yours
  * away there (slynx's or the system's default opens them then). What slynx chooses when
- * you haven't (slynxedit for text) is in slynx-mimeapps.list and never overwrites yours. */
+ * you haven't (slynxedit for text) is in slynx-mimeapps.list and never overwrites yours. The terminal and
+ * what compares two files aren't kinds of files: slynx's own settings (defaults, miller). */
 #include "../sys.h"
 #include <stdlib.h>
 #include <string.h>
@@ -48,12 +49,17 @@ static const char *const DIRS[] = { "inode/directory", NULL };
  * sx_terminal reads it, slynx-session gives it to $TERMINAL) */
 static const char *const TERM[] = { "slynx/terminal", NULL };
 static int is_term(int k);
+/* nor this: what millerSX's Compare opens two files with (miller: compare, a command; nothing or "auto":
+ * slynxedit) */
+static const char *const COMPARE[] = { "slynx/compare", NULL };
+static int is_compare(int k);
 
 /* slynx's own program for a kind: first in its list, right after "Not chosen", whether its .desktop
  * names the type or not (random_guy: slynxedit was somewhere in the middle) */
 static const struct { const char *const *types; const char *id; } OURS[] = {
     { TEXT, "slynxedit.desktop" }, { MAIL, "slynxmail.desktop" }, { CAL, "slynxcal.desktop" },
-    { DIRS, "millersx.desktop" }, { TERM, "slynxterm.desktop" }, { PICS, "slynxview.desktop" },
+    { DIRS, "millersx.desktop" }, { TERM, "slynxterm.desktop" },
+    { COMPARE, "slynxedit.desktop" }, { PICS, "slynxview.desktop" },
     { PDF, "slynxview.desktop" },
 };
 
@@ -72,10 +78,11 @@ static const struct { const char *const *types; const char *const ids[8]; } SUIT
 /* the first N_EVERYDAY in the left column, then N_MEDIA (media) and the office ones in the right */
 static const Kind KINDS[] = {
     { N_("Text and code"), TEXT }, { N_("Web browser"), WEB }, { N_("Mail"), MAIL }, { N_("Calendar"), CAL }, { N_("Folders"), DIRS }, { N_("Terminal"), TERM },
+    { N_("Compare files"), COMPARE },
     { N_("Pictures"), PICS }, { N_("Videos"), VIDEO }, { N_("Music"), MUSIC }, { N_("PDF"), PDF },
     { N_("Documents"), DOCS }, { N_("Spreadsheets"), SHEETS }, { N_("Presentations"), SLIDES },
 };
-#define N_EVERYDAY 6
+#define N_EVERYDAY 7
 #define N_MEDIA 4
 #define N_KINDS (int) (sizeof KINDS / sizeof KINDS[0])
 
@@ -97,6 +104,13 @@ static int is_term(int k)
     return KINDS[k].types == TERM;
 }
 
+static int is_compare(int k)
+{
+    return KINDS[k].types == COMPARE;
+}
+
+static int add_prog(State *s, int k, SxProgram *p);
+
 /* the terminal programs installed (Categories TerminalEmulator), as sx_programs_for gives a type's */
 static int terminals(SxProgram **all, int n, SxProgram ***out)
 {
@@ -115,6 +129,45 @@ static void exec_word(const SxProgram *p, char *out, size_t n)
 {
     snprintf(out, n, "%s", p->exec ? p->exec : "");
     out[strcspn(out, " \t")] = 0;
+}
+
+/* the programs installed that compare two files */
+static int comparers(SxProgram **all, int n, SxProgram ***out)
+{
+    static const char *const KNOWN[] = { "slynxedit", "meld", "kdiff3", "kompare", "diffuse", "xxdiff", "tkdiff", "bcompare" };
+    int k = 0;
+    *out = NULL;
+    for (int i = 0; i < n; i++) {
+        char w[256];
+        exec_word(all[i], w, sizeof w);
+        const char *b = strrchr(w, '/') ? strrchr(w, '/') + 1 : w;
+        for (size_t j = 0; j < sizeof KNOWN / sizeof KNOWN[0]; j++)
+            if (!strcmp(b, KNOWN[j])) {
+                *out = realloc(*out, sizeof **out * (size_t) (k + 1));
+                (*out)[k++] = all[i];
+                break;
+            }
+    }
+    return k;
+}
+
+/* what Compare is set to now: its item (a command of your own, typed once: an item of its own) */
+static int compare_item(State *s, int k)
+{
+    static SxProgram own;               /* not a .desktop: your command as it is */
+    static char command[1024];
+    const char *v = sx_setting_get("miller", "compare");
+    if (!v || !*v || !strcmp(v, "auto"))
+        v = "slynxedit";
+    for (int i = 0; i < s->n_progs[k]; i++) {
+        char w[256];
+        exec_word(s->progs[k][i], w, sizeof w);
+        if (!strcmp(w, v) || (strrchr(w, '/') && !strcmp(strrchr(w, '/') + 1, v)))
+            return i + 1;
+    }
+    snprintf(command, sizeof command, "%s", v);
+    own.id = "", own.name = own.exec = command;
+    return add_prog(s, k, &own);
 }
 static int ASKING = -1;             /* the kind Other…'s menu is for */
 static SxMenu *MENU;
@@ -245,6 +298,7 @@ static void build(SysForm *f)
             form_heading(f, N_("Office"));
         }
         s->n_progs[k] = is_term(k) ? terminals(s->all, s->n_all, &s->progs[k])
+                      : is_compare(k) ? comparers(s->all, s->n_all, &s->progs[k])
                                    : sx_programs_for(s->all, s->n_all, KINDS[k].types[0], &s->progs[k]);
         ours_first(s, k);
         s->pick[k] = NULL;
@@ -279,6 +333,12 @@ static void load(SysForm *f)
     State *s = form_state(f);
     for (int k = 0; k < N_KINDS; k++) {
         char def[256];
+        if (is_compare(k)) {
+            int sel = compare_item(s, k);
+            sx_dropdown_set(s->pick[k], sel);
+            s->shown[k] = s->loaded[k] = sel;
+            continue;
+        }
         if (is_term(k)) {
             const char *v = sx_setting_get("defaults", "terminal");
             snprintf(def, sizeof def, "%s", v ? v : "");
@@ -320,6 +380,22 @@ static int apply(SysForm *f, char *msg, int len)
             continue;
         if (sel == s->loaded[k])
             continue;                   /* as it was read (or slynx's suggestion): nothing written */
+        if (is_compare(k)) {            /* millerSX's setting: the command, or none (slynxedit) */
+            if (sel) {
+                const SxProgram *p = s->progs[k][sel - 1];
+                char word[1024];
+                if (*p->id)
+                    exec_word(p, word, sizeof word);
+                else
+                    snprintf(word, sizeof word, "%s", p->exec);
+                sx_setting_put("miller", "compare", word);
+            } else {
+                sx_setting_remove("miller", "compare");
+            }
+            failed += !sx_settings_save(form_window(f)->app, "miller");
+            done++;
+            continue;
+        }
         if (sel == 0) {                 /* changed to "Not chosen": your choice away; slynx's or the system's opens it */
             if (is_term(k)) {
                 const char *v = sx_setting_get("defaults", "terminal");
@@ -374,6 +450,7 @@ static int apply(SysForm *f, char *msg, int len)
 const SysPage page_defaults = {
     .area = N_("Desktop"), .name = N_("Default programs"), .id = "desktop/programs/defaults",
     .words = "default programs applications open with double click text editor browser mail pictures video terminal console "
+             "compare diff meld kompare kdiff3 "
              "music pdf folders mimeapps office documents spreadsheets presentations word excel powerpoint libreoffice",
     .about = "Which program opens what.",
 

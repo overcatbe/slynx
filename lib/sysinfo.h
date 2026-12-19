@@ -3,6 +3,7 @@
 /* What the machine is made of, and how it's doing (sysinfo.c), shared by slynxsys (Hardware, Sensors, Monitor) and slynxcontrol: no root, no inxi. */
 #ifndef SYS_HW_H
 #define SYS_HW_H
+#include <stddef.h>
 
 #define HW_DISKS 16
 #define HW_MOUNTS 24
@@ -24,8 +25,9 @@ typedef struct {
 } HwDisk;
 
 typedef struct {
-    char dev[64], dir[128], type[16];
-    long long size, free;
+    char dev[256], dir[1024], type[32];
+    long long size, used, free;     /* bytes; used + free is less than size: what ext4 keeps for root */
+    int noatime;                    /* it doesn't note when a file was read */
 } HwMount;
 
 typedef struct {
@@ -40,6 +42,7 @@ typedef struct {
 void hw_read(HwInfo *h);
 int hw_disks(HwDisk *d, int max);
 int hw_mounts(HwMount *m, int max);
+void hw_mount_name(const char *in, char *out, size_t n);   /* a name out of /proc/mounts: \040 is a space */
 int hw_sensors(HwSensor *s, int max);
 
 /* ---- live, light: what a monitor reads every second or two (slynxsys → Monitor, slynxcontrol) ----

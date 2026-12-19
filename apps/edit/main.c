@@ -15,6 +15,8 @@
  *                                  slynxedit → At start: "what was open last time" does that
  *                                  by itself, as it used to)
  *
+ *   slynxedit --compare A B         a window with just those two, side by side, compared (millerSX's Compare)
+ *
  *   On the left: the folder you work in, as a tree (a click opens a folder or a file); its name
  *   on top, and Open… next to it: millerSX comes up to choose one (millerSX --choose), a
  *   folder or a file. Each file is a tab with its ×; ● instead of the × when it isn't saved, and
@@ -39,7 +41,10 @@
  *   goes into the current half; Compare (at the right of the tabs, only then) marks the lines that
  *   differ, the current file's as new, the other's as old (what's in the editors, saved or not);
  *   while the marks are on, the two scroll together, the lines both have level (where one side
- *   has lines the other hasn't, the other waits); Compare again, or one column again, and the marks go
+ *   has lines the other hasn't, the other waits); Compare again, or one column again, and the marks go.
+ *   ↑ ↓ beside it (F7 F8) go from change to change, ← → (Alt+← Alt+→) take the one you're at over
+ *   to that side, one undo step each; what's typed is compared again by itself. Text → Swap the two sides, Text →
+ *   Differences as a .diff (diff -u, left to right, in a window of its own)
  *   F4 a terminal under the file (slynxterm --into), in the folder on the left; F4 hides it again
  *   F10 long lines wrap (or go on to the right); Ctrl+plus / minus / 0 bigger, smaller, as it was
  *   a right click on a tab: Colours, by its name or chosen by hand (BBCode in a .txt …), while it is open
@@ -156,6 +161,14 @@ static struct {
     SxWidget *b_compare;            /* side by side: Compare, left of Reload */
     SxWidget *cmp[2];               /* the two compared (their marks on), else NULL */
     int *pair[2], n_pair;           /* their lines in common: pair[0][k] on the left is pair[1][k] on the right (from 0) */
+    SxWidget *b_cmp[4];             /* while compared: ↑ ↓ the change before, the next; ← → taken over */
+    struct Change {                 /* the changes: from which line (from 0), how many, on the left and the right */
+        int at[2], n[2];
+    } *change;
+    int n_change, change_at;        /* the one lit, -1 none */
+    int cmp_new;                    /* the side marked as new (the other as old); 2: both alike, neither is old */
+    int cmp_rough;                  /* too much to go line by line: nothing to take over */
+    int cmp_timer;                  /* typed in one of them: compared again soon */
     int count_timer, count_typed;   /* the words at the bottom: the count to come; typed since */
     SxWidget *status2;              /* side by side: the bottom line's right half (the right file's) */
 } E;
@@ -565,9 +578,13 @@ static void set_title(void)
     sx_set_title(E.app, E.win->win, t);
 }
 
+static void compare_soon(void);
+
 static void on_code(SxWidget *w, void *d)
 {
-    (void) w; (void) d;
+    (void) d;
+    if (E.cmp[0] && (w == E.cmp[0] || w == E.cmp[1]))
+        compare_soon();
     E.count_typed = 1;                  /* the words: counted once the typing stops (shown as they were till then) */
     count_in(2000);
     if (E.tabs)
@@ -617,7 +634,13 @@ static int open_file(const char *path)
     text = u;
     d->code = sx_code_new(E.win);
     sx_code_set(d->code, text);
-    sx_code_lang(d->code, real);
+    {                                   /* ntp.conf.new: coloured as ntp.conf */
+        char name[PATH_MAX];
+        size_t l = (size_t) snprintf(name, sizeof name, "%s", real);
+        if (l > 4 && !strcmp(name + l - 4, ".new"))
+            name[l - 4] = 0;
+        sx_code_lang(d->code, name);
+    }
     setup_code(d->code);
     sx_widget_on_change(d->code, on_code, NULL);
     free(text);
@@ -2084,6 +2107,9 @@ static void on_to_rep(SxWidget *w, void *d)
 
 static void on_close(SxWindow *w, void *d);
 
+static void change_step(int down);
+static void change_take(int to);
+
 static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
 {
     (void) w; (void) d;
@@ -2125,6 +2151,16 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
         char *argv[] = { "slynxsys", "--page", "desktop/programs/slynxedit", NULL };
         sx_spawn(argv, NULL);
         return 1;
+    }
+    if (E.cmp[0] && !ctrl && !shift) {      /* while compared: from change to change, taken over */
+        if (ks == XK_F7 || ks == XK_F8) {
+            change_step(ks == XK_F8);
+            return 1;
+        }
+        if ((state & Mod1Mask) && (ks == XK_Left || ks == XK_Right)) {
+            change_take(ks == XK_Right);
+            return 1;
+        }
     }
     if (!ctrl)
         return 0;
@@ -2289,6 +2325,13 @@ static void compare_off(void)
     free(E.pair[1]);
     E.pair[0] = E.pair[1] = NULL;
     E.n_pair = 0;
+    free(E.change);
+    E.change = NULL;
+    E.n_change = 0;
+    E.change_at = -1;
+    if (E.cmp_timer)
+        sx_after_cancel(E.app, E.cmp_timer);
+    E.cmp_timer = 0;
 }
 
 /* scrolled together while compared: line t (from 0) on side s is which line on the other? The lines
@@ -2323,36 +2366,28 @@ static void cmp_scrolled(SxWidget *w, void *data)
     sx_code_set_top(E.cmp[!s], cmp_other_line(s, sx_code_top(w) - 1) + 1);
 }
 
-/* line i of n marked: from the end of the line before (an empty line is markable that way) to
- * the start of the next */
-static SxCodeMark cmp_mark(const CmpLine *v, int n, int i, int kind)
+/* many lines from i on marked (of n): from the end of the line before (an empty line is markable that
+ * way) to the start of the next */
+static SxCodeMark cmp_mark(const CmpLine *v, int n, int i, int many, int kind)
 {
     SxCodeMark m;
+    int e = i + many - 1;
     m.from = i > 0 ? v[i].at - 1 : v[i].at;
-    m.to = v[i].at + (size_t) v[i].len + (i < n - 1 ? 1 : 0);
+    m.to = v[e].at + (size_t) v[e].len + (e < n - 1 ? 1 : 0);
     m.kind = kind;
     return m;
 }
 
-static void on_compare(SxWidget *w, void *data)
+/* the two in the halves compared (again): the marks, the lines in common, the changes; 0: no memory */
+static int compare_now(void)
 {
-    (void) w; (void) data;
-    if (E.cmp[0]) {                     /* pressed again: the marks go */
-        compare_off();
-        status_at(E.cur, "");
-        return;
-    }
-    if (!E.split || E.left >= E.n_doc || E.right >= E.n_doc || E.left == E.right)
-        return;
-    int mine = E.cur == E.right ? E.right : E.left, other = mine == E.left ? E.right : E.left;
+    int done = 0;
     char *ta = sx_code_get(E.doc[E.left].code), *tb = sx_code_get(E.doc[E.right].code);
     CmpLine *a = NULL, *b = NULL;
     int na = cmp_lines(ta, &a), nb = cmp_lines(tb, &b);
     char *da = na > 0 ? calloc((size_t) na, 1) : NULL, *db = nb > 0 ? calloc((size_t) nb, 1) : NULL;
-    if (!da || !db) {
-        status_at(mine, _("Couldn't compare: not enough memory."));
+    if (!da || !db)
         goto done;
-    }
     int p = 0, q = 0;                   /* the same at the start and at the end: not worked out */
     while (p < na && p < nb && cmp_same(&a[p], &b[p]))
         p++;
@@ -2404,58 +2439,49 @@ static void on_compare(SxWidget *w, void *data)
     }
     free(dir);
     free(row);
-    int ca = 0, cb = 0;
-    for (int i = 0; i < na; i++)
-        ca += da[i];
-    for (int i = 0; i < nb; i++)
-        cb += db[i];
-    SxCodeMark *ma = calloc((size_t) ca + 1, sizeof *ma), *mb = calloc((size_t) cb + 1, sizeof *mb);
-    if (!ma || !mb) {
-        free(ma);
-        free(mb);
-        status_at(mine, _("Couldn't compare: not enough memory."));
+    /* the changes: lines only one side has, between lines both have; each a mark on its side */
+    struct Change *ch = calloc((size_t) (na + nb) + 1, sizeof *ch);
+    SxCodeMark *ma = calloc((size_t) na + 1, sizeof *ma), *mb = calloc((size_t) nb + 1, sizeof *mb);
+    int *pa = malloc(sizeof(int) * (size_t) ((na < nb ? na : nb) + 1)), *pb = malloc(sizeof(int) * (size_t) ((na < nb ? na : nb) + 1));
+    if (!ch || !ma || !mb || !pa || !pb) {
+        free(ch), free(ma), free(mb), free(pa), free(pb);
         goto done;
     }
-    int k = 0;
-    for (int i = 0; i < na; i++)
-        if (da[i])
-            ma[k++] = cmp_mark(a, na, i, mine == E.left ? SX_MARK_NEW : SX_MARK_OLD);
-    k = 0;
-    for (int i = 0; i < nb; i++)
-        if (db[i])
-            mb[k++] = cmp_mark(b, nb, i, mine == E.right ? SX_MARK_NEW : SX_MARK_OLD);
-    sx_code_marks(E.doc[E.left].code, ma, ca);
-    sx_code_marks(E.doc[E.right].code, mb, cb);
+    int nc = 0, ka = 0, kb = 0, np = 0;
+    for (int i = 0, j = 0; i < na || j < nb;) {
+        struct Change c = { { i, j }, { 0, 0 } };
+        while (i < na && da[i])
+            i++, c.n[0]++;
+        while (j < nb && db[j])
+            j++, c.n[1]++;
+        if (c.n[0] || c.n[1]) {
+            if (c.n[0])
+                ma[ka++] = cmp_mark(a, na, c.at[0], c.n[0], E.cmp_new != 1 ? SX_MARK_LINE : SX_MARK_OLD);
+            if (c.n[1])
+                mb[kb++] = cmp_mark(b, nb, c.at[1], c.n[1], E.cmp_new != 0 ? SX_MARK_LINE : SX_MARK_OLD);
+            ch[nc++] = c;
+        } else if (i < na && j < nb) {
+            pa[np] = i++, pb[np++] = j++;
+        } else {
+            break;
+        }
+    }
+    sx_code_marks(E.doc[E.left].code, ma, ka);
+    sx_code_marks(E.doc[E.right].code, mb, kb);
     free(ma);
     free(mb);
+    free(E.change);
+    free(E.pair[0]);
+    free(E.pair[1]);
+    E.change = ch, E.n_change = nc, E.change_at = -1;
+    E.pair[0] = pa, E.pair[1] = pb, E.n_pair = np;  /* in order: scrolled together by them */
+    E.cmp_rough = rough;
     E.cmp[0] = E.doc[E.left].code, E.cmp[1] = E.doc[E.right].code;
-    {                                   /* the lines in common, in order: scrolled together by them */
-        int most = na < nb ? na : nb;
-        E.pair[0] = malloc(sizeof(int) * (size_t) (most + 1));
-        E.pair[1] = malloc(sizeof(int) * (size_t) (most + 1));
-        E.n_pair = 0;
-        for (int i = 0, j = 0; E.pair[0] && E.pair[1] && i < na && j < nb;) {
-            if (da[i])
-                i++;
-            else if (db[j])
-                j++;
-            else
-                E.pair[0][E.n_pair] = i++, E.pair[1][E.n_pair++] = j++;
-        }
-        sx_code_on_scroll(E.cmp[0], cmp_scrolled, (void *) (intptr_t) 0);
-        sx_code_on_scroll(E.cmp[1], cmp_scrolled, (void *) (intptr_t) 1);
-        int s = mine == E.left ? 0 : 1;     /* yours stays; the other comes level with it */
-        cmp_scrolled(E.cmp[s], (void *) (intptr_t) s);
-    }
-    if (!ca && !cb) {
-        status_at(mine, _("The two are the same."));
-    } else {
-        char msg[200];
-        snprintf(msg, sizeof msg, _("Against %s: %d lines differ here, %d there (Compare again: the marks go)."),
-                 doc_name(other), mine == E.left ? ca : cb, mine == E.left ? cb : ca);
-        status_at(mine, rough ? _("Too much differs to go line by line: everything between the same start and end is marked.")
-                     : msg);
-    }
+    sx_code_on_scroll(E.cmp[0], cmp_scrolled, (void *) (intptr_t) 0);
+    sx_code_on_scroll(E.cmp[1], cmp_scrolled, (void *) (intptr_t) 1);
+    for (int i = 0; i < 4; i++)
+        sx_widget_disable(E.b_cmp[i], !nc || (i > 1 && rough));
+    done = 1;
 done:
     free(a);
     free(b);
@@ -2463,6 +2489,293 @@ done:
     free(db);
     free(ta);
     free(tb);
+    return done;
+}
+
+static int cmp_side(void)                   /* the half you're in: 0 left, 1 right */
+{
+    return E.cur == E.right && E.left != E.right;
+}
+
+static void compare_start(int new_side)     /* new_side: whose lines are marked as new (2: both) */
+{
+    if (!E.split || E.left >= E.n_doc || E.right >= E.n_doc || E.left == E.right)
+        return;
+    E.cmp_new = new_side;
+    if (!compare_now()) {
+        status(_("Couldn't compare: not enough memory."));
+        return;
+    }
+    int s = cmp_side();                     /* yours stays; the other comes level with it */
+    cmp_scrolled(E.cmp[s], (void *) (intptr_t) s);
+    char msg[200];
+    if (!E.n_change)
+        status(_("The two are the same."));
+    else if (E.cmp_rough)
+        status(_("Too much differs to go line by line: everything between the same start and end is marked."));
+    else {
+        snprintf(msg, sizeof msg, ngettext("%d change against %s (Compare again: the marks go).",
+                                           "%d changes against %s (Compare again: the marks go).",
+                                           (unsigned long) E.n_change), E.n_change, doc_name(s ? E.left : E.right));
+        status(msg);
+    }
+    sx_window_relayout(E.win);              /* ↑ ↓ ← → beside Compare */
+}
+
+static void on_compare(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    if (E.cmp[0]) {                         /* pressed again: the marks go */
+        compare_off();
+        status_at(E.cur, "");
+        sx_window_relayout(E.win);
+        return;
+    }
+    compare_start(cmp_side());
+}
+
+/* typed in one of the two: what differs is worked out anew once you pause */
+static void compare_again(SxApp *a, void *data)
+{
+    (void) a; (void) data;
+    E.cmp_timer = 0;
+    if (E.cmp[0])
+        compare_now();
+}
+
+static void compare_soon(void)
+{
+    if (E.cmp_timer)
+        sx_after_cancel(E.app, E.cmp_timer);
+    E.cmp_timer = sx_after(E.app, 400, compare_again, NULL);
+}
+
+/* the change the cursor is at, in your half; -1 none. Lines only the other side has: the line they
+ * would come before */
+static int change_here(void)
+{
+    int s = cmp_side(), line, col, last = sx_code_lines(E.cmp[s]) - 1;
+    sx_code_cursor(E.cmp[s], &line, &col);
+    line--;
+    for (int i = 0; i < E.n_change; i++) {
+        const struct Change *c = &E.change[i];
+        int from = c->at[s] < last ? c->at[s] : last;
+        if (line >= from && line < (c->n[s] ? c->at[s] + c->n[s] : from + 1))
+            return i;
+    }
+    return -1;
+}
+
+static void change_light(int k)             /* it's the one ← and → are about */
+{
+    for (int s = 0; s < 2; s++) {
+        int mark = -1;
+        for (int i = 0; i <= k && k < E.n_change; i++)
+            mark += E.change[i].n[s] > 0;
+        sx_code_mark_current(E.cmp[s], k >= 0 && k < E.n_change && E.change[k].n[s] ? mark : -1);
+    }
+    E.change_at = k;
+}
+
+static void change_show(int k)              /* there, on both sides */
+{
+    int s = cmp_side();
+    for (int i = 0; i < 2; i++)
+        sx_code_goto(E.cmp[i], E.change[k].at[i] + 1);
+    cmp_scrolled(E.cmp[s], (void *) (intptr_t) s);
+    change_light(k);
+    char msg[200];
+    snprintf(msg, sizeof msg, _("Change %d of %d   ·   ← takes the right side's, → the left side's"), k + 1, E.n_change);
+    status(msg);
+}
+
+static void change_step(int down)
+{
+    if (!E.cmp[0])
+        return;
+    if (E.cmp_timer)                        /* typed just now: as it is now */
+        compare_now();
+    int s = cmp_side(), here = change_here(), k = -1, line, col;
+    sx_code_cursor(E.cmp[s], &line, &col);
+    if (here >= 0 && here != E.change_at)
+        k = here;                           /* at one already, only not lit */
+    else if (here >= 0)
+        k = down ? here + 1 : here - 1;
+    else if (down)
+        for (k = 0; k < E.n_change && E.change[k].at[s] < line - 1;)
+            k++;
+    else
+        for (k = E.n_change - 1; k >= 0 && E.change[k].at[s] > line - 1;)
+            k--;
+    if (!E.n_change)
+        status(_("The two are the same."));
+    else if (k < 0 || k >= E.n_change)
+        status(down ? _("No more changes below.") : _("No more changes above."));
+    else
+        change_show(k);
+    sx_window_focus(E.win, E.doc[E.cur].code);
+}
+
+/* the change you're at: side `to` gets the other's lines for it (one undo step), then the next one */
+static void change_take(int to)
+{
+    if (!E.cmp[0] || E.cmp_rough)
+        return;
+    if (E.cmp_timer)
+        compare_now();
+    int k = change_here(), from = !to, s = cmp_side();
+    if (k < 0 || (k != E.change_at && !E.change[k].n[s])) {     /* not at one you can see: there first */
+        if (k >= 0)
+            change_show(k);
+        else
+            change_step(1);
+        return;
+    }
+    struct Change c = E.change[k];
+    char *tt = sx_code_get(E.cmp[to]), *tf = sx_code_get(E.cmp[from]);
+    CmpLine *lt = NULL, *lf = NULL;
+    int nt = cmp_lines(tt, &lt), nf = cmp_lines(tf, &lf);
+    size_t a, b, len = 0;
+    char *put = NULL;
+    if (nt > 0 && nf > 0 && c.at[to] + c.n[to] <= nt && c.at[from] + c.n[from] <= nf) {
+        const char *src = tf;
+        if (c.n[from]) {
+            const CmpLine *l = &lf[c.at[from] + c.n[from] - 1];
+            src = tf + lf[c.at[from]].at;
+            len = l->at + (size_t) l->len - lf[c.at[from]].at;
+        }
+        put = malloc(len + 2);
+        if (put) {
+            size_t n = 0;
+            if (c.n[to]) {                  /* its lines for mine; none: mine go, with a line's end */
+                a = lt[c.at[to]].at;
+                b = lt[c.at[to] + c.n[to] - 1].at + (size_t) lt[c.at[to] + c.n[to] - 1].len;
+                if (!c.n[from] && c.at[to] + c.n[to] < nt)
+                    b++;
+                else if (!c.n[from] && a)
+                    a--;
+            } else if (c.at[to] < nt) {     /* before that line */
+                a = b = lt[c.at[to]].at;
+            } else {                        /* after the last one */
+                a = b = strlen(tt);
+                put[n++] = '\n';
+            }
+            memcpy(put + n, src, len);
+            n += len;
+            if (!c.n[to] && c.at[to] < nt)
+                put[n++] = '\n';
+            put[n] = 0;
+            sx_code_replace_bytes(E.cmp[to], a, b, put);
+        }
+    }
+    free(put), free(tt), free(tf), free(lt), free(lf);
+    if (E.cmp_timer) {
+        sx_after_cancel(E.app, E.cmp_timer);
+        E.cmp_timer = 0;
+    }
+    int doc = to ? E.right : E.left;
+    if (doc != E.cur)                       /* the one that changed is yours now: Ctrl+S saves it */
+        sx_window_focus(E.win, E.doc[doc].code);
+    compare_now();
+    if (k < E.n_change)
+        change_show(k);
+    else if (E.n_change)
+        status(_("That was the last one. Ctrl+S saves."));
+    else
+        status(_("The two are the same now. Ctrl+S saves."));
+    sx_window_focus(E.win, E.doc[E.cur].code);
+}
+
+static void on_change_button(SxWidget *w, void *data)
+{
+    (void) w;
+    int what = (int) (intptr_t) data;
+    if (what < 2)
+        change_step(what);
+    else
+        change_take(what - 2);
+}
+
+/* Text → Swap the two sides: the columns the other way round (what was new is old) */
+static void swap_sides(void)
+{
+    int cmp = E.cmp[0] != NULL, new_side = E.cmp_new == 2 ? 2 : !E.cmp_new, l = E.left;
+    if (!E.split)
+        return;
+    compare_off();
+    for (int k = 0; k < E.n_doc; k++)
+        E.doc[k].pane = !E.doc[k].pane;
+    E.left = E.right;
+    E.right = l;
+    show_doc(E.cur);
+    if (cmp)
+        compare_start(new_side);
+}
+
+/* Text → Differences as a .diff: diff -u of the two as they are in the editors, left to right, in a window
+ * of its own; Ctrl+S there saves it */
+typedef struct {
+    char tmp[2][PATH_MAX], name[PATH_MAX];
+} Patch;
+
+static void patch_done(SxApp *app, int code, const char *out, void *data)
+{
+    (void) app;
+    Patch *p = data;
+    unlink(p->tmp[0]);
+    unlink(p->tmp[1]);
+    if (code == 1 && *out) {
+        char t[] = "/tmp/slynxedit-moving-XXXXXX";
+        int fd = mkostemp(t, O_CLOEXEC);
+        size_t n = strlen(out);
+        if (fd >= 0 && write(fd, out, n) == (ssize_t) n) {
+            char *argv[] = { "slynxedit", "--new-window", "--text", t, "0", "0", p->name, NULL };
+            sx_spawn(argv, NULL);
+        } else {
+            status(_("Couldn't write the differences."));
+        }
+        if (fd >= 0)
+            close(fd);
+    } else {
+        status(code ? _("Couldn't compare: diff isn't installed.") : _("The two are the same."));
+    }
+    free(p);
+}
+
+static void patch_make(void)
+{
+    if (!E.split || E.left == E.right)
+        return;
+    Patch *p = calloc(1, sizeof *p);
+    int ok = p != NULL;
+    for (int s = 0; s < 2 && ok; s++) {
+        char *t = sx_code_get(E.doc[s ? E.right : E.left].code);
+        snprintf(p->tmp[s], sizeof p->tmp[s], "/tmp/slynxedit-moving-XXXXXX");
+        int fd = mkostemp(p->tmp[s], O_CLOEXEC);
+        size_t n = strlen(t);
+        ok = fd >= 0 && write(fd, t, n) == (ssize_t) n && (!n || t[n - 1] == '\n' || write(fd, "\n", 1) == 1);
+        if (fd >= 0)
+            close(fd);
+        free(t);
+    }
+    const char *l = E.doc[E.left].path, *r = E.doc[E.right].path;
+    for (int i = 0; ok && i < 100; i++) {       /* a name nobody has yet */
+        char no[16] = "";
+        if (i)
+            snprintf(no, sizeof no, ".%d", i);
+        if (!*l || !sx_fits(p->name, "%s%s.diff", l, no) || access(p->name, F_OK) != 0)
+            break;
+    }
+    char *argv[] = { "diff", "-u", "--label", *l ? (char *) l : "a", "--label", *r ? (char *) r : "b", "--",
+                     ok ? p->tmp[0] : "", ok ? p->tmp[1] : "", NULL };
+    if (!ok || sx_run_async(E.app, argv, NULL, NULL, SX_RUN_QUIET, patch_done, p) < 0) {
+        status(_("Couldn't write the differences."));
+        if (p) {
+            unlink(p->tmp[0]);
+            unlink(p->tmp[1]);
+        }
+        free(p);
+    }
 }
 
 static void layout(SxWindow *w, void *d)
@@ -2504,6 +2817,16 @@ static void layout(SxWindow *w, void *d)
         compare_off();                  /* one column again, or other files in the halves */
     if (both != E.b_compare->visible)
         sx_widget_show(E.b_compare, both);   /* Compare: only while two are side by side */
+    for (int i = 3; i >= 0; i--) {      /* ↑ ↓ ← → while compared */
+        if ((both && E.cmp[0] != NULL) != E.b_cmp[i]->visible)
+            sx_widget_show(E.b_cmp[i], both && E.cmp[0]);
+        if (both && E.cmp[0]) {
+            sx_widget_size(E.b_cmp[i], &bw, &sh);
+            bx -= bw;
+            sx_widget_place(E.b_cmp[i], bx, top + pad / 2, bw, ch);
+            bx -= i == 2 ? pad : pad / 4;
+        }
+    }
     if (both) {
         sx_widget_size(E.b_compare, &bw, &sh);
         bx -= bw;
@@ -3017,6 +3340,10 @@ static void act(SxMenu *m, int item, void *data)
         status(m2);
     } else if (!strcmp(what, "split"))
         toggle_split();
+    else if (!strcmp(what, "swap"))
+        swap_sides();
+    else if (!strcmp(what, "diff"))
+        patch_make();
 }
 
 static SxMenu *file_menu(SxWidget *w, void *data)
@@ -3085,6 +3412,10 @@ static SxMenu *text_menu(SxWidget *w, void *data)
     sx_menu_add_check(m, _("Column view\tCtrl+\\"), E.split, act, "split");
     if (E.n_doc < 2)
         sx_menu_disable(m, sx_menu_count(m) - 1);
+    if (E.split) {
+        sx_menu_add(m, _("Swap the two sides"), act, "swap");
+        sx_menu_add(m, _("Differences as a .diff"), act, "diff");
+    }
     if (E.n_doc) {
         sx_menu_add_separator(m);
         doc_subs(m, E.cur);
@@ -3094,14 +3425,16 @@ static SxMenu *text_menu(SxWidget *w, void *data)
 
 int main(int argc, char **argv)
 {
-    /* --new-window: a window of its own; --text COPY ENC CRLF PATH: a file moved here with its text */
-    int new_win = 0;
+    /* --new-window: a window of its own; --compare A B: one with those two side by side, compared; --text COPY ENC CRLF PATH: a file moved here with its text */
+    int new_win = 0, compare = 0;
     char *moved[4] = { NULL, NULL, NULL, NULL };
     {
         int k = 1;
         for (int i = 1; i < argc; i++) {
             if (!strcmp(argv[i], "--new-window"))
                 new_win = 1;
+            else if (!strcmp(argv[i], "--compare"))
+                new_win = compare = 1;
             else if (!strcmp(argv[i], "--text") && i + 4 < argc) {
                 for (int j = 0; j < 4; j++)
                     moved[j] = argv[i + 1 + j];
@@ -3111,6 +3444,10 @@ int main(int argc, char **argv)
         }
         argc = k;
         argv[argc] = NULL;
+    }
+    if (compare && argc != 3) {
+        fprintf(stderr, "usage: slynxedit --compare FILE FILE\n");
+        return 1;
     }
     SxApp *a = sx_open();
     if (!a) {
@@ -3152,6 +3489,8 @@ int main(int argc, char **argv)
     E.app = a;
     E.side_w = SIDE_W;
     load_side();
+    if (compare)
+        E.side_shut = 1;                    /* all the room for the two (Ctrl+B: the folder) */
     read_settings();
     a->on_settings = settings_saved;
     E.win = sx_window_new(a, _("slynxedit"), 1200, 800, 600, 400, paint, NULL, NULL);
@@ -3176,6 +3515,16 @@ int main(int argc, char **argv)
     sx_widget_on_change(E.b_compare, on_compare, NULL);
     sx_widget_tip(E.b_compare, _("Mark the lines that differ: in the file you're in as new, in the other as old"));
     sx_widget_show(E.b_compare, 0);     /* only while two files are side by side */
+    static const char *const CMP[] = { "↑", "↓", "←", "→" };
+    static const char *const CMP_TIP[] = { N_("The change before (F7)"), N_("The next change (F8)"),
+                                           N_("Take the right side's lines over to the left (Alt+←)"),
+                                           N_("Take the left side's lines over to the right (Alt+→)") };
+    for (int i = 0; i < 4; i++) {
+        E.b_cmp[i] = sx_button_new(E.win, CMP[i], SX_BUTTON_NORMAL);
+        sx_widget_tip(E.b_cmp[i], _(CMP_TIP[i]));
+        sx_widget_on_change(E.b_cmp[i], on_change_button, (void *) (intptr_t) i);
+        sx_widget_show(E.b_cmp[i], 0);
+    }
     E.win->on_focus = on_focus;
     sx_widget_on_change(E.b_reload, on_reload, NULL);
     E.hits = sx_list_new(E.win, NULL, 0, -1);
@@ -3311,6 +3660,13 @@ int main(int argc, char **argv)
     if (E.n_doc && !E.chosen && E.cur >= 0)
         sx_window_focus(E.win, E.doc[E.cur].code);     /* the new document: type straight away */
     sx_window_relayout(E.win);
+    if (compare && E.n_doc == 2) {          /* A on the left, yours; B, the newer one, on the right */
+        side_by_side(1, 1);
+        show_doc(0);
+        compare_start(2);
+        if (E.n_change && !E.cmp_rough)
+            change_show(0);
+    }
     sx_main(a);
     if (E.term_pid > 0)                     /* its terminal ends with it */
         kill(E.term_pid, SIGTERM);

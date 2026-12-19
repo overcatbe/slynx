@@ -40,6 +40,14 @@
  *                 slynxsaver sets it) until a key or the mouse; that key only ends it, the password
  *                 line is there after it. The lock never waits for it: locked first, then it starts
  *
+ *   sleep, off    both off as they come (slynxsys → slynxlock → Security; SCerovec): Sleep, and Restart and
+ *                 Shut down, as icons at the bottom of the main monitor, without the password.
+ *                 Sleep at once (the lock is there when it wakes); the other two ask first, with a
+ *                 red button over them, gone after 6 seconds. logind does it, never asking for
+ *                 another password here: somebody else logged in, or a program holding it back, and it
+ *                 says so. No Log out, on purpose: slynx started on the console leaves you there,
+ *                 logged in, so it would open the lock
+ *
  * Started by slynx-power (idle, lid, before sleeping), slynxnav's "Lock screen", or by hand. */
 #include "slynx.h"
 #include "../kbd/board.h"
@@ -91,6 +99,9 @@ static XftColor INK;                    /* the line's ink (contrast_ink): the fo
 static Picture DESK;                    /* the desktop's picture, or None */
 static int GRABBED;
 static char USER[64];
+enum { DO_SLEEP, DO_RESTART, DO_OFF, N_DO };
+static SxWidget *DO[N_DO], *SURE;       /* without the password, if switched on; the question over them */
+static int SURE_FOR = -1, SURE_TIMER;
 static const char *service(void)
 {
     static const char *const S[] = { "slynxlock", "xscreensaver", "xlock" };
@@ -723,6 +734,20 @@ static void layout(SxWindow *w, void *data)
         sx_widget_place(PAD, MX, MY + MH - bh, MW, bh);
         osk_layout(&OB, MW, bh);
     }
+    int dw = sx_px(A, 44), gap = sx_px(A, 14), n = 0, up = MY + MH - sx_px(A, 36) - dw, x;
+    for (int i = 0; i < N_DO; i++)
+        n += DO[i] != NULL;
+    x = MX + (MW - n * dw - (n - 1) * gap) / 2;
+    for (int i = 0; i < N_DO; i++)
+        if (DO[i]) {
+            sx_widget_place(DO[i], x, up, dw, dw);
+            x += dw + gap;
+        }
+    if (SURE) {
+        int sw, sh;
+        sx_widget_size(SURE, &sw, &sh);
+        sx_widget_place(SURE, MX + (MW - sw) / 2, up - ch - gap, sw, ch);
+    }
     sx_widget_place(SAY, px + pad, py + pad + ch + sx_px(A, 10), pw - 2 * pad, lh);
     sx_widget_place(CAPS, px + pad, py + pad + ch + sx_px(A, 16) + lh, pw - 2 * pad, lh);
     if (KBD)                                /* the layouts, the line's width */
@@ -967,6 +992,99 @@ static int lock_usable(const KeyDef *d)
     return !d->name || strcmp(d->name, "TAB");  /* Tab has nowhere to go: a gap */
 }
 
+/* ---- sleep, restart, shut down without the password, if it's switched on ---- */
+static void sure_over(void)                 /* the question gone */
+{
+    if (SURE_TIMER)
+        sx_after_cancel(A, SURE_TIMER);
+    SURE_TIMER = 0;
+    SURE_FOR = -1;
+    if (SURE)
+        sx_widget_show(SURE, 0);
+}
+
+static void sure_late(SxApp *a, void *data)
+{
+    (void) a; (void) data;
+    SURE_TIMER = 0;
+    sure_over();
+    sx_window_redraw(W);
+}
+
+static void do_done(SxApp *a, int code, const char *out, void *data)
+{
+    (void) a; (void) data;
+    if (!code)
+        return;
+    fprintf(stderr, "slynxlock: logind: %s\n", out ? out : "");
+    sx_label_set(SAY, _("NOPE. SOMEBODY ELSE IZ BUSY"));
+    SAID = 0;
+}
+
+/* logind's Suspend, Reboot, PowerOff; boolean:false: it never asks for a password (a window nobody could
+ * reach here), it says no */
+static void do_now(int what)
+{
+    static const char *const METHOD[N_DO] = { "org.freedesktop.login1.Manager.Suspend", "org.freedesktop.login1.Manager.Reboot",
+                                              "org.freedesktop.login1.Manager.PowerOff" };
+    char *argv[] = { "dbus-send", "--system", "--print-reply", "--dest=org.freedesktop.login1", "/org/freedesktop/login1",
+                     (char *) METHOD[what], "boolean:false", NULL };
+    if (sx_run_async(A, argv, NULL, NULL, SX_RUN_STDERR, do_done, NULL) < 0)
+        do_done(A, 1, NULL, NULL);
+}
+
+static void on_do(SxWidget *w, void *data)
+{
+    (void) w;
+    int what = (int) (intptr_t) data;
+    sure_over();
+    if (what == DO_SLEEP) {
+        do_now(what);
+    } else {
+        SURE_FOR = what;
+        sx_button_set_text(SURE, what == DO_OFF ? _("SHUT DOWN? WHAT U DIDNT SAVE IZ GONE") : _("RESTART? WHAT U DIDNT SAVE IZ GONE"));
+        sx_widget_show(SURE, 1);
+        SURE_TIMER = sx_after(A, 6000, sure_late, NULL);
+    }
+    sx_window_relayout(W);
+    sx_window_redraw(W);
+    sx_window_focus(W, FIELD);              /* typing goes on in the field; Enter never means yes here */
+}
+
+static void on_sure(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    int what = SURE_FOR;
+    sure_over();
+    sx_window_redraw(W);
+    sx_window_focus(W, FIELD);
+    if (what > DO_SLEEP)
+        do_now(what);
+}
+
+static void do_buttons(void)
+{
+    static const char *const ICON[N_DO] = { "system-suspend", "system-reboot", "system-shutdown" };
+    static const char *const TIP[N_DO] = { N_("Sleep"), N_("Restart"), N_("Shut down") };
+    int on[N_DO];
+    on[DO_SLEEP] = sx_setting_bool("lock", "sleep", 0);
+    on[DO_RESTART] = on[DO_OFF] = sx_setting_bool("lock", "shutdown", 0);
+    for (int i = 0; i < N_DO; i++) {
+        if (!on[i])
+            continue;
+        DO[i] = sx_button_new(W, _(TIP[i]), SX_BUTTON_NORMAL);
+        sx_button_set_icon(DO[i], ICON[i], TIP[i]);
+        DO[i]->focusable = 0;               /* the mouse only: Tab and a key held down never get there */
+        sx_widget_on_change(DO[i], on_do, (void *) (intptr_t) i);
+    }
+    if (DO[DO_OFF]) {
+        SURE = sx_button_new(W, "", SX_BUTTON_DANGER);
+        SURE->focusable = 0;
+        sx_widget_on_change(SURE, on_sure, NULL);
+        sx_widget_show(SURE, 0);
+    }
+}
+
 static void keys_open(int on)
 {
     if (on && !OB.a) {                      /* the first time: the board, X's keys, the compose table */
@@ -990,6 +1108,10 @@ static void keys_open(int on)
             XKB_EV = 0;
     }
     sx_widget_show(PAD, on);
+    for (int i = 0; i < N_DO; i++)          /* the board lies where they are */
+        if (DO[i])
+            sx_widget_show(DO[i], !on);
+    sure_over();
     sx_window_relayout(W);
     sx_window_redraw(W);
     sx_window_focus(W, FIELD);
@@ -1232,6 +1354,7 @@ int main(int argc, char **argv)
     SAY = sx_label_new(W, "", SX_LABEL_DIM);
     CAPS = sx_label_new(W, "", SX_LABEL_NORMAL);
     kbd_read();
+    do_buttons();
     W->layout = layout;
     W->on_key = on_key;
     W->on_outside = stay;

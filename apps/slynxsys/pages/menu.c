@@ -301,7 +301,7 @@ static const char *const IC_SLYNX[] = {
     "applications-science", "applications-system", "applications-other", "applications-ai",
     "slynxsys-appearance", "slynxsys-programs", "slynxsys-system", "slynxsys-tools", "slynxsys-ai",
     "slynxsys-security", "slynxsys-server", "slynxsys-documentation", "slynxsys-input", "slynxsys-sound",
-    "slynxsys-network", "slynxsys-power", "slynxsys-hardware", "slynxsys-sensors", "slynxsys-startup",
+    "slynxsys-network", "slynxsys-power", "slynxsys-hardware", "slynxsys-disks", "slynxsys-sensors", "slynxsys-startup",
     "slynxsys-web", "slynxsys-wireguard", "slynxsys-remote",
 };
 static const char *const IC_PLACES[] = {

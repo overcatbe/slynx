@@ -37,7 +37,7 @@ Changes show at once in every slynx program.
   pictures, videos, music, PDF). Each list has the programs that say they open it; Other… at its end
   opens the whole menu, for any program (Slackware's Thunderbird doesn't say it does mail). The
   terminal too: the one every slynx program opens (the keys, the menu, Terminal here); not chosen:
-  slynxterm.
+  slynxterm. Compare files: what millerSX's Compare opens two files with; not chosen: slynxedit.
 - [slynxnav](page:desktop/slynxnav): the menu as it will look. Tick or drag programs into it, sort it
   by dragging, right click for categories (Icon… gives one its own icon from slynx's set); a star marks
   programs installed since you last looked.
@@ -75,7 +75,7 @@ Changes show at once in every slynx program.
 - [Keys](page:system/keys): the keys for everything, yours to change; a key that is already taken
   asks first.
 - [Sound](page:system/sound): where sound plays and is heard, how loud, every program playing or
-  recording, and how each sound card is used.
+  recording, and how each sound card is used. It follows along while it's open.
 - [Network](page:system/network): Wi-Fi, your saved connections (VPNs too) and the devices; and
   [Bluetooth](page:system/network/Bluetooth): devices, pairing, blocking, being visible, and the
   Bluetooth sign on the bar; Off at login switches it off each time you log in.
@@ -89,6 +89,11 @@ Changes show at once in every slynx program.
   for the Xorg that runs, how to build it (make, make install) and switches it on. Highly
   experimental: build it and use it at your own risk.
 - [Hardware](page:system/hardware): processor, memory, graphics (and who holds its memory), disks.
+- [Disks](page:system/disks): what's on each disk, as a cake: home, models, games, programs and the rest,
+  with the sizes and when you last used them in a list beside it. A click on a slice opens it, another
+  goes into that folder, the middle goes back; Folders shows the disk folder by folder instead. The greys:
+  free, kept for root (Linux keeps about 5 % back), and what only root can read. Backups and searches
+  count as using too. Here you also set when to be warned that a disk is nearly full.
 - [Sensors](page:system/sensors): every temperature and fan, with the chip's own limits.
 - [Monitor](page:system/monitor): the last minute of CPU, memory, network, the hottest temperature and each
   graphics card that says how busy it is (AMD, NVIDIA), and
@@ -120,7 +125,8 @@ They're files in ~/.config/slynx/tools.
   shown there. A server marked to always take turns with the chat model (its window, Programs)
   does so whatever this says.
 - [Chat](page:ai/chat): the language models on this machine: start them, their settings, delete
-  what you don't need; Find models downloads new ones from Hugging Face.
+  what you don't need; Find models downloads new ones from Hugging Face. The downloads have a list
+  of their own while there are any: pause, resume, cancel.
 - [Machines](page:ai/machines): your other computers (every Host in ~/.ssh/config) whose models
   and helpers slynx may use, over ssh.
 - [Pictures](page:ai/pictures), [Voice](page:ai/voice), [Listen](page:ai/listen),

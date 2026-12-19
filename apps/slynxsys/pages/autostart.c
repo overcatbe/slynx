@@ -19,13 +19,15 @@
 #include <sys/stat.h>
 
 #define MAX 10
+#define G_EDIT(i) (MAX + 1 + (i))        /* form groups: 1 … MAX a line, then the same line being edited */
 static const char *DEFAULT_CMD = "slynxterm";
 
 static struct {
     SysForm *form;
     char *cmd[MAX];
     int on[MAX], n;
-    SxWidget *row[MAX], *remove[MAX], *program, *command;
+    SxWidget *row[MAX], *edit[MAX], *remove[MAX], *field[MAX], *program, *command;
+    int editing;                          /* the line in its field, -1 none */
     SxProgram **all;                      /* every program (freed when the page is built again) */
     int n_all;
     SxProgram **apps;                     /* the ones in your menu, for the dropdown (pointing into all) */
@@ -128,7 +130,8 @@ static void show_rows(void)
             sx_check_set_text(A.row[i], text);
             sx_check_set(A.row[i], A.on[i]);
         }
-        form_show_group(A.form, i + 1, i < A.n);
+        form_show_group(A.form, i + 1, i < A.n && i != A.editing);
+        form_show_group(A.form, G_EDIT(i), i < A.n && i == A.editing);
     }
     sx_widget_disable(A.program, A.n >= MAX);
     sx_widget_disable(A.command, A.n >= MAX);
@@ -155,10 +158,64 @@ static void on_tick(SxWidget *w, void *data)
     form_changed(A.form);
 }
 
+/* a command as typed, without the spaces around it, into out; 0: nothing there, or more than a line */
+static int typed(SxWidget *w, char *out, size_t size)
+{
+    const char *c = sx_entry_get(w);
+    while (*c == ' ' || *c == '\t')
+        c++;
+    snprintf(out, size, "%s", c);
+    for (char *e = out + strlen(out); e > out && (e[-1] == ' ' || e[-1] == '\t');)
+        *--e = 0;
+    return *out && !strpbrk(out, "\n\r");
+}
+
+/* Edit: the line in a field of its own; OK or Enter keeps it (Apply too), Cancel leaves it as it was */
+static void edit_done(int keep)
+{
+    int i = A.editing;
+    if (i < 0)
+        return;
+    char cmd[2048];
+    A.editing = -1;
+    if (keep && i < A.n && typed(A.field[i], cmd, sizeof cmd) && strcmp(cmd, A.cmd[i])) {
+        free(A.cmd[i]);
+        A.cmd[i] = strdup(cmd);
+        form_changed(A.form);
+    }
+    show_rows();
+}
+
+static void on_edit(SxWidget *w, void *data)
+{
+    (void) w;
+    int i = (int) (long) data;
+    edit_done(1);                       /* another one was open: kept */
+    if (i >= A.n)
+        return;
+    A.editing = i;
+    sx_entry_set(A.field[i], A.cmd[i]);
+    show_rows();
+    sx_window_focus(form_window(A.form), A.field[i]);
+}
+
+static void on_edit_ok(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    edit_done(1);
+}
+
+static void on_edit_cancel(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    edit_done(0);
+}
+
 static void on_remove(SxWidget *w, void *data)
 {
     (void) w;
     int i = (int) (long) data;
+    edit_done(1);
     if (i >= A.n)
         return;
     free(A.cmd[i]);
@@ -226,15 +283,9 @@ static void on_command(SxWidget *w, void *data)
 {
     (void) data;
     char cmd[2048];
-    snprintf(cmd, sizeof cmd, "%s", sx_entry_get(w));
-    char *c = cmd;
-    while (*c == ' ' || *c == '\t')
-        c++;
-    for (char *e = c + strlen(c); e > c && (e[-1] == ' ' || e[-1] == '\t');)
-        *--e = 0;
-    if (!*c || strchr(c, '\n'))
+    if (!typed(w, cmd, sizeof cmd))
         return;
-    append(c, 1);
+    append(cmd, 1);
     sx_entry_set(w, "");
     show_rows();
     form_changed(A.form);
@@ -279,9 +330,20 @@ static void build(SysForm *f)
         A.remove[i] = sx_button_new(win, _("Remove"), SX_BUTTON_NORMAL);
         sx_widget_on_change(A.row[i], on_tick, (void *) (long) i);
         sx_widget_on_change(A.remove[i], on_remove, (void *) (long) i);
-        SxWidget *line[2] = { A.row[i], A.remove[i] };
+        A.edit[i] = sx_button_new(win, _("Edit"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(A.edit[i], on_edit, (void *) (long) i);
+        SxWidget *line[3] = { A.row[i], A.edit[i], A.remove[i] };
         form_group(f, i + 1);
-        form_line(f, NULL, line, 2);
+        form_line(f, NULL, line, 3);
+        A.field[i] = sx_entry_new(win, "", _("a command"));
+        sx_entry_chars(A.field[i], 40);
+        sx_widget_on_change(A.field[i], on_edit_ok, NULL);
+        SxWidget *ok = sx_button_new(win, _("OK"), SX_BUTTON_ACCENT), *no = sx_button_new(win, _("Cancel"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(ok, on_edit_ok, NULL);
+        sx_widget_on_change(no, on_edit_cancel, NULL);
+        SxWidget *inplace[3] = { A.field[i], ok, no };
+        form_group(f, G_EDIT(i));
+        form_line(f, NULL, inplace, 3);
     }
     form_group(f, 0);
     form_column(f, 1);                  /* the right column, as in Appearance */
@@ -312,6 +374,7 @@ static void build(SysForm *f)
 static void load(SysForm *f)
 {
     (void) f;
+    A.editing = -1;
     clear();
     char p[1024], line[4096];
     path(p, sizeof p);
@@ -346,6 +409,7 @@ static void load(SysForm *f)
 static int apply(SysForm *f, char *msg, int len)
 {
     (void) f;
+    edit_done(1);                       /* still in its field: as typed */
     char p[1024], tmp[1100];
     path(p, sizeof p);
     snprintf(tmp, sizeof tmp, "%s", p);

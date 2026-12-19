@@ -1,3 +1,11 @@
+slynx (0.4.3) unstable; urgency=medium
+
+  * slynxsys: the model downloads have a list, go on after a reboot, and check themselves (SHA-256).
+  * What's on your disks, as a cake; slynxedit's Compare takes changes over.
+  * slynxlock: Sleep, Restart and Shut down on the locked screen, if switched on.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Sat, 19 Dec 2026 09:06:00 +0200
+
 slynx (0.4.2) unstable; urgency=medium
 
   * Drag and drop: a picture of what's carried beside the pointer; millerSX frames where it lands.

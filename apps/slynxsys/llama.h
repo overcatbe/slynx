@@ -5,6 +5,7 @@
 #define SYS_LLAMA_H
 #include <stddef.h>
 #include <sys/types.h>
+#include <time.h>
 
 #define LLAMA_PORT 8080             /* where chat programs find it: 127.0.0.1 only */
 
@@ -38,13 +39,31 @@ void llama_used(void);
 int llama_idle_minutes(void);
 extern int llama_idle_watch;                    /* 0: the next start gets no idle stop here */
 
-/* downloads (Find models, the voice server's files): curl in the background, file by file, resuming
- * after a broken connection, each into dests[i].part, then moved; name: the job's (a repo). 1 started,
- * else msg says why */
+/* downloads (Find models, the voice server's files): curl in the background, file by file, going on
+ * after a broken connection, each into dests[i].part, then checked against its SHA-256 (sums[i]; ""
+ * not known: not checked) and moved; name: the job's (a repo). 1 started, else msg says why (one of the files is in a download already) */
 void llama_download_dir(char *out, size_t n);   /* ~/.cache/slynx/downloads: one job file each */
 int llama_download(const char *name, const char *const *urls, const char *const *dests, const long long *sizes,
-                   int n, char *msg, int len);
-/* the downloads still going (dest: only the job with that file, NULL: all): how many, their bytes */
-int llama_downloads(const char *dest, long long *have, long long *total);
+                   const char *const *sums, int n, char *msg, int len);
+
+enum { LLAMA_DL_STOPPED, LLAMA_DL_RUNNING, LLAMA_DL_PAUSED, LLAMA_DL_DONE };
+#define LLAMA_DL_MAX 64
+#define LLAMA_DL_DAMAGED 200            /* why: not what the server said it would be (DL_SCRIPT writes it) */
+typedef struct {
+    char job[1000];                 /* its job file: what the calls below take */
+    char name[200];                 /* its first file's name */
+    int files, state;
+    int checking;                   /* running: a file is all there, its sum is being made */
+    int why;                        /* stopped: curl's exit code (22 the server's no, 23 not written),
+                                     * LLAMA_DL_DAMAGED, 0 unknown */
+    long long have, total;          /* bytes */
+    time_t started, finished;
+    pid_t pid;                      /* its shell, 0 none */
+} LlamaDownload;
+int llama_downloads(LlamaDownload *d, int max); /* how many; the done ones last */
+int llama_download_of(const char *dest, LlamaDownload *out);    /* the one, not done, with this file; 0 none */
+void llama_download_pause(const char *job);
+int llama_download_resume(const char *job, char *msg, int len); /* paused or stopped: goes on; else msg */
+void llama_download_cancel(const char *job);    /* with its half files; a done one only leaves the list */
 
 #endif

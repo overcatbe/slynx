@@ -2,14 +2,16 @@
  * Copyright (C) 2026 overcatbe */
 /* Compare: two files (or two folders) marked, right click → Compare (as millerX does it).
  *
- * With what: ~/.config/slynx/miller "compare", set in slynxsys → Programs → millerSX. "auto"
- * (or nothing): meld, kdiff3, kompare or diffuse, whichever is installed; your own command: the
- * two are added at its end, the older first. None of them there: the differences as diff -u
- * writes them, in a window of ours (the code widget, coloured as a diff), with Swap and Save as
- * .diff…. */
+ * With what: ~/.config/slynx/miller "compare", set in slynxsys → Programs → Defaults → Compare files.
+ * Another program (or a command of your own): the two are added at its end, the older first (and X
+ * before X.new, whatever their dates). Nothing, "auto" or slynxedit: two text files in slynxedit, side by
+ * side, to take changes over (slynxedit --compare). Folders, files that aren't text, or no slynxedit: meld,
+ * kdiff3, kompare or diffuse, whichever is installed, else the differences as diff -u writes them, in
+ * a window of ours (the code widget, coloured as a diff), with Swap and Save as .diff…. */
 #define _GNU_SOURCE
 #include "files.h"
 #include "ops.h"
+#include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
@@ -214,18 +216,50 @@ static void show_diff(SxApp *a, const char *x, const char *y)
     }
 }
 
+/* y is x.new: what a package brings beside your own (Slackware) */
+static int is_new_of(const char *x, const char *y)
+{
+    size_t l = strlen(x);
+    return !strncmp(x, y, l) && !strcmp(y + l, ".new");
+}
+
+static int is_text(const char *path)
+{
+    struct stat st;
+    char b[8192];
+    FILE *f = stat(path, &st) == 0 && S_ISREG(st.st_mode) ? fopen(path, "re") : NULL;
+    if (!f)
+        return 0;
+    size_t n = fread(b, 1, sizeof b, f);
+    fclose(f);
+    return !memchr(b, 0, n);
+}
+
 void compare_open(SxApp *a, const char *x, const char *y)
 {
+    for (int i = 0; i < 2; i++) {       /* not allowed: said, rather than nothing to see */
+        const char *p = i ? y : x, *b = strrchr(p, '/');
+        if (access(p, R_OK) != 0) {
+            char m[NAME_MAX + 200];
+            snprintf(m, sizeof m, errno == EACCES ? _("You may not read %s. Open its folder as root (right click), then Compare there.")
+                                                  : _("%s can't be read."), b && b[1] ? b + 1 : p);
+            files_message(m);
+            return;
+        }
+    }
     struct stat sx, sy;                 /* the older one is the old one, whatever their order (brobr) */
-    if (stat(x, &sx) == 0 && stat(y, &sy) == 0 &&
+    int swap = is_new_of(y, x);
+    if (!swap && !is_new_of(x, y) && stat(x, &sx) == 0 && stat(y, &sy) == 0 &&
         (sx.st_mtim.tv_sec > sy.st_mtim.tv_sec ||
-         (sx.st_mtim.tv_sec == sy.st_mtim.tv_sec && sx.st_mtim.tv_nsec > sy.st_mtim.tv_nsec))) {
+         (sx.st_mtim.tv_sec == sy.st_mtim.tv_sec && sx.st_mtim.tv_nsec > sy.st_mtim.tv_nsec)))
+        swap = 1;
+    if (swap) {
         const char *t = x;
         x = y;
         y = t;
     }
     const char *want = sx_setting_get("miller", "compare");
-    if (want && *want && strcmp(want, "auto")) {    /* your own: the two at its end */
+    if (want && *want && strcmp(want, "auto") && strcmp(want, "slynxedit")) {    /* your own: the two at its end */
         char qx[2 * PATH_MAX + 8], qy[2 * PATH_MAX + 8], cmd[8192];
         sx_sh_quote(x, qx, sizeof qx);
         sx_sh_quote(y, qy, sizeof qy);
@@ -233,6 +267,11 @@ void compare_open(SxApp *a, const char *x, const char *y)
             return;
         if (sx_fits(cmd, "%s %s %s", want, qx, qy))  /* a cut command would run something else */
             sx_spawn_sh(cmd, NULL);
+        return;
+    }
+    if (is_text(x) && is_text(y) && sx_in_path("slynxedit")) {
+        char *argv[] = { "slynxedit", "--compare", (char *) x, (char *) y, NULL };
+        sx_spawn(argv, NULL);
         return;
     }
     static const char *const TOOLS[] = { "meld", "kdiff3", "kompare", "diffuse" };

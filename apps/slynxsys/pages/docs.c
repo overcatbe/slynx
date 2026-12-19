@@ -879,7 +879,14 @@ static void build_about(SysForm *f)
     SxWidget *copy = sx_button_new(win, _("Copy"), SX_BUTTON_NORMAL);
     sx_widget_on_change(copy, on_copy_version, NULL);
     form_line(f, NULL, &copy, 1);
-    form_text(f, N_("Build \"0.1.7-12-g82b773f\": 12 changes after 0.1.7."));
+    char after[64];                     /* built from git between two versions: "0.4.2-12-g82b773f" */
+    int n;
+    if (sscanf(v->build, "%63[0-9.]-%d-g", after, &n) == 2 && n > 0) {
+        char s[200];
+        snprintf(s, sizeof s, ngettext("This build is %d change after %s.", "This build is %d changes after %s.",
+                                       (unsigned long) n), n, after);
+        form_text(f, s);
+    }
 }
 
 const SysPage page_doc_about = {

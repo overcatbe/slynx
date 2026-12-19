@@ -12,8 +12,9 @@
  * llama-server is started by slynx itself, on 127.0.0.1:8080 (where chat programs talk to it). Above the
  * list: what runs, Stop, and Find models: a window that searches Hugging Face for GGUF models
  * (anonymously, most downloaded first), shows a model's files with their sizes, and downloads the
- * ticked ones into the models folder with curl (resuming after a broken connection). Downloads in
- * progress show above the list. Under it: the models folder and llama-server. Nothing found: "such
+ * ticked ones into the models folder with curl (going on after a broken connection). The downloads
+ * have a list of their own above the models (only while there are any): pause, resume, cancel, each
+ * or all. Under it: the models folder and llama-server. Nothing found: "such
  * empty". */
 #define _GNU_SOURCE
 #include "../sys.h"
@@ -36,7 +37,7 @@
 #define MAXL 64
 #define MAXF 256
 #define MAXO 64
-enum { G_NONE = 1, G_PICKED };
+enum { G_NONE = 1, G_PICKED, G_DOWNLOADS };
 
 typedef struct {
     char path[600], name[200];
@@ -56,7 +57,7 @@ static struct {
     /* your models */
     Launcher l[MAXL];
     int nl;
-    SxWidget *head, *stop, *find, *list, *title, *desc, *downloads;
+    SxWidget *head, *stop, *find, *list, *title, *desc, *downloads, *dl_pause, *dl_cancel, *dl_list;
     int idx_kind[MAXL + MAXF + MAXO + REMOTE_MAX], idx[MAXL + MAXF + MAXO + REMOTE_MAX], n_rows, picked;
     int act[MAXL + MAXF + MAXO + REMOTE_MAX][4]; /* what each row's icons do (M_*) */
     char text[MAXL + MAXF + MAXO + REMOTE_MAX][400];
@@ -73,7 +74,9 @@ static struct {
     int nf;
     char running_model[600];
     pid_t llama_pid;
-
+    /* downloads, as last shown */
+    LlamaDownload d[LLAMA_DL_MAX];
+    int nd, nd_done;
 } P;
 
 /* ---- jobs: a command in the background, its output to a callback (at most 3 at once) ---- */
@@ -264,6 +267,7 @@ static void fill(void)
 {
     if (!here())
         return;
+    show_downloads();                   /* first: a finished one is a new row among the models */
     find_llama();
     P.n_rows = 0;
     char s[32];
@@ -334,7 +338,6 @@ static void fill(void)
         snprintf(h, sizeof h, "%s", _("Nothing runs."));
     sx_para_set(P.head, h);
     sx_widget_disable(P.stop, P.llama_pid == 0 && remote_runs_now < 0);
-    show_downloads();
     /* each row's icons */
     for (int k = 0; k < P.n_rows; k++) {
         int kind = P.idx_kind[k], i = P.idx[k], n = 0, *a = P.act[k];
@@ -646,17 +649,168 @@ static void load(SysForm *f)
     form_after(f, 5000, tick);
 }
 
-/* ---- downloads in progress: our jobs (the .json files in ~/.cache/slynx/downloads) ---- */
+/* ---- the downloads (../llama.c), a row each: how far, what it does, since when ---- */
+static void dl_when(time_t t, char *out, size_t n)      /* today: the time; before: the day too */
+{
+    time_t now = time(NULL);
+    struct tm a, b;
+    localtime_r(&t, &a);
+    localtime_r(&now, &b);
+    strftime(out, n, a.tm_yday == b.tm_yday && a.tm_year == b.tm_year ? "%H:%M" : "%e %b, %H:%M", &a);
+}
+
+static const char *dl_state(const LlamaDownload *d)
+{
+    switch (d->state) {
+    case LLAMA_DL_RUNNING: return d->checking ? _("checking") : _("downloading");
+    case LLAMA_DL_PAUSED: return _("paused");
+    case LLAMA_DL_DONE: return _("done");
+    }
+    return d->why == 22 ? _("stopped: the server refused it") : d->why == 23 ? _("stopped: couldn't write the file")
+           : d->why == LLAMA_DL_DAMAGED ? _("damaged") : d->why ? _("stopped: no connection") : _("stopped");
+}
+
 static void show_downloads(void)
 {
-    long long have, total;
-    int jobs = llama_downloads(NULL, &have, &total);
-    char t[200] = "";
-    if (jobs)
+    if (!here())
+        return;
+    P.nd = llama_downloads(P.d, LLAMA_DL_MAX);
+    static char text[LLAMA_DL_MAX][500];
+    const char *rows[LLAMA_DL_MAX];
+    long long have = 0, total = 0;
+    int running = 0, waiting = 0, done = 0;
+    for (int i = 0; i < P.nd; i++) {
+        const LlamaDownload *d = &P.d[i];
+        char more[16] = "", size[100], at[40], when[80];
+        if (d->files > 1)
+            snprintf(more, sizeof more, "  +%d", d->files - 1);
+        if (d->state == LLAMA_DL_DONE) {
+            done++;
+            snprintf(size, sizeof size, "%.1f GB", d->have / 1073741824.0);
+            dl_when(d->finished, at, sizeof at);
+            snprintf(when, sizeof when, _("finished %s"), at);
+        } else {
+            running += d->state == LLAMA_DL_RUNNING;
+            waiting += d->state != LLAMA_DL_RUNNING;
+            if (d->state == LLAMA_DL_RUNNING)
+                have += d->have, total += d->total;
+            snprintf(size, sizeof size, _("%.1f of %.1f GB   (%lld%%)"), d->have / 1073741824.0, d->total / 1073741824.0,
+                     d->total ? d->have * 100 / d->total : 0);
+            dl_when(d->started, at, sizeof at);
+            snprintf(when, sizeof when, _("started %s"), at);
+        }
+        snprintf(text[i], sizeof text[0], "%.150s%s\t%s\t%s\t%s", d->name, more, size, dl_state(d), when);
+        rows[i] = text[i];
+    }
+    sx_list_set_items(P.dl_list, rows, P.nd, -1);
+    for (int i = 0; i < P.nd; i++) {
+        int st = P.d[i].state;
+        const char *icons[2], *tips[2];
+        int n = 0;
+        if (st != LLAMA_DL_DONE)
+            icons[n] = st == LLAMA_DL_RUNNING ? "media-playback-pause" : "media-playback-start",
+            tips[n++] = st == LLAMA_DL_RUNNING ? _("Pause") : _("Resume");
+        icons[n] = st == LLAMA_DL_DONE ? "window-close" : "edit-delete";
+        tips[n++] = st == LLAMA_DL_DONE ? _("Off the list (the file stays)") : _("Cancel the download");
+        sx_list_row_actions(P.dl_list, i, icons, tips, n);
+    }
+    char t[200];
+    if (running)
         snprintf(t, sizeof t, _("Downloading: %.1f of %.1f GB   (%lld%%)"), have / 1073741824.0, total / 1073741824.0,
                  total ? have * 100 / total : 0);
+    else
+        snprintf(t, sizeof t, "%s", _("Downloads"));
     sx_label_set(P.downloads, t);
-    sx_widget_show(P.downloads, jobs > 0);
+    sx_button_set_text(P.dl_pause, running || !waiting ? _("Pause all") : _("Resume all"));
+    sx_widget_disable(P.dl_pause, !running && !waiting);
+    sx_widget_disable(P.dl_cancel, !running && !waiting);
+    form_show_group(P.form, G_DOWNLOADS, P.nd > 0);
+    if (done > P.nd_done)               /* one more is there: among the models too */
+        read_files();
+    P.nd_done = done;
+}
+
+typedef struct {
+    int n;
+    char job[][sizeof ((LlamaDownload *) 0)->job];
+} Dropped;
+
+static void dl_cancel_answer(int button, const char *text, int ticked, void *data)
+{
+    (void) text; (void) ticked;
+    Dropped *x = data;
+    for (int i = 0; button == 1 && i < x->n; i++)
+        llama_download_cancel(x->job[i]);
+    free(x);
+    if (button == 1 && here())
+        fill();
+}
+
+/* Cancel, asked first: row, or -1: all that aren't done */
+static void dl_ask_cancel(int row)
+{
+    Dropped *x = calloc(1, sizeof *x + (size_t) P.nd * sizeof x->job[0]);
+    if (!x)
+        return;
+    long long have = 0;
+    for (int i = 0; i < P.nd; i++)
+        if ((row < 0 || i == row) && P.d[i].state != LLAMA_DL_DONE) {
+            snprintf(x->job[x->n++], sizeof x->job[0], "%s", P.d[i].job);
+            have += P.d[i].have;
+        }
+    if (!x->n) {
+        free(x);
+        return;
+    }
+    char q[700];
+    if (row >= 0)
+        snprintf(q, sizeof q, _("Cancel the download of %.200s? The unfinished file (%.1f GB so far) is deleted."),
+                 P.d[row].name, have / 1073741824.0);
+    else
+        snprintf(q, sizeof q, ngettext("Cancel %d download? Unfinished files (%.1f GB so far) are deleted.",
+                                       "Cancel %d downloads? Unfinished files (%.1f GB so far) are deleted.",
+                                       (unsigned long) x->n), x->n, have / 1073741824.0);
+    const char *const B[] = { _("Keep"), row >= 0 ? _("Cancel the download") : _("Cancel all") };
+    SxAskOpts o = { .danger = 1 };
+    sx_ask_full(form_window(P.form)->app, form_window(P.form), _("Downloads"), q, B, 2, &o, dl_cancel_answer, x);
+}
+
+static void on_dl_action(SxWidget *w, int row, int act, void *data)
+{
+    (void) w; (void) data;
+    if (row < 0 || row >= P.nd)
+        return;
+    const LlamaDownload *d = &P.d[row];
+    char m[300] = "";
+    if (d->state == LLAMA_DL_DONE)
+        llama_download_cancel(d->job);
+    else if (act == 1)
+        dl_ask_cancel(row);
+    else if (d->state == LLAMA_DL_RUNNING)
+        llama_download_pause(d->job);
+    else if (!llama_download_resume(d->job, m, sizeof m))
+        sys_status(m);
+    fill();
+}
+
+static void on_dl_button(SxWidget *w, void *data)
+{
+    (void) data;
+    if (w == P.dl_cancel) {
+        dl_ask_cancel(-1);
+        return;
+    }
+    int running = 0;
+    char m[300] = "";
+    for (int i = 0; i < P.nd; i++)
+        running += P.d[i].state == LLAMA_DL_RUNNING;
+    for (int i = 0; i < P.nd; i++) {
+        if (running && P.d[i].state == LLAMA_DL_RUNNING)
+            llama_download_pause(P.d[i].job);
+        else if (!running && P.d[i].state != LLAMA_DL_DONE && !llama_download_resume(P.d[i].job, m, sizeof m))
+            sys_status(m);
+    }
+    fill();
 }
 
 /* ---- Find models: Hugging Face ---- */
@@ -666,12 +820,14 @@ typedef struct {
     SysDialog *d;
     SxWidget *query, *results, *files, *status;
     char repo[FIND_MAX][160];
+    char rev[FIND_MAX][48];         /* its version now: files are listed and loaded from this one */
     long long downloads[FIND_MAX];
     int likes[FIND_MAX], n, picked;
     char text[FIND_MAX][300];
     const char *rows[FIND_MAX];
     char path[FILE_MAX][300];
     long long size[FILE_MAX];
+    char sum[FILE_MAX][72];         /* SHA-256, "" not said */
     int nf;
     char ftext[FILE_MAX][400];
 } Find;
@@ -718,6 +874,9 @@ static void results_done(int code, char *out)
             if (!id || !*id)
                 continue;
             snprintf(f->repo[f->n], sizeof f->repo[0], "%.159s", id);
+            const char *rev = sx_json_str_or(sx_json_get(m, "sha"), "");
+            int good = strlen(rev) == 40 && strspn(rev, "0123456789abcdef") == 40;
+            snprintf(f->rev[f->n], sizeof f->rev[0], "%s", good ? rev : "main");
             f->downloads[f->n] = sx_json_int(sx_json_get(m, "downloads"), 0);
             f->likes[f->n] = (int) sx_json_int(sx_json_get(m, "likes"), 0);
             long long dl = f->downloads[f->n];
@@ -740,6 +899,7 @@ static void results_done(int code, char *out)
                                             (unsigned long) f->n)
                                  : _("Nothing found."), f->n);
     sys_dialog_status(f->d, m);
+    sx_window_relayout(form_window(sys_dialog_form(f->d)));
 }
 
 static void find_search(SxWidget *w, void *data)
@@ -748,7 +908,8 @@ static void find_search(SxWidget *w, void *data)
     Find *f = sys_dialog_data(data);
     char q[300], url[700];
     url_part(sx_entry_get(f->query), q, sizeof q);
-    snprintf(url, sizeof url, "https://huggingface.co/api/models?search=%s&filter=gguf&sort=downloads&direction=-1&limit=%d",
+    snprintf(url, sizeof url, "https://huggingface.co/api/models?search=%s&filter=gguf&sort=downloads&direction=-1&limit=%d"
+             "&expand%%5B%%5D=sha&expand%%5B%%5D=downloads&expand%%5B%%5D=likes",
              q, FIND_MAX);
     char *argv[] = { "curl", "-s", "-f", "-A", "slynx/1.0", "--max-time", "20", url, NULL };
     if (run(argv, results_done))
@@ -787,6 +948,7 @@ static void files_done(int code, char *out)
             SxJson *lfs_size = sx_json_get(sx_json_get(e, "lfs"), "size");
             if (lfs_size)
                 f->size[k] = sx_json_int(lfs_size, 0);
+            snprintf(f->sum[k], sizeof f->sum[0], "%.71s", sx_json_str_or(sx_json_get(sx_json_get(e, "lfs"), "oid"), ""));
             int eyes = strcasestr(p, "mmproj") != NULL;
             snprintf(f->ftext[k], sizeof f->ftext[0], "%-60.60s %6.1f GB%s", p, f->size[k] / 1073741824.0,
                      split_part(p) ? _("   (part)") : "");
@@ -799,6 +961,7 @@ static void files_done(int code, char *out)
     sx_json_free(o);
     sys_dialog_status(f->d, code ? _("Hugging Face doesn't show its files (it may need a login).")
                                  : f->nf ? _("Tick what you want, then Download.") : _("No GGUF files in it."));
+    sx_window_relayout(form_window(sys_dialog_form(f->d)));
 }
 
 static void find_pick(SxWidget *w, void *data)
@@ -812,10 +975,28 @@ static void find_pick(SxWidget *w, void *data)
         return;
     f->picked = i;
     char url[400];
-    snprintf(url, sizeof url, "https://huggingface.co/api/models/%s/tree/main?recursive=true", f->repo[i]);
+    snprintf(url, sizeof url, "https://huggingface.co/api/models/%s/tree/%s?recursive=true", f->repo[i], f->rev[i]);
     char *argv[] = { "curl", "-s", "-f", "-A", "slynx/1.0", "--max-time", "30", url, NULL };
     if (run(argv, files_done))
         sys_dialog_status(f->d, _("Looking at its files …"));
+}
+
+/* what a file is called here. Many models' eyes are all called mmproj-F16.gguf, and the next one
+ * would overwrite the last: the model's name (its repo's, without -GGUF) goes in front, unless it's
+ * in there already */
+static void local_name(const char *repo, const char *path, char *out, size_t n)
+{
+    const char *base = strrchr(path, '/') ? strrchr(path, '/') + 1 : path;
+    const char *slash = strrchr(repo, '/');
+    char model[160];
+    snprintf(model, sizeof model, "%s", slash ? slash + 1 : repo);
+    size_t l = strlen(model);
+    if (l > 5 && !strcasecmp(model + l - 4, "GGUF") && strchr("-_.", model[l - 5]))
+        model[l - 5] = 0;
+    if (strcasestr(base, "mmproj") && *model && !strcasestr(base, model))
+        snprintf(out, n, "%s-%s", model, base);
+    else
+        snprintf(out, n, "%s", base);
 }
 
 static void find_download(SxWidget *w, void *data)
@@ -827,8 +1008,8 @@ static void find_download(SxWidget *w, void *data)
     char dest_dir[1024];
     llama_models_dir(dest_dir, sizeof dest_dir);
     sx_mkdirs(dest_dir, 0755);
-    static char url[FILE_MAX][700], dest[FILE_MAX][1400];
-    const char *urls[FILE_MAX], *dests[FILE_MAX];
+    static char url[FILE_MAX][800], dest[FILE_MAX][1540];
+    const char *urls[FILE_MAX], *dests[FILE_MAX], *sums[FILE_MAX];
     long long sizes[FILE_MAX], total = 0;
     int n = 0;
     for (int i = 0; i < sx_fold_count(f->files) && n < FILE_MAX; i++) {
@@ -837,19 +1018,21 @@ static void find_download(SxWidget *w, void *data)
         int k = (int) (long) sx_fold_data(f->files, i);
         if (k < 0 || k >= f->nf)
             continue;
-        const char *base = strrchr(f->path[k], '/') ? strrchr(f->path[k], '/') + 1 : f->path[k];
-        char ppart[600];
+        char base[500], ppart[600];
+        local_name(f->repo[f->picked], f->path[k], base, sizeof base);
         url_part(f->path[k], ppart, sizeof ppart);
         /* the path's slashes stay slashes */
         for (char *c; (c = strstr(ppart, "%2F"));) {
             *c = '/';
             memmove(c + 1, c + 3, strlen(c + 3) + 1);
         }
-        snprintf(url[n], sizeof url[n], "https://huggingface.co/%.159s/resolve/main/%.500s", f->repo[f->picked], ppart);
+        snprintf(url[n], sizeof url[n], "https://huggingface.co/%.159s/resolve/%s/%.480s", f->repo[f->picked],
+                 f->rev[f->picked], ppart);
         snprintf(dest[n], sizeof dest[n], "%s/%s", dest_dir, base);
         urls[n] = url[n];
         dests[n] = dest[n];
         sizes[n] = f->size[k];
+        sums[n] = f->sum[k];
         total += f->size[k];
         n++;
     }
@@ -858,7 +1041,7 @@ static void find_download(SxWidget *w, void *data)
         return;
     }
     char m[300];
-    if (!llama_download(f->repo[f->picked], urls, dests, sizes, n, m, sizeof m)) {
+    if (!llama_download(f->repo[f->picked], urls, dests, sizes, sums, n, m, sizeof m)) {
         sys_dialog_status(f->d, m);
         return;
     }
@@ -866,7 +1049,8 @@ static void find_download(SxWidget *w, void *data)
                                    "Downloading %d files, %.1f GB, into %.150s. It goes on when this window closes.",
                                    (unsigned long) n), n, total / 1073741824.0, dest_dir);
     sys_dialog_status(f->d, m);
-    show_downloads();
+    if (here())
+        fill();
 }
 
 static void find_page(SxWidget *w, void *data)
@@ -899,6 +1083,7 @@ static void open_find(void)
     }
     FIND = f;
     SysForm *fo = sys_dialog_form(f->d);
+    form_full_width(fo);
     SxWindow *win = form_window(fo);
     f->query = sx_entry_new(win, "", _("a name: qwen, gemma, llama … then Enter"));
     sx_entry_search(f->query, 1);
@@ -906,9 +1091,9 @@ static void open_find(void)
     form_wide(fo, f->query);
     f->results = sx_list_new(win, NULL, 0, -1);
     sx_widget_on_change(f->results, find_pick, NULL);
-    form_tall(fo, f->results, 260);
+    form_fill(fo, f->results, 100, 0);
     f->files = sx_fold_new(win);
-    form_fill(fo, f->files, 200, 20);
+    form_fill_as(fo, f->files, sx_fold_height);
     sys_dialog_button(f->d, _("Close"), SX_BUTTON_NORMAL, find_close);
     sys_dialog_button(f->d, _("Download"), SX_BUTTON_ACCENT, find_download);
     sys_dialog_button(f->d, _("Hugging Face page"), SX_BUTTON_NORMAL, find_page);
@@ -1357,8 +1542,19 @@ static void build(SysForm *f)
     sx_widget_on_change(P.find, on_button, NULL);
     SxWidget *top[] = { P.stop, P.find };
     form_item(f, P.head, top, 2);
+    form_group(f, G_DOWNLOADS);
     P.downloads = sx_label_new(win, "", SX_LABEL_DIM);
-    form_wide(f, P.downloads);
+    P.dl_pause = sx_button_new(win, _("Pause all"), SX_BUTTON_NORMAL);
+    P.dl_cancel = sx_button_new(win, _("Cancel all"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(P.dl_pause, on_dl_button, NULL);
+    sx_widget_on_change(P.dl_cancel, on_dl_button, NULL);
+    SxWidget *all[] = { P.dl_pause, P.dl_cancel };
+    form_item(f, P.downloads, all, 2);
+    P.dl_list = sx_list_new(win, NULL, 0, -1);
+    sx_list_on_action(P.dl_list, on_dl_action, NULL);
+    form_wide(f, P.dl_list);
+    form_gap(f);
+    form_group(f, 0);
     P.list = sx_list_new(win, NULL, 0, -1);
     sx_widget_on_change(P.list, on_pick, NULL);
     sx_list_on_action(P.list, on_action, NULL);

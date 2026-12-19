@@ -303,6 +303,33 @@ static void on_set(SxWidget *b, void *data)
     sys_status(msg);
 }
 
+/* ×: no key for it; your own row: its key and its command, both. Apply keeps it */
+static void on_clear(SxWidget *b, void *data)
+{
+    (void) b;
+    int a = (int) (long) data;
+    capture_end();
+    if (!key_field(a))
+        return;
+    sx_entry_set(key_field(a), a < SLYNX_N_KEYS ? "none" : "");
+    sx_widget_changed(key_field(a));
+    if (a >= SLYNX_N_KEYS && OWN_CMD[a - SLYNX_N_KEYS]) {
+        sx_entry_set(OWN_CMD[a - SLYNX_N_KEYS], "");
+        sx_widget_changed(OWN_CMD[a - SLYNX_N_KEYS]);
+        sys_status(_("Removed; Apply keeps that."));
+    } else {
+        sys_status(_("No key for it now; Apply keeps that."));
+    }
+}
+
+static SxWidget *clear_button(SxWindow *w, int a)
+{
+    SxWidget *x = sx_button_new(w, "×", SX_BUTTON_NORMAL);
+    sx_widget_tip(x, a < SLYNX_N_KEYS ? _("No key for it") : _("Remove this key and its command"));
+    sx_widget_on_change(x, on_clear, (void *) (long) a);
+    return x;
+}
+
 /* every line's note: not a key, always slynx's, or taken by another line; how many lines have one */
 static int recheck(void)
 {
@@ -520,15 +547,15 @@ static void build(SysForm *f)
     for (int a = 0; a < N_LINES; a++)
         NOTE[a] = NULL;
     form_text(f, N_("Write the keys (Ctrl+Alt+T; several with commas; \"none\" for none) or press Set… "
-                    "and then the keys."));
+                    "and then the keys. ×: none."));
     for (int a = 0; a < SLYNX_N_KEYS; a++) {
         FIELD[a] = form_setting_text_field(f, "keys", SLYNX_KEYS[a].id, N_("none"), SLYNX_KEYS[a].dflt);
         sx_entry_chars(FIELD[a], 18);
         SxWidget *set = sx_button_new(w, _("Set…"), SX_BUTTON_NORMAL);
         sx_widget_on_change(set, on_set, (void *) (long) a);
         watch_field(f, a, FIELD[a]);
-        SxWidget *line[] = { FIELD[a], set, NOTE[a] };
-        form_line(f, _(SLYNX_KEYS[a].name), line, 3);
+        SxWidget *line[] = { FIELD[a], set, clear_button(w, a), NOTE[a] };
+        form_line(f, _(SLYNX_KEYS[a].name), line, 4);
     }
     SxWidget *dflt = sx_button_new(w, _("The usual keys"), SX_BUTTON_NORMAL);
     sx_widget_on_change(dflt, on_defaults, NULL);
@@ -561,8 +588,8 @@ static void build(SysForm *f)
         sx_widget_on_change(set, on_set, (void *) (long) (SLYNX_N_KEYS + o));
         OWN_CMD[o] = form_setting_text_field(f, "keys", ck, N_("command"), "");
         watch_field(f, SLYNX_N_KEYS + o, OWN_KEY[o]);
-        SxWidget *line[] = { OWN_KEY[o], set, OWN_CMD[o], NOTE[SLYNX_N_KEYS + o] };
-        form_line_left(f, line, 4);
+        SxWidget *line[] = { OWN_KEY[o], set, OWN_CMD[o], clear_button(w, SLYNX_N_KEYS + o), NOTE[SLYNX_N_KEYS + o] };
+        form_line_left(f, line, 5);
     }
     form_column(f, 1);
     REMAP = sx_para_new(w, "", SX_LABEL_NOTE);  /* only when a layout takes a key from them */

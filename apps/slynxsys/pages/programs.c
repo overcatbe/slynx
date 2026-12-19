@@ -551,7 +551,6 @@ static void build_miller(SysForm *f)
     trust_read();
     char pk[200];
     form_setting_check(f, have("pkexec", N_("pkexec (Open as root)"), pk, sizeof pk), "miller", "use-pkexec", 1);
-    form_setting_text(f, N_("Compare with"), "miller", "compare", N_("auto: meld, kdiff3, kompare or diffuse"), "auto");
 
     miller_fold(f, MF_TOOLS, N_("Tools"));
     form_setting_check(f, N_("Git actions in the right-click menu, inside a repository"), "miller", "git", 0);
@@ -602,7 +601,7 @@ static void build_miller(SysForm *f)
 const SysPage page_miller = {
     .area = N_("Desktop"), .name = N_("millerSX"), .id = "desktop/programs/millersx",
     .words = "millersx files file manager miller columns hidden folders first sort width thumbnails gallery "
-             "size names ffmpeg pdftoppm pdf video compare meld diff unleash git automount network servers "
+             "size names ffmpeg pdftoppm pdf video unleash git automount network servers "
              "bookmarks sftp smb rsh trusted trash bin cat",
     .about = "The file manager: what it shows when it opens.",
     .build = build_miller, .load = form_theme_load, .apply = form_theme_apply,
@@ -1067,6 +1066,8 @@ static void lock_load(SysForm *f)
     lock_grey();
 }
 
+static SxWidget *widget_link(SysForm *f, const char *label, const char *page);
+
 static void build_lock(SysForm *f)
 {
     static char names[64][64], labels[64][80];
@@ -1097,12 +1098,18 @@ static void build_lock(SysForm *f)
         form_text(f, N_("Several: a comma between them. Each lock picks one of the fortunes with them."));
     }
     lock_grey();
-    form_column(f, 1);                  /* the second column: room for more later */
+    form_column(f, 1);
+    form_heading(f, N_("Security"));
+    form_setting_toggle(f, N_("Sleep from the locked screen"), "lock", "sleep", 0);
+    form_setting_toggle(f, N_("Restart and shut down from the locked screen"), "lock", "shutdown", 0);
+    SxWidget *link[] = { widget_link(f, N_("Lock before sleep…"), "system/power") };
+    form_line_left(f, link, 1);
+    form_column(f, 0);
 }
 
 const SysPage page_lock = {
     .area = N_("Desktop"), .name = N_("slynxlock"), .id = "desktop/programs/slynxlock",
-    .words = "slynxlock lock screen locked password fortune cookie quote bsd-games motd collections words twain",
+    .words = "slynxlock lock screen locked password fortune cookie quote bsd-games motd collections words twain security suspend sleep restart shutdown",
     .about = "The locked screen: what it shows besides the password line.",
     .build = build_lock, .load = lock_load, .apply = form_theme_apply,
 };

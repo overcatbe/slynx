@@ -86,6 +86,7 @@ void form_left_wide(SysForm *f);                    /* two columns: the left 2/3
 void form_pair(SysForm *f, const char *key, const char *what);   /* the key bold, what it does beside it */
 /* a list as tall as the window allows (with `room` left under it), at least `least` px */
 void form_fill(SysForm *f, SxWidget *control, int least, int room);
+void form_fill_as(SysForm *f, SxWidget *control, int (*tall)(SxWidget *w));  /* …only what it needs (tall) */
 void form_fill_down(SysForm *f, SxWidget *control, int least);   /* …always to the bottom, folded or not */
 void form_view_height(SysForm *f, int h);           /* main.c: the page's visible height */
 void form_grow(SysForm *f, SxWidget *control, int least);   /* a text box: least, plus what's left */

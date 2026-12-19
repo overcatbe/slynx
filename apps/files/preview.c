@@ -1939,7 +1939,7 @@ void preview_many(SxWidget *w, char *const *paths, int n)
     Prev *p = (Prev *) w;
     clear(p);
     p->has = 1;
-    p->many = 1;
+    p->many = n;
     snprintf(p->path, sizeof p->path, _("%d items selected"), n);
     p->ino = 0;
     int files = 0, dirs = 0;
@@ -1967,6 +1967,18 @@ void preview_many(SxWidget *w, char *const *paths, int n)
     if (!far)
         count_start(p, paths, n, 1);
     sx_widget_redraw(w);
+}
+
+/* what it shows: this folder (its gallery or list)? how many picked ones (0: not several)? */
+int preview_is_folder(SxWidget *w, const char *path)
+{
+    Prev *p = (Prev *) w;
+    return p->has && p->is_dir && !p->many && !strcmp(p->path, path);
+}
+
+int preview_how_many(SxWidget *w)
+{
+    return ((Prev *) w)->many;
 }
 
 void preview_detail(SxWidget *w, const char *label, const char *value)

@@ -142,6 +142,8 @@ static void middle(char *const argv[], const int in[2], int out_w, int code_w, c
     signal(SIGCHLD, SIG_DFL);               /* we wait for it, whatever our parent does */
     signal(SIGPIPE, SIG_DFL);
     int rel[2];
+    char full[4200];                        /* where sx_which finds it: root's PATH (pkexec) has no /usr/local/bin */
+    int found = !strchr(argv[0], '/') && sx_which(argv[0], full, sizeof full);
     pid_t p = pipe2(rel, O_CLOEXEC) == 0 ? fork() : -1;
     if (p == 0) {
         int nul = open("/dev/null", O_RDWR);
@@ -154,6 +156,8 @@ static void middle(char *const argv[], const int in[2], int out_w, int code_w, c
         sx_close_from(3);                   /* nothing of ours (the X connection) */
         if (dir && chdir(dir) != 0)
             _exit(127);
+        if (found)
+            execv(full, argv);
         execvp(argv[0], argv);
         _exit(127);
     }

@@ -21,6 +21,12 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.4.3:**
+> - **Model downloads**: pause, resume, checked (SHA-256)
+> - **Disk usage as a cake**: slynxsys → System → Disks
+> - **slynxedit**: Compare takes changes over
+> - **slynxlock**: Sleep, Restart, Shut down (off as they come)
+>
 > **New in 0.4.2:**
 > - **Drag and drop you can see**: a picture of what you carry beside the pointer, and millerSX frames the folder it will land in
 > - **Questions stay with their program**: above it, with the keys, and on top of everything when they have no window of their own

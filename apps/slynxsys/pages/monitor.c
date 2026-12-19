@@ -419,7 +419,7 @@ static void build(SysForm *f)
     sx_widget_on_change(P.list, on_pick, NULL);
     sx_list_on_action(P.list, on_action, NULL);
     sx_list_keep_place(P.list, 1);      /* refreshed every second: where you scrolled to stays */
-    form_tall(f, P.list, 520);
+    form_fill(f, P.list, 300, 0);
     form_text(f, N_("Name, whose, CPU (of one core; a busy program can pass 100 %), memory, PID. On each row: ■ asks "
                  "it to stop, so it can save first; ⊘ stops it at once. Another user's or the system's needs the "
                  "root password."));

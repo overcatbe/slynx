@@ -10,6 +10,7 @@
  *                     answer on the session bus). X's own screen saver and DPMS times are ours
  *                     while we run (0: X blanks nothing by itself, 10 minutes as it comes, past
  *                     all of this); given back as they were when we end
+ *   the disks         a notification when one gets full (slynxsys → System → Disks; diskfull.c)
  *   the charger       a notification when it's plugged in or out; a warning when the battery is
  *                     low, and sleep at the very end
  *   lid, power key    elogind leaves them to us (a "block" inhibitor), we do as set: the lid
@@ -541,6 +542,21 @@ static void idle_tick(int where)
     }
 }
 
+/* ---- the disks (diskfull.c): a minute after the login, then every ten ---- */
+static void disk_full(const char *summary, const char *body)
+{
+    SxNotify n = { .app = "slynx-power", .icon = "drive-harddisk", .summary = summary, .body = body,
+                   .timeout_ms = 0, .urgent = 1 };          /* stays until clicked */
+    sx_notify_full(&n);
+}
+
+static void disks_tick(SxApp *app, void *data)
+{
+    (void) data;
+    disk_full_check(disk_full);
+    sx_after(app, 10 * 60 * 1000, disks_tick, NULL);
+}
+
 /* ---- the battery ---- */
 static void battery_tick(Battery *b)
 {
@@ -918,6 +934,7 @@ int main(int argc, char **argv)
     start_buses();
     tick(A, NULL);
     sx_after(A, 1000, lock_watch, NULL);
+    sx_after(A, 60 * 1000, disks_tick, NULL);
     sx_main(A);
     x_timers_give_back();
     return 0;

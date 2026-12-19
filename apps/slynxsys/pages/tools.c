@@ -23,7 +23,7 @@ static struct {
     const char *group_names[MAX_GROUPS];
     int n_groups, tab;
     SxWidget *tabs;
-    SxWidget *state[TOOL_MAX], *run[TOOL_MAX], *stop[TOOL_MAX], *open[TOOL_MAX], *log[TOOL_MAX], *edit[TOOL_MAX];
+    SxWidget *state[TOOL_MAX], *run[TOOL_MAX], *stop[TOOL_MAX], *open[TOOL_MAX], *log[TOOL_MAX], *edit[TOOL_MAX], *remove[TOOL_MAX];
     SxWidget *button[TOOL_MAX][TOOL_BUTTONS];
 } P;
 
@@ -81,6 +81,31 @@ static void on_new(SxWidget *w, void *data)
     tool_window_open(NULL, P.t, P.n, tools_changed);
 }
 
+/* Remove, asked first; what it started keeps running. By its file's name: the list may be another by now */
+static void remove_answer(int button, const char *text, int ticked, void *data)
+{
+    (void) text; (void) ticked;
+    char *id = data;
+    for (int i = 0; button == 1 && i < P.n; i++)
+        if (!strcmp(P.t[i].id, id)) {
+            char s[300];
+            snprintf(s, sizeof s, tool_delete(&P.t[i]) ? _("\"%s\" is deleted.") : _("Couldn't delete %s."), P.t[i].title);
+            sys_status(s);
+            tools_changed();
+            break;
+        }
+    free(id);
+}
+
+static void ask_remove(const Tool *t)
+{
+    char q[700];
+    snprintf(q, sizeof q, _("Remove %.200s? Its file (%.200s.txt) is deleted; what it runs isn't touched."), t->title, t->id);
+    const char *const B[] = { _("Cancel"), _("Remove") };
+    SxAskOpts o = { .danger = 1 };
+    sx_ask_full(form_window(P.form)->app, form_window(P.form), _("Remove"), q, B, 2, &o, remove_answer, strdup(t->id));
+}
+
 static void on_tool(SxWidget *w, void *data)
 {
     int i = (int) (long) data;
@@ -97,6 +122,9 @@ static void on_tool(SxWidget *w, void *data)
         tool_stop(t, msg, sizeof msg);
     } else if (w == P.edit[i]) {
         tool_window_open(t, P.t, P.n, tools_changed);
+        return;
+    } else if (w == P.remove[i]) {
+        ask_remove(t);
         return;
     } else if (w == P.open[i]) {
         tool_open(t);
@@ -179,7 +207,7 @@ static void build(SysForm *f)
                 tab = g + 1;
         form_tab(f, tab);
         SxWidget *name = sx_label_new(win, t->title, SX_LABEL_NORMAL);
-        SxWidget *row[5 + TOOL_BUTTONS + 1];
+        SxWidget *row[6 + TOOL_BUTTONS + 1];
         int k = 0;
         P.state[i] = sx_label_new(win, "", SX_LABEL_DIM);
         row[k++] = P.state[i];
@@ -197,6 +225,7 @@ static void build(SysForm *f)
         if (*t->start)
             row[k++] = P.run[i] = button(win, _("Start"), i);
         row[k++] = P.edit[i] = button(win, _("Edit"), i);
+        row[k++] = P.remove[i] = button(win, _("Remove"), i);
         form_item(f, name, row, k);
         if (*t->desc)
             form_text(f, t->desc);

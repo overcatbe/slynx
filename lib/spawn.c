@@ -214,10 +214,14 @@ void sx_spawn(char *const argv[], const char *dir)
 {
     if (!argv || !argv[0])
         return;
+    char full[4200];                    /* where sx_which finds it: root's PATH (pkexec) has no /usr/local/bin */
+    int found = !strchr(argv[0], '/') && sx_which(argv[0], full, sizeof full);
     pid_t p = fork();
     if (p == 0) {
         if (fork() == 0) {
             fresh(dir);
+            if (found)
+                execv(full, argv);
             execvp(argv[0], argv);
             _exit(127);
         }

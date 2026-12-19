@@ -42,7 +42,7 @@ keyboard) live in `apps/bridges/`; see [design.md](design.md).
 | --- | --- |
 | Appearance | Themes, Edit (colours, harmony, shape, scale, shadows and fades), Fonts, Screen (monitors, snap, games straight to the screen), Workspaces (tiling), Touch, Language & locale |
 | Programs | Default programs, and the settings of slynxnav, slynxcontrol, slynxbar, slynxterm, millerSX, slynxedit, slynxmail, slynxmedia, slynxshot, slynxlock, slynxsaver, slynxkbd, slynxvault |
-| System | Input, Keys, Sound, Network (with Bluetooth), Power, Hardware, Frame rate limit, Sensors, Monitor, Task manager, Startup |
+| System | Input, Keys, Sound, Network (with Bluetooth), Power, Hardware, Disks, Frame rate limit, Sensors, Monitor, Task manager, Startup |
 | Tools | the local services and helpers you run (sites, servers, AI helpers): state, start, stop, logs |
 | AI | Defaults, Machines, Chat, Pictures, Voice, Listen, Search |
 | Security | Open ports, SSH, Browsers, Firewall, Traffic, Updates, Passwords & keyring |

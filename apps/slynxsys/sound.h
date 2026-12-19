@@ -55,6 +55,10 @@ typedef struct {
     char server[128];               /* "PulseAudio (on PipeWire 1.6.11)" */
 } Sound;
 
+/* told of changes while a page shows them (another program plays, a volume, a device plugged in): an fd
+ * that becomes readable (-1: none); read it empty, then snd_read. snd_watch_end when the page goes */
+int snd_watch(void);
+void snd_watch_end(void);
 int snd_read(Sound *s);                                     /* 0: no sound server */
 void snd_set_default(int output, const char *name);
 void snd_set_volume(int output, uint32_t index, const pa_cvolume *now, int percent);

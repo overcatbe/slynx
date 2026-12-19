@@ -214,6 +214,24 @@ static int section_state(Fold *f, int s)
     return !n || !on ? 0 : on == n ? 2 : 1;
 }
 
+/* as tall as all it shows now: its headers and the open section's items (a window that shares its room) */
+int sx_fold_height(SxWidget *w)
+{
+    Fold *f = (Fold *) w;
+    SxApp *a = w->win->app;
+    int gap = sx_px(a, a->theme.spacing), hh = sx_font_height(a->font) + gap + sx_px(a, 6), ih = sx_font_height(a->font) + gap;
+    int h = 0;
+    for (int s = 0; s < f->n_sec; s++) {
+        if (!section_shows(f, s))
+            continue;
+        h += hh;
+        for (int i = 0; i < f->n_it && is_open(f, s); i++)
+            h += f->it[i].section == s && matches(f, i) ? ih : 0;
+        h += is_open(f, s) ? 2 * gap : 0;
+    }
+    return h;
+}
+
 /* ---- drawing ---- */
 static void add_rect(Fold *f, int kind, int index, int x, int y, int w, int h)
 {
@@ -405,6 +423,7 @@ static void press(SxWidget *w, int x, int y, int button)
             f->sec[q->index].top = 0;
             if (f->open >= 0 && f->on_open)
                 f->on_open(w, f->open_data);
+            sx_window_relayout(w->win);     /* taller or shorter now (sx_fold_height) */
         } else if (q->kind == R_BOX && q->index < 0) {
             toggle_section(f, -1 - q->index);
         } else if (q->kind == R_BOX) {

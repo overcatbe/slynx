@@ -49,6 +49,7 @@ static void layout(SxWindow *w, void *data)
     if (width > sx_px(a, 820) && !form_is_full_width(d->form))     /* two columns: the whole width */
         width = sx_px(a, 820);
     form_grow_height(d->form, w->h - bar - top);
+    form_view_height(d->form, w->h - bar - top);    /* its lists reach the buttons, as tall as you pull it */
     form_layout(d->form, x, width);
     /* the buttons at the right, in the order they were added, left to right: Close first, the
      * action last, rightmost (as in every slynx window); the status takes what's left */

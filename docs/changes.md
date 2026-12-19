@@ -3,6 +3,57 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.4.3
+
+### New
+
+- **The model downloads have a list** (thanks, SCerovec): slynxsys → AI → Chat, above the models, only
+  while there are any. Each download with how far it is, what it does and when it started; pause it,
+  resume it, or cancel it (asked first, the unfinished file goes with it), or all of them at once. Done
+  ones stay a day, or until you take them off the list. A download that gave up says why.
+  Once it's all there, each file is checked against the checksum Hugging Face gives for it (SHA-256); a
+  damaged one never gets among your models.
+- A connection that drops, or gives nothing for a minute, is tried again by itself.
+- **What's on your disks, as a cake**: slynxsys → System → Disks. Home, models, games, programs and the
+  rest, each in a colour of your theme. Click one: it sticks out, and what's in it lies around it, named
+  under the mouse; a list beside it says how big and when last used (a Steam game: last played). Another
+  click goes into that folder, the middle goes back. It counts only while you look, and deletes nothing.
+- **slynxedit's Compare takes changes over** (random_guy's idea). ↑ ↓ (F7, F8) go from change to change, ← →
+  (Alt+← Alt+→) copy the one you're at to that side; Ctrl+Z undoes it, nothing is written until you
+  save. What you type is compared again by itself. Text → Swap the two sides, Text → Differences as a .diff.
+- **millerSX: two text files marked → Compare** opens them side by side like that, in a window of their
+  own: for ntp.conf and ntp.conf.new, yours is on the left. Rather kompare, meld or another? slynxsys →
+  Programs → Defaults → Compare files (it was a field under millerSX before; what you had there stays).
+  Folders open as before. In a terminal: `slynxedit --compare FILE FILE`.
+- **What's in here?** in millerSX: a right click on a folder opens its cake.
+- **slynxsys, from SCerovec's list**: Keys has an × beside each Set…, no key for it any more (your own: the
+  whole row). Sound follows along while it's open: what plays, volumes, headphones, a restarted sound
+  server. Startup → At login has Edit beside Remove. Tools has Remove in the list, asked first.
+- **Sleep, Restart and Shut down on the locked screen**, if you want them there (SCerovec): slynxsys →
+  Programs → slynxlock → Security, two switches, both off as they come. Sleep at once; the other two ask
+  first. Never Log out: slynx started on the console would leave it there, logged in.
+- **A warning when a disk gets nearly full** (90 % as it comes; 80, 95 or never on the same page), once
+  for each disk.
+
+### Fixed
+
+- A download that died (a reboot, no connection) counted as still going, forever. It shows as stopped
+  now, and goes on where it was with Resume.
+- The same file downloaded twice at once could end up broken. The second one is refused.
+- Many models' eyes have the same file name (mmproj-F16.gguf), so the second one overwrote the first.
+  Find models puts the model's name in front now: Qwen3.5-9B-mmproj-F16.gguf.
+- millerSX: files marked in a folder's Details list or gallery, and the list was gone (one file's content
+  instead) as soon as anything changed on the disk; with several marked in a column, the same. What you look
+  at stays now.
+- Find models had its results in a fixed height, however big the window. They grow with it now, next to the
+  files as they open; so do the lists in slynxsys's other windows, and Monitor's processes.
+- About slynx explained the build number with an example, "0.1.7-12-g82b773f", easily taken for your own. It
+  says how many changes after which version yours is now, if it isn't a release.
+- In a millerSX opened as root, some programs (slynxedit) didn't start, without a word: root's search path has
+  no /usr/local/bin. They're started from where they are found now, in every slynx program.
+- A click into a list that was only partly on the page scrolled the page first and then landed on
+  another row. The page stays still now, in every slynx program.
+
 ## 0.4.2
 
 ### New
