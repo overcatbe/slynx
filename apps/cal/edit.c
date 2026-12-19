@@ -138,10 +138,14 @@ static int fields_into(CalEvent *e, const CalEvent *was)
     }
     int allday = sx_check_get(E.allday), smin = 0, emin = 0;
     if (!allday) {
-        if (!parse_time(sx_entry_get(E.from), &smin) || !parse_time(sx_entry_get(E.to), &emin)) {
+        const char *to = sx_entry_get(E.to);
+        int no_end = last == start && !to[strspn(to, " ")];     /* left empty: no end */
+        if (!parse_time(sx_entry_get(E.from), &smin) || (!no_end && !parse_time(to, &emin))) {
             say(_("The times: as 14:00."));
             return 0;
         }
+        if (no_end)
+            emin = smin;
         if (last == start && emin < smin) {
             say(_("It ends before it begins."));
             return 0;
@@ -442,11 +446,14 @@ void edit_open(SxApp *a, SxWindow *parent, int list, const char *uid, long day)
     char f1[16] = "09:00", f2[16] = "10:00";
     if (e && !e->allday) {
         snprintf(f1, sizeof f1, "%02d:%02d", e->smin / 60, e->smin % 60);
-        snprintf(f2, sizeof f2, "%02d:%02d", e->emin / 60 % 25, e->emin % 60);
+        if (e->end == e->start && e->emin == e->smin)
+            f2[0] = 0;                      /* no end */
+        else
+            snprintf(f2, sizeof f2, "%02d:%02d", e->emin / 60 % 25, e->emin % 60);
     }
     E.from = sx_entry_new(E.win, f1, "14:00");
     E.dash = sx_label_new(E.win, "–", SX_LABEL_NORMAL);
-    E.to = sx_entry_new(E.win, f2, "15:00");
+    E.to = sx_entry_new(E.win, f2, "");
     char lt[32] = "";
     if (e && e->end > e->start)
         day_text(e->end, lt, sizeof lt);

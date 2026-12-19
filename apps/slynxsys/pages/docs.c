@@ -715,6 +715,9 @@ typedef struct {
     int n;
     char **names;
     SxImage **img;
+    void (*pick)(const char *name);     /* to choose one (Change icon…); NULL: only to look at */
+    const char *now;                    /* the one chosen now, or NULL */
+    int at;                             /* the one under the mouse, or the keyboard's; -1 none */
 } IconGrid;
 
 static int icon_cell_h(SxApp *a)
@@ -731,6 +734,12 @@ static void grid_paint(SxWidget *w, SxCanvas *c)
     int cw = w->w / ICON_COLS, ch = icon_cell_h(a), px = sx_px(a, 32), sp = sx_px(a, a->theme.spacing);
     for (int i = 0; i < g->n; i++) {
         int x = w->x + (i % ICON_COLS) * cw, y = w->y + (i / ICON_COLS) * ch;
+        int chosen = g->now && !strcmp(g->now, g->names[i]), at = g->pick && i == g->at && (w->hover || w->focus);
+        if (at)
+            sx_rrect(c, &a->theme.surface, x, y, cw, ch, sx_px(a, a->theme.radius));
+        if (chosen || (at && w->focus))
+            sx_rrect_border(c, at ? &a->theme.surface : &a->theme.bg, chosen ? &a->theme.accent : &a->theme.focus, x, y,
+                            cw, ch, sx_px(a, a->theme.radius), sx_px(a, 2));
         if (g->img[i])
             sx_image_draw(c, g->img[i], x + (cw - px) / 2, y + sp, px, px);
         char fit[256];
@@ -758,8 +767,59 @@ static void grid_destroy(SxWidget *w)
     free(g->img);
 }
 
-static const SxClass ICON_GRID = { .name = "icon grid", .paint = grid_paint, .size = grid_size,
-                                   .destroy = grid_destroy };
+/* the icon at x, y (inside the grid), -1 none */
+static int grid_at(IconGrid *g, int x, int y)
+{
+    int cw = g->base.w / ICON_COLS, ch = icon_cell_h(g->base.win->app);
+    if (x < 0 || y < 0 || cw < 1 || x / cw >= ICON_COLS)
+        return -1;
+    int i = y / ch * ICON_COLS + x / cw;
+    return i < g->n ? i : -1;
+}
+
+static void grid_motion(SxWidget *w, int x, int y)
+{
+    IconGrid *g = (IconGrid *) w;
+    int at = grid_at(g, x, y);
+    if (g->pick && at != g->at) {
+        g->at = at;
+        sx_widget_redraw(w);
+    }
+}
+
+static void grid_press(SxWidget *w, int x, int y, int button)
+{
+    IconGrid *g = (IconGrid *) w;
+    int at = grid_at(g, x, y);
+    if (g->pick && button == Button1 && at >= 0)
+        g->pick(g->names[at]);
+}
+
+static int grid_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
+{
+    (void) text; (void) state;
+    IconGrid *g = (IconGrid *) w;
+    if (!g->pick)
+        return 0;
+    int at = g->at < 0 ? 0 : g->at;
+    if (ks == XK_Return || ks == XK_KP_Enter || ks == XK_space) {
+        g->pick(g->names[at]);
+        return 1;
+    }
+    int to = ks == XK_Right ? at + 1 : ks == XK_Left ? at - 1 : ks == XK_Down ? at + ICON_COLS
+           : ks == XK_Up ? at - ICON_COLS : -2;
+    if (to == -2)
+        return 0;
+    if (g->at < 0)                      /* the first key: the first icon, no step yet */
+        to = 0;
+    if (to >= 0 && to < g->n)
+        g->at = to;
+    sx_widget_redraw(w);
+    return 1;
+}
+
+static const SxClass ICON_GRID = { .name = "icon grid", .paint = grid_paint, .size = grid_size, .press = grid_press,
+                                   .motion = grid_motion, .key = grid_key, .destroy = grid_destroy };
 
 static int svg_only(const struct dirent *d)
 {
@@ -811,13 +871,15 @@ static SxWidget *icon_grid(SxWindow *win, const char *theme_dir, const char *sub
         return NULL;
     }
     g->n = k;
+    g->at = -1;
     g->base.cls = &ICON_GRID;
     g->base.visible = 1;
     sx_window_add(win, &g->base);
     return &g->base;
 }
 
-static void build_icons(SysForm *f)
+/* every icon, part by part; pick: called with the one clicked (NULL: only to look at) */
+static void icon_parts(SysForm *f, void (*pick)(const char *name), const char *now)
 {
     const char *doc = getenv("SLYNX_DOCDIR");
     char theme[1100];
@@ -825,8 +887,6 @@ static void build_icons(SysForm *f)
         snprintf(theme, sizeof theme, "%s/../icons/slynx", doc);
     else
         snprintf(theme, sizeof theme, "%s/../icons/slynx", SLYNX_DATADIR);
-    form_text(f, N_("slynx's own icons, in your theme's colours. Every one is drawn on a 32 × 32 grid with "
-                 "straight lines and 45° cuts; a program without one of its own shows its first letter."));
     /* every folder of the theme; categories/ in the groups of Your menu's Icon… (tools/icons/draw.py) */
     static const char *const PARTS[][3] = {
         { "apps", N_("Programs"), NULL }, { "places", N_("Places"), NULL },
@@ -845,6 +905,9 @@ static void build_icons(SysForm *f)
         if (!g)
             continue;
         form_heading(f, PARTS[i][1]);
+        ((IconGrid *) g)->pick = pick;
+        ((IconGrid *) g)->now = now;
+        g->focusable = pick != NULL;
         form_wide(f, g);
         shown++;
     }
@@ -853,6 +916,56 @@ static void build_icons(SysForm *f)
         snprintf(m, sizeof m, _("The icons aren't installed (%s)."), theme);
         form_text(f, m);
     }
+}
+
+static void build_icons(SysForm *f)
+{
+    form_text(f, N_("slynx's own icons, in your theme's colours. Every one is drawn on a 32 × 32 grid with "
+                 "straight lines and 45° cuts; a program without one of its own shows its first letter."));
+    icon_parts(f, NULL, NULL);
+}
+
+/* ---- Change icon… (a window's menu; slynxsys --icon): the same icons, one to click for a program ---- */
+static struct {
+    SysDialog *dlg;
+    char key[2][64], now[128];          /* the program's lines in the settings (its windows' class, its
+                                         * desktop file or ""), and the icon there */
+} PICK;
+
+static void icon_picked(const char *name)
+{
+    for (int i = 0; i < 2; i++)
+        if (name && *PICK.key[i])
+            sx_setting_put(SX_PROGRAM_ICONS, PICK.key[i], name);
+        else if (*PICK.key[i])
+            sx_setting_remove(SX_PROGRAM_ICONS, PICK.key[i]);
+    if (sx_settings_save(sys_app(), SX_PROGRAM_ICONS)) {   /* and told: title bars, slynxbar, the tray */
+        sys_dialog_close(PICK.dlg);
+        return;
+    }
+    char t[200];
+    snprintf(t, sizeof t, _("Couldn't save %s."), "~/.config/slynx/" SX_PROGRAM_ICONS);
+    sys_dialog_status(PICK.dlg, t);
+}
+
+static void icon_as_it_comes(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    icon_picked(NULL);
+}
+
+void icon_window(const char *cls, const char *name, const char *id)
+{
+    char title[200];
+    snprintf(title, sizeof title, _("Icon for “%s”"), name);
+    sx_program_icon_key(cls, PICK.key[0], sizeof PICK.key[0]);
+    sx_program_icon_key(id, PICK.key[1], sizeof PICK.key[1]);
+    const char *now = sx_setting_get(SX_PROGRAM_ICONS, PICK.key[0]);
+    snprintf(PICK.now, sizeof PICK.now, "%s", now ? now : "");
+    PICK.dlg = sys_dialog_new(title, NULL, 760, 600, NULL, NULL);
+    icon_parts(sys_dialog_form(PICK.dlg), icon_picked, PICK.now);
+    sys_dialog_button(PICK.dlg, _("As it comes"), SX_BUTTON_NORMAL, icon_as_it_comes);
+    sys_dialog_ready(PICK.dlg);         /* in the middle (slynx-wm): by the mouse, on a bar, its foot was behind it */
 }
 
 /* ---- About slynx: which slynx this is, and Copy for a bug report ---- */

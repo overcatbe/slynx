@@ -1078,6 +1078,35 @@ int ai_helper(int kind, const char *want, const char *prefer, Tool *out)
     return 1;
 }
 
+int ai_server_list(int kind, const char *cur, char (*val)[160], char (*name)[200], int max)
+{
+    static Tool t[TOOL_MAX];
+    int nt = tools_load(t, TOOL_MAX), n = 0;
+    for (int i = 0; i < nt && n < max - 4; i++)
+        if (*t[i].address && tool_kind(t[i].id) == kind) {
+            snprintf(val[n], 160, "%.159s", t[i].id);
+            snprintf(name[n], 200, "%.199s", t[i].title);
+            n++;
+        }
+    char hosts[16][64];
+    int nh = remote_helper_hosts(tool_kind_prefixes(kind), hosts, 16);
+    for (int i = 0; i < nh && n < max - 1; i++) {
+        snprintf(val[n], 160, "@%.60s", hosts[i]);
+        snprintf(name[n], 200, "🖥 %.60s", hosts[i]);
+        n++;
+    }
+    int have = !*cur;
+    for (int i = 0; i < n && !have; i++)
+        have = !strcmp(val[i], cur);
+    if (!have && n < max) {
+        snprintf(val[n], 160, "%.159s", cur);
+        snprintf(name[n], 200, *cur == '@' ? _("🖥 %.60s (not available now)") : _("%.100s (not here now)"),
+                 *cur == '@' ? cur + 1 : cur);
+        n++;
+    }
+    return n;
+}
+
 void remote_loras_dir(const char *host, char *out, size_t n)
 {
     char p[1200];

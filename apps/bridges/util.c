@@ -52,33 +52,14 @@ void bridge_config_path(const char *rel, char *out, size_t n)
         }
 }
 
-static char *read_all(const char *path)
-{
-    FILE *f = fopen(path, "r");
-    if (!f)
-        return NULL;
-    size_t cap = 4096, len = 0;
-    char *s = malloc(cap);
-    size_t got;
-    while ((got = fread(s + len, 1, cap - len - 1, f)) > 0) {
-        len += got;
-        if (len + 1 >= cap)
-            s = realloc(s, cap *= 2);
-    }
-    fclose(f);
-    s[len] = 0;
-    return s;
-}
-
 /* Our block in a file that is also someone else's: from the line with start to the line with end,
  * replaced by start, body, end; if there is none yet, it goes at the end. Everything else in the
  * file stays exactly as it was. */
 int bridge_block(const char *path, const char *start, const char *end, const char *body)
 {
-    char *old = read_all(path);
-    char tmp[1200];
-    snprintf(tmp, sizeof tmp, "%s.new", path);
-    FILE *f = fopen(tmp, "w");
+    char *old = bridge_read(path), *text = NULL;
+    size_t n;
+    FILE *f = open_memstream(&text, &n);
     if (!f) {
         free(old);
         return 0;
@@ -106,7 +87,9 @@ int bridge_block(const char *path, const char *start, const char *end, const cha
         fprintf(f, "%s\n%s%s\n", start, body, end);
     }
     free(old);
-    return fclose(f) == 0 && rename(tmp, path) == 0;
+    int ok = fclose(f) == 0 && bridge_write(path, text, 0);
+    free(text);
+    return ok;
 }
 
 void bridge_all(SxApp *a)

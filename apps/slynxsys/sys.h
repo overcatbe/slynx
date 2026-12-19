@@ -177,6 +177,7 @@ int sys_embedded(void);                             /* shown as a group's tab: n
  * gnome-keyring keep something (~/.local/share/keyrings); does the login open ours (PAM) */
 int sys_keyring_ours(void);
 int sys_keyring_other(void);
+int sys_keyring_any(void);              /* some keyring keeps secrets, or would when it's asked */
 int sys_keyring_pam(void);
 void sys_keyring_marks(void);                       /* main.c: the alert line and the sidebar's "!" anew */
 

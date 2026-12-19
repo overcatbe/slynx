@@ -34,11 +34,14 @@ int history_load(const Persona *p, const char *file, SxWidget *chat, int *tools)
 /* a chat's own folder (its pictures/, its audio/): chats/<when>; "" not saved yet (an old one that is
  * still one file: the persona's folder, as it was) */
 void history_chat_dir(const Persona *p, const char *file, char *out, size_t n);
+int history_chat_data(const Persona *p, const char *file, int open);     /* 1: its folder is there (open: in millerSX) */
 void history_name_new(const Persona *p, char file[CHAT_FILE]);     /* a name, its folder made */
 /* a chat's name as it is now ("<when>/chat.json") */
 void history_resolve(const Persona *p, const char *file, char *out, size_t n);
 /* the chat a job's run made (its first message the job's task): 1 */
 int history_job_run(const Persona *p, const char *file);
+/* a mode has a new name: the saved chats that have it chosen follow */
+void history_mode_renamed(const Persona *p, const char *from, const char *to);
 
 /* a job's runs (the chats it wrote), newest first: files and "date time\tfirst words"; how many */
 int history_runs(const Persona *p, const char *job, const char *task, char (*files)[CHAT_FILE], char (*lines)[300],

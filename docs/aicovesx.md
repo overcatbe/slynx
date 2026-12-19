@@ -170,6 +170,8 @@ A persona is who the AI is in a chat: its name, its face, its character, what it
    - **Name and picture**: its name and its face.
    - **Prompt**: who it is, in your own words. "You are a calm Slackware admin who explains things
      step by step and gives the exact commands." Write as much as you like.
+   - **Modes**: one persona for several things. Each mode is a prompt of its own that comes after the
+     main one. You choose one, or none, with **Mode** under the field, for each chat.
    - **Memory**: what it should always remember, one thing a line. **About me** is about you
      ("I use Slackware-current on a laptop"), **World** is about its world, **Style and rules** is
      how it should write ("Short answers. No emojis.").
@@ -420,7 +422,7 @@ along. An imported persona arrives with no rights at all: no files, no machines,
 ## Where everything lives
 
 - `~/AIcoveSX/personas/<persona>/`: everything of one persona: `persona.txt` (its prompt and
-  settings), `memory/`, `knowledge/`, `loras/`, `voices/`, `jobs/`, `chats/`.
+  settings), `modes/`, `memory/`, `knowledge/`, `looks/`, `loras/`, `voices/`, `jobs/`, `chats/`.
 - `~/.config/slynx/models/`: your models' settings, one file each.
 - `~/.config/slynx/ai`: the AI settings of slynxsys.
 - `~/models`: the model files (as it comes; choose another folder in slynxsys → AI → Chat).

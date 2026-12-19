@@ -1,15 +1,31 @@
 # Where slynx writes
 
 slynx is a desktop, not a theme: like XFCE or KDE, it writes its settings where GTK, Qt and
-fontconfig look for them. Here is every place outside its own folders, so nothing is a mystery.
+fontconfig look for them, but only while you're in it. Here is every place outside its own folders, so
+nothing is a mystery.
 
-## In your home, by itself (at login and when you change the theme)
+Only a slynx **session** does that. Its programs started in XFCE, KDE or any other desktop change nothing
+there by themselves.
+
+## In your home, during a slynx session
+
+Written at login and when you change the theme. **At logout it's taken out again and what you had comes
+back**, so your other desktops look as before:
 
 - `~/.config/gtk-3.0/gtk.css` and `~/.config/gtk-4.0/gtk.css`: a block between
   `slynx theme: start` and `slynx theme: end`. Everything else in those files stays as it was.
 - `~/.config/fontconfig/conf.d/50-slynx.conf`: how text is drawn (antialiasing, hinting).
-- `~/.config/kdeglobals`: the colours and fonts for Qt and KDE programs.
-- `~/.local/share/color-schemes/slynx.colors`: the same colours as a colour scheme, which Krita and
+- `~/.config/kdeglobals`: the colours and fonts for Qt and KDE programs. Yours wait in
+  `~/.local/state/slynx/theirs` meanwhile.
+
+You want slynx's look everywhere: slynxsys → Appearance → **slynx's colours in other desktops too**.
+
+After a crash there was no logout: `/etc/xdg/autostart/slynx-leave.desktop` does it when another desktop
+starts. If there's nothing to do, it does nothing.
+
+## In your home, and it stays
+
+- `~/.local/share/color-schemes/slynx.colors`: the same colours as a colour scheme, which KDE, Krita and
   other programs with a theme menu of their own list as "slynx".
 - missing home folders (Desktop, Documents …) and `~/.config/user-dirs.dirs`, through
   `xdg-user-dirs-update`, as other desktops do.
@@ -20,8 +36,8 @@ fontconfig look for them. Here is every place outside its own folders, so nothin
 - `~/.config/gtk-3.0/bookmarks`: bookmarks in millerSX
 - `~/.local/share/icons/slynx-colors`: slynx's icons with their colours written in, for GTK and Qt
   (Appearance → Render slynx icons for GTK; about 4 MB; switched off, it goes)
-- `~/.local/share/dbus-1/services`: the slynx keyring's files, while it's in use (they make every
-  program's passwords go to slynx-keyring)
+- `~/.local/share/dbus-1/services`: the slynx keyring's files, once you switch it on (they make every
+  program's passwords go to slynx-keyring, in your other desktops too)
 
 ## slynx's own
 
@@ -29,8 +45,12 @@ fontconfig look for them. Here is every place outside its own folders, so nothin
 slynxvault, slynxcal's lists, your own languages), `~/.local/state/slynx` (the session's log). Two
 programs keep a folder of their own beside them: `~/.cache/slynxmail` (copies of your mails) and
 `~/.local/state/aicovesx` (AIcoveSX's log and the backups of files an AI changed). AIcoveSX's
-personas, chats and writing are yours, in `~/AIcoveSX`; so are slynxmedia's recordings in `~/slynxmedia`
-and the AI models you download in `~/models` (both folders: yours to change in slynxsys).
+personas, chats and writing are yours, in `~/AIcoveSX`; so are slynxmedia's recordings in
+`~/slynxmedia` and the AI models you download in `~/models` (both folders: yours to change in slynxsys).
+slynxart's pictures, your looks and their LoRAs are in `~/.local/share/slynx` (`slynxart/pictures`, `looks`,
+`loras`). While it's open, a LoRA from elsewhere is linked into `~/AIcoveSX/personas/.slynxart`, the only place
+the picture server reads (from another disk: copied); it goes when slynxart closes. On another machine that
+paints, the copy stays.
 
 ## The system, at install
 

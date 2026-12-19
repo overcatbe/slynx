@@ -8,17 +8,17 @@
  * between "slynx theme: start" and "slynx theme: end"; what else is in those files stays (millerX
  * keeps its highlight block there, for example; ours comes after it, so the theme wins).
  * The shapes stay the GTK theme's own (Breeze, Adwaita …, the theme's gtk-theme). Programs read it
- * when they start; it holds in every session, XFCE too. */
+ * when they start. Other desktops' sessions read the same files: it goes again at logout (theirs.c). */
 #include "bridges.h"
 #include <stdio.h>
 #include <string.h>
 
-static const char *START = "/* slynx theme: start (slynxsys → Appearance writes this; change it there) */";
-static const char *END = "/* slynx theme: end */";
+static const char *START = "/* " BRIDGE_GTK_START " (slynxsys → Appearance writes this; change it there) */";
+static const char *END = "/* " BRIDGE_GTK_END " */";
 
 typedef struct {
     char bg[8], surface[8], sidebar[8], fg[8], dim[8], disabled[8];
-    char accent[8], accent_text[8], border[8], focus[8], danger[8], ok[8];
+    char accent[8], accent_text[8], border[8], focus[8], danger[8], ok[8], sel[8], sel_text[8];
 } Colors;
 
 static void colors(SxApp *a, Colors *c)
@@ -29,6 +29,7 @@ static void colors(SxApp *a, Colors *c)
     bridge_hex(&t->accent, c->accent), bridge_hex(&t->accent_text, c->accent_text);
     bridge_hex(&t->border, c->border), bridge_hex(&t->focus, c->focus);
     bridge_hex(&t->danger, c->danger), bridge_hex(&t->ok, c->ok);
+    bridge_hex(&t->selection, c->sel), bridge_hex(&t->selection_text, c->sel_text);
 }
 
 /* name → which of our colours; the same list serves GTK's own names, Breeze's and libadwaita's */
@@ -102,9 +103,11 @@ static void body(SxApp *a, char *out, size_t n)
     if (len < n)
         snprintf(out + len, n - len,
                  "treeview.view:selected, .view:selected, flowboxchild:selected, list row:selected,\n"
-                 "iconview:selected, selection {\n"
+                 "iconview:selected {\n"
+                 "  background-color: %s;\n  background-image: none;\n  color: %s;\n}\n"
+                 "selection {\n"                /* text: the browsers take theirs from here too, when they start */
                  "  background-color: %s;\n  background-image: none;\n  color: %s;\n}\n",
-                 c.accent, c.accent_text);
+                 c.accent, c.accent_text, c.sel, c.sel_text);
 }
 
 int bridge_gtk(SxApp *a)

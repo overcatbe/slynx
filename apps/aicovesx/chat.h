@@ -32,6 +32,8 @@ const char *chat_text(SxWidget *w, int i);
 int chat_copy_marked(SxWidget *w);
 void chat_to_end(SxWidget *w);                           /* scroll to the last one */
 void chat_set_dir(SxWidget *w, const char *dir);         /* where its pictures' names are from */
+void chat_mode_set(SxWidget *w, const char *mode);       /* its persona's mode in this chat ("" none; cleared with it) */
+const char *chat_mode(SxWidget *w);
 /* the icons under a message: yours copy, edit, delete; an answer copy, edit, again, 👍, 👎, ★ */
 /* … and ▶ (its sound, there only when it has one: plays it, never makes one) before 🔊 */
 enum { CHAT_A_COPY, CHAT_A_EDIT, CHAT_A_DELETE, CHAT_A_AGAIN, CHAT_A_UP, CHAT_A_DOWN, CHAT_A_STAR, CHAT_A_LISTEN,

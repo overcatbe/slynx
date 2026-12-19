@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=slynxart
+GenericName=Picture studio
+Comment=Make pictures with your own AI, and looks for your personas
+Exec=slynxart
+Icon=slynxart
+Categories=Graphics;
+Terminal=false

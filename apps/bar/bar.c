@@ -895,16 +895,30 @@ static int minimized(Window w)
     return min;
 }
 
+/* the program wants no button for it (conky, a widget): _NET_WM_STATE_SKIP_TASKBAR */
+static int skips_bar(Window w)
+{
+    unsigned long n;
+    Atom *st = prop(w, atom("_NET_WM_STATE"), XA_ATOM, &n);
+    int skip = 0;
+    for (unsigned long i = 0; st && i < n; i++)
+        skip |= st[i] == atom("_NET_WM_STATE_SKIP_TASKBAR");
+    if (st)
+        XFree(st);
+    return skip;
+}
+
 static SxImage *icon_of(Window w, char letter[2], const char *title)
 {
     XClassHint ch = { 0 };
     SxImage *img = NULL;
     if (XGetClassHint(B.a->dpy, w, &ch)) {
-        char name[128];
+        char name[128];                 /* the one you chose first ("Change icon…") */
+        img = sx_icon_load_chosen(B.a, ch.res_class && *ch.res_class ? ch.res_class : ch.res_name, icon_px());
         snprintf(name, sizeof name, "%s", ch.res_class ? ch.res_class : ch.res_name ? ch.res_name : "");
         for (char *p = name; *p; p++)
             *p = (char) ((*p >= 'A' && *p <= 'Z') ? *p + 32 : *p);
-        if (*name)                      /* sx_icon_load keeps to ours itself when icons-ours-only is on */
+        if (!img && *name)              /* sx_icon_load keeps to ours itself when icons-ours-only is on */
             img = sx_icon_load(B.a, name, icon_px());
         if (!img && ch.res_name) {      /* as the WM: the instance's name too (chromium, steam …) */
             snprintf(name, sizeof name, "%s", ch.res_name);
@@ -971,7 +985,8 @@ static int plan_groups(int fit, char out[][64])
 /* the windows' order on the bar: they stay where they were, new ones at the end (slynx-wm's list
  * goes by last use, so a bar by it would jump at every click); a window button dragged along the
  * bar moves its windows in it. ORDER_CELL: the button each window went on (-1: none, another
- * workspace's) */
+ * workspace's; NO_CELL: it wants none) */
+#define NO_CELL -2
 static Window ORDER[MAX_TASKS * 2];
 static int N_ORDER, ORDER_CELL[MAX_TASKS * 2];
 /* a window button pressed with the left button: where (in the bar), whether it moved far enough
@@ -1008,8 +1023,11 @@ static void read_tasks(void)
             list[k++] = got[j];
     }
     N_ORDER = k;
-    for (int i = 0; i < k; i++)
-        ORDER_CELL[i] = -1;
+    for (int i = 0; i < k; i++) {
+        ORDER_CELL[i] = skips_bar(list[i]) ? NO_CELL : -1;
+        if (ORDER_CELL[i] == NO_CELL)
+            XSelectInput(B.a->dpy, list[i], PropertyChangeMask);    /* it may change its mind */
+    }
     n = (unsigned long) k;
     if (got)
         XFree(got);
@@ -1020,6 +1038,8 @@ static void read_tasks(void)
     int passes = B.all_desks && B.n_ws > 1 ? 1 + B.n_ws : 1;
     for (int pass = 0; pass < passes; pass++)
     for (unsigned long i = 0; i < n; i++) {
+        if (ORDER_CELL[i] == NO_CELL)
+            continue;
         int ws = pass ? pass - 1 : -1;
         if (pass == 0 ? !on_this_desk(list[i]) : ws == B.cur_desk || card(list[i], "_NET_WM_DESKTOP", -1) != ws)
             continue;                   /* not this pass's workspace */
@@ -2356,7 +2376,7 @@ static void group_fill(SxMenu *m, const char *cls, int ws)
     for (unsigned long i = 0; got && i < n; i++) {
         char c[64], title[160];
         class_of(got[i], c, sizeof c);
-        if (strcmp(c, cls) || (ws < 0 ? !on_this_desk(got[i]) : card(got[i], "_NET_WM_DESKTOP", -1) != ws))
+        if (strcmp(c, cls) || skips_bar(got[i]) || (ws < 0 ? !on_this_desk(got[i]) : card(got[i], "_NET_WM_DESKTOP", -1) != ws))
             continue;
         title_of(got[i], title, sizeof title);
         sx_menu_add(m, *title ? title : cls, on_group_pick, (void *) (uintptr_t) got[i]);
@@ -2667,8 +2687,8 @@ static void cell_release(SxWidget *w, int x, int y, int inside)
             send_wm(win, atom("WM_CHANGE_STATE"), IconicState);     /* in front: minimised */
         else
             send_wm(win, atom("_NET_ACTIVE_WINDOW"), 2);            /* else: to the front */
-    } else if (k->kind == K_TRAY && k->index < B.n_tray) {
-        int rx, ry;
+    } else if (k->kind == K_TRAY && k->index < B.n_tray && k->pressed_button == Button1) {
+        int rx, ry;                     /* the left button only: the others did theirs at the press */
         edge_point(w, &rx, &ry);
         tray_activate(&B.tray_items[k->index], rx, ry);
     }
@@ -2712,6 +2732,25 @@ static void main_monitor(void)
     sx_main_monitor(B.a, &B.mx, &B.my, &B.mw, &B.mh);
 }
 
+/* the old-style tray icons' windows behind their copies here (told only when one is elsewhere) */
+static void tell_tray_places(void)
+{
+    static struct { char owner[64], path[256]; int x, y; } told[MAX_TRAY];
+    if (!B.sh_tray)
+        return;
+    for (int i = 0; i < B.n_tray; i++) {
+        TrayItem *it = &B.tray_items[i];
+        SxWidget *w = &B.tray[i]->base;
+        int x = B.bx + w->x + w->w / 2, y = B.by + w->y + w->h / 2;
+        if (told[i].x == x && told[i].y == y && !strcmp(told[i].owner, it->owner) && !strcmp(told[i].path, it->path))
+            continue;
+        snprintf(told[i].owner, sizeof told[i].owner, "%s", it->owner);
+        snprintf(told[i].path, sizeof told[i].path, "%s", it->path);
+        told[i].x = x, told[i].y = y;
+        tray_place(it, x, y);
+    }
+}
+
 static void place(void)
 {
     int sw = DisplayWidth(B.a->dpy, B.a->screen), sh = DisplayHeight(B.a->dpy, B.a->screen), t = bar_h();
@@ -2743,6 +2782,8 @@ static void place(void)
         B.win->w = B.bw;
         B.win->h = B.bh;
         sx_window_relayout(B.win);
+    } else {
+        tell_tray_places();             /* moved only: another monitor, another edge */
     }
     if (B.hide != HIDE_NEVER)           /* the room it keeps: none when it hides itself */
         memset(strut, 0, sizeof strut);
@@ -3049,6 +3090,7 @@ static void layout(SxWindow *w, void *data)
             pos += len[i] + step;
         }
     }
+    tell_tray_places();
 }
 
 /* a colour at the bar's opacity (Render wants it premultiplied by its alpha); as it is at 100 % or
@@ -3090,8 +3132,9 @@ static void pin_icon(Cell *c, SxProgram *face)
         sx_image_free(c->img);
     c->img = NULL;
     c->letter[0] = 0;
-    if (face->icon && *face->icon)
-        c->img = sx_icon_load(B.a, face->icon, icon_px());
+    const char *icon = sx_program_icon(face);   /* the one you chose for it, else its own */
+    if (icon)
+        c->img = sx_icon_load(B.a, icon, icon_px());
     if (!c->img)
         c->img = sx_icon_letter(B.a, face->name, icon_px(), c->letter);
 }
@@ -3270,6 +3313,12 @@ static void on_other(SxApp *a, XEvent *ev, void *data)
     } else if (p == atom("_NET_CLIENT_LIST") || p == atom("_NET_ACTIVE_WINDOW") || p == atom("_NET_WM_NAME") ||
                p == XA_WM_NAME || p == atom("WM_STATE") || p == atom("_NET_WM_DESKTOP")) {
         read_tasks();
+    } else if (p == atom("_NET_WM_STATE")) {    /* maximised, pinned …: nothing to us; a button or none is */
+        for (int i = 0; i < N_ORDER; i++)
+            if (ORDER[i] == ev->xproperty.window && (ORDER_CELL[i] == NO_CELL) != skips_bar(ORDER[i])) {
+                read_tasks();
+                break;
+            }
     }
 }
 
@@ -3413,6 +3462,15 @@ static void on_settings(SxApp *a, const char *prog, void *data)
     }
     if (!strcmp(prog, "osk")) {         /* slynxkbd switched on or off: its button with it */
         status_show();
+        return;
+    }
+    if (!strcmp(prog, SX_PROGRAM_ICONS)) {  /* "Change icon…": the launchers', windows' and the tray's */
+        for (int i = 0; i < B.n_pins; i++) {
+            pin_icon(B.pin[i], B.pin_app[i]);
+            sx_widget_redraw(&B.pin[i]->base);
+        }
+        read_tasks();
+        read_tray();
         return;
     }
     if (strcmp(prog, B.prog) && strcmp(prog, "bar"))   /* its own file, or bar 1's: the widgets' for all */

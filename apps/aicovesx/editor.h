@@ -10,5 +10,9 @@
 void editor_open(const char *id, void (*saved)(const char *old_id, const char *id));
 void editor_close(const char *id);              /* its window goes, unsaved changes too */
 int editor_is_open(const char *id);
+/* told, before saved, when a mode has a new name */
+void editor_on_mode(void (*cb)(const char *id, const char *from, const char *to));
+/* a look of the persona in that folder was saved (was ""), renamed or is gone (now "") */
+void editor_looks_changed(const char *pdir, const char *was, const char *now);
 
 #endif

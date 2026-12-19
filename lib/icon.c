@@ -286,6 +286,40 @@ SxImage *sx_icon_load_ours(SxApp *app, const char *name, int size)
     return sx_image_load(app, path, size);
 }
 
+/* ---- a program's icon, chosen by you ---- */
+/* the class in small letters, what a settings line can't hold as a "-" */
+void sx_program_icon_key(const char *cls, char *out, size_t n)
+{
+    size_t k = 0;
+    for (; cls && *cls && k + 1 < n && k < 60; cls++) {
+        unsigned char c = (unsigned char) *cls;
+        out[k++] = isalnum(c) || c == '.' || c == '_' || c >= 0x80 ? (char) tolower(c) : '-';
+    }
+    out[k] = 0;
+}
+
+SxImage *sx_icon_load_chosen(SxApp *app, const char *cls, int size)
+{
+    char key[64];
+    sx_program_icon_key(cls, key, sizeof key);
+    const char *icon = *key ? sx_setting_get(SX_PROGRAM_ICONS, key) : NULL;
+    if (!icon || strchr(icon, '/'))         /* a name, never a path */
+        return NULL;
+    return sx_icon_load_ours(app, icon, size);
+}
+
+/* what a menu or a launcher shows for p: good until the next call */
+const char *sx_program_icon(const SxProgram *p)
+{
+    static char path[1600];
+    char key[64];
+    sx_program_icon_key(p->id, key, sizeof key);
+    const char *icon = *key ? sx_setting_get(SX_PROGRAM_ICONS, key) : NULL;
+    if (icon && *icon && !strchr(icon, '/') && ours(icon, 48, path, sizeof path))
+        return path;                    /* the file: a name could be another theme's first */
+    return p->icon && *p->icon ? p->icon : NULL;
+}
+
 int sx_icon_path(SxApp *app, const char *name, int size, char *out, size_t n)
 {
     if (!name || !*name)

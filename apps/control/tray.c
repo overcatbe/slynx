@@ -185,6 +185,8 @@ static void read_props(SxApp *app, DBusMessage *r, TrayItem *t, int icon_px)
             string_of(&var, t->title, sizeof t->title);
         else if (!strcmp(key, "Status"))
             string_of(&var, t->status, sizeof t->status);
+        else if (!strcmp(key, "SlynxClass"))
+            string_of(&var, t->wm_class, sizeof t->wm_class);
         else if (!strcmp(key, "IconName"))
             string_of(&var, t->icon_name, sizeof t->icon_name);
         else if (!strcmp(key, "IconThemePath"))
@@ -203,8 +205,10 @@ static void read_props(SxApp *app, DBusMessage *r, TrayItem *t, int icon_px)
     }
     if (!(t->img && !strncmp(t->id, "slynx", 5))) {  /* ours first, by its icon's name, its id, its title;
                                              * not for slynx's own (slynxmail): its pixels are ours, its number on them */
-        const char *tries[] = { t->icon_name, t->id, t->title };
+        const char *tries[] = { t->icon_name, t->id, t->title }, *names[] = { t->wm_class, t->id, t->title };
         SxImage *o = NULL;
+        for (int i = 0; i < 3 && !o; i++)   /* the one you chose for the program, where it says who it is */
+            o = sx_icon_load_chosen(app, names[i], icon_px);
         for (int i = 0; i < 3 && !o; i++)
             o = sx_icon_load_ours(app, tries[i], icon_px);
         if (o) {                            /* instead of the pixels it sent */
@@ -377,6 +381,12 @@ void tray_secondary(const TrayItem *it, int x, int y)
 void tray_context(const TrayItem *it, int x, int y)
 {
     call(it, "ContextMenu", x, y);
+}
+
+void tray_place(const TrayItem *it, int x, int y)
+{
+    if (!strncmp(it->id, "xembed-", 7))
+        call(it, "Place", x, y);
 }
 
 const char *tray_label(const TrayItem *it)

@@ -21,6 +21,12 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.4.4:**
+> - **slynxart**: pictures with your own AI, and looks your personas paint with
+> - **AIcoveSX**: modes, several prompts for one persona
+> - **Your other desktop keeps its own look**: slynx's colours go at logout, yours come back
+> - **Change icon…**: one of slynx's icons for any program
+>
 > **New in 0.4.3:**
 > - **Model downloads**: pause, resume, checked (SHA-256)
 > - **Disk usage as a cake**: slynxsys → System → Disks
@@ -198,6 +204,7 @@ Early days. What is there:
 - `apps/svg/`: **slynxsvg**, the icon editor
 - `apps/media/`: **slynxmedia**, record the screen, camera and sound, cut, export
 - `apps/voice/`: **slynxvoice**, the voice workshop for AIcoveSX's personas
+- `apps/art/`: **slynxart**, pictures with your own AI, and looks for AIcoveSX's personas
 - `apps/btsend/`: **slynx-btsend**, files to a phone over Bluetooth
 - `apps/note/`: **slynxnote**, notifications
 - `apps/lock/`: **slynxlock**, the screen locker
@@ -311,6 +318,7 @@ system only looks for in its own places:
   you add their lines, see below)
 - `/etc/X11/xinit/xinitrc.slynx` and `/usr/local/share/xsessions/slynx.desktop`: so `xwmconfig`
   and login managers find it
+- `/etc/xdg/autostart/slynx-leave.desktop`: after a crash of slynx, your other desktop gets its own colours back
 - **the traffic guard, off at boot**: `/etc/rc.d/rc.slynx-guard` (not executable = off), plus one
   short block each in `rc.local` and `rc.local_shutdown` that starts and stops it while it is
   executable. Nothing else in those files is touched. Switched on (now and at boot): Start in
@@ -325,10 +333,9 @@ Back to your old desktop: `xwmconfig` again.
 
 ### Try it with a test user first
 
-Every desktop writes its settings into your home folder when it runs, and slynx does too: its
-colours go into GTK's and Qt's files and its font rules into fontconfig's, so the programs of your
-other desktop would wear them as well. To look around first and keep your own home as it is, try it
-as a new user (as root):
+Not needed for your other desktop's sake: a slynx session puts its colours into GTK's, Qt's and fontconfig's
+files, and takes them out again at logout. But its own settings stay in your home. To keep even those out,
+try it as a new user (as root):
 
 ```sh
 useradd -m -G audio,video slynxtest

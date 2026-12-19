@@ -8,6 +8,7 @@
  *                           line only when the voice goes
  *   Name/picture.png        its face (or .jpg, .webp)
  *   Name/memory/…txt       the memories ticked (About me starts unticked: private)
+ *   Name/modes/…txt         its modes, when ticked
  *   Name/lora/x.safetensors its LoRA, when it goes as the file; or only lora-url: and lora-sha256:
  *                           in persona.txt, when it's somewhere else (Hugging Face, a GitHub release)
  *   Name/knowledge/…        its own material, when ticked
@@ -258,7 +259,7 @@ static struct {
     SysDialog *d;
     Persona p;
     int open, busy;
-    SxWidget *pic, *mem[N_MEMORY], *lora, *url, *know, *jobs, *voice, *mine;
+    SxWidget *pic, *mem[N_MEMORY], *lora, *url, *know, *modes, *jobs, *voice, *mine;
     char tmp[512], out[1200], lora_file[300];
     Voice v;                            /* its voice (Voices), when it has one with a clip */
 } E;
@@ -357,6 +358,7 @@ static int ex_build(SxApp *app)
     if (!ex_with_voice())
         c.voice[0] = 0;
     c.machine_commands = 0;
+    c.look[0] = 0;                      /* looks don't go along: it paints with its LoRA there */
     if (lora == LORA_NONE)
         c.lora[0] = 0;
     char *other = strdup(p->other);     /* without a link it had before: a new one, or none */
@@ -386,6 +388,11 @@ static int ex_build(SxApp *app)
     if (lora == LORA_FILE) {
         snprintf(b, sizeof b, "%s/lora/%s", base, E.lora_file);
         persona_copy_file(lp, b);
+    }
+    if (E.modes && sx_check_get(E.modes)) {
+        snprintf(a, sizeof a, "%s/modes", p->dir);
+        snprintf(b, sizeof b, "%s/modes", base);
+        copy_files(a, b, ".txt");
     }
     if (E.know && sx_check_get(E.know)) {
         snprintf(a, sizeof a, "%s/knowledge", p->dir);
@@ -497,6 +504,11 @@ void share_export_open(const Persona *src)
         int priv = i == MEMORY_ABOUT_ME;    /* about you, from your chats */
         E.mem[i] = sx_toggle_new(win, _(MEMORY_NAMES[i]), !priv);
         form_wide(f, E.mem[i]);
+    }
+    static char modes[MODES_MAX][MODE_NAME];
+    if (persona_modes(E.p.dir, modes, MODES_MAX)) {     /* prompts, as the main one: along unless unticked */
+        E.modes = sx_toggle_new(win, _("Modes"), 1);
+        form_wide(f, E.modes);
     }
     if (*E.p.lora) {
         sscanf(E.p.lora, "%299s", E.lora_file);
@@ -720,6 +732,9 @@ static void do_import(SxWidget *w, void *data)
         if (plain_file(a, NULL))
             persona_copy_file(a, b);
     }
+    snprintf(a, sizeof a, "%s/modes", I.base);
+    snprintf(b, sizeof b, "%s/modes", p.dir);
+    copy_files(a, b, ".txt");
     snprintf(a, sizeof a, "%s/knowledge", I.base);
     snprintf(b, sizeof b, "%s/knowledge", p.dir);
     copy_files(a, b, NULL);
@@ -858,6 +873,9 @@ static void unzipped(SxApp *app, int code, const char *out, void *data)
         if (plain_file(p, &sz) && sz)
             form_wide(f, sx_label_new(win, _(MEMORY_NAMES[i]), SX_LABEL_NORMAL));
     }
+    static char modes[MODES_MAX][MODE_NAME];
+    if (persona_modes(I.base, modes, MODES_MAX))
+        form_wide(f, sx_label_new(win, _("Modes"), SX_LABEL_NORMAL));
     *I.lora_in = 0;
     if (*I.lora_file) {
         snprintf(p, sizeof p, "%s/lora/%s", I.base, I.lora_file);

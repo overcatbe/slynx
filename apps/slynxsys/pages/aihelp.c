@@ -316,6 +316,18 @@ static void build_kind(SysForm *f, const Kind *k)
     form_group(f, 0);
 }
 
+/* slynxart: pictures without a chat, looks for the personas (apps/art) */
+static void open_slynxart(SxWidget *w, void *d)
+{
+    (void) w; (void) d;
+    if (!sx_in_path("slynxart")) {
+        sys_status(_("slynxart isn't installed."));
+        return;
+    }
+    char *argv[] = { "slynxart", NULL };
+    sys_spawn(argv);
+}
+
 static void build_pictures(SysForm *f)
 {
     build_kind(f, &PICTURES);
@@ -334,6 +346,11 @@ static void build_pictures(SysForm *f)
     form_setting_path(f, N_("sd-server"), "ai", "sd-server", found_server, "", 1);
     form_setting_path(f, N_("Image models folder"), "ai", "image-models", found_dir, "", 0);
     form_text(f, N_("The LoRAs (faces) are each persona's own: AIcoveSX → a persona → Pictures."));
+    form_gap(f);
+    form_heading(f, "slynxart");
+    SxWidget *art = sx_button_new(form_window(f), _("Open slynxart"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(art, open_slynxart, NULL);
+    form_line_left(f, &art, 1);
 }
 
 static void load_pictures(SysForm *f)
@@ -588,7 +605,7 @@ static void load_listen(SysForm *f)
 
 const SysPage page_pictures = {
     .area = N_("AI"), .name = N_("Pictures"), .id = "ai/pictures",
-    .words = "pictures images stable diffusion sd-server comfyui automatic1111 forge lora image server",
+    .words = "pictures images stable diffusion sd-server comfyui automatic1111 forge lora image server slynxart look",
     .about = "The image servers the AIs paint with.",
     .build = build_pictures, .load = load_pictures, .apply = form_theme_apply,
 };

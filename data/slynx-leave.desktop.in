@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=slynx: other desktops keep their look
+Comment=After a slynx session that ended without a logout: your own colours and fonts come back
+Exec=@BINDIR@/slynxsys --leave
+TryExec=@BINDIR@/slynxsys
+NotShowIn=slynx;
+NoDisplay=true
+Terminal=false

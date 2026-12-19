@@ -35,6 +35,12 @@ static DBusConnection *bus(void)
     return c;
 }
 
+int sx_secret_there(void)
+{
+    DBusConnection *c = bus();
+    return c && dbus_bus_name_has_owner(c, SS_DEST, NULL) == TRUE;
+}
+
 /* a plain session; its path into sess, 0 if nothing answers */
 static int open_session(DBusConnection *c, char *sess, size_t n)
 {

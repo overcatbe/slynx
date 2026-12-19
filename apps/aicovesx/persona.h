@@ -3,6 +3,7 @@
 /* AIcoveSX's personas: ~/AIcoveSX/personas/<id>/ (persona.c). Everything in it is plain text:
  *   persona.txt                 name:, models:, settings (temperature: 0.7 …), empty line, the prompt
  *   memory/about-me.txt …       what it remembers, one memory per line (four files, MEMORY_*)
+ *   modes/<name>.txt            a mode: a prompt of its own after the main one, one at a time, chosen per chat
  *   models/<model>.txt          settings for that one model only, the same lines as in persona.txt
  *   picture.png                 its face */
 #ifndef AICOVESX_PERSONA_H
@@ -23,6 +24,8 @@ typedef struct {
     char name[128];                 /* name: */
     char models[512];               /* models: as written ("defiant, fable9"), "" none */
     char lora[300];                 /* lora: its file and trigger word ("wizard.safetensors wizardwz"), "" none */
+    char looks_like[600];           /* looks-like: in words, for its pictures only (never in the chat), "" none */
+    char look[96];                  /* look: how it paints (looks/<name>.txt, slynxart), "" with lora: */
     char voice[96];                 /* voice: its voice (Voices: "Wizard", or an old profile "Wizard1__en"), "" none */
     char voice_mood[200];           /* voice-mood: how it speaks ("warm, a bit amused"): wins over the voice's */
     int sound_tags;                 /* sound-tags: yes: [laughing] … in its answers are for the voice only
@@ -90,6 +93,29 @@ void persona_head(const char *dir, const char *key, char *out, size_t n);
 /* memory: the file's text (malloc'd, "" when there's none); written back (empty: the file goes) */
 char *persona_memory_read(const Persona *p, int which);
 int persona_memory_write(const Persona *p, int which, const char *text);
+
+/* its small texts by name, <pdir>/<sub>/<name>.txt (modes, looks): the names, sorted, how many; read
+ * (malloc'd, NULL not there); written, renamed (never over another): 0 = done, else errno; into the trash */
+#define PERSONA_FILE_NAME 96
+int persona_files(const char *pdir, const char *sub, char (*names)[PERSONA_FILE_NAME], int max);
+char *persona_file_read(const char *pdir, const char *sub, const char *name);
+int persona_file_write(const char *pdir, const char *sub, const char *name, const char *text);
+int persona_file_rename(const char *pdir, const char *sub, const char *from, const char *to);
+int persona_file_trash(const char *pdir, const char *sub, const char *name);
+
+/* every persona's folder and name, by name (a list to choose from); how many */
+int persona_list(char (*dirs)[1024], char (*names)[128], int max);
+
+/* its modes (modes/<name>.txt): their names, sorted; how many. A mode's text goes after the persona's prompt
+ * in the chats that have it chosen (chat.json's "mode") */
+#define MODES_MAX 32
+#define MODE_NAME PERSONA_FILE_NAME
+int persona_modes(const char *pdir, char (*names)[MODE_NAME], int max);
+int mode_name_ok(const char *name);             /* it can be a file's name */
+char *persona_mode_read(const char *pdir, const char *name);    /* malloc'd; NULL: there's no such mode */
+int persona_mode_write(const char *pdir, const char *name, const char *text);       /* 0 = done, else errno */
+int persona_mode_rename(const char *pdir, const char *from, const char *to);        /* never over another; the same */
+int persona_mode_trash(const char *pdir, const char *name);     /* 0 = done */
 
 /* settings for one model (models/<model>.txt); written back (none set: the file goes) */
 void persona_model_settings_read(const Persona *p, const char *model, PersonaSettings *s);

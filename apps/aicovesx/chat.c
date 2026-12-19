@@ -71,6 +71,7 @@ typedef struct {
     char *empty;
     int menu_msg;
     char dir[1024];                 /* where pictures' names are from (the persona's folder) */
+    char mode[MODE_NAME];           /* the persona's mode in this chat, "" none */
     SxImage *edit_icon;             /* the icon at a picture's corner */
     SxImage *act_icon[CHAT_N_ACTIONS];  /* the icons under messages */
     int listen;                     /* answers get 🔊 */
@@ -1559,9 +1560,17 @@ void chat_set_dir(SxWidget *w, const char *dir)
     snprintf(((Chat *) w)->dir, sizeof ((Chat *) w)->dir, "%s", dir ? dir : "");
 }
 
+void chat_mode_set(SxWidget *w, const char *mode)
+{
+    snprintf(((Chat *) w)->mode, MODE_NAME, "%s", mode ? mode : "");
+}
+
+const char *chat_mode(SxWidget *w) { return ((Chat *) w)->mode; }
+
 void chat_clear(SxWidget *w)
 {
     Chat *c = (Chat *) w;
+    *c->mode = 0;
     while (c->n)
         chat_remove(w, c->n - 1);
     chat_summary_set(w, NULL, 0, NULL, 0);

@@ -122,22 +122,22 @@ static const struct {
     const char *what;                   /* the table's explanation */
 } KNOB[] = {
     { "temperature", N_("Temperature"), "0.8", 0, 0.1, 3.0, 0.01, 0.8,
-      N_("How daring: low flat and safe, high more colour") },
+      N_("Higher: more varied") },
     { "top-p", N_("Top-p"), "0.8", 0, 0.1, 1.0, 0.01, 0.8,
-      N_("Picks only from the likeliest sounds making up this share") },
-    { "top-k", N_("Top-k"), "30", 0, 1, 100, 1, 30, N_("At most this many choices for each tiny sound") },
+      N_("Lower: safer") },
+    { "top-k", N_("Top-k"), "30", 0, 1, 100, 1, 30, N_("Choices per token") },
     { "repetition", N_("Repetition"), "1.1", 0, 1.0, 2.0, 0.01, 1.1,
-      N_("Holds him off sounds he just made (no droning); 1: off") },
+      N_("Repetition penalty, 1: off") },
     { "repetition-window", N_("Window"), "16", 0, 1, 64, 1, 16,
-      N_("How many last sounds count as just made (16 ≈ 0.75 s)") },
+      N_("In tokens, 16 ≈ 0.75 s") },
     { "max-length", N_("Max length"), "3000", 0, 500, 6000, 100, 3000,
-      N_("Safety stop for a runaway take (3000 ≈ 2 min)") },
-    { "speed", N_("Speed"), "1.0", 1, 0.5, 2.0, 0.01, 1.0, N_("Faster or slower afterwards, the same voice") },
+      N_("In tokens, 3000 ≈ 2 min") },
+    { "speed", N_("Speed"), "1.0", 1, 0.5, 2.0, 0.01, 1.0, N_("Pitch unchanged") },
     { "loudness", N_("Loudness"), "-16", 1, -30, -10, 1, -16,
-      N_("Kept at this (LUFS), a whisper quieter; 0: as it comes") },
-    { "gap", N_("Gap"), N_("auto"), 1, 0, 2.0, 0.05, 0.25, N_("Silence between two pieces, in seconds") },
+      N_("LUFS, 0: off") },
+    { "gap", N_("Gap"), N_("auto"), 1, 0, 2.0, 0.05, 0.25, N_("Seconds between pieces") },
     { "piece", N_("Piece"), "600", 1, 100, 1500, 50, 600,
-      N_("Long texts cut at a sentence end after this many letters") },
+      N_("Max characters per piece") },
 };
 #define NKNOBS (int) (sizeof KNOB / sizeof *KNOB)
 /* Fish Audio's own defaults (fish-speech sampling.py): no repetition penalty, its RAS window 10 */
@@ -911,32 +911,8 @@ static void on_save_as(SxWidget *w, void *d)
         return;
     /* For: yours, then the personas (by name); the one whose voice is open first chosen */
     Entry *e = current();
-    char dir[1024];
-    D.np = 0;
     D.items[0] = _("Your voices");
-    personas_dir(dir, sizeof dir);
-    DIR *pd = opendir(dir);
-    struct dirent *de;
-    while (pd && D.np < MAXP && (de = readdir(pd))) {
-        if (de->d_name[0] == '.' || !sx_fits(D.pdir[D.np], "%s/%s", dir, de->d_name))
-            continue;
-        struct stat st;
-        if (stat(D.pdir[D.np], &st) != 0 || !S_ISDIR(st.st_mode))
-            continue;
-        persona_head(D.pdir[D.np], "name", D.pname[D.np], sizeof D.pname[D.np]);
-        if (!*D.pname[D.np])
-            snprintf(D.pname[D.np], sizeof D.pname[D.np], "%.120s", de->d_name);
-        D.np++;
-    }
-    if (pd)
-        closedir(pd);
-    for (int a = 0; a < D.np; a++)      /* by name */
-        for (int b = a + 1; b < D.np; b++)
-            if (strcasecmp(D.pname[b], D.pname[a]) < 0) {
-                char tp[1024], tn[128];
-                memcpy(tp, D.pdir[a], sizeof tp), memcpy(D.pdir[a], D.pdir[b], sizeof tp), memcpy(D.pdir[b], tp, sizeof tp);
-                memcpy(tn, D.pname[a], sizeof tn), memcpy(D.pname[a], D.pname[b], sizeof tn), memcpy(D.pname[b], tn, sizeof tn);
-            }
+    D.np = persona_list(D.pdir, D.pname, MAXP);
     int pick = 0;
     for (int i = 0; i < D.np; i++) {
         D.items[i + 1] = D.pname[i];
@@ -1493,7 +1469,7 @@ static void heard(const char *text, const char *error, void *data)
         return;
     }
     sx_entry_set(W.words, text);
-    say(_("Words heard. Keep writes them into the voice."));
+    say(_("Transcript ready, not saved"));
 }
 
 static void on_listen(SxWidget *w, void *d)
@@ -1892,7 +1868,7 @@ static void on_reset(SxWidget *w, void *d)
     sx_dropdown_set(W.fine, 0);
     sx_dropdown_set(W.how, 0);
     sx_dropdown_set(W.denoise, 0);
-    say(_("The model's own settings again (Keep: for the voice too)."));
+    say(_("Model defaults set, not saved"));
 }
 
 static void on_fish(SxWidget *w, void *d)
@@ -1905,7 +1881,7 @@ static void on_fish(SxWidget *w, void *d)
     sx_dropdown_set(W.fine, 0);
     sx_dropdown_set(W.how, 0);
     sx_dropdown_set(W.denoise, 0);
-    say(_("Fish Audio's own settings (Keep: for the voice too)."));
+    say(_("Fish defaults set, not saved"));
 }
 
 /* ---- Save sound… ---- */
@@ -2108,6 +2084,12 @@ int main(int argc, char **argv)
                "       imported, --for: Save as… starts on that persona\n");
         return 0;
     }
+    if (argc > 1 && !strcmp(argv[1], "--version")) {
+        char v[600];
+        sx_version_text(v, sizeof v);
+        puts(v);
+        return 0;
+    }
     W.app = sx_open();
     if (!W.app)
         return 1;
@@ -2137,7 +2119,7 @@ int main(int argc, char **argv)
     W.play_clip = button("▶", on_play_clip, NULL, SX_BUTTON_NORMAL);
     W.clip_info = sx_label_new(W.win, "", SX_LABEL_DIM);
     W.l_words = label(_("Words"));
-    W.words = sx_entry_new(W.win, "", _("what's said in the clip (Listen fills it in)"));
+    W.words = sx_entry_new(W.win, "", _("Transcript of the clip"));
     W.listen = button(_("Listen"), on_listen, NULL, SX_BUTTON_NORMAL);
     W.keep = button(_("Save"), on_keep, NULL, SX_BUTTON_NORMAL);
     W.save_as = button(_("Save as…"), on_save_as, NULL, SX_BUTTON_NORMAL);
@@ -2166,7 +2148,7 @@ int main(int argc, char **argv)
     W.what_how = sx_label_new(W.win, _("Carry on: continuous"),
                               SX_LABEL_SMALL);
     W.l_row[0] = sx_label_new(W.win, "", SX_LABEL_BOLD);      /* its name: find_model */
-    W.l_row[1] = sx_label_new(W.win, _("The sound afterwards"), SX_LABEL_BOLD);
+    W.l_row[1] = sx_label_new(W.win, _("Output"), SX_LABEL_BOLD);
     for (int k = 0; k < NKNOBS; k++) {
         W.l_knob[k] = label(_(KNOB[k].name));
         W.slide[k] = sx_slider_new(W.win, 0, (int) ((KNOB[k].max - KNOB[k].min) / KNOB[k].step + 0.5), 0, "");
@@ -2179,7 +2161,7 @@ int main(int argc, char **argv)
         knob_follow(k);
     }
     W.reset = button(_("Reset"), on_reset, NULL, SX_BUTTON_NORMAL);
-    sx_widget_tip(W.reset, _("Every knob empty: the model's own values"));
+    sx_widget_tip(W.reset, _("Model defaults"));
     W.fish = button(_("Fish defaults"), on_fish, NULL, SX_BUTTON_NORMAL);
     sx_widget_tip(W.fish, _("Temperature 0.7, top-p 0.7, top-k 30, repetition off, window 10"));
     W.text = sx_textbox_new(W.win, "", 8);
@@ -2200,7 +2182,6 @@ int main(int argc, char **argv)
     load_state();
     busy(0);
     play_buttons();
-    say(_("Moods, breaths and pauses go in where the cursor is (Tags…)."));
     if (T.was_open)
         tags_open(NULL, NULL);          /* open last time: open again, where it was */
     if (argc > 2 && !strcmp(argv[1], "--for"))  /* AIcoveSX → + New ▾ → In slynxvoice…: for that persona */

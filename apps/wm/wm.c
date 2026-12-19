@@ -51,7 +51,7 @@ enum {
     NET_TYPE_DESKTOP, NET_TYPE_SPLASH, NET_TYPE_NOTIFICATION, NET_TYPE_TOOLTIP, NET_TYPE_DROPDOWN,
     NET_TYPE_POPUP, NET_TYPE_DIALOG, NET_CLOSE, NET_EXTENTS, MOTIF_HINTS, WM_CHANGE, NET_HIDDEN, NET_WM_ICON,
     NET_STRUT, NET_STRUT_PARTIAL, NET_WORKAREA, NET_N_DESKTOPS, NET_CUR_DESKTOP, NET_WM_DESKTOP,
-    NET_DESKTOP_NAMES, NET_ABOVE, NET_MODAL, N_ATOMS
+    NET_DESKTOP_NAMES, NET_ABOVE, NET_MODAL, NET_SKIP_TASKBAR, NET_SKIP_PAGER, NET_STICKY, NET_BELOW, N_ATOMS
 };
 static const char *ATOM_NAMES[N_ATOMS] = {
     "WM_PROTOCOLS", "WM_DELETE_WINDOW", "WM_TAKE_FOCUS", "WM_STATE", "UTF8_STRING", "_NET_SUPPORTED",
@@ -63,6 +63,7 @@ static const char *ATOM_NAMES[N_ATOMS] = {
     "_NET_CLOSE_WINDOW", "_NET_FRAME_EXTENTS", "_MOTIF_WM_HINTS", "WM_CHANGE_STATE", "_NET_WM_STATE_HIDDEN", "_NET_WM_ICON",
     "_NET_WM_STRUT", "_NET_WM_STRUT_PARTIAL", "_NET_WORKAREA", "_NET_NUMBER_OF_DESKTOPS",
     "_NET_CURRENT_DESKTOP", "_NET_WM_DESKTOP", "_NET_DESKTOP_NAMES", "_NET_WM_STATE_ABOVE", "_NET_WM_STATE_MODAL",
+    "_NET_WM_STATE_SKIP_TASKBAR", "_NET_WM_STATE_SKIP_PAGER", "_NET_WM_STATE_STICKY", "_NET_WM_STATE_BELOW",
 };
 static Atom AT[N_ATOMS];
 
@@ -84,6 +85,11 @@ typedef struct Client {
     int above;                  /* pinned: always on top of the others (the pin, _NET_WM_STATE_ABOVE) */
     Window owner;               /* the window it belongs to (WM_TRANSIENT_FOR: a dialog's program), None */
     int modal;                  /* the program can't go on until it's answered (_NET_WM_STATE_MODAL) */
+    int skip_bar;               /* the program wants no button on a bar (conky; _NET_WM_STATE_SKIP_TASKBAR):
+                                 * none on slynxbar, not in Alt+Tab; slynxcontrol still shows it */
+    int below;                  /* always under the others (a widget on the desktop: _NET_WM_STATE_BELOW) */
+    int sunk;                   /* … and it is down there: a click doesn't shuffle it among its like */
+    int skip_pager;             /* _NET_WM_STATE_SKIP_PAGER: only kept for the programs that ask */
     int sx, sy, sw, sh;         /* where it was before maximising / fullscreen */
     int min_w, min_h;
     int ignore_unmap;           /* unmaps we caused ourselves (reparenting) */
@@ -297,6 +303,15 @@ static void read_icon(Client *c)
     sx_image_free(c->icon);
     c->icon = NULL;
     c->letter[0] = 0;
+    XClassHint mine = { 0 };            /* the one you chose for this program comes before all others */
+    if (XGetClassHint(D, c->win, &mine)) {
+        c->icon = sx_icon_load_chosen(A, mine.res_class && *mine.res_class ? mine.res_class : mine.res_name,
+                                      sx_font_height(title_font()));
+        XFree(mine.res_name);
+        XFree(mine.res_class);
+        if (c->icon)
+            return;
+    }
     if (sx_icons_ours_only()) {
         read_our_icon(c);
         return;
@@ -473,7 +488,7 @@ static void update_client_list(void)
 
 static void set_net_state(Client *c)
 {
-    Atom s[6];
+    Atom s[10];                 /* every one of them at once */
     int n = 0;
     if (c->minimized)
         s[n++] = AT[NET_HIDDEN];
@@ -487,6 +502,14 @@ static void set_net_state(Client *c)
         s[n++] = AT[NET_ABOVE];
     if (c->modal)
         s[n++] = AT[NET_MODAL];
+    if (c->skip_bar)
+        s[n++] = AT[NET_SKIP_TASKBAR];
+    if (c->skip_pager)
+        s[n++] = AT[NET_SKIP_PAGER];
+    if (c->desk < 0)
+        s[n++] = AT[NET_STICKY];
+    if (c->below)
+        s[n++] = AT[NET_BELOW];
     XChangeProperty(D, c->win, AT[NET_STATE], XA_ATOM, 32, PropModeReplace, (unsigned char *) s, n);
 }
 
@@ -928,7 +951,7 @@ static void raise_owned(Client *c, int depth)
     if (depth > 8)
         return;
     for (Client *p = CLIENTS; p; p = p->next)
-        if (p != c && p->owner == c->win && !p->minimized && !p->away) {
+        if (p != c && p->owner == c->win && !p->minimized && !p->away && !p->below) {
             XRaiseWindow(D, p->frame);
             place_grip(p);
             raise_owned(p, depth + 1);
@@ -937,6 +960,17 @@ static void raise_owned(Client *c, int depth)
 
 static void raise_client(Client *c)
 {
+    if (c->below && !c->fullscreen) {   /* never up: to the bottom once, its dialogs over the others */
+        if (!c->sunk) {
+            XLowerWindow(D, c->frame);
+            c->sunk = 1;
+        }
+        place_grip(c);
+        raise_owned(c, 0);
+        docks_on_top();
+        return;
+    }
+    c->sunk = 0;
     XRaiseWindow(D, c->frame);
     place_grip(c);
     raise_owned(c, 0);              /* a program's question never slips behind it */
@@ -960,6 +994,22 @@ static void set_above(Client *c, int on)
     if (c->above == !!on)
         return;
     c->above = !!on;
+    if (on)
+        c->below = 0;
+    set_net_state(c);
+    draw_frame(c);
+    raise_client(c);
+}
+
+/* under all the others from now on, or like any other again */
+static void set_below(Client *c, int on)
+{
+    if (c->below == !!on)
+        return;
+    c->below = !!on;
+    c->sunk = 0;
+    if (on)
+        c->above = 0;
     set_net_state(c);
     draw_frame(c);
     raise_client(c);
@@ -1236,7 +1286,8 @@ static void move_to_desk(Client *c, int d)
         zone_leave(c, 0);               /* its zone was the old workspace's */
     c->desk = d;
     set_wm_desktop(c);
-    if (d >= 0 && tiling_zones(d) && !c->loose && !c->fullscreen && c->zone < 0)
+    set_net_state(c);                   /* on every workspace is a state too */
+    if (d >= 0 && tiling_zones(d) && !c->loose && !c->below && !c->fullscreen && c->zone < 0)
         zone_join(c, zone_pick(c, d, mon_of(c)));  /* a template workspace: no floating there */
     show_desk();
     focus_here();
@@ -1404,6 +1455,8 @@ static void set_fullscreen(Client *c, int on)
         } else {
             c->x = c->sx, c->y = c->sy, c->w = c->sw, c->h = c->sh;
         }
+        if (c->below)
+            raise_client(c);            /* down again */
         docks_on_top();                 /* back from fullscreen: the bars over it again */
     }
     set_net_state(c);
@@ -1623,6 +1676,8 @@ static void zone_hint(Client *c, int rx, int ry)
 /* a window that never goes into a zone */
 static int floats(Client *c, Window parent, Atom type)
 {
+    if (c->below)
+        return 1;                       /* a widget on the desktop takes no zone */
     if (parent || (type && type != XInternAtom(D, "_NET_WM_WINDOW_TYPE_NORMAL", False)))
         return 1;                       /* dialogs, utilities, anything not a plain window */
     XSizeHints h;
@@ -1635,7 +1690,7 @@ static int floats(Client *c, Window parent, Atom type)
     unsigned long n, after;
     Atom *st = NULL;
     int fs = 0;
-    if (XGetWindowProperty(D, c->win, AT[NET_STATE], 0, 8, False, XA_ATOM, &t, &fmt, &n, &after,
+    if (XGetWindowProperty(D, c->win, AT[NET_STATE], 0, 32, False, XA_ATOM, &t, &fmt, &n, &after,
                            (unsigned char **) &st) == Success && st) {
         for (unsigned long i = 0; i < n; i++)
             if (st[i] == AT[NET_FULLSCREEN])
@@ -1942,16 +1997,22 @@ static void manage(Window w)
     read_icon(c);
     read_hints(c);
     read_owner(c);
-    {                                   /* a question the program waits on: known before it's raised */
+    int sticky = 0;
+    {                                   /* a question the program waits on: known before it's raised;
+                                         * no button on a bar: before we write the states ourselves */
         Atom ty;
         int fm;
         unsigned long nn, af;
         Atom *sv = NULL;
-        if (XGetWindowProperty(D, w, AT[NET_STATE], 0, 8, False, XA_ATOM, &ty, &fm, &nn, &af,
+        if (XGetWindowProperty(D, w, AT[NET_STATE], 0, 32, False, XA_ATOM, &ty, &fm, &nn, &af,
                                (unsigned char **) &sv) == Success && sv) {
-            for (unsigned long i = 0; i < nn; i++)
-                if (sv[i] == AT[NET_MODAL])
-                    c->modal = 1;
+            for (unsigned long i = 0; i < nn; i++) {
+                c->modal |= sv[i] == AT[NET_MODAL];
+                c->skip_bar |= sv[i] == AT[NET_SKIP_TASKBAR];
+                c->skip_pager |= sv[i] == AT[NET_SKIP_PAGER];
+                c->below |= sv[i] == AT[NET_BELOW];
+                sticky |= sv[i] == AT[NET_STICKY];
+            }
             XFree(sv);
         }
     }
@@ -2039,6 +2100,8 @@ static void manage(Window w)
             XFree(dv);
         }
     }
+    if (sticky)
+        c->desk = -1;
     set_wm_desktop(c);
     c->next = CLIENTS;
     CLIENTS = c;
@@ -2055,7 +2118,7 @@ static void manage(Window w)
     int fmt;
     unsigned long n, after;
     Atom *st = NULL;
-    if (XGetWindowProperty(D, w, AT[NET_STATE], 0, 8, False, XA_ATOM, &t2, &fmt, &n, &after,
+    if (XGetWindowProperty(D, w, AT[NET_STATE], 0, 32, False, XA_ATOM, &t2, &fmt, &n, &after,
                            (unsigned char **) &st) == Success && st) {
         int max = 0, full = 0;
         for (unsigned long i = 0; i < n; i++) {
@@ -2621,6 +2684,16 @@ static void on_client_message(XClientMessageEvent *e)
                 c->modal = act == 2 ? !c->modal : !!act;
                 set_net_state(c);
                 raise_client(c);
+            } else if (s == AT[NET_SKIP_TASKBAR] || s == AT[NET_SKIP_PAGER]) {
+                int *skip = s == AT[NET_SKIP_PAGER] ? &c->skip_pager : &c->skip_bar;
+                *skip = act == 2 ? !*skip : !!act;
+                set_net_state(c);
+            } else if (s == AT[NET_BELOW])
+                set_below(c, act == 2 ? !c->below : act);
+            else if (s == AT[NET_STICKY]) {
+                int on = act == 2 ? c->desk >= 0 : !!act;
+                if (on != (c->desk < 0))
+                    move_to_desk(c, on ? -1 : CUR_DESK);
             }
         }
         /* tall, wide or both (as programs mostly ask) in one change; toggled: off if all it names
@@ -2948,7 +3021,7 @@ static void sw_start(int back)
     }
     SW.n = 0;
     for (Client *o = CLIENTS; o && SW.n < SW_TILES; o = o->next)    /* most recently used first */
-        if (on_this_desk(o))
+        if (on_this_desk(o) && !o->skip_bar)
             SW.c[SW.n++] = o;
     SW.nt = SW.n;
     /* slynxsys → Workspaces, "Alt+Tab: windows of all workspaces" (off by default): the others'
@@ -2956,13 +3029,14 @@ static void sw_start(int back)
     if (N_DESKS > 1 && sx_setting_bool("wm", "alttab-all", 0))
         for (int d = 0; d < N_DESKS; d++)
             for (Client *o = CLIENTS; o && SW.n < SW_MAX; o = o->next)
-                if (o->desk == d && d != CUR_DESK)
+                if (o->desk == d && d != CUR_DESK && !o->skip_bar)
                     SW.c[SW.n++] = o;
-    if (SW.n < (SW.nt ? 2 : 1))         /* nothing to go to */
+    int off = FOCUS && FOCUS->skip_bar; /* yours now isn't in the row: the first is already another */
+    if (SW.n < (SW.nt && !off ? 2 : 1)) /* nothing to go to */
         return;
     /* the one before here (the first is yours now); Shift: the last here. An empty workspace: the
      * first elsewhere */
-    SW.sel = back ? (SW.nt >= 2 ? SW.nt - 1 : SW.n - 1) : (SW.nt ? 1 : 0);
+    SW.sel = back ? (SW.nt >= 2 ? SW.nt - 1 : SW.n - 1) : (SW.nt && !off ? 1 : 0);
     if (XGrabKeyboard(D, ROOT, True, GrabModeAsync, GrabModeAsync, CurrentTime) != GrabSuccess) {
         switch_to(SW.c[SW.sel]);        /* someone holds the keyboard: as before, no strip */
         return;
@@ -4144,6 +4218,7 @@ int main(int argc, char **argv)
                          AT[NET_CLOSE], AT[NET_EXTENTS], AT[NET_STRUT], AT[NET_STRUT_PARTIAL],
                          AT[NET_WORKAREA], AT[NET_N_DESKTOPS], AT[NET_CUR_DESKTOP], AT[NET_WM_DESKTOP],
                          AT[NET_DESKTOP_NAMES], AT[NET_HIDDEN], AT[NET_ABOVE], AT[NET_MODAL],
+                         AT[NET_SKIP_TASKBAR], AT[NET_SKIP_PAGER], AT[NET_STICKY], AT[NET_BELOW],
                          XInternAtom(D, "_NET_WM_MOVERESIZE", False) };
     XChangeProperty(D, ROOT, AT[NET_SUPPORTED], XA_ATOM, 32, PropModeReplace, (unsigned char *) supported,
                     sizeof supported / sizeof supported[0]);
@@ -4273,6 +4348,11 @@ int main(int argc, char **argv)
                 }
                 if (!strcmp(prog, "keys"))
                     load_keys();            /* slynxsys → Keys saved */
+                if (!strcmp(prog, SX_PROGRAM_ICONS))
+                    for (c = CLIENTS; c; c = c->next) {     /* "Change icon…": the title bars */
+                        read_icon(c);
+                        draw_frame(c);
+                    }
                 if (!strcmp(prog, "wm")) {
                     comp_allow_direct(fs_setting("fullscreen-direct"));
                     slow_setting();

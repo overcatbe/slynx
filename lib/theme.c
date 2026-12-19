@@ -72,6 +72,7 @@ static const char *DEFAULTS[][2] = {
     { "accent-text", "auto" },          /* text on the accent: auto = dark or light, whichever reads */
     { "border", "#34363d" },
     { "focus", "$accent" },             /* the ring around what the keyboard is on */
+    { "selection", "$accent" },         /* selected text in browsers and GTK programs */
     { "danger", "#e5534b" },            /* delete, shut down */
     { "ok", "#57ab5a" },
     /* type */
@@ -353,6 +354,12 @@ static void apply(SxApp *app)
     } else {
         color(app, &t->accent_text, "accent-text");
     }
+    color(app, &t->selection, "selection");
+    if (t->selection.pixel == t->accent.pixel)
+        t->selection_text = t->accent_text;
+    else
+        XftColorAllocName(app->dpy, app->visual, app->cmap, luminance(&t->selection) > 0.55 ? "#101014" : "#ffffff",
+                          &t->selection_text);
 
     text(t->font, sizeof t->font, "font");
     text(t->font_heading, sizeof t->font_heading, "font-heading");

@@ -14,7 +14,8 @@
 # As yourself: your home. As root: the system. Run it both ways for everything.
 #
 # Home: the slynx block in ~/.config/gtk-3.0/gtk.css and gtk-4.0/gtk.css, fontconfig's
-#   50-slynx.conf, slynx's colours and fonts in ~/.config/kdeglobals, its colour scheme
+#   50-slynx.conf, slynx's colours and fonts in ~/.config/kdeglobals (the ones you had before
+#   come back: kept in ~/.local/state/slynx/theirs), its colour scheme
 #   (color-schemes/slynx.colors), its icons coloured for GTK (icons/slynx-colors), and slynx's D-Bus
 #   files in ~/.local/share/dbus-1/services (the keyring's, which would start a slynx-keyring that's
 #   gone, and old "blocked by slynx" ones). With --own: ~/.config/slynx, ~/.cache/slynx,
@@ -45,18 +46,52 @@ done
 FOUND=0
 say() { FOUND=1; if [ $DO = 1 ]; then echo "removed: $*"; else echo "would remove: $*"; fi; }
 
-# a file rewritten through a temporary one beside it (its owner and mode kept)
+# a file rewritten through a temporary one beside it (its owner and mode kept; a link stays a link,
+# the file it points to is written)
 rewrite() {             # $1 file, stdin the new text
-    tmp="$1.slynx-clean.$$"
+    to=$(readlink -f "$1") || to=$1
+    tmp="$to.slynx-clean.$$"
     cat > "$tmp" || { rm -f "$tmp"; return 1; }
-    chmod --reference="$1" "$tmp" 2>/dev/null
-    chown --reference="$1" "$tmp" 2>/dev/null
-    mv -f "$tmp" "$1"
+    chmod --reference="$to" "$tmp" 2>/dev/null
+    chown --reference="$to" "$tmp" 2>/dev/null
+    mv -f "$tmp" "$to"
 }
 
 # a file with only blank lines left: away
 drop_if_empty() {
-    [ -f "$1" ] && ! grep -q '[^[:space:]]' "$1" && rm -f "$1"
+    [ -f "$1" ] && [ ! -L "$1" ] && ! grep -q '[^[:space:]]' "$1" && rm -f "$1"
+}
+
+# a part of a kdeglobals: rest (all but what slynx writes), keys (those in [General]), groups
+kde() {                 # $1 rest | keys | groups, $2 file
+    awk -v want="$1" '
+        /^\[/ { g = substr($0, 2, index($0, "]") - 2); gen = (g == "General"); head = gen
+                own = (g ~ /^Colors:(Window|View|Button|Selection|Tooltip|Header|Complementary)$/ || g == "Icons")
+                if (own) { if (want == "groups") print "\n" $0; next }
+                if (gen) next }
+        own { if (want == "groups" && NF) print; next }
+        !NF { blank = 1; next }
+        gen && /^(ColorScheme|font|fixed|menuFont|toolBarFont|smallestReadableFont|slynx)[=[ ]/ {
+                if (want == "keys") print; next }
+        want == "rest" { if (any && (blank || head)) print ""
+                         if (head) print "[General]"
+                         print; blank = head = 0; any = 1 }' "$2"
+}
+
+# the kdeglobals $1 without slynx's; $2 the one from before slynx: the same otherwise, that one as it
+# was, else its colours and fonts into $1
+kde_back() {
+    if [ ! -f "$2" ]; then
+        kde rest "$1"
+    elif [ "$(kde rest "$1")" = "$(kde rest "$2")" ]; then
+        cat "$2"
+    else
+        kde rest "$1" | KEYS="$(kde keys "$2")" awk '
+            { print }
+            /^\[General\]/ && !done && ENVIRON["KEYS"] != "" { print ENVIRON["KEYS"]; done = 1 }
+            END { if (!done && ENVIRON["KEYS"] != "") print (NR ? "\n" : "") "[General]\n" ENVIRON["KEYS"] }'
+        kde groups "$2"
+    fi
 }
 
 # ---------------------------------------------------------------- home
@@ -66,7 +101,11 @@ clean_home() {
         if [ -f "$f" ] && grep -q 'slynx theme: start' "$f"; then
             say "the slynx block in $f"
             if [ $DO = 1 ]; then
-                awk '/slynx theme: start/ {skip=1} !skip {print} /slynx theme: end/ {skip=0}' "$f" | rewrite "$f"
+                awk '/slynx theme: start/ { blank = blank > 0 ? blank - 1 : 0; skip = 1 }
+                     skip { if (/slynx theme: end/) skip = 0; next }
+                     $0 == "" { blank++; next }
+                     { while (blank > 0) { print ""; blank-- } print }
+                     END { while (blank > 0) { print ""; blank-- } }' "$f" | rewrite "$f"
                 drop_if_empty "$f"
             fi
         fi
@@ -77,17 +116,18 @@ clean_home() {
         [ $DO = 1 ] && rm -f "$f"
     fi
     f="$cfg/kdeglobals"
-    if [ -f "$f" ] && grep -q '^ColorScheme=slynx' "$f"; then
-        say "slynx's colours and fonts in $f"
+    theirs="${XDG_STATE_HOME:-$HOME/.local/state}/slynx/theirs"
+    # slynx=session marks ours; before 2026-12 there was no mark (and no "theirs" folder)
+    if [ -f "$f" ] && grep -q '^ColorScheme=slynx' "$f" && { grep -q '^slynx=session' "$f" || [ ! -d "$theirs" ]; }; then
+        if [ -f "$theirs/kdeglobals" ]; then
+            say "slynx's colours and fonts in $f (the ones you had before come back)"
+        else
+            say "slynx's colours and fonts in $f"
+        fi
         if [ $DO = 1 ]; then
-            awk '
-                /^\[/ { g = substr($0, 2, index($0, "]") - 2)
-                        own = (g ~ /^Colors:(Window|View|Button|Selection|Tooltip|Header|Complementary)$/ || g == "Icons")
-                        if (!own) print; next }
-                own { next }
-                g == "General" && /^(ColorScheme|font|fixed|menuFont|toolBarFont|smallestReadableFont)[=[ ]/ { next }
-                { print }' "$f" | rewrite "$f"
+            kde_back "$f" "$theirs/kdeglobals" | rewrite "$f"
             drop_if_empty "$f"
+            rm -f "$theirs/kdeglobals"
         fi
     fi
     data="${XDG_DATA_HOME:-$HOME/.local/share}"

@@ -20,7 +20,7 @@ typedef struct {
     char *uid, *title, *note;
     int allday;
     long start, end;                /* the first day and the last (whole days: inclusive) */
-    int smin, emin;                 /* with times: minutes after midnight, local */
+    int smin, emin;                 /* with times: minutes after midnight, local; the same: no end */
     /* repeating (RRULE): what slynxcal shows and edits */
     int freq, interval, count;      /* count 0: no end by count */
     long until;                     /* the last day it may fall on; 0: none */

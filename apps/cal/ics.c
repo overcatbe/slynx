@@ -713,7 +713,10 @@ char *ics_write(const CalList *l)
             } else {
                 time_str(e->start, e->smin, s, sizeof s);
                 time_str(e->end, e->emin, t, sizeof t);
-                putf(&b, "DTSTART:%s\r\nDTEND:%s\r\n", s, t);
+                if (e->end == e->start && e->emin == e->smin)
+                    putf(&b, "DTSTART:%s\r\n", s);     /* no end */
+                else
+                    putf(&b, "DTSTART:%s\r\nDTEND:%s\r\n", s, t);
             }
             if (e->odd)
                 lines_out(&b, e->when, 1);  /* a rule slynxcal can't edit: as it was */

@@ -7,6 +7,7 @@
  *
  *   Name and picture    its name, its face (cut square, kept small as picture.png)
  *   Prompt              who it is: your words, only yours
+ *   Modes               prompts of their own after it, one at a time, chosen in the chat: your words too
  *   Memory              About me, World, Style and rules: one memory per line (a story: each chat's)
  *   Machines            which machines it may reach: this one, and the Hosts in ~/.ssh/config
  *   Model               which of slynxsys's models it likes to run on
@@ -23,10 +24,12 @@
 #include "voicewin.h"
 #include "voices.h"
 #include "files.h"
+#include "history.h"
 #include "machines.h"
 #include "knowledge.h"
 #include "../slynxsys/sys.h"
 #include "../slynxsys/remote.h"
+#include "../art/look.h"
 #include <X11/keysym.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -36,9 +39,9 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-enum { F_NAME, F_PICTURES, F_VOICE, F_PROMPT, F_MEMORY, F_MACHINES, F_MODEL, F_RATINGS, F_SETTINGS, N_FOLD };
+enum { F_NAME, F_PICTURES, F_VOICE, F_PROMPT, F_MODES, F_MEMORY, F_MACHINES, F_MODEL, F_RATINGS, F_SETTINGS, N_FOLD };
 static const char *const FOLD_TITLES[N_FOLD] = {
-    N_("Name and picture"), N_("Pictures"), N_("Voice"), N_("Prompt"), N_("Memory"), N_("Machines"), N_("Model"),
+    N_("Name and picture"), N_("Pictures"), N_("Voice"), N_("Prompt"), N_("Modes"), N_("Memory"), N_("Machines"), N_("Model"),
     N_("Ratings"), N_("Chat settings"),
 };
 #define MAX_MODELS 64
@@ -56,6 +59,10 @@ struct Editor {
     int loading;                    /* filling the widgets: their changes are not changes */
     int choosing;                   /* millerSX is open to choose a picture */
     SxWidget *name, *face, *pic_choose, *pic_drop, *pic_note, *prompt, *memory[N_MEMORY];
+    SxWidget *looks_like;           /* what it looks like, in words: for its pictures only */
+    SxWidget *look, *look_edit, *look_new;  /* how it paints (slynxart); chosen: LoRA and Pictures with are its */
+    char looks[LOOKS_MAX + 1][LOOK_NAME];
+    int n_looks;
     SxWidget *lora, *trigger;       /* its LoRA and trigger word (its face in pictures of it) */
     SxWidget *voice;                /* its voice (its voices folder) */
     SxWidget *vedit, *vnew;         /* Edit… (slynxvoice on it), + New ▾ (slynxvoice, From …) */
@@ -63,7 +70,7 @@ struct Editor {
     SxWidget *tags;                 /* Sound tags (S2 Pro only) */
     SxWidget *fold[N_FOLD];         /* the sections' headers: ▾ open, ▸ folded (section, folds_*) */
     int col_used[2];                /* a section in that column already: the next gets a line above */
-    SxWidget *lora_remove;          /* Remove: the LoRA picked, into the trash (asks first) */
+    SxWidget *lora_add, *lora_remove;   /* Remove: the LoRA picked, into the trash (asks first) */
     int lora_armed, lora_timer;
     SxWidget *files;                /* this machine's files: none, read, write */
     char voices[66][96];
@@ -73,6 +80,13 @@ struct Editor {
     SxWidget *srv[2];               /* its image server and voice server ("as in Defaults" first) */
     char srv_val[2][40][160], srv_name[2][40][200];
     int n_srv[2];
+    /* its modes: what's typed is kept per mode until Save */
+    struct {
+        char name[MODE_NAME], was[MODE_NAME];   /* was: its file's name, "" a new one */
+        char *text;
+    } modes[MODES_MAX];
+    int n_modes, mode_at;           /* the one shown, -1 none */
+    SxWidget *mode_drop, *mode_new, *mode_del, *mode_name, *mode_text;
     /* models: slynxsys's, a tick each */
     int n_models;
     char mids[MAX_MODELS][64], mnames[MAX_MODELS][128];
@@ -94,6 +108,11 @@ struct Editor {
 
 static Editor *EDITORS;
 static void voice_edit_state(Editor *e);     /* Edit…: only with a voice picked */
+static void modes_read(Editor *e);
+static void modes_state(Editor *e);
+static int modes_fit(Editor *e);
+static int modes_save(Editor *e);
+static void (*MODE_CB)(const char *id, const char *from, const char *to);
 
 /* form.c frees a page's theme bindings (slynxsys's bind.c) with the form; AIcoveSX binds nothing to
  * the theme, so there's nothing to free */
@@ -199,6 +218,109 @@ static void touched(SxWidget *w, void *data)
 }
 
 enum { SRV_PICTURES, SRV_VOICE };
+
+/* ---- its looks: <persona>/looks, made in slynxart ---- */
+static const char *look_picked(const Editor *e)     /* "" none */
+{
+    int k = sx_dropdown_get(e->look);
+    return k > 0 && k <= e->n_looks ? e->looks[k - 1] : "";
+}
+
+static void looks_like_get(const Editor *e, char *out, size_t n)      /* one line, as persona.txt has it */
+{
+    snprintf(out, n, "%s", sx_textbox_get(e->looks_like));
+    for (char *c = out; *c; c++)
+        if (*c == '\n' || *c == '\t')
+            *c = ' ';
+    sx_trim(out);
+}
+
+/* with a look its LoRAs and server are the look's */
+static void look_state(Editor *e)
+{
+    int on = *look_picked(e) != 0;
+    sx_widget_disable(e->look_edit, !on);
+    sx_widget_disable(e->lora, on);
+    sx_widget_disable(e->trigger, on);
+    if (e->lora_add) {
+        sx_widget_disable(e->lora_add, on);
+        sx_widget_disable(e->lora_remove, on || sx_dropdown_get(e->lora) == 0);
+    }
+    if (e->srv[SRV_PICTURES])
+        sx_widget_disable(e->srv[SRV_PICTURES], on);
+    sx_window_relayout(e->win);     /* the rows' names go grey with them */
+}
+
+static void looks_fill(Editor *e, const char *pick)
+{
+    const char *items[LOOKS_MAX + 2] = { _("None") };
+    e->n_looks = looks_names(e->p.dir, e->looks, LOOKS_MAX);
+    int sel = 0;
+    for (int i = 0; i < e->n_looks; i++) {
+        items[i + 1] = e->looks[i];
+        if (!strcmp(pick, e->looks[i]))
+            sel = i + 1;
+    }
+    sx_dropdown_set_items(e->look, items, e->n_looks + 1, sel);
+    look_state(e);
+}
+
+static void look_chose(SxWidget *w, void *data)
+{
+    touched(w, data);
+    look_state(data);
+}
+
+static void slynxart_run(const Editor *e, char *const argv[])
+{
+    if (!sx_in_path("slynxart"))
+        sys_dialog_status(e->d, _("slynxart isn't installed."));
+    else
+        sx_spawn(argv, NULL);
+}
+
+static void look_edit(SxWidget *w, void *data)
+{
+    (void) w;
+    Editor *e = data;
+    char path[1400];
+    char *argv[] = { "slynxart", path, NULL };
+    if (*look_picked(e) && sx_fits(path, "%s/looks/%s.txt", e->p.dir, look_picked(e)))
+        slynxart_run(e, argv);
+}
+
+static void look_new(SxWidget *w, void *data)       /* Save as… there is for this persona */
+{
+    (void) w;
+    Editor *e = data;
+    char *argv[] = { "slynxart", "--for", e->p.dir, NULL };
+    slynxart_run(e, argv);
+}
+
+void editor_looks_changed(const char *pdir, const char *was, const char *now)
+{
+    for (Editor *e = EDITORS; e; e = e->next) {
+        if (strcmp(e->p.dir, pdir))
+            continue;
+        char keep[LOOK_NAME];
+        snprintf(keep, sizeof keep, "%s", look_picked(e));
+        if (*was && !strcmp(keep, was))
+            snprintf(keep, sizeof keep, "%s", now);
+        if (*was && !strcmp(e->p.look, was))        /* persona.txt followed by itself */
+            snprintf(e->p.look, sizeof e->p.look, "%s", now);
+        char mine[600], now_like[600];
+        looks_like_get(e, mine, sizeof mine);
+        persona_looks_like(pdir, now_like, sizeof now_like);
+        int was_loading = e->loading;
+        e->loading = 1;
+        if (!strcmp(mine, e->p.looks_like) && strcmp(mine, now_like))   /* slynxart saved another; yours unsaved stays */
+            sx_textbox_set(e->looks_like, now_like);
+        snprintf(e->p.looks_like, sizeof e->p.looks_like, "%s", now_like);
+        looks_fill(e, keep);
+        e->loading = was_loading;
+        sx_window_relayout(form_window(e->f));
+    }
+}
 
 static void server_show(Editor *e, int which, const char *cur)
 {
@@ -325,6 +447,7 @@ static void fill(Editor *e)
     e->pic_drop_now = 0;
     sx_widget_disable(e->pic_drop, !*p->picture);
     sx_textbox_set(e->prompt, p->prompt);
+    modes_read(e);
     {                               /* its LoRA: from the list, its trigger word beside it */
         char file[300] = "", trig[200] = "";
         sscanf(p->lora, "%299s %199s", file, trig);
@@ -336,6 +459,8 @@ static void fill(Editor *e)
         sx_widget_disable(e->lora_remove, pick == 0);
         sx_entry_set(e->trigger, trig);
         server_show(e, SRV_PICTURES, p->pictures_server);
+        looks_fill(e, p->look);
+        sx_textbox_set(e->looks_like, p->looks_like);
     }
     {
         int pick = 0;
@@ -475,6 +600,8 @@ static int save(Editor *e)
             sys_dialog_status(e->d, msg);
             return 0;
         }
+    if (!modes_fit(e))
+        return 0;
     Persona p = e->p;               /* the same id, folder, picture, other lines */
     snprintf(p.name, sizeof p.name, "%s", name);
     /* models and machines: the ticked ones, and any written there that aren't shown (kept) */
@@ -490,6 +617,8 @@ static int save(Editor *e)
     } else {
         *p.lora = 0;
     }
+    snprintf(p.look, sizeof p.look, "%s", look_picked(e));
+    looks_like_get(e, p.looks_like, sizeof p.looks_like);
     int vk = sx_dropdown_get(e->voice);
     snprintf(p.voice, sizeof p.voice, "%s", vk > 0 && vk <= e->n_voices ? e->voices[vk - 1] : "");
     p.sound_tags = sx_check_get(e->tags);
@@ -503,6 +632,8 @@ static int save(Editor *e)
     p.set = e->sets[0];
     int err = persona_save(&p);
     free(prompt);
+    if (!err)
+        err = modes_save(e);
     for (int m = 0; m < N_MEMORY && !err; m++) {
         char *t = strdup(sx_textbox_get(e->memory[m]));
         err = persona_memory_write(&p, m, t ? t : "");
@@ -611,7 +742,14 @@ static void gone(SysDialog *d, void *data)
             break;
         }
     persona_free(&e->p);
+    for (int i = 0; i < e->n_modes; i++)
+        free(e->modes[i].text);
     free(e);
+}
+
+void editor_on_mode(void (*cb)(const char *id, const char *from, const char *to))
+{
+    MODE_CB = cb;
 }
 
 void editor_close(const char *id)
@@ -658,7 +796,7 @@ static void key_copy_clicked(SxWidget *w, void *data)
  * folded is the same for every persona: ~/.local/state/aicovesx/folded, a section's key a line
  * (none: everything open). */
 static const char *const FOLD_KEYS[N_FOLD] = {
-    "name", "pictures", "voice", "prompt", "memory", "machines", "model", "ratings", "settings",
+    "name", "pictures", "voice", "prompt", "modes", "memory", "machines", "model", "ratings", "settings",
 };
 #define G_SECTION 10                /* the form's group of section i: G_SECTION + i (G_TAGS is 1) */
 
@@ -705,6 +843,8 @@ static void fold_show(Editor *e, int i)
     form_show_group(e->f, G_SECTION + i, sx_check_get(e->fold[i]));
     if (i == F_VOICE)
         tags_state(e);                  /* the Sound tags row: with its section */
+    if (i == F_MODES)
+        modes_state(e);                 /* Name and the text: only with a mode */
 }
 
 static void fold_clicked(SxWidget *w, void *data)
@@ -756,17 +896,17 @@ static int height_of(const char *key)
 static void resized(SxWidget *control, int height, void *data)
 {
     Editor *e = data;
-    const char *key = control == e->prompt ? "prompt" : NULL;
+    const char *key = control == e->prompt ? "prompt" : control == e->mode_text ? "mode" : NULL;
     for (int m = 0; !key && m < N_MEMORY; m++)
         if (control == e->memory[m])
             key = MEMORY_FILES[m];
     if (!key)
         return;
-    const char *keys[1 + N_MEMORY] = { "prompt" };
-    int hs[1 + N_MEMORY];
+    const char *keys[2 + N_MEMORY] = { "prompt", "mode" };
+    int hs[2 + N_MEMORY];
     for (int m = 0; m < N_MEMORY; m++)
-        keys[1 + m] = MEMORY_FILES[m];
-    for (int i = 0; i < 1 + N_MEMORY; i++)
+        keys[2 + m] = MEMORY_FILES[m];
+    for (int i = 0; i < 2 + N_MEMORY; i++)
         hs[i] = !strcmp(keys[i], key) ? height : height_of(keys[i]);
     char path[1100], tmp[1200];
     heights_path(path, sizeof path);
@@ -776,7 +916,7 @@ static void resized(SxWidget *control, int height, void *data)
     FILE *f = fopen(tmp, "we");
     if (!f)
         return;
-    for (int i = 0; i < 1 + N_MEMORY; i++)
+    for (int i = 0; i < 2 + N_MEMORY; i++)
         if (hs[i] > 0)
             fprintf(f, "%s %d\n", keys[i], hs[i]);
     if (fclose(f) || rename(tmp, path))
@@ -789,6 +929,193 @@ static SxWidget *text_field(Editor *e)
     sx_textbox_wrap(c, 1);
     sx_widget_on_change(c, touched, e);
     return c;
+}
+
+/* ---- its modes: a prompt each, after the main one; the dropdown says which is shown ---- */
+#define G_MODE 2                    /* the form's group of Name and the text */
+
+static void mode_store(Editor *e)   /* what's typed, into the one shown */
+{
+    int k = e->mode_at;
+    if (k < 0 || k >= e->n_modes)
+        return;
+    snprintf(e->modes[k].name, MODE_NAME, "%s", sx_entry_get(e->mode_name));
+    sx_trim(e->modes[k].name);
+    char *t = strdup(sx_textbox_get(e->mode_text));
+    if (t) {
+        free(e->modes[k].text);
+        e->modes[k].text = t;
+    }
+}
+
+static void modes_state(Editor *e)
+{
+    form_show_group(e->f, G_MODE, e->n_modes > 0 && sx_check_get(e->fold[F_MODES]));
+}
+
+static void modes_items(Editor *e)
+{
+    const char *items[MODES_MAX];
+    for (int i = 0; i < e->n_modes; i++)
+        items[i] = e->modes[i].name;
+    if (!e->n_modes)
+        items[0] = _("None");
+    sx_dropdown_set_items(e->mode_drop, items, e->n_modes ? e->n_modes : 1, e->n_modes ? e->mode_at : 0);
+}
+
+static void mode_show(Editor *e, int at)
+{
+    int was = e->loading;
+    e->loading = 1;
+    e->mode_at = at < e->n_modes ? at : e->n_modes - 1;
+    modes_items(e);
+    sx_entry_set(e->mode_name, e->mode_at >= 0 ? e->modes[e->mode_at].name : "");
+    sx_textbox_set(e->mode_text, e->mode_at >= 0 && e->modes[e->mode_at].text ? e->modes[e->mode_at].text : "");
+    sx_widget_disable(e->mode_del, e->mode_at < 0);
+    sx_widget_disable(e->mode_new, e->n_modes >= MODES_MAX);
+    modes_state(e);
+    e->loading = was;
+}
+
+static void modes_read(Editor *e)
+{
+    char shown[MODE_NAME] = "", names[MODES_MAX][MODE_NAME];
+    if (e->mode_at >= 0 && e->mode_at < e->n_modes)
+        snprintf(shown, sizeof shown, "%s", e->modes[e->mode_at].name);
+    for (int i = 0; i < e->n_modes; i++)
+        free(e->modes[i].text);
+    int at = 0;
+    e->n_modes = persona_modes(e->p.dir, names, MODES_MAX);
+    for (int i = 0; i < e->n_modes; i++) {
+        snprintf(e->modes[i].name, MODE_NAME, "%.95s", names[i]);
+        snprintf(e->modes[i].was, MODE_NAME, "%.95s", names[i]);
+        e->modes[i].text = persona_mode_read(e->p.dir, names[i]);
+        if (!strcmp(names[i], shown))
+            at = i;
+    }
+    mode_show(e, at);
+}
+
+static void mode_chosen(SxWidget *w, void *data)
+{
+    Editor *e = data;
+    if (e->loading || !e->n_modes)
+        return;
+    int at = sx_dropdown_get(w);
+    mode_store(e);
+    mode_show(e, at);
+    sx_window_relayout(e->win);
+}
+
+static void mode_typed(SxWidget *w, void *data)     /* its name: in the dropdown as you type */
+{
+    Editor *e = data;
+    if (e->loading || e->mode_at < 0)
+        return;
+    snprintf(e->modes[e->mode_at].name, MODE_NAME, "%s", sx_entry_get(e->mode_name));
+    modes_items(e);
+    sx_window_relayout(e->win);         /* the dropdown as wide as it needs */
+    touched(w, data);
+}
+
+static void mode_add(SxWidget *w, void *data)
+{
+    Editor *e = data;
+    if (e->n_modes >= MODES_MAX)
+        return;
+    mode_store(e);
+    int k = e->n_modes++;
+    memset(&e->modes[k], 0, sizeof e->modes[k]);
+    mode_show(e, k);
+    sx_window_relayout(e->win);
+    sx_window_focus(e->win, e->mode_name);
+    touched(w, data);
+}
+
+static void mode_deleted(int button, const char *text, int ticked, void *data)
+{
+    (void) text;
+    (void) ticked;
+    Editor *e = find(data);
+    free(data);
+    if (button != 1 || !e || e->mode_at < 0)
+        return;
+    int k = e->mode_at;
+    if (*e->modes[k].was && persona_mode_trash(e->p.dir, e->modes[k].was) != 0) {
+        sys_dialog_status(e->d, _("Couldn't put it into the trash."));
+        return;
+    }
+    int saved_one = *e->modes[k].was != 0;
+    free(e->modes[k].text);
+    memmove(&e->modes[k], &e->modes[k + 1], sizeof e->modes[0] * (size_t) (e->n_modes - k - 1));
+    e->n_modes--;
+    mode_show(e, k);
+    sx_window_relayout(e->win);
+    if (saved_one && e->saved)          /* gone from the chat's dropdown too */
+        e->saved(e->id, e->id);
+}
+
+static void mode_delete(SxWidget *w, void *data)
+{
+    (void) w;
+    Editor *e = data;
+    if (e->mode_at < 0)
+        return;
+    mode_store(e);
+    const char *name = *e->modes[e->mode_at].name ? e->modes[e->mode_at].name : e->modes[e->mode_at].was;
+    char text[300];
+    char *id = strdup(e->id);
+    if (!*name && id) {                 /* nothing in it yet */
+        mode_deleted(1, NULL, 0, id);
+        return;
+    }
+    snprintf(text, sizeof text, _("Delete %s? It goes into the trash."), name);
+    const char *b[2] = { _("Cancel"), _("Delete") };
+    SxAskOpts o = { .danger = 1 };
+    if (id)
+        sx_ask_full(e->win->app, e->win, _("Delete"), text, b, 2, &o, mode_deleted, id);
+}
+
+/* before anything is written: every mode has a name of its own; 0 and why, with that one shown */
+static int modes_fit(Editor *e)
+{
+    mode_store(e);
+    for (int i = 0; i < e->n_modes; i++) {
+        char msg[300] = "";
+        if (!mode_name_ok(e->modes[i].name))
+            snprintf(msg, sizeof msg, "%s", _("Give it a name (no / in it)."));
+        for (int k = 0; k < i && !*msg; k++)
+            if (!strcasecmp(e->modes[i].name, e->modes[k].name))
+                snprintf(msg, sizeof msg, _("There's a mode called %s already."), e->modes[i].name);
+        if (*msg) {
+            mode_show(e, i);
+            sx_window_relayout(e->win);
+            sx_window_focus(e->win, e->mode_name);
+            sys_dialog_status(e->d, msg);
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int modes_save(Editor *e)
+{
+    int err = 0;
+    for (int i = 0; i < e->n_modes && !err; i++) {
+        char *name = e->modes[i].name, *was = e->modes[i].was;
+        if (*was && strcmp(was, name)) {    /* a new name: its file, and the chats that have it */
+            err = persona_mode_rename(e->p.dir, was, name);
+            if (err)
+                break;
+            history_mode_renamed(&e->p, was, name);
+            if (MODE_CB)
+                MODE_CB(e->id, was, name);
+        }
+        err = persona_mode_write(e->p.dir, name, e->modes[i].text ? e->modes[i].text : "");
+        if (!err)
+            memcpy(was, name, MODE_NAME);
+    }
+    return err;
 }
 
 /* 👍 and 👎 under its answers (ratings.txt: "date model up|down" a line), counted per model,
@@ -899,32 +1226,8 @@ static void access_save(SxWidget *w, void *data)
  * and its own (cur) when it isn't among them now */
 static SxWidget *server_drop(Editor *e, SxWindow *win, int which, int kind, const char *cur)
 {
-    int n = 0;
-    char (*val)[160] = e->srv_val[which], (*name)[200] = e->srv_name[which];
-    static Tool t[TOOL_MAX];
-    int nt = tools_load(t, TOOL_MAX);
-    for (int i = 0; i < nt && n < 36; i++)
-        if (*t[i].address && tool_kind(t[i].id) == kind) {
-            snprintf(val[n], 160, "%.159s", t[i].id);
-            snprintf(name[n], 200, "%.199s", t[i].title);
-            n++;
-        }
-    char hosts[16][64];
-    int nh = remote_helper_hosts(tool_kind_prefixes(kind), hosts, 16);
-    for (int i = 0; i < nh && n < 38; i++) {
-        snprintf(val[n], 160, "@%.60s", hosts[i]);
-        snprintf(name[n], 200, "🖥 %.60s", hosts[i]);
-        n++;
-    }
-    int have = !*cur;
-    for (int i = 0; i < n && !have; i++)
-        have = !strcmp(val[i], cur);
-    if (!have && n < 40) {
-        snprintf(val[n], 160, "%.159s", cur);
-        snprintf(name[n], 200, *cur == '@' ? _("🖥 %.60s (not available now)") : _("%.100s (not here now)"),
-                 *cur == '@' ? cur + 1 : cur);
-        n++;
-    }
+    char (*name)[200] = e->srv_name[which];
+    int n = ai_server_list(kind, cur, e->srv_val[which], name, 40);
     e->n_srv[which] = n;
     const char *items[41];
     items[0] = _("as in Defaults");
@@ -1251,6 +1554,17 @@ static void lora_remove(SxWidget *w, void *data)
     int k = sx_dropdown_get(e->lora);
     if (k <= 0 || k > e->n_loras)
         return;
+    for (int i = 0; i < e->n_looks; i++) {
+        PaintAsk a;
+        look_read(e->p.dir, e->looks[i], &a);
+        for (int l = 0; l < a.n_loras; l++)
+            if (!strcmp(a.lora[l].file, e->lora_files[k - 1])) {
+                char t[200];
+                snprintf(t, sizeof t, _("The look %s uses it."), e->looks[i]);
+                sys_dialog_status(e->d, t);
+                return;
+            }
+    }
     if (!e->lora_armed) {
         e->lora_armed = 1;
         sx_button_set_text(e->lora_remove, _("Into the trash?"));
@@ -1374,6 +1688,23 @@ static void build(Editor *e)
     }
 
     section(e, F_PICTURES, 0);
+    {
+        e->looks_like = sx_textbox_new(win, "", 3);
+        sx_textbox_wrap(e->looks_like, 1);
+        sx_widget_on_change(e->looks_like, touched, e);
+        sx_widget_tip(e->looks_like, _("For pictures it's in. Not in the chat"));
+        form_row(f, _("Looks like"), e->looks_like);
+        const char *none[] = { _("None") };
+        e->look = sx_dropdown_new(win, none, 1, 0);
+        sx_widget_on_change(e->look, look_chose, e);
+        e->look_edit = sx_button_new(win, _("Edit…"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(e->look_edit, look_edit, e);
+        e->look_new = sx_button_new(win, _("+ New"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(e->look_new, look_new, e);
+        sx_widget_tip(e->look_new, "slynxart");
+        SxWidget *line[] = { e->look, e->look_edit, e->look_new };
+        form_line(f, _("Look"), line, 3);
+    }
     {                               /* its LoRAs: <persona>/loras; Add LoRA… copies one in */
         const char *none[] = { _("None") };
         e->lora = sx_dropdown_new(win, none, 1, 0);
@@ -1384,11 +1715,11 @@ static void build(Editor *e)
         sx_widget_on_change(e->trigger, touched, e);
         SxWidget *lline[] = { e->lora, e->trigger };
         form_line(f, _("LoRA"), lline, 2);
-        SxWidget *add = sx_button_new(win, _("Add LoRA…"), SX_BUTTON_NORMAL);
-        sx_widget_on_change(add, lora_add, e);
+        e->lora_add = sx_button_new(win, _("Add LoRA…"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(e->lora_add, lora_add, e);
         e->lora_remove = sx_button_new(win, _("Remove"), SX_BUTTON_NORMAL);
         sx_widget_on_change(e->lora_remove, lora_remove, e);
-        SxWidget *bline[] = { add, e->lora_remove };
+        SxWidget *bline[] = { e->lora_add, e->lora_remove };
         form_line(f, "", bline, 2);
         loras_fill(e, NULL);
         e->srv[SRV_PICTURES] = server_drop(e, win, SRV_PICTURES, TOOL_KIND_PICTURES, e->p.pictures_server);
@@ -1429,6 +1760,28 @@ static void build(Editor *e)
     e->prompt = text_field(e);
     form_grow(f, e->prompt, 340);
     form_grow_size(f, e->prompt, height_of("prompt"));
+
+    section(e, F_MODES, 1);
+    {
+        const char *none[] = { _("None") };
+        e->mode_drop = sx_dropdown_new(win, none, 1, 0);
+        sx_widget_on_change(e->mode_drop, mode_chosen, e);
+        e->mode_new = sx_button_new(win, _("New mode…"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(e->mode_new, mode_add, e);
+        e->mode_del = sx_button_new(win, _("Delete…"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(e->mode_del, mode_delete, e);
+        SxWidget *mline[] = { e->mode_drop, e->mode_new, e->mode_del };
+        form_line(f, _("Mode"), mline, 3);
+        form_group(f, G_MODE);
+        e->mode_name = sx_entry_new(win, "", "");
+        sx_entry_live(e->mode_name, 1);
+        sx_widget_on_change(e->mode_name, mode_typed, e);
+        form_row(f, _("Name"), e->mode_name);
+        e->mode_text = text_field(e);
+        form_grow(f, e->mode_text, 160);
+        form_grow_size(f, e->mode_text, height_of("mode"));
+        form_group(f, G_SECTION + F_MODES);
+    }
 
     section(e, F_MEMORY, 1);
     form_text(f, N_("One memory per line."));

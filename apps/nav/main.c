@@ -321,8 +321,9 @@ static void add_cat(SxMenu *m, const char *name, SxMenu *sub)
 static void add_app(SxMenu *m, SxProgram *a)
 {
     sx_menu_add(m, a->name, on_app, a);
-    if (a->icon && sx_setting_bool("nav", "icons", 0))   /* read anew when the file changed: a switch counts at once */
-        sx_menu_icon(m, a->icon);
+    const char *icon = sx_program_icon(a);
+    if (icon && sx_setting_bool("nav", "icons", 0))   /* read anew when the file changed: a switch counts at once */
+        sx_menu_icon(m, icon);
 }
 
 /* a slynx program from the same folder as this one (the build folder while developing),
@@ -754,6 +755,7 @@ static Atom at(const char *n)
 static long root_card(const char *name, long dflt);
 static long win_desk(void);
 static void add_to_bar(void);
+static void change_icon(void);
 
 static void win_item(SxMenu *m, int item, void *data)
 {
@@ -771,6 +773,7 @@ static void win_item(SxMenu *m, int item, void *data)
         to_wm("_NET_WM_DESKTOP", win_desk() == -1 ? root_card("_NET_CURRENT_DESKTOP", 0) : 0xFFFFFFFFL, 2, 0, 0);
         break;
     case 8: add_to_bar(); break;
+    case 9: change_icon(); break;
     default:
         if (what >= 200)                /* 200 + 8 n + z: into zone z of workspace n (slynx-wm) */
             to_wm("_SLYNX_ZONE", (what - 200) / 8, (what - 200) % 8, 0, 0);
@@ -859,6 +862,32 @@ static void add_to_bar(void)
     sx_spawn(argv, NULL);
 }
 
+/* the window's class, "" none: what an icon is chosen for */
+static void win_class(char *out, size_t n)
+{
+    XClassHint ch = { 0 };
+    *out = 0;
+    if (!XGetClassHint(A->dpy, WIN, &ch))
+        return;
+    snprintf(out, n, "%s", ch.res_class && *ch.res_class ? ch.res_class : ch.res_name ? ch.res_name : "");
+    if (ch.res_name)
+        XFree(ch.res_name);
+    if (ch.res_class)
+        XFree(ch.res_class);
+}
+
+/* "Change icon…": slynxsys's icon window for this program; you choose there, it saves */
+static void change_icon(void)
+{
+    char cls[256];
+    win_class(cls, sizeof cls);
+    SxProgram *p = win_program();
+    if (!*cls)
+        return;
+    char *argv[] = { "slynxsys", "--icon", cls, p ? p->name : cls, p ? p->id : NULL, NULL };
+    sx_spawn(argv, NULL);
+}
+
 /* A window's menu: Alt+Space (at its top left), a right click on its title bar (at the mouse) or on
  * its button on a bar (beside the bar: edge says which side the bar is on, x y is the bar's inner
  * edge by the button; bar is that bar's number) */
@@ -910,6 +939,11 @@ static void window_menu(Window w, int x, int y, int bar, const char *edge)
     int has_p = win_program() != NULL;
     sx_menu_add(m, has_p ? _("Add to a bar…") : _("Add to a bar… (no program found for it)"), win_item, (void *) 8L);
     if (!has_p)
+        sx_menu_disable(m, sx_menu_count(m) - 1);
+    char cls[256];
+    win_class(cls, sizeof cls);
+    sx_menu_add(m, _("Change icon…"), win_item, (void *) 9L);
+    if (!*cls)
         sx_menu_disable(m, sx_menu_count(m) - 1);
     sx_menu_add_separator(m);
     sx_menu_add(m, _("Close"), win_item, (void *) 5L);

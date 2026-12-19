@@ -517,12 +517,12 @@ static void piece_made(SxApp *app, int code, const char *out, void *data)
     struct stat st;
     if (code != 0 || stat(it->wav, &st) != 0 || st.st_size <= 44) {
         char why[200];
-        snprintf(why, sizeof why, "The voice server didn't say piece %d.", R.at + 1);
+        snprintf(why, sizeof why, _("The voice server didn't say piece %d."), R.at + 1);
         finish(NULL, why);
         return;
     }
     if (!normalize(it->wav, it->wav, 0)) {
-        finish(NULL, "ffmpeg couldn't read what the voice server sent.");
+        finish(NULL, _("ffmpeg couldn't read what the voice server sent."));
         return;
     }
     if (R.v.how == RENDER_CARRY) {      /* the next one carries on from this one as it came (not evened) */
@@ -532,7 +532,7 @@ static void piece_made(SxApp *app, int code, const char *out, void *data)
             R.prev[0] = 0;
     }
     if (!even_out(it->wav, it->volume)) {
-        finish(NULL, "ffmpeg couldn't even out its loudness.");
+        finish(NULL, _("ffmpeg couldn't even out its loudness."));
         return;
     }
     remote_tool_used(&R.tool);          /* in use: its idle stop counts from here */
@@ -558,7 +558,7 @@ static void say_piece(void)
                          "[0]aresample=44100,aformat=channel_layouts=mono[a];[a][1][2]concat=n=3:v=0:a=1,"
                          "atrim=0:29.5", "-c:a", "pcm_s16le", ref, NULL };
         if (sx_run(argv, NULL, NULL, SX_RUN_QUIET, NULL) != 0) {
-            finish(NULL, "ffmpeg couldn't join the clip and the piece before.");
+            finish(NULL, _("ffmpeg couldn't join the clip and the piece before."));
             return;
         }
         if (asprintf(&both, "%s %s", R.v.words, R.prev_text ? R.prev_text : "") < 0)
@@ -577,7 +577,7 @@ static void say_piece(void)
     free(both);
     if (!input) {
         free(words);
-        finish(NULL, "No memory.");
+        finish(NULL, _("No memory."));
         return;
     }
     /* --form-string: the words as they are, never "@file"; the settings: voiceset.c */
@@ -599,14 +599,14 @@ static void say_piece(void)
     int at = 0;
     for (int i = 0; i <= R.at; i++)
         at += !R.item[i].silence;
-    step("%d of %d …", at, spoken);
+    step(_("%d of %d …"), at, spoken);
     remote_tool_used(&R.tool);
     R.job = sx_run_async(R.app, argv, NULL, NULL, SX_RUN_QUIET, piece_made, NULL);
     free(input);
     free(words);
     if (R.job <= 0) {
         R.job = 0;
-        finish(NULL, "curl couldn't be started.");
+        finish(NULL, _("curl couldn't be started."));
     }
 }
 
@@ -619,11 +619,11 @@ static void next(void)
         return;
     }
     if (!join()) {
-        finish(NULL, "The pieces couldn't be joined.");
+        finish(NULL, _("The pieces couldn't be joined."));
         return;
     }
     if (!polish()) {
-        finish(NULL, "ffmpeg couldn't change its speed or loudness.");
+        finish(NULL, _("ffmpeg couldn't change its speed or loudness."));
         return;
     }
     char out[1100];
@@ -634,7 +634,7 @@ static void next(void)
 static void begin(void)
 {
     if (!is_llama()) {
-        finish(NULL, "The voice server isn't a llama-server (slynxsys → AI → Voice: S2 Pro).");
+        finish(NULL, _("The voice server isn't a llama-server (slynxsys → AI → Voice: S2 Pro)."));
         return;
     }
     next();
@@ -652,10 +652,10 @@ static void wait_server(SxApp *app, void *data)
         return;
     }
     if (++R.waits > 300) {
-        finish(NULL, "The voice server didn't start (slynxsys → AI → Voice).");
+        finish(NULL, _("The voice server didn't start (slynxsys → AI → Voice)."));
         return;
     }
-    step("Starting the voice server … %d s", R.waits);
+    step(_("Starting the voice server … %d s"), R.waits);
     R.timer = sx_after(R.app, 1000, wait_server, NULL);
 }
 
@@ -664,19 +664,19 @@ int render_start(SxApp *app, const RenderVoice *v, const char *text, const char 
                  RenderDone done, void *data, char *msg, int len)
 {
     if (R.busy) {
-        snprintf(msg, (size_t) len, "%s", "Still busy with the last one.");
+        snprintf(msg, (size_t) len, "%s", _("Still busy with the last one."));
         return 0;
     }
     if (!v->clip[0] || access(v->clip, R_OK) != 0) {
-        snprintf(msg, (size_t) len, "%s", "No clip to speak from.");
+        snprintf(msg, (size_t) len, "%s", _("No clip to speak from."));
         return 0;
     }
     if (strchr(v->clip, '"')) {
-        snprintf(msg, (size_t) len, "%s", "The clip has a \" in its name.");
+        snprintf(msg, (size_t) len, "%s", _("The clip has a \" in its name."));
         return 0;
     }
     if (!ai_helper(TOOL_KIND_VOICE, NULL, "voice-s2pro,voice-slynx-*", &R.tool)) {
-        snprintf(msg, (size_t) len, "%s", "No voice server (slynxsys → AI → Voice).");
+        snprintf(msg, (size_t) len, "%s", _("No voice server (slynxsys → AI → Voice)."));
         return 0;
     }
     forget_items();
@@ -686,7 +686,7 @@ int render_start(SxApp *app, const RenderVoice *v, const char *text, const char 
     R.app = app;
     R.v = *v;
     if (!cut(text) || !R.n) {
-        snprintf(msg, (size_t) len, "%s", R.n ? "The text is too long." : "Nothing to say.");
+        snprintf(msg, (size_t) len, "%s", R.n ? _("The text is too long.") : _("Nothing to say."));
         forget_items();
         return 0;
     }
@@ -694,7 +694,7 @@ int render_start(SxApp *app, const RenderVoice *v, const char *text, const char 
     for (int i = 0; i < R.n; i++)
         spoken += !R.item[i].silence;
     if (!spoken) {
-        snprintf(msg, (size_t) len, "%s", "Nothing to say, only pauses.");
+        snprintf(msg, (size_t) len, "%s", _("Nothing to say, only pauses."));
         forget_items();
         return 0;
     }
@@ -729,10 +729,10 @@ int render_start(SxApp *app, const RenderVoice *v, const char *text, const char 
         tool_busy(&R.tool, 0);
         R.busy = 0;
         forget_items();
-        snprintf(msg, (size_t) len, "%s", *m ? m : "The voice server didn't start.");
+        snprintf(msg, (size_t) len, "%s", *m ? m : _("The voice server didn't start."));
         return 0;
     }
-    step("%s", "Starting the voice server …");
+    step("%s", _("Starting the voice server …"));
     R.timer = sx_after(R.app, 1000, wait_server, NULL);
     return 1;
 }
@@ -744,7 +744,7 @@ void render_stop(void)
     if (R.job > 0)
         kill(-R.job, SIGTERM);
     R.busy = 0;                         /* piece_made: nothing more */
-    finish(NULL, "Stopped.");
+    finish(NULL, _("Stopped."));
 }
 
 int render_busy(void)

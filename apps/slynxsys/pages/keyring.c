@@ -13,8 +13,8 @@
  * keyring-pam on, the administrator's password) and starts it. gnome-keyring's files stay. While
  * ours is on: Switch it off… (slynx-keyring --disable: its secrets stay, locked) and Delete it…
  * (--delete: everything in it goes at the next login); both ask first and say who keeps programs'
- * secrets then: the system's Secret Service (gnome-keyring, oo7 …), or nobody. slynxsys shows a
- * yellow line and "!" until it's in use.
+ * secrets then: the system's Secret Service (gnome-keyring, oo7 …), or nobody. In a slynx session
+ * slynxsys shows a yellow line and "!" until it's in use: nobody gets it without choosing it.
  *
  * Two stores, two locks: the keyring with the login password, the vault with its master password
  * (both AES-256-GCM, the keys from Argon2id). */
@@ -307,6 +307,12 @@ static int who_takes_over(char *out, size_t n)
         fclose(f);
     }
     return 0;
+}
+
+int sys_keyring_any(void)
+{
+    char who[64];
+    return sys_keyring_other() || who_takes_over(who, sizeof who) || sx_secret_there();
 }
 
 static void outed(SxApp *app, int code, const char *out, void *data)

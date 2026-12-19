@@ -94,12 +94,7 @@ fi
     "$BIN/slynxsys" --apply                         # keyboard, mouse, screens, fonts, as kept
     # the keyring, before any program wants a secret: only once it's switched on (after the move
     # from gnome-keyring, see docs/slynxsys.md); it takes the login password the PAM module left.
-    # A new user (never decided, no gnome-keyring files): ours from the start, nothing to lose.
-    # With gnome-keyring's files nothing changes by itself: slynxsys offers the move
-    kr_conf="${XDG_CONFIG_HOME:-$HOME/.config}/slynx/keyring"
-    if [ ! -e "$kr_conf" ] && ! ls "${XDG_DATA_HOME:-$HOME/.local/share}"/keyrings/*.keyring >/dev/null 2>&1; then
-        "$BIN/slynx-keyring" --enable >/dev/null
-    fi
+    # Never switched on by itself: slynxsys says it's off (a yellow line), you decide
     if grep -qs '^use *= *yes' "${XDG_CONFIG_HOME:-$HOME/.config}/slynx/keyring"; then
         "$BIN/slynx-keyring" --replace &
     else
@@ -135,10 +130,12 @@ fi
         sh -c "$line" &
     done < "$autostart"
 ) &
-if [ -z "$agent_pid" ]; then
-    exec "$BIN/slynx-wm"                            # right-click on the desktop: the menu
-fi
-"$BIN/slynx-wm"                                     # the same, then the agent we started goes too
+# the window manager (right-click on the desktop: the menu). When it ends the session ends: the ssh-agent
+# we started goes, and other desktops get back the look they had (slynxsys --leave; unless Appearance →
+# "slynx's colours in other desktops too"). Told to stop (a shutdown), this waits for it too
+trap : HUP INT TERM
+"$BIN/slynx-wm"
 status=$?
-kill "$agent_pid" 2>/dev/null
+[ -n "$agent_pid" ] && kill "$agent_pid" 2>/dev/null
+"$BIN/slynxsys" --leave
 exit $status

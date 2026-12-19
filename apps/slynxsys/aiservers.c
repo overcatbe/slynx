@@ -392,6 +392,9 @@ typedef struct {
 static const Recipe RECIPES[] = {
     { "Z-Image", { "z_image", "z-image", "zimage" }, { "z_image", "z-image", NULL }, "ae.safetensors",
       { "qwen3-4b", "qwen3_4b", NULL }, "--cfg-scale 1.0 --steps 8" },
+    /* Turbo before its big brother: 8 steps, with the noise levels it was trained on */
+    { "Qwen-Image", { "qwen-image-2.1-turbo", "qwen_image_2.1_turbo", NULL }, { "qwen_image", "qwen-image", NULL }, NULL,
+      { "qwen3vl", "qwen3-vl", NULL }, "--cfg-scale 1.0 --sampling-method euler --steps 8 --sigmas qwen-image-2.1-turbo" },
     { "Qwen-Image", { "qwen_image", "qwen-image", NULL }, { "qwen_image", "qwen-image", NULL }, NULL,
       { "qwen3vl", "qwen3-vl", "qwen2.5-vl", "qwen2_5_vl" }, "--cfg-scale 6.0 --sampling-method euler --steps 40" },
     { "FLUX.2", { "flux2", "flux.2", "flux-2" }, { "flux2", "flux.2", "flux-2" }, NULL,

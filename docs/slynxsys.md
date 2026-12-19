@@ -256,9 +256,9 @@ brings its own:
   still find their keys does slynx-keyring take the name.
 - slynxsys' *Passwords & keyring* page shows what is stored for which program, and removes secrets
   of programs that are gone.
-- **slynx wants its own keyring in use.** A new user (no `~/.config/slynx/keyring`, no
-  gnome-keyring files) gets it at the first login by itself. Anyone else keeps what they have,
-  and slynxsys shows a yellow line over every page and a "!" on Security until they move:
+- **Nobody gets it without choosing it.** In a slynx session slynxsys shows a yellow line over every page
+  and a "!" on Security until it's in use: who has gnome-keyring can move over, who has another one keeps
+  it, who has none reads that passwords aren't kept. On other desktops it says nothing:
   Security → Passwords & keyring → *Move to the slynx keyring…* (*Activate slynx keyring* when there's no
   gnome-keyring to move from) asks for the login password
   (`slynx-keyring --move`: our store opened or made, gnome-keyring's secrets imported, switched

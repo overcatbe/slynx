@@ -1223,6 +1223,7 @@ typedef struct {
     SxMenu *(*make)(SxWidget *w, void *data);   /* sx_dropdown_use_menu: a menu instead of the list */
     void *make_data;
     SxMenu *menu;                   /* the last one made (closed by the time the next opens) */
+    char *label;                    /* sx_dropdown_label: on the closed box while the first is chosen */
 } Dropdown;
 
 static void dropdown_paint(SxWidget *w, SxCanvas *c)
@@ -1237,7 +1238,7 @@ static void dropdown_paint(SxWidget *w, SxCanvas *c)
     double s = sx_px(a, 4), cx = w->x + w->w - pad - s, cy = w->y + w->h / 2.0;
     if (d->selected >= 0 && d->selected < d->n) {   /* cut short with … before the chevron */
         char shown[512];
-        sx_text_fit(a, a->font, d->items[d->selected], (int) (cx - s) - sx_px(a, 6) - (w->x + pad), shown,
+        sx_text_fit(a, a->font, d->label && !d->selected ? d->label : d->items[d->selected], (int) (cx - s) - sx_px(a, 6) - (w->x + pad), shown,
                     sizeof shown);
         sx_text(c, a->font, w->disabled ? &t->disabled : &t->fg, w->x + pad,
                 w->y + (w->h - sx_font_height(a->font)) / 2, shown);
@@ -1253,7 +1254,7 @@ static void dropdown_size(SxWidget *w, int *width, int *height)
 {
     Dropdown *d = (Dropdown *) w;
     SxApp *a = w->win->app;
-    int widest = 0;
+    int widest = d->label ? sx_text_width(a, a->font, d->label) : 0;
     for (int i = 0; i < d->n; i++) {
         int tw = sx_text_width(a, a->font, d->items[i]);
         if (tw > widest)
@@ -1369,10 +1370,19 @@ static void dropdown_destroy(SxWidget *w)
     for (int i = 0; i < d->n; i++)
         free(d->items[i]);
     free(d->items);
+    free(d->label);
 }
 
 static const SxClass DROPDOWN = { .name = "dropdown", .paint = dropdown_paint, .size = dropdown_size,
                                   .press = dropdown_press, .key = dropdown_key, .destroy = dropdown_destroy };
+
+void sx_dropdown_label(SxWidget *w, const char *text)
+{
+    Dropdown *d = (Dropdown *) w;
+    free(d->label);
+    d->label = strdup(text);
+    sx_widget_redraw(w);
+}
 
 SxWidget *sx_dropdown_new(SxWindow *win, const char *const *items, int n, int selected)
 {

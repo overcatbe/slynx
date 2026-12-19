@@ -120,7 +120,7 @@ slynxcontrol.
 
 A window's menu: a right click on its title bar, on its button on a bar, or Alt+Space. Minimise,
 Maximise (Restore), Fullscreen, Move and Resize (with the arrow keys, Enter: for a window you can't
-grab), To workspace, Always on top (the pin), On every workspace, Add to a bar…, Close.
+grab), To workspace, Always on top (the pin), On every workspace, Add to a bar…, Change icon…, Close.
 
 A title bar never leaves the screen at the top: a window stops there (or under a bar at the top),
 also when a program places itself; at the bottom its title bar stays above a bar, at the sides a
@@ -893,7 +893,11 @@ the jobs you give a persona. Which ones it takes when a persona doesn't say:
   message → Add to this chat's story puts its words in by hand. Open it to read it, edit or drop
   it; ◀ older · newer ▶ show the ones before (kept in the chat, not in use). What holds in every
   chat goes into the persona's memories instead (About me, World, Style and rules).
-- **Pictures** (in a persona's window): its LoRA and trigger word, **Add LoRA…** (a .safetensors
+- **Pictures** (in a persona's window): **Looks like**: the persona in words ("a man of sixty, silver hair, blue
+  eyes"), age first. It goes into every picture it's in, with a LoRA or without; the persona itself never reads
+  it in the chat. Words give the same kind of person each time, only a LoRA the same face. **Look**: how it paints, made in slynxart (**Edit…** opens it there,
+  **+ New** starts one for this persona); with a look, its LoRAs and its model are used and the rows under it are
+  grey. Without one: its LoRA and trigger word, **Add LoRA…** (a .safetensors
   copied into its folder), **Remove** (into the trash), Pictures with: its own image server (a LoRA
   works with one picture model only), else as in Defaults. On another machine, its LoRA is copied
   there before the first picture, once.
@@ -933,12 +937,53 @@ the jobs you give a persona. Which ones it takes when a persona doesn't say:
   done. Each run is a chat: talk on in it, and the task's rules (how short, what form) were for its
   first answer only.
 - **Export… and Import…** under + New: a persona as one zip, to pass on. You tick what goes along
-  (its picture, its memories, its LoRA as the file or only a link, knowledge, jobs, its voice); what's
-  private or big starts unticked. An imported persona arrives with no rights (no files, no machines),
+  (its picture, its memories, its modes, its LoRA as the file or only a link, knowledge, jobs, its voice);
+  what's private or big starts unticked. An imported persona arrives with no rights (no files, no machines),
   its jobs paused, a LoRA by link only downloaded when you say so and checked against its checksum.
   Its voice goes only with a second tick (your own or a made-up voice, and you're responsible for
   it): its clip as a plain WAV (5 to 30 s, 5 MB at most) with the words said in it, which any voice
   server can clone from. On import it's checked again and lands in its voices, its LoRA in its loras.
+
+## slynxart: pictures with your own AI
+
+slynxart paints what you describe, through the picture server slynxsys runs (AI → Pictures: sd-server,
+started when needed), without a chat. Start it from the menu (slynx group), from slynxsys → AI → Pictures
+(Open slynxart), or with `slynxart`. What you find can be saved as a **look**, for yourself or for a persona:
+AIcoveSX then paints with it.
+
+- **Prompt**: what's to be seen.
+- **Model**: a picture model of this machine, or another machine's (🖥); as in Defaults: slynxsys → AI → Defaults.
+- **Shape**: Wide 1344 × 768, Square 1024 × 1024, Portrait 832 × 1216, Landscape 1216 × 832. The same seed in
+  another shape is another picture.
+- **Seed**: the dice. Empty: a new one each time. **Keep this seed** puts in the one of the picture you see:
+  change a word in the prompt, and the picture stays much the same.
+- **Steps** and **CFG**: empty is the model's own, shown in grey (auto: not known from here). More steps: slower,
+  finer, up to a point; Turbo models are made for 8 or so. CFG: how strictly it follows the prompt; Turbo
+  models want 1, others 4 to 7.
+- **Style**: words that go after every prompt, "oil painting, soft light".
+- **Looks like**: there when it's for a persona: its looks in words, from its window in AIcoveSX. Save and Save as…
+  for it write them back there too.
+- **Face fix**: small faces are found and painted again, finer. Only where the server has its face finder
+  (slynxsys sets it up for Z-Image when `adetailer/face_yolov8n.safetensors` is among the image models).
+- **LoRAs**: small add-ons that teach a model a face or a style, up to six at once. **Add LoRA…** takes a
+  .safetensors file. Each has its **trigger word** (put before the prompt by itself) and its **strength** (1.00 as
+  trained, 0.50 half, more than 1 too much). **Face** or **Style**: for AIcoveSX. A face goes along only when the
+  persona is in the picture, a style always. A LoRA fits one model family only (one made for Z-Image does
+  nothing in Qwen-Image); **Doesn't fit this model** says so after painting. Not known when another machine
+  painted.
+- **Paint** makes one picture, the status line counts the steps. **Stop** stops the server too, the model stays
+  loaded. **Again**: the picture you see, with another seed.
+- **The earlier pictures** are under the picture, newest first (the wheel, or ← →). A click brings one back, and
+  everything it was made with. A right click: **Save picture…**, **Delete** (into the trash). A click on the big
+  one opens it in slynxview. They lie in `~/.local/share/slynx/slynxart/pictures`, how each was made beside it as
+  .txt; the picture file itself carries no prompt.
+- **Looks**: model, shape, steps, CFG, style, face fix and the LoRAs, not the prompt and the seed. **Save as…**
+  makes a new one: **For** says whose. **Save** writes the window into the look that's open, **Look ▾** has
+  Rename… and Delete…. A persona owns everything its looks use: the LoRAs go into its own folder
+  (`looks/<name>.txt` and `loras/`). Yours: `~/.local/share/slynx/looks` and `loras`.
+- **In AIcoveSX**: a persona's window → Pictures → Look. Its pictures go into the chat's folder, as always. Looks
+  don't go along when a persona is exported.
+- It needs sd-server from stable-diffusion.cpp, spring 2026 or newer.
 
 ## slynxvoice: a voice tried on any text
 

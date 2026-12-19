@@ -2,6 +2,9 @@
 # a package may put it elsewhere
 option('xinitdir', type : 'string', value : '/etc/X11/xinit',
        description : 'folder for xinitrc.slynx (startx, xwmconfig)')
+# where every desktop looks for what starts at login
+option('autostartdir', type : 'string', value : '/etc/xdg/autostart',
+       description : 'folder for slynx-leave.desktop (other desktops get their own look back after a crash)')
 # the fun languages (extras/languages: Pirate, Pirate (salty), Wizard, Wienerisch, LOLCAT): not
 # installed unless asked, as millerX keeps them out of its package
 # how the traffic guard starts at boot: auto (the install looks: systemd's units, or Slackware's

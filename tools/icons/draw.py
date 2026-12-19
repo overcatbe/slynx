@@ -126,6 +126,8 @@ APPS = {
     'slynxmedia': ('M3 4 H29 V21 H3 Z M3 27 H29 M10 24.5 V29.5 M21 24.5 V29.5 ' + circle(16, 12.5, 5), circle(16, 12.5, 2.5)),
     # a speech bubble (its tail cut at 45°) with a voice's wave in it
     'slynxvoice': 'M3 4 H29 V21 H13 L8 26 V21 H3 Z M8 11 V14 M11.5 8.5 V16.5 M15 10 V15 M18.5 7 V18 M22 9.5 V15.5 M25 11 V14',
+    # a canvas on its easel, a picture on it
+    'slynxart': 'M4 6 H28 V22 H4 Z M16 2.5 V6 M11 22 L8 29.5 M21 22 L24 29.5 M4 18.5 L11 12 L17 18 L20 15.5 L28 21 ' + circle(21.5, 10.5, 2),
     'slynxtraffic': 'M11 26 V6 M6 11 L11 6 L16 11 M21 6 V26 M16 21 L21 26 L26 21',
     'slynx-guardd': 'M16 3 L27 7 V16 L16 29 L5 16 V7 Z M11 16 L15 20 L21 12',
 }

@@ -57,6 +57,7 @@ static struct {
     const char **names;
     SxWidget *list, *title, *model, *input, *send, *fresh, *add;
     SxWidget *imp, *exp;            /* Import… and Export… under + New: a persona as one zip (share.c) */
+    SxWidget *data;                 /* the open chat's folder in millerSX (once it has one), beside its title */
     SxWidget *del;                  /* the open chat into the trash (once it has a file) */
     SxWidget *chat_title;           /* the chat's own name, next to the persona's: Enter keeps it */
     SxWidget *portrait;             /* the persona's face at the top right, its ring while it works */
@@ -77,6 +78,9 @@ static struct {
     int *tools;                     /* each persona's chat: the tools it may use (TOOL_*) */
     SxWidget *tool_btn[4];          /* Web/links, Pictures, Voice, Thinking: lit when on (for the chat shown) */
     SxWidget *len_drop, *style_drop;    /* the chat's length and style ("Length", "Style": as set) */
+    SxWidget *mode_drop;                /* its mode ("Mode": none); there only when the persona has modes */
+    char mode_names[MODES_MAX][MODE_NAME];
+    int n_modes;
     /* where Pictures and Voice are made: here, or one of your other machines (Settings → Machines);
      * shown beside their switch only when there's a choice */
     SxWidget *from_drop[2];
@@ -1507,7 +1511,10 @@ static void picture_after(int who, int i)
     char *words = md_drop_tags(chat_text(chat, i), strlen(chat_text(chat, i)));     /* no [tags] */
     SxJson *req = sx_json_new_object(), *msgs = sx_json_new_array(), *m = sx_json_new_object();
     sx_json_set(m, "role", sx_json_new_string("system"));
-    sx_json_set(m, "content", sx_json_new_string(PICTURE_ASK));
+    char ask[1400];
+    const char *like = A.p[who].looks_like;
+    snprintf(ask, sizeof ask, "%s%s%s%s", PICTURE_ASK, *like ? " When you are in it, you are " : "", like, *like ? "." : "");
+    sx_json_set(m, "content", sx_json_new_string(ask));
     sx_json_push(msgs, m);
     m = sx_json_new_object();
     sx_json_set(m, "role", sx_json_new_string("user"));
@@ -1932,7 +1939,7 @@ static void mw_picwin(SxWidget *w, void *data)
         return;
     char where[1300];
     chat_folder(MW.who, where, sizeof where);
-    picwin_open(A.p[MW.who].dir, where, A.p[MW.who].lora, chat_text(MW.chat, MW.pic), picture_made, picture_busy,
+    picwin_open(A.p[MW.who].dir, where, *A.p[MW.who].look ? "" : A.p[MW.who].lora, chat_text(MW.chat, MW.pic), picture_made, picture_busy,
                 NULL);
 }
 
@@ -2378,7 +2385,7 @@ static void picture_icon(SxWidget *w, const char *picture, void *data)
         if (A.chats[i] == w) {
             char where[1300];
             chat_folder(i, where, sizeof where);
-            picwin_open(A.p[i].dir, where, A.p[i].lora, picture, picture_made, picture_busy, NULL);
+            picwin_open(A.p[i].dir, where, *A.p[i].look ? "" : A.p[i].lora, picture, picture_made, picture_busy, NULL);
             return;
         }
 }
@@ -2782,13 +2789,13 @@ void app_style(SxJson *req, int style)
     }
 }
 
-/* the prompt, then the memories (when their words are set); malloc'd */
-static char *memories_for(const Persona *p);
+/* the prompt, the mode's ("" none), then the memories (when their words are set); malloc'd */
+static char *memories_for(const Persona *p, const char *mode);
 
 /* the prompt, its memories, its knowledge (as AIcove: the parts with an empty line between) */
-static char *prompt_for(const Persona *p)
+static char *prompt_for(const Persona *p, const char *mode)
 {
-    char *out = memories_for(p), *known = knowledge_for_prompt(p, A.n_ctx ? A.n_ctx : 8192, 1, &A.look_up);
+    char *out = memories_for(p, mode), *known = knowledge_for_prompt(p, A.n_ctx ? A.n_ctx : 8192, 1, &A.look_up);
     /* the voice cues: only when it speaks through S2 Pro with its sound tags (the only voice that takes them) */
     char *cues = *p->voice && p->sound_tags && voice_s2_for(p->dir, NULL) ? voice_cues() : NULL;
     const char *more[] = { known, *p->files ? FILES_HINT : "", cues };   /* knowledge; the file tools' hint; cues */
@@ -2807,13 +2814,16 @@ static char *prompt_for(const Persona *p)
     return out;
 }
 
-static char *memories_for(const Persona *p)
+static char *memories_for(const Persona *p, const char *mode)
 {
-    size_t cap = strlen(p->prompt) + 1;
-    char *out = malloc(cap);
+    char *more = *mode ? persona_mode_read(p->dir, mode) : NULL, *out = NULL;   /* gone meanwhile: none */
+    if (more)
+        sx_trim(more);
+    if (asprintf(&out, "%s%s%s", p->prompt, more && *more && *p->prompt ? "\n\n" : "", more ? more : "") < 0)
+        out = NULL;
+    free(more);
     if (!out)
         return NULL;
-    memcpy(out, p->prompt, cap);
     memory_words();
     int words = MEMORY_HEADER != NULL;
     for (int m = 0; m < N_MEMORY; m++)
@@ -3017,7 +3027,7 @@ static char *request_for(int who)
     const Persona *p = &A.p[who];
     SxWidget *chat = A.chats[who];
     SxJson *req = sx_json_new_object(), *msgs = sx_json_new_array();
-    char *system = prompt_for(p);
+    char *system = prompt_for(p, chat_mode(chat));
     /* a job's chat you talk on in: its task's rules (how short, what form) were for that one answer */
     int yours = 0;
     for (int k = 0; k < chat_count(chat); k++)
@@ -3400,7 +3410,7 @@ static void answer_now(int who);
 /* what goes with every request besides the messages: the prompt and memories, the tools */
 static char *fixed_for(int who)
 {
-    char *system = prompt_for(&A.p[who]), *tools = NULL, *out = NULL;
+    char *system = prompt_for(&A.p[who], chat_mode(A.chats[who])), *tools = NULL, *out = NULL;
     SxJson *defs = tools_for(who);
     tools = defs ? sx_json_write(defs, 0) : NULL;
     sx_json_free(defs);
@@ -3962,6 +3972,39 @@ static void style_changed(SxWidget *w, void *d)
     save_settings();
 }
 
+static void mode_changed(SxWidget *w, void *d)
+{
+    (void) d;
+    if (!A.np || !A.chosen)
+        return;
+    int k = sx_dropdown_get(w);
+    chat_mode_set(A.chats[A.cur], k > 0 && k <= A.n_modes ? A.mode_names[k - 1] : "");
+    save_settings();
+}
+
+/* the modes of the persona shown, read anew, and the one its chat has */
+static void show_modes(void)
+{
+    const char *items[MODES_MAX + 1] = { _("None") };
+    int at = 0;
+    A.n_modes = A.np && A.chosen ? persona_modes(A.p[A.cur].dir, A.mode_names, MODES_MAX) : 0;
+    for (int i = 0; i < A.n_modes; i++) {
+        items[i + 1] = A.mode_names[i];
+        if (!strcmp(A.mode_names[i], chat_mode(A.chats[A.cur])))
+            at = i + 1;
+    }
+    sx_dropdown_set_items(A.mode_drop, items, A.n_modes + 1, at);
+    sx_widget_show(A.mode_drop, A.n_modes > 0);
+}
+
+/* a mode renamed in the persona's window: its open chat goes along (the saved ones: history.c) */
+static void mode_renamed(const char *id, const char *from, const char *to)
+{
+    int i = index_of(id);
+    if (i >= 0 && !strcmp(chat_mode(A.chats[i]), from))
+        chat_mode_set(A.chats[i], to);
+}
+
 static void agent_clicked(SxWidget *w, void *d)
 {
     (void) w;
@@ -3975,6 +4018,14 @@ static void clock_clicked(SxWidget *w, void *d)
     (void) d;
     if (A.np && A.chosen)
         jobs_persona_window(A.app, &A.p[A.cur], chat_chosen);
+}
+
+static void data_clicked(SxWidget *w, void *d)
+{
+    (void) w;
+    (void) d;
+    if (A.np && A.chosen)
+        history_chat_data(&A.p[A.cur], A.files[A.cur], 1);
 }
 
 static void hist_clicked(SxWidget *w, void *d)
@@ -4012,6 +4063,7 @@ static void show_tools(void)
         sx_dropdown_set(A.len_drop, CHAT_LENGTH(A.tools[A.cur]));
         sx_dropdown_set(A.style_drop, CHAT_STYLE(A.tools[A.cur]));
     }
+    show_modes();
 }
 
 /* the knowledge button: its tip says how much there is and how it's used (as AIcove's) */
@@ -4357,6 +4409,13 @@ static void voices_changed(const char *pdir, const char *was, const char *now)
     reload(NULL);
 }
 
+/* one of its looks saved, renamed or gone (slynxart): the same, and its window's list */
+static void looks_changed(const char *pdir, const char *was, const char *now)
+{
+    editor_looks_changed(pdir, was, now);
+    reload(NULL);
+}
+
 /* ---- once: what a persona uses moves into its own folder ----
  * its voice from the shared ~/AIcoveSX/voices into
  * <persona>/voices, its own Mood (voice-mood:) becoming that voice's mood; its LoRA from ~/loras
@@ -4662,11 +4721,15 @@ static void layout(SxWindow *w, void *d)
         tw = bx - x;
     sx_widget_place(A.title, x, y0 + (ch - th) / 2, tw, th);
     if (A.chat_title && A.chat_title->visible) {    /* the chat's title beside it */
-        int cx = x + tw + p, cw = bx - p - cx;
+        int data = history_chat_data(&A.p[A.cur], A.files[A.cur], 0);
+        int cx = x + tw + p, cw = bx - p - cx - (data ? ch + p : 0);
         if (cw > sx_px(A.app, 420))
             cw = sx_px(A.app, 420);
         sx_widget_place(A.chat_title, cx, y0, cw > 0 ? cw : 0, ch);
-    }
+        sx_widget_show(A.data, data);   /* its folder, beside it */
+        sx_widget_place(A.data, cx + (cw > 0 ? cw + p : 0), y0, ch, ch);
+    } else
+        sx_widget_show(A.data, 0);
     int my = y0 + ch + p, mh = sx_font_height(A.app->font_small);
     int dw = sx_px(A.app, 260), mbw, mbh, rx = px - p, nw, nh;
     sx_widget_size(A.mdrop, &nw, &nh);  /* as wide as the longest model's name */
@@ -4706,31 +4769,55 @@ static void layout(SxWindow *w, void *d)
     sx_widget_size(A.send, &sw, &sh);
     if (sw < sx_px(A.app, 90))
         sw = sx_px(A.app, 90);
-    /* the bottom row: the chat's tools left, Send right; the field the whole width above it */
-    int ry = H - p - ch, tx = x;
-    sx_widget_place(A.send, w->w - p - sw, ry, sw, ch);
-    {
-        int cw2, chh;
-        sx_widget_size(A.clip, &cw2, &chh);
-        sx_widget_place(A.clip, w->w - p - sw - p - cw2, ry + (ch - chh) / 2, cw2, chh);
-        int mw, mh;                 /* 🎤 left of it */
-        sx_widget_size(A.mic, &mw, &mh);
-        sx_widget_place(A.mic, w->w - p - sw - p - cw2 - p - mw, ry + (ch - mh) / 2, mw, mh);
+    /* the bottom row: the chat's tools, its length, style and mode left, 🎤 📎 Send right; the field the
+     * whole width above it. Not enough room: the tools on lines of their own above the rest, in a tiny
+     * window the lists too */
+    int ry = H - p - ch, right, cw2, chh, mw, mh2;
+    sx_widget_size(A.clip, &cw2, &chh);
+    sx_widget_size(A.mic, &mw, &mh2);
+    right = w->w - p - sw;
+    sx_widget_place(A.send, right, ry, sw, ch);
+    right -= p + cw2;
+    sx_widget_place(A.clip, right, ry + (ch - chh) / 2, cw2, chh);
+    right -= p + mw;
+    sx_widget_place(A.mic, right, ry + (ch - mh2) / 2, mw, mh2);
+    right -= p;                     /* so far the tools and lists may go */
+    SxWidget *drop[] = { A.len_drop, A.style_drop, A.mode_drop };
+    int drops = A.mode_drop->visible ? 3 : 2, ddw = sx_px(A.app, 130), fw = sx_px(A.app, 110);
+    int tool_w[4], tool_h[4], all = 0;
+    for (int k = 0; k < 4; k++) {   /* Pictures and Voice with where they're made beside them */
+        sx_widget_size(A.tool_btn[k], &tool_w[k], &tool_h[k]);
+        all += tool_w[k] + p;
+        if ((k == 1 || k == 2) && A.from_drop[k - 1]->visible)
+            all += fw + p;
     }
-    for (int k = 0; k < 4; k++) {
-        int pw, ph;
-        sx_widget_size(A.tool_btn[k], &pw, &ph);
-        sx_widget_place(A.tool_btn[k], tx, ry + (ch - ph) / 2, pw, ph);
-        tx += pw + p;
-        if ((k == 1 || k == 2) && A.from_drop[k - 1]->visible) {   /* Pictures / Voice: where */
-            int fw = sx_px(A.app, 110);
-            sx_widget_place(A.from_drop[k - 1], tx - p / 2, ry, fw, ch);
-            tx += fw + p;
+    int one = x + all + p + drops * (ddw + p) - p <= right, line = 0, own = 0;
+    if (!one) {                     /* the lists narrower, or on a line of their own too */
+        int beside = (right - x - (drops - 1) * p) / drops, alone = (rw - (drops - 1) * p) / drops;
+        own = beside < sx_px(A.app, 84);
+        int fits = own ? alone : beside;
+        ddw = ddw > fits ? fits : ddw;
+    }
+    for (int pass = 0; pass < 2; pass++) {  /* first how many lines, then placed: the last one at the bottom */
+        int tx = x, at = 0, lines = line + 1;
+        for (int k = 0; k < 4; k++) {
+            int from = (k == 1 || k == 2) && A.from_drop[k - 1]->visible, need = tool_w[k] + (from ? p / 2 + fw : 0);
+            if (!one && tx > x && tx + need > x + rw)
+                tx = x, at++;
+            int ty = one ? ry : ry - (lines - at + own) * (ch + p);
+            if (pass) {
+                sx_widget_place(A.tool_btn[k], tx, ty + (ch - tool_h[k]) / 2, tool_w[k], tool_h[k]);
+                if (from)
+                    sx_widget_place(A.from_drop[k - 1], tx + tool_w[k] + p / 2, ty, fw, ch);
+            }
+            tx += tool_w[k] + p + (from ? fw + p : 0);
         }
+        line = at;
     }
-    int ddw = sx_px(A.app, 130);
-    sx_widget_place(A.len_drop, tx + p, ry, ddw, ch);
-    sx_widget_place(A.style_drop, tx + 2 * p + ddw, ry, ddw, ch);
+    for (int i = 0; i < drops; i++)
+        sx_widget_place(drop[i], (one ? x + all + p : x) + i * (ddw + p), ry - own * (ch + p), ddw, ch);
+    if (!one)
+        ry -= (line + 1 + own) * (ch + p);
 
     H = ry;                         /* the field and the chat above the row */
     {                               /* it grows with its rows (wrapped), up to the chat's top */
@@ -4773,7 +4860,8 @@ static void paint(SxWindow *w, SxCanvas *c, void *d)
 /* ---- aicovesx --open persona/chat (a job's notice clicked): one AIcoveSX opens it ----
  * The one that runs listens on $XDG_RUNTIME_DIR/aicovesx.sock; a second one only hands the line
  * over and is gone. slynxvoice tells it there of a persona's voice renamed, added or gone
- * ("voice\t<persona folder>\t<was>\t<now>", voices.c): its persona window and list follow. */
+ * ("voice\t<persona folder>\t<was>\t<now>", voices.c), slynxart the same of a look ("look\t…",
+ * ../art/look.c): its persona window and list follow. */
 
 /* a chat's name after "persona/": "<when>/chat.json", nothing that climbs out */
 static int chat_name_ok(const char *name)
@@ -4797,8 +4885,9 @@ static void open_line(const char *line)     /* "persona/<when>/chat.json" */
 
 static void asked(char *line)
 {
-    if (!strncmp(line, "voice\t", 6)) {    /* slynxvoice: "voice\t<persona folder>\t<was>\t<now>" */
-        char *pdir = line + 6, *was = strchr(pdir, '\t'), *now = was ? strchr(was + 1, '\t') : NULL;
+    int look = !strncmp(line, "look\t", 5);    /* slynxart: "look\t<persona folder>\t<was>\t<now>" */
+    if (look || !strncmp(line, "voice\t", 6)) {    /* slynxvoice: "voice\t…", the same */
+        char *pdir = line + (look ? 5 : 6), *was = strchr(pdir, '\t'), *now = was ? strchr(was + 1, '\t') : NULL;
         if (!now)
             return;
         *was++ = 0;
@@ -4808,7 +4897,7 @@ static void asked(char *line)
         personas_dir(home, sizeof home);
         size_t hl = strlen(home);
         if (!strncmp(pdir, home, hl) && pdir[hl] == '/' && !strstr(pdir, ".."))
-            voices_tell(pdir, was, now);
+            look ? looks_changed(pdir, was, now) : voices_tell(pdir, was, now);
         return;
     }
     open_line(line);
@@ -4833,7 +4922,7 @@ int app_n_ctx(void)
 
 char *app_persona_text(const Persona *p)
 {
-    char *t = memories_for(p);
+    char *t = memories_for(p, "");
     if (t)
         sx_trim(t);
     return t;
@@ -4966,6 +5055,9 @@ int main(int argc, char **argv)
     A.stopall = menu_item(A.win, "media-playback-stop", _("Stop all"),
                           _("The model and every helper marked for it (pictures, voice …)"));
     sx_widget_on_change(A.stopall, stopall_clicked, NULL);
+    A.data = icon_button(A.win, "folder-open", _("Data"));
+    sx_widget_on_change(A.data, data_clicked, NULL);
+    sx_widget_show(A.data, 0);
     A.hist = icon_named(icon_button(A.win, "text-x-log", _("This persona's saved chats")), _("Chats"));
     A.know = icon_named(icon_button(A.win, "folder-documents", _("Knowledge")), _("Knowledge"));
     sx_widget_on_change(A.know, know_clicked, NULL);
@@ -5028,12 +5120,19 @@ int main(int argc, char **argv)
         sx_widget_on_change(A.from_drop[k], from_changed, (void *) (intptr_t) k);
         sx_widget_show(A.from_drop[k], 0);
     }
-    const char *lens[4] = { _("Length"), _("Short"), _("Medium"), _("Long") };
-    const char *styles[4] = { _("Style"), _("Factual"), _("Creative"), _("Story") };
+    const char *lens[4] = { _("None"), _("Short"), _("Medium"), _("Long") };
+    const char *styles[4] = { _("None"), _("Factual"), _("Creative"), _("Story") };
     A.len_drop = sx_dropdown_new(A.win, lens, 4, 0);
+    sx_dropdown_label(A.len_drop, _("Length"));
     sx_widget_on_change(A.len_drop, length_changed, NULL);
     A.style_drop = sx_dropdown_new(A.win, styles, 4, 0);
+    sx_dropdown_label(A.style_drop, _("Style"));
     sx_widget_on_change(A.style_drop, style_changed, NULL);
+    A.mode_drop = sx_dropdown_new(A.win, (const char *[]) { _("None") }, 1, 0);
+    sx_dropdown_label(A.mode_drop, _("Mode"));
+    sx_widget_on_change(A.mode_drop, mode_changed, NULL);
+    sx_widget_show(A.mode_drop, 0);
+    editor_on_mode(mode_renamed);
     sx_widget_on_change(A.send, send_clicked, NULL);
     A.clip = icon_button(A.win, "image-x-generic", _("A picture with your message (a model with eyes sees it). "
                                                      "Pasting or dropping one works too."));

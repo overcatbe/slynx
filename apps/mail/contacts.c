@@ -225,29 +225,46 @@ static int book_save(void)
     return 0;
 }
 
+/* what waits for the book: all of it runs once the password is right. Asked in one window, however
+ * much comes meanwhile (mails tagged one after the other) */
 typedef void (*Then)(void *d);
-static Then THEN;
-static void *THEN_D;
+static struct {
+    Then t;
+    void *d;                            /* malloc'd, or NULL; the one called frees it */
+} THEN[32];
+static int N_THEN;
+static SxWindow *ASK;                   /* that window, while it's open */
 static char NEW_PW[256];
+
+static void then_none(void)
+{
+    for (int i = 0; i < N_THEN; i++)
+        free(THEN[i].d);
+    N_THEN = 0;
+}
 
 static void then_run(void)
 {
-    Then t = THEN;
-    THEN = NULL;
-    if (t)
-        t(THEN_D);
+    int n = N_THEN;
+    N_THEN = 0;                         /* one of them may ask for the book itself */
+    for (int i = 0; i < n; i++) {
+        Then t = THEN[i].t;
+        void *d = THEN[i].d;
+        t(d);
+    }
 }
 
 static void pw_open_answer(int button, const char *text, int ticked, void *d)
 {
     (void) ticked, (void) d;
+    ASK = NULL;
     if (button != 1 || !text) {
-        THEN = NULL;
+        then_none();
         return;
     }
     if (!sx_book_open(&B, text, &B_WHY)) {
         cw_say(sx_book_why(B_WHY));
-        THEN = NULL;
+        then_none();
         cw_fill();
         return;
     }
@@ -261,18 +278,19 @@ static void ask_password(void)
     static const char *B2[2];
     B2[0] = _("Cancel"), B2[1] = _("Open");
     SxAskOpts o = { .value = "", .select_to = -1, .secret = 1 };
-    sx_ask_full(mail_app(), parent_win(), _("Contacts"), _("The contact book's password:"), B2, 2, &o, pw_open_answer,
-                NULL);
+    ASK = sx_ask_full(mail_app(), parent_win(), _("Contacts"), _("The contact book's password:"), B2, 2, &o,
+                      pw_open_answer, NULL);
 }
 
 static void new_pw_again(int button, const char *text, int ticked, void *d)
 {
     (void) ticked, (void) d;
+    ASK = NULL;
     if (button != 1 || !text || strcmp(text, NEW_PW)) {
         if (button == 1)
             cw_say(_("The two passwords weren't the same. Nothing was made."));
         sx_wipe(NEW_PW, sizeof NEW_PW);
-        THEN = NULL;
+        then_none();
         return;
     }
     int ok = sx_book_create(&B, NEW_PW, &B_WHY) && book_save();
@@ -280,7 +298,7 @@ static void new_pw_again(int button, const char *text, int ticked, void *d)
     if (!ok) {
         sx_book_close(&B);
         cw_say(sx_book_why(B_WHY));
-        THEN = NULL;
+        then_none();
         return;
     }
     cw_fill();
@@ -290,20 +308,21 @@ static void new_pw_again(int button, const char *text, int ticked, void *d)
 static void new_pw_answer(int button, const char *text, int ticked, void *d)
 {
     (void) ticked, (void) d;
+    ASK = NULL;
     if (button != 1 || !text) {
-        THEN = NULL;
+        then_none();
         return;
     }
     if (strlen(text) < 12) {
         cw_say(_("At least 12 characters. Nothing was made."));
-        THEN = NULL;
+        then_none();
         return;
     }
     snprintf(NEW_PW, sizeof NEW_PW, "%s", text);
     static const char *B2[2];
     B2[0] = _("Cancel"), B2[1] = _("Make it");
     SxAskOpts o = { .value = "", .select_to = -1, .secret = 1 };
-    sx_ask_full(mail_app(), parent_win(), _("Contacts"), _("The same again:"), B2, 2, &o, new_pw_again, NULL);
+    ASK = sx_ask_full(mail_app(), parent_win(), _("Contacts"), _("The same again:"), B2, 2, &o, new_pw_again, NULL);
 }
 
 /* the book, open (made first when there is none), then `then`: now, or once a password was given */
@@ -313,7 +332,19 @@ static void book_ready(Then then, void *d)
         then(d);
         return;
     }
-    THEN = then, THEN_D = d;
+    int at = 0;
+    while (at < N_THEN && (d || THEN[at].t != then))
+        at++;                           /* without data of its own: once is enough */
+    if (at < (int) (sizeof THEN / sizeof THEN[0])) {
+        THEN[at].t = then, THEN[at].d = d;
+        N_THEN += at == N_THEN;
+    } else {
+        free(d);
+    }
+    if (ASK) {
+        sx_window_present(ASK);
+        return;
+    }
     int how = book_how();
     if (how == SX_BOOK_NONE) {
         if (sx_book_create(&B, NULL, &B_WHY)) {     /* the key into the keyring */
@@ -322,7 +353,7 @@ static void book_ready(Then then, void *d)
                 then_run();
             } else {
                 sx_book_close(&B);
-                THEN = NULL;
+                then_none();
             }
             return;
         }
@@ -334,7 +365,7 @@ static void book_ready(Then then, void *d)
                                           "KWallet, KeePassXC …)."),
                  _("Give the contact book a password of its own instead (12 characters at least). Without it, the "
                    "contacts can't be opened: nobody can get them back."));
-        sx_ask_full(mail_app(), parent_win(), _("Contacts"), t, B2, 2, &o, new_pw_answer, NULL);
+        ASK = sx_ask_full(mail_app(), parent_win(), _("Contacts"), t, B2, 2, &o, new_pw_answer, NULL);
         return;
     }
     if (how == SX_BOOK_KEYRING) {
@@ -344,7 +375,7 @@ static void book_ready(Then then, void *d)
             then_run();
         } else {
             cw_say(sx_book_why(B_WHY));
-            THEN = NULL;
+            then_none();
         }
         return;
     }
@@ -353,7 +384,7 @@ static void book_ready(Then then, void *d)
         return;
     }
     cw_say(sx_book_why(SX_BOOK_BROKEN));
-    THEN = NULL;
+    then_none();
 }
 
 static int find_uid(const char *uid)
@@ -438,12 +469,13 @@ void contacts_add(const char *addr, const char *name)
  * sender's card gets it (a new card, name and address from the mail, when they aren't a contact),
  * or loses it; the book opens (or is made) first ---- */
 #define GROUP_MAX 256
-static struct {
+typedef struct {
     char addr[GROUP_MAX][420], name[GROUP_MAX][200];      /* an address, or "list:" and a List-Id */
     int n, on;
     char tag[96];
     void (*done)(void);
-} GR;
+} Group;
+static Group GR;
 
 static void declared_names(const SxCard *c, char out[][128], int *n, int max);
 static void set_text(SxCard *c, const char *name, const char *text);
@@ -484,7 +516,8 @@ static int book_find_list(const char *id)
 
 static void group_ready(void *d)
 {
-    (void) d;
+    GR = *(Group *) d;                  /* its own copy: more may have come while the password was asked */
+    free(d);
     SxTag tags[64];
     int nt = sx_tags(tags, 64);
     const SxTag *want = sx_tag_named(tags, nt, GR.tag);
@@ -589,8 +622,11 @@ void contacts_group(const char *const *addrs, const char *const *names, int n, c
     mail_copy(GR.tag, sizeof GR.tag, tag);
     GR.on = on;
     GR.done = done;
-    if (GR.n)
-        book_ready(group_ready, NULL);
+    Group *g = GR.n ? malloc(sizeof *g) : NULL;
+    if (g) {
+        *g = GR;
+        book_ready(group_ready, g);
+    }
 }
 
 /* at the start, before the mailboxes read anything: the book open when the keyring has its key */
@@ -728,6 +764,7 @@ static void cw_open_pw(SxWidget *w, void *d)
     else
         mail_copy(CW.said, sizeof CW.said, sx_book_why(B_WHY));
     cw_fill();
+    sx_window_focus(CW.win, ok ? CW.search : CW.pw);
 }
 
 static void new_ready(void *d)
@@ -1616,6 +1653,8 @@ void contacts_open(void)
     CW.note = sx_label_new(CW.win, "", SX_LABEL_DIM);
     CW.win->layout = cw_layout;
     cw_fill();
+    /* typing goes where it's wanted: the password while the book is closed, else the search */
+    sx_window_focus(CW.win, !B.open && book_how() == SX_BOOK_PASSWORD ? CW.pw : CW.search);
 }
 
 /* ---- a card's window ---- */

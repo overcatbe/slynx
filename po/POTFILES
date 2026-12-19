@@ -13,6 +13,10 @@ apps/aicovesx/jobwin.c
 apps/aicovesx/knowwin.c
 apps/aicovesx/listen.c
 apps/voice/main.c
+apps/voice/render.c
+apps/art/main.c
+apps/art/job.c
+apps/art/pics.c
 apps/aicovesx/log.c
 apps/aicovesx/longchat.c
 apps/aicovesx/machines.c

@@ -15,6 +15,7 @@
  * ~/.config/slynx/themes and the ones that come with slynx, each shown small, to use or (yours)
  * to delete. */
 #define _GNU_SOURCE                     /* nftw */
+#include "../../bridges/bridges.h"
 #include "../sys.h"
 #include <X11/Xatom.h>
 #include <X11/extensions/Xrandr.h>
@@ -86,7 +87,7 @@ static void show_mode(SysForm *f)
 }
 
 /* ---- your own colours: set by hand, they stay when your colour, the harmony, the wheel or the tint
- * change (theme-own lists them); Dark ↔ Light and ↺ by Colours start over ---- */
+ * change (theme-own lists them); Dark ↔ Light starts over, ↺ by Colours with those under it ---- */
 static const char *const OWN_ROLES[] = { "background", "background-dark", "surface", "foreground", "dim",
                                          "danger", "ok", "desktop", "desktop-to" };
 
@@ -178,12 +179,32 @@ static void icons_reset(SxWidget *w, void *data)
     form_theme_refresh(FORM);
 }
 
-static void own_reset_all(SxWidget *w, void *data)
+/* ↺ by Colours: only the colours in that fold worked out again. The desktop (it has a ↺ of its own), your
+ * colour and the accents stay */
+static void own_reset_windows(SxWidget *w, void *data)
 {
     (void) data;
-    sx_theme_set(w->win->app, "theme-own", "");
-    sx_theme_set(w->win->app, "theme-mode", "auto");
+    SxApp *a = w->win->app;
+    static const char *const WINDOWS[] = { "background", "background-dark", "surface", "foreground", "dim", "danger", "ok" };
+    for (size_t i = 0; i < sizeof WINDOWS / sizeof WINDOWS[0]; i++)
+        own_remove(a, WINDOWS[i]);
+    sx_theme_set(a, "selection", "$accent");
+    char accent[64] = "", focus[64] = "";
+    if (!is_auto()) {                   /* a theme made by hand: what isn't in the fold was never worked out */
+        own_add(a, "desktop");
+        own_add(a, "desktop-to");
+        snprintf(accent, sizeof accent, "%s", sx_theme_get("accent"));
+        snprintf(focus, sizeof focus, "%s", sx_theme_get("focus"));
+    }
+    sx_theme_set(a, "theme-mode", "auto");
     work_out(FORM, 1);
+    if (*accent) {
+        sx_theme_put("accent", accent);
+        sx_theme_put("focus", focus);
+        sx_theme_apply_now(a);
+        icons_follow(a);
+        form_theme_refresh(FORM);
+    }
 }
 
 static void on_info_fold(SxWidget *w, void *data)
@@ -573,8 +594,10 @@ static void on_set(SysForm *f, const char *var)
         if (!strcmp(var, "theme-harmony"))     /* a harmony again: its own colours 2 and 3 */
             for (int i = 0; i < 2; i++)
                 sx_theme_set(a, i ? "theme-color3" : "theme-color2", "");
-        if (!strcmp(var, "theme-tone"))        /* Dark ↔ Light: your own colours can't come along */
+        if (!strcmp(var, "theme-tone")) {      /* Dark ↔ Light: your own colours can't come along */
             sx_theme_set(a, "theme-own", "");
+            sx_theme_set(a, "selection", "$accent");
+        }
         if (!strcmp(var, "theme-tint") && !is_auto()) {   /* the windows tinted: a loaded or hand-made */
             own_add(a, "desktop");                       /* theme keeps its desktop's colours */
             own_add(a, "desktop-to");
@@ -1659,6 +1682,19 @@ static void on_edit(SxWidget *w, void *data)
     on_use(w, data);
 }
 
+/* at logout slynx's colours go from GTK's, Qt's and fontconfig's files and what was there comes back
+ * (../bridges/theirs.c), unless this is on; saved at once. Off, on another desktop: they go now */
+static void on_everywhere(SxWidget *w, void *data)
+{
+    (void) data;
+    int on = sx_check_get(w);
+    sx_setting_put("session", "everywhere", on ? "on" : "off");
+    int ok = sx_settings_save(w->win->app, "session");
+    if (ok && !on && !sx_in_slynx())
+        bridge_leave();
+    sys_status(ok ? _("Saved") : _("Couldn't write ~/.config/slynx/session."));
+}
+
 static void build_saved(SysForm *f)
 {
     SxWindow *win = form_window(f);
@@ -1672,8 +1708,12 @@ static void build_saved(SysForm *f)
     read_dir(dir, 1);
     SxWidget *imp = sx_button_new(win, _("Import…"), SX_BUTTON_NORMAL);
     sx_widget_on_change(imp, on_import, NULL);
+    SxWidget *every = sx_toggle_new(win, _("slynx's colours in other desktops too"),
+                                    sx_setting_bool("session", "everywhere", 0));
+    sx_widget_on_change(every, on_everywhere, NULL);
+    SxWidget *top[] = { imp, every };
     form_column(f, FORM_TOP);
-    form_line_left(f, &imp, 1);
+    form_line_left(f, top, 2);
     if (!SAVED.n)
         form_text(f, N_("Empty"));
     const char *current = sx_theme_get("theme-name");
@@ -1975,19 +2015,19 @@ static void build(SysForm *f)
     sx_widget_on_change(COLOURS_FOLD, on_colours_fold, NULL);
     {                                   /* ↺: the colours set by hand worked out again */
         SxWidget *again = sx_button_new(win, _("↺"), SX_BUTTON_NORMAL);
-        sx_widget_on_change(again, own_reset_all, NULL);
+        sx_widget_on_change(again, own_reset_windows, NULL);
         SxWidget *line[2] = { COLOURS_FOLD, again };
         form_line_left(f, line, 2);
     }
     form_group(f, G_COLOURS);
     {                                   /* two by two; accent and focus are your colour and colour 2 */
         static const char *const NAMES[] = { N_("Background"), N_("Dark background"), N_("Fields, lines"), N_("Text"),
-                                             N_("Quieter text"), N_("Danger"), N_("Fine") },
+                                             N_("Quieter text"), N_("Danger"), N_("Fine"), N_("Selected text") },
                                  *const VARS[] = { "background", "background-dark", "surface", "foreground",
-                                                   "dim", "danger", "ok" };
-        SxWidget *grid[21];
+                                                   "dim", "danger", "ok", "selection" };
+        SxWidget *grid[24];
         int n = 0;
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < 8; i++) {
             SxWidget *two[2] = { NULL, NULL };
             grid[n++] = sx_label_new(win, NAMES[i], SX_LABEL_NORMAL);
             form_theme_color_parts(f, VARS[i], two);

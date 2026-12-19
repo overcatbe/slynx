@@ -10,6 +10,7 @@
 typedef struct {
     char service[256], path[256];       /* where the program offers it on the bus */
     char id[128], title[256], status[32];
+    char wm_class[128];                 /* an old-style icon's window class (xembed.c) */
     char icon_name[128];                /* an icon theme's name, when it gave no pixels */
     char theme_path[512];               /* IconThemePath: the program's own icon folder */
     char menu[256];                     /* its menu's object path (dbusmenu), "" if none */
@@ -24,6 +25,9 @@ void tray_secondary(const TrayItem *it, int x, int y);         /* middle click *
 void tray_context(const TrayItem *it, int x, int y);           /* right click: the program's menu */
 /* its own menu (dbusmenu), or NULL; after: called once something was chosen in it */
 SxMenu *tray_menu(SxApp *app, const TrayItem *it, void (*after)(void));
+/* where its copy is drawn (the middle, on the screen): an old-style icon's window goes there too, so
+ * the program opens its own beside it (xembed.c). Nothing for the others: they have no window */
+void tray_place(const TrayItem *it, int x, int y);
 void tray_free(TrayItem *items, int n);
 /* the same item asked again (it said its icon, title or status changed); 0: it's gone */
 int tray_read_one(SxApp *app, TrayItem *it, int icon_px);

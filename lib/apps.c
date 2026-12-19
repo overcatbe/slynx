@@ -48,6 +48,7 @@ static const char *const OURS[] = {
     "millersx.desktop", "slynxterm.desktop", "slynxedit.desktop", "slynxview.desktop", "slynxshot.desktop",
     "slynxsvg.desktop", "slynxtraffic.desktop", "aicovesx.desktop", "slynxvault.desktop", "slynxmail.desktop",
     "slynxcal.desktop", "slynxdisk.desktop", "slynxmedia.desktop", "slynxvoice.desktop",
+    "slynxart.desktop",
 };
 
 static int is_ours(const char *id)
@@ -112,6 +113,10 @@ static int desktop_in(const char *list)
     return 0;
 }
 
+int sx_in_slynx(void)
+{
+    return desktop_in("slynx;");
+}
 
 /* the locale's language, for Name[de_AT], Name[de] */
 static void langs(char *full, char *shrt, size_t n)

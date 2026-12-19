@@ -698,6 +698,13 @@ static const SxClass ENTRY = { .name = "entry", .paint = entry_paint, .size = en
                                .drag = entry_drag, .key = entry_key, .motion = entry_motion,
                                .destroy = entry_destroy };
 
+void sx_entry_placeholder(SxWidget *w, const char *text)
+{
+    Entry *e = (Entry *) w;
+    snprintf(e->placeholder, sizeof e->placeholder, "%s", text);
+    sx_widget_redraw(w);
+}
+
 SxWidget *sx_entry_new(SxWindow *win, const char *text, const char *placeholder)
 {
     Entry *e = calloc(1, sizeof *e);

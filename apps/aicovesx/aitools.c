@@ -11,12 +11,12 @@
  *                   ("gov.gr", "localhost:8013"); one that doesn't open: why
  *   make_picture    your image server (slynxsys's tools pictures*, image*, sd-*: the one that runs,
  *                   else the first), saved in the persona's folder as pictures/<when>.jpg and shown
- *                   in the chat; beside it pictures/<when>.jpg.txt: its description, shape, seed and
- *                   LoRA, to make it again (changed) from the chat. "me": the persona is in it, so its
- *                   LoRA (lora: in persona.txt, the file in <persona>/loras) goes with it, through the
- *                   server's LoRA route as "<persona>/loras/<file>" (sd-server's LoRA folder is the
- *                   personas' folder); on another machine it's copied there first, once (same size:
- *                   left as it is); the face fix too when the server has one, --ad-model
+ *                   in the chat; beside it pictures/<when>.jpg.txt: how it was painted (../art/paint.c),
+ *                   to make it again (changed) from the chat. The persona's look says how (look: in
+ *                   persona.txt, made in slynxart: model, LoRAs, steps …); none: its lora: (the file in
+ *                   <persona>/loras). "me": the persona is in it, so its face LoRAs go along (style ones
+ *                   always do); on another machine they're copied there first, once (same size: left as
+ *                   it is); the face fix too when the server has one, --ad-model
  *
  * A server that isn't running is started the slynxsys way (tools.c) and waited for: in the window
  * by a timer, so the window stays alive; in a job by sleeping. Everything goes through curl, as
@@ -26,6 +26,7 @@
 #include "persona.h"
 #include "aitools.h"
 #include "history.h"
+#include "../art/look.h"
 #include "../slynxsys/tools.h"
 #include "../slynxsys/remote.h"
 #include <ctype.h>
@@ -45,11 +46,6 @@
 #define LINKS 60                    /* a part's links: at most so many, so many characters in all */
 #define LINKS_LEN 5000
 #define TRAILER '\x1e'              /* curl's own line after a page: "<status> <type>\n<address it ended at>" */
-
-static const struct { const char *name, *size; } SHAPES[] = {
-    { "wide", "1344x768" }, { "square", "1024x1024" }, { "portrait", "832x1216" }, { "landscape", "1216x832" },
-};
-#define N_SHAPES ((int) (sizeof SHAPES / sizeof SHAPES[0]))
 
 /* ---- the descriptions: short ---- */
 static SxJson *param(const char *type, const char *desc)
@@ -91,8 +87,8 @@ SxJson *aitools_defs(int tools)
     }
     if (tools & TOOL_PICTURES) {
         SxJson *d = sx_json_new_object(), *shape = param("string", "Shape"), *e = sx_json_new_array();
-        for (int i = 0; i < N_SHAPES; i++)
-            sx_json_push(e, sx_json_new_string(SHAPES[i].name));
+        for (int i = 0; i < PAINT_SHAPES; i++)
+            sx_json_push(e, sx_json_new_string(PAINT_SHAPE[i].name));
         sx_json_set(shape, "enum", e);
         sx_json_set(d, "description", param("string", "What it shows"));
         sx_json_set(d, "shape", shape);
@@ -567,99 +563,19 @@ static char *search_results(const char *json)
     return b.s;
 }
 
-/* ---- base64 (the picture comes in it) ---- */
-static unsigned char *unbase64(const char *in, size_t *out_len)
-{
-    static int8_t T[256];
-    static int ready;
-    if (!ready) {
-        memset(T, -1, sizeof T);
-        const char *a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-        for (int i = 0; a[i]; i++)
-            T[(unsigned char) a[i]] = (int8_t) i;
-        ready = 1;
-    }
-    size_t n = strlen(in);
-    unsigned char *out = malloc(n / 4 * 3 + 4);
-    if (!out)
-        return NULL;
-    size_t k = 0;
-    unsigned v = 0;
-    int bits = 0;
-    for (size_t i = 0; i < n; i++) {
-        int8_t c = T[(unsigned char) in[i]];
-        if (c < 0)
-            continue;               /* = and line breaks */
-        v = v << 6 | (unsigned) c;
-        bits += 6;
-        if (bits >= 8) {
-            bits -= 8;
-            out[k++] = (unsigned char) (v >> bits & 0xff);
-        }
-    }
-    *out_len = k;
-    return out;
-}
-
-/* the picture in the server's answer into the persona's pictures/; its name ("pictures/…") into
- * rel; 0 = done */
-static int save_picture(const char *json, const char *dir, char *rel, size_t n, char *err, size_t en)
-{
-    SxJson *j = sx_json_parse(json, (size_t) -1, NULL);
-    const char *b64 = sx_json_str(sx_json_get(sx_json_at(sx_json_get(j, "data"), 0), "b64_json"));
-    if (!b64)
-        b64 = sx_json_str(sx_json_at(sx_json_get(j, "images"), 0));
-    if (!b64) {
-        const char *m = sx_json_str(sx_json_get(sx_json_get(j, "error"), "message"));
-        snprintf(err, en, "%s", m ? m : "The image server sent no picture.");
-        sx_json_free(j);
-        return 1;
-    }
-    size_t len;
-    unsigned char *img = unbase64(b64, &len);
-    sx_json_free(j);
-    if (!img || len < 16) {
-        free(img);
-        snprintf(err, en, "The image server sent no picture.");
-        return 1;
-    }
-    const char *ext = img[0] == 0x89 ? "png" : "jpg";
-    time_t now = time(NULL);
-    struct tm tm;
-    localtime_r(&now, &tm);
-    char stamp[40], path[1400];
-    strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", &tm);
-    for (int i = 1; i < 100; i++) {
-        if (i == 1)
-            snprintf(rel, n, "pictures/%s.%s", stamp, ext);
-        else
-            snprintf(rel, n, "pictures/%s-%d.%s", stamp, i, ext);
-        snprintf(path, sizeof path, "%s/%s", dir, rel);
-        if (access(path, F_OK) != 0)
-            break;
-    }
-    sx_mkdirs_for(path, 0755);
-    FILE *f = fopen(path, "wbx");
-    int ok = f && fwrite(img, 1, len, f) == len;
-    if (f && fclose(f) != 0)
-        ok = 0;
-    free(img);
-    if (!ok)
-        snprintf(err, en, "The picture couldn't be saved.");
-    return !ok;
-}
-
 /* ---- servers: slynxsys's tools ---- */
-/* the helper of a kind: for pictures the persona's own (its pictures-server:, dir its folder), else
+/* the helper of a kind: for pictures the look's (model), else the persona's own (its pictures-server:, dir its folder), else
  * slynxsys's Defaults, else Auto (ai_helper). The one chosen can't be had (another machine that
  * doesn't answer): one of this machine's instead, and fell says so ("studio can't be reached"); 0 none,
  * fell then says what was chosen and that there's none here */
-static int find_tool(int kind, const char *dir, Tool *out, char *fell, size_t fn)
+static int find_tool(int kind, const char *dir, const char *model, Tool *out, char *fell, size_t fn)
 {
     char want[160] = "";
     if (fell)
         *fell = 0;
-    if (kind == TOOL_KIND_PICTURES)
+    if (model && *model)
+        snprintf(want, sizeof want, "%s", model);
+    else if (kind == TOOL_KIND_PICTURES)
         persona_head(dir, "pictures-server", want, sizeof want);
     if (ai_helper(kind, want, NULL, out))
         return 1;
@@ -690,6 +606,13 @@ static int answers(const char *addr)
     return sx_run(argv, NULL, NULL, SX_RUN_QUIET, NULL) == 0;
 }
 
+/* its server is there: the picture models share a port (another machine's tunnel too), so for those the
+ * one that's wanted has to be the one that runs; anything that answers will do for the rest */
+static int ready(const char *addr, const Tool *t)
+{
+    return t && (t->built || *t->remote) ? tool_state(t) == TOOL_RUNNING : answers(addr);
+}
+
 static int start_tool(const Tool *t)
 {
     static Tool all[TOOL_MAX];
@@ -712,13 +635,10 @@ typedef struct {
     int have_tool;
     char dir[1024];                 /* the persona's folder (its image server, its LoRA) */
     char where[1300];               /* the chat's folder: its pictures go there (pictures/) */
-    char lora[300];                 /* a picture's LoRA and trigger ("" none) */
-    char lora_here[1400];           /* its file in the persona's folder, when it goes along ("" none) */
-    char lora_there[1400];          /* …its path on the machine that paints (another machine's) */
-    int put;                        /* that copy was tried */
-    char desc[4000], shape[24];
-    long seed;
-    int facefix;                    /* the face fix (the server's own route, when it has --ad-model) */
+    char lora[300];                 /* the persona's LoRA and trigger ("" none), when it has no look */
+    PaintAsk ask;                   /* a picture: how it's painted */
+    PaintPut put[PAINT_LORAS];      /* its LoRAs; those that have to be put there first: at_put the next */
+    int n_put, at_put;
     char note[600];
     int stopped;                    /* Stop: what comes isn't waited for */
     int guessed, www;               /* a page: its https:// isn't yours; "www." was tried */
@@ -730,99 +650,43 @@ typedef struct {
     void *data;
 } Call;
 
-static long new_seed(void)
+/* a picture's request (../art/paint.c) and its line in the chat */
+static void picture_request(Call *c, int way)
 {
-    static int seeded;
-    if (!seeded) {
-        srandom((unsigned) time(NULL) ^ (unsigned) getpid());
-        seeded = 1;
-    }
-    return 1 + random() % 2147483646L;
-}
-
-/* a picture's request: with a LoRA the server's own route (it's the one that takes them), else the
- * OpenAI one with the seed inside the prompt (sd-server reads it there) */
-static void picture_request(Call *c)
-{
-    const char *size = SHAPES[0].size;
-    for (int i = 0; i < N_SHAPES; i++)
-        if (!strcasecmp(c->shape, SHAPES[i].name))
-            size = SHAPES[i].size;
-    if (c->seed <= 0)
-        c->seed = new_seed();
-    SxJson *b = sx_json_new_object();
-    int fix = c->facefix && c->have_tool && strstr(c->tool.start, "--ad-model");
-    if (*c->lora || fix) {
-        char file[300], trigger[200] = "", prompt[4400];
-        snprintf(file, sizeof file, "%s", c->lora);
-        char *sp = strchr(file, ' ');
-        if (sp) {
-            *sp = 0;
-            snprintf(trigger, sizeof trigger, "%s", sx_trim(sp + 1));
-        }
-        int w = 1344, h = 768;
-        sscanf(size, "%dx%d", &w, &h);
-        snprintf(prompt, sizeof prompt, "%s%s%s", trigger, *trigger ? ", " : "", c->desc);
-        snprintf(c->url, sizeof c->url, "%s/sdapi/v1/txt2img", c->addr);
-        sx_json_set(b, "prompt", sx_json_new_string(prompt));
-        sx_json_set(b, "width", sx_json_new_int(w));
-        sx_json_set(b, "height", sx_json_new_int(h));
-        sx_json_set(b, "steps", sx_json_new_int(8));
-        sx_json_set(b, "cfg_scale", sx_json_new_double(1.0));
-        sx_json_set(b, "seed", sx_json_new_int(c->seed));
-        if (*c->lora) {
-            /* the persona's own: <persona>/loras/<file>, as sd-server finds it under the personas */
-            const char *id = strrchr(c->dir, '/');
-            char rel[700];
-            snprintf(rel, sizeof rel, "%.300s/loras/%.300s", id ? id + 1 : c->dir, file);
-            snprintf(c->lora_here, sizeof c->lora_here, "%.1000s/loras/%.300s", c->dir, file);
-            if (*c->tool.remote) {      /* painted there: put there first (go) */
-                char ld[1024];
-                remote_loras_dir(c->tool.remote, ld, sizeof ld);
-                const char *base = !strncmp(ld, "~/", 2) ? ld + 2 : ld;    /* ~: its home, where ssh starts */
-                snprintf(c->lora_there, sizeof c->lora_there, "%.700s/%.690s", base, rel);
-            }
-            SxJson *l = sx_json_new_array(), *one = sx_json_new_object();
-            sx_json_set(one, "path", sx_json_new_string(rel));
-            sx_json_set(one, "multiplier", sx_json_new_double(1.0));
-            sx_json_push(l, one);
-            sx_json_set(b, "lora", l);
-        }
-        if (fix) {                  /* the face fix, as AIcove did */
-            SxJson *fix = sx_json_new_object(), *ad = sx_json_new_object(), *args = sx_json_new_array(),
-                   *scripts = sx_json_new_object();
-            sx_json_set(fix, "ad_model", sx_json_new_string("face_yolov8n.safetensors"));
-            sx_json_set(fix, "ad_mask_max_ratio", sx_json_new_double(0.08));
-            sx_json_set(fix, "ad_denoising_strength", sx_json_new_double(0.4));
-            sx_json_set(fix, "ad_inpaint_only_masked_padding", sx_json_new_int(32));
-            sx_json_push(args, sx_json_new_bool(1));
-            sx_json_push(args, sx_json_new_bool(0));
-            sx_json_push(args, fix);
-            sx_json_set(ad, "args", args);
-            sx_json_set(scripts, "ADetailer", ad);
-            sx_json_set(b, "alwayson_scripts", scripts);
-        }
-    } else {
-        char prompt[4400];
-        snprintf(prompt, sizeof prompt, "%s <sd_cpp_extra_args>{\"seed\": %ld}</sd_cpp_extra_args>", c->desc, c->seed);
-        snprintf(c->url, sizeof c->url, "%s/v1/images/generations", c->addr);
-        sx_json_set(b, "prompt", sx_json_new_string(prompt));
-        sx_json_set(b, "n", sx_json_new_int(1));
-        sx_json_set(b, "size", sx_json_new_string(size));
-        sx_json_set(b, "output_format", sx_json_new_string("jpeg"));
-        sx_json_set(b, "output_compression", sx_json_new_int(90));
-    }
     free(c->body);
-    c->body = sx_json_write(b, 0);
-    sx_json_free(b);
+    c->body = paint_request(&c->ask, &c->tool, c->addr, c->dir, way, c->url, sizeof c->url, c->put, &c->n_put);
     if (*c->tool.remote)                /* where it's painted, when that's not the plain way */
-        snprintf(c->note, sizeof c->note, "painting on %.60s: %.500s", c->tool.remote, c->desc);
+        snprintf(c->note, sizeof c->note, "painting on %.60s: %.500s", c->tool.remote, c->ask.desc);
     else if (*c->fell)
-        snprintf(c->note, sizeof c->note, "%.80spainting here: %.480s", c->fell, c->desc);
+        snprintf(c->note, sizeof c->note, "%.80spainting here: %.480s", c->fell, c->ask.desc);
     else
-        snprintf(c->note, sizeof c->note, "painting: %.500s", c->desc);
+        snprintf(c->note, sizeof c->note, "painting: %.500s", c->ask.desc);
     c->kind = K_PICTURE;
     c->wait_max = 300;
+}
+
+/* how the persona in dir paints: its look, else its LoRA and the face fix with it; without it in the
+ * picture (me 0) no face goes along. 1 it's a look */
+static int persona_paints(const char *dir, const char *lora, int me, PaintAsk *a)
+{
+    int look = look_of_persona(dir, a);
+    if (!look) {
+        char line[320];
+        paint_init(a);
+        snprintf(line, sizeof line, "lora: %s", lora);
+        paint_read_line(a, line);
+    }
+    int n = 0;
+    for (int i = 0; i < a->n_loras; i++)
+        if (me || a->lora[i].style)
+            a->lora[n++] = a->lora[i];
+    a->n_loras = n;
+    if (!look)
+        a->facefix = n > 0;
+    *a->person = 0;
+    if (me)
+        persona_looks_like(dir, a->person, sizeof a->person);
+    return look;
 }
 
 /* what it needs: 1 ready to go, 0 not one of ours (result says why) */
@@ -833,7 +697,7 @@ static int prepare(Call *c, const char *name, const char *args, char *why, size_
     if (!strcmp(name, "web_search")) {
         const char *q = sx_json_str(sx_json_get(a, "query"));
         char enc[900];
-        c->have_tool = find_tool(TOOL_KIND_SEARCH, c->dir, &c->tool, NULL, 0);
+        c->have_tool = find_tool(TOOL_KIND_SEARCH, c->dir, NULL, &c->tool, NULL, 0);
         if (c->have_tool)
             remote_tool_used(&c->tool);   /* its idle stop */
         snprintf(c->addr, sizeof c->addr, "%s", c->have_tool ? c->tool.address : "http://127.0.0.1:8081");
@@ -862,7 +726,8 @@ static int prepare(Call *c, const char *name, const char *args, char *why, size_
         const char *d = sx_json_str(sx_json_get(a, "description")), *sh = sx_json_str(sx_json_get(a, "shape"));
         int me = sx_json_is(sx_json_get(a, "me"), SX_JSON_BOOL) && sx_json_bool(sx_json_get(a, "me"), 0);
         char fell[300];
-        c->have_tool = find_tool(TOOL_KIND_PICTURES, c->dir, &c->tool, fell, sizeof fell);
+        int look = persona_paints(c->dir, c->lora, me, &c->ask);
+        c->have_tool = find_tool(TOOL_KIND_PICTURES, c->dir, c->ask.model, &c->tool, fell, sizeof fell);
         if (!c->have_tool) {
             if (*fell)
                 snprintf(why, wn, "No picture: %s.", fell);
@@ -872,14 +737,12 @@ static int prepare(Call *c, const char *name, const char *args, char *why, size_
             snprintf(why, wn, "It needs a description.");
         } else {
             snprintf(c->addr, sizeof c->addr, "%s", c->tool.address);
-            snprintf(c->desc, sizeof c->desc, "%s", d);
+            snprintf(c->ask.desc, sizeof c->ask.desc, "%s", d);
             snprintf(c->fell, sizeof c->fell, "%s", fell);   /* the one chosen didn't answer: this machine's */
             remote_tool_used(&c->tool);
-            snprintf(c->shape, sizeof c->shape, "%s", sh && *sh ? sh : SHAPES[0].name);
-            if (!me)                /* its face only when it's in the picture */
-                *c->lora = 0;
-            c->facefix = *c->lora != 0;
-            picture_request(c);
+            if (sh && *sh)
+                snprintf(c->ask.shape, sizeof c->ask.shape, "%s", sh);
+            picture_request(c, look ? PAINT_DIRECT : PAINT_PLAIN);
             ok = 1;
         }
     } else {
@@ -1017,13 +880,11 @@ static char *result_of(Call *c, int code, const char *out, char *pic, size_t pn)
     char err[400];
     if (code != 0 || !out)
         return strdup("The image server didn't answer.");
-    if (save_picture(out, c->where, pic, pn, err, sizeof err))
+    if (paint_save(out, c->where, pic, pn, err, sizeof err))
         return strdup(err);
-    char side[1500], text[4600];        /* how it was made, beside it: to make it again */
-    snprintf(side, sizeof side, "%s/%s.txt", c->where, pic);
-    snprintf(text, sizeof text, "shape: %s\nseed: %ld\nlora: %s\nfacefix: %s\nmade on: %s\n\n%s\n", c->shape, c->seed,
-             c->lora, c->facefix ? "on" : "off", *c->tool.remote ? c->tool.remote : "this machine", c->desc);
-    text_write(side, text);
+    char path[1500];                    /* how it was made, beside it: to make it again */
+    snprintf(path, sizeof path, "%s/%s", c->where, pic);
+    paint_note_write(path, &c->ask, *c->tool.remote ? c->tool.remote : "this machine");
     remote_tool_used(&c->tool);         /* its idle stop counts from the end of the picture */
     return strdup("Done: the picture is shown in the chat.");
 }
@@ -1092,10 +953,12 @@ static void put_done(SxApp *app, int code, const char *out, void *data)
 
 static void go(Call *c)
 {
-    if (*c->lora_there && !c->put) {    /* the persona's LoRA onto the machine that paints */
-        c->put = 1;
+    while (c->at_put < c->n_put) {      /* the LoRAs to where the server takes them from */
+        const PaintPut *p = &c->put[c->at_put++];
         char *argv[8];
-        remote_put_argv(c->tool.remote, c->lora_here, c->lora_there, argv);
+        if (!*p->there)
+            continue;
+        paint_put_argv(&c->tool, p, argv);
         if (sx_run_async(c->app, argv, NULL, NULL, SX_RUN_QUIET, put_done, c) >= 0)
             return;
     }
@@ -1120,7 +983,7 @@ static void wait_server(SxApp *app, void *data)
         fetched(app, 0, NULL, c);
         return;
     }
-    if (answers(c->addr)) {
+    if (ready(c->addr, c->have_tool ? &c->tool : NULL)) {
         go(c);
         return;
     }
@@ -1202,7 +1065,7 @@ static void start_call(SxApp *app, Call *c, void (*done)(char *, const char *, c
     c->done = done;
     c->data = data;
     paint_busy(c, 1);
-    if (*c->addr && !answers(c->addr)) {   /* its server first: started, then waited for */
+    if (*c->addr && !ready(c->addr, c->have_tool ? &c->tool : NULL)) {   /* its server first: started, then waited for */
         if (!c->have_tool) {
             done(strdup("The server for it isn't there (slynxsys → AI)."), c->note, NULL, data);
             call_free(c);
@@ -1230,7 +1093,7 @@ char *aitools_run_now(const char *dir, const char *where, const char *lora, cons
     if (!prepare(&c, name, args, why, sizeof why))
         return strdup(why);
     paint_busy(&c, 1);
-    if (*c.addr && !answers(c.addr)) {
+    if (*c.addr && !ready(c.addr, c.have_tool ? &c.tool : NULL)) {
         if (!c.have_tool) {
             paint_busy(&c, 0);
             free(c.body);
@@ -1240,7 +1103,7 @@ char *aitools_run_now(const char *dir, const char *where, const char *lora, cons
         int up = 0;
         for (int i = 0; i < c.wait_max && !up; i++) {
             sleep(1);
-            up = answers(c.addr);
+            up = ready(c.addr, &c.tool);
         }
         if (!up) {
             paint_busy(&c, 0);
@@ -1248,11 +1111,12 @@ char *aitools_run_now(const char *dir, const char *where, const char *lora, cons
             return strdup("The server didn't start.");
         }
     }
-    if (*c.lora_there) {                /* the persona's LoRA onto the machine that paints */
-        char *argv[8];
-        remote_put_argv(c.tool.remote, c.lora_here, c.lora_there, argv);
-        sx_run(argv, NULL, NULL, SX_RUN_QUIET, NULL);
-    }
+    for (int i = 0; i < c.n_put; i++)   /* the LoRAs to where the server takes them from */
+        if (*c.put[i].there) {
+            char *argv[8];
+            paint_put_argv(&c.tool, &c.put[i], argv);
+            sx_run(argv, NULL, NULL, SX_RUN_QUIET, NULL);
+        }
     char *argv_get[] = { "curl", "-sLg", "--max-time", "25", "--max-filesize", "3000000", "-A", AGENT, "-w",
                          c.kind == K_PAGE ? PAGE_END : "", c.url, NULL };
     char *argv_post[] = { "curl", "-s", "--max-time", "1800", "-H", "Content-Type: application/json",
@@ -1272,10 +1136,8 @@ char *aitools_run_now(const char *dir, const char *where, const char *lora, cons
 }
 
 /* ---- a picture again, its settings changed (the picture window) ---- */
-void aitools_picture(SxApp *app, const char *dir, const char *where, const char *desc, const char *shape, long seed,
-                     const char *lora,
-                     int facefix, void (*done)(char *result, const char *note, const char *picture, void *data),
-                     void *data)
+void aitools_picture(SxApp *app, const char *dir, const char *where, const PaintAsk *ask,
+                     void (*done)(char *result, const char *note, const char *picture, void *data), void *data)
 {
     Call *c = calloc(1, sizeof *c);
     if (!c) {
@@ -1284,8 +1146,9 @@ void aitools_picture(SxApp *app, const char *dir, const char *where, const char 
     }
     snprintf(c->dir, sizeof c->dir, "%s", dir);
     snprintf(c->where, sizeof c->where, "%s", where && *where ? where : dir);
+    c->ask = *ask;
     char fell[300];                     /* making it again (from the chat): the same fallback */
-    c->have_tool = find_tool(TOOL_KIND_PICTURES, c->dir, &c->tool, fell, sizeof fell);
+    c->have_tool = find_tool(TOOL_KIND_PICTURES, c->dir, c->ask.model, &c->tool, fell, sizeof fell);
     if (!c->have_tool) {
         free(c);
         char why[400];
@@ -1298,40 +1161,13 @@ void aitools_picture(SxApp *app, const char *dir, const char *where, const char 
     }
     snprintf(c->fell, sizeof c->fell, "%s", fell);
     snprintf(c->addr, sizeof c->addr, "%s", c->tool.address);
-    snprintf(c->desc, sizeof c->desc, "%s", desc);
-    snprintf(c->shape, sizeof c->shape, "%s", shape && *shape ? shape : SHAPES[0].name);
-    snprintf(c->lora, sizeof c->lora, "%s", lora ? lora : "");
-    c->seed = seed;
-    c->facefix = facefix;
-    picture_request(c);
+    picture_request(c, PAINT_PLAIN);
     start_call(app, c, done, data);
 }
 
-int aitools_picture_info(const char *dir, const char *picture, char *desc, size_t dn, char *shape, size_t sn,
-                         long *seed, char *lora, size_t ln)
+int aitools_picture_info(const char *dir, const char *picture, PaintAsk *ask)
 {
     char path[1500];
-    snprintf(path, sizeof path, "%s/%s.txt", dir, picture);
-    FILE *f = fopen(path, "re");
-    *desc = *shape = *lora = 0;
-    *seed = 0;
-    if (!f)
-        return 0;
-    char line[1200];
-    while (fgets(line, sizeof line, f)) {
-        line[strcspn(line, "\n")] = 0;
-        if (!*line)
-            break;
-        if (!strncmp(line, "shape:", 6))
-            snprintf(shape, sn, "%s", sx_trim(line + 6));
-        else if (!strncmp(line, "seed:", 5))
-            *seed = atol(line + 5);
-        else if (!strncmp(line, "lora:", 5))
-            snprintf(lora, ln, "%s", sx_trim(line + 5));
-    }
-    size_t k = fread(desc, 1, dn - 1, f);
-    desc[k] = 0;
-    sx_trim(desc);
-    fclose(f);
-    return 1;
+    snprintf(path, sizeof path, "%s/%s", dir, picture);
+    return paint_note_read(path, ask);
 }

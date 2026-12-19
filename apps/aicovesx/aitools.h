@@ -4,6 +4,7 @@
 #ifndef AICOVESX_AITOOLS_H
 #define AICOVESX_AITOOLS_H
 #include "slynx.h"
+#include "../art/paint.h"
 
 /* the tools' descriptions for llama-server (TOOL_* bits from history.h); NULL: none */
 SxJson *aitools_defs(int tools);
@@ -20,12 +21,10 @@ void aitools_stop(void);
 int aitools_links(const char *text, char (*out)[2000], int max);
 /* the same as aitools_run, waiting (no window: jobs); a picture's name into picture ("" none) */
 char *aitools_run_now(const char *dir, const char *where, const char *lora, const char *name, const char *args, char *picture, size_t pn);
-/* a picture again with its settings (the picture window): seed 0 a new one, lora "" none */
-void aitools_picture(SxApp *app, const char *dir, const char *where, const char *desc, const char *shape, long seed, const char *lora,
-                     int facefix, void (*done)(char *result, const char *note, const char *picture, void *data),
-                     void *data);
+/* a picture again, painted as ask says (the picture window); names of LoRAs: dir's */
+void aitools_picture(SxApp *app, const char *dir, const char *where, const PaintAsk *ask,
+                     void (*done)(char *result, const char *note, const char *picture, void *data), void *data);
 /* how a picture was made (pictures/<name>.txt beside it); 0: not known */
-int aitools_picture_info(const char *dir, const char *picture, char *desc, size_t dn, char *shape, size_t sn,
-                         long *seed, char *lora, size_t ln);
+int aitools_picture_info(const char *dir, const char *picture, PaintAsk *ask);
 
 #endif

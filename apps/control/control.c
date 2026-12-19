@@ -504,8 +504,9 @@ static void tile_set(Tile *t, SxProgram *app)
         return;
     snprintf(t->label, sizeof t->label, "%s", app->name);
     int px = tile_icon_px(a);
-    if (app->icon)
-        t->img = sx_icon_load(a, app->icon, px);
+    const char *icon = sx_program_icon(app);    /* the one you chose for it, else its own */
+    if (icon)
+        t->img = sx_icon_load(a, icon, px);
     if (!t->img) {                  /* by its file's name: steam.desktop → steam */
         char id[256];
         snprintf(id, sizeof id, "%s", app->id);

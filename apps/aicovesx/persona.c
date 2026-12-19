@@ -8,6 +8,8 @@
  *     models: defiant, fable9          what it likes to run on (slynxsys's model files)
  *     temperature: 0.7                 settings: they go with every message and win over the model's
  *     thinking: off
+ *     looks-like: a man of sixty, silver hair  what its pictures show when it's in them; not in the chat
+ *     look: Wizard_1                           the look it paints with (looks/Wizard_1.txt): instead of lora:
  *     lora: wizard.safetensors wizardwz         its LoRA (in its loras folder) and trigger word: its face
  *                                      in pictures of it
  *     voice: Wizard                    its voice (in its voices folder): answers read aloud
@@ -24,9 +26,12 @@
  *
  *   memory/about-me.txt, world.txt, style-and-rules.txt (a story is each chat's own: chat.json)
  *                                      what it remembers, one memory per line
+ *   modes/<name>.txt                   its modes (Columnist, At home …): a prompt each, after the main one; one
+ *                                      at a time, chosen per chat
  *   models/<model>.txt                 settings for that one model, the same lines; they win over the
  *                                      ones in persona.txt while that model runs
  *   picture.png                        its face
+ *   looks/<name>.txt                   how its pictures are painted (made in slynxart: ../art/look.c)
  *   loras/<file>.safetensors           its LoRAs (Add LoRA… in its window); sd-server finds them as
  *                                      "<id>/loras/<file>" (its LoRA folder is ~/AIcoveSX/personas)
  *   voices/<name>/clip.wav, voice.txt  its voices (made and tuned in slynxvoice: voices.c)
@@ -172,6 +177,12 @@ static const char *read_head(const char *text, Persona *p, PersonaSettings *s, B
                 used = 1;
             } else if (p && !strcmp(key, "lora")) {
                 snprintf(p->lora, sizeof p->lora, "%s", value);
+                used = 1;
+            } else if (p && !strcmp(key, "looks-like")) {
+                snprintf(p->looks_like, sizeof p->looks_like, "%s", value);
+                used = 1;
+            } else if (p && !strcmp(key, "look")) {
+                snprintf(p->look, sizeof p->look, "%s", value);
                 used = 1;
             } else if (p && !strcmp(key, "voice")) {
                 snprintf(p->voice, sizeof p->voice, "%s", value);
@@ -449,6 +460,19 @@ int persona_save(const Persona *p)
         buf_puts(&b, p->lora);
         buf_puts(&b, "\n");
     }
+    if (*p->looks_like) {
+        buf_puts(&b, "looks-like: ");
+        for (const char *c = p->looks_like; *c; c++) {     /* one line */
+            char one[2] = { *c == '\n' || *c == '\r' ? ' ' : *c, 0 };
+            buf_puts(&b, one);
+        }
+        buf_puts(&b, "\n");
+    }
+    if (*p->look) {
+        buf_puts(&b, "look: ");
+        buf_puts(&b, p->look);
+        buf_puts(&b, "\n");
+    }
     if (*p->voice) {
         buf_puts(&b, "voice: ");
         buf_puts(&b, p->voice);
@@ -667,6 +691,7 @@ int persona_duplicate(const Persona *p, const char *name, char *id_out, size_t n
     if (err)
         return err;
     snprintf(c.name, sizeof c.name, "%s", name);
+    *c.look = 0;                    /* its looks stay with the first: their LoRAs aren't copied */
     err = persona_save(&c);         /* the same prompt, settings and other lines */
     if (err)
         return err;
@@ -677,6 +702,7 @@ int persona_duplicate(const Persona *p, const char *name, char *id_out, size_t n
         persona_copy_file(p->picture, to);
     }
     copy_folder_files(p->dir, c.dir, "memory");
+    copy_folder_files(p->dir, c.dir, "modes");
     copy_folder_files(p->dir, c.dir, "models");
     snprintf(id_out, n, "%s", c.id);
     return 0;
@@ -853,6 +879,141 @@ int persona_loras(const char *pdir, char (*names)[200], int max)
         closedir(d);
     qsort(names, (size_t) n, 200, by_str);
     return n;
+}
+
+/* ---- its small texts by name: <persona>/<sub>/<name>.txt (modes, looks) ---- */
+int mode_name_ok(const char *name)
+{
+    if (!*name || *name == '.' || strlen(name) >= PERSONA_FILE_NAME)
+        return 0;
+    for (const unsigned char *c = (const unsigned char *) name; *c; c++)
+        if (*c == '/' || *c < ' ')
+            return 0;
+    return 1;
+}
+
+static int file_path(const char *pdir, const char *sub, const char *name, char *out, size_t n)
+{
+    return mode_name_ok(name) && sx_fitsn(out, n, "%s/%s/%s.txt", pdir, sub, name);
+}
+
+static int by_name_nocase(const void *a, const void *b)
+{
+    int c = strcasecmp((const char *) a, (const char *) b);
+    return c ? c : strcmp((const char *) a, (const char *) b);
+}
+
+int persona_files(const char *pdir, const char *sub, char (*names)[PERSONA_FILE_NAME], int max)
+{
+    char dir[1100];
+    snprintf(dir, sizeof dir, "%s/%s", pdir, sub);
+    DIR *d = opendir(dir);
+    int n = 0;
+    struct dirent *e;
+    while (d && n < max && (e = readdir(d))) {
+        size_t l = strlen(e->d_name);
+        if (l <= 4 || l - 4 >= PERSONA_FILE_NAME || strcmp(e->d_name + l - 4, ".txt"))
+            continue;
+        snprintf(names[n], PERSONA_FILE_NAME, "%.*s", (int) (l - 4), e->d_name);
+        n += mode_name_ok(names[n]);
+    }
+    if (d)
+        closedir(d);
+    qsort(names, (size_t) n, PERSONA_FILE_NAME, by_name_nocase);
+    return n;
+}
+
+char *persona_file_read(const char *pdir, const char *sub, const char *name)
+{
+    char p[1300];
+    return file_path(pdir, sub, name, p, sizeof p) ? file_text(p) : NULL;
+}
+
+int persona_file_write(const char *pdir, const char *sub, const char *name, const char *text)
+{
+    char p[1300];
+    if (!file_path(pdir, sub, name, p, sizeof p))
+        return EINVAL;
+    if (sx_mkdirs_for(p, 0755))
+        return errno ? errno : EIO;
+    return text_write(p, text);
+}
+
+int persona_file_rename(const char *pdir, const char *sub, const char *from, const char *to)
+{
+    char a[1300], b[1300];
+    if (!file_path(pdir, sub, from, a, sizeof a) || !file_path(pdir, sub, to, b, sizeof b))
+        return EINVAL;
+    return renameat2(AT_FDCWD, a, AT_FDCWD, b, RENAME_NOREPLACE) == 0 ? 0 : errno;
+}
+
+int persona_file_trash(const char *pdir, const char *sub, const char *name)
+{
+    char p[1300];
+    return file_path(pdir, sub, name, p, sizeof p) ? sx_trash(p) : -1;
+}
+
+typedef struct {
+    char dir[1024], name[128];
+} Listed;
+
+static int by_listed(const void *a, const void *b)
+{
+    return strcasecmp(((const Listed *) a)->name, ((const Listed *) b)->name);
+}
+
+int persona_list(char (*dirs)[1024], char (*names)[128], int max)
+{
+    char home[1024];
+    personas_dir(home, sizeof home);
+    Listed *l = calloc((size_t) max, sizeof *l);
+    DIR *d = l ? opendir(home) : NULL;
+    struct dirent *e;
+    int n = 0;
+    while (d && n < max && (e = readdir(d))) {
+        struct stat st;
+        if (e->d_name[0] == '.' || !sx_fits(l[n].dir, "%s/%s", home, e->d_name) || stat(l[n].dir, &st) != 0 ||
+            !S_ISDIR(st.st_mode))
+            continue;
+        persona_head(l[n].dir, "name", l[n].name, sizeof l[n].name);
+        if (!*l[n].name)
+            snprintf(l[n].name, sizeof l[n].name, "%.120s", e->d_name);
+        n++;
+    }
+    if (d)
+        closedir(d);
+    qsort(l, (size_t) n, sizeof *l, by_listed);
+    for (int i = 0; i < n; i++) {
+        memcpy(dirs[i], l[i].dir, sizeof l[i].dir);
+        memcpy(names[i], l[i].name, sizeof l[i].name);
+    }
+    free(l);
+    return n;
+}
+
+int persona_modes(const char *pdir, char (*names)[MODE_NAME], int max)
+{
+    return persona_files(pdir, "modes", names, max);
+}
+
+char *persona_mode_read(const char *pdir, const char *name)
+{
+    return persona_file_read(pdir, "modes", name);
+}
+
+int persona_mode_write(const char *pdir, const char *name, const char *text)
+{
+    return persona_file_write(pdir, "modes", name, text);
+}
+
+int persona_mode_rename(const char *pdir, const char *from, const char *to)
+{
+    return persona_file_rename(pdir, "modes", from, to);
+}
+
+int persona_mode_trash(const char *pdir, const char *name)
+{
+    return persona_file_trash(pdir, "modes", name);
 }
 
 /* ---- slynxsys's models ---- */

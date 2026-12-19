@@ -8,7 +8,8 @@
  *   {
  *     "title": "…",                         a name you gave it (kept when the chat is written again)
  *     "model": "…",                         the model that answered a job's run (a note on top; kept)
- *     "tools": ["web", "pictures", "voice"], "thinking": "on", "length": "short", "style": "story"
+ *     "tools": ["web", "pictures", "voice"], "thinking": "on", "length": "short", "style": "story",
+ *     "mode": "Columnist"                   the persona's mode in this chat
  *                                           its own settings (none: as the persona has them)
  *     "story": [ { "text": "…", "covers": 36, "digest": "…", "edited": false, "made": "…" } … ]
  *                                           Story so far: every summary of the older messages
@@ -71,6 +72,19 @@ void history_chat_dir(const Persona *p, const char *file, char *out, size_t n)
         snprintf(out, n, "%s", p->dir);
     else
         snprintf(out, n, "%s/chats/%.*s", p->dir, (int) (slash - file), file);
+}
+
+/* a chat's folder: its pictures, its sounds, chat.json */
+int history_chat_data(const Persona *p, const char *file, int open)
+{
+    char dir[1300];
+    history_chat_dir(p, file, dir, sizeof dir);
+    if (!*dir || access(dir, F_OK) != 0)
+        return 0;
+    char *argv[] = { "millersx", dir, NULL };
+    if (open)
+        sx_spawn(argv, NULL);
+    return 1;
 }
 
 void history_name_new(const Persona *p, char file[CHAT_FILE])
@@ -338,6 +352,8 @@ int history_save(const Persona *p, char file[CHAT_FILE], SxWidget *chat, int too
         sx_json_set(d, "length", sx_json_new_string(LEN[CHAT_LENGTH(tools)]));
     if (CHAT_STYLE(tools))
         sx_json_set(d, "style", sx_json_new_string(STY[CHAT_STYLE(tools)]));
+    if (*chat_mode(chat))
+        sx_json_set(d, "mode", sx_json_new_string(chat_mode(chat)));
     SxJson *story = story_now(old, chat);
     story_older_to(chat, story);
     if (sx_json_len(story))
@@ -463,6 +479,7 @@ int history_load(const Persona *p, const char *file, SxWidget *chat, int *tools)
                                          !strcmp(sty, "story") ? 3 : 0);
     }
     chat_clear(chat);
+    chat_mode_set(chat, sx_json_str_or(sx_json_get(j, "mode"), ""));
     char model[300], raw[400];
     snprintf(model, sizeof model, "%s", sx_json_str_or(sx_json_get(j, "model"), ""));
     snprintf(raw, sizeof raw, "%s", sx_json_str_or(sx_json_get(j, "title"), ""));
@@ -803,6 +820,30 @@ static int set_title(const char *path, const char *title)
     return err ? -1 : 0;
 }
 
+void history_mode_renamed(const Persona *p, const char *from, const char *to)
+{
+    char dir[1200];
+    chats_dir(p, dir, sizeof dir);
+    DIR *d = opendir(dir);
+    struct dirent *de;
+    while (d && (de = readdir(d))) {
+        char name[CHAT_FILE], path[1500];
+        if (!chat_entry(dir, de->d_name, name, sizeof name) || !sx_fits(path, "%s/%s", dir, name))
+            continue;
+        SxJson *j = sx_json_read_file(path, NULL);
+        if (j && !strcmp(sx_json_str_or(sx_json_get(j, "mode"), ""), from)) {
+            sx_json_set(j, "mode", sx_json_new_string(to));
+            char *text = sx_json_write(j, 1);
+            if (text)
+                text_write(path, text);
+            free(text);
+        }
+        sx_json_free(j);
+    }
+    if (d)
+        closedir(d);
+}
+
 int history_set_title(const Persona *p, const char *file, const char *title)
 {
     char path[1300];
@@ -860,6 +901,15 @@ static void menu_title(SxMenu *m, int item, void *d)
     ask_title(H.menu_row);
 }
 
+static void menu_data(SxMenu *m, int item, void *d)
+{
+    (void) m;
+    (void) item;
+    (void) d;
+    if (H.menu_row < H.n)
+        history_chat_data(&H.p, H.e[H.menu_row].file, 1);
+}
+
 static void row_action(SxWidget *w, int row, int action, void *d)
 {
     (void) w;
@@ -885,6 +935,7 @@ static void list_menu(SxWidget *w, int row, void *d)
     H.menu_row = row;
     SxMenu *m = sx_menu_new(H.app);
     sx_menu_add(m, _("Title…"), menu_title, NULL);
+    sx_menu_add(m, _("Data"), menu_data, NULL);
     sx_menu_add(m, _("Delete"), menu_delete, NULL);
     sx_menu_on_done(m, menu_done, NULL);
     sx_menu_popup_at_pointer(m, 1);

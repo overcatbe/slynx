@@ -69,6 +69,9 @@ int remote_helper_hosts(const char *const *prefixes, char (*hosts)[64], int max)
 int ai_helper(int kind, const char *want, const char *prefer, Tool *out);
 const char *ai_server_key(int kind);            /* its setting in ~/.config/slynx/ai: "pictures-server" … */
 void ai_server_choice(int kind, char *out, size_t n);    /* the setting ("" Auto), or an old "-from" as "@host" */
+/* what there is to choose of a kind: this machine's, the machines that have one, and cur when it isn't
+ * among them now; val for ai_helper, name shown; how many */
+int ai_server_list(int kind, const char *cur, char (*val)[160], char (*name)[200], int max);
 void remote_tool_used(const Tool *t);
 /* LoRAs on another machine: where its are (it says so when it's asked; a slynx from before: ~/loras),
  * and an argv (sh -c) that puts a file there at a path: skipped when one of the same size is there */

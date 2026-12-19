@@ -14,11 +14,12 @@ Slackware 15.0 too: build it from source, the [README](../README.md) says how.
 Yes. Install slynx, stay on your own X11 desktop and start what you like.
 
 **Will it change my XFCE (or other desktop)?**
-Not if you only start a program or two. A slynx session also gives GTK and Qt programs its colours, and your
-other desktop sees those too. `slynx-clean` takes them out again.
+No. Its programs change nothing there. A slynx session gives GTK and Qt programs its colours, and takes them
+out again at logout: your other desktop looks as before. ([Where slynx writes](where-slynx-writes.md))
 
 **Can I try it without touching my own setup?**
-Yes, with a [test user](../README.md#try-it-with-a-test-user-first).
+Yes: log in, look around, log out. Nothing at all in your home: with a
+[test user](../README.md#try-it-with-a-test-user-first).
 
 **How do I get rid of it again?**
 Run `slynx-clean` first, then remove the package. Your mails, passwords and calendars stay unless you say

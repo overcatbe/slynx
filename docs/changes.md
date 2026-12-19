@@ -3,6 +3,51 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.4.4
+
+### New
+
+- **slynxart: pictures with your own AI**, without a chat. Prompt, model, shape, seed, steps, CFG, face fix and up
+  to six LoRAs, for a face or a style. The steps are counted, Stop stops the server too. Click an earlier picture,
+  and everything it was made with is back. Needs sd-server (slynxsys → AI → Pictures).
+- **Looks**: save what you found in slynxart, for yourself or for a persona. AIcoveSX paints with it.
+- **AIcoveSX: modes.** Several prompts for one persona, one at a time, chosen per chat. Export and Import take
+  them along.
+- **AIcoveSX: Looks like.** A persona in words (age, hair, clothes) for the pictures it's in, never in the chat.
+- **Your other desktop keeps its own look.** A slynx session takes its colours and fonts out of GTK's, Qt's and
+  fontconfig's files at logout, and yours come back. After a crash: when the other desktop starts. Rather slynx's
+  colours everywhere? Appearance → Themes, one switch.
+- **Change icon…** in a window's menu: one of slynx's icons for that program, everywhere it shows.
+- Windows on the desktop (conky): no button on the bar, not in Alt+Tab, always under the others and on every
+  workspace, when they ask for it (random_guy).
+- AIcoveSX: a folder beside the chat's title opens its pictures and sounds in millerSX.
+- AI → Pictures: Qwen-Image 2.1 Turbo, 8 steps.
+- Appearance → Edit → Colours → Selected text: a colour of its own in browsers and GTK programs.
+
+### Changed
+
+- The slynx keyring is never switched on by itself any more. slynxsys says when there's none, and only in a
+  slynx session.
+- slynxedit: names and values in JSON have two colours, and the bracket at the cursor and its partner stand out.
+- AIcoveSX: the buttons under the chat take a second line when it's tight. Its icon follows the theme.
+- slynxcal: leave the end empty for a date without one; it shows only its start.
+- slynxvoice: shorter texts, the voice server's messages translated, `--version`.
+
+### Fixed
+
+- KDE's own colours, fonts and icon theme were overwritten by a slynx session, with no copy. Now they're kept and
+  come back, with `slynx-clean` too.
+- The keyring switched itself on for someone with KWallet.
+- Tray: clicks reach old-style icons of GTK 3 programs, a changed picture shows at once, a right click is no left
+  click any more (random_guy).
+- AIcoveSX painted with whichever picture model was running, not the one chosen; with a LoRA always with 8 steps
+  and CFG 1.
+- SVG icons: a gradient with a single colour came out wrong, or crashed the program.
+- slynxmail: the contact book's password is asked once; every mail tagged meanwhile keeps its tag. The cursor is
+  in the password field.
+- The ↺ by Colours resets only the colours under it.
+- kdeglobals grew by an empty line with every login; `slynx-clean` replaced linked files instead of writing to them.
+
 ## 0.4.3.1
 
 - Shorter texts, labels and tooltips in every program; the details are in the Handbook, slynxsys.

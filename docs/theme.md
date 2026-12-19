@@ -33,7 +33,7 @@ Ready-made themes are in `data/themes/`. To use one:
 
 ```sh
 mkdir -p ~/.config/slynx
-cp data/themes/yellow ~/.config/slynx/theme
+cp data/themes/slynx ~/.config/slynx/theme
 ```
 
 ## The variables
@@ -72,6 +72,7 @@ that plays it changes with it.
 | `accent-text` | `auto` | text on the accent; `auto` = dark or white, whichever reads better |
 | `border` | `#34363d` | lines that separate things |
 | `focus` | `$accent` | the ring around what the keyboard is on |
+| `selection` | `$accent` | selected text in browsers and GTK programs; the text on it is dark or white, whichever reads better. A browser takes it when it starts |
 | `danger` | `#e5534b` | delete, shut down |
 | `ok` | `#57ab5a` | done, fine |
 
@@ -109,8 +110,8 @@ How text is drawn, for slynx and (through the bridges) for every other program:
 slynx programs put these into every font they open (`sx_font_open`), so they win over the
 system's fontconfig rules (Slackware's `/etc/fonts` turns antialiasing on for everything). Every
 other program gets them through `~/.config/fontconfig/conf.d/50-slynx.conf`
-(`apps/bridges/fontconfig.c`: fontconfig's own rules, which win over the system's, in every session,
-XFCE too; delete the file to give the drawing back to the system) and as `Xft.*` X resources
+(`apps/bridges/fontconfig.c`: fontconfig's own rules, which win over the system's; gone again at
+logout) and as `Xft.*` X resources
 (`apps/bridges/xft.c`). slynxsys → Appearance → Fonts sets all of this.
 
 ### When the theme is saved
@@ -128,7 +129,8 @@ every slynx window. slynx-wm then runs every bridge (`apps/bridges/`), so other 
 | XSETTINGS | slynx-wm is the XSETTINGS manager: theme name, font, how text is drawn | GTK programs, live |
 
 Everything else in those files stays as it was (millerX's highlight block in gtk.css, a file
-dialog's settings in kdeglobals …). They hold in every session, XFCE too.
+dialog's settings in kdeglobals …). At logout they go again and what was there comes back
+(`apps/bridges/theirs.c`), unless Appearance → *slynx's colours in other desktops too* is on.
 
 ### The terminal
 

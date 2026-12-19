@@ -1,7 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1401.28 1401.28" role="img" aria-label="AIcove">
-<rect width="1401.28" height="1401.28" rx="252.23" fill="#0d0d17"/>
-<g transform="translate(96.64,207.2)"><g transform="translate(0.000000,1028.000000) scale(0.100000,-0.100000)"
-fill="#d4ff02" stroke="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="35 56 1428 1428" width="32" height="32" role="img" aria-label="AIcoveSX">
+  <!-- AIcove's logo in the theme's colours (its own drawing, not from tools/icons/draw.py) -->
+  <defs>
+    <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="10280" x2="12000" y2="0">
+      <stop offset="0" class="slynx-1" stop-color="currentColor"/>
+      <stop offset="1" class="slynx-2" stop-color="currentColor"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(144.96,255.52)"><g transform="translate(0,1028) scale(0.1,-0.1)" fill="url(#g)" stroke="none">
 <path d="M5948 10070 c-141 -24 -247 -80 -353 -185 -63 -63 -81 -90 -176 -275
 -59 -113 -177 -340 -264 -505 -86 -165 -241 -460 -342 -655 -102 -195 -212
 -407 -245 -470 -33 -63 -90 -171 -126 -240 -35 -69 -88 -170 -117 -225 -286
@@ -42,5 +47,5 @@ l-23 -57 23 -48 c54 -112 196 -210 393 -273 117 -37 107 -37 107 -3 0 105 96
 431 -112 445 -172 794 -555 849 -932 l12 -81 56 15 c206 54 372 168 417 288
 18 46 18 51 2 114 -100 380 -514 743 -1002 876 -269 73 -195 69 -1440 71 -616
 1 -1167 -2 -1225 -7z"/>
-</g></g>
+  </g></g>
 </svg>

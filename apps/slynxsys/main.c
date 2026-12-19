@@ -44,7 +44,8 @@ typedef struct {
 
 static Sys *SYS;
 
-/* ---- the alert line: one yellow line over every page while the slynx keyring isn't in use;
+/* ---- the alert line: one yellow line over every page while the slynx keyring isn't in use (in a slynx
+ * session: on another desktop its keyring is that desktop's business);
  * a click opens Security → Passwords & keyring. Not on that page itself (its own section says it) */
 typedef struct {
     SxWidget base;
@@ -120,6 +121,8 @@ void sys_keyring_marks(void)
 #ifdef SLYNX_NO_KEYRING
     return;                             /* built without the keyring: nothing to switch on */
 #endif
+    if (!sx_in_slynx())
+        return;
     int ours = sys_keyring_ours(), sec = -1;
     for (int i = 0; i < N_PAGES; i++)
         if (!strcmp(PAGES[i]->id, "security"))
@@ -129,7 +132,9 @@ void sys_keyring_marks(void)
     if (!ours)
         alert_set(SYS->alert, sys_keyring_other()
                                   ? _("You're still using gnome-keyring. Change to the slynx keyring here →")
-                                  : _("The slynx keyring isn't switched on. Switch it on here →"));
+                              : sys_keyring_any()
+                                  ? _("The slynx keyring isn't switched on. Switch it on here →")
+                                  : _("No keyring: passwords aren't kept. Switch it on here →"));
     int show = !ours && !keyring_page_shown();
     if (SYS->alert->visible != show) {
         sx_widget_show(SYS->alert, show);
@@ -673,9 +678,10 @@ static const char *small(const char *s)
 }
 
 /* ---- for pages ---- */
+static SxApp *ALONE;                    /* a small window without slynxsys around it (--icon) */
 SxApp *sys_app(void)
 {
-    return SYS ? SYS->win->app : NULL;
+    return SYS ? SYS->win->app : ALONE;
 }
 
 /* a program started on its own (a terminal, a browser): detached, it outlives slynxsys */
@@ -850,6 +856,20 @@ static int apply_saved(void)
     return 0;
 }
 
+/* --icon CLASS [NAME [ID]]: the icons, to choose one for that program (a window's "Change icon…"); ID: its
+ * desktop file, if there is one */
+static int icon_main(const char *cls, const char *name, const char *id)
+{
+    void icon_window(const char *cls, const char *name, const char *id);
+    ALONE = sx_open();
+    if (!ALONE)
+        return 1;
+    icon_window(cls, name, id);
+    sx_main(ALONE);
+    sx_close(ALONE);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     int start = 0;
@@ -872,6 +892,10 @@ int main(int argc, char **argv)
                 printf("%d\n", fresh);
             return 0;
         }
+        if (!strcmp(argv[i], "--leave")) {          /* at logout: other desktops get their look back */
+            bridge_leave();
+            return 0;
+        }
         if (!strcmp(argv[i], "--list")) {
             for (int p = 0; p < N_PAGES; p++) {
                 printf("%-22s %s / %s\n", PAGES[p]->id, PAGES[p]->area, PAGES[p]->name);
@@ -886,6 +910,8 @@ int main(int argc, char **argv)
             }
             return 0;
         }
+        if (!strcmp(argv[i], "--icon") && i + 1 < argc)
+            return icon_main(argv[i + 1], i + 2 < argc ? argv[i + 2] : argv[i + 1], i + 3 < argc ? argv[i + 3] : "");
         if (!strcmp(argv[i], "--askpass"))      /* ssh's password question (AI → Machines, askpass.c) */
             return askpass_main(argc - i + 1, argv + i - 1);
         if (!strcmp(argv[i], "--ai") && i + 1 < argc) {     /* another machine asks (over ssh) */
@@ -919,7 +945,7 @@ int main(int argc, char **argv)
             }
             continue;
         }
-        fprintf(stderr, "usage: slynxsys [--page AREA/PAGE | --list | --apply | --guard]\n");
+        fprintf(stderr, "usage: slynxsys [--page AREA/PAGE | --icon CLASS [NAME [ID]] | --list | --apply | --leave | --guard]\n");
         return 1;
     }
 

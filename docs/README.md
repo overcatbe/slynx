@@ -78,6 +78,7 @@ private AI built in. Every setting in one place.
 [slynxhandle](../data/doc/programs.md#slynxhandle-for-touch-screens) ·
 [slynxkbd](../data/doc/programs.md#slynxkbd-a-keyboard-on-the-screen) ·
 [slynxvoice](../data/doc/programs.md#slynxvoice-a-voice-tried-on-any-text) ·
+[slynxart](../data/doc/programs.md#slynxart-pictures-with-your-own-ai) ·
 [AIcoveSX](../data/doc/programs.md#aicovesx-ai-on-your-own-machine)
 
 ## Guides

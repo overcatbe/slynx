@@ -450,7 +450,7 @@ static void tip_put(Tip *t, const char *line)
     t->n += l;
 }
 
-/* one date as a line: "14:00–15:00 Dentist", "Anna (36)" */
+/* one date as a line: "14:00–15:00 Dentist", "20:00 Cinema" (no end), "Anna (36)" */
 static void date_line(const CalEvent *e, long day, long first, char *out, size_t n)
 {
     char when[48] = "", title[300];
@@ -463,7 +463,9 @@ static void date_line(const CalEvent *e, long day, long first, char *out, size_t
         snprintf(title, sizeof title, "%s", *e->title ? e->title : _("(no title)"));
     if (!e->allday) {
         long last = first + (e->end - e->start);
-        if (day == first && day == last)
+        if (day == first && day == last && e->emin == e->smin)
+            snprintf(when, sizeof when, "%02d:%02d ", e->smin / 60, e->smin % 60);
+        else if (day == first && day == last)
             snprintf(when, sizeof when, "%02d:%02d–%02d:%02d ", e->smin / 60, e->smin % 60, e->emin / 60 % 24, e->emin % 60);
         else if (day == first)
             snprintf(when, sizeof when, "%02d:%02d → ", e->smin / 60, e->smin % 60);
@@ -1041,7 +1043,9 @@ static void listwin_fill(void)
             snprintf(when, sizeof when, "%s – %s", a, b);
         } else
             snprintf(when, sizeof when, "%s", a);
-        if (!e->allday)
+        if (!e->allday && e->end == e->start && e->emin == e->smin)     /* no end */
+            snprintf(times, sizeof times, "  %02d:%02d", e->smin / 60, e->smin % 60);
+        else if (!e->allday)
             snprintf(times, sizeof times, "  %02d:%02d–%02d:%02d", e->smin / 60, e->smin % 60, e->emin / 60 % 24,
                      e->emin % 60);
         char line[800];

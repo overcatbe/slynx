@@ -2,8 +2,9 @@
  * Copyright (C) 2026 overcatbe */
 /* A picture's own window, from the icon at its corner in the chat: how it was made, from
  * pictures/<name>.txt beside it (the description the model wrote, the shape, the seed, the LoRA),
- * all of it to change. Again makes it anew with what's in the window and closes it; the new picture
- * comes into the chat under the old one (both stay). An empty seed: a new one each time. */
+ * all of it to change; what else its look gave it (model, steps, style LoRAs …) stays. Again makes it
+ * anew with what's in the window and closes it; the new picture comes into the chat under the old one
+ * (both stay). An empty seed: a new one each time. */
 #define _GNU_SOURCE
 #include "picwin.h"
 #include "aitools.h"
@@ -15,7 +16,6 @@
 #include <strings.h>
 
 #define MAX_LORAS 64
-static const char *const SHAPE_IDS[] = { "wide", "square", "portrait", "landscape" };
 
 typedef struct Win Win;
 struct Win {
@@ -23,6 +23,7 @@ struct Win {
     SysDialog *d;
     char dir[1024], where[1300], picture[200];     /* the persona's folder; the chat's (its pictures) */
     SxWidget *desc, *shape, *seed, *lora, *trigger, *again, *facefix;
+    PaintAsk ask;                   /* how it was painted */
     char lora_files[MAX_LORAS + 2][200];
     int n_loras;
     int busy;
@@ -71,16 +72,34 @@ static void again_clicked(SxWidget *wd, void *data)
         sys_dialog_status(w->d, _("It needs a description."));
         return;
     }
-    int k = sx_dropdown_get(w->lora);
-    char lora[420] = "";
+    PaintAsk ask = w->ask;
+    snprintf(ask.desc, sizeof ask.desc, "%s", desc);
+    /* the row is the face: its LoRA changed or gone, the style ones stay */
+    int k = sx_dropdown_get(w->lora), face = -1, n = 0;
+    for (int i = 0; i < ask.n_loras; i++)
+        if (!ask.lora[i].style && face < 0)
+            face = i;
     if (k > 0 && k <= w->n_loras) {
-        char trig[200];
-        snprintf(trig, sizeof trig, "%s", sx_entry_get(w->trigger));
-        sx_trim(trig);
-        snprintf(lora, sizeof lora, "%s%s%s", w->lora_files[k - 1], *trig ? " " : "", trig);
+        if (face < 0 && ask.n_loras < PAINT_LORAS) {
+            face = ask.n_loras++;
+            memset(&ask.lora[face], 0, sizeof ask.lora[face]);
+            ask.lora[face].strength = 1;
+        }
+        if (face >= 0) {
+            PaintLora *l = &ask.lora[face];
+            snprintf(l->file, sizeof l->file, "%s", w->lora_files[k - 1]);
+            snprintf(l->trigger, sizeof l->trigger, "%s", sx_entry_get(w->trigger));
+            sx_trim(l->trigger);
+        }
+    } else {
+        for (int i = 0; i < ask.n_loras; i++)
+            if (i != face)
+                ask.lora[n++] = ask.lora[i];
+        ask.n_loras = n;
     }
-    int sh = sx_dropdown_get(w->shape);
-    long seed = atol(sx_entry_get(w->seed));
+    snprintf(ask.shape, sizeof ask.shape, "%s", PAINT_SHAPE[sx_dropdown_get(w->shape) & 3].name);
+    ask.facefix = sx_check_get(w->facefix);
+    ask.seed = atol(sx_entry_get(w->seed));
     snprintf(LAST_SEED, sizeof LAST_SEED, "%s", sx_entry_get(w->seed));
     HAVE_LAST_SEED = 1;
     Job *j = calloc(1, sizeof *j);
@@ -92,8 +111,7 @@ static void again_clicked(SxWidget *wd, void *data)
     j->data = w->data;
     if (j->busy)
         j->busy(1);
-    aitools_picture(sys_app(), w->dir, w->where, desc, SHAPE_IDS[sh >= 0 && sh < 4 ? sh : 0], seed, lora,
-                    sx_check_get(w->facefix), painted, j);
+    aitools_picture(sys_app(), w->dir, w->where, &ask, painted, j);
     sys_dialog_close(w->d);         /* the picture comes into the chat by itself */
 }
 
@@ -122,9 +140,8 @@ void picwin_open(const char *dir, const char *where, const char *lora, const cha
     w->made = made;
     w->busy_cb = busy;
     w->data = data;
-    char desc[4000], shape[24], used[420];
-    long seed;
-    aitools_picture_info(w->where, picture, desc, sizeof desc, shape, sizeof shape, &seed, used, sizeof used);
+    aitools_picture_info(w->where, picture, &w->ask);
+    long seed = w->ask.seed;
     w->d = sys_dialog_new(N_("Picture"), NULL, 640, 560, gone, w);
     if (!w->d) {
         free(w);
@@ -136,7 +153,7 @@ void picwin_open(const char *dir, const char *where, const char *lora, const cha
     SxWindow *win = form_window(f);
     form_full_width(f);
     form_heading(f, N_("Prompt"));
-    w->desc = sx_textbox_new(win, desc, 8);
+    w->desc = sx_textbox_new(win, w->ask.desc, 8);
     sx_textbox_wrap(w->desc, 1);
     form_tall(f, w->desc, 200);
     const char *shapes[4] = { _("Wide"), _("Square"), _("Portrait"), _("Landscape") };
@@ -155,7 +172,11 @@ void picwin_open(const char *dir, const char *where, const char *lora, const cha
     char files[MAX_LORAS][200];
     int n = persona_loras(dir, files, MAX_LORAS);
     char ufile[300] = "", utrig[200] = "", pfile[300] = "", ptrig[200] = "";
-    sscanf(used, "%299s %199s", ufile, utrig);
+    for (int i = w->ask.n_loras - 1; i >= 0; i--)
+        if (!w->ask.lora[i].style) {        /* the first face */
+            snprintf(ufile, sizeof ufile, "%.299s", w->ask.lora[i].file);
+            snprintf(utrig, sizeof utrig, "%s", w->ask.lora[i].trigger);
+        }
     sscanf(lora ? lora : "", "%299s %199s", pfile, ptrig);
     for (int i = 0; i < n; i++)
         w->n_loras += sx_fitsn(w->lora_files[w->n_loras], 200, "%s", files[i]);   /* a cut name: left out */

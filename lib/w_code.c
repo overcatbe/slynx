@@ -883,7 +883,10 @@ static int tokenize(Code *c, int l, int st, unsigned char *kinds)
             }
             if (k < n)
                 k++;
-            memset(kinds + i, T_STRING, (size_t) (k - i));
+            int after = k;                  /* JSON: a name, before its ":" */
+            while (c->lang == L_JSON && after < n && (s[after] == ' ' || s[after] == '\t'))
+                after++;
+            memset(kinds + i, c->lang == L_JSON && after < n && s[after] == ':' ? T_TYPE : T_STRING, (size_t) (k - i));
             i = k;
             continue;
         }
@@ -1261,17 +1264,14 @@ static void paint(SxWidget *w, SxCanvas *cv)
                 }
             }
         }
-        /* the bracket and its partner: underlined in the accent */
-        if (l == bl1 || l == bl2) {
-            int bw2 = sx_px(a, 2) > 0 ? sx_px(a, 2) : 1;
-            if (l == bl1) {
-                int k = column(c, l, bc1);
-                sx_fill(cv, &t->accent, RX(k), RY(k) + c->lh - bw2, c->cw, bw2);
-            }
-            if (l == bl2) {
-                int k = column(c, l, bc2);
-                sx_fill(cv, &t->accent, RX(k), RY(k) + c->lh - bw2, c->cw, bw2);
-            }
+        /* the bracket and its partner: each a filled block, the bracket in the ground's colour on it */
+        for (int i = 0; i < 2; i++) {
+            int bc = i ? bc2 : bc1;
+            if (l != (i ? bl2 : bl1))
+                continue;
+            int k = column(c, l, bc);
+            sx_fill(cv, &t->focus, RX(k), RY(k), c->cw, c->lh);
+            sx_text_draw(cv, c->font, &t->sidebar, RX(k), RY(k) + base0, c->line[l] + bc, 1);
         }
         /* the suggestion, quiet after the cursor */
         if (l == c->cl && w->focus && *c->sug && c->sug_l == l && c->sug_c == c->cc && !sel_on) {

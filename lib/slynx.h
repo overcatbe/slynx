@@ -30,6 +30,7 @@ typedef struct {
     XftColor fg, dim, disabled;             /* text: normal, quieter, switched off */
     XftColor accent, accent_text;           /* selection and the main button; text on it */
     XftColor border, focus, danger, ok;
+    XftColor selection, selection_text;     /* selected text in browsers and GTK programs (apps/bridges/gtk.c) */
     /* fonts: fontconfig names */
     char font[256], font_heading[256], font_small[256];
     /* shape and space, in pixels at scale 1 */
@@ -114,6 +115,7 @@ SxApp *sx_open(void);                       /* NULL if there is no X display */
 
 /* passwords through the Secret Service (secret.c): slynx-keyring on slynx, any other elsewhere.
  * attrs: key, value, …, NULL. 0: nothing answers, nothing found, or locked (then ask the person). */
+int sx_secret_there(void);              /* a keyring runs (any: KWallet, KeePassXC …) */
 int sx_secret_get(const char *const *attrs, char *out, size_t n);
 int sx_secret_store(const char *label, const char *const *attrs, const char *secret);
 const char *sx_secret_why(void);   /* why the last store didn't work: a sentence to show (no keyring, locked, refused) */
@@ -339,6 +341,12 @@ int sx_icon_theme_exists(const char *theme);
 int sx_icon_path(SxApp *app, const char *name, int size, char *out, size_t n);
 SxImage *sx_icon_load(SxApp *app, const char *name, int size);
 SxImage *sx_icon_load_ours(SxApp *app, const char *name, int size);   /* only slynx's own, else NULL */
+/* the slynx icon you chose for a program ("Change icon…" in a window's menu; slynxsys --icon writes it):
+ * by its windows' class, whatever else it brings; NULL: none chosen. Saved: SX_PROGRAM_ICONS' settings,
+ * a line for the class and one for the program's desktop file (sx_program_icon, for menus and launchers) */
+#define SX_PROGRAM_ICONS "program-icons"
+void sx_program_icon_key(const char *cls, char *out, size_t n);  /* its key in those settings; "" none */
+SxImage *sx_icon_load_chosen(SxApp *app, const char *cls, int size);
 void sx_icon_colors(SxApp *app, char out[2][8]);   /* the two slynx's icons are drawn in (1 → 2) now */
 /* the screensaver as slynxsys → slynxsaver sets it, started into a window (slynx-power, slynxlock);
  * 0: nothing started. Stopped with it whatever it started (lib/saver.c; sx_run_async) */
@@ -593,6 +601,7 @@ int sx_code_trim(SxWidget *w);                  /* trailing spaces away (one und
 int sx_code_toggle_comment(SxWidget *w);        /* the lines' comment on or off, in its language; 0: it has none */
 int sx_code_count(SxWidget *w, int *lines, int *words, int *chars);   /* of the selection (1) or everything (0) */
 SxWidget *sx_entry_new(SxWindow *win, const char *text, const char *placeholder);
+void sx_entry_placeholder(SxWidget *w, const char *text);    /* another one */
 const char *sx_entry_get(SxWidget *w);
 void sx_entry_set(SxWidget *w, const char *text);
 void sx_entry_select(SxWidget *w, int from, int to);   /* bytes; to -1: the end. Typing replaces it */
@@ -800,6 +809,7 @@ SxWidget *sx_dropdown_new(SxWindow *win, const char *const *items, int n, int se
 int sx_dropdown_get(SxWidget *w);
 void sx_dropdown_set(SxWidget *w, int selected);
 void sx_dropdown_set_items(SxWidget *w, const char *const *items, int n, int selected);
+void sx_dropdown_label(SxWidget *w, const char *text);  /* what it's for, shown while the first ("None") is chosen */
 struct SxMenu;
 /* a long choice in groups: instead of its list, a menu opens under it (one with fly-outs), made
  * fresh each time by make; its actions choose with sx_dropdown_pick */
@@ -1124,6 +1134,7 @@ typedef struct {
 } SxProgram;
 extern const char *SX_CATEGORIES[];  /* the menu's: AI, Accessories, … Other */
 extern const int SX_N_CATEGORIES;
+int sx_in_slynx(void);                          /* this session is slynx's (XDG_CURRENT_DESKTOP) */
 SxProgram **sx_programs_load(int *n);           /* every one to show, by category, then name */
 void sx_programs_free(SxProgram **v, int n);
 SxProgram *sx_program_read(const char *file);   /* one .desktop file, shown or not; NULL: not a program */
@@ -1131,6 +1142,7 @@ int sx_program_is_class(const SxProgram *p, const char *cls, const char *inst); 
 void sx_program_free(SxProgram *p);
 char **sx_program_argv(const SxProgram *p, const char *file);   /* Exec as arguments; file may be NULL */
 void sx_strv_free(char **v);
+const char *sx_program_icon(const SxProgram *p);    /* the slynx icon you chose for it (its file), else its own; NULL none */
 void sx_program_run(const SxProgram *p, const char *file);      /* in its Path, its terminal if it asks */
 void sx_program_run_many(const SxProgram *p, char *const *files, int n);   /* %F/%U: all at once, else one each */
 void sx_mime_type(const char *path, char *out, size_t n);       /* "text/markdown" */

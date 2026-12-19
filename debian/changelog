@@ -1,3 +1,12 @@
+slynx (0.4.4) unstable; urgency=medium
+
+  * slynxart: pictures with your own AI, and looks for the personas.
+  * AIcoveSX: modes, several prompts for one persona.
+  * Other desktops get their own colours and fonts back at logout.
+  * The slynx keyring is never switched on by itself.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Sun, 20 Dec 2026 01:54:19 +0200
+
 slynx (0.4.3.1) unstable; urgency=medium
 
   * Shorter texts, labels and tooltips in every program.
