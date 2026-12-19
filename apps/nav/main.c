@@ -462,7 +462,7 @@ static void build_layout(SxMenu *root)
             }
         }
     if (!any && !CONF.n_top)
-        sx_menu_add(root, _("Nothing picked yet: Nav settings…"), on_settings, NULL);
+        sx_menu_add(root, _("Empty: Nav settings…"), on_settings, NULL);
 }
 
 static SxMenu *build(void)
@@ -508,7 +508,7 @@ static SxMenu *build(void)
         }
     }
     if (!any)
-        sx_menu_add(root, _("Nothing picked yet: Nav settings…"), on_settings, NULL);
+        sx_menu_add(root, _("Empty: Nav settings…"), on_settings, NULL);
 rest:
     /* the bottom, as sorted in slynxsys → slynxnav: rows of their own, then the Tools and Session
      * flyouts (one whose rows are all out, or can't be done here, isn't shown) */

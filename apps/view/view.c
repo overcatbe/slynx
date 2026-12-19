@@ -441,7 +441,7 @@ static void context_menu(void)
             any = 1;
         }
     if (!any)
-        sx_menu_add(sub, _("No other program says it opens these"), NULL, NULL);
+        sx_menu_add(sub, _("No matching program"), NULL, NULL);
     sx_menu_add_sub(m, _("Open with"), sub);
     sx_menu_add_separator(m);
     sx_menu_add(m, _("Turn right\tR"), menu_do, (void *) (intptr_t) M_RIGHT);

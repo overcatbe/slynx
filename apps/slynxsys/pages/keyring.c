@@ -784,29 +784,23 @@ static void build(SysForm *f)
 
     /* the keyring first: where programs keep their secrets */
     form_heading(f, N_("Keyring"));
-    form_text(f, N_("Where your programs keep their own secrets, by themselves (Chromium's key, mail and chat "
-                    "logins). Locked with your login password."));
     form_group(f, G_KR_OFF);
     char who[64];
     form_text(f, sys_keyring_other()
-                     ? N_("Your programs keep their secrets (Chromium's and Signal's keys, mail and chat logins) "
-                          "in gnome-keyring. slynx has its own: locked with your login password, opened when you "
-                          "log in, never asking again.")
+                     ? N_("slynx keyring is off: gnome-keyring has your secrets")
                  : who_takes_over(who, sizeof who)
-                     ? N_("The slynx keyring isn't switched on: the system's own keyring keeps your programs' "
-                          "secrets.")
-                     : N_("The slynx keyring isn't switched on: programs that keep secrets (Chromium's and "
-                          "Signal's keys, mail and chat logins) have nowhere to keep them."));
+                     ? N_("slynx keyring is off: the system's keyring has your secrets")
+                     : N_("slynx keyring is off"));
     /* gnome-keyring there: its secrets move over; none: ours is simply switched on */
     SxWidget *mv = sx_button_new(win, sys_keyring_other() ? _("Move to the slynx keyring…") : _("Activate slynx keyring"),
                                  SX_BUTTON_ACCENT);
     sx_widget_on_change(mv, on_move, NULL);
     form_line_left(f, &mv, 1);
     form_group(f, G_KR_ON);
-    form_text(f, N_("The slynx keyring keeps your programs' secrets."));
+    form_text(f, N_("Your programs' secrets. Opens at login"));
     form_group(f, G_KR_NOPAM);
     form_text(f, N_("Logging in doesn't open it yet, so it asks for its password once per login."));
-    SxWidget *pm = button(win, _("Let the login open it"), on_pam);
+    SxWidget *pm = button(win, _("Open at login"), on_pam);
     form_line_left(f, &pm, 1);
     form_group(f, G_KR_OUT);
     SxWidget *out[2] = { button(win, _("Switch it off…"), on_out), button(win, _("Delete it…"), NULL) };
@@ -821,7 +815,7 @@ static void build(SysForm *f)
     /* what's in it, the whole width, last: nothing under the list */
     form_heading(f, N_("Saved passwords"));
     form_group(f, G_KL_NONE);
-    form_text(f, N_("Nothing to show: the keyring is empty, locked, or none answers."));
+    form_text(f, N_("Empty or locked"));
     form_group(f, 0);
     form_full_width(f);
     KL.search = sx_entry_new(win, "", _("Find… (a part of the name)"));

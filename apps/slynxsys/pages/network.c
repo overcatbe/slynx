@@ -659,8 +659,7 @@ static void build(SysForm *f)
     form_tab(f, TAB_CONN);
 
     form_group(f, G_NONM);
-    form_text(f, N_("NetworkManager isn't running, or doesn't answer. slynx uses it for the network "
-                 "(/etc/rc.d/rc.networkmanager on Slackware)."));
+    form_text(f, N_("NetworkManager not running (/etc/rc.d/rc.networkmanager)"));
 
     form_group(f, G_NM);
     form_heading(f, N_("Wi-Fi"));
@@ -678,8 +677,7 @@ static void build(SysForm *f)
     form_text(f, N_("No Wi-Fi here."));
 
     form_group(f, G_HIDDEN);
-    form_text(f, N_("A network that doesn't show its name: type it exactly (capitals count). "
-                 "No password: an open network."));
+    form_text(f, N_("Exact name. No password: open"));
     P.h_name = sx_entry_new(win, "", _("the network's name"));
     sx_entry_chars(P.h_name, 28);
     form_row(f, N_("Name"), P.h_name);
@@ -744,8 +742,7 @@ static void build(SysForm *f)
     sx_widget_on_change(P.ovpn_go, on_import, NULL);
     SxWidget *imp[] = { P.ovpn, P.ovpn_go };
     form_line(f, NULL, imp, 2);
-    form_text(f, N_("A VPN's password (or its certificate key's) comes from slynx-keyring, NetworkManager's "
-                 "agent: asked for once in a window, then kept if you say so."));
+    form_text(f, N_("VPN passwords: slynx-keyring"));
     form_group(f, G_NM);
     form_heading(f, N_("Devices"));
     for (int k = 0; k < NET_MAX_DEV; k++) {
@@ -760,9 +757,6 @@ static void build(SysForm *f)
     }
     form_group(f, G_NM);
     form_gap(f);
-    form_text(f, N_("NetworkManager keeps the networks you connect to and their passwords; it reconnects "
-                 "by itself. Whether you may change the network is its decision (polkit); when it says "
-                 "no, its reason shows at the bottom."));
     form_group(f, 0);
 
     form_column(f, 0);

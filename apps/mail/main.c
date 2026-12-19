@@ -3375,12 +3375,10 @@ int main(int argc, char **argv)
     sx_widget_tip(M.b_forward, _("Ctrl+L"));
     M.b_html = sx_button_new(M.win, _("Private HTML"), SX_BUTTON_NORMAL);
     sx_widget_on_change(M.b_html, on_html, NULL);
-    sx_widget_tip(M.b_html, _("The mail as its sender made it, in a locked browser window: no JavaScript, "
-                              "nothing loaded from the web"));
+    sx_widget_tip(M.b_html, _("HTML, no JavaScript, nothing remote"));
     M.b_html_full = sx_button_new(M.win, _("HTML full"), SX_BUTTON_NORMAL);
     sx_widget_on_change(M.b_html_full, on_html, (void *) 1);
-    sx_widget_tip(M.b_html_full, _("The same, with its pictures from the web (only pictures, still no JavaScript): "
-                                   "the sender learns you opened it"));
+    sx_widget_tip(M.b_html_full, _("HTML + remote images (sender can see it)"));
     M.b_refresh = sx_button_new(M.win, _("Sync now"), SX_BUTTON_NORMAL);
     sx_widget_on_change(M.b_refresh, on_refresh, NULL);
     sx_widget_tip(M.b_refresh, _("Fetch new mail now (F5)"));
@@ -3399,7 +3397,7 @@ int main(int argc, char **argv)
     M.subject = sx_label_new(M.win, "", SX_LABEL_HEADING);
     M.chips = sx_chips_new(M.win);
     sx_widget_on_change(M.chips, on_chip, NULL);
-    sx_widget_tip(M.chips, _("Its tags (its sender's groups): a click shows all mail with that tag"));
+    sx_widget_tip(M.chips, _("Show mail with this tag"));
     M.head = sx_textbox_new(M.win, "", 3);
     sx_textbox_readonly(M.head, 1);
     sx_textbox_wrap(M.head, 1);

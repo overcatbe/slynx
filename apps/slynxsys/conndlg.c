@@ -157,8 +157,7 @@ static void ip4_build(ConnDlg *cd, SysForm *f, SxWindow *win)
     sx_entry_chars(cd->dns, 40);
     form_row(f, N_("DNS"), cd->dns);
     form_gap(f);
-    form_text(f, N_("Saving a connection that is up connects it again at once, so it takes effect (the "
-                 "network is gone for a moment)."));
+    form_text(f, N_("Saving reconnects"));
 }
 
 /* ---- a VPN ---- */
@@ -360,15 +359,12 @@ static void vpn_build(ConnDlg *cd, SysForm *f, SxWindow *win)
         form_group(f, 0);
     }
     form_heading(f, N_("Routing"));
-    cd->own = sx_check_new(win, _("Only for its own network"), 0);
+    cd->own = sx_check_new(win, _("Split tunnel"), 0);
     sx_widget_on_change(cd->own, on_own, cd);
     form_row(f, NULL, cd->own);
-    form_text(f, N_("Ticked: only what belongs to the VPN's network goes through it; the rest of the internet "
-                 "the usual way. Not ticked: everything goes through the VPN."));
+    form_text(f, N_("On: only the VPN's network. Off: everything"));
     form_heading(f, N_("All options"));
-    form_text(f, cd->ovpn ? N_("Every setting as \"key = value\", one per line: the ones above and any other "
-                               "the OpenVPN plugin knows. What you change here shows above, and the other way round.")
-                          : N_("Every setting of this VPN as \"key = value\", one per line."));
+    form_text(f, N_("key = value, one per line"));
     cd->all = sx_textbox_new(win, "", 10);
     sx_widget_on_change(cd->all, on_all, cd);
     form_wide(f, cd->all);

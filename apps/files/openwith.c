@@ -243,7 +243,7 @@ SxMenu *setdefault_menu(SxApp *app, const char *path)
         sx_menu_add(sub, l, set_default, for_it[i]);
     }
     if (!n)
-        sx_menu_add(sub, _("No program says it opens these"), NULL, NULL);
+        sx_menu_add(sub, _("No matching program"), NULL, NULL);
     free(for_it);
     return sub;
 }

@@ -247,8 +247,7 @@ static void build(SysForm *f)
     P.busy = J.pid != 0;
     form_full_width(f);
     form_group(f, G_NONE);
-    form_text(f, N_("No extensions found (Chromium, Google Chrome, Brave, Vivaldi, Firefox, LibreWolf, Waterfox and "
-                    "Thunderbird are looked at)."));
+    form_text(f, N_("No extensions found"));
     form_group(f, 0);
     P.search = sx_entry_new(win, "", _("Find… (a name, a browser, \"system\")"));
     sx_entry_search(P.search, 1);

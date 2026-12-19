@@ -2656,8 +2656,8 @@ static void clean_open(int r)
     CL.w->on_destroy = cl_gone;
     snprintf(t, sizeof t, "%.100s", TL.rows[r].name);
     CL.title = sx_label_new(CL.w, t, SX_LABEL_BOLD);
-    static const char *const TXT[3] = { N_("Hum: rumble and mains hum (50 Hz)"), N_("Noise: steady hiss, fans"),
-                                        N_("Level: loud and quiet speech evened out") };
+    static const char *const TXT[3] = { N_("Hum (50 Hz)"), N_("Noise: steady hiss, fans"),
+                                        N_("Level speech") };
     for (int i = 0; i < 3; i++) {
         CL.chk[i] = sx_check_new(CL.w, _(TXT[i]), (TL.rows[r].clean & CLEAN_BIT[i]) != 0);
         sx_widget_on_change(CL.chk[i], cl_toggle, (void *) (intptr_t) i);
@@ -3063,8 +3063,7 @@ static void tone_open(int r)
         TN.b_listen = sx_button_new(TN.w, _("▶ Listen"), SX_BUTTON_NORMAL);
         sx_widget_tip(TN.b_listen, _("Only this track, from the playhead, with this line"));
         sx_widget_on_change(TN.b_listen, tn_listen, NULL);
-        TN.hint = sx_label_new(TN.w, _("Click the line and pull. Double click: the point away. Its ends cut the lows "
-                                       "and the highs."), SX_LABEL_DIM);
+        TN.hint = sx_label_new(TN.w, _("Click adds a point, double click removes it"), SX_LABEL_DIM);
         TN.b_close = sx_button_new(TN.w, _("Close"), SX_BUTTON_ACCENT);
         sx_widget_on_change(TN.b_close, tn_close, NULL);
         TN.w->layout = tn_layout;
@@ -3947,7 +3946,7 @@ static void on_export(SxWidget *w, void *d)
             snprintf(name, sizeof name, "%s %d", _("Export"), i);
     }
     X.name = sx_entry_new(X.w, name, NULL);
-    X.loud = sx_check_new(X.w, _("Even loudness (-14 LUFS, like YouTube)"),
+    X.loud = sx_check_new(X.w, _("Normalise (-14 LUFS)"),
                           sx_setting_int("media", "export-loud", 0, 0, 1));
     X.status = sx_label_new(X.w, "", SX_LABEL_DIM);
     X.b_cancel = sx_button_new(X.w, _("Cancel"), SX_BUTTON_NORMAL);
@@ -4101,7 +4100,7 @@ void edit_init(SxApp *app, SxWindow *win)
     E.grip_h = keep(sx_grip_new(win, 0));
     sx_grip_on_drag(E.grip_h, grip_drag, &E);
     sx_grip_on_double(E.grip_h, grip_double, &E);
-    sx_widget_tip(E.grip_h, _("Drag: more room for the preview or the timeline. Double click: as it was"));
+    sx_widget_tip(E.grip_h, _("Drag to resize, double click resets"));
     E.pv = calloc(1, sizeof *E.pv);
     E.pv->base.cls = &PREVIEW;
     sx_window_add(win, &E.pv->base);
@@ -4126,11 +4125,10 @@ void edit_init(SxApp *app, SxWindow *win)
         fmts[i] = tl_format_name(i);
     E.fmt = keep(sx_dropdown_new(win, fmts, N_FMT, 0));
     sx_widget_on_change(E.fmt, on_format, NULL);
-    sx_widget_tip(E.fmt, _("The finished picture's shape; place each picture in the preview: drag it, the wheel "
-                           "makes it bigger or smaller, a double click puts it back (Shift: its whole row)"));
+    sx_widget_tip(E.fmt, _("Picture format"));
     E.b_export = keep(sx_button_new(win, _("Stop export"), SX_BUTTON_ACCENT));   /* its widest */
     sx_widget_on_change(E.b_export, on_export, NULL);
-    sx_widget_tip(E.b_export, _("The finished video or sound into the project: its format, size and name first"));
+    sx_widget_tip(E.b_export, _("Export to the project's folder"));
     E.tl = calloc(1, sizeof *E.tl);
     E.tl->base.cls = &TIMELINE;
     sx_window_add(win, &E.tl->base);

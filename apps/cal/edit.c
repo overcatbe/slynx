@@ -460,7 +460,7 @@ void edit_open(SxApp *a, SxWindow *parent, int list, const char *uid, long day)
     rep_names[4] = _("Every year");
     rep_names[5] = _("As in the file (shown once)");
     E.repeat = sx_dropdown_new(E.win, rep_names, E.odd ? 6 : 5, E.odd ? 5 : e ? e->freq : REP_NONE);
-    E.count = sx_check_new(E.win, _("Count the years (birthdays, anniversaries): “Anna (36)”"), e && e->count_years);
+    E.count = sx_check_new(E.win, _("Show age: “Anna (36)”"), e && e->count_years);
     E.note = sx_textbox_new(E.win, e && e->note ? e->note : "", 3);
     sx_textbox_wrap(E.note, 1);
     sx_textbox_links(E.note, 1);

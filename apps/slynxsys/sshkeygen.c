@@ -497,7 +497,7 @@ static const KeyType TYPES[] = {
 
 static const char *const FORMATS[] = { N_("OpenSSH (the default)"), N_("PEM"), N_("PKCS8") };
 static const char *const FORMAT_ARG[] = { NULL, "PEM", "PKCS8" };
-static const char *const LIFETIMES[] = { N_("Until you log out"), N_("For an hour"), N_("For 8 hours"), N_("For a day") };
+static const char *const LIFETIMES[] = { N_("Until logout"), N_("For an hour"), N_("For 8 hours"), N_("For a day") };
 static const char *const LIFETIME_ARG[] = { NULL, "3600", "28800", "86400" };
 
 typedef struct {
@@ -856,8 +856,7 @@ void sshkey_new_open(void (*done)(const char *pub))
     n->about = sx_para_new(win, "", SX_LABEL_DIM);
     form_wide(f, n->about);
     if (!sk)
-        form_text(f, _("A security key (YubiKey, Nitrokey, SoloKey …) plugged in: its two types show here too "
-                       "(close this window and open it again)."));
+        form_text(f, _("Plug it in, reopen this window"));
     form_group(f, G_SIZE);
     n->size = sx_dropdown_new(win, RSA_SIZES, 3, 0);
     form_row(f, N_("Size (bits)"), n->size);
@@ -889,13 +888,12 @@ void sshkey_new_open(void (*done)(const char *pub))
     n->again = sx_entry_new(win, "", "");
     sx_entry_secret(n->again, 1);
     form_row(f, N_("Again"), n->again);
-    form_text(f, _("With a passphrase, a copy of the file is no use to anyone without it. Without one, whoever "
-                   "gets the file can use the key."));
+    form_text(f, _("Without one, anyone with the file can use it"));
     form_group(f, G_FMT);
     n->format = sx_dropdown_new(win, FORMATS, 3, 0);
     sx_widget_on_change(n->format, new_on_format, NULL);
     form_row(f, N_("Format"), n->format);
-    form_text(f, _("PEM and PKCS8: only for old tools that can't read OpenSSH's own format."));
+    form_text(f, _("PEM, PKCS8: for old tools"));
     form_group(f, G_ROUNDS);
     n->rounds = sx_entry_new(win, "16", "");
     sx_entry_spin(n->rounds, 1, 1000);
@@ -907,12 +905,11 @@ void sshkey_new_open(void (*done)(const char *pub))
 
     form_group(f, G_SK);
     form_heading(f, N_("Security key"));
-    n->resident = sx_check_new(win, _("Keep it on the security key (resident): take the key to another computer "
-                                      "and get it back with ssh-keygen -K"), 0);
+    n->resident = sx_check_new(win, _("Resident key (ssh-keygen -K restores it)"), 0);
     form_wide(f, n->resident);
-    n->verify = sx_check_new(win, _("Ask for the security key's PIN at every login (verify-required)"), 0);
+    n->verify = sx_check_new(win, _("PIN at every login"), 0);
     form_wide(f, n->verify);
-    n->notouch = sx_check_new(win, _("No touch needed to log in (no-touch-required; the server has to allow it)"), 0);
+    n->notouch = sx_check_new(win, _("No touch (server must allow it)"), 0);
     form_wide(f, n->notouch);
     n->app = sx_entry_new(win, "", _("ssh: (the default), or ssh:something"));
     sx_entry_chars(n->app, 30);
@@ -925,9 +922,9 @@ void sshkey_new_open(void (*done)(const char *pub))
     form_row(f, N_("PIN"), n->pin);
 
     form_group(f, 0);
-    form_heading(f, N_("After making it"));
+    form_heading(f, N_("Afterwards"));
     if (agent_there()) {
-        n->agent = sx_check_new(win, _("Add it to the agent (ssh-agent): no passphrase to type until then"), 0);
+        n->agent = sx_check_new(win, _("Add to ssh-agent"), 0);
         form_wide(f, n->agent);
         n->lifetime = sx_dropdown_new(win, LIFETIMES, 4, 0);
         form_row(f, N_("In the agent"), n->lifetime);

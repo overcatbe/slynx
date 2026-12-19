@@ -382,8 +382,7 @@ static void build(SysForm *f)
     P.boot = sx_toggle_new(win, _("Also at boot"), 0);
     sx_widget_on_change(P.boot, on_boot, NULL);
     form_row(f, NULL, P.boot);
-    form_text(f, N_("A battery lasts longest between about 20 and 80 %: kept at 100 % on the charger for days, "
-                 "and warm, it ages fastest; emptying it often doesn't help."));
+    form_text(f, N_("20 to 80 % ages slowest"));
 
     form_group(f, G_LIGHT);
     form_heading(f, N_("Screen"));
@@ -405,7 +404,7 @@ static void build(SysForm *f)
         form_heading(f, WHERE[k]);
         if (k == 0) {
             form_group(f, G_NOBAT);
-            form_heading(f, N_("When it's left alone"));
+            form_heading(f, N_("Idle"));
         }
         form_group(f, k == 0 ? 0 : G_BAT);
         P.saver[k] = dropdown(win, P.min_names, N_MIN);     /* what it shows: Programs → slynxsaver */
@@ -434,19 +433,16 @@ static void build(SysForm *f)
     P.button = dropdown(win, BTN, 3);
     form_row(f, N_("Power button"), P.button);
     form_group(f, G_ACPID);
-    form_text(f, N_("acpid shuts the computer down on the power key by itself (Slackware's /etc/acpi/acpi_handler.sh), "
-                 "so this setting can't work, and a laptop that presses its own power key when it wakes shuts "
-                 "down after every sleep. To leave the key to slynx, as root, in acpi_handler.sh: the line "
-                 "\"power) /sbin/init 0\" becomes \"power) logger power key\"; then /etc/rc.d/rc.acpid restart."));
+    form_text(f, N_("acpid takes the power key. Fix in /etc/acpi/acpi_handler.sh: \"power) /sbin/init 0\" → \"power) logger power key\", then /etc/rc.d/rc.acpid restart"));
     form_group(f, G_BAT);               /* the battery's warnings: a laptop's only */
     static const char *const WARN_N[] = { "5 %", "10 %", "15 %", "20 %", "25 %" };
     P.warn = dropdown(win, WARN_N, 5);
     form_row(f, N_("Battery low: a warning at"), P.warn);
     static const char *const LOW_N[] = { N_("never"), "2 %", "3 %", "5 %", "10 %" };
     P.low = dropdown(win, LOW_N, 5);
-    form_row(f, N_("Sleep by itself at"), P.low);
+    form_row(f, N_("Sleep at"), P.low);
     form_group(f, 0);                   /* locking before a sleep: desktops too */
-    P.lock_sleep = sx_check_new(win, _("Lock the screen before every sleep"), 1);
+    P.lock_sleep = sx_check_new(win, _("Lock before sleep"), 1);
     sx_widget_on_change(P.lock_sleep, on_change, NULL);
     form_row(f, NULL, P.lock_sleep);
     form_group(f, 0);

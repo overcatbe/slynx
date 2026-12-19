@@ -480,7 +480,7 @@ void share_export_open(const Persona *src)
     SysForm *f = sys_dialog_form(E.d);
     SxWindow *win = form_window(f);
     form_full_width(f);
-    form_heading(f, N_("What goes with it"));
+    form_heading(f, N_("Include"));
     SxWidget *always = sx_toggle_new(win, _("Prompt and settings"), 1);
     sx_widget_disable(always, 1);       /* always: it's the persona */
     form_wide(f, always);

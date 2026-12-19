@@ -1431,8 +1431,7 @@ static void import_window(void)
     static const char *const NONE[] = { "" };
     I.found = sx_list_new(I.win, NONE, 0, -1);
     sx_widget_on_change(I.found, found_picked, NULL);
-    I.summary = sx_label_new(I.win, _("Paste the text on the left (from a web page the italics come along), or take a "
-                                      "file: HTML (an AO3 download, a saved page), PDF, Markdown or plain text."), SX_LABEL_DIM);
+    I.summary = sx_label_new(I.win, _("Paste text, or open HTML, PDF, Markdown, plain text"), SX_LABEL_DIM);
     WrProject *p = project();
     I.new_radio = sx_radio_new(I.win, _("New project:"), 1, p == NULL);
     I.name = sx_entry_new(I.win, "", "");

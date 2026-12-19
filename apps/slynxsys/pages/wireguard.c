@@ -329,7 +329,7 @@ static void open_new(void)
     SxWidget *e[] = { n->name, n->addr, n->port, n->peer, n->endpoint, n->allowed };
     for (int i = 0; i < 6; i++)
         sx_entry_chars(e[i], 44);
-    n->keepalive = sx_check_new(win, _("Keep it alive (for this side behind a router)"), 1);
+    n->keepalive = sx_check_new(win, _("Keepalive (behind a router)"), 1);
     form_row(f, N_("Name"), n->name);
     form_row(f, N_("Address"), n->addr);
     form_row(f, N_("Listen port"), n->port);
@@ -400,9 +400,7 @@ static void build(SysForm *f)
     form_full_width(f);
     form_group(f, G_NONE);
     form_heading(f, N_("such empty"));
-    form_text(f, N_("Tunnels to your other machines, with WireGuard. Their settings are in /etc/wireguard, which "
-                 "only root may read: Find tunnels looks there once (the password is asked) and remembers "
-                 "their names. Create new makes a tunnel, keys and all."));
+    form_text(f, N_("Find tunnels needs root's password"));
     P.find2 = sx_button_new(win, _("Find tunnels"), SX_BUTTON_NORMAL);
     P.create = sx_button_new(win, _("Create new"), SX_BUTTON_ACCENT);
     sx_widget_on_change(P.find2, on_button, NULL);

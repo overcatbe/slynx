@@ -2141,7 +2141,7 @@ int main(int argc, char **argv)
     W.listen = button(_("Listen"), on_listen, NULL, SX_BUTTON_NORMAL);
     W.keep = button(_("Save"), on_keep, NULL, SX_BUTTON_NORMAL);
     W.save_as = button(_("Save as…"), on_save_as, NULL, SX_BUTTON_NORMAL);
-    sx_widget_tip(W.save_as, _("A new voice, yours or a persona's: the clip, its words and this table"));
+    sx_widget_tip(W.save_as, _("New voice"));
     const char *vname[] = { _("Voice") };
     W.vmenu = sx_dropdown_new(W.win, vname, 1, 0);
     sx_dropdown_use_menu(W.vmenu, vmenu_make, NULL);
@@ -2150,20 +2150,20 @@ int main(int argc, char **argv)
     W.seed = sx_entry_new(W.win, "", _("new each time"));
     sx_entry_digits(W.seed, 1);
     W.keep_seed = button(_("Keep this seed"), on_keep_seed, NULL, SX_BUTTON_NORMAL);
-    W.what_seed = sx_label_new(W.win, _("The dice: same number, same take; empty: new each time"), SX_LABEL_SMALL);
+    W.what_seed = sx_label_new(W.win, _("Empty: random"), SX_LABEL_SMALL);
     W.l_fine = label(_("Fine detail"));
     const char *fine[] = { _("sampled"), _("safest") };
     W.fine = sx_dropdown_new(W.win, fine, 2, 0);
-    W.what_fine = sx_label_new(W.win, _("Sampled: colour varies, like Fish; safest: flat"), SX_LABEL_SMALL);
+    W.what_fine = sx_label_new(W.win, _("Sampled: varied, safest: flat"), SX_LABEL_SMALL);
     W.l_denoise = label(_("Denoise"));
     const char *dnv[] = { _("off"), _("light"), _("strong") };
     W.denoise = sx_dropdown_new(W.win, dnv, 3, 0);
-    W.what_denoise = sx_label_new(W.win, _("Hiss or hum out of the finished sound; strong can sound thin"),
+    W.what_denoise = sx_label_new(W.win, _("Removes hiss, hum"),
                                   SX_LABEL_SMALL);
     W.l_how = label(_("How"));
     const char *how[] = { _("carry on"), _("all at once"), _("in pieces") };
     W.how = sx_dropdown_new(W.win, how, 3, 0);
-    W.what_how = sx_label_new(W.win, _("Carry on: pieces that each hear the one before"),
+    W.what_how = sx_label_new(W.win, _("Carry on: continuous"),
                               SX_LABEL_SMALL);
     W.l_row[0] = sx_label_new(W.win, "", SX_LABEL_BOLD);      /* its name: find_model */
     W.l_row[1] = sx_label_new(W.win, _("The sound afterwards"), SX_LABEL_BOLD);
@@ -2185,7 +2185,7 @@ int main(int argc, char **argv)
     W.text = sx_textbox_new(W.win, "", 8);
     sx_textbox_wrap(W.text, 1);
     W.tags_btn = button(_("Tags…"), tags_open, NULL, SX_BUTTON_NORMAL);
-    sx_widget_tip(W.tags_btn, _("Moods, speaking, sounds, pauses: a window of their own, a click puts one in"));
+    sx_widget_tip(W.tags_btn, _("Sound tags"));
 
     W.status = sx_label_new(W.win, "", SX_LABEL_DIM);
     W.save = button(_("Save sound…"), on_save, NULL, SX_BUTTON_NORMAL);

@@ -235,7 +235,7 @@ static void show_procs(void)
     }
     sx_list_set_items(P.list, P.row_ptr, P.n_shown, sel);
     static const char *const ICONS[2] = { "media-playback-stop", "action-unavailable" };
-    static const char *const TIPS[2] = { N_("End: asks it to stop (it may save first)"), N_("Kill: stops it at once") };
+    static const char *const TIPS[2] = { N_("End"), N_("Kill") };
     for (int k = 0; k < P.n_shown; k++)
         sx_list_row_actions(P.list, k, ICONS, TIPS, 2);
 }
@@ -420,9 +420,7 @@ static void build(SysForm *f)
     sx_list_on_action(P.list, on_action, NULL);
     sx_list_keep_place(P.list, 1);      /* refreshed every second: where you scrolled to stays */
     form_fill(f, P.list, 300, 0);
-    form_text(f, N_("Name, whose, CPU (of one core; a busy program can pass 100 %), memory, PID. On each row: ■ asks "
-                 "it to stop, so it can save first; ⊘ stops it at once. Another user's or the system's needs the "
-                 "root password."));
+    form_text(f, N_("■ ask to stop, ⊘ kill. 100 % = one core"));
 }
 
 const SysPage page_monitor = {

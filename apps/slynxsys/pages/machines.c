@@ -646,14 +646,9 @@ static void build(SysForm *f)
     P.picked = -1;
     form_full_width(f);
     form_show_apply(f, 0);
-    form_text(f, _("Other computers whose models, image servers, voices and web search slynx can use, e.g. a "
-                   "GPU box. They come from your ssh settings (~/.ssh/config). slynx reaches them with ssh and "
-                   "a key (never a password), starts things there and brings them here through an ssh tunnel, "
-                   "so nothing goes over the network unencrypted. The other machine needs AIcove or slynx, or a server "
-                   "that runs there by itself (llama-server, LM Studio, Ollama, Forge, SearXNG …): that one is used "
-                   "as it is, never started or stopped from here."));
+    form_text(f, _("Hosts from ~/.ssh/config, over ssh with a key"));
     P.head = sx_label_new(win, "", SX_LABEL_HEADING);
-    P.check = sx_button_new(win, _("Ask them all again"), SX_BUTTON_NORMAL);
+    P.check = sx_button_new(win, _("Refresh"), SX_BUTTON_NORMAL);
     P.add = sx_button_new(win, _("Add a machine…"), SX_BUTTON_ACCENT);
     sx_widget_on_change(P.check, on_check, NULL);
     sx_widget_on_change(P.add, on_add, NULL);

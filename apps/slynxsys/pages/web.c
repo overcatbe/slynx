@@ -596,8 +596,6 @@ static void build(SysForm *f)
     }
     form_group(f, G_NONE);
     form_heading(f, N_("such empty"));
-    form_text(f, N_("What serves web pages on this machine: Apache, nginx, or wwwdev, which runs local copies of "
-                 "your PHP sites without root and keeps them in step with the live server."));
     /* wwwdev: in your PATH, or in ~/bin */
     const char *path = getenv("PATH");
     char dirs[4096];

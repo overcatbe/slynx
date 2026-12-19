@@ -756,16 +756,14 @@ static void build(SysForm *f)
     form_line_left(f, &V.set_fold, 1);
     form_group(f, G_SET);
     form_setting_number(f, N_("Unused, locks after"), "vault", "lock-minutes", 1, 240, N_("minutes"), 5);
-    form_setting_number(f, N_("A copied password goes after"), "vault", "clip-seconds", 5, 600, N_("seconds"), 45);
+    form_setting_number(f, N_("Clear clipboard after"), "vault", "clip-seconds", 5, 600, N_("seconds"), 45);
     form_group(f, G_SET_OPEN);          /* these two only while the vault is open */
     SxWidget *rare[] = { button(win, _("Export…"), on_export), button(win, _("Change master password…"), on_change_pw) };
     form_line_left(f, rare, 2);
     form_group(f, 0);
 
     form_group(f, G_NONE);
-    form_text(f, N_("Your passwords, in one file only its master password opens (Argon2id, AES-256-GCM, the "
-                    "names sealed too). At least 12 characters, typed twice; write it down somewhere safe: "
-                    "nobody can get it back, slynx neither."));
+    form_text(f, N_("At least 12 characters. Nobody can recover it"));
     V.c_pw = sx_entry_new(win, "", _("master password"));
     sx_entry_secret(V.c_pw, 1);
     sx_entry_chars(V.c_pw, 30);

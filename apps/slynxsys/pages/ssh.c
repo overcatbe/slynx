@@ -491,12 +491,7 @@ static void show_login(void)
                             : !P.fw_on ? _("The firewall is off: everyone on the network can reach SSH.") : "");
     sx_widget_disable(P.who, !P.fw_there);
     sx_widget_disable(P.nets_now, !P.fw_there);
-    static const char *const SAY[] = {
-        N_("Only devices whose key is under “May log in here”."),
-        N_("A key, or your password: anyone who can reach SSH may try passwords."),
-        N_("A key, or your password together with the code from your phone."),
-    };
-    snprintf(s, sizeof s, "%s%s", _(SAY[how < 0 ? 0 : how]),
+    snprintf(s, sizeof s, "%s%s", how == 1 ? _("Open to password guessing") : "",
              !strcasecmp(srv("PermitRootLogin", "prohibit-password"), "yes")
                  ? _("  Root may log in with a password now: choose and Apply.") : "");
     sx_label_set(P.how_note, s);
@@ -826,18 +821,17 @@ static void code_new_done(SxApp *a, int code, const char *out, void *d)
                          600, 760, code_gone, NULL);
     SysForm *f = sys_dialog_form(C.d);
     SxWindow *win = form_window(f);
-    form_text(f, _("1. In your authenticator app (Google Authenticator, Aegis, FreeOTP, 2FAS …) add an account and scan this:"));
+    form_text(f, _("1. Scan with your authenticator app"));
     SxWidget *qr = qr_new(win, uri);
     if (qr)
         form_tall(f, qr, 0);
     char s[400];
     snprintf(s, sizeof s, _("Can't scan it? Type this key into the app instead (time-based): %s"), grouped);
     form_text(f, s);
-    form_text(f, _("2. Write these rescue codes down and keep them away from the phone. Each works once, in place of a "
-                   "phone code (a lost phone, a flat battery):"));
+    form_text(f, _("2. Write down the rescue codes, each works once"));
     SxWidget *rc = sx_label_new(win, codes, SX_LABEL_NORMAL);
     form_wide(f, rc);
-    form_text(f, _("3. Type the code the app shows now:"));
+    form_text(f, _("3. Code from the app"));
     C.entry = sx_entry_new(win, "", _("6 digits"));
     form_wide(f, C.entry);
     sys_dialog_button(C.d, _("Cancel"), SX_BUTTON_NORMAL, on_cancel);
@@ -1061,9 +1055,8 @@ static void build(SysForm *f)
     form_line_left(f, gr, 2);
 
     form_heading(f, N_("The agent"));
-    form_text(f, _("ssh-agent keeps your unlocked keys while you're logged in: you type a key's passphrase once, "
-                   "not at every connection. Only worth it for keys with a passphrase."));
-    P.agent_on = sx_toggle_new(win, _("Start ssh-agent when you log in"), 0);
+    form_text(f, _("Passphrase once per login"));
+    P.agent_on = sx_toggle_new(win, _("Start ssh-agent at login"), 0);
     sx_widget_on_change(P.agent_on, on_agent_on, NULL);
     form_wide(f, P.agent_on);
     P.agent_add = sx_toggle_new(win, _("Add keys to it on first use"), 0);
@@ -1093,7 +1086,7 @@ static void build(SysForm *f)
     }
     P.who = sx_dropdown_new(win, WHO_NAMES, 3, 0);
     sx_widget_on_change(P.who, on_login_change, NULL);
-    form_row(f, N_("Who can reach it"), P.who);
+    form_row(f, N_("Access"), P.who);
     P.nets = sx_para_new(win, "", SX_LABEL_DIM);     /* its own line: the list can be long (IPv6) */
     form_wide(f, P.nets);
     P.nets_now = sx_button_new(win, _("Use the network I'm on now"), SX_BUTTON_NORMAL);
@@ -1124,7 +1117,7 @@ static void build(SysForm *f)
 
     form_heading(f, N_("A new device"));
     P.newdev_state = sx_para_new(win, "", SX_LABEL_DIM);
-    P.newdev = sx_button_new(win, _("Let a new device in (10 minutes)"), SX_BUTTON_NORMAL);
+    P.newdev = sx_button_new(win, _("Allow a new device (10 min)"), SX_BUTTON_NORMAL);
     P.newdev_done = sx_button_new(win, _("Done"), SX_BUTTON_NORMAL);
     sx_widget_on_change(P.newdev, on_newdev, NULL);
     sx_widget_on_change(P.newdev_done, on_newdev_done, NULL);

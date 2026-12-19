@@ -18,7 +18,7 @@ typedef struct {
     char button_label[TOOL_BUTTONS][48], button_cmd[TOOL_BUTTONS][512];
     int n_buttons;
     char not_with[256];             /* other tools stopped before this one starts */
-    int stop_all;                   /* Stop all stops it too (stop_everything: yes) */
+    int stop_all;                   /* Include in Stop all (stop_everything: yes) */
     int not_with_model;             /* never on together with a model loaded here (not_with_model: yes) */
     char extra[2048];               /* lines we don't know: kept as they are */
     char remote[64];                /* another machine's helper (remote.c): started there, a tunnel here */

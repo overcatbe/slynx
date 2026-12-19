@@ -264,8 +264,7 @@ void tool_window_open(const Tool *t, const Tool *all, int n, void (*done)(void))
     form_group(f, 0);
 
     form_heading(f, N_("Starting and stopping"));
-    form_text(f, _("Commands for the shell (sh -c), run in the folder below. A start command with no stop "
-                   "command is kept running by slynx: Stop ends it, Log shows what it says."));
+    form_text(f, _("Run with sh -c. No stop command: slynx keeps it running"));
     w->start = sx_entry_new(win, t ? t->start : "", _("e.g. python3 -m http.server 8000"));
     sx_entry_chars(w->start, 44);
     command_line(f, N_("Start"), w->start);
@@ -282,23 +281,21 @@ void tool_window_open(const Tool *t, const Tool *all, int n, void (*done)(void))
     w->address = sx_entry_new(win, t ? t->address : "", _("http://localhost:8000, or host:port (Open, and whether it runs)"));
     sx_entry_chars(w->address, 52);
     form_row(f, N_("Address"), w->address);
-    w->terminal = sx_check_new(win, _("Start and stop in a terminal window (for sudo, or when it asks something)"),
+    w->terminal = sx_check_new(win, _("Run in a terminal"),
                                t && t->terminal);
     form_wide(f, w->terminal);
     w->not_with = sx_entry_new(win, t ? t->not_with : "", _("file names of other tools, with commas"));
     sx_entry_chars(w->not_with, 52);
     form_row(f, N_("Stop first"), w->not_with);
-    w->stop_all = sx_check_new(win, _("Stop all stops it too"), t && t->stop_all);
+    w->stop_all = sx_check_new(win, _("Include in Stop all"), t && t->stop_all);
     form_wide(f, w->stop_all);
-    w->not_with_model = sx_check_new(win, _("Always take turns with the chat model, whatever AI → Defaults says: "
-                                            "starting it stops the model, loading the model stops it"),
+    w->not_with_model = sx_check_new(win, _("Never together with the chat model"),
                                      t && t->not_with_model);
     form_wide(f, w->not_with_model);
-    form_text(f, _("Those are stopped before this one starts (two that want the same port or the GPU)."));
+    form_text(f, _("Stopped before this one starts"));
 
     form_heading(f, N_("Actions"));
-    form_text(f, _("Buttons of its own on its row (Logs, Deploy, Back up …): each runs its command in a terminal "
-                   "window."));
+    form_text(f, _("Each runs in a terminal"));
     for (int b = 0; b < TOOL_BUTTONS; b++) {
         int have = t && b < t->n_buttons;
         w->label[b] = sx_entry_new(win, have ? t->button_label[b] : "", _("its button"));

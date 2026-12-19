@@ -1229,8 +1229,7 @@ void talk_init(SxApp *app, SxWindow *win, const TalkHost *host)
     T.run = sx_button_new(win, _("Run"), SX_BUTTON_NORMAL);
     sx_widget_on_change(T.run, run_clicked, NULL);
     T.tdir = sx_button_new(win, "…", SX_BUTTON_NORMAL);
-    sx_widget_tip(T.tdir, _("The templates' folder: one text file each (name:, on: chat|passage|review, style:, "
-                            "an empty line, the prompt)"));
+    sx_widget_tip(T.tdir, _("Templates folder"));
     sx_widget_on_change(T.tdir, tdir_clicked, NULL);
     tmpl_load();
     T.view = chat_new(win, _("Talk about this chapter."));

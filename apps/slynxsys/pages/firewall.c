@@ -298,7 +298,7 @@ static void build(SysForm *f)
     form_wide(f, P.also);
     form_column(f, 1);
     form_heading(f, N_("Settings"));
-    P.on = sx_check_new(win, _("On, also at every boot: only what's allowed comes in"), 0);
+    P.on = sx_check_new(win, _("On, at every boot"), 0);
     P.ping = sx_check_new(win, _("Answer pings"), 1);
     SxWidget *checks[] = { P.on, P.ping };
     for (int i = 0; i < 2; i++) {

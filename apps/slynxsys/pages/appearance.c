@@ -412,7 +412,7 @@ static void build_monitors(SysForm *f, SxWindow *win)
     int on = sx_setting_bool("wm", "monitor-pictures", 0);
     if (MONS.n < 2 && !on)
         return;
-    MONS.own = sx_check_new(win, _("A picture per monitor (this computer, saved at once)"), on);
+    MONS.own = sx_check_new(win, _("Per monitor"), on);
     sx_widget_on_change(MONS.own, on_mon_own, NULL);
     form_line(f, NULL, &MONS.own, 1);
     form_group(f, G_MONS);
@@ -1674,10 +1674,8 @@ static void build_saved(SysForm *f)
     sx_widget_on_change(imp, on_import, NULL);
     form_column(f, FORM_TOP);
     form_line_left(f, &imp, 1);
-    form_text(f, N_("Import…: a theme file someone shared (its picture beside it comes along). Export…: a theme "
-                 "and its picture into a folder, to share."));
     if (!SAVED.n)
-        form_text(f, N_("No saved themes yet: on the Edit tab, give it a name and click Save."));
+        form_text(f, N_("Empty"));
     const char *current = sx_theme_get("theme-name");
     /* two columns, left and right in turn: its name and buttons on top, the preview under */
     for (int i = 0; i < SAVED.n; i++) {
@@ -1804,19 +1802,17 @@ static void build_screen(SysForm *f)
     sx_widget_on_change(bar, on_bar_page, NULL);
     form_line_left(f, &bar, 1);
     form_heading(f, N_("Windows"));
-    SNAP = sx_toggle_new(win, _("Snap: a window let go at the left or right edge takes that half, at the top all"),
+    SNAP = sx_toggle_new(win, _("Edge snapping"),
                          sx_setting_bool("touch", "snap", 0));
     sx_widget_on_change(SNAP, on_snap, NULL);
     form_line_left(f, &SNAP, 1);
     form_heading(f, N_("Fullscreen"));
-    FS_DIRECT = sx_toggle_new(win, _("Games draw straight to the screen"),
+    FS_DIRECT = sx_toggle_new(win, _("Bypass compositor in fullscreen"),
                               sx_setting_bool("wm", "fullscreen-direct", sx_theme_bool("fullscreen-direct", 1)));
     sx_widget_on_change(FS_DIRECT, on_fullscreen, NULL);
     form_line_left(f, &FS_DIRECT, 1);
-    form_text(f, N_("The compositor stands aside while a game (or a video) is fullscreen: no extra frame of "
-                 "delay, its own frame rate, FreeSync where the screen has it. Every other window stays "
-                 "composited."));
-    FS_MINIMISE = sx_toggle_new(win, _("Switching away minimises it"),
+    form_text(f, N_("Fullscreen: no compositing, less latency"));
+    FS_MINIMISE = sx_toggle_new(win, _("Minimise on focus loss"),
                                 sx_setting_bool("wm", "fullscreen-minimise", sx_theme_bool("fullscreen-minimise", 1)));
     sx_widget_on_change(FS_MINIMISE, on_fullscreen, NULL);
     form_line_left(f, &FS_MINIMISE, 1);
@@ -1824,26 +1820,25 @@ static void build_screen(SysForm *f)
     form_heading(f, N_("Frame rate limit"));
     int cap_major, cap_event, cap_error;   /* slynxcap, the Xorg module that does it: loaded in this Xorg? */
     int cap_loaded = XQueryExtension(win->app->dpy, "SLYNXCAP", &cap_major, &cap_event, &cap_error);
-    CAP_ON = sx_toggle_new(win, _("Limit how often windows draw"), sx_setting_bool("wm", "framecap", 0));
+    CAP_ON = sx_toggle_new(win, _("Limit frame rate"), sx_setting_bool("wm", "framecap", 0));
     sx_widget_on_change(CAP_ON, on_framecap, NULL);
     form_line_left(f, &CAP_ON, 1);
     CAP_FPS = sx_slider_new(win, 20, 144, sx_setting_int("wm", "framecap-fps", 60, 20, 144), _("/s"));
     sx_widget_on_change(CAP_FPS, on_framecap, NULL);
-    form_row(f, N_("The window you work in"), CAP_FPS);
+    form_row(f, N_("Active window"), CAP_FPS);
     CAP_BEHIND = sx_slider_new(win, 5, 60, sx_setting_int("wm", "framecap-behind", 20, 5, 60), _("/s"));
     sx_widget_on_change(CAP_BEHIND, on_framecap, NULL);
-    form_row(f, N_("Windows behind it"), CAP_BEHIND);
-    CAP_GAMES = sx_check_new(win, _("Games too (fullscreen, and the direct list)"), sx_setting_bool("wm", "framecap-games", 0));
+    form_row(f, N_("Background windows"), CAP_BEHIND);
+    CAP_GAMES = sx_check_new(win, _("Include games"), sx_setting_bool("wm", "framecap-games", 0));
     sx_widget_on_change(CAP_GAMES, on_framecap, NULL);
     form_line_left(f, &CAP_GAMES, 1);
     if (cap_loaded) {
-        form_text(f, N_("Programs wait for their turn before they draw, so the graphics chip and "
-                        "the processor stay cooler. Nothing is lost, only fewer pictures."));
+        form_text(f, N_("Less heat, fewer frames"));
     } else {                            /* without the module these do nothing: greyed, your values kept */
         SxWidget *cap[] = { CAP_ON, CAP_FPS, CAP_BEHIND, CAP_GAMES };
         for (size_t i = 0; i < sizeof cap / sizeof cap[0]; i++)
             sx_widget_disable(cap[i], 1);
-        form_text(f, N_("Needs slynxcap, a small, highly experimental Xorg module built for the Xorg that runs. It isn't loaded."));
+        form_text(f, N_("slynxcap (experimental Xorg module) not loaded"));
         SxWidget *go = sx_button_new(win, _("System → Frame rate limit"), SX_BUTTON_NORMAL);
         sx_widget_on_change(go, on_framecap_page, NULL);
         form_line_left(f, &go, 1);
@@ -1886,7 +1881,7 @@ static void build(SysForm *f)
     form_line_left(f, nl, 6);
     AUTHOR_FIELD = form_theme_text_field(f, "theme-author", N_("made by"));
     sx_entry_chars(AUTHOR_FIELD, 16);
-    ABOUT_FIELD = form_theme_text_field(f, "theme-about", N_("one line about it"));
+    ABOUT_FIELD = form_theme_text_field(f, "theme-about", N_("description"));
     sx_entry_chars(ABOUT_FIELD, 36);
     SxWidget *adice = sx_button_new(win, "", SX_BUTTON_NORMAL);   /* the line in words, another each time */
     sx_button_set_icon(adice, "media-playlist-shuffle", N_("A line about it, by chance"));
@@ -2025,10 +2020,7 @@ static void build(SysForm *f)
 
     form_theme_dropdown(f, N_("GTK theme"), "gtk-theme", GTK_VALUES, GTK_LABELS, gtk_themes());
     form_theme_toggle(f, N_("Render slynx icons for GTK"), "gtk-icons");
-    form_text(f, N_("GTK and Qt can't colour slynx's icons: they get a coloured copy (about 4 MB), made again "
-                    "whenever the theme is saved. To see it: close the programs and open them again. Krita and "
-                    "other KDE programs: their Settings → Theme → slynx. Firefox, Thunderbird and Electron "
-                    "programs (VS Code, Discord …) paint themselves and only take light or dark."));
+    form_text(f, N_("Restart programs. KDE: Settings → Theme → slynx"));
 
     /* Icons: a block of its own, on the left under the desktop */
     form_column(f, 0);
@@ -2076,8 +2068,6 @@ static void build(SysForm *f)
     form_heading(f, N_("Fonts"));
     form_theme_font(f, N_("Normal"), "font");
     form_theme_font(f, N_("Headings"), "font-heading");
-    form_text(f, N_("Small text (labels, hints) takes the normal font, a bit smaller. The terminal's font "
-                 "is on Desktop → Terminal."));
     {                                   /* the windows' title bars: text, buttons and icon grow together */
         static const char *const SIZES[] = { "normal", "bigger", "biggest" },
                                  *const SIZE_NAMES[] = { N_("Normal"), N_("Bigger"), N_("Biggest") };
@@ -2085,7 +2075,7 @@ static void build(SysForm *f)
         form_theme_choice(f, N_("Size"), "title-size", SIZES, SIZE_NAMES, 3);
     }
     form_column(f, 1);                  /* how it's drawn on the right */
-    form_heading(f, N_("How text is drawn"));
+    form_heading(f, N_("Rendering"));
     form_theme_check(f, NULL, N_("Smooth edges (antialiasing)"), "font-antialias");
     static const char *const HINT[] = { "none", "slight", "medium", "full" },
                              *const HINT_NAMES[] = { N_("None"), N_("Slight"), N_("Medium"), N_("Full") };
@@ -2093,10 +2083,7 @@ static void build(SysForm *f)
     static const char *const SUB[] = { "none", "rgb", "bgr", "vrgb", "vbgr" },
                              *const SUB_NAMES[] = { N_("None"), N_("RGB"), N_("BGR"), N_("Vertical RGB"), N_("Vertical BGR") };
     form_theme_choice(f, N_("Subpixel order"), "font-subpixel", SUB, SUB_NAMES, 5);
-    form_text(f, N_("pt sizes grow with the scale; px sizes stay exact, so bitmap fonts like Terminus stay "
-                 "crisp. Subpixel order: None draws grey edges, the others colour them for your screen's "
-                 "pixel layout. Every program follows (when it starts; GTK ones live): slynx hands it on "
-                 "through fontconfig, Xft, GTK's and Qt's settings."));
+    form_text(f, N_("pt scales, px stays exact (bitmap fonts)"));
 
     /* the screen */
     form_column(f, 0);
@@ -2112,20 +2099,15 @@ static void build(SysForm *f)
     form_column(f, 0);
     form_tab(f, TAB_TOUCH);
     form_heading(f, N_("Touch screen"));
-    form_setting_check(f, N_("Touch mode: bigger rows and buttons, for fingers"), "touch", "mode", 0);
+    form_setting_check(f, N_("Touch mode"), "touch", "mode", 0);
     form_setting_number(f, N_("Long-press"), "touch", "longpress", 200, 2000, N_("ms"), 500);
     {
         static const char *const CORNERS[] = { "bottom-right", "bottom-left" };
         static const char *const CORNER_NAMES[] = { N_("Bottom right"), N_("Bottom left") };
         form_setting_choice(f, N_("Handle"), "touch", "handle", CORNERS, CORNER_NAMES, 2, "bottom-right");
     }
-    form_setting_check(f, N_("Two-finger tap: a middle-click (open in a new window …)"), "touch", "twofinger", 1);
-    form_text(f, N_("A finger always works in slynx: a tap is a click, a swipe scrolls (and glides on), holding a "
-                 "finger still gives what a right-click gives, its menu, when you lift it; hold and move to "
-                 "drag. Long-press: how long a finger has to stay still for that. Touch mode makes every "
-                 "slynx program roomier, so fingers hit what they aim at; the mouse works as before. "
-                 "In touch mode a round handle sits in a bottom corner, over every window: tap it for "
-                 "slynxcontrol (what the Super key opens), hold it for slynxbar."));
+    form_setting_check(f, N_("Two-finger tap = middle click"), "touch", "twofinger", 1);
+    form_text(f, N_("Hold: menu. Hold + move: drag. Handle: tap slynxcontrol, hold slynxbar"));
 
     /* the language every slynx program speaks (lib/app.c: sx_language_init; po/) */
     form_column(f, 0);
@@ -2176,12 +2158,7 @@ static void build(SysForm *f)
         SxWidget *two[] = { more, imp };
         form_line_left(f, two, 2);
     }
-    form_text(f, N_("The locale: how dates, numbers, paper, units, money, phone numbers and addresses look, in "
-                 "every program of the session (from the next login). The language: what slynx says; the "
-                 "locale's if slynx speaks it, else English, or one you pick (Greece and English go together). "
-                 "Dates: only one thing on Linux holds both a format and its words, the dates; here you say in "
-                 "which language. More languages…: the fun ones (English, but funny), fetched from slynx's "
-                 "extras on GitHub. Import…: a .po or .mo someone gave you. Both checked, then yours."));
+    form_text(f, N_("From the next login. Import: .po, .mo"));
     form_tab(f, 0);
 }
 

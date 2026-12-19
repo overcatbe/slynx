@@ -595,12 +595,12 @@ static void tree_open(SxWidget *wd, void *d)
     if (root)
         t->root = sx_label_new(t->win, _("You are root: files of other users and of the system change too."),
                                SX_LABEL_BOLD);
-    t->note[0] = sx_label_new(t->win, _("The folder itself stays as it is (the ticks in Properties are for that)."),
+    t->note[0] = sx_label_new(t->win, _("Folder itself unchanged"),
                               SX_LABEL_DIM);
-    t->note[1] = sx_label_new(t->win, _("Links are not followed, other disks mounted inside are left alone."),
+    t->note[1] = sx_label_new(t->win, _("Links not followed, other disks skipped"),
                               SX_LABEL_DIM);
     if (!root)
-        t->note[2] = sx_label_new(t->win, _("What isn't yours is listed at the end."), SX_LABEL_DIM);
+        t->note[2] = sx_label_new(t->win, _("Not yours: listed at the end"), SX_LABEL_DIM);
     t->cancel = sx_button_new(t->win, _("Cancel"), SX_BUTTON_NORMAL);
     sx_widget_on_change(t->cancel, tree_cancel, t);
     t->change = sx_button_new(t->win, _("Change"), SX_BUTTON_DANGER);

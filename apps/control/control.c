@@ -1162,7 +1162,7 @@ int main(void)
     sx_widget_on_change(C.clip, on_clip, NULL);
     C.h_note = sx_label_new(C.win, _("MESSAGES"), SX_LABEL_SMALL);
     C.note = sx_para_new(C.win, "", SX_LABEL_DIM);
-    C.hints = sx_label_new(C.win, _("Super or Esc closes  ·  a tap on empty space too  ·  Tab moves, Enter chooses"),
+    C.hints = sx_label_new(C.win, _("Esc closes  ·  Tab moves  ·  Enter chooses"),
                            SX_LABEL_SMALL);
 
     conf_load(&C.conf);

@@ -511,7 +511,7 @@ static void build(SysForm *f)
         form_item(f, P.o_name[k], b, 2);
     }
     form_group(f, G_NOOWN);
-    form_text(f, N_("None yet. Your own start as another layout, and you change the keys you want."));
+    form_text(f, N_("Empty"));
     form_group(f, 0);
     P.o_new = sx_button_new(win, _("Create new"), SX_BUTTON_NORMAL);
     sx_widget_on_change(P.o_new, on_own, NULL);
@@ -540,19 +540,19 @@ static void build(SysForm *f)
     form_row(f, N_("Repeat after"), P.delay);
     P.rate = sx_slider_new(win, 5, 60, 25, "/s");
     form_row(f, N_("Repeat speed"), P.rate);
-    form_row(f, NULL, sx_entry_new(win, "", _("try it here: hold a key, ä ö ü …")));
+    form_row(f, NULL, sx_entry_new(win, "", _("try it here")));
 
     form_column(f, 0);
     form_tab(f, TAB_MOUSE);
     P.mspeed = sx_slider_new(win, -100, 100, 0, "");
     form_row(f, N_("Speed"), P.mspeed);
-    form_text(f, N_("-100 slow … 0 as it comes … 100 fast (libinput's acceleration)."));
+    form_text(f, N_("-100 slow, 0 default, 100 fast"));
 
     form_tab(f, TAB_TOUCHPAD);
     if (P.in.has_touchpad) {
         P.tp_on = sx_check_new(win, _("On"), 1);
         P.tp_tap = sx_check_new(win, _("Tap to click"), 1);
-        P.tp_nat = sx_check_new(win, _("Natural scrolling (the page follows your fingers)"), 0);
+        P.tp_nat = sx_check_new(win, _("Natural scrolling"), 0);
         P.tspeed = sx_slider_new(win, -100, 100, 0, "");
         form_row(f, NULL, P.tp_on);
         form_row(f, NULL, P.tp_tap);

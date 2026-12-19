@@ -1489,10 +1489,8 @@ static void cw_dups(SxWidget *w, void *d)
     sx_textbox_wrap(DW.a, 1);
     sx_textbox_wrap(DW.b, 1);
     DW.b_keep = sx_button_new(DW.win, _("Keep both"), SX_BUTTON_NORMAL);
-    sx_widget_tip(DW.b_keep, _("Two people: never asked about these two again"));
     sx_widget_on_change(DW.b_keep, dw_keep, NULL);
     DW.b_merge = sx_button_new(DW.win, _("Merge"), SX_BUTTON_ACCENT);
-    sx_widget_tip(DW.b_merge, _("One person: one card with everything from both, nothing lost"));
     sx_widget_on_change(DW.b_merge, dw_merge, NULL);
     DW.win->layout = dw_layout;
     dw_fill(0);
@@ -1598,10 +1596,10 @@ void contacts_open(void)
     sx_widget_tip(CW.b_new, _("A new contact (Ctrl+N)"));
     sx_widget_on_change(CW.b_new, cw_new, NULL);
     CW.b_import = sx_button_new(CW.win, _("Import…"), SX_BUTTON_NORMAL);
-    sx_widget_tip(CW.b_import, _("A .vcf, or a .csv from Google or Outlook (Google: contacts.google.com → Export)"));
+    sx_widget_tip(CW.b_import, _("Import .vcf, .csv"));
     sx_widget_on_change(CW.b_import, cw_import, NULL);
     CW.b_export = sx_button_new(CW.win, _("Export ▾"), SX_BUTTON_NORMAL);
-    sx_widget_tip(CW.b_export, _("Into a .vcf: the backup, and for any other program"));
+    sx_widget_tip(CW.b_export, _("Export .vcf"));
     sx_widget_on_change(CW.b_export, cw_export, NULL);
     CW.list = sx_list_new(CW.win, NULL, 0, -1);
     const char *h[] = { _("Name"), _("Email"), _("Phone") };

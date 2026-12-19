@@ -255,8 +255,7 @@ void never_window(const char *model)
     SysForm *f = sys_dialog_form(W.d);
     form_full_width(f);
     SxWindow *win = form_window(f);
-    form_text(f, N_("Words no persona may use, one a line. The model has to choose another word. Phrases of several "
-                    "words can't be blocked."));
+    form_text(f, N_("One word per line, no phrases"));
     char *text = list_text();
     W.box = sx_textbox_new(win, text, 8);
     free(text);

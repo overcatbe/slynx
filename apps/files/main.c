@@ -1536,7 +1536,7 @@ static void context_menu(int on_item)
             char sp[PATH_MAX];
             files_selected_path(sp, sizeof sp);
             if (marked_count() <= 1 && !sx_path_on_network(sp))
-                CM(_("What's in here?"), CM_SPACE);
+                CM(_("Disk usage"), CM_SPACE);
         } else {
             char p[PATH_MAX];
             files_selected_path(p, sizeof p);

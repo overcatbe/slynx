@@ -155,7 +155,7 @@ static void trust_read(void)
         return;
     }
     sx_list_set_items(TRUST_LIST, (const char *const *) TRUSTED, N_TRUSTED, -1);
-    static const char *const icon[] = { "edit-delete" }, *const tip[] = { N_("Forget: it asks again") };
+    static const char *const icon[] = { "edit-delete" }, *const tip[] = { N_("Forget") };
     for (int i = 0; i < N_TRUSTED; i++)
         sx_list_row_actions(TRUST_LIST, i, icon, tip, 1);
 }
@@ -195,7 +195,7 @@ static void hidden_read(void)
         return;
     }
     sx_list_set_items(HIDDEN_LIST, r, N_HIDDEN, -1);
-    static const char *const icon[] = { "view-reveal" }, *const tip[] = { N_("Show it in millerSX again") };
+    static const char *const icon[] = { "view-reveal" }, *const tip[] = { N_("Unhide") };
     for (int i = 0; i < N_HIDDEN; i++)
         sx_list_row_actions(HIDDEN_LIST, i, icon, tip, 1);
 }
@@ -472,7 +472,7 @@ static void build_miller(SysForm *f)
     SxWindow *win = form_window(f);
 
     miller_fold(f, MF_LOOK, N_("Look"));
-    form_setting_check(f, N_("Show hidden files when it opens"), "miller", "hidden", 0);
+    form_setting_check(f, N_("Hidden files at start"), "miller", "hidden", 0);
     form_setting_check(f, N_("Folders above files"), "miller", "folders-first", 1);
     form_setting_number(f, N_("Column width"), "miller", "column-width", 120, 600, N_("px"), 230);
     form_setting_number(f, N_("Preview at least"), "miller", "preview-min", 150, 900, N_("px wide"), 280);
@@ -480,15 +480,12 @@ static void build_miller(SysForm *f)
     miller_fold(f, MF_UNLEASH, N_("Unleash"));
     {
         static const char *const CL[] = { "touch", "classic", "unleashed" },
-                                 *const CL_NAMES[] = { N_("As touch mode: Classic with it, Unleashed without"),
+                                 *const CL_NAMES[] = { N_("Auto (touch mode: Classic)"),
                                                        N_("Classic: right click selects"),
-                                                       N_("Unleashed: right click and drag only hold") };
+                                                       N_("Unleashed: right click and drag don't select") };
         form_setting_choice(f, N_("Clicks and drags"), "miller", "clicks", CL, CL_NAMES, 3, "touch");
     }
-    form_text(f, N_("Unleashed: a right click or a drag holds a file without selecting it, so the columns stay; "
-                 "a folder held still under a drag opens. As in millerX."));
-    form_setting_check(f, N_("Offer a restart when millerSX was updated"), "miller", "update-notice", 1);
-    form_text(f, N_("The window comes back in the same folder. Off: the new version starts next time."));
+    form_setting_check(f, N_("Restart prompt after updates"), "miller", "update-notice", 1);
 
     miller_fold(f, MF_THUMBS, N_("Thumbnails"));
     /* the same as Gallery | Details on top of a folder's preview in millerSX */
@@ -514,7 +511,7 @@ static void build_miller(SysForm *f)
     const char *bp = sx_pic_blender_path();
     snprintf(bl, sizeof bl, "%s", bp ? _("blender-thumbnailer (.blend pictures)") : _("blender-thumbnailer (.blend): not installed"));
     form_setting_check(f, bl, "miller", "use-blender", 1);
-    form_text(f, N_("The cache is shared with millerX and Thunar."));
+    form_text(f, N_("Shared with millerX, Thunar"));
     form_setting_check(f, N_("Tidy the cache once a day"), "miller", "cache-clean", 1);
     form_setting_number(f, N_("Largest"), "miller", "cache-max-mb", 50, 100000, N_("MB"), 1024);
     form_setting_number(f, N_("Unused for"), "miller", "cache-max-days", 7, 3650, N_("days, then it goes"), 180);
@@ -527,7 +524,7 @@ static void build_miller(SysForm *f)
     cache_show();
 
     miller_fold(f, MF_FOLDERS, N_("Folders"));
-    form_text(f, N_("Folders you sorted their own way (in millerSX: right click → Sort). The rest go by name."));
+    form_text(f, N_("Set in millerSX: right click → Sort"));
     SORT_LIST = sx_list_new(win, NULL, 0, -1);
     form_tall(f, SORT_LIST, 120);
     SORT_DEL = sx_button_new(win, _("Sort by name again"), SX_BUTTON_NORMAL);
@@ -537,14 +534,12 @@ static void build_miller(SysForm *f)
 
     miller_fold(f, MF_PROGRAMS, N_("Programs"));
     static const char *const REC[] = { "name", "content" },
-                             *const REC_NAMES[] = { N_("By name, like other file managers"), N_("By content too") };
+                             *const REC_NAMES[] = { N_("By name"), N_("By content too") };
     form_setting_choice(f, N_("Recognise files"), "miller", "recognise", REC, REC_NAMES, 2, "name");
-    form_text(f, N_("By content: a “holiday.jpg” that is really a program shows and opens as what it is. "
-                 "Not a virus scanner."));
-    form_setting_check(f, N_("Ask before running programs, scripts and launchers"), "miller", "ask-programs", 1);
+    form_text(f, N_("Not a virus scanner"));
+    form_setting_check(f, N_("Ask before running programs"), "miller", "ask-programs", 1);
     form_setting_check(f, N_("Trust system programs (owned by root)"), "miller", "trust-system", 1);
-    form_text(f, N_("Trusted ones run without asking while they stay the same file (SHA-256); changed, it asks "
-                 "again. Your own files, sticks and network shares always ask."));
+    form_text(f, N_("By SHA-256, changed ones ask again"));
     TRUST_LIST = sx_list_new(win, NULL, 0, -1);
     sx_list_on_action(TRUST_LIST, on_trust_action, NULL);
     form_tall(f, TRUST_LIST, 100);
@@ -553,20 +548,19 @@ static void build_miller(SysForm *f)
     form_setting_check(f, have("pkexec", N_("pkexec (Open as root)"), pk, sizeof pk), "miller", "use-pkexec", 1);
 
     miller_fold(f, MF_TOOLS, N_("Tools"));
-    form_setting_check(f, N_("Git actions in the right-click menu, inside a repository"), "miller", "git", 0);
-    form_setting_check(f, N_("Colour file names by their Git state"), "miller", "git-colours", 0);
-    form_text(f, N_("New files green, changed ones red. Never as root."));
-    form_setting_check(f, N_("Automount: a stick plugged in mounts itself and opens a window"), "miller", "automount", 0);
-    form_text(f, N_("Off: you're told what was plugged in, with a button to mount it. Encrypted ones always wait for you."));
+    form_setting_check(f, N_("Git in the context menu"), "miller", "git", 0);
+    form_setting_check(f, N_("Git colours"), "miller", "git-colours", 0);
+    form_text(f, N_("New green, changed red. Not as root"));
+    form_setting_check(f, N_("Automount"), "miller", "automount", 0);
+    form_text(f, N_("Not for encrypted drives"));
 
     miller_fold(f, MF_NETWORK, N_("Network"));
-    form_text(f, N_("Your ~/.ssh/config servers are listed in the Computer column. Hidden ones (right click → "
-                 "Hide; git hosts from the start) can still be typed in: sftp://name/."));
+    form_text(f, N_("Hidden ones: sftp://name/"));
     HIDDEN_LIST = sx_list_new(win, NULL, 0, -1);
     sx_list_on_action(HIDDEN_LIST, on_hidden_action, NULL);
     form_tall(f, HIDDEN_LIST, 80);
     hidden_read();
-    form_text(f, N_("Bookmarks: a click in millerSX's bookmark menu connects. Ctrl+D inside one adds it."));
+    form_text(f, N_("Ctrl+D adds one"));
     static const char *const NK_TITLE[NK_N] = { N_("sftp (ssh)"), N_("smb (Windows, NAS)"), N_("rsh (no encryption)") };
     for (int k = 0; k < NK_N; k++) {
         form_text(f, NK_TITLE[k]);
@@ -587,13 +581,13 @@ static void build_miller(SysForm *f)
     /* the trash: in the toolbar, in the bookmarks, a cat or the bin (brobr: one click away) */
     miller_fold(f, MF_TRASH, N_("Trash"));
     form_setting_check(f, N_("A trash button in the toolbar"), "miller", "trash-button", 1);
-    form_text(f, N_("A click opens the trash, a right click empties it."));
+    form_text(f, N_("Click opens, right click empties"));
     form_setting_check(f, N_("The trash in the bookmarks"), "miller", "trash-bookmark", 1);
     {
         static const char *const TI[] = { "cat", "bin" }, *const TI_NAMES[] = { N_("A cat"), N_("A bin") };
         form_setting_choice(f, N_("Icon"), "miller", "trash-icon", TI, TI_NAMES, 2, "cat");
     }
-    form_text(f, N_("The cat sleeps while the trash is empty and is sick when it's full."));
+    form_text(f, N_("Asleep: empty. Sick: full"));
     form_group(f, 0);
     miller_folds_show();
 }
@@ -612,7 +606,7 @@ static void build_edit(SysForm *f)
     form_heading(f, N_("At start"));
     {                                   /* a new document; the folder after */
         static const char *const V[] = { "new", "last" };
-        static const char *const N[] = { N_("A new document"), N_("What was open last time") };
+        static const char *const N[] = { N_("A new document"), N_("Last session") };
         form_setting_choice(f, N_("Opens with"), "edit", "start", V, N, 2, "new");
     }
     form_heading(f, N_("Tab key"));
@@ -625,8 +619,7 @@ static void build_edit(SysForm *f)
     form_setting_check(f, N_("Wrap long lines"), "edit", "wrap", 1);
     form_heading(f, N_("Suggestions"));
     form_setting_toggle(f, N_("Suggestions as you type"), "edit", "suggest", 0);
-    form_text(f, N_("At a line's end, the rest of a word, quiet after the cursor: from this file, your other open "
-                    "files, then the language's own words. → takes it."));
+    form_text(f, N_("→ accepts"));
 }
 
 const SysPage page_edit = {
@@ -852,9 +845,7 @@ static int apply_mail(SysForm *f, char *msg, int len)
 static void build_mail(SysForm *f)
 {
     form_heading(f, N_("HTML mails"));
-    form_text(f, N_("Private HTML and HTML full show a mail as its sender made it, cleaned, in a browser window "
-                    "locked for it: a profile of its own, no JavaScript, no cookies. Private HTML loads nothing from "
-                    "the web; HTML full its pictures. A link clicked in it asks first, then opens in your browser."));
+    form_text(f, N_("Private: nothing remote. Full: remote images. No JavaScript, no cookies"));
     static const char *const V[] = { "firefox", "chromium" };
     static const char *const N[] = { "Firefox", "Chromium" };
     form_setting_choice(f, N_("Open in"), "slynxmail", "html-browser", V, N, 2, "firefox");
@@ -863,9 +854,9 @@ static void build_mail(SysForm *f)
         static const char *const TI[] = { "cat", "bin" }, *const TI_NAMES[] = { N_("A cat"), N_("A bin") };
         form_setting_choice(f, N_("Icon"), "slynxmail", "trash-icon", TI, TI_NAMES, 2, "cat");
     }
-    form_setting_number(f, N_("Empty it by itself every"), "slynxmail", "trash-every", 0, 365, N_("days (0: only when asked)"), 0);
+    form_setting_number(f, N_("Empty every"), "slynxmail", "trash-every", 0, 365, N_("days (0: only when asked)"), 0);
     form_heading(f, N_("New mail"));
-    form_setting_slider(f, N_("Look for it every"), "slynxmail", "check-every", 1, 120, N_("min"), 5);
+    form_setting_slider(f, N_("Check every"), "slynxmail", "check-every", 1, 120, N_("min"), 5);
     {
         static const char *const NV[] = { "off", "all", "known" },
                           *const NN[] = { N_("Off"), N_("From everyone"), N_("Only from people I wrote to") };
@@ -873,8 +864,7 @@ static void build_mail(SysForm *f)
     }
     form_column(f, 1);
     form_heading(f, N_("Tags"));
-    form_text(f, N_("Yours: a mail's row takes its tags' colours, the first in this order first. A contact's tags "
-                    "(its card) tag their mail by themselves. Deleting one takes it off the contacts and the mails."));
+    form_text(f, N_("The first tag sets the colour"));
     SxWindow *win = form_window(f);
     TG.form = f;
     for (int i = 0; i < TAG_ROWS; i++) {
@@ -966,7 +956,7 @@ static void build_shot(SysForm *f)
     form_column(f, 1);                  /* the keys left, the menu's way right */
     form_heading(f, N_("From the menu"));
     form_setting_choice(f, N_("Area"), "shot", "area", AREA, AREA_NAMES, 3, "screen");
-    form_setting_check(f, N_("The mouse pointer in the picture"), "shot", "pointer", 0);
+    form_setting_check(f, N_("Include pointer"), "shot", "pointer", 0);
     form_setting_number(f, N_("Delay"), "shot", "delay", 0, 60, N_("seconds"), 0);
     form_heading(f, N_("Saved in"));
     SHOT_FOLDER = form_setting_text_field(f, "shot", "folder", N_("your Pictures folder"), "");
@@ -990,7 +980,7 @@ static void build_media(SysForm *f)
 {
     form_heading(f, N_("Projects"));
     form_setting_path(f, N_("Folder"), "media", "projects", "~/slynxmedia", "", 0);
-    form_text(f, N_("A folder in it per project. A change counts for new projects."));
+    form_text(f, N_("For new projects"));
     form_heading(f, N_("Recording"));
     static const char *const FPS[] = { "30", "60" }, *const FPS_NAMES[] = { N_("30 fps"), N_("60 fps") };
     form_setting_choice(f, N_("Frames a second"), "media", "fps", FPS, FPS_NAMES, 2, "30");
@@ -998,12 +988,9 @@ static void build_media(SysForm *f)
     form_heading(f, N_("Replay buffer"));
     form_setting_check(f, N_("Keep the last seconds"), "media", "replay", 0);
     form_setting_number(f, N_("How many"), "media", "replay-seconds", 10, 600, N_("seconds"), 30);
-    form_text(f, N_("While slynxmedia is open and not recording, it keeps recording what its window says, the "
-                    "microphone too if it's ticked; the tray shows it. Save the last seconds keeps them in the project. "
-                    "It costs: the graphics chip and the disk work all the time."));
+    form_text(f, N_("Records all the time, costs GPU + disk"));
     form_heading(f, N_("Keys"));
-    form_text(f, N_("For a key of your own (Keys → your own): slynxmedia --record starts or stops, "
-                    "slynxmedia --pause pauses, slynxmedia --replay saves the last seconds."));
+    form_text(f, N_("slynxmedia --record, --pause, --replay"));
 }
 
 const SysPage page_media = {
@@ -1021,10 +1008,7 @@ static void build_osk(SysForm *f)
     static const char *const SZ[] = { "small", "medium", "large" },
                              *const SZ_NAMES[] = { N_("Small"), N_("Medium"), N_("Large") };
     form_setting_choice(f, N_("Size"), "osk", "size", SZ, SZ_NAMES, 3, "medium");
-    form_text(f, N_("Along the bottom of the main monitor, in your layout. It never takes the focus: "
-                    "the keys go to the window you type in."));
-    form_text(f, N_("Shown and hidden by slynxbar's keyboard button (Widgets), a swipe up from the touch "
-                    "handle, or ⌄. Shift, Ctrl, Alt, AltGr, ◆: tap once for the next key, twice to keep."));
+    form_text(f, N_("Shift, Ctrl, Alt: tap twice locks"));
 }
 
 const SysPage page_osk = {
@@ -1083,9 +1067,9 @@ static void build_lock(SysForm *f)
     int have = sx_which("fortune", fp, sizeof fp) || access("/usr/games/fortune", X_OK) == 0;
     LOCK_N = have ? sx_fortune_collections(names, 64) : 0;
     if (!have)
-        form_text(f, N_("fortune isn't installed (bsd-games or fortune-mod): no fortune then."));
+        form_text(f, N_("fortune not installed (bsd-games, fortune-mod)"));
     else {
-        form_text(f, N_("Its collections; none ticked: as fortune picks. The ones ending in -o are offensive."));
+        form_text(f, N_("None: default. -o: offensive"));
         for (int i = 0; i < LOCK_N; i++) {
             char key[80];
             snprintf(labels[i], sizeof labels[i], "%.63s", names[i]);
@@ -1095,7 +1079,7 @@ static void build_lock(SysForm *f)
         }
         form_setting_text(f, N_("Only with the words"), "lock", "fortune-words", N_("e.g. Twain, Wilde"), "");
         LOCK_WORDS = form_bound_widget(f);
-        form_text(f, N_("Several: a comma between them. Each lock picks one of the fortunes with them."));
+        form_text(f, N_("Comma separated"));
     }
     lock_grey();
     form_column(f, 1);
@@ -1223,14 +1207,14 @@ static void clock_settings(SysForm *f)
     const char *old = sx_setting_get("cal", "hours");  /* before the switch: hours = 12 */
     form_setting_toggle(f, N_("12 hours"), "cal", "12-hours", old && !strcmp(old, "12"));
     static const char *const WEEK[] = { "auto", "monday", "sunday" },
-                             *const WEEK_NAMES[] = { N_("As the region has it"), N_("Monday"), N_("Sunday") };
+                             *const WEEK_NAMES[] = { N_("From the locale"), N_("Monday"), N_("Sunday") };
     form_setting_choice(f, N_("The week begins on"), "cal", "weekstart", WEEK, WEEK_NAMES, 3, "auto");
     static const char *const MONTHS[] = { "1", "2", "3" },
                              *const MONTHS_NAMES[] = { N_("One"), N_("Two"), N_("Three") };
     form_setting_choice(f, N_("Months"), "cal", "months", MONTHS, MONTHS_NAMES, 3, "1");
     static const char *const APP[] = { "auto", "default", "none" },
                              *const APP_NAMES[] = { N_("slynxcal's year"), N_("The default for calendars"), N_("None") };
-    form_setting_choice(f, N_("Its button opens"), "cal", "app", APP, APP_NAMES, 3, "auto");
+    form_setting_choice(f, N_("Button opens"), "cal", "app", APP, APP_NAMES, 3, "auto");
     form_setting_check(f, N_("Show public holidays"), "cal", "holidays", 0);
     SxWidget *cc = form_setting_text_field(f, "cal", "country", N_("the locale's"), "");
     sx_entry_chars(cc, 6);
@@ -1238,7 +1222,7 @@ static void clock_settings(SysForm *f)
     sx_widget_on_change(fetch, on_hol_fetch, NULL);
     SxWidget *two[] = { cc, fetch };
     form_line(f, N_("Country"), two, 2);
-    form_text(f, N_("Fetch holidays from Nager.Date (nagerholidays.com, free for non-commercial use)."));
+    form_text(f, N_("Nager.Date, non-commercial use only"));
 }
 
 /* slynxbar: up to four bars, all alike (bar 1 is only the one there from the start), each at an
@@ -1590,7 +1574,7 @@ static void on_tree_menu(SxWidget *w, void *data)
     if (r >= 0 && !sx_tree_is_fixed(w, r)) {
         if (sx_tree_is_group(w, r))
             sx_menu_add(m, _("Rename…"), bp_menu_do, (void *) BA_RENAME);
-        sx_menu_add(m, sx_tree_is_group(w, r) ? _("Remove the drawer, with its programs") : _("Remove from this bar"),
+        sx_menu_add(m, sx_tree_is_group(w, r) ? _("Remove drawer") : _("Remove from this bar"),
                     bp_menu_do, (void *) BA_REMOVE);
         sx_menu_add_separator(m);
     }
@@ -1718,16 +1702,14 @@ static void build_one_bar(SysForm *f, int n)
     form_setting_check(f, N_("Show this bar"), P, "show", n == 1);
     form_setting_choice(f, N_("Edge"), P, "edge", EDGE, EDGE_NAMES, 4, "bottom");
     form_setting_number(f, N_("Size"), P, "size", 0, 200, N_("px"), 0);
-    form_setting_check(f, N_("Full length (else as long as what is on it, centred)"), P, "full", n == 1);
+    form_text(f, N_("0: from the font"));
+    form_setting_check(f, N_("Full length"), P, "full", n == 1);
     form_setting_slider(f, N_("Background"), P, "opacity", 0, 100, N_("%"), 100);
-    form_text(f, N_("Size: how thick it is in "
-                 "pixels (its height, or its width at the left or right), 20 at least; its icons and text follow. "
-                 "0: as the font asks. Left and right: a standing bar, icons only unless it is wide."));
     form_column(f, 1);
     static const char *const HIDE[] = { "no", "smart", "yes" },
                              *const HIDE_NAMES[] = { N_("Always visible"),
-                                                     N_("Intelligent (hides while a window lies over it)"),
-                                                     N_("Auto (shows when the mouse comes to its edge)") };
+                                                     N_("Dodge windows"),
+                                                     N_("Auto-hide") };
     form_setting_choice(f, N_("Hiding"), P, "autohide", HIDE, HIDE_NAMES, 3, "yes");
 }
 
@@ -2003,9 +1985,8 @@ static void build_widgets(SysForm *f)
             widget_block(f, kind, NULL);
             form_setting_toggle(f, N_("Remember copied texts"), "clip", "history", 0);
             form_setting_number(f, N_("Keep"), "clip", "keep", 5, 100, N_("texts"), 20);
-            form_setting_toggle(f, N_("Keep them after a restart"), "clip", "history-disk", 0);
-            form_text(f, N_("Off: in memory only. On: also on disk, readable only by you. Passwords marked as "
-                            "secret are never kept."));
+            form_setting_toggle(f, N_("Persistent"), "clip", "history-disk", 0);
+            form_text(f, N_("Only readable by you, no marked passwords"));
             break;
         default:      break;
         }
@@ -2041,11 +2022,11 @@ static void build_bar(SysForm *f)
     form_column(f, FORM_TOP);
     /* for all bars, on top: the open windows' settings (in bar 1's file); a line, then each bar */
     form_heading(f, N_("All bars: open windows"));
-    form_setting_toggle(f, N_("Grouping: one button per program"), "bar", "group", 0);
+    form_setting_toggle(f, N_("Group by program"), "bar", "group", 0);
     form_setting_toggle(f, N_("Windows of all workspaces"), "bar", "all-desks", 0);
     if (sx_setting_int("wm", "workspaces", 1, 1, 8) < 2) {     /* one workspace: nothing to show */
         sx_widget_disable(form_bound_widget(f), 1);
-        form_text(f, N_("You have one workspace: Appearance → Workspaces sets more."));
+        form_text(f, N_("More: Appearance → Workspaces"));
     }
     form_wide(f, sx_rule_new(win));
     static const char *const NAMES[MAX_BARS] = { N_("Bar 1"), N_("Bar 2"), N_("Bar 3"), N_("Bar 4") };
@@ -2060,7 +2041,7 @@ static void build_bar(SysForm *f)
     /* what it shows: everything on the left, this bar on the right */
     form_group(f, 0);
     form_column(f, 0);
-    form_heading(f, N_("What can be on a bar"));
+    form_heading(f, N_("Available"));
     BP.search = sx_entry_new(win, "", _("Find…"));
     sx_entry_search(BP.search, 1);
     sx_entry_live(BP.search, 1);

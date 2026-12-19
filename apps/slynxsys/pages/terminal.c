@@ -12,7 +12,7 @@
  *   Colours in detail  every colour, a warning where one is hard to read on the background;
  *                      ↺: back to the terminal theme (or the wheel's) as it came
  *   Save as… Import… Export… Delete   terminal themes as files, to share
- *   Code in these colours too   slynxedit, AIcoveSX's editors, millerSX's Compare: off, the
+ *   Also in slynxedit, AIcoveSX   their code, millerSX's Compare too: off, the
  *                      desktop theme's colours (terminal: code = on / off)
  *   Preview            a terminal saying hello, live
  *
@@ -707,11 +707,10 @@ static void build(SysForm *f)
     }
     /* code (slynxedit, AIcoveSX's editors, millerSX's compare) in the terminal's colours too, instead
      * of the desktop theme's (lib/w_code.c): keywords blue, types cyan, strings green, comments quiet */
-    form_setting_check(f, N_("Code in these colours too (slynxedit, AIcoveSX, Compare)"), "terminal", "code", 0);
+    form_setting_check(f, N_("Also in slynxedit, AIcoveSX"), "terminal", "code", 0);
 
     form_heading(f, N_("Your own"));
-    form_text(f, N_("Turn the wheel: background, text and blue, magenta, cyan from a harmony; red and green stay "
-                    "the desktop theme's."));
+    form_text(f, N_("Red and green stay the theme's"));
     {
         static const char *const HARMONY_NAMES[SX_N_HARMONIES] = {
             N_("Mono"), N_("Analogous"), N_("Complementary"), N_("Split"), N_("Triadic"), N_("Tetradic"),
@@ -781,7 +780,7 @@ static void build(SysForm *f)
     form_setting_check(f, N_("Blinks"), "term", "cursor-blink", 0);
     form_text(f, N_("A program can ask for another one while it runs (vim: a thin line while you type)."));
     form_heading(f, N_("Title"));
-    form_setting_check(f, N_("Show the program that runs (ssh user@host, mc, tmux)"), "term", "title-program", 1);
+    form_setting_check(f, N_("Show running program"), "term", "title-program", 1);
 
     /* Features: what it starts on the left; scrollback, mouse and bell on the right */
     form_tab(f, TAB_FEATURES);
@@ -800,8 +799,7 @@ static void build(SysForm *f)
         your_shell(sh, sizeof sh);
         form_setting_text(f, N_("Command"), "term", "command", sh, sh);
     }
-    form_text(f, N_("Instead of your shell: bash -l, tmux new -A -s main, ssh myserver … A program asked for "
-                    "(ssh from slynxsys, an update in a terminal) still starts that program."));
+    form_text(f, N_("e.g. tmux new -A -s main"));
     form_group(f, 0);
     {
         KEY_NOW = sx_label_new(win, "", SX_LABEL_NORMAL);
@@ -812,15 +810,14 @@ static void build(SysForm *f)
     }
     form_heading(f, N_("Suggestions"));
     form_setting_toggle(f, N_("Suggestions as you type"), "term", "suggest", 0);
-    form_text(f, N_("bash only. The rest of a command, quiet after the cursor: from what you typed in that window, "
-                    "your bash history, then slynx's list. → takes it; it's never run. For windows opened after Apply."));
+    form_text(f, N_("bash only, new windows. → accepts"));
     form_column(f, 1);
     form_heading(f, N_("Scrollback"));
     static const char *const SB[] = { "5000", "10000", "20000", "50000" },
                              *const SB_NAMES[] = { N_("5 000 lines"), N_("10 000 lines"), N_("20 000 lines"),
                                                    N_("50 000 lines") };
     form_setting_steps(f, N_("Keep"), "term", "scrollback", SB, SB_NAMES, 4, "5000");
-    form_text(f, N_("For windows opened after Apply. A line takes about 2 KB at 100 columns, only once it's used."));
+    form_text(f, N_("New windows. 2 KB per line"));
     form_heading(f, N_("Mouse"));
     form_setting_check(f, N_("Copy on select"), "term", "copy-on-select", 0);
     static const char *const RC[] = { "menu", "paste" },

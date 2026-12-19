@@ -285,8 +285,7 @@ static void build(SysForm *f)
     FORM = f;
     s->all = sx_programs_load(&s->n_all);
     form_column(f, FORM_TOP);
-    form_text(f, N_("What a double click opens, by kind. Your own choice always wins over slynx's. "
-                    "Other…: any program."));
+    form_text(f, N_("Double click opens"));
     for (int k = 0; k < N_KINDS; k++) {
         if (k == 0) {
             form_column(f, 0);

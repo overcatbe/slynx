@@ -1953,7 +1953,7 @@ static void bt_popup(SxWidget *cell)
     BTP.power = sx_toggle_new(BTP.win, _("Bluetooth"), B.bt_ad.powered);
     sx_widget_on_change(BTP.power, btp_on_power, NULL);
     BTP.rule_d = sx_rule_new(BTP.win);
-    BTP.none = sx_label_new(BTP.win, _("No paired devices yet: Bluetooth settings … pairs them."), SX_LABEL_DIM);
+    BTP.none = sx_label_new(BTP.win, _("No paired devices"), SX_LABEL_DIM);
     for (int k = 0; k < BTP_MAX; k++) {
         BTP.dev[k] = sx_toggle_new(BTP.win, "", 0);
         sx_widget_on_change(BTP.dev[k], btp_on_dev, (void *) (intptr_t) k);

@@ -1199,11 +1199,11 @@ static void chat_press(SxWidget *w, int x, int y, int button)
     }
     if (c->listen && c->on_action && c->menu_msg >= 0 && c->m[c->menu_msg].who == CHAT_MODEL &&
         c->m[c->menu_msg].len) {
-        sx_menu_add(m, _("Say it again (a new take)"), say_again, c);
+        sx_menu_add(m, _("Speak again"), say_again, c);
         sx_menu_add(m, _("Voice text…"), voice_text, c);
         if (c->m[c->menu_msg].sound) {
             sx_menu_add(m, _("Show its sound"), show_sound, c);
-            sx_menu_add(m, _("Copy its sound's path"), copy_sound, c);
+            sx_menu_add(m, _("Copy sound path"), copy_sound, c);
         }
     }
     sx_menu_on_done(m, menu_free, NULL);

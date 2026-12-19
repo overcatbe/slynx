@@ -315,7 +315,7 @@ static void build(SysForm *f)
     G.on = sx_toggle_new(win, _("On, at every login"), 0);
     sx_widget_on_change(G.on, on_switch, NULL);
     form_line_left(f, &G.on, 1);
-    form_text(f, N_("On: a D-Bus service a package adds waits until you tick it here. Off: slynx blocks none."));
+    form_text(f, N_("On: new D-Bus services wait for your tick"));
     G.find = sx_entry_new(win, "", _("Find… (a name, a program)"));
     sx_entry_search(G.find, 1);
     sx_entry_live(G.find, 1);
@@ -366,8 +366,7 @@ static void build(SysForm *f)
     A.command = sx_entry_new(win, "", _("or any command, then Enter"));
     sx_widget_on_change(A.command, on_command, NULL);
     form_row(f, N_("Command"), A.command);
-    form_text(f, N_("Started when you log in, top to bottom, from your home folder. Untick one to skip it "
-                 "and keep it. Only what is here starts: other desktops' autostart folders are left alone."));
+    form_text(f, N_("At login, top to bottom"));
     form_column(f, 0);
 }
 

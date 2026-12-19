@@ -518,8 +518,8 @@ static int fps(void)
 static void show_preview_button(void)
 {
     sx_button_set_text(M.b_preview, M.preview ? _("■ Preview") : _("▶ Preview"));
-    sx_widget_tip(M.b_preview, M.preview ? _("Stop it: nothing is read any more")
-                                         : _("The picture, the camera and the levels, live"));
+    sx_widget_tip(M.b_preview, M.preview ? _("Stop")
+                                         : _("Live preview"));
 }
 
 static void cam_ask(void);

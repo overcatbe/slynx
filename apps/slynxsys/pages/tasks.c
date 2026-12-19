@@ -254,8 +254,8 @@ static void show_rows(void)
     }
     sx_list_set_items(P.list, P.ptr, P.n_shown, sel);
     static const char *const ICONS[3] = { "media-playback-stop", "action-unavailable", "window-close" };
-    static const char *const TIPS[3] = { N_("End: asks it to stop (it may save first)"), N_("Kill: stops it at once"),
-                                         N_("End all of this program (every process of yours with its name)") };
+    static const char *const TIPS[3] = { N_("End"), N_("Kill"),
+                                         N_("End all") };
     const char *tips[3] = { _(TIPS[0]), _(TIPS[1]), _(TIPS[2]) };
     for (int k = 0; k < P.n_shown; k++)
         if (!P.rows[P.shown[k]].ended)  /* an ended one: nothing to do with it */
@@ -534,7 +534,7 @@ static void build(SysForm *f)
     P.ptr = calloc(MAX_PROCS, sizeof *P.ptr);
     P.find = sx_entry_new(win, "", _("Find: a name, a command or a PID"));
     sx_widget_on_change(P.find, on_find, NULL);
-    P.all = sx_check_new(win, _("Everyone's (the system's and other users' too)"), 0);
+    P.all = sx_check_new(win, _("All users"), 0);
     sx_widget_on_change(P.all, on_find, NULL);
     SxWidget *top[] = { P.find, P.all };
     form_line_left(f, top, 2);
@@ -548,10 +548,7 @@ static void build(SysForm *f)
                                          * the words below it keep their room) */
     P.details = sx_para_new(win, "", SX_LABEL_DIM);
     form_wide(f, P.details);
-    form_text(f, N_("Rows stay where they are; a click on a column's name sorts by it. CPU is of one core (a busy "
-                 "program can pass 100 %). On each row: ■ asks it to stop, so it can save first; ⊘ stops it at "
-                 "once; × ends all of yours with its name. Another user's or the system's needs root's password. "
-                 "Ctrl+Shift+Escape opens this page from anywhere."));
+    form_text(f, N_("■ ask to stop, ⊘ kill, × all with that name. 100 % = one core"));
 }
 
 const SysPage page_tasks = {

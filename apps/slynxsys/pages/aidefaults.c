@@ -115,7 +115,7 @@ static void fill_kind(int kind)
 static void build(SysForm *f)
 {
     form_full_width(f);
-    form_text(f, N_("What AIcoveSX uses when a persona doesn't say. Auto: the one that runs, else the first."));
+    form_text(f, N_("When the persona doesn't say. Auto: the running one, else the first"));
     fill_chat();
     form_setting_dropdown(f, N_("Chat"), "ai", "chat-model", R[0].v, R[0].n, R[0].count, "");
     static const struct { int kind; const char *label; } K[] = {
@@ -131,9 +131,7 @@ static void build(SysForm *f)
     static const char *const IDLE[] = { "5", "10", "30", "60", "never" },
                              *const IDLE_N[] = { N_("after 5 minutes"), N_("after 10 minutes"), N_("after 30 minutes"),
                                                  N_("after an hour"), N_("never") };
-    form_setting_choice(f, N_("Stop what nobody uses"), "ai", "idle-stop", IDLE, IDLE_N, 5, "10");
-    form_text(f, N_("The model and every helper (pictures, voice, listening, search). A helper that's busy "
-                    "(a picture that takes long) counts as used."));
+    form_setting_choice(f, N_("Stop when idle"), "ai", "idle-stop", IDLE, IDLE_N, 5, "10");
     /* models on this machine: by memory (gpufit.c) */
     form_gap(f);
     static const char *const FIT[] = { "auto", "together", "turns" },
@@ -145,9 +143,7 @@ static void build(SysForm *f)
     /* TRANSLATORS: the recommended choice and why: "Auto (AMD, shared memory 44 GB)" */
     snprintf(line, sizeof line, _("Recommended here: %s (%s)."), rec == FIT_AUTO ? _("Auto") : _("One at a time"), why);
     form_text(f, line);
-    form_text(f, N_("The chat model, the picture server and the voice: loaded together while they fit in the GPU's "
-                    "memory, else what isn't needed steps aside (the helpers first, the chat model last) and comes "
-                    "back after the picture or the voice. What each takes is measured when it starts."));
+    form_text(f, N_("Together while they fit in the GPU, else in turns"));
     GpuMem m;
     if (gpu_mem(&m)) {
         snprintf(line, sizeof line, _("In use now: %.1f of %.1f GB."), (double) m.used / (1 << 30),

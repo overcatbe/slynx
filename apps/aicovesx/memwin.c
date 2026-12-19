@@ -36,10 +36,10 @@ static void show_fresh(void)
     char *text = M.h.text();
     int st = mem_state(p, file, text ? text : "");
     free(text);
-    static const char *const SAY[] = { N_("Not in memory yet: Read this chapter makes its note."),
+    static const char *const SAY[] = { N_("Not in memory"),
                                        N_("Written for this text."),
-                                       N_("The chapter changed since: Read again brings it up to date."),
-                                       N_("Edited by you: kept as it is (Unlock lets it be read again).") };
+                                       N_("Changed: Read again"),
+                                       N_("Edited: locked") };
     sx_label_set(M.fresh, _(SAY[st]));
     sx_button_set_text(M.again, st == MEM_NONE ? _("Read this chapter") : _("Read again"));
     sx_widget_disable(M.unlock, st != MEM_LOCKED);
@@ -202,10 +202,10 @@ static void pages_fill(void)
     sx_widget_show(M.p_unlock, made);
     sx_widget_show(M.p_remake, made);
     static const char *const ABOUT[MEM_PAGES] = {
-        N_("What the writing is going for: tone, readers, pace. Yours only; the models read it."),
-        N_("The characters, made from the chapter notes. What you edit stays as you wrote it."),
-        N_("Open and closed threads, made from the chapter notes. What you edit stays as you wrote it."),
-        N_("Where the story is going, what must not be forgotten. Yours only; the models read it.") };
+        N_("Tone, readers, pace"),
+        N_("Characters"),
+        N_("Open and closed"),
+        N_("Plot") };
     sx_label_set(M.p_note, _(ABOUT[M.p_page]));
     sx_window_relayout(M.pw);
 }
@@ -390,7 +390,7 @@ void memtab_init(SxApp *app, SxWindow *win, const MemHost *host)
     M.unlock = sx_button_new(win, _("Unlock"), SX_BUTTON_NORMAL);
     sx_widget_on_change(M.unlock, unlock_clicked, NULL);
     M.all = sx_button_new(win, _("Read all"), SX_BUTTON_NORMAL);
-    sx_widget_tip(M.all, _("A note for every chapter without an up-to-date one, the cast and threads with them"));
+    sx_widget_tip(M.all, _("Update all notes"));
     sx_widget_on_change(M.all, all_clicked, NULL);
     M.pages = sx_button_new(win, _("Story pages…"), SX_BUTTON_NORMAL);
     sx_widget_on_change(M.pages, pages_clicked, NULL);

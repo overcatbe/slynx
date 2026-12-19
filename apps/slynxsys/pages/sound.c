@@ -255,7 +255,7 @@ static void build(SysForm *f)
     form_on_free(f, watch_end, NULL);
 
     form_group(f, G_NOSERVER);
-    form_text(f, N_("No sound server answers (PipeWire with pipewire-pulse, or PulseAudio). Is it running?"));
+    form_text(f, N_("No sound server (PipeWire, PulseAudio)"));
 
     form_group(f, G_SOUND);
     form_heading(f, N_("Output"));
@@ -299,7 +299,7 @@ static void build(SysForm *f)
         form_line(f, NULL, line, 3);
     }
     form_group(f, G_NONE);
-    form_text(f, N_("Nothing is playing right now."));
+    form_text(f, N_("Nothing playing"));
 
     form_group(f, G_SOUND);
     form_heading(f, N_("Programs recording"));
@@ -314,12 +314,11 @@ static void build(SysForm *f)
         form_line(f, NULL, line, 3);
     }
     form_group(f, G_NOREC);
-    form_text(f, N_("Nothing is listening right now."));
+    form_text(f, N_("Nothing listening"));
 
     form_group(f, G_SOUND);
     form_heading(f, N_("Sound cards"));
-    form_text(f, N_("How each card is used: stereo, surround, HDMI, both ways (\"duplex\"), or off. Off frees it "
-                 "for other programs; what has nothing plugged in isn't offered."));
+    form_text(f, N_("Off frees the card"));
     for (int k = 0; k < SND_MAX_CARD; k++) {
         form_group(f, G_CARD + k);
         P.c_name[k] = sx_label_new(win, "", SX_LABEL_NORMAL);
@@ -334,8 +333,7 @@ static void build(SysForm *f)
     form_gap(f);
     P.server = sx_label_new(win, "", SX_LABEL_DIM);
     form_wide(f, P.server);
-    form_text(f, N_("Over 100 % is louder than the device itself goes, and may crackle. Changes take effect "
-                 "at once; the sound server keeps them."));
+    form_text(f, N_("Over 100 % may crackle"));
     form_group(f, 0);
     form_column(f, 0);
 

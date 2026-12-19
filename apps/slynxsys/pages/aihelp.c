@@ -475,8 +475,7 @@ static void build_voice(SysForm *f)
     form_gap(f);
     form_group(f, G_S2_GET);
     form_heading(f, "Fish Audio S2 Pro");
-    form_text(f, N_("Voices with moods ([laughing], [whisper], [calm, slower] …) through llama-server. Personal, "
-                    "non-commercial use only."));
+    form_text(f, N_("Voices with moods. Personal, non-commercial use only"));
     P.s2_tick = sx_check_new(win, _("I've read Fish Audio's licence"), 0);
     sx_widget_on_change(P.s2_tick, s2_ticked, NULL);
     SxWidget *lic = sx_button_new(win, _("Licence"), SX_BUTTON_NORMAL);
@@ -570,7 +569,7 @@ static void build_listen(SysForm *f)
     form_setting_path(f, N_("Models folder"), "ai", "whisper-models", found_dir, "", 0);
     /* the language spoken: each in its own language, so everyone finds theirs */
     static const char *const LANG[] = { "", "en", "de", "el", "es", "fr", "it", "pt", "nl", "pl", "ru", "zh", "ja" };
-    static const char *const LANG_N[] = { N_("Any (it hears which)"), "English", "Deutsch", "Ελληνικά", "Español",
+    static const char *const LANG_N[] = { N_("Auto detect"), "English", "Deutsch", "Ελληνικά", "Español",
                                           "Français", "Italiano", "Português", "Nederlands", "Polski", "Русский",
                                           "中文", "日本語" };
     form_setting_dropdown(f, N_("You speak"), "ai", "whisper-language", LANG, LANG_N,

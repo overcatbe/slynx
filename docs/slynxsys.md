@@ -49,6 +49,116 @@ keyboard) live in `apps/bridges/`; see [design.md](design.md).
 | Server | Web, WireGuard, Remote machines |
 | Documentation | Getting started, Keys, Programs, slynxsys, Themes, Icons, About slynx |
 
+## The settings in detail
+
+What the pages only hint at.
+
+**Appearance**
+
+- **Themes:** Import takes a theme file, with its picture beside it; Export writes both into a folder.
+- **Edge snapping:** a window let go at the left or right edge takes that half, at the top the whole screen.
+- **Fullscreen:** the compositor stands aside for a fullscreen game or video (no extra frame of delay,
+  FreeSync); other windows stay composited.
+- **Frame rate limit:** programs wait their turn before they draw. Needs slynxcap, an experimental Xorg
+  module built for the Xorg that runs.
+- **Icons for GTK and Qt:** a coloured copy (about 4 MB), made again when the theme is saved. Firefox,
+  Thunderbird and Electron programs paint themselves and only take light or dark.
+- **Fonts:** pt sizes grow with the scale, px sizes don't. Subpixel order "None" draws grey edges, the
+  others follow your screen's pixel layout. Passed on through fontconfig, Xft, GTK's and Qt's settings.
+- **Touch:** tap clicks, swipe scrolls, holding opens the menu when lifted, hold and move drags. Long-press:
+  how long to hold. Touch mode makes rows and buttons bigger and adds the round handle in a corner.
+- **Locale:** dates, numbers, paper, units, money, addresses in every program. The language is what slynx
+  speaks: the locale's, else English, or your choice. Dates: in which of the two. More languages… fetches the
+  fun ones from slynx's extras on GitHub; they and imported .po or .mo files are checked first.
+
+**millerSX**
+
+- **Clicks and drags, Unleashed:** a right click or a drag holds a file without selecting it, so the columns
+  stay; a folder held still under a drag opens.
+- **Restart after an update:** the window comes back in the same folder. Off: the new version starts next time.
+- **Recognise files by content:** a "holiday.jpg" that is really a program shows and opens as a program.
+- **Trusted programs** run without asking while their SHA-256 stays the same. Your own files, sticks and
+  network shares always ask.
+- **Automount:** a stick plugged in mounts itself and opens a window. Off: you're told what was plugged in, with a button to mount it.
+- **Network:** the servers in `~/.ssh/config` show in the Computer column; hidden ones (right click → Hide, git
+  hosts from the start) still open with `sftp://name/`. Ctrl+D inside a server bookmarks it.
+
+**The other programs**
+
+- **slynxedit, suggestions:** from this file, the other open files, then the language's words.
+- **slynxmail, HTML mails:** cleaned, in a locked browser window with a profile of its own. A link asks first,
+  then opens in your browser.
+- **slynxmail, tags:** a contact's tags tag their mail. A deleted tag goes from the contacts and the mails.
+- **slynxmedia, replay buffer:** records what its window says while it's open and not recording, the
+  microphone too if it's ticked. Save the last seconds keeps them in the project.
+- **slynxmedia, keys:** `--record` starts or stops, `--pause` pauses, `--replay` saves the last seconds; bind them in
+  System → Keys.
+- **slynxkbd:** at the bottom of the main monitor, shown by slynxbar's keyboard widget or a swipe up from the
+  touch handle. It never takes the focus. Shift, Ctrl, Alt, AltGr, ◆: tap once for the next key, twice to lock.
+- **slynxlock, fortune:** each lock picks one with one of your words.
+- **slynxbar, size:** its thickness in pixels, at least 20; icons and text follow. Left and right it's icons only,
+  unless it's wide.
+- **slynxbar, hiding:** Dodge windows hides while a window lies over it, Auto-hide shows when the mouse comes to
+  its edge.
+- **slynxbar, length:** without Full length it's as long as what is on it, centred.
+- **slynxbar, clipboard:** in memory only, or on disk too. Passwords marked as secret are never kept.
+
+**System**
+
+- **Keys:** "none" for no key. A key that's taken asks first. Windows still move by the title bar, Alt+F7 and
+  Alt+F8 when Alt+click is off.
+- **Keyboard layouts:** your own start as a copy of another layout.
+- **Sound cards:** stereo, surround, HDMI, duplex or off. What has nothing plugged in isn't offered.
+- **Network:** NetworkManager keeps the networks and their passwords. Whether you may change them is its
+  decision (polkit).
+- **VPN, all options:** also those the fields don't show; the two follow each other.
+- **Battery:** kept at 100 % on the charger for days, and warm, it ages fastest.
+- **Power button:** with acpid's line as it comes, a laptop that presses its own power key when it wakes shuts
+  down after every sleep.
+- **Task manager, Monitor:** ■ lets a program save first. Others' and the system's need root's password.
+  Ctrl+Shift+Escape opens the task manager from anywhere.
+- **Startup:** unticked ones are skipped and kept. Other desktops' autostart folders are left alone.
+- **Workspaces, zones:** a window takes an empty zone, else becomes a tab in the zone you work in. Drag it to
+  another zone; nothing floats there.
+- **slynxterm:** a program that was asked for (ssh from slynxsys) still starts with a command of your own set.
+  Suggestions come from that window, the bash history, then slynx's list; they're never run.
+
+**AI and AIcoveSX**
+
+- **Stop when idle:** the model and every helper. A busy helper counts as used.
+- **Models on this machine:** what isn't needed steps aside, the helpers first, the chat model last, and comes
+  back after the picture or the voice. What each takes is measured when it starts.
+- **Machines:** models, image servers, voices and web search on other computers, through an ssh tunnel. The
+  other one needs slynx or AIcove, or a server that runs there by itself (llama-server, LM Studio, Ollama,
+  Forge, SearXNG); that one is used as it is, never started or stopped from here.
+- **Answers** (Chat's settings, a persona's window): Temperature: how freely words are chosen, above 1.5 it
+  rambles. Min-p: drops words much less likely than the best one. Top-p: keeps the likeliest words that make up
+  this share; leave it at 1 with Min-p. Top-k: keeps this many. Repeat penalty: used words get less likely.
+  DRY: against repeated phrases. XTC: skips the obvious word now and then, the threshold says what counts as
+  obvious. Answer length is in tokens, about ¾ of a word each. The same seed gives the same answer.
+- **Lock in memory** (mlock): never swapped out. **No mmap:** the file is read instead of mapped.
+- **Chat:** GGUF files are looked for in `~/models` first.
+- **Personas' files:** reading covers /etc, /var/log, /proc, /sys, /usr, /boot and the like; these are never
+  changed. Blocked takes more folders, or patterns such as `*.sql`.
+- **Personas' machines:** commands only when they're allowed, each after your yes. For root it gives you the
+  command.
+
+**Security, Server, Tools**
+
+- **Keyring:** Chromium's and Signal's keys, mail and chat logins. Locked with the login password.
+- **slynxvault:** one file, Argon2id and AES-256-GCM, the names sealed too. Write the master password down
+  somewhere safe.
+- **Resident key:** stays on the security key; on another computer, `ssh-keygen -K` gets it back.
+- **ssh-agent:** only worth it for keys with a passphrase.
+- **SSH phone code:** works with Google Authenticator, Aegis, FreeOTP, 2FAS and others. Keep the rescue codes
+  away from the phone.
+- **Extensions:** Chromium, Google Chrome, Brave, Vivaldi, Firefox, LibreWolf, Waterfox and Thunderbird.
+- **WireGuard:** the settings are in /etc/wireguard, readable by root only; Find tunnels remembers the names.
+- **Remote machines:** each one is pinged; its terminal icon opens ssh.
+- **Web:** Apache, nginx, or wwwdev (local copies of PHP sites, without root).
+- **Tools:** Log shows what a command without a stop command says. Two that want the same port or the GPU
+  belong in "not together with".
+
 ## A page
 
 Every page is one file in `apps/slynxsys/pages/`, described by one table:

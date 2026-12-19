@@ -13,7 +13,7 @@
  *   Last used     when something in it was last read or written; a Steam game: last played
  *   a warning     when a disk gets full: slynx-power gives it (disks: warn)
  *
- * slynxsys --page system/disks/PATH opens at that folder (millerSX: What's in here?). Nothing is
+ * slynxsys --page system/disks/PATH opens at that folder (millerSX: Disk usage). Nothing is
  * deleted here. */
 #define _GNU_SOURCE
 #include "../sys.h"
@@ -198,10 +198,34 @@ static void slices_of(const Row *v, int n, long long whole, int most, int inner,
     }
 }
 
+/* opened for a folder the count hasn't reached yet: its name, never the whole disk in its place */
+static void show_wanted(void)
+{
+    char line[PATH_MAX + 200];
+    const char *name = strrchr(P.want, '/');
+    du_lock(DU);
+    long long files = du_files(DU);
+    du_unlock(DU);
+    P.n_rows = 0;
+    SLICES = 0;
+    sx_cake_set(P.cake, CAKE, 0, "…", name && name[1] ? name + 1 : P.want, 0);
+    sx_list_set_items(P.list, NULL, 0, -1);
+    snprintf(line, sizeof line, ngettext("%s   ·   counting …  %lld file", "%s   ·   counting …  %lld files",
+                                         (unsigned long) files), P.want, files);
+    sx_label_set(P.where, line);
+    sx_widget_disable(P.back, 1);
+    sx_button_set_text(P.how, P.folders ? _("By kind") : _("Folders"));
+    sx_window_relayout(form_window(P.form));
+}
+
 static void show(void)
 {
     if (!sys_form_is(P.form, P.token) || !DU || P.cur < 0)
         return;
+    if (*P.want) {                  /* tick empties it: the folder is there, or everything is counted */
+        show_wanted();
+        return;
+    }
     HwMount *m = &P.m[P.cur];
     static char text[MOST_ROWS][420];
     const char *rows[MOST_ROWS];
@@ -265,7 +289,7 @@ static void show(void)
         if (missing > m->size / 200)
             slice(done ? _("Not readable without root") : _("Still counting …"), missing, SX_SLICE_KEPT, -1, -1, no);
         if (kept > m->size / 200)
-            slice(_("Kept for root"), kept, SX_SLICE_KEPT, -1, -1, no);
+            slice(_("Reserved for root"), kept, SX_SLICE_KEPT, -1, -1, no);
         slice(_("Free"), m->free, SX_SLICE_FREE, -1, -1, no);
     }
     const Row *shown = v;
@@ -298,7 +322,7 @@ static void show(void)
         used_text(used, sizeof used, r->used);
         if (r->t.kind >= 0)         /* a kind: how many things, no date (something in it is always new) */
             snprintf(used, sizeof used, "%s", ""),
-            snprintf(many, sizeof many, ngettext("%d thing", "%d things", (unsigned long) r->count), r->count);
+            snprintf(many, sizeof many, ngettext("%d item", "%d items", (unsigned long) r->count), r->count);
         snprintf(text[P.n_rows], sizeof text[0], "%s\t%s\t%s", r->name, a, r->t.kind >= 0 ? many : used);
         rows[P.n_rows] = text[P.n_rows];
         P.row[P.n_rows] = r->t;
@@ -585,7 +609,7 @@ static void build(SysForm *f)
     P.where = sx_label_new(win, "", SX_LABEL_DIM);
     P.back = sx_button_new(win, _("Back"), SX_BUTTON_NORMAL);
     P.how = sx_button_new(win, _("Folders"), SX_BUTTON_NORMAL);
-    P.again = sx_button_new(win, _("Count again"), SX_BUTTON_NORMAL);
+    P.again = sx_button_new(win, _("Refresh"), SX_BUTTON_NORMAL);
     SxWidget *const b[] = { P.back, P.how, P.again };
     for (int i = 0; i < 3; i++)
         sx_widget_on_change(b[i], on_button, NULL);
@@ -605,8 +629,7 @@ static void build(SysForm *f)
     sx_list_on_activate(P.list, on_row_open, NULL);
     sx_list_on_action(P.list, on_row_icon, NULL);
     form_fill(f, P.list, 300, 0);
-    form_tip(f, _("When something in it was last read or changed; backups and searches count too. Games: when you "
-                  "last played, if Steam knows."));
+    form_tip(f, _("Last access"));
     form_on_free(f, gone, NULL);
 }
 

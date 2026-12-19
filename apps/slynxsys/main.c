@@ -987,7 +987,7 @@ int main(int argc, char **argv)
     sx_widget_on_change(s.revert, on_revert, &s);
     sx_widget_on_change(s.apply, on_apply, &s);
     s.stop_all = sx_button_new(s.win, _("Stop all"), SX_BUTTON_NORMAL);
-    sx_widget_tip(s.stop_all, _("The model and every helper marked \"Stop all stops it too\" (pictures, voice …)"));
+    sx_widget_tip(s.stop_all, _("Stop model + helpers"));
     sx_widget_on_change(s.stop_all, on_stop_all, &s);
     s.stop_all->visible = 0;
     s.scroll = sx_scroll_new(s.win);

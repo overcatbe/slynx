@@ -1306,18 +1306,15 @@ static void access_open(SxWidget *w, void *data)
     a->read = sx_textbox_new(win, fa.read, 3);
     form_tall(f, a->read, 70);
     form_heading(f, N_("May also write in"));
-    form_text(f, N_("Folders they may create and change text files in. Every single change is shown to you in the "
-                    "chat and only happens after your OK; the old version is kept."));
+    form_text(f, N_("Every change needs your OK, old version kept"));
     a->write = sx_textbox_new(win, fa.write, 3);
     form_tall(f, a->write, 70);
     form_heading(f, N_("System files"));
     a->system = sx_check_new(win, _("May read system files"), fa.system);
     form_wide(f, a->system);
-    form_text(f, N_("Read only: /etc, /var/log, /proc, /sys, /usr, /boot and the like, so a model can look at the "
-                    "machine and explain. They can never be changed, and no commands are run."));
+    form_text(f, N_("Read only, no commands"));
     form_heading(f, N_("Never read"));
-    form_text(f, N_("On top of what is always off limits (keys, password stores, browser profiles): more folders, "
-                    "or name patterns such as *.sql."));
+    form_text(f, N_("Always blocked: keys, password stores, browser profiles"));
     a->never = sx_textbox_new(win, fa.never, 3);
     form_tall(f, a->never, 70);
     sys_dialog_button(a->d, N_("Save"), SX_BUTTON_ACCENT, access_save);
@@ -1444,8 +1441,7 @@ static void build(Editor *e)
     form_on_resize(f, resized, e);
 
     section(e, F_MACHINES, 0);
-    form_text(f, N_("The machines it may reach. Looking runs by itself. Commands only when allowed below, each "
-                    "after your yes; root never (it gives you the command)."));
+    form_text(f, N_("Looks by itself, commands ask first. Never root"));
     {                               /* this one, then ~/.ssh/config's Hosts (as slynxsys → Machines lists them) */
         static SshHost h[MAX_HOSTS - 1];
         int n = remote_ssh_hosts(h, MAX_HOSTS - 1);
@@ -1472,8 +1468,7 @@ static void build(Editor *e)
     e->key_note = sx_label_new(win, "", SX_LABEL_DIM);
     SxWidget *kline[] = { e->key_make, e->key_copy, e->key_note };
     form_line(f, _("Key"), kline, 3);
-    form_text(f, N_("One key for all personas, for the other machines. Its line goes into ~/.ssh/authorized_keys "
-                    "there; taken out again, it's shut out."));
+    form_text(f, N_("One key for all, goes into ~/.ssh/authorized_keys there"));
 
     section(e, F_MODEL, 0);
     e->n_models = slynx_models(e->mids, e->mnames, MAX_MODELS);

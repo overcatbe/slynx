@@ -3513,12 +3513,12 @@ int main(int argc, char **argv)
     E.b_reload = sx_button_new(E.win, _("Reload"), SX_BUTTON_NORMAL);
     E.b_compare = sx_button_new(E.win, _("Compare"), SX_BUTTON_NORMAL);
     sx_widget_on_change(E.b_compare, on_compare, NULL);
-    sx_widget_tip(E.b_compare, _("Mark the lines that differ: in the file you're in as new, in the other as old"));
+    sx_widget_tip(E.b_compare, _("Mark differences"));
     sx_widget_show(E.b_compare, 0);     /* only while two files are side by side */
     static const char *const CMP[] = { "↑", "↓", "←", "→" };
     static const char *const CMP_TIP[] = { N_("The change before (F7)"), N_("The next change (F8)"),
-                                           N_("Take the right side's lines over to the left (Alt+←)"),
-                                           N_("Take the left side's lines over to the right (Alt+→)") };
+                                           N_("Copy from the right (Alt+←)"),
+                                           N_("Copy from the left (Alt+→)") };
     for (int i = 0; i < 4; i++) {
         E.b_cmp[i] = sx_button_new(E.win, CMP[i], SX_BUTTON_NORMAL);
         sx_widget_tip(E.b_cmp[i], _(CMP_TIP[i]));

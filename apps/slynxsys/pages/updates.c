@@ -212,8 +212,8 @@ static void filter(void)
                              *const DTIP[] = { N_("Download it into Downloads"), N_("Its ChangeLog") };
     static const char *const SICON[] = { "dialog-information" }, *const STIP[] = { N_("Its README") };
     static const char *const UICON[] = { "media-playback-start", "dialog-information" },
-                             *const UTIP[] = { N_("Update it in a terminal (sbopkg -i)"), N_("Its README") },
-                             *const TTIP[] = { N_("Update it in a terminal (sboupgrade)"), N_("Its README") };
+                             *const UTIP[] = { N_("Update (sbopkg -i)"), N_("Its README") },
+                             *const TTIP[] = { N_("Update (sboupgrade)"), N_("Its README") };
     for (int k = 0; k < P.n_shown; k++) {
         Upd *u = &P.all[P.idx[k]];
         if (u->sbo == 3)
@@ -710,8 +710,7 @@ static void build(SysForm *f)
     if (ne)
         form_line(f, N_("Edit"), eb, ne);
     form_group(f, G_NONE);
-    form_text(f, N_("This page reads slackpkg's files (Slackware). Run slackpkg update once in a root shell, or "
-                 "Refresh here."));
+    form_text(f, N_("Run slackpkg update first, or Refresh"));
     form_group(f, G_SLACK);
     P.search = sx_entry_new(win, "", _("Find… (a package, a repository)"));
     sx_entry_search(P.search, 1);

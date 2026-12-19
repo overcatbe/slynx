@@ -3,6 +3,12 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.4.3.1
+
+- Shorter texts, labels and tooltips in every program; the details are in the Handbook, slynxsys.
+- millerSX: a right click on a folder → Disk usage. Until it's counted, the page shows that folder's name, not
+  the whole disk.
+
 ## 0.4.3
 
 ### New

@@ -546,8 +546,7 @@ static void build(SysForm *f)
     form_left_wide(f);                  /* the keys 2/3, what's fixed 1/3 */
     for (int a = 0; a < N_LINES; a++)
         NOTE[a] = NULL;
-    form_text(f, N_("Write the keys (Ctrl+Alt+T; several with commas; \"none\" for none) or press Set… "
-                    "and then the keys. ×: none."));
+    form_text(f, N_("Ctrl+Alt+T, several with commas"));
     for (int a = 0; a < SLYNX_N_KEYS; a++) {
         FIELD[a] = form_setting_text_field(f, "keys", SLYNX_KEYS[a].id, N_("none"), SLYNX_KEYS[a].dflt);
         sx_entry_chars(FIELD[a], 18);
@@ -563,8 +562,7 @@ static void build(SysForm *f)
 
     /* your own: a key and a command each; the ones there and two empty rows */
     form_heading(f, N_("Your own"));
-    form_text(f, N_("A key and a command, any program or shell line (wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+). "
-                    "A key that's taken asks first."));
+    form_text(f, N_("Any program or shell line"));
     int last = 0;
     for (int o = 0; o < SLYNX_MAX_OWN; o++) {
         char k[32];
@@ -614,9 +612,9 @@ static void build(SysForm *f)
                                     sx_setting_bool("wm", "alt-drag", 1));
         sx_widget_on_change(t, on_alt_drag, NULL);
         form_line_left(f, &t, 1);
-        form_text(f, N_("Off: programs get every Alt+click (Blender). Windows still move by the title bar, Alt+F7, Alt+F8."));
+        form_text(f, N_("Off: Alt+click goes to programs (Blender)"));
     }
-    form_heading(f, N_("Moving or resizing from the keyboard"));
+    form_heading(f, N_("Move, resize by keyboard"));
     form_pair(f, N_("Mouse, arrows"), N_("move or resize"));
     form_pair(f, N_("Shift+arrows"), N_("a pixel at a time"));
     form_pair(f, N_("Click, Enter"), N_("done"));

@@ -2030,7 +2030,7 @@ static void mw_open(int who, SxWidget *chat, int i, int tab)
     form_tab(f, MW_THINK);
     const char *th = chat_think(chat, i);
     if (!*th)
-        form_text(f, N_("It didn't think first (Thinking under the field: on)."));
+        form_text(f, N_("No thinking"));
     MW.think = sx_textbox_new(win, th, 14);
     sx_textbox_wrap(MW.think, 1);
     form_grow(f, MW.think, 260);
@@ -2043,7 +2043,7 @@ static void mw_open(int who, SxWidget *chat, int i, int tab)
     char *spoken = *p->voice ? voice_spoken(p->dir, p->voice, p->voice_mood, p->sound_tags, chat_text(chat, i), mood,
                                             sizeof mood) : NULL;
     if (!*p->voice)
-        form_text(f, N_("It has no voice (its window: Voice)."));
+        form_text(f, N_("No voice"));
     form_text(f, N_("What the voice gets, cues in square brackets and all: change it, then Speak. The new take is "
                     "kept as the answer's."));
     MW.mood = sx_entry_new(win, mood, _("how it speaks, before every part"));
@@ -2079,7 +2079,7 @@ static void mw_open(int who, SxWidget *chat, int i, int tab)
     SxJson *pm = *made ? sx_json_parse(made, (size_t) -1, NULL) : NULL;
     const char *asked = sx_json_str_or(sx_json_get(sx_json_get(pm, "picture"), "asked"), "");
     if (MW.pic < 0)
-        form_text(f, N_("It has no picture. Paint one: the persona describes one for this answer, then it's painted."));
+        form_text(f, N_("No picture"));
     else {
         form_text(f, N_("The description that went to the image model (Picture window: change it and paint again, "
                         "with its shape, seed and LoRA)."));

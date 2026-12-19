@@ -1121,16 +1121,16 @@ static const struct { const char *flag, *alt, *label, *hint; double min, max, st
 };
 /* what each does, for newcomers (tooltips), in SAMP's order */
 static const char *const SAMP_TIPS[N_SAMP] = {
-    N_("How adventurous each word choice is. 0.3 careful, 0.7–0.9 normal, 1.0–1.2 lively, above 1.5 it rambles."),
-    N_("Drops words much less likely than the best one. 0.05 is a good start, and it goes well with a high temperature."),
-    N_("Keeps only the likeliest words that together make up this share. Usually 0.95; 1 means off. With Min-p set, leave it at 1."),
-    N_("Keeps only this many of the likeliest words. Usually 40; 0 means off."),
-    N_("Makes words it already used less likely. 1.0 is off, 1.05–1.1 is mild, and higher makes the text odd."),
-    N_("Stops repeated phrases and loops. 0 is off, 0.8 is usual."),
-    N_("How often it skips the most obvious word for a less common one. 0 is off; 0.5 for creative writing."),
-    N_("Which words count as obvious enough to skip. Usually 0.1; higher means fewer get skipped."),
-    N_("The answer stops after this many tokens (a token is about ¾ of a word). Empty: no limit."),
-    N_("The same number with the same chat gives the same answer. Empty: different each time."),
+    N_("0.3 careful, 0.7–0.9 normal, 1.2 lively"),
+    N_("Usual 0.05"),
+    N_("Usual 0.95, 1 off"),
+    N_("Usual 40, 0 off"),
+    N_("1.0 off, 1.05–1.1 mild"),
+    N_("0 off, 0.8 usual"),
+    N_("0 off, 0.5 creative"),
+    N_("Usual 0.1"),
+    N_("Empty: no limit"),
+    N_("Empty: random"),
 };
 typedef struct {
     SysDialog *d;
@@ -1465,9 +1465,9 @@ static void open_settings(int launcher, int file)
     l->fa = sx_dropdown_new(win, FA_N, 4, fa_sel);
     l->ctk = sx_dropdown_new(win, CT_N, 4, ck_sel);
     l->ctv = sx_dropdown_new(win, CT_N, 4, cv_sel);
-    l->jinja = sx_check_new(win, _("The model's own chat template (Jinja): needed for tools and thinking"), jinja);
-    l->mlock = sx_check_new(win, _("Keep it in memory (never swapped out)"), mlock);
-    l->nommap = sx_check_new(win, _("Read the file into memory instead of mapping it"), nommap);
+    l->jinja = sx_check_new(win, _("Own chat template (Jinja): tools, thinking"), jinja);
+    l->mlock = sx_check_new(win, _("Lock in memory (mlock)"), mlock);
+    l->nommap = sx_check_new(win, _("No mmap"), nommap);
     SxWidget *e[] = { l->name, l->desc, l->ctx, l->layers, l->opts, l->parallel, l->threads, l->batch, l->ubatch };
     for (int i = 0; i < 9; i++)
         sx_entry_chars(e[i], 56);
@@ -1490,8 +1490,7 @@ static void open_settings(int launcher, int file)
     form_row(fo, N_("Batch"), l->batch);
     form_row(fo, N_("Micro-batch"), l->ubatch);
     form_heading(fo, N_("Writing style"));
-    form_text(fo, N_("What this model starts with. A chat program can send its own values with every message; "
-                  "those win."));
+    form_text(fo, N_("Chat programs can override"));
     for (int i = 0; i < N_SAMP; i++) {
         if (SAMP[i].step > 0) {         /* a slider and the exact number; the hint under them */
             SxWidget *slider;
@@ -1532,8 +1531,7 @@ static void build(SysForm *f)
     machines_line(f);
     form_group(f, G_NONE);
     form_heading(f, N_("such empty"));
-    form_text(f, N_("The language models on this machine. slynx finds them by itself: your models, Ollama, or "
-                 "GGUF files (in ~/models, for example) with llama.cpp's llama-server to run them."));
+    form_text(f, N_("Ollama or GGUF files, needs llama-server"));
     form_group(f, 0);
     P.head = sx_para_new(win, "", SX_LABEL_NORMAL);
     P.stop = sx_button_new(win, _("Stop"), SX_BUTTON_NORMAL);

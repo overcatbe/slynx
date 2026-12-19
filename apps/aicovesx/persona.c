@@ -52,17 +52,17 @@
 
 const PersonaKnob PERSONA_KNOBS[] = {
     { "thinking", 2, N_("Thinking"), N_("off: answers at once"), 0, 0, 0, 0, N_("Lets a thinking model reason before it answers. Off: faster answers.") },
-    { "max_tokens", 0, N_("Longest answer"), N_("in tokens"), 0, 0, 0, 0, N_("The answer stops after this many tokens (a token is about ¾ of a word). Empty: no limit.") },
+    { "max_tokens", 0, N_("Longest answer"), N_("in tokens"), 0, 0, 0, 0, N_("Empty: no limit") },
     /* the sliders: from, to, one step, where it rests while not set (the usual default) */
-    { "temperature", 1, N_("Temperature"), N_("higher: freer"), 0, 2, 0.05, 0.8, N_("How adventurous each word choice is. 0.3 careful, 0.7–0.9 normal, 1.0–1.2 lively, above 1.5 it rambles.") },
-    { "min_p", 1, N_("Min-p"), N_("drops unlikely words"), 0, 1, 0.01, 0.05, N_("Drops words much less likely than the best one. 0.05 is a good start, and it goes well with a high temperature.") },
-    { "top_p", 1, N_("Top-p"), N_("likeliest words up to this share"), 0, 1, 0.01, 0.95, N_("Keeps only the likeliest words that together make up this share. Usually 0.95; 1 means off. With Min-p set, leave it at 1.") },
-    { "top_k", 0, N_("Top-k"), N_("only this many words"), 0, 200, 1, 40, N_("Keeps only this many of the likeliest words. Usually 40; 0 means off.") },
-    { "repeat_penalty", 1, N_("Repeat penalty"), N_("above 1: repeats less"), 1, 2, 0.01, 1, N_("Makes words it already used less likely. 1.0 is off, 1.05–1.1 is mild, and higher makes the text odd.") },
-    { "dry_multiplier", 1, N_("DRY"), N_("against repeated phrases"), 0, 2, 0.05, 0, N_("Stops repeated phrases and loops. 0 is off, 0.8 is usual.") },
-    { "xtc_probability", 1, N_("XTC chance"), N_("skips likeliest words"), 0, 1, 0.01, 0, N_("How often it skips the most obvious word for a less common one. 0 is off; 0.5 for creative writing.") },
-    { "xtc_threshold", 1, N_("XTC threshold"), N_("skippable above this"), 0, 0.5, 0.01, 0.1, N_("Which words count as obvious enough to skip. Usually 0.1; higher means fewer get skipped.") },
-    { "seed", 0, N_("Seed"), N_("same number, same answer"), 0, 0, 0, 0, N_("The same number with the same chat gives the same answer. Empty: different each time.") },
+    { "temperature", 1, N_("Temperature"), N_("higher: freer"), 0, 2, 0.05, 0.8, N_("0.3 careful, 0.7–0.9 normal, 1.2 lively") },
+    { "min_p", 1, N_("Min-p"), N_("drops unlikely words"), 0, 1, 0.01, 0.05, N_("Usual 0.05") },
+    { "top_p", 1, N_("Top-p"), N_("likeliest words up to this share"), 0, 1, 0.01, 0.95, N_("Usual 0.95, 1 off") },
+    { "top_k", 0, N_("Top-k"), N_("only this many words"), 0, 200, 1, 40, N_("Usual 40, 0 off") },
+    { "repeat_penalty", 1, N_("Repeat penalty"), N_("above 1: repeats less"), 1, 2, 0.01, 1, N_("1.0 off, 1.05–1.1 mild") },
+    { "dry_multiplier", 1, N_("DRY"), N_("against repeated phrases"), 0, 2, 0.05, 0, N_("0 off, 0.8 usual") },
+    { "xtc_probability", 1, N_("XTC chance"), N_("skips likeliest words"), 0, 1, 0.01, 0, N_("0 off, 0.5 creative") },
+    { "xtc_threshold", 1, N_("XTC threshold"), N_("skippable above this"), 0, 0.5, 0.01, 0.1, N_("Usual 0.1") },
+    { "seed", 0, N_("Seed"), N_("same number, same answer"), 0, 0, 0, 0, N_("Empty: random") },
 };
 const int N_PERSONA_KNOBS = (int) (sizeof PERSONA_KNOBS / sizeof PERSONA_KNOBS[0]);
 

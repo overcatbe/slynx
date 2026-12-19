@@ -484,7 +484,7 @@ static void on_menu(SxWidget *w, void *data)
     } else if (r >= 0 && sx_tree_is_group(w, r)) {
         sx_menu_add(m, _("Rename…"), menu_do, (void *) MA_RENAME);
         sx_menu_add(m, _("Icon…"), menu_do, (void *) MA_ICON);
-        sx_menu_add(m, sx_tree_group_size(w, r) ? _("Remove from the menu, with its programs") : _("Remove from the menu"),
+        sx_menu_add(m, sx_tree_group_size(w, r) ? _("Remove group") : _("Remove from the menu"),
                     menu_do, (void *) MA_REMOVE);
         sx_menu_add_separator(m);
     } else if (r >= 0) {

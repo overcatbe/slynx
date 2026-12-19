@@ -476,8 +476,7 @@ static void build(SysForm *f)
     form_full_width(f);
     form_group(f, G_NONE);
     form_heading(f, N_("such empty"));
-    form_text(f, N_("The other machines you work with: the hosts in ~/.ssh/config. Each one is pinged to see "
-                 "whether it answers, and its terminal icon opens ssh to it. Create new adds one."));
+    form_text(f, N_("Hosts from ~/.ssh/config"));
     P.create = sx_button_new(win, _("Create new"), SX_BUTTON_ACCENT);
     sx_widget_on_change(P.create, on_button, NULL);
     form_row(f, NULL, P.create);
