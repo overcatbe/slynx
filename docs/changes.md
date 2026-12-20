@@ -3,6 +3,11 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.4.4.4
+
+- slynxterm: scrolled back, the cursor stays in sight as long as its line does; without the keyboard it keeps its
+  shape, underline and bar too (SCerovec).
+
 ## 0.4.4
 
 ### New

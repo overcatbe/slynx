@@ -885,6 +885,14 @@ static int cursor_blinks(void)
     return T.prog_shape >= 0 ? T.prog_blink : T.cur_blink;
 }
 
+/* the window's row it is in: scrolled back it moves down with its line (empty lines under it: it can
+ * still be seen then); -1 hidden, or past the edge */
+static int cursor_row(void)
+{
+    int y = T.cur.y + T.view_off;
+    return T.mode_cursor && y < T.rows ? y : -1;
+}
+
 static void blink_tick(SxApp *a, void *data)
 {
     (void) data;
@@ -1800,6 +1808,7 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
         sx_fill(c, &T.app->theme.bg, 0, w->h - bh, w->w, bh);
         sx_fill(c, &T.app->theme.border, 0, w->h - bh, w->w, 1);
     }
+    int cy = cursor_row();
     for (int y = 0; y < T.rows; y++) {
         int width;
         const Cell *l = shown_line(y, &width);
@@ -1831,7 +1840,7 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
                 uint32_t cfg = rgb_of(cell->fg, 1), cbg = rgb_of(cell->bg, 0);
                 if (cell->attr & A_BOLD && !(cell->fg & (COL_DEFAULT | COL_RGB)) && (cell->fg & 0xff) < 8)
                     cfg = palette((int) (cell->fg & 0xff) + 8);   /* bold brightens the 8 base colours */
-                int is_cursor = T.mode_cursor && T.view_off == 0 && y == T.cur.y && x == T.cur.x && T.focused &&
+                int is_cursor = y == cy && x == T.cur.x && T.focused &&
                                 cursor_shape() == 0 && !T.blink_off;     /* a block: the cell reversed */
                 if (cell->attr & A_REVERSE) {
                     uint32_t t = cfg;
@@ -1906,24 +1915,21 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
                 x++;                                /* a lone wide tail: never stuck */
         }
     }
-    /* a bar or an underline, over the cell */
-    if (T.mode_cursor && T.view_off == 0 && T.focused && cursor_shape() && !T.blink_off) {
+    /* a bar or an underline, over the cell; without the keyboard thinner, and a block only its outline */
+    if (cy >= 0 && (T.focused ? cursor_shape() && !T.blink_off : 1)) {
         XftColor f = color(T.has_cur ? T.cur_col : T.def_fg);
-        int px = T.pad + T.cur.x * T.cw, py = T.pad + T.cur.y * T.ch;
-        int t = 2 * ((T.ch + 8) / 16 > 0 ? (T.ch + 8) / 16 : 1);
+        int px = T.pad + T.cur.x * T.cw, py = T.pad + cy * T.ch;
+        int t = (T.focused ? 2 : 1) * ((T.ch + 8) / 16 > 0 ? (T.ch + 8) / 16 : 1);
         if (cursor_shape() == 1)
             sx_fill(c, &f, px, py, t, T.ch);
-        else
+        else if (cursor_shape() == 2)
             sx_fill(c, &f, px, py + T.ch - t, T.cw, t);
-    }
-    /* unfocused: a hollow cursor */
-    if (T.mode_cursor && T.view_off == 0 && !T.focused) {
-        XftColor f = color(T.has_cur ? T.cur_col : T.def_fg);
-        int px = T.pad + T.cur.x * T.cw, py = T.pad + T.cur.y * T.ch;
-        sx_fill(c, &f, px, py, T.cw, 1);
-        sx_fill(c, &f, px, py + T.ch - 1, T.cw, 1);
-        sx_fill(c, &f, px, py, 1, T.ch);
-        sx_fill(c, &f, px + T.cw - 1, py, 1, T.ch);
+        else {
+            sx_fill(c, &f, px, py, T.cw, 1);
+            sx_fill(c, &f, px, py + T.ch - 1, T.cw, 1);
+            sx_fill(c, &f, px, py, 1, T.ch);
+            sx_fill(c, &f, px + T.cw - 1, py, 1, T.ch);
+        }
     }
     if (T.flashing) {                   /* the bell: the text colour over everything, a quarter strong */
         XRenderColor rc = { (unsigned short) ((T.def_fg >> 16 & 0xff) * 257 / 4),
