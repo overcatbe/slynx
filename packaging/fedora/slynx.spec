@@ -106,7 +106,6 @@ fi
 %{_datadir}/applications/*.desktop
 %{_datadir}/applications/slynx-mimeapps.list
 %{_datadir}/mime/packages/slynx-voice.xml
-%{_datadir}/dbus-1/services/org.slynx.*.service
 %{_datadir}/icons/hicolor/scalable/apps/*.svg
 %{_datadir}/icons/slynx/
 %{_datadir}/polkit-1/actions/org.slynx.*.policy
