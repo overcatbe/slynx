@@ -50,7 +50,9 @@ pid_t remote_tunnel(int port, char *host, size_t hn, char *id, size_t in);
 typedef struct {
     char name[64];                  /* Host in ~/.ssh/config */
     char address[128], user[64];    /* its HostName and User ("" not said) */
+    int elsewhere;                  /* its own Port, or through another machine: localhost there isn't this one */
 } SshHost;
+int remote_is_here(const char *host);       /* 1: this computer (localhost, 127.…, its own name): never used as another */
 int remote_ssh_hosts(SshHost *h, int max);                  /* every Host in ~/.ssh/config (and its Includes) */
 int remote_use(SxApp *app, const char *host, int on);       /* into ai "machines" or out of it; 1 saved */
 int remote_asked(const char *host);                         /* asked at least once (its answer is kept) */

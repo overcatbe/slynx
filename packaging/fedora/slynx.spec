@@ -4,7 +4,7 @@
 # Slackware and Arch (docs/slynxsys.md). The traffic guard and the firewall come as systemd units,
 # off until switched on.
 Name:           slynx
-Version:        0.4.4.4
+Version:        0.4.5
 Release:        1%{?dist}
 Summary:        Light X11 desktop with its own toolkit: window manager, settings, file manager, terminal and more
 License:        GPL-3.0-or-later
@@ -114,6 +114,9 @@ fi
 %{_datadir}/xsessions/slynx.desktop
 
 %changelog
+* Sun Dec 20 2026 overcatbe <1771834+overcatbe@users.noreply.github.com> - 0.4.5-1
+- slynx 0.4.5 (docs/changes.md)
+
 * Sun Dec 20 2026 overcatbe <1771834+overcatbe@users.noreply.github.com> - 0.4.4.4-1
 - slynx 0.4.4.4 (docs/changes.md)
 

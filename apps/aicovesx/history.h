@@ -31,6 +31,11 @@ void history_pending_title(const char *persona_id, const char *title);
 const char *history_pending(const char *persona_id);
 /* a saved chat into the chat widget (cleared first), its tools into *tools; 0 = done */
 int history_load(const Persona *p, const char *file, SxWidget *chat, int *tools);
+/* "answer again" keeps the answer before: the one shown set aside, the next comes; the one before / after it
+ * (step -1 / 1) shown instead, 0 there is none; nothing came: the one before it back, 1 done */
+void history_answer_aside(const Persona *p, SxWidget *chat);
+int history_answer_show(const Persona *p, SxWidget *chat, int step);
+int history_answer_back(SxWidget *chat);
 /* a chat's own folder (its pictures/, its audio/): chats/<when>; "" not saved yet (an old one that is
  * still one file: the persona's folder, as it was) */
 void history_chat_dir(const Persona *p, const char *file, char *out, size_t n);

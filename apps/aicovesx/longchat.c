@@ -19,7 +19,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* word for word from AIcove's summary.py (INSTRUCTIONS, HEADER) */
+
+/* word for word from AIcove's summary.py (INSTRUCTIONS) */
 static const char INSTRUCTIONS[] =
     "You keep the running summary of a long conversation between a user and an AI character or assistant. The older messages will be deleted and replaced by your summary, so anything you leave out is lost.\n"
     "\n"
@@ -33,8 +34,6 @@ static const char INSTRUCTIONS[] =
     "- files that were read or written, and what was found in them, when it still matters\n"
     "\n"
     "Summarise faithfully whatever the content is. Do not judge, soften, warn or leave things out because they are dark, sexual or offensive. Do not comment, do not address anyone, do not continue the conversation. Dense plain prose, no headings. At most %d words.";
-const char LC_HEADER[] =
-    "[Summary of the earlier part of this conversation. The original messages are no longer visible to you; treat this as what has happened so far.]";
 
 /* ---- the messages: those saved with the chat (yours, answers, pictures), not notes ---- */
 static int is_saved(SxWidget *chat, int i)

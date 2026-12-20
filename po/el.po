@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 01:35+0200\n"
+"POT-Creation-Date: 2026-12-20 04:40+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: Greek\n"
@@ -62,12 +62,12 @@ msgstr "(χωρίς τίτλο)"
 #: apps/cal/year.c:834 apps/cal/year.c:904 apps/cal/year.c:1122
 #: apps/cal/year.c:1211 apps/cal/year.c:1235 apps/cal/year.c:1342
 #: apps/cal/edit.c:303 apps/cal/edit.c:478 apps/disk/main.c:392
-#: apps/disk/main.c:513 apps/aicovesx/editor.c:1073 apps/aicovesx/history.c:890
-#: apps/voice/main.c:937 apps/voice/main.c:1127 apps/voice/main.c:1420
-#: apps/art/main.c:523 apps/art/main.c:585 apps/art/main.c:588
-#: apps/aicovesx/main.c:2265 apps/aicovesx/main.c:3797
-#: apps/aicovesx/main.c:4387 apps/aicovesx/main.c:4532
-#: apps/aicovesx/main.c:4569 apps/aicovesx/talk.c:1040
+#: apps/disk/main.c:513 apps/aicovesx/editor.c:1074
+#: apps/aicovesx/history.c:1027 apps/voice/main.c:937 apps/voice/main.c:1127
+#: apps/voice/main.c:1420 apps/art/main.c:523 apps/art/main.c:585
+#: apps/art/main.c:588 apps/aicovesx/main.c:2277 apps/aicovesx/main.c:3833
+#: apps/aicovesx/main.c:4423 apps/aicovesx/main.c:4568
+#: apps/aicovesx/main.c:4605 apps/aicovesx/talk.c:1042
 #: apps/aicovesx/writewin.c:455 apps/aicovesx/writewin.c:481
 #: apps/aicovesx/writewin.c:715 apps/aicovesx/writewin.c:752
 #: apps/aicovesx/writewin.c:1020 apps/aicovesx/writewin.c:1048
@@ -91,7 +91,7 @@ msgstr "(χωρίς τίτλο)"
 #: apps/nav/main.c:719 apps/power/main.c:720 apps/shot/shot.c:592
 #: apps/shot/shot.c:1291 apps/media/main.c:297 apps/media/main.c:2136
 #: apps/media/edit_ui.c:3952 apps/slynxsys/askpass.c:80
-#: apps/slynxsys/pages/machines.c:635 apps/slynxsys/pages/tasks.c:495
+#: apps/slynxsys/pages/machines.c:643 apps/slynxsys/pages/tasks.c:495
 #: apps/slynxsys/pages/tasks.c:505 apps/slynxsys/pages/workspaces.c:466
 #: apps/slynxsys/pages/autostart.c:341 apps/slynxsys/pages/keyring.c:269
 #: apps/slynxsys/pages/keyring.c:368 apps/slynxsys/pages/keyring.c:732
@@ -160,12 +160,12 @@ msgstr "Αυτή τη μέρα"
 #: apps/cal/year.c:831 apps/cal/year.c:834 apps/cal/year.c:835
 #: apps/cal/year.c:1122 apps/cal/year.c:1123 apps/cal/year.c:1195
 #: apps/cal/year.c:1235 apps/cal/year.c:1529 apps/cal/edit.c:303
-#: apps/cal/edit.c:305 apps/aicovesx/editor.c:1073 apps/aicovesx/editor.c:1076
-#: apps/aicovesx/history.c:939 apps/aicovesx/jobwin.c:621
+#: apps/cal/edit.c:305 apps/aicovesx/editor.c:1074 apps/aicovesx/editor.c:1077
+#: apps/aicovesx/history.c:1076 apps/aicovesx/jobwin.c:621
 #: apps/voice/main.c:1422 apps/art/main.c:588 apps/art/main.c:592
-#: apps/art/main.c:879 apps/aicovesx/main.c:3797 apps/aicovesx/main.c:3802
-#: apps/aicovesx/main.c:4569 apps/aicovesx/main.c:4574
-#: apps/aicovesx/main.c:5091 apps/aicovesx/writewin.c:752
+#: apps/art/main.c:879 apps/aicovesx/main.c:3833 apps/aicovesx/main.c:3838
+#: apps/aicovesx/main.c:4605 apps/aicovesx/main.c:4610
+#: apps/aicovesx/main.c:5128 apps/aicovesx/writewin.c:752
 #: apps/aicovesx/writewin.c:755 apps/aicovesx/writewin.c:1066
 #: apps/aicovesx/writewin.c:1673 apps/files/ops.c:1053 apps/files/ops.c:1080
 #: apps/files/trash.c:490 apps/media/edit_ui.c:2393 apps/media/edit_ui.c:2425
@@ -188,15 +188,15 @@ msgid "Delete “%s”?"
 msgstr "Διαγραφή του «%s»;"
 
 #: apps/cal/year.c:862 apps/cal/year.c:1193 apps/cal/year.c:1527
-#: apps/aicovesx/editor.c:1700 apps/aicovesx/editor.c:1733
-#: apps/aicovesx/main.c:4597 apps/aicovesx/writewin.c:1690
+#: apps/aicovesx/editor.c:1712 apps/aicovesx/editor.c:1745
+#: apps/aicovesx/main.c:4633 apps/aicovesx/writewin.c:1690
 #: apps/mail/contacts.c:974
 msgid "Edit…"
 msgstr "Επεξεργασία…"
 
 #: apps/cal/year.c:863 apps/cal/year.c:1252 apps/cal/edit.c:475
-#: apps/aicovesx/editor.c:1771 apps/voice/main.c:1454 apps/art/main.c:601
-#: apps/aicovesx/main.c:4600 apps/mail/contacts.c:987
+#: apps/aicovesx/editor.c:1789 apps/voice/main.c:1454 apps/art/main.c:601
+#: apps/aicovesx/main.c:4636 apps/mail/contacts.c:987
 #, c-format
 msgid "Delete…"
 msgstr "Διαγραφή…"
@@ -306,7 +306,7 @@ msgid "Colour…"
 msgstr "Χρώμα…"
 
 #: apps/cal/year.c:1249 apps/voice/main.c:1129 apps/voice/main.c:1455
-#: apps/aicovesx/main.c:5034 apps/aicovesx/writewin.c:1021
+#: apps/aicovesx/main.c:5071 apps/aicovesx/writewin.c:1021
 #: apps/aicovesx/writewin.c:1094 apps/slynxsys/savedwin.c:256
 #: apps/slynxsys/pages/appearance.c:1731 apps/slynxsys/pages/vault.c:761
 #: apps/slynxsys/pages/terminal.c:699
@@ -406,7 +406,7 @@ msgid "A title, please."
 msgstr "Έναν τίτλο, παρακαλώ."
 
 #: apps/cal/edit.c:223 apps/cal/edit.c:241 apps/cal/edit.c:288
-#: apps/aicovesx/editor.c:659 apps/aicovesx/jobwin.c:379
+#: apps/aicovesx/editor.c:660 apps/aicovesx/jobwin.c:379
 #, c-format
 msgid "Couldn't save: %s"
 msgstr "Η αποθήκευση απέτυχε: %s"
@@ -433,7 +433,7 @@ msgstr "Μια ημερομηνία"
 msgid "A new date"
 msgstr "Μια νέα ημερομηνία"
 
-#: apps/cal/edit.c:428 apps/aicovesx/history.c:892
+#: apps/cal/edit.c:428 apps/aicovesx/history.c:1029
 #: apps/slynxsys/pages/programs.c:1979 apps/slynxsys/pages/terminal.c:782
 msgid "Title"
 msgstr "Τίτλος"
@@ -504,12 +504,12 @@ msgid "Show age: “Anna (36)”"
 msgstr "Εμφάνιση ηλικίας: «Άννα (36)»"
 
 #. TRANSLATORS: a button: take the chosen file or folder
-#: apps/cal/edit.c:480 apps/aicovesx/editor.c:704 apps/aicovesx/editor.c:1634
-#: apps/aicovesx/editor.c:1917 apps/aicovesx/history.c:890
+#: apps/cal/edit.c:480 apps/aicovesx/editor.c:705 apps/aicovesx/editor.c:1646
+#: apps/aicovesx/editor.c:1935 apps/aicovesx/history.c:1027
 #: apps/aicovesx/jobwin.c:444 apps/aicovesx/jobwin.c:799 apps/voice/main.c:939
 #: apps/voice/main.c:1422 apps/voice/main.c:2124 apps/art/main.c:525
-#: apps/art/main.c:1105 apps/aicovesx/main.c:2033 apps/aicovesx/main.c:2044
-#: apps/aicovesx/main.c:2262 apps/aicovesx/main.c:2305
+#: apps/art/main.c:1105 apps/aicovesx/main.c:2045 apps/aicovesx/main.c:2056
+#: apps/aicovesx/main.c:2274 apps/aicovesx/main.c:2317
 #: apps/aicovesx/memwin.c:318 apps/aicovesx/memwin.c:388
 #: apps/aicovesx/never.c:266 apps/aicovesx/voicewin.c:108 apps/edit/main.c:1604
 #: apps/files/main.c:4368 apps/shot/shot.c:1256 apps/slynxsys/conndlg.c:423
@@ -630,7 +630,7 @@ msgstr "Εικόνα"
 msgid "ISO or .img"
 msgstr "ISO ή .img"
 
-#: apps/disk/main.c:502 apps/aicovesx/editor.c:1666 apps/btsend/btsend.c:628
+#: apps/disk/main.c:502 apps/aicovesx/editor.c:1678 apps/btsend/btsend.c:628
 #: apps/files/archive.c:848 apps/slynxsys/bind.c:628
 #: apps/slynxsys/pages/appearance.c:444 apps/slynxsys/pages/appearance.c:1993
 #: apps/slynxsys/pages/programs.c:964 apps/slynxsys/sshkeygen.c:870
@@ -646,143 +646,143 @@ msgstr "Stick"
 msgid "Write…"
 msgstr "Σύνταξη…"
 
-#: apps/aicovesx/chat.c:267 apps/aicovesx/main.c:2024 apps/aicovesx/main.c:3953
-#: apps/aicovesx/main.c:5112 apps/aicovesx/persona.c:59
+#: apps/aicovesx/chat.c:269 apps/aicovesx/main.c:2036 apps/aicovesx/main.c:3989
+#: apps/aicovesx/main.c:5149 apps/aicovesx/persona.c:59
 msgid "Thinking"
 msgstr "Σκέψη"
 
-#: apps/aicovesx/chat.c:525
+#: apps/aicovesx/chat.c:543
 msgid "▾ Story so far"
 msgstr "▾ Η ιστορία μέχρι τώρα"
 
-#: apps/aicovesx/chat.c:525
+#: apps/aicovesx/chat.c:543
 msgid "▸ Story so far"
 msgstr "▸ Η ιστορία μέχρι τώρα"
 
 #. TRANSLATORS: an older summary looked at: which of how many
-#: apps/aicovesx/chat.c:531
+#: apps/aicovesx/chat.c:549
 #, c-format
 msgid " — an older one (%d of %d), not in use"
 msgstr " — μια παλαιότερη (%d από %d), εκτός χρήσης"
 
 #. TRANSLATORS: the persona; how many messages the summary covers
-#: apps/aicovesx/chat.c:534
+#: apps/aicovesx/chat.c:552
 #, c-format
 msgid " — what %s knows of the first %d messages%s"
 msgstr " — τι γνωρίζει το %s για τα πρώτα %d μηνύματα%s"
 
-#: apps/aicovesx/chat.c:535
+#: apps/aicovesx/chat.c:553
 msgid " (edited by you)"
 msgstr " (επεξεάσθη από εσάς)"
 
 #. TRANSLATORS: the persona; a story you started yourself, covering no messages yet
-#: apps/aicovesx/chat.c:538
+#: apps/aicovesx/chat.c:556
 #, c-format
 msgid " — what %s knows, from you"
 msgstr " — τι γνωρίζει το %s, από εσένα"
 
-#: apps/aicovesx/chat.c:567
+#: apps/aicovesx/chat.c:585
 msgid "edit"
 msgstr "επεξεργασία"
 
-#: apps/aicovesx/chat.c:568
+#: apps/aicovesx/chat.c:586
 msgid "drop"
 msgstr "απόρριψη"
 
-#: apps/aicovesx/chat.c:571
+#: apps/aicovesx/chat.c:589
 msgid "◀ older"
 msgstr "◀ παλαιότερη"
 
-#: apps/aicovesx/chat.c:573
+#: apps/aicovesx/chat.c:591
 msgid "newer ▶"
 msgstr "νεότερη ▶"
 
-#: apps/aicovesx/chat.c:582
+#: apps/aicovesx/chat.c:600
 #, c-format
 msgid "— above this line %s sees only the summary —"
 msgstr "— πάνω από αυτή τη γραμμή το %s βλέπει μόνο το σύνοψη —"
 
-#: apps/aicovesx/chat.c:851 apps/aicovesx/chat.c:893
+#: apps/aicovesx/chat.c:869 apps/aicovesx/chat.c:911
 msgid "(a picture that isn't there any more)"
 msgstr "(μια εικόνα που δεν υπάρχει πια)"
 
-#: apps/aicovesx/chat.c:1181 apps/aicovesx/log.c:316 apps/aicovesx/main.c:4532
+#: apps/aicovesx/chat.c:1217 apps/aicovesx/log.c:316 apps/aicovesx/main.c:4568
 #: apps/files/sums.c:231 apps/slynxsys/pages/docs.c:992
 #: apps/slynxsys/pages/keyring.c:381 apps/slynxsys/pages/keyring.c:681
-#: apps/slynxsys/pages/programs.c:954 apps/term/term.c:3181
+#: apps/slynxsys/pages/programs.c:954 apps/term/term.c:3187
 #: apps/mail/main.c:1297
 msgid "Copy"
 msgstr "Αντιγραφή"
 
-#: apps/aicovesx/chat.c:1185
+#: apps/aicovesx/chat.c:1221
 msgid "Copy picture"
 msgstr "Αντιγραφή εικόνας"
 
-#: apps/aicovesx/chat.c:1187
+#: apps/aicovesx/chat.c:1223
 msgid "Copy this message"
 msgstr "Αντιγραφή αυτού του μηνύματος"
 
-#: apps/aicovesx/chat.c:1190
+#: apps/aicovesx/chat.c:1226
 msgid "Copy the whole chat"
 msgstr "Αντιγραφή ολόκληρης της συνομιλίας"
 
-#: apps/aicovesx/chat.c:1196
+#: apps/aicovesx/chat.c:1232
 #, c-format
 msgid "Remember: %s"
 msgstr "Θυμηθείτε: %s"
 
-#: apps/aicovesx/chat.c:1199
+#: apps/aicovesx/chat.c:1235
 msgid "Add to this chat's story"
 msgstr "Στην ιστορία αυτής της συνομιλίας"
 
-#: apps/aicovesx/chat.c:1203
+#: apps/aicovesx/chat.c:1239
 msgid "Speak again"
 msgstr "Εκφώνηση ξανά"
 
-#: apps/aicovesx/chat.c:1204
+#: apps/aicovesx/chat.c:1240
 msgid "Voice text…"
 msgstr "Κείμενο φωνής…"
 
-#: apps/aicovesx/chat.c:1206
+#: apps/aicovesx/chat.c:1242
 msgid "Show its sound"
 msgstr "Εμφάνιση του ήχου του"
 
-#: apps/aicovesx/chat.c:1207
+#: apps/aicovesx/chat.c:1243
 msgid "Copy sound path"
 msgstr "Αντιγραφή διαδρομής ήχου"
 
-#: apps/aicovesx/editor.c:44
+#: apps/aicovesx/editor.c:45
 msgid "Name and picture"
 msgstr "Όνομα και εικόνα"
 
-#: apps/aicovesx/editor.c:44 apps/aicovesx/jobwin.c:776
-#: apps/aicovesx/main.c:3953 apps/aicovesx/main.c:5112
-#: apps/media/edit_ui.c:3301 apps/slynxsys/pages/machines.c:148
+#: apps/aicovesx/editor.c:45 apps/aicovesx/jobwin.c:776
+#: apps/aicovesx/main.c:3989 apps/aicovesx/main.c:5149
+#: apps/media/edit_ui.c:3301 apps/slynxsys/pages/machines.c:156
 #: apps/slynxsys/pages/aidefaults.c:122 apps/slynxsys/pages/aihelp.c:607
 #: apps/slynxsys/pages/defaults.c:82 apps/slynxsys/pages/pages.c:79
 #: apps/slynxsys/pages/saver.c:31
 msgid "Pictures"
 msgstr "Εικόνες"
 
-#: apps/aicovesx/editor.c:44 apps/aicovesx/editor.c:1740
+#: apps/aicovesx/editor.c:45 apps/aicovesx/editor.c:1752
 #: apps/aicovesx/jobwin.c:776 apps/voice/main.c:2114 apps/voice/main.c:2127
-#: apps/aicovesx/main.c:2024 apps/aicovesx/main.c:3953
-#: apps/aicovesx/main.c:5112 apps/slynxsys/pages/machines.c:148
+#: apps/aicovesx/main.c:2036 apps/aicovesx/main.c:3989
+#: apps/aicovesx/main.c:5149 apps/slynxsys/pages/machines.c:156
 #: apps/slynxsys/pages/aidefaults.c:122 apps/slynxsys/pages/aihelp.c:613
 #: apps/slynxsys/pages/pages.c:80
 msgid "Voice"
 msgstr "Φωνή"
 
-#: apps/aicovesx/editor.c:44 apps/art/main.c:1059 apps/aicovesx/picwin.c:155
+#: apps/aicovesx/editor.c:45 apps/art/main.c:1059 apps/aicovesx/picwin.c:155
 msgid "Prompt"
 msgstr "Prompt"
 
-#: apps/aicovesx/editor.c:44 apps/aicovesx/share.c:510
+#: apps/aicovesx/editor.c:45 apps/aicovesx/share.c:510
 #: apps/aicovesx/share.c:878
 msgid "Modes"
 msgstr "Λειτουργίες"
 
-#: apps/aicovesx/editor.c:44 apps/aicovesx/writewin.c:1705
+#: apps/aicovesx/editor.c:45 apps/aicovesx/writewin.c:1705
 #: apps/control/control.c:802 apps/control/control.c:805
 #: apps/slynxsys/pages/tasks.c:363 apps/slynxsys/pages/hardware.c:222
 #: apps/slynxsys/pages/models.c:1479
@@ -790,31 +790,31 @@ msgid "Memory"
 msgstr "Μνήμη"
 
 #. TRANSLATORS: AI → Machines: other computers slynx uses
-#: apps/aicovesx/editor.c:44 apps/slynxsys/pages/machines.c:715
+#: apps/aicovesx/editor.c:45 apps/slynxsys/pages/machines.c:723
 #: apps/slynxsys/pages/pages.c:78
 msgid "Machines"
 msgstr "Μηχανές"
 
-#: apps/aicovesx/editor.c:44 apps/aicovesx/jobwin.c:789 apps/art/main.c:1062
+#: apps/aicovesx/editor.c:45 apps/aicovesx/jobwin.c:789 apps/art/main.c:1062
 #: apps/slynxsys/pages/hardware.c:216
 msgid "Model"
 msgstr "Μοντέλο"
 
-#: apps/aicovesx/editor.c:45
+#: apps/aicovesx/editor.c:46
 msgid "Ratings"
 msgstr "Βαθμολογίες"
 
-#: apps/aicovesx/editor.c:45
+#: apps/aicovesx/editor.c:46
 msgid "Chat settings"
 msgstr "Ρυθμίσεις συνομιλίας"
 
 #. TRANSLATORS: Compress window, how hard it packs: None = stored as they are (zip and 7z only)
-#: apps/aicovesx/editor.c:256 apps/aicovesx/editor.c:962
-#: apps/aicovesx/editor.c:1379 apps/aicovesx/editor.c:1400
-#: apps/aicovesx/editor.c:1697 apps/aicovesx/editor.c:1709
-#: apps/aicovesx/editor.c:1730 apps/aicovesx/editor.c:1766 apps/art/main.c:251
-#: apps/art/main.c:1054 apps/aicovesx/main.c:3988 apps/aicovesx/main.c:5123
-#: apps/aicovesx/main.c:5124 apps/aicovesx/main.c:5131
+#: apps/aicovesx/editor.c:257 apps/aicovesx/editor.c:963
+#: apps/aicovesx/editor.c:1391 apps/aicovesx/editor.c:1412
+#: apps/aicovesx/editor.c:1709 apps/aicovesx/editor.c:1721
+#: apps/aicovesx/editor.c:1742 apps/aicovesx/editor.c:1784 apps/art/main.c:251
+#: apps/art/main.c:1054 apps/aicovesx/main.c:4024 apps/aicovesx/main.c:5160
+#: apps/aicovesx/main.c:5161 apps/aicovesx/main.c:5168
 #: apps/aicovesx/picwin.c:192 apps/files/archive.c:547
 #: apps/slynxsys/pages/appearance.c:2121 apps/slynxsys/pages/appearance.c:2124
 #: apps/slynxsys/pages/programs.c:1216 apps/slynxsys/pages/programs.c:1911
@@ -822,101 +822,101 @@ msgstr "Ρυθμίσεις συνομιλίας"
 msgid "None"
 msgstr "Κανένα"
 
-#: apps/aicovesx/editor.c:277 apps/slynxsys/pages/aihelp.c:324
+#: apps/aicovesx/editor.c:278 apps/slynxsys/pages/aihelp.c:324
 msgid "slynxart isn't installed."
 msgstr "Το slynxart δεν είναι εγκατεστημένο."
 
-#: apps/aicovesx/editor.c:492
+#: apps/aicovesx/editor.c:493
 #, c-format
 msgid "Persona: %s"
 msgstr "Persona: %s"
 
-#: apps/aicovesx/editor.c:527
+#: apps/aicovesx/editor.c:528
 msgid "Not a picture (PNG, JPEG, WebP, SVG)."
 msgstr "Δεν είναι εικόνα (PNG, JPEG, WebP, SVG)."
 
-#: apps/aicovesx/editor.c:587 apps/aicovesx/jobwin.c:335 apps/art/main.c:484
+#: apps/aicovesx/editor.c:588 apps/aicovesx/jobwin.c:335 apps/art/main.c:484
 #: apps/slynxsys/pages/vault.c:455 apps/slynxsys/tooldlg.c:137
 msgid "It needs a name."
 msgstr "Χρειάζεται όνομα."
 
 #. TRANSLATORS: a setting's name, what was typed, all models or a model's name
-#: apps/aicovesx/editor.c:597
+#: apps/aicovesx/editor.c:598
 #, c-format
 msgid "%s: \"%s\" isn't a %s (%s)."
 msgstr "%s: \"%s\" δεν είναι ένα %s (%s)."
 
-#: apps/aicovesx/editor.c:598
+#: apps/aicovesx/editor.c:599
 msgid "whole number"
 msgstr "ακέραιος αριθμός"
 
-#: apps/aicovesx/editor.c:598
+#: apps/aicovesx/editor.c:599
 msgid "number"
 msgstr "αριθμός"
 
-#: apps/aicovesx/editor.c:599
+#: apps/aicovesx/editor.c:600
 msgid "all models"
 msgstr "όλα τα μοντέλα"
 
-#: apps/aicovesx/editor.c:664 apps/slynxsys/net.c:836 apps/slynxsys/net.c:946
+#: apps/aicovesx/editor.c:665 apps/slynxsys/net.c:836 apps/slynxsys/net.c:946
 #: apps/slynxsys/net.c:949 apps/slynxsys/pages/menu.c:640
 #: apps/slynxsys/pages/models.c:1321
 msgid "Saved."
 msgstr "Αποθηκεύτηκε."
 
-#: apps/aicovesx/editor.c:681
+#: apps/aicovesx/editor.c:682
 msgid "Reverted."
 msgstr "Επαναφέρθηκε."
 
-#: apps/aicovesx/editor.c:683
+#: apps/aicovesx/editor.c:684
 msgid "Its folder is gone."
 msgstr "Ο φάκελος του χάθηκε."
 
-#: apps/aicovesx/editor.c:704 apps/aicovesx/jobwin.c:444
+#: apps/aicovesx/editor.c:705 apps/aicovesx/jobwin.c:444
 msgid "Keep editing"
 msgstr "Συνεχίστε την επεξεργασία"
 
-#: apps/aicovesx/editor.c:704 apps/aicovesx/jobwin.c:444
+#: apps/aicovesx/editor.c:705 apps/aicovesx/jobwin.c:444
 msgid "Don't save"
 msgstr "Μην αποθηκεύσετε"
 
-#: apps/aicovesx/editor.c:707
+#: apps/aicovesx/editor.c:708
 #, c-format
 msgid "%s isn't saved."
 msgstr "Το %s δεν έχει αποθηκευτεί."
 
-#: apps/aicovesx/editor.c:710 apps/aicovesx/jobwin.c:445 apps/edit/main.c:1605
+#: apps/aicovesx/editor.c:711 apps/aicovesx/jobwin.c:445 apps/edit/main.c:1605
 #: apps/edit/main.c:2267 apps/slynxsys/xkbdlg.c:75
 msgid "Not saved"
 msgstr "Δεν αποθηκεύτηκε"
 
-#: apps/aicovesx/editor.c:769
+#: apps/aicovesx/editor.c:770
 msgid "None yet: it reaches this machine only"
 msgstr "Κανένα ακόμη: φτάνει μόνο σε αυτόν τον υπολογιστή"
 
-#: apps/aicovesx/editor.c:790
+#: apps/aicovesx/editor.c:791
 msgid "Copied: its line for ~/.ssh/authorized_keys"
 msgstr "Αντιγράφηκε: η γραμμή του για το ~/.ssh/authorized_keys"
 
-#: apps/aicovesx/editor.c:1045 apps/aicovesx/editor.c:1582
+#: apps/aicovesx/editor.c:1046 apps/aicovesx/editor.c:1594
 msgid "Couldn't put it into the trash."
 msgstr "Δεν ήταν δυνατό να μπει στον κάδο."
 
-#: apps/aicovesx/editor.c:1072 apps/art/main.c:591 apps/aicovesx/main.c:4567
+#: apps/aicovesx/editor.c:1073 apps/art/main.c:591 apps/aicovesx/main.c:4603
 #, c-format
 msgid "Delete %s? It goes into the trash."
 msgstr "Διαγραφή του %s; Θα πάει στον κάδο απορριμμάτων."
 
-#: apps/aicovesx/editor.c:1086 apps/aicovesx/voices.c:236
+#: apps/aicovesx/editor.c:1087 apps/aicovesx/voices.c:236
 msgid "Give it a name (no / in it)."
 msgstr "Δώστε της ένα όνομα (χωρίς /)."
 
-#: apps/aicovesx/editor.c:1089
+#: apps/aicovesx/editor.c:1090
 #, c-format
 msgid "There's a mode called %s already."
 msgstr "Υπάρχει ήδη λειτουργία με το όνομα %s."
 
-#: apps/aicovesx/editor.c:1173
+#: apps/aicovesx/editor.c:1174
 msgid ""
 "None yet: 👍 and 👎 under its answers count here, for the model that wrote "
 "them."
@@ -924,67 +924,67 @@ msgstr ""
 "Κανένα ακόμα: 👍 και 👎 κάτω από τον αριθμό των απαντήσεών του εμφανίζονται "
 "εδώ, για το μοντέλο που τις έγραψε."
 
-#: apps/aicovesx/editor.c:1222 apps/aicovesx/never.c:237
+#: apps/aicovesx/editor.c:1223 apps/aicovesx/never.c:237
 #: apps/slynxsys/pages/ssh.c:999
 msgid "Couldn't save it."
 msgstr "Δεν ήταν δυνατή η αποθήκευση."
 
-#: apps/aicovesx/editor.c:1233 apps/art/main.c:175
+#: apps/aicovesx/editor.c:1234 apps/art/main.c:175
 #: apps/slynxsys/pages/aihelp.c:525
 msgid "as in Defaults"
 msgstr "όπως στις Προεπιλογές"
 
-#: apps/aicovesx/editor.c:1255 apps/slynxsys/pages/aihelp.c:441
+#: apps/aicovesx/editor.c:1256 apps/slynxsys/pages/aihelp.c:441
 msgid "slynxvoice isn't installed."
 msgstr "Το slynxvoice δεν είναι εγκατεστημένο."
 
-#: apps/aicovesx/editor.c:1309
+#: apps/aicovesx/editor.c:1310
 #, c-format
 msgid "Copied in as %s."
 msgstr "Αντιγράφηκε ως %s."
 
-#: apps/aicovesx/editor.c:1321 apps/aicovesx/knowwin.c:185
+#: apps/aicovesx/editor.c:1322 apps/aicovesx/knowwin.c:185
 #: apps/voice/main.c:691 apps/voice/main.c:1101 apps/voice/main.c:1277
 #: apps/voice/main.c:1925 apps/art/main.c:657 apps/art/main.c:847
-#: apps/aicovesx/main.c:1893
+#: apps/aicovesx/main.c:1905
 msgid "The file chooser didn't start."
 msgstr "Η επιλογή αρχείου δεν ξεκίνησε."
 
-#: apps/aicovesx/editor.c:1337
+#: apps/aicovesx/editor.c:1338
 msgid "slynxvoice has no voices yet."
 msgstr "Το slynxvoice δεν έχει ακόμα φωνές."
 
-#: apps/aicovesx/editor.c:1351
+#: apps/aicovesx/editor.c:1352
 msgid "In slynxvoice…"
 msgstr "Στο slynxvoice…"
 
-#: apps/aicovesx/editor.c:1352
+#: apps/aicovesx/editor.c:1353
 msgid "From slynxvoice…"
 msgstr "Από το slynxvoice…"
 
-#: apps/aicovesx/editor.c:1353
+#: apps/aicovesx/editor.c:1354
 msgid "From another persona…"
 msgstr "Από άλλη περσόνα…"
 
-#: apps/aicovesx/editor.c:1466
+#: apps/aicovesx/editor.c:1478
 msgid "The LoRA is in its folder now."
 msgstr "Το LoRA είναι τώρα στον φάκελό της."
 
-#: apps/aicovesx/editor.c:1469 apps/art/main.c:357 apps/art/main.c:378
+#: apps/aicovesx/editor.c:1481 apps/art/main.c:357 apps/art/main.c:378
 #: apps/art/job.c:220 apps/art/job.c:237
 msgid "Couldn't copy the LoRA."
 msgstr "Δεν ήταν δυνατό να αντιγραφεί το LoRA."
 
-#: apps/aicovesx/editor.c:1495 apps/art/main.c:610
+#: apps/aicovesx/editor.c:1507 apps/art/main.c:610
 msgid "A LoRA is a .safetensors file."
 msgstr "Ένα LoRA είναι αρχείο .safetensors."
 
-#: apps/aicovesx/editor.c:1520
+#: apps/aicovesx/editor.c:1532
 msgid "Copying the LoRA into its folder …"
 msgstr "Αντιγραφή του LoRA στον φάκελό της …"
 
-#: apps/aicovesx/editor.c:1546 apps/aicovesx/editor.c:1577
-#: apps/aicovesx/editor.c:1720 apps/media/edit_ui.c:2442
+#: apps/aicovesx/editor.c:1558 apps/aicovesx/editor.c:1589
+#: apps/aicovesx/editor.c:1732 apps/media/edit_ui.c:2442
 #: apps/slynxsys/pages/workspaces.c:466 apps/slynxsys/pages/autostart.c:330
 #: apps/slynxsys/pages/input.c:527 apps/slynxsys/pages/ssh.c:356
 #: apps/slynxsys/pages/ssh.c:373 apps/slynxsys/pages/ssh.c:876
@@ -994,20 +994,20 @@ msgstr "Αντιγραφή του LoRA στον φάκελό της …"
 msgid "Remove"
 msgstr "Αφαίρεση"
 
-#: apps/aicovesx/editor.c:1563
+#: apps/aicovesx/editor.c:1575
 #, c-format
 msgid "The look %s uses it."
 msgstr "Το χρησιμοποιεί η εμφάνιση %s."
 
-#: apps/aicovesx/editor.c:1570
+#: apps/aicovesx/editor.c:1582
 msgid "Into the trash?"
 msgstr "Στα απορρίμματα;"
 
-#: apps/aicovesx/editor.c:1607
+#: apps/aicovesx/editor.c:1619
 msgid "File access for the AIs"
 msgstr "Πρόσβαση σε αρχεία για τα AI"
 
-#: apps/aicovesx/editor.c:1618
+#: apps/aicovesx/editor.c:1630
 msgid ""
 "For the personas that have file access (persona window, Files). One folder a "
 "line."
@@ -1015,39 +1015,39 @@ msgstr ""
 "Για τα personas που έχουν πρόσβαση σε αρχεία (παράθυρο persona, Files). Ένας "
 "φάκελος ανά γραμμή."
 
-#: apps/aicovesx/editor.c:1619
+#: apps/aicovesx/editor.c:1631
 msgid "May read"
 msgstr "Μπορεί να διαβάζει"
 
-#: apps/aicovesx/editor.c:1622
+#: apps/aicovesx/editor.c:1634
 msgid "May also write in"
 msgstr "Μπορεί επίσης να γράφει σε"
 
-#: apps/aicovesx/editor.c:1623
+#: apps/aicovesx/editor.c:1635
 msgid "Every change needs your OK, old version kept"
 msgstr "Κάθε αλλαγή θέλει το OK σου, η παλιά έκδοση μένει"
 
-#: apps/aicovesx/editor.c:1626
+#: apps/aicovesx/editor.c:1638
 msgid "System files"
 msgstr "Αρχεία συστήματος"
 
-#: apps/aicovesx/editor.c:1627
+#: apps/aicovesx/editor.c:1639
 msgid "May read system files"
 msgstr "Μπορεί να διαβάζει αρχεία συστήματος"
 
-#: apps/aicovesx/editor.c:1629
+#: apps/aicovesx/editor.c:1641
 msgid "Read only, no commands"
 msgstr "Μόνο ανάγνωση, χωρίς εντολές"
 
-#: apps/aicovesx/editor.c:1630
+#: apps/aicovesx/editor.c:1642
 msgid "Never read"
 msgstr "Ποτέ ανάγνωση"
 
-#: apps/aicovesx/editor.c:1631
+#: apps/aicovesx/editor.c:1643
 msgid "Always blocked: keys, password stores, browser profiles"
 msgstr "Πάντα αποκλεισμένα: κλειδιά, αποθήκες κωδικών, προφίλ browser"
 
-#: apps/aicovesx/editor.c:1660 apps/aicovesx/jobwin.c:736
+#: apps/aicovesx/editor.c:1672 apps/aicovesx/jobwin.c:736
 #: apps/media/main.c:2315
 msgid "its name"
 msgstr "το όνομά του"
@@ -1056,12 +1056,12 @@ msgstr "το όνομά του"
 #. TRANSLATORS: the trash window's sort order choices
 #. TRANSLATORS: the headers of the Details list in the preview
 #. TRANSLATORS: row names in the Properties window (Size: how big; Where: the folder it's in; Free: room on its disk)
-#: apps/aicovesx/editor.c:1664 apps/aicovesx/editor.c:1779
+#: apps/aicovesx/editor.c:1676 apps/aicovesx/editor.c:1797
 #: apps/aicovesx/jobwin.c:739 apps/voice/main.c:927 apps/voice/main.c:1414
 #: apps/art/main.c:517 apps/files/main.c:1257 apps/files/main.c:1443
 #: apps/files/main.c:4437 apps/files/preview.c:970 apps/files/props.c:690
 #: apps/nav/main.c:274 apps/media/main.c:2323 apps/media/edit_ui.c:3934
-#: apps/slynxsys/pages/machines.c:625 apps/slynxsys/pages/tasks.c:363
+#: apps/slynxsys/pages/machines.c:633 apps/slynxsys/pages/tasks.c:363
 #: apps/slynxsys/pages/keyring.c:835 apps/slynxsys/pages/vault.c:530
 #: apps/slynxsys/pages/models.c:1475 apps/slynxsys/pages/network.c:683
 #: apps/slynxsys/pages/programs.c:872 apps/slynxsys/pages/remote.c:404
@@ -1072,43 +1072,43 @@ msgstr "το όνομά του"
 msgid "Name"
 msgstr "Όνομα"
 
-#: apps/aicovesx/editor.c:1668 apps/aicovesx/main.c:2089
+#: apps/aicovesx/editor.c:1680 apps/aicovesx/main.c:2101
 msgid "No picture"
 msgstr "Χωρίς εικόνα"
 
-#: apps/aicovesx/editor.c:1671 apps/aicovesx/share.c:495
-#: apps/aicovesx/main.c:2024 apps/aicovesx/picwin.c:145 apps/media/main.c:2234
+#: apps/aicovesx/editor.c:1683 apps/aicovesx/share.c:495
+#: apps/aicovesx/main.c:2036 apps/aicovesx/picwin.c:145 apps/media/main.c:2234
 #: apps/media/edit_media.c:189 apps/slynxsys/pages/appearance.c:1997
 msgid "Picture"
 msgstr "Εικόνα"
 
-#: apps/aicovesx/editor.c:1673
+#: apps/aicovesx/editor.c:1685
 msgid "No access to the files of this machine"
 msgstr "Χωρίς πρόσβαση στα αρχεία αυτής της μηχανής"
 
-#: apps/aicovesx/editor.c:1674
+#: apps/aicovesx/editor.c:1686
 msgid "May read files (what File access allows)"
 msgstr "Μπορεί να διαβάζει αρχεία (αυτό που επιτρέπει η πρόσβαση σε αρχεία)"
 
-#: apps/aicovesx/editor.c:1675
+#: apps/aicovesx/editor.c:1687
 msgid "May read files, and write after asking you each time"
 msgstr ""
 "Μπορεί να διαβάζει αρχεία και να γράφει μετά από ερώτηση σε εσάς κάθε φορά"
 
-#: apps/aicovesx/editor.c:1678 apps/files/props.c:582
+#: apps/aicovesx/editor.c:1690 apps/files/props.c:582
 #: apps/slynxsys/pages/docs.c:899 apps/slynxsys/pages/web.c:549
 msgid "Files"
 msgstr "Αρχεία"
 
-#: apps/aicovesx/editor.c:1679
+#: apps/aicovesx/editor.c:1691
 msgid "File access…"
 msgstr "Πρόσβαση σε αρχεία…"
 
-#: apps/aicovesx/editor.c:1681
+#: apps/aicovesx/editor.c:1693
 msgid "Its own folder…"
 msgstr "Ο δικός του φάκελος…"
 
-#: apps/aicovesx/editor.c:1685
+#: apps/aicovesx/editor.c:1697
 msgid ""
 "Reading and writing happen through the chat's file tools. It can never run "
 "commands. Its own folder: put files for it into \"knowledge\"; it keeps what "
@@ -1118,157 +1118,164 @@ msgstr ""
 "μπορεί ποτέ να εκτελέσει εντολές. Ο δικός του φάκελος: βάλτε αρχεία για αυτό "
 "στο \"knowledge\"; κρατάει όσα πρέπει να θυμάται στο \"notes\"."
 
-#: apps/aicovesx/editor.c:1695
-msgid "For pictures it's in. Not in the chat"
-msgstr "Για εικόνες όπου είναι μέσα. Όχι στη συνομιλία"
+#: apps/aicovesx/editor.c:1707
+msgid "For pictures it's in"
+msgstr "Για εικόνες όπου είναι μέσα"
 
-#: apps/aicovesx/editor.c:1696 apps/art/main.c:1080
+#: apps/aicovesx/editor.c:1708 apps/art/main.c:1080
 msgid "Looks like"
 msgstr "Μοιάζει με"
 
-#: apps/aicovesx/editor.c:1702 apps/aicovesx/editor.c:1736
-#: apps/aicovesx/main.c:5029
+#: apps/aicovesx/editor.c:1714 apps/aicovesx/editor.c:1748
+#: apps/aicovesx/main.c:5066
 msgid "+ New"
 msgstr "+ Νέο"
 
-#: apps/aicovesx/editor.c:1706 apps/art/main.c:1056 apps/art/main.c:1100
-#: apps/slynxsys/pages/programs.c:474
-msgid "Look"
-msgstr "Εμφάνιση"
+#: apps/aicovesx/editor.c:1718
+msgid "slynxart settings"
+msgstr "Ρυθμίσεις slynxart"
 
-#: apps/aicovesx/editor.c:1712 apps/art/main.c:1095 apps/aicovesx/picwin.c:201
+#: apps/aicovesx/editor.c:1724 apps/art/main.c:1095 apps/aicovesx/picwin.c:201
 msgid "trigger word"
 msgstr "λέξη ενεργοποίησης"
 
-#: apps/aicovesx/editor.c:1717 apps/aicovesx/picwin.c:204
+#: apps/aicovesx/editor.c:1729 apps/aicovesx/picwin.c:204
 msgid "LoRA"
 msgstr "LoRA"
 
-#: apps/aicovesx/editor.c:1718 apps/art/main.c:1085
+#: apps/aicovesx/editor.c:1730 apps/art/main.c:1085
 msgid "Add LoRA…"
 msgstr "Προσθήκη LoRA…"
 
-#: apps/aicovesx/editor.c:1726
+#: apps/aicovesx/editor.c:1738
 msgid "Pictures with"
 msgstr "Εικόνες με"
 
-#: apps/aicovesx/editor.c:1735
+#: apps/aicovesx/editor.c:1747
 msgid "In slynxvoice: its clip, words and settings, rename, delete"
 msgstr "Στο slynxvoice: απόσπασμα, λόγια και ρυθμίσεις, μετονομασία, διαγραφή"
 
-#: apps/aicovesx/editor.c:1747
+#: apps/aicovesx/editor.c:1759
 msgid "Voice from"
 msgstr "Φωνή από"
 
-#: apps/aicovesx/editor.c:1751
+#: apps/aicovesx/editor.c:1763
 msgid "Voice cues…"
 msgstr "Οδηγίες φωνής…"
 
-#: apps/aicovesx/editor.c:1754 apps/voice/main.c:2170
+#: apps/aicovesx/editor.c:1766 apps/voice/main.c:2170
 msgid "Sound tags"
 msgstr "Ετικέτες ήχου"
 
-#: apps/aicovesx/editor.c:1759
+#: apps/aicovesx/editor.c:1771
 msgid "Who it is and how it talks."
 msgstr "Ποιος είναι και πώς μιλάει."
 
-#: apps/aicovesx/editor.c:1769
+#: apps/aicovesx/editor.c:1775
+msgid "What every persona reads besides its prompt"
+msgstr "Τι διαβάζει κάθε περσόνα εκτός από το prompt της"
+
+#: apps/aicovesx/editor.c:1776
+msgid "For all personas"
+msgstr "Για όλες τις περσόνες"
+
+#: apps/aicovesx/editor.c:1787
 msgid "New mode…"
 msgstr "Νέα λειτουργία…"
 
-#: apps/aicovesx/editor.c:1774 apps/aicovesx/main.c:5132
+#: apps/aicovesx/editor.c:1792 apps/aicovesx/main.c:5169
 #: apps/slynxsys/pages/screen.c:634
 msgid "Mode"
 msgstr "Λειτουργία"
 
-#: apps/aicovesx/editor.c:1787
+#: apps/aicovesx/editor.c:1805
 msgid "One memory per line."
 msgstr "Μία μνήμη ανά γραμμή."
 
-#: apps/aicovesx/editor.c:1797
+#: apps/aicovesx/editor.c:1815
 msgid "Looks by itself, commands ask first. Never root"
 msgstr "Κοιτάζει μόνη της, οι εντολές ρωτούν πρώτα. Ποτέ root"
 
-#: apps/aicovesx/editor.c:1806 apps/slynxsys/pages/hardware.c:209
+#: apps/aicovesx/editor.c:1824 apps/slynxsys/pages/hardware.c:209
 msgid "This machine"
 msgstr "Αυτός ο υπολογιστής"
 
-#: apps/aicovesx/editor.c:1812
+#: apps/aicovesx/editor.c:1830
 msgid "Look only"
 msgstr "Μόνο να κοιτάζει"
 
-#: apps/aicovesx/editor.c:1812
+#: apps/aicovesx/editor.c:1830
 msgid "Look, and commands after your yes"
 msgstr "Να κοιτάζει, και εντολές μετά το ναι σας"
 
-#: apps/aicovesx/editor.c:1815
+#: apps/aicovesx/editor.c:1833
 msgid "May"
 msgstr "Επιτρέπεται"
 
-#: apps/aicovesx/editor.c:1817
+#: apps/aicovesx/editor.c:1835
 msgid "Make its key"
 msgstr "Δημιουργία του κλειδιού του"
 
-#: apps/aicovesx/editor.c:1819
+#: apps/aicovesx/editor.c:1837
 msgid "Copy its line"
 msgstr "Αντιγραφή της γραμμής του"
 
-#: apps/aicovesx/editor.c:1823 apps/slynxsys/pages/remote.c:408
+#: apps/aicovesx/editor.c:1841 apps/slynxsys/pages/remote.c:408
 msgid "Key"
 msgstr "Κλειδί"
 
-#: apps/aicovesx/editor.c:1824
+#: apps/aicovesx/editor.c:1842
 msgid "One key for all, goes into ~/.ssh/authorized_keys there"
 msgstr "Ένα κλειδί για όλες, μπαίνει εκεί στο ~/.ssh/authorized_keys"
 
-#: apps/aicovesx/editor.c:1829 apps/aicovesx/main.c:619
+#: apps/aicovesx/editor.c:1847 apps/aicovesx/main.c:622
 msgid "No models (slynxsys → AI → Chat)"
 msgstr "Χωρίς μοντέλα (slynxsys → AI → Chat)"
 
-#: apps/aicovesx/editor.c:1831
+#: apps/aicovesx/editor.c:1849
 msgid "The models it prefers."
 msgstr "Τα μοντέλα που προτιμά."
 
-#: apps/aicovesx/editor.c:1843
+#: apps/aicovesx/editor.c:1861
 msgid "Not set: the model decides. One model's settings win over all models'."
 msgstr ""
 "Δεν έχει οριστεί: το μοντέλο αποφασίζει. Οι ρυθμίσεις ενός μοντέλου "
 "υπερισχύουν όλων των άλλων."
 
-#: apps/aicovesx/editor.c:1845
+#: apps/aicovesx/editor.c:1863
 msgid "All models"
 msgstr "Όλα τα μοντέλα"
 
-#: apps/aicovesx/editor.c:1850 apps/voice/main.c:924 apps/art/main.c:514
+#: apps/aicovesx/editor.c:1868 apps/voice/main.c:924 apps/art/main.c:514
 msgid "For"
 msgstr "Για"
 
-#: apps/aicovesx/editor.c:1854
+#: apps/aicovesx/editor.c:1872
 msgid "Not set"
 msgstr "Δεν έχει οριστεί"
 
-#: apps/aicovesx/editor.c:1854 apps/media/main.c:2246
+#: apps/aicovesx/editor.c:1872 apps/media/main.c:2246
 #: apps/slynxsys/pages/input.c:553 apps/slynxsys/pages/network.c:100
 #: apps/slynxsys/pages/screen.c:625
 msgid "On"
 msgstr "Ενεργό"
 
 #. TRANSLATORS: Bluetooth is off / on
-#: apps/aicovesx/editor.c:1854 apps/media/main.c:2235
+#: apps/aicovesx/editor.c:1872 apps/media/main.c:2235
 #: apps/slynxsys/pages/network.c:100 apps/slynxsys/pages/programs.c:862
 #: apps/slynxsys/pages/programs.c:1905
 msgid "Off"
 msgstr "Ανενεργό"
 
-#: apps/aicovesx/editor.c:1864 apps/slynxsys/form.c:263
+#: apps/aicovesx/editor.c:1882 apps/slynxsys/form.c:263
 msgid "not set"
 msgstr "δεν έχει οριστεί"
 
-#: apps/aicovesx/editor.c:1903
+#: apps/aicovesx/editor.c:1921
 msgid "Persona"
 msgstr "Persona"
 
-#: apps/aicovesx/editor.c:1916 apps/aicovesx/jobwin.c:801 apps/files/git.c:544
+#: apps/aicovesx/editor.c:1934 apps/aicovesx/jobwin.c:801 apps/files/git.c:544
 #: apps/slynxsys/main.c:1011 lib/w_preview.c:245 lib/w_preview.c:249
 msgid "Revert"
 msgstr "Επαναφορά"
@@ -1304,7 +1311,7 @@ msgid "zip isn't installed."
 msgstr "το zip δεν είναι εγκατεστημένο."
 
 #: apps/aicovesx/share.c:281 apps/voice/main.c:1906 apps/art/main.c:808
-#: apps/aicovesx/main.c:1866 apps/media/main.c:1044
+#: apps/aicovesx/main.c:1878 apps/media/main.c:1044
 #: apps/slynxsys/savedwin.c:215
 #, c-format
 msgid "Saved: %s"
@@ -1445,7 +1452,7 @@ msgstr "Δεν ήταν δυνατή η δημιουργία της περσόν
 msgid "Downloading its LoRA…"
 msgstr "Λήψη του LoRA του…"
 
-#: apps/aicovesx/share.c:791 apps/aicovesx/main.c:1670
+#: apps/aicovesx/share.c:791 apps/aicovesx/main.c:1682
 msgid "Nothing to play it with: mpv, ffplay or pw-play."
 msgstr "Τίποτα για αναπαραγωγή: mpv, ffplay ή pw-play."
 
@@ -1496,128 +1503,128 @@ msgstr "Έρχεται χωρίς δικαιώματα: ούτε αρχεία, �
 msgid "A persona comes as a .zip."
 msgstr "Μια περσόνα έρχεται ως .zip."
 
-#: apps/aicovesx/history.c:491
+#: apps/aicovesx/history.c:636
 #, c-format
 msgid "Answered by %s"
 msgstr "Απάντησε από το %s"
 
-#: apps/aicovesx/history.c:744 apps/aicovesx/history.c:937
+#: apps/aicovesx/history.c:881 apps/aicovesx/history.c:1074
 msgid "Title…"
 msgstr "Τίτλος…"
 
-#: apps/aicovesx/history.c:744
+#: apps/aicovesx/history.c:881
 msgid "Delete (into the trash)"
 msgstr "Διαγραφή (στον κάδο)"
 
-#: apps/aicovesx/history.c:892
+#: apps/aicovesx/history.c:1029
 msgid "A title for this chat (empty: none):"
 msgstr "Ένας τίτλος για αυτή τη συνομιλία (κενό: κανένας):"
 
-#: apps/aicovesx/history.c:938 apps/aicovesx/main.c:5058
+#: apps/aicovesx/history.c:1075 apps/aicovesx/main.c:5095
 msgid "Data"
 msgstr "Δεδομένα"
 
 #. TRANSLATORS: the window with a persona's saved chats; its name
-#: apps/aicovesx/history.c:1007
+#: apps/aicovesx/history.c:1144
 #, c-format
 msgid "Chats with %s"
 msgstr "Συνομιλίες με το %s"
 
-#: apps/aicovesx/history.c:1017 apps/aicovesx/jobwin.c:837 apps/art/pics.c:148
+#: apps/aicovesx/history.c:1154 apps/aicovesx/jobwin.c:837 apps/art/pics.c:148
 #: apps/bar/bar.c:2220 apps/files/main.c:832
 #: apps/slynxsys/pages/appearance.c:1718 apps/slynxsys/pages/input.c:514
 msgid "Empty"
 msgstr "Κενό"
 
-#: apps/aicovesx/jobs.c:316
+#: apps/aicovesx/jobs.c:317
 msgid "Sundays"
 msgstr "Κυριακές"
 
-#: apps/aicovesx/jobs.c:316
+#: apps/aicovesx/jobs.c:317
 msgid "Mondays"
 msgstr "Δευτέρες"
 
-#: apps/aicovesx/jobs.c:316
+#: apps/aicovesx/jobs.c:317
 msgid "Tuesdays"
 msgstr "Τρίτες"
 
-#: apps/aicovesx/jobs.c:316
+#: apps/aicovesx/jobs.c:317
 msgid "Wednesdays"
 msgstr "Τετάρτες"
 
-#: apps/aicovesx/jobs.c:317
+#: apps/aicovesx/jobs.c:318
 msgid "Thursdays"
 msgstr "Πέμπτες"
 
-#: apps/aicovesx/jobs.c:317
+#: apps/aicovesx/jobs.c:318
 msgid "Fridays"
 msgstr "Παρασκευές"
 
-#: apps/aicovesx/jobs.c:317
+#: apps/aicovesx/jobs.c:318
 msgid "Saturdays"
 msgstr "Σάββατα"
 
 #. TRANSLATORS: Mondays at 07:00
-#: apps/aicovesx/jobs.c:321
+#: apps/aicovesx/jobs.c:322
 #, c-format
 msgid "%s at %02d:%02d"
 msgstr "%s στις %02d:%02d"
 
-#: apps/aicovesx/jobs.c:323
+#: apps/aicovesx/jobs.c:324
 msgid "hourly"
 msgstr "κάθε ώρα"
 
-#: apps/aicovesx/jobs.c:326
+#: apps/aicovesx/jobs.c:327
 #, c-format
 msgid "every %d h"
 msgstr "κάθε %d h"
 
-#: apps/aicovesx/jobs.c:328
+#: apps/aicovesx/jobs.c:329
 #, c-format
 msgid "every %d min"
 msgstr "κάθε %d min"
 
-#: apps/aicovesx/jobs.c:331
+#: apps/aicovesx/jobs.c:332
 #, c-format
 msgid "once, %04d-%02d-%02d %02d:%02d"
 msgstr "μία φορά, %04d-%02d-%02d %02d:%02d"
 
-#: apps/aicovesx/jobs.c:333
+#: apps/aicovesx/jobs.c:334
 #, c-format
 msgid "daily at %02d:%02d"
 msgstr "καθημερινά στις %02d:%02d"
 
-#: apps/aicovesx/jobs.c:515
+#: apps/aicovesx/jobs.c:516
 #, c-format
 msgid "Couldn't write the crontab"
 msgstr "Δεν ήταν δυνατή η εγγραφή του crontab"
 
-#: apps/aicovesx/jobs.c:515
+#: apps/aicovesx/jobs.c:516
 #, c-format
 msgid "%d jobs in the crontab"
 msgstr "%d εργασίες στο crontab"
 
-#: apps/aicovesx/jobs.c:636
+#: apps/aicovesx/jobs.c:637
 msgid "No model to start"
 msgstr "Κανένα μοντέλο για έναρξη"
 
-#: apps/aicovesx/jobs.c:646
+#: apps/aicovesx/jobs.c:647
 msgid "The model stopped while starting"
 msgstr "Το μοντέλο σταμάτησε κατά την έναρξη"
 
-#: apps/aicovesx/jobs.c:651
+#: apps/aicovesx/jobs.c:652
 msgid "The model didn't answer in time"
 msgstr "Το μοντέλο δεν απάντησε εγκαίρως"
 
-#: apps/aicovesx/jobs.c:828
+#: apps/aicovesx/jobs.c:832
 msgid "No answer"
 msgstr "Καμία απάντηση"
 
-#: apps/aicovesx/jobs.c:828
+#: apps/aicovesx/jobs.c:832
 msgid "The model didn't answer"
 msgstr "Το μοντέλο δεν απάντησε"
 
-#: apps/aicovesx/jobs.c:878
+#: apps/aicovesx/jobs.c:882
 msgid "Couldn't save the answer"
 msgstr "Δεν ήταν δυνατή η αποθήκευση της απάντησης"
 
@@ -1682,14 +1689,14 @@ msgid "Pause"
 msgstr "Παύση"
 
 #: apps/aicovesx/jobwin.c:477 apps/aicovesx/jobwin.c:845
-#: apps/aicovesx/main.c:5044 apps/control/control.c:1138
+#: apps/aicovesx/main.c:5081 apps/control/control.c:1138
 #: apps/slynxsys/pages/firewall.c:300 apps/slynxsys/pages/vault.c:754
 #: apps/slynxsys/pages/models.c:212 apps/slynxsys/pages/network.c:725
 #: lib/apps.c:34
 msgid "Settings"
 msgstr "Ρυθμίσεις"
 
-#: apps/aicovesx/jobwin.c:519 apps/aicovesx/main.c:732
+#: apps/aicovesx/jobwin.c:519 apps/aicovesx/main.c:736
 #, c-format
 msgid "%s runs"
 msgstr "%s εκτελέσεις"
@@ -1799,8 +1806,8 @@ msgstr "Παύθηκε"
 msgid "Task"
 msgstr "Καθήκον"
 
-#: apps/aicovesx/jobwin.c:824 apps/aicovesx/main.c:5045
-#: apps/aicovesx/main.c:5052
+#: apps/aicovesx/jobwin.c:824 apps/aicovesx/main.c:5082
+#: apps/aicovesx/main.c:5089
 msgid "Jobs"
 msgstr "Εργασίες"
 
@@ -1943,7 +1950,7 @@ msgstr "Ο διακομιστής ομιλίας λέει: %.300s"
 msgid "Out of memory."
 msgstr "Έλλειψη μνήμης."
 
-#: apps/aicovesx/listen.c:91 apps/voice/main.c:1468 apps/aicovesx/main.c:1136
+#: apps/aicovesx/listen.c:91 apps/voice/main.c:1468 apps/aicovesx/main.c:1140
 msgid "Nothing heard."
 msgstr "Δεν ακούστηκε τίποτα."
 
@@ -2033,7 +2040,7 @@ msgid "Pitch"
 msgstr "Τονικό ύψος"
 
 #: apps/voice/main.c:104 apps/art/main.c:1077 apps/art/main.c:1086
-#: apps/aicovesx/main.c:5129
+#: apps/aicovesx/main.c:5166
 msgid "Style"
 msgstr "Ύφος"
 
@@ -2340,7 +2347,7 @@ msgstr "Μετονομασία %s"
 msgid "%s into the trash: its clip, words and settings?"
 msgstr "%s στον κάδο: απόσπασμα, λόγια και ρυθμίσεις;"
 
-#: apps/voice/main.c:1456 apps/aicovesx/main.c:5032
+#: apps/voice/main.c:1456 apps/aicovesx/main.c:5069
 #: apps/aicovesx/writewin.c:1093 apps/media/edit_ui.c:3658
 #: apps/media/edit_ui.c:4092 apps/slynxsys/pages/appearance.c:1709
 #: apps/slynxsys/pages/appearance.c:2196 apps/slynxsys/pages/vault.c:798
@@ -2424,7 +2431,7 @@ msgstr "Ορίστηκαν οι προεπιλογές του μοντέλου, 
 msgid "Fish defaults set, not saved"
 msgstr "Ορίστηκαν οι προεπιλογές Fish, δεν αποθηκεύτηκαν"
 
-#: apps/voice/main.c:1908 apps/art/main.c:810 apps/aicovesx/main.c:1868
+#: apps/voice/main.c:1908 apps/art/main.c:810 apps/aicovesx/main.c:1880
 #: apps/edit/main.c:728 apps/files/compare.c:112 apps/slynxsys/pages/docs.c:947
 #, c-format
 msgid "Couldn't save %s."
@@ -2442,7 +2449,7 @@ msgstr "Λόγια"
 msgid "Transcript of the clip"
 msgstr "Απομαγνητοφώνηση του αποσπάσματος"
 
-#: apps/voice/main.c:2123 apps/slynxsys/pages/machines.c:149
+#: apps/voice/main.c:2123 apps/slynxsys/pages/machines.c:157
 #: apps/slynxsys/pages/aidefaults.c:123 apps/slynxsys/pages/aihelp.c:626
 #: apps/slynxsys/pages/pages.c:80
 msgid "Listen"
@@ -2457,7 +2464,7 @@ msgid "Rename, delete, export as one file (.voice.zip), import one"
 msgstr "Μετονομασία, διαγραφή, εξαγωγή ως ένα αρχείο (.voice.zip), εισαγωγή"
 
 #. TRANSLATORS: the random seed a model starts from
-#: apps/voice/main.c:2131 apps/art/main.c:1068 apps/aicovesx/main.c:2076
+#: apps/voice/main.c:2131 apps/art/main.c:1068 apps/aicovesx/main.c:2088
 #: apps/aicovesx/persona.c:70 apps/aicovesx/picwin.c:170
 #: apps/slynxsys/pages/models.c:1120
 msgid "Seed"
@@ -2557,15 +2564,15 @@ msgstr "Θερμοκρασία 0.7, top-p 0.7, top-k 30, επανάληψη αν
 msgid "Tags…"
 msgstr "Ετικέτες…"
 
-#: apps/voice/main.c:2173 apps/aicovesx/main.c:2073
+#: apps/voice/main.c:2173 apps/aicovesx/main.c:2085
 msgid "Save sound…"
 msgstr "Αποθήκευση ήχου…"
 
 #. TRANSLATORS: a button beside a folder's size: count it (not counted by itself), or all of it
 #. * (a huge folder stopped at the limit, or disks mounted inside left out)
-#: apps/voice/main.c:2175 apps/art/main.c:1116 apps/aicovesx/main.c:681
-#: apps/aicovesx/main.c:1169 apps/aicovesx/memwin.c:397
-#: apps/aicovesx/talk.c:1256 apps/bar/bar.c:721 apps/bar/bar.c:1433
+#: apps/voice/main.c:2175 apps/art/main.c:1116 apps/aicovesx/main.c:684
+#: apps/aicovesx/main.c:1173 apps/aicovesx/memwin.c:397
+#: apps/aicovesx/talk.c:1258 apps/bar/bar.c:721 apps/bar/bar.c:1433
 #: apps/files/preview.c:1517 apps/files/search.c:433 apps/media/main.c:521
 #: apps/slynxsys/pages/models.c:212 apps/slynxsys/pages/models.c:1537
 #: apps/slynxsys/pages/services.c:70 apps/slynxsys/pages/tools.c:39
@@ -2661,7 +2668,7 @@ msgstr "Ο διακομιστής φωνής δεν ξεκίνησε."
 msgid "Starting the voice server …"
 msgstr "Εκκίνηση του διακομιστή φωνής …"
 
-#: apps/voice/render.c:747 apps/aicovesx/main.c:1323 apps/slynxsys/llama.c:638
+#: apps/voice/render.c:747 apps/aicovesx/main.c:1331 apps/slynxsys/llama.c:638
 msgid "Stopped."
 msgstr "Διακόπηκε."
 
@@ -2702,9 +2709,13 @@ msgstr "Ένα LoRA δεν ταιριάζει σε αυτό το μοντέλο.
 msgid "It needs a prompt."
 msgstr "Χρειάζεται prompt."
 
-#: apps/art/main.c:878 apps/art/main.c:1112 apps/aicovesx/main.c:2106
+#: apps/art/main.c:878 apps/art/main.c:1112 apps/aicovesx/main.c:2118
 msgid "Save picture…"
 msgstr "Αποθήκευση εικόνας…"
+
+#: apps/art/main.c:1056 apps/art/main.c:1100 apps/slynxsys/pages/programs.c:474
+msgid "Look"
+msgstr "Εμφάνιση"
 
 #: apps/art/main.c:1065 apps/aicovesx/picwin.c:159
 #: apps/slynxsys/pages/programs.c:1978
@@ -2802,7 +2813,7 @@ msgstr "Ο διακομιστής εικόνων χάθηκε."
 msgid "The picture couldn't be saved."
 msgstr "Η εικόνα δεν αποθηκεύτηκε."
 
-#: apps/art/job.c:152 apps/art/job.c:327 apps/aicovesx/main.c:3357
+#: apps/art/job.c:152 apps/art/job.c:327 apps/aicovesx/main.c:3389
 #: apps/slynxsys/pages/web.c:419 apps/slynxsys/pages/web.c:475
 msgid "Stopping …"
 msgstr "Διακοπή …"
@@ -2853,7 +2864,7 @@ msgstr "Αυτό το μοντέλο δεν είναι εδώ τώρα: διάλ
 msgid "%s isn't there any more."
 msgstr "Το %s δεν υπάρχει πια."
 
-#: apps/art/job.c:316 apps/aicovesx/main.c:611 apps/slynxsys/tools.c:641
+#: apps/art/job.c:316 apps/aicovesx/main.c:614 apps/slynxsys/tools.c:641
 #: apps/slynxsys/tools.c:648
 #, c-format
 msgid "Starting %s …"
@@ -2867,7 +2878,7 @@ msgstr "Αντιγραφή αυτής της γραμμής"
 msgid "Copy all"
 msgstr "Αντιγραφή όλων"
 
-#: apps/aicovesx/longchat.c:165 apps/aicovesx/main.c:1009
+#: apps/aicovesx/longchat.c:164 apps/aicovesx/main.c:1013
 #: apps/aicovesx/stream.c:187 apps/slynxsys/llama.c:631
 msgid "No model runs."
 msgstr "Κανένα μοντέλο δεν τρέχει."
@@ -2902,12 +2913,12 @@ msgid "ssh-keygen didn't start"
 msgstr "Το ssh-keygen δεν ξεκίνησε"
 
 #. TRANSLATORS: tokens the next message takes; the model's context; the share
-#: apps/aicovesx/main.c:379
+#: apps/aicovesx/main.c:382
 #, c-format
 msgid "Context %s of %s (%.0f%%)"
 msgstr "Πλαίσιο %s του %s (%.0f%%)"
 
-#: apps/aicovesx/main.c:426
+#: apps/aicovesx/main.c:429
 #, c-format
 msgid ""
 "The next message takes about %s of the model's %s tokens of context: the "
@@ -2919,62 +2930,62 @@ msgstr ""
 "και αυτή τη συνομιλία. Από το %.0f%% και μετά, τα παλαιότερα μηνύματα "
 "συνοψίζονται (\"Η ιστορία μέχρι τώρα\" πάνω από τη συνομιλία)."
 
-#: apps/aicovesx/main.c:534
+#: apps/aicovesx/main.c:537
 msgid "Listening … let go when you're done"
 msgstr "Ακούγεται … αφήστε το όταν τελειώσετε"
 
-#: apps/aicovesx/main.c:547
+#: apps/aicovesx/main.c:550
 msgid "Writing it down …"
 msgstr "Γράφεται …"
 
-#: apps/aicovesx/main.c:607
+#: apps/aicovesx/main.c:610
 msgid "thinking …"
 msgstr "σκέψη …"
 
-#: apps/aicovesx/main.c:609
+#: apps/aicovesx/main.c:612
 #, c-format
 msgid "Switching to %s …"
 msgstr "Μετάβαση στο %s …"
 
-#: apps/aicovesx/main.c:614
+#: apps/aicovesx/main.c:617
 #, c-format
 msgid "Loading %s …"
 msgstr "Φόρτωση %s …"
 
-#: apps/aicovesx/main.c:616
+#: apps/aicovesx/main.c:619
 msgid "Loading …"
 msgstr "Φόρτωση …"
 
-#: apps/aicovesx/main.c:618
+#: apps/aicovesx/main.c:621
 msgid "No model runs"
 msgstr "Κανένα μοντέλο δεν εκτελείται"
 
 #. TRANSLATORS: the model that runs; the persona's name; the models it likes
-#: apps/aicovesx/main.c:646
+#: apps/aicovesx/main.c:649
 #, c-format
 msgid "runs: %s   ·   %s prefers %s"
 msgstr "τρέχουν: %s   ·   το %s προτιμά το %s"
 
-#: apps/aicovesx/main.c:649
+#: apps/aicovesx/main.c:652
 #, c-format
 msgid "runs: %s"
 msgstr "τρέχουν: %s"
 
 #. TRANSLATORS: after "runs: …": the spoken answer being made, part 3 of 7
-#: apps/aicovesx/main.c:655
+#: apps/aicovesx/main.c:658
 #, c-format
 msgid "   ·   voice: part %d of %d"
 msgstr "   ·   φωνή: μέρος %d από %d"
 
-#: apps/aicovesx/main.c:657
+#: apps/aicovesx/main.c:660
 msgid "   ·   voice"
 msgstr "   ·   φωνή"
 
-#: apps/aicovesx/main.c:657
+#: apps/aicovesx/main.c:660
 msgid "   ·   voice: starting …"
 msgstr "   ·   φωνή: εκκίνηση …"
 
-#: apps/aicovesx/main.c:681 apps/aicovesx/main.c:5086
+#: apps/aicovesx/main.c:684 apps/aicovesx/main.c:5123
 #: apps/slynxsys/pages/models.c:212 apps/slynxsys/pages/services.c:70
 #: apps/slynxsys/pages/terminal.c:788 apps/slynxsys/pages/tools.c:39
 #: apps/slynxsys/pages/tools.c:226 apps/slynxsys/pages/web.c:142
@@ -2985,192 +2996,197 @@ msgstr "Έναρξη"
 
 #. TRANSLATORS: where pictures / voice are made: this computer
 #. TRANSLATORS: in search results, where a find is: in the searched folder itself
-#: apps/aicovesx/main.c:775 apps/aicovesx/main.c:809 apps/aicovesx/main.c:5118
+#: apps/aicovesx/main.c:779 apps/aicovesx/main.c:813 apps/aicovesx/main.c:5155
 #: apps/files/search.c:171
 msgid "here"
 msgstr "εδώ"
 
-#: apps/aicovesx/main.c:808
+#: apps/aicovesx/main.c:812
 #, c-format
 msgid "Voice: from %s now"
 msgstr "Φωνή: από το %s τώρα"
 
-#: apps/aicovesx/main.c:808
+#: apps/aicovesx/main.c:812
 #, c-format
 msgid "Pictures: made %s now"
 msgstr "Εικόνες: δημιουργήθηκαν πριν από %s τώρα"
 
 #. TRANSLATORS: a model; the machine it runs on
-#: apps/aicovesx/main.c:835
+#: apps/aicovesx/main.c:839
 #, c-format
 msgid "%s (on %s)"
 msgstr "%s (σε %s)"
 
-#: apps/aicovesx/main.c:837
+#: apps/aicovesx/main.c:841
 #, c-format
 msgid "%s (its file is missing)"
 msgstr "%s (λείπει το αρχείο του)"
 
-#: apps/aicovesx/main.c:848
+#: apps/aicovesx/main.c:852
 msgid " (unavailable)"
 msgstr " (μη διαθέσιμο)"
 
-#: apps/aicovesx/main.c:866
+#: apps/aicovesx/main.c:870
 #, c-format
 msgid "%s is available"
 msgstr "Το %s είναι διαθέσιμο"
 
-#: apps/aicovesx/main.c:866
+#: apps/aicovesx/main.c:870
 #, c-format
 msgid "%s is unavailable"
 msgstr "Το %s δεν είναι διαθέσιμο"
 
-#: apps/aicovesx/main.c:943
+#: apps/aicovesx/main.c:947
 #, c-format
 msgid "Starting %s on %s …"
 msgstr "Έναρξη του %s σε %s …"
 
-#: apps/aicovesx/main.c:953
+#: apps/aicovesx/main.c:957
 #, c-format
 msgid "Starting %s"
 msgstr "Έναρξη του %s"
 
-#: apps/aicovesx/main.c:971 apps/slynxsys/llama.c:649
+#: apps/aicovesx/main.c:975 apps/slynxsys/llama.c:649
 msgid "The running model doesn't stop."
 msgstr "Το εκτελούμενο μοντέλο δεν σταματά."
 
-#: apps/aicovesx/main.c:982
+#: apps/aicovesx/main.c:986
 #, c-format
 msgid "%s stopped while starting (~/.cache/slynx/llama-server.log)"
 msgstr "Το %s σταμάτησε κατά την έναρξη (~/.cache/slynx/llama-server.log)"
 
-#: apps/aicovesx/main.c:1000 apps/aicovesx/main.c:1545
-#: apps/aicovesx/main.c:2557 apps/aicovesx/main.c:2579
-#: apps/aicovesx/main.c:2672 apps/aicovesx/main.c:3707
+#: apps/aicovesx/main.c:1004 apps/aicovesx/main.c:1557
+#: apps/aicovesx/main.c:2624 apps/aicovesx/main.c:2646
+#: apps/aicovesx/main.c:2739 apps/aicovesx/main.c:3743
 msgid "No model answers."
 msgstr "Κανένα μοντέλο δεν απαντά."
 
-#: apps/aicovesx/main.c:1028 apps/slynxsys/pages/models.c:328
+#: apps/aicovesx/main.c:1032 apps/slynxsys/pages/models.c:328
 #, c-format
 msgid "%s runs on %s"
 msgstr "Το %s εκτελείται σε %s"
 
-#: apps/aicovesx/main.c:1044
+#: apps/aicovesx/main.c:1048
 #, c-format
 msgid "Stopping the running model for %s"
 msgstr "Διακοπή του εκτελούμενου μοντέλου για το %s"
 
-#: apps/aicovesx/main.c:1087
+#: apps/aicovesx/main.c:1091
 #, c-format
 msgid "Stopping %s"
 msgstr "Διακοπή του %s"
 
-#: apps/aicovesx/main.c:1150
+#: apps/aicovesx/main.c:1154
 msgid "Heard: in the field, Send when it's right"
 msgstr "Ακούστηκε: στο πεδίο, Αποστολή όταν είναι σωστό"
 
-#: apps/aicovesx/main.c:1169 apps/aicovesx/main.c:5111
-#: apps/aicovesx/talk.c:1254 apps/btsend/btsend.c:637 apps/mail/compose.c:985
+#: apps/aicovesx/main.c:1173 apps/aicovesx/main.c:5148
+#: apps/aicovesx/talk.c:1256 apps/btsend/btsend.c:637 apps/mail/compose.c:985
 msgid "Send"
 msgstr "Αποστολή"
 
-#: apps/aicovesx/main.c:1370
+#: apps/aicovesx/main.c:1383
 #, c-format
 msgid "The chat model back on: %s"
 msgstr "Το μοντέλο συνομιλίας ξανά σε λειτουργία: %s"
 
-#: apps/aicovesx/main.c:1439 apps/aicovesx/main.c:2376
-#: apps/aicovesx/main.c:2424
+#: apps/aicovesx/main.c:1453 apps/aicovesx/main.c:2414
+#: apps/aicovesx/main.c:2473
 #, c-format
 msgid "Picture: %s"
 msgstr "Εικόνα: %s"
 
-#: apps/aicovesx/main.c:1487
+#: apps/aicovesx/main.c:1497
 msgid "No picture: the model wrote no description for it."
 msgstr "Καμία εικόνα: το μοντέλο δεν έγραψε περιγραφή."
 
-#: apps/aicovesx/main.c:1541
+#: apps/aicovesx/main.c:1520
+msgid "No picture: this model can't call tools."
+msgstr "Καμία εικόνα: αυτό το μοντέλο δεν μπορεί να καλέσει εργαλεία."
+
+#: apps/aicovesx/main.c:1553 apps/aicovesx/main.c:2609
 #, c-format
 msgid "%s: a picture for it …"
 msgstr "%s: μια εικόνα γι' αυτό …"
 
-#: apps/aicovesx/main.c:1682
+#: apps/aicovesx/main.c:1694
 #, c-format
 msgid "Copied: %s"
 msgstr "Αντιγράφηκε: %s"
 
-#: apps/aicovesx/main.c:1706 apps/aicovesx/main.c:1725
+#: apps/aicovesx/main.c:1718 apps/aicovesx/main.c:1737
 #, c-format
 msgid "%s: the voice is being made …"
 msgstr "%s: η φωνή δημιουργείται …"
 
-#: apps/aicovesx/main.c:1759
+#: apps/aicovesx/main.c:1771
 msgid "That answer isn't there any more."
 msgstr "Αυτή η απάντηση δεν υπάρχει πια."
 
-#: apps/aicovesx/main.c:1778 apps/aicovesx/main.c:2211
+#: apps/aicovesx/main.c:1790 apps/aicovesx/main.c:2223
 msgid "Message changed"
 msgstr "Το μήνυμα άλλαξε"
 
-#: apps/aicovesx/main.c:1788
+#: apps/aicovesx/main.c:1800
 msgid "Thinking changed"
 msgstr "Η σκέψη άλλαξε"
 
-#: apps/aicovesx/main.c:1809
+#: apps/aicovesx/main.c:1821
 msgid "Nothing to say in it."
 msgstr "Δεν υπάρχει κάτι να ειπωθεί."
 
-#: apps/aicovesx/main.c:1904
+#: apps/aicovesx/main.c:1916
 msgid "It has no sound yet: Speak makes one."
 msgstr "Δεν έχει ακόμη ήχο: το Μίλα φτιάχνει έναν."
 
-#: apps/aicovesx/main.c:1929
+#: apps/aicovesx/main.c:1941
 msgid "It has no picture yet: Paint one makes one."
 msgstr "Δεν έχει ακόμη εικόνα: το Ζωγράφισε μία φτιάχνει μία."
 
-#: apps/aicovesx/main.c:1952 apps/aicovesx/main.c:2133
-#: apps/aicovesx/main.c:2315 apps/aicovesx/main.c:3736
-#: apps/aicovesx/main.c:3770 apps/aicovesx/main.c:3788
-#: apps/aicovesx/main.c:3851 apps/aicovesx/main.c:4563
+#: apps/aicovesx/main.c:1964 apps/aicovesx/main.c:2145
+#: apps/aicovesx/main.c:2327 apps/aicovesx/main.c:2349
+#: apps/aicovesx/main.c:3772 apps/aicovesx/main.c:3806
+#: apps/aicovesx/main.c:3824 apps/aicovesx/main.c:3887
+#: apps/aicovesx/main.c:4599
 msgid "Stop the answer first."
 msgstr "Πρώτα σταματήστε την απάντηση."
 
-#: apps/aicovesx/main.c:1972
+#: apps/aicovesx/main.c:1984
 msgid "No take yet."
 msgstr "Καμία λήψη ακόμη."
 
-#: apps/aicovesx/main.c:1974
+#: apps/aicovesx/main.c:1986
 #, c-format
 msgid "Seed %lld · %s · %s · %s"
 msgstr "Seed %lld · %s · %s · %s"
 
-#: apps/aicovesx/main.c:1980
+#: apps/aicovesx/main.c:1992
 msgid "Settings: "
 msgstr "Ρυθμίσεις: "
 
-#: apps/aicovesx/main.c:1995
+#: apps/aicovesx/main.c:2007
 #, c-format
 msgid "   and its words: %s"
 msgstr "   και τα λόγια του: %s"
 
-#: apps/aicovesx/main.c:2009
+#: apps/aicovesx/main.c:2021
 #, c-format
 msgid "Message: %s"
 msgstr "Μήνυμα: %s"
 
-#: apps/aicovesx/main.c:2024
+#: apps/aicovesx/main.c:2036
 msgid "Answer"
 msgstr "Απάντηση"
 
-#: apps/aicovesx/main.c:2040
+#: apps/aicovesx/main.c:2052
 msgid "No thinking"
 msgstr "Χωρίς σκέψη"
 
-#: apps/aicovesx/main.c:2053
+#: apps/aicovesx/main.c:2065
 msgid "No voice"
 msgstr "Χωρίς φωνή"
 
-#: apps/aicovesx/main.c:2054
+#: apps/aicovesx/main.c:2066
 msgid ""
 "What the voice gets, cues in square brackets and all: change it, then Speak. "
 "The new take is kept as the answer's."
@@ -3178,27 +3194,27 @@ msgstr ""
 "Τι παίρνει η φωνή, μαζί με τις ενδείξεις σε αγκύλες: άλλαξέ το και μετά "
 "Μίλα. Η νέα λήψη κρατιέται ως της απάντησης."
 
-#: apps/aicovesx/main.c:2056
+#: apps/aicovesx/main.c:2068
 msgid "how it speaks, before every part"
 msgstr "πώς μιλάει, πριν από κάθε μέρος"
 
-#: apps/aicovesx/main.c:2057
+#: apps/aicovesx/main.c:2069
 msgid "Mood"
 msgstr "Διάθεση"
 
-#: apps/aicovesx/main.c:2066
+#: apps/aicovesx/main.c:2078
 msgid "new dice"
 msgstr "νέα ζαριά"
 
-#: apps/aicovesx/main.c:2069
+#: apps/aicovesx/main.c:2081
 msgid "A new seed"
 msgstr "Νέο seed"
 
-#: apps/aicovesx/main.c:2071
+#: apps/aicovesx/main.c:2083
 msgid "Speak"
 msgstr "Ομιλία"
 
-#: apps/aicovesx/main.c:2091
+#: apps/aicovesx/main.c:2103
 msgid ""
 "The description that went to the image model (Picture window: change it and "
 "paint again, with its shape, seed and LoRA)."
@@ -3206,40 +3222,40 @@ msgstr ""
 "Η περιγραφή που πήγε στο μοντέλο εικόνας (Παράθυρο εικόνας: άλλαξέ τη και "
 "ζωγράφισε ξανά, με σχήμα, seed και LoRA)."
 
-#: apps/aicovesx/main.c:2100
+#: apps/aicovesx/main.c:2112
 msgid "Paint one"
 msgstr "Ζωγράφισε μία"
 
-#: apps/aicovesx/main.c:2104
+#: apps/aicovesx/main.c:2116
 msgid "Picture window…"
 msgstr "Παράθυρο εικόνας…"
 
-#: apps/aicovesx/main.c:2151
+#: apps/aicovesx/main.c:2163
 msgid "Added to this chat's story"
 msgstr "Προστέθηκε στην ιστορία αυτής της συνομιλίας"
 
-#: apps/aicovesx/main.c:2178
+#: apps/aicovesx/main.c:2190
 #, c-format
 msgid "Remembered: %s"
 msgstr "Απομνημονεύτηκε: %s"
 
-#: apps/aicovesx/main.c:2180
+#: apps/aicovesx/main.c:2192
 msgid "Couldn't write the memory."
 msgstr "Δεν ήταν δυνατή η εγγραφή στη μνήμη."
 
-#: apps/aicovesx/main.c:2252
+#: apps/aicovesx/main.c:2264
 msgid "Edit the summary"
 msgstr "Επεξεργασία της περίληψης"
 
-#: apps/aicovesx/main.c:2265
+#: apps/aicovesx/main.c:2277
 msgid "Drop"
 msgstr "Απόρριψη"
 
-#: apps/aicovesx/main.c:2270
+#: apps/aicovesx/main.c:2282
 msgid "Drop the summary"
 msgstr "Απόρριψη περίληψης"
 
-#: apps/aicovesx/main.c:2271
+#: apps/aicovesx/main.c:2283
 msgid ""
 "Drop the summary? The persona sees the whole chat again; if it is too long "
 "for the model, the next message makes a new summary."
@@ -3247,174 +3263,174 @@ msgstr ""
 "Απόρριψη περίληψης; Το persona θα δει ξανά όλη τη συνομιλία· αν είναι πολύ "
 "μεγάλη για το μοντέλο, το επόμενο μήνυμα θα δημιουργήσει μια νέα περίληψη."
 
-#: apps/aicovesx/main.c:2286 apps/aicovesx/talk.c:1209
+#: apps/aicovesx/main.c:2298 apps/aicovesx/talk.c:1211
 #: apps/media/edit_ui.c:2330
 msgid "Copied"
 msgstr "Αντιγράφηκε"
 
-#: apps/aicovesx/main.c:2295
+#: apps/aicovesx/main.c:2307
 msgid "Message"
 msgstr "Μήνυμα"
 
-#: apps/aicovesx/main.c:2339
+#: apps/aicovesx/main.c:2377
 msgid "Kept in best-of.txt"
 msgstr "Διατηρήθηκε στο best-of.txt"
 
-#: apps/aicovesx/main.c:2368
+#: apps/aicovesx/main.c:2406
 msgid "No picture."
 msgstr "Καμία εικόνα."
 
-#: apps/aicovesx/main.c:2448
+#: apps/aicovesx/main.c:2497
 msgid "(not run)"
 msgstr "(δεν εκτελέστηκε)"
 
-#: apps/aicovesx/main.c:2492 apps/aicovesx/main.c:2517
+#: apps/aicovesx/main.c:2541 apps/aicovesx/main.c:2566
 #: apps/aicovesx/writewin.c:1689 apps/slynxsys/pages/network.c:400
 #: apps/slynxsys/pages/ssh.c:412
 msgid "No"
 msgstr "Όχι"
 
-#: apps/aicovesx/main.c:2492
+#: apps/aicovesx/main.c:2541
 msgid "Yes, write it"
 msgstr "Ναι, γράψτε το"
 
-#: apps/aicovesx/main.c:2517
+#: apps/aicovesx/main.c:2566
 msgid "Yes, run it"
 msgstr "Ναι, εκτέλεση"
 
-#: apps/aicovesx/main.c:2540
+#: apps/aicovesx/main.c:2589
 #, c-format
 msgid "%s: on the web …"
 msgstr "%s: στο web …"
 
-#: apps/aicovesx/main.c:2553
+#: apps/aicovesx/main.c:2620
 #, c-format
 msgid "Starting %s again for the answer"
 msgstr "Επανεκκίνηση του %s για την απάντηση"
 
-#: apps/aicovesx/main.c:2601
+#: apps/aicovesx/main.c:2668
 #, c-format
 msgid "Context %d%% full: it answers with what it has"
 msgstr "Το πλαίσιο είναι γεμάτο κατά %d%%: απαντά με ό,τι έχει"
 
-#: apps/aicovesx/main.c:2616
+#: apps/aicovesx/main.c:2683
 #, c-format
 msgid "Couldn't sum up the tools: %s"
 msgstr "Δεν ήταν δυνατή η σύνοψη των εργαλείων: %s"
 
-#: apps/aicovesx/main.c:2635
+#: apps/aicovesx/main.c:2702
 #, c-format
 msgid "Tools so far summed up (%d%% full)"
 msgstr "Τα εργαλεία ως τώρα συνοψίστηκαν (%d%% γεμάτο)"
 
-#: apps/aicovesx/main.c:2656
+#: apps/aicovesx/main.c:2723
 msgid "Summing up the tools so far …"
 msgstr "Σύνοψη των εργαλείων ως τώρα …"
 
-#: apps/aicovesx/main.c:2862
+#: apps/aicovesx/main.c:2884
 #, c-format
 msgid "%s: %d tokens, %.1f a second"
 msgstr "%s: %d tokens, %.1f το δευτερόλεπτο"
 
 #. TRANSLATORS: the picture's name, its width and height
-#: apps/aicovesx/main.c:3138
+#: apps/aicovesx/main.c:3170
 #, c-format
 msgid "📎 %.200s (%d×%d) goes with your next message · remove"
 msgstr "📎 %.200s (%d×%d) συνοδεύει το επόμενο μήνυμά σας · αφαίρεση"
 
-#: apps/aicovesx/main.c:3151
+#: apps/aicovesx/main.c:3183
 #, c-format
 msgid "Can't read %s as a picture."
 msgstr "Δεν μπορεί να διαβαστεί το %s ως εικόνα."
 
-#: apps/aicovesx/main.c:3264
+#: apps/aicovesx/main.c:3296
 msgid "pasted picture"
 msgstr "επικόλλητη εικόνα"
 
-#: apps/aicovesx/main.c:3368
+#: apps/aicovesx/main.c:3400
 #, c-format
 msgid "Waiting for %s"
 msgstr "Αναμονή για το %s"
 
-#: apps/aicovesx/main.c:3389
+#: apps/aicovesx/main.c:3421
 msgid "Couldn't keep the picture."
 msgstr "Δεν ήταν δυνατή η διατήρηση της εικόνας."
 
-#: apps/aicovesx/main.c:3462
+#: apps/aicovesx/main.c:3496
 #, c-format
 msgid "Couldn't summarise the older messages (%s)."
 msgstr "Δεν ήταν δυνατή η περίληψη των παλαιότερων μηνυμάτων (%s)."
 
-#: apps/aicovesx/main.c:3467 apps/aicovesx/main.c:3612
+#: apps/aicovesx/main.c:3501 apps/aicovesx/main.c:3646
 msgid "Stopped"
 msgstr "Διακόπηκε"
 
-#: apps/aicovesx/main.c:3568
+#: apps/aicovesx/main.c:3602
 msgid "Summarising the older messages…"
 msgstr "Περίληψη των παλαιότερων μηνυμάτων…"
 
-#: apps/aicovesx/main.c:3653
+#: apps/aicovesx/main.c:3687
 #, c-format
 msgid "%s: opening your link …"
 msgstr "%s: ανοίγοντας τον σύνδεσμό σας …"
 
-#: apps/aicovesx/main.c:3653
+#: apps/aicovesx/main.c:3687
 #, c-format
 msgid "%s: searching the web first …"
 msgstr "%s: πρώτα αναζήτηση στο web …"
 
-#: apps/aicovesx/main.c:3712
+#: apps/aicovesx/main.c:3748
 #, c-format
 msgid "%s is answering"
 msgstr "Το %s απαντά"
 
-#: apps/aicovesx/main.c:3739
+#: apps/aicovesx/main.c:3775
 #, c-format
 msgid "New chat with %s"
 msgstr "Νέα συνομιλία με το %s"
 
-#: apps/aicovesx/main.c:3772
+#: apps/aicovesx/main.c:3808
 msgid "Couldn't move the chat to the trash"
 msgstr "Δεν ήταν δυνατή η μεταφορά της συνομιλίας στον κάδο απορριμτώσεων"
 
-#: apps/aicovesx/main.c:3774
+#: apps/aicovesx/main.c:3810
 msgid "Chat moved to the trash"
 msgstr "Η συνομιλία μεταφέρθηκε στον κάδο απορριμτώσεων"
 
-#: apps/aicovesx/main.c:3794
+#: apps/aicovesx/main.c:3830
 #, c-format
 msgid "Delete the chat \"%s\"? It goes into the trash."
 msgstr "Διαγραφή της συνομιλίας «%s»; Θα μεταφερθεί στον κάδο απορριμτώσεων."
 
-#: apps/aicovesx/main.c:3796
+#: apps/aicovesx/main.c:3832
 msgid "Delete this chat? It goes into the trash."
 msgstr "Διαγραφή αυτής της συνομιλίας; Θα μεταφερθεί στον κάδο απορριμτώσεων."
 
-#: apps/aicovesx/main.c:3861
+#: apps/aicovesx/main.c:3897
 #, c-format
 msgid "Couldn't open that chat: %s"
 msgstr "Δεν ήταν δυνατή η έναρξη της συνομιλίας: %s"
 
-#: apps/aicovesx/main.c:3869
+#: apps/aicovesx/main.c:3905
 #, c-format
 msgid "Chat opened: %s"
 msgstr "Η συνομιλία ανοίχτηκε: %s"
 
-#: apps/aicovesx/main.c:3953 apps/aicovesx/main.c:5112
+#: apps/aicovesx/main.c:3989 apps/aicovesx/main.c:5149
 msgid "Web/links"
 msgstr "Web/σύνδεσμοι"
 
-#: apps/aicovesx/main.c:3954
+#: apps/aicovesx/main.c:3990
 #, c-format
 msgid "%s on for this chat"
 msgstr "Το %s είναι ενεργό για αυτή τη συνομιλία"
 
-#: apps/aicovesx/main.c:3954
+#: apps/aicovesx/main.c:3990
 #, c-format
 msgid "%s off for this chat"
 msgstr "Το %s είναι ανενεργό για αυτή τη συνομιλία"
 
-#: apps/aicovesx/main.c:4076
+#: apps/aicovesx/main.c:4112
 msgid ""
 "None yet: Add… text, Markdown, PDF, EPUB or Word files in the window this "
 "opens."
@@ -3422,7 +3438,7 @@ msgstr ""
 "Ακόμα κανένα: Προσθέστε… κείμενο, αρχεία Markdown, PDF, EPUB ή Word στο "
 "παράθυρο που ανοίγει."
 
-#: apps/aicovesx/main.c:4079
+#: apps/aicovesx/main.c:4115
 #, c-format
 msgid ""
 "%d file(s), about %s tokens. Up to a quarter of the model's context goes "
@@ -3433,153 +3449,153 @@ msgstr ""
 "μπαίνει σε κάθε συνομιλία ως έχει· περισσότερα από αυτά, και το persona τα "
 "ψάχνει μέσα σε αυτό."
 
-#: apps/aicovesx/main.c:4084
+#: apps/aicovesx/main.c:4120
 #, c-format
 msgid "Knowledge (%d): material this persona works from. %s"
 msgstr "Γνώση (%d): υλικό από το οποίο εργάζεται αυτό το persona. %s"
 
-#: apps/aicovesx/main.c:4086
+#: apps/aicovesx/main.c:4122
 #, c-format
 msgid "Knowledge: material this persona works from. %s"
 msgstr "Γνώση: υλικό από το οποίο εργάζεται αυτό το persona. %s"
 
-#: apps/aicovesx/main.c:4142
+#: apps/aicovesx/main.c:4178
 msgid "The title couldn't be saved"
 msgstr "Ο τίτλος δεν μπορούσε να αποθηκευτεί"
 
-#: apps/aicovesx/main.c:4148
+#: apps/aicovesx/main.c:4184
 #, c-format
 msgid "Title: %s"
 msgstr "Τίτλος: %s"
 
-#: apps/aicovesx/main.c:4148
+#: apps/aicovesx/main.c:4184
 msgid "Title removed"
 msgstr "Ο τίτλος αφαιρέθηκε"
 
-#: apps/aicovesx/main.c:4259 apps/aicovesx/main.c:5096
+#: apps/aicovesx/main.c:4295 apps/aicovesx/main.c:5133
 #, c-format
 msgid "Say hello to %s."
 msgstr "Χαιρετήστε το %s."
 
-#: apps/aicovesx/main.c:4296 apps/aicovesx/main.c:5036
+#: apps/aicovesx/main.c:4332 apps/aicovesx/main.c:5073
 msgid "Choose a persona"
 msgstr "Επιλέξτε ένα persona"
 
-#: apps/aicovesx/main.c:4296 apps/aicovesx/main.c:5036
+#: apps/aicovesx/main.c:4332 apps/aicovesx/main.c:5073
 msgid "No personas"
 msgstr "Κανένα persona"
 
-#: apps/aicovesx/main.c:4323
+#: apps/aicovesx/main.c:4359
 msgid "The order couldn't be saved"
 msgstr "Η σειρά δεν μπορούσε να αποθηκευτεί"
 
-#: apps/aicovesx/main.c:4330
+#: apps/aicovesx/main.c:4366
 #, c-format
 msgid "Saved %s"
 msgstr "Αποθηκεύτηκε το %s"
 
-#: apps/aicovesx/main.c:4377
+#: apps/aicovesx/main.c:4413
 msgid "Couldn't make the persona"
 msgstr "Δεν ήταν δυνατή η δημιουργία του persona"
 
-#: apps/aicovesx/main.c:4381
+#: apps/aicovesx/main.c:4417
 #, c-format
 msgid "Made %s"
 msgstr "Δημιουργήθηκε το %s"
 
-#: apps/aicovesx/main.c:4387 apps/edit/main.c:2023 apps/files/ops.c:1012
+#: apps/aicovesx/main.c:4423 apps/edit/main.c:2023 apps/files/ops.c:1012
 #: apps/files/ops.c:1022
 msgid "Make"
 msgstr "Δημιουργία"
 
-#: apps/aicovesx/main.c:4389
+#: apps/aicovesx/main.c:4425
 msgid "New persona"
 msgstr "Νέο persona"
 
-#: apps/aicovesx/main.c:4389 apps/slynxsys/pages/menu.c:267
+#: apps/aicovesx/main.c:4425 apps/slynxsys/pages/menu.c:267
 #: apps/slynxsys/pages/menu.c:457 apps/slynxsys/pages/programs.c:1558
 msgid "Its name:"
 msgstr "Το όνομά της:"
 
-#: apps/aicovesx/main.c:4428
+#: apps/aicovesx/main.c:4464
 #, c-format
 msgid "%s is in its persona's folder now"
 msgstr "Το %s είναι τώρα στον φάκελο της περσόνας του"
 
-#: apps/aicovesx/main.c:4486
+#: apps/aicovesx/main.c:4522
 #, c-format
 msgid "%s is here: it can't reach files or machines until you allow it"
 msgstr "Η %s είναι εδώ: ούτε αρχεία ούτε μηχανές, ώσπου να το επιτρέψετε"
 
-#: apps/aicovesx/main.c:4496
+#: apps/aicovesx/main.c:4532
 msgid "Choose a persona first"
 msgstr "Διαλέξτε πρώτα μια περσόνα"
 
-#: apps/aicovesx/main.c:4519
+#: apps/aicovesx/main.c:4555
 msgid "Couldn't copy the persona"
 msgstr "Δεν ήταν δυνατή η αντιγραφή του persona"
 
 #. TRANSLATORS: the name a copy of a persona gets first
-#: apps/aicovesx/main.c:4531
+#: apps/aicovesx/main.c:4567
 #, c-format
 msgid "%s (copy)"
 msgstr "%s (αντίγραφο)"
 
-#: apps/aicovesx/main.c:4536
+#: apps/aicovesx/main.c:4572
 msgid "Duplicate"
 msgstr "Διπλασιασμός"
 
-#: apps/aicovesx/main.c:4536
+#: apps/aicovesx/main.c:4572
 msgid "The copy's name:"
 msgstr "Το όνομα του αντιγράφου:"
 
-#: apps/aicovesx/main.c:4549
+#: apps/aicovesx/main.c:4585
 msgid "Couldn't move it to the trash"
 msgstr "Δεν ήταν δυνατή η μετακίνησή του στον κάδο απορριμμάτων"
 
-#: apps/aicovesx/main.c:4551
+#: apps/aicovesx/main.c:4587
 #, c-format
 msgid "Deleted %s (in the trash)"
 msgstr "Διαγράφηκε το %s (στον κάδο απορριμμάτων)"
 
-#: apps/aicovesx/main.c:4598
+#: apps/aicovesx/main.c:4634
 msgid "Duplicate…"
 msgstr "Διπλασιασμός…"
 
-#: apps/aicovesx/main.c:4602
+#: apps/aicovesx/main.c:4638
 msgid "New persona…"
 msgstr "Νέο persona…"
 
-#: apps/aicovesx/main.c:4944
+#: apps/aicovesx/main.c:4980
 msgid "A model is starting already."
 msgstr "Ένα μοντέλο ξεκινά ήδη."
 
-#: apps/aicovesx/main.c:4961
+#: apps/aicovesx/main.c:4997
 msgid "No model to start (slynxsys → AI → Chat)."
 msgstr "Κανένα μοντέλο για εκκίνηση (slynxsys → AI → Chat)."
 
-#: apps/aicovesx/main.c:4967
+#: apps/aicovesx/main.c:5003
 msgid "the model couldn't be started (the chat window says why)"
 msgstr ""
 "το μοντέλο δεν μπορούσε να ξεκινήσει (το παράθυρο της συνομιλίας λέει γιατί)"
 
-#: apps/aicovesx/main.c:5037
+#: apps/aicovesx/main.c:5074
 msgid "Untitled chat (a title: type, Enter)"
 msgstr "Αမည်η συνομιλία (τίτλος: πληκτρολογήστε, Enter)"
 
-#: apps/aicovesx/main.c:5040
+#: apps/aicovesx/main.c:5077
 msgid "Personas"
 msgstr "Personas"
 
-#: apps/aicovesx/main.c:5040
+#: apps/aicovesx/main.c:5077
 msgid "Your personas: show or hide the list"
 msgstr "Οι προφίλ σας: εμφάνιση ή απόκρυψη της λίστας"
 
-#: apps/aicovesx/main.c:5042
+#: apps/aicovesx/main.c:5079
 msgid "Edit this persona"
 msgstr "Επεξεργασία αυτού του προφίλ"
 
-#: apps/aicovesx/main.c:5042 apps/media/main.c:1843 apps/media/main.c:2312
+#: apps/aicovesx/main.c:5079 apps/media/main.c:1843 apps/media/main.c:2312
 #: apps/media/main.c:2335 apps/media/edit_ui.c:2392 apps/media/edit_ui.c:2424
 #: apps/slynxsys/pages/appearance.c:1729 apps/slynxsys/pages/appearance.c:1898
 #: apps/slynxsys/pages/autostart.c:333 apps/slynxsys/pages/input.c:506
@@ -3588,94 +3604,94 @@ msgstr "Επεξεργασία αυτού του προφίλ"
 msgid "Edit"
 msgstr "Επεξεργασία"
 
-#: apps/aicovesx/main.c:5044
+#: apps/aicovesx/main.c:5081
 msgid "AI settings (slynxsys)"
 msgstr "Ρυθμίσεις AI (slynxsys)"
 
-#: apps/aicovesx/main.c:5045
+#: apps/aicovesx/main.c:5082
 msgid "Every persona's jobs"
 msgstr "Οι εργασίες κάθε προφίλ"
 
-#: apps/aicovesx/main.c:5046 apps/aicovesx/writewin.c:1656
+#: apps/aicovesx/main.c:5083 apps/aicovesx/writewin.c:1656
 msgid "Writing"
 msgstr "Γραφή"
 
-#: apps/aicovesx/main.c:5046
+#: apps/aicovesx/main.c:5083
 msgid "Stories, chapter by chapter"
 msgstr "Ιστορίες, κεφάλαιο προς κεφάλαιο"
 
-#: apps/aicovesx/main.c:5049 apps/aicovesx/never.c:252
+#: apps/aicovesx/main.c:5086 apps/aicovesx/never.c:252
 msgid "Never write"
 msgstr "Μη γράφετε ποτέ"
 
-#: apps/aicovesx/main.c:5052
+#: apps/aicovesx/main.c:5089
 msgid "This persona's jobs"
 msgstr "Οι εργασίες αυτού του προφίλ"
 
-#: apps/aicovesx/main.c:5055 apps/slynxsys/main.c:1015
+#: apps/aicovesx/main.c:5092 apps/slynxsys/main.c:1015
 #: apps/slynxsys/pages/web.c:617
 msgid "Stop all"
 msgstr "Διακοπή όλων"
 
-#: apps/aicovesx/main.c:5056
+#: apps/aicovesx/main.c:5093
 msgid "The model and every helper marked for it (pictures, voice …)"
 msgstr ""
 "Το μοντέλο και κάθε βοηθός που έχει επισημανθεί για αυτό (εικόνες, φωνή …)"
 
-#: apps/aicovesx/main.c:5061
+#: apps/aicovesx/main.c:5098
 msgid "This persona's saved chats"
 msgstr "Οι αποθηκευμένες συνομιλίες αυτού του προφίλ"
 
-#: apps/aicovesx/main.c:5061
+#: apps/aicovesx/main.c:5098
 msgid "Chats"
 msgstr "Συνομιλίες"
 
-#: apps/aicovesx/main.c:5062
+#: apps/aicovesx/main.c:5099
 msgid "Knowledge"
 msgstr "Γνώση"
 
-#: apps/aicovesx/main.c:5077
+#: apps/aicovesx/main.c:5114
 msgid "AIcoveSX started"
 msgstr "Το AIcoveSX ξεκίνησε"
 
-#: apps/aicovesx/main.c:5089
+#: apps/aicovesx/main.c:5126
 msgid "New chat"
 msgstr "Νέα συνομιλία"
 
-#: apps/aicovesx/main.c:5091
+#: apps/aicovesx/main.c:5128
 msgid "Delete this chat"
 msgstr "Διαγραφή αυτής της συνομιλίας"
 
-#: apps/aicovesx/main.c:5123
+#: apps/aicovesx/main.c:5160
 msgid "Short"
 msgstr "Σύντομο"
 
-#: apps/aicovesx/main.c:5123 apps/media/main.c:2268
+#: apps/aicovesx/main.c:5160 apps/media/main.c:2268
 #: apps/slynxsys/pages/appearance.c:2121 apps/slynxsys/pages/programs.c:1009
 msgid "Medium"
 msgstr "Μέτριο"
 
-#: apps/aicovesx/main.c:5123
+#: apps/aicovesx/main.c:5160
 msgid "Long"
 msgstr "Μακρύ"
 
-#: apps/aicovesx/main.c:5124
+#: apps/aicovesx/main.c:5161
 msgid "Factual"
 msgstr "Επικείμενο"
 
-#: apps/aicovesx/main.c:5124
+#: apps/aicovesx/main.c:5161
 msgid "Creative"
 msgstr "Δημιουργικό"
 
-#: apps/aicovesx/main.c:5124
+#: apps/aicovesx/main.c:5161
 msgid "Story"
 msgstr "Ιστορία"
 
-#: apps/aicovesx/main.c:5126 apps/media/main.c:2323
+#: apps/aicovesx/main.c:5163 apps/media/main.c:2323
 msgid "Length"
 msgstr "Μήκος"
 
-#: apps/aicovesx/main.c:5137
+#: apps/aicovesx/main.c:5174
 msgid ""
 "A picture with your message (a model with eyes sees it). Pasting or dropping "
 "one works too."
@@ -3683,7 +3699,7 @@ msgstr ""
 "Μια εικόνα μαζί με το μήνυμά σας (ένα μοντέλο με μάτια την βλέπει). "
 "Λειτουργεί επίσης με επικόλληση ή απόθεση."
 
-#: apps/aicovesx/main.c:5140
+#: apps/aicovesx/main.c:5177
 msgid ""
 "Hold to talk; let go and your words land in the field (slynxsys → AI → "
 "Listen)"
@@ -3691,11 +3707,11 @@ msgstr ""
 "Πατήστε για να μιλήσετε· αφήστε για να εμφανιστούν τα λόγια σας στο πεδίο "
 "(slynxsys → AI → Listen)"
 
-#: apps/aicovesx/main.c:5148
+#: apps/aicovesx/main.c:5185
 msgid "Summarise"
 msgstr "Περίληψη"
 
-#: apps/aicovesx/main.c:5154
+#: apps/aicovesx/main.c:5191
 #, c-format
 msgid "No personas in %s"
 msgstr "Δεν υπάρχουν προφίλ στο %s"
@@ -3726,7 +3742,7 @@ msgstr "Κεφάλαιο %d: ενημέρωση των πρωταγωνιστώ�
 msgid "Chapter %d: updating the threads…"
 msgstr "Κεφάλαιο %d: ενημέρωση των νημάτων…"
 
-#: apps/aicovesx/memory.c:1233 apps/aicovesx/talk.c:975
+#: apps/aicovesx/memory.c:1233 apps/aicovesx/talk.c:977
 msgid "the model couldn't be asked"
 msgstr "δεν ήταν δυνατή η ερώτηση στο μοντέλο"
 
@@ -4033,12 +4049,12 @@ msgstr "Το μοντέλο δεν έδωσε απάντηση."
 msgid "The model's server sent something far too long."
 msgstr "Ο διακομιστής του μοντέλου έστειλε κάτι πολύ μακρύ."
 
-#: apps/aicovesx/talk.c:272
+#: apps/aicovesx/talk.c:273
 #, c-format
 msgid "Working on the selection: %d words"
 msgstr "Επεξεργασία επιλογής: %d λέξεις"
 
-#: apps/aicovesx/talk.c:277
+#: apps/aicovesx/talk.c:278
 msgid ""
 "Nothing selected: questions are about the whole chapter; changes go in at "
 "the cursor"
@@ -4046,41 +4062,41 @@ msgstr ""
 "Τίποτα δεν επιλέχθηκε: οι ερωτήσεις αφορούν ολόκληρο το κεφάλαιο· οι αλλαγές "
 "εισάγονται στον κέρσορα"
 
-#: apps/aicovesx/talk.c:292 apps/aicovesx/talk.c:296
+#: apps/aicovesx/talk.c:293 apps/aicovesx/talk.c:297
 msgid "Starting the model…"
 msgstr "Έναρξη μοντέλου…"
 
-#: apps/aicovesx/talk.c:294
+#: apps/aicovesx/talk.c:295
 #, c-format
 msgid "Model: %s"
 msgstr "Μοντέλο: %s"
 
-#: apps/aicovesx/talk.c:297
+#: apps/aicovesx/talk.c:298
 msgid "No model runs: the persona's own starts when you send"
 msgstr "Κανένα μοντέλο δεν τρέχει: το δικό του persona ξεκινά όταν στέλνετε"
 
-#: apps/aicovesx/talk.c:412
+#: apps/aicovesx/talk.c:413
 msgid "(its chapter isn't open now: the new version is above in the talk)"
 msgstr ""
 "(το κεφάλαιό του δεν είναι ανοιχτό τώρα: η νέα έκδοση βρίσκεται παραπάνω στη "
 "συνομιλία)"
 
-#: apps/aicovesx/talk.c:457
+#: apps/aicovesx/talk.c:458
 #, c-format
 msgid "→ %d change put into the text"
 msgstr "→ %d αλλαγή εισήχθη στο κείμενο"
 
-#: apps/aicovesx/talk.c:457
+#: apps/aicovesx/talk.c:458
 #, c-format
 msgid "→ %d changes put into the text"
 msgstr "→ %d αλλαγές εισήχθησαν στο κείμενο"
 
-#: apps/aicovesx/talk.c:460
+#: apps/aicovesx/talk.c:461
 #, c-format
 msgid " (%d couldn't be placed: the text changed meanwhile)"
 msgstr " (%d δεν μπόρεσαν να τοποθετηθούν: το κείμενο άλλαξε ενδιάμεσα)"
 
-#: apps/aicovesx/talk.c:464
+#: apps/aicovesx/talk.c:465
 msgid ""
 ". Nothing was selected, so it went in at the cursor as new text; to have a "
 "passage replaced, select it first"
@@ -4088,29 +4104,29 @@ msgstr ""
 ". Δεν επιλέχθηκε τίποτα, οπότε εισήχθη στον κέρσορα ως νέο κείμενο· για να "
 "αντικατασταθεί ένα απόσπασμα, επιλέξτε το πρώτα"
 
-#: apps/aicovesx/talk.c:499
+#: apps/aicovesx/talk.c:500
 #, c-format
 msgid "Writing: no answer: %s"
 msgstr "Εγγραφή: καμία απάντηση: %s"
 
-#: apps/aicovesx/talk.c:571
+#: apps/aicovesx/talk.c:572
 msgid "Writing: no answer: the model couldn't be asked"
 msgstr "Εγγραφή: καμία απάντηση: δεν ήταν δυνατή η ερώτηση στο μοντέλο"
 
-#: apps/aicovesx/talk.c:588
+#: apps/aicovesx/talk.c:589
 msgid "Writing: the model didn't come up"
 msgstr "Εγγραφή: το μοντέλο δεν ξεκίνησε"
 
-#: apps/aicovesx/talk.c:609
+#: apps/aicovesx/talk.c:610
 #, c-format
 msgid "Writing: %s"
 msgstr "Εγγραφή: %s"
 
-#: apps/aicovesx/talk.c:609
+#: apps/aicovesx/talk.c:610
 msgid "the model couldn't be started"
 msgstr "το μοντέλο δεν μπόρεσε να ξεκινήσει"
 
-#: apps/aicovesx/talk.c:652
+#: apps/aicovesx/talk.c:653
 #, c-format
 msgid ""
 "%s%s%s\n"
@@ -4121,16 +4137,16 @@ msgstr ""
 "\n"
 "(στη επιλογή, %d λέξεις)"
 
-#: apps/aicovesx/talk.c:820
+#: apps/aicovesx/talk.c:821
 msgid " (notes)"
 msgstr " (σημειώσεις)"
 
-#: apps/aicovesx/talk.c:846
+#: apps/aicovesx/talk.c:847
 #, c-format
 msgid "%s over %d passages: → %d changes put into the text%s%s"
 msgstr "%s σε %d αποσπάσματα: → %d αλλαγές εισήχθησαν στο κείμενο%s%s"
 
-#: apps/aicovesx/talk.c:887 apps/media/edit_render.c:1396
+#: apps/aicovesx/talk.c:888 apps/media/edit_render.c:1396
 #: apps/slynxsys/pages/aihelp.c:142 apps/slynxsys/pages/aihelp.c:195
 #: apps/slynxsys/pages/models.c:670 apps/slynxsys/pages/services.c:37
 #: apps/slynxsys/pages/tools.c:32 apps/slynxsys/pages/web.c:133
@@ -4138,28 +4154,28 @@ msgstr "%s σε %d αποσπάσματα: → %d αλλαγές εισήχθη�
 msgid "stopped"
 msgstr "σταματημένο"
 
-#: apps/aicovesx/talk.c:940
+#: apps/aicovesx/talk.c:941
 #, c-format
 msgid "%s: passage %d of %d…"
 msgstr "%s: απόσπασμα %d από %d…"
 
-#: apps/aicovesx/talk.c:988
+#: apps/aicovesx/talk.c:990
 msgid "Nothing to go over"
 msgstr "Δεν υπάρχει τίποτα για επεξεργασία"
 
-#: apps/aicovesx/talk.c:1018
+#: apps/aicovesx/talk.c:1020
 msgid "Review templates come with Review (not built yet)"
 msgstr ""
 "Τα πρότυπα αναθεώρησης συνοδεύονται από το Review (δεν έχει ολοκληρωθεί "
 "ακόμα)"
 
-#: apps/aicovesx/talk.c:1022
+#: apps/aicovesx/talk.c:1024
 msgid "Start a model first (send a message, or the chat window's Start)"
 msgstr ""
 "Ξεκινήστε πρώτα ένα μοντέλο (στείλτε ένα μήνυμα ή πατήστε το Start του "
 "παραθύρου συνομιλίας)"
 
-#: apps/aicovesx/talk.c:1038
+#: apps/aicovesx/talk.c:1040
 #, c-format
 msgid ""
 "Nothing is selected: %s goes over the whole chapter (%d passages, one "
@@ -4168,32 +4184,32 @@ msgstr ""
 "Δεν έχει επιλεγεί τίποτα: το %s επεξεργάζεται ολόκληρο το κεφάλαιο (%d "
 "αποσπάσματα, μία αίτηση για το καθένα)."
 
-#: apps/aicovesx/talk.c:1040
+#: apps/aicovesx/talk.c:1042
 msgid "Go"
 msgstr "Έναρξη"
 
-#: apps/aicovesx/talk.c:1229 apps/files/main.c:2483 apps/files/main.c:2577
+#: apps/aicovesx/talk.c:1231 apps/files/main.c:2483 apps/files/main.c:2577
 #: apps/files/main.c:2699 apps/files/props.c:228 apps/nav/main.c:669
 msgid "Run"
 msgstr "Εκτέλεση"
 
-#: apps/aicovesx/talk.c:1232
+#: apps/aicovesx/talk.c:1234
 msgid "Templates folder"
 msgstr "Φάκελος προτύπων"
 
-#: apps/aicovesx/talk.c:1235
+#: apps/aicovesx/talk.c:1237
 msgid "Talk about this chapter."
 msgstr "Μιλήστε για αυτό το κεφάλαιο."
 
-#: apps/aicovesx/talk.c:1244
+#: apps/aicovesx/talk.c:1246
 msgid "Drag: a taller or shorter box"
 msgstr "Σύρτε: ένα πιο ψηλό ή πιο κοντό πλαίσιο"
 
-#: apps/aicovesx/talk.c:1248
+#: apps/aicovesx/talk.c:1250
 msgid "New talk"
 msgstr "Νέα συνομιλία"
 
-#: apps/aicovesx/talk.c:1252
+#: apps/aicovesx/talk.c:1254
 msgid "Think"
 msgstr "Σκέψη"
 
@@ -4648,7 +4664,7 @@ msgid "Connected: %s%s · right click: VPNs"
 msgstr "Συνδεδεμένο: %s%s · δεξί κλικ: VPN"
 
 #: apps/bar/bar.c:479 apps/control/control.c:656
-#: apps/slynxsys/pages/machines.c:493 apps/slynxsys/pages/network.c:294
+#: apps/slynxsys/pages/machines.c:501 apps/slynxsys/pages/network.c:294
 #, c-format
 msgid "Connecting …"
 msgstr "Σύνδεση …"
@@ -4795,8 +4811,8 @@ msgstr[0] "%d ακόμη εκκινητής"
 msgstr[1] "%d ακόμη εκκινητές"
 
 #. TRANSLATORS: a small badge on a window card: workspace number (W2 = workspace 2)
-#: apps/bar/bar.c:1050 apps/control/control.c:216 apps/wm/wm.c:2782
-#: apps/wm/wm.c:2840
+#: apps/bar/bar.c:1050 apps/control/control.c:216 apps/wm/wm.c:2831
+#: apps/wm/wm.c:2889
 #, c-format
 msgid "W%d"
 msgstr "Χ%d"
@@ -5448,7 +5464,7 @@ msgstr "Το %s έχει αλλαγές που δεν αποθηκεύτηκαν
 msgid "Close without saving"
 msgstr "Κλείσιμο χωρίς αποθήκευση"
 
-#: apps/edit/main.c:1646 apps/edit/main.c:3544 apps/term/term.c:3301
+#: apps/edit/main.c:1646 apps/edit/main.c:3544 apps/term/term.c:3307
 #: lib/w_text.c:957 lib/w_text.c:958
 msgid "Find"
 msgstr "Εύρεση"
@@ -5491,7 +5507,7 @@ msgid "Searching…"
 msgstr "Αναζήτηση…"
 
 #: apps/edit/main.c:1832 apps/edit/main.c:1847 apps/edit/main.c:1876
-#: apps/term/term.c:2076
+#: apps/term/term.c:2082
 #, c-format
 msgid "Not found."
 msgstr "Δεν βρέθηκε."
@@ -5691,7 +5707,7 @@ msgstr "Γραμμές: %d   ·   λέξεις: %d   ·   χαρακτήρες: 
 msgid "New\tCtrl+N"
 msgstr "Νέο\tCtrl+N"
 
-#: apps/edit/main.c:3354 apps/term/term.c:3185
+#: apps/edit/main.c:3354 apps/term/term.c:3191
 msgid "New window"
 msgstr "Νέο παράθυρο"
 
@@ -6525,7 +6541,7 @@ msgstr ""
 
 #: apps/files/main.c:1354 apps/files/main.c:3669 apps/keyring/nmagent.c:324
 #: apps/mount/mount.c:465 apps/mount/mount.c:471 apps/mount/mount.c:472
-#: apps/mount/mount.c:597 apps/slynxsys/pages/machines.c:636
+#: apps/mount/mount.c:597 apps/slynxsys/pages/machines.c:644
 #: apps/slynxsys/pages/network.c:124 apps/slynxsys/pages/network.c:459
 #: apps/slynxsys/pages/network.c:473 apps/slynxsys/pages/network.c:688
 #: apps/slynxsys/pages/network.c:702 apps/slynxsys/pages/network.c:713
@@ -6643,12 +6659,12 @@ msgstr "Εγγραφή σε USB stick…"
 msgid "Send to a device…"
 msgstr "Αποστολή σε συσκευή…"
 
-#: apps/files/main.c:1556 lib/w_code.c:2016
+#: apps/files/main.c:1556 lib/w_code.c:2021
 msgid "Cut\tCtrl+X"
 msgstr "Αποκοπή\tCtrl+X"
 
 #: apps/files/main.c:1557 apps/media/main.c:1816 apps/media/edit_ui.c:2362
-#: lib/w_code.c:2019
+#: lib/w_code.c:2024
 msgid "Copy\tCtrl+C"
 msgstr "Αντιγραφή\tCtrl+C"
 
@@ -6663,7 +6679,7 @@ msgid "Paste as link into “%.60s”\tCtrl+Shift+V"
 msgstr "Επικόλληση ως σύνδεσμος στο «%.60s»\tCtrl+Shift+V"
 
 #: apps/files/main.c:1567 apps/files/main.c:1611 apps/media/main.c:1816
-#: apps/media/edit_ui.c:2365 lib/w_code.c:2022
+#: apps/media/edit_ui.c:2365 lib/w_code.c:2027
 msgid "Paste\tCtrl+V"
 msgstr "Επικόλληση\tCtrl+V"
 
@@ -7167,7 +7183,7 @@ msgstr "Πάνω"
 msgid "A folder or file, then Enter"
 msgstr "Ένας φάκελος ή αρχείο, μετά Enter"
 
-#: apps/files/main.c:4396 apps/slynxsys/pages/machines.c:148
+#: apps/files/main.c:4396 apps/slynxsys/pages/machines.c:156
 #: apps/slynxsys/pages/aidefaults.c:123 apps/slynxsys/pages/aihelp.c:619
 #: apps/slynxsys/pages/network.c:94 apps/slynxsys/pages/network.c:769
 #: apps/slynxsys/pages/pages.c:81 apps/mail/main.c:1539
@@ -9240,7 +9256,7 @@ msgstr "Εξαγωγή…\tCtrl+E"
 msgid "Close project\tCtrl+W"
 msgstr "Κλείσιμο project\tCtrl+W"
 
-#: apps/media/main.c:1814 lib/w_code.c:2009
+#: apps/media/main.c:1814 lib/w_code.c:2014
 msgid "Undo\tCtrl+Z"
 msgstr "Αναίρεση\tCtrl+Z"
 
@@ -9962,7 +9978,7 @@ msgstr "Αναζήτηση… (ιστότοπος, χρήστης)"
 msgid "Site"
 msgstr "Ιστότοπος"
 
-#: apps/slynxsys/savedwin.c:250 apps/slynxsys/pages/machines.c:630
+#: apps/slynxsys/savedwin.c:250 apps/slynxsys/pages/machines.c:638
 #: apps/slynxsys/pages/keyring.c:685 apps/slynxsys/pages/vault.c:404
 #: apps/slynxsys/pages/vault.c:538 apps/slynxsys/pages/remote.c:406
 #: apps/slynxsys/sshkeygen.c:919
@@ -9973,155 +9989,164 @@ msgstr "Χρήστης"
 msgid "Last used"
 msgstr "Τελευταία χρήση"
 
-#: apps/slynxsys/pages/machines.c:33 apps/slynxsys/pages/keys.c:233
+#: apps/slynxsys/pages/machines.c:34 apps/slynxsys/pages/keys.c:233
 msgid "Use it"
 msgstr "Χρήση"
 
-#: apps/slynxsys/pages/machines.c:33
+#: apps/slynxsys/pages/machines.c:34
 msgid "Don't use it"
 msgstr "Να μη χρησιμοποιείται"
 
-#: apps/slynxsys/pages/machines.c:33
+#: apps/slynxsys/pages/machines.c:34
 msgid "Ask it again"
 msgstr "Νέα ερώτηση"
 
-#: apps/slynxsys/pages/machines.c:87
+#: apps/slynxsys/pages/machines.c:89
 #, c-format
 msgid "%d text model"
 msgid_plural "%d text models"
 msgstr[0] "%d μοντέλο κειμένου"
 msgstr[1] "%d μοντέλα κειμένου"
 
-#: apps/slynxsys/pages/machines.c:88
+#: apps/slynxsys/pages/machines.c:90
 msgid "pictures"
 msgstr "εικόνες"
 
-#: apps/slynxsys/pages/machines.c:88
+#: apps/slynxsys/pages/machines.c:90
 msgid "voice"
 msgstr "φωνή"
 
-#: apps/slynxsys/pages/machines.c:88
+#: apps/slynxsys/pages/machines.c:90
 msgid "search"
 msgstr "αναζήτηση"
 
-#: apps/slynxsys/pages/machines.c:88
+#: apps/slynxsys/pages/machines.c:90
 msgid "listen"
 msgstr "ακρόαση"
 
-#: apps/slynxsys/pages/machines.c:93
+#: apps/slynxsys/pages/machines.c:95
 msgid "nothing set up there"
 msgstr "τίποτα ρυθμισμένο εκεί"
 
-#: apps/slynxsys/pages/machines.c:106
+#: apps/slynxsys/pages/machines.c:108
+msgid "this computer"
+msgstr "αυτός ο υπολογιστής"
+
+#: apps/slynxsys/pages/machines.c:110
 msgid "asking …"
 msgstr "ερώτηση …"
 
-#: apps/slynxsys/pages/machines.c:110
+#: apps/slynxsys/pages/machines.c:114
 msgid " · ⚠ see below"
 msgstr " · ⚠ δείτε παρακάτω"
 
-#: apps/slynxsys/pages/machines.c:112
+#: apps/slynxsys/pages/machines.c:116
 #, c-format
 msgid "no answer: %s"
 msgstr "καμία απάντηση: %s"
 
-#: apps/slynxsys/pages/machines.c:114
+#: apps/slynxsys/pages/machines.c:118
 msgid "not asked yet"
 msgstr "δεν ρωτήθηκε ακόμα"
 
-#: apps/slynxsys/pages/machines.c:119 lib/w_font.c:193
+#: apps/slynxsys/pages/machines.c:123 lib/w_font.c:193
 msgid "in use"
 msgstr "σε χρήση"
 
-#: apps/slynxsys/pages/machines.c:119
+#: apps/slynxsys/pages/machines.c:123
 msgid "not used"
 msgstr "δεν χρησιμοποιείται"
 
-#: apps/slynxsys/pages/machines.c:125
+#: apps/slynxsys/pages/machines.c:129
 #, c-format
 msgid "%d in use · %d answered"
 msgstr "%d ενεργές · %d απαντούν"
 
-#: apps/slynxsys/pages/machines.c:148
+#: apps/slynxsys/pages/machines.c:152
+msgid "This computer: what it has is there without this list."
+msgstr ""
+"Αυτός ο υπολογιστής: ό,τι έχει είναι διαθέσιμο και χωρίς αυτή τη λίστα."
+
+#: apps/slynxsys/pages/machines.c:156
 msgid "Text models"
 msgstr "Μοντέλα κειμένου"
 
-#: apps/slynxsys/pages/machines.c:158
+#: apps/slynxsys/pages/machines.c:166
 msgid " (missing there)"
 msgstr " (λείπει εκεί)"
 
-#: apps/slynxsys/pages/machines.c:166
+#: apps/slynxsys/pages/machines.c:174
 msgid "Not in use: + puts it in."
 msgstr "Δεν είναι σε χρήση: το + τον προσθέτει."
 
-#: apps/slynxsys/pages/machines.c:168
+#: apps/slynxsys/pages/machines.c:176
 msgid "It didn't answer:"
 msgstr "Δεν απάντησε:"
 
-#: apps/slynxsys/pages/machines.c:170
+#: apps/slynxsys/pages/machines.c:178
 msgid "Not in use: + puts it in and asks it what it has."
 msgstr "Δεν είναι σε χρήση: το + τον προσθέτει και τον ρωτά τι έχει."
 
-#: apps/slynxsys/pages/machines.c:214
+#: apps/slynxsys/pages/machines.c:222
 #, c-format
 msgid "%s is in use now."
 msgstr "Ο %s είναι τώρα σε χρήση."
 
-#: apps/slynxsys/pages/machines.c:217
+#: apps/slynxsys/pages/machines.c:225
 msgid "The settings couldn't be saved."
 msgstr "Οι ρυθμίσεις δεν μπόρεσαν να αποθηκευτούν."
 
-#: apps/slynxsys/pages/machines.c:223
+#: apps/slynxsys/pages/machines.c:231
 #, c-format
 msgid "%s isn't used any more."
 msgstr "Ο %s δεν χρησιμοποιείται πια."
 
-#: apps/slynxsys/pages/machines.c:331
+#: apps/slynxsys/pages/machines.c:339
 #, c-format
 msgid "ssh %s still asks for a password: %s"
 msgstr "Το ssh %s ζητά ακόμα κωδικό: %s"
 
-#: apps/slynxsys/pages/machines.c:340
+#: apps/slynxsys/pages/machines.c:348
 #, c-format
 msgid "%s is connected and in use."
 msgstr "Ο %s είναι συνδεδεμένος και σε χρήση."
 
-#: apps/slynxsys/pages/machines.c:363
+#: apps/slynxsys/pages/machines.c:371
 #, c-format
 msgid "~/.ssh/config can't be written."
 msgstr "Το ~/.ssh/config δεν μπορεί να γραφτεί."
 
-#: apps/slynxsys/pages/machines.c:387
+#: apps/slynxsys/pages/machines.c:395
 msgid "Trying ssh without a password …"
 msgstr "Δοκιμή ssh χωρίς κωδικό …"
 
-#: apps/slynxsys/pages/machines.c:390 apps/slynxsys/pages/machines.c:462
-#: apps/slynxsys/pages/machines.c:500
+#: apps/slynxsys/pages/machines.c:398 apps/slynxsys/pages/machines.c:470
+#: apps/slynxsys/pages/machines.c:508
 msgid "ssh couldn't be started."
 msgstr "Το ssh δεν μπόρεσε να ξεκινήσει."
 
-#: apps/slynxsys/pages/machines.c:403
+#: apps/slynxsys/pages/machines.c:411
 #, c-format
 msgid "The key couldn't be put there: %s"
 msgstr "Το κλειδί δεν μπόρεσε να μπει εκεί: %s"
 
-#: apps/slynxsys/pages/machines.c:403
+#: apps/slynxsys/pages/machines.c:411
 msgid "cancelled"
 msgstr "ακυρώθηκε"
 
-#: apps/slynxsys/pages/machines.c:420
+#: apps/slynxsys/pages/machines.c:428
 msgid "ssh-keygen couldn't make a key."
 msgstr "Το ssh-keygen δεν μπόρεσε να φτιάξει κλειδί."
 
-#: apps/slynxsys/pages/machines.c:428
+#: apps/slynxsys/pages/machines.c:436
 msgid "The new key can't be read."
 msgstr "Το νέο κλειδί δεν μπορεί να διαβαστεί."
 
-#: apps/slynxsys/pages/machines.c:445
+#: apps/slynxsys/pages/machines.c:453
 msgid "The password window can't be set up."
 msgstr "Το παράθυρο κωδικού δεν μπορεί να ρυθμιστεί."
 
-#: apps/slynxsys/pages/machines.c:460
+#: apps/slynxsys/pages/machines.c:468
 msgid ""
 "Putting slynx's key there: type that machine's password in the window that "
 "opens."
@@ -10129,17 +10154,17 @@ msgstr ""
 "Το κλειδί του slynx μπαίνει εκεί: πληκτρολογήστε τον κωδικό εκείνου του "
 "υπολογιστή στο παράθυρο που ανοίγει."
 
-#: apps/slynxsys/pages/machines.c:487
+#: apps/slynxsys/pages/machines.c:495
 msgid "~/.ssh/known_hosts can't be written."
 msgstr "Το ~/.ssh/known_hosts δεν μπορεί να γραφτεί."
 
-#: apps/slynxsys/pages/machines.c:521
+#: apps/slynxsys/pages/machines.c:529
 msgid "No answer from that address: is it on, and does it run an ssh server?"
 msgstr ""
 "Καμία απάντηση από αυτή τη διεύθυνση: είναι ανοιχτός και τρέχει διακομιστή "
 "ssh;"
 
-#: apps/slynxsys/pages/machines.c:547
+#: apps/slynxsys/pages/machines.c:555
 msgid ""
 "Its key (on that machine, ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub "
 "shows the same):"
@@ -10147,46 +10172,46 @@ msgstr ""
 "Το κλειδί του (σε εκείνον τον υπολογιστή, το ssh-keygen -lf /etc/ssh/"
 "ssh_host_ed25519_key.pub δείχνει το ίδιο):"
 
-#: apps/slynxsys/pages/machines.c:549
+#: apps/slynxsys/pages/machines.c:557
 msgid "If that's the machine you mean: Yes, that's it."
 msgstr "Αν είναι ο υπολογιστής που εννοείτε: Ναι, αυτός είναι."
 
-#: apps/slynxsys/pages/machines.c:551
+#: apps/slynxsys/pages/machines.c:559
 msgid "Yes, that's it"
 msgstr "Ναι, αυτός είναι"
 
-#: apps/slynxsys/pages/machines.c:571
+#: apps/slynxsys/pages/machines.c:579
 msgid "A name: letters, digits, . - _ (e.g. gpubox)."
 msgstr "Ένα όνομα: γράμματα, ψηφία, . - _ (π.χ. gpubox)."
 
-#: apps/slynxsys/pages/machines.c:576
+#: apps/slynxsys/pages/machines.c:584
 msgid "That name is in ~/.ssh/config already: + in the list puts it in use."
 msgstr ""
 "Αυτό το όνομα υπάρχει ήδη στο ~/.ssh/config: το + στη λίστα το βάζει σε "
 "χρήση."
 
-#: apps/slynxsys/pages/machines.c:580
+#: apps/slynxsys/pages/machines.c:588
 msgid "The address: an IP address (192.168.1.50) or a name (box.local)."
 msgstr "Η διεύθυνση: μια διεύθυνση IP (192.168.1.50) ή ένα όνομα (box.local)."
 
-#: apps/slynxsys/pages/machines.c:584
+#: apps/slynxsys/pages/machines.c:592
 msgid "The user name on that machine."
 msgstr "Το όνομα χρήστη σε εκείνον τον υπολογιστή."
 
-#: apps/slynxsys/pages/machines.c:594
+#: apps/slynxsys/pages/machines.c:602
 msgid "Asking the machine for its key …"
 msgstr "Ζητείται το κλειδί από τον υπολογιστή …"
 
-#: apps/slynxsys/pages/machines.c:598
+#: apps/slynxsys/pages/machines.c:606
 msgid "ssh-keyscan couldn't be started (is OpenSSH installed?)."
 msgstr ""
 "Το ssh-keyscan δεν μπόρεσε να ξεκινήσει (είναι εγκατεστημένο το OpenSSH;)."
 
-#: apps/slynxsys/pages/machines.c:618
+#: apps/slynxsys/pages/machines.c:626
 msgid "Add a machine"
 msgstr "Προσθήκη υπολογιστή"
 
-#: apps/slynxsys/pages/machines.c:619
+#: apps/slynxsys/pages/machines.c:627
 msgid ""
 "A computer on your network (a GPU box, another PC) that slynx can use. It "
 "needs an ssh server, and AIcove or slynx for its models, or a server that "
@@ -10196,15 +10221,15 @@ msgstr ""
 "χρησιμοποιεί το slynx. Χρειάζεται διακομιστή ssh, και AIcove ή slynx για τα "
 "μοντέλα του, ή έναν διακομιστή που τρέχει εκεί μόνος του."
 
-#: apps/slynxsys/pages/machines.c:624
+#: apps/slynxsys/pages/machines.c:632
 msgid "a short name: gpubox"
 msgstr "ένα σύντομο όνομα: gpubox"
 
-#: apps/slynxsys/pages/machines.c:626
+#: apps/slynxsys/pages/machines.c:634
 msgid "192.168.1.50 or box.local"
 msgstr "192.168.1.50 ή box.local"
 
-#: apps/slynxsys/pages/machines.c:627 apps/slynxsys/conndlg.c:143
+#: apps/slynxsys/pages/machines.c:635 apps/slynxsys/conndlg.c:143
 #: apps/slynxsys/conndlg.c:147 apps/slynxsys/pages/keyring.c:687
 #: apps/slynxsys/pages/vault.c:406 apps/slynxsys/pages/vault.c:540
 #: apps/slynxsys/pages/remote.c:405 apps/slynxsys/pages/wireguard.c:334
@@ -10213,53 +10238,53 @@ msgstr "192.168.1.50 ή box.local"
 msgid "Address"
 msgstr "Διεύθυνση"
 
-#: apps/slynxsys/pages/machines.c:629
+#: apps/slynxsys/pages/machines.c:637
 msgid "your user there"
 msgstr "ο χρήστης σας εκεί"
 
-#: apps/slynxsys/pages/machines.c:632
+#: apps/slynxsys/pages/machines.c:640
 msgid "ssh port"
 msgstr "θύρα ssh"
 
-#: apps/slynxsys/pages/machines.c:649
+#: apps/slynxsys/pages/machines.c:657
 msgid "Hosts from ~/.ssh/config, over ssh with a key"
 msgstr "Hosts από ~/.ssh/config, μέσω ssh με κλειδί"
 
-#: apps/slynxsys/pages/machines.c:651 apps/slynxsys/pages/disks.c:612
+#: apps/slynxsys/pages/machines.c:659 apps/slynxsys/pages/disks.c:612
 #: apps/slynxsys/pages/ports.c:246 apps/slynxsys/pages/sound.c:330
 #: apps/slynxsys/pages/updates.c:719
 msgid "Refresh"
 msgstr "Ανανέωση"
 
-#: apps/slynxsys/pages/machines.c:652
+#: apps/slynxsys/pages/machines.c:660
 msgid "Add a machine…"
 msgstr "Προσθήκη υπολογιστή…"
 
-#: apps/slynxsys/pages/machines.c:658 apps/slynxsys/pages/aihelp.c:307
+#: apps/slynxsys/pages/machines.c:666 apps/slynxsys/pages/aihelp.c:307
 #: apps/slynxsys/pages/models.c:1533 apps/slynxsys/pages/remote.c:478
 #: apps/slynxsys/pages/web.c:598 apps/slynxsys/pages/wireguard.c:402
 msgid "such empty"
 msgstr "τόσο άδειο"
 
-#: apps/slynxsys/pages/machines.c:659
+#: apps/slynxsys/pages/machines.c:667
 msgid "No machines in ~/.ssh/config yet: Add a machine… connects one."
 msgstr ""
 "Κανένας υπολογιστής ακόμα στο ~/.ssh/config: η Προσθήκη υπολογιστή… συνδέει "
 "έναν."
 
-#: apps/slynxsys/pages/machines.c:699
+#: apps/slynxsys/pages/machines.c:707
 msgid "Other machines: none in use."
 msgstr "Άλλοι υπολογιστές: κανένας σε χρήση."
 
-#: apps/slynxsys/pages/machines.c:701
+#: apps/slynxsys/pages/machines.c:709
 msgid "Also from other machines:"
 msgstr "Και από άλλους υπολογιστές:"
 
-#: apps/slynxsys/pages/machines.c:706
+#: apps/slynxsys/pages/machines.c:714
 msgid "Machines…"
 msgstr "Μηχανές…"
 
-#: apps/slynxsys/pages/machines.c:713 apps/slynxsys/pages/aidefaults.c:179
+#: apps/slynxsys/pages/machines.c:721 apps/slynxsys/pages/aidefaults.c:179
 #: apps/slynxsys/pages/aihelp.c:607 apps/slynxsys/pages/aihelp.c:613
 #: apps/slynxsys/pages/aihelp.c:619 apps/slynxsys/pages/aihelp.c:626
 #: apps/slynxsys/pages/models.c:1579 apps/slynxsys/pages/pages.c:105
@@ -10267,7 +10292,7 @@ msgstr "Μηχανές…"
 msgid "AI"
 msgstr "AI"
 
-#: apps/slynxsys/pages/machines.c:718
+#: apps/slynxsys/pages/machines.c:726
 msgid ""
 "Other computers slynx can use: their models, pictures, voices and search."
 msgstr ""
@@ -17126,7 +17151,7 @@ msgstr "Νέα παράθυρα. 2 KB ανά γραμμή"
 msgid "Copy on select"
 msgstr "Αντιγραφή με την επιλογή"
 
-#: apps/slynxsys/pages/terminal.c:824 apps/term/term.c:3182
+#: apps/slynxsys/pages/terminal.c:824 apps/term/term.c:3188
 msgid "Paste"
 msgstr "Επικόλληση"
 
@@ -18592,26 +18617,26 @@ msgstr "πεζά λατινικά γράμματα, ψηφία, _ και - (π.�
 msgid "Starts as"
 msgstr "Ξεκινά ως"
 
-#: apps/term/term.c:1298
+#: apps/term/term.c:1306
 #, c-format
 msgid " (exit %d)"
 msgstr " (έξοδος %d)"
 
 #. TRANSLATORS: shown dim in the terminal when its program ended; %s: " (exit 1)" or nothing
-#: apps/term/term.c:1301
+#: apps/term/term.c:1309
 #, c-format
 msgid "— it ended%s: Enter or Esc closes the window."
 msgstr "— τερματίστηκε%s: το Enter ή το Esc κλείνει το παράθυρο."
 
-#: apps/term/term.c:3183
+#: apps/term/term.c:3189
 msgid "Select all"
 msgstr "Επιλογή όλων"
 
-#: apps/term/term.c:3187
+#: apps/term/term.c:3193
 msgid "Terminal settings…"
 msgstr "Ρυθμίσεις τερματικού…"
 
-#: apps/term/term.c:3282
+#: apps/term/term.c:3288
 msgid "slynxterm"
 msgstr "slynxterm"
 
@@ -18952,11 +18977,11 @@ msgstr "Ρυθμίσεις (conf, ini)"
 msgid "BBCode (forums)"
 msgstr "BBCode (φόρουμ)"
 
-#: lib/w_code.c:2012
+#: lib/w_code.c:2017
 msgid "Redo\tCtrl+Y"
 msgstr "Επανάληψη\tCtrl+Y"
 
-#: lib/w_code.c:2024
+#: lib/w_code.c:2029
 msgid "Select all\tCtrl+A"
 msgstr "Επιλογή όλων\tCtrl+A"
 
@@ -20391,6 +20416,9 @@ msgstr "1985-04-12, ή 04-12"
 #: apps/mail/contacts.c:2410
 msgid "Mail from this contact shows these tags (slynxmail)"
 msgstr "Τα μηνύματα από αυτή την επαφή δείχνουν αυτές τις ετικέτες (slynxmail)"
+
+#~ msgid "For pictures it's in. Not in the chat"
+#~ msgstr "Για εικόνες όπου είναι μέσα. Όχι στη συνομιλία"
 
 #~ msgid "How daring: low flat and safe, high more colour"
 #~ msgstr "Πόσο τολμηρά: χαμηλά επίπεδα και ασφαλή, ψηλά περισσότερο χρώμα"

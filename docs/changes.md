@@ -3,6 +3,23 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.4.5
+
+- **AIcoveSX, Pictures on: the persona paints.** It answers, writes the image prompt itself and calls make_picture. It
+  knows what you asked for and what the chat is about, decides itself whether it's in the picture and how it
+  describes itself there.
+- **AIcoveSX: memories reach the persona.** About me, World and Style and rules were saved, but never sent.
+- **AIcoveSX: answer again keeps the answer before**, with its picture: ◀ 2/3 ▶ under the last answer. Write on, and
+  the one shown is the one that counts.
+- AIcoveSX: what personas read besides their prompt is in `~/AIcoveSX/persona-settings.txt`, to read and change: the
+  button is above a persona's prompt. Before, it was hidden in the program.
+- AIcoveSX: in a persona's window, Look is called slynxart settings.
+- AIcoveSX crashed when the model wrote nothing for a picture.
+- slynxedit in the terminal's colours: marked text and search hits have the terminal's selection colour, as in the
+  terminal. It could hardly be seen.
+- AI → Machines: your own computer (localhost, 127.0.0.1, its own name) isn't used as another machine any more. A chat
+  model that started meanwhile could stop its picture server in the middle of a picture (SCerovec).
+
 ## 0.4.4.4
 
 - slynxterm: scrolled back, the cursor stays in sight as long as its line does; without the keyboard it keeps its

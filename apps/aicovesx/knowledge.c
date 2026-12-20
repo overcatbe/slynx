@@ -11,6 +11,7 @@
 #define _GNU_SOURCE
 #include "buf.h"
 #include "knowledge.h"
+#include "persona-settings.h"
 #include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
@@ -19,11 +20,7 @@
 #include <strings.h>
 #include <sys/stat.h>
 
-/* word for word from AIcove's knowledge.py (HEADER, TOOLS_HEADER, TOOLS) */
-static const char HEADER[] =
-    "[Your knowledge: material the user gave you to work from. Use it, and say so when you take something from it.]";
-static const char TOOLS_HEADER[] =
-    "[Your knowledge: material the user gave you to work from. It is too long to show here; look things up with search_knowledge and read_knowledge whenever a question touches it, and say so when you take something from it. The files:]";
+/* word for word from AIcove's knowledge.py (TOOLS) */
 static const char TOOLS_JSON[] =
     "[{\"type\": \"function\", \"function\": {\"name\": \"search_knowledge\", \"description\": \"Search your knowledge (the material the user gave you) for passages with these words. Returns the best passages with file name and line number; read more around one with read_knowledge.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"words\": {\"type\": \"string\", \"description\": \"What to look for: a few telling words or a name. Upper/lower case doesn't matter.\"}}, \"required\": [\"words\"]}}}, {\"type\": \"function\", \"function\": {\"name\": \"read_knowledge\", \"description\": \"Read a part of one of your knowledge files, from a line on.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"file\": {\"type\": \"string\", \"description\": \"The file name as in the list of your knowledge.\"}, \"start_line\": {\"type\": \"integer\", \"description\": \"The first line to read (1 = the beginning).\"}, \"max_lines\": {\"type\": \"integer\", \"description\": \"How many lines at most (default 150).\"}}, \"required\": [\"file\"]}}}]";
 
@@ -587,7 +584,7 @@ char *knowledge_for_prompt(const Persona *p, int n_ctx, int tools_possible, int 
         /* Without tools only what fits can be shown; the rest is cut off. */
         size_t room = (size_t) (SHARE * n_ctx / PER_CHAR), used = 0;
         int cut = size > SHARE * n_ctx;
-        buf_puts(&b, HEADER);
+        buf_puts(&b, persona_setting(PS_KNOWLEDGE));
         buf_puts(&b, "\n\n");
         for (int i = 0; i < n; i++) {
             const char *t = it[i].text;
@@ -606,7 +603,7 @@ char *knowledge_for_prompt(const Persona *p, int n_ctx, int tools_possible, int 
         items_free(it, n);
         return buf_take(&b);
     }
-    buf_puts(&b, TOOLS_HEADER);
+    buf_puts(&b, persona_setting(PS_KNOWLEDGE_LONG));
     buf_puts(&b, "\n");
     for (int i = 0; i < n; i++) {
         buf_putf(&b, "%s- %s (%d lines)", i ? "\n" : "", it[i].name, count_lines(it[i].text));

@@ -27,6 +27,7 @@
 #include "history.h"
 #include "machines.h"
 #include "knowledge.h"
+#include "persona-settings.h"
 #include "../slynxsys/sys.h"
 #include "../slynxsys/remote.h"
 #include "../art/look.h"
@@ -1354,6 +1355,17 @@ static SxMenu *new_menu(SxWidget *w, void *data)
     return m;
 }
 
+/* persona-settings.txt in the text editor */
+static void settings_open(SxWidget *w, void *d)
+{
+    (void) w; (void) d;
+    char path[1100];
+    persona_settings_ensure();
+    persona_settings_path(path, sizeof path);
+    char *argv[] = { "xdg-open", path, NULL };
+    sx_spawn(argv, NULL);
+}
+
 static void cues_open(SxWidget *w, void *data)
 {
     (void) data;
@@ -1692,7 +1704,7 @@ static void build(Editor *e)
         e->looks_like = sx_textbox_new(win, "", 3);
         sx_textbox_wrap(e->looks_like, 1);
         sx_widget_on_change(e->looks_like, touched, e);
-        sx_widget_tip(e->looks_like, _("For pictures it's in. Not in the chat"));
+        sx_widget_tip(e->looks_like, _("For pictures it's in"));
         form_row(f, _("Looks like"), e->looks_like);
         const char *none[] = { _("None") };
         e->look = sx_dropdown_new(win, none, 1, 0);
@@ -1703,7 +1715,7 @@ static void build(Editor *e)
         sx_widget_on_change(e->look_new, look_new, e);
         sx_widget_tip(e->look_new, "slynxart");
         SxWidget *line[] = { e->look, e->look_edit, e->look_new };
-        form_line(f, _("Look"), line, 3);
+        form_line(f, _("slynxart settings"), line, 3);
     }
     {                               /* its LoRAs: <persona>/loras; Add LoRA… copies one in */
         const char *none[] = { _("None") };
@@ -1757,6 +1769,12 @@ static void build(Editor *e)
 
     section(e, F_PROMPT, 1);
     form_text(f, N_("Who it is and how it talks."));
+    {                               /* what they all read besides it: nothing hidden */
+        SxWidget *all = sx_button_new(win, "persona-settings.txt", SX_BUTTON_NORMAL);
+        sx_widget_on_change(all, settings_open, NULL);
+        sx_widget_tip(all, _("What every persona reads besides its prompt"));
+        form_row(f, _("For all personas"), all);
+    }
     e->prompt = text_field(e);
     form_grow(f, e->prompt, 340);
     form_grow_size(f, e->prompt, height_of("prompt"));

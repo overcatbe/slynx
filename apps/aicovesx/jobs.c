@@ -25,6 +25,7 @@
 #include "notice.h"
 #include "aitools.h"
 #include "knowledge.h"
+#include "persona-settings.h"
 #include "files.h"
 #include "machines.h"
 #include "longchat.h"
@@ -540,7 +541,7 @@ static SxJson *without_key(const SxJson *obj, const char *key)
 
 /* A job's tools in the context, as the chat's (main.c fit_then_send), waiting: past LC_TRIGGER its
  * older tool rounds are summed up (the newest stays word for word) and the summary goes after the
- * prompt under LC_HEADER; past LC_LAST with nothing left to sum up, no more tools (it answers). */
+ * prompt under its line (persona-settings.c story-so-far); past LC_LAST with nothing left to sum up, no more tools (it answers). */
 static void job_fit(SxJson **req, SxJson **msgs, char **tool_sum, int *no_tools, const char *system)
 {
     for (int pass = 0; pass < 2 && !*no_tools; pass++) {
@@ -569,7 +570,7 @@ static void job_fit(SxJson **req, SxJson **msgs, char **tool_sum, int *no_tools,
                 SxJson *now = sx_json_new_array(), *sm = sx_json_new_object();
                 char *text = NULL;
                 if (asprintf(&text, "%s%s%s\n%s", system && *system ? system : "", system && *system ? "\n\n" : "",
-                             LC_HEADER, sum) < 0)
+                             persona_setting(PS_STORY), sum) < 0)
                     text = NULL;
                 sx_json_set(sm, "role", sx_json_new_string("system"));
                 sx_json_set(sm, "content", sx_json_new_string(text ? text : sum));
@@ -701,8 +702,11 @@ int job_run(const char *persona_id, const char *job_id)
             free(pr.s);
         }
         char *known = knowledge_for_prompt(&p, n_ctx, 1, &look_up), *system = NULL;
-        if (asprintf(&system, "%s%s%s%s%s", p.prompt, *p.prompt && known && *known ? "\n\n" : "", known ? known : "",
-                     *p.files ? "\n\n" : "", *p.files ? FILES_HINT : "") < 0)
+        int paints = (j.tools & TOOL_PICTURES) != 0, like = paints && *p.looks_like;
+        if (asprintf(&system, "%s%s%s%s%s%s%s%s%s%s", p.prompt, *p.prompt && known && *known ? "\n\n" : "", known ? known : "",
+                     *p.files ? "\n\n" : "", *p.files ? persona_setting(PS_FILES) : "",
+                     paints ? "\n\n" : "", paints ? PICTURES_HINT : "", like ? "\n\nYou look like this: " : "", like ? p.looks_like : "",
+                     like ? "." : "") < 0)
             system = NULL;
         free(known);
         if (system && *sx_trim(system)) {

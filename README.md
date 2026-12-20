@@ -21,6 +21,11 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.4.5:**
+> - **The persona paints**: it writes the image prompt itself, knowing what you asked for
+> - **Memories reach the persona**
+> - **Answer again** keeps the answer before: ◀ 2/3 ▶
+>
 > **New in 0.4.4:**
 > - **slynxart**: pictures with your own AI, and looks your personas paint with
 > - **AIcoveSX**: modes, several prompts for one persona

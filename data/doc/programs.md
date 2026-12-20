@@ -869,10 +869,11 @@ the jobs you give a persona. Which ones it takes when a persona doesn't say:
 - **Web/links, Pictures, Voice** under the field: yes or no for each message.
   Web/links on: a link in your message is opened and read first, and the persona searches and opens pages
   itself, as it needs them (localhost and your own network too); grey lines say where it went. Pictures
-  on: the answer gets a picture (the persona describes it, AIcoveSX paints it; when the chosen image
-  server can't be reached, one on this machine paints it, and a line under the answer says so, or
-  that there's none). Voice on: the answer is read aloud, after its picture. Off: none of it. An
-  answer you stop gets neither (its speaker button still reads it).
+  on: the answer gets a picture. The persona writes its image prompt and calls make_picture (ask for a rock, and
+  it's a rock); a model that can't call tools can't. When the chosen image server can't be reached, one on this
+  machine paints it, and a line under the answer says so, or that there's none. Voice on: the answer is read
+  aloud, after its picture. Off: none of it. **Answer again** (the icon under an answer) keeps the one before,
+  with its picture: ◀ 2/3 ▶. An answer you stop gets neither picture nor voice (its speaker button still reads it).
 - **Voice**: answers read out loud, in the persona's voice. Through Fish Audio S2 Pro
   ([slynxsys → AI → Voice](page:ai/voice) downloads it; moods and sounds in brackets, such as
   [laughing] or [whisper]). S2 Pro is Fish Audio's, under their
@@ -893,9 +894,11 @@ the jobs you give a persona. Which ones it takes when a persona doesn't say:
   message → Add to this chat's story puts its words in by hand. Open it to read it, edit or drop
   it; ◀ older · newer ▶ show the ones before (kept in the chat, not in use). What holds in every
   chat goes into the persona's memories instead (About me, World, Style and rules).
+- **persona-settings.txt** (the button above a persona's prompt): what every persona reads besides its own prompt,
+  in ~/AIcoveSX. Change a line, and it counts from the next message; nothing after the colon: nothing is sent.
 - **Pictures** (in a persona's window): **Looks like**: the persona in words ("a man of sixty, silver hair, blue
-  eyes"), age first. It goes into every picture it's in, with a LoRA or without; the persona itself never reads
-  it in the chat. Words give the same kind of person each time, only a LoRA the same face. **Look**: how it paints, made in slynxart (**Edit…** opens it there,
+  eyes"), age first. It goes into every picture it's in, with a LoRA or without; the persona itself reads
+  it only with Pictures on. Words give the same kind of person each time, only a LoRA the same face. **slynxart settings**: how it paints, made in slynxart (**Edit…** opens it there,
   **+ New** starts one for this persona); with a look, its LoRAs and its model are used and the rows under it are
   grey. Without one: its LoRA and trigger word, **Add LoRA…** (a .safetensors
   copied into its folder), **Remove** (into the trash), Pictures with: its own image server (a LoRA

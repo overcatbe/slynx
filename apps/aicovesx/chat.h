@@ -40,7 +40,12 @@ enum { CHAT_A_COPY, CHAT_A_EDIT, CHAT_A_DELETE, CHAT_A_AGAIN, CHAT_A_UP, CHAT_A_
        CHAT_A_PLAY, CHAT_N_ACTIONS };
 /* right-click an answer: Say it again (a new take), Voice text… (what the voice gets, to change); with a
  * sound: Show its sound (millerSX at it), Copy its sound's path */
-enum { CHAT_A_SAY_AGAIN = CHAT_N_ACTIONS, CHAT_A_VOICE_TEXT, CHAT_A_SHOW_SOUND, CHAT_A_COPY_SOUND };
+/* under the last answer, when it has others ("answer again" keeps them): ◀ 2/3 ▶ before its icons */
+enum { CHAT_A_SAY_AGAIN = CHAT_N_ACTIONS, CHAT_A_VOICE_TEXT, CHAT_A_SHOW_SOUND, CHAT_A_COPY_SOUND, CHAT_A_ANSWER_BEFORE,
+       CHAT_A_ANSWER_AFTER };
+/* the last question's other answers (history.c: chat.json's "answers" as text), "" none; gone with the next question */
+void chat_answers_set(SxWidget *w, const char *json);
+const char *chat_answers(SxWidget *w);
 void chat_set_sound(SxWidget *w, int i, int has);   /* answer i has a sound made: its ▶ is there */
 void chat_listen(SxWidget *w, int on);          /* answers get 🔊 (the persona has a voice) */
 void chat_hide_tags(SxWidget *w, int on);       /* [laughing] … in answers: for the voice only, not shown */

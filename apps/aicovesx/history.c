@@ -22,6 +22,8 @@
  *     ]
  *   }
  *
+ * "answers": {"others": [[ … ]], "shown": 1}    the last question's other answers ("answer again" keeps them)
+ *
  * "name" is only for reading (renamed later, the chat still loads). Notes (errors, hints) aren't
  * saved. "thinking" is shown only, never sent. "made" is what a message was made with (the switches,
  * the search, a picture's description, its sound and seed: chat_made), kept for you and AIcoveSX,
@@ -326,6 +328,34 @@ static void story_older_to(SxWidget *chat, const SxJson *list)
     free(t);
 }
 
+/* the chat's messages from i on, as chat.json has them */
+static SxJson *messages_json(const Persona *p, SxWidget *chat, int i)
+{
+    SxJson *ms = sx_json_new_array();
+    for (; i < chat_count(chat); i++) {
+        int who = chat_who(chat, i);
+        const char *text = chat_text(chat, i);
+        const char *pic = who == CHAT_YOU ? chat_picture(chat, i) : NULL;
+        const char *think = who == CHAT_MODEL ? chat_think(chat, i) : "";
+        if (who == CHAT_NOTE || who == CHAT_INFO || (!*text && !pic && !*think))    /* thinking alone is kept */
+            continue;
+        SxJson *m = sx_json_new_object();
+        sx_json_set(m, "who", sx_json_new_string(who == CHAT_YOU ? "you" : who == CHAT_PICTURE ? "picture" : "model"));
+        if (who == CHAT_MODEL)
+            sx_json_set(m, "name", sx_json_new_string(p->name));
+        sx_json_set(m, "text", sx_json_new_string(text));
+        if (pic && *pic)
+            sx_json_set(m, "picture", sx_json_new_string(pic));
+        if (*think)
+            sx_json_set(m, "thinking", sx_json_new_string(think));
+        SxJson *made = *chat_made(chat, i) ? sx_json_parse(chat_made(chat, i), (size_t) -1, NULL) : NULL;
+        if (made)
+            sx_json_set(m, "made", made);
+        sx_json_push(ms, m);
+    }
+    return ms;
+}
+
 int history_save(const Persona *p, char file[CHAT_FILE], SxWidget *chat, int tools)
 {
     char was[1400];                     /* not written yet (its folder may be: a picture came first) */
@@ -361,28 +391,12 @@ int history_save(const Persona *p, char file[CHAT_FILE], SxWidget *chat, int too
     else
         sx_json_free(story);
     sx_json_free(old);
-    SxJson *ms = sx_json_new_array();
-    for (int i = 0; i < chat_count(chat); i++) {
-        int who = chat_who(chat, i);
-        const char *text = chat_text(chat, i);
-        const char *pic = who == CHAT_YOU ? chat_picture(chat, i) : NULL;
-        const char *think = who == CHAT_MODEL ? chat_think(chat, i) : "";
-        if (who == CHAT_NOTE || who == CHAT_INFO || (!*text && !pic && !*think))    /* thinking alone is kept */
-            continue;
-        SxJson *m = sx_json_new_object();
-        sx_json_set(m, "who", sx_json_new_string(who == CHAT_YOU ? "you" : who == CHAT_PICTURE ? "picture" : "model"));
-        if (who == CHAT_MODEL)
-            sx_json_set(m, "name", sx_json_new_string(p->name));
-        sx_json_set(m, "text", sx_json_new_string(text));
-        if (pic && *pic)
-            sx_json_set(m, "picture", sx_json_new_string(pic));
-        if (*think)
-            sx_json_set(m, "thinking", sx_json_new_string(think));
-        SxJson *made = *chat_made(chat, i) ? sx_json_parse(chat_made(chat, i), (size_t) -1, NULL) : NULL;
-        if (made)
-            sx_json_set(m, "made", made);
-        sx_json_push(ms, m);
+    if (*chat_answers(chat)) {          /* the last question's other answers */
+        SxJson *o = sx_json_parse(chat_answers(chat), (size_t) -1, NULL);
+        if (o)
+            sx_json_set(d, "answers", o);
     }
+    SxJson *ms = messages_json(p, chat, 0);
     if (!sx_json_len(ms)) {             /* nothing said yet: no file */
         sx_json_free(ms);
         sx_json_free(d);
@@ -405,9 +419,8 @@ int history_save(const Persona *p, char file[CHAT_FILE], SxWidget *chat, int too
 /* ---- reading ---- */
 /* each message of a chat.json: who (CHAT_YOU / CHAT_MODEL / CHAT_PICTURE), its text, an answer's
  * thinking, a picture of yours (malloc'd, NULL none; cb frees them), to cb */
-static void each_json(const SxJson *j, void (*cb)(int who, char *msg, char *think, char *pic, void *data), void *data)
+static void each_of(const SxJson *ms, void (*cb)(int who, char *msg, char *think, char *pic, void *data), void *data)
 {
-    SxJson *ms = sx_json_get(j, "messages");
     for (size_t i = 0; i < sx_json_len(ms); i++) {
         SxJson *m = sx_json_at(ms, i);
         const char *w = sx_json_str_or(sx_json_get(m, "who"), "");
@@ -418,6 +431,11 @@ static void each_json(const SxJson *j, void (*cb)(int who, char *msg, char *thin
         cb(who, strdup(sx_json_str_or(sx_json_get(m, "text"), "")), t && *t ? strdup(t) : NULL,
            pic && *pic ? strdup(pic) : NULL, data);
     }
+}
+
+static void each_json(const SxJson *j, void (*cb)(int who, char *msg, char *think, char *pic, void *data), void *data)
+{
+    each_of(sx_json_get(j, "messages"), cb, data);
 }
 
 static void each_message(const char *text, void (*cb)(int who, char *msg, char *think, char *pic, void *data),
@@ -438,6 +456,133 @@ static void add_to_chat(int who, char *msg, char *think, char *pic, void *data)
     free(msg);
     free(think);
     free(pic);
+}
+
+/* saved messages onto the end of the chat, with what each was made with */
+static void messages_add(SxWidget *chat, const SxJson *ms)
+{
+    int first = chat_count(chat);
+    each_of(ms, add_to_chat, chat);
+    for (size_t i = 0, k = (size_t) first; i < sx_json_len(ms); i++) {
+        SxJson *m = sx_json_at(ms, i);
+        const char *w = sx_json_str_or(sx_json_get(m, "who"), "");
+        if (strcmp(w, "you") && strcmp(w, "model") && strcmp(w, "picture"))
+            continue;
+        SxJson *made = sx_json_get(m, "made");
+        if (made) {
+            char *t = sx_json_write(made, 0);
+            chat_made_set(chat, (int) k, t);
+            free(t);
+        }
+        k++;
+    }
+}
+
+/* ---- "answer again" keeps the answer before (as AIcove's versions) ----
+ * chat.json's "answers": {"others": [ [messages] … ], "shown": k}: the last question's other answers, each
+ * with its pictures; the one in the chat stands at place k among them all. Gone once you write on */
+static int last_question(SxWidget *chat)
+{
+    int u = chat_count(chat) - 1;
+    while (u >= 0 && chat_who(chat, u) != CHAT_YOU)
+        u--;
+    return u;
+}
+
+/* the others as a list, yours to free; *shown the place of the one in the chat */
+static SxJson *answers_of(SxWidget *chat, int *shown)
+{
+    SxJson *a = *chat_answers(chat) ? sx_json_parse(chat_answers(chat), (size_t) -1, NULL) : NULL;
+    SxJson *from = sx_json_get(a, "others"), *list = sx_json_new_array();
+    for (size_t i = 0; i < sx_json_len(from); i++) {
+        char *t = sx_json_write(sx_json_at(from, i), 0);
+        sx_json_push(list, t ? sx_json_parse(t, (size_t) -1, NULL) : sx_json_new_array());
+        free(t);
+    }
+    int n = (int) sx_json_len(list), k = (int) sx_json_int(sx_json_get(a, "shown"), n);
+    *shown = k < 0 ? 0 : k > n ? n : k;
+    sx_json_free(a);
+    return list;
+}
+
+/* every: all of them in order, the one at place k goes into the chat (put: -1 none yet, it's still to come) */
+static void answers_put(SxWidget *chat, SxJson *every, int k, int put)
+{
+    SxJson *others = sx_json_new_array(), *a = sx_json_new_object();
+    for (int i = chat_count(chat) - 1, u = last_question(chat); i > u; i--)
+        chat_remove(chat, i);
+    for (int i = 0; i < (int) sx_json_len(every); i++) {
+        if (i == put) {
+            messages_add(chat, sx_json_at(every, (size_t) i));
+            continue;
+        }
+        char *t = sx_json_write(sx_json_at(every, (size_t) i), 0);
+        sx_json_push(others, t ? sx_json_parse(t, (size_t) -1, NULL) : sx_json_new_array());
+        free(t);
+    }
+    sx_json_set(a, "shown", sx_json_new_int(k));
+    int n = (int) sx_json_len(others);
+    sx_json_set(a, "others", others);
+    char *t = n ? sx_json_write(a, 0) : NULL;
+    chat_answers_set(chat, t);
+    free(t);
+    sx_json_free(a);
+}
+
+/* all of them in order, the one in the chat at its place */
+static SxJson *answers_every(const Persona *p, SxWidget *chat, int *shown)
+{
+    SxJson *others = answers_of(chat, shown), *now = messages_json(p, chat, last_question(chat) + 1);
+    SxJson *every = sx_json_new_array();
+    int have = sx_json_len(now) > 0;
+    for (int i = 0; i <= (int) sx_json_len(others); i++) {
+        if (i == *shown && have) {
+            char *t = sx_json_write(now, 0);
+            sx_json_push(every, t ? sx_json_parse(t, (size_t) -1, NULL) : sx_json_new_array());
+            free(t);
+        }
+        if (i < (int) sx_json_len(others)) {
+            char *t = sx_json_write(sx_json_at(others, (size_t) i), 0);
+            sx_json_push(every, t ? sx_json_parse(t, (size_t) -1, NULL) : sx_json_new_array());
+            free(t);
+        }
+    }
+    sx_json_free(now);
+    sx_json_free(others);
+    return every;
+}
+
+void history_answer_aside(const Persona *p, SxWidget *chat)
+{
+    int shown;
+    SxJson *every = answers_every(p, chat, &shown);
+    answers_put(chat, every, (int) sx_json_len(every), -1);     /* the new one comes last */
+    sx_json_free(every);
+}
+
+int history_answer_show(const Persona *p, SxWidget *chat, int step)
+{
+    int shown;
+    SxJson *every = answers_every(p, chat, &shown);
+    int k = shown + step, ok = k >= 0 && k < (int) sx_json_len(every);
+    if (ok)
+        answers_put(chat, every, k, k);
+    sx_json_free(every);
+    return ok;
+}
+
+int history_answer_back(SxWidget *chat)
+{
+    int shown, u = last_question(chat);
+    for (int i = u + 1; i < chat_count(chat); i++)
+        if (chat_who(chat, i) == CHAT_MODEL || chat_who(chat, i) == CHAT_PICTURE)
+            return 0;                   /* something came */
+    SxJson *every = answers_of(chat, &shown);
+    int n = u >= 0 ? (int) sx_json_len(every) : 0;
+    if (n)
+        answers_put(chat, every, n - 1, n - 1);
+    sx_json_free(every);
+    return n > 0;
 }
 
 int history_job_run(const Persona *p, const char *file)
@@ -491,21 +636,13 @@ int history_load(const Persona *p, const char *file, SxWidget *chat, int *tools)
         snprintf(note, sizeof note, _("Answered by %s"), model);
         chat_add(chat, CHAT_INFO, note);
     }
-    int first = chat_count(chat);
-    each_json(j, add_to_chat, chat);
-    SxJson *ms = sx_json_get(j, "messages");    /* what each was made with: the same order */
-    for (size_t i = 0, k = (size_t) first; i < sx_json_len(ms); i++) {
-        SxJson *m = sx_json_at(ms, i);
-        const char *w = sx_json_str_or(sx_json_get(m, "who"), "");
-        if (strcmp(w, "you") && strcmp(w, "model") && strcmp(w, "picture"))
-            continue;
-        SxJson *made = sx_json_get(m, "made");
-        if (made) {
-            char *t = sx_json_write(made, 0);
-            chat_made_set(chat, (int) k, t);
-            free(t);
-        }
-        k++;
+    messages_add(chat, sx_json_get(j, "messages"));
+    SxJson *ans = sx_json_get(j, "answers");     /* the last question's other answers */
+    if (ans) {
+        char *t = sx_json_write(ans, 0);
+        chat_answers_set(chat, t);
+        free(t);
+        history_answer_back(chat);      /* closed before the new one came */
     }
     SxJson *story = sx_json_get(j, "story");    /* Story so far: the newest, unless dropped */
     story_older_to(chat, story);

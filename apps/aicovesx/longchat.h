@@ -14,7 +14,6 @@
  * answers with what it has (one more round, without tools). No fixed number of rounds. */
 #define LC_LAST 0.90
 
-extern const char LC_HEADER[];      /* goes before the summary, after the system prompt */
 
 /* the story in force: its text ("" none) and how many saved messages it covers (0: none, or a
  * story you started yourself that covers none yet: in force all the same when *text isn't "") */

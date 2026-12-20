@@ -840,7 +840,7 @@ static char *style_of(const WrProject *p)
 {
     char *raw = mem_read(p, "style.md"), *style = trimmed(raw, strlen(raw)), *o = NULL;
     free(raw);
-    if (*style && asprintf(&o, "What the author is going for: the style, tone and readers this story is written for. "
+    if (*style && asprintf(&o, "What the user is going for: the style, tone and readers this story is written for. "
                                "Judge and write by this, not by your own taste:\n<style>\n%s\n</style>", style) < 0)
         o = NULL;
     free(style);
@@ -870,7 +870,7 @@ char *mem_for_prompt(const WrProject *p, const char *open_file, size_t room, con
     free(raw);
     char *fixed = NULL;
     if (asprintf(&fixed, "%s%s%s%s%s%s%s%s%s",
-                 *plans ? "<plans>\nThe author's plans (what is meant to happen; not yet in the text):\n" : "", plans,
+                 *plans ? "<plans>\nThe user's plans (what is meant to happen; not yet in the text):\n" : "", plans,
                  *plans ? "\n</plans>" : "",
                  *cast ? (*plans ? "\n\n<cast>\n" : "<cast>\n") : "", cast, *cast ? "\n</cast>" : "",
                  *threads ? (*plans || *cast ? "\n\n<threads>\n" : "<threads>\n") : "", threads,
@@ -942,7 +942,7 @@ char *mem_for_prompt(const WrProject *p, const char *open_file, size_t room, con
         if (asprintf(&body, "%s%s%s%s", fixed, *nt && left > 0 ? (*fixed ? "\n\n<chapter_notes>\n" : "<chapter_notes>\n") : "",
                      *nt && left > 0 ? notes : "", *nt && left > 0 ? "\n</chapter_notes>" : "") < 0)
             body = strdup("");
-        if (asprintf(&out, "%s%sThe story bible (what the archivist recorded about the whole story, and the author's "
+        if (asprintf(&out, "%s%sThe story bible (what the archivist recorded about the whole story, and the user's "
                            "plans):\n<bible>\n%s\n</bible>", *style ? style : "", *style ? "\n\n" : "", body) < 0)
             out = strdup("");
         free(body);

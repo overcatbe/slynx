@@ -340,6 +340,10 @@ one style. In the persona's window under **Pictures**: **Add LoRA…** and its t
 persona is in a picture, it's painted with its own face. A LoRA belongs to one picture model family:
 one made for Z-Image doesn't work with FLUX.2.
 
+**In the chat**: switch **Pictures** on, and every answer gets one picture. The persona writes the image prompt
+itself and knows what you asked for: "paint me a rock" gives you a rock. A model that can't call tools can't paint
+in the chat.
+
 Every picture's description is kept: click the icon at its corner for the picture window, change
 the description, and paint it again.
 
@@ -366,7 +370,8 @@ that's how AIcoveSX asks it. The page tells you when it's missing.
 
 A model can run on another computer: a stronger desktop in the next room, a server in the
 basement. slynxsys → AI → **Machines** lists every Host in your `~/.ssh/config`; **+** takes one
-into use. slynx (or AIcove) has to be installed there. Its models then show in Chat, its helpers in
+into use. Your own computer (localhost, its own name) isn't one of them: what it has is there anyway.
+slynx (or AIcove) has to be installed on the other one. Its models then show in Chat, its helpers in
 Pictures, Voice, Listen and Search, marked with its name, and you choose them like your own. slynx
 reaches them through ssh, so nothing new has to be opened on the network.
 
@@ -383,8 +388,18 @@ Nothing, until you allow it. In its window:
 Everything it does with files is written to `~/.local/state/aicovesx/access.log` (the paths only,
 never the contents).
 
+## What all personas read
+
+Besides its own prompt a persona reads a few sentences from AIcoveSX: the line above its memories, what it may
+do with your files, how it treats your fiction. They're all in
+`~/AIcoveSX/persona-settings.txt` (the button **persona-settings.txt** above its prompt opens it). Change one, and
+it counts from the next message; leave nothing after the colon, and nothing is sent; delete a line, and the
+original comes back.
+
 ## What it remembers, and where
 
+- **Answer again** (the icon under an answer): the answer before is kept, with its picture. ◀ 2/3 ▶ under the last
+  answer shows the others; write on, and the one shown is the one that counts.
 - **Memory** (persona window): **About me**, **World**, **Style and rules**. It knows these in every
   chat.
 - **Story so far** (each chat, folded at the top): when a chat grows longer than the model's

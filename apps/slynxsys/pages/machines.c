@@ -7,6 +7,7 @@
  *   each: in use or not, and what it has, or why it didn't answer (ssh's own words, or "neither
  *   AIcove nor slynx is installed there", or what the machine itself says keeps its models from
  *   running: "its models folder … isn't there")
+ *   this computer itself (localhost, its own name) says so and has no buttons
  *   + / − puts it into use or takes it out (ai "machines"); ↻ asks it again
  *   the picked one, under the list: its address, its models and helpers, its problems
  *
@@ -37,7 +38,7 @@ static struct {
     unsigned token;
     SshHost h[MAXM];
     int n, picked;
-    int used[MAXM], asking[MAXM];
+    int used[MAXM], asking[MAXM], self[MAXM];   /* self: this computer, never in use */
     char text[MAXM][500];
     const char *rows[MAXM];
     int act[MAXM][2];
@@ -67,6 +68,7 @@ static void read_machines(void)
     }
     for (int k = 0; k < P.n; k++) {
         P.used[k] = 0;
+        P.self[k] = remote_is_here(P.h[k].name);
         for (int i = 0; i < nm; i++)
             P.used[k] |= !strcmp(P.h[k].name, hosts[i]);
     }
@@ -102,7 +104,9 @@ static void fill(void)
         const char *name = P.h[k].name;
         char state[400], has[200], why[300], prob[1][300];
         int answered = remote_available(name);
-        if (P.asking[k]) {
+        if (P.self[k]) {
+            snprintf(state, sizeof state, "%s", _("this computer"));
+        } else if (P.asking[k]) {
             snprintf(state, sizeof state, "%s", _("asking …"));
         } else if (answered) {
             summary(name, has, sizeof has);
@@ -116,7 +120,7 @@ static void fill(void)
         in += P.used[k];
         ok += P.used[k] && answered;
         snprintf(P.text[k], sizeof P.text[0], "%s%s\t%.120s\t%s\t%.300s", P.used[k] && answered ? "● " : "", name,
-                 *P.h[k].address ? P.h[k].address : name, P.used[k] ? _("in use") : _("not used"), state);
+                 *P.h[k].address ? P.h[k].address : name, P.self[k] ? "" : P.used[k] ? _("in use") : _("not used"), state);
         P.rows[k] = P.text[k];
     }
     form_show_group(P.form, G_NONE, P.n == 0);
@@ -126,6 +130,8 @@ static void fill(void)
     sx_label_set(P.head, h);
     sx_list_set_items(P.list, P.rows, P.n, P.picked < P.n ? P.picked : -1);
     for (int k = 0; k < P.n; k++) {
+        if (P.self[k])
+            continue;
         P.act[k][0] = P.used[k] ? A_DROP : A_USE;
         P.act[k][1] = A_ASK;
         const char *icons[2] = { A_ICON[P.act[k][0]], A_ICON[A_ASK] },
@@ -142,7 +148,9 @@ static void fill(void)
             l += (size_t) snprintf(d + l, sizeof d - l, "   (%s%s%s)", x->user, *x->user ? "@" : "",
                                    *x->address ? x->address : x->name);
         char why[300], prob[6][300];
-        if (remote_available(x->name)) {
+        if (P.self[P.picked]) {
+            snprintf(d + l, sizeof d - l, "\n%s", _("This computer: what it has is there without this list."));
+        } else if (remote_available(x->name)) {
             static RemoteItem it[REMOTE_MAX];
             int ni = remote_known_host(x->name, it, REMOTE_MAX);
             static const char *const K[RK_KINDS] = { N_("Text models"), N_("Pictures"), N_("Voice"), N_("Search"),

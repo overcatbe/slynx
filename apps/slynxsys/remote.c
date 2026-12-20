@@ -178,7 +178,8 @@ static void remote_dir(char *out, size_t n)
         snprintf(out, n, "%s/.cache/slynx/remote", home ? home : "");
 }
 
-int remote_machines(char (*hosts)[64], int max)
+/* the names in ai "machines", as they stand there */
+static int machines_named(char (*hosts)[64], int max)
 {
     const char *v = sx_setting_get("ai", "machines");
     char list[512];
@@ -192,6 +193,54 @@ int remote_machines(char (*hosts)[64], int max)
             snprintf(hosts[n++], 64, "%s", h);
     }
     return n;
+}
+
+/* this computer by an address: localhost, 127.…, ::1, its own name (whole or up to the dot) */
+static int own_address(const char *a)
+{
+    char me[256] = "";
+    struct in_addr v4;
+    if (!strcasecmp(a, "localhost") || !strcasecmp(a, "localhost.localdomain") || !strcmp(a, "::1"))
+        return 1;
+    if (inet_pton(AF_INET, a, &v4) == 1)
+        return ntohl(v4.s_addr) >> 24 == 127;
+    if (gethostname(me, sizeof me - 1) != 0 || !*me)
+        return 0;
+    size_t dot = strcspn(me, ".");
+    return !strcasecmp(a, me) || (strlen(a) == dot && !strncasecmp(a, me, dot));
+}
+
+static int is_here(const char *host, const SshHost *h, int n)
+{
+    for (int i = 0; i < n; i++)
+        if (!strcmp(h[i].name, host))
+            return !h[i].elsewhere && own_address(*h[i].address ? h[i].address : host);
+    return own_address(host);
+}
+
+#define SSH_HOSTS 64
+int remote_is_here(const char *host)
+{
+    SshHost h[SSH_HOSTS];
+    return is_here(host, h, remote_ssh_hosts(h, SSH_HOSTS));
+}
+
+/* this computer isn't one of them, also when it's named there: through ssh to itself its servers would
+ * count as another machine's (not busy while they paint: a model that starts would stop them) */
+int remote_machines(char (*hosts)[64], int max)
+{
+    int n = machines_named(hosts, max), k = 0;
+    if (!n)
+        return 0;
+    SshHost h[SSH_HOSTS];
+    int nh = remote_ssh_hosts(h, SSH_HOSTS);
+    for (int i = 0; i < n; i++)
+        if (!is_here(hosts[i], h, nh)) {
+            if (k != i)
+                memcpy(hosts[k], hosts[i], sizeof hosts[k]);
+            k++;
+        }
+    return k;
 }
 
 /* ssh to host running a slynxsys command there; its output into *out; the exit code (255: ssh
@@ -861,6 +910,10 @@ static void ssh_read(const char *path, SshHost *h, int *n, int max, int depth)
             for (int i = first; i < last; i++)
                 if (!*h[i].user)
                     snprintf(h[i].user, sizeof h[0].user, "%.63s", s);
+        } else if ((!strcasecmp(k, "Port") && atoi(s) != 22) || !strcasecmp(k, "ProxyJump") ||
+                   !strcasecmp(k, "ProxyCommand")) {
+            for (int i = first; i < last; i++)
+                h[i].elsewhere = 1;
         } else if (!strcasecmp(k, "Include") && depth < 4) {
             for (char *save = NULL, *w = strtok_r(s, " \t", &save); w; w = strtok_r(NULL, " \t", &save)) {
                 char pat[1100];
@@ -910,7 +963,7 @@ int remote_ssh_hosts(SshHost *h, int max)
 int remote_use(SxApp *app, const char *host, int on)
 {
     char hosts[16][64], list[1100] = "";
-    int n = remote_machines(hosts, 16), had = 0;
+    int n = machines_named(hosts, 16), had = 0;
     for (int i = 0; i < n; i++) {
         if (!strcmp(hosts[i], host)) {
             had = 1;
@@ -1016,11 +1069,12 @@ void ai_server_choice(int kind, char *out, size_t n)
     const char *key = ai_server_key(kind);
     const char *v = key ? sx_setting_get("ai", key) : NULL;
     if (v) {
-        snprintf(out, n, "%s", v);
+        if (*v != '@' || !remote_is_here(v + 1))
+            snprintf(out, n, "%s", v);
         return;
     }
     const char *from = FROM_KEY[kind] ? sx_setting_get("ai", FROM_KEY[kind]) : NULL;
-    if (from && *from && strcmp(from, "here"))
+    if (from && *from && strcmp(from, "here") && !remote_is_here(from))
         snprintf(out, n, "@%s", from);     /* set before there were Defaults: that machine's */
 }
 
@@ -1045,7 +1099,7 @@ int ai_helper(int kind, const char *want, const char *prefer, Tool *out)
     if (!pre)
         return 0;
     char choice[160];
-    if (want && *want)
+    if (want && *want && !(*want == '@' && remote_is_here(want + 1)))
         snprintf(choice, sizeof choice, "%s", want);
     else
         ai_server_choice(kind, choice, sizeof choice);
@@ -1095,7 +1149,7 @@ int ai_server_list(int kind, const char *cur, char (*val)[160], char (*name)[200
         snprintf(name[n], 200, "🖥 %.60s", hosts[i]);
         n++;
     }
-    int have = !*cur;
+    int have = !*cur || (*cur == '@' && remote_is_here(cur + 1));
     for (int i = 0; i < n && !have; i++)
         have = !strcmp(val[i], cur);
     if (!have && n < max) {

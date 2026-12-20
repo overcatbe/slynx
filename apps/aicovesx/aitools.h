@@ -7,6 +7,7 @@
 #include "../art/paint.h"
 
 /* the tools' descriptions for llama-server (TOOL_* bits from history.h); NULL: none */
+extern const char PICTURES_HINT[];    /* goes into the prompt when it has make_picture */
 SxJson *aitools_defs(int tools);
 /* one call, in the background: done(result, note, picture) once (result malloc'd, the caller frees
  * it; note: what it did, "searching: …"; picture: a picture it made, "pictures/…" in dir, or NULL).

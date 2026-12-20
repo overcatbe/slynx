@@ -837,7 +837,7 @@ void machines_go(SxApp *app, MachinesRun *r, int yes, MachinesDone done, void *d
     if (!yes) {
         log_call(c->persona, c->t.name, NAMES[T_RUN], "no", c->command);
         call_free(c);
-        done(strdup("The user said no; it was not run. Don't try another way; ask what they want instead."), data);
+        done(strdup("The user said no; it was not run. Don't try another way; ask what the user wants instead."), data);
         return;
     }
     c->app = app, c->done = done, c->data = data;

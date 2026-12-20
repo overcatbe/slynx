@@ -28,6 +28,7 @@
 #include "listen.h"
 #include "longchat.h"
 #include "knowledge.h"
+#include "persona-settings.h"
 #include "knowwin.h"
 #include "files.h"
 #include "machines.h"
@@ -114,7 +115,7 @@ static struct {
     int web_n, web_i;
     int no_calls;                   /* the running model can't call tools (/props, or its server said so) */
     Stream *pic_stream;             /* the picture's description being written, NULL none */
-    char *pic_text;                 /* what came of it so far */
+    char *pic_text;                 /* its call of make_picture */
     char *pic_desc;                 /* the description sent to be painted (the picture's "made") */
     int pic_me;
     int pic_of, pic_answer;         /* whose answer it's for */
@@ -158,6 +159,8 @@ static struct {
     int voice_at, voice_n;          /* its voice being made: part at of n (0 of 0: its server starts); the ring
                                      * goes green while it's made or heard (voice_say_busy) */
     int call_paints;                /* the tool call running now is a picture */
+    int painted;                    /* this answer called make_picture for its picture (made or not): no other */
+    int paint_calls;                /* how often it called */
 } A;
 
 static void show_bar(int open);
@@ -704,6 +707,7 @@ static void props_done(SxApp *app, int code, const char *out, void *data)
 
 static void end_answer(const char *error);
 static void next_call(void);
+static void mark_sounds(int who, SxWidget *chat);
 
 static void models_done(SxApp *app, int code, const char *out, void *data)
 {
@@ -1266,9 +1270,9 @@ static void on_done(const char *error, void *data)
         tool_round();
         return;
     }
-    /* a server started without its model's own template takes no tools: Web the plain way then */
+    /* a server started without its model's own template takes no tools: Web and Pictures the plain way then */
     if (error && strstr(error, "--jinja") && !A.no_calls && !A.rounds && !A.stopped &&
-        (A.tools[A.stream_of] & TOOL_WEB)) {
+        (A.tools[A.stream_of] & (TOOL_WEB | TOOL_PICTURES))) {
         A.no_calls = 1;
         chat_remove(A.chats[A.stream_of], A.answer);
         if (A.web_log)                  /* your link is read already */
@@ -1315,18 +1319,27 @@ static void end_answer(const char *error)
     sx_json_free(A.queue);
     A.queue = NULL;
     A.rounds = A.tooling = A.cancel = A.no_tools = 0;
+    int painted = A.painted, shown = 0;     /* by make_picture; shown: it's in the chat */
+    A.painted = A.paint_calls = 0;
+    for (int i = A.answer + 1; painted && i < chat_count(chat); i++)
+        shown |= chat_who(chat, i) == CHAT_PICTURE;
     free(A.tool_sum);
     A.tool_sum = NULL;
     int empty = A.answer < chat_count(chat) && !*chat_text(chat, A.answer);
     if (empty && *chat_think(chat, A.answer)) {    /* only thinking came: it stays, answer again under it */
-        if (!error)
+        if (!error && !shown)
             error = _("Stopped.");
-    } else if (empty) {             /* nothing came: no empty bubble left behind */
+    } else if (empty && shown) {    /* only a picture came: that's the answer */
+        chat_remove(chat, A.answer);
+    } else if (empty) {            /* nothing came: no empty bubble left behind */
         chat_remove(chat, A.answer);
         /* and your words back into the field (when it's free), not left in the chat: sent again
          * they'd make two of yours in a row, which some models (Gemma) refuse */
         int you = A.answer - 1;
-        if (chat_who(chat, you) == CHAT_YOU && A.stream_of == A.cur && !*sx_textbox_get(A.input)) {
+        if (history_answer_back(chat)) {    /* "answer again" brought nothing: the one before it is back */
+            mark_sounds(A.stream_of, chat);
+            A.answer = chat_count(chat);    /* nothing new: no picture, no voice for it */
+        } else if (chat_who(chat, you) == CHAT_YOU && A.stream_of == A.cur && !*sx_textbox_get(A.input)) {
             sx_textbox_set(A.input, chat_text(chat, you));
             sx_textbox_cursor_end(A.input);
             chat_remove(chat, you);
@@ -1350,7 +1363,7 @@ static void end_answer(const char *error)
     show_chosen();
     set_busy(0);
     check_model();
-    if (said && (A.tools[A.stream_of] & TOOL_PICTURES))   /* Pictures on: one for it, then the voice */
+    if (said && !painted && (A.tools[A.stream_of] & TOOL_PICTURES))   /* Pictures on: one for it, then the voice */
         picture_after(A.stream_of, A.answer);
     else if (said)
         voice_after(A.stream_of, A.answer);
@@ -1380,13 +1393,14 @@ static void voice_after(int who, int i)
         model_back();                   /* no voice: after the picture */
 }
 
-/* ---- Pictures on: a picture for each answer. The model writes its description (one short request,
- * no thinking), AIcoveSX paints it (aitools.c: the persona's image server, else Defaults, else one
- * that answers; none: a line under the answer says so), then the voice ---- */
-static const char PICTURE_ASK[] =
-    "Describe one picture that goes with the answer below, for an image model. First line: \"me: yes\" or "
-    "\"me: no\", whether you, the one who wrote the answer, are in the picture. Then one paragraph in English: "
-    "only what is to be seen (who, where, light, mood). No other words.";
+/* ---- Pictures on: a picture for each answer, and the persona calls make_picture for it (aitools.c
+ * PICTURES_HINT). An answer without that call: it's made to call it then, in its chat, with no words of ours.
+ * AIcoveSX paints it (aitools.c: the persona's image server, else Defaults, else one that answers; none: a
+ * line under the answer says so), then the voice ---- */
+static int paints(int who)
+{
+    return (A.tools[who] & TOOL_PICTURES) && !A.no_calls;       /* a model that can't call tools: none */
+}
 
 /* what message i was made with (chat.json's "made"): key set to val (taken) */
 static void made_put(SxWidget *chat, int i, const char *key, SxJson *val)
@@ -1449,89 +1463,87 @@ static void picture_done(char *result, const char *note, const char *picture, vo
     voice_after(who, i);
 }
 
-static void pic_piece(const char *text, void *data)
+static void pic_nothing(const char *text, void *data)
 {
-    (void) data;
-    size_t l = A.pic_text ? strlen(A.pic_text) : 0, k = strlen(text);
-    char *more = realloc(A.pic_text, l + k + 1);
-    if (more) {
-        memcpy(more + l, text, k + 1);
-        A.pic_text = more;
-    }
+    (void) text; (void) data;       /* words beside the call: not needed */
 }
 
+static void pic_called(const char *calls, void *data)
+{
+    (void) data;
+    free(A.pic_text);
+    A.pic_text = strdup(calls);
+}
+
+/* it called (or not): painted as it says */
 static void pic_written(const char *error, void *data)
 {
     (void) data;
     A.pic_stream = NULL;
     int who = A.pic_of;
-    char *t = A.pic_text;
+    SxJson *calls = A.pic_text ? sx_json_parse(A.pic_text, (size_t) -1, NULL) : NULL;
+    free(A.pic_text);
     A.pic_text = NULL;
     if (who < 0 || who >= A.np) {
-        free(t);
+        sx_json_free(calls);
         return;
     }
-    sx_trim(t ? t : (char *) "");
-    int me = 0;
-    char *d = t ? t : (char *) "";
-    if (!strncasecmp(d, "me:", 3)) {    /* its first line: is the persona in it */
-        char *nl = strchr(d, '\n');
-        me = strcasestr(d, "yes") && (!nl || strcasestr(d, "yes") < nl);
-        d = nl ? nl + 1 : d + strlen(d);
-        while (*d == ' ' || *d == '\n')
-            d++;
-    }
-    if (error || !*d) {
+    const char *args = sx_json_str(sx_json_get(sx_json_get(sx_json_at(calls, 0), "function"), "arguments"));
+    SxJson *a = args ? sx_json_parse(args, (size_t) -1, NULL) : NULL;
+    const char *d = sx_json_str(sx_json_get(a, "description"));
+    if (error || !d || !*d) {
         picture_busy(0);
         set_busy(0);
         chat_add(A.chats[who], CHAT_INFO, _("No picture: the model wrote no description for it."));
         history_save(&A.p[who], A.files[who], A.chats[who], A.tools[who]);
         A.pic_of = -1;
-        free(t);
+        sx_json_free(a);
+        sx_json_free(calls);
         voice_after(who, A.pic_answer);
         return;
     }
-    SxJson *a = sx_json_new_object();
-    sx_json_set(a, "description", sx_json_new_string(d));
-    sx_json_set(a, "me", sx_json_new_bool(me));
-    char *args = sx_json_write(a, 0), where[1300];
-    sx_json_free(a);
     free(A.pic_desc);
     A.pic_desc = strdup(d);
-    A.pic_me = me;
-    free(t);
+    A.pic_me = sx_json_is(sx_json_get(a, "me"), SX_JSON_BOOL) && sx_json_bool(sx_json_get(a, "me"), 0);
+    char where[1300];
     chat_folder(who, where, sizeof where);
-    aitools_run(A.app, A.p[who].dir, where, A.p[who].lora, "make_picture", args ? args : "{}", picture_done, NULL);
-    free(args);
+    aitools_run(A.app, A.p[who].dir, where, A.p[who].lora, "make_picture", args, picture_done, NULL);
+    sx_json_free(a);
+    sx_json_free(calls);
 }
 
+static char *request_for(int who);
+static char *request_upto(int who, int end);
 static void picture_after(int who, int i)
 {
-    SxWidget *chat = A.chats[who];
-    char *words = md_drop_tags(chat_text(chat, i), strlen(chat_text(chat, i)));     /* no [tags] */
-    SxJson *req = sx_json_new_object(), *msgs = sx_json_new_array(), *m = sx_json_new_object();
-    sx_json_set(m, "role", sx_json_new_string("system"));
-    char ask[1400];
-    const char *like = A.p[who].looks_like;
-    snprintf(ask, sizeof ask, "%s%s%s%s", PICTURE_ASK, *like ? " When you are in it, you are " : "", like, *like ? "." : "");
-    sx_json_set(m, "content", sx_json_new_string(ask));
-    sx_json_push(msgs, m);
-    m = sx_json_new_object();
-    sx_json_set(m, "role", sx_json_new_string("user"));
-    sx_json_set(m, "content", sx_json_new_string(words ? words : chat_text(chat, i)));
-    sx_json_push(msgs, m);
-    free(words);
-    sx_json_set(req, "messages", msgs);
+    if (A.no_calls) {
+        chat_add(A.chats[who], CHAT_INFO, _("No picture: this model can't call tools."));
+        voice_after(who, i);
+        return;
+    }
+    int had = A.tools[who];
+    A.tools[who] |= TOOL_PICTURES;          /* asked for in an answer's window: make_picture goes along too */
+    char *chat = request_upto(who, i);      /* as for an answer: its prompt, the chat up to this answer */
+    A.tools[who] = had;
+    SxJson *req = sx_json_parse(chat ? chat : "{}", (size_t) -1, NULL), *m = sx_json_new_object();
+    free(chat);
+    sx_json_set(m, "role", sx_json_new_string("user"));     /* a turn of yours has to come before its call */
+    sx_json_set(m, "content", sx_json_new_string("make_picture"));
+    sx_json_push(sx_json_get(req, "messages"), m);
+    SxJson *must = sx_json_new_object(), *fn = sx_json_new_object();
+    sx_json_set(fn, "name", sx_json_new_string("make_picture"));
+    sx_json_set(must, "type", sx_json_new_string("function"));
+    sx_json_set(must, "function", fn);
+    sx_json_set(req, "tool_choice", must);
     sx_json_set(req, "temperature", sx_json_new_double(0.7));
-    sx_json_set(req, "max_tokens", sx_json_new_int(400));
-    sx_json_set(req, "stream", sx_json_new_bool(1));
+    sx_json_set(req, "max_tokens", sx_json_new_int(2000));     /* some think all the same: room for it */
     SxJson *kw = sx_json_new_object();      /* a thinking model would spend it all on thinking */
     sx_json_set(kw, "enable_thinking", sx_json_new_bool(0));
     sx_json_set(req, "chat_template_kwargs", kw);
     char *body = sx_json_write(req, 0), *full = body ? ai_request(body) : NULL;
     sx_json_free(req);
     free(body);
-    static const StreamCalls calls = { pic_piece, NULL, pic_written, NULL, NULL, NULL };
+    static const StreamCalls calls = { pic_nothing, NULL, pic_written, NULL, pic_called, NULL };
     A.pic_of = who;
     A.pic_answer = i;
     free(A.pic_text);
@@ -2310,17 +2322,43 @@ static void msg_action(SxWidget *w, int i, int action, void *data)
         chat_remove(w, i);
         history_save(&A.p[who], A.files[who], w, A.tools[who]);
         show_chosen();              /* a covered message gone: the summary goes (sofar_update) */
-    } else if (action == CHAT_A_AGAIN) {    /* this answer and what came after go; it answers anew */
-        if (A.stream || A.tooling || A.resume || who != A.cur) {
+    } else if (action == CHAT_A_AGAIN) {    /* it answers anew; what came after this answer goes */
+        if (A.stream || A.tooling || A.resume || A.pic_of >= 0 || who != A.cur) {
             tell("%s", _("Stop the answer first."));
             return;
         }
-        if (chat_who(w, i) == CHAT_YOU)     /* your message nobody answered: answered now */
-            i++;
-        while (chat_count(w) > i)
-            chat_remove(w, chat_count(w) - 1);
+        if (SPEAK.chat == w) {              /* its voice is another answer's now */
+            voice_say_cancel();
+            speak_off();
+        }
+        int last = chat_who(w, i) == CHAT_MODEL;    /* the last question's answer: kept, ◀ 2/3 ▶ */
+        for (int k = i + 1; k < chat_count(w); k++)
+            last = last && chat_who(w, k) != CHAT_YOU;
+        if (last)
+            history_answer_aside(&A.p[who], w);
+        else {
+            if (chat_who(w, i) == CHAT_YOU) /* your message nobody answered: answered now */
+                i++;
+            while (chat_count(w) > i)
+                chat_remove(w, chat_count(w) - 1);
+        }
         history_save(&A.p[who], A.files[who], w, A.tools[who]);
         start_answer();
+    } else if (action == CHAT_A_ANSWER_BEFORE || action == CHAT_A_ANSWER_AFTER) {
+        if (A.stream || A.tooling || A.resume || A.pic_of >= 0) {
+            tell("%s", _("Stop the answer first."));
+            return;
+        }
+        if (SPEAK.chat == w) {
+            voice_say_cancel();
+            speak_off();
+        }
+        if (history_answer_show(&A.p[who], w, action == CHAT_A_ANSWER_BEFORE ? -1 : 1)) {
+            history_save(&A.p[who], A.files[who], w, A.tools[who]);
+            mark_sounds(who, w);
+            chat_to_end(w);
+            measure(1);
+        }
     } else if (action == CHAT_A_UP || action == CHAT_A_DOWN) {
         char line[500];             /* counted per model (for later: which model suits it best) */
         snprintf(line, sizeof line, "%s %s %s\n", date, *A.running ? A.running : "?",
@@ -2391,7 +2429,6 @@ static void picture_icon(SxWidget *w, const char *picture, void *data)
 }
 
 /* ---- tools during an answer ---- */
-static char *request_for(int who);
 static void next_call(void);
 static void fit_then_send(void);
 static void on_stats(int tokens, double per_second, int used, void *data);
@@ -2417,9 +2454,21 @@ static void tool_done(char *result, const char *note, const char *picture, void 
     if (A.call_paints) {            /* done painting, made or not */
         A.call_paints = 0;
         picture_busy(0);
+        if (!picture && result && *result)      /* why there's none, for you too */
+            chat_add(chat, CHAT_INFO, result);
     }
     if (picture) {                  /* shown, and kept with the chat */
-        chat_add(chat, CHAT_PICTURE, picture);
+        int k = chat_add(chat, CHAT_PICTURE, picture);
+        const char *args = sx_json_str(sx_json_get(asked, "arguments"));
+        SxJson *a = sx_json_parse(args ? args : "{}", (size_t) -1, NULL), *made = sx_json_new_object();
+        const char *desc = sx_json_str(sx_json_get(a, "description"));
+        sx_json_set(made, "asked", sx_json_new_string(desc ? desc : ""));       /* as picture_done */
+        sx_json_set(made, "me", sx_json_new_bool(sx_json_is(sx_json_get(a, "me"), SX_JSON_BOOL) &&
+                                                 sx_json_bool(sx_json_get(a, "me"), 0)));
+        if (note && *note)
+            sx_json_set(made, "where", sx_json_new_string(note));
+        made_put(chat, k, "picture", made);
+        sx_json_free(a);
         chat_to_end(chat);
         tell(_("Picture: %s"), picture);
     }
@@ -2539,9 +2588,27 @@ static void next_call(void)
             }
             tell(_("%s: on the web …"), A.p[A.stream_of].name);
         }
-        A.call_paints = name && !strcmp(name, "make_picture");
-        if (A.call_paints)
-            picture_busy(1);
+        A.call_paints = 0;
+        if (name && !strcmp(name, "make_picture")) {
+            if (!(A.tools[A.stream_of] & TOOL_PICTURES)) {  /* never offered: off is off */
+                tool_done(strdup("Pictures are switched off."), NULL, NULL, NULL);
+                return;
+            }
+            if (++A.paint_calls > 2)        /* it won't stop calling: it answers without tools */
+                A.no_tools = 1;
+            if (A.painted) {
+                tool_done(strdup("One picture for each answer: this one has its picture."), NULL, NULL, NULL);
+                return;
+            }
+            SxJson *a = sx_json_parse(args ? args : "{}", (size_t) -1, NULL);
+            const char *desc = sx_json_str(sx_json_get(a, "description"));
+            A.painted = A.call_paints = desc && *desc;      /* without a prompt nothing is painted */
+            sx_json_free(a);
+            if (A.call_paints) {
+                picture_busy(1);
+                tell(_("%s: a picture for it …"), A.p[A.stream_of].name);
+            }
+        }
         char where[1300];               /* a picture it makes: into the chat's folder */
         chat_folder(A.stream_of, where, sizeof where);
         aitools_run(A.app, A.p[A.stream_of].dir, where, A.p[A.stream_of].lora, name ? name : "", args ? args : "{}",
@@ -2713,56 +2780,6 @@ static void tool_round(void)
     next_call();
 }
 
-/* The memories go into the prompt under a line that says what they are, each part under a title
- * as the model sees it ("About me" is about you, from your side). Those words are the user's to write, in
- * ~/AIcoveSX/memory-words.txt:
- *     header: the line before them
- *     about-me: its title        (and world:, style-and-rules:)
- * Until all four are there, the memories are kept in their files but not sent. Read for every
- * message, so a change counts at once. */
-static char MEMORY_WORDS[N_MEMORY + 1][600];
-static const char *MEMORY_HEADER;
-static const char *MEMORY_TITLES[N_MEMORY];
-
-static void memory_words(void)
-{
-    MEMORY_HEADER = NULL;
-    for (int m = 0; m < N_MEMORY; m++)
-        MEMORY_TITLES[m] = NULL;
-    char dir[1024], path[1100];
-    personas_dir(dir, sizeof dir);
-    char *slash = strrchr(dir, '/');        /* ~/AIcoveSX/personas → ~/AIcoveSX */
-    if (slash)
-        *slash = 0;
-    snprintf(path, sizeof path, "%s/memory-words.txt", dir);
-    FILE *f = fopen(path, "re");
-    if (!f)
-        return;
-    char line[700];
-    while (fgets(line, sizeof line, f)) {
-        line[strcspn(line, "\n")] = 0;
-        char *colon = strchr(line, ':');
-        if (!colon)
-            continue;
-        *colon = 0;
-        char *v = colon + 1;
-        while (*v == ' ')
-            v++;
-        sx_trim(line);
-        if (!*v)
-            continue;
-        if (!strcmp(line, "header")) {
-            snprintf(MEMORY_WORDS[N_MEMORY], sizeof MEMORY_WORDS[0], "%s", v);
-            MEMORY_HEADER = MEMORY_WORDS[N_MEMORY];
-        }
-        for (int m = 0; m < N_MEMORY; m++)
-            if (!strcmp(line, MEMORY_FILES[m])) {
-                snprintf(MEMORY_WORDS[m], sizeof MEMORY_WORDS[0], "%s", v);
-                MEMORY_TITLES[m] = MEMORY_WORDS[m];
-            }
-    }
-    fclose(f);
-}
 
 /* a style's values over the persona's (as AIcove's chat: 1 Factual, 2 Creative, 3 Story) */
 void app_style(SxJson *req, int style)
@@ -2789,17 +2806,24 @@ void app_style(SxJson *req, int style)
     }
 }
 
-/* the prompt, the mode's ("" none), then the memories (when their words are set); malloc'd */
+/* the prompt, the mode's ("" none), then the memories (titles: persona-settings.txt); malloc'd */
 static char *memories_for(const Persona *p, const char *mode);
 
-/* the prompt, its memories, its knowledge (as AIcove: the parts with an empty line between) */
-static char *prompt_for(const Persona *p, const char *mode)
+
+/* who's prompt, its memories, its knowledge (as AIcove: the parts with an empty line between) */
+static char *prompt_for(int who)
 {
+    const Persona *p = &A.p[who];
+    const char *mode = chat_mode(A.chats[who]);
     char *out = memories_for(p, mode), *known = knowledge_for_prompt(p, A.n_ctx ? A.n_ctx : 8192, 1, &A.look_up);
     /* the voice cues: only when it speaks through S2 Pro with its sound tags (the only voice that takes them) */
     char *cues = *p->voice && p->sound_tags && voice_s2_for(p->dir, NULL) ? voice_cues() : NULL;
-    const char *more[] = { known, *p->files ? FILES_HINT : "", cues };   /* knowledge; the file tools' hint; cues */
-    for (int k = 0; k < 3; k++)
+    char like[700] = "";                /* to copy into the prompt of a picture it's in */
+    if (*p->looks_like)
+        snprintf(like, sizeof like, "You look like this: %s.", p->looks_like);
+    const char *more[] = { known, *p->files ? persona_setting(PS_FILES) : "", cues,    /* knowledge; the file tools' hint; cues */
+                           paints(who) ? PICTURES_HINT : "", paints(who) ? like : "" };
+    for (int k = 0; k < 5; k++)
         if (out && more[k] && *more[k]) {
             char *both = NULL;
             if (asprintf(&both, "%s%s%s", out, *out ? "\n\n" : "", more[k]) >= 0) {
@@ -2824,25 +2848,23 @@ static char *memories_for(const Persona *p, const char *mode)
     free(more);
     if (!out)
         return NULL;
-    memory_words();
-    int words = MEMORY_HEADER != NULL;
-    for (int m = 0; m < N_MEMORY; m++)
-        words = words && MEMORY_TITLES[m];
-    if (!words)
+    const char *above = persona_setting(PS_MEMORIES);
+    if (!*above)                    /* emptied in the file: no memories go along */
         return out;
     int header = 0;
     for (int m = 0; m < N_MEMORY; m++) {
         char *t = persona_memory_read(p, m);
+        const char *title = persona_setting(PS_ABOUT_ME + m);
         if (t && *sx_trim(t)) {
-            size_t need = strlen(out) + strlen(t) + strlen(MEMORY_HEADER) + strlen(MEMORY_TITLES[m]) + 8;
+            size_t need = strlen(out) + strlen(t) + strlen(above) + strlen(title) + 8;
             char *more = realloc(out, need);
             if (more) {
                 out = more;
                 size_t l = strlen(out);
                 if (!header)        /* the line saying what follows, once */
-                    snprintf(out + l, need - l, "%s%s", l ? "\n\n" : "", MEMORY_HEADER);
+                    snprintf(out + l, need - l, "%s%s", l ? "\n\n" : "", above);
                 l = strlen(out);
-                snprintf(out + l, need - l, "%s%s\n%s", l ? "\n\n" : "", MEMORY_TITLES[m], t);
+                snprintf(out + l, need - l, "%s%s%s%s", l ? "\n\n" : "", title, *title ? "\n" : "", t);
                 header = 1;
             }
         }
@@ -2865,7 +2887,6 @@ static void on_stats(int tokens, double per_second, int used, void *data)
 /* ---- your pictures (as AIcove): with your message, whole, when the model has eyes ---- */
 #define SEND_SIDE 1536              /* a picture you send is made at most this big (more costs the model time) */
 /* A picture of yours goes along with your message if the model can see; else this note does. */
-static const char NO_EYES[] = "[The user attached a picture here, but you can't see pictures.]";
 
 static int model_sees(void)
 {
@@ -2927,8 +2948,8 @@ static SxJson *user_content(int who, SxWidget *chat, int i, int eyes)
     if (!n) {
         free(bytes);
         char *t = NULL;
-        if (asprintf(&t, "%s\n\n%s", text, NO_EYES) < 0)
-            return sx_json_new_string(NO_EYES);
+        if (asprintf(&t, "%s\n\n%s", text, persona_setting(PS_NO_EYES)) < 0)
+            return sx_json_new_string(persona_setting(PS_NO_EYES));
         sx_trim(t);
         SxJson *s = sx_json_new_string(t);
         free(t);
@@ -2997,14 +3018,15 @@ static void join_content(SxJson *msg, SxJson *add)
 }
 
 /* the tools that go along: files, machines, knowledge (when it's looked up), web (its switch on); NULL
- * none. Pictures aren't the model's to choose: on, AIcoveSX paints after the answer.
+ * none. make_picture with Pictures on.
  * prompt_for first: it says whether knowledge is looked up */
 static SxJson *tools_for(int who)
 {
     /* as AIcove: the file tools (its "files:"), knowledge (when looked up), then web, pictures, voice */
+    int t = (A.tools[who] & TOOL_WEB) | (paints(who) ? TOOL_PICTURES : 0);
     SxJson *defs = files_tools(A.p[who].files), *parts[3] = { machines_tools(A.p[who].machines, A.p[who].machine_commands),
                                                               A.look_up ? knowledge_tools() : NULL,
-                                                              A.no_calls ? NULL : aitools_defs(A.tools[who] & TOOL_WEB) };
+                                                              A.no_calls ? NULL : aitools_defs(t) };
     for (int k = 0; k < 3; k++) {
         if (!parts[k])
             continue;
@@ -3018,23 +3040,26 @@ static SxJson *tools_for(int who)
 }
 
 /* in a job's chat, once you write in it yourself */
-static const char JOB_GOES_ON[] =
-    "The first message here was a job's task, with its own rules for that one answer (how short, what form). "
-    "From here on, answer as the conversation needs.";
 
 static char *request_for(int who)
+{
+    return request_upto(who, -1);
+}
+
+/* …the chat up to its answer end only (-1: all of it) */
+static char *request_upto(int who, int end)
 {
     const Persona *p = &A.p[who];
     SxWidget *chat = A.chats[who];
     SxJson *req = sx_json_new_object(), *msgs = sx_json_new_array();
-    char *system = prompt_for(p, chat_mode(chat));
+    char *system = prompt_for(who);
     /* a job's chat you talk on in: its task's rules (how short, what form) were for that one answer */
     int yours = 0;
     for (int k = 0; k < chat_count(chat); k++)
         yours += chat_who(chat, k) == CHAT_YOU;
     if (system && yours > 1 && history_job_run(p, A.files[who])) {
         char *more = NULL;
-        if (asprintf(&more, "%s%s%s", system, *system ? "\n\n" : "", JOB_GOES_ON) >= 0) {
+        if (asprintf(&more, "%s%s%s", system, *system ? "\n\n" : "", persona_setting(PS_JOB)) >= 0) {
             free(system);
             system = more;
         }
@@ -3042,18 +3067,18 @@ static char *request_for(int who)
     const char *sum;
     int covered = lc_current(chat, &sum);
     if (*sum && system) {           /* the story so far (the older messages summed up), after the prompt */
-        size_t need = strlen(system) + strlen(LC_HEADER) + strlen(sum) + 8;
+        size_t need = strlen(system) + strlen(persona_setting(PS_STORY)) + strlen(sum) + 8;
         char *more = realloc(system, need);
         if (more) {
             system = more;
             size_t l = strlen(system);
-            snprintf(system + l, need - l, "\n\n%s\n%s", LC_HEADER, sum);
+            snprintf(system + l, need - l, "\n\n%s\n%s", persona_setting(PS_STORY), sum);
             sx_trim(system);
         }
     }
     if (A.tool_sum && who == A.stream_of && system) {     /* this answer's older tools, summed up: after it */
         char *more = NULL;
-        if (asprintf(&more, "%s\n\n%s%s%s", system, *sum ? "" : LC_HEADER, *sum ? "" : "\n", A.tool_sum) >= 0) {
+        if (asprintf(&more, "%s\n\n%s%s%s", system, *sum ? "" : persona_setting(PS_STORY), *sum ? "" : "\n", A.tool_sum) >= 0) {
             free(system);
             system = more;
         }
@@ -3066,7 +3091,14 @@ static char *request_for(int who)
     }
     free(system);
     int upto = A.extra && who == A.stream_of ? A.answer : chat_count(chat), last = -1, eyes = model_sees();
-    for (int i = covered ? lc_index(chat, covered) : 0; i < upto; i++) {
+    int from = covered ? lc_index(chat, covered) : 0;
+    if (end >= 0) {
+        upto = end + 1;
+        if (from > end)             /* an old one, in the story already: from your message before it */
+            for (from = end; from > 0 && chat_who(chat, from) != CHAT_YOU;)
+                from--;
+    }
+    for (int i = from; i < upto; i++) {
         int w = chat_who(chat, i);
         if (w == CHAT_NOTE || w == CHAT_INFO || w == CHAT_PICTURE)
             continue;
@@ -3410,7 +3442,7 @@ static void answer_now(int who);
 /* what goes with every request besides the messages: the prompt and memories, the tools */
 static char *fixed_for(int who)
 {
-    char *system = prompt_for(&A.p[who], chat_mode(A.chats[who])), *tools = NULL, *out = NULL;
+    char *system = prompt_for(who), *tools = NULL, *out = NULL;
     SxJson *defs = tools_for(who);
     tools = defs ? sx_json_write(defs, 0) : NULL;
     sx_json_free(defs);
@@ -3456,6 +3488,8 @@ static void keep_done(int changed, const char *error, void *data)
         sofar_update(who);
     }
     int stopped = error && !strcmp(error, "stopped");
+    if (!now && stopped && history_answer_back(chat))      /* stopped before it came: the one before it is back */
+        mark_sounds(who, chat);
     if (error && !stopped) {
         /* Never block a chat because summarising failed: it goes on as it is. */
         char note[600];
@@ -3698,12 +3732,14 @@ static void answer_go(int who)
     if (A.web_for == who && A.web_log)  /* and what the web gave it, in order */
         made_put(chat, A.answer, "search", json_copy(A.web_log));
     static const StreamCalls calls = { on_piece, on_thinking, on_done, on_stats, on_tool_calls, NULL };
-    A.rounds = A.tooling = A.cancel = A.resume = 0;
+    A.rounds = A.tooling = A.cancel = A.resume = A.painted = A.paint_calls = 0;
     A.answer_model = running_index();
     A.stream = req ? stream_start(A.app, req, &calls) : NULL;
     free(req);
     if (!A.stream) {
         chat_remove(chat, A.answer);
+        if (history_answer_back(chat))
+            mark_sounds(who, chat);
         chat_add(chat, CHAT_NOTE, _("No model answers."));
         set_busy(0);
         measure(1);
@@ -5007,6 +5043,7 @@ int main(int argc, char **argv)
     move_in();                      /* once: a persona's voice and LoRA into its own folder */
     A.pic_of = A.web_for = -1;          /* no picture, no search under way */
     A.np = personas_load(&A.p);
+    persona_settings_ensure();
     A.names = calloc((size_t) (A.np ? A.np : 1), sizeof *A.names);
     A.chats = calloc((size_t) (A.np ? A.np : 1), sizeof *A.chats);
     for (int i = 0; i < A.np; i++)

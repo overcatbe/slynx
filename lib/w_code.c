@@ -960,8 +960,9 @@ static XftColor rgb_color(SxApp *a, uint32_t c)
     return x;
 }
 
-static int code_palette(SxApp *a, SxTheme *t, XftColor kc[8], int diff)
+static int code_palette(SxApp *a, SxTheme *t, XftColor kc[8], int diff, int *has_sel)
 {
+    *has_sel = 0;
     *t = a->theme;
     const char *on = sx_setting_get("terminal", "code");
     if (!on || strcmp(on, "on"))
@@ -982,6 +983,7 @@ static int code_palette(SxApp *a, SxTheme *t, XftColor kc[8], int diff)
         tc.color[8] = m;
     }
     t->dim = rgb_color(a, tc.color[8]);
+    *has_sel = tc.has_sel;                  /* the accent is its selection then */
     t->accent = rgb_color(a, tc.has_sel ? tc.sel : tc.color[4]);
     t->focus = rgb_color(a, tc.color[6]);
     static const int SLOT[8] = { -1, 4, 6, 2, 8, 3, 5, 5 };     /* by T_TEXT … T_TAG */
@@ -1083,7 +1085,7 @@ static void paint(SxWidget *w, SxCanvas *cv)
     SxApp *a = w->win->app;
     SxTheme tt;
     XftColor kc[8];
-    int term = code_palette(a, &tt, kc, c->lang == L_DIFF);    /* the desktop theme's, or the terminal theme's */
+    int own_sel, term = code_palette(a, &tt, kc, c->lang == L_DIFF, &own_sel);    /* the desktop theme's, or the terminal theme's */
     SxTheme *t = &tt;
     /* the darker colour of the sidebars: easier on the eyes for long reading */
     sx_fill(cv, &t->sidebar, w->x, w->y, w->w, w->h);
@@ -1092,7 +1094,10 @@ static void paint(SxWidget *w, SxCanvas *cv)
     black.color.red = black.color.green = black.color.blue = 0;
     sx_color_mix(a, &t->sidebar, &black, 25, &gbg);
     sx_color_mix(a, &t->sidebar, &t->fg, 4, &lineh);
-    sx_color_mix(a, &t->sidebar, &t->accent, 30, &sel);
+    if (own_sel)                        /* the same as in the terminal, not mixed */
+        sel = t->accent;
+    else
+        sx_color_mix(a, &t->sidebar, &t->accent, 30, &sel);
     sx_fill(cv, &gbg, w->x, w->y, g - c->cw / 2, w->h);
     int l1, c1, l2, c2;
     sel_range(c, &l1, &c1, &l2, &c2);

@@ -4,7 +4,7 @@
  * Writing window a persona reads the open chapter and talks with you about it, or about the
  * selected passage. One talk per chapter, in AIcove's format:
  *   writing/<id>/talk/c001.json   {"messages": [{role, content, shown, time, target, style} …]}
- * The system prompt: the persona's prompt and memories, AIcove's RULES, then the story and the
+ * The system prompt: the persona's prompt and memories, persona-settings.c's "writing", REWRITE_RULES, then the story and the
  * chapter as it stands (a long one cut around where you are). The last messages that fit go with
  * it, the last one with AIcove's REMINDER. No model running: the persona's own is started first.
  * Rewrites (<rewrite> blocks) show in the talk as they are for now; turning them into changes in
@@ -15,6 +15,7 @@
 #include "chat.h"
 #include "memory.h"
 #include "stream.h"
+#include "persona-settings.h"
 #include <X11/keysym.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -350,12 +351,12 @@ static char *system_text(const Persona *p, size_t where)
             break;
         }
     char *bible = pr ? mem_for_prompt(pr, T.h.file(), (size_t) (n_ctx() * 0.3 * 3.2), about) : NULL;
-    const char *parts[] = { who, RULES, bible, chapter };
+    const char *parts[] = { who, persona_setting(PS_WRITING), REWRITE_RULES, bible, chapter };
     size_t need = 1;
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < 5; i++)
         need += (parts[i] ? strlen(parts[i]) : 0) + 2;
     char *out = calloc(1, need);
-    for (int i = 0; out && i < 4; i++)
+    for (int i = 0; out && i < 5; i++)
         if (parts[i] && *parts[i]) {
             if (*out)
                 strcat(out, "\n\n");
@@ -942,7 +943,8 @@ static void pass_next(void)
     const Persona *p = persona();
     char *who = p ? app_persona_text(p) : NULL, *system = NULL, *user = NULL;
     /* as AIcove: the persona, the rules, (the author's style page), the passage rules */
-    if (asprintf(&system, "%s%s%s\n\n%s", who && *who ? who : "", who && *who ? "\n\n" : "", RULES, PASSAGE_RULES) < 0)
+    if (asprintf(&system, "%s%s%s\n\n%s\n\n%s", who && *who ? who : "", who && *who ? "\n\n" : "", persona_setting(PS_WRITING), REWRITE_RULES,
+                 PASSAGE_RULES) < 0)
         system = NULL;
     free(who);
     char *passage = strndup(T.pass_text + T.pass_at[T.ipass], T.pass_len[T.ipass]);

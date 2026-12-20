@@ -1,3 +1,9 @@
+slynx (0.4.5) unstable; urgency=medium
+
+  * The persona paints (make_picture), memories reach it, answer again keeps the answer before. More in docs/changes.md.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Sun, 20 Dec 2026 04:49:31 +0200
+
 slynx (0.4.4.4) unstable; urgency=medium
 
   * slynxterm: the cursor stays in sight when scrolled back, and keeps its shape without the keyboard.

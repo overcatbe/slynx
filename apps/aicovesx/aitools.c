@@ -71,6 +71,19 @@ static SxJson *tool(const char *name, const char *desc, SxJson *props, const cha
     return t;
 }
 
+/* goes into the prompt with make_picture */
+const char PICTURES_HINT[] =
+    "You can make pictures with make_picture.\n"
+    "Finish your answer, then call make_picture once. The image model doesn't know this chat, so write the whole image prompt: everything the user asked for and what fits into the context of this chat. Don't describe the picture in your answer.\n"
+    "The description you pass to make_picture:\n"
+    "- up to 300 words of English, one flowing paragraph.\n"
+    "- Everything the user asked for, as the user said it.\n"
+    "- If you are in the picture yourself and your instructions say how you look, copy that description word for word, in the third person, then add your expression, pose and angle as you wish, and set \"me\" to true.\n"
+    "- Style: a photo unless the user asks for something else.\n"
+    "- Depth in layers: what is in the foreground, the middle and the background.\n"
+    "- Light with named sources and colours, and a contrast. Time of day, weather, mood.\n"
+    "- No text, letters, signs or labels in the picture unless the user asks for them; then the exact words in quotes.";
+
 SxJson *aitools_defs(int tools)
 {
     if (!(tools & (TOOL_WEB | TOOL_PICTURES)))
@@ -86,14 +99,17 @@ SxJson *aitools_defs(int tools)
         sx_json_push(all, tool("read_web_page", "Read a page", r, "url"));
     }
     if (tools & TOOL_PICTURES) {
-        SxJson *d = sx_json_new_object(), *shape = param("string", "Shape"), *e = sx_json_new_array();
+        SxJson *d = sx_json_new_object(), *e = sx_json_new_array(),
+               *shape = param("string", "wide (default: 16:9, e.g. a title picture), square, portrait or landscape.");
         for (int i = 0; i < PAINT_SHAPES; i++)
             sx_json_push(e, sx_json_new_string(PAINT_SHAPE[i].name));
         sx_json_set(shape, "enum", e);
-        sx_json_set(d, "description", param("string", "What it shows"));
+        sx_json_set(d, "description", param("string", "The full prompt for the image model, up to 300 words of English, "
+                                                     "written as the instructions about pictures say."));
         sx_json_set(d, "shape", shape);
-        sx_json_set(d, "me", param("boolean", "You're in it"));
-        sx_json_push(all, tool("make_picture", "Make a picture", d, "description"));
+        sx_json_set(d, "me", param("boolean", "True when you yourself are in the picture."));
+        sx_json_push(all, tool("make_picture", "Make a picture and show it to the user. Takes up to a minute or two.", d,
+                                "description"));
     }
     return all;
 }
@@ -666,7 +682,8 @@ static void picture_request(Call *c, int way)
 }
 
 /* how the persona in dir paints: its look, else its LoRA and the face fix with it; without it in the
- * picture (me 0) no face goes along. 1 it's a look */
+ * picture (me 0) no face goes along. What it looks like in words the persona writes into the prompt itself (its
+ * prompt has it). 1 it's a look */
 static int persona_paints(const char *dir, const char *lora, int me, PaintAsk *a)
 {
     int look = look_of_persona(dir, a);
@@ -684,8 +701,6 @@ static int persona_paints(const char *dir, const char *lora, int me, PaintAsk *a
     if (!look)
         a->facefix = n > 0;
     *a->person = 0;
-    if (me)
-        persona_looks_like(dir, a->person, sizeof a->person);
     return look;
 }
 

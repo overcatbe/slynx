@@ -5,7 +5,6 @@
 #define AICOVESX_FILES_H
 #include "persona.h"
 
-extern const char FILES_HINT[];     /* goes into the system prompt when it has the tools */
 
 SxJson *files_tools(const char *files);         /* its tools for "read" / "write" (NULL: none) */
 int files_is_tool(const char *name);
