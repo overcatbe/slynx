@@ -40,6 +40,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "roothelper.h"
+#include "../disk/stick.h"
 
 #define CHUNK (4 << 20)
 static int TEST;
@@ -76,17 +77,6 @@ static int cancelled(void)
     return k <= 0 || c == 'c';
 }
 
-static int read_line(const char *path, char *out, size_t n)
-{
-    FILE *f = fopen(path, "r");
-    if (!f)
-        return 0;
-    int ok = fgets(out, (int) n, f) != NULL;
-    fclose(f);
-    out[strcspn(out, "\n")] = 0;
-    return ok;
-}
-
 /* ---- is it a stick (or an SD card), and free? ---- */
 static int stick_name(const char *dev, char *name, size_t n)
 {
@@ -105,19 +95,26 @@ static int stick_name(const char *dev, char *name, size_t n)
     return 1;
 }
 
-static int is_stick(const char *name)
+/* /proc writes a space as \040 (and tab, newline, \ alike): the bytes they stand for, in place */
+static void unescape(char *s)
 {
-    char p[300], real[PATH_MAX], v[64];
-    snprintf(p, sizeof p, "/sys/block/%s", name);
-    if (!realpath(p, real))
-        return 0;
-    if (!strncmp(name, "mmcblk", 6)) {          /* an SD card, not the computer's own eMMC */
-        snprintf(p, sizeof p, "/sys/block/%s/device/type", name);
-        return read_line(p, v, sizeof v) && !strcmp(v, "SD");
+    char *o = s;
+    for (const char *p = s; *p; p++) {
+        if (p[0] == '\\' && p[1] >= '0' && p[1] <= '3' && p[2] >= '0' && p[2] <= '7' && p[3] >= '0' && p[3] <= '7') {
+            *o++ = (char) ((p[1] - '0') * 64 + (p[2] - '0') * 8 + (p[3] - '0'));
+            p += 3;
+        } else {
+            *o++ = *p;
+        }
     }
-    snprintf(p, sizeof p, "/sys/block/%s/removable", name);
-    int removable = read_line(p, v, sizeof v) && !strcmp(v, "1");
-    return removable || strstr(real, "/usb") != NULL;
+    *o = 0;
+}
+
+static int open_failed(void)
+{
+    if (errno == EBUSY)                         /* LUKS, LVM: not mounted itself, but open */
+        return fail("The stick is still in use (an encrypted or LVM drive?): close it first.");
+    return fail("The stick can't be opened: %s.", strerror(errno));
 }
 
 /* none of its partitions holds the system; the others unmounted; 0 when it's free */
@@ -142,6 +139,7 @@ static int free_it(const char *name)
         char src[PATH_MAX], mnt[PATH_MAX];
         if (sscanf(line, "%4095s %4095s", src, mnt) != 2 || strncmp(src, dev, dl))
             continue;
+        unescape(mnt);
         for (int i = 0; SYSTEM[i]; i++)
             if (!strcmp(mnt, SYSTEM[i])) {
                 fclose(f);
@@ -225,7 +223,7 @@ static int write_image(const char *img, const char *dev)
         return fail("The image can't be read: %s.", strerror(errno));
     int out = open(dev, O_RDWR | O_CLOEXEC | (TEST ? 0 : O_EXCL));
     if (out < 0)
-        return fail("The stick can't be opened: %s.", strerror(errno));
+        return open_failed();
     long long total = size_of(in), room = size_of(out);
     if (total <= 0)
         return fail("The image is empty.");
@@ -335,9 +333,9 @@ static int format(const char *dev, const char *fs, const char *label, const char
         return 1;
     say("phase:partitioning");
     /* the old tables away (MBR and GPT at the start, GPT's copy at the end) */
-    int fd = open(dev, O_RDWR | O_CLOEXEC);
+    int fd = open(dev, O_RDWR | O_CLOEXEC | (TEST ? 0 : O_EXCL));
     if (fd < 0)
-        return fail("The stick can't be opened: %s.", strerror(errno));
+        return open_failed();
     long long size = size_of(fd);
     char *zero = calloc(1, 1 << 20);
     if (pwrite(fd, zero, 1 << 20, 0) < 0 || (size > (2 << 20) && pwrite(fd, zero, 1 << 20, size - (1 << 20)) < 0)) {

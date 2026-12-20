@@ -186,7 +186,7 @@ static void on_delete(SxWidget *w, void *data)
 static void on_close(SxWidget *w, void *data)
 {
     (void) w;
-    sys_dialog_close(data);
+    sys_dialog_leave(data);
 }
 
 static void gone(SysDialog *d, void *data)
@@ -319,5 +319,6 @@ void tool_window_open(const Tool *t, const Tool *all, int n, void (*done)(void))
     sys_dialog_button(w->d, t ? _("Save") : _("Create"), SX_BUTTON_ACCENT, on_save);
     sys_dialog_ready(w->d);
     form_show_group(f, G_NEW_CAT, pick == w->n_cats);
+    sys_dialog_asks(w->d, NULL);
     sx_window_focus(win, w->name);
 }

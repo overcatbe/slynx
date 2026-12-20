@@ -528,7 +528,8 @@ static struct {
     SxWidget *text, *only;
     char *full;                 /* "only active lines" shown: the whole text meanwhile */
     pid_t job;
-} ED = { NULL, -1, NULL, NULL, NULL, 0 };
+    char *was;                  /* the whole text as it opened */
+} ED = { .which = -1 };
 
 static void ed_gone(SysDialog *d, void *data)
 {
@@ -536,7 +537,8 @@ static void ed_gone(SysDialog *d, void *data)
     ED.d = NULL;
     ED.text = ED.only = NULL;
     free(ED.full);
-    ED.full = NULL;
+    free(ED.was);
+    ED.full = ED.was = NULL;
 }
 
 /* only active lines: the ones that aren't # comments or empty, to look at (not changed meanwhile) */
@@ -570,10 +572,20 @@ static void ed_only(SxWidget *w, void *data)
     }
 }
 
+/* the whole text, whichever view is shown */
+static int ed_changed(void *data)
+{
+    (void) data;
+    char *now = ED.full ? NULL : sx_code_get(ED.text);
+    int c = ED.was && strcmp(ED.full ? ED.full : now, ED.was);
+    free(now);
+    return c;
+}
+
 static void ed_close(SxWidget *w, void *data)
 {
     (void) w;
-    sys_dialog_close(data);
+    sys_dialog_leave(data);
 }
 
 static void ed_saved(SxApp *app, int code, const char *out, void *data)
@@ -600,8 +612,10 @@ static void ed_save(SxWidget *w, void *data)
     (void) w; (void) data;
     if (ED.job || !ED.text)
         return;
-    const char *args[] = { "updates", "write", FILES[ED.which].path, NULL };
     char *all = ED.full ? NULL : sx_code_get(ED.text);  /* only active lines shown: the whole text kept */
+    char bytes[24];
+    snprintf(bytes, sizeof bytes, "%zu", strlen(ED.full ? ED.full : all));
+    const char *args[] = { "updates", "write", FILES[ED.which].path, bytes, NULL };
     ED.job = sys_root(args, ED.full ? ED.full : all, ed_saved, NULL);
     free(all);
     if (ED.job < 0)
@@ -640,10 +654,13 @@ static void on_edit(SxWidget *w, void *data)
     sx_code_set(ED.text, text);
     sx_code_settings(ED.text);          /* lines in use in the accent, comments quiet */
     form_grow(df, ED.text, 200);
+    free(ED.was);
+    ED.was = sx_code_get(ED.text);
     ed_only(ED.only, NULL);             /* as it opens: only the active lines */
     sys_dialog_button(ED.d, _("Close"), SX_BUTTON_NORMAL, ed_close);
     sys_dialog_button(ED.d, _("Save"), SX_BUTTON_ACCENT, ed_save);
     sys_dialog_ready(ED.d);
+    sys_dialog_asks(ED.d, ed_changed);
 }
 
 /* back in the window: a package installed meanwhile (sbopkg, upgradepkg), a refresh: shown now */

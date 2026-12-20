@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
 /* "Show in folder" for browsers and other programs (millerX's way): org.freedesktop.FileManager1 on
- * the session bus. `millerSX --dbus` (D-Bus starts it through its service file, data/dbus) owns
+ * the session bus. `millerSX --dbus` (D-Bus starts it through its service file: yours, once you choose
+ * millerSX for folders, lib/apps.c, or the slynx session's own, tools/slynx-session) owns
  * the name and, for each call, opens a millerSX window:
  *
  *   ShowFolders(uris)         each folder

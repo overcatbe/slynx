@@ -1,0 +1,95 @@
+name: The theme file
+what: format & variables of a theme
+
+Plain text, one variable per line: name = value. ~/.config/slynx/theme is the theme in use. Without it slynx starts
+with mars.
+
+- variables that aren't set keep their default
+- $name is the value of another variable, the order doesn't matter: focus = $accent
+- own names are possible, for use with $
+- # at the start of a line or after a space begins a comment
+- unknown names are ignored
+
+Saved themes are in ~/.config/slynx/themes, exported ones end in .slynxtheme. slynxsys writes themes without comments &
+without unused own names. Colours are #rrggbb, #rgb or X11 names. Sizes are px at scale 1.
+
+== Colours
+
+set: background | windows | #1d1f24
+set: surface | fields, buttons, cards | #26282e
+set: background-dark | sidebars, editor | #16181c
+set: foreground | text | #e4e4e7
+set: dim | quieter text | #8b8d96
+set: disabled | not available | #55575e
+set: accent | selection, main button | #5c9cf5
+set: accent-text | text on the accent, auto: dark or light | auto
+set: border | lines | #34363d
+set: focus | ring of the keyboard focus | $accent
+set: selection | selected text | $accent
+set: danger | delete, shut down | #e5534b
+set: ok | success | #57ab5a
+
+== Calculated themes
+
+set: theme-mode | auto: calculated from the following; custom: as set | custom
+set: theme-tone | dark, light | dark
+set: theme-base | the one colour | #5c9cf5
+set: theme-harmony | monochromatic, analogous, complementary, split-complementary, triadic, tetradic | complementary
+set: theme-tint | none, 1, 2, 3: hint of this colour in the greys | none
+set: theme-depth | 0 to 100, depth of the desktop gradient | 70
+set: theme-own | colours set by hand, they aren't recalculated | empty
+
+== Desktop
+
+set: desktop | colour | $background
+set: desktop-mode | color, gradient | color
+set: desktop-to | second colour | $background-dark
+set: desktop-direction | degrees (0 up, 90 right), vertical, horizontal | vertical
+set: desktop-mirror | on: there & back | off
+set: desktop-picture | path to a PNG, JPEG, WebP, SVG | empty
+set: desktop-picture-strength | 0 to 100 | 100
+set: desktop-picture-tint | on: in the colours of the theme | off
+
+== Shape
+
+set: radius | corners | 3
+set: border-width | lines | 1
+set: padding | space inside | 12
+set: spacing | space between | 8
+set: bevel | 3D look, 0 to 40 % | 0
+set: hover | change under the pointer, in % | 8
+set: pressed | change when pressed, in % | 16
+set: shadows | soft shadows | off
+set: fades | fading windows | off
+set: scale | auto (Xft.dpi / 96) or a factor | auto
+
+== Icons, GTK
+
+set: icon-theme | auto: slynx's icons, or the name of a theme | auto
+set: icon-backup | theme for missing icons, gtk: that of the GTK theme | empty
+set: icons-ours-only | only slynx's icons, else a letter | off
+set: icon-colors | theme, own | theme
+set: icon-color, icon-color-to | own colours | empty
+set: window-icons | icons in title bars | on
+set: gtk-theme | shapes of GTK programs, empty: Adwaita | empty
+
+== About the theme
+
+set: theme-name | its name | empty
+set: theme-author | up to 40 characters | empty
+set: theme-about | one line, up to 80 characters | empty
+
+== Fonts
+
+Fonts belong to the user, not to the theme. They are in ~/.config/slynx/fonts, with the same syntax; font lines in a
+theme are ignored. Values are fontconfig names: size= in points grows with the scale, pixelsize= doesn't.
+
+set: font | everything | sans-serif:size=11
+set: font-heading | headings | sans-serif:size=14:weight=bold
+set: font-small | labels, auto: smaller than font | auto
+set: font-mono | terminal | monospace:size=11
+set: font-fallback | missing characters | DejaVu Sans Mono
+set: font-antialias | on, off | on
+set: font-hinting | none, slight, medium, full | slight
+set: font-subpixel | none, rgb, bgr, vrgb, vbgr | none
+set: title-size | normal, bigger, biggest | normal

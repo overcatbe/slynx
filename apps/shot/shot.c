@@ -454,6 +454,7 @@ static int MODE = M_SCREEN, POINTER, DELAY;
 static int PICKED;                      /* a region with a delay: chosen first, then the wait, then the picture */
 static int ACTION = DO_NOTHING, ASKED;          /* ASKED: the second window was shown */
 static char SAVE_PATH[PATH_MAX];
+static char REPLACE[PATH_MAX];              /* Save as…: this one may be replaced, millerSX asked */
 static SxProgram **ALL, **IMG, *OPEN_PROG;
 static int NALL, NIMG;
 
@@ -1170,7 +1171,7 @@ static int second_key(SxWindow *w, KeySym ks, unsigned state, void *data)
 }
 
 /* Save as…: millerSX's save dialog (slynx's chooser, as slynxedit's), in the pictures folder with
- * the name from the field; what it gives is saved at once (never over another file: " (2)") */
+ * the name from the field; what it gives is saved at once (one that's there: millerSX asked) */
 static void saveas_picked(SxApp *a, int code, const char *out, void *data)
 {
     (void) a; (void) code; (void) data;
@@ -1180,6 +1181,7 @@ static void saveas_picked(SxApp *a, int code, const char *out, void *data)
     if (!*buf || !S.win)                /* nothing: cancelled */
         return;
     sx_entry_set(S.path, buf);
+    snprintf(REPLACE, sizeof REPLACE, "%.*s", (int) sizeof REPLACE - 1, buf);
     second_done(DO_SAVE);
 }
 
@@ -1343,7 +1345,7 @@ int main(int argc, char **argv)
     switch (ACTION) {
     case DO_SAVE:
     case DO_OPEN:
-        for (int i = 2; access(SAVE_PATH, F_OK) == 0 && i < 100; i++) {    /* never over another */
+        for (int i = 2; strcmp(SAVE_PATH, REPLACE) && access(SAVE_PATH, F_OK) == 0 && i < 100; i++) {  /* never over another */
             static char base[PATH_MAX - 32], ext[16];
             if (i == 2) {
                 char *dot = strrchr(SAVE_PATH, '.');

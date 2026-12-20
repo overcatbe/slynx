@@ -1,0 +1,51 @@
+name: slynx-power
+what: energy, screen, sleep
+settings: page:system/power
+
+Background service, started with the session. Sleep, restart, shut down go through logind (elogind on
+Slackware), without the root password.
+
+== Idle
+
+Screensaver, dim, screen off, lock, sleep: each after its own time, separate for mains & battery. Not while
+the active window is fullscreen or a program inhibits it, such as a video player
+(org.freedesktop.ScreenSaver).
+
+If another program holds the keyboard when it is time to lock, such as an open menu, slynx-power tries again until
+the screen is locked. This applies to the lid & sleep too: if it couldn't lock before, it does so after waking up.
+
+== Notifications
+
+- charger plugged in or out
+- battery low, sleep at the very end
+- a disk is nearly full, set under [Disks > page:system/disks]
+
+== At login
+
+Sets the brightness & switches Bluetooth off, if set: At login below, Off at login under
+[Bluetooth > page:system/network/Bluetooth].
+
+== Settings
+
+On a machine without a battery there is one set of times, the one for Plugged in.
+
+set: Charge up to | 60 to 100 %, if the hardware supports it | as it is
+set: Brightness | of the screen | -
+set: At login | 5 to 100 % | as it is
+set: Screensaver after | 1 minute to 3 hours | never
+set: Dim the screen after | 1 minute to 3 hours | plugged in: never, battery: 3 minutes
+set: Screen off after | 1 minute to 3 hours | plugged in: 1 hour, battery: 5 minutes
+set: Lock after | 1 minute to 3 hours | plugged in: 1 hour, battery: 5 minutes
+set: Sleep after | 1 minute to 3 hours | plugged in: never, battery: 15 minutes
+set: Closing the lid | sleep; lock, screen off; nothing | sleep
+set: Dimmed to | 10 to 70 % | 30 %
+set: Power button | ask what to do, sleep, shut down | ask what to do
+set: Battery low: a warning at | 5 to 25 % | 10 %
+set: Sleep at | never, 2 to 10 % | 5 %
+set: Lock before sleep | on, off | on
+
+If acpid handles the power button, the page shows how to change that.
+
+== Files
+
+file: ~/.config/slynx/power | settings

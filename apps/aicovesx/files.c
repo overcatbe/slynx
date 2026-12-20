@@ -41,8 +41,14 @@ static const char *const SYSTEM_ROOTS[] = { "/etc", "/var/log", "/var/lib", "/pr
 /* Never read, never written, whatever the settings say (in the home folder; then two others). */
 static const char *const NEVER_HOME[] = { ".password-store", ".gnupg", ".ssh", ".mozilla", ".config/mozilla",
                                           ".config/chromium", ".config/google-chrome", ".config/BraveSoftware",
-                                          ".local/share/keyrings", ".claude", ".cache", ".aws", ".kube", ".docker",
-                                          ".config/gh", NULL };
+                                          ".local/share/keyrings", ".claude", ".cache", ".config/rclone", ".aws", ".kube", ".docker",
+                                          ".config/gh", ".librewolf", ".waterfox", ".config/vivaldi", ".config/opera",
+                                          ".config/microsoft-edge", ".var/app", "snap/firefox", "snap/chromium", "snap/thunderbird",     /* browsers, also as Flatpak, Snap */
+                                          ".thunderbird", ".icedove", ".claws-mail", ".config/evolution",
+                                          ".local/share/evolution",     /* mails: only through mailtool.c */
+                                          ".config/Signal", ".local/share/TelegramDesktop", ".config/discord",
+                                          ".local/share/slynx/keyring", ".local/share/slynx/vault",
+                                          ".local/share/kwalletd", NULL };
 static const char *const NEVER_NAMES[] = { "id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", "ssh_host_*key", "*.pem",
                                            "*.key", "*.p12", "*.pfx", "*.kdbx", "*.gpg", "*.asc", ".netrc", ".pgpass",
                                            ".my.cnf", ".git-credentials", ".env", ".env.*", "shadow", "shadow-",
@@ -262,7 +268,11 @@ static void rules(const Persona *p, Rules *r)
     }
     for (int i = 0; NEVER_HOME[i]; i++) {
         snprintf(buf, sizeof buf, "%s/%s", home(), NEVER_HOME[i]);
-        add(&r->never_dirs, buf);
+        add(&r->never_dirs, buf);       /* as it's written, and where it leads (a link to another disk) */
+        char at[PATH_MAX];
+        real(buf, at, sizeof at);
+        if (strcmp(at, buf))
+            add(&r->never_dirs, at);
     }
     add(&r->never_dirs, "/etc/ssl/private");
     add(&r->never_dirs, "/root");
@@ -475,6 +485,23 @@ static char *why_not_write(const char *path, const Rules *r)
         char *places = buf_take(&b), *t = fmt("Not allowed: you may only write inside: %s. %s", places, NO_COMMANDS);
         free(places);
         return t;
+    }
+    /* AIcoveSX's own folder (what it may read, the personas themselves): nobody changes their own rights */
+    char mine[1100], its[PATH_MAX];
+    files_access_path(mine, sizeof mine);
+    char *slash = strrchr(mine, '/');
+    if (slash)
+        *slash = 0;
+    real(mine, its, sizeof its);
+    if (inside_one(path, its) || inside_one(path, mine)) {
+        int own = 0;
+        for (int i = 0; *r->own && OWN_PARTS[i]; i++) {
+            snprintf(mine, sizeof mine, "%.1000s/%s", r->own, OWN_PARTS[i]);
+            own |= inside_one(path, mine);
+        }
+        if (!own)
+            return fmt("Not allowed: AIcoveSX's own files (personas, their rights, chats) are never written, only your "
+                       "knowledge and notes folders. Tell the user what you would change.");
     }
     char nw[PATH_MAX];
     int hidden = 0;
@@ -1002,6 +1029,7 @@ static char *do_own(const Rules *r, const char **outcome)
 }
 
 /* ---- writing: shown to you first, then done ---- */
+#define SHOWN_MAX 200000            /* bytes of a change that are shown (the question scrolls) */
 /* What you are shown before saying yes: a new file's start, or the change as diff -U1 shows it */
 static char *change_summary(const char *path, const char *old, const char *new)
 {
@@ -1012,15 +1040,15 @@ static char *change_summary(const char *path, const char *old, const char *new)
             lines += *p == '\n';
         buf_putf(&b, "NEW FILE: %s\n%d lines, %zu bytes\n\n", path, lines, strlen(new));
         const char *p = new;
-        for (int i = 0; i < 25 && *p; i++) {
+        for (int i = 0; b.len < SHOWN_MAX && *p; i++) {
             size_t n = strcspn(p, "\n");
             if (i)
                 buf_add(&b, "\n", 1);
             buf_add(&b, p, n);
             p += n + (p[n] == '\n');
         }
-        if (lines > 25)
-            buf_puts(&b, "\n…");
+        if (*p)
+            buf_putf(&b, "\n… (%zu bytes more, not shown)", strlen(p));
         return buf_take(&b);
     }
     /* the two into files of ours, diff between them */
@@ -1045,7 +1073,7 @@ static char *change_summary(const char *path, const char *old, const char *new)
     sx_run(argv, NULL, NULL, SX_RUN_QUIET, &out);
     unlink(a);
     unlink(z);
-    int added = 0, removed = 0, n = 0;
+    int added = 0, removed = 0, n = 0, left = 0;
     Buf shown = { 0 };
     const char *p = out ? out : "";
     for (int skip = 0; *p;) {           /* the two lines naming the files go */
@@ -1059,17 +1087,21 @@ static char *change_summary(const char *path, const char *old, const char *new)
             added++;
         else if (*p == '-')
             removed++;
-        if (n < 40) {
+        if (shown.len < SHOWN_MAX) {        /* all of it, whole lines: what isn't seen isn't agreed to */
             if (n)
                 buf_add(&shown, "\n", 1);
-            buf_add(&shown, p, utf8_first(p, len, 200));
+            buf_add(&shown, p, len);
+        } else {
+            left++;
         }
         n++;
         p += len + (p[len] == '\n');
     }
     free(out);
-    buf_putf(&b, "CHANGE: %s\n%d lines added, %d removed (the old version is kept)\n\n%s%s", path, added, removed,
-         shown.s ? shown.s : "", n > 40 ? "\n…" : "");
+    buf_putf(&b, "CHANGE: %s\n%d lines added, %d removed (the old version is kept)\n\n%s", path, added, removed,
+         shown.s ? shown.s : "");
+    if (left)
+        buf_putf(&b, "\n… (%d lines more, not shown)", left);
     free(shown.s);
     return buf_take(&b);
 }
@@ -1090,7 +1122,7 @@ static int save(const char *path, const char *old, const char *new, int *no_back
         *no_backup = 1;                 /* till it's written */
         struct stat st;
         if (stat(path, &st) == 0)
-            mode = st.st_mode & 0666;
+            mode = st.st_mode & 0777;       /* a script stays one you can run */
         const char *sh = getenv("XDG_STATE_HOME");
         char keep[PATH_MAX], to[PATH_MAX], when[32];
         int n = sh && *sh ? snprintf(keep, sizeof keep, "%s/aicovesx/access-backups", sh)

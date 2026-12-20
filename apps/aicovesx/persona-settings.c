@@ -123,6 +123,8 @@ void persona_settings_ensure(void)
         if (HAS[i])
             continue;
         missing++;
+        if (missing == 1 && b.s && *b.s && b.s[strlen(b.s) - 1] != '\n')
+            buf_puts(&b, "\n");        /* its last line ends without one: not glued to it */
         if (LINES[i].remark) {
             buf_puts(&b, "\n# ");
             buf_puts(&b, LINES[i].remark);

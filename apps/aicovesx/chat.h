@@ -27,6 +27,9 @@ void chat_remove(SxWidget *w, int i);
 void chat_clear(SxWidget *w);
 int chat_count(SxWidget *w);
 int chat_who(SxWidget *w, int i);
+/* a message's own number: another one (or another chat's) in its place has another; find: where it is now, -1 gone */
+long chat_id(SxWidget *w, int i);
+int chat_find(SxWidget *w, long id);
 const char *chat_text(SxWidget *w, int i);
 /* words marked with the mouse (its on_change: just done): onto the clipboard as they're seen; 0 none are */
 int chat_copy_marked(SxWidget *w);
@@ -34,18 +37,22 @@ void chat_to_end(SxWidget *w);                           /* scroll to the last o
 void chat_set_dir(SxWidget *w, const char *dir);         /* where its pictures' names are from */
 void chat_mode_set(SxWidget *w, const char *mode);       /* its persona's mode in this chat ("" none; cleared with it) */
 const char *chat_mode(SxWidget *w);
-/* the icons under a message: yours copy, edit, delete; an answer copy, edit, again, 👍, 👎, ★ */
+/* the icons under a message: yours copy, edit, delete; an answer copy, edit, again, 👍, 👎, ★, delete */
 /* … and ▶ (its sound, there only when it has one: plays it, never makes one) before 🔊 */
 enum { CHAT_A_COPY, CHAT_A_EDIT, CHAT_A_DELETE, CHAT_A_AGAIN, CHAT_A_UP, CHAT_A_DOWN, CHAT_A_STAR, CHAT_A_LISTEN,
        CHAT_A_PLAY, CHAT_N_ACTIONS };
 /* right-click an answer: Say it again (a new take), Voice text… (what the voice gets, to change); with a
  * sound: Show its sound (millerSX at it), Copy its sound's path */
-/* under the last answer, when it has others ("answer again" keeps them): ◀ 2/3 ▶ before its icons */
+/* under an answer, when it has others ("answer again" keeps them): ◀ 2/3 ▶ before its icons */
 enum { CHAT_A_SAY_AGAIN = CHAT_N_ACTIONS, CHAT_A_VOICE_TEXT, CHAT_A_SHOW_SOUND, CHAT_A_COPY_SOUND, CHAT_A_ANSWER_BEFORE,
        CHAT_A_ANSWER_AFTER };
-/* the last question's other answers (history.c: chat.json's "answers" as text), "" none; gone with the next question */
-void chat_answers_set(SxWidget *w, const char *json);
-const char *chat_answers(SxWidget *w);
+/* message i of yours: its other answers, each with what was written after it (history.c: "answers" of a message in
+ * chat.json, as text), "" none; i -1: those of an answer no message of yours is before */
+void chat_answers_set(SxWidget *w, int i, const char *json);
+const char *chat_answers(SxWidget *w, int i);
+int chat_question(SxWidget *w, int i);          /* your message the one at i answers, -1 none */
+int chat_offset(SxWidget *w);                   /* how far it's scrolled: kept when another answer is shown */
+void chat_offset_set(SxWidget *w, int offset);
 void chat_set_sound(SxWidget *w, int i, int has);   /* answer i has a sound made: its ▶ is there */
 void chat_listen(SxWidget *w, int on);          /* answers get 🔊 (the persona has a voice) */
 void chat_hide_tags(SxWidget *w, int on);       /* [laughing] … in answers: for the voice only, not shown */

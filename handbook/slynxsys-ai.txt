@@ -1,0 +1,94 @@
+name: slynxsys, AI
+what: local AI models & servers
+settings: page:ai/defaults
+
+Sets up the servers used by [AIcoveSX > doc:aicovesx], [slynxart > doc:slynxart],
+[slynxvoice > doc:slynxvoice]. Everything runs locally or on the user's other machines. The servers have to be
+installed: llama.cpp, stable-diffusion.cpp, whisper.cpp, SearXNG.
+
+== Defaults
+
+Used when the AI persona doesn't specify anything else. Auto takes the running server, else the first one.
+
+set: Chat, Pictures, Voice, Listen, Search | a model or server, also on another machine | Auto
+set: Stop when idle | after 5, 10, 30, 60 minutes, never | after 10 minutes
+set: Models on this machine | Auto: together when they fit; Always together; one at a time | recommended for the machine
+
+Stop when idle applies to the chat model & all servers, on other machines too. The voice on this machine has
+its own setting. A server that is working counts as used.
+
+With Auto, servers not needed are stopped when the GPU memory isn't sufficient, the chat model last. It is
+loaded again after the picture or the voice. The memory each server needs is measured when it starts.
+
+== Chat
+
+All GGUF models in the models folder & the usual places, with start, stop, settings. Find models… searches Hugging
+Face, downloads can be paused & resumed. Models of Ollama are listed too.
+
+set: Models folder | where the models are | found automatically, ~/models first
+set: llama-server | the program | found automatically
+
+Settings of a model: name, description, model file, eyes (the file for images), context, GPU layers, KV cache,
+flash attention, threads, batch, further options. An empty field leaves the value to llama-server.
+
+- Temperature: higher is more varied
+- Min-p, Top-p, Top-k: limit the choice to the more likely words
+- Repeat penalty, DRY: against repetition
+- XTC: sometimes skips the most likely word
+- Answer length: in tokens, about ¾ of a word each
+- Seed: same seed, same answer
+- Lock in memory (mlock): the model is never swapped out
+- No mmap: the file is read into memory instead of mapped
+
+== Pictures
+
+Uses sd-server with Z-Image, Qwen-Image, FLUX.2. A model is listed only if its VAE & text encoder are there too.
+
+set: sd-server | the program | found automatically
+set: Image models folder | where the picture models are | images in the models folder
+
+== Voice
+
+Uses llama-server with Fish Audio S2 Pro. Download fetches it (5.9 GB) after the licence is confirmed; it is free for
+research & non-commercial use only.
+
+set: llama-server | the program | the one for Chat
+set: Voice models folder | where the voice models are | the one for Chat
+set: Stop the voice when unused | after 1, 5, 10 minutes, as in Defaults | after 1 minute
+
+== Listen
+
+Speech recognition with whisper-server. One model runs at a time.
+
+set: whisper-server | the program | found automatically
+set: Models folder | where the Whisper models are | found automatically
+set: You speak | any language or a fixed one; .en models only English | detected
+
+== Search
+
+Web search with a local SearXNG. The format json has to be enabled in its settings.yml; the page shows if it isn't.
+
+set: SearXNG folder | where it is installed | found automatically
+set: settings.yml | its configuration | found automatically
+
+== Machines
+
+Uses the models & servers of other computers over SSH, with a key or the agent, without a password prompt. All hosts from
+~/.ssh/config are listed, Add a machine… creates one. This computer itself isn't listed for use.
+
+For each machine the page shows the number of models & voice apps, the names of the servers for pictures, search,
+speech recognition. slynx has to be installed there, in the same version on both. Without slynx only servers that
+run there by themselves can be used, such as llama-server, LM Studio, Ollama, SearXNG; they are never started or
+stopped from here.
+
+A server started on another machine is stopped from here when it is idle. If this computer is gone, it stops by
+itself 3 minutes after the idle time, 13 minutes by default. If another computer uses it, it keeps running.
+
+Stop on another machine doesn't wait until the model has ended. Starting a model there right after it can take up to
+20 seconds. If the machine doesn't answer or the model can't be stopped, slynx says so; the connection is closed anyway.
+
+== Files
+
+file: ~/.config/slynx/ai | settings
+file: ~/.config/slynx/models/ | settings of the models, one .txt each
+file: ~/.cache/slynx/llama-server.log | log of the chat model

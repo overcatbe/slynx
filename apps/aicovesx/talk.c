@@ -7,8 +7,7 @@
  * The system prompt: the persona's prompt and memories, persona-settings.c's "writing", REWRITE_RULES, then the story and the
  * chapter as it stands (a long one cut around where you are). The last messages that fit go with
  * it, the last one with AIcove's REMINDER. No model running: the persona's own is started first.
- * Rewrites (<rewrite> blocks) show in the talk as they are for now; turning them into changes in
- * the text comes with the suggestions (stage 2, step 3). */
+ * Rewrites (<rewrite> blocks) become changes in the text, each to accept or decline (suggest.c). */
 #define _GNU_SOURCE
 #include "talk.h"
 #include "app.h"
@@ -793,6 +792,10 @@ static void tmpl_load(void)
             else if (!strcasecmp(k, "style"))
                 snprintf(t.style, sizeof t.style, "%s", v);
         }
+        if (!strcmp(t.on, "review")) {  /* they come with Review: not built yet, not in the list */
+            free(text);
+            continue;
+        }
         t.prompt = body ? strdup(body + 2) : NULL;
         if (t.prompt)
             sx_trim(t.prompt);
@@ -818,7 +821,7 @@ static void tmpl_load(void)
     int n = 0;
     for (int i = 0; i < T.ntm && n < 64; i++, n++) {
         snprintf(names[n], sizeof names[n], "%s%s", T.tm[i].name,
-                 !strcmp(T.tm[i].on, "passage") ? " ✎" : !strcmp(T.tm[i].on, "review") ? _(" (notes)") : "");
+                 !strcmp(T.tm[i].on, "passage") ? " ✎" : "");
         items[n] = names[n];
     }
     sx_dropdown_set_items(T.tmpl, items, n, n ? 0 : -1);
@@ -1014,10 +1017,6 @@ static void run_clicked(SxWidget *w, void *d)
     struct Tmpl *t = &T.tm[ti];
     if (!strcmp(t->on, "chat")) {
         send_with(t->prompt, t->style, t->name);
-        return;
-    }
-    if (!strcmp(t->on, "review")) {
-        T.h.status(_("Review templates come with Review (not built yet)"));
         return;
     }
     if (!*app_running()) {

@@ -661,6 +661,7 @@ typedef struct {
     char asked[2000];               /* …and its address as it was asked for */
     char fell[300];                 /* a picture: the server chosen didn't answer ("studio can't be reached: ") */
     int part, ticks, wait_max;
+    int later;                      /* its server couldn't start yet (another one is in the middle of a picture): asked again */
     SxApp *app;
     void (*done)(char *result, const char *note, const char *picture, void *data);
     void *data;
@@ -1002,6 +1003,8 @@ static void wait_server(SxApp *app, void *data)
         go(c);
         return;
     }
+    if (c->later && c->ticks % 10 == 9)
+        c->later = !start_tool(&c->tool) && tool_was_busy;
     if (++c->ticks > c->wait_max) {
         c->done(strdup("The server didn't start (slynxsys → AI)."), c->note, NULL, c->data);
         call_free(c);
@@ -1019,6 +1022,52 @@ int aitools_is_web(const char *name)
 
 /* the whole addresses in a text of yours: http(s)://…, www.…, and localhost or an IP with its port or
  * page. Others ("gov.gr", which may be a file's name as well) are the model's to see */
+static int url_char(char c)
+{
+    return isalnum((unsigned char) c) || (unsigned char) c >= 0x80 || (c && strchr("-_~/?@!$&*+,;=%.:", c));
+}
+
+int aitools_url_in(const char *url, const char *text)
+{
+    char full[2000], *bare;
+    int guessed;
+    if (!url || !text || !web_address(url, full, sizeof full, &guessed))
+        return 0;
+    full[strcspn(full, "#")] = 0;
+    bare = strstr(full, "://");
+    bare = bare ? bare + 3 : full;
+    size_t l = strlen(bare);
+    while (l && bare[l - 1] == '/')
+        bare[--l] = 0;
+    if (!l)
+        return 0;
+    for (const char *p = strcasestr(text, bare); p; p = strcasestr(p + 1, bare)) {
+        if (strncmp(strchr(bare, '/') ? p + (strchr(bare, '/') - bare) : p, strchr(bare, '/') ? strchr(bare, '/') : p,
+                    strchr(bare, '/') ? l - (size_t) (strchr(bare, '/') - bare) : 0))
+            continue;                       /* capitals count after the host's name */
+        if (p > text && url_char(p[-1]) && p[-1] != '/')
+            continue;                       /* another host that ends like it */
+        const char *e = p + l;
+        while (*e == '/' && e == p + l)
+            e++;
+        while (*e && strchr(".,;:!?", *e))  /* the end of a sentence */
+            e++;
+        if (!url_char(*e))
+            return 1;
+    }
+    return 0;
+}
+
+void aitools_page_url(const char *args, char *out, size_t n)
+{
+    SxJson *a = sx_json_parse(args ? args : "{}", (size_t) -1, NULL);
+    const char *u = sx_json_str(sx_json_get(a, "url"));
+    char full[2000];
+    int guessed;
+    snprintf(out, n, "%s", u && web_address(u, full, sizeof full, &guessed) ? full : "");
+    sx_json_free(a);
+}
+
 int aitools_links(const char *text, char (*out)[2000], int max)
 {
     int n = 0;
@@ -1086,7 +1135,7 @@ static void start_call(SxApp *app, Call *c, void (*done)(char *, const char *, c
             call_free(c);
             return;
         }
-        start_tool(&c->tool);
+        c->later = !start_tool(&c->tool) && tool_was_busy;
         if (c->kind != K_PICTURE)
             WEB = c, WEB_PID = 0;
         sx_after(app, 1000, wait_server, c);
@@ -1114,10 +1163,12 @@ char *aitools_run_now(const char *dir, const char *where, const char *lora, cons
             free(c.body);
             return strdup("The server for it isn't there.");
         }
-        start_tool(&c.tool);
+        c.later = !start_tool(&c.tool) && tool_was_busy;
         int up = 0;
         for (int i = 0; i < c.wait_max && !up; i++) {
             sleep(1);
+            if (c.later && i % 10 == 9)
+                c.later = !start_tool(&c.tool) && tool_was_busy;
             up = ready(c.addr, &c.tool);
         }
         if (!up) {

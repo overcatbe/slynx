@@ -1690,6 +1690,7 @@ static struct {
     int gone[MAX_LINES], ngone;             /* lines of the card taken away (×) */
     SxWidget *say, *b_save, *b_cancel, *b_delete;
     int note_h;
+    unsigned long long was;                 /* what its fields and tags said when it opened */
 } EW;
 
 static void ew_x(SxWidget *w, void *d);
@@ -1992,6 +1993,33 @@ static void ew_tags_save(SxCard *card)
         sx_card_drop(card, "CATEGORIES");
     if (*v)
         sx_card_add(card, "CATEGORIES", "", v);
+}
+
+static unsigned long long ew_now(void)
+{
+    unsigned long long h = sx_window_typed(EW.win) + (unsigned long long) EW.ngone * 31 + (unsigned long long) EW.nl;
+    for (int i = 0; i < EW.n_tag; i++)
+        h = (h ^ EW.tag_on[i]) * 1099511628211ull;
+    return h;
+}
+
+static void ew_leave_answer(int button, const char *text, int ticked, void *d)
+{
+    (void) text, (void) ticked, (void) d;
+    if (button == 1 && EW.win)
+        sx_window_close(EW.win);
+}
+
+static void ew_close(SxWindow *w, void *d)  /* its ×: asked when something was changed (Cancel isn't) */
+{
+    (void) d;
+    if (ew_now() == EW.was) {
+        sx_window_close(w);
+        return;
+    }
+    const char *b[] = { _("Keep editing"), _("Close without saving") };
+    SxAskOpts o = { .select_to = -1, .danger = 1 };
+    sx_ask_full(mail_app(), w, _("Not saved"), _("What you changed here isn't saved."), b, 2, &o, ew_leave_answer, NULL);
 }
 
 static void ew_cancel(SxWidget *w, void *d)
@@ -2315,6 +2343,7 @@ static void edit_open(int card, const char *addr, const char *name)
         sx_card_name(c, shown, sizeof shown);
     EW.win = sx_window_new(mail_app(), c ? shown : _("A new contact"), 600, 720, 460, 420, ew_paint, NULL, NULL);
     EW.win->on_destroy = ew_gone;
+    EW.win->on_close = ew_close;
     EW.scroll = sx_scroll_new(EW.win);
     if (c) {
         uid_of(card, EW.uid, sizeof EW.uid);
@@ -2424,5 +2453,6 @@ static void edit_open(int card, const char *addr, const char *name)
     }
     EW.win->layout = ew_layout;
     sx_window_relayout(EW.win);
+    EW.was = ew_now();
     sx_window_focus(EW.win, EW.name);
 }

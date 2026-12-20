@@ -239,6 +239,7 @@ static void save(SxWidget *w, void *data)
     }
     say_what_cannot();
     sys_dialog_status(W.d, _("Saved. It counts from the next message on."));
+    sys_dialog_asks(W.d, NULL);
 }
 
 void never_window(const char *model)
@@ -265,4 +266,5 @@ void never_window(const char *model)
     say_what_cannot();
     sys_dialog_button(W.d, N_("Save"), SX_BUTTON_ACCENT, save);
     sys_dialog_ready(W.d);
+    sys_dialog_asks(W.d, NULL);
 }

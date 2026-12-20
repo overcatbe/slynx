@@ -18,8 +18,10 @@
  *     pictures-server: pictures-qwen   the image server it paints with (a tool's id, "@studio" that machine's);
  *     voice-server: voice-s2pro        the voice server: none of the two, as in slynxsys → AI → Defaults
  *     files: read                      this machine's files: read, or write (each change asks you first)
+ *     mail: 100                       slynxmail's newest 100 mails, only to read; no web for it then
  *     machines: here, box, server     the machines it may reach: here = this one, the others Hosts in
  *                                      ~/.ssh/config; it looks there, nothing more
+ *     handbook: yes                    it knows slynx's Handbook, always the installed one (knowledge.c)
  *     machine-commands: ask            and runs commands there too, each one after your yes
  *                                      an empty line, then
  *     You are a historian …            the prompt, as long as it likes
@@ -201,6 +203,10 @@ static const char *read_head(const char *text, Persona *p, PersonaSettings *s, B
                 used = 1;
             } else if (p && !strcmp(key, "files")) {
                 snprintf(p->files, sizeof p->files, "%s", !strcmp(value, "read") || !strcmp(value, "write") ? value : "");
+                used = 1;
+            } else if (p && !strcmp(key, "mail")) {
+                int n = atoi(value);
+                p->mail = n < 0 ? 0 : n > 1000 ? 1000 : n;
                 used = 1;
             } else if (p && !strcmp(key, "machines")) {
                 snprintf(p->machines, sizeof p->machines, "%s", value);
@@ -500,6 +506,8 @@ int persona_save(const Persona *p)
         buf_puts(&b, p->files);
         buf_puts(&b, "\n");
     }
+    if (p->mail > 0)
+        buf_putf(&b, "mail: %d\n", p->mail);
     if (*p->machines) {
         buf_puts(&b, "machines: ");
         buf_puts(&b, p->machines);
@@ -1210,4 +1218,11 @@ void persona_head(const char *dir, const char *key, char *out, size_t n)
     }
     if (f)
         fclose(f);
+}
+
+void persona_like_line(const Persona *p, char *out, size_t n)
+{
+    *out = 0;
+    if (*p->looks_like)
+        snprintf(out, n, "You look like this: %s.", p->looks_like);
 }

@@ -50,6 +50,7 @@ int kr_unlock_master(const unsigned char key[32]);   /* 1: it opens this store's
 int kr_collections(char names[][64], int max);          /* the collections there are */
 int kr_load(const char *name, KrCollection *out);       /* 1 ok; 0 none or can't decrypt */
 int kr_save(const KrCollection *c);                     /* encrypted, written whole, atomically */
+int kr_there(const char *name);                          /* its file is there (readable or not): never made anew over it */
 int kr_remove(const char *name);
 void kr_free(KrCollection *c);
 

@@ -493,6 +493,18 @@ static void run_timers(SxApp *app)
     }
 }
 
+/* the windows that were told to close go now; 1: there was one */
+static int close_windows(SxApp *app)
+{
+    int any = 0;
+    for (int i = app->n_windows - 1; i >= 0; i--)
+        if (i < app->n_windows && app->windows[i]->closing) {
+            sx_window_destroy(app->windows[i]);
+            any = 1;
+        }
+    return any;
+}
+
 /* Wait until X has something for us, the watched file is readable (a terminal's output), or a
  * timer is due. */
 static int wait_for_x(SxApp *app)
@@ -503,6 +515,8 @@ static int wait_for_x(SxApp *app)
         run_timers(app);
         if (XPending(app->dpy))
             return 1;
+        if (close_windows(app))         /* closed by a timer or a watched fd: not only at the next mouse move */
+            continue;
         if ((!app->n_windows && !app->stay) || app->quit)
             return 0;
         if (!app->n_watch && !N_TIMERS)
@@ -602,9 +616,7 @@ void sx_main(SxApp *app)
         /* only when nothing else is waiting: many changes, one paint */
         if (XPending(app->dpy))
             continue;
-        for (int i = app->n_windows - 1; i >= 0; i--)
-            if (app->windows[i]->closing)
-                sx_window_destroy(app->windows[i]);
+        close_windows(app);
         for (int i = 0; i < app->n_windows; i++)
             sx_window_flush(app->windows[i]);
     }

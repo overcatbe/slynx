@@ -1537,6 +1537,8 @@ static void context_menu(int on_item)
             files_selected_path(sp, sizeof sp);
             if (marked_count() <= 1 && !sx_path_on_network(sp))
                 CM(_("Disk usage"), CM_SPACE);
+            if (marked_count() <= 1)        /* what opens folders, here and in other programs */
+                sx_menu_add_sub(m, _("Set default"), setdefault_menu(M.app, sp));
         } else {
             char p[PATH_MAX];
             files_selected_path(p, sizeof p);
@@ -2303,6 +2305,15 @@ static void choose_done(const char *path)
     M.app->quit = 1;
 }
 
+static char CH_TAKEN[PATH_MAX];             /* Save as: there already, asked about */
+
+static void choose_replace(int button, const char *text, void *d)
+{
+    (void) text; (void) d;
+    if (button == 1)
+        choose_done(CH_TAKEN);
+}
+
 /* Open: what's picked, if it's the kind asked for (a file picked while a folder is asked for: its folder) */
 static void on_choose_ok(SxWidget *w, void *d)
 {
@@ -2319,6 +2330,21 @@ static void on_choose_ok(SxWidget *w, void *d)
         }
         char to[PATH_MAX];
         join(to, sizeof to, has && dir ? p : c->path, name);
+        struct stat st;
+        if (stat(to, &st) == 0 && S_ISDIR(st.st_mode)) {
+            char m[NAME_MAX + 80];
+            snprintf(m, sizeof m, _("%s is there already: another name?"), name);
+            files_message(m);
+            return;
+        }
+        if (lstat(to, &st) == 0) {      /* asked here, once, for every program that saves */
+            char q[NAME_MAX + 80];
+            snprintf(q, sizeof q, _("\u201c%s\u201d is there already. Replace it?"), name);
+            snprintf(CH_TAKEN, sizeof CH_TAKEN, "%s", to);
+            static const char *const B[] = { N_("Cancel"), N_("Replace") };
+            ops_ask_danger(_("Save as"), q, B, 2, choose_replace, NULL);   /* Enter alone replaces nothing */
+            return;
+        }
         choose_done(to);
     } else if (CHOOSE == CH_FOLDER) {
         choose_done(has && !dir ? c->path : p);

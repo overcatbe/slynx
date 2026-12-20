@@ -24,6 +24,7 @@
 #include "jobs.h"
 #include "notice.h"
 #include "aitools.h"
+#include "mailtool.h"
 #include "knowledge.h"
 #include "persona-settings.h"
 #include "files.h"
@@ -702,11 +703,13 @@ int job_run(const char *persona_id, const char *job_id)
             free(pr.s);
         }
         char *known = knowledge_for_prompt(&p, n_ctx, 1, &look_up), *system = NULL;
-        int paints = (j.tools & TOOL_PICTURES) != 0, like = paints && *p.looks_like;
-        if (asprintf(&system, "%s%s%s%s%s%s%s%s%s%s", p.prompt, *p.prompt && known && *known ? "\n\n" : "", known ? known : "",
+        int paints = (j.tools & TOOL_PICTURES) != 0;
+        char like[700] = "";
+        if (paints)
+            persona_like_line(&p, like, sizeof like);
+        if (asprintf(&system, "%s%s%s%s%s%s%s%s%s", p.prompt, *p.prompt && known && *known ? "\n\n" : "", known ? known : "",
                      *p.files ? "\n\n" : "", *p.files ? persona_setting(PS_FILES) : "",
-                     paints ? "\n\n" : "", paints ? PICTURES_HINT : "", like ? "\n\nYou look like this: " : "", like ? p.looks_like : "",
-                     like ? "." : "") < 0)
+                     paints ? "\n\n" : "", paints ? PICTURES_HINT : "", *like ? "\n\n" : "", like) < 0)
             system = NULL;
         free(known);
         if (system && *sx_trim(system)) {
@@ -722,7 +725,14 @@ int job_run(const char *persona_id, const char *job_id)
         sx_json_set(m, "content", sx_json_new_string(j.task));
         sx_json_push(msgs, m);
         sx_json_set(req, "stream", sx_json_new_bool(0));
-        SxJson *defs = aitools_defs(j.tools);
+        SxJson *defs = aitools_defs(p.mail > 0 ? j.tools & ~TOOL_WEB : j.tools);     /* with the mails: no web */
+        SxJson *et = mail_tools(p.mail);
+        for (int i = 0; i < (int) sx_json_len(et); i++) {
+            if (!defs)
+                defs = sx_json_new_array();
+            sx_json_push(defs, sx_json_copy(sx_json_at(et, i)));
+        }
+        sx_json_free(et);
         SxJson *ft = files_tools(p.files);      /* this machine's files, as its "files:" says */
         SxJson *mt = machines_tools(p.machines, 0);     /* its machines: looking only (nobody to say yes) */
         if (mt) {
@@ -760,6 +770,9 @@ int job_run(const char *persona_id, const char *job_id)
             sx_json_set(req, "tools", defs);
         persona_settings_to(&p, running, req);
         never_to(req, running);
+        int looked = 0;                     /* it has read a file or a machine: from then on no address it made up */
+        Buf found = { 0 };                  /* where addresses may come from: the task, searches, pages */
+        buf_puts(&found, j.task);
         while (!answer && !*err) {        /* no fixed number of rounds: the context ends it (job_fit) */
             char *mt = sx_json_write(msgs, 0);     /* the messages so far (with the tools' answers) */
             sx_json_set(req, "messages", mt ? sx_json_parse(mt, (size_t) -1, NULL) : sx_json_new_array());
@@ -787,9 +800,16 @@ int job_run(const char *persona_id, const char *job_id)
                 for (int k = 0; k < (int) sx_json_len(calls); k++) {
                     SxJson *c = sx_json_at(calls, k), *fn = sx_json_get(c, "function");
                     const char *name = sx_json_str(sx_json_get(fn, "name")), *args = sx_json_str(sx_json_get(fn, "arguments"));
-                    char pic[200] = "";
+                    char pic[200] = "", url[2000] = "";
                     char *result;
-                    if (files_is_write(name)) {     /* nobody here to ask: as AIcove, not approved */
+                    if (name && !strcmp(name, "read_web_page"))
+                        aitools_page_url(args, url, sizeof url);
+                    if (name && (files_is_tool(name) || machines_is_tool(name)))
+                        looked = 1;
+                    if (*url && looked && !aitools_url_in(url, found.s))    /* main.c asks you; here is nobody to ask */
+                        result = strdup("Not opened: you have read files or a machine, so only addresses from the task or "
+                                        "from web_search are opened.");
+                    else if (files_is_write(name)) {     /* nobody here to ask: as AIcove, not approved */
                         char *answer, *title = NULL, *message = NULL;
                         FilesWrite *fw = files_prepare(&p, name, args ? args : "{}", &answer, &title, &message);
                         result = fw ? files_commit(fw, 0) : answer;
@@ -801,6 +821,10 @@ int job_run(const char *persona_id, const char *job_id)
                         result = machines_refuse(&p, args ? args : "{}");
                     else if (machines_is_tool(name))
                         result = machines_look_now(&p, name, args ? args : "{}");
+                    else if (p.mail > 0 && mail_is_tool(name))
+                        result = mail_run_now(p.mail, name, args);
+                    else if (p.mail > 0 && aitools_is_web(name))   /* never offered: off is off */
+                        result = strdup("The web is switched off.");
                     else if (knowledge_is_tool(name))
                         result = knowledge_run(&p, name, args ? args : "{}");
                     else
@@ -811,6 +835,10 @@ int job_run(const char *persona_id, const char *job_id)
                         history_chat_dir(&p, cfile, where, sizeof where);
                         result = aitools_run_now(p.dir, where, p.lora, name ? name : "", args ? args : "{}", pic,
                                                  sizeof pic);
+                    }
+                    if (aitools_is_web(name) && result && (!*url || !looked || aitools_url_in(url, found.s))) {
+                        buf_puts(&found, "\n");
+                        buf_puts(&found, result);
                     }
                     if (*pic && n_pics < 8)     /* goes into its chat, after the answer */
                         snprintf(pics[n_pics++], sizeof pics[0], "%s", pic);
@@ -838,6 +866,7 @@ int job_run(const char *persona_id, const char *job_id)
         sx_json_free(msgs);
         free(tool_sum);
         free(system);
+        free(found.s);
         used_now();
     }
     j.last_run = time(NULL);

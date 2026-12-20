@@ -107,4 +107,5 @@ void voice_cues_window(SxApp *app)
     sys_dialog_button(C.d, N_("slynx's own"), SX_BUTTON_NORMAL, cues_own);
     sys_dialog_button(C.d, N_("Save"), SX_BUTTON_ACCENT, cues_save);
     sys_dialog_ready(C.d);
+    sys_dialog_asks(C.d, NULL);
 }

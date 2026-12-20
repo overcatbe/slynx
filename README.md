@@ -21,16 +21,12 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
-> **New in 0.4.5:**
-> - **The persona paints**: it writes the image prompt itself, knowing what you asked for
-> - **Memories reach the persona**
-> - **Answer again** keeps the answer before: ◀ 2/3 ▶
->
-> **New in 0.4.4:**
+> **New in 0.4.9:**
+> - **The Handbook**: every program, setting and key, with a search; on [slynx.org](https://slynx.org/docs) too
 > - **slynxart**: pictures with your own AI, and looks your personas paint with
-> - **AIcoveSX**: modes, several prompts for one persona
+> - **AIcoveSX**: the persona paints, has modes, and every answer keeps its own chat: ◀ 2/3 ▶
 > - **Your other desktop keeps its own look**: slynx's colours go at logout, yours come back
-> - **Change icon…**: one of slynx's icons for any program
+> - **Nothing is lost without a question**: what's unsaved asks before it closes
 >
 > **New in 0.4.3:**
 > - **Model downloads**: pause, resume, checked (SHA-256)
@@ -356,7 +352,7 @@ as root `userdel -r slynxtest`. Don't want slynx at all: the steps under Remove.
 These change how you log in, so slynx never does them by itself:
 
 - **the keyring unlocked at login**: three lines in `/etc/pam.d/system-auth`, and moving over from
-  gnome-keyring step by step: [docs/slynxsys.md](docs/slynxsys.md), "Moving over from gnome-keyring".
+  gnome-keyring step by step: [the Handbook, slynx-keyring](handbook/slynx-keyring.txt).
 - **SSH from outside with a code from your phone**: slynxsys → Security → SSH → "Logging in from
   outside" sets it up and says what it changes.
 - **the firewall, now and at boot**: slynxsys → Security → Firewall → "On".
@@ -374,7 +370,7 @@ fontconfig's and the keyring's D-Bus files. `slynx-clean` (installed with slynx;
 as it is, it only shows what it would do; `--do` as root cleans the system, `--do` as you
 your home, `--own` also slynx's own folders (it says first what of yours goes with them: mailboxes,
 passwords, calendar lists). Every place is
-listed in [Where slynx writes](docs/where-slynx-writes.md).
+listed in [the Handbook, Files](handbook/files.txt).
 
 ### A Slackware package
 
@@ -385,10 +381,9 @@ away again, `rc.slynx-guard` included. See [slackware/README](slackware/README).
 
 Every release has ready packages for **Slackware -current** (`.txz`), **Debian 13** (`.deb`),
 **Arch** (`.pkg.tar.zst`) and the current **Fedora** (`.rpm`), built by GitHub from this repository.
-On Debian the traffic guard is on after installing and the keyring's login lines come in through
-`pam-auth-update`; on Arch and Fedora the guard waits for `systemctl enable --now slynx-guard`, and
-the keyring's lines are added by hand (Fedora: in an authselect profile of your own, see
-[docs/slynxsys.md](docs/slynxsys.md)).
+The traffic guard is off after installing: slynxsys → Security → Traffic switches it on. On Debian the
+keyring's login lines come in through `pam-auth-update`; on Arch and Fedora they are added by hand (Fedora:
+in an authselect profile of your own, see [the Handbook, slynx-keyring](handbook/slynx-keyring.txt)).
 
 ## Contributing
 
@@ -396,13 +391,10 @@ Pull requests are welcome, no issue needed first: see [CONTRIBUTING.md](CONTRIBU
 
 ## Documentation
 
-The [wiki](https://github.com/overcatbe/slynx/wiki) (made from [docs/](docs/README.md) in this
-repository): getting started, programs, keys, slynxsys, themes, tiling, language & locale,
-security, where slynx writes, FAQ, changes.
+The Handbook: every program, every setting, every key. The same text everywhere, from [handbook/](handbook/) in this
+repository:
 
-- [docs/design.md](docs/design.md): what slynx is, how it's built, the decisions, the road
-- [docs/slynxsys.md](docs/slynxsys.md): slynxsys, the settings app
-- [docs/theme.md](docs/theme.md): the theme file and all its variables
-- [docs/icons.md](docs/icons.md): slynx's icons
+- in slynx: slynxsys → Documentation, with a search
+- on the web: [slynx.org/docs](https://slynx.org/docs) and the [wiki](https://github.com/overcatbe/slynx/wiki)
 
 GPL-3.0-or-later.

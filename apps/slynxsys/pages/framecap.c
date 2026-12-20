@@ -252,6 +252,7 @@ static void build(SysForm *f)
     memset(&P, 0, sizeof P);
     P.form = f;
     P.token = form_token(f);
+    form_slynx_only(f);
     P.state = sx_para_new(win, "", SX_LABEL_HEADING);
     form_wide(f, P.state);
     P.on = sx_check_new(win, _("On, at every login"), 0);

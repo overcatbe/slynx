@@ -314,6 +314,9 @@ void sx_window_destroy(SxWindow *w)
         app->main_win = NULL;
         app->quit = 1;                  /* nothing of ours runs after this: no timer, no watch */
     }
+    for (int i = 0; i < app->n_windows; i++)
+        if (app->windows[i]->asks_over == w)
+            app->windows[i]->asks_over = NULL;
     sx_drop_forget(w);
     if (w->on_destroy)
         w->on_destroy(w, w->data);
@@ -357,8 +360,62 @@ void sx_window_destroy(SxWindow *w)
     free(w);
 }
 
+unsigned long long sx_window_typed(SxWindow *w)
+{
+    unsigned long long h = 1469598103934665603ull;  /* FNV-1a */
+    for (int i = 0; i < w->n_widgets; i++) {
+        SxWidget *wd = w->widgets[i];
+        const char *k = wd->cls->name ? wd->cls->name : "", *t = "";
+        char num[32];
+        if (!strcmp(k, "entry")) {
+            t = sx_entry_get(wd);
+        } else if (!strcmp(k, "text")) {
+            t = sx_textbox_get(wd);
+        } else if (!strcmp(k, "dropdown") || !strcmp(k, "check")) {
+            snprintf(num, sizeof num, "%d", *k == 'd' ? sx_dropdown_get(wd) : sx_check_get(wd));
+            t = num;
+        } else {
+            continue;
+        }
+        for (const char *p = t ? t : ""; *p; p++)
+            h = (h ^ (unsigned char) *p) * 1099511628211ull;
+        h = (h ^ 0xff) * 1099511628211ull;      /* the next field */
+    }
+    return h;
+}
+
+/* the main window closes, and the program with it: each other window that minds being closed is asked, as if its
+ * × had been clicked. 1: one stays (it asks, or it isn't done yet), now in front */
+static int others_stay(SxWindow *w)
+{
+    SxApp *app = w->app;
+    for (int i = app->n_windows - 1; i >= 0; i--) {
+        if (i >= app->n_windows)
+            continue;
+        SxWindow *o = app->windows[i], *q = NULL;
+        if (o == w || o->closing || !o->on_close)
+            continue;
+        for (int round = 0; round < 2 && !q; round++) {     /* its question is open already: not asked twice */
+            for (int k = 0; k < app->n_windows; k++)
+                if (app->windows[k]->asks_over == o && !app->windows[k]->closing)
+                    q = app->windows[k];
+            if (!q && !round)
+                o->on_close(o, o->data);
+            if (o->closing)
+                break;
+        }
+        if (o->closing)
+            continue;
+        sx_window_present(q ? q : o);
+        return 1;
+    }
+    return 0;
+}
+
 void sx_window_close(SxWindow *w)
 {
+    if (w == w->app->main_win && !w->closing && others_stay(w))
+        return;
     w->closing = 1;
 }
 

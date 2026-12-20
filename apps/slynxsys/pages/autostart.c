@@ -311,6 +311,7 @@ static void build(SysForm *f)
         sx_widget_on_change(G.tabs, on_tab, NULL);
         form_header(f, G.tabs);
     }
+    form_slynx_only(f);                 /* both tabs */
     form_tab(f, TAB_DEMAND);
     G.on = sx_toggle_new(win, _("On, at every login"), 0);
     sx_widget_on_change(G.on, on_switch, NULL);

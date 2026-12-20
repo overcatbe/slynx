@@ -3,72 +3,59 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
-## 0.4.5
-
-- **AIcoveSX, Pictures on: the persona paints.** It answers, writes the image prompt itself and calls make_picture. It
-  knows what you asked for and what the chat is about, decides itself whether it's in the picture and how it
-  describes itself there.
-- **AIcoveSX: memories reach the persona.** About me, World and Style and rules were saved, but never sent.
-- **AIcoveSX: answer again keeps the answer before**, with its picture: ◀ 2/3 ▶ under the last answer. Write on, and
-  the one shown is the one that counts.
-- AIcoveSX: what personas read besides their prompt is in `~/AIcoveSX/persona-settings.txt`, to read and change: the
-  button is above a persona's prompt. Before, it was hidden in the program.
-- AIcoveSX: in a persona's window, Look is called slynxart settings.
-- AIcoveSX crashed when the model wrote nothing for a picture.
-- slynxedit in the terminal's colours: marked text and search hits have the terminal's selection colour, as in the
-  terminal. It could hardly be seen.
-- AI → Machines: your own computer (localhost, 127.0.0.1, its own name) isn't used as another machine any more. A chat
-  model that started meanwhile could stop its picture server in the middle of a picture (SCerovec).
-
-## 0.4.4.4
-
-- slynxterm: scrolled back, the cursor stays in sight as long as its line does; without the keyboard it keeps its
-  shape, underline and bar too (SCerovec).
-
-## 0.4.4
+## 0.4.9
 
 ### New
 
-- **slynxart: pictures with your own AI**, without a chat. Prompt, model, shape, seed, steps, CFG, face fix and up
-  to six LoRAs, for a face or a style. The steps are counted, Stop stops the server too. Click an earlier picture,
-  and everything it was made with is back. Needs sd-server (slynxsys → AI → Pictures).
+- **The Handbook**: every program, setting and key, written anew. slynxsys → Documentation, with a search; also on
+  slynx.org and in the wiki. Scotty knows it too.
+- **slynxart: pictures with your own AI**, without a chat. Prompt, model, shape, seed, steps, CFG, face fix, up to six
+  LoRAs. Click an earlier picture, and everything it was made with is back. Needs sd-server (slynxsys → AI →
+  Pictures).
 - **Looks**: save what you found in slynxart, for yourself or for a persona. AIcoveSX paints with it.
-- **AIcoveSX: modes.** Several prompts for one persona, one at a time, chosen per chat. Export and Import take
-  them along.
-- **AIcoveSX: Looks like.** A persona in words (age, hair, clothes) for the pictures it's in, never in the chat.
-- **Your other desktop keeps its own look.** A slynx session takes its colours and fonts out of GTK's, Qt's and
-  fontconfig's files at logout, and yours come back. After a crash: when the other desktop starts. Rather slynx's
-  colours everywhere? Appearance → Themes, one switch.
-- **Change icon…** in a window's menu: one of slynx's icons for that program, everywhere it shows.
-- Windows on the desktop (conky): no button on the bar, not in Alt+Tab, always under the others and on every
-  workspace, when they ask for it (random_guy).
-- AIcoveSX: a folder beside the chat's title opens its pictures and sounds in millerSX.
+- **AIcoveSX: the persona paints.** It answers, writes the image prompt itself and decides whether it's in the picture.
+  Looks like describes it in words, only for its pictures.
+- **AIcoveSX: modes.** Several prompts for one persona, one at a time, chosen per chat.
+- **AIcoveSX: every answer keeps its own chat.** Answer again keeps the one before: ◀ 2/3 ▶. Answers can be deleted.
+- **AIcoveSX: Mail.** A persona may read slynxmail's newest mails, only to read. Off by default.
+- **Your other desktop keeps its own look.** A slynx session takes its colours and fonts out again at logout.
+- **Change icon…** in a window's menu: one of slynx's icons for that program.
+- millerSX: Set default works on folders too, and browsers' "Show in folder" follows it.
+- Windows on the desktop (conky): no button on the bar, always under the others, when they ask for it (random_guy).
 - AI → Pictures: Qwen-Image 2.1 Turbo, 8 steps.
-- Appearance → Edit → Colours → Selected text: a colour of its own in browsers and GTK programs.
+- Selected text has a colour of its own in browsers and GTK programs.
 
 ### Changed
 
-- The slynx keyring is never switched on by itself any more. slynxsys says when there's none, and only in a
-  slynx session.
-- slynxedit: names and values in JSON have two colours, and the bracket at the cursor and its partner stand out.
-- AIcoveSX: the buttons under the chat take a second line when it's tight. Its icon follows the theme.
-- slynxcal: leave the end empty for a date without one; it shows only its start.
-- slynxvoice: shorter texts, the voice server's messages translated, `--version`.
+- **Nothing is lost without a question**: windows with something unsaved ask before they close. Save as asks before it
+  replaces a file.
+- **AI on other machines**: a server somebody else is using is left alone. One you started stops by itself when your
+  computer is gone.
+- After reading your files, a persona asks before it opens an address it made up.
+- The slynx keyring is never switched on by itself.
+- AIcoveSX: the top is tidied up, a click on a picture opens it whole. What personas read besides their prompt is in
+  `~/AIcoveSX/persona-settings.txt`.
+- slynxsys in another desktop says which settings only work in slynx.
+- slynxcal: leave the end empty for a date without one.
+- slynxedit: names and values in JSON have two colours, matching brackets stand out.
+- One person at a time: slynx has no Switch user, and the AI is made for one person per computer.
 
 ### Fixed
 
-- KDE's own colours, fonts and icon theme were overwritten by a slynx session, with no copy. Now they're kept and
-  come back, with `slynx-clean` too.
-- The keyring switched itself on for someone with KWallet.
-- Tray: clicks reach old-style icons of GTK 3 programs, a changed picture shows at once, a right click is no left
-  click any more (random_guy).
-- AIcoveSX painted with whichever picture model was running, not the one chosen; with a LoRA always with 8 steps
-  and CFG 1.
+- **AIcoveSX: memories reach the persona.** About me, World and Style and rules were saved, but never sent.
+- **slynxlock**: nothing can be pasted into or copied out of the password line. If a program holds the keyboard, locking
+  is tried again until it works.
+- **millerSX**: Cancel while moving never takes the only copy.
+- **Firewall, SSH, updates**: a change that doesn't work never replaces what works.
+- KDE's own colours, fonts and icon theme come back after a slynx session.
+- AIcoveSX painted with whichever picture model was running, not the one chosen.
+- A chat model could stop its picture server in the middle of a picture (SCerovec).
+- slynxcal: changing, moving or deleting one date of a series keeps the rest right.
+- slynxterm: scrolled back, the cursor stays in sight and keeps its shape (SCerovec).
+- slynx-wm: a game switched from fullscreen to a window gets its frame.
+- Tray: clicks reach the old-style icons of GTK 3 programs, changed pictures show at once (random_guy).
 - SVG icons: a gradient with a single colour came out wrong, or crashed the program.
-- slynxmail: the contact book's password is asked once; every mail tagged meanwhile keeps its tag. The cursor is
-  in the password field.
-- The ↺ by Colours resets only the colours under it.
-- kdeglobals grew by an empty line with every login; `slynx-clean` replaced linked files instead of writing to them.
+- slynxmail: the contact book's password is asked only once.
 
 ## 0.4.3.1
 
@@ -247,7 +234,7 @@ The downloads, with the full lists, are on the
 
 - **German, Greek and Spanish are complete**: 4258 texts each. Machines, Tasks, the saved passwords and a persona's
   knowledge had never been translated.
-- **New guides**: [AI: getting started](https://github.com/overcatbe/slynx/blob/main/docs/aicovesx.md) and [Voices](https://github.com/overcatbe/slynx/blob/main/docs/voices.md). The FAQ is shorter and answers more,
+- **New guides**: [AI: getting started](https://github.com/overcatbe/slynx/blob/main/handbook/ai.txt) and [Voices](https://github.com/overcatbe/slynx/blob/main/handbook/slynxvoice.txt). The FAQ is shorter and answers more,
   and the README says how to install on Slackware, Debian, Arch, Manjaro and Fedora from repo.slynx.org.
 - **The guides gone through:** what had changed put right, slynxsvg and more keys added. **Scotty** no longer
   asks for a fleet.md that didn't come with him.

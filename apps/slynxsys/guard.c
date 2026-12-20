@@ -93,13 +93,25 @@ static int by_name(const void *a, const void *b)
     return strcmp(((const DSvc *) a)->name, ((const DSvc *) b)->name);
 }
 
-/* the system's services: every data folder but your own */
+/* the system's services: every data folder but your own (and what answers "Show in folder") */
 static int scan(DSvc *out, int max)
 {
     const char *dirs = getenv("XDG_DATA_DIRS");
     char list[2048];
     snprintf(list, sizeof list, "%s", dirs && *dirs ? dirs : "/usr/local/share:/usr/share");
     int n = 0;
+    /* "Show in folder": yours (the one chosen for folders), or the session's own, come before the system's */
+    const char *mine[2] = { getenv("XDG_RUNTIME_DIR"), getenv("XDG_DATA_HOME") }, *h = getenv("HOME");
+    for (int k = 0; k < 2 && !n; k++) {
+        char p[1400];
+        if (mine[k] && *mine[k])
+            snprintf(p, sizeof p, "%s/dbus-1/services/org.freedesktop.FileManager1.service", mine[k]);
+        else
+            snprintf(p, sizeof p, "%s/.local/share/dbus-1/services/org.freedesktop.FileManager1.service", k && h ? h : "/nowhere");
+        DSvc s = { 0 };
+        if (read_service(p, s.name, sizeof s.name, s.exec, sizeof s.exec, NULL) && !strcmp(s.name, "org.freedesktop.FileManager1"))
+            out[n++] = s;
+    }
     for (char *d = strtok(list, ":"); d; d = strtok(NULL, ":")) {
         char dir[1100];
         snprintf(dir, sizeof dir, "%s/dbus-1/services", d);

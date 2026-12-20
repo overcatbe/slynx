@@ -158,13 +158,24 @@ static void on_import(SxWidget *w, void *d)
     (void) w; (void) d;
     if (!IM.shown)
         return;
-    int added = 0;
+    if (vault_changed(UI.v) && !vault_reload(UI.v)) {   /* another slynxsys wrote it: that one's passwords stay */
+        im_destroy();
+        UI.status(_("The master password was changed elsewhere: open it again."));
+        finish();
+        return;
+    }
+    int added = 0, too_long = 0;
     for (int k = 0; k < sx_fold_count(UI.fold); k++) {
         if (!sx_fold_checked(UI.fold, k))
             continue;
         Cand *c = sx_fold_data(UI.fold, k);
+        if (strlen(c->name) > VAULT_MAX_TEXT || strlen(c->user) > VAULT_MAX_TEXT || strlen(c->password) > VAULT_MAX_TEXT ||
+            strlen(c->url) > VAULT_MAX_TEXT || strlen(c->notes) > VAULT_MAX_TEXT) {
+            too_long++;
+            continue;
+        }
         char name[600];
-        snprintf(name, sizeof name, "%s", c->name);
+        snprintf(name, sizeof name, "%.590s", c->name);
         for (int n = 2; vault_find(UI.v, name) >= 0 && n < 1000; n++)     /* a name only once */
             snprintf(name, sizeof name, "%s %d", c->name, n);
         VaultEntry *e = vault_add(UI.v);
@@ -179,11 +190,15 @@ static void on_import(SxWidget *w, void *d)
     }
     vault_sort(UI.v);
     int saved = added ? vault_save(UI.v) == 1 : 1;
-    char msg[200];
+    char msg[400];
     if (!saved)
         snprintf(msg, sizeof msg, "%s", _("Not saved: the vault file can't be written."));
     else
         snprintf(msg, sizeof msg, ngettext("%d password came in.", "%d passwords came in.", added), added);
+    if (saved && too_long) {
+        size_t l = strlen(msg);
+        snprintf(msg + l, sizeof msg - l, " %s", _("Too long: one field holds 1 MiB at most."));
+    }
     im_destroy();
     UI.changed();
     UI.status(msg);
@@ -265,7 +280,7 @@ static void pd_done(int ok, const char *out, void *data)
         PassEntry e;
         pass_parse(out, &e);
         cand_add(PD.names[PD.i], e.user, e.password, e.url, e.notes, 1);
-        sx_wipe(&e, sizeof e);
+        pass_free(&e);
     } else if (PD.i == 0) {             /* the first one already: no passphrase, or no key */
         PD.running = 0;
         free(PD.names);

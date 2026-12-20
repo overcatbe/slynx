@@ -622,6 +622,7 @@ static void build(SysForm *f)
     static const char *const WARN[] = { "80", "90", "95", "0" };
     static const char *const WARN_NAMES[] = { N_("80 % full"), N_("90 % full"), N_("95 % full"), N_("never") };
     form_setting_dropdown(f, N_("Warn when a disk is"), "disks", "warn", WARN, WARN_NAMES, 4, "90");
+    form_slynx_only(f);                 /* slynx-power warns */
     form_column(f, 1);
     P.list = sx_list_new(win, NULL, 0, -1);
     sx_list_keep_place(P.list, 1);

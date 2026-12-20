@@ -381,15 +381,28 @@ static const char *const COLL_PROPS[] = { "Items", "Label", "Locked", "Created",
 static const char *const ITEM_PROPS[] = { "Locked", "Attributes", "Label", "Type", "Created", "Modified", NULL };
 
 /* ---- changing things ---- */
+static DBusMessage *error(DBusMessage *m, const char *name, const char *text);
 static int save(int c)
 {
     COLL[c].modified = now();
     return LOCKED ? 0 : kr_save(&COLL[c]);
 }
 
+/* not written: what's here is again what the file has, and the program hears it */
+static DBusMessage *not_saved(DBusMessage *m, int c)
+{
+    fprintf(stderr, "slynx-keyring: couldn't write the collection %s\n", COLL[c].name);
+    KrCollection was;
+    if (kr_load(COLL[c].name, &was)) {
+        kr_free(&COLL[c]);
+        COLL[c] = was;
+    }
+    return m ? error(m, DBUS_ERROR_IO_ERROR, "the keyring couldn't be written") : NULL;
+}
+
 static int new_collection(const char *name, const char *label)
 {
-    if (N_COLL == MAX_COLL)
+    if (N_COLL == MAX_COLL || kr_there(name))       /* there, but not loaded: it can't be read. Never over it */
         return -1;
     KrCollection *c = &COLL[N_COLL];
     memset(c, 0, sizeof *c);
@@ -398,7 +411,11 @@ static int new_collection(const char *name, const char *label)
     c->created = c->modified = now();
     c->next_id = 1;
     N_COLL++;
-    save(N_COLL - 1);
+    if (!save(N_COLL - 1)) {
+        kr_free(c);
+        N_COLL--;
+        return -1;
+    }
     char p[256];
     coll_path(N_COLL - 1, p, sizeof p);
     signal_path(BASE, I_SERVICE, "CollectionCreated", p);
@@ -416,7 +433,7 @@ static void name_from(const char *label, char *out, size_t n)
         snprintf(out, n, "collection");
     char base[64];                      /* 50 at most: room left for the number after it */
     snprintf(base, sizeof base, "%.50s", out);
-    for (int i = 2; coll_index(out) >= 0 && i < 100000; i++)
+    for (int i = 2; (coll_index(out) >= 0 || kr_there(out)) && i < 100000; i++)
         snprintf(out, n, "%.50s%d", base, i);
 }
 
@@ -662,12 +679,14 @@ static DBusMessage *create_collection(DBusMessage *m)
     if (LOCKED)
         return error(m, E_LOCKED, "the keyring is locked");
     int c = *alias && alias_target(alias) ? coll_index(alias_target(alias)) : -1;
+    if (c < 0 && !strcmp(alias, "default") && kr_there("login"))
+        return error(m, DBUS_ERROR_IO_ERROR, "the login collection can't be read");     /* no other one in its place */
     if (c < 0) {
         char name[64];
         name_from(*label ? label : *alias ? alias : "collection", name, sizeof name);
         c = new_collection(name, label);
         if (c < 0)
-            return error(m, DBUS_ERROR_LIMITS_EXCEEDED, "too many collections");
+            return error(m, DBUS_ERROR_IO_ERROR, "the collection couldn't be made");
         if (*alias)
             set_alias(alias, name);
     }
@@ -742,7 +761,7 @@ static DBusMessage *create_item(DBusMessage *m, int c)
         kr_set_attr(item, a.key[i], a.value[i]);
     item->modified = now();
     if (!save(c))
-        fprintf(stderr, "slynx-keyring: couldn't write the collection %s\n", col->name);
+        return not_saved(m, c);
     item_signal(c, idx, created ? "ItemCreated" : "ItemChanged");
     char p[300];
     item_path(c, idx, p, sizeof p);
@@ -765,7 +784,8 @@ static DBusMessage *delete_item(DBusMessage *m, int c, int i)
     kr_item_free(&col->items[i]);
     memmove(&col->items[i], &col->items[i + 1], (size_t) (col->n_items - i - 1) * sizeof col->items[0]);
     col->n_items--;
-    save(c);
+    if (!save(c))
+        return not_saved(m, c);
     signal_path(cp, I_COLL, "ItemDeleted", p);
     DBusMessage *r = dbus_message_new_method_return(m);
     DBusMessageIter o;
@@ -780,7 +800,8 @@ static DBusMessage *delete_collection(DBusMessage *m, int c)
         return error(m, E_LOCKED, "the keyring is locked");
     char p[256];
     coll_path(c, p, sizeof p);
-    kr_remove(COLL[c].name);
+    if (!kr_remove(COLL[c].name))
+        return error(m, DBUS_ERROR_IO_ERROR, "the collection couldn't be deleted");
     kr_free(&COLL[c]);
     memmove(&COLL[c], &COLL[c + 1], (size_t) (N_COLL - c - 1) * sizeof COLL[0]);
     N_COLL--;
@@ -830,7 +851,8 @@ static DBusMessage *item_set_secret(DBusMessage *m, int c, int i)
     free(item->content_type);
     item->content_type = ctype;
     item->modified = now();
-    save(c);
+    if (!save(c))
+        return not_saved(m, c);
     item_signal(c, i, "ItemChanged");
     return dbus_message_new_method_return(m);
 }
@@ -903,7 +925,8 @@ static DBusMessage *props_call(DBusMessage *m, int kind, int c, int i)
         }
         if (kind == K_ITEM)
             COLL[c].items[i].modified = now();
-        save(c);
+        if (!save(c))
+            return not_saved(m, c);
         if (kind == K_ITEM)
             item_signal(c, i, "ItemChanged");
         return dbus_message_new_method_return(m);
@@ -1102,7 +1125,10 @@ int kr_keep(const char *label, const char *const *pairs, int n, const char *secr
     free(it->content_type);
     it->content_type = strdup("text/plain");
     it->modified = now();
-    save(c);
+    if (!save(c)) {
+        not_saved(NULL, c);
+        return 0;
+    }
     item_signal(c, idx, "ItemChanged");
     return 1;
 }
@@ -1120,7 +1146,10 @@ void kr_forget(const char *const *pairs, int n)
         kr_item_free(&COLL[c].items[i]);
         memmove(&COLL[c].items[i], &COLL[c].items[i + 1], (size_t) (COLL[c].n_items - i - 1) * sizeof COLL[c].items[0]);
         COLL[c].n_items--;
-        save(c);
+        if (!save(c)) {
+            not_saved(NULL, c);
+            return;
+        }
         signal_path(cp, I_COLL, "ItemDeleted", p);
     }
 }
@@ -1131,6 +1160,15 @@ int kr_is_open(void)
 }
 
 /* ---- for main.c ---- */
+static char UNREAD[64];                 /* a collection that's there and can't be read */
+
+const char *kr_service_unread(void)
+{
+    static char p[1200];
+    snprintf(p, sizeof p, "%s/%s.kr", kr_dir(), UNREAD);
+    return *UNREAD ? p : NULL;
+}
+
 static void load_all(void)
 {
     char names[MAX_COLL][64];
@@ -1138,13 +1176,17 @@ static void load_all(void)
     for (int k = 0; k < N_COLL; k++)
         kr_free(&COLL[k]);
     N_COLL = 0;
+    *UNREAD = 0;
     for (int k = 0; k < n; k++)
         if (kr_load(names[k], &COLL[N_COLL]))
             N_COLL++;
-        else
+        else {
             fprintf(stderr, "slynx-keyring: couldn't read the collection %s\n", names[k]);
+            if (!*UNREAD || !strcmp(names[k], "login"))
+                snprintf(UNREAD, sizeof UNREAD, "%.63s", names[k]);
+        }
     LOCKED = 0;
-    if (coll_index("login") < 0)        /* every keyring has its login collection */
+    if (coll_index("login") < 0)        /* every keyring has its login collection (one that can't be read stays) */
         new_collection("login", "Login");
     set_alias("default", "login");
 }

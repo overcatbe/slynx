@@ -33,7 +33,12 @@ const char *const *tool_kind_prefixes(int kind);   /* its id starts, NULL-ended 
 /* the idle stop of a kept AI helper started here: tool_used when it's used (another machine's: no-op);
  * tool_idle_watch 0: the next start gets none (started for another machine: that one stops it) */
 void tool_used(const Tool *t);
+void tool_used_file(const Tool *t, char *out, size_t n);    /* the file whose time says when it was last used */
+extern int tool_was_busy;       /* the last tool_start: 1 another one is in the middle of its work, ask again later */
+extern int tool_busy_ask;       /* 1: one somebody is connected to counts as busy (asked from another machine) */
+int port_in_use(int port);      /* how many are connected to the server on that port */
 extern int tool_idle_watch;
+extern int tool_idle_for;       /* the next start's idle stop after this many minutes (0: the setting's) */
 
 const char *tools_dir(void);                    /* ~/.config/slynx/tools */
 void tools_loras_dir(char *out, size_t n);      /* the LoRA folder: ~/AIcoveSX/personas ($SLYNX_LORAS) */

@@ -153,12 +153,28 @@ static void fill(void)
         } else if (remote_available(x->name)) {
             static RemoteItem it[REMOTE_MAX];
             int ni = remote_known_host(x->name, it, REMOTE_MAX);
-            static const char *const K[RK_KINDS] = { N_("Text models"), N_("Pictures"), N_("Voice"), N_("Search"),
+            static const char *const K[RK_KINDS] = { N_("Chat"), N_("Pictures"), N_("Voice"), N_("Search"),
                                                      N_("Listen") };
+            /* models and voices only counted (their names are in Models and Voice), the others by name */
             for (int k = 0; k < RK_KINDS && l < sizeof d; k++) {
-                int first = 1;
+                int first = 1, many = 0, counted = k == RK_MODEL || k == RK_VOICE;
+                for (int i = 0; i < ni; i++)
+                    many += counted && it[i].kind == k && it[i].present && !strcmp(it[i].host, x->name);
+                if (many) {
+                    char c[100];
+                    snprintf(c, sizeof c, k == RK_MODEL ? ngettext("%d model", "%d models", (unsigned long) many)
+                                                        : ngettext("%d app", "%d apps", (unsigned long) many), many);
+                    l += (size_t) snprintf(d + l, sizeof d - l, "\n%s: %s", _(K[k]), c);
+                    first = 0;
+                }
                 for (int i = 0; i < ni && l < sizeof d; i++) {
-                    if (strcmp(it[i].host, x->name) || it[i].kind != k)
+                    if (strcmp(it[i].host, x->name) || it[i].kind != k || (counted && it[i].present))
+                        continue;
+                    int twice = 0;          /* two of the same name: once */
+                    for (int j = 0; j < i && !twice; j++)
+                        twice = it[j].kind == k && it[j].present == it[i].present && !strcmp(it[j].host, x->name) &&
+                                !strcmp(it[j].name, it[i].name);
+                    if (twice)
                         continue;
                     l += (size_t) snprintf(d + l, sizeof d - l, "%s%s%s%s", first ? "\n" : ", ",
                                            first ? _(K[k]) : "", first ? ": " : "", it[i].name);
@@ -271,6 +287,7 @@ static struct {
     unsigned gen;                   /* this dialog's: a late answer for a closed one is dropped */
     SxWidget *name, *address, *user, *port, *finger, *go;
     int step, port_n, key_works;
+    int trusted;                    /* its key is in known_hosts already (a second try) */
     char host[64], addr[128], usr[64], scan[8192], key[1024];
 } W;
 
@@ -326,7 +343,11 @@ static void wiz_last_line(const char *out, char *line, size_t n)
     }
 }
 
-/* 3: the Host block, then ssh <name> without a password */
+static char BLOCK[1600];            /* the last one written (the dialog may be closed before its name is tested) */
+static int write_host_block(void);
+static void wiz_named(SxApp *app, int code, const char *out, void *data);
+
+/* 3: ssh there without a password, then the Host block (one that doesn't work never gets into ~/.ssh/config) */
 static void wiz_tested(SxApp *app, int code, const char *out, void *data)
 {
     (void) app;
@@ -342,7 +363,37 @@ static void wiz_tested(SxApp *app, int code, const char *out, void *data)
         sx_widget_disable(W.go, 0);
         return;
     }
+    if (!write_host_block()) {
+        wiz_say(_("~/.ssh/config can't be written."));
+        W.step = W_CONFIRM;
+        sx_widget_disable(W.go, 0);
+        return;
+    }
+    /* and by its name, as it will be used: a pattern above it in the config may say otherwise */
+    char *argv[] = { "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", W.host, "true", NULL };
+    if (sx_run_async(sys_app(), argv, NULL, NULL, SX_RUN_QUIET, wiz_named, (void *) (uintptr_t) W.gen) < 0)
+        wiz_named(sys_app(), 255, "", (void *) (uintptr_t) W.gen);
+}
+
+static void wiz_named(SxApp *app, int code, const char *out, void *data)
+{
+    (void) app; (void) out;
+    unsigned gen = (unsigned) (uintptr_t) data;
+    if (code != 0)
+        ssh_config_block(BLOCK, 1);     /* it doesn't work: out again, also when the dialog was closed meanwhile */
+    if (!wiz_here(gen))
+        return;
     char host[64], msg[300];
+    if (code != 0) {
+        snprintf(msg, sizeof msg, _("ssh %s doesn't work yet: an earlier “Host *” in ~/.ssh/config wins over it. Nothing was added."),
+                 W.host);
+        sx_para_set(W.finger, msg);     /* longer than the line at the bottom */
+        wiz_say("");
+        sx_window_relayout(form_window(sys_dialog_form(W.d)));
+        W.step = W_CONFIRM;
+        sx_widget_disable(W.go, 0);
+        return;
+    }
     snprintf(host, sizeof host, "%s", W.host);      /* the dialog's state goes with it */
     remote_use(sys_app(), host, 1);
     snprintf(msg, sizeof msg, _("%s is connected and in use."), host);
@@ -359,41 +410,28 @@ static void wiz_tested(SxApp *app, int code, const char *out, void *data)
     }
 }
 
-static int write_host_block(char *msg, size_t n)
+static int write_host_block(void)
 {
-    char path[1024], dir[1024];
-    home_file(".ssh", dir, sizeof dir);
-    mkdir(dir, 0700);
-    home_file(".ssh/config", path, sizeof path);
-    int fd = open(path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600);
-    FILE *f = fd >= 0 ? fdopen(fd, "a") : NULL;
-    if (!f) {
-        snprintf(msg, n, _("~/.ssh/config can't be written."));
-        if (fd >= 0)
-            close(fd);
-        return 0;
-    }
-    /* a line of its own: the file may not end with one */
-    fprintf(f, "\n# %s (added by slynx)\nHost %s\n    HostName %s\n    User %s\n", W.host, W.host, W.addr, W.usr);
-    if (W.port_n != 22)
-        fprintf(f, "    Port %d\n", W.port_n);
-    if (!W.key_works) {
-        char key[1100];
-        snprintf(key, sizeof key, "~/.ssh/slynx_%s", W.host);
-        fprintf(f, "    IdentityFile %s\n    IdentitiesOnly yes\n", key);
-    }
-    return fclose(f) == 0;
+    /* the port always, 22 too: else a "Host *" with another one says which */
+    size_t k = (size_t) snprintf(BLOCK, sizeof BLOCK, "# %s (added by slynx)\nHost %s\n    HostName %s\n    User %s\n    Port %d\n",
+                                 W.host, W.host, W.addr, W.usr, W.port_n);
+    if (!W.key_works)
+        snprintf(BLOCK + k, sizeof BLOCK - k, "    IdentityFile ~/.ssh/slynx_%s\n    IdentitiesOnly yes\n", W.host);
+    return ssh_config_block(BLOCK, 0);
 }
 
 static void wiz_finish(void)
 {
-    char msg[300];
-    if (!write_host_block(msg, sizeof msg)) {
-        wiz_say(msg);
-        return;
-    }
     wiz_say(_("Trying ssh without a password …"));
-    char *argv[] = { "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", W.host, "true", NULL };
+    char key[1100], port[16], to[200];          /* as the Host block will say it */
+    snprintf(key, sizeof key, "%s/.ssh/slynx_%s", getenv("HOME") ? getenv("HOME") : "", W.host);
+    snprintf(port, sizeof port, "%d", W.port_n);
+    target(to, sizeof to);
+    char *argv[16] = { "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-p", port };
+    int n = 7;
+    if (!W.key_works)
+        argv[n++] = "-i", argv[n++] = key, argv[n++] = "-o", argv[n++] = "IdentitiesOnly=yes";
+    argv[n++] = to, argv[n++] = "true", argv[n] = NULL;
     if (sx_run_async(sys_app(), argv, NULL, NULL, SX_RUN_STDERR, wiz_tested, (void *) (uintptr_t) W.gen) < 0)
         wiz_say(_("ssh couldn't be started."));
 }
@@ -462,8 +500,11 @@ static void wiz_copy_key(void)
     char *argv[] = { "env", env1, "SSH_ASKPASS_REQUIRE=force", "ssh", "-o", "StrictHostKeyChecking=yes",
                      "-o", "PubkeyAuthentication=no", "-o", "PreferredAuthentications=password,keyboard-interactive",
                      "-o", "NumberOfPasswordPrompts=1", "-o", "ConnectTimeout=10", "-p", port, to,
-                     "umask 077; mkdir -p ~/.ssh; k=$(cat); grep -qxF \"$k\" ~/.ssh/authorized_keys 2>/dev/null || "
-                     "printf '%s\\n' \"$k\" >> ~/.ssh/authorized_keys",
+                     /* the file may end without a line end: the last key there and ours would be one line, and no key */
+                     "umask 077; mkdir -p ~/.ssh; k=$(cat); f=~/.ssh/authorized_keys; "
+                     "grep -qxF \"$k\" \"$f\" 2>/dev/null || { "
+                     "if [ -s \"$f\" ] && [ -n \"$(tail -c 1 \"$f\")\" ]; then echo >> \"$f\"; fi; "
+                     "printf '%s\\n' \"$k\" >> \"$f\"; }",
                      NULL };
     wiz_say(_("Putting slynx's key there: type that machine's password in the window that opens."));
     if (sx_run_async(sys_app(), argv, W.key, NULL, SX_RUN_STDERR, wiz_copied, (void *) (uintptr_t) W.gen) < 0)
@@ -488,7 +529,16 @@ static void wiz_trust(void)
 {
     char path[1024];
     home_file(".ssh/known_hosts", path, sizeof path);
-    int fd = open(path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600);
+    int fd = open(path, O_RDWR | O_CREAT | O_APPEND | O_CLOEXEC, 0600);
+    if (fd >= 0 && W.trusted)
+        W.scan[0] = 0;
+    struct stat st;
+    char last = '\n';
+    if (fd >= 0 && fstat(fd, &st) == 0 && st.st_size > 0 && pread(fd, &last, 1, st.st_size - 1) == 1 && last != '\n' &&
+        write(fd, "\n", 1) != 1) {          /* a line of its own: else the last machine there is lost too */
+        close(fd);
+        fd = -1;
+    }
     if (fd < 0 || write(fd, W.scan, strlen(W.scan)) != (ssize_t) strlen(W.scan)) {
         if (fd >= 0)
             close(fd);
@@ -496,6 +546,7 @@ static void wiz_trust(void)
         return;
     }
     close(fd);
+    W.trusted = 1;
     W.step = W_WORKING;
     sx_widget_disable(W.go, 1);
     wiz_say(_("Connecting …"));
@@ -515,7 +566,7 @@ static void wiz_scanned(SxApp *app, int code, const char *out, void *data)
     unsigned gen = (unsigned) (uintptr_t) data;
     if (!wiz_here(gen))
         return;
-    W.scan[0] = 0;
+    W.scan[0] = 0, W.trusted = 0;
     for (const char *l = out ? out : ""; *l;) {     /* its key lines (not ssh-keyscan's # comments) */
         const char *e = strchr(l, '\n');
         size_t len = e ? (size_t) (e - l) + 1 : strlen(l);
@@ -623,21 +674,24 @@ static void on_add(SxWidget *w, void *d)
     static unsigned gens;
     memset(&W, 0, sizeof W);
     W.gen = ++gens;
-    W.d = sys_dialog_new(N_("Add a machine"),
-                         N_("A computer on your network (a GPU box, another PC) that slynx can use. It needs an ssh "
-                            "server, and AIcove or slynx for its models, or a server that runs there by itself."),
-                         580, 480, wiz_gone, NULL);
+    W.d = sys_dialog_new(N_("Add a machine"), NULL, 580, 480, wiz_gone, NULL);
     SysForm *f = sys_dialog_form(W.d);
     SxWindow *win = form_window(f);
+    form_text(f, _("Another computer on your network, not this one (a GPU box, another PC). slynx connects to "
+                   "it over SSH, so it needs an ssh server. For its models it needs slynx or AIcove, or a "
+                   "server that runs there by itself."));
     W.name = sx_entry_new(win, "", _("a short name: gpubox"));
     form_row(f, N_("Name"), W.name);
-    W.address = sx_entry_new(win, "", _("192.168.1.50 or box.local"));
+    W.address = sx_entry_new(win, "", _("the other machine: 192.168.1.50 or box.local"));
     form_row(f, N_("Address"), W.address);
     const char *me = getenv("USER");
     W.user = sx_entry_new(win, me ? me : "", _("your user there"));
     form_row(f, N_("User"), W.user);
     W.port = sx_entry_new(win, "22", NULL);
     form_row(f, N_("ssh port"), W.port);
+    SxWidget *fields[] = { W.name, W.address, W.user, W.port };
+    for (int k = 0; k < 4; k++)
+        sx_entry_chars(fields[k], 44);
     W.finger = sx_para_new(win, "", SX_LABEL_NORMAL);
     form_wide(f, W.finger);
     sys_dialog_button(W.d, _("Cancel"), SX_BUTTON_NORMAL, wiz_cancel);

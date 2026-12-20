@@ -70,12 +70,14 @@ static void fill(void)
         char t[32];
         commas(K.f[i].tokens, t, sizeof t);
         /* TRANSLATORS: a knowledge file's row: its name, then about how many tokens it is */
-        snprintf(K.text[i], sizeof K.text[0], _("%s\tabout %s tokens"), K.f[i].name, t);
+        snprintf(K.text[i], sizeof K.text[0], _("%s\tabout %s tokens"), K.f[i].handbook ? _("The slynx Handbook") : K.f[i].name, t);
         K.rows[i] = K.text[i];
         all += K.f[i].tokens;
     }
     sx_list_set_items(K.list, K.rows, K.n, -1);
     for (int i = 0; i < K.n; i++) {
+        if (K.f[i].handbook)
+            continue;                   /* it's slynx's: nothing to throw away */
         const char *icons[1] = { "edit-delete" }, *tips[1] = { _("Into the trash") };
         sx_list_row_actions(K.list, i, icons, tips, 1);
     }

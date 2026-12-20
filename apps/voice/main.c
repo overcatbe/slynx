@@ -1046,7 +1046,7 @@ static void ex_to(SxApp *app, int code, const char *out, void *data)
     if (l >= 4 && !strcasecmp(path + l - 4, ".zip") && (l < 10 || strcasecmp(path + l - 10, ".voice.zip")))
         path[l -= 4] = 0;
     if (l < 10 || strcasecmp(path + l - 10, ".voice.zip"))
-        strncat(path, ".voice.zip", sizeof path - l - 1);
+        sx_add_ending(path, sizeof path, ".voice.zip");
     if (tmp_dir(tmp, sizeof tmp) != 0) {
         say(_("Couldn't make a folder to pack it in."));
         return;
@@ -1898,7 +1898,7 @@ static void save_to(SxApp *app, int code, const char *out, void *data)
     const char *dot = strrchr(path, '.'), *slash = strrchr(path, '/');
     int wav = dot && (!slash || dot > slash) && !strcasecmp(dot, ".wav");
     if (!dot || (slash && dot < slash))
-        strncat(path, ".mp3", sizeof path - strlen(path) - 1);
+        sx_add_ending(path, sizeof path, ".mp3");
     char *mp3[] = { "ffmpeg", "-y", "-loglevel", "error", "-i", W.said, "-c:a", "libmp3lame", "-q:a", "2", path, NULL };
     char *pcm[] = { "ffmpeg", "-y", "-loglevel", "error", "-i", W.said, "-c:a", "pcm_s16le", path, NULL };
     char t[4200];

@@ -176,7 +176,7 @@ static void new_gone(SysDialog *d, void *data)
 static void new_close(SxWidget *w, void *data)
 {
     (void) w;
-    sys_dialog_close(data);
+    sys_dialog_leave(data);
 }
 
 /* wg genkey / wg pubkey: what a key comes out as (44 characters), "" when it didn't */
@@ -222,6 +222,7 @@ static void new_done(SxApp *app, int code, const char *out, void *data)
         sx_para_set(n->pub, t);
         sx_widget_show(n->copy, 1);
         sys_dialog_status(n->d, _("The tunnel is there; Up starts it."));
+        sys_dialog_asks(n->d, NULL);
         /* the page knows it now */
         char p[600];
         conf_path(p, sizeof p);
@@ -345,6 +346,7 @@ static void open_new(void)
     n->copy = sys_dialog_button(n->d, _("Copy public key"), SX_BUTTON_NORMAL, new_copy);
     sx_widget_show(n->copy, 0);
     sys_dialog_ready(n->d);
+    sys_dialog_asks(n->d, NULL);
 }
 
 static void on_button(SxWidget *w, void *d)

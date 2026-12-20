@@ -498,6 +498,7 @@ static void build(SysForm *f)
     sx_widget_on_change(P.tabs, on_tab, NULL);
     form_header(f, P.tabs);         /* the tabs stay put; what's under them scrolls */
 
+    form_until_logout(f);               /* all three tabs */
     form_tab(f, TAB_KEYBOARD);
     form_heading(f, N_("Your own layouts"));
     for (int k = 0; k < OWN; k++) {

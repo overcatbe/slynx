@@ -1,0 +1,104 @@
+name: slynx-wm
+what: the window manager
+settings: page:desktop/appearance/Workspaces
+
+Window manager with a built-in compositor: frames, title bars, workspaces, tiling, vsync without tearing.
+
+== Mouse
+
+key: Drag the title bar | move
+key: Drag just outside the frame | resize
+key: Alt + left drag, right drag | move, resize anywhere in the window
+key: Double click on the title | maximise, restore
+key: □ with the middle button, right button | maximise the height only, the width only
+key: The pin | always on top
+key: Right click on the title bar | window menu
+key: Right click on the desktop | [slynxnav > doc:slynxnav]
+
+Alt + drag can be switched off under [Keys > page:system/keys], for programs such as Blender that use it
+themselves.
+
+== Keys
+
+All but the last group can be changed under [Keys > page:system/keys], own keys with commands are added
+there too, up to 16.
+
+key: Super | slynxcontrol
+key: Alt+F1, Ctrl+Esc | the menu
+key: Alt+F2 | run a command
+key: Ctrl+Alt+T | terminal
+key: Super+E | file manager
+key: Super+L, Ctrl+Alt+L | lock the screen
+key: Ctrl+Alt+Delete | log out, restart, shut down
+key: Ctrl+Shift+Esc | task manager
+key: Alt+F4 | close the window
+key: Alt+Space | window menu
+key: Super+D | show the desktop, again: the windows
+key: Super+↑ | maximise
+key: Super+↓ | restore, then minimise
+key: Super+←, Super+→ | left, right half
+key: Super+PgDn, Super+PgUp | next, previous window in a zone
+key: Alt+F10 | maximise, restore
+key: Alt+F11 | full screen
+key: Alt+F7, Alt+F8 | move, resize with the arrow keys; Shift: one pixel, Enter: done, Esc: cancel
+
+Fixed:
+
+key: Alt+Tab, Alt+Shift+Tab | switch windows; held: with previews
+key: Print | screenshot
+key: Super+Shift+S | screenshot of a region
+key: Ctrl+Alt+←, Ctrl+Alt+→, Ctrl+Alt+1 to 8 | switch workspace; with Shift the window is moved along
+key: Ctrl+Alt+Esc | release a mouse or keyboard blocked by a program
+key: Media keys | volume, mute, microphone, touchpad, brightness
+
+== Window menu
+
+Minimise, Maximise, Fullscreen, Move, Resize, To workspace, Always on top, On every workspace, Add to a
+bar…, Change icon…, Close.
+
+== Workspaces, tiling
+
+One to eight workspaces. A workspace is free or has a template of zones: Halves, Top and bottom, Thirds,
+2×2. The lines between the zones are dragged in the picture. A program can be set for each zone, for a
+terminal a folder too. It starts in its zone at login.
+
+On a workspace with a template:
+
+- a new window opens in the zone of its program, else in an empty zone, else as a tab in the active zone
+- several windows in a zone are tabs in the title bar
+- dragging a window or a tab moves it to another zone
+- the size of a window is that of its zone
+- dialogs, windows of a fixed size, fullscreen games stay outside the zones
+- with several monitors the template is valid on each of them
+
+Remove template … closes the windows of the workspace & deletes its setup.
+
+Programs that draw their own title bar, such as Firefox, have no frame. In Firefox Title Bar under
+Customize Toolbar… switches to the frame of slynx.
+
+== Full screen
+
+A window in full screen is drawn without the compositor: less latency, the frame rate of the program,
+variable refresh rate if the monitor supports it.
+
+== Settings
+
+set: How many | 1 to 8 workspaces | 1
+set: Alt+Tab: windows of all workspaces | on, off | off
+set: Scroll on the desktop changes workspace | on, off | off
+set: Template for, Shape | Free, Halves, Top and bottom, Thirds, 2×2 | Free
+set: Gap | 0 to 32 px between zones | 0
+
+Under [Appearance, Screen > page:desktop/appearance/Screen]:
+
+set: Edge snapping | a window dropped at the top edge is maximised, at the side it takes that half | off
+set: Bypass compositor in fullscreen | on, off | on
+set: Minimise on focus loss | fullscreen windows | on
+set: Limit frame rate | needs slynxcap, an experimental Xorg module | off
+
+Soft shadows & fading windows are part of the theme.
+
+== Files
+
+file: ~/.config/slynx/wm | settings
+file: ~/.config/slynx/keys | changed keys

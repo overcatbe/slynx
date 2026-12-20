@@ -1,5 +1,5 @@
 project('slynx', 'c',
-  version : '0.4.5',
+  version : '0.4.9',
   license : 'GPL-3.0-or-later',
   meson_version : '>= 0.60',
   default_options : ['c_std=gnu11', 'warning_level=2', 'b_pie=true'])
@@ -105,7 +105,7 @@ slynxsys_exe = executable('slynxsys', 'apps/slynxsys/main.c', 'apps/slynxsys/for
   'apps/slynxsys/bind.c', 'apps/slynxsys/pages/screen.c', 'apps/slynxsys/pages/workspaces.c', 'apps/slynxsys/pages/traffic.c', 'apps/slynxsys/pages/framecap.c', 'apps/slynxsys/pages/languages.c', 'apps/wm/tiling.c', 'apps/slynxsys/pages/terminal.c', 'apps/slynxsys/pages/saver.c',
   'apps/slynxsys/pages/appearance.c', 'apps/slynxsys/pages/menu.c', 'apps/slynxsys/pages/input.c', 'apps/slynxsys/pages/keys.c', 'apps/slynxsys/pages/autostart.c',
   'apps/slynxsys/input.c', 'apps/slynxsys/xkb.c', 'apps/slynxsys/xkbdlg.c', 'apps/slynxsys/pages/sound.c', 'apps/slynxsys/sound.c',
-  'apps/slynxsys/pages/network.c', 'apps/slynxsys/net.c', 'apps/slynxsys/pages/power.c', 'apps/slynxsys/pages/keyring.c', 'apps/slynxsys/pages/vault.c', 'apps/slynxsys/pass.c', 'apps/slynxsys/passio.c', 'apps/slynxsys/savedpw.c', 'apps/slynxsys/savedwin.c', 'apps/vault/vault.c', 'apps/vault/import.c', 'apps/slynxsys/guard.c', 'apps/slynxsys/upd.c', 'apps/slynxsys/fw.c', 'apps/slynxsys/webdet.c', 'apps/slynxsys/bt.c', 'apps/slynxsys/pages/hardware.c', 'apps/slynxsys/pages/disks.c', 'apps/slynxsys/dusage.c', 'apps/slynxsys/pages/sensors.c', 'apps/slynxsys/pages/monitor.c', 'apps/slynxsys/pages/tasks.c', 'apps/slynxsys/pages/models.c', 'apps/slynxsys/llama.c', 'apps/slynxsys/remote.c', 'apps/slynxsys/pages/aidefaults.c', 'apps/slynxsys/pages/aihelp.c', 'apps/slynxsys/pages/updates.c', 'apps/slynxsys/pages/firewall.c', 'apps/slynxsys/pages/web.c', 'apps/slynxsys/pages/wireguard.c', 'apps/slynxsys/pages/remote.c', 'apps/slynxsys/pages/docs.c', 'apps/slynxsys/browsers.c', 'apps/slynxsys/pages/browsers.c', 'apps/slynxsys/ports.c', 'apps/slynxsys/pages/ports.c', 'apps/slynxsys/pages/ssh.c', 'apps/slynxsys/sshkeygen.c', 'apps/slynxsys/pages/tools.c', 'apps/slynxsys/pages/programs.c', 'apps/slynxsys/pages/defaults.c', 'apps/slynxsys/tools.c', 'apps/slynxsys/gpufit.c', 'apps/slynxsys/aiservers.c', 'apps/slynxsys/tooldlg.c', 'apps/slynxsys/pages/services.c', 'apps/slynxsys/svc.c', 'apps/power/powerconf.c', 'apps/power/battery.c', 'apps/slynxsys/pages/control.c',
+  'apps/slynxsys/pages/network.c', 'apps/slynxsys/net.c', 'apps/slynxsys/pages/power.c', 'apps/slynxsys/pages/keyring.c', 'apps/slynxsys/pages/vault.c', 'apps/slynxsys/pass.c', 'apps/slynxsys/passio.c', 'apps/slynxsys/savedpw.c', 'apps/slynxsys/savedwin.c', 'apps/vault/vault.c', 'apps/vault/import.c', 'apps/slynxsys/guard.c', 'apps/slynxsys/upd.c', 'apps/slynxsys/fw.c', 'apps/slynxsys/webdet.c', 'apps/slynxsys/bt.c', 'apps/slynxsys/pages/hardware.c', 'apps/slynxsys/pages/disks.c', 'apps/slynxsys/dusage.c', 'apps/slynxsys/pages/sensors.c', 'apps/slynxsys/pages/monitor.c', 'apps/slynxsys/pages/tasks.c', 'apps/slynxsys/pages/models.c', 'apps/slynxsys/llama.c', 'apps/slynxsys/remote.c', 'apps/slynxsys/pages/aidefaults.c', 'apps/slynxsys/pages/aihelp.c', 'apps/slynxsys/pages/updates.c', 'apps/slynxsys/pages/firewall.c', 'apps/slynxsys/pages/web.c', 'apps/slynxsys/pages/wireguard.c', 'apps/slynxsys/pages/remote.c', 'apps/slynxsys/pages/docs.c', 'apps/slynxsys/pages/handbook.c', 'apps/slynxsys/browsers.c', 'apps/slynxsys/pages/browsers.c', 'apps/slynxsys/ports.c', 'apps/slynxsys/pages/ports.c', 'apps/slynxsys/pages/ssh.c', 'apps/slynxsys/sshkeygen.c', 'apps/slynxsys/pages/tools.c', 'apps/slynxsys/pages/programs.c', 'apps/slynxsys/pages/defaults.c', 'apps/slynxsys/tools.c', 'apps/slynxsys/gpufit.c', 'apps/slynxsys/aiservers.c', 'apps/slynxsys/tooldlg.c', 'apps/slynxsys/pages/services.c', 'apps/slynxsys/svc.c', 'apps/power/powerconf.c', 'apps/power/battery.c', 'apps/slynxsys/pages/control.c',
   'apps/control/launchers.c', 'apps/bar/layout.c', 'apps/files/trust.c', 'apps/totp/totp.c',
   'apps/bridges/xft.c', 'apps/bridges/fontconfig.c', 'apps/bridges/util.c', 'apps/bridges/theirs.c',
   'apps/bridges/gtk.c', 'apps/bridges/qt.c', 'apps/bridges/icons.c', 'apps/bridges/xsettings.c', 'apps/nav/conf.c',
@@ -160,15 +160,13 @@ millersx_exe = executable('millersx', 'apps/files/main.c', 'apps/files/openwith.
   dependencies : [slynx, dependency('threads'), dependency('libjpeg'), dependency('libwebp'), dependency('libpng'), dependency('libarchive'),
                   dependency('libcrypto'), dependency('dbus-1')], install : true,
   c_args : ['-DSLYNX_BINDIR="' + (get_option('prefix') / get_option('bindir')) + '"'])
-# "Show in folder" for browsers: D-Bus starts millersx --dbus (apps/files/fm1.c)
-configure_file(input : 'data/dbus/org.slynx.miller.FileManager1.service.in', output : 'org.slynx.miller.FileManager1.service',
-  configuration : { 'BINDIR' : get_option('prefix') / get_option('bindir') },
-  install_dir : get_option('datadir') / 'dbus-1' / 'services')
+# "Show in folder" for browsers: D-Bus starts millersx --dbus (apps/files/fm1.c), for whoever chose millerSX for
+# folders (lib/apps.c) and in a slynx session (tools/slynx-session); nothing is installed for everybody
 # the code editor: a folder, tabs, colours by language from the theme (apps/edit)
 slynxedit_exe = executable('slynxedit', 'apps/edit/main.c', dependencies : [slynx], install : true)
 # slynxmail: your mail, simple (apps/mail); Thunderbird's import reads its passwords with slynxsys's reader
 slynxmail_exe = executable('slynxmail', 'apps/mail/main.c', 'apps/mail/imap.c', 'apps/mail/net.c', 'apps/mail/mime.c',
-  'apps/mail/store.c', 'apps/mail/account.c', 'apps/mail/smtp.c', 'apps/mail/compose.c', 'apps/mail/html.c', 'apps/mail/contacts.c', 'apps/mail/tray.c', 'apps/slynxsys/savedpw.c',
+  'apps/mail/store.c', 'apps/mail/account.c', 'apps/mail/smtp.c', 'apps/mail/compose.c', 'apps/mail/html.c', 'apps/mail/contacts.c', 'apps/mail/tray.c', 'apps/mail/ai.c', 'apps/slynxsys/savedpw.c',
   dependencies : [slynx, dependency('threads'), dependency('libssl'), dependency('libcrypto'), dependency('sqlite3'), dependency('dbus-1')],
   install : true)
 slynxview_exe = executable('slynxview', 'apps/view/view.c', dependencies : [slynx, m], install : true)   # pictures (apps/view)
@@ -265,7 +263,7 @@ slynxart_exe = executable('slynxart', 'apps/art/main.c', 'apps/art/job.c', 'apps
   dependencies : [slynx, m], install : true)
 # AIcoveSX: personas and the chat with them, on the model slynxsys runs (apps/aicovesx)
 aicovesx_exe = executable('aicovesx', 'apps/aicovesx/main.c', 'apps/aicovesx/persona.c', 'apps/aicovesx/buf.c', 'apps/aicovesx/stream.c', 'apps/aicovesx/chat.c',
-  'apps/aicovesx/editor.c', 'apps/aicovesx/face.c', 'apps/aicovesx/history.c', 'apps/aicovesx/log.c', 'apps/aicovesx/jobs.c', 'apps/aicovesx/jobwin.c', 'apps/aicovesx/aitools.c', 'apps/art/paint.c', 'apps/art/look.c', 'apps/aicovesx/picwin.c', 'apps/aicovesx/plist.c', 'apps/aicovesx/notice.c', 'apps/aicovesx/md.c', 'apps/aicovesx/voice.c', 'apps/aicovesx/voices.c', 'apps/voice/voiceset.c', 'apps/aicovesx/voicewin.c', 'apps/aicovesx/listen.c', 'apps/aicovesx/longchat.c', 'apps/aicovesx/knowledge.c', 'apps/aicovesx/knowwin.c', 'apps/aicovesx/files.c', 'apps/aicovesx/machines.c', 'apps/aicovesx/writing.c', 'apps/aicovesx/writewin.c', 'apps/aicovesx/never.c', 'apps/aicovesx/persona-settings.c', 'apps/aicovesx/export.c', 'apps/aicovesx/share.c', 'apps/aicovesx/talk.c', 'apps/aicovesx/suggest.c', 'apps/aicovesx/memory.c', 'apps/aicovesx/memwin.c', 'apps/slynxsys/form.c', 'apps/slynxsys/dialog.c', 'apps/slynxsys/llama.c', 'apps/slynxsys/tools.c', 'apps/slynxsys/gpufit.c', 'apps/slynxsys/aiservers.c', 'apps/slynxsys/remote.c',
+  'apps/aicovesx/editor.c', 'apps/aicovesx/face.c', 'apps/aicovesx/history.c', 'apps/aicovesx/log.c', 'apps/aicovesx/jobs.c', 'apps/aicovesx/jobwin.c', 'apps/aicovesx/aitools.c', 'apps/art/paint.c', 'apps/art/look.c', 'apps/aicovesx/picwin.c', 'apps/aicovesx/plist.c', 'apps/aicovesx/notice.c', 'apps/aicovesx/md.c', 'apps/aicovesx/voice.c', 'apps/aicovesx/voices.c', 'apps/voice/voiceset.c', 'apps/aicovesx/voicewin.c', 'apps/aicovesx/listen.c', 'apps/aicovesx/longchat.c', 'apps/aicovesx/knowledge.c', 'apps/aicovesx/knowwin.c', 'apps/aicovesx/files.c', 'apps/aicovesx/mailtool.c', 'apps/aicovesx/machines.c', 'apps/aicovesx/writing.c', 'apps/aicovesx/writewin.c', 'apps/aicovesx/never.c', 'apps/aicovesx/persona-settings.c', 'apps/aicovesx/export.c', 'apps/aicovesx/share.c', 'apps/aicovesx/talk.c', 'apps/aicovesx/suggest.c', 'apps/aicovesx/memory.c', 'apps/aicovesx/memwin.c', 'apps/slynxsys/form.c', 'apps/slynxsys/dialog.c', 'apps/slynxsys/llama.c', 'apps/slynxsys/tools.c', 'apps/slynxsys/gpufit.c', 'apps/slynxsys/aiservers.c', 'apps/slynxsys/remote.c',
   dependencies : [slynx], install : true)
 
 # lesson 1: a window with text in it
@@ -304,7 +302,7 @@ install_data('data/console/us_at.map', install_dir : slynx_data / 'console')
 install_data('data/term-words', install_dir : slynx_data)   # slynxterm's suggestions after your history (apps/term/term.c)
 install_data('data/mime/slynx-voice.xml', install_dir : get_option('datadir') / 'mime' / 'packages')   # *.voice.zip: a slynx voice (slynxvoice)
 install_data('data/llama/common.patch', 'data/llama/s2-pro.patch', install_dir : slynx_data / 'llama')   # llama.cpp's voice knobs (docs: slynxvoice)
-# slynx's own icon theme (docs/icons.md)
+# slynx's own icon theme (tools/icons/draw.py)
 install_subdir('data/icons/slynx', install_dir : get_option('datadir') / 'icons')
 # the programs' icons for other desktops too (XFCE's menu, KDE …): they don't know the slynx icon theme
 # and look in hicolor, the one every icon theme falls back to. Ours colour themselves from the theme
@@ -334,6 +332,7 @@ if keyring
 endif
 
 # the rule, checked: no GNOME, KDE or Wayland library in slynx's own programs (meson test)
+test('Handbook', find_program('tools/handbook'), args : ['check'])
 test('no GNOME, KDE or Wayland', find_program('tools/check-deps'),
   args : [slynx_wm_exe, slynxsys_exe, slynxterm_exe, slynxcontrol_exe, slynxnav_exe, slynxnote_exe, slynx_keyring_exe, slynx_power_exe, slynxlock_exe, slynxbar_exe, slynxhandle_exe, slynxsvg_exe,
           millersx_exe, slynxedit_exe, slynxshot_exe, slynxview_exe, slynxtraffic_exe, aicovesx_exe, slynx_roothelper_exe, slynx_guardd_exe,
@@ -346,9 +345,5 @@ install_data('data/logo/slynx-logo.svg', 'data/logo/slynx-logo-wide.svg', instal
 
 subdir('po')                            # the translations
 
-# the user documentation slynxsys shows (Documentation): in English only
-DOCS = ['start.md', 'keys.md', 'programs.md', 'slynxsys.md', 'themes.md']
-foreach d : DOCS
-  install_data('data/doc' / d, install_dir : get_option('datadir') / 'slynx' / 'doc')
-endforeach
-install_data('data/doc/credits.md', install_dir : get_option('datadir') / 'slynx' / 'doc')   # licences
+# the Handbook slynxsys shows (Documentation), a text file a page: in English only
+install_subdir('handbook', install_dir : get_option('datadir') / 'slynx')

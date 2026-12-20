@@ -104,7 +104,7 @@ static void gone(SysDialog *d, void *data)
 static void on_close(SxWidget *w, void *data)
 {
     (void) w;
-    sys_dialog_close(data);
+    sys_dialog_leave(data);
 }
 
 /* ---- cable, Wi-Fi: the address ---- */
@@ -118,6 +118,7 @@ static void ip4_load(ConnDlg *cd)
     sx_entry_set(cd->gw, ip.gateway);
     sx_entry_set(cd->dns, ip.dns);
     form_show_group(sys_dialog_form(cd->d), G_FIXED, ip.manual);
+    sys_dialog_asks(cd->d, NULL);       /* as it is now: what comes is a change */
 }
 
 static void on_method(SxWidget *w, void *data)
@@ -305,6 +306,7 @@ static void vpn_load(ConnDlg *cd)
     sx_check_set(cd->own, cd->v.own_only);
     vpn_text(cd);
     cd->syncing = 0;
+    sys_dialog_asks(cd->d, NULL);
 }
 
 static void vpn_save(ConnDlg *cd)

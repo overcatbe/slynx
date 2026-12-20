@@ -26,8 +26,9 @@ typedef struct {
 
 /* ---- the machine asked (slynxsys --ai …) ---- */
 char *remote_info_json(void);                               /* what this machine has, malloc'd */
-int remote_local_start(const char *id, int idle, char *msg, int len);   /* 1 started */
+int remote_local_start(const char *id, int idle, char *msg, int len);   /* 1 started, -1 another one is busy there */
 int remote_local_stop(const char *id, char *msg, int len);
+int remote_local_used(const char *id);      /* it's in use: its idle time anew; 0 no such one */
 
 /* ---- the asking machine ---- */
 int remote_machines(char (*hosts)[64], int max);            /* ai machines = box, laptop, … */
@@ -42,7 +43,9 @@ int remote_store(const char *host, int code, const char *out);     /* 1: it answ
 int remote_available(const char *host);                     /* it answered the last time it was asked */
 /* started there, the tunnel here on its port (whatever runs on that port here stopped first); 1 done */
 int remote_start(const RemoteItem *it, char *msg, int len);
+int remote_answers(int local);              /* 1: the server behind the tunnel on that port is there (ssh takes every connection) */
 int remote_stop_port(int port, char *msg, int len);         /* the tunnel on that port and its server there */
+int remote_leave_port(int port, char *msg, int len);        /* the same, but a server in somebody else's answer runs on */
 /* the tunnel on that port: whose (host, id into them); its pid, 0 none */
 pid_t remote_tunnel(int port, char *host, size_t hn, char *id, size_t in);
 

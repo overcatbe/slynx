@@ -16,6 +16,7 @@
 #include <X11/keysym.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define MAX_BUTTONS 8
 
@@ -32,6 +33,9 @@ typedef struct {
     SxSuggest *suggest;                 /* SxAskOpts.suggest: freed with the question */
     void (*plain)(int button, void *data);
     void (*with_text)(int button, const char *text, void *data);
+    SxWidget *box;                      /* a text too long for the screen: in here, it scrolls */
+    int calm;                           /* keys don't count yet (SxAskOpts.calm) */
+    long long quiet_since;
 } Ask;
 
 static void done(Ask *q, int button)
@@ -78,10 +82,24 @@ static void clicked(SxWidget *w, void *data)
             done(q, i);
 }
 
+static long long now_ms(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (long long) t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
 static int key(SxWindow *w, KeySym ks, unsigned state, void *data)
 {
     (void) w; (void) state;
     Ask *q = data;
+    if (q->calm) {                      /* meant for what was being typed, not for this */
+        long long now = now_ms(), was = q->quiet_since;
+        q->quiet_since = now;
+        if (now - was < 800)
+            return 1;
+        q->calm = 0;
+    }
     if (q->suggest && sx_suggest_key(q->suggest, ks))
         return 1;                       /* ↓ ↑ Enter Escape for the list under the field */
     if (ks == XK_Escape) {
@@ -104,8 +122,9 @@ static void layout(SxWindow *w, void *data)
         return;
     SxApp *a = w->app;
     int pad = sx_px(a, 16), ch = sx_control_height(a), x = w->w - pad, y = pad;
-    int ph = q->entry || q->check ? sx_para_height(q->para, w->w - 2 * pad) : w->h - 3 * pad - ch;
-    sx_widget_place(q->para, pad, y, w->w - 2 * pad, ph);
+    int ph = (q->entry || q->check) && !q->box ? sx_para_height(q->para, w->w - 2 * pad)
+             : w->h - 3 * pad - ch - (q->entry ? ch + pad / 2 : 0) - (q->check ? sx_px(a, 36) : 0);
+    sx_widget_place(q->box ? q->box : q->para, pad, y, w->w - 2 * pad, ph);
     y += ph + pad / 2;
     if (q->entry) {
         int eye = q->eye ? ch + sx_px(a, 6) : 0;
@@ -170,6 +189,7 @@ SxWindow *sx_ask_full(SxApp *app, SxWindow *parent, const char *title, const cha
     }
     /* said before it shows, so the window manager knows it at once: a dialog, the program can't go
      * on without it (over its window, or over everything when it has none), and whose it is */
+    q->win->asks_over = parent;
     if (parent)
         XSetTransientForHint(app->dpy, q->win->win, parent->win);
     Atom dialog = XInternAtom(app->dpy, "_NET_WM_WINDOW_TYPE_DIALOG", False);
@@ -220,10 +240,27 @@ SxWindow *sx_ask_full(SxApp *app, SxWindow *parent, const char *title, const cha
         int pad = sx_px(app, 16), ch = sx_control_height(app), wpx = sx_px(app, w);
         int need = pad + sx_para_height(q->para, wpx - 2 * pad) + pad / 2 + (q->entry ? ch + pad / 2 : 0) +
                    (q->check ? sx_px(app, 36) : 0) + ch + pad;
+        int mx, my, mw, mh, tall = 0;
+        sx_pointer_monitor(app, &mx, &my, &mw, &mh);
+        if (need > mh * 7 / 10) {           /* taller than the screen: all of it in a box that scrolls, never cut off */
+            need = mh * 7 / 10;
+            if (wpx < sx_px(app, 760) && mw > sx_px(app, 800))
+                wpx = sx_px(app, 760);
+            q->win->w = wpx;
+            q->box = sx_textbox_new(q->win, text, 10);
+            sx_textbox_wrap(q->box, 1);
+            sx_textbox_readonly(q->box, 1);
+            sx_widget_show(q->para, 0);
+            tall = 1;
+        }
         if (need > sx_px(app, h)) {
             XSizeHints hints = { .flags = PMinSize, .min_width = sx_px(app, 320), .min_height = need };
             XSetWMNormalHints(app->dpy, q->win->win, &hints);
-            XResizeWindow(app->dpy, q->win->win, (unsigned) wpx, (unsigned) need);
+            if (tall)                       /* placed as a small one a moment ago: its buttons would be off the screen */
+                XMoveResizeWindow(app->dpy, q->win->win, mx + (mw - wpx) / 2, my + (mh - need) / 2, (unsigned) wpx,
+                                  (unsigned) need);
+            else
+                XResizeWindow(app->dpy, q->win->win, (unsigned) wpx, (unsigned) need);
             q->win->h = need;
         }
     }
@@ -231,7 +268,9 @@ SxWindow *sx_ask_full(SxApp *app, SxWindow *parent, const char *title, const cha
     q->win->on_destroy = gone;
     q->win->layout = layout;
     sx_window_relayout(q->win);
-    sx_window_focus(q->win, q->entry ? q->entry : o->danger ? q->btn[0] : q->btn[q->n - 1]);
+    sx_window_focus(q->win, q->entry ? q->entry : o->danger || o->calm ? q->btn[0] : q->btn[q->n - 1]);
+    q->calm = o->calm;
+    q->quiet_since = now_ms();
     return q->win;
 }
 

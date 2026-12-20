@@ -29,11 +29,22 @@ void cal_dir(char *out, size_t n)
         snprintf(out, n, "%s/.local/share/slynx/calendar", h ? h : "");
 }
 
-static char *read_all(const char *path)
+static void stamp_of(const struct stat *st, long long out[3])
+{
+    out[0] = (long long) st->st_ino;
+    out[1] = (long long) st->st_size;
+    out[2] = (long long) st->st_mtim.tv_sec * 1000000000LL + st->st_mtim.tv_nsec;
+}
+
+/* all of it or nothing: half a list would be saved as the whole one later */
+static char *read_all(const char *path, long long stamp[3])
 {
     FILE *f = fopen(path, "re");
     if (!f)
         return NULL;
+    struct stat st;
+    if (fstat(fileno(f), &st) == 0)
+        stamp_of(&st, stamp);
     size_t cap = 65536, n = 0;
     char *s = malloc(cap);
     while (s) {
@@ -42,9 +53,7 @@ static char *read_all(const char *path)
         if (r == 0)
             break;
         if (n + 1 >= cap) {
-            if (cap >= (size_t) 64 << 20)   /* 64 MB: not a list of dates */
-                break;
-            char *m = realloc(s, cap *= 2);
+            char *m = cap < (size_t) 64 << 20 ? realloc(s, cap *= 2) : NULL;    /* 64 MB: not a list of dates */
             if (!m) {
                 free(s);
                 s = NULL;
@@ -52,6 +61,10 @@ static char *read_all(const char *path)
             }
             s = m;
         }
+    }
+    if (s && ferror(f)) {
+        free(s);
+        s = NULL;
     }
     fclose(f);
     if (s)
@@ -159,8 +172,16 @@ void cal_next_colour(int i, char out[8])
         snprintf(out, 8, "%s", acc);
 }
 
+static char UNREAD[256];
+
+const char *cal_unread(void)
+{
+    return UNREAD;
+}
+
 int cal_load(CalList **out)
 {
+    *UNREAD = 0;
     char dir[1024];
     cal_dir(dir, sizeof dir);
     *out = NULL;
@@ -182,9 +203,12 @@ int cal_load(CalList **out)
         memset(c, 0, sizeof *c);
         if ((size_t) snprintf(c->path, sizeof c->path, "%s/%s", dir, de->d_name) >= sizeof c->path)
             continue;                       /* a path that doesn't fit: left out, never a cut one */
-        char *text = read_all(c->path);
-        if (!text)
+        char *text = read_all(c->path, c->stamp);
+        if (!text) {
+            if (access(c->path, F_OK) == 0 || errno != ENOENT)      /* there, but not readable: said (not just gone) */
+                snprintf(UNREAD, sizeof UNREAD, "%.250s", de->d_name);
             continue;
+        }
         ics_read(text, c);
         free(text);
         if (!*c->name)                      /* no name inside: the file's */
@@ -218,10 +242,29 @@ void cal_free(CalList *l, int n)
     free(l);
 }
 
+int cal_stale(const CalList *l)
+{
+    struct stat st;
+    long long now[3] = { -1, -1, -1 };
+    if (!l->stamp[0])
+        return 0;
+    if (stat(l->path, &st) == 0)
+        stamp_of(&st, now);
+    return memcmp(now, l->stamp, sizeof now) != 0;
+}
+
+const char *cal_why(int err)
+{
+    return err == ESTALE ? _("This list was changed by another program and read anew. Please do it again.")
+                         : strerror(err);
+}
+
 int cal_save(const CalList *l)
 {
     if (l->readonly)                        /* the contact book's: slynxmail writes those */
         return EROFS;
+    if (cal_stale(l))                       /* a sync program wrote it meanwhile: its dates stay */
+        return ESTALE;
     char *text = ics_write(l);
     if (!text)
         return ENOMEM;

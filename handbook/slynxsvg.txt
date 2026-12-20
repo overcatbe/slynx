@@ -1,0 +1,47 @@
+name: slynxsvg
+what: the icon editor
+
+Editor for simple SVG drawings, such as icons or logos: shapes made of points, straight lines & Bézier
+curves, filled, outlined or both. No text, no layers. Drawn in the colours of the theme.
+
+== Start
+
+cmd: slynxsvg | new drawing, 32 × 32
+cmd: slynxsvg file.svg | open the file; an SVG can also be dropped on the window
+
+== Mouse
+
+key: Click on empty space | set a point
+key: Click on a line | insert a point
+key: Click on a point | select it; Shift adds or removes one
+key: Drag a point | move it with all selected points
+key: Drag on empty space | select the points in a frame; Shift adds them
+key: Drag a handle | bend the curve
+
+== Keys
+
+key: M | merge the selected points
+key: B | curve or straight line
+key: C | close or open the path
+key: N | the next click starts a new shape
+key: F, O | fill, outline
+key: G | grid: halves, whole units, free
+key: Delete, Backspace | delete the selected points
+key: Ctrl+A, Esc | select all, none
+key: Ctrl+Z | undo
+key: Ctrl+Y, Ctrl+Shift+Z | redo
+key: Ctrl+N, Ctrl+O | new, open
+key: Ctrl+S, Ctrl+Shift+S | save, save as
+key: Ctrl+W, Ctrl+Q | close
+
+New, Open, a dropped file & closing ask if there are unsaved changes. The line at the bottom shows (changed).
+
+== SVG support
+
+Read: path, rect, circle, ellipse, line, polyline, polygon, with their transforms. Text, pictures, copies of
+shapes (use), masks, effects, patterns, animations can't be drawn. Written: one path per shape, in the colours of
+the theme.
+
+Before the first save over a file that contains such elements or colours of its own, slynxsvg lists what would be
+lost: Cancel, Save as…, Save anyway. Save as… asks before it replaces an existing file. Compressed files (.svgz)
+aren't opened.

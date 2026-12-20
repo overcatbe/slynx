@@ -77,14 +77,34 @@ CalList *cal_lists(int *n)
     return Y.L;
 }
 
-int cal_find(const char *uid, int *list)
+CalKey cal_key(int list, const CalEvent *e)
 {
-    for (int i = 0; i < Y.n; i++)
-        for (int k = 0; k < Y.L[i].n; k++)
-            if (!strcmp(Y.L[i].ev[k].uid, uid)) {
-                *list = i;
-                return k;
-            }
+    CalKey k = { .from = e->start };
+    snprintf(k.list, sizeof k.list, "%s", list >= 0 && list < Y.n ? Y.L[list].path : "");
+    snprintf(k.uid, sizeof k.uid, "%s", e->uid ? e->uid : "");
+    ics_recurrence(e, k.rid, sizeof k.rid);
+    return k;
+}
+
+int cal_find(const CalKey *key, int *list)
+{
+    for (int i = 0; i < Y.n; i++) {
+        if (strcmp(Y.L[i].path, key->list))
+            continue;
+        int found = -1;
+        for (int k = 0; k < Y.L[i].n; k++) {
+            CalKey o = cal_key(i, &Y.L[i].ev[k]);
+            if (strcmp(o.uid, key->uid) || strcmp(o.rid, key->rid))
+                continue;
+            if (found < 0 || o.from == key->from)
+                found = k;
+            if (o.from == key->from)
+                break;
+        }
+        if (found >= 0)
+            *list = i;
+        return found;
+    }
     return -1;
 }
 
@@ -159,6 +179,15 @@ static void marks_make(void)
 
 static void listwin_fill(void);
 
+static void say_unread(void)                /* a list that's there and can't be read: never just missing */
+{
+    if (!*cal_unread())
+        return;
+    char t[400];
+    snprintf(t, sizeof t, _("Couldn't read this list: %s"), cal_unread());
+    cal_say(t);
+}
+
 static void reload(void)
 {
     colours_free();
@@ -170,6 +199,7 @@ static void reload(void)
     sx_widget_redraw(&Y.grid->base);
     day_show();
     listwin_fill();
+    say_unread();
     if (Y.win)
         sx_window_relayout(Y.win);
 }
@@ -762,7 +792,8 @@ static void edit_row(int row)
     if (row < 0 || row >= Y.n_hits)
         return;
     Hit h = Y.hits[row];
-    edit_open(Y.a, Y.win, h.list, Y.L[h.list].ev[h.ev].uid, Y.pick);
+    CalKey key = cal_key(h.list, &Y.L[h.list].ev[h.ev]);
+    edit_open(Y.a, Y.win, h.list, &key, Y.pick);
 }
 
 static void on_edit(SxWidget *w, void *d)
@@ -777,33 +808,27 @@ static void on_row_activate(SxWidget *w, int row, void *d)
     edit_row(row);
 }
 
-static char DEL_UID[256];
+static CalKey DEL_KEY;
 static long DEL_DAY;
 
 static void delete_answer(int button, void *d)
 {
     (void) d;
-    int list, k = cal_find(DEL_UID, &list);
+    int list, k = cal_find(&DEL_KEY, &list);
     if (k < 0 || button <= 0)
         return;
     CalList *l = &Y.L[list];
     CalEvent *e = &l->ev[k];
     int repeats = e->freq && !e->odd;
     if (repeats && button == 2) {           /* this day only: left out from now on */
-        long *x = realloc(e->ex, sizeof *x * (size_t) (e->n_ex + 1));
-        if (!x)
-            return;
-        e->ex = x, e->ex[e->n_ex++] = DEL_DAY;
-        e->touched = 1;
+        ics_leave_day(e, DEL_DAY);
     } else {                                /* all of it */
-        cal_event_free(e);
-        memmove(e, e + 1, sizeof *e * (size_t) (l->n - k - 1));
-        l->n--;
+        ics_remove(l, k);
     }
     int err = cal_save(l);
     if (err) {
         char t[300];
-        snprintf(t, sizeof t, _("Couldn't save “%s”: %s"), l->name, strerror(err));
+        snprintf(t, sizeof t, _("Couldn't save “%s”: %s"), l->name, cal_why(err));
         reload();
         cal_say(t);
         return;
@@ -822,7 +847,7 @@ static void on_delete(SxWidget *w, void *d)
         return;
     }
     const CalEvent *e = &Y.L[Y.hits[row].list].ev[Y.hits[row].ev];
-    snprintf(DEL_UID, sizeof DEL_UID, "%s", e->uid);
+    DEL_KEY = cal_key(Y.hits[row].list, e);
     DEL_DAY = Y.hits[row].first;
     char q[600];
     if (e->freq && !e->odd) {
@@ -869,7 +894,7 @@ static void on_row_menu(SxWidget *w, int row, void *d)
 static void say_err(const char *what, int err)
 {
     char t[400];
-    snprintf(t, sizeof t, "%s: %s", what, strerror(err));
+    snprintf(t, sizeof t, "%s: %s", what, cal_why(err));
     cal_say(t);
 }
 
@@ -914,9 +939,9 @@ static void rename_answer(int button, const char *text, void *d)
         return;
     snprintf(Y.L[li].name, sizeof Y.L[li].name, "%s", text);
     int err = cal_save(&Y.L[li]);
+    reload();
     if (err)
         say_err(_("Couldn't save the list"), err);
-    reload();
 }
 
 static void colour_picked(const char *hex, void *d)
@@ -933,9 +958,9 @@ static void colour_picked(const char *hex, void *d)
         return;
     }
     int err = cal_save(&Y.L[li]);
+    reload();
     if (err)
         say_err(_("Couldn't save the list"), err);
-    reload();
 }
 
 static void export_chosen(SxApp *a, int code, const char *out, void *d)
@@ -949,6 +974,7 @@ static void export_chosen(SxApp *a, int code, const char *out, void *d)
         return;
     CalList copy = Y.L[li];                 /* the same dates, another file */
     copy.readonly = 0;                      /* the contact book's birthdays may go out as .ics too */
+    copy.stamp[0] = 0;                      /* (millerSX asked when there's one of that name) */
     if ((size_t) snprintf(copy.path, sizeof copy.path, "%s", p) >= sizeof copy.path)
         return;
     int err = cal_save(&copy);
@@ -983,7 +1009,7 @@ static struct {
     SxWindow *win;
     char path[1024];                        /* which list: its file (indices change on reload) */
     SxWidget *search, *rows, *b_add, *b_edit, *b_del, *count;
-    char (*uid)[256];                       /* each row's date */
+    CalKey *key;                            /* each row's date */
     int n;
 } LW;
 
@@ -1030,11 +1056,11 @@ static void listwin_fill(void)
         if (!*q || sx_fold_contains(l->ev[k].title, q) || (l->ev[k].note && sx_fold_contains(l->ev[k].note, q)))
             ev[n++] = &l->ev[k];
     qsort(ev, (size_t) n, sizeof *ev, by_start);
-    free(LW.uid);
-    LW.uid = calloc((size_t) n + 1, sizeof *LW.uid);
+    free(LW.key);
+    LW.key = calloc((size_t) n + 1, sizeof *LW.key);
     char **rows = calloc((size_t) n + 1, sizeof *rows);
     static const char *const REP[] = { "", N_("every day"), N_("every week"), N_("every month"), N_("every year") };
-    for (int i = 0; rows && LW.uid && i < n; i++) {
+    for (int i = 0; rows && LW.key && i < n; i++) {
         const CalEvent *e = ev[i];
         char when[160], a[64], b[64], times[32] = "";
         day_short(e->start, a, sizeof a);
@@ -1053,7 +1079,7 @@ static void listwin_fill(void)
                  e->freq > 0 && e->freq <= REP_YEARLY ? "  · " : "",
                  e->freq > 0 && e->freq <= REP_YEARLY ? _(REP[e->freq]) : "");
         rows[i] = strdup(line);
-        snprintf(LW.uid[i], sizeof LW.uid[i], "%s", e->uid ? e->uid : "");
+        LW.key[i] = cal_key(li, e);
     }
     LW.n = n;
     int keep = sx_list_get(LW.rows);
@@ -1088,7 +1114,7 @@ static void lw_edit_row(int row)
 {
     int li = listwin_list();
     if (li >= 0 && row >= 0 && row < LW.n)
-        edit_open(Y.a, LW.win, li, LW.uid[row], 0);
+        edit_open(Y.a, LW.win, li, &LW.key[row], 0);
 }
 
 static void lw_edit(SxWidget *w, void *d)
@@ -1107,14 +1133,14 @@ static void lw_delete(SxWidget *w, void *d)
 {
     (void) w, (void) d;
     int row = sx_list_get(LW.rows), li, k;
-    if (row < 0 || row >= LW.n || (k = cal_find(LW.uid[row], &li)) < 0)
+    if (row < 0 || row >= LW.n || (k = cal_find(&LW.key[row], &li)) < 0)
         return;
     if (Y.L[li].readonly) {
         cal_say(_("Birthdays from the contact book: change them in slynxmail → Contacts."));
         return;
     }
     const CalEvent *e = &Y.L[li].ev[k];
-    snprintf(DEL_UID, sizeof DEL_UID, "%s", e->uid);
+    DEL_KEY = cal_key(li, e);
     DEL_DAY = e->start;
     char q[600];                            /* here: the whole date, every time it repeats too */
     snprintf(q, sizeof q, e->freq && !e->odd ? _("Delete “%s”, every time it repeats?") : _("Delete “%s”?"),
@@ -1159,8 +1185,8 @@ static void lw_gone(SxWindow *w, void *d)
     (void) w, (void) d;
     LW.win = NULL;
     LW.search = LW.rows = LW.b_add = LW.b_edit = LW.b_del = LW.count = NULL;   /* gone with it */
-    free(LW.uid);
-    LW.uid = NULL, LW.n = 0;
+    free(LW.key);
+    LW.key = NULL, LW.n = 0;
 }
 
 static void listwin_open(int li)
@@ -1277,6 +1303,11 @@ static void import_answer(int button, void *d)
     fclose(f);
     if (!text)
         return;
+    if (n < (size_t) st.st_size) {          /* half a file: not imported as if it were all */
+        free(text);
+        say_err(_("Couldn't read the file"), EIO);
+        return;
+    }
     text[n] = 0;
     CalList in = { 0 };
     ics_read(text, &in);
@@ -1301,6 +1332,7 @@ static void import_answer(int button, void *d)
     snprintf(keep_col, sizeof keep_col, "%s", *in.colour ? in.colour : l->colour);
     free(l->ev);
     free(l->head);
+    memcpy(in.stamp, l->stamp, sizeof in.stamp);
     *l = in;
     snprintf(l->path, sizeof l->path, "%s", keep_path);
     snprintf(l->name, sizeof l->name, "%s", keep_name);
@@ -1308,7 +1340,7 @@ static void import_answer(int button, void *d)
     int err = cal_save(l);
     char t[400];
     if (err)
-        snprintf(t, sizeof t, _("Couldn't save “%s”: %s"), keep_name, strerror(err));
+        snprintf(t, sizeof t, _("Couldn't save “%s”: %s"), keep_name, cal_why(err));
     else
         snprintf(t, sizeof t, ngettext("“%s”: %d date imported.", "“%s”: %d dates imported.", (unsigned long) in.n),
                  keep_name, in.n);
@@ -1533,6 +1565,7 @@ int year_main(SxApp *a, const char *import_path)
     Y.n = cal_load(&Y.L);
     colours_make();
     set_year(Y.year);
+    say_unread();
     sx_window_relayout(Y.win);
     sx_window_focus(Y.win, &Y.grid->base);
     sx_one_listen(Y.a, "slynxcal", asked);

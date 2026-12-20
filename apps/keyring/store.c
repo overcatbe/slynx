@@ -427,6 +427,15 @@ static int valid_name(const char *name)
     return 1;
 }
 
+int kr_there(const char *name)
+{
+    char fname[80], p[1200];
+    struct stat st;
+    snprintf(fname, sizeof fname, "%.63s.kr", name);
+    file_path(fname, p, sizeof p);
+    return lstat(p, &st) == 0 || errno != ENOENT;   /* can't be looked at: rather there than not */
+}
+
 int kr_save(const KrCollection *c)
 {
     if (!MASTER || !valid_name(c->name))
@@ -544,7 +553,7 @@ int kr_remove(const char *name)
     char fname[80], p[1200];
     snprintf(fname, sizeof fname, "%s.kr", name);
     file_path(fname, p, sizeof p);
-    return unlink(p) == 0;
+    return unlink(p) == 0 || errno == ENOENT;
 }
 
 /* ---- items ---- */

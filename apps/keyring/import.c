@@ -344,7 +344,13 @@ int kr_import(const char *unused)
             continue;
         }
         KrCollection c;
-        if (!kr_load(name, &c)) {               /* new to us */
+        if (!kr_load(name, &c)) {
+            if (kr_there(name)) {               /* ours, but unreadable: never written over */
+                fprintf(stderr, "  %s: ours can't be read, left as it is (nothing imported into it)\n", name);
+                failed++;
+                continue;
+            }
+            /* new to us */
             memset(&c, 0, sizeof c);
             snprintf(c.name, sizeof c.name, "%s", name);
             c.label = str_prop(colls[ci], "org.freedesktop.Secret.Collection", "Label");

@@ -1,23 +1,12 @@
-slynx (0.4.5) unstable; urgency=medium
+slynx (0.4.9) unstable; urgency=medium
 
-  * The persona paints (make_picture), memories reach it, answer again keeps the answer before. More in docs/changes.md.
-
- -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Sun, 20 Dec 2026 04:49:31 +0200
-
-slynx (0.4.4.4) unstable; urgency=medium
-
-  * slynxterm: the cursor stays in sight when scrolled back, and keeps its shape without the keyboard.
-
- -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Sun, 20 Dec 2026 02:10:25 +0200
-
-slynx (0.4.4) unstable; urgency=medium
-
+  * The Handbook: every program, setting and key, with a search.
   * slynxart: pictures with your own AI, and looks for the personas.
-  * AIcoveSX: modes, several prompts for one persona.
+  * AIcoveSX: the persona paints, modes, every answer keeps its own chat.
   * Other desktops get their own colours and fonts back at logout.
-  * The slynx keyring is never switched on by itself.
+  * Windows with something unsaved ask before they close. More in docs/changes.md.
 
- -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Sun, 20 Dec 2026 01:54:19 +0200
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Sun, 20 Dec 2026 16:12:52 +0200
 
 slynx (0.4.3.1) unstable; urgency=medium
 

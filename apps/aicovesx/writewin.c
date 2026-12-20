@@ -5,7 +5,7 @@
  * type is written to its file within a minute, and when you leave the chapter, the project or the
  * window, or press Ctrl+S; with "Keep versions" on, leaving makes a git commit of what changed.
  * Import takes pasted text or a file (HTML, PDF, Markdown, text) and splits it into chapters.
- * Not yet: the talk with a persona, suggestions, review, story memory, export. */
+ * The talk with a persona: talk.c; its suggestions: suggest.c; export: export.c. Not yet: Review. */
 #define _GNU_SOURCE
 #include "writewin.h"
 #include "writing.h"
@@ -40,6 +40,7 @@ static struct {
     int n_sug, cur_sug, sug_decided, sug_timer;
     char file[16];                  /* the chapter in the editor ("" none) */
     char *saved_text;               /* its text as in the file */
+    int save_err;                   /* why the last save didn't work (errno) */
     int uncommitted, loading, save_timer, count_timer, total;
     char **labels;
     int nlabels;
@@ -239,8 +240,10 @@ static void show_status(const char *note)
 }
 
 /* ---- saving ---- */
-/* The editor's text into its file (no commit). */
-static void save(void)
+static void save_due(SxApp *app, void *d);
+
+/* The editor's text into its file (no commit). 0: it couldn't be written, what was typed is only here */
+static int save(void)
 {
     if (W.save_timer) {
         sx_after_cancel(W.app, W.save_timer);
@@ -248,7 +251,7 @@ static void save(void)
     }
     WrProject *p = project();
     if (!p || !*W.file)
-        return;
+        return 1;
     char *text = file_text();
     if (text && (!W.saved_text || strcmp(text, W.saved_text))) {
         int err = wr_save_chapter(p, W.file, text);
@@ -257,7 +260,9 @@ static void save(void)
             snprintf(m, sizeof m, _("The chapter could not be saved: %s"), strerror(err));
             show_status(m);
             free(text);
-            return;
+            W.save_timer = sx_after(W.app, SAVE_EVERY, save_due, NULL);     /* tried again by itself */
+            W.save_err = err;
+            return 0;
         }
         W.total += wr_words(wr_body_of(text)) - wr_words(wr_body_of(W.saved_text ? W.saved_text : ""));
         free(W.saved_text);
@@ -271,6 +276,7 @@ static void save(void)
     sug_save(p, W.file, W.saved_text ? W.saved_text : "", s, n);
     sug_free(s, n);
     show_status(NULL);
+    return 1;
 }
 
 static void say_error(char *error)
@@ -281,10 +287,11 @@ static void say_error(char *error)
 }
 
 /* Save, and with git on make the commit for what was done. Called when leaving a chapter, the
- * project or the window, and by Ctrl+S. */
-static void leave(const char *note)
+ * project or the window, and by Ctrl+S. 0: not saved, so stay */
+static int leave(const char *note)
 {
-    save();
+    if (!save())
+        return 0;
     WrProject *p = project();
     if (p && W.uncommitted) {
         char title[300];
@@ -294,6 +301,7 @@ static void leave(const char *note)
     }
     if (note)
         show_status(note);
+    return 1;
 }
 
 /* ---- the chapters ---- */
@@ -570,6 +578,19 @@ static void open_chapter(int row)
         sug_bar();
     } else {
         snprintf(W.file, sizeof W.file, "%s", p->ch[row].file);
+        if (!wr_chapter_there(p, W.file)) {     /* there, but unreadable: not shown as empty, or that is saved over it */
+            char m[300];
+            snprintf(m, sizeof m, _("Can't read %s."), W.file);
+            *W.file = 0;
+            sx_textbox_set(W.editor, "");
+            W.n_sug = 0;
+            sug_bar();
+            sx_widget_disable(W.editor, 1);
+            W.loading = 0;
+            show_status(NULL);
+            sx_label_set(W.status, m);
+            return;
+        }
         W.saved_text = wr_chapter(p, W.file);
         gone = lay_in_saved(p, W.file, W.saved_text ? W.saved_text : "");   /* its changes waiting */
         sx_button_set_text(W.done, p->ch[row].done ? _("Back to draft") : _("Done"));
@@ -683,7 +704,12 @@ static void picked_chapter(SxWidget *w, void *d)
     WrProject *p = project();
     if (!p || row < 0 || row >= p->n || !strcmp(p->ch[row].file, W.file))
         return;
-    leave(NULL);
+    if (!leave(NULL)) {                 /* not saved: this one stays open, and picked */
+        for (int i = 0; i < p->n; i++)
+            if (!strcmp(p->ch[i].file, W.file))
+                sx_list_set(W.list, i);
+        return;
+    }
     open_chapter(row);
 }
 
@@ -707,9 +733,8 @@ static void new_chapter(SxWidget *w, void *d)
     (void) w;
     (void) d;
     WrProject *p = project();
-    if (!p)
+    if (!p || !leave(NULL))
         return;
-    leave(NULL);
     char value[64];
     snprintf(value, sizeof value, _("Chapter %d"), p->n + 1);
     static const char *const B[] = { N_("Cancel"), N_("Add") };
@@ -723,9 +748,8 @@ static void delete_answer(int button, const char *text, int ticked, void *d)
     (void) ticked;
     (void) d;
     WrProject *p = project();
-    if (button != 1 || !p || !*W.file)
+    if (button != 1 || !p || !*W.file || !save())
         return;
-    save();
     char title[300], *now = file_text();
     wr_title_of(now ? now : "", W.file, title, sizeof title);
     free(now);
@@ -758,9 +782,8 @@ static void delete_chapter(SxWidget *w, void *d)
 static void move(int step)
 {
     WrProject *p = project();
-    if (!p || !*W.file)
+    if (!p || !*W.file || !save())
         return;
-    save();
     char keep[16];
     snprintf(keep, sizeof keep, "%s", W.file);
     wr_move_chapter(p, keep, step);
@@ -777,9 +800,8 @@ static void done_clicked(SxWidget *w, void *d)
     (void) w;
     (void) d;
     WrProject *p = project();
-    if (!p || !*W.file)
+    if (!p || !*W.file || !save())
         return;
-    save();
     int done = 0;
     for (int i = 0; i < p->n; i++)
         if (!strcmp(p->ch[i].file, W.file))
@@ -795,7 +817,10 @@ static void fill_projects(const char *select);
 
 static void pick_project(int i)
 {
-    leave(NULL);
+    if (!leave(NULL)) {
+        sx_dropdown_set(W.projects, W.cur);
+        return;
+    }
     W.cur = i;
     *W.file = 0;
     WrProject *p = project();
@@ -827,7 +852,8 @@ static void fill_projects(const char *select)
         snprintf(keep, sizeof keep, "%s", select);
     else if (project())
         snprintf(keep, sizeof keep, "%s", project()->id);
-    leave(NULL);
+    if (!leave(NULL))
+        return;
     wr_free_all(W.pr, W.np);
     W.np = wr_load_all(&W.pr);
     const char **names = calloc((size_t) (W.np ? W.np : 1), sizeof *names);
@@ -932,7 +958,7 @@ static void export_chosen(SxApp *app, int code, const char *out, void *data)
     const char *end = EX_ENDS[X.kind_v];
     size_t l = strlen(path), e = strlen(end);
     if (l < e || strcasecmp(path + l - e, end))
-        strncat(path, end, sizeof path - l - 1);
+        sx_add_ending(path, sizeof path, end);
     int n = ex_export(p, X.kind_v, path, p->author, X.only_v, why, sizeof why);
     if (n < 0)
         snprintf(m, sizeof m, _("Could not write %s: %s"), path, why);
@@ -1049,11 +1075,11 @@ static void menu_pick(SxMenu *m, int item, void *d)
         const char *b[2] = { _(B[0]), _(B[1]) };
         sx_ask_text(W.app, W.win, _("New project"), _("Title:"), "", -1, b, 2, new_project_answer, NULL);
     } else if (item == 1) {
-        leave(NULL);
-        import_window();
+        if (leave(NULL))
+            import_window();
     } else if (item == 2 && p) {
-        leave(NULL);
-        export_window();
+        if (leave(NULL))
+            export_window();
     } else if (item == 3 && p) {
         static const char *const B[] = { N_("Cancel"), N_("Rename") };
         const char *b[2] = { _(B[0]), _(B[1]) };
@@ -1533,15 +1559,35 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
     return talk_key(ks, state);
 }
 
-static void closing(SxWindow *w, void *d)
+static void close_it(void)
 {
-    (void) d;
-    leave(NULL);                    /* what was typed, kept and committed */
     talk_close();
     memtab_close();
     if (I.win)
         sx_window_close(I.win);
-    sx_window_close(w);
+    sx_window_close(W.win);
+}
+
+static void close_answer(int button, const char *text, int ticked, void *d)
+{
+    (void) text, (void) ticked, (void) d;
+    if (button == 1 && W.win)
+        close_it();
+}
+
+static void closing(SxWindow *w, void *d)
+{
+    (void) d;
+    if (!leave(NULL)) {             /* what was typed, kept and committed; not possible: asked */
+        char why[300], text[500];
+        snprintf(why, sizeof why, _("The chapter could not be saved: %s"), strerror(W.save_err));
+        snprintf(text, sizeof text, "%s\n%s", why, _("Close anyway? What you typed since the last save is lost."));
+        const char *b[] = { _("Stay here"), _("Close anyway") };
+        SxAskOpts o = { .danger = 1 };  /* Enter alone: stays */
+        sx_ask_full(w->app, w, _("Not saved"), text, b, 2, &o, close_answer, NULL);
+        return;
+    }
+    close_it();
 }
 
 static void destroyed(SxWindow *w, void *d)
@@ -1564,14 +1610,6 @@ static void destroyed(SxWindow *w, void *d)
     memset(&W, 0, sizeof W);
     W.app = app;
     W.cur = -1;
-}
-
-void writing_window_close(void)
-{
-    if (W.win) {
-        leave(NULL);
-        sx_window_close(W.win);
-    }
 }
 
 static WrProject *host_project(void)
@@ -1627,6 +1665,11 @@ static void relabel(void)
         W.nlabels++;
     }
     sx_list_set_items(W.list, (const char *const *) W.labels, W.nlabels, sel);
+}
+
+static void host_save(void)
+{
+    save();
 }
 
 static void talk_clicked(SxWidget *w, void *d)
@@ -1696,11 +1739,11 @@ void writing_window(SxApp *app)
     }
     sug_bar();
     W.sug_timer = sx_after(app, 400, sug_tick, NULL);
-    static const TalkHost HOST = { host_project, host_file, save, show_status, NULL, file_text, to_file, sug_add };
+    static const TalkHost HOST = { host_project, host_file, host_save, show_status, NULL, file_text, to_file, sug_add };
     TalkHost h = HOST;
     h.editor = W.editor;
     talk_init(app, W.win, &h);
-    static const MemHost MHOST = { host_project, host_file, file_text, save, show_status, relabel };
+    static const MemHost MHOST = { host_project, host_file, file_text, host_save, show_status, relabel };
     memtab_init(app, W.win, &MHOST);
     const char *rt[2] = { _("Talk"), _("Memory") };
     W.rtabs = sx_tabs_new(W.win, rt, 2, 0);

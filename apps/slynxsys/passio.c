@@ -168,10 +168,13 @@ static void add(PassItem *out, int max, int *n, const char *title, const char *u
     PassItem *it = &out[(*n)++];
     memset(it, 0, sizeof *it);
     snprintf(it->name, sizeof it->name, "%.255s", name);
-    snprintf(it->e.password, sizeof it->e.password, "%s", password);
-    snprintf(it->e.user, sizeof it->e.user, "%s", user);
-    snprintf(it->e.url, sizeof it->e.url, "%s", url);
-    snprintf(it->e.notes, sizeof it->e.notes, "%s", notes ? notes : "");
+    it->e.password = strdup(password), it->e.user = strdup(user), it->e.url = strdup(url);
+    it->e.notes = strdup(notes ? notes : "");
+    if (!it->e.password || !it->e.user || !it->e.url || !it->e.notes) {
+        pass_free(&it->e);
+        (*n)--;
+        return;
+    }
     it->exists = in_store(it->name);
     it->take = !it->exists;
 }
@@ -184,50 +187,86 @@ static void load_store_names(void)
 }
 
 /* ---- CSV ---- */
-/* the fields of one record (quotes, doubled quotes, newlines inside quotes); NULL at the end */
-static int csv_record(FILE *f, char fields[][1024], int max)
+/* a record's fields, as long as they are (wiped and freed by csv_free) */
+typedef struct {
+    char *f[32];
+    size_t len[32], cap[32];
+} Csv;
+
+static void csv_free(Csv *r)
 {
-    int n = 0, c, q = 0;
-    size_t k = 0;
+    for (int i = 0; i < 32; i++) {
+        if (r->f[i])
+            explicit_bzero(r->f[i], r->cap[i]);
+        free(r->f[i]);
+    }
+    memset(r, 0, sizeof *r);
+}
+
+/* 0: no memory */
+static int csv_put(Csv *r, int n, int c)
+{
+    if (r->len[n] + 2 > r->cap[n]) {
+        size_t cap = r->cap[n] ? r->cap[n] * 2 : 64;
+        char *m = malloc(cap);          /* not realloc: what it leaves behind is wiped */
+        if (!m)
+            return 0;
+        if (r->f[n]) {
+            memcpy(m, r->f[n], r->len[n]);
+            explicit_bzero(r->f[n], r->cap[n]);
+            free(r->f[n]);
+        }
+        r->f[n] = m, r->cap[n] = cap;
+    }
+    if (c)
+        r->f[n][r->len[n]++] = (char) c;
+    r->f[n][r->len[n]] = 0;
+    return 1;
+}
+
+/* the fields of one record (quotes, doubled quotes, newlines inside quotes): how many, -1 at the end (or no memory) */
+static int csv_record(FILE *f, Csv *r)
+{
+    int n = 0, c, q = 0, ok = 1;
+    csv_free(r);
     if ((c = fgetc(f)) == EOF)
         return -1;
     ungetc(c, f);
-    fields[0][0] = 0;
-    while ((c = fgetc(f)) != EOF) {
+    ok = csv_put(r, 0, 0);
+    while (ok && (c = fgetc(f)) != EOF) {
         if (q) {
             if (c == '"') {
                 int d = fgetc(f);
                 if (d == '"') {
-                    if (k < 1023) fields[n][k++] = '"';
+                    ok = csv_put(r, n, '"');
                 } else {
                     q = 0;
                     if (d != EOF)
                         ungetc(d, f);
                 }
-            } else if (k < 1023) {
-                fields[n][k++] = (char) c;
+            } else if (c) {
+                ok = csv_put(r, n, c);
             }
             continue;
         }
         if (c == '"') {
             q = 1;
         } else if (c == ',') {
-            fields[n][k] = 0;
-            if (n < max - 1)
+            if (n < 31)
                 n++;
-            k = 0;
-            fields[n][0] = 0;
+            else
+                r->len[n] = 0;
+            ok = csv_put(r, n, 0);
         } else if (c == '\n') {
             break;
-        } else if (c != '\r' && k < 1023) {
-            fields[n][k++] = (char) c;
+        } else if (c != '\r' && c) {
+            ok = csv_put(r, n, c);
         }
     }
-    fields[n][k] = 0;
-    return n + 1;
+    return ok ? n + 1 : -1;
 }
 
-static int col(char head[][1024], int nh, const char *names)
+static int col(char *const *head, int nh, const char *names)
 {
     char list[300];
     snprintf(list, sizeof list, "%s", names);
@@ -249,9 +288,10 @@ int passio_read_csv(const char *path, PassItem *out, int max, int *n, char *msg,
     FILE *f = fopen(full, "r");
     if (!f)
         return snprintf(msg, (size_t) len, _("Can't read %s."), full), 0;
-    static char head[32][1024], row[32][1024];
-    int nh = csv_record(f, head, 32);
-    if (nh > 0 && (unsigned char) head[0][0] == 0xEF)            /* a UTF-8 mark at the start */
+    Csv first = { 0 }, row = { 0 };
+    int nh = csv_record(f, &first);
+    char **head = first.f;
+    if (nh > 0 && !strncmp(head[0], "\xEF\xBB\xBF", 3))          /* a UTF-8 mark at the start */
         memmove(head[0], head[0] + 3, strlen(head[0] + 3) + 1);
     for (int i = 0; i < nh; i++)
         for (char *p = head[i]; *p; p++)
@@ -261,6 +301,7 @@ int passio_read_csv(const char *path, PassItem *out, int max, int *n, char *msg,
         c_user = col(head, nh, "username|login_username|user|login|email|user name|username_value"),
         c_pw = col(head, nh, "password|login_password|password_value|pass"),
         c_notes = col(head, nh, "note|notes|comment|comments|extra");
+    csv_free(&first);
     if (c_pw < 0 || (c_url < 0 && c_title < 0)) {
         fclose(f);
         return snprintf(msg, (size_t) len, "%s", _("This doesn't look like a password export: it needs a password "
@@ -268,12 +309,12 @@ int passio_read_csv(const char *path, PassItem *out, int max, int *n, char *msg,
     }
     load_store_names();
     int nr;
-    while ((nr = csv_record(f, row, 32)) > 0) {
-#define F(c) ((c) >= 0 && (c) < nr ? row[c] : "")
+    while ((nr = csv_record(f, &row)) > 0) {
+#define F(c) ((c) >= 0 && (c) < nr && row.f[c] ? row.f[c] : "")
         add(out, max, n, F(c_title), F(c_url), F(c_user), F(c_pw), F(c_notes));
 #undef F
     }
-    explicit_bzero(row, sizeof row);
+    csv_free(&row);
     fclose(f);
     snprintf(msg, (size_t) len, ngettext("%d logins in it.", "%d logins in it.", (unsigned long) *n), *n);
     return 1;
@@ -370,7 +411,7 @@ int passio_read_chromium(PassItem *out, int max, int *n, char *msg, int len)
                                *user = (const char *) sqlite3_column_text(st, 1);
                     const unsigned char *pw = sqlite3_column_blob(st, 2);
                     int pl = sqlite3_column_bytes(st, 2);
-                    char plain[1024];
+                    char plain[2048];
                     if (!pw || !chromium_decrypt(pw, pl, k10, k11, has11, plain, sizeof plain)) {
                         undecryptable++;
                         continue;
@@ -520,6 +561,8 @@ int passio_write_csv(const char *path, PassItem *items, int n, char *msg, int le
 
 void passio_wipe(PassItem *items, int n)
 {
+    for (int i = 0; i < n; i++)
+        pass_free(&items[i].e);
     explicit_bzero(items, sizeof *items * (size_t) n);
 }
 

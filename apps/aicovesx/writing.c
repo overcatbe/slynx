@@ -492,6 +492,18 @@ char *wr_chapter(const WrProject *p, const char *file)
     return t ? t : strdup("");
 }
 
+int wr_chapter_there(const WrProject *p, const char *file)
+{
+    char cd[1300], path[1400];
+    chapter_dir(p, cd, sizeof cd);
+    snprintf(path, sizeof path, "%s/%s", cd, file);
+    char *t = file_bytes(path, NULL);
+    struct stat st;
+    int ok = t || lstat(path, &st) != 0;
+    free(t);
+    return ok;
+}
+
 int wr_save_chapter(const WrProject *p, const char *file, const char *text)
 {
     char cd[1300], path[1400];

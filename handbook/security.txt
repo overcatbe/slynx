@@ -1,0 +1,37 @@
+name: Security
+what: what slynx does as root, at login, online
+
+== Off by default
+
+Firewall, traffic guard, D-Bus guard (On demand), frame rate limit & keyring are off until the user switches them on.
+
+== Root
+
+slynx runs as the user. Everything that needs root goes through slynx-roothelper, started by polkit for one action
+from a fixed list, after the root password. Nothing in slynx is setuid. The actions are in
+/usr/share/polkit-1/actions/org.slynx.*.policy, a copy in /etc/polkit-1/actions/ can change each one.
+
+== Protection
+
+- [Firewall > doc:slynxsys-security]: blocks incoming connections
+- [slynxtraffic > doc:slynxtraffic]: shows outgoing connections, can block hosts
+- [On demand > doc:slynxsys-system]: blocks new D-Bus services until they are allowed
+- [slynxlock > doc:slynxlock]: the lock screen
+- [slynx-keyring > doc:slynx-keyring], [slynxvault > doc:slynxvault]: encrypted passwords
+- [millerSX > doc:millersx]: asks before it runs a program
+
+== Online
+
+slynx never connects by itself. Connections are made only by these functions:
+
+- slynxmail: the mail servers, while it is open; pictures in mails only with HTML full
+- AIcoveSX: web search through the user's SearXNG, pages opened in a chat
+- Find models…, Download of the voice model: huggingface.co
+- Fetch now for holidays: date.nager.at, only country & year
+- More languages…: one file from GitHub
+- Updates: the updater of the system
+- Music on slynxbar: MPD on this machine or at the given address, its password isn't encrypted
+
+== Report a problem
+
+On GitHub: [issues > https://github.com/overcatbe/slynx/issues].

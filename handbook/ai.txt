@@ -1,0 +1,65 @@
+name: Getting started with AI
+what: from nothing to the first chat
+settings: page:ai/chat
+
+== What is needed
+
+- a model: a file in the format GGUF, 5 GB & more
+- a server: the program that loads the model & answers, here llama-server from llama.cpp. It runs locally at
+  127.0.0.1, can't be reached from outside, is started by slynx when needed
+- memory: the size of the file plus 1 to 3 GB on the graphics card. What doesn't fit runs on the processor, much slower
+
+Only the chat is needed. Pictures (stable-diffusion.cpp), voice (S2 Pro), speech recognition (whisper.cpp), web search
+(SearXNG) are optional.
+
+== 1. Build llama.cpp
+
+cmd: git clone https://github.com/ggml-org/llama.cpp && cd llama.cpp | download
+cmd: cmake -B build -DGGML_VULKAN=ON | AMD & Intel; NVIDIA: -DGGML_CUDA=ON; without a graphics card: leave it out
+cmd: cmake --build build --config Release -j 8 | build
+
+slynxsys finds it in ~/src/llama.cpp, ~/llama.cpp or the PATH. For the voice it is built with two patches, see
+[slynxvoice > doc:slynxvoice].
+
+== 2. Download a model
+
+Find models… under [AI, Chat > page:ai/chat] searches Hugging Face. Suggestions, all Apache 2.0, sizes for Q4_K_M, as of
+December 2026:
+
+- 8 GB graphics card or 16 GB laptop: Qwen3.5 9B (5.7 GB) or Gemma 4 12B (7.1 GB); without a graphics card Gemma 4 E4B
+  (5 GB)
+- 16 to 24 GB: Gemma 4 26B-A4B (17 GB) or gpt-oss 20B (12 GB)
+- 32 GB & more: Gemma 4 31B (18 GB); from 96 GB gpt-oss 120B (63 GB)
+
+In a file name 12b is the size of the model in billions of parameters, it means made for chat, Q4_K_M is the compression: Q8
+is close to the original, Q4 the usual choice, below Q4 the quality drops noticeably. A name like 26B-A4B is a mixture of
+experts: it needs the memory of the large number, runs at the speed of the small one.
+
+== 3. Add the model
+
++ adds the downloaded file as a model. Own chat template (Jinja) has to be on for web search, files, pictures, thinking. For
+models that see pictures Eyes is the mmproj file from the same page. Context 8192 is enough for short chats, 32768 for long
+ones.
+
+== 4. Chat
+
+Open AIcoveSX, select Buddy, select the model, Start, write. Everything else is described under
+[AIcoveSX > doc:aicovesx].
+
+== Pictures
+
+Build sd-server from stable-diffusion.cpp. A picture model consists of three files: model, VAE, text encoder. They belong in
+~/models/images; the [model pages > https://github.com/leejet/stable-diffusion.cpp/tree/master/docs/models] of
+stable-diffusion.cpp list them. Z-Image Turbo is fast & runs on small cards.
+
+== Listen, Search
+
+whisper.cpp needs one of its [models > https://huggingface.co/ggerganov/whisper.cpp] in its folder models. SearXNG is installed as
+described in its [documentation > https://docs.searxng.org]; json has to be in search: formats: of its settings.yml.
+
+== If it doesn't work
+
+- The model doesn't start: ~/.cache/slynx/llama-server.log shows why, usually too little memory. Use a smaller file, less
+  context or fewer GPU layers; a new model may need a newer llama.cpp
+- Answers are slow: the model doesn't fit on the graphics card
+- Web, files, pictures do nothing: the model can't call tools, or Own chat template (Jinja) is off

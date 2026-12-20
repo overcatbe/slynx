@@ -821,7 +821,7 @@ static void open_list(List *l, SxApp *app, int all, const Persona *p, void (*res
         snprintf(l->pid, sizeof l->pid, "%s", p->id);
     char title[300];
     if (all)
-        snprintf(title, sizeof title, "%s", _("Jobs"));
+        snprintf(title, sizeof title, "%s", _("All jobs"));
     else
         /* TRANSLATORS: the window with one persona's jobs; its name */
         snprintf(title, sizeof title, _("Jobs of %s"), p->name);

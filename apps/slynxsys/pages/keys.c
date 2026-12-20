@@ -546,6 +546,7 @@ static void build(SysForm *f)
     form_left_wide(f);                  /* the keys 2/3, what's fixed 1/3 */
     for (int a = 0; a < N_LINES; a++)
         NOTE[a] = NULL;
+    form_slynx_only(f);
     form_text(f, N_("Ctrl+Alt+T, several with commas"));
     for (int a = 0; a < SLYNX_N_KEYS; a++) {
         FIELD[a] = form_setting_text_field(f, "keys", SLYNX_KEYS[a].id, N_("none"), SLYNX_KEYS[a].dflt);

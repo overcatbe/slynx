@@ -6,6 +6,5 @@
 #include "slynx.h"
 
 void writing_window(SxApp *app);         /* opened, or to the front */
-void writing_window_close(void);
 
 #endif

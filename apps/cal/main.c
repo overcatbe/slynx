@@ -16,7 +16,7 @@
  * (under each other; 2: this one and the next, 3: the one before, this one and the next; as many
  * as fit on the screen), hidden = the lists not shown (store.c). The lists: store.c, ics.c.
  *
- * Holidays (off unless switched on): only what slynxsys → Programs → slynxcal → Fetch now stored in
+ * Holidays (off unless switched on): only what slynxsys → slynxbar → Widgets → Clock → Fetch now stored in
  * ~/.cache/slynx/holidays/CC-YEAR.json (Nager.Date's JSON). slynxcal itself never goes online. */
 #define _GNU_SOURCE
 #include "cal.h"
@@ -404,7 +404,7 @@ static void paint_one(Month *mo, SxCanvas *c, int x0, int y0, int year, int mont
         char line[512] = "";
         size_t k = 0;
         if (!Y->have)
-            snprintf(line, sizeof line, _("%d not fetched yet: slynxsys → slynxcal → Fetch now"), year);
+            snprintf(line, sizeof line, _("%d not fetched yet: slynxsys → slynxbar → Widgets → Clock → Fetch now"), year);
         else
             for (int i = 0; i < Y->n; i++)
                 if (Y->h[i].month == month && k + 1 < sizeof line)

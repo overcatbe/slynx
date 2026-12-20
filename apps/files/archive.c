@@ -425,15 +425,21 @@ static int add_tree(struct archive *a, const char *path)
         if (archive_entry_filetype(e) == AE_IFREG && src) {
             int fd = open(src, O_RDONLY | O_CLOEXEC);
             if (fd < 0) {
+                ops_child_fail(src);
                 failed++;
             } else {
                 char buf[65536];
                 ssize_t k;
-                while ((k = read(fd, buf, sizeof buf)) > 0)
-                    if (archive_write_data(a, buf, (size_t) k) < 0) {
-                        failed++;
+                la_int64_t got = 0;
+                while ((k = read(fd, buf, sizeof buf)) > 0) {
+                    got += k;
+                    if (archive_write_data(a, buf, (size_t) k) < 0)
                         break;
-                    }
+                }
+                if (k || got < archive_entry_size(e)) {     /* not read to its end, or it ends too early */
+                    ops_child_fail(src);
+                    failed++;
+                }
                 close(fd);
             }
         }
@@ -456,6 +462,17 @@ static const char *level_value(int format, int level)
     if (level == L_BEST)
         return format == F_TZST ? "19" : "9";
     return NULL;
+}
+
+/* Cancel while packing: the half archive goes with it */
+static const char *PACKING;
+
+static void pack_stop(int sig)
+{
+    (void) sig;
+    unlink(PACKING);
+    ops_child_cancelled();
+    _exit(1);
 }
 
 static int pack_job(void *data)
@@ -484,16 +501,24 @@ static int pack_job(void *data)
             r = archive_write_set_passphrase(a, p->password);
     }
     explicit_bzero(p->password, sizeof p->password);   /* libarchive has its own copy now */
-    if (r != ARCHIVE_OK || archive_write_open_filename(a, p->out) != ARCHIVE_OK) {
+    int fd = r == ARCHIVE_OK ? open(p->out, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666) : -1;   /* a new one, ours */
+    if (fd < 0 || archive_write_open_fd(a, fd) != ARCHIVE_OK) {
         archive_write_free(a);
+        if (fd >= 0)
+            close(fd), unlink(p->out);
         return 1;
     }
+    PACKING = p->out;
+    signal(SIGTERM, pack_stop);
     int failed = 0;
     for (int i = 0; i < p->n; i++)
         failed += add_tree(a, p->paths[i]) != 0;
     if (archive_write_close(a) != ARCHIVE_OK)
         failed++;
     archive_write_free(a);
+    if (close(fd) != 0)
+        failed++;
+    signal(SIGTERM, SIG_DFL);               /* whole now: it stays */
     if (failed)
         unlink(p->out);                     /* half an archive is worse than none */
     return failed;

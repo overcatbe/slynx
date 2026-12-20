@@ -55,7 +55,7 @@
 #include <unistd.h>
 
 #define NEVER_FILE "/etc/slynx-guard/never"
-#define MAX_NEVER 512
+#define MAX_NEVER 20000
 #define RING 2000
 #define MAX_CLIENTS 16
 
@@ -78,7 +78,7 @@ static int CLIENTS[MAX_CLIENTS];
 static uid_t CLIENT_UID[MAX_CLIENTS];   /* who reads (SO_PEERCRED): root everything, the others their own */
 static FILE *LOG;
 static volatile sig_atomic_t STOP, RELOAD;
-static char NEVER[MAX_NEVER][256];
+static char **NEVER;
 static int N_NEVER;
 
 /* a place: letters, digits, dots, dashes; "*." in front for a domain and everything below it */
@@ -95,21 +95,41 @@ static int valid_place(const char *p)
     return 1;
 }
 
+/* the place on a line of the list (in small letters; a comment may follow it), 0 none */
+static int place_on(const char *line, char out[256])
+{
+    size_t n = strcspn(line, " \t\r\n#");
+    if (n > 255)
+        return 0;
+    for (size_t i = 0; i < n; i++)
+        out[i] = line[i] >= 'A' && line[i] <= 'Z' ? (char) (line[i] - 'A' + 'a') : line[i];
+    out[n] = 0;
+    return valid_place(out);
+}
+
 static void never_load(void)
 {
+    for (int i = 0; i < N_NEVER; i++)
+        free(NEVER[i]);
     N_NEVER = 0;
+    if (!NEVER && !(NEVER = calloc(MAX_NEVER, sizeof *NEVER)))
+        return;
     FILE *f = fopen(NEVER_FILE, "r");
     if (!f)
         return;
-    char l[300];
-    while (N_NEVER < MAX_NEVER && fgets(l, sizeof l, f)) {
-        l[strcspn(l, " \t\r\n#")] = 0;
-        for (char *c = l; *c; c++)
-            if (*c >= 'A' && *c <= 'Z')
-                *c = (char) (*c - 'A' + 'a');
-        if (valid_place(l))
-            snprintf(NEVER[N_NEVER++], sizeof NEVER[0], "%.255s", l);
+    char *l = NULL, p[256];
+    size_t cap = 0;
+    while (getline(&l, &cap, f) > 0) {
+        if (!place_on(l, p))
+            continue;
+        if (N_NEVER == MAX_NEVER) {
+            fprintf(stderr, "slynx-guardd: the never list is too long: only the first %d places are used\n", MAX_NEVER);
+            break;
+        }
+        if ((NEVER[N_NEVER] = strdup(p)))
+            N_NEVER++;
     }
+    free(l);
     fclose(f);
 }
 
@@ -155,7 +175,8 @@ static void dns_question(const unsigned char *m, size_t len, char *out, size_t o
     out[k] = 0;
 }
 
-/* --never / --allow: the file changed, the running guard told */
+/* --never / --allow: one line more or less in the file (the rest stays as it is, comments and order too), the
+ * running guard told */
 static int edit_list(const char *place, int add)
 {
     char p[256];
@@ -167,24 +188,48 @@ static int edit_list(const char *place, int add)
         fprintf(stderr, "slynx-guardd: not a place: %s\n", place);
         return 2;
     }
-    never_load();
     mkdir("/etc/slynx-guard", 0755);
-    FILE *f = fopen(NEVER_FILE ".new", "w");
-    if (!f)
+    FILE *old = fopen(NEVER_FILE, "r");
+    if (!old && errno != ENOENT) {          /* there, but unreadable: not made anew */
+        fprintf(stderr, "slynx-guardd: %s can't be read\n", NEVER_FILE);
         return 1;
-    fprintf(f, "# slynx-guard: never connect to these (a host, or *.domain with everything below it).\n"
-               "# slynxtraffic edits this; by hand is fine too.\n");
-    int had = 0;
-    for (int i = 0; i < N_NEVER; i++) {
-        if (!strcmp(NEVER[i], p)) {
+    }
+    FILE *f = fopen(NEVER_FILE ".new", "w");
+    if (!f) {
+        if (old)
+            fclose(old);
+        return 1;
+    }
+    if (!old)
+        fprintf(f, "# slynx-guard: never connect to these (a host, or *.domain with everything below it).\n"
+                   "# slynxtraffic edits this; by hand is fine too.\n");
+    int had = 0, bad = 0;
+    char *l = NULL, q[256];
+    size_t cap = 0;
+    ssize_t n;
+    while (old && (n = getline(&l, &cap, old)) > 0) {
+        if (place_on(l, q) && !strcmp(q, p)) {
             had = 1;
             if (!add)
                 continue;
         }
-        fprintf(f, "%s\n", NEVER[i]);
+        fwrite(l, 1, (size_t) n, f);
+        if (l[n - 1] != '\n')
+            fputc('\n', f);
+    }
+    free(l);
+    if (old) {
+        bad = ferror(old);
+        fclose(old);
     }
     if (add && !had)
         fprintf(f, "%s\n", p);
+    bad |= ferror(f) || fflush(f) != 0 || fsync(fileno(f)) != 0;
+    if (bad) {                              /* not read or written to the end: the list stays as it was */
+        fclose(f);
+        unlink(NEVER_FILE ".new");
+        return 1;
+    }
     if (fclose(f) != 0 || chmod(NEVER_FILE ".new", 0644) != 0 || rename(NEVER_FILE ".new", NEVER_FILE) != 0)
         return 1;
     FILE *pf = fopen(GUARD_PID, "r");

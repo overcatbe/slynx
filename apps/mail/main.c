@@ -37,6 +37,7 @@ typedef struct {
     int nf;
     Head *h[MAIL_FOLDERS];
     int nh[MAIL_FOLDERS];
+    unsigned validity[MAIL_FOLDERS];    /* the list's UIDVALIDITY: what its uids count in */
     unsigned gen;                   /* its worker's (0: none runs) */
     char state[240];                /* what it does now, or what went wrong */
     int error;
@@ -208,8 +209,7 @@ static void status(void)
 static void load_folder(int a, int f)
 {
     store_heads_free(M.box[a].h[f], M.box[a].nh[f]);
-    unsigned v;
-    M.box[a].h[f] = store_heads_read(&M.acc[a], M.box[a].f[f].name, &M.box[a].nh[f], &v);
+    M.box[a].h[f] = store_heads_read(&M.acc[a], M.box[a].f[f].name, &M.box[a].nh[f], &M.box[a].validity[f]);
 }
 
 static void load_box(int a)
@@ -425,7 +425,7 @@ static void tags_sync(void)
                     store_kw_with(h->kw, key, 0, kw, sizeof kw);
                     store_head_set(h, h->from, h->to, h->subject, h->msgid, kw, h->list);
                 }
-                imap_tag(a, M.box[a].f[f].name, f, uids, cnt[k], key, 0);
+                imap_tag(a, M.box[a].f[f].name, f, M.box[a].validity[f], uids, cnt[k], key, 0);
             }
             free(at), free(uids), free(cnt);
         }
@@ -709,7 +709,7 @@ static void show_current(void)
         sx_textbox_set(M.body, _("Loading…"));
         sx_list_set_items(M.atts, NULL, 0, -1);
         sx_widget_show(M.atts, 0);
-        imap_fetch(M.cur_a, folder, M.cur_f, M.cur_uid);
+        imap_fetch(M.cur_a, folder, M.cur_f, M.cur_uid, M.box[M.cur_a].validity[M.cur_f]);
         sx_window_relayout(M.win);
         return;
     }
@@ -747,7 +747,7 @@ static void show_current(void)
         sx_textbox_dim_from(M.body, M.cur.sig_at);  /* the signature quieter: the message stands out */
     if (!(h->flags & F_SEEN)) {             /* opened: read */
         h->flags |= F_SEEN;
-        imap_seen(M.cur_a, folder, M.cur_uid, 1);
+        imap_seen(M.cur_a, folder, M.cur_uid, M.box[M.cur_a].validity[M.cur_f], 1);
         int i = sx_list_get(M.list);
         if (i >= 0 && i < M.n_items && !strncmp(M.items[i], "●", 3))
             rebuild_now(M.app, NULL);       /* its ● goes (the rows' icons and picks with it) */
@@ -1795,7 +1795,7 @@ static void act_now(Ref *r, int n, int what)
     for (int i = 0; i < n; i++) {
         Head *h = head_of(&r[i]);
         const char *folder = M.box[r[i].a].f[r[i].f].name;
-        unsigned uid = h->uid;
+        unsigned uid = h->uid, v = M.box[r[i].a].validity[r[i].f];
         switch (what) {
         case A_SPAM: {
             char addr[320];
@@ -1812,15 +1812,15 @@ static void act_now(Ref *r, int n, int what)
         }   /* fall through: and deleted */
         /* fall through */
         case A_DELETE:
-            imap_delete(r[i].a, folder, r[i].f, uid);
+            imap_delete(r[i].a, folder, r[i].f, uid, v);
             drop_local(r[i].a, r[i].f, uid);
             break;
         case A_ARCHIVE:
-            imap_archive(r[i].a, folder, r[i].f, uid);
+            imap_archive(r[i].a, folder, r[i].f, uid, v);
             drop_local(r[i].a, r[i].f, uid);
             break;
         case A_TRASH:
-            imap_trash(r[i].a, folder, r[i].f, uid);
+            imap_trash(r[i].a, folder, r[i].f, uid, v);
             drop_local(r[i].a, r[i].f, uid);
             break;
         case A_BACK: {
@@ -1828,7 +1828,7 @@ static void act_now(Ref *r, int n, int what)
                 break;
             char to[512], shown[512];
             back_where(&r[i], to, sizeof to, shown, sizeof shown);
-            imap_back(r[i].a, folder, r[i].f, uid, to);
+            imap_back(r[i].a, folder, r[i].f, uid, v, to);
             drop_local(r[i].a, r[i].f, uid);
             back_n++;
             break;
@@ -1836,14 +1836,14 @@ static void act_now(Ref *r, int n, int what)
         case A_STAR:
             if (!!(h->flags & F_FLAGGED) != star_on) {
                 h->flags = star_on ? h->flags | F_FLAGGED : h->flags & ~(unsigned) F_FLAGGED;
-                imap_flagged(r[i].a, folder, uid, star_on);
+                imap_flagged(r[i].a, folder, uid, v, star_on);
             }
             break;
         case A_READ:
         case A_UNREAD:
             if (!!(h->flags & F_SEEN) != (what == A_READ)) {
                 h->flags = what == A_READ ? h->flags | F_SEEN : h->flags & ~(unsigned) F_SEEN;
-                imap_seen(r[i].a, folder, uid, what == A_READ);
+                imap_seen(r[i].a, folder, uid, v, what == A_READ);
             }
             break;
         }
@@ -2451,6 +2451,42 @@ static void new_mail(int a, int f)
 
 static void check_answer(const Note *n);
 
+/* ---- closing: what's on its way to a server gets there first (a mail, its copy in Sent, deletes, moves), a
+ * minute at most ---- */
+int mail_gives_up;
+static time_t LEAVING;
+
+static void leave_check(SxApp *app, void *d)
+{
+    (void) d;
+    if (!LEAVING)
+        return;
+    if (compose_sending() || imap_busy()) {
+        if (time(NULL) - LEAVING < 60) {
+            sx_after(app, 200, leave_check, NULL);
+            return;
+        }
+        mail_gives_up = 1;
+    }
+    LEAVING = 0;
+    sx_window_close(M.win);
+    mail_gives_up = 0;                      /* another window may keep it open: the next mail is waited for again */
+}
+
+static void on_close(SxWindow *w, void *d)
+{
+    (void) d;
+    if (LEAVING)
+        return;
+    if (!compose_sending() && !imap_busy()) {
+        sx_window_close(w);
+        return;
+    }
+    LEAVING = time(NULL);
+    mail_status(_("slynxmail closes when everything is sent."));
+    sx_after(w->app, 200, leave_check, NULL);
+}
+
 static void on_pipe(SxApp *app, void *d)
 {
     (void) app, (void) d;
@@ -2462,6 +2498,8 @@ static void on_pipe(SxApp *app, void *d)
             continue;
         }
         if (n.kind == N_SENT || n.kind == N_SENDFAIL) {   /* a writing window's mail */
+            if (n.kind == N_SENDFAIL)
+                LEAVING = 0;                /* not sent: slynxmail stays, so you see it */
             compose_note(&n);
             continue;
         }
@@ -3310,6 +3348,8 @@ int main(int argc, char **argv)
         fprintf(stderr, "slynxmail: not as root; start it as yourself\n");
         return 1;
     }
+    if (argc > 1 && !strcmp(argv[1], "--ai"))   /* a persona that may read the mails asks */
+        return mail_ai();
     const char *open_this = NULL;
     if (argc > 1 && !strncasecmp(argv[1], "mailto:", 7)) {     /* a link: to the slynxmail that runs */
         if (sx_one_ask("slynxmail", argv[1]))
@@ -3339,6 +3379,7 @@ int main(int argc, char **argv)
     a->on_settings = settings_saved;
     M.win = sx_window_new(a, "slynxmail", 1200, 860, 640, 480, paint, NULL, NULL);
     sx_window_main(M.win);
+    M.win->on_close = on_close;
     M.win->on_key = on_key;
     M.pick_box = sx_dropdown_new(M.win, NULL, 0, 0);
     sx_widget_on_change(M.pick_box, on_filter, NULL);

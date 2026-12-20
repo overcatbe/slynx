@@ -6,6 +6,9 @@
  * into this folder: search_knowledge and read_knowledge. PDF, EPUB and Word files are turned into
  * text once; the text is kept in knowledge/.text/ and made again when the file changes.
  *
+ * "handbook: yes" in persona.txt (Scotty): slynx's Handbook is in its knowledge too, read where it's
+ * installed. Never a copy: what slynx's next version says is what the persona knows.
+ *
  * The same numbers, texts and steps as there. Lengths count characters as Python does (UTF-8
  * characters, not bytes); "lower case" for the search is ASCII and Latin-1 letters. */
 #define _GNU_SOURCE
@@ -458,6 +461,26 @@ static void walk(const char *dir, const char *rel, Item **items, int *n, int *ca
     free(names);
 }
 
+#define HANDBOOK "slynx-handbook"           /* its files' folder in the persona's list */
+
+static const char *handbook_dir(void)
+{
+    const char *d = getenv("SLYNX_DOCDIR");         /* (for trying the texts from the source, as in slynxsys) */
+    return d && *d ? d : SLYNX_DATADIR "/handbook";
+}
+
+static int has_handbook(const Persona *p)           /* the head line "handbook: yes" */
+{
+    for (const char *l = p->other; l && *l; l += strcspn(l, "\n"), l += *l == '\n')
+        if (!strncasecmp(l, "handbook:", 9)) {
+            l += 9;
+            l += strspn(l, " \t");
+            return !strncasecmp(l, "yes", 3);
+        }
+    return 0;
+}
+
+/* its own files, then slynx's Handbook when it has it */
 static int texts(const Persona *p, Item **out)
 {
     char dir[1100];
@@ -465,7 +488,14 @@ static int texts(const Persona *p, Item **out)
     int n = 0, cap = 0;
     *out = NULL;
     walk(dir, "", out, &n, &cap);
+    if (has_handbook(p))
+        walk(handbook_dir(), HANDBOOK, out, &n, &cap);
     return n;
+}
+
+static int of_handbook(const char *name)
+{
+    return !strncmp(name, HANDBOOK "/", sizeof HANDBOOK);
 }
 
 static void items_free(Item *it, int n)
@@ -493,18 +523,25 @@ int knowledge_count(const Persona *p, long *tokens)
 int knowledge_files(const Persona *p, KnowFile **out)
 {
     Item *it;
-    int n = texts(p, &it);
+    int n = texts(p, &it), k = 0;
     *out = n ? calloc((size_t) n, sizeof **out) : NULL;
     if (n && !*out) {
         items_free(it, n);
         return 0;
     }
     for (int i = 0; i < n; i++) {
-        snprintf((*out)[i].name, sizeof (*out)[i].name, "%s", it[i].name);
-        (*out)[i].tokens = (long) ((double) utf8_chars(it[i].text, strlen(it[i].text)) * PER_CHAR);
+        long tokens = (long) ((double) utf8_chars(it[i].text, strlen(it[i].text)) * PER_CHAR);
+        int hb = of_handbook(it[i].name);
+        if (hb && k && (*out)[k - 1].handbook) {    /* the Handbook: one row for all its pages */
+            (*out)[k - 1].tokens += tokens;
+            continue;
+        }
+        snprintf((*out)[k].name, sizeof (*out)[k].name, "%s", it[i].name);
+        (*out)[k].tokens = tokens;
+        (*out)[k++].handbook = hb;
     }
     items_free(it, n);
-    return n;
+    return k;
 }
 
 int knowledge_usable(const char *name)
@@ -607,7 +644,11 @@ char *knowledge_for_prompt(const Persona *p, int n_ctx, int tools_possible, int 
     buf_puts(&b, "\n");
     for (int i = 0; i < n; i++) {
         buf_putf(&b, "%s- %s (%d lines)", i ? "\n" : "", it[i].name, count_lines(it[i].text));
-        heads(it[i].text, &b);
+        const char *what = of_handbook(it[i].name) ? strstr(it[i].text, "\nwhat: ") : NULL;
+        if (what)                       /* a Handbook page says in its head what it's about */
+            buf_putf(&b, ": %.*s", (int) strcspn(what + 7, "\n"), what + 7);
+        else
+            heads(it[i].text, &b);
     }
     items_free(it, n);
     *look_up = 1;

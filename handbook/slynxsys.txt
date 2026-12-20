@@ -1,0 +1,75 @@
+name: slynxsys
+what: all settings
+
+One window for all settings of slynx & of the machine. The programs have no settings windows of their own.
+
+== The window
+
+Areas on the left, the pages of an area as tabs or as a second column. The search finds pages by name, area
+or related words such as dpi, port, ssh. Changes are kept with Apply, Revert returns to the saved state. Changes
+that aren't applied are dropped when the page is left. Pages without Apply save at once.
+
+Windows with fields, such as a connection, a tool, a tunnel or a password, ask when they are closed with changes
+that aren't saved: Keep editing, Close without saving. Cancel closes without asking.
+
+slynxsys runs as the user. Actions that need root are done by slynx-roothelper after the root password, one
+at a time.
+
+== The areas
+
+- [Appearance > doc:slynxsys-appearance]: themes, fonts, screens, workspaces, touch, language
+- Programs: default programs & the settings of each program, described in its own text
+- [System > doc:slynxsys-system]: input, keys, sound, network, power, hardware, disks, processes, startup
+- [Tools, Server > doc:slynxsys-server]: own tools, web servers, WireGuard, remote machines
+- [AI > doc:slynxsys-ai]: models, pictures, voice, speech recognition, search, other machines
+- [Security > doc:slynxsys-security]: ports, SSH, browsers, firewall, updates, keyring
+- Documentation: this Handbook, the icons, About slynx with the version for bug reports
+
+== Default programs
+
+[Programs, Defaults > page:desktop/programs/defaults] sets which program opens a kind of file. The choice is
+valid for all desktops. Other… lists every installed program.
+
+set: Text and code | any program | slynxedit
+set: Web browser | any program | not set by slynx
+set: Mail | any program | slynxmail
+set: Calendar | any program | slynxcal
+set: Folders | any program | millerSX
+set: Terminal | any terminal | slynxterm
+set: Compare files | any program | slynxedit
+set: Pictures, PDF | any program | slynxview
+set: Videos, Music | any program | not set by slynx
+set: Documents, Spreadsheets, Presentations | any program | the installed office suite
+
+== In other desktops
+
+slynxsys runs on any X11 desktop. Some settings are read only by parts that start with a slynx session; their pages say
+so there.
+
+Only in slynx:
+
+- Keys, Workspaces, Startup (At login, On demand), Frame rate limit
+- Appearance: the desktop background, title bars, shadows & fading windows, edge snapping, full screen, the GTK theme, the
+  colours & fonts for GTK & Qt programs, the handle for touch screens
+- Language & locale: the locale for other programs. The language of slynx itself is valid everywhere
+- Power: everything about idle, lid, power button, low battery, the brightness at login
+- Bluetooth: Off at login. Disks: the warning when a disk is full. SSH: Start ssh-agent at login
+- the Print & snip keys of slynxshot
+
+Only until logout: keyboard, mouse, touchpad, screens.
+
+To be started by the user: slynxbar, slynxsaver, slynxkbd.
+
+Everything else works in every desktop.
+
+== Commands
+
+cmd: slynxsys | open the window
+cmd: slynxsys --page security/ssh | open a page, also with a tab
+cmd: slynxsys --list | list all pages
+cmd: slynxsys --version | version, build, system
+
+== Files
+
+file: ~/.config/slynx/ | all settings of slynx, plain text
+file: ~/.config/mimeapps.list | default programs

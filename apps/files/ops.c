@@ -124,14 +124,20 @@ int ops_taken(const char *path)
     return lstat(path, &st) == 0;
 }
 
-static void free_name(char *out, size_t n, const char *dir, const char *name)
+/* "name.ext", 2 → "name (2).ext" */
+static void number_name(char *out, size_t n, const char *name, int k)
 {
     const char *dot = strrchr(name, '.');
     if (!dot || dot == name)
         dot = name + strlen(name);
+    snprintf(out, n, "%.*s (%d)%s", (int) (dot - name), name, k, dot);
+}
+
+static void free_name(char *out, size_t n, const char *dir, const char *name)
+{
     for (int k = 2; k < 10000; k++) {
         char cand[NAME_MAX + 32];
-        snprintf(cand, sizeof cand, "%.*s (%d)%s", (int) (dot - name), name, k, dot);
+        number_name(cand, sizeof cand, name, k);
         if (!join(out, n, dir, cand))
             break;
         if (!ops_taken(out))
@@ -149,7 +155,8 @@ static void free_name(char *out, size_t n, const char *dir, const char *name)
  *   c          cancelled                           done:N    finished, N didn't work
  * Cancel: the child and what it runs are one process group, all of it stops; the item being
  * copied just then is taken away again, unless it was there before (a folder merged into one of
- * yours: nothing of yours goes). */
+ * yours: nothing of yours goes), or is finished, or isn't all in its old place any more (mv to
+ * another disk copies, then deletes: from then on the copy is the only one). */
 typedef struct Job {
     int fd;
     pid_t pid;
@@ -358,11 +365,13 @@ static Job *job_new(const char *what, int fd, pid_t pid)
 typedef struct {
     char **argv;                    /* NULL-terminated */
     char *src, *dst;                /* copying (cp, mv to another disk): from, to */
+    unsigned hash;                  /* of dst, for in_steps */
     int dst_was;                    /* dst was there before (a merge): never taken away */
     int needs_prev;                 /* only when the step before worked (a merge's rm after its cp) */
 } Step;
 
 static long long tree_bytes(const char *path);
+static int all_still_there(const char *src, const char *copy);
 
 static volatile sig_atomic_t STOP;
 static void on_stop(int sig)
@@ -412,6 +421,14 @@ static void start_job(const char *what, Step *steps, int n)
                 say(fd, "s:%d/%d", i + 1, n);
                 continue;
             }
+            if (steps[i].src && steps[i].dst && !steps[i].dst_was && ops_taken(steps[i].dst)) {
+                /* free when it was planned, taken now (another program; or FAT, where A.txt is a.txt):
+                 * nobody was asked about it, so it isn't replaced */
+                prev_failed = 1, failed++;
+                say(fd, "f:%s", steps[i].src);
+                say(fd, "s:%d/%d", i + 1, n);
+                continue;
+            }
             if (steps[i].src && steps[i].dst) {
                 const char *b = strrchr(steps[i].src, '/');
                 char shown[256];            /* one line per message: a line break in a name is shown as ? */
@@ -434,6 +451,7 @@ static void start_job(const char *what, Step *steps, int n)
                 _exit(127);
             }
             int st = 0, ended = 0;
+            useconds_t nap = 2000;          /* longer each time: a rename is done at once, a copy takes its time */
             while (q > 0 && !ended) {
                 pid_t r = waitpid(q, &st, WNOHANG);
                 if (r == q || r < 0) {
@@ -445,14 +463,18 @@ static void start_job(const char *what, Step *steps, int n)
                     waitpid(q, &st, 0);
                     break;
                 }
-                if (steps[i].src && steps[i].dst && !steps[i].dst_was) {   /* how far: the copy's size */
+                if (nap == 300000 && steps[i].src && steps[i].dst && !steps[i].dst_was) {   /* how far: the copy's size */
                     long long now = tree_bytes(steps[i].dst);
                     say(fd, "p:%lld", done + (now < size[i] ? now : size[i]));
                 }
-                usleep(300000);
+                usleep(nap);
+                nap = nap * 2 < 300000 ? nap * 2 : 300000;
             }
-            if (STOP) {                 /* the one half done goes again (if it's ours alone) */
-                if (steps[i].dst && !steps[i].dst_was && strcmp(steps[i].argv[0], "rm")) {
+            if (STOP) {                 /* the one half done goes again (if it's ours alone, and all of it
+                                         * is still where it came from) */
+                int whole = q > 0 && WIFEXITED(st) && WEXITSTATUS(st) == 0;
+                if (!whole && steps[i].src && steps[i].dst && !steps[i].dst_was &&
+                    all_still_there(steps[i].src, steps[i].dst)) {
                     char *rm[] = { "rm", "-rf", "--", steps[i].dst, NULL };
                     pid_t c = fork();
                     if (c == 0) {
@@ -506,6 +528,12 @@ void ops_child_fail(const char *path)
 {
     if (CHILD_FD >= 0)
         say(CHILD_FD, "f:%s", path);
+}
+
+void ops_child_cancelled(void)
+{
+    if (CHILD_FD >= 0 && write(CHILD_FD, "c\n", 2) < 0)
+        _exit(1);
 }
 
 void ops_child_step(long i, long n)
@@ -580,6 +608,24 @@ static char **argv_of(const char *first, ...)
     return out;
 }
 
+/* a step before this one puts something there already (two of the same name in one paste) */
+static unsigned hash_of(const char *s)
+{
+    unsigned h = 5381;
+    while (*s)
+        h = h * 33 + (unsigned char) *s++;
+    return h;
+}
+
+static int in_steps(const Step *s, int n, const char *to)
+{
+    unsigned h = hash_of(to);           /* (ten thousand files: each looks at all before it) */
+    for (int i = 0; i < n; i++)
+        if (s[i].hash == h && s[i].dst && !strcmp(s[i].dst, to))
+            return 1;
+    return 0;
+}
+
 static void free_steps(Step *s, int n)
 {
     for (int i = 0; i < n; i++) {
@@ -641,6 +687,23 @@ static void do_paste(Paste *p)
             continue;
         if (exists && how == KEEP_BOTH)
             free_name(to, sizeof to, p->dest, base_of(src)), exists = 0;
+        if (in_steps(steps, ns, to)) {      /* both stay, whatever was said about the one that's there */
+            char base[PATH_MAX];
+            int k = 2;
+            for (exists = 0; k < 10000; k++) {
+                number_name(base, sizeof base, base_of(src), k);
+                if (!join(to, sizeof to, p->dest, base))
+                    *to = 0;
+                if (!*to || (!ops_taken(to) && !in_steps(steps, ns, to)))
+                    break;
+            }
+            if (k == 10000)
+                *to = 0;
+        }
+        if (!*to) {                         /* no free name fits: this one stays where it is */
+            message(_("\"%s\" makes a path too long there."), base_of(src), NULL);
+            continue;
+        }
         struct stat st;
         int dir = stat(src, &st) == 0 && S_ISDIR(st.st_mode);
         if (!p->cut) {
@@ -648,17 +711,20 @@ static void do_paste(Paste *p)
              * --remove-destination: what is replaced goes first, so a link there (notes.txt ->
              * ~/.bashrc, a merged folder's too) is replaced itself, never written through (security
              * review) */
-            steps[ns].src = strdup(src), steps[ns].dst = strdup(to), steps[ns].dst_was = exists;
+            steps[ns].src = strdup(src), steps[ns].dst = strdup(to), steps[ns].hash = hash_of(to),
+                steps[ns].dst_was = exists;
             steps[ns++].argv = argv_of("cp", "-a", "--reflink=auto", "--remove-destination", "-T", "--", src, to, NULL);
         } else if (exists && dir) {
             /* a folder onto a folder: merged by copying, then the source goes */
-            steps[ns].src = strdup(src), steps[ns].dst = strdup(to), steps[ns].dst_was = 1;
+            steps[ns].src = strdup(src), steps[ns].dst = strdup(to), steps[ns].hash = hash_of(to),
+                steps[ns].dst_was = 1;
             steps[ns++].argv = argv_of("cp", "-a", "--reflink=auto", "--remove-destination", "-T", "--", src, to, NULL);
             steps[ns].needs_prev = 1;       /* a copy that failed half-way: nothing of the source goes */
             steps[ns++].argv = argv_of("rm", "-rf", "--", src, NULL);
         } else {
             /* to another disk mv copies (its size is watched); on the same one it's a rename */
-            steps[ns].src = strdup(src), steps[ns].dst = strdup(to), steps[ns].dst_was = exists;
+            steps[ns].src = strdup(src), steps[ns].dst = strdup(to), steps[ns].hash = hash_of(to),
+                steps[ns].dst_was = exists;
             steps[ns++].argv = argv_of("mv", "-f", "-T", "--", src, to, NULL);
         }
         snprintf(last, sizeof last, "%.*s", (int) sizeof last - 1, base_of(to));   /* shown */
@@ -1172,4 +1238,29 @@ static long long tree_bytes(const char *path)
         return S_ISREG(st.st_mode) ? st.st_size : 0;
     nftw(path, tree_one, 16, FTW_PHYS);
     return TREE_SUM;
+}
+
+/* everything the copy has is still in the source: the copy may go. A missing one: mv is past its
+ * copying and deletes the source already */
+static size_t COPY_LEN;
+static const char *COPY_OF;
+
+static int one_there(const char *path, const struct stat *st, int kind, struct FTW *f)
+{
+    (void) st; (void) kind; (void) f;
+    char from[PATH_MAX];
+    struct stat s;
+    return !sx_fitsn(from, sizeof from, "%s%s", COPY_OF, path + COPY_LEN) || lstat(from, &s) != 0;
+}
+
+static int all_still_there(const char *src, const char *copy)
+{
+    COPY_OF = src;
+    COPY_LEN = strlen(copy);
+    struct stat st;
+    if (lstat(src, &st) != 0)
+        return 0;
+    if (lstat(copy, &st) != 0)
+        return 0;                       /* nothing arrived: nothing to take away */
+    return nftw(copy, one_there, 16, FTW_PHYS) == 0;
 }

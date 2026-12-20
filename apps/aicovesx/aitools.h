@@ -15,6 +15,10 @@ SxJson *aitools_defs(int tools);
 void aitools_run(SxApp *app, const char *dir, const char *where, const char *lora, const char *name, const char *args,
                  void (*done)(char *result, const char *note, const char *picture, void *data), void *data);
 /* web_search or read_web_page */
+/* url (as a model gives it) stands in text, whole: not just its beginning */
+int aitools_url_in(const char *url, const char *text);
+/* the address of a read_web_page call, as it would be opened ("" none) */
+void aitools_page_url(const char *args, char *out, size_t n);
 int aitools_is_web(const char *name);
 /* Stop: the one under way ends now (its done still comes) */
 void aitools_stop(void);

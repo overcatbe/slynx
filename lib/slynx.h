@@ -23,7 +23,7 @@ typedef struct SxWindow SxWindow;
 typedef struct SxWidget SxWidget;
 typedef struct SxScroll SxScroll;
 
-/* ---- the theme: variables in ~/.config/slynx/theme, see theme.c and docs/theme.md ---- */
+/* ---- the theme: variables in ~/.config/slynx/theme, see theme.c and handbook/theme-file.txt ---- */
 typedef struct {
     /* colours, by role */
     XftColor bg, surface, sidebar;          /* the window, things on it, the sidebar */
@@ -433,6 +433,9 @@ struct SxWidget {
     char *tip;                      /* sx_widget_tip: shown when the pointer rests on it (malloc'd) */
 };
 
+/* what its fields, lists and ticks say, as one number (no password is kept for it): the same later, nothing was
+ * changed */
+unsigned long long sx_window_typed(SxWindow *w);
 void sx_window_present(SxWindow *w);    /* to the front, also from minimized (the window manager asked) */
 void sx_widget_place(SxWidget *w, int x, int y, int width, int height);
 void sx_widget_size(SxWidget *w, int *width, int *height);
@@ -606,6 +609,7 @@ const char *sx_entry_get(SxWidget *w);
 void sx_entry_set(SxWidget *w, const char *text);
 void sx_entry_select(SxWidget *w, int from, int to);   /* bytes; to -1: the end. Typing replaces it */
 void sx_entry_secret(SxWidget *w, int on);  /* a password: dots shown, one per character */
+void sx_entry_sealed(SxWidget *w, int on);  /* the lock screen's: no paste into it, nothing copied or marked out, shown or not */
 void sx_entry_line(SxWidget *w, const XftColor *ink);   /* no box: a line to write on, all in ink (NULL: the box again) */
 void sx_entry_live(SxWidget *w, int on);    /* on_change after every edit, not only on Enter */
 void sx_entry_clearable(SxWidget *w, int on);   /* a × at its right end while there's text: a click empties it (on_change) */
@@ -810,6 +814,8 @@ int sx_dropdown_get(SxWidget *w);
 void sx_dropdown_set(SxWidget *w, int selected);
 void sx_dropdown_set_items(SxWidget *w, const char *const *items, int n, int selected);
 void sx_dropdown_label(SxWidget *w, const char *text);  /* what it's for, shown while the first ("None") is chosen */
+void sx_dropdown_cap(SxWidget *w, int px);      /* closed no wider than px (at scale 1); open, its names are whole */
+void sx_dropdown_dot(SxWidget *w, int item);    /* a green dot before item's name while it's the chosen one (it runs); -1 none */
 struct SxMenu;
 /* a long choice in groups: instead of its list, a menu opens under it (one with fly-outs), made
  * fresh each time by make; its actions choose with sx_dropdown_pick */
@@ -850,6 +856,8 @@ typedef struct {
     int danger, esc_minus;
     int red;                        /* the last button red, but Enter still on it (Log out, Power off) */
     int secret;                     /* the field is a password: dots, wiped from memory after the answer */
+    int calm;                       /* it comes by itself, maybe while you type: the keyboard on the first button, and keys
+                                     * count only once none came for a moment */
     const char *const *suggest;     /* words offered under the field as you type (servers …), or NULL */
     int n_suggest;
 } SxAskOpts;
@@ -1008,13 +1016,16 @@ struct SxWindow {
     void (*on_xevent)(SxWindow *w, XEvent *ev, void *data);   /* everything the window doesn't handle */
     int (*on_key)(SxWindow *w, KeySym ks, unsigned state, void *data);   /* first look at a key; 1 = used it */
     void (*on_focus)(SxWindow *w, SxWidget *wd, void *data);          /* the keyboard went to wd */
+    SxWindow *asks_over;            /* a question (ask.c): the window it's about */
 };
 
 /* popups: a dropdown's list takes everything; a menu shares the mouse with its submenus */
 enum { SX_POPUP_NONE, SX_POPUP_LIST, SX_POPUP_MENU, SX_POPUP_SUBMENU, SX_POPUP_BUBBLE };
 
 /* width, height, min sizes in pixels at scale 1 */
-void sx_window_main(SxWindow *w);     /* the program's main window: closed, the program ends */
+/* the program's main window: closed, the program ends. sx_window_close on it asks the others' on_close first (a mail
+ * half written); one that stays open keeps the main one open too */
+void sx_window_main(SxWindow *w);
 SxWindow *sx_window_new(SxApp *app, const char *title, int width, int height, int min_w, int min_h,
                         SxPaint paint, SxLayout layout, void *data);
 SxWindow *sx_window_new_hidden(SxApp *app, const char *title, int width, int height, int min_w, int min_h,
@@ -1091,6 +1102,7 @@ int sx_uri_path(const char *uri, char *out, size_t n);        /* file:// URI (or
 int sx_fold_prefix(const char *s, const char *pre);           /* case alike in every script */
 int sx_fold_contains(const char *s, const char *part);        /* the same anywhere: every search box */
 int sx_mkdirs(const char *dir, int mode);       /* mkdir -p; 0 when it's there now */
+void sx_add_ending(char *path, size_t n, const char *end);    /* ".mp3" put on it; taken then: "name (2).mp3" */
 int sx_trash(const char *path);                 /* into the freedesktop trash (trash.c); 0 done */
 int sx_trash_dir_ok(const char *dir, int closed);   /* a trash folder to use; closed (a disk's): no link, yours, 0700 */
 int sx_mkdirs_for(const char *file, int mode);  /* the folders a file will be in */

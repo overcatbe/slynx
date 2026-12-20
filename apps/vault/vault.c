@@ -42,7 +42,7 @@
 #define LANES 4
 #define MAX_ENTRIES 100000
 #define MAX_FIELDS 64
-#define MAX_TEXT (1 << 20)              /* one field's value, 1 MiB: notes can be long, not longer */
+#define MAX_TEXT VAULT_MAX_TEXT         /* one field's value, 1 MiB: notes can be long, not longer */
 
 static void put32(unsigned char *p, uint32_t v)
 {
@@ -299,9 +299,26 @@ static int write_all(int fd, const unsigned char *p, size_t n)
 
 static void stamp_of(const char *path, long long st[3]);
 
+/* what entries_in would take back: a file with more in it could never be opened again */
+static int readable_again(const Vault *v)
+{
+    if (v->n > MAX_ENTRIES)
+        return 0;
+    for (int i = 0; i < v->n; i++) {
+        if (v->e[i].n > MAX_FIELDS)
+            return 0;
+        for (int k = 0; k < v->e[i].n; k++) {
+            const VaultField *f = &v->e[i].f[k];
+            if (!f->key || !f->value || strlen(f->key) > MAX_TEXT || strlen(f->value) > MAX_TEXT)
+                return 0;
+        }
+    }
+    return 1;
+}
+
 int vault_save(Vault *v)
 {
-    if (!v->open)
+    if (!v->open || !readable_again(v))
         return -1;
     Buf plain = { 0 };
     entries_out(v, &plain);

@@ -494,6 +494,7 @@ int upd_list(Upd *out, int max, int *n, time_t *list_time)
             if (!a || !strcmp(a->full, e->d_name))
                 continue;           /* not in any repository, or the same */
             Upd *u = &out[(*n)++];
+            memset(u, 0, sizeof *u);    /* the row may hold another one's from before (a SlackBuild, a new one) */
             snprintf(u->name, sizeof u->name, "%s", name);
             snprintf(u->have, sizeof u->have, "%s", e->d_name);
             snprintf(u->get, sizeof u->get, "%s", a->full);

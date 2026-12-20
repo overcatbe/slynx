@@ -18,14 +18,15 @@
 #   come back: kept in ~/.local/state/slynx/theirs), its colour scheme
 #   (color-schemes/slynx.colors), its icons coloured for GTK (icons/slynx-colors), and slynx's D-Bus
 #   files in ~/.local/share/dbus-1/services (the keyring's, which would start a slynx-keyring that's
-#   gone, and old "blocked by slynx" ones). With --own: ~/.config/slynx, ~/.cache/slynx,
-#   ~/.local/share/slynx (the keyring, the vault, your calendar lists!), ~/.local/state/slynx,
+#   gone, Show in folder's, and old "blocked by slynx" ones). With --own: ~/.config/slynx, ~/.cache/slynx,
+#   ~/.local/share/slynx (the keyring, the vault, calendars, contacts, voices, slynxart's pictures!), ~/.local/state/slynx,
 #   slynxmail's copies of your mails (~/.cache/slynxmail) and AIcoveSX's log and backups
 #   (~/.local/state/aicovesx); it says first what of yours goes with them.
 #   Never touched: ~/AIcoveSX (your personas, chats and writing).
 #   Never touched: mimeapps.list, gtk-3.0/bookmarks, ~/.config/xkb, user-dirs.dirs and your home
 #   folders (your choices, used by other desktops too).
-# System: rc.slynx-guard and its blocks in rc.local / rc.local_shutdown, the guard's log, slynx's
+# System: rc.slynx-guard and its blocks in rc.local / rc.local_shutdown, the guard's log, the battery's charge
+#   limit at boot (rc.slynx-charge-limit, its block in rc.local), slynx's
 #   rc.firewall (its firewall can't load without slynx), the systemd units, slynx's SSH settings
 #   (sshd_slynx.conf, its Include line, the phone code line in /etc/pam.d/sshd), the keyring's PAM
 #   lines, slynx.json in the browsers' policies. With --own: /etc/slynx (the firewall's rules, the
@@ -146,32 +147,34 @@ clean_home() {
     # of slynx's first "On demand" (they'd keep blocking those services in other desktops)
     for f in "$data"/dbus-1/services/*.service; do
         [ -f "$f" ] && [ ! -L "$f" ] || continue
-        if grep -q '^# slynx-keyring --enable' "$f" || grep -q '^# blocked by slynx' "$f"; then
+        if grep -q '^# slynx-keyring --enable' "$f" || grep -q '^# blocked by slynx' "$f" ||
+           grep -q '^# slynx: Show in folder' "$f"; then
             say "$f (slynx's)"
             [ $DO = 1 ] && rm -f "$f"
         fi
     done
     if [ $OWN = 1 ]; then
-        own=""
+        set --                          # the folders that are there, each whole (a name may have spaces)
         for d in "$cfg/slynx" "${XDG_CACHE_HOME:-$HOME/.cache}/slynx" "$data/slynx" \
                  "${XDG_STATE_HOME:-$HOME/.local/state}/slynx" "${XDG_CACHE_HOME:-$HOME/.cache}/slynxmail" \
                  "${XDG_STATE_HOME:-$HOME/.local/state}/aicovesx"; do
-            [ -e "$d" ] && own="$own $d"
+            [ -e "$d" ] && set -- "$@" "$d"
         done
-        if [ -n "$own" ]; then
+        if [ $# -gt 0 ]; then
             FOUND=1
             if [ $DO = 1 ]; then
-                echo "slynx's own folders:$own"
+                echo "slynx's own folders:"
+                for d in "$@"; do echo "  $d"; done
                 what_goes
                 printf "Remove them all? Type yes: "
                 read answer
                 if [ "$answer" = yes ]; then
-                    for d in $own; do rm -rf -- "$d" && echo "removed: $d"; done
+                    for d in "$@"; do rm -rf -- "$d" && echo "removed: $d"; done
                 else
                     echo "kept: slynx's own folders"
                 fi
             else
-                for d in $own; do say "$d (slynx's own)"; done
+                for d in "$@"; do say "$d (slynx's own)"; done
                 what_goes
             fi
         elif [ -d "$HOME/AIcoveSX" ]; then
@@ -185,6 +188,7 @@ what_goes() {
     cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
     data="${XDG_DATA_HOME:-$HOME/.local/share}"
     head="With them goes:"
+    some() { [ -d "$1" ] && [ -n "$(ls -A "$1" 2>/dev/null)" ]; }       # a folder with something in it
     line() { [ -n "$head" ] && echo "$head" && head=""; echo "  $*"; }
     n=$(grep -c '^\[' "$cfg/slynx/mail" 2>/dev/null)
     if [ "${n:-0}" -gt 0 ]; then
@@ -200,6 +204,26 @@ what_goes() {
         [ "$n" = 1 ] && m="1 list" || m="$n lists"
         line "slynxcal: $m of your dates. Export them first: slynxcal → right click on a list → Export…"
     fi
+    [ -s "$data/slynx/contacts/book" ] &&
+        line "Contacts: your contacts. Export them first: Contacts → Export"
+    some "$data/slynx/voices" &&
+        line "slynxvoice: your voices. Copy them first: $data/slynx/voices"
+    some "$data/slynx/slynxart/pictures" &&
+        line "slynxart: your pictures. Copy them first: $data/slynx/slynxart/pictures"
+    some "$data/slynx/looks" &&
+        line "slynxart: your looks. Copy them first: $data/slynx/looks"
+    some "$data/slynx/loras" &&
+        line "slynxart: your LoRAs. Copy them first: $data/slynx/loras"
+    some "$cfg/slynx/themes" &&
+        line "your own themes. Copy them first: $cfg/slynx/themes"
+    some "$cfg/slynx/terminal-themes" &&
+        line "slynxterm: your own colours. Copy them first: $cfg/slynx/terminal-themes"
+    some "$cfg/slynx/tools" &&
+        line "your own tools and AI helpers. Copy them first: $cfg/slynx/tools"
+    some "$data/slynx/wallpapers" &&
+        line "your own wallpapers. Copy them first: $data/slynx/wallpapers"
+    some "$data/slynx/locale" &&
+        line "your own languages. Copy them first: $data/slynx/locale"
     [ -d "$HOME/AIcoveSX" ] &&
         echo "Stays: $HOME/AIcoveSX (AIcoveSX's personas, chats and writing: yours; delete it by hand if you want)"
     return 0
@@ -228,6 +252,24 @@ clean_system() {
             fi
         fi
     done
+    # the battery's charge limit at boot: its script, its block in rc.local
+    f=$R/etc/rc.d/rc.slynx-charge-limit
+    if [ -f "$f" ] && [ ! -L "$f" ] && grep -q 'charge' "$f"; then
+        say "$f"
+        [ $DO = 1 ] && rm -f "$f"
+    fi
+    f=$R/etc/rc.d/rc.local
+    if [ -f "$f" ] && [ ! -L "$f" ] && grep -q "^# the battery's charge limit, set by slynx" "$f"; then
+        say "the charge limit's block in $f"
+        if [ $DO = 1 ]; then
+            awk '
+                !skip && $0 == "" { blank++; next }
+                /^# the battery.s charge limit, set by slynx/ { blank = 0; skip = 1; next }
+                skip { if ($0 == "fi") skip = 0; next }
+                { while (blank > 0) { print ""; blank-- } print }
+                END { while (blank > 0) { print ""; blank-- } }' "$f" | rewrite "$f"
+        fi
+    fi
     for f in $R/var/log/slynx-guard.log $R/var/log/slynx-guard.log.old; do
         if [ -f "$f" ]; then
             say "$f"
@@ -239,7 +281,7 @@ clean_system() {
         say "$f (slynx's; its firewall can't load without slynx)"
         [ $DO = 1 ] && rm -f "$f"
     fi
-    for u in slynx-guard.service slynx-firewall.service; do
+    for u in slynx-guard.service slynx-firewall.service slynx-charge-limit.service; do
         f="$R/etc/systemd/system/$u"
         if [ -f "$f" ]; then
             say "$f"
@@ -296,7 +338,7 @@ clean_system() {
     if [ $OWN = 1 ]; then
         for d in $R/etc/slynx $R/etc/slynx-guard; do
             if [ -e "$d" ]; then
-                say "$d (slynx's own: the firewall's rules and phone codes, the never list)"
+                say "$d (slynx's own: the firewall's rules and phone codes, the charge limit, the never list)"
                 [ $DO = 1 ] && rm -rf -- "$d"
             fi
         done

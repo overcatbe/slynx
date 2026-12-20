@@ -1,0 +1,26 @@
+name: slynx-mount
+what: network folders
+
+Mounts a network address as a folder that every program can open. Usually started by millerSX: enter the
+address in the address field.
+
+== Addresses
+
+- sftp://user@host:port/path: through sshfs, with the user's ssh keys, agent, ~/.ssh/config
+- smb://user@host:port/share/path: Windows or NAS shares, through the cifs driver of the kernel
+- rsh://user@host/path: sftp over rsh, unencrypted, only for trusted networks
+
+The fingerprint of a new server is shown & has to be accepted. A changed one is refused.
+
+Passwords can be saved in the keyring, never in a file. A wrong saved password is deleted.
+
+== Commands
+
+cmd: slynx-mount address | mount it, print the folder
+cmd: slynx-mount --list | all mounted folders with their addresses
+cmd: slynx-mount --unmount folder | unmount; the address works too
+cmd: slynx-mount --clean | remove dead connections & empty folders
+
+== Files
+
+file: $XDG_RUNTIME_DIR/slynx/net/ | the mounted folders

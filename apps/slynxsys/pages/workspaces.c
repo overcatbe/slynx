@@ -498,6 +498,7 @@ void workspaces_revert(void)
 void workspaces_build(SysForm *f)
 {
     SxWindow *win = form_window(f);
+    form_slynx_only(f);
     W.form = f;
     W.token = form_token(f);
     if (!W.apps) {

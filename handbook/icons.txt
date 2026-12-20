@@ -1,0 +1,33 @@
+name: Icons
+what: slynx's icon theme
+
+Outline icons in the colours of the theme, in data/icons/slynx, installed to share/icons/slynx. All are drawn by one
+script:
+
+cmd: python3 tools/icons/draw.py | draw all icons again
+
+== Style
+
+- 32 × 32 grid, margin 3, straight lines, 45° cuts, sharp corners
+- outlines only, no filled areas; exception: the letters a to z, 0 to 9
+- a gradient from colour 1 to colour 2, from top left to bottom right
+- two weights: scalable with stroke 1.5 for 8 to 48 px, scalable-light with stroke 1.0 for 49 to 512 px
+- letters are the outlines of Orbitron Bold, SIL Open Font License 1.1
+- one shape per kind of file, with the language or format as text on it
+- icons for other programs show what the program does, never its logo
+
+== Names
+
+The names follow the Icon Naming Specification of freedesktop.org, icons for other programs the Icon= line of their
+.desktop file. A program without an icon gets its letter.
+
+Groups to choose from, for menu categories & programs: useful, funny, weather, sport, music, nature, animals, fun languages,
+Wienerisch. All are shown under [Documentation, Icons > page:doc/icons].
+
+== Colours in an SVG
+
+The SVG reader in lib/svg takes colours from classes: slynx-1, slynx-2, slynx-3 (the harmony), slynx-fg, slynx-bg,
+slynx-accent, slynx-danger, slynx-ok, KDE's ColorScheme-*. With currentColor an element or a gradient uses them.
+
+Supported: path, rect, circle, ellipse, line, polyline, polygon, g, gradients, opacity, transform. Not supported: use,
+symbol, text, clipPath, mask, filter, embedded images.

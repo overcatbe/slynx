@@ -4,7 +4,8 @@
  * one: all libslynx's (lib/apps.c), the same the menu and slynxcontrol use. Here only the submenus:
  * Open with (your default first, then the others, then "Other program…"), and Set default (as
  * millerX: the program a double click uses for this kind of file from now on, written into
- * ~/.config/mimeapps.list, which Thunar, the file dialogs and the rest read too). */
+ * ~/.config/mimeapps.list, which Thunar, the file dialogs and the rest read too). On a folder Set default says what
+ * opens folders. */
 #define _GNU_SOURCE
 #include "ops.h"
 #include <X11/keysym.h>
@@ -14,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/stat.h>
 
 static SxProgram **ALL;                 /* kept while the menu may be open, read anew for the next */
 static int NALL;
@@ -217,7 +219,12 @@ static void set_default(SxMenu *m, int item, void *d)
     (void) m; (void) item;
     SxProgram *p = d;
     char msg[600];
-    if (sx_set_default_program(DMIME, p->id))
+    int ok = sx_set_default_program(DMIME, p->id);
+    if (ok && !strcmp(DMIME, "inode/directory"))        /* browsers' "Show in folder" goes with it (lib/apps.c) */
+        /* TRANSLATORS: "Show in folder" is what browsers call it */
+        snprintf(msg, sizeof msg, !strcmp(p->id, "millersx.desktop") || !strcmp(p->id, "millerx.desktop")
+                 ? _("Folders open with %s now, and \"Show in folder\" too.") : _("Folders open with %s now."), p->name);
+    else if (ok)
         snprintf(msg, sizeof msg, _("Files like %s open with %s now (a double click)."), DNAME, p->name);
     else
         snprintf(msg, sizeof msg, "%s", _("Couldn't write ~/.config/mimeapps.list."));
@@ -229,7 +236,11 @@ SxMenu *setdefault_menu(SxApp *app, const char *path)
     sx_programs_free(DALL, NDALL);
     DALL = sx_programs_load(&NDALL);
     char def[256];
-    sx_mime_type(path, DMIME, sizeof DMIME);
+    struct stat st;
+    if (stat(path, &st) == 0 && S_ISDIR(st.st_mode))
+        snprintf(DMIME, sizeof DMIME, "inode/directory");       /* a disk's own folder too */
+    else
+        sx_mime_type(path, DMIME, sizeof DMIME);
     const char *b = strrchr(path, '/');
     snprintf(DNAME, sizeof DNAME, "%s", b ? b + 1 : path);
     sx_default_program(DMIME, def, sizeof def);

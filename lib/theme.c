@@ -484,6 +484,18 @@ int sx_mkdirs(const char *dir, int mode)
     return mkdir(p, (mode_t) mode) == 0 || errno == EEXIST ? 0 : -1;
 }
 
+/* An ending put on a name that came without it ("story" → "story.epub"). millerSX asked about the name
+ * as it was typed; the longer one may be there too, and nobody asked about that: "story (2).epub" then */
+void sx_add_ending(char *path, size_t n, const char *end)
+{
+    char base[4096];
+    struct stat st;
+    snprintf(base, sizeof base, "%s", path);
+    snprintf(path, n, "%s%s", base, end);
+    for (int k = 2; k < 10000 && lstat(path, &st) == 0; k++)
+        snprintf(path, n, "%s (%d)%s", base, k, end);
+}
+
 /* the folders a file will be in */
 int sx_mkdirs_for(const char *file, int mode)
 {

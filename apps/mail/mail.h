@@ -196,25 +196,35 @@ void imap_start(int pipe_fd);                       /* where workers write their
 unsigned imap_worker(int i, const Account *a, const char *password);
 void imap_stop(int i);
 void imap_sync(int i);                              /* now, not when its time comes */
-void imap_fetch(int i, const char *folder, int fi, unsigned uid);
-void imap_delete(int i, const char *folder, int fi, unsigned uid);
-void imap_seen(int i, const char *folder, unsigned uid, int on);
+/* validity: the UIDVALIDITY of the list the uid is from (Box.validity; 0 not known). Another one on the
+ * server: the uid means another mail now, so nothing is done to it and the folder is read anew */
+void imap_fetch(int i, const char *folder, int fi, unsigned uid, unsigned validity);
+void imap_delete(int i, const char *folder, int fi, unsigned uid, unsigned validity);
+void imap_seen(int i, const char *folder, unsigned uid, unsigned validity, int on);
 void imap_answered(int i, const char *folder, unsigned uid);
-void imap_flagged(int i, const char *folder, unsigned uid, int on);     /* the star: important */
+void imap_flagged(int i, const char *folder, unsigned uid, unsigned validity, int on);     /* the star: important */
 /* a tag's key (an IMAP keyword) off these mails of a folder: slynx 0.3.0 wrote your tags onto the server;
  * now they never leave this computer, and what it wrote is taken off */
-void imap_tag(int i, const char *folder, int fi, const unsigned *uids, int n, const char *key, int on);
+void imap_tag(int i, const char *folder, int fi, unsigned validity, const unsigned *uids, int n, const char *key, int on);
 void imap_empty_trash(int i);               /* its Trash emptied, but for starred mails */
 int imap_check(const Account *a, const char *pw, char *err, size_t en);  /* connect + log in + out: 1 worked */
+/* one whole mail (malloc'd, *n), by a connection of its own; it stays unread. validity: the cached list's, another one
+ * on the server: not that mail. NULL: why in err */
+char *imap_get(const Account *a, const char *pw, const char *folder, unsigned uid, unsigned validity, size_t *n, char *err,
+               size_t en);
+int imap_busy(void);                         /* deletes, moves, marks, Sent copies still on their way to a server */
 void imap_trash_every(int days);            /* emptied by itself every so many days (0: only when asked) */
 void imap_sync_every(int minutes);          /* how often new mail is looked for (5) */
 /* a sent mail into the mailbox's Sent folder (made if it has none), read; raw is copied */
 void imap_append_sent(int i, const char *raw, size_t n);
 /* into the mailbox's Archive folder (made if it has none) */
-void imap_archive(int i, const char *folder, int fi, unsigned uid);
-void imap_trash(int i, const char *folder, int fi, unsigned uid);   /* into the Trash folder; there already: gone */
+void imap_archive(int i, const char *folder, int fi, unsigned uid, unsigned validity);
+void imap_trash(int i, const char *folder, int fi, unsigned uid, unsigned validity);   /* into the Trash folder; there already: gone */
 /* out of the Trash, into folder to (as the server names it); to NULL, or not there any more: the inbox */
-void imap_back(int i, const char *folder, int fi, unsigned uid, const char *to);
+void imap_back(int i, const char *folder, int fi, unsigned uid, unsigned validity, const char *to);
+
+/* ---- ai.c: slynxmail --ai, for AIcoveSX's personas ---- */
+int mail_ai(void);
 
 /* ---- smtp.c ---- */
 /* raw NULL: only connected and logged in, then QUIT (Check connection) */
@@ -241,6 +251,8 @@ void compose_mailto(int from, const char *url);   /* a mailto: link: To, Cc, Bcc
 /* every header slynxmail holds: fn hears its To (sent = 1, from the Sent folders) or its From;
  * Junk and Trash left out */
 void mail_people(void (*fn)(const char *list, int sent, void *d), void *d);
+int compose_sending(void);                  /* mails going out just now */
+extern int mail_gives_up;                   /* closing, and it waited long enough: nothing is waited for any more */
 void compose_note(const Note *n);           /* N_SENT / N_SENDFAIL for one of its windows */
 struct SxWindow *mail_window(void);        /* the main window (a question's parent) */
 int mail_box_for_new(void);                 /* the mailbox a new mail is written from */

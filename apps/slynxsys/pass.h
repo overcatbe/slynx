@@ -8,14 +8,15 @@
 
 #define PASS_MAX 2048
 
-typedef struct {
-    char password[512], user[256], url[512], notes[2048];
+typedef struct {                    /* as long as they are, nothing is cut (malloc'd, never NULL; pass_free) */
+    char *password, *user, *url, *notes;
 } PassEntry;
 
 const char *pass_dir(void);                     /* $PASSWORD_STORE_DIR or ~/.password-store */
 int pass_ready(void);                           /* it has a .gpg-id: a key to encrypt for */
 int pass_list(char names[][256], int max);      /* "web/example.com", sorted */
 void pass_parse(const char *text, PassEntry *e);
+void pass_free(PassEntry *e);                   /* wiped, then freed */
 void pass_generate(char *out, int len);
 int pass_valid_name(const char *name);
 

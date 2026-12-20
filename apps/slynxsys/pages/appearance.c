@@ -868,7 +868,7 @@ static void on_save(SxWidget *w, void *data)
         sx_entry_set(NAME_FIELD, "");
     show_name();
     char msg[200];
-    snprintf(msg, sizeof msg, _("Saved as \"%s\" (the Saved themes tab), and in use now."), name);
+    snprintf(msg, sizeof msg, _("Saved as \"%s\" (the Themes tab), and in use now."), name);
     sys_status(msg);
     sys_go("desktop/appearance");       /* the new one in Themes now, not after a restart */
 }
@@ -1842,6 +1842,7 @@ static void build_screen(SysForm *f)
     sx_widget_on_change(bar, on_bar_page, NULL);
     form_line_left(f, &bar, 1);
     form_heading(f, N_("Windows"));
+    form_slynx_only(f);                 /* and Fullscreen and Frame rate limit under it */
     SNAP = sx_toggle_new(win, _("Edge snapping"),
                          sx_setting_bool("touch", "snap", 0));
     sx_widget_on_change(SNAP, on_snap, NULL);
@@ -1960,6 +1961,7 @@ static void build(SysForm *f)
     }
 
     form_heading(f, N_("Desktop"));
+    form_slynx_only(f);
     {                                   /* one choice for mode and direction */
         static const char *const BG_NAMES[] = { "A", "A → B", "A → B → A" };
         for (int i = 0; i < 3; i++) {
@@ -2029,7 +2031,7 @@ static void build(SysForm *f)
         int n = 0;
         for (int i = 0; i < 8; i++) {
             SxWidget *two[2] = { NULL, NULL };
-            grid[n++] = sx_label_new(win, NAMES[i], SX_LABEL_NORMAL);
+            grid[n++] = sx_label_new(win, _(NAMES[i]), SX_LABEL_NORMAL);
             form_theme_color_parts(f, VARS[i], two);
             grid[n++] = two[0];
             grid[n++] = two[1];
@@ -2044,7 +2046,7 @@ static void build(SysForm *f)
         static const int MAX[] = { 24, 4, 32, 24 };   /* corners: up to 24, where they really show */
         SxWidget *grid[12];
         for (int i = 0; i < 4; i++) {
-            grid[3 * i] = sx_label_new(win, NAMES[i], SX_LABEL_NORMAL);
+            grid[3 * i] = sx_label_new(win, _(NAMES[i]), SX_LABEL_NORMAL);
             grid[3 * i + 1] = form_theme_number_field(f, VARS[i], 0, MAX[i]);
             grid[3 * i + 2] = sx_label_new(win, _("px"), SX_LABEL_DIM);
         }
@@ -2055,6 +2057,7 @@ static void build(SysForm *f)
      * an edge in the border colour */
     form_theme_slider(f, N_("3D look"), "bevel", 0, 40, "%");
     /* the compositor's effects: part of the theme's look; off unless it switches them on */
+    form_slynx_only(f);                 /* shadows, fades, the GTK theme */
     form_theme_check(f, NULL, N_("Soft shadows under windows"), "shadows");
     form_theme_check(f, NULL, N_("Windows fade in and out"), "fades");
 
@@ -2112,6 +2115,7 @@ static void build(SysForm *f)
         static const char *const SIZES[] = { "normal", "bigger", "biggest" },
                                  *const SIZE_NAMES[] = { N_("Normal"), N_("Bigger"), N_("Biggest") };
         form_heading(f, N_("Title bars"));
+        form_slynx_only(f);
         form_theme_choice(f, N_("Size"), "title-size", SIZES, SIZE_NAMES, 3);
     }
     form_column(f, 1);                  /* how it's drawn on the right */
@@ -2145,6 +2149,7 @@ static void build(SysForm *f)
         static const char *const CORNERS[] = { "bottom-right", "bottom-left" };
         static const char *const CORNER_NAMES[] = { N_("Bottom right"), N_("Bottom left") };
         form_setting_choice(f, N_("Handle"), "touch", "handle", CORNERS, CORNER_NAMES, 2, "bottom-right");
+        form_slynx_only(f);             /* the handle */
     }
     form_setting_check(f, N_("Two-finger tap = middle click"), "touch", "twofinger", 1);
     form_text(f, N_("Hold: menu. Hold + move: drag. Handle: tap slynxcontrol, hold slynxbar"));
@@ -2167,6 +2172,7 @@ static void build(SysForm *f)
         SxWidget *loc = form_setting_text_field(f, "language", "locale", N_("a locale"), now);
         sx_entry_chars(loc, 46);       /* "American English, United States (en_US.UTF-8)" whole */
         form_line(f, N_("Locale"), &loc, 1);
+        form_slynx_only(f);             /* the session sets it; the language under it: everywhere */
         if (N_LOCALES) {
             SxSuggest *sg = sx_suggest_new(win, (const char *const *) LOCALES, N_LOCALES);
             sx_suggest_attach(sg, loc, NULL, NULL);
@@ -2188,6 +2194,7 @@ static void build(SysForm *f)
         static const char *const DATES[] = { "locale", "lang" },
                                  *const DATES_NAMES[] = { N_("In the locale's language"), N_("In slynx's language") };
         form_setting_choice(f, N_("Dates"), "language", "dates", DATES, DATES_NAMES, 2, "locale");
+        form_slynx_only(f);
         form_group(f, 0);
     }
     {

@@ -1477,6 +1477,32 @@ static void docks_on_top(void)
 
 static void zone_place(Client *c);
 
+/* it wants a frame now, or none any more: a game says so when it goes from fullscreen to a window (SWTOR through
+ * Proton: taken in fullscreen without one). What's inside stays where it is and as big; the frame goes around it */
+static void frame_again(Client *c)
+{
+    int want = wants_frame(c->win);
+    if (want == c->decorated)
+        return;
+    int db = want ? border_px() : -border_px(), dt = want ? title_px() : -title_px();
+    c->decorated = want;
+    c->sx -= db, c->sy -= db + dt, c->sw += 2 * db, c->sh += 2 * db + dt;   /* its own size, for later */
+    if (c->fullscreen)
+        return;                         /* no frame now either way; when it comes back (set_fullscreen) */
+    c->b = want ? border_px() : 0;
+    c->t = want ? title_px() : 0;
+    if (c->zone >= 0 && !c->maximized) {
+        zone_place(c);
+        return;
+    }
+    if (c->maximized)
+        max_geometry(c);
+    else
+        c->x -= db, c->y -= db + dt, c->w += 2 * db, c->h += 2 * db + dt;
+    apply_geometry(c);
+    update_round(c);
+}
+
 /* a dock came, went or changed its room: maximised windows fit what is left, zones too */
 static void refit_maximized(void)
 {
@@ -4392,6 +4418,8 @@ int main(int argc, char **argv)
                 } else if (ev.xproperty.atom == AT[NET_WM_ICON]) {
                     read_icon(c);
                     draw_frame(c);
+                } else if (ev.xproperty.atom == AT[MOTIF_HINTS]) {
+                    frame_again(c);
                 } else if (ev.xproperty.atom == XA_WM_TRANSIENT_FOR) {
                     read_owner(c);  /* said only after it was shown: over its program from now on */
                     if (FOCUS == c)

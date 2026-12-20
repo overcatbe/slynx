@@ -78,6 +78,7 @@ void ops_start_fn(const char *what, int (*fn)(void *data), void *data);  /* fn i
 void ops_start_fn_why(const char *what, const char *why, int (*fn)(void *data), void *data);  /* why: a static text */
 /* for fn, in the child: this one didn't work (shown in "Some didn't work"); how far (the bar) */
 void ops_child_fail(const char *path);
+void ops_child_cancelled(void);                     /* from a signal handler too: stopped by Cancel */
 void ops_child_step(long i, long n);
 void ops_transfer(char *const *paths, int n, const char *dest, int move);   /* a drop: as a paste */
 void ops_link_into(char *const *paths, int n, const char *dest);           /* Ctrl+Shift drop: links */

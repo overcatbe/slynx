@@ -841,6 +841,15 @@ char *sx_json_write(const SxJson *j, int pretty)
     return b.s;
 }
 
+/* a copy of its own (through its text), NULL for nothing */
+SxJson *sx_json_copy(const SxJson *j)
+{
+    char *t = sx_json_write(j, 0);
+    SxJson *c = t ? sx_json_parse(t, (size_t) -1, NULL) : NULL;
+    free(t);
+    return c;
+}
+
 /* 0 written. Straight into path (as json-c did): callers that need it whole or not at all write a
  * temporary file and rename it */
 int sx_json_write_file(const char *path, const SxJson *j, int pretty)

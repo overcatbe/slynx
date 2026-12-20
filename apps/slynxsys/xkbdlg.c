@@ -39,7 +39,7 @@ static void edit_gone(SysDialog *d, void *data)
 static void on_close(SxWidget *w, void *data)
 {
     (void) w;
-    sys_dialog_close(data);
+    sys_dialog_leave(data);
 }
 
 static void on_check(SxWidget *w, void *data)
@@ -133,6 +133,7 @@ static void edit_open(const char *name, char *text)
     sys_dialog_button(e->d, _("Close"), SX_BUTTON_NORMAL, on_close);
     sys_dialog_button(e->d, _("Save"), SX_BUTTON_ACCENT, on_save);
     sys_dialog_button(e->d, _("Check"), SX_BUTTON_NORMAL, on_check);
+    sys_dialog_asks(e->d, NULL);
     sys_dialog_ready(e->d);
 }
 

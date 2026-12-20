@@ -652,6 +652,7 @@ static int open_file(const char *path)
 
 static void bar_show(int what);
 
+static int doc_with(const SxWidget *code);
 static void pick(const char *mode);
 
 /* the umask, for a new file's mode (mkstemp makes 0600) */
@@ -704,8 +705,16 @@ static int save_doc(int i)
     snprintf(tmp, sizeof tmp, "%s.slynxedit~XXXXXX", d->path);
     struct stat st;
     int had = stat(d->path, &st) == 0;
-    int fd = mkostemp(tmp, O_CLOEXEC);
-    if (fd >= 0 && fchmod(fd, had ? (st.st_mode & 07777) : (0666 & ~current_umask())) != 0) {
+    int fd = mkostemp(tmp, O_CLOEXEC), kept = 1;
+    struct stat now;
+    if (fd >= 0 && had && fstat(fd, &now) == 0 && (now.st_uid != st.st_uid || now.st_gid != st.st_gid)) {
+        /* its owner and group as they were (root editing somebody's file); not allowed: the group alone */
+        if (fchown(fd, st.st_uid, st.st_gid) != 0 && fchown(fd, (uid_t) -1, st.st_gid) != 0)
+            kept = 0;
+        kept = kept && fstat(fd, &now) == 0 && now.st_uid == st.st_uid && now.st_gid == st.st_gid;
+    }
+    /* (another owner's setuid or setgid bit isn't taken along) */
+    if (fd >= 0 && fchmod(fd, had ? (st.st_mode & (kept ? 07777 : 0777)) : (0666 & ~current_umask())) != 0) {
         close(fd);
         unlink(tmp);
         fd = -1;
@@ -723,7 +732,10 @@ static int save_doc(int i)
         sx_code_saved(d->code);
         d->fmt_dirty = 0;
         stamp(d);
-        snprintf(m, sizeof m, _("Saved %s."), doc_name(i));
+        if (kept)
+            snprintf(m, sizeof m, _("Saved %s."), doc_name(i));
+        else
+            snprintf(m, sizeof m, "%s", _("Saved, but the file's owner or group couldn't be kept."));
     } else {
         snprintf(m, sizeof m, _("Couldn't save %s."), d->path);
     }
@@ -867,19 +879,19 @@ static void use_path(const char *t)
     status("");
 }
 
+/* which tab a text is in now (tabs move and close while a window asks); -1 closed */
+static int doc_with(const SxWidget *code)
+{
+    for (int i = 0; i < E.n_doc; i++)
+        if (E.doc[i].code == code)
+            return i;
+    return -1;
+}
+
 /* ---- Open…: millerSX chooses ("why do we have it else"), its answer on a pipe ---- */
 static int PICK_SAVE;                   /* the answer is where to save (Save as), not what to open */
+static SxWidget *PICK_FOR;              /* … this text, whatever tab is in front by then */
 static void save_as(const char *typed);
-static char REPLACE_AT[PATH_MAX];
-
-static void replace_answer(int button, void *data)
-{
-    (void) data;
-    if (button == 1) {                  /* replace it: as the bar's second Enter */
-        snprintf(E.save_armed, sizeof E.save_armed, "%s", REPLACE_AT);
-        save_as(REPLACE_AT);
-    }
-}
 
 static void picked(SxApp *a, int code, const char *out, void *data)
 {
@@ -893,18 +905,12 @@ static void picked(SxApp *a, int code, const char *out, void *data)
         use_path(buf);
         return;
     }
-    if (E.n_doc && strcmp(buf, E.doc[E.cur].path) && access(buf, F_OK) == 0) {   /* there already: asked */
-        if (!sx_fits(REPLACE_AT, "%s", buf)) {
-            status(_("That path is too long."));
-            return;
-        }
-        const char *b = strrchr(buf, '/');
-        char q[PATH_MAX + 80];
-        snprintf(q, sizeof q, _("\u201c%s\u201d is there already. Replace it?"), b ? b + 1 : buf);
-        const char *const B[] = { _("Cancel"), _("Replace") };
-        sx_ask(E.app, E.win, _("Save as"), q, B, 2, replace_answer, NULL);
-        return;
-    }
+    int i = doc_with(PICK_FOR);
+    if (i < 0)
+        return;                         /* closed meanwhile */
+    if (i != E.cur)
+        show_doc(i);
+    snprintf(E.save_armed, sizeof E.save_armed, "%.*s", (int) sizeof E.save_armed - 1, buf);    /* there already: millerSX asked */
     save_as(buf);
 }
 
@@ -916,6 +922,7 @@ static void pick(const char *mode)
         return;
     PICK_SAVE = !strcmp(mode, "save");
     char name[NAME_MAX + 1] = "", dir[PATH_MAX] = "";
+    PICK_FOR = PICK_SAVE && E.n_doc ? E.doc[E.cur].code : NULL;
     if (PICK_SAVE && E.n_doc) {
         const char *p = E.doc[E.cur].path, *b = strrchr(p, '/');
         snprintf(name, sizeof name, "%s", *p && b ? b + 1 : _("new file.txt"));
@@ -1566,22 +1573,14 @@ static void save_as(const char *typed)
 /* Close asks on the button itself (a message alone went unseen): "Close without saving?" */
 static void close_now(int i);
 
-static char ASKING[PATH_MAX];               /* the file the question is about (tabs move meanwhile) */
-
-static int doc_of(const char *path)
-{
-    for (int i = 0; i < E.n_doc; i++)
-        if (!strcmp(E.doc[i].path, path))
-            return i;
-    return -1;
-}
+static SxWidget *ASKING;                    /* the text the question is about (tabs move meanwhile; new ones have no path) */
 
 static void close_answer(int button, void *data)
 {
     (void) data;
     E.closing_armed = 0;
-    int i = *ASKING ? doc_of(ASKING) : E.cur;
-    if (i < 0 || i >= E.n_doc)
+    int i = doc_with(ASKING);
+    if (i < 0)
         return;
     if (button == 1)                        /* Close without saving */
         close_now(i);
@@ -1598,7 +1597,7 @@ static void close_doc(int i)
         if (E.closing_armed)
             return;                         /* asked already */
         E.closing_armed = 1;
-        snprintf(ASKING, sizeof ASKING, "%s", E.doc[i].path);
+        ASKING = E.doc[i].code;
         char text[NAME_MAX + 80];
         snprintf(text, sizeof text, _("%s has changes that aren't saved."), doc_name(i));
         const char *const B[] = { _("Cancel"), _("Close without saving"), _("Save") };
@@ -3030,7 +3029,8 @@ static int doc_line(int i, char *out, size_t n)
     return snprintf(out, n, "text\t%s\t%d\t%d\t%s\n", tmp, d->enc, d->crlf, d->path) < (int) n;
 }
 
-/* a copy's text into file `path` (or a new one), not saved, as it was over there */
+/* a copy's text into file `path` (or a new one), not saved, as it was over there. No room here, or the
+ * file can't be opened: never into the tab in front, a window of its own gets it */
 static void take_text(const char *copy, int enc, int crlf, const char *path)
 {
     size_t len = 0;
@@ -3040,13 +3040,29 @@ static void take_text(const char *copy, int enc, int crlf, const char *path)
     if (base && !strncmp(base + 1, "slynxedit-moving-", 17))
         text = read_file(copy, &len);
     (void) rt;
-    unlink(copy);
     if (!text)
         return;
+    int had = E.n_doc, ok;
     if (*path)
-        open_file(path);
+        ok = open_file(path);
     else
-        new_doc();
+        new_doc(), ok = E.n_doc > had;
+    if (!ok && had && sx_in_path("slynxedit")) {
+        char e[16], c[16];
+        snprintf(e, sizeof e, "%d", enc);
+        snprintf(c, sizeof c, "%d", crlf);
+        char *argv[] = { "slynxedit", "--new-window", "--text", (char *) copy, e, c, (char *) path, NULL };
+        sx_spawn(argv, NULL);
+        free(text);
+        return;
+    }
+    if (!ok && !had)                        /* a window of its own, and the file can't be opened: as a new one */
+        new_doc(), ok = E.n_doc > had;
+    if (!ok) {
+        free(text);
+        return;                             /* (its copy stays) */
+    }
+    unlink(copy);
     if (E.n_doc && E.cur >= 0) {
         Doc *d = &E.doc[E.cur];
         char *now = sx_code_get(d->code);

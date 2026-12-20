@@ -12,6 +12,7 @@ int knowledge_count(const Persona *p, long *tokens);
 typedef struct {
     char name[512];
     long tokens;
+    int handbook;                               /* slynx's Handbook, all of it in one row: not a file of its folder */
 } KnowFile;
 int knowledge_files(const Persona *p, KnowFile **out);
 int knowledge_usable(const char *name);         /* a file knowledge can read (text, Markdown, PDF, EPUB, Word …) */

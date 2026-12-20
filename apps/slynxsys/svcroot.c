@@ -18,7 +18,7 @@
  *   slynx-roothelper wireguard list|up NAME|down NAME|show NAME
  *                            the tunnels in /etc/wireguard (names only), wg-quick up/down, wg show
  *                            (wg never shows the private key)
- *   slynx-roothelper updates write FILE   FILE (only slackpkg's mirrors, blacklist, greylist, slackpkgplus.conf,
+ *   slynx-roothelper updates write FILE [BYTES]   FILE (only slackpkg's mirrors, blacklist, greylist, slackpkgplus.conf,
  *                            sbopkg's sbopkg.conf, blacklist, sbotools.conf; already there) anew from stdin: text,
  *                            256 KiB at most, written beside it and moved over it, its mode kept
  *   slynx-roothelper updates refresh
@@ -173,11 +173,15 @@ static int browser(const char *act, const char *key, const char *id)
     char path[400], tmp[420];
     snprintf(path, sizeof path, "%s/slynx.json", b->policy);
     SxJson *o = sx_json_read_file(path, NULL);
-    if (!sx_json_is(o, SX_JSON_OBJECT)) {
+    SxJson *arr = sx_json_get(o, "ExtensionInstallBlocklist");
+    if (access(path, F_OK) == 0 && (!sx_json_is(o, SX_JSON_OBJECT) || (arr && !sx_json_is(arr, SX_JSON_ARRAY)))) {
+        /* damaged: an empty list in its place would allow everything that was blocked */
+        fprintf(stderr, "slynx-roothelper: %s isn't what slynx wrote: left as it is\n", path);
         sx_json_free(o);
-        o = sx_json_new_object();
+        return 1;
     }
-    SxJson *arr = sx_json_get(o, "ExtensionInstallBlocklist");    /* not an array: as good as empty */
+    if (!o)
+        o = sx_json_new_object();
     SxJson *keep = sx_json_new_array();
     int had = 0;
     for (size_t i = 0; i < sx_json_len(arr); i++) {
@@ -351,14 +355,28 @@ static int firewall(int argc, char **argv)
         }
         static char text[16384];
         fw_text(&f, text, sizeof text);
+        /* written beside, loaded, and only then the one the next boot reads: rules nft refuses never get there */
         mkdir("/etc/slynx", 0755);
         FILE *o = fopen(FW_CONF ".new", "w");
-        if (!o || fputs(text, o) < 0 || fclose(o) != 0 || chmod(FW_CONF ".new", 0644) || rename(FW_CONF ".new", FW_CONF)) {
+        int wrote = o && fputs(text, o) >= 0 && fflush(o) == 0 && fsync(fileno(o)) == 0;
+        if (o)
+            wrote &= fclose(o) == 0;
+        if (!wrote || chmod(FW_CONF ".new", 0644)) {
             fprintf(stderr, "slynx-roothelper: couldn't write %s\n", FW_CONF);
+            unlink(FW_CONF ".new");
             return 1;
         }
         if (!fw_load(&f)) {
             fprintf(stderr, "slynx-roothelper: nft didn't take the rules\n");
+            unlink(FW_CONF ".new");
+            return 1;
+        }
+        if (rename(FW_CONF ".new", FW_CONF)) {
+            static Fw was;
+            fprintf(stderr, "slynx-roothelper: couldn't write %s\n", FW_CONF);
+            unlink(FW_CONF ".new");
+            if (fw_read(&was, FW_CONF))         /* what runs is what is kept */
+                fw_load(&was);
             return 1;
         }
         printf("firewall %s\n", f.on ? "on" : "off");
@@ -462,7 +480,7 @@ static int ports(void)
 }
 
 /* ---- slackpkg's and sbopkg's own files, as you edited them in Security → Updates ---- */
-static int updates_write(const char *path)
+static int updates_write(const char *path, const char *bytes)   /* bytes: how many there must be (cut off: nothing is written) */
 {
     static const char *const OK[] = { "/etc/slackpkg/mirrors", "/etc/slackpkg/blacklist",
                                       "/etc/slackpkg/greylist", "/etc/slackpkg/slackpkgplus.conf",
@@ -480,6 +498,10 @@ static int updates_write(const char *path)
     size_t n = fread(buf, 1, sizeof buf, stdin);
     if (n == sizeof buf) {
         fprintf(stderr, "slynx-roothelper: too long\n");
+        return 2;
+    }
+    if (ferror(stdin) || (bytes ? strspn(bytes, "0123456789") != strlen(bytes) || !*bytes || strtoul(bytes, NULL, 10) != n : !n)) {
+        fprintf(stderr, "slynx-roothelper: the text didn't come whole: the file stays as it is\n");
         return 2;
     }
     if (memchr(buf, 0, n)) {
@@ -526,8 +548,8 @@ int sys_root(int argc, char **argv)
         return wireguard(argc, argv);
     if (argc >= 3 && !strcmp(argv[1], "firewall"))
         return firewall(argc, argv);
-    if (argc == 4 && !strcmp(argv[1], "updates") && !strcmp(argv[2], "write"))
-        return updates_write(argv[3]);
+    if ((argc == 4 || argc == 5) && !strcmp(argv[1], "updates") && !strcmp(argv[2], "write"))
+        return updates_write(argv[3], argc == 5 ? argv[4] : NULL);
     if (argc == 3 && !strcmp(argv[1], "updates") && !strcmp(argv[2], "refresh")) {
         /* slackpkg's list only: sbopkg's sync stays yours (for SBo-git current it deletes its
          * copy first and clones it anew) */

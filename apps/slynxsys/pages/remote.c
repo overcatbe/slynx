@@ -21,6 +21,7 @@
 #include <signal.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -241,7 +242,105 @@ static int plain(const char *s, const char *extra)
 static void new_close(SxWidget *w, void *data)
 {
     (void) w;
-    sys_dialog_close(data);
+    sys_dialog_leave(data);
+}
+
+/* a Host block into ~/.ssh/config (out: away again): before a "Host *" block if there is one (ssh takes the first
+ * value it finds, so after the defaults the new machine's User or Port would lose to them), else at the end. Written
+ * as a new file and renamed over (a config kept as a link: its target). 0: not written, the file is as it was */
+int ssh_config_block(const char *block, int out)
+{
+    char dir[600], path[620], real[PATH_MAX], tmp[PATH_MAX + 8];
+    snprintf(dir, sizeof dir, "%s/.ssh", getenv("HOME") ? getenv("HOME") : "");
+    mkdir(dir, 0700);
+    snprintf(path, sizeof path, "%s/config", dir);
+    if (!realpath(path, real))
+        snprintf(real, sizeof real, "%s", path);
+    char *old = NULL;
+    size_t on = 0;
+    int bad = 0;
+    FILE *in = fopen(real, "r");
+    if (in) {
+        char buf[4096];
+        size_t r;
+        while ((r = fread(buf, 1, sizeof buf, in)) > 0) {
+            char *o = realloc(old, on + r + 1);
+            if (!o) {
+                bad = 1;
+                break;
+            }
+            old = o;
+            memcpy(old + on, buf, r);
+            on += r;
+        }
+        bad |= ferror(in) != 0;
+        fclose(in);
+        if (old)
+            old[on] = 0;
+    } else {
+        bad = errno != ENOENT;
+    }
+    if (bad) {                          /* not all of it read: never written over */
+        free(old);
+        return 0;
+    }
+    char *cut = out && old ? strstr(old, block) : NULL;
+    if (out && !cut) {
+        free(old);
+        return 1;                       /* not in there */
+    }
+    if (cut) {                          /* out again, with the blank line that came with it */
+        size_t bl = strlen(block);
+        if (cut >= old + 2 && cut[-1] == '\n' && cut[-2] == '\n' && (!cut[bl] || cut[bl] == '\n'))
+            cut--, bl++;
+        memmove(cut, cut + bl, on - (size_t) (cut - old) - bl + 1);
+        on -= bl;
+    }
+    size_t at = on;                     /* where the block goes: the start of the first "Host *" line */
+    for (size_t i = 0; !out && old && i < on; i = strchr(old + i, '\n') ? (size_t) (strchr(old + i, '\n') - old) + 1 : on) {
+        const char *l = old + i;
+        while (*l == ' ' || *l == '\t')
+            l++;
+        if (strncasecmp(l, "host", 4) || (l[4] != ' ' && l[4] != '\t' && l[4] != '='))
+            continue;
+        l += 4;
+        while (*l == ' ' || *l == '\t' || *l == '=')
+            l++;
+        if (*l == '*' && (l[1] == '\n' || l[1] == 0 || l[1] == ' ' || l[1] == '\t' || l[1] == '\r')) {
+            at = i;
+            break;
+        }
+    }
+    snprintf(tmp, sizeof tmp, "%s.new", real);
+    int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0600);
+    FILE *f = fd >= 0 ? fdopen(fd, "w") : NULL;
+    if (!f) {
+        if (fd >= 0)
+            close(fd);
+        free(old);
+        return 0;
+    }
+    if (at > 0)
+        fwrite(old, 1, at, f);
+    if (!out && at > 0 && old[at - 1] != '\n')
+        fputc('\n', f);
+    if (!out && at > 0 && !(at >= 2 && old[at - 1] == '\n' && old[at - 2] == '\n'))
+        fputc('\n', f);                /* a blank line before it */
+    if (!out)
+        fputs(block, f);
+    if (at < on)
+        fprintf(f, "\n%s", old + at);  /* the defaults after it, as they were */
+    free(old);
+    struct stat st;
+    if (stat(real, &st) == 0)
+        fchmod(fileno(f), st.st_mode & 07777);
+    int ok = fflush(f) == 0 && fsync(fileno(f)) == 0;
+    fclose(f);
+    if (!ok || rename(tmp, real) != 0) {
+        unlink(tmp);
+        return 0;
+    }
+    return 1;
 }
 
 static void new_add(SxWidget *w, void *data)
@@ -272,9 +371,6 @@ static void new_add(SxWidget *w, void *data)
             sys_dialog_status(n->d, _("There's a machine with that name already."));
             return;
         }
-    /* the new block, then into ~/.ssh/config: before a "Host *" block if there is one (ssh takes the
-     * first value it finds, so after the defaults the new machine's User or Port would lose to them),
-     * else at the end. Written as a new file and renamed over (a config kept as a link: its target) */
     int k = sx_dropdown_get(n->key);
     char block[1400];
     int bl = snprintf(block, sizeof block, "Host %s\n    HostName %s\n", host, addr);
@@ -284,72 +380,7 @@ static void new_add(SxWidget *w, void *data)
         bl += snprintf(block + bl, sizeof block - (size_t) bl, "    Port %d\n", pn);
     if (k > 0 && k <= n->n_keys)
         bl += snprintf(block + bl, sizeof block - (size_t) bl, "    IdentityFile %s\n", n->keys[k - 1]);
-    char dir[600], path[620], real[PATH_MAX], tmp[PATH_MAX + 8];
-    snprintf(dir, sizeof dir, "%s/.ssh", getenv("HOME") ? getenv("HOME") : "");
-    mkdir(dir, 0700);
-    snprintf(path, sizeof path, "%s/config", dir);
-    if (!realpath(path, real))
-        snprintf(real, sizeof real, "%s", path);
-    char *old = NULL;
-    size_t on = 0;
-    FILE *in = fopen(real, "r");
-    if (in) {
-        char buf[4096];
-        size_t r;
-        while ((r = fread(buf, 1, sizeof buf, in)) > 0) {
-            char *o = realloc(old, on + r + 1);
-            if (!o)
-                break;
-            old = o;
-            memcpy(old + on, buf, r);
-            on += r;
-        }
-        fclose(in);
-        if (old)
-            old[on] = 0;
-    }
-    size_t at = on;                     /* where the block goes: the start of the first "Host *" line */
-    for (size_t i = 0; old && i < on; i = strchr(old + i, '\n') ? (size_t) (strchr(old + i, '\n') - old) + 1 : on) {
-        const char *l = old + i;
-        while (*l == ' ' || *l == '\t')
-            l++;
-        if (strncasecmp(l, "host", 4) || (l[4] != ' ' && l[4] != '\t' && l[4] != '='))
-            continue;
-        l += 4;
-        while (*l == ' ' || *l == '\t' || *l == '=')
-            l++;
-        if (*l == '*' && (l[1] == '\n' || l[1] == 0 || l[1] == ' ' || l[1] == '\t' || l[1] == '\r')) {
-            at = i;
-            break;
-        }
-    }
-    snprintf(tmp, sizeof tmp, "%s.new", real);
-    int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0600);
-    FILE *f = fd >= 0 ? fdopen(fd, "w") : NULL;
-    if (!f) {
-        if (fd >= 0)
-            close(fd);
-        free(old);
-        sys_dialog_status(n->d, _("Couldn't write ~/.ssh/config."));
-        return;
-    }
-    if (at > 0)
-        fwrite(old, 1, at, f);
-    if (at > 0 && old[at - 1] != '\n')
-        fputc('\n', f);
-    if (at > 0 && !(at >= 2 && old[at - 1] == '\n' && old[at - 2] == '\n'))
-        fputc('\n', f);                /* a blank line before it */
-    fputs(block, f);
-    if (at < on)
-        fprintf(f, "\n%s", old + at);  /* the defaults after it, as they were */
-    free(old);
-    struct stat st;
-    if (stat(real, &st) == 0)
-        fchmod(fileno(f), st.st_mode & 07777);
-    int ok = fflush(f) == 0 && fsync(fileno(f)) == 0;
-    fclose(f);
-    if (!ok || rename(tmp, real) != 0) {
-        unlink(tmp);
+    if (!ssh_config_block(block, 0)) {
         sys_dialog_status(n->d, _("Couldn't write ~/.ssh/config."));
         return;
     }
@@ -409,6 +440,7 @@ static void open_new(void)
     sys_dialog_button(n->d, _("Close"), SX_BUTTON_NORMAL, new_close);
     sys_dialog_button(n->d, _("Add"), SX_BUTTON_ACCENT, new_add);
     sys_dialog_ready(n->d);
+    sys_dialog_asks(n->d, NULL);
 }
 
 static void on_button(SxWidget *w, void *d)

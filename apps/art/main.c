@@ -821,7 +821,7 @@ static void save_to(SxApp *app, int code, const char *out, void *data)
         path[strcspn(path, "\n")] = 0;
         const char *ext = strrchr(from, '.'), *dot = strrchr(path, '.'), *slash = strrchr(path, '/');
         if (!dot || dot < slash)
-            strncat(path, ext, sizeof path - strlen(path) - 1);
+            sx_add_ending(path, sizeof path, ext);
         dot = strrchr(path, '.');
         char *keep = strdup(path);
         char *cp[] = { "cp", "--", from, path, NULL };

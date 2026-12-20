@@ -14,6 +14,7 @@
  * pkexec (the root side's own test mode), for trying it out without a stick. */
 #define _GNU_SOURCE
 #include "slynx.h"
+#include "stick.h"
 #include <ctype.h>
 #include <dirent.h>
 #include <fcntl.h>
@@ -111,21 +112,6 @@ static int whole_disk(const char *b)        /* sdb, mmcblk0: not a partition */
         return 1;
     }
     return 0;
-}
-
-static int is_stick(const char *name)
-{
-    char p[300], real[PATH_MAX], v[64];
-    snprintf(p, sizeof p, "/sys/block/%s", name);
-    if (!realpath(p, real))
-        return 0;
-    if (!strncmp(name, "mmcblk", 6)) {      /* an SD card, never the computer's own eMMC */
-        snprintf(p, sizeof p, "/sys/block/%s/device/type", name);
-        return read_line(p, v, sizeof v) && !strcmp(v, "SD");
-    }
-    snprintf(p, sizeof p, "/sys/block/%s/removable", name);
-    int removable = read_line(p, v, sizeof v) && !strcmp(v, "1");
-    return removable || strstr(real, "/usb") != NULL;
 }
 
 static int holds_system(const char *name)  /* a part of it is /, /home … or swap */

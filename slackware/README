@@ -29,19 +29,20 @@ doinst.sh adds its start and stop lines to rc.local and rc.local_shutdown, once.
 Removing slynx: removepkg takes the package away. What stays, as with any Slackware package:
 - /etc/rc.d/rc.slynx-guard: it comes as a .new config file, so removepkg doesn't count it as
   the package's. Left alone it does nothing (without slynx-guardd it neither starts nor stops).
+- /etc/rc.d/rc.slynx-charge-limit, the same: the battery's charge limit at boot, off unless you switched it on.
 - /var/log/slynx-guard.log (and .old): logs stay.
 - the "# the slynx traffic guard" blocks in rc.local and rc.local_shutdown (they only run while
-  rc.slynx-guard is executable).
+  rc.slynx-guard is executable), and "# the battery's charge limit, set by slynx" in rc.local.
 - each user's ~/.config/slynx, ~/.cache/slynx, ~/.local/share/slynx and ~/.local/state/slynx.
 To clean up, as root:
 
-  rm -f /etc/rc.d/rc.slynx-guard /var/log/slynx-guard.log /var/log/slynx-guard.log.old
+  rm -f /etc/rc.d/rc.slynx-guard /etc/rc.d/rc.slynx-charge-limit /var/log/slynx-guard.log /var/log/slynx-guard.log.old
 
 then delete those blocks from rc.local and rc.local_shutdown by hand.
 
 Or let slynx-clean do all of it, BEFORE removepkg (it comes with the package; extras/slynx-clean in
 the source tarball is the same): `slynx-clean` shows what it would take away, `--do` takes it, as you for your home (the slynx blocks in GTK's gtk.css,
 fontconfig's 50-slynx.conf, slynx's colours in kdeglobals, slynx.colors, the GTK icon copy, the
-keyring's D-Bus files) and as root for the system (the guard, slynx's rc.firewall, its SSH and PAM
+keyring's and Show in folder's D-Bus files) and as root for the system (the guard, the charge limit, slynx's rc.firewall, its SSH and PAM
 lines, the browsers' slynx.json). `--own` also removes slynx's own folders, after saying what of
 yours goes with them (mailboxes, slynxvault, the keyring, calendar lists) and asking.

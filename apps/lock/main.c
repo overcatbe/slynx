@@ -249,6 +249,9 @@ static void auth_line(char kind, const char *text)
         if (*PENDING) {
             send_pw(PENDING);
             explicit_bzero(PENDING, sizeof PENDING);
+        } else if (SENT && *text) {     /* something more after the password (a phone code): what it wants */
+            sx_label_set(SAY, text);
+            SAID = 1;
         } else if (SAID) {              /* "Place your finger …" is over: the password now */
             sx_label_set(SAY, "");
             SAID = 0;
@@ -263,11 +266,13 @@ static void auth_done(void)
     close(AUTH_OUT);
     AUTH_IN = AUTH_OUT = -1;
     int st = 0;
-    while (waitpid(AUTH_PID, &st, 0) < 0 && errno == EINTR)
+    pid_t got;
+    while ((got = waitpid(AUTH_PID, &st, 0)) < 0 && errno == EINTR)
         ;
+    int known = got == AUTH_PID;        /* only its own clear yes opens: no status is no yes */
     AUTH_PID = 0;
     ALEN = 0;
-    if (WIFEXITED(st) && WEXITSTATUS(st) == 0) {
+    if (known && WIFEXITED(st) && WEXITSTATUS(st) == 0) {
         unlock();
         return;
     }
@@ -1336,6 +1341,7 @@ int main(int argc, char **argv)
     W = sx_popup_new(A, 0, 0, sw, sh, paint, NULL, NULL);
     FIELD = sx_entry_new(W, "", _("PASSWERD PLZ"));
     sx_entry_secret(FIELD, 1);
+    sx_entry_sealed(FIELD, 1);          /* anybody can stand here: with the eye open a paste would show the clipboard */
     sx_widget_on_change(FIELD, on_enter, NULL);
     EYE = calloc(1, sizeof *EYE);
     EYE->cls = &EYE_CLASS;

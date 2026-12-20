@@ -1,0 +1,33 @@
+name: slynxtraffic
+what: outgoing connections
+settings: page:security/traffic
+
+Shows every new outgoing connection: program, host name or address, port. The service slynx-guardd
+records them. Only the first packet of a connection is inspected, the content isn't.
+
+Start switches slynx-guardd on, now & at every boot. Stop switches it off for both. Both need the root
+password. Off by default.
+
+== Views
+
+- Live: the newest connections first
+- By program: each program with its hosts, how often, when last
+- Never: blocked hosts
+
+Root sees all connections. Members of the group users see only their own & those of the system.
+
+== Never
+
+Never on a connection blocks its host for all programs, for example example.com. Never *.example.com
+blocks the domain with all its subdomains. Allow again removes the entry. A connection without a known
+host name can't be blocked.
+
+The list can be edited by hand, one host per line, # starts a comment. Never & Allow again change only their own
+line. Up to 20000 hosts are used.
+
+If slynx-guardd isn't running, nothing is blocked or recorded, the network keeps working.
+
+== Files
+
+file: /etc/slynx-guard/never | blocked hosts
+file: /var/log/slynx-guard.log | all connections; over 5 MB it is moved to .old

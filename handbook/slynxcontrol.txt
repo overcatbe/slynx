@@ -1,0 +1,36 @@
+name: slynxcontrol
+what: everything on the Super key
+settings: page:desktop/slynxcontrol
+
+Full-screen overview of programs, windows, system. Opened with Super, another key set under
+[Keys > page:system/keys], or a tap on [slynxhandle > doc:slynxhandle].
+
+== What it shows
+
+- Pinned: programs selected in slynxsys
+- All apps: every program, page by page
+- Settings: opens slynxsys
+- Windows: a live picture of each window on all workspaces, W2 is the workspace number. Minimised windows
+  are included. At most 16, the last card counts the rest
+- System: date, time, CPU, memory, disk, heat, GPU, battery, volume, network, tray
+- Messages: the last three notifications
+- Clipboard: the last five copied texts, if the history of [slynxclip > doc:slynxclip] is on
+
+A click on volume, network or the CPU & memory display opens its page in slynxsys.
+
+== Keys
+
+key: Tab | move
+key: Enter, Space | choose
+key: PgUp, PgDn | pages of All apps
+key: Super, Esc, click on empty space | close
+
+== Tray
+
+key: Click | open the program
+key: Middle click | the program's second action
+key: Right click, Menu key | the menu of the icon
+
+== Files
+
+file: ~/.config/slynx/control.conf | the pinned programs

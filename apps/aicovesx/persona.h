@@ -34,6 +34,7 @@ typedef struct {
                                      * another machine's), "" as in slynxsys → AI → Defaults */
     char voice_server[160];         /* voice-server: the same for its voice */
     char files[8];                  /* files: read | write: what it may do with this machine's files ("" nothing) */
+    int mail;                       /* mail: how many of the newest mails it may read (slynxmail's), 0 none */
     char machines[512];             /* machines: the ones it may reach ("here, box, server": here = this one,
                                      * the rest Hosts in ~/.ssh/config), "" none */
     int machine_commands;           /* machine-commands: ask: commands there too, each after your yes;
@@ -142,5 +143,8 @@ int slynx_model_is(const char *model, const char *running);
 void persona_settings_to(const Persona *p, const char *running, SxJson *req);
 /* one of models: is the one that runs; 1 also when models: is empty */
 int persona_likes_model(const Persona *p, const char *running);
+
+/* "You look like this: … ." for its prompt when it may paint ("" nothing written) */
+void persona_like_line(const Persona *p, char *out, size_t n);
 
 #endif

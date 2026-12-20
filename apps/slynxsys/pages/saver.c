@@ -241,6 +241,7 @@ static void build(SysForm *f)
     S.pv = NULL;
     form_theme_on_set(f, on_set);
     form_heading(f, N_("Screensaver"));
+    form_start_yourself(f);
     SxWidget *line[2];
     line[0] = sx_button_new(win, _("Test now"), SX_BUTTON_NORMAL);
     sx_widget_on_change(line[0], test_now, NULL);

@@ -1152,7 +1152,7 @@ static void ls_gone(SysDialog *d, void *data)
 static void ls_close(SxWidget *w, void *data)
 {
     (void) w;
-    sys_dialog_close(data);
+    sys_dialog_leave(data);
 }
 
 /* a file for the launcher: relative to the models folder when it's in it */
@@ -1319,6 +1319,7 @@ static void ls_save(SxWidget *w, void *data)
     }
     snprintf(l->id, sizeof l->id, "%s", id);
     sys_dialog_status(l->d, _("Saved."));
+    sys_dialog_asks(l->d, NULL);
     if (here()) {
         read_launchers();
         fill();
@@ -1513,6 +1514,7 @@ static void open_settings(int launcher, int file)
     sys_dialog_button(l->d, _("Close"), SX_BUTTON_NORMAL, ls_close);
     sys_dialog_button(l->d, _("Save"), SX_BUTTON_ACCENT, ls_save);
     sys_dialog_ready(l->d);
+    sys_dialog_asks(l->d, NULL);
 }
 
 static void build(SysForm *f)

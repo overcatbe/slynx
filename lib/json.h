@@ -40,6 +40,7 @@ SxJson *sx_json_new_string_n(const char *s, size_t n);
 int sx_json_set(SxJson *obj, const char *key, SxJson *val);    /* takes val; replaces; 1 done */
 int sx_json_push(SxJson *arr, SxJson *val);                    /* takes val; 1 done */
 char *sx_json_write(const SxJson *j, int pretty);              /* malloc'd */
+SxJson *sx_json_copy(const SxJson *j);                         /* a copy of its own */
 int sx_json_write_file(const char *path, const SxJson *j, int pretty);   /* 0 written */
 
 #endif

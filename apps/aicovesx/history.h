@@ -23,6 +23,9 @@ void tools_text(int tools, char *out, size_t n);
 int tools_parse(const char *text);
 
 int history_save(const Persona *p, char file[CHAT_FILE], SxWidget *chat, int tools);
+/* every message deleted again: its file goes too (else they'd be back when it's opened), 1 done; a chat with a
+ * story: into the trash, 2 (deleted: you did it; 0, your words went back into the field: it stays) */
+int history_nothing_left(const Persona *p, char file[CHAT_FILE], SxWidget *chat, int deleted);
 /* a chat's title: read, set (in its file: "title:" first; "" none; 0 done); for a chat that has no
  * file yet it waits for its first save (one per persona; "" forgets it) */
 void history_title(const Persona *p, const char *file, char *out, size_t n);
@@ -31,11 +34,14 @@ void history_pending_title(const char *persona_id, const char *title);
 const char *history_pending(const char *persona_id);
 /* a saved chat into the chat widget (cleared first), its tools into *tools; 0 = done */
 int history_load(const Persona *p, const char *file, SxWidget *chat, int *tools);
-/* "answer again" keeps the answer before: the one shown set aside, the next comes; the one before / after it
- * (step -1 / 1) shown instead, 0 there is none; nothing came: the one before it back, 1 done */
-void history_answer_aside(const Persona *p, SxWidget *chat);
-int history_answer_show(const Persona *p, SxWidget *chat, int step);
-int history_answer_back(SxWidget *chat);
+/* "answer again" keeps the answer before, with everything written on under it: versions, kept with your message u
+ * (chat_question; -1: before your first one). Aside: the one in the chat put away, a new one comes; show: the one
+ * before / after it (step -1 / 1) instead, 0 there is none; drop: the one in the chat gone for good, another one
+ * shown, 0 it's the only one (nothing done) */
+void history_answer_aside(const Persona *p, SxWidget *chat, int u);
+int history_answer_show(const Persona *p, SxWidget *chat, int u, int step);
+int history_answer_drop(const Persona *p, SxWidget *chat, int u);
+int history_answer_back(SxWidget *chat);    /* nothing came: the one before it back, 1 done */
 /* a chat's own folder (its pictures/, its audio/): chats/<when>; "" not saved yet (an old one that is
  * still one file: the persona's folder, as it was) */
 void history_chat_dir(const Persona *p, const char *file, char *out, size_t n);

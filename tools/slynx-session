@@ -40,6 +40,43 @@ else
     BIN=$here
     DATA=$here/../share/slynx
 fi
+# "Show in folder" in browsers (org.freedesktop.FileManager1) goes with the default for folders (slynxsys → Defaults,
+# millerSX's Set default on a folder): millerSX or millerX answers in every desktop, through a file of yours
+# (lib/apps.c writes the same). It may have been chosen elsewhere since: ours follows at each login. No default:
+# millerSX, in this session only, through a file that goes with it
+show_in_folder() {          # the service file $1, the program $2
+    mkdir -p "$(dirname "$1")" && printf '%s\n' \
+        '# slynx: Show in folder, as chosen for folders (slynxsys, millerSX); another choice takes it away' \
+        '[D-BUS Service]' 'Name=org.freedesktop.FileManager1' "Exec=$2 --dbus" > "$1"
+}
+bus_again() {               # the bus looks at its folders again: ours may be new to it, or gone
+    dbus-send --session --type=method_call --dest=org.freedesktop.DBus /org/freedesktop/DBus \
+        org.freedesktop.DBus.ReloadConfig 2>/dev/null
+}
+folder_default() {          # for folders in mimeapps.list's section $1, the first one
+    awk -v want="[$1]" '/^\[/ { part = $0; sub(/[ \t\r]+$/, "", part) }
+        part == want && sub(/^inode\/directory=/, "") { sub(/[;\r].*/, ""); print; exit }' \
+        "${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list" 2>/dev/null
+}
+fm=dbus-1/services/org.freedesktop.FileManager1.service
+mine="${XDG_DATA_HOME:-$HOME/.local/share}/$fm"
+if [ ! -e "$mine" ] || grep -q '^# slynx: Show in folder' "$mine"; then     # (one you wrote yourself stays as it is)
+    sx=$(command -v millersx) || sx=$BIN/millersx           # the installed one, also from the source tree
+    case "$(folder_default "Default Applications")" in
+        millersx.desktop) show_in_folder "$mine" "$sx" ;;
+        millerx.desktop) if x=$(command -v millerx); then show_in_folder "$mine" "$x"; else rm -f "$mine"; fi ;;
+        ?*) rm -f "$mine" ;;
+        '')
+            rm -f "$mine"
+            # programs add themselves ("Open with", once): that's no choice for every desktop, but another file
+            # manager there is what opens folders, so it answers
+            case "$(folder_default "Added Associations")" in
+                ''|millersx.desktop)
+                    [ -n "$XDG_RUNTIME_DIR" ] && show_in_folder "$XDG_RUNTIME_DIR/$fm" "$sx" ;;
+            esac ;;
+    esac
+    bus_again
+fi
 # other toolkits follow the slynx theme (apps/bridges/): GTK through slynx-wm's XSETTINGS and
 # gtk.css (no GTK_THEME here: it would win over XSETTINGS), Qt through KDE's platform plugin,
 # which reads the colours slynx writes into ~/.config/kdeglobals
@@ -89,11 +126,11 @@ fi
     xrdb -merge "$DATA/Xresources"                  # old X programs: xterm's font and colours
     # No driver-specific switches here (TearFree and the like stay at the driver's default, as in
     # any other session): slynx is for X11, not for one kind of graphics card.
-    # No compositor to start either: slynx-wm is the compositor (see docs/design.md).
+    # No compositor to start either: slynx-wm is the compositor (see handbook/design.txt).
     # keyboard and touchpad as slynxsys saved them (~/.config/slynx/input); nothing saved yet: X's own
     "$BIN/slynxsys" --apply                         # keyboard, mouse, screens, fonts, as kept
     # the keyring, before any program wants a secret: only once it's switched on (after the move
-    # from gnome-keyring, see docs/slynxsys.md); it takes the login password the PAM module left.
+    # from gnome-keyring, see handbook/slynx-keyring.txt); it takes the login password the PAM module left.
     # Never switched on by itself: slynxsys says it's off (a yellow line), you decide
     if grep -qs '^use *= *yes' "${XDG_CONFIG_HOME:-$HOME/.config}/slynx/keyring"; then
         "$BIN/slynx-keyring" --replace &
@@ -137,5 +174,8 @@ trap : HUP INT TERM
 "$BIN/slynx-wm"
 status=$?
 [ -n "$agent_pid" ] && kill "$agent_pid" 2>/dev/null
+# the session's "Show in folder" goes with it (slynxsys may have made it meanwhile)
+session_fm="${XDG_RUNTIME_DIR:-/nowhere}/$fm"
+grep -qs '^# slynx: Show in folder' "$session_fm" && rm -f "$session_fm" && bus_again
 "$BIN/slynxsys" --leave
 exit $status

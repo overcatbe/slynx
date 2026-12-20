@@ -38,7 +38,7 @@ enum { J_FETCH, J_DELETE, J_SEEN, J_ANSWERED, J_APPEND_SENT, J_ARCHIVE, J_FLAGGE
 
 typedef struct Job {
     int kind, fi, on;
-    unsigned uid;
+    unsigned uid, validity;         /* validity: of the list uid is from (0 not known) */
     char folder[512];
     char *data;                     /* J_APPEND_SENT: the mail; J_BACK: the folder it goes back to; J_TAG: the key (malloc'd) */
     char *uids;                     /* J_TAG: its mails, "3,7,12" (malloc'd) */
@@ -62,6 +62,7 @@ typedef struct {
     pthread_mutex_t lock;
     pthread_cond_t cond;
     Job *head, *tail;
+    int doing;                      /* a job is being done (not just a mail fetched to read) */
     /* the connection: only the thread touches these */
     Conn *c;
     int tag;
@@ -1128,6 +1129,37 @@ static void on_body(Worker *w, Resp *r, Node *t, void *data)
         }
 }
 
+static int heads_update(Worker *w, const char *folder, unsigned uid, int remove, unsigned set, unsigned clear);
+
+char *imap_get(const Account *a, const char *pw, const char *folder, unsigned uid, unsigned validity, size_t *n, char *err,
+               size_t en)
+{
+    Worker *w = calloc(1, sizeof *w);
+    Body b = { 0 };
+    if (!w) {
+        snprintf(err, en, "out of memory");
+        return NULL;
+    }
+    w->i = -1;                          /* as imap_check: for no mailbox, its notes are for nobody */
+    w->a = *a;
+    mail_copy(w->pw, sizeof w->pw, pw);
+    if (!connect_(w)) {
+        snprintf(err, en, "%s", *w->err ? w->err : "the server didn't answer");
+    } else {
+        if (select_(w, folder, 0) != 1 || (validity && w->validity && w->validity != validity))
+            snprintf(err, en, "its folder has changed, slynxmail has to look for new mail first");
+        else if (cmd(w, on_body, &b, "UID FETCH %u (BODY.PEEK[])", uid) != 1 || !b.raw)
+            snprintf(err, en, "it isn't on the server any more");
+        cmd(w, NULL, NULL, "LOGOUT");
+        disconnect(w);
+    }
+    explicit_bzero(w->pw, sizeof w->pw);
+    free(w->line);
+    free(w);
+    *n = b.n;
+    return b.raw;
+}
+
 static int heads_update(Worker *w, const char *folder, unsigned uid, int remove, unsigned set, unsigned clear)
 {
     Heads *live = w->live;
@@ -1280,6 +1312,16 @@ static int job(Worker *w, Job *j)
     int rc;
     if (!connect_(w))
         return 0;
+    if (j->validity) {                      /* the folder was made anew there: uid is another mail now */
+        if ((rc = select_(w, j->folder, j->kind != J_FETCH)) != 1)
+            return rc;
+        if (w->validity && w->validity != j->validity) {
+            for (int k = 0; k < w->nf; k++)
+                if (!strcmp(w->f[k].name, j->folder))
+                    return sync_folder(w, k);       /* the list as it is now; nothing is touched */
+            return 1;
+        }
+    }
     switch (j->kind) {
     case J_FETCH: {
         if ((rc = select_(w, j->folder, 0)) != 1)
@@ -1408,6 +1450,8 @@ static void run_jobs(Worker *w)
             if (!w->head)
                 w->tail = NULL;
         }
+        if (j && j->kind != J_FETCH)
+            w->doing++;                     /* (a sync inside a job looks for jobs too) */
         pthread_mutex_unlock(&w->lock);
         if (!j || w->stop) {
             job_free(j);
@@ -1420,6 +1464,11 @@ static void run_jobs(Worker *w)
         }
         if (rc != 1)
             note(w, N_ERROR, j->fi, j->uid, "%s: %s", w->a.name, *w->err ? w->err : _("no connection"));
+        if (j->kind != J_FETCH) {
+            pthread_mutex_lock(&w->lock);
+            w->doing--;
+            pthread_mutex_unlock(&w->lock);
+        }
         job_free(j);
     }
 }
@@ -1535,52 +1584,70 @@ static void push(int i, Job *j, int sync)
     job_free(j);
 }
 
+int imap_busy(void)
+{
+    int n = 0;
+    pthread_mutex_lock(&W_LOCK);
+    for (int i = 0; i < MAIL_ACCOUNTS; i++) {
+        Worker *w = W[i];
+        if (!w)
+            continue;
+        pthread_mutex_lock(&w->lock);
+        n += w->doing;
+        for (Job *j = w->head; j; j = j->next)
+            n += j->kind != J_FETCH;
+        pthread_mutex_unlock(&w->lock);
+    }
+    pthread_mutex_unlock(&W_LOCK);
+    return n;
+}
+
 void imap_sync(int i)
 {
     push(i, NULL, 1);
 }
 
-static Job *new_job(int kind, const char *folder, int fi, unsigned uid, int on)
+static Job *new_job(int kind, const char *folder, int fi, unsigned uid, unsigned validity, int on)
 {
     Job *j = calloc(1, sizeof *j);
     if (j) {
-        j->kind = kind, j->fi = fi, j->uid = uid, j->on = on;
+        j->kind = kind, j->fi = fi, j->uid = uid, j->validity = validity, j->on = on;
         mail_copy(j->folder, sizeof j->folder, folder);
     }
     return j;
 }
 
-void imap_fetch(int i, const char *folder, int fi, unsigned uid)
+void imap_fetch(int i, const char *folder, int fi, unsigned uid, unsigned validity)
 {
-    push(i, new_job(J_FETCH, folder, fi, uid, 0), 0);
+    push(i, new_job(J_FETCH, folder, fi, uid, validity, 0), 0);
 }
 
-void imap_delete(int i, const char *folder, int fi, unsigned uid)
+void imap_delete(int i, const char *folder, int fi, unsigned uid, unsigned validity)
 {
-    push(i, new_job(J_DELETE, folder, fi, uid, 0), 0);
+    push(i, new_job(J_DELETE, folder, fi, uid, validity, 0), 0);
 }
 
-void imap_trash(int i, const char *folder, int fi, unsigned uid)
+void imap_trash(int i, const char *folder, int fi, unsigned uid, unsigned validity)
 {
-    push(i, new_job(J_TRASH, folder, fi, uid, 0), 0);
+    push(i, new_job(J_TRASH, folder, fi, uid, validity, 0), 0);
 }
 
-void imap_seen(int i, const char *folder, unsigned uid, int on)
+void imap_seen(int i, const char *folder, unsigned uid, unsigned validity, int on)
 {
-    push(i, new_job(J_SEEN, folder, -1, uid, on), 0);
+    push(i, new_job(J_SEEN, folder, -1, uid, validity, on), 0);
 }
 
 void imap_empty_trash(int i)
 {
-    push(i, new_job(J_EMPTY_TRASH, "", -1, 0, 0), 0);
+    push(i, new_job(J_EMPTY_TRASH, "", -1, 0, 0, 0), 0);
 }
 
-void imap_flagged(int i, const char *folder, unsigned uid, int on)
+void imap_flagged(int i, const char *folder, unsigned uid, unsigned validity, int on)
 {
-    push(i, new_job(J_FLAGGED, folder, -1, uid, on), 0);
+    push(i, new_job(J_FLAGGED, folder, -1, uid, validity, on), 0);
 }
 
-void imap_tag(int i, const char *folder, int fi, const unsigned *uids, int n, const char *key, int on)
+void imap_tag(int i, const char *folder, int fi, unsigned validity, const unsigned *uids, int n, const char *key, int on)
 {
     for (int at = 0; at < n;) {             /* a few hundred a command */
         size_t cap = 0, len = 0;
@@ -1597,7 +1664,7 @@ void imap_tag(int i, const char *folder, int fi, const unsigned *uids, int n, co
             }
             len += (size_t) snprintf(set + len, cap - len, "%s%u", k ? "," : "", uids[at]);
         }
-        Job *j = new_job(J_TAG, folder, fi, 0, on);
+        Job *j = new_job(J_TAG, folder, fi, 0, validity, on);
         if (!j || !(j->data = strdup(key))) {
             job_free(j);
             free(set);
@@ -1610,12 +1677,12 @@ void imap_tag(int i, const char *folder, int fi, const unsigned *uids, int n, co
 
 void imap_answered(int i, const char *folder, unsigned uid)
 {
-    push(i, new_job(J_ANSWERED, folder, -1, uid, 0), 0);
+    push(i, new_job(J_ANSWERED, folder, -1, uid, 0, 0), 0);
 }
 
 void imap_append_sent(int i, const char *raw, size_t n)
 {
-    Job *j = new_job(J_APPEND_SENT, "", -1, 0, 0);
+    Job *j = new_job(J_APPEND_SENT, "", -1, 0, 0, 0);
     if (j && (j->data = malloc(n + 1))) {
         memcpy(j->data, raw, n);
         j->n = n;
@@ -1625,14 +1692,14 @@ void imap_append_sent(int i, const char *raw, size_t n)
     }
 }
 
-void imap_archive(int i, const char *folder, int fi, unsigned uid)
+void imap_archive(int i, const char *folder, int fi, unsigned uid, unsigned validity)
 {
-    push(i, new_job(J_ARCHIVE, folder, fi, uid, 0), 0);
+    push(i, new_job(J_ARCHIVE, folder, fi, uid, validity, 0), 0);
 }
 
-void imap_back(int i, const char *folder, int fi, unsigned uid, const char *to)
+void imap_back(int i, const char *folder, int fi, unsigned uid, unsigned validity, const char *to)
 {
-    Job *j = new_job(J_BACK, folder, fi, uid, 0);
+    Job *j = new_job(J_BACK, folder, fi, uid, validity, 0);
     if (j && to && *to)
         j->data = strdup(to);
     push(i, j, 0);

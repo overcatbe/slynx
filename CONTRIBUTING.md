@@ -26,7 +26,7 @@ not be merged, however good the code is:
   with checked arguments and its own polkit id. No new setuid programs, no new privileged
   helpers, no commands passed through to a shell.
 - **Names:** programs a user opens are one word (`slynxsomething`), background components carry
-  a hyphen (`slynx-something`); see [docs/design.md](docs/design.md).
+  a hyphen (`slynx-something`). millerSX and AIcoveSX are the only exceptions.
 
 ## Code
 
@@ -56,6 +56,24 @@ not be merged, however good the code is:
 - Mark every text a user sees for translation with `_()` (or `N_()` in tables), and keep
   sentences whole rather than gluing them together from pieces.
 
+## A page of slynxsys
+
+Every page is one file in `apps/slynxsys/pages/`, described by one table:
+
+```c
+const SysPage page_ssh = {
+    .area = N_("Security"), .name = N_("SSH"), .id = "security/ssh",
+    .words = "ssh keys authorized_keys login remote phone code",
+    .about = "...",
+    .build = ssh_build,         /* makes its widgets with the form_* calls */
+    .load = ssh_load,           /* reads its files into them */
+    .apply = ssh_apply,         /* writes them; NULL: nothing to apply */
+};
+```
+
+slynxsys knows nothing else about a page: adding one means adding a file and one line in `pages/pages.c`. A group (an
+area with tabs) lists its pages in a `SysTab` table. A page never touches another page's files.
+
 ## Translations
 
 The built-in languages are in `po/` (German, Greek, Spanish); the fun ones (Pirate, Wizard, Wienerisch,
@@ -73,13 +91,19 @@ LOLCAT, USS Enterprise) are in `extras/languages/` and installed with `-Dfun_lan
 - **SVG only.** No PNG or other pixel icons, in the theme or in programs.
 - Every icon is drawn by `tools/icons/draw.py` in slynx's style (outlines on a 32 × 32 grid, the
   theme's harmony colours, never a copy of another program's logo): add or change the shape
-  there and run it again. See [docs/icons.md](docs/icons.md).
+  there and run it again. The style is in [handbook/icons.txt](handbook/icons.txt).
+- Names are those of freedesktop's Icon Naming Specification; another program's icon is named after the `Icon=` line
+  of its `.desktop` file, looked up, never guessed, and shows what the program does.
+- slynx's SVG reader takes path, rect, circle, ellipse, line, polyline, polygon, g, gradients, opacity, transform. It
+  doesn't read `<use>`, `<symbol>`, `<text>`, clipPath, mask, filters, embedded images.
 
 ## Documentation
 
-- `docs/` describes how slynx is built, `data/doc/` is what users read in slynxsys →
-  Documentation. Keep both in step with the code in the same pull request.
-- The documentation is in English only; slynx's own texts are what gets translated.
+- `handbook/` is the documentation, a plain text file a page: slynxsys → Documentation, the wiki and slynx.org are
+  made from it. Keep it in step with the code in the same pull request.
+- The format is described at the top of `apps/slynxsys/pages/handbook.c`; `tools/handbook check` (part of
+  `meson test`) finds broken lines and dead links.
+- It is in English only; slynx's own texts are what gets translated.
 
 ## Licence
 

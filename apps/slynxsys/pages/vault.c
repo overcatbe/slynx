@@ -140,7 +140,49 @@ static void fill_list(void)
         sx_list_row_actions(V.list, i, ACT_ICON, ACT_TIP, N_ACTS);
 }
 
+/* an entry field holds about a thousand letters: a longer value, only looked at here, stays whole */
+static void set_unless_cut(VaultEntry *e, const char *key, const char *typed)
+{
+    const char *was = vault_get(e, key);
+    size_t l = strlen(typed);
+    if (!was || l < 1000 || strlen(was) <= l || strncmp(was, typed, l))
+        vault_set(e, key, typed);
+}
+
 /* ---- lock ---- */
+static unsigned long long TYPED;        /* what the Edit window's fields said a moment ago (tick) */
+
+/* it locks while an entry is being edited: what was changed goes into the vault first, under a name of its own ("web/shop
+ * (unsaved)"), the entry it came from stays as it is. A password made here may be the only copy. 1: kept, its name in kept */
+static int edit_kept(char *kept, size_t n)
+{
+    if (!V.edit || !V.open || !sys_dialog_changed(V.edit))
+        return 0;
+    if (vault_changed(&V.v) && !vault_reload(&V.v))
+        return 0;                       /* another master password meanwhile: this one can't write */
+    const char *rest = sx_entry_get(V.e_name);
+    int t = sx_dropdown_get(V.e_type);
+    for (int k = 1; k < 1000; k++) {
+        char no[16] = "";
+        if (k > 1)
+            snprintf(no, sizeof no, " %d", k);
+        snprintf(kept, n, "%s/%.400s%s(%s%s)", V.e_types[t >= 0 && t < V.e_n ? t : 0], rest, *rest ? " " : "", _("unsaved"), no);
+        if (vault_find(&V.v, kept) < 0)
+            break;
+    }
+    const char *notes = sx_textbox_get(V.e_notes);
+    VaultEntry *e = vault_add(&V.v);
+    if (!e)
+        return 0;
+    vault_set(e, "name", kept);
+    vault_set(e, "user", sx_entry_get(V.e_user));
+    vault_set(e, "password", sx_entry_get(V.e_pw));
+    vault_set(e, "url", sx_entry_get(V.e_url));
+    vault_set(e, "notes", strlen(notes) <= VAULT_MAX_TEXT ? notes : "");
+    vault_sort(&V.v);
+    return vault_save(&V.v) == 1;
+}
+
 static void close_dialogs(void)
 {
     if (V.view) {
@@ -160,6 +202,11 @@ static void lock_now(const char *why)
 {
     if (!V.open)
         return;
+    char kept[600], said[900];
+    if (edit_kept(kept, sizeof kept)) {
+        snprintf(said, sizeof said, _("What you were editing is kept as “%s”."), kept);
+        why = said;                     /* (that it's locked is seen) */
+    }
     close_dialogs();
     import_forget();
     V.importing = 0;
@@ -199,6 +246,12 @@ static void page_gone(SysForm *f, void *data)  /* another page, or slynxsys clos
 
 static void tick(SysForm *f)
 {
+    if (V.edit) {                       /* typing in the Edit window is use too */
+        unsigned long long now = sx_window_typed(form_window(sys_dialog_form(V.edit)));
+        if (now != TYPED)
+            used();
+        TYPED = now;
+    }
     if (V.open && time(NULL) - V.used >= (time_t) V.lock_min * 60) {
         char msg[200];
         snprintf(msg, sizeof msg,
@@ -459,6 +512,11 @@ static void on_edit_button(SxWidget *w, void *data)
         sys_dialog_status(V.edit, _("It needs a password (Generate makes one)."));
         return;
     }
+    if (strlen(sx_entry_get(V.e_user)) > VAULT_MAX_TEXT || strlen(sx_entry_get(V.e_pw)) > VAULT_MAX_TEXT ||
+        strlen(sx_entry_get(V.e_url)) > VAULT_MAX_TEXT || strlen(sx_textbox_get(V.e_notes)) > VAULT_MAX_TEXT) {
+        sys_dialog_status(V.edit, _("Too long: one field holds 1 MiB at most."));
+        return;
+    }
     char name[600];
     snprintf(name, sizeof name, "%s/%s", V.e_types[sx_dropdown_get(V.e_type)], rest);
     int other = vault_find(&V.v, name), mine = V.editing_new ? -1 : vault_find(&V.v, V.edit_of);
@@ -470,9 +528,9 @@ static void on_edit_button(SxWidget *w, void *data)
     if (!e)
         return;
     vault_set(e, "name", name);
-    vault_set(e, "user", sx_entry_get(V.e_user));
-    vault_set(e, "password", sx_entry_get(V.e_pw));
-    vault_set(e, "url", sx_entry_get(V.e_url));
+    set_unless_cut(e, "user", sx_entry_get(V.e_user));
+    set_unless_cut(e, "password", sx_entry_get(V.e_pw));
+    set_unless_cut(e, "url", sx_entry_get(V.e_url));
     vault_set(e, "notes", sx_textbox_get(V.e_notes));
     vault_sort(&V.v);
     if (vault_save(&V.v) != 1) {
@@ -490,6 +548,11 @@ static void on_edit_button(SxWidget *w, void *data)
 
 static void do_edit(int is_new)
 {
+    if (V.edit && sys_dialog_changed(V.edit)) {     /* one is open and not saved: that one first */
+        sys_dialog_raise(V.edit);
+        sys_dialog_leave(V.edit);
+        return;
+    }
     close_edit();
     V.editing_new = is_new;
     snprintf(V.edit_of, sizeof V.edit_of, "%s", is_new ? "" : V.picked);
@@ -550,6 +613,7 @@ static void do_edit(int is_new)
             sx_entry_set(V.e_pw, g);
         sx_wipe(g, sizeof g);
     }
+    sys_dialog_asks(V.edit, NULL);      /* a password made here and used on a website isn't lost by a × */
     sx_window_focus(win, is_new ? V.e_name : V.e_pw);
 }
 

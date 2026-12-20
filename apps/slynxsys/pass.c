@@ -89,37 +89,79 @@ int pass_list(char names[][256], int max)
     return n;
 }
 
+static char *part(const char *s, size_t n)
+{
+    char *o = malloc(n + 1);
+    if (o) {
+        memcpy(o, s, n);
+        o[n] = 0;
+    }
+    return o ? o : calloc(1, 1);
+}
+
+static void part_free(char **s)
+{
+    if (*s)
+        explicit_bzero(*s, strlen(*s));
+    free(*s);
+    *s = NULL;
+}
+
+void pass_free(PassEntry *e)
+{
+    part_free(&e->password), part_free(&e->user), part_free(&e->url), part_free(&e->notes);
+}
+
+/* line starts with key and a colon: what follows them, else NULL */
+static const char *after_key(const char *line, size_t n, const char *key)
+{
+    size_t k = strlen(key);
+    if (n <= k || line[k] != ':' || strncasecmp(line, key, k))
+        return NULL;
+    const char *v = line + k + 1;
+    while (v < line + n && *v == ' ')
+        v++;
+    return v;
+}
+
 void pass_parse(const char *text, PassEntry *e)
 {
-    memset(e, 0, sizeof *e);
-    const char *nl = strchr(text, '\n');
-    size_t l = nl ? (size_t) (nl - text) : strlen(text);
-    snprintf(e->password, sizeof e->password, "%.*s", (int) l, text);
-    const char *p = nl ? nl + 1 : "";
-    size_t at = 0;
-    while (*p) {
-        const char *end = strchr(p, '\n');
-        size_t n = end ? (size_t) (end - p) : strlen(p);
-        char line[1024];
-        snprintf(line, sizeof line, "%.*s", (int) (n < sizeof line ? n : sizeof line - 1), p);
-        char *colon = strchr(line, ':');
+    static const char *const USER[] = { "user", "username", "login" }, *const URL[] = { "url", "address" };
+    size_t l = strcspn(text, "\n"), at = 0;
+    e->password = part(text, l);
+    e->user = e->url = NULL;
+    e->notes = part("", 0);
+    char *notes = malloc(strlen(text) + 2);     /* never more than all of it */
+    for (const char *p = text[l] ? text + l + 1 : text + l; *p;) {
+        size_t n = strcspn(p, "\n");
         int used = 0;
-        if (colon) {
-            *colon = 0;
-            char *v = colon + 1;
-            while (*v == ' ')
-                v++;
-            if (!*e->user && (!strcasecmp(line, "user") || !strcasecmp(line, "username") || !strcasecmp(line, "login")))
-                snprintf(e->user, sizeof e->user, "%s", v), used = 1;
-            else if (!*e->url && (!strcasecmp(line, "url") || !strcasecmp(line, "address")))
-                snprintf(e->url, sizeof e->url, "%s", v), used = 1;
-            if (!used)
-                *colon = ':';
+        for (int k = 0; k < 3 && !e->user && !used; k++) {
+            const char *v = after_key(p, n, USER[k]);
+            if (v)
+                e->user = part(v, (size_t) (p + n - v)), used = 1;
         }
-        if (!used && at < sizeof e->notes - 2)
-            at += (size_t) snprintf(e->notes + at, sizeof e->notes - at, "%s%s", at ? "\n" : "", line);
-        p += n + (end ? 1 : 0);
+        for (int k = 0; k < 2 && !e->url && !used; k++) {
+            const char *v = after_key(p, n, URL[k]);
+            if (v)
+                e->url = part(v, (size_t) (p + n - v)), used = 1;
+        }
+        if (!used && notes) {
+            if (at)
+                notes[at++] = '\n';
+            memcpy(notes + at, p, n);
+            at += n;
+        }
+        p += n + (p[n] == '\n');
     }
+    if (notes) {
+        notes[at] = 0;
+        part_free(&e->notes);
+        e->notes = notes;
+    }
+    if (!e->user)
+        e->user = part("", 0);
+    if (!e->url)
+        e->url = part("", 0);
 }
 
 void pass_generate(char *out, int len)  /* libslynx's (crypt.c), slynxvault's too */

@@ -210,6 +210,26 @@ void form_text(SysForm *f, const char *text)
     add(f, R_TEXT, sx_para_new(f->win, _(text), SX_LABEL_DIM), NULL);
 }
 
+/* slynxsys runs in any desktop, but some of it only slynx's own parts read (slynx-wm, slynx-power, the session):
+ * said there, nothing in slynx itself */
+void form_slynx_only(SysForm *f)
+{
+    if (!sx_in_slynx())
+        form_text(f, N_("This only works in the slynx desktop. To use it, log in to slynx."));
+}
+
+void form_start_yourself(SysForm *f)
+{
+    if (!sx_in_slynx())
+        form_text(f, N_("Outside slynx you have to start it yourself."));
+}
+
+void form_until_logout(SysForm *f)
+{
+    if (!sx_in_slynx())
+        form_text(f, N_("In other desktops only until you log out."));
+}
+
 /* ---- a number setting: a slider and a box for the exact value, following each other ---- */
 static void knob_slid(SxWidget *w, void *data)
 {

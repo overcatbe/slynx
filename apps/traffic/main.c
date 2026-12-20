@@ -67,8 +67,7 @@ static struct {
     const char *dest_rows[MAX_DEST];
     char (*live_where)[200], (*dest_where)[200];
     char chosen[200];               /* the place picked in a list */
-    char never[512][256];
-    const char *never_rows[512];
+    char **never;                   /* the never list's places */
     int n_never;
     char never_one[260], never_dom[260], dom_pat[260];
     SxWidget *status, *start, *stop, *find, *tabs, *list_live, *list_prog, *list_dest, *list_never;
@@ -383,23 +382,40 @@ static void run_guard(const char *arg)
 }
 
 /* ---- the never list ---- */
+static int NEVER_MORE;                      /* it's longer than what is used */
+
 static void read_never(void)
 {
+    for (int i = 0; i < T.n_never; i++)
+        free(T.never[i]);
     T.n_never = 0;
     FILE *f = fopen("/etc/slynx-guard/never", "r");
     if (f) {
-        char l[300];
-        while (T.n_never < 512 && fgets(l, sizeof l, f)) {
+        char *l = NULL;
+        size_t cap = 0;
+        int room = 0, more = 0;
+        while (getline(&l, &cap, f) > 0) {
             l[strcspn(l, " \t\r\n#")] = 0;
-            if (*l) {
-                snprintf(T.never[T.n_never], sizeof T.never[0], "%.255s", l);
-                T.never_rows[T.n_never] = T.never[T.n_never];
-                T.n_never++;
+            if (!*l)
+                continue;
+            if (T.n_never == 20000) {       /* as many as the guard uses (guardd.c MAX_NEVER) */
+                more = 1;
+                break;
             }
+            if (T.n_never >= room) {
+                char **m = realloc(T.never, sizeof *m * (size_t) (room = room ? room * 2 : 256));
+                if (!m)
+                    break;
+                T.never = m;
+            }
+            if ((T.never[T.n_never] = strdup(l)))
+                T.n_never++;
         }
+        free(l);
         fclose(f);
+        NEVER_MORE = more;
     }
-    sx_list_set_items(T.list_never, T.never_rows, T.n_never, -1);
+    sx_list_set_items(T.list_never, (const char *const *) T.never, T.n_never, -1);
     sx_widget_disable(T.b_allow, 1);
 }
 
@@ -417,7 +433,7 @@ static void show_chosen(void)
     int tab = sx_tabs_get(T.tabs), ok = *T.chosen && has_name(T.chosen) && tab != 2;
     char l[300];
     if (tab == 2)
-        l[0] = 0;
+        snprintf(l, sizeof l, "%s", NEVER_MORE ? _("The never list is too long: only the first 20000 places are used.") : "");
     else if (!*T.chosen)
         snprintf(l, sizeof l, _("Choose a place to keep everything away from it."));
     else if (!ok)

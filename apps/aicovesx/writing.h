@@ -31,6 +31,7 @@ void wr_free(WrProject *p);
 void wr_free_all(WrProject *p, int n);
 
 char *wr_chapter(const WrProject *p, const char *file);      /* its text ("" none), malloc'd */
+int wr_chapter_there(const WrProject *p, const char *file);  /* 0: there's a file, but it can't be read */
 int wr_save_chapter(const WrProject *p, const char *file, const char *text);
 /* a new chapter after the one in file after (NULL: at the end): its file into out; 0 done */
 int wr_add_chapter(WrProject *p, const char *title, const char *body, const char *after, char *out, size_t n);

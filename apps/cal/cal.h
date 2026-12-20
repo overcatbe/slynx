@@ -31,6 +31,8 @@ typedef struct {
     int month;                      /* yearly: this month (1 … 12); 0: the start's */
     long *ex;                       /* EXDATE: days left out */
     int n_ex;
+    long *over;                     /* days of the series that have a date of their own (RECURRENCE-ID): shown there */
+    int n_over;
     int odd;                        /* a rule slynxcal can't show fully: only its first day is shown */
     int count_years;                /* "Anna (36)": the years since its first day */
     /* as it was in the file, written back unchanged unless the date was edited here */
@@ -48,11 +50,24 @@ typedef struct {
     CalEvent *ev;
     int n, cap;
     char *head;                     /* the calendar's own lines kept (VTIMEZONE blocks, X- lines) */
+    long long stamp[3];             /* the file as it was read: cal_save won't go over a newer one (0: not asked) */
 } CalList;
+
+/* which date: its list's file, its UID, and for one changed date of a series its RECURRENCE-ID (it has
+ * the series' UID). from tells two apart that have all of that in common */
+typedef struct {
+    char list[1024], uid[512], rid[160];
+    long from;
+} CalKey;
 
 /* ics.c */
 int ics_read(const char *text, CalList *l);         /* adds its events; how many */
 char *ics_write(const CalList *l);                  /* the whole file (malloc'd) */
+/* gone, one changed date of a series, is deleted: the series leaves that day out (else it's back at its old time) */
+void ics_leave_out(CalList *l, const CalEvent *gone);
+void ics_leave_day(CalEvent *series, long day);             /* that day of the series is left out, its times stay as they are */
+void ics_remove(CalList *l, int k);                         /* date k away: with a series its changed dates, with one of those its day */
+int ics_recurrence(const CalEvent *e, char *out, size_t n);  /* its RECURRENCE-ID line; 0 none */
 void cal_event_free(CalEvent *e);
 void cal_event_copy(CalEvent *to, const CalEvent *from);
 /* every day e falls on in [from, to] (a date over several days: each of them); hit's 1 stops it */
@@ -64,8 +79,11 @@ char *cal_uid(void);                                /* a new UID (malloc'd) */
 #define CAL_CONTACTS "contacts"
 void cal_dir(char *out, size_t n);
 int cal_load(CalList **out);                        /* every list, sorted by name; how many */
+const char *cal_unread(void);                       /* a list the last cal_load couldn't read ("" none) */
 void cal_free(CalList *l, int n);
-int cal_save(const CalList *l);                     /* 0 done, else errno */
+int cal_save(const CalList *l);                     /* 0 done, else errno (ESTALE: changed by another program) */
+int cal_stale(const CalList *l);                    /* the file isn't the one that was read */
+const char *cal_why(int err);                       /* cal_save's answer in words */
 int cal_new_list(const char *name, const char *colour, char *path, size_t pn);   /* 0 done */
 void cal_hidden_set(const CalList *l, int n);       /* ~/.config/slynx/cal: hidden = a.ics,b.ics */
 void cal_next_colour(int i, char out[8]);           /* the theme's accent turned round the colour wheel */
@@ -81,11 +99,12 @@ void cal_holidays_reread(void);                    /* the setting changed */
 /* year.c: the year window; its lists, shared with the edit window */
 int year_main(SxApp *a, const char *import_path);
 CalList *cal_lists(int *n);
-int cal_find(const char *uid, int *list);           /* the date with this UID: its index in *list's dates */
+CalKey cal_key(int list, const CalEvent *e);        /* to find it again after a reload */
+int cal_find(const CalKey *key, int *list);         /* its index in *list's dates, -1 gone */
 void cal_changed(void);                             /* a list was saved: drawn anew */
 void cal_say(const char *text);                     /* a line in the year window's status */
-/* edit.c: a date's window; uid NULL: a new one on day (in list) */
-void edit_open(SxApp *a, SxWindow *parent, int list, const char *uid, long day);
+/* edit.c: a date's window; key NULL: a new one on day (in list) */
+void edit_open(SxApp *a, SxWindow *parent, int list, const CalKey *key, long day);
 void edit_open_span(SxApp *a, SxWindow *parent, int list, long first, long last);   /* a new one, several days */
 void edit_close(void);
 #endif

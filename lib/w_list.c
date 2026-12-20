@@ -1224,6 +1224,8 @@ typedef struct {
     void *make_data;
     SxMenu *menu;                   /* the last one made (closed by the time the next opens) */
     char *label;                    /* sx_dropdown_label: on the closed box while the first is chosen */
+    int cap;                        /* sx_dropdown_cap: the closed box no wider, px at scale 1 (0: any) */
+    int dot;                        /* sx_dropdown_dot: this one has the green dot, -1 none */
 } Dropdown;
 
 static void dropdown_paint(SxWidget *w, SxCanvas *c)
@@ -1238,9 +1240,15 @@ static void dropdown_paint(SxWidget *w, SxCanvas *c)
     double s = sx_px(a, 4), cx = w->x + w->w - pad - s, cy = w->y + w->h / 2.0;
     if (d->selected >= 0 && d->selected < d->n) {   /* cut short with … before the chevron */
         char shown[512];
-        sx_text_fit(a, a->font, d->label && !d->selected ? d->label : d->items[d->selected], (int) (cx - s) - sx_px(a, 6) - (w->x + pad), shown,
+        int left = w->x + pad;
+        if (d->dot == d->selected) {
+            double r = sx_px(a, 4);
+            sx_circle(c, &t->ok, left + r, w->y + w->h / 2.0, r);
+            left += (int) (2 * r) + sx_px(a, 7);
+        }
+        sx_text_fit(a, a->font, d->label && !d->selected ? d->label : d->items[d->selected], (int) (cx - s) - sx_px(a, 6) - left, shown,
                     sizeof shown);
-        sx_text(c, a->font, w->disabled ? &t->disabled : &t->fg, w->x + pad,
+        sx_text(c, a->font, w->disabled ? &t->disabled : &t->fg, left,
                 w->y + (w->h - sx_font_height(a->font)) / 2, shown);
     }
     /* the chevron ▾ as two strokes */
@@ -1250,17 +1258,23 @@ static void dropdown_paint(SxWidget *w, SxCanvas *c)
     sx_focus_ring(w, c, w->x, w->y, w->w, w->h);
 }
 
-static void dropdown_size(SxWidget *w, int *width, int *height)
+static int dropdown_full(const Dropdown *d, SxApp *a)      /* as wide as its longest item */
 {
-    Dropdown *d = (Dropdown *) w;
-    SxApp *a = w->win->app;
     int widest = d->label ? sx_text_width(a, a->font, d->label) : 0;
     for (int i = 0; i < d->n; i++) {
         int tw = sx_text_width(a, a->font, d->items[i]);
         if (tw > widest)
             widest = tw;
     }
-    *width = widest + 3 * sx_px(a, a->theme.padding) + sx_px(a, 8);
+    return widest + 3 * sx_px(a, a->theme.padding) + sx_px(a, 8);
+}
+
+static void dropdown_size(SxWidget *w, int *width, int *height)
+{
+    Dropdown *d = (Dropdown *) w;
+    SxApp *a = w->win->app;
+    int full = dropdown_full(d, a), cap = sx_px(a, d->cap);
+    *width = cap && full > cap ? cap : full;
     *height = sx_control_height(a);
 }
 
@@ -1326,7 +1340,15 @@ static void dropdown_open(SxWidget *w, int clicked)
     }
     if (h < row_height(a) * 3)
         h = row_height(a) * 3;
-    d->popup = sx_popup_new(a, rx, ry, w->w, h, popup_paint, NULL, d);
+    int wide = w->w;
+    if (d->cap) {                       /* capped: open, the names are whole */
+        int full = dropdown_full(d, a) + sx_px(a, 12), sw = DisplayWidth(a->dpy, a->screen);
+        if (wide < full)
+            wide = full < sw ? full : sw;
+        if (rx + wide > sw)
+            rx = sw - wide;
+    }
+    d->popup = sx_popup_new(a, rx, ry, wide, h, popup_paint, NULL, d);
     if (!d->popup)
         return;
     SxWidget *list = sx_list_new(d->popup, (const char *const *) d->items, d->n, d->selected);
@@ -1394,8 +1416,24 @@ SxWidget *sx_dropdown_new(SxWindow *win, const char *const *items, int n, int se
         d->items[i] = strdup(sx_tr(items[i]));   /* choices; a device's name has no translation: as it is */
     d->n = n;
     d->selected = selected;
+    d->dot = -1;
     sx_window_add(win, &d->base);
     return &d->base;
+}
+
+void sx_dropdown_cap(SxWidget *w, int px)
+{
+    ((Dropdown *) w)->cap = px;
+    sx_widget_redraw(w);
+}
+
+void sx_dropdown_dot(SxWidget *w, int item)
+{
+    Dropdown *d = (Dropdown *) w;
+    if (d->dot != item) {
+        d->dot = item;
+        sx_widget_redraw(w);
+    }
 }
 
 int sx_dropdown_get(SxWidget *w)

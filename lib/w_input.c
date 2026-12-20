@@ -161,6 +161,7 @@ typedef struct {
     int clearable;          /* sx_entry_clearable: a × at the right end while there's text */
     int search;             /* sx_entry_search: a lupe at the left end, the text after it */
     int secret;             /* a password: shown as dots, one per character */
+    int sealed;             /* sx_entry_sealed: nothing is pasted in, copied or marked out */
     int line;               /* no box: a line to write on (slynxlock), everything in ink */
     SxSuggest *suggest;     /* its suggestions (sx_suggest_attach): ↓ ↑ Enter Escape for their list */
     SxCallback edited;      /* sx_entry_on_edit: after every edit, live or not (on_change stays Enter's) */
@@ -343,14 +344,14 @@ static char *selected_text(SxWidget *w)
     Entry *e = (Entry *) w;
     int from, to;
     sel_range(e, &from, &to);
-    return from == to || e->secret ? NULL : strndup(e->text + from, (size_t) (to - from));
+    return from == to || e->secret || e->sealed ? NULL : strndup(e->text + from, (size_t) (to - from));
 }
 
 static void claim(Entry *e)
 {
     int from, to;
     sel_range(e, &from, &to);
-    if (from != to && !e->secret)
+    if (from != to && !e->secret && !e->sealed)
         sx_primary_claim(&e->base, selected_text);
 }
 
@@ -508,6 +509,8 @@ static void entry_press(SxWidget *w, int x, int y, int button)
         if (!e->text[i])
             break;
     }
+    if (button == Button2 && e->sealed)
+        return;
     if (button == Button2) {            /* the selection (PRIMARY) goes in here, where you clicked */
         PASTE_TO = e;
         PASTE_KEEPS = 1;
@@ -561,7 +564,7 @@ static int entry_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
             sx_widget_redraw(w);
             return 1;
         case XK_c: case XK_C: case XK_x: case XK_X:
-            if (from != to && !e->secret) {         /* a password never goes to the clipboard */
+            if (from != to && !e->secret && !e->sealed) {         /* a password never goes to the clipboard */
                 char t[ENTRY_MAX];
                 snprintf(t, sizeof t, "%.*s", to - from, e->text + from);
                 sx_clip_set(w->win->app, t, 0);
@@ -572,6 +575,8 @@ static int entry_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
             }
             return 1;
         case XK_v: case XK_V:
+            if (e->sealed)
+                return 1;
             PASTE_TO = e;
             PASTE_KEEPS = 0;
             sx_clip_get(w->win->app, pasted, NULL);
@@ -725,6 +730,11 @@ void sx_entry_secret(SxWidget *w, int on)
 {
     ((Entry *) w)->secret = on;
     sx_widget_redraw(w);
+}
+
+void sx_entry_sealed(SxWidget *w, int on)
+{
+    ((Entry *) w)->sealed = on;
 }
 
 /* the suggestions under this field (w_suggest.c): their list gets ↓ ↑ Enter Escape first */

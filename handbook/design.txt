@@ -1,0 +1,64 @@
+name: Design
+what: how slynx is built
+
+Desktop environment for X11 in C11, configured in plain text, without GNOME, KDE or Wayland components.
+
+== Layers
+
+- programs: window manager, bar, menu, settings, file manager & the others
+- libslynx: widgets, theme, scaling, layout, input, touch, translations
+- libX11, XRender, Xft, fontconfig, freetype, X extensions
+- any X server: Xorg, XLibre, Xephyr
+
+No program links or calls GTK, GLib, Pango, Qt or Wayland. meson test checks this with tools/check-deps for every
+program. New dependencies have to be plain C libraries. NanoSVG is the only bundled code. Shared with other desktops
+are only file formats & protocols of freedesktop.org: .desktop files, icon themes, XDG folders, thumbnails,
+notifications, tray, Secret Service.
+
+== One place for the settings
+
+Programs have no settings of their own, they are pages in slynxsys. A setting is easy to find & settings that belong
+together are next to each other. What changes all the time, such as volume or zoom, is on keys or on the bar. Other
+programs keep their own settings.
+
+All settings are plain text in ~/.config/slynx, one file per program. A theme contains only looks, never behaviour.
+
+== Names
+
+Programs to open are one word: slynxedit. Background services & helpers have a hyphen: slynx-power. Exceptions:
+millerSX, AIcoveSX.
+
+== One look for all programs
+
+When a theme is saved, slynxsys sets _SLYNX_THEME on the root window, all slynx programs read it again. slynx-wm
+passes it on in apps/bridges:
+
+- fontconfig: 50-slynx.conf, how text is drawn, for all programs
+- Xft resources through xrdb, for X programs
+- GTK: colours as a block in gtk.css, for programs when they start
+- XSETTINGS: GTK theme, icons, font, live
+- Qt: colours & fonts in kdeglobals, through the KDE platform plugin
+
+== Compositor
+
+Part of slynx-wm, in apps/wm/comp.c. Every window draws into its own picture (Composite), changed areas are collected
+(Damage), assembled (Render), shown at the next vertical blank (Present). Two buffers alternate, only changed
+areas are drawn. If Present fails, the compositor continues without vsync.
+
+Without a compositor some laptop panels with Panel Self Refresh stop updating. Fullscreen windows are shown directly. If
+another compositor is running, slynx-wm doesn't composite.
+
+== Root
+
+slynx-roothelper knows a fixed list of actions with checked arguments, each with its own polkit id
+(org.slynx.root.…). It never runs a command it is given. No part of slynxsys runs as root.
+
+== Build, test
+
+cmd: meson setup build && ninja -C build | build
+cmd: meson test -C build | all tests
+cmd: Xephyr :2 -screen 1280x800 | a nested X server to try it
+cmd: HOME=/tmp/slynx-try DISPLAY=:2 ./build/slynx-wm | slynx in it, with a home folder of its own
+cmd: kill -HUP | replaces a running slynx-wm in place, the windows stay
+
+More for contributors: [CONTRIBUTING.md > https://github.com/overcatbe/slynx/blob/main/CONTRIBUTING.md].

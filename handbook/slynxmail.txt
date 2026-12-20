@@ -1,0 +1,96 @@
+name: slynxmail
+what: the mail program
+settings: page:desktop/programs/slynxmail
+
+IMAP & SMTP mail with a password login, no OAuth, no POP3. All mailboxes in one list, newest first, no
+threads, with a contact book.
+
+== Start
+
+cmd: slynxmail | the inboxes of all mailboxes
+cmd: slynxmail mailto:address | a new mail
+
+While running it has a tray icon with the number of unread mails. When the window is closed, slynxmail ends.
+Mails being sent, their copy in Sent, deletes & moves are finished first, up to a minute.
+
+== Mailboxes
+
+Mailboxes ▾: Add a mailbox…, From Thunderbird (IMAP mailboxes with their passwords, if Thunderbird has no
+primary password), Spam list…. Check connection tests the login without saving. Each mailbox has its own
+signature.
+
+Passwords are kept in the keyring. Without one, slynxmail asks for them & keeps them until it closes. After a
+refused login it doesn't try again by itself.
+
+== Keys
+
+key: Ctrl+N | write a mail
+key: Ctrl+R, Ctrl+Shift+R | reply, reply to all
+key: Ctrl+L | forward
+key: A | archive
+key: Delete | move to the trash
+key: Shift+Delete | delete on the server at once, after a question
+key: Ctrl+A, Ctrl+click, Shift+click | select all, one more, a range
+key: Ctrl+F, Esc | search, clear the search
+key: Ctrl+Shift+C | contacts
+key: F5 | sync now
+
+== Read
+
+Mails are shown as text. HTML is converted, nothing is loaded from the web: the sender can't see that the
+mail was opened.
+
+- Private HTML shows the mail in a locked browser window: own profile, no JavaScript, no cookies, nothing
+  from the web
+- HTML full loads its pictures from the web too. The sender can see that
+- Source in slynxedit: the original mail
+
+A link opens only after a question that shows its real address. Attachments: ⤓ saves to Downloads, a double
+click opens them in the program for their real type. Programs & scripts never open from a mail.
+
+== Write
+
+From, To, Cc, Bcc, subject, text, attachments up to 25 MB in total; files can be dropped on the window. Addresses
+are suggested while typing. Find, undo, redo work as usual.
+
+key: Ctrl+Enter | send
+
+There are no drafts: closing a mail that isn't sent asks, then discards it. Closing slynxmail asks the same.
+
+== Spam
+
+Spam deletes the mail & puts the sender on the spam list: further mail is deleted on arrival. Other mail from
+its domain goes to Junk, except for large free providers, the user's own domains, domains written to before,
+contacts. Starred mails are deleted only after a question.
+
+== Tags
+
+A tag is a group of senders with a name & a colour, set by right click, Tag. All their mails show the colour.
+Mails of a mailing list count as the list. Tags are stored with the contacts only, not on the server.
+
+== Contacts
+
+Names, addresses, phone numbers, websites, organisation, birthday, anniversary, note, tags. Import… reads
+vCard (.vcf) & CSV from Google or Outlook, Export ▾ writes vCard. Duplicates shows cards that look the same:
+Merge or Keep both. Block… puts the addresses on the spam list. Closing a changed contact asks, Cancel doesn't.
+
+The contacts are in one file, encrypted with AES-256-GCM. Its key is in the keyring; without a keyring it
+gets its own password. If key or password are lost, the contacts are lost: an export is the backup.
+
+== Settings
+
+set: Open in | the browser for HTML mails: Firefox, Chromium | Firefox
+set: Icon | of the trash: A cat, A bin | A cat
+set: Empty every | 0 to 365 days, 0: only by hand | 0
+set: Check every | 1 to 120 minutes | 5
+set: Tell me | notification: Off, From everyone, Only from people written to | Off
+
+Tags are renamed, coloured, ordered there too.
+
+== Files
+
+file: ~/.config/slynx/slynxmail | settings
+file: ~/.config/slynx/mail | mailboxes, without passwords
+file: ~/.config/slynx/mail-spam | the spam list
+file: ~/.cache/slynxmail/ | copy of the mails, also for reading offline
+file: ~/.local/share/slynx/contacts/book | the contacts, encrypted

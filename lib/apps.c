@@ -815,6 +815,75 @@ static int id_listed(const char *list, const char *id, size_t il)
     return 0;
 }
 
+/* ---- "Show in folder" (browsers ask org.freedesktop.FileManager1 over D-Bus) goes with the choice for folders:
+ * millerSX or millerX chosen, a service file of your own says so, which wins over the system's (Thunar's, Dolphin's)
+ * in every desktop; another one chosen, or none, it goes again. One you wrote for something else stays. The slynx
+ * session has one of its own while nothing is chosen (tools/slynx-session: the same first line) ---- */
+#define SHOW_MARK "# slynx: Show in folder, as chosen for folders"
+
+static int show_ours(const char *path)         /* 1: ours, or one for millerX or millerSX by hand; -1 none there */
+{
+    FILE *f = fopen(path, "re");
+    char line[1200];
+    int ours = f ? 0 : -1;
+    while (f && fgets(line, sizeof line, f))
+        ours |= !strncmp(line, SHOW_MARK, sizeof SHOW_MARK - 1) ||
+                (!strncmp(line, "Exec=", 5) && (strstr(line, "/millerx ") || strstr(line, "/millersx ")));
+    if (f)
+        fclose(f);
+    return ours;
+}
+
+static int on_path(const char *name, char *out, size_t n)      /* its whole path */
+{
+    const char *p = getenv("PATH");
+    char dirs[4096];
+    snprintf(dirs, sizeof dirs, "%s", p && *p ? p : "/usr/local/bin:/usr/bin:/bin");
+    for (char *save = NULL, *d = strtok_r(dirs, ":", &save); d; d = strtok_r(NULL, ":", &save))
+        if (*d == '/' && sx_fitsn(out, n, "%s/%s", d, name) && access(out, X_OK) == 0)
+            return 1;
+    return 0;
+}
+
+static int show_write(const char *path, const char *prog)
+{
+    sx_mkdirs_for(path, 0755);
+    FILE *f = fopen(path, "we");
+    if (!f)
+        return 0;
+    fprintf(f, SHOW_MARK " (slynxsys, millerSX); another choice takes it away\n"
+               "[D-BUS Service]\nName=org.freedesktop.FileManager1\nExec=%s --dbus\n", prog);
+    return fclose(f) == 0;
+}
+
+static void show_in_folder(const char *id)
+{
+    const char *x = getenv("XDG_DATA_HOME"), *h = getenv("HOME"), *run = getenv("XDG_RUNTIME_DIR");
+    const char *name = id && !strcmp(id, "millersx.desktop") ? "millersx" : id && !strcmp(id, "millerx.desktop") ? "millerx" : NULL;
+    char path[1200], prog[1200];
+    if (x && *x == '/')
+        snprintf(path, sizeof path, "%s/dbus-1/services/org.freedesktop.FileManager1.service", x);
+    else
+        snprintf(path, sizeof path, "%s/.local/share/dbus-1/services/org.freedesktop.FileManager1.service", h ? h : "");
+    int ours = show_ours(path);
+    char session[1200];                     /* the slynx session's: the bus looks there before yours, so it goes with a
+                                             * choice, and comes back when there's none any more */
+    if (run && *run == '/' && sx_fits(session, "%s/dbus-1/services/org.freedesktop.FileManager1.service", run)) {
+        if (id && show_ours(session) == 1)
+            unlink(session);
+        else if (!id && ours != 0 && sx_in_slynx() && show_ours(session) < 0 && on_path("millersx", prog, sizeof prog))
+            show_write(session, prog);
+    }
+    if (ours && name && on_path(name, prog, sizeof prog))       /* (0: yours, for another file manager, stays) */
+        show_write(path, prog);
+    else if (ours == 1)
+        unlink(path);
+    /* the bus looks again: the folder may be new to it */
+    char *argv[] = { "dbus-send", "--session", "--type=method_call", "--dest=org.freedesktop.DBus", "/org/freedesktop/DBus",
+                     "org.freedesktop.DBus.ReloadConfig", NULL };
+    sx_spawn(argv, NULL);
+}
+
 /* from now on id opens mime: into ~/.config/mimeapps.list's [Default Applications] (the line
  * replaced, or added; the rest of the file as it was), as millerX's "Set default" does. id NULL:
  * your line for mime away, and the program it named out of mime's [Added Associations] too (the
@@ -897,6 +966,8 @@ int sx_set_default_program(const char *mime, const char *id)
             fclose(in);
         fclose(out);
         unlink(tmp);
+        if (!strcmp(mime, "inode/directory"))
+            show_in_folder(NULL);
         return 2;
     }
     if (!done && id) {
@@ -911,5 +982,7 @@ int sx_set_default_program(const char *mime, const char *id)
         unlink(tmp);
         return 0;
     }
+    if (!strcmp(mime, "inode/directory"))
+        show_in_folder(id);
     return 1;
 }

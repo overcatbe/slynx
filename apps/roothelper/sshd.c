@@ -39,6 +39,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <grp.h>
+#include <limits.h>
 #include <pwd.h>
 #include <signal.h>
 #include <stdarg.h>
@@ -126,6 +127,13 @@ int rh_put(const char *path, const char *text, mode_t mode)
 }
 
 /* a file as it was: written back, or gone when it wasn't there */
+/* a file's permissions as they are (Fedora's sshd_config is root's alone), dflt when it isn't there */
+static mode_t mode_now(const char *path, mode_t dflt)
+{
+    struct stat st;
+    return stat(path, &st) == 0 ? st.st_mode & 07777 : dflt;
+}
+
 static void restore(const char *path, const char *old, mode_t mode)
 {
     if (old)
@@ -250,6 +258,121 @@ static int caller_keys(const struct passwd *pw)
     return WEXITSTATUS(st);
 }
 
+/* what sshd really uses for this user ("authorizedkeysfile", "strictmodes"): its own answer, "" when it gives none */
+static void sshd_says(const struct passwd *pw, const char *key, char *out, size_t n)
+{
+    char who[200], line[2048];
+    snprintf(who, sizeof who, "user=%.100s,host=localhost,addr=127.0.0.1", pw->pw_name);
+    *out = 0;
+    int p[2];
+    if (pipe2(p, O_CLOEXEC) != 0)
+        return;
+    pid_t pid = fork();
+    if (pid == 0) {
+        dup2(p[1], 1);
+        int nul = open("/dev/null", O_RDWR);
+        if (nul >= 0)
+            dup2(nul, 0), dup2(nul, 2);
+        execl(SSHD_BIN, "sshd", "-T", "-C", who, (char *) NULL);
+        _exit(127);
+    }
+    close(p[1]);
+    FILE *f = fdopen(p[0], "r");
+    size_t k = strlen(key);
+    while (f && fgets(line, sizeof line, f))
+        if (!strncasecmp(line, key, k) && line[k] == ' ') {
+            line[strcspn(line, "\r\n")] = 0;
+            snprintf(out, n, "%s", line + k + 1);
+        }
+    if (f)
+        fclose(f);
+    else
+        close(p[0]);
+    if (pid > 0)
+        waitpid(pid, NULL, 0);
+}
+
+/* would sshd take a key of this user's? 1 yes; else why, in words. Its own rules: the files AuthorizedKeysFile names, and
+ * (StrictModes) neither the file nor a folder up to the home may be another person's, or writable for others. Looked at as
+ * the user, never as root */
+static int key_taken(const struct passwd *pw, char *why, size_t n)
+{
+    char files[1024], strict[16];
+    sshd_says(pw, "authorizedkeysfile", files, sizeof files);
+    sshd_says(pw, "strictmodes", strict, sizeof strict);
+    if (!*files)
+        snprintf(files, sizeof files, ".ssh/authorized_keys .ssh/authorized_keys2");
+    int p[2];
+    snprintf(why, n, "there's no key in %.700s", files);
+    if (pipe2(p, O_CLOEXEC) != 0)
+        return 0;
+    pid_t pid = fork();
+    if (pid == 0) {
+        if (setgroups(0, NULL) != 0 || setresgid(pw->pw_gid, pw->pw_gid, pw->pw_gid) != 0 ||
+            setresuid(pw->pw_uid, pw->pw_uid, pw->pw_uid) != 0 || (pw->pw_uid && geteuid() == 0))
+            _exit(2);
+        char said[700] = "", home[PATH_MAX];
+        if (!realpath(pw->pw_dir, home))
+            snprintf(home, sizeof home, "%s", pw->pw_dir);
+        for (char *save = NULL, *w = strtok_r(files, " ", &save); w; w = strtok_r(NULL, " ", &save)) {
+            char path[PATH_MAX] = "", real[PATH_MAX];
+            size_t k = 0;
+            if (*w != '/' && strncmp(w, "%h", 2))
+                k = (size_t) snprintf(path, sizeof path, "%s/", pw->pw_dir);
+            for (const char *c = w; *c && k + 2 < sizeof path; c++) {
+                if (*c == '%' && c[1] && strchr("hu%", c[1])) {     /* sshd's own words for them */
+                    c++;
+                    k += (size_t) snprintf(path + k, sizeof path - k, "%s", *c == 'h' ? pw->pw_dir : *c == 'u' ? pw->pw_name : "%");
+                    if (k >= sizeof path)
+                        break;
+                } else {
+                    path[k++] = *c, path[k] = 0;
+                }
+            }
+            FILE *f = fopen(path, "re");
+            int keys = 0;
+            char *line = NULL;
+            size_t cap = 0;
+            while (f && getline(&line, &cap, f) > 0 && !keys) {
+                char *l = line + strspn(line, " \t");
+                keys = *l && *l != '#' && *l != '\n' && (strstr(l, "ssh-") || strstr(l, "ecdsa-"));
+            }
+            if (f)
+                fclose(f);
+            if (!keys || !realpath(path, real))
+                continue;
+            int bad = 0;
+            while (strcasecmp(strict, "no") && !bad) {      /* the file, then its folders, the home the last */
+                struct stat st;
+                if (stat(real, &st) != 0 || (st.st_uid != 0 && st.st_uid != pw->pw_uid) || (st.st_mode & 022)) {
+                    bad = 1;
+                    snprintf(said, sizeof said, st.st_uid != 0 && st.st_uid != pw->pw_uid ? "%.500s belongs to somebody else"
+                             : "others may write to %.500s (chmod go-w on it)", real);
+                }
+                char *slash = strrchr(real, '/');
+                if (!strcmp(real, home) || !slash || slash == real)
+                    break;
+                *slash = 0;
+            }
+            if (!bad)
+                _exit(0);
+        }
+        if (*said && write(p[1], said, strlen(said)) < 0)
+            _exit(1);
+        _exit(1);
+    }
+    close(p[1]);
+    char said[700];
+    ssize_t k = read(p[0], said, sizeof said - 1);
+    close(p[0]);
+    int st = 0;
+    if (pid < 0 || waitpid(pid, &st, 0) != pid || !WIFEXITED(st))
+        return 0;
+    if (k > 0)
+        said[k] = 0, snprintf(why, n, "%s", said);
+    return WEXITSTATUS(st) == 0;
+}
+
 /* our folders: made if missing, and they must be root's with nobody else writing */
 static int own_dir(const char *path, mode_t mode)
 {
@@ -331,7 +454,7 @@ static int mode_of(const char *conf)
 }
 
 /* the firewall's row for SSH (and "your network" taken anew): through our own "firewall apply",
- * which checks the text and loads it, as the firewall page does. Never makes a firewall.conf */
+ * which checks the text and loads it, as the firewall page does. Never makes a firewall.conf. 0: it didn't work */
 static int firewall_row(int port, int reach, int nets_now)
 {
     Fw f;
@@ -348,8 +471,10 @@ static int firewall_row(int port, int reach, int nets_now)
     static char text[16384];
     fw_text(&f, text, sizeof text);
     int p[2];
-    if (pipe2(p, O_CLOEXEC) != 0)
-        return fail("the firewall couldn't be changed");
+    if (pipe2(p, O_CLOEXEC) != 0) {
+        fail("the firewall couldn't be changed");
+        return 0;                       /* (fail's own 1 is an exit code: here it would say "done") */
+    }
     pid_t pid = fork();
     if (pid == 0) {
         dup2(p[0], 0);
@@ -361,8 +486,10 @@ static int firewall_row(int port, int reach, int nets_now)
     int wrote = pid > 0 && write(p[1], text, n) == (ssize_t) n;
     close(p[1]);
     int st = 0;
-    if (!wrote || waitpid(pid, &st, 0) != pid || !WIFEXITED(st) || WEXITSTATUS(st) != 0)
-        return fail("SSH's logins are changed, but the firewall didn't take its row");
+    if (!wrote || waitpid(pid, &st, 0) != pid || !WIFEXITED(st) || WEXITSTATUS(st) != 0) {
+        fail("SSH's logins are changed, but the firewall didn't take its row");
+        return 0;
+    }
     puts("firewall: SSH's row changed");
     return 1;
 }
@@ -397,6 +524,9 @@ static int apply(void)
         return fail("run through pkexec");
     if (login == 0 && caller_keys(pw) == 0)
         return fail("Keys only, but there's no key in your authorized_keys: you couldn't log in any more.");
+    char why_not[800];
+    if (login == 0 && !key_taken(pw, why_not, sizeof why_not))
+        return fail("Keys only, but sshd wouldn't take your key: %s.", why_not);
     if (login == 2) {
         int dfd = totp_dir_open(TOTP_DIR);
         Totp t;
@@ -433,15 +563,16 @@ static int apply(void)
         return fail("%s isn't a file slynx understands", new_cfg ? PAM_SSHD : SSHD_CONFIG);
     }
     unlink(NEW_DEVICE);                 /* a new choice: an open new-device window closes */
-    int ok = rh_put(SLYNX_CONF, ours, 0644) && rh_put(SSHD_CONFIG, new_cfg, 0644) && (!pam || rh_put(PAM_SSHD, new_pam, 0644));
+    mode_t cm = mode_now(SSHD_CONFIG, 0600), pm = mode_now(PAM_SSHD, 0644);
+    int ok = rh_put(SLYNX_CONF, ours, 0644) && rh_put(SSHD_CONFIG, new_cfg, cm) && (!pam || rh_put(PAM_SSHD, new_pam, pm));
     char why[2048] = "";
     if (ok)
         ok = sshd_ok(why, sizeof why);
     if (!ok) {
         restore(SLYNX_CONF, old_ours, 0644);
-        restore(SSHD_CONFIG, cfg, 0644);
+        restore(SSHD_CONFIG, cfg, cm);
         if (pam)
-            restore(PAM_SSHD, pam, 0644);
+            restore(PAM_SSHD, pam, pm);
         fail("sshd didn't take it, nothing changed. %s", why);
     } else {
         printf("%s\n", sshd_told());
@@ -450,6 +581,32 @@ static int apply(void)
     }
     free(cfg), free(old_ours), free(pam), free(new_cfg), free(new_pam);
     return !ok;
+}
+
+/* seconds since the computer started, asleep or not: a clock nobody sets (the new device's window) */
+static long long since_boot(void)
+{
+    struct timespec t;
+    return clock_gettime(CLOCK_BOOTTIME, &t) == 0 ? (long long) t.tv_sec : 0;
+}
+
+/* its 10 minutes are over and it's still there (what should have closed it was killed): closed now, whatever
+ * this run is about */
+static void new_device_expired(void)
+{
+    char *now = rh_slurp(NEW_DEVICE, 4096), *b = now ? strstr(now, " boot ") : NULL;
+    if (now && (!b || atoll(b + 6) <= since_boot())) {
+        unlink(NEW_DEVICE);
+        sshd_reload();
+    }
+    free(now);
+}
+
+static volatile sig_atomic_t CLOSE_NOW;
+static void close_now(int sig)
+{
+    (void) sig;
+    CLOSE_NOW = 1;
 }
 
 /* the new device's window: passwords for 10 minutes. A process of its own closes it again */
@@ -472,10 +629,10 @@ static int new_device(const char *what)
         return fail("only for \"Keys only\" (passwords are allowed already)");
     if (!own_dir(RUN_DIR, 0755))
         return fail("%s isn't root's alone", RUN_DIR);
-    long long until = (long long) time(NULL) + NEW_DEVICE_MIN * 60;
+    long long until = (long long) time(NULL) + NEW_DEVICE_MIN * 60, boot = since_boot() + NEW_DEVICE_MIN * 60;
     char text[256];
-    snprintf(text, sizeof text, "# slynx: \"Let a new device in\", until %lld (then this file goes)\nPasswordAuthentication yes\n",
-             until);
+    snprintf(text, sizeof text, "# slynx: \"Let a new device in\", until %lld boot %lld (then this file goes)\nPasswordAuthentication yes\n",
+             until, boot);
     char why[2048];
     if (!rh_put(NEW_DEVICE, text, 0644) || !sshd_ok(why, sizeof why)) {
         unlink(NEW_DEVICE);
@@ -492,7 +649,13 @@ static int new_device(const char *what)
         int nul = open("/dev/null", O_RDWR);
         if (nul >= 0)
             dup2(nul, 0), dup2(nul, 1), dup2(nul, 2);
-        while ((long long) time(NULL) < until)
+        FILE *oom = fopen("/proc/self/oom_score_adj", "w");     /* memory runs short: not this one */
+        if (oom) {
+            fputs("-1000", oom);
+            fclose(oom);
+        }
+        signal(SIGTERM, close_now);     /* told to go: closed first */
+        while (since_boot() < boot && !CLOSE_NOW)
             sleep(5);
         char *now = rh_slurp(NEW_DEVICE, 4096);
         if (now && !strcmp(now, text)) {   /* still ours, the same window: closed */
@@ -573,6 +736,7 @@ int sshd_root(int argc, char **argv)
 {
     if (geteuid() != 0)
         return fail("needs root (slynxsys asks through pkexec)");
+    new_device_expired();
     if (argc >= 3 && !strcmp(argv[1], "sshd") && !strcmp(argv[2], "apply"))
         return apply();
     if (argc >= 4 && !strcmp(argv[2], "new-device"))

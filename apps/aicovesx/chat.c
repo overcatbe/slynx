@@ -31,6 +31,7 @@ typedef struct {
 
 typedef struct {
     int who;
+    long id;                        /* its own number while it's in a chat, never given twice */
     char *text;
     size_t len, cap;
     int wrap_w;                     /* the width it's laid out for; -1 = measure again */
@@ -49,6 +50,8 @@ typedef struct {
     char *pic;                      /* yours: a picture that goes with it (its name in the chat's folder) */
     SxImage *pim;                   /* …as shown (small) */
     char *made;                     /* what it was made with (JSON: switches, search, picture, sound), NULL none */
+    char *answers;                  /* yours: its other answers, each with what was written after it (JSON), NULL none */
+    int ans_n, ans_at;              /* how many with the one shown, which that is (from 0) */
 } Msg;
 
 /* a place in the chat's words: the message, its thinking (0) or its text (1), the byte in what's shown */
@@ -101,8 +104,8 @@ typedef struct {
     int nolder, view;               /* view: the older one shown, -1 the one in use */
     int head_top;                   /* where its title line was drawn */
     int old_x0, old_x1, new_x0, new_x1;     /* ◀ older · newer ▶ */
-    char *answers;                  /* the last question's other answers (JSON), NULL none */
-    int ans_n, ans_at;              /* how many with the one shown, which that is (from 0) */
+    char *answers;                  /* the same for an answer no message of yours is before, NULL none */
+    int ans_n, ans_at;
 } Chat;
 
 /* ---- sizes ---- */
@@ -210,12 +213,18 @@ static void picture_path(Chat *c, const Msg *m, char *out, size_t n)
         snprintf(out, n, "%s/%s", c->dir, m->text ? m->text : "");
 }
 
-/* the room a picture has: the chat's width, its height */
+#define PICTURE_SIDE 300            /* a picture's longer side in the chat, px at scale 1 (a click opens it whole) */
+
+/* the room a picture has: that, or the chat's width and height when they're less */
 static void picture_room(Chat *c, int *mw, int *mh)
 {
     SxApp *a = c->base.win->app;
     *mw = room_w(c) - 2 * pad(a) - sx_px(a, 8);
     *mh = c->base.h - 2 * gap(a);
+    if (*mw > sx_px(a, PICTURE_SIDE))
+        *mw = sx_px(a, PICTURE_SIDE);
+    if (*mh > sx_px(a, PICTURE_SIDE))
+        *mh = sx_px(a, PICTURE_SIDE);
     if (*mw < sx_px(a, 80))
         *mw = sx_px(a, 80);
     if (*mh < sx_px(a, 80))
@@ -240,7 +249,7 @@ static void picture_load(Chat *c, Msg *m)
     m->im_box = box;
 }
 
-/* as big as the chat lets it be: its whole width, or its whole height when it's tall */
+/* as wide as its room, or as high when it's tall */
 static void picture_size(Chat *c, Msg *m, int *w, int *h)
 {
     SxApp *a = c->base.win->app;
@@ -405,6 +414,26 @@ static int msg_height(Chat *c, Msg *m)
 
 /* the icons under a message: their size, and which (yours / an answer) */
 static int act_size(SxApp *a) { return sx_px(a, 30); }
+/* your message the one at i answers, -1 none */
+static int question_of(const Chat *c, int i)
+{
+    for (i--; i >= 0 && c->m[i].who != CHAT_YOU;)
+        i--;
+    return i;
+}
+
+/* an answer that is only a picture (no words came): its last picture */
+static int picture_answer(const Chat *c, int i)
+{
+    int u = question_of(c, i);
+    if (u < 0 || c->m[i].who != CHAT_PICTURE)
+        return 0;
+    for (int k = u + 1; k < c->n && c->m[k].who != CHAT_YOU; k++)
+        if (c->m[k].who == CHAT_MODEL || (k > i && c->m[k].who == CHAT_PICTURE))
+            return 0;
+    return 1;
+}
+
 static int acts_of(const Chat *c, const Msg *m, int *out)
 {
     static const int YOU[] = { CHAT_A_COPY, CHAT_A_EDIT, CHAT_A_DELETE },
@@ -428,9 +457,10 @@ static int acts_of(const Chat *c, const Msg *m, int *out)
         }
         return 3;
     }
-    if (m->who == CHAT_MODEL && !m->len && m->think_len) {     /* only thinking: answer again */
-        out[0] = CHAT_A_AGAIN;
-        return 1;
+    if ((m->who == CHAT_MODEL && !m->len && m->think_len) || picture_answer(c, (int) (m - c->m))) {
+        out[0] = CHAT_A_AGAIN;          /* only thinking, only a picture: answer again */
+        out[1] = CHAT_A_DELETE;
+        return 2;
     }
     if (m->who == CHAT_MODEL && m->len) {
         memcpy(out, MODEL, sizeof MODEL);
@@ -439,23 +469,29 @@ static int acts_of(const Chat *c, const Msg *m, int *out)
             out[k++] = CHAT_A_PLAY;
         if (c->listen)
             out[k++] = CHAT_A_LISTEN;
+        out[k++] = CHAT_A_DELETE;
         return k;
     }
     return 0;
 }
 
-/* ◀ 2/3 ▶ under the last answer, before its icons: how wide (0 none), its words */
-static int answers_w(const Chat *c, const Msg *m, char *label, size_t n)
+/* ◀ 2/3 ▶ under an answer that has others, before its icons: how wide (0 none), its words, which and how many */
+static int answers_w(const Chat *c, int i, char *label, size_t n, int *at, int *all)
 {
-    if (c->ans_n < 2 || m->who != CHAT_MODEL)
+    int u = question_of(c, i), k = u < 0 ? c->ans_n : c->m[u].ans_n, s = u < 0 ? c->ans_at : c->m[u].ans_at;
+    if (k < 2 || c->m[i].who == CHAT_YOU)
         return 0;
-    for (int k = (int) (m - c->m) + 1; k < c->n; k++)
-        if (c->m[k].who == CHAT_YOU || c->m[k].who == CHAT_MODEL)
+    for (int j = i + 1; j < c->n && c->m[j].who != CHAT_YOU; j++)
+        if (c->m[j].who == CHAT_MODEL)
             return 0;
     char t[40];
-    snprintf(t, sizeof t, "%d/%d", c->ans_at + 1, c->ans_n);
+    snprintf(t, sizeof t, "%d/%d", s + 1, k);
     if (label)
         snprintf(label, n, "%s", t);
+    if (at)
+        *at = s;
+    if (all)
+        *all = k;
     SxApp *a = c->base.win->app;
     return 2 * act_size(a) + sx_text_width(a, a->font_small, t);
 }
@@ -819,6 +855,48 @@ static void line_marked(SxCanvas *cv, SxApp *a, XftFont *f, const char *t, int s
 }
 
 /* ---- drawing ---- */
+/* under message i (its bottom at y) its icons, from x, yours up to x: clear while the mouse is on the message,
+ * quiet otherwise */
+static void acts_paint(Chat *c, SxCanvas *cv, int i, int y, int x)
+{
+    Msg *m = &c->m[i];
+    SxApp *a = c->base.win->app;
+    const SxTheme *t = &a->theme;
+    int acts[CHAT_N_ACTIONS], na = acts_of(c, m, acts), as = act_size(a), isz = sx_px(a, 20);
+    static const char *const NAMES[] = { "edit-copy", "document-edit", "edit-delete", "view-refresh",
+                                         "rating-up", "rating-down", "starred", "audio-volume-high",
+                                         "media-playback-start" };
+    int ax = m->who == CHAT_YOU ? x - na * as : x, lit = c->base.hover && i == c->hover_msg;
+    if (!na)
+        return;
+    char which[40];
+    int at = 0, n = 0, vw = answers_w(c, i, which, sizeof which, &at, &n);
+    if (vw) {               /* the one before, which it is, the one after */
+        int iy = y + sx_px(a, 3), ih = as - sx_px(a, 4), ty2 = iy + (ih - sx_font_height(a->font_small)) / 2;
+        const XftColor *on = lit ? &t->fg : &t->dim;
+        int aw = sx_text_width(a, a->font_small, "◀");
+        sx_text(cv, a->font_small, at > 0 ? on : &t->border, ax + (as - aw) / 2, ty2, "◀");
+        sx_text(cv, a->font_small, on, ax + as, ty2, which);
+        sx_text(cv, a->font_small, at < n - 1 ? on : &t->border, ax + vw - as + (as - aw) / 2, ty2, "▶");
+        ax += vw;
+    }
+    for (int k = 0; k < na; k++) {
+        int act = acts[k];
+        if (!c->act_icon[act])
+            c->act_icon[act] = sx_icon_load(a, NAMES[act], isz);
+        int ix = ax + k * as, iy = y + sx_px(a, 3);
+        if (m->marks & (1 << act)) {    /* done: 👍 👎 ★ stay marked */
+            XftColor soft;
+            sx_color_mix(a, &t->bg, &t->accent, 35, &soft);
+            sx_rrect(cv, &soft, ix + sx_px(a, 2), iy, as - sx_px(a, 4), as - sx_px(a, 4), sx_px(a, 6));
+            XftColorFree(a->dpy, a->visual, a->cmap, &soft);
+        }
+        if (c->act_icon[act])
+            sx_image_draw_faded(cv, c->act_icon[act], ix + (as - isz) / 2, iy + (as - sx_px(a, 4) - isz) / 2,
+                                isz, isz, lit || (m->marks & (1 << act)) ? 100 : 30);
+    }
+}
+
 static void chat_paint(SxWidget *w, SxCanvas *cv)
 {
     Chat *c = (Chat *) w;
@@ -867,6 +945,7 @@ static void chat_paint(SxWidget *w, SxCanvas *cv)
                                       sx_px(a, 24), sx_px(a, 24));
                 } else
                     sx_text(cv, a->font_small, &t->dim, w->x + p, y, _("(a picture that isn't there any more)"));
+                acts_paint(c, cv, i, y + h, w->x + p);
             } else if (is_note(m)) {
                 for (int l = 0; l < m->ln.n; l++) {
                     if (sel)
@@ -916,38 +995,7 @@ static void chat_paint(SxWidget *w, SxCanvas *cv)
                     for (int l = 0; m->len && l < m->ln.n; l++)
                         sx_text_draw(cv, f, col, bx + p, ty + l * lh, m->text + m->ln.start[l], m->ln.count[l]);
                 }
-                /* under it its icons: clear while the mouse is on the message, quiet otherwise */
-                int acts[CHAT_N_ACTIONS], na = acts_of(c, m, acts), as = act_size(a), isz = sx_px(a, 20);
-                static const char *const NAMES[] = { "edit-copy", "document-edit", "edit-delete", "view-refresh",
-                                                     "rating-up", "rating-down", "starred", "audio-volume-high",
-                                                     "media-playback-start" };
-                int ax = you ? bx + bw - na * as : bx, lit = w->hover && i == c->hover_msg;
-                char which[40];
-                int vw = na ? answers_w(c, m, which, sizeof which) : 0;
-                if (vw) {               /* the one before, which it is, the one after */
-                    int iy = y + h + sx_px(a, 3), ih = as - sx_px(a, 4), ty2 = iy + (ih - sx_font_height(a->font_small)) / 2;
-                    const XftColor *on = lit ? &t->fg : &t->dim;
-                    int aw = sx_text_width(a, a->font_small, "◀");
-                    sx_text(cv, a->font_small, c->ans_at > 0 ? on : &t->border, ax + (as - aw) / 2, ty2, "◀");
-                    sx_text(cv, a->font_small, on, ax + as, ty2, which);
-                    sx_text(cv, a->font_small, c->ans_at < c->ans_n - 1 ? on : &t->border, ax + vw - as + (as - aw) / 2, ty2, "▶");
-                    ax += vw;
-                }
-                for (int k = 0; k < na; k++) {
-                    int act = acts[k];
-                    if (!c->act_icon[act])
-                        c->act_icon[act] = sx_icon_load(a, NAMES[act], isz);
-                    int ix = ax + k * as, iy = y + h + sx_px(a, 3);
-                    if (m->marks & (1 << act)) {    /* done: 👍 👎 ★ stay marked */
-                        XftColor soft;
-                        sx_color_mix(a, &t->bg, &t->accent, 35, &soft);
-                        sx_rrect(cv, &soft, ix + sx_px(a, 2), iy, as - sx_px(a, 4), as - sx_px(a, 4), sx_px(a, 6));
-                        XftColorFree(a->dpy, a->visual, a->cmap, &soft);
-                    }
-                    if (c->act_icon[act])
-                        sx_image_draw_faded(cv, c->act_icon[act], ix + (as - isz) / 2, iy + (as - sx_px(a, 4) - isz) / 2,
-                                            isz, isz, lit || (m->marks & (1 << act)) ? 100 : 30);
-                }
+                acts_paint(c, cv, i, y + h, you ? bx + bw : bx);
             }
             if (sel || tsel)
                 XftColorFree(a->dpy, a->visual, a->cmap, &mark);
@@ -1136,7 +1184,7 @@ static void chat_press(SxWidget *w, int x, int y, int button)
                 if (bw < lh + 2 * p)
                     bw = lh + 2 * p;
                 int you = m->who == CHAT_YOU, bx = you ? room_w(c) - p - bw : p, ax = you ? bx + bw - na * as : bx;
-                int vw = answers_w(c, m, NULL, 0);
+                int vw = answers_w(c, i, NULL, 0, NULL, NULL);
                 if (vw && x >= ax && x < ax + vw) {     /* ◀ 2/3 ▶ */
                     if (x < ax + as || x >= ax + vw - as)
                         c->on_action(w, i, x < ax + as ? CHAT_A_ANSWER_BEFORE : CHAT_A_ANSWER_AFTER, c->action_data);
@@ -1375,13 +1423,13 @@ int chat_add(SxWidget *w, int who, const char *text)
             return -1;
         c->m = t;
     }
+    static long ids;
     Msg *m = &c->m[c->n];
     memset(m, 0, sizeof *m);
     m->who = who;
+    m->id = ++ids;
     m->wrap_w = m->ln.wrap_w = m->tl.wrap_w = -1;
     put(m, text ? text : "", text ? strlen(text) : 0);
-    if (who == CHAT_YOU)            /* the chat goes on: the other answers before it are gone */
-        chat_answers_set(w, NULL);
     c->stick = 1;                   /* something new: show it */
     sx_widget_redraw(w);
     return c->n++;
@@ -1504,17 +1552,13 @@ void chat_remove(SxWidget *w, int i)
     Chat *c = (Chat *) w;
     if (i < 0 || i >= c->n)
         return;
-    int later = 0;                  /* the last question gone: its other answers too */
-    for (int k = i + 1; k < c->n; k++)
-        later |= c->m[k].who == CHAT_YOU;
-    if (c->m[i].who == CHAT_YOU && !later)
-        chat_answers_set(w, NULL);
     if (c->sel_a.m >= i || c->sel_b.m >= i)     /* it, or after it */
         sel_none(c);
     free(c->m[i].text);
     free(c->m[i].think);
     free(c->m[i].pic);
     free(c->m[i].made);
+    free(c->m[i].answers);
     if (c->m[i].pim)
         sx_image_free(c->m[i].pim);
     lines_free(&c->m[i].ln);
@@ -1610,20 +1654,35 @@ void chat_mode_set(SxWidget *w, const char *mode)
 
 const char *chat_mode(SxWidget *w) { return ((Chat *) w)->mode; }
 
-void chat_answers_set(SxWidget *w, const char *json)
+void chat_answers_set(SxWidget *w, int i, const char *json)
 {
     Chat *c = (Chat *) w;
-    free(c->answers);
-    c->answers = json && *json ? strdup(json) : NULL;
-    SxJson *a = c->answers ? sx_json_parse(c->answers, (size_t) -1, NULL) : NULL;
+    if (i >= c->n)
+        return;
+    char **to = i < 0 ? &c->answers : &c->m[i].answers;
+    char *now = json && *json ? strdup(json) : NULL;
+    free(*to);
+    *to = now;
+    SxJson *a = now ? sx_json_parse(now, (size_t) -1, NULL) : NULL;
     int others = (int) sx_json_len(sx_json_get(a, "others")), at = (int) sx_json_int(sx_json_get(a, "shown"), others);
-    c->ans_n = others ? others + 1 : 0;
-    c->ans_at = at < 0 ? 0 : at > others ? others : at;
     sx_json_free(a);
+    at = at < 0 ? 0 : at > others ? others : at;
+    *(i < 0 ? &c->ans_n : &c->m[i].ans_n) = others ? others + 1 : 0;
+    *(i < 0 ? &c->ans_at : &c->m[i].ans_at) = at;
     sx_widget_redraw(w);
 }
 
-const char *chat_answers(SxWidget *w) { Chat *c = (Chat *) w; return c->answers ? c->answers : ""; }
+const char *chat_answers(SxWidget *w, int i)
+{
+    Chat *c = (Chat *) w;
+    const char *t = i < 0 ? c->answers : i < c->n ? c->m[i].answers : NULL;
+    return t ? t : "";
+}
+
+int chat_question(SxWidget *w, int i)
+{
+    return question_of((Chat *) w, i);
+}
 
 void chat_clear(SxWidget *w)
 {
@@ -1631,7 +1690,7 @@ void chat_clear(SxWidget *w)
     *c->mode = 0;
     while (c->n)
         chat_remove(w, c->n - 1);
-    chat_answers_set(w, NULL);
+    chat_answers_set(w, -1, NULL);
     chat_summary_set(w, NULL, 0, NULL, 0);
     chat_story_older(w, NULL, 0);
     c->sofar = 0;
@@ -1641,6 +1700,15 @@ void chat_clear(SxWidget *w)
 }
 
 int chat_count(SxWidget *w) { return ((Chat *) w)->n; }
+long chat_id(SxWidget *w, int i) { Chat *c = (Chat *) w; return i >= 0 && i < c->n ? c->m[i].id : 0; }
+int chat_find(SxWidget *w, long id)
+{
+    Chat *c = (Chat *) w;
+    for (int i = 0; id && i < c->n; i++)
+        if (c->m[i].id == id)
+            return i;
+    return -1;
+}
 int chat_who(SxWidget *w, int i) { Chat *c = (Chat *) w; return i >= 0 && i < c->n ? c->m[i].who : -1; }
 
 const char *chat_text(SxWidget *w, int i)
@@ -1699,6 +1767,16 @@ void chat_sofar(SxWidget *w, int shown, const char *name)
     c->sofar = shown;
     snprintf(c->sofar_name, sizeof c->sofar_name, "%s", name ? name : "");
     c->sofar_room = -1;
+    sx_widget_redraw(w);
+}
+
+int chat_offset(SxWidget *w) { return ((Chat *) w)->offset; }
+
+void chat_offset_set(SxWidget *w, int offset)
+{
+    Chat *c = (Chat *) w;
+    c->stick = 0;
+    c->offset = offset;
     sx_widget_redraw(w);
 }
 

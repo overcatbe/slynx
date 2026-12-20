@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 overcatbe
-"""slynx's icon theme, drawn by this script (docs/icons.md).
+"""slynx's icon theme, drawn by this script (handbook/icons.txt, CONTRIBUTING.md).
 
     python3 tools/icons/draw.py            writes data/icons/slynx/scalable*/
 
@@ -776,7 +776,7 @@ def status_svg(entry, width):
     if filled:
         paths += f'\n  <path d="{filled}" fill="{ink}" stroke="none"/>'
     return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
-  <!-- slynx icon, drawn by tools/icons/draw.py (docs/icons.md) -->
+  <!-- slynx icon, drawn by tools/icons/draw.py -->
   <defs>
     <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="29" y2="29">
       <stop offset="0" class="slynx-1" stop-color="currentColor"/>
@@ -793,7 +793,7 @@ def svg(d, width):
         d, fill = d
     f = f'\n  <path d="{fill}" fill="url(#g)" stroke="none"/>' if fill else ''
     return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
-  <!-- slynx icon, drawn by tools/icons/draw.py (docs/icons.md) -->
+  <!-- slynx icon, drawn by tools/icons/draw.py -->
   <defs>
     <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="29" y2="29">
       <stop offset="0" class="slynx-1" stop-color="currentColor"/>

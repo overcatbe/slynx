@@ -95,7 +95,7 @@ static void diff_done(SxApp *a, int status, const char *out, void *data)
     sx_window_redraw(d->win);
 }
 
-/* ---- Save as .diff…: millerSX chooses where (its --choose save), there already: asked ---- */
+/* ---- Save as .diff…: millerSX chooses where (its --choose save) and asks when it's there already ---- */
 typedef struct {
     char path[PATH_MAX];
     char *text;
@@ -115,20 +115,9 @@ static void write_diff(Saving *v)
     free(v);
 }
 
-static void replace_answer(int button, void *data)
-{
-    Saving *v = data;
-    if (button == 1) {
-        write_diff(v);
-        return;
-    }
-    free(v->text);
-    free(v);
-}
-
 static void picked(SxApp *a, int code, const char *out, void *data)
 {
-    (void) code;
+    (void) a; (void) code;
     Diff *d = data;
     d->picking = 0;
     char path[PATH_MAX];
@@ -140,14 +129,9 @@ static void picked(SxApp *a, int code, const char *out, void *data)
     Saving *v = calloc(1, sizeof *v);
     snprintf(v->path, sizeof v->path, "%s", path);
     v->text = strdup(d->out);
-    if (ops_taken(path)) {             /* a dead link of that name too: never written through */
-        const char *b = strrchr(path, '/');
-        char q[PATH_MAX + 80];
-        snprintf(q, sizeof q, _("“%s” is there already. Replace it?"), b ? b + 1 : path);
-        const char *const B[] = { _("Cancel"), _("Replace") };
-        sx_ask(a, d->win, _("Save as .diff"), q, B, 2, replace_answer, v);
-        return;
-    }
+    struct stat st;
+    if (lstat(path, &st) == 0 && S_ISLNK(st.st_mode))
+        unlink(path);                   /* a link is replaced itself, never written through */
     write_diff(v);
 }
 

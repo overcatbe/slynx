@@ -21,6 +21,9 @@ struct SysDialog {
     int n_button;
     void *data;
     void (*gone)(SysDialog *d, void *data);
+    int asks;                       /* sys_dialog_asks: closing it asks when something was changed */
+    int (*changed)(void *data);
+    unsigned long long typed;       /* what its fields said then */
 };
 
 static int bar_height(SxApp *a)
@@ -67,13 +70,52 @@ static void layout(SxWindow *w, void *data)
     }
 }
 
+static void leave_answer(int button, const char *text, int ticked, void *data)
+{
+    (void) text; (void) ticked;
+    SxApp *a = sys_app();
+    for (int i = 0; a && i < a->n_windows; i++)     /* (it may have gone meanwhile) */
+        if (a->windows[i]->data == data && button == 1)
+            sx_window_close(a->windows[i]);
+}
+
+int sys_dialog_changed(SysDialog *d)
+{
+    return d->asks && (d->changed ? d->changed(d->data) : sx_window_typed(d->win) != d->typed);
+}
+
+static void leaving(SxWindow *w, void *data)
+{
+    SysDialog *d = data;
+    if (!sys_dialog_changed(d)) {
+        sx_window_close(w);
+        return;
+    }
+    const char *b[] = { _("Keep editing"), _("Close without saving") };
+    SxAskOpts o = { .danger = 1 };
+    sx_ask_full(w->app, w, _("Not saved"), _("What you changed here isn't saved."), b, 2, &o, leave_answer, d);
+}
+
+void sys_dialog_asks(SysDialog *d, int (*changed)(void *data))
+{
+    d->asks = 1;
+    d->changed = changed;
+    d->typed = sx_window_typed(d->win);
+    d->win->on_close = leaving;
+}
+
+void sys_dialog_leave(SysDialog *d)
+{
+    leaving(d->win, d);
+}
+
 /* Escape closes it, as every slynx dialog */
 static int dialog_key(SxWindow *w, KeySym ks, unsigned state, void *data)
 {
-    (void) state; (void) data;
+    (void) state;
     if (ks != XK_Escape)
         return 0;
-    sx_window_close(w);
+    leaving(w, data);
     return 1;
 }
 

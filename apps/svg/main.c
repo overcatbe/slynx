@@ -26,18 +26,22 @@
  *
  * Read: <path> (M L H V C S Q T A Z, relative too), <rect> <circle> <ellipse> <line> <polyline>
  * <polygon>, with their transform and their groups' (and a group's fill or stroke); arcs and Q
- * curves become C curves. Written: one <path> per shape, absolute M L C Z, in the theme's
+ * curves become C curves. What else a file has (text, pictures, its colours …) goes when it's saved over: asked
+ * first (lost_in). Written: one <path> per shape, absolute M L C Z, in the theme's
  * gradient (slynx's icons' colours), its fill and its outline as set here. */
 #define _GNU_SOURCE
 #include "slynx.h"
 #include "svg/svg.h"
 #include "svg/svgrast.h"
 #include <ctype.h>
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #define UNDO 200
 
@@ -485,8 +489,10 @@ static void read_element(const char *name, const char *tag, const char *end, Sty
         if (me.stroke < 0)
             CUR->stroke = 1, CUR->fill = 0;
     } else if (!strcmp(name, "polyline") || !strcmp(name, "polygon")) {
-        if (attr(tag, end, "points", v, sizeof v)) {
-            const char *p = v, *e = v + strlen(v);
+        size_t cap = (size_t) (end - tag) + 1;      /* all of them, however many */
+        char *all = malloc(cap);
+        if (all && attr(tag, end, "points", all, cap)) {
+            const char *p = all, *e = all + strlen(all);
             double x, y;
             int first = 1;
             while ((p = num(p, e, &x)) && (p = num(p, e, &y))) {
@@ -498,6 +504,7 @@ static void read_element(const char *name, const char *tag, const char *end, Sty
             if (name[4] == 'g')
                 read_close();
         }
+        free(all);
     }
     transform_shape(CUR, &me.m);
     tidy();
@@ -525,7 +532,8 @@ static void parse_svg(const char *text)
         if (!end)
             break;
         if (p[1] == '/') {              /* a closing tag: back to the group around it */
-            if (depth > 0 && (!strncmp(p + 2, "g>", 2) || !strncmp(p + 2, "g ", 2) || !strncmp(p + 2, "svg", 3)))
+            const char *q = p + (strncmp(p + 2, "svg:", 4) ? 2 : 6);
+            if (depth > 0 && (!strncmp(q, "g>", 2) || !strncmp(q, "g ", 2) || !strncmp(q, "svg", 3)))
                 depth--;
             p = end + 1;
             continue;
@@ -535,6 +543,8 @@ static void parse_svg(const char *text)
         for (const char *q = p + 1; k < 31 && (isalnum((unsigned char) *q) || *q == ':'); q++)
             name[k++] = *q;
         name[k] = 0;
+        if (!strncmp(name, "svg:", 4))      /* with the namespace before it: the same */
+            memmove(name, name + 4, strlen(name + 4) + 1);
         int self = end[-1] == '/';
         if (!strcmp(name, "svg") && !seen_svg) {
             char v[128];
@@ -574,6 +584,35 @@ static void parse_svg(const char *text)
         p = end + 1;
     }
     NEW_SHAPE = 1;
+}
+
+/* ---- what a file has that the drawing hasn't: gone when it's saved over ---- */
+enum { L_TEXT = 1, L_PICTURES = 2, L_COPIES = 4, L_MASKS = 8, L_EFFECTS = 16, L_OTHER = 32, L_COLOURS = 64 };
+
+static int lost_in(const char *text)
+{
+    static const struct { const char *name; int what; } KNOWN[] = {
+        { "text", L_TEXT }, { "image", L_PICTURES }, { "use", L_COPIES }, { "mask", L_MASKS }, { "clipPath", L_MASKS },
+        { "filter", L_EFFECTS }, { "pattern", L_EFFECTS }, { "marker", L_EFFECTS }, { "animate", L_OTHER },
+        { "animateTransform", L_OTHER }, { "animateMotion", L_OTHER }, { "set", L_OTHER }, { "foreignObject", L_OTHER },
+        { "script", L_OTHER }, { "switch", L_OTHER }, { "mesh", L_OTHER }, { "video", L_OTHER },
+    };
+    int lost = strstr(text, "class=\"slynx-1\"") ? 0 : L_COLOURS;     /* the theme's already (slynx's icons, ours) */
+    for (const char *p = text; (p = strchr(p, '<')); p++) {
+        if (!strncmp(p, "<!--", 4)) {
+            const char *e = strstr(p, "-->");
+            if (!e)
+                break;
+            p = e;
+            continue;
+        }
+        p += !strncmp(p, "<svg:", 5) ? 4 : 0;       /* "<svg:text …" is the same */
+        size_t n = strspn(p + 1, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ");
+        for (size_t i = 0; i < sizeof KNOWN / sizeof KNOWN[0]; i++)
+            if (strlen(KNOWN[i].name) == n && !strncmp(p + 1, KNOWN[i].name, n) && p[1 + n] != ':')
+                lost |= KNOWN[i].what;
+    }
+    return lost;
 }
 
 /* ---- writing -------------------------------------------------------------------------------- */
@@ -677,6 +716,11 @@ static char FILE_NAME[1024];
 static int FIELD_SAVE;                  /* the field asks where to save, not what to open */
 static int SNAP = 1;                    /* 0 free, 1 halves, 2 whole units */
 static int DIRTY;
+static int LOST;                        /* what FILE_NAME has that a save over it drops (L_…), until that's answered */
+enum { THEN_NOTHING, THEN_NEW, THEN_LOAD, THEN_QUIT };
+static int THEN;                        /* what waits until the drawing is saved (or given up) */
+static char THEN_PATH[1024];
+static int ASKING;                      /* a question is open: one at a time */
 static SxImage *PIC;
 static int PIC_W, PIC_H;
 static double K, OX, OY;                /* screen = O + (drawing - VB) * K */
@@ -766,13 +810,16 @@ static int shape_selected(const Shape *s)
 static void say(const char *what)
 {
     char s[1400];
-    static const char *SN[] = { "grid: free", "grid: halves", "grid: whole units" };
+    static const char *const SN[] = { N_("grid: free"), N_("grid: halves"), N_("grid: whole units") };
     const char *base = strrchr(FILE_NAME, '/');
-    snprintf(s, sizeof s, "%s%s · %d points, %d chosen · %s · %s", *FILE_NAME ? (base ? base + 1 : FILE_NAME) : "new",
-             DIRTY ? " (changed)" : "", count_points(), count_selected(), SN[SNAP],
+    char points[200];
+    /* TRANSLATORS: a drawing's points, how many of them are chosen */
+    snprintf(points, sizeof points, _("%d points, %d chosen"), count_points(), count_selected());
+    snprintf(s, sizeof s, "%s%s · %s · %s · %s", *FILE_NAME ? (base ? base + 1 : FILE_NAME) : _("new"),
+             DIRTY ? _(" (changed)") : "", points, _(SN[SNAP]),
              what ? what
-             : NEW_SHAPE ? "click: a new shape · drag: choose points"
-                         : "click: a point · B curve · M merge · C close · N new shape · Del");
+             : NEW_SHAPE ? _("click: a new shape · drag: choose points")
+                         : _("click: a point · B curve · M merge · C close · N new shape · Del"));
     sx_label_set(SAY, s);
 }
 
@@ -780,7 +827,7 @@ static void title(void)
 {
     char t[1100];
     const char *base = strrchr(FILE_NAME, '/');
-    snprintf(t, sizeof t, "%s - slynxsvg", *FILE_NAME ? (base ? base + 1 : FILE_NAME) : "new");
+    snprintf(t, sizeof t, "%s - slynxsvg", *FILE_NAME ? (base ? base + 1 : FILE_NAME) : _("new"));
     sx_set_title(A, W->win, t);
 }
 
@@ -1244,7 +1291,7 @@ static void merge_chosen(void)
                     n++;
                 }
     if (n < 2) {
-        say("M: choose two or more points");
+        say(_("M: choose two or more points"));
         return;
     }
     remember();
@@ -1415,7 +1462,7 @@ static void new_drawing(void)
     while (NR)
         free(REDO_STACK[--NR]);
     NEW_SHAPE = 1;
-    DIRTY = 0;
+    DIRTY = LOST = 0;
     PIC_W = 0;
     title();
     say(NULL);
@@ -1453,11 +1500,17 @@ static int open_file(const char *given)
     expand(given, path, sizeof path);
     char *t = read_file(path);
     if (!t) {
-        say("can't read that file");
+        say(_("can't read that file"));
+        return 0;
+    }
+    if (!strstr(t, "<svg")) {           /* a picture, something packed (.svgz): saved over, it would be gone */
+        free(t);
+        say(_("that isn't an SVG"));
         return 0;
     }
     new_drawing();
     parse_svg(t);
+    LOST = lost_in(t);
     free(t);
     snprintf(FILE_NAME, sizeof FILE_NAME, "%s", path);
     DIRTY = 0;
@@ -1469,25 +1522,202 @@ static int open_file(const char *given)
     return 1;
 }
 
-static int save_to(const char *given)
+/* text into path: a new file beside it, then in its place, so there's always a whole one (a link stays a link).
+ * Nothing may be made beside it: into it, as it is */
+static int write_whole(const char *path, const char *text)
 {
-    char path[1024];
-    expand(given, path, sizeof path);
-    if (!*path)
+    char real[PATH_MAX], tmp[PATH_MAX + 16];
+    if (!realpath(path, real))
+        snprintf(real, sizeof real, "%s", path);
+    struct stat st;
+    int there = stat(real, &st) == 0;
+    snprintf(tmp, sizeof tmp, "%s.XXXXXX", real);
+    int fd = mkstemp(tmp);
+    if (fd < 0 && !there)
         return 0;
-    char *o = svg_text();
-    FILE *f = fopen(path, "w");
-    int ok = f && fputs(o, f) >= 0;
+    if (fd >= 0) {
+        mode_t mask = umask(0);
+        umask(mask);
+        if (fchmod(fd, there ? st.st_mode & 07777 : 0666 & ~mask) != 0) {
+            /* the mode stays private: still whole */
+        }
+    }
+    FILE *f = fd >= 0 ? fdopen(fd, "w") : fopen(real, "w");
+    int ok = f && fputs(text, f) >= 0 && fflush(f) == 0 && (fd < 0 || fsync(fd) == 0);
     if (f && fclose(f) != 0)
         ok = 0;
+    if (fd >= 0) {
+        ok = ok && rename(tmp, real) == 0;
+        if (!ok)
+            unlink(tmp);
+    }
+    return ok;
+}
+
+static int open_file(const char *given);
+static void field_ask(int saving);
+static void field_close(void);
+
+/* what waited for the save */
+static void go_on(void)
+{
+    int what = THEN;
+    THEN = THEN_NOTHING;
+    if (what == THEN_NEW)
+        new_drawing();
+    else if (what == THEN_LOAD && open_file(THEN_PATH) && FIELD->visible)
+        field_close();
+    else if (what == THEN_QUIT)
+        A->quit = 1;
+}
+
+static int save_to(const char *path)
+{
+    char *o = svg_text();
+    int ok = write_whole(path, o);
     free(o);
     if (ok) {
-        snprintf(FILE_NAME, sizeof FILE_NAME, "%s", path);
-        DIRTY = 0;
+        if (path != FILE_NAME)
+            snprintf(FILE_NAME, sizeof FILE_NAME, "%s", path);
+        DIRTY = LOST = 0;
         title();
+        if (FIELD->visible && FIELD_SAVE)
+            field_close();
+    } else {
+        THEN = THEN_NOTHING;            /* not saved: the drawing stays */
     }
-    say(ok ? "saved" : "couldn't save there");
+    say(ok ? _("saved") : _("couldn't save there"));
+    if (ok)
+        go_on();
     return ok;
+}
+
+static void lost_answer(int button, const char *text, int ticked, void *data)
+{
+    (void) text; (void) ticked; (void) data;
+    ASKING = 0;
+    if (button == 1)
+        field_ask(1);
+    else if (button == 2)
+        save_to(FILE_NAME);
+    else
+        THEN = THEN_NOTHING;
+}
+
+/* over the file it came from: asked once when that has more than the drawing */
+static void save_over(void)
+{
+    if (!LOST) {
+        save_to(FILE_NAME);
+        return;
+    }
+    if (ASKING)
+        return;
+    static const struct { int what; const char *name; } WHAT[] = {
+        { L_TEXT, N_("text") }, { L_PICTURES, N_("pictures") }, { L_COPIES, N_("copies of shapes") }, { L_MASKS, N_("masks") },
+        { L_EFFECTS, N_("effects and patterns") }, { L_OTHER, N_("animations or programs") },
+    };
+    char list[300] = "", text[900];
+    for (size_t i = 0; i < sizeof WHAT / sizeof WHAT[0]; i++)
+        if (LOST & WHAT[i].what)
+            snprintf(list + strlen(list), sizeof list - strlen(list), "%s%s", *list ? ", " : "", _(WHAT[i].name));
+    if (*list)
+        /* TRANSLATORS: %s is a list: "text, pictures" */
+        snprintf(text, sizeof text, LOST & L_COLOURS
+                 ? _("This file has things slynxsvg can't draw: %s. Saving leaves them out, and its colours become the theme's.")
+                 : _("This file has things slynxsvg can't draw: %s. Saving leaves them out."), list);
+    else
+        snprintf(text, sizeof text, "%s", _("Saving gives this file the theme's colours instead of its own."));
+    const char *const B[] = { _("Cancel"), _("Save as…"), _("Save anyway") };
+    ASKING = 1;
+    static const SxAskOpts O = { .danger = 1 };     /* Enter alone overwrites nothing */
+    sx_ask_full(A, W, _("Not everything would be kept"), text, B, 3, &O, lost_answer, NULL);
+}
+
+static char REPLACE[1024];
+
+static void replace_answer(int button, const char *text, int ticked, void *data)
+{
+    (void) text; (void) ticked; (void) data;
+    ASKING = 0;
+    if (button == 1)
+        save_to(REPLACE);               /* else the field stays: another name */
+}
+
+/* a path typed for Save as */
+static void save_as(const char *given)
+{
+    char path[1024];
+    struct stat a, b;
+    expand(given, path, sizeof path);
+    if (!*path || ASKING)
+        return;
+    int there = stat(path, &a) == 0;
+    if (there && S_ISDIR(a.st_mode)) {
+        say(_("that's a folder: a name is missing"));
+        return;
+    }
+    if (there && *FILE_NAME && stat(FILE_NAME, &b) == 0 && a.st_dev == b.st_dev && a.st_ino == b.st_ino) {
+        save_over();                    /* the same file */
+        return;
+    }
+    if (!there) {
+        save_to(path);
+        return;
+    }
+    snprintf(REPLACE, sizeof REPLACE, "%s", path);
+    const char *base = strrchr(path, '/');
+    char text[600];
+    snprintf(text, sizeof text, _("\"%.200s\" is there already."), base ? base + 1 : path);
+    const char *const B[] = { _("Cancel"), _("Replace") };
+    ASKING = 1;
+    static const SxAskOpts O = { .danger = 1 };
+    sx_ask_full(A, W, _("Replace it?"), text, B, 2, &O, replace_answer, NULL);
+}
+
+static void save(void)
+{
+    if (*FILE_NAME)
+        save_over();
+    else
+        field_ask(1);
+}
+
+static void unsaved_answer(int button, void *data)
+{
+    (void) data;
+    ASKING = 0;
+    if (button == 1) {
+        go_on();                        /* the changes go with the drawing (new_drawing): a file that can't be opened
+                                         * leaves both */
+    } else if (button == 2) {
+        save();                         /* it goes on once it's saved */
+    } else {
+        THEN = THEN_NOTHING;
+    }
+}
+
+/* New, another file, the end: when the drawing has changes, asked first */
+static void then(int what, const char *path)
+{
+    if (ASKING)
+        return;
+    THEN = what;
+    if (path)
+        expand(path, THEN_PATH, sizeof THEN_PATH);
+    if (!DIRTY) {
+        go_on();
+        return;
+    }
+    const char *const B[] = { _("Cancel"), what == THEN_QUIT ? _("Close without saving") : _("Don't save"), _("Save") };
+    ASKING = 1;
+    sx_ask(A, W, _("Not saved"), _("The drawing has changes that aren't saved."), B, 3, unsaved_answer, NULL);
+}
+
+static void on_close(SxWindow *w, void *data)
+{
+    (void) w; (void) data;
+    then(THEN_QUIT, NULL);
 }
 
 /* the field on top: where to save, or what to open */
@@ -1499,7 +1729,7 @@ static void field_ask(int saving)
     sx_widget_show(FIELD, 1);
     sx_window_relayout(W);
     sx_window_focus(W, FIELD);
-    say(saving ? "where to save it (a path), Enter · Esc: not" : "the SVG to open (a path), Enter · or drop one here");
+    say(saving ? _("where to save it (a path), Enter · Esc: not") : _("the SVG to open (a path), Enter · or drop one here"));
 }
 
 static void field_close(void)
@@ -1513,23 +1743,16 @@ static void field_done(SxWidget *e, void *data)
 {
     (void) data;
     const char *t = sx_entry_get(e);
-    if (FIELD_SAVE ? save_to(t) : open_file(t))
-        field_close();
-}
-
-static void save(void)
-{
-    if (*FILE_NAME)
-        save_to(FILE_NAME);
-    else
-        field_ask(1);
+    if (FIELD_SAVE)
+        save_as(t);
+    else if (*t)
+        then(THEN_LOAD, t);
 }
 
 static void dropped(SxWindow *w, char **paths, int n, void *data)
 {
     (void) w; (void) n; (void) data;
-    if (open_file(paths[0]) && FIELD->visible)
-        field_close();
+    then(THEN_LOAD, paths[0]);
 }
 
 /* ---- the buttons and switches --------------------------------------------------------------- */
@@ -1537,7 +1760,7 @@ static void on_button(SxWidget *b, void *data)
 {
     (void) data;
     if (b == B_NEW)
-        new_drawing();
+        then(THEN_NEW, NULL);
     else if (b == B_OPEN)
         field_ask(0);
     else if (b == B_SAVE)
@@ -1578,6 +1801,7 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *data)
     int ctrl = state & ControlMask, shift = state & ShiftMask;
     if (FIELD->visible && w->focus == FIELD) {
         if (ks == XK_Escape) {
+            THEN = THEN_NOTHING;
             field_close();
             say(NULL);
             return 1;
@@ -1591,7 +1815,7 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *data)
             else save();
             return 1;
         case XK_o: case XK_O: field_ask(0); return 1;
-        case XK_n: case XK_N: new_drawing(); return 1;
+        case XK_n: case XK_N: then(THEN_NEW, NULL); return 1;
         case XK_a: case XK_A:
             select_all(1);
             NEW_SHAPE = 0;
@@ -1603,7 +1827,7 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *data)
             else step(UNDO_STACK, &NU, REDO_STACK, &NR);
             return 1;
         case XK_y: case XK_Y: step(REDO_STACK, &NR, UNDO_STACK, &NU); return 1;
-        case XK_q: case XK_Q: case XK_w: case XK_W: A->quit = 1; return 1;
+        case XK_q: case XK_Q: case XK_w: case XK_W: then(THEN_QUIT, NULL); return 1;
         }
         return 0;
     }
@@ -1667,17 +1891,17 @@ int main(int argc, char **argv)
         return 1;
     }
     W = sx_window_new(A, "slynxsvg", sx_px(A, 960), sx_px(A, 800), sx_px(A, 520), sx_px(A, 360), NULL, layout, NULL);
-    B_NEW = sx_button_new(W, "New", SX_BUTTON_NORMAL);
-    B_OPEN = sx_button_new(W, "Open…", SX_BUTTON_NORMAL);
-    B_SAVE = sx_button_new(W, "Save", SX_BUTTON_ACCENT);
-    B_SAVEAS = sx_button_new(W, "Save as…", SX_BUTTON_NORMAL);
+    B_NEW = sx_button_new(W, _("New"), SX_BUTTON_NORMAL);
+    B_OPEN = sx_button_new(W, _("Open…"), SX_BUTTON_NORMAL);
+    B_SAVE = sx_button_new(W, _("Save"), SX_BUTTON_ACCENT);
+    B_SAVEAS = sx_button_new(W, _("Save as…"), SX_BUTTON_NORMAL);
     SxWidget *bs[] = { B_NEW, B_OPEN, B_SAVE, B_SAVEAS };
     for (int i = 0; i < 4; i++)
         sx_widget_on_change(bs[i], on_button, NULL);
-    T_FILL = sx_toggle_new(W, "Fill", 0);
-    T_LINE = sx_toggle_new(W, "Outline", 1);
+    T_FILL = sx_toggle_new(W, _("Fill"), 0);
+    T_LINE = sx_toggle_new(W, _("Outline"), 1);
     D_WIDTH = sx_dropdown_new(W, WIDTHS, (int) (sizeof WIDTHS / sizeof WIDTHS[0]), 2);
-    sx_widget_tip(D_WIDTH, "the outline's width");
+    sx_widget_tip(D_WIDTH, _("the outline's width"));
     sx_widget_on_change(T_FILL, on_style, NULL);
     sx_widget_on_change(T_LINE, on_style, NULL);
     sx_widget_on_change(D_WIDTH, on_style, NULL);
@@ -1686,19 +1910,21 @@ int main(int argc, char **argv)
     CANVAS->visible = 1;
     sx_window_add(W, CANVAS);
     SAY = sx_label_new(W, "", SX_LABEL_DIM);
-    FIELD = sx_entry_new(W, "", "a path, e.g. ~/Desktop/cat.svg");
+    FIELD = sx_entry_new(W, "", _("a path, e.g. ~/Desktop/cat.svg"));
     sx_widget_on_change(FIELD, field_done, NULL);
     sx_entry_paths(FIELD, 0);
     sx_widget_show(FIELD, 0);
     W->on_key = on_key;
+    W->on_close = on_close;
     sx_window_take_drops(W, dropped, NULL);
-    if (argc == 2 && !open_file(argv[1])) {
+    int bad = argc == 2 && !open_file(argv[1]);
+    if (bad && access(argv[1], F_OK) != 0) {
         snprintf(FILE_NAME, sizeof FILE_NAME, "%s", argv[1]);   /* not there yet: a new one, saved there */
-        title();
+        bad = 0;
     }
     title();
     tools_follow();
-    say(NULL);
+    say(bad ? _("can't read that file") : NULL);
     sx_window_relayout(W);
     sx_main(A);
     return 0;

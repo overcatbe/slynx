@@ -1,0 +1,29 @@
+name: slynxkbd
+what: the on-screen keyboard
+settings: page:desktop/programs/slynxkbd
+
+Keyboard at the bottom of the main monitor, above a bar there. Off by default. It never takes the focus:
+keys go to the active window through XTest, in the active keyboard layout. The keys show what they type.
+
+== Show, hide
+
+- slynxbar's keyboard button, added under [Widgets > page:desktop/programs/slynxbar/Widgets]
+- a swipe up from [slynxhandle > doc:slynxhandle]
+- the ⌄ key hides it
+- slynxkbd as a command, shows or hides it
+
+== Keys
+
+Shift, Ctrl, Alt, AltGr, ◆ (Super) are sticky: one tap holds the key for the next one, a second tap
+locks it, a third releases it. A key held down repeats.
+
+No word suggestions, no swipe typing. The [lock screen > doc:slynxlock] has its own keyboard.
+
+== Settings
+
+set: On-screen keyboard | on, off | off
+set: Size | Small, Medium, Large | Medium
+
+== Files
+
+file: ~/.config/slynx/osk | settings

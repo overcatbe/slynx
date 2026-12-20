@@ -1,10 +1,10 @@
 # slynx for Fedora: built in CI (.github/workflows/release.yml, job fedora) on the current Fedora.
 # Its build needs straight from meson.build, by their pkg-config names: Fedora finds the packages.
 # The keyring's PAM lines aren't touched (Fedora's PAM belongs to authselect): added by hand, as on
-# Slackware and Arch (docs/slynxsys.md). The traffic guard and the firewall come as systemd units,
+# Slackware and Arch (handbook/slynx-keyring.txt). The traffic guard and the firewall come as systemd units,
 # off until switched on.
 Name:           slynx
-Version:        0.4.5
+Version:        0.4.9
 Release:        1%{?dist}
 Summary:        Light X11 desktop with its own toolkit: window manager, settings, file manager, terminal and more
 License:        GPL-3.0-or-later
@@ -114,14 +114,8 @@ fi
 %{_datadir}/xsessions/slynx.desktop
 
 %changelog
-* Sun Dec 20 2026 overcatbe <1771834+overcatbe@users.noreply.github.com> - 0.4.5-1
-- slynx 0.4.5 (docs/changes.md)
-
-* Sun Dec 20 2026 overcatbe <1771834+overcatbe@users.noreply.github.com> - 0.4.4.4-1
-- slynx 0.4.4.4 (docs/changes.md)
-
-* Sun Dec 20 2026 overcatbe <1771834+overcatbe@users.noreply.github.com> - 0.4.4-1
-- slynx 0.4.4 (docs/changes.md)
+* Sun Dec 20 2026 overcatbe <1771834+overcatbe@users.noreply.github.com> - 0.4.9-1
+- slynx 0.4.9 (docs/changes.md)
 
 * Sat Dec 19 2026 overcatbe <1771834+overcatbe@users.noreply.github.com> - 0.4.3.1-1
 - slynx 0.4.3.1 (docs/changes.md)

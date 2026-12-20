@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* slynxsys: what a page is, and the form a page is built in. See docs/slynxsys.md. */
+/* slynxsys: what a page is, and the form a page is built in. See CONTRIBUTING.md, "A page". */
 #ifndef SYS_H
 #define SYS_H
 
@@ -46,6 +46,9 @@ void *form_state(SysForm *f);                       /* the page's own data, zero
 void form_heading(SysForm *f, const char *text);    /* a section of the page */
 void form_heading_with(SysForm *f, const char *text, SxWidget *const *controls, int n);   /* …its controls beside it */
 void form_text(SysForm *f, const char *text);       /* an explanation, wrapped */
+void form_slynx_only(SysForm *f);                   /* in another desktop: a line that what follows only works in slynx */
+void form_start_yourself(SysForm *f);               /* …that nothing starts this program there */
+void form_until_logout(SysForm *f);                 /* …that it's only set again at login in slynx */
 void form_row(SysForm *f, const char *label, SxWidget *control);   /* label left, control right */
 void form_wide(SysForm *f, SxWidget *control);      /* a control the whole width (a table, a list) */
 void form_tall(SysForm *f, SxWidget *control, int height);   /* the same, this tall (px at scale 1) */
@@ -170,6 +173,7 @@ void sys_root_said(int code, const char *out, const char *ok, const char *failed
 /* AI tabs: the other machines in use, and a button to Machines (pages/machines.c) */
 void machines_line(SysForm *f);
 void sys_go(const char *id);                        /* open another page (right after this event) */
+int sys_handbook_has(const char *id);               /* handbook.c: there is a page "millersx" */
 const char *sys_page_tab(void);                     /* the tab the page was asked for ("" none) */
 int sys_page_tab_index(const char *const *names, int n, int dflt);   /* its index in names, else dflt */
 int sys_embedded(void);                             /* shown as a group's tab: no tab bar of its own */
@@ -213,6 +217,12 @@ void sys_dialog_ready(SysDialog *d);                /* built: lay it out and sho
 void sys_dialog_status(SysDialog *d, const char *text);
 void sys_dialog_raise(SysDialog *d);                /* already open: to the front */
 void sys_dialog_close(SysDialog *d);
+/* one you type in: its ×, Escape and sys_dialog_leave (its Close button) ask when something was changed since this
+ * call. Called when it's filled, and again when it's saved and stays open. changed: its own answer (NULL: every field) */
+void sys_dialog_asks(SysDialog *d, int (*changed)(void *data));
+void sys_dialog_leave(SysDialog *d);
+int ssh_config_block(const char *block, int out);    /* a Host block into ~/.ssh/config, or out again (pages/remote.c); 0 not written */
+int sys_dialog_changed(SysDialog *d);               /* 1: there's something in it that isn't saved */
 void sys_dialog_near_pointer(SysDialog *d);         /* moved next to the mouse (after ready) */
 void sys_info_window(const char *title, const char *text);   /* a row's long text to read, by the mouse */
 

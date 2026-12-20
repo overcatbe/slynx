@@ -947,6 +947,7 @@ static void build_shot(SysForm *f)
     static const char *const AREA[] = { "screen", "window", "region" },
                              *const AREA_NAMES[] = { N_("Entire screen"), N_("Active window"), N_("Select a region") };
     form_heading(f, N_("Keys"));
+    form_slynx_only(f);                 /* slynx-wm takes them */
     form_setting_choice(f, N_("Snip key"), "shot", "snip", AREA, AREA_NAMES, 3, "region");
     form_setting_choice(f, N_("Print key"), "shot", "print", AREA, AREA_NAMES, 3, "screen");
     static const char *const AFTER[] = { "ask", "both", "save", "copy" },
@@ -956,9 +957,9 @@ static void build_shot(SysForm *f)
     form_column(f, 1);                  /* the keys left, the menu's way right */
     form_heading(f, N_("From the menu"));
     form_setting_choice(f, N_("Area"), "shot", "area", AREA, AREA_NAMES, 3, "screen");
-    form_setting_check(f, N_("Include pointer"), "shot", "pointer", 0);
     form_setting_number(f, N_("Delay"), "shot", "delay", 0, 60, N_("seconds"), 0);
-    form_heading(f, N_("Saved in"));
+    form_heading(f, N_("Picture"));     /* from the menu or by a key */
+    form_setting_check(f, N_("Include pointer"), "shot", "pointer", 0);
     SHOT_FOLDER = form_setting_text_field(f, "shot", "folder", N_("your Pictures folder"), "");
     sx_entry_chars(SHOT_FOLDER, 18);    /* Choose… beside it, in the half the column has */
     SxWidget *choose = sx_button_new(form_window(f), _("Choose…"), SX_BUTTON_NORMAL);
@@ -1004,6 +1005,7 @@ const SysPage page_media = {
 /* slynxkbd: the on-screen keyboard (apps/kbd), off unless switched on here */
 static void build_osk(SysForm *f)
 {
+    form_start_yourself(f);
     form_setting_toggle(f, N_("On-screen keyboard"), "osk", "enabled", 0);
     static const char *const SZ[] = { "small", "medium", "large" },
                              *const SZ_NAMES[] = { N_("Small"), N_("Medium"), N_("Large") };
@@ -2019,6 +2021,7 @@ static void build_bar(SysForm *f)
     form_tab(f, TAB_WIDGETS);
     build_widgets(f);
     form_tab(f, TAB_BARS);
+    form_start_yourself(f);
     form_column(f, FORM_TOP);
     /* for all bars, on top: the open windows' settings (in bar 1's file); a line, then each bar */
     form_heading(f, N_("All bars: open windows"));

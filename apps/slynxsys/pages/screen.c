@@ -613,6 +613,7 @@ void screen_build(SysForm *f)
         if (S.out[i].primary)
             S.sel = i;
     form_heading(f, S.n > 1 ? N_("Screens") : N_("Screen"));
+    form_until_logout(f);
 
     S.pic = pic_new(win);
     form_tall(f, S.pic, 220);

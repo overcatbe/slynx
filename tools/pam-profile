@@ -9,7 +9,7 @@
 # common-session in the right places and keeps them there through updates.
 #
 # Only where pam-auth-update is (Debian, Ubuntu and theirs); anywhere else nothing at all, Slackware
-# included: there the three lines are added by hand (docs/slynxsys.md). Into a package folder
+# included: there the three lines are added by hand (handbook/slynx-keyring.txt). Into a package folder
 # (DESTDIR): the file only; the package's postinst runs pam-auth-update --package.
 
 src="$1"

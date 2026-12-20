@@ -35,6 +35,7 @@
 #include <X11/extensions/dpms.h>
 #include <X11/extensions/scrnsaver.h>
 #include <dbus/dbus.h>
+#include <dirent.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -173,13 +174,54 @@ static int lid_closed(void)
 }
 
 /* ---- locking ---- */
+static int lock_is_up(void);
+
+/* ours: the lock of this screen, up or just starting. Another person's on their own screen is none of it */
 static int locker_running(void)
 {
-    return sx_proc_running("slynxlock");
+    if (lock_is_up())
+        return 1;
+    DIR *d = opendir("/proc");
+    char want[128];
+    snprintf(want, sizeof want, "%s", DisplayString(A->dpy));
+    char *colon = strrchr(want, ':');
+    if (colon && strchr(colon, '.'))        /* ":0.0" is ":0" */
+        *strchr(colon, '.') = 0;
+    int found = 0;
+    for (struct dirent *e; d && !found && (e = readdir(d));) {
+        char p[300], comm[32] = "";
+        struct stat st;
+        snprintf(p, sizeof p, "/proc/%s", e->d_name);
+        if (e->d_name[0] < '1' || e->d_name[0] > '9' || stat(p, &st) != 0 || st.st_uid != getuid())
+            continue;
+        snprintf(p, sizeof p, "/proc/%s/comm", e->d_name);
+        FILE *f = fopen(p, "re");
+        if (f && !fgets(comm, sizeof comm, f))
+            *comm = 0;
+        if (f)
+            fclose(f);
+        if (strcmp(comm, "slynxlock\n"))
+            continue;
+        snprintf(p, sizeof p, "/proc/%s/environ", e->d_name);
+        if (!(f = fopen(p, "re")))
+            continue;
+        char *v = NULL;
+        size_t cap = 0, dl = strlen(want);
+        while (!found && getdelim(&v, &cap, 0, f) > 0)
+            found = !strncmp(v, "DISPLAY=", 8) && !strncmp(v + 8, want, dl) && (!v[8 + dl] || v[8 + dl] == '.');
+        free(v);
+        fclose(f);
+    }
+    if (d)
+        closedir(d);
+    return found;
 }
+
+static int LOCK_OWED;                   /* it should be locked and isn't yet: lock_watch tries every second */
 
 static void lock_now(void)
 {
+    LOCK_OWED = 1;
     if (!locker_running())
         sx_spawn_sh("slynxlock", NULL);
 }
@@ -253,7 +295,16 @@ static long lock_pid(void)
 static int lock_is_up(void)
 {
     long pid = lock_pid();
-    return pid > 0 && kill((pid_t) pid, 0) == 0;
+    char p[64], comm[32] = "";
+    if (pid <= 0)
+        return 0;
+    snprintf(p, sizeof p, "/proc/%ld/comm", pid);       /* by name too: a dead one's number may be another program's */
+    FILE *f = fopen(p, "re");
+    if (f && !fgets(comm, sizeof comm, f))
+        *comm = 0;
+    if (f)
+        fclose(f);
+    return !strcmp(comm, "slynxlock\n");
 }
 
 /* the watchdog, every second: locked, but slynxlock is gone without the password (killed, crashed,
@@ -262,22 +313,31 @@ static void lock_watch(SxApp *app, void *data)
 {
     (void) data;
     long pid = lock_pid();
-    if (pid > 0 && kill((pid_t) pid, 0) != 0 && !locker_running()) {
+    if (lock_is_up())
+        LOCK_OWED = 0;
+    else if (pid > 0 && !locker_running()) {
         fprintf(stderr, "slynx-power: slynxlock (pid %ld) ended without the password: locked again\n", pid);
         sx_spawn_sh("slynxlock", NULL);
+    } else if (LOCK_OWED && !sx_in_path("slynxlock")) {
+        LOCK_OWED = 0;                      /* nothing to lock with */
+    } else if (LOCK_OWED && !locker_running()) {
+        sx_spawn_sh("slynxlock 2>/dev/null", NULL);     /* a program held the keyboard then: till it's locked, after a sleep too */
     }
-    sx_after(app, 1000, lock_watch, NULL);
+    sx_after(app, LOCK_OWED ? 250 : 1000, lock_watch, NULL);    /* (soon: opened again at once by a finger, it stays open) */
 }
 
 /* before the lid's dark screen and before sleeping: locked for real, not a fixed guess. slynxlock
  * that couldn't take the keyboard (another program held it) ends: started again, three times at
- * most; at most ms long, then it goes on either way (elogind waits only so long) */
+ * most; at most ms long, then it goes on either way (elogind waits only so long), and lock_watch goes on trying */
 static void lock_and_wait(int ms)
 {
+    LOCK_OWED = 1;
     int tries = 0, started = -1000;
     for (int t = 0; t < ms; t += 50) {
-        if (lock_is_up())
+        if (lock_is_up()) {
+            LOCK_OWED = 0;
             return;
+        }
         if (!locker_running() && t - started >= 400 && tries < 3) {
             sx_spawn_sh("slynxlock", NULL);
             started = t;
@@ -527,13 +587,18 @@ static void idle_tick(int where)
         saver_stop();                   /* dark anyway: the graphics card may rest */
         screen_off();
     }
-    if (lock && idle_s >= lock && !LOCKED_BY_IDLE) {
+    static int lock_tries;
+    if (!(lock && idle_s >= lock))
+        lock_tries = 0;
+    else if (!LOCKED_BY_IDLE && lock_is_up())
+        LOCKED_BY_IDLE = 1;             /* only now: a menu or a game holding the keyboard makes slynxlock give up */
+    else if (!LOCKED_BY_IDLE && !locker_running()) {
         /* the screensaver showing (or due by now): slynxlock shows it on behind the lock */
         int with_saver = SAVER_WIN || (saver && !OFF);
         saver_stop();
-        if (!locker_running())
-            sx_spawn_sh(with_saver ? "slynxlock --saver" : "slynxlock", NULL);
-        LOCKED_BY_IDLE = 1;
+        char cmd[80];                   /* again every tick till it's up; its words only the first time */
+        snprintf(cmd, sizeof cmd, "slynxlock%s%s", with_saver ? " --saver" : "", lock_tries++ ? " 2>/dev/null" : "");
+        sx_spawn_sh(cmd, NULL);
     }
     if (sleep && idle_s >= sleep && !SLEPT_BY_IDLE) {
         SLEPT_BY_IDLE = 1;

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
 /* slynxsys: the system app. One window for the whole machine: the desktop, the AI on it, what
- * runs, how safe it is, what it serves. See docs/slynxsys.md.
+ * runs, how safe it is, what it serves.
  *
  * The sidebar has the areas as headings and their pages below, with a search on top. The page
  * on the right is built when it is opened (and its widgets go when another page opens), scrolls
@@ -630,6 +630,13 @@ static int page_and_tab(const char *arg)
     TAB_WANTED[0] = 0;
     if (!strcmp(arg, "ai/models"))     /* AI → Models is Chat now */
         arg = "ai/chat";
+    char book[120];
+    if (!strncmp(arg, "doc/", 4) && sys_handbook_has(arg + 4) && strcmp(arg, "doc/icons")) {    /* a Handbook page by its name */
+        snprintf(book, sizeof book, "doc/handbook/%s", arg + 4);
+        arg = book;
+    } else if (!strcmp(arg, "doc/programs")) {
+        arg = "doc/handbook";
+    }
     int i = page_by_id(arg);
     if (i >= 0)
         return i;
@@ -927,14 +934,16 @@ int main(int argc, char **argv)
             if (at < argc && !strcmp(what, "start")) {
                 int ok = remote_local_start(argv[at], !keep, msg, sizeof msg);
                 printf("%s\n", msg);
-                return ok ? 0 : 1;
+                return ok > 0 ? 0 : ok < 0 ? 75 : 1;        /* 75: busy with another one, ask again later */
             }
             if (at < argc && !strcmp(what, "stop")) {
                 int ok = remote_local_stop(argv[at], msg, sizeof msg);
                 printf("%s\n", msg);
-                return ok ? 0 : 1;
+                return ok > 0 ? 0 : ok < 0 ? 75 : 1;
             }
-            fprintf(stderr, "usage: slynxsys --ai info | start [--keep] ID | stop ID\n");
+            if (at < argc && !strcmp(what, "used"))
+                return remote_local_used(argv[at]) ? 0 : 1;
+            fprintf(stderr, "usage: slynxsys --ai info | start [--keep] ID | used ID | stop ID\n");
             return 1;
         }
         if (!strcmp(argv[i], "--page") && i + 1 < argc) {

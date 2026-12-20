@@ -8,6 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#define VAULT_MAX_TEXT (1 << 20)        /* one field, in bytes: vault_save refuses longer ones */
 #define VAULT_MIN_PASSWORD 12           /* characters, for a new master password (Argon2id or not) */
 
 typedef struct {

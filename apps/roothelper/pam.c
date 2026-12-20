@@ -2,7 +2,7 @@
  * Copyright (C) 2026 overcatbe */
 /* slynx-roothelper keyring-pam on: the login password opens the slynx keyring (slynxsys →
  * Passwords & keyring, Move). Three lines for pam_slynx_keyring.so, all "-…optional": a missing
- * module is skipped, a problem never stops a login (docs/slynxsys.md, "Moving over").
+ * module is skipped, a problem never stops a login (handbook/slynx-keyring.txt).
  *
  *   Debian and theirs   pam-auth-update --enable slynx-keyring (the profile meson installed)
  *   Slackware, Arch     /etc/pam.d/system-auth: auth and password right before pam_unix's line
@@ -145,13 +145,13 @@ int keyring_pam(int argc, char **argv)
     }
     if (strstr(text, "authselect")) {
         free(text);
-        fprintf(stderr, "%s is made by authselect, which would undo it: add the lines by hand (docs)\n", SYSTEM_AUTH);
+        fprintf(stderr, "%s is made by authselect, which would undo it: add the lines by hand (Handbook, slynx-keyring)\n", SYSTEM_AUTH);
         return 1;
     }
     char *new_text = with_ours(text);
     free(text);
     if (!new_text) {
-        fprintf(stderr, "%s isn't laid out as slynx knows it: add the lines by hand (docs)\n", SYSTEM_AUTH);
+        fprintf(stderr, "%s isn't laid out as slynx knows it: add the lines by hand (Handbook, slynx-keyring)\n", SYSTEM_AUTH);
         return 1;
     }
     struct stat st;

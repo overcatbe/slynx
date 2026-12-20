@@ -785,6 +785,7 @@ static void build(SysForm *f)
     sx_widget_tip(P.bt_login, _("A Bluetooth mouse or keyboard goes off too."));
     sx_widget_on_change(P.bt_login, on_bt, NULL);
     form_wide(f, P.bt_login);
+    form_slynx_only(f);
     form_column(f, 1);                  /* the right column, as in Appearance */
     form_group(f, 0);
     form_column(f, 0);

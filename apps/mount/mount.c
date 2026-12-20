@@ -638,7 +638,7 @@ static int do_mount_smb(const Url *u0, const char *dir)
     char *argv[] = { (char *) "pkexec", helper, (char *) "cifs-mount", u.host, port, u.share, u.user, NULL };
     char pass[1024], err[2048], title[500], text[1200];
     snprintf(title, sizeof title, "%s@%s", u.user, u.host);
-    int from_keyring = sx_secret_get(attrs, pass, sizeof pass), ticked = 0, wrong = 0;
+    int from_keyring = sx_secret_get(attrs, pass, sizeof pass), ticked = 0, wrong = 0, old_wrong = 0;
     for (int tries = 0; tries < 4; tries++) {
         if (!from_keyring) {
             snprintf(text, sizeof text, "%s%s", wrong ? _("That password wasn't accepted. ") : "",
@@ -659,15 +659,17 @@ static int do_mount_smb(const Url *u0, const char *dir)
                 char label[600];
                 snprintf(label, sizeof label, "slynx-mount: %s", who);
                 kept = sx_secret_store(label, attrs, pass);
+            } else if (old_wrong && !from_keyring) {
+                sx_secret_clear(attrs);         /* another one works, and isn't to be remembered: the old one is wrong */
             }
             explicit_bzero(pass, sizeof pass);
             if (!kept)                          /* connected; that it isn't remembered is said */
                 not_remembered();
             return show(mp, u.path);
         }
-        if (strstr(err, "ERR denied")) {        /* wrong: a remembered one is forgotten, you are asked */
-            if (from_keyring)
-                sx_secret_clear(attrs);
+        if (strstr(err, "ERR denied")) {        /* wrong, or no rights on this share only: you are asked; a remembered
+                                                 * one stays till another works (it's every share's of that server) */
+            old_wrong |= from_keyring;
             from_keyring = 0;
             wrong = 1;
             continue;

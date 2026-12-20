@@ -9,6 +9,7 @@
 /* answer as the Secret Service on this bus; ask: show the password window (a prompt came) */
 int kr_service_start(DBusConnection *bus, void (*ask)(void));
 void kr_service_unlocked(void);     /* the store was opened: load it, finish the prompt */
+const char *kr_service_unread(void);        /* a collection's file that's there and can't be read; NULL none */
 void kr_service_dismissed(void);    /* the window was closed without a password */
 
 /* for the NetworkManager agent (nmagent.c): the open login collection */

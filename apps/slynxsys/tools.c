@@ -206,6 +206,8 @@ static int answers(const Tool *t)
         return 0;
     char host[256], port[16];
     where(t, host, sizeof host, port, sizeof port);
+    if (*t->remote)
+        return remote_answers(atoi(port));
     struct addrinfo hints = { .ai_socktype = SOCK_STREAM }, *res = NULL;
     if (getaddrinfo(host, port, &hints, &res) != 0)
         return 0;
@@ -386,9 +388,9 @@ static pid_t in_background(const Tool *t, const char *script, int keep)
 }
 
 /* ---- the idle stop ---- */
-int tool_idle_watch = 1;
+int tool_idle_watch = 1, tool_idle_for;
 
-static void used_stamp(const Tool *t, char *out, size_t n)
+void tool_used_file(const Tool *t, char *out, size_t n)
 {
     snprintf(out, n, "%s/%s.used", run_dir(), t->id);
 }
@@ -418,8 +420,33 @@ void tool_busy(const Tool *t, int on)
     }
 }
 
+int tool_was_busy, tool_busy_ask;
+
+int port_in_use(int port)
+{
+    static const char *const LIST[] = { "/proc/net/tcp", "/proc/net/tcp6" };
+    int count = 0;
+    for (int k = 0; k < 2; k++) {
+        FILE *f = fopen(LIST[k], "re");
+        char line[400];
+        unsigned at, state;
+        while (f && fgets(line, sizeof line, f))    /* "0: 0100007F:1EB4 0100007F:D8A2 01 …": 01 connected */
+            count += sscanf(line, " %*d: %*[0-9A-Fa-f]:%x %*[0-9A-Fa-f]:%*x %x", &at, &state) == 2 && (int) at == port &&
+                     state == 1;
+        if (f)
+            fclose(f);
+    }
+    return count;
+}
+
 int tool_is_busy(const Tool *t)
 {
+    if (tool_busy_ask && *t->address) {     /* another machine's program marks nothing here: its connection says it */
+        char host[256], port[16];
+        where(t, host, sizeof host, port, sizeof port);
+        if (port_in_use(atoi(port)))
+            return 1;
+    }
     char p[1300];
     busy_mark(t, p, sizeof p);
     FILE *f = fopen(p, "re");
@@ -442,7 +469,7 @@ void tool_used(const Tool *t)
     if (*t->remote)
         return;
     char stamp[1300];
-    used_stamp(t, stamp, sizeof stamp);
+    tool_used_file(t, stamp, sizeof stamp);
     sx_mkdirs_for(stamp, 0755);
     int fd = open(stamp, O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
     if (fd >= 0) {
@@ -514,7 +541,7 @@ static void watch_idle(const Tool *t, pid_t helper)
     sx_close_from(0);
     Tool me = *t;
     char stamp[1300];
-    used_stamp(&me, stamp, sizeof stamp);
+    tool_used_file(&me, stamp, sizeof stamp);
     tool_used(&me);                 /* just started: it counts as used */
     long hz = sysconf(_SC_CLK_TCK);
     unsigned long long was = group_ticks(helper);
@@ -526,7 +553,7 @@ static void watch_idle(const Tool *t, pid_t helper)
         if (now > was + (unsigned long long) (hz > 0 ? hz : 100))
             tool_used(&me);         /* busy: more than a second of CPU in 30 s */
         was = now;
-        int m = idle_minutes(&me);
+        int m = tool_idle_for > 0 ? tool_idle_for : idle_minutes(&me);
         struct stat st;
         if (m <= 0 || stat(stamp, &st) != 0)
             continue;
@@ -588,8 +615,17 @@ int tool_start(const Tool *all, int n, const Tool *t, char *msg, int len)
         snprintf(msg, (size_t) len, _("%s has no start command."), t->title);
         return 0;
     }
+    tool_was_busy = 0;
     /* a built one: whatever of its kind runs here goes first (the built ones share a port; one
-     * picture model or one listener at a time on the GPU, as hand-made ones say with not_with) */
+     * picture model or one listener at a time on the GPU, as hand-made ones say with not_with), never in the
+     * middle of its work */
+    for (int i = 0; t->built && i < n; i++)
+        if (!*all[i].remote && strcmp(all[i].id, t->id) && tool_kind(all[i].id) == tool_kind(t->id) &&
+            tool_state(&all[i]) >= TOOL_STARTING && tool_is_busy(&all[i])) {
+            tool_was_busy = 1;
+            snprintf(msg, (size_t) len, _("%s waits: %s is busy, and both don't fit."), t->title, all[i].title);
+            return 0;
+        }
     for (int i = 0; t->built && i < n; i++)
         if (!*all[i].remote && strcmp(all[i].id, t->id) && tool_kind(all[i].id) == tool_kind(t->id) &&
             tool_state(&all[i]) >= TOOL_STARTING) {
@@ -613,6 +649,7 @@ int tool_start(const Tool *all, int n, const Tool *t, char *msg, int len)
         long long need = fit_need(t->id, t->start);
         char busy[128];
         if (!tools_make_room(all, n, t, need, t->not_with_model, busy, sizeof busy)) {
+            tool_was_busy = 1;
             snprintf(msg, (size_t) len, _("%s waits: %s is busy, and both don't fit."), t->title, busy);
             return 0;
         }
@@ -638,6 +675,7 @@ int tool_start(const Tool *all, int n, const Tool *t, char *msg, int len)
         if (tool_kind(t->id) != TOOL_KIND_NONE && tool_idle_watch)
             watch_idle(t, p);       /* (started for another machine: that one stops it) */
         tool_idle_watch = 1;
+        tool_idle_for = 0;
         snprintf(msg, (size_t) len, _("Starting %s …"), t->title);
         return 1;
     }

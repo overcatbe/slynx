@@ -1,0 +1,21 @@
+name: slynxhandle
+what: the handle for touch screens
+settings: page:desktop/appearance/Touch
+
+Round button in a bottom corner, above all windows. slynx-wm starts it when Touch mode is on.
+
+key: Tap | open slynxcontrol
+key: Long press, right click | show slynxbar
+key: Swipe up | show or hide [slynxkbd > doc:slynxkbd], when that is switched on
+
+It disappears while slynxbar is shown. While slynxkbd is open, it sits above the keyboard.
+
+== Settings
+
+set: Touch mode | on, off | off
+set: Long-press | 200 to 2000 ms | 500 ms
+set: Handle | bottom right, bottom left | bottom right
+
+== Files
+
+file: ~/.config/slynx/touch | settings

@@ -5,7 +5,8 @@
  * The other machine runs slynx too (or AIcove, which answers the same: aicove --ai …) and answers over ssh:
  *   slynxsys --ai info          what it has: its models (with eyes or not) and AI helpers (pictures,
  *                               voice, search): names, there or not, the port each uses (JSON)
- *   slynxsys --ai start <id>    starts one the slynxsys way (127.0.0.1 there); --keep: no idle stop
+ *   slynxsys --ai start <id>    starts one the slynxsys way (127.0.0.1 there); --keep: no idle stop but $SLYNX_IDLE's
+ *   slynxsys --ai used <id>     it's in use: its idle time begins anew
  *                               there (the asking machine stops it when it isn't used any more)
  *   slynxsys --ai stop <id>
  *
@@ -24,8 +25,9 @@
 #include "slynx.h"
 #include <ctype.h>
 #include <errno.h>
-#include <glob.h>
 #include <fcntl.h>
+#include <glob.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,6 +41,17 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+
+/* How long a server started there waits without a use before it stops by itself: our own idle minutes and a few more.
+ * We stop it (watch_tunnel); this is for when this machine is off or gone. 0: never */
+#define IDLE_ENV "SLYNX_IDLE"
+/* What a stop asks: "busy" not in the middle of somebody's work, "idle" and not when another machine used it lately
+ * either; none: at once (Stop pressed). An older slynx there always stops */
+#define STOP_ENV "SLYNX_STOP"
+/* how many of the connections to it are the asking machine's own (its own answer may be cut off by its own choice) */
+#define OWN_ENV "SLYNX_OWN"
+#define BUSY_EXIT 75                    /* "ask again later" (sysexits' EX_TEMPFAIL) */
+#define IDLE_MORE 3
 
 /* ---- which kind a tool is (its id: tools.c's tool_kind), as another machine sees it ---- */
 static int remote_kind(const char *id)
@@ -129,14 +142,31 @@ static int find_launcher(const char *id, Launcher *out)
 
 int remote_local_start(const char *id, int idle, char *msg, int len)
 {
+    /* for another machine (no idle stop of ours): that one stops it, and says how long to wait for it should it be
+     * gone (remote_start; an older one doesn't: 0) */
+    const char *e = idle ? NULL : getenv(IDLE_ENV);
+    int alone = e ? atoi(e) : 0;
     Launcher l;
     if (find_launcher(id, &l)) {
-        if (llama_running(NULL, 0)) {          /* one at a time: the one that runs goes first */
-            llama_stop(msg, len);
-            for (int i = 0; i < 200 && llama_running(NULL, 0); i++)
-                usleep(100000);
+        char runs[1100], file[1100];
+        if (llama_running(runs, sizeof runs)) {     /* one at a time: the one that runs goes first */
+            llama_file(l.model, file, sizeof file);
+            int ending = llama_ending();        /* told to stop a moment ago: it isn't the one wanted, it's waited for */
+            if (*l.model && !strcmp(runs, file) && !ending) {
+                snprintf(msg, (size_t) len, "%s runs.", l.name);    /* (or it's still loading) */
+                llama_used();           /* wanted again: its idle stop counts from here */
+                return 1;
+            }
+            if (!ending && port_in_use(LLAMA_PORT)) {     /* in the middle of somebody's answer */
+                snprintf(msg, (size_t) len, "The model that runs is in the middle of an answer.");
+                return -1;
+            }
+            if (!llama_stop_wait(msg, len) && !llama_stop_wait(msg, len))   /* (told twice, llama-server ends at once) */
+                return 0;                       /* it doesn't end: said so, not a second one beside it */
         }
-        llama_idle_watch = idle;
+        llama_idle_watch = idle || alone > 0;
+        llama_idle_for = alone;
+        llama_used();
         return llama_start(&l, msg, len);
     }
     static Tool t[TOOL_MAX];
@@ -145,25 +175,74 @@ int remote_local_start(const char *id, int idle, char *msg, int len)
         if (!strcmp(t[i].id, id)) {
             if (tool_state(&t[i]) >= TOOL_STARTING) {
                 snprintf(msg, (size_t) len, "%s runs.", t[i].title);
+                tool_used(&t[i]);
                 return 1;
             }
-            tool_idle_watch = idle;
-            return tool_start(t, nt, &t[i], msg, len);
+            tool_idle_watch = idle || alone > 0;
+            tool_idle_for = alone;
+            tool_busy_ask = 1;
+            int ok = tool_start(t, nt, &t[i], msg, len);
+            return ok ? 1 : tool_was_busy ? -1 : 0;
         }
     snprintf(msg, (size_t) len, "No %s here.", id);
     return 0;
 }
 
-int remote_local_stop(const char *id, char *msg, int len)
+int remote_local_used(const char *id)
 {
     Launcher l;
-    if (find_launcher(id, &l))
-        return llama_stop(msg, len);
+    if (find_launcher(id, &l)) {
+        llama_used();
+        return 1;
+    }
     static Tool t[TOOL_MAX];
     int nt = tools_load(t, TOOL_MAX);
     for (int i = 0; i < nt; i++)
-        if (!strcmp(t[i].id, id))
+        if (!strcmp(t[i].id, id)) {
+            tool_used(&t[i]);
+            return 1;
+        }
+    return 0;
+}
+
+static void used_file(int port, char *out, size_t n);
+/* somebody else needs it: in the middle of their work, or (idle) they used it lately. The machine that asks says it's
+ * in use up to two and a half minutes late (watch_tunnel): that much isn't somebody else's */
+static int needed(int port, const char *stamp)
+{
+    const char *how = getenv(STOP_ENV), *e = getenv(IDLE_ENV), *own = getenv(OWN_ENV);
+    if (!how || !*how)
+        return 0;
+    if (port_in_use(port) > (own ? atoi(own) : 0))
+        return 1;
+    struct stat st;
+    int m = (e ? atoi(e) : 0) - IDLE_MORE;
+    return !strcmp(how, "idle") && m > 0 && stat(stamp, &st) == 0 && time(NULL) - st.st_mtime < m * 60 - 180;
+}
+
+int remote_local_stop(const char *id, char *msg, int len)
+{
+    Launcher l;
+    char stamp[1300];
+    static Tool t[TOOL_MAX];
+    if (find_launcher(id, &l)) {
+        used_file(LLAMA_PORT, stamp, sizeof stamp);
+        if (needed(LLAMA_PORT, stamp)) {
+            snprintf(msg, (size_t) len, "%s is in use.", l.name);
+            return -1;
+        }
+        return llama_stop(msg, len);    /* not waited for (a window waits for our answer): a start does that (llama_ending) */
+    }
+    int nt = tools_load(t, TOOL_MAX);
+    for (int i = 0; i < nt; i++)
+        if (!strcmp(t[i].id, id)) {
+            tool_used_file(&t[i], stamp, sizeof stamp);
+            if (needed(port_of(t[i].address), stamp)) {
+                snprintf(msg, (size_t) len, "%s is in use.", t[i].title);
+                return -1;
+            }
             return tool_stop(&t[i], msg, len);
+        }
     snprintf(msg, (size_t) len, "No %s here.", id);
     return 0;
 }
@@ -245,11 +324,14 @@ int remote_machines(char (*hosts)[64], int max)
 
 /* ssh to host running a slynxsys command there; its output into *out; the exit code (255: ssh
  * itself failed) */
-static int over_ssh(const char *host, const char *cmd, char **out)
+static int OWN;                         /* our own connections to what is asked about (OWN_ENV) */
+
+static int over_ssh(const char *host, const char *cmd, const char *how, char **out)
 {
-    char remote[600];
-    snprintf(remote, sizeof remote, "PATH=/usr/local/bin:/usr/bin:/bin:$PATH; if command -v slynxsys >/dev/null 2>&1; "
-                                    "then slynxsys --ai %s; else aicove --ai %s; fi", cmd, cmd);
+    char remote[900];
+    int m = llama_idle_minutes();       /* in the environment: an older slynx (or AIcove) there doesn't mind it */
+    snprintf(remote, sizeof remote, "export " IDLE_ENV "=%d " OWN_ENV "=%d " STOP_ENV "=%s; PATH=/usr/local/bin:/usr/bin:/bin:$PATH; if command -v slynxsys >/dev/null 2>&1; "
+                                    "then slynxsys --ai %s; else aicove --ai %s; fi", m > 0 ? m + IDLE_MORE : 0, OWN, how, cmd, cmd);
     char *argv[] = { "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", (char *) host, remote, NULL };
     return sx_run(argv, NULL, NULL, SX_RUN_QUIET, out);
 }
@@ -590,6 +672,37 @@ int remote_local_port(const RemoteItem *it)
     return 20000 + (int) (h % 400) * 100 + it->port % 100;
 }
 
+/* the last yes to remote_answers, for a while: a busy server takes its whole second to say nothing, and the windows ask
+ * every few seconds */
+static int YES_PORT;
+static time_t YES_AT;
+#define YES_FOR 10
+
+/* does the server behind the tunnel on that port answer? ssh here takes every connection, also while nothing listens
+ * there (yet, or any more), and then closes it. So it's asked something: an answer, or no word yet but the
+ * connection held (it's busy): it runs */
+int remote_answers(int local)
+{
+    static const char ASK_IT[] = "GET / HTTP/1.0\r\n\r\n";
+    if (YES_PORT == local && time(NULL) - YES_AT < YES_FOR)
+        return 1;
+    int fd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0), ok = 0;
+    struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons((uint16_t) local) };
+    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    if (fd >= 0 && connect(fd, (struct sockaddr *) &a, sizeof a) == 0 &&
+        send(fd, ASK_IT, sizeof ASK_IT - 1, MSG_NOSIGNAL) == (ssize_t) sizeof ASK_IT - 1) {
+        char c;
+        struct pollfd p = { fd, POLLIN, 0 };
+        int n = poll(&p, 1, 1000);
+        ok = n == 0 || (n == 1 && recv(fd, &c, 1, 0) == 1);
+    }
+    if (fd >= 0)
+        close(fd);
+    if (ok)
+        YES_PORT = local, YES_AT = time(NULL);
+    return ok;
+}
+
 static void tunnel_file(int port, char *out, size_t n)
 {
     char dir[1024];
@@ -627,7 +740,10 @@ pid_t remote_tunnel(int port, char *host, size_t hn, char *id, size_t in)
     return (pid_t) pid;
 }
 
-int remote_stop_port(int port, char *msg, int len)
+/* the server behind the tunnel on that port stopped there, the tunnel closed; how: STOP_ENV ("" always, "idle" not
+ * when it was used lately, "leave" and "busy" not in the middle of somebody else's answer). One that's needed there
+ * runs on (its own idle stop ends it), only the tunnel goes; "busy" for a model: the tunnel stays too, 0 */
+static int stop_port(int port, const char *how, char *msg, int len)
 {
     char host[64], id[96], path[1200];
     pid_t pid = remote_tunnel(port, host, sizeof host, id, sizeof id);
@@ -636,19 +752,38 @@ int remote_stop_port(int port, char *msg, int len)
         return 1;
     }
     char cmd[200], *out = NULL;
+    int code = 0;
+    YES_PORT = 0;
     snprintf(cmd, sizeof cmd, "stop '%s'", id);
-    if (!strstr(id, "-port-"))      /* a server that runs there by itself stays running there */
-        over_ssh(host, cmd, &out);  /* there first; an unreachable machine ends it itself later */
+    if (!strstr(id, "-port-")) {    /* a server that runs there by itself stays running there */
+        OWN = port_in_use(port);
+        code = over_ssh(host, cmd, how, &out);  /* there first */
+        OWN = 0;
+    }
+    char why[200];
+    snprintf(why, sizeof why, "%.*s", (int) strcspn(out ? out : "", "\n"), out ? out : "");
     sx_run_free(out);
+    if (code == BUSY_EXIT && port == LLAMA_PORT && !strcmp(how, "busy")) {
+        snprintf(msg, (size_t) len, _("%s is busy with another answer."), host);
+        return 0;
+    }
     kill(pid, SIGTERM);
     tunnel_file(port, path, sizeof path);
     unlink(path);
     char served[1300];
     snprintf(served, sizeof served, "%s.model", path);
     unlink(served);
-    snprintf(msg, (size_t) len, strstr(id, "-port-") ? "The tunnel to %s is closed." : "Stopped on %s.", host);
+    if (port == LLAMA_PORT && code == 255)      /* never "stopped" when nobody said so */
+        snprintf(msg, (size_t) len, _("%s didn't answer: the connection is closed, but the model may still run there."), host);
+    else if (port == LLAMA_PORT && code && code != BUSY_EXIT)
+        snprintf(msg, (size_t) len, _("The connection to %s is closed, but the model there didn't stop: %s"), host, why);
+    else
+        snprintf(msg, (size_t) len, code || strstr(id, "-port-") ? "The tunnel to %s is closed." : "Stopped on %s.", host);
     return 1;
 }
+
+int remote_stop_port(int port, char *msg, int len) { return stop_port(port, "", msg, len); }
+int remote_leave_port(int port, char *msg, int len) { return stop_port(port, "leave", msg, len); }
 
 static void used_file(int port, char *out, size_t n)
 {
@@ -680,6 +815,7 @@ static void watch_tunnel(int port, pid_t tunnel)
     sx_close_from(0);
     char stamp[1200];
     used_file(port, stamp, sizeof stamp);
+    time_t told = time(NULL), said = told;      /* the use it knows of there, and when it was told */
     for (;;) {
         sleep(30);
         char host[64], id[96];
@@ -689,13 +825,38 @@ static void watch_tunnel(int port, pid_t tunnel)
         struct stat st;
         if (m <= 0 || stat(stamp, &st) != 0)
             continue;
+        if (st.st_mtime > told && time(NULL) - said >= 120 && !strstr(id, "-port-")) {   /* used: it's told, for its own idle stop */
+            char cmd[200], *out = NULL;
+            snprintf(cmd, sizeof cmd, "used '%s'", id);
+            over_ssh(host, cmd, "", &out);
+            sx_run_free(out);
+            told = st.st_mtime;
+            said = time(NULL);
+        }
         if (time(NULL) - st.st_mtime >= (time_t) m * 60) {
             char msg[200];
-            remote_stop_port(port, msg, sizeof msg);
+            stop_port(port, "idle", msg, sizeof msg);
             break;
         }
     }
     _exit(0);
+}
+
+/* its start asked for over ssh: 1 done (or it runs there already), 0 why in msg (tool_was_busy: later) */
+static int start_there(const RemoteItem *it, char *msg, int len)
+{
+    char cmd[200], *out = NULL;
+    snprintf(cmd, sizeof cmd, "start --keep '%s'", it->id);
+    int code = it->fixed ? 0 : over_ssh(it->host, cmd, "", &out); /* it runs there by itself: the tunnel only */
+    tool_was_busy = code == BUSY_EXIT;
+    if (code == 255)
+        snprintf(msg, (size_t) len, "%s is unavailable.", it->host);
+    else if (code == BUSY_EXIT && it->kind == RK_MODEL)
+        snprintf(msg, (size_t) len, _("%s is busy with another answer."), it->host);
+    else if (code != 0)
+        snprintf(msg, (size_t) len, "%s couldn't start %s: %.200s", it->host, it->name, out ? out : "");
+    sx_run_free(out);
+    return code == 0;
 }
 
 int remote_start(const RemoteItem *it, char *msg, int len)
@@ -705,28 +866,30 @@ int remote_start(const RemoteItem *it, char *msg, int len)
     int local = remote_local_port(it);
     if (remote_tunnel(local, h, sizeof h, i, sizeof i)) {
         if (!strcmp(h, it->host) && !strcmp(i, it->id)) {
-            snprintf(msg, (size_t) len, "%s runs.", it->name);
+            if (it->fixed || remote_answers(local)) {
+                snprintf(msg, (size_t) len, "%s runs.", it->name);
+                return 1;
+            }
+            if (!start_there(it, msg, len))     /* stopped there meanwhile, or still loading (then it's left alone) */
+                return 0;
+            remote_used(local);
+            snprintf(msg, (size_t) len, "%s starts on %s.", it->name, it->host);
             return 1;
         }
-        remote_stop_port(local, msg, len);
+        /* the same machine can't run both: refused while somebody else's answer comes. Another one can: A's runs on */
+        if (!stop_port(local, strcmp(h, it->host) ? "leave" : "busy", msg, len)) {
+            tool_was_busy = 1;
+            return 0;
+        }
     }
     if (it->kind == RK_MODEL && llama_running(NULL, 0)) {     /* one model at a time: ours goes first */
         llama_stop(msg, len);
         for (int k = 0; k < 200 && llama_running(NULL, 0); k++)
             usleep(100000);
     }
-    char cmd[200], *out = NULL;
-    snprintf(cmd, sizeof cmd, "start --keep '%s'", it->id);
-    int code = it->fixed ? 0 : over_ssh(it->host, cmd, &out);     /* it runs there by itself: the tunnel only */
-    if (code != 0) {
-        if (code == 255)
-            snprintf(msg, (size_t) len, "%s is unavailable.", it->host);
-        else
-            snprintf(msg, (size_t) len, "%s couldn't start %s: %.200s", it->host, it->name, out ? out : "");
-        sx_run_free(out);
+    YES_PORT = 0;
+    if (!start_there(it, msg, len))
         return 0;
-    }
-    sx_run_free(out);
     /* the tunnel: its own process, its own session */
     char spec[64], dir[1024], path[1200];
     /* 127.0.0.1 only: taken there, it fails (not half-working on ::1 beside someone else's server) */

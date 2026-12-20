@@ -729,9 +729,21 @@ static void close_answer(int button, void *d)
         sx_window_close(c->win);
 }
 
+int compose_sending(void)
+{
+    int n = 0;
+    for (Comp *c = ALL; c; c = c->next)
+        n += c->sending != 0;
+    return n;
+}
+
 static void on_close(SxWindow *w, void *d)
 {
     Comp *c = d;
+    if (c->sending && !mail_gives_up) {     /* it goes by itself once it's sent; not sent: the words are still here */
+        say(c, _("Sending…"));
+        return;
+    }
     char *t = strdup(sx_textbox_get(c->body));
     int empty = !sx_textbox_modified(c->body) && !*sx_entry_get(c->to) && !c->na;
     free(t);

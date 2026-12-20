@@ -1,0 +1,75 @@
+name: slynxbar
+what: the bar
+settings: page:desktop/programs/slynxbar
+
+Up to four bars, each on its own edge of the main monitor, with its own content. Bar 1 is on by default, at
+the bottom, hidden until the pointer touches the edge. Everything is set in slynxsys.
+
+== Content
+
+Bar 1 by default: menu, the programs pinned to slynxcontrol, open windows; on the right tray, workspaces,
+battery, network, Bluetooth, sound, clipboard, clock. Battery & Bluetooth only appear if the machine has
+them. On-screen keyboard, keyboard layout, music can be added.
+
+On the settings page: tick programs & widgets or drag them into This bar, change the order by dragging. New
+drawer… creates a group of programs. Open windows can be on one bar only.
+
+If the bar is full, launchers & windows that don't fit are behind ». Windows get narrower first, then are
+grouped by program.
+
+== Windows
+
+key: Click | bring to the front; the active window is minimised
+key: × | close
+key: Drag | change the order
+key: Right click | the window menu, the same as on the title bar
+
+== Launchers, drawers
+
+key: Click | start the program; on a drawer its first one
+key: Click on the triangle, right click | open the drawer
+
+== Widgets
+
+- Menu: opens [slynxnav > doc:slynxnav]
+- Tray: click opens the program, right click its menu, middle click its second action
+- Workspaces: click or wheel switches
+- Network: click opens [Network > page:system/network], right click switches VPNs
+- Bluetooth: click lists the paired devices, right click the same as a menu, with Search for devices …
+- Sound: click opens the volume, also for each program & the microphone; wheel changes it by 5 %, middle
+  click mutes
+- Clipboard: the copied texts, with the history of [slynxclip > doc:slynxclip] on
+- Keyboard: the active layout, click selects another one
+- Battery: charge & remaining time, click opens [Power > page:system/power]
+- Music: click controls the player, right click opens the settings. Supports all MPRIS players (VLC,
+  Strawberry, Spotify, browsers) & MPD
+- On-screen keyboard: shows or hides [slynxkbd > doc:slynxkbd], when that is on
+- Clock: click opens [slynxcal > doc:slynxcal], right click its settings
+
+== Settings of a bar
+
+set: Show this bar | on, off | bar 1 on, the others off
+set: Edge | Bottom, Top, Left, Right; one bar per edge | Bottom
+set: Size | 0 to 200 px, 0: from the font | 0
+set: Full length | the whole edge or as long as needed | bar 1 on, the others off
+set: Background | opacity, 0 to 100 % | 100 %
+set: Hiding | Always visible; Dodge windows: hidden while a window covers it; Auto-hide | Auto-hide
+
+== Settings of all bars
+
+set: Group by program | one button per program | off
+set: Windows of all workspaces | the others dimmed, with W2 | off
+set: Windows on workspace hover | shows the windows of a workspace as frames | off
+set: Buttons on the bar | for music | off
+set: Title | for music: Icon only, Narrow, Normal, Wide | Normal
+set: Scroll the title | for music | off
+set: Preferred player | for music | The last one playing
+set: MPD | On this computer, Elsewhere… (host:port), Off | On this computer
+set: Playlist editor | a command | None
+
+The settings of the clock are described under [slynxcal > doc:slynxcal], those of the clipboard under
+[slynxclip > doc:slynxclip].
+
+== Files
+
+file: ~/.config/slynx/bar, bar2, bar3, bar4 | settings of each bar

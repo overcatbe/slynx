@@ -60,7 +60,7 @@ static struct {
     SxWidget *who, *how, *root, *nets, *nets_now, *fw_note, *clock_note, *code_state, *code_set, *code_remove,
         *newdev, *newdev_done, *newdev_state, *how_note;
     int port, fw_there, fw_on, who_was, how_was, root_was, nets_now_wanted, code_have, armed_remove;
-    long long newdev_until;
+    long long newdev_left;
     pid_t job;
     unsigned token;
 } P;
@@ -456,17 +456,20 @@ static int clock_synced(void)
     return ntp_adjtime(&tx) != TIME_ERROR;
 }
 
-/* the new device's window: open until (0: closed) */
-static long long newdev_until(void)
+/* the new device's window: how many seconds it's open yet; 0 closed, -1 its time is over, but it's still there
+ * (what closes it was killed). Counted since the computer started: a clock nobody sets */
+static long long newdev_left(void)
 {
     FILE *f = fopen("/run/slynx-sshd/new-device.conf", "r");
-    long long until = 0;
-    if (f) {
-        if (fscanf(f, "# slynx: \"Let a new device in\", until %lld", &until) != 1)
-            until = 0;
-        fclose(f);
-    }
-    return until > (long long) time(NULL) ? until : 0;
+    if (!f)
+        return 0;
+    long long until = 0, boot = 0;
+    struct timespec t = { 0 };
+    int got = fscanf(f, "# slynx: \"Let a new device in\", until %lld boot %lld", &until, &boot);
+    fclose(f);
+    clock_gettime(CLOCK_BOOTTIME, &t);
+    long long left = got == 2 ? boot - (long long) t.tv_sec : until - (long long) time(NULL);
+    return left > 0 ? left : left > -15 ? 1 : -1;       /* it looks every five seconds */
 }
 
 static void show_login(void)
@@ -503,11 +506,12 @@ static void show_login(void)
     sx_widget_disable(P.code_remove, !P.code_have);
     /* the new device: only while keys only is what sshd uses (with a password allowed, it's not needed) */
     int keys_now = P.how_was == 0 && how == 0;
-    sx_widget_disable(P.newdev, !keys_now || P.newdev_until || P.job);
-    sx_widget_show(P.newdev_done, P.newdev_until != 0);
-    if (P.newdev_until) {
-        long long left = P.newdev_until - (long long) time(NULL);
-        snprintf(s, sizeof s, _("Open: passwords work for %lld:%02lld more."), left / 60, left % 60);
+    sx_widget_disable(P.newdev, !keys_now || P.newdev_left || P.job);
+    sx_widget_show(P.newdev_done, P.newdev_left != 0);
+    if (P.newdev_left < 0) {
+        sx_label_set(P.newdev_state, _("The 10 minutes are over, but it's still open: please close it."));
+    } else if (P.newdev_left) {
+        snprintf(s, sizeof s, _("Open: passwords work for %lld:%02lld more."), P.newdev_left / 60, P.newdev_left % 60);
         sx_label_set(P.newdev_state, s);
     } else {
         sx_label_set(P.newdev_state, keys_now ? _("A new computer can copy its key here (ssh-copy-id) with your password.")
@@ -521,9 +525,9 @@ static void tick(SysForm *f)
 {
     if (!sys_form_is(f, P.token))
         return;
-    P.newdev_until = newdev_until();
+    P.newdev_left = newdev_left();
     show_login();
-    if (P.newdev_until)
+    if (P.newdev_left)
         form_after(f, 1000, tick);
 }
 
@@ -541,8 +545,8 @@ static void load_login(void)
     sx_dropdown_set(P.how, P.how_was);
     sx_dropdown_set(P.root, P.root_was);
     P.nets_now_wanted = 0;
-    P.newdev_until = newdev_until();
-    if (P.newdev_until)
+    P.newdev_left = newdev_left();
+    if (P.newdev_left)
         form_after(P.form, 1000, tick);
     show_login();
 }
@@ -1059,6 +1063,7 @@ static void build(SysForm *f)
     P.agent_on = sx_toggle_new(win, _("Start ssh-agent at login"), 0);
     sx_widget_on_change(P.agent_on, on_agent_on, NULL);
     form_wide(f, P.agent_on);
+    form_slynx_only(f);                 /* tools/slynx-session starts it */
     P.agent_add = sx_toggle_new(win, _("Add keys to it on first use"), 0);
     sx_widget_on_change(P.agent_add, on_agent_add, NULL);
     form_wide(f, P.agent_add);

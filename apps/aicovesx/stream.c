@@ -155,7 +155,42 @@ static void line_done(Stream *s)
 
 /* the request with the model's name in it when the server behind the tunnel wants one (Ollama, LM
  * Studio on another machine: they serve several); else as it is. malloc'd */
+/* text as it may go to a server: what isn't a whole UTF-8 letter (a name cut in the middle, an old file in Latin-1)
+ * becomes U+FFFD; its server refuses the whole request otherwise */
+static char *whole_letters(const char *s)
+{
+    size_t n = strlen(s), k = 0;
+    char *out = malloc(n * 3 + 1);
+    for (size_t i = 0; out && i < n;) {
+        const unsigned char *c = (const unsigned char *) s + i;
+        size_t l = *c < 0x80 ? 1 : *c >= 0xC2 && *c < 0xE0 ? 2 : *c >= 0xE0 && *c < 0xF0 ? 3 : *c >= 0xF0 && *c < 0xF5 ? 4 : 0;
+        for (size_t j = 1; j < l; j++)
+            if ((c[j] & 0xC0) != 0x80) {
+                l = 0;
+                break;
+            }
+        if (l >= 3 && ((*c == 0xE0 && c[1] < 0xA0) || (*c == 0xED && c[1] > 0x9F) || (*c == 0xF0 && c[1] < 0x90) ||
+                       (*c == 0xF4 && c[1] > 0x8F)))
+            l = 0;                      /* too long, half a pair, past the end */
+        memcpy(out + k, l ? (const char *) c : "\xEF\xBF\xBD", l ? l : 3);
+        k += l ? l : 3;
+        i += l ? l : 1;
+    }
+    if (out)
+        out[k] = 0;
+    return out;
+}
+
+static char *with_model(const char *request);
+
 char *ai_request(const char *request)
+{
+    char *clean = whole_letters(request ? request : ""), *out = with_model(clean);
+    free(clean);
+    return out;
+}
+
+static char *with_model(const char *request)
 {
     char name[128];
     remote_served_model(name, sizeof name);

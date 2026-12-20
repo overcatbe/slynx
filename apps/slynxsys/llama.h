@@ -32,11 +32,13 @@ void fit_settle_model(const char *model);   /* just started and answering: what 
 int llama_start(const Launcher *l, char *msg, int len);
 int llama_start_file(const char *path, char *msg, int len);
 int llama_stop(char *msg, int len);             /* 1 stopped (or nothing ran) */
+int llama_ending(void);                         /* 1: the one that runs was told to stop and isn't gone yet */
 int llama_stop_wait(char *msg, int len);        /* the same, and back when it's gone (10 s at most) */
 /* the idle stop: a model nobody used for llama_idle_minutes (0: never) is stopped by a watcher
  * started with it; everything that uses the model calls llama_used */
 void llama_used(void);
 int llama_idle_minutes(void);
+extern int llama_idle_for;                      /* its idle stop after this many minutes (0: the setting's) */
 extern int llama_idle_watch;                    /* 0: the next start gets no idle stop here */
 
 /* downloads (Find models, the voice server's files): curl in the background, file by file, going on

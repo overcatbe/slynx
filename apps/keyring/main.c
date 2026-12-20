@@ -334,6 +334,23 @@ static int list(void)
 }
 
 /* ---- the window that asks, once ---- */
+static void unread_seen(int button, void *data)
+{
+    (void) button; (void) data;
+}
+
+/* a file that's there and can't be read: it's left alone, and you hear about it */
+static void say_unread(void)
+{
+    const char *p = kr_service_unread();
+    if (!p || !A)
+        return;
+    char t[1500];
+    snprintf(t, sizeof t, _("Your saved passwords can't be read. Nothing was changed, the file is still there: %s"), p);
+    const char *b[] = { _("Close") };
+    sx_ask(A, NULL, _("slynx-keyring"), t, b, 1, unread_seen, NULL);
+}
+
 static struct {
     SxWindow *win;
     SxWidget *text, *pass, *again, *status, *cancel, *go;
@@ -398,6 +415,7 @@ static void on_go(SxWidget *wd, void *data)
     W.done = 1;
     keep_master();                      /* asked once for this login: not again */
     kr_service_unlocked();
+    say_unread();
     sx_window_close(W.win);
 }
 
@@ -597,6 +615,7 @@ int main(int argc, char **argv)
         dbus_bus_request_name(BUS, AGENT_NAME, DBUS_NAME_FLAG_DO_NOT_QUEUE | DBUS_NAME_FLAG_REPLACE_EXISTING, NULL);
         pk_agent_start(A);              /* the administrator's password, for polkit: polagent.c */
         sx_dbus_watch(A, BUS, NULL);
+        say_unread();
         if (!kr_unlocked())
             ask();                      /* the login didn't open it: ask now, at the session's start,
                                          * before any program wants a secret */

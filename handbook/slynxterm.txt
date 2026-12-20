@@ -1,0 +1,106 @@
+name: slynxterm
+what: the terminal
+settings: page:desktop/programs/slynxterm
+
+X11 terminal emulator, compatible with TERM=xterm-256color, true colour. One window, one shell.
+No tabs, no menu bar.
+
+== Start
+
+cmd: slynxterm | the user's shell ($SHELL)
+cmd: slynxterm -d folder | start in this folder
+cmd: slynxterm -e command args | run a command instead of the shell; must be the last option
+cmd: slynxterm --hold -e command | keep the window when the command ends; Enter or Esc closes it
+
+Without -d it starts in the folder set under Start in. Home only applies to windows opened from
+slynx: started from a shell, slynxterm stays in that shell's folder.
+
+Own start command replaces the shell, for example tmux new -A -s main. It runs through /bin/sh -c.
+If it fails, the window stays open with the exit code. -e takes precedence.
+
+== Keys
+
+key: Ctrl+Shift+C | copy to the clipboard
+key: Ctrl+Shift+V | paste the clipboard
+key: Shift+Insert, middle click | paste the primary selection
+key: Ctrl+Shift+A | select all
+key: Ctrl+Shift+F | find in the scrollback
+key: Ctrl+Shift+N | new window, same folder
+key: Ctrl+plus, Ctrl+minus, Ctrl+wheel | zoom
+key: Ctrl+0 | reset the zoom
+key: Shift+PgUp, Shift+PgDn | scroll one screen
+key: Shift+Home, Shift+End | top, bottom of the scrollback
+key: → | accept the suggestion
+
+In the find bar: Enter finds the next match up, Shift+Enter down, Ctrl+Shift+C copies the match, Esc
+closes the bar. Case is ignored for A-Z. A match has to be within one line of the window.
+
+== Mouse
+
+key: Drag | select; past the top or bottom edge it scrolls on
+key: Double click | select a word
+key: Shift+click | extend the selection to this point, also after scrolling
+key: Ctrl+click | open a link
+key: Right click | menu: Copy, Paste, Select all, New window, Terminal settings…
+
+Programs with mouse support (vim, mc, htop) receive the mouse themselves. Shift gives it back to
+slynxterm: Shift+drag selects, Ctrl+Shift+click opens a link. With Right click set to Paste,
+Shift+right click opens the menu.
+
+Pasted text is stripped of control characters, except tab and line breaks.
+
+== Scrollback
+
+Output doesn't move a scrolled-back view. Typing or pasting returns to the prompt. In less or man the
+wheel sends the arrow keys.
+
+== Links
+
+Addresses starting with http://, https://, file:// or www. are underlined under the mouse, also
+across wrapped lines. Ctrl+click opens them with xdg-open.
+
+Links set by programs (OSC 8: ls --hyperlink, gcc, git) show their real address in a tooltip. Only
+http, https, mailto and files on this machine open.
+
+== Suggestions
+
+Bash only, off by default. After two characters the rest of a matching command appears dim behind the
+cursor. → inserts it, nothing is run. Sources, in this order: commands typed in this window, the bash
+history, slynx's own list.
+
+slynxterm marks the prompt through PROMPT_COMMAND in the environment, .bashrc isn't changed. If
+.bashrc sets PROMPT_COMMAND itself, there are no suggestions. None in other shells, ssh, tmux, vim or
+at password prompts either.
+
+== Colours
+
+A terminal theme is separate from the desktop theme. Only Theme colours, the default, follows the
+desktop theme. Included: Night, Paper, Solarized dark, Solarized light, Haze, Mist, slynx, Mars.
+
+Your own creates a theme from the colour wheel; red and green stay those of the desktop theme. Colours
+in detail changes single colours, with a warning where one is hard to read. Save as… keeps a theme,
+Import… and Export… share it as a file. Open windows change at once.
+
+== Settings
+
+set: Opacity | 10 to 100 % | 100 %
+set: Terminal theme | included, saved, Your own | Theme colours
+set: Also in slynxedit, AIcoveSX | code there in the terminal's colours, in millerSX's Compare too | off
+set: Shape | Full cell, Thin line, Underline | Full cell
+set: Blinks | the cursor; programs can override both | off
+set: Show running program | in the title | on
+set: Start in | Home, Desktop, A folder… | Home
+set: Own start command | a command instead of the shell | off
+set: Suggestions as you type | new windows | off
+set: Keep | 5 000, 10 000, 20 000, 50 000 lines; new windows, 2 KB per line | 5 000 lines
+set: Copy on select | the selection goes to the clipboard too | off
+set: Right click | Menu, Paste | Menu
+set: Flash the window | on the bell | off
+
+The font is set here too, but belongs to the fonts of the desktop: [Fonts > page:desktop/appearance/Fonts].
+
+== Files
+
+file: ~/.config/slynx/term | settings
+file: ~/.config/slynx/terminal | the terminal theme in use
+file: ~/.config/slynx/terminal-themes/ | the user's own themes

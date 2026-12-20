@@ -1,6 +1,6 @@
 [Icon Theme]
 Name=slynx
-Comment=slynx's own icons: geometric outlines in the theme's colours, drawn by tools/icons/draw.py (docs/icons.md)
+Comment=slynx's own icons: geometric outlines in the theme's colours, drawn by tools/icons/draw.py
 Inherits=hicolor
 Directories=scalable/actions,scalable-light/actions,scalable/categories,scalable-light/categories,scalable/apps,scalable/places,scalable/status,scalable/letters,scalable/mimetypes,scalable/emblems,scalable-light/apps,scalable-light/places,scalable-light/status,scalable-light/mimetypes,scalable-light/emblems,scalable-light/letters
 

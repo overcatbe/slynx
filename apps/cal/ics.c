@@ -454,6 +454,132 @@ static void event_add(CalList *l, CalEvent *e)
     l->ev[l->n++] = *e;
 }
 
+int ics_recurrence(const CalEvent *e, char *out, size_t n)
+{
+    *out = 0;
+    for (const char *p = e->extra; p && *p; p = strchr(p, '\n') ? strchr(p, '\n') + 1 : NULL)
+        if (!strncasecmp(p, "RECURRENCE-ID", 13) && (p[13] == ':' || p[13] == ';')) {
+            snprintf(out, n, "%.*s", (int) strcspn(p, "\n"), p);
+            return 1;
+        }
+    return 0;
+}
+
+/* "RECURRENCE-ID;TZID=Europe/Vienna:20270111T100000" → its parameters, its value; 0 not one day (RANGE) */
+static int line_parts(const char *line, size_t name, char *par, size_t pn, char *val, size_t vn)
+{
+    const char *colon = NULL;
+    int q = 0;
+    for (const char *c = line; *c && !colon; c++) {
+        if (*c == '"')
+            q = !q;
+        else if (*c == ':' && !q)
+            colon = c;
+    }
+    if (!colon)
+        return 0;
+    snprintf(par, pn, "%.*s", (int) (colon - line) - (int) name, line + name);
+    snprintf(val, vn, "%s", colon + 1);
+    return 1;
+}
+
+static int recurrence_parts(const char *line, char *par, size_t pn, char *val, size_t vn)
+{
+    return !strcasestr(line, "RANGE=") && line_parts(line, 13, par, pn, val, vn);
+}
+
+static CalEvent *series_of(CalList *l, const CalEvent *one)
+{
+    char r[200];
+    for (int i = 0; one->uid && i < l->n; i++)
+        if (&l->ev[i] != one && l->ev[i].uid && !strcmp(l->ev[i].uid, one->uid) && l->ev[i].freq &&
+            !ics_recurrence(&l->ev[i], r, sizeof r))
+            return &l->ev[i];
+    return NULL;
+}
+
+/* the changed dates of series: their old day isn't drawn (kept apart from EXDATE: never written) */
+static void mark_changed(CalList *l)
+{
+    char line[200], par[200], val[100];
+    long day;
+    int min, ad;
+    for (int i = 0; i < l->n; i++) {
+        if (!ics_recurrence(&l->ev[i], line, sizeof line) || !recurrence_parts(line, par, sizeof par, val, sizeof val) ||
+            !when_parse(par, val, &day, &min, &ad))
+            continue;
+        CalEvent *s = series_of(l, &l->ev[i]);
+        long *x = s ? realloc(s->over, sizeof *x * (size_t) (s->n_over + 1)) : NULL;
+        if (x)
+            s->over = x, s->over[s->n_over++] = day;
+    }
+}
+
+void ics_leave_out(CalList *l, const CalEvent *gone)
+{
+    char line[200], par[200], val[100], ex[320];
+    long day;
+    int min, ad;
+    if (!ics_recurrence(gone, line, sizeof line) || !recurrence_parts(line, par, sizeof par, val, sizeof val))
+        return;
+    CalEvent *s = series_of(l, gone);
+    if (!s)
+        return;
+    if (s->when && !s->touched) {           /* as the file has its times: its zone stays, one line more */
+        snprintf(ex, sizeof ex, "EXDATE%s:%s", par, val);
+        add_line(&s->when, ex);
+    } else if (when_parse(par, val, &day, &min, &ad)) {
+        long *x = realloc(s->ex, sizeof *x * (size_t) (s->n_ex + 1));
+        if (x)
+            s->ex = x, s->ex[s->n_ex++] = day;
+    }
+}
+
+/* "DTSTART;TZID=Europe/Vienna:20270104T100000" and the day → "EXDATE;TZID=Europe/Vienna:20270111T100000" */
+void ics_leave_day(CalEvent *s, long day)
+{
+    char line[300], par[260], val[100], ex[400];
+    int y, m, d;
+    for (const char *p = s->touched ? NULL : s->when; p && *p; p = strchr(p, '\n') ? strchr(p, '\n') + 1 : NULL) {
+        if (strncasecmp(p, "DTSTART", 7) || (p[7] != ':' && p[7] != ';') || strcspn(p, "\n") >= sizeof line)
+            continue;
+        snprintf(line, sizeof line, "%.*s", (int) strcspn(p, "\n"), p);
+        if (!line_parts(line, 7, par, sizeof par, val, sizeof val) || sscanf(val, "%4d%2d%2d", &y, &m, &d) != 3)
+            break;
+        cal_ymd(cal_day(y, m, d) + day - s->start, &y, &m, &d);     /* its own zone's day may be another one than here */
+        snprintf(ex, sizeof ex, "EXDATE%s:%04d%02d%02d%s", par, y, m, d, val + 8);
+        add_line(&s->when, ex);
+        return;
+    }
+    long *x = realloc(s->ex, sizeof *x * (size_t) (s->n_ex + 1));
+    if (!x)
+        return;
+    s->ex = x, s->ex[s->n_ex++] = day;
+    s->touched = 1;
+}
+
+static void take_away(CalList *l, int k)
+{
+    cal_event_free(&l->ev[k]);
+    memmove(&l->ev[k], &l->ev[k + 1], sizeof *l->ev * (size_t) (l->n - k - 1));
+    l->n--;
+}
+
+void ics_remove(CalList *l, int k)
+{
+    char r[200];
+    if (ics_recurrence(&l->ev[k], r, sizeof r)) {
+        ics_leave_out(l, &l->ev[k]);
+    } else if (l->ev[k].uid) {
+        for (int i = l->n - 1; i >= 0; i--)
+            if (i != k && l->ev[i].uid && !strcmp(l->ev[i].uid, l->ev[k].uid) && ics_recurrence(&l->ev[i], r, sizeof r)) {
+                take_away(l, i);
+                k -= i < k;
+            }
+    }
+    take_away(l, k);
+}
+
 int ics_read(const char *text, CalList *l)
 {
     int n_lines, added = 0, depth = 0;      /* depth: nested blocks inside a VEVENT (VALARM) */
@@ -599,6 +725,7 @@ int ics_read(const char *text, CalList *l)
     for (int i = 0; i < n_lines; i++)
         free(lines[i]);
     free(lines);
+    mark_changed(l);
     return added;
 }
 
@@ -743,7 +870,7 @@ char *ics_write(const CalList *l)
 /* ---- events ---- */
 void cal_event_free(CalEvent *e)
 {
-    free(e->uid), free(e->title), free(e->note), free(e->ex), free(e->when), free(e->extra);
+    free(e->uid), free(e->title), free(e->note), free(e->ex), free(e->over), free(e->when), free(e->extra);
     memset(e, 0, sizeof *e);
 }
 
@@ -757,7 +884,7 @@ void cal_event_copy(CalEvent *to, const CalEvent *from)
     *to = *from;
     to->uid = dup_or_null(from->uid), to->title = dup_or_null(from->title), to->note = dup_or_null(from->note);
     to->when = dup_or_null(from->when), to->extra = dup_or_null(from->extra);
-    to->ex = NULL;
+    to->ex = NULL, to->over = NULL, to->n_over = 0;     /* (over: worked out again by the next reading) */
     if (from->n_ex && (to->ex = malloc(sizeof *to->ex * (size_t) from->n_ex)))
         memcpy(to->ex, from->ex, sizeof *to->ex * (size_t) from->n_ex);
     else
@@ -799,6 +926,9 @@ static int excluded(const CalEvent *e, long day)
 {
     for (int i = 0; i < e->n_ex; i++)
         if (e->ex[i] == day)
+            return 1;
+    for (int i = 0; e->freq && !e->odd && i < e->n_over; i++)
+        if (e->over[i] == day)
             return 1;
     return 0;
 }

@@ -6,6 +6,7 @@
  * shown). A date as it came from a file keeps its own time lines until its times are changed here. */
 #define _GNU_SOURCE
 #include "cal.h"
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,8 +20,12 @@ static struct {
     SxWidget *lab[N_LAB], *title, *list, *date, *wday, *allday, *from, *dash, *to, *last, *repeat, *count, *note;
     SxWidget *err, *b_del, *b_cancel, *b_save;
     int li;                                 /* the list it's in now (-1 new) */
-    char uid[256];                          /* "" a new one */
+    CalKey key;                             /* the date being edited */
+    int old;                                /* there is one: 0 a new date */
+    char (*files)[1024];                    /* the lists as the dropdown shows them (they move on a reload) */
+    int n_files;
     int odd;                                /* its rule: as imported */
+    char *was;                              /* what its fields said when it opened */
 } E;
 
 static const char *rep_names[6];
@@ -64,7 +69,7 @@ static void day_text(long day, char *out, size_t n)
 
 static void say(const char *t)
 {
-    sx_label_set(E.err, t);
+    sx_para_set(E.err, t);
     sx_window_relayout(E.win);
 }
 
@@ -108,6 +113,10 @@ void edit_close(void)
 static void gone(SxWindow *w, void *d)
 {
     (void) w, (void) d;
+    free(E.files);
+    free(E.was);
+    E.was = NULL;
+    E.files = NULL, E.n_files = 0;
     E.win = NULL;
 }
 
@@ -180,8 +189,11 @@ static void on_save(SxWidget *w, void *d)
     (void) w, (void) d;
     int n;
     CalList *L = cal_lists(&n);
-    int to = sx_dropdown_get(E.list);
-    if (to < 0 || to >= n) {
+    int pick = sx_dropdown_get(E.list), to = -1;
+    for (int i = 0; pick >= 0 && pick < E.n_files && i < n; i++)
+        if (!strcmp(L[i].path, E.files[pick]))
+            to = i;
+    if (to < 0) {
         say(_("Which list?"));
         return;
     }
@@ -191,8 +203,14 @@ static void on_save(SxWidget *w, void *d)
     }
     CalEvent e = { 0 };
     int from = -1, k = -1;
-    if (*E.uid) {
-        k = cal_find(E.uid, &from);
+    int at = -1;
+    if ((E.old && (at = cal_find(&E.key, &from)) >= 0 && cal_stale(&L[from])) || cal_stale(&L[to])) {
+        cal_changed();                      /* read anew; what was typed stays here */
+        say(cal_why(ESTALE));
+        return;
+    }
+    if (E.old) {
+        k = at;
         if (k < 0) {
             say(_("This date is gone (deleted meanwhile)."));
             return;
@@ -226,17 +244,23 @@ static void on_save(SxWidget *w, void *d)
         }
         cal_event_free(&old);
     } else {                                /* new, or into another list */
-        CalEvent *m = realloc(dst->ev, sizeof *m * (size_t) (dst->n + 1));
+        int had = dst->n;                   /* a series: its changed dates come along */
+        char r[200];
+        const CalList *was = k >= 0 && !ics_recurrence(&L[from].ev[k], r, sizeof r) ? &L[from] : NULL;
+        CalEvent *m = realloc(dst->ev, sizeof *m * (size_t) (dst->n + 1 + (was ? was->n : 0)));
         if (!m) {
             cal_event_free(&e);
             return;
         }
         dst->ev = m;
         dst->ev[dst->n++] = e;
+        for (int i = 0; was && i < was->n; i++)
+            if (i != k && was->ev[i].uid && e.uid && !strcmp(was->ev[i].uid, e.uid) && ics_recurrence(&was->ev[i], r, sizeof r))
+                cal_event_copy(&dst->ev[dst->n++], &was->ev[i]);
         int err = cal_save(dst);
         if (err) {
-            dst->n--;
-            cal_event_free(&dst->ev[dst->n]);
+            while (dst->n > had)
+                cal_event_free(&dst->ev[--dst->n]);
             char t[300];
             snprintf(t, sizeof t, _("Couldn't save: %s"), strerror(err));
             say(t);
@@ -244,9 +268,7 @@ static void on_save(SxWidget *w, void *d)
         }
         if (k >= 0) {                       /* out of the list it was in */
             CalList *src = &L[from];
-            cal_event_free(&src->ev[k]);
-            memmove(&src->ev[k], &src->ev[k + 1], sizeof *src->ev * (size_t) (src->n - k - 1));
-            src->n--;
+            ics_remove(src, k);
             int err2 = cal_save(src);
             if (err2) {
                 char t[300];
@@ -270,26 +292,26 @@ static void delete_answer(int button, const char *text, int ticked, void *d)
         return;
     int n, from;
     CalList *L = cal_lists(&n);
-    int k = cal_find(E.uid, &from);
+    int k = cal_find(&E.key, &from);
     if (k < 0) {
         close_now();
         return;
     }
     CalList *l = &L[from];
-    CalEvent gone_ev = l->ev[k];
-    memmove(&l->ev[k], &l->ev[k + 1], sizeof *l->ev * (size_t) (l->n - k - 1));
-    l->n--;
+    if (cal_stale(l)) {
+        cal_changed();
+        say(cal_why(ESTALE));
+        return;
+    }
+    ics_remove(l, k);
     int err = cal_save(l);
-    if (err) {                              /* back as it was */
-        memmove(&l->ev[k + 1], &l->ev[k], sizeof *l->ev * (size_t) (l->n - k));
-        l->ev[k] = gone_ev;
-        l->n++;
+    if (err) {                              /* the file is as it was: read again */
+        cal_changed();
         char t[300];
-        snprintf(t, sizeof t, _("Couldn't save: %s"), strerror(err));
+        snprintf(t, sizeof t, _("Couldn't save: %s"), cal_why(err));
         say(t);
         return;
     }
-    cal_event_free(&gone_ev);
     close_now();
     cal_changed();
 }
@@ -305,11 +327,46 @@ static void on_delete(SxWidget *w, void *d)
     sx_ask_full(E.a, E.win, _("Delete"), q, b, 2, &o, delete_answer, NULL);
 }
 
+static char *fields_now(void)                /* all of them in one text (malloc'd) */
+{
+    char *t = NULL;
+    if (asprintf(&t, "%s\n%d\n%s\n%d\n%s\n%s\n%s\n%d\n%d\n%s", sx_entry_get(E.title), sx_dropdown_get(E.list),
+                 sx_entry_get(E.date), sx_check_get(E.allday), sx_entry_get(E.from), sx_entry_get(E.to),
+                 sx_entry_get(E.last), sx_dropdown_get(E.repeat), sx_check_get(E.count), sx_textbox_get(E.note)) < 0)
+        return NULL;
+    return t;
+}
+
+static void close_answer(int button, void *d)
+{
+    (void) d;
+    if (!E.win)
+        return;
+    if (button == 1)
+        close_now();
+    else if (button == 2)
+        on_save(NULL, NULL);                /* it closes when that worked */
+}
+
+static void on_close(SxWindow *w, void *d)  /* its ×, or the year window's: not silently when something was typed */
+{
+    (void) d;
+    char *now = fields_now();
+    int same = now && E.was && !strcmp(now, E.was);
+    free(now);
+    if (same) {
+        sx_window_close(w);
+        return;
+    }
+    const char *b[] = { _("Cancel"), _("Close without saving"), _("Save") };
+    sx_ask(E.a, w, _("Not saved"), _("This date isn't saved."), b, 3, close_answer, NULL);
+}
+
 static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
 {
     (void) w, (void) d;
     if (ks == XK_Escape) {
-        close_now();
+        on_close(w, NULL);                  /* as its ×: asked when something was typed */
         return 1;
     }
     if ((ks == XK_Return || ks == XK_KP_Enter) && (state & ControlMask)) {
@@ -369,7 +426,7 @@ static void layout(SxWindow *w, void *d)
     y += ch + pad / 2;
     ROW(L_NOTE);
     int by = w->h - pad - ch, eh;
-    sx_widget_size(E.err, &bw, &eh);
+    eh = sx_para_height(E.err, fw);
     sx_widget_place(E.note, fx, y, fw, by - pad - eh - pad / 2 - y);
     sx_widget_place(E.err, fx, by - pad / 2 - eh, fw, eh);
 #undef ROW
@@ -392,7 +449,7 @@ void edit_open_span(SxApp *a, SxWindow *parent, int list, long first, long last)
     SPAN_LAST = 0;
 }
 
-void edit_open(SxApp *a, SxWindow *parent, int list, const char *uid, long day)
+void edit_open(SxApp *a, SxWindow *parent, int list, const CalKey *key, long day)
 {
     if (E.win) {
         sx_window_present(E.win);
@@ -406,11 +463,11 @@ void edit_open(SxApp *a, SxWindow *parent, int list, const char *uid, long day)
     E.a = a, E.parent = parent;
     const CalEvent *e = NULL;
     int from = list;
-    if (uid) {
-        int k = cal_find(uid, &from);
+    if (key) {
+        int k = cal_find(key, &from);
         if (k >= 0) {
             e = &L[from].ev[k];
-            snprintf(E.uid, sizeof E.uid, "%s", uid);
+            E.key = *key, E.old = 1;
         }
     }
     if (from >= 0 && from < n && L[from].readonly) {     /* the contact book's: changed in slynxmail */
@@ -425,14 +482,18 @@ void edit_open(SxApp *a, SxWindow *parent, int list, const char *uid, long day)
         return;
     E.win->on_destroy = gone;
     E.win->on_key = on_key;
+    E.win->on_close = on_close;
     static const char *const LAB[] = { N_("Title"), N_("List"), N_("Day"), N_("Time"), N_("Last day"), N_("Repeats"),
                                        N_("Note") };
     for (int i = 0; i < N_LAB; i++)
         E.lab[i] = sx_label_new(E.win, _(LAB[i]), SX_LABEL_NORMAL);
     E.title = sx_entry_new(E.win, e ? e->title : "", _("Anna's birthday, the dentist …"));
     const char **names = calloc((size_t) n, sizeof *names);
+    E.files = calloc((size_t) n, sizeof *E.files);
     for (int i = 0; names && i < n; i++)
         names[i] = L[i].name;
+    for (int i = 0; E.files && i < n; i++)
+        snprintf(E.files[E.n_files++], sizeof *E.files, "%s", L[i].path);
     E.list = sx_dropdown_new(E.win, names, n, from >= 0 && from < n ? from : 0);
     free(names);
     char t[32];
@@ -471,7 +532,7 @@ void edit_open(SxApp *a, SxWindow *parent, int list, const char *uid, long day)
     E.note = sx_textbox_new(E.win, e && e->note ? e->note : "", 3);
     sx_textbox_wrap(E.note, 1);
     sx_textbox_links(E.note, 1);
-    E.err = sx_label_new(E.win, "", SX_LABEL_DIM);
+    E.err = sx_para_new(E.win, "", SX_LABEL_DIM);
     E.b_del = sx_button_new(E.win, _("Delete…"), SX_BUTTON_NORMAL);
     sx_widget_on_change(E.b_del, on_delete, NULL);
     sx_widget_show(E.b_del, e != NULL);
@@ -483,5 +544,6 @@ void edit_open(SxApp *a, SxWindow *parent, int list, const char *uid, long day)
     E.win->layout = layout;
     allday_changed(NULL, NULL);
     show_weekday(NULL, NULL);
+    E.was = fields_now();
     sx_window_focus(E.win, E.title);
 }

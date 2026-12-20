@@ -393,9 +393,11 @@ static void build(SysForm *f)
                                            "70 %", "80 %", "90 %", "100 %" };
     P.login_light = dropdown(win, LIGHT_N, 12);
     form_row(f, N_("At login"), P.login_light);
+    form_slynx_only(f);                 /* (the brightness itself: everywhere) */
     form_group(f, 0);
 
     form_column(f, 1);                  /* the right column, as in Appearance */
+    form_slynx_only(f);                 /* slynx-power's part; another desktop has its own */
     static const char *const WHERE[] = { N_("Plugged in"), N_("On battery") };
     for (int k = 0; k < 2; k++) {
         /* a laptop: plugged in and on battery; a desktop only ever runs plugged in, so it gets one
@@ -426,6 +428,7 @@ static void build(SysForm *f)
 
     form_column(f, 0);
     form_heading(f, N_("More"));
+    form_slynx_only(f);
     static const char *const DIM_N[] = { "10 %", "20 %", "30 %", "50 %", "70 %" };
     P.dim_to = dropdown(win, DIM_N, 5);
     form_row(f, N_("Dimmed to"), P.dim_to);

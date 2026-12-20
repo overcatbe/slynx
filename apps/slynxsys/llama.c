@@ -420,7 +420,7 @@ static int has(const Argv *a, const char *x, const char *y, const char *z)
 }
 
 /* ---- the idle stop ---- */
-int llama_idle_watch = 1;
+int llama_idle_watch = 1, llama_idle_for;
 static void cache_file(const char *name, char *out, size_t n)
 {
     const char *c = getenv("XDG_CACHE_HOME");
@@ -479,12 +479,13 @@ static void watch_idle(void)
         snprintf(p_, sizeof p_, "/proc/%d", (int) model);
         if (access(p_, F_OK) != 0 || llama_running(NULL, 0) != model)
             break;                  /* stopped, or another one runs (with its own watcher) */
-        int m = llama_idle_minutes();
+        int m = llama_idle_for > 0 ? llama_idle_for : llama_idle_minutes();
         struct stat st;
         if (m <= 0 || stat(stamp, &st) != 0)
             continue;
         if (time(NULL) - st.st_mtime >= (time_t) m * 60) {
-            kill(model, SIGTERM);
+            char m[200];
+            llama_stop(m, sizeof m);    /* (it notes which one ends: a start just now waits for that) */
             break;
         }
     }
@@ -624,6 +625,21 @@ int llama_start_file(const char *path, char *msg, int len)
     return launch(&a, msg, len);
 }
 
+/* the one told to stop last is kept by its pid: it may take a while to end (a big model, the middle of an answer) */
+int llama_ending(void)
+{
+    char p[1100];
+    cache_file("llama-ending", p, sizeof p);
+    FILE *f = fopen(p, "re");
+    int pid = 0;
+    if (!f)
+        return 0;
+    if (fscanf(f, "%d", &pid) != 1)
+        pid = 0;
+    fclose(f);
+    return pid > 0 && llama_running(NULL, 0) == (pid_t) pid;
+}
+
 int llama_stop(char *msg, int len)
 {
     pid_t p = llama_running(NULL, 0);
@@ -634,6 +650,14 @@ int llama_stop(char *msg, int len)
     if (kill(p, SIGTERM) != 0) {
         snprintf(msg, (size_t) len, _("Couldn't stop it: %s"), strerror(errno));
         return 0;
+    }
+    char ef[1100];
+    cache_file("llama-ending", ef, sizeof ef);
+    sx_mkdirs_for(ef, 0755);
+    FILE *f = fopen(ef, "we");
+    if (f) {
+        fprintf(f, "%d\n", (int) p);
+        fclose(f);
     }
     snprintf(msg, (size_t) len, "%s", _("Stopped."));
     return 1;

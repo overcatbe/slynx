@@ -1,0 +1,50 @@
+name: slynxshot
+what: screenshots
+settings: page:desktop/programs/slynxshot
+
+Screenshot of the screen, the active window or a region, with simple editing before it is saved.
+
+== Start
+
+cmd: slynxshot | a window asks for area, pointer, delay
+cmd: slynxshot --screen, --window, --region | this area at once, for own keys
+cmd: slynxshot --snip, --print | what is set for the snip key, the Print key
+
+key: Super+Shift+S | snip key, on many laptops Fn+F6; a region by default
+key: Print | the entire screen by default
+
+A region with a delay is selected first. The delay comes after it, time to open a menu inside the region.
+
+== Select a region
+
+key: Drag | the region
+key: Click on a window | this window
+key: Enter, Space | the entire screen
+key: Esc | cancel
+
+== Edit
+
+Tools: Crop, Pen, Marker (transparent frame), Blur, Box (solid frame). Six colours. Ctrl+Z undoes up to 30
+steps. For personal data Box is the safe choice, blurred text can sometimes be reconstructed.
+
+Then: Save, Save as…, Copy to the clipboard or Open with. An existing file isn't overwritten, the new
+one gets a number. Only Save as… can replace one, after a question.
+
+== Formats
+
+PNG, lossless WebP, JPG. The last one used is kept. The clipboard always gets PNG.
+
+== Settings
+
+set: Snip key | Entire screen, Active window, Select a region | Select a region
+set: Print key | the same | Entire screen
+set: After a key | Show it, Save + copy, Save, Copy | Show it
+set: Area | preselected in the window | Entire screen
+set: Include pointer | also applies to the keys | off
+set: Delay | 0 to 60 seconds, not for the keys | 0
+set: Folder | where screenshots are saved | Pictures
+set: JPG quality | 50 to 100 | 90
+
+== Files
+
+file: ~/.config/slynx/shot | settings
