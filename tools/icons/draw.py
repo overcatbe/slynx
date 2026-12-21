@@ -760,6 +760,14 @@ def status_table():
     t['slynxbar-bluetooth-off'] = ('', RUNE, '', 0)
     t['slynxbar-bluetooth-on'] = (RUNE, '', '', 0)
     t['slynxbar-bluetooth-connected'] = (RUNE + ' ' + RUNE_DOTS, '', '', 0)
+    # the lock keys, for keyboards without lights: a key with an arrow (Caps Lock), a key with a 1
+    # (Num Lock); lit when on, dim when off
+    CAPS = 'M5 5 H27 V27 H5 Z M16 9 L23 17 H19.5 V21 H12.5 V17 H9 Z M12.5 23.5 H19.5'
+    NUM = 'M5 5 H27 V27 H5 Z M13 12 L17 9 V23 M12.5 23 H21.5'
+    t['slynxbar-capslock-on'] = (CAPS, '', '', 0)
+    t['slynxbar-capslock-off'] = ('', CAPS, '', 0)
+    t['slynxbar-numlock-on'] = (NUM, '', '', 0)
+    t['slynxbar-numlock-off'] = ('', NUM, '', 0)
     return t
 
 

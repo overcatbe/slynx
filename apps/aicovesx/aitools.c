@@ -27,6 +27,7 @@
 #include "aitools.h"
 #include "history.h"
 #include "../art/look.h"
+#include "../slynxsys/aiservers.h"
 #include "../slynxsys/tools.h"
 #include "../slynxsys/remote.h"
 #include <ctype.h>
@@ -662,6 +663,9 @@ typedef struct {
     char fell[300];                 /* a picture: the server chosen didn't answer ("studio can't be reached: ") */
     int part, ticks, wait_max;
     int later;                      /* its server couldn't start yet (another one is in the middle of a picture): asked again */
+    int dgl_asked, misses;          /* a picture: the server's script was asked for; its job asked in vain */
+    char job[128];                  /* …its DGL job there, "" none */
+    time_t used;
     SxApp *app;
     void (*done)(char *result, const char *note, const char *picture, void *data);
     void *data;
@@ -700,7 +704,7 @@ static int persona_paints(const char *dir, const char *lora, int me, PaintAsk *a
             a->lora[n++] = a->lora[i];
     a->n_loras = n;
     if (!look)
-        a->facefix = n > 0;
+        a->facefix = n > 0 ? PAINT_FACES_NORMAL : PAINT_FACES_OFF;
     *a->person = 0;
     return look;
 }
@@ -967,6 +971,115 @@ static void put_done(SxApp *app, int code, const char *out, void *data)
     go(data);                           /* not there after all: the server says so */
 }
 
+/* ---- a picture the DGL way: a server slynxsys built (Z-Image, Qwen-Image) has a script (PICTURES_DGL);
+ * filled in, it's a job there (the picture, then its faces), asked for every second. Without a script
+ * (FLUX.2, another image server): the plain request as before ---- */
+static char *dgl_body(Call *c, const char *answer, char *why, size_t wn)
+{
+    char *script = paint_dgl_script(answer);
+    if (!script)
+        return NULL;
+    char *body = paint_dgl_request(&c->ask, &c->tool, script, c->addr, c->dir, c->url, sizeof c->url, c->put,
+                                   &c->n_put, why, wn);
+    free(script);
+    return body;
+}
+
+static void dgl_poll(SxApp *app, void *data);
+
+static void dgl_cancel(const Call *c)
+{
+    char url[800];
+    snprintf(url, sizeof url, "%s/sdcpp/v1/jobs/%s/cancel", c->addr, c->job);
+    char *argv[] = { "curl", "-s", "--max-time", "10", "-o", "/dev/null", "-X", "POST", "-d", "", url, NULL };
+    sx_spawn(argv, NULL);
+}
+
+static int dgl_over(const char *out)     /* the job's answer says it's done (made, failed or cancelled) */
+{
+    SxJson *j = out ? sx_json_parse(out, (size_t) -1, NULL) : NULL;
+    const char *st = sx_json_str(sx_json_get(j, "status"));
+    int r = !st ? -1 : !strcmp(st, "completed") || !strcmp(st, "failed") || !strcmp(st, "cancelled");
+    sx_json_free(j);
+    return r;
+}
+
+static void dgl_polled(SxApp *app, int code, const char *out, void *data)
+{
+    Call *c = data;
+    int over = code == 0 ? dgl_over(out) : -1;
+    if (over == 1) {
+        fetched(app, 0, out, c);
+        return;
+    }
+    if (over < 0 && ++c->misses > 8) {
+        fetched(app, 1, NULL, c);       /* the server is gone */
+        return;
+    }
+    if (over == 0)
+        c->misses = 0;
+    if (time(NULL) - c->used > 20) {    /* a long one isn't an idle server */
+        remote_tool_used(&c->tool);
+        c->used = time(NULL);
+    }
+    sx_after(c->app, 1000, dgl_poll, c);
+}
+
+static void dgl_poll(SxApp *app, void *data)
+{
+    Call *c = data;
+    if (c->stopped)
+        dgl_cancel(c);
+    char url[800];
+    snprintf(url, sizeof url, "%s/sdcpp/v1/jobs/%s", c->addr, c->job);
+    char *argv[] = { "curl", "-s", "--max-time", "20", url, NULL };
+    if (sx_run_async(app, argv, NULL, NULL, SX_RUN_QUIET, dgl_polled, c) < 0)
+        fetched(app, 1, NULL, c);
+}
+
+static void dgl_posted(SxApp *app, int code, const char *out, void *data)
+{
+    Call *c = data;
+    SxJson *j = code == 0 && out ? sx_json_parse(out, (size_t) -1, NULL) : NULL;
+    const char *id = sx_json_str(sx_json_get(j, "id"));
+    if (id && strlen(id) < sizeof c->job) {
+        snprintf(c->job, sizeof c->job, "%s", id);
+        c->used = time(NULL);
+        sx_json_free(j);
+        sx_after(app, 1000, dgl_poll, c);
+        return;
+    }
+    sx_json_free(j);
+    fetched(app, code, out, c);         /* why not, as the server said it */
+}
+
+static void go(Call *c);
+
+static void dgl_script_got(SxApp *app, int code, const char *out, void *data)
+{
+    (void) app;
+    Call *c = data;
+    char why[400] = "";
+    char *body = code == 0 ? dgl_body(c, out, why, sizeof why) : NULL;
+    if (!body && *why) {
+        c->done(strdup(why), c->note, NULL, c->data);
+        call_free(c);
+        return;
+    }
+    if (!body) {
+        go(c);                          /* no script: the plain request */
+        return;
+    }
+    free(c->body);
+    c->body = body;
+    char *argv[] = { "curl", "-s", "--max-time", "60", "-H", "Content-Type: application/json", "--data-binary", "@-",
+                     c->url, NULL };
+    if (sx_run_async(c->app, argv, c->body, NULL, SX_RUN_QUIET, dgl_posted, c) < 0) {
+        c->done(strdup("The tool couldn't start."), c->note, NULL, c->data);
+        call_free(c);
+    }
+}
+
 static void go(Call *c)
 {
     while (c->at_put < c->n_put) {      /* the LoRAs to where the server takes them from */
@@ -976,6 +1089,14 @@ static void go(Call *c)
             continue;
         paint_put_argv(&c->tool, p, argv);
         if (sx_run_async(c->app, argv, NULL, NULL, SX_RUN_QUIET, put_done, c) >= 0)
+            return;
+    }
+    if (c->kind == K_PICTURE && c->body && !c->dgl_asked) {     /* its script first, if it has one */
+        char url[800];
+        c->dgl_asked = 1;
+        snprintf(url, sizeof url, "%s/sdcpp/v1/dgl/script?name=" PICTURES_DGL, c->addr);
+        char *argv[] = { "curl", "-s", "--max-time", "20", url, NULL };
+        if (sx_run_async(c->app, argv, NULL, NULL, SX_RUN_QUIET, dgl_script_got, c) >= 0)
             return;
     }
     char *argv_get[] = { "curl", "-sLg", "--max-time", "25", "--max-filesize", "3000000", "-A", AGENT, "-w",
@@ -1188,8 +1309,57 @@ char *aitools_run_now(const char *dir, const char *where, const char *lora, cons
     char *argv_post[] = { "curl", "-s", "--max-time", "1800", "-H", "Content-Type: application/json",
                           "--data-binary", "@-", c.url, NULL };
     char *out = NULL;
-    int code = sx_run(c.body ? argv_post : argv_get, c.body, NULL, SX_RUN_QUIET, &out);
-    while (other_address(&c, code)) {   /* its url is in argv_get: read anew */
+    int code;
+    char *dgl = NULL;
+    if (c.kind == K_PICTURE && c.body) {        /* the DGL way when the server has its script */
+        char url[800];
+        snprintf(url, sizeof url, "%s/sdcpp/v1/dgl/script?name=" PICTURES_DGL, c.addr);
+        char *argv[] = { "curl", "-s", "--max-time", "20", url, NULL };
+        if (sx_run(argv, NULL, NULL, SX_RUN_QUIET, &out) == 0)
+            dgl = dgl_body(&c, out, why, sizeof why);
+        sx_run_free(out);
+        out = NULL;
+        if (!dgl && *why) {
+            paint_busy(&c, 0);
+            free(c.body);
+            return strdup(why);
+        }
+    }
+    if (dgl) {
+        free(c.body);
+        c.body = dgl;
+        char *argv[] = { "curl", "-s", "--max-time", "60", "-H", "Content-Type: application/json", "--data-binary",
+                         "@-", c.url, NULL };
+        code = sx_run(argv, c.body, NULL, SX_RUN_QUIET, &out);
+        SxJson *j = code == 0 && out ? sx_json_parse(out, (size_t) -1, NULL) : NULL;
+        const char *id = sx_json_str(sx_json_get(j, "id"));
+        if (id && strlen(id) < sizeof c.job) {
+            snprintf(c.job, sizeof c.job, "%s", id);
+            char url[800];
+            snprintf(url, sizeof url, "%s/sdcpp/v1/jobs/%s", c.addr, c.job);
+            char *poll[] = { "curl", "-s", "--max-time", "20", url, NULL };
+            time_t begun = time(NULL), used = begun;
+            for (;;) {                  /* every second, at most half an hour */
+                sleep(1);
+                sx_run_free(out);
+                out = NULL;
+                code = sx_run(poll, NULL, NULL, SX_RUN_QUIET, &out);
+                int over = code == 0 ? dgl_over(out) : -1;
+                c.misses = over < 0 ? c.misses + 1 : 0;
+                if (over == 1 || c.misses > 8 || time(NULL) - begun > 1800)
+                    break;
+                if (time(NULL) - used > 20) {
+                    remote_tool_used(&c.tool);
+                    used = time(NULL);
+                }
+            }
+            if (code == 0 && dgl_over(out) != 1)
+                dgl_cancel(&c);
+        }
+        sx_json_free(j);
+    } else
+        code = sx_run(c.body ? argv_post : argv_get, c.body, NULL, SX_RUN_QUIET, &out);
+    while (!dgl && other_address(&c, code)) {   /* its url is in argv_get: read anew */
         sx_run_free(out);
         out = NULL;
         code = sx_run(argv_get, NULL, NULL, SX_RUN_QUIET, &out);

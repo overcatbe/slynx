@@ -18,6 +18,8 @@
  * empty". */
 #define _GNU_SOURCE
 #include "../sys.h"
+#include "../aicheck.h"
+#include "../aiservers.h"
 #include "../llama.h"
 #include "../remote.h"
 #include "../tools.h"
@@ -59,7 +61,9 @@ static struct {
     int nl;
     SxWidget *head, *stop, *find, *list, *title, *desc, *downloads, *dl_pause, *dl_cancel, *dl_list;
     int idx_kind[MAXL + MAXF + MAXO + REMOTE_MAX], idx[MAXL + MAXF + MAXO + REMOTE_MAX], n_rows, picked;
-    int act[MAXL + MAXF + MAXO + REMOTE_MAX][4]; /* what each row's icons do (M_*) */
+    int act[MAXL + MAXF + MAXO + REMOTE_MAX][5]; /* what each row's icons do (M_*) */
+    int check_timer;                /* a model check runs: the rows anew every second */
+    int failed[MAXL];               /* its last check failed (the row in red) */
     char text[MAXL + MAXF + MAXO + REMOTE_MAX][400];
     const char *rows[MAXL + MAXF + MAXO + REMOTE_MAX];
     /* the other machines' (Settings → Machines), as last asked */
@@ -206,11 +210,11 @@ enum { K_LAUNCHER, K_FILE, K_OLLAMA, K_REMOTE };
 
 /* a row's icons: ▶ or ■, ⚙ (a launcher's settings) or + (a new launcher for a
  * bare file), its file's folder, 🗑 (asks first, saying what goes) */
-enum { M_START, M_STOP, M_SETTINGS, M_NEW, M_DELETE, M_FOLDER };
+enum { M_START, M_STOP, M_SETTINGS, M_NEW, M_DELETE, M_FOLDER, M_CHECK };
 static const char *const M_ICON[] = { "media-playback-start", "media-playback-stop", "configure", "list-add",
-                                      "edit-delete", "folder-open" };
+                                      "edit-delete", "folder-open", "system-run" };
 static const char *const M_TIP[] = { N_("Start"), N_("Stop"), N_("Settings"), N_("Add as a model"), N_("Delete"),
-                                     N_("Open folder") };
+                                     N_("Open folder"), N_("Check this model") };
 
 static void show_downloads(void);
 static void open_find(void);
@@ -263,6 +267,8 @@ static int used_by_launcher(const File *x)
     return 0;
 }
 
+static void check_tick(SxApp *app, void *d);
+
 static void fill(void)
 {
     if (!here())
@@ -272,15 +278,29 @@ static void fill(void)
     P.n_rows = 0;
     char s[32];
     int rl = running_launcher();
+    static AiCheck checks[200];         /* the model checks' last results (AI → Check, aicheck.c) */
+    char checking[200];
+    int check_pid, nc = aicheck_results(checks, 200, checking, sizeof checking, &check_pid);
     for (int i = 0; i < P.nl; i++) {
         Launcher *x = &P.l[i];
         int k = P.n_rows++;
         P.idx_kind[k] = K_LAUNCHER, P.idx[k] = i;
         /* TRANSLATORS: "on " goes before a machine's name: the model runs on that machine */
-        snprintf(P.text[k], sizeof P.text[0], "%s%.100s%s\t%s%.120s\t%.120s", i == rl ? "● " : "", x->name,
+        char cid[160], last[400];
+        aicheck_chat_id(x->id, cid, sizeof cid);
+        const AiCheck *c = aicheck_find(checks, nc, cid);
+        P.failed[i] = 0;
+        if (check_pid && !strcmp(checking, cid))
+            snprintf(last, sizeof last, "%s", _("checking …"));
+        else if (c && c->result != AICHECK_OK) {    /* its last check: why it doesn't do */
+            snprintf(last, sizeof last, "! %.300s", c->why);
+            P.failed[i] = 1;
+        } else
+            snprintf(last, sizeof last, "%.120s", x->desc);
+        snprintf(P.text[k], sizeof P.text[0], "%s%.100s%s\t%s%.120s\t%.160s", i == rl ? "● " : "", x->name,
                  *x->eyes ? "  👁" : "",       /* it sees: an eyes file (mmproj) */
                  *x->host ? _("on ") : "", *x->host ? x->host : x->present ? x->model : _("the model file is missing"),
-                 x->desc);
+                 last);         /* (cut to the row's room: the column shows less anyway) */
     }
     for (int i = 0; i < P.nf; i++) {
         File *x = &P.f[i];
@@ -343,7 +363,8 @@ static void fill(void)
         int kind = P.idx_kind[k], i = P.idx[k], n = 0, *a = P.act[k];
         if (kind == K_LAUNCHER) {
             if (!*P.l[i].host)          /* another machine's: listed, nothing to start or set here */
-                a[n++] = i == rl ? M_STOP : M_START, a[n++] = M_SETTINGS, a[n++] = M_FOLDER, a[n++] = M_DELETE;
+                a[n++] = i == rl ? M_STOP : M_START, a[n++] = M_CHECK, a[n++] = M_SETTINGS, a[n++] = M_FOLDER,
+                a[n++] = M_DELETE;
         } else if (kind == K_REMOTE) {
             if (remote_available(P.r[i].host))
                 a[n++] = remote_runs(&P.r[i]) ? M_STOP : M_START;
@@ -358,12 +379,16 @@ static void fill(void)
             a[n++] = P.o[i].loaded ? M_STOP : M_START;
             a[n++] = M_DELETE;
         }
-        const char *icons[4], *tips[4];
+        const char *icons[5], *tips[5];
         for (int j = 0; j < n; j++)
             icons[j] = M_ICON[a[j]], tips[j] = _(M_TIP[a[j]]);
         sx_list_row_actions(P.list, k, icons, tips, n);
+        int red = kind == K_LAUNCHER && P.failed[i];
+        sx_list_row_tint(P.list, k, red ? &form_window(P.form)->app->theme.danger.color : NULL, red);
     }
     sx_window_relayout(form_window(P.form));
+    if (check_pid && !P.check_timer)
+        P.check_timer = sx_after(form_window(P.form)->app, 1000, check_tick, NULL);
 }
 
 /* ---- Ollama ---- */
@@ -562,14 +587,37 @@ static void ask_delete(int kind, int i)
     sx_ask_full(form_window(P.form)->app, form_window(P.form), _("Delete"), q, B, 2, &o, delete_answer, d);
 }
 
+static void check_tick(SxApp *app, void *d)
+{
+    (void) app; (void) d;
+    P.check_timer = 0;
+    fill();                             /* (again in a second while the check runs) */
+}
+
 static void on_action(SxWidget *w, int row, int act, void *data)
 {
     (void) w; (void) data;
-    if (row < 0 || row >= P.n_rows || act < 0 || act > 3)
+    if (row < 0 || row >= P.n_rows || act < 0 || act > 4)
         return;
     P.picked = row;
     int kind = P.idx_kind[row], i = P.idx[row], what = P.act[row][act];
     switch (what) {
+    case M_CHECK: {                     /* on its own (aicheck.c): the row says how it went */
+        static AiCheck all[200];
+        char running[200], cid[160];
+        int pid;
+        aicheck_results(all, 200, running, sizeof running, &pid);
+        if (pid) {
+            sys_status(_("A check runs already."));
+            return;
+        }
+        aicheck_chat_id(P.l[i].id, cid, sizeof cid);
+        char *argv[] = { "slynxsys", "--ai", "check", cid, NULL };
+        sys_spawn(argv);
+        if (!P.check_timer)
+            P.check_timer = sx_after(form_window(P.form)->app, 1000, check_tick, NULL);
+        return;
+    }
     case M_SETTINGS:
     case M_NEW:
         open_settings(kind == K_LAUNCHER ? i : -1, kind == K_FILE ? i : -1);
@@ -1574,6 +1622,9 @@ static void build(SysForm *f)
         snprintf(found_server, sizeof found_server, "%s", _("not found: install llama.cpp, or choose it"));
     form_setting_path(f, N_("Models folder"), "ai", "models-dir", found_dir, "", 0);
     form_setting_path(f, N_("llama-server"), "ai", "llama-server", found_server, "", 1);
+    char prog[1024];
+    llama_server_path(prog, sizeof prog);
+    form_ai_server(f, prog, "llama.cpp", TESTED_LLAMA, 0);
     /* when one nobody uses stops: AI → Defaults (for every helper too) */
 }
 

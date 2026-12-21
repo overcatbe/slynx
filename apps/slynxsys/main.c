@@ -15,6 +15,7 @@
 #include <fcntl.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include "aicheck.h"
 #include "sys.h"
 #include "askpass.h"
 #include "remote.h"
@@ -327,7 +328,7 @@ static void buttons(void *data)
     int has = p->apply != NULL && (!s->form || form_apply_shown(s->form)), dirty = s->form && form_dirty(s->form);
     sx_widget_show(s->apply, has);
     sx_widget_show(s->revert, has);
-    sx_widget_disable(s->apply, !dirty);
+    sx_widget_disable(s->apply, !dirty || (s->form && form_apply_held(s->form)));
     sx_widget_disable(s->revert, !dirty);
 }
 
@@ -741,6 +742,18 @@ void sys_status(const char *text)
         sx_label_set(SYS->status, text);
 }
 
+/* slynxsys again, on this page (a language just saved: the window can only speak it from a fresh
+ * start); said: what the new one says first (SLYNXSYS_SAID, read in main) */
+void sys_restart(const char *page, const char *said)
+{
+    if (said)
+        setenv("SLYNXSYS_SAID", said, 1);
+    char *argv[] = { "slynxsys", "--page", (char *) page, NULL };
+    execv("/proc/self/exe", argv);
+    execvp("slynxsys", argv);
+    unsetenv("SLYNXSYS_SAID");          /* neither worked: this one goes on */
+}
+
 /* ---- root jobs: slynx-roothelper through pkexec, for every page (one place) ---- */
 pid_t sys_root(const char *const args[], const char *input, SxRunDone done, void *data)
 {
@@ -840,6 +853,7 @@ static int apply_saved(void)
     input_read(d, &in);
     if (input_load(&in))
         input_apply(d, &in);            /* keyboard, mouse, touchpad (Desktop → Input) */
+    input_apply_numlock(d, &in);        /* Num Lock and Caps Lock at login: on, off, or as they come */
     bridge_fontconfig();                /* how text is drawn, for every program */
     bridge_xft();
     /* the screens as they were kept (Desktop → Appearance → Screen): the one xrandr line */
@@ -943,7 +957,9 @@ int main(int argc, char **argv)
             }
             if (at < argc && !strcmp(what, "used"))
                 return remote_local_used(argv[at]) ? 0 : 1;
-            fprintf(stderr, "usage: slynxsys --ai info | start [--keep] ID | used ID | stop ID\n");
+            if (!strcmp(what, "check"))         /* the AI check, here (aicheck.c) */
+                return aicheck_main(argc - i - 2, argv + i + 2);
+            fprintf(stderr, "usage: slynxsys --ai info | start [--keep] ID | used ID | stop ID | check [--models | --all] [ID …]\n");
             return 1;
         }
         if (!strcmp(argv[i], "--page") && i + 1 < argc) {
@@ -1034,6 +1050,10 @@ int main(int argc, char **argv)
     XSetSelectionOwner(app->dpy, running, s.win->win, CurrentTime);
     SYS = &s;
     open_page(&s, start);
+    const char *said = getenv("SLYNXSYS_SAID");     /* sys_restart: in the language just saved */
+    if (said && !strcmp(said, "language"))
+        sys_status(_("Saved. Programs you open from now on speak the new language; open ones after a restart."));
+    unsetenv("SLYNXSYS_SAID");
     sx_window_focus(s.win, s.sidebar);
     sx_main(app);
     sx_close(app);

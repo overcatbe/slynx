@@ -33,6 +33,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <dirent.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <X11/extensions/XTest.h>
 #include <X11/extensions/Xrandr.h>
@@ -74,6 +76,7 @@ typedef struct Client {
     Window win;                 /* the program's window */
     Window frame;               /* ours: border + title bar, the program's window inside */
     Window grip;                /* invisible, a little bigger than the frame and just below it: the resize edge */
+    unsigned long born;         /* when it came, in the order windows come: _NET_CLIENT_LIST goes by it */
     SxCanvas canvas;
     int x, y, w, h;             /* the frame, on the screen */
     int b, t;                   /* border width and title height for this one (0 when it has no frame) */
@@ -477,12 +480,24 @@ static void set_wm_state(Window w, long state)
     XChangeProperty(D, w, AT[WM_STATE], AT[WM_STATE], 32, PropModeReplace, (unsigned char *) data, 2);
 }
 
+/* _NET_CLIENT_LIST in the order the windows came, as EWMH says (CLIENTS goes by last use: Alt+Tab's):
+ * a list that doesn't change at every click, for slynxcontrol and the bar */
+static int by_born(const void *a, const void *b)
+{
+    unsigned long x = (*(Client *const *) a)->born, y = (*(Client *const *) b)->born;
+    return x < y ? -1 : x > y;
+}
+
 static void update_client_list(void)
 {
+    Client *cl[512];
     Window list[512];
     int n = 0;
     for (Client *c = CLIENTS; c && n < 512; c = c->next)
-        list[n++] = c->win;
+        cl[n++] = c;
+    qsort(cl, (size_t) n, sizeof cl[0], by_born);
+    for (int i = 0; i < n; i++)
+        list[i] = cl[i]->win;
     XChangeProperty(D, ROOT, AT[NET_CLIENT_LIST], XA_WINDOW, 32, PropModeReplace, (unsigned char *) list, n);
 }
 
@@ -715,6 +730,7 @@ static void screen_size(int *w, int *h)
  * of them. A zone number says which: monitor × TILE_MAX_ZONES + the template's zone ---- */
 #define MAX_MON 8
 static XRectangle MON[MAX_MON];
+static Atom MON_NAME[MAX_MON];          /* its output's name (eDP, HDMI-1): which one moved where */
 static int N_MON, MON_MAIN;             /* how many; the primary one (the bar's) */
 
 static void mons_read(void)
@@ -728,6 +744,7 @@ static void mons_read(void)
                 continue;
             if (m[i].primary)
                 MON_MAIN = N_MON;
+            MON_NAME[N_MON] = m[i].name;
             MON[N_MON++] = (XRectangle) { (short) m[i].x, (short) m[i].y, (unsigned short) m[i].width,
                                           (unsigned short) m[i].height };
         }
@@ -2010,6 +2027,9 @@ static void manage(Window w)
         return;
     }
     Client *c = calloc(1, sizeof *c);
+    static unsigned long BORN;
+    if (c)
+        c->born = ++BORN;
     c->win = w;
     c->fx_note = -1;
     c->zone = -1;
@@ -3713,27 +3733,174 @@ static unsigned long wall_tint(void)
            (unsigned long) (f.green >> 8) << 40 | (unsigned long) (f.blue >> 8) << 48;
 }
 
-/* each monitor's picture as a file: with "A picture per monitor" (slynxsys → Appearance → Theme:
- * monitor-pictures in ~/.config/slynx/wm) its own, monitor-NAME-picture; else the theme's; "" none.
- * Returns the hash of names and files, to see a change */
-static unsigned long monitor_pictures(int n, char (*name)[32], char (*path)[1024])
+/* ---- the slideshow (slynxsys → Appearance → Edit → Wallpaper: Slideshow): a folder's pictures, one
+ * at random (never the same twice in a row), changed every slideshow-minutes. For all monitors
+ * (wallpaper = slideshow, slideshow-folder, slideshow-minutes in ~/.config/slynx/wm) or, per monitor,
+ * each its own (monitor-NAME-wallpaper = slideshow, monitor-NAME-slideshow, monitor-NAME-minutes) */
+static struct {
+    char folder[1024];
+    char cur[1024];                     /* the picture shown now; "" none (an empty folder) */
+    int used;                           /* the last paint took it */
+    int minutes;                        /* how often it changes */
+    time_t next;                        /* when its next picture comes; 0: counted from now */
+} SHOWS[MAX_MONS + 1];                  /* [MAX_MONS]: the one for all monitors */
+
+static int show_minutes(void)
+{
+    return sx_setting_int("wm", "slideshow-minutes", 30, 1, 1440);
+}
+
+static int picture_name(const char *n)
+{
+    const char *dot = strrchr(n, '.');
+    return n[0] != '.' && dot && (!strcasecmp(dot, ".png") || !strcasecmp(dot, ".jpg") || !strcasecmp(dot, ".jpeg") ||
+                                  !strcasecmp(dot, ".webp") || !strcasecmp(dot, ".svg"));
+}
+
+/* another picture from its folder, at random, not the one shown now (unless it's the only one) */
+static void show_pick(int k)
+{
+    DIR *d = opendir(SHOWS[k].folder);
+    if (!d) {
+        SHOWS[k].cur[0] = 0;
+        return;
+    }
+    char pick[1024] = "";
+    int seen = 0, same = 0;
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        char p[1024];
+        if (!picture_name(e->d_name) || !sx_fits(p, "%s/%s", SHOWS[k].folder, e->d_name))
+            continue;
+        if (!strcmp(p, SHOWS[k].cur)) {
+            same = 1;
+            continue;
+        }
+        if (rand() % ++seen == 0)       /* one of them, each as likely */
+            memcpy(pick, p, sizeof pick);
+    }
+    closedir(d);
+    if (*pick || !same)
+        memcpy(SHOWS[k].cur, pick, sizeof pick);
+}
+
+/* slot k's picture now, from this folder (a new folder: a picture from it at once) */
+static const char *show_current(int k, const char *folder, int minutes)
+{
+    if (sx_path_on_network(folder))     /* a server's folder could hang the desktop: no picture */
+        return "";
+    if (strcmp(SHOWS[k].folder, folder)) {
+        snprintf(SHOWS[k].folder, sizeof SHOWS[k].folder, "%s", folder);
+        SHOWS[k].cur[0] = 0;
+        SHOWS[k].next = 0;
+        show_pick(k);
+    }
+    if (SHOWS[k].minutes != minutes) {  /* another interval: counted from now, not from the old one */
+        SHOWS[k].minutes = minutes;
+        SHOWS[k].next = 0;
+    }
+    SHOWS[k].used = 1;
+    return SHOWS[k].cur;
+}
+
+/* ms until the next picture of any slideshow; -1: no slideshow on */
+static long show_ms_left(void)
+{
+    time_t now = time(NULL);
+    long left = -1;
+    for (int k = 0; k <= MAX_MONS; k++) {
+        if (!SHOWS[k].used) {
+            SHOWS[k].next = 0;
+            continue;
+        }
+        if (!SHOWS[k].next)
+            SHOWS[k].next = now + 60 * (SHOWS[k].minutes > 0 ? SHOWS[k].minutes : 30);
+        long ms = SHOWS[k].next > now ? (long) (SHOWS[k].next - now) * 1000 : 0;
+        if (left < 0 || ms < left)
+            left = ms;
+    }
+    return left;
+}
+
+/* the slideshows whose time has come: their next picture */
+static void show_next_due(void)
+{
+    time_t now = time(NULL);
+    for (int k = 0; k <= MAX_MONS; k++)
+        if (SHOWS[k].used && SHOWS[k].next && SHOWS[k].next <= now) {
+            show_pick(k);
+            SHOWS[k].next = now + 60 * (SHOWS[k].minutes > 0 ? SHOWS[k].minutes : 30);
+        }
+}
+
+/* a monitor's own number setting (monitor-NAME-key), else the one for all */
+static int mon_int(const char *name, const char *key, int dflt, int lo, int hi)
+{
+    char k[64];
+    snprintf(k, sizeof k, "monitor-%s-%s", name, key);
+    return sx_setting_int("wm", k, dflt, lo, hi);
+}
+
+static int on_word(const char *v)
+{
+    return v && (!strcmp(v, "on") || !strcmp(v, "yes") || !strcmp(v, "true"));
+}
+
+/* each monitor's picture as a file, how strong, in the theme's colours or not. Per monitor
+ * (monitor-pictures in ~/.config/slynx/wm) each its own: monitor-NAME-wallpaper none, picture
+ * (monitor-NAME-picture) or slideshow (monitor-NAME-slideshow, monitor-NAME-minutes; not set: its
+ * picture if it has one), monitor-NAME-strength, monitor-NAME-tint. Else the one for all: the
+ * slideshow's or the theme's picture, the theme's strength and tint. "" none: the gradient or colour
+ * only (a slideshow without a folder, an empty one, one on a server).
+ * Returns the hash of all of it, to see a change */
+static unsigned long monitor_pictures(int n, char (*name)[32], char (*path)[1024], int *strength, int *tint)
 {
     int own = sx_setting_bool("wm", "monitor-pictures", 0);
     unsigned long h = 1469598103934665603ul;
+    for (int k = 0; k <= MAX_MONS; k++)
+        SHOWS[k].used = 0;
+    const char *gw = sx_setting_get("wm", "wallpaper"), *gf = sx_setting_get("wm", "slideshow-folder");
+    int all_show = gw && !strcmp(gw, "slideshow");      /* a slideshow without a folder: no picture */
+    const char *all = all_show ? (gf && *gf ? NULL : "") : sx_theme_get("desktop-picture");
+    const char *sv = sx_theme_get("desktop-picture-strength");
+    int all_strength = sv && *sv ? atoi(sv) : 100, all_tint = on_word(sx_theme_get("desktop-picture-tint"));
+    if (all_strength < 0)
+        all_strength = 0;
+    if (all_strength > 100)
+        all_strength = 100;
     for (int i = 0; i < n; i++) {
         const char *v = NULL;
+        int mine = 0;
+        strength[i] = all_strength, tint[i] = all_tint;
         if (own && name[i][0]) {
             char key[64];
-            snprintf(key, sizeof key, "monitor-%s-picture", name[i]);
-            v = sx_setting_get("wm", key);
+            snprintf(key, sizeof key, "monitor-%s-wallpaper", name[i]);
+            const char *mode = sx_setting_get("wm", key);
+            if (mode && !strcmp(mode, "none")) {
+                v = "", mine = 1;
+            } else if (mode && !strcmp(mode, "slideshow")) {
+                snprintf(key, sizeof key, "monitor-%s-slideshow", name[i]);
+                const char *f = sx_setting_get("wm", key);
+                v = f && *f ? show_current(i, f, mon_int(name[i], "minutes", show_minutes(), 1, 1440)) : "", mine = 1;
+            } else {                    /* its picture (none kept: none, as slynxsys shows it) */
+                snprintf(key, sizeof key, "monitor-%s-picture", name[i]);
+                v = sx_setting_get("wm", key);
+                mine = 1;
+            }
+            strength[i] = mon_int(name[i], "strength", all_strength, 0, 100);
+            snprintf(key, sizeof key, "monitor-%s-tint", name[i]);
+            const char *t = sx_setting_get("wm", key);
+            tint[i] = t && *t ? on_word(t) : all_tint;
         }
-        sx_wallpaper_path(v && *v ? v : sx_theme_get("desktop-picture"), path[i], 1024);
+        if (!mine && !(v && *v))
+            v = all ? all : show_current(MAX_MONS, gf, show_minutes());
+        sx_wallpaper_path(v, path[i], 1024);
         for (const char *s = name[i]; *s; s++)
             h = (h ^ (unsigned char) *s) * 1099511628211ul;
         h = (h ^ '\n') * 1099511628211ul;
         for (const char *s = path[i]; *s; s++)
             h = (h ^ (unsigned char) *s) * 1099511628211ul;
-        h = (h ^ '\n') * 1099511628211ul;
+        h = (h ^ (unsigned long) (strength[i] * 2 + tint[i] + 7)) * 1099511628211ul;
     }
     return h;
 }
@@ -3742,13 +3909,11 @@ static void paint_wallpaper(Picture pic, int sw, int sh)
 {
     XRectangle mon[MAX_MONS];
     char name[MAX_MONS][32], path[MAX_MONS][1024];  /* a name only ("slynx.svg"): from a wallpapers folder */
-    int n = monitors(mon, name, sw, sh);
-    PAINTED = monitor_pictures(n, name, path);
-    const char *sv = sx_theme_get("desktop-picture-strength");
-    int strength = sv && *sv ? atoi(sv) : 100;
-    if (strength > 100)
-        strength = 100;
-    unsigned long tint = wall_tint();
+    int n = monitors(mon, name, sw, sh), strength[MAX_MONS], tinted[MAX_MONS];
+    PAINTED = monitor_pictures(n, name, path, strength, tinted);
+    unsigned long theme_tint = wall_tint(), tint[MAX_MONS];
+    for (int i = 0; i < n; i++)
+        tint[i] = tinted[i] ? theme_tint : 0;
     /* one per different picture, read for the biggest monitor showing it; smaller ones shrink it
      * on the way. First the ones kept, then the rest read into the places nobody needs */
     int keep[MAX_MONS] = { 0 }, slot[MAX_MONS], of[MAX_MONS], bw[MAX_MONS] = { 0 }, bh[MAX_MONS] = { 0 };
@@ -3757,17 +3922,17 @@ static void paint_wallpaper(Picture pic, int sw, int sh)
         slot[i] = -2;                   /* -2 nothing to paint; -1 to read; else its place in WALLS */
         of[i] = i;                      /* the monitor whose picture it shows: itself or an earlier one */
         struct stat st;
-        if (strength <= 0 || !path[i][0] || stat(path[i], &st) != 0)
+        if (strength[i] <= 0 || !path[i][0] || stat(path[i], &st) != 0)
             continue;
         for (int j = 0; j < i; j++)
-            if (slot[j] != -2 && !strcmp(path[j], path[i])) {
+            if (slot[j] != -2 && !strcmp(path[j], path[i]) && tint[j] == tint[i]) {
                 of[i] = j;              /* the same as an earlier one: painted with it */
                 break;
             }
         if (of[i] != i)
             continue;
         for (int j = i; j < n; j++)
-            if (!strcmp(path[j], path[i])) {
+            if (!strcmp(path[j], path[i]) && tint[j] == tint[i]) {
                 if (mon[j].width > bw[i])
                     bw[i] = mon[j].width;
                 if (mon[j].height > bh[i])
@@ -3777,7 +3942,7 @@ static void paint_wallpaper(Picture pic, int sw, int sh)
         slot[i] = -1;
         for (int k = 0; k < MAX_MONS; k++)
             if (!keep[k] && WALLS[k].im && !strcmp(WALLS[k].path, path[i]) && WALLS[k].mtime == mt[i] &&
-                WALLS[k].w == bw[i] && WALLS[k].h == bh[i] && WALLS[k].tint == tint) {
+                WALLS[k].w == bw[i] && WALLS[k].h == bh[i] && WALLS[k].tint == tint[i]) {
                 keep[k] = 1;
                 slot[i] = k;
                 break;
@@ -3796,21 +3961,21 @@ static void paint_wallpaper(Picture pic, int sw, int sh)
             k++;
         if (k == MAX_MONS)
             break;
-        WALLS[k].im = tint ? sx_image_load_cover_tinted(A, path[i], bw[i], bh[i], &A->theme.accent, &A->theme.focus)
+        WALLS[k].im = tint[i] ? sx_image_load_cover_tinted(A, path[i], bw[i], bh[i], &A->theme.accent, &A->theme.focus)
                            : sx_image_load_cover(A, path[i], bw[i], bh[i]);
         if (!WALLS[k].im) {
             slot[i] = -2;
             continue;
         }
         memcpy(WALLS[k].path, path[i], sizeof WALLS[k].path);   /* both 1024 */
-        WALLS[k].mtime = mt[i], WALLS[k].w = bw[i], WALLS[k].h = bh[i], WALLS[k].tint = tint;
+        WALLS[k].mtime = mt[i], WALLS[k].w = bw[i], WALLS[k].h = bh[i], WALLS[k].tint = tint[i];
         keep[k] = 1;
         slot[i] = k;
     }
     for (int i = 0; i < n; i++) {
         int s = slot[of[i]];
         if (s >= 0 && WALLS[s].im)
-            sx_image_cover(WALLS[s].im, pic, mon[i].x, mon[i].y, mon[i].width, mon[i].height, strength);
+            sx_image_cover(WALLS[s].im, pic, mon[i].x, mon[i].y, mon[i].width, mon[i].height, strength[i]);
     }
 }
 
@@ -3822,8 +3987,8 @@ static void monitor_pictures_check(void)
     screen_size(&sw, &sh);
     XRectangle mon[MAX_MONS];
     char name[MAX_MONS][32], path[MAX_MONS][1024];
-    int n = monitors(mon, name, sw, sh);
-    if (monitor_pictures(n, name, path) != PAINTED)
+    int n = monitors(mon, name, sw, sh), strength[MAX_MONS], tint[MAX_MONS];
+    if (monitor_pictures(n, name, path, strength, tint) != PAINTED)
         paint_desktop();
 }
 
@@ -4081,10 +4246,46 @@ static void kept_onto_main(int *x, int *y, int w, int h)
     *x = ax + (aw - w) / 2, *y = ay + (ah - h) / 2;
 }
 
+/* a monitor moved (another one put left of it or above it: X counts from the top left again, the
+ * main one gets new numbers): a window on it, and where it was kept before, moves the same way, so it
+ * stays where you saw it. WAS: the monitors before; by their names */
+static XRectangle WAS[MAX_MON];
+static Atom WAS_NAME[MAX_MON];
+static int N_WAS;
+
+static void follow_monitor(int *x, int *y, int w, int h)
+{
+    int cx = *x + w / 2, cy = *y + h / 2;
+    for (int i = 0; i < N_WAS; i++) {
+        const XRectangle *o = &WAS[i];
+        if (cx < o->x || cx >= o->x + o->width || cy < o->y || cy >= o->y + o->height)
+            continue;
+        for (int j = 0; j < N_MON; j++)
+            if (WAS_NAME[i] && MON_NAME[j] == WAS_NAME[i]) {
+                *x += MON[j].x - o->x;
+                *y += MON[j].y - o->y;
+                return;
+            }
+        return;                         /* its monitor is gone: kept_onto_main and the rest below */
+    }
+}
+
 static void mons_changed(void)
 {
+    N_WAS = N_MON;
+    memcpy(WAS, MON, sizeof WAS);
+    memcpy(WAS_NAME, MON_NAME, sizeof WAS_NAME);
     mons_read();
     for (Client *c = CLIENTS; c; c = c->next) {
+        int ox = c->x, oy = c->y;
+        follow_monitor(&c->x, &c->y, c->w, c->h);
+        follow_monitor(&c->sx, &c->sy, c->sw, c->sh);
+        follow_monitor(&c->zx, &c->zy, c->zw, c->zh);
+        follow_monitor(&c->ux, &c->uy, c->uw, c->uh);
+        if ((c->x != ox || c->y != oy) && !c->fullscreen && !c->maximized && c->zone < 0) {
+            apply_geometry(c);          /* moved with its monitor */
+            update_round(c);
+        }
         kept_onto_main(&c->sx, &c->sy, c->sw, c->sh);
         kept_onto_main(&c->zx, &c->zy, c->zw, c->zh);
         kept_onto_main(&c->ux, &c->uy, c->uw, c->uh);
@@ -4142,6 +4343,14 @@ static void next_event(XEvent *ev)
         int ms = comp_timeout_ms(), mms = media_timeout_ms();
         if (mms >= 0 && (ms < 0 || mms < ms))
             ms = mms;
+        long show = show_ms_left();     /* the slideshow: the next pictures when their time comes */
+        if (show == 0) {
+            show_next_due();
+            paint_desktop();
+            continue;
+        }
+        if (show > 0 && (ms < 0 || show < ms))
+            ms = (int) show;
         if (SW.active && !SW.shown) {   /* Alt+Tab held: the strip when its time comes */
             long left = sw_ms_left();
             if (left <= 0) {
@@ -4178,6 +4387,7 @@ static long wm_state(Window w)
 
 int main(int argc, char **argv)
 {
+    srand((unsigned) time(NULL) ^ (unsigned) getpid());   /* the slideshow's pictures: another order each login */
     if (argc > 1 && !strcmp(argv[1], "--version")) {   /* which slynx: for a bug report */
         char v[512];
         sx_version_text(v, sizeof v);

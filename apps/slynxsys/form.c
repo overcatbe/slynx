@@ -59,6 +59,7 @@ struct SysForm {
     unsigned long long hidden;      /* the groups not shown, one bit each (1 … 63) */
     int dirty;
     int no_apply;                   /* this tab does its own saving: no Apply / Revert at the bottom */
+    int hold_apply;                 /* form_hold_apply: Apply greyed while the page waits for an answer */
     SxWidget *header;               /* stays above the scrolling content (a page's tabs) */
     int full_width;                 /* a page of lists: as wide as the window, not a reading width */
     int left_wide;                  /* form_left_wide: the left column 2/3, the right 1/3 */
@@ -685,6 +686,18 @@ void form_show_apply(SysForm *f, int on)
 int form_apply_shown(SysForm *f)
 {
     return !f->no_apply;
+}
+
+void form_hold_apply(SysForm *f, int on)
+{
+    f->hold_apply = on;
+    if (f->on_change)
+        f->on_change(f->data);
+}
+
+int form_apply_held(SysForm *f)
+{
+    return f->hold_apply;
 }
 
 int form_dirty(SysForm *f)

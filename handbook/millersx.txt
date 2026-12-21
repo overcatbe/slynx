@@ -140,16 +140,20 @@ set: pkexec (Open as root) | on, off | on
 set: Git in the context menu | on, off | off
 set: Git colours | new: green, changed: red; not as root | off
 set: Automount | USB sticks, not encrypted ones | off
+set: Actions | commands of yours: name, for files (*.dae, *.obj), command (%f the files, %p their folder), in a terminal or not | none
 set: A trash button in the toolbar | click opens, right click empties | on
 set: The trash in the bookmarks | on, off | on
 set: Icon | A cat (asleep: empty, sick: full), A bin | A cat
 
 Trusted programs, folders with their own order, network places are listed on the page too.
 
+Actions appear at the bottom of the right-click menu, under a line, for the files they fit. A command without %f or %p gets the files at the end.
+
 == Files
 
 file: ~/.config/slynx/miller | settings
 file: ~/.config/slynx/miller-sorting.conf | folders with their own order
 file: ~/.config/slynx/miller-trusted | trusted programs
+file: ~/.config/slynx/actions/ | your actions, one small text file each
 file: ~/.config/gtk-3.0/bookmarks | bookmarks
 file: ~/.cache/thumbnails/ | thumbnails, shared with other file managers

@@ -10,6 +10,22 @@
 #define PICTURES_PORT 7863              /* the built sd-servers: one runs at a time */
 #define SEARCH_PORT 8082                /* the built SearXNG */
 #define VOICE_PORT 7874                 /* the built S2 Pro (llama-server): one runs at a time */
+#define PICTURES_DGL "slynx.dgl"       /* a built sd-server's script (data/dgl, filled in): in its --dgl-dir */
+/* s with each @KEY@ of keys replaced by the value beside it, malloc'd; other @ stay */
+char *dgl_fill(const char *s, const char *const *keys, const char *const *vals, int n);
+/* faces possible with this picture server: 1 yes, 0 no face detector, -1 not known (another machine, FLUX.2,
+ * another image server) */
+int dgl_faces(const Tool *t);
+/* the versions this slynx was tested with (the Handbook's "The versions" names them too) */
+#define TESTED_LLAMA "6790357d"
+#define TESTED_SD "6e8dc5d"
+#define TESTED_WHISPER "1cffd26"
+/* a server program's line for its page: version against the tested one, what it was built for (Vulkan, CUDA,
+ * CPU …); needs_tested: older than tested doesn't work. 0 nothing known, 1 a line, 2 a line in red */
+int ai_server_line(const char *program, const char *name, const char *tested, int needs_tested, char *out, size_t n);
+/* the same in two halves: the version (out, "" when not known) & what it's built for (Vulkan, CUDA, ROCm, CPU, "") */
+int ai_server_parts(const char *program, const char *name, const char *tested, int needs_tested, char *out, size_t n,
+                    char *built_out, size_t bn);
 
 int ai_built_tools(Tool *t, int max);   /* added to tools_load's */
 /* Listen: whisper-server and its models (the setting, else found); "" none */

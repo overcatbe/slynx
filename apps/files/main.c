@@ -29,6 +29,7 @@
 #include "files.h"
 #include "ops.h"
 #include "trust.h"
+#include "actions.h"
 #include <dirent.h>
 #include <errno.h>
 #include <signal.h>
@@ -1077,6 +1078,35 @@ enum { CM_OPEN, CM_WINDOW, CM_CUT, CM_COPY, CM_PASTE, CM_PASTE_LINK, CM_RENAME, 
        CM_WALLPAPER, CM_DISK, CM_BTSEND, CM_SPACE };
 
 
+/* ---- your own actions (slynxsys → Programs → millerSX → Actions; actions.c): at the bottom of the
+ * menu, the ones that fit every file picked; run in their folder, or in a terminal until Enter ---- */
+static FileAction ACTS[ACTION_MAX];
+static int N_ACTS;
+
+static void action_do(SxMenu *m, int item, void *d)
+{
+    (void) m; (void) item;
+    int i = (int) (intptr_t) d;
+    if (i < 0 || i >= N_ACTS)
+        return;
+    char **v;
+    int n = files_selected_paths(&v);
+    char script[12288], dir[PATH_MAX];
+    char **av = n > 0 ? calloc((size_t) n + 6, sizeof *av) : NULL;
+    if (av && action_script(&ACTS[i], script, sizeof script)) {
+        action_folder(v[0], dir, sizeof dir);
+        av[0] = "/bin/sh", av[1] = "-c", av[2] = script, av[3] = "sh", av[4] = dir;
+        for (int j = 0; j < n; j++)
+            av[5 + j] = v[j];
+        if (ACTS[i].terminal)
+            sx_spawn_terminal(av, dir);
+        else
+            sx_spawn(av, dir);
+    }
+    free(av);
+    files_free_paths(v, n);
+}
+
 static void context_do(SxMenu *m, int item, void *d)
 {
     (void) m; (void) item;
@@ -1647,6 +1677,19 @@ static void context_menu(int on_item)
     sx_menu_add_separator(m);
     CM(_("Properties…\tAlt+Return"), CM_PROPS);
 #undef CM
+    if (on_item) {                      /* your own actions that fit them, under a line */
+        char **v;
+        int n = files_selected_paths(&v), first = 1;
+        N_ACTS = actions_load(ACTS, ACTION_MAX);
+        for (int i = 0; i < N_ACTS; i++)
+            if (action_fits(&ACTS[i], v, n)) {
+                if (first)
+                    sx_menu_add_separator(m);
+                first = 0;
+                sx_menu_add(m, ACTS[i].name, action_do, (void *) (intptr_t) i);
+            }
+        files_free_paths(v, n);
+    }
     sx_menu_on_done(m, menu_done, NULL);
     popup(m);
 }

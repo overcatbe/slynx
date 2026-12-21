@@ -19,7 +19,7 @@ typedef struct {
     int git;
     WrChapter *ch;
     int n;
-    char *cast;                     /* its "cast:" lines as they were (kept, not used yet) */
+    char *cast;                     /* its "cast:" lines: who you picked for a chapter (wr_cast) */
 } WrProject;
 
 void wr_dir(char *out, size_t n);                           /* ~/AIcoveSX/writing */
@@ -45,6 +45,10 @@ int wr_create(const char *title, int n, char *const *titles, char *const *bodies
 int wr_trash(const char *id);                                /* the whole project into writing/.trash */
 int wr_to_lines(WrProject *p);
 char *wr_lines(const char *text);                            /* one line per paragraph, malloc'd */                               /* an old project: one line per paragraph */
+
+/* who you picked for a chapter (labels of the cast page), one a line (malloc'd), NULL: nobody picked */
+char *wr_cast(const WrProject *p, const char *file);
+void wr_set_cast(WrProject *p, const char *file, const char *labels);  /* "": nobody; wr_write keeps it */
 
 int wr_words(const char *text);
 void wr_title_of(const char *text, const char *fallback, char *out, size_t n);

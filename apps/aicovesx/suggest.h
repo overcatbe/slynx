@@ -19,6 +19,8 @@ int sug_diff(const char *old, const char *new_, size_t at, const char *by, Sug *
 char *sug_typography(const char *old, const char *new_);     /* new written old's way (malloc'd) */
 /* where text's passage is that new is a version of (start, end in bytes), 0 none */
 int sug_matching(const char *text, const char *new_, size_t *start, size_t *end);
+/* how alike two passages are, 0 to 1 (long ones word by word); 0 when it can't be more than floor_ */
+double sug_alike(const char *x, size_t nx, const char *y, size_t ny, double floor_);
 /* where s->old is in text now: its place, else the nearest one (-1 not there) */
 long sug_locate(const char *text, const Sug *s);
 int sug_load(const WrProject *p, const char *file, const char *text, Sug **out);    /* how many */

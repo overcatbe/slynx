@@ -11,10 +11,14 @@ existing one.
 
 set: Repeat after | delay of a held key, in ms | the one X uses
 set: Repeat speed | repeats per second | the one X uses
+set: Num Lock at login | Default, On, Off | Default
+set: Caps Lock at login | Default, On, Off | Default
 set: Speed | mouse & touchpad, -100 to 100 | 0
 set: On | the touchpad | on
 set: Tap to click | on, off | on
 set: Natural scrolling | the content follows the fingers | off
+
+A password field says "Caps Lock" at its right end while Caps Lock is on.
 
 == Keys
 

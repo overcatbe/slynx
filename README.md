@@ -21,6 +21,13 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.5.0:**
+> - **AI → Check**: every AI server & model of yours gets a small job, built for Vulkan, CUDA or the CPU; red where something doesn't work
+> - **Faces**: pictures through the new stable-diffusion.cpp, small faces painted again, Gentle to Strong
+> - **millerSX**: your own actions in the right-click menu; the gallery in the folder's order
+> - **Wallpaper slideshow**, for all monitors or each its own; scale 1.25×, √2×, 1.75×
+> - **Screen changes go back by themselves** after 15 s unless you keep them; Num Lock & Caps Lock at login
+>
 > **New in 0.4.9:**
 > - **The Handbook**: every program, setting and key, with a search; on [slynx.org](https://slynx.org/docs) too
 > - **slynxart**: pictures with your own AI, and looks your personas paint with

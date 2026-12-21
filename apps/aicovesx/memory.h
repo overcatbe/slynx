@@ -17,6 +17,8 @@ char *mem_read(const WrProject *p, const char *name);   /* "chapters/c001.md" or
 /* as you saved it: what differs from the model's version is locked (a note whole, a page's sections) */
 void mem_save_by_user(const WrProject *p, const char *name, const char *text);
 void mem_unlock(const WrProject *p, const char *name);  /* a note: read again next time; a page: its sections free */
+/* the cast page's people, one label a line; only those whose name comes up in text (NULL: all); malloc'd */
+char *mem_cast(const WrProject *p, const char *text);
 /* the memory for a request about open_file, in about room characters ("" none; malloc'd) */
 char *mem_for_prompt(const WrProject *p, const char *open_file, size_t room, const char *about);
 

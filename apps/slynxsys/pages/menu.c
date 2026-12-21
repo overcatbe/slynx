@@ -7,9 +7,10 @@
  * your order, each with its programs in your order (lib/w_tree.c).
  *
  *   tick, untick or drag a program from the left   it goes into the menu or out of it
- *   drag inside the menu (Alt + ↑ ↓ too)           reorder, into a category, out to the top
- *   right click in the menu                       New category (not on a program inside one: there are
- *                                                 no categories in categories), Rename, Icon…, Remove from menu (a category
+ *   drag inside the menu (Alt + ↑ ↓ too)           reorder, into a category, out to the top; a category
+ *                                                 into another (one level: not one that has its own)
+ *   right click in the menu                       New category (not on a program inside one), New category
+ *                                                 in "Games"… (on a category at the top), Rename, Icon…, Remove from menu (a category
  *                                                 with its programs; Ctrl / Shift + click marks
  *                                                 several, Delete removes them too). Removed means
  *                                                 out of the menu: the programs stay installed
@@ -17,10 +18,11 @@
  *
  * A category whose last program leaves goes by itself (a new one stays until something was in
  * it; still empty at Apply, it isn't saved). A fixed row shows slynxsys on top.
- * Under a line, the menu's bottom: the Tools flyout (Run … Create file) and the Session flyout
- * (Lock screen … Shut down); a row dragged out of one stands on its own, above them, back in it goes
- * in again. Nothing there can be removed, and each row goes only into its own flyout (a locked
- * tree). [menu] loose= / tools= / session= in nav.conf, with Apply.
+ * Under a line, the menu's bottom: its rows (Run … Create file, Lock screen … Shut down) on their own
+ * or in categories, Tools and Session at first. The categories as above: New category…, one inside
+ * another, Rename…, Icon…, dragged anywhere; Remove category lets its rows out where it was. A row is
+ * never taken out of the menu (sx_tree_keep_items). [menu] bottom= / bottom-category= in nav.conf,
+ * with Apply.
  *
  * A program installed since you last looked has a ★, on its category too; the ★ goes once you've
  * opened that category. What has been seen is kept in ~/.local/state/slynx/nav-known straight away
@@ -29,6 +31,9 @@
  * Icon… on a category: slynx's icons to choose from, in groups (useful, funny, weather, sport, music,
  * nature, animals, the fun languages' …), or As it comes (the usual
  * one); [category-icons] in nav.conf, shown when "Icons in the menu" is on.
+ *
+ * A category inside another is a line of its own in [layout]; its place in the other one is
+ * "[its name]" there ('[' can't be in a name).
  *
  * Apply writes [layout] into ~/.config/slynx/nav.conf (and shown / pinned for the old way); the
  * menu reads it every time it opens. A nav.conf without [layout] is read the old way once and
@@ -51,6 +56,8 @@ static struct {
     char **known;              /* programs already seen (★ for the others) */
     int n_known;
     int menu_row;               /* the row the right click was on, for its answers */
+    SxWidget *mt;               /* the tree it was in: your menu, or its bottom */
+    int new_inside;             /* New category in "…": inside the category at menu_row */
 } M;
 
 /* ---- what has been seen ---- */
@@ -234,14 +241,11 @@ static int name_ok(char *name)          /* trimmed in place; something a categor
     return *name && !strpbrk(name, "=[]\n\r");
 }
 
-static int group_row(int row)           /* the category a row is in (or is), -1 none */
+static int group_row(int row)           /* the top category a row is in (or is), -1 none */
 {
-    for (int r = row; r >= 0 && r < sx_tree_count(M.tree); r--) {
-        if (sx_tree_is_group(M.tree, r))
-            return r;
-        if (sx_tree_depth(M.tree, r) == 0)
-            return -1;
-    }
+    for (int r = row; r >= 0 && r < sx_tree_count(M.mt); r--)
+        if (sx_tree_depth(M.mt, r) == 0)
+            return sx_tree_is_group(M.mt, r) ? r : -1;
     return -1;
 }
 
@@ -254,11 +258,12 @@ static void new_answer(int button, const char *text, void *data)
     snprintf(name, sizeof name, "%s", text ? text : "");
     if (!name_ok(name))
         return;
-    int g = sx_tree_find_group(M.tree, name);
+    int g = sx_tree_find_group(M.mt, name), in = M.new_inside ? group_row(M.menu_row) : -1;
     if (g < 0)
-        g = sx_tree_insert_group(M.tree, group_row(M.menu_row), name, NULL);
-    sx_tree_select(M.tree, g);
-    on_tree(M.tree, NULL);
+        g = in >= 0 ? sx_tree_add_subgroup(M.mt, in, name, NULL, 1)
+                    : sx_tree_insert_group(M.mt, group_row(M.menu_row), name, NULL);
+    sx_tree_select(M.mt, g);
+    on_tree(M.mt, NULL);
 }
 
 static void ask_new(void)
@@ -275,22 +280,22 @@ static void rename_answer(int button, const char *text, void *data)
     int g = M.menu_row;
     char name[64];
     snprintf(name, sizeof name, "%s", text ? text : "");
-    if (g < 0 || g >= sx_tree_count(M.tree) || !sx_tree_is_group(M.tree, g) || !name_ok(name))
+    if (g < 0 || g >= sx_tree_count(M.mt) || !sx_tree_is_group(M.mt, g) || !name_ok(name))
         return;
-    int other = sx_tree_find_group(M.tree, name);
+    int other = sx_tree_find_group(M.mt, name);
     if (other >= 0 && other != g) {
         sys_status(_("There is a category with that name already."));
         return;
     }
-    const char *old = sx_tree_label(M.tree, g), *icon = conf_cat_icon(&M.conf, old);
+    const char *old = sx_tree_label(M.mt, g), *icon = conf_cat_icon(&M.conf, old);
     if (icon) {                         /* its icon goes with it */
         char keep[128];
         snprintf(keep, sizeof keep, "%s", icon);
         conf_set_cat_icon(&M.conf, old, NULL);
         conf_set_cat_icon(&M.conf, name, keep);
     }
-    sx_tree_set_label(M.tree, g, name);
-    on_tree(M.tree, NULL);
+    sx_tree_set_label(M.mt, g, name);
+    on_tree(M.mt, NULL);
 }
 
 /* ---- Icon… : a category's own icon, from slynx's icons in groups (tools/icons/draw.py: CATS, NAV, the
@@ -378,7 +383,8 @@ static void icon_gone(SysDialog *d, void *data)
 
 static void icon_set(const char *icon)
 {
-    if (!sys_form_is(M.form, M.token) || sx_tree_find_group(M.tree, ICON_FOR) < 0)
+    if (!sys_form_is(M.form, M.token) || (sx_tree_find_group(M.tree, ICON_FOR) < 0 &&
+                                           sx_tree_find_group(M.bottom, ICON_FOR) < 0))
         return;
     conf_set_cat_icon(&M.conf, ICON_FOR, icon);
     form_changed(M.form);               /* saved with Apply, as the rest of the menu */
@@ -402,7 +408,7 @@ static void ask_icon(int row)
 {
     if (ICON_DLG)
         sys_dialog_close(ICON_DLG);
-    snprintf(ICON_FOR, sizeof ICON_FOR, "%s", sx_tree_label(M.tree, row));
+    snprintf(ICON_FOR, sizeof ICON_FOR, "%s", sx_tree_label(M.mt, row));
     char title[160];
     snprintf(title, sizeof title, _("Icon for “%s”"), ICON_FOR);
     ICON_DLG = sys_dialog_new(title, NULL, 680, 560, icon_gone, NULL);   /* ten icons a row */
@@ -428,7 +434,7 @@ static void ask_icon(int row)
     sys_dialog_near_pointer(ICON_DLG);
 }
 
-enum { MA_NEW, MA_RENAME, MA_ICON, MA_REMOVE };       /* MA_REMOVE: what is marked, or the row clicked */
+enum { MA_NEW, MA_NEW_IN, MA_RENAME, MA_ICON, MA_REMOVE };       /* MA_REMOVE: what is marked, or the row clicked */
 
 static void menu_free_later(SxApp *a, void *m)
 {
@@ -450,11 +456,13 @@ static void menu_do(SxMenu *m, int item, void *data)
     int r = M.menu_row;
     switch ((int) (long) data) {
     case MA_NEW:
+    case MA_NEW_IN:
+        M.new_inside = (int) (long) data == MA_NEW_IN;
         ask_new();
         break;
     case MA_RENAME: {
         const char *const B[] = { _("Cancel"), _("Rename") };
-        sx_ask_text(sys_app(), form_window(M.form), _("Rename category"), _("Its name:"), sx_tree_label(M.tree, r), -1,
+        sx_ask_text(sys_app(), form_window(M.form), _("Rename category"), _("Its name:"), sx_tree_label(M.mt, r), -1,
                     B, 2, rename_answer, NULL);
         break;
     }
@@ -462,8 +470,9 @@ static void menu_do(SxMenu *m, int item, void *data)
         ask_icon(r);
         break;
     case MA_REMOVE:
-        sx_tree_remove_marked(M.tree, r);   /* out of the menu only: still installed, unticked on the left */
-        on_tree(M.tree, NULL);
+        sx_tree_remove_marked(M.mt, r);     /* out of the menu only: still installed, unticked on the left;
+                                             * at the bottom a category's rows stay, where it was */
+        on_tree(M.mt, NULL);
         break;
     }
 }
@@ -471,11 +480,18 @@ static void menu_do(SxMenu *m, int item, void *data)
 static void on_menu(SxWidget *w, void *data)
 {
     (void) data;
+    M.mt = w;
     M.menu_row = sx_tree_menu_at(w);
-    int r = M.menu_row;
+    int r = M.menu_row, bottom = w == M.bottom;
     SxMenu *m = sx_menu_new(sys_app());
-    int marked = sx_tree_marked_count(w);
-    if (marked > 1) {
+    int marked = bottom ? 0 : sx_tree_marked_count(w);  /* the bottom: nothing to take out but categories */
+    if (bottom && r >= 0 && sx_tree_is_group(w, r)) {
+        sx_menu_add(m, _("Rename…"), menu_do, (void *) MA_RENAME);
+        sx_menu_add(m, _("Icon…"), menu_do, (void *) MA_ICON);
+        sx_menu_add(m, _("Remove category"), menu_do, (void *) MA_REMOVE);
+        sx_menu_add_separator(m);
+    } else if (bottom) {
+    } else if (marked > 1) {
         char t[64];
         snprintf(t, sizeof t, ngettext("Remove %d from the menu", "Remove %d from the menu", (unsigned long) marked),
                  marked);
@@ -492,10 +508,20 @@ static void on_menu(SxWidget *w, void *data)
         if (sx_tree_depth(w, r) < 1)
             sx_menu_add_separator(m);
     }
-    /* a new category is one at the top (no categories in categories): not offered on a program
-     * inside one, where it looked like it would go in there */
+    /* a new category at the top: not offered on a program inside one, where it looked like it
+     * would go in there. On a category at the top: one inside it too (one level only) */
     if (r < 0 || sx_tree_depth(w, r) < 1 || marked > 1)
         sx_menu_add(m, _("New category…"), menu_do, (void *) MA_NEW);
+    if (marked <= 1 && r >= 0 && sx_tree_is_group(w, r) && sx_tree_depth(w, r) == 0) {
+        char t[160];
+        /* TRANSLATORS: %s is a category of the menu: a new category goes inside it */
+        snprintf(t, sizeof t, _("New category in \u201c%.60s\u201d\u2026"), sx_tree_label(w, r));
+        sx_menu_add(m, t, menu_do, (void *) MA_NEW_IN);
+    }
+    if (!sx_menu_count(m)) {            /* a row inside one at the bottom: nothing to do with it */
+        sx_menu_free(m);
+        return;
+    }
     sx_menu_on_done(m, menu_done, NULL);
     sx_menu_popup_at_pointer(m, 1);
 }
@@ -503,6 +529,8 @@ static void on_menu(SxWidget *w, void *data)
 static void on_new_button(SxWidget *w, void *data)
 {
     (void) w; (void) data;
+    M.new_inside = 0;
+    M.mt = M.tree;
     M.menu_row = sx_tree_selected(M.tree);
     ask_new();
 }
@@ -561,6 +589,64 @@ static void tree_from_old(void)
     }
 }
 
+/* "[Games]" in a category's list: the category inside it, by its index (-1 none); its name to nm */
+static int sub_of(const Conf *c, const char *id, char *nm, size_t n)
+{
+    size_t l = strlen(id);
+    if (l < 3 || id[0] != '[' || id[l - 1] != ']' || l - 2 >= n)
+        return -1;
+    memcpy(nm, id + 1, l - 2);
+    nm[l - 2] = 0;
+    for (int k = 0; k < c->n_cats; k++)
+        if (!strcmp(c->cats[k].name, nm))
+            return k;
+    return -1;
+}
+
+static int cat_inside(const Conf *c, int k)     /* listed in another category */
+{
+    char nm[256];
+    for (int j = 0; j < c->n_cats; j++)
+        for (int i = 0; j != k && i < c->cats[j].n; i++)
+            if (sub_of(c, c->cats[j].ids[i], nm, sizeof nm) == k)
+                return 1;
+    return 0;
+}
+
+/* a subcategory's own categories, however deep: none is shown, their programs go into it (into) */
+static void flatten(const Conf *c, int j, int into, int *home)
+{
+    char nm[256];
+    for (int i = 0; i < c->cats[j].n; i++) {
+        int m = sub_of(c, c->cats[j].ids[i], nm, sizeof nm);
+        if (m >= 0 && home[m] == -2) {
+            home[m] = into;
+            flatten(c, m, into, home);
+        }
+    }
+}
+
+/* where each category goes, as slynxnav shows it: -1 the top level, else the one it's in. Two levels,
+ * never more: one deeper (written by hand) isn't shown, its programs go into the subcategory above,
+ * and Apply writes them there. One in a circle comes to the top, nothing is lost */
+static void cat_homes(const Conf *c, int *home)
+{
+    char nm[256];
+    for (int k = 0; k < c->n_cats; k++)
+        home[k] = cat_inside(c, k) ? -2 : -1;
+    for (int k = 0; k < c->n_cats; k++)
+        for (int i = 0; home[k] == -1 && !cat_inside(c, k) && i < c->cats[k].n; i++) {
+            int j = sub_of(c, c->cats[k].ids[i], nm, sizeof nm);
+            if (j >= 0 && home[j] == -2) {
+                home[j] = k;
+                flatten(c, j, j, home);
+            }
+        }
+    for (int k = 0; k < c->n_cats; k++)
+        if (home[k] == -2)
+            home[k] = -1;
+}
+
 static void fill_tree(void)
 {
     Conf *c = &M.conf;
@@ -574,38 +660,61 @@ static void fill_tree(void)
         if (a && sx_tree_find(M.tree, a) < 0)
             sx_tree_add_item(M.tree, -1, a->name, a);
     }
+    int *home = calloc((size_t) c->n_cats + 1, sizeof *home);
+    if (!home)
+        return;
+    cat_homes(c, home);
     for (int k = 0; k < c->n_cats; k++) {
+        if (home[k] >= 0)
+            continue;
         int g = sx_tree_add_group(M.tree, c->cats[k].name, NULL);
         for (int i = 0; i < c->cats[k].n; i++) {
+            char nm[256];
+            int j = sub_of(c, c->cats[k].ids[i], nm, sizeof nm);
+            if (j >= 0) {                       /* a category inside: its own line, its programs */
+                if (home[j] != k)
+                    continue;
+                int sg = sx_tree_add_subgroup(M.tree, g, nm, NULL, 0);
+                for (int m = -1; m < c->n_cats; m++) {      /* its own, then those deeper than it */
+                    int from = m < 0 ? j : m;
+                    if (m >= 0 && home[m] != j)
+                        continue;
+                    for (int p = 0; p < c->cats[from].n; p++) {
+                        SxProgram *a = app_by_id(c->cats[from].ids[p]);
+                        if (a && sx_tree_find(M.tree, a) < 0)
+                            sx_tree_add_item(M.tree, sg, a->name, a);
+                    }
+                }
+                continue;
+            }
             SxProgram *a = app_by_id(c->cats[k].ids[i]);
             if (a && sx_tree_find(M.tree, a) < 0)
                 sx_tree_add_item(M.tree, g, a->name, a);
         }
     }
+    free(home);
 }
 
-/* the menu's bottom: its rows of their own, then the two flyouts with theirs (open), as nav.conf
- * has them. An item is its number + 1; a flyout's data is its key, an item's home its flyout's */
-static const char TOOLS_KEY[] = "tools", SESSION_KEY[] = "session";
-
-static void bottom_add(int group, int b)
-{
-    int row = sx_tree_add_item(M.bottom, group, _(NAV_BOTTOM_LABEL[b]), (void *) (intptr_t) (b + 1));
-    sx_tree_set_home(M.bottom, row, (void *) (b < BOTTOM_SESSION ? TOOLS_KEY : SESSION_KEY));
-}
-
+/* the menu's bottom as nav.conf has it: its rows and categories (open); a row's data is its number + 1 */
 static void fill_bottom(void)
 {
     const Conf *c = &M.conf;
     sx_tree_clear(M.bottom);
-    for (int i = 0; i < c->n_loose; i++)
-        bottom_add(-1, c->loose[i]);
-    int g = sx_tree_insert_group(M.bottom, -1, _("Tools"), (void *) TOOLS_KEY);
-    for (int i = 0; i < c->n_tools; i++)
-        bottom_add(g, c->in_tools[i]);
-    g = sx_tree_insert_group(M.bottom, -1, _("Session"), (void *) SESSION_KEY);
-    for (int i = 0; i < c->n_session; i++)
-        bottom_add(g, c->in_session[i]);
+    int g = -1, sg = -1;                /* the category open at depth 0, and the one inside it */
+    for (int i = 0; i < c->n_bottom; i++) {
+        const NavRow *b = &c->bottom[i];
+        if (b->key < 0 && b->depth == 0) {
+            g = sx_tree_insert_group(M.bottom, -1, b->name, NULL);
+            sg = -1;
+        } else if (b->key < 0) {
+            sg = g >= 0 ? sx_tree_add_subgroup(M.bottom, g, b->name, NULL, 1) : -1;
+        } else {
+            int into = b->depth == 0 ? -1 : b->depth == 2 && sg >= 0 ? sg : g;
+            if (b->depth == 1)
+                sg = -1;
+            sx_tree_add_item(M.bottom, into, _(NAV_BOTTOM_LABEL[b->key]), (void *) (intptr_t) (b->key + 1));
+        }
+    }
 }
 
 static void load(SysForm *f)
@@ -666,17 +775,19 @@ static void build(SysForm *f)
     sx_widget_on_change(M.newcat, on_new_button, NULL);
     form_line_left(f, &M.newcat, 1);
     M.tree = sx_tree_new(win);
+    sx_tree_nested(M.tree, 1);
     sx_widget_on_change(M.tree, on_tree, NULL);
     sx_tree_on_menu(M.tree, on_menu, NULL);
     sx_tree_set_fixed(M.tree, "slynxsys", NULL);
     form_fill(f, M.tree, 400, 60);
-    /* under a line, the menu's bottom: Tools and Session, their rows dragged out to stand on their
-     * own or back in; nothing taken out, no other rows in (locked) */
+    /* under a line, the menu's bottom: its rows and categories as above; a row is never taken out */
     form_wide(f, sx_rule_new(win));
     M.bottom = sx_tree_new(win);
-    sx_tree_locked(M.bottom, 1);
+    sx_tree_nested(M.bottom, 1);
+    sx_tree_keep_items(M.bottom, 1);
     sx_widget_on_change(M.bottom, on_bottom, NULL);
-    form_tall(f, M.bottom, 12 * 28 + 10);   /* its twelve rows, always all there */
+    sx_tree_on_menu(M.bottom, on_menu, NULL);
+    form_tall(f, M.bottom, 14 * 28 + 10);   /* its rows and a few categories */
 }
 
 static void free_list(char **v, int n)
@@ -701,19 +812,49 @@ static int apply(SysForm *f, char *msg, int len)
     c->top = calloc((size_t) n + 1, sizeof *c->top);
     c->cats = calloc((size_t) n + 1, sizeof *c->cats);
     c->n_top = c->n_cats = 0;
+    int outer = -1, inner = -1;         /* the category a row is in, and the one inside that */
     for (int r = 0; r < n; r++) {
+        int d = sx_tree_depth(M.tree, r);
         if (sx_tree_is_group(M.tree, r)) {
-            NavCat *k = &c->cats[c->n_cats++];
+            NavCat *k = &c->cats[c->n_cats];
             k->name = strdup(sx_tree_label(M.tree, r));
             k->ids = calloc((size_t) sx_tree_group_size(M.tree, r) + 1, sizeof *k->ids);
             k->n = 0;
+            if (d == 0 || outer < 0) {
+                outer = c->n_cats;
+                inner = -1;
+            } else {                        /* inside: its place in the outer one, "[its name]" */
+                char ref[80];
+                snprintf(ref, sizeof ref, "[%s]", k->name);
+                c->cats[outer].ids[c->cats[outer].n++] = strdup(ref);
+                inner = c->n_cats;
+            }
+            c->n_cats++;
         } else {
             const char *id = ((SxProgram *) sx_tree_data(M.tree, r))->id;
-            if (sx_tree_depth(M.tree, r) == 0 || !c->n_cats)
+            int into = d == 0 ? -1 : d == 2 && inner >= 0 ? inner : outer;
+            if (d == 1)
+                inner = -1;
+            if (into < 0)
                 c->top[c->n_top++] = strdup(id);
             else
-                c->cats[c->n_cats - 1].ids[c->cats[c->n_cats - 1].n++] = strdup(id);
+                c->cats[into].ids[c->cats[into].n++] = strdup(id);
         }
+    }
+    for (int k = 0; k < c->n_cats; k++) {  /* an empty one inside: out of its outer one's list */
+        if (c->cats[k].n)
+            continue;
+        char ref[80];
+        snprintf(ref, sizeof ref, "[%s]", c->cats[k].name);
+        for (int j = 0; j < c->n_cats; j++)
+            for (int i = 0; i < c->cats[j].n; i++)
+                if (!strcmp(c->cats[j].ids[i], ref)) {
+                    free(c->cats[j].ids[i]);
+                    memmove(&c->cats[j].ids[i], &c->cats[j].ids[i + 1],
+                            (size_t) (c->cats[j].n - i - 1) * sizeof *c->cats[j].ids);
+                    c->cats[j].n--;
+                    i--;
+                }
     }
     int kept = 0;                       /* a category still empty isn't saved */
     for (int k = 0; k < c->n_cats; k++) {
@@ -725,7 +866,7 @@ static int apply(SysForm *f, char *msg, int len)
     c->n_cats = kept;
     c->has_layout = 1;
     for (int i = c->n_icon - 1; i >= 0; i--) {   /* a category that's gone: its icon too */
-        int there = 0;
+        int there = sx_tree_find_group(M.bottom, c->icon_cat[i]) >= 0;
         for (int k = 0; k < c->n_cats && !there; k++)
             there = !strcmp(c->cats[k].name, c->icon_cat[i]);
         if (!there)
@@ -742,18 +883,23 @@ static int apply(SysForm *f, char *msg, int len)
             c->shown[c->n_shown++] = strdup(((SxProgram *) sx_tree_data(M.tree, r))->id);
     for (c->n_pinned = 0; c->n_pinned < c->n_top; c->n_pinned++)
         c->pinned[c->n_pinned] = strdup(c->top[c->n_pinned]);
-    c->n_loose = c->n_tools = c->n_session = 0;  /* the bottom as it stands under the line */
-    int *into = c->loose, *nn = &c->n_loose;
-    for (int r = 0; r < sx_tree_count(M.bottom); r++) {
-        void *d = sx_tree_data(M.bottom, r);
-        if (sx_tree_is_group(M.bottom, r)) {
-            int t = d == (void *) TOOLS_KEY;
-            into = t ? c->in_tools : c->in_session;
-            nn = t ? &c->n_tools : &c->n_session;
-        } else if (sx_tree_depth(M.bottom, r) == 0) {
-            c->loose[c->n_loose++] = (int) (intptr_t) d - 1;
-        } else {
-            into[(*nn)++] = (int) (intptr_t) d - 1;
+    for (int i = 0; i < c->n_bottom; i++)  /* the bottom as it stands under the line; an empty category goes */
+        free(c->bottom[i].name);
+    c->n_bottom = 0;
+    int nb = sx_tree_count(M.bottom);
+    NavRow *rows = calloc((size_t) nb + 1, sizeof *rows);
+    if (rows) {
+        free(c->bottom);
+        c->bottom = rows;
+        for (int r = 0; r < nb; r++) {
+            int d = sx_tree_depth(M.bottom, r);
+            if (sx_tree_is_group(M.bottom, r)) {
+                if (r + 1 >= nb || sx_tree_depth(M.bottom, r + 1) <= d)
+                    continue;
+                rows[c->n_bottom++] = (NavRow) { d, -1, strdup(sx_tree_label(M.bottom, r)) };
+            } else {
+                rows[c->n_bottom++] = (NavRow) { d, (int) (intptr_t) sx_tree_data(M.bottom, r) - 1, NULL };
+            }
         }
     }
     int ok = conf_save(c);

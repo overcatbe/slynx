@@ -19,17 +19,24 @@ typedef struct {
     int n;
 } NavCat;
 
+/* a row of the menu's bottom, in the order shown: one of NAV_BOTTOM_KEY, or a category (key -1, its name); depth 0
+ * on its own, 1 in the category above it, 2 in the one inside that */
+typedef struct {
+    int depth, key;
+    char *name;
+} NavRow;
+
 typedef struct {
     char **shown;           /* desktop ids you use */
     char **pinned;          /* on top, in this order */
     int n_shown, n_pinned;
     char *cmd[N_ACTIONS];   /* "auto" or a command */
     int show[N_ACTIONS];
-    /* the menu's bottom, under a line: rows of their own (loose), then the Tools and Session
-     * flyouts with theirs, each in order; every one is always somewhere (none taken out).
-     * [menu] loose= / tools= / session=, the keys of NAV_BOTTOM_KEY */
-    int loose[N_BOTTOM], in_tools[N_BOTTOM], in_session[N_BOTTOM];
-    int n_loose, n_tools, n_session;
+    /* the menu's bottom, under a line: its rows and categories (Tools, Session, yours, one inside another), each row
+     * always somewhere (none taken out). [menu] bottom= (in order: keys of NAV_BOTTOM_KEY, "[a category]") and a
+     * bottom-category= line for each (its name, then the same); older loose= / tools= / session= are read too */
+    NavRow *bottom;
+    int n_bottom;
     char **cat_id, **cat_name;  /* your own category for a program: [categories] firefox.desktop=Web */
     int n_cat;
     /* the menu as you sorted it (slynxsys): when there, it's the whole menu and

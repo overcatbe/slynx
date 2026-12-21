@@ -22,7 +22,8 @@
  *     sd-server          the program (else PATH, else where it's usually built)
  *     image-models       the folder (else images in the chat models folder, else ~/models/images)
  *   The text encoder runs on the CPU (--backend te=cpu: it fits beside the picture model on small
- *   GPUs too), the LoRA folder goes along, face fix when adetailer/face_yolov8n.safetensors is there.
+ *   GPUs too), the LoRA folder goes along. Z-Image & Qwen-Image paint through a DGL script (below): small
+ *   faces painted again when adetailer/face_yolov8n.safetensors is there. FLUX.2 the plain way, no faces.
  *   What's found is kept 30 s: a USB drive isn't read every time the tools are.
  *
  *   Voice: Fish Audio S2 Pro through llama-server, one tool per s2-pro-*.gguf that has its
@@ -43,6 +44,7 @@
 #include "llama.h"
 #include "slynx.h"
 #include <dirent.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -237,6 +239,146 @@ static int listen_tools(Tool *t, int max)
     return n;
 }
 
+/* ---- the servers: their version (commit) & what they were built for ----
+ * The version: what the program says (--version: "commit 6e8dc5d"), else its source tree's commit (a build
+ * in <tree>/build/bin, as the Handbook builds it). Older than the tested one: only known in that tree (git).
+ * Built for: its tree's build/CMakeCache.txt (SD_/GGML_ CUDA, VULKAN, HIP), else the libraries it's linked
+ * to. Read once per program file (again when it changed). */
+static void tree_of(const char *program, char *out, size_t n)
+{
+    const char *b = strstr(program, "/build/bin/");
+    *out = 0;
+    if (b && !strchr(b + 11, '/'))
+        snprintf(out, n, "%.*s", (int) (b - program), program);
+}
+
+static void commit_said(const char *program, char *out, size_t n)
+{
+    char *argv[] = { "timeout", "10", (char *) program, "--version", NULL }, *said = NULL;
+    *out = 0;
+    sx_run(argv, NULL, NULL, SX_RUN_QUIET, &said);
+    const char *c = said ? strstr(said, "commit ") : NULL;
+    if (c)
+        snprintf(out, n, "%.*s", (int) strspn(c + 7, "0123456789abcdef"), c + 7);
+    sx_run_free(said);
+}
+
+static int git_in(const char *tree, char *const *args, char **out)
+{
+    char *argv[12] = { "git", "-C", (char *) tree };
+    int k = 3;
+    for (int i = 0; args[i] && k < 11; i++)
+        argv[k++] = args[i];
+    argv[k] = NULL;
+    return sx_run(argv, NULL, NULL, SX_RUN_QUIET, out);
+}
+
+static void built_for(const char *program, const char *tree, char *out, size_t n)
+{
+    char cache[1300], line[400];
+    int any = 0, dl = 0;
+    *out = 0;
+    FILE *f = *tree && sx_fits(cache, "%s/build/CMakeCache.txt", tree) ? fopen(cache, "re") : NULL;
+    if (f) {
+        static const char *const FLAG[][2] = { { "CUDA", "CUDA" }, { "VULKAN", "Vulkan" }, { "HIPBLAS", "ROCm" }, { "HIP", "ROCm" } };
+        while (fgets(line, sizeof line, f)) {
+            const char *v = strstr(line, ":BOOL=ON");
+            if (!v || (strncmp(line, "SD_", 3) && strncmp(line, "GGML_", 5)))
+                continue;
+            const char *name = line + (line[0] == 'S' ? 3 : 5);
+            if (!strncmp(name, "BACKEND_DL:", 11))
+                dl = 1;
+            for (size_t i = 0; i < sizeof FLAG / sizeof FLAG[0]; i++)
+                if (!strncmp(name, FLAG[i][0], strlen(FLAG[i][0])) && name[strlen(FLAG[i][0])] == ':' &&
+                    !strstr(out, FLAG[i][1])) {
+                    size_t l = strlen(out);
+                    snprintf(out + l, n - l, "%s%s", l ? ", " : "", FLAG[i][1]);
+                    any = 1;
+                }
+        }
+        fclose(f);
+        if (!any && !dl)
+            snprintf(out, n, "CPU");
+        return;
+    }
+    char *argv[] = { "ldd", (char *) program, NULL }, *libs = NULL;    /* no build folder: what it's linked to */
+    if (sx_run(argv, NULL, NULL, SX_RUN_QUIET, &libs) == 0 && libs)
+        snprintf(out, n, "%s", strstr(libs, "libcuda") ? "CUDA" : strstr(libs, "libvulkan") ? "Vulkan" :
+                               strstr(libs, "libamdhip") ? "ROCm" : "");
+    sx_run_free(libs);
+}
+
+int ai_server_line(const char *program, const char *name, const char *tested, int needs_tested, char *out, size_t n)
+{
+    char built[40];
+    int r = ai_server_parts(program, name, tested, needs_tested, out, n, built, sizeof built);
+    size_t l = strlen(out);
+    if (!strcmp(built, "CPU"))
+        /* TRANSLATORS: after an AI server's version, in red: it was built without CUDA or Vulkan */
+        snprintf(out + l, n - l, _(" · built without a graphics card: much slower, see the Handbook (The graphics card)"));
+    else if (*built)
+        snprintf(out + l, n - l, "%s%s", l ? " · " : "", built);
+    if (!*out && *built)
+        snprintf(out, n, "%s", built);
+    return r;
+}
+
+int ai_server_parts(const char *program, const char *name, const char *tested, int needs_tested, char *out, size_t n,
+                    char *built_out, size_t bn)
+{
+    static struct { char path[PATH_MAX], commit[48], built[40]; time_t mtime; off_t size; int older; } K[6];
+    char real[PATH_MAX];
+    struct stat st;
+    *out = 0;
+    if (!program || !*program || !realpath(program, real) || stat(real, &st) != 0)
+        return 0;
+    int k = 0;
+    while (k < 6 && *K[k].path && strcmp(K[k].path, real))
+        k++;
+    if (k == 6)
+        k = 0;
+    if (strcmp(K[k].path, real) || K[k].mtime != st.st_mtime || K[k].size != st.st_size) {
+        char tree[PATH_MAX], git[PATH_MAX];
+        memset(&K[k], 0, sizeof K[k]);
+        snprintf(K[k].path, sizeof K[k].path, "%s", real);
+        K[k].mtime = st.st_mtime, K[k].size = st.st_size;
+        tree_of(real, tree, sizeof tree);
+        int has_git = *tree && sx_fits(git, "%s/.git", tree) && access(git, F_OK) == 0;
+        commit_said(real, K[k].commit, sizeof K[k].commit);
+        if (!*K[k].commit && has_git) {
+            char *head[] = { "rev-parse", "--short", "HEAD", NULL }, *o = NULL;
+            if (git_in(tree, head, &o) == 0 && o)
+                snprintf(K[k].commit, sizeof K[k].commit, "%.*s", (int) strspn(o, "0123456789abcdef"), o);
+            sx_run_free(o);
+        }
+        size_t cl = strlen(K[k].commit), tl = strlen(tested);
+        if (has_git && cl && strncmp(K[k].commit, tested, cl < tl ? cl : tl)) {
+            char *anc[] = { "merge-base", "--is-ancestor", K[k].commit, (char *) tested, NULL };
+            K[k].older = git_in(tree, anc, NULL) == 0;      /* it comes before the tested one */
+        }
+        built_for(real, tree, K[k].built, sizeof K[k].built);
+    }
+    const char *c = K[k].commit, *b = K[k].built;
+    size_t cl = strlen(c), tl = strlen(tested);
+    snprintf(built_out, bn, "%s", b);
+    if (!cl && !*b)
+        return 0;
+    int red = !strcmp(b, "CPU");
+    if (!cl)
+        *out = 0;
+    else if (!strncmp(c, tested, cl < tl ? cl : tl))
+        /* TRANSLATORS: an AI server's version under its field: "stable-diffusion.cpp 6e8dc5d, as tested" */
+        snprintf(out, n, _("%s %s, as tested"), name, c);
+    else if (K[k].older && needs_tested) {
+        /* TRANSLATORS: in red: the program, its commit, the commit slynx was tested with */
+        snprintf(out, n, _("%s %s is too old for this slynx · tested with %s · the Handbook shows how to update"), name, c,
+                 tested);
+        red = 1;
+    } else
+        snprintf(out, n, _("%s %s · tested with %s"), name, c, tested);
+    return red ? 2 : 1;
+}
+
 /* ---- Pictures: sd-server ---- */
 int pictures_found_server(char *out, size_t n)
 {
@@ -387,18 +529,20 @@ typedef struct {
     const char *vae_exact;
     const char *llm[4];             /* the text encoder: one of these */
     const char *opts;
+    const char *dgl;                /* its script in data/dgl (faces painted again), NULL: painted the plain way */
 } Recipe;
 
 static const Recipe RECIPES[] = {
     { "Z-Image", { "z_image", "z-image", "zimage" }, { "z_image", "z-image", NULL }, "ae.safetensors",
-      { "qwen3-4b", "qwen3_4b", NULL }, "--cfg-scale 1.0 --steps 8" },
+      { "qwen3-4b", "qwen3_4b", NULL }, "--cfg-scale 1.0 --steps 8", "z-image.dgl" },
     /* Turbo before its big brother: 8 steps, with the noise levels it was trained on */
     { "Qwen-Image", { "qwen-image-2.1-turbo", "qwen_image_2.1_turbo", NULL }, { "qwen_image", "qwen-image", NULL }, NULL,
-      { "qwen3vl", "qwen3-vl", NULL }, "--cfg-scale 1.0 --sampling-method euler --steps 8 --sigmas qwen-image-2.1-turbo" },
+      { "qwen3vl", "qwen3-vl", NULL }, "--cfg-scale 1.0 --sampling-method euler --steps 8 --sigmas qwen-image-2.1-turbo",
+      "qwen-image-turbo.dgl" },
     { "Qwen-Image", { "qwen_image", "qwen-image", NULL }, { "qwen_image", "qwen-image", NULL }, NULL,
-      { "qwen3vl", "qwen3-vl", "qwen2.5-vl", "qwen2_5_vl" }, "--cfg-scale 6.0 --sampling-method euler --steps 40" },
+      { "qwen3vl", "qwen3-vl", "qwen2.5-vl", "qwen2_5_vl" }, "--cfg-scale 6.0 --sampling-method euler --steps 40", "qwen-image.dgl" },
     { "FLUX.2", { "flux2", "flux.2", "flux-2" }, { "flux2", "flux.2", "flux-2" }, NULL,
-      { "mistral-small", "mistral_small", NULL }, "--cfg-scale 1.0 --sampling-method euler --steps 28" },
+      { "mistral-small", "mistral_small", NULL }, "--cfg-scale 1.0 --sampling-method euler --steps 28", NULL },
 };
 
 static int any_of(const char *name, const char *const *parts, int n)
@@ -435,6 +579,156 @@ static int fits_llm(const Recipe *r, const char *name)
     return any_of(name, r->llm, 4);
 }
 
+/* ---- Pictures: the DGL script ----
+ * sd-server paints Z-Image & Qwen-Image through a script (data/dgl): the picture, then small faces painted
+ * again. slynxsys fills in this machine's files and writes it into ~/.cache/slynx/dgl/<id>/slynx.dgl, the
+ * server's --dgl-dir; slynxart & AIcoveSX fetch it from the server (on any machine) and fill in the
+ * picture's numbers (art/paint.c). A file whose path can't stand in a DGL string: no script */
+static int dgl_safe(const char *s)
+{
+    for (; s && *s; s++)
+        if (*s == '"' || *s == '\\' || (unsigned char) *s < 0x20)
+            return 0;
+    return 1;
+}
+
+static char *read_all(const char *path)
+{
+    FILE *f = fopen(path, "re");
+    if (!f)
+        return NULL;
+    char *buf = NULL, chunk[4096];
+    size_t len = 0, k;
+    while ((k = fread(chunk, 1, sizeof chunk, f)) > 0) {
+        char *b = realloc(buf, len + k + 1);
+        if (!b) {
+            free(buf);
+            fclose(f);
+            return NULL;
+        }
+        buf = b;
+        memcpy(buf + len, chunk, k);
+        len += k;
+    }
+    fclose(f);
+    if (!buf)
+        buf = calloc(1, 1);
+    else
+        buf[len] = 0;
+    return buf;
+}
+
+char *dgl_fill(const char *s, const char *const *keys, const char *const *vals, int n)
+{
+    size_t cap = strlen(s) + 1, len = 0;
+    for (int i = 0; i < n; i++)
+        cap += strlen(vals[i]) * 4;     /* each key a few times at most */
+    char *out = malloc(cap);
+    if (!out)
+        return NULL;
+    while (*s) {
+        const char *end = *s == '@' ? strchr(s + 1, '@') : NULL;
+        int hit = -1;
+        for (int i = 0; end && i < n && hit < 0; i++)
+            if ((size_t) (end - s - 1) == strlen(keys[i]) && !strncmp(s + 1, keys[i], strlen(keys[i])))
+                hit = i;
+        const char *put = hit >= 0 ? vals[hit] : s;
+        size_t pl = hit >= 0 ? strlen(put) : 1;
+        if (len + pl + 1 > cap) {
+            char *b = realloc(out, cap = (len + pl + 1) * 2);
+            if (!b) {
+                free(out);
+                return NULL;
+            }
+            out = b;
+        }
+        memcpy(out + len, put, pl);
+        len += pl;
+        s = hit >= 0 ? end + 1 : s + 1;
+    }
+    out[len] = 0;
+    return out;
+}
+
+/* the script for this model into dir (its --dgl-dir); 1 it's there */
+static int write_dgl(const char *script, const char *id, const char *model, const char *vae, const char *llm,
+                     const char *face, char *dir, size_t dn)
+{
+    char tpl[600], loras[1024], base[1024], path[1400], tmp[1500];
+    tools_loras_dir(loras, sizeof loras);
+    expand("~/.cache/slynx/dgl", base, sizeof base);
+    if (!sx_fits(tpl, SLYNX_DATADIR "/dgl/%s", script) || !sx_fitsn(dir, dn, "%s/%s", base, id) ||
+        !sx_fits(path, "%s/" PICTURES_DGL, dir) || !sx_fits(tmp, "%s.new", path) || !dgl_safe(model) ||
+        !dgl_safe(vae) || !dgl_safe(llm) || !dgl_safe(face) || !dgl_safe(loras))
+        return 0;
+    char *t = read_all(tpl);
+    if (!t)
+        return 0;
+    const char *keys[] = { "MODEL", "TEXT", "VAE", "FACE", "LORA_DIR" };
+    const char *vals[] = { model, llm, vae, face ? face : "", loras };
+    char *s = dgl_fill(t, keys, vals, 5), *old = read_all(path);
+    free(t);
+    int ok = s != NULL;
+    if (ok && !(old && !strcmp(old, s))) {      /* written only when it changed */
+        FILE *f = sx_mkdirs(dir, 0755) == 0 ? fopen(tmp, "we") : NULL;
+        ok = f && fputs(s, f) >= 0;
+        if (f && fclose(f) != 0)
+            ok = 0;
+        ok = ok && rename(tmp, path) == 0;
+        if (!ok)
+            unlink(tmp);
+    }
+    free(s);
+    free(old);
+    return ok;
+}
+
+int dgl_faces(const Tool *t)
+{
+    char base[1024], p[1400];
+    if (!t || *t->remote || !*t->id || strchr(t->id, '/'))
+        return -1;
+    expand("~/.cache/slynx/dgl", base, sizeof base);
+    char *s = sx_fits(p, "%s/%s/" PICTURES_DGL, base, t->id) ? read_all(p) : NULL;
+    int r = !s ? -1 : !strstr(s, "face_path = \"\"");
+    free(s);
+    return r;
+}
+
+/* --model-dir for each folder the server reads models from (one inside another: the outer one does) */
+static int model_dirs(const char *const *files, int n, char *out, size_t on)
+{
+    char dirs[4][1024];
+    int nd = 0;
+    *out = 0;
+    for (int i = 0; i < n; i++) {
+        if (!files[i] || !strrchr(files[i], '/'))
+            continue;
+        char d[1024];
+        if (!sx_fitsn(d, sizeof d, "%.*s", (int) (strrchr(files[i], '/') - files[i]), files[i]))
+            return 0;
+        int known = 0;
+        for (int k = 0; k < nd && !known; k++) {
+            size_t kl = strlen(dirs[k]), dl = strlen(d);
+            if (!strcmp(dirs[k], d) || (dl > kl && !strncmp(d, dirs[k], kl) && d[kl] == '/'))
+                known = 1;
+            else if (kl > dl && !strncmp(dirs[k], d, dl) && dirs[k][dl] == '/') {
+                snprintf(dirs[k], sizeof dirs[k], "%s", d);        /* the outer one instead */
+                known = 1;
+            }
+        }
+        if (!known && nd < 4)
+            snprintf(dirs[nd++], sizeof dirs[0], "%s", d);
+    }
+    for (int k = 0; k < nd; k++) {
+        char q[2200];
+        size_t l = strlen(out);
+        if (!quoted(q, sizeof q, dirs[k]) || !sx_fitsn(out + l, on - l, " --model-dir %s", q))
+            return 0;
+    }
+    return 1;
+}
+
 static int pictures_tools(Tool *t, int max)
 {
     char server[1024];
@@ -462,17 +756,21 @@ static int pictures_tools(Tool *t, int max)
             continue;                   /* not all three: not listed */
         Tool *x = &t[n];
         memset(x, 0, sizeof *x);
-        char stem[200], qs[2200], qm[2200], qv[2200], ql[2200], qf[2200] = "";
+        char stem[200], qs[2200], qm[2200], qv[2200], ql[2200], qd[2200], dir[1100], dirs[1100] = "", dgl[1200] = "";
         snprintf(stem, sizeof stem, "%s", name);
         *strrchr(stem, '.') = 0;
         if (!sx_fitsn(x->id, sizeof x->id, "pictures-slynx-%s", stem) || !quoted(qs, sizeof qs, server) ||
-            !quoted(qm, sizeof qm, f->path[i]) || !quoted(qv, sizeof qv, vae) || !quoted(ql, sizeof ql, llm) ||
-            (face && r == &RECIPES[0] && !quoted(qf, sizeof qf, face)))
+            !quoted(qm, sizeof qm, f->path[i]) || !quoted(qv, sizeof qv, vae) || !quoted(ql, sizeof ql, llm))
             continue;
+        const char *files[] = { f->path[i], vae, llm, face };
+        if (r->dgl && write_dgl(r->dgl, x->id, f->path[i], vae, llm, face, dir, sizeof dir) &&
+            quoted(qd, sizeof qd, dir) && model_dirs(files, 4, dirs, sizeof dirs))
+            if (!sx_fitsn(dgl, sizeof dgl, " --dgl-dir %s%s", qd, dirs))
+                *dgl = 0;               /* too long: painted the plain way */
         if (!sx_fitsn(x->start, sizeof x->start,
                       "exec %s --backend te=cpu --listen-ip 127.0.0.1 --listen-port %d --diffusion-model %s --vae %s "
-                      "--llm %s --lora-model-dir \"$SLYNX_LORAS\"%s%s %s -s -1",
-                      qs, PICTURES_PORT, qm, qv, ql, *qf ? " --ad-model " : "", qf, r->opts))
+                      "--llm %s --lora-model-dir \"$SLYNX_LORAS\"%s %s -s -1",
+                      qs, PICTURES_PORT, qm, qv, ql, dgl, r->opts))
             continue;
         snprintf(x->title, sizeof x->title, "%s (%.100s)", r->name, stem);
         /* TRANSLATORS: a picture model's description: built by slynxsys from AI → Pictures */

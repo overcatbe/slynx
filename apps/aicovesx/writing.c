@@ -388,6 +388,88 @@ int wr_read(const char *id, WrProject *p)
     return 0;
 }
 
+/* the "cast: c001.md | Name (other, names), Name" line of a chapter: its length, where its names start */
+static const char *cast_line(const WrProject *p, const char *file, size_t *len, const char **names)
+{
+    for (const char *l = p->cast; l && *l;) {
+        size_t n = strcspn(l, "\n");
+        const char *colon = memchr(l, ':', n), *bar = colon ? memchr(colon, '|', n - (size_t) (colon - l)) : NULL;
+        if (bar) {
+            char *f = strndup(colon + 1, (size_t) (bar - colon - 1));
+            char *fs = f ? stripped(f) : NULL;
+            int it = fs && !strcmp(fs, file);
+            free(f);
+            free(fs);
+            if (it) {
+                *len = n;
+                *names = bar + 1;
+                return l;
+            }
+        }
+        l += n + (l[n] == '\n');
+    }
+    return NULL;
+}
+
+char *wr_cast(const WrProject *p, const char *file)
+{
+    size_t n;
+    const char *names, *l = cast_line(p, file, &n, &names);
+    if (!l)
+        return NULL;
+    const char *end = l + n;
+    Buf b = { 0 }, one = { 0 };
+    int deep = 0;
+    for (const char *s = names;; s++) {
+        if (s + 1 < end && *s == '\\') {   /* \, and \\: the label's own (wr_set_cast) */
+            buf_add(&one, ++s, 1);
+            continue;
+        }
+        if (s < end) {                  /* a comma in brackets is the label's own too (written before \,) */
+            deep += *s == '(' ? 1 : *s == ')' && deep ? -1 : 0;
+            if (*s != ',' || deep) {
+                buf_add(&one, s, 1);
+                continue;
+            }
+        }
+        char *t = one.s ? stripped(one.s) : NULL;
+        if (t && *t)
+            buf_putf(&b, "%s\n", t);
+        free(t);
+        free(one.s);
+        one = (Buf) { 0 };
+        if (s >= end)
+            break;
+    }
+    return b.s;
+}
+
+void wr_set_cast(WrProject *p, const char *file, const char *labels)
+{
+    size_t n;
+    const char *names, *l = cast_line(p, file, &n, &names);
+    Buf b = { 0 };
+    if (l)                              /* the others, as they are */
+        buf_add(&b, p->cast, (size_t) (l - p->cast));
+    const char *rest = l ? l + n + (l[n] == '\n') : p->cast;
+    if (rest && *rest)
+        buf_putf(&b, "%s%s", rest, rest[strlen(rest) - 1] == '\n' ? "" : "\n");
+    if (*labels) {
+        buf_putf(&b, "cast: %s | ", file);
+        for (const char *s = labels; *s;) {
+            size_t k = strcspn(s, "\n");
+            if (s != labels)
+                buf_putf(&b, ", ");
+            for (size_t i = 0; i < k; i++)      /* a comma in a label stays its own (wr_cast) */
+                buf_putf(&b, "%s%c", s[i] == ',' || s[i] == '\\' ? "\\" : "", s[i]);
+            s += k + (s[k] == '\n');
+        }
+        buf_putf(&b, "\n");
+    }
+    free(p->cast);
+    p->cast = b.s;
+}
+
 int wr_write(const WrProject *p)
 {
     char cd[1300], path[1300];

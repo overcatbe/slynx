@@ -9,6 +9,7 @@
 #include <stdio.h>
 
 #define PAINT_LORAS 6
+enum { PAINT_FACES_OFF, PAINT_FACES_GENTLE, PAINT_FACES_NORMAL, PAINT_FACES_STRONG };
 #define PAINT_SHAPES 4
 
 typedef struct {
@@ -22,7 +23,7 @@ typedef struct {
     char model[160];                /* a picture server: a tool's id, "@host", "" as in Defaults */
     char shape[24];                 /* PAINT_SHAPE */
     char steps[16], cfg[16];        /* "" the server's own */
-    int facefix;
+    int facefix;                    /* faces painted again: PAINT_FACES_* (the DGL way only) */
     char style[600];                /* words after every prompt */
     char person[600];               /* what the persona in it looks like ("" none, or it isn't in it) */
     PaintLora lora[PAINT_LORAS];
@@ -63,7 +64,12 @@ void paint_puts_gone(void);         /* what was put into this machine's LoRA fol
 enum { PAINT_PLAIN, PAINT_DIRECT, PAINT_JOB };
 char *paint_request(PaintAsk *a, const Tool *t, const char *addr, const char *home, int way, char *url, size_t un,
                     PaintPut *put, int *n_put);
-int paint_has_facefix(const Tool *t);           /* its server finds faces (--ad-model) */
+/* the DGL way, for a server slynxsys built (Z-Image, Qwen-Image): its script from GET /sdcpp/v1/dgl/script?name=
+ * PICTURES_DGL (json: that answer; NULL when it has none: paint the other way), and the job's request for
+ * POST /sdcpp/v1/dgl/jobs with the picture's numbers filled in, malloc'd (NULL: err says why) */
+char *paint_dgl_script(const char *json);
+char *paint_dgl_request(PaintAsk *a, const Tool *t, const char *script, const char *addr, const char *home,
+                        char *url, size_t un, PaintPut *put, int *n_put, char *err, size_t en);
 /* an option in its start line ("--steps"), "" not there */
 void paint_default(const Tool *t, const char *option, char *out, size_t n);
 

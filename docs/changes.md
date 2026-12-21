@@ -3,6 +3,59 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.5.0
+
+### New
+
+- **Menu: categories inside categories**, one level deep (Games ▸ Emulators). The bottom part too: Tools, Session or
+  your own (random_guy).
+- **millerSX: your own actions** in the right-click menu, for the files they fit, in a terminal or not (SCerovec).
+- **Wallpaper: None, Picture or Slideshow**, for all monitors or per monitor, each with its own strength, colours,
+  interval (random_guy).
+- Screen: after Apply, Keep these settings, otherwise it goes back after 15 seconds.
+- Scale: 1.25×, √2×, 1.75× (emidevices).
+- Num Lock, Caps Lock at login: slynxsys → Input (SCerovec).
+- Every password field says "Caps Lock" while it's on (SCerovec).
+- slynxbar: a Lock keys widget, Caps Lock, Num Lock lit when on (SCerovec).
+- **AIcoveSX, Writing: Review.** A persona reads the chapter and pins notes to the sentences: what's off, why, sometimes a
+  suggestion to take or decline. Check does it without a model, for worn phrases and repetition.
+- AIcoveSX, Writing: Cast, beside the window, always for the chapter open there.
+- **Faces** in slynxart & AIcoveSX: small faces painted again, Off, Gentle, Normal or Strong (Z-Image, Qwen-Image).
+- **slynxsys → AI → Check** (the first tab): each AI server of this machine with what it's built for (Vulkan, CUDA, CPU)
+  & its version; Check servers gives each a small job (an answer with a tool call, a picture, a second of sound, a
+  search), Check models does every model. A failed one in red, with why. The model tabs have the same check as a row
+  icon. Also `slynxsys --ai check [--models | --all]` in a terminal.
+- slynxsys → AI → Chat, Pictures, Listen: each server's version against the one this slynx was tested with, built for
+  Vulkan, CUDA or the processor only; red when it's too old or has no graphics card (SCerovec). slynxart & the Picture
+  window say so when the face detector is missing.
+
+### Changed
+
+- slynx-wm: screens arranged anew, every window moves with its own screen.
+- slynxcontrol: a row per workspace, windows in the order they came; at most 8 a row, the last card counts the rest.
+- The S menu opens above the bar.
+- slynxsys: a language not applied is dropped when you leave its tab; after a language change slynxsys opens anew.
+- slynx's icons: the dim parts are dim (Bluetooth off, no sound, unlit Wi-Fi bars).
+- Pictures: Z-Image & Qwen-Image paint through sd-server's scripts (DGL). Needs stable-diffusion.cpp 6e8dc5d or newer;
+  its old face fix is gone since 22 November 2026.
+- Handbook, AI: the graphics card (Vulkan, or CUDA with NVIDIA's toolkit), the versions this release was tested with
+  (SCerovec).
+
+### Fixed
+
+- slynxmail: a server hanging up during a sync no longer ends slynxmail.
+- millerSX actions: names with quotes or spaces, long paths come through whole.
+- slynxsys → Appearance: Per monitor no longer saves a wallpaper not applied; Save on Edit keeps a slideshow.
+- AIcoveSX, Writing: Talk's Send button no longer shows over the Memory tab.
+- Pictures: when the picture server refuses, its own reason is shown.
+- millerSX: the gallery shows the folder's order (by date newest first, by size …), not always by name. On a network
+  disk only with Thumbnails Always.
+
+### Tested with
+
+- llama.cpp 6790357d (b13209), stable-diffusion.cpp 6e8dc5d, whisper.cpp 1cffd26 (v1.9.6). Pictures need
+  stable-diffusion.cpp 6e8dc5d or newer.
+
 ## 0.4.9
 
 ### New

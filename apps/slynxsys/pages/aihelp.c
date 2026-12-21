@@ -20,6 +20,7 @@
 #include "../tools.h"
 #include "../remote.h"
 #include "../llama.h"
+#include "../aicheck.h"
 #include "../aiservers.h"
 #include <dirent.h>
 #include <stdio.h>
@@ -86,9 +87,11 @@ static struct {
     int n, picked;
     RemoteItem r[REMOTE_MAX];       /* the other machines' of this kind (Settings → Machines) */
     int nr;
-    char text[MAXR][300];
+    char text[MAXR][500];
     const char *rows[MAXR];
-    int act[MAXR][2];           /* what each row's icons do (K_*) */
+    int act[MAXR][3];           /* what each row's icons do (K_*) */
+    int failed[MAXR];           /* its model's last check failed (the row in red) */
+    int check_timer;            /* a check runs: the rows anew every second */
     SxWidget *head, *list, *title, *desc;
     SxWidget *s2_tick, *s2_get, *s2_busy;   /* Voice: S2 Pro */
     SxWidget *lang_note;            /* Listen: "… only listens to English" */
@@ -96,18 +99,18 @@ static struct {
 } P;
 
 /* a row's icons: a tool's ▶ or ■ and its folder (the model's, for the ones slynxsys builds) */
-enum { K_START, K_STOP, K_OPEN };
-static const char *const K_ICON[] = { "media-playback-start", "media-playback-stop", "folder-open" };
-static const char *const K_TIP[] = { "Start", "Stop", "Open folder" };
+enum { K_START, K_STOP, K_OPEN, K_CHECK };
+static const char *const K_ICON[] = { "media-playback-start", "media-playback-stop", "folder-open", "system-run" };
+static const char *const K_TIP[] = { N_("Start"), N_("Stop"), N_("Open folder"), N_("Check this model") };
 
 
 static void row_icons(int row, const int *kinds, int n)
 {
-    const char *icons[2], *tips[2];
+    const char *icons[3], *tips[3];
     for (int k = 0; k < n; k++) {
         P.act[row][k] = kinds[k];
         icons[k] = K_ICON[kinds[k]];
-        tips[k] = K_TIP[kinds[k]];
+        tips[k] = _(K_TIP[kinds[k]]);
     }
     sx_list_row_actions(P.list, row, icons, tips, n);
 }
@@ -121,6 +124,7 @@ static int mine(const Tool *t)
 }
 
 static void s2_fill(void);
+static void check_tick(SxApp *app, void *d);
 
 static void fill(void)
 {
@@ -131,6 +135,9 @@ static void fill(void)
         s2_fill();
     P.n = 0;
     int running = 0;
+    static AiCheck checks[200];     /* the model checks' last results (aicheck.c) */
+    char checking[200];
+    int check_pid, nc = aicheck_results(checks, 200, checking, sizeof checking, &check_pid);
     for (int i = 0; i < P.nt && P.n < MAXR; i++)
         if (mine(&P.t[i])) {
             Item *x = &P.it[P.n];
@@ -138,9 +145,19 @@ static void fill(void)
             x->tool = i;
             int st = tool_state(&P.t[i]);
             running += st == TOOL_RUNNING;
-            snprintf(P.text[P.n], sizeof P.text[0], "%s %.100s\t%s\t%.60s\t%.120s", st == TOOL_RUNNING ? "●" : " ",
+            const AiCheck *c = aicheck_find(checks, nc, P.t[i].id);
+            char last[400];
+            P.failed[P.n] = 0;
+            if (check_pid && !strcmp(checking, P.t[i].id))
+                snprintf(last, sizeof last, "%s", _("checking …"));
+            else if (c && c->result != AICHECK_OK) {        /* its last check: why it doesn't do */
+                snprintf(last, sizeof last, "! %.300s", c->why);
+                P.failed[P.n] = 1;
+            } else
+                snprintf(last, sizeof last, "%.120s", P.t[i].desc);
+            snprintf(P.text[P.n], sizeof P.text[0], "%s %.100s\t%s\t%.60s\t%.160s", st == TOOL_RUNNING ? "●" : " ",
                      P.t[i].title, st == TOOL_RUNNING ? _("running") : st == TOOL_STARTING ? _("starting …") : _("stopped"),
-                     P.t[i].address, P.t[i].desc);
+                     P.t[i].address, last);
             P.rows[P.n] = P.text[P.n];
             P.n++;
         }
@@ -232,18 +249,33 @@ static void fill(void)
             if (remote_available(r->host))
                 row_icons(i, k, 1);
         } else if (x->tool >= 0) {
-            int st = tool_state(&P.t[x->tool]);
-            int k[2] = { st == TOOL_RUNNING || st == TOOL_STARTING ? K_STOP : K_START, K_OPEN };
-            row_icons(i, k, 2);
+            const Tool *t = &P.t[x->tool];
+            int st = tool_state(t), k[3], nk = 0;
+            k[nk++] = st == TOOL_RUNNING || st == TOOL_STARTING ? K_STOP : K_START;
+            if (t->built && !*t->remote && tool_kind(t->id) != TOOL_KIND_SEARCH)
+                k[nk++] = K_CHECK;      /* a model slynxsys runs here */
+            k[nk++] = K_OPEN;
+            row_icons(i, k, nk);
         }                           /* another program's server: its folder isn't known */
+        int red = x->tool >= 0 && P.failed[i];
+        sx_list_row_tint(P.list, i, red ? &form_window(P.form)->app->theme.danger.color : NULL, red);
     }
     sx_window_relayout(form_window(P.form));
+    if (check_pid && !P.check_timer)
+        P.check_timer = sx_after(form_window(P.form)->app, 1000, check_tick, NULL);
+}
+
+static void check_tick(SxApp *app, void *d)
+{
+    (void) app; (void) d;
+    P.check_timer = 0;
+    fill();                         /* (again in a second while the check runs) */
 }
 
 static void on_action(SxWidget *w, int row, int act, void *d)
 {
     (void) w; (void) d;
-    if (row < 0 || row >= P.n || act < 0 || act > 1)
+    if (row < 0 || row >= P.n || act < 0 || act > 2)
         return;
     P.picked = row;
     Item *x = &P.it[row];
@@ -259,7 +291,18 @@ static void on_action(SxWidget *w, int row, int act, void *d)
         }
     } else if (x->tool >= 0) {
         Tool *t = &P.t[x->tool];
-        if (kind == K_START)
+        if (kind == K_CHECK) {          /* on its own (aicheck.c): the row says how it went */
+            static AiCheck all[200];
+            char running[200];
+            int pid;
+            aicheck_results(all, 200, running, sizeof running, &pid);
+            if (pid)
+                snprintf(msg, sizeof msg, "%s", _("A check runs already."));
+            else {
+                char *argv[] = { "slynxsys", "--ai", "check", t->id, NULL };
+                sys_spawn(argv);
+            }
+        } else if (kind == K_START)
             tool_start(P.t, P.nt, t, msg, sizeof msg);
         else if (kind == K_STOP)
             tool_stop(t, msg, sizeof msg);
@@ -328,6 +371,19 @@ static void open_slynxart(SxWidget *w, void *d)
     sys_spawn(argv);
 }
 
+/* ---- an AI server's line: its version against the tested one, CUDA, Vulkan or the processor only ---- */
+void form_ai_server(SysForm *f, const char *program, const char *name, const char *tested, int needs_tested)
+{
+    char t[700];
+    int r = ai_server_line(program, name, tested, needs_tested, t, sizeof t);
+    if (!r)
+        return;
+    SxWidget *l = sx_para_new(form_window(f), t, SX_LABEL_SMALL);
+    if (r == 2)
+        sx_para_color(l, &form_window(f)->app->theme.danger);
+    form_wide(f, l);
+}
+
 static void build_pictures(SysForm *f)
 {
     build_kind(f, &PICTURES);
@@ -344,6 +400,9 @@ static void build_pictures(SysForm *f)
     else
         snprintf(found_dir, sizeof found_dir, "%s", _("~/models/images; drives' images folders are found too"));
     form_setting_path(f, N_("sd-server"), "ai", "sd-server", found_server, "", 1);
+    char prog[1024];
+    pictures_server_path(prog, sizeof prog);
+    form_ai_server(f, prog, "stable-diffusion.cpp", TESTED_SD, 1);
     form_setting_path(f, N_("Image models folder"), "ai", "image-models", found_dir, "", 0);
     form_text(f, N_("The LoRAs (faces) are each persona's own: AIcoveSX → a persona → Pictures."));
     form_gap(f);
@@ -583,6 +642,9 @@ static void build_listen(SysForm *f)
     else
         snprintf(found_dir, sizeof found_dir, "%s", _("its ggml-*.bin files: not found yet"));
     form_setting_path(f, N_("whisper-server"), "ai", "whisper-server", found_server, "", 1);
+    char prog[1024];
+    listen_server_path(prog, sizeof prog);
+    form_ai_server(f, prog, "whisper.cpp", TESTED_WHISPER, 0);
     form_setting_path(f, N_("Models folder"), "ai", "whisper-models", found_dir, "", 0);
     /* the language spoken: each in its own language, so everyone finds theirs */
     static const char *const LANG[] = { "", "en", "de", "el", "es", "fr", "it", "pt", "nl", "pl", "ru", "zh", "ja" };

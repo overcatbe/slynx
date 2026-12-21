@@ -736,7 +736,8 @@ static void names_in(Entry *e)
 #undef ADD
 }
 
-static char *cast_for(const char *cast, const char *text)
+/* the people of a cast page: its sections, its entries; how many */
+static int cast_entries(const char *cast, Sec **secs, int *nsecs, Entry **entries)
 {
     Sec *s;
     int ns = sections(cast, &s);
@@ -773,22 +774,73 @@ static char *cast_for(const char *cast, const char *text)
             names_in(&en[ne++]);
         }
     }
+    *secs = s;
+    *nsecs = ns;
+    *entries = en;
+    return ne;
+}
+
+/* entry i's name comes up in text (a name part two entries share counts for neither) */
+static int comes_up(const Entry *en, int ne, int i, const char *text)
+{
+    for (int k = 0; k < en[i].nn; k++) {
+        int count = 0;
+        for (int j = 0; j < ne; j++)
+            for (int q = 0; q < en[j].nn; q++)
+                count += !strcmp(en[j].names[q], en[i].names[k]);
+        if (count == 1 && named_in(en[i].names[k], text))
+            return 1;
+    }
+    return 0;
+}
+
+static int line_in(const char *lines, const char *what)
+{
+    size_t k = strlen(what);
+    for (const char *l = lines; l && *l;) {
+        size_t n = strcspn(l, "\n");
+        if (n == k && !strncmp(l, what, k))
+            return 1;
+        l += n + (l[n] == '\n');
+    }
+    return 0;
+}
+
+char *mem_cast(const WrProject *p, const char *text)
+{
+    char *cast = mem_read(p, "cast.md");
+    Sec *s;
+    Entry *en;
+    int ns, ne = cast_entries(cast, &s, &ns, &en);
+    size_t cap = 1;
+    for (int i = 0; i < ne; i++)
+        cap += strlen(en[i].label) + 1;
+    char *o = calloc(1, cap);
+    for (int i = 0; o && i < ne; i++)
+        if (!text || comes_up(en, ne, i, text)) {
+            strcat(o, en[i].label);
+            strcat(o, "\n");
+        }
+    free(en);
+    secs_free(s, ns);
+    free(cast);
+    return o ? o : strdup("");
+}
+
+/* only the people of chosen (labels, a line each) and those whose name comes up in text */
+static char *cast_for(const char *cast, const char *text, const char *chosen)
+{
+    Sec *s;
+    Entry *en;
+    int ns, ne = cast_entries(cast, &s, &ns, &en);
     if (!ne) {
         free(en);
         secs_free(s, ns);
         return strdup(cast);
     }
-    /* a name part two entries share counts for neither */
     int *want = calloc((size_t) ne, sizeof *want);
     for (int i = 0; want && i < ne; i++)
-        for (int k = 0; k < en[i].nn && !want[i]; k++) {
-            int count = 0;
-            for (int j = 0; j < ne; j++)
-                for (int q = 0; q < en[j].nn; q++)
-                    count += !strcmp(en[j].names[q], en[i].names[k]);
-            if (count == 1 && named_in(en[i].names[k], text))
-                want[i] = 1;
-        }
+        want[i] = line_in(chosen, en[i].label) || comes_up(en, ne, i, text);
     size_t cap = strlen(cast) + 2;
     char *o = calloc(1, cap);
     for (int i = 0; o && want && i < ns; i++) {
@@ -855,11 +907,21 @@ char *mem_for_prompt(const WrProject *p, const char *open_file, size_t room, con
     raw = mem_read(p, "cast.md");
     char *cast = trimmed(raw, strlen(raw));
     free(raw);
-    if (*cast && open_file && *open_file) {     /* the people named in the chapter and the question */
+    if (*cast && open_file && *open_file) {     /* who you picked, or without a pick who is named in it; and who the question names */
         char *chapter = wr_chapter(p, open_file), *both = NULL;
-        if (asprintf(&both, "%s\n%s", chapter ? chapter : "", about ? about : "") < 0)
+        char *chosen = wr_cast(p, open_file), *all = mem_cast(p, NULL);
+        int known = 0;                      /* picked people who are still on the page */
+        for (char *l = chosen; l && *l && !known;) {
+            char *e = strchr(l, '\n'), *one = strndup(l, e ? (size_t) (e - l) : strlen(l));
+            known = one && line_in(all, one);
+            free(one);
+            l = e ? e + 1 : l + strlen(l);
+        }
+        free(all);
+        if (asprintf(&both, "%s\n%s", chapter && !known ? chapter : "", about ? about : "") < 0)
             both = NULL;
-        char *c = cast_for(cast, both ? both : "");
+        char *c = cast_for(cast, both ? both : "", known ? chosen : "");
+        free(chosen);
         free(cast);
         cast = c;
         free(both);

@@ -17,6 +17,7 @@ apps/voice/render.c
 apps/art/main.c
 apps/art/job.c
 apps/art/pics.c
+apps/art/paint.c
 apps/aicovesx/log.c
 apps/aicovesx/longchat.c
 apps/aicovesx/machines.c
@@ -33,6 +34,9 @@ apps/aicovesx/voices.c
 apps/aicovesx/voicewin.c
 apps/aicovesx/writewin.c
 apps/aicovesx/writing.c
+apps/aicovesx/notes.c
+apps/aicovesx/review.c
+apps/aicovesx/castwin.c
 apps/bar/bar.c
 apps/btsend/btsend.c
 apps/control/control.c
@@ -139,9 +143,12 @@ apps/slynxsys/passio.c
 apps/slynxsys/sound.c
 apps/slynxsys/sshkeygen.c
 apps/slynxsys/tooldlg.c
+apps/slynxsys/actiondlg.c
 apps/slynxsys/tools.c
 apps/slynxsys/gpufit.c
 apps/slynxsys/aiservers.c
+apps/slynxsys/aicheck.c
+apps/slynxsys/pages/aicheck.c
 apps/slynxsys/xkb.c
 apps/slynxsys/xkbdlg.c
 apps/term/term.c

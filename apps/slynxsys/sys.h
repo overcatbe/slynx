@@ -174,6 +174,7 @@ void sys_root_said(int code, const char *out, const char *ok, const char *failed
 void machines_line(SysForm *f);
 void sys_go(const char *id);                        /* open another page (right after this event) */
 int sys_handbook_has(const char *id);               /* handbook.c: there is a page "millersx" */
+void sys_restart(const char *page, const char *said);   /* slynxsys again on that page */
 const char *sys_page_tab(void);                     /* the tab the page was asked for ("" none) */
 int sys_page_tab_index(const char *const *names, int n, int dflt);   /* its index in names, else dflt */
 int sys_embedded(void);                             /* shown as a group's tab: no tab bar of its own */
@@ -189,6 +190,8 @@ void sys_keyring_marks(void);                       /* main.c: the alert line an
 SysForm *form_new(SxWindow *win, SxScroll *scroll, const SysPage *page);
 void form_free(SysForm *f);
 void form_layout(SysForm *f, int x, int width);     /* rows into the scroll region's content */
+void form_hold_apply(SysForm *f, int on);           /* Apply greyed until the page lets go (Screen's 15 s) */
+int form_apply_held(SysForm *f);
 int form_dirty(SysForm *f);
 void form_clean(SysForm *f);
 void form_on_change(SysForm *f, void (*cb)(void *data), void *data);
@@ -212,6 +215,8 @@ SxWidget *sys_icon_new(SxWindow *win, const char *name, int px);
 /* a name in the heading font as there: a slynx program's own part ("cal" of "Clock/slynxcal") in
  * the accent, the rest plain */
 SxWidget *sys_name_new(SxWindow *win, const char *name);
+/* an AI server's version & what it's built for, under its field (pages/aihelp.c); red when it won't do */
+void form_ai_server(SysForm *f, const char *program, const char *name, const char *tested, int needs_tested);
 void form_indent(SysForm *f, int icon_px);          /* rows beside a block's icon, not under it */
 void sys_dialog_ready(SysDialog *d);                /* built: lay it out and show it */
 void sys_dialog_status(SysDialog *d, const char *text);

@@ -13,7 +13,8 @@
 #include <stddef.h>
 
 enum { L_MENU, L_APP, L_DRAWER, L_WINDOWS, L_TRAY, L_DESKS, L_NET, L_SND, L_CLIP, L_CLOCK, L_BAT, L_KBD, L_MUSIC, L_OSK,
-       L_BT, L_KINDS };   /* L_KBD: the layout in use; L_OSK: slynxkbd, the on-screen keyboard */
+       L_BT, L_LOCKS, L_KINDS };   /* L_KBD: the layout in use; L_OSK: slynxkbd, the on-screen keyboard;
+                                  * L_LOCKS: Caps Lock and Num Lock, for keyboards without lights */
 
 #define LAYOUT_MAX 64           /* entries on one bar */
 #define DRAWER_MAX 12           /* programs in one drawer */

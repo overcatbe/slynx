@@ -5,9 +5,11 @@
  *   [menu]
  *   shown=firefox.desktop;millerx.desktop;
  *   pinned=millerx.desktop;
- *   loose=lock;                     (the menu's bottom, under a line: rows of their own, in order,
- *   tools=run;terminal;folder;file; then the Tools flyout and the Session flyout with theirs;
- *   session=suspend;hibernate;logout;reboot;poweroff;   none there: all in their flyouts)
+ *   bottom=lock;[Tools];[Session];  (the menu's bottom, under a line, in order: rows, "[a category]";
+ *   bottom-category=Tools;run;terminal;folder;file;      then each category: its name, then the same,
+ *   bottom-category=Session;suspend;[Power];logout;      one inside another one level deep;
+ *   bottom-category=Power;reboot;poweroff;hibernate;     a row named nowhere: on its own at the end.
+ *                                                        Older: loose= / tools= / session=)
  *   [session]
  *   lock=auto
  *   show_lock=true
@@ -81,32 +83,146 @@ const char *const NAV_BOTTOM_LABEL[N_BOTTOM] = { N_("Run…"), N_("Open terminal
                                                    N_("Create file…"), N_("Lock screen"), N_("Suspend"),
                                                    N_("Hibernate"), N_("Log out"), N_("Restart"), N_("Shut down") };
 
-/* "lock;run;" → their numbers into out (each once: seen); one of the other flyout's, or unknown, is left out */
-static void bottom_list(const char *val, int from, int to, int *out, int *n, int *seen)
+static void free_strings(char **v, int n)
 {
-    int k;
-    char **v = split(val, &k);
-    for (int i = 0; i < k; i++) {
-        for (int b = from; b < to; b++)
-            if (!strcmp(v[i], NAV_BOTTOM_KEY[b]) && !seen[b]) {
-                seen[b] = 1;
-                out[(*n)++] = b;
-            }
+    for (int i = 0; v && i < n; i++)
         free(v[i]);
-    }
     free(v);
 }
 
-/* every one somewhere: one not named goes into its own flyout, at the end */
-static void bottom_fill(Conf *c, const int *seen)
+/* ---- the menu's bottom: what nav.conf says, as rows (NavRow) ---- */
+static int bottom_key(const char *s)
 {
     for (int b = 0; b < N_BOTTOM; b++)
-        if (!seen[b]) {
-            if (b < BOTTOM_SESSION)
-                c->in_tools[c->n_tools++] = b;
-            else
-                c->in_session[c->n_session++] = b;
+        if (!strcmp(s, NAV_BOTTOM_KEY[b]))
+            return b;
+    return -1;
+}
+
+static int bottom_cat(const NavCat *g, int ng, const char *s)     /* "[Tools]": its index, -1 */
+{
+    size_t l = strlen(s);
+    if (l < 3 || s[0] != '[' || s[l - 1] != ']')
+        return -1;
+    for (int j = 0; j < ng; j++)
+        if (strlen(g[j].name) == l - 2 && !strncmp(g[j].name, s + 1, l - 2))
+            return j;
+    return -1;
+}
+
+static void bottom_row(Conf *c, int depth, int key, const char *name)
+{
+    NavRow *t = realloc(c->bottom, (size_t) (c->n_bottom + 1) * sizeof *t);
+    if (!t)
+        return;
+    c->bottom = t;
+    t[c->n_bottom].depth = depth;
+    t[c->n_bottom].key = key;
+    t[c->n_bottom].name = name ? strdup(name) : NULL;
+    c->n_bottom++;
+}
+
+/* a list at depth: each row once; a category the first time it's named, two levels at most (one deeper: its rows
+ * go into the one above) */
+static void bottom_emit(Conf *c, const NavCat *g, int ng, char **v, int n, int depth, int *seen, int *used)
+{
+    for (int i = 0; i < n; i++) {
+        int k = bottom_key(v[i]), j;
+        if (k >= 0) {
+            if (!seen[k]) {
+                seen[k] = 1;
+                bottom_row(c, depth, k, NULL);
+            }
+        } else if ((j = bottom_cat(g, ng, v[i])) >= 0 && !used[j]) {
+            used[j] = 1;
+            if (depth < 2) {
+                bottom_row(c, depth, -1, g[j].name);
+                bottom_emit(c, g, ng, g[j].ids, g[j].n, depth + 1, seen, used);
+            } else {
+                bottom_emit(c, g, ng, g[j].ids, g[j].n, depth, seen, used);
+            }
         }
+    }
+}
+
+static void list_add(char ***v, int *n, const char *s)
+{
+    char **t = realloc(*v, (size_t) (*n + 2) * sizeof *t);
+    if (!t)
+        return;
+    *v = t;
+    t[(*n)++] = strdup(s);
+    t[*n] = NULL;
+}
+
+/* the rows from top (bottom=) and the categories (bottom-category=); without bottom=, the older way: loose, then
+ * Tools and Session, each with its own rows and those named nowhere */
+static void bottom_make(Conf *c, char **top, int n_top, NavCat *g, int ng, char **const old[3], const int n_old[3])
+{
+    /* the older way, or nothing said: the rows on their own (loose=), then Tools and Session */
+    if (old[0] || old[1] || old[2] || n_top + ng == 0) {
+        for (int j = 0; j < ng; j++) {
+            free(g[j].name);
+            free_strings(g[j].ids, g[j].n);
+        }
+        for (int i = 0; i < n_top; i++)
+            free(top[i]);
+        n_top = ng = 0;
+        for (int i = 0; old[0] && i < n_old[0]; i++)
+            list_add(&top, &n_top, old[0][i]);
+        NavCat *t = realloc(g, 2 * sizeof *g);
+        if (t) {
+            g = t;
+            for (int k = 0; k < 2; k++) {   /* Tools: Run … Create file; Session: Lock screen … Shut down */
+                char ref[80];
+                g[k].name = strdup(k ? _("Session") : _("Tools"));
+                g[k].ids = NULL;
+                g[k].n = 0;
+                for (int i = 0; old[k + 1] && i < n_old[k + 1]; i++)
+                    list_add(&g[k].ids, &g[k].n, old[k + 1][i]);
+                for (int b = k ? BOTTOM_SESSION : 0; b < (k ? N_BOTTOM : BOTTOM_SESSION); b++) {
+                    int there = 0;          /* named nowhere: into its own, at the end (as before) */
+                    for (int l = 0; l < 3; l++)
+                        for (int i = 0; old[l] && i < n_old[l]; i++)
+                            there |= !strcmp(old[l][i], NAV_BOTTOM_KEY[b]);
+                    if (!there)
+                        list_add(&g[k].ids, &g[k].n, NAV_BOTTOM_KEY[b]);
+                }
+                snprintf(ref, sizeof ref, "[%s]", g[k].name);
+                list_add(&top, &n_top, ref);
+            }
+            ng = 2;
+        }
+    }
+    int seen[N_BOTTOM] = { 0 }, *used = calloc((size_t) ng + 1, sizeof *used);
+    bottom_emit(c, g, ng, top, n_top, 0, seen, used);
+    for (int j = 0; used && j < ng; j++)        /* a category named nowhere: on its own at the end */
+        if (!used[j]) {
+            char ref[80];
+            snprintf(ref, sizeof ref, "[%s]", g[j].name);
+            char *one[] = { ref };
+            bottom_emit(c, g, ng, one, 1, 0, seen, used);
+        }
+    for (int b = 0; b < N_BOTTOM; b++)          /* a row named nowhere (a new one): on its own */
+        if (!seen[b])
+            bottom_row(c, 0, b, NULL);
+    for (int i = c->n_bottom - 1; i >= 0; i--)  /* an empty category isn't one (from the end: inner first) */
+        if (c->bottom[i].key < 0 && (i + 1 == c->n_bottom || c->bottom[i + 1].depth <= c->bottom[i].depth)) {
+            free(c->bottom[i].name);
+            memmove(&c->bottom[i], &c->bottom[i + 1], (size_t) (c->n_bottom - i - 1) * sizeof *c->bottom);
+            c->n_bottom--;
+        }
+    free(used);
+    for (int i = 0; i < n_top; i++)
+        free(top[i]);
+    free(top);
+    for (int j = 0; j < ng; j++) {
+        free(g[j].name);
+        for (int i = 0; i < g[j].n; i++)
+            free(g[j].ids[i]);
+        free(g[j].ids);
+    }
+    free(g);
 }
 
 void conf_load(Conf *c)
@@ -116,11 +232,14 @@ void conf_load(Conf *c)
         c->cmd[i] = strdup("auto");
         c->show[i] = 1;
     }
-    int seen[N_BOTTOM] = { 0 };
+    /* the bottom as read: its top list and categories; the older loose= / tools= / session= */
+    char **btop = calloc(1, sizeof *btop), **old[3] = { NULL, NULL, NULL };
+    int n_btop = 0, ng = 0, newer = 0, n_old[3] = { 0, 0, 0 };
+    NavCat *g = NULL;
     sx_config_path("slynx/nav.conf", FILE_READ, sizeof FILE_READ);
     FILE *f = fopen(FILE_READ, "r");
     if (!f) {
-        bottom_fill(c, seen);                   /* as it comes: all in their flyouts */
+        bottom_make(c, btop, n_btop, g, ng, old, n_old);   /* as it comes: Tools and Session */
         return;
     }
     /* every line whole, however long: the menu's programs are one line (shown=…, a category's in
@@ -148,12 +267,37 @@ void conf_load(Conf *c)
             c->shown = split(val, &c->n_shown);
         } else if (!strcmp(group, "menu") && !strcmp(key, "pinned")) {
             c->pinned = split(val, &c->n_pinned);
-        } else if (!strcmp(group, "menu") && !strcmp(key, "loose")) {
-            bottom_list(val, 0, N_BOTTOM, c->loose, &c->n_loose, seen);
-        } else if (!strcmp(group, "menu") && !strcmp(key, "tools")) {
-            bottom_list(val, 0, BOTTOM_SESSION, c->in_tools, &c->n_tools, seen);
-        } else if (!strcmp(group, "menu") && !strcmp(key, "session")) {
-            bottom_list(val, BOTTOM_SESSION, N_BOTTOM, c->in_session, &c->n_session, seen);
+        } else if (!strcmp(group, "menu") && !strcmp(key, "bottom")) {
+            newer = 1;
+            int n;
+            char **v = split(val, &n);
+            for (int i = 0; i < n; i++) {
+                list_add(&btop, &n_btop, v[i]);
+                free(v[i]);
+            }
+            free(v);
+        } else if (!strcmp(group, "menu") && !strcmp(key, "bottom-category")) {
+            int n;
+            char **v = split(val, &n);
+            NavCat *t = n > 0 ? realloc(g, (size_t) (ng + 1) * sizeof *g) : NULL;
+            if (t) {                            /* its name, then its rows and categories */
+                g = t;
+                g[ng].name = v[0];
+                g[ng].n = n - 1;
+                g[ng].ids = calloc((size_t) n, sizeof *g[ng].ids);
+                memcpy(g[ng].ids, v + 1, (size_t) (n - 1) * sizeof *g[ng].ids);
+                ng++;
+                free(v);
+            } else {
+                for (int i = 0; i < n; i++)
+                    free(v[i]);
+                free(v);
+            }
+        } else if (!strcmp(group, "menu") && (!strcmp(key, "loose") || !strcmp(key, "tools") ||
+                                               !strcmp(key, "session"))) {
+            int l = !strcmp(key, "loose") ? 0 : !strcmp(key, "tools") ? 1 : 2;     /* the older way */
+            free_strings(old[l], n_old[l]);
+            old[l] = split(val, &n_old[l]);
         } else if (!strcmp(group, "session")) {
             for (int i = 0; i < N_ACTIONS; i++) {
                 char sk[32];
@@ -196,7 +340,15 @@ void conf_load(Conf *c)
     }
     free(line);
     fclose(f);
-    bottom_fill(c, seen);
+    if (newer)                                  /* bottom= is there: the older lines don't count */
+        for (int l = 0; l < 3; l++) {
+            free_strings(old[l], n_old[l]);
+            old[l] = NULL;
+            n_old[l] = 0;
+        }
+    bottom_make(c, btop, n_btop, g, ng, old, n_old);
+    for (int l = 0; l < 3; l++)
+        free_strings(old[l], n_old[l]);
 }
 
 int conf_is_shown(const Conf *c, const char *id)
@@ -275,14 +427,29 @@ int conf_save(const Conf *c)
     fprintf(f, "# slynxnav, the slynx menu (slynxsys → Desktop → slynxnav writes this)\n[menu]\n");
     put_list(f, "shown", c->shown, c->n_shown);
     put_list(f, "pinned", c->pinned, c->n_pinned);
-    const int *lists[3] = { c->loose, c->in_tools, c->in_session };
-    const int ns[3] = { c->n_loose, c->n_tools, c->n_session };
-    static const char *const LK[3] = { "loose", "tools", "session" };
-    for (int l = 0; l < 3; l++) {
-        fprintf(f, "%s=", LK[l]);
-        for (int i = 0; i < ns[l]; i++)
-            fprintf(f, "%s;", NAV_BOTTOM_KEY[lists[l][i]]);
-        fputc('\n', f);
+    /* the bottom: its own rows and categories in order, then each category with what is in it */
+    for (int h = -1; h < c->n_bottom; h++) {
+        if (h >= 0 && c->bottom[h].key >= 0)
+            continue;
+        int d = h < 0 ? 0 : c->bottom[h].depth + 1, n = 0;
+        char **v = calloc((size_t) c->n_bottom + 2, sizeof *v);
+        if (!v)
+            continue;
+        if (h >= 0)
+            v[n++] = strdup(c->bottom[h].name);
+        for (int i = h + 1; i < c->n_bottom && c->bottom[i].depth >= d; i++) {
+            if (c->bottom[i].depth != d)
+                continue;
+            if (c->bottom[i].key >= 0) {
+                v[n++] = strdup(NAV_BOTTOM_KEY[c->bottom[i].key]);
+            } else {
+                char ref[80];
+                snprintf(ref, sizeof ref, "[%s]", c->bottom[i].name);
+                v[n++] = strdup(ref);
+            }
+        }
+        put_list(f, h < 0 ? "bottom" : "bottom-category", v, n);
+        free_strings(v, n);
     }
     fprintf(f, "\n[categories]\n");
     for (int i = 0; i < c->n_cat; i++)

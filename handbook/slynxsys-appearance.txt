@@ -20,13 +20,14 @@ set: Subpixel order | None, RGB, BGR, Vertical RGB, Vertical BGR | None
 == Screen
 
 The screens as a picture: click selects one, dragging changes its position. After Apply the change has to be
-confirmed with Keep it, otherwise it is undone after 15 seconds. It is restored at every login.
+confirmed with Keep these settings, otherwise it is undone after 15 seconds. Until then Apply waits; leaving the page
+undoes it at once. It is restored at every login.
 
 set: On | each screen | on
 set: Main screen | shows slynxbar | the one X reports
 set: Mode | resolution & refresh rate | the current one
 set: Rotation | Normal, Left, Upside down, Right | Normal
-set: Scale | Auto (from Xft.dpi, 96 is 1×), 1×, 1.5×, 2× | Auto
+set: Scale | Auto (from Xft.dpi, 96 is 1×), 1×, 1.25×, √2×, 1.5×, 1.75×, 2× | Auto
 
 Edge snapping, full screen, the frame rate limit: see [slynx-wm > doc:slynx-wm].
 

@@ -1137,6 +1137,11 @@ void sx_list_keep_place(SxWidget *w, int on)
     ((List *) w)->keep_place = on;
 }
 
+void sx_list_choose_only(SxWidget *w, int on)
+{
+    ((List *) w)->choose_only = on != 0;
+}
+
 int sx_list_top(SxWidget *w)
 {
     return ((List *) w)->top;
@@ -1352,7 +1357,7 @@ static void dropdown_open(SxWidget *w, int clicked)
     if (!d->popup)
         return;
     SxWidget *list = sx_list_new(d->popup, (const char *const *) d->items, d->n, d->selected);
-    ((List *) list)->choose_only = 1;
+    sx_list_choose_only(list, 1);
     sx_widget_on_change(list, popup_chosen, d);
     d->popup->layout = popup_layout;
     d->popup->on_destroy = popup_closed;

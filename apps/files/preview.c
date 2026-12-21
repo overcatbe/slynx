@@ -678,12 +678,7 @@ static void gallery_clear(Prev *p)
     p->next = 0;
 }
 
-static int tile_cmp(const void *a, const void *b)
-{
-    return nat_cmp(((const Tile *) a)->name, ((const Tile *) b)->name);
-}
-
-/* the Details list: the folder's own order, as its column has it (main.c, ent_cmp) */
+/* the Details list & the gallery: the folder's own order, as its column has it (main.c, ent_cmp) */
 static FolderSort LIST_SORT;
 
 static const char *ext_of(const char *name)
@@ -810,8 +805,21 @@ static void gallery_start(SxApp *a, void *d)
             qsort(p->tile, (size_t) p->n_tile, sizeof *p->tile, list_cmp);
         thumbs_here = 0;            /* rows have small icons: no thumbnails to make */
     } else if (p->n_tile > 1) {     /* an empty folder has no list at all (NULL) */
-        qsort(p->tile, (size_t) p->n_tile, sizeof *p->tile, tile_cmp);   /* all of them: only what's in
-                                                                         * view is drawn and kept */
+        /* the gallery: dates & sizes only for that; on a network disk only with Thumbnails Always (it reads
+         * every file over the wire, as thumbnails do), else by name there */
+        int read = (p->fsort.by == SORT_DATE || p->fsort.by == SORT_SIZE) && (SET.thumbs == 0 || !on_network(p->path));
+        FolderSort order = read || p->fsort.by == SORT_NAME || p->fsort.by == SORT_TYPE ? p->fsort
+                                                                                        : (FolderSort) { SORT_NAME, 0, 0 };
+        if (read)
+            for (int i = 0; i < p->n_tile; i++) {
+                Tile *t = &p->tile[i];
+                char full[PATH_MAX];
+                struct stat st;
+                if (join(full, sizeof full, p->path, t->name) && stat(full, &st) == 0)
+                    t->size = st.st_size, t->mtime = st.st_mtime;
+            }
+        LIST_SORT = order;              /* all of them: only what's in view is drawn and kept */
+        qsort(p->tile, (size_t) p->n_tile, sizeof *p->tile, list_cmp);
     }
     int any = 0;
     for (int i = 0; i < p->n_tile; i++) {

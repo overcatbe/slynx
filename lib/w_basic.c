@@ -489,6 +489,8 @@ typedef struct {
     SxWidget base;
     char *text;
     int style;
+    int own;                        /* its own ink (sx_para_color) */
+    XftColor ink;
 } Para;
 
 static XftFont *para_font(Para *p)
@@ -564,8 +566,8 @@ static void para_paint(SxWidget *w, SxCanvas *c)
         para_lines_at(p, w->x + side, w->y + top, w->w - side - side / 2, c, &t->fg);
         return;
     }
-    const XftColor *col = w->disabled ? &t->disabled : p->style == SX_LABEL_NORMAL || p->style == SX_LABEL_HEADING
-                                                           ? &t->fg : &t->dim;
+    const XftColor *col = w->disabled ? &t->disabled : p->own ? &p->ink
+                          : p->style == SX_LABEL_NORMAL || p->style == SX_LABEL_HEADING ? &t->fg : &t->dim;
     para_lines(p, w->w, c, col);
 }
 
@@ -600,6 +602,15 @@ static void para_destroy(SxWidget *w)
 
 static const SxClass PARA = { .name = "paragraph", .paint = para_paint, .size = para_size, .destroy = para_destroy,
                               .height_for = sx_para_height };
+
+void sx_para_color(SxWidget *w, const XftColor *ink)
+{
+    Para *p = (Para *) w;
+    p->own = ink != NULL;
+    if (ink)
+        p->ink = *ink;
+    sx_widget_redraw(w);
+}
 
 SxWidget *sx_para_new(SxWindow *win, const char *text, int style)
 {

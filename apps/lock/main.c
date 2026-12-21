@@ -1340,6 +1340,7 @@ int main(int argc, char **argv)
     int sw = DisplayWidth(A->dpy, DefaultScreen(A->dpy)), sh = DisplayHeight(A->dpy, DefaultScreen(A->dpy));
     W = sx_popup_new(A, 0, 0, sw, sh, paint, NULL, NULL);
     FIELD = sx_entry_new(W, "", _("PASSWERD PLZ"));
+    sx_entry_no_caps(FIELD);            /* our own words for Caps Lock (caps_check) */
     sx_entry_secret(FIELD, 1);
     sx_entry_sealed(FIELD, 1);          /* anybody can stand here: with the eye open a paste would show the clipboard */
     sx_widget_on_change(FIELD, on_enter, NULL);

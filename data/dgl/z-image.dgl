@@ -1,0 +1,109 @@
+# faces: 0.35 0.5 0.65
+# loras: @LORA_DIR@
+# slynx: a picture with Z-Image, small faces painted again (slynxsys → AI → Pictures; slynxart, AIcoveSX).
+# slynxsys fills in the files when it starts sd-server, slynxart & AIcoveSX the picture's numbers for each
+# picture; the prompt comes as the job's input. The first lines: the face strength for Gentle, Normal, Strong;
+# the server's LoRA folder (a LoRA is given with its whole path).
+
+var {
+    model_path = "@MODEL@"
+    text_path = "@TEXT@"
+    vae_path = "@VAE@"
+    face_path = "@FACE@"
+    lora_paths = @LORAS@
+    lora_strengths = @STRENGTHS@
+    seed = @SEED@
+    width = @WIDTH@
+    height = @HEIGHT@
+    steps = @STEPS@
+    use_cfg = @USE_CFG@
+    cfg_scale = @CFG@
+    faces = @FACES@
+    face = {size = [768, 768], steps = @STEPS@, strength = @FACE_STRENGTH@, mask_blur = 4, use_cfg = @USE_CFG@, cfg_scale = @CFG@}
+}
+
+# the prompt as the model follows it: with cfg against an empty one, else as it is
+fn guided(model, text, prompt, width, height, use_cfg, cfg_scale) {
+    pos = predictor(model, encode_prompt(text, prompt, width = width, height = height))
+    return if use_cfg {
+        cfg(pos, predictor(model, encode_prompt(text, "", width = width, height = height)), scale = cfg_scale)
+    } else {
+        pos
+    }
+}
+
+fn latent_mask(mask, like) {
+    shape = tensor::shape(like)
+    resized = tensor::interpolate(image::to_f32(mask), size = [shape[0], shape[1]], mode = "nearest")
+    return tensor::broadcast_to(resized, [shape[0], shape[1], 1, shape[3]])
+}
+
+fn dilate(mask) {
+    return tensor::max_pool2d(mask, kernel = [4, 4], axes = [1, 2], padding_before = [2, 2], padding_after = [1, 1], pad_value = 0)
+}
+
+# a face, cut out & enlarged, painted again where its mask is: the last part of the steps only (strength)
+fn repaint(image, mask, model, text, vae, prompt, seed, s) {
+    base = vae_to_dit_latents(vae, vae_encode(vae, image::to_f32(image), rng = make_rng("cuda", seed = seed)))
+    region = latent_mask(mask, like = base)
+    predict = guided(model, text, prompt, s.size[0], s.size[1], s.use_cfg, s.cfg_scale)
+    all = make_sigmas(predict, latent = base, steps = s.steps, scheduler = "discrete")
+    n = tensor::numel(all) - 1
+    sigmas = all[n - math::floor(n * s.strength):]
+    rng = make_rng("cuda", seed = seed)
+    start = add_noise(predict, base, tensor::randn_like(base, rng = rng), sigma = sigmas[0])
+    keep = tensor::max_pool2d(region, kernel = [3, 3], padding_before = [1, 1])
+    latent = sample(start, sigmas, predict = predict, method = "euler", base = base, denoise_mask = keep, rng = rng)
+    out = vae_decode(vae, dit_to_vae_latents(vae, latent))
+    return tensor::index_select(out, axis = 0, indices = [0, 1, 2])
+}
+
+# the repainted face back into the picture, its edge blended
+fn paste_region(canvas, patch, feather, origin, extent) {
+    background = tensor::crop(canvas, axes = [1, 2], start = origin, size = extent)
+    foreground = tensor::interpolate(patch, size = extent, axes = [1, 2], mode = "bilinear")
+    mask = tensor::crop(feather, axes = [1, 2], start = origin, size = extent)
+    blended = tensor::lerp(background, foreground, tensor::affine(tensor::cast(mask, "f32"), scale = 0.00392156862745098))
+    rows = tensor::crop(canvas, axes = [2], start = [origin[1]], size = [extent[1]])
+    band = tensor::replace_slice(rows, blended, axis = 1, start = origin[0])
+    return tensor::replace_slice(canvas, band, axis = 2, start = origin[1])
+}
+
+fn refine_region(canvas, region, model, text, vae, prompt, seed, s) {
+    origin = region.box[:2]
+    extent = region.box[2:4]
+    last = tensor::shape(canvas)[0] - 1
+    rgb = tensor::index_select(canvas, axis = 0, indices = [0, math::min(1, last), math::min(2, last)])
+    image = tensor::interpolate(tensor::crop(rgb, axes = [1, 2], start = origin, size = extent), size = s.size, axes = [1, 2], mode = "bilinear")
+    mask = tensor::interpolate(tensor::crop(region.mask, axes = [1, 2], start = origin, size = extent), size = s.size, axes = [1, 2], mode = "nearest_exact")
+    patch = repaint(image, mask, model, text, vae, prompt, seed + region.index, s)
+    feather = tensor::gaussian_blur(region.mask, sigma = s.mask_blur, radius = math::ceil(s.mask_blur * 2.5), axes = [1, 2])
+    return paste_region(rgb, patch, feather, origin, extent)
+}
+
+# up to four faces, each under 8 % of the picture: big ones are sharp already
+fn fix_faces(image, model, text, vae, prompt, seed, s, detector) {
+    found = detections::filter(image, detections::detect(detector, image, confidence = 0.3), top_k = 4, max_area_ratio = 0.08)
+    masks = map(detections::box_masks(image, found), process = dilate)
+    regions = regions::plan_mask_crops(masks, aspect = s.size, padding = 32)
+    return fold(regions, image, process = refine_region, model = model, text = text, vae = vae, prompt = prompt, seed = seed, s = s)
+}
+
+fn main(prompt) {
+    model = apply_loras(load_dit(model_path, family = "z_image"), load_loras(lora_paths), weights = lora_strengths)
+    text = load_text_encoder(text_path, family = "z_image", backend = "cpu")
+    vae = load_vae(vae_path, family = "z_image")
+    base = tensor::zeros(latent_shape(vae, width = width, height = height))
+    predict = guided(model, text, prompt, width, height, use_cfg, cfg_scale)
+    sigmas = make_sigmas(predict, latent = base, steps = steps, scheduler = "discrete")
+    rng = make_rng("cuda", seed = seed)
+    start = add_noise(predict, base, tensor::randn_like(base, rng = rng), sigma = sigmas[0])
+    image = vae_decode(vae, dit_to_vae_latents(vae, sample(start, sigmas, predict = predict, method = "euler", rng = rng)))
+    picture = if faces {
+        detector = load_detector(face_path)
+        fix_faces(image, model, text, vae, prompt, seed, face, detector)
+    } else {
+        image
+    }
+    return {picture = image::encode(picture, format = "png")}
+}

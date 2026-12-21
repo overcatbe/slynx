@@ -13,6 +13,7 @@
 #include "app.h"
 #include "chat.h"
 #include "memory.h"
+#include "review.h"
 #include "stream.h"
 #include "persona-settings.h"
 #include <X11/keysym.h>
@@ -44,7 +45,7 @@ static struct {
     int input_h;                        /* the box's height as you dragged it (px at scale 1; 0: 84) */
     Persona *ps;                        /* the personas, for the dropdown */
     int np;
-    int shown;
+    int shown, on;                      /* the panel; its Talk tab */
     SxJson *talk;                       /* the messages (an array) */
     char talk_file[1300];               /* where they are ("" no chapter) */
     Stream *stream;
@@ -299,10 +300,10 @@ static void tick(SxApp *app, void *d)
     T.ticker = sx_after(T.app, 700, tick, NULL);
 }
 
-static void busy(int on)
+static void busy(int on)                /* Memory or Review shown: the buttons wait with their tab */
 {
-    sx_widget_show(T.send, !on);
-    sx_widget_show(T.stop, on);
+    sx_widget_show(T.send, T.on && !on);
+    sx_widget_show(T.stop, T.on && on);
     sx_window_relayout(T.win);
 }
 
@@ -314,43 +315,20 @@ static int n_ctx(void)
 
 /* the system prompt: the persona, AIcove's rules, the story and the chapter (at most 45 % of the
  * context, cut around where you are) */
-static char *system_text(const Persona *p, size_t where)
+static char *system_with(const Persona *p, const char *ft, size_t start, size_t end, const char *rules, const char *about)
 {
     WrProject *pr = T.h.project();
-    char *ft = T.h.text();
-    if (!ft)
-        ft = strdup("");
-    size_t room = (size_t) (n_ctx() * 0.45 * 3.2), len = strlen(ft);
-    char *cut = NULL;
-    if (len > room) {
-        size_t start = where > room / 2 ? where - room / 2 : 0;
-        if (start > len - room)
-            start = len - room;
-        while (start > 0 && ((unsigned char) ft[start] & 0xc0) == 0x80)
-            start--;
-        size_t end = start + room;
-        while (end < len && ((unsigned char) ft[end] & 0xc0) == 0x80)
-            end++;
-        if (asprintf(&cut, "%s%.*s%s", start ? "[…]\n" : "", (int) (end - start), ft + start,
-                     end < len ? "\n[…]" : "") < 0)
-            cut = NULL;
-    }
     char title[300];
     wr_title_of(ft, "this chapter", title, sizeof title);
     char *who = app_persona_text(p), *chapter = NULL;
     if (asprintf(&chapter, "The project is \"%s\". The chapter open now is \"%s\"; this is its text as it stands:\n"
-                           "<chapter>\n%s\n</chapter>", pr ? pr->title : "", title, cut ? cut : ft) < 0)
+                           "<chapter>\n%s%.*s%s\n</chapter>", pr ? pr->title : "", title, start ? "[…]\n" : "",
+                 (int) (end - start), ft + start, ft[end] ? "\n[…]" : "") < 0)
         chapter = NULL;
     /* as AIcove: the persona (prompt and memories), the rules, the story memory (at most 30 % of the
      * context; the people named in the question with it), the chapter */
-    const char *about = "";
-    for (size_t i = sx_json_len(T.talk); i-- > 0;)
-        if (!strcmp(msg_str(sx_json_at(T.talk, i), "role"), "user")) {
-            about = msg_str(sx_json_at(T.talk, i), "content");
-            break;
-        }
     char *bible = pr ? mem_for_prompt(pr, T.h.file(), (size_t) (n_ctx() * 0.3 * 3.2), about) : NULL;
-    const char *parts[] = { who, persona_setting(PS_WRITING), REWRITE_RULES, bible, chapter };
+    const char *parts[] = { who, persona_setting(PS_WRITING), rules, bible, chapter };
     size_t need = 1;
     for (int i = 0; i < 5; i++)
         need += (parts[i] ? strlen(parts[i]) : 0) + 2;
@@ -364,9 +342,94 @@ static char *system_text(const Persona *p, size_t where)
     free(who);
     free(chapter);
     free(bible);
-    free(cut);
+    return out;
+}
+
+static char *system_text(const Persona *p, size_t where)
+{
+    char *ft = T.h.text();
+    if (!ft)
+        ft = strdup("");
+    size_t room = talk_room(), len = strlen(ft), start = 0, end = len;
+    if (len > room) {
+        start = where > room / 2 ? where - room / 2 : 0;
+        if (start > len - room)
+            start = len - room;
+        while (start > 0 && ((unsigned char) ft[start] & 0xc0) == 0x80)
+            start--;
+        end = start + room;
+        while (end < len && ((unsigned char) ft[end] & 0xc0) == 0x80)
+            end++;
+    }
+    const char *about = "";
+    for (size_t i = sx_json_len(T.talk); i-- > 0;)
+        if (!strcmp(msg_str(sx_json_at(T.talk, i), "role"), "user")) {
+            about = msg_str(sx_json_at(T.talk, i), "content");
+            break;
+        }
+    char *out = system_with(p, ft, start, end, REWRITE_RULES, about);
     free(ft);
     return out;
+}
+
+/* ---- for Review ---- */
+const Persona *talk_persona(void)
+{
+    return persona();
+}
+
+int talk_think(void)
+{
+    return sx_check_get(T.think);
+}
+
+int talk_busy(void)
+{
+    return T.stream || T.waiting || T.npass;
+}
+
+size_t talk_room(void)
+{
+    return (size_t) (n_ctx() * 0.45 * 3.2);
+}
+
+char *talk_system(const char *text, size_t from, size_t to)
+{
+    return system_with(persona(), text, from, to, NULL, "");
+}
+
+int talk_review_template(const char **name, const char **style, const char **prompt)
+{
+    for (int i = 0; i < T.ntm; i++)
+        if (!strcmp(T.tm[i].on, "review")) {
+            *name = T.tm[i].name;
+            *style = T.tm[i].style;
+            *prompt = T.tm[i].prompt;
+            return 1;
+        }
+    return 0;
+}
+
+void talk_add(const char *file, const char *content, const char *shown, const char *who)
+{
+    if (strcmp(file, T.h.file()))
+        return;
+    SxJson *m = sx_json_new_object();
+    sx_json_set(m, "role", sx_json_new_string("assistant"));
+    sx_json_set(m, "content", sx_json_new_string(content));
+    sx_json_set(m, "shown", sx_json_new_string(shown));
+    sx_json_set(m, "time", sx_json_new_double((double) time(NULL)));
+    sx_json_set(m, "name", sx_json_new_string(who));
+    sx_json_push(T.talk, m);
+    save_talk();
+    paint_talk();
+}
+
+void talk_ask(const char *text)
+{
+    sx_textbox_set(T.input, text);
+    sx_textbox_cursor_end(T.input);
+    sx_window_focus(T.win, T.input);
 }
 
 static void on_piece(const char *text, void *data)
@@ -616,10 +679,18 @@ static void when_ready(void)
     T.waiting = sx_after(T.app, 500, wait_tick, NULL);
 }
 
+static int review_waits(void)           /* one question at a time: the model is on the review */
+{
+    if (!review_busy())
+        return 0;
+    T.h.status(_("The review isn't done yet"));
+    return 1;
+}
+
 /* a message: the box's text (given NULL), or a chat template's prompt with its style and name */
 static void send_with(const char *given, const char *style, const char *label)
 {
-    if (T.stream || T.waiting || T.npass || !*T.h.file() || !persona())
+    if (T.stream || T.waiting || T.npass || !*T.h.file() || !persona() || review_waits())
         return;
     char *text = strdup(given ? given : sx_textbox_get(T.input));
     if (!text)
@@ -792,10 +863,6 @@ static void tmpl_load(void)
             else if (!strcasecmp(k, "style"))
                 snprintf(t.style, sizeof t.style, "%s", v);
         }
-        if (!strcmp(t.on, "review")) {  /* they come with Review: not built yet, not in the list */
-            free(text);
-            continue;
-        }
         t.prompt = body ? strdup(body + 2) : NULL;
         if (t.prompt)
             sx_trim(t.prompt);
@@ -821,7 +888,7 @@ static void tmpl_load(void)
     int n = 0;
     for (int i = 0; i < T.ntm && n < 64; i++, n++) {
         snprintf(names[n], sizeof names[n], "%s%s", T.tm[i].name,
-                 !strcmp(T.tm[i].on, "passage") ? " ✎" : "");
+                 !strcmp(T.tm[i].on, "passage") ? " ✎" : !strcmp(T.tm[i].on, "review") ? _(" (notes)") : "");
         items[n] = names[n];
     }
     sx_dropdown_set_items(T.tmpl, items, n, n ? 0 : -1);
@@ -1015,6 +1082,12 @@ static void run_clicked(SxWidget *w, void *d)
     if (ti < 0 || ti >= T.ntm || T.stream || T.waiting || T.npass || !*T.h.file() || !persona())
         return;
     struct Tmpl *t = &T.tm[ti];
+    if (review_waits())
+        return;
+    if (!strcmp(t->on, "review")) {
+        T.h.review(t->name, t->style, t->prompt);
+        return;
+    }
     if (!strcmp(t->on, "chat")) {
         send_with(t->prompt, t->style, t->name);
         return;
@@ -1194,6 +1267,7 @@ void talk_show(int on)
 
 void talk_widgets(int on)
 {
+    T.on = on;
     SxWidget *all[] = { T.persona, T.state, T.view, T.target, T.input, T.grip, T.fresh, T.think, T.tmpl, T.run, T.tdir };
     for (size_t i = 0; i < sizeof all / sizeof all[0]; i++)
         if (all[i])

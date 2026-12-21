@@ -40,7 +40,9 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#define MAX_WIN 16
+#define MAX_WIN (MAX_ROWS * PER_ROW)
+#define MAX_ROWS 9                      /* with workspaces: a row each (8 at most), and one for those on all */
+#define PER_ROW 8                       /* cards in a workspace's row (without workspaces: in all); more: the last says how many */
 #define MAX_PROG 60                     /* tiles on one page (pinned, or a page of All apps) */
 
 typedef struct {
@@ -49,7 +51,7 @@ typedef struct {
     char title[256];
     int minimized, active;
     int ws;                             /* its workspace, 0-based; -1: on all of them */
-    int more;                           /* the last card when there are more windows: how many more */
+    int more;                           /* the last card of a row with more windows: how many more */
 } Card;
 
 /* a program to start, or a thing on the desktop to open: its icon (slynx's, or its letter), its
@@ -82,6 +84,10 @@ static struct {
     int n_clip;
     Card *cards[MAX_WIN];
     int n_cards;
+    /* with two workspaces or more: the cards a row per workspace (those on all of them first), each
+     * row in the order its windows came; a crowded row makes its cards smaller (layout) */
+    SxWidget *row_label[MAX_ROWS];
+    int n_rows, row_first[MAX_ROWS], row_n[MAX_ROWS];
     Tile *prog[MAX_PROG];               /* the tiles shown now */
     SxProgram *prog_app[MAX_PROG];
     int n_prog;
@@ -148,7 +154,7 @@ static void read_windows(void)
     Window *list = (Window *) prop(C.app->root, atom("_NET_CLIENT_LIST"), XA_WINDOW, &n);
     C.n_all = 0;
     for (unsigned long i = 0; list && i < n && C.n_all < 256; i++)
-        C.all_windows[C.n_all++] = list[i];         /* most recently used first (slynx-wm keeps them so) */
+        C.all_windows[C.n_all++] = list[i];         /* in the order they came (slynx-wm keeps them so) */
     if (list)
         XFree(list);
 }
@@ -210,7 +216,7 @@ static void card_paint(SxWidget *w, SxCanvas *c)
         int mw = sx_text_width(a, a->font_small, m);
         sx_text(c, a->font_small, &t->dim, ix + (iw - mw) / 2, iy + (th - sx_font_height(a->font_small)) / 2, m);
     }
-    if (C.n_ws > 1 && k->ws >= 0) {    /* which workspace it lives on: a small W2 */
+    if (C.n_ws > 1 && k->ws >= 0 && !C.n_rows) {    /* which workspace it lives on: a small W2 (rows say it themselves) */
         char ws[16];
         /* TRANSLATORS: a small badge on a window card: workspace number (W2 = workspace 2) */
         snprintf(ws, sizeof ws, _("W%d"), k->ws + 1);
@@ -247,7 +253,17 @@ static int card_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
     return 0;
 }
 
-static const SxClass CARD = { .name = "window card", .paint = card_paint, .press = card_press, .key = card_key };
+/* the title by the pointer: a small card cuts it short */
+static void card_motion(SxWidget *w, int x, int y)
+{
+    (void) x; (void) y;
+    Card *k = (Card *) w;
+    if (!k->more && k->title[0])
+        sx_tip(w, w->x, w->y, w->w, w->h, k->title);
+}
+
+static const SxClass CARD = { .name = "window card", .paint = card_paint, .press = card_press, .key = card_key,
+                              .motion = card_motion };
 
 /* ---- a tray icon: its picture, or its first letter until icon themes come ---- */
 static void tray_paint(SxWidget *w, SxCanvas *c)
@@ -365,29 +381,65 @@ static void fill(void)
         active = aw[0];
     if (aw)
         XFree(aw);
-    /* windows: all of them, on every workspace (no sorting by workspace); more than there are cards:
-     * the most recent ones, the last card only says how many more */
-    int k = 0, room = C.n_all > MAX_WIN ? MAX_WIN - 1 : MAX_WIN;
-    for (int i = 0; i < C.n_all && k < room; i++) {
-        Card *c = C.cards[k++];
-        c->more = 0;
-        c->base.focusable = 1;
-        c->win = C.all_windows[i];
-        title_of(c->win, c->title, sizeof c->title);
-        c->minimized = is_minimized(c->win);
-        c->active = c->win == active;
-        long d = card_prop(c->win, "_NET_WM_DESKTOP", C.ws);
-        c->ws = (unsigned long) d == 0xFFFFFFFFUL ? -1 : (int) d;
-        sx_widget_show(&c->base, 1);
+    /* windows: all of them, in the order they came (slynx-wm's _NET_CLIENT_LIST); with workspaces a
+     * row each, those on all of them first */
+    Window order[256];
+    int no = 0;
+    C.n_rows = 0;
+    if (C.n_ws > 1) {
+        for (int g = -1; g < C.n_ws && g < MAX_ROWS - 1; g++) {
+            int first = no;
+            for (int i = 0; i < C.n_all; i++) {
+                long d = card_prop(C.all_windows[i], "_NET_WM_DESKTOP", C.ws);
+                int ws = (unsigned long) d == 0xFFFFFFFFUL ? -1 : (int) d;
+                if (ws == g)
+                    order[no++] = C.all_windows[i];
+            }
+            if (no > first && C.n_rows < MAX_ROWS) {
+                C.row_first[C.n_rows] = first;
+                C.row_n[C.n_rows] = no - first;
+                char t[32];
+                if (g < 0)
+                    snprintf(t, sizeof t, "%s", _("All"));
+                else
+                    snprintf(t, sizeof t, _("W%d"), g + 1);
+                sx_label_set(C.row_label[C.n_rows++], t);
+            }
+        }
+    } else {
+        for (int i = 0; i < C.n_all; i++)
+            order[no++] = C.all_windows[i];
     }
-    if (C.n_all > MAX_WIN) {
-        Card *c = C.cards[k++];
-        c->more = C.n_all - room;
-        c->base.focusable = 0;          /* nothing to choose on it */
-        c->win = None;
-        c->active = c->minimized = 0;
-        c->ws = -1;
-        sx_widget_show(&c->base, 1);
+    /* a row's cards: at most PER_ROW; more windows: the last card says how many (nothing to click) */
+    int k = 0, rows = C.n_rows ? C.n_rows : 1;
+    for (int r = 0; r < rows; r++) {
+        int first = C.n_rows ? C.row_first[r] : 0, n = C.n_rows ? C.row_n[r] : no;
+        int shown = n > PER_ROW ? PER_ROW - 1 : n, from = k;
+        for (int j = 0; j < shown; j++) {
+            Card *c = C.cards[k++];
+            c->more = 0;
+            c->base.focusable = 1;
+            c->win = order[first + j];
+            title_of(c->win, c->title, sizeof c->title);
+            c->minimized = is_minimized(c->win);
+            c->active = c->win == active;
+            long d = card_prop(c->win, "_NET_WM_DESKTOP", C.ws);
+            c->ws = (unsigned long) d == 0xFFFFFFFFUL ? -1 : (int) d;
+            sx_widget_show(&c->base, 1);
+        }
+        if (n > PER_ROW) {
+            Card *c = C.cards[k++];
+            c->more = n - shown;
+            c->base.focusable = 0;      /* nothing to choose on it */
+            c->win = None;
+            c->active = c->minimized = 0;
+            c->ws = -1;
+            sx_widget_show(&c->base, 1);
+        }
+        if (C.n_rows) {                 /* the row's cards from here on */
+            C.row_first[r] = from;
+            C.row_n[r] = k - from;
+        }
     }
     C.n_cards = k;
     for (; k < MAX_WIN; k++)
@@ -1042,20 +1094,54 @@ static void layout(SxWindow *w, void *data)
     int cols = inner / sx_px(a, 300) > 2 ? inner / sx_px(a, 300) : 2;
     if (cols > 5)
         cols = 5;
-    int cardw = (inner - (cols - 1) * gap) / cols;
-    int wrows = (C.n_cards + cols - 1) / cols;
-    if (wrows < 1)
-        wrows = 1;
-    int cardh = (bottom - y - (wrows - 1) * gap) / wrows;
-    int best = cardw * 3 / 4 + sx_font_height(a->font) * 2 + sx_px(a, 24);
-    if (cardh > best)
-        cardh = best;
-    for (int i = 0; i < MAX_WIN; i++) {
-        if (C.all_mode)
-            sx_widget_show(&C.cards[i]->base, 0);
-        else if (i < C.n_cards)
-            sx_widget_show(&C.cards[i]->base, 1);
-        sx_widget_place(&C.cards[i]->base, x + (i % cols) * (cardw + gap), y + (i / cols) * (cardh + gap), cardw, cardh);
+    int text = sx_font_height(a->font) * 2 + sx_px(a, 24);   /* a card's title lines and padding */
+    for (int r = 0; r < MAX_ROWS; r++)
+        sx_widget_show(C.row_label[r], !C.all_mode && r < C.n_rows);
+    if (C.n_rows) {                     /* a row per workspace: its label left, its cards in a line */
+        int labw = 0;
+        for (int r = 0; r < C.n_rows; r++) {
+            int lw, lhh;
+            sx_widget_size(C.row_label[r], &lw, &lhh);
+            if (lw > labw)
+                labw = lw;
+        }
+        labw += gap;
+        int avail = inner - labw, rowh = (bottom - y - (C.n_rows - 1) * gap) / C.n_rows;
+        int cw0 = (avail - (cols - 1) * gap) / cols, ch0 = cw0 * 3 / 4 + text;
+        if (ch0 > rowh) {               /* many rows: every card smaller, the same shape */
+            cw0 = (int) ((long) cw0 * (rowh > text ? rowh - text : 1) / (ch0 - text));
+            ch0 = rowh;
+        }
+        for (int r = 0; r < C.n_rows; r++) {
+            int ry0 = y + r * (rowh < ch0 ? ch0 : (ch0 + gap)), n = C.row_n[r], cw = cw0, chh = ch0;
+            if (n * cw + (n - 1) * gap > avail) {  /* a crowded row: its cards smaller, all of them shown */
+                cw = (avail - (n - 1) * gap) / n;
+                chh = cw * 3 / 4 + text < ch0 ? cw * 3 / 4 + text : ch0;
+            }
+            int lw, lhh;
+            sx_widget_size(C.row_label[r], &lw, &lhh);
+            sx_widget_place(C.row_label[r], x, ry0 + (ch0 - lhh) / 2, labw, lhh);
+            for (int j = 0; j < n && C.row_first[r] + j < C.n_cards; j++)
+                sx_widget_place(&C.cards[C.row_first[r] + j]->base, x + labw + j * (cw + gap), ry0 + (ch0 - chh) / 2, cw, chh);
+        }
+        for (int i = 0; i < MAX_WIN; i++)
+            sx_widget_show(&C.cards[i]->base, !C.all_mode && i < C.n_cards);
+    } else {
+        int cardw = (inner - (cols - 1) * gap) / cols;
+        int wrows = (C.n_cards + cols - 1) / cols;
+        if (wrows < 1)
+            wrows = 1;
+        int cardh = (bottom - y - (wrows - 1) * gap) / wrows;
+        int best = cardw * 3 / 4 + text;
+        if (cardh > best)
+            cardh = best;
+        for (int i = 0; i < MAX_WIN; i++) {
+            if (C.all_mode)
+                sx_widget_show(&C.cards[i]->base, 0);
+            else if (i < C.n_cards)
+                sx_widget_show(&C.cards[i]->base, 1);
+            sx_widget_place(&C.cards[i]->base, x + (i % cols) * (cardw + gap), y + (i / cols) * (cardh + gap), cardw, cardh);
+        }
     }
     sx_widget_show(C.none, !C.all_mode && C.n_cards == 0);
     sx_widget_place(C.none, x, y, inner, ch);
@@ -1158,6 +1244,8 @@ int main(void)
         C.cards[i]->base.focusable = 1;
         sx_window_add(C.win, &C.cards[i]->base);
     }
+    for (int r = 0; r < MAX_ROWS; r++)
+        C.row_label[r] = sx_label_new(C.win, "", SX_LABEL_SMALL);
     C.h_clip = sx_label_new(C.win, _("CLIPBOARD"), SX_LABEL_SMALL);
     C.clip = sx_list_new(C.win, NULL, 0, -1);
     sx_widget_on_change(C.clip, on_clip, NULL);

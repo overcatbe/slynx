@@ -32,7 +32,9 @@
 #include <time.h>
 #include <unistd.h>
 
-enum { G_ONE = 1, G_VERT = 2, G_CUSTOM = 3, G_COLOURS = 4, G_DATES = 5, G_MONS = 6, G_INFO = 7 };   /* the desktop: one colour, or from → to; custom icons; a picture per monitor */
+enum { G_ONE = 1, G_VERT = 2, G_CUSTOM = 3, G_COLOURS = 4, G_DATES = 5, G_MONS = 6, G_INFO = 7, G_PIC = 8, G_SHOW = 9,
+       G_EVERY = 10, G_ALL = 11, G_MON_EVERY = 20 };   /* G_ALL: the wallpaper for all monitors (gone per monitor);
+                                                          G_MON_EVERY + i: monitor i's interval */   /* G_PIC, G_SHOW: the wallpaper's picture or slideshow; G_EVERY: how often it changes */   /* the desktop: one colour, or from → to; custom icons; a picture per monitor */
 /* Themes: the saved ones, Use / Edit / Delete / New; Edit: the one being changed, saved there;
  * Fonts and Screen: Apply at the bottom, as every page */
 enum { TAB_SAVED = 1, TAB_THEME = 2, TAB_FONTS = 3, TAB_SCREEN = 4, TAB_WORKSPACES = 5, TAB_TOUCH = 6, TAB_LANGUAGE = 7 };
@@ -50,15 +52,101 @@ static SxWidget *ICON_PICK, *ICON_PATH;  /* custom: which icon theme; an archive
 static void show_icons(SysForm *f);
 static SxWidget *WHEEL;                /* the harmony's three colours, on the colour wheel */
 
-/* a picture per monitor: this computer's, not the theme's: ~/.config/slynx/wm, saved at once
- * (monitor-pictures, monitor-NAME-picture by the output's name, so a monitor keeps its picture
- * when another is plugged in or out); slynx-wm paints each monitor's own, else the theme's */
+/* a wallpaper per monitor: this computer's, not the theme's: ~/.config/slynx/wm, saved at once
+ * (monitor-pictures; by the output's name, so a monitor keeps its own when another is plugged in or
+ * out: monitor-NAME-wallpaper none | picture | slideshow, monitor-NAME-picture, monitor-NAME-slideshow) */
 #define MON_MAX 8
 static struct {
     int n, choosing;
     char name[MON_MAX][32];
-    SxWidget *own, *pic[MON_MAX], *theme[MON_MAX];
+    SxWidget *own, *radio[MON_MAX][3], *choose[MON_MAX], *pic[MON_MAX];
+    SxWidget *every[MON_MAX], *strength[MON_MAX], *tint[MON_MAX];   /* each its own, as the one for all has them */
 } MONS;
+
+/* how often a slideshow changes: the one for all, and each monitor's own */
+static const char *const WALL_MIN[] = { "5", "15", "30", "60", "1440" },
+                         *const WALL_MIN_N[] = { N_("every 5 minutes"), N_("every 15 minutes"), N_("every 30 minutes"),
+                                                 N_("every hour"), N_("every day") };
+
+/* the wallpaper for all monitors: None (no picture), Picture (the theme's desktop-picture) or
+ * Slideshow (a folder's pictures: wallpaper = slideshow, slideshow-folder in ~/.config/slynx/wm,
+ * slynx-wm changes them every slideshow-minutes; the folder is yours, not the theme's) */
+static SxWidget *WALL_RADIO[3];
+static int WALL_MODE;                   /* 0 none, 1 picture, 2 slideshow: as shown */
+
+static int wall_mode_now(void)
+{
+    const char *w = sx_setting_get("wm", "wallpaper"), *p = sx_theme_get("desktop-picture");
+    return w && !strcmp(w, "slideshow") ? 2 : p && *p ? 1 : 0;
+}
+
+/* the wallpaper for all as last saved (the page built, Apply): what a monitor starts with when Per monitor goes on,
+ * and what the at-once saves of ~/.config/slynx/wm write for it. A choice for all not applied yet stays in the form,
+ * for Apply. */
+static const struct { int theme; const char *key; } WALL_KEYS[] = {
+    { 0, "wallpaper" }, { 0, "slideshow-folder" }, { 0, "slideshow-minutes" },     /* the wm's (first) */
+    { 1, "desktop-picture" }, { 1, "desktop-picture-strength" }, { 1, "desktop-picture-tint" },
+};
+enum { WALL_WM_KEYS = 3, WALL_N_KEYS = 6 };
+static char *WALL_SAVED[WALL_N_KEYS];   /* NULL: not set */
+
+static void wall_remember(void)
+{
+    for (int k = 0; k < WALL_N_KEYS; k++) {
+        const char *v = WALL_KEYS[k].theme ? sx_theme_get(WALL_KEYS[k].key) : sx_setting_get("wm", WALL_KEYS[k].key);
+        free(WALL_SAVED[k]);
+        WALL_SAVED[k] = v ? strdup(v) : NULL;
+    }
+}
+
+static const char *wall_saved(const char *key)
+{
+    for (int k = 0; k < WALL_N_KEYS; k++)
+        if (!strcmp(WALL_KEYS[k].key, key))
+            return WALL_SAVED[k];
+    return NULL;
+}
+
+/* ~/.config/slynx/wm written now (a monitor's own, the switches saved at once): the keys for all as saved, the
+ * ones not applied kept in memory */
+static int wm_save_now(SxApp *a)
+{
+    char *now[WALL_WM_KEYS];
+    for (int k = 0; k < WALL_WM_KEYS; k++) {
+        const char *v = sx_setting_get("wm", WALL_KEYS[k].key);
+        now[k] = v ? strdup(v) : NULL;
+        if (WALL_SAVED[k])
+            sx_setting_put("wm", WALL_KEYS[k].key, WALL_SAVED[k]);
+        else
+            sx_setting_remove("wm", WALL_KEYS[k].key);
+    }
+    int ok = sx_settings_save(a, "wm");
+    for (int k = 0; k < WALL_WM_KEYS; k++) {
+        if (now[k])
+            sx_setting_put("wm", WALL_KEYS[k].key, now[k]);
+        else
+            sx_setting_remove("wm", WALL_KEYS[k].key);
+        free(now[k]);
+    }
+    return ok;
+}
+
+static int mon_mode(int i);
+
+/* what shows: the picture's row, the folder's, how often (also for a monitor's own slideshow) */
+static void wall_show(SysForm *f)
+{
+    for (int k = 0; k < 3; k++)
+        if (WALL_RADIO[k])
+            sx_check_set(WALL_RADIO[k], k == WALL_MODE);
+    int own = MONS.own && sx_check_get(MONS.own);     /* per monitor: the one for all is gone */
+    form_show_group(f, G_ALL, !own);
+    form_show_group(f, G_PIC, !own && WALL_MODE == 1);
+    form_show_group(f, G_SHOW, !own && WALL_MODE == 2);
+    form_show_group(f, G_EVERY, !own && WALL_MODE == 2);
+    for (int i = 0; i < MONS.n; i++)
+        form_show_group(f, G_MON_EVERY + i, own && mon_mode(i) == 2);
+}
 
 static int is_auto(void)
 {
@@ -84,6 +172,8 @@ static void show_mode(SysForm *f)
     form_show_group(f, G_COLOURS, COLOURS_FOLD && sx_check_get(COLOURS_FOLD));
     form_show_group(f, G_INFO, INFO_FOLD && sx_check_get(INFO_FOLD));
     form_show_group(f, G_MONS, MONS.own && sx_check_get(MONS.own));
+    WALL_MODE = wall_mode_now();
+    wall_show(f);
 }
 
 /* ---- your own colours: set by hand, they stay when your colour, the harmony, the wheel or the tint
@@ -278,6 +368,9 @@ static void picture_chosen(SxApp *a, int code, const char *out, void *d)
     char value[1100];
     sx_wallpaper_value(path, value, sizeof value);  /* from a wallpapers folder: its name only */
     sx_theme_set(a, "desktop-picture", value);
+    sx_setting_remove("wm", "wallpaper");
+    WALL_MODE = 1;
+    wall_show(FORM);
     form_theme_refresh(FORM);
     form_changed(FORM);
     if (PREVIEW)
@@ -300,13 +393,90 @@ static void choose_picture(SxWidget *w, void *data)
         CHOOSING = 1;
 }
 
-/* ✕: no wallpaper any more (the file stays where it is); saved with Save like the rest */
-static void clear_picture(SxWidget *w, void *data)
+/* the slideshow's folder (for all: slot -1, saved with Apply; a monitor's: saved at once) */
+static void mon_saved(SxApp *a);
+static void mon_show(int i);
+static void show_folder_chosen(SxApp *a, int code, const char *out, void *data)
+{
+    int i = (int) (intptr_t) data;
+    CHOOSING = 0;
+    char path[1024] = "";
+    if (code == 0 && out)
+        snprintf(path, sizeof path, "%.*s", (int) strcspn(out, "\n"), out);
+    if (!sys_form_is(FORM, FORM_TOKEN) || TAB != TAB_THEME)
+        return;
+    if (*path && sx_path_on_network(path)) {
+        sys_status(_("That folder is on a server: copy the pictures to this machine first."));
+        *path = 0;
+    }
+    if (i < 0) {
+        if (*path)
+            sx_setting_put("wm", "slideshow-folder", path);
+        else if (!sx_setting_get("wm", "slideshow-folder") || !*sx_setting_get("wm", "slideshow-folder"))
+            sx_setting_remove("wm", "wallpaper");   /* none chosen: as it was */
+        WALL_MODE = wall_mode_now();
+        form_theme_refresh(FORM);
+        form_changed(FORM);
+    } else if (i < MONS.n && *path) {
+        char key[64];
+        snprintf(key, sizeof key, "monitor-%s-slideshow", MONS.name[i]);
+        sx_setting_put("wm", key, path);
+        mon_saved(a);
+    }
+    if (i >= 0 && i < MONS.n)
+        mon_show(i);
+    wall_show(FORM);
+    sx_window_relayout(form_window(FORM));
+}
+
+static void choose_show_folder(SxApp *app, int i)
+{
+    if (CHOOSING)
+        return;
+    char start[1024], key[64];
+    snprintf(key, sizeof key, "monitor-%s-slideshow", i >= 0 && i < MONS.n ? MONS.name[i] : "");
+    const char *now = sx_setting_get("wm", i < 0 ? "slideshow-folder" : key), *home = getenv("HOME");
+    if (now && *now)
+        snprintf(start, sizeof start, "%s", now);
+    else
+        snprintf(start, sizeof start, "%s/Pictures", home ? home : "");
+    char *argv[] = { "millersx", "--choose", "folder", start, NULL };
+    if (sx_run_async(app, argv, NULL, NULL, SX_RUN_QUIET, show_folder_chosen, (void *) (intptr_t) i) >= 0)
+        CHOOSING = 1;
+}
+
+static void on_show_folder(SxWidget *w, void *data)
 {
     (void) data;
-    sx_theme_set(w->win->app, "desktop-picture", "");
+    choose_show_folder(w->win->app, -1);
+}
+
+/* None, Picture, Slideshow for all monitors; saved with Apply like the rest */
+static void on_wall(SxWidget *w, void *data)
+{
+    int k = (int) (intptr_t) data;
+    if (!sx_check_get(w) || k == WALL_MODE)
+        return;
+    SxApp *a = w->win->app;
+    WALL_MODE = k;
+    if (k == 0) {
+        sx_theme_set(a, "desktop-picture", "");     /* the file stays where it is */
+        sx_setting_remove("wm", "wallpaper");
+    } else if (k == 1) {
+        sx_setting_remove("wm", "wallpaper");
+        const char *p = sx_theme_get("desktop-picture");
+        if (!p || !*p)
+            choose_picture(w, NULL);
+    } else {
+        sx_setting_put("wm", "wallpaper", "slideshow");
+        const char *f = sx_setting_get("wm", "slideshow-folder");
+        if (!f || !*f)
+            choose_show_folder(a, -1);
+    }
     form_theme_refresh(FORM);
     form_changed(FORM);
+    wall_show(FORM);
+    sx_window_relayout(w->win);
     if (PREVIEW)
         sx_widget_redraw(PREVIEW);
 }
@@ -317,24 +487,86 @@ static void mon_key(int i, char *key, size_t n)
     snprintf(key, n, "monitor-%s-picture", MONS.name[i]);
 }
 
-static void mon_show(int i)
+/* a monitor's own monitor-NAME-key */
+static const char *mon_get(int i, const char *key)
+{
+    char k[64];
+    snprintf(k, sizeof k, "monitor-%s-%s", MONS.name[i], key);
+    return sx_setting_get("wm", k);
+}
+
+static void mon_put(int i, const char *key, const char *v)
+{
+    char k[64];
+    snprintf(k, sizeof k, "monitor-%s-%s", MONS.name[i], key);
+    sx_setting_put("wm", k, v);
+}
+
+/* how strong, in the theme's colours, how often: what a monitor hasn't got yet it takes from the one
+ * for all, as it is saved */
+static void mon_fill(int i)
+{
+    const char *sv = wall_saved("desktop-picture-strength"), *tv = wall_saved("desktop-picture-tint"),
+               *mv = wall_saved("slideshow-minutes");
+    const char *had = mon_get(i, "strength");
+    if (!had || !*had)
+        mon_put(i, "strength", sv && *sv ? sv : "100");
+    had = mon_get(i, "tint");
+    if (!had || !*had)
+        mon_put(i, "tint", tv && (!strcmp(tv, "on") || !strcmp(tv, "yes") || !strcmp(tv, "true")) ? "on" : "off");
+    had = mon_get(i, "minutes");
+    if (!had || !*had)
+        mon_put(i, "minutes", mv && *mv ? mv : "30");
+}
+
+/* a monitor's own: 0 none, 1 its picture, 2 its slideshow (no mode kept: a picture if it has one) */
+static int mon_mode(int i)
 {
     char key[64];
+    snprintf(key, sizeof key, "monitor-%s-wallpaper", MONS.name[i]);
+    const char *m = sx_setting_get("wm", key);
+    if (m && !strcmp(m, "slideshow"))
+        return 2;
+    if (m && !strcmp(m, "none"))
+        return 0;
     mon_key(i, key, sizeof key);
     const char *v = sx_setting_get("wm", key);
-    if (v && *v) {
-        const char *b = strrchr(v, '/');
-        sx_label_set(MONS.pic[i], b ? b + 1 : v);
-    } else {
-        sx_label_set(MONS.pic[i], _("the theme's"));
-    }
-    sx_widget_disable(MONS.theme[i], !(v && *v));
+    return v && *v ? 1 : 0;
+}
+
+static void mon_show(int i)
+{
+    int k = mon_mode(i);
+    for (int r = 0; r < 3; r++)
+        sx_check_set(MONS.radio[i][r], r == k);
+    char key[64];
+    if (k == 2)
+        snprintf(key, sizeof key, "monitor-%s-slideshow", MONS.name[i]);
+    else
+        mon_key(i, key, sizeof key);
+    const char *v = k ? sx_setting_get("wm", key) : NULL;
+    const char *b = v ? strrchr(v, '/') : NULL;
+    sx_label_set(MONS.pic[i], v && *v ? (b && b[1] ? b + 1 : v) : "");
+    sx_widget_show(MONS.choose[i], k != 0);
+    const char *m = mon_get(i, "minutes");
+    int sel = 2;
+    for (int j = 0; j < 5; j++)
+        if (m && !strcmp(m, WALL_MIN[j]))
+            sel = j;
+    if (MONS.every[i])
+        sx_dropdown_set(MONS.every[i], sel);
+    const char *st = mon_get(i, "strength");
+    if (MONS.strength[i])
+        sx_slider_set(MONS.strength[i], st && *st ? atoi(st) : 100);
+    const char *t = mon_get(i, "tint");
+    if (MONS.tint[i])
+        sx_check_set(MONS.tint[i], t && !strcmp(t, "on"));
 }
 
 static void mon_saved(SxApp *a)
 {
-    sys_status(sx_settings_save(a, "wm") ? _("Saved: the window manager changes now.")
-                                         : _("Couldn't write ~/.config/slynx/wm."));
+    sys_status(wm_save_now(a) ? _("Saved: the window manager changes now.")
+                              : _("Couldn't write ~/.config/slynx/wm."));
 }
 
 static void mon_save(SxApp *a, int i, const char *path)
@@ -371,6 +603,11 @@ static void mon_chosen(SxApp *a, int code, const char *out, void *data)
 
 static void on_mon_choose(SxWidget *w, void *data)
 {
+    int i = (int) (intptr_t) data;
+    if (i < MONS.n && mon_mode(i) == 2) {     /* its slideshow: a folder */
+        choose_show_folder(w->win->app, i);
+        return;
+    }
     if (MONS.choosing)
         return;
     char start[1024];                   /* slynx's wallpapers folder; from there anywhere else */
@@ -380,9 +617,30 @@ static void on_mon_choose(SxWidget *w, void *data)
         MONS.choosing = 1;
 }
 
-static void on_mon_theme(SxWidget *w, void *data)
+/* None, Picture, Slideshow for one monitor: saved at once; a picture or a folder asked for if it has none */
+static void on_mon_mode(SxWidget *w, void *data)
 {
-    mon_save(w->win->app, (int) (intptr_t) data, NULL);
+    int i = (int) (intptr_t) data / 3, k = (int) (intptr_t) data % 3;
+    if (!sx_check_get(w) || i >= MONS.n || k == mon_mode(i))
+        return;
+    static const char *const M[] = { "none", "picture", "slideshow" };
+    char key[64];
+    snprintf(key, sizeof key, "monitor-%s-wallpaper", MONS.name[i]);
+    sx_setting_put("wm", key, M[k]);
+    mon_saved(w->win->app);
+    mon_show(i);
+    wall_show(FORM);
+    sx_window_relayout(w->win);
+    const char *have = NULL;
+    if (k == 1) {
+        mon_key(i, key, sizeof key);
+        have = sx_setting_get("wm", key);
+    } else if (k == 2) {
+        snprintf(key, sizeof key, "monitor-%s-slideshow", MONS.name[i]);
+        have = sx_setting_get("wm", key);
+    }
+    if (k && !(have && *have))
+        on_mon_choose(w, (void *) (intptr_t) i);
 }
 
 /* the switch: on, each monitor its own (those not chosen: the theme's); off, the theme's on all,
@@ -391,17 +649,86 @@ static void on_mon_own(SxWidget *w, void *data)
 {
     (void) data;
     int on = sx_check_get(w);
-    if (on)
+    if (on) {
         sx_setting_put("wm", "monitor-pictures", "on");
-    else
+        /* a monitor that has nothing of its own yet starts as all of them are now (as saved) */
+        const char *pic = wall_saved("desktop-picture"), *folder = wall_saved("slideshow-folder"),
+                   *wall = wall_saved("wallpaper");
+        int mode = wall && !strcmp(wall, "slideshow") ? 2 : pic && *pic ? 1 : 0;
+        for (int i = 0; i < MONS.n; i++) {
+            mon_fill(i);
+            char key[64];
+            snprintf(key, sizeof key, "monitor-%s-wallpaper", MONS.name[i]);
+            const char *had = sx_setting_get("wm", key);
+            if (had && *had)
+                continue;
+            /* a picture or a folder of its own already (chosen before, or from older slynx): kept, its
+             * None / Picture / Slideshow written so nothing is left unsaid */
+            char pk[64], sk[64];
+            mon_key(i, pk, sizeof pk);
+            snprintf(sk, sizeof sk, "monitor-%s-slideshow", MONS.name[i]);
+            const char *own_pic = sx_setting_get("wm", pk), *own_dir = sx_setting_get("wm", sk);
+            if ((own_pic && *own_pic) || (own_dir && *own_dir)) {
+                sx_setting_put("wm", key, own_pic && *own_pic ? "picture" : "slideshow");
+                continue;
+            }
+            if (mode == 2 && folder && *folder) {
+                sx_setting_put("wm", key, "slideshow");
+                snprintf(key, sizeof key, "monitor-%s-slideshow", MONS.name[i]);
+                sx_setting_put("wm", key, folder);
+            } else if (mode == 1 && pic && *pic) {
+                sx_setting_put("wm", key, "picture");
+                char path[1024];
+                sx_wallpaper_path(pic, path, sizeof path);
+                mon_key(i, key, sizeof key);
+                sx_setting_put("wm", key, path);
+            } else {
+                sx_setting_put("wm", key, "none");
+            }
+        }
+    } else {
         sx_setting_remove("wm", "monitor-pictures");
+    }
     mon_saved(w->win->app);
+    for (int i = 0; on && i < MONS.n; i++)
+        mon_show(i);
     form_show_group(FORM, G_MONS, on);
+    wall_show(FORM);
     sx_window_relayout(w->win);
 }
 
-/* the switch and a row per monitor, under the theme's picture: with two monitors or more, or
- * when it's on (to switch it off) */
+static void on_mon_every(SxWidget *w, void *data)
+{
+    int i = (int) (intptr_t) data, k = sx_dropdown_get(w);
+    if (i >= MONS.n || k < 0 || k >= 5)
+        return;
+    mon_put(i, "minutes", WALL_MIN[k]);
+    mon_saved(w->win->app);
+}
+
+static void on_mon_strength(SxWidget *w, void *data)
+{
+    int i = (int) (intptr_t) data;
+    if (i >= MONS.n)
+        return;
+    char v[8];
+    snprintf(v, sizeof v, "%d", sx_slider_get(w));
+    mon_put(i, "strength", v);
+    mon_saved(w->win->app);
+}
+
+static void on_mon_tint(SxWidget *w, void *data)
+{
+    int i = (int) (intptr_t) data;
+    if (i >= MONS.n)
+        return;
+    mon_put(i, "tint", sx_check_get(w) ? "on" : "off");
+    mon_saved(w->win->app);
+}
+
+/* the switch and a block per monitor, under the wallpaper for all: with two monitors or more, or
+ * when it's on (to switch it off). On, each monitor has all of it its own: none, a picture or a
+ * slideshow, how often, how strong, in the theme's colours */
 static void build_monitors(SysForm *f, SxWindow *win)
 {
     memset(&MONS, 0, sizeof MONS);
@@ -433,6 +760,11 @@ static void build_monitors(SysForm *f, SxWindow *win)
     int on = sx_setting_bool("wm", "monitor-pictures", 0);
     if (MONS.n < 2 && !on)
         return;
+    if (on) {                           /* on from before these were each monitor's: what slynx-wm shows */
+        for (int i = 0; i < MONS.n; i++)
+            mon_fill(i);
+        wm_save_now(win->app);
+    }
     MONS.own = sx_check_new(win, _("Per monitor"), on);
     sx_widget_on_change(MONS.own, on_mon_own, NULL);
     form_line(f, NULL, &MONS.own, 1);
@@ -440,13 +772,30 @@ static void build_monitors(SysForm *f, SxWindow *win)
     for (int i = 0; i < MONS.n; i++) {
         char label[48];
         snprintf(label, sizeof label, "%d · %s", i + 1, MONS.name[i]);
+        static const char *const WN[] = { N_("None"), N_("Picture"), N_("Slideshow") };
+        for (int k = 0; k < 3; k++) {
+            MONS.radio[i][k] = sx_radio_new(win, _(WN[k]), 150 + i, 0);
+            sx_widget_on_change(MONS.radio[i][k], on_mon_mode, (void *) (intptr_t) (3 * i + k));
+        }
         MONS.pic[i] = sx_label_new(win, "", SX_LABEL_NORMAL);
-        SxWidget *choose = sx_button_new(win, _("Choose…"), SX_BUTTON_NORMAL);
-        sx_widget_on_change(choose, on_mon_choose, (void *) (intptr_t) i);
-        MONS.theme[i] = sx_button_new(win, _("The theme's"), SX_BUTTON_NORMAL);
-        sx_widget_on_change(MONS.theme[i], on_mon_theme, (void *) (intptr_t) i);
-        SxWidget *line[3] = { choose, MONS.theme[i], MONS.pic[i] };     /* the name last: the buttons line up */
-        form_line(f, label, line, 3);
+        MONS.choose[i] = sx_button_new(win, _("Choose…"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(MONS.choose[i], on_mon_choose, (void *) (intptr_t) i);
+        SxWidget *line[5] = { MONS.radio[i][0], MONS.radio[i][1], MONS.radio[i][2], MONS.choose[i], MONS.pic[i] };
+        form_line(f, label, line, 5);   /* the name last: the buttons line up */
+        const char *every_n[5];
+        for (int k = 0; k < 5; k++)
+            every_n[k] = _(WALL_MIN_N[k]);
+        MONS.every[i] = sx_dropdown_new(win, every_n, 5, 2);
+        sx_widget_on_change(MONS.every[i], on_mon_every, (void *) (intptr_t) i);
+        form_group(f, G_MON_EVERY + i);
+        form_row(f, N_("Change"), MONS.every[i]);
+        form_group(f, G_MONS);
+        MONS.strength[i] = sx_slider_new(win, 0, 100, 100, "%");
+        sx_widget_on_change(MONS.strength[i], on_mon_strength, (void *) (intptr_t) i);
+        form_row(f, N_("Strength"), MONS.strength[i]);
+        MONS.tint[i] = sx_check_new(win, _("In the theme's colours"), 0);
+        sx_widget_on_change(MONS.tint[i], on_mon_tint, (void *) (intptr_t) i);
+        form_line(f, NULL, &MONS.tint[i], 1);
         mon_show(i);
     }
     form_group(f, 0);
@@ -569,6 +918,8 @@ static int AUTHOR_TOUCHED, ABOUT_TOUCHED;
 static void on_set(SysForm *f, const char *var)
 {
     SxApp *a = form_window(f)->app;
+    if (!strcmp(var, "scale") && TAB == TAB_SCREEN)
+        form_show_apply(f, 1);          /* the scale changed: Apply / Revert on the Screen tab too */
     if (!strcmp(var, "theme-author") || !strcmp(var, "theme-about")) {
         int about = var[6] == 'a' && var[7] == 'b';
         *(about ? &ABOUT_TOUCHED : &AUTHOR_TOUCHED) = 1;
@@ -825,6 +1176,11 @@ static void on_save_this(SxWidget *w, void *data)
         sys_status(_("Couldn't save the theme."));
         return;
     }
+    if (!sx_settings_save(a, "wm")) {   /* the wallpaper for all: None, Picture or Slideshow, its folder, how often */
+        sys_status(_("Couldn't write ~/.config/slynx/wm."));
+        return;
+    }
+    wall_remember();
     form_clean(FORM);
     char msg[200];
     snprintf(msg, sizeof msg, _("\"%s\" saved, and in use."), name);
@@ -863,6 +1219,11 @@ static void on_save(SxWidget *w, void *data)
         sys_status(_("Couldn't save the theme."));
         return;
     }
+    if (!sx_settings_save(a, "wm")) {   /* the wallpaper for all: None, Picture or Slideshow, its folder, how often */
+        sys_status(_("Couldn't write ~/.config/slynx/wm."));
+        return;
+    }
+    wall_remember();
     form_clean(FORM);
     if (NAME_FIELD)
         sx_entry_set(NAME_FIELD, "");
@@ -1294,11 +1655,35 @@ int workspaces_apply(SxApp *app, char *msg, int len);
 void workspaces_revert(void);
 void workspaces_shown(void);
 
+/* the language as saved, to see whether the Language tab was left with a choice not applied */
+static char LANG_SAVED[3][160];
+static int LANG_WAS_DIRTY;              /* the page had changes not applied before the Language tab */
+static const char *const LANG_KEYS[3] = { "lang", "locale", "dates" };
+
+static void lang_remember(void)
+{
+    for (int i = 0; i < 3; i++) {
+        const char *v = sx_setting_get("language", LANG_KEYS[i]);
+        snprintf(LANG_SAVED[i], sizeof LANG_SAVED[i], "%s", v ? v : "");
+    }
+}
+
+static int lang_changed(void)
+{
+    for (int i = 0; i < 3; i++) {
+        const char *v = sx_setting_get("language", LANG_KEYS[i]);
+        if (strcmp(LANG_SAVED[i], v ? v : ""))
+            return 1;
+    }
+    return 0;
+}
+
 static void on_tab(SxWidget *w, void *data)
 {
     (void) data;
     int from = TAB;
     TAB = sx_tabs_get(w) + 1;
+    sys_status("");                     /* the last tab's message doesn't stay */
     if (from == TAB_THEME && TAB != TAB_THEME && form_dirty(FORM)) {
         /* left without saving: the theme as it was */
         form_theme_load(FORM);
@@ -1308,11 +1693,21 @@ static void on_tab(SxWidget *w, void *data)
         effects_note(FORM, 0);
         sys_status(_("Not saved: the theme is as it was."));
     }
+    if (from == TAB_LANGUAGE && TAB != TAB_LANGUAGE && lang_changed()) {
+        /* left without Apply: the choice goes, as with the theme */
+        sx_settings_forget("language");
+        form_theme_refresh(FORM);
+        if (!LANG_WAS_DIRTY)
+            form_clean(FORM);
+        sys_status(_("Language choice was not saved."));
+    }
+    if (TAB == TAB_LANGUAGE && from != TAB_LANGUAGE)
+        LANG_WAS_DIRTY = form_dirty(FORM);
     form_show_tab(FORM, TAB);
     if (TAB == TAB_WORKSPACES)
         workspaces_shown();             /* only the zones its shape has */
-    form_show_apply(FORM, TAB == TAB_FONTS || TAB == TAB_TOUCH || TAB == TAB_LANGUAGE || (TAB == TAB_SCREEN && screen_changed()) ||
-                         (TAB == TAB_WORKSPACES && workspaces_changed()));   /* Screen: only for the screens */
+    form_show_apply(FORM, TAB == TAB_FONTS || TAB == TAB_TOUCH || TAB == TAB_LANGUAGE || (TAB == TAB_SCREEN && (screen_changed() || form_dirty(FORM))) ||
+                         (TAB == TAB_WORKSPACES && workspaces_changed()));   /* Screen: when the screens or the scale changed */
 }
 
 /* ---- Import… and Export…: a theme is one small text file; its wallpaper travels beside it ----
@@ -1773,6 +2168,15 @@ static int apply(SysForm *f, char *msg, int len)
         ok = screen_apply(form_window(f)->app, msg, len);
     if (ok && workspaces_changed())
         ok = workspaces_apply(form_window(f)->app, msg, len);
+    char now[32];
+    sx_language_resolved(now, sizeof now);
+    const char *was = sx_language();
+    if (ok && strcmp(now, was ? was : "en"))   /* another language: this window speaks it only anew */
+        sys_restart("desktop/appearance/language", "language");
+    if (ok) {
+        lang_remember();
+        wall_remember();
+    }
     return ok;
 }
 /* ---- the bar at the bottom: its settings are its own now, Programs → slynxbar ---- */
@@ -1791,8 +2195,8 @@ static void on_fullscreen(SxWidget *w, void *data)
     (void) data;
     sx_setting_put("wm", "fullscreen-direct", sx_check_get(FS_DIRECT) ? "on" : "off");
     sx_setting_put("wm", "fullscreen-minimise", sx_check_get(FS_MINIMISE) ? "on" : "off");
-    sys_status(sx_settings_save(w->win->app, "wm") ? _("Saved: the window manager changes now.")
-                                                    : _("Couldn't write ~/.config/slynx/wm."));
+    sys_status(wm_save_now(w->win->app) ? _("Saved: the window manager changes now.")
+                                         : _("Couldn't write ~/.config/slynx/wm."));
 }
 
 /* snap: kept in ~/.config/slynx/touch as before; saved at once, slynx-wm reads it on that save */
@@ -1827,8 +2231,8 @@ static void on_framecap(SxWidget *w, void *data)
     snprintf(n, sizeof n, "%d", sx_slider_get(CAP_BEHIND));
     sx_setting_put("wm", "framecap-behind", n);
     sx_setting_put("wm", "framecap-games", sx_check_get(CAP_GAMES) ? "on" : "off");
-    sys_status(sx_settings_save(w->win->app, "wm") ? _("Saved: the window manager changes now.")
-                                                    : _("Couldn't write ~/.config/slynx/wm."));
+    sys_status(wm_save_now(w->win->app) ? _("Saved: the window manager changes now.")
+                                         : _("Couldn't write ~/.config/slynx/wm."));
 }
 
 static void build_screen(SysForm *f)
@@ -1892,6 +2296,9 @@ static void build(SysForm *f)
 {
     FORM = f;
     FORM_TOKEN = form_token(f);
+    lang_remember();                    /* as the file says: the page is built from it */
+    wall_remember();
+    LANG_WAS_DIRTY = 0;
     HARMONY_OWN = WHEEL = ICON_RADIO[0] = COLOURS_FOLD = INFO_FOLD = NULL;   /* the last page's are gone */
     BG_RADIO[0] = BG_RADIO[1] = BG_RADIO[2] = ANGLE = NULL;
     SxWindow *win = form_window(f);
@@ -1990,15 +2397,30 @@ static void build(SysForm *f)
         form_row(f, N_("Angle"), ANGLE);
         form_group(f, 0);
     }
-    {                                   /* the wallpaper over it, and how strongly */
-        SxWidget *line[3] = { form_theme_text_field(f, "desktop-picture", N_("none")), NULL, NULL };
+    {                                   /* the wallpaper over it: none, a picture or a slideshow; how strongly */
+        static const char *const WN[] = { N_("None"), N_("Picture"), N_("Slideshow") };
+        for (int k = 0; k < 3; k++) {
+            WALL_RADIO[k] = sx_radio_new(win, _(WN[k]), 149, 0);
+            sx_widget_on_change(WALL_RADIO[k], on_wall, (void *) (intptr_t) k);
+        }
+        form_group(f, G_ALL);
+        form_line(f, N_("Wallpaper"), WALL_RADIO, 3);
+        form_group(f, G_PIC);
+        SxWidget *line[2] = { form_theme_text_field(f, "desktop-picture", N_("none")), NULL };
         line[1] = sx_button_new(win, _("Choose…"), SX_BUTTON_NORMAL);
         sx_widget_on_change(line[1], choose_picture, NULL);
-        line[2] = sx_button_new(win, "✕", SX_BUTTON_NORMAL);       /* no picture */
-        sx_widget_on_change(line[2], clear_picture, NULL);
-        form_line(f, N_("Picture"), line, 3);
+        form_line(f, NULL, line, 2);
+        form_group(f, G_SHOW);
+        SxWidget *fl[2] = { form_setting_text_field(f, "wm", "slideshow-folder", N_("a folder"), ""), NULL };
+        fl[1] = sx_button_new(win, _("Choose…"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(fl[1], on_show_folder, NULL);
+        form_line(f, N_("Folder"), fl, 2);
+        form_group(f, G_EVERY);
+        form_setting_dropdown(f, N_("Change"), "wm", "slideshow-minutes", WALL_MIN, WALL_MIN_N, 5, "30");
+        form_group(f, G_ALL);
         form_theme_slider(f, N_("Strength"), "desktop-picture-strength", 0, 100, "%");
         form_theme_check(f, NULL, N_("In the theme's colours"), "desktop-picture-tint");
+        form_group(f, 0);
         build_monitors(f, win);
     }
 
@@ -2223,7 +2645,7 @@ static void load(SysForm *f)
     form_show_tab(f, TAB);
     if (TAB == TAB_WORKSPACES)
         workspaces_shown();
-    form_show_apply(f, TAB == TAB_FONTS || TAB == TAB_TOUCH || TAB == TAB_LANGUAGE || (TAB == TAB_SCREEN && screen_changed()) ||
+    form_show_apply(f, TAB == TAB_FONTS || TAB == TAB_TOUCH || TAB == TAB_LANGUAGE || (TAB == TAB_SCREEN && (screen_changed() || form_dirty(f))) ||
                          (TAB == TAB_WORKSPACES && workspaces_changed()));
     /* millerSX's "Set as wallpaper…": its note (~/.cache/slynx/wallpaper-set, the picture's path)
      * taken: the picture set here, in the preview, for you to Save (or not) */

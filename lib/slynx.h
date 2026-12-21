@@ -466,6 +466,7 @@ SxWidget *sx_para_new(SxWindow *win, const char *text, int style);   /* style: S
 SxWidget *sx_rule_new(SxWindow *win);
 void sx_rule_color(SxApp *app, XftColor *out);
 void sx_para_set(SxWidget *w, const char *text);
+void sx_para_color(SxWidget *w, const XftColor *ink);   /* its own colour, not a NOTE's (NULL: the theme's again) */
 int sx_para_height(SxWidget *w, int width);  /* how tall it is at this width */
 
 SxWidget *sx_button_new(SxWindow *win, const char *text, int kind);
@@ -608,7 +609,8 @@ void sx_entry_placeholder(SxWidget *w, const char *text);    /* another one */
 const char *sx_entry_get(SxWidget *w);
 void sx_entry_set(SxWidget *w, const char *text);
 void sx_entry_select(SxWidget *w, int from, int to);   /* bytes; to -1: the end. Typing replaces it */
-void sx_entry_secret(SxWidget *w, int on);  /* a password: dots shown, one per character */
+void sx_entry_secret(SxWidget *w, int on);  /* a password: dots shown, one per character; "Caps Lock" in it when that's on */
+void sx_entry_no_caps(SxWidget *w);         /* a password that says Caps Lock its own way (slynxlock) */
 void sx_entry_sealed(SxWidget *w, int on);  /* the lock screen's: no paste into it, nothing copied or marked out, shown or not */
 void sx_entry_line(SxWidget *w, const XftColor *ink);   /* no box: a line to write on, all in ink (NULL: the box again) */
 void sx_entry_live(SxWidget *w, int on);    /* on_change after every edit, not only on Enter */
@@ -666,6 +668,9 @@ void sx_list_set_items(SxWidget *w, const char *const *items, int n, int selecte
 /* a list refreshed every few seconds: new items keep where it's scrolled to (not the start, not the
  * chosen row), so nothing moves while you aim at a row */
 void sx_list_keep_place(SxWidget *w, int on);
+/* a list to pick from (tick boxes, a dropdown): the arrows only move, a click, Space or Enter is on_change, also
+ * on the row already chosen */
+void sx_list_choose_only(SxWidget *w, int on);
 int sx_list_top(SxWidget *w);                       /* the first row shown */
 void sx_list_set_top(SxWidget *w, int top);         /* scrolled so this row is the first shown */
 /* several rows at once: Ctrl + click a row in or out, Shift + click (or Shift+Up/Down/Home/End) a range,
@@ -901,6 +906,9 @@ int sx_tree_add_item(SxWidget *w, int group, const char *label, void *data);   /
 int sx_tree_insert_group(SxWidget *w, int after, const char *label, void *data);  /* after -1: at the end; kept while empty */
 /* three levels (slynxsys → slynxbar): fixed sections, in them items and groups (drawers), in a group
  * its items; a group never goes into another */
+void sx_tree_nested(SxWidget *w, int on);              /* groups in groups, one level (Your menu) */
+/* a group at the end of top group `group`: folded, or open and kept while empty; its row */
+int sx_tree_add_subgroup(SxWidget *w, int group, const char *label, void *data, int keep_empty);
 void sx_tree_sections(SxWidget *w, int on);
 int sx_tree_add_section(SxWidget *w, const char *label, void *data);    /* at the end, open; its row */
 int sx_tree_add_drawer(SxWidget *w, int section, const char *label, void *data, int keep_empty);
@@ -932,6 +940,7 @@ int sx_tree_drop_move(SxWidget *w, int row, int wx, int wy);   /* an item alread
 /* locked: no Delete, groups stay (empty too) and stay put, an item goes only into its home group
  * (the group's data) or out on its own (slynxsys → slynxnav: Tools and Session) */
 void sx_tree_locked(SxWidget *w, int on);
+void sx_tree_keep_items(SxWidget *w, int on);   /* no item taken out; a group taken out lets its items out */
 void sx_tree_set_home(SxWidget *w, int row, void *group_data);
 
 /* sidebar: pages to pick, under headings that can't be picked (w_sidebar.c); on_change: picked */

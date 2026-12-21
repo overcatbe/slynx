@@ -1,15 +1,18 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* One picture through sd-server's jobs (POST /sdcpp/v1/img_gen, GET and POST …/jobs/<id>[/cancel]):
+/* One picture through sd-server's jobs (GET and POST …/jobs/<id>[/cancel]):
  *
  *   its server    the model chosen (or Defaults), started the slynxsys way when it doesn't run; the one
  *                 that runs on that port for another model goes first (tools.c)
  *   the LoRAs     put where the server takes them from (paint.c)
- *   the job       asked every 0.7 s: its step; Stop cancels it there, the model stays loaded
+ *   the job       a server slynxsys built for Z-Image or Qwen-Image has a script (PICTURES_DGL): the picture
+ *                 and its faces as a DGL job (POST /sdcpp/v1/dgl/jobs); else POST /sdcpp/v1/img_gen.
+ *                 Asked every 0.7 s: its step; Stop cancels it there, the model stays loaded
  *   the picture   saved with how it was made. Whether a LoRA fitted is only in the server's log ("(0 /
  *                 480) LoRA tensors have been applied"): read for a server on this machine */
 #define _GNU_SOURCE
 #include "job.h"
+#include "../slynxsys/aiservers.h"
 #include "../slynxsys/remote.h"
 #include <signal.h>
 #include <stdlib.h>
@@ -29,6 +32,8 @@ static struct {
     int n_put, at_put;
     char *body, url[600], id[128];
     int ticks, gone, misses;        /* waited for the server; it stopped meanwhile; asked in vain */
+    long last_step;                 /* a DGL job samples twice with faces: a smaller step is the faces' turn */
+    int faces;
     time_t used;
     long log_from;
     pid_t pid;                      /* curl or a copy, 0 none */
@@ -146,10 +151,20 @@ static void answered(SxApp *app, int code, const char *out, void *data)
         snprintf(t, sizeof t, "%s", J.stopping || !strcmp(st, "cancelled") ? "" : error_of(j));
         finish(NULL, t, 0);
     } else {
-        SxJson *p = sx_json_get(j, "preview");
+        SxJson *p = sx_json_get(j, "preview"), *g = sx_json_get(j, "progress");
         long step = sx_json_int(sx_json_get(p, "step"), 0), all = sx_json_int(sx_json_get(p, "total_steps"), 0);
+        if (!p && !strcmp(sx_json_str_or(sx_json_get(g, "stage"), ""), "sampling")) {     /* a DGL job */
+            step = sx_json_int(sx_json_get(g, "completed"), 0);
+            all = sx_json_int(sx_json_get(g, "total"), 0);
+            if (step > 0 && step < J.last_step)
+                J.faces = 1;
+            if (step > 0)
+                J.last_step = step;
+        }
         if (J.stopping)
             snprintf(t, sizeof t, "%s", _("Stopping …"));
+        else if (J.faces)
+            snprintf(t, sizeof t, "%s", _("Faces …"));
         else if (step > 0 && all > 0)
             snprintf(t, sizeof t, _("%ld of %ld"), step, all);
         else
@@ -209,6 +224,7 @@ static void posted(SxApp *app, int code, const char *out, void *data)
 }
 
 static void next(void);
+static void script_got(SxApp *app, int code, const char *out, void *data);
 
 static void put_done(SxApp *app, int code, const char *out, void *data)
 {
@@ -236,6 +252,32 @@ static void next(void)              /* the server runs: the LoRAs, then the job 
         if (!J.copying)
             finish(NULL, _("Couldn't copy the LoRA."), 0);
         return;
+    }
+    char url[800];                  /* its script, when slynxsys built it (Z-Image, Qwen-Image) */
+    snprintf(url, sizeof url, "%s/sdcpp/v1/dgl/script?name=" PICTURES_DGL, J.tool.address);
+    char *argv[] = { "curl", "-s", "--max-time", "20", url, NULL };
+    J.pid = sx_run_async(J.app, argv, NULL, NULL, SX_RUN_QUIET, script_got, NULL);
+    if (J.pid <= 0)
+        finish(NULL, _("curl didn't start."), 0);
+}
+
+static void script_got(SxApp *app, int code, const char *out, void *data)
+{
+    (void) app; (void) data;
+    J.pid = 0;
+    if (stopped())
+        return;
+    char *script = code == 0 ? paint_dgl_script(out) : NULL;
+    if (script) {                   /* the DGL way: the picture, then its faces */
+        char err[300] = "";
+        free(J.body);
+        J.body = paint_dgl_request(&J.ask, &J.tool, script, J.tool.address, "", J.url, sizeof J.url, J.put, &J.n_put,
+                                   err, sizeof err);
+        free(script);
+        if (!J.body) {
+            finish(NULL, err, 0);
+            return;
+        }
     }
     J.log_from = log_size();
     char *argv[] = { "curl", "-s", "--max-time", "60", "-w", "\n%{http_code}", "-H", "Content-Type: application/json",

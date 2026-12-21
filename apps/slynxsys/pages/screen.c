@@ -13,8 +13,8 @@
  *
  * What there is comes from XRandR (X.Org's extension for screens): every connected output, its
  * modes (size and refresh rate), which one is the main one. A change goes through xrandr, X.Org's
- * own tool, on Apply. Then it asks "Keep this?" and goes back by itself after 15 seconds if nobody
- * answers: a mode the screen can't show leaves you looking at black. Kept, it goes into
+ * own tool, on Apply. Then "Keep these settings" / "Reverting in 15 s.": unanswered, the old settings
+ * come back after 15 seconds: a mode the screen can't show leaves you looking at black. Kept, it goes into
  * ~/.config/slynx/screen, and the session sets it again at login. */
 #include "../sys.h"
 #include <X11/extensions/Xrandr.h>
@@ -28,7 +28,7 @@
 #define MAX_OUT 8
 #define MAX_MODES 64
 #define REVERT_SECONDS 15
-#define G_KEEP 31                   /* the "Keep it?" row: a form group of its own, shown while asking */
+#define G_KEEP 31                   /* the "Keep these settings" row: a form group of its own, shown while asking */
 
 typedef struct {
     char name[64];
@@ -531,14 +531,14 @@ static void tick(SxApp *app, void *data)
     if (--S.seconds <= 0) {
         S.timer = 0;
         run_xrandr(S.undo);
+        form_hold_apply(S.form, 0);
         show_keep(0);
         sys_status(_("The screen went back to how it was."));
         sys_go("desktop/appearance");
         return;
     }
     char t[96];
-    snprintf(t, sizeof t, ngettext("Keep this? It goes back in %d s.", "Keep this? It goes back in %d s.",
-                                   (unsigned long) S.seconds), S.seconds);
+    snprintf(t, sizeof t, ngettext("Reverting in %d s.", "Reverting in %d s.", (unsigned long) S.seconds), S.seconds);
     sx_label_set(S.keep_text, t);
     S.timer = sx_after(app, 1000, tick, NULL);
 }
@@ -550,6 +550,7 @@ static void on_keep(SxWidget *w, void *data)
         sx_after_cancel(w->win->app, S.timer);
     S.timer = 0;
     save();
+    form_hold_apply(S.form, 0);
     show_keep(0);
     sys_status(_("Kept, and set again at every login."));
     sys_go("desktop/appearance");
@@ -596,17 +597,33 @@ int screen_apply(SxApp *app, char *msg, int len)
     S.seconds = REVERT_SECONDS + 1;
     tick(app, NULL);
     show_keep(1);
+    form_hold_apply(S.form, 1);         /* one question at a time: no second Apply until it's answered */
     snprintf(msg, (size_t) len, "%s", _("The screen changed. Keep it, or it goes back by itself."));
     return 1;
+}
+
+/* the page goes while asking (another page, slynxsys closed, the page built anew): no answer, so the
+ * screen goes back, as after 15 s */
+static void screen_gone(SysForm *f, void *data)
+{
+    (void) data;
+    if (S.timer) {
+        sx_after_cancel(form_window(f)->app, S.timer);
+        S.timer = 0;
+        run_xrandr(S.undo);
+        sys_status(_("The screen went back to how it was."));
+    }
+    S.form = NULL;
+    S.keep = S.keep_text = NULL;
 }
 
 void screen_build(SysForm *f)
 {
     SxWindow *win = form_window(f);
+    if (S.timer)                    /* still asking (the old page not gone yet): no answer, back it goes */
+        screen_gone(f, NULL);
     S.form = f;
-    if (S.timer)                    /* the page is built again while asking: stop asking */
-        sx_after_cancel(win->app, S.timer);
-    S.timer = 0;
+    form_on_free(f, screen_gone, NULL);
     read_screens(win->app->dpy);
     S.sel = 0;
     for (int i = 0; i < S.n; i++)
@@ -644,7 +661,7 @@ void screen_build(SysForm *f)
     if (!S.n)
         form_text(f, N_("XRandR shows no connected screen here."));
     S.keep_text = sx_label_new(win, "", SX_LABEL_NORMAL);
-    S.keep = sx_button_new(win, _("Keep it"), SX_BUTTON_ACCENT);
+    S.keep = sx_button_new(win, _("Keep these settings"), SX_BUTTON_ACCENT);
     sx_widget_on_change(S.keep, on_keep, NULL);
     SxWidget *kl[2] = { S.keep, S.keep_text };
     form_group(f, G_KEEP);
@@ -654,7 +671,9 @@ void screen_build(SysForm *f)
     show_sel();
 
     form_heading(f, N_("Size"));
-    static const char *const SCALES[] = { "auto", "1", "1.5", "2" }, *const SCALE_NAMES[] = { N_("Auto"), N_("1×"), N_("1.5×"), N_("2×") };
-    form_theme_choice(f, N_("Scale"), "scale", SCALES, SCALE_NAMES, 4);
+    /* √2: the A-paper ratio, for those who like it (lib/theme.c reads any factor) */
+    static const char *const SCALES[] = { "auto", "1", "1.25", "1.41421", "1.5", "1.75", "2" },
+                             *const SCALE_NAMES[] = { N_("Auto"), N_("1×"), N_("1.25×"), N_("√2×"), N_("1.5×"), N_("1.75×"), N_("2×") };
+    form_theme_dropdown(f, N_("Scale"), "scale", SCALES, SCALE_NAMES, 7);
     form_text(f, N_("Auto takes the screen's Xft.dpi (96 = 1×)."));
 }

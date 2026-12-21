@@ -9,7 +9,7 @@ the bottom, hidden until the pointer touches the edge. Everything is set in slyn
 
 Bar 1 by default: menu, the programs pinned to slynxcontrol, open windows; on the right tray, workspaces,
 battery, network, Bluetooth, sound, clipboard, clock. Battery & Bluetooth only appear if the machine has
-them. On-screen keyboard, keyboard layout, music can be added.
+them. On-screen keyboard, keyboard layout, lock keys, music can be added.
 
 On the settings page: tick programs & widgets or drag them into This bar, change the order by dragging. New
 drawer… creates a group of programs. Open windows can be on one bar only.
@@ -40,6 +40,7 @@ key: Click on the triangle, right click | open the drawer
   click mutes
 - Clipboard: the copied texts, with the history of [slynxclip > doc:slynxclip] on
 - Keyboard: the active layout, click selects another one
+- Lock keys: Caps Lock & Num Lock, lit when on (for keyboards without lights)
 - Battery: charge & remaining time, click opens [Power > page:system/power]
 - Music: click controls the player, right click opens the settings. Supports all MPRIS players (VLC,
   Strawberry, Spotify, browsers) & MPD

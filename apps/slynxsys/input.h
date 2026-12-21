@@ -11,6 +11,8 @@ typedef struct {
     int mouse_speed;                    /* -100 … 100 */
     int has_touchpad, touchpad, tap, natural;
     int touchpad_speed;
+    int numlock;                        /* at login: 0 as it comes (Default), 1 on, 2 off */
+    int capslock;                       /* the same for Caps Lock */
 } Input;
 
 void input_read(Display *dpy, Input *in);      /* what X has now */
@@ -20,5 +22,6 @@ void input_apply(Display *dpy, const Input *in);
 void input_apply_layout(Display *dpy, const Input *in);
 void input_apply_keyboard(Display *dpy, const Input *in);
 void input_apply_pointers(const Input *in);
+void input_apply_numlock(Display *dpy, const Input *in);   /* at login only: Num Lock and Caps Lock */
 
 #endif

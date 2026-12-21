@@ -3,6 +3,7 @@
 /* Input: the slider and the text field. */
 #include "slynx.h"
 #include <X11/keysym.h>
+#include <X11/XKBlib.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -161,6 +162,7 @@ typedef struct {
     int clearable;          /* sx_entry_clearable: a × at the right end while there's text */
     int search;             /* sx_entry_search: a lupe at the left end, the text after it */
     int secret;             /* a password: shown as dots, one per character */
+    int no_caps;            /* no "Caps Lock" in it (slynxlock says it its own way) */
     int sealed;             /* sx_entry_sealed: nothing is pasted in, copied or marked out */
     int line;               /* no box: a line to write on (slynxlock), everything in ink */
     SxSuggest *suggest;     /* its suggestions (sx_suggest_attach): ↓ ↑ Enter Escape for their list */
@@ -389,7 +391,14 @@ static void entry_paint(SxWidget *w, SxCanvas *c)
     int pad = inner_pad(a), lp = pad + left_w(e, a), ty = w->y + (w->h - sx_font_height(a->font)) / 2;
     /* draw only inside the field: clip the text to it */
     int sw = right_w(e, a);
-    sx_canvas_clip(c, w->x + lp, w->y, w->w - pad - lp - sw, w->h);
+    /* a password with the cursor in it and Caps Lock on: says so at its right end (a password typed
+     * in capitals is the usual wrong one) */
+    XkbStateRec ks;
+    const char *caps = e->secret && !e->no_caps && w->focus && !w->disabled &&
+                       XkbGetState(a->dpy, XkbUseCoreKbd, &ks) == Success && (ks.locked_mods & LockMask)
+                       ? _("Caps Lock") : NULL;
+    int cw = caps ? sx_text_width(a, a->font_small, caps) + pad : 0;
+    sx_canvas_clip(c, w->x + lp, w->y, w->w - pad - lp - sw - cw, w->h);
     int s0, s1;
     sel_range(e, &s0, &s1);
     if (w->focus && s0 != s1) {
@@ -411,6 +420,9 @@ static void entry_paint(SxWidget *w, SxCanvas *c)
     } else
         sx_text(c, a->font, w->disabled ? &t->disabled : fg, w->x + lp - e->scroll, ty, e->text);
     sx_canvas_unclip(c);
+    if (caps)
+        sx_text(c, a->font_small, &t->danger, w->x + w->w - pad - sw - cw + pad,
+                w->y + (w->h - sx_font_height(a->font_small)) / 2, caps);
     if (w->focus) {
         int cx = w->x + lp - e->scroll + shown_w(e, a, e->cursor);
         sx_fill(c, caret, cx, ty, sx_px(a, 2) > 0 ? sx_px(a, 2) : 1, sx_font_height(a->font));
@@ -540,6 +552,18 @@ static void entry_drag(SxWidget *w, int x, int y)
     e->cursor = best;
     claim(e);
     sx_widget_redraw(w);
+}
+
+static const SxClass ENTRY;
+
+/* Caps Lock went on or off (app.c, XKB): the password field being typed in says so or stops */
+void sx_entries_locks_changed(SxApp *app)
+{
+    for (int i = 0; i < app->n_windows; i++) {
+        SxWidget *f = app->windows[i]->focus;
+        if (f && f->cls == &ENTRY && ((Entry *) f)->secret)
+            sx_widget_redraw(f);
+    }
 }
 
 static int entry_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
@@ -724,6 +748,11 @@ SxWidget *sx_entry_new(SxWindow *win, const char *text, const char *placeholder)
 const char *sx_entry_get(SxWidget *w)
 {
     return ((Entry *) w)->text;
+}
+
+void sx_entry_no_caps(SxWidget *w)
+{
+    ((Entry *) w)->no_caps = 1;
 }
 
 void sx_entry_secret(SxWidget *w, int on)

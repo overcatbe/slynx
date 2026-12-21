@@ -50,6 +50,7 @@ extern const SysPage page_pictures;     /* aihelp.c */
 extern const SysPage page_voice;        /* aihelp.c */
 extern const SysPage page_search;       /* aihelp.c */
 extern const SysPage page_listen;       /* aihelp.c */
+extern const SysPage page_aicheck;      /* aicheck.c */
 extern const SysPage page_keyring;      /* keyring.c */
 extern const SysPage page_tools;        /* tools.c */
 extern const SysPage page_services;     /* services.c */
@@ -75,7 +76,8 @@ extern const SysPage page_doc_icons, page_doc_about;        /* docs.c */
 
 /* the areas that are one page, their pages as tabs (a calmer sidebar) */
 #define TAB(label, p) { label, &(p), NULL }
-static const SysTab AI_TABS[] = { TAB(N_("Defaults"), page_aidefaults), TAB(N_("Machines"), page_machines),
+static const SysTab AI_TABS[] = { TAB(N_("Check"), page_aicheck), TAB(N_("Defaults"), page_aidefaults),
+                                  TAB(N_("Machines"), page_machines),
                                   TAB(N_("Chat"), page_models), TAB(N_("Pictures"), page_pictures),
                                   TAB(N_("Voice"), page_voice), TAB(N_("Listen"), page_listen),
                                   TAB(N_("Search"), page_search) };

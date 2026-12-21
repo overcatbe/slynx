@@ -18,6 +18,7 @@
 #include "job.h"
 #include "look.h"
 #include "pics.h"
+#include "../slynxsys/aiservers.h"
 #include "../slynxsys/remote.h"
 #include <errno.h>
 #include <limits.h>
@@ -52,7 +53,7 @@ static struct {
     Entry e[MAXL];
     int n;
     SxWidget *l_look, *look, *l_prompt, *prompt, *l_model, *model, *l_shape, *shape, *l_seed, *seed, *l_steps, *steps,
-        *l_cfg, *cfg, *l_style, *style, *l_person, *person, *facefix, *l_loras, *add;
+        *l_cfg, *cfg, *l_style, *style, *l_person, *person, *l_faces, *facefix, *faces_note, *l_loras, *add;
     Row row[PAINT_LORAS];
     int n_rows;
     char model_val[MAXM][160], model_name[MAXM][200];
@@ -148,7 +149,7 @@ static void ask_get(PaintAsk *a)
         snprintf(a->person, sizeof a->person, "%s", sx_entry_get(W.person));
         sx_trim(a->person);
     }
-    a->facefix = sx_check_get(W.facefix);
+    a->facefix = sx_dropdown_get(W.facefix);
     for (a->n_loras = 0; a->n_loras < W.n_rows; a->n_loras++)
         row_get(a->n_loras, &a->lora[a->n_loras]);
     snprintf(a->desc, sizeof a->desc, "%s", sx_textbox_get(W.prompt));
@@ -162,9 +163,15 @@ static void show_defaults(void)
     int m = sx_dropdown_get(W.model);
     Tool t;
     char s[32] = "", c[32] = "";
+    int faces = -1;
     if (ai_helper(TOOL_KIND_PICTURES, m > 0 && m <= W.n_models ? W.model_val[m - 1] : "", NULL, &t)) {
         paint_default(&t, "--steps", s, sizeof s);
         paint_default(&t, "--cfg-scale", c, sizeof c);
+        faces = dgl_faces(&t);
+    }
+    if (W.faces_note->visible != (faces == 0)) {
+        sx_widget_show(W.faces_note, faces == 0);
+        sx_window_relayout(W.win);      /* its own line under Faces */
     }
     sx_entry_placeholder(W.steps, *s ? s : _("auto"));
     sx_entry_placeholder(W.cfg, *c ? c : _("auto"));
@@ -194,7 +201,7 @@ static void ask_set(const PaintAsk *a, const char *home)
     sx_entry_set(W.cfg, a->cfg);
     sx_entry_set(W.style, a->style);
     sx_entry_set(W.person, a->person);
-    sx_check_set(W.facefix, a->facefix);
+    sx_dropdown_set(W.facefix, a->facefix >= PAINT_FACES_OFF && a->facefix <= PAINT_FACES_STRONG ? a->facefix : PAINT_FACES_NORMAL);
     W.n_rows = a->n_loras;
     for (int i = 0; i < a->n_loras; i++) {
         PaintLora l = a->lora[i];
@@ -956,7 +963,7 @@ static void layout(SxWindow *w, void *data)
     x = place_right(W.save_as, x - pad, end - ch, ch);
     place_right(W.lmenu, x - pad, end - ch, ch);
     /* left: the settings, scrolling when they don't fit */
-    SxWidget *names[] = { W.l_look, W.l_prompt, W.l_model, W.l_shape, W.l_seed, W.l_steps, W.l_style, W.l_person };
+    SxWidget *names[] = { W.l_look, W.l_prompt, W.l_model, W.l_shape, W.l_seed, W.l_steps, W.l_style, W.l_person, W.l_faces };
     for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
         sx_widget_size(names[i], &bw, &bh);
         label = bw > label ? bw : label;
@@ -995,8 +1002,12 @@ static void layout(SxWindow *w, void *data)
         sx_scroll_place(W.sc, W.person, fx, cy, fw, ch);
         cy += ch + pad;
     }
-    sx_widget_size(W.facefix, &bw, &bh);
-    sx_scroll_place(W.sc, W.facefix, fx, cy, bw < fw ? bw : fw, ch);
+    sx_scroll_place(W.sc, W.l_faces, left, cy, label - pad, ch);
+    sx_scroll_place(W.sc, W.facefix, fx, cy, half, ch);
+    if (W.faces_note->visible) {
+        cy += ch + pad;
+        sx_scroll_place(W.sc, W.faces_note, fx, cy, fw, ch);
+    }
     cy += ch + 2 * pad;
     sx_widget_size(W.add, &bw, &bh);
     sx_scroll_place(W.sc, W.l_loras, left, cy, fr - bw - pad - left, ch);
@@ -1080,7 +1091,12 @@ static void build(void)
     W.l_person = label(_("Looks like"));
     W.person = sx_entry_new(W.win, "", "");
     sx_widget_tip(W.person, _("The persona's, for pictures it's in"));
-    W.facefix = sx_check_new(W.win, _("Face fix"), 1);
+    const char *faces[] = { _("Off"), _("Gentle"), _("Normal"), _("Strong") };     /* PAINT_FACES_* */
+    W.l_faces = label(_("Faces"));
+    W.facefix = sx_dropdown_new(W.win, faces, 4, PAINT_FACES_NORMAL);
+    W.faces_note = sx_label_new(W.win, _("No faces: the face detector is missing"), SX_LABEL_SMALL);
+    sx_label_color(W.faces_note, &W.win->app->theme.danger);
+    sx_widget_show(W.faces_note, 0);
     W.l_loras = sx_label_new(W.win, _("LoRAs"), SX_LABEL_BOLD);
     W.add = button(_("Add LoRA…"), on_add, NULL, SX_BUTTON_NORMAL);
     const char *kinds[] = { _("Face"), _("Style") };

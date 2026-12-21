@@ -74,7 +74,8 @@ typedef struct {
     int ws;                             /* a window button: its workspace when it is another one, else -1 */
 } Cell;
 
-enum { K_S, K_PIN, K_TASK, K_TRAY, K_DESK, K_NET, K_SND, K_CLIP, K_DRAWER, K_CLOCK, K_MORE, K_BAT, K_KBD, K_MUSIC, K_OSK, K_BT };
+enum { K_S, K_PIN, K_TASK, K_TRAY, K_DESK, K_NET, K_SND, K_CLIP, K_DRAWER, K_CLOCK, K_MORE, K_BAT, K_KBD, K_MUSIC, K_OSK, K_BT,
+       K_LOCKS };
 enum { HIDE_NEVER, HIDE_MOUSE, HIDE_SMART };
 enum { E_BOTTOM, E_TOP, E_LEFT, E_RIGHT };
 #define MAX_DESKS 8
@@ -97,7 +98,7 @@ static struct {
     LayoutEnt ent[LAYOUT_MAX];          /* what it shows, in its order (layout.c) */
     int n_ent;
     int sh_s, sh_tasks, sh_tray;        /* … so each is on it or not */
-    int sh_desks, sh_net, sh_snd, sh_clip, sh_clock, sh_bat, sh_kbd, sh_music, sh_osk, sh_bt;
+    int sh_desks, sh_net, sh_snd, sh_clip, sh_clock, sh_bat, sh_kbd, sh_music, sh_osk, sh_bt, sh_locks;
     int grouping;                       /* the windows: one button per program */
     int music_buttons;                  /* the music: ⏮ ⏯ ⏹ ⏭ on the bar, beside its title */
     int music_width;                    /* its title's room: 0 none (the icon only), 1 narrow, 2 normal, 3 wide */
@@ -144,6 +145,8 @@ static struct {
     Cell *kbd;                          /* the keyboard layout: the active one's name */
     Cell *music;                        /* the music playing: its icon and "artist – title" */
     Cell *bt;                           /* Bluetooth (shown only while there is an adapter) */
+    Cell *locks;                        /* Caps Lock and Num Lock, lit or dim (a bar entry you add) */
+    unsigned locked, num_mask;          /* XKB's locked modifiers now; which one is Num Lock */
     int bt_on;                          /* BlueZ followed (only with the widget on this bar): 1, -1 no system bus */
     BtAdapter bt_ad;                    /* as BlueZ said last */
     BtDev bt_dev[BT_MAX];
@@ -355,6 +358,7 @@ static void conf_read(void)
     B.sh_music = has[L_MUSIC];
     B.sh_osk = has[L_OSK];
     B.sh_bt = has[L_BT];
+    B.sh_locks = has[L_LOCKS];
     B.sh_clock = has[L_CLOCK];
     /* the widgets' settings: one for all bars, in bar 1's file (slynxsys → slynxbar → Widgets) */
     B.grouping = sx_setting_bool("bar", "group", 0);
@@ -414,6 +418,17 @@ static void status_paint(Cell *k, SxCanvas *c, const XftColor *bg)
     SxWidget *w = &k->base;
     int px = icon_px(), ix = w->x + (w->w - px) / 2, iy = w->y + (w->h - px) / 2;
     char name[48] = "";
+    if (k->kind == K_LOCKS) {           /* two icons, side by side (one above the other on a standing bar) */
+        int lying = w->w >= w->h, gap = sx_px(w->win->app, 4);
+        int x0 = lying ? w->x + (w->w - 2 * px - gap) / 2 : ix, y0 = lying ? iy : w->y + (w->h - 2 * px - gap) / 2;
+        SxImage *caps = status_icon(B.locked & LockMask ? "slynxbar-capslock-on" : "slynxbar-capslock-off");
+        SxImage *num = status_icon(B.num_mask && (B.locked & B.num_mask) ? "slynxbar-numlock-on" : "slynxbar-numlock-off");
+        if (caps)
+            sx_image_draw(c, caps, x0, y0, px, px);
+        if (num)
+            sx_image_draw(c, num, lying ? x0 + px + gap : x0, lying ? y0 : y0 + px + gap, px, px);
+        return;
+    }
     if (k->kind == K_NET) {
         const BarNet *n = status_net();
         if (n->kind == NET_WIFI || n->kind == NET_CONNECTING) {     /* connecting: no bar lit yet */
@@ -490,6 +505,9 @@ static void status_tip(Cell *k, char *out, size_t n)
         snprintf(out, n, _("slynxclip keeps what you copied · click: what you copied before"));
     } else if (k->kind == K_OSK) {
         snprintf(out, n, _("On-screen keyboard · click: show or hide"));
+    } else if (k->kind == K_LOCKS) {
+        snprintf(out, n, _("Caps Lock: %s · Num Lock: %s"), B.locked & LockMask ? _("on") : _("off"),
+                 B.num_mask && (B.locked & B.num_mask) ? _("on") : _("off"));
     } else if (k->kind == K_BT) {
         char who[300] = "";
         size_t l = 0;
@@ -545,7 +563,8 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
     SxApp *a = w->win->app;
     SxTheme *t = &a->theme;
     XftColor bg;
-    if (k->kind == K_NET || k->kind == K_SND || k->kind == K_CLIP || k->kind == K_BAT || k->kind == K_OSK || k->kind == K_BT) {
+    if (k->kind == K_NET || k->kind == K_SND || k->kind == K_CLIP || k->kind == K_BAT || k->kind == K_OSK || k->kind == K_BT ||
+        k->kind == K_LOCKS) {
         bg = t->sidebar;
         if (w->hover || w->pressed) {
             sx_color_mix(a, &t->sidebar, &t->fg, w->pressed ? t->pressed : t->hover, &bg);
@@ -705,7 +724,8 @@ static void cell_motion(SxWidget *w, int x, int y)
     Cell *k = (Cell *) w;
     if (k->kind == K_DESK && B.desk_flyout)
         fly_hover(k->index);
-    if (k->kind == K_NET || k->kind == K_SND || k->kind == K_CLIP || k->kind == K_BAT || k->kind == K_OSK || k->kind == K_BT) {
+    if (k->kind == K_NET || k->kind == K_SND || k->kind == K_CLIP || k->kind == K_BAT || k->kind == K_OSK || k->kind == K_BT ||
+        k->kind == K_LOCKS) {
         char tip[400];
         status_tip(k, tip, sizeof tip);
         sx_tip(w, w->x, w->y, w->w, w->h, tip);
@@ -1033,16 +1053,21 @@ static void read_tasks(void)
         XFree(got);
     B.n_wins = 0;
     /* this workspace's windows; with "Windows of all workspaces" (slynxsys → slynxbar, off by
-     * default) then the others', workspace by workspace: dimmed, "W2 · " before the title, a click
+     * default) every workspace's, in a fixed order that a switch doesn't change: those on all of
+     * them first, then W1's, W2's …; the other workspaces' dimmed, "W2 · " before the title, a click
      * goes there. Grouped only with their own workspace's. */
-    int passes = B.all_desks && B.n_ws > 1 ? 1 + B.n_ws : 1;
+    int all = B.all_desks && B.n_ws > 1, passes = all ? 1 + B.n_ws : 1;
     for (int pass = 0; pass < passes; pass++)
     for (unsigned long i = 0; i < n; i++) {
         if (ORDER_CELL[i] == NO_CELL)
             continue;
+        long d = card(list[i], "_NET_WM_DESKTOP", -1);
+        int sticky = d < 0 || d == 0xFFFFFFFFL;
         int ws = pass ? pass - 1 : -1;
-        if (pass == 0 ? !on_this_desk(list[i]) : ws == B.cur_desk || card(list[i], "_NET_WM_DESKTOP", -1) != ws)
+        if (!all ? !on_this_desk(list[i]) : pass == 0 ? !sticky : sticky || d != ws)
             continue;                   /* not this pass's workspace */
+        if (ws == B.cur_desk)
+            ws = -1;                    /* this workspace's: as always, no "W2 · " and not dimmed */
         XSelectInput(B.a->dpy, list[i], PropertyChangeMask);    /* its title and state */
         char cls[64], badge[16] = "";
         class_of(list[i], cls, sizeof cls);
@@ -2658,7 +2683,13 @@ static void cell_release(SxWidget *w, int x, int y, int inside)
     } else if (k->kind == K_DESK) {
         send_wm(B.a->root, atom("_NET_CURRENT_DESKTOP"), k->index);   /* go there */
     } else if (k->kind == K_S) {
-        char *argv[] = { "slynxnav", NULL };     /* the menu, where the mouse is */
+        static const char *const EDGE_NAME[] = { "bottom", "top", "left", "right" };
+        int ex, ey;                     /* the menu beside the bar, not over it (slynxnav --at) */
+        edge_point(w, &ex, &ey);
+        char xs[16], ys[16];
+        snprintf(xs, sizeof xs, "%d", ex);
+        snprintf(ys, sizeof ys, "%d", ey);
+        char *argv[] = { "slynxnav", "--at", xs, ys, (char *) EDGE_NAME[B.edge], NULL };
         sx_spawn(argv, NULL);
     } else if (k->kind == K_DRAWER && k->index < B.n_pins && k->pressed_button == Button1) {
         /* on the triangle's corner: the drawer opens; elsewhere: its face starts */
@@ -2828,6 +2859,7 @@ static int ent_len(int i, int cs, int gap)
     case L_OSK:     return B.osk->base.visible ? cs : 0;
     case L_BAT:     return B.bat->base.visible ? cs : 0;
     case L_BT:      return B.bt->base.visible ? cs : 0;
+    case L_LOCKS:   return B.locks->base.visible ? 2 * cs : 0;
     case L_KBD:
         if (!B.kbd->base.visible)
             return 0;
@@ -2930,6 +2962,7 @@ static void place_ent(int i, int pos, int len, int cs, int gap, int thick)
     case L_OSK:     put(&B.osk->base, pos, cs, cs, thick); break;
     case L_BAT:     put(&B.bat->base, pos, cs, cs, thick); break;
     case L_BT:      put(&B.bt->base, pos, cs, cs, thick); break;
+    case L_LOCKS:   put(&B.locks->base, pos, 2 * cs, cs, thick); break;
     case L_KBD:     put(&B.kbd->base, pos, len, cs, thick); break;
     case L_MUSIC:   put(&B.music->base, pos, len, cs, thick); break;
     case L_WINDOWS: place_tasks(pos, len, cs, gap, thick); break;
@@ -3285,6 +3318,10 @@ static void on_other(SxApp *a, XEvent *ev, void *data)
     }
     if (B.xkb_event && ev->type == B.xkb_event) {   /* another layout in use (Win + Space, a click) */
         XkbEvent *x = (XkbEvent *) ev;
+        if (x->any.xkb_type == XkbStateNotify && x->state.locked_mods != B.locked) {
+            B.locked = x->state.locked_mods;        /* Caps Lock or Num Lock pressed */
+            sx_widget_redraw(&B.locks->base);
+        }
         if (x->any.xkb_type == XkbStateNotify && x->state.group != B.kbd_group)
             read_kbd();
         return;
@@ -3404,6 +3441,7 @@ static void status_show(void)
     sx_widget_show(&B.bat->base, B.sh_bat && B.has_battery);
     bt_start();                         /* the widget put on this bar: BlueZ followed from now on */
     sx_widget_show(&B.bt->base, B.sh_bt && B.bt_ad.present);
+    sx_widget_show(&B.locks->base, B.sh_locks);
     sx_widget_show(&B.kbd->base, B.sh_kbd);
     music_on(B.sh_music);
     sx_widget_show(&B.music->base, B.sh_music);   /* no player: the note, dim */
@@ -3600,11 +3638,19 @@ int main(int argc, char **argv)
     B.kbd = cell_new(K_KBD, 0);
     B.music = cell_new(K_MUSIC, 0);
     B.bt = cell_new(K_BT, 0);
+    B.locks = cell_new(K_LOCKS, 0);
     int xkb_op, xkb_err, xkb_maj = XkbMajorVersion, xkb_min = XkbMinorVersion;
-    if (XkbQueryExtension(B.a->dpy, &xkb_op, &B.xkb_event, &xkb_err, &xkb_maj, &xkb_min))
-        XkbSelectEventDetails(B.a->dpy, XkbUseCoreKbd, XkbStateNotify, XkbGroupStateMask, XkbGroupStateMask);
-    else
+    if (XkbQueryExtension(B.a->dpy, &xkb_op, &B.xkb_event, &xkb_err, &xkb_maj, &xkb_min)) {
+        /* told when the layout changes (the keyboard's name) and when a lock key does (lock-keys) */
+        XkbSelectEventDetails(B.a->dpy, XkbUseCoreKbd, XkbStateNotify, XkbGroupStateMask | XkbModifierLockMask,
+                              XkbGroupStateMask | XkbModifierLockMask);
+        XkbStateRec st;
+        if (XkbGetState(B.a->dpy, XkbUseCoreKbd, &st) == Success)
+            B.locked = st.locked_mods;
+        B.num_mask = XkbKeysymToModifiers(B.a->dpy, XK_Num_Lock);
+    } else {
         B.xkb_event = 0;
+    }
     battery_tick(B.a, NULL);            /* now, then every 10 s */
     B.more_pins = cell_new(K_MORE, 0);  /* », shown only when something doesn't fit */
     B.more_tasks = cell_new(K_MORE, 1);

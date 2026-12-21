@@ -12,9 +12,32 @@ settings: page:ai/chat
 Only the chat is needed. Pictures (stable-diffusion.cpp), voice (S2 Pro), speech recognition (whisper.cpp), web search
 (SearXNG) are optional.
 
+== The graphics card
+
+Every server (llama.cpp, stable-diffusion.cpp, whisper.cpp) is built for the graphics card with one flag. Without it, it
+builds fine, then runs on the processor, many times slower.
+
+- Vulkan: AMD, Intel, NVIDIA. Their normal drivers speak it. Building needs the Vulkan headers & glslc (Slackware
+  -current: vulkan-sdk). The safe choice when unsure
+- CUDA: NVIDIA only. Needs NVIDIA's CUDA toolkit beside the driver, from developer.nvidia.com/cuda-downloads
+  (toolkit only; its bin folder in the PATH while building)
+- without a graphics card: no flag
+
+== The versions
+
+Each slynx release names the versions it was tested with. With a newer one something may not work: then check out
+the tested one (the checkout lines below).
+
+- llama.cpp 6790357d (b13209)
+- stable-diffusion.cpp 6e8dc5d: pictures need this one or newer
+- whisper.cpp 1cffd26 (v1.9.6)
+
+Whether it worked: the first lines of the server's log name the card (Vulkan0, CUDA0).
+
 == 1. Build llama.cpp
 
 cmd: git clone https://github.com/ggml-org/llama.cpp && cd llama.cpp | download
+cmd: git checkout 6790357d | the tested version
 cmd: cmake -B build -DGGML_VULKAN=ON | AMD & Intel; NVIDIA: -DGGML_CUDA=ON; without a graphics card: leave it out
 cmd: cmake --build build --config Release -j 8 | build
 
@@ -48,7 +71,15 @@ Open AIcoveSX, select Buddy, select the model, Start, write. Everything else is 
 
 == Pictures
 
-Build sd-server from stable-diffusion.cpp. A picture model consists of three files: model, VAE, text encoder. They belong in
+cmd: git clone --recursive https://github.com/leejet/stable-diffusion.cpp && cd stable-diffusion.cpp | download
+cmd: git checkout 6e8dc5d && git submodule update --init --recursive | the tested version
+cmd: cmake -B build -DSD_VULKAN=ON | AMD, Intel, NVIDIA; NVIDIA with the CUDA toolkit: -DSD_CUDA=ON
+cmd: cmake --build build --config Release -j 8 | build
+
+Without either flag it builds fine, then paints on the processor: minutes per picture. slynxsys finds it
+in ~/src/stable-diffusion.cpp, ~/stable-diffusion.cpp, /opt/stable-diffusion.cpp or the PATH.
+
+A picture model consists of three files: model, VAE, text encoder. They belong in
 ~/models/images; the [model pages > https://github.com/leejet/stable-diffusion.cpp/tree/master/docs/models] of
 stable-diffusion.cpp list them. Z-Image Turbo is fast & runs on small cards.
 

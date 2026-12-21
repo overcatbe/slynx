@@ -142,6 +142,7 @@ typedef struct NSVGshape
 	NSVGpaint fill;				// Fill paint
 	NSVGpaint stroke;			// Stroke paint
 	float opacity;				// Opacity of the shape.
+	float fillOpacity, strokeOpacity;	// slynx: fill-opacity, stroke-opacity, kept for a gradient (nsvg__createGradients)
 	float strokeWidth;			// Stroke width (scaled).
 	float strokeWidthPx;		// slynx: vector-effect="non-scaling-stroke": the width in pixels, whatever the size; 0 otherwise
 	float strokeDashOffset;		// Stroke dash offset (scaled).
@@ -984,6 +985,8 @@ static void nsvg__addShape(NSVGparser* p)
 	memset(shape, 0, sizeof(NSVGshape));
 
 	memcpy(shape->id, attr->id, sizeof shape->id);
+	shape->fillOpacity = attr->fillOpacity;		// slynx: a gradient gets them too (nsvg__createGradients)
+	shape->strokeOpacity = attr->strokeOpacity;
 	memcpy(shape->fillGradient, attr->fillGradient, sizeof shape->fillGradient);
 	memcpy(shape->strokeGradient, attr->strokeGradient, sizeof shape->strokeGradient);
 	memcpy(shape->xform, attr->xform, sizeof shape->xform);
@@ -3093,6 +3096,20 @@ static void nsvg__scaleToViewbox(NSVGparser* p, const char* units)
 	}
 }
 
+// slynx: a gradient painted with fill-opacity or stroke-opacity (the dim parts of slynx's icons): its
+// stops that much fainter; nanosvg applied those only to a plain colour
+static void nsvg__fadeGradient(NSVGgradient* g, float opacity)
+{
+	if (g == NULL || opacity >= 1.0f)
+		return;
+	if (opacity < 0.0f)
+		opacity = 0.0f;
+	for (int i = 0; i < g->nstops; i++) {
+		unsigned int a = (g->stops[i].color >> 24) & 0xff;
+		g->stops[i].color = (g->stops[i].color & 0x00ffffffu) | ((unsigned int) (a * opacity + 0.5f) << 24);
+	}
+}
+
 static void nsvg__createGradients(NSVGparser* p)
 {
 	NSVGshape* shape;
@@ -3104,6 +3121,8 @@ static void nsvg__createGradients(NSVGparser* p)
 				nsvg__xformInverse(inv, shape->xform);
 				nsvg__getLocalBounds(localBounds, shape, inv);
 				shape->fill.gradient = nsvg__createGradient(p, shape->fillGradient, localBounds, shape->xform, &shape->fill.type);
+				if (shape->fill.type == NSVG_PAINT_LINEAR_GRADIENT || shape->fill.type == NSVG_PAINT_RADIAL_GRADIENT)
+					nsvg__fadeGradient(shape->fill.gradient, shape->fillOpacity);
 			}
 			if (shape->fill.type == NSVG_PAINT_UNDEF) {
 				shape->fill.type = NSVG_PAINT_NONE;
@@ -3115,6 +3134,8 @@ static void nsvg__createGradients(NSVGparser* p)
 				nsvg__xformInverse(inv, shape->xform);
 				nsvg__getLocalBounds(localBounds, shape, inv);
 				shape->stroke.gradient = nsvg__createGradient(p, shape->strokeGradient, localBounds, shape->xform, &shape->stroke.type);
+				if (shape->stroke.type == NSVG_PAINT_LINEAR_GRADIENT || shape->stroke.type == NSVG_PAINT_RADIAL_GRADIENT)
+					nsvg__fadeGradient(shape->stroke.gradient, shape->strokeOpacity);
 			}
 			if (shape->stroke.type == NSVG_PAINT_UNDEF) {
 				shape->stroke.type = NSVG_PAINT_NONE;

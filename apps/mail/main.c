@@ -3335,6 +3335,10 @@ static void asked(char *line)               /* by a second slynxmail */
 
 int main(int argc, char **argv)
 {
+    /* a server that hangs up while we write (IMAP, SMTP): the write fails and the sync says so;
+     * without this the kernel's SIGPIPE ended slynxmail on the spot. Programs we start get it
+     * back (sx_spawn, sx_run) */
+    signal(SIGPIPE, SIG_IGN);
     for (int i = 1; i < argc; i++)
         if (!strcmp(argv[i], "--version")) {
             char v[600];

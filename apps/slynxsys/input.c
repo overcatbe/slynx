@@ -179,6 +179,19 @@ void input_apply_pointers(const Input *in)
     }
 }
 
+/* Num Lock and Caps Lock at login: on or off through XKB's lock, nothing for Default */
+void input_apply_numlock(Display *dpy, const Input *in)
+{
+    if (in->numlock == 1 || in->numlock == 2) {
+        unsigned mask = XkbKeysymToModifiers(dpy, XK_Num_Lock);
+        if (mask)
+            XkbLockModifiers(dpy, XkbUseCoreKbd, mask, in->numlock == 1 ? mask : 0);
+    }
+    if (in->capslock == 1 || in->capslock == 2)
+        XkbLockModifiers(dpy, XkbUseCoreKbd, LockMask, in->capslock == 1 ? LockMask : 0);
+    XFlush(dpy);
+}
+
 void input_apply(Display *dpy, const Input *in)
 {
     input_apply_layout(dpy, in);
@@ -219,6 +232,8 @@ int input_load(Input *in)
         else if (!strcmp(key, "tap")) in->tap = on;
         else if (!strcmp(key, "natural")) in->natural = on;
         else if (!strcmp(key, "touchpad-speed")) in->touchpad_speed = atoi(val);
+        else if (!strcmp(key, "numlock")) in->numlock = !strcmp(val, "on") ? 1 : !strcmp(val, "off") ? 2 : 0;
+        else if (!strcmp(key, "capslock")) in->capslock = !strcmp(val, "on") ? 1 : !strcmp(val, "off") ? 2 : 0;
     }
     fclose(f);
     return 1;
@@ -240,8 +255,12 @@ int input_save(const Input *in)
                "touchpad       = %s\n"
                "tap            = %s\n"
                "natural        = %s\n"
-               "touchpad-speed = %d\n",
+               "touchpad-speed = %d\n"
+               "numlock        = %s\n"
+               "capslock       = %s\n",
             in->layout, in->repeat_delay, in->repeat_rate, in->mouse_speed, in->touchpad ? "on" : "off",
-            in->tap ? "on" : "off", in->natural ? "on" : "off", in->touchpad_speed);
+            in->tap ? "on" : "off", in->natural ? "on" : "off", in->touchpad_speed,
+            in->numlock == 1 ? "on" : in->numlock == 2 ? "off" : "default",
+            in->capslock == 1 ? "on" : in->capslock == 2 ? "off" : "default");
     return fclose(f) == 0 && rename(tmp, p) == 0;
 }

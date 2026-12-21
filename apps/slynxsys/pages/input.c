@@ -28,6 +28,8 @@ static struct {
     SysForm *form;
     Input in;
     SxWidget *tabs, *delay, *rate, *mspeed, *tp_on, *tp_tap, *tp_nat, *tspeed;
+    SxWidget *numlock[3];               /* Num Lock at login: Default, On, Off (Input.numlock 0 1 2) */
+    SxWidget *capslock[3];              /* Caps Lock at login: the same (Input.capslock) */
     /* the layouts: rows, one layout name each */
     XkbLayout *all;                 /* yours first, then X's */
     int n_all;
@@ -247,6 +249,10 @@ static void show(void)
     sx_slider_set(P.delay, P.in.repeat_delay);
     sx_slider_set(P.rate, P.in.repeat_rate);
     sx_slider_set(P.mspeed, P.in.mouse_speed);
+    for (int k = 0; k < 3; k++) {
+        sx_check_set(P.numlock[k], P.in.numlock == k);
+        sx_check_set(P.capslock[k], P.in.capslock == k);
+    }
     if (P.tp_on) {
         sx_check_set(P.tp_on, P.in.touchpad);
         sx_check_set(P.tp_tap, P.in.tap);
@@ -288,6 +294,14 @@ static void on_change(SxWidget *w, void *data)
         join();
         input_apply_layout(dpy(), &P.in);
         show_rows();
+    } else if (w == P.numlock[0] || w == P.numlock[1] || w == P.numlock[2] || w == P.capslock[0] ||
+               w == P.capslock[1] || w == P.capslock[2]) {
+        for (int k = 0; k < 3; k++) {   /* only at login: nothing to try now */
+            if (w == P.numlock[k] && sx_check_get(w))
+                P.in.numlock = k;
+            if (w == P.capslock[k] && sx_check_get(w))
+                P.in.capslock = k;
+        }
     } else if (w == P.delay || w == P.rate) {
         P.in.repeat_delay = sx_slider_get(P.delay);
         P.in.repeat_rate = sx_slider_get(P.rate);
@@ -541,6 +555,13 @@ static void build(SysForm *f)
     form_row(f, N_("Repeat after"), P.delay);
     P.rate = sx_slider_new(win, 5, 60, 25, "/s");
     form_row(f, N_("Repeat speed"), P.rate);
+    static const char *const NL[] = { N_("Default"), N_("On"), N_("Off") };
+    for (int k = 0; k < 3; k++)
+        P.numlock[k] = sx_radio_new(win, _(NL[k]), 140, k == 0);
+    form_line(f, N_("Num Lock at login"), P.numlock, 3);
+    for (int k = 0; k < 3; k++)
+        P.capslock[k] = sx_radio_new(win, _(NL[k]), 141, k == 0);
+    form_line(f, N_("Caps Lock at login"), P.capslock, 3);
     form_row(f, NULL, sx_entry_new(win, "", _("try it here")));
 
     form_column(f, 0);
@@ -564,7 +585,8 @@ static void build(SysForm *f)
     }
     form_tab(f, 0);
 
-    SxWidget *live[] = { P.delay, P.rate, P.mspeed, P.tp_on, P.tp_tap, P.tp_nat, P.tspeed };
+    SxWidget *live[] = { P.delay, P.rate, P.mspeed, P.tp_on, P.tp_tap, P.tp_nat, P.tspeed, P.numlock[0], P.numlock[1],
+                         P.numlock[2], P.capslock[0], P.capslock[1], P.capslock[2] };
     for (size_t i = 0; i < sizeof live / sizeof live[0]; i++)
         if (live[i])
             sx_widget_on_change(live[i], on_change, NULL);

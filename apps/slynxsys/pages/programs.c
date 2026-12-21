@@ -16,6 +16,7 @@
 #include "../sys.h"
 #include <time.h>
 #include "../../files/trust.h"
+#include "../actiondlg.h"
 #include "layout.h"
 #include <ctype.h>
 #include <dirent.h>
@@ -434,7 +435,7 @@ static const char *have(const char *prog, const char *what, char *buf, size_t n)
 
 /* the page in folds, as millerX's Settings has its tabs ("folds, absolutely
  * folds"): one open at a time, Look first */
-enum { MF_LOOK, MF_UNLEASH, MF_THUMBS, MF_FOLDERS, MF_PROGRAMS, MF_TOOLS, MF_NETWORK, MF_TRASH, MF_N };
+enum { MF_LOOK, MF_UNLEASH, MF_THUMBS, MF_FOLDERS, MF_PROGRAMS, MF_TOOLS, MF_ACTIONS, MF_NETWORK, MF_TRASH, MF_N };
 #define MF_GROUP(i) (40 + (i))
 static SxWidget *MF[MF_N];
 static SysForm *MFORM;
@@ -464,6 +465,90 @@ static void miller_fold(SysForm *f, int i, const char *title)
     sx_widget_on_change(MF[i], on_miller_fold, (void *) (intptr_t) i);
     form_line_left(f, &MF[i], 1);
     form_group(f, MF_GROUP(i));
+}
+
+/* ---- Actions: commands of yours at the bottom of millerSX's right-click menu (../files/actions.c);
+ * New action… and Edit open their window (../actiondlg.c), Delete asks first ---- */
+static FileAction MACT[ACTION_MAX];
+static int N_MACT, ACTIONS_OPEN;        /* after a change: the page anew, this part open */
+
+static void actions_changed(void)
+{
+    ACTIONS_OPEN = 1;
+    sys_go("desktop/programs/millersx");
+}
+
+static void on_action_new(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    action_window_open(NULL, actions_changed);
+}
+
+static void action_delete_answer(int button, const char *text, int ticked, void *data)
+{
+    (void) text; (void) ticked;
+    char *id = data;
+    for (int i = 0; button == 1 && i < N_MACT; i++)
+        if (!strcmp(MACT[i].id, id)) {
+            char s[300];
+            snprintf(s, sizeof s, action_delete(&MACT[i]) ? _("\"%s\" is deleted.") : _("Couldn't delete the action."),
+                     MACT[i].name);
+            sys_status(s);
+            actions_changed();
+            break;
+        }
+    free(id);
+}
+
+/* a row's icons: Edit opens the window, Delete asks first (as a double click: Edit) */
+static void on_action_icon(SxWidget *w, int row, int action, void *data)
+{
+    (void) data;
+    if (row < 0 || row >= N_MACT)
+        return;
+    if (action == 0) {
+        action_window_open(&MACT[row], actions_changed);
+        return;
+    }
+    char q[500];
+    snprintf(q, sizeof q, _("Delete \"%.200s\"? Its file (%.60s.txt) goes."), MACT[row].name, MACT[row].id);
+    const char *const B[] = { _("Cancel"), _("Delete") };
+    SxAskOpts o = { .danger = 1 };
+    sx_ask_full(w->win->app, w->win, _("Delete"), q, B, 2, &o, action_delete_answer, strdup(MACT[row].id));
+}
+
+static void on_action_open(SxWidget *w, int row, void *data)
+{
+    on_action_icon(w, row, 0, data);
+}
+
+static void build_actions(SysForm *f, SxWindow *win)
+{
+    SxWidget *add = sx_button_new(win, _("New action…"), SX_BUTTON_ACCENT);
+    sx_widget_on_change(add, on_action_new, NULL);
+    form_line_left(f, &add, 1);
+    form_text(f, N_("Appear in the right-click menu, your actions, your responsibility"));
+    SxWidget *list = sx_list_new(win, NULL, 0, -1);
+    sx_list_on_action(list, on_action_icon, NULL);
+    sx_list_on_activate(list, on_action_open, NULL);
+    form_tall(f, list, 100);
+    N_MACT = actions_load(MACT, ACTION_MAX);
+    if (!N_MACT) {
+        const char *none[] = { _("No actions yet") };
+        sx_list_set_items(list, none, 1, -1);
+        return;
+    }
+    static char rows[ACTION_MAX][1500];
+    const char *r[ACTION_MAX];
+    for (int i = 0; i < N_MACT; i++) {
+        snprintf(rows[i], sizeof rows[0], "%s\t%s · %s", MACT[i].name, *MACT[i].files ? MACT[i].files : _("every file"),
+                 MACT[i].command);
+        r[i] = rows[i];
+    }
+    sx_list_set_items(list, r, N_MACT, -1);
+    static const char *const icon[] = { "document-edit", "edit-delete" }, *const tip[] = { N_("Edit"), N_("Delete") };
+    for (int i = 0; i < N_MACT; i++)
+        sx_list_row_actions(list, i, icon, tip, 2);
 }
 
 static void build_miller(SysForm *f)
@@ -554,6 +639,9 @@ static void build_miller(SysForm *f)
     form_setting_check(f, N_("Automount"), "miller", "automount", 0);
     form_text(f, N_("Not for encrypted drives"));
 
+    miller_fold(f, MF_ACTIONS, N_("Actions"));
+    build_actions(f, win);
+
     miller_fold(f, MF_NETWORK, N_("Network"));
     form_text(f, N_("Hidden ones: sftp://name/"));
     HIDDEN_LIST = sx_list_new(win, NULL, 0, -1);
@@ -589,6 +677,12 @@ static void build_miller(SysForm *f)
     }
     form_text(f, N_("Asleep: empty. Sick: full"));
     form_group(f, 0);
+    if (ACTIONS_OPEN && MF[MF_ACTIONS]) {   /* back from New action… or Edit: there again */
+        for (int i = 0; i < MF_N; i++)
+            if (MF[i])
+                sx_check_set(MF[i], i == MF_ACTIONS);
+        ACTIONS_OPEN = 0;
+    }
     miller_folds_show();
 }
 
@@ -1253,7 +1347,8 @@ static struct {
 } BP = { .shown = 1 };
 
 /* the widgets, each its own address for the tree's data */
-static const int WIDGETS[] = { L_MENU, L_WINDOWS, L_TRAY, L_DESKS, L_BAT, L_NET, L_BT, L_SND, L_KBD, L_MUSIC, L_CLIP, L_OSK, L_CLOCK };
+static const int WIDGETS[] = { L_MENU, L_WINDOWS, L_TRAY, L_DESKS, L_BAT, L_NET, L_BT, L_SND, L_KBD, L_LOCKS, L_MUSIC, L_CLIP, L_OSK,
+                               L_CLOCK };
 #define N_WIDGETS ((int) (sizeof WIDGETS / sizeof WIDGETS[0]))
 static const char *widget_name(int kind)
 {
@@ -1269,6 +1364,7 @@ static const char *widget_name(int kind)
     case L_MUSIC:   return _("Music");
     case L_CLIP:    return _("Clipboard");
     case L_OSK:     return _("On-screen keyboard");
+    case L_LOCKS:   return _("Lock keys");
     case L_BAT:     return _("Battery");
     case L_CLOCK:   return _("Clock");
     default:        return "";
@@ -1739,6 +1835,7 @@ static const char *widget_icon(int kind)
     case L_MUSIC:   return "slynxbar-music";
     case L_CLIP:    return "slynxbar-clipboard";
     case L_OSK:     return "slynxbar-keyboard";
+    case L_LOCKS:   return "slynxbar-capslock-on";
     default:        return "slynxbar";
     }
 }
@@ -1952,7 +2049,8 @@ static SxWidget *widget_link(SysForm *f, const char *label, const char *page)
 /* the Widgets tab, in this order (the open windows' settings are on the Bars tab, for all bars) */
 static void build_widgets(SysForm *f)
 {
-    static const int ORDER[] = { L_MENU, L_TRAY, L_CLOCK, L_DESKS, L_CLIP, L_MUSIC, L_BAT, L_NET, L_BT, L_SND, L_KBD, L_OSK };
+    static const int ORDER[] = { L_MENU, L_TRAY, L_CLOCK, L_DESKS, L_CLIP, L_MUSIC, L_BAT, L_NET, L_BT, L_SND, L_KBD, L_LOCKS,
+                                 L_OSK };
     form_column(f, 0);
     for (unsigned k = 0; k < sizeof ORDER / sizeof ORDER[0]; k++) {
         int kind = ORDER[k];
@@ -1972,6 +2070,8 @@ static void build_widgets(SysForm *f)
         case L_BT:    widget_block(f, kind, widget_link(f, N_("Bluetooth…"), "system/network/Bluetooth")); break;
         case L_KBD:   widget_block(f, kind, widget_link(f, N_("Input…"), "system/input")); break;
         case L_OSK:   widget_block(f, kind, widget_link(f, N_("slynxkbd…"), "desktop/programs/slynxkbd")); break;
+        case L_LOCKS: widget_block(f, kind, sx_label_new(form_window(f), _("Caps Lock and Num Lock: lit when on."),
+                                                         SX_LABEL_DIM)); break;
         case L_MUSIC:                   /* with two players: this one whenever it is there (or the music menu) */
             widget_block(f, kind, widget_link(f, N_("Keys…"), "system/keys"));
             form_setting_toggle(f, N_("Buttons on the bar"), "bar", "music-buttons", 0);

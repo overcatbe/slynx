@@ -555,6 +555,25 @@ static double ratio_chars(const char *x, size_t nx, const char *y, size_t ny, do
     return nx + ny ? 2.0 * (double) matches / (double) (nx + ny) : 1.0;
 }
 
+double sug_alike(const char *x, size_t nx, const char *y, size_t ny, double floor_)
+{
+    if (nx + ny <= 1000)
+        return ratio_chars(x, nx, y, ny, floor_);
+    char *xs = strndup(x, nx), *ys = strndup(y, ny);
+    Tok *a = NULL, *b = NULL;
+    int na = xs ? tokens(xs, &a) : 0, nb = ys ? tokens(ys, &b) : 0, same = 0;
+    Block *bl = NULL;
+    int n = na && nb ? blocks(a, na, b, nb, &bl) : 0;
+    for (int i = 0; i < n; i++)
+        same += bl[i].k;
+    free(bl);
+    free(a);
+    free(b);
+    free(xs);
+    free(ys);
+    return na + nb ? 2.0 * same / (na + nb) : 0;
+}
+
 int sug_matching(const char *text, const char *new_, size_t *start, size_t *end)
 {
     /* the paragraphs (lines with something in them) */

@@ -9,6 +9,8 @@
 #include "picwin.h"
 #include "aitools.h"
 #include "persona.h"
+#include "../slynxsys/aiservers.h"
+#include "../slynxsys/remote.h"
 #include "../slynxsys/sys.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -98,7 +100,7 @@ static void again_clicked(SxWidget *wd, void *data)
         ask.n_loras = n;
     }
     snprintf(ask.shape, sizeof ask.shape, "%s", PAINT_SHAPE[sx_dropdown_get(w->shape) & 3].name);
-    ask.facefix = sx_check_get(w->facefix);
+    ask.facefix = sx_dropdown_get(w->facefix);
     ask.seed = atol(sx_entry_get(w->seed));
     snprintf(LAST_SEED, sizeof LAST_SEED, "%s", sx_entry_get(w->seed));
     HAVE_LAST_SEED = 1;
@@ -202,8 +204,17 @@ void picwin_open(const char *dir, const char *where, const char *lora, const cha
     sx_entry_chars(w->trigger, 16);
     SxWidget *line[] = { w->lora, w->trigger };
     form_line(f, _("LoRA"), line, 2);
-    w->facefix = sx_check_new(win, _("Face fix"), 1);
-    form_wide(f, w->facefix);
+    const char *faces[] = { _("Off"), _("Gentle"), _("Normal"), _("Strong") };     /* PAINT_FACES_* */
+    int level = w->ask.facefix >= PAINT_FACES_OFF && w->ask.facefix <= PAINT_FACES_STRONG ? w->ask.facefix
+                                                                                         : PAINT_FACES_NORMAL;
+    w->facefix = sx_dropdown_new(win, faces, 4, level);
+    Tool tool;                          /* its server can't find faces: said beside it */
+    SxWidget *faces_line[2] = { w->facefix, NULL };
+    if (ai_helper(TOOL_KIND_PICTURES, w->ask.model, NULL, &tool) && dgl_faces(&tool) == 0) {
+        faces_line[1] = sx_label_new(win, _("No faces: the face detector is missing"), SX_LABEL_SMALL);
+        sx_label_color(faces_line[1], &win->app->theme.danger);
+    }
+    form_line(f, _("Faces"), faces_line, faces_line[1] ? 2 : 1);
     w->again = sys_dialog_button(w->d, N_("Again"), SX_BUTTON_ACCENT, again_clicked);
     sys_dialog_ready(w->d);
 }

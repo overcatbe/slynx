@@ -8,6 +8,7 @@
 #include <limits.h>
 #include <dirent.h>
 #include <X11/Xresource.h>
+#include <X11/XKBlib.h>
 #include <locale.h>
 #include <signal.h>
 #include <math.h>
@@ -20,6 +21,8 @@
 
 void sx_theme_load(SxApp *app);                     /* theme.c */
 void sx_window_event(SxWindow *w, XEvent *ev);      /* window.c */
+void sx_entries_locks_changed(SxApp *app);          /* w_input.c */
+static int XKB_EVENT = -1;                          /* XKB's events: their type */
 void sx_window_flush(SxWindow *w);
 void sx_window_destroy(SxWindow *w);
 
@@ -390,6 +393,13 @@ SxApp *sx_open(void)
     app->im = XOpenIM(app->dpy, NULL, NULL, NULL);
     app->n_watch = 0;
     sx_touch_init(app);             /* fingers vs. the mouse (touch.c); nothing changes for the mouse */
+    /* Caps Lock and the other locks: an event when one goes on or off, nothing else (a password
+     * field says "Caps Lock"; off comes with the key's release, which a field never sees) */
+    int op, err, maj = XkbMajorVersion, min = XkbMinorVersion;
+    if (XkbQueryExtension(app->dpy, &op, &XKB_EVENT, &err, &maj, &min))
+        XkbSelectEventDetails(app->dpy, XkbUseCoreKbd, XkbStateNotify, XkbModifierLockMask, XkbModifierLockMask);
+    else
+        XKB_EVENT = -1;
     sx_theme_load(app);
     sx_app_apply_theme(app);
     return app;
@@ -604,6 +614,9 @@ void sx_main(SxApp *app)
                     sx_window_flush(app->windows[i]);
             continue;
         }
+        if (XKB_EVENT >= 0 && ev.type == XKB_EVENT && ((XkbEvent *) &ev)->any.xkb_type == XkbStateNotify &&
+            (((XkbEvent *) &ev)->state.changed & XkbModifierLockMask))
+            sx_entries_locks_changed(app);  /* and on: the program may want it too (the bar's lights) */
         int mine = 0;
         for (int i = 0; i < app->n_windows; i++)
             if (app->windows[i]->win == ev.xany.window) {

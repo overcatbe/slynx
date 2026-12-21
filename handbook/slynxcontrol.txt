@@ -10,8 +10,8 @@ Full-screen overview of programs, windows, system. Opened with Super, another ke
 - Pinned: programs selected in slynxsys
 - All apps: every program, page by page
 - Settings: opens slynxsys
-- Windows: a live picture of each window on all workspaces, W2 is the workspace number. Minimised windows
-  are included. At most 16, the last card counts the rest
+- Windows: a live picture of each window; with several workspaces a row each (W2), those on all of them first, in
+  the order they came. At most 8 a row, the last card counts the rest. Minimised windows are included
 - System: date, time, CPU, memory, disk, heat, GPU, battery, volume, network, tray
 - Messages: the last three notifications
 - Clipboard: the last five copied texts, if the history of [slynxclip > doc:slynxclip] is on

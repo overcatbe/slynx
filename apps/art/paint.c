@@ -7,7 +7,7 @@
  *   shape: portrait
  *   steps: 8
  *   cfg: 1.0
- *   facefix: on
+ *   facefix: normal                         off, gentle, normal, strong (faces painted again)
  *   style: oil painting, soft light
  *   person: a man of sixty, silver hair     (a picture's file only: it's the persona's, not a look's)
  *   lora: face 1.00 wizard.safetensors wizardwz        kind, strength, file, trigger word
@@ -15,6 +15,7 @@
  * (a picture AIcoveSX made before: "lora: wizard.safetensors wizardwz"), and as sd-server's request. */
 #define _GNU_SOURCE
 #include "paint.h"
+#include "../slynxsys/aiservers.h"
 #include "../slynxsys/remote.h"
 #include <stdint.h>
 #include <stdlib.h>
@@ -41,7 +42,7 @@ int paint_shape(const char *name)
 void paint_init(PaintAsk *a)
 {
     memset(a, 0, sizeof *a);
-    a->facefix = 1;
+    a->facefix = PAINT_FACES_NORMAL;
 }
 
 /* ---- as text ---- */
@@ -55,13 +56,16 @@ static void one_line(FILE *f, const char *key, const char *value)
     fputc('\n', f);
 }
 
+/* the faces' level as a look writes it; "on" (before there were levels) reads as normal */
+static const char *const FACE_WORDS[] = { "off", "gentle", "normal", "strong" };
+
 void paint_write(FILE *f, const PaintAsk *a)
 {
     one_line(f, "model", a->model);
     one_line(f, "shape", a->shape);
     one_line(f, "steps", a->steps);
     one_line(f, "cfg", a->cfg);
-    one_line(f, "facefix", a->facefix ? "on" : "off");
+    one_line(f, "facefix", FACE_WORDS[a->facefix >= 0 && a->facefix <= 3 ? a->facefix : PAINT_FACES_NORMAL]);
     one_line(f, "style", a->style);
     one_line(f, "person", a->person);
     for (int i = 0; i < a->n_loras; i++) {
@@ -133,8 +137,12 @@ int paint_read_line(PaintAsk *a, const char *line)
             snprintf(T[i].to, T[i].n, "%s", v);
             return 1;
         }
-    if (k == 7 && !strncmp(line, "facefix", 7))
-        a->facefix = !strcmp(v, "on");
+    if (k == 7 && !strncmp(line, "facefix", 7)) {
+        a->facefix = PAINT_FACES_NORMAL;
+        for (int i = 0; i < 4; i++)
+            if (!strcmp(v, FACE_WORDS[i]))
+                a->facefix = i;
+    }
     else if (k == 4 && !strncmp(line, "lora", 4))
         read_lora(a, v);
     else
@@ -248,11 +256,6 @@ void paint_puts_gone(void)
 }
 
 /* ---- the request ---- */
-int paint_has_facefix(const Tool *t)
-{
-    return strstr(t->start, "--ad-model") != NULL;
-}
-
 void paint_default(const Tool *t, const char *option, char *out, size_t n)
 {
     *out = 0;
@@ -304,22 +307,6 @@ static void set_int(SxJson *j, const char *key, long v) { sx_json_set(j, key, sx
 static void set_num(SxJson *j, const char *key, double v) { sx_json_set(j, key, sx_json_new_double(v)); }
 
 /* the face fix as AIcove did it */
-static SxJson *facefix_scripts(void)
-{
-    SxJson *fix = sx_json_new_object(), *ad = sx_json_new_object(), *args = sx_json_new_array(),
-           *scripts = sx_json_new_object();
-    set_str(fix, "ad_model", "face_yolov8n.safetensors");
-    set_num(fix, "ad_mask_max_ratio", 0.08);
-    set_num(fix, "ad_denoising_strength", 0.4);
-    set_int(fix, "ad_inpaint_only_masked_padding", 32);
-    sx_json_push(args, sx_json_new_bool(1));
-    sx_json_push(args, sx_json_new_bool(0));
-    sx_json_push(args, fix);
-    sx_json_set(ad, "args", args);
-    sx_json_set(scripts, "ADetailer", ad);
-    return scripts;
-}
-
 char *paint_request(PaintAsk *a, const Tool *t, const char *addr, const char *home, int way, char *url, size_t un,
                     PaintPut *put, int *n_put)
 {
@@ -328,8 +315,7 @@ char *paint_request(PaintAsk *a, const Tool *t, const char *addr, const char *ho
     if (a->seed <= 0)
         a->seed = new_seed();
     *n_put = 0;
-    int fix = a->facefix && paint_has_facefix(t);
-    if (way == PAINT_PLAIN && (a->n_loras || fix || *a->steps || *a->cfg))
+    if (way == PAINT_PLAIN && (a->n_loras || *a->steps || *a->cfg))
         way = PAINT_DIRECT;
     whole_prompt(a, prompt, sizeof prompt);
     SxJson *b = sx_json_new_object();
@@ -363,16 +349,11 @@ char *paint_request(PaintAsk *a, const Tool *t, const char *addr, const char *ho
             set_str(b, "output_format", "png");
             sx_json_set(b, "embed_image_metadata", sx_json_new_bool(0));     /* no prompt inside the file */
             set_str(b, "preview", "proj");      /* the steps are counted only with it */
-            /* a job always looks for faces when its server can: off is "never sure of one" */
-            if (paint_has_facefix(t) || *t->remote)
-                set_str(b, "extra_ad_args", a->facefix ? "mask_max_ratio=0.08" : "confidence=1");
         } else {                    /* not given: the server's own, as it was started */
             if (steps > 0)
                 set_int(b, "steps", steps);
             if (*a->cfg)
                 set_num(b, "cfg_scale", paint_number(a->cfg));
-            if (fix)
-                sx_json_set(b, "alwayson_scripts", facefix_scripts());
         }
         SxJson *ls = sx_json_new_array();
         for (int i = 0; i < a->n_loras; i++) {
@@ -389,6 +370,129 @@ char *paint_request(PaintAsk *a, const Tool *t, const char *addr, const char *ho
     }
     char *body = sx_json_write(b, 0);
     sx_json_free(b);
+    return body;
+}
+
+/* ---- the DGL way: a built sd-server's script (slynxsys aiservers.c, data/dgl) ---- */
+char *paint_dgl_script(const char *json)
+{
+    SxJson *j = sx_json_parse(json ? json : "", (size_t) -1, NULL);
+    const char *s = sx_json_str(sx_json_get(j, "source"));
+    char *out = s && strstr(s, "fn main(prompt)") ? strdup(s) : NULL;
+    sx_json_free(j);
+    return out;
+}
+
+/* a "# key: value" line among the script's first comment lines */
+static int header(const char *script, const char *key, char *out, size_t n)
+{
+    size_t k = strlen(key);
+    for (const char *p = script; p && *p == '#'; p = strchr(p, '\n') ? strchr(p, '\n') + 1 : NULL)
+        if (!strncmp(p, "# ", 2) && !strncmp(p + 2, key, k) && p[2 + k] == ':') {
+            const char *v = p + 3 + k;
+            v += strspn(v, " ");
+            snprintf(out, n, "%.*s", (int) strcspn(v, "\n"), v);
+            return *out != 0;
+        }
+    return 0;
+}
+
+/* a number as DGL reads it, whatever the language: 1.25 */
+static void num(char *out, size_t n, double v)
+{
+    long c = (long) (v * 100 + (v < 0 ? -0.5 : 0.5));
+    snprintf(out, n, "%s%ld.%02ld", c < 0 ? "-" : "", labs(c) / 100, labs(c) % 100);
+}
+
+static int dgl_ok(const char *s)    /* it can stand in a DGL string */
+{
+    for (; *s; s++)
+        if (*s == '"' || *s == '\\' || (unsigned char) *s < 0x20)
+            return 0;
+    return 1;
+}
+
+char *paint_dgl_request(PaintAsk *a, const Tool *t, const char *script, const char *addr, const char *home,
+                        char *url, size_t un, PaintPut *put, int *n_put, char *err, size_t en)
+{
+    const struct PaintShape *sh = &PAINT_SHAPE[paint_shape(a->shape)];
+    char prompt[7000], dir[1024] = "", def[32];
+    if (a->seed <= 0)
+        a->seed = new_seed();
+    *n_put = 0;
+    whole_prompt(a, prompt, sizeof prompt);
+    header(script, "loras", dir, sizeof dir);
+    /* steps & cfg: the look's, else the server's own (its start line), else the model's usual */
+    int steps = atoi(a->steps);
+    if (steps <= 0) {
+        paint_default(t, "--steps", def, sizeof def);
+        steps = atoi(def) > 0 ? atoi(def) : 8;
+    }
+    double cfg = *a->cfg ? paint_number(a->cfg) : 0;
+    if (cfg <= 0) {
+        paint_default(t, "--cfg-scale", def, sizeof def);
+        cfg = *def ? paint_number(def) : 1;
+    }
+    /* the LoRAs with their whole paths on the server's machine (put there first when they lie elsewhere) */
+    char loras[5000] = "[", strengths[400] = "[", path[1800], st[32];
+    for (int i = 0; i < a->n_loras; i++) {
+        PaintPut *p = &put[*n_put];
+        if (!put_of(&a->lora[i], t, home, p))
+            continue;
+        num(st, sizeof st, a->lora[i].strength);
+        if (!*dir || !sx_fits(path, "%s/%s", dir, p->rel) || !dgl_ok(path) ||
+            strlen(loras) + strlen(path) + 5 > sizeof loras || strlen(strengths) + strlen(st) + 4 > sizeof strengths) {
+            snprintf(err, en, _("%s can't be used by the picture server."), a->lora[i].file);
+            return NULL;
+        }
+        strcat(loras, *n_put ? ", \"" : "\"");
+        strcat(loras, path);
+        strcat(loras, "\"");
+        if (*n_put)
+            strcat(strengths, ", ");
+        strcat(strengths, st);
+        (*n_put)++;
+    }
+    strcat(loras, "]");
+    strcat(strengths, "]");
+    /* faces: the strength of the level asked for, from the script (each model its own); none without a detector */
+    char levels[100], fs[32] = "0.50";
+    int faces = a->facefix > PAINT_FACES_OFF && a->facefix <= PAINT_FACES_STRONG &&
+                header(script, "faces", levels, sizeof levels) && !strstr(script, "face_path = \"\"");
+    if (faces) {
+        char *save = NULL, *w = strtok_r(levels, " ", &save);
+        for (int i = 1; w && i < a->facefix; i++)
+            w = strtok_r(NULL, " ", &save);
+        if (w)
+            num(fs, sizeof fs, paint_number(w));
+        else
+            faces = 0;
+    }
+    char seed[24], width[16], height[16], steps_s[16], cfg_s[32];
+    snprintf(seed, sizeof seed, "%ld", a->seed);
+    snprintf(width, sizeof width, "%d", sh->w);
+    snprintf(height, sizeof height, "%d", sh->h);
+    snprintf(steps_s, sizeof steps_s, "%d", steps);
+    num(cfg_s, sizeof cfg_s, cfg);
+    const char *keys[] = { "LORAS", "STRENGTHS", "SEED", "WIDTH", "HEIGHT", "STEPS", "USE_CFG", "CFG", "FACES",
+                           "FACE_STRENGTH" };
+    const char *vals[] = { loras, strengths, seed, width, height, steps_s, cfg > 1.001 ? "true" : "false", cfg_s,
+                           faces ? "true" : "false", fs };
+    char *source = dgl_fill(script, keys, vals, 10);
+    if (!source) {
+        snprintf(err, en, "%s", _("Not enough memory."));
+        return NULL;
+    }
+    SxJson *b = sx_json_new_object(), *in = sx_json_new_object(), *p = sx_json_new_object();
+    set_str(b, "source", source);
+    set_str(p, "type", "string");
+    set_str(p, "value", prompt);
+    sx_json_set(in, "prompt", p);
+    sx_json_set(b, "inputs", in);
+    char *body = sx_json_write(b, 0);
+    sx_json_free(b);
+    free(source);
+    snprintf(url, un, "%s/sdcpp/v1/dgl/jobs", addr);
     return body;
 }
 
@@ -432,10 +536,16 @@ int paint_save(const char *json, const char *dir, char *rel, size_t n, char *err
     const char *b64 = sx_json_str(sx_json_get(sx_json_at(sx_json_get(j, "data"), 0), "b64_json"));
     if (!b64)
         b64 = sx_json_str(sx_json_at(sx_json_get(j, "images"), 0));
+    SxJson *media = sx_json_get(sx_json_get(j, "result"), "media");   /* a DGL job's: the one called picture */
+    for (size_t i = 0; !b64 && i < sx_json_len(media); i++)
+        if (!strcmp(sx_json_str_or(sx_json_get(sx_json_at(media, i), "name"), ""), "picture"))
+            b64 = sx_json_str(sx_json_get(sx_json_at(media, i), "b64_json"));
     if (!b64)
         b64 = sx_json_str(sx_json_get(sx_json_at(sx_json_get(sx_json_get(j, "result"), "images"), 0), "b64_json"));
     if (!b64) {
         const char *m = sx_json_str(sx_json_get(sx_json_get(j, "error"), "message"));
+        if (!m)
+            m = sx_json_str(sx_json_get(j, "error"));       /* today's sd-server: the words alone */
         snprintf(err, en, "%s", m ? m : "The image server sent no picture.");
         sx_json_free(j);
         return 1;
