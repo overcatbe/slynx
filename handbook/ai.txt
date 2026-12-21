@@ -10,18 +10,49 @@ settings: page:ai/chat
 - memory: the size of the file plus 1 to 3 GB on the graphics card. What doesn't fit runs on the processor, much slower
 
 Only the chat is needed. Pictures (stable-diffusion.cpp), voice (S2 Pro), speech recognition (whisper.cpp), web search
-(SearXNG) are optional.
+(SearXNG) are optional. The servers are built from their source once, with git, cmake & a C++ compiler.
+
+== Which machine runs what
+
+Rough sizes, not measurements:
+
+- graphics card with 8 GB: chat models up to about 6 GB (7B to 9B at Q4 to Q6); pictures with Z-Image Turbo
+- 12 to 16 GB: chat models up to about 12 GB (14B to 24B); Qwen-Image too
+- 24 GB & more: up to about 20 GB (31B)
+- a processor with built-in graphics (AMD Ryzen with Radeon, Intel): Vulkan, the graphics use part of the RAM. Small
+  models work; their speed depends on the RAM's speed
+- much shared memory (AMD Strix Halo, 64 to 128 GB): large models, as on a big graphics card
+- no graphics card, 32 to 64 GB RAM: mixture-of-experts models with few active parameters (30B-A3B) answer usefully on
+  the processor; pictures take minutes
+- a model too big for the card runs partly from RAM (GPU layers under AI → Chat): it works, slower
 
 == The graphics card
 
-Every server (llama.cpp, stable-diffusion.cpp, whisper.cpp) is built for the graphics card with one flag. Without it, it
-builds fine, then runs on the processor, many times slower.
+The servers reach the graphics card through a backend, chosen with one flag when they are built. Without one they
+build fine, then run on the processor, many times slower.
 
-- Vulkan: AMD, Intel, NVIDIA. Their normal drivers speak it. Building needs the Vulkan headers & glslc (Slackware
-  -current: vulkan-sdk). The safe choice when unsure
-- CUDA: NVIDIA only. Needs NVIDIA's CUDA toolkit beside the driver, from developer.nvidia.com/cuda-downloads
-  (toolkit only; its bin folder in the PATH while building)
+- Vulkan: a standard graphics interface, not an AMD thing. The normal drivers of AMD, Intel & NVIDIA all speak it:
+  nothing extra to install to run it. Building needs the Vulkan headers & glslc (Slackware -current: vulkan-sdk;
+  Debian & Ubuntu: libvulkan-dev, glslc). The safe choice when unsure, also for graphics built into the processor
+- CUDA: NVIDIA's own, NVIDIA only. Running needs only the driver; building needs NVIDIA's CUDA toolkit beside it, from
+  developer.nvidia.com/cuda-downloads (toolkit only; its bin folder in the PATH while building). The toolkit has to
+  accept your gcc: newer gcc, newer toolkit
+- ROCm (HIP): AMD's own, AMD only, for the cards ROCm supports. Needs AMD's ROCm installed
 - without a graphics card: no flag
+
+cmd: vulkaninfo --summary | the cards Vulkan sees: if yours is there, Vulkan works
+cmd: nvidia-smi | NVIDIA: the driver & the CUDA version it can run
+
+The flags:
+
+- llama.cpp & whisper.cpp: -DGGML_VULKAN=ON, -DGGML_CUDA=ON, -DGGML_HIP=ON
+- stable-diffusion.cpp: -DSD_VULKAN=ON, -DSD_CUDA=ON, -DSD_HIPBLAS=ON
+
+cmd: sh cuda_*_linux.run --silent --toolkit --toolkitpath=/opt/cuda | as root: CUDA's toolkit only, the driver stays
+cmd: export PATH=/opt/cuda/bin:$PATH | before building, so cmake finds nvcc
+
+Whether it worked: [AI → Check > page:ai/check] shows what each server is built for: Vulkan, CUDA, ROCm, CPU (in red).
+The first lines of a server's log name the card too (Vulkan0, CUDA0).
 
 == The versions
 
@@ -32,13 +63,11 @@ the tested one (the checkout lines below).
 - stable-diffusion.cpp 6e8dc5d: pictures need this one or newer
 - whisper.cpp 1cffd26 (v1.9.6)
 
-Whether it worked: the first lines of the server's log name the card (Vulkan0, CUDA0).
-
 == 1. Build llama.cpp
 
 cmd: git clone https://github.com/ggml-org/llama.cpp && cd llama.cpp | download
 cmd: git checkout 6790357d | the tested version
-cmd: cmake -B build -DGGML_VULKAN=ON | AMD & Intel; NVIDIA: -DGGML_CUDA=ON; without a graphics card: leave it out
+cmd: cmake -B build -DGGML_VULKAN=ON | or another flag, see The graphics card
 cmd: cmake --build build --config Release -j 8 | build
 
 slynxsys finds it in ~/src/llama.cpp, ~/llama.cpp or the PATH. For the voice it is built with two patches, see
@@ -73,7 +102,7 @@ Open AIcoveSX, select Buddy, select the model, Start, write. Everything else is 
 
 cmd: git clone --recursive https://github.com/leejet/stable-diffusion.cpp && cd stable-diffusion.cpp | download
 cmd: git checkout 6e8dc5d && git submodule update --init --recursive | the tested version
-cmd: cmake -B build -DSD_VULKAN=ON | AMD, Intel, NVIDIA; NVIDIA with the CUDA toolkit: -DSD_CUDA=ON
+cmd: cmake -B build -DSD_VULKAN=ON | or another flag, see The graphics card
 cmd: cmake --build build --config Release -j 8 | build
 
 Without either flag it builds fine, then paints on the processor: minutes per picture. slynxsys finds it
@@ -83,10 +112,21 @@ A picture model consists of three files: model, VAE, text encoder. They belong i
 ~/models/images; the [model pages > https://github.com/leejet/stable-diffusion.cpp/tree/master/docs/models] of
 stable-diffusion.cpp list them. Z-Image Turbo is fast & runs on small cards.
 
-== Listen, Search
+== Listen
 
-whisper.cpp needs one of its [models > https://huggingface.co/ggerganov/whisper.cpp] in its folder models. SearXNG is installed as
-described in its [documentation > https://docs.searxng.org]; json has to be in search: formats: of its settings.yml.
+cmd: git clone https://github.com/ggml-org/whisper.cpp && cd whisper.cpp | download
+cmd: git checkout 1cffd26 | the tested version
+cmd: cmake -B build -DGGML_VULKAN=ON | or another flag, see The graphics card
+cmd: cmake --build build --config Release -j 8 | build
+cmd: ./models/download-ggml-model.sh large-v3-turbo-q5_0 | a model; its list has smaller ones
+
+slynxsys finds it in ~/src/whisper.cpp, ~/whisper.cpp, /opt/whisper.cpp or the PATH. More models: its
+[models > https://huggingface.co/ggerganov/whisper.cpp].
+
+== Search
+
+SearXNG is installed as described in its [documentation > https://docs.searxng.org]; json has to be in search: formats:
+of its settings.yml.
 
 == If it doesn't work
 
@@ -94,3 +134,5 @@ described in its [documentation > https://docs.searxng.org]; json has to be in s
   context or fewer GPU layers; a new model may need a newer llama.cpp
 - Answers are slow: the model doesn't fit on the graphics card
 - Web, files, pictures do nothing: the model can't call tools, or Own chat template (Jinja) is off
+- Everything is slow, AI → Check says CPU: the server was built without its flag (The graphics card)
+- A server is red in AI → Check, too old: build the tested version (The versions)
