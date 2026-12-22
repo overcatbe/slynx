@@ -405,8 +405,11 @@ SxApp *sx_open(void)
     return app;
 }
 
+void temperature_end(SxApp *app);        /* temperature.c */
+
 void sx_close(SxApp *app)
 {
+    temperature_end(app);
     while (app->n_windows)
         sx_window_destroy(app->windows[0]);
     XftFontClose(app->dpy, app->font);
@@ -585,6 +588,15 @@ void sx_main(SxApp *app)
                 sx_theme_reload(app);
                 if (app->on_theme)
                     app->on_theme(app, app->theme_data);
+            }
+            if (!strcmp(prog, "timezone")) {    /* the computer's zone (slynxsys): the C library reads it only once */
+                const char *own = getenv("TZ");
+                if (!own) {
+                    setenv("TZ", "UTC", 1);
+                    tzset();
+                    unsetenv("TZ");
+                    tzset();
+                }
             }
             if (app->on_settings)
                 app->on_settings(app, prog, app->settings_data);

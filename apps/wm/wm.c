@@ -4299,6 +4299,13 @@ static void follow_monitor(int *x, int *y, int w, int h)
     }
 }
 
+/* the screens' colour temperature, if one is set (lib/temperature.c); neutral: their tables stay as they are */
+static void temperature_again(void)
+{
+    if (sx_temperature() < SX_KELVIN_NEUTRAL)
+        sx_temperature_show(D, sx_temperature());
+}
+
 static void mons_changed(void)
 {
     N_WAS = N_MON;
@@ -4557,6 +4564,7 @@ int main(int argc, char **argv)
         XFree(kids);
     }
     effects_now();                      /* a slynxsys trying effects out, found just now */
+    temperature_again();
     tiling_autostart();                 /* the zones' programs, once per X session */
     start_handle();                     /* touch mode: its handle (slynxhandle; nothing when it's off) */
 
@@ -4570,6 +4578,7 @@ int main(int argc, char **argv)
         if (RR_EV && ev.type == RR_EV + RRScreenChangeNotify) {
             XRRUpdateConfiguration(&ev);
             mons_changed();
+            temperature_again();        /* a screen switched on has its own table */
             paint_desktop();            /* a picture per monitor: where they are now */
             continue;
         }
@@ -4618,6 +4627,8 @@ int main(int argc, char **argv)
                     theme_saved();          /* titles, buttons and the resize edge: their sizes */
                     start_handle();         /* touch mode on: its handle (it leaves itself when off) */
                 }
+                if (!strcmp(prog, "temperature"))
+                    sx_temperature_show(D, sx_temperature());
                 if (!strcmp(prog, "keys"))
                     load_keys();            /* slynxsys → Keys saved */
                 if (!strcmp(prog, SX_PROGRAM_ICONS))

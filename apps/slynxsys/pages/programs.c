@@ -1333,7 +1333,7 @@ static struct {
 
 /* the widgets, each its own address for the tree's data */
 static const int WIDGETS[] = { L_MENU, L_WINDOWS, L_TRAY, L_DESKS, L_BAT, L_NET, L_BT, L_SND, L_KBD, L_LOCKS, L_MUSIC, L_CLIP, L_OSK,
-                               L_CLOCK };
+                               L_TEMP, L_CLOCK };
 #define N_WIDGETS ((int) (sizeof WIDGETS / sizeof WIDGETS[0]))
 static const char *widget_name(int kind)
 {
@@ -1350,6 +1350,7 @@ static const char *widget_name(int kind)
     case L_CLIP:    return _("Clipboard");
     case L_OSK:     return _("On-screen keyboard");
     case L_LOCKS:   return _("Lock keys");
+    case L_TEMP:    return _("Colour temperature");
     case L_BAT:     return _("Battery");
     case L_CLOCK:   return _("Clock");
     default:        return "";
@@ -1821,6 +1822,7 @@ static const char *widget_icon(int kind)
     case L_CLIP:    return "slynxbar-clipboard";
     case L_OSK:     return "slynxbar-keyboard";
     case L_LOCKS:   return "slynxbar-capslock-on";
+    case L_TEMP:    return "slynxbar-temperature-warm";
     default:        return "slynxbar";
     }
 }
@@ -2035,7 +2037,7 @@ static SxWidget *widget_link(SysForm *f, const char *label, const char *page)
 static void build_widgets(SysForm *f)
 {
     static const int ORDER[] = { L_MENU, L_TRAY, L_CLOCK, L_DESKS, L_CLIP, L_MUSIC, L_BAT, L_NET, L_BT, L_SND, L_KBD, L_LOCKS,
-                                 L_OSK };
+                                 L_OSK, L_TEMP };
     form_column(f, 0);
     for (unsigned k = 0; k < sizeof ORDER / sizeof ORDER[0]; k++) {
         int kind = ORDER[k];
@@ -2055,6 +2057,7 @@ static void build_widgets(SysForm *f)
         case L_BT:    widget_block(f, kind, widget_link(f, N_("Bluetooth…"), "system/network/Bluetooth")); break;
         case L_KBD:   widget_block(f, kind, widget_link(f, N_("Input…"), "system/input")); break;
         case L_OSK:   widget_block(f, kind, widget_link(f, N_("slynxkbd…"), "desktop/programs/slynxkbd")); break;
+        case L_TEMP:  widget_block(f, kind, widget_link(f, N_("Screen…"), "desktop/appearance/Screen")); break;
         case L_LOCKS: widget_block(f, kind, sx_label_new(form_window(f), _("Caps Lock and Num Lock: lit when on."),
                                                          SX_LABEL_DIM)); break;
         case L_MUSIC:                   /* with two players: this one whenever it is there (or the music menu) */

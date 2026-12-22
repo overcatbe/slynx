@@ -12,6 +12,7 @@ int cifs(int argc, char **argv);           /* cifs.c: slynx-mount's smb shares *
 int sshd_root(int argc, char **argv);      /* sshd.c: who may log in over SSH, and how */
 int keyring_pam(int argc, char **argv);    /* pam.c: the login opens the slynx keyring */
 int framecap(int argc, char **argv);       /* framecap.c: Xorg loads slynxcap, or not */
+int timezone_set(int argc, char **argv);   /* timezone.c: the computer's time zone */
 int xkb_layout(int argc, char **argv);     /* xkb.c: your own keyboard layout in X's folder */
 
 /* sshd.c, for the others too: a small file into memory (NULL: not there); one written beside

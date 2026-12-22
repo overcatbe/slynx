@@ -4,6 +4,7 @@
 #include "slynx.h"
 #include <X11/keysym.h>
 #include <X11/XKBlib.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,6 +16,7 @@ typedef struct {
     int min, max, value;
     char unit[16];
     int quiet;                      /* no value of its own beside it (a number box shows it) */
+    int step;                       /* it moves by this */
 } Slider;
 
 /* the track runs from here to there, leaving room for the value on the right */
@@ -84,16 +86,16 @@ static void slider_drag(SxWidget *w, int x, int y)
     int x0, x1;
     track(w, &x0, &x1);
     double f = (double) (x + w->x - x0) / (x1 - x0);
-    slider_to(w, s->min + (int) (f * (s->max - s->min) + 0.5));
+    slider_to(w, s->min + (int) floor(f * (s->max - s->min) / s->step + 0.5) * s->step);
 }
 
 static void slider_press(SxWidget *w, int x, int y, int button)
 {
     Slider *s = (Slider *) w;
     if (button == Button4)              /* the wheel */
-        slider_to(w, s->value + 1);
+        slider_to(w, s->value + s->step);
     else if (button == Button5)
-        slider_to(w, s->value - 1);
+        slider_to(w, s->value - s->step);
     else
         slider_drag(w, x, y);
 }
@@ -103,8 +105,8 @@ static int slider_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
     (void) text; (void) state;
     Slider *s = (Slider *) w;
     switch (ks) {
-    case XK_Left: case XK_Down: slider_to(w, s->value - 1); return 1;
-    case XK_Right: case XK_Up: slider_to(w, s->value + 1); return 1;
+    case XK_Left: case XK_Down: slider_to(w, s->value - s->step); return 1;
+    case XK_Right: case XK_Up: slider_to(w, s->value + s->step); return 1;
     case XK_Home: slider_to(w, s->min); return 1;
     case XK_End: slider_to(w, s->max); return 1;
     }
@@ -122,6 +124,7 @@ SxWidget *sx_slider_new(SxWindow *win, int min, int max, int value, const char *
     s->min = min;
     s->max = max;
     s->value = value;
+    s->step = 1;
     snprintf(s->unit, sizeof s->unit, "%s", unit ? unit : "");
     sx_window_add(win, &s->base);
     return &s->base;
@@ -130,6 +133,11 @@ SxWidget *sx_slider_new(SxWindow *win, int min, int max, int value, const char *
 int sx_slider_get(SxWidget *w)
 {
     return ((Slider *) w)->value;
+}
+
+void sx_slider_step(SxWidget *w, int step)
+{
+    ((Slider *) w)->step = step > 0 ? step : 1;
 }
 
 void sx_slider_quiet(SxWidget *w, int on)

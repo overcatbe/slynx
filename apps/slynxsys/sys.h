@@ -176,6 +176,7 @@ void sys_root_said(int code, const char *out, const char *ok, const char *failed
 /* AI tabs: the other machines in use, and a button to Machines (pages/machines.c) */
 void machines_line(SysForm *f);
 void sys_go(const char *id);                        /* open another page (right after this event) */
+void language_again(void);                          /* appearance.c: a language just applied: slynxsys anew */
 void sys_again(void);                               /* the page shown, built again (the screens changed) */
 int sys_handbook_column(SxWidget *col, const char *page);   /* its pages into a column (empty: filled), page marked; its id, -1 */
 const char *sys_handbook_id(int k);                 /* the column's item k: "millersx" */

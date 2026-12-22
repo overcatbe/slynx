@@ -763,6 +763,10 @@ def status_table():
     t['slynxbar-bluetooth-off'] = ('', RUNE, '', 0)
     t['slynxbar-bluetooth-on'] = (RUNE, '', '', 0)
     t['slynxbar-bluetooth-connected'] = (RUNE + ' ' + RUNE_DOTS, '', '', 0)
+    # the screens' colour temperature: a sun going down on the horizon; neutral: dim
+    SUNSET = 'M3 22 H29 M9 22 V17 L13 13 H19 L23 17 V22 M16 9 V4 M7 13 L4 10 M25 13 L28 10 M9 26 H23'
+    t['slynxbar-temperature-warm'] = (SUNSET, '', '', 0)
+    t['slynxbar-temperature-off'] = ('', SUNSET, '', 0)
     t['torguard-off'] = ('', TORGUARD, '', 0)      # not connected (apps/control/tray.c)
     # the lock keys, for keyboards without lights: a key with an arrow (Caps Lock), a key with a 1
     # (Num Lock); lit when on, dim when off

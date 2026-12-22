@@ -44,6 +44,7 @@
 #include "../slynxsys/tools.h"
 #include "../slynxsys/sys.h"
 #include <stdint.h>
+#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1268,6 +1269,8 @@ static void tool_round(void);
 static void answer_go(int who);
 static void answer_now(int who);
 
+static char PIC_LOST[200];              /* a picture that couldn't be read for this answer: said at its end */
+
 static void on_tool_calls(const char *calls, void *data)
 {
     (void) data;
@@ -1366,6 +1369,12 @@ static void end_answer(const char *error)
     if (error) {
         chat_add(chat, CHAT_NOTE, error);
         tell("%s", error);
+    }
+    if (*PIC_LOST) {                /* a picture of yours didn't go along (user_content) */
+        char m[300];
+        snprintf(m, sizeof m, _("The model didn't get the picture: %s can't be read."), PIC_LOST);
+        chat_add(chat, CHAT_NOTE, m);
+        *PIC_LOST = 0;
     }
     llama_used();                   /* and from the end of the answer */
     if (A.stream_of >= 0 && A.stream_of < A.np) {  /* the chat as it is now into its file */
@@ -3261,14 +3270,39 @@ static const char *picture_type(const char *path)
     return NULL;
 }
 
+/* a picture of yours, by its name in the chat ("pictures/you-….png"): in this chat's folder, else anywhere in
+ * the persona's: its own pictures/ (chats from before each had a folder), then every chat's */
+static void find_picture(int who, const char *pic, char *out, size_t n)
+{
+    char folder[1300], chats[1200];
+    chat_folder(who, folder, sizeof folder);
+    snprintf(out, n, "%s/%s", folder, pic);
+    if (access(out, R_OK) == 0 || strstr(pic, ".."))
+        return;
+    snprintf(out, n, "%s/%s", A.p[who].dir, pic);
+    if (access(out, R_OK) == 0)
+        return;
+    snprintf(chats, sizeof chats, "%s/chats", A.p[who].dir);
+    DIR *d = opendir(chats);
+    for (struct dirent *e; d && (e = readdir(d));) {
+        if (e->d_name[0] == '.')
+            continue;
+        snprintf(out, n, "%s/%s/%s", chats, e->d_name, pic);
+        if (access(out, R_OK) == 0)
+            break;
+    }
+    if (d)
+        closedir(d);
+}
+
 /* A message of yours as the model gets it: with its picture if the model has eyes. */
 static SxJson *user_content(int who, SxWidget *chat, int i, int eyes)
 {
     const char *text = chat_text(chat, i), *pic = chat_picture(chat, i);
     if (!pic)
         return sx_json_new_string(text);
-    char path[1400];
-    snprintf(path, sizeof path, "%s/%s", A.p[who].dir, pic);
+    char path[1800];
+    find_picture(who, pic, path, sizeof path);
     const char *kind = picture_type(path);
     FILE *f = eyes && kind ? fopen(path, "rbe") : NULL;
     char *bytes = NULL;
@@ -3278,6 +3312,17 @@ static SxJson *user_content(int who, SxWidget *chat, int i, int eyes)
         if (len > 0 && fseek(f, 0, SEEK_SET) == 0 && (bytes = malloc((size_t) len)))
             n = fread(bytes, 1, (size_t) len, f) == (size_t) len ? (size_t) len : 0;
         fclose(f);
+    }
+    if (!n && eyes) {               /* it could see: not told that it can't, and you hear about it */
+        free(bytes);
+        snprintf(PIC_LOST, sizeof PIC_LOST, "%s", pic);
+        char *t = NULL;
+        if (asprintf(&t, "%s\n\n(A picture was attached here, but its file can't be read.)", text) < 0)
+            return sx_json_new_string(text);
+        sx_trim(t);
+        SxJson *s = sx_json_new_string(t);
+        free(t);
+        return s;
     }
     if (!n) {
         free(bytes);

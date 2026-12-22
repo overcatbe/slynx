@@ -135,6 +135,7 @@ apps/slynxsys/pages/services.c
 apps/slynxsys/pages/sound.c
 apps/slynxsys/pages/ssh.c
 apps/slynxsys/pages/terminal.c
+apps/slynxsys/pages/timezone.c
 apps/slynxsys/pages/tools.c
 apps/slynxsys/pages/updates.c
 apps/slynxsys/pages/web.c

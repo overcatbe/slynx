@@ -75,7 +75,7 @@ typedef struct {
 } Cell;
 
 enum { K_S, K_PIN, K_TASK, K_TRAY, K_DESK, K_NET, K_SND, K_CLIP, K_DRAWER, K_CLOCK, K_MORE, K_BAT, K_KBD, K_MUSIC, K_OSK, K_BT,
-       K_LOCKS };
+       K_LOCKS, K_TEMP };
 enum { HIDE_NEVER, HIDE_MOUSE, HIDE_SMART };
 enum { E_BOTTOM, E_TOP, E_LEFT, E_RIGHT };
 #define MAX_DESKS 8
@@ -98,7 +98,7 @@ static struct {
     LayoutEnt ent[LAYOUT_MAX];          /* what it shows, in its order (layout.c) */
     int n_ent;
     int sh_s, sh_tasks, sh_tray;        /* … so each is on it or not */
-    int sh_desks, sh_net, sh_snd, sh_clip, sh_clock, sh_bat, sh_kbd, sh_music, sh_osk, sh_bt, sh_locks;
+    int sh_desks, sh_net, sh_snd, sh_clip, sh_clock, sh_bat, sh_kbd, sh_music, sh_osk, sh_bt, sh_locks, sh_temp;
     int grouping;                       /* the windows: one button per program */
     int music_buttons;                  /* the music: ⏮ ⏯ ⏹ ⏭ on the bar, beside its title */
     int music_width;                    /* its title's room: 0 none (the icon only), 1 narrow, 2 normal, 3 wide */
@@ -140,6 +140,7 @@ static struct {
     SxWidget *clock;
     Cell *clock_hit;             /* over the clock: a click opens slynxcal, a right click its settings */
     Cell *net, *snd, *clip;             /* the status, drawn by us (status.c tells what) */
+    Cell *temp;                         /* the screens' colour temperature */
     Cell *osk;                          /* slynxkbd's button: the on-screen keyboard, shown or hidden */
     Cell *bat;                          /* the battery (shown only where there is one) */
     Cell *kbd;                          /* the keyboard layout: the active one's name */
@@ -349,6 +350,7 @@ static void conf_read(void)
     B.sh_osk = has[L_OSK];
     B.sh_bt = has[L_BT];
     B.sh_locks = has[L_LOCKS];
+    B.sh_temp = has[L_TEMP];
     B.sh_clock = has[L_CLOCK];
     /* the widgets' settings: one for all bars, in bar 1's file (slynxsys → slynxbar → Widgets) */
     B.grouping = sx_setting_bool("bar", "group", 0);
@@ -443,6 +445,8 @@ static void status_paint(Cell *k, SxCanvas *c, const XftColor *bg)
         snprintf(name, sizeof name, "slynxbar-clipboard");
     } else if (k->kind == K_OSK) {
         snprintf(name, sizeof name, "slynxbar-keyboard");
+    } else if (k->kind == K_TEMP) {     /* neutral: dim */
+        snprintf(name, sizeof name, "slynxbar-temperature-%s", sx_temperature() < SX_KELVIN_NEUTRAL ? "warm" : "off");
     } else if (k->kind == K_BT) {
         int conn = 0;
         for (int i = 0; i < B.bt_n; i++)
@@ -495,6 +499,13 @@ static void status_tip(Cell *k, char *out, size_t n)
         snprintf(out, n, _("slynxclip keeps what you copied · click: what you copied before"));
     } else if (k->kind == K_OSK) {
         snprintf(out, n, _("On-screen keyboard · click: show or hide"));
+    } else if (k->kind == K_TEMP) {
+        int v = sx_temperature();
+        if (v < SX_KELVIN_NEUTRAL)
+            snprintf(out, n, _("Colour temperature: %d K · click: slider · wheel: cooler, warmer · middle click: neutral"), v);
+        else
+            snprintf(out, n, _("Colour temperature: neutral · click: slider · wheel: cooler, warmer · middle click: %d K"),
+                     sx_temperature_warm());
     } else if (k->kind == K_LOCKS) {
         snprintf(out, n, _("Caps Lock: %s · Num Lock: %s"), B.locked & LockMask ? _("on") : _("off"),
                  B.num_mask && (B.locked & B.num_mask) ? _("on") : _("off"));
@@ -554,7 +565,7 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
     SxTheme *t = &a->theme;
     XftColor bg;
     if (k->kind == K_NET || k->kind == K_SND || k->kind == K_CLIP || k->kind == K_BAT || k->kind == K_OSK || k->kind == K_BT ||
-        k->kind == K_LOCKS) {
+        k->kind == K_LOCKS || k->kind == K_TEMP) {
         bg = t->sidebar;
         if (w->hover || w->pressed) {
             sx_color_mix(a, &t->sidebar, &t->fg, w->pressed ? t->pressed : t->hover, &bg);
@@ -715,7 +726,7 @@ static void cell_motion(SxWidget *w, int x, int y)
     if (k->kind == K_DESK && B.desk_flyout)
         fly_hover(k->index);
     if (k->kind == K_NET || k->kind == K_SND || k->kind == K_CLIP || k->kind == K_BAT || k->kind == K_OSK || k->kind == K_BT ||
-        k->kind == K_LOCKS) {
+        k->kind == K_LOCKS || k->kind == K_TEMP) {
         char tip[400];
         status_tip(k, tip, sizeof tip);
         sx_tip(w, w->x, w->y, w->w, w->h, tip);
@@ -1824,6 +1835,99 @@ static void sound_popup(SxWidget *cell)
     sx_window_focus(SP.win, SP.vol);    /* ← → at once */
 }
 
+/* ---- the screens' colour temperature, a click on its widget: a slider, warm on or off, the way to the
+ * Screen page. By hand only (lib/temperature.c). ---- */
+static struct {
+    SxWindow *win;
+    SxWidget *cell;                     /* the widget it belongs to */
+    SxWidget *name, *kelvin, *warm, *more;
+} TP;
+
+/* it changed, here or elsewhere: the widget and the open popup show it */
+static void temp_changed(void)
+{
+    int k = sx_temperature();
+    sx_widget_redraw(&B.temp->base);
+    if (!TP.win)
+        return;
+    if (!TP.kelvin->pressed)
+        sx_slider_set(TP.kelvin, k);
+    sx_check_set(TP.warm, k < SX_KELVIN_NEUTRAL);
+    sx_window_redraw(TP.win);
+}
+
+static void tp_layout(SxWindow *w, void *data)
+{
+    (void) data;
+    int pad = sp_pad(), gap = sx_px(B.a, 8), ch = sx_control_height(B.a), fh = sx_font_height(B.a->font);
+    int cw, chh, y = pad, inner = w->w - 2 * pad;
+    sx_widget_place(TP.name, pad, y, inner, fh);
+    y += fh + gap;
+    sx_widget_place(TP.kelvin, pad, y, inner, ch);
+    y += ch + gap;
+    sx_widget_size(TP.warm, &cw, &chh);
+    sx_widget_place(TP.warm, pad, y, cw, ch);
+    sx_widget_size(TP.more, &cw, &chh);
+    sx_widget_place(TP.more, w->w - pad - cw, y, cw, ch);
+}
+
+static void tp_on_kelvin(SxWidget *w, void *data)
+{
+    (void) data;
+    sx_temperature_set(B.a, sx_slider_get(w));
+    temp_changed();
+}
+
+static void tp_on_warm(SxWidget *w, void *data)
+{
+    (void) data;
+    if (sx_check_get(w) != (sx_temperature() < SX_KELVIN_NEUTRAL))
+        sx_temperature_toggle(B.a);
+    temp_changed();
+}
+
+static void tp_on_more(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    char *argv[] = { "slynxsys", "--page", "desktop/appearance/Screen", NULL };
+    sx_spawn(argv, NULL);
+    sx_window_close(TP.win);
+}
+
+static void tp_gone(SxWindow *w, void *data)
+{
+    (void) w; (void) data;
+    TP.win = NULL;                      /* its widgets went with it */
+}
+
+static void temp_popup(SxWidget *cell)
+{
+    if (TP.win) {
+        sx_window_close(TP.win);
+        return;
+    }
+    int k = sx_temperature(), pw = sp_width(), ph = sp_height(0, 0), x, y;
+    beside(cell, pw, ph, sx_px(B.a, 4), &x, &y);
+    if (!standing())
+        x += cell->w / 2 - pw / 2;
+    TP.win = sx_popup_new(B.a, x, y, pw, ph, sp_paint, NULL, NULL);
+    if (!TP.win)
+        return;
+    TP.cell = cell;
+    TP.win->on_destroy = tp_gone;
+    TP.name = sx_label_new(TP.win, _("Colour temperature"), SX_LABEL_NORMAL);
+    TP.kelvin = sx_slider_new(TP.win, SX_KELVIN_WARMEST, SX_KELVIN_NEUTRAL, k, "K");
+    sx_slider_step(TP.kelvin, SX_KELVIN_STEP);
+    sx_widget_on_change(TP.kelvin, tp_on_kelvin, NULL);
+    TP.warm = sx_toggle_new(TP.win, _("Warm"), k < SX_KELVIN_NEUTRAL);
+    sx_widget_on_change(TP.warm, tp_on_warm, NULL);
+    TP.more = sx_button_new(TP.win, _("Screen settings …"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(TP.more, tp_on_more, NULL);
+    TP.win->layout = tp_layout;
+    sx_window_relayout(TP.win);
+    sx_window_focus(TP.win, TP.kelvin);     /* ← → at once */
+}
+
 /* ---- Bluetooth: BlueZ followed (bt.c, slynxsys's own code) only while the widget is on this bar.
  * A click: a popup like the volume one (on or off, the paired devices each with its switch,
  * Send a file…, Bluetooth settings…); a right click: the same as a menu, with Search for devices…
@@ -2500,6 +2604,19 @@ static void cell_press(SxWidget *w, int x, int y, int button)
             status_mute_toggle();
         return;
     }
+    if (k->kind == K_TEMP) {
+        if (button == Button4 || button == Button5)     /* as on its slider: up is cooler */
+            sx_temperature_set(B.a, sx_temperature() + (button == Button4 ? SX_KELVIN_STEP : -SX_KELVIN_STEP));
+        else if (button == Button2)
+            sx_temperature_toggle(B.a);
+        else
+            return;
+        temp_changed();
+        char tip[400];                  /* the new value, not only at the next move of the mouse */
+        status_tip(k, tip, sizeof tip);
+        sx_tip(w, w->x, w->y, w->w, w->h, tip);
+        return;
+    }
     if (k->kind == K_CLIP && button == Button1) {
         clip_menu(w);
         return;
@@ -2692,6 +2809,9 @@ static void cell_release(SxWidget *w, int x, int y, int inside)
     if (k->kind == K_SND) {
         if (k->pressed_button == Button1)
             sound_popup(w);
+    } else if (k->kind == K_TEMP) {
+        if (k->pressed_button == Button1)
+            temp_popup(w);
     } else if (k->kind == K_BT) {
         if (k->pressed_button == Button1)
             bt_popup(w);
@@ -2882,6 +3002,7 @@ static int ent_len(int i, int cs, int gap)
     case L_SND:     return B.snd->base.visible ? cs : 0;
     case L_CLIP:    return B.clip->base.visible ? cs : 0;
     case L_OSK:     return B.osk->base.visible ? cs : 0;
+    case L_TEMP:    return B.temp->base.visible ? cs : 0;
     case L_BAT:     return B.bat->base.visible ? cs : 0;
     case L_BT:      return B.bt->base.visible ? cs : 0;
     case L_LOCKS:   return B.locks->base.visible ? 2 * cs : 0;
@@ -2985,6 +3106,7 @@ static void place_ent(int i, int pos, int len, int cs, int gap, int thick)
     case L_SND:     put(&B.snd->base, pos, cs, cs, thick); break;
     case L_CLIP:    put(&B.clip->base, pos, cs, cs, thick); break;
     case L_OSK:     put(&B.osk->base, pos, cs, cs, thick); break;
+    case L_TEMP:    put(&B.temp->base, pos, cs, cs, thick); break;
     case L_BAT:     put(&B.bat->base, pos, cs, cs, thick); break;
     case L_BT:      put(&B.bt->base, pos, cs, cs, thick); break;
     case L_LOCKS:   put(&B.locks->base, pos, 2 * cs, cs, thick); break;
@@ -3469,6 +3591,7 @@ static void status_show(void)
     bt_start();                         /* the widget put on this bar: BlueZ followed from now on */
     sx_widget_show(&B.bt->base, B.sh_bt && B.bt_ad.present);
     sx_widget_show(&B.locks->base, B.sh_locks);
+    sx_widget_show(&B.temp->base, B.sh_temp);
     sx_widget_show(&B.kbd->base, B.sh_kbd);
     music_on(B.sh_music);
     sx_widget_show(&B.music->base, B.sh_music);   /* no player: the note, dim */
@@ -3523,6 +3646,14 @@ static void on_settings(SxApp *a, const char *prog, void *data)
     if (!strcmp(prog, "cal")) {         /* 12 or 24 hours */
         B.hours12 = sx_hours12();
         clock_restart();
+        return;
+    }
+    if (!strcmp(prog, "timezone")) {    /* another zone (slynxsys): the clock at once */
+        clock_restart();
+        return;
+    }
+    if (!strcmp(prog, "temperature")) { /* moved here, on another bar or in slynxsys */
+        temp_changed();
         return;
     }
     if (!strcmp(prog, "osk")) {         /* slynxkbd switched on or off: its button with it */
@@ -3661,6 +3792,7 @@ int main(int argc, char **argv)
     B.snd = cell_new(K_SND, 0);
     B.clip = cell_new(K_CLIP, 0);
     B.osk = cell_new(K_OSK, 0);
+    B.temp = cell_new(K_TEMP, 0);
     B.bat = cell_new(K_BAT, 0);
     B.kbd = cell_new(K_KBD, 0);
     B.music = cell_new(K_MUSIC, 0);

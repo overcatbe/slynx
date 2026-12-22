@@ -214,6 +214,14 @@ static Atom settings_atom(SxApp *app)
     return a;
 }
 
+/* every slynx program hears whose settings changed */
+void sx_settings_tell(SxApp *app, const char *prog)
+{
+    XChangeProperty(app->dpy, app->root, settings_atom(app), XA_STRING, 8, PropModeReplace,
+                    (const unsigned char *) prog, (int) strlen(prog));
+    XFlush(app->dpy);
+}
+
 int sx_settings_save(SxApp *app, const char *prog)
 {
     char p[1024], tmp[1100];
@@ -236,11 +244,8 @@ int sx_settings_save(SxApp *app, const char *prog)
     Read *r = read_of(prog);
     r->pending = 0;
     r->mtime = -1;
-    if (app) {                          /* every slynx program hears whose settings changed */
-        XChangeProperty(app->dpy, app->root, settings_atom(app), XA_STRING, 8, PropModeReplace,
-                        (const unsigned char *) prog, (int) strlen(prog));
-        XFlush(app->dpy);
-    }
+    if (app)
+        sx_settings_tell(app, prog);
     return 1;
 }
 

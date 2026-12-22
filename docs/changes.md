@@ -3,6 +3,21 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.5.3
+
+### New
+
+- slynxbar, slynxsys → Appearance → Screen: colour temperature by hand, 2500 to 6500 K, as a widget for the bar (off as it comes) & a slider.
+- slynxsys → Appearance → Language & locale: the computer's time zone.
+
+### Fixed
+
+- AIcoveSX: a picture attached, pasted or dropped reaches the model again. The persona said that it can't see pictures, also with a model with eyes. A picture that can't be read is said in the chat.
+
+### Tested with
+
+- The AI servers' versions are those of 0.5.1.
+
 ## 0.5.2
 
 ### New

@@ -54,7 +54,7 @@ static struct {
     char undo[1024];                /* the xrandr arguments that bring the old one back */
     int fake;                       /* made-up screens (SLYNXSYS_FAKE_SCREENS): only say what it'd do */
     int sel;                        /* the screen picked in the picture */
-    SxWidget *pic;
+    SxWidget *pic, *kelvin;
     char shown[1600];               /* what X said when the page was built (screens_now) */
     int rr_event, look;             /* RandR's first event; the timer that looks again (0: none) */
 } S;
@@ -64,6 +64,7 @@ static const char *const ROT_XR[4] = { "normal", "left", "inverted", "right" };
 
 /* a screen's size on the desktop: its mode, turned when it's on its side */
 int screen_changed(void);
+void timezone_gone(void);           /* timezone.c */
 static void out_size(const Out *u, int wanted, int *w, int *h)
 {
     int m = wanted ? u->want : u->cur, rot = wanted ? u->want_rot : u->rot;
@@ -736,7 +737,23 @@ static void screen_gone(SysForm *f, void *data)
         sys_status(_("The screen went back to how it was."));
     }
     S.form = NULL;
-    S.keep = S.keep_text = NULL;
+    S.keep = S.keep_text = S.kelvin = NULL;
+    timezone_gone();                    /* the Language tab, on the same page */
+    form_window(f)->app->on_settings = NULL;
+}
+
+static void on_kelvin(SxWidget *w, void *data)
+{
+    (void) data;
+    sx_temperature_set(w->win->app, sx_slider_get(w));
+}
+
+/* moved on slynxbar meanwhile */
+static void on_heard(SxApp *app, const char *prog, void *data)
+{
+    (void) app; (void) data;
+    if (S.form && S.kelvin && !S.kelvin->pressed && !strcmp(prog, "temperature"))
+        sx_slider_set(S.kelvin, sx_temperature());
 }
 
 void screen_build(SysForm *f)
@@ -801,4 +818,13 @@ void screen_build(SysForm *f)
                              *const SCALE_NAMES[] = { N_("Auto"), N_("1×"), N_("1.25×"), N_("√2×"), N_("1.5×"), N_("1.75×"), N_("2×") };
     form_setting_dropdown(f, N_("Scale"), "display", "scale", SCALES, SCALE_NAMES, 7, "auto");   /* the screen's, not the theme's */
     form_text(f, N_("Auto takes the screen's Xft.dpi (96 = 1×)."));
+
+    form_heading(f, N_("Colour temperature"));      /* saved at once: also on slynxbar, as a widget */
+    S.kelvin = sx_slider_new(win, SX_KELVIN_WARMEST, SX_KELVIN_NEUTRAL, sx_temperature(), "K");
+    sx_slider_step(S.kelvin, SX_KELVIN_STEP);
+    sx_widget_on_change(S.kelvin, on_kelvin, NULL);
+    form_row(f, N_("Colours"), S.kelvin);
+    form_slynx_only(f);
+    form_text(f, N_("Left warmer, right neutral. Also as a widget for slynxbar."));
+    win->app->on_settings = on_heard;
 }

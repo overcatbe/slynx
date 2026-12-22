@@ -21,6 +21,11 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.5.3:**
+> - **AIcoveSX**: pictures you attach reach the model again
+> - **Colour temperature**, by hand: a widget for slynxbar, a slider in slynxsys → Appearance → Screen
+> - **Time zone**: slynxsys → Appearance → Language & locale
+>
 > **New in 0.5.2:**
 > - **Maximised windows without their title bar**, if you want it: slynxsys → Appearance → Screen
 > - **Monitors**: the Screen page shows one plugged in or pulled out while it's open

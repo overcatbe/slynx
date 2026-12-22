@@ -17,6 +17,8 @@
  *                                         the slynx keyring (pam.c)
  *   framecap on|off                       slynxsys → System → Frame rate limit: Xorg loads
  *                                         slynxcap from the next login, or not (framecap.c)
+ *   timezone ZONE                         slynxsys → Appearance → Language & locale: the
+ *                                         computer's time zone (timezone.c)
  *   xkb-layout put|remove NAME            slynxsys → Input: your own keyboard layout in X's
  *                                         folder, where setxkbmap finds it (xkb.c)
  *   service ACT NAME, browser …, firewall …, wireguard …, ports, updates refresh
@@ -43,6 +45,8 @@ int main(int argc, char **argv)
         return keyring_pam(argc, argv);
     if (argc >= 2 && !strcmp(argv[1], "framecap"))
         return framecap(argc, argv);
+    if (argc >= 2 && !strcmp(argv[1], "timezone"))
+        return timezone_set(argc, argv);
     if (argc >= 2 && !strcmp(argv[1], "xkb-layout"))
         return xkb_layout(argc, argv);
     if (argc >= 2)

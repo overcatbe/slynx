@@ -1641,6 +1641,12 @@ static void on_delete(SxWidget *w, void *data)
     sys_go("desktop/appearance");
 }
 
+/* timezone.c: the time zone, on the Language tab */
+void timezone_build(SysForm *f);
+int timezone_changed(void);
+int timezone_apply(char *msg, int len);
+void timezone_revert(void);
+int timezone_busy(void);
 int screen_changed(void);              /* screen.c: the screens were changed, not applied yet */
 /* languages.c: more languages, into your own folder */
 const char *language_name(const char *code);
@@ -2161,6 +2167,16 @@ int screen_changed(void);
 int screen_apply(SxApp *app, char *msg, int len);
 void screen_revert(SxApp *app);
 
+/* another language: this window speaks it only anew */
+void language_again(void)
+{
+    char now[32];
+    sx_language_resolved(now, sizeof now);
+    const char *was = sx_language();
+    if (strcmp(now, was ? was : "en"))
+        sys_restart("desktop/appearance/language", "language");
+}
+
 /* Apply: the theme (fonts and all), and a changed screen */
 static int apply(SysForm *f, char *msg, int len)
 {
@@ -2169,11 +2185,10 @@ static int apply(SysForm *f, char *msg, int len)
         ok = screen_apply(form_window(f)->app, msg, len);
     if (ok && workspaces_changed())
         ok = workspaces_apply(form_window(f)->app, msg, len);
-    char now[32];
-    sx_language_resolved(now, sizeof now);
-    const char *was = sx_language();
-    if (ok && strcmp(now, was ? was : "en"))   /* another language: this window speaks it only anew */
-        sys_restart("desktop/appearance/language", "language");
+    if (ok)
+        ok = timezone_apply(msg, len);          /* asks for the root password, goes on by itself */
+    if (ok && !timezone_busy())
+        language_again();
     if (ok) {
         lang_remember();
         wall_remember();
@@ -2643,6 +2658,7 @@ static void build(SysForm *f)
         form_line_left(f, two, 2);
     }
     form_text(f, N_("From the next login. Import: .po, .mo"));
+    timezone_build(f);
     form_tab(f, 0);
 }
 
@@ -2657,6 +2673,8 @@ static void load(SysForm *f)
     show_name();
     workspaces_revert();                /* the templates as saved */
     screen_revert(form_window(f)->app); /* the screens as they are */
+    if (!timezone_busy())
+        timezone_revert();
     form_show_group(f, G_DATES, languages_differ());   /* the dates' choice: only when it matters */
     form_show_tab(f, TAB);
     if (TAB == TAB_WORKSPACES)

@@ -499,6 +499,7 @@ void sx_check_set_text(SxWidget *w, const char *text);
 SxWidget *sx_slider_new(SxWindow *win, int min, int max, int value, const char *unit);
 int sx_slider_get(SxWidget *w);
 void sx_slider_set(SxWidget *w, int value);
+void sx_slider_step(SxWidget *w, int step);   /* the mouse, wheel and arrow keys move it by this (1 as it comes) */
 void sx_slider_quiet(SxWidget *w, int on);    /* no value beside it: a number box shows it */
 
 /* a text of several lines to edit (w_text.c): rows = how high it likes to be; on_change after
@@ -1107,6 +1108,17 @@ void sx_setting_remove(const char *prog, const char *key);   /* slynxsys: the li
 int sx_settings_save(SxApp *app, const char *prog);                         /* slynxsys; 1 done */
 void sx_settings_forget(const char *prog);                                  /* slynxsys: Revert */
 int sx_settings_event(SxApp *app, const XEvent *ev, char *prog, size_t n);  /* sx_main */
+void sx_settings_tell(SxApp *app, const char *prog);    /* every slynx program hears it, nothing saved ("timezone") */
+
+/* the screens' colour temperature, by hand (temperature.c): 6500 K neutral, less is warmer */
+#define SX_KELVIN_NEUTRAL 6500
+#define SX_KELVIN_WARMEST 2500
+#define SX_KELVIN_STEP 100
+int sx_temperature(void);                       /* now, in kelvin */
+int sx_temperature_warm(void);                  /* the last warm one */
+void sx_temperature_set(SxApp *app, int kelvin);    /* shown at once, saved when it rests */
+void sx_temperature_toggle(SxApp *app);         /* neutral, or the last warm one again */
+void sx_temperature_show(Display *d, int kelvin);   /* only onto the screens (slynx-wm) */
 
 /* a file in your config folder ($XDG_CONFIG_HOME, else ~/.config): rel like "slynx/bar" (theme.c) */
 void sx_config_path(const char *rel, char *out, size_t n);
