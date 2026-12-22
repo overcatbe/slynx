@@ -3,6 +3,16 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## Next
+
+### New
+
+- AIcoveSX: a persona with access to files looks at pictures in the allowed folders by itself, with a model with eyes. The chat shows what it looks at.
+
+### Fixed
+
+- AIcoveSX: a picture in the chat no longer counts as hundreds of thousands of tokens when a tool (web search, files) is used in the same answer; the persona stopped using its tools too early.
+
 ## 0.5.3
 
 ### New

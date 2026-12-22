@@ -1269,6 +1269,13 @@ static void tool_round(void);
 static void answer_go(int who);
 static void answer_now(int who);
 
+static int model_sees(void);
+static void find_picture(int who, const char *pic, char *out, size_t n);
+static SxJson *picture_parts(const char *kind, const char *bytes, size_t n, const char *text);
+static char *picture_bytes(const char *path, size_t *n);
+static const char *picture_type(const char *path);
+static void save_picture(int who, const char *from, const char *prefix, char *out, size_t n);
+static SxJson *LOOKS;               /* pictures it looked at this round, a message each */
 static char PIC_LOST[200];              /* a picture that couldn't be read for this answer: said at its end */
 
 static void on_tool_calls(const char *calls, void *data)
@@ -1337,6 +1344,8 @@ static void end_answer(const char *error)
     A.calls = NULL;
     sx_json_free(A.extra);
     A.extra = NULL;
+    sx_json_free(LOOKS);
+    LOOKS = NULL;
     sx_json_free(A.queue);
     A.queue = NULL;
     A.rounds = A.tooling = A.cancel = A.no_tools = 0;
@@ -2837,6 +2846,39 @@ static void address_answer(int button, const char *text, int ticked, void *d)
 }
 
 /* the next tool, or (all done) the model again with what they gave */
+/* look_at_picture: the picture into the chat (you see what it looks at), and kept for the message after this
+ * round's tool answers; what the tool answers (malloc'd) */
+static char *look_at(const char *args)
+{
+    char path[1400], pic[200] = "", file[1800];
+    int who = A.stream_of;
+    if (!model_sees())
+        return strdup("You can't see pictures.");
+    char *no = files_look(&A.p[who], args, path, sizeof path);
+    if (no)
+        return no;
+    save_picture(who, path, "look", pic, sizeof pic);
+    if (*pic)
+        find_picture(who, pic, file, sizeof file);
+    size_t n = 0;
+    char *bytes = *pic ? picture_bytes(file, &n) : NULL, *said = NULL;
+    if (!bytes)
+        return strdup("The picture can't be read.");
+    SxJson *m = sx_json_new_object();
+    sx_json_set(m, "role", sx_json_new_string("user"));
+    sx_json_set(m, "content", picture_parts(picture_type(file), bytes, n, path));
+    free(bytes);
+    if (!LOOKS)
+        LOOKS = sx_json_new_array();
+    sx_json_push(LOOKS, m);
+    SxWidget *chat = A.chats[who];
+    int k = chat_add(chat, CHAT_PICTURE, pic);
+    made_put(chat, k, "looked-at", sx_json_new_string(path));
+    if (asprintf(&said, "The next message shows %s.", path) < 0)
+        said = NULL;
+    return said;
+}
+
 static void next_call(void)
 {
     if (A.cancel) {
@@ -2849,6 +2891,15 @@ static void next_call(void)
         if (files_is_tool(name)) {          /* this machine's files: reading at once, writing after your yes */
             const char *a = args ? args : "{}";
             char *note = files_describe(name, a);
+            if (!strcmp(name, "look_at_picture")) {
+                size_t had = sx_json_len(LOOKS);
+                char *said = look_at(a), line[1500];
+                snprintf(line, sizeof line, "%s%s%s", note, sx_json_len(LOOKS) > had ? "" : " ",
+                         sx_json_len(LOOKS) > had ? "" : _("(not seen)"));
+                free(note);
+                tool_done(said, line, NULL, NULL);
+                return;
+            }
             if (files_is_write(name)) {
                 char *answer, *title, *message;
                 FilesWrite *fw = files_prepare(&A.p[A.stream_of], name, a, &answer, &title, &message);
@@ -2973,6 +3024,10 @@ static void next_call(void)
     }
     sx_json_free(A.queue);
     A.queue = NULL;
+    for (size_t i = 0; i < sx_json_len(LOOKS); i++)     /* after all the tools' answers: they stand together */
+        sx_json_push(A.extra, sx_json_copy(sx_json_at(LOOKS, i)));
+    sx_json_free(LOOKS);
+    LOOKS = NULL;
     fit_then_send();
 }
 
@@ -3256,6 +3311,47 @@ static char *b64(const unsigned char *in, size_t n)
     return out;
 }
 
+/* a message's content: a picture's bytes, then the words */
+static SxJson *picture_parts(const char *kind, const char *bytes, size_t n, const char *text)
+{
+    char *enc = b64((const unsigned char *) bytes, n), *url = NULL;
+    if (!enc || asprintf(&url, "data:%s;base64,%s", kind, enc) < 0)
+        url = NULL;
+    free(enc);
+    SxJson *content = sx_json_new_array(), *part = sx_json_new_object(), *iu = sx_json_new_object();
+    sx_json_set(iu, "url", sx_json_new_string(url ? url : ""));
+    free(url);
+    sx_json_set(part, "type", sx_json_new_string("image_url"));
+    sx_json_set(part, "image_url", iu);
+    sx_json_push(content, part);
+    if (*text) {
+        part = sx_json_new_object();
+        sx_json_set(part, "type", sx_json_new_string("text"));
+        sx_json_set(part, "text", sx_json_new_string(text));
+        sx_json_push(content, part);
+    }
+    return content;
+}
+
+/* the whole file, malloc'd; NULL: can't be read */
+static char *picture_bytes(const char *path, size_t *n)
+{
+    FILE *f = fopen(path, "rbe");
+    char *bytes = NULL;
+    *n = 0;
+    if (!f)
+        return NULL;
+    long len = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
+    if (len > 0 && fseek(f, 0, SEEK_SET) == 0 && (bytes = malloc((size_t) len)))
+        *n = fread(bytes, 1, (size_t) len, f) == (size_t) len ? (size_t) len : 0;
+    fclose(f);
+    if (!*n) {
+        free(bytes);
+        bytes = NULL;
+    }
+    return bytes;
+}
+
 static const char *picture_type(const char *path)
 {
     const char *dot = strrchr(path, '.');
@@ -3304,15 +3400,8 @@ static SxJson *user_content(int who, SxWidget *chat, int i, int eyes)
     char path[1800];
     find_picture(who, pic, path, sizeof path);
     const char *kind = picture_type(path);
-    FILE *f = eyes && kind ? fopen(path, "rbe") : NULL;
-    char *bytes = NULL;
     size_t n = 0;
-    if (f) {                        /* the whole file */
-        long len = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
-        if (len > 0 && fseek(f, 0, SEEK_SET) == 0 && (bytes = malloc((size_t) len)))
-            n = fread(bytes, 1, (size_t) len, f) == (size_t) len ? (size_t) len : 0;
-        fclose(f);
-    }
+    char *bytes = eyes && kind ? picture_bytes(path, &n) : NULL;
     if (!n && eyes) {               /* it could see: not told that it can't, and you hear about it */
         free(bytes);
         snprintf(PIC_LOST, sizeof PIC_LOST, "%s", pic);
@@ -3334,23 +3423,8 @@ static SxJson *user_content(int who, SxWidget *chat, int i, int eyes)
         free(t);
         return s;
     }
-    char *enc = b64((unsigned char *) bytes, n), *url = NULL;
+    SxJson *content = picture_parts(kind, bytes, n, text);
     free(bytes);
-    if (!enc || asprintf(&url, "data:%s;base64,%s", kind, enc) < 0)
-        url = NULL;
-    free(enc);
-    SxJson *content = sx_json_new_array(), *part = sx_json_new_object(), *iu = sx_json_new_object();
-    sx_json_set(iu, "url", sx_json_new_string(url ? url : ""));
-    free(url);
-    sx_json_set(part, "type", sx_json_new_string("image_url"));
-    sx_json_set(part, "image_url", iu);
-    sx_json_push(content, part);
-    if (*text) {
-        part = sx_json_new_object();
-        sx_json_set(part, "type", sx_json_new_string("text"));
-        sx_json_set(part, "text", sx_json_new_string(text));
-        sx_json_push(content, part);
-    }
     return content;
 }
 
@@ -3398,6 +3472,9 @@ static SxJson *tools_for(int who)
     SxJson *defs = files_tools(A.p[who].files), *parts[4] = { machines_tools(A.p[who].machines, A.p[who].machine_commands),
                                                               A.look_up ? knowledge_tools() : NULL,
                                                               A.no_calls ? NULL : aitools_defs(t), mail_tools(A.p[who].mail) };
+    SxJson *look = defs && model_sees() ? files_look_tool(A.p[who].files) : NULL;     /* eyes and files: pictures too */
+    if (look)
+        sx_json_push(defs, look);
     for (int k = 0; k < 4; k++) {
         if (!parts[k])
             continue;
@@ -3679,8 +3756,8 @@ static void dropped(SxWindow *w, char **paths, int n, void *data)
         }
 }
 
-/* the picture into the chat's pictures/, at most SEND_SIDE: its name there ("" failed) */
-static void save_attachment(int who, char *out, size_t n)
+/* the picture FROM into the chat's pictures/ as PREFIX-<when>, at most SEND_SIDE: its name there ("" failed) */
+static void save_picture(int who, const char *from, const char *prefix, char *out, size_t n)
 {
     *out = 0;
     char dir[1500], where[1300], base[64], name[96], path[1600];
@@ -3690,14 +3767,16 @@ static void save_attachment(int who, char *out, size_t n)
     time_t now = time(NULL);
     struct tm tm;
     localtime_r(&now, &tm);
-    strftime(base, sizeof base, "you-%Y%m%d-%H%M%S", &tm);
+    char when[40];
+    strftime(when, sizeof when, "%Y%m%d-%H%M%S", &tm);
+    snprintf(base, sizeof base, "%.15s-%s", prefix, when);
     int w = 0, h = 0;
-    uint32_t *px = sx_pic_pixels(A.attach, 0, &w, &h);
+    uint32_t *px = sx_pic_pixels(from, 0, &w, &h);
     if (!px)
         return;
-    const char *kind = picture_type(A.attach);
+    const char *kind = picture_type(from);
     int keep = kind && w <= SEND_SIDE && h <= SEND_SIDE;     /* small enough: the file as it is */
-    const char *ext = keep ? strrchr(A.attach, '.') : ".png";
+    const char *ext = keep ? strrchr(from, '.') : ".png";
     for (int k = 1; k < 100; k++) {
         if (k == 1)
             snprintf(name, sizeof name, "%s%s", base, ext);
@@ -3711,7 +3790,7 @@ static void save_attachment(int who, char *out, size_t n)
     int ok = 0;
     if (keep) {
         free(px);
-        FILE *in = fopen(A.attach, "rbe"), *o = in ? fopen(path, "wbe") : NULL;
+        FILE *in = fopen(from, "rbe"), *o = in ? fopen(path, "wbe") : NULL;
         if (in && o) {
             char buf[65536];
             size_t got;
@@ -3725,7 +3804,7 @@ static void save_attachment(int who, char *out, size_t n)
             ok = 0;
     } else {
         free(px);
-        px = sx_pic_pixels(A.attach, SEND_SIDE, &w, &h);
+        px = sx_pic_pixels(from, SEND_SIDE, &w, &h);
         ok = px && sx_pic_save_png(path, px, w, h, NULL, NULL, 0);     /* 1: written */
         free(px);
     }
@@ -3794,7 +3873,7 @@ static void send_message(void)
     }
     char pic[200] = "";
     if (*A.attach) {
-        save_attachment(A.cur, pic, sizeof pic);
+        save_picture(A.cur, A.attach, "you", pic, sizeof pic);
         if (!*pic) {
             tell("%s", _("Couldn't keep the picture."));
             free(text);

@@ -651,15 +651,32 @@ typedef struct {
     void (*done)(int tokens, int n_ctx, void *data);
     void *data;
     char *text;
-    int n_ctx;
+    int n_ctx, pics;
 } Count;
+
+/* a request's pictures out (their bytes as letters would count as hundreds of thousands of tokens): how many */
+static int pictures_out(char *text)
+{
+    int n = 0;
+    char *to = text;
+    for (const char *p = text; *p;) {
+        if (!strncmp(p, "data:image/", 11)) {
+            p += strcspn(p, "\"");
+            n++;
+        } else {
+            *to++ = *p++;
+        }
+    }
+    *to = 0;
+    return n;
+}
 
 static void counted(SxJson *j, const char *why, void *data)
 {
     (void) why;
     Count *c = data;
     if (j)
-        c->done(tokens_of(j), c->n_ctx, c->data);
+        c->done(tokens_of(j) + PICTURE_TOKENS * c->pics, c->n_ctx, c->data);
     else
         c->done(-1, 0, c->data);
     free(c->text);
@@ -689,6 +706,7 @@ void lc_count(SxApp *app, const char *text, void (*done)(int tokens, int n_ctx, 
         return;
     }
     c->app = app, c->done = done, c->data = data;
+    c->pics = pictures_out(c->text);
     ask(app, "/props", NULL, 20, count_props, c);
 }
 
@@ -770,6 +788,10 @@ char *lc_tools_transcript(const SxJson *msgs, int from, int to)
         const char *content = sx_json_str_or(sx_json_get(m, "content"), "");
         if (len)
             add_text(&s, &len, &cap, "\n\n");
+        if (!strcmp(role, "user")) {    /* a picture it looked at (look_at_picture) */
+            add_text(&s, &len, &cap, "tool: (the picture)");
+            continue;
+        }
         add_text(&s, &len, &cap, strcmp(role, "tool") ? "assistant: " : "tool: ");
         add_text(&s, &len, &cap, content);
         const SxJson *calls = strcmp(role, "tool") ? sx_json_get(m, "tool_calls") : NULL;

@@ -204,6 +204,9 @@ static void wrap(SxApp *a, XftFont *f, const char *t, int len, Lines *m, int roo
 
 static int is_note(const Msg *m) { return m->who == CHAT_NOTE || m->who == CHAT_INFO; }
 
+/* a picture it looked at in your files, not one it painted: no window to paint it again */
+static int looked_at(const Msg *m) { return m->made && strstr(m->made, "\"looked-at\"") != NULL; }
+
 /* a picture's file: its name is from the chat's folder */
 static void picture_path(Chat *c, const Msg *m, char *out, size_t n)
 {
@@ -937,10 +940,11 @@ static void chat_paint(SxWidget *w, SxCanvas *cv)
                     sx_image_draw(cv, m->im, w->x + p, y, pw, ph);
                     /* its corner: the icon that opens how it was made (to make it again) */
                     int ib = icon_box(c), ix = w->x + p + pw - ib - sx_px(a, 6), iy = y + sx_px(a, 6);
-                    sx_rrect(cv, &t->surface, ix, iy, ib, ib, sx_px(a, 6));
+                    if (!looked_at(m))
+                        sx_rrect(cv, &t->surface, ix, iy, ib, ib, sx_px(a, 6));
                     if (!c->edit_icon)
                         c->edit_icon = sx_icon_load(a, "document-edit", sx_px(a, 24));
-                    if (c->edit_icon)
+                    if (c->edit_icon && !looked_at(m))
                         sx_image_draw(cv, c->edit_icon, ix + (ib - sx_px(a, 24)) / 2, iy + (ib - sx_px(a, 24)) / 2,
                                       sx_px(a, 24), sx_px(a, 24));
                 } else
@@ -1220,7 +1224,7 @@ static void chat_press(SxWidget *w, int x, int y, int button)
                 int pw, ph, ib = icon_box(c), p = pad(a);
                 picture_size(c, &c->m[i], &pw, &ph);
                 int ix = p + pw - ib - sx_px(a, 6), iy = top + sx_px(a, 6);
-                if (x >= ix && x < ix + ib && y >= iy && y < iy + ib) {     /* the icon: its window */
+                if (!looked_at(&c->m[i]) && x >= ix && x < ix + ib && y >= iy && y < iy + ib) {     /* the icon: its window */
                     if (c->on_picture)
                         c->on_picture(w, c->m[i].text, c->picture_data);
                     return;

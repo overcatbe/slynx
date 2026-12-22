@@ -35,6 +35,10 @@ static const char READ_TOOLS[] =
 static const char WRITE_TOOLS[] =
     "[{\"type\": \"function\", \"function\": {\"name\": \"write_file\", \"description\": \"Create a text file, or replace the whole text of one, in a folder the user allowed for writing. The user is shown the change and has to approve it first. For a small change to an existing file use edit_file instead.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"path\": {\"type\": \"string\", \"description\": \"The file, as a full path.\"}, \"content\": {\"type\": \"string\", \"description\": \"The complete new text of the file.\"}}, \"required\": [\"path\", \"content\"]}}}, {\"type\": \"function\", \"function\": {\"name\": \"edit_file\", \"description\": \"Change one place in an existing text file: old_text is replaced by new_text. old_text must be copied exactly from the file and occur in it exactly once, so include enough of the surrounding lines. The user is shown the change and has to approve it first.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"path\": {\"type\": \"string\", \"description\": \"The file, as a full path.\"}, \"old_text\": {\"type\": \"string\", \"description\": \"The exact text that is there now.\"}, \"new_text\": {\"type\": \"string\", \"description\": \"The text that goes in its place.\"}}, \"required\": [\"path\", \"old_text\", \"new_text\"]}}}]";
 
+/* not in AIcove: only for a model with eyes. The picture itself comes in a message after the answer (main.c) */
+static const char LOOK_TOOL[] =
+    "{\"type\": \"function\", \"function\": {\"name\": \"look_at_picture\", \"description\": \"Look at a picture file of this computer (JPEG, PNG, WebP, GIF, SVG). You see the picture itself, in the next message. One picture for each call; find them with list_folder or find_files.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"path\": {\"type\": \"string\", \"description\": \"The picture, as a full path.\"}}, \"required\": [\"path\"]}}}";
+
 /* "System files": what can be read when the setting is on. Never written. */
 static const char *const SYSTEM_ROOTS[] = { "/etc", "/var/log", "/var/lib", "/proc", "/sys", "/usr", "/boot", "/opt",
                                             "/lib", "/lib64", "/bin", "/sbin", NULL };
@@ -1285,7 +1289,14 @@ SxJson *files_tools(const char *files)
     return t;
 }
 
-static const char *const NAMES[] = { "list_folder", "read_file", "find_files", "search_text", "my_folder",
+SxJson *files_look_tool(const char *files)
+{
+    if (!files || (strcmp(files, "read") && strcmp(files, "write")))
+        return NULL;
+    return sx_json_parse(LOOK_TOOL, (size_t) -1, NULL);
+}
+
+static const char *const NAMES[] = { "look_at_picture", "list_folder", "read_file", "find_files", "search_text", "my_folder",
                                      "write_file", "edit_file", NULL };
 
 int files_is_tool(const char *name)
@@ -1503,10 +1514,44 @@ FilesWrite *files_prepare(const Persona *p, const char *name, const char *argume
     return w;
 }
 
+char *files_look(const Persona *p, const char *arguments, char *path, size_t n)
+{
+    char *why = NULL, b1[64], rp[PATH_MAX];
+    *path = 0;
+    if (!allowed(p, "look_at_picture"))
+        return strdup("Not allowed: you have no access to files.");
+    SxJson *a = args_of(arguments, &why);
+    if (!a)
+        return why;
+    const char *given = text_arg(a, "path", b1, sizeof b1), *outcome = "refused";
+    if (!given) {
+        why = missing("path", "look_at_picture");
+    } else {
+        Rules r;
+        rules(p, &r);
+        real(given, rp, sizeof rp);
+        why = why_not_read(rp, &r);
+        rules_free(&r);
+        struct stat st;
+        if (!why) {
+            outcome = "failed";
+            if (stat(rp, &st) != 0)
+                why = fmt("There is no file %s.", rp);
+            else if (!S_ISREG(st.st_mode) || !sx_pic_is_picture(rp))
+                why = fmt("%s is not a picture.", rp);
+            else
+                outcome = "ok", snprintf(path, n, "%s", rp);
+        }
+        log_call(p, "look", rp, outcome);
+    }
+    sx_json_free(a);
+    return why;
+}
+
 char *files_describe(const char *name, const char *arguments)
 {
     SxJson *a = sx_json_parse(arguments && *arguments ? arguments : "{}", (size_t) -1, NULL);
-    static const char *const WHAT[][2] = { { "list_folder", "Looked into" }, { "read_file", "Read" },
+    static const char *const WHAT[][2] = { { "list_folder", "Looked into" }, { "look_at_picture", "Looked at" }, { "read_file", "Read" },
                                            { "find_files", "Looked for files in" }, { "search_text", "Searched" },
                                            { "my_folder", "Looked into its own folder" }, { "write_file", "Write" },
                                            { "edit_file", "Change" } };

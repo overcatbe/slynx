@@ -7,6 +7,9 @@
 
 
 SxJson *files_tools(const char *files);         /* its tools for "read" / "write" (NULL: none) */
+SxJson *files_look_tool(const char *files);     /* look_at_picture, for a model with eyes (NULL: no access) */
+/* may it, and is it a picture: NULL and its path, else what the model gets (malloc'd) */
+char *files_look(const Persona *p, const char *arguments, char *path, size_t n);
 int files_is_tool(const char *name);
 int files_is_write(const char *name);           /* write_file, edit_file: asks you first */
 char *files_run(const Persona *p, const char *name, const char *arguments);   /* a reading one; malloc'd */
