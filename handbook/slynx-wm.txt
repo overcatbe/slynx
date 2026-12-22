@@ -89,6 +89,7 @@ set: Gap | 0 to 32 px between zones | 0
 Under [Appearance, Screen > page:desktop/appearance/Screen]:
 
 set: Edge snapping | a window dropped at the top edge is maximised, at the side it takes that half | off
+set: Hide title bar when maximised | Alt+F10, Super+↓ or Restore in the window's menu on slynxbar bring the window back | off
 set: Bypass compositor in fullscreen | on, off | on
 set: Minimise on focus loss | fullscreen windows | on
 set: Limit frame rate | needs slynxcap, an experimental Xorg module | off

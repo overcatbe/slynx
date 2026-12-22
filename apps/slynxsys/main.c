@@ -849,6 +849,13 @@ void sys_go(const char *id)
     XFlush(SYS->win->app->dpy);
 }
 
+/* the page shown, built again where it is (the screens changed): nothing raised, no other page */
+void sys_again(void)
+{
+    if (SYS && SYS->page >= 0)
+        open_page(SYS, SYS->page);
+}
+
 static void on_xevent(SxWindow *w, XEvent *ev, void *data)
 {
     (void) w;

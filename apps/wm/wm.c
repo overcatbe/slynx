@@ -1415,6 +1415,17 @@ static void max_geometry(Client *c)
     c->h = c->maximized & MAX_V ? h : c->sh;
 }
 
+/* the frame's border and title bar as they are now: none fullscreen; none maximised both ways when
+ * slynxsys → Appearance → Screen says so (wm: max-hide-title, off by default). sx … sh, its own
+ * size, are always with them */
+static void frame_parts(Client *c)
+{
+    int bare = !c->decorated || c->fullscreen ||
+               (c->maximized == MAX_BOTH && sx_setting_bool("wm", "max-hide-title", 0));
+    c->b = bare ? 0 : border_px();
+    c->t = bare ? 0 : title_px();
+}
+
 /* m: MAX_V, MAX_H, both (MAX_BOTH, the usual maximise) or 0 (its own size again). Only tall or
  * only wide counts as maximised everywhere else too: pulled by its title it comes back to its own
  * size, its edges wait until then, so sx … sh stay right for both directions */
@@ -1425,6 +1436,7 @@ static void set_max(Client *c, int m)
     if (!c->maximized)
         c->sx = c->x, c->sy = c->y, c->sw = c->w, c->sh = c->h;
     c->maximized = m;
+    frame_parts(c);
     if (m)
         max_geometry(c);
     else
@@ -1462,12 +1474,11 @@ static void set_fullscreen(Client *c, int on)
         if (!c->maximized)
             c->sx = c->x, c->sy = c->y, c->sw = c->w, c->sh = c->h;
         const XRectangle *m = &MON[mon_of(c)];   /* its monitor, all of it */
-        c->b = c->t = 0;
+        frame_parts(c);
         c->x = m->x, c->y = m->y, c->w = m->width, c->h = m->height;
         raise_client(c);                /* over everything, the bars too (SCerovec's Alt+F11) */
     } else {
-        c->b = c->decorated ? border_px() : 0;
-        c->t = c->decorated ? title_px() : 0;
+        frame_parts(c);
         if (c->maximized) {
             max_geometry(c);
         } else {
@@ -1507,8 +1518,7 @@ static void frame_again(Client *c)
     c->sx -= db, c->sy -= db + dt, c->sw += 2 * db, c->sh += 2 * db + dt;   /* its own size, for later */
     if (c->fullscreen)
         return;                         /* no frame now either way; when it comes back (set_fullscreen) */
-    c->b = want ? border_px() : 0;
-    c->t = want ? title_px() : 0;
+    frame_parts(c);
     if (c->zone >= 0 && !c->maximized) {
         zone_place(c);
         return;
@@ -1531,6 +1541,21 @@ static void refit_maximized(void)
         } else if (c->zone >= 0) {
             zone_place(c);
         }
+}
+
+/* max-hide-title switched (slynxsys): the maximised ones take it over at once */
+static void max_title_setting(void)
+{
+    for (Client *c = CLIENTS; c; c = c->next) {
+        int b = c->b, t = c->t;
+        if (c->maximized != MAX_BOTH || c->fullscreen)
+            continue;
+        frame_parts(c);
+        if (c->b != b || c->t != t) {
+            max_geometry(c);
+            apply_geometry(c);
+        }
+    }
 }
 
 /* ---- tiling, part 2: putting windows into zones ----
@@ -4068,7 +4093,10 @@ static void theme_saved(void)
         read_icon(c);               /* our icons take the theme's colours as they're read; and the setting may have changed */
     comp_allow_direct(fs_setting("fullscreen-direct"));
     for (Client *c = CLIENTS; c; c = c->next) {
-        if (c->decorated && !c->fullscreen) {
+        if (c->maximized && !c->fullscreen) {
+            frame_parts(c);
+            max_geometry(c);            /* the work area, whatever the frame takes of it */
+        } else if (c->decorated && !c->fullscreen) {
             /* the window's own size stays; the frame grows or shrinks around it */
             int cw = c->w - 2 * c->b, ch = c->h - 2 * c->b - c->t;
             c->b = border_px();
@@ -4600,6 +4628,7 @@ int main(int argc, char **argv)
                 if (!strcmp(prog, "wm")) {
                     comp_allow_direct(fs_setting("fullscreen-direct"));
                     slow_setting();
+                    max_title_setting();
                     budgets();          /* the frame rate limit switched or changed */
                     read_n_desks();
                     tiling_saved();     /* the workspaces' templates */

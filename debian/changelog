@@ -1,3 +1,12 @@
+slynx (0.5.2) unstable; urgency=medium
+
+  * Maximised windows without their title bar, a switch, off by default.
+  * The Screen page shows monitors plugged in or pulled out while it is open.
+  * Tray icons of Qt5 programs are shown again; icons for Betterbird & Torguard.
+  * More in docs/changes.md.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Tue, 22 Dec 2026 17:59:17 +0200
+
 slynx (0.5.1) unstable; urgency=medium
 
   * slynxbar: window icons no longer fill the graphics memory.

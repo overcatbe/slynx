@@ -5,7 +5,7 @@ repeat_penalty, repeat_last_n and fine_greedy (temperature, top_p, top_k and see
 takes already). Nothing changes for a request that doesn't send them.
 
 Made against llama.cpp 6790357d. Apply in llama.cpp's folder, this one first:
-    git apply /usr/local/share/slynx/llama/common.patch
+    git apply /usr/share/slynx/llama/common.patch
 slynx's docs: slynxsys -> Documentation -> Programs -> slynxvoice.
 
 diff --git a/tools/mtmd/mtmd-helper-gen.cpp b/tools/mtmd/mtmd-helper-gen.cpp

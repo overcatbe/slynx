@@ -46,6 +46,7 @@ FOLDER_OPEN = 'M3 26 V7 H12 L14.5 9.5 H26 V13 M3 26 L7 14 H30 L26 26 Z'
 PAGE = 'M7 3 H19 L25 9 V29 H7 Z M19 3 V9 H25'
 BOX = 'M16 3 L28 9 V23 L16 29 L4 23 V9 Z M4 9 L16 15 L28 9 M16 15 V29 M10 6 L22 12 V16'
 SCREEN = 'M3 6 H29 V26 H3 Z'
+TORGUARD = 'M16 3 L28 7 V16 L24 24 L16 29 L8 24 L4 16 V7 Z M11 15 H21 V22 H11 Z M13 15 V12 L14.5 10.5 H17.5 L19 12 V15'
 TRASH = 'M5 9 H27 M13 9 V5 H19 V9 M8 9 L9.5 29 H22.5 L24 9'
 
 
@@ -169,6 +170,8 @@ OTHERS = {
     'filezilla': 'M3 8 H11 L12.5 9.5 H15 V20 H3 Z M17 12 H25 L26.5 13.5 H29 V24 H17 Z M6 25 H14 M11 22 L14 25 L11 28 M26 4 H18 M21 1 L18 4 L21 7',
     'signal-desktop': 'M4 5 H28 V21 H14 L8 27 V21 H4 Z M10 13 H12 M15 13 H17 M20 13 H22',
     'thunderbird': 'M3 7 H29 V25 H3 Z M3 7 L16 17 L29 7',
+    'betterbird': 'M3 9 L9 14 H16 V9 L20 5 H24 L27 8 L30 10 L27 12 V18 L19 26 H10 L4 19 Z M10 17 H21 M10 17 L15.5 21 L21 17 M23 9 V9.5',
+    'torguard': TORGUARD,
     'audacious': 'M3 5 H29 V27 H3 Z M7 22 V16 M11 22 V11 M15 22 V14 M19 22 V9 M23 22 V13 M7 24 H25',
     'preferences-other': 'M13 3 H19 L20 7 L24 5 L27 8 L25 12 L29 13 V19 L25 20 L27 24 L24 27 L20 25 L19 29 H13 L12 25 L8 27 L5 24 L7 20 L3 19 V13 L7 12 L5 8 L8 5 L12 7 Z M12 12 H20 V20 H12 Z',
     'org.pulseaudio.pavucontrol': 'M4 12 H9 L16 6 V26 L9 20 H4 Z M20 12 L22 16 L20 20 M24 8 L28 16 L24 24',
@@ -760,6 +763,7 @@ def status_table():
     t['slynxbar-bluetooth-off'] = ('', RUNE, '', 0)
     t['slynxbar-bluetooth-on'] = (RUNE, '', '', 0)
     t['slynxbar-bluetooth-connected'] = (RUNE + ' ' + RUNE_DOTS, '', '', 0)
+    t['torguard-off'] = ('', TORGUARD, '', 0)      # not connected (apps/control/tray.c)
     # the lock keys, for keyboards without lights: a key with an arrow (Caps Lock), a key with a 1
     # (Num Lock); lit when on, dim when off
     CAPS = 'M5 5 H27 V27 H5 Z M16 9 L23 17 H19.5 V21 H12.5 V17 H9 Z M12.5 23.5 H19.5'

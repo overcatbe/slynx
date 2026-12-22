@@ -8,7 +8,7 @@ code (fine_greedy=1: the safest again). The same seed still gives the same take.
 Qwen3-TTS shares the sampler and stays as it was.
 
 Made against llama.cpp 6790357d, after common.patch:
-    git apply /usr/local/share/slynx/llama/s2-pro.patch
+    git apply /usr/share/slynx/llama/s2-pro.patch
 
 diff --git a/tools/mtmd/models/fish-s2-gen.cpp b/tools/mtmd/models/fish-s2-gen.cpp
 index 4ac93f7..e5154a6 100644

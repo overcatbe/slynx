@@ -21,6 +21,11 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.5.2:**
+> - **Maximised windows without their title bar**, if you want it: slynxsys → Appearance → Screen
+> - **Monitors**: the Screen page shows one plugged in or pulled out while it's open
+> - **Tray**: icons of Qt5 programs are back; own icons for Betterbird & Torguard, Torguard's is dim without a VPN
+>
 > **New in 0.5.1:**
 > - **slynxbar**: window icons no longer fill the graphics memory
 > - **Monitors**: plugged in or pulled out while slynx runs; one that's off can be switched on again

@@ -14,9 +14,11 @@
  * a program that offers a dbusmenu instead gets its menu drawn by us, the next step). */
 #include "tray.h"
 #include <dbus/dbus.h>
+#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <unistd.h>
 
 #define ITEM_IFACE "org.kde.StatusNotifierItem"
@@ -164,6 +166,27 @@ static void tooltip_title(DBusMessageIter *v, char *out, size_t n)
         snprintf(out, n, "%s", t);
 }
 
+/* a tunnel is there (tun0, wg0 …): the kernel's type for it, 65534. A VPN program that doesn't go through
+ * NetworkManager tells nobody that it's connected */
+static int tunnel_up(void)
+{
+    DIR *d = opendir("/sys/class/net");
+    struct dirent *e;
+    int up = 0;
+    while (d && !up && (e = readdir(d))) {
+        char p[320], v[16] = "";
+        snprintf(p, sizeof p, "/sys/class/net/%s/type", e->d_name);
+        FILE *f = e->d_name[0] != '.' ? fopen(p, "re") : NULL;
+        if (f) {
+            up = fgets(v, sizeof v, f) && atoi(v) == 65534;
+            fclose(f);
+        }
+    }
+    if (d)
+        closedir(d);
+    return up;
+}
+
 static void read_props(SxApp *app, DBusMessage *r, TrayItem *t, int icon_px)
 {
     DBusMessageIter it, dict, entry, var;
@@ -210,7 +233,7 @@ static void read_props(SxApp *app, DBusMessage *r, TrayItem *t, int icon_px)
         for (int i = 0; i < 3 && !o; i++)   /* the one you chose for the program, where it says who it is */
             o = sx_icon_load_chosen(app, names[i], icon_px);
         for (int i = 0; i < 3 && !o; i++)
-            o = sx_icon_load_ours(app, tries[i], icon_px);
+            o = sx_icon_load_ours(app, !strcasecmp(tries[i], "torguard") && !tunnel_up() ? "torguard-off" : tries[i], icon_px);
         if (o) {                            /* instead of the pixels it sent */
             sx_image_free(t->img);
             t->img = o;

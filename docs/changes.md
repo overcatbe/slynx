@@ -3,6 +3,24 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.5.2
+
+### New
+
+- Icons for Betterbird & Torguard, Torguard's in the tray is dim while there is no VPN (random_guy).
+- slynx-wm: maximised windows without their title bar: slynxsys → Appearance → Screen, Hide title bar when maximised, off by default (SCerovec).
+
+### Fixed
+
+- slynxnote: tray icons of Qt5 programs that use the old tray way are shown again, their notifications sit beside the icon (random_guy).
+- slynxsys → Appearance → Screen: a monitor plugged in or pulled out while the page is open shows up there by itself (emidevices). Revert puts moved monitors back.
+- Handbook: the llama.cpp patches & the keyring's PAM lines with the package's paths (SCerovec).
+
+### Tested with
+
+- Monitors: virtual ones only.
+- AI servers: nothing changed there, the versions are those of 0.5.1.
+
 ## 0.5.1
 
 ### New

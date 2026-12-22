@@ -364,10 +364,8 @@ static void dock(Window icon)
     int (*old)(Display *, XErrorEvent *) = XSetErrorHandler(trap);
     FAILED = 0;
     XWindowAttributes wa;
-    /* a tray icon is a small window of the program's own, never an override-redirect one: that is
-     * a menu, a tooltip, or slynxlock's lock (security review: any id sent here was taken in,
-     * the lock window too, out of sight) */
-    if (!XGetWindowAttributes(dpy, icon, &wa) || wa.override_redirect) {
+    /* whoever asks gets a place, override-redirect windows too: Qt5's icon is one */
+    if (!XGetWindowAttributes(dpy, icon, &wa)) {
         XSetErrorHandler(old);
         return;
     }

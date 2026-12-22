@@ -64,10 +64,10 @@ Reset empties the table. Fish defaults sets the values of Fish Audio: Temperatur
 llama.cpp runs S2 Pro with fixed values: the settings from Temperature to Window & Fine detail have no effect. slynx includes two patches for that. In the folder of llama.cpp:
 
 cmd: git apply --check file | test whether a patch fits
-cmd: git apply /usr/local/share/slynx/llama/common.patch | settings from the request, for all models
-cmd: git apply /usr/local/share/slynx/llama/s2-pro.patch | S2 Pro uses them
+cmd: git apply /usr/share/slynx/llama/common.patch | settings from the request, for all models
+cmd: git apply /usr/share/slynx/llama/s2-pro.patch | S2 Pro uses them
 
-Installed from a package they are in /usr/share/slynx/llama. Then build llama.cpp, select this llama-server under [AI, Voice > page:ai/voice]. Each patch names the llama.cpp version it was made for: git checkout that version before the patches. The tested one is under [AI → Check > page:ai/check], Tested versions.
+Built from source they are in /usr/local/share/slynx/llama. Then build llama.cpp, select this llama-server under [AI, Voice > page:ai/voice]. Each patch names the llama.cpp version it was made for: git checkout that version before the patches. The tested one is under [AI → Check > page:ai/check], Tested versions.
 
 == Licence
 

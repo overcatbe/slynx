@@ -12,11 +12,11 @@ Off until it is activated. Activate slynx keyring asks for the login password. I
 
 The keyring opens with the login password. For this a PAM module is set up, which needs the root password once. Without it, slynx-keyring asks for the password once per login; Open at login sets it up later. Changing the login password with passwd updates the keyring.
 
-On Slackware, Arch, Debian & their relatives the button does this. On Fedora authselect would undo it: create a profile with authselect create-profile slynx -b local, add the lines below to system-auth & password-auth in /etc/authselect/custom/slynx, then run authselect select custom/slynx. The path depends on the prefix slynx was built with.
+On Slackware, Arch, Debian & their relatives the button does this. On Fedora authselect would undo it: create a profile with authselect create-profile slynx -b local, add the lines below to system-auth & password-auth in /etc/authselect/custom/slynx, then run authselect select custom/slynx. Built from source the path starts with /usr/local.
 
-cmd: -auth optional /usr/local/lib64/security/pam_slynx_keyring.so | right before auth … pam_unix.so
-cmd: -password optional /usr/local/lib64/security/pam_slynx_keyring.so | right before password … pam_unix.so
-cmd: -session optional /usr/local/lib64/security/pam_slynx_keyring.so | at the end
+cmd: -auth optional /usr/lib64/security/pam_slynx_keyring.so | right before auth … pam_unix.so
+cmd: -password optional /usr/lib64/security/pam_slynx_keyring.so | right before password … pam_unix.so
+cmd: -session optional /usr/lib64/security/pam_slynx_keyring.so | at the end
 
 == Stored passwords
 

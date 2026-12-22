@@ -2159,6 +2159,7 @@ static void build_saved(SysForm *f)
 void screen_build(SysForm *f);
 int screen_changed(void);
 int screen_apply(SxApp *app, char *msg, int len);
+void screen_revert(SxApp *app);
 
 /* Apply: the theme (fonts and all), and a changed screen */
 static int apply(SysForm *f, char *msg, int len)
@@ -2210,6 +2211,17 @@ static void on_snap(SxWidget *w, void *data)
                                                        : _("Couldn't write ~/.config/slynx/touch."));
 }
 
+/* maximised windows without their title bar: slynx-wm's own setting, saved at once */
+static SxWidget *MAX_BARE;
+
+static void on_max_bare(SxWidget *w, void *data)
+{
+    (void) data;
+    sx_setting_put("wm", "max-hide-title", sx_check_get(MAX_BARE) ? "on" : "off");
+    sys_status(wm_save_now(w->win->app) ? _("Saved: the window manager changes now.")
+                                         : _("Couldn't write ~/.config/slynx/wm."));
+}
+
 /* ---- the frame rate limit: slynx-wm hands each window a budget, slynxcap (an Xorg module) holds
  * its frames back to it before they're drawn. The WM's own settings, saved at once; off unless
  * switched on ---- */
@@ -2251,6 +2263,9 @@ static void build_screen(SysForm *f)
                          sx_setting_bool("touch", "snap", 0));
     sx_widget_on_change(SNAP, on_snap, NULL);
     form_line_left(f, &SNAP, 1);
+    MAX_BARE = sx_toggle_new(win, _("Hide title bar when maximised"), sx_setting_bool("wm", "max-hide-title", 0));
+    sx_widget_on_change(MAX_BARE, on_max_bare, NULL);
+    form_line_left(f, &MAX_BARE, 1);
     form_heading(f, N_("Fullscreen"));
     FS_DIRECT = sx_toggle_new(win, _("Bypass compositor in fullscreen"),
                               sx_setting_bool("wm", "fullscreen-direct", sx_theme_bool("fullscreen-direct", 1)));
@@ -2641,6 +2656,7 @@ static void load(SysForm *f)
     form_theme_refresh(f);
     show_name();
     workspaces_revert();                /* the templates as saved */
+    screen_revert(form_window(f)->app); /* the screens as they are */
     form_show_group(f, G_DATES, languages_differ());   /* the dates' choice: only when it matters */
     form_show_tab(f, TAB);
     if (TAB == TAB_WORKSPACES)

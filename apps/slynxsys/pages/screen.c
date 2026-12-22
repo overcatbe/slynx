@@ -55,12 +55,15 @@ static struct {
     int fake;                       /* made-up screens (SLYNXSYS_FAKE_SCREENS): only say what it'd do */
     int sel;                        /* the screen picked in the picture */
     SxWidget *pic;
+    char shown[1600];               /* what X said when the page was built (screens_now) */
+    int rr_event, look;             /* RandR's first event; the timer that looks again (0: none) */
 } S;
 
 #define G_OUT 40                    /* the picked screen's settings: form group G_OUT + its index */
 static const char *const ROT_XR[4] = { "normal", "left", "inverted", "right" };
 
 /* a screen's size on the desktop: its mode, turned when it's on its side */
+int screen_changed(void);
 static void out_size(const Out *u, int wanted, int *w, int *h)
 {
     int m = wanted ? u->want : u->cur, rot = wanted ? u->want_rot : u->rot;
@@ -193,6 +196,70 @@ static void read_screens(Display *d)
         XRRFreeOutputInfo(o);
     }
     XRRFreeScreenResources(r);
+}
+
+/* every connected screen, its place, mode and rotation, in one line: to see whether the page is still right */
+static void screens_now(Display *d, char *out, size_t n)
+{
+    size_t l = 0;
+    out[0] = 0;
+    XRRScreenResources *r = XRRGetScreenResourcesCurrent(d, DefaultRootWindow(d));
+    if (!r)
+        return;
+    l += (size_t) snprintf(out, n, "%lx", XRRGetOutputPrimary(d, DefaultRootWindow(d)));
+    for (int i = 0; i < r->noutput && l < n; i++) {
+        XRROutputInfo *o = XRRGetOutputInfo(d, r, r->outputs[i]);
+        if (o && o->connection == RR_Connected) {
+            XRRCrtcInfo *c = o->crtc ? XRRGetCrtcInfo(d, r, o->crtc) : NULL;
+            l += (size_t) snprintf(out + l, n - l, " %.60s:%d:%lx:%d,%d:%d", o->name, o->nmode, c ? c->mode : 0,
+                                   c ? c->x : 0, c ? c->y : 0, c ? c->rotation : 0);
+            if (c)
+                XRRFreeCrtcInfo(c);
+        }
+        if (o)
+            XRRFreeOutputInfo(o);
+    }
+    XRRFreeScreenResources(r);
+}
+
+/* A screen plugged in or pulled out while the page is open (slynx-wm switches it on or off, plug.c): the
+ * page is built again with what there is now. Not while something isn't applied yet or "Keep these
+ * settings" is asked: it looks again every second until that's answered. */
+#define LOOK_MS 2000                /* after X's last word: slynx-wm sets a new one 1.5 s after it's plugged */
+static void look_again(SxApp *app, void *data)
+{
+    (void) data;
+    char now[sizeof S.shown];
+    S.look = 0;
+    if (!S.form)
+        return;
+    screens_now(app->dpy, now, sizeof now);
+    if (!strcmp(now, S.shown))
+        return;
+    if (S.timer || screen_changed() || form_dirty(S.form)) {
+        S.look = sx_after(app, 1000, look_again, NULL);
+        return;
+    }
+    sys_again();
+}
+
+static void on_randr(SxApp *app, XEvent *ev, void *data)
+{
+    (void) data;
+    if (!S.form || S.fake || (ev->type != S.rr_event + RRScreenChangeNotify && ev->type != S.rr_event + RRNotify))
+        return;
+    if (S.look)
+        sx_after_cancel(app, S.look);
+    S.look = sx_after(app, LOOK_MS, look_again, NULL);
+}
+
+static void listen_randr(SxApp *app)
+{
+    int err;
+    if (S.rr_event || !XRRQueryExtension(app->dpy, &S.rr_event, &err))
+        return;
+    XRRSelectInput(app->dpy, app->root, RRScreenChangeNotifyMask | RROutputChangeNotifyMask);
+    app->on_other = on_randr;
 }
 
 /* one that's off has no place (X keeps it at 0,0, under the main one, where it can't be clicked): in the
@@ -606,6 +673,22 @@ int screen_changed(void)
     return 0;
 }
 
+/* Revert: what was picked goes, the page is built again with the screens as they are */
+void screen_revert(SxApp *app)
+{
+    if (S.timer || !screen_changed())
+        return;
+    for (int i = 0; i < S.n; i++) {
+        Out *u = &S.out[i];
+        u->want = u->cur, u->want_on = u->on, u->want_primary = u->primary;
+        u->want_x = u->x, u->want_y = u->y, u->want_rot = u->rot;
+    }
+    if (S.look)
+        sx_after_cancel(app, S.look);
+    S.shown[0] = 0;
+    S.look = sx_after(app, 1, look_again, NULL);    /* once the click is through: the page's own button */
+}
+
 /* Apply on the Screen tab: the new one now, and 15 seconds to say yes */
 int screen_apply(SxApp *app, char *msg, int len)
 {
@@ -663,6 +746,8 @@ void screen_build(SysForm *f)
         screen_gone(f, NULL);
     S.form = f;
     form_on_free(f, screen_gone, NULL);
+    listen_randr(win->app);
+    screens_now(win->app->dpy, S.shown, sizeof S.shown);
     read_screens(win->app->dpy);
     place_off();
     S.sel = 0;
