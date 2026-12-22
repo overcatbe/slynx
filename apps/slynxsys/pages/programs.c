@@ -223,21 +223,6 @@ static void nb_file(char *out, size_t n)
     sx_config_path("gtk-3.0/bookmarks", out, n);
 }
 
-static void nb_decode(const char *in, char *out, size_t n)
-{
-    size_t o = 0;
-    for (const char *p = in; *p && o + 1 < n; p++) {
-        unsigned v;
-        if (*p == '%' && isxdigit((unsigned char) p[1]) && isxdigit((unsigned char) p[2]) && sscanf(p + 1, "%2x", &v) == 1 && v) {
-            out[o++] = (char) v;
-            p += 2;
-        } else {
-            out[o++] = *p;
-        }
-    }
-    out[o] = 0;
-}
-
 static void nb_read(void)
 {
     char fn[1024], line[1200];
@@ -259,7 +244,7 @@ static void nb_read(void)
             char *sp = strchr(uri, ' ');
             if (sp)
                 *sp++ = 0;
-            nb_decode(uri, plain, sizeof plain);
+            sx_pct_decode(uri, plain, sizeof plain);
             snprintf(shown[k][i], sizeof shown[k][i], "%s\t%s", sp && *sp ? sp : "", plain);
             rows[k][i] = shown[k][i];
         }

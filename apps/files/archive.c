@@ -67,13 +67,6 @@ static void stem(const char *path, char *out, size_t n)
         snprintf(out, n, "extracted");
 }
 
-/* the name after the last / */
-static const char *base_of(const char *path)
-{
-    const char *b = strrchr(path, '/');
-    return b && b[1] ? b + 1 : path;
-}
-
 static void dir_of(const char *path, char *out, size_t n)
 {
     snprintf(out, n, "%s", path);
@@ -253,7 +246,7 @@ static void start_unpack(Unpack *u)
     if (left) {
         char what[300];
         if (left == 1)
-            snprintf(what, sizeof what, _("Extracting %s"), base_of(u->paths[first]));
+            snprintf(what, sizeof what, _("Extracting %s"), sx_base_name(u->paths[first]));
         else
             snprintf(what, sizeof what, _("Extracting %d archives"), left);
         ops_start_fn(what, unpack_job, u);      /* the child has its own copy of all of it */
@@ -307,10 +300,10 @@ static void ask_password(Unpack *u, int i, int wrong)
     char t[NAME_MAX + 200];
     if (wrong)
         /* TRANSLATORS: %s is the archive's file name */
-        snprintf(t, sizeof t, _("That password is wrong for %s. Try again:"), base_of(u->paths[i]));
+        snprintf(t, sizeof t, _("That password is wrong for %s. Try again:"), sx_base_name(u->paths[i]));
     else
         /* TRANSLATORS: %s is the archive's file name */
-        snprintf(t, sizeof t, _("%s is encrypted.\nEnter its password:"), base_of(u->paths[i]));
+        snprintf(t, sizeof t, _("%s is encrypted.\nEnter its password:"), sx_base_name(u->paths[i]));
     static const char *const B[] = { N_("Cancel"), N_("Extract") };
     SxAskOpts o = { .value = "", .select_to = -1, .secret = 1 };
     SxWindow *parent = files_window();
@@ -332,7 +325,7 @@ static void ask_next(Unpack *u, int i)
             char t[NAME_MAX + 300];
             /* TRANSLATORS: %s is the archive's file name (a 7z or rar with a password) */
             snprintf(t, sizeof t, _("%s is encrypted, and millerSX opens only encrypted zip files. Open it with "
-                                    "7-Zip or another archive program (Open with…)."), base_of(u->paths[i]));
+                                    "7-Zip or another archive program (Open with…)."), sx_base_name(u->paths[i]));
             static const char *const B[] = { N_("Close") };
             SxWindow *parent = files_window();
             sx_ask(parent->app, parent, _("Can't open it"), t, B, 1, NULL, NULL);
@@ -644,7 +637,7 @@ static int cw_check(Cw *c)
         ok = 0;
     } else if (lstat(full, &st) == 0) {
         /* TRANSLATORS: %s is the archive's file name, e.g. photos.zip */
-        snprintf(h, sizeof h, _("%s is there already: another name?"), base_of(full));
+        snprintf(h, sizeof h, _("%s is there already: another name?"), sx_base_name(full));
         ok = 0;
     } else if ((*pw || *rep) && !zip) {
         snprintf(h, sizeof h, "%s", _("Only zip archives get a password here (clear the fields, or pick zip)."));
@@ -751,7 +744,7 @@ static void cw_go(Cw *c)
     }
     LAST_FORMAT = p->format, LAST_LEVEL = p->level, LAST_ENC = p->enc;
     char what[NAME_MAX + 32];
-    snprintf(what, sizeof what, _("Packing %s"), base_of(p->out));
+    snprintf(what, sizeof what, _("Packing %s"), sx_base_name(p->out));
     ops_start_fn(what, pack_job, p);    /* the child has its own copy of all of it */
     explicit_bzero(p->password, sizeof p->password);
     free(p);
@@ -853,7 +846,7 @@ void arc_compress(char **paths, int n)
     if (n == 1) {
         stem(paths[0], name, sizeof name);
         /* TRANSLATORS: Compress window: Pack "photos" into an archive: */
-        snprintf(t, sizeof t, _("Pack \"%s\" into an archive:"), base_of(paths[0]));
+        snprintf(t, sizeof t, _("Pack \"%s\" into an archive:"), sx_base_name(paths[0]));
     } else {
         snprintf(name, sizeof name, "archive");
         snprintf(t, sizeof t, ngettext("Pack these %d into an archive:", "Pack these %d into an archive:",

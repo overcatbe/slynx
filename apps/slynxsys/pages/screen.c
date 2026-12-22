@@ -39,6 +39,7 @@ typedef struct {
     const char *label_ptr[MAX_MODES];
     int cur, want;                  /* the mode now, the mode chosen */
     int on, want_on, primary, want_primary;
+    int own;                        /* its own (preferred) mode, as an index */
     int x, y, want_x, want_y;       /* where it is on the desktop (pixels) */
     int rot, want_rot;              /* 0 normal, 1 left, 2 upside down, 3 right */
     SxWidget *dd, *on_w, *primary_w, *rot_w[4];
@@ -183,13 +184,45 @@ static void read_screens(Display *d)
             u->label_ptr[j] = u->labels[j];
             if (m->id == cur)
                 u->cur = j;
+            if (k < o->npreferred && !u->own)
+                u->own = j;
         }
         if (u->cur < 0)
-            u->cur = 0;
+            u->cur = u->own;
         u->want = u->cur;
         XRRFreeOutputInfo(o);
     }
     XRRFreeScreenResources(r);
+}
+
+/* one that's off has no place (X keeps it at 0,0, under the main one, where it can't be clicked): in the
+ * picture it goes right of those that are on, where it's seen, picked, and switched on */
+static int right_edge(const Out *skip)
+{
+    int right = 0;
+    for (int i = 0; i < S.n; i++) {
+        const Out *o = &S.out[i];
+        unsigned w_px = 0, h_px = 0;
+        if (o == skip || !o->want_on || sscanf(o->modes[o->want], "%ux%u", &w_px, &h_px) != 2)
+            continue;
+        if (o->want_rot & 1)
+            w_px = h_px;                /* turned on its side */
+        if (o->want_x + (int) w_px > right)
+            right = o->want_x + (int) w_px;
+    }
+    return right;
+}
+
+static void place_off(void)
+{
+    for (int i = 0; i < S.n; i++) {
+        Out *u = &S.out[i];
+        if (u->on)
+            continue;
+        u->x = u->want_x = right_edge(u);
+        u->y = u->want_y = 0;
+        u->cur = u->want = u->own;
+    }
 }
 
 /* ---- the controls ---- */
@@ -209,6 +242,12 @@ static void on_on(SxWidget *w, void *data)
 {
     Out *u = data;
     u->want_on = sx_check_get(w);
+    if (u->want_on && !u->on) {         /* one that was off: its own mode, to the right of those that are on */
+        u->want = u->own;
+        u->want_x = right_edge(u), u->want_y = 0;
+        if (u->dd)
+            sx_dropdown_set(u->dd, u->want);
+    }
     if (S.pic)
         sx_widget_redraw(S.pic);
     form_show_apply(S.form, 1);     /* the screens changed: Apply / Revert, only now */
@@ -625,6 +664,7 @@ void screen_build(SysForm *f)
     S.form = f;
     form_on_free(f, screen_gone, NULL);
     read_screens(win->app->dpy);
+    place_off();
     S.sel = 0;
     for (int i = 0; i < S.n; i++)
         if (S.out[i].primary)
@@ -674,6 +714,6 @@ void screen_build(SysForm *f)
     /* √2: the A-paper ratio, for those who like it (lib/theme.c reads any factor) */
     static const char *const SCALES[] = { "auto", "1", "1.25", "1.41421", "1.5", "1.75", "2" },
                              *const SCALE_NAMES[] = { N_("Auto"), N_("1×"), N_("1.25×"), N_("√2×"), N_("1.5×"), N_("1.75×"), N_("2×") };
-    form_theme_dropdown(f, N_("Scale"), "scale", SCALES, SCALE_NAMES, 7);
+    form_setting_dropdown(f, N_("Scale"), "display", "scale", SCALES, SCALE_NAMES, 7, "auto");   /* the screen's, not the theme's */
     form_text(f, N_("Auto takes the screen's Xft.dpi (96 = 1×)."));
 }

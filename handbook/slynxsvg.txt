@@ -1,8 +1,7 @@
 name: slynxsvg
 what: the icon editor
 
-Editor for simple SVG drawings, such as icons or logos: shapes made of points, straight lines & Bézier
-curves, filled, outlined or both. No text, no layers. Drawn in the colours of the theme.
+Editor for simple SVG drawings, such as icons or logos: shapes made of points, straight lines & Bézier curves, filled, outlined or both. No text, no layers. Drawn in the colours of the theme.
 
 == Start
 
@@ -38,10 +37,6 @@ New, Open, a dropped file & closing ask if there are unsaved changes. The line a
 
 == SVG support
 
-Read: path, rect, circle, ellipse, line, polyline, polygon, with their transforms. Text, pictures, copies of
-shapes (use), masks, effects, patterns, animations can't be drawn. Written: one path per shape, in the colours of
-the theme.
+Read: path, rect, circle, ellipse, line, polyline, polygon, with their transforms. Text, pictures, copies of shapes (use), masks, effects, patterns, animations can't be drawn. Written: one path per shape, in the colours of the theme.
 
-Before the first save over a file that contains such elements or colours of its own, slynxsvg lists what would be
-lost: Cancel, Save as…, Save anyway. Save as… asks before it replaces an existing file. Compressed files (.svgz)
-aren't opened.
+Before the first save over a file that contains such elements or colours of its own, slynxsvg lists what would be lost: Cancel, Save as…, Save anyway. Save as… asks before it replaces an existing file. Compressed files (.svgz) aren't opened.

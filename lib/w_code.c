@@ -951,15 +951,6 @@ static int state_at(Code *c, int l)
  * Terminal page (~/.config/slynx/terminal: code = on), the terminal theme's: its background and text,
  * keywords blue, types cyan, strings green, comments its quiet bright black, numbers yellow, the
  * preprocessor and tags magenta. 1: the terminal's (kc filled, by kind) */
-static XftColor rgb_color(SxApp *a, uint32_t c)
-{
-    XRenderColor rc = { (unsigned short) ((c >> 16 & 0xff) * 257), (unsigned short) ((c >> 8 & 0xff) * 257),
-                        (unsigned short) ((c & 0xff) * 257), 0xffff };
-    XftColor x;
-    XftColorAllocValue(a->dpy, a->visual, a->cmap, &rc, &x);     /* true colour: nothing to free */
-    return x;
-}
-
 static int code_palette(SxApp *a, SxTheme *t, XftColor kc[8], int diff, int *has_sel)
 {
     *has_sel = 0;
@@ -969,8 +960,8 @@ static int code_palette(SxApp *a, SxTheme *t, XftColor kc[8], int diff, int *has
         return 0;
     SxTermColors tc;
     sx_term_colors(&tc);
-    t->sidebar = rgb_color(a, tc.bg);
-    t->fg = rgb_color(a, tc.fg);
+    t->sidebar = sx_color_rgb(a, tc.bg);
+    t->fg = sx_color_rgb(a, tc.fg);
     /* quiet things (comments, line numbers): its bright black, unless that's (nearly) the background
      * (Solarized's is): then between text and background, quiet but readable */
     char q[8], b[8];
@@ -982,15 +973,15 @@ static int code_palette(SxApp *a, SxTheme *t, XftColor kc[8], int diff, int *has
             m |= (((tc.fg >> sh & 0xff) * 55 + (tc.bg >> sh & 0xff) * 45) / 100) << sh;
         tc.color[8] = m;
     }
-    t->dim = rgb_color(a, tc.color[8]);
+    t->dim = sx_color_rgb(a, tc.color[8]);
     *has_sel = tc.has_sel;                  /* the accent is its selection then */
-    t->accent = rgb_color(a, tc.has_sel ? tc.sel : tc.color[4]);
-    t->focus = rgb_color(a, tc.color[6]);
+    t->accent = sx_color_rgb(a, tc.has_sel ? tc.sel : tc.color[4]);
+    t->focus = sx_color_rgb(a, tc.color[6]);
     static const int SLOT[8] = { -1, 4, 6, 2, 8, 3, 5, 5 };     /* by T_TEXT … T_TAG */
     static const int SLOT_DIFF[8] = { -1, 4, 6, 2, 8, 1, 5, 5 };   /* a diff: "-" lines (T_NUMBER) red */
     const int *slot = diff ? SLOT_DIFF : SLOT;
     for (int k = 0; k < 8; k++)
-        kc[k] = slot[k] < 0 ? t->fg : rgb_color(a, tc.color[slot[k]]);
+        kc[k] = slot[k] < 0 ? t->fg : sx_color_rgb(a, tc.color[slot[k]]);
     return 1;
 }
 

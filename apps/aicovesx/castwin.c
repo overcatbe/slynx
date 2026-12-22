@@ -5,6 +5,7 @@
  * the people whose name comes up in the chapter, worked out each time.
  * Beside the Writing window, always for the chapter open there; a tick is saved at once. */
 #define _GNU_SOURCE
+#include "buf.h"
 #include "castwin.h"
 #include <X11/Xatom.h>
 #include <X11/Xutil.h>
@@ -71,24 +72,12 @@ static void clicked(SxWidget *w, void *d)       /* ticked or not */
     save();
 }
 
-static int line_in(const char *lines, const char *what)
-{
-    size_t k = strlen(what);
-    for (const char *l = lines; l && *l;) {
-        size_t n = strcspn(l, "\n");
-        if (n == k && !strncmp(l, what, k))
-            return 1;
-        l += n + (l[n] == '\n');
-    }
-    return 0;
-}
-
 static void by_names(SxWidget *w, void *d)
 {
     (void) w, (void) d;
     C.answer("", C.data);
     for (int i = 0; i < C.n; i++)
-        C.on[i] = (unsigned char) line_in(C.named, C.people[i]);
+        C.on[i] = (unsigned char) text_line_in(C.named, C.people[i]);
     fill(sx_list_get(C.list));
     about(1);
 }
@@ -237,7 +226,7 @@ void cast_show(const char *title, const char *people, const char *picked, const 
         size_t k = strcspn(s, "\n");
         if (!(C.people[C.n] = strndup(s, k)))
             break;
-        C.on[C.n] = (unsigned char) line_in(picked, C.people[C.n]);
+        C.on[C.n] = (unsigned char) text_line_in(picked, C.people[C.n]);
         C.n++;
         s += k + 1;
     }

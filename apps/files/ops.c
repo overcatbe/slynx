@@ -19,7 +19,6 @@
 #define _GNU_SOURCE
 #include "ops.h"
 #include "files.h"
-#include <ctype.h>
 #include <errno.h>
 #include <pwd.h>
 #include <stdarg.h>
@@ -30,7 +29,6 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
-#include <time.h>
 #include <unistd.h>
 #include <X11/Xutil.h>
 #include <X11/keysym.h>
@@ -100,12 +98,6 @@ static void message(const char *fmt, const char *a1, const char *a2)
     char m[PATH_MAX * 2 + 200];
     snprintf(m, sizeof m, fmt, a1 ? a1 : "", a2 ? a2 : "");
     files_message(m);
-}
-
-static const char *base_of(const char *p)
-{
-    const char *b = strrchr(p, '/');
-    return b && b[1] ? b + 1 : p;
 }
 
 /* dir + name; 0 when it doesn't fit: a cut path is another place, never copied or moved to */
@@ -331,7 +323,7 @@ static void job_done(SxApp *app, void *data)
         int len = snprintf(list, sizeof list, _("%s: these didn't work (%s):\n"),
                            j->what, j->why ? j->why : _("no permission, or the disk is full?"));
         for (int i = 0; i < j->n_fails && i < 20 && len < (int) sizeof list - 300; i++)
-            len += snprintf(list + len, sizeof list - (size_t) len, "\n%s", base_of(j->fails[i]));   /* its name */
+            len += snprintf(list + len, sizeof list - (size_t) len, "\n%s", sx_base_name(j->fails[i]));   /* its name */
         if (j->n_fails > 20)
             snprintf(list + len, sizeof list - (size_t) len, _("\n… and %d more"), j->n_fails - 20);
         static const char *const B[] = { N_("Close") };
@@ -668,30 +660,30 @@ static void do_paste(Paste *p)
     for (int i = 0; i < p->n; i++) {
         const char *src = p->src[i];
         char to[PATH_MAX];
-        if (!join(to, sizeof to, p->dest, base_of(src))) {
-            message(_("\"%s\" makes a path too long there."), base_of(src), NULL);
+        if (!join(to, sizeof to, p->dest, sx_base_name(src))) {
+            message(_("\"%s\" makes a path too long there."), sx_base_name(src), NULL);
             continue;
         }
         /* into itself or onto itself: refused */
         size_t sl = strlen(src);
         if (!strcmp(src, to) && !p->cut) {
-            free_name(to, sizeof to, p->dest, base_of(src));   /* a copy beside it */
+            free_name(to, sizeof to, p->dest, sx_base_name(src));   /* a copy beside it */
         } else if (!strcmp(src, to)) {
             continue;                   /* cut and pasted where it is: nothing to do */
         } else if (!strncmp(p->dest, src, sl) && (p->dest[sl] == '/' || !p->dest[sl])) {
-            message(_("%s can't go into itself."), base_of(src), NULL);
+            message(_("%s can't go into itself."), sx_base_name(src), NULL);
             continue;
         }
         int exists = ops_taken(to), how = p->how && p->how[i] >= 0 ? p->how[i] : REPLACE;
         if (exists && how == SKIP)
             continue;
         if (exists && how == KEEP_BOTH)
-            free_name(to, sizeof to, p->dest, base_of(src)), exists = 0;
+            free_name(to, sizeof to, p->dest, sx_base_name(src)), exists = 0;
         if (in_steps(steps, ns, to)) {      /* both stay, whatever was said about the one that's there */
             char base[PATH_MAX];
             int k = 2;
             for (exists = 0; k < 10000; k++) {
-                number_name(base, sizeof base, base_of(src), k);
+                number_name(base, sizeof base, sx_base_name(src), k);
                 if (!join(to, sizeof to, p->dest, base))
                     *to = 0;
                 if (!*to || (!ops_taken(to) && !in_steps(steps, ns, to)))
@@ -701,7 +693,7 @@ static void do_paste(Paste *p)
                 *to = 0;
         }
         if (!*to) {                         /* no free name fits: this one stays where it is */
-            message(_("\"%s\" makes a path too long there."), base_of(src), NULL);
+            message(_("\"%s\" makes a path too long there."), sx_base_name(src), NULL);
             continue;
         }
         struct stat st;
@@ -727,7 +719,7 @@ static void do_paste(Paste *p)
                 steps[ns].dst_was = exists;
             steps[ns++].argv = argv_of("mv", "-f", "-T", "--", src, to, NULL);
         }
-        snprintf(last, sizeof last, "%.*s", (int) sizeof last - 1, base_of(to));   /* shown */
+        snprintf(last, sizeof last, "%.*s", (int) sizeof last - 1, sx_base_name(to));   /* shown */
         count++;
     }
     if (ns) {
@@ -766,7 +758,7 @@ static void next_clash(Paste *p)
     for (; p->at < p->n; p->at++) {
         const char *src = p->src[p->at];
         char to[PATH_MAX];
-        if (!join(to, sizeof to, p->dest, base_of(src)) || !strcmp(to, src) || !ops_taken(to))
+        if (!join(to, sizeof to, p->dest, sx_base_name(src)) || !strcmp(to, src) || !ops_taken(to))
             continue;
         if (p->all >= 0) {
             p->how[p->at] = p->all;
@@ -775,7 +767,7 @@ static void next_clash(Paste *p)
         int left = 0;                   /* clashes after this one: the tick box only then */
         for (int k = p->at + 1; k < p->n; k++) {
             char t2[PATH_MAX];
-            left += join(t2, sizeof t2, p->dest, base_of(p->src[k])) && strcmp(t2, p->src[k]) && ops_taken(t2);
+            left += join(t2, sizeof t2, p->dest, sx_base_name(p->src[k])) && strcmp(t2, p->src[k]) && ops_taken(t2);
         }
         struct stat a, b;
         int merge = stat(src, &a) == 0 && stat(to, &b) == 0 && S_ISDIR(a.st_mode) && S_ISDIR(b.st_mode);
@@ -783,7 +775,7 @@ static void next_clash(Paste *p)
         snprintf(q, sizeof q, merge ? _("The folder \u201c%s\u201d is already here. Merge them (what's in both is replaced), "
                                       "skip it, or keep both?")
                                     : _("\u201c%s\u201d is already here. Replace it, skip it, or keep both?"),
-                 base_of(src));
+                 sx_base_name(src));
         /* Enter: Keep both, the one that loses nothing */
         static const char *const BF[] = { N_("Cancel"), N_("Replace"), N_("Skip"), N_("Keep both") },
                                  *const BM[] = { N_("Cancel"), N_("Merge"), N_("Skip"), N_("Keep both") };
@@ -913,12 +905,12 @@ void ops_link_into(char *const *paths, int n, const char *dest)
     int ns = 0;
     for (int i = 0; i < n; i++) {
         char to[PATH_MAX];
-        if (!join(to, sizeof to, dest, base_of(paths[i]))) {
-            message(_("\"%s\" makes a path too long there."), base_of(paths[i]), NULL);
+        if (!join(to, sizeof to, dest, sx_base_name(paths[i]))) {
+            message(_("\"%s\" makes a path too long there."), sx_base_name(paths[i]), NULL);
             continue;
         }
         if (ops_taken(to))
-            free_name(to, sizeof to, dest, base_of(paths[i]));
+            free_name(to, sizeof to, dest, sx_base_name(paths[i]));
         if (!*to)
             continue;
         steps[ns++].argv = argv_of("ln", "-s", "--", paths[i], to, NULL);
@@ -945,7 +937,7 @@ static void delete_answer(int button, const char *text, void *data)
         Step *s = calloc(1, sizeof *s);
         s[0].argv = argv_of("rm", "-rf", "--", path, NULL);
         char what[300];
-        snprintf(what, sizeof what, _("Deleting %.200s"), base_of(path));
+        snprintf(what, sizeof what, _("Deleting %.200s"), sx_base_name(path));
         start_job(what, s, 1);
         free_steps(s, 1);
     }
@@ -973,7 +965,7 @@ static void delete_many_answer(int button, const char *text, void *data)
 static void rename_answer(int button, const char *text, void *data)
 {
     char *path = data;
-    if (button == 1 && *text && strcmp(text, base_of(path))) {
+    if (button == 1 && *text && strcmp(text, sx_base_name(path))) {
         char dir[PATH_MAX], to[PATH_MAX];
         snprintf(dir, sizeof dir, "%s", path);
         char *s = strrchr(dir, '/');
@@ -1095,7 +1087,7 @@ int ops_key(KeySym ks, unsigned state)
         sx_clip_set_files(A, (const char *const *) v, n, cut);
         char what[64];
         snprintf(what, sizeof what, _("%d items"), n);
-        message(cut ? _("Cut %s: paste it where it should go.") : _("Copied %s."), n > 1 ? what : base_of(v[0]), NULL);
+        message(cut ? _("Cut %s: paste it where it should go.") : _("Copied %s."), n > 1 ? what : sx_base_name(v[0]), NULL);
         files_free_paths(v, n);
         return 1;
     }
@@ -1142,16 +1134,16 @@ int ops_key(KeySym ks, unsigned state)
             return 1;
         if (shift) {
             char q[PATH_MAX + 100];
-            snprintf(q, sizeof q, _("Delete \"%s\" for good? It doesn't go to the trash."), base_of(p));
+            snprintf(q, sizeof q, _("Delete \"%s\" for good? It doesn't go to the trash."), sx_base_name(p));
             static const char *const B[] = { N_("Cancel"), N_("Delete") };
             ask_full(_("Delete permanently"), q, NULL, 0, B, 2, delete_answer, strdup(p), 1);
         } else if (to_trash(p) == 0) {
-            message(_("%s is in the trash."), base_of(p), NULL);
+            message(_("%s is in the trash."), sx_base_name(p), NULL);
             files_reload_all();
             trash_net_look();
         } else {                        /* no trash there (a stick, a share): for good, after asking */
             char q[PATH_MAX + 200];
-            snprintf(q, sizeof q, _("\"%s\" can't go to the trash (%s). Delete it permanently instead?"), base_of(p),
+            snprintf(q, sizeof q, _("\"%s\" can't go to the trash (%s). Delete it permanently instead?"), sx_base_name(p),
                      strerror(errno));
             static const char *const B[] = { N_("Cancel"), N_("Delete permanently") };
             ask_full(_("Can't go to the trash"), q, NULL, 0, B, 2, delete_answer, strdup(p), 1);
@@ -1169,7 +1161,7 @@ int ops_key(KeySym ks, unsigned state)
         files_selected_path(p, sizeof p);
         static const char *const B[] = { N_("Cancel"), N_("Rename") };
         /* the name without its ending selected (photo of photo.jpg); a folder's whole name */
-        const char *b = base_of(p), *dot = strrchr(b, '.');
+        const char *b = sx_base_name(p), *dot = strrchr(b, '.');
         int upto = !files_selected_is_dir() && dot && dot != b ? (int) (dot - b) : -1;
         ask(_("Rename"), _("New name:"), b, upto, B, 2, rename_answer, strdup(p));
         return 1;

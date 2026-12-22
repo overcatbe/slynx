@@ -2,13 +2,11 @@ name: slynxsys, Appearance
 what: themes, fonts, screens, language
 settings: page:desktop/appearance
 
-Themes, colours, icons are described under [Themes > doc:themes], Workspaces under
-[slynx-wm > doc:slynx-wm], Touch under [slynxhandle > doc:slynxhandle].
+Themes, colours, icons are described under [Themes > doc:themes], Workspaces under [slynx-wm > doc:slynx-wm], Touch under [slynxhandle > doc:slynxhandle].
 
 == Fonts
 
-Fonts for slynx's programs, in every desktop. In a slynx session GTK & Qt programs get them too, through fontconfig, Xft,
-their own settings. They belong to the user, not to the theme. pt sizes grow with the scale, px sizes don't.
+Fonts for slynx's programs, in every desktop. In a slynx session GTK & Qt programs get them too, through fontconfig, Xft, their own settings. They belong to the user, not to the theme. pt sizes grow with the scale, px sizes don't.
 
 set: Normal | any installed font | sans-serif, 11 pt
 set: Headings | any installed font | sans-serif, 14 pt, bold
@@ -19,15 +17,15 @@ set: Subpixel order | None, RGB, BGR, Vertical RGB, Vertical BGR | None
 
 == Screen
 
-The screens as a picture: click selects one, dragging changes its position. After Apply the change has to be
-confirmed with Keep these settings, otherwise it is undone after 15 seconds. Until then Apply waits; leaving the page
-undoes it at once. It is restored at every login.
+The screens as a picture: click selects one, dragging changes its position. After Apply the change has to be confirmed with Keep these settings, otherwise it is undone after 15 seconds. Until then Apply waits; leaving the page undoes it at once. It is restored at every login.
+
+A monitor plugged in later is set as it was kept here; an unknown one gets its own size, right of the others. One kept off stays off. A monitor pulled out is switched off, except the last one. An open Screen page shows the change once it is opened again.
 
 set: On | each screen | on
 set: Main screen | shows slynxbar | the one X reports
 set: Mode | resolution & refresh rate | the current one
 set: Rotation | Normal, Left, Upside down, Right | Normal
-set: Scale | Auto (from Xft.dpi, 96 is 1×), 1×, 1.25×, √2×, 1.5×, 1.75×, 2× | Auto
+set: Scale | Auto (from Xft.dpi, 96 is 1×), 1×, 1.25×, √2×, 1.5×, 1.75×, 2×; the screen's, not part of the theme | Auto
 
 Edge snapping, full screen, the frame rate limit: see [slynx-wm > doc:slynx-wm].
 
@@ -42,21 +40,19 @@ Tap: click. Swipe: scroll. Hold: context menu. Hold & move: drag.
 
 == Language & locale
 
-The locale sets the format of dates, numbers, paper, units, currency in all programs. The language of slynx can
-differ from it. Changes take effect at the next login.
+The locale sets the format of dates, numbers, paper, units, currency in all programs. The language of slynx can differ from it. Changes take effect at the next login.
 
 set: Locale | any installed locale | the system's
 set: slynx speaks | As the locale, or a language of slynx | As the locale, else English
 set: Dates | In the locale's language, In slynx's language; only if they differ | In the locale's language
 
-slynx comes in English, German, Greek, Spanish. More languages… downloads the fun languages from GitHub: Pirate, Pirate
-salty, Wizard, Wienerisch, LOLCAT, USS Enterprise. Import… takes a .po or .mo file. Both are checked with
-msgfmt before they are used.
+slynx comes in English, German, Greek, Spanish. More languages… downloads the fun languages from GitHub: Pirate, Pirate salty, Wizard, Wienerisch, LOLCAT, USS Enterprise. Import… takes a .po or .mo file. Both are checked with msgfmt before they are used.
 
 == Files
 
 file: ~/.config/slynx/theme | the theme in use
 file: ~/.config/slynx/screen | the screens
+file: ~/.config/slynx/display | the scale
 file: ~/.config/slynx/touch | touch
 file: ~/.config/slynx/language | language & locale
 file: ~/.local/share/slynx/locale/ | added languages

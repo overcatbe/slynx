@@ -86,7 +86,7 @@ static void push(double *h, double v)
     }
 }
 
-static void human(long long b, char *out, size_t n)
+void sys_bytes(long long b, char *out, size_t n)
 {
     if (b >= 1LL << 30)
         snprintf(out, n, "%.1f GB", (double) b / (1 << 30));
@@ -150,14 +150,14 @@ static void graphs_paint(SxWidget *w, SxCanvas *c)
             panel(c, a, x, y, pw, ph, "CPU", now, P.cpu, NULL, 100);
             break;
         case 1:
-            human(l->mem_total - l->mem_avail, b1, sizeof b1);
-            human(l->mem_total, b2, sizeof b2);
+            sys_bytes(l->mem_total - l->mem_avail, b1, sizeof b1);
+            sys_bytes(l->mem_total, b2, sizeof b2);
             snprintf(now, sizeof now, "%s of %s", b1, b2);
             panel(c, a, x, y, pw, ph, _("MEMORY"), now, P.mem, NULL, 100);
             break;
         case 2:
-            human(l->net_rx < 0 ? 0 : l->net_rx, b1, sizeof b1);
-            human(l->net_tx < 0 ? 0 : l->net_tx, b2, sizeof b2);
+            sys_bytes(l->net_rx < 0 ? 0 : l->net_rx, b1, sizeof b1);
+            sys_bytes(l->net_tx < 0 ? 0 : l->net_tx, b2, sizeof b2);
             snprintf(now, sizeof now, "↓ %s/s  ↑ %s/s", b1, b2);
             panel(c, a, x, y, pw, ph, _("NETWORK"), now, P.rx, P.tx, nmax);
             break;
@@ -171,7 +171,7 @@ static void graphs_paint(SxWidget *w, SxCanvas *c)
         default: {                      /* a graphics card: its load, its memory in use (an APU's
                                          * own and what it borrows from the system, together) */
             Gpu *g = &P.cards[k - 4];
-            human(g->vram_used + g->gtt_used, b1, sizeof b1);
+            sys_bytes(g->vram_used + g->gtt_used, b1, sizeof b1);
             snprintf(now, sizeof now, "%d %%  ·  %s", g->busy, b1);
             panel(c, a, x, y, pw, ph, g->name, now, P.gpu[k - 4], NULL, 100);
             break;
@@ -220,7 +220,7 @@ static void show_procs(void)
             continue;                   /* kernel threads, idle: not what you look for */
         char mem[32], name[40];
         if (p->rss)
-            human(p->rss, mem, sizeof mem);
+            sys_bytes(p->rss, mem, sizeof mem);
         else
             snprintf(mem, sizeof mem, "–");      /* a kernel thread: no memory of its own */
         if (strlen(p->name) > 18)                /* a kernel worker's long name: the PID stays in view */
@@ -263,7 +263,7 @@ static void read_now(void)
         P.n_hist++;
     P.n_procs = hw_procs(P.procs, MAX_PROCS);
     char h[200], root[32];
-    human(l->root_free, root, sizeof root);
+    sys_bytes(l->root_free, root, sizeof root);
     snprintf(h, sizeof h, _("%d processes   ·   %d threads   ·   %s free on /   ·   read every second while this tab is open"),
              P.n_procs, l->cores, root);
     sx_label_set(P.head, h);
@@ -301,7 +301,7 @@ static void on_sort(SxWidget *w, void *data)
     show_procs();
 }
 
-static void root_done(SxApp *app, int code, const char *out, void *data)
+void sys_end_said(SxApp *app, int code, const char *out, void *data)
 {
     (void) app;
     char msg[400];
@@ -331,7 +331,7 @@ static void end_it(int sig)
     snprintf(pid, sizeof pid, "%d", P.sel_pid);
     snprintf(start, sizeof start, "%llu", P.sel_start);    /* checked again as root, after the password */
     const char *args[] = { "proc-end", pid, sig == SIGKILL ? "KILL" : "TERM", start, NULL };
-    sys_root(args, NULL, root_done, sig == SIGKILL ? _("Killed") : _("Asked to end"));
+    sys_root(args, NULL, sys_end_said, sig == SIGKILL ? _("Killed") : _("Asked to end"));
     sys_status(_("Root password needed …"));
 }
 

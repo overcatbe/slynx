@@ -196,15 +196,6 @@ static void resolved(SxTermColors *t)
     sx_term_colors_kv(KEYS, v, N_KEYS, t);
 }
 
-static XftColor rgb(SxApp *a, uint32_t c)
-{
-    XRenderColor rc = { (unsigned short) ((c >> 16 & 0xff) * 257), (unsigned short) ((c >> 8 & 0xff) * 257),
-                        (unsigned short) ((c & 0xff) * 257), 0xffff };
-    XftColor x;
-    XftColorAllocValue(a->dpy, a->visual, a->cmap, &rc, &x);
-    return x;
-}
-
 static void preview_paint(SxWidget *w, SxCanvas *c)
 {
     SxApp *a = w->win->app;
@@ -214,7 +205,7 @@ static void preview_paint(SxWidget *w, SxCanvas *c)
     }
     SxTermColors t;
     resolved(&t);
-    XftColor bg = rgb(a, t.bg);
+    XftColor bg = sx_color_rgb(a, t.bg);
     sx_fill(c, &bg, w->x, w->y, w->w, w->h);
     XftColorFree(a->dpy, a->visual, a->cmap, &bg);
     static const Bit LINES[][6] = {
@@ -243,11 +234,11 @@ static void preview_paint(SxWidget *w, SxCanvas *c)
             if (bit->color == -3)       /* the cursor */
                 back = t.has_cursor ? t.cursor : t.fg, has_back = 1;
             if (has_back) {
-                XftColor bk = rgb(a, back);
+                XftColor bk = sx_color_rgb(a, back);
                 sx_fill(c, &bk, x, y, tw, lh);
                 XftColorFree(a->dpy, a->visual, a->cmap, &bk);
             }
-            XftColor in = rgb(a, ink);
+            XftColor in = sx_color_rgb(a, ink);
             sx_text(c, P.font, &in, x, y, bit->s);
             XftColorFree(a->dpy, a->visual, a->cmap, &in);
             x += tw;
@@ -256,7 +247,7 @@ static void preview_paint(SxWidget *w, SxCanvas *c)
     y += lh / 2;                        /* the 16, normal and bright, as blocks */
     int bw = (w->w - 2 * pad) / 8;
     for (int i = 0; i < 16; i++) {
-        XftColor s = rgb(a, t.color[i]);
+        XftColor s = sx_color_rgb(a, t.color[i]);
         sx_fill(c, &s, w->x + pad + (i % 8) * bw, y + (i / 8) * lh, bw, lh);
         XftColorFree(a->dpy, a->visual, a->cmap, &s);
     }

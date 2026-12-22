@@ -21,7 +21,6 @@ theme-name  = slynx
 theme-depth = 5
 icon-theme  = slynx
 icons-ours-only = on
-scale       = auto
 theme-color3 = 
 theme-color2 = 
 border-width = 1

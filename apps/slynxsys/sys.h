@@ -77,6 +77,7 @@ int form_theme_color_parts(SysForm *f, const char *var, SxWidget *out[2]);   /* 
 int form_theme_choice_parts(SysForm *f, const char *var, const char *const *values, const char *const *names,
                             int n, SxWidget **out);                         /* its radio buttons */
 void form_beside(SysForm *f, SxWidget *left, SxWidget *const *stack, int n);  /* one thing, a column beside it */
+void form_title(SysForm *f, SxWidget *icon, SxWidget *const *stack, int n);     /* a page's icon, its name close beside it */
 void form_theme_toggle(SysForm *f, const char *text, const char *var);       /* on / off as a switch */              /* 1: rows go into the right column, 0: the left */
 void form_show_tab(SysForm *f, int tab);
 void form_changed(SysForm *f);                      /* something on the page changed: Apply/Revert */
@@ -155,6 +156,8 @@ void form_theme_free(SysForm *f);                   /* form_free does it */
 
 /* ---- slynxsys itself, for pages (main.c) ---- */
 SxApp *sys_app(void);                               /* the app (for windows of its own) */
+void sys_bytes(long long b, char *out, size_t n);   /* "1.5 GB", "12 MB" (monitor.c) */
+void sys_end_said(SxApp *app, int code, const char *out, void *data);   /* a process ended as root: what came of it (monitor.c) */
 void sys_status(const char *text);                  /* a line in the strip at the bottom */
 SysForm *sys_form(void);                            /* the page's form on screen now */
 /* a late job (a timer, D-Bus, a child that ended) asks: is my page still the one on screen?
@@ -173,6 +176,8 @@ void sys_root_said(int code, const char *out, const char *ok, const char *failed
 /* AI tabs: the other machines in use, and a button to Machines (pages/machines.c) */
 void machines_line(SysForm *f);
 void sys_go(const char *id);                        /* open another page (right after this event) */
+int sys_handbook_column(SxWidget *col, const char *page);   /* its pages into a column (empty: filled), page marked; its id, -1 */
+const char *sys_handbook_id(int k);                 /* the column's item k: "millersx" */
 int sys_handbook_has(const char *id);               /* handbook.c: there is a page "millersx" */
 void sys_restart(const char *page, const char *said);   /* slynxsys again on that page */
 const char *sys_page_tab(void);                     /* the tab the page was asked for ("" none) */
@@ -216,7 +221,9 @@ SxWidget *sys_icon_new(SxWindow *win, const char *name, int px);
  * the accent, the rest plain */
 SxWidget *sys_name_new(SxWindow *win, const char *name);
 /* an AI server's version & what it's built for, under its field (pages/aihelp.c); red when it won't do */
-void form_ai_server(SysForm *f, const char *program, const char *name, const char *tested, int needs_tested);
+struct AiTested;
+void aicheck_tint(SxWidget *list, int row, int level);      /* aicheck_line's: 1 the accent, 2 danger, 0 none */
+void form_ai_server(SysForm *f, const char *program, const struct AiTested *tested);
 void form_indent(SysForm *f, int icon_px);          /* rows beside a block's icon, not under it */
 void sys_dialog_ready(SysDialog *d);                /* built: lay it out and show it */
 void sys_dialog_status(SysDialog *d, const char *text);

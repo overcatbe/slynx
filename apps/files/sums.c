@@ -181,16 +181,6 @@ static void layout(SxWindow *w, void *d)
     sx_widget_place(s->close, w->w - pad - cw, w->h - pad - ch, cw, ch);
 }
 
-static int key(SxWindow *w, KeySym ks, unsigned state, void *d)
-{
-    (void) state; (void) d;
-    if (ks == XK_Escape) {
-        sx_window_close(w);
-        return 1;
-    }
-    return 0;
-}
-
 static void on_close_btn(SxWidget *w, void *d)
 {
     (void) w;
@@ -240,7 +230,7 @@ void sums_open(SxApp *app, const char *path)
     s->verdict = sx_label_new(s->win, "", SX_LABEL_BOLD);
     s->close = sx_button_new(s->win, _("Close"), SX_BUTTON_ACCENT);
     sx_widget_on_change(s->close, on_close_btn, s);
-    s->win->on_key = key;
+    s->win->on_key = sx_esc_closes;
     s->win->on_destroy = gone;
     sx_window_relayout(s->win);
     sx_window_focus(s->win, s->entry);

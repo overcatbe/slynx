@@ -6,8 +6,7 @@ Keys are described under [slynx-wm > doc:slynx-wm], Power under [slynx-power > d
 
 == Input
 
-Changes take effect at once, Apply keeps them. Up to four active layouts; own layouts start as a copy of an
-existing one.
+Changes take effect at once, Apply keeps them. Up to four active layouts; own layouts start as a copy of an existing one.
 
 set: Repeat after | delay of a held key, in ms | the one X uses
 set: Repeat speed | repeats per second | the one X uses
@@ -22,19 +21,15 @@ A password field says "Caps Lock" at its right end while Caps Lock is on.
 
 == Keys
 
-Every action can have several keys, separated by commas, or none. Set… records a key. A key in use is
-reassigned only after a question. Your own takes up to 16 keys with commands.
+Every action can have several keys, separated by commas, or none. Set… records a key. A key in use is reassigned only after a question. Your own takes up to 16 keys with commands.
 
 == Sound
 
-Output, input, volume, balance, every program playing or recording with its own volume. Used as sets the profile
-of a sound card: stereo, surround, HDMI, duplex, off. Works with PipeWire or PulseAudio. Changes take effect at
-once.
+Output, input, volume, balance, every program playing or recording with its own volume. Used as sets the profile of a sound card: stereo, surround, HDMI, duplex, off. Works with PipeWire or PulseAudio. Changes take effect at once.
 
 == Network
 
-NetworkManager connections: Wi-Fi, cable, VPN. Saved connections can be connected, edited, forgotten. Hidden
-network… connects to a network by name, Import OpenVPN reads an .ovpn file.
+NetworkManager connections: Wi-Fi, cable, VPN. Saved connections can be connected, edited, forgotten. Hidden network… connects to a network by name, Import OpenVPN reads an .ovpn file.
 
 Bluetooth: search, pair, connect, forget devices.
 
@@ -44,25 +39,21 @@ set: Off at login | switches Bluetooth off at every login | off
 
 == Hardware, Sensors
 
-Hardware lists system, processor, memory, graphics cards with the programs using their memory, disks. Sensors
-shows temperatures & fans with the limits of the chip.
+Hardware lists system, processor, memory, graphics cards with the programs using their memory, disks. Sensors shows temperatures & fans with the limits of the chip.
 
 == Disks
 
-The content of a disk as a pie chart: by kind or, with Folders, by folder. A click opens a part, the middle goes
-back. The list shows sizes & the last access. Nothing is deleted here.
+The content of a disk as a pie chart: by kind or, with Folders, by folder. A click opens a part, the middle goes back. The list shows sizes & the last access. Nothing is deleted here.
 
 set: Warn when a disk is | 80, 90, 95 % full, never | 90 % full
 
 == Frame rate limit
 
-Switches slynxcap on, the Xorg module for Limit frame rate. It is experimental & has to be built for the
-installed Xorg server; the page shows how. The change takes effect at the next login.
+Switches slynxcap on, the Xorg module for Limit frame rate. It is experimental & has to be built for the installed Xorg server; the page shows how. The change takes effect at the next login.
 
 == Monitor, Task manager
 
-Monitor shows the last minute of CPU, memory, network, temperature, graphics cards, with all processes. The Task
-manager finds processes by name, command or PID.
+Monitor shows the last minute of CPU, memory, network, temperature, graphics cards, with all processes. The Task manager finds processes by name, command or PID.
 
 - ■ End asks the process to stop, it can still save
 - ⊘ Kill stops it at once, after a question
@@ -72,12 +63,9 @@ Processes of the system or of other users need the root password. 100 % CPU is o
 
 == Startup
 
-- At login: commands started with the session, in this order. A command that isn't ticked is kept, but not
-  started. Autostart folders of other desktops are ignored
-- On demand: which D-Bus services programs may start. Off by default; when on, new services are blocked until
-  they are ticked
-- Services at boot: start, stop, restart, switch on at boot. Supports Slackware's rc.d, SysV, OpenRC, runit, s6,
-  the BSDs, systemd
+- At login: commands started with the session, in this order. A command that isn't ticked is kept, but not started. Autostart folders of other desktops are ignored
+- On demand: which D-Bus services programs may start. Off by default; when on, new services are blocked until they are ticked
+- Services at boot: start, stop, restart, switch on at boot. Supports Slackware's rc.d, SysV, OpenRC, runit, s6, the BSDs, systemd
 
 == Files
 

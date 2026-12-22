@@ -2,17 +2,14 @@ name: AIcoveSX
 what: chat with local AI models
 settings: page:ai/defaults
 
-Chat program for AI personas that run on local models: with web search, pictures, voice, files, jobs, longer texts.
-There is no account & no cloud. The models & servers are set up under [AI > doc:slynxsys-ai], the first steps are in
-[Getting started with AI > doc:ai]. Runs on any X11 desktop.
+Chat program for AI personas that run on local models: with web search, pictures, voice, files, jobs, longer texts. There is no account & no cloud. The models & servers are set up under [AI > doc:slynxsys-ai], the first steps are in [Getting started with AI > doc:ai]. Runs on any X11 desktop.
 
 == The window
 
 - Menu bar: Personas (show or hide the list), Writing, All jobs, Settings, Stop all; on the right Never write
 - AI persona, row 1: name, title of the chat, folder of the chat
 - Row 2: Edit, New chat, Delete, Chats, Jobs, Knowledge
-- Row 3: model, Start or Stop, what is running, context, Summarise. A green dot marks the selected model if it is
-  running
+- Row 3: model, Start or Stop, what is running, context, Summarise. A green dot marks the selected model if it is running
 - At the bottom: a log of what happens, with all errors
 
 In a narrow window the rows wrap, then only the icons remain. Nothing starts by itself except jobs.
@@ -30,46 +27,33 @@ key: Ctrl+Q | close
 
 They apply to each message sent while they are on.
 
-- Web/links: opens links in the message first. The AI persona searches & opens pages itself; grey lines show which.
-  Without a link a model that can't call tools gets one search with the message. Off: no connection
-- Pictures: the AI persona writes the prompt & calls make_picture once for an answer. Requires a model that can call
-  tools
+- Web/links: opens links in the message first. The AI persona searches & opens pages itself; grey lines show which. Without a link a model that can't call tools gets one search with the message. Off: no connection
+- Pictures: the AI persona writes the prompt & calls make_picture once for an answer. Requires a model that can call tools
 - Voice: the answer is read aloud
 - Thinking: the model thinks first, shown folded above the answer
-- Length, Style, Mode: for this chat
+- Length, Style, Mode: for this chat. A persona can have a limit of its own: Longest answer in its settings, empty for none. Thinking, text & tool calls all count
 
-The picture button attaches a picture, for models with eyes. The microphone records while it is held, the
-text appears in the field.
+The picture button attaches a picture, for models with eyes. The microphone records while it is held, the text appears in the field.
 
 == Answers
 
 Below an answer: copy, edit, delete, answer again, 👍, 👎, star (keeps it in best-of.txt), read aloud, play its sound.
 
-Answer again keeps the previous answer with everything written below it. ◀ 2/3 ▶ switches between them. The AI persona
-knows only the version shown.
+Answer again keeps the previous answer with everything written below it. ◀ 2/3 ▶ switches between them. The AI persona knows only the version shown.
 
-Delete on an answer removes only the version shown, with everything written below it; it asks first if there is
-something. An answer without other versions, or one of two in a row, is removed alone, what follows stays.
+Delete on an answer removes only the version shown, with everything written below it; it asks first if there is something. An answer without other versions, or one of two in a row, is removed alone, what follows stays.
 
-Delete on a message of the user removes the other versions of its answer too, it always asks then. Neither can be
-undone. Only a chat with a Story so far goes to the trash when its last message is deleted.
+Delete on a message of the user removes the other versions of its answer too, it always asks then. Neither can be undone. Only a chat with a Story so far goes to the trash when its last message is deleted.
 
-A chat model on another machine that is writing an answer for somebody else isn't stopped. If the next model is on this
-computer or on a third machine, only the connection is closed, the answer there goes on. If it is on the same machine,
-AIcoveSX shows "… is busy with another answer.", the message stays in the field to be sent later.
+A chat model on another machine that is writing an answer for somebody else isn't stopped. If the next model is on this computer or on a third machine, only the connection is closed, the answer there goes on. If it is on the same machine, AIcoveSX shows "… is busy with another answer.", the message stays in the field to be sent later.
 
-Edit opens a window with Answer, Thinking, Voice (text, seed, speak again, save), Picture (description, paint, save).
-While it is open, switching, answer again & delete are blocked in this chat.
+Edit opens a window with Answer, Thinking, Voice (text, seed, speak again, save), Picture (description, paint, save). While it is open, switching, answer again & delete are blocked in this chat.
 
-Pictures are shown with 300 px on the longer side, a click opens them in [slynxview > doc:slynxview]. The icon in the
-corner opens the prompt, shape, seed, Faces to paint the picture again. If another picture model is busy, AIcoveSX asks again
-every 10 seconds, up to 5 minutes.
+Pictures are shown with 300 px on the longer side, a click opens them in [slynxview > doc:slynxview]. The icon in the corner opens the prompt, shape, seed, Faces to paint the picture again. If another picture model is busy, AIcoveSX waits its turn.
 
 == Long chats
 
-When a chat fills the context, the oldest messages are summarised. The AI persona gets the summary instead of them, the
-chat stays complete on the screen. Story so far at the top shows it, to edit or drop; every version of a chat has its
-own. Summarise does it at once, Add to this chat's story in the context menu of a message adds its text.
+When a chat fills the context, the oldest messages are summarised. The AI persona gets the summary instead of them, the chat stays complete on the screen. Story so far at the top shows it, to edit or drop; every version of a chat has its own. Summarise does it at once, Add to this chat's story in the context menu of a message adds its text.
 
 == AI personas
 
@@ -78,21 +62,15 @@ own. Summarise does it at once, Add to this chat's story in the context menu of 
 - Name and picture
 - Prompt: who it is, how it talks. Modes: additional prompts, one at a time, selected in the chat
 - Memory: About me, World, Style and rules, one entry per line, valid in all chats
-- Pictures: Looks like describes its appearance; slynxart settings selects a look from [slynxart > doc:slynxart], otherwise
-  its LoRA with a trigger word
-- Voice: one of its voices, made in [slynxvoice > doc:slynxvoice]. Sound tags lets it use tags such as [laughing], Voice
-  cues… sets which, for all AI personas with S2 Pro
-- Model: the preferred ones. Chat settings: temperature & others, for all models or a single one, they take precedence over
-  the model's settings
+- Pictures: Looks like describes its appearance; slynxart settings selects a look from [slynxart > doc:slynxart], otherwise its LoRA with a trigger word
+- Voice: one of its voices, made in [slynxvoice > doc:slynxvoice]. Sound tags lets it use tags such as [laughing], Voice cues… sets which, for all AI personas with S2 Pro
+- Model: the preferred ones. Chat settings: temperature & others, for all models or a single one, they take precedence over the model's settings
 - Files, Mail, Machines: its rights, see below
 - Ratings: for each model
 
-Included are Buddy, Balthazar the Unsupervised, Scotty. Scotty knows this Handbook, always the installed version:
-the line handbook: yes at the top of persona.txt gives it to any AI persona. Knowledge holds files it works from:
-text, Markdown, PDF, EPUB, Word, HTML. Small files are sent completely, large ones are searched.
+Included are Buddy, Balthazar the Unsupervised, Scotty. Scotty knows this Handbook, always the installed version: the line handbook: yes at the top of persona.txt gives it to any AI persona. Knowledge holds files it works from: text, Markdown, PDF, EPUB, Word, HTML. Small files are sent completely, large ones are searched.
 
-persona-settings.txt contains the sentences all AI personas get in addition to their prompt. Never write contains single
-words no AI persona may use.
+persona-settings.txt contains the sentences all AI personas get in addition to their prompt. Never write contains single words no AI persona may use.
 
 == Rights
 
@@ -103,64 +81,37 @@ set: Mail | No access, Newest 100, Newest 200 | No access
 set: Machines | this machine, hosts from ~/.ssh/config | none
 set: May | Look only; Look, and commands after your yes: each one is confirmed | Look only
 
-File access… sets the folders for all AI personas. Always blocked are keys, password stores, the folders of browsers, mail
-programs, chat programs, the logins of rclone, the data of [slynx-keyring > doc:slynx-keyring] &
-[slynxvault > doc:slynxvault], also if a link leads there. Never read takes more folders, or patterns for names such as *.sql.
-System files allows reading /etc, /var/log, /usr & others; they are never written. The AIcoveSX folder is never written
-either, except the AI persona's own knowledge & notes.
+File access… sets the folders for all AI personas. Always blocked are keys, password stores, the folders of browsers, mail programs, chat programs, the logins of rclone, the data of [slynx-keyring > doc:slynx-keyring] & [slynxvault > doc:slynxvault], also if a link leads there. Never read takes more folders, or patterns for names such as *.sql. System files allows reading /etc, /var/log, /usr & others; they are never written. The AIcoveSX folder is never written either, except the AI persona's own knowledge & notes.
 
-The question before a write or a command shows all of it & starts on No. Commands never run as root. Other machines are
-reached with a key of its own, created with Make its key.
+The question before a write or a command shows all of it & starts on No. Commands never run as root. Other machines are reached with a key of its own, created with Make its key.
 
-Once an AI persona has read files or a machine in a chat, it asks before it opens an address it made up itself: the
-address could carry the text to the internet. Addresses from the user, from searches & pages open without a question. A
-job doesn't open such an address.
+Once an AI persona has read files or a machine in a chat, it asks before it opens an address it made up itself: the address could carry the text to the internet. Addresses from the user, from searches & pages open without a question. A job doesn't open such an address.
 
-Mail gives read access to the newest mails of all mailboxes in [slynxmail > doc:slynxmail], without Sent, Drafts, Junk,
-Trash. It works in chats & in jobs, slynxmail doesn't have to be open. Mails can't be sent, changed or deleted, they stay
-unread. Links are passed on only as the name of the site. Web/links is off for this AI persona: a mail could otherwise
-make it send something to the internet.
+Mail gives read access to the newest mails of all mailboxes in [slynxmail > doc:slynxmail], without Sent, Drafts, Junk, Trash. It works in chats & in jobs, slynxmail doesn't have to be open. Mails can't be sent, changed or deleted, they stay unread. Links are passed on only as the name of the site. Web/links is off for this AI persona: a mail could otherwise make it send something to the internet.
 
 == Jobs
 
-Tasks run by cron: daily, weekly, hourly, every few minutes or hours, once. Each run is a chat, a notification appears when
-it is done. If no model is running, the job starts one; a running one is used as it is.
+Tasks run by cron: daily, weekly, hourly, every few minutes or hours, once. Each run is a chat, a notification appears when it is done. If no model is running, the job starts one; a running one is used as it is.
 
 == Writing
 
-Longer texts as projects with chapters. Talk discusses the open chapter with an AI persona, its changes are proposed in the
-text: Take, No, Edit…, Take all, No to all. Memory keeps notes on each chapter, the cast, the threads; what the user edits is
-locked. Keep versions saves every change with git.
+Longer texts as projects with chapters. Talk discusses the open chapter with an AI persona, its changes are proposed in the text: Take, No, Edit…, Take all, No to all. Memory keeps notes on each chapter, the cast, the threads; what the user edits is locked. Keep versions saves every change with git.
 
-Review puts notes on the open chapter: a dotted line in the text, a list at the right. They never change the text. Check
-works without a model: phrases from the Slop list…, many gestures close together, long dialogue, repeated words, sentences
-that start alike, "It wasn't X. It was Y." from three on. Review lets the AI persona chosen in Talk read the chapter, or
-only the selected part, with the story memory & write notes: the passage, the kind, why, sometimes a suggestion. "gives it
-away" means a character shows too early what they would hide; it works best with the cast in Memory. A chapter too long
-for the model is read in parts. Without notes, the reason is in Talk.
+Review puts notes on the open chapter: a dotted line in the text, a list at the right. They never change the text. Check works without a model: phrases from the Slop list…, many gestures close together, long dialogue, repeated words, sentences that start alike, "It wasn't X. It was Y." from three on. Review lets the AI persona chosen in Talk read the chapter, or only the selected part, with the story memory & write notes: the passage, the kind, why, sometimes a suggestion. "gives it away" means a character shows too early what they would hide; it works best with the cast in Memory. A chapter too long for the model is read in parts. Without notes, the reason is in Talk.
 
-Try it puts a suggestion into the text as a change to take or decline. Ask… takes the note to Talk. Dismiss means it isn't
-a problem, Check won't bring it back. If a passage changes too much, its note is outdated. The notes are gone when the
-window is closed.
+Try it puts a suggestion into the text as a change to take or decline. Ask… takes the note to Talk. Dismiss means it isn't a problem, Check won't bring it back. If a passage changes too much, its note is outdated. The notes are gone when the window is closed.
 
-Cast… opens beside the Writing window, always for the chapter open there; a tick is saved at once. It sets who is in
-the chapter: the AI persona gets only their entries of the cast. Without a pick it's whoever is named
-in the chapter.
+Cast… opens beside the Writing window, always for the chapter open there; a tick is saved at once. It sets who is in the chapter: the AI persona gets only their entries of the cast. Without a pick it's whoever is named in the chapter.
 
-Import… reads pasted text, HTML, PDF, Markdown. Export… writes Markdown, plain text, HTML, EPUB, Word. Copy for AO3 copies a
-chapter as HTML.
+Import… reads pasted text, HTML, PDF, Markdown. Export… writes Markdown, plain text, HTML, EPUB, Word. Copy for AO3 copies a chapter as HTML.
 
-If a chapter can't be saved, it stays open. Closing the window asks then: Stay here, Close anyway. Closing AIcoveSX
-saves the chapter too & asks about a changed AI persona or job. The windows for a message, a summary, the model settings,
-File access & Never write ask too, if something isn't saved.
+If a chapter can't be saved, it stays open. Closing the window asks then: Stay here, Close anyway. Closing AIcoveSX saves the chapter too & asks about a changed AI persona or job. The windows for a message, a summary, the model settings, File access & Never write ask too, if something isn't saved.
 
 key: Ctrl+S | save; otherwise within a minute
 
 == Export, import an AI persona
 
-Export… writes one zip with a selection of picture, memories, modes, LoRA, knowledge, jobs, voice. Chats & rights are never
-included. An imported AI persona has no rights, its jobs are paused. A LoRA given as a link is downloaded only on request &
-checked with SHA-256. A zip that contains links to other files or folders isn't imported.
+Export… writes one zip with a selection of picture, memories, modes, LoRA, knowledge, jobs, voice. Chats & rights are never included. An imported AI persona has no rights, its jobs are paused. A LoRA given as a link is downloaded only on request & checked with SHA-256. A zip that contains links to other files or folders isn't imported.
 
 == Commands
 

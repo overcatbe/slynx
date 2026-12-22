@@ -2,10 +2,7 @@ name: slynxvoice
 what: text to speech with cloned voices
 settings: page:ai/voice
 
-Speaks any text with a voice cloned from a short clip, through the voice server set up in slynxsys
-(llama-server, for example with S2 Pro). The server starts when needed. A voice consists of a clip of 5 to
-30 seconds, the words spoken in it, settings for each model. It isn't tied to a model, no training is
-needed.
+Speaks any text with a voice cloned from a short clip, through the voice server set up in slynxsys (llama-server, for example with S2 Pro). The server starts when needed. A voice consists of a clip of 5 to 30 seconds, the words spoken in it, settings for each model. It isn't tied to a model, no training is needed.
 
 == Start
 
@@ -20,29 +17,19 @@ cmd: slynxvoice --for folder | Save as… is preset to the AI persona with this 
 
 == Create a voice
 
-1. ● Record or Other clip…: one speaker, clear, no music, about 15 seconds. At most 30 seconds are used.
-2. Words: the exact words of the clip. Listen fills them in through the
-[speech server > page:ai/listen].
-3. Generate, change the settings until it fits.
-4. Save as…: For selects the user or an AI persona, Source states whose voice it is.
+1. ● Record or Other clip…: one speaker, clear, no music, about 15 seconds. At most 30 seconds are used. 2. Words: the exact words of the clip. Listen fills them in through the [speech server > page:ai/listen]. 3. Generate, change the settings until it fits. 4. Save as…: For selects the user or an AI persona, Source states whose voice it is.
 
-Save writes words & settings into the open voice. AIcoveSX uses exactly these settings. Voice ▾ contains
-Rename…, Delete… (to the trash), Export…, Import….
+Save writes words & settings into the open voice. AIcoveSX uses exactly these settings. Voice ▾ contains Rename…, Delete… (to the trash), Export…, Import….
 
 == Export, import
 
-Export… writes clip, words, settings to one file, name.voice.zip. It has to be confirmed that the voice is
-the user's own or made up. Import… takes such a file or the voice from an exported AI persona: 5 to 30
-seconds, 5 MB at most, only with a source. A double click in millerSX imports it too.
+Export… writes clip, words, settings to one file, name.voice.zip. It has to be confirmed that the voice is the user's own or made up. Import… takes such a file or the voice from an exported AI persona: 5 to 30 seconds, 5 MB at most, only with a source. A double click in millerSX imports it too.
 
 == Text
 
-Tags in square brackets control the delivery: [whisper], [furious], [inhale]. Tags… lists them by group, a
-click inserts one at the cursor, Add inserts a free description such as [tired, a bit amused]. A tag applies
-until the next one.
+Tags in square brackets control the delivery: [whisper], [furious], [inhale]. Tags… lists them by group, a click inserts one at the cursor, Add inserts a free description such as [tired, a bit amused]. A tag applies until the next one.
 
-[pause 2s] inserts silence, 0.1 to 10 seconds. It works with every model, the other tags only with S2 Pro.
-For other models they are removed from the text.
+[pause 2s] inserts silence, 0.1 to 10 seconds. It works with every model, the other tags only with S2 Pro. For other models they are removed from the text.
 
 Save sound… saves the result as MP3 or WAV.
 
@@ -70,21 +57,17 @@ set: Denoise | off, light, strong; strong can sound thin | off
 
 Quiet pieces ([whisper]) are 8 LUFS below Loudness, loud ones ([shouting]) 4 above.
 
-Reset empties the table. Fish defaults sets the values of Fish Audio: Temperature 0.7, Top-p 0.7, Top-k 30,
-Repetition off, Window 10.
+Reset empties the table. Fish defaults sets the values of Fish Audio: Temperature 0.7, Top-p 0.7, Top-k 30, Repetition off, Window 10.
 
 == The llama.cpp patch
 
-llama.cpp runs S2 Pro with fixed values: the settings from Temperature to Window & Fine detail have no
-effect. slynx includes two patches for that. In the folder of llama.cpp:
+llama.cpp runs S2 Pro with fixed values: the settings from Temperature to Window & Fine detail have no effect. slynx includes two patches for that. In the folder of llama.cpp:
 
 cmd: git apply --check file | test whether a patch fits
 cmd: git apply /usr/local/share/slynx/llama/common.patch | settings from the request, for all models
 cmd: git apply /usr/local/share/slynx/llama/s2-pro.patch | S2 Pro uses them
 
-Installed from a package they are in /usr/share/slynx/llama. Then build llama.cpp, select this llama-server
-under [AI, Voice > page:ai/voice]. Each patch names the llama.cpp version it was made for; this one is selected with
-git checkout 6790357d before the patches.
+Installed from a package they are in /usr/share/slynx/llama. Then build llama.cpp, select this llama-server under [AI, Voice > page:ai/voice]. Each patch names the llama.cpp version it was made for: git checkout that version before the patches. The tested one is under [AI → Check > page:ai/check], Tested versions.
 
 == Licence
 

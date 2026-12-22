@@ -1097,19 +1097,13 @@ int slynx_models(char (*ids)[64], char (*names)[128], int max)
     return n;
 }
 
-static const char *base_of(const char *path)
-{
-    const char *s = strrchr(path, '/');
-    return s ? s + 1 : path;
-}
-
 int slynx_model_is(const char *model, const char *running)
 {
     if (!running || !*running || !model || !*model)
         return 0;
     char file[700];
     model_line(model, "model", file, sizeof file);
-    if (*file && !strcasecmp(base_of(file), base_of(running)))
+    if (*file && !strcasecmp(file_name(file), file_name(running)))
         return 1;
     return strcasestr(running, model) != NULL;
 }

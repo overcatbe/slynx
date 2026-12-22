@@ -32,9 +32,6 @@ int remote_local_used(const char *id);      /* it's in use: its idle time anew; 
 
 /* ---- the asking machine ---- */
 int remote_machines(char (*hosts)[64], int max);            /* ai machines = box, laptop, … */
-/* ask host (ssh, at most a few seconds); its items into items, kept for remote_known; how many,
- * -1 unavailable */
-int remote_ask(const char *host, RemoteItem *items, int max);
 int remote_known(RemoteItem *items, int max);
 int remote_known_host(const char *host, RemoteItem *items, int max);   /* one machine's (in use or not) */               /* every machine's, as last asked */
 /* asking in the background: ssh's arguments (buf holds the command there), then its answer kept */
@@ -78,6 +75,10 @@ void ai_server_choice(int kind, char *out, size_t n);    /* the setting ("" Auto
  * among them now; val for ai_helper, name shown; how many */
 int ai_server_list(int kind, const char *cur, char (*val)[160], char (*name)[200], int max);
 void remote_tool_used(const Tool *t);
+/* a helper there that was started and doesn't answer yet, asked for again (it runs or loads: left alone; it has ended:
+ * started). The ssh command into host and line; 0: its tunnel broke; -1: it runs there by itself, nothing to start; -2: stopped from here (Stop, Stop all). Its answer: exit code 0 and "… runs.", or it starts */
+int remote_wake(const Tool *t, char *host, size_t hn, char *line, size_t ln);
+extern int remote_unreachable;      /* the last remote_start: 1 the machine itself didn't answer */
 /* LoRAs on another machine: where its are (it says so when it's asked; a slynx from before: ~/loras),
  * and an argv (sh -c) that puts a file there at a path: skipped when one of the same size is there */
 void remote_loras_dir(const char *host, char *out, size_t n);

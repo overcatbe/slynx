@@ -890,3 +890,21 @@ void sx_window_flush(SxWindow *w)
     }
     sx_canvas_show(&w->canvas, w->win);
 }
+
+unsigned sx_pointer_mods(SxWindow *w)
+{
+    Window r, ch;
+    int rx, ry, wx, wy;
+    unsigned mask = 0;
+    XQueryPointer(w->app->dpy, w->win, &r, &ch, &rx, &ry, &wx, &wy, &mask);
+    return mask;
+}
+
+int sx_esc_closes(SxWindow *w, KeySym ks, unsigned state, void *data)
+{
+    (void) state; (void) data;
+    if (ks != XK_Escape)
+        return 0;
+    sx_window_close(w);
+    return 1;
+}

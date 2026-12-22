@@ -38,7 +38,6 @@ void bridge_xsettings_update(SxApp *a);     /* the theme changed: tell GTK progr
 void bridge_all(SxApp *a);
 
 /* for the bridges (util.c) */
-void bridge_hex(const XftColor *c, char out[8]);
 void bridge_font(const char *spec, char *family, size_t n, int *pt, int *bold);
 void bridge_config_path(const char *rel, char *out, size_t n);   /* ~/.config/rel, folders made */
 int bridge_block(const char *path, const char *start, const char *end, const char *body);

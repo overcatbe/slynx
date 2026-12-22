@@ -319,16 +319,6 @@ static int on_x(SxWidget *w, int x)     /* x inside the widget */
 /* ---- the settings ---- */
 /* read at the start and when slynxsys says it saved them (on_settings), not looked at in between */
 
-/* the clock in 12 hours: slynxsys → slynxbar → Widgets → Clock (cal: 12-hours = on | off; before
- * the switch it was hours = 12, still read when the switch was never touched) */
-static int hours12(void)
-{
-    const char *v = sx_setting_get("cal", "12-hours"), *old = sx_setting_get("cal", "hours");
-    if (v)
-        return !strcmp(v, "on");
-    return old && !strcmp(old, "12");
-}
-
 static void conf_read(void)
 {
     const char *P = B.prog;
@@ -373,7 +363,7 @@ static void conf_read(void)
     B.music_scroll = sx_setting_bool("bar", "music-scroll", 0);
     if (B.a)                            /* MPD: only with the widget on this bar, only with an address */
         music_mpd(B.a, B.sh_music ? sx_setting_get("bar", "mpd") : "off", sx_setting_get("bar", "music-editor"));
-    B.hours12 = hours12();
+    B.hours12 = sx_hours12();
     const char *c = sx_setting_get("bar", "clock");
     snprintf(B.clock_mode, sizeof B.clock_mode, "%s",
              c && (!strcmp(c, "time") || !strcmp(c, "seconds")) ? c
@@ -821,10 +811,13 @@ static Cell *cell_new(int kind, int index)
     return k;
 }
 
+/* the button and its picture; a tray item keeps its own (tray_free) */
 static void cell_free(Cell *k)
 {
     if (!k)
         return;
+    if (k->kind != K_TRAY)
+        sx_image_free(k->img);
     sx_widget_destroy(&k->base);
 }
 
@@ -1013,6 +1006,50 @@ static int N_ORDER, ORDER_CELL[MAX_TASKS * 2];
  * to be a drag; missed: the windows changed meanwhile, read again at the drop */
 static struct { int down, moved, missed, x, y; } DRAG;
 
+/* a window button's text: its title, another workspace's with "W2 · " before it */
+static void task_text(Cell *k, Window w)
+{
+    title_of(w, k->text, sizeof k->text);
+    if (k->ws >= 0) {
+        char badge[16], t[sizeof k->text];
+        snprintf(badge, sizeof badge, _("W%d"), k->ws + 1);
+        snprintf(t, sizeof t, "%s · %.140s", badge, k->text);
+        snprintf(k->text, sizeof k->text, "%s", t);
+    }
+}
+
+/* a window has another title: only its button's text (a terminal's title may change several times a
+ * second). Its picture stays, unless that is the title's first letter */
+static void retitle(Window w)
+{
+    if (DRAG.moved) {
+        DRAG.missed = 1;
+        return;
+    }
+    for (int i = 0; i < N_ORDER; i++) {
+        if (ORDER[i] != w)
+            continue;
+        int c = ORDER_CELL[i];
+        if (c < 0 || c >= B.n_tasks || B.task[c]->count > 1)    /* no button, or the program's name on it */
+            return;
+        Cell *k = B.task[c];
+        char was[sizeof k->text];
+        memcpy(was, k->text, sizeof was);
+        task_text(k, w);
+        if (!strcmp(was, k->text))
+            return;
+        if (k->letter[0] || !k->img) {
+            sx_image_free(k->img);
+            k->img = icon_of(w, k->letter, k->text);
+        }
+        if (!was[0] != !k->text[0])     /* with a text it's wider */
+            sx_window_relayout(B.win);
+        else
+            sx_widget_redraw(&k->base);
+        return;
+    }
+}
+
 static void read_tasks(void)
 {
     if (DRAG.moved) {                   /* the buttons stay while one is dragged */
@@ -1097,13 +1134,8 @@ static void read_tasks(void)
         if (B.n_tasks == MAX_TASKS)
             continue;
         Cell *k = cell_new(K_TASK, B.n_tasks);
-        title_of(list[i], k->text, sizeof k->text);
-        if (ws >= 0) {
-            char t[sizeof k->text];
-            snprintf(t, sizeof t, "%s · %.140s", badge, k->text);
-            snprintf(k->text, sizeof k->text, "%s", t);
-        }
         k->ws = ws;
+        task_text(k, list[i]);
         k->minimized = min;
         k->active = act_here;
         k->count = 1;
@@ -2203,13 +2235,6 @@ static struct {
     int active[FLY_MAX];
 } FLY = { .desk = -1, .want = -1 };
 
-static long long fly_now(void)
-{
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (long long) t.tv_sec * 1000 + t.tv_nsec / 1000000;
-}
-
 static void fly_close(void)
 {
     if (FLY.win) {
@@ -2368,9 +2393,9 @@ static void fly_tick(SxApp *app, void *data)
     }
     if (over >= 0 && over != FLY.want) {
         FLY.want = over;
-        FLY.since = fly_now();
+        FLY.since = sx_now_ms();
     }
-    if (over >= 0 && over != FLY.desk && fly_now() - FLY.since >= 400)
+    if (over >= 0 && over != FLY.desk && sx_now_ms() - FLY.since >= 400)
         fly_open(over);
     sx_after(app, 120, fly_tick, NULL);
 }
@@ -2379,7 +2404,7 @@ static void fly_hover(int desk)
 {
     if (desk != FLY.want) {
         FLY.want = desk;
-        FLY.since = fly_now();
+        FLY.since = sx_now_ms();
     }
     if (!FLY.ticking) {
         FLY.ticking = 1;
@@ -3347,8 +3372,10 @@ static void on_other(SxApp *a, XEvent *ev, void *data)
     if (p == atom("_NET_NUMBER_OF_DESKTOPS") || p == atom("_NET_CURRENT_DESKTOP")) {
         read_desks();                   /* another workspace: its numbers, and its windows */
         read_tasks();
-    } else if (p == atom("_NET_CLIENT_LIST") || p == atom("_NET_ACTIVE_WINDOW") || p == atom("_NET_WM_NAME") ||
-               p == XA_WM_NAME || p == atom("WM_STATE") || p == atom("_NET_WM_DESKTOP")) {
+    } else if (p == atom("_NET_WM_NAME") || p == XA_WM_NAME) {
+        retitle(ev->xproperty.window);
+    } else if (p == atom("_NET_CLIENT_LIST") || p == atom("_NET_ACTIVE_WINDOW") || p == XA_WM_CLASS ||
+               p == atom("WM_STATE") || p == atom("_NET_WM_DESKTOP")) {
         read_tasks();
     } else if (p == atom("_NET_WM_STATE")) {    /* maximised, pinned …: nothing to us; a button or none is */
         for (int i = 0; i < N_ORDER; i++)
@@ -3494,7 +3521,7 @@ static void on_settings(SxApp *a, const char *prog, void *data)
 {
     (void) data;
     if (!strcmp(prog, "cal")) {         /* 12 or 24 hours */
-        B.hours12 = hours12();
+        B.hours12 = sx_hours12();
         clock_restart();
         return;
     }

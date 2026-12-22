@@ -12,6 +12,7 @@
  * again (jobs.c). Another job, + New job or closing with changes not saved asks first. The list
  * reads the jobs again every few seconds while it's open, so a run that finished shows. */
 #define _GNU_SOURCE
+#include "buf.h"
 #include "jobwin.h"
 #include "jobs.h"
 #include "history.h"
@@ -491,15 +492,6 @@ static void refill_both(void)
         fill(&ONE);
 }
 
-static void self_path(char *out, size_t n)
-{
-    ssize_t l = readlink("/proc/self/exe", out, n - 1);
-    if (l <= 0)
-        snprintf(out, n, "aicovesx");
-    else
-        out[l] = 0;
-}
-
 static void row_action(SxWidget *w, int row, int action, void *data)
 {
     (void) w;
@@ -511,7 +503,7 @@ static void row_action(SxWidget *w, int row, int action, void *data)
     persona_of(r, &p);
     if (action == 0) {              /* run now: on its own, like cron would */
         char exe[1024], pj[300];
-        self_path(exe, sizeof exe);
+        aicovesx_path(exe, sizeof exe);
         snprintf(pj, sizeof pj, "%s/%s", r->pid, r->j.id);
         char *argv[] = { exe, "--job", pj, NULL };
         sx_spawn(argv, NULL);

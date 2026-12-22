@@ -12,12 +12,16 @@
  *   --models              every chat model, picture model, whisper model, voice: the same each (--all: the servers
  *                         too); afterwards the chat model that ran before starts again
  *
+ * Before each one all of this machine's AI servers are stopped (Stop all, but nothing on another machine, nothing in
+ * the middle of its work: then it's "busy"): the memory is free, a failed one failed by itself. So at the end too.
  * Only this machine's servers (each machine checks its own). Each started the slynxsys way (remote_local_start),
  * waited for, asked with curl. Every result goes into ~/.cache/slynx/ai-check.json at once (written anew, then
- * renamed), the one being checked into ai-check.run ("pid id"): the tab reads both every second. */
+ * renamed), the one being checked into ai-check.run ("pid id"): the tab reads both every second. A failed one says
+ * why: the server's answer, else its log (aiwhy.c), what the log said meanwhile is kept in ai-check/<id>.log. */
 #define _GNU_SOURCE
 #include "aicheck.h"
 #include "aiservers.h"
+#include "aiwhy.h"
 #include "llama.h"
 #include "remote.h"
 #include "tools.h"
@@ -68,6 +72,7 @@ int aicheck_results(AiCheck *out, int max, char *running, size_t rn, int *pid)
         snprintf(c->why, sizeof c->why, "%s", sx_json_str_or(sx_json_get(o, "why"), ""));
         snprintf(c->picture, sizeof c->picture, "%s", sx_json_str_or(sx_json_get(o, "picture"), ""));
         snprintf(c->what, sizeof c->what, "%s", sx_json_str_or(sx_json_get(o, "what"), ""));
+        snprintf(c->log, sizeof c->log, "%s", sx_json_str_or(sx_json_get(o, "log"), ""));
     }
     sx_json_free(j);
     cache_path("ai-check.run", p, sizeof p);
@@ -86,6 +91,24 @@ int aicheck_results(AiCheck *out, int max, char *running, size_t rn, int *pid)
     if (f)
         fclose(f);
     return n;
+}
+
+int aicheck_line(const AiCheck *c, char *out, size_t n)
+{
+    switch (c->result) {
+    case AICHECK_OK:
+        snprintf(out, n, _("✔ %d s"), c->secs);
+        return 0;
+    case AICHECK_PARTLY:
+        snprintf(out, n, "! %d s · %s", c->secs, c->why);
+        return 1;
+    case AICHECK_NONE:
+        snprintf(out, n, "– %s", c->why);
+        return 0;
+    default:
+        snprintf(out, n, "%s %s", c->result == AICHECK_OLD ? "↑" : "✘", c->why);
+        return 2;
+    }
 }
 
 const AiCheck *aicheck_find(const AiCheck *all, int n, const char *id)
@@ -115,6 +138,7 @@ static void keep(const AiCheck *c)
         sx_json_set(o, "why", sx_json_new_string(all[k].why));
         sx_json_set(o, "picture", sx_json_new_string(all[k].picture));
         sx_json_set(o, "what", sx_json_new_string(all[k].what));
+        sx_json_set(o, "log", sx_json_new_string(all[k].log));
         sx_json_push(a, o);
     }
     char p[1100], tmp[1200];
@@ -194,15 +218,77 @@ static int tool_up(const Tool *t)
     return 0;
 }
 
-static int start(const char *id, char *why, size_t wn)
+/* ---- why it failed ---- */
+static struct {
+    char path[1200];                    /* the log of the server being checked */
+    long from;                          /* … from here on: what it said during this check */
+    int old;                            /* the server is older than the tested one */
+} LOG;
+
+static void log_from_here(const char *path, int runs)
 {
-    char msg[600];
+    struct stat st;
+    snprintf(LOG.path, sizeof LOG.path, "%s", path);
+    LOG.from = runs && stat(path, &st) == 0 ? (long) st.st_size : 0;    /* started now: a new log */
+}
+
+static void keep_log(AiCheck *c, const char *said)
+{
+    char name[200], path[1200];
+    snprintf(name, sizeof name, "ai-check/%.128s.log", c->id);
+    for (char *p = name + 9; *p; p++)
+        if (*p == '/' || *p == ':')
+            *p = '-';
+    cache_path(name, path, sizeof path);
+    sx_mkdirs_for(path, 0755);
+    FILE *f = fopen(path, "we");
+    if (!f)
+        return;
+    int ok = fputs(said, f) >= 0;
+    if (fclose(f) == 0 && ok)
+        snprintf(c->log, sizeof c->log, "%s", path);
+}
+
+/* said: the server's own answer (NULL none), then its log, then what we saw (else_) */
+static void failed(AiCheck *c, const char *said, const char *else_)
+{
+    char why[300] = "";
+    int update = said && *said ? ai_why(said, LOG.old, why, sizeof why) : 0;
+    char *log = *LOG.path ? ai_log_read(LOG.path, LOG.from) : NULL;
+    if (!*why && said && *said)
+        snprintf(why, sizeof why, "%.200s", said);
+    if (!*why)
+        update = ai_why(log, LOG.old, why, sizeof why);
+    c->result = update ? AICHECK_OLD : AICHECK_FAILED;
+    snprintf(c->why, sizeof c->why, "%s", *why ? why : else_);
+    if (log && *log)
+        keep_log(c, log);
+    free(log);
+}
+
+/* a server or model started; 0 no, why in c */
+static int start(const char *id, AiCheck *c)
+{
+    char msg[600] = "";
     int ok = remote_local_start(id, 1, msg, sizeof msg);
     if (ok < 0)
-        snprintf(why, wn, "%s", _("busy: try again later"));
+        snprintf(c->why, sizeof c->why, "%s", _("busy: try again later"));
     else if (!ok)
-        snprintf(why, wn, "%s", _("didn't start: see its log"));
+        snprintf(c->why, sizeof c->why, "%.299s", *msg ? msg : _("didn't start"));
     return ok > 0;
+}
+
+static int helper_up(const Tool *t, AiCheck *c)
+{
+    char log[1200];
+    int there = tool_log(t, log, sizeof log);   /* (the path is set in any case) */
+    log_from_here(log, there && tool_state(t) == TOOL_RUNNING);
+    if (!start(t->id, c))
+        return 0;
+    if (tool_up(t))
+        return 1;
+    failed(c, NULL, _("didn't start"));
+    return 0;
 }
 
 /* ---- each kind ---- */
@@ -235,13 +321,26 @@ static int running_launcher(Launcher *out)
     return 0;
 }
 
-static void check_chat(const Launcher *l, int start_it, AiCheck *c)
+/* what a server says went wrong: {"error": "…"} or {"error": {"message": "…"}}; NULL nothing */
+static const char *error_in(SxJson *j)
+{
+    SxJson *e = sx_json_get(j, "error");
+    const char *m = sx_json_str(sx_json_get(e, "message"));
+    return m ? m : sx_json_str(e);
+}
+
+static void check_chat(const Launcher *l, AiCheck *c)
 {
     snprintf(c->what, sizeof c->what, "%s", l->name);
-    if (start_it && !start(l->id, c->why, sizeof c->why))
+    char log[1200], prog[1024];
+    llama_server_path(prog, sizeof prog);
+    LOG.old = ai_server_old(prog, &TESTED_LLAMA) == 1;
+    llama_log(log, sizeof log);
+    log_from_here(log, 0);
+    if (!start(l->id, c))
         return;
     if (!llama_up()) {
-        snprintf(c->why, sizeof c->why, "%s", _("didn't start: see its log"));
+        failed(c, NULL, _("didn't start"));
         return;
     }
     char url[100];
@@ -253,12 +352,12 @@ static void check_chat(const Launcher *l, int start_it, AiCheck *c)
     SxJson *m = sx_json_get(sx_json_at(sx_json_get(j, "choices"), 0), "message");
     const char *text = sx_json_str(sx_json_get(m, "content")), *thought = sx_json_str(sx_json_get(m, "reasoning_content"));
     int answers = http == 200 && ((text && *text) || (thought && *thought));
-    sx_json_free(j);
     llama_used();
-    if (!answers) {
-        snprintf(c->why, sizeof c->why, "%s", _("no answer"));
+    if (!answers)
+        failed(c, error_in(j), _("no answer"));
+    sx_json_free(j);
+    if (!answers)
         return;
-    }
     const char *tool = "{\"messages\":[{\"role\":\"user\",\"content\":\"What time is it? Use the tool.\"}],"
                        "\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_time\",\"description\":"
                        "\"The current time.\",\"parameters\":{\"type\":\"object\",\"properties\":{}}}}],"
@@ -275,10 +374,8 @@ static void check_chat(const Launcher *l, int start_it, AiCheck *c)
 static void check_picture(const Tool *t, AiCheck *c)
 {
     snprintf(c->what, sizeof c->what, "%s", t->title);
-    if (!start(t->id, c->why, sizeof c->why) || !tool_up(t)) {
-        snprintf(c->why, sizeof c->why, "%s", _("didn't start: see its log"));
+    if (!helper_up(t, c))
         return;
-    }
     tool_busy(t, 1);
     PaintAsk a;
     PaintPut put[PAINT_LORAS];
@@ -286,7 +383,7 @@ static void check_picture(const Tool *t, AiCheck *c)
     paint_init(&a);
     snprintf(a.shape, sizeof a.shape, "square");
     snprintf(a.desc, sizeof a.desc, "a red apple on a wooden table");
-    char url[800], err[300] = "", sl[800], *body = NULL, *script = NULL, *out = NULL;
+    char url[800], err[300] = "", said[400] = "", sl[800], *body = NULL, *script = NULL, *out = NULL;
     snprintf(sl, sizeof sl, "%s/sdcpp/v1/dgl/script?name=" PICTURES_DGL, t->address);
     char *get[] = { "curl", "-s", "--max-time", "20", sl, NULL };
     if (sx_run(get, NULL, NULL, SX_RUN_QUIET, &out) == 0)
@@ -302,6 +399,8 @@ static void check_picture(const Tool *t, AiCheck *c)
         char job[800] = "";
         if (id)
             snprintf(job, sizeof job, "%s/sdcpp/v1/jobs/%s", t->address, id);
+        else                            /* refused at once: why */
+            snprintf(said, sizeof said, "%s", error_in(j) ? error_in(j) : "");
         sx_json_free(j);
         j = NULL;
         for (int i = 0; *job && i < PICTURE_WAIT / 2; i++) {
@@ -327,11 +426,13 @@ static void check_picture(const Tool *t, AiCheck *c)
     char dir[1100], rel[200], save_err[300];
     cache_path("ai-check", dir, sizeof dir);
     char *json = j ? sx_json_write(j, 0) : NULL;
+    if (error_in(j))
+        snprintf(said, sizeof said, "%s", error_in(j));
     sx_json_free(j);
     if (!body && *err)
         snprintf(c->why, sizeof c->why, "%s", err);
     else if (!json || paint_save(json, dir, rel, sizeof rel, save_err, sizeof save_err))
-        snprintf(c->why, sizeof c->why, "%s", _("no picture"));
+        failed(c, said, _("no picture"));
     else if (!sx_fits(c->picture, "%s/%s", dir, rel))
         snprintf(c->why, sizeof c->why, "%s", _("no picture"));
     else
@@ -360,10 +461,8 @@ static int silence(const char *path)
 static void check_listen(const Tool *t, AiCheck *c)
 {
     snprintf(c->what, sizeof c->what, "%s", t->title);
-    if (!start(t->id, c->why, sizeof c->why) || !tool_up(t)) {
-        snprintf(c->why, sizeof c->why, "%s", _("didn't start: see its log"));
+    if (!helper_up(t, c))
         return;
-    }
     char wav[1100], file[1200], url[600], *out = NULL;
     cache_path("ai-check/silence.wav", wav, sizeof wav);
     sx_mkdirs_for(wav, 0755);
@@ -373,22 +472,20 @@ static void check_listen(const Tool *t, AiCheck *c)
     int ok = silence(wav) && sx_run(argv, NULL, NULL, SX_RUN_QUIET, &out) == 0 && out;
     SxJson *j = ok ? sx_json_parse(out, (size_t) -1, NULL) : NULL;
     ok = j && sx_json_get(j, "text");
-    sx_json_free(j);
-    sx_run_free(out);
     tool_used(t);
     if (ok)
         c->result = AICHECK_OK;
     else
-        snprintf(c->why, sizeof c->why, "%s", _("no answer"));
+        failed(c, error_in(j), _("no answer"));
+    sx_json_free(j);
+    sx_run_free(out);
 }
 
 static void check_voice(const Tool *t, AiCheck *c)
 {
     snprintf(c->what, sizeof c->what, "%s", t->title);
-    if (!start(t->id, c->why, sizeof c->why) || !tool_up(t)) {
-        snprintf(c->why, sizeof c->why, "%s", _("didn't start: see its log"));
+    if (!helper_up(t, c))
         return;
-    }
     tool_used(t);
     c->result = AICHECK_OK;
 }
@@ -396,10 +493,8 @@ static void check_voice(const Tool *t, AiCheck *c)
 static void check_search(const Tool *t, AiCheck *c)
 {
     snprintf(c->what, sizeof c->what, "%s", t->title);
-    if (!start(t->id, c->why, sizeof c->why) || !tool_up(t)) {
-        snprintf(c->why, sizeof c->why, "%s", _("didn't start: see its log"));
+    if (!helper_up(t, c))
         return;
-    }
     char url[600];
     int http;
     snprintf(url, sizeof url, "%s/search?q=weather&format=json", t->address);
@@ -438,27 +533,75 @@ static int local_helper(int kind, Tool *out)
     return k >= 0;
 }
 
+/* ---- a clean start ---- */
+static Launcher RAN;                    /* the chat model that ran before the check */
+static int HAD;
+
+static int model_busy(void)             /* somebody's answer comes: connected for a while, not just asked if it runs */
+{
+    for (int i = 0; i < 5; i++) {
+        if (!llama_running(NULL, 0) || !port_in_use(LLAMA_PORT))
+            return 0;
+        usleep(200000);
+    }
+    return 1;
+}
+
+static int stoppable(const Tool *t)     /* an AI helper of this machine that Stop all stops, and it runs */
+{
+    return !*t->remote && t->stop_all && tool_kind(t->id) != TOOL_KIND_NONE && tool_state(t) >= TOOL_STARTING;
+}
+
+/* the AI servers here stopped, their memory free again; 0: one is in the middle of its work, all go on */
+static int stop_all_here(void)
+{
+    static Tool all[TOOL_MAX];
+    char msg[600];
+    int n = tools_load(all, TOOL_MAX), busy = model_busy();
+    tool_busy_ask = 1;
+    for (int i = 0; i < n && !busy; i++)
+        busy = stoppable(&all[i]) && tool_is_busy(&all[i]);
+    tool_busy_ask = 0;
+    if (busy)
+        return 0;
+    if (llama_running(NULL, 0) && !llama_stop_wait(msg, sizeof msg))
+        llama_stop_wait(msg, sizeof msg);           /* (told twice, llama-server ends at once) */
+    for (int i = 0; i < n; i++)
+        if (stoppable(&all[i])) {
+            tool_stop(&all[i], msg, sizeof msg);
+            for (int k = 0; k < 100 && tool_state(&all[i]) >= TOOL_STARTING; k++)   /* 10 s */
+                usleep(100000);
+        }
+    return 1;
+}
+
 static void check_one(const char *id, AiCheck *c)
 {
     memset(c, 0, sizeof *c);
     snprintf(c->id, sizeof c->id, "%.127s", id);
     c->result = AICHECK_FAILED;
+    memset(&LOG, 0, sizeof LOG);
     now_checking(id);
     time_t began = time(NULL);
     Launcher l;
     Tool t;
     static Tool all[TOOL_MAX];
     int kind = -1;
-    if (!strcmp(id, AICHECK_LLAMA)) {
-        int runs = running_launcher(&l);
+    if (!stop_all_here()) {
+        snprintf(c->why, sizeof c->why, "%s", _("busy: try again later"));
+    } else if (!strcmp(id, AICHECK_LLAMA)) {
         const char *want = sx_setting_get("ai", "chat-model");
-        if (runs || find_launcher_of(want && *want ? want : NULL, &l) || find_launcher_of(NULL, &l))
-            check_chat(&l, !runs, c);
-        else
+        if (HAD)
+            l = RAN;
+        if (HAD || find_launcher_of(want && *want ? want : NULL, &l) || find_launcher_of(NULL, &l))
+            check_chat(&l, c);
+        else {
+            c->result = AICHECK_NONE;
             snprintf(c->why, sizeof c->why, "%s", _("no chat model here"));
+        }
     } else if (!strncmp(id, "chat:", 5)) {
         if (find_launcher_of(id + 5, &l))
-            check_chat(&l, 1, c);
+            check_chat(&l, c);
         else
             snprintf(c->why, sizeof c->why, "%s", _("not here any more"));
     } else {
@@ -477,9 +620,17 @@ static void check_one(const char *id, AiCheck *c)
                 if (!strcmp(all[i].id, id) && !*all[i].remote)
                     t = all[i], found = 1, kind = tool_kind(id);
         }
-        if (!found)
-            snprintf(c->why, sizeof c->why, "%s", _("none here"));
-        else if (kind == TOOL_KIND_PICTURES)
+        char prog[1024] = "";
+        if (kind == TOOL_KIND_PICTURES)
+            pictures_server_path(prog, sizeof prog), LOG.old = ai_server_old(prog, &TESTED_SD) == 1;
+        else if (kind == TOOL_KIND_LISTEN)
+            listen_server_path(prog, sizeof prog), LOG.old = ai_server_old(prog, &TESTED_WHISPER) == 1;
+        else if (kind == TOOL_KIND_VOICE)
+            voice_server_path(prog, sizeof prog), LOG.old = ai_server_old(prog, &TESTED_LLAMA) == 1;
+        if (!found) {
+            c->result = AICHECK_NONE;
+            snprintf(c->why, sizeof c->why, "%s", *prog ? _("no model here") : _("not installed"));
+        } else if (kind == TOOL_KIND_PICTURES)
             check_picture(&t, c);
         else if (kind == TOOL_KIND_LISTEN)
             check_listen(&t, c);
@@ -495,10 +646,13 @@ static void check_one(const char *id, AiCheck *c)
 
 static void say(const AiCheck *c)
 {
-    const char *mark = c->result == AICHECK_OK ? "✔" : c->result == AICHECK_PARTLY ? "!" : "✘";
-    printf("%-28s %-40.40s %s %d s%s%s\n", c->id, c->what, mark, c->secs, *c->why ? " · " : "", c->why);
+    char line[400];
+    aicheck_line(c, line, sizeof line);
+    printf("%-28s %-40.40s %s\n", c->id, c->what, line);
     if (*c->picture)
         printf("%-28s %s\n", "", c->picture);
+    if (*c->log)
+        printf("%-28s %s\n", "", c->log);
     fflush(stdout);
 }
 
@@ -543,18 +697,17 @@ int aicheck_main(int argc, char **argv)
     }
     if (models && n < MAX_CHECKS)       /* every model of this machine */
         n += aicheck_models(ids + n, names + n, kinds + n, MAX_CHECKS - n);
-    Launcher before;
-    int had = running_launcher(&before);
+    HAD = running_launcher(&RAN);
     for (int i = 0; i < n; i++) {
         AiCheck c;
         check_one(ids[i], &c);
         say(&c);
-        bad += c.result != AICHECK_OK;
+        bad += c.result != AICHECK_OK && c.result != AICHECK_NONE;
     }
     Launcher after;
-    if (had && (!running_launcher(&after) || strcmp(after.id, before.id))) {   /* the one that ran, again */
+    if (stop_all_here() && HAD && !running_launcher(&after)) {     /* the one that ran, again */
         char msg[600];
-        remote_local_start(before.id, 1, msg, sizeof msg);
+        remote_local_start(RAN.id, 1, msg, sizeof msg);
     }
     now_checking(NULL);
     return bad ? 1 : 0;

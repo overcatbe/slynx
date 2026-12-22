@@ -2,8 +2,7 @@ name: millerSX
 what: the file manager
 settings: page:desktop/programs/millersx
 
-File manager with Miller columns: every folder from / to the current one has its own column, the selected
-item is previewed on the right. Columns follow changes on the disk.
+File manager with Miller columns: every folder from / to the current one has its own column, the selected item is previewed on the right. Columns follow changes on the disk.
 
 == Start
 
@@ -50,12 +49,9 @@ key: Drag files | Ctrl copies, Shift moves, both link, Alt or the right button a
 
 == Toolbar
 
-Up, home folder, / (Computer), bookmarks, path, search, menu, trash. Bookmarks are shared with millerX,
-Thunar, the GTK file dialogs.
+Up, home folder, / (Computer), bookmarks, path, search, menu, trash. Bookmarks are shared with millerX, Thunar, the GTK file dialogs.
 
-Computer lists disks, USB sticks, network shares with free space. A click mounts, Safe to remove unmounts &
-switches off. Connect to server… or an address in the path field (sftp://, smb://, rsh://) opens a network
-folder through [slynx-mount > doc:slynx-mount].
+Computer lists disks, USB sticks, network shares with free space. A click mounts, Safe to remove unmounts & switches off. Connect to server… or an address in the path field (sftp://, smb://, rsh://) opens a network folder through [slynx-mount > doc:slynx-mount].
 
 == Preview
 
@@ -68,42 +64,31 @@ As root no pictures, videos, PDFs, archives are read.
 
 == Open
 
-Set default sets the program for a file type, on a folder the one for folders, in ~/.config/mimeapps.list, valid for
-all desktops & other programs.
+Set default sets the program for a file type, on a folder the one for folders, in ~/.config/mimeapps.list, valid for all desktops & other programs.
 
-Programs, scripts, launchers never start without a question, unless they belong to the system or were trusted before.
-A trusted file that has changed is asked about again (SHA-256).
+Programs, scripts, launchers never start without a question, unless they belong to the system or were trusted before. A trusted file that has changed is asked about again (SHA-256).
 
-Show in folder in browsers opens millerSX, in every desktop, if it is chosen for folders: right click on a folder,
-Set default, or [slynxsys, Programs, Defaults, Folders > page:desktop/programs/defaults].
-With another choice slynx doesn't answer, the file managers of the system do.
-While nothing is chosen, millerSX opens only in a slynx session.
+Show in folder in browsers opens millerSX, in every desktop, if it is chosen for folders: right click on a folder, Set default, or [slynxsys, Programs, Defaults, Folders > page:desktop/programs/defaults]. With another choice slynx doesn't answer, the file managers of the system do. While nothing is chosen, millerSX opens only in a slynx session.
 
 A choice made in slynx counts at once, one made elsewhere (another desktop, xdg-mime) from the next login to slynx on.
 
 == Copy, move, delete
 
-If something exists already: Replace or Merge, Skip, Keep both. Two items of the same name in one paste: the
-second becomes "name (2)". Jobs run in the background, the progress is shown at the bottom.
+If something exists already: Replace or Merge, Skip, Keep both. Two items of the same name in one paste: the second becomes "name (2)". Jobs run in the background, the progress is shown at the bottom.
 
-Save as in the programs of slynx goes through millerSX. If the file exists, it asks: Cancel, Replace. Enter
-alone is Cancel.
+Save as in the programs of slynx goes through millerSX. If the file exists, it asks: Cancel, Replace. Enter alone is Cancel.
 
-The trash follows the freedesktop.org standard & includes the trash of other disks. Put
-back returns an item to its place.
+The trash follows the freedesktop.org standard & includes the trash of other disks. Put back returns an item to its place.
 
 == Archives
 
-Extract here, Extract to…, Compress… without external programs. Formats to create: zip, tar.gz, tar.xz,
-tar.zst, 7z. Existing files are never overwritten, nothing is extracted outside the folder.
+Extract here, Extract to…, Compress… without external programs. Formats to create: zip, tar.gz, tar.xz, tar.zst, 7z. Existing files are never overwritten, nothing is extracted outside the folder.
 
-A zip can be encrypted, AES-256 or ZipCrypto, password from 12 characters. File names & sizes stay readable.
-Encrypted zip files can be extracted, encrypted 7z or rar files can't.
+A zip can be encrypted, AES-256 or ZipCrypto, password from 12 characters. File names & sizes stay readable. Encrypted zip files can be extracted, encrypted 7z or rar files can't.
 
 == Context menu
 
-- Compare: two text files in [slynxedit > doc:slynxedit] or the program set under
-  [Defaults > page:desktop/programs/defaults]; folders in meld, kdiff3, kompare, diffuse, else as a diff
+- Compare: two text files in [slynxedit > doc:slynxedit] or the program set under [Defaults > page:desktop/programs/defaults]; folders in meld, kdiff3, kompare, diffuse, else as a diff
 - Checksums…: MD5, SHA-1, SHA-256; compares with a pasted checksum
 - Disk usage: the folder as a pie chart in slynxsys
 - Set as wallpaper…, Write to USB stick…, Send to a device…, when they fit
@@ -113,8 +98,7 @@ Encrypted zip files can be extracted, encrypted 7z or rar files can't.
 
 == Properties
 
-Permissions as ticks or as a number (755), for several items at once. Everything inside… sets one number for
-all files, one for all folders below. Links aren't followed, other mounted disks are left out.
+Permissions as ticks or as a number (755), for several items at once. Everything inside… sets one number for all files, one for all folders below. Links aren't followed, other mounted disks are left out.
 
 == Settings
 

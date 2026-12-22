@@ -22,7 +22,6 @@
 #include <string.h>
 #include <sys/prctl.h>
 #include <sys/wait.h>
-#include <time.h>
 #include <unistd.h>
 
 #define FPS 30
@@ -1045,13 +1044,6 @@ static char STILL_DIR[4096];
 static void (*STILL_FRAME)(const uint32_t *px, int w, int h, void *data);
 static void *STILL_DATA;
 
-static double mono(void)
-{
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (double) t.tv_sec + t.tv_nsec / 1e9;
-}
-
 static pid_t spawn(Argv *a, int *out, int *err)
 {
     int po[2], pe[2];
@@ -1314,7 +1306,7 @@ int render_play(SxApp *app, const char *dir, double t, int w, int h,
     PLAY.has_video = sh.has_video;
     PLAY.buf = sh.has_video ? malloc((size_t) sh.ow * (size_t) sh.oh * 4) : NULL;
     PLAY.frame = frame, PLAY.ended = ended, PLAY.data = data;
-    PLAY.t0 = t, PLAY.started = mono();
+    PLAY.t0 = t, PLAY.started = sx_now_s();
     PLAY.pid = spawn(&a, &PLAY.out, &PLAY.err);
     argv_free(&a);
     if (PLAY.pid <= 0) {
@@ -1348,7 +1340,7 @@ double render_position(void)
 {
     if (PLAY.has_video)
         return PLAY.t0 + (double) PLAY.frames / FPS;
-    return PLAY.t0 + (mono() - PLAY.started);
+    return PLAY.t0 + (sx_now_s() - PLAY.started);
 }
 
 /* ---- the export ---- */

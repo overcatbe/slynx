@@ -7,6 +7,7 @@
  * Import takes pasted text or a file (HTML, PDF, Markdown, text) and splits it into chapters.
  * The talk with a persona: talk.c; its suggestions: suggest.c; notes on the text: review.c; export: export.c. */
 #define _GNU_SOURCE
+#include "buf.h"
 #include "writewin.h"
 #include "writing.h"
 #include "export.h"
@@ -98,7 +99,7 @@ static void new_text(const char *text)      /* into the editor: no marks in it y
 }
 
 /* the chapter as its file has it: the editor's text without the new parts */
-static char *file_text(void)
+static char *chapter_text(void)
 {
     char *t = strdup(sx_textbox_get(W.editor));
     if (!t || !W.n_sug)
@@ -313,19 +314,6 @@ static int lay_in_saved(const WrProject *p, const char *file, const char *ft)
     return gone;
 }
 
-static void commas(int n, char *out, size_t len)
-{
-    char d[32];
-    snprintf(d, sizeof d, "%d", n);
-    size_t k = 0, l = strlen(d);
-    for (size_t i = 0; i < l && k + 2 < len; i++) {
-        out[k++] = d[i];
-        if ((l - i - 1) % 3 == 0 && i + 1 < l)
-            out[k++] = ',';
-    }
-    out[k] = 0;
-}
-
 static void show_status(const char *note)
 {
     if (!W.status)
@@ -334,9 +322,9 @@ static void show_status(const char *note)
         sx_label_set(W.status, project() ? "" : _("No project yet: New project… or Import…"));
         return;
     }
-    char *now = file_text(), c[32], t[32], line[400];
-    commas(wr_words(wr_body_of(now ? now : "")), c, sizeof c);
-    commas(W.total, t, sizeof t);
+    char *now = chapter_text(), c[32], t[32], line[400];
+    text_commas(wr_words(wr_body_of(now ? now : "")), c, sizeof c);
+    text_commas(W.total, t, sizeof t);
     int unsaved = now && W.saved_text && strcmp(now, W.saved_text);
     snprintf(line, sizeof line, _("This chapter %s words · all chapters %s words · %s"), c, t,
              note ? note : unsaved ? _("not saved yet: within a minute, or Ctrl+S") : _("saved"));
@@ -357,7 +345,7 @@ static int save(void)
     WrProject *p = project();
     if (!p || !*W.file)
         return 1;
-    char *text = file_text();
+    char *text = chapter_text();
     if (text && (!W.saved_text || strcmp(text, W.saved_text))) {
         int err = wr_save_chapter(p, W.file, text);
         if (err) {
@@ -629,7 +617,7 @@ static int sug_add(Sug *s, int n)
     int added = 0;
     if (!*W.file || !n)
         return 0;
-    char *ft = file_text();
+    char *ft = chapter_text();
     Sug *old;
     int k = sug_now(&old);
     Sug *all = calloc((size_t) (k + n), sizeof *all);
@@ -727,7 +715,7 @@ static void open_chapter(int row)
 static char *label_of(const WrProject *p, int i, const char *text, int remembered)
 {
     char title[300], fit[300], words[32], notes[100] = "", *line = NULL;
-    commas(wr_words(wr_body_of(text)), words, sizeof words);
+    text_commas(wr_words(wr_body_of(text)), words, sizeof words);
     wr_title_of(text, _("untitled"), title, sizeof title);
     int ms = remembered ? mem_state(p, p->ch[i].file, text) : MEM_OK, n = review_open(p->ch[i].file);
     if (n)
@@ -803,7 +791,7 @@ static void counted(SxApp *app, void *d)
     if (!p || row < 0 || row >= W.nlabels || !*W.file)
         return;
     review_typed();
-    char *text = file_text();
+    char *text = chapter_text();
     free(W.labels[row]);
     W.labels[row] = label_of(p, row, text ? text : "", mem_any(p));
     sx_list_set_items(W.list, (const char *const *) W.labels, W.nlabels, row);
@@ -887,7 +875,7 @@ static void delete_answer(int button, const char *text, int ticked, void *d)
     WrProject *p = project();
     if (button != 1 || !p || !*W.file || !save())
         return;
-    char title[300], *now = file_text();
+    char title[300], *now = chapter_text();
     wr_title_of(now ? now : "", W.file, title, sizeof title);
     free(now);
     int row = sx_list_get(W.list);
@@ -907,7 +895,7 @@ static void delete_chapter(SxWidget *w, void *d)
     (void) d;
     if (!*W.file)
         return;
-    char *now = file_text(), title[300], text[500];
+    char *now = chapter_text(), title[300], text[500];
     wr_title_of(now ? now : "", W.file, title, sizeof title);
     free(now);
     snprintf(text, sizeof text, _("Delete \"%s\"?\n(It goes to the project's .trash folder.)"), title);
@@ -975,7 +963,7 @@ static void cast_refresh(void)
         cast_close();
         return;
     }
-    char *text = file_text(), *chosen = wr_cast(p, W.file), *named = mem_cast(p, text ? text : ""), title[300];
+    char *text = chapter_text(), *chosen = wr_cast(p, W.file), *named = mem_cast(p, text ? text : ""), title[300];
     wr_title_of(text ? text : "", _("untitled"), title, sizeof title);
     snprintf(cast_for[0], sizeof cast_for[0], "%s", p->id);
     snprintf(cast_for[1], sizeof cast_for[1], "%s", W.file);
@@ -1248,7 +1236,7 @@ static void post_clicked(SxWidget *w, void *d)
     if (!*W.file)
         return;
     save();
-    char *text = file_text();
+    char *text = chapter_text();
     char *html = ex_for_posting(wr_body_of(text ? text : ""));
     sx_clip_set_html(W.app, html, html);
     free(html);
@@ -1352,7 +1340,7 @@ static void import_count(void)
             words += wr_words(I.bodies[i]);
         }
     char w[32], line[200];
-    commas(words, w, sizeof w);
+    text_commas(words, w, sizeof w);
     snprintf(line, sizeof line, _("%d chapters, %s words"), n, w);
     sx_label_set(I.summary, line);
 }
@@ -1365,7 +1353,7 @@ static void import_labels(int keep)
     I.labels = calloc((size_t) (I.n ? I.n : 1), sizeof *I.labels);
     for (int i = 0; I.labels && i < I.n; i++) {
         char w[32];
-        commas(wr_words(I.bodies[i]), w, sizeof w);
+        text_commas(wr_words(I.bodies[i]), w, sizeof w);
         if (asprintf(&I.labels[i], "%s  %s  ·  %s words", I.ticked[i] ? "☑" : "☐", I.titles[i], w) < 0)
             I.labels[i] = strdup("");
     }
@@ -1543,7 +1531,7 @@ static void import_ok(SxWidget *w, void *d)
     free(t);
     free(b);
     char wds[32], m[200];
-    commas(words, wds, sizeof wds);
+    text_commas(words, wds, sizeof wds);
     snprintf(m, sizeof m, _("Imported %d chapters, %s words."), k, wds);
     sx_window_close(I.win);
     fill_projects(select);
@@ -1610,17 +1598,6 @@ static void import_gone(SxWindow *w, void *d)
     memset(&I, 0, sizeof I);
 }
 
-static int import_key(SxWindow *w, KeySym ks, unsigned state, void *d)
-{
-    (void) state;
-    (void) d;
-    if (ks == XK_Escape) {
-        sx_window_close(w);
-        return 1;
-    }
-    return 0;
-}
-
 static void import_window(void)
 {
     if (I.win) {
@@ -1630,7 +1607,7 @@ static void import_window(void)
     memset(&I, 0, sizeof I);
     I.win = sx_window_new(W.app, _("Import"), 980, 720, 600, 400, import_paint, import_layout, NULL);
     I.win->on_destroy = import_gone;
-    I.win->on_key = import_key;
+    I.win->on_key = sx_esc_closes;
     I.file_btn = sx_button_new(I.win, _("From file…"), SX_BUTTON_NORMAL);
     sx_widget_on_change(I.file_btn, from_file, NULL);
     const char *splits[4];
@@ -1862,7 +1839,7 @@ static void relabel(void)
     W.nlabels = 0;
     int remembered = mem_any(p);
     for (int i = 0; W.labels && i < p->n; i++) {
-        char *text = !strcmp(p->ch[i].file, W.file) ? file_text() : wr_chapter(p, p->ch[i].file);
+        char *text = !strcmp(p->ch[i].file, W.file) ? chapter_text() : wr_chapter(p, p->ch[i].file);
         W.labels[i] = label_of(p, i, text ? text : "", remembered);
         free(text);
         W.nlabels++;
@@ -1945,15 +1922,15 @@ void writing_window(SxApp *app)
     }
     sug_bar();
     W.sug_timer = sx_after(app, 400, sug_tick, NULL);
-    static const TalkHost HOST = { host_project, host_file, host_save, show_status, NULL, file_text, to_file, sug_add,
+    static const TalkHost HOST = { host_project, host_file, host_save, show_status, NULL, chapter_text, to_file, sug_add,
                                    run_review };
     TalkHost h = HOST;
     h.editor = W.editor;
     talk_init(app, W.win, &h);
-    static const ReviewHost RHOST = { host_project, host_file, file_text, host_save, show_status, relabel, sug_add,
+    static const ReviewHost RHOST = { host_project, host_file, chapter_text, host_save, show_status, relabel, sug_add,
                                       file_selection, file_select, note_marks_set, note_marks_get, show_tab };
     review_init(app, W.win, &RHOST);
-    static const MemHost MHOST = { host_project, host_file, file_text, host_save, show_status, relabel };
+    static const MemHost MHOST = { host_project, host_file, chapter_text, host_save, show_status, relabel };
     memtab_init(app, W.win, &MHOST);
     const char *rt[3] = { _("Talk"), _("Review"), _("Memory") };
     W.rtabs = sx_tabs_new(W.win, rt, 3, 0);

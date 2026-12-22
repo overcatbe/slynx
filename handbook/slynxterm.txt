@@ -2,8 +2,7 @@ name: slynxterm
 what: the terminal
 settings: page:desktop/programs/slynxterm
 
-X11 terminal emulator, compatible with TERM=xterm-256color, true colour. One window, one shell.
-No tabs, no menu bar.
+X11 terminal emulator, compatible with TERM=xterm-256color, true colour. One window, one shell. No tabs, no menu bar.
 
 == Start
 
@@ -12,11 +11,9 @@ cmd: slynxterm -d folder | start in this folder
 cmd: slynxterm -e command args | run a command instead of the shell; must be the last option
 cmd: slynxterm --hold -e command | keep the window when the command ends; Enter or Esc closes it
 
-Without -d it starts in the folder set under Start in. Home only applies to windows opened from
-slynx: started from a shell, slynxterm stays in that shell's folder.
+Without -d it starts in the folder set under Start in. Home only applies to windows opened from slynx: started from a shell, slynxterm stays in that shell's folder.
 
-Own start command replaces the shell, for example tmux new -A -s main. It runs through /bin/sh -c.
-If it fails, the window stays open with the exit code. -e takes precedence.
+Own start command replaces the shell, for example tmux new -A -s main. It runs through /bin/sh -c. If it fails, the window stays open with the exit code. -e takes precedence.
 
 == Keys
 
@@ -32,8 +29,7 @@ key: Shift+PgUp, Shift+PgDn | scroll one screen
 key: Shift+Home, Shift+End | top, bottom of the scrollback
 key: → | accept the suggestion
 
-In the find bar: Enter finds the next match up, Shift+Enter down, Ctrl+Shift+C copies the match, Esc
-closes the bar. Case is ignored for A-Z. A match has to be within one line of the window.
+In the find bar: Enter finds the next match up, Shift+Enter down, Ctrl+Shift+C copies the match, Esc closes the bar. Case is ignored for A-Z. A match has to be within one line of the window.
 
 == Mouse
 
@@ -43,43 +39,31 @@ key: Shift+click | extend the selection to this point, also after scrolling
 key: Ctrl+click | open a link
 key: Right click | menu: Copy, Paste, Select all, New window, Terminal settings…
 
-Programs with mouse support (vim, mc, htop) receive the mouse themselves. Shift gives it back to
-slynxterm: Shift+drag selects, Ctrl+Shift+click opens a link. With Right click set to Paste,
-Shift+right click opens the menu.
+Programs with mouse support (vim, mc, htop) receive the mouse themselves. Shift gives it back to slynxterm: Shift+drag selects, Ctrl+Shift+click opens a link. With Right click set to Paste, Shift+right click opens the menu.
 
 Pasted text is stripped of control characters, except tab and line breaks.
 
 == Scrollback
 
-Output doesn't move a scrolled-back view. Typing or pasting returns to the prompt. In less or man the
-wheel sends the arrow keys.
+Output doesn't move a scrolled-back view. Typing or pasting returns to the prompt. In less or man the wheel sends the arrow keys.
 
 == Links
 
-Addresses starting with http://, https://, file:// or www. are underlined under the mouse, also
-across wrapped lines. Ctrl+click opens them with xdg-open.
+Addresses starting with http://, https://, file:// or www. are underlined under the mouse, also across wrapped lines. Ctrl+click opens them with xdg-open.
 
-Links set by programs (OSC 8: ls --hyperlink, gcc, git) show their real address in a tooltip. Only
-http, https, mailto and files on this machine open.
+Links set by programs (OSC 8: ls --hyperlink, gcc, git) show their real address in a tooltip. Only http, https, mailto and files on this machine open.
 
 == Suggestions
 
-Bash only, off by default. After two characters the rest of a matching command appears dim behind the
-cursor. → inserts it, nothing is run. Sources, in this order: commands typed in this window, the bash
-history, slynx's own list.
+Bash only, off by default. After two characters the rest of a matching command appears dim behind the cursor. → inserts it, nothing is run. Sources, in this order: commands typed in this window, the bash history, slynx's own list.
 
-slynxterm marks the prompt through PROMPT_COMMAND in the environment, .bashrc isn't changed. If
-.bashrc sets PROMPT_COMMAND itself, there are no suggestions. None in other shells, ssh, tmux, vim or
-at password prompts either.
+slynxterm marks the prompt through PROMPT_COMMAND in the environment, .bashrc isn't changed. If .bashrc sets PROMPT_COMMAND itself, there are no suggestions. None in other shells, ssh, tmux, vim or at password prompts either.
 
 == Colours
 
-A terminal theme is separate from the desktop theme. Only Theme colours, the default, follows the
-desktop theme. Included: Night, Paper, Solarized dark, Solarized light, Haze, Mist, slynx, Mars.
+A terminal theme is separate from the desktop theme. Only Theme colours, the default, follows the desktop theme. Included: Night, Paper, Solarized dark, Solarized light, Haze, Mist, slynx, Mars.
 
-Your own creates a theme from the colour wheel; red and green stay those of the desktop theme. Colours
-in detail changes single colours, with a warning where one is hard to read. Save as… keeps a theme,
-Import… and Export… share it as a file. Open windows change at once.
+Your own creates a theme from the colour wheel; red and green stay those of the desktop theme. Colours in detail changes single colours, with a warning where one is hard to read. Save as… keeps a theme, Import… and Export… share it as a file. Open windows change at once.
 
 == Settings
 

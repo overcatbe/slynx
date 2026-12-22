@@ -787,19 +787,6 @@ static char *do_list(const char *given, const Rules *r, const char **outcome)
     return buf_take(&b);
 }
 
-static double now_s(void)
-{
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (double) t.tv_sec + t.tv_nsec / 1e9;
-}
-
-static const char *base_name(const char *p)
-{
-    const char *s = strrchr(p, '/');
-    return s ? s + 1 : p;
-}
-
 typedef struct {
     char pattern[600];
     List found;
@@ -810,14 +797,14 @@ static int find_one(const char *path, void *data)
 {
     Find *f = data;
     char low[NAME_MAX + 1];
-    snprintf(low, sizeof low, "%s", base_name(path));
+    snprintf(low, sizeof low, "%s", file_name(path));
     lower_ascii(low);
     if (!fnmatch(f->pattern, low, 0)) {
         add(&f->found, path);
         if (f->found.n >= 200)
             return 1;
     }
-    return now_s() > f->end;
+    return sx_now_s() > f->end;
 }
 
 static int has_glob(const char *s) { return strpbrk(s, "*?[") != NULL; }
@@ -831,7 +818,7 @@ static char *do_find(const char *given, const char *name, const Rules *r, const 
         *outcome = "refused";
         return refusal;
     }
-    Find f = { .end = now_s() + 15 };
+    Find f = { .end = sx_now_s() + 15 };
     char low[512];
     snprintf(low, sizeof low, "%s", name);
     lower_ascii(low);
@@ -861,10 +848,10 @@ typedef struct {
 static int search_one(const char *path, void *data)
 {
     Search *s = data;
-    if (now_s() > s->end || s->hits.n >= 60 || s->files >= 4000)
+    if (sx_now_s() > s->end || s->hits.n >= 60 || s->files >= 4000)
         return 1;
     char low[NAME_MAX + 1], rp[PATH_MAX];
-    snprintf(low, sizeof low, "%s", base_name(path));
+    snprintf(low, sizeof low, "%s", file_name(path));
     lower_ascii(low);
     real(path, rp, sizeof rp);
     if (fnmatch(s->pattern, low, 0) || never(rp, s->r))
@@ -922,7 +909,7 @@ static char *do_search(const char *given, const char *text, const char *name, co
         *outcome = "failed";
         return strdup("Give the text to look for.");
     }
-    Search s = { .end = now_s() + 20, .r = r };
+    Search s = { .end = sx_now_s() + 20, .r = r };
     char pat[512];
     snprintf(pat, sizeof pat, "%s", name && *name ? name : "*");
     lower_ascii(pat);
@@ -1137,8 +1124,8 @@ static int save(const char *path, const char *old, const char *new, int *no_back
         strftime(when, sizeof when, "%Y%m%d-%H%M%S", &tm);
         int bfd = -1;
         for (int k = 1; bfd < 0 && k < 100; k++) {     /* the same name in the same second: -2, -3 … */
-            n = k == 1 ? snprintf(to, sizeof to, "%s/%s-%s", keep, when, base_name(path))
-                       : snprintf(to, sizeof to, "%s/%s-%d-%s", keep, when, k, base_name(path));
+            n = k == 1 ? snprintf(to, sizeof to, "%s/%s-%s", keep, when, file_name(path))
+                       : snprintf(to, sizeof to, "%s/%s-%d-%s", keep, when, k, file_name(path));
             if (n < 0 || (size_t) n >= sizeof to)
                 return ENAMETOOLONG;
             bfd = open(to, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);

@@ -284,8 +284,8 @@ int bridge_icons(SxApp *a)
     memcpy(c.c3, h[2], 8);
     sx_icon_colors(a, h);                   /* 1 → 2: as libslynx draws them */
     memcpy(c.c1, h[0], 8), memcpy(c.c2, h[1], 8);
-    bridge_hex(&t->fg, c.fg), bridge_hex(&t->bg, c.bg), bridge_hex(&t->accent, c.accent);
-    bridge_hex(&t->danger, c.danger), bridge_hex(&t->ok, c.ok);
+    sx_color_hex(&t->fg, c.fg), sx_color_hex(&t->bg, c.bg), sx_color_hex(&t->accent, c.accent);
+    sx_color_hex(&t->danger, c.danger), sx_color_hex(&t->ok, c.ok);
     if (sx_mkdirs(tmp, 0755) != 0)
         return 0;
     char mark[1100];

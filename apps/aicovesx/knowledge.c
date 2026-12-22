@@ -846,12 +846,6 @@ static char *search(const Persona *p, const char *words)
     return buf_take(&b);
 }
 
-static const char *base_name(const char *s)
-{
-    const char *sl = strrchr(s, '/');
-    return sl ? sl + 1 : s;
-}
-
 static char *read_file(const Persona *p, const char *file, long start_line, long max_lines)
 {
     Item *it;
@@ -860,7 +854,7 @@ static char *read_file(const Persona *p, const char *file, long start_line, long
         if (!strcmp(it[i].name, file))
             at = i;
     for (int i = 0; i < n && at < 0; i++)
-        if (!strcmp(base_name(it[i].name), base_name(file)))
+        if (!strcmp(file_name(it[i].name), file_name(file)))
             at = i;
     Buf b = { 0 };
     if (at < 0) {

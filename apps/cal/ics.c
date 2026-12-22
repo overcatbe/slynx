@@ -258,9 +258,10 @@ static long duration_min(const char *v)     /* P1D, PT1H30M, -P1W: minutes */
     long m = 0, n = 0;
     int in_t = 0;
     for (; *v; v++) {
-        if (isdigit((unsigned char) *v))
-            n = n * 10 + (*v - '0');
-        else {
+        if (isdigit((unsigned char) *v)) {
+            if (n < 100000000)              /* 190 years in minutes: longer is no date */
+                n = n * 10 + (*v - '0');
+        } else {
             switch (*v) {
             case 'W': m += n * 7 * 1440; break;
             case 'D': m += n * 1440; break;
@@ -338,8 +339,9 @@ static void rule_parse(CalEvent *e, const char *v)
             int sign = 1, num = 0;
             if (*p == '+' || *p == '-')
                 sign = *p == '-' ? -1 : 1, p++;
-            while (isdigit((unsigned char) *p))
-                num = num * 10 + (*p++ - '0');
+            for (; isdigit((unsigned char) *p); p++)
+                if (num < 1000)             /* a 53rd at most: more is nothing */
+                    num = num * 10 + (*p - '0');
             int w = wd_of(p);
             if (w < 0) {
                 e->odd = 1;

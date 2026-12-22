@@ -5,15 +5,11 @@ One window for all settings of slynx & of the machine. The programs have no sett
 
 == The window
 
-Areas on the left, the pages of an area as tabs or as a second column. The search finds pages by name, area
-or related words such as dpi, port, ssh. Changes are kept with Apply, Revert returns to the saved state. Changes
-that aren't applied are dropped when the page is left. Pages without Apply save at once.
+Areas on the left, the pages of an area as tabs or as a second column. The search finds pages by name, area or related words such as dpi, port, ssh. Changes are kept with Apply, Revert returns to the saved state. Changes that aren't applied are dropped when the page is left. Pages without Apply save at once.
 
-Windows with fields, such as a connection, a tool, a tunnel or a password, ask when they are closed with changes
-that aren't saved: Keep editing, Close without saving. Cancel closes without asking.
+Windows with fields, such as a connection, a tool, a tunnel or a password, ask when they are closed with changes that aren't saved: Keep editing, Close without saving. Cancel closes without asking.
 
-slynxsys runs as the user. Actions that need root are done by slynx-roothelper after the root password, one
-at a time.
+slynxsys runs as the user. Actions that need root are done by slynx-roothelper after the root password, one at a time.
 
 == The areas
 
@@ -27,8 +23,7 @@ at a time.
 
 == Default programs
 
-[Programs, Defaults > page:desktop/programs/defaults] sets which program opens a kind of file. The choice is
-valid for all desktops. Other… lists every installed program.
+[Programs, Defaults > page:desktop/programs/defaults] sets which program opens a kind of file. The choice is valid for all desktops. Other… lists every installed program.
 
 set: Text and code | any program | slynxedit
 set: Web browser | any program | not set by slynx
@@ -43,14 +38,12 @@ set: Documents, Spreadsheets, Presentations | any program | the installed office
 
 == In other desktops
 
-slynxsys runs on any X11 desktop. Some settings are read only by parts that start with a slynx session; their pages say
-so there.
+slynxsys runs on any X11 desktop. Some settings are read only by parts that start with a slynx session; their pages say so there.
 
 Only in slynx:
 
 - Keys, Workspaces, Startup (At login, On demand), Frame rate limit
-- Appearance: the desktop background, title bars, shadows & fading windows, edge snapping, full screen, the GTK theme, the
-  colours & fonts for GTK & Qt programs, the handle for touch screens
+- Appearance: the desktop background, title bars, shadows & fading windows, edge snapping, full screen, the GTK theme, the colours & fonts for GTK & Qt programs, the handle for touch screens
 - Language & locale: the locale for other programs. The language of slynx itself is valid everywhere
 - Power: everything about idle, lid, power button, low battery, the brightness at login
 - Bluetooth: Off at login. Disks: the warning when a disk is full. SSH: Start ssh-agent at login

@@ -36,6 +36,7 @@ struct Stream {
     int got_text, stopped, overflow;
     int got_think;                  /* it thought (words in the fold) */
     int out_of_length;              /* the server ended it at max_tokens (finish_reason "length") */
+    int limit;                      /* the request's max_tokens (0: none) */
     int in_think;                   /* the text began with <think>: thinking until </think> (-1 not known yet) */
     int busy_timer;                 /* tells the idle stop the model is busy, every 30 s until the end */
     /* tools the model asks for, put together from its pieces */
@@ -215,6 +216,31 @@ const char *ai_url(const char *path)
     return url;
 }
 
+/* a tool call that ends in the middle: the answer's limit came first, or the model broke off. llama-server answers
+ * that with its JSON reader's error ("... missing closing quote", "... unexpected end of input") */
+static int call_cut(const Stream *s, const char *said)
+{
+    if (said)
+        return strstr(said, "Failed to parse tool call arguments") &&
+               (strstr(said, "missing closing quote") || strstr(said, "unexpected end of input"));
+    for (int i = 0; s->out_of_length && i < s->n_calls; i++) {
+        SxJson *j = s->call[i].args ? sx_json_parse(s->call[i].args, (size_t) -1, NULL) : NULL;
+        sx_json_free(j);
+        if (!j)
+            return 1;
+    }
+    return 0;
+}
+
+static void cut_text(const Stream *s, char *out, size_t n)
+{
+    if (s->limit > 0)
+        snprintf(out, n, _("The answer reached its limit of %d tokens before a tool was called. More: Length in the chat, "
+                           "Longest answer in the persona's settings."), s->limit);
+    else
+        snprintf(out, n, "%s", _("The model broke off in the middle of a tool call. Send again."));
+}
+
 /* the server's error in words a person can use */
 static void error_text(Stream *s, int code, char *out, size_t n)
 {
@@ -229,7 +255,10 @@ static void error_text(Stream *s, int code, char *out, size_t n)
     else if (*s->other) {
         SxJson *j = sx_json_parse(s->other, (size_t) -1, NULL);
         const char *m = sx_json_str(sx_json_get(sx_json_get(j, "error"), "message"));
-        snprintf(out, n, _("The model's server says: %.300s"), m ? m : s->other);
+        if (call_cut(s, m ? m : s->other))
+            cut_text(s, out, n);
+        else
+            snprintf(out, n, _("The model's server says: %.300s"), m ? m : s->other);
         sx_json_free(j);
     } else if (code)
         snprintf(out, n, _("Talking to the model failed (curl %d)."), code);
@@ -262,6 +291,9 @@ static void finish(Stream *s)
             snprintf(err, sizeof err, "%s", _("The model's server sent something far too long."));
         else
             error_text(s, code, err, sizeof err);
+        e = err;
+    } else if (!s->stopped && (*s->other || s->n_calls) && call_cut(s, *s->other ? s->other : NULL)) {
+        cut_text(s, err, sizeof err);   /* text came, then a call cut off: never run half a call */
         e = err;
     }
     StreamCalls c = s->calls;
@@ -409,6 +441,8 @@ Stream *stream_start(SxApp *app, const char *request, const StreamCalls *calls)
     s->writer = writer;
     s->fd = out[0];
     s->calls = *calls;
+    const char *limit = strstr(request, "\"max_tokens\":");  /* the key: inside a text its quotes have a \ */
+    s->limit = limit ? atoi(limit + 13) : 0;
     s->busy_timer = sx_after(app, 30000, busy, s);     /* Send itself was "used" already */
     return s;
 }

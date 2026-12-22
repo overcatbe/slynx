@@ -3,7 +3,7 @@
 # Copyright (C) 2026 overcatbe
 """The Handbook (handbook/*.txt, the one source) checked, and made into other forms.
 
-    tools/handbook check            its lines and links (part of meson test); exit 1: something's wrong
+    tools/handbook check            its lines and links, by hand before a release; exit 1: something's wrong
     tools/handbook text FILE        all of it as one text file, for an AI persona's knowledge
     tools/handbook wiki FOLDER      GitHub's wiki: its pages into a clone of slynx.wiki; looking at
                                     them, committing and pushing is up to you

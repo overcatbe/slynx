@@ -3,6 +3,7 @@ apps/cal/year.c
 apps/cal/edit.c
 apps/cal/store.c
 apps/disk/main.c
+apps/aicovesx/aitools.c
 apps/aicovesx/chat.c
 apps/aicovesx/editor.c
 apps/aicovesx/export.c
@@ -148,6 +149,7 @@ apps/slynxsys/tools.c
 apps/slynxsys/gpufit.c
 apps/slynxsys/aiservers.c
 apps/slynxsys/aicheck.c
+apps/slynxsys/aiwhy.c
 apps/slynxsys/pages/aicheck.c
 apps/slynxsys/xkb.c
 apps/slynxsys/xkbdlg.c

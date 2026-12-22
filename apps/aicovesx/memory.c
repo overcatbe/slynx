@@ -794,18 +794,6 @@ static int comes_up(const Entry *en, int ne, int i, const char *text)
     return 0;
 }
 
-static int line_in(const char *lines, const char *what)
-{
-    size_t k = strlen(what);
-    for (const char *l = lines; l && *l;) {
-        size_t n = strcspn(l, "\n");
-        if (n == k && !strncmp(l, what, k))
-            return 1;
-        l += n + (l[n] == '\n');
-    }
-    return 0;
-}
-
 char *mem_cast(const WrProject *p, const char *text)
 {
     char *cast = mem_read(p, "cast.md");
@@ -840,7 +828,7 @@ static char *cast_for(const char *cast, const char *text, const char *chosen)
     }
     int *want = calloc((size_t) ne, sizeof *want);
     for (int i = 0; want && i < ne; i++)
-        want[i] = line_in(chosen, en[i].label) || comes_up(en, ne, i, text);
+        want[i] = text_line_in(chosen, en[i].label) || comes_up(en, ne, i, text);
     size_t cap = strlen(cast) + 2;
     char *o = calloc(1, cap);
     for (int i = 0; o && want && i < ns; i++) {
@@ -913,7 +901,7 @@ char *mem_for_prompt(const WrProject *p, const char *open_file, size_t room, con
         int known = 0;                      /* picked people who are still on the page */
         for (char *l = chosen; l && *l && !known;) {
             char *e = strchr(l, '\n'), *one = strndup(l, e ? (size_t) (e - l) : strlen(l));
-            known = one && line_in(all, one);
+            known = one && text_line_in(all, one);
             free(one);
             l = e ? e + 1 : l + strlen(l);
         }

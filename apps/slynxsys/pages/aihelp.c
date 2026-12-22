@@ -90,7 +90,7 @@ static struct {
     char text[MAXR][500];
     const char *rows[MAXR];
     int act[MAXR][3];           /* what each row's icons do (K_*) */
-    int failed[MAXR];           /* its model's last check failed (the row in red) */
+    int failed[MAXR];           /* its model's last check: aicheck_line's (2 the row in red) */
     int check_timer;            /* a check runs: the rows anew every second */
     SxWidget *head, *list, *title, *desc;
     SxWidget *s2_tick, *s2_get, *s2_busy;   /* Voice: S2 Pro */
@@ -150,10 +150,9 @@ static void fill(void)
             P.failed[P.n] = 0;
             if (check_pid && !strcmp(checking, P.t[i].id))
                 snprintf(last, sizeof last, "%s", _("checking …"));
-            else if (c && c->result != AICHECK_OK) {        /* its last check: why it doesn't do */
-                snprintf(last, sizeof last, "! %.300s", c->why);
-                P.failed[P.n] = 1;
-            } else
+            else if (c && c->result != AICHECK_OK)          /* its last check: why it doesn't do */
+                P.failed[P.n] = aicheck_line(c, last, sizeof last);
+            else
                 snprintf(last, sizeof last, "%.120s", P.t[i].desc);
             snprintf(P.text[P.n], sizeof P.text[0], "%s %.100s\t%s\t%.60s\t%.160s", st == TOOL_RUNNING ? "●" : " ",
                      P.t[i].title, st == TOOL_RUNNING ? _("running") : st == TOOL_STARTING ? _("starting …") : _("stopped"),
@@ -257,8 +256,7 @@ static void fill(void)
             k[nk++] = K_OPEN;
             row_icons(i, k, nk);
         }                           /* another program's server: its folder isn't known */
-        int red = x->tool >= 0 && P.failed[i];
-        sx_list_row_tint(P.list, i, red ? &form_window(P.form)->app->theme.danger.color : NULL, red);
+        aicheck_tint(P.list, i, x->tool >= 0 ? P.failed[i] : 0);
     }
     sx_window_relayout(form_window(P.form));
     if (check_pid && !P.check_timer)
@@ -372,10 +370,10 @@ static void open_slynxart(SxWidget *w, void *d)
 }
 
 /* ---- an AI server's line: its version against the tested one, CUDA, Vulkan or the processor only ---- */
-void form_ai_server(SysForm *f, const char *program, const char *name, const char *tested, int needs_tested)
+void form_ai_server(SysForm *f, const char *program, const AiTested *tested)
 {
     char t[700];
-    int r = ai_server_line(program, name, tested, needs_tested, t, sizeof t);
+    int r = ai_server_line(program, tested, t, sizeof t);
     if (!r)
         return;
     SxWidget *l = sx_para_new(form_window(f), t, SX_LABEL_SMALL);
@@ -402,7 +400,7 @@ static void build_pictures(SysForm *f)
     form_setting_path(f, N_("sd-server"), "ai", "sd-server", found_server, "", 1);
     char prog[1024];
     pictures_server_path(prog, sizeof prog);
-    form_ai_server(f, prog, "stable-diffusion.cpp", TESTED_SD, 1);
+    form_ai_server(f, prog, &TESTED_SD);
     form_setting_path(f, N_("Image models folder"), "ai", "image-models", found_dir, "", 0);
     form_text(f, N_("The LoRAs (faces) are each persona's own: AIcoveSX → a persona → Pictures."));
     form_gap(f);
@@ -644,7 +642,7 @@ static void build_listen(SysForm *f)
     form_setting_path(f, N_("whisper-server"), "ai", "whisper-server", found_server, "", 1);
     char prog[1024];
     listen_server_path(prog, sizeof prog);
-    form_ai_server(f, prog, "whisper.cpp", TESTED_WHISPER, 0);
+    form_ai_server(f, prog, &TESTED_WHISPER);
     form_setting_path(f, N_("Models folder"), "ai", "whisper-models", found_dir, "", 0);
     /* the language spoken: each in its own language, so everyone finds theirs */
     static const char *const LANG[] = { "", "en", "de", "el", "es", "fr", "it", "pt", "nl", "pl", "ru", "zh", "ja" };

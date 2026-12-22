@@ -21,7 +21,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/file.h>
-#include <time.h>
 #include <unistd.h>
 
 #define UD "org.freedesktop.UDisks2"
@@ -59,13 +58,6 @@ static int NKNOWN;
 static int CHANGE_TIMER;
 static void (*ON_CHANGE)(void);
 static void (*ON_ARRIVAL)(const UdRow *r);
-
-static long long now_ms(void)
-{
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (long long) t.tv_sec * 1000 + t.tv_nsec / 1000000;
-}
 
 /* ---- the picture ------------------------------------------------------------------------------ */
 static Obj *find(const char *path)
@@ -438,7 +430,7 @@ static void check(const Obj *o, int announce)
     if (state_of(o) == UD_SKIP || known(o->path))
         return;
     know(o->path);
-    if (!announce || DOWN || now_ms() < SETTLE_UNTIL || is_system(o) || *o->backing)
+    if (!announce || DOWN || sx_now_ms() < SETTLE_UNTIL || is_system(o) || *o->backing)
         return;                                         /* (an unlocked container: we know the stick) */
     if (ON_ARRIVAL) {
         UdRow r;
@@ -477,7 +469,7 @@ static void managed_reply(DBusPendingCall *p, void *data)
             check(&OBJ[i], 0);                          /* there before us (or before it came back) */
         HAVE = 1;
         DOWN = 0;
-        SETTLE_UNTIL = now_ms() + 3000;                 /* stragglers after a (re)start */
+        SETTLE_UNTIL = sx_now_ms() + 3000;                 /* stragglers after a (re)start */
         changed();
     }
     dbus_message_unref(m);

@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 void buf_add(Buf *b, const char *s, size_t n)
 {
@@ -97,4 +98,44 @@ char *file_bytes(const char *path, size_t *len)
     if (len)
         *len = b.len;
     return buf_take(&b);
+}
+
+void text_commas(int n, char *out, size_t len)
+{
+    char d[32];
+    snprintf(d, sizeof d, "%d", n);
+    size_t k = 0, l = strlen(d);
+    for (size_t i = 0; i < l && k + 2 < len; i++) {
+        out[k++] = d[i];
+        if ((l - i - 1) % 3 == 0 && i + 1 < l)
+            out[k++] = ',';
+    }
+    out[k] = 0;
+}
+
+int text_line_in(const char *lines, const char *what)
+{
+    size_t k = strlen(what);
+    for (const char *l = lines; l && *l;) {
+        size_t n = strcspn(l, "\n");
+        if (n == k && !strncmp(l, what, k))
+            return 1;
+        l += n + (l[n] == '\n');
+    }
+    return 0;
+}
+
+const char *file_name(const char *path)
+{
+    const char *s = strrchr(path, '/');
+    return s ? s + 1 : path;
+}
+
+void aicovesx_path(char *out, size_t n)
+{
+    ssize_t l = readlink("/proc/self/exe", out, n - 1);
+    if (l <= 0)
+        snprintf(out, n, "aicovesx");
+    else
+        out[l] = 0;
 }

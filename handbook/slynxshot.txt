@@ -24,11 +24,9 @@ key: Esc | cancel
 
 == Edit
 
-Tools: Crop, Pen, Marker (transparent frame), Blur, Box (solid frame). Six colours. Ctrl+Z undoes up to 30
-steps. For personal data Box is the safe choice, blurred text can sometimes be reconstructed.
+Tools: Crop, Pen, Marker (transparent frame), Blur, Box (solid frame). Six colours. Ctrl+Z undoes up to 30 steps. For personal data Box is the safe choice, blurred text can sometimes be reconstructed.
 
-Then: Save, Save as…, Copy to the clipboard or Open with. An existing file isn't overwritten, the new
-one gets a number. Only Save as… can replace one, after a question.
+Then: Save, Save as…, Copy to the clipboard or Open with. An existing file isn't overwritten, the new one gets a number. Only Save as… can replace one, after a question.
 
 == Formats
 

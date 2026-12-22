@@ -810,15 +810,6 @@ static void pick_click(List *l, int row, unsigned st)
     sx_widget_redraw(&l->base);
 }
 
-static unsigned click_mods(SxWidget *w)    /* Ctrl / Shift held at the click (asked of X) */
-{
-    Window r, ch;
-    int rx, ry, wx, wy;
-    unsigned mask = 0;
-    XQueryPointer(w->win->app->dpy, w->win->win, &r, &ch, &rx, &ry, &wx, &wy, &mask);
-    return mask & (ControlMask | ShiftMask);
-}
-
 static void list_choose(SxWidget *w, int row, int tell)
 {
     List *l = (List *) w;
@@ -902,7 +893,7 @@ static void list_press(SxWidget *w, int x, int y, int button)
             l->on_action(w, row, act, l->action_data);
         return;
     }
-    unsigned st = button == Button1 && l->multi && row >= 0 && row < l->n ? click_mods(w) : 0;
+    unsigned st = button == Button1 && l->multi && row >= 0 && row < l->n ? (sx_pointer_mods(w->win) & (ControlMask | ShiftMask)) : 0;
     if (st) {                           /* several: picked, nothing opened */
         pick_click(l, row, st);
         return;

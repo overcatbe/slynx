@@ -1,3 +1,13 @@
+slynx (0.5.1) unstable; urgency=medium
+
+  * slynxbar: window icons no longer fill the graphics memory.
+  * Monitors plugged in or pulled out while slynx runs; one that is off can be switched on again.
+  * AI Check: says why a check failed, each server is checked alone, Stop all ends the check.
+  * AIcoveSX: Answer again with another model; waits its turn for a picture, says why there is none.
+  * A broken SVG no longer ends slynxview. More in docs/changes.md.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Tue, 22 Dec 2026 11:42:49 +0200
+
 slynx (0.5.0) unstable; urgency=medium
 
   * AI → Check: each AI server & model gets a small job; built for Vulkan, CUDA or the CPU.

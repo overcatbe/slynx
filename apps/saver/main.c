@@ -119,15 +119,6 @@ static long long now_ms(void)
     return (long long) t.tv_sec * 1000 + t.tv_nsec / 1000000;
 }
 
-/* 12 hours: slynxsys → slynxbar → Widgets → Clock, as the bar reads it */
-static int hours12(void)
-{
-    const char *v = sx_setting_get("cal", "12-hours"), *old = sx_setting_get("cal", "hours");
-    if (v)
-        return !strcmp(v, "on");
-    return old && !strcmp(old, "12");
-}
-
 /* ---- the colours, from the theme in use ---- */
 static double lum(const XftColor *c)    /* relative luminance (WCAG) */
 {
@@ -558,18 +549,13 @@ static void clock_paint(void)
 }
 
 /* ---- analog: a face without numbers, an SVG made once a minute, drawn by slynx's renderer ---- */
-static void hex_of(const XftColor *c, char out[8])
-{
-    snprintf(out, 8, "#%02x%02x%02x", c->color.red >> 8, c->color.green >> 8, c->color.blue >> 8);
-}
-
 /* the clock at this time as an SVG (viewBox -100 … 100), its colours the clock's: the face the cards',
  * marks, hands and cap the digits'; shadow: only the hands and the cap, in black */
 static char *analog_svg(const struct tm *tm, int shadow)
 {
     char hands[8], face[8];
-    hex_of(&DIGIT, hands);
-    hex_of(&CARD, face);
+    sx_color_hex(&DIGIT, hands);
+    sx_color_hex(&CARD, face);
     char *out = NULL;
     size_t len = 0;
     FILE *f = open_memstream(&out, &len);
@@ -1127,7 +1113,7 @@ int main(int argc, char **argv)
     EVERY = ev ? atoi(ev) : 30;
     if (EVERY < 5)
         EVERY = 30;
-    H12 = hours12();
+    H12 = sx_hours12();
     colors();
     if (DESK_ON && (MODE == MODE_CLOCK || MODE == MODE_ANALOG))
         desk_picture();

@@ -2,15 +2,13 @@ name: slynxnav
 what: the menu
 settings: page:desktop/slynxnav
 
-Root menu in the style of Blackbox & Fluxbox, edited in slynxsys. A right click on the empty desktop opens
-it at the pointer.
+Root menu in the style of Blackbox & Fluxbox, edited in slynxsys. A right click on the empty desktop opens it at the pointer.
 
 == The menu
 
 - slynxsys
 - the user's programs & categories
-- the bottom: Run…, Open terminal here, Create folder…, Create file… (on the desktop), Lock screen … Shut down; at
-  first in Tools, Session
+- the bottom: Run…, Open terminal here, Create folder…, Create file… (on the desktop), Lock screen … Shut down; at first in Tools, Session
 - Show all: every installed program, until the menu closes
 - Nav settings…
 
@@ -23,8 +21,7 @@ On the left all installed programs, on the right the menu as it will be. Apply s
 - tick a program or drag it over: it is added to the menu
 - drag inside the menu: change the order, move into a category; a category into another one (one level deep: Games ▸ Emulators ▸ programs)
 - right click: New category, New category in "Games"…, Rename, Icon…, Remove from menu; the programs stay installed
-- under the line, the bottom: its rows on their own or in categories, as above. Remove category lets its rows out; the
-  rows themselves can't be removed
+- under the line, the bottom: its rows on their own or in categories, as above. Remove category lets its rows out; the rows themselves can't be removed
 - ★ marks programs installed since the last visit
 
 == Keys

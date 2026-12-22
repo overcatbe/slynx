@@ -78,15 +78,6 @@ static void rgb_hsl(double r, double g, double b, double *h, double *s, double *
         *h += 360;
 }
 
-static int parse(const char *hex, double *r, double *g, double *b)
-{
-    unsigned v;
-    if (!hex || strlen(hex) != 7 || hex[0] != '#' || sscanf(hex + 1, "%6x", &v) != 1)
-        return 0;
-    *r = (v >> 16 & 0xff) / 255.0, *g = (v >> 8 & 0xff) / 255.0, *b = (v & 0xff) / 255.0;
-    return 1;
-}
-
 static void put(char out[8], double h, double s, double l)
 {
     double r, g, b;
@@ -108,7 +99,7 @@ static double luminance(double r, double g, double b)
 double sx_contrast(const char *a, const char *b)
 {
     double r1, g1, b1, r2, g2, b2;
-    if (!parse(a, &r1, &g1, &b1) || !parse(b, &r2, &g2, &b2))
+    if (!sx_color_parts(a, &r1, &g1, &b1) || !sx_color_parts(b, &r2, &g2, &b2))
         return 1;
     double la = luminance(r1, g1, b1), lb = luminance(r2, g2, b2);
     return (fmax(la, lb) + 0.05) / (fmin(la, lb) + 0.05);
@@ -137,7 +128,7 @@ int sx_palette_make_on(const char *base, const char *const own[2], int light, in
                        const char *background, SxPalette *p)
 {
     double r, g, b, h, s, l;
-    if (!parse(base, &r, &g, &b))
+    if (!sx_color_parts(base, &r, &g, &b))
         return 0;
     rgb_hsl(r, g, b, &h, &s, &l);
     memset(p, 0, sizeof *p);
@@ -160,7 +151,7 @@ int sx_palette_make_on(const char *base, const char *const own[2], int light, in
     }
     for (int i = 0; i < 3; i++) {
         double rr, gg, bb;
-        if (i && own && own[i - 1] && parse(own[i - 1], &rr, &gg, &bb))
+        if (i && own && own[i - 1] && sx_color_parts(own[i - 1], &rr, &gg, &bb))
             rgb_hsl(rr, gg, bb, &hh[i], &ss[i], &ll[i]);    /* chosen by hand */
         hh[i] = fmod(fmod(hh[i], 360) + 360, 360);
         put(p->colors[i], hh[i], ss[i], ll[i]);
@@ -181,7 +172,7 @@ int sx_palette_make_on(const char *base, const char *const own[2], int light, in
         put(p->border, th, tint_s, 194 / 255.0);
     }
     double br, bg, bb;                  /* your own background: everything stands out from it */
-    if (background && parse(background, &br, &bg, &bb))
+    if (background && sx_color_parts(background, &br, &bg, &bb))
         snprintf(p->background, sizeof p->background, "#%02x%02x%02x", (int) lround(br * 255),
                  (int) lround(bg * 255), (int) lround(bb * 255));
     double ts = fmin(tint_s, 0.10);
@@ -244,7 +235,7 @@ void sx_theme_harmony(char out[3][8])
 int sx_color_stand_out(const char *hex, const char *bg, double ratio, char out[8])
 {
     double r, g, b, h, s, l, br, bgg, bb;
-    if (!parse(hex, &r, &g, &b) || !parse(bg, &br, &bgg, &bb))
+    if (!sx_color_parts(hex, &r, &g, &b) || !sx_color_parts(bg, &br, &bgg, &bb))
         return 0;
     rgb_hsl(r, g, b, &h, &s, &l);
     standing_out(out, h, s, l, bg, ratio, luminance(br, bgg, bb) > 0.2);
@@ -255,7 +246,7 @@ int sx_color_stand_out(const char *hex, const char *bg, double ratio, char out[8
 int sx_color_hue(const char *hex, double *hue)
 {
     double r, g, b, s, l;
-    if (!parse(hex, &r, &g, &b))
+    if (!sx_color_parts(hex, &r, &g, &b))
         return 0;
     rgb_hsl(r, g, b, hue, &s, &l);
     return 1;
@@ -265,9 +256,32 @@ int sx_color_hue(const char *hex, double *hue)
 int sx_color_at_hue(const char *hex, double hue, char out[8])
 {
     double r, g, b, h, s, l;
-    if (!parse(hex, &r, &g, &b))
+    if (!sx_color_parts(hex, &r, &g, &b))
         return 0;
     rgb_hsl(r, g, b, &h, &s, &l);
     put(out, fmod(fmod(hue, 360) + 360, 360), s, l);
+    return 1;
+}
+
+void sx_color_hex(const XftColor *c, char out[8])
+{
+    snprintf(out, 8, "#%02x%02x%02x", c->color.red >> 8, c->color.green >> 8, c->color.blue >> 8);
+}
+
+XftColor sx_color_rgb(SxApp *app, uint32_t rgb)
+{
+    XRenderColor rc = { (unsigned short) ((rgb >> 16 & 0xff) * 257), (unsigned short) ((rgb >> 8 & 0xff) * 257),
+                        (unsigned short) ((rgb & 0xff) * 257), 0xffff };
+    XftColor x;
+    XftColorAllocValue(app->dpy, app->visual, app->cmap, &rc, &x);     /* true colour: nothing to free */
+    return x;
+}
+
+int sx_color_parts(const char *hex, double *r, double *g, double *b)
+{
+    unsigned v;
+    if (!hex || strlen(hex) != 7 || hex[0] != '#' || sscanf(hex + 1, "%6x", &v) != 1)
+        return 0;
+    *r = (v >> 16 & 0xff) / 255.0, *g = (v >> 8 & 0xff) / 255.0, *b = (v & 0xff) / 255.0;
     return 1;
 }

@@ -150,7 +150,6 @@ static void text_open(int r, int i, int fresh);
 static Clip *mask_clip(void);
 static void draw_strip(SxCanvas *cv, int r, int i);
 static void ask_still(void);
-static unsigned modifiers(void);
 static int clip_box(int r, int i, double *x, double *y, double *w, double *h);
 static void src_size(const Clip *c, int *sw, int *sh);
 static void set_playhead(double t, int still);
@@ -333,13 +332,6 @@ static void keep_visible(void)          /* the playhead in view */
         E.scroll = E.playhead - vis * 0.1;
     if (E.scroll < 0)
         E.scroll = 0;
-}
-
-static double now_s(void)
-{
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return ts.tv_sec + ts.tv_nsec / 1e9;
 }
 
 /* where the razor would cut with the mouse at x: snapped to the playhead and the other cuts */
@@ -619,7 +611,7 @@ static void draw_strip(SxCanvas *cv, int r, int i)
 static void strip_press(int r, int i, int k, int x)
 {
     Clip *c = &TL.rows[r].clips[i];
-    double now = now_s(), last = tl_clip_len(c) - PICTURE_T;
+    double now = sx_now_s(), last = tl_clip_len(c) - PICTURE_T;
     int was = E.mk_r == r && E.mk_i == i;
     if (!was)
         mask_edit(r, i, x_to_t(x));
@@ -656,7 +648,7 @@ static void strip_press(int r, int i, int k, int x)
 static void lane_press(int r, int i, int k, int x)
 {
     Clip *c = &TL.rows[r].clips[i];
-    double now = now_s(), last = tl_clip_len(c) - PICTURE_T;
+    double now = sx_now_s(), last = tl_clip_len(c) - PICTURE_T;
     if (k >= 0 && now - E.mv_click < 0.4 && E.mv_r == r && E.mv_i == i && E.mv_k == k) {
         E.mv_click = 0;
         tl_snap();
@@ -999,7 +991,7 @@ static void tl_paint(SxWidget *wd, SxCanvas *cv)
     }
     /* the razor's line: where a click cuts (every row with Shift) */
     if (E.razor && E.hov_r >= 0 && E.win->hover == wd && E.hov_x >= hw) {
-        int rx = wd->x + t_to_x(razor_t(E.hov_x)), all = (modifiers() & ShiftMask) != 0;
+        int rx = wd->x + t_to_x(razor_t(E.hov_x)), all = (sx_pointer_mods(E.win) & ShiftMask) != 0;
         int y0 = wd->y + (all || row_y(E.hov_r) < px(RULER_H) ? px(RULER_H) : row_y(E.hov_r));
         int y1 = all ? wd->y + row_y(TL.n_rows) : y0 + row_h(E.hov_r);
         sx_fill(cv, &t->fg, rx, y0, px(2), y1 - y0);
@@ -1051,15 +1043,6 @@ static int hit_clip(int x, int y, int *rr, int *ii)     /* x, y in the widget */
     return 0;
 }
 
-static unsigned modifiers(void)         /* Shift, Ctrl … held right now */
-{
-    Window r, c;
-    int rx, ry, wx, wy;
-    unsigned m = 0;
-    XQueryPointer(E.a->dpy, E.win->win, &r, &c, &rx, &ry, &wx, &wy, &m);
-    return m;
-}
-
 static void restore(void)               /* every clip back where the drag began */
 {
     for (int r = 0; r < TL.n_rows; r++)
@@ -1085,7 +1068,7 @@ static int line_press(SxWidget *wd, int r, int i, int x, int y)
     for (int j = 0; j < c->n_keys; j++)
         if (abs(cx + (int) lround(c->keys[j].t * E.pps) - ax) <= px(6))
             k = j;
-    double now = now_s();
+    double now = sx_now_s();
     if (k >= 0 && now - E.key_click < 0.4 && E.key_r == r && E.key_i == i && E.key_k == k) {
         tl_snap();                      /* a double click on a point: away */
         memmove(&c->keys[k], &c->keys[k + 1], sizeof c->keys[0] * (size_t) (c->n_keys - k - 1));
@@ -1142,7 +1125,7 @@ static void tl_press(SxWidget *wd, int x, int y, int button)
     E.drag = 0, E.moved = 0;
     if (y < px(RULER_H)) {              /* the ruler: the playhead; a double click: all of it in view */
         if (x >= head_w()) {
-            double now = now_s();
+            double now = sx_now_s();
             if (now - E.ruler_click < 0.4) {
                 E.ruler_click = 0;
                 E.vscroll = 0;
@@ -1168,7 +1151,7 @@ static void tl_press(SxWidget *wd, int x, int y, int button)
     if (E.razor && x >= head_w()) {     /* the razor: in two right there */
         hit_clip(x, y, &r, &i);
         double t = razor_t(x);
-        if (r >= 0 && ((modifiers() & ShiftMask) ? tl_split_all(t) : tl_split_row(r, t)))
+        if (r >= 0 && ((sx_pointer_mods(E.win) & ShiftMask) ? tl_split_all(t) : tl_split_row(r, t)))
             changed();
         return;
     }
@@ -1183,7 +1166,7 @@ static void tl_press(SxWidget *wd, int x, int y, int button)
             changed();
         } else if (r >= 0 && TL.rows[r].kind == ROW_AUDIO && x >= vx - px(6) && x <= vx + vw + px(6) &&
                    y >= vy - px(8) && y <= vy + px(12)) {      /* the volume bar: dragged; twice: 100 % */
-            double now = now_s();
+            double now = sx_now_s();
             int twice = now - E.vol_click < 0.4 && r == E.vol_r;
             E.vol_click = twice ? 0 : now;
             E.vol_r = r, E.drag = 5, E.moved = 0;
@@ -1230,7 +1213,7 @@ static void tl_press(SxWidget *wd, int x, int y, int button)
     }
     if (hit_clip(x, y, &r, &i)) {
         Clip *c = &TL.rows[r].clips[i];
-        double now = now_s();
+        double now = sx_now_s();
         int twice = now - E.clip_click < 0.4 && E.clip_r == r && E.clip_i == i;
         E.clip_click = twice ? 0 : now, E.clip_r = r, E.clip_i = i;
         if (twice && tl_is_text(c)) {   /* a title, twice: its window */
@@ -1239,7 +1222,7 @@ static void tl_press(SxWidget *wd, int x, int y, int button)
             text_open(r, i, 0);
             return;
         }
-        if (modifiers() & ShiftMask) {
+        if (sx_pointer_mods(E.win) & ShiftMask) {
             c->sel = !c->sel;
         } else if (!c->sel) {
             tl_select_none();
@@ -1496,11 +1479,11 @@ static int tl_scroll(SxWidget *wd, int x, int y, int dir)
 {
     (void) wd;
     int r, i;
-    if (modifiers() & ControlMask) {    /* zoom, around the mouse */
+    if (sx_pointer_mods(E.win) & ControlMask) {    /* zoom, around the mouse */
         zoom_at(dir < 0 ? 1.25 : 1 / 1.25, x < head_w() ? head_w() : x);
         return 1;
     }
-    if (modifiers() & ShiftMask) {      /* the rows up and down */
+    if (sx_pointer_mods(E.win) & ShiftMask) {      /* the rows up and down */
         E.vscroll += dir * px(40);
         vclamp();
         sx_widget_redraw(&E.tl->base);
@@ -1509,7 +1492,7 @@ static int tl_scroll(SxWidget *wd, int x, int y, int dir)
     if (x < head_w() && y >= px(RULER_H)) {     /* a sound row's volume */
         hit_clip(head_w(), y, &r, &i);
         if (r >= 0 && TL.rows[r].kind == ROW_AUDIO) {
-            double now = now_s();
+            double now = sx_now_s();
             if (now - E.vol_wheel > 1.0)    /* a run of the wheel: one undo step */
                 tl_snap();
             E.vol_wheel = now;
@@ -1758,7 +1741,7 @@ static void pv_mask_press(int ax, int ay)
         return;
     }
     E.mk_held = held, E.mk_moved = 0, E.mk_u0 = u, E.mk_v0 = v, E.mk_0 = m;
-    E.mk_shift = (modifiers() & ShiftMask) != 0;
+    E.mk_shift = (sx_pointer_mods(E.win) & ShiftMask) != 0;
 }
 
 static double caught(double v, double at, double near)
@@ -1944,7 +1927,7 @@ static void pv_press(SxWidget *wd, int x, int y, int button)
         clip_corners(E.pv_r, E.pv_i, X, Y);
         E.pv_ax = X[3 - k], E.pv_ay = Y[3 - k];
         E.pv_bw0 = bw, E.pv_bh0 = bh;
-        E.pv_shift = (modifiers() & ShiftMask) != 0;
+        E.pv_shift = (sx_pointer_mods(E.win) & ShiftMask) != 0;
         E.pv_drag = 2, E.pv_moved = 0, E.pv_x0 = x, E.pv_y0 = y;
         return;
     }
@@ -1953,16 +1936,16 @@ static void pv_press(SxWidget *wd, int x, int y, int button)
         clip_box(E.pv_r, E.pv_i, &bx, &by, &bw, &bh);
         E.pv_ax = bx + bw / 2, E.pv_ay = by + bh / 2;
         E.pv_a0 = atan2(wd->y + y - E.pv_ay, wd->x + x - E.pv_ax) * 180 / M_PI;
-        E.pv_shift = (modifiers() & ShiftMask) != 0;
+        E.pv_shift = (sx_pointer_mods(E.win) & ShiftMask) != 0;
         E.pv_drag = 3, E.pv_moved = 0, E.pv_x0 = x, E.pv_y0 = y;
         return;
     }
     if (!pv_hit(wd->x + x, wd->y + y, &r, &i))
         return;
-    double now = now_s();
+    double now = sx_now_s();
     int twice = now - E.pv_click < 0.4 && r == E.pv_r && i == E.pv_i;
     E.pv_click = twice ? 0 : now;
-    E.pv_r = r, E.pv_i = i, E.pv_shift = (modifiers() & ShiftMask) != 0;
+    E.pv_r = r, E.pv_i = i, E.pv_shift = (sx_pointer_mods(E.win) & ShiftMask) != 0;
     if (twice) {                        /* back where it was at first */
         tl_snap();
         for (int k = 0; k < TL.rows[r].n; k++)
@@ -2125,13 +2108,13 @@ static int pv_scroll(SxWidget *wd, int x, int y, int dir)
     int r, i;
     if (mask_here()) {                  /* the mask, about its middle */
         MaskAt m = tl_mask_at(mask_clip(), E.playhead - mask_clip()->at);
-        double f = dir < 0 ? 1.1 : 1 / 1.1, now = now_s();
+        double f = dir < 0 ? 1.1 : 1 / 1.1, now = sx_now_s();
         if (m.w * f < 0.02 || m.h * f < 0.02 || m.w * f > 4 || m.h * f > 4)
             return 1;
         if (now - E.pv_wheel > 1.0)
             tl_snap();
         E.pv_wheel = now;
-        E.mk_shift = (modifiers() & ShiftMask) != 0;
+        E.mk_shift = (sx_pointer_mods(E.win) & ShiftMask) != 0;
         m.w *= f, m.h *= f;
         mask_store(m);
         save();
@@ -2140,11 +2123,11 @@ static int pv_scroll(SxWidget *wd, int x, int y, int dir)
     }
     if (render_playing() || !pv_hit(wd->x + x, wd->y + y, &r, &i))
         return 0;
-    double now = now_s();
+    double now = sx_now_s();
     if (now - E.pv_wheel > 1.0)         /* a run of the wheel: one undo step */
         tl_snap();
     E.pv_wheel = now;
-    E.pv_r = r, E.pv_i = i, E.pv_shift = (modifiers() & ShiftMask) != 0;
+    E.pv_r = r, E.pv_i = i, E.pv_shift = (sx_pointer_mods(E.win) & ShiftMask) != 0;
     pv_fix();
     double f = dir < 0 ? 1.1 : 1 / 1.1;
     for (int k = 0; k < TL.rows[r].n; k++)
@@ -2493,7 +2476,7 @@ static void cl_play(double from)
     if (from >= tl_end() - 0.05)
         from = 0;
     if (render_play_solo(E.a, E.dir, from, CL.row, cl_ended, NULL)) {
-        CL.listening = 1, CL.t0 = from, CL.started = now_s();
+        CL.listening = 1, CL.t0 = from, CL.started = sx_now_s();
         sx_button_set_text(CL.b_listen, _("■ Stop"));
     }
 }
@@ -2533,7 +2516,7 @@ static void floor_done(SxApp *a, int code, const char *out, void *d)
             TL.rows[r].floor = v;
             save();
             if (CL.listening && r == CL.row)
-                cl_play(CL.t0 + now_s() - CL.started);
+                cl_play(CL.t0 + sx_now_s() - CL.started);
         }
     free(q);
     cl_title();
@@ -2593,7 +2576,7 @@ static void cl_toggle(SxWidget *w, void *d)
         floor_measure(CL.row);
     sx_widget_redraw(&E.tl->base);
     if (CL.listening)                   /* heard at once: on from where it is */
-        cl_play(CL.t0 + now_s() - CL.started);
+        cl_play(CL.t0 + sx_now_s() - CL.started);
 }
 
 static void cl_close(SxWidget *w, void *d)
@@ -2845,7 +2828,7 @@ static void tn_play(double from)
     if (from >= tl_end() - 0.05)
         from = 0;
     if (render_play_solo(E.a, E.dir, from, TN.row, tn_ended, NULL)) {
-        TN.listening = 1, TN.t0 = from, TN.started = now_s();
+        TN.listening = 1, TN.t0 = from, TN.started = sx_now_s();
         sx_button_set_text(TN.b_listen, _("■ Stop"));
     }
 }
@@ -2866,7 +2849,7 @@ static void tn_changed(void)            /* saved, and heard at once: on from whe
     save();
     sx_widget_redraw(&TN.plot->base);
     if (TN.listening)
-        tn_play(TN.t0 + now_s() - TN.started);
+        tn_play(TN.t0 + sx_now_s() - TN.started);
 }
 
 static void tn_press(SxWidget *wd, int x, int y, int button)
@@ -2879,7 +2862,7 @@ static void tn_press(SxWidget *wd, int x, int y, int button)
     for (int i = 0; i < w->n_tone; i++)
         if (fabs(tn_x(w->tone[i].t) - ax) <= px(8) && fabs(tn_y(tl_tone_all(w, w->tone[i].t)) - ay) <= px(8))
             k = i;
-    double now = now_s(), hz = tn_hz(ax);
+    double now = sx_now_s(), hz = tn_hz(ax);
     if (k >= 0 && now - TN.click < 0.4 && TN.click_k == k) {    /* twice: away */
         TN.click = 0;
         tl_snap();
@@ -2989,7 +2972,7 @@ static int tn_key(SxWindow *w, KeySym ks, unsigned state, void *d)
     if (!TN.held && ((state & ShiftMask) ? tl_redo() : tl_undo())) {
         changed();                      /* (draws this one too: tone_follow) */
         if (TN.listening && tn_row())
-            tn_play(TN.t0 + now_s() - TN.started);
+            tn_play(TN.t0 + sx_now_s() - TN.started);
     }
     return 1;
 }
@@ -3108,7 +3091,7 @@ static void gain_step(double db)
         edit_say(_("Choose a sound clip first (a click on it)."));
         return;
     }
-    double now = now_s();
+    double now = sx_now_s();
     if (now - E.gain_at > 1.0)
         tl_snap();
     E.gain_at = now;

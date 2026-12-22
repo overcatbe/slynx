@@ -957,7 +957,8 @@ static void nsvg__fillActiveEdges(unsigned char* scanline, int len, NSVGactiveEd
 	}
 }
 
-static float nsvg__clampf(float a, float mn, float mx) { return a < mn ? mn : (a > mx ? mx : a); }
+// slynx: not a number (a gradient to 1e99) is mn: as an index it read 8 GB beside the colours
+static float nsvg__clampf(float a, float mn, float mx) { return !(a >= mn) ? mn : (a > mx ? mx : a); }
 
 static unsigned int nsvg__RGBA(unsigned char r, unsigned char g, unsigned char b, unsigned char a)
 {

@@ -2,16 +2,14 @@ name: slynxcontrol
 what: everything on the Super key
 settings: page:desktop/slynxcontrol
 
-Full-screen overview of programs, windows, system. Opened with Super, another key set under
-[Keys > page:system/keys], or a tap on [slynxhandle > doc:slynxhandle].
+Full-screen overview of programs, windows, system. Opened with Super, another key set under [Keys > page:system/keys], or a tap on [slynxhandle > doc:slynxhandle].
 
 == What it shows
 
 - Pinned: programs selected in slynxsys
 - All apps: every program, page by page
 - Settings: opens slynxsys
-- Windows: a live picture of each window; with several workspaces a row each (W2), those on all of them first, in
-  the order they came. At most 8 a row, the last card counts the rest. Minimised windows are included
+- Windows: a live picture of each window; with several workspaces a row each (W2), those on all of them first, in the order they came. At most 8 a row, the last card counts the rest. Minimised windows are included
 - System: date, time, CPU, memory, disk, heat, GPU, battery, volume, network, tray
 - Messages: the last three notifications
 - Clipboard: the last five copied texts, if the history of [slynxclip > doc:slynxclip] is on

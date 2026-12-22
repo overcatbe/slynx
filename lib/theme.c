@@ -99,8 +99,6 @@ static const char *DEFAULTS[][2] = {
     /* the compositor's effects, off unless the theme switches them on (they cost a little) */
     { "shadows", "off" },               /* soft shadows under windows */
     { "fades", "off" },                 /* windows fade in and out */
-    /* auto = the desktop's Xft.dpi / 96 (1 when it sets none), or a factor like 1.5 */
-    { "scale", "auto" },
 };
 
 /* ---- the variables: a small list of name = value ---- */
@@ -242,6 +240,22 @@ static void fonts_line(const char *name, const char *value)
     var_set(name, value);
 }
 
+/* the scale was the theme's until 0.5.0, now it's the screen's (~/.config/slynx/display). No such file yet: the one
+ * your theme had goes into it, once (so nothing changes) */
+static void move_scale(void)
+{
+    const char *v = var_get("scale");
+    if (!v || (strcmp(v, "auto") && atof(v) <= 0))
+        return;
+    char p[1024];
+    sx_config_path("slynx/display", p, sizeof p);
+    FILE *f = fopen(p, "wx");           /* x: only when it isn't there */
+    if (!f)
+        return;
+    fprintf(f, "# display's own settings (slynxsys writes this; how slynx looks is in theme)\nscale = %s\n", v);
+    fclose(f);
+}
+
 static void read_file(void)
 {
     memset(THEME_FONT, 0, sizeof THEME_FONT);
@@ -252,6 +266,8 @@ static void read_file(void)
         each_line(f, theme_line);
         fclose(f);
     }
+    if (own)
+        move_scale();
     char fp[1024];
     FILE *ff = fopen(fonts_path(fp, sizeof fp), "r");
     if (ff) {                           /* your fonts, over the theme's */
@@ -385,8 +401,10 @@ static void apply(SxApp *app)
         t->bevel = 0;
     if (t->bevel > 60)
         t->bevel = 60;
-    const char *sc = var_get("scale");
-    t->scale = sc && strcmp(sc, "auto") ? atof(sc) : 0;
+    /* the scale is the screen's, not the theme's (slynxsys → Appearance → Screen, ~/.config/slynx/display): a
+     * theme's own scale line is left alone */
+    const char *sc = sx_setting_get("display", "scale");
+    t->scale = sc && *sc && strcmp(sc, "auto") ? atof(sc) : 0;
 }
 
 void sx_theme_load(SxApp *app)
@@ -580,6 +598,8 @@ int sx_theme_save(SxApp *app)
             char *name = sx_trim(l);
             if (personal(name) >= 0)
                 continue;               /* fonts: yours, in the fonts file */
+            if (!strcmp(name, "scale"))
+                continue;               /* the scale: the screen's (~/.config/slynx/display), never a theme's */
             for (int i = 0; i < N_CHANGED; i++)
                 if (!strcmp(CHANGED[i], name)) {
                     /* keep a comment at the end of the line */
@@ -875,8 +895,8 @@ int sx_theme_write_clean(const char *from, const char *to)
     if (!out)
         return 0;
     for (int i = 0; i < n; i++) {
-        if (!strncmp(key[i], "terminal-", 9) || personal(key[i]) >= 0)
-            continue;                           /* the terminal's own (term), your fonts (fonts) */
+        if (!strncmp(key[i], "terminal-", 9) || personal(key[i]) >= 0 || !strcmp(key[i], "scale"))
+            continue;                           /* the terminal's own (term), your fonts (fonts), the screen's scale */
         if (!strchr(key[i], '-') && !is_default_name(key[i]) && val[i][0] == '#') {
             int used = 0;                           /* one of your own names: does a colour use it ($name)? */
             for (int j = 0; j < n && !used; j++)

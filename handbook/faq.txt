@@ -8,8 +8,7 @@ No, a complete desktop with its own toolkit, window manager, settings & programs
 No, X11 only. X.Org & XLibre both work.
 
 == Which distributions?
-Packages exist for Slackware -current, Debian 13, Arch & the current Fedora. Everywhere else it is built from source, as
-the [README > https://github.com/overcatbe/slynx#install-from-source-on-slackware] describes.
+Packages exist for Slackware -current, Debian 13, Arch & the current Fedora. Everywhere else it is built from source, as the [README > https://github.com/overcatbe/slynx#install-from-source-on-slackware] describes.
 
 == Can single programs be used without the slynx session?
 Yes, on any X11 desktop, without changes to its settings. See [Getting started > doc:start].
@@ -33,5 +32,4 @@ No. tmux has them, a [tiling template > doc:slynx-wm] gives every program tabs.
 Nothing. slynx is free software, GPL-3.0-or-later.
 
 == Where are bugs reported?
-On [GitHub > https://github.com/overcatbe/slynx/issues] or in the LinuxQuestions thread. The log helps:
-~/.local/state/slynx/session.log.
+On [GitHub > https://github.com/overcatbe/slynx/issues] or in the LinuxQuestions thread. The log helps: ~/.local/state/slynx/session.log.

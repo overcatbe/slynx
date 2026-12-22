@@ -1947,19 +1947,6 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
 }
 
 /* ---- the clipboard: we own PRIMARY (the selection) and CLIPBOARD (Ctrl+Shift+C) ---- */
-static int cell_utf8(uint32_t ch, char *out)
-{
-    if (ch < 0x80) { out[0] = (char) ch; return 1; }
-    if (ch < 0x800) { out[0] = (char) (0xC0 | ch >> 6); out[1] = (char) (0x80 | (ch & 0x3F)); return 2; }
-    if (ch < 0x10000) {
-        out[0] = (char) (0xE0 | ch >> 12); out[1] = (char) (0x80 | (ch >> 6 & 0x3F)); out[2] = (char) (0x80 | (ch & 0x3F));
-        return 3;
-    }
-    out[0] = (char) (0xF0 | ch >> 18); out[1] = (char) (0x80 | (ch >> 12 & 0x3F));
-    out[2] = (char) (0x80 | (ch >> 6 & 0x3F)); out[3] = (char) (0x80 | (ch & 0x3F));
-    return 4;
-}
-
 static const Cell *line_abs(int ay, int *width)
 {
     int sbn = T.on_alt ? 0 : T.sb_n;
@@ -1990,7 +1977,7 @@ static int cells_text(const Cell *l, int a, int b, char **s, int **at)
         (*at)[i] = len;
         uint32_t ch = l[a + i].ch;
         if (ch != WIDE_TAIL)
-            len += cell_utf8(ch ? ch : ' ', *s + len);
+            len += utf8_put(ch ? ch : ' ', *s + len);
     }
     (*at)[n] = len;
     (*s)[len] = 0;
@@ -2133,9 +2120,9 @@ static char *selection_text(void)
                 s = realloc(s, cap *= 2);
             if (l[x].ch == WIDE_TAIL)
                 continue;
-            len += (size_t) cell_utf8(l[x].ch ? l[x].ch : ' ', s + len);
+            len += (size_t) utf8_put(l[x].ch ? l[x].ch : ' ', s + len);
             if (l[x].comb)                  /* its mark comes along (é stays é) */
-                len += (size_t) cell_utf8(l[x].comb, s + len);
+                len += (size_t) utf8_put(l[x].comb, s + len);
         }
         if (y < y1) {
             if (len + 2 > cap)
@@ -2473,7 +2460,7 @@ static int jtext(const JCell *j, int i0, int i1, char **s, int **at)
         (*at)[i] = len;
         uint32_t ch = j[i0 + i].c->ch;
         if (ch != WIDE_TAIL)
-            len += cell_utf8(ch ? ch : ' ', *s + len);
+            len += utf8_put(ch ? ch : ' ', *s + len);
     }
     (*at)[n] = len;
     (*s)[len] = 0;
@@ -2674,16 +2661,6 @@ static void hover_at(SxWidget *wd, int x, int y)
 
 static void show_menu(void);            /* the right-click menu, further down */
 
-/* the modifiers held now (the widget calls don't carry them) */
-static unsigned held(void)
-{
-    Window r, ch;
-    int rx, ry, wx, wy;
-    unsigned mask = 0;
-    XQueryPointer(T.app->dpy, T.win->win, &r, &ch, &rx, &ry, &wx, &wy, &mask);
-    return mask;
-}
-
 /* the mouse for the program: code 0 1 2 left middle right, 64 65 wheel, +32 moving; a cell,
  * pressed or let go. SGR (1006): ESC [ < code ; col ; row M/m; else xterm's old bytes (cells up
  * to 223 only), where letting go is code 3 */
@@ -2708,7 +2685,7 @@ static void report(int code, int cx, int cy, int release, unsigned mask)
 static void view_press(SxWidget *wd, int x, int y, int button)
 {
     (void) wd;
-    unsigned mask = held();
+    unsigned mask = sx_pointer_mods(T.win);
     int shift = mask & ShiftMask;
     if ((button == Button4 || button == Button5) && (mask & ControlMask)) {   /* Ctrl + wheel: zoom */
         zoom(button == Button4 ? 1 : -1);
@@ -2872,7 +2849,7 @@ static void view_drag(SxWidget *wd, int x, int y)
         int cx, cy;
         cell_at(x, y, &cx, &cy);
         if ((T.mouse == 1002 || T.mouse == 1003) && (cx != T.mouse_cx || cy != T.mouse_cy)) {
-            report(T.mouse_btn + 32, cx, cy, 0, held());
+            report(T.mouse_btn + 32, cx, cy, 0, sx_pointer_mods(T.win));
             T.mouse_cx = cx, T.mouse_cy = cy;
         }
         return;
@@ -2898,7 +2875,7 @@ static void view_release(SxWidget *wd, int x, int y, int inside)
         int cx, cy;
         cell_at(x, y, &cx, &cy);
         if (T.mouse && T.mouse != 9)    /* X10 tells presses only */
-            report(T.mouse_btn, cx, cy, 1, held());
+            report(T.mouse_btn, cx, cy, 1, sx_pointer_mods(T.win));
         T.mouse_btn = -1;
         return;
     }
@@ -2925,7 +2902,7 @@ static void view_motion(SxWidget *wd, int x, int y)
     if (cx == T.mouse_cx && cy == T.mouse_cy)
         return;
     T.mouse_cx = cx, T.mouse_cy = cy;
-    report(32 + 3, cx, cy, 0, held());     /* moving (32), no button (3) */
+    report(32 + 3, cx, cy, 0, sx_pointer_mods(T.win));     /* moving (32), no button (3) */
 }
 
 static const SxClass VIEW = { .name = "terminal", .press = view_press, .drag = view_drag,

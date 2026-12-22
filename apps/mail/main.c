@@ -1042,11 +1042,6 @@ static const char *const FF_WEB =
 static const char *const FF_CHROME =
     "#TabsToolbar, #nav-bar, #PersonalToolbar, #titlebar, #sidebar-box, #sidebar-main { visibility: collapse !important; }\n";
 
-static void hex_of(const XftColor *c, char out[8])
-{
-    snprintf(out, 8, "#%02x%02x%02x", c->color.red >> 8, c->color.green >> 8, c->color.blue >> 8);
-}
-
 static void esc_put(FILE *f, const char *s)     /* text into the page: < > & " as entities */
 {
     for (; s && *s; s++)
@@ -1099,7 +1094,7 @@ static void as_html_mode(int web)
     }
     SxTheme *t = &M.app->theme;
     char bg[8], fg[8], dim[8], line[8], acc[8];
-    hex_of(&t->bg, bg), hex_of(&t->fg, fg), hex_of(&t->dim, dim), hex_of(&t->border, line), hex_of(&t->accent, acc);
+    sx_color_hex(&t->bg, bg), sx_color_hex(&t->fg, fg), sx_color_hex(&t->dim, dim), sx_color_hex(&t->border, line), sx_color_hex(&t->accent, acc);
     const char *font = sx_theme_get("font");
     char fam[200] = "sans-serif";
     if (font && *font) {                    /* "Noto Sans 11": the family, no size */

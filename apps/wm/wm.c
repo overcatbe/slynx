@@ -21,6 +21,7 @@
 #include "media.h"
 #include "keys.h"
 #include "tiling.h"
+#include "plug.h"
 #include "../bridges/bridges.h"
 #include "slynx.h"
 #include <X11/Xatom.h>
@@ -4340,9 +4341,15 @@ static void next_event(XEvent *ev)
             if (mfd > top)
                 top = mfd;
         }
-        int ms = comp_timeout_ms(), mms = media_timeout_ms();
+        int ms = comp_timeout_ms(), mms = media_timeout_ms(), pms = plug_timeout_ms();
         if (mms >= 0 && (ms < 0 || mms < ms))
             ms = mms;
+        if (pms == 0) {                 /* a monitor plugged in or out: set them now */
+            plug_tick();
+            continue;
+        }
+        if (pms > 0 && (ms < 0 || pms < ms))
+            ms = pms;
         long show = show_ms_left();     /* the slideshow: the next pictures when their time comes */
         if (show == 0) {
             show_next_due();
@@ -4427,10 +4434,9 @@ int main(int argc, char **argv)
     mons_read();                        /* the monitors, and word when they change */
     {
         int er;
-        if (XRRQueryExtension(D, &RR_EV, &er))
-            XRRSelectInput(D, ROOT, RRScreenChangeNotifyMask);
-        else
+        if (!XRRQueryExtension(D, &RR_EV, &er))
             RR_EV = 0;
+        plug_start(D, RR_EV);           /* the screen changing, and a monitor plugged in or out */
     }
 
     for (int i = 0; i < N_ATOMS; i++)
@@ -4531,6 +4537,8 @@ int main(int argc, char **argv)
         next_event(&ev);
         comp_event(&ev);
         Client *c;
+        if (plug_event(&ev))
+            continue;
         if (RR_EV && ev.type == RR_EV + RRScreenChangeNotify) {
             XRRUpdateConfiguration(&ev);
             mons_changed();

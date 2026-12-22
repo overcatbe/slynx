@@ -326,12 +326,17 @@ int remote_machines(char (*hosts)[64], int max)
  * itself failed) */
 static int OWN;                         /* our own connections to what is asked about (OWN_ENV) */
 
+static void there_line(const char *cmd, const char *how, char *out, size_t n)
+{
+    int m = llama_idle_minutes();       /* in the environment: an older slynx (or AIcove) there doesn't mind it */
+    snprintf(out, n, "export " IDLE_ENV "=%d " OWN_ENV "=%d " STOP_ENV "=%s; PATH=/usr/local/bin:/usr/bin:/bin:$PATH; if command -v slynxsys >/dev/null 2>&1; "
+                     "then slynxsys --ai %s; else aicove --ai %s; fi", m > 0 ? m + IDLE_MORE : 0, OWN, how, cmd, cmd);
+}
+
 static int over_ssh(const char *host, const char *cmd, const char *how, char **out)
 {
     char remote[900];
-    int m = llama_idle_minutes();       /* in the environment: an older slynx (or AIcove) there doesn't mind it */
-    snprintf(remote, sizeof remote, "export " IDLE_ENV "=%d " OWN_ENV "=%d " STOP_ENV "=%s; PATH=/usr/local/bin:/usr/bin:/bin:$PATH; if command -v slynxsys >/dev/null 2>&1; "
-                                    "then slynxsys --ai %s; else aicove --ai %s; fi", m > 0 ? m + IDLE_MORE : 0, OWN, how, cmd, cmd);
+    there_line(cmd, how, remote, sizeof remote);
     char *argv[] = { "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", (char *) host, remote, NULL };
     return sx_run(argv, NULL, NULL, SX_RUN_QUIET, out);
 }
@@ -592,18 +597,6 @@ int remote_store(const char *host, int code, const char *out)
     return ok;
 }
 
-int remote_ask(const char *host, RemoteItem *items, int max)
-{
-    char *argv[8], buf[1024], *out = NULL;
-    remote_ask_argv(host, argv, buf, sizeof buf);
-    int code = sx_run(argv, NULL, NULL, SX_RUN_STDERR, &out);
-    int n = -1;
-    if (remote_store(host, code, out))
-        n = remote_known_host(host, items, max);
-    sx_run_free(out);
-    return n;
-}
-
 int remote_available(const char *host)
 {
     char dir[1024], okp[1200];
@@ -843,12 +836,15 @@ static void watch_tunnel(int port, pid_t tunnel)
 }
 
 /* its start asked for over ssh: 1 done (or it runs there already), 0 why in msg (tool_was_busy: later) */
+int remote_unreachable;
+
 static int start_there(const RemoteItem *it, char *msg, int len)
 {
     char cmd[200], *out = NULL;
     snprintf(cmd, sizeof cmd, "start --keep '%s'", it->id);
     int code = it->fixed ? 0 : over_ssh(it->host, cmd, "", &out); /* it runs there by itself: the tunnel only */
     tool_was_busy = code == BUSY_EXIT;
+    remote_unreachable = code == 255;
     if (code == 255)
         snprintf(msg, (size_t) len, "%s is unavailable.", it->host);
     else if (code == BUSY_EXIT && it->kind == RK_MODEL)
@@ -859,8 +855,28 @@ static int start_there(const RemoteItem *it, char *msg, int len)
     return code == 0;
 }
 
+int remote_wake(const Tool *t, char *host, size_t hn, char *line, size_t ln)
+{
+    RemoteItem it;
+    char cmd[200];
+    if (!*t->remote || !remote_find(t->remote, t->id, &it))
+        return 0;
+    if (!remote_runs(&it)) {
+        char path[1200];
+        tunnel_file(remote_local_port(&it), path, sizeof path);     /* stop_port takes the file away */
+        return access(path, F_OK) == 0 ? 0 : -2;
+    }
+    if (it.fixed)
+        return -1;
+    snprintf(cmd, sizeof cmd, "start --keep '%s'", it.id);
+    snprintf(host, hn, "%s", it.host);
+    there_line(cmd, "", line, ln);
+    return 1;
+}
+
 int remote_start(const RemoteItem *it, char *msg, int len)
 {
+    remote_unreachable = 0;
     /* whatever runs here on that port goes first: a tunnel, a model, a helper */
     char h[64], i[96];
     int local = remote_local_port(it);

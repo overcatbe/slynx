@@ -40,6 +40,7 @@ int port_in_use(int port);      /* how many are connected to the server on that 
 extern int tool_idle_watch;
 extern int tool_idle_for;       /* the next start's idle stop after this many minutes (0: the setting's) */
 
+void path_expand(const char *in, char *out, size_t n);   /* ~ at the start: the home folder */
 const char *tools_dir(void);                    /* ~/.config/slynx/tools */
 void tools_loras_dir(char *out, size_t n);      /* the LoRA folder: ~/AIcoveSX/personas ($SLYNX_LORAS) */
 int tools_load(Tool *t, int max);               /* by group, then title */
@@ -48,6 +49,7 @@ int tools_load(Tool *t, int max);               /* by group, then title */
 int tool_save(Tool *t, char *msg, int len);
 int tool_delete(const Tool *t);
 int tool_state(const Tool *t);
+int tool_gone(const Tool *t);                   /* one we keep running here: 1 its program has ended, 2 it was stopped (tool_stop) */
 int tool_start(const Tool *all, int n, const Tool *t, char *msg, int len);
 int tool_stop(const Tool *t, char *msg, int len);
 void tool_button(const Tool *t, int i);         /* its extra button: in a terminal window */

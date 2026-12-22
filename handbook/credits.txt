@@ -5,8 +5,7 @@ slynx is licensed under GPL-3.0-or-later.
 
 == Solarized
 
-The terminal themes Solarized dark & Solarized light use the colours by Ethan Schoonover:
-[Solarized > https://ethanschoonover.com/solarized/]. Licence:
+The terminal themes Solarized dark & Solarized light use the colours by Ethan Schoonover: [Solarized > https://ethanschoonover.com/solarized/]. Licence:
 
     Copyright (c) 2011 Ethan Schoonover
 
@@ -30,8 +29,7 @@ The terminal themes Solarized dark & Solarized light use the colours by Ethan Sc
 
 == Orbitron
 
-The letters of the icons are outlines of Orbitron Bold by Matt McInerney, The League of Moveable Type, SIL Open Font
-License 1.1. The licence is in tools/icons/OFL-Orbitron.txt in the source.
+The letters of the icons are outlines of Orbitron Bold by Matt McInerney, The League of Moveable Type, SIL Open Font License 1.1. The licence is in tools/icons/OFL-Orbitron.txt in the source.
 
 == NanoSVG
 

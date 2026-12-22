@@ -482,9 +482,9 @@ static void table_add(Table *t, const char *row, int face)
             return;
         t->cell = m, t->cap = cap;
     }
-    char all[2000];
-    snprintf(all, sizeof all, "%s", row);
-    char *p = all;
+    char *all = strdup(row), *p = all;
+    if (!all)
+        return;
     for (int k = 0; k < t->cols; k++) {
         char *bar = p && k < t->cols - 1 ? strstr(p, " | ") : NULL;
         if (bar)
@@ -494,6 +494,7 @@ static void table_add(Table *t, const char *row, int face)
         words_set(w, p ? (k == 2 && !strcmp(sx_trim(p), "-") ? "" : sx_trim(p)) : "", k ? (face == FACE_DIM ? FACE_DIM : FACE_TEXT) : face);
         p = bar ? bar + 3 : NULL;
     }
+    free(all);
     t->rows++;
 }
 
@@ -612,13 +613,14 @@ typedef struct {
     int n, hot;
 } Programs;
 
+#define PROGRAMS_ROW 6                  /* side by side, at most */
+#define PROGRAMS_ICON 56
 static int programs_cell(SxApp *a, int width, int *cw, int *ch)     /* how many side by side */
 {
-    XftFont *small = a->font_small ? a->font_small : a->font;
-    int k = width / sx_px(a, 92);
-    k = k < 1 ? 1 : k;
+    int k = width / sx_px(a, 140);
+    k = k < 1 ? 1 : k > PROGRAMS_ROW ? PROGRAMS_ROW : k;
     *cw = width / k;
-    *ch = sx_px(a, 40) + sx_font_height(small) + 3 * sx_px(a, 8);
+    *ch = sx_px(a, PROGRAMS_ICON) + sx_font_height(a->font) + 3 * sx_px(a, 14);
     return k;
 }
 
@@ -627,8 +629,8 @@ static void programs_paint(SxWidget *w, SxCanvas *c)
     Programs *g = (Programs *) w;
     SxApp *a = w->win->app;
     SxTheme *t = &a->theme;
-    XftFont *small = a->font_small ? a->font_small : a->font;
-    int cw, ch, k = programs_cell(a, w->w, &cw, &ch), px = sx_px(a, 40), pad = sx_px(a, 8);
+    XftFont *font = a->font;
+    int cw, ch, k = programs_cell(a, w->w, &cw, &ch), px = sx_px(a, PROGRAMS_ICON), pad = sx_px(a, 14);
     for (int i = 0; i < g->n; i++) {
         int x = w->x + i % k * cw, y = w->y + i / k * ch;
         const char *name = g->p[i]->name;
@@ -642,10 +644,10 @@ static void programs_paint(SxWidget *w, SxCanvas *c)
             g->im[i] = sx_icon_letter(a, own, px, letter);
         }
         sx_image_draw(c, g->im[i], x + (cw - px) / 2, y + pad, px, px);
-        int split = sx_brand_split(name), tw = sx_text_width(a, small, name), tx = x + (cw - tw) / 2, ty = y + 2 * pad + px;
+        int split = sx_brand_split(name), tw = sx_text_width(a, font, name), tx = x + (cw - tw) / 2, ty = y + 2 * pad + px;
         split = split > 0 ? split : (int) strlen(name);
-        sx_text_n(c, small, &t->fg, tx, ty, name, split);
-        sx_text(c, small, &t->accent, tx + sx_text_width_n(a, small, name, split), ty, name + split);
+        sx_text_n(c, font, &t->fg, tx, ty, name, split);
+        sx_text(c, font, &t->accent, tx + sx_text_width_n(a, font, name, split), ty, name + split);
     }
 }
 
@@ -726,6 +728,30 @@ static int grouped(const char *id)
     return 0;
 }
 
+/* ---- Documentation's column (main.c): every page, grouped as the first page has them ---- */
+int sys_handbook_column(SxWidget *col, const char *page)
+{
+    if (!N_BOOK)
+        book_read();
+    if (sx_sidebar_get(col) < 0 && sx_sidebar_item_y(col, 0, NULL) < 0)     /* still empty */
+        for (int g = 0; g < N_GROUPS; g++) {
+            sx_sidebar_heading(col, _(GROUPS[g].title));
+            for (int i = 0; !GROUPS[g].ids[0] && i < N_BOOK; i++)
+                if (!grouped(BOOK[i].id))
+                    sx_sidebar_item(col, BOOK[i].name, i);
+            for (int i = 0; GROUPS[g].ids[i]; i++)
+                if (page_of(GROUPS[g].ids[i]))
+                    sx_sidebar_item(col, page_of(GROUPS[g].ids[i])->name, (int) (page_of(GROUPS[g].ids[i]) - BOOK));
+        }
+    const HbPage *p = *page ? page_of(page) : NULL;
+    return p ? (int) (p - BOOK) : -1;
+}
+
+const char *sys_handbook_id(int k)
+{
+    return k >= 0 && k < N_BOOK ? BOOK[k].id : "";
+}
+
 /* ---- a page ---- */
 static char WANT[80];                   /* the section to show when the page is built (a search's hit) */
 static SxWidget *SHOW;
@@ -747,11 +773,31 @@ static int kind_face(const char *l)
     return *l == 'c' || *l == 'f' ? FACE_MONO : FACE_BOLD;
 }
 
-static void flush(SysForm *f, char *buf, int face)
+typedef struct {
+    char *s;                            /* a paragraph or points being put together, any length */
+    size_t n, cap;
+} Text;
+
+static void text_add(Text *t, const char *between, const char *l)
 {
-    if (*buf)
-        form_wide(f, para_new(form_window(f), buf, face));
-    *buf = 0;
+    size_t a = strlen(between), b = strlen(l);
+    if (t->n + a + b + 1 > t->cap) {
+        size_t cap = (t->n + a + b + 1) * 2;
+        char *s = realloc(t->s, cap);
+        if (!s)
+            return;
+        t->s = s, t->cap = cap;
+    }
+    memcpy(t->s + t->n, between, a);
+    memcpy(t->s + t->n + a, l, b + 1);
+    t->n += a + b;
+}
+
+static void flush(SysForm *f, Text *t, int face)
+{
+    if (t->n)
+        form_wide(f, para_new(form_window(f), t->s, face));
+    t->n = 0;
 }
 
 static void on_back(SxWidget *w, void *data)
@@ -788,14 +834,16 @@ static void build_page(SysForm *f, const HbPage *pg)
     else if (!strncmp(pg->id, "slynxsys-", 9))
         snprintf(icon, sizeof icon, "%.50s", pg->id);
     if (*icon) {
-        form_beside(f, sys_icon_new(win, icon, 48), title, 2);
+        form_title(f, sys_icon_new(win, icon, 96), title, 2);
     } else {
         form_wide(f, title[0]);
         form_wide(f, title[1]);
     }
-    char raw[2400], buf[8192] = "";
+    char *raw = NULL;
+    size_t cap = 0;
+    Text buf = { 0 };
     Chips *chips = NULL;
-    while (fgets(raw, sizeof raw, fp))      /* its sections first: the row over the text needs them */
+    while (getline(&raw, &cap, fp) >= 0)      /* its sections first: the row over the text needs them */
         if (!strncmp(raw, "== ", 3)) {
             if (!chips)
                 chips = chips_new(win);
@@ -804,17 +852,16 @@ static void build_page(SysForm *f, const HbPage *pg)
     if (chips && chips->n > 1)
         form_wide(f, &chips->base);
     rewind(fp);
-    while (fgets(raw, sizeof raw, fp) && *sx_trim(raw))
+    while (getline(&raw, &cap, fp) >= 0 && *sx_trim(raw))
         ;                                   /* the head */
     Table *t = NULL;
     char kind = 0;
     int bullet = 0, verbatim = 0, section = 0;
-    while (fgets(raw, sizeof raw, fp)) {
+    while (getline(&raw, &cap, fp) >= 0) {
         int in = (int) strspn(raw, " ");
         char *l = sx_trim(raw);
-        size_t k = strlen(buf);
         if (kind_of(l) && !in) {            /* rows of one kind after each other: one table */
-            flush(f, buf, FACE_TEXT);
+            flush(f, &buf, FACE_TEXT);
             if (!t || *l != kind) {
                 t = table_new(win, *l == 's' ? 3 : 2);
                 kind = *l;
@@ -832,12 +879,12 @@ static void build_page(SysForm *f, const HbPage *pg)
             t = NULL;
         if (!*l) {
             if (verbatim)                   /* an empty line inside a licence stays one */
-                snprintf(buf + k, sizeof buf - k, "\n");
+                text_add(&buf, "\n", "");
             else
-                flush(f, buf, FACE_TEXT);
+                flush(f, &buf, FACE_TEXT);
             bullet = 0;
         } else if (!strncmp(l, "== ", 3) && !in) {
-            flush(f, buf, verbatim ? FACE_DIM : FACE_TEXT);
+            flush(f, &buf, verbatim ? FACE_DIM : FACE_TEXT);
             verbatim = 0;
             SxWidget *h = sx_label_new(win, l + 3, SX_LABEL_HEADING);
             form_gap(f);
@@ -848,22 +895,24 @@ static void build_page(SysForm *f, const HbPage *pg)
                 SHOW = h;
         } else if (in >= 4 && !bullet) {
             if (!verbatim)
-                flush(f, buf, FACE_TEXT), k = 0;
+                flush(f, &buf, FACE_TEXT);
             verbatim = 1;
-            snprintf(buf + k, sizeof buf - k, "%s%s", k ? "\n" : "", l);
+            text_add(&buf, buf.n ? "\n" : "", l);
         } else if (l[0] == '-' && l[1] == ' ') {
             if (!bullet)
-                flush(f, buf, FACE_TEXT), k = 0;
+                flush(f, &buf, FACE_TEXT);
             bullet = 1;
-            snprintf(buf + k, sizeof buf - k, "%s•  %s", k ? "\n" : "", l + 2);
+            text_add(&buf, buf.n ? "\n•  " : "•  ", l + 2);
         } else {
             if (verbatim || (bullet && !in))
-                flush(f, buf, verbatim ? FACE_DIM : FACE_TEXT), k = 0, verbatim = bullet = 0;
-            snprintf(buf + k, sizeof buf - k, "%s%s", k ? " " : "", l);
+                flush(f, &buf, verbatim ? FACE_DIM : FACE_TEXT), verbatim = bullet = 0;
+            text_add(&buf, buf.n ? " " : "", l);
         }
     }
-    flush(f, buf, verbatim ? FACE_DIM : FACE_TEXT);
+    flush(f, &buf, verbatim ? FACE_DIM : FACE_TEXT);
     fclose(fp);
+    free(raw);
+    free(buf.s);
     *WANT = 0;
     if (SHOW)
         form_after(f, 50, show_section);    /* once it's laid out */
@@ -931,7 +980,8 @@ static void search(void)
     for (int pass = 0; pass < 2 && *QUERY; pass++)      /* pages called that first, then every line */
         for (int i = 0; i < N_BOOK; i++) {
             const HbPage *p = &BOOK[i];
-            char line[2400], section[80] = "", shown[2400], both[400];
+            char *line = NULL, section[80] = "", both[400];
+            size_t cap = 0;
             snprintf(both, sizeof both, "%s %s", p->name, p->what);
             if (!pass) {
                 if (has_all(both, QUERY))
@@ -939,9 +989,9 @@ static void search(void)
                 continue;
             }
             FILE *f = page_open(p->id);
-            while (f && fgets(line, sizeof line, f) && *sx_trim(line))
+            while (f && getline(&line, &cap, f) >= 0 && *sx_trim(line))
                 ;
-            while (f && fgets(line, sizeof line, f)) {
+            while (f && getline(&line, &cap, f) >= 0) {
                 char *l = sx_trim(line);
                 if (!strncmp(l, "== ", 3)) {
                     snprintf(section, sizeof section, "%s", l + 3);
@@ -949,10 +999,16 @@ static void search(void)
                         found_add(p, section, "", rows);
                     continue;
                 }
-                shown_line(l, shown, sizeof shown);
+                size_t n = strlen(l) * 2 + 8;       /* room to spare */
+                char *shown = malloc(n);
+                if (!shown)
+                    break;
+                shown_line(l, shown, n);
                 if (has_all(shown, QUERY))
                     found_add(p, section, shown, rows);
+                free(shown);
             }
+            free(line);
             if (f)
                 fclose(f);
         }
@@ -1053,9 +1109,10 @@ static void keys_of(SysForm *f, const HbPage *p, Chips *chips)
 {
     SxWindow *win = form_window(f);
     FILE *fp = page_open(p->id);
-    char raw[2400];
+    char *raw = NULL;
+    size_t cap = 0;
     Table *t = NULL;
-    while (fp && fgets(raw, sizeof raw, fp)) {
+    while (fp && getline(&raw, &cap, fp) >= 0) {
         char *l = sx_trim(raw);
         if (strncmp(l, "key: ", 5))
             continue;
@@ -1073,6 +1130,7 @@ static void keys_of(SysForm *f, const HbPage *p, Chips *chips)
         }
         table_add(t, l + 5, FACE_BOLD);
     }
+    free(raw);
     if (fp)
         fclose(fp);
 }

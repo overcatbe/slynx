@@ -88,12 +88,6 @@ static void set_part(double p)
     sx_widget_redraw(&S.bar->base);
 }
 
-static const char *base_name(const char *p)
-{
-    const char *b = strrchr(p, '/');
-    return b && b[1] ? b + 1 : p;
-}
-
 /* ---- the devices: the paired ones, connected first, then a phone, then the rest ---- */
 static int rank(const BtDev *d)
 {
@@ -255,7 +249,7 @@ static void file_sent(DBusPendingCall *pc, void *data)
     dbus_message_unref(r);
     char m[400];
     snprintf(m, sizeof m, S.n_send > 1 ? _("Waiting for %.120s to take %.200s (%d of %d) …") : _("Waiting for %.120s to take %.200s …"),
-             S.to_name, base_name(S.send[S.cur]), S.cur + 1, S.n_send);
+             S.to_name, sx_base_name(S.send[S.cur]), S.cur + 1, S.n_send);
     say(m);
 }
 
@@ -265,7 +259,7 @@ static void send_next(void)
         end_session();
         char body[400];
         if (S.n_send == 1)
-            snprintf(body, sizeof body, "%.300s", base_name(S.send[0]));
+            snprintf(body, sizeof body, "%.300s", sx_base_name(S.send[0]));
         else
             snprintf(body, sizeof body, ngettext("%d file", "%d files", (unsigned long) S.n_send), S.n_send);
         char sum[200];
@@ -354,7 +348,7 @@ static DBusHandlerResult on_signal(DBusConnection *c, DBusMessage *m, void *data
             if (S.said != S.cur && !S.cancelled) {   /* taken: once per file */
                 char msg[400];
                 snprintf(msg, sizeof msg, S.n_send > 1 ? _("Sending %.200s to %.120s (%d of %d) …") : _("Sending %.200s to %.120s …"),
-                         base_name(S.send[S.cur]), S.to_name, S.cur + 1, S.n_send);
+                         sx_base_name(S.send[S.cur]), S.to_name, S.cur + 1, S.n_send);
                 say(msg);
                 S.said = S.cur;
             }
@@ -511,7 +505,7 @@ static void show_files(void)
     if (S.n_files > 1) {
         char t[400];
         snprintf(t, sizeof t, ngettext("%d file: %.200s …", "%d files: %.200s …", (unsigned long) S.n_files), S.n_files,
-                 base_name(S.files[0]));
+                 sx_base_name(S.files[0]));
         sx_entry_set(S.file, t);
     } else {
         sx_entry_set(S.file, S.n_files ? S.files[0] : "");

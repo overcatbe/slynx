@@ -246,6 +246,15 @@ static pid_t tool_pid(const Tool *t)
     return pid > 0 && getsid((pid_t) pid) == (pid_t) pid ? (pid_t) pid : 0;
 }
 
+int tool_gone(const Tool *t)
+{
+    if (*t->remote || !*t->start || *t->stop || tool_pid(t))
+        return 0;
+    char path[1300];
+    snprintf(path, sizeof path, "%s/%s.pid", run_dir(), t->id);
+    return access(path, F_OK) == 0 ? 1 : 2;     /* tool_stop takes the file away */
+}
+
 /* another machine's helper: its item there, as last asked */
 static int remote_item(const Tool *t, RemoteItem *it)
 {
@@ -281,9 +290,9 @@ int tool_state(const Tool *t)
 }
 
 /* ---- running things ---- */
-static void expand(const char *in, char *out, size_t n)    /* ~ at the start */
+void path_expand(const char *in, char *out, size_t n)
 {
-    if (in[0] == '~')
+    if (in[0] == '~' && (in[1] == '/' || !in[1]))      /* not "~somebody/…" */
         snprintf(out, n, "%s%s", home(), in + 1);
     else
         snprintf(out, n, "%s", in);
@@ -294,7 +303,7 @@ static void expand(const char *in, char *out, size_t n)    /* ~ at the start */
  * "<persona>/loras/<file>" */
 void tools_loras_dir(char *out, size_t n)
 {
-    expand("~/AIcoveSX/personas", out, n);
+    path_expand("~/AIcoveSX/personas", out, n);
 }
 
 static void loras_env(void)
@@ -347,7 +356,7 @@ static void run_terminal(const void *arg)
 void tool_terminal(const char *script, const char *folder)
 {
     char cmd[4096], dir[1024];
-    expand(*folder ? folder : "~", dir, sizeof dir);
+    path_expand(*folder ? folder : "~", dir, sizeof dir);
     char q[1100];
     snprintf(cmd, sizeof cmd, "cd %s && { %s\n}; printf '\\n[finished - press Enter to close] '; read _",
              sx_sh_quote(dir, q, sizeof q), script);
@@ -377,7 +386,7 @@ static void run_background(const void *arg)
 /* in the background, its own session; its output to the log (kept) or nowhere; its pid */
 static pid_t in_background(const Tool *t, const char *script, int keep)
 {
-    expand(*t->folder ? t->folder : "~", BG.dir, sizeof BG.dir);
+    path_expand(*t->folder ? t->folder : "~", BG.dir, sizeof BG.dir);
     sx_mkdirs(run_dir(), 0755);         /* ~/.cache/slynx may not be there yet (a new account) */
     if (keep)
         snprintf(BG.out, sizeof BG.out, "%s/%s.log", run_dir(), t->id);
@@ -589,14 +598,14 @@ int tool_stop(const Tool *t, char *msg, int len)
         snprintf(msg, (size_t) len, _("%s isn't running here."), t->title);
         return 0;
     }
+    char path[1300];
+    snprintf(path, sizeof path, "%s/%s.pid", run_dir(), t->id);
+    unlink(path);                       /* first: whoever waits for it sees it's stopped, not that it died (tool_gone) */
     kill(-pid, SIGTERM);
     for (int i = 0; i < 30 && kill(-pid, 0) == 0; i++)
         usleep(100000);
     if (kill(-pid, 0) == 0)
         kill(-pid, SIGKILL);
-    char path[1300];
-    snprintf(path, sizeof path, "%s/%s.pid", run_dir(), t->id);
-    unlink(path);
     snprintf(msg, (size_t) len, _("%s stopped."), t->title);
     return 1;
 }
@@ -748,15 +757,44 @@ int tools_room_for_model(long long need, char *busy, size_t bn)
     return tools_make_room(all, n, NULL, need, 0, busy, bn);
 }
 
+/* a running AI check (aicheck.c: "pid id" in ai-check.run) ended first, else it starts the next server; 1 there was one */
+static int check_ended(void)
+{
+    char path[1100], line[200] = "", args[400] = "";
+    snprintf(path, sizeof path, "%s/.cache/slynx/ai-check.run", home());
+    FILE *f = fopen(path, "re");
+    if (!f)
+        return 0;
+    long pid = fgets(line, sizeof line, f) ? atol(line) : 0;
+    fclose(f);
+    if (pid <= 1)
+        return 0;
+    snprintf(path, sizeof path, "/proc/%ld/cmdline", pid);     /* a stranger with the number isn't one */
+    f = fopen(path, "re");
+    size_t n = f ? fread(args, 1, sizeof args - 1, f) : 0;
+    if (f)
+        fclose(f);
+    for (size_t i = 0; i < n; i++)
+        if (!args[i])
+            args[i] = ' ';
+    if (!strstr(args, "--ai check") || kill((pid_t) pid, SIGTERM) != 0)
+        return 0;
+    for (int i = 0; i < 30 && kill((pid_t) pid, 0) == 0; i++)   /* 3 s */
+        usleep(100000);
+    return 1;
+}
+
 int tools_stop_all(char *msg, int len)
 {
     char done[600] = "", m[300];
     size_t used = 0;
+    if (check_ended())
+        used += (size_t) snprintf(done, sizeof done, "%s", _("the check"));
     if (remote_tunnel(LLAMA_PORT, NULL, 0, NULL, 0)) {     /* another machine's model: there, and the tunnel */
         if (remote_stop_port(LLAMA_PORT, m, sizeof m))
-            used += (size_t) snprintf(done + used, sizeof done - used, "%s", _("the model"));
+            used += (size_t) snprintf(done + used, sizeof done - used, "%s%s", used ? ", " : "", _("the model"));
     } else if (llama_running(NULL, 0) && llama_stop(m, sizeof m)) {
-        used += (size_t) snprintf(done + used, sizeof done - used, "%s", _("the model"));
+        used += (size_t) snprintf(done + used, sizeof done - used, "%s%s", used ? ", " : "", _("the model"));
     }
     static Tool all[TOOL_MAX];
     int n = tools_load(all, TOOL_MAX);

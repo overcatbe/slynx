@@ -7,9 +7,7 @@ Firewall, traffic guard, D-Bus guard (On demand), frame rate limit & keyring are
 
 == Root
 
-slynx runs as the user. Everything that needs root goes through slynx-roothelper, started by polkit for one action
-from a fixed list, after the root password. Nothing in slynx is setuid. The actions are in
-/usr/share/polkit-1/actions/org.slynx.*.policy, a copy in /etc/polkit-1/actions/ can change each one.
+slynx runs as the user. Everything that needs root goes through slynx-roothelper, started by polkit for one action from a fixed list, after the root password. Nothing in slynx is setuid. The actions are in /usr/share/polkit-1/actions/org.slynx.*.policy, a copy in /etc/polkit-1/actions/ can change each one.
 
 == Protection
 

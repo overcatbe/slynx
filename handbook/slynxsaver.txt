@@ -2,9 +2,7 @@ name: slynxsaver
 what: the screensaver
 settings: page:desktop/programs/slynxsaver
 
-Off by default. The time is set with Screensaver after under [Power > page:system/power]. A key, a click or
-the mouse ends it, the input goes to no other program. If the screen is locked meanwhile, it continues
-over the lock screen.
+Off by default. The time is set with Screensaver after under [Power > page:system/power]. A key, a click or the mouse ends it, the input goes to no other program. If the screen is locked meanwhile, it continues over the lock screen.
 
 == Kinds
 

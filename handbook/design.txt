@@ -10,28 +10,21 @@ Desktop environment for X11 in C11, configured in plain text, without GNOME, KDE
 - libX11, XRender, Xft, fontconfig, freetype, X extensions
 - any X server: Xorg, XLibre, Xephyr
 
-No program links or calls GTK, GLib, Pango, Qt or Wayland. meson test checks this with tools/check-deps for every
-program. New dependencies have to be plain C libraries. NanoSVG is the only bundled code. Shared with other desktops
-are only file formats & protocols of freedesktop.org: .desktop files, icon themes, XDG folders, thumbnails,
-notifications, tray, Secret Service.
+No program links or calls GTK, GLib, Pango, Qt or Wayland. meson test checks this with tools/check-deps for every program. New dependencies have to be plain C libraries. NanoSVG is the only bundled code. Shared with other desktops are only file formats & protocols of freedesktop.org: .desktop files, icon themes, XDG folders, thumbnails, notifications, tray, Secret Service.
 
 == One place for the settings
 
-Programs have no settings of their own, they are pages in slynxsys. A setting is easy to find & settings that belong
-together are next to each other. What changes all the time, such as volume or zoom, is on keys or on the bar. Other
-programs keep their own settings.
+Programs have no settings of their own, they are pages in slynxsys. A setting is easy to find & settings that belong together are next to each other. What changes all the time, such as volume or zoom, is on keys or on the bar. Other programs keep their own settings.
 
 All settings are plain text in ~/.config/slynx, one file per program. A theme contains only looks, never behaviour.
 
 == Names
 
-Programs to open are one word: slynxedit. Background services & helpers have a hyphen: slynx-power. Exceptions:
-millerSX, AIcoveSX.
+Programs to open are one word: slynxedit. Background services & helpers have a hyphen: slynx-power. Exceptions: millerSX, AIcoveSX.
 
 == One look for all programs
 
-When a theme is saved, slynxsys sets _SLYNX_THEME on the root window, all slynx programs read it again. slynx-wm
-passes it on in apps/bridges:
+When a theme is saved, slynxsys sets _SLYNX_THEME on the root window, all slynx programs read it again. slynx-wm passes it on in apps/bridges:
 
 - fontconfig: 50-slynx.conf, how text is drawn, for all programs
 - Xft resources through xrdb, for X programs
@@ -41,17 +34,13 @@ passes it on in apps/bridges:
 
 == Compositor
 
-Part of slynx-wm, in apps/wm/comp.c. Every window draws into its own picture (Composite), changed areas are collected
-(Damage), assembled (Render), shown at the next vertical blank (Present). Two buffers alternate, only changed
-areas are drawn. If Present fails, the compositor continues without vsync.
+Part of slynx-wm, in apps/wm/comp.c. Every window draws into its own picture (Composite), changed areas are collected (Damage), assembled (Render), shown at the next vertical blank (Present). Two buffers alternate, only changed areas are drawn. If Present fails, the compositor continues without vsync.
 
-Without a compositor some laptop panels with Panel Self Refresh stop updating. Fullscreen windows are shown directly. If
-another compositor is running, slynx-wm doesn't composite.
+Without a compositor some laptop panels with Panel Self Refresh stop updating. Fullscreen windows are shown directly. If another compositor is running, slynx-wm doesn't composite.
 
 == Root
 
-slynx-roothelper knows a fixed list of actions with checked arguments, each with its own polkit id
-(org.slynx.root.…). It never runs a command it is given. No part of slynxsys runs as root.
+slynx-roothelper knows a fixed list of actions with checked arguments, each with its own polkit id (org.slynx.root.…). It never runs a command it is given. No part of slynxsys runs as root.
 
 == Build, test
 

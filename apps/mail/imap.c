@@ -747,7 +747,7 @@ static time_t internaldate(const char *s)          /* "09-Dec-2026 10:00:00 +020
     static const char *MON = "JanFebMarAprMayJunJulAugSepOctNovDec";
     int d, y, hh, mm, ss, zone;
     char mon[4];
-    if (sscanf(s, " %d-%3s-%d %d:%d:%d %d", &d, mon, &y, &hh, &mm, &ss, &zone) != 7)
+    if (sscanf(s, " %d-%3s-%d %d:%d:%d %d", &d, mon, &y, &hh, &mm, &ss, &zone) != 7 || y < 1900 || y > 9999 || zone < -9999 || zone > 9999)
         return 0;
     const char *m = strstr(MON, mon);
     if (!m)

@@ -24,12 +24,12 @@ typedef struct {
 static void colors(SxApp *a, Colors *c)
 {
     SxTheme *t = &a->theme;
-    bridge_hex(&t->bg, c->bg), bridge_hex(&t->surface, c->surface), bridge_hex(&t->sidebar, c->sidebar);
-    bridge_hex(&t->fg, c->fg), bridge_hex(&t->dim, c->dim), bridge_hex(&t->disabled, c->disabled);
-    bridge_hex(&t->accent, c->accent), bridge_hex(&t->accent_text, c->accent_text);
-    bridge_hex(&t->border, c->border), bridge_hex(&t->focus, c->focus);
-    bridge_hex(&t->danger, c->danger), bridge_hex(&t->ok, c->ok);
-    bridge_hex(&t->selection, c->sel), bridge_hex(&t->selection_text, c->sel_text);
+    sx_color_hex(&t->bg, c->bg), sx_color_hex(&t->surface, c->surface), sx_color_hex(&t->sidebar, c->sidebar);
+    sx_color_hex(&t->fg, c->fg), sx_color_hex(&t->dim, c->dim), sx_color_hex(&t->disabled, c->disabled);
+    sx_color_hex(&t->accent, c->accent), sx_color_hex(&t->accent_text, c->accent_text);
+    sx_color_hex(&t->border, c->border), sx_color_hex(&t->focus, c->focus);
+    sx_color_hex(&t->danger, c->danger), sx_color_hex(&t->ok, c->ok);
+    sx_color_hex(&t->selection, c->sel), sx_color_hex(&t->selection_text, c->sel_text);
 }
 
 /* name → which of our colours; the same list serves GTK's own names, Breeze's and libadwaita's */

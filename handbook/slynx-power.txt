@@ -2,17 +2,13 @@ name: slynx-power
 what: energy, screen, sleep
 settings: page:system/power
 
-Background service, started with the session. Sleep, restart, shut down go through logind (elogind on
-Slackware), without the root password.
+Background service, started with the session. Sleep, restart, shut down go through logind (elogind on Slackware), without the root password.
 
 == Idle
 
-Screensaver, dim, screen off, lock, sleep: each after its own time, separate for mains & battery. Not while
-the active window is fullscreen or a program inhibits it, such as a video player
-(org.freedesktop.ScreenSaver).
+Screensaver, dim, screen off, lock, sleep: each after its own time, separate for mains & battery. Not while the active window is fullscreen or a program inhibits it, such as a video player (org.freedesktop.ScreenSaver).
 
-If another program holds the keyboard when it is time to lock, such as an open menu, slynx-power tries again until
-the screen is locked. This applies to the lid & sleep too: if it couldn't lock before, it does so after waking up.
+If another program holds the keyboard when it is time to lock, such as an open menu, slynx-power tries again until the screen is locked. This applies to the lid & sleep too: if it couldn't lock before, it does so after waking up.
 
 == Notifications
 
@@ -22,8 +18,7 @@ the screen is locked. This applies to the lid & sleep too: if it couldn't lock b
 
 == At login
 
-Sets the brightness & switches Bluetooth off, if set: At login below, Off at login under
-[Bluetooth > page:system/network/Bluetooth].
+Sets the brightness & switches Bluetooth off, if set: At login below, Off at login under [Bluetooth > page:system/network/Bluetooth].
 
 == Settings
 

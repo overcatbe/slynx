@@ -40,6 +40,7 @@
  *     searxng-settings   its settings.yml (else searxng-settings/settings.yml beside the folder, else
  *                        /etc/searxng/settings.yml). Only read: json must be in its formats. */
 #define _GNU_SOURCE
+#include "tools.h"
 #include "aiservers.h"
 #include "llama.h"
 #include "slynx.h"
@@ -53,20 +54,6 @@
 #include <time.h>
 #include <unistd.h>
 
-static const char *home(void)
-{
-    const char *h = getenv("HOME");
-    return h ? h : "";
-}
-
-static void expand(const char *in, char *out, size_t n)     /* ~ at the start */
-{
-    if (in[0] == '~' && (in[1] == '/' || !in[1]))
-        snprintf(out, n, "%s%s", home(), in + 1);
-    else
-        snprintf(out, n, "%s", in);
-}
-
 static int is_exec(const char *p)
 {
     struct stat st;
@@ -74,15 +61,16 @@ static int is_exec(const char *p)
 }
 
 /* ---- Listen: whisper-server ---- */
-int listen_found_server(char *out, size_t n)
+/* a server in PATH, else where its project's build puts it */
+static int found_server(const char *prog, const char *project, char *out, size_t n)
 {
-    if (sx_which("whisper-server", out, n))
+    static const char *const WHERE[] = { "~/src", "~", "/opt", NULL };
+    if (sx_which(prog, out, n))
         return 1;
-    static const char *const WHERE[] = { "~/src/whisper.cpp/build/bin/whisper-server",
-                                         "~/whisper.cpp/build/bin/whisper-server",
-                                         "/opt/whisper.cpp/build/bin/whisper-server", NULL };
     for (int i = 0; WHERE[i]; i++) {
-        expand(WHERE[i], out, n);
+        char p[300];
+        snprintf(p, sizeof p, "%s/%s/build/bin/%s", WHERE[i], project, prog);
+        path_expand(p, out, n);
         if (is_exec(out))
             return 1;
     }
@@ -90,11 +78,13 @@ int listen_found_server(char *out, size_t n)
     return 0;
 }
 
+int listen_found_server(char *out, size_t n) { return found_server("whisper-server", "whisper.cpp", out, n); }
+
 void listen_server_path(char *out, size_t n)
 {
     const char *v = sx_setting_get("ai", "whisper-server");
     if (v && *v) {
-        expand(v, out, n);
+        path_expand(v, out, n);
         return;
     }
     listen_found_server(out, n);
@@ -128,7 +118,7 @@ int listen_found_models_dir(char *out, size_t n)
         if (sx_fitsn(out, n, "%s/models", server) && has_models(out))
             return 1;
     }
-    expand("~/src/whisper.cpp/models", out, n);
+    path_expand("~/src/whisper.cpp/models", out, n);
     if (has_models(out))
         return 1;
     llama_models_dir(out, n);
@@ -142,7 +132,7 @@ void listen_models_dir(char *out, size_t n)
 {
     const char *v = sx_setting_get("ai", "whisper-models");
     if (v && *v) {
-        expand(v, out, n);
+        path_expand(v, out, n);
         return;
     }
     listen_found_models_dir(out, n);
@@ -241,7 +231,8 @@ static int listen_tools(Tool *t, int max)
 
 /* ---- the servers: their version (commit) & what they were built for ----
  * The version: what the program says (--version: "commit 6e8dc5d"), else its source tree's commit (a build
- * in <tree>/build/bin, as the Handbook builds it). Older than the tested one: only known in that tree (git).
+ * in <tree>/build/bin, as the Handbook builds it). Older than the tested one: by the commits' times, its own from
+ * that tree (git). The tested commit itself isn't in an old tree, so git can't compare the two; no tree: not known.
  * Built for: its tree's build/CMakeCache.txt (SD_/GGML_ CUDA, VULKAN, HIP), else the libraries it's linked
  * to. Read once per program file (again when it changed). */
 static void tree_of(const char *program, char *out, size_t n)
@@ -308,10 +299,43 @@ static void built_for(const char *program, const char *tree, char *out, size_t n
     sx_run_free(libs);
 }
 
-int ai_server_line(const char *program, const char *name, const char *tested, int needs_tested, char *out, size_t n)
+const AiTested TESTED_LLAMA = { "llama.cpp", "6790357d", 1797129560, "https://github.com/ggml-org/llama.cpp", "GGML", 0 },
+               TESTED_SD = { "stable-diffusion.cpp", "6e8dc5d", 1797866983, "https://github.com/leejet/stable-diffusion.cpp",
+                             "SD", 1 },
+               TESTED_WHISPER = { "whisper.cpp", "1cffd26", 1796912404, "https://github.com/ggml-org/whisper.cpp", "GGML", 0 };
+
+void ai_tested_text(char *out, size_t n)
+{
+    const AiTested *all[] = { &TESTED_LLAMA, &TESTED_SD, &TESTED_WHISPER };
+    /* TRANSLATORS: %s is slynx's version */
+    int l = snprintf(out, n, _("slynx %s was tested with these versions."), sx_version()->version);
+    for (size_t i = 0; i < sizeof all / sizeof *all && l > 0 && (size_t) l < n; i++) {
+        const AiTested *t = all[i];
+        char day[20];
+        time_t when = t->time;
+        struct tm tm;
+        strftime(day, sizeof day, "%Y-%m-%d", gmtime_r(&when, &tm));
+        l += snprintf(out + l, n - (size_t) l,
+                      "\n\n%s %s, %s\n%s/tree/%s\n\n"
+                      "mkdir -p ~/src && cd ~/src\n"
+                      "git clone%s %s\n"
+                      "cd %s\n"
+                      "git fetch && git checkout %s%s\n"
+                      "cmake -B build -D%s_VULKAN=ON -DCMAKE_BUILD_TYPE=Release\n"
+                      "cmake --build build --config Release -j 8",
+                      t->name, t->commit, day, t->url, t->commit, t->submodules ? " --recursive" : "", t->url, t->name,
+                      t->commit, t->submodules ? " && git submodule update --init --recursive" : "", t->flags);
+    }
+    if (l > 0 && (size_t) l < n)
+        snprintf(out + l, n - (size_t) l, "\n\n%s\n%s",
+                 _("NVIDIA: -DGGML_CUDA=ON, for stable-diffusion.cpp -DSD_CUDA=ON, not VULKAN."),
+                 _("Already downloaded: leave out the git clone line."));
+}
+
+int ai_server_line(const char *program, const AiTested *tested, char *out, size_t n)
 {
     char built[40];
-    int r = ai_server_parts(program, name, tested, needs_tested, out, n, built, sizeof built);
+    int r = ai_server_parts(program, tested, out, n, built, sizeof built);
     size_t l = strlen(out);
     if (!strcmp(built, "CPU"))
         /* TRANSLATORS: after an AI server's version, in red: it was built without CUDA or Vulkan */
@@ -323,15 +347,20 @@ int ai_server_line(const char *program, const char *name, const char *tested, in
     return r;
 }
 
-int ai_server_parts(const char *program, const char *name, const char *tested, int needs_tested, char *out, size_t n,
-                    char *built_out, size_t bn)
+typedef struct {
+    char path[PATH_MAX], commit[48], built[40];
+    time_t mtime;
+    off_t size;
+    long time;                          /* its commit's; 0 not known */
+} Known;
+
+static const Known *known(const char *program)
 {
-    static struct { char path[PATH_MAX], commit[48], built[40]; time_t mtime; off_t size; int older; } K[6];
+    static Known K[6];
     char real[PATH_MAX];
     struct stat st;
-    *out = 0;
     if (!program || !*program || !realpath(program, real) || stat(real, &st) != 0)
-        return 0;
+        return NULL;
     int k = 0;
     while (k < 6 && *K[k].path && strcmp(K[k].path, real))
         k++;
@@ -351,56 +380,66 @@ int ai_server_parts(const char *program, const char *name, const char *tested, i
                 snprintf(K[k].commit, sizeof K[k].commit, "%.*s", (int) strspn(o, "0123456789abcdef"), o);
             sx_run_free(o);
         }
-        size_t cl = strlen(K[k].commit), tl = strlen(tested);
-        if (has_git && cl && strncmp(K[k].commit, tested, cl < tl ? cl : tl)) {
-            char *anc[] = { "merge-base", "--is-ancestor", K[k].commit, (char *) tested, NULL };
-            K[k].older = git_in(tree, anc, NULL) == 0;      /* it comes before the tested one */
+        if (has_git && *K[k].commit) {
+            char *when[] = { "show", "-s", "--format=%ct", K[k].commit, NULL }, *o = NULL;
+            if (git_in(tree, when, &o) == 0 && o)
+                K[k].time = atol(o);
+            sx_run_free(o);
         }
         built_for(real, tree, K[k].built, sizeof K[k].built);
     }
-    const char *c = K[k].commit, *b = K[k].built;
-    size_t cl = strlen(c), tl = strlen(tested);
-    snprintf(built_out, bn, "%s", b);
-    if (!cl && !*b)
+    return &K[k];
+}
+
+static int same_commit(const char *a, const char *b)    /* one may be longer */
+{
+    size_t al = strlen(a), bl = strlen(b);
+    return al && bl && !strncmp(a, b, al < bl ? al : bl);
+}
+
+static int older(const Known *k, const AiTested *tested)
+{
+    return !*k->commit ? -1 : same_commit(k->commit, tested->commit) ? 0 : !k->time ? -1 : k->time < tested->time;
+}
+
+int ai_server_old(const char *program, const AiTested *tested)
+{
+    const Known *k = known(program);
+    return k ? older(k, tested) : -1;
+}
+
+int ai_server_parts(const char *program, const AiTested *tested, char *out, size_t n, char *built_out, size_t bn)
+{
+    const Known *k = known(program);
+    *out = 0;
+    snprintf(built_out, bn, "%s", k ? k->built : "");
+    if (!k || (!*k->commit && !*k->built))
         return 0;
-    int red = !strcmp(b, "CPU");
-    if (!cl)
+    int old = older(k, tested);
+    if (!*k->commit)
         *out = 0;
-    else if (!strncmp(c, tested, cl < tl ? cl : tl))
+    else if (same_commit(k->commit, tested->commit))
         /* TRANSLATORS: an AI server's version under its field: "stable-diffusion.cpp 6e8dc5d, as tested" */
-        snprintf(out, n, _("%s %s, as tested"), name, c);
-    else if (K[k].older && needs_tested) {
+        snprintf(out, n, _("%s %s, as tested"), tested->name, k->commit);
+    else if (old == 1)
         /* TRANSLATORS: in red: the program, its commit, the commit slynx was tested with */
-        snprintf(out, n, _("%s %s is too old for this slynx · tested with %s · the Handbook shows how to update"), name, c,
-                 tested);
-        red = 1;
-    } else
-        snprintf(out, n, _("%s %s · tested with %s"), name, c, tested);
-    return red ? 2 : 1;
+        snprintf(out, n, _("%s %s · server too old, please update · tested with %s"), tested->name, k->commit, tested->commit);
+    else if (old < 0)
+        /* TRANSLATORS: the program, its commit, the commit slynx was tested with; which one is newer isn't known */
+        snprintf(out, n, _("%s %s · age unknown · tested with %s"), tested->name, k->commit, tested->commit);
+    else
+        snprintf(out, n, _("%s %s · tested with %s"), tested->name, k->commit, tested->commit);
+    return old == 1 || !strcmp(k->built, "CPU") ? 2 : 1;
 }
 
 /* ---- Pictures: sd-server ---- */
-int pictures_found_server(char *out, size_t n)
-{
-    if (sx_which("sd-server", out, n))
-        return 1;
-    static const char *const WHERE[] = { "~/src/stable-diffusion.cpp/build/bin/sd-server",
-                                         "~/stable-diffusion.cpp/build/bin/sd-server",
-                                         "/opt/stable-diffusion.cpp/build/bin/sd-server", NULL };
-    for (int i = 0; WHERE[i]; i++) {
-        expand(WHERE[i], out, n);
-        if (is_exec(out))
-            return 1;
-    }
-    *out = 0;
-    return 0;
-}
+int pictures_found_server(char *out, size_t n) { return found_server("sd-server", "stable-diffusion.cpp", out, n); }
 
 void pictures_server_path(char *out, size_t n)
 {
     const char *v = sx_setting_get("ai", "sd-server");
     if (v && *v) {
-        expand(v, out, n);
+        path_expand(v, out, n);
         return;
     }
     pictures_found_server(out, n);
@@ -418,7 +457,7 @@ int pictures_found_models_dir(char *out, size_t n)
     llama_models_dir(chat, sizeof chat);
     if (sx_fitsn(out, n, "%s/images", chat) && is_dir(out))
         return 1;
-    expand("~/models/images", out, n);
+    path_expand("~/models/images", out, n);
     if (is_dir(out))
         return 1;
     *out = 0;
@@ -429,7 +468,7 @@ void pictures_models_dir(char *out, size_t n)
 {
     const char *v = sx_setting_get("ai", "image-models");
     if (v && *v) {
-        expand(v, out, n);
+        path_expand(v, out, n);
         return;
     }
     pictures_found_models_dir(out, n);
@@ -656,7 +695,7 @@ static int write_dgl(const char *script, const char *id, const char *model, cons
 {
     char tpl[600], loras[1024], base[1024], path[1400], tmp[1500];
     tools_loras_dir(loras, sizeof loras);
-    expand("~/.cache/slynx/dgl", base, sizeof base);
+    path_expand("~/.cache/slynx/dgl", base, sizeof base);
     if (!sx_fits(tpl, SLYNX_DATADIR "/dgl/%s", script) || !sx_fitsn(dir, dn, "%s/%s", base, id) ||
         !sx_fits(path, "%s/" PICTURES_DGL, dir) || !sx_fits(tmp, "%s.new", path) || !dgl_safe(model) ||
         !dgl_safe(vae) || !dgl_safe(llm) || !dgl_safe(face) || !dgl_safe(loras))
@@ -688,7 +727,7 @@ int dgl_faces(const Tool *t)
     char base[1024], p[1400];
     if (!t || *t->remote || !*t->id || strchr(t->id, '/'))
         return -1;
-    expand("~/.cache/slynx/dgl", base, sizeof base);
+    path_expand("~/.cache/slynx/dgl", base, sizeof base);
     char *s = sx_fits(p, "%s/%s/" PICTURES_DGL, base, t->id) ? read_all(p) : NULL;
     int r = !s ? -1 : !strstr(s, "face_path = \"\"");
     free(s);
@@ -792,7 +831,7 @@ void voice_server_path(char *out, size_t n)
 {
     const char *v = sx_setting_get("ai", "voice-llama-server");
     if (v && *v)
-        expand(v, out, n);
+        path_expand(v, out, n);
     else
         llama_server_path(out, n);
 }
@@ -801,7 +840,7 @@ void voice_models_dir(char *out, size_t n)
 {
     const char *v = sx_setting_get("ai", "voice-models");
     if (v && *v)
-        expand(v, out, n);
+        path_expand(v, out, n);
     else
         llama_models_dir(out, n);
 }
@@ -867,7 +906,7 @@ int search_found_folder(char *out, size_t n)
     static const char *const WHERE[] = { "~/AI-tools/searxng", "~/src/searxng", "~/searxng",
                                          "/usr/local/searxng/searxng-src", NULL };
     for (int i = 0; WHERE[i]; i++) {
-        expand(WHERE[i], out, n);
+        path_expand(WHERE[i], out, n);
         if (is_searxng(out))
             return 1;
     }
@@ -879,7 +918,7 @@ void search_folder(char *out, size_t n)
 {
     const char *v = sx_setting_get("ai", "searxng-folder");
     if (v && *v) {
-        expand(v, out, n);
+        path_expand(v, out, n);
         return;
     }
     search_found_folder(out, n);
@@ -931,7 +970,7 @@ void search_settings(char *out, size_t n)
 {
     const char *v = sx_setting_get("ai", "searxng-settings");
     if (v && *v) {
-        expand(v, out, n);
+        path_expand(v, out, n);
         return;
     }
     search_found_settings(out, n);

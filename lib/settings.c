@@ -263,3 +263,11 @@ int sx_settings_event(SxApp *app, const XEvent *ev, char *prog, size_t n)
     sx_settings_forget(prog);           /* read again at the next get */
     return 1;
 }
+
+int sx_hours12(void)
+{
+    const char *v = sx_setting_get("cal", "12-hours"), *old = sx_setting_get("cal", "hours");
+    if (v)
+        return !strcmp(v, "on");
+    return old && !strcmp(old, "12");
+}

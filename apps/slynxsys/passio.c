@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* Passwords in and out of the store:
+/* Passwords from elsewhere, for slynxvault's Import…:
  *
  *   a CSV export     the first line names the columns (Chromium's name,url,username,password,note;
  *                    Firefox's url,username,password,…; Bitwarden's login_uri,login_username, …)
@@ -12,10 +12,7 @@
  *   names            <type>/<site>/<user>: the type guessed from the site (mail, social, finance …),
  *                    a name taken twice gets " 2"; one the store has already is marked, not ticked
  *
- * Into the store: encrypted for its key one by one (gpg needs no passphrase for that), then one git
- * commit. Out: every entry decrypted (gpg asks for the passphrase once), into a CSV Chromium and
- * Firefox can read; the page offers to shred it. Passwords live in memory only as long
- * as needed and are wiped. */
+ * Passwords live in memory only as long as needed and are wiped. */
 #define _GNU_SOURCE
 #include "slynx.h"
 #include "passio.h"
@@ -27,8 +24,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
-#include <sys/wait.h>
 #include <unistd.h>
 
 /* ---- the type a site belongs to ---- */
@@ -438,127 +433,6 @@ int passio_read_chromium(PassItem *out, int max, int *n, char *msg, int len)
     return 1;
 }
 
-/* ---- in and out ---- */
-static int gpg_encrypt(const char *key, const char *path, const char *text)
-{
-    char *argv[] = { "gpg", "--quiet", "--batch", "--yes", "--trust-model", "always", "--no-encrypt-to", "--encrypt",
-                     "-r", (char *) key, "-o", (char *) path, NULL };
-    return sx_run(argv, text, NULL, SX_RUN_QUIET, NULL) == 0;
-}
-
-static void store_key(char *out, size_t n)
-{
-    char p[1100];
-    snprintf(p, sizeof p, "%s/.gpg-id", pass_dir());
-    FILE *f = fopen(p, "r");
-    *out = 0;
-    if (f) {
-        if (fgets(out, (int) n, f))
-            out[strcspn(out, "\r\n")] = 0;
-        fclose(f);
-    }
-}
-
-int passio_import(PassItem *items, int n, char *msg, int len)
-{
-    char key[256];
-    store_key(key, sizeof key);
-    if (!*key)
-        return snprintf(msg, (size_t) len, "%s", _("The store has no key (.gpg-id).")), 0;
-    int done = 0, failed = 0;
-    for (int i = 0; i < n; i++) {
-        if (!items[i].take || !pass_valid_name(items[i].name))
-            continue;
-        char path[1400];
-        snprintf(path, sizeof path, "%s/%s.gpg", pass_dir(), items[i].name);
-        for (char *s = path + strlen(pass_dir()) + 1; (s = strchr(s, '/')); s++) {  /* its folders */
-            *s = 0;
-            mkdir(path, 0700);
-            *s = '/';
-        }
-        static char text[4096];
-        PassEntry *e = &items[i].e;
-        size_t k = (size_t) snprintf(text, sizeof text, "%s\n", e->password);
-        if (*e->user)
-            k += (size_t) snprintf(text + k, sizeof text - k, "user: %s\n", e->user);
-        if (*e->url)
-            k += (size_t) snprintf(text + k, sizeof text - k, "url: %s\n", e->url);
-        if (*e->notes)
-            snprintf(text + k, sizeof text - k, "%s\n", e->notes);
-        if (gpg_encrypt(key, path, text))
-            done++;
-        else
-            failed++;
-        explicit_bzero(text, sizeof text);
-    }
-    if (done) {                         /* one commit for all of them */
-        char gd[1100], m[64];
-        snprintf(gd, sizeof gd, "%s/.git", pass_dir());
-        snprintf(m, sizeof m, "Imported %d logins", done);
-        char *add[] = { "git", "add", "-A", NULL };
-        char *commit[] = { "git", "-c", "user.name=slynx", "-c", "user.email=slynx@localhost", "commit", "-q", "-m", m, NULL };
-        if (access(gd, F_OK) == 0 && sx_run(add, NULL, pass_dir(), SX_RUN_QUIET, NULL) == 0)
-            sx_run(commit, NULL, pass_dir(), SX_RUN_QUIET, NULL);
-    }
-    snprintf(msg, (size_t) len, failed ? _("%d imported, %d failed (gpg).") : _("%d imported."), done, failed);
-    return done;
-}
-
-static void csv_field(FILE *f, const char *s, int last)
-{
-    fputc('"', f);
-    for (const char *p = s; *p; p++) {
-        if (*p == '"')
-            fputc('"', f);
-        fputc(*p, f);
-    }
-    fputc('"', f);
-    fputc(last ? '\n' : ',', f);
-}
-
-int passio_write_csv(const char *path, PassItem *items, int n, char *msg, int len)
-{
-    char full[1100];
-    if (path[0] == '~' && getenv("HOME"))
-        snprintf(full, sizeof full, "%s%s", getenv("HOME"), path + 1);
-    else
-        snprintf(full, sizeof full, "%s", path);
-    /* a new file of our own beside it (mkostemp: 0600, a name nobody could have made or linked
-     * before), renamed onto the name at the end: an existing file or a planted link there is
-     * replaced, never written through (security review: O_TRUNC kept a file's old owner and
-     * mode, and followed a link someone else put in a shared folder) */
-    char tmp[1200];
-    snprintf(tmp, sizeof tmp, "%s.XXXXXX", full);
-    int fd = mkostemp(tmp, O_CLOEXEC);
-    FILE *f = fd >= 0 ? fdopen(fd, "w") : NULL;
-    if (!f) {
-        if (fd >= 0) {
-            close(fd);
-            unlink(tmp);
-        }
-        return snprintf(msg, (size_t) len, _("Can't write %s."), full), 0;
-    }
-    fputs("name,url,username,password,note\n", f);
-    for (int i = 0; i < n; i++) {
-        csv_field(f, items[i].name, 0);
-        csv_field(f, items[i].e.url, 0);
-        csv_field(f, items[i].e.user, 0);
-        csv_field(f, items[i].e.password, 0);
-        csv_field(f, items[i].e.notes, 1);
-    }
-    int ok = fflush(f) == 0 && fsync(fileno(f)) == 0;
-    ok &= fclose(f) == 0;
-    ok = ok && rename(tmp, full) == 0;
-    if (!ok)
-        unlink(tmp);
-    if (ok)
-        snprintf(msg, (size_t) len, ngettext("%d logins written to %s (readable by you only).",
-                                             "%d logins written to %s (readable by you only).", (unsigned long) n), n, full);
-    else
-        snprintf(msg, (size_t) len, _("Writing %s failed."), full);
-    return ok;
-}
-
 void passio_wipe(PassItem *items, int n)
 {
     for (int i = 0; i < n; i++)
@@ -566,26 +440,3 @@ void passio_wipe(PassItem *items, int n)
     explicit_bzero(items, sizeof *items * (size_t) n);
 }
 
-int passio_shred(const char *path)
-{
-    char full[1100];
-    if (path[0] == '~' && getenv("HOME"))
-        snprintf(full, sizeof full, "%s%s", getenv("HOME"), path + 1);
-    else
-        snprintf(full, sizeof full, "%s", path);
-    struct stat st;
-    /* only a plain file of yours, not through a link (it would zero the file it points to) */
-    int fd = open(full, O_WRONLY | O_NOFOLLOW | O_CLOEXEC);
-    if (fd < 0 || fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_uid != getuid()) {
-        if (fd >= 0)
-            close(fd);
-        return 0;
-    }
-    char zero[4096] = { 0 };
-    for (off_t left = st.st_size; left > 0; left -= (off_t) sizeof zero)
-        if (write(fd, zero, left < (off_t) sizeof zero ? (size_t) left : sizeof zero) < 0)
-            break;
-    fsync(fd);
-    close(fd);
-    return unlink(full) == 0;
-}

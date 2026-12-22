@@ -3,6 +3,41 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.5.1
+
+### New
+
+- slynx-wm: a monitor plugged in while slynx runs is switched on, one pulled out is switched off (emidevices).
+- slynxsys → AI → Check: Tested versions, a text with the servers' versions this slynx was tested with, their addresses, the commands that build them.
+- slynxsys → AI → Check: a failed check says why (server too old, not enough graphics memory, a model file is missing …), its log is a row icon.
+
+### Changed
+
+- The scale is no longer part of the theme: `~/.config/slynx/display`. The one set before is taken over (emidevices).
+- slynxsys → Documentation: all Handbook pages in a second column; the programs on the first page have more space, a page's icon is bigger.
+
+### Fixed
+
+- slynxbar: window & launcher icons are freed again. Until now each changed window title loaded them anew & kept the old ones, until the graphics memory was full & the desktop stuttered (SCerovec).
+- slynxsys → Appearance → Screen: a monitor that's off is shown beside the others, can be switched on again (emidevices).
+- slynxsys → AI: a server older than the tested one is red, for llama.cpp, stable-diffusion.cpp, whisper.cpp, Voice. Until now an old source folder wasn't recognised (SCerovec).
+- slynxsys → AI → Check: what isn't installed no longer counts as failed.
+- slynxsys → AI → Check: all AI servers of this machine are stopped before each check, so the memory is free. One in the middle of its work isn't: "busy".
+- Stop all ends a running AI check too; the check's own Stop button is gone.
+- AIcoveSX: an answer that reaches its length limit in the middle of a tool call (a picture, a search) says so, no longer the server's JSON error.
+- AIcoveSX: Answer again after picking another model: that model is started & answers. Until now the old one answered.
+- AIcoveSX, pictures: a server that ends while starting is started again, 3 times at most; one that is painting for somebody else is waited for, with the place in its queue. No picture: the chat says why.
+- AIcoveSX: Stop works while a picture is waited for or painted.
+- AIcoveSX: an answer is saved before its picture is made.
+- slynxview & every program that shows an SVG: a file with a colour gradient to an absurd coordinate no longer ends it.
+- slynxmail, As HTML: "<9" & the like is text, as in a browser, not a tag.
+- slynxcal, slynxmail: absurdly large numbers in a calendar file or a server's date no longer make a wrong date.
+- slynxsys → AI, Tools: a path with somebody else's home (`~bob/…`) is no longer read as a folder beside yours.
+
+### Tested with
+
+- llama.cpp 6790357d (b13209), stable-diffusion.cpp 6e8dc5d, whisper.cpp 1cffd26 (v1.9.6). Pictures need stable-diffusion.cpp 6e8dc5d or newer.
+
 ## 0.5.0
 
 ### New

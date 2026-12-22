@@ -32,7 +32,6 @@
 #include <fcntl.h>
 #include <sys/select.h>
 #include <sys/stat.h>
-#include <time.h>
 #include <unistd.h>
 
 #define MAX_KEPT 8                      /* the forms kept of one copy */
@@ -92,13 +91,6 @@ static struct {
 } HIST;
 static int DEBUG;                       /* SLYNXCLIP_DEBUG=1: what happens, on stderr */
 #define SAY(...) do { if (DEBUG) fprintf(stderr, "slynxclip: " __VA_ARGS__); } while (0)
-
-static long long now_ms(void)
-{
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (long long) t.tv_sec * 1000 + t.tv_nsec / 1000000;
-}
 
 static void forms_free(Form *f, int *n)
 {
@@ -350,7 +342,7 @@ static void fetch_start(Time t)
     FETCH.on = 1;
     FETCH.time = t;
     FETCH.at = -1;                      /* -1: the targets */
-    FETCH.started = now_ms();
+    FETCH.started = sx_now_ms();
     XDeleteProperty(D, WIN, PROP);
     XConvertSelection(D, CLIPBOARD, TARGETS, PROP, WIN, t);
 }
@@ -363,7 +355,7 @@ static void fetch_next(void)
         return;
     }
     FETCH.incr = 0;
-    FETCH.started = now_ms();
+    FETCH.started = sx_now_ms();
     XDeleteProperty(D, WIN, PROP);
     XConvertSelection(D, CLIPBOARD, FETCH.want[FETCH.at], PROP, WIN, FETCH.time);
 }
@@ -471,7 +463,7 @@ static void got_piece(void)
     }
     if (got)
         XFree(got);
-    FETCH.started = now_ms();
+    FETCH.started = sx_now_ms();
 }
 
 /* ---- handing out ---- */
@@ -506,7 +498,7 @@ static int send_form(Window to, Atom prop, Form *f)
         out_cancel(&OUTS[oldest]);
     for (int i = 0; i < 16; i++)        /* too big for one go: INCR */
         if (!OUTS[i].to) {
-            OUTS[i] = (Out) { to, prop, f->type, f->format, f->data, f->len, 0, now_ms() };
+            OUTS[i] = (Out) { to, prop, f->type, f->format, f->data, f->len, 0, sx_now_ms() };
             XSelectInput(D, to, PropertyChangeMask);
             long size = (long) f->len;
             XChangeProperty(D, to, prop, INCR, 32, PropModeReplace, (unsigned char *) &size, 1);
@@ -654,7 +646,7 @@ int main(int argc, char **argv)
             int got = select(fd + 1, &r, NULL, NULL, &tv);
             if (got < 0 && errno != EINTR)
                 return 1;
-            if (FETCH.on && now_ms() - FETCH.started > WAIT_MS) {
+            if (FETCH.on && sx_now_ms() - FETCH.started > WAIT_MS) {
                 if (FETCH.at < 0)
                     FETCH.on = 0;       /* no answer to TARGETS: leave what we have */
                 else

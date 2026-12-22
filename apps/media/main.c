@@ -143,13 +143,6 @@ static void new_project(const char *name, int tab);
 static void recent_note(const char *path);
 static void recent_save(void);
 
-static double now_s(void)
-{
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (double) t.tv_sec + t.tv_nsec / 1e9;
-}
-
 static void say(const char *t)
 {
     sx_label_set(M.status, t);
@@ -429,7 +422,7 @@ static void tick(SxApp *a, void *d)
             sx_widget_redraw(&m->base);
     }
     if (M.state == S_REC || M.state == S_PAUSED) {
-        double t = M.before + (M.state == S_REC && rec_running() ? now_s() - M.started : 0);
+        double t = M.before + (M.state == S_REC && rec_running() ? sx_now_s() - M.started : 0);
         int s = (int) t;
         static int last = -1;
         if (s != last) {
@@ -757,7 +750,7 @@ static int next_part(void)
         return 0;
     }
     M.parts[M.n_parts++] = strdup(file);
-    M.started = now_s();
+    M.started = sx_now_s();
     return 1;
 }
 
@@ -817,7 +810,7 @@ static void part_ended(int ok, const char *why, void *data)
 {
     (void) data;
     meter_capture_stop();               /* one program's sound: its pipe closed */
-    M.before += now_s() - M.started;
+    M.before += sx_now_s() - M.started;
     if (!ok) {                          /* this part is no good: away from the list, the reason shown */
         if (M.n_parts > 0) {
             unlink(M.parts[M.n_parts - 1]);

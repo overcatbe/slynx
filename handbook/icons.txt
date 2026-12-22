@@ -1,8 +1,7 @@
 name: Icons
 what: slynx's icon theme
 
-Outline icons in the colours of the theme, in data/icons/slynx, installed to share/icons/slynx. All are drawn by one
-script:
+Outline icons in the colours of the theme, in data/icons/slynx, installed to share/icons/slynx. All are drawn by one script:
 
 cmd: python3 tools/icons/draw.py | draw all icons again
 
@@ -18,16 +17,12 @@ cmd: python3 tools/icons/draw.py | draw all icons again
 
 == Names
 
-The names follow the Icon Naming Specification of freedesktop.org, icons for other programs the Icon= line of their
-.desktop file. A program without an icon gets its letter.
+The names follow the Icon Naming Specification of freedesktop.org, icons for other programs the Icon= line of their .desktop file. A program without an icon gets its letter.
 
-Groups to choose from, for menu categories & programs: useful, funny, weather, sport, music, nature, animals, fun languages,
-Wienerisch. All are shown under [Documentation, Icons > page:doc/icons].
+Groups to choose from, for menu categories & programs: useful, funny, weather, sport, music, nature, animals, fun languages, Wienerisch. All are shown under [Documentation, Icons > page:doc/icons].
 
 == Colours in an SVG
 
-The SVG reader in lib/svg takes colours from classes: slynx-1, slynx-2, slynx-3 (the harmony), slynx-fg, slynx-bg,
-slynx-accent, slynx-danger, slynx-ok, KDE's ColorScheme-*. With currentColor an element or a gradient uses them.
+The SVG reader in lib/svg takes colours from classes: slynx-1, slynx-2, slynx-3 (the harmony), slynx-fg, slynx-bg, slynx-accent, slynx-danger, slynx-ok, KDE's ColorScheme-*. With currentColor an element or a gradient uses them.
 
-Supported: path, rect, circle, ellipse, line, polyline, polygon, g, gradients, opacity, transform. Not supported: use,
-symbol, text, clipPath, mask, filter, embedded images.
+Supported: path, rect, circle, ellipse, line, polyline, polygon, g, gradients, opacity, transform. Not supported: use, symbol, text, clipPath, mask, filter, embedded images.

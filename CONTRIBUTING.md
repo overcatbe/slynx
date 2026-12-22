@@ -101,8 +101,8 @@ LOLCAT, USS Enterprise) are in `extras/languages/` and installed with `-Dfun_lan
 
 - `handbook/` is the documentation, a plain text file a page: slynxsys → Documentation, the wiki and slynx.org are
   made from it. Keep it in step with the code in the same pull request.
-- The format is described at the top of `apps/slynxsys/pages/handbook.c`; `tools/handbook check` (part of
-  `meson test`) finds broken lines and dead links.
+- The format is described at the top of `apps/slynxsys/pages/handbook.c`; `tools/handbook check`
+  finds broken lines and dead links.
 - It is in English only; slynx's own texts are what gets translated.
 
 ## Licence

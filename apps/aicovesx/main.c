@@ -10,6 +10,7 @@
  *
  *   Enter sends (not while an answer comes), Shift+Enter a new line, Escape stops an answer. Right-click the chat: Copy. */
 #define _GNU_SOURCE
+#include "buf.h"
 #include "chat.h"
 #include "editor.h"
 #include "face.h"
@@ -120,6 +121,7 @@ static struct {
     char *pic_desc;                 /* the description sent to be painted (the picture's "made") */
     int pic_me;
     int pic_of, pic_answer;         /* whose answer it's for */
+    int pic_stopped;                /* you pressed Stop while it was asked for */
     /* a long chat (longchat.c, as AIcove): its summary kept up before an answer, the meter */
     int keeping;                    /* the older messages being summarised before an answer */
     char saying[200];               /* what it says meanwhile ("" nothing) */
@@ -147,6 +149,8 @@ static struct {
     int start_next;                 /* start this one once the old one is gone (-1 none) */
     int ticks, timer;               /* the waiting: how long so far, its timer (0 none) */
     int pending;                    /* Send was pressed while the model started: it goes when it runs */
+    SxWidget *again_in;             /* pending is Answer again: in this chat, for message again_id; NULL it's Send */
+    long again_id;
     int answer_model;               /* the model that ran when the answer began (-1 none known) */
     int resume;                     /* a helper (pictures) stopped it: the answer goes on when it runs again */
     SxWidget *grip;                 /* the message field's top edge: dragged, it's as tall as you like */
@@ -353,20 +357,6 @@ static void short_n(int n, char *out, size_t len)
         snprintf(out, len, "%d", n);
 }
 
-/* 12345 -> 12,345 */
-static void commas(int n, char *out, size_t len)
-{
-    char d[32];
-    snprintf(d, sizeof d, "%d", n);
-    size_t k = 0, l = strlen(d);
-    for (size_t i = 0; i < l && k + 2 < len; i++) {
-        out[k++] = d[i];
-        if ((l - i - 1) % 3 == 0 && i + 1 < l)
-            out[k++] = ',';
-    }
-    out[k] = 0;
-}
-
 static void meter_paint(SxWidget *w, SxCanvas *c)
 {
     Meter *m = (Meter *) w;
@@ -431,8 +421,8 @@ static void meter_set(SxWidget *w, int used, int n_ctx)
     m->used = used;
     m->n_ctx = n_ctx;
     char u[32], n[32];
-    commas(used, u, sizeof u);
-    commas(n_ctx, n, sizeof n);
+    text_commas(used, u, sizeof u);
+    text_commas(n_ctx, n, sizeof n);
     snprintf(m->tip, sizeof m->tip,
              _("The next message takes about %s of the model's %s tokens of context: the persona's prompt, "
                "its memories and tools, and this chat. From %.0f%% on the oldest messages are summarised "
@@ -516,6 +506,8 @@ static SxWidget *menu_item(SxWindow *win, const char *icon, const char *label, c
 /* the same with its name beside the icon (the persona row) */
 static void show_chosen(void);
 static void send_message(void);
+static void again_now(void);
+static void picture_says(const char *text);
 static void start_answer(void);
 
 /* a line in the strip at the bottom (it may not be there yet while the window is built) */
@@ -763,7 +755,10 @@ static void models_done(SxApp *app, int code, const char *out, void *data)
     }
     if (*A.running && A.pending && A.starting < 0 && A.start_next < 0) {
         A.pending = 0;
-        send_message();
+        if (A.again_in)
+            again_now();
+        else
+            send_message();
     }
     show_model();
     update_button();
@@ -1500,7 +1495,10 @@ static void picture_done(char *result, const char *note, const char *picture, vo
     A.pic_desc = NULL;
     history_save(&A.p[who], A.files[who], chat, A.tools[who]);
     A.pic_of = -1;
-    voice_after(who, i);
+    if (A.pic_stopped)                  /* Stop: nothing after it either */
+        model_back();
+    else
+        voice_after(who, i);
 }
 
 static void pic_nothing(const char *text, void *data)
@@ -1534,12 +1532,15 @@ static void pic_written(const char *error, void *data)
     if (error || !d || !*d) {
         picture_busy(0);
         set_busy(0);
-        chat_add(A.chats[who], CHAT_INFO, _("No picture: the model wrote no description for it."));
+        chat_add(A.chats[who], CHAT_INFO, A.pic_stopped ? _("Stopped") : _("No picture: the model wrote no description for it."));
         history_save(&A.p[who], A.files[who], A.chats[who], A.tools[who]);
         A.pic_of = -1;
         sx_json_free(a);
         sx_json_free(calls);
-        voice_after(who, A.pic_answer);
+        if (A.pic_stopped)
+            model_back();
+        else
+            voice_after(who, A.pic_answer);
         return;
     }
     free(A.pic_desc);
@@ -1585,6 +1586,7 @@ static void picture_after(int who, int i)
     free(body);
     static const StreamCalls calls = { pic_nothing, NULL, pic_written, NULL, pic_called, NULL };
     A.pic_of = who;
+    A.pic_stopped = 0;
     A.pic_answer = i;
     free(A.pic_text);
     A.pic_text = NULL;
@@ -2424,6 +2426,50 @@ static void persona_note(int who, const char *file, const char *text)
     }
 }
 
+/* it answers anew; the answer before is kept, with all that came after it */
+static void answer_again(int who, SxWidget *w, int i)
+{
+    voice_quiet(w);                 /* its voice is another answer's now */
+    history_answer_aside(&A.p[who], w, chat_who(w, i) == CHAT_YOU ? i : chat_question(w, i));
+    history_save(&A.p[who], A.files[who], w, A.tools[who]);
+    sofar_update(who);
+    start_answer();
+}
+
+/* the model picked for it runs now; you may have gone to another chat meanwhile: then not */
+static void again_now(void)
+{
+    SxWidget *w = A.again_in;
+    A.again_in = NULL;
+    int i = A.np && w == A.chats[A.cur] ? chat_find(w, A.again_id) : -1, sel = n_entries() ? sx_dropdown_get(A.mdrop) : -1;
+    if (i >= 0 && sel >= 0 && running_index() != sel) {     /* the old one didn't stop, or another is picked by now */
+        tell("%s", _("Stopped"));
+        return;
+    }
+    if (i >= 0 && !A.stream && !A.tooling && !A.resume && A.pic_of < 0 && !mw_holds(w))
+        answer_again(A.cur, w, i);
+}
+
+/* a picture's server, on its way: the status line */
+static void picture_says(const char *text)
+{
+    int who = A.pic_of >= 0 ? A.pic_of : A.tooling ? A.stream_of : -1;
+    if (*text)
+        tell("%s", text);
+    else if (who >= 0 && who < A.np)
+        tell(_("%s: a picture for it …"), A.p[who].name);
+}
+
+/* the answer's picture: not made, or out of the server's queue */
+static void stop_picture(void)
+{
+    A.pic_stopped = 1;
+    if (A.pic_stream)
+        stream_stop(A.pic_stream);
+    aitools_stop();
+    tell("%s", _("Stopping …"));
+}
+
 static void msg_action(SxWidget *w, int i, int action, void *data)
 {
     (void) data;
@@ -2534,11 +2580,22 @@ static void msg_action(SxWidget *w, int i, int action, void *data)
         }
         if (mw_holds(w))
             return;
-        voice_quiet(w);             /* its voice is another answer's now */
-        history_answer_aside(&A.p[who], w, chat_who(w, i) == CHAT_YOU ? i : chat_question(w, i));
-        history_save(&A.p[who], A.files[who], w, A.tools[who]);
-        sofar_update(who);
-        start_answer();
+        int sel = n_entries() ? sx_dropdown_get(A.mdrop) : -1;
+        if (sel >= 0 && !(*A.running && running_index() == sel)) {  /* another model is picked: it answers, once it runs */
+            voice_quiet(w);
+            if (!model_wanted())            /* it can't: the answer there stays (the line says why) */
+                return;
+            tell(_("Waiting for %s"), ename(sel));
+            A.pending = 1;
+            A.again_in = w;
+            A.again_id = chat_id(w, i);
+            if (!A.timer) {
+                A.ticks = 0;
+                wait_again(1000);
+            }
+            return;
+        }
+        answer_again(who, w, i);
     } else if (action == CHAT_A_ANSWER_BEFORE || action == CHAT_A_ANSWER_AFTER) {
         if (A.stream || A.tooling || A.resume || A.pic_of >= 0) {
             tell("%s", _("Stop the answer first."));
@@ -3049,6 +3106,8 @@ static void tool_round(void)
     sx_json_push(A.extra, m);
     sx_json_free(A.queue);
     A.queue = calls;
+    if (*all)                           /* its words are kept now, not only when the picture or the search is there */
+        history_save(&A.p[A.stream_of], A.files[A.stream_of], chat, A.tools[A.stream_of]);
     A.qi = 0;
     A.rounds++;
     A.tooling = 1;
@@ -3648,6 +3707,10 @@ static void send_message(void)
         end_answer(NULL);
         return;
     }
+    if (A.pic_of >= 0 && !*sx_textbox_get(A.input) && !*A.attach) {  /* (your next words wait for the picture) */
+        stop_picture();
+        return;
+    }
     if (A.tooling) {                /* a tool runs: the answer ends when it's back */
         A.cancel = 1;
         machines_stop();            /* a command on a machine: ended now */
@@ -3666,6 +3729,7 @@ static void send_message(void)
             if (!A.pending)
                 tell(_("Waiting for %s"), ename(sel));
             A.pending = 1;          /* it goes as soon as the model answers */
+            A.again_in = NULL;
             if (!A.timer) {
                 A.ticks = 0;
                 wait_again(1000);
@@ -4029,7 +4093,10 @@ static void send_clicked(SxWidget *w, void *d)
 {
     (void) w;
     (void) d;
-    send_message();
+    if (A.pic_of >= 0 && !A.stream && !A.tooling)   /* the button says Stop, whatever is in the field */
+        stop_picture();
+    else
+        send_message();
 }
 
 static void empty_chat(int i);
@@ -4228,6 +4295,8 @@ static void stopall_clicked(SxWidget *w, void *d)
         aitools_stop();
         lc_cancel();
     }
+    if (A.pic_of >= 0)
+        stop_picture();
     A.start_next = -1;
     A.starting = -1;
     A.pending = 0;
@@ -4385,7 +4454,7 @@ static void know_tip(int who)
     if (!n)
         snprintf(how, sizeof how, "%s", _("None yet: Add… text, Markdown, PDF, EPUB or Word files in the window this opens."));
     else {
-        commas((int) tokens, num, sizeof num);
+        text_commas((int) tokens, num, sizeof num);
         snprintf(how, sizeof how, _("%d file(s), about %s tokens. Up to a quarter of the model's context goes into every "
                                     "chat as it is; more than that, and the persona looks things up in it."), n, num);
     }
@@ -4955,6 +5024,10 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
         lc_cancel();
         return 1;
     }
+    if (ks == XK_Escape && A.pic_of >= 0) {
+        stop_picture();
+        return 1;
+    }
     if (ks == XK_Escape && A.bar && A.np && A.chosen) {
         show_bar(0);
         return 1;
@@ -5349,6 +5422,7 @@ int main(int argc, char **argv)
     A.app = sx_open();
     if (!A.app)
         return 1;
+    aitools_on_say(picture_says);
     move_in();                      /* once: a persona's voice and LoRA into its own folder */
     A.pic_of = A.web_for = -1;          /* no picture, no search under way */
     A.np = personas_load(&A.p);

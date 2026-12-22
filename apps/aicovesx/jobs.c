@@ -455,15 +455,6 @@ static int run(char *const argv[], const char *input, Buf *out)
 }
 
 /* ---- cron ---- */
-static void self_path(char *out, size_t n)
-{
-    ssize_t l = readlink("/proc/self/exe", out, n - 1);
-    if (l <= 0)
-        snprintf(out, n, "aicovesx");
-    else
-        out[l] = 0;
-}
-
 int jobs_cron_sync(char *msg, size_t n)
 {
     const char *file = getenv("AICOVESX_CRONTAB");
@@ -488,7 +479,7 @@ int jobs_cron_sync(char *msg, size_t n)
         }
     free(old.s);
     char exe[1024];
-    self_path(exe, sizeof exe);
+    aicovesx_path(exe, sizeof exe);
     Persona *ps;
     int np = personas_load(&ps), lines = 0;
     for (int i = 0; i < np; i++) {

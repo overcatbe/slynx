@@ -915,16 +915,6 @@ static void hover_end(Tree *t)
     t->hover_group = -1;
 }
 
-/* Ctrl / Shift held at the click (asked of X, as millerSX does) */
-static unsigned click_mods(SxWidget *w)
-{
-    Window r, ch;
-    int rx, ry, wx, wy;
-    unsigned mask = 0;
-    XQueryPointer(w->win->app->dpy, w->win->win, &r, &ch, &rx, &ry, &wx, &wy, &mask);
-    return mask & (ControlMask | ShiftMask);
-}
-
 static void press(SxWidget *w, int x, int y, int button)
 {
     Tree *t = (Tree *) w;
@@ -933,7 +923,7 @@ static void press(SxWidget *w, int x, int y, int button)
     t->dragging = 0;
     t->press_node = -1;
     t->press_arrow = 0;
-    unsigned st = button == Button1 && real ? click_mods(w) : 0;
+    unsigned st = button == Button1 && real ? (sx_pointer_mods(w->win) & (ControlMask | ShiftMask)) : 0;
     if (st) {
         if (st & ShiftMask) {           /* a range of what shows, from the last click to here */
             int a = vis_of(t, t->anchor >= 0 && t->anchor < t->count ? t->anchor : n), b = vis_of(t, n);

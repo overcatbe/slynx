@@ -24,12 +24,26 @@ typedef struct {
     int n, cap;
     int selected;           /* row index, -1 none */
     int hot;                /* row under the mouse, -1 none */
+    int wrap;               /* the width a name has to fit in, else a second line (sx_sidebar_wrap); 0 never */
     int brand;              /* "slynxbar": "bar" bold in the accent, as the tabs (sx_sidebar_brand) */
 } Sidebar;
 
 static int item_height(SxApp *a)
 {
     return sx_font_height(a->font) + 2 * sx_px(a, a->theme.spacing);
+}
+
+/* where a name too long for the width breaks: its second line's start; 0 it's one line */
+static int second_line(SxApp *a, const Sidebar *b, const char *text)
+{
+    int room = b->wrap - 4 * sx_px(a, a->theme.padding), at = 0;
+    XftFont *f = b->brand && sx_brand_split(text) > 0 ? a->font_bold : a->font;
+    if (b->wrap <= 0 || sx_text_width(a, f, text) <= room)
+        return 0;
+    for (int i = 1; text[i]; i++)
+        if (text[i] == ' ' && (!at || sx_text_width_n(a, f, text, i) <= room))
+            at = i + 1;
+    return at;
 }
 
 static int heading_height(SxApp *a, int first)
@@ -52,6 +66,13 @@ static int row_shown(Sidebar *b, int i)
     return b->rows[i].id < 0 ? heading_shown(b, i) : !b->rows[i].hidden;
 }
 
+static int row_height(SxApp *a, const Sidebar *b, int i, int first)
+{
+    if (b->rows[i].id < 0)
+        return heading_height(a, first);
+    return item_height(a) + (second_line(a, b, b->rows[i].text) ? sx_font_height(a->font) : 0);
+}
+
 /* walks the shown rows from the top: their y and height */
 static int row_at(SxWidget *w, int y, int *top, int *height)
 {
@@ -61,7 +82,7 @@ static int row_at(SxWidget *w, int y, int *top, int *height)
     for (int i = 0; i < b->n; i++) {
         if (!row_shown(b, i))
             continue;
-        int h = b->rows[i].id < 0 ? heading_height(a, first) : item_height(a);
+        int h = row_height(a, b, i, first);
         first = 0;
         if (y >= yy && y < yy + h) {
             if (top)
@@ -94,7 +115,7 @@ static void sidebar_paint(SxWidget *w, SxCanvas *c)
             continue;
         }
         first = 0;
-        int h = item_height(a);
+        int h = row_height(a, b, i, 0);
         if (i == b->selected) {
             XftColor tint;
             sx_color_mix(a, &t->sidebar, &t->accent, 14, &tint);
@@ -117,8 +138,17 @@ static void sidebar_paint(SxWidget *w, SxCanvas *c)
             sx_image_draw_faded(c, r->im, tx, yy + (h - isz) / 2, isz, isz, lit ? 100 : 55);
             tx += isz + sx_px(a, t->spacing) + sx_px(a, 4);
         }
-        int k = b->brand ? sx_brand_split(r->text) : -1, ty = yy + (h - sx_font_height(a->font)) / 2;
-        if (k > 0) {                        /* slynx (miller) as the rest, its own part bold in the accent */
+        int k = b->brand ? sx_brand_split(r->text) : -1, two = second_line(a, b, r->text);
+        int ty = yy + (h - (two ? 2 : 1) * sx_font_height(a->font)) / 2;
+        if (two) {                          /* a long name: the rest under it, in the colour the line ended with */
+            int one = two - 1, own = k > 0 && k < one ? k : one;
+            sx_text_n(c, a->font, &t->fg, tx, ty, r->text, own);
+            if (own < one)
+                sx_text_n(c, a->font_bold, w->disabled ? &t->disabled : &t->accent,
+                          tx + sx_text_width_n(a, a->font, r->text, own), ty, r->text + own, one - own);
+            sx_text(c, own < one ? a->font_bold : a->font, own < one ? (w->disabled ? &t->disabled : &t->accent) : &t->fg,
+                    tx, ty + sx_font_height(a->font), r->text + two);
+        } else if (k > 0) {                        /* slynx (miller) as the rest, its own part bold in the accent */
             sx_text_n(c, a->font, &t->fg, tx, ty, r->text, k);
             sx_text(c, a->font_bold, w->disabled ? &t->disabled : &t->accent,
                     tx + sx_text_width_n(a, a->font, r->text, k), ty, r->text + k);
@@ -153,7 +183,7 @@ static void sidebar_size(SxWidget *w, int *width, int *height)
         if (tw > widest)
             widest = tw;
         if (row_shown(b, i)) {
-            h += b->rows[i].id < 0 ? heading_height(a, first) : item_height(a);
+            h += row_height(a, b, i, first);
             first = 0;
         }
     }
@@ -291,6 +321,31 @@ void sx_sidebar_set(SxWidget *w, int id)
             sx_widget_redraw(w);
             return;
         }
+}
+
+void sx_sidebar_wrap(SxWidget *w, int width)
+{
+    ((Sidebar *) w)->wrap = width;
+}
+
+int sx_sidebar_item_y(SxWidget *w, int id, int *height)
+{
+    Sidebar *b = (Sidebar *) w;
+    SxApp *a = w->win->app;
+    int y = 0, first = 1;
+    for (int i = 0; i < b->n; i++) {
+        if (!row_shown(b, i))
+            continue;
+        int h = row_height(a, b, i, first);
+        first = 0;
+        if (id >= 0 && b->rows[i].id == id) {
+            if (height)
+                *height = h;
+            return y;
+        }
+        y += h;
+    }
+    return -1;
 }
 
 /* an icon in front of the item (slynx's own, else the icon theme's) */

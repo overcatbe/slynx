@@ -748,6 +748,9 @@ int sx_palette_make(const char *base, const char *const own[2], int light, int h
  * danger and fine are made to stand out from yours */
 int sx_palette_make_on(const char *base, const char *const own[2], int light, int harmony, int tint, int depth,
                        const char *background, SxPalette *out);
+void sx_color_hex(const XftColor *c, char out[8]);                 /* "#rrggbb" */
+XftColor sx_color_rgb(SxApp *app, uint32_t rgb);                   /* 0xrrggbb */
+int sx_color_parts(const char *hex, double *r, double *g, double *b);   /* "#rrggbb" → 0 to 1 each; 0: isn't one */
 int sx_color_hue(const char *hex, double *hue);                    /* palette.c: 0 = not #rrggbb */
 int sx_color_stand_out(const char *hex, const char *bg, double ratio, char out[8]);  /* lighter/darker until it reads */
 int sx_color_at_hue(const char *hex, double hue, char out[8]);      /* same S and L, another hue */
@@ -949,6 +952,8 @@ void sx_sidebar_heading(SxWidget *w, const char *text);
 void sx_sidebar_item(SxWidget *w, const char *text, int id);
 int sx_sidebar_get(SxWidget *w);                    /* the picked item's id, -1 none */
 void sx_sidebar_set(SxWidget *w, int id);           /* pick it, without on_change */
+void sx_sidebar_wrap(SxWidget *w, int width);       /* names too long for this width go on in a second line; 0: never */
+int sx_sidebar_item_y(SxWidget *w, int id, int *height);   /* where the item is, from the top; -1 hidden or none */
 void sx_sidebar_show_item(SxWidget *w, int id, int visible);   /* a heading hides with all its items */
 void sx_sidebar_item_icon(SxWidget *w, int id, const char *icon);  /* an icon in front of it */
 void sx_sidebar_item_mark(SxWidget *w, int id, int on);   /* a small yellow "!" at its right end */
@@ -1061,6 +1066,8 @@ void sx_window_close(SxWindow *w);          /* closed after the current event */
 void sx_set_title(SxApp *app, Window win, const char *utf8);
 void sx_title_of(Display *dpy, Window win, char *out, size_t n);    /* "" when it has none */
 void sx_window_redraw(SxWindow *w);         /* painted again after the current event */
+unsigned sx_pointer_mods(SxWindow *w);       /* Shift, Ctrl … (X's mask) held right now: a widget's press doesn't bring them */
+int sx_esc_closes(SxWindow *w, KeySym ks, unsigned state, void *data);     /* an on_key: Esc closes the window */
 void sx_window_flush(SxWindow *w);          /* painted now, if something changed (before a slow step) */
 void sx_window_relayout(SxWindow *w);
 void sx_window_add(SxWindow *w, SxWidget *wd);   /* widgets add themselves in their _new */
@@ -1082,6 +1089,7 @@ void sx_state_color(SxWidget *w, const XftColor *base, XftColor *out);   /* base
 void sx_focus_ring(SxWidget *w, SxCanvas *c, int x, int y, int width, int height);
 
 /* a program's own settings: ~/.config/slynx/<prog>, set in slynxsys (settings.c) */
+int sx_hours12(void);                         /* the clock in 12 hours (cal: 12-hours = on | off; before: hours = 12) */
 const char *sx_setting_get(const char *prog, const char *key);   /* NULL: not set; good until the next
                                                                     settings call: copy it to keep it */
 int sx_setting_bool(const char *prog, const char *key, int dflt);
@@ -1106,7 +1114,10 @@ void sx_config_path(const char *rel, char *out, size_t n);
 #include "contacts.h"                            /* the contact book: one sealed file of vCards (contacts.c) */
 /* str.c: small text things, once for all (see there) */
 char *sx_trim(char *s);                                       /* both ends, in place; s */
-void sx_pct_decode(const char *s, char *out, size_t n);       /* %20 → space */
+void sx_pct_decode(const char *s, char *out, size_t n);       /* %20 → space (%00 stays as it is: it would end the text) */
+const char *sx_base_name(const char *path);                    /* the name after the last /; a path that ends in one: all of it */
+long long sx_now_ms(void);                                    /* ms that only run forward (CLOCK_MONOTONIC), for how long something takes */
+double sx_now_s(void);                                        /* the same in seconds */
 int sx_uri_path(const char *uri, char *out, size_t n);        /* file:// URI (or /path) → path; 0 not local */
 int sx_fold_prefix(const char *s, const char *pre);           /* case alike in every script */
 int sx_fold_contains(const char *s, const char *part);        /* the same anywhere: every search box */

@@ -2,29 +2,23 @@ name: slynxvault
 what: the user's passwords
 settings: page:desktop/programs/slynxvault
 
-Password manager in slynxsys. All entries are in one encrypted file, opened with a master password. Secrets
-of programs are kept in [slynx-keyring > doc:slynx-keyring].
+Password manager in slynxsys. All entries are in one encrypted file, opened with a master password. Secrets of programs are kept in [slynx-keyring > doc:slynx-keyring].
 
 == Create
 
-The master password needs at least 12 characters; Generate suggests one. It can't be recovered, not even by
-slynx.
+The master password needs at least 12 characters; Generate suggests one. It can't be recovered, not even by slynx.
 
 == Use
 
-New… creates an entry: type, name, password, user, address, notes. Generate creates a password. The search
-finds name, user, address. Each row has icons: Show, Copy password, Copy user, Edit, Delete.
+New… creates an entry: type, name, password, user, address, notes. Generate creates a password. The search finds name, user, address. Each row has icons: Show, Copy password, Copy user, Edit, Delete.
 
-The vault locks itself after a time without use, when the page is left, when slynxsys is closed. Typing counts as use. An
-entry that is being edited then is kept as "name (unsaved)", the original stays as it was.
+The vault locks itself after a time without use, when the page is left, when slynxsys is closed. Typing counts as use. An entry that is being edited then is kept as "name (unsaved)", the original stays as it was.
 
 == Import, export
 
-Import… reads pass, the keyring, Chromium, CSV files (Chromium, Firefox, Bitwarden), an export of slynxvault.
-The entries to import can be selected. The source isn't changed.
+Import… reads pass, the keyring, Chromium, CSV files (Chromium, Firefox, Bitwarden), an export of slynxvault. The entries to import can be selected. The source isn't changed.
 
-Export… writes all entries to a file encrypted with its own password. Import… reads it on any machine with
-slynx.
+Export… writes all entries to a file encrypted with its own password. Import… reads it on any machine with slynx.
 
 == Security
 

@@ -111,18 +111,6 @@ static void proc_cmd(int pid, char *out, size_t n)
             out[i] = ' ';
 }
 
-static void human(long long b, char *out, size_t n)
-{
-    if (b >= 1LL << 30)
-        snprintf(out, n, "%.1f GB", (double) b / (1 << 30));
-    else if (b >= 1 << 20)
-        snprintf(out, n, "%.0f MB", (double) b / (1 << 20));
-    else if (b >= 1 << 10)
-        snprintf(out, n, "%.0f KB", (double) b / (1 << 10));
-    else
-        snprintf(out, n, "%lld B", b);
-}
-
 /* started: the clock time today, else the date */
 static void when_started(unsigned long long ticks, char *out, size_t n)
 {
@@ -237,7 +225,7 @@ static void show_rows(void)
             continue;
         char mem[32], when[32];
         if (r->p.rss)
-            human(r->p.rss, mem, sizeof mem);
+            sys_bytes(r->p.rss, mem, sizeof mem);
         else
             snprintf(mem, sizeof mem, "–");
         when_started(r->start, when, sizeof when);
@@ -390,14 +378,6 @@ static void on_pick(SxWidget *w, void *data)
 }
 
 /* ---- ending ---- */
-static void root_done(SxApp *app, int code, const char *out, void *data)
-{
-    (void) app;
-    char msg[400];
-    sys_root_said(code, out ? out : "", (const char *) data, _("Couldn't end it"), msg, sizeof msg);
-    sys_status(msg);
-}
-
 static void end_one(const Row *r, int sig)
 {
     char msg[300];
@@ -421,7 +401,7 @@ static void end_one(const Row *r, int sig)
     snprintf(pid, sizeof pid, "%d", r->p.pid);
     snprintf(start, sizeof start, "%llu", r->start);   /* checked again as root, after the password */
     const char *args[] = { "proc-end", pid, sig == SIGKILL ? "KILL" : "TERM", start, NULL };
-    sys_root(args, NULL, root_done, sig == SIGKILL ? _("Killed") : _("Asked to end"));
+    sys_root(args, NULL, sys_end_said, sig == SIGKILL ? _("Killed") : _("Asked to end"));
     sys_status(_("Root password needed …"));
 }
 

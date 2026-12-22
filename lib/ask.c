@@ -16,7 +16,6 @@
 #include <X11/keysym.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #define MAX_BUTTONS 8
 
@@ -82,19 +81,12 @@ static void clicked(SxWidget *w, void *data)
             done(q, i);
 }
 
-static long long now_ms(void)
-{
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (long long) t.tv_sec * 1000 + t.tv_nsec / 1000000;
-}
-
 static int key(SxWindow *w, KeySym ks, unsigned state, void *data)
 {
     (void) w; (void) state;
     Ask *q = data;
     if (q->calm) {                      /* meant for what was being typed, not for this */
-        long long now = now_ms(), was = q->quiet_since;
+        long long now = sx_now_ms(), was = q->quiet_since;
         q->quiet_since = now;
         if (now - was < 800)
             return 1;
@@ -270,7 +262,7 @@ SxWindow *sx_ask_full(SxApp *app, SxWindow *parent, const char *title, const cha
     sx_window_relayout(q->win);
     sx_window_focus(q->win, q->entry ? q->entry : o->danger || o->calm ? q->btn[0] : q->btn[q->n - 1]);
     q->calm = o->calm;
-    q->quiet_since = now_ms();
+    q->quiet_since = sx_now_ms();
     return q->win;
 }
 

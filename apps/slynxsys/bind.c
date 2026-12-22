@@ -498,6 +498,8 @@ int form_theme_apply(SysForm *f, char *msg, int len)
     }
     if (theme && !sx_theme_save(app))
         ok = 0;
+    else if (!theme && strstr(saved, "/display"))
+        sx_theme_announce(app);             /* the scale: every program draws anew, as after a theme */
     if (!ok)
         snprintf(msg, (size_t) len, "%s", _("Couldn't write a settings file."));
     else if (*saved)

@@ -21,7 +21,6 @@
 #include <errno.h>
 #include <math.h>
 #include <stdlib.h>
-#include <time.h>
 #include <unistd.h>
 #include <stdio.h>
 #include <string.h>
@@ -265,13 +264,6 @@ void meter_on_programs(void (*fn)(void *data), void *data)
 }
 
 /* ---- the chosen program's sound for a recording ---- */
-static double mono_s(void)
-{
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (double) t.tv_sec + t.tv_nsec / 1e9;
-}
-
 #define CAP_RATE 48000
 #define CAP_FRAME (2 * sizeof(float))   /* stereo */
 
@@ -352,7 +344,7 @@ int meter_capture_start(int fd)
         return 0;
     CAP_FD = fd;
     CAP_N = 0, CAP_FRAMES = 0;
-    CAP_T0 = mono_s();
+    CAP_T0 = sx_now_s();
     cap_connect();
     return 1;
 }
@@ -371,7 +363,7 @@ static void cap_pump(void)
 {
     if (CAP_FD < 0)
         return;
-    unsigned long long due = (unsigned long long) ((mono_s() - CAP_T0) * CAP_RATE);
+    unsigned long long due = (unsigned long long) ((sx_now_s() - CAP_T0) * CAP_RATE);
     if (due > CAP_FRAMES + CAP_RATE / 4) {      /* more than a quarter second behind */
         unsigned long long gap = due - CAP_FRAMES;
         while (gap > 0) {

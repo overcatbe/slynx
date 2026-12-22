@@ -16,16 +16,24 @@ char *dgl_fill(const char *s, const char *const *keys, const char *const *vals, 
 /* faces possible with this picture server: 1 yes, 0 no face detector, -1 not known (another machine, FLUX.2,
  * another image server) */
 int dgl_faces(const Tool *t);
-/* the versions this slynx was tested with (the Handbook's "The versions" names them too) */
-#define TESTED_LLAMA "6790357d"
-#define TESTED_SD "6e8dc5d"
-#define TESTED_WHISPER "1cffd26"
+/* the versions this slynx was tested with (the Handbook's "The versions" names them too), each with its commit's
+ * time: git show -s --format=%ct COMMIT. A server from before that is too old */
+typedef struct AiTested {
+    const char *name, *commit;
+    long time;
+    const char *url, *flags;            /* its git repository; what cmake gets for Vulkan */
+    int submodules;
+} AiTested;
+extern const AiTested TESTED_LLAMA, TESTED_SD, TESTED_WHISPER;
 /* a server program's line for its page: version against the tested one, what it was built for (Vulkan, CUDA,
- * CPU …); needs_tested: older than tested doesn't work. 0 nothing known, 1 a line, 2 a line in red */
-int ai_server_line(const char *program, const char *name, const char *tested, int needs_tested, char *out, size_t n);
+ * CPU …). 0 nothing known, 1 a line, 2 a line in red (too old, or built without a graphics card) */
+int ai_server_line(const char *program, const AiTested *tested, char *out, size_t n);
 /* the same in two halves: the version (out, "" when not known) & what it's built for (Vulkan, CUDA, ROCm, CPU, "") */
-int ai_server_parts(const char *program, const char *name, const char *tested, int needs_tested, char *out, size_t n,
-                    char *built_out, size_t bn);
+int ai_server_parts(const char *program, const AiTested *tested, char *out, size_t n, char *built_out, size_t bn);
+/* all three as a text to read & copy: version, date, address, the commands that build it (AI → Check → Tested versions) */
+void ai_tested_text(char *out, size_t n);
+/* 1 older than the tested one, 0 not, -1 not known (no source folder beside it) */
+int ai_server_old(const char *program, const AiTested *tested);
 
 int ai_built_tools(Tool *t, int max);   /* added to tools_load's */
 /* Listen: whisper-server and its models (the setting, else found); "" none */

@@ -16,7 +16,7 @@
  *                   persona.txt, made in slynxart: model, LoRAs, steps …); none: its lora: (the file in
  *                   <persona>/loras). "me": the persona is in it, so its face LoRAs go along (style ones
  *                   always do); on another machine they're copied there first, once (same size: left as
- *                   it is); the face fix too when the server has one, --ad-model
+ *                   it is); the face fix too when the server's script has one
  *
  * A server that isn't running is started the slynxsys way (tools.c) and waited for: in the window
  * by a timer, so the window stays alive; in a job by sleeping. Everything goes through curl, as
@@ -30,6 +30,7 @@
 #include "../slynxsys/aiservers.h"
 #include "../slynxsys/tools.h"
 #include "../slynxsys/remote.h"
+#include "../slynxsys/aiwhy.h"
 #include <ctype.h>
 #include <iconv.h>
 #include <signal.h>
@@ -630,14 +631,6 @@ static int ready(const char *addr, const Tool *t)
     return t && (t->built || *t->remote) ? tool_state(t) == TOOL_RUNNING : answers(addr);
 }
 
-static int start_tool(const Tool *t)
-{
-    static Tool all[TOOL_MAX];
-    int na = tools_load(all, TOOL_MAX);
-    char msg[300];
-    return tool_start(all, na, t, msg, sizeof msg);
-}
-
 /* ---- one call ---- */
 #define PAGE_END "\x1e%{http_code} %{content_type}\n%{url_effective}"
 
@@ -663,6 +656,8 @@ typedef struct {
     char fell[300];                 /* a picture: the server chosen didn't answer ("studio can't be reached: ") */
     int part, ticks, wait_max;
     int later;                      /* its server couldn't start yet (another one is in the middle of a picture): asked again */
+    int secs, deaths, lost, queued; /* a picture: seconds waited, how often its server ended, the machine didn't answer; queued there */
+    char said[300];                 /* the status line's last text of it */
     int dgl_asked, misses;          /* a picture: the server's script was asked for; its job asked in vain */
     char job[128];                  /* …its DGL job there, "" none */
     time_t used;
@@ -670,6 +665,158 @@ typedef struct {
     void (*done)(char *result, const char *note, const char *picture, void *data);
     void *data;
 } Call;
+
+/* ---- a picture's server on its way ----
+ * Asleep: started, then up to wait_max seconds. Ended meanwhile: started again, DEATHS times at most (one there is
+ * asked every WAKE_EVERY seconds: "… runs." it lives or loads, else it had ended and starts anew). Busy with
+ * another picture model: asked every BUSY_EVERY seconds, and that time doesn't count. Stopped by somebody (Stop all,
+ * here or in slynxsys): it stays stopped. What can't be helped by
+ * waiting is said at once. Searches: started once and waited for, as they always were. */
+#define DEATHS 3
+#define WAKE_EVERY 20
+#define BUSY_EVERY 10
+enum { S_WAIT, S_READY, S_GIVE_UP, S_WAKE };
+
+static void (*SAY)(const char *text);
+
+void aitools_on_say(void (*say)(const char *text)) { SAY = say; }
+
+static void say(Call *c, const char *text)
+{
+    if (c->kind != K_PICTURE || !c->app || !SAY || !strcmp(c->said, text))
+        return;
+    snprintf(c->said, sizeof c->said, "%s", text);
+    SAY(text);
+}
+
+static void one_line(char *s)
+{
+    for (char *p = s; *p; p++)
+        if (*p == '\n')
+            *p = ' ';
+    sx_trim(s);
+}
+
+/* started (again): waited for; busy: asked again later; can't: why */
+static int server_start(Call *c, char *why, size_t wn)
+{
+    static Tool all[TOOL_MAX];
+    char msg[300] = "", t[400];
+    int remote = *c->tool.remote != 0, ok = 1;
+    if (remote || tool_state(&c->tool) < TOOL_STARTING)     /* (loading already: only waited for) */
+        ok = tool_start(all, tools_load(all, TOOL_MAX), &c->tool, msg, sizeof msg);
+    c->later = !ok && tool_was_busy;
+    if (c->kind != K_PICTURE)
+        return S_WAIT;
+    one_line(msg);
+    if (ok) {
+        c->ticks = 0;
+        say(c, c->deaths ? _("The picture server stopped, starting again …") : _("The picture server starts …"));
+        return S_WAIT;
+    }
+    if (c->later) {
+        snprintf(t, sizeof t, _("%s is busy with another picture"), c->tool.remote);
+        say(c, remote ? t : msg);
+        return S_WAIT;
+    }
+    if (remote && remote_unreachable)
+        snprintf(why, wn, "No picture: %s can't be reached.", c->tool.remote);
+    else
+        snprintf(why, wn, "No picture: %s", *msg ? msg : "the server can't be started (slynxsys → AI → Pictures).");
+    return S_GIVE_UP;
+}
+
+static int server_died(Call *c, char *why, size_t wn)
+{
+    if (++c->deaths < DEATHS)
+        return S_WAIT;
+    char path[1300], reason[300] = "";
+    if (*c->tool.remote) {
+        snprintf(why, wn, "No picture: the server on %s stopped while starting, %d times.", c->tool.remote, DEATHS);
+        return S_GIVE_UP;
+    }
+    char *log = tool_log(&c->tool, path, sizeof path) ? ai_log_read(path, 0) : NULL;
+    if (log)
+        ai_why(log, 0, reason, sizeof reason);
+    free(log);
+    snprintf(why, wn, "No picture: the server stopped while starting, %d times%s%s", DEATHS, *reason ? ": " : ".", reason);
+    return S_GIVE_UP;
+}
+
+/* once a second */
+static int server_step(Call *c, char *why, size_t wn)
+{
+    c->secs++;
+    if (ready(c->addr, c->have_tool ? &c->tool : NULL)) {
+        say(c, "");
+        return S_READY;
+    }
+    if (c->later)
+        return c->secs % BUSY_EVERY ? S_WAIT : server_start(c, why, wn);
+    if (++c->ticks > c->wait_max) {
+        snprintf(why, wn, "%s", c->kind == K_PICTURE ? "No picture: the server didn't answer for 5 minutes."
+                                                     : "The server didn't start (slynxsys → AI).");
+        return S_GIVE_UP;
+    }
+    if (c->kind != K_PICTURE)
+        return S_WAIT;
+    char host[64], line[900];
+    if (tool_gone(&c->tool) == 2 || (*c->tool.remote && remote_wake(&c->tool, host, sizeof host, line, sizeof line) == -2)) {
+        snprintf(why, wn, "Stopped.");
+        return S_GIVE_UP;
+    }
+    if (tool_gone(&c->tool))
+        return server_died(c, why, wn) == S_GIVE_UP ? S_GIVE_UP : server_start(c, why, wn);
+    return *c->tool.remote && c->ticks % WAKE_EVERY == 0 ? S_WAKE : S_WAIT;
+}
+
+/* what the machine there said to "start" */
+static int server_woken(Call *c, int code, const char *out, char *why, size_t wn)
+{
+    char said[300];
+    snprintf(said, sizeof said, "%s", out ? out : "");
+    one_line(said);
+    size_t l = strlen(said);
+    if (code == 0) {
+        c->lost = 0;
+        if (l >= 5 && !strcmp(said + l - 5, "runs."))
+            return S_WAIT;
+        if (server_died(c, why, wn) == S_GIVE_UP)
+            return S_GIVE_UP;
+        c->ticks = 0;
+        say(c, _("The picture server stopped, starting again …"));
+        return S_WAIT;
+    }
+    if (code == 75) {                   /* busy with another one meanwhile */
+        c->later = 1;
+        return S_WAIT;
+    }
+    if (code == 255) {
+        if (++c->lost < 2)              /* once is the network */
+            return S_WAIT;
+        snprintf(why, wn, "No picture: %s can't be reached.", c->tool.remote);
+    } else {
+        snprintf(why, wn, "No picture: %s couldn't start %s: %s", c->tool.remote, c->tool.title, said);
+    }
+    return S_GIVE_UP;
+}
+
+/* its place in the server's queue, from the job's answer: 1 is next, after the one being painted */
+static void say_queue(Call *c, const char *out)
+{
+    SxJson *j = out ? sx_json_parse(out, (size_t) -1, NULL) : NULL;
+    const char *st = sx_json_str(sx_json_get(j, "status"));
+    int before = st && !strcmp(st, "queued") ? (int) sx_json_int(sx_json_get(j, "queue_position"), 0) : 0;
+    char t[300] = "";
+    c->queued = before > 0 ? c->queued + 1 : 0;
+    if (before > 0 && *c->tool.remote)
+        snprintf(t, sizeof t, _("%s is painting for somebody else, %d before this one"), c->tool.remote, before);
+    else if (before > 0)
+        snprintf(t, sizeof t, _("The picture server is painting, %d before this one"), before);
+    if (st && c->queued != 1)           /* the first second every picture is queued */
+        say(c, t);
+    sx_json_free(j);
+}
 
 /* a picture's request (../art/paint.c) and its line in the chat */
 static void picture_request(Call *c, int way)
@@ -752,7 +899,7 @@ static int prepare(Call *c, const char *name, const char *args, char *why, size_
             if (*fell)
                 snprintf(why, wn, "No picture: %s.", fell);
             else
-                snprintf(why, wn, "There's no image server (slynxsys → AI → Pictures).");
+                snprintf(why, wn, "No picture: there is no picture server (slynxsys → AI → Pictures).");
         } else if (!d || !*d) {
             snprintf(why, wn, "It needs a description.");
         } else {
@@ -920,9 +1067,16 @@ static void paint_busy(const Call *c, int on)
 /* the search or page under way in the window, for Stop: its call, its curl (0: its server is waited for) */
 static Call *WEB;
 static pid_t WEB_PID;
+static Call *PIC;                       /* the picture for an answer, waited for or being painted */
+static pid_t PIC_PID;                   /* its curl, 0: none, or a job (that one is cancelled there) */
 
 void aitools_stop(void)
 {
+    if (PIC) {
+        PIC->stopped = 1;
+        if (PIC_PID > 0)
+            kill(-PIC_PID, SIGTERM);
+    }
     if (!WEB)
         return;
     WEB->stopped = 1;
@@ -934,6 +1088,8 @@ static void call_free(Call *c)
 {
     if (c == WEB)
         WEB = NULL, WEB_PID = 0;
+    if (c == PIC)
+        PIC = NULL, PIC_PID = 0;
     paint_busy(c, 0);
     free(c->body);
     free(c);
@@ -948,6 +1104,8 @@ static void fetched(SxApp *app, int code, const char *out, void *data)
     Call *c = data;
     if (c == WEB)
         WEB_PID = 0;
+    if (c == PIC)
+        PIC_PID = 0;
     if (c->stopped) {
         size_t l = strlen(c->note);
         snprintf(c->note + l, sizeof c->note - l, " (stopped)");
@@ -1016,8 +1174,10 @@ static void dgl_polled(SxApp *app, int code, const char *out, void *data)
         fetched(app, 1, NULL, c);       /* the server is gone */
         return;
     }
-    if (over == 0)
+    if (over == 0) {
         c->misses = 0;
+        say_queue(c, out);
+    }
     if (time(NULL) - c->used > 20) {    /* a long one isn't an idle server */
         remote_tool_used(&c->tool);
         c->used = time(NULL);
@@ -1106,32 +1266,56 @@ static void go(Call *c)
     pid_t pid = sx_run_async(c->app, c->body ? argv_post : argv_get, c->body, NULL, SX_RUN_QUIET, fetched, c);
     if (pid >= 0 && c->kind != K_PICTURE)
         WEB = c, WEB_PID = pid;
+    if (pid >= 0 && c == PIC)
+        PIC_PID = pid;
     if (pid < 0) {
         c->done(strdup("The tool couldn't start."), c->note, NULL, c->data);
         call_free(c);
     }
 }
 
-static void wait_server(SxApp *app, void *data)
+static void wait_server(SxApp *app, void *data);
+
+static void waited(Call *c, int s, const char *why)
+{
+    if (s != S_GIVE_UP) {
+        sx_after(c->app, 1000, wait_server, c);
+        return;
+    }
+    c->done(strdup(why), c->note, NULL, c->data);
+    call_free(c);
+}
+
+static void woken(SxApp *app, int code, const char *out, void *data)
 {
     (void) app;
+    Call *c = data;
+    char why[700] = "";
+    waited(c, server_woken(c, code, out, why, sizeof why), why);
+}
+
+static void wait_server(SxApp *app, void *data)
+{
     Call *c = data;
     if (c->stopped) {
         fetched(app, 0, NULL, c);
         return;
     }
-    if (ready(c->addr, c->have_tool ? &c->tool : NULL)) {
+    char why[700] = "", host[64], line[900];
+    int s = server_step(c, why, sizeof why);
+    if (s == S_READY) {
         go(c);
         return;
     }
-    if (c->later && c->ticks % 10 == 9)
-        c->later = !start_tool(&c->tool) && tool_was_busy;
-    if (++c->ticks > c->wait_max) {
-        c->done(strdup("The server didn't start (slynxsys → AI)."), c->note, NULL, c->data);
-        call_free(c);
-        return;
+    int w = s == S_WAKE ? remote_wake(&c->tool, host, sizeof host, line, sizeof line) : -1;
+    if (w == 0)                         /* the tunnel is gone: from the start */
+        s = server_died(c, why, sizeof why) == S_GIVE_UP ? S_GIVE_UP : server_start(c, why, sizeof why);
+    if (w > 0) {
+        char *argv[] = { "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", host, line, NULL };
+        if (sx_run_async(app, argv, NULL, NULL, SX_RUN_QUIET, woken, c) >= 0)
+            return;                     /* goes on when it has answered */
     }
-    sx_after(c->app, 1000, wait_server, c);
+    waited(c, s, why);
 }
 
 static void start_call(SxApp *app, Call *c, void (*done)(char *, const char *, const char *, void *), void *data);
@@ -1241,6 +1425,8 @@ void aitools_run(SxApp *app, const char *dir, const char *where, const char *lor
         call_free(c);
         return;
     }
+    if (c->kind == K_PICTURE)
+        PIC = c, PIC_PID = 0;
     start_call(app, c, done, data);
 }
 
@@ -1256,10 +1442,10 @@ static void start_call(SxApp *app, Call *c, void (*done)(char *, const char *, c
             call_free(c);
             return;
         }
-        c->later = !start_tool(&c->tool) && tool_was_busy;
         if (c->kind != K_PICTURE)
             WEB = c, WEB_PID = 0;
-        sx_after(app, 1000, wait_server, c);
+        char why[700] = "";
+        waited(c, server_start(c, why, sizeof why), why);
         return;
     }
     go(c);
@@ -1284,18 +1470,25 @@ char *aitools_run_now(const char *dir, const char *where, const char *lora, cons
             free(c.body);
             return strdup("The server for it isn't there.");
         }
-        c.later = !start_tool(&c.tool) && tool_was_busy;
-        int up = 0;
-        for (int i = 0; i < c.wait_max && !up; i++) {
+        char no[700] = "", host[64], line[900];
+        int s = server_start(&c, no, sizeof no);
+        while (s != S_READY && s != S_GIVE_UP && c.secs < 2 * 3600) {
             sleep(1);
-            if (c.later && i % 10 == 9)
-                c.later = !start_tool(&c.tool) && tool_was_busy;
-            up = ready(c.addr, &c.tool);
+            s = server_step(&c, no, sizeof no);
+            int w = s == S_WAKE ? remote_wake(&c.tool, host, sizeof host, line, sizeof line) : -1;
+            if (w == 0)
+                s = server_died(&c, no, sizeof no) == S_GIVE_UP ? S_GIVE_UP : server_start(&c, no, sizeof no);
+            if (w > 0) {
+                char *argv[] = { "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", host, line, NULL }, *said = NULL;
+                int code = sx_run(argv, NULL, NULL, SX_RUN_QUIET, &said);
+                s = server_woken(&c, code, said, no, sizeof no);
+                sx_run_free(said);
+            }
         }
-        if (!up) {
+        if (s != S_READY) {
             paint_busy(&c, 0);
             free(c.body);
-            return strdup("The server didn't start.");
+            return strdup(*no ? no : "The server didn't start.");
         }
     }
     for (int i = 0; i < c.n_put; i++)   /* the LoRAs to where the server takes them from */
@@ -1391,7 +1584,7 @@ void aitools_picture(SxApp *app, const char *dir, const char *where, const Paint
         if (*fell)
             snprintf(why, sizeof why, "No picture: %s.", fell);
         else
-            snprintf(why, sizeof why, "There's no image server (slynxsys → AI → Pictures).");
+            snprintf(why, sizeof why, "No picture: there is no picture server (slynxsys → AI → Pictures).");
         done(strdup(why), "", NULL, data);
         return;
     }

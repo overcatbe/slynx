@@ -31,11 +31,12 @@ typedef struct {
     SxWindow *win;
     SxWidget *search, *sidebar, *title, *status, *revert, *apply;
     SxWidget *version;              /* "slynx 0.1.7" at the sidebar's foot (Documentation → About slynx: more) */
-    SxScroll *scroll, *side_scroll;
+    SxScroll *scroll, *side_scroll, *col_scroll;
     SysForm *form;
     int page;
     SxWidget *group_tabs;           /* a group's tab bar, under the title */
     SxWidget *group_col;            /* a group that holds pages with tabs: its pages as a column */
+    int book_col;                   /* the column is the Handbook's pages (Documentation, beside its tabs) */
     int tabs_level;                 /* which level the tab bar picks: 1 the group's, 2 a group in it */
     int last_tab[64], last_tab2[64];   /* each group's tab when it was left; its inner group's */
     Atom go;                        /* "open this page": sent to ourselves (sys_go) */
@@ -257,8 +258,20 @@ static void layout(SxWindow *w, void *data)
     int col = 0;                    /* a group's column of pages, between the sidebar and the page */
     if (s->group_col) {
         col = side + 1;
+        if (s->book_col)
+            sx_sidebar_wrap(s->group_col, side);
         sx_widget_size(s->group_col, &bw, &bh);
-        sx_widget_place(s->group_col, side + 1, ch + 2 * pad, side, bh);
+        if (s->book_col) {          /* a long one: it scrolls on its own */
+            sx_scroll_area(s->col_scroll, side + 1, pad, side, w->h - pad);
+            sx_scroll_place(s->col_scroll, s->group_col, side + 1, 0, side, bh);
+            sx_scroll_content(s->col_scroll, bh + pad);
+        } else {
+            sx_widget_place(s->group_col, side + 1, ch + 2 * pad, side, bh);
+        }
+    }
+    if (!s->book_col) {
+        sx_scroll_area(s->col_scroll, 0, 0, 0, 0);
+        sx_scroll_content(s->col_scroll, 0);
     }
     int x = side + 1 + col + 3 * pad, right = w->w - 3 * pad;
     SxWidget *header = s->form ? form_get_header(s->form) : NULL;
@@ -334,6 +347,7 @@ static void buttons(void *data)
 
 static void on_group_tab(SxWidget *w, void *data);
 static void on_group_col(SxWidget *w, void *data);
+static void on_book_col(SxWidget *w, void *data);
 static const char *small(const char *s);
 
 /* a group's tab by what was asked for (its label or its part's name), else dflt */
@@ -367,6 +381,30 @@ static SxWidget *tab_bar(Sys *s, const SysPage *g, int k)
 }
 
 
+/* Documentation: the Handbook's pages as a column, the one shown marked and in sight */
+static void book_column(Sys *s, const char *page)
+{
+    int is_new = !s->group_col;
+    if (is_new) {
+        s->group_col = sx_sidebar_new(s->win);
+        sx_sidebar_brand(s->group_col, 1);
+        sx_widget_on_change(s->group_col, on_book_col, s);
+        sx_sidebar_wrap(s->group_col, side_width(s->win->app));
+        s->book_col = 1;
+    }
+    int k = sys_handbook_column(s->group_col, page), h = 0;
+    sx_sidebar_set(s->group_col, k);    /* -1, the first page: a heading, so none */
+    int y = sx_sidebar_item_y(s->group_col, k, &h), room = s->win->h - 3 * sx_px(s->win->app, s->win->app->theme.padding);
+    if (is_new)
+        sx_scroll_to(s->col_scroll, 0);
+    if (y >= 0 && (y < s->col_scroll->offset || y + h > s->col_scroll->offset + room)) {
+        int bw, bh;
+        sx_widget_size(s->group_col, &bw, &bh);
+        sx_scroll_content(s->col_scroll, bh);
+        sx_scroll_to(s->col_scroll, y - room / 3);
+    }
+}
+
 static void open_page(Sys *s, int i)
 {
     if (s->form)
@@ -376,9 +414,11 @@ static void open_page(Sys *s, int i)
         sx_widget_destroy(s->group_tabs);
         s->group_tabs = NULL;
     }
-    if (s->group_col) {
+    int book = !strcmp(PAGES[i]->id, "doc");
+    if (s->group_col && !(book && s->book_col)) {   /* the Handbook's stays from page to page: its place, the keyboard */
         sx_widget_destroy(s->group_col);
         s->group_col = NULL;
+        s->book_col = 0;
     }
     s->page = i;
     const SysPage *g = PAGES[i], *p = g;
@@ -420,6 +460,8 @@ static void open_page(Sys *s, int i)
     const char *own = g->n_tabs ? (w2 ? w2 : "") : w1;
     snprintf(TAB_WANTED, sizeof TAB_WANTED, "%s", sub ? sub : own);
     EMBEDDED = sub != NULL;
+    if (book)
+        book_column(s, strcmp(p->id, "doc/handbook") ? "" : TAB_WANTED);
     s->form = form_new(s->win, s->scroll, p);
     form_on_change(s->form, buttons, s);
     if (p->build)
@@ -486,6 +528,16 @@ static void on_group_tab(SxWidget *w, void *data)
         snprintf(TAB_WANTED, sizeof TAB_WANTED, "%s", g->tabs[k].label);
     }
     open_page(s, i);
+}
+
+static void on_book_col(SxWidget *w, void *data)
+{
+    (void) data;
+    const char *id = sys_handbook_id(sx_sidebar_get(w));
+    char to[80];
+    snprintf(to, sizeof to, "doc/handbook/%s", id);
+    if (*id)
+        sys_go(to);
 }
 
 static void on_group_col(SxWidget *w, void *data)
@@ -1043,6 +1095,7 @@ int main(int argc, char **argv)
     s.stop_all->visible = 0;
     s.scroll = sx_scroll_new(s.win);
     s.side_scroll = sx_scroll_new(s.win);
+    s.col_scroll = sx_scroll_new(s.win);
     s.win->layout = layout;
     s.go = XInternAtom(app->dpy, "SLYNXSYS_GO", False);
     s.win->on_xevent = on_xevent;

@@ -47,14 +47,6 @@ static const char *home(void)
     return h ? h : "";
 }
 
-static void expand(const char *in, char *out, size_t n)
-{
-    if (in[0] == '~')
-        snprintf(out, n, "%s%s", home(), in + 1);
-    else
-        snprintf(out, n, "%s", in);
-}
-
 /* a folder with .gguf files in it (or one level down) */
 static int has_gguf(const char *dir, int depth)
 {
@@ -114,9 +106,9 @@ void llama_models_dir(char *out, size_t n)
 {
     const char *v = sx_setting_get("ai", "models-dir");
     if (v && *v)
-        expand(v, out, n);
+        path_expand(v, out, n);
     else if (!llama_found_models_dir(out, n))
-        expand("~/models", out, n);
+        path_expand("~/models", out, n);
 }
 
 void llama_server_path(char *out, size_t n)
@@ -125,7 +117,7 @@ void llama_server_path(char *out, size_t n)
     *out = 0;
     if (v && *v) {
         char p[1024];
-        expand(v, p, sizeof p);
+        path_expand(v, p, sizeof p);
         if (access(p, X_OK) == 0)
             snprintf(out, n, "%s", p);
         return;
@@ -178,7 +170,7 @@ void llama_launcher_path(const char *id, char *out, size_t n)
 void llama_file(const char *f, char *out, size_t n)
 {
     if (f[0] == '/' || f[0] == '~') {
-        expand(f, out, n);
+        path_expand(f, out, n);
     } else {
         char d[1024];
         llama_models_dir(d, sizeof d);
@@ -428,6 +420,11 @@ static void cache_file(const char *name, char *out, size_t n)
         snprintf(out, n, "%s/slynx/%s", c, name);
     else
         snprintf(out, n, "%s/.cache/slynx/%s", home(), name);
+}
+
+void llama_log(char *out, size_t n)
+{
+    cache_file("llama-server.log", out, n);
 }
 
 void llama_used(void)

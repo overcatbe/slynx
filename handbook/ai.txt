@@ -5,12 +5,10 @@ settings: page:ai/chat
 == What is needed
 
 - a model: a file in the format GGUF, 5 GB & more
-- a server: the program that loads the model & answers, here llama-server from llama.cpp. It runs locally at
-  127.0.0.1, can't be reached from outside, is started by slynx when needed
+- a server: the program that loads the model & answers, here llama-server from llama.cpp. It runs locally at 127.0.0.1, can't be reached from outside, is started by slynx when needed
 - memory: the size of the file plus 1 to 3 GB on the graphics card. What doesn't fit runs on the processor, much slower
 
-Only the chat is needed. Pictures (stable-diffusion.cpp), voice (S2 Pro), speech recognition (whisper.cpp), web search
-(SearXNG) are optional. The servers are built from their source once, with git, cmake & a C++ compiler.
+Only the chat is needed. Pictures (stable-diffusion.cpp), voice (S2 Pro), speech recognition (whisper.cpp), web search (SearXNG) are optional. The servers are built from their source once, with git, cmake & a C++ compiler.
 
 == Which machine runs what
 
@@ -19,24 +17,17 @@ Rough sizes, not measurements:
 - graphics card with 8 GB: chat models up to about 6 GB (7B to 9B at Q4 to Q6); pictures with Z-Image Turbo
 - 12 to 16 GB: chat models up to about 12 GB (14B to 24B); Qwen-Image too
 - 24 GB & more: up to about 20 GB (31B)
-- a processor with built-in graphics (AMD Ryzen with Radeon, Intel): Vulkan, the graphics use part of the RAM. Small
-  models work; their speed depends on the RAM's speed
+- a processor with built-in graphics (AMD Ryzen with Radeon, Intel): Vulkan, the graphics use part of the RAM. Small models work; their speed depends on the RAM's speed
 - much shared memory (AMD Strix Halo, 64 to 128 GB): large models, as on a big graphics card
-- no graphics card, 32 to 64 GB RAM: mixture-of-experts models with few active parameters (30B-A3B) answer usefully on
-  the processor; pictures take minutes
+- no graphics card, 32 to 64 GB RAM: mixture-of-experts models with few active parameters (30B-A3B) answer usefully on the processor; pictures take minutes
 - a model too big for the card runs partly from RAM (GPU layers under AI → Chat): it works, slower
 
 == The graphics card
 
-The servers reach the graphics card through a backend, chosen with one flag when they are built. Without one they
-build fine, then run on the processor, many times slower.
+The servers reach the graphics card through a backend, chosen with one flag when they are built. Without one they build fine, then run on the processor, many times slower.
 
-- Vulkan: a standard graphics interface, not an AMD thing. The normal drivers of AMD, Intel & NVIDIA all speak it:
-  nothing extra to install to run it. Building needs the Vulkan headers & glslc (Slackware -current: vulkan-sdk;
-  Debian & Ubuntu: libvulkan-dev, glslc). The safe choice when unsure, also for graphics built into the processor
-- CUDA: NVIDIA's own, NVIDIA only. Running needs only the driver; building needs NVIDIA's CUDA toolkit beside it, from
-  developer.nvidia.com/cuda-downloads (toolkit only; its bin folder in the PATH while building). The toolkit has to
-  accept your gcc: newer gcc, newer toolkit
+- Vulkan: a standard graphics interface, not an AMD thing. The normal drivers of AMD, Intel & NVIDIA all speak it: nothing extra to install to run it. Building needs the Vulkan headers & glslc (Slackware -current: vulkan-sdk; Debian & Ubuntu: libvulkan-dev, glslc). The safe choice when unsure, also for graphics built into the processor
+- CUDA: NVIDIA's own, NVIDIA only. Running needs only the driver; building needs NVIDIA's CUDA toolkit beside it, from developer.nvidia.com/cuda-downloads (toolkit only; its bin folder in the PATH while building). The toolkit has to accept your gcc: newer gcc, newer toolkit
 - ROCm (HIP): AMD's own, AMD only, for the cards ROCm supports. Needs AMD's ROCm installed
 - without a graphics card: no flag
 
@@ -51,88 +42,65 @@ The flags:
 cmd: sh cuda_*_linux.run --silent --toolkit --toolkitpath=/opt/cuda | as root: CUDA's toolkit only, the driver stays
 cmd: export PATH=/opt/cuda/bin:$PATH | before building, so cmake finds nvcc
 
-Whether it worked: [AI → Check > page:ai/check] shows what each server is built for: Vulkan, CUDA, ROCm, CPU (in red).
-The first lines of a server's log name the card too (Vulkan0, CUDA0).
+Whether it worked: [AI → Check > page:ai/check] shows what each server is built for: Vulkan, CUDA, ROCm, CPU (in red). The first lines of a server's log name the card too (Vulkan0, CUDA0).
 
 == The versions
 
-Each slynx release names the versions it was tested with. With a newer one something may not work: then check out
-the tested one (the checkout lines below).
-
-- llama.cpp 6790357d (b13209)
-- stable-diffusion.cpp 6e8dc5d: pictures need this one or newer
-- whisper.cpp 1cffd26 (v1.9.6)
+[AI → Check > page:ai/check], Tested versions: the servers' versions this slynx was tested with, their addresses, the commands that build them. With a newer one something may not work, an older one may lack what slynx needs.
 
 == 1. Build llama.cpp
 
 cmd: git clone https://github.com/ggml-org/llama.cpp && cd llama.cpp | download
-cmd: git checkout 6790357d | the tested version
 cmd: cmake -B build -DGGML_VULKAN=ON | or another flag, see The graphics card
 cmd: cmake --build build --config Release -j 8 | build
 
-slynxsys finds it in ~/src/llama.cpp, ~/llama.cpp or the PATH. For the voice it is built with two patches, see
-[slynxvoice > doc:slynxvoice].
+slynxsys finds it in ~/src/llama.cpp, ~/llama.cpp or the PATH. For the voice it is built with two patches, see [slynxvoice > doc:slynxvoice].
 
 == 2. Download a model
 
-Find models… under [AI, Chat > page:ai/chat] searches Hugging Face. Suggestions, all Apache 2.0, sizes for Q4_K_M, as of
-December 2026:
+Find models… under [AI, Chat > page:ai/chat] searches Hugging Face. Suggestions, all Apache 2.0, sizes for Q4_K_M, as of December 2026:
 
-- 8 GB graphics card or 16 GB laptop: Qwen3.5 9B (5.7 GB) or Gemma 4 12B (7.1 GB); without a graphics card Gemma 4 E4B
-  (5 GB)
+- 8 GB graphics card or 16 GB laptop: Qwen3.5 9B (5.7 GB) or Gemma 4 12B (7.1 GB); without a graphics card Gemma 4 E4B (5 GB)
 - 16 to 24 GB: Gemma 4 26B-A4B (17 GB) or gpt-oss 20B (12 GB)
 - 32 GB & more: Gemma 4 31B (18 GB); from 96 GB gpt-oss 120B (63 GB)
 
-In a file name 12b is the size of the model in billions of parameters, it means made for chat, Q4_K_M is the compression: Q8
-is close to the original, Q4 the usual choice, below Q4 the quality drops noticeably. A name like 26B-A4B is a mixture of
-experts: it needs the memory of the large number, runs at the speed of the small one.
+In a file name 12b is the size of the model in billions of parameters, it means made for chat, Q4_K_M is the compression: Q8 is close to the original, Q4 the usual choice, below Q4 the quality drops noticeably. A name like 26B-A4B is a mixture of experts: it needs the memory of the large number, runs at the speed of the small one.
 
 == 3. Add the model
 
-+ adds the downloaded file as a model. Own chat template (Jinja) has to be on for web search, files, pictures, thinking. For
-models that see pictures Eyes is the mmproj file from the same page. Context 8192 is enough for short chats, 32768 for long
-ones.
++ adds the downloaded file as a model. Own chat template (Jinja) has to be on for web search, files, pictures, thinking. For models that see pictures Eyes is the mmproj file from the same page. Context 8192 is enough for short chats, 32768 for long ones.
 
 == 4. Chat
 
-Open AIcoveSX, select Buddy, select the model, Start, write. Everything else is described under
-[AIcoveSX > doc:aicovesx].
+Open AIcoveSX, select Buddy, select the model, Start, write. Everything else is described under [AIcoveSX > doc:aicovesx].
 
 == Pictures
 
 cmd: git clone --recursive https://github.com/leejet/stable-diffusion.cpp && cd stable-diffusion.cpp | download
-cmd: git checkout 6e8dc5d && git submodule update --init --recursive | the tested version
 cmd: cmake -B build -DSD_VULKAN=ON | or another flag, see The graphics card
 cmd: cmake --build build --config Release -j 8 | build
 
-Without either flag it builds fine, then paints on the processor: minutes per picture. slynxsys finds it
-in ~/src/stable-diffusion.cpp, ~/stable-diffusion.cpp, /opt/stable-diffusion.cpp or the PATH.
+Without either flag it builds fine, then paints on the processor: minutes per picture. slynxsys finds it in ~/src/stable-diffusion.cpp, ~/stable-diffusion.cpp, /opt/stable-diffusion.cpp or the PATH.
 
-A picture model consists of three files: model, VAE, text encoder. They belong in
-~/models/images; the [model pages > https://github.com/leejet/stable-diffusion.cpp/tree/master/docs/models] of
-stable-diffusion.cpp list them. Z-Image Turbo is fast & runs on small cards.
+A picture model consists of three files: model, VAE, text encoder. They belong in ~/models/images; the [model pages > https://github.com/leejet/stable-diffusion.cpp/tree/master/docs/models] of stable-diffusion.cpp list them. Z-Image Turbo is fast & runs on small cards.
 
 == Listen
 
 cmd: git clone https://github.com/ggml-org/whisper.cpp && cd whisper.cpp | download
-cmd: git checkout 1cffd26 | the tested version
 cmd: cmake -B build -DGGML_VULKAN=ON | or another flag, see The graphics card
 cmd: cmake --build build --config Release -j 8 | build
 cmd: ./models/download-ggml-model.sh large-v3-turbo-q5_0 | a model; its list has smaller ones
 
-slynxsys finds it in ~/src/whisper.cpp, ~/whisper.cpp, /opt/whisper.cpp or the PATH. More models: its
-[models > https://huggingface.co/ggerganov/whisper.cpp].
+slynxsys finds it in ~/src/whisper.cpp, ~/whisper.cpp, /opt/whisper.cpp or the PATH. More models: its [models > https://huggingface.co/ggerganov/whisper.cpp].
 
 == Search
 
-SearXNG is installed as described in its [documentation > https://docs.searxng.org]; json has to be in search: formats:
-of its settings.yml.
+SearXNG is installed as described in its [documentation > https://docs.searxng.org]; json has to be in search: formats: of its settings.yml.
 
 == If it doesn't work
 
-- The model doesn't start: ~/.cache/slynx/llama-server.log shows why, usually too little memory. Use a smaller file, less
-  context or fewer GPU layers; a new model may need a newer llama.cpp
+- The model doesn't start: ~/.cache/slynx/llama-server.log shows why, usually too little memory. Use a smaller file, less context or fewer GPU layers; a new model may need a newer llama.cpp
 - Answers are slow: the model doesn't fit on the graphics card
 - Web, files, pictures do nothing: the model can't call tools, or Own chat template (Jinja) is off
 - Everything is slow, AI → Check says CPU: the server was built without its flag (The graphics card)
-- A server is red in AI → Check, too old: build the tested version (The versions)
+- A server is red in AI → Check, too old: build the tested version, Tested versions there has the commands

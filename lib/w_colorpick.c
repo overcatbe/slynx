@@ -74,15 +74,6 @@ static XRenderColor render_rgb(double r, double g, double b, double a)
                             (unsigned short) (b * a * 0xffff), (unsigned short) (a * 0xffff) };
 }
 
-static int parse_hex(const char *s, double *r, double *g, double *b)
-{
-    unsigned v;
-    if (!s || strlen(s) != 7 || s[0] != '#' || sscanf(s + 1, "%6x", &v) != 1)
-        return 0;
-    *r = (v >> 16 & 0xff) / 255.0, *g = (v >> 8 & 0xff) / 255.0, *b = (v & 0xff) / 255.0;
-    return 1;
-}
-
 /* ---- telling: the field, the boxes, whoever asked ---- */
 static void changed(Picker *p, int from_field)
 {
@@ -102,7 +93,7 @@ static void changed(Picker *p, int from_field)
 static void set_hex(Picker *p, const char *hex, int from_field)
 {
     double r, g, b;
-    if (!parse_hex(hex, &r, &g, &b))
+    if (!sx_color_parts(hex, &r, &g, &b))
         return;
     rgb_hsv(r, g, b, &p->h, &p->s, &p->v);
     changed(p, from_field);
@@ -327,7 +318,7 @@ void sx_color_pick(SxApp *app, int x, int y, const char *hex, void (*picked)(con
     p->win->on_key = picker_key;
     /* start from the colour there is, without telling anyone: nothing changed yet */
     double r, g, b;
-    if (parse_hex(hex, &r, &g, &b))
+    if (sx_color_parts(hex, &r, &g, &b))
         rgb_hsv(r, g, b, &p->h, &p->s, &p->v);
     void (*keep)(const char *, void *) = p->picked;
     p->picked = NULL;

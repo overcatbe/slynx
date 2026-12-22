@@ -534,16 +534,6 @@ static void tree_go(SxWidget *wd, void *d)
     sx_window_close(wd->win);
 }
 
-static int tree_key(SxWindow *w, KeySym ks, unsigned state, void *d)
-{
-    (void) state; (void) d;
-    if (ks == XK_Escape) {
-        sx_window_close(w);
-        return 1;
-    }
-    return 0;
-}
-
 static void tree_gone(SxWindow *w, void *d)
 {
     Tree *t = d;
@@ -605,7 +595,7 @@ static void tree_open(SxWidget *wd, void *d)
     sx_widget_on_change(t->cancel, tree_cancel, t);
     t->change = sx_button_new(t->win, _("Change"), SX_BUTTON_DANGER);
     sx_widget_on_change(t->change, tree_go, t);
-    t->win->on_key = tree_key;
+    t->win->on_key = sx_esc_closes;
     t->win->on_destroy = tree_gone;
     tree_refresh(t);
     sx_window_relayout(t->win);
@@ -651,16 +641,6 @@ static void on_close(SxWidget *w, void *d)
 {
     (void) d;
     sx_window_close(w->win);
-}
-
-static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
-{
-    (void) state; (void) d;
-    if (ks == XK_Escape) {
-        sx_window_close(w);
-        return 1;
-    }
-    return 0;
 }
 
 static void gone(SxWindow *w, void *d)
@@ -806,7 +786,7 @@ void props_open(SxApp *a, char **paths, int n)
     }
     p->close = sx_button_new(p->win, _("Close"), SX_BUTTON_ACCENT);
     sx_widget_on_change(p->close, on_close, p);
-    p->win->on_key = on_key;
+    p->win->on_key = sx_esc_closes;
     p->win->on_destroy = gone;
     sx_window_relayout(p->win);
     sx_window_focus(p->win, p->close);

@@ -63,7 +63,7 @@ static struct {
     int idx_kind[MAXL + MAXF + MAXO + REMOTE_MAX], idx[MAXL + MAXF + MAXO + REMOTE_MAX], n_rows, picked;
     int act[MAXL + MAXF + MAXO + REMOTE_MAX][5]; /* what each row's icons do (M_*) */
     int check_timer;                /* a model check runs: the rows anew every second */
-    int failed[MAXL];               /* its last check failed (the row in red) */
+    int failed[MAXL];               /* its last check: aicheck_line's (2 the row in red) */
     char text[MAXL + MAXF + MAXO + REMOTE_MAX][400];
     const char *rows[MAXL + MAXF + MAXO + REMOTE_MAX];
     /* the other machines' (Settings → Machines), as last asked */
@@ -292,10 +292,9 @@ static void fill(void)
         P.failed[i] = 0;
         if (check_pid && !strcmp(checking, cid))
             snprintf(last, sizeof last, "%s", _("checking …"));
-        else if (c && c->result != AICHECK_OK) {    /* its last check: why it doesn't do */
-            snprintf(last, sizeof last, "! %.300s", c->why);
-            P.failed[i] = 1;
-        } else
+        else if (c && c->result != AICHECK_OK)      /* its last check: why it doesn't do */
+            P.failed[i] = aicheck_line(c, last, sizeof last);
+        else
             snprintf(last, sizeof last, "%.120s", x->desc);
         snprintf(P.text[k], sizeof P.text[0], "%s%.100s%s\t%s%.120s\t%.160s", i == rl ? "● " : "", x->name,
                  *x->eyes ? "  👁" : "",       /* it sees: an eyes file (mmproj) */
@@ -383,8 +382,7 @@ static void fill(void)
         for (int j = 0; j < n; j++)
             icons[j] = M_ICON[a[j]], tips[j] = _(M_TIP[a[j]]);
         sx_list_row_actions(P.list, k, icons, tips, n);
-        int red = kind == K_LAUNCHER && P.failed[i];
-        sx_list_row_tint(P.list, k, red ? &form_window(P.form)->app->theme.danger.color : NULL, red);
+        aicheck_tint(P.list, k, kind == K_LAUNCHER ? P.failed[i] : 0);
     }
     sx_window_relayout(form_window(P.form));
     if (check_pid && !P.check_timer)
@@ -1624,7 +1622,7 @@ static void build(SysForm *f)
     form_setting_path(f, N_("llama-server"), "ai", "llama-server", found_server, "", 1);
     char prog[1024];
     llama_server_path(prog, sizeof prog);
-    form_ai_server(f, prog, "llama.cpp", TESTED_LLAMA, 0);
+    form_ai_server(f, prog, &TESTED_LLAMA);
     /* when one nobody uses stops: AI → Defaults (for every helper too) */
 }
 

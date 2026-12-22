@@ -21,6 +21,13 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.5.1:**
+> - **slynxbar**: window icons no longer fill the graphics memory
+> - **Monitors**: plugged in or pulled out while slynx runs; one that's off can be switched on again
+> - **AI → Check**: says why something failed, checks each server alone, shows the tested versions with their commands
+> - **AIcoveSX**: Answer again with another model; a picture waits its turn, no picture says why, Stop stops
+> - **The Handbook in slynxsys**: all pages in a column beside the text
+>
 > **New in 0.5.0:**
 > - **AI → Check**: every AI server & model of yours gets a small job, built for Vulkan, CUDA or the CPU; red where something doesn't work
 > - **Faces**: pictures through the new stable-diffusion.cpp, small faces painted again, Gentle to Strong

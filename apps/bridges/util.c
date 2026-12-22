@@ -10,11 +10,6 @@
 #include <string.h>
 #include <sys/stat.h>
 
-void bridge_hex(const XftColor *c, char out[8])
-{
-    snprintf(out, 8, "#%02x%02x%02x", c->color.red >> 8, c->color.green >> 8, c->color.blue >> 8);
-}
-
 /* "Terminus:size=12:weight=bold" → family "Terminus", 12 pt, bold; pixelsize=16 → 12 pt (96 dpi) */
 void bridge_font(const char *spec, char *family, size_t n, int *pt, int *bold)
 {

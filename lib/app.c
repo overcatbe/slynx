@@ -460,19 +460,12 @@ static struct {
 } TIMERS[MAX_TIMERS];
 static int N_TIMERS, NEXT_ID = 1;
 
-static long long now_ms(void)
-{
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (long long) t.tv_sec * 1000 + t.tv_nsec / 1000000;
-}
-
 int sx_after(SxApp *app, int ms, void (*cb)(SxApp *app, void *data), void *data)
 {
     (void) app;
     if (N_TIMERS == MAX_TIMERS)
         return 0;
-    TIMERS[N_TIMERS++] = (typeof(TIMERS[0])) { now_ms() + ms, cb, data, NEXT_ID };
+    TIMERS[N_TIMERS++] = (typeof(TIMERS[0])) { sx_now_ms() + ms, cb, data, NEXT_ID };
     return NEXT_ID++;
 }
 
@@ -489,7 +482,7 @@ void sx_after_cancel(SxApp *app, int id)
 /* the ones whose time has come; each runs once (it may set a new one) */
 static void run_timers(SxApp *app)
 {
-    long long now = now_ms();
+    long long now = sx_now_ms();
     for (int i = 0; i < N_TIMERS;) {
         if (TIMERS[i].when > now) {
             i++;
@@ -546,7 +539,7 @@ static int wait_for_x(SxApp *app)
             for (int i = 1; i < N_TIMERS; i++)
                 if (TIMERS[i].when < first)
                     first = TIMERS[i].when;
-            long long ms = first - now_ms();
+            long long ms = first - sx_now_ms();
             if (ms < 0)
                 ms = 0;
             tv = (struct timeval) { (time_t) (ms / 1000), (suseconds_t) (ms % 1000 * 1000) };
@@ -635,4 +628,18 @@ void sx_main(SxApp *app)
     }
     /* what a timer or a watched fd asked for last (quit right after) still goes out */
     XFlush(app->dpy);
+}
+
+long long sx_now_ms(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (long long) t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
+double sx_now_s(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double) t.tv_sec + t.tv_nsec / 1e9;
 }

@@ -14,7 +14,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <time.h>
 
 #define ROWS 4                      /* layouts to switch between */
 #define OWN 8                       /* your own layouts listed */
@@ -67,13 +66,6 @@ static void show_own(void)
     form_show_group(P.form, G_NOOWN, P.n_own == 0);
 }
 
-static long long now_ms(void)
-{
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (long long) t.tv_sec * 1000 + t.tv_nsec / 1000000;
-}
-
 static void refresh(void);
 
 /* Delete of one in X's folder: through slynx-roothelper, root's password */
@@ -107,11 +99,11 @@ static void on_own(SxWidget *w, void *data)
         } else if (w == P.o_del[k]) {
             if (strcmp(P.deleting, P.own[k])) {
                 snprintf(P.deleting, sizeof P.deleting, "%s", P.own[k]);
-                P.deleting_at = now_ms();
+                P.deleting_at = sx_now_ms();
                 char msg[200];
                 snprintf(msg, sizeof msg, _("Press \"Delete %s?\" to delete its file."), P.own[k]);
                 sys_status(msg);
-            } else if (now_ms() - P.deleting_at >= 500) {   /* a double click isn't a yes */
+            } else if (sx_now_ms() - P.deleting_at >= 500) {   /* a double click isn't a yes */
                 char msg[200];
                 P.deleting[0] = 0;
                 if (xkb_pending(P.own[k])) {    /* only in ~/.config/xkb: ours to delete */

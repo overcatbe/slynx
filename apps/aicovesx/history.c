@@ -1146,17 +1146,6 @@ static void list_menu(SxWidget *w, int row, void *d)
     sx_menu_popup_at_pointer(m, 1);
 }
 
-static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
-{
-    (void) state;
-    (void) d;
-    if (ks == XK_Escape) {
-        sx_window_close(w);
-        return 1;
-    }
-    return 0;
-}
-
 static void layout(SxWindow *w, void *d)
 {
     (void) d;
@@ -1212,7 +1201,7 @@ void history_window(SxApp *app, const Persona *p, void (*chosen)(const char *id,
     snprintf(title, sizeof title, _("Chats with %s"), p->name);
     H.list = NULL;
     H.win = sx_window_new(app, title, 760, 600, 300, 240, paint, layout, NULL);
-    H.win->on_key = on_key;
+    H.win->on_key = sx_esc_closes;
     H.win->on_destroy = destroyed;
     static const char *const NONE[] = { "" };
     H.list = sx_list_new(H.win, NONE, 0, -1);

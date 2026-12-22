@@ -2,8 +2,7 @@ name: slynxkbd
 what: the on-screen keyboard
 settings: page:desktop/programs/slynxkbd
 
-Keyboard at the bottom of the main monitor, above a bar there. Off by default. It never takes the focus:
-keys go to the active window through XTest, in the active keyboard layout. The keys show what they type.
+Keyboard at the bottom of the main monitor, above a bar there. Off by default. It never takes the focus: keys go to the active window through XTest, in the active keyboard layout. The keys show what they type.
 
 == Show, hide
 
@@ -14,8 +13,7 @@ keys go to the active window through XTest, in the active keyboard layout. The k
 
 == Keys
 
-Shift, Ctrl, Alt, AltGr, ◆ (Super) are sticky: one tap holds the key for the next one, a second tap
-locks it, a third releases it. A key held down repeats.
+Shift, Ctrl, Alt, AltGr, ◆ (Super) are sticky: one tap holds the key for the next one, a second tap locks it, a third releases it. A key held down repeats.
 
 No word suggestions, no swipe typing. The [lock screen > doc:slynxlock] has its own keyboard.
 

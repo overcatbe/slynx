@@ -377,6 +377,12 @@ char *html_clean(const char *h, const char *raw, const Mail *m, int web)
                 i = e ? (size_t) (e - h) + 1 : n;
                 continue;
             }
+            if (!isalpha((unsigned char) h[i + 1]) && !(h[i + 1] == '/' && isalpha((unsigned char) h[i + 2]))) {
+                if (!in_style)
+                    puts_(&b, "&lt;");      /* "<9", "< ", "</3": text, as a browser reads it */
+                i++;
+                continue;
+            }
             size_t e = i + 1;               /* the tag's end, quotes minded */
             char q = 0;
             while (e < n && (q || h[e] != '>')) {

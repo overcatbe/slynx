@@ -4,7 +4,8 @@
  * decoders, a hand-made "contains" in slynxsys and in the fold list, each a little different):
  *
  *   sx_trim(s)                  spaces, tabs and line ends off both ends, in place; s back
- *   sx_pct_decode(s, out, n)    "%20" → " " (a trash file's Path=, a URI's path)
+ *   sx_pct_decode(s, out, n)    "%20" → " " (a trash file's Path=, a URI's path); "%00" stays: it would end the text
+ *   sx_base_name(path)          "/a/b.txt" → "b.txt"
  *   sx_uri_path(uri, out, n)    file:///a%20b, file://localhost/… or file://<this machine>/… →
  *                               "/a b"; a plain /path as it is; 0 when it isn't a local file
  *                               (another machine's file:// never becomes a path here)
@@ -43,7 +44,7 @@ void sx_pct_decode(const char *s, char *out, size_t n)
     size_t o = 0;
     for (; *s && o + 1 < n; s++) {
         int h, l;
-        if (*s == '%' && (h = hexval(s[1])) >= 0 && (l = hexval(s[2])) >= 0) {
+        if (*s == '%' && (h = hexval(s[1])) >= 0 && (l = hexval(s[2])) >= 0 && (h || l)) {
             out[o++] = (char) (h * 16 + l);
             s += 2;
         } else {
@@ -52,6 +53,12 @@ void sx_pct_decode(const char *s, char *out, size_t n)
     }
     if (n)
         out[o] = 0;
+}
+
+const char *sx_base_name(const char *path)
+{
+    const char *b = strrchr(path, '/');
+    return b && b[1] ? b + 1 : path;
 }
 
 int sx_uri_path(const char *uri, char *out, size_t n)

@@ -27,12 +27,6 @@ int sx_trash_dir_ok(const char *dir, int closed)
     return stat(dir, &st) == 0 && S_ISDIR(st.st_mode) && st.st_uid == getuid();
 }
 
-static const char *base_of(const char *p)
-{
-    const char *b = strrchr(p, '/');
-    return b && b[1] ? b + 1 : p;
-}
-
 /* the trash on the same disk as path: the home's, or the disk's own .Trash-UID at its top */
 static int trash_dir(const char *path, char *out, size_t n, char *top, size_t tn)
 {
@@ -94,9 +88,9 @@ int sx_trash(const char *path)
     int fd = -1;
     for (int k = 1; k < 100000 && fd < 0; k++) {
         if (k == 1)
-            snprintf(name, sizeof name, "%s", base_of(path));
+            snprintf(name, sizeof name, "%s", sx_base_name(path));
         else
-            snprintf(name, sizeof name, "%.200s.%d", base_of(path), k);
+            snprintf(name, sizeof name, "%.200s.%d", sx_base_name(path), k);
         snprintf(ip, sizeof ip, "%s/%s.trashinfo", info, name);
         snprintf(fp, sizeof fp, "%s/%s", files, name);
         if (access(fp, F_OK) == 0)

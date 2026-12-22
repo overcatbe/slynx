@@ -39,6 +39,7 @@ typedef struct {
     int colw[MAX_LINE];             /* R_ITEM: its list's column widths, from the right (form_layout) */
     int what_w;                     /* R_ITEM from form_table_row: its list's first column's width */
     SxWidget *rule;                 /* the line under it, when the next row is a row too (form_layout) */
+    int title;                      /* R_BESIDE from form_title: the column close to it, room above and below */
     int flush;                      /* R_LINE from form_line_left: at the page's left edge, not under the labels */
     int col;                        /* 0 the left column, 1 the right (form_column) */
     int per;                        /* R_LINE: this many side by side, then the next line, in columns (form_per_line) */
@@ -332,6 +333,15 @@ void form_beside(SysForm *f, SxWidget *left, SxWidget *const *stack, int n)
     for (int k = 0; k < n; k++)
         r->line[k] = stack[k];
     r->n_line = n;
+}
+
+/* a page's title: its icon, the name and a line close beside it */
+void form_title(SysForm *f, SxWidget *icon, SxWidget *const *stack, int n)
+{
+    int had = f->n;
+    form_beside(f, icon, stack, n);
+    if (f->n > had)
+        f->rows[f->n - 1].title = 1;
 }
 
 /* the rows added from now on start where the column beside a form_beside block's icon (px wide at
@@ -1041,10 +1051,12 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
                 break;
             }
             case R_BESIDE: {                /* the left one at the page's edge, the column beside it */
+                int air = r->title ? 2 * pad : 0, least = r->title ? 0 : ch, between = r->title ? pad / 2 : gap;
+                y += air;
                 int lwid, lh, sx2, sy2 = y;
                 sx_widget_size(r->control, &lwid, &lh);
                 sx_scroll_place(f->scroll, r->control, x, y, lwid, lh);
-                sx2 = x + lwid + 6 * pad;
+                sx2 = x + lwid + (r->title ? 2 : 6) * pad;
                 int total = 0, room = x + width - sx2;
                 /* a paragraph in the column wraps to the room it has there (Documentation → Programs) */
 #define BESIDE_SIZE(wd)                                                                           \
@@ -1057,18 +1069,18 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
     } while (0)
                 for (int k = 0; k < r->n_line; k++) {
                     BESIDE_SIZE(r->line[k]);
-                    total += (h > ch ? h : ch) + (k ? gap : 0);
+                    total += (h > least ? h : least) + (k ? between : 0);
                 }
                 if (total < lh)
                     sy2 = y + (lh - total) / 2;     /* the column in the middle beside it */
                 for (int k = 0; k < r->n_line; k++) {
                     BESIDE_SIZE(r->line[k]);
-                    int hh = h > ch ? h : ch;
+                    int hh = h > least ? h : least;
                     sx_scroll_place(f->scroll, r->line[k], sx2, sy2, w < room ? w : room, hh);
-                    sy2 += hh + gap;
+                    sy2 += hh + between;
                 }
 #undef BESIDE_SIZE
-                y += (lh > total ? lh : total) + gap;
+                y += (lh > total ? lh : total) + gap + air;
                 break;
             }
             case R_GAP:

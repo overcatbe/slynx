@@ -86,21 +86,6 @@ static void uri_encode(const char *in, char *out, size_t n)
     out[o < n ? o : n - 1] = 0;
 }
 
-static void uri_decode(const char *in, char *out, size_t n)
-{
-    size_t o = 0;
-    for (const char *p = in; *p && o + 1 < n; p++) {
-        unsigned v;
-        if (*p == '%' && isxdigit((unsigned char) p[1]) && isxdigit((unsigned char) p[2]) && sscanf(p + 1, "%2x", &v) == 1 && v) {
-            out[o++] = (char) v;
-            p += 2;
-        } else {
-            out[o++] = *p;
-        }
-    }
-    out[o] = 0;
-}
-
 static void read_marks(void)
 {
     N_MARKS = 0;
@@ -121,7 +106,7 @@ static void read_marks(void)
             *sp = 0;
         snprintf(m->label, sizeof m->label, "%s", sp ? sp + 1 : "");
         if (net_url(l)) {    /* a server: slynx-mount connects when it is opened */
-            uri_decode(l, m->path, sizeof m->path);
+            sx_pct_decode(l, m->path, sizeof m->path);
             N_MARKS++;
             continue;
         }
@@ -158,7 +143,7 @@ static void write_marks(const char *path, int add)
             *sp = 0;
         l[strcspn(l, "\r\n")] = 0;
         if (!add && net_url(l)) {
-            uri_decode(l, p, sizeof p);
+            sx_pct_decode(l, p, sizeof p);
             if (!strcmp(p, path))
                 continue;
         } else if (!add && sx_uri_path(l, p, sizeof p) && !strcmp(p, path)) {
@@ -191,12 +176,6 @@ static int marked(const char *path)
     return 0;
 }
 
-static const char *base(const char *p)
-{
-    const char *b = strrchr(p, '/');
-    return b && b[1] ? b + 1 : p;
-}
-
 void places_add_here(void)
 {
     char here[PATH_MAX], m[PATH_MAX + 64], addr[PATH_MAX];
@@ -205,10 +184,10 @@ void places_add_here(void)
         snprintf(here, sizeof here, "%s", addr);
     read_marks();
     if (marked(here)) {
-        snprintf(m, sizeof m, _("%s is a bookmark already."), base(here));
+        snprintf(m, sizeof m, _("%s is a bookmark already."), sx_base_name(here));
     } else {
         write_marks(here, 1);
-        snprintf(m, sizeof m, _("%s is a bookmark now."), base(here));
+        snprintf(m, sizeof m, _("%s is a bookmark now."), sx_base_name(here));
     }
     files_message(m);
 }
@@ -245,7 +224,7 @@ static void remove_here(SxMenu *m, int item, void *d)
     (void) m; (void) item; (void) d;
     write_marks(HERE, 0);
     char msg[PATH_MAX + 64];
-    snprintf(msg, sizeof msg, _("%s isn't a bookmark any more."), base(HERE));
+    snprintf(msg, sizeof msg, _("%s isn't a bookmark any more."), sx_base_name(HERE));
     files_message(msg);
 }
 
@@ -256,7 +235,7 @@ static void remove_one(SxMenu *m, int item, void *d)
     char p[PATH_MAX], msg[PATH_MAX + 64];
     snprintf(p, sizeof p, "%s", k->path);
     write_marks(p, 0);
-    snprintf(msg, sizeof msg, _("%s isn't a bookmark any more."), base(p));
+    snprintf(msg, sizeof msg, _("%s isn't a bookmark any more."), sx_base_name(p));
     files_message(msg);
 }
 
@@ -285,10 +264,10 @@ static const char *label_of(Mark *k)
         if (!slash || !slash[1])
             snprintf(out, 300, "%.*s", hl, host);
         else
-            snprintf(out, 300, "%.*s: %.200s", hl, host, base(k->path));   /* shown */
+            snprintf(out, 300, "%.*s: %.200s", hl, host, sx_base_name(k->path));   /* shown */
         return out;
     }
-    return base(k->path);
+    return sx_base_name(k->path);
 }
 
 void places_menu(SxWidget *button)
@@ -324,11 +303,11 @@ void places_menu(SxWidget *button)
     if (!*HERE || !strcmp(HERE, "trash:")) {
         /* the Computer column, the trash: nothing to bookmark here */
     } else if (marked(HERE)) {
-        snprintf(l, sizeof l, _("Remove “%.200s”"), base(HERE));
+        snprintf(l, sizeof l, _("Remove “%.200s”"), sx_base_name(HERE));
         sx_menu_add(m, l, remove_here, NULL);
     } else {
         /* TRANSLATORS: a menu entry; the part after the tab is its key, keep the tab and Ctrl+D */
-        snprintf(l, sizeof l, _("Bookmark “%.200s”\tCtrl+D"), base(HERE));
+        snprintf(l, sizeof l, _("Bookmark “%.200s”\tCtrl+D"), sx_base_name(HERE));
         sx_menu_add(m, l, add_here, NULL);
     }
     if (N_MARKS) {

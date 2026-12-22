@@ -1299,7 +1299,6 @@ static void computer_open(void);
 static Col *col_new(const char *path);
 static void show_state(void);
 static void open_settings(void);
-static unsigned pointer_mods(void);
 
 /* on a row (on_item) or on the empty space under the rows */
 /* a menu opened by the keyboard (the Menu key, Shift+F10) comes up at the picked row, not at the mouse */
@@ -1894,7 +1893,7 @@ static void col_press(SxWidget *w, int x, int y, int button)
     }
     if (button != 1 && button != 3)
         return;
-    unsigned mods = pointer_mods();
+    unsigned mods = sx_pointer_mods(M.win);
     if (button == 1 && (mods & (ControlMask | ShiftMask))) {
         if (ci != M.ac)                 /* several only within one column */
             clear_marks();
@@ -1971,16 +1970,6 @@ static void hold(Col *c, int row)
     HELD.dir = c->e[row].dir;
     join(HELD.path, sizeof HELD.path, c->path, c->e[row].name);
     sx_widget_redraw(&c->base);
-}
-
-/* the modifiers now (a widget's press doesn't bring them along) */
-static unsigned pointer_mods(void)
-{
-    Window r, ch;
-    int rx, ry, wx, wy;
-    unsigned mask = 0;
-    XQueryPointer(M.app->dpy, M.win->win, &r, &ch, &rx, &ry, &wx, &wy, &mask);
-    return mask;
 }
 
 /* Shift held: the window is asked (the wheel brings no modifiers along) */
@@ -4342,7 +4331,7 @@ static void dropped(SxWindow *w, char **paths, int n, void *data)
     for (int i = 0; i < n; i++)
         DROPPED.paths[i] = strdup(paths[i]);
     snprintf(DROPPED.dest, sizeof DROPPED.dest, "%s", dest);
-    unsigned mods = pointer_mods();
+    unsigned mods = sx_pointer_mods(M.win);
     if ((mods & Mod1Mask) || sx_drop_action(w) == 3) {   /* Alt, or a right-button drag: asked */
         SxMenu *m = sx_menu_new(M.app);
         static const char *const NAMES[3] = { N_("Copy here"), N_("Move here"), N_("Link here") };
