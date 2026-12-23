@@ -1877,10 +1877,13 @@ static void on_replace_all(SxWidget *w, void *d)
 }
 
 /* ---- the folder on the left ---- */
+static int SIDE_KEY;                    /* on_side comes from Enter or Space, not from a click (on_key) */
+
 static void on_side(SxWidget *w, void *d)
 {
     (void) d;
-    int i = sx_list_get(w);
+    int i = sx_list_get(w), by_key = SIDE_KEY;
+    SIDE_KEY = 0;
     if (i < 0 || i >= E.n_tree)
         return;
     Entry *x = &E.tree[i];
@@ -1895,6 +1898,8 @@ static void on_side(SxWidget *w, void *d)
             memcpy(E.open_dirs[E.n_open_dirs++], p, sizeof p);
         }
         fill_tree();
+        if (by_key)                     /* the keyboard stays on the folder */
+            sx_list_set(w, i);
         return;
     }
     char p[PATH_MAX];
@@ -2113,6 +2118,7 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
 {
     (void) w; (void) d;
     int ctrl = state & ControlMask, shift = state & ShiftMask;
+    SIDE_KEY = E.win->focus == E.side && (ks == XK_Return || ks == XK_KP_Enter || ks == XK_space);
     if (E.bar && (ks == XK_Escape)) {
         bar_show(0);
         return 1;
@@ -3549,6 +3555,7 @@ int main(int argc, char **argv)
     E.hits_fd = -1;
     E.side = sx_list_new(E.win, NULL, 0, -1);
     sx_widget_on_change(E.side, on_side, NULL);
+    sx_list_choose_only(E.side, 1);     /* the arrows only move: a click, Enter or Space opens */
     sx_list_on_menu(E.side, on_tree_menu, NULL);
     E.grip = sx_grip_new(E.win, 1);
     sx_grip_on_drag(E.grip, side_drag, NULL);

@@ -25,6 +25,7 @@ key: Ctrl+H | find & replace
 key: Ctrl+Shift+F | search the folder
 key: Ctrl+G | go to a line
 key: Ctrl+B | show or hide the folder
+key: ↑, ↓, Enter | in the folder: move, open
 key: Ctrl+\ | column view
 key: F4 | terminal below the file
 key: F10 | wrap long lines
