@@ -21,6 +21,12 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.5.4:**
+> - **Ordinary monitors**: everything was too large there; padding, spacing & slynxsys's columns go by the monitor's DPI now. Scale also 0.5×, 0.75×
+> - **slynxnav**: the whole menu in any order, with separators
+> - **AIcoveSX**: a persona with access to files looks at the pictures there, with a model with eyes
+> - **Keyboard**: ↑ ↓ ← → go through the columns of slynxsys and the folder in slynxedit
+>
 > **New in 0.5.3:**
 > - **AIcoveSX**: pictures you attach reach the model again
 > - **Colour temperature**, by hand: a widget for slynxbar, a slider in slynxsys → Appearance → Screen

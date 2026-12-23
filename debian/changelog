@@ -1,3 +1,12 @@
+slynx (0.5.4) unstable; urgency=medium
+
+  * Everything was too large on ordinary monitors: padding, spacing and
+    slynxsys's columns go by the monitor's DPI now. Scale also 0.5x, 0.75x.
+  * slynxnav: the whole menu in any order, with separators.
+  * More in docs/changes.md.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Wed, 23 Dec 2026 23:50:28 +0200
+
 slynx (0.5.3) unstable; urgency=medium
 
   * AIcoveSX: pictures you attach reach the model again.

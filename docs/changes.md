@@ -3,7 +3,7 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
-## Next
+## 0.5.4
 
 ### New
 
@@ -14,12 +14,17 @@ The downloads, with the full lists, are on the
 
 ### Fixed
 
+- Everything was too large on monitors with fewer pixels per inch than a sharp laptop. Padding, spacing & the columns of slynxsys go by the monitor's DPI now: 12 & 8 px at 215 DPI, 6 & 4 px at 100. A theme's own numbers win.
 - slynxbar: the clock's digits stand still in a font whose digits aren't equally wide (SCerovec).
 - slynxsys by keyboard: ↑ ↓ no longer stop after one step in the second column, → goes into it, ← back; areas with one have a ›. ↑ ↓ scroll a page, in every slynx program (emidevices).
 - slynxedit by keyboard: ↑ ↓ move in the folder, Enter opens. Before, every step opened a file (emidevices).
 - AIcoveSX: a picture in the chat no longer counts as hundreds of thousands of tokens when a tool (web search, files) is used in the same answer; the persona stopped using its tools too early.
-- Everything was too large on monitors with fewer pixels per inch than a sharp laptop. Padding, spacing & the columns of slynxsys go by the monitor's DPI now: 12 & 8 px at 215 DPI, 6 & 4 px at 100. A theme's own numbers win.
+- slynxsys → Programs → slynxnav: "Your menu" gets taller when a category opens, instead of scrolling in a small box.
 - Search fields: the magnifier no longer covers the text at a scale under 1×.
+
+### Tested with
+
+- The AI servers' versions are those of 0.5.1.
 
 ## 0.5.3
 

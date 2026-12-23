@@ -921,6 +921,7 @@ static void hover_fired(SxApp *a, void *data)
     if (g >= 0 && g < t->count && t->n[g].group && t->n[g].folded && t->hint_at >= 0) {
         t->n[g].folded = 0;
         build_vis(t);
+        sx_window_relayout(t->base.win);        /* more rows now: as tall as they need (as w_fold.c) */
         sx_widget_redraw(&t->base);
     }
 }
@@ -1034,6 +1035,7 @@ static void release(SxWidget *w, int x, int y, int inside)
     } else if (!t->dragging && t->press_arrow && t->press_node >= 0) {
         t->n[t->press_node].folded = !t->n[t->press_node].folded;    /* a click on the arrow */
         build_vis(t);
+        sx_window_relayout(w->win);             /* taller or shorter now */
     }
     t->dragging = 0;
     t->press_node = -1;
@@ -1084,6 +1086,7 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
             if (t->n[g].folded)
                 t->sel = g;                     /* its item went out of sight: the header */
             build_vis(t);
+            sx_window_relayout(w->win);
             sx_widget_redraw(w);
         }
         return 1;
