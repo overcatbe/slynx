@@ -216,7 +216,8 @@ static int right_w(Entry *e, SxApp *a)
 /* what's kept free on the left: the lupe of a search field */
 static int left_w(Entry *e, SxApp *a)
 {
-    return e->search ? sx_px(a, 20) : 0;
+    int least = 17;         /* the lupe is never smaller than 4 px round (paint): a scale under 1 */
+    return !e->search ? 0 : sx_px(a, 20) > least ? sx_px(a, 20) : least;
 }
 
 /* UTF-8: the bytes 10xxxxxx continue a character, so step over them */

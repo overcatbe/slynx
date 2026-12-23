@@ -25,7 +25,7 @@ set: On | each screen | on
 set: Main screen | shows slynxbar | the one X reports
 set: Mode | resolution & refresh rate | the current one
 set: Rotation | Normal, Left, Upside down, Right | Normal
-set: Scale | Auto (from Xft.dpi, 96 is 1×), 1×, 1.25×, √2×, 1.5×, 1.75×, 2×; the screen's, not part of the theme | Auto
+set: Scale | Auto (from Xft.dpi, 96 is 1×), 0.5×, 0.75×, 1×, 1.25×, √2×, 1.5×, 1.75×, 2×; the screen's, not part of the theme | Auto
 set: Colour temperature | 2500 K (warm) to 6500 K (neutral), for all screens, by hand; also a widget of [slynxbar > doc:slynxbar] | 6500 K
 
 Edge snapping, full screen, the frame rate limit: see [slynx-wm > doc:slynx-wm].

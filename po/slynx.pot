@@ -16785,6 +16785,14 @@ msgid "1×"
 msgstr ""
 
 #: apps/slynxsys/pages/screen.c:818
+msgid "0.5×"
+msgstr ""
+
+#: apps/slynxsys/pages/screen.c:818
+msgid "0.75×"
+msgstr ""
+
+#: apps/slynxsys/pages/screen.c:818
 msgid "1.25×"
 msgstr ""
 

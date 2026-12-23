@@ -10,6 +10,7 @@ The downloads, with the full lists, are on the
 - AIcoveSX: a persona with access to files looks at pictures in the allowed folders by itself, with a model with eyes. The chat shows what it looks at.
 - slynxnav: the whole menu in any order: programs, categories, slynxsys, Run… to Shut down, Show all, Nav settings… are one list in slynxsys → Programs → slynxnav (SCerovec). The menu's own rows can't be removed.
 - slynxnav: separators, right click → Add separator, also inside a category (random_guy).
+- Scale: 0.5×, 0.75×, for large monitors with few pixels per inch.
 
 ### Fixed
 
@@ -17,6 +18,7 @@ The downloads, with the full lists, are on the
 - slynxsys by keyboard: ↑ ↓ no longer stop after one step in the second column, → goes into it, ← back; areas with one have a ›. ↑ ↓ scroll a page, in every slynx program (emidevices).
 - slynxedit by keyboard: ↑ ↓ move in the folder, Enter opens. Before, every step opened a file (emidevices).
 - AIcoveSX: a picture in the chat no longer counts as hundreds of thousands of tokens when a tool (web search, files) is used in the same answer; the persona stopped using its tools too early.
+- Search fields: the magnifier no longer covers the text at a scale under 1×.
 
 ## 0.5.3
 

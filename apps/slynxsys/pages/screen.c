@@ -814,9 +814,9 @@ void screen_build(SysForm *f)
 
     form_heading(f, N_("Size"));
     /* √2: the A-paper ratio, for those who like it (lib/theme.c reads any factor) */
-    static const char *const SCALES[] = { "auto", "1", "1.25", "1.41421", "1.5", "1.75", "2" },
-                             *const SCALE_NAMES[] = { N_("Auto"), N_("1×"), N_("1.25×"), N_("√2×"), N_("1.5×"), N_("1.75×"), N_("2×") };
-    form_setting_dropdown(f, N_("Scale"), "display", "scale", SCALES, SCALE_NAMES, 7, "auto");   /* the screen's, not the theme's */
+    static const char *const SCALES[] = { "auto", "0.5", "0.75", "1", "1.25", "1.41421", "1.5", "1.75", "2" },
+                             *const SCALE_NAMES[] = { N_("Auto"), N_("0.5×"), N_("0.75×"), N_("1×"), N_("1.25×"), N_("√2×"), N_("1.5×"), N_("1.75×"), N_("2×") };
+    form_setting_dropdown(f, N_("Scale"), "display", "scale", SCALES, SCALE_NAMES, 9, "auto");   /* the screen's, not the theme's */
     form_text(f, N_("Auto takes the screen's Xft.dpi (96 = 1×)."));
 
     form_heading(f, N_("Colour temperature"));      /* saved at once: also on slynxbar, as a widget */
