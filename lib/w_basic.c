@@ -19,6 +19,7 @@ typedef struct {
     char *text;
     int style;
     int own;                /* its own colour (sx_label_color), not the theme's */
+    int even;               /* every digit as wide as the widest (sx_label_even_digits) */
     XftColor ink;
 } Label;
 
@@ -29,6 +30,38 @@ static XftFont *label_font(Label *l)
          : l->style == SX_LABEL_BOLD ? a->font_bold : a->font;
 }
 
+/* text with every digit in the room of the font's widest, centred in it: a clock stands still in a font whose 1 is
+ * narrower than its 8. Its width; drawn too when there is a canvas */
+static int even_text(SxApp *a, XftFont *f, const char *s, SxCanvas *c, const XftColor *col, int x, int y)
+{
+    int from = x, wide = 0;
+    for (char d[2] = "0"; d[0] <= '9'; d[0]++) {
+        int w = sx_text_width(a, f, d);
+        if (w > wide)
+            wide = w;
+    }
+    while (*s) {
+        char part[256];
+        int digit = *s >= '0' && *s <= '9';
+        size_t n = digit ? 1 : strcspn(s, "0123456789");
+        if (n >= sizeof part)
+            n = sizeof part - 1;
+        memcpy(part, s, n);
+        part[n] = 0;
+        int w = sx_text_width(a, f, part);
+        if (c)
+            sx_text(c, f, col, x + (digit ? (wide - w) / 2 : 0), y, part);
+        x += digit ? wide : w;
+        s += n;
+    }
+    return x - from;
+}
+
+int sx_text_even_width(SxApp *a, XftFont *f, const char *s)
+{
+    return even_text(a, f, s, NULL, NULL, 0, 0);
+}
+
 static void label_paint(SxWidget *w, SxCanvas *c)
 {
     Label *l = (Label *) w;
@@ -37,6 +70,10 @@ static void label_paint(SxWidget *w, SxCanvas *c)
                         : l->style == SX_LABEL_NORMAL || l->style == SX_LABEL_HEADING || l->style == SX_LABEL_BOLD ? &t->fg
                                                                                                          : &t->dim;
     XftFont *f = label_font(l);
+    if (l->even && even_text(w->win->app, f, l->text, NULL, NULL, 0, 0) <= w->w) {
+        even_text(w->win->app, f, l->text, c, col, w->x, w->y + (w->h - sx_font_height(f)) / 2);
+        return;
+    }
     char fit[1024];                     /* longer than its place: cut with "…", not over its neighbours */
     sx_text_fit(w->win->app, f, l->text, w->w > 0 ? w->w : 1 << 20, fit, sizeof fit);
     sx_text(c, f, col, w->x, w->y + (w->h - sx_font_height(f)) / 2, fit);
@@ -45,7 +82,8 @@ static void label_paint(SxWidget *w, SxCanvas *c)
 static void label_size(SxWidget *w, int *width, int *height)
 {
     Label *l = (Label *) w;
-    *width = sx_text_width(w->win->app, label_font(l), l->text);
+    *width = l->even ? sx_text_even_width(w->win->app, label_font(l), l->text)
+                     : sx_text_width(w->win->app, label_font(l), l->text);
     *height = sx_font_height(label_font(l));
 }
 
@@ -72,6 +110,12 @@ void sx_label_set(SxWidget *w, const char *text)
     Label *l = (Label *) w;
     free(l->text);
     l->text = strdup(text);
+    sx_widget_redraw(w);
+}
+
+void sx_label_even_digits(SxWidget *w, int on)
+{
+    ((Label *) w)->even = on;
     sx_widget_redraw(w);
 }
 

@@ -13,6 +13,7 @@ The downloads, with the full lists, are on the
 
 ### Fixed
 
+- slynxbar: the clock's digits stand still in a font whose digits aren't equally wide (SCerovec).
 - AIcoveSX: a picture in the chat no longer counts as hundreds of thousands of tokens when a tool (web search, files) is used in the same answer; the persona stopped using its tools too early.
 
 ## 0.5.3

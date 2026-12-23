@@ -3047,14 +3047,6 @@ static int clock_room(void)
     XftFont *f = bar_font();
     if (f == font && !strcmp(fmt, B.clock_fmt))
         return w;
-    char wd = '0';
-    int best = -1;
-    for (char d = '0'; d <= '9'; d++) {
-        char one[2] = { d, 0 };
-        int dw = sx_text_width(B.a, f, one);
-        if (dw > best)
-            best = dw, wd = d;
-    }
     w = 0;
     for (int m = 0; m < 12; m++)
         for (int day = 0; day < 7; day++)
@@ -3062,10 +3054,7 @@ static int clock_room(void)
                 struct tm t = { .tm_year = 126, .tm_mon = m, .tm_mday = 10, .tm_wday = day, .tm_hour = pm ? 22 : 10 };
                 char s[64];
                 strftime(s, sizeof s, B.clock_fmt, &t);
-                for (char *c = s; *c; c++)
-                    if (*c >= '0' && *c <= '9')
-                        *c = wd;
-                int tw = sx_text_width(B.a, f, s);
+                int tw = sx_text_even_width(B.a, f, s);
                 if (tw > w)
                     w = tw;
             }
@@ -3787,6 +3776,8 @@ int main(int argc, char **argv)
     read_pins();
     B.clock = sx_label_new(B.win, _("00:00"), standing() || bar_font() != B.a->font ? SX_LABEL_SMALL : SX_LABEL_NORMAL);
     B.clock2 = sx_label_new(B.win, "", SX_LABEL_SMALL);
+    sx_label_even_digits(B.clock, 1);
+    sx_label_even_digits(B.clock2, 1);
     B.clock_hit = cell_new(K_CLOCK, 0);   /* over the clock, made after it: clicks come to it */
     B.net = cell_new(K_NET, 0);
     B.snd = cell_new(K_SND, 0);
