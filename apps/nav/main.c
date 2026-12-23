@@ -8,8 +8,8 @@
  * file manager) and --window ID X Y [BAR EDGE] (that window's menu: Alt+Space, a right click on its
  * title bar, or on its button on a bar: then which bar and its edge, so it opens beside it).
  *
- * In it: your pinned programs, then the categories with the programs you use
- * (all of them with "Show all"); sorted in slynxsys ([layout] in nav.conf), exactly in that order, the desktop's own items (a terminal here, create a folder, a file),
+ * In it: slynxsys, your programs and categories, separators, the desktop's own items (a terminal here,
+ * create a folder, a file), all in the order sorted in slynxsys (nav.conf; every program with "Show all"),
  * lock / log out / restart / shut down (the last three ask first), and the settings. */
 #include "slynx.h"
 #include "nav.h"
@@ -368,42 +368,39 @@ static void on_slynxsys(SxMenu *m, int item, void *data)
     spawn_slynx("slynxsys", "");
 }
 
-static SxMenu *build(void);
+static void on_show_all(SxMenu *m, int item, void *data);
 
-/* one of the menu's bottom rows (nav.h: Tools, then Session); a session action this machine can't
- * do, or switched off in nav.conf, isn't added */
-static void add_bottom(SxMenu *m, int b)
+/* a separator, once something comes after it */
+static void gap(SxMenu *m, int *sep)
 {
-    switch (b) {
-    case BOTTOM_RUN: sx_menu_add(m, _("Run…"), on_run, NULL); return;
-    case BOTTOM_TERMINAL: sx_menu_add(m, _("Open terminal here"), on_terminal, NULL); return;
-    case BOTTOM_FOLDER: sx_menu_add(m, _("Create folder…"), on_make, (void *) MAKE_FOLDER); return;
-    case BOTTOM_FILE: sx_menu_add(m, _("Create file…"), on_make, (void *) MAKE_FILE); return;
+    if (*sep)
+        sx_menu_add_separator(m);
+    *sep = 0;
+}
+
+/* one of the menu's own rows (nav.h); a session action this machine can't do, or switched off in
+ * nav.conf, isn't added */
+static void add_key(SxMenu *m, int k, int *sep)
+{
+    int act = k - NAV_SESSION, is_act = act >= 0 && act < N_ACTIONS;
+    char *cmd = is_act && CONF.show[act] ? session_command(act) : NULL;
+    if (is_act && !cmd)
+        return;
+    gap(m, sep);
+    switch (k) {
+    case NAV_RUN: sx_menu_add(m, _("Run…"), on_run, NULL); break;
+    case NAV_TERMINAL: sx_menu_add(m, _("Open terminal here"), on_terminal, NULL); break;
+    case NAV_FOLDER: sx_menu_add(m, _("Create folder…"), on_make, (void *) MAKE_FOLDER); break;
+    case NAV_FILE: sx_menu_add(m, _("Create file…"), on_make, (void *) MAKE_FILE); break;
+    case NAV_SLYNXSYS: sx_menu_add(m, _("slynxsys"), on_slynxsys, NULL); break;
+    case NAV_SHOW_ALL: sx_menu_add_check(m, _("Show all"), SHOW_ALL, on_show_all, NULL); break;
+    case NAV_SETTINGS: sx_menu_add(m, _("Nav settings…"), on_settings, NULL); break;
+    default: sx_menu_add(m, _(ACTION_LABEL[act]), on_action, (void *) (long) act);
     }
-    int act = b - BOTTOM_SESSION;
-    char *cmd = act >= 0 && act < N_ACTIONS && CONF.show[act] ? session_command(act) : NULL;
-    if (cmd)
-        sx_menu_add(m, _(ACTION_LABEL[act]), on_action, (void *) (long) act);
     free(cmd);
 }
 
-/* the bottom's rows at this depth from *at on, into m: a category is a flyout with its own */
-static void bottom_rows(SxMenu *m, int *at, int depth)
-{
-    while (*at < CONF.n_bottom && CONF.bottom[*at].depth == depth) {
-        const NavRow *r = &CONF.bottom[(*at)++];
-        if (r->key >= 0) {
-            add_bottom(m, r->key);
-            continue;
-        }
-        SxMenu *sub = sx_menu_new(A);
-        bottom_rows(sub, at, depth + 1);
-        if (sx_menu_count(sub))
-            add_cat(m, r->name, sub);
-        else
-            sx_menu_free(sub);
-    }
-}
+static SxMenu *build(void);
 
 static void on_show_all(SxMenu *m, int item, void *data)
 {
@@ -420,235 +417,119 @@ static SxProgram *app_by_id(const char *id)
     return NULL;
 }
 
-static int in_layout(const char *id)
+static int in_menu(const char *id)
 {
-    for (int i = 0; i < CONF.n_top; i++)
-        if (!strcmp(CONF.top[i], id))
+    for (int i = 0; i < CONF.n_rows; i++)
+        if (CONF.rows[i].kind == ROW_APP && !strcmp(CONF.rows[i].id, id))
             return 1;
-    for (int k = 0; k < CONF.n_cats; k++)
-        for (int i = 0; i < CONF.cats[k].n; i++)
-            if (!strcmp(CONF.cats[k].ids[i], id))
-                return 1;
     return 0;
 }
 
-/* a category inside another: written there as [its name] ('[' can't be in a name), with a line of its own */
-static const char *sub_name(const char *id, char *out, size_t n)
+/* Show all: the programs that aren't in the menu, of one category (SX_CATEGORIES) */
+static void add_others(SxMenu *m, const char *cat)
 {
-    size_t l = strlen(id);
-    if (l < 3 || id[0] != '[' || id[l - 1] != ']' || l - 2 >= n)
-        return NULL;
-    memcpy(out, id + 1, l - 2);
-    out[l - 2] = 0;
-    return out;
+    for (int i = 0; SHOW_ALL && i < N_APPS; i++)
+        if (!strcmp(SX_CATEGORIES[APPS[i]->cat], cat) && !in_menu(APPS[i]->id))
+            add_app(m, APPS[i]);
 }
 
-static int cat_index(const char *name)
+/* what isn't in your menu: with Show all the other programs whose category isn't one of yours; without, when
+ * there is no program at all, the way to the settings */
+static void add_rest(SxMenu *m, int *sep)
 {
-    for (int k = 0; k < CONF.n_cats; k++)
-        if (!strcmp(CONF.cats[k].name, name))
-            return k;
-    return -1;
-}
-
-static int is_inside(int k)                     /* listed in another category: a flyout in its flyout */
-{
-    char nm[256];
-    for (int j = 0; j < CONF.n_cats; j++)
-        for (int i = 0; j != k && i < CONF.cats[j].n; i++)
-            if (sub_name(CONF.cats[j].ids[i], nm, sizeof nm) && !strcmp(nm, CONF.cats[k].name))
-                return 1;
-    return 0;
-}
-
-/* a subcategory's own categories, however deep: none is shown, their programs go into it (into) */
-static void flatten(int j, int into, int *home)
-{
-    char nm[256];
-    for (int i = 0; i < CONF.cats[j].n; i++)
-        if (sub_name(CONF.cats[j].ids[i], nm, sizeof nm)) {
-            int m = cat_index(nm);
-            if (m >= 0 && home[m] == -2) {
-                home[m] = into;
-                flatten(m, into, home);
-            }
-        }
-}
-
-/* where each category goes: -1 the top level, else the one it's in. Two levels, never more: a
- * category at the top, a subcategory in it; one deeper (written by hand) isn't shown, its programs
- * go into the subcategory above. One in a circle comes to the top, nothing is lost */
-static void cat_homes(int *home)
-{
-    char nm[256];
-    for (int k = 0; k < CONF.n_cats; k++)
-        home[k] = is_inside(k) ? -2 : -1;
-    for (int k = 0; k < CONF.n_cats; k++)
-        for (int i = 0; home[k] == -1 && !is_inside(k) && i < CONF.cats[k].n; i++)
-            if (sub_name(CONF.cats[k].ids[i], nm, sizeof nm)) {
-                int j = cat_index(nm);
-                if (j >= 0 && home[j] == -2) {
-                    home[j] = k;
-                    flatten(j, j, home);
-                }
-            }
-    for (int k = 0; k < CONF.n_cats; k++)
-        if (home[k] == -2)
-            home[k] = -1;
-}
-
-/* a category's programs, in your order (Show all: the rest of its name too) */
-static void cat_programs(SxMenu *sub, int k)
-{
-    for (int i = 0; i < CONF.cats[k].n; i++) {
-        SxProgram *a = app_by_id(CONF.cats[k].ids[i]);
-        if (a)
-            add_app(sub, a);
-    }
-    if (SHOW_ALL)
-        for (int i = 0; i < N_APPS; i++)
-            if (!in_layout(APPS[i]->id) && !strcmp(SX_CATEGORIES[APPS[i]->cat], CONF.cats[k].name))
-                add_app(sub, APPS[i]);
-}
-
-/* a category's flyout: at the top level its programs and subcategories in your order; a subcategory's
- * its programs, then those of the ones deeper than it */
-static SxMenu *cat_menu(int k, const int *home, int top)
-{
-    SxMenu *sub = sx_menu_new(A);
-    char nm[256];
-    if (!top) {
-        cat_programs(sub, k);
-        for (int m = 0; m < CONF.n_cats; m++)
-            if (home[m] == k)
-                cat_programs(sub, m);
-        return sub;
-    }
-    for (int i = 0; i < CONF.cats[k].n; i++) {
-        if (sub_name(CONF.cats[k].ids[i], nm, sizeof nm)) {
-            int j = cat_index(nm);
-            if (j < 0 || home[j] != k)
-                continue;
-            SxMenu *inner = cat_menu(j, home, 0);
-            if (sx_menu_count(inner))
-                add_cat(sub, nm, inner);
-            else
-                sx_menu_free(inner);
+    int any = 0;
+    for (int i = 0; i < CONF.n_rows && !any; i++)
+        any = CONF.rows[i].kind == ROW_APP && app_by_id(CONF.rows[i].id);
+    for (int c = 0; SHOW_ALL && c < SX_N_CATEGORIES; c++) {
+        int yours = 0;
+        for (int i = 0; i < CONF.n_rows; i++)
+            yours |= CONF.rows[i].kind == ROW_CAT && !strcmp(CONF.rows[i].id, SX_CATEGORIES[c]);
+        if (yours)
             continue;
-        }
-        SxProgram *a = app_by_id(CONF.cats[k].ids[i]);
-        if (a)
-            add_app(sub, a);
-    }
-    if (SHOW_ALL)
-        for (int i = 0; i < N_APPS; i++)
-            if (!in_layout(APPS[i]->id) && !strcmp(SX_CATEGORIES[APPS[i]->cat], CONF.cats[k].name))
-                add_app(sub, APPS[i]);
-    return sub;
-}
-
-/* the menu as you sorted it in slynxsys ([layout]): your programs on top, then your categories in
- * your order, each with its programs (and its own categories, one level) in your order. Show all
- * adds the rest, each in the category its .desktop file names (one of yours with that name, else a
- * new one at the end). */
-static void build_layout(SxMenu *root)
-{
-    for (int i = 0; i < CONF.n_top; i++) {
-        SxProgram *a = app_by_id(CONF.top[i]);
-        if (a)
-            add_app(root, a);
-    }
-    sx_menu_add_separator(root);
-    int any = 0, *home = calloc((size_t) CONF.n_cats + 1, sizeof *home);
-    if (home)
-        cat_homes(home);
-    for (int k = 0; home && k < CONF.n_cats; k++) {
-        if (home[k] >= 0)
-            continue;
-        SxMenu *sub = cat_menu(k, home, 1);
+        SxMenu *sub = sx_menu_new(A);
+        add_others(sub, SX_CATEGORIES[c]);
         if (sx_menu_count(sub)) {
-            add_cat(root, CONF.cats[k].name, sub);
+            gap(m, sep);
+            add_cat(m, SX_CATEGORIES[c], sub);
             any = 1;
         } else {
             sx_menu_free(sub);
         }
     }
-    free(home);
-    if (SHOW_ALL)                       /* the rest whose category isn't one of yours */
-        for (int c = 0; c < SX_N_CATEGORIES; c++) {
-            int yours = 0;
-            for (int k = 0; k < CONF.n_cats; k++)
-                yours |= !strcmp(CONF.cats[k].name, SX_CATEGORIES[c]);
-            if (yours)
-                continue;
+    if (!any) {
+        gap(m, sep);
+        sx_menu_add(m, _("Empty: Nav settings…"), on_settings, NULL);
+    }
+}
+
+/* the row add_rest comes after: your last category with programs, else your last program on its own, else
+ * the first separator; -1 the end */
+static int rest_row(void)
+{
+    int cat = -1, app = -1, sep = -1, top = -1;
+    for (int i = 0; i < CONF.n_rows; i++) {
+        const NavRow *r = &CONF.rows[i];
+        if (r->depth == 0)
+            top = i;
+        if (r->kind == ROW_APP && r->depth)
+            cat = top;
+        else if (r->kind == ROW_APP)
+            app = i;
+        else if (r->kind == ROW_SEP && !r->depth && sep < 0)
+            sep = i;
+    }
+    return cat >= 0 ? cat : app >= 0 ? app : sep;
+}
+
+/* the rows at this depth from *at on, into m: a category is a flyout with its own (not shown when nothing in it
+ * is there on this machine) */
+static void add_rows(SxMenu *m, int *at, int depth, int rest)
+{
+    int sep = 0;
+    while (*at < CONF.n_rows && CONF.rows[*at].depth == depth) {
+        int i = (*at)++;
+        const NavRow *r = &CONF.rows[i];
+        if (r->kind == ROW_SEP) {
+            sep = 1;
+        } else if (r->kind == ROW_KEY) {
+            add_key(m, r->key, &sep);
+        } else if (r->kind == ROW_APP) {
+            SxProgram *a = app_by_id(r->id);
+            if (a) {
+                gap(m, &sep);
+                add_app(m, a);
+            }
+        } else {
             SxMenu *sub = sx_menu_new(A);
-            for (int i = 0; i < N_APPS; i++)
-                if (APPS[i]->cat == c && !in_layout(APPS[i]->id))
-                    add_app(sub, APPS[i]);
+            add_rows(sub, at, depth + 1, -1);
+            add_others(sub, r->id);
             if (sx_menu_count(sub)) {
-                add_cat(root, SX_CATEGORIES[c], sub);
-                any = 1;
+                gap(m, &sep);
+                add_cat(m, r->id, sub);
             } else {
                 sx_menu_free(sub);
             }
         }
-    if (!any && !CONF.n_top)
-        sx_menu_add(root, _("Empty: Nav settings…"), on_settings, NULL);
+        if (i == rest && r->kind == ROW_CAT) {
+            add_rest(m, &sep);
+        } else if (i == rest) {                 /* not beside a category: between separators */
+            sep = 1;
+            add_rest(m, &sep);
+            sep = 1;
+        }
+    }
 }
 
+/* the menu as sorted in slynxsys → slynxnav (conf_rows) */
 static SxMenu *build(void)
 {
     SxMenu *root = sx_menu_new(A);
-    sx_menu_add(root, _("slynxsys"), on_slynxsys, NULL);
-    sx_menu_add_separator(root);
-    if (CONF.has_layout) {
-        build_layout(root);
-        goto rest;
+    int at = 0, rest = rest_row();
+    add_rows(root, &at, 0, rest);
+    if (rest < 0) {
+        int sep = 1;
+        add_rest(root, &sep);
     }
-    /* pinned, in your order */
-    for (int p = 0; p < CONF.n_pinned; p++)
-        for (int i = 0; i < N_APPS; i++)
-            if (!strcmp(APPS[i]->id, CONF.pinned[p]) && conf_is_shown(&CONF, APPS[i]->id))
-                add_app(root, APPS[i]);
-    sx_menu_add_separator(root);
-    /* the categories that have something in them: the usual ones, then yours, Other last */
-    const char *names[256];
-    int n_names = 0;
-    for (int c = 0; c < SX_N_CATEGORIES - 1; c++)
-        names[n_names++] = SX_CATEGORIES[c];
-    for (int i = 0; i < CONF.n_cat && n_names < 255; i++) {
-        int known = 0;
-        for (int k = 0; k < n_names; k++)
-            known |= !strcmp(names[k], CONF.cat_name[i]);
-        if (!known && strcmp(CONF.cat_name[i], SX_CATEGORIES[SX_N_CATEGORIES - 1]))
-            names[n_names++] = CONF.cat_name[i];
-    }
-    names[n_names++] = SX_CATEGORIES[SX_N_CATEGORIES - 1];
-    int any = 0;
-    for (int c = 0; c < n_names; c++) {
-        SxMenu *sub = sx_menu_new(A);
-        for (int i = 0; i < N_APPS; i++)
-            if (!strcmp(conf_category(&CONF, APPS[i]), names[c]) &&
-                (SHOW_ALL || conf_is_shown(&CONF, APPS[i]->id)))
-                add_app(sub, APPS[i]);
-        if (sx_menu_count(sub)) {
-            add_cat(root, names[c], sub);
-            any = 1;
-        } else {
-            sx_menu_free(sub);
-        }
-    }
-    if (!any)
-        sx_menu_add(root, _("Empty: Nav settings…"), on_settings, NULL);
-rest:
-    /* the bottom, as sorted in slynxsys → slynxnav: rows and categories (a category whose rows are
-     * all out, or can't be done here, isn't shown) */
-    sx_menu_add_separator(root);
-    int at = 0;
-    bottom_rows(root, &at, 0);
-    sx_menu_add_separator(root);
-    sx_menu_add_check(root, _("Show all"), SHOW_ALL, on_show_all, NULL);
-    sx_menu_add(root, _("Nav settings…"), on_settings, NULL);
     return root;
 }
 
@@ -1116,6 +997,7 @@ int main(int argc, char **argv)
         return 1;
     conf_load(&CONF);
     APPS = sx_programs_load(&N_APPS);
+    conf_rows(&CONF, APPS, N_APPS);
     SxMenu *m = build();
     Window r, ch;
     int wx, wy;

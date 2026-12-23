@@ -910,7 +910,12 @@ int sx_tree_add_item(SxWidget *w, int group, const char *label, void *data);   /
 int sx_tree_insert_group(SxWidget *w, int after, const char *label, void *data);  /* after -1: at the end; kept while empty */
 /* three levels (slynxsys → slynxbar): fixed sections, in them items and groups (drawers), in a group
  * its items; a group never goes into another */
-void sx_tree_nested(SxWidget *w, int on);              /* groups in groups, one level (Your menu) */
+void sx_tree_nested(SxWidget *w, int on);              /* groups in groups, one level; any order at the top (Your menu) */
+int sx_tree_add_rule(SxWidget *w, int group);           /* a separator at the end of group; -1: of all; its row */
+int sx_tree_insert_rule(SxWidget *w, int after);        /* under that row, a group's under all of it; -1: at the end */
+int sx_tree_is_rule(SxWidget *w, int row);
+void sx_tree_set_keep(SxWidget *w, int row, int on);    /* an item never taken out; its group taken out: it stays there */
+int sx_tree_is_kept(SxWidget *w, int row);
 /* a group at the end of top group `group`: folded, or open and kept while empty; its row */
 int sx_tree_add_subgroup(SxWidget *w, int group, const char *label, void *data, int keep_empty);
 void sx_tree_sections(SxWidget *w, int on);
@@ -920,7 +925,7 @@ int sx_tree_is_fixed(SxWidget *w, int row);             /* a section */
 /* rows always there, above and below (dimmed, a lock; never moved); NULL: none */
 void sx_tree_set_fixed(SxWidget *w, const char *top, const char *bottom);
 void sx_tree_remove(SxWidget *w, int row);              /* a group with its items; an emptied group goes */
-int sx_tree_marked_count(SxWidget *w);                  /* Ctrl / Shift + click marked */
+int sx_tree_marked_count(SxWidget *w);                  /* Ctrl / Shift + click marked, without kept ones */
 int sx_tree_remove_marked(SxWidget *w, int row);        /* all marked out (none: row); how many programs went */
 void sx_tree_clear(SxWidget *w);
 int sx_tree_count(SxWidget *w);
@@ -944,7 +949,6 @@ int sx_tree_drop_move(SxWidget *w, int row, int wx, int wy);   /* an item alread
 /* locked: no Delete, groups stay (empty too) and stay put, an item goes only into its home group
  * (the group's data) or out on its own (slynxsys → slynxnav: Tools and Session) */
 void sx_tree_locked(SxWidget *w, int on);
-void sx_tree_keep_items(SxWidget *w, int on);   /* no item taken out; a group taken out lets its items out */
 void sx_tree_set_home(SxWidget *w, int row, void *group_data);
 
 /* sidebar: pages to pick, under headings that can't be picked (w_sidebar.c); on_change: picked */

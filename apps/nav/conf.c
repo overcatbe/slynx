@@ -5,11 +5,7 @@
  *   [menu]
  *   shown=firefox.desktop;millerx.desktop;
  *   pinned=millerx.desktop;
- *   bottom=lock;[Tools];[Session];  (the menu's bottom, under a line, in order: rows, "[a category]";
- *   bottom-category=Tools;run;terminal;folder;file;      then each category: its name, then the same,
- *   bottom-category=Session;suspend;[Power];logout;      one inside another one level deep;
- *   bottom-category=Power;reboot;poweroff;hibernate;     a row named nowhere: on its own at the end.
- *                                                        Older: loose= / tools= / session=)
+ *                                   (both for a slynxnav before [layout] menu=, or a file from one)
  *   [session]
  *   lock=auto
  *   show_lock=true
@@ -20,10 +16,15 @@
  *   [category-icons]                (a category's own icon, chosen in slynxsys: a slynx icon's name)
  *   Mail=folder-documents
  *
- *   [layout]                        (the menu as sorted in slynxsys; when there, it's the menu)
- *   top=millerx.desktop;slynxterm.desktop;
- *   category=Games;steam.desktop;net.lutris.Lutris.desktop;
- *   category=Internet;firefox.desktop;
+ *   [layout]                        (the menu as sorted in slynxsys, in order: a program, "-" a separator,
+ *   menu=@slynxsys;-;slynxterm.desktop;[Games];-;@run;[Session];      "@run" one of its own rows (NAV_KEY),
+ *   category=Games;steam.desktop;[Emulators];                         "[Games]" a category, its line below;
+ *   category=Emulators;retroarch.desktop;                             one inside another one level deep.
+ *   category=Session;@lock;@logout;@poweroff;                         An own row named nowhere: at the end)
+ *   top=slynxterm.desktop;          (the programs on their own again, for an older slynxnav)
+ *
+ * Older files: [layout] without menu=, its top= on top, then the categories; under them the bottom, [menu]
+ * bottom= / bottom-category= (own rows without the @), before that loose= / tools= / session=.
  *
  * Without the file: every program shown, the session actions on. */
 #include "nav.h"
@@ -77,11 +78,12 @@ static char **split(const char *v, int *n)
 
 static const char *ACTION_KEYS[N_ACTIONS] = { "lock", "suspend", "hibernate", "logout", "reboot", "poweroff" };
 
-const char *const NAV_BOTTOM_KEY[N_BOTTOM] = { "run", "terminal", "folder", "file", "lock", "suspend",
-                                                 "hibernate", "logout", "reboot", "poweroff" };
-const char *const NAV_BOTTOM_LABEL[N_BOTTOM] = { N_("Run…"), N_("Open terminal here"), N_("Create folder…"),
-                                                   N_("Create file…"), N_("Lock screen"), N_("Suspend"),
-                                                   N_("Hibernate"), N_("Log out"), N_("Restart"), N_("Shut down") };
+const char *const NAV_KEY[N_NAV_KEYS] = { "run", "terminal", "folder", "file", "lock", "suspend",
+                                            "hibernate", "logout", "reboot", "poweroff", "slynxsys", "showall", "settings" };
+const char *const NAV_LABEL[N_NAV_KEYS] = { N_("Run…"), N_("Open terminal here"), N_("Create folder…"),
+                                              N_("Create file…"), N_("Lock screen"), N_("Suspend"),
+                                              N_("Hibernate"), N_("Log out"), N_("Restart"), N_("Shut down"),
+                                              N_("slynxsys"), N_("Show all"), N_("Nav settings…") };
 
 static void free_strings(char **v, int n)
 {
@@ -90,59 +92,32 @@ static void free_strings(char **v, int n)
     free(v);
 }
 
-/* ---- the menu's bottom: what nav.conf says, as rows (NavRow) ---- */
-static int bottom_key(const char *s)
+/* ---- the menu's lists ---- */
+static int nav_key(const char *s)
 {
-    for (int b = 0; b < N_BOTTOM; b++)
-        if (!strcmp(s, NAV_BOTTOM_KEY[b]))
-            return b;
+    for (int k = 0; k < N_NAV_KEYS; k++)
+        if (!strcmp(s, NAV_KEY[k]))
+            return k;
     return -1;
 }
 
-static int bottom_cat(const NavCat *g, int ng, const char *s)     /* "[Tools]": its index, -1 */
+static int cat_named(const NavCat *g, int ng, const char *name, size_t l)
 {
-    size_t l = strlen(s);
-    if (l < 3 || s[0] != '[' || s[l - 1] != ']')
-        return -1;
     for (int j = 0; j < ng; j++)
-        if (strlen(g[j].name) == l - 2 && !strncmp(g[j].name, s + 1, l - 2))
+        if (strlen(g[j].name) == l && !strncmp(g[j].name, name, l))
             return j;
     return -1;
 }
 
-static void bottom_row(Conf *c, int depth, int key, const char *name)
+static int is_ref(const char *s)                /* "[Games]": a category */
 {
-    NavRow *t = realloc(c->bottom, (size_t) (c->n_bottom + 1) * sizeof *t);
-    if (!t)
-        return;
-    c->bottom = t;
-    t[c->n_bottom].depth = depth;
-    t[c->n_bottom].key = key;
-    t[c->n_bottom].name = name ? strdup(name) : NULL;
-    c->n_bottom++;
+    size_t l = strlen(s);
+    return l > 2 && s[0] == '[' && s[l - 1] == ']';
 }
 
-/* a list at depth: each row once; a category the first time it's named, two levels at most (one deeper: its rows
- * go into the one above) */
-static void bottom_emit(Conf *c, const NavCat *g, int ng, char **v, int n, int depth, int *seen, int *used)
+static int cat_ref(const NavCat *g, int ng, const char *s)     /* "[Games]": its index, -1 */
 {
-    for (int i = 0; i < n; i++) {
-        int k = bottom_key(v[i]), j;
-        if (k >= 0) {
-            if (!seen[k]) {
-                seen[k] = 1;
-                bottom_row(c, depth, k, NULL);
-            }
-        } else if ((j = bottom_cat(g, ng, v[i])) >= 0 && !used[j]) {
-            used[j] = 1;
-            if (depth < 2) {
-                bottom_row(c, depth, -1, g[j].name);
-                bottom_emit(c, g, ng, g[j].ids, g[j].n, depth + 1, seen, used);
-            } else {
-                bottom_emit(c, g, ng, g[j].ids, g[j].n, depth, seen, used);
-            }
-        }
-    }
+    return is_ref(s) ? cat_named(g, ng, s + 1, strlen(s) - 2) : -1;
 }
 
 static void list_add(char ***v, int *n, const char *s)
@@ -155,74 +130,225 @@ static void list_add(char ***v, int *n, const char *s)
     t[*n] = NULL;
 }
 
-/* the rows from top (bottom=) and the categories (bottom-category=); without bottom=, the older way: loose, then
- * Tools and Session, each with its own rows and those named nowhere */
-static void bottom_make(Conf *c, char **top, int n_top, NavCat *g, int ng, char **const old[3], const int n_old[3])
+static void sep_add(char ***v, int *n)          /* never two in a row */
 {
-    /* the older way, or nothing said: the rows on their own (loose=), then Tools and Session */
+    if (!*n || strcmp((*v)[*n - 1], "-"))
+        list_add(v, n, "-");
+}
+
+static void ref_add(char ***v, int *n, const char *name)
+{
+    char ref[1100];
+    snprintf(ref, sizeof ref, "[%s]", name);
+    list_add(v, n, ref);
+}
+
+/* a new category with this name, or "name 2" when there is one: its index, -1 */
+static int cat_new(Conf *c, const char *name)
+{
+    char nm[1060];
+    snprintf(nm, sizeof nm, "%s", name);
+    for (int k = 2; cat_named(c->cats, c->n_cats, nm, strlen(nm)) >= 0; k++)
+        snprintf(nm, sizeof nm, "%s %d", name, k);
+    NavCat *t = realloc(c->cats, (size_t) (c->n_cats + 1) * sizeof *t);
+    if (!t)
+        return -1;
+    c->cats = t;
+    t[c->n_cats] = (NavCat) { strdup(nm), NULL, 0 };
+    return c->n_cats++;
+}
+
+/* an older file's bottom, onto the end of c->menu: its list (top) and categories (g); without bottom=, the way
+ * before: loose, then Tools and Session, each with its own rows and those named nowhere. A category there may have
+ * the name of one of the programs': it gets another, with the same icon */
+static void old_bottom(Conf *c, char **top, int n_top, NavCat *g, int ng, char **const old[3], const int n_old[3])
+{
     if (old[0] || old[1] || old[2] || n_top + ng == 0) {
-        for (int j = 0; j < ng; j++) {
-            free(g[j].name);
-            free_strings(g[j].ids, g[j].n);
-        }
-        for (int i = 0; i < n_top; i++)
-            free(top[i]);
-        n_top = ng = 0;
         for (int i = 0; old[0] && i < n_old[0]; i++)
             list_add(&top, &n_top, old[0][i]);
-        NavCat *t = realloc(g, 2 * sizeof *g);
+        NavCat *t = realloc(g, (size_t) (ng + 2) * sizeof *g);
         if (t) {
             g = t;
-            for (int k = 0; k < 2; k++) {   /* Tools: Run … Create file; Session: Lock screen … Shut down */
-                char ref[80];
-                g[k].name = strdup(k ? _("Session") : _("Tools"));
-                g[k].ids = NULL;
-                g[k].n = 0;
+            for (int k = 0; k < 2; k++, ng++) { /* Tools: Run … Create file; Session: Lock screen … Shut down */
+                g[ng] = (NavCat) { strdup(k ? _("Session") : _("Tools")), NULL, 0 };
                 for (int i = 0; old[k + 1] && i < n_old[k + 1]; i++)
-                    list_add(&g[k].ids, &g[k].n, old[k + 1][i]);
-                for (int b = k ? BOTTOM_SESSION : 0; b < (k ? N_BOTTOM : BOTTOM_SESSION); b++) {
-                    int there = 0;          /* named nowhere: into its own, at the end (as before) */
+                    list_add(&g[ng].ids, &g[ng].n, old[k + 1][i]);
+                for (int b = k ? NAV_SESSION : 0; b < (k ? NAV_SLYNXSYS : NAV_SESSION); b++) {
+                    int there = 0;              /* named nowhere: into its own, at the end */
                     for (int l = 0; l < 3; l++)
                         for (int i = 0; old[l] && i < n_old[l]; i++)
-                            there |= !strcmp(old[l][i], NAV_BOTTOM_KEY[b]);
+                            there |= !strcmp(old[l][i], NAV_KEY[b]);
                     if (!there)
-                        list_add(&g[k].ids, &g[k].n, NAV_BOTTOM_KEY[b]);
+                        list_add(&g[ng].ids, &g[ng].n, NAV_KEY[b]);
                 }
-                snprintf(ref, sizeof ref, "[%s]", g[k].name);
-                list_add(&top, &n_top, ref);
+                ref_add(&top, &n_top, g[ng].name);
             }
-            ng = 2;
         }
     }
-    int seen[N_BOTTOM] = { 0 }, *used = calloc((size_t) ng + 1, sizeof *used);
-    bottom_emit(c, g, ng, top, n_top, 0, seen, used);
-    for (int j = 0; used && j < ng; j++)        /* a category named nowhere: on its own at the end */
-        if (!used[j]) {
-            char ref[80];
-            snprintf(ref, sizeof ref, "[%s]", g[j].name);
-            char *one[] = { ref };
-            bottom_emit(c, g, ng, one, 1, 0, seen, used);
+    int *to = calloc((size_t) ng + 1, sizeof *to);      /* its categories among all */
+    for (int j = 0; to && j < ng; j++) {
+        to[j] = cat_new(c, g[j].name);
+        const char *icon = conf_cat_icon(c, g[j].name);
+        if (to[j] >= 0 && icon && strcmp(c->cats[to[j]].name, g[j].name)) {
+            char keep[256];
+            snprintf(keep, sizeof keep, "%s", icon);
+            conf_set_cat_icon(c, c->cats[to[j]].name, keep);
         }
-    for (int b = 0; b < N_BOTTOM; b++)          /* a row named nowhere (a new one): on its own */
-        if (!seen[b])
-            bottom_row(c, 0, b, NULL);
-    for (int i = c->n_bottom - 1; i >= 0; i--)  /* an empty category isn't one (from the end: inner first) */
-        if (c->bottom[i].key < 0 && (i + 1 == c->n_bottom || c->bottom[i + 1].depth <= c->bottom[i].depth)) {
-            free(c->bottom[i].name);
-            memmove(&c->bottom[i], &c->bottom[i + 1], (size_t) (c->n_bottom - i - 1) * sizeof *c->bottom);
-            c->n_bottom--;
+    }
+    for (int j = -1; to && j < ng; j++) {       /* -1: the list itself */
+        char **v = j < 0 ? top : g[j].ids;
+        int n = j < 0 ? n_top : g[j].n;
+        for (int i = 0; i < n; i++) {
+            char ***out = j < 0 ? &c->menu : &c->cats[to[j]].ids;
+            int *n_out = j < 0 ? &c->n_menu : &c->cats[to[j]].n, r = cat_ref(g, ng, v[i]);
+            if (j >= 0 && to[j] < 0)
+                break;
+            if (r >= 0 && to[r] >= 0) {
+                ref_add(out, n_out, c->cats[to[r]].name);
+            } else if (nav_key(v[i]) >= 0) {
+                char key[40];
+                snprintf(key, sizeof key, "@%s", v[i]);
+                list_add(out, n_out, key);
+            }
         }
-    free(used);
-    for (int i = 0; i < n_top; i++)
-        free(top[i]);
-    free(top);
+    }
+    free(to);
+    free_strings(top, n_top);
     for (int j = 0; j < ng; j++) {
         free(g[j].name);
-        for (int i = 0; i < g[j].n; i++)
-            free(g[j].ids[i]);
-        free(g[j].ids);
+        free_strings(g[j].ids, g[j].n);
     }
     free(g);
+}
+
+/* ---- the menu, row by row ---- */
+void conf_row_add(Conf *c, int depth, int kind, int key, const char *id)
+{
+    NavRow *t = realloc(c->rows, (size_t) (c->n_rows + 1) * sizeof *t);
+    if (!t)
+        return;
+    c->rows = t;
+    t[c->n_rows++] = (NavRow) { depth, kind, key, id ? strdup(id) : NULL };
+}
+
+void conf_rows_free(Conf *c)
+{
+    for (int i = 0; i < c->n_rows; i++)
+        free(c->rows[i].id);
+    free(c->rows);
+    c->rows = NULL;
+    c->n_rows = 0;
+}
+
+/* a list at depth: each own row once, a category the first time it's named. Two levels, never more: one deeper
+ * (written by hand) isn't shown, what is in it goes into the one above */
+static void rows_emit(Conf *c, char **v, int n, int depth, int *seen, int *used)
+{
+    for (int i = 0; i < n; i++) {
+        int k = v[i][0] == '@' ? nav_key(v[i] + 1) : -1, j = cat_ref(c->cats, c->n_cats, v[i]);
+        size_t l = strlen(v[i]);
+        if (!strcmp(v[i], "-")) {
+            conf_row_add(c, depth, ROW_SEP, 0, NULL);
+        } else if (k >= 0) {
+            if (!seen[k])
+                conf_row_add(c, depth, ROW_KEY, k, NULL);
+            seen[k] = 1;
+        } else if (j >= 0) {
+            if (used[j])
+                continue;
+            used[j] = 1;
+            if (depth < 2)
+                conf_row_add(c, depth, ROW_CAT, 0, c->cats[j].name);
+            rows_emit(c, c->cats[j].ids, c->cats[j].n, depth < 2 ? depth + 1 : depth, seen, used);
+        } else if (!is_ref(v[i]) && (v[i][0] != '@' || (l > 8 && !strcmp(v[i] + l - 8, ".desktop")))) {
+            conf_row_add(c, depth, ROW_APP, 0, v[i]);
+        }
+    }
+}
+
+static int row_full(const Conf *c, int i)       /* a category with something other than categories in it */
+{
+    for (int j = i + 1; j < c->n_rows && c->rows[j].depth > c->rows[i].depth; j++)
+        if (c->rows[j].kind != ROW_CAT)
+            return 1;
+    return 0;
+}
+
+/* a file from before [layout] (or none): pinned on top, then the categories (the usual ones, yours, Other last),
+ * each with the programs shown in it; what c->menu has (the bottom) under them */
+static void unsorted_menu(Conf *c, SxProgram **apps, int n)
+{
+    char **v = NULL, **was = c->menu;
+    int nv = 0, n_was = c->n_menu, n_names = 0;
+    const char *names[256];
+    list_add(&v, &nv, "@slynxsys");
+    sep_add(&v, &nv);
+    for (int p = 0; p < c->n_pinned; p++)
+        if (conf_is_shown(c, c->pinned[p]))
+            list_add(&v, &nv, c->pinned[p]);
+    sep_add(&v, &nv);
+    for (int k = 0; k < SX_N_CATEGORIES - 1; k++)
+        names[n_names++] = SX_CATEGORIES[k];
+    for (int i = 0; i < c->n_cat && n_names < 255; i++) {
+        int dup = !strcmp(c->cat_name[i], SX_CATEGORIES[SX_N_CATEGORIES - 1]);
+        for (int k = 0; k < n_names; k++)
+            dup |= !strcmp(names[k], c->cat_name[i]);
+        if (!dup)
+            names[n_names++] = c->cat_name[i];
+    }
+    names[n_names++] = SX_CATEGORIES[SX_N_CATEGORIES - 1];
+    for (int k = 0; k < n_names; k++) {
+        int g = -1;
+        for (int i = 0; i < n; i++) {
+            if (!conf_is_shown(c, apps[i]->id) || strcmp(conf_category(c, apps[i]), names[k]))
+                continue;
+            if (g < 0 && (g = cat_new(c, names[k])) >= 0)
+                ref_add(&v, &nv, c->cats[g].name);
+            if (g >= 0)
+                list_add(&c->cats[g].ids, &c->cats[g].n, apps[i]->id);
+        }
+    }
+    sep_add(&v, &nv);
+    for (int i = 0; i < n_was; i++)
+        list_add(&v, &nv, was[i]);
+    free_strings(was, n_was);
+    c->menu = v;
+    c->n_menu = nv;
+    c->unsorted = 0;
+}
+
+void conf_rows(Conf *c, SxProgram **apps, int n)
+{
+    int seen[N_NAV_KEYS] = { 0 };
+    if (c->unsorted)
+        unsorted_menu(c, apps, n);
+    conf_rows_free(c);
+    int *used = calloc((size_t) c->n_cats + 1, sizeof *used);
+    if (!used)
+        return;
+    rows_emit(c, c->menu, c->n_menu, 0, seen, used);
+    for (int j = 0; j < c->n_cats; j++)         /* a category named nowhere: on its own at the end */
+        if (!used[j]) {
+            char **v = NULL;
+            int nv = 0;
+            ref_add(&v, &nv, c->cats[j].name);
+            rows_emit(c, v, nv, 0, seen, used);
+            free_strings(v, nv);
+        }
+    for (int k = 0; k < N_NAV_KEYS; k++) {      /* an own row named nowhere: the same; the last two (an older file
+                                                 * has neither) under a separator */
+        if (k == NAV_SHOW_ALL && !seen[NAV_SHOW_ALL] && !seen[NAV_SETTINGS])
+            conf_row_add(c, 0, ROW_SEP, 0, NULL);
+        if (!seen[k])
+            conf_row_add(c, 0, ROW_KEY, k, NULL);
+    }
+    for (int i = c->n_rows - 1; i >= 0; i--)    /* an empty category isn't one */
+        if (c->rows[i].kind == ROW_CAT && !row_full(c, i)) {
+            free(c->rows[i].id);
+            memmove(&c->rows[i], &c->rows[i + 1], (size_t) (c->n_rows - i - 1) * sizeof *c->rows);
+            c->n_rows--;
+        }
+    free(used);
 }
 
 void conf_load(Conf *c)
@@ -236,10 +362,13 @@ void conf_load(Conf *c)
     char **btop = calloc(1, sizeof *btop), **old[3] = { NULL, NULL, NULL };
     int n_btop = 0, ng = 0, newer = 0, n_old[3] = { 0, 0, 0 };
     NavCat *g = NULL;
+    char **top = NULL;                  /* [layout]: menu= the whole menu; the older one top= and the categories */
+    int n_top = 0, whole = 0, layout = 0;
     sx_config_path("slynx/nav.conf", FILE_READ, sizeof FILE_READ);
     FILE *f = fopen(FILE_READ, "r");
     if (!f) {
-        bottom_make(c, btop, n_btop, g, ng, old, n_old);   /* as it comes: Tools and Session */
+        c->unsorted = 1;
+        old_bottom(c, btop, n_btop, g, ng, old, n_old);    /* as it comes: Tools and Session */
         return;
     }
     /* every line whole, however long: the menu's programs are one line (shown=…, a category's in
@@ -319,21 +448,23 @@ void conf_load(Conf *c)
             c->cat_name[c->n_cat] = strdup(val);
             c->n_cat++;
         } else if (!strcmp(group, "layout") && !strcmp(key, "top")) {
-            c->has_layout = 1;
-            c->top = split(val, &c->n_top);
+            layout = 1;
+            free_strings(top, n_top);
+            top = split(val, &n_top);
+        } else if (!strcmp(group, "layout") && !strcmp(key, "menu")) {
+            whole = 1;
+            free_strings(c->menu, c->n_menu);
+            c->menu = split(val, &c->n_menu);
         } else if (!strcmp(group, "layout") && !strcmp(key, "category")) {
             int n;
             char **v = split(val, &n);
-            c->has_layout = 1;
-            if (n > 0) {                        /* its name, then its programs */
-                c->cats = realloc(c->cats, (size_t) (c->n_cats + 1) * sizeof *c->cats);
-                NavCat *k = &c->cats[c->n_cats++];
-                k->name = v[0];
-                k->n = n - 1;
-                k->ids = calloc((size_t) n, sizeof *k->ids);
-                memcpy(k->ids, v + 1, (size_t) (n - 1) * sizeof *k->ids);
-            }
-            free(v);
+            layout = 1;
+            int k = n > 0 ? cat_named(c->cats, c->n_cats, v[0], strlen(v[0])) : -1;
+            if (n > 0 && k < 0)                 /* its name, then what is in it */
+                k = cat_new(c, v[0]);
+            for (int i = 1; k >= 0 && i < n; i++)
+                list_add(&c->cats[k].ids, &c->cats[k].n, v[i]);
+            free_strings(v, n);
         } else if (!strcmp(group, "category-icons") && *key && *val) {
             conf_set_cat_icon(c, key, val);
         }
@@ -346,7 +477,34 @@ void conf_load(Conf *c)
             old[l] = NULL;
             n_old[l] = 0;
         }
-    bottom_make(c, btop, n_btop, g, ng, old, n_old);
+    if (whole) {
+        free_strings(btop, n_btop);
+        for (int j = 0; j < ng; j++) {
+            free(g[j].name);
+            free_strings(g[j].ids, g[j].n);
+        }
+        free(g);
+    } else {
+        if (layout) {                           /* the older one: as it was shown, line by line */
+            list_add(&c->menu, &c->n_menu, "@slynxsys");
+            sep_add(&c->menu, &c->n_menu);
+            for (int i = 0; i < n_top; i++)
+                list_add(&c->menu, &c->n_menu, top[i]);
+            sep_add(&c->menu, &c->n_menu);
+            for (int k = 0; k < c->n_cats; k++) {
+                int inside = 0;
+                for (int j = 0; j < c->n_cats; j++)
+                    for (int i = 0; j != k && i < c->cats[j].n; i++)
+                        inside |= cat_ref(c->cats, c->n_cats, c->cats[j].ids[i]) == k;
+                if (!inside)
+                    ref_add(&c->menu, &c->n_menu, c->cats[k].name);
+            }
+            sep_add(&c->menu, &c->n_menu);
+        }
+        c->unsorted = !layout;
+        old_bottom(c, btop, n_btop, g, ng, old, n_old);
+    }
+    free_strings(top, n_top);
     for (int l = 0; l < 3; l++)
         free_strings(old[l], n_old[l]);
 }
@@ -367,17 +525,49 @@ const char *conf_category(const Conf *c, const SxProgram *a)
     return SX_CATEGORIES[a->cat];
 }
 
-/* a list as "a;b;c;" with ; inside an item written \; */
-static void put_list(FILE *f, const char *key, char **v, int n)
+/* "a;b;c;" with ; inside an item written \; */
+static void put_item(FILE *f, const char *s)
+{
+    for (const char *p = s; *p; p++) {
+        if (*p == ';' || *p == '\\')
+            fputc('\\', f);
+        fputc(*p, f);
+    }
+    fputc(';', f);
+}
+
+/* the programs of the menu: all, or only those on their own */
+static void put_apps(FILE *f, const char *key, const Conf *c, int all)
 {
     fprintf(f, "%s=", key);
-    for (int i = 0; i < n; i++) {
-        for (const char *p = v[i]; *p; p++) {
-            if (*p == ';' || *p == '\\')
-                fputc('\\', f);
-            fputc(*p, f);
-        }
-        fputc(';', f);
+    for (int i = 0; i < c->n_rows; i++)
+        if (c->rows[i].kind == ROW_APP && (all || c->rows[i].depth == 0))
+            put_item(f, c->rows[i].id);
+    fputc('\n', f);
+}
+
+/* what is in the category at row h, on one line (-1: the menu's own list) */
+static void put_rows(FILE *f, const Conf *c, int h)
+{
+    int d = h < 0 ? 0 : c->rows[h].depth + 1;
+    if (h < 0) {
+        fputs("menu=", f);
+    } else {
+        fputs("category=", f);
+        put_item(f, c->rows[h].id);
+    }
+    for (int i = h + 1; i < c->n_rows && c->rows[i].depth >= d; i++) {
+        const NavRow *r = &c->rows[i];
+        char ref[1100];
+        if (r->depth != d || (r->kind == ROW_CAT && !row_full(c, i)))
+            continue;
+        if (r->kind == ROW_CAT)
+            snprintf(ref, sizeof ref, "[%s]", r->id);
+        else if (r->kind == ROW_KEY)
+            snprintf(ref, sizeof ref, "@%s", NAV_KEY[r->key]);
+        else
+            snprintf(ref, sizeof ref, "%s", r->kind == ROW_SEP ? "-" : r->id);
+        put_item(f, ref);
     }
     fputc('\n', f);
 }
@@ -425,46 +615,17 @@ int conf_save(const Conf *c)
         return 0;
     static const char *KEYS[N_ACTIONS] = { "lock", "suspend", "hibernate", "logout", "reboot", "poweroff" };
     fprintf(f, "# slynxnav, the slynx menu (slynxsys → Desktop → slynxnav writes this)\n[menu]\n");
-    put_list(f, "shown", c->shown, c->n_shown);
-    put_list(f, "pinned", c->pinned, c->n_pinned);
-    /* the bottom: its own rows and categories in order, then each category with what is in it */
-    for (int h = -1; h < c->n_bottom; h++) {
-        if (h >= 0 && c->bottom[h].key >= 0)
-            continue;
-        int d = h < 0 ? 0 : c->bottom[h].depth + 1, n = 0;
-        char **v = calloc((size_t) c->n_bottom + 2, sizeof *v);
-        if (!v)
-            continue;
-        if (h >= 0)
-            v[n++] = strdup(c->bottom[h].name);
-        for (int i = h + 1; i < c->n_bottom && c->bottom[i].depth >= d; i++) {
-            if (c->bottom[i].depth != d)
-                continue;
-            if (c->bottom[i].key >= 0) {
-                v[n++] = strdup(NAV_BOTTOM_KEY[c->bottom[i].key]);
-            } else {
-                char ref[80];
-                snprintf(ref, sizeof ref, "[%s]", c->bottom[i].name);
-                v[n++] = strdup(ref);
-            }
-        }
-        put_list(f, h < 0 ? "bottom" : "bottom-category", v, n);
-        free_strings(v, n);
-    }
+    put_apps(f, "shown", c, 1);
+    put_apps(f, "pinned", c, 0);
     fprintf(f, "\n[categories]\n");
     for (int i = 0; i < c->n_cat; i++)
         fprintf(f, "%s=%s\n", c->cat_id[i], c->cat_name[i]);
-    if (c->has_layout) {
-        fprintf(f, "\n[layout]\n");
-        put_list(f, "top", c->top, c->n_top);
-        for (int k = 0; k < c->n_cats; k++) {
-            char **v = calloc((size_t) c->cats[k].n + 2, sizeof *v);
-            v[0] = c->cats[k].name;
-            memcpy(v + 1, c->cats[k].ids, (size_t) c->cats[k].n * sizeof *v);
-            put_list(f, "category", v, c->cats[k].n + 1);
-            free(v);
-        }
-    }
+    fprintf(f, "\n[layout]\n");
+    put_rows(f, c, -1);
+    put_apps(f, "top", c, 0);
+    for (int i = 0; i < c->n_rows; i++)
+        if (c->rows[i].kind == ROW_CAT && row_full(c, i))   /* an empty one isn't saved */
+            put_rows(f, c, i);
     if (c->n_icon) {
         fprintf(f, "\n[category-icons]\n");
         for (int i = 0; i < c->n_icon; i++)

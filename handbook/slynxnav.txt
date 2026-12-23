@@ -8,7 +8,7 @@ Root menu in the style of Blackbox & Fluxbox, edited in slynxsys. A right click 
 
 - slynxsys
 - the user's programs & categories
-- the bottom: Run…, Open terminal here, Create folder…, Create file… (on the desktop), Lock screen … Shut down; at first in Tools, Session
+- Run…, Open terminal here, Create folder…, Create file… (on the desktop), Lock screen … Shut down; at first in Tools, Session
 - Show all: every installed program, until the menu closes
 - Nav settings…
 
@@ -19,9 +19,10 @@ Log out, Restart, Shut down ask first. Actions the machine doesn't support are l
 On the left all installed programs, on the right the menu as it will be. Apply saves it.
 
 - tick a program or drag it over: it is added to the menu
-- drag inside the menu: change the order, move into a category; a category into another one (one level deep: Games ▸ Emulators ▸ programs)
+- drag inside the menu: change the order, of programs, categories, separators & the menu's own rows alike; move into a category; a category into another one (one level deep: Games ▸ Emulators ▸ programs)
 - right click: New category, New category in "Games"…, Rename, Icon…, Remove from menu; the programs stay installed
-- under the line, the bottom: its rows on their own or in categories, as above. Remove category lets its rows out; the rows themselves can't be removed
+- right click, Add separator: a line under the row clicked, also inside a category; Remove separator on a line
+- the menu's own rows, slynxsys, Run… to Shut down, Show all, Nav settings…, go anywhere but can't be removed. A category that is removed leaves them in its place
 - ★ marks programs installed since the last visit
 
 == Keys

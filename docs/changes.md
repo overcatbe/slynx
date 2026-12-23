@@ -8,6 +8,8 @@ The downloads, with the full lists, are on the
 ### New
 
 - AIcoveSX: a persona with access to files looks at pictures in the allowed folders by itself, with a model with eyes. The chat shows what it looks at.
+- slynxnav: the whole menu in any order: programs, categories, slynxsys, Run… to Shut down, Show all, Nav settings… are one list in slynxsys → Programs → slynxnav (SCerovec). The menu's own rows can't be removed.
+- slynxnav: separators, right click → Add separator, also inside a category (random_guy).
 
 ### Fixed
 

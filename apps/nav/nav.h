@@ -9,21 +9,24 @@
 
 /* ---- the settings: ~/.config/slynx/nav.conf, written by slynxsys (conf.c) ---- */
 enum { ACT_LOCK, ACT_SUSPEND, ACT_HIBERNATE, ACT_LOGOUT, ACT_REBOOT, ACT_POWEROFF, N_ACTIONS };
-/* the menu's bottom: Tools (Run … Create file), then Session (the actions above, BOTTOM_SESSION + act) */
-enum { BOTTOM_RUN, BOTTOM_TERMINAL, BOTTOM_FOLDER, BOTTOM_FILE, BOTTOM_SESSION, N_BOTTOM = BOTTOM_SESSION + N_ACTIONS };
-extern const char *const NAV_BOTTOM_KEY[N_BOTTOM];     /* run, terminal, folder, file, lock … poweroff */
-extern const char *const NAV_BOTTOM_LABEL[N_BOTTOM];   /* N_(): Run…, Open terminal here … Shut down */
+/* the menu's own rows: moved anywhere, never taken out. The tools, the actions above (NAV_SESSION + act), slynxsys,
+ * Show all, Nav settings… */
+enum { NAV_RUN, NAV_TERMINAL, NAV_FOLDER, NAV_FILE, NAV_SESSION, NAV_SLYNXSYS = NAV_SESSION + N_ACTIONS,
+       NAV_SHOW_ALL, NAV_SETTINGS, N_NAV_KEYS };
+extern const char *const NAV_KEY[N_NAV_KEYS];       /* run, terminal, folder, file, lock … poweroff, slynxsys, showall, settings */
+extern const char *const NAV_LABEL[N_NAV_KEYS];     /* N_(): Run…, Open terminal here … Shut down, slynxsys, Show all … */
 typedef struct {
     char *name;
-    char **ids;             /* its programs, in your order */
+    char **ids;             /* what is in it, in order, as nav.conf says it (conf.c) */
     int n;
 } NavCat;
 
-/* a row of the menu's bottom, in the order shown: one of NAV_BOTTOM_KEY, or a category (key -1, its name); depth 0
- * on its own, 1 in the category above it, 2 in the one inside that */
+/* a row of the menu, in the order shown; depth 0 on its own, 1 in the category above it, 2 in the one inside that */
+enum { ROW_APP, ROW_KEY, ROW_SEP, ROW_CAT };
 typedef struct {
-    int depth, key;
-    char *name;
+    int depth, kind;
+    int key;                /* ROW_KEY: NAV_RUN … */
+    char *id;               /* ROW_APP: its desktop id; ROW_CAT: its name */
 } NavRow;
 
 typedef struct {
@@ -32,25 +35,25 @@ typedef struct {
     int n_shown, n_pinned;
     char *cmd[N_ACTIONS];   /* "auto" or a command */
     int show[N_ACTIONS];
-    /* the menu's bottom, under a line: its rows and categories (Tools, Session, yours, one inside another), each row
-     * always somewhere (none taken out). [menu] bottom= (in order: keys of NAV_BOTTOM_KEY, "[a category]") and a
-     * bottom-category= line for each (its name, then the same); older loose= / tools= / session= are read too */
-    NavRow *bottom;
-    int n_bottom;
+    /* the whole menu, made by conf_rows: every one of NAV_KEY is in it once */
+    NavRow *rows;
+    int n_rows;
     char **cat_id, **cat_name;  /* your own category for a program: [categories] firefox.desktop=Web */
     int n_cat;
-    /* the menu as you sorted it (slynxsys): when there, it's the whole menu and
-     * pinned / categories above are only kept for older slynxnavs */
-    int has_layout;
-    char **top;             /* programs on their own, on top, in order */
-    int n_top;
-    NavCat *cats;           /* the categories in order, each its programs (an empty one isn't shown) */
+    /* as read, for conf_rows: the menu's list and its categories */
+    char **menu;
+    int n_menu;
+    NavCat *cats;
     int n_cats;
+    int unsorted;           /* a file from before [layout]: shown / pinned / categories say what is in it */
     char **icon_cat, **icon_name;   /* a category's own icon: [category-icons] Games=applications-games */
     int n_icon;
 } Conf;
 
 void conf_load(Conf *c);
+void conf_rows(Conf *c, SxProgram **apps, int n);           /* after conf_load: c->rows, the menu */
+void conf_rows_free(Conf *c);
+void conf_row_add(Conf *c, int depth, int kind, int key, const char *id);
 int conf_is_shown(const Conf *c, const char *id);
 const char *conf_category(const Conf *c, const SxProgram *a);    /* yours, or the one from its .desktop file */
 int conf_save(const Conf *c);                               /* to ~/.config/slynx/nav.conf */
