@@ -14,6 +14,7 @@ The downloads, with the full lists, are on the
 ### Fixed
 
 - slynxbar: the clock's digits stand still in a font whose digits aren't equally wide (SCerovec).
+- slynxsys by keyboard: ↑ ↓ no longer stop after one step in the second column, → goes into it, ← back; areas with one have a ›. ↑ ↓ scroll a page, in every slynx program (emidevices).
 - AIcoveSX: a picture in the chat no longer counts as hundreds of thousands of tokens when a tool (web search, files) is used in the same answer; the persona stopped using its tools too early.
 
 ## 0.5.3

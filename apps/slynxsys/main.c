@@ -17,6 +17,7 @@
 #include <unistd.h>
 #include "aicheck.h"
 #include "sys.h"
+#include <X11/keysym.h>
 #include "askpass.h"
 #include "remote.h"
 #include <strings.h>
@@ -407,6 +408,8 @@ static void book_column(Sys *s, const char *page)
 
 static void open_page(Sys *s, int i)
 {
+    /* the column and the tabs are made anew: the keyboard goes from the old ones to the new */
+    int in_col = s->group_col && s->win->focus == s->group_col, in_tabs = s->group_tabs && s->win->focus == s->group_tabs;
     if (s->form)
         form_free(s->form);
     s->form = NULL;
@@ -476,6 +479,25 @@ static void open_page(Sys *s, int i)
     sys_keyring_marks();                /* the alert line: on every page but the keyring's own */
     sx_scroll_to(s->scroll, 0);
     sx_window_relayout(s->win);
+    if (in_col && s->group_col)
+        sx_window_focus(s->win, s->group_col);
+    else if (in_tabs && s->group_tabs)
+        sx_window_focus(s->win, s->group_tabs);
+}
+
+/* → from the sidebar into the column beside it, ← back */
+static int on_key(SxWindow *w, KeySym ks, unsigned state, void *data)
+{
+    (void) data;
+    if (!SYS || !SYS->group_col || (state & (ControlMask | Mod1Mask | ShiftMask)))
+        return 0;
+    if (ks == XK_Right && w->focus == SYS->sidebar)
+        sx_window_focus(w, SYS->group_col);
+    else if (ks == XK_Left && w->focus == SYS->group_col)
+        sx_window_focus(w, SYS->sidebar);
+    else
+        return 0;
+    return 1;
 }
 
 /* Leaving a page with changes not applied: they're dropped, as Revert would (what the files say,
@@ -1081,6 +1103,8 @@ int main(int argc, char **argv)
             sx_sidebar_heading(s.sidebar, small(_(area)));
         }
         sx_sidebar_item(s.sidebar, small(_(PAGES[i]->name)), i);
+        if (uses_column(PAGES[i]) || !strcmp(PAGES[i]->id, "doc"))
+            sx_sidebar_item_sub(s.sidebar, i, 1);
     }
     sx_widget_on_change(s.sidebar, on_page, &s);
     {
@@ -1107,6 +1131,7 @@ int main(int argc, char **argv)
     s.go = XInternAtom(app->dpy, "SLYNXSYS_GO", False);
     s.win->on_xevent = on_xevent;
     s.win->on_close = on_close;
+    s.win->on_key = on_key;
     XSetSelectionOwner(app->dpy, running, s.win->win, CurrentTime);
     SYS = &s;
     open_page(&s, start);

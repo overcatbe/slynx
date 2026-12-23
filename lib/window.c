@@ -617,6 +617,10 @@ static void key(SxWindow *w, XKeyEvent *ev)
         SxScroll *s = w->focus && w->focus->scroll ? w->focus->scroll : w->scrolls[0];
         int page = s->h - sx_control_height(w->app);
         sx_scroll_to(s, s->offset + (ks == XK_Page_Down ? page : -page));
+    } else if ((ks == XK_Up || ks == XK_Down) && w->n_scrolls && !(ev->state & (ControlMask | Mod1Mask | ShiftMask))) {
+        SxScroll *s = w->focus && w->focus->scroll ? w->focus->scroll : w->scrolls[0];
+        int line = sx_control_height(w->app);       /* what has the keyboard doesn't need them: a line on */
+        sx_scroll_to(s, s->offset + (ks == XK_Down ? line : -line));
     }
 }
 

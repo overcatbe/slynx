@@ -964,6 +964,7 @@ int sx_sidebar_item_y(SxWidget *w, int id, int *height);   /* where the item is,
 void sx_sidebar_show_item(SxWidget *w, int id, int visible);   /* a heading hides with all its items */
 void sx_sidebar_item_icon(SxWidget *w, int id, const char *icon);  /* an icon in front of it */
 void sx_sidebar_item_mark(SxWidget *w, int id, int on);   /* a small yellow "!" at its right end */
+void sx_sidebar_item_sub(SxWidget *w, int id, int on);    /* a "›" there: it has a column of its own */
 void sx_sidebar_brand(SxWidget *w, int on);         /* "slynxbar": "bar" bold in the accent (as sx_tabs_brand) */
 
 /* ---- scrolling: a region of the window whose widgets move together (scroll.c) ----
