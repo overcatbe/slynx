@@ -52,8 +52,8 @@ set: desktop-picture-tint | on: in the colours of the theme | off
 
 set: radius | corners | 3
 set: border-width | lines | 1
-set: padding | space inside | 12
-set: spacing | space between | 8
+set: padding | space inside | 12 at 215 DPI, less with fewer: 6 at 100
+set: spacing | space between | 8 at 215 DPI, less with fewer: 4 at 100
 set: bevel | 3D look, 0 to 40 % | 0
 set: hover | change under the pointer, in % | 8
 set: pressed | change when pressed, in % | 16

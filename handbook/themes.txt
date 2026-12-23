@@ -35,7 +35,7 @@ The colour or gradient is always there, the wallpaper only lies over it. A slide
 
 == Windows, icons
 
-set: Corners, Borders, Padding, Spacing | in px | 3, 1, 12, 8
+set: Corners, Borders, Padding, Spacing | in px | 3, 1; Padding, Spacing by the monitor's DPI: 12, 8 at 215, 6, 4 at 100
 set: 3D look | 0 to 40 % | of the theme
 set: Soft shadows under windows | on, off | of the theme
 set: Windows fade in and out | on, off | of the theme

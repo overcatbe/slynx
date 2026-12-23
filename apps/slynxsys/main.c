@@ -150,9 +150,29 @@ void sys_keyring_marks(void)
 static char TAB_WANTED[WANTED_MAX];
 static int EMBEDDED;
 
-static int side_width(SxApp *a)
+/* the sidebar and a group's column: by the monitor's pixels per inch, but at least as wide as the longest name (or
+ * least), at most 230 px */
+static int names_width(SxWidget *names, int least)
 {
-    return sx_px(a, 230);
+    SxApp *a = names->win->app;
+    int w, h, by_dpi = sx_px(a, sx_dpi_size(a, 230)), most = sx_px(a, 230);
+    sx_widget_size(names, &w, &h);
+    w += sx_px(a, 16);                  /* the › at the right end */
+    w = w > least ? w : least;
+    w = w > by_dpi ? w : by_dpi;
+    return w < most ? w : most;
+}
+
+static int side_width(Sys *s)
+{
+    SxApp *a = s->win->app;
+    return names_width(s->sidebar, sx_text_width(a, a->font, _("Search settings…")) + sx_px(a, 22) +
+                                       2 * sx_px(a, a->theme.padding) + 2 * sx_px(a, a->theme.spacing));
+}
+
+static int col_width(Sys *s)            /* the Handbook's names are long, they wrap: all of it */
+{
+    return s->book_col ? sx_px(s->win->app, 230) : names_width(s->group_col, 0);
 }
 
 /* the strip at the bottom: status on the left, Revert and Apply on the right */
@@ -223,17 +243,17 @@ static void watermark(SxWindow *w, SxCanvas *c, int left)
 
 static void paint(SxWindow *w, SxCanvas *c, void *data)
 {
-    (void) data;
     SxApp *a = w->app;
     SxTheme *t = &a->theme;
-    int side = side_width(a);
+    int side = side_width(data);
     sx_fill(c, &t->sidebar, 0, 0, side, w->h);
     sx_fill(c, &t->border, side, 0, 1, w->h);
     int left = side + 1;
     if (SYS && SYS->group_col) {        /* the group's column: like the sidebar, a line after it */
-        sx_fill(c, &t->sidebar, left, 0, side, w->h);
-        sx_fill(c, &t->border, left + side, 0, 1, w->h);
-        left += side + 1;
+        int col = col_width(SYS);
+        sx_fill(c, &t->sidebar, left, 0, col, w->h);
+        sx_fill(c, &t->border, left + col, 0, 1, w->h);
+        left += col + 1;
     }
     sx_fill(c, &t->border, left, w->h - bar_height(a), w->w - left, 1);
     watermark(w, c, left);
@@ -243,7 +263,7 @@ static void layout(SxWindow *w, void *data)
 {
     Sys *s = data;
     SxApp *a = w->app;
-    int pad = sx_px(a, a->theme.padding), ch = sx_control_height(a), side = side_width(a);
+    int pad = sx_px(a, a->theme.padding), ch = sx_control_height(a), side = side_width(s);
     int bar = bar_height(a), bw, bh;
 
     sx_widget_place(s->search, pad, pad, side - 2 * pad, ch);
@@ -258,16 +278,17 @@ static void layout(SxWindow *w, void *data)
 
     int col = 0;                    /* a group's column of pages, between the sidebar and the page */
     if (s->group_col) {
-        col = side + 1;
+        int cw = col_width(s);
+        col = cw + 1;
         if (s->book_col)
-            sx_sidebar_wrap(s->group_col, side);
+            sx_sidebar_wrap(s->group_col, cw);
         sx_widget_size(s->group_col, &bw, &bh);
         if (s->book_col) {          /* a long one: it scrolls on its own */
-            sx_scroll_area(s->col_scroll, side + 1, pad, side, w->h - pad);
-            sx_scroll_place(s->col_scroll, s->group_col, side + 1, 0, side, bh);
+            sx_scroll_area(s->col_scroll, side + 1, pad, cw, w->h - pad);
+            sx_scroll_place(s->col_scroll, s->group_col, side + 1, 0, cw, bh);
             sx_scroll_content(s->col_scroll, bh + pad);
         } else {
-            sx_widget_place(s->group_col, side + 1, ch + 2 * pad, side, bh);
+            sx_widget_place(s->group_col, side + 1, ch + 2 * pad, cw, bh);
         }
     }
     if (!s->book_col) {
@@ -390,8 +411,8 @@ static void book_column(Sys *s, const char *page)
         s->group_col = sx_sidebar_new(s->win);
         sx_sidebar_brand(s->group_col, 1);
         sx_widget_on_change(s->group_col, on_book_col, s);
-        sx_sidebar_wrap(s->group_col, side_width(s->win->app));
         s->book_col = 1;
+        sx_sidebar_wrap(s->group_col, col_width(s));
     }
     int k = sys_handbook_column(s->group_col, page), h = 0;
     sx_sidebar_set(s->group_col, k);    /* -1, the first page: a heading, so none */

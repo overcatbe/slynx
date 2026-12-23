@@ -158,6 +158,7 @@ int sx_use_argb(SxApp *app);                /* windows made from now on can be s
 unsigned long sx_argb_pixel(const XftColor *c);   /* a colour as a pixel of a 32-bit window */
 void sx_close(SxApp *app);
 int sx_px(SxApp *app, int px);              /* pixels at scale 1 → pixels on this screen */
+int sx_dpi_size(SxApp *app, int px);        /* less on a monitor with fewer pixels per inch, never more (theme.c); then sx_px */
 XftFont *sx_font_open(SxApp *app, const char *spec);   /* a fontconfig name, at the scale, drawn as the theme says */
 void sx_font_name(SxApp *app, const char *spec, char *out, size_t n);   /* the full name sx_font_open opens */
 /* touch (touch.c): sx_finger is 1 while a pointer event from a finger is handled */

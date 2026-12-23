@@ -13,6 +13,8 @@
  * resolved only at the end, so a variable may be used before the line that sets it. Unknown
  * names are simply kept for $references, so newer theme files work in older slynx versions. */
 #include "slynx.h"
+#include <X11/extensions/Xrandr.h>
+#include <math.h>
 #include <errno.h>
 #include <strings.h>
 #include <fontconfig/fontconfig.h>
@@ -89,7 +91,7 @@ static const char *DEFAULTS[][2] = {
     /* shape and space, in pixels at scale 1 */
     { "radius", "3" },
     { "border-width", "1" },
-    { "padding", "12" },
+    { "padding", "12" },                /* at LOOK_DPI, less on a monitor with fewer pixels per inch: dpi_gaps() */
     { "spacing", "8" },
     /* how much hover and pressed change a colour, in percent */
     { "hover", "8" },
@@ -407,12 +409,52 @@ static void apply(SxApp *app)
     t->scale = sc && *sc && strcmp(sc, "auto") ? atof(sc) : 0;
 }
 
+/* the main monitor's pixels per inch, from the size it says it has (along the diagonal: turned or not is the same);
+ * one that says none counts as an ordinary one, 96. Asked again with every sx_theme_load */
+static double DPI;
+static void read_dpi(SxApp *app)
+{
+    int ev, er, n = 0, k = 0;
+    XRRMonitorInfo *m = XRRQueryExtension(app->dpy, &ev, &er) ? XRRGetMonitors(app->dpy, app->root, True, &n) : NULL;
+    for (int i = 0; m && i < n; i++)
+        if (m[i].primary)
+            k = i;
+    DPI = 96;
+    if (m && n > 0 && m[k].mwidth > 0 && m[k].mheight > 0)
+        DPI = hypot(m[k].width, m[k].height) * 25.4 / hypot(m[k].mwidth, m[k].mheight);
+    if (m)
+        XRRFreeMonitors(m);
+}
+
+/* a size made for LOOK_DPI (the panel slynx was drawn on) on this monitor: the same to the eye, never more than px */
+#define LOOK_DPI 215
+int sx_dpi_size(SxApp *app, int px)
+{
+    if (DPI <= 0)
+        read_dpi(app);
+    return DPI >= LOOK_DPI ? px : (int) lround(px * DPI / LOOK_DPI);
+}
+
+/* padding and spacing for this monitor; the theme's own numbers are read after, so they win */
+static void dpi_gaps(SxApp *app)
+{
+    static const struct { const char *name; int least; } GAPS[] = { { "padding", 5 }, { "spacing", 3 } };
+    for (size_t i = 0; i < sizeof GAPS / sizeof GAPS[0]; i++) {
+        int px = sx_dpi_size(app, number(GAPS[i].name));
+        char v[16];
+        snprintf(v, sizeof v, "%d", px > GAPS[i].least ? px : GAPS[i].least);
+        var_set(GAPS[i].name, v);
+    }
+}
+
 void sx_theme_load(SxApp *app)
 {
     N_VARS = 0;
     N_CHANGED = 0;
     for (size_t i = 0; i < sizeof DEFAULTS / sizeof DEFAULTS[0]; i++)
         var_set(DEFAULTS[i][0], DEFAULTS[i][1]);
+    read_dpi(app);
+    dpi_gaps(app);
     read_file();
     if (!var_get("bevel")) {            /* an older theme: its 3D look as the one number */
         char v[16];
