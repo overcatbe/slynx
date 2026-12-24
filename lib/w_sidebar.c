@@ -17,7 +17,7 @@ typedef struct {
     int sub;                /* a "›" at its right end: a column of its own (sx_sidebar_item_sub) */
 } Row;
 
-#define ICON_PX 18          /* an item's icon, px at scale 1 */
+#define ICON 13.5           /* an item's icon, pt */
 
 typedef struct {
     SxWidget base;
@@ -31,13 +31,13 @@ typedef struct {
 
 static int item_height(SxApp *a)
 {
-    return sx_font_height(a->font) + 2 * sx_px(a, a->theme.spacing);
+    return sx_font_height(a->font) + 2 * sx_space(a, SX_ROW);
 }
 
 /* where a name too long for the width breaks: its second line's start; 0 it's one line */
 static int second_line(SxApp *a, const Sidebar *b, const char *text)
 {
-    int room = b->wrap - 4 * sx_px(a, a->theme.padding), at = 0;
+    int room = b->wrap - 4 * sx_space(a, SX_TO_LABEL), at = 0;
     XftFont *f = b->brand && sx_brand_split(text) > 0 ? a->font_bold : a->font;
     if (b->wrap <= 0 || sx_text_width(a, f, text) <= room)
         return 0;
@@ -50,7 +50,7 @@ static int second_line(SxApp *a, const Sidebar *b, const char *text)
 static int heading_height(SxApp *a, int first)
 {
     /* a bit of air above every heading but the first */
-    return sx_font_height(a->font_small) + 2 * sx_px(a, a->theme.spacing) + (first ? 0 : sx_px(a, 10));
+    return sx_font_height(a->font_small) + 2 * sx_space(a, SX_ROW) + (first ? 0 : sx_pt(a, 7.5));
 }
 
 /* is this heading shown: only if one of its items is */
@@ -102,7 +102,7 @@ static void sidebar_paint(SxWidget *w, SxCanvas *c)
     Sidebar *b = (Sidebar *) w;
     SxApp *a = w->win->app;
     SxTheme *t = &a->theme;
-    int pad = sx_px(a, t->padding), yy = w->y, first = 1;
+    int pad = sx_space(a, SX_TO_LABEL), yy = w->y, first = 1;
     for (int i = 0; i < b->n; i++) {
         if (!row_shown(b, i))
             continue;
@@ -110,7 +110,7 @@ static void sidebar_paint(SxWidget *w, SxCanvas *c)
         if (r->id < 0) {                    /* a heading: small, quiet, at the bottom of its space */
             int h = heading_height(a, first);
             int fh = sx_font_height(a->font_small);
-            sx_text(c, a->font_small, &t->dim, w->x + pad, yy + h - fh - sx_px(a, t->spacing), r->text);
+            sx_text(c, a->font_small, &t->dim, w->x + pad, yy + h - fh - sx_space(a, SX_ROW), r->text);
             yy += h;
             first = 0;
             continue;
@@ -121,7 +121,7 @@ static void sidebar_paint(SxWidget *w, SxCanvas *c)
             XftColor tint;
             sx_color_mix(a, &t->sidebar, &t->accent, 14, &tint);
             sx_fill(c, &tint, w->x, yy, w->w, h);
-            sx_fill(c, &t->accent, w->x, yy, sx_px(a, 3), h);
+            sx_fill(c, &t->accent, w->x, yy, sx_pt(a, 2.25), h);
         } else if (i == b->hot && w->hover) {
             XftColor hv;
             sx_color_mix(a, &t->sidebar, &t->fg, t->hover, &hv);
@@ -129,7 +129,7 @@ static void sidebar_paint(SxWidget *w, SxCanvas *c)
         }
         int tx = w->x + 2 * pad;
         if (r->icon) {                      /* its icon in front: clear when chosen or under the mouse */
-            int isz = sx_px(a, ICON_PX);
+            int isz = sx_pt(a, ICON);
             if (!r->im) {
                 r->im = sx_icon_load_ours(a, r->icon, isz);
                 if (!r->im)
@@ -137,7 +137,7 @@ static void sidebar_paint(SxWidget *w, SxCanvas *c)
             }
             int lit = i == b->selected || (i == b->hot && w->hover);
             sx_image_draw_faded(c, r->im, tx, yy + (h - isz) / 2, isz, isz, lit ? 100 : 55);
-            tx += isz + sx_px(a, t->spacing) + sx_px(a, 4);
+            tx += isz + sx_space(a, SX_ROW) + sx_pt(a, 3);
         }
         int k = b->brand ? sx_brand_split(r->text) : -1, two = second_line(a, b, r->text);
         int ty = yy + (h - (two ? 2 : 1) * sx_font_height(a->font)) / 2;
@@ -159,8 +159,8 @@ static void sidebar_paint(SxWidget *w, SxCanvas *c)
         if (r->mark) {                      /* something wants a look: a yellow dot with "!" */
             XftColor yellow;
             sx_color_mix(a, &t->ok, &t->danger, 50, &yellow);
-            int d = sx_font_height(a->font_small) + sx_px(a, 2);
-            int cx = w->x + w->w - pad - d / 2 - (r->sub ? sx_px(a, 12) : 0), cy = yy + h / 2;
+            int d = sx_font_height(a->font_small) + sx_pt(a, 1.5);
+            int cx = w->x + w->w - pad - d / 2 - (r->sub ? sx_pt(a, 9) : 0), cy = yy + h / 2;
             sx_circle(c, &yellow, cx, cy, d / 2.0);
             int ew = sx_text_width(a, a->font_bold, "!");
             /* dark on the yellow in every theme: the darker of the text and the background */
@@ -169,12 +169,12 @@ static void sidebar_paint(SxWidget *w, SxCanvas *c)
             sx_text(c, a->font_bold, ink, cx - ew / 2, cy - sx_font_height(a->font_bold) / 2, "!");
         }
         if (r->sub) {
-            double k = sx_px(a, 4), cx = w->x + w->w - pad - k / 2, cy = yy + h / 2.0;
-            sx_line(c, &t->dim, cx - k / 2, cy - k, cx + k / 2, cy, 1.5);
-            sx_line(c, &t->dim, cx + k / 2, cy, cx - k / 2, cy + k, 1.5);
+            double k = sx_pt(a, 3), cx = w->x + w->w - pad - k / 2, cy = yy + h / 2.0, lw = sx_stroke(k, 0.375);
+            sx_line(c, &t->dim, cx - k / 2, cy - k, cx + k / 2, cy, lw);
+            sx_line(c, &t->dim, cx + k / 2, cy, cx - k / 2, cy + k, lw);
         }
         if (i == b->selected && w->focus)
-            sx_focus_ring(w, c, w->x + sx_px(a, 2), yy + sx_px(a, 2), w->w - sx_px(a, 4), h - sx_px(a, 4));
+            sx_focus_ring(w, c, w->x + sx_pt(a, 1.5), yy + sx_pt(a, 1.5), w->w - sx_pt(a, 3), h - sx_pt(a, 3));
         yy += h;
     }
 }
@@ -196,8 +196,8 @@ static void sidebar_size(SxWidget *w, int *width, int *height)
     int icons = 0;
     for (int i = 0; i < b->n; i++)
         icons |= b->rows[i].icon != NULL;
-    *width = widest + 4 * sx_px(a, a->theme.padding) +
-             (icons ? sx_px(a, ICON_PX) + sx_px(a, a->theme.spacing) + sx_px(a, 4) : 0);
+    *width = widest + 4 * sx_space(a, SX_TO_LABEL) +
+             (icons ? sx_pt(a, ICON) + sx_space(a, SX_ROW) + sx_pt(a, 3) : 0);
     *height = h;
 }
 

@@ -118,7 +118,7 @@ static void edit_open(const char *name, char *text)
     snprintf(title, sizeof title, _("Layout %s"), name);
     snprintf(about, sizeof about, _("/usr/share/X11/xkb/symbols/%s: XKB's own words. Check says whether X takes it; "
                                     "Save puts it into X's folder (root's password) and sets the keyboard again."), name);
-    e->d = sys_dialog_new(title, about, 820, 720, edit_gone, e);
+    e->d = sys_dialog_new(title, about, 615, 540, edit_gone, e);
     if (!e->d) {
         free(e);
         free(text);
@@ -128,7 +128,7 @@ static void edit_open(const char *name, char *text)
     form_full_width(f);                 /* the text box as wide as the window, too */
     form_text(f, about);
     e->text = sx_textbox_new(form_window(f), text, 22);
-    form_grow(f, e->text, 200);        /* down to the buttons, with the window; a bar to pull it */
+    form_grow(f, e->text, 150);        /* down to the buttons, with the window; a bar to pull it */
     free(text);
     sys_dialog_button(e->d, _("Close"), SX_BUTTON_NORMAL, on_close);
     sys_dialog_button(e->d, _("Save"), SX_BUTTON_ACCENT, on_save);
@@ -198,7 +198,7 @@ void xkb_new_open(void)
     }
     n->n = all;
     const char *about = N_("Your own layout starts with every key of another one; then you change the keys you want.");
-    n->d = sys_dialog_new(_("New keyboard layout"), about, 560, 300, new_gone, n);
+    n->d = sys_dialog_new(_("New keyboard layout"), about, 420, 225, new_gone, n);
     if (!n->d) {
         new_gone(NULL, n);
         return;

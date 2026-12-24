@@ -324,7 +324,7 @@ static void job_done(SxApp *app, void *data)
                            j->what, j->why ? j->why : _("no permission, or the disk is full?"));
         for (int i = 0; i < j->n_fails && i < 20 && len < (int) sizeof list - 300; i++)
             len += snprintf(list + len, sizeof list - (size_t) len, "\n%s", sx_base_name(j->fails[i]));   /* its name */
-        if (j->n_fails > 20)
+        if (j->n_fails > 20 && len < (int) sizeof list)
             snprintf(list + len, sizeof list - (size_t) len, _("\n… and %d more"), j->n_fails - 20);
         static const char *const B[] = { N_("Close") };
         ops_ask(_("Some didn't work"), list, NULL, 0, B, 1, fails_answer, NULL);
@@ -1101,7 +1101,7 @@ int ops_key(KeySym ks, unsigned state)
     }
     if (ctrl)
         return 0;
-    if (ks == XK_Delete) {
+    if (ks == XK_Delete || ks == XK_KP_Delete) {
         char **v;
         int n = files_selected_paths(&v);
         if (n > 1) {                    /* several: the same, for each */
@@ -1128,8 +1128,8 @@ int ops_key(KeySym ks, unsigned state)
             trash_net_look();           /* on a network disk: into its own trash, the toolbar's cat looks */
             return 1;
         }
+        snprintf(p, sizeof p, "%s", v[0]);  /* the marked one, also with the keyboard on another; else that one */
         files_free_paths(v, n);
-        files_selected_path(p, sizeof p);
         if (!strcmp(p, "/"))
             return 1;
         if (shift) {
@@ -1153,16 +1153,18 @@ int ops_key(KeySym ks, unsigned state)
     if (ks == XK_F2) {
         char **v;
         int n = files_selected_paths(&v);
+        snprintf(p, sizeof p, "%s", v[0]);  /* the marked one, as Delete */
         files_free_paths(v, n);
         if (n > 1) {
             message(_("Rename one at a time: %s."), _("click just one first"), NULL);
             return 1;
         }
-        files_selected_path(p, sizeof p);
+        struct stat st;
+        int dir = stat(p, &st) == 0 && S_ISDIR(st.st_mode);
         static const char *const B[] = { N_("Cancel"), N_("Rename") };
         /* the name without its ending selected (photo of photo.jpg); a folder's whole name */
         const char *b = sx_base_name(p), *dot = strrchr(b, '.');
-        int upto = !files_selected_is_dir() && dot && dot != b ? (int) (dot - b) : -1;
+        int upto = !dir && dot && dot != b ? (int) (dot - b) : -1;
         ask(_("Rename"), _("New name:"), b, upto, B, 2, rename_answer, strdup(p));
         return 1;
     }

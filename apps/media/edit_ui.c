@@ -58,11 +58,11 @@
 #include <X11/extensions/Xrender.h>
 #include <X11/keysym.h>
 
-#define HEAD_W 180                      /* a row's header, at scale 1 */
-#define RULER_H 26
-#define SB_W 10                         /* the timeline's scroll bar (rows that don't fit) */
-#define VROW_H 60
-#define AROW_H 50
+#define HEAD_W 135                      /* a row's header, pt */
+#define RULER_H 19.5
+#define SB_W 7.5                         /* the timeline's scroll bar (rows that don't fit) */
+#define VROW_H 45
+#define AROW_H 37.5
 
 
 typedef struct {
@@ -161,9 +161,9 @@ static void grip_drag(SxWidget *w, int moved, int phase, void *data);
 static void grip_double(SxWidget *w, void *data);
 
 /* ---- small helpers ---- */
-static int px(int v)
+static int pt(double v)
 {
-    return sx_px(E.a, v);
+    return sx_pt(E.a, v);
 }
 
 static void edit_file(char *out, size_t n)
@@ -199,19 +199,19 @@ static void show_time(void)
 }
 
 /* ---- the timeline's geometry ---- */
-#define MASK_H 22                       /* a thin row over a picture row with a mask in it */
+#define MASK_H 16.5                       /* a thin row over a picture row with a mask in it */
 
 static int strip_h(int r)               /* (0: it has none) */
 {
     for (int i = 0; TL.rows[r].kind == ROW_VIDEO && i < TL.rows[r].n; i++)
         if (TL.rows[r].clips[i].mask)
-            return px(MASK_H);
+            return pt(MASK_H);
     return 0;
 }
 
 static int row_h(int r)
 {
-    return px(TL.rows[r].kind == ROW_VIDEO ? VROW_H : AROW_H) + strip_h(r);
+    return pt(TL.rows[r].kind == ROW_VIDEO ? VROW_H : AROW_H) + strip_h(r);
 }
 
 static const XftColor *mask_color(void) /* amber: no other thing here has it */
@@ -236,7 +236,7 @@ static int shown(int k)
 
 static int row_y(int r)                 /* in the widget (r = TL.n_rows: under the last) */
 {
-    int y = px(RULER_H) - E.vscroll;
+    int y = pt(RULER_H) - E.vscroll;
     for (int k = 0; k < shown(r); k++)
         y += row_h(shown(k));
     return y;
@@ -244,15 +244,15 @@ static int row_y(int r)                 /* in the widget (r = TL.n_rows: under t
 
 static int head_w(void)
 {
-    return px(HEAD_W);
+    return pt(HEAD_W);
 }
 
 /* a sound row's volume bar (in the widget): 0 % at the left, 200 % at the right */
 static void vol_bar(int r, int *x, int *y, int *w)
 {
-    *x = px(8) + px(16) + px(8);
-    *y = row_y(r) + row_h(r) - px(16);
-    *w = head_w() - px(80);
+    *x = pt(6) + pt(12) + pt(6);
+    *y = row_y(r) + row_h(r) - pt(12);
+    *w = head_w() - pt(60);
 }
 
 static int vol_at(int r, int x)         /* the volume for the mouse at x (near 100: 100) */
@@ -270,7 +270,7 @@ static int vmax(void)
     int all = 0;
     for (int r = 0; r < TL.n_rows; r++)
         all += row_h(r);
-    int m = all - (E.tl->base.h - px(RULER_H));
+    int m = all - (E.tl->base.h - pt(RULER_H));
     return m > 0 ? m : 0;
 }
 
@@ -289,13 +289,13 @@ static int vbar(int *x, int *y, int *w, int *h)
     int m = vmax();
     if (!m)
         return 0;
-    int vis = E.tl->base.h - px(RULER_H);
+    int vis = E.tl->base.h - pt(RULER_H);
     *h = vis * vis / (vis + m);
-    if (*h < px(24))
-        *h = px(24);
-    *w = px(SB_W) - px(4);
-    *x = E.tl->base.w - px(SB_W) + px(2);
-    *y = px(RULER_H) + (int) ((double) E.vscroll / m * (vis - *h));
+    if (*h < pt(18))
+        *h = pt(18);
+    *w = pt(SB_W) - pt(3);
+    *x = E.tl->base.w - pt(SB_W) + pt(1.5);
+    *y = pt(RULER_H) + (int) ((double) E.vscroll / m * (vis - *h));
     return 1;
 }
 
@@ -311,9 +311,9 @@ static int t_to_x(double t)
 
 static void fit(void)
 {
-    int w = E.tl->base.w - head_w() - px(20);
+    int w = E.tl->base.w - head_w() - pt(15);
     double end = tl_end();
-    if (w > 50 && end > 0.1) {
+    if (w > pt(37.5) && end > 0.1) {
         E.pps = w / end;
         E.scroll = 0;
         E.fitted = 1;
@@ -337,7 +337,7 @@ static void keep_visible(void)          /* the playhead in view */
 /* where the razor would cut with the mouse at x: snapped to the playhead and the other cuts */
 static double razor_t(int x)
 {
-    return tl_snap_time(x_to_t(x), E.playhead, px(8) / E.pps, 0);
+    return tl_snap_time(x_to_t(x), E.playhead, pt(6) / E.pps, 0);
 }
 
 /* ---- painting the timeline ---- */
@@ -348,25 +348,25 @@ static void clip_rect(int r, const Clip *c, int *x, int *y, int *w, int *h)
     *w = (int) lround(tl_clip_len(c) * E.pps);
     if (*w < 2)
         *w = 2;
-    *y = wd->y + row_y(r) + strip_h(r) + px(3);
-    *h = row_h(r) - strip_h(r) - px(6);
+    *y = wd->y + row_y(r) + strip_h(r) + pt(2.25);
+    *h = row_h(r) - strip_h(r) - pt(4.5);
 }
 
 /* a clip's line: sound its volume (silent at the bottom, +12 dB at the top, 0 dB at 5/6), a picture
  * how much of it shows (none at the bottom, all at the top); y in its rect cy … cy + ch */
-#define LINE_PAD 5
+#define LINE_PAD 3.75
 
 static int level_y(int kind, double v, int cy, int ch)
 {
     double f = kind == ROW_VIDEO ? v : (v - GAIN_MIN) / (GAIN_MAX - GAIN_MIN);
     f = f < 0 ? 0 : f > 1 ? 1 : f;
-    int top = cy + px(LINE_PAD), bot = cy + ch - px(LINE_PAD);
+    int top = cy + pt(LINE_PAD), bot = cy + ch - pt(LINE_PAD);
     return bot - (int) lround(f * (bot - top));
 }
 
 static double y_level(int kind, int y, int cy, int ch)
 {
-    int top = cy + px(LINE_PAD), bot = cy + ch - px(LINE_PAD);
+    int top = cy + pt(LINE_PAD), bot = cy + ch - pt(LINE_PAD);
     double f = bot > top ? (double) (bot - y) / (bot - top) : 0;
     f = f < 0 ? 0 : f > 1 ? 1 : f;
     return kind == ROW_VIDEO ? f : GAIN_MIN + f * (GAIN_MAX - GAIN_MIN);
@@ -385,7 +385,7 @@ static void blend_span(int r, int i, int edge, int *at, int *x0, int *x1)
         *at = *x1 = x + cw, *x0 = x + cw - (int) lround(l * E.pps);
     else {
         int h = (int) lround(l / 2 * E.pps);
-        h = h < px(3) ? px(3) : h;
+        h = h < pt(2.25) ? pt(2.25) : h;
         *at = x + cw, *x0 = *at - h, *x1 = *at + h;
     }
 }
@@ -393,8 +393,8 @@ static void blend_span(int r, int i, int edge, int *at, int *x0, int *x1)
 /* the blend at x, y (in the widget): 1 on it; grip: only on an edge that drags it (side: which) */
 static int blend_at(int x, int y, int grip, int *rr, int *ii, int *ee, int *side)
 {
-    int ax = E.tl->base.x + x, near = px(5) + 1;
-    if (x < head_w() || y < px(RULER_H))
+    int ax = E.tl->base.x + x, near = pt(3.75) + 1;
+    if (x < head_w() || y < pt(RULER_H))
         return 0;
     for (int r = 0; r < TL.n_rows; r++) {
         if (y < row_y(r) + strip_h(r) || y >= row_y(r) + row_h(r))
@@ -413,7 +413,7 @@ static int blend_at(int x, int y, int grip, int *rr, int *ii, int *ee, int *side
                     near = abs(ax - gx), best = 1;
                     *rr = r, *ii = i, *ee = e, *side = s;
                 }
-                if (!grip && ax >= x0 - px(4) && ax <= x1 + px(4)) {
+                if (!grip && ax >= x0 - pt(3) && ax <= x1 + pt(3)) {
                     *rr = r, *ii = i, *ee = e;
                     return 1;
                 }
@@ -426,8 +426,8 @@ static int blend_at(int x, int y, int grip, int *rr, int *ii, int *ee, int *side
 /* a still picture's end at x, y (in the widget): dragged, it's shown longer or shorter */
 static int picture_end_at(int x, int y, int *rr, int *ii)
 {
-    int near = px(6) + 1;
-    if (x < head_w() || y < px(RULER_H))
+    int near = pt(4.5) + 1;
+    if (x < head_w() || y < pt(RULER_H))
         return 0;
     for (int r = 0; r < TL.n_rows; r++) {
         const Row *w = &TL.rows[r];
@@ -439,12 +439,12 @@ static int picture_end_at(int x, int y, int *rr, int *ii)
                 near = d, *rr = r, *ii = i;
         }
     }
-    return near <= px(6);
+    return near <= pt(4.5);
 }
 
 /* ---- a picture's keys: a lane along the clip's foot (the chosen one's, or with keys in it). A click
  * in it: a key there, with the place, size and angle it has ---- */
-#define LANE_H 13
+#define LANE_H 9.75
 
 static int lane(int r, int i, int *x, int *y, int *w, int *h)      /* absolute; 0: it has none now */
 {
@@ -453,7 +453,7 @@ static int lane(int r, int i, int *x, int *y, int *w, int *h)      /* absolute; 
         return 0;
     int ch;
     clip_rect(r, c, x, y, w, &ch);
-    *h = px(LANE_H), *y += ch - *h;
+    *h = pt(LANE_H), *y += ch - *h;
     return 1;
 }
 
@@ -465,8 +465,8 @@ static int key_x(const Clip *c, int k)  /* in the widget */
 /* the lane (and the key in it, k; -1 beside them) at x, y in the widget */
 static int lane_at(int x, int y, int *rr, int *ii, int *kk)
 {
-    int lx, ly, lw, lh, near = px(6) + 1, hit = 0;
-    if (x < head_w() || y < px(RULER_H))
+    int lx, ly, lw, lh, near = pt(4.5) + 1, hit = 0;
+    if (x < head_w() || y < pt(RULER_H))
         return 0;
     for (int r = 0; r < TL.n_rows; r++)
         for (int i = 0; i < TL.rows[r].n; i++) {
@@ -476,7 +476,7 @@ static int lane_at(int x, int y, int *rr, int *ii, int *kk)
             for (int k = 0; k < c->n_moves; k++)
                 if (abs(key_x(c, k) - x) < near)
                     near = abs(key_x(c, k) - x), hit = 1, *rr = r, *ii = i, *kk = k;
-            if (near > px(6) && E.tl->base.x + x >= lx && E.tl->base.x + x < lx + lw)
+            if (near > pt(4.5) && E.tl->base.x + x >= lx && E.tl->base.x + x < lx + lw)
                 hit = 1, *rr = r, *ii = i, *kk = -1;
         }
     return hit;
@@ -491,7 +491,7 @@ static void draw_lane(SxCanvas *cv, int r, int i)
         return;
     sx_fill(cv, &t->sidebar, x + 1, y, w - 2, h - 1);
     for (int k = 0; k < c->n_moves; k++) {      /* a key: a diamond; the one at the playhead lit */
-        int kx = E.tl->base.x + key_x(c, k), ky = y + h / 2, s = px(5);
+        int kx = E.tl->base.x + key_x(c, k), ky = y + h / 2, s = pt(3.75);
         const XftColor *col = fabs(c->at + c->moves[k].t - E.playhead) < PICTURE_T / 2 ? &t->accent : &t->fg;
         sx_triangle(cv, col, kx - s, ky, kx + s, ky, kx, ky - s);
         sx_triangle(cv, col, kx - s, ky, kx + s, ky, kx, ky + s);
@@ -562,7 +562,7 @@ static int strip_bar(int r, int i, int *x, int *y, int *w, int *h)
     if (!c->mask)
         return 0;
     clip_rect(r, c, x, y, w, h);
-    *y = E.tl->base.y + row_y(r) + px(3), *h = strip_h(r) - px(4);
+    *y = E.tl->base.y + row_y(r) + pt(2.25), *h = strip_h(r) - pt(3);
     return 1;
 }
 
@@ -573,8 +573,8 @@ static int mkey_x(const Clip *c, int k) /* in the widget */
 
 static int strip_at(int x, int y, int *rr, int *ii, int *kk)    /* as lane_at */
 {
-    int bx, by, bw, bh, near = px(6) + 1, hit = 0;
-    if (x < head_w() || y < px(RULER_H))
+    int bx, by, bw, bh, near = pt(4.5) + 1, hit = 0;
+    if (x < head_w() || y < pt(RULER_H))
         return 0;
     for (int r = 0; r < TL.n_rows; r++)
         for (int i = 0; i < TL.rows[r].n; i++) {
@@ -584,7 +584,7 @@ static int strip_at(int x, int y, int *rr, int *ii, int *kk)    /* as lane_at */
             for (int k = 0; k < c->n_mask; k++)
                 if (abs(mkey_x(c, k) - x) < near)
                     near = abs(mkey_x(c, k) - x), hit = 1, *rr = r, *ii = i, *kk = k;
-            if (near > px(6) && E.tl->base.x + x >= bx && E.tl->base.x + x < bx + bw)
+            if (near > pt(4.5) && E.tl->base.x + x >= bx && E.tl->base.x + x < bx + bw)
                 hit = 1, *rr = r, *ii = i, *kk = -1;
         }
     return hit;
@@ -599,9 +599,9 @@ static void draw_strip(SxCanvas *cv, int r, int i)
         return;
     XftColor fill;
     sx_color_mix(E.a, &t->surface, mask_color(), lit ? 60 : 30, &fill);
-    sx_rrect_border(cv, &fill, lit ? &t->fg : mask_color(), x, y, w, h, px(3), lit ? px(2) : 1);
+    sx_rrect_border(cv, &fill, lit ? &t->fg : mask_color(), x, y, w, h, pt(2.25), lit ? pt(1.5) : 1);
     for (int k = 0; k < c->n_mask; k++) {
-        int kx = E.tl->base.x + mkey_x(c, k), ky = y + h / 2, s = px(5);
+        int kx = E.tl->base.x + mkey_x(c, k), ky = y + h / 2, s = pt(3.75);
         const XftColor *col = fabs(c->at + c->mask_keys[k].t - E.playhead) < PICTURE_T / 2 ? &t->accent : &t->fg;
         sx_triangle(cv, col, kx - s, ky, kx + s, ky, kx, ky - s);
         sx_triangle(cv, col, kx - s, ky, kx + s, ky, kx, ky + s);
@@ -627,10 +627,10 @@ static void strip_press(int r, int i, int k, int x)
         if (!was)
             return;                     /* the first click: it's the one worked on */
         double t = x_to_t(x) - c->at;
-        if (abs(t_to_x(E.playhead) - x) <= px(6))
+        if (abs(t_to_x(E.playhead) - x) <= pt(4.5))
             t = E.playhead - c->at;
         t = t > last ? last : t;
-        t = t < 0 || t * E.pps < px(5) ? 0 : t;
+        t = t < 0 || t * E.pps < pt(3.75) ? 0 : t;
         if (c->n_mask >= MAX_MOVES) {
             edit_say(_("No room for more keys on this clip."));
             return;
@@ -659,10 +659,10 @@ static void lane_press(int r, int i, int k, int x)
     E.moved = 0;
     if (k < 0) {
         double t = x_to_t(x) - c->at;
-        if (abs(t_to_x(E.playhead) - x) <= px(6))
+        if (abs(t_to_x(E.playhead) - x) <= pt(4.5))
             t = E.playhead - c->at;     /* at the playhead, when that's near */
         t = t > last ? last : t;
-        t = t < 0 || t * E.pps < px(5) ? 0 : t;
+        t = t < 0 || t * E.pps < pt(3.75) ? 0 : t;
         if (c->n_moves >= MAX_MOVES) {
             edit_say(_("No room for more keys on this clip."));
             return;
@@ -690,9 +690,9 @@ static void draw_seconds(SxCanvas *cv, double l, int x0, int x1, int y)
     char s[32];
     snprintf(s, sizeof s, fabs(l * 10 - lround(l * 10)) > 1e-3 ? "%.2f s" : "%.1f s", l);
     int tw = sx_text_width(E.a, E.a->font_small, s), th = sx_font_height(E.a->font_small);
-    int tx = (x0 + x1) / 2 - tw / 2, lo = E.tl->base.x + head_w() + px(6);
+    int tx = (x0 + x1) / 2 - tw / 2, lo = E.tl->base.x + head_w() + pt(4.5);
     tx = tx < lo ? lo : tx;
-    sx_rrect(cv, &t->sidebar, tx - px(5), y - px(1), tw + px(10), th + px(2), px(3));
+    sx_rrect(cv, &t->sidebar, tx - pt(3.75), y - pt(0.75), tw + pt(7.5), th + pt(1.5), pt(2.25));
     sx_text(cv, E.a->font_small, &t->fg, tx, y, s);
 }
 
@@ -710,9 +710,9 @@ static void draw_one_blend(SxCanvas *cv, int r, int i, int edge)
     int how = w->kind == ROW_VIDEO ? *tl_blend_how(w, i, edge) : HOW_CLEAR;
     if (how == HOW_CLEAR) {
         if (edge != EDGE_OUT)
-            sx_line(cv, &t->fg, x0, cy + ch, x1, cy, px(2));
+            sx_line(cv, &t->fg, x0, cy + ch, x1, cy, pt(1.5));
         if (edge != EDGE_IN)
-            sx_line(cv, &t->fg, x0, cy, x1, cy + ch, px(2));
+            sx_line(cv, &t->fg, x0, cy, x1, cy + ch, pt(1.5));
     } else {
         XftColor col;
         sx_color_mix(E.a, &t->bg, &t->fg, how == HOW_WHITE ? 92 : 5, &col);
@@ -725,7 +725,7 @@ static void draw_one_blend(SxCanvas *cv, int r, int i, int edge)
         if ((edge == EDGE_IN && !s) || (edge == EDGE_OUT && s))
             continue;
         int gx = s ? x1 : x0, hot = E.bl_hot && E.bl_r == r && E.bl_i == i && E.bl_e == edge && E.bl_s == s;
-        int gw = hot ? px(5) : px(3), gh = px(14);
+        int gw = hot ? pt(3.75) : pt(2.25), gh = pt(10.5);
         sx_fill(cv, &t->fg, gx - gw / 2, cy + (ch - gh) / 2, gw, gh);
     }
 }
@@ -772,17 +772,17 @@ static void draw_line(SxCanvas *cv, int kind, const Clip *c, int x, int cy, int 
         int x0 = x + (int) lround(ts[k] * E.pps), x1 = x + (int) lround(ts[k + 1] * E.pps);
         int y0 = level_y(kind, tl_clip_level(kind, c, ts[k]), cy, ch);
         int y1 = level_y(kind, tl_clip_level(kind, c, ts[k + 1]), cy, ch);
-        sx_line(cv, &col, x0, y0, x1, y1, c->n_keys ? px(2) : 1);
+        sx_line(cv, &col, x0, y0, x1, y1, c->n_keys ? pt(1.5) : 1);
     }
     for (int k = 0; k < c->n_keys; k++) {   /* its points */
         int kx = x + (int) lround(c->keys[k].t * E.pps);
-        int ky = level_y(kind, tl_clip_level(kind, c, c->keys[k].t), cy, ch), s = px(7);
+        int ky = level_y(kind, tl_clip_level(kind, c, c->keys[k].t), cy, ch), s = pt(5.25);
         sx_fill(cv, &t->fg, kx - s / 2, ky - s / 2, s, s);
     }
     if (kind == ROW_AUDIO && c->gain != 0) {    /* its gain, written */
         char g[24];
         snprintf(g, sizeof g, c->gain <= GAIN_MIN + 0.01 ? "−∞ dB" : "%+.0f dB", c->gain);
-        sx_text(cv, E.a->font_small, &t->fg, x + px(6), cy + px(2), g);
+        sx_text(cv, E.a->font_small, &t->fg, x + pt(4.5), cy + pt(1.5), g);
     }
 }
 
@@ -791,8 +791,8 @@ static void draw_thumbs(SxCanvas *cv, const Row *w, const Clip *c, int x, int y,
     if (tl_is_text(c)) {                /* its words, the first line */
         char first[TEXT_LEN], fit[TEXT_LEN];
         snprintf(first, sizeof first, "%.*s", (int) strcspn(c->text, "\n"), c->text);
-        sx_text_fit(E.a, E.a->font, first, cw - px(16), fit, sizeof fit);
-        sx_text(cv, E.a->font, w->on ? &E.a->theme.fg : &E.a->theme.disabled, x + px(8), y + px(10), fit);
+        sx_text_fit(E.a, E.a->font, first, cw - pt(12), fit, sizeof fit);
+        sx_text(cv, E.a->font, w->on ? &E.a->theme.fg : &E.a->theme.disabled, x + pt(6), y + pt(7.5), fit);
         return;
     }
     char path[4400];
@@ -801,7 +801,7 @@ static void draw_thumbs(SxCanvas *cv, const Row *w, const Clip *c, int x, int y,
     const uint32_t *th = media_thumbs(E.a, path, c->stream, &n);
     if (!th || n <= 0)
         return;
-    double s = (double) (ch - px(4)) / THUMB_H;
+    double s = (double) (ch - pt(3)) / THUMB_H;
     int tw = (int) (THUMB_W * s), tht = (int) (THUMB_H * s);
     if (tw < 4)
         return;
@@ -817,9 +817,9 @@ static void draw_thumbs(SxCanvas *cv, const Row *w, const Clip *c, int x, int y,
         SxImage *im = sx_image_new(E.a, th + (size_t) k * THUMB_W * THUMB_H, THUMB_W, THUMB_H);
         if (im) {
             if (w->on)
-                sx_image_draw(cv, im, x + xx, y + px(2), tw, tht);
+                sx_image_draw(cv, im, x + xx, y + pt(1.5), tw, tht);
             else                        /* a row switched off: faded, as its name */
-                sx_image_draw_faded(cv, im, x + xx, y + px(2), tw, tht, 30);
+                sx_image_draw_faded(cv, im, x + xx, y + pt(1.5), tw, tht, 30);
             sx_image_free(im);
         }
     }
@@ -834,7 +834,7 @@ static void draw_wave(SxCanvas *cv, const Clip *c, int x, int y, int cw, int ch,
     const unsigned char *pk = media_peaks(E.a, path, c->stream, &n);
     if (!pk || n <= 0)
         return;
-    int mid = y + ch / 2, half = ch / 2 - px(3);
+    int mid = y + ch / 2, half = ch / 2 - pt(2.25);
     SxWidget *wd = &E.tl->base;
     int x0 = x < wd->x + head_w() ? wd->x + head_w() : x, x1 = x + cw > wd->x + wd->w ? wd->x + wd->w : x + cw;
     for (int xx = x0; xx < x1; xx++) {
@@ -869,9 +869,9 @@ static void tl_paint(SxWidget *wd, SxCanvas *cv)
         int y = wd->y + row_y(r), h = row_h(r);
         if (y > wd->y + wd->h)
             break;
-        if (y + h <= wd->y + px(RULER_H))
+        if (y + h <= wd->y + pt(RULER_H))
             continue;                   /* scrolled up under the ruler */
-        int top = wd->y + px(RULER_H);  /* nothing of it above the ruler's bottom */
+        int top = wd->y + pt(RULER_H);  /* nothing of it above the ruler's bottom */
         sx_canvas_clip(cv, wd->x, top, wd->w, wd->y + wd->h - top);
         XftColor ground;
         sx_color_mix(E.a, &t->bg, &t->surface, k % 2 ? 40 : 15, &ground);
@@ -880,35 +880,35 @@ static void tl_paint(SxWidget *wd, SxCanvas *cv)
         sx_rule_color(E.a, &line);
         sx_fill(cv, &line, wd->x, y + h - 1, wd->w, 1);
         if (k > 0 && w->kind == ROW_AUDIO && TL.rows[shown(k - 1)].kind == ROW_VIDEO)
-            sx_fill(cv, &t->border, wd->x, y - 1, wd->w, px(2));     /* pictures above, sound below */
+            sx_fill(cv, &t->border, wd->x, y - 1, wd->w, pt(1.5));     /* pictures above, sound below */
         /* the header: □ on/off, the name, a sound row's volume */
         sx_fill(cv, &t->surface, wd->x, y, hw, h - 1);
         int sh = strip_h(r);            /* (its mask's row over it) */
         if (sh) {
             sx_fill(cv, &t->sidebar, wd->x + hw, y, wd->w - hw, sh);
-            sx_text(cv, E.a->font_small, mask_color(), wd->x + px(32), y + (sh - sx_font_height(E.a->font_small)) / 2,
+            sx_text(cv, E.a->font_small, mask_color(), wd->x + pt(24), y + (sh - sx_font_height(E.a->font_small)) / 2,
                     _("Mask"));
         }
-        int bx = wd->x + px(8), by = y + sh + (h - sh - px(16)) / 2, bs = px(16);
-        sx_rrect_border(cv, w->on ? &t->accent : &t->surface, &t->border, bx, by, bs, bs, px(3), 1);
+        int bx = wd->x + pt(6), by = y + sh + (h - sh - pt(12)) / 2, bs = pt(12);
+        sx_rrect_border(cv, w->on ? &t->accent : &t->surface, &t->border, bx, by, bs, bs, pt(2.25), 1);
         if (w->on)
-            sx_line(cv, &t->accent_text, bx + bs * 0.25, by + bs * 0.5, bx + bs * 0.45, by + bs * 0.72, px(2)),
-            sx_line(cv, &t->accent_text, bx + bs * 0.45, by + bs * 0.72, bx + bs * 0.78, by + bs * 0.3, px(2));
+            sx_line(cv, &t->accent_text, bx + bs * 0.25, by + bs * 0.5, bx + bs * 0.45, by + bs * 0.72, pt(1.5)),
+            sx_line(cv, &t->accent_text, bx + bs * 0.45, by + bs * 0.72, bx + bs * 0.78, by + bs * 0.3, pt(1.5));
         char name[128];
-        sx_text_fit(E.a, E.a->font, w->name, hw - px(40), name, sizeof name);
-        sx_text(cv, E.a->font, w->on ? &t->fg : &t->disabled, bx + bs + px(8),
-                w->kind == ROW_AUDIO ? y + px(6) : y + sh + (h - sh - sx_font_height(E.a->font)) / 2, name);
+        sx_text_fit(E.a, E.a->font, w->name, hw - pt(30), name, sizeof name);
+        sx_text(cv, E.a->font, w->on ? &t->fg : &t->disabled, bx + bs + pt(6),
+                w->kind == ROW_AUDIO ? y + pt(4.5) : y + sh + (h - sh - sx_font_height(E.a->font)) / 2, name);
         if (w->kind == ROW_AUDIO) {     /* the volume: a bar and its number */
             int vx, vy, vw;
             vol_bar(r, &vx, &vy, &vw);
             vx += wd->x, vy += wd->y;
-            sx_rrect(cv, &t->bg, vx, vy, vw, px(6), px(3));
+            sx_rrect(cv, &t->bg, vx, vy, vw, pt(4.5), pt(2.25));
             int f = vw * (w->vol > 200 ? 200 : w->vol) / 200;
-            sx_rrect(cv, w->on ? &t->ok : &t->disabled, vx, vy, f, px(6), px(3));
-            sx_rrect(cv, w->on ? &t->fg : &t->disabled, vx + f - px(5), vy - px(2), px(10), px(10), px(5));
+            sx_rrect(cv, w->on ? &t->ok : &t->disabled, vx, vy, f, pt(4.5), pt(2.25));
+            sx_rrect(cv, w->on ? &t->fg : &t->disabled, vx + f - pt(3.75), vy - pt(1.5), pt(7.5), pt(7.5), pt(3.75));
             char v[16];
             snprintf(v, sizeof v, "%d %%", w->vol);
-            sx_text(cv, E.a->font_small, &t->dim, vx + vw + px(6), vy - px(5), v);
+            sx_text(cv, E.a->font_small, &t->dim, vx + vw + pt(4.5), vy - pt(3.75), v);
         }
         /* its clips */
         int cy0 = y > top ? y : top;
@@ -923,7 +923,7 @@ static void tl_paint(SxWidget *wd, SxCanvas *cv)
             XftColor fill, edge;
             sx_color_mix(E.a, &t->surface, base, w->on ? (c->sel ? 55 : 30) : 10, &fill);
             sx_color_mix(E.a, &t->surface, base, w->on ? 90 : 30, &edge);
-            sx_rrect_border(cv, &fill, c->sel ? &t->fg : &edge, x, cy, cw, ch, px(4), c->sel ? px(2) : 1);
+            sx_rrect_border(cv, &fill, c->sel ? &t->fg : &edge, x, cy, cw, ch, pt(3), c->sel ? pt(1.5) : 1);
             if (w->kind == ROW_VIDEO)
                 draw_thumbs(cv, w, c, x, cy, cw, ch);
             else
@@ -939,17 +939,17 @@ static void tl_paint(SxWidget *wd, SxCanvas *cv)
             if (media_is_picture(w->clips[i].file)) {
                 int x, cy, cw, ch, hot = E.st_hot && E.st_r == r && E.st_i == i;
                 clip_rect(r, &w->clips[i], &x, &cy, &cw, &ch);
-                sx_fill(cv, &t->fg, x + cw - px(hot ? 5 : 3), cy + px(4), px(hot ? 5 : 3), ch - px(8));
+                sx_fill(cv, &t->fg, x + cw - pt(hot ? 3.75 : 2.25), cy + pt(3), pt(hot ? 3.75 : 2.25), ch - pt(6));
             }
         if (E.drag == 7 && E.bl_r == r) {       /* how long, while its end is dragged */
             int at, x0, x1;
             blend_span(r, E.bl_i, E.bl_e, &at, &x0, &x1);
-            draw_seconds(cv, tl_blend(w, E.bl_i, E.bl_e), x0, x1, y + px(5));
+            draw_seconds(cv, tl_blend(w, E.bl_i, E.bl_e), x0, x1, y + pt(3.75));
         }
         if (E.drag == 8 && E.st_r == r) {
             int x, cy, cw, ch;
             clip_rect(r, &w->clips[E.st_i], &x, &cy, &cw, &ch);
-            draw_seconds(cv, tl_clip_len(&w->clips[E.st_i]), x, x + cw, y + px(5));
+            draw_seconds(cv, tl_clip_len(&w->clips[E.st_i]), x, x + cw, y + pt(3.75));
         }
         sx_canvas_unclip(cv);
         sx_canvas_unclip(cv);           /* the row's too */
@@ -957,14 +957,14 @@ static void tl_paint(SxWidget *wd, SxCanvas *cv)
     if (!TL.n_rows) {
         const char *s = *E.dir ? _("Add a recording: it lands here, each of its tracks on a row.")
                                : _("Record something first, or open a project.");
-        sx_text(cv, E.a->font, &t->dim, wd->x + hw + px(16), wd->y + px(RULER_H) + px(20), s);
+        sx_text(cv, E.a->font, &t->dim, wd->x + hw + pt(12), wd->y + pt(RULER_H) + pt(15), s);
     }
     /* the ruler: over the rows scrolled up under it */
-    sx_fill(cv, &t->surface, wd->x, wd->y, wd->w, px(RULER_H));
+    sx_fill(cv, &t->surface, wd->x, wd->y, wd->w, pt(RULER_H));
     static const double STEPS[] = { 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600 };
     double step = 3600;
     for (size_t i = 0; i < sizeof STEPS / sizeof STEPS[0]; i++)
-        if (STEPS[i] * E.pps >= px(80)) {
+        if (STEPS[i] * E.pps >= pt(60)) {
             step = STEPS[i];
             break;
         }
@@ -973,35 +973,35 @@ static void tl_paint(SxWidget *wd, SxCanvas *cv)
         int x = wd->x + t_to_x(s);
         if (x > wd->x + wd->w)
             break;
-        sx_fill(cv, &t->dim, x, wd->y + px(RULER_H) - px(8), 1, px(8));
+        sx_fill(cv, &t->dim, x, wd->y + pt(RULER_H) - pt(6), 1, pt(6));
         char lab[32];
         int sec = (int) s;
         if (step < 1)
             snprintf(lab, sizeof lab, "%d:%02d.%d", sec / 60, sec % 60, (int) ((s - sec) * 10 + 0.5) % 10);
         else
             snprintf(lab, sizeof lab, "%d:%02d", sec / 60, sec % 60);
-        sx_text(cv, E.a->font_small, &t->dim, x + px(3), wd->y + px(2), lab);
+        sx_text(cv, E.a->font_small, &t->dim, x + pt(2.25), wd->y + pt(1.5), lab);
     }
     sx_canvas_unclip(cv);
     /* the scroll bar: rows that don't fit */
     int sx, sy, sw, sh;
     if (vbar(&sx, &sy, &sw, &sh)) {
-        sx_fill(cv, &t->surface, wd->x + wd->w - px(SB_W), wd->y + px(RULER_H), px(SB_W), wd->h - px(RULER_H));
-        sx_rrect(cv, &t->dim, wd->x + sx, wd->y + sy, sw, sh, px(3));
+        sx_fill(cv, &t->surface, wd->x + wd->w - pt(SB_W), wd->y + pt(RULER_H), pt(SB_W), wd->h - pt(RULER_H));
+        sx_rrect(cv, &t->dim, wd->x + sx, wd->y + sy, sw, sh, pt(2.25));
     }
     /* the razor's line: where a click cuts (every row with Shift) */
     if (E.razor && E.hov_r >= 0 && E.win->hover == wd && E.hov_x >= hw) {
         int rx = wd->x + t_to_x(razor_t(E.hov_x)), all = (sx_pointer_mods(E.win) & ShiftMask) != 0;
-        int y0 = wd->y + (all || row_y(E.hov_r) < px(RULER_H) ? px(RULER_H) : row_y(E.hov_r));
+        int y0 = wd->y + (all || row_y(E.hov_r) < pt(RULER_H) ? pt(RULER_H) : row_y(E.hov_r));
         int y1 = all ? wd->y + row_y(TL.n_rows) : y0 + row_h(E.hov_r);
-        sx_fill(cv, &t->fg, rx, y0, px(2), y1 - y0);
-        sx_triangle(cv, &t->fg, rx - px(5), y0, rx + px(6), y0, rx + 1, y0 + px(7));
+        sx_fill(cv, &t->fg, rx, y0, pt(1.5), y1 - y0);
+        sx_triangle(cv, &t->fg, rx - pt(3.75), y0, rx + pt(4.5), y0, rx + 1, y0 + pt(5.25));
     }
     /* the playhead */
     int x = wd->x + t_to_x(E.playhead);
     if (x >= wd->x + hw && x < wd->x + wd->w) {
-        sx_fill(cv, &t->danger, x, wd->y, px(2), wd->h);
-        sx_triangle(cv, &t->danger, x - px(6), wd->y, x + px(7), wd->y, x + 1, wd->y + px(9));
+        sx_fill(cv, &t->danger, x, wd->y, pt(1.5), wd->h);
+        sx_triangle(cv, &t->danger, x - pt(4.5), wd->y, x + pt(5.25), wd->y, x + 1, wd->y + pt(6.75));
     }
 }
 
@@ -1062,11 +1062,11 @@ static int line_press(SxWidget *wd, int r, int i, int x, int y)
     int kind = TL.rows[r].kind, cx, cy, cw, ch, ax = wd->x + x, ay = wd->y + y;
     clip_rect(r, c, &cx, &cy, &cw, &ch);
     double lt = (ax - cx) / E.pps, len = tl_clip_len(c);
-    if (lt < 0 || lt > len || abs(ay - level_y(kind, tl_clip_level(kind, c, lt), cy, ch)) > px(5))
+    if (lt < 0 || lt > len || abs(ay - level_y(kind, tl_clip_level(kind, c, lt), cy, ch)) > pt(3.75))
         return 0;
     int k = -1;
     for (int j = 0; j < c->n_keys; j++)
-        if (abs(cx + (int) lround(c->keys[j].t * E.pps) - ax) <= px(6))
+        if (abs(cx + (int) lround(c->keys[j].t * E.pps) - ax) <= pt(4.5))
             k = j;
     double now = sx_now_s();
     if (k >= 0 && now - E.key_click < 0.4 && E.key_r == r && E.key_i == i && E.key_k == k) {
@@ -1101,7 +1101,7 @@ static void tl_press(SxWidget *wd, int x, int y, int button)
 {
     if (button == 3) {                  /* a right click: new rows (the headers); the tools and what
                                          * to do with the chosen (the rest) */
-        if (x < head_w() && y >= px(RULER_H)) {
+        if (x < head_w() && y >= pt(RULER_H)) {
             int i;
             hit_clip(head_w(), y, &E.menu_r, &i);
             rows_menu();
@@ -1123,7 +1123,7 @@ static void tl_press(SxWidget *wd, int x, int y, int button)
     if (button != 1 || render_playing())
         return;
     E.drag = 0, E.moved = 0;
-    if (y < px(RULER_H)) {              /* the ruler: the playhead; a double click: all of it in view */
+    if (y < pt(RULER_H)) {              /* the ruler: the playhead; a double click: all of it in view */
         if (x >= head_w()) {
             double now = sx_now_s();
             if (now - E.ruler_click < 0.4) {
@@ -1140,7 +1140,7 @@ static void tl_press(SxWidget *wd, int x, int y, int button)
         return;
     }
     int r, i, bx, by, bw, bh;
-    if (x >= wd->w - px(SB_W) && vbar(&bx, &by, &bw, &bh)) {  /* the scroll bar: held, or jumps there */
+    if (x >= wd->w - pt(SB_W) && vbar(&bx, &by, &bw, &bh)) {  /* the scroll bar: held, or jumps there */
         if (y < by || y >= by + bh)
             by = y - bh / 2;
         E.bar_grab = y - by;
@@ -1160,12 +1160,12 @@ static void tl_press(SxWidget *wd, int x, int y, int button)
         int vx, vy, vw;
         if (r >= 0)
             vol_bar(r, &vx, &vy, &vw);
-        if (r >= 0 && x < px(8 + 16 + 8)) {
+        if (r >= 0 && x < pt(6 + 12 + 6)) {
             tl_snap();
             TL.rows[r].on = !TL.rows[r].on;
             changed();
-        } else if (r >= 0 && TL.rows[r].kind == ROW_AUDIO && x >= vx - px(6) && x <= vx + vw + px(6) &&
-                   y >= vy - px(8) && y <= vy + px(12)) {      /* the volume bar: dragged; twice: 100 % */
+        } else if (r >= 0 && TL.rows[r].kind == ROW_AUDIO && x >= vx - pt(4.5) && x <= vx + vw + pt(4.5) &&
+                   y >= vy - pt(6) && y <= vy + pt(9)) {      /* the volume bar: dragged; twice: 100 % */
             double now = sx_now_s();
             int twice = now - E.vol_click < 0.4 && r == E.vol_r;
             E.vol_click = twice ? 0 : now;
@@ -1285,7 +1285,7 @@ static void tl_drag(SxWidget *wd, int x, int y)
         double l = E.bl_e == EDGE_IN ? t - c->at : E.bl_e == EDGE_OUT ? end - t : 2 * (E.bl_s ? t - end : end - t);
         static const double CATCH[] = { 0.25, 0.5, 1, 2 };
         for (int k = 0; k < 4; k++)
-            if (fabs(l - CATCH[k]) * E.pps / per < px(5))
+            if (fabs(l - CATCH[k]) * E.pps / per < pt(3.75))
                 l = CATCH[k];
         l = l < BLEND_MIN ? BLEND_MIN : l;
         if (fabs(l - tl_blend(w, E.bl_i, E.bl_e)) < 1e-4)
@@ -1305,7 +1305,7 @@ static void tl_drag(SxWidget *wd, int x, int y)
             return;
         double lo = k > 0 ? c->mask_keys[k - 1].t + PICTURE_T : 0;
         double hi = k + 1 < c->n_mask ? c->mask_keys[k + 1].t - PICTURE_T : tl_clip_len(c) - PICTURE_T;
-        double nt = tl_snap_time(x_to_t(x), -1e9, px(8) / E.pps, 0) - c->at;
+        double nt = tl_snap_time(x_to_t(x), -1e9, pt(6) / E.pps, 0) - c->at;
         nt = nt > hi ? hi : nt < lo ? lo : nt;
         if (!E.moved && fabs(nt - c->mask_keys[k].t) * E.pps < 3)
             return;
@@ -1324,7 +1324,7 @@ static void tl_drag(SxWidget *wd, int x, int y)
             return;
         double lo = k > 0 ? c->moves[k - 1].t + PICTURE_T : 0;
         double hi = k + 1 < c->n_moves ? c->moves[k + 1].t - PICTURE_T : tl_clip_len(c) - PICTURE_T;
-        double nt = tl_snap_time(x_to_t(x), -1e9, px(8) / E.pps, 0) - c->at;
+        double nt = tl_snap_time(x_to_t(x), -1e9, pt(6) / E.pps, 0) - c->at;
         nt = nt > hi ? hi : nt < lo ? lo : nt;
         if (!E.moved && fabs(nt - c->moves[k].t) * E.pps < 3)
             return;
@@ -1339,7 +1339,7 @@ static void tl_drag(SxWidget *wd, int x, int y)
     if (E.drag == 8) {                  /* a still picture's end: shown as long as that */
         Row *w = &TL.rows[E.st_r];
         Clip *c = &w->clips[E.st_i];
-        double l = tl_snap_time(x_to_t(x), E.playhead, px(8) / E.pps, 1) - c->at, was = tl_clip_len(c);
+        double l = tl_snap_time(x_to_t(x), E.playhead, pt(6) / E.pps, 1) - c->at, was = tl_clip_len(c);
         if (!E.moved && fabs(l - was) * E.pps < 2)
             return;
         if (!E.moved) {
@@ -1365,10 +1365,10 @@ static void tl_drag(SxWidget *wd, int x, int y)
         return;
     }
     if (E.drag == 4) {                  /* the scroll bar */
-        int bx, by, bw, bh, m = vmax(), vis = E.tl->base.h - px(RULER_H);
+        int bx, by, bw, bh, m = vmax(), vis = E.tl->base.h - pt(RULER_H);
         if (!vbar(&bx, &by, &bw, &bh) || vis <= bh)
             return;
-        E.vscroll = (int) ((double) (y - E.bar_grab - px(RULER_H)) / (vis - bh) * m);
+        E.vscroll = (int) ((double) (y - E.bar_grab - pt(RULER_H)) / (vis - bh) * m);
         vclamp();
         sx_widget_redraw(&E.tl->base);
         return;
@@ -1376,7 +1376,7 @@ static void tl_drag(SxWidget *wd, int x, int y)
     if (E.drag == 3) {                  /* a row by its header: among the rows of its kind */
         int hr, hi;
         hit_clip(head_w(), y, &hr, &hi);
-        if (y < px(RULER_H) || hr < 0 || hr == E.press_r || TL.rows[hr].kind != TL.rows[E.press_r].kind)
+        if (y < pt(RULER_H) || hr < 0 || hr == E.press_r || TL.rows[hr].kind != TL.rows[E.press_r].kind)
             return;
         if (!E.moved) {
             tl_snap();
@@ -1394,9 +1394,9 @@ static void tl_drag(SxWidget *wd, int x, int y)
     restore();
     int want = E.drag_dr, hr, hi;       /* up or down: the row under the mouse */
     hit_clip(head_w(), y, &hr, &hi);
-    if (hr >= 0 && y >= px(RULER_H))
+    if (hr >= 0 && y >= pt(RULER_H))
         want = hr - E.press_r;
-    double dt = x_to_t(x) - E.press_t, tol = px(8) / E.pps;
+    double dt = x_to_t(x) - E.press_t, tol = pt(6) / E.pps;
     double s = tl_snap_time(E.grab_at + dt, E.playhead, tol, 1),
            e = tl_snap_time(E.grab_at + E.grab_len + dt, E.playhead, tol, 1);
     if (s != E.grab_at + dt)
@@ -1453,7 +1453,7 @@ static void tl_motion(SxWidget *wd, int x, int y)
 {
     (void) wd;
     int r = -1, i;
-    if (y >= px(RULER_H))
+    if (y >= pt(RULER_H))
         hit_clip(head_w(), y, &r, &i);
     if (x == E.hov_x && r == E.hov_r)
         return;
@@ -1484,12 +1484,12 @@ static int tl_scroll(SxWidget *wd, int x, int y, int dir)
         return 1;
     }
     if (sx_pointer_mods(E.win) & ShiftMask) {      /* the rows up and down */
-        E.vscroll += dir * px(40);
+        E.vscroll += dir * pt(30);
         vclamp();
         sx_widget_redraw(&E.tl->base);
         return 1;
     }
-    if (x < head_w() && y >= px(RULER_H)) {     /* a sound row's volume */
+    if (x < head_w() && y >= pt(RULER_H)) {     /* a sound row's volume */
         hit_clip(head_w(), y, &r, &i);
         if (r >= 0 && TL.rows[r].kind == ROW_AUDIO) {
             double now = sx_now_s();
@@ -1517,7 +1517,7 @@ static const SxClass TIMELINE = { .name = "media-timeline", .paint = tl_paint, .
                                   .scroll = tl_scroll, .wheel = 1 };
 
 /* ---- the preview ---- */
-#define HANDLE 10                       /* a picture's corner handle */
+#define HANDLE 7.5                       /* a picture's corner handle */
 
 static int clip_corners(int r, int i, double *X, double *Y);
 static void pv_mask_paint(SxWidget *wd, SxCanvas *cv);
@@ -1551,9 +1551,9 @@ static void pv_paint(SxWidget *wd, SxCanvas *cv)
             pv_mask_paint(wd, cv);
         else if (E.pv_r >= 0 && E.pv_r < TL.n_rows && E.pv_i >= 0 && E.pv_i < TL.rows[E.pv_r].n &&
             (E.win->hover == wd || E.pv_drag) && clip_box(E.pv_r, E.pv_i, &bx, &by, &bw, &bh)) {
-            int x0 = (int) bx, y0 = (int) by, x1 = (int) (bx + bw), y1 = (int) (by + bh), lw = px(2);
+            int x0 = (int) bx, y0 = (int) by, x1 = (int) (bx + bw), y1 = (int) (by + bh), lw = pt(1.5);
             const Clip here = now_clip(E.pv_r, E.pv_i), *c = &here;
-            int hs = px(HANDLE);        /* the corners: drag one to resize */
+            int hs = pt(HANDLE);        /* the corners: drag one to resize */
             sx_canvas_clip(cv, wd->x, wd->y, wd->w, wd->h);
             if (c->placed && c->angle != 0) {   /* turned: its frame with it */
                 static const int ROUND[] = { 0, 1, 3, 2, 0 };
@@ -1578,7 +1578,7 @@ static void pv_paint(SxWidget *wd, SxCanvas *cv)
                 snprintf(deg, sizeof deg, "%.1f°", c->angle);
                 int tw = sx_text_width(E.a, E.a->font, deg), th = sx_font_height(E.a->font);
                 int tx = (int) (bx + bw / 2) - tw / 2, ty = (int) (by + bh / 2) - th / 2;
-                sx_rrect(cv, &t->sidebar, tx - px(8), ty - px(4), tw + px(16), th + px(8), px(t->radius));
+                sx_rrect(cv, &t->sidebar, tx - pt(6), ty - pt(3), tw + pt(12), th + pt(6), sx_line_px(E.a, t->radius));
                 sx_text(cv, E.a->font, &t->fg, tx, ty, deg);
             }
             sx_canvas_unclip(cv);
@@ -1586,7 +1586,7 @@ static void pv_paint(SxWidget *wd, SxCanvas *cv)
     } else {
         const char *s = !TL.n_rows ? "" : _("Nothing to see here");
         int tw = sx_text_width(E.a, E.a->font, s);
-        sx_text(cv, E.a->font, &t->dim, wd->x + (wd->w - tw) / 2, wd->y + wd->h / 2 - px(8), s);
+        sx_text(cv, E.a->font, &t->dim, wd->x + (wd->w - tw) / 2, wd->y + wd->h / 2 - pt(6), s);
     }
 }
 
@@ -1701,17 +1701,17 @@ static void pv_mask_paint(SxWidget *wd, SxCanvas *cv)
     MaskAt m = tl_mask_at(c, E.playhead - c->at);
     double X[4], Y[4], x0, y0, x1, y1;
     static const int ROUND[] = { 0, 1, 3, 2, 0 };
-    int hs = px(9), el = c->mask == MASK_ELLIPSE;
+    int hs = pt(6.75), el = c->mask == MASK_ELLIPSE;
     sx_canvas_clip(cv, wd->x, wd->y, wd->w, wd->h);
     for (int k = 0; k < 4; k++)
         pic_point(E.mk_r, E.mk_i, m.x + (k & 1 ? 0.5 : -0.5) * m.w, m.y + (k & 2 ? 0.5 : -0.5) * m.h, &X[k], &Y[k]);
     for (int k = 0; k < 4; k++)
-        sx_line(cv, mask_color(), X[ROUND[k]], Y[ROUND[k]], X[ROUND[k + 1]], Y[ROUND[k + 1]], el ? 1 : px(2));
+        sx_line(cv, mask_color(), X[ROUND[k]], Y[ROUND[k]], X[ROUND[k + 1]], Y[ROUND[k + 1]], el ? 1 : pt(1.5));
     for (int k = 0; k < 72 && el; k++) {
         double a = k * M_PI / 36, b = (k + 1) * M_PI / 36;
         pic_point(E.mk_r, E.mk_i, m.x + cos(a) * m.w / 2, m.y + sin(a) * m.h / 2, &x0, &y0);
         pic_point(E.mk_r, E.mk_i, m.x + cos(b) * m.w / 2, m.y + sin(b) * m.h / 2, &x1, &y1);
-        sx_line(cv, mask_color(), x0, y0, x1, y1, px(2));
+        sx_line(cv, mask_color(), x0, y0, x1, y1, pt(1.5));
     }
     for (int k = 0; k < 4; k++) {       /* its corners, and the middle of each side */
         double mx = (X[ROUND[k]] + X[ROUND[k + 1]]) / 2, my = (Y[ROUND[k]] + Y[ROUND[k + 1]]) / 2;
@@ -1728,7 +1728,7 @@ static void pv_mask_press(int ax, int ay)
     if (!pic_part(E.mk_r, E.mk_i, ax, ay, &u, &v, &w, &h))
         return;
     MaskAt m = tl_mask_at(c, E.playhead - c->at);
-    double tu = px(9) / w, tv = px(9) / h, l = m.x - m.w / 2, r = m.x + m.w / 2, t = m.y - m.h / 2, b = m.y + m.h / 2;
+    double tu = pt(6.75) / w, tv = pt(6.75) / h, l = m.x - m.w / 2, r = m.x + m.w / 2, t = m.y - m.h / 2, b = m.y + m.h / 2;
     int held = 0;
     if (v > t - tv && v < b + tv)
         held |= fabs(u - r) < tu ? SIDE_R : fabs(u - l) < tu ? SIDE_L : 0;
@@ -1755,9 +1755,9 @@ static void pv_mask_drag(int ax, int ay)
     double u, v, w, h;
     if (!c || !E.mk_held || !pic_part(E.mk_r, E.mk_i, ax, ay, &u, &v, &w, &h))
         return;
-    double du = u - E.mk_u0, dv = v - E.mk_v0, nu = px(6) / w, nv = px(6) / h;
+    double du = u - E.mk_u0, dv = v - E.mk_v0, nu = pt(4.5) / w, nv = pt(4.5) / h;
     if (!E.mk_moved) {
-        if (fabs(du) * w + fabs(dv) * h < px(3))
+        if (fabs(du) * w + fabs(dv) * h < pt(2.25))
             return;
         tl_snap();
         E.mk_moved = 1;
@@ -1769,7 +1769,7 @@ static void pv_mask_drag(int ax, int ay)
         m.y = fabs(y - 0.5) < nv ? 0.5 : fabs(y - m.h / 2) < nv ? m.h / 2 : fabs(y + m.h / 2 - 1) < nv ? 1 - m.h / 2 : y;
         m.x = m.x < -0.5 ? -0.5 : m.x > 1.5 ? 1.5 : m.x, m.y = m.y < -0.5 ? -0.5 : m.y > 1.5 ? 1.5 : m.y;
     } else {                            /* its sides: caught at the picture's edges and middle */
-        double l = m.x - m.w / 2, r = m.x + m.w / 2, t = m.y - m.h / 2, b = m.y + m.h / 2, su = px(8) / w, sv = px(8) / h;
+        double l = m.x - m.w / 2, r = m.x + m.w / 2, t = m.y - m.h / 2, b = m.y + m.h / 2, su = pt(6) / w, sv = pt(6) / h;
         if (E.mk_held & SIDE_L)
             l = caught(caught(caught(l + du, 0, nu), 0.5, nu), 1, nu), l = l > r - su ? r - su : l;
         if (E.mk_held & SIDE_R)
@@ -1778,7 +1778,7 @@ static void pv_mask_drag(int ax, int ay)
             t = caught(caught(caught(t + dv, 0, nv), 0.5, nv), 1, nv), t = t > b - sv ? b - sv : t;
         if (E.mk_held & SIDE_B)
             b = caught(caught(caught(b + dv, 0, nv), 0.5, nv), 1, nv), b = b < t + sv ? t + sv : b;
-        if (c->mask == MASK_ELLIPSE && fabs((r - l) * w - (b - t) * h) < px(7)) {       /* a circle */
+        if (c->mask == MASK_ELLIPSE && fabs((r - l) * w - (b - t) * h) < pt(5.25)) {       /* a circle */
             if (E.mk_held & SIDE_L)
                 l = r - (b - t) * h / w;
             else if (E.mk_held & SIDE_R)
@@ -1863,13 +1863,13 @@ static int pv_near(int x, int y, int far)
 
 static int pv_corner(int x, int y)
 {
-    return pv_near(x, y, px(HANDLE) + px(4));   /* a little more than it looks */
+    return pv_near(x, y, pt(HANDLE) + pt(3));   /* a little more than it looks */
 }
 
 /* just outside a corner of it (past where it resizes): there the mouse turns it */
 static int pv_turns(int x, int y)
 {
-    return pv_corner(x, y) < 0 && pv_near(x, y, px(HANDLE) + px(26)) >= 0 && !clip_on(E.pv_r, E.pv_i, x, y);
+    return pv_corner(x, y) < 0 && pv_near(x, y, pt(HANDLE) + pt(19.5)) >= 0 && !clip_on(E.pv_r, E.pv_i, x, y);
 }
 
 static void menu_act(SxMenu *m, int item, void *d);
@@ -1979,7 +1979,7 @@ static void pv_drag(SxWidget *wd, int x, int y)
     if (!E.pv_drag || E.pv_r < 0 || !frame_rect(&fx, &fy, &fw, &fh))
         return;
     if (!E.pv_moved) {
-        if (abs(x - E.pv_x0) + abs(y - E.pv_y0) < px(3))
+        if (abs(x - E.pv_x0) + abs(y - E.pv_y0) < pt(2.25))
             return;                     /* a click, not a drag */
         tl_snap();
         pv_fix();
@@ -2045,7 +2045,7 @@ static void pv_drag(SxWidget *wd, int x, int y)
         bx = fmin(fmin(X[0], X[1]), fmin(X[2], X[3])), by = fmin(fmin(Y[0], Y[1]), fmin(Y[2], Y[3]));
         bw = fmax(fmax(X[0], X[1]), fmax(X[2], X[3])) - bx, bh = fmax(fmax(Y[0], Y[1]), fmax(Y[2], Y[3])) - by;
     }
-    double tx = (double) px(8) / fw, ty = (double) px(8) / fh;
+    double tx = (double) pt(6) / fw, ty = (double) pt(6) / fh;
     double l = (bx - fx) / fw, rt = (bx + bw - fx) / fw, t = (by - fy) / fh, b = (by + bh - fy) / fh;
     double mx = (l + rt) / 2, my = (t + b) / 2;
     if (fabs(mx - 0.5) < tx)
@@ -2607,7 +2607,7 @@ static void cl_layout(SxWindow *w, void *d)
     (void) d;
     if (!CL.b_close)
         return;
-    int pad = px(12), gap = pad / 2, ch = sx_control_height(E.a), bw, bh, y = pad;
+    int pad = pt(9), gap = pad / 2, ch = sx_control_height(E.a), bw, bh, y = pad;
     sx_widget_size(CL.title, &bw, &bh);
     sx_widget_place(CL.title, pad, y, w->w - 2 * pad, bh);
     y += bh + pad;
@@ -2633,7 +2633,7 @@ static void clean_open(int r)
     CL.row = r, CL.listening = 0, CL.b_close = NULL;
     char t[200];
     snprintf(t, sizeof t, _("Clean the sound: %.100s"), TL.rows[r].name);
-    CL.w = sx_window_new(E.a, t, 460, 250, 380, 230, cl_paint, NULL, NULL);
+    CL.w = sx_window_new(E.a, t, 345, 187.5, 285, 172.5, cl_paint, NULL, NULL);
     if (!CL.w)
         return;
     CL.w->on_destroy = cl_gone;
@@ -2689,7 +2689,7 @@ static Row *tn_row(void)                /* still there? */
 static void tn_area(int *x, int *y, int *w, int *h)
 {
     SxWidget *wd = &TN.plot->base;
-    *x = wd->x + px(36), *y = wd->y + px(8), *w = wd->w - px(52), *h = wd->h - px(32);
+    *x = wd->x + pt(27), *y = wd->y + pt(6), *w = wd->w - pt(39), *h = wd->h - pt(24);
 }
 
 static double tn_x(double hz)
@@ -2720,7 +2720,7 @@ static double tn_db(double ay)
     int x, y, w, h;
     tn_area(&x, &y, &w, &h);
     double v = TONE_UP - (h > 0 ? (ay - y) / h : 0) * (TONE_UP - TONE_DOWN);
-    if (fabs(tn_y(0) - ay) < px(4))
+    if (fabs(tn_y(0) - ay) < pt(3))
         v = 0;                          /* caught at flat */
     return v > TONE_UP ? TONE_UP : v < TONE_DOWN ? TONE_DOWN : v;
 }
@@ -2764,35 +2764,35 @@ static void tn_paint(SxWidget *wd, SxCanvas *cv)
         int gx = (int) tn_x(HZ[i]);
         snprintf(s, sizeof s, HZ[i] < 1000 ? "%d" : "%dk", HZ[i] < 1000 ? HZ[i] : HZ[i] / 1000);
         sx_fill(cv, &grid, gx, y, 1, ph);
-        sx_text(cv, E.a->font_small, &t->dim, gx - sx_text_width(E.a, E.a->font_small, s) / 2, y + ph + px(4), s);
+        sx_text(cv, E.a->font_small, &t->dim, gx - sx_text_width(E.a, E.a->font_small, s) / 2, y + ph + pt(3), s);
     }
     for (int d = 12; d >= -36; d -= 12) {
         char s[16];
         int gy = (int) tn_y(d);
         snprintf(s, sizeof s, d > 0 ? "+%d" : "%d", d);
         sx_fill(cv, d ? &grid : &t->border, x, gy, pw, 1);
-        sx_text(cv, E.a->font_small, &t->dim, x - px(6) - sx_text_width(E.a, E.a->font_small, s),
+        sx_text(cv, E.a->font_small, &t->dim, x - pt(4.5) - sx_text_width(E.a, E.a->font_small, s),
                 gy - sx_font_height(E.a->font_small) / 2, s);
     }
     if (!TN.have) {
         const char *s = TN.looking ? _("Looking at the sound …") : _("Nothing to see here");
-        sx_text(cv, E.a->font, &t->dim, x + (pw - sx_text_width(E.a, E.a->font, s)) / 2, y + ph - px(40), s);
+        sx_text(cv, E.a->font, &t->dim, x + (pw - sx_text_width(E.a, E.a->font, s)) / 2, y + ph - pt(30), s);
     }
     /* the line, its points, its two ends */
-    sx_canvas_clip(cv, x - px(5), y - px(5), pw + px(10), ph + px(10));
+    sx_canvas_clip(cv, x - pt(3.75), y - pt(3.75), pw + pt(7.5), ph + pt(7.5));
     for (int i = 0; i < pw; i += 2) {
         int to = i + 2 < pw ? i + 2 : pw;
-        sx_line(cv, &t->fg, x + i, tn_y(tl_tone_all(w, tn_hz(x + i))), x + to, tn_y(tl_tone_all(w, tn_hz(x + to))), px(2));
+        sx_line(cv, &t->fg, x + i, tn_y(tl_tone_all(w, tn_hz(x + i))), x + to, tn_y(tl_tone_all(w, tn_hz(x + to))), pt(1.5));
     }
     for (int i = 0; i < w->n_tone; i++) {
-        int s = px(TN.held == 1 && TN.k == i ? 11 : 9);
+        int s = pt(TN.held == 1 && TN.k == i ? 8.25 : 6.75);
         sx_fill(cv, &t->fg, (int) tn_x(w->tone[i].t) - s / 2, (int) tn_y(tl_tone_all(w, w->tone[i].t)) - s / 2, s, s);
     }
     double ends[2] = { w->cut_lo > 0 ? w->cut_lo : TONE_LO, w->cut_hi > 0 ? w->cut_hi : TONE_HI };
     for (int i = 0; i < 2; i++) {
         int ex = (int) tn_x(ends[i]), hot = TN.held == 2 + i;
-        sx_fill(cv, &t->accent, ex - px(1), y, px(2), ph);
-        sx_rrect(cv, &t->accent, ex - px(hot ? 5 : 4), y + ph / 2 - px(14), px(hot ? 10 : 8), px(28), px(3));
+        sx_fill(cv, &t->accent, ex - pt(0.75), y, pt(1.5), ph);
+        sx_rrect(cv, &t->accent, ex - pt(hot ? 3.75 : 3), y + ph / 2 - pt(10.5), pt(hot ? 7.5 : 6), pt(21), pt(2.25));
     }
     sx_canvas_unclip(cv);
     if (TN.held) {                      /* what's held, in words */
@@ -2803,11 +2803,11 @@ static void tn_paint(SxWidget *wd, SxCanvas *cv)
             snprintf(s, sizeof s, "%s   %+.1f dB", hz, w->tone[TN.k].v);
         else
             snprintf(s, sizeof s, "%s", hz);
-        int tw = sx_text_width(E.a, E.a->font, s), th = sx_font_height(E.a->font), tx = (int) tn_x(at) + px(12);
-        if (tx + tw + px(8) > x + pw)
-            tx = (int) tn_x(at) - px(12) - tw;
-        sx_rrect(cv, &t->sidebar, tx - px(6), y + px(4), tw + px(12), th + px(6), px(3));
-        sx_text(cv, E.a->font, &t->fg, tx, y + px(7), s);
+        int tw = sx_text_width(E.a, E.a->font, s), th = sx_font_height(E.a->font), tx = (int) tn_x(at) + pt(9);
+        if (tx + tw + pt(6) > x + pw)
+            tx = (int) tn_x(at) - pt(9) - tw;
+        sx_rrect(cv, &t->sidebar, tx - pt(4.5), y + pt(3), tw + pt(9), th + pt(4.5), pt(2.25));
+        sx_text(cv, E.a->font, &t->fg, tx, y + pt(5.25), s);
     }
 }
 
@@ -2860,7 +2860,7 @@ static void tn_press(SxWidget *wd, int x, int y, int button)
     int ax = wd->x + x, ay = wd->y + y, k = -1;
     TN.held = TN.moved = 0;
     for (int i = 0; i < w->n_tone; i++)
-        if (fabs(tn_x(w->tone[i].t) - ax) <= px(8) && fabs(tn_y(tl_tone_all(w, w->tone[i].t)) - ay) <= px(8))
+        if (fabs(tn_x(w->tone[i].t) - ax) <= pt(6) && fabs(tn_y(tl_tone_all(w, w->tone[i].t)) - ay) <= pt(6))
             k = i;
     double now = sx_now_s(), hz = tn_hz(ax);
     if (k >= 0 && now - TN.click < 0.4 && TN.click_k == k) {    /* twice: away */
@@ -2872,13 +2872,13 @@ static void tn_press(SxWidget *wd, int x, int y, int button)
         return;
     }
     TN.click = now, TN.click_k = k;
-    if (k < 0 && fabs(tn_x(w->cut_lo > 0 ? w->cut_lo : TONE_LO) - ax) <= px(8)) {
+    if (k < 0 && fabs(tn_x(w->cut_lo > 0 ? w->cut_lo : TONE_LO) - ax) <= pt(6)) {
         TN.held = 2;
-    } else if (k < 0 && fabs(tn_x(w->cut_hi > 0 ? w->cut_hi : TONE_HI) - ax) <= px(8)) {
+    } else if (k < 0 && fabs(tn_x(w->cut_hi > 0 ? w->cut_hi : TONE_HI) - ax) <= pt(6)) {
         TN.held = 3;
     } else if (k >= 0) {
         TN.held = 1, TN.k = k;
-    } else if (fabs(tn_y(tl_tone_all(w, hz)) - ay) <= px(9) && w->n_tone < TONE_MAX) {  /* on the line: a new point */
+    } else if (fabs(tn_y(tl_tone_all(w, hz)) - ay) <= pt(6.75) && w->n_tone < TONE_MAX) {  /* on the line: a new point */
         double v = tl_tone(w, hz);
         tl_snap();
         for (k = 0; k < w->n_tone && w->tone[k].t < hz; k++)
@@ -2902,17 +2902,17 @@ static void tn_drag(SxWidget *wd, int x, int y)
     if (!TN.moved) {
         double at = TN.held == 1 ? w->tone[TN.k].t : TN.held == 2 ? (w->cut_lo > 0 ? w->cut_lo : TONE_LO)
                                                                   : (w->cut_hi > 0 ? w->cut_hi : TONE_HI);
-        if (fabs(tn_x(at) - ax) < px(2) && (TN.held != 1 || fabs(tn_y(tl_tone_all(w, at)) - ay) < px(2)))
+        if (fabs(tn_x(at) - ax) < pt(1.5) && (TN.held != 1 || fabs(tn_y(tl_tone_all(w, at)) - ay) < pt(1.5)))
             return;                     /* a click, not a drag */
         tl_snap();
         TN.moved = 1;
     }
     if (TN.held == 2) {                 /* the lows cut; back at the edge: not */
         double most = (w->cut_hi > 0 ? w->cut_hi : TONE_HI) / 2;
-        w->cut_lo = ax <= px0 + px(4) ? 0 : hz < most ? hz : most;
+        w->cut_lo = ax <= px0 + pt(3) ? 0 : hz < most ? hz : most;
     } else if (TN.held == 3) {
         double least = (w->cut_lo > 0 ? w->cut_lo : TONE_LO) * 2;
-        w->cut_hi = ax >= px0 + pw - px(4) ? 0 : hz > least ? hz : least;
+        w->cut_hi = ax >= px0 + pw - pt(3) ? 0 : hz > least ? hz : least;
     } else {                            /* a point: never past its neighbours */
         int k = TN.k;
         double lo = k > 0 ? w->tone[k - 1].t * 1.03 : TONE_LO, hi = k + 1 < w->n_tone ? w->tone[k + 1].t / 1.03 : TONE_HI;
@@ -3009,7 +3009,7 @@ static void tn_layout(SxWindow *w, void *d)
     (void) d;
     if (!TN.b_close)
         return;
-    int pad = px(12), ch = sx_control_height(E.a), bw, bh, hh;
+    int pad = pt(9), ch = sx_control_height(E.a), bw, bh, hh;
     sx_widget_size(TN.title, &bw, &bh);
     sx_widget_place(TN.title, pad, pad, w->w - 2 * pad, bh);
     int by = w->h - pad - ch, lw = wof(TN.b_listen), cw = wof(TN.b_close), y = pad + bh + pad / 2;
@@ -3033,7 +3033,7 @@ static void tone_open(int r)
             render_stop(), tn_ended(NULL);
     } else {
         TN.b_close = NULL, TN.plot = NULL, TN.held = 0;
-        TN.w = sx_window_new(E.a, _("Tone"), 820, 460, 560, 320, cl_paint, NULL, NULL);
+        TN.w = sx_window_new(E.a, _("Tone"), 615, 345, 420, 240, cl_paint, NULL, NULL);
         if (!TN.w)
             return;
         TN.w->on_destroy = tn_gone;
@@ -3440,7 +3440,7 @@ static void tx_layout(SxWindow *w, void *d)
     (void) d;
     if (!TX.b_close)
         return;
-    int pad = px(12), gap = pad / 2, ch = sx_control_height(E.a), bw, bh, lw = 0;
+    int pad = pt(9), gap = pad / 2, ch = sx_control_height(E.a), bw, bh, lw = 0;
     SxWidget *labs[] = { TX.lab_font, TX.lab_size, TX.lab_color }, **f, **c;
     for (int i = 0; i < 3; i++)
         lw = wof(labs[i]) > lw ? wof(labs[i]) : lw;
@@ -3480,7 +3480,7 @@ static void text_open(int r, int i, int fresh)
         return;
     }
     TX.b_close = NULL, TX.filling = 1;
-    TX.w = sx_window_new(E.a, _("Text"), 540, 360, 440, 300, cl_paint, NULL, NULL);
+    TX.w = sx_window_new(E.a, _("Text"), 405, 270, 330, 225, cl_paint, NULL, NULL);
     if (!TX.w)
         return;
     TX.r = r, TX.i = i, TX.fresh = fresh, TX.snapped = 0;
@@ -3522,8 +3522,8 @@ static void text_open(int r, int i, int fresh)
     int x, y, ax, ay, aw, ah, pv = E.pv->base.y + E.pv->base.h;
     XTranslateCoordinates(E.a->dpy, E.win->win, E.a->root, 0, 0, &x, &y, &ch);
     sx_screen_area(E.a, x + E.win->w / 2, y + E.win->h / 2, &ax, &ay, &aw, &ah);
-    x += E.win->w - TX.w->w - px(24), y += pv + px(12);
-    x = x + TX.w->w > ax + aw ? ax + aw - TX.w->w : x, y = y + TX.w->h + px(40) > ay + ah ? ay + ah - TX.w->h - px(40) : y;
+    x += E.win->w - TX.w->w - pt(18), y += pv + pt(9);
+    x = x + TX.w->w > ax + aw ? ax + aw - TX.w->w : x, y = y + TX.w->h + pt(30) > ay + ah ? ay + ah - TX.w->h - pt(30) : y;
     sx_window_move(TX.w, x < ax ? ax : x, y < ay ? ay : y, TX.w->w, TX.w->h);
     if (fresh)
         sx_textbox_select_bytes(TX.words, 0, strlen(c->text));
@@ -3816,7 +3816,7 @@ static void x_layout(SxWindow *w, void *d)
     (void) d;
     if (!X.b_go)
         return;
-    int pad = px(12), gap = pad / 2, ch = sx_control_height(E.a), bw, bh, lw = 0;
+    int pad = pt(9), gap = pad / 2, ch = sx_control_height(E.a), bw, bh, lw = 0;
     SxWidget *labs[] = { X.lab_f, X.lab_s, X.lab_n };
     for (int i = 0; i < 3; i++)
         lw = wof(labs[i]) > lw ? wof(labs[i]) : lw;
@@ -3894,7 +3894,7 @@ static void on_export(SxWidget *w, void *d)
         edit_say(_("This ffmpeg can't make any of the export's formats."));
         return;
     }
-    X.w = sx_window_new(E.a, _("Export"), 560, 300, 440, 260, x_paint, NULL, NULL);   /* layout: once its widgets are */
+    X.w = sx_window_new(E.a, _("Export"), 420, 225, 330, 195, x_paint, NULL, NULL);   /* layout: once its widgets are */
     if (!X.w)
         return;
     X.w->on_destroy = x_gone;
@@ -4178,7 +4178,7 @@ static void grip_drag(SxWidget *w, int moved, int phase, void *data)
         if (data)
             E.pv_part = between((int) lround(1000.0 * E.lay_pvh / E.lay_h), 1, 999);
         else
-            E.side_w = (int) lround(E.lay_w / E.a->scale);
+            E.side_w = (int) lround(sx_to_pt(E.a, E.lay_w) / SX_STORED);
         sized();
         return;
     }
@@ -4186,7 +4186,7 @@ static void grip_drag(SxWidget *w, int moved, int phase, void *data)
     if (data)
         E.pv_part = between((int) lround(1000.0 * to / E.lay_h), 1, 999);
     else
-        E.side_w = (int) lround((to > 1 ? to : 1) / E.a->scale);
+        E.side_w = (int) lround(sx_to_pt(E.a, to > 1 ? to : 1) / SX_STORED);
     sx_window_relayout(E.win);
 }
 
@@ -4202,20 +4202,20 @@ static void grip_double(SxWidget *w, void *data)    /* as it comes */
 
 void edit_layout(int x, int y, int w, int h)
 {
-    int pad = px(12), gap = pad / 2, ch = sx_control_height(E.a), bw, bh;
+    int pad = pt(9), gap = pad / 2, ch = sx_control_height(E.a), bw, bh;
     /* the recordings' width: both buttons under them fit, and the row under the preview */
     int bottom = y + h, half = wof(E.b_add) > wof(E.b_import) ? wof(E.b_add) : wof(E.b_import);
-    int row = wof(E.b_start) + wof(E.b_play) + wof(E.b_end) + wof(E.time) + wof(E.lab_fmt) + px(190) + wof(E.b_export) +
+    int row = wof(E.b_start) + wof(E.b_play) + wof(E.b_end) + wof(E.time) + wof(E.lab_fmt) + pt(142.5) + wof(E.b_export) +
               4 * pad;
     int lo = 2 * half + gap, hi = w - pad - row;
-    int lw = between(px(E.side_w), lo < px(SIDE_W) ? lo : px(SIDE_W), hi > px(SIDE_W) ? hi : px(SIDE_W));
+    int lw = between(pt(E.side_w * SX_STORED), lo < pt(SIDE_W * SX_STORED) ? lo : pt(SIDE_W * SX_STORED), hi > pt(SIDE_W * SX_STORED) ? hi : pt(SIDE_W * SX_STORED));
     sx_widget_size(E.lab_rec, &bw, &bh);
     /* the preview's height: two rows of the list beside it, two of the timeline under it */
     int dflt = h * PV_PART / 1000;
-    lo = bh + gap + 2 * ch + gap + ch, hi = h - (2 * gap + 2 * ch + pad) - px(RULER_H + VROW_H + AROW_H);
+    lo = bh + gap + 2 * ch + gap + ch, hi = h - (2 * gap + 2 * ch + pad) - pt(RULER_H + VROW_H + AROW_H);
     int pvh = between(h * E.pv_part / 1000, lo < dflt ? lo : dflt, hi > dflt ? hi : dflt);
     E.lay_w = lw, E.lay_pvh = pvh, E.lay_h = h > 0 ? h : 1;
-    int thick = px(8);
+    int thick = pt(6);
     sx_widget_place(E.grip_w, x + lw + (pad - thick) / 2, y, thick, pvh);
     /* the left: the recordings */
     sx_widget_place(E.lab_rec, x, y, lw, bh);
@@ -4243,7 +4243,7 @@ void edit_layout(int x, int y, int w, int h)
     sx_widget_place(E.time, bx, py + (ch - bh) / 2, bw, bh);
     int exw = wof(E.b_export);
     sx_widget_place(E.b_export, x + w - exw, py, exw, ch);
-    int fw = px(190);
+    int fw = pt(142.5);
     sx_widget_place(E.fmt, x + w - exw - pad - fw, py, fw, ch);
     sx_widget_size(E.lab_fmt, &bw, &bh);
     sx_widget_place(E.lab_fmt, x + w - exw - pad - fw - gap - bw, py + (ch - bh) / 2, bw, bh);
@@ -4259,7 +4259,7 @@ void edit_layout(int x, int y, int w, int h)
     /* the timeline: the rest */
     int ty = cy + ch + pad;
     sx_widget_place(E.grip_h, x, ty - (pad + thick) / 2, w, thick);
-    sx_widget_place(&E.tl->base, x, ty, w, bottom - ty > px(80) ? bottom - ty : px(80));
+    sx_widget_place(&E.tl->base, x, ty, w, bottom - ty > pt(60) ? bottom - ty : pt(60));
     if (!E.fitted)
         fit();
 }

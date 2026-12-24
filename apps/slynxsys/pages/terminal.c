@@ -196,13 +196,25 @@ static void resolved(SxTermColors *t)
     sx_term_colors_kv(KEYS, v, N_KEYS, t);
 }
 
-static void preview_paint(SxWidget *w, SxCanvas *c)
+static XftFont *preview_font(SxApp *a)
 {
-    SxApp *a = w->win->app;
+    static unsigned seen;               /* the fonts_serial it was opened at: another size in the field above, another font here */
+    if (P.font && seen != a->fonts_serial) {
+        XftFontClose(a->dpy, P.font);
+        P.font = NULL;
+    }
     if (!P.font) {
+        seen = a->fonts_serial;
         const char *fm = sx_theme_get("font-mono");
         P.font = sx_font_open(a, fm && *fm ? fm : "monospace");
     }
+    return P.font;
+}
+
+static void preview_paint(SxWidget *w, SxCanvas *c)
+{
+    SxApp *a = w->win->app;
+    preview_font(a);
     SxTermColors t;
     resolved(&t);
     XftColor bg = sx_color_rgb(a, t.bg);
@@ -222,7 +234,7 @@ static void preview_paint(SxWidget *w, SxCanvas *c)
         { { -1, "a " }, { -2, "selected" }, { -1, " word" } },
         { { -1, "lynx@slynx:~/hello$ " }, { -3, " " } },
     };
-    int lh = sx_font_height(P.font), pad = sx_px(a, 8), y = w->y + pad;
+    int lh = sx_font_height(P.font), pad = sx_pt(a, 6), y = w->y + pad;
     for (size_t l = 0; l < sizeof LINES / sizeof LINES[0]; l++, y += lh) {
         int x = w->x + pad;
         for (int b = 0; b < 6 && LINES[l][b].s; b++) {
@@ -256,9 +268,9 @@ static void preview_paint(SxWidget *w, SxCanvas *c)
 static void preview_size(SxWidget *w, int *width, int *height)
 {
     SxApp *a = w->win->app;
-    int lh = P.font ? sx_font_height(P.font) : sx_font_height(a->font);
-    *width = sx_px(a, 360);
-    *height = 15 * lh + 2 * sx_px(a, 8);
+    int lh = sx_font_height(preview_font(a));
+    *width = sx_pt(a, 270);
+    *height = 15 * lh + 2 * sx_pt(a, 6);
 }
 
 static const SxClass PREVIEW = { .name = "terminal preview", .paint = preview_paint, .size = preview_size };

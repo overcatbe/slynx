@@ -1122,7 +1122,7 @@ static void open_find(void)
     }
     Find *f = calloc(1, sizeof *f);
     f->picked = -1;
-    f->d = sys_dialog_new(_("Find models"), "", 980, 760, find_gone, f);
+    f->d = sys_dialog_new(_("Find models"), "", 735, 570, find_gone, f);
     if (!f->d) {
         free(f);
         return;
@@ -1137,7 +1137,7 @@ static void open_find(void)
     form_wide(fo, f->query);
     f->results = sx_list_new(win, NULL, 0, -1);
     sx_widget_on_change(f->results, find_pick, NULL);
-    form_fill(fo, f->results, 100, 0);
+    form_fill(fo, f->results, 75, 0);
     f->files = sx_fold_new(win);
     form_fill_as(fo, f->files, sx_fold_height);
     sys_dialog_button(f->d, _("Close"), SX_BUTTON_NORMAL, find_close);
@@ -1145,6 +1145,16 @@ static void open_find(void)
     sys_dialog_button(f->d, _("Hugging Face page"), SX_BUTTON_NORMAL, find_page);
     sys_dialog_ready(f->d);
     sys_dialog_status(f->d, _("Searches Hugging Face for GGUF models, the most downloaded first."));
+}
+
+/* one more option at the end of a line of them; what doesn't fit is cut, len stays inside */
+static void opt_add(char *out, size_t n, size_t *len, const char *flag, const char *val)
+{
+    if (*len + 1 >= n)
+        return;
+    *len += (size_t) snprintf(out + *len, n - *len, "%s%s%s%s", *len ? " " : "", flag, *val ? " " : "", val);
+    if (*len >= n)
+        *len = n - 1;
 }
 
 /* ---- a model's settings (or a new one): ~/.config/slynx/models/<id>.txt (../llama.c) ---- */
@@ -1182,6 +1192,7 @@ typedef struct {
     SysDialog *d;
     char id[96];                    /* "" a new one */
     SxWidget *name, *desc, *model, *eyes, *ctx, *layers, *opts;
+    int cut;                        /* the file's options are longer than what is shown: not saved over */
     SxWidget *parallel, *threads, *batch, *ubatch, *fa, *ctk, *ctv, *jinja, *mlock, *nommap;
     SxWidget *samp[N_SAMP];
     const char *model_names[MAXF + 1], *eye_names[MAXF + 1];
@@ -1266,8 +1277,9 @@ static void ls_save(SxWidget *w, void *data)
     keep[0] = 0;
     FILE *old = fopen(path, "r");
     if (old) {
-        char line[1000], key[32];
-        while (fgets(line, sizeof line, old)) {
+        char *line = NULL, key[32];
+        size_t cap = 0;
+        while (getline(&line, &cap, old) > 0) {     /* whole lines, however long */
             if (sscanf(line, "%31[a-z_]:", key) == 1 &&
                 (!strcmp(key, "name") || !strcmp(key, "description") || !strcmp(key, "model") || !strcmp(key, "eyes") ||
                  !strcmp(key, "gpu_layers") || !strcmp(key, "options")))
@@ -1277,6 +1289,7 @@ static void ls_save(SxWidget *w, void *data)
                 kl += strlen(line);
             }
         }
+        free(line);
         fclose(old);
     }
     char dir[700];
@@ -1301,10 +1314,10 @@ static void ls_save(SxWidget *w, void *data)
     if (*layers)
         fprintf(f, "gpu_layers: %s\n", layers);
     /* the options line: the fields, then everything else as it was */
-    char all[1600];
+    char all[LLAMA_OPTIONS];
     size_t al = 0;
     all[0] = 0;
-#define ADD(flag, val) al += (size_t) snprintf(all + al, sizeof all - al, "%s%s%s%s", al ? " " : "", flag, *(val) ? " " : "", val)
+#define ADD(flag, val) opt_add(all, sizeof all, &al, flag, val)
     if (*ctx)
         ADD("-c", ctx);
     const char *par = sx_entry_get(l->parallel), *thr = sx_entry_get(l->threads), *bat = sx_entry_get(l->batch),
@@ -1354,8 +1367,14 @@ static void ls_save(SxWidget *w, void *data)
         ADD(SAMP[i].flag, v);
     }
     if (*opts)
-        al += (size_t) snprintf(all + al, sizeof all - al, "%s%s", al ? " " : "", opts);
+        ADD(opts, "");
 #undef ADD
+    if (l->cut || al + 1 >= sizeof all) {       /* too long: nothing saved rather than half of it */
+        fclose(f);
+        unlink(tmp);
+        sys_dialog_status(l->d, _("Couldn't save the model's settings."));
+        return;
+    }
     if (*all)
         fprintf(f, "options: %s\n", all);
     fputs(keep, f);
@@ -1383,7 +1402,7 @@ static int samp_index(const char *t)
 static void open_settings(int launcher, int file)
 {
     Ls *l = calloc(1, sizeof *l);
-    l->d = sys_dialog_new(launcher >= 0 ? _("Model settings") : _("New model"), "", 960, 980, ls_gone, l);
+    l->d = sys_dialog_new(launcher >= 0 ? _("Model settings") : _("New model"), "", 720, 735, ls_gone, l);
     if (!l->d) {
         free(l);
         return;
@@ -1405,7 +1424,7 @@ static void open_settings(int launcher, int file)
         }
     }
     int m_sel = 0, e_sel = 0;
-    char ctx[32] = "", layers[32] = "", opts[600] = "", name[128] = "", desc[300] = "";
+    char ctx[32] = "", layers[32] = "", opts[LLAMA_OPTIONS] = "", name[128] = "", desc[300] = "";
     char par[16] = "", thr[16] = "", bat[16] = "", ub[16] = "", samp[N_SAMP][16];
     memset(samp, 0, sizeof samp);
     int fa_sel = 0, ck_sel = 0, cv_sel = 0, jinja = 0, mlock = 0, nommap = 0;
@@ -1426,20 +1445,22 @@ static void open_settings(int launcher, int file)
                     e_sel = i;
         }
         /* its file: gpu_layers and options, the context taken out of the options */
-        char lp[700], line[1000], key[32], val[900];
+        char lp[700], line[LLAMA_OPTIONS + 300], key[32], val[LLAMA_OPTIONS + 100];
         launcher_path(x->id, lp, sizeof lp);
         FILE *f = fopen(lp, "r");
         while (f && fgets(line, sizeof line, f)) {
-            if (sscanf(line, "%31[a-z_]: %899[^\n]", key, val) != 2)
+            if (sscanf(line, "%31[a-z_]: %4195[^\n]", key, val) != 2)
                 continue;
             if (!strcmp(key, "gpu_layers"))
                 snprintf(layers, sizeof layers, "%.31s", val);
             else if (!strcmp(key, "options")) {
                 /* the ones with a field of their own go there; the rest stays in "other options" */
-                char *tok[128];
+                l->cut = strlen(val) >= LLAMA_OPTIONS;
+                val[LLAMA_OPTIONS - 1] = 0;
+                char *tok[LLAMA_OPTIONS / 2];
                 int nt = 0;
                 char *save = NULL;
-                for (char *t = strtok_r(val, " ", &save); t && nt < 128; t = strtok_r(NULL, " ", &save))
+                for (char *t = strtok_r(val, " ", &save); t && nt < LLAMA_OPTIONS / 2; t = strtok_r(NULL, " ", &save))
                     tok[nt++] = t;
                 size_t ol = 0;
                 for (int i = 0; i < nt; i++) {
@@ -1463,12 +1484,12 @@ static void open_settings(int launcher, int file)
                     } else if (IS("-ctk", "--cache-type-k") && *next) {
                         ck_sel = !strcmp(next, "f16") ? 1 : !strcmp(next, "q8_0") ? 2 : !strcmp(next, "q4_0") ? 3 : 0;
                         if (!ck_sel)
-                            ol += (size_t) snprintf(opts + ol, sizeof opts - ol, "%s%s %s", ol ? " " : "", t, next);
+                            opt_add(opts, sizeof opts, &ol, t, next);
                         i++;
                     } else if (IS("-ctv", "--cache-type-v") && *next) {
                         cv_sel = !strcmp(next, "f16") ? 1 : !strcmp(next, "q8_0") ? 2 : !strcmp(next, "q4_0") ? 3 : 0;
                         if (!cv_sel)
-                            ol += (size_t) snprintf(opts + ol, sizeof opts - ol, "%s%s %s", ol ? " " : "", t, next);
+                            opt_add(opts, sizeof opts, &ol, t, next);
                         i++;
                     } else if (samp_index(t) >= 0 && *next) {
                         snprintf(samp[samp_index(t)], sizeof samp[0], "%.15s", next), i++;
@@ -1479,7 +1500,7 @@ static void open_settings(int launcher, int file)
                     } else if (!strcmp(t, "--no-mmap")) {
                         nommap = 1;
                     } else {
-                        ol += (size_t) snprintf(opts + ol, sizeof opts - ol, "%s%s", ol ? " " : "", t);
+                        opt_add(opts, sizeof opts, &ol, t, "");
                     }
 #undef IS
                 }
@@ -1491,7 +1512,8 @@ static void open_settings(int launcher, int file)
         for (int i = 0; i < l->n_models; i++)
             if (!strcmp(l->model_paths[i], P.f[file].path))
                 m_sel = i;
-        snprintf(name, sizeof name, "%.*s", (int) (strlen(P.f[file].name) - 5), P.f[file].name);
+        size_t nl = strlen(P.f[file].name);
+        snprintf(name, sizeof name, "%.*s", (int) (nl > 5 ? nl - 5 : nl), P.f[file].name);   /* without .gguf */
         snprintf(ctx, sizeof ctx, "32768");
     }
     l->name = sx_entry_new(win, name, _("what the chat calls it"));
@@ -1500,7 +1522,10 @@ static void open_settings(int launcher, int file)
     l->eyes = sx_dropdown_new(win, l->eye_names, l->n_eyes, e_sel);
     l->ctx = sx_entry_new(win, ctx, _("tokens it remembers, like 32768"));
     l->layers = sx_entry_new(win, layers, _("all (everything on the graphics card), auto, or a number"));
-    l->opts = sx_entry_new(win, opts, _("anything else for llama-server, as on its command line"));
+    l->opts = sx_entry_new(win, "", _("anything else for llama-server, as on its command line"));
+    sx_entry_room(l->opts, LLAMA_OPTIONS);
+    sx_entry_set(l->opts, opts);
+    l->cut |= strcmp(sx_entry_get(l->opts), opts) != 0;
     l->parallel = sx_entry_new(win, par, _("chats at the same time (empty: llama-server decides)"));
     l->threads = sx_entry_new(win, thr, _("processor threads (empty: llama-server decides)"));
     l->batch = sx_entry_new(win, bat, _("tokens read in one go (empty: 2048)"));
@@ -1604,7 +1629,7 @@ static void build(SysForm *f)
     P.list = sx_list_new(win, NULL, 0, -1);
     sx_widget_on_change(P.list, on_pick, NULL);
     sx_list_on_action(P.list, on_action, NULL);
-    form_fill(f, P.list, 200, 20);      /* what each one is: its columns; what to do: its icons */
+    form_fill(f, P.list, 150, 15);      /* what each one is: its columns; what to do: its icons */
     form_group(f, 0);
     form_gap(f);
     /* empty: what AIcove found by itself, shown in the field */

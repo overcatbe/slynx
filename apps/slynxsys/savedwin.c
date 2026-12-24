@@ -226,7 +226,7 @@ void saved_window_open(void)
     for (int i = 0; i < W.n_src; i++)
         W.src_names[i] = W.src[i].name;
     W.cur = 0;
-    W.d = sys_dialog_new(N_("Saved passwords"), "", 1100, 760, gone, NULL);
+    W.d = sys_dialog_new(N_("Saved passwords"), "", 825, 570, gone, NULL);
     if (!W.d)
         return;
     SysForm *f = sys_dialog_form(W.d);
@@ -251,7 +251,7 @@ void saved_window_open(void)
     sx_list_headers(W.list, HEAD, 4);
     sx_list_on_sort(W.list, on_sort, NULL);
     sx_list_on_action(W.list, on_action, NULL);
-    form_grow(f, W.list, 300);
+    form_grow(f, W.list, 225);
     sys_dialog_button(W.d, _("Close"), SX_BUTTON_NORMAL, on_close);
     sys_dialog_button(W.d, _("Export…"), SX_BUTTON_NORMAL, on_export);
     load("");

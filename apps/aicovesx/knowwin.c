@@ -242,7 +242,7 @@ static void layout(SxWindow *w, void *data)
 {
     (void) data;
     SxApp *a = w->app;
-    int pad = sx_px(a, a->theme.padding), ch = sx_control_height(a), bw, bh;
+    int pad = sx_space(a, SX_TO_LABEL), ch = sx_control_height(a), bw, bh;
     int x = 2 * pad, right = w->w - 2 * pad, y = 2 * pad;
     sx_widget_place(K.head, x, y, right - x, ch);
     sx_widget_size(K.head, &bw, &bh);
@@ -303,7 +303,7 @@ void knowledge_window(SxApp *app, const Persona *p, const char *chooser)
     K.app = app;
     keep(p);
     snprintf(K.chooser, sizeof K.chooser, "%s", chooser);
-    K.win = sx_window_new(app, "", 620, 460, 420, 300, paint, NULL, NULL);
+    K.win = sx_window_new(app, "", 465, 345, 315, 225, paint, NULL, NULL);
     if (!K.win)
         return;
     title();

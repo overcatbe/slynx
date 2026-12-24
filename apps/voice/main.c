@@ -159,6 +159,7 @@ static struct {
     Entry e[MAXV];
     int n;
     char *labels[MAXV];
+    SxScroll *sc;                       /* the settings table */
     SxWidget *l_voice, *voice, *other, *rec, *play_clip, *clip_info;
     pid_t recording;                    /* pw-record's, 0 none */
     int rec_secs, rec_timer;
@@ -786,8 +787,8 @@ static void as_layout(SxWindow *w, void *data)
 {
     (void) data;
     SxApp *a = w->app;
-    int pad = sx_px(a, a->theme.padding), ch = sx_control_height(a);
-    int left = 2 * pad, right = w->w - 2 * pad, y = 2 * pad, label = sx_px(a, 80), fx = left + label;
+    int pad = sx_space(a, SX_TO_LABEL), ch = sx_control_height(a);
+    int left = 2 * pad, right = w->w - 2 * pad, y = 2 * pad, label = sx_pt(a, 60), fx = left + label;
     sx_widget_place(D.l_for, left, y, label - pad, ch);
     sx_widget_place(D.forwho, fx, y, right - fx, ch);
     y += ch + pad;
@@ -906,7 +907,7 @@ static void on_save_as(SxWidget *w, void *d)
         say(_("Choose a voice first (or Other clip…)."));
         return;
     }
-    D.win = sx_window_new(W.app, _("Save as a voice"), 520, 236, 420, 216, paint, NULL, NULL);
+    D.win = sx_window_new(W.app, _("Save as a voice"), 390, 177, 315, 162, paint, NULL, NULL);
     if (!D.win)
         return;
     /* For: yours, then the personas (by name); the one whose voice is open first chosen */
@@ -1002,7 +1003,7 @@ static void ex_layout(SxWindow *w, void *data)
 {
     (void) data;
     SxApp *a = w->app;
-    int pad = sx_px(a, a->theme.padding), ch = sx_control_height(a);
+    int pad = sx_space(a, SX_TO_LABEL), ch = sx_control_height(a);
     int left = 2 * pad, right = w->w - 2 * pad;
     sx_widget_place(X.mine, left, 2 * pad, right - left, ch);
     int bottom = w->h - 2 * pad - ch;
@@ -1118,7 +1119,7 @@ static void on_export(SxWidget *w, void *d)
     snprintf(X.name, sizeof X.name, "%s", e->name);
     char t[200];
     snprintf(t, sizeof t, _("Export %s"), e->label);
-    X.win = sx_window_new(W.app, t, 520, 150, 420, 130, paint, NULL, NULL);
+    X.win = sx_window_new(W.app, t, 390, 112.5, 315, 97.5, paint, NULL, NULL);
     if (!X.win)
         return;
     X.mine = sx_toggle_new(X.win, _("My own or a made-up voice, I'm responsible for it"), 0);
@@ -1291,8 +1292,8 @@ static void nm_layout(SxWindow *w, void *data)
 {
     (void) data;
     SxApp *a = w->app;
-    int pad = sx_px(a, a->theme.padding), ch = sx_control_height(a);
-    int left = 2 * pad, right = w->w - 2 * pad, y = 2 * pad, label = sx_px(a, 80), fx = left + label;
+    int pad = sx_space(a, SX_TO_LABEL), ch = sx_control_height(a);
+    int left = 2 * pad, right = w->w - 2 * pad, y = 2 * pad, label = sx_pt(a, 60), fx = left + label;
     if (N.del)
         sx_widget_place(N.question, left, y, right - left, ch);
     else {
@@ -1401,7 +1402,7 @@ static void nm_open(int del)
     snprintf(N.old, sizeof N.old, "%s", e->name);
     char title[300];
     snprintf(title, sizeof title, del ? _("Delete %s") : _("Rename %s"), e->label);
-    N.win = sx_window_new(W.app, title, 520, del ? 140 : 190, 420, del ? 120 : 170, paint, NULL, NULL);
+    N.win = sx_window_new(W.app, title, 390, del ? 105 : 142.5, 315, del ? 90 : 127.5, paint, NULL, NULL);
     if (!N.win)
         return;
     if (del) {
@@ -1594,7 +1595,7 @@ static void tags_layout(SxWindow *w, void *data)
 {
     (void) data;
     SxApp *a = w->app;
-    int pad = sx_px(a, a->theme.padding), ch = sx_control_height(a), gap = pad / 2;
+    int pad = sx_space(a, SX_TO_LABEL), ch = sx_control_height(a), gap = pad / 2;
     int left = 2 * pad, right = w->w - 2 * pad, top = 2 * pad, width = right - left;
     int bottom = w->h - 2 * pad - ch;
     int x = place_right(T.add, right, bottom, ch);
@@ -1722,7 +1723,7 @@ static void tags_open(SxWidget *w, void *d)
         sx_window_present(T.win);
         return;
     }
-    T.win = sx_window_new(W.app, _("Tags"), 460, 720, 300, 320, paint, NULL, NULL);
+    T.win = sx_window_new(W.app, _("Tags"), 345, 540, 225, 240, paint, NULL, NULL);
     if (!T.win)
         return;
     if (T.have_geom && T.geom[2] > 0 && T.geom[3] > 0)
@@ -1944,24 +1945,33 @@ static int place_right(SxWidget *wd, int right, int y, int h)
 static void table_row(SxApp *a, SxWidget *name, SxWidget *ctl, SxWidget *box, SxWidget *what, int x, int y,
                       int nw, int cw, int kw)
 {
-    int pad = sx_px(a, a->theme.padding), ch = sx_control_height(a);
-    sx_widget_place(name, x, y, nw, ch);
+    int pad = sx_space(a, SX_TO_LABEL), ch = sx_control_height(a);
+    sx_scroll_place(W.sc, name, x, y, nw, ch);
     if (box) {
-        sx_widget_place(ctl, x + nw + pad, y, cw, ch);
-        sx_widget_place(box, x + nw + cw + 2 * pad, y, kw, ch);
+        sx_scroll_place(W.sc, ctl, x + nw + pad, y, cw, ch);
+        sx_scroll_place(W.sc, box, x + nw + cw + 2 * pad, y, kw, ch);
     } else
-        sx_widget_place(ctl, x + nw + pad, y, cw + pad + kw, ch);
+        sx_scroll_place(W.sc, ctl, x + nw + pad, y, cw + pad + kw, ch);
     int ww, wh, ex = x + nw + cw + kw + 4 * pad;
     sx_widget_size(what, &ww, &wh);
-    sx_widget_place(what, ex, y, ww, ch);
+    sx_scroll_place(W.sc, what, ex, y, ww, ch);
+}
+
+/* place_right in the table, which scrolls */
+static int table_right(SxWidget *wd, int right, int y, int h)
+{
+    int bw, bh;
+    sx_widget_size(wd, &bw, &bh);
+    sx_scroll_place(W.sc, wd, right - bw, y, bw, h);
+    return right - bw;
 }
 
 static void layout(SxWindow *w, void *data)
 {
     (void) data;
     SxApp *a = w->app;
-    int pad = sx_px(a, a->theme.padding), ch = sx_control_height(a);
-    int left = 2 * pad, right = w->w - 2 * pad, y = 2 * pad, label = sx_px(a, 60);
+    int pad = sx_space(a, SX_TO_LABEL), ch = sx_control_height(a);
+    int left = 2 * pad, right = w->w - 2 * pad, y = 2 * pad, label = sx_pt(a, 45);
     /* two columns: the voice, the text and the tags left; the settings table right */
     int split = left + (right - left) * 44 / 100, lr = split - 2 * pad, fx = left + label;
     /* the bottom row, the whole width: what's going on, then the take's buttons */
@@ -1991,8 +2001,10 @@ static void layout(SxWindow *w, void *data)
     sx_widget_size(W.tags_btn, &bw, &bh);
     sx_widget_place(W.tags_btn, left, ty, bw, ch);
     sx_widget_place(W.text, left, y, lr - left, ty - pad - y);
-    /* right: the settings table */
-    int tx = split + pad, ry = 2 * pad, nw = 0, kw = sx_px(a, 72), cw = sx_px(a, 170), rh = ch + pad / 2;
+    /* right: the settings table, scrolling when it doesn't fit */
+    sx_scroll_area(W.sc, split + pad, 2 * pad, right - split - pad, top_end - 2 * pad);
+    right -= 2 * pad;                   /* room for the bar */
+    int tx = split + pad, ry = 0, nw = 0, kw = sx_pt(a, 54), cw = sx_pt(a, 127.5), rh = ch + pad / 2;
     SxWidget *names[NKNOBS + 4];
     int nn = 0;
     for (int k = 0; k < NKNOBS; k++)
@@ -2008,11 +2020,11 @@ static void layout(SxWindow *w, void *data)
     }
     for (int row = 0; row < 2; row++) {
         if (row == 0) {                 /* the table's own buttons on its heading's line: Fish's, the model's */
-            int hx = place_right(W.reset, right, ry, ch);
-            hx = place_right(W.fish, hx - pad, ry, ch);
-            sx_widget_place(W.l_row[row], tx, ry, hx - pad - tx, ch);
+            int hx = table_right(W.reset, right, ry, ch);
+            hx = table_right(W.fish, hx - pad, ry, ch);
+            sx_scroll_place(W.sc, W.l_row[row], tx, ry, hx - pad - tx, ch);
         } else
-            sx_widget_place(W.l_row[row], tx, ry, right - tx, ch);
+            sx_scroll_place(W.sc, W.l_row[row], tx, ry, right - tx, ch);
         ry += rh;
         if (row == 0) {
             table_row(a, W.l_seed, W.seed, NULL, W.what_seed, tx, ry, nw, cw, kw);
@@ -2037,9 +2049,10 @@ static void layout(SxWindow *w, void *data)
         ry += pad;
     }
     /* under the table, the voice: Save (into the one open), Save as… (a new one), Voice ▾ (the rest) */
-    x = place_right(W.keep, right, ry, ch);
-    x = place_right(W.save_as, x - pad, ry, ch);
-    place_right(W.vmenu, x - pad, ry, ch);
+    x = table_right(W.keep, right, ry, ch);
+    x = table_right(W.save_as, x - pad, ry, ch);
+    table_right(W.vmenu, x - pad, ry, ch);
+    sx_scroll_content(W.sc, ry + ch);
 }
 
 static void gone(SxWindow *w, void *data)
@@ -2099,18 +2112,19 @@ int main(int argc, char **argv)
     else
         snprintf(W.cache, sizeof W.cache, "%s/.cache/slynx/slynxvoice", home ? home : "");
     sx_mkdirs(W.cache, 0700);
-    int mx, my, mw, mh, ww = 1440, wh = 860;    /* (at least 1200 x 800: the table, its row of buttons) */   /* wide: 80 % of the monitor it opens on */
+    int mx, my, mw, mh;
+    double ww = 1080, wh = 645;         /* (at least 900 x 600 pt: the table, its row of buttons) */   /* wide: 80 % of the monitor it opens on */
     sx_pointer_monitor(W.app, &mx, &my, &mw, &mh);
-    double sc = W.app->scale > 0 ? W.app->scale : 1.0;
     if (mw > 0 && mh > 0) {
-        ww = (int) (mw * 0.8 / sc), wh = (int) (mh * 0.8 / sc);
-        ww = ww < 1200 ? 1200 : ww, wh = wh < 800 ? 800 : wh;
+        ww = sx_to_pt(W.app, mw * 0.8), wh = sx_to_pt(W.app, mh * 0.8);
+        ww = ww < 900 ? 900 : ww, wh = wh < 600 ? 600 : wh;
     }
-    W.win = sx_window_new(W.app, "slynxvoice", ww, wh, 1200, 800, paint, NULL, NULL);
+    W.win = sx_window_new(W.app, "slynxvoice", ww, wh, 900, 600, paint, NULL, NULL);
     if (!W.win)
         return 1;
     sx_window_main(W.win);
     W.win->on_destroy = gone;
+    W.sc = sx_scroll_new(W.win);
     W.l_voice = label(_("Voice"));
     W.voice = sx_dropdown_new(W.win, NULL, 0, -1);
     sx_widget_on_change(W.voice, on_voice, NULL);

@@ -418,7 +418,11 @@ static int run(char *const argv[], const char *input, Buf *out)
     }
     pid_t p = fork();
     if (p == 0) {
-        dup2(input ? in[0] : open("/dev/null", O_RDONLY), 0);
+        int from = input ? in[0] : open("/dev/null", O_RDONLY | O_CLOEXEC);
+        if (from >= 0)
+            dup2(from, 0);
+        else
+            close(0);
         dup2(o[1], 1);
         int dn = open("/dev/null", O_WRONLY);
         if (dn >= 0)

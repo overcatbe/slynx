@@ -85,7 +85,7 @@ void sx_focus_ring(SxWidget *w, SxCanvas *c, int x, int y, int width, int height
     if (!w->focus || w->disabled || !w->win->keyboard)
         return;                     /* only while you're using the keyboard, like GTK */
     SxApp *a = w->win->app;
-    int g = sx_px(a, 2), lw = sx_px(a, 1) > 0 ? sx_px(a, 1) : 1;
+    int g = sx_pt(a, 1.5), lw = sx_pt(a, 0.75) > 0 ? sx_pt(a, 0.75) : 1;
     x -= g;
     y -= g;
     width += 2 * g;

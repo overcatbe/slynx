@@ -41,6 +41,10 @@ set: Off at login | switches Bluetooth off at every login | off
 
 Hardware lists system, processor, memory, graphics cards with the programs using their memory, disks. Sensors shows temperatures & fans with the limits of the chip.
 
+== Printers
+
+Lists CUPS printers with their state & default mark, sets the default printer, sends a test page, and cancels print jobs. Adding drivers or network printers opens CUPS in the browser (http://localhost:631).
+
 == Disks
 
 The content of a disk as a pie chart: by kind or, with Folders, by folder. A click opens a part, the middle goes back. The list shows sizes & the last access. Nothing is deleted here.

@@ -854,7 +854,7 @@ static void layout(SxWindow *w, void *d)
 {
     Comp *c = d;
     SxApp *a = w->app;
-    int pad = sx_px(a, 10), ch = sx_control_height(a), lw = 0, y = pad, bw, bh;
+    int pad = sx_pt(a, 7.5), ch = sx_control_height(a), lw = 0, y = pad, bw, bh;
     for (int k = 0; k < 5; k++) {
         sx_widget_size(c->lab[k], &bw, &bh);
         if (bw > lw)
@@ -865,12 +865,12 @@ static void layout(SxWindow *w, void *d)
     for (int k = 0; k < 5; k++) {
         sx_widget_size(c->lab[k], &bw, &bh);
         sx_widget_place(c->lab[k], pad, y + (ch - bh) / 2, bw, bh);
-        sx_widget_place(rows[k], fx, y, k == 0 && fw > sx_px(a, 420) ? sx_px(a, 420) : fw, ch);
+        sx_widget_place(rows[k], fx, y, k == 0 && fw > sx_pt(a, 315) ? sx_pt(a, 315) : fw, ch);
         y += ch + pad / 2;
     }
     if (c->na) {
         int n = c->na < 4 ? c->na : 4;
-        int rh = sx_font_height(a->font) + 2 * sx_px(a, a->theme.spacing);
+        int rh = sx_font_height(a->font) + 2 * sx_space(a, SX_ROW);
         sx_widget_place(c->atts, fx, y, fw, n * rh + 2);
         y += n * rh + 2 + pad / 2;
     }
@@ -959,7 +959,7 @@ void compose_open(int kind, int from, const Mail *orig, const char *raw, const c
     c->next = ALL;
     ALL = c;
     const char *title = c->kind == WRITE_FORWARD ? _("Forward") : c->kind == WRITE_NEW ? _("A new mail") : _("Reply");
-    c->win = sx_window_new(mail_app(), title, 820, 720, 480, 420, paint, NULL, c);
+    c->win = sx_window_new(mail_app(), title, 615, 540, 360, 315, paint, NULL, c);
     c->win->on_destroy = on_gone;
     c->win->on_close = on_close;
     c->win->on_key = on_key;

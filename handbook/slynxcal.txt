@@ -52,7 +52,8 @@ Off by default. Fetch now downloads the public holidays of last year, this year,
 
 In slynxbar's Clock widget.
 
-set: Shows | Time, Date and time, With seconds | Date and time
+set: Shows | Time, Date and time; the date as the locale for dates writes it | Date and time
+set: Seconds | on, off | off
 set: 12 hours | on, off | off
 set: The week begins on | From the locale, Monday, Sunday | From the locale
 set: Months | One, Two, Three | One

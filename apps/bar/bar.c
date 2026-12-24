@@ -7,7 +7,7 @@
  *
  *   show = yes          the bar (bar 1: yes unless set; 2 … 4: no unless set)
  *   edge = bottom       bottom, top, left or right (left and right: a standing bar)
- *   size = 0            how thick, in px at scale 1 (its height, or its width standing); 0: as the
+ *   size-pt = 0         how thick, in pt (its height, or its width standing); 0: as the
  *                       font asks
  *   autohide = yes      hidden until the mouse comes to its edge (5 px), gone again when it
  *                       leaves; it keeps no room then. "no": always there, and maximised windows
@@ -17,7 +17,8 @@
  *                       bar 2 on); it keeps no room either
  *   menu, launchers, windows, tray = yes            each shown or not
  *   workspaces, network, sound, clipboard = yes     each shown or not
- *   clock = date        "time" (14:05), "date" (Fri 27 Nov  14:05), "seconds" (… 14:05:09), "none"
+ *   clock = date        "time" (14:05), "date" (Fri 27 Nov  14:05, as the locale writes it), "none"
+ *   clock-seconds = on  14:05:09, with either (before: clock = seconds, the date and seconds)
  *
  * Changing the edge or the size starts the bar anew (every icon at its new size).
  *
@@ -70,12 +71,12 @@ typedef struct {
     int active, minimized;
     int hot_x, on_x_press;              /* a window's ×: the mouse on it, pressed on it */
     int pressed_button;                 /* which one went down (a release doesn't say) */
-    int count;                          /* a grouped window button: how many windows it stands for */
+    int count;                          /* a grouped window button: how many windows it stands for; a workspace: has it any */
     int ws;                             /* a window button: its workspace when it is another one, else -1 */
 } Cell;
 
 enum { K_S, K_PIN, K_TASK, K_TRAY, K_DESK, K_NET, K_SND, K_CLIP, K_DRAWER, K_CLOCK, K_MORE, K_BAT, K_KBD, K_MUSIC, K_OSK, K_BT,
-       K_LOCKS, K_TEMP };
+       K_LOCKS, K_TEMP, K_QUIET };
 enum { HIDE_NEVER, HIDE_MOUSE, HIDE_SMART };
 enum { E_BOTTOM, E_TOP, E_LEFT, E_RIGHT };
 #define MAX_DESKS 8
@@ -86,7 +87,7 @@ static struct {
     SxWindow *win;
     int n;                              /* which bar: 1 … MAX_BARS */
     char prog[8];                       /* its settings: "bar", "bar2" … */
-    int edge, size;                     /* E_*; how thick (px at scale 1), 0: as the font asks */
+    int edge, size;                     /* E_*; how thick (pixels here), 0: as the font asks */
     int opacity;                        /* its background, 0 … 100 %: below 100 a see-through window (0: only what is on it) */
     int full;                           /* the whole length of its edge (bar 1 at first); else as long as
                                          * its items, centred on its edge, like a dock */
@@ -98,7 +99,7 @@ static struct {
     LayoutEnt ent[LAYOUT_MAX];          /* what it shows, in its order (layout.c) */
     int n_ent;
     int sh_s, sh_tasks, sh_tray;        /* … so each is on it or not */
-    int sh_desks, sh_net, sh_snd, sh_clip, sh_clock, sh_bat, sh_kbd, sh_music, sh_osk, sh_bt, sh_locks, sh_temp;
+    int sh_desks, sh_net, sh_snd, sh_clip, sh_clock, sh_bat, sh_kbd, sh_music, sh_osk, sh_bt, sh_locks, sh_temp, sh_quiet;
     int grouping;                       /* the windows: one button per program */
     int music_buttons;                  /* the music: ⏮ ⏯ ⏹ ⏭ on the bar, beside its title */
     int music_width;                    /* its title's room: 0 none (the icon only), 1 narrow, 2 normal, 3 wide */
@@ -106,8 +107,9 @@ static struct {
     int music_scrolling;                /* it does now: the timer keeps going */
     int desk_flyout;                    /* the mouse resting on a workspace's number: its windows, small */
     int all_desks;                      /* every bar: the other workspaces' windows too (bar 1's file) */
-    char clock_mode[16];                /* time, date, seconds, none */
-    char clock_fmt[48];                 /* lying: its strftime format now */
+    char clock_mode[16];                /* time, date, none */
+    int clock_secs;                     /* with seconds */
+    char clock_fmt[64];                 /* lying: its strftime format now */
     int clock_timer;
     SxWidget *clock2;                   /* standing: the date under the time */
     int hours12;                        /* slynxsys → Programs → slynxcal: 12 hours (2:05 PM) */
@@ -141,6 +143,8 @@ static struct {
     Cell *clock_hit;             /* over the clock: a click opens slynxcal, a right click its settings */
     Cell *net, *snd, *clip;             /* the status, drawn by us (status.c tells what) */
     Cell *temp;                         /* the screens' colour temperature */
+    Cell *quiet;                        /* the bell: do not disturb */
+    int quiet_timer;
     Cell *osk;                          /* slynxkbd's button: the on-screen keyboard, shown or hidden */
     Cell *bat;                          /* the battery (shown only where there is one) */
     Cell *kbd;                          /* the keyboard layout: the active one's name */
@@ -173,14 +177,14 @@ static int standing(void)
     return B.edge == E_LEFT || B.edge == E_RIGHT;
 }
 
-/* how thick the bar is: its height, or standing its width. Size set: exactly that many pixels
- * (20 at least), everything on it follows; 0: as the font asks */
-#define MIN_BAR 20
+/* how thick the bar is: its height, or standing its width. Size set: exactly that
+ * (15 pt at least), everything on it follows; 0: as the font asks */
+#define MIN_BAR sx_pt_fixed(B.a, 15)
 static int bar_h(void)
 {
     if (B.size > 0)
         return B.size < MIN_BAR ? MIN_BAR : B.size;
-    return sx_control_height(B.a) + 2 * sx_px(B.a, 4);
+    return sx_control_height(B.a) + 2 * sx_pt(B.a, 3);
 }
 
 /* the room round the cells, across the bar: a tenth of its thickness when its size is set */
@@ -190,7 +194,7 @@ static int bar_pad(void)
         int p = bar_h() / 10;
         return p < 1 ? 1 : p;
     }
-    return sx_px(B.a, 4);
+    return sx_pt(B.a, 3);
 }
 
 /* a cell's side across the bar (the bar less its padding) */
@@ -206,13 +210,13 @@ static int icon_px(void)
         int c = cell_px(), m = c / 5 < 2 ? 2 : c / 5;
         return c - m;
     }
-    return cell_px() - sx_px(B.a, 8);
+    return cell_px() - sx_pt(B.a, 6);
 }
 
 /* the text on the bar: the normal font where it fits, else the small one */
 static XftFont *bar_font(void)
 {
-    return sx_font_height(B.a->font) + 2 <= cell_px() ? B.a->font : B.a->font_small;
+    return sx_font_height(B.a->font) + sx_pt(B.a, 1.5) <= cell_px() ? B.a->font : B.a->font_small;
 }
 
 static int clock_room(void);
@@ -221,8 +225,8 @@ static int clock_room(void);
 static int x_room(SxWidget *w)
 {
     Cell *k = (Cell *) w;
-    int r = sx_px(B.a, 22);
-    return k->kind == K_TASK && k->count <= 1 && w->w >= icon_px() + sx_px(B.a, 8) + r ? r : 0;
+    int r = sx_pt(B.a, 16.5);
+    return k->kind == K_TASK && k->count <= 1 && w->w >= icon_px() + sx_pt(B.a, 6) + r ? r : 0;
 }
 
 /* the music's buttons on the bar (music-buttons): ⏮ ⏯ ⏹ ⏭ at the cell's right end, lying bars only */
@@ -247,8 +251,8 @@ static void music_scroll_tick(SxApp *a, void *data)
 
 static int music_title_px(void)         /* the room for "artist – title": the width setting */
 {
-    static const int W[] = { 0, 120, 220, 320 };
-    return sx_px(B.a, W[B.music_width < 0 || B.music_width > 3 ? 2 : B.music_width]);
+    static const int W[] = { 0, 90, 165, 240 };
+    return sx_pt(B.a, W[B.music_width < 0 || B.music_width > 3 ? 2 : B.music_width]);
 }
 
 static int music_btn_at(SxWidget *w, int x)    /* 1 … 4 for a button under x (inside the widget), 0 none */
@@ -282,7 +286,7 @@ static void music_btn_paint(SxWidget *w, SxCanvas *c, int hot)
         if (hot == b && can) {
             XftColor h;
             sx_color_mix(a, &t->surface, &t->fg, t->hover * 2, &h);
-            sx_rrect(c, &h, bx + 1, w->y + (w->h - bw) / 2 + 1, bw - 2, bw - 2, sx_px(a, t->radius));
+            sx_rrect(c, &h, bx + 1, w->y + (w->h - bw) / 2 + 1, bw - 2, bw - 2, sx_line_px(a, t->radius));
         }
         const XftColor *col = can ? &t->fg : &t->dim;
         double cx = bx + bw / 2.0, bar = s * 0.35 > 1 ? s * 0.35 : 1;
@@ -327,7 +331,16 @@ static void conf_read(void)
     const char *e = sx_setting_get(P, "edge");
     B.edge = !e ? E_BOTTOM : !strcmp(e, "top") ? E_TOP : !strcmp(e, "left") ? E_LEFT
            : !strcmp(e, "right") ? E_RIGHT : E_BOTTOM;
-    B.size = sx_setting_int(P, "size", 0, 0, 200);
+    int pt = sx_setting_int(P, "size-pt", -1, -1, 150);
+    if (pt < 0 && (pt = sx_setting_int(P, "size", 0, 0, 200)) > 0) {
+        pt = (int) lround(pt * 0.75 / B.a->scale);  /* px until 0.5.4: as thick as it was, in pt from now on */
+        char v[16];
+        snprintf(v, sizeof v, "%d", pt);
+        sx_setting_put(P, "size-pt", v);
+        sx_setting_remove(P, "size");
+        sx_settings_save(B.a, P);
+    }
+    B.size = sx_pt_fixed(B.a, pt);
     B.full = sx_setting_bool(P, "full", B.n == 1);
     B.opacity = sx_setting_int(P, "opacity", 100, 0, 100);
     const char *h = sx_setting_get(P, "autohide");
@@ -351,6 +364,7 @@ static void conf_read(void)
     B.sh_bt = has[L_BT];
     B.sh_locks = has[L_LOCKS];
     B.sh_temp = has[L_TEMP];
+    B.sh_quiet = has[L_QUIET];
     B.sh_clock = has[L_CLOCK];
     /* the widgets' settings: one for all bars, in bar 1's file (slynxsys → slynxbar → Widgets) */
     B.grouping = sx_setting_bool("bar", "group", 0);
@@ -368,8 +382,8 @@ static void conf_read(void)
     B.hours12 = sx_hours12();
     const char *c = sx_setting_get("bar", "clock");
     snprintf(B.clock_mode, sizeof B.clock_mode, "%s",
-             c && (!strcmp(c, "time") || !strcmp(c, "seconds")) ? c
-             : "date");                        /* whether there is a clock: the layout says */
+             c && !strcmp(c, "time") ? c : "date");                        /* whether there is a clock: the layout says */
+    B.clock_secs = (c && !strcmp(c, "seconds")) || sx_setting_bool("bar", "clock-seconds", 0);
 }
 
 /* ---- the status icons: slynx's own (tools/icons/draw.py, status/slynxbar-*), in the theme's
@@ -411,7 +425,7 @@ static void status_paint(Cell *k, SxCanvas *c, const XftColor *bg)
     int px = icon_px(), ix = w->x + (w->w - px) / 2, iy = w->y + (w->h - px) / 2;
     char name[48] = "";
     if (k->kind == K_LOCKS) {           /* two icons, side by side (one above the other on a standing bar) */
-        int lying = w->w >= w->h, gap = sx_px(w->win->app, 4);
+        int lying = w->w >= w->h, gap = sx_pt(w->win->app, 3);
         int x0 = lying ? w->x + (w->w - 2 * px - gap) / 2 : ix, y0 = lying ? iy : w->y + (w->h - 2 * px - gap) / 2;
         SxImage *caps = status_icon(B.locked & LockMask ? "slynxbar-capslock-on" : "slynxbar-capslock-off");
         SxImage *num = status_icon(B.num_mask && (B.locked & B.num_mask) ? "slynxbar-numlock-on" : "slynxbar-numlock-off");
@@ -447,6 +461,8 @@ static void status_paint(Cell *k, SxCanvas *c, const XftColor *bg)
         snprintf(name, sizeof name, "slynxbar-keyboard");
     } else if (k->kind == K_TEMP) {     /* neutral: dim */
         snprintf(name, sizeof name, "slynxbar-temperature-%s", sx_temperature() < SX_KELVIN_NEUTRAL ? "warm" : "off");
+    } else if (k->kind == K_QUIET) {
+        snprintf(name, sizeof name, "slynxbar-bell-%s", sx_quiet() ? "off" : "on");
     } else if (k->kind == K_BT) {
         int conn = 0;
         for (int i = 0; i < B.bt_n; i++)
@@ -465,6 +481,20 @@ static void status_paint(Cell *k, SxCanvas *c, const XftColor *bg)
     SxImage *im = *name ? status_icon(name) : NULL;
     if (im)
         sx_image_draw(c, im, ix, iy, px, px);
+    if (k->kind == K_QUIET && sx_quiet()) {     /* not to be forgotten: a line, and how many came */
+        SxApp *a = w->win->app;
+        long missed = sx_quiet_missed(a);
+        sx_fill(c, &a->theme.accent, w->x + sx_pt(a, 3), w->y + w->h - sx_pt(a, 1.5), w->w - sx_pt(a, 6), sx_pt(a, 1.5));
+        if (missed > 0) {
+            char num[8];
+            XftFont *f = a->font_small ? a->font_small : a->font;
+            snprintf(num, sizeof num, missed > 99 ? "99+" : "%ld", missed);
+            int tw = sx_text_width(a, f, num), th = sx_font_height(f), pad = sx_pt(a, 1.5), bw = tw + 2 * pad;
+            int bx = w->x + w->w - bw - 1, by = w->y + 1;
+            sx_rrect(c, &a->theme.accent, bx, by, bw, th, sx_line_px(a, a->theme.radius));
+            sx_text(c, f, &a->theme.accent_text, bx + pad, by, num);
+        }
+    }
 }
 
 /* the status cells' words, by the pointer */
@@ -506,6 +536,19 @@ static void status_tip(Cell *k, char *out, size_t n)
         else
             snprintf(out, n, _("Colour temperature: neutral · click: slider · wheel: cooler, warmer · middle click: %d K"),
                      sx_temperature_warm());
+    } else if (k->kind == K_QUIET) {
+        long until = sx_quiet();
+        if (!until) {
+            snprintf(out, n, _("Notifications · click: do not disturb · right click: for a time"));
+        } else {
+            char to[40] = "", when[24];
+            if (until > 1) {
+                time_t t = (time_t) until;
+                sx_strftime(when, sizeof when, B.hours12 ? "%-I:%M %p" : "%H:%M", localtime(&t));
+                snprintf(to, sizeof to, _(" until %s"), when);
+            }
+            snprintf(out, n, _("Do not disturb%s · missed: %ld · click: notifications again"), to, sx_quiet_missed(B.a));
+        }
     } else if (k->kind == K_LOCKS) {
         snprintf(out, n, _("Caps Lock: %s · Num Lock: %s"), B.locked & LockMask ? _("on") : _("off"),
                  B.num_mask && (B.locked & B.num_mask) ? _("on") : _("off"));
@@ -565,11 +608,11 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
     SxTheme *t = &a->theme;
     XftColor bg;
     if (k->kind == K_NET || k->kind == K_SND || k->kind == K_CLIP || k->kind == K_BAT || k->kind == K_OSK || k->kind == K_BT ||
-        k->kind == K_LOCKS || k->kind == K_TEMP) {
+        k->kind == K_LOCKS || k->kind == K_TEMP || k->kind == K_QUIET) {
         bg = t->sidebar;
         if (w->hover || w->pressed) {
             sx_color_mix(a, &t->sidebar, &t->fg, w->pressed ? t->pressed : t->hover, &bg);
-            sx_rrect(c, &bg, w->x, w->y, w->w, w->h, sx_px(a, t->radius));
+            sx_rrect(c, &bg, w->x, w->y, w->w, w->h, sx_line_px(a, t->radius));
         }
         status_paint(k, c, &bg);
         return;
@@ -577,9 +620,9 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
     if (k->kind == K_MUSIC) {           /* the music: its icon, lying also "artist – title" */
         if ((w->hover || w->pressed) && !(music_btn_w() && k->hot_x)) {
             sx_color_mix(a, &t->surface, &t->fg, w->pressed ? t->pressed : t->hover, &bg);
-            sx_rrect(c, &bg, w->x, w->y, w->w, w->h, sx_px(a, t->radius));
+            sx_rrect(c, &bg, w->x, w->y, w->w, w->h, sx_line_px(a, t->radius));
         }
-        int is = icon_px(), pad = sx_px(a, 6);
+        int is = icon_px(), pad = sx_pt(a, 4.5);
         int ix = standing() || !k->text[0] ? w->x + (w->w - is) / 2 : w->x + pad;
         SxImage *note = status_icon(music_current() >= 0 ? "slynxbar-music" : "slynxbar-music-none");
         if (note)                       /* no player: the note faint */
@@ -596,9 +639,9 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
                 /* it runs through: one copy after another with a gap, 30 px a second */
                 struct timespec ts;
                 clock_gettime(CLOCK_MONOTONIC, &ts);
-                int gap = sx_px(a, 40), loop = tw + gap;
+                int gap = sx_pt(a, 30), loop = tw + gap;
                 long ms = ts.tv_sec * 1000L + ts.tv_nsec / 1000000;
-                int off = (int) ((ms * sx_px(a, 30) / 1000) % loop);
+                int off = (int) ((ms * sx_pt(a, 22.5) / 1000) % loop);
                 sx_canvas_clip(c, tx, w->y, room, w->h);
                 sx_text(c, f, ink, tx - off, ty, k->text);
                 sx_text(c, f, ink, tx - off + loop, ty, k->text);
@@ -621,37 +664,40 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
     if (k->kind == K_KBD) {             /* the keyboard: the active layout's name */
         if (w->hover || w->pressed) {
             sx_color_mix(a, &t->surface, &t->fg, w->pressed ? t->pressed : t->hover, &bg);
-            sx_rrect(c, &bg, w->x, w->y, w->w, w->h, sx_px(a, t->radius));
+            sx_rrect(c, &bg, w->x, w->y, w->w, w->h, sx_line_px(a, t->radius));
         }
         char fit[80];
         XftFont *f = standing() ? a->font_small : bar_font();
-        sx_text_fit(a, f, k->text, w->w - sx_px(a, 4), fit, sizeof fit);
+        sx_text_fit(a, f, k->text, w->w - sx_pt(a, 3), fit, sizeof fit);
         int tw = sx_text_width(a, f, fit);
         sx_text(c, f, &t->fg, w->x + (w->w - tw) / 2, w->y + (w->h - sx_font_height(f)) / 2, fit);
         return;
     }
-    if (k->kind == K_DESK) {            /* a workspace: its number, the current one in the accent */
+    if (k->kind == K_DESK) {            /* a workspace: its number, the current one in the accent; one with windows
+                                         * bright, with the line an active program has */
         if (k->active)
-            sx_rrect(c, &t->accent, w->x, w->y, w->w, w->h, sx_px(a, t->radius));
+            sx_rrect(c, &t->accent, w->x, w->y, w->w, w->h, sx_line_px(a, t->radius));
         else if (w->hover || w->pressed) {
             sx_color_mix(a, &t->surface, &t->fg, w->pressed ? t->pressed : t->hover, &bg);
-            sx_rrect(c, &bg, w->x, w->y, w->w, w->h, sx_px(a, t->radius));
+            sx_rrect(c, &bg, w->x, w->y, w->w, w->h, sx_line_px(a, t->radius));
         }
         int tw = sx_text_width(a, bar_font(), k->text);
-        sx_text(c, bar_font(), k->active ? &t->accent_text : &t->dim, w->x + (w->w - tw) / 2,
+        sx_text(c, bar_font(), k->active ? &t->accent_text : k->count ? &t->fg : &t->dim, w->x + (w->w - tw) / 2,
                 w->y + (w->h - sx_font_height(bar_font())) / 2, k->text);
+        if (k->count && !k->active)
+            sx_fill(c, &t->accent, w->x + sx_pt(a, 3), w->y + w->h - sx_pt(a, 1.5), w->w - sx_pt(a, 6), sx_pt(a, 1.5));
         return;
     }
     if (k->active) {
         sx_color_mix(a, &t->surface, &t->accent, 22, &bg);
-        sx_rrect_border(c, &bg, &t->border, w->x, w->y, w->w, w->h, sx_px(a, t->radius), 1);
-        sx_fill(c, &t->accent, w->x + sx_px(a, 4), w->y + w->h - sx_px(a, 2), w->w - sx_px(a, 8), sx_px(a, 2));
+        sx_rrect_border(c, &bg, &t->border, w->x, w->y, w->w, w->h, sx_line_px(a, t->radius), 1);
+        sx_fill(c, &t->accent, w->x + sx_pt(a, 3), w->y + w->h - sx_pt(a, 1.5), w->w - sx_pt(a, 6), sx_pt(a, 1.5));
     } else if (w->hover || w->pressed) {
         sx_color_mix(a, &t->surface, &t->fg, w->pressed ? t->pressed : t->hover, &bg);
-        sx_rrect_border(c, &bg, &bg, w->x, w->y, w->w, w->h, sx_px(a, t->radius), 1);
+        sx_rrect_border(c, &bg, &bg, w->x, w->y, w->w, w->h, sx_line_px(a, t->radius), 1);
     }
     if (k->kind == K_MORE) {            /* »: the ones that didn't fit, pointing along the bar */
-        double s = icon_px() / 7.0, lw = sx_px(a, 1) > 0 ? 1.6 * sx_px(a, 1) : 1.6;
+        double s = icon_px() / 7.0, lw = sx_stroke(s, 0.53);
         double cx = w->x + w->w / 2.0, cy = w->y + w->h / 2.0;
         for (int i = -1; i <= 1; i += 2) {
             double o = i * s * 0.9;
@@ -674,7 +720,7 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
                 k->letter);
     }
     if (k->kind == K_DRAWER) {          /* a drawer: a small triangle in the corner, pointing away from the edge */
-        double s = w->w * 0.13, m = sx_px(a, 2);
+        double s = w->w * 0.13, m = sx_pt(a, 1.5);
         double cx = w->x + w->w - m - s, cy = B.edge == E_TOP ? w->y + w->h - m - s : w->y + m + s;
         const XftColor *col = &t->fg;
         switch (B.edge) {
@@ -687,15 +733,15 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
     if (k->count > 1) {                 /* a grouped window button: how many windows */
         char num[12];
         snprintf(num, sizeof num, "%d", k->count);
-        int nw = sx_text_width(a, a->font_small, num) + sx_px(a, 6), nh = sx_font_height(a->font_small);
-        int nx = ix + px - nw / 2, ny = iy - sx_px(a, 2);
+        int nw = sx_text_width(a, a->font_small, num) + sx_pt(a, 4.5), nh = sx_font_height(a->font_small);
+        int nx = ix + px - nw / 2, ny = iy - sx_pt(a, 1.5);
         sx_rrect(c, &t->accent, nx, ny, nw, nh, nh / 2);
-        sx_text(c, a->font_small, &t->accent_text, nx + sx_px(a, 3), ny, num);
+        sx_text(c, a->font_small, &t->accent_text, nx + sx_pt(a, 2.25), ny, num);
     }
     int xr = x_room(w);
     if (k->text[0]) {
         char fit[200];
-        int tx = ix + px + sx_px(a, 6), room = w->x + w->w - tx - sx_px(a, 6) - xr;
+        int tx = ix + px + sx_pt(a, 4.5), room = w->x + w->w - tx - sx_pt(a, 4.5) - xr;
         if (room > 0) {
             sx_text_fit(a, bar_font(), k->text, room, fit, sizeof fit);
             sx_text(c, bar_font(), k->minimized || k->ws >= 0 ? &t->dim : &t->fg, tx,
@@ -704,13 +750,13 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
     }
     if (xr) {                           /* the ×: closes the window (as its own × would: it may ask first) */
         double cx = w->x + w->w - xr / 2.0, cy = w->y + w->h / 2.0;
-        double s = sx_px(a, 4), lw = sx_px(a, 1) > 0 ? 1.4 * sx_px(a, 1) : 1.4;
+        double s = sx_pt(a, 3), lw = sx_stroke(s, 0.35);
         int hot = w->hover && k->hot_x;
         if (hot) {
             XftColor hv;
             sx_color_mix(a, &t->surface, &t->fg, t->hover * 2, &hv);
-            sx_rrect(c, &hv, (int) (cx - s - sx_px(a, 4)), (int) (cy - s - sx_px(a, 4)), (int) (2 * s) + sx_px(a, 8),
-                     (int) (2 * s) + sx_px(a, 8), sx_px(a, 3));
+            sx_rrect(c, &hv, (int) (cx - s - sx_pt(a, 3)), (int) (cy - s - sx_pt(a, 3)), (int) (2 * s) + sx_pt(a, 6),
+                     (int) (2 * s) + sx_pt(a, 6), sx_pt(a, 2.25));
         }
         sx_line(c, hot ? &t->fg : &t->dim, cx - s, cy - s, cx + s, cy + s, lw);
         sx_line(c, hot ? &t->fg : &t->dim, cx - s, cy + s, cx + s, cy - s, lw);
@@ -726,7 +772,7 @@ static void cell_motion(SxWidget *w, int x, int y)
     if (k->kind == K_DESK && B.desk_flyout)
         fly_hover(k->index);
     if (k->kind == K_NET || k->kind == K_SND || k->kind == K_CLIP || k->kind == K_BAT || k->kind == K_OSK || k->kind == K_BT ||
-        k->kind == K_LOCKS || k->kind == K_TEMP) {
+        k->kind == K_LOCKS || k->kind == K_TEMP || k->kind == K_QUIET) {
         char tip[400];
         status_tip(k, tip, sizeof tip);
         sx_tip(w, w->x, w->y, w->w, w->h, tip);
@@ -783,7 +829,7 @@ static void cell_size(SxWidget *w, int *width, int *height)
     int px = cell_px();
     if (k->kind == K_MUSIC && !standing()) {    /* the icon, the title in its room (it doesn't jump) */
         int room = music_title_px();
-        *width = (k->text[0] && room ? icon_px() + 3 * sx_px(B.a, 6) + room : px) + MUSIC_BUTTONS * music_btn_w();
+        *width = (k->text[0] && room ? icon_px() + 3 * sx_pt(B.a, 4.5) + room : px) + MUSIC_BUTTONS * music_btn_w();
         *height = px;
         return;
     }
@@ -794,12 +840,12 @@ static void cell_size(SxWidget *w, int *width, int *height)
             if (tw > most)
                 most = tw;
         }
-        *width = most + 2 * sx_px(B.a, 8) > px ? most + 2 * sx_px(B.a, 8) : px;
+        *width = most + 2 * sx_pt(B.a, 6) > px ? most + 2 * sx_pt(B.a, 6) : px;
         *height = px;
         return;
     }
     /* standing: every cell square, across the bar (a window's name shows if the bar is wide enough) */
-    *width = standing() || k->kind == K_DESK || !k->text[0] ? px : sx_px(B.a, 190);
+    *width = standing() || k->kind == K_DESK || !k->text[0] ? px : sx_pt(B.a, 142.5);
     *height = px;
 }
 
@@ -1091,11 +1137,19 @@ static void read_tasks(void)
             list[k++] = got[j];
     }
     N_ORDER = k;
+    int used[MAX_DESKS] = { 0 };
     for (int i = 0; i < k; i++) {
         ORDER_CELL[i] = skips_bar(list[i]) ? NO_CELL : -1;
-        if (ORDER_CELL[i] == NO_CELL)
-            XSelectInput(B.a->dpy, list[i], PropertyChangeMask);    /* it may change its mind */
+        XSelectInput(B.a->dpy, list[i], PropertyChangeMask);    /* it may change its mind, or its workspace */
+        long d = ORDER_CELL[i] == NO_CELL ? -1 : card(list[i], "_NET_WM_DESKTOP", -1);
+        if (d >= 0 && d < MAX_DESKS)    /* one on all of them (0xFFFFFFFF) marks none */
+            used[d] = 1;
     }
+    for (int i = 0; i < B.n_desks; i++)
+        if (B.desk[i] && B.desk[i]->count != used[i]) {
+            B.desk[i]->count = used[i];
+            sx_widget_redraw(&B.desk[i]->base);
+        }
     n = (unsigned long) k;
     if (got)
         XFree(got);
@@ -1621,22 +1675,22 @@ static void sp_paint(SxWindow *w, SxCanvas *c, void *data)
 {
     (void) data;
     SxTheme *t = &B.a->theme;
-    sx_rrect_border(c, &t->bg, &t->border, 0, 0, w->w, w->h, sx_px(B.a, t->radius), 1);   /* as a window: the switch shows on it */
+    sx_rrect_border(c, &t->bg, &t->border, 0, 0, w->w, w->h, sx_line_px(B.a, t->radius), 1);   /* as a window: the switch shows on it */
 }
 
 static int sp_pad(void)
 {
-    return sx_px(B.a, 12);
+    return sx_pt(B.a, 9);
 }
 
 static int sp_width(void)
 {
-    return sx_px(B.a, 340);
+    return sx_pt(B.a, 255);
 }
 
 static int sp_height(int rows, int mic)
 {
-    int ch = sx_control_height(B.a), gap = sx_px(B.a, 8), fh = sx_font_height(B.a->font);
+    int ch = sx_control_height(B.a), gap = sx_pt(B.a, 6), fh = sx_font_height(B.a->font);
     int h = 2 * sp_pad() + fh + gap + ch + gap + ch;
     if (rows)                           /* a line, then a row per program */
         h += 2 * gap + 1 + rows * ch + (rows - 1) * gap;
@@ -1648,8 +1702,8 @@ static int sp_height(int rows, int mic)
 static void sp_layout(SxWindow *w, void *data)
 {
     (void) data;
-    int pad = sp_pad(), gap = sx_px(B.a, 8), ch = sx_control_height(B.a), fh = sx_font_height(B.a->font);
-    int cw, chh, y = pad, inner = w->w - 2 * pad, nw = sx_px(B.a, 96);
+    int pad = sp_pad(), gap = sx_pt(B.a, 6), ch = sx_control_height(B.a), fh = sx_font_height(B.a->font);
+    int cw, chh, y = pad, inner = w->w - 2 * pad, nw = sx_pt(B.a, 72);
     sx_widget_place(SP.name, pad, y, inner, fh);
     y += fh + gap;
     sx_widget_place(SP.vol, pad, y, inner, ch);
@@ -1684,7 +1738,7 @@ static void sp_layout(SxWindow *w, void *data)
 /* where it goes: beside the speaker, lying bars centred on it */
 static void sp_place(int pw, int ph, int *x, int *y)
 {
-    beside(SP.cell, pw, ph, sx_px(B.a, 4), x, y);
+    beside(SP.cell, pw, ph, sx_pt(B.a, 3), x, y);
     if (!standing())
         *x += SP.cell->w / 2 - pw / 2;
 }
@@ -1859,7 +1913,7 @@ static void temp_changed(void)
 static void tp_layout(SxWindow *w, void *data)
 {
     (void) data;
-    int pad = sp_pad(), gap = sx_px(B.a, 8), ch = sx_control_height(B.a), fh = sx_font_height(B.a->font);
+    int pad = sp_pad(), gap = sx_pt(B.a, 6), ch = sx_control_height(B.a), fh = sx_font_height(B.a->font);
     int cw, chh, y = pad, inner = w->w - 2 * pad;
     sx_widget_place(TP.name, pad, y, inner, fh);
     y += fh + gap;
@@ -1907,7 +1961,7 @@ static void temp_popup(SxWidget *cell)
         return;
     }
     int k = sx_temperature(), pw = sp_width(), ph = sp_height(0, 0), x, y;
-    beside(cell, pw, ph, sx_px(B.a, 4), &x, &y);
+    beside(cell, pw, ph, sx_pt(B.a, 3), &x, &y);
     if (!standing())
         x += cell->w / 2 - pw / 2;
     TP.win = sx_popup_new(B.a, x, y, pw, ph, sp_paint, NULL, NULL);
@@ -2007,19 +2061,19 @@ static void btp_paint(SxWindow *w, SxCanvas *c, void *data)
 {
     (void) data;
     SxTheme *t = &B.a->theme;
-    sx_rrect_border(c, &t->bg, &t->border, 0, 0, w->w, w->h, sx_px(B.a, t->radius), 1);
+    sx_rrect_border(c, &t->bg, &t->border, 0, 0, w->w, w->h, sx_line_px(B.a, t->radius), 1);
 }
 
 static int btp_height(int rows)
 {
-    int pad = sp_pad(), gap = sx_px(B.a, 8), ch = sx_control_height(B.a);
+    int pad = sp_pad(), gap = sx_pt(B.a, 6), ch = sx_control_height(B.a);
     return 2 * pad + ch + 2 * gap + 1 + (rows ? rows * ch + (rows - 1) * gap : ch) + 2 * gap + 1 + ch;
 }
 
 static void btp_layout(SxWindow *w, void *data)
 {
     (void) data;
-    int pad = sp_pad(), gap = sx_px(B.a, 8), ch = sx_control_height(B.a), cw, chh;
+    int pad = sp_pad(), gap = sx_pt(B.a, 6), ch = sx_control_height(B.a), cw, chh;
     int y = pad, inner = w->w - 2 * pad;
     sx_widget_place(BTP.power, pad, y, inner, ch);
     y += ch + gap;
@@ -2044,7 +2098,7 @@ static void btp_layout(SxWindow *w, void *data)
 
 static void btp_place(int pw, int ph, int *x, int *y)
 {
-    beside(BTP.cell, pw, ph, sx_px(B.a, 4), x, y);
+    beside(BTP.cell, pw, ph, sx_pt(B.a, 3), x, y);
     if (!standing())
         *x += BTP.cell->w / 2 - pw / 2;
 }
@@ -2367,8 +2421,8 @@ static void fly_paint(SxWindow *w, SxCanvas *c, void *data)
     (void) data;
     SxApp *a = B.a;
     SxTheme *t = &a->theme;
-    int pad = sx_px(a, 8);
-    sx_rrect_border(c, &t->bg, &t->border, 0, 0, w->w, w->h, sx_px(a, t->radius), 1);
+    int pad = sx_pt(a, 6);
+    sx_rrect_border(c, &t->bg, &t->border, 0, 0, w->w, w->h, sx_line_px(a, t->radius), 1);
     sx_fill(c, &t->sidebar, pad, pad, w->w - 2 * pad, w->h - 2 * pad);     /* the screen */
     if (!FLY.n) {
         const char *e = _("Empty");
@@ -2383,11 +2437,11 @@ static void fly_paint(SxWindow *w, SxCanvas *c, void *data)
             continue;
         sx_fill(c, FLY.active[i] ? &t->accent : &t->border, x, y, ww, hh);
         sx_fill(c, &t->surface, x + 1, y + 1, ww - 2, hh - 2);
-        int is = sx_px(a, 16) < hh - 4 ? sx_px(a, 16) : hh - 4, ix = x + sx_px(a, 3), iy = y + sx_px(a, 3);
-        if (is >= 8 && FLY.icon[i])
+        int is = sx_pt(a, 12) < hh - sx_pt(a, 3) ? sx_pt(a, 12) : hh - sx_pt(a, 3), ix = x + sx_pt(a, 2.25), iy = y + sx_pt(a, 2.25);
+        if (is >= sx_pt(a, 6) && FLY.icon[i])
             sx_image_draw(c, FLY.icon[i], ix, iy, is, is);
-        int tx = ix + (is >= 8 ? is + sx_px(a, 4) : 0), room = x + ww - tx - sx_px(a, 3);
-        if (room > sx_px(a, 20) && hh >= sx_font_height(a->font_small) + 4) {
+        int tx = ix + (is >= sx_pt(a, 6) ? is + sx_pt(a, 3) : 0), room = x + ww - tx - sx_pt(a, 2.25);
+        if (room > sx_pt(a, 15) && hh >= sx_font_height(a->font_small) + sx_pt(a, 3)) {
             char fit[120];
             sx_text_fit(a, a->font_small, FLY.title[i], room, fit, sizeof fit);
             sx_text(c, a->font_small, &t->fg, tx, iy, fit);
@@ -2400,7 +2454,7 @@ static void fly_press(SxWidget *wd, int px, int py, int button)
 {
     if (button != Button1 || FLY.desk < 0)
         return;
-    int pad = sx_px(B.a, 8);
+    int pad = sx_pt(B.a, 6);
     Window pick = None;
     for (int i = FLY.n - 1; i >= 0 && !pick; i--) {
         int x = FLY.x[i], y = FLY.y[i], ww = FLY.w[i], hh = FLY.h[i];
@@ -2459,8 +2513,8 @@ static void fly_open(int desk)
     if (act)
         XFree(act);
     int sw = DisplayWidth(B.a->dpy, B.a->screen), sh = DisplayHeight(B.a->dpy, B.a->screen);
-    int pw = sx_px(B.a, 300), ph = pw * sh / sw + 2 * sx_px(B.a, 8) - 2 * sx_px(B.a, 8) * sh / sw;
-    beside(&B.desk[desk]->base, pw, ph, sx_px(B.a, 4), &FLY.fx, &FLY.fy);
+    int pw = sx_pt(B.a, 225), ph = pw * sh / sw + 2 * sx_pt(B.a, 6) - 2 * sx_pt(B.a, 6) * sh / sw;
+    beside(&B.desk[desk]->base, pw, ph, sx_pt(B.a, 3), &FLY.fx, &FLY.fy);
     FLY.fw = pw, FLY.fh = ph;
     FLY.win = sx_bubble_new(B.a, FLY.fx, FLY.fy, pw, ph, fly_paint, NULL, &FLY);
     if (!FLY.win)
@@ -2585,6 +2639,60 @@ static void more_menu(SxWidget *w)
     menu_show(m, w);
 }
 
+/* ---- the bell: do not disturb (lib/quiet.c). A click: until switched off, or off again; the right button: for a time ---- */
+static void quiet_show(SxApp *a, void *data)
+{
+    (void) data;
+    if (B.quiet_timer)
+        sx_after_cancel(a, B.quiet_timer);
+    B.quiet_timer = 0;
+    sx_widget_redraw(&B.quiet->base);
+    long until = sx_quiet(), left = until > 1 ? until - (long) time(NULL) : 0;
+    if (left > 0)                       /* over by itself: the bell shows it (a day at most, then looked at again) */
+        B.quiet_timer = sx_after(a, (int) (left < 86400 ? left : 86400) * 1000 + 200, quiet_show, NULL);
+}
+
+static void quiet_set(long until)
+{
+    sx_quiet_set(B.a, until);
+    quiet_show(B.a, NULL);
+}
+
+/* the next 7:00 */
+static time_t morning(int *today)
+{
+    time_t now = time(NULL);
+    struct tm t = *localtime(&now);
+    *today = t.tm_hour < 7;
+    if (!*today)
+        t.tm_mday++;
+    t.tm_hour = 7, t.tm_min = t.tm_sec = 0, t.tm_isdst = -1;
+    return mktime(&t);
+}
+
+enum { QUIET_OFF, QUIET_HOUR, QUIET_MORNING, QUIET_ON };
+static void on_quiet(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item;
+    int today, what = (int) (intptr_t) data;
+    quiet_set(what == QUIET_OFF ? 0 : what == QUIET_ON ? 1 : what == QUIET_HOUR ? (long) time(NULL) + 3600 : (long) morning(&today));
+}
+
+static void quiet_menu(SxWidget *cell)
+{
+    SxMenu *m = menu_new();
+    int today;
+    morning(&today);
+    if (sx_quiet()) {
+        sx_menu_add(m, _("Notifications again"), on_quiet, (void *) (intptr_t) QUIET_OFF);
+        sx_menu_add_separator(m);
+    }
+    sx_menu_add(m, _("For 1 hour"), on_quiet, (void *) (intptr_t) QUIET_HOUR);
+    sx_menu_add(m, today ? _("Until 7:00") : _("Until tomorrow, 7:00"), on_quiet, (void *) (intptr_t) QUIET_MORNING);
+    sx_menu_add(m, _("Until I switch it off"), on_quiet, (void *) (intptr_t) QUIET_ON);
+    menu_show(m, cell);
+}
+
 static void cell_press(SxWidget *w, int x, int y, int button)
 {
     (void) y;
@@ -2643,6 +2751,10 @@ static void cell_press(SxWidget *w, int x, int y, int button)
     if (k->kind == K_MUSIC && button == Button3) {     /* its settings */
         char *argv[] = { "slynxsys", "--page", "desktop/programs/slynxbar/Widgets", NULL };
         sx_spawn(argv, NULL);
+        return;
+    }
+    if (k->kind == K_QUIET && button == Button3) {
+        quiet_menu(w);
         return;
     }
     if (k->kind == K_NET && button == Button3) {
@@ -2753,7 +2865,7 @@ static void cell_drag(SxWidget *w, int x, int y)
         return;
     int px = w->x + x, py = w->y + y;
     if (!DRAG.moved) {
-        int dx = px - DRAG.x, dy = py - DRAG.y, far = sx_px(B.a, 8);
+        int dx = px - DRAG.x, dy = py - DRAG.y, far = sx_pt(B.a, 6);
         if (dx * dx + dy * dy < far * far)
             return;
         DRAG.moved = 1;
@@ -2812,6 +2924,13 @@ static void cell_release(SxWidget *w, int x, int y, int inside)
     } else if (k->kind == K_TEMP) {
         if (k->pressed_button == Button1)
             temp_popup(w);
+    } else if (k->kind == K_QUIET) {
+        if (k->pressed_button == Button1) {
+            quiet_set(sx_quiet() ? 0 : 1);
+            char tip[400];              /* what it is now, not only at the next move of the mouse */
+            status_tip(k, tip, sizeof tip);
+            sx_tip(w, w->x, w->y, w->w, w->h, tip);
+        }
     } else if (k->kind == K_BT) {
         if (k->pressed_button == Button1)
             bt_popup(w);
@@ -3003,6 +3122,7 @@ static int ent_len(int i, int cs, int gap)
     case L_CLIP:    return B.clip->base.visible ? cs : 0;
     case L_OSK:     return B.osk->base.visible ? cs : 0;
     case L_TEMP:    return B.temp->base.visible ? cs : 0;
+    case L_QUIET:   return B.quiet->base.visible ? cs : 0;
     case L_BAT:     return B.bat->base.visible ? cs : 0;
     case L_BT:      return B.bt->base.visible ? cs : 0;
     case L_LOCKS:   return B.locks->base.visible ? 2 * cs : 0;
@@ -3041,7 +3161,7 @@ static int ent_len(int i, int cs, int gap)
  * widest day and month names, AM or PM), so a narrower second or day doesn't move its neighbours */
 static int clock_room(void)
 {
-    static char fmt[48];
+    static char fmt[64];
     static XftFont *font;
     static int w;
     XftFont *f = bar_font();
@@ -3052,8 +3172,8 @@ static int clock_room(void)
         for (int day = 0; day < 7; day++)
             for (int pm = 0; pm < 2; pm++) {
                 struct tm t = { .tm_year = 126, .tm_mon = m, .tm_mday = 10, .tm_wday = day, .tm_hour = pm ? 22 : 10 };
-                char s[64];
-                strftime(s, sizeof s, B.clock_fmt, &t);
+                char s[128];
+                sx_strftime(s, sizeof s, B.clock_fmt, &t);
                 int tw = sx_text_even_width(B.a, f, s);
                 if (tw > w)
                     w = tw;
@@ -3070,7 +3190,7 @@ static void place_tasks(int pos, int room, int cs, int gap, int thick)
     int n = B.task_shown, more = n < B.n_tasks;
     if (more)
         room -= cs + gap;               /* their » at the end */
-    int each = standing() ? cs : sx_px(B.a, 190), least = standing() ? sx_px(B.a, 16) : cs;
+    int each = standing() ? cs : sx_pt(B.a, 142.5), least = standing() ? sx_pt(B.a, 12) : cs;
     if (n && each * n + gap * (n - 1) > room)
         each = (room - gap * (n - 1)) / n;
     if (each < least)
@@ -3096,6 +3216,7 @@ static void place_ent(int i, int pos, int len, int cs, int gap, int thick)
     case L_CLIP:    put(&B.clip->base, pos, cs, cs, thick); break;
     case L_OSK:     put(&B.osk->base, pos, cs, cs, thick); break;
     case L_TEMP:    put(&B.temp->base, pos, cs, cs, thick); break;
+    case L_QUIET:   put(&B.quiet->base, pos, cs, cs, thick); break;
     case L_BAT:     put(&B.bat->base, pos, cs, cs, thick); break;
     case L_BT:      put(&B.bt->base, pos, cs, cs, thick); break;
     case L_LOCKS:   put(&B.locks->base, pos, 2 * cs, cs, thick); break;
@@ -3112,7 +3233,7 @@ static void place_ent(int i, int pos, int len, int cs, int gap, int thick)
         break;
     case L_CLOCK:
         if (standing()) {               /* each line centred */
-            int room = thick - sx_px(B.a, 2);
+            int room = thick - sx_pt(B.a, 1.5);
             sx_widget_size(B.clock, &cw, &chh);
             put(B.clock, pos, chh, cw < room ? cw : room, thick);
             if (B.clock2->visible) {
@@ -3146,7 +3267,7 @@ static void place_ent(int i, int pos, int len, int cs, int gap, int thick)
 static void layout(SxWindow *w, void *data)
 {
     (void) data;
-    int pad = bar_pad(), gap = sx_px(B.a, 3), step = 3 * gap, cs = cell_px();
+    int pad = bar_pad(), gap = sx_pt(B.a, 2.25), step = 3 * gap, cs = cell_px();
     int thick = standing() ? w->w : w->h, full = standing() ? w->h : w->w;
     /* what shows (the rest is hidden: an entry not on this bar, a cell of none) */
     sx_widget_show(&B.s->base, B.sh_s);
@@ -3170,10 +3291,10 @@ static void layout(SxWindow *w, void *data)
     }
     int tasks = win >= 0 && B.sh_tasks;
     int edge = standing() ? B.mh : B.mw;
-    int inner = 2 * pad + sx_px(B.a, 4);
+    int inner = 2 * pad + sx_pt(B.a, 3);
     int most = (B.full ? full : edge) - inner + step;   /* the most it can be: room for every length and step */
     /* the launchers: as many as fit, leaving the windows room for up to five buttons */
-    int least = standing() ? sx_px(B.a, 16) : cs, wn = B.n_wins < 5 ? B.n_wins : 5;
+    int least = standing() ? sx_pt(B.a, 12) : cs, wn = B.n_wins < 5 ? B.n_wins : 5;
     int keep = tasks && wn ? wn * least + (wn - 1) * gap : 0;
     int room = most - fixed - (win >= 0 ? step + keep : 0), shown_l = n_l;
     if (n_l * (cs + step) > room) {
@@ -3215,7 +3336,7 @@ static void layout(SxWindow *w, void *data)
         int wl = 0;
         if (tasks && B.n_tasks) {
             int nt = B.task_shown + (B.task_shown < B.n_tasks);
-            wl = B.task_shown * (standing() ? cs : sx_px(B.a, 190)) + (nt - B.task_shown) * cs + (nt - 1) * gap;
+            wl = B.task_shown * (standing() ? cs : sx_pt(B.a, 142.5)) + (nt - B.task_shown) * cs + (nt - 1) * gap;
         }
         int want = inner + fixed + l_cost + (win >= 0 ? wl + step : 0) - step;
         if (want < cs + 2 * pad)
@@ -3343,21 +3464,23 @@ static void clock_tick(SxApp *a, void *data)
     clock_gettime(CLOCK_REALTIME, &ts);
     time_t now = ts.tv_sec;
     int ms_in = (int) (ts.tv_nsec / 1000000);
-    char s[48];
-    int secs = !strcmp(B.clock_mode, "seconds");
-    /* "Fri 27 Nov  14:05": the C locale's names (English, as the rest of slynx). Standing: the time,
+    char s[128];
+    int secs = B.clock_secs;
+    /* "Fri 27 Nov  14:05", as the locale writes dates (sx_date_format). Standing: the time,
      * and "27.11" under it, both small (a standing bar is narrow) */
     const char *hm = B.hours12 ? (secs ? "%-I:%M:%S %p" : "%-I:%M %p") : (secs ? "%H:%M:%S" : "%H:%M");
-    char fmt[48];
+    char fmt[64], day[48];
     if (standing()) {
         strftime(s, sizeof s, B.hours12 ? (secs ? "%-I:%M:%S" : "%-I:%M") : hm, localtime(&now));
         sx_label_set(B.clock, s);
-        strftime(s, sizeof s, "%d.%m", localtime(&now));
+        sx_date_format(day, sizeof day, SX_DATE_DIGITS);
+        strftime(s, sizeof s, day, localtime(&now));
         sx_label_set(B.clock2, s);
     } else {
-        snprintf(fmt, sizeof fmt, "%s%s", strcmp(B.clock_mode, "time") ? "%a %d %b  " : "", hm);
+        sx_date_format(day, sizeof day, SX_DATE_SHORT);
+        snprintf(fmt, sizeof fmt, "%s%s%s", strcmp(B.clock_mode, "time") ? day : "", strcmp(B.clock_mode, "time") ? "  " : "", hm);
         snprintf(B.clock_fmt, sizeof B.clock_fmt, "%s", fmt);
-        strftime(s, sizeof s, fmt, localtime(&now));
+        sx_strftime(s, sizeof s, fmt, localtime(&now));
         sx_label_set(B.clock, s);
     }
     sx_window_relayout(B.win);          /* "Mon" and "Wed" aren't as wide */
@@ -3421,7 +3544,7 @@ static void poll(SxApp *a, void *data)
                 B.edge == E_RIGHT ? B.mx + B.mw - 1 - rx : B.my + B.mh - 1 - ry;
         if (!on || d < 0)
             d = 1 << 20;
-        int near = d <= bar_h() + sx_px(a, 20);
+        int near = d <= bar_h() + sx_pt(a, 15);
         if (!B.up) {
             if (d < EDGE && !game_in_front() && !(mask & (Button1Mask | Button3Mask)))
                 set_up(1);
@@ -3478,6 +3601,10 @@ static void on_other(SxApp *a, XEvent *ev, void *data)
     }
     if (p == bar_atom("_SLYNX_BAR_COVERED")) {
         read_covered();                 /* poll() shows or hides */
+        return;
+    }
+    if (p == atom("_SLYNX_MISSED")) {
+        sx_widget_redraw(&B.quiet->base);
         return;
     }
     if (p == atom("_NET_NUMBER_OF_DESKTOPS") || p == atom("_NET_CURRENT_DESKTOP")) {
@@ -3581,6 +3708,7 @@ static void status_show(void)
     sx_widget_show(&B.bt->base, B.sh_bt && B.bt_ad.present);
     sx_widget_show(&B.locks->base, B.sh_locks);
     sx_widget_show(&B.temp->base, B.sh_temp);
+    sx_widget_show(&B.quiet->base, B.sh_quiet);
     sx_widget_show(&B.kbd->base, B.sh_kbd);
     music_on(B.sh_music);
     sx_widget_show(&B.music->base, B.sh_music);   /* no player: the note, dim */
@@ -3645,6 +3773,10 @@ static void on_settings(SxApp *a, const char *prog, void *data)
         temp_changed();
         return;
     }
+    if (!strcmp(prog, "note")) {        /* do not disturb: here, on another bar or in slynxcontrol */
+        quiet_show(a, NULL);
+        return;
+    }
     if (!strcmp(prog, "osk")) {         /* slynxkbd switched on or off: its button with it */
         status_show();
         return;
@@ -3692,9 +3824,15 @@ static void load_menu_icon(void)
         B.s->img = sx_icon_letter(B.a, "s", icon_px(), B.s->letter);
 }
 
+static unsigned FONTS_SEEN;             /* the fonts_serial the bar was made at (a new scale counts too) */
+
 static void on_theme(SxApp *a, void *data)
 {
-    (void) a; (void) data;
+    (void) data;
+    if (FONTS_SEEN != a->fonts_serial) {
+        restart();                      /* another font or scale: everything at its new size */
+        return;
+    }
     status_icons_forget();
     load_menu_icon();
     for (int i = 0; i < B.n_pins; i++)      /* the pinned ones too: they kept the old colours */
@@ -3761,8 +3899,7 @@ int main(int argc, char **argv)
     int ww = standing() ? bar_h() : sw, wh = standing() ? sh : bar_h();
     if (B.opacity < 100)                /* see-through: a 32-bit window, blended by the compositor */
         sx_use_argb(B.a);
-    int k = sx_px(B.a, 1000);           /* sizes as at scale 1 */
-    B.win = sx_window_new_hidden(B.a, _("slynxbar"), ww * 1000 / k, wh * 1000 / k, 10, 10, paint, NULL, NULL);
+    B.win = sx_window_new_hidden(B.a, _("slynxbar"), sx_to_pt(B.a, ww), sx_to_pt(B.a, wh), 7.5, 7.5, paint, NULL, NULL);
     Atom dock = atom("_NET_WM_WINDOW_TYPE_DOCK");
     XChangeProperty(B.a->dpy, B.win->win, atom("_NET_WM_WINDOW_TYPE"), XA_ATOM, 32, PropModeReplace,
                     (unsigned char *) &dock, 1);
@@ -3784,6 +3921,8 @@ int main(int argc, char **argv)
     B.clip = cell_new(K_CLIP, 0);
     B.osk = cell_new(K_OSK, 0);
     B.temp = cell_new(K_TEMP, 0);
+    B.quiet = cell_new(K_QUIET, 0);
+    quiet_show(B.a, NULL);              /* a time already running */
     B.bat = cell_new(K_BAT, 0);
     B.kbd = cell_new(K_KBD, 0);
     B.music = cell_new(K_MUSIC, 0);
@@ -3813,6 +3952,7 @@ int main(int argc, char **argv)
     XSelectInput(B.a->dpy, B.a->root, PropertyChangeMask | SubstructureNotifyMask);
     B.a->on_other = on_other;
     B.a->on_settings = on_settings;
+    FONTS_SEEN = B.a->fonts_serial;
     B.a->on_theme = on_theme;
     status_start(B.a, status_changed);
     status_show();

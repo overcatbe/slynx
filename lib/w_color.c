@@ -56,7 +56,7 @@ static void open_chooser(SxWidget *box, void *data)
     SxApp *a = box->win->app;
     int rx, ry;
     Window child;
-    XTranslateCoordinates(a->dpy, box->win->win, a->root, box->x, box->y + box->h + sx_px(a, 2), &rx, &ry, &child);
+    XTranslateCoordinates(a->dpy, box->win->win, a->root, box->x, box->y + box->h + sx_pt(a, 1.5), &rx, &ry, &child);
     sx_color_pick(a, rx, ry, cf->value, picked, cf);
 }
 

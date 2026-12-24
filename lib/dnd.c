@@ -364,8 +364,8 @@ static void carry_paint(SxWindow *w, SxCanvas *c, void *data)
     (void) data;
     SxApp *a = w->app;
     SxTheme *t = &a->theme;
-    sx_rrect_border(c, &t->sidebar, &t->accent, 0, 0, w->w, w->h, sx_px(a, t->radius), sx_px(a, 1));
-    int pad = sx_px(a, 6), box = w->h - 2 * pad;
+    sx_rrect_border(c, &t->sidebar, &t->accent, 0, 0, w->w, w->h, sx_line_px(a, t->radius), sx_pt(a, 0.75));
+    int pad = sx_pt(a, 4.5), box = w->h - 2 * pad;
     if (CARRY.pic)
         sx_image_draw(c, CARRY.pic, pad, pad, box, box);
     int x = pad + (CARRY.pic ? box + pad : 0);
@@ -384,12 +384,12 @@ static void carry_paint(SxWindow *w, SxCanvas *c, void *data)
 static void carry_place(SxApp *a, int rx, int ry, int *x, int *y)
 {
     int ax, ay, aw, ah, bw = CARRY.bubble->w, bh = CARRY.bubble->h;
-    *x = rx + sx_px(a, 16), *y = ry + sx_px(a, 16);
+    *x = rx + sx_pt(a, 12), *y = ry + sx_pt(a, 12);
     sx_screen_area(a, rx, ry, &ax, &ay, &aw, &ah);
     if (*x + bw > ax + aw)
-        *x = rx - sx_px(a, 16) - bw;
+        *x = rx - sx_pt(a, 12) - bw;
     if (*y + bh > ay + ah)
-        *y = ry - sx_px(a, 16) - bh;
+        *y = ry - sx_pt(a, 12) - bh;
 }
 
 static void carry_start(SxApp *a, char *const *paths, int n)
@@ -397,16 +397,16 @@ static void carry_start(SxApp *a, char *const *paths, int n)
     memset(&CARRY, 0, sizeof CARRY);
     const char *path = paths[0], *base = strrchr(path, '/');
     base = base && base[1] ? base + 1 : path;
-    int box = sx_px(a, 40);
+    int box = sx_pt(a, 30);
     struct stat st;
     int isdir = stat(path, &st) == 0 && S_ISDIR(st.st_mode);
     /* a picture we read ourselves, not a huge one (read at drag time, the pointer waits for it) */
     if (!isdir && sx_pic_is_picture(path) && st.st_size < 64L * 1024 * 1024)
         CARRY.pic = sx_pic_load(a, path, box);
     if (!CARRY.pic)
-        CARRY.pic = sx_icon_load(a, sx_icon_for_file(path, isdir), sx_px(a, 32));
+        CARRY.pic = sx_icon_load(a, sx_icon_for_file(path, isdir), sx_pt(a, 24));
     CARRY.more = n - 1;
-    int pad = sx_px(a, 6), room = sx_px(a, 220);
+    int pad = sx_pt(a, 4.5), room = sx_pt(a, 165);
     sx_text_fit(a, a->font, base, room, CARRY.name, sizeof CARRY.name);
     XftFont *sf = a->font_small ? a->font_small : a->font;
     char m[16];
@@ -418,7 +418,7 @@ static void carry_start(SxApp *a, char *const *paths, int n)
     int rx = 0, ry = 0, wx, wy;
     unsigned mask;
     XQueryPointer(a->dpy, a->root, &r, &ch, &rx, &ry, &wx, &wy, &mask);
-    CARRY.bubble = sx_bubble_new(a, rx + sx_px(a, 16), ry + sx_px(a, 16), bw, bh, carry_paint, NULL, NULL);
+    CARRY.bubble = sx_bubble_new(a, rx + sx_pt(a, 12), ry + sx_pt(a, 12), bw, bh, carry_paint, NULL, NULL);
     if (CARRY.bubble) {
         int x, y;
         carry_place(a, rx, ry, &x, &y);

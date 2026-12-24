@@ -45,8 +45,8 @@ typedef struct {
 void osk_init(OskBoard *b, SxApp *a, const KeyDef *const *rows, int n_rows, int (*usable)(const KeyDef *d));
 void osk_keys_find(OskBoard *b);        /* X's keycodes for the names (again after a new layout) */
 void osk_state_read(OskBoard *b);       /* X's layout in use and Caps Lock */
-int osk_row_px(const char *size);       /* a row's height (unscaled) for slynxsys's size: small, medium, large */
-int osk_height(const OskBoard *b, int row);   /* the board's height (unscaled) with rows that tall */
+double osk_row_pt(const char *size);    /* a row's height (pt) for slynxsys's size: small, medium, large */
+double osk_height(const OskBoard *b, double row);     /* the board's height (pt) with rows that tall */
 KeySym osk_keysym(const OskBoard *b, const OskKey *k);  /* what a KK_CHAR key types now (NoSymbol: nothing) */
 void osk_label(const OskBoard *b, const OskKey *k, char *out, size_t n);
 void osk_layout(OskBoard *b, int w, int h);

@@ -7,7 +7,7 @@ Root menu in the style of Blackbox & Fluxbox, edited in slynxsys. A right click 
 == The menu
 
 - slynxsys
-- the user's programs & categories
+- the category slynx with slynx's own programs, the user's programs & categories
 - Run…, Open terminal here, Create folder…, Create file… (on the desktop), Lock screen … Shut down; at first in Tools, Session
 - Show all: every installed program, until the menu closes
 - Nav settings…
@@ -24,6 +24,7 @@ On the left all installed programs, on the right the menu as it will be. Apply s
 - right click, Add separator: a line under the row clicked, also inside a category; Remove separator on a line
 - the menu's own rows, slynxsys, Run… to Shut down, Show all, Nav settings…, go anywhere but can't be removed. A category that is removed leaves them in its place
 - ★ marks programs installed since the last visit
+- a new program of slynx goes into the category slynx by itself, once. Moved elsewhere or removed, it stays that way; without the category nothing is added
 
 == Keys
 

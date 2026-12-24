@@ -243,13 +243,13 @@ static void ask_gone(SxWindow *w, void *data)
 static void ask_layout(SxWindow *w, void *data)
 {
     (void) data;
-    int pad = sx_px(A, 18), ch = sx_control_height(A), gap = sx_px(A, 10), bw, bh, y = pad;
+    int pad = sx_pt(A, 13.5), ch = sx_control_height(A), gap = sx_pt(A, 7.5), bw, bh, y = pad;
     int th = sx_para_height(W.text, w->w - 2 * pad);
     sx_widget_place(W.text, pad, y, w->w - 2 * pad, th);
     y += th + gap;
     for (int i = 0; i < W.n; i++) {
-        sx_widget_place(W.label[i], pad, y, w->w - 2 * pad, sx_font_height(A->font_small) + 2);
-        y += sx_font_height(A->font_small) + sx_px(A, 4);
+        sx_widget_place(W.label[i], pad, y, w->w - 2 * pad, sx_font_height(A->font_small) + sx_pt(A, 1.5));
+        y += sx_font_height(A->font_small) + sx_pt(A, 3);
         sx_widget_place(W.field[i], pad, y, w->w - 2 * pad, ch);
         y += ch + gap;
     }
@@ -302,8 +302,8 @@ static void ask(DBusMessage *m, const Conn *c, const char *setting, const char *
     snprintf(W.path, sizeof W.path, "%s", path);
     memcpy(W.need, need, sizeof W.need);
     W.n = n;
-    int h = 150 + n * 70;
-    W.win = sx_window_new(A, _("Network password"), 440, h, 380, h, NULL, NULL, NULL);
+    double h = 112.5 + n * 52.5;
+    W.win = sx_window_new(A, _("Network password"), 330, h, 285, h, NULL, NULL, NULL);
     char text[400];
     snprintf(text, sizeof text, ngettext("\"%s\" needs a password to connect.", "\"%s\" needs its passwords to connect.",
                                          (unsigned long) n), *c->id ? c->id : _("A connection"));

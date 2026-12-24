@@ -127,13 +127,13 @@ static void sv_paint(SxWidget *w, SxCanvas *c)
     XRenderFreePicture(d, gb);
     /* where the colour is: a ring that shows on light and dark */
     SxTheme *t = &c->app->theme;
-    double mx = w->x + p->s * (w->w - 1), my = w->y + (1 - p->v) * (w->h - 1), rr = sx_px(c->app, 6);
+    double mx = w->x + p->s * (w->w - 1), my = w->y + (1 - p->v) * (w->h - 1), rr = sx_pt(c->app, 4.5);
     sx_circle(c, p->v > 0.6 && p->s < 0.4 ? &t->bg : &t->fg, mx, my, rr);   /* dark ring on light */
     XftColor now;
     hsv_rgb(p->h, p->s, p->v, &r, &g, &b);
     XRenderColor nc = render_rgb(r, g, b, 1);
     XftColorAllocValue(c->app->dpy, c->app->visual, c->app->cmap, &nc, &now);
-    sx_circle(c, &now, mx, my, rr - sx_px(c->app, 2));
+    sx_circle(c, &now, mx, my, rr - sx_pt(c->app, 1.5));
 }
 
 static void sv_at(SxWidget *w, int x, int y)
@@ -171,7 +171,7 @@ static void hue_paint(SxWidget *w, SxCanvas *c)
     XRenderFreePicture(d, gh);
     /* where the hue is: a bar across, dark edged */
     SxTheme *t = &c->app->theme;
-    int my = w->y + (int) (p->h / 360.0 * (w->h - 1)), bh = sx_px(c->app, 2) > 1 ? sx_px(c->app, 2) : 2;
+    int my = w->y + (int) (p->h / 360.0 * (w->h - 1)), bh = sx_pt(c->app, 1.5) > 1 ? sx_pt(c->app, 1.5) : 2;
     sx_fill(c, &t->bg, w->x, my - bh, w->w, 3 * bh);
     sx_fill(c, &t->fg, w->x, my - bh / 2, w->w, bh);
 }
@@ -230,17 +230,17 @@ static void picker_paint(SxWindow *pw, SxCanvas *c, void *data)
     sx_fill(c, &t->sidebar, 1, 1, pw->w - 2, pw->h - 2);
 }
 
-/* sizes at scale 1 */
-enum { PAD = 10, SQ_W = 220, SQ_H = 160, STRIP = 22, BOX = 22, GAP = 6 };
+/* sizes, pt */
+static const double PAD = 7.5, SQ_W = 165, SQ_H = 120, STRIP = 16.5, BOX = 16.5, GAP = 4.5;
 
 static void picker_layout(SxWindow *pw, void *data)
 {
     Picker *p = data;
     SxApp *a = pw->app;
-    int pad = sx_px(a, PAD), gap = sx_px(a, GAP), box = sx_px(a, BOX), ch = sx_control_height(a);
-    sx_widget_place(p->sv, pad, pad, sx_px(a, SQ_W), sx_px(a, SQ_H));
-    sx_widget_place(p->hue, pad + sx_px(a, SQ_W) + gap, pad, sx_px(a, STRIP), sx_px(a, SQ_H));
-    int y = pad + sx_px(a, SQ_H) + gap, fw, fh;
+    int pad = sx_pt(a, PAD), gap = sx_pt(a, GAP), box = sx_pt(a, BOX), ch = sx_control_height(a);
+    sx_widget_place(p->sv, pad, pad, sx_pt(a, SQ_W), sx_pt(a, SQ_H));
+    sx_widget_place(p->hue, pad + sx_pt(a, SQ_W) + gap, pad, sx_pt(a, STRIP), sx_pt(a, SQ_H));
+    int y = pad + sx_pt(a, SQ_H) + gap, fw, fh;
     sx_widget_size(p->field, &fw, &fh);
     sx_widget_place(p->field, pad, y, fw, ch);
     sx_widget_place(p->now, pad + fw + gap, y, ch, ch);
@@ -286,9 +286,9 @@ void sx_color_pick(SxApp *app, int x, int y, const char *hex, void (*picked)(con
     p->picked = picked;
     p->data = data;
     p->h = 0, p->s = 0, p->v = 0;
-    int pad = sx_px(app, PAD), gap = sx_px(app, GAP), box = sx_px(app, BOX), ch = sx_control_height(app);
-    int w = 2 * pad + sx_px(app, SQ_W) + gap + sx_px(app, STRIP);
-    int h = 2 * pad + sx_px(app, SQ_H) + gap + ch + gap + 2 * box + gap;
+    int pad = sx_pt(app, PAD), gap = sx_pt(app, GAP), box = sx_pt(app, BOX), ch = sx_control_height(app);
+    int w = 2 * pad + sx_pt(app, SQ_W) + gap + sx_pt(app, STRIP);
+    int h = 2 * pad + sx_pt(app, SQ_H) + gap + ch + gap + 2 * box + gap;
     p->win = sx_popup_new(app, x, y, w, h, picker_paint, NULL, p);
     if (!p->win) {
         free(p);

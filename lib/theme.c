@@ -13,8 +13,6 @@
  * resolved only at the end, so a variable may be used before the line that sets it. Unknown
  * names are simply kept for $references, so newer theme files work in older slynx versions. */
 #include "slynx.h"
-#include <X11/extensions/Xrandr.h>
-#include <math.h>
 #include <errno.h>
 #include <strings.h>
 #include <fontconfig/fontconfig.h>
@@ -80,19 +78,19 @@ static const char *DEFAULTS[][2] = {
     /* type */
     { "font", "sans-serif:size=11" },
     { "font-heading", "sans-serif:size=14:weight=bold" },
-    { "font-small", "auto" },
     { "font-fallback", "DejaVu Sans Mono" },    /* characters the fonts lack (✳, ⠋, arrows …) come from it */                   /* auto: the normal font, a bit smaller */
     { "font-mono", "monospace:size=11" },        /* the terminal's */
     /* how text is drawn, for every program (slynxsys hands it on as Xft.* resources) */
+    { "font-px-exact", "off" },                 /* on: pixelsize= fonts don't grow with the scale (bitmap ones) */
     { "font-antialias", "on" },                 /* smooth edges */
     { "font-hinting", "slight" },               /* none, slight, medium, full */
     { "font-subpixel", "none" },                /* none, rgb, bgr, vrgb, vbgr: the screen's pixel order */
     /* the terminal: black and white */
-    /* shape and space, in pixels at scale 1 */
+    /* shape and space, for an ordinary monitor (96 DPI) */
     { "radius", "3" },
     { "border-width", "1" },
-    { "padding", "12" },                /* at LOOK_DPI, less on a monitor with fewer pixels per inch: dpi_gaps() */
-    { "spacing", "8" },
+    { "padding", "6pt" },               /* pt, drawn for the normal font at 11 (a number alone: px, older themes) */
+    { "spacing", "4.5pt" },              /* every gap comes from these two: sx_space */
     /* how much hover and pressed change a colour, in percent */
     { "hover", "8" },
     { "pressed", "16" },
@@ -145,8 +143,8 @@ static char *theme_path(char *out, size_t n);
 /* your fonts: not the theme's. They live in ~/.config/slynx/fonts and lie on top of every theme
  * (the theme file's own font lines, an older one's, count for nothing); the Fonts tab writes them */
 static const char *const PERSONAL[] = {
-    "font", "font-heading", "font-small", "font-fallback", "font-mono",
-    "font-antialias", "font-hinting", "font-subpixel", "title-size",
+    "font", "font-heading", "font-fallback", "font-mono",
+    "font-px-exact", "font-antialias", "font-hinting", "font-subpixel", "title-size",
 };
 #define N_PERSONAL (sizeof PERSONAL / sizeof PERSONAL[0])
 static char FONTS[N_PERSONAL][256];     /* as the fonts file has them */
@@ -299,6 +297,19 @@ static int number(const char *name)
     return v ? atoi(v) : 0;
 }
 
+/* "6pt" → 6; a number alone is px (older themes): "8" → 6; em: "0.5em" → 5.5 */
+double sx_theme_pt(const char *name)
+{
+    const char *v = var_get(name);
+    char *end = NULL;
+    double d = v ? strtod(v, &end) : 0;
+    while (end && *end == ' ')
+        end++;
+    if (d <= 0 || !end)
+        return 0;
+    return !strncasecmp(end, "pt", 2) ? d : !strncasecmp(end, "em", 2) ? d * SX_PT_FONT : d * 72 / 96;
+}
+
 /* themes from before the one slider: bevel-style flat (or none) = 0, soft or glow = bevel-strength */
 static int legacy_bevel(void)
 {
@@ -322,7 +333,7 @@ static double luminance(const XftColor *c)
 static char CHANGED[MAX_VARS][64];
 static int N_CHANGED;
 
-/* font-small = auto: the normal font's family, about 85 % of its size (labels, hints) */
+/* the small font: the normal font's family, about 85 % of its size (labels, hints) */
 static void small_from(const char *normal, char *out, size_t n)
 {
     snprintf(out, n, "sans-serif:size=9");
@@ -381,20 +392,18 @@ static void apply(SxApp *app)
 
     text(t->font, sizeof t->font, "font");
     text(t->font_heading, sizeof t->font_heading, "font-heading");
-    text(t->font_small, sizeof t->font_small, "font-small");
-    if (!strcmp(t->font_small, "auto"))
-        small_from(t->font, t->font_small, sizeof t->font_small);
+    small_from(t->font, t->font_small, sizeof t->font_small);
 
     t->radius = number("radius");
     t->border_width = number("border-width");
-    t->padding = number("padding");
-    t->spacing = number("spacing");
+    t->padding = sx_theme_pt("padding");
+    t->spacing = sx_theme_pt("spacing");
     /* touch mode (slynxsys → Appearance → Touch): roomier for fingers.
      * Rows and buttons are the font plus twice the spacing everywhere, so twice the spacing makes
      * a row about 48 px, the size fingers hit; the padding grows by half. Same theme otherwise. */
     if (sx_setting_bool("touch", "mode", 0)) {
         t->spacing *= 2;
-        t->padding += t->padding / 2;
+        t->padding *= 1.5;
     }
     t->hover = number("hover");
     t->pressed = number("pressed");
@@ -409,52 +418,13 @@ static void apply(SxApp *app)
     t->scale = sc && *sc && strcmp(sc, "auto") ? atof(sc) : 0;
 }
 
-/* the main monitor's pixels per inch, from the size it says it has (along the diagonal: turned or not is the same);
- * one that says none counts as an ordinary one, 96. Asked again with every sx_theme_load */
-static double DPI;
-static void read_dpi(SxApp *app)
-{
-    int ev, er, n = 0, k = 0;
-    XRRMonitorInfo *m = XRRQueryExtension(app->dpy, &ev, &er) ? XRRGetMonitors(app->dpy, app->root, True, &n) : NULL;
-    for (int i = 0; m && i < n; i++)
-        if (m[i].primary)
-            k = i;
-    DPI = 96;
-    if (m && n > 0 && m[k].mwidth > 0 && m[k].mheight > 0)
-        DPI = hypot(m[k].width, m[k].height) * 25.4 / hypot(m[k].mwidth, m[k].mheight);
-    if (m)
-        XRRFreeMonitors(m);
-}
-
-/* a size made for LOOK_DPI (the panel slynx was drawn on) on this monitor: the same to the eye, never more than px */
-#define LOOK_DPI 215
-int sx_dpi_size(SxApp *app, int px)
-{
-    if (DPI <= 0)
-        read_dpi(app);
-    return DPI >= LOOK_DPI ? px : (int) lround(px * DPI / LOOK_DPI);
-}
-
-/* padding and spacing for this monitor; the theme's own numbers are read after, so they win */
-static void dpi_gaps(SxApp *app)
-{
-    static const struct { const char *name; int least; } GAPS[] = { { "padding", 5 }, { "spacing", 3 } };
-    for (size_t i = 0; i < sizeof GAPS / sizeof GAPS[0]; i++) {
-        int px = sx_dpi_size(app, number(GAPS[i].name));
-        char v[16];
-        snprintf(v, sizeof v, "%d", px > GAPS[i].least ? px : GAPS[i].least);
-        var_set(GAPS[i].name, v);
-    }
-}
-
 void sx_theme_load(SxApp *app)
 {
     N_VARS = 0;
     N_CHANGED = 0;
     for (size_t i = 0; i < sizeof DEFAULTS / sizeof DEFAULTS[0]; i++)
         var_set(DEFAULTS[i][0], DEFAULTS[i][1]);
-    read_dpi(app);
-    dpi_gaps(app);
+    sx_dpi_read(app);
     read_file();
     if (!var_get("bevel")) {            /* an older theme: its 3D look as the one number */
         char v[16];

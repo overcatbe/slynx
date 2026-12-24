@@ -78,8 +78,8 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
     (void) data;
     SxApp *a = w->app;
     SxTheme *t = &a->theme;
-    sx_rrect_border(c, &t->sidebar, &t->border, 0, 0, w->w, w->h, sx_px(a, t->radius), 1);
-    int pad = sx_px(a, t->spacing);
+    sx_rrect_border(c, &t->sidebar, &t->border, 0, 0, w->w, w->h, sx_line_px(a, t->radius), 1);
+    int pad = sx_space(a, SX_ROW);
     sx_text(c, a->font_small, &t->fg, pad, (w->h - sx_font_height(a->font_small)) / 2, T.text);
 }
 
@@ -101,16 +101,16 @@ static void wait_fired(SxApp *a, void *data)
     int rx, ry, wx, wy;
     unsigned mask;
     XQueryPointer(a->dpy, a->root, &r, &ch, &rx, &ry, &wx, &wy, &mask);
-    int pad = sx_px(a, a->theme.spacing);
+    int pad = sx_space(a, SX_ROW);
     int bw = sx_text_width(a, a->font_small, T.text) + 2 * pad, bh = sx_font_height(a->font_small) + pad;
     /* below and right of the pointer; no room there on its monitor (less the margin): to its left,
      * above it; never under the pointer, never past the edge */
-    int ax, ay, aw, ah, x = rx + sx_px(a, 12), y = ry + sx_px(a, 18);
+    int ax, ay, aw, ah, x = rx + sx_pt(a, 9), y = ry + sx_pt(a, 13.5);
     sx_screen_area(a, rx, ry, &ax, &ay, &aw, &ah);
     if (x + bw > ax + aw)
-        x = rx - sx_px(a, 12) - bw;
+        x = rx - sx_pt(a, 9) - bw;
     if (y + bh > ay + ah)
-        y = ry - sx_px(a, 6) - bh;
+        y = ry - sx_pt(a, 4.5) - bh;
     sx_fit_on_screen(a, rx, ry, &x, &y, bw, bh);
     T.bubble = sx_bubble_new(a, x, y, bw, bh, paint, NULL, NULL);
     if (T.bubble)

@@ -928,10 +928,12 @@ int net_vpn_read(const NetConn *c, NetVpnData *v)
 int net_vpn_save(const NetConn *c, const NetVpnData *v, char *msg, int len)
 {
     /* nmcli's form: "key1 = value1, key2 = value2"; a comma or backslash in a value escaped */
-    static char data[NET_MAX_KV * 600];
+    static char data[NET_MAX_KV * (sizeof(NetKV) + sizeof v->kv[0].value + 8)];   /* every character escaped */
     size_t at = 0;
     for (int i = 0; i < v->n && at < sizeof data - 8; i++) {
         at += (size_t) snprintf(data + at, sizeof data - at, "%s%s = ", i ? ", " : "", v->kv[i].key);
+        if (at >= sizeof data)
+            at = sizeof data - 1;
         for (const char *p = v->kv[i].value; *p && at < sizeof data - 4; p++) {
             if (*p == ',' || *p == '\\')
                 data[at++] = '\\';

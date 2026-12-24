@@ -63,12 +63,12 @@ static int branded(Tabs *t, int i)
 
 static int x_w(SxWidget *w)          /* the room the × takes at a tab's right */
 {
-    return ((Tabs *) w)->closable ? sx_px(w->win->app, 22) : 0;
+    return ((Tabs *) w)->closable ? sx_pt(w->win->app, 16.5) : 0;
 }
 
 static int pad(SxApp *a)
 {
-    return sx_px(a, a->theme.padding);
+    return sx_space(a, SX_INSIDE);
 }
 
 static int natural_w(SxWidget *w, int i)
@@ -91,7 +91,7 @@ static int tab_w(SxWidget *w, int i)
         sum += natural_w(w, k);
     if (w->w <= 0 || sum <= w->w)
         return nat;
-    int share = w->w / t->n, least = sx_px(a, 120);
+    int share = w->w / t->n, least = sx_pt(a, 90);
     if (share < least)
         share = least;
     return nat < share ? nat : share;
@@ -114,7 +114,7 @@ static void fit_middle(SxApp *a, const char *name, int w, char *out, size_t n)
 static void keep_in_view(SxWidget *w)
 {
     Tabs *t = (Tabs *) w;
-    int x = 0, edge = sx_px(w->win->app, 20);
+    int x = 0, edge = sx_pt(w->win->app, 15);
     for (int i = 0; i < t->selected && i < t->n; i++)
         x += tab_w(w, i);
     int tw = t->selected < t->n ? tab_w(w, t->selected) : 0, max = total_w(w) - w->w;
@@ -133,7 +133,7 @@ static void paint(SxWidget *w, SxCanvas *c)
     Tabs *t = (Tabs *) w;
     SxApp *a = w->win->app;
     SxTheme *th = &a->theme;
-    int bar = sx_px(a, 3) > 1 ? sx_px(a, 3) : 2, line = sx_px(a, 1) > 0 ? sx_px(a, 1) : 1;
+    int bar = sx_pt(a, 2.25) > 1 ? sx_pt(a, 2.25) : 2, line = sx_pt(a, 0.75) > 0 ? sx_pt(a, 0.75) : 1;
     sx_fill(c, &th->border, w->x, w->y + w->h - line, w->w, line);
     keep_in_view(w);
     sx_canvas_clip(c, w->x, w->y, w->w, w->h);  /* never past its place (over a program's buttons) */
@@ -147,12 +147,12 @@ static void paint(SxWidget *w, SxCanvas *c)
         if (i == t->selected) {         /* the open one: a soft accent behind it, so it reads as a tab
                                          *, not only the line under it */
             XftColor tint;
-            int r = sx_px(a, th->radius);
+            int r = sx_line_px(a, th->radius);
             sx_color_mix(a, &th->bg, &th->accent, 16, &tint);
             sx_rrect(c, &tint, x, w->y, tw, w->h - line + r, r);    /* the lower corners hide under the line */
         } else if (i == t->hot && w->hover) {
             XftColor hv;
-            int r = sx_px(a, th->radius);
+            int r = sx_line_px(a, th->radius);
             sx_color_mix(a, &th->bg, &th->fg, th->hover, &hv);
             sx_rrect(c, &hv, x, w->y, tw, w->h - line + r, r);
         }
@@ -171,14 +171,14 @@ static void paint(SxWidget *w, SxCanvas *c)
             sx_text(c, a->font, ink, x + pad(a), ty, fit);
         }
         if (t->closable) {              /* × (or ● when not saved, × again under the mouse) */
-            double cx = x + tw - pad(a) - x_w(w) / 2.0 + sx_px(a, 4), cy = w->y + (w->h - bar) / 2.0;
-            double s = sx_px(a, 4), lw = sx_px(a, 1) > 0 ? 1.4 * sx_px(a, 1) : 1.4;
+            double cx = x + tw - pad(a) - x_w(w) / 2.0 + sx_pt(a, 3), cy = w->y + (w->h - bar) / 2.0;
+            double s = sx_pt(a, 3), lw = sx_stroke(s, 0.35);
             int on_x = i == t->hot && w->hover && t->hot_x;
             if (on_x) {
                 XftColor hv;
                 sx_color_mix(a, &th->bg, &th->fg, th->hover * 2, &hv);
-                sx_rrect(c, &hv, (int) (cx - s - sx_px(a, 4)), (int) (cy - s - sx_px(a, 4)), (int) (2 * s) + sx_px(a, 8),
-                         (int) (2 * s) + sx_px(a, 8), sx_px(a, 3));
+                sx_rrect(c, &hv, (int) (cx - s - sx_pt(a, 3)), (int) (cy - s - sx_pt(a, 3)), (int) (2 * s) + sx_pt(a, 6),
+                         (int) (2 * s) + sx_pt(a, 6), sx_pt(a, 2.25));
             }
             if (t->marked[i] && !on_x) {
                 sx_circle(c, ink, cx, cy, s * 0.8);
@@ -190,18 +190,18 @@ static void paint(SxWidget *w, SxCanvas *c)
         if (i == t->selected)
             sx_fill(c, &th->accent, x, w->y + w->h - bar, tw, bar);
         if (i == t->selected && w->focus)
-            sx_focus_ring(w, c, x + sx_px(a, 2), w->y + sx_px(a, 2), tw - sx_px(a, 4), w->h - bar - sx_px(a, 4));
+            sx_focus_ring(w, c, x + sx_pt(a, 1.5), w->y + sx_pt(a, 1.5), tw - sx_pt(a, 3), w->h - bar - sx_pt(a, 3));
         x += tw;
     }
     /* more to the left / right: ‹ › on a patch of the background */
-    int ew = sx_px(a, 20);
+    int ew = sx_pt(a, 15);
     if (t->off > 0) {
         sx_fill(c, &th->bg, w->x, w->y, ew, w->h - line);
-        sx_text(c, a->font, &th->dim, w->x + sx_px(a, 2), w->y + (w->h - bar - sx_font_height(a->font)) / 2, "‹");
+        sx_text(c, a->font, &th->dim, w->x + sx_pt(a, 1.5), w->y + (w->h - bar - sx_font_height(a->font)) / 2, "‹");
     }
     if (total_w(w) - t->off > w->w) {
         sx_fill(c, &th->bg, w->x + w->w - ew, w->y, ew, w->h - line);
-        sx_text(c, a->font, &th->dim, w->x + w->w - ew + sx_px(a, 2), w->y + (w->h - bar - sx_font_height(a->font)) / 2, "›");
+        sx_text(c, a->font, &th->dim, w->x + w->w - ew + sx_pt(a, 1.5), w->y + (w->h - bar - sx_font_height(a->font)) / 2, "›");
     }
     sx_canvas_unclip(c);
 }
@@ -213,13 +213,13 @@ static void size(SxWidget *w, int *width, int *height)
     for (int i = 0; i < t->n; i++)
         sum += natural_w(w, i);
     *width = sum;
-    *height = sx_control_height(w->win->app) + sx_px(w->win->app, 4);
+    *height = sx_control_height(w->win->app) + sx_pt(w->win->app, 3);
 }
 
 static int tab_at(SxWidget *w, int x)
 {
     Tabs *t = (Tabs *) w;
-    int ew = sx_px(w->win->app, 20);
+    int ew = sx_pt(w->win->app, 15);
     if (t->off > 0 && x < ew)                   /* ‹: the one before */
         return t->selected > 0 ? t->selected - 1 : 0;
     if (total_w(w) - t->off > w->w && x >= w->w - ew)   /* ›: the one after */
@@ -282,7 +282,7 @@ static void drag(SxWidget *w, int x, int y)
     SxApp *a = w->win->app;
     if (t->down < 0 || !t->on_drop || t->dragging)
         return;
-    int d = sx_px(a, 8);
+    int d = sx_pt(a, 6);
     if (abs(x - t->down_x) > d || abs(y - t->down_y) > d) {
         t->dragging = 1;
         static Cursor hand;

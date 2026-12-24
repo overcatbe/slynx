@@ -473,19 +473,19 @@ static void row(SxWidget *w, int x, int *y, int width)
     int ww, hh;
     sx_widget_size(w, &ww, &hh);
     sx_widget_place(w, x, *y, width > 0 ? width : ww, hh);
-    *y += hh + sx_px(A, 6);
+    *y += hh + sx_pt(A, 4.5);
 }
 
 /* the buttons at the bottom right, the last one rightmost */
 static void buttons(SxWindow *win, SxWidget **b, int n)
 {
-    int pad = sx_px(A, 16), x = win->w - pad, h = sx_control_height(A);
+    int pad = sx_pt(A, 12), x = win->w - pad, h = sx_control_height(A);
     for (int i = n - 1; i >= 0; i--) {
         int bw, bh;
         sx_widget_size(b[i], &bw, &bh);
         x -= bw;
         sx_widget_place(b[i], x, win->h - pad - h, bw, h);
-        x -= sx_px(A, 8);
+        x -= sx_pt(A, 6);
     }
 }
 
@@ -509,21 +509,21 @@ static void first_layout(SxWindow *w, void *data)
     (void) data;
     if (!F.b[1])
         return;
-    int pad = sx_px(A, 16), y = pad, x = pad + sx_px(A, 8);
+    int pad = sx_pt(A, 12), y = pad, x = pad + sx_pt(A, 6);
     row(F.area, pad, &y, 0);
     for (int i = 0; i < N_MODES; i++)
         row(F.r[i], x, &y, 0);
-    y += sx_px(A, 8);
+    y += sx_pt(A, 6);
     row(F.opts, pad, &y, 0);
     row(F.ptr, x, &y, 0);
     int lw, lh, ch = sx_control_height(A);
     sx_widget_size(F.dl, &lw, &lh);
     sx_widget_place(F.dl, x, y + (ch - lh) / 2, lw, lh);
-    int ex = x + lw + sx_px(A, 8), ew, eh;
+    int ex = x + lw + sx_pt(A, 6), ew, eh;
     sx_widget_size(F.delay, &ew, &eh);
     sx_widget_place(F.delay, ex, y, ew, ch);
     sx_widget_size(F.du, &lw, &lh);
-    sx_widget_place(F.du, ex + ew + sx_px(A, 8), y + (ch - lh) / 2, lw, lh);
+    sx_widget_place(F.du, ex + ew + sx_pt(A, 6), y + (ch - lh) / 2, lw, lh);
     buttons(w, F.b, 2);
 }
 
@@ -575,7 +575,7 @@ static void first_open(void)
 {
     GOING_ON = 0;
     memset(&F, 0, sizeof F);
-    F.win = sx_window_new(A, _("Screenshot"), 340, 330, 300, 300, NULL, first_layout, NULL);
+    F.win = sx_window_new(A, _("Screenshot"), 255, 247.5, 225, 225, NULL, first_layout, NULL);
     F.area = sx_label_new(F.win, _("Area to capture"), SX_LABEL_BOLD);
     static const char *const AREAS[N_MODES] = { N_("Entire screen"), N_("Active window"), N_("Select a region") };
     for (int i = 0; i < N_MODES; i++)
@@ -868,7 +868,7 @@ typedef struct {
 static void tools_size(SxWidget *w, int *width, int *height)
 {
     (void) w;
-    *width = sx_px(A, 400);
+    *width = sx_pt(A, 300);
     *height = sx_control_height(A);
 }
 
@@ -876,19 +876,19 @@ static void tools_paint(SxWidget *w, SxCanvas *c)
 {
     Tools *t = (Tools *) w;
     SxTheme *th = &A->theme;
-    int h = w->h, pad = sx_px(A, 12), x = w->x, r = sx_px(A, th->radius);
+    int h = w->h, pad = sx_pt(A, 9), x = w->x, r = sx_line_px(A, th->radius);
     for (int i = 0; i < N_TOOLS; i++) {
         int tw = sx_text_width(A, A->font, _(TOOL_NAMES[i])) + 2 * pad;
         t->tx[i] = x;
         int on = i == TOOL;
-        sx_rrect_border(c, on ? &th->accent : &th->surface, &th->border, x, w->y, tw, h, r, sx_px(A, th->border_width));
+        sx_rrect_border(c, on ? &th->accent : &th->surface, &th->border, x, w->y, tw, h, r, sx_line_px(A, th->border_width));
         sx_text(c, A->font, on ? &th->accent_text : &th->fg, x + pad, w->y + (h - sx_font_height(A->font)) / 2,
                 _(TOOL_NAMES[i]));
-        x += tw + sx_px(A, 4);
+        x += tw + sx_pt(A, 3);
     }
     t->tx[N_TOOLS] = x;
-    x += sx_px(A, 12);
-    int d = h - sx_px(A, 12);
+    x += sx_pt(A, 9);
+    int d = h - sx_pt(A, 9), ring = sx_pt(A, 2.25);
     for (int i = 0; i < N_COLORS; i++) {
         t->cx[i] = x;
         XftColor col;
@@ -897,17 +897,17 @@ static void tools_paint(SxWidget *w, SxCanvas *c)
                             (unsigned short) ((COLORS[i] & 0xff) * 257), 0xffff };
         XftColorAllocValue(D, A->visual, A->cmap, &rc, &col);
         if (i == COLOR)                 /* the one in use: a ring round it */
-            sx_circle(c, &th->fg, x + d / 2.0 + 3, w->y + h / 2.0, d / 2.0 + 3);
-        sx_circle(c, &th->bg, x + d / 2.0 + 3, w->y + h / 2.0, d / 2.0 + 1);
-        sx_circle(c, &col, x + d / 2.0 + 3, w->y + h / 2.0, d / 2.0);
+            sx_circle(c, &th->fg, x + d / 2.0 + ring, w->y + h / 2.0, d / 2.0 + ring);
+        sx_circle(c, &th->bg, x + d / 2.0 + ring, w->y + h / 2.0, d / 2.0 + sx_pt(A, 0.75));
+        sx_circle(c, &col, x + d / 2.0 + ring, w->y + h / 2.0, d / 2.0);
         XftColorFree(D, A->visual, A->cmap, &col);
-        x += d + sx_px(A, 8);
+        x += d + sx_pt(A, 6);
     }
     t->cx[N_COLORS] = x;
     const char *u = _("Undo");
     t->uw = sx_text_width(A, A->font, u) + 2 * pad;
     t->ux = w->x + w->w - t->uw;
-    sx_rrect_border(c, &th->surface, &th->border, t->ux, w->y, t->uw, h, r, sx_px(A, th->border_width));
+    sx_rrect_border(c, &th->surface, &th->border, t->ux, w->y, t->uw, h, r, sx_line_px(A, th->border_width));
     sx_text(c, A->font, N_UNDO ? &th->fg : &th->disabled, t->ux + pad, w->y + (h - sx_font_height(A->font)) / 2, u);
 }
 
@@ -919,10 +919,10 @@ static void tools_press(SxWidget *w, int x, int y, int button)
         return;
     x += w->x;
     for (int i = 0; i < N_TOOLS; i++)
-        if (x >= t->tx[i] && x < t->tx[i + 1] - sx_px(A, 4))
+        if (x >= t->tx[i] && x < t->tx[i + 1] - sx_pt(A, 3))
             TOOL = i;
     for (int i = 0; i < N_COLORS; i++)
-        if (x >= t->cx[i] && x < t->cx[i + 1] - sx_px(A, 4))
+        if (x >= t->cx[i] && x < t->cx[i + 1] - sx_pt(A, 3))
             COLOR = i;
     if (x >= t->ux && x < t->ux + t->uw)
         undo();
@@ -952,8 +952,8 @@ static void fit(SxWidget *w, double *s, int *ox, int *oy)
 static void view_size(SxWidget *w, int *width, int *height)
 {
     (void) w;
-    *width = sx_px(A, 300);
-    *height = sx_px(A, 200);
+    *width = sx_pt(A, 225);
+    *height = sx_pt(A, 150);
 }
 
 static void view_paint(SxWidget *w, SxCanvas *c)
@@ -975,10 +975,11 @@ static void view_paint(SxWidget *w, SxCanvas *c)
         int x1 = v->ax < v->bx ? v->bx : v->ax, y1 = v->ay < v->by ? v->by : v->ay;
         int rx = ox + (int) (x0 * s), ry = oy + (int) (y0 * s), rw = (int) ((x1 - x0) * s) + 1, rh = (int) ((y1 - y0) * s) + 1;
         const XftColor *col = TOOL == T_CROP ? &th->accent : &th->fg;
-        sx_fill(c, col, rx, ry, rw, 2);
-        sx_fill(c, col, rx, ry + rh - 2, rw, 2);
-        sx_fill(c, col, rx, ry, 2, rh);
-        sx_fill(c, col, rx + rw - 2, ry, 2, rh);
+        int line = sx_pt(A, 1.5);
+        sx_fill(c, col, rx, ry, rw, line);
+        sx_fill(c, col, rx, ry + rh - line, rw, line);
+        sx_fill(c, col, rx, ry, line, rh);
+        sx_fill(c, col, rx + rw - line, ry, line, rh);
     }
 }
 
@@ -1064,11 +1065,11 @@ static void second_layout(SxWindow *w, void *data)
     (void) data;
     if (!S.b[2])
         return;
-    int pad = sx_px(A, 16), ch = sx_control_height(A), gap = sx_px(A, 8);
+    int pad = sx_pt(A, 12), ch = sx_control_height(A), gap = sx_pt(A, 6);
     sx_widget_place(S.tools, pad, pad, w->w - 2 * pad, ch);
     int below = 3 * (ch + gap) + pad + ch + pad;
     int vy = pad + ch + gap, vh = w->h - below - vy - gap;
-    sx_widget_place(S.view, pad, vy, w->w - 2 * pad, vh > sx_px(A, 60) ? vh : sx_px(A, 60));
+    sx_widget_place(S.view, pad, vy, w->w - 2 * pad, vh > sx_pt(A, 45) ? vh : sx_pt(A, 45));
     int y = w->h - below + gap, lw = 0;
     for (int i = 0; i < 3; i += 2) {    /* the fields right after the wider of Save, Open with */
         int ww, hh;
@@ -1076,7 +1077,7 @@ static void second_layout(SxWindow *w, void *data)
         if (ww > lw)
             lw = ww;
     }
-    int fx = pad + lw + sx_px(A, 12), fw = w->w - pad - fx;
+    int fx = pad + lw + sx_pt(A, 9), fw = w->w - pad - fx;
     for (int i = 0; i < 3; i++) {
         int ww, hh;
         sx_widget_size(S.r[i], &ww, &hh);
@@ -1238,20 +1239,14 @@ static void second_open(void)
     ASKED = 1;
     memset(&S, 0, sizeof S);
     /* big enough to draw on: the picture up to its size, at most about 2/3 of the screen */
-    double sc = A->scale > 0 ? A->scale : 1;
-    int maxw = (int) (SW * 0.66 / sc), maxh = (int) (SH * 0.5 / sc);
-    int pw = (int) (EW / sc), ph = (int) (EH / sc);
+    double maxw = sx_to_pt(A, SW * 0.66), maxh = sx_to_pt(A, SH * 0.5), pw = sx_to_pt(A, EW), ph = sx_to_pt(A, EH);
     if (pw > maxw)
         ph = ph * maxw / pw, pw = maxw;
     if (ph > maxh)
         pw = pw * maxh / ph, ph = maxh;
-    if (pw < 520)
-        pw = 520;
-    if (ph < 160)
-        ph = 160;
-    int below = 3 * (36 + 8) + 16 + 36 + 16;
-    S.win = sx_window_new(A, _("Screenshot"), pw + 32, 16 + 36 + 8 + ph + 8 + below, 520, 400, NULL, second_layout,
-                          NULL);
+    pw = pw < 390 ? 390 : pw, ph = ph < 120 ? 120 : ph;
+    double below = 3 * (27 + 6) + 12 + 27 + 12;
+    S.win = sx_window_new(A, _("Screenshot"), pw + 24, 12 + 27 + 6 + ph + 6 + below, 390, 300, NULL, second_layout, NULL);
     S.tools = custom(&TOOLS_CLASS, sizeof(Tools));
     S.view = custom(&VIEW_CLASS, sizeof(View));
     upload_all();

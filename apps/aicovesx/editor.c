@@ -147,7 +147,7 @@ static void face_paint(SxWidget *w, SxCanvas *c)
 {
     Face *f = (Face *) w;
     SxTheme *t = &w->win->app->theme;
-    int r = sx_px(w->win->app, 6);
+    int r = sx_pt(w->win->app, 4.5);
     if (f->im) {
         sx_image_draw(c, f->im, w->x, w->y, w->w, w->h);
         return;
@@ -160,7 +160,7 @@ static void face_paint(SxWidget *w, SxCanvas *c)
 
 static void face_size(SxWidget *w, int *width, int *height)
 {
-    *width = *height = sx_px(w->win->app, 96);
+    *width = *height = sx_pt(w->win->app, 72);
 }
 
 static void face_destroy(SxWidget *w)
@@ -189,7 +189,7 @@ static void face_set(SxWidget *w, const char *path, const char *name)
     Face *f = (Face *) w;
     if (f->im)
         sx_image_free(f->im);
-    f->im = path && *path ? sx_pic_load(w->win->app, path, sx_px(w->win->app, 96)) : NULL;
+    f->im = path && *path ? sx_pic_load(w->win->app, path, sx_pt(w->win->app, 72)) : NULL;
     *f->letter = 0;
     if (name && *name) {            /* the whole first character (UTF-8) */
         int n = 1;
@@ -1621,7 +1621,7 @@ static void access_open(SxWidget *w, void *data)
     Access *a = calloc(1, sizeof *a);
     if (!a)
         return;
-    a->d = sys_dialog_new(N_("File access for the AIs"), NULL, 620, 600, access_gone, a);
+    a->d = sys_dialog_new(N_("File access for the AIs"), NULL, 465, 450, access_gone, a);
     if (!a->d) {
         free(a);
         return;
@@ -1635,11 +1635,11 @@ static void access_open(SxWidget *w, void *data)
     form_text(f, N_("For the personas that have file access (persona window, Files). One folder a line."));
     form_heading(f, N_("May read"));
     a->read = sx_textbox_new(win, fa.read, 3);
-    form_tall(f, a->read, 70);
+    form_tall(f, a->read, 52.5);
     form_heading(f, N_("May also write in"));
     form_text(f, N_("Every change needs your OK, old version kept"));
     a->write = sx_textbox_new(win, fa.write, 3);
-    form_tall(f, a->write, 70);
+    form_tall(f, a->write, 52.5);
     form_heading(f, N_("System files"));
     a->system = sx_check_new(win, _("May read system files"), fa.system);
     form_wide(f, a->system);
@@ -1647,7 +1647,7 @@ static void access_open(SxWidget *w, void *data)
     form_heading(f, N_("Never read"));
     form_text(f, N_("Always blocked: keys, password stores, browsers, mail programs, chats"));
     a->never = sx_textbox_new(win, fa.never, 3);
-    form_tall(f, a->never, 70);
+    form_tall(f, a->never, 52.5);
     sys_dialog_button(a->d, N_("Save"), SX_BUTTON_ACCENT, access_save);
     sys_dialog_ready(a->d);
     sys_dialog_asks(a->d, NULL);
@@ -1788,7 +1788,7 @@ static void build(Editor *e)
         form_row(f, _("For all personas"), all);
     }
     e->prompt = text_field(e);
-    form_grow(f, e->prompt, 340);
+    form_grow(f, e->prompt, 255);
     form_grow_size(f, e->prompt, height_of("prompt"));
 
     section(e, F_MODES, 1);
@@ -1808,7 +1808,7 @@ static void build(Editor *e)
         sx_widget_on_change(e->mode_name, mode_typed, e);
         form_row(f, _("Name"), e->mode_name);
         e->mode_text = text_field(e);
-        form_grow(f, e->mode_text, 160);
+        form_grow(f, e->mode_text, 120);
         form_grow_size(f, e->mode_text, height_of("mode"));
         form_group(f, G_SECTION + F_MODES);
     }
@@ -1818,7 +1818,7 @@ static void build(Editor *e)
     for (int m = 0; m < N_MEMORY; m++) {
         form_wide(f, sx_label_new(win, _(MEMORY_NAMES[m]), SX_LABEL_BOLD));
         e->memory[m] = text_field(e);
-        form_grow(f, e->memory[m], 120);
+        form_grow(f, e->memory[m], 90);
         form_grow_size(f, e->memory[m], height_of(MEMORY_FILES[m]));
     }
     form_on_resize(f, resized, e);
@@ -1923,14 +1923,9 @@ void editor_open(const char *id, void (*saved)(const char *old_id, const char *i
         return;
     }
     e->saved = saved;
-    /* as big as slynxsys opens: 70 % of the screen's width, 60 % of its height */
-    SxApp *app = sys_app();
-    int k = sx_px(app, 1000);
-    int mx, my, mw, mh;                     /* the monitor it opens on, not all of them */
-    sx_pointer_monitor(app, &mx, &my, &mw, &mh);
-    int ww = mw * 70 / 100 * 1000 / k;
-    int wh = mh * 60 / 100 * 1000 / k;
-    e->d = sys_dialog_new(N_("Persona"), NULL, ww > 900 ? ww : 900, wh > 520 ? wh : 520, gone, e);
+    double ww, wh;                             /* as big as slynxsys opens */
+    sx_big_window(sys_app(), &ww, &wh);
+    e->d = sys_dialog_new(N_("Persona"), NULL, ww, wh, gone, e);
     if (!e->d) {
         persona_free(&e->p);
         free(e);

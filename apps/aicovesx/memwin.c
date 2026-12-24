@@ -257,10 +257,10 @@ static void p_layout(SxWindow *w, void *d)
     if (!M.p_note)
         return;
     SxApp *a = w->app;
-    int p = sx_px(a, a->theme.padding > 0 ? a->theme.padding : 8), ch = sx_control_height(a), bw, bh, y = p;
-    sx_widget_place(M.p_which, p, y, sx_px(a, 260), ch);
+    int p = sx_space(a, SX_TO_LABEL), ch = sx_control_height(a), bw, bh, y = p;
+    sx_widget_place(M.p_which, p, y, sx_pt(a, 195), ch);
     y += ch + p / 2;
-    int nh = 2 * (sx_font_height(a->font_small) + 4);
+    int nh = 2 * (sx_font_height(a->font_small) + sx_pt(a, 3));
     sx_widget_place(M.p_note, p, y, w->w - 2 * p, nh);
     y += nh + p / 2;
     int by = w->h - p - ch, x = w->w - p;
@@ -304,7 +304,7 @@ static void pages_clicked(SxWidget *w, void *d)
     }
     char title[400];
     snprintf(title, sizeof title, _("Story pages: %s"), p->title);
-    M.pw = sx_window_new(M.app, title, 760, 640, 420, 320, p_paint, p_layout, NULL);
+    M.pw = sx_window_new(M.app, title, 570, 480, 315, 240, p_paint, p_layout, NULL);
     M.pw->on_destroy = p_destroyed;
     const char *names[MEM_PAGES];
     for (int i = 0; i < MEM_PAGES; i++)
@@ -332,8 +332,8 @@ void memtab_place(int x, int y, int w, int h)
     if (!M.win)
         return;
     SxApp *a = M.app;
-    int p = sx_px(a, a->theme.padding > 0 ? a->theme.padding : 8), ch = sx_control_height(a), bw, bh;
-    int lh = 2 * (sx_font_height(a->font_small) + 4), bottom = y + h;
+    int p = sx_space(a, SX_TO_LABEL), ch = sx_control_height(a), bw, bh;
+    int lh = 2 * (sx_font_height(a->font_small) + sx_pt(a, 3)), bottom = y + h;
     sx_widget_place(M.fresh, x, y, w, lh);
     y += lh + p / 2;
     /* the foot: Read all, Story pages…, Stop; the progress over them */
@@ -347,7 +347,7 @@ void memtab_place(int x, int y, int w, int h)
         sx_widget_place(foot[i], bx, fy, bw, ch);
         bx += bw + p / 2;
     }
-    int ph = sx_font_height(a->font_small) + 4;
+    int ph = sx_font_height(a->font_small) + sx_pt(a, 3);
     fy -= ph + p / 2;
     sx_widget_place(M.progress, x, fy, w, ph);
     /* over it: the note's buttons */
@@ -359,7 +359,7 @@ void memtab_place(int x, int y, int w, int h)
         sx_widget_place(row[i], bx, fy, bw, ch);
         bx += bw + p / 2;
     }
-    sx_widget_place(M.note, x, y, w, fy - p / 2 - y > 40 ? fy - p / 2 - y : 40);
+    sx_widget_place(M.note, x, y, w, fy - p / 2 - y > sx_pt(a, 30) ? fy - p / 2 - y : sx_pt(a, 30));
 }
 
 void memtab_show(int on)

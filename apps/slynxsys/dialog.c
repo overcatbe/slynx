@@ -28,7 +28,7 @@ struct SysDialog {
 
 static int bar_height(SxApp *a)
 {
-    return sx_control_height(a) + 2 * sx_px(a, a->theme.padding);
+    return sx_control_height(a) + 2 * sx_space(a, SX_TO_LABEL);
 }
 
 static void paint(SxWindow *w, SxCanvas *c, void *data)
@@ -42,15 +42,15 @@ static void layout(SxWindow *w, void *data)
 {
     SysDialog *d = data;
     SxApp *a = w->app;
-    int pad = sx_px(a, a->theme.padding), ch = sx_control_height(a), bar = bar_height(a), bw, bh;
+    int pad = sx_space(a, SX_TO_LABEL), ch = sx_control_height(a), bar = bar_height(a), bw, bh;
     int x = 3 * pad, right = w->w - 3 * pad;
     sx_widget_size(d->heading, &bw, &bh);
     sx_widget_place(d->heading, x, 2 * pad, right - x, bh);
     int top = 3 * pad + bh;
     sx_scroll_area(d->scroll, 0, top, w->w, w->h - bar - top);
     int width = right - x;
-    if (width > sx_px(a, 820) && !form_is_full_width(d->form))     /* two columns: the whole width */
-        width = sx_px(a, 820);
+    if (width > sx_pt(a, 615) && !form_is_full_width(d->form))     /* two columns: the whole width */
+        width = sx_pt(a, 615);
     form_grow_height(d->form, w->h - bar - top);
     form_view_height(d->form, w->h - bar - top);    /* its lists reach the buttons, as tall as you pull it */
     form_layout(d->form, x, width);
@@ -129,7 +129,7 @@ static void destroyed(SxWindow *w, void *data)
     free(d);
 }
 
-SysDialog *sys_dialog_new(const char *title, const char *about, int width, int height,
+SysDialog *sys_dialog_new(const char *title, const char *about, double width, double height,
                           void (*gone)(SysDialog *d, void *data), void *data)
 {
     SxApp *app = sys_app();
@@ -141,7 +141,7 @@ SysDialog *sys_dialog_new(const char *title, const char *about, int width, int h
     d->page = (SysPage) { .name = d->title, .about = d->about };
     d->data = data;
     d->gone = gone;
-    d->win = sx_window_new(app, d->title, width, height, 420, 300, paint, NULL, d);
+    d->win = sx_window_new(app, d->title, width, height, 315, 225, paint, NULL, d);
     d->win->on_destroy = destroyed;
     d->win->on_key = dialog_key;
     d->scroll = sx_scroll_new(d->win);
@@ -199,7 +199,7 @@ void sys_dialog_near_pointer(SysDialog *d)
         return;
     int ax, ay, aw, ah;                     /* the pointer's monitor: never across the seam of two */
     sx_screen_area(a, x, y, &ax, &ay, &aw, &ah);
-    int w = d->win->w, h = d->win->h, gap = sx_px(a, 24);
+    int w = d->win->w, h = d->win->h, gap = sx_pt(a, 18);
     int nx = x + gap + w <= ax + aw ? x + gap : x - gap - w;     /* right of the pointer, else left of it */
     int ny = y - h / 3;
     if (nx < ax)
@@ -231,7 +231,7 @@ void sys_info_window(const char *title, const char *text)
 {
     if (INFO)
         sys_dialog_close(INFO);
-    INFO = sys_dialog_new(title, "", 720, 520, info_gone, NULL);
+    INFO = sys_dialog_new(title, "", 540, 390, info_gone, NULL);
     if (!INFO)
         return;
     SysForm *f = sys_dialog_form(INFO);

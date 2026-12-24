@@ -26,6 +26,7 @@ typedef struct {
     int n, first;                   /* a ring: n lines from first */
     int back;                       /* scrolled back this many lines (0: the newest) */
     XftFont *mono;
+    int mono_own;                   /* opened here, not the theme's small one */
     char path[1100];                /* the file followed ("" none) */
     off_t at;                       /* read up to here */
     char partial[1024];             /* a line not ended yet */
@@ -36,16 +37,25 @@ typedef struct {
 
 static XftFont *mono(Log *l)
 {
+    SxApp *a = l->base.win->app;
+    static unsigned seen;               /* the fonts_serial it was opened at */
+    if (l->mono && seen != a->fonts_serial) {
+        if (l->mono_own)
+            XftFontClose(a->dpy, l->mono);
+        l->mono = NULL;
+    }
     if (!l->mono) {
+        seen = a->fonts_serial;
         const char *spec = sx_theme_get("font-mono");
         l->mono = sx_font_open(l->base.win->app, spec && *spec ? spec : "monospace");
+        l->mono_own = l->mono != NULL;
         if (!l->mono)
             l->mono = l->base.win->app->font_small;
     }
     return l->mono;
 }
 
-static int pad(SxApp *a) { return sx_px(a, a->theme.padding > 0 ? a->theme.padding : 8); }
+static int pad(SxApp *a) { return sx_space(a, SX_TO_LABEL); }
 
 int log_height(SxWidget *w)
 {
@@ -206,7 +216,7 @@ static void paint(SxWidget *w, SxCanvas *c)
 
 static void size(SxWidget *w, int *width, int *height)
 {
-    *width = sx_px(w->win->app, 200);
+    *width = sx_pt(w->win->app, 150);
     *height = log_height(w);
 }
 

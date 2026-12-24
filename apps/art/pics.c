@@ -22,7 +22,7 @@ static void view_paint(SxWidget *w, SxCanvas *c)
 {
     View *v = (View *) w;
     SxTheme *t = &w->win->app->theme;
-    sx_rrect(c, &t->surface, w->x, w->y, w->w, w->h, sx_px(w->win->app, 6));
+    sx_rrect(c, &t->surface, w->x, w->y, w->w, w->h, sx_pt(w->win->app, 4.5));
     int box = w->w > w->h ? w->w : w->h;
     if (*v->path && box > 0 && (!v->tried || (v->im && box > v->box && v->im->w < w->w && v->im->h < w->h))) {
         if (v->im)
@@ -37,7 +37,7 @@ static void view_paint(SxWidget *w, SxCanvas *c)
 
 static void view_size(SxWidget *w, int *width, int *height)
 {
-    *width = *height = sx_px(w->win->app, 300);
+    *width = *height = sx_pt(w->win->app, 225);
 }
 
 static void view_release(SxWidget *w, int x, int y, int inside)
@@ -100,7 +100,7 @@ typedef struct {
     void *menu_data;
 } Strip;
 
-static int gap(Strip *s) { return sx_px(s->base.win->app, 6); }
+static int gap(Strip *s) { return sx_pt(s->base.win->app, 4.5); }
 static int step(Strip *s) { return s->base.h + gap(s); }    /* a square and the gap after it */
 
 static void clamp(Strip *s)
@@ -141,7 +141,7 @@ static void strip_paint(SxWidget *w, SxCanvas *c)
     Strip *s = (Strip *) w;
     SxApp *a = w->win->app;
     SxTheme *t = &a->theme;
-    int r = sx_px(a, 5), missing = 0;
+    int r = sx_pt(a, 3.75), missing = 0;
     clamp(s);
     sx_canvas_clip(c, w->x, w->y, w->w, w->h);
     if (!s->n) {
@@ -150,7 +150,7 @@ static void strip_paint(SxWidget *w, SxCanvas *c)
                 w->y + (w->h - sx_font_height(a->font)) / 2, e);
     }
     for (int i = s->offset / step(s); i < s->n; i++) {
-        int x = w->x + i * step(s) - s->offset, line = sx_px(a, 2), in = line + sx_px(a, 1);
+        int x = w->x + i * step(s) - s->offset, line = sx_pt(a, 1.5), in = line + sx_pt(a, 0.75);
         if (x > w->x + w->w)
             break;
         sx_rrect(c, i == s->sel ? &t->accent : &t->surface, x, w->y, w->h, w->h, r);
@@ -169,8 +169,8 @@ static void strip_paint(SxWidget *w, SxCanvas *c)
 
 static void strip_size(SxWidget *w, int *width, int *height)
 {
-    *width = sx_px(w->win->app, 300);
-    *height = sx_px(w->win->app, 88);
+    *width = sx_pt(w->win->app, 225);
+    *height = sx_pt(w->win->app, 66);
 }
 
 static void choose(Strip *s, int i)

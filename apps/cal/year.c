@@ -212,7 +212,7 @@ void cal_changed(void)
 /* ---- the left: lists ---- */
 static int lrow_h(void)
 {
-    return sx_font_height(Y.a->font) + 2 * sx_px(Y.a, ROW_PAD);
+    return sx_font_height(Y.a->font) + 2 * sx_pt(Y.a, ROW_PAD);
 }
 
 static int has_holidays_row(void)
@@ -224,7 +224,7 @@ static void lists_paint(SxWidget *w, SxCanvas *c)
 {
     SxApp *a = Y.a;
     SxTheme *t = &a->theme;
-    int rh = lrow_h(), y = w->y, sq = sx_font_height(a->font) * 2 / 3, pad = sx_px(a, 6);
+    int rh = lrow_h(), y = w->y, sq = sx_font_height(a->font) * 2 / 3, pad = sx_pt(a, 4.5);
     int rows = Y.n + has_holidays_row();
     for (int r = 0; r < rows; r++, y += rh) {
         if (y + rh > w->y + w->h)
@@ -233,16 +233,16 @@ static void lists_paint(SxWidget *w, SxCanvas *c)
         if (r == Y.lists->hot && w->hover) {
             XftColor h;
             sx_color_mix(a, &t->bg, &t->fg, t->hover, &h);
-            sx_rrect(c, &h, w->x, y, w->w, rh, sx_px(a, t->radius));
+            sx_rrect(c, &h, w->x, y, w->w, rh, sx_line_px(a, t->radius));
         }
         const XftColor *col = li < 0 ? &t->accent : &Y.col[li];
         int shown = li < 0 ? cal_holidays_on() : !Y.L[li].hidden;
         int sx = w->x + pad, sy = y + (rh - sq) / 2;
         if (shown)
-            sx_rrect(c, col, sx, sy, sq, sq, sx_px(a, 2));
+            sx_rrect(c, col, sx, sy, sq, sq, sx_pt(a, 1.5));
         else {
-            sx_rrect(c, col, sx, sy, sq, sq, sx_px(a, 2));
-            sx_rrect(c, &t->bg, sx + sx_px(a, 2), sy + sx_px(a, 2), sq - 2 * sx_px(a, 2), sq - 2 * sx_px(a, 2), 1);
+            sx_rrect(c, col, sx, sy, sq, sq, sx_pt(a, 1.5));
+            sx_rrect(c, &t->bg, sx + sx_pt(a, 1.5), sy + sx_pt(a, 1.5), sq - 2 * sx_pt(a, 1.5), sq - 2 * sx_pt(a, 1.5), 1);
         }
         char name[200], fit[200];
         if (li < 0)
@@ -258,7 +258,7 @@ static void lists_paint(SxWidget *w, SxCanvas *c)
 static void lists_size(SxWidget *w, int *width, int *height)
 {
     (void) w;
-    *width = sx_px(Y.a, 200);
+    *width = sx_pt(Y.a, 150);
     *height = (Y.n + has_holidays_row()) * lrow_h();
 }
 
@@ -325,8 +325,8 @@ static void geo(SxWidget *w, Geo *g)
     SxApp *a = Y.a;
     XftFont *bold = a->font_bold ? a->font_bold : a->font, *small = a->font_small ? a->font_small : a->font;
     g->mw = w->w / 4, g->mh = w->h / 3;
-    g->head = sx_font_height(bold) + sx_px(a, 8);
-    int wd = sx_font_height(small) + sx_px(a, 4), gap = sx_px(a, 10);
+    g->head = sx_font_height(bold) + sx_pt(a, 6);
+    int wd = sx_font_height(small) + sx_pt(a, 3), gap = sx_pt(a, 7.5);
     int cw = (g->mw - gap) / 7, ch = (g->mh - g->head - wd - gap) / 6;
     g->cell = cw < ch ? cw : ch;
     if (g->cell < 8)
@@ -368,7 +368,7 @@ static void grid_paint(SxWidget *w, SxCanvas *c)
     XftFont *bold = a->font_bold ? a->font_bold : a->font, *small = a->font_small ? a->font_small : a->font;
     Geo g;
     geo(w, &g);
-    int sun = cal_sunday_first(), rad = sx_px(a, t->radius) < g.cell / 4 ? sx_px(a, t->radius) : g.cell / 4;
+    int sun = cal_sunday_first(), rad = sx_line_px(a, t->radius) < g.cell / 4 ? sx_line_px(a, t->radius) : g.cell / 4;
     XftFont *num_font = g.cell >= sx_font_height(a->font) * 3 / 2 ? a->font : small;
     long today = cal_today(), y0 = cal_day(Y.year, 1, 1);
     XftColor wk, tinted[8];
@@ -402,7 +402,7 @@ static void grid_paint(SxWidget *w, SxCanvas *c)
             char hol[512];
             int holiday = cal_holiday(Y.year, m, d, hol, sizeof hol) != NULL;
             const signed char *mk = Y.mark[day - y0];
-            int in = sx_px(a, 2);
+            int in = sx_pt(a, 1.5);
             if (day == today)
                 sx_rrect(c, &t->accent, x + in, y + in, g.cell - 2 * in, g.cell - 2 * in, rad);
             else if (mk[0] >= 0 && mk[0] < Y.n) {      /* a date: its list's colour */
@@ -419,7 +419,7 @@ static void grid_paint(SxWidget *w, SxCanvas *c)
                 sx_rrect(c, &sel, x + in, y + in, g.cell - 2 * in, g.cell - 2 * in, rad);
             }
             if (day == Y.pick) {                         /* the picked day: framed */
-                int fw = sx_px(a, 2) > 1 ? sx_px(a, 2) : 1;
+                int fw = sx_pt(a, 1.5) > 1 ? sx_pt(a, 1.5) : 1;
                 sx_rrect(c, &t->focus, x, y, g.cell, fw, 0);
                 sx_rrect(c, &t->focus, x, y + g.cell - fw, g.cell, fw, 0);
                 sx_rrect(c, &t->focus, x, y, fw, g.cell, 0);
@@ -429,10 +429,10 @@ static void grid_paint(SxWidget *w, SxCanvas *c)
             snprintf(numtxt, sizeof numtxt, "%d", d);
             const XftColor *ink = day == today ? &t->accent_text : weekend || holiday ? &t->accent : &t->fg;
             sx_text(c, num_font, ink, x + (g.cell - sx_text_width(a, num_font, numtxt)) / 2,
-                    y + (g.cell - sx_font_height(num_font)) / 2 - (g.cell > 20 ? sx_px(a, 2) : 0), numtxt);
+                    y + (g.cell - sx_font_height(num_font)) / 2 - (g.cell > sx_pt(a, 15) ? sx_pt(a, 1.5) : 0), numtxt);
             /* dots under the number: a holiday (accent), further lists (their colours) */
             int dots = 0;
-            double dr = g.cell >= 24 ? sx_px(a, 2) : 1.5, dy = y + g.cell - sx_px(a, 5);
+            double dr = g.cell >= sx_pt(a, 18) ? sx_pt(a, 1.5) : sx_pt(a, 1.125), dy = y + g.cell - sx_pt(a, 3.75);
             const XftColor *dc[MAX_MARK + 1];
             if (holiday)
                 dc[dots++] = day == today ? &t->accent_text : &t->accent;
@@ -685,7 +685,8 @@ static void day_show(void)
             cal_event_days(&Y.L[i].ev[k], Y.pick, Y.pick, day_hit, &ctx);
         }
     }
-    qsort(Y.hits, (size_t) Y.n_hits, sizeof *Y.hits, hit_order);
+    if (Y.n_hits > 1)
+        qsort(Y.hits, (size_t) Y.n_hits, sizeof *Y.hits, hit_order);
     char **rows = calloc((size_t) Y.n_hits + 1, sizeof *rows);
     for (int i = 0; rows && i < Y.n_hits; i++) {
         const CalEvent *e = &Y.L[Y.hits[i].list].ev[Y.hits[i].ev];
@@ -1155,7 +1156,7 @@ static void lw_layout(SxWindow *w, void *d)
     SxApp *a = w->app;
     if (!LW.b_del)
         return;                                 /* sx_window_new lays out before its widgets are made */
-    int pad = sx_px(a, 12), ch = sx_control_height(a), x = pad, y = pad, wi = w->w - 2 * pad;
+    int pad = sx_pt(a, 9), ch = sx_control_height(a), x = pad, y = pad, wi = w->w - 2 * pad;
     sx_widget_place(LW.search, x, y, wi, ch);
     y += ch + pad / 2;
     int by = w->h - pad - ch;
@@ -1201,7 +1202,7 @@ static void listwin_open(int li)
         sx_window_close(LW.win);            /* one at a time: the other list's goes */
     SxApp *a = Y.a;
     LW.search = LW.rows = LW.b_add = LW.b_edit = LW.b_del = LW.count = NULL;
-    LW.win = sx_window_new(a, Y.L[li].name, sx_px(a, 640), sx_px(a, 520), sx_px(a, 420), sx_px(a, 300), lw_paint,
+    LW.win = sx_window_new(a, Y.L[li].name, 480, 390, 315, 225, lw_paint,
                            lw_layout, NULL);
     if (!LW.win)
         return;
@@ -1322,7 +1323,10 @@ static void import_answer(int button, void *d)
     }
     int li = make_list(in.name);
     if (li < 0) {
-        cal_free(&in, 0);
+        for (int k = 0; k < in.n; k++)  /* (not cal_free: the list itself lies on the stack) */
+            cal_event_free(&in.ev[k]);
+        free(in.ev);
+        free(in.head);
         return;
     }
     CalList *l = &Y.L[li];                  /* the new, empty list gets the file's dates */
@@ -1406,17 +1410,17 @@ static void paint(SxWindow *w, SxCanvas *c, void *d)
     (void) d;
     SxTheme *t = &w->app->theme;
     sx_fill(c, &t->bg, 0, 0, w->w, w->h);
-    sx_fill(c, &t->sidebar, 0, 0, sx_px(w->app, 220), w->h);
+    sx_fill(c, &t->sidebar, 0, 0, sx_pt(w->app, 165), w->h);
     XftColor r;
     sx_rule_color(w->app, &r);
-    sx_fill(c, &r, w->w - sx_px(w->app, 300), 0, 1, w->h);
+    sx_fill(c, &r, w->w - sx_pt(w->app, 225), 0, 1, w->h);
 }
 
 static void layout(SxWindow *w, void *d)
 {
     (void) d;
     SxApp *a = w->app;
-    int pad = sx_px(a, 10), ch = sx_control_height(a), lw = sx_px(a, 220), rw = sx_px(a, 300), bw, bh;
+    int pad = sx_pt(a, 7.5), ch = sx_control_height(a), lw = sx_pt(a, 165), rw = sx_pt(a, 225), bw, bh;
     /* left: lists, then the two buttons under them */
     int y = pad, lh = (Y.n + 1) * lrow_h();
     sx_widget_place(&Y.lists->base, pad / 2, y, lw - pad, lh);
@@ -1516,9 +1520,9 @@ int year_main(SxApp *a, const char *import_path)
     Y.menu_list = -1;
     int mx, my, sw, sh;                     /* the monitor it opens on */
     sx_pointer_monitor(a, &mx, &my, &sw, &sh);
-    int ww = sw * 4 / 5 > sx_px(a, 1400) ? sx_px(a, 1400) : sw * 4 / 5;
-    int wh = sh * 4 / 5 > sx_px(a, 820) ? sx_px(a, 820) : sh * 4 / 5;
-    Y.win = sx_window_new(a, _("slynxcal"), ww, wh, sx_px(a, 900), sx_px(a, 560), paint, NULL, NULL);
+    int ww = sw * 4 / 5 > sx_pt(a, 1050) ? sx_pt(a, 1050) : sw * 4 / 5;
+    int wh = sh * 4 / 5 > sx_pt(a, 615) ? sx_pt(a, 615) : sh * 4 / 5;
+    Y.win = sx_window_new(a, _("slynxcal"), sx_to_pt(a, ww), sx_to_pt(a, wh), 675, 420, paint, NULL, NULL);
     if (!Y.win)
         return 1;
     sx_window_main(Y.win);

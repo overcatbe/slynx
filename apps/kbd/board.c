@@ -31,8 +31,8 @@ const KeyDef OSK_ROW3[] = {
     { "AB08", KK_CHAR, 0, 1, NULL }, { "AB09", KK_CHAR, 0, 1, NULL }, { "AB10", KK_CHAR, 0, 1, NULL },
     { "RTSH", KK_MOD, M_SHIFT, 2.75, "⇧" }, { NULL, 0, 0, 0, NULL } };
 
-#define GAP 4                           /* between keys and rows, unscaled */
-#define PAD 6                           /* around them */
+#define GAP 3                           /* between keys and rows, pt */
+#define PAD 4.5                           /* around them */
 
 void osk_init(OskBoard *b, SxApp *a, const KeyDef *const *rows, int n_rows, int (*usable)(const KeyDef *d))
 {
@@ -89,12 +89,12 @@ void osk_state_read(OskBoard *b)
     }
 }
 
-int osk_row_px(const char *size)
+double osk_row_pt(const char *size)
 {
-    return size && !strcmp(size, "small") ? 38 : size && !strcmp(size, "large") ? 58 : 46;
+    return size && !strcmp(size, "small") ? 28.5 : size && !strcmp(size, "large") ? 43.5 : 34.5;
 }
 
-int osk_height(const OskBoard *b, int row)
+double osk_height(const OskBoard *b, double row)
 {
     return row * b->rows + (b->rows - 1) * GAP + 2 * PAD;
 }
@@ -153,7 +153,7 @@ void osk_label(const OskBoard *b, const OskKey *k, char *out, size_t n)
 void osk_layout(OskBoard *b, int w, int h)
 {
     SxApp *a = b->a;
-    int gap = sx_px(a, GAP), pad = sx_px(a, PAD);
+    int gap = sx_pt_fixed(a, GAP), pad = sx_pt_fixed(a, PAD);
     int rh = (h - 2 * pad - (b->rows - 1) * gap) / b->rows;
     /* a key at most 1.6 times as wide as it is tall: a wide monitor gets a board in the middle */
     double unit = (w - 2 * pad) / OSK_ROW_UNITS;
@@ -195,7 +195,7 @@ void osk_paint(const OskBoard *b, SxCanvas *c, int x, int y, int w, int h)
     SxApp *a = b->a;
     SxTheme *t = &a->theme;
     sx_fill(c, &t->sidebar, x, y, w, h);
-    sx_fill(c, &t->border, x, y, w, sx_px(a, 1) > 0 ? sx_px(a, 1) : 1);
+    sx_fill(c, &t->border, x, y, w, sx_pt(a, 0.75) > 0 ? sx_pt(a, 0.75) : 1);
     XftFont *big = a->font, *small = a->font_small ? a->font_small : a->font;
     for (int i = 0; i < b->n; i++) {
         const OskKey *k = &b->key[i];
@@ -206,9 +206,9 @@ void osk_paint(const OskBoard *b, SxCanvas *c, int x, int y, int w, int h)
         XftColor fill = on ? t->accent : t->surface;
         if (i == b->down)               /* held: darker or lighter, as a pressed button */
             sx_color_mix(a, on ? &t->accent : &t->surface, &t->fg, t->pressed, &fill);
-        sx_rrect_border(c, &fill, &t->border, x + k->x, y + k->y, k->w, k->h, sx_px(a, t->radius), 1);
+        sx_rrect_border(c, &fill, &t->border, x + k->x, y + k->y, k->w, k->h, sx_line_px(a, t->radius), 1);
         if (locked)                     /* locked: a line under it, besides the colour */
-            sx_fill(c, &t->accent_text, x + k->x + k->w / 4, y + k->y + k->h - sx_px(a, 5), k->w / 2, sx_px(a, 2));
+            sx_fill(c, &t->accent_text, x + k->x + k->w / 4, y + k->y + k->h - sx_pt_fixed(a, 3.75), k->w / 2, sx_pt_fixed(a, 1.5));
         char lab[64];
         osk_label(b, k, lab, sizeof lab);
         if (!*lab)

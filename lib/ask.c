@@ -113,13 +113,13 @@ static void layout(SxWindow *w, void *data)
     if (!q->btn[q->n - 1])
         return;
     SxApp *a = w->app;
-    int pad = sx_px(a, 16), ch = sx_control_height(a), x = w->w - pad, y = pad;
+    int pad = sx_pt(a, 12), ch = sx_control_height(a), x = w->w - pad, y = pad;
     int ph = (q->entry || q->check) && !q->box ? sx_para_height(q->para, w->w - 2 * pad)
-             : w->h - 3 * pad - ch - (q->entry ? ch + pad / 2 : 0) - (q->check ? sx_px(a, 36) : 0);
+             : w->h - 3 * pad - ch - (q->entry ? ch + pad / 2 : 0) - (q->check ? sx_pt(a, 27) : 0);
     sx_widget_place(q->box ? q->box : q->para, pad, y, w->w - 2 * pad, ph);
     y += ph + pad / 2;
     if (q->entry) {
-        int eye = q->eye ? ch + sx_px(a, 6) : 0;
+        int eye = q->eye ? ch + sx_pt(a, 4.5) : 0;
         sx_widget_place(q->entry, pad, y, w->w - 2 * pad - eye, ch);
         if (q->eye)
             sx_widget_place(q->eye, w->w - pad - ch, y, ch, ch);
@@ -135,7 +135,7 @@ static void layout(SxWindow *w, void *data)
         sx_widget_size(q->btn[i], &bw, &bh);
         x -= bw;
         sx_widget_place(q->btn[i], x, w->h - pad - ch, bw, ch);
-        x -= sx_px(a, 8);
+        x -= sx_pt(a, 6);
     }
 }
 
@@ -167,14 +167,13 @@ SxWindow *sx_ask_full(SxApp *app, SxWindow *parent, const char *title, const cha
     /* wide enough for the buttons; the text wraps; taller for a field and a tick box */
     int bw_sum = 0;
     for (int i = 0; i < q->n; i++)
-        bw_sum += sx_text_width(app, app->font, sx_tr(buttons[i])) + 2 * sx_px(app, app->theme.padding) + sx_px(app, 8);
-    double sc = app->scale > 0 ? app->scale : 1;
-    int w = (int) (bw_sum / sc) + 40, h = 150 + (o->value ? 44 : 0) + (o->tick ? 36 : 0);
-    if (w < 420)
-        w = 420;
-    if (strlen(text) > 160 && w < 520)  /* a long explanation reads better a little wider */
-        w = 520;
-    q->win = sx_window_new_hidden(app, title, w, h, 320, h - 20, NULL, NULL, q);
+        bw_sum += sx_text_width(app, app->font, sx_tr(buttons[i])) + 2 * sx_space(app, SX_TO_LABEL) + sx_pt(app, 6);
+    double w = sx_to_pt(app, bw_sum) + 30, h = 112.5 + (o->value ? 33 : 0) + (o->tick ? 27 : 0);
+    if (w < 315)
+        w = 315;
+    if (strlen(text) > 160 && w < 390)  /* a long explanation reads better a little wider */
+        w = 390;
+    q->win = sx_window_new_hidden(app, title, w, h, 240, h - 15, NULL, NULL, q);
     if (!q->win) {
         free(q);
         return NULL;
@@ -218,10 +217,10 @@ SxWindow *sx_ask_full(SxApp *app, SxWindow *parent, const char *title, const cha
     }
     {   /* the guess above from the text widths can fall short (five buttons: Ctrl+Alt+Delete's):
          * as wide as the buttons really are, with the gaps and the edges */
-        int need = 2 * sx_px(app, 16), bw, bh;
+        int need = 2 * sx_pt(app, 12), bw, bh;
         for (int i = 0; i < q->n; i++) {
             sx_widget_size(q->btn[i], &bw, &bh);
-            need += bw + (i ? sx_px(app, 8) : 0);
+            need += bw + (i ? sx_pt(app, 6) : 0);
         }
         if (need > q->win->w) {
             XResizeWindow(app->dpy, q->win->win, (unsigned) need, (unsigned) q->win->h);
@@ -229,15 +228,15 @@ SxWindow *sx_ask_full(SxApp *app, SxWindow *parent, const char *title, const cha
         }
     }
     {   /* as tall as its text needs (millerX 0.8.6's warnings are longer than 150 px allow) */
-        int pad = sx_px(app, 16), ch = sx_control_height(app), wpx = sx_px(app, w);
+        int pad = sx_pt(app, 12), ch = sx_control_height(app), wpx = sx_pt(app, w);
         int need = pad + sx_para_height(q->para, wpx - 2 * pad) + pad / 2 + (q->entry ? ch + pad / 2 : 0) +
-                   (q->check ? sx_px(app, 36) : 0) + ch + pad;
+                   (q->check ? sx_pt(app, 27) : 0) + ch + pad;
         int mx, my, mw, mh, tall = 0;
         sx_pointer_monitor(app, &mx, &my, &mw, &mh);
         if (need > mh * 7 / 10) {           /* taller than the screen: all of it in a box that scrolls, never cut off */
             need = mh * 7 / 10;
-            if (wpx < sx_px(app, 760) && mw > sx_px(app, 800))
-                wpx = sx_px(app, 760);
+            if (wpx < sx_pt(app, 570) && mw > sx_pt(app, 600))
+                wpx = sx_pt(app, 570);
             q->win->w = wpx;
             q->box = sx_textbox_new(q->win, text, 10);
             sx_textbox_wrap(q->box, 1);
@@ -245,8 +244,8 @@ SxWindow *sx_ask_full(SxApp *app, SxWindow *parent, const char *title, const cha
             sx_widget_show(q->para, 0);
             tall = 1;
         }
-        if (need > sx_px(app, h)) {
-            XSizeHints hints = { .flags = PMinSize, .min_width = sx_px(app, 320), .min_height = need };
+        if (need > sx_pt(app, h)) {
+            XSizeHints hints = { .flags = PMinSize, .min_width = sx_pt(app, 240), .min_height = need };
             XSetWMNormalHints(app->dpy, q->win->win, &hints);
             if (tall)                       /* placed as a small one a moment ago: its buttons would be off the screen */
                 XMoveResizeWindow(app->dpy, q->win->win, mx + (mw - wpx) / 2, my + (mh - need) / 2, (unsigned) wpx,

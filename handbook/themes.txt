@@ -31,11 +31,13 @@ set: Strength | 0 to 100 %, lower values let the colour through | 100 %
 set: In the theme's colours | the picture as a shape in the colours of the theme | off
 set: Per monitor | each monitor all of the above its own: Wallpaper, its picture or folder, Change, Strength, In the theme's colours; the settings for all are gone then; not part of the theme | off
 
-The colour or gradient is always there, the wallpaper only lies over it. A slideshow without pictures (no folder, an empty one, one on a server) shows none. The slideshow's folder, everything per monitor: this machine's, not the theme's: an exported theme doesn't take them along. Switched on the first time, each monitor starts as the settings for all are; switched off, then on again, each keeps its own.
+The colour or gradient is always there, the wallpaper only lies over it. slynx.svg, christmas.svg & bethlehem.svg come with slynx. A slideshow without pictures (no folder, an empty one, one on a server) shows none. The slideshow's folder, everything per monitor: this machine's, not the theme's: an exported theme doesn't take them along. Switched on the first time, each monitor starts as the settings for all are; switched off, then on again, each keeps its own.
 
 == Windows, icons
 
-set: Corners, Borders, Padding, Spacing | in px | 3, 1; Padding, Spacing by the monitor's DPI: 12, 8 at 215, 6, 4 at 100
+set: Corners, Borders | in px | 3, 1
+set: Padding | side by side: labels, buttons, page edge, columns; in pt for a normal font of 11 pt, it follows the font | 6
+set: Spacing | one under the other: rows, before headings; in pt | 4.5
 set: 3D look | 0 to 40 % | of the theme
 set: Soft shadows under windows | on, off | of the theme
 set: Windows fade in and out | on, off | of the theme

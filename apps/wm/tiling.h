@@ -16,7 +16,7 @@ enum { TILE_NONE, TILE_HALVES, TILE_VHALVES, TILE_THIRDS, TILE_QUAD };
 typedef struct {
     int kind;                           /* TILE_NONE: a free workspace (chaos) */
     double a, b;                        /* the dividers, 0 … 1 (thirds: both; 2×2: a across, b down) */
-    int gap;                            /* px between the zones and round them (0 none) */
+    int gap_pt, gap;                    /* between the zones and round them (0 none): as set, and in pixels here */
     char app[TILE_MAX_ZONES][128];      /* each zone's program (desktop file id), "" none */
     char dir[TILE_MAX_ZONES][256];      /* its folder (terminals), "" none */
     SxProgram *prog[TILE_MAX_ZONES];    /* the program read, NULL: not installed / none */
@@ -24,7 +24,7 @@ typedef struct {
 
 extern TileDesk TILES[TILE_MAX_DESKS];
 
-void tiling_load(void);                 /* ~/.config/slynx/wm again: tiling-N, tiling-N-zoneM */
+void tiling_load(SxApp *a);                 /* ~/.config/slynx/wm again: tiling-N, tiling-N-zoneM */
 int tiling_zones(int desk);             /* how many zones workspace desk (0 …) has; 0: free */
 /* zone z of desk inside the work area (ax, ay, aw, ah) */
 void tiling_rect(int desk, int z, int ax, int ay, int aw, int ah, int *x, int *y, int *w, int *h);

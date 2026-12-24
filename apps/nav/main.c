@@ -203,7 +203,7 @@ typedef struct {
 static void make_layout(SxWindow *w, void *data)
 {
     Make *k = data;
-    int pad = sx_px(A, 16), ch = sx_control_height(A), gap = sx_px(A, 8), lw = sx_px(A, 90), bw, bh;
+    int pad = sx_pt(A, 12), ch = sx_control_height(A), gap = sx_pt(A, 6), lw = sx_pt(A, 67.5), bw, bh;
     int y = pad;
     sx_widget_place(k->where, pad, y, w->w - 2 * pad, ch);
     y += ch + gap;
@@ -266,7 +266,7 @@ static void on_make(SxMenu *m, int item, void *data)
     static const char *TITLES[] = { N_("Create folder"), N_("Create file") };
     Make *k = calloc(1, sizeof *k);
     k->kind = (int) (long) data;
-    k->win = sx_window_new(A, _(TITLES[k->kind]), 480, 160, 400, 150, NULL, NULL, k);
+    k->win = sx_window_new(A, _(TITLES[k->kind]), 360, 120, 300, 112.5, NULL, NULL, k);
     char dir[1024], where[1100];
     desktop_dir(dir, sizeof dir);
     snprintf(where, sizeof where, _("On the desktop (%s):"), dir);
@@ -901,7 +901,7 @@ static void window_menu(Window w, int x, int y, int bar, const char *edge)
     sx_menu_add(m, _("Move"), win_item, (void *) 3L);
     sx_menu_add(m, _("Resize"), win_item, (void *) 4L);
     long desks = root_card("_NET_NUMBER_OF_DESKTOPS", 1), cur = root_card("_NET_CURRENT_DESKTOP", 0);
-    tiling_load();                      /* a workspace with a template: its zones to pick */
+    tiling_load(A);                      /* a workspace with a template: its zones to pick */
     int any_tiles = 0;
     for (long d = 0; d < desks && d < TILE_MAX_DESKS; d++)
         any_tiles |= tiling_zones((int) d) > 0;

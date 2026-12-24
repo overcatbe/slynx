@@ -11,6 +11,9 @@ enum { CHAT_YOU, CHAT_MODEL, CHAT_NOTE, CHAT_INFO, CHAT_PICTURE };
 
 SxWidget *chat_new(SxWindow *win, const char *empty);   /* empty: shown while there's nothing */
 int chat_add(SxWidget *w, int who, const char *text);    /* its index */
+int chat_add_from(SxWidget *w, const char *head, int shade, const char *text);  /* full-width participant bubble */
+void chat_on_head(SxWidget *w, void (*cb)(SxWidget *w, int i, void *data), void *data); /* click on header */
+void chat_on_context(SxWidget *w, void (*cb)(SxWidget *w, int i, SxMenu *menu, void *data), void *data); /* extra menu items */
 void chat_append(SxWidget *w, int i, const char *text);  /* more of it (an answer as it comes) */
 void chat_set(SxWidget *w, int i, const char *text);
 /* an answer's thinking: more of it as it comes (its fold opens), all of it (a saved chat: folded) */

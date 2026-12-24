@@ -250,7 +250,7 @@ void never_window(const char *model)
         sys_dialog_raise(W.d);
         return;
     }
-    W.d = sys_dialog_new(N_("Never write"), NULL, 560, 520, gone, NULL);
+    W.d = sys_dialog_new(N_("Never write"), NULL, 420, 390, gone, NULL);
     if (!W.d)
         return;
     SysForm *f = sys_dialog_form(W.d);
@@ -260,7 +260,7 @@ void never_window(const char *model)
     char *text = list_text();
     W.box = sx_textbox_new(win, text, 8);
     free(text);
-    form_grow(f, W.box, 220);
+    form_grow(f, W.box, 165);
     W.note = sx_para_new(win, "", SX_LABEL_DIM);
     form_wide(f, W.note);
     say_what_cannot();

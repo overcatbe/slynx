@@ -166,12 +166,12 @@ static XftFont *font_of(Text *t)
 static int pad(Text *t)
 {
     SxApp *a = t->base.win->app;
-    return t->readonly ? 0 : sx_px(a, a->theme.spacing);
+    return t->readonly ? 0 : sx_space(a, SX_ROW);
 }
 
 static int line_h(Text *t)
 {
-    return sx_font_height(font_of(t)) + sx_px(t->base.win->app, 2);
+    return sx_font_height(font_of(t)) + sx_pt(t->base.win->app, 1.5);
 }
 
 static int visible_rows(Text *t)
@@ -229,7 +229,7 @@ static int next_char(Text *t, int i)
 static int room(Text *t)
 {
     SxApp *a = t->base.win->app;
-    return t->base.w - 2 * pad(t) - sx_px(a, 8);
+    return t->base.w - 2 * pad(t) - sx_pt(a, 6);
 }
 
 typedef struct {
@@ -429,9 +429,9 @@ static void follow(Text *t)
     }
     int room_ = room(t), cx = cursor_x(t);
     if (cx - t->left > room_)
-        t->left = cx - room_ + sx_px(a, 40);
+        t->left = cx - room_ + sx_pt(a, 30);
     if (cx - t->left < 0)
-        t->left = cx > sx_px(a, 40) ? cx - sx_px(a, 40) : 0;
+        t->left = cx > sx_pt(a, 30) ? cx - sx_pt(a, 30) : 0;
 }
 
 /* its bar: where along the box and how long (rows shown of all); 0 when all fit */
@@ -443,8 +443,8 @@ static int bar_box(Text *t, int *by, int *bh)
     if (n <= rows || n <= 0 || track <= 0)
         return 0;
     *bh = track * rows / n;
-    if (*bh < sx_px(a, 12))
-        *bh = sx_px(a, 12);
+    if (*bh < sx_pt(a, 9))
+        *bh = sx_pt(a, 9);
     *by = track * t->top / n;
     if (*by + *bh > track)
         *by = track - *bh;
@@ -454,7 +454,7 @@ static int bar_box(Text *t, int *by, int *bh)
 static int on_bar(Text *t, int x)
 {
     int by, bh;
-    return bar_box(t, &by, &bh) && x >= t->base.w - sx_px(t->base.win->app, 10);
+    return bar_box(t, &by, &bh) && x >= t->base.w - sx_pt(t->base.win->app, 7.5);
 }
 
 static void hand_cursor(Text *t, int on);
@@ -471,7 +471,7 @@ static void draw_row(Text *t, SxCanvas *c, int s, int e, int x, int y, const Xft
     SxApp *a = t->base.win->app;
     SxTheme *th = &a->theme;
     XftFont *f = font_of(t);
-    int cut[130], nc = 0, lh = line_h(t), one = sx_px(a, 1) > 0 ? sx_px(a, 1) : 1;
+    int cut[130], nc = 0, lh = line_h(t), one = sx_pt(a, 0.75) > 0 ? sx_pt(a, 0.75) : 1;
     cut[nc++] = s, cut[nc++] = e;
     for (int k = 0; k < t->n_lk && nc < 126; k++)
         for (int q = 0; q < 2; q++)
@@ -503,7 +503,7 @@ static void draw_row(Text *t, SxCanvas *c, int s, int e, int x, int y, const Xft
         const XftColor *col = kind == SX_MARK_OLD ? &th->dim : kind ? &th->fg : link ? &th->accent : ink;
         sx_text_n(c, f, col, px, y, t->text + pa, pb - pa);
         if (link && !kind)
-            sx_fill(c, &th->accent, px, y + f->ascent + sx_px(a, 2), pw, one);
+            sx_fill(c, &th->accent, px, y + f->ascent + sx_pt(a, 1.5), pw, one);
         if (kind == SX_MARK_OLD)
             sx_fill(c, now ? &th->accent : &th->dim, px, y + lh / 2, pw, one);
         if (kind == SX_MARK_NOTE)
@@ -518,7 +518,7 @@ static void paint(SxWidget *w, SxCanvas *c)
     SxApp *a = w->win->app;
     SxTheme *th = &a->theme;
     XftFont *f = font_of(t);
-    int r = sx_px(a, th->radius), bw = sx_px(a, th->border_width) > 0 ? sx_px(a, th->border_width) : 1;
+    int r = sx_line_px(a, th->radius), bw = sx_line_px(a, th->border_width) > 0 ? sx_line_px(a, th->border_width) : 1;
     if (!t->readonly)               /* a field to write in; read-only text lies on the page */
         sx_rrect_border(c, &th->surface, w->focus ? &th->focus : &th->border, w->x, w->y, w->w, w->h, r, bw);
     else
@@ -551,15 +551,15 @@ static void paint(SxWidget *w, SxCanvas *c)
             row_ink = &th->accent;          /* a heading (# …): in the accent */
         draw_row(t, c, s, e, x, y, row_ink);
         if (w->focus && !t->readonly && r == cur)
-            sx_fill(c, &th->focus, x + cursor_x(t), y, sx_px(a, 2) > 0 ? sx_px(a, 2) : 1, sx_font_height(f));
+            sx_fill(c, &th->focus, x + cursor_x(t), y, sx_pt(a, 1.5) > 0 ? sx_pt(a, 1.5) : 1, sx_font_height(f));
     }
     if (from != to)
         XftColorFree(a->dpy, a->visual, a->cmap, &sel);
     sx_canvas_unclip(c);
     int by, bh;
     if (bar_box(t, &by, &bh)) {         /* more lines than fit: a bar on the right, to drag */
-        int wide = t->bar_hot || t->bar_drag ? sx_px(a, 6) : sx_px(a, 3);
-        sx_fill(c, t->bar_drag ? &th->fg : &th->dim, w->x + w->w - wide - sx_px(a, 1) - bw, w->y + p + by, wide, bh);
+        int wide = t->bar_hot || t->bar_drag ? sx_pt(a, 4.5) : sx_pt(a, 2.25);
+        sx_fill(c, t->bar_drag ? &th->fg : &th->dim, w->x + w->w - wide - sx_pt(a, 0.75) - bw, w->y + p + by, wide, bh);
     }
 }
 
@@ -567,7 +567,7 @@ static void size(SxWidget *w, int *width, int *height)
 {
     Text *t = (Text *) w;
     SxApp *a = w->win->app;
-    *width = t->chars ? t->chars * sx_text_width(a, font_of(t), "0") + 2 * pad(t) : sx_px(a, 480);
+    *width = t->chars ? t->chars * sx_text_width(a, font_of(t), "0") + 2 * pad(t) : sx_pt(a, 360);
     *height = t->rows * line_h(t) + 2 * pad(t);
 }
 

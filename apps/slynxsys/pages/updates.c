@@ -642,7 +642,7 @@ static void on_edit(SxWidget *w, void *data)
     text[got] = 0;
     fclose(f);
     ED.which = k;
-    ED.d = sys_dialog_new(FILES[k].path, "", 900, 720, ed_gone, NULL);
+    ED.d = sys_dialog_new(FILES[k].path, "", 675, 540, ed_gone, NULL);
     if (!ED.d)
         return;
     SysForm *df = sys_dialog_form(ED.d);
@@ -653,7 +653,7 @@ static void on_edit(SxWidget *w, void *data)
     ED.text = sx_code_new(form_window(df));
     sx_code_set(ED.text, text);
     sx_code_settings(ED.text);          /* lines in use in the accent, comments quiet */
-    form_grow(df, ED.text, 200);
+    form_grow(df, ED.text, 150);
     free(ED.was);
     ED.was = sx_code_get(ED.text);
     ed_only(ED.only, NULL);             /* as it opens: only the active lines */
@@ -744,7 +744,7 @@ static void build(SysForm *f)
     sx_list_on_sort(P.list, on_sort, NULL);
     sx_widget_on_change(P.list, on_pick, NULL);
     sx_list_on_action(P.list, on_action, NULL);
-    form_fill(f, P.list, 200, 20);
+    form_fill(f, P.list, 150, 15);
     form_group(f, 0);
 }
 

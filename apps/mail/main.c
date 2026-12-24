@@ -560,7 +560,8 @@ static void rebuild_now(SxApp *app, void *d)
                 M.ref[M.nref++] = (Ref) { (short) a, (short) f, i, M.box[a].h[f][i].uid };
             }
 full:
-    qsort(M.ref, (size_t) M.nref, sizeof *M.ref, cmp_ref);
+    if (M.nref > 1)
+        qsort(M.ref, (size_t) M.nref, sizeof *M.ref, cmp_ref);
     M.total = M.nref;
     if (M.nref > SHOW_MAX)
         M.nref = SHOW_MAX;
@@ -1498,7 +1499,7 @@ static void sl_layout(SxWindow *w, void *d)
 {
     (void) d;
     SxApp *a = w->app;
-    int pad = sx_px(a, 10), ch = sx_control_height(a), nw, nh;
+    int pad = sx_pt(a, 7.5), ch = sx_control_height(a), nw, nh;
     sx_widget_place(SL.search, pad, pad, w->w - 2 * pad, ch);
     sx_widget_size(SL.note, &nw, &nh);
     sx_widget_place(SL.note, pad, w->h - pad - nh, w->w - 2 * pad, nh);
@@ -1529,7 +1530,7 @@ static void spam_list_open(void)
         XRaiseWindow(M.app->dpy, SL.win->win);
         return;
     }
-    SL.win = sx_window_new(M.app, _("Spam list"), 620, 640, 400, 320, sl_paint, NULL, NULL);
+    SL.win = sx_window_new(M.app, _("Spam list"), 465, 480, 300, 240, sl_paint, NULL, NULL);
     SL.win->on_destroy = sl_gone;
     SL.search = sx_entry_new(SL.win, "", _("Search"));
     sx_entry_live(SL.search, 1);
@@ -2670,7 +2671,7 @@ static void set_layout(SxWindow *w, void *d)
 {
     Set *s = d;
     SxApp *a = w->app;
-    int pad = sx_px(a, 10), ch = sx_control_height(a), lw = 0, y = pad;
+    int pad = sx_pt(a, 7.5), ch = sx_control_height(a), lw = 0, y = pad;
     for (int k = 0; k < s->nlab; k++) {
         int x, h;
         sx_widget_size(s->lab[k], &x, &h);
@@ -2695,9 +2696,9 @@ static void set_layout(SxWindow *w, void *d)
         int x, h;
         sx_widget_size(s->lab[k], &x, &h);
         sx_widget_place(s->lab[k], pad, y + (ch - h) / 2, x, h);
-        int width = rows[r] == s->imap_port || rows[r] == s->smtp_port ? sx_px(a, 90) : fw;
+        int width = rows[r] == s->imap_port || rows[r] == s->smtp_port ? sx_pt(a, 67.5) : fw;
         if (rows[r] == s->imap_sec || rows[r] == s->smtp_sec)
-            width = sx_px(a, 280) < fw ? sx_px(a, 280) : fw;
+            width = sx_pt(a, 210) < fw ? sx_pt(a, 210) : fw;
         SxWidget *eye = rows[r] == s->imap_pw ? s->eye_in : rows[r] == s->smtp_pw ? s->eye_out : NULL;
         SxWidget *show = rows[r] == s->imap_pw ? s->show_in : rows[r] == s->smtp_pw ? s->show_out : NULL;
         if (eye) {                          /* the keyring, beside the password */
@@ -2718,8 +2719,8 @@ static void set_layout(SxWindow *w, void *d)
     y += pad + pad / 2;
     sx_widget_place(s->sig_lab, pad, y, shw, shh);
     y += shh + pad / 2;
-    int least = sx_textbox_row_height(s->sig) * 2 + 2 * sx_px(a, 6);
-    int nh = sx_para_height(s->note, w->w - 2 * pad), rest = sx_px(a, 8) + pad / 2 + nh + pad + ch + pad;
+    int least = sx_textbox_row_height(s->sig) * 2 + 2 * sx_pt(a, 4.5);
+    int nh = sx_para_height(s->note, w->w - 2 * pad), rest = sx_pt(a, 6) + pad / 2 + nh + pad + ch + pad;
     int most = DisplayHeight(a->dpy, DefaultScreen(a->dpy)) * 9 / 10 - y - rest;    /* never past the screen */
     if (s->sig_h > most)
         s->sig_h = most;
@@ -2727,8 +2728,8 @@ static void set_layout(SxWindow *w, void *d)
         s->sig_h = least;
     sx_widget_place(s->sig, pad, y, w->w - 2 * pad, s->sig_h);
     y += s->sig_h;
-    sx_widget_place(s->grip, pad, y, w->w - 2 * pad, sx_px(a, 8));     /* drag: taller or shorter */
-    y += sx_px(a, 8);
+    sx_widget_place(s->grip, pad, y, w->w - 2 * pad, sx_pt(a, 6));     /* drag: taller or shorter */
+    y += sx_pt(a, 6);
     sx_widget_place(s->note, pad, y + pad / 2, w->w - 2 * pad, nh);
     int need = y + pad / 2 + nh + pad + ch + pad;
     if (need > w->h)                        /* a taller signature: the window grows with it */
@@ -2746,7 +2747,7 @@ static void set_layout(SxWindow *w, void *d)
 static void set_paint(SxWindow *w, SxCanvas *c, void *d)
 {
     Set *s = d;
-    int pad = sx_px(w->app, 10);
+    int pad = sx_pt(w->app, 7.5);
     sx_fill(c, &w->app->theme.bg, 0, 0, w->w, w->h);
     for (int k = 0; k < 3; k++)             /* over each heading: a line */
         if (s->line_y[k] > 0)
@@ -2757,7 +2758,7 @@ static void set_paint(SxWindow *w, SxCanvas *c, void *d)
 static void sig_drag(SxWidget *g, int moved, int phase, void *d)
 {
     Set *s = d;
-    int rh = sx_textbox_row_height(s->sig), pad = 2 * sx_px(g->win->app, 6);
+    int rh = sx_textbox_row_height(s->sig), pad = 2 * sx_pt(g->win->app, 4.5);
     if (phase == SX_GRIP_START) {
         s->sig_from = s->sig_h;
         return;
@@ -3067,7 +3068,7 @@ static void settings_open(int i)
         a.imap_port = 993, a.smtp_port = 465;
     char title[300];
     mail_copy(title, sizeof title, i >= 0 ? a.name : _("A new mailbox"));
-    s->win = sx_window_new(M.app, title, 560, 860, 420, 700, set_paint, NULL, s);
+    s->win = sx_window_new(M.app, title, 420, 645, 315, 525, set_paint, NULL, s);
     s->win->on_destroy = set_gone;
     if (i >= 0)
         M.box[i].settings = s->win;
@@ -3122,7 +3123,7 @@ static void settings_open(int i)
     }
     s->sig_lab = sx_label_new(s->win, _("Signature"), SX_LABEL_BOLD);
     s->sig = sx_textbox_new(s->win, a.signature, 4);
-    s->sig_h = sx_textbox_row_height(s->sig) * sx_setting_int("slynxmail", "sig-rows", 4, 2, 40) + 2 * sx_px(M.app, 6);
+    s->sig_h = sx_textbox_row_height(s->sig) * sx_setting_int("slynxmail", "sig-rows", 4, 2, 40) + 2 * sx_pt(M.app, 4.5);
     s->grip = sx_grip_new(s->win, 0);
     sx_grip_on_drag(s->grip, sig_drag, s);
     s->note = sx_para_new(s->win, "", SX_LABEL_DIM);
@@ -3156,7 +3157,7 @@ static void layout(SxWindow *w, void *d)
 {
     (void) d;
     SxApp *a = w->app;
-    int pad = sx_px(a, 8), ch = sx_control_height(a), x = pad, y = pad, bw, bh;
+    int pad = sx_pt(a, 6), ch = sx_control_height(a), x = pad, y = pad, bw, bh;
     int right = w->w - pad;
     sx_widget_size(M.b_boxes, &bw, &bh);
     sx_widget_place(M.b_boxes, right - bw, y, bw, ch);
@@ -3172,21 +3173,21 @@ static void layout(SxWindow *w, void *d)
     right -= bw + pad / 2;
     sx_widget_place(M.b_trash, right - ch * 3 / 2, y, ch * 3 / 2, ch);    /* the cat: a wide one */
     right -= ch * 3 / 2 + pad;
-    int dw = sx_px(a, 200);
+    int dw = sx_pt(a, 150);
     sx_widget_place(M.pick_box, x, y, dw, ch);
     x += dw + pad / 2;
-    sx_widget_place(M.pick_folder, x, y, sx_px(a, 160), ch);
-    x += sx_px(a, 160) + pad / 2;
+    sx_widget_place(M.pick_folder, x, y, sx_pt(a, 120), ch);
+    x += sx_pt(a, 120) + pad / 2;
     if (N_TAGS) {                           /* the tags, as the mailboxes: with your first tag */
-        sx_widget_place(M.pick_tag, x, y, sx_px(a, 140), ch);
-        x += sx_px(a, 140) + pad;
+        sx_widget_place(M.pick_tag, x, y, sx_pt(a, 105), ch);
+        x += sx_pt(a, 105) + pad;
     } else {
         x += pad / 2;
     }
     sx_widget_size(M.unread, &bw, &bh);
     sx_widget_place(M.unread, x, y + (ch - bh) / 2, bw, bh);
     x += bw + pad;
-    sx_widget_place(M.search, x, y, right - x > sx_px(a, 120) ? right - x : sx_px(a, 120), ch);
+    sx_widget_place(M.search, x, y, right - x > sx_pt(a, 90) ? right - x : sx_pt(a, 90), ch);
     y += ch + pad;
     int sh;
     sx_widget_size(M.status, &bw, &sh);
@@ -3202,7 +3203,7 @@ static void layout(SxWindow *w, void *d)
         sx_widget_size(M.b_add, &b2, &bh);
         sx_widget_place(M.b_import, pad, y + pad * 3 + th, b1, ch);
         sx_widget_place(M.b_add, pad * 2 + b1, y + pad * 3 + th, b2, ch);
-        int off = -sx_px(a, 5000);
+        int off = -sx_pt(a, 3750);
         sx_widget_place(M.list, off, 0, 10, 10);
         sx_widget_place(M.grip, off, 0, 10, 10);
         sx_widget_place(M.subject, off, 0, 10, 10);
@@ -3218,26 +3219,26 @@ static void layout(SxWindow *w, void *d)
         return;
     }
     /* the list on the left, the mail on the right, a grip between them */
-    int room = w->w, lw = (int) (room * M.split), gw = sx_px(a, 8);
+    int room = w->w, lw = (int) (room * M.split), gw = sx_pt(a, 6);
     M.list_top = 0, M.list_bottom = room;  /* what the grip's share is of: the width */
     sx_widget_place(M.list, 0, y, lw, bottom - y);
     sx_widget_place(M.grip, lw, y, gw, bottom - y);
     int rx = lw + gw + pad, rw = w->w - rx - pad;
-    if (rw < sx_px(a, 80))
-        rw = sx_px(a, 80);
+    if (rw < sx_pt(a, 60))
+        rw = sx_pt(a, 60);
     {                                       /* Reply, Reply all, Forward: a row over the mail */
         SxWidget *b[] = { M.b_reply, M.b_reply_all, M.b_forward };
         int bx = rx;
         for (int k = 0; k < 3; k++) {
             sx_widget_size(b[k], &bw, &bh);
-            sx_widget_place(b[k], M.have_cur ? bx : -sx_px(a, 5000), y, bw, ch);
+            sx_widget_place(b[k], M.have_cur ? bx : -sx_pt(a, 3750), y, bw, ch);
             bx += bw + pad / 2;
         }
         int html = M.have_cur && M.cur_raw && M.cur.has_html, fw2, fh;   /* Private HTML, HTML full: right end */
         sx_widget_size(M.b_html_full, &fw2, &fh);
         sx_widget_size(M.b_html, &bw, &bh);
-        sx_widget_place(M.b_html_full, html ? rx + rw - fw2 : -sx_px(a, 5000), y, fw2, ch);
-        sx_widget_place(M.b_html, html ? rx + rw - fw2 - pad / 2 - bw : -sx_px(a, 5000), y, bw, ch);
+        sx_widget_place(M.b_html_full, html ? rx + rw - fw2 : -sx_pt(a, 3750), y, fw2, ch);
+        sx_widget_place(M.b_html, html ? rx + rw - fw2 - pad / 2 - bw : -sx_pt(a, 3750), y, bw, ch);
         if (M.have_cur)
             y += ch + pad;
     }
@@ -3256,7 +3257,7 @@ static void layout(SxWindow *w, void *d)
     y += 1 + pad;
     if (M.have_cur && M.cur.n_att) {
         int rows = M.cur.n_att < 3 ? M.cur.n_att : 3;
-        int rh = sx_font_height(a->font) + 2 * sx_px(a, a->theme.spacing);
+        int rh = sx_font_height(a->font) + 2 * sx_space(a, SX_ROW);
         sx_widget_place(M.atts, rx, y, rw, rows * rh + 2);
         y += rows * rh + 2 + pad / 2;
     }
@@ -3376,7 +3377,7 @@ int main(int argc, char **argv)
     imap_sync_every(sx_setting_int("slynxmail", "check-every", 5, 1, 120));
     M.started = time(NULL);
     a->on_settings = settings_saved;
-    M.win = sx_window_new(a, "slynxmail", 1200, 860, 640, 480, paint, NULL, NULL);
+    M.win = sx_window_new(a, "slynxmail", 900, 645, 480, 360, paint, NULL, NULL);
     sx_window_main(M.win);
     M.win->on_close = on_close;
     M.win->on_key = on_key;

@@ -169,8 +169,8 @@ int media_key(KeySym ks)
 static void draw(const char *label, int percent, int show_bar)
 {
     SxTheme *t = &A->theme;
-    int pad = sx_px(A, 14), fh = sx_font_height(A->font);
-    int w = sx_px(A, 260), h = pad + fh + (show_bar ? sx_px(A, 10) + sx_px(A, 6) : 0) + pad;
+    int pad = sx_pt(A, 10.5), fh = sx_font_height(A->font);
+    int w = sx_pt(A, 195), h = pad + fh + (show_bar ? sx_pt(A, 7.5) + sx_pt(A, 4.5) : 0) + pad;
     int sw = DisplayWidth(A->dpy, A->screen), sh = DisplayHeight(A->dpy, A->screen);
     int x = (sw - w) / 2, y = sh - h - sh / 8;
     if (!OSD) {
@@ -183,14 +183,14 @@ static void draw(const char *label, int percent, int show_bar)
     }
     sx_canvas_resize(&CV, A, OSD, w, h);
     sx_fill(&CV, &t->border, 0, 0, w, h);
-    int bw = t->border_width > 0 ? sx_px(A, t->border_width) : 1;
+    int bw = t->border_width > 0 ? sx_line_px(A, t->border_width) : 1;
     sx_fill(&CV, &t->surface, bw, bw, w - 2 * bw, h - 2 * bw);
     sx_text(&CV, A->font, &t->fg, pad, pad, label);
     if (show_bar) {
         char num[16];
         snprintf(num, sizeof num, "%d %%", percent);
         sx_text(&CV, A->font, &t->dim, w - pad - sx_text_width(A, A->font, num), pad, num);
-        int by = pad + fh + sx_px(A, 6), bh = sx_px(A, 10), room = w - 2 * pad, r = bh / 2;
+        int by = pad + fh + sx_pt(A, 4.5), bh = sx_pt(A, 7.5), room = w - 2 * pad, r = bh / 2;
         sx_rrect(&CV, &t->bg, pad, by, room, bh, r);
         int fill = room * (percent > 100 ? 100 : percent < 0 ? 0 : percent) / 100;
         if (fill > 0)

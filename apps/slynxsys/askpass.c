@@ -44,7 +44,7 @@ static void layout(SxWindow *w, void *data)
 {
     (void) data;
     SxApp *a = w->app;
-    int pad = sx_px(a, a->theme.padding), ch = sx_control_height(a), bw, bh;
+    int pad = sx_space(a, SX_TO_LABEL), ch = sx_control_height(a), bw, bh;
     int x = 2 * pad, right = w->w - 2 * pad, y = 2 * pad;
     sx_widget_size(A.prompt, &bw, &bh);
     sx_widget_place(A.prompt, x, y, right - x, bh);
@@ -68,7 +68,7 @@ int askpass_main(int argc, char **argv)
     if (!app)
         return 1;
     /* TRANSLATORS: the title of the window that asks for another machine's password (ssh) */
-    A.win = sx_window_new(app, _("slynx: password"), 500, 200, 400, 190, paint, NULL, NULL);
+    A.win = sx_window_new(app, _("slynx: password"), 375, 150, 300, 142.5, paint, NULL, NULL);
     char text[400];
     snprintf(text, sizeof text, "%s", argc > 2 ? argv[2] : _("Password:"));
     sx_trim(text);

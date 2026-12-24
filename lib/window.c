@@ -4,6 +4,7 @@
  * Everything is drawn into the window's canvas and shown in one go (no flicker). */
 #define _GNU_SOURCE                    /* program_invocation_short_name */
 #include "slynx.h"
+#include <math.h>
 #include <X11/Xatom.h>
 #include <X11/extensions/Xrandr.h>
 #include <limits.h>
@@ -131,17 +132,36 @@ void sx_title_of(Display *dpy, Window win, char *out, size_t n)
     XFree(tp.value);
 }
 
-static SxWindow *window_new(SxApp *app, const char *title, int width, int height, int min_w, int min_h,
+/* a big program's first size: what its pages need, 1050 x 675 pt, at most 90 % of the monitor */
+void sx_big_window(SxApp *app, double *w, double *h)
+{
+    int x, y, mw, mh;
+    sx_pointer_monitor(app, &x, &y, &mw, &mh);
+    *w = fmin(1050, sx_to_pt(app, mw * 0.9));
+    *h = fmin(675, sx_to_pt(app, mh * 0.9));
+}
+
+static SxWindow *window_new(SxApp *app, const char *title, double width, double height, double min_w, double min_h,
                             SxPaint paint, SxLayout layout, void *data, int map)
 {
-    SxWindow *w = create(app, 0, 0, sx_px(app, width), sx_px(app, height), 0, paint, layout, data);
+    int pw = sx_pt(app, width), ph = sx_pt(app, height), least_w = sx_pt(app, min_w), least_h = sx_pt(app, min_h);
+    int x, y, mw, mh;                   /* never larger than the monitor it opens on, its smallest size neither */
+    sx_pointer_monitor(app, &x, &y, &mw, &mh);
+    mw = mw * 95 / 100, mh = mh * 90 / 100;
+    least_w = least_w > mw ? mw : least_w;
+    least_h = least_h > mh ? mh : least_h;
+    if (map) {
+        pw = pw > mw ? mw : pw < least_w ? least_w : pw;
+        ph = ph > mh ? mh : ph < least_h ? least_h : ph;
+    }
+    SxWindow *w = create(app, 0, 0, pw, ph, 0, paint, layout, data);
     if (!w)
         return NULL;
     sx_set_title(app, w->win, title);
     XSizeHints *hints = XAllocSizeHints();        /* the smallest size the window manager may give us */
     hints->flags = PMinSize;
-    hints->min_width = sx_px(app, min_w);
-    hints->min_height = sx_px(app, min_h);
+    hints->min_width = least_w;
+    hints->min_height = least_h;
     XSetWMNormalHints(app->dpy, w->win, hints);
     XFree(hints);
     XSetWMProtocols(app->dpy, w->win, &app->wm_delete, 1);
@@ -172,7 +192,7 @@ void sx_window_present(SxWindow *w)
     XFlush(a->dpy);
 }
 
-SxWindow *sx_window_new(SxApp *app, const char *title, int width, int height, int min_w, int min_h,
+SxWindow *sx_window_new(SxApp *app, const char *title, double width, double height, double min_w, double min_h,
                         SxPaint paint, SxLayout layout, void *data)
 {
     return window_new(app, title, width, height, min_w, min_h, paint, layout, data, 1);
@@ -180,7 +200,7 @@ SxWindow *sx_window_new(SxApp *app, const char *title, int width, int height, in
 
 /* the same, not shown yet: for a window that must say what it is (a dock) before the window manager
  * first sees it; XMapWindow it after */
-SxWindow *sx_window_new_hidden(SxApp *app, const char *title, int width, int height, int min_w, int min_h,
+SxWindow *sx_window_new_hidden(SxApp *app, const char *title, double width, double height, double min_w, double min_h,
                                SxPaint paint, SxLayout layout, void *data)
 {
     return window_new(app, title, width, height, min_w, min_h, paint, layout, data, 0);
@@ -228,7 +248,7 @@ void sx_pointer_monitor(SxApp *app, int *x, int *y, int *w, int *h)
 void sx_screen_area(SxApp *app, int px, int py, int *x, int *y, int *w, int *h)
 {
     monitor_at(app, px, py, x, y, w, h);
-    int g = sx_px(app, app->theme.border_width), least = sx_px(app, 4);
+    int g = sx_line_px(app, app->theme.border_width), least = sx_pt(app, 3);
     if (g < least)
         g = least;
     *x += g, *y += g, *w -= 2 * g, *h -= 2 * g;
@@ -685,7 +705,7 @@ void sx_window_event(SxWindow *w, XEvent *ev)
             SxScroll *s = w->bar_drag;
             int bx, by, bw, bh;
             if (sx_scroll_bar(s, &bx, &by, &bw, &bh)) {
-                int track = s->h - 2 * sx_px(w->app, 2) - bh, range = s->content - s->h;
+                int track = s->h - 2 * sx_pt(w->app, 1.5) - bh, range = s->content - s->h;
                 if (track > 0)
                     sx_scroll_to(s, w->bar_offset + (int) ((long) (y - w->bar_from) * range / track));
             }
@@ -754,7 +774,7 @@ void sx_window_event(SxWindow *w, XEvent *ev)
              * clear whether it taps, swipes or holds (touch.c); not on a scroll bar or on something
              * the finger drags itself (a slider) */
             int bx0, by0, bw0, bh0;
-            int on_bar = region && sx_scroll_bar(region, &bx0, &by0, &bw0, &bh0) && x >= bx0 - sx_px(w->app, 4);
+            int on_bar = region && sx_scroll_bar(region, &bx0, &by0, &bw0, &bh0) && x >= bx0 - sx_pt(w->app, 3);
             int swipes = wd && !wd->disabled ? (wd->cls->swipe || (region && !wd->cls->drag)) : region != NULL;
             if (swipes && !on_bar) {
                 sx_touch_hold(w, &ev->xbutton);
@@ -772,7 +792,7 @@ void sx_window_event(SxWindow *w, XEvent *ev)
             break;
         }
         int bx, by, bw, bh;
-        if (region && b == Button1 && sx_scroll_bar(region, &bx, &by, &bw, &bh) && x >= bx - sx_px(w->app, 4)) {
+        if (region && b == Button1 && sx_scroll_bar(region, &bx, &by, &bw, &bh) && x >= bx - sx_pt(w->app, 3)) {
             if (y < by || y >= by + bh)     /* on the track: jump there, then drag from it */
                 sx_scroll_to(region, region->offset + (y < by ? -region->h : region->h));
             w->bar_drag = region;

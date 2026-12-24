@@ -35,7 +35,7 @@ static uint8_t *picture(SxApp *a, int size)
         char num[8];
         snprintf(num, sizeof num, n > 99 ? "99+" : "%ld", n);
         XftFont *f = a->font_small;
-        int nh = sx_font_height(f), nw = sx_text_width(a, f, num) + sx_px(a, 6);
+        int nh = sx_font_height(f), nw = sx_text_width(a, f, num) + sx_pt(a, 4.5);
         if (nw < nh)
             nw = nh;
         if (nw > size)

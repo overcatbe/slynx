@@ -234,7 +234,7 @@ static void tested_window(void)
         sys_dialog_raise(TESTED);
         return;
     }
-    TESTED = sys_dialog_new(_("Tested versions"), "", 820, 640, tested_gone, NULL);
+    TESTED = sys_dialog_new(_("Tested versions"), "", 615, 480, tested_gone, NULL);
     if (!TESTED)
         return;
     SysForm *f = sys_dialog_form(TESTED);
@@ -243,7 +243,7 @@ static void tested_window(void)
     SxWidget *t = sx_textbox_new(form_window(f), text, 24);
     sx_textbox_readonly(t, 1);
     sx_textbox_on_link(t, tested_link, NULL);
-    form_fill(f, t, 300, 10);
+    form_fill(f, t, 225, 7.5);
     sys_dialog_button(TESTED, _("Close"), SX_BUTTON_ACCENT, tested_close);
     sys_dialog_button(TESTED, _("Handbook"), SX_BUTTON_NORMAL, tested_handbook);
     sys_dialog_ready(TESTED);
@@ -317,7 +317,7 @@ static void build(SysForm *f)
     form_heading(f, N_("Models"));
     P.mlist = sx_list_new(win, NULL, 0, -1);
     sx_list_on_action(P.mlist, on_model, NULL);
-    form_fill(f, P.mlist, 160, 10);
+    form_fill(f, P.mlist, 120, 7.5);
     fill(win->app, NULL);
 }
 

@@ -19,6 +19,9 @@
  *   ← →, Backspace, Alt+↑       the column before / the next one, up one level
  *   ↑ ↓, PgUp PgDn, Home End     move in the column
  *   Enter, double click         a folder: into it; a file: open it (xdg-open)
+ *   Space, Insert               mark this one (or not any more), one down; these marks stay while moving in the
+ *                                column, as in mc: what is done is done to them, not to the row the keyboard is on
+ *   + - *                       mark by name (*.jpg), unmark by name, turn the marks round
  *   typing                      jump to the name starting so (again: the next one)
  *   Ctrl+H hidden files   F5 reload   Ctrl+N, middle click on a folder: a new window
  *   Alt+Home your home   Alt+/, the / button: Computer (disks, sticks, shares: computer.c)
@@ -30,8 +33,10 @@
 #include "ops.h"
 #include "trust.h"
 #include "actions.h"
+#include <math.h>
 #include <dirent.h>
 #include <errno.h>
+#include <fnmatch.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -55,7 +60,8 @@ typedef struct {
     char *name;
     int dir, link;
     int dead;                       /* a link to nothing (its target gone or moved): greyed (brobr) */
-    int mark;                       /* one of several picked (Ctrl/Shift+click, Ctrl+A) */
+    int mark;                       /* one of several picked (Ctrl/Shift+click, Ctrl+A, Space) */
+    int was;                        /* Shift+arrows: marked before the range began */
     off_t size;
     time_t mtime;
     Disk *disk;                     /* in the Computer column (its path is ""): the disk, else NULL */
@@ -127,19 +133,19 @@ static int folded_n(void);           /* F9's fold (below the columns bar) */
 static void fold(int on);
 
 /* ---- settings: its own file (~/.config/slynx/miller), set in slynxsys → Programs → millerSX ---- */
-MillerSettings SET = { .column_width = 230, .thumbs = 0, .sizes = 1, .tile = 200, .names = 1, .ffmpeg = 1, .pdftoppm = 1,
+MillerSettings SET = { .column_width = 172, .thumbs = 0, .sizes = 1, .tile = 150, .names = 1, .ffmpeg = 1, .pdftoppm = 1,
                        .folder_details = 0, .trash_button = 1, .trash_bookmark = 1, .trash_cat = 1 };
 
 static void read_settings(void)
 {
     M.hidden = sx_setting_bool("miller", "hidden", 0);
     M.folders_first = sx_setting_bool("miller", "folders-first", 1);
-    SET.column_width = sx_setting_int("miller", "column-width", 230, 120, 600);
+    SET.column_width = sx_setting_int("miller", "column-width-pt", (int) lround(sx_setting_int("miller", "column-width", 230, 120, 600) * 0.75), 90, 450);     /* (px until 0.5.4) */
     const char *th = sx_setting_get("miller", "thumbnails"), *sz = sx_setting_get("miller", "thumbnail-size");
     SET.thumbs = th && !strcmp(th, "never") ? 2 : th && !strcmp(th, "always") ? 0 : 1;   /* millerX: local */
     const char *fz = sx_setting_get("miller", "folder-sizes");
     SET.sizes = fz && !strcmp(fz, "never") ? 2 : fz && !strcmp(fz, "always") ? 0 : 1;   /* not on network disks */
-    SET.tile = sz && !strcmp(sz, "tiny") ? 64 : sz && !strcmp(sz, "small") ? 100 : sz && !strcmp(sz, "large") ? 400 : 200;
+    SET.tile = sz && !strcmp(sz, "tiny") ? 48 : sz && !strcmp(sz, "small") ? 75 : sz && !strcmp(sz, "large") ? 300 : 150;
     SET.names = sx_setting_bool("miller", "thumbnail-names", 1);
     SET.folder_details = sx_setting_bool("miller", "folder-details", 0);
     SET.trash_button = sx_setting_bool("miller", "trash-button", 1);
@@ -347,8 +353,18 @@ void files_free_paths(char **v, int n)
     free(v);
 }
 
+/* marks made with Space: they stay while the keyboard moves on in the column. The others (Ctrl/Shift+click,
+ * Shift+arrows, Ctrl+A) go with the next arrow */
+static int KEEP;
+
+static int keeping(void)
+{
+    return KEEP && marked_count() > 0;
+}
+
 static void clear_marks(void)
 {
+    KEEP = 0;
     for (int k = 0; k < M.n; k++)
         for (int i = 0; i < M.col[k]->n; i++)
             if (M.col[k]->e[i].mark) {
@@ -382,7 +398,7 @@ void files_current_folder(char *out, size_t n)
 /* ---- column widths: dragged ones are kept for the folder while millerSX runs (as millerX) ---- */
 static int default_width(void)
 {
-    return sx_px(M.app, SET.column_width);  /* slynxsys → Programs → millerSX */
+    return sx_pt(M.app, SET.column_width);  /* slynxsys → Programs → millerSX */
 }
 
 static int col_width(const char *path)
@@ -563,7 +579,7 @@ static void load_now(Col *c)
             *x->ti = v[i];
             for (int k = 0; k < nm; k++)
                 if (!strcmp(marked[k], file))
-                    x->mark = 1;
+                    x->mark = x->was = 1;
         }
         free(v);
         for (int k = 0; k < nm; k++)
@@ -617,12 +633,12 @@ static void load_now(Col *c)
             }
             Ent *x = &c->e[c->n++];
             x->name = strdup(e->d_name);
-            x->mark = 0;
+            x->mark = x->was = 0;
             x->disk = NULL;                 /* (a folder's entries are neither disks nor trashed) */
             x->ti = NULL;
             for (int k = 0; k < nm; k++)
                 if (!strcmp(marked[k], e->d_name))
-                    x->mark = 1;
+                    x->mark = x->was = 1;
             char p[PATH_MAX];
             join(p, sizeof p, c->path, e->d_name);
             struct stat st, ls;
@@ -654,7 +670,7 @@ static void load_now(Col *c)
 /* ---- the column widget ---- */
 static int row_h(SxApp *a)
 {
-    return sx_font_height(a->font) + 2 * sx_px(a, a->theme.spacing);
+    return sx_font_height(a->font) + 2 * sx_space(a, SX_ROW);
 }
 
 /* a folder sorted its own way: a bar on top says how, its ✕ sorts it by name again (millerX) */
@@ -680,7 +696,7 @@ static int edge_grip(void);
 /* the scroll bar along a column's right side, left of the edge that sizes it */
 static int vbar_w(void)
 {
-    return sx_px(M.app, 12);
+    return sx_pt(M.app, 9);
 }
 
 static int vbar_shown(Col *c)
@@ -697,8 +713,8 @@ static void vbar_thumb(Col *c, int *y, int *th)
 {
     int h = c->base.h, r = rows_fit(c), n = c->n > 0 ? c->n : 1;
     *th = (int) ((long) h * r / n);
-    if (*th < sx_px(M.app, 24))
-        *th = sx_px(M.app, 24);
+    if (*th < sx_pt(M.app, 18))
+        *th = sx_pt(M.app, 18);
     int span = c->n - r;
     *y = span > 0 ? (int) ((long) (h - *th) * c->top / span) : 0;
 }
@@ -794,10 +810,12 @@ static const char *icon_of(const Col *c, const Ent *e)
 static XftFont *italic_font(SxApp *a)
 {
     static XftFont *f;
-    static char made_for[256];
-    if (!f || strcmp(made_for, a->theme.font)) {
+    static unsigned seen;               /* the fonts_serial it was opened at */
+    if (!f || seen != a->fonts_serial) {
         char spec[300];
-        snprintf(made_for, sizeof made_for, "%s", a->theme.font);
+        if (f)
+            XftFontClose(a->dpy, f);
+        seen = a->fonts_serial;
         snprintf(spec, sizeof spec, "%s:slant=italic", a->theme.font);
         f = sx_font_open(a, spec);
     }
@@ -809,7 +827,7 @@ static XftFont *italic_font(SxApp *a)
 static void drop_frame(SxCanvas *cv, SxApp *a, int x, int y, int w, int h, int on_accent)
 {
     const XftColor *ac = on_accent ? &a->theme.accent_text : &a->theme.accent;
-    int b = sx_px(a, 2) > 1 ? sx_px(a, 2) : 2;
+    int b = sx_pt(a, 1.5) > 1 ? sx_pt(a, 1.5) : 2;
     sx_fill(cv, ac, x, y, w, b);
     sx_fill(cv, ac, x, y + h - b, w, b);
     sx_fill(cv, ac, x, y, b, h);
@@ -824,11 +842,11 @@ static void col_paint(SxWidget *w, SxCanvas *cv)
     sx_canvas_clip(cv, 0, w->y, M.area, w->h);     /* scrolled half out: not over the preview */
     sx_fill(cv, &t->sidebar, w->x, w->y, w->w, w->h);
     sx_fill(cv, c->sizing ? &t->accent : &t->border, w->x + w->w - 1, w->y, 1, w->h);
-    int rh = row_h(a), pad = sx_px(a, 10), active = col_index(c) == M.ac;
+    int rh = row_h(a), pad = sx_pt(a, 7.5), active = col_index(c) == M.ac;
     XftColor quiet;
     sx_color_mix(a, &t->sidebar, &t->accent, 22, &quiet);
     if (!c->n) {
-        sx_text(cv, a->font, &t->dim, w->x + pad, w->y + sx_px(a, a->theme.spacing),
+        sx_text(cv, a->font, &t->dim, w->x + pad, w->y + sx_space(a, SX_ROW),
                 /* TRANSLATORS: shown in a column whose folder has nothing in it */
                 strcmp(c->path, TRASH_COL) && access(c->path, R_OK | X_OK) ? _("No permission") : _("Empty"));
         if (DROPHL.col == c)
@@ -867,6 +885,9 @@ static void col_paint(SxWidget *w, SxCanvas *cv)
         } else if (c->e[i].mark) {
             sx_fill(cv, &quiet, w->x, y, w->w - 1, rh);
         }
+        if (c->e[i].mark)               /* marked, also where the keyboard is: a bar at its edge */
+            sx_fill(cv, i == c->sel && active ? &t->accent_text : &t->accent, w->x + sx_pt(a, 1.5), y + sx_pt(a, 1.5),
+                    sx_pt(a, 3), rh - 2 * sx_pt(a, 1.5));
         /* its icon, the link emblem in its corner for a link */
         int ipx = sx_font_height(a->font), ix = w->x + pad, iy = y + (rh - ipx) / 2;
         SxImage *ic = row_icon(a, icon_of(c, &c->e[i]), ipx);
@@ -886,7 +907,7 @@ static void col_paint(SxWidget *w, SxCanvas *cv)
                     XftColorFree(a->dpy, a->visual, a->cmap, &warn);
             }
         }
-        int tx = ix + ipx + sx_px(a, 6);
+        int tx = ix + ipx + sx_pt(a, 4.5);
         XftFont *font = c->e[i].link ? italic_font(a) : a->font;
         char fit[NAME_MAX + 8];
         int room = w->w - (tx - w->x) - pad - bar - (c->e[i].dir ? arrow + pad / 2 : 0);
@@ -926,7 +947,7 @@ static void col_paint(SxWidget *w, SxCanvas *cv)
             sx_text_fit(a, font, dk->label, room - fw - pad, fit, sizeof fit);
             sx_text(cv, font, fg, tx, ty, fit);
             if (dk->total > 0) {
-                int bw = room, bh = sx_px(a, 3) > 1 ? sx_px(a, 3) : 2, by = y + rh - bh - sx_px(a, 2);
+                int bw = room, bh = sx_pt(a, 2.25) > 1 ? sx_pt(a, 2.25) : 2, by = y + rh - bh - sx_pt(a, 1.5);
                 double used = 1.0 - (double) dk->avail / (double) dk->total;
                 sx_fill(cv, &t->border, tx, by, bw, bh);
                 sx_fill(cv, used > 0.9 ? &t->danger : &t->accent, tx, by, (int) (bw * used), bh);
@@ -946,7 +967,7 @@ static void col_paint(SxWidget *w, SxCanvas *cv)
             XftFont *bf = a->font_bold ? a->font_bold : font;
             sx_text_fit(a, bf, c->e[i].name, room, fit, sizeof fit);
             sx_text(cv, bf, fg, tx, ty, fit);
-            sx_fill(cv, fg, tx, ty + sx_font_height(bf) - sx_px(a, 1), sx_text_width(a, bf, fit), sx_px(a, 1));
+            sx_fill(cv, fg, tx, ty + sx_font_height(bf) - sx_pt(a, 0.75), sx_text_width(a, bf, fit), sx_pt(a, 0.75));
         } else {
             sx_text_fit(a, font, c->e[i].name, room, fit, sizeof fit);
             sx_text(cv, font, fg, tx, ty, fit);
@@ -967,7 +988,7 @@ static void col_paint(SxWidget *w, SxCanvas *cv)
     if (DROPHL.col == c && DROPHL.row < 0)
         drop_frame(cv, a, w->x, w->y, w->w - 1, w->h, 0);
     if (bar) {                              /* the thumb: a thin rounded line */
-        int ty, th, tw = sx_px(a, 5);
+        int ty, th, tw = sx_pt(a, 3.75);
         vbar_thumb(c, &ty, &th);
         sx_rrect(cv, c->vgrab >= 0 || w->hover ? &t->dim : &t->border, w->x + vbar_x(c) + (bar - tw) / 2,
                  w->y + ty, tw, th, tw / 2);
@@ -994,7 +1015,7 @@ static void scroll_columns(int by);
 
 static int edge_grip(void)
 {
-    return sx_px(M.app, 6);
+    return sx_pt(M.app, 4.5);
 }
 static void open_entry(int ci);
 
@@ -1315,7 +1336,7 @@ static void popup(SxMenu *m)
         return;
     }
     MENU_BY_KEY = 0;
-    int rh = row_h(M.app), x = c->base.x + sx_px(M.app, 30),
+    int rh = row_h(M.app), x = c->base.x + sx_pt(M.app, 22.5),
         y = c->base.y + bar_h(c) + ((c->sel >= 0 ? c->sel : 0) - c->top + 1) * rh, rx, ry;
     Window child;
     XTranslateCoordinates(M.app->dpy, M.win->win, M.app->root, x, y, &rx, &ry, &child);
@@ -1718,6 +1739,7 @@ void files_mark_name(const char *folder, const char *name, int how)
 
 void files_clear_marks_in(const char *folder)
 {
+    KEEP = 0;
     Col *c = col_of(folder);
     for (int i = 0; c && i < c->n; i++)
         if (c->e[i].mark) {
@@ -1991,7 +2013,7 @@ static void col_drag(SxWidget *w, int x, int y)
         return;
     }
     if (c->pressed && !c->sizing) {     /* far enough from where it went down: the files go along */
-        if (abs(x - c->press_x) + abs(y - c->press_y) < sx_px(M.app, 8))
+        if (abs(x - c->press_x) + abs(y - c->press_y) < sx_pt(M.app, 6))
             return;
         c->pressed = c->press_keep = 0;
         if (c->left_wait || (HELD.col == c && HELD.row == c->press_row)) {
@@ -2020,7 +2042,7 @@ static void col_drag(SxWidget *w, int x, int y)
     }
     if (!c->sizing)
         return;
-    int nw = x + c->size_from_w, min = sx_px(M.app, 100), max = sx_px(M.app, 900);
+    int nw = x + c->size_from_w, min = sx_pt(M.app, 75), max = sx_pt(M.app, 675);
     nw = nw < min ? min : nw > max ? max : nw;
     if (nw != w->w) {
         set_width(c->path, nw);
@@ -2262,6 +2284,8 @@ static void pick(int ci, int row)
     Col *c = M.col[ci];
     if (row < 0 || row >= c->n)
         return;
+    if (ci != M.ac && KEEP)             /* into another column, whatever the way: Space's marks are only ever in one */
+        clear_marks();
     if (c->e[row].disk && c->e[row].disk->kind == DISK_SERVER) {   /* a server: only selected here (↑↓, a
                                                                      * right click); a click, Enter or → connect */
         c->sel = row;
@@ -2296,7 +2320,7 @@ static void pick(int ci, int row)
     }
     if (CHOOSE == CH_SAVE && !c->e[row].dir && !c->e[row].disk && !c->e[row].ti)
         sx_entry_set(CH_NAME, c->e[row].name);     /* saving over this one: its name (asked later) */
-    if (marked_count() > 1) {           /* several picked: how many, how big together */
+    if (marked_count() > 1 && !keeping()) {     /* several picked: how many, how big together */
         char **v;
         int n = files_selected_paths(&v);
         preview_many(M.preview, v, n);
@@ -2860,7 +2884,7 @@ void files_reload_all(void)
      * or the menu in the list); several picked. Read again because of any change, it never jumps */
     if (preview_is_folder(M.preview, M.col[M.ac]->path)) {
         preview_show(M.preview, M.col[M.ac]->path);
-    } else if (marked_count() > 1) {
+    } else if (marked_count() > 1 && !keeping()) {
         char **v;
         int n = files_selected_paths(&v);
         if (preview_how_many(M.preview) != n)
@@ -3042,6 +3066,7 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *data)
     }
     if (in_columns() && ctrl && (ks == XK_a || ks == XK_A)) {   /* all in this column */
         Col *c = M.col[M.ac];
+        KEEP = 0;
         for (int i = 0; i < c->n; i++)
             c->e[i].mark = 1;
         sx_widget_redraw(&c->base);
@@ -3116,6 +3141,65 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *data)
     return 0;
 }
 
+/* ---- + - *: many marked at once, as in mc. They stay as Space's do ---- */
+static char BY_NAME_IN[PATH_MAX];       /* the folder it was asked in */
+static int BY_NAME_ON;                  /* + mark, - unmark */
+
+static void marks_made(Col *c)
+{
+    KEEP = marked_count() > 0;
+    c->anchor = -1;
+    sx_widget_redraw(&c->base);
+    if (c->sel >= 0)
+        pick(M.ac, c->sel);             /* the preview: this one again, not "several" */
+    show_state();
+}
+
+static void by_name_answer(int button, const char *text, void *data)
+{
+    (void) data;
+    Col *c = M.col[M.ac];
+    if (button < 1 || !text || !*text || strcmp(c->path, BY_NAME_IN))
+        return;
+    char pat[NAME_MAX * 2 + 8];         /* no * ? [ in it: a part of the name is enough */
+    snprintf(pat, sizeof pat, strpbrk(text, "*?[") ? "%s" : "*%s*", text);
+    int hits = 0;
+    for (int i = 0; i < c->n; i++) {
+        const char *name = c->e[i].ti ? sx_base_name(c->e[i].ti->from) : c->e[i].name;
+        if ((c->e[i].dir && button == 2) || fnmatch(pat, name, FNM_CASEFOLD) != 0)
+            continue;
+        c->e[i].mark = BY_NAME_ON;
+        hits++;
+    }
+    marks_made(c);
+    if (!hits)
+        files_message(_("Nothing found."));
+}
+
+/* 1: the key was one of the three */
+static int marks_key(char k)
+{
+    Col *c = M.col[M.ac];
+    if (CHOOSE || !*c->path || !c->n)   /* one is chosen there; Computer's disks aren't files */
+        return 0;
+    if (k == '*') {
+        for (int i = 0; i < c->n; i++)
+            c->e[i].mark = !c->e[i].mark;
+        marks_made(c);
+        return 1;
+    }
+    /* what is asked for first: the ending of the one the keyboard is on */
+    const char *dot = c->sel >= 0 && !c->e[c->sel].dir && !c->e[c->sel].ti ? strrchr(c->e[c->sel].name, '.') : NULL;
+    char first[NAME_MAX + 8];
+    snprintf(first, sizeof first, "*%s", dot && dot != c->e[c->sel].name ? dot : "");
+    snprintf(BY_NAME_IN, sizeof BY_NAME_IN, "%s", c->path);
+    BY_NAME_ON = k == '+';
+    static const char *const B[] = { N_("Cancel"), N_("Files and folders"), N_("Files") };
+    ops_ask(BY_NAME_ON ? _("Mark by name") : _("Unmark by name"), _("Which ones? * stands for anything."), first, -1, B, 3,
+            by_name_answer, NULL);
+    return 1;
+}
+
 /* the column the keyboard is in: moving, opening, typing a name */
 static int col_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
 {
@@ -3125,22 +3209,46 @@ static int col_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
     Col *c = M.col[M.ac];
     int r = rows_fit(c);
     if (ks == XK_Menu || (ks == XK_F10 && (state & ShiftMask))) {   /* the right-click menu, by keyboard */
+        if (keeping() && (c->sel < 0 || !c->e[c->sel].mark))
+            clear_marks();              /* on one not marked: it alone, as a right click there */
         MENU_BY_KEY = 1;
         context_menu(c->sel >= 0);
         MENU_BY_KEY = 0;
         return 1;
     }
+    if (ks == XK_space || ks == XK_Insert || ks == XK_KP_Insert) {
+        struct timeval now;
+        gettimeofday(&now, NULL);
+        long ms = (now.tv_sec - M.typed_at.tv_sec) * 1000 + (now.tv_usec - M.typed_at.tv_usec) / 1000;
+        if (ks == XK_space && *M.typed && ms <= 1000) {     /* in the middle of a name being typed */
+            type_jump(" ");
+            return 1;
+        }
+        if (CHOOSE || c->sel < 0 || c->sel >= c->n || c->e[c->sel].disk)
+            return 1;                   /* one is chosen there; a disk isn't a file */
+        c->e[c->sel].mark = !c->e[c->sel].mark;
+        KEEP = marked_count() > 0;
+        c->anchor = -1;
+        pick(M.ac, c->sel < c->n - 1 ? c->sel + 1 : c->sel);
+        sx_widget_redraw(&c->base);
+        show_state();
+        return 1;
+    }
     int range = (state & ShiftMask) && (ks == XK_Up || ks == XK_Down || ks == XK_Page_Up || ks == XK_Page_Down ||
                                         ks == XK_Home || ks == XK_End);
     if (range && c->n) {                /* Shift+arrows: from where it began to the new row, marked */
-        if (c->anchor < 0 || !marked_count())
+        int kept = keeping();           /* beside those of Space */
+        if (c->anchor < 0 || !marked_count()) {
             c->anchor = c->sel >= 0 ? c->sel : 0;
+            for (int i = 0; i < c->n; i++)
+                c->e[i].was = kept && c->e[i].mark;
+        }
         int to = ks == XK_Up ? c->sel - 1 : ks == XK_Down ? c->sel + 1 : ks == XK_Page_Up ? c->sel - r
                : ks == XK_Page_Down ? c->sel + r : ks == XK_Home ? 0 : c->n - 1;
         to = to < 0 ? 0 : to >= c->n ? c->n - 1 : to;
         int a = c->anchor < to ? c->anchor : to, b = c->anchor < to ? to : c->anchor;
         for (int i = 0; i < c->n; i++)
-            c->e[i].mark = i >= a && i <= b;
+            c->e[i].mark = (i >= a && i <= b) || (kept && c->e[i].was);
         int keep = c->anchor;
         pick(M.ac, to);
         c->anchor = keep;
@@ -3148,7 +3256,9 @@ static int col_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
     }
     if (ks == XK_Up || ks == XK_Down || ks == XK_Page_Up || ks == XK_Page_Down || ks == XK_Home || ks == XK_End ||
         ks == XK_Left || ks == XK_BackSpace || ks == XK_Right) {
-        clear_marks();
+        int into = ks == XK_Right && c->sel >= 0 && c->e[c->sel].dir;
+        if (!keeping() || into || ((ks == XK_Left || ks == XK_BackSpace) && M.ac > 0))
+            clear_marks();              /* another column: marks are only ever in one */
         c->anchor = -1;
     }
     switch (ks) {
@@ -3183,11 +3293,20 @@ static int col_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
         return 1;
     case XK_Return:
     case XK_KP_Enter:
+        if (keeping() && c->sel >= 0 && c->e[c->sel].dir)
+            clear_marks();
         open_entry(M.ac);
         return 1;
     case XK_Tab:
     case XK_ISO_Left_Tab:
         return 1;                       /* the keyboard stays in the columns */
+    }
+    if (text && strchr("+-*", text[0]) && text[0] && !text[1]) {
+        struct timeval now;             /* not in the middle of a name being typed: my-file */
+        gettimeofday(&now, NULL);
+        long ms = (now.tv_sec - M.typed_at.tv_sec) * 1000 + (now.tv_usec - M.typed_at.tv_usec) / 1000;
+        if ((!*M.typed || ms > 1000) && marks_key(text[0]))
+            return 1;
     }
     if (text && (unsigned char) text[0] > ' ' && text[0] != 0x7f) {
         type_jump(text);
@@ -3216,7 +3335,7 @@ static void scroll_to(int x)
 /* the wheel: by notches (dir -1 left, 1 right) */
 static void scroll_columns(int dir)
 {
-    scroll_to(M.xoff + dir * sx_px(M.app, 80));
+    scroll_to(M.xoff + dir * sx_pt(M.app, 60));
 }
 
 /* the bar under the columns: where the shown part is among all; click or drag it */
@@ -3229,8 +3348,8 @@ static void hbar_thumb(SxWidget *w, int *x, int *tw)
 {
     int total = M.total > 0 ? M.total : 1, max = max_xoff();
     *tw = (int) ((long) w->w * M.area / total);
-    if (*tw < sx_px(w->win->app, 24))
-        *tw = sx_px(w->win->app, 24);
+    if (*tw < sx_pt(w->win->app, 18))
+        *tw = sx_pt(w->win->app, 18);
     *x = max > 0 ? (int) ((long) (w->w - *tw) * M.xoff / max) : 0;
 }
 
@@ -3239,7 +3358,7 @@ static void hbar_paint(SxWidget *w, SxCanvas *c)
     SxApp *a = w->win->app;
     SxTheme *t = &a->theme;
     sx_fill(c, &t->sidebar, w->x, w->y, w->w, w->h);
-    int x, tw, m = sx_px(a, 2);
+    int x, tw, m = sx_pt(a, 1.5);
     hbar_thumb(w, &x, &tw);
     sx_rrect(c, w->hover || w->pressed ? &t->dim : &t->border, w->x + x, w->y + m, tw, w->h - 2 * m,
              (w->h - 2 * m) / 2);
@@ -3318,9 +3437,9 @@ static void strip_paint(SxWidget *w, SxCanvas *c)
     sx_fill(c, &t->border, w->x + w->w - 1, w->y, 1, w->h);
     char n[16];
     snprintf(n, sizeof n, "%d", folded_n());
-    int fh = sx_font_height(a->font), y = w->y + sx_px(a, 10);
+    int fh = sx_font_height(a->font), y = w->y + sx_pt(a, 7.5);
     sx_text(c, a->font, &t->fg, w->x + (w->w - sx_text_width(a, a->font, "‹")) / 2, y, "‹");
-    sx_text(c, a->font, &t->dim, w->x + (w->w - sx_text_width(a, a->font, n)) / 2, y + fh + sx_px(a, 4), n);
+    sx_text(c, a->font, &t->dim, w->x + (w->w - sx_text_width(a, a->font, n)) / 2, y + fh + sx_pt(a, 3), n);
 }
 
 static void strip_motion(SxWidget *w, int x, int y)
@@ -4017,7 +4136,7 @@ static void jobbar_paint(SxWidget *w, SxCanvas *c)
     double f;
     if (!ops_jobs(l, sizeof l, &f))
         return;
-    int r = sx_px(a, t->radius);
+    int r = sx_line_px(a, t->radius);
     sx_rrect(c, &t->surface, w->x, w->y, w->w, w->h, r);
     if (f >= 0) {
         int fw = (int) (w->w * f);
@@ -4025,8 +4144,8 @@ static void jobbar_paint(SxWidget *w, SxCanvas *c)
             sx_rrect(c, &t->accent, w->x, w->y, fw < 2 * r ? 2 * r : fw, w->h, r);
     }
     char fit[300];
-    sx_text_fit(a, a->font, l, w->w - sx_px(a, 16), fit, sizeof fit);
-    int tx = w->x + sx_px(a, 8), ty = w->y + (w->h - sx_font_height(a->font)) / 2;
+    sx_text_fit(a, a->font, l, w->w - sx_pt(a, 12), fit, sizeof fit);
+    int tx = w->x + sx_pt(a, 6), ty = w->y + (w->h - sx_font_height(a->font)) / 2;
     sx_text(c, a->font, &t->fg, tx, ty, fit);
     if (f > 0) {                        /* over the filled part: the text in the accent's own colour */
         sx_canvas_clip(c, w->x, w->y, (int) (w->w * f), w->h);
@@ -4059,12 +4178,11 @@ void files_jobs_changed(void)
 }
 
 /* ---- the preview's width: dragged at its left edge (preview.c), double click: as it was ---- */
-static int PREV_W;                      /* px at scale 1; 0: a third of the window */
+static int PREV_W;                      /* 1 = SX_STORED pt; 0: a third of the window */
 
 void files_preview_width(int real_px)
 {
-    double sc = M.app->scale > 0 ? M.app->scale : 1;
-    PREV_W = real_px > 0 ? (int) (real_px / sc) : 0;
+    PREV_W = real_px > 0 ? (int) (sx_to_pt(M.app, real_px) / SX_STORED) : 0;
     sx_window_relayout(M.win);
 }
 
@@ -4081,7 +4199,7 @@ static void layout(SxWindow *w, void *d)
 {
     (void) d;
     SxApp *a = w->app;
-    int pad = sx_px(a, 8), gap = sx_px(a, 6), sw, sh, y0 = pad;
+    int pad = sx_pt(a, 6), gap = sx_pt(a, 4.5), sw, sh, y0 = pad;
     if (ROOTBAR) {
         sx_widget_size(ROOTBAR, &sw, &sh);
         ROOTBAR_H = sh + 2 * pad;
@@ -4174,17 +4292,17 @@ top_done:;
     /* the columns get what the preview leaves (it keeps at least a third), each as wide as it was
      * dragged; more than fit scroll sideways. The newest are shown unless scrolled by hand. */
     /* its least width: slynxsys → Programs → millerSX (millerX's "Preview minimum width") */
-    int pmin = sx_px(a, sx_setting_int("miller", "preview-min", 280, 150, 900));
+    int pmin = sx_pt(a, sx_setting_int("miller", "preview-min-pt", (int) lround(sx_setting_int("miller", "preview-min", 280, 150, 900) * 0.75), 112, 675));
     int pw = w->w / 3 > pmin ? w->w / 3 : pmin;
     if (PREV_W > 0) {                   /* dragged wider or narrower at its edge: kept */
-        pw = sx_px(a, PREV_W);
+        pw = sx_pt(a, PREV_W * SX_STORED);
         if (pw < pmin)
             pw = pmin;
-        if (pw > w->w - sx_px(a, 300))
-            pw = w->w - sx_px(a, 300);
+        if (pw > w->w - sx_pt(a, 225))
+            pw = w->w - sx_pt(a, 225);
     }
     int searching = search_is_open(), left_ac = 0, right_ac = 0;
-    int fold_n = folded_n(), strip = fold_n > 0 ? sx_px(a, 30) : 0;     /* F9: the strip in front */
+    int fold_n = folded_n(), strip = fold_n > 0 ? sx_pt(a, 22.5) : 0;     /* F9: the strip in front */
     int room = w->w - pw - strip;
     M.total = 0;
     for (int i = fold_n; i < M.n; i++) {
@@ -4207,7 +4325,7 @@ top_done:;
         M.xoff = max_xoff();
     if (M.xoff < 0)
         M.xoff = 0;
-    int bar = M.total > M.area && !searching ? sx_px(a, 10) : 0;
+    int bar = M.total > M.area && !searching ? sx_pt(a, 7.5) : 0;
     sx_widget_show(M.hbar, bar > 0);
     if (bar)
         sx_widget_place(M.hbar, strip, bottom - bar, M.area, bar);
@@ -4263,10 +4381,9 @@ static void size_save(SxWindow *w, void *d)
     char p[PATH_MAX];
     size_file(p, sizeof p);
     sx_mkdirs_for(p, 0755);
-    double sc = w->app->scale > 0 ? w->app->scale : 1;
     FILE *f = fopen(p, "w");
     if (f) {
-        fprintf(f, "%d %d %d\n", (int) (w->w / sc), (int) (w->h / sc), PREV_W);
+        fprintf(f, "%d %d %d\n", (int) lround(sx_to_pt(w->app, w->w) / SX_STORED), (int) lround(sx_to_pt(w->app, w->h) / SX_STORED), PREV_W);
         fclose(f);
     }
 }
@@ -4412,7 +4529,7 @@ int main(int argc, char **argv)
             fclose(f);
     }
     M.win = sx_window_new(a, CHOOSE == CH_FILE ? _("Choose a file") : CHOOSE == CH_FOLDER ? _("Choose a folder")
-                             : CHOOSE ? _("Open") : "millerSX", ww, wh, 640, 360, paint, NULL, NULL);
+                             : CHOOSE ? _("Open") : "millerSX", ww * SX_STORED, wh * SX_STORED, 480, 270, paint, NULL, NULL);
     sx_window_main(M.win);
     M.win->on_destroy = size_save;
     if (geteuid() == 0)

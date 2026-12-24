@@ -14,6 +14,7 @@
  * file and the open program takes them over at once. A program's own
  * "Settings…" opens slynxsys here, on its tab (slynxsys --page desktop/programs/millersx). */
 #include "../sys.h"
+#include <math.h>
 #include <time.h>
 #include "../../files/trust.h"
 #include "../actiondlg.h"
@@ -516,7 +517,7 @@ static void build_actions(SysForm *f, SxWindow *win)
     SxWidget *list = sx_list_new(win, NULL, 0, -1);
     sx_list_on_action(list, on_action_icon, NULL);
     sx_list_on_activate(list, on_action_open, NULL);
-    form_tall(f, list, 100);
+    form_tall(f, list, 75);
     N_MACT = actions_load(MACT, ACTION_MAX);
     if (!N_MACT) {
         const char *none[] = { _("No actions yet") };
@@ -544,8 +545,8 @@ static void build_miller(SysForm *f)
     miller_fold(f, MF_LOOK, N_("Look"));
     form_setting_check(f, N_("Hidden files at start"), "miller", "hidden", 0);
     form_setting_check(f, N_("Folders above files"), "miller", "folders-first", 1);
-    form_setting_number(f, N_("Column width"), "miller", "column-width", 120, 600, N_("px"), 230);
-    form_setting_number(f, N_("Preview at least"), "miller", "preview-min", 150, 900, N_("px wide"), 280);
+    form_setting_number(f, N_("Column width"), "miller", "column-width-pt", 90, 450, N_("pt"), (int) lround(sx_setting_int("miller", "column-width", 230, 120, 600) * 0.75));
+    form_setting_number(f, N_("Preview at least"), "miller", "preview-min-pt", 112, 675, N_("pt wide"), (int) lround(sx_setting_int("miller", "preview-min", 280, 150, 900) * 0.75));
 
     miller_fold(f, MF_UNLEASH, N_("Unleash"));
     {
@@ -596,7 +597,7 @@ static void build_miller(SysForm *f)
     miller_fold(f, MF_FOLDERS, N_("Folders"));
     form_text(f, N_("Set in millerSX: right click → Sort"));
     SORT_LIST = sx_list_new(win, NULL, 0, -1);
-    form_tall(f, SORT_LIST, 120);
+    form_tall(f, SORT_LIST, 90);
     SORT_DEL = sx_button_new(win, _("Sort by name again"), SX_BUTTON_NORMAL);
     sx_widget_on_change(SORT_DEL, on_sort_del, NULL);
     form_row(f, NULL, SORT_DEL);
@@ -612,7 +613,7 @@ static void build_miller(SysForm *f)
     form_text(f, N_("By SHA-256, changed ones ask again"));
     TRUST_LIST = sx_list_new(win, NULL, 0, -1);
     sx_list_on_action(TRUST_LIST, on_trust_action, NULL);
-    form_tall(f, TRUST_LIST, 100);
+    form_tall(f, TRUST_LIST, 75);
     trust_read();
     char pk[200];
     form_setting_check(f, have("pkexec", N_("pkexec (Open as root)"), pk, sizeof pk), "miller", "use-pkexec", 1);
@@ -631,7 +632,7 @@ static void build_miller(SysForm *f)
     form_text(f, N_("Hidden ones: sftp://name/"));
     HIDDEN_LIST = sx_list_new(win, NULL, 0, -1);
     sx_list_on_action(HIDDEN_LIST, on_hidden_action, NULL);
-    form_tall(f, HIDDEN_LIST, 80);
+    form_tall(f, HIDDEN_LIST, 60);
     hidden_read();
     form_text(f, N_("Ctrl+D adds one"));
     static const char *const NK_TITLE[NK_N] = { N_("sftp (ssh)"), N_("smb (Windows, NAS)"), N_("rsh (no encryption)") };
@@ -639,7 +640,7 @@ static void build_miller(SysForm *f)
         form_text(f, NK_TITLE[k]);
         NB_LIST[k] = sx_list_new(win, NULL, 0, -1);
         sx_list_on_action(NB_LIST[k], on_nb_action, (void *) (intptr_t) k);
-        form_tall(f, NB_LIST[k], 70);
+        form_tall(f, NB_LIST[k], 52.5);
     }
     NB_ADDR = sx_entry_new(win, "", _("sftp://server/folder, smb://nas/share, rsh://host"));
     NB_NAME = sx_entry_new(win, "", _("Name (or empty)"));
@@ -1281,10 +1282,16 @@ static void on_hol_fetch(SxWidget *w, void *data)
  * small program; its settings in ~/.config/slynx/cal) */
 static void clock_settings(SysForm *f)
 {
-    static const char *const CLOCK[] = { "time", "date", "seconds" },
-                             *const CLOCK_NAMES[] = { N_("Time (14:05)"), N_("Date and time (Fri 27 Nov  14:05)"),
-                                                      N_("With seconds (14:05:09)") };
-    form_setting_choice(f, N_("Shows"), "bar", "clock", CLOCK, CLOCK_NAMES, 3, "date");
+    static const char *const CLOCK[] = { "time", "date" },
+                             *const CLOCK_NAMES[] = { N_("Time (14:05)"), N_("Date and time (Fri 27 Nov  14:05)") };
+    const char *was = sx_setting_get("bar", "clock");
+    if (was && !strcmp(was, "seconds")) {       /* before the tick below: the date, with seconds */
+        sx_setting_put("bar", "clock", "date");
+        sx_setting_put("bar", "clock-seconds", "on");
+        sx_settings_save(form_window(f)->app, "bar");
+    }
+    form_setting_choice(f, N_("Shows"), "bar", "clock", CLOCK, CLOCK_NAMES, 2, "date");
+    form_setting_check(f, N_("Seconds"), "bar", "clock-seconds", 0);
     const char *old = sx_setting_get("cal", "hours");  /* before the switch: hours = 12 */
     form_setting_toggle(f, N_("12 hours"), "cal", "12-hours", old && !strcmp(old, "12"));
     static const char *const WEEK[] = { "auto", "monday", "sunday" },
@@ -1333,7 +1340,7 @@ static struct {
 
 /* the widgets, each its own address for the tree's data */
 static const int WIDGETS[] = { L_MENU, L_WINDOWS, L_TRAY, L_DESKS, L_BAT, L_NET, L_BT, L_SND, L_KBD, L_LOCKS, L_MUSIC, L_CLIP, L_OSK,
-                               L_TEMP, L_CLOCK };
+                               L_TEMP, L_QUIET, L_CLOCK };
 #define N_WIDGETS ((int) (sizeof WIDGETS / sizeof WIDGETS[0]))
 static const char *widget_name(int kind)
 {
@@ -1351,6 +1358,7 @@ static const char *widget_name(int kind)
     case L_OSK:     return _("On-screen keyboard");
     case L_LOCKS:   return _("Lock keys");
     case L_TEMP:    return _("Colour temperature");
+    case L_QUIET:   return _("Do not disturb");
     case L_BAT:     return _("Battery");
     case L_CLOCK:   return _("Clock");
     default:        return "";
@@ -1785,7 +1793,8 @@ static void build_one_bar(SysForm *f, int n)
     form_column(f, 0);
     form_setting_check(f, N_("Show this bar"), P, "show", n == 1);
     form_setting_choice(f, N_("Edge"), P, "edge", EDGE, EDGE_NAMES, 4, "bottom");
-    form_setting_number(f, N_("Size"), P, "size", 0, 200, N_("px"), 0);
+    form_setting_number(f, N_("Size"), P, "size-pt", 0, 150, N_("pt"),
+                        (int) lround(sx_setting_int(P, "size", 0, 0, 200) * 0.75 / form_window(f)->app->scale));
     form_text(f, N_("0: from the font"));
     form_setting_check(f, N_("Full length"), P, "full", n == 1);
     form_setting_slider(f, N_("Background"), P, "opacity", 0, 100, N_("%"), 100);
@@ -1823,6 +1832,7 @@ static const char *widget_icon(int kind)
     case L_OSK:     return "slynxbar-keyboard";
     case L_LOCKS:   return "slynxbar-capslock-on";
     case L_TEMP:    return "slynxbar-temperature-warm";
+    case L_QUIET:   return "slynxbar-bell-on";
     default:        return "slynxbar";
     }
 }
@@ -2022,8 +2032,8 @@ static void widget_block(SysForm *f, int kind, SxWidget *beside)
     snprintf(name, sizeof name, "%s%s", widget_name(kind), kind == L_CLOCK ? "/slynxcal" : kind == L_MENU ? "/slynxnav" : kind == L_CLIP ? "/slynxclip" : kind == L_MUSIC ? "/slynxmpw" : kind == L_OSK ? "/slynxkbd" : "");
     SxWidget *stack[2] = { sys_name_new(win, name), beside };
     form_indent(f, 0);
-    form_beside(f, sys_icon_new(win, widget_icon(kind), 40), stack, beside ? 2 : 1);
-    form_indent(f, 40);                 /* its settings beside the icon, as the name */
+    form_beside(f, sys_icon_new(win, widget_icon(kind), 30), stack, beside ? 2 : 1);
+    form_indent(f, 30);                 /* its settings beside the icon, as the name */
 }
 
 static SxWidget *widget_link(SysForm *f, const char *label, const char *page)
@@ -2037,7 +2047,7 @@ static SxWidget *widget_link(SysForm *f, const char *label, const char *page)
 static void build_widgets(SysForm *f)
 {
     static const int ORDER[] = { L_MENU, L_TRAY, L_CLOCK, L_DESKS, L_CLIP, L_MUSIC, L_BAT, L_NET, L_BT, L_SND, L_KBD, L_LOCKS,
-                                 L_OSK, L_TEMP };
+                                 L_OSK, L_TEMP, L_QUIET };
     form_column(f, 0);
     for (unsigned k = 0; k < sizeof ORDER / sizeof ORDER[0]; k++) {
         int kind = ORDER[k];
@@ -2058,6 +2068,10 @@ static void build_widgets(SysForm *f)
         case L_KBD:   widget_block(f, kind, widget_link(f, N_("Input…"), "system/input")); break;
         case L_OSK:   widget_block(f, kind, widget_link(f, N_("slynxkbd…"), "desktop/programs/slynxkbd")); break;
         case L_TEMP:  widget_block(f, kind, widget_link(f, N_("Screen…"), "desktop/appearance/Screen")); break;
+        case L_QUIET:
+            widget_block(f, kind, NULL);
+            form_setting_toggle(f, N_("Also while a window is fullscreen"), "note", "quiet-fullscreen", 0);
+            break;
         case L_LOCKS: widget_block(f, kind, sx_label_new(form_window(f), _("Caps Lock and Num Lock: lit when on."),
                                                          SX_LABEL_DIM)); break;
         case L_MUSIC:                   /* with two players: this one whenever it is there (or the music menu) */
@@ -2141,14 +2155,15 @@ static void build_bar(SysForm *f)
     BP.fold = sx_fold_new(win);
     sx_widget_on_change(BP.fold, on_tick, NULL);
     sx_fold_on_drag(BP.fold, on_drag, NULL);
-    form_fill_down(f, BP.fold, 360);
+    form_fill_down(f, BP.fold, 270);
     form_column(f, 1);
     form_heading(f, N_("This bar"));
+    form_text(f, N_("Drag to move, also to the other side."));
     BP.tree = sx_tree_new(win);
     sx_tree_sections(BP.tree, 1);
     sx_widget_on_change(BP.tree, on_tree, NULL);
     sx_tree_on_menu(BP.tree, on_tree_menu, NULL);
-    form_fill_down(f, BP.tree, 360);
+    form_fill_down(f, BP.tree, 270);
     SxWidget *nd = sx_button_new(win, _("New drawer…"), SX_BUTTON_NORMAL);
     sx_widget_on_change(nd, on_new_drawer, NULL);
     form_row(f, NULL, nd);

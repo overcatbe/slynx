@@ -21,7 +21,7 @@
 typedef struct {
     int kind;
     double a, b;
-    int gap;                            /* px, 0 … 32 */
+    int gap;                            /* pt, 0 … 24 */
     int prog[TILE_MAX_ZONES];           /* index into W.apps + 1, 0 none */
     char dir[TILE_MAX_ZONES][256];
 } Edit;
@@ -62,13 +62,13 @@ static void defaults(Edit *e)
 /* what the file says, into W.e (tiling.c reads it as slynx-wm does) */
 static void read_all(void)
 {
-    tiling_load();
+    tiling_load(sys_app());
     for (int d = 0; d < TILE_MAX_DESKS; d++) {
         Edit *e = &W.e[d];
         memset(e, 0, sizeof *e);
         e->kind = TILES[d].kind;
         e->a = TILES[d].a, e->b = TILES[d].b;
-        e->gap = TILES[d].gap;
+        e->gap = TILES[d].gap_pt;
         for (int z = 0; z < TILE_MAX_ZONES; z++) {
             snprintf(e->dir[z], sizeof e->dir[z], "%s", TILES[d].dir[z]);
             for (int i = 0; i < W.n_apps; i++)
@@ -82,7 +82,7 @@ static void read_all(void)
 static void screen_box(SxWidget *w, int *x, int *y, int *bw, int *bh)
 {
     SxApp *a = w->win->app;
-    int m = sx_px(a, 12);
+    int m = sx_pt(a, 9);
     double sw = DisplayWidth(a->dpy, a->screen), sh = DisplayHeight(a->dpy, a->screen);
     double sc = fmin((w->w - 2 * m) / sw, (w->h - 2 * m) / sh);
     *bw = (int) (sw * sc), *bh = (int) (sh * sc);
@@ -94,7 +94,7 @@ static void zone_box(const Edit *e, int z, int x, int y, int bw, int bh, int *zx
     TileDesk keep = TILES[0];           /* tiling_rect works on TILES: borrow slot 0 for a moment */
     TILES[0].kind = e->kind, TILES[0].a = e->a, TILES[0].b = e->b;
     SxApp *a = W.pic->win->app;         /* the gap as small as the picture is */
-    TILES[0].gap = e->gap ? (int) (e->gap * (double) bw / DisplayWidth(a->dpy, a->screen) + 0.5) : 0;
+    TILES[0].gap = e->gap ? (int) (sx_pt(a, e->gap) * (double) bw / DisplayWidth(a->dpy, a->screen) + 0.5) : 0;
     if (e->gap && TILES[0].gap < 2)
         TILES[0].gap = 2;
     tiling_rect(0, z, x, y, bw, bh, zx, zy, zw, zh);
@@ -107,7 +107,7 @@ static void pic_paint(SxWidget *w, SxCanvas *c)
     SxTheme *t = &a->theme;
     Pic *p = (Pic *) w;
     Edit *e = &W.e[W.desk];
-    sx_rrect(c, &t->sidebar, w->x, w->y, w->w, w->h, sx_px(a, t->radius));
+    sx_rrect(c, &t->sidebar, w->x, w->y, w->w, w->h, sx_line_px(a, t->radius));
     int x, y, bw, bh;
     screen_box(w, &x, &y, &bw, &bh);
     sx_fill(c, &t->border, x - 1, y - 1, bw + 2, bh + 2);
@@ -119,7 +119,7 @@ static void pic_paint(SxWidget *w, SxCanvas *c)
                 y + (bh - sx_font_height(a->font)) / 2, s);
         return;
     }
-    int lw = sx_px(a, 1) > 0 ? sx_px(a, 1) : 1;
+    int lw = sx_pt(a, 0.75) > 0 ? sx_pt(a, 0.75) : 1;
     for (int z = 0; z < zones_of(e->kind); z++) {
         int zx, zy, zw, zh;
         zone_box(e, z, x, y, bw, bh, &zx, &zy, &zw, &zh);
@@ -129,7 +129,7 @@ static void pic_paint(SxWidget *w, SxCanvas *c)
             snprintf(label, sizeof label, "%d  %s", z + 1, W.apps[e->prog[z] - 1]->name);
         else
             snprintf(label, sizeof label, "%d", z + 1);
-        sx_text_fit(a, small, label, zw - sx_px(a, 8), fit, sizeof fit);
+        sx_text_fit(a, small, label, zw - sx_pt(a, 6), fit, sizeof fit);
         sx_text(c, small, &t->fg, zx + (zw - sx_text_width(a, small, fit)) / 2,
                 zy + (zh - sx_font_height(small)) / 2, fit);
     }
@@ -142,29 +142,29 @@ static void pic_paint(SxWidget *w, SxCanvas *c)
         sx_line(c, ink, ax, y, ax, y + bh, 2 * lw);
         if (p->drag & 1) {
             snprintf(pc, sizeof pc, "%d %%", (int) (e->a * 100 + 0.5));
-            sx_text(c, small, &t->accent, ax + sx_px(a, 4), y + sx_px(a, 4), pc);
+            sx_text(c, small, &t->accent, ax + sx_pt(a, 3), y + sx_pt(a, 3), pc);
         }
     }
     if (e->kind == TILE_THIRDS) {
         sx_line(c, ink, bx, y, bx, y + bh, 2 * lw);
         if (p->drag & 2) {
             snprintf(pc, sizeof pc, "%d %%", (int) (e->b * 100 + 0.5));
-            sx_text(c, small, &t->accent, bx + sx_px(a, 4), y + sx_px(a, 4), pc);
+            sx_text(c, small, &t->accent, bx + sx_pt(a, 3), y + sx_pt(a, 3), pc);
         }
     }
     if (e->kind == TILE_VHALVES) {
         sx_line(c, ink, x, ay, x + bw, ay, 2 * lw);
         if (p->drag) {
             snprintf(pc, sizeof pc, "%d %%", (int) (e->a * 100 + 0.5));
-            sx_text(c, small, &t->accent, x + sx_px(a, 4), ay + sx_px(a, 4), pc);
+            sx_text(c, small, &t->accent, x + sx_pt(a, 3), ay + sx_pt(a, 3), pc);
         }
     }
     if (e->kind == TILE_QUAD) {
         sx_line(c, ink, x, by, x + bw, by, 2 * lw);
-        sx_circle(c, p->drag == 3 ? &t->accent : &t->fg, ax, by, sx_px(a, 5));   /* the middle point */
+        sx_circle(c, p->drag == 3 ? &t->accent : &t->fg, ax, by, sx_pt(a, 3.75));   /* the middle point */
         if (p->drag & 2) {
             snprintf(pc, sizeof pc, "%d %%", (int) (e->b * 100 + 0.5));
-            sx_text(c, small, &t->accent, x + sx_px(a, 4), by + sx_px(a, 4), pc);
+            sx_text(c, small, &t->accent, x + sx_pt(a, 3), by + sx_pt(a, 3), pc);
         }
     }
 }
@@ -172,9 +172,9 @@ static void pic_paint(SxWidget *w, SxCanvas *c)
 static void pic_size(SxWidget *w, int *width, int *height)
 {
     SxApp *a = w->win->app;
-    *width = sx_px(a, 420);
+    *width = sx_pt(a, 315);
     *height = (int) (*width * (double) DisplayHeight(a->dpy, a->screen) / DisplayWidth(a->dpy, a->screen)) +
-              sx_px(a, 24);
+              sx_pt(a, 18);
 }
 
 static void changed(void)
@@ -195,7 +195,7 @@ static void pic_press(SxWidget *w, int px, int py, int button)
         return;
     int x, y, bw, bh;
     screen_box(w, &x, &y, &bw, &bh);
-    int mx = px + w->x, my = py + w->y, near = sx_px(w->win->app, 8);
+    int mx = px + w->x, my = py + w->y, near = sx_pt(w->win->app, 6);
     int ax = x + (int) (bw * e->a), bx = x + (int) (bw * e->b), ay = y + (int) (bh * e->a), by = y + (int) (bh * e->b);
     p->drag = 0;
     if (e->kind == TILE_QUAD && abs(mx - ax) < 2 * near && abs(my - by) < 2 * near)
@@ -375,6 +375,8 @@ static void put_all(void)
         else
             sx_setting_remove("wm", key);   /* free: no line at all */
         snprintf(key, sizeof key, "tiling-%d-gap", d + 1);
+        sx_setting_remove("wm", key);       /* px, until 0.5.4 */
+        snprintf(key, sizeof key, "tiling-%d-gap-pt", d + 1);
         snprintf(val, sizeof val, "%d", e->gap);
         if (e->kind && e->gap)
             sx_setting_put("wm", key, val);
@@ -540,7 +542,7 @@ void workspaces_build(SysForm *f)
     }
     form_line(f, N_("Shape"), W.shape, 5);
     form_group(f, G_TILED);
-    W.gap = sx_slider_new(win, 0, 32, 0, _("px"));
+    W.gap = sx_slider_new(win, 0, 24, 0, _("pt"));
     sx_widget_on_change(W.gap, on_gap, NULL);
     form_row(f, N_("Gap"), W.gap);
     form_group(f, 0);

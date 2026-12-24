@@ -69,17 +69,17 @@ static void signal_action(unsigned id, const char *key)
 /* ---- the bubbles: top right, newest on top ---- */
 static int bubble_w(void)
 {
-    return sx_px(A, 380);
+    return sx_pt(A, 285);
 }
 
 static int bubble_h(Bubble *b)
 {
-    int pad = sx_px(A, A->theme.padding), gap = sx_px(A, 4);
+    int pad = sx_space(A, SX_TO_LABEL), gap = sx_pt(A, 3);
     int h = 2 * pad + sx_font_height(A->font_small) + gap + sx_font_height(A->font);
     if (b->body[0])
         h += gap + sx_para_height(b->l_body, bubble_w() - 2 * pad);
     if (b->n_actions)
-        h += sx_px(A, A->theme.spacing) + sx_control_height(A);
+        h += sx_space(A, SX_ROW) + sx_control_height(A);
     return h;
 }
 
@@ -87,11 +87,11 @@ static void place_all(void)
 {
     int mx, my, mw, mh;                             /* top right of the main monitor, where the bar is */
     sx_main_monitor(A, &mx, &my, &mw, &mh);
-    int m = sx_px(A, 16), y = my + m;
+    int m = sx_pt(A, 12), y = my + m;
     for (int i = NB - 1; i >= 0; i--) {             /* the newest is last in the list: on top */
         int h = bubble_h(B[i]);
         sx_window_move(B[i]->win, mx + mw - bubble_w() - m, y, bubble_w(), h);
-        y += h + sx_px(A, 8);
+        y += h + sx_pt(A, 6);
     }
 }
 
@@ -124,18 +124,18 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
 {
     Bubble *b = data;
     SxTheme *t = &w->app->theme;
-    int bw = sx_px(w->app, 2) > 1 ? sx_px(w->app, 2) : 2;
+    int bw = sx_pt(w->app, 1.5) > 1 ? sx_pt(w->app, 1.5) : 2;
     sx_fill(c, b->critical ? &t->danger : &t->border, 0, 0, w->w, w->h);
     sx_fill(c, &t->surface, b->critical ? bw : 1, b->critical ? bw : 1, w->w - 2 * (b->critical ? bw : 1),
             w->h - 2 * (b->critical ? bw : 1));
-    sx_fill(c, &t->accent, 0, 0, sx_px(w->app, 3), w->h);    /* the theme's mark on the left */
+    sx_fill(c, &t->accent, 0, 0, sx_pt(w->app, 2.25), w->h);    /* the theme's mark on the left */
 }
 
 static void layout(SxWindow *w, void *data)
 {
     Bubble *b = data;
     SxApp *a = w->app;
-    int pad = sx_px(a, a->theme.padding), gap = sx_px(a, 4), x = pad + sx_px(a, 3), width = w->w - x - pad;
+    int pad = sx_space(a, SX_TO_LABEL), gap = sx_pt(a, 3), x = pad + sx_pt(a, 2.25), width = w->w - x - pad;
     int y = pad, ch = sx_control_height(a), top = width - ch - gap;   /* the × at the top right */
     sx_widget_place(b->b_x, w->w - pad - ch, pad / 2, ch, ch);
     sx_widget_place(b->l_app, x, y, top, sx_font_height(a->font_small));
@@ -151,8 +151,8 @@ static void layout(SxWindow *w, void *data)
     for (int i = 0; i < b->n_actions; i++) {
         int bw2, bh;
         sx_widget_size(b->buttons[i], &bw2, &bh);
-        sx_widget_place(b->buttons[i], bx, y + sx_px(a, a->theme.spacing), bw2, sx_control_height(a));
-        bx += bw2 + sx_px(a, a->theme.spacing);
+        sx_widget_place(b->buttons[i], bx, y + sx_space(a, SX_ROW), bw2, sx_control_height(a));
+        bx += bw2 + sx_space(a, SX_ROW);
     }
 }
 
@@ -282,6 +282,8 @@ static Bubble *find(unsigned id)
     return NULL;
 }
 
+static int OWN;                         /* the keyboard's bubble: an answer to your own key, shown always */
+
 static unsigned notify(DBusMessage *msg)
 {
     DBusMessageIter it, arr;
@@ -367,10 +369,21 @@ static unsigned notify(DBusMessage *msg)
     plain(b->body);
     b->critical = critical;
     keep(b);
+    if (!critical && !OWN) {            /* do not disturb (lib/quiet.c): in the history only */
+        int quiet = sx_quiet() != 0;
+        if (quiet || (sx_setting_bool("note", "quiet-fullscreen", 0) && sx_front_fullscreen(A))) {
+            unsigned id = b->id;
+            if (quiet)
+                sx_quiet_miss(A);
+            free(b);
+            place_all();
+            return id;
+        }
+    }
 
     if (NB == MAX_BUBBLES)          /* too many at once: the oldest goes */
         forget(B[0], CLOSED_EXPIRED);
-    b->win = sx_bubble_new(A, 0, 0, bubble_w(), sx_px(A, 100), paint, NULL, b);
+    b->win = sx_bubble_new(A, 0, 0, bubble_w(), sx_pt(A, 75), paint, NULL, b);
     b->l_app = sx_label_new(b->win, b->app, SX_LABEL_SMALL);
     b->l_summary = sx_label_new(b->win, b->summary, SX_LABEL_NORMAL);
     b->l_body = sx_para_new(b->win, b->body, SX_LABEL_DIM);
@@ -405,7 +418,10 @@ bad:
 /* a bubble of our own (the keyboard's: keys.c), through the same way as any program's */
 unsigned note_notify(DBusMessage *msg)
 {
-    return notify(msg);
+    OWN = 1;
+    unsigned id = notify(msg);
+    OWN = 0;
+    return id;
 }
 
 /* X events for windows that aren't ours: the keyboard's switch, else the old-style tray */

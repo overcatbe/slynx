@@ -91,7 +91,7 @@ void voice_cues_window(SxApp *app)
         sys_dialog_raise(C.d);
         return;
     }
-    C.d = sys_dialog_new(N_("Voice cues"), NULL, 620, 420, cues_gone, NULL);
+    C.d = sys_dialog_new(N_("Voice cues"), NULL, 465, 315, cues_gone, NULL);
     if (!C.d)
         return;
     C.open = 1;
@@ -103,7 +103,7 @@ void voice_cues_window(SxApp *app)
     C.text = sx_textbox_new(form_window(f), t ? t : "", 10);
     free(t);
     sx_textbox_wrap(C.text, 1);
-    form_tall(f, C.text, 240);
+    form_tall(f, C.text, 180);
     sys_dialog_button(C.d, N_("slynx's own"), SX_BUTTON_NORMAL, cues_own);
     sys_dialog_button(C.d, N_("Save"), SX_BUTTON_ACCENT, cues_save);
     sys_dialog_ready(C.d);

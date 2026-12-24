@@ -41,7 +41,7 @@ static void paint(SxWidget *w, SxCanvas *c)
         XUndefineCursor(a->dpy, w->win->win);   /* only its own, and not another grip's */
     g->shown = show;
     const XftColor *ink = w->hover || w->pressed ? &a->theme.accent : &a->theme.border;
-    int len = sx_px(a, 36), thick = sx_px(a, 3);
+    int len = sx_pt(a, 27), thick = sx_pt(a, 2.25);
     if (g->standing)
         sx_rrect(c, ink, w->x + (w->w - thick) / 2, w->y + (w->h - len) / 2, thick, len, thick / 2);
     else
@@ -51,7 +51,7 @@ static void paint(SxWidget *w, SxCanvas *c)
 static void size(SxWidget *w, int *width, int *height)
 {
     Grip *g = (Grip *) w;
-    int thin = sx_px(w->win->app, 8), len = sx_px(w->win->app, 100);
+    int thin = sx_pt(w->win->app, 6), len = sx_pt(w->win->app, 75);
     *width = g->standing ? thin : len;
     *height = g->standing ? len : thin;
 }

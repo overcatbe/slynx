@@ -144,7 +144,7 @@ void picwin_open(const char *dir, const char *where, const char *lora, const cha
     w->data = data;
     aitools_picture_info(w->where, picture, &w->ask);
     long seed = w->ask.seed;
-    w->d = sys_dialog_new(N_("Picture"), NULL, 640, 560, gone, w);
+    w->d = sys_dialog_new(N_("Picture"), NULL, 480, 420, gone, w);
     if (!w->d) {
         free(w);
         return;
@@ -157,7 +157,7 @@ void picwin_open(const char *dir, const char *where, const char *lora, const cha
     form_heading(f, N_("Prompt"));
     w->desc = sx_textbox_new(win, w->ask.desc, 8);
     sx_textbox_wrap(w->desc, 1);
-    form_tall(f, w->desc, 200);
+    form_tall(f, w->desc, 150);
     const char *shapes[4] = { _("Wide"), _("Square"), _("Portrait"), _("Landscape") };
     w->shape = sx_dropdown_new(win, shapes, 4, 0);     /* wide by default */
     form_row(f, _("Shape"), w->shape);

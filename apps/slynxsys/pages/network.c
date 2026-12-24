@@ -381,7 +381,7 @@ static void bt_ask(int kind, const char *device, const char *code)
     }
     Ask *a = calloc(1, sizeof *a);
     a->kind = kind;
-    a->d = sys_dialog_new("Bluetooth", "", 460, 200, ask_gone, a);
+    a->d = sys_dialog_new("Bluetooth", "", 345, 150, ask_gone, a);
     if (!a->d) {
         free(a);
         bt_answer(0, NULL);
@@ -777,7 +777,7 @@ static void build(SysForm *f)
     P.bt_list = sx_list_new(win, NULL, 0, -1);
     sx_widget_on_change(P.bt_list, on_bt_pick, NULL);
     sx_list_on_action(P.bt_list, on_bt_action, NULL);
-    form_fill(f, P.bt_list, 200, 20);
+    form_fill(f, P.bt_list, 150, 15);
     P.bt_bar = sx_check_new(win, _("Show on the bar"), 0);
     sx_widget_on_change(P.bt_bar, on_bt, NULL);
     form_wide(f, P.bt_bar);

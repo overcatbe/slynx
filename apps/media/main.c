@@ -379,9 +379,9 @@ static void preview_paint(SxWidget *wd, SxCanvas *c)
                      : !M.preview ? _("Preview off") : NULL;
     if (over) {
         int tw = sx_text_width(M.a, M.a->font_heading, over), th = sx_font_height(M.a->font_heading);
-        int pad = sx_px(M.a, 10);
+        int pad = sx_pt(M.a, 7.5);
         int bx = wd->x + (wd->w - tw) / 2 - pad, by = wd->y + (wd->h - th) / 2 - pad;
-        sx_rrect(c, &t->surface, bx, by, tw + 2 * pad, th + 2 * pad, sx_px(M.a, t->radius));
+        sx_rrect(c, &t->surface, bx, by, tw + 2 * pad, th + 2 * pad, sx_line_px(M.a, t->radius));
         sx_text(c, M.a->font_heading, M.state == S_REC ? &t->danger : &t->fg, bx + pad, by + pad, over);
     }
 }
@@ -393,7 +393,7 @@ static void meter_paint(SxWidget *wd, SxCanvas *c)
 {
     Meter *m = (Meter *) wd;
     SxTheme *t = &M.a->theme;
-    int r = sx_px(M.a, t->radius);
+    int r = sx_line_px(M.a, t->radius);
     sx_rrect(c, &t->surface, wd->x, wd->y, wd->w, wd->h, r);
     int fw = (int) (wd->w * m->shown);
     if (fw > 0)
@@ -1970,7 +1970,7 @@ static void layout(SxWindow *w, void *d)
 {
     (void) d;
     SxApp *a = w->app;
-    int pad = sx_px(a, 12), gap = pad / 2, ch = sx_control_height(a), bw, bh;
+    int pad = sx_pt(a, 9), gap = pad / 2, ch = sx_control_height(a), bw, bh;
     int lw = 0;
     SxWidget *labs[] = { M.lab_pic, M.lab_cam, M.lab_sound, M.lab_proj };
     for (int i = 0; i < 4; i++)
@@ -1988,7 +1988,7 @@ static void layout(SxWindow *w, void *d)
     int y = w->h - pad - sh;
     sx_widget_place(M.status, pad, y, w->w - 2 * pad, sh);
     if (M.start) {                      /* New project on the left, the projects on the right */
-        int top = t0 + pad, lw0 = sx_px(a, 320), rx0 = pad + lw0 + 2 * pad, rw0 = w->w - pad - rx0;
+        int top = t0 + pad, lw0 = sx_pt(a, 240), rx0 = pad + lw0 + 2 * pad, rw0 = w->w - pad - rx0;
         int yy = top;
         sx_widget_size(M.st_lab_new, &bw, &bh);
         sx_widget_place(M.st_lab_new, pad, yy, lw0, bh);
@@ -2027,7 +2027,7 @@ static void layout(SxWindow *w, void *d)
     y -= gap + ch;
     int picy = y;
     int top = t0 + tbh + pad, pvh = picy - pad - top;
-    sx_widget_place(&M.pv->base, pad, top, w->w - 2 * pad, pvh > 40 ? pvh : 40);
+    sx_widget_place(&M.pv->base, pad, top, w->w - 2 * pad, pvh > sx_pt(a, 30) ? pvh : sx_pt(a, 30));
 
     /* picture */
     sx_widget_size(M.lab_pic, &bw, &bh);
@@ -2049,8 +2049,8 @@ static void layout(SxWindow *w, void *d)
     sx_widget_place(M.chk_cam, fx, camy + (ch - bh) / 2, bw, bh);
     x = fx + bw + pad;
     int dw = wof(M.cam_dev);
-    if (dw < sx_px(a, 200))
-        dw = sx_px(a, 200);
+    if (dw < sx_pt(a, 150))
+        dw = sx_pt(a, 150);
     sx_widget_place(M.cam_dev, x, camy, dw, ch);
     x += dw + pad;
     for (int i = 0; i < N_CORNERS; i++) {
@@ -2070,17 +2070,17 @@ static void layout(SxWindow *w, void *d)
     int cw = 0;
     for (int s = 0; s < N_SRC; s++)
         cw = wof(M.chk[s]) > cw ? wof(M.chk[s]) : cw;
-    int pw0 = wof(M.prog) > sx_px(a, 180) ? wof(M.prog) : sx_px(a, 180);
-    if (pw0 > sx_px(a, 260))
-        pw0 = sx_px(a, 260);
+    int pw0 = wof(M.prog) > sx_pt(a, 135) ? wof(M.prog) : sx_pt(a, 135);
+    if (pw0 > sx_pt(a, 195))
+        pw0 = sx_pt(a, 195);
     sx_widget_place(M.prog, fx + cw + pad, s1, pw0, ch);
-    int vw = sx_px(a, 220), mx = fx + cw + pad + pw0 + pad, mw = right - vw - pad - mx;
+    int vw = sx_pt(a, 165), mx = fx + cw + pad + pw0 + pad, mw = right - vw - pad - mx;
     int rows[N_SRC] = { s1, s2 };
     for (int s = 0; s < N_SRC; s++) {
         sx_widget_size(M.chk[s], &bw, &bh);
         sx_widget_place(M.chk[s], fx, rows[s] + (ch - bh) / 2, bw, bh);
-        int mh = sx_px(a, 10);
-        sx_widget_place(&M.meter[s]->base, mx, rows[s] + (ch - mh) / 2, mw > 20 ? mw : 20, mh);
+        int mh = sx_pt(a, 7.5);
+        sx_widget_place(&M.meter[s]->base, mx, rows[s] + (ch - mh) / 2, mw > sx_pt(a, 15) ? mw : sx_pt(a, 15), mh);
         sx_widget_place(M.vol[s], right - vw, rows[s], vw, ch);
     }
 
@@ -2187,22 +2187,9 @@ int main(int argc, char **argv)
     if (!M.a)
         return 1;
     SxApp *a = M.a;
-    /* big, the preview wants room: like slynxsys (70 % of the monitor it opens on wide, 60 % high),
-     * at least 1100 × 800, never more than 90 % (sizes at scale 1: sx_window_new scales them) */
-    int mx, my, mw, mh;
-    double sc = a->scale > 0 ? a->scale : 1;
-    sx_pointer_monitor(a, &mx, &my, &mw, &mh);
-    (void) mx, (void) my;
-    int ww = (int) (mw * 0.7 / sc), wh = (int) (mh * 0.6 / sc);
-    if (ww < 1100)
-        ww = 1100;
-    if (wh < 800)
-        wh = 800;
-    if (ww > (int) (mw * 0.9 / sc))
-        ww = (int) (mw * 0.9 / sc);
-    if (wh > (int) (mh * 0.9 / sc))
-        wh = (int) (mh * 0.9 / sc);
-    M.win = sx_window_new(a, _("slynxmedia"), ww, wh, 620, 480, paint, NULL, NULL);
+    double ww, wh;                             /* big, the preview wants room: as slynxsys */
+    sx_big_window(a, &ww, &wh);
+    M.win = sx_window_new(a, _("slynxmedia"), ww, wh, 465, 360, paint, NULL, NULL);
     if (!M.win)
         return 1;
     sx_window_main(M.win);

@@ -111,7 +111,7 @@ void action_window_open(const FileAction *a, void (*done)(void))
     w->done = done;
     w->d = sys_dialog_new(a ? N_("Edit action") : N_("New action"),
                           a ? a->name : _("A command of yours in millerSX's right-click menu, for the files you pick."),
-                          640, 420, gone, w);
+                          480, 315, gone, w);
     if (!w->d) {
         free(w);
         return;

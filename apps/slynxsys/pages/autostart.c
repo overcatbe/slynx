@@ -324,7 +324,7 @@ static void build(SysForm *f)
     form_wide(f, G.find);
     G.fold = sx_fold_new(win);
     sx_widget_on_change(G.fold, on_fold, NULL);
-    form_fill(f, G.fold, 300, 20);
+    form_fill(f, G.fold, 225, 15);
     form_tab(f, TAB_LOGIN);
     for (int i = 0; i < MAX; i++) {
         A.row[i] = sx_check_new(win, "", 1);

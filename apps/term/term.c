@@ -1389,7 +1389,7 @@ static struct {
 
 static int bar_height(void)
 {
-    return FIND.open ? sx_control_height(T.app) + 2 * sx_px(T.app, 6) : 0;
+    return FIND.open ? sx_control_height(T.app) + 2 * sx_pt(T.app, 4.5) : 0;
 }
 
 static void layout(SxWindow *w, void *data)
@@ -1399,10 +1399,10 @@ static void layout(SxWindow *w, void *data)
     sx_widget_place(T.view, 0, 0, w->w, h);
     resize_grid((w->w - 2 * T.pad) / T.cw, (h - 2 * T.pad) / T.ch);
     if (FIND.open) {
-        int gap = sx_px(T.app, 6), ch = sx_control_height(T.app), lw, lh, nw, nh;
+        int gap = sx_pt(T.app, 4.5), ch = sx_control_height(T.app), lw, lh, nw, nh;
         sx_widget_size(FIND.label, &lw, &lh);
         sx_widget_size(FIND.note, &nw, &nh);
-        int ew = sx_px(T.app, 300), x = T.pad + gap;
+        int ew = sx_pt(T.app, 225), x = T.pad + gap;
         if (x + lw + gap + ew > w->w - gap)
             ew = w->w - gap - x - lw - gap;
         sx_widget_place(FIND.label, x, h + (bh - lh) / 2, lw, lh);
@@ -1755,14 +1755,14 @@ static int bar_geom(SxWindow *w, Bar *b)     /* its numbers, shown or not (a dra
         return 0;
     SxApp *a = w->app;
     b->total = T.sb_n + T.rows;
-    b->bw = sx_px(a, 4) > 3 ? sx_px(a, 4) : 3;
-    b->m = sx_px(a, 2);
+    b->bw = sx_pt(a, 3) > 3 ? sx_pt(a, 3) : 3;
+    b->m = sx_pt(a, 1.5);
     b->x = w->w - b->bw - b->m;
     b->track = w->h - 2 * b->m;
     b->bh = b->track * T.rows / b->total;
     b->top = b->track * (T.sb_n - T.view_off) / b->total;
-    if (b->bh < sx_px(a, 24))
-        b->bh = sx_px(a, 24);
+    if (b->bh < sx_pt(a, 18))
+        b->bh = sx_pt(a, 18);
     if (b->top + b->bh > b->track)
         b->top = b->track - b->bh;
     return 1;
@@ -2692,7 +2692,7 @@ static void view_press(SxWidget *wd, int x, int y, int button)
         return;
     }
     Bar b;
-    if (button == Button1 && !shift && bar_at(T.win, &b) && x >= b.x - (T.view_off ? sx_px(T.app, 8) : 0)) {
+    if (button == Button1 && !shift && bar_at(T.win, &b) && x >= b.x - (T.view_off ? sx_pt(T.app, 6) : 0)) {
         /* the scrollback bar (scrolled back a little wider than drawn, to be hit; at the bottom
          * only the bar itself: the last column stays the text's): the thumb is held and dragged;
          * above or below it, a screen back or on */
@@ -2973,7 +2973,9 @@ static void load_fonts(void)
     T.font_italic = sx_font_open(a, spec);
     if (!T.font_italic)
         T.font_italic = T.font;
-    sx_font_name(a, mono, name, sizeof name);
+    char sized[400];
+    sx_font_spec(a, mono, sized, sizeof sized);
+    sx_font_name(a, sized, name, sizeof name);
     T.pattern = FcNameParse((const FcChar8 *) name);
     XGlyphInfo g;
     XftTextExtentsUtf8(a->dpy, T.font, (const FcChar8 *) "M", 1, &g);
@@ -3255,15 +3257,14 @@ int main(int argc, char **argv)
         sx_use_argb(a);                 /* the window can be see-through (its opacity) */
     load_fonts();
     FONTS_SEEN = a->fonts_serial;
-    T.pad = sx_px(a, 4);
+    T.pad = sx_pt(a, 3);
     T.sb_max = sx_setting_int("term", "scrollback", 5000, 1000, 50000);   /* a window keeps its size */
     T.sb = calloc((size_t) T.sb_max, sizeof *T.sb);
     T.focused = 1;
 
     int cols = 100, rows = 30;
-    double s = a->scale;
-    T.win = sx_window_new(a, _("slynxterm"), (int) ((cols * T.cw + 2 * T.pad) / s), (int) ((rows * T.ch + 2 * T.pad) / s),
-                          (int) ((20 * T.cw) / s), (int) ((5 * T.ch) / s), paint, NULL, NULL);
+    T.win = sx_window_new(a, _("slynxterm"), sx_to_pt(a, cols * T.cw + 2 * T.pad), sx_to_pt(a, rows * T.ch + 2 * T.pad),
+                          sx_to_pt(a, 20 * T.cw), sx_to_pt(a, 5 * T.ch), paint, NULL, NULL);
     sx_window_main(T.win);
     set_hints();
     a->on_theme = on_theme;

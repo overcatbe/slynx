@@ -618,7 +618,7 @@ static void build(SysForm *f)
     P.cake = sx_cake_new(win);
     sx_widget_on_change(P.cake, on_cake, NULL);
     sx_cake_on_hover(P.cake, on_hover, NULL);
-    form_fill_down(f, P.cake, 300);
+    form_fill_down(f, P.cake, 225);
     static const char *const WARN[] = { "80", "90", "95", "0" };
     static const char *const WARN_NAMES[] = { N_("80 % full"), N_("90 % full"), N_("95 % full"), N_("never") };
     form_setting_dropdown(f, N_("Warn when a disk is"), "disks", "warn", WARN, WARN_NAMES, 4, "90");
@@ -629,7 +629,7 @@ static void build(SysForm *f)
     sx_widget_on_change(P.list, on_row, NULL);
     sx_list_on_activate(P.list, on_row_open, NULL);
     sx_list_on_action(P.list, on_row_icon, NULL);
-    form_fill(f, P.list, 300, 0);
+    form_fill(f, P.list, 225, 0);
     form_tip(f, _("Last access"));
     form_on_free(f, gone, NULL);
 }

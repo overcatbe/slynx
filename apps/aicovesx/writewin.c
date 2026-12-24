@@ -50,7 +50,7 @@ static struct {
     int nlabels;
 } W;
 
-static int pad(void) { return sx_px(W.app, W.app->theme.padding > 0 ? W.app->theme.padding : 8); }
+static int pad(void) { return sx_space(W.app, SX_TO_LABEL); }
 static WrProject *project(void) { return W.cur >= 0 && W.cur < W.np ? &W.pr[W.cur] : NULL; }
 
 /* ---- changes waiting: the editor holds the chapter with each change's new text right after its
@@ -735,10 +735,10 @@ static char *label_of(const WrProject *p, int i, const char *text, int remembere
         if (!line)
             return strdup("");
         XftFont *f = W.app->font;
-        int over = sx_text_width(W.app, f, line) - sx_px(W.app, 300 - 2 * 14), tw = sx_text_width(W.app, f, title);
+        int over = sx_text_width(W.app, f, line) - sx_pt(W.app, 225 - 2 * 10.5), tw = sx_text_width(W.app, f, title);
         if (over <= 0)
             break;
-        sx_text_fit(W.app, f, title, tw - over > sx_px(W.app, 60) ? tw - over : sx_px(W.app, 60), fit, sizeof fit);
+        sx_text_fit(W.app, f, title, tw - over > sx_pt(W.app, 45) ? tw - over : sx_pt(W.app, 45), fit, sizeof fit);
     }
     return line;
 }
@@ -1204,7 +1204,7 @@ static void export_window(void)
     }
     char title[400];
     snprintf(title, sizeof title, _("Export \"%s\""), p->title);
-    X.d = sys_dialog_new(title, NULL, 520, 300, export_gone, NULL);
+    X.d = sys_dialog_new(title, NULL, 390, 225, export_gone, NULL);
     if (!X.d)
         return;
     SysForm *f = sys_dialog_form(X.d);
@@ -1554,9 +1554,9 @@ static void import_layout(SxWindow *w, void *d)
     sx_widget_size(I.file_btn, &bw, &bh);
     sx_widget_place(I.file_btn, x, y, bw, ch);
     x += bw + 3 * p;
-    sx_widget_place(I.how, x, y, sx_px(W.app, 240), ch);
-    x += sx_px(W.app, 240) + p;
-    sx_widget_place(I.start, x, y, sx_px(W.app, 180), ch);
+    sx_widget_place(I.how, x, y, sx_pt(W.app, 180), ch);
+    x += sx_pt(W.app, 180) + p;
+    sx_widget_place(I.start, x, y, sx_pt(W.app, 135), ch);
     y += ch + p;
     int bottom = w->h - p - ch, into = bottom - p - ch, sum_h = sx_font_height(W.app->font) + p;
     int lw = (w->w - 3 * p) * 2 / 3, rw = w->w - 3 * p - lw;
@@ -1567,11 +1567,11 @@ static void import_layout(SxWindow *w, void *d)
     sx_widget_size(I.new_radio, &rbw, &rbh);
     sx_widget_place(I.new_radio, rx, into, rbw, ch);
     rx += rbw + p;
-    sx_widget_place(I.name, rx, into, sx_px(W.app, 300), ch);
-    rx += sx_px(W.app, 300) + 3 * p;
+    sx_widget_place(I.name, rx, into, sx_pt(W.app, 225), ch);
+    rx += sx_pt(W.app, 225) + 3 * p;
     sx_widget_size(I.here_radio, &rbw, &rbh);
     sx_widget_place(I.here_radio, rx, into, w->w - p - rx, ch);
-    int okw = sx_px(W.app, 100);
+    int okw = sx_pt(W.app, 75);
     sx_widget_place(I.ok, w->w - p - okw, bottom, okw, ch);
     sx_widget_place(I.cancel, w->w - 2 * p - 2 * okw, bottom, okw, ch);
 }
@@ -1605,7 +1605,7 @@ static void import_window(void)
         return;
     }
     memset(&I, 0, sizeof I);
-    I.win = sx_window_new(W.app, _("Import"), 980, 720, 600, 400, import_paint, import_layout, NULL);
+    I.win = sx_window_new(W.app, _("Import"), 735, 540, 450, 300, import_paint, import_layout, NULL);
     I.win->on_destroy = import_gone;
     I.win->on_key = sx_esc_closes;
     I.file_btn = sx_button_new(I.win, _("From file…"), SX_BUTTON_NORMAL);
@@ -1652,8 +1652,8 @@ static void layout(SxWindow *w, void *d)
     if (!W.status || !W.talk_btn)       /* not all made yet */
         return;
     int p = pad(), ch = sx_control_height(W.app), bw, bh, x = p, y = p;
-    sx_widget_place(W.projects, x, y, sx_px(W.app, 320), ch);
-    x += sx_px(W.app, 320) + p;
+    sx_widget_place(W.projects, x, y, sx_pt(W.app, 240), ch);
+    x += sx_pt(W.app, 240) + p;
     sx_widget_size(W.menu_btn, &bw, &bh);
     sx_widget_place(W.menu_btn, x, y, bw, ch);
     x += bw + p;
@@ -1665,7 +1665,7 @@ static void layout(SxWindow *w, void *d)
     sx_widget_size(W.talk_btn, &bw, &bh);
     sx_widget_place(W.talk_btn, w->w - p - bw, y, bw, ch);
     y += ch + p;
-    int sh = sx_font_height(W.app->font_small) + p, lw = sx_px(W.app, 300);
+    int sh = sx_font_height(W.app->font_small) + p, lw = sx_pt(W.app, 225);
     int body = w->h - y - p - sh;
     /* left: the chapters, their buttons under them */
     SxWidget *btns[] = { W.new_ch, W.del_ch, W.up, W.down, W.done };
@@ -1680,7 +1680,7 @@ static void layout(SxWindow *w, void *d)
     sx_widget_place(btns[4], bx + 2 * (third + p), by + ch + p, lw - 2 * (third + p), ch);
     sx_widget_place(W.cast, bx, by + 2 * (ch + p), lw, ch);
     /* middle: the chapter; right: the talk, when it's shown */
-    int tw = talk_shown() ? (w->w * 32 / 100 > sx_px(W.app, 360) ? w->w * 32 / 100 : sx_px(W.app, 360)) : 0;
+    int tw = talk_shown() ? (w->w * 32 / 100 > sx_pt(W.app, 270) ? w->w * 32 / 100 : sx_pt(W.app, 270)) : 0;
     int ew = w->w - 3 * p - lw - (tw ? tw + p : 0), ex = 2 * p + lw, ey = y, eh = body;
     if (W.s_lbl && W.s_lbl->visible) {  /* changes waiting: what this one is, its buttons (in rows) */
         int lh2 = sx_font_height(W.app->font_small) + p / 2;
@@ -1872,11 +1872,9 @@ void writing_window(SxApp *app)
     memset(&W, 0, sizeof W);
     W.app = app;
     W.cur = -1;
-    /* as big as slynxsys opens: 70 % of the screen's width, 60 % of its height */
-    int mx, my, mw, mh;                     /* the monitor it opens on, not all of them */
-    sx_pointer_monitor(app, &mx, &my, &mw, &mh);
-    int k = sx_px(app, 1000), ww = mw * 70 / 100 * 1000 / k, wh = mh * 60 / 100 * 1000 / k;
-    W.win = sx_window_new(app, _("Writing"), ww > 900 ? ww : 900, wh > 520 ? wh : 520, 700, 420, paint, layout, NULL);
+    double ww, wh;                             /* as big as slynxsys opens */
+    sx_big_window(app, &ww, &wh);
+    W.win = sx_window_new(app, _("Writing"), ww, wh, 525, 315, paint, layout, NULL);
     W.win->on_key = on_key;
     W.win->on_close = closing;
     W.win->on_destroy = destroyed;

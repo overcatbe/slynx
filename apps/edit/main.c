@@ -114,7 +114,7 @@ static struct {
     SxWidget *side, *tabs, *status, *bar_entry, *bar_label;
     SxSuggest *bar_paths;           /* paths under the bar, only for Save as */
     SxWidget *grip;                 /* between the left side and the files: dragged, the side's width */
-    int side_w, side_shut;          /* its width (px at scale 1) and whether it's shut (Ctrl+B) */
+    int side_w, side_shut;          /* its width (1 = SX_STORED pt) and whether it's shut (Ctrl+B) */
     int side_from;                  /* the width when a drag began (px on the screen) */
     int side_was;                   /* side_w then: shut by a drag, it opens again at that */
     int side_x;                     /* where the line between the side and the files is (paint) */
@@ -219,9 +219,9 @@ static void settings_saved(SxApp *a, const char *prog, void *d)
 }
 
 /* ---- what was open ---- */
-#define SIDE_W 260                      /* the left side's width at first, px at scale 1 */
-#define SIDE_MIN 160                    /* open, never narrower */
-#define SIDE_SHUT 100                   /* dragged narrower than this, it shuts */
+#define SIDE_W 260                      /* the left side's width at first, 1 = SX_STORED pt */
+#define SIDE_MIN 120                    /* open, never narrower */
+#define SIDE_SHUT 75                   /* dragged narrower than this, it shuts */
 
 static void state_path(char *out, size_t n)
 {
@@ -1435,21 +1435,21 @@ static void side_drag(SxWidget *w, int moved, int phase, void *d)
     (void) w; (void) d;
     SxApp *a = E.app;
     if (phase == SX_GRIP_START) {
-        E.side_from = E.side_shut ? 0 : sx_px(a, E.side_w);
+        E.side_from = E.side_shut ? 0 : sx_pt(a, E.side_w * SX_STORED);
         E.side_was = E.side_w;
         return;
     }
-    int px = E.side_from + moved, most = E.win->w - sx_px(a, 300);
-    if (px < sx_px(a, SIDE_SHUT)) {     /* nearly shut: shut, and it opens again as wide as before */
+    int px = E.side_from + moved, most = E.win->w - sx_pt(a, 225);
+    if (px < sx_pt(a, SIDE_SHUT)) {     /* nearly shut: shut, and it opens again as wide as before */
         E.side_shut = 1;
         E.side_w = E.side_was;
     } else {
         E.side_shut = 0;
         if (px > most)
             px = most;
-        if (px < sx_px(a, SIDE_MIN))
-            px = sx_px(a, SIDE_MIN);
-        E.side_w = (int) (px / a->scale + 0.5);
+        if (px < sx_pt(a, SIDE_MIN))
+            px = sx_pt(a, SIDE_MIN);
+        E.side_w = (int) (sx_to_pt(a, px) / SX_STORED + 0.5);
     }
     if (phase == SX_GRIP_DONE) {
         side_after();
@@ -2787,13 +2787,13 @@ static void layout(SxWindow *w, void *d)
 {
     (void) d;
     SxApp *a = w->app;
-    int pad = sx_px(a, 8), ch = sx_control_height(a), sw, sh;
+    int pad = sx_pt(a, 6), ch = sx_control_height(a), sw, sh;
     /* the left side: as wide as you dragged it (never so wide the files get less than 300 px);
      * shut, its parts lie out of sight and only the grip is left, at the window's edge */
-    int side = sx_px(a, E.side_w), most = w->w - sx_px(a, 300), gw = sx_px(a, 8);
+    int side = sx_pt(a, E.side_w * SX_STORED), most = w->w - sx_pt(a, 225), gw = sx_pt(a, 6);
     if (side > most)
-        side = most > sx_px(a, SIDE_MIN) ? most : sx_px(a, SIDE_MIN);
-    int lx = E.side_shut ? -side - sx_px(a, 2000) : 0;
+        side = most > sx_pt(a, SIDE_MIN) ? most : sx_pt(a, SIDE_MIN);
+    int lx = E.side_shut ? -side - sx_pt(a, 1500) : 0;
     int edge = E.side_shut ? 0 : side;
     int mw, mh, top;                    /* the menu bar on top, across: everything else under it */
     sx_widget_size(E.menubar, &mw, &mh);
@@ -2870,16 +2870,16 @@ static void layout(SxWindow *w, void *d)
         int right_bar = right - 2 * pad - ch;
         (void) xw, (void) xh;
         sx_widget_place(E.bar_label, x + pad, bottom + (ch - lh2) / 2, lw, lh2);
-        int ew = E.bar == 3 ? sx_px(a, 640) : sx_px(a, 300);
+        int ew = E.bar == 3 ? sx_pt(a, 480) : sx_pt(a, 225);
         int rw = 0, rh = 0, rb = 0, ab = 0, bh2;
         if (E.bar == 4) {                   /* both fields share what the labels and buttons leave */
             sx_widget_size(E.rep_label, &rw, &rh);
             sx_widget_size(E.b_rep, &rb, &bh2);
             sx_widget_size(E.b_all, &ab, &bh2);
             int room = (right_bar - x) - lw - rw - rb - ab - 7 * pad;
-            ew = room / 2 < sx_px(a, 300) ? room / 2 : sx_px(a, 300);
-            if (ew < sx_px(a, 80))
-                ew = sx_px(a, 80);
+            ew = room / 2 < sx_pt(a, 225) ? room / 2 : sx_pt(a, 225);
+            if (ew < sx_pt(a, 60))
+                ew = sx_pt(a, 60);
         }
         if (x + 2 * pad + lw + ew > right_bar - pad)    /* save as: never past the window (nor the ×) */
             ew = right_bar - pad - x - 2 * pad - lw;
@@ -2945,7 +2945,7 @@ static void paint(SxWindow *w, SxCanvas *c, void *d)
     sx_fill(c, &t->border, 0, E.top - 1, w->w, 1);     /* under the menu bar */
     sx_fill(c, &t->border, E.side_x, E.top, 1, w->h - E.top);   /* between the side (and its grip) and the files */
     if (E.split)                        /* between the two halves */
-        sx_fill(c, &t->border, E.split_x - 1, E.split_y, 2, E.split_h);
+        sx_fill(c, &t->border, E.split_x - 1, E.split_y, sx_line_px(w->app, 2), E.split_h);
 }
 
 /* Reopen: what was open last time; the empty new document goes if nothing was written in it */
@@ -3515,7 +3515,7 @@ int main(int argc, char **argv)
         E.side_shut = 1;                    /* all the room for the two (Ctrl+B: the folder) */
     read_settings();
     a->on_settings = settings_saved;
-    E.win = sx_window_new(a, _("slynxedit"), 1200, 800, 600, 400, paint, NULL, NULL);
+    E.win = sx_window_new(a, _("slynxedit"), 900, 600, 450, 300, paint, NULL, NULL);
     sx_window_main(E.win);
     E.win->on_key = on_key;
     E.win->on_close = on_close;

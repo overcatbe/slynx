@@ -1151,7 +1151,7 @@ static void layout(SxWindow *w, void *d)
     (void) d;
     if (!H.list)
         return;
-    int p = sx_px(w->app, w->app->theme.padding > 0 ? w->app->theme.padding : 8), ew, eh;
+    int p = sx_space(w->app, SX_TO_LABEL), ew, eh;
     sx_widget_place(H.list, p, p, w->w - 2 * p, w->h - 2 * p);
     sx_widget_size(H.empty, &ew, &eh);
     sx_widget_place(H.empty, p, p, w->w - 2 * p, eh);
@@ -1200,7 +1200,7 @@ void history_window(SxApp *app, const Persona *p, void (*chosen)(const char *id,
     /* TRANSLATORS: the window with a persona's saved chats; its name */
     snprintf(title, sizeof title, _("Chats with %s"), p->name);
     H.list = NULL;
-    H.win = sx_window_new(app, title, 760, 600, 300, 240, paint, layout, NULL);
+    H.win = sx_window_new(app, title, 570, 450, 225, 180, paint, layout, NULL);
     H.win->on_key = sx_esc_closes;
     H.win->on_destroy = destroyed;
     static const char *const NONE[] = { "" };

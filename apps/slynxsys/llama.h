@@ -9,9 +9,11 @@
 
 #define LLAMA_PORT 8080             /* where chat programs find it: 127.0.0.1 only */
 
+#define LLAMA_OPTIONS 4096                  /* a model's options line, with its end: read, shown, saved and started alike */
+
 typedef struct {
     char id[96];                    /* its file's name without .txt */
-    char name[128], desc[300], model[300], eyes[300], host[64], layers[32], options[1200];
+    char name[128], desc[300], model[300], eyes[300], host[64], layers[32], options[LLAMA_OPTIONS];
     int present;                    /* its model file is there */
 } Launcher;
 

@@ -21,6 +21,9 @@ key: Backspace, Alt+↑ | one level up
 key: Enter, double click | open
 key: Typing | jump to a name
 key: Ctrl+A, Esc | select all, none
+key: Space, Insert | mark, one down; these marks stay while moving in the column. Commands act on what is marked, not on the current file
+key: +, - | mark, unmark by name: *.jpg, or a part of the name
+key: * | turn the marks round
 key: Ctrl+C, Ctrl+X, Ctrl+V | copy, cut, paste
 key: Ctrl+Shift+V | paste as link
 key: Delete | move to the trash
@@ -104,8 +107,8 @@ Permissions as ticks or as a number (755), for several items at once. Everything
 
 set: Hidden files at start | on, off | off
 set: Folders above files | on, off | on
-set: Column width | 120 to 600 px | 230
-set: Preview at least | 150 to 900 px | 280
+set: Column width | 90 to 450 pt | 173
+set: Preview at least | 112 to 675 pt | 210
 set: Clicks and drags | Classic: right click selects; Unleashed: right click & drag don't; Auto: Classic in touch mode, else Unleashed | Auto
 set: Restart prompt after updates | on, off | on
 set: Folders show | Gallery, Details | Gallery

@@ -38,6 +38,7 @@ typedef struct {
     const char *const *values;
     const char *const *names;       /* B_STEPS */
     int n, min, max;
+    int pt;                         /* B_NUMBER: a length in pt, halves too ("4.5pt") */
     char prog[32];                  /* a program's own setting ("miller"); "": the theme */
     char dflt[64];                  /* its value when the file doesn't say */
 } Bind;
@@ -159,10 +160,14 @@ static void on_number(SxWidget *w, void *data)
 {
     Bind *b = data;
     int v = atoi(sx_entry_get(w));
-    if (!*sx_entry_get(w) || v < b->min || v > b->max)
+    double d = atof(sx_entry_get(w));
+    if (!*sx_entry_get(w) || v < b->min || d > b->max)
         return;                             /* not a number in range yet: wait for more */
     char t[16];
-    snprintf(t, sizeof t, "%d", v);
+    if (b->pt)
+        snprintf(t, sizeof t, "%gpt", d);
+    else
+        snprintf(t, sizeof t, "%d", v);
     const char *now = value_of(b);
     if (now && !strcmp(now, t))
         return;
@@ -190,6 +195,17 @@ SxWidget *form_theme_number_field(SysForm *f, const char *var, int min, int max)
     sx_entry_live(b->entry, 1);
     sx_widget_on_change(b->entry, on_number, b);
     return b->entry;
+}
+
+SxWidget *form_theme_pt_field(SysForm *f, const char *var, int min, int max)
+{
+    SxWidget *w = form_theme_number_field(f, var, min, max);
+    if (w) {
+        BINDS[N_BINDS - 1].pt = 1;
+        sx_entry_chars(w, 4);
+        sx_entry_step(w, 0.5);
+    }
+    return w;
 }
 
 void form_theme_number(SysForm *f, const char *label, const char *var, int min, int max, const char *unit)
@@ -437,6 +453,13 @@ void form_theme_refresh(SysForm *f)
             show_hint(b);
             break;
         case B_NUMBER:
+            if (b->pt) {
+                char t[16];         /* to the half, whatever unit the theme has */
+                snprintf(t, sizeof t, "%g", (int) (sx_theme_pt(b->var) * 2 + 0.5) / 2.0);
+                sx_entry_set(b->entry, t);
+                break;
+            }                               /* else as a text */
+            /* fall through */
         case B_TEXT:
             sx_entry_set(b->entry, v ? v : "");
             break;

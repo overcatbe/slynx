@@ -117,7 +117,7 @@ static void walk(int out, const char *root, const char *needle, int hidden)
 /* ---- the results list ---- */
 static int row_h(SxApp *a)
 {
-    return sx_font_height(a->font) + 2 * sx_px(a, a->theme.spacing);
+    return sx_font_height(a->font) + 2 * sx_space(a, SX_ROW);
 }
 
 static int rows_fit(Res *r)
@@ -143,7 +143,7 @@ static void res_paint(SxWidget *w, SxCanvas *cv)
     SxTheme *t = &a->theme;
     sx_fill(cv, &t->sidebar, w->x, w->y, w->w, w->h);
     sx_fill(cv, &t->border, w->x + w->w - 1, w->y, 1, w->h);
-    int rh = row_h(a), pad = sx_px(a, 10), focus = w->focus;
+    int rh = row_h(a), pad = sx_pt(a, 7.5), focus = w->focus;
     XftColor quiet;
     sx_color_mix(a, &t->sidebar, &t->accent, 22, &quiet);
     sx_canvas_clip(cv, w->x, w->y, w->w - 1, w->h);
@@ -484,7 +484,7 @@ void search_close(void)
 int search_place_bar(int x, int y, int w)
 {
     SxApp *a = S.app;
-    int gap = sx_px(a, 8), ew, eh, bw, bh, sw, sh, iw, ih;
+    int gap = sx_pt(a, 6), ew, eh, bw, bh, sw, sh, iw, ih;
     sx_widget_size(S.entry, &ew, &eh);
     sx_widget_size(S.close, &bw, &bh);
     sx_widget_size(S.stop, &sw, &sh);
@@ -497,7 +497,7 @@ int search_place_bar(int x, int y, int w)
         sx_widget_place(S.stop, right - sw, y + (h - sh) / 2, sw, sh);
         right -= sw + gap;
     }
-    int entry_w = w / 2 > sx_px(a, 280) ? w / 2 : sx_px(a, 280);
+    int entry_w = w / 2 > sx_pt(a, 210) ? w / 2 : sx_pt(a, 210);
     if (entry_w > right - x - gap)
         entry_w = right - x - gap;
     sx_widget_place(S.entry, x, y, entry_w, h);

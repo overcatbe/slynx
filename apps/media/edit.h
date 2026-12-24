@@ -256,7 +256,7 @@ int text_file(const Clip *c, double k, char *path, size_t n, int *w, int *h);
 void edit_init(SxApp *app, SxWindow *win);
 void edit_show(int on);                 /* the tab chosen or left */
 void edit_layout(int x, int y, int w, int h);
-#define SIDE_W 240                      /* the recordings' width (px at scale 1), as it comes */
+#define SIDE_W 240                      /* the recordings' width (1 = SX_STORED pt), as it comes */
 #define PV_PART 450                     /* the preview's height, in thousandths of the tab's */
 void edit_sizes(int *side, int *part);  /* both now, as dragged */
 void edit_set_sizes(int side, int part);

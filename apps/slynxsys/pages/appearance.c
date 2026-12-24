@@ -918,7 +918,7 @@ static int AUTHOR_TOUCHED, ABOUT_TOUCHED;
 static void on_set(SysForm *f, const char *var)
 {
     SxApp *a = form_window(f)->app;
-    if (!strcmp(var, "scale") && TAB == TAB_SCREEN)
+    if ((!strcmp(var, "scale") || !strcmp(var, "other-scale")) && TAB == TAB_SCREEN)
         form_show_apply(f, 1);          /* the scale changed: Apply / Revert on the Screen tab too */
     if (!strcmp(var, "theme-author") || !strcmp(var, "theme-about")) {
         int about = var[6] == 'a' && var[7] == 'b';
@@ -2495,12 +2495,12 @@ static void build(SysForm *f)
     {                                   /* two by two: Corners  Borders / Padding  Spacing */
         static const char *const NAMES[] = { N_("Corners"), N_("Borders"), N_("Padding"), N_("Spacing") },
                                  *const VARS[] = { "radius", "border-width", "padding", "spacing" };
-        static const int MAX[] = { 24, 4, 32, 24 };   /* corners: up to 24, where they really show */
+        static const int MAX[] = { 24, 4, 24, 18 };   /* corners: up to 24, where they really show */
         SxWidget *grid[12];
         for (int i = 0; i < 4; i++) {
             grid[3 * i] = sx_label_new(win, _(NAMES[i]), SX_LABEL_NORMAL);
-            grid[3 * i + 1] = form_theme_number_field(f, VARS[i], 0, MAX[i]);
-            grid[3 * i + 2] = sx_label_new(win, _("px"), SX_LABEL_DIM);
+            grid[3 * i + 1] = i < 2 ? form_theme_number_field(f, VARS[i], 0, MAX[i]) : form_theme_pt_field(f, VARS[i], 0, MAX[i]);
+            grid[3 * i + 2] = sx_label_new(win, i < 2 ? _("px") : "pt", SX_LABEL_DIM);     /* lines px, gaps as the fonts */
         }
         form_line_left(f, grid, 12);
         form_per_line(f, 6);
@@ -2579,7 +2579,7 @@ static void build(SysForm *f)
     static const char *const SUB[] = { "none", "rgb", "bgr", "vrgb", "vbgr" },
                              *const SUB_NAMES[] = { N_("None"), N_("RGB"), N_("BGR"), N_("Vertical RGB"), N_("Vertical BGR") };
     form_theme_choice(f, N_("Subpixel order"), "font-subpixel", SUB, SUB_NAMES, 5);
-    form_text(f, N_("pt scales, px stays exact (bitmap fonts)"));
+    form_theme_check(f, NULL, N_("px without the scale (bitmap fonts)"), "font-px-exact");
 
     /* the screen */
     form_column(f, 0);
@@ -2634,10 +2634,10 @@ static void build(SysForm *f)
         static const char *langs[36], *names[36];
         int n = 0;
         langs[n] = "auto", names[n++] = N_("As the locale (else English)");
-        langs[n] = "en", names[n++] = "English";
+        langs[n] = "en_GB", names[n++] = "English (UK)";
         int nf = sx_languages(found, 32);
         for (int i = 0; i < nf && n < 36; i++)
-            if (strcmp(found[i], "en")) {
+            if (strcmp(found[i], "en") && strcmp(found[i], "en_GB")) {
                 langs[n] = found[i];
                 names[n++] = language_name(found[i]);
             }
@@ -2665,6 +2665,9 @@ static void build(SysForm *f)
 static void load(SysForm *f)
 {
     effects_note(f, 0);                 /* the saved theme again (opened, reverted, left, saved) */
+    const char *old_lang = sx_setting_get("language", "lang");
+    if (old_lang && !strcmp(old_lang, "en"))
+        sx_setting_put("language", "lang", "en_GB");
     form_theme_load(f);
     show_mode(f);
     work_out(f, 0);                 /* the three colours shown; the theme stays as saved */

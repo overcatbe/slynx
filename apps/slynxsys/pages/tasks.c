@@ -524,7 +524,7 @@ static void build(SysForm *f)
     sx_list_keep_place(P.list, 1);      /* refreshed every 2 s: it never scrolls by itself */
     sx_widget_on_change(P.list, on_pick, NULL);
     sx_list_on_action(P.list, on_action, NULL);
-    form_fill_down(f, P.list, 240);    /* down to the window's bottom, however few rows (the details and
+    form_fill_down(f, P.list, 180);    /* down to the window's bottom, however few rows (the details and
                                          * the words below it keep their room) */
     P.details = sx_para_new(win, "", SX_LABEL_DIM);
     form_wide(f, P.details);

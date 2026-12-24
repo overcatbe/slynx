@@ -16,7 +16,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-enum { G_BAT = 1, G_NOBAT, G_RATE, G_LIGHT, G_ACPID, G_LID };
+enum { G_BAT = 1, G_NOBAT, G_RATE, G_LIGHT, G_ACPID, G_LID, G_HEALTH, G_DIM_BAT };
 
 /* minutes to choose from */
 static const int MINUTES[] = { 0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180 };
@@ -30,7 +30,7 @@ static const int LIMIT[] = { 0, 100, 90, 80, 70, 60 };
 static struct {
     SysForm *form;
     PowerConf c;
-    SxWidget *charge, *energy, *rate, *limit, *light;
+    SxWidget *charge, *energy, *health, *rate, *limit, *light;
     SxWidget *saver[2], *dim[2], *off[2], *lock[2], *sleep[2], *lid[2];
     int lid_here;                       /* a lid to close (lid_present) */
     SxWidget *dim_to, *button, *warn, *low, *lock_sleep, *limit_dd, *boot, *login_light;
@@ -140,7 +140,10 @@ static void show_battery(void)
     form_show_group(P.form, G_BAT, has);       /* a laptop: the battery, "On battery", its warnings */
     form_show_group(P.form, G_NOBAT, !has);    /* a desktop: one set of times, without a battery */
     form_show_group(P.form, G_LID, P.lid_here);
+    int now, max;
+    form_show_group(P.form, G_DIM_BAT, has && backlight_get(&now, &max));
     if (!has) {
+        form_show_group(P.form, G_HEALTH, 0);
         form_show_group(P.form, G_RATE, 0);    /* its "Now" line is the battery's too */
         return;
     }
@@ -148,12 +151,13 @@ static void show_battery(void)
     snprintf(s, sizeof s, "%d %%  ·  %s", b.percent,
              b.full ? _("full") : b.charging ? _("charging") : b.plugged ? _("plugged in, not charging") : _("on battery"));
     sx_label_set(P.charge, s);
-    if (b.design_wh > 0)
-        snprintf(s, sizeof s, _("%.1f of %.1f Wh  ·  health %d %% (of %.0f Wh new)"), b.now_wh, b.full_wh,
-                 (int) (100 * b.full_wh / b.design_wh + 0.5), b.design_wh);
-    else
-        snprintf(s, sizeof s, _("%.1f of %.1f Wh"), b.now_wh, b.full_wh);
+    snprintf(s, sizeof s, _("%.1f of %.1f Wh"), b.now_wh, b.full_wh);
     sx_label_set(P.energy, s);
+    form_show_group(P.form, G_HEALTH, b.design_wh > 0);
+    if (b.design_wh > 0) {
+        snprintf(s, sizeof s, _("%d %% (of %.0f Wh new)"), (int) (100 * b.full_wh / b.design_wh + 0.5), b.design_wh);
+        sx_label_set(P.health, s);
+    }
     int rate = b.watts > 0.1 && !b.full;
     form_show_group(P.form, G_RATE, rate);
     if (rate) {
@@ -311,7 +315,7 @@ static void load(SysForm *f)
     boot_show();
     int now, max;
     int has = backlight_get(&now, &max);
-    form_show_group(f, G_LIGHT, has);
+    form_show_group(f, G_LIGHT, has);   /* no backlight (a monitor on a desktop): no dimming either */
     if (has) {
         P.light_max = max;
         sx_slider_set(P.light, (int) ((long) now * 100 / max));
@@ -369,6 +373,9 @@ static void build(SysForm *f)
     form_row(f, N_("Charge"), P.charge);
     P.energy = sx_label_new(win, "", SX_LABEL_NORMAL);
     form_row(f, N_("Energy"), P.energy);
+    form_group(f, G_HEALTH);
+    P.health = sx_label_new(win, "", SX_LABEL_NORMAL);
+    form_row(f, N_("Health"), P.health);
     form_group(f, G_RATE);
     P.rate = sx_label_new(win, "", SX_LABEL_NORMAL);
     form_row(f, N_("Now"), P.rate);
@@ -393,6 +400,9 @@ static void build(SysForm *f)
                                            "70 %", "80 %", "90 %", "100 %" };
     P.login_light = dropdown(win, LIGHT_N, 12);
     form_row(f, N_("At login"), P.login_light);
+    static const char *const DIM_N[] = { "10 %", "20 %", "30 %", "50 %", "70 %" };
+    P.dim_to = dropdown(win, DIM_N, 5);
+    form_row(f, N_("Dim to"), P.dim_to);
     form_slynx_only(f);                 /* (the brightness itself: everywhere) */
     form_group(f, 0);
 
@@ -412,7 +422,9 @@ static void build(SysForm *f)
         P.saver[k] = dropdown(win, P.min_names, N_MIN);     /* what it shows: Programs → slynxsaver */
         form_row(f, N_("Screensaver after"), P.saver[k]);
         P.dim[k] = dropdown(win, P.min_names, N_MIN);
+        form_group(f, k == 0 ? G_LIGHT : G_DIM_BAT);
         form_row(f, N_("Dim the screen after"), P.dim[k]);
+        form_group(f, k == 0 ? 0 : G_BAT);
         P.off[k] = dropdown(win, P.min_names, N_MIN);
         form_row(f, N_("Screen off after"), P.off[k]);
         P.lock[k] = dropdown(win, P.min_names, N_MIN);
@@ -427,11 +439,8 @@ static void build(SysForm *f)
     }
 
     form_column(f, 0);
-    form_heading(f, N_("More"));
+    form_heading(f, N_("Power button & sleep"));
     form_slynx_only(f);
-    static const char *const DIM_N[] = { "10 %", "20 %", "30 %", "50 %", "70 %" };
-    P.dim_to = dropdown(win, DIM_N, 5);
-    form_row(f, N_("Dimmed to"), P.dim_to);
     static const char *const BTN[] = { N_("ask what to do"), N_("sleep"), N_("shut down") };
     P.button = dropdown(win, BTN, 3);
     form_row(f, N_("Power button"), P.button);

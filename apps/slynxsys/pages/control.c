@@ -231,7 +231,7 @@ static void build(SysForm *f)
     K.tree = sx_tree_new(win);
     sx_widget_on_change(K.tree, on_tree, NULL);
     sx_tree_on_menu(K.tree, on_menu, NULL);
-    form_fill(f, K.tree, 400, 60);
+    form_fill(f, K.tree, 300, 45);
     form_column(f, 0);
     form_heading(f, N_("Programs"));
     K.search = sx_entry_new(win, "", _("Find a program…"));
@@ -242,7 +242,7 @@ static void build(SysForm *f)
     K.fold = sx_fold_new(win);
     sx_widget_on_change(K.fold, on_tick, NULL);
     sx_fold_on_drag(K.fold, on_drag, NULL);
-    form_fill(f, K.fold, 400, 0);
+    form_fill(f, K.fold, 300, 0);
 }
 
 static int apply(SysForm *f, char *msg, int len)

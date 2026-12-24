@@ -658,7 +658,7 @@ static void layout(SxWindow *w, void *data)
     if (!l->status || !l->f)
         return;
     SxApp *a = w->app;
-    int p = sx_px(a, a->theme.padding > 0 ? a->theme.padding : 8), ch = sx_control_height(a), bw = 0, bh, ew, eh;
+    int p = sx_space(a, SX_TO_LABEL), ch = sx_control_height(a), bw = 0, bh, ew, eh;
     int bottom = w->h - p - ch, right = w->w - p;
     int lw = (w->w - 3 * p) * 40 / 100, rx = 2 * p + lw, rw = w->w - p - rx;
     /* the bottom row: + New job, the status; Save and Revert on the right (Settings) */
@@ -692,7 +692,7 @@ static void layout(SxWindow *w, void *data)
     /* laid out on Runs too: that's where its rows (on its tab) are hidden */
     sx_scroll_area(l->scroll, rx, y, l->tab == TAB_SETTINGS ? rw : 0, l->tab == TAB_SETTINGS ? body : 0);
     form_grow_height(l->f, body);
-    form_layout(l->f, rx, rw - sx_px(a, 12));       /* its scroll bar beside it */
+    form_layout(l->f, rx, rw - sx_pt(a, 9));       /* its scroll bar beside it */
 }
 
 static void paint(SxWindow *w, SxCanvas *c, void *data)
@@ -787,7 +787,7 @@ static void build_form(List *l)
     l->task = sx_textbox_new(win, "", 10);
     sx_textbox_wrap(l->task, 1);
     sx_widget_on_change(l->task, edit_touched, l);
-    form_grow(f, l->task, 160);
+    form_grow(f, l->task, 120);
     l->save = sx_button_new(win, _("Save"), SX_BUTTON_ACCENT);
     sx_widget_on_change(l->save, save_clicked, l);
     l->revert = sx_button_new(win, _("Revert"), SX_BUTTON_NORMAL);
@@ -817,7 +817,7 @@ static void open_list(List *l, SxApp *app, int all, const Persona *p, void (*res
     else
         /* TRANSLATORS: the window with one persona's jobs; its name */
         snprintf(title, sizeof title, _("Jobs of %s"), p->name);
-    l->win = sx_window_new(app, title, 1490, 680, 640, 400, paint, layout, l);
+    l->win = sx_window_new(app, title, 1117.5, 510, 480, 300, paint, layout, l);
     l->win->on_key = on_key;
     l->win->on_close = on_close;
     l->win->on_destroy = destroyed;

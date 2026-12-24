@@ -74,7 +74,7 @@ static void say(const char *t)
 static void bar_paint(SxWidget *w, SxCanvas *c)
 {
     SxTheme *t = &S.a->theme;
-    int r = sx_px(S.a, t->radius);
+    int r = sx_line_px(S.a, t->radius);
     sx_rrect(c, &t->surface, w->x, w->y, w->w, w->h, r);
     int fw = (int) (w->w * (S.bar->part < 0 ? 0 : S.bar->part > 1 ? 1 : S.bar->part));
     if (fw > 0)
@@ -552,7 +552,7 @@ static void layout(SxWindow *w, void *d)
 {
     (void) d;
     SxApp *a = w->app;
-    int pad = sx_px(a, 12), ch = sx_control_height(a), lw = 0, bw, bh, y = pad;
+    int pad = sx_pt(a, 9), ch = sx_control_height(a), lw = 0, bw, bh, y = pad;
     SxWidget *labs[] = { S.lab_file, S.lab_to };
     for (int i = 0; i < 2; i++) {
         sx_widget_size(labs[i], &bw, &bh);
@@ -569,8 +569,8 @@ static void layout(SxWindow *w, void *d)
     sx_widget_place(S.lab_to, pad, y + (ch - bh) / 2, bw, bh);
     sx_widget_place(S.to, fx, y, fw, ch);
     y += ch + pad;
-    sx_widget_place(&S.bar->base, fx, y, fw, sx_px(a, 8));
-    y += sx_px(a, 8) + pad / 2;
+    sx_widget_place(&S.bar->base, fx, y, fw, sx_pt(a, 6));
+    y += sx_pt(a, 6) + pad / 2;
     int sh;
     sx_widget_size(S.status, &bw, &sh);
     sx_widget_place(S.status, fx, y, fw, sh);
@@ -611,8 +611,8 @@ int main(int argc, char **argv)
         if (*f)
             S.files[S.n_files++] = strdup(f);
     }
-    S.win = sx_window_new(S.a, _("Send by Bluetooth"), sx_px(S.a, 560), sx_px(S.a, 230), sx_px(S.a, 440),
-                          sx_px(S.a, 210), paint, NULL, NULL);
+    S.win = sx_window_new(S.a, _("Send by Bluetooth"), 420, 172.5, 330,
+                          157.5, paint, NULL, NULL);
     if (!S.win)
         return 1;
     sx_window_main(S.win);

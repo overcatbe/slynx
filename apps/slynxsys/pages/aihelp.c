@@ -353,7 +353,7 @@ static void build_kind(SysForm *f, const Kind *k)
     P.list = sx_list_new(win, NULL, 0, -1);
     sx_widget_on_change(P.list, on_pick, NULL);
     sx_list_on_action(P.list, on_action, NULL);
-    form_fill(f, P.list, 160, 20);      /* what each one is: its last column */
+    form_fill(f, P.list, 120, 15);      /* what each one is: its last column */
     form_group(f, 0);
 }
 

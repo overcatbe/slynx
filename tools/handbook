@@ -19,7 +19,7 @@ ROW = re.compile(r'(cmd|key|file|set): (.*)')
 LINK = re.compile(r'\[([^\]]+?) > (doc:|page:|https://)([^\]]*)\]')
 WIKI = {'start': 'Getting-started', 'ai': 'Getting-started-with-AI', 'files': 'Files', 'security': 'Security',
         'faq': 'FAQ', 'credits': 'Credits', 'themes': 'Themes', 'theme-file': 'Theme-file', 'icons': 'Icons',
-        'design': 'Design', 'millersx': 'millerSX', 'aicovesx': 'AIcoveSX'}
+        'design': 'Design', 'millersx': 'millerSX', 'aicovesx': 'AIcoveSX', 'aichatsx': 'AIchatSX'}
 NOTE = '<!-- made by tools/handbook from %s in the slynx repository: change it there -->\n\n'
 HEADS = {'cmd': ('Command', ''), 'key': ('Key', ''), 'file': ('File', ''), 'set': ('Setting', 'What it can be', 'Default')}
 

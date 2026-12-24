@@ -124,12 +124,12 @@ static void paint(Pick *k)
         sel_rect(k, &x, &y, &w, &h);
         XCopyArea(D, k->BRIGHT, k->BACK, k->G, x, y, (unsigned) w, (unsigned) h, x, y);
         XSetForeground(D, k->G, k->A->theme.accent.pixel);
-        XSetLineAttributes(D, k->G, (unsigned) (sx_px(k->A, 2) > 0 ? sx_px(k->A, 2) : 1), LineSolid, CapButt,
+        XSetLineAttributes(D, k->G, (unsigned) (sx_pt(k->A, 1.5) > 0 ? sx_pt(k->A, 1.5) : 1), LineSolid, CapButt,
                            JoinMiter);
         XDrawRectangle(D, k->BACK, k->G, x, y, (unsigned) (w > 1 ? w - 1 : 1), (unsigned) (h > 1 ? h - 1 : 1));
     } else if (k->HINT_W) {             /* what to do, at the top, until the drag begins */
         XCopyArea(D, k->HINT.pix, k->BACK, k->G, 0, 0, (unsigned) k->HINT_W, (unsigned) k->HINT_H,
-                  (k->SW - k->HINT_W) / 2, sx_px(k->A, 24));
+                  (k->SW - k->HINT_W) / 2, sx_pt(k->A, 18));
     }
     XCopyArea(D, k->BACK, k->WIN, k->G, 0, 0, (unsigned) k->SW, (unsigned) k->SH, 0, 0);
 }
@@ -139,7 +139,7 @@ static void make_hint(Pick *k, const char *s)
     if (!s || !*s)
         return;
     SxApp *A = k->A;
-    int pad = sx_px(A, 12);
+    int pad = sx_pt(A, 9);
     k->HINT_W = sx_text_width(A, A->font, s) + 2 * pad;
     k->HINT_H = sx_font_height(A->font) + 2 * pad;
     sx_canvas_resize(&k->HINT, A, A->root, k->HINT_W, k->HINT_H);

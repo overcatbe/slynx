@@ -300,15 +300,15 @@ static void on_cancel(SxWidget *w, void *data)
 static void layout(SxWindow *w, void *data)
 {
     (void) data;
-    int pad = sx_px(A, 18), ch = sx_control_height(A), gap = sx_px(A, 10), bw, bh, y = pad;
+    int pad = sx_pt(A, 13.5), ch = sx_control_height(A), gap = sx_pt(A, 7.5), bw, bh, y = pad;
     int th = sx_para_height(Q.text, w->w - 2 * pad);
     sx_widget_place(Q.text, pad, y, w->w - 2 * pad, th);
     y += th + gap;
-    sx_widget_place(Q.who, pad, y, w->w - 2 * pad, sx_font_height(A->font_small) + 2);
-    y += sx_font_height(A->font_small) + sx_px(A, 6);
+    sx_widget_place(Q.who, pad, y, w->w - 2 * pad, sx_font_height(A->font_small) + sx_pt(A, 1.5));
+    y += sx_font_height(A->font_small) + sx_pt(A, 4.5);
     sx_widget_place(Q.field, pad, y, w->w - 2 * pad, ch);
-    y += ch + sx_px(A, 6);
-    sx_widget_place(Q.error, pad, y, w->w - 2 * pad, sx_font_height(A->font_small) + 2);
+    y += ch + sx_pt(A, 4.5);
+    sx_widget_place(Q.error, pad, y, w->w - 2 * pad, sx_font_height(A->font_small) + sx_pt(A, 1.5));
     int by = w->h - pad - ch, gw, cw;
     sx_widget_size(Q.go, &gw, &bh);
     sx_widget_size(Q.cancel, &cw, &bh);
@@ -391,7 +391,7 @@ static void begin(DBusMessage *m)
     snprintf(Q.cookie, sizeof Q.cookie, "%s", cookie);
     snprintf(Q.user, sizeof Q.user, "%s", pw->pw_name);
 
-    Q.win = sx_window_new(A, uid == 0 ? _("Root password") : pw->pw_name, 460, 240, 400, 220, NULL, NULL, NULL);
+    Q.win = sx_window_new(A, uid == 0 ? _("Root password") : pw->pw_name, 345, 180, 300, 165, NULL, NULL, NULL);
     Q.text = sx_para_new(Q.win, *message ? message : action, SX_LABEL_NORMAL);
     char who[160] = "";                 /* root: the message says it already */
     if (uid != 0)

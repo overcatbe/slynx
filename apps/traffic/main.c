@@ -549,7 +549,7 @@ static void layout(SxWindow *w, void *d)
 {
     (void) d;
     SxApp *a = w->app;
-    int pad = sx_px(a, 16), gap = sx_px(a, 10), ch = sx_control_height(a), bw, bh, sw, sh;
+    int pad = sx_pt(a, 12), gap = sx_pt(a, 7.5), ch = sx_control_height(a), bw, bh, sw, sh;
     int x = pad, y = pad, inner = w->w - 2 * pad;
     sx_widget_size(T.stop, &bw, &bh);
     int bw2;
@@ -608,7 +608,7 @@ int main(int argc, char **argv)
     T.ev = calloc(MAX_EV, sizeof *T.ev);
     T.live = calloc(SHOW, sizeof *T.live);
     T.dest = calloc(MAX_DEST, sizeof *T.dest);
-    T.win = sx_window_new(a, _("slynxtraffic"), 1000, 680, 560, 360, paint, NULL, NULL);   /* layout once the widgets are there */
+    T.win = sx_window_new(a, _("slynxtraffic"), 750, 510, 420, 270, paint, NULL, NULL);   /* layout once the widgets are there */
     T.status = sx_label_new(T.win, "", SX_LABEL_NORMAL);
     sx_window_main(T.win);
     T.start = sx_button_new(T.win, _("Start"), SX_BUTTON_ACCENT);

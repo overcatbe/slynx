@@ -10,7 +10,7 @@
 /* how tall a control is: one line of text plus room above and below */
 int sx_control_height(SxApp *a)
 {
-    return sx_font_height(a->font) + 2 * sx_px(a, a->theme.spacing);
+    return sx_font_height(a->font) + 2 * sx_space(a, SX_ROW);
 }
 
 /* ---- label ------------------------------------------------------------------------------ */
@@ -146,8 +146,8 @@ typedef struct {
 static int icon_px(SxApp *a, const Button *b)
 {
     if (b->fill)                    /* a wide one (a cat): the button's height, less a little */
-        return sx_control_height(a) - 2 * sx_px(a, 3);
-    return sx_font_height(a->font) + sx_px(a, 2);
+        return sx_control_height(a) - 2 * sx_pt(a, 2.25);
+    return sx_font_height(a->font) + sx_pt(a, 1.5);
 }
 
 /* the icon, loaded again when the size or the theme (its colours) changed; NULL: none */
@@ -180,7 +180,7 @@ static void button_paint(SxWidget *w, SxCanvas *c)
                                                        : b->kind == SX_BUTTON_DANGER ? &t->fg : &t->fg;
     XftColor fill;
     sx_state_color(w, base, &fill);
-    int r = sx_px(a, t->radius), bw = b->kind == SX_BUTTON_NORMAL ? sx_px(a, t->border_width) : 0;
+    int r = sx_line_px(a, t->radius), bw = b->kind == SX_BUTTON_NORMAL ? sx_line_px(a, t->border_width) : 0;
     sx_rrect_border(c, &fill, &t->border, w->x, w->y, w->w, w->h, r, bw);
     sx_bevel(c, a, &fill, w->x + bw, w->y + bw, w->w - 2 * bw, w->h - 2 * bw, r > bw ? r - bw : 0,
              w->pressed);               /* 3D (theme "bevel"): raised; pressed: sunk */
@@ -204,9 +204,9 @@ static void button_size(SxWidget *w, int *width, int *height)
     Button *b = (Button *) w;
     *height = sx_control_height(a);
     if (button_icon(b))
-        *width = *height + sx_px(a, 6);        /* a little wider than tall, like the icons */
+        *width = *height + sx_pt(a, 4.5);        /* a little wider than tall, like the icons */
     else
-        *width = sx_text_width(a, a->font, b->text) + 2 * sx_px(a, a->theme.padding + 4);
+        *width = sx_text_width(a, a->font, b->text) + 2 * sx_space(a, SX_INSIDE);
 }
 
 static void button_motion(SxWidget *w, int x, int y)
@@ -332,16 +332,19 @@ typedef struct {
     int radio, group;               /* radio: 1 a radio button, 2 a toggle switch (a pill and its knob),
                                      * 3 an accordion's header (▸ closed, ▾ open), 4 the same as a
                                      * section's heading: the heading font, a line under it */
+    int pressed_with;
+    SxCallback on_menu;             /* sx_check_on_menu: a right click */
+    void *menu_data;
 } Check;
 
 static int box_w(SxApp *a, const Check *k)
 {
-    return k->radio == 2 ? sx_px(a, 32) : k->radio == 3 ? sx_px(a, 10) : k->radio == 4 ? sx_px(a, 12) : sx_px(a, 16);
+    return k->radio == 2 ? sx_pt(a, 24) : k->radio == 3 ? sx_pt(a, 7.5) : k->radio == 4 ? sx_pt(a, 9) : sx_pt(a, 12);
 }
 
 static int box_size(SxApp *a)
 {
-    return sx_px(a, 16);
+    return sx_pt(a, 12);
 }
 
 static void check_paint(SxWidget *w, SxCanvas *c)
@@ -352,7 +355,7 @@ static void check_paint(SxWidget *w, SxCanvas *c)
     int s = box_size(a), x = w->x, y = w->y + (w->h - s) / 2;
     XftColor fill;
     XftFont *font = k->radio == 4 ? a->font_heading : a->font;
-    int line = k->radio == 4 ? sx_px(a, 1) : 0;    /* a section's: its line at the bottom, the rest above it */
+    int line = k->radio == 4 ? sx_pt(a, 0.75) : 0;    /* a section's: its line at the bottom, the rest above it */
     if (k->radio == 4) {                /* its line: the accent, softened (a row's line is the border's) */
         XftColor lc;
         sx_color_mix(a, &t->bg, &t->accent, 45, &lc);
@@ -369,14 +372,14 @@ static void check_paint(SxWidget *w, SxCanvas *c)
         s = (int) z;
     } else if (k->radio == 2) {         /* the switch: a pill, the knob right when on */
         int pw = box_w(a, k), r = s / 2;
-        double knob = s / 2.0 - sx_px(a, 3), kx = k->on ? x + pw - s / 2.0 : x + s / 2.0;
+        double knob = s / 2.0 - sx_pt(a, 2.25), kx = k->on ? x + pw - s / 2.0 : x + s / 2.0;
         if (k->on) {
             sx_state_color(w, &t->accent, &fill);
             sx_rrect(c, &fill, x, y, pw, s, r);
             sx_circle(c, &t->accent_text, kx, y + s / 2.0, knob);
         } else {
             sx_state_color(w, &t->surface, &fill);
-            sx_rrect_border(c, &fill, &t->border, x, y, pw, s, r, sx_px(a, t->border_width));
+            sx_rrect_border(c, &fill, &t->border, x, y, pw, s, r, sx_line_px(a, t->border_width));
             sx_circle(c, &t->dim, kx, y + s / 2.0, knob);
         }
         s = pw;                         /* the text after the whole pill */
@@ -389,10 +392,10 @@ static void check_paint(SxWidget *w, SxCanvas *c)
         } else {
             sx_state_color(w, &t->surface, &fill);
             sx_circle(c, &t->border, cx, cy, s / 2.0);
-            sx_circle(c, &fill, cx, cy, s / 2.0 - sx_px(a, t->border_width));
+            sx_circle(c, &fill, cx, cy, s / 2.0 - sx_line_px(a, t->border_width));
         }
     } else {
-        int r = sx_px(a, t->radius);
+        int r = sx_line_px(a, t->radius);
         if (k->on) {
             sx_state_color(w, &t->accent, &fill);
             sx_rrect(c, &fill, x, y, s, s, r);
@@ -402,13 +405,13 @@ static void check_paint(SxWidget *w, SxCanvas *c)
             sx_line(c, &t->accent_text, x + s * 0.40, y + s * 0.72, x + s * 0.78, y + s * 0.30, lw);
         } else {
             sx_state_color(w, &t->surface, &fill);
-            sx_rrect_border(c, &fill, &t->border, x, y, s, s, r, sx_px(a, t->border_width));
-            int cb = sx_px(a, t->border_width);
+            sx_rrect_border(c, &fill, &t->border, x, y, s, s, r, sx_line_px(a, t->border_width));
+            int cb = sx_line_px(a, t->border_width);
             sx_bevel(c, a, &fill, x + cb, y + cb, s - 2 * cb, s - 2 * cb, r > cb ? r - cb : 0, 1);   /* sunk */
         }
     }
     /* one line, never wrapped: what doesn't fit the room it was given ends in "…" (a narrow column must not have it drawn over its neighbour) */
-    int tx = x + s + sx_px(a, t->spacing);
+    int tx = x + s + sx_space(a, SX_TO_LABEL);
     char fit[512];
     sx_text_fit(a, font, k->text, w->x + w->w - tx, fit, sizeof fit);
     sx_text(c, font, w->disabled ? &t->disabled : &t->fg, tx,
@@ -421,8 +424,8 @@ static void check_size(SxWidget *w, int *width, int *height)
     SxApp *a = w->win->app;
     const Check *k = (Check *) w;
     XftFont *font = k->radio == 4 ? a->font_heading : a->font;
-    *width = box_w(a, k) + sx_px(a, a->theme.spacing) + sx_text_width(a, font, k->text);
-    *height = k->radio == 4 ? sx_font_height(font) + 2 * sx_px(a, a->theme.padding) + sx_px(a, 1)
+    *width = box_w(a, k) + sx_space(a, SX_TO_LABEL) + sx_text_width(a, font, k->text);
+    *height = k->radio == 4 ? sx_font_height(font) + 2 * sx_space(a, SX_TO_LABEL) + sx_pt(a, 0.75)
                             : sx_control_height(a);
 }
 
@@ -435,10 +438,19 @@ static void check_toggle(SxWidget *w)
     sx_widget_changed(w);
 }
 
+static void check_press(SxWidget *w, int x, int y, int button)
+{
+    (void) x; (void) y;
+    ((Check *) w)->pressed_with = button;
+}
+
 static void check_release(SxWidget *w, int x, int y, int inside)
 {
     (void) x; (void) y;
-    if (inside)
+    Check *k = (Check *) w;
+    if (inside && k->pressed_with == Button3 && k->on_menu)
+        k->on_menu(w, k->menu_data);
+    else if (inside && k->pressed_with != Button3)
         check_toggle(w);
 }
 
@@ -458,7 +470,7 @@ static void check_destroy(SxWidget *w)
 }
 
 static const SxClass CHECK = { .name = "check", .paint = check_paint, .size = check_size,
-                               .release = check_release, .key = check_key, .destroy = check_destroy };
+                               .press = check_press, .release = check_release, .key = check_key, .destroy = check_destroy };
 
 static SxWidget *check_new(SxWindow *win, const char *text, int on, int radio, int group)
 {
@@ -476,6 +488,12 @@ static SxWidget *check_new(SxWindow *win, const char *text, int on, int radio, i
 SxWidget *sx_check_new(SxWindow *win, const char *text, int on)
 {
     return check_new(win, text, on, 0, 0);
+}
+
+/* the group a radio button is in; -1: not one */
+int sx_radio_group(SxWidget *w)
+{
+    return w->cls == &CHECK && ((Check *) w)->radio == 1 ? ((Check *) w)->group : -1;
 }
 
 SxWidget *sx_radio_new(SxWindow *win, const char *text, int group, int on)
@@ -526,6 +544,13 @@ void sx_check_set(SxWidget *w, int on)
                 ((Check *) o)->on = 0;
         }
     sx_widget_redraw(w);
+}
+
+void sx_check_on_menu(SxWidget *w, SxCallback cb, void *data)
+{
+    Check *k = (Check *) w;
+    k->on_menu = cb;
+    k->menu_data = data;
 }
 
 /* ---- paragraph: text over several lines, wrapped at the widget's width -------------------- */
@@ -589,7 +614,7 @@ static int para_lines(Para *p, int width, SxCanvas *c, const XftColor *col)
 static void note_room(Para *p, int *side, int *top)
 {
     SxApp *a = p->base.win->app;
-    int pad = sx_px(a, a->theme.padding), lh = sx_font_height(a->font);
+    int pad = sx_space(a, SX_TO_LABEL), lh = sx_font_height(a->font);
     *side = 2 * pad;
     *top = (sx_control_height(a) - lh) / 2;
 }
@@ -603,10 +628,10 @@ static void para_paint(SxWidget *w, SxCanvas *c)
         XftColor yellow, tint;
         sx_color_mix(a, &t->ok, &t->danger, 50, &yellow);
         sx_color_mix(a, &t->bg, &yellow, 22, &tint);
-        int r = sx_px(a, 4), side, top;
+        int r = sx_pt(a, 3), side, top;
         note_room(p, &side, &top);
         sx_rrect(c, &tint, w->x, w->y, w->w, w->h, r);
-        sx_fill(c, &yellow, w->x, w->y + r, sx_px(a, 3), w->h - 2 * r);
+        sx_fill(c, &yellow, w->x, w->y + r, sx_pt(a, 2.25), w->h - 2 * r);
         para_lines_at(p, w->x + side, w->y + top, w->w - side - side / 2, c, &t->fg);
         return;
     }
@@ -687,12 +712,23 @@ static XftFont *sample_font(Sample *s)
     return s->font ? s->font : s->base.win->app->font;
 }
 
+static int sample_pad(SxApp *a)
+{
+    return sx_space(a, SX_TO_LABEL);
+}
+
 static void sample_paint(SxWidget *w, SxCanvas *c)
 {
     Sample *s = (Sample *) w;
     SxTheme *t = &w->win->app->theme;
-    sx_canvas_clip(c, w->x, w->y, w->w, w->h);
-    sx_text(c, sample_font(s), w->disabled ? &t->disabled : &t->fg, w->x, w->y, s->text);
+    SxApp *a = w->win->app;
+    int pad = sample_pad(a), th = sample_font(s)->ascent + sample_font(s)->descent;
+    sx_rrect_border(c, &t->sidebar, &t->border, w->x, w->y, w->w, w->h, sx_line_px(a, t->radius),
+                    sx_line_px(a, t->border_width));     /* a box as a field has, darker: nothing to type in */
+    sx_canvas_clip(c, w->x + pad, w->y, w->w - 2 * pad, w->h);
+    char fit[512];                      /* narrower than the sample: its end is "…" */
+    sx_text_fit(a, sample_font(s), s->text, w->w - 2 * pad, fit, sizeof fit);
+    sx_text(c, sample_font(s), w->disabled ? &t->disabled : &t->fg, w->x + pad, w->y + (w->h - th) / 2, fit);
     sx_canvas_unclip(c);
 }
 
@@ -700,8 +736,8 @@ static void sample_size(SxWidget *w, int *width, int *height)
 {
     Sample *s = (Sample *) w;
     XftFont *f = sample_font(s);
-    *width = sx_text_width(w->win->app, f, s->text);
-    *height = f->ascent + f->descent;
+    *width = sx_text_width(w->win->app, f, s->text) + 2 * sample_pad(w->win->app);
+    *height = f->ascent + f->descent + 2 * sx_space(w->win->app, SX_ROW);
 }
 
 static void sample_destroy(SxWidget *w)
@@ -750,7 +786,7 @@ static void swatch_paint(SxWidget *w, SxCanvas *c)
     SxTheme *t = &w->win->app->theme;
     int side = w->h < w->w ? w->h : w->w;
     sx_rrect_border(c, s->has ? &s->color : &t->bg, &t->border, w->x, w->y + (w->h - side) / 2, side, side,
-                    sx_px(w->win->app, t->radius), 1);
+                    sx_line_px(w->win->app, t->radius), 1);
 }
 
 static void swatch_size(SxWidget *w, int *width, int *height)
@@ -829,8 +865,8 @@ typedef struct {
 
 static int chip_w(SxApp *a, const char *s)
 {
-    int pad = sx_px(a, 8), dot = sx_font_height(a->font) / 2;
-    return pad + dot + sx_px(a, 5) + sx_text_measure(a, a->font, s, (int) strlen(s)) + pad;
+    int pad = sx_pt(a, 6), dot = sx_font_height(a->font) / 2;
+    return pad + dot + sx_pt(a, 3.75) + sx_text_measure(a, a->font, s, (int) strlen(s)) + pad;
 }
 
 static void chips_size(SxWidget *w, int *width, int *height)
@@ -839,9 +875,9 @@ static void chips_size(SxWidget *w, int *width, int *height)
     SxApp *a = w->win->app;
     int x = 0;
     for (int i = 0; i < c->n; i++)
-        x += chip_w(a, c->name[i]) + (i ? sx_px(a, 6) : 0);
+        x += chip_w(a, c->name[i]) + (i ? sx_pt(a, 4.5) : 0);
     *width = x;
-    *height = c->n ? sx_font_height(a->font) + sx_px(a, 6) : 0;
+    *height = c->n ? sx_font_height(a->font) + sx_pt(a, 4.5) : 0;
 }
 
 static void chips_paint(SxWidget *w, SxCanvas *cv)
@@ -849,7 +885,7 @@ static void chips_paint(SxWidget *w, SxCanvas *cv)
     Chips *c = (Chips *) w;
     SxApp *a = w->win->app;
     SxTheme *t = &a->theme;
-    int x = w->x, fh = sx_font_height(a->font), h = fh + sx_px(a, 6), pad = sx_px(a, 8), dot = fh / 2;
+    int x = w->x, fh = sx_font_height(a->font), h = fh + sx_pt(a, 4.5), pad = sx_pt(a, 6), dot = fh / 2;
     for (int i = 0; i < c->n; i++) {
         int cw = chip_w(a, c->name[i]);
         if (x + cw > w->x + w->w)
@@ -860,9 +896,9 @@ static void chips_paint(SxWidget *w, SxCanvas *cv)
         sx_color_mix(a, &t->bg, &tag, 22, &ground);     /* as a tagged row: a light wash */
         sx_rrect(cv, &ground, x, w->y, cw, h, h / 2);
         sx_circle(cv, &tag, x + pad + dot / 2.0, w->y + h / 2.0, dot / 2.0);
-        sx_text(cv, a->font, &t->fg, x + pad + dot + sx_px(a, 5), w->y + (h - fh) / 2, c->name[i]);
+        sx_text(cv, a->font, &t->fg, x + pad + dot + sx_pt(a, 3.75), w->y + (h - fh) / 2, c->name[i]);
         c->x0[i] = x - w->x, c->x1[i] = x - w->x + cw;
-        x += cw + sx_px(a, 6);
+        x += cw + sx_pt(a, 4.5);
     }
 }
 

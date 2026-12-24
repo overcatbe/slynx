@@ -33,7 +33,7 @@ set: Screen off after | 1 minute to 3 hours | plugged in: 1 hour, battery: 5 min
 set: Lock after | 1 minute to 3 hours | plugged in: 1 hour, battery: 5 minutes
 set: Sleep after | 1 minute to 3 hours | plugged in: never, battery: 15 minutes
 set: Closing the lid | sleep; lock, screen off; nothing | sleep
-set: Dimmed to | 10 to 70 % | 30 %
+set: Dim to | 10 to 70 % of the brightness; only with a backlight, as dimming itself | 30 %
 set: Power button | ask what to do, sleep, shut down | ask what to do
 set: Battery low: a warning at | 5 to 25 % | 10 %
 set: Sleep at | never, 2 to 10 % | 5 %

@@ -16,13 +16,17 @@
  *
  * Telling: _SLYNX_SETTINGS on the root window holds the program's name; every slynx program hears
  * it (sx_main) and calls app->on_settings(app, prog, data), the program it is for reads again. */
+#define _GNU_SOURCE
 #include "slynx.h"
 #include <X11/Xatom.h>
+#include <langinfo.h>
+#include <locale.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 typedef struct {
@@ -275,4 +279,84 @@ int sx_hours12(void)
     if (v)
         return !strcmp(v, "on");
     return old && !strcmp(old, "12");
+}
+
+/* ---- dates and times as the locale writes them ---- */
+/* LC_TIME from the environment, once: slynx's own texts and numbers don't change with it. 0: no locale (C) */
+static int time_locale(void)
+{
+    static int there = -1;
+    if (there < 0) {
+        const char *l = setlocale(LC_TIME, "");
+        there = l && strcmp(l, "POSIX") && strcmp(l, "C") && strncmp(l, "C.", 2);
+    }
+    return there;
+}
+
+/* the first conversion in fmt that is one of kinds, flags skipped ("%-d"); after: right behind it */
+static const char *conversion(const char *fmt, const char *kinds, const char **after)
+{
+    for (const char *p = fmt; (p = strchr(p, '%')); ) {
+        const char *k = p + 1 + strspn(p + 1, "-_0^#E" "O");
+        if (!*k)
+            return NULL;
+        if (strchr(kinds, *k)) {
+            *after = k + 1;
+            return p;
+        }
+        p = k + 1;
+    }
+    return NULL;
+}
+
+/* what belongs to the day or month itself, right behind it: "." (5. Nov), a Japanese day's sign */
+static void tail_of(const char *after, char *out, size_t n)
+{
+    size_t k = strcspn(after, " ,/-%:");
+    snprintf(out, n, "%.*s", k < n ? (int) k : 0, after);
+}
+
+void sx_date_format(char *out, size_t n, int which)
+{
+    int there = time_locale();
+    /* date(1)'s format: D_T_FMT has the day first even for American English */
+    const char *f = there ? nl_langinfo(_DATE_FMT) : "%a %d %b", *da = "", *ma = "";
+    const char *d = conversion(f, "de", &da), *m = conversion(f, "bBhm", &ma);
+    int month_first = d && m && m < d;
+    if (which == SX_DATE_DIGITS) {      /* the year first (2026-11-05): 11-05 alone could be both, so as the words */
+        const char *num = there ? nl_langinfo(D_FMT) : "%d.%m.%Y", *x, *dn, *mn, *yn;
+        char sep = '.';
+        dn = conversion(num, "de", &x), yn = conversion(num, "Yy", &x), mn = conversion(num, "m", &x);
+        if (dn && mn && yn && yn > dn && yn > mn) {
+            month_first = mn < dn;
+            conversion(num, month_first ? "m" : "de", &x);
+            sep = *x == '/' || *x == '-' ? *x : '.';
+        }
+        snprintf(out, n, "%s%c%s", month_first ? "%m" : "%d", sep, month_first ? "%d" : "%m");
+        return;
+    }
+    char dt[16] = "", mt[16] = "";
+    if (d)
+        tail_of(da, dt, sizeof dt);
+    const char *jan = nl_langinfo(ABMON_1);
+    size_t jl = strlen(jan);            /* a short month's dot; a whole name, a sign has none */
+    if (m && which == SX_DATE_SHORT && jl && (unsigned char) jan[jl - 1] < 0x80)
+        tail_of(ma, mt, sizeof mt);
+    const char *day = which == SX_DATE_LONG ? "%A, " : "%a ", *month = which == SX_DATE_LONG ? "%B" : "%b";
+    if (month_first)
+        snprintf(out, n, "%s%s%s %%-d%s", day, month, mt, dt);
+    else
+        snprintf(out, n, "%s%%-d%s %s%s", day, dt, month, mt);
+}
+
+size_t sx_strftime(char *out, size_t n, const char *fmt, const struct tm *tm)
+{
+    char own[128];
+    const char *p = strstr(fmt, "%p");
+    time_locale();
+    if (p && !*nl_langinfo(AM_STR)) {
+        snprintf(own, sizeof own, "%.*s%s%s", (int) (p - fmt), fmt, tm->tm_hour < 12 ? "AM" : "PM", p + 2);
+        fmt = own;
+    }
+    return strftime(out, n, fmt, tm);
 }

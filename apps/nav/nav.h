@@ -45,6 +45,9 @@ typedef struct {
     int n_menu;
     NavCat *cats;
     int n_cats;
+    char **known;           /* slynx's own programs the menu has offered once: one of them not in it was taken out */
+    int n_known, has_known; /* has_known: the file says so (none before 0.5.4 did) */
+    int fresh;              /* no file yet */
     int unsorted;           /* a file from before [layout]: shown / pinned / categories say what is in it */
     char **icon_cat, **icon_name;   /* a category's own icon: [category-icons] Games=applications-games */
     int n_icon;

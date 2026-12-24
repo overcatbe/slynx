@@ -11,8 +11,9 @@
  *                      or Adwaita-dark when the window colour is dark)
  *   Gtk/FontName       the theme's font, as GTK writes it ("Terminus 12")
  *   Xft/Antialias, Xft/Hinting, Xft/HintStyle, Xft/RGBA     how text is drawn
- *   Xft/DPI            only when the theme sets a scale: 96 × scale, in 1/1024 */
+ *   Xft/DPI            optional (display/other-scale: off, same, or a factor): 96 × scale, in 1/1024 */
 #include "bridges.h"
+#include <math.h>
 #include <X11/Xatom.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -100,8 +101,10 @@ void bridge_xsettings_update(SxApp *a)
     static const char *const STYLE[] = { "hintnone", "hintslight", "hintmedium", "hintfull" };
     static const char *const RGBA[] = { "none", "rgb", "bgr", "vrgb", "vbgr" };
     int hint = pick(sx_theme_get("font-hinting"), HINT, 4, 1);
-    const char *aa = sx_theme_get("font-antialias"), *sc = sx_theme_get("scale");
-    int n = 6 + (sc && strcmp(sc, "auto") ? 1 : 0);
+    const char *aa = sx_theme_get("font-antialias");
+    const char *os = sx_setting_get("display", "other-scale");
+    double dpi_scale = !os || !*os || !strcmp(os, "off") ? 0 : !strcmp(os, "same") ? a->scale : atof(os);
+    int scaled = dpi_scale > 0, n = 7 + scaled;     /* the entries below: as many */
 
     Buf b = { 0 };
     /* the byte order of this machine, which put32 writes in: 0 LSBFirst, 1 MSBFirst */
@@ -117,8 +120,8 @@ void bridge_xsettings_update(SxApp *a)
     set_int(&b, "Xft/Hinting", hint > 0);
     set_str(&b, "Xft/HintStyle", STYLE[hint]);
     set_str(&b, "Xft/RGBA", RGBA[pick(sx_theme_get("font-subpixel"), RGBA, 5, 0)]);
-    if (n == 7)
-        set_int(&b, "Xft/DPI", (int) (atof(sc) * 96 * 1024));
+    if (scaled)
+        set_int(&b, "Xft/DPI", (int) lround(dpi_scale * 96 * 1024));
     XChangeProperty(D, OWNER, SETTINGS, SETTINGS, 8, PropModeReplace, b.b, (int) b.len);
     XFlush(D);
     free(b.b);

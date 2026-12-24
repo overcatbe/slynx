@@ -42,7 +42,7 @@ static struct {
     size_t *pass_at, *pass_len;
     int npass, ipass, pass_added, pass_tmpl, pass_stop;
     char *pass_text, pass_file[16];
-    int input_h;                        /* the box's height as you dragged it (px at scale 1; 0: 84) */
+    int input_h;                        /* the box's height as you dragged it (1 = SX_STORED pt; 0: 84) */
     Persona *ps;                        /* the personas, for the dropdown */
     int np;
     int shown, on;                      /* the panel; its Talk tab */
@@ -1197,10 +1197,10 @@ static void grip_drag(SxWidget *w, int moved, int phase, void *data)
         state_put("input", v);
         return;
     }
-    int h = grip_from - moved, least = sx_px(a, 40);  /* up: taller */
+    int h = grip_from - moved, least = sx_pt(a, 30);  /* up: taller */
     if (h < least)
         h = least;
-    T.input_h = (int) ((long) h * 1000 / sx_px(a, 1000));
+    T.input_h = (int) (sx_to_pt(a, h) / SX_STORED);
     sx_window_relayout(w->win);
 }
 
@@ -1210,8 +1210,8 @@ void talk_place(int x, int y, int w, int h)
     if (!T.win)
         return;
     SxApp *a = T.app;
-    int p = sx_px(a, a->theme.padding > 0 ? a->theme.padding : 8), ch = sx_control_height(a);
-    int sh = sx_font_height(a->font_small) + sx_px(a, 4), bw, bh;
+    int p = sx_space(a, SX_TO_LABEL), ch = sx_control_height(a);
+    int sh = sx_font_height(a->font_small) + sx_pt(a, 3), bw, bh;
     sx_widget_place(T.persona, x, y, w, ch);
     y += ch + p / 2;
     sx_widget_place(T.state, x, y, w, sh);
@@ -1228,17 +1228,17 @@ void talk_place(int x, int y, int w, int h)
         y += ch + p / 2;
         h -= ch + p / 2;
     }
-    int ih = sx_px(a, T.input_h > 0 ? T.input_h : 84), bottom = y + h - (ch + p / 2 + sh + p / 2);
+    int ih = sx_pt(a, (T.input_h > 0 ? T.input_h : 84) * SX_STORED), bottom = y + h - (ch + p / 2 + sh + p / 2);
     int vh = bottom - y - ih - sh - 2 * p - ch;
     if (vh < 40) {                      /* never so tall that the talk goes */
         ih -= 40 - vh;
         vh = 40;
     }
-    sx_widget_place(T.view, x, y, w, vh > 40 ? vh : 40);
-    y += (vh > 40 ? vh : 40) + p / 2;
+    sx_widget_place(T.view, x, y, w, vh > sx_pt(a, 30) ? vh : sx_pt(a, 30));
+    y += (vh > sx_pt(a, 30) ? vh : sx_pt(a, 30)) + p / 2;
     sx_widget_place(T.target, x, y, w, sh);
     y += sh + p / 2;
-    sx_widget_place(T.grip, x, y - p / 2 - sx_px(a, 4), w, sx_px(a, 8));
+    sx_widget_place(T.grip, x, y - p / 2 - sx_pt(a, 3), w, sx_pt(a, 6));
     sx_widget_place(T.input, x, y, w, ih);
     y += ih + p;
     sx_widget_size(T.fresh, &bw, &bh);
@@ -1247,8 +1247,8 @@ void talk_place(int x, int y, int w, int h)
     sx_widget_size(T.think, &bw, &bh);
     sx_widget_place(T.think, tx, y, bw, ch);
     sx_widget_size(T.send, &bw, &bh);
-    if (bw < sx_px(a, 90))
-        bw = sx_px(a, 90);
+    if (bw < sx_pt(a, 67.5))
+        bw = sx_pt(a, 67.5);
     sx_widget_place(T.send, x + w - bw, y, bw, ch);
     sx_widget_place(T.stop, x + w - bw, y, bw, ch);
 }

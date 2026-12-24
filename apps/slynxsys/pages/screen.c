@@ -363,7 +363,7 @@ static void layout_map(Pic *p)
     }
     if (!S.n)
         minx = miny = 0, maxx = maxy = 1;
-    int m = sx_px(p->base.win->app, 16), aw = p->base.w - 2 * m, ah = p->base.h - 2 * m;
+    int m = sx_pt(p->base.win->app, 12), aw = p->base.w - 2 * m, ah = p->base.h - 2 * m;
     double bw = maxx - minx, bh = maxy - miny;
     p->sc = fmin(aw / bw, ah / bh) * 0.85;
     p->bx = minx, p->by = miny;
@@ -376,7 +376,7 @@ static void pic_paint(SxWidget *w, SxCanvas *c)
     Pic *p = (Pic *) w;
     SxApp *a = w->win->app;
     SxTheme *t = &a->theme;
-    sx_rrect(c, &t->sidebar, w->x, w->y, w->w, w->h, sx_px(a, t->radius));
+    sx_rrect(c, &t->sidebar, w->x, w->y, w->w, w->h, sx_line_px(a, t->radius));
     if (!p->dragging)
         layout_map(p);
     XftFont *bold = a->font_bold ? a->font_bold : a->font, *small = a->font_small ? a->font_small : a->font;
@@ -394,12 +394,12 @@ static void pic_paint(SxWidget *w, SxCanvas *c)
             sx_color_mix(a, &t->surface, &t->accent, 30, &fill);
         else
             fill = t->surface;
-        sx_rrect_border(c, &fill, i == S.sel ? &t->accent : &t->border, x, y, rw, rh, sx_px(a, t->radius),
-                        sx_px(a, i == S.sel ? 2 : 1));
+        sx_rrect_border(c, &fill, i == S.sel ? &t->accent : &t->border, x, y, rw, rh, sx_line_px(a, t->radius),
+                        sx_pt(a, i == S.sel ? 1.5 : 0.75));
         char size[32];
         snprintf(size, sizeof size, "%d × %d", ww, hh);
         const XftColor *tc = u->want_on ? &t->fg : &t->disabled;
-        int lh = sx_font_height(bold), sh = sx_font_height(small), room = rw - sx_px(a, 6);
+        int lh = sx_font_height(bold), sh = sx_font_height(small), room = rw - sx_pt(a, 4.5);
         int ty = y + (rh - lh - sh) / 2;
         char fit[96];                   /* a narrow one (turned on its side): cut with "…" */
         sx_text_fit(a, bold, u->name, room > 1 ? room : 1, fit, sizeof fit);
@@ -407,14 +407,14 @@ static void pic_paint(SxWidget *w, SxCanvas *c)
         sx_text_fit(a, small, u->want_on ? size : _("off"), room > 1 ? room : 1, fit, sizeof fit);
         sx_text(c, small, &t->dim, x + (rw - sx_text_width(a, small, fit)) / 2, ty + lh, fit);
         if (u->want_primary && S.n > 1)
-            sx_text(c, small, &t->accent, x + sx_px(a, 6), y + sx_px(a, 4), _("main"));
+            sx_text(c, small, &t->accent, x + sx_pt(a, 4.5), y + sx_pt(a, 3), _("main"));
     }
 }
 
 static void pic_size(SxWidget *w, int *width, int *height)
 {
-    *width = sx_px(w->win->app, 400);
-    *height = sx_px(w->win->app, 220);
+    *width = sx_pt(w->win->app, 300);
+    *height = sx_pt(w->win->app, 165);
 }
 
 static void show_sel(void)
@@ -597,11 +597,14 @@ static void args(char *out, size_t n, int wanted)
         char rate[32] = "";
         if (u->rates[m] > 1)            /* none known (a virtual screen): xrandr picks */
             snprintf(rate, sizeof rate, " --rate %.2f", u->rates[m]);
+        size_t was = len;
         if (!on)
             len += (size_t) snprintf(out + len, n - len, " --output %s --off", u->name);
         else
             len += (size_t) snprintf(out + len, n - len, " --output %s --mode %s%s --pos %dx%d --rotate %s%s", u->name,
                                      u->modes[m], rate, x, y, ROT_XR[rot & 3], pr ? " --primary" : "");
+        if (len >= n)                   /* never half a monitor: the line is run */
+            out[was] = 0;
     }
 }
 
@@ -775,7 +778,7 @@ void screen_build(SysForm *f)
     form_until_logout(f);
 
     S.pic = pic_new(win);
-    form_tall(f, S.pic, 220);
+    form_tall(f, S.pic, 165);
     for (int i = 0; i < S.n; i++) {     /* the picked one's settings under the picture */
         Out *u = &S.out[i];
         form_group(f, G_OUT + i);
@@ -817,7 +820,11 @@ void screen_build(SysForm *f)
     static const char *const SCALES[] = { "auto", "0.5", "0.75", "1", "1.25", "1.41421", "1.5", "1.75", "2" },
                              *const SCALE_NAMES[] = { N_("Auto"), N_("0.5×"), N_("0.75×"), N_("1×"), N_("1.25×"), N_("√2×"), N_("1.5×"), N_("1.75×"), N_("2×") };
     form_setting_dropdown(f, N_("Scale"), "display", "scale", SCALES, SCALE_NAMES, 9, "auto");   /* the screen's, not the theme's */
-    form_text(f, N_("Auto takes the screen's Xft.dpi (96 = 1×)."));
+    form_text(f, N_("Auto: by the monitor's DPI (96 = 1×)."));
+    static const char *const OTHER[] = { "off", "same", "0.5", "0.75", "1", "1.25", "1.41421", "1.5", "1.75", "2" },
+                             *const OTHER_NAMES[] = { N_("Off"), N_("Same as slynx"), N_("0.5×"), N_("0.75×"), N_("1×"), N_("1.25×"), N_("√2×"), N_("1.5×"), N_("1.75×"), N_("2×") };
+    form_setting_dropdown(f, N_("Other programs"), "display", "other-scale", OTHER, OTHER_NAMES, 10, "off");
+    form_text(f, N_("Xft/DPI for GTK, Qt & browsers. Off sends none."));
 
     form_heading(f, N_("Colour temperature"));      /* saved at once: also on slynxbar, as a widget */
     S.kelvin = sx_slider_new(win, SX_KELVIN_WARMEST, SX_KELVIN_NEUTRAL, sx_temperature(), "K");

@@ -75,7 +75,7 @@ static struct {
     TrayItem tray_items[MAX_TRAY];
     SxWidget *tray_cells[MAX_TRAY];
     int n_tray, tray_tip_y, tray_right;
-    SxWidget *h_win, *h_pin, *h_sys, *h_note, *note, *hints, *none;
+    SxWidget *h_win, *h_pin, *h_sys, *h_note, *quiet, *note, *hints, *none;
     SxWidget *all, *settings, *prev, *next, *page_label;
     SxWidget *h_clip, *clip;            /* slynxclip's history, when it keeps one */
     Window clip_owner;                  /* slynxclip's window */
@@ -195,7 +195,7 @@ static void card_paint(SxWidget *w, SxCanvas *c)
     Card *k = (Card *) w;
     SxApp *a = w->win->app;
     SxTheme *t = &a->theme;
-    int r = sx_px(a, t->radius), pad = sx_px(a, 8), bw = sx_px(a, 2) > 1 ? sx_px(a, 2) : 2;
+    int r = sx_line_px(a, t->radius), pad = sx_pt(a, 6), bw = sx_pt(a, 1.5) > 1 ? sx_pt(a, 1.5) : 2;
     const XftColor *ring = w->focus || w->hover || k->active ? &t->accent : &t->border;
     sx_rrect_border(c, &t->surface, ring, w->x, w->y, w->w, w->h, r, w->focus || w->hover || k->active ? bw : 1);
     if (k->more) {                      /* the windows that didn't get a card: "+12", "more windows" */
@@ -220,9 +220,9 @@ static void card_paint(SxWidget *w, SxCanvas *c)
         char ws[16];
         /* TRANSLATORS: a small badge on a window card: workspace number (W2 = workspace 2) */
         snprintf(ws, sizeof ws, _("W%d"), k->ws + 1);
-        int bw2 = sx_text_width(a, a->font_small, ws) + sx_px(a, 10), bh2 = sx_font_height(a->font_small) + sx_px(a, 4);
-        sx_rrect(c, &t->accent, ix + sx_px(a, 6), iy + sx_px(a, 6), bw2, bh2, sx_px(a, 4));
-        sx_text(c, a->font_small, &t->accent_text, ix + sx_px(a, 11), iy + sx_px(a, 8), ws);
+        int bw2 = sx_text_width(a, a->font_small, ws) + sx_pt(a, 7.5), bh2 = sx_font_height(a->font_small) + sx_pt(a, 3);
+        sx_rrect(c, &t->accent, ix + sx_pt(a, 4.5), iy + sx_pt(a, 4.5), bw2, bh2, sx_pt(a, 3));
+        sx_text(c, a->font_small, &t->accent_text, ix + sx_pt(a, 8.25), iy + sx_pt(a, 6), ws);
     }
     int ty = iy + th + pad / 2;
     sx_canvas_clip(c, ix, ty, iw, sx_font_height(a->font) + sx_font_height(a->font_small));
@@ -274,8 +274,8 @@ static void tray_paint(SxWidget *w, SxCanvas *c)
     int attention = !strcmp(it->status, "NeedsAttention");
     int ring = w->focus || w->hover || attention;
     sx_rrect_border(c, w->pressed ? &t->sidebar : &t->surface, ring ? &t->accent : &t->border, w->x, w->y, w->w,
-                    w->h, sx_px(a, t->radius), ring ? 2 : 1);
-    int pad = sx_px(a, 5);
+                    w->h, sx_line_px(a, t->radius), ring ? sx_line_px(a, 2) : 1);
+    int pad = sx_pt(a, 3.75);
     if (it->img) {
         sx_image_draw(c, it->img, w->x + pad, w->y + pad, w->w - 2 * pad, w->h - 2 * pad);
         return;
@@ -302,7 +302,7 @@ static int tray_show_menu(SxWidget *w, TrayItem *it)
     if (!last)
         return 0;
     /* our window covers the screen from 0,0: its coordinates are the screen's */
-    sx_menu_popup(last, w->x, w->y + w->h + sx_px(w->win->app, 4), 1);
+    sx_menu_popup(last, w->x, w->y + w->h + sx_pt(w->win->app, 3), 1);
     return 1;
 }
 
@@ -540,7 +540,7 @@ static void on_prog(SxWidget *w, void *data)
 static int tile_icon_px(SxApp *a)
 {
     int ch = sx_control_height(a);     /* grows with touch mode: fingers */
-    return ch * 3 / 2 > sx_px(a, 40) ? ch * 3 / 2 : sx_px(a, 40);
+    return ch * 3 / 2 > sx_pt(a, 30) ? ch * 3 / 2 : sx_pt(a, 30);
 }
 
 /* its picture: the icon its .desktop names (only slynx's own, if the theme says so), else its
@@ -579,8 +579,8 @@ static void tile_paint(SxWidget *w, SxCanvas *c)
     int ring = w->focus || w->hover;
     if (ring || w->pressed)
         sx_rrect_border(c, w->pressed ? &th->sidebar : &th->surface, &th->accent, w->x, w->y, w->w, w->h,
-                        sx_px(a, th->radius), 1);
-    int px = tile_icon_px(a), iy = w->y + sx_px(a, 8), ix = w->x + (w->w - px) / 2;
+                        sx_line_px(a, th->radius), 1);
+    int px = tile_icon_px(a), iy = w->y + sx_pt(a, 6), ix = w->x + (w->w - px) / 2;
     if (t->img)
         sx_image_draw(c, t->img, ix, iy, px, px);
     else if (t->letter[0]) {
@@ -593,7 +593,7 @@ static void tile_paint(SxWidget *w, SxCanvas *c)
     /* the name, small, under it, on two lines if it needs them; still too long: "…" at the end */
     const char *name = t->label;
     const XftColor *ink = ring ? &th->fg : &th->dim;
-    int ny = iy + px + sx_px(a, 6), room = w->w - sx_px(a, 8), lh = sx_font_height(a->font_small);
+    int ny = iy + px + sx_pt(a, 4.5), room = w->w - sx_pt(a, 6), lh = sx_font_height(a->font_small);
     int len = (int) strlen(name), first = len;
     while (first > 0 && sx_text_width_n(a, a->font_small, name, first) > room) {   /* what fits the first line */
         first--;
@@ -654,12 +654,13 @@ static void read_first_line(const char *path, char *out, size_t n)
 
 static void read_status(void)
 {
-    char t[64];
+    char t[128], day[48];
     time_t now = time(NULL);
     struct tm *tm = localtime(&now);
     strftime(t, sizeof t, "%H:%M", tm);
     sx_label_set(C.clock, t);
-    strftime(t, sizeof t, "%A, %-d %B", tm);
+    sx_date_format(day, sizeof day, SX_DATE_LONG);
+    strftime(t, sizeof t, day, tm);
     sx_label_set(C.date, t);
 
     /* the battery: the first power supply that is one */
@@ -718,9 +719,17 @@ static void on_status(void)
     sx_window_redraw(C.win);
 }
 
+/* no bubbles, critical ones aside; for a time: the bell on slynxbar */
+static void on_quiet(SxWidget *w, void *data)
+{
+    (void) data;
+    sx_quiet_set(C.app, sx_check_get(w) ? 1 : 0);
+}
+
 /* the recent notifications, from slynxnote's history (~/.cache/slynx/notifications), newest first */
 static void read_notes(void)
 {
+    sx_check_set(C.quiet, sx_quiet() != 0);     /* also switched on the bar, or over by itself */
     const char *xdg = getenv("XDG_CACHE_HOME"), *home = getenv("HOME");
     char path[1100], lines[50][1600];
     if (xdg && *xdg)
@@ -848,9 +857,9 @@ static void meters_paint(SxWidget *w, SxCanvas *c)
     HwLive *l = &C.live;
     int ring = w->hover || w->focus;
     sx_rrect_border(c, w->pressed ? &t->sidebar : &t->surface, ring ? &t->accent : &t->border, w->x, w->y, w->w, w->h,
-                    sx_px(a, t->radius), 1);
+                    sx_line_px(a, t->radius), 1);
     int rows = C.has_gpu ? 5 : 4;
-    int pad = sx_px(a, 10), lh = sx_font_height(a->font_small), row = (w->h - 2 * pad) / rows;
+    int pad = sx_pt(a, 7.5), lh = sx_font_height(a->font_small), row = (w->h - 2 * pad) / rows;
     int labw = sx_text_width(a, a->font_small, _("Memory")) + pad, valw = sx_text_width(a, a->font_small, "100 %") + pad;
     char val[32];
     for (int i = 0; i < rows; i++) {
@@ -874,7 +883,7 @@ static void meters_paint(SxWidget *w, SxCanvas *c)
             snprintf(val, sizeof val, "%d %%", (int) (frac * 100 + 0.5));
         int y = w->y + pad + i * row, ty = y + (row - lh) / 2;
         sx_text(c, a->font_small, &t->dim, w->x + pad, ty, name);
-        int bx = w->x + pad + labw, bw = w->w - 2 * pad - labw - valw, bh = sx_px(a, 6), by = y + (row - bh) / 2;
+        int bx = w->x + pad + labw, bw = w->w - 2 * pad - labw - valw, bh = sx_pt(a, 4.5), by = y + (row - bh) / 2;
         sx_rrect(c, &t->sidebar, bx, by, bw, bh, bh / 2);
         if (frac > 0) {
             if (frac > 1)
@@ -1000,14 +1009,14 @@ static void layout(SxWindow *w, void *data)
 {
     (void) data;
     SxApp *a = w->app;
-    int m = sx_px(a, 48), gap = sx_px(a, 16), ch = sx_control_height(a), rw, rh;
+    int m = sx_pt(a, 36), gap = sx_pt(a, 12), ch = sx_control_height(a), rw, rh;
     int lh = sx_font_height(a->font_small) + gap / 2;
     sx_widget_place(C.backdrop, 0, 0, w->w, w->h);
 
     /* the right column: date and time, the system under it, then the messages */
-    int colw = w->w / 4 > sx_px(a, 320) ? w->w / 4 : sx_px(a, 320);
-    if (colw > sx_px(a, 460))
-        colw = sx_px(a, 460);
+    int colw = w->w / 4 > sx_pt(a, 240) ? w->w / 4 : sx_pt(a, 240);
+    if (colw > sx_pt(a, 345))
+        colw = sx_pt(a, 345);
     int rx = w->w - m - colw, ry = m;
     int cw, chh, dw, dh;
     sx_widget_size(C.clock, &cw, &chh);
@@ -1016,7 +1025,7 @@ static void layout(SxWindow *w, void *data)
     ry += chh;
     sx_widget_place(C.date, rx + colw - dw, ry, dw, dh);
     ry += dh + gap;
-    int mh = (C.has_gpu ? 5 : 4) * (sx_font_height(a->font_small) + sx_px(a, 10)) + sx_px(a, 20);
+    int mh = (C.has_gpu ? 5 : 4) * (sx_font_height(a->font_small) + sx_pt(a, 7.5)) + sx_pt(a, 15);
     sx_widget_place(C.meters, rx, ry, colw, mh);          /* the system monitor's few, a tap: all of it */
     ry += mh + 2 * gap;
     sx_widget_place(C.h_sys, rx, ry, colw, lh);
@@ -1040,13 +1049,16 @@ static void layout(SxWindow *w, void *data)
     ry += gap;
     sx_widget_place(C.h_note, rx, ry, colw, lh);
     ry += lh;
+    sx_widget_size(C.quiet, &rw, &rh);
+    sx_widget_place(C.quiet, rx, ry, colw, rh);
+    ry += rh + gap / 2;
     int nh = sx_para_height(C.note, colw);
     sx_widget_place(C.note, rx, ry, colw, nh);
     ry += nh + 2 * gap;
     if (C.n_clip) {                     /* the clipboard's history, under the messages */
         sx_widget_place(C.h_clip, rx, ry, colw, lh);
         ry += lh;
-        int crh = sx_font_height(a->font) + 2 * sx_px(a, a->theme.spacing);
+        int crh = sx_font_height(a->font) + 2 * sx_space(a, SX_ROW);
         sx_widget_place(C.clip, rx, ry, colw, C.n_clip * crh);
     }
 
@@ -1072,8 +1084,8 @@ static void layout(SxWindow *w, void *data)
     sx_widget_place(C.h_pin, x, y + ch - lh, inner / 2, lh);
     y += ch + gap / 2;
     /* the tiles: as many to a row as fit; pinned: two rows at most, All apps: down to the bottom */
-    int tilew = tile_icon_px(a) * 2 + sx_px(a, 16);
-    int tht = sx_px(a, 8) + tile_icon_px(a) + sx_px(a, 6) + 2 * sx_font_height(a->font_small) + sx_px(a, 8);
+    int tilew = tile_icon_px(a) * 2 + sx_pt(a, 12);
+    int tht = sx_pt(a, 6) + tile_icon_px(a) + sx_pt(a, 4.5) + 2 * sx_font_height(a->font_small) + sx_pt(a, 6);
     int pc = inner / tilew > 0 ? inner / tilew : 1;
     int bottom = w->h - m - lh;
     int rows = C.all_mode ? (bottom - y) / tht : 2;
@@ -1082,7 +1094,7 @@ static void layout(SxWindow *w, void *data)
     C.per_page = pc * rows < MAX_PROG ? pc * rows : MAX_PROG;
     fill_tiles();
     for (int i = 0; i < MAX_PROG; i++)
-        sx_widget_place(&C.prog[i]->base, x + (i % pc) * tilew, y + (i / pc) * tht, tilew - sx_px(a, 4), tht);
+        sx_widget_place(&C.prog[i]->base, x + (i % pc) * tilew, y + (i / pc) * tht, tilew - sx_pt(a, 3), tht);
     sx_widget_place(C.no_pins, x, y, inner, ch);
     int used = (C.n_prog + pc - 1) / pc;
     y += (used > 0 ? used : 1) * (C.n_prog ? tht : ch) + 2 * gap;
@@ -1091,10 +1103,10 @@ static void layout(SxWindow *w, void *data)
     sx_widget_show(C.h_win, !C.all_mode);
     sx_widget_place(C.h_win, x, y, inner, lh);
     y += lh;
-    int cols = inner / sx_px(a, 300) > 2 ? inner / sx_px(a, 300) : 2;
+    int cols = inner / sx_pt(a, 225) > 2 ? inner / sx_pt(a, 225) : 2;
     if (cols > 5)
         cols = 5;
-    int text = sx_font_height(a->font) * 2 + sx_px(a, 24);   /* a card's title lines and padding */
+    int text = sx_font_height(a->font) * 2 + sx_pt(a, 18);   /* a card's title lines and padding */
     for (int r = 0; r < MAX_ROWS; r++)
         sx_widget_show(C.row_label[r], !C.all_mode && r < C.n_rows);
     if (C.n_rows) {                     /* a row per workspace: its label left, its cards in a line */
@@ -1250,6 +1262,8 @@ int main(void)
     C.clip = sx_list_new(C.win, NULL, 0, -1);
     sx_widget_on_change(C.clip, on_clip, NULL);
     C.h_note = sx_label_new(C.win, _("MESSAGES"), SX_LABEL_SMALL);
+    C.quiet = sx_toggle_new(C.win, _("Do not disturb"), sx_quiet() != 0);
+    sx_widget_on_change(C.quiet, on_quiet, NULL);
     C.note = sx_para_new(C.win, "", SX_LABEL_DIM);
     C.hints = sx_label_new(C.win, _("Esc closes  ·  Tab moves  ·  Enter chooses"),
                            SX_LABEL_SMALL);

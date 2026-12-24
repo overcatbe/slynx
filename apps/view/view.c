@@ -305,8 +305,8 @@ static int can_step(void)
 static void button_at(SxWidget *w, int side, double *cx, double *cy, double *r)
 {
     SxApp *a = w->win->app;
-    *r = sx_px(a, 18);
-    *cx = side < 0 ? w->x + sx_px(a, 12) + *r : w->x + w->w - sx_px(a, 12) - *r;
+    *r = sx_pt(a, 13.5);
+    *cx = side < 0 ? w->x + sx_pt(a, 9) + *r : w->x + w->w - sx_pt(a, 9) - *r;
     *cy = w->y + w->h / 2.0;
 }
 
@@ -337,7 +337,7 @@ static void side_buttons(SxWidget *w, SxCanvas *c)
         sx_color_mix(a, &t->sidebar, &t->fg, V.hot == side ? 22 : 10, &round);
         sx_circle(c, &round, cx, cy, r);
         ink = V.hot == side ? t->fg : t->dim;
-        double s = r * 0.32, lw = sx_px(a, 2) > 1 ? sx_px(a, 2) : 2;
+        double s = r * 0.32, lw = sx_pt(a, 1.5) > 1 ? sx_pt(a, 1.5) : 2;
         sx_line(c, &ink, cx + side * -s * 0.5, cy - s, cx + side * s * 0.5, cy, lw);
         sx_line(c, &ink, cx + side * s * 0.5, cy, cx + side * -s * 0.5, cy + s, lw);
     }
@@ -375,11 +375,11 @@ static void view_paint(SxWidget *w, SxCanvas *c)
             snprintf(info, sizeof info, "%d / %d   ·   %d × %d   ·   %d %%", V.cur + 1, V.n, V.pw, V.ph,
                      (int) lround(V.zoom * 100));
         XftFont *f = a->font_small ? a->font_small : a->font;
-        int pad = sx_px(a, 8), th = sx_font_height(f);
+        int pad = sx_pt(a, 6), th = sx_font_height(f);
         XftColor band;
         sx_color_mix(a, &t->sidebar, &t->bg, 50, &band);
         int tw = sx_text_width(a, f, info);
-        sx_rrect(c, &band, w->x + pad, w->y + w->h - pad - th - pad, tw + 2 * pad, th + pad, sx_px(a, 4));
+        sx_rrect(c, &band, w->x + pad, w->y + w->h - pad - th - pad, tw + 2 * pad, th + pad, sx_pt(a, 3));
         sx_text(c, f, &t->dim, w->x + 2 * pad, w->y + w->h - pad - th - pad / 2, info);
     }
 }
@@ -624,8 +624,7 @@ int main(int argc, char **argv)
     /* about two thirds of the monitor it opens on, as slynxsys opens */
     int mx, my, sw, sh;
     sx_pointer_monitor(V.app, &mx, &my, &sw, &sh);
-    double sc = V.app->scale > 0 ? V.app->scale : 1;
-    V.win = sx_window_new(V.app, _("slynxview"), (int) (sw * 0.66 / sc), (int) (sh * 0.7 / sc), 320, 240, NULL, layout,
+    V.win = sx_window_new(V.app, _("slynxview"), sx_to_pt(V.app, sw * 0.66), sx_to_pt(V.app, sh * 0.7), 240, 180, NULL, layout,
                           NULL);
     sx_window_main(V.win);
     SxWidget *v = calloc(1, sizeof *v);

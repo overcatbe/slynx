@@ -76,7 +76,7 @@ void sx_scroll_to(SxScroll *s, int offset)
 
 void sx_scroll_show(SxScroll *s, SxWidget *wd)
 {
-    int margin = sx_px(s->win->app, s->win->app->theme.padding);
+    int margin = sx_space(s->win->app, SX_TO_LABEL);
     /* taller than the view and partly on it (a long list, a sidebar you just clicked): it's there
      * already; scrolling to its top would only make the view jump */
     if (wd->h > s->h - 2 * margin && wd->cy < s->offset + s->h && wd->cy + wd->h > s->offset)
@@ -93,11 +93,11 @@ int sx_scroll_bar(SxScroll *s, int *x, int *y, int *w, int *h)
     if (s->content <= s->h || s->h <= 0)
         return 0;
     SxApp *a = s->win->app;
-    int bw = sx_px(a, 6), inset = sx_px(a, 2);
+    int bw = sx_pt(a, 4.5), inset = sx_pt(a, 1.5);
     int track = s->h - 2 * inset;
     int th = track * s->h / s->content;
-    if (th < sx_px(a, 24))
-        th = sx_px(a, 24);
+    if (th < sx_pt(a, 18))
+        th = sx_pt(a, 18);
     *w = bw;
     *x = s->x + s->w - bw - inset;
     *h = th;

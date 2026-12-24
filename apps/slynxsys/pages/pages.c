@@ -38,6 +38,7 @@ extern const SysPage page_sound;        /* sound.c */
 extern const SysPage page_network;      /* network.c */
 extern const SysPage page_power;        /* power.c */
 extern const SysPage page_hardware;     /* hardware.c */
+extern const SysPage page_printers;     /* printers.c */
 extern const SysPage page_framecap;     /* framecap.c */
 extern const SysPage page_disks;        /* disks.c */
 extern const SysPage page_sensors;      /* sensors.c */
@@ -45,6 +46,7 @@ extern const SysPage page_monitor;      /* monitor.c */
 extern const SysPage page_tasks;        /* tasks.c */
 extern const SysPage page_aidefaults;   /* aidefaults.c */
 extern const SysPage page_models;       /* models.c: Chat */
+extern const SysPage page_aichat;       /* aichat.c: AIchatSX */
 extern const SysPage page_machines;     /* machines.c */
 extern const SysPage page_pictures;     /* aihelp.c */
 extern const SysPage page_voice;        /* aihelp.c */
@@ -78,7 +80,7 @@ extern const SysPage page_doc_icons, page_doc_about;        /* docs.c */
 #define TAB(label, p) { label, &(p), NULL }
 static const SysTab AI_TABS[] = { TAB(N_("Check"), page_aicheck), TAB(N_("Defaults"), page_aidefaults),
                                   TAB(N_("Machines"), page_machines),
-                                  TAB(N_("Chat"), page_models), TAB(N_("Pictures"), page_pictures),
+                                  TAB(N_("Chat"), page_models), TAB(N_("AIchatSX"), page_aichat), TAB(N_("Pictures"), page_pictures),
                                   TAB(N_("Voice"), page_voice), TAB(N_("Listen"), page_listen),
                                   TAB(N_("Search"), page_search) };
 static const SysTab SECURITY_TABS[] = { TAB(N_("Open ports"), page_ports), TAB(N_("SSH"), page_ssh),
@@ -95,7 +97,7 @@ static const SysTab DOC_TABS[] = { TAB(N_("Handbook"), page_handbook), TAB(N_("A
                                    TAB(N_("Icons"), page_doc_icons), TAB(N_("About slynx"), page_doc_about) };
 #define N(a) (int) (sizeof a / sizeof a[0])
 static const SysTab SYSTEM_TABS[] = { TAB(N_("Input"), page_input), TAB(N_("Keys"), page_keys), TAB(N_("Sound"), page_sound), TAB(N_("Network"), page_network),
-                                      TAB(N_("Power"), page_power), TAB(N_("Hardware"), page_hardware), TAB(N_("Disks"), page_disks), TAB(N_("Frame rate limit"), page_framecap),
+                                      TAB(N_("Power"), page_power), TAB(N_("Hardware"), page_hardware), TAB(N_("Printers"), page_printers), TAB(N_("Disks"), page_disks), TAB(N_("Frame rate limit"), page_framecap),
                                       TAB(N_("Sensors"), page_sensors), TAB(N_("Monitor"), page_monitor), TAB(N_("Task manager"), page_tasks),
                                       TAB(N_("Startup"), page_startup) };
 static const SysPage page_system = { .area = N_("System"), .name = N_("System"), .id = "system",

@@ -165,12 +165,12 @@ void sx_menu_on_done(SxMenu *m, void (*done)(SxMenu *m, void *data), void *data)
 /* ---- sizes ---- */
 static int item_h(SxApp *a)
 {
-    return sx_font_height(a->font) + 2 * sx_px(a, 5);
+    return sx_font_height(a->font) + 2 * sx_pt(a, 3.75);
 }
 
 static int sep_h(SxApp *a)
 {
-    return 2 * sx_px(a, 4) + 1;
+    return 2 * sx_pt(a, 3) + 1;
 }
 
 static int has_checks(SxMenu *m)
@@ -191,16 +191,16 @@ static int has_icons(SxMenu *m)
 
 static int icon_px(SxApp *a)            /* an item's icon: a little taller than its letters */
 {
-    return sx_font_height(a->font) + sx_px(a, 2);
+    return sx_font_height(a->font) + sx_pt(a, 1.5);
 }
 
 /* the room left of the labels: a tick's, or the icons' (every label lined up after them) */
 static int gutter(SxMenu *m)
 {
     SxApp *a = m->app;
-    int g = has_checks(m) ? sx_px(a, 24) : sx_px(a, a->theme.padding);
+    int g = has_checks(m) ? sx_pt(a, 18) : sx_space(a, SX_TO_LABEL);
     if (has_icons(m)) {
-        int gi = icon_px(a) + 2 * sx_px(a, a->theme.padding);
+        int gi = icon_px(a) + 2 * sx_space(a, SX_TO_LABEL);
         if (gi > g)
             g = gi;
     }
@@ -238,7 +238,7 @@ static void measure(SxMenu *m, int *w, int *h)
         if (k && sx_text_width(a, a->font, k) > keys)
             keys = sx_text_width(a, a->font, k);
     }
-    *w = 2 + gutter(m) + widest + sx_px(a, 48);    /* room for the ▸ of a submenu */
+    *w = 2 + gutter(m) + widest + sx_pt(a, 36);    /* room for the ▸ of a submenu */
     if (keys)
         *w += keys;
 }
@@ -260,7 +260,7 @@ static int content_y(SxMenu *m, int i)
 /* ---- scrolling: the items show between the strips, moved up by top ---- */
 static int strip_h(SxApp *a)
 {
-    return sx_px(a, 16);
+    return sx_pt(a, 12);
 }
 
 static int body_top(SxMenu *m)        /* where the items' part of the window starts */
@@ -328,7 +328,7 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
     SxTheme *t = &a->theme;
     sx_fill(c, &t->border, 0, 0, w->w, w->h);
     sx_fill(c, &t->bg, 1, 1, w->w - 2, w->h - 2);
-    int ih = item_h(a), g = gutter(m), pad = sx_px(a, t->padding);
+    int ih = item_h(a), g = gutter(m), pad = sx_space(a, SX_TO_LABEL);
     int b0 = body_top(m), b1 = b0 + body_h(m);
     for (int i = 0; i < m->n; i++) {
         Item *it = &m->items[i];
@@ -367,8 +367,8 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
         const char *key = key_of(it->label);
         if (key)
             sx_text(c, a->font, it->off ? &t->disabled : &t->dim,
-                    w->w - 1 - sx_px(a, 16) - sx_text_width(a, a->font, key), ty, key);
-        double cy = y + ih / 2.0, s = sx_px(a, 4), lw = sx_px(a, 1) > 0 ? 1.5 * sx_px(a, 1) : 1.5;
+                    w->w - 1 - sx_pt(a, 12) - sx_text_width(a, a->font, key), ty, key);
+        double cy = y + ih / 2.0, s = sx_pt(a, 3), lw = sx_stroke(s, 0.375);
         if (it->kind == IT_CHECK && it->on) {
             double cx = 1 + g / 2.0;
             sx_line(c, &t->accent, cx - s, cy, cx - s / 3, cy + s * 0.7, lw);
@@ -384,7 +384,7 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
         return;
     /* the strips, over whatever item reaches into them: an arrow each, dim at the end */
     int sh = strip_h(a);
-    double s = sx_px(a, 4), lw = sx_px(a, 1) > 0 ? 1.5 * sx_px(a, 1) : 1.5, cx = w->w / 2.0;
+    double s = sx_pt(a, 3), lw = sx_stroke(s, 0.375), cx = w->w / 2.0;
     for (int k = 0; k < 2; k++) {
         int y0 = k ? w->h - 1 - sh : 1, dir = k ? 1 : -1;
         int can = dir < 0 ? m->top > 0 : m->top < max_top(m);

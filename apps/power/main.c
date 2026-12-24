@@ -367,51 +367,6 @@ static void go_to_sleep(void)
     login_call("Suspend", 0);
 }
 
-/* ---- idle ---- */
-static int x_error_ignore(Display *d, XErrorEvent *e)
-{
-    (void) d; (void) e;
-    return 0;
-}
-
-/* the window in front is fullscreen (and shown): a film or a game, composited or not */
-static int front_fullscreen(void)
-{
-    Display *d = A->dpy;
-    Atom type;
-    int format, full = 0;
-    unsigned long n, after;
-    unsigned char *data = NULL;
-    Window w = None;
-    if (XGetWindowProperty(d, A->root, XInternAtom(d, "_NET_ACTIVE_WINDOW", False), 0, 1, False, XA_WINDOW, &type,
-                           &format, &n, &after, &data) == Success && data && n == 1)
-        w = *(Window *) data;
-    if (data)
-        XFree(data);
-    if (!w)
-        return 0;
-    int (*old)(Display *, XErrorEvent *) = XSetErrorHandler(x_error_ignore);   /* it may be gone */
-    data = NULL;
-    Atom fs = XInternAtom(d, "_NET_WM_STATE_FULLSCREEN", False), hidden = XInternAtom(d, "_NET_WM_STATE_HIDDEN", False);
-    if (XGetWindowProperty(d, w, XInternAtom(d, "_NET_WM_STATE", False), 0, 32, False, XA_ATOM, &type, &format, &n,
-                           &after, &data) == Success && data) {
-        Atom *st = (Atom *) data;
-        for (unsigned long i = 0; i < n; i++)
-            if (st[i] == fs)
-                full = 1;
-        for (unsigned long i = 0; i < n; i++)
-            if (st[i] == hidden)
-                full = 0;
-        XFree(data);
-    }
-    XWindowAttributes wa;
-    if (full && (!XGetWindowAttributes(d, w, &wa) || wa.map_state != IsViewable))
-        full = 0;
-    XSync(d, False);
-    XSetErrorHandler(old);
-    return full;
-}
-
 /* X's own screen saver and DPMS times: 0 while we run (we dim and turn off ourselves, and keep it
  * on for a film); X's as they were, back at the end */
 static struct { int saved, timeout, interval, blank, expose; CARD16 standby, suspend, off; } XS;
@@ -447,7 +402,7 @@ static int screen_kept_on(void)
 {
     if (N_INH > 0)
         return 1;
-    if (front_fullscreen())
+    if (sx_front_fullscreen(A))
         return 1;
     Atom type;
     int format;

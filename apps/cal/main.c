@@ -254,22 +254,22 @@ const char *cal_holiday(int y, int m, int d, char *out, size_t n)
 
 static int line_px(void)                /* one small line of text, and the room under it */
 {
-    return sx_font_height(A->font_small ? A->font_small : A->font) + sx_px(A, 3);
+    return sx_font_height(A->font_small ? A->font_small : A->font) + sx_pt(A, 2.25);
 }
 
 static int foot_px(void)                /* a month's holidays' line under it, if on */
 {
-    return HOL.on ? line_px() + sx_px(A, 6) : 0;
+    return HOL.on ? line_px() + sx_pt(A, 4.5) : 0;
 }
 
 static int cell_px(void)
 {
-    return sx_font_height(A->font) * 2 + sx_px(A, 4);
+    return sx_font_height(A->font) * 2 + sx_pt(A, 3);
 }
 
 static int head_px(void)
 {
-    return sx_font_height(A->font_bold ? A->font_bold : A->font) + sx_px(A, 16);
+    return sx_font_height(A->font_bold ? A->font_bold : A->font) + sx_pt(A, 12);
 }
 
 /* Monday first, or Sunday: the setting, else the region's (LC_TIME) */
@@ -299,12 +299,12 @@ static int first_weekday(int y, int m)
 
 static int one_px(void)                 /* one month's width */
 {
-    return 7 * cell_px() + sx_px(A, 8);
+    return 7 * cell_px() + sx_pt(A, 6);
 }
 
 static int gap_px(void)                 /* between two months */
 {
-    return sx_px(A, 12);
+    return sx_pt(A, 9);
 }
 
 static int month_h(void)                /* one month's height: its name, the days, its holidays' line */
@@ -327,15 +327,15 @@ static void paint_one(Month *mo, SxCanvas *c, int x0, int y0, int year, int mont
     XftColor h;
     sx_color_mix(A, &t->bg, &t->fg, t->hover, &h);
     if (mo->hot == 1 && first)
-        sx_rrect(c, &h, x0, y0, aw, hh, sx_px(A, t->radius));
+        sx_rrect(c, &h, x0, y0, aw, hh, sx_line_px(A, t->radius));
     else if (mo->hot == 3 && last)
-        sx_rrect(c, &h, x0 + ow - aw, y0, aw, hh, sx_px(A, t->radius));
+        sx_rrect(c, &h, x0 + ow - aw, y0, aw, hh, sx_line_px(A, t->radius));
     if (mo->hot == 2 && mo->hotcol == col) {
         int hx = x0 + (first ? aw : 0), hw = ow - (first ? aw : 0) - (last ? aw : 0);
-        sx_rrect(c, &h, hx, y0, hw, hh, sx_px(A, t->radius));
+        sx_rrect(c, &h, hx, y0, hw, hh, sx_line_px(A, t->radius));
     }
     sx_text(c, bold, &t->fg, x0 + (ow - sx_text_width(A, bold, name)) / 2, y0 + (hh - sx_font_height(bold)) / 2, name);
-    double cy = y0 + hh / 2.0, s = sx_px(A, 4), lw = sx_px(A, 2) > 0 ? sx_px(A, 2) : 1;
+    double cy = y0 + hh / 2.0, s = sx_pt(A, 3), lw = sx_pt(A, 1.5) > 0 ? sx_pt(A, 1.5) : 1;
     if (first) {
         double lx = x0 + aw / 2.0;
         sx_line(c, &t->fg, lx + s / 2, cy - s, lx - s / 2, cy, lw);
@@ -372,31 +372,31 @@ static void paint_one(Month *mo, SxCanvas *c, int x0, int y0, int year, int mont
     for (int col = 0; col < 7; col++) {
         int wd = (col + (sun ? 0 : 1)) % 7;
         if (wd == 0 || wd == 6)
-            sx_rrect(c, &tint, gx + col * cs + 1, gy, cs - 2, 6 * cs, sx_px(A, t->radius));
+            sx_rrect(c, &tint, gx + col * cs + 1, gy, cs - 2, 6 * cs, sx_line_px(A, t->radius));
     }
     for (int d = 1; d <= n; d++) {
         int i = lead + d - 1, col = i % 7, row = i / 7;
         int wd = (col + (sun ? 0 : 1)) % 7, weekend = wd == 0 || wd == 6;
         int is_today = year == today.tm_year + 1900 && month == today.tm_mon && d == today.tm_mday;
-        int x = gx + col * cs, y = gy + row * cs;
+        int x = gx + col * cs, y = gy + row * cs, in = sx_pt(A, 1.5);
         char num[16];
         snprintf(num, sizeof num, "%d", d);
         int holiday = hol_on(Y, month, d) != NULL, own = own_on(cal_day(year, month + 1, d));
         if (is_today)
-            sx_rrect(c, &t->accent, x + 2, y + 2, cs - 4, cs - 4, sx_px(A, t->radius));
+            sx_rrect(c, &t->accent, x + in, y + in, cs - 2 * in, cs - 2 * in, sx_line_px(A, t->radius));
         else if (own >= 0 && own < PN) {    /* one of your dates: its list's colour */
             XftColor oc;
             sx_color_mix(A, &t->bg, &PCOL[own], 40, &oc);
-            sx_rrect(c, &oc, x + 2, y + 2, cs - 4, cs - 4, sx_px(A, t->radius));
+            sx_rrect(c, &oc, x + in, y + in, cs - 2 * in, cs - 2 * in, sx_line_px(A, t->radius));
         } else if (holiday)             /* a holiday: tinted like the weekends, with a dot */
-            sx_rrect(c, &tint, x + 2, y + 2, cs - 4, cs - 4, sx_px(A, t->radius));
+            sx_rrect(c, &tint, x + in, y + in, cs - 2 * in, cs - 2 * in, sx_line_px(A, t->radius));
         sx_text(c, A->font, is_today ? &t->accent_text : weekend || holiday ? &t->accent : &t->fg,
                 x + (cs - sx_text_width(A, A->font, num)) / 2, y + (cs - sx_font_height(A->font)) / 2, num);
         if (holiday)
-            sx_circle(c, is_today ? &t->accent_text : &t->accent, x + cs / 2.0 - (is_today && own >= 0 ? sx_px(A, 3) : 0),
-                      y + cs - sx_px(A, 6), sx_px(A, 2));
+            sx_circle(c, is_today ? &t->accent_text : &t->accent, x + cs / 2.0 - (is_today && own >= 0 ? sx_pt(A, 2.25) : 0),
+                      y + cs - sx_pt(A, 4.5), sx_pt(A, 1.5));
         if (is_today && own >= 0 && own < PN)   /* today is the accent: its date a dot */
-            sx_circle(c, &PCOL[own], x + cs / 2.0 + (holiday ? sx_px(A, 3) : 0), y + cs - sx_px(A, 6), sx_px(A, 2));
+            sx_circle(c, &PCOL[own], x + cs / 2.0 + (holiday ? sx_pt(A, 2.25) : 0), y + cs - sx_pt(A, 4.5), sx_pt(A, 1.5));
     }
     /* under the month: its holidays by name, and where they come from (or that the year isn't
      * fetched yet) */
@@ -410,7 +410,7 @@ static void paint_one(Month *mo, SxCanvas *c, int x0, int y0, int year, int mont
                 if (Y->h[i].month == month && k + 1 < sizeof line)
                     k += (size_t) snprintf(line + k, sizeof line - k, "%s%d %s", k ? " · " : "", Y->h[i].day,
                                            Y->h[i].name);
-        int fy = gy + 6 * cs + sx_px(A, 6), fh = sx_font_height(small) + sx_px(A, 3);
+        int fy = gy + 6 * cs + sx_pt(A, 4.5), fh = sx_font_height(small) + sx_pt(A, 2.25);
         char fit[512];
         sx_text_fit(A, small, line, ow, fit, sizeof fit);
         sx_text(c, small, Y->have ? &t->fg : &t->dim, x0, fy, fit);
@@ -641,7 +641,7 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
     (void) data;
     SxTheme *t = &A->theme;
     if (POPUP)
-        sx_rrect_border(c, &t->bg, &t->border, 0, 0, w->w, w->h, sx_px(A, t->radius), 1);
+        sx_rrect_border(c, &t->bg, &t->border, 0, 0, w->w, w->h, sx_line_px(A, t->radius), 1);
     else
         sx_fill(c, &t->bg, 0, 0, w->w, w->h);
 }
@@ -649,7 +649,7 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
 static void layout(SxWindow *w, void *data)
 {
     (void) data;
-    int pad = sx_px(A, 8), mw, mh;
+    int pad = sx_pt(A, 6), mw, mh;
     sx_widget_size(&M->base, &mw, &mh);
     sx_widget_place(&M->base, (w->w - mw) / 2, pad, mw, mh);
     if (OPEN) {
@@ -751,7 +751,7 @@ int main(int argc, char **argv)
     M->base.cls = &MONTH;
     M->base.visible = 1;
     APP = calendar_app();
-    int pad = sx_px(A, 8), mw, mh;
+    int pad = sx_pt(A, 6), mw, mh;
     /* the size: the month (or three, if they fit on the screen), and the button under it if there
      * is one */
     own_load();
@@ -763,7 +763,7 @@ int main(int argc, char **argv)
     mh = months_px(M->count);
     int ww = mw + 2 * pad, wh = mh + 2 * pad + bh;
     if (POPUP) {
-        int sw = DisplayWidth(A->dpy, A->screen), sh = DisplayHeight(A->dpy, A->screen), gap = sx_px(A, 4);
+        int sw = DisplayWidth(A->dpy, A->screen), sh = DisplayHeight(A->dpy, A->screen), gap = sx_pt(A, 3);
         int x = at_x - ww / 2, y = at_y - wh - gap;
         if (!strcmp(edge, "top"))
             y = at_y + gap;
@@ -779,7 +779,7 @@ int main(int argc, char **argv)
         if (W)
             W->on_outside = gone;
     } else {
-        W = sx_window_new(A, _("slynxcal"), ww, wh, ww, wh, paint, NULL, NULL);
+        W = sx_window_new(A, _("slynxcal"), sx_to_pt(A, ww), sx_to_pt(A, wh), sx_to_pt(A, ww), sx_to_pt(A, wh), paint, NULL, NULL);
     }
     if (!W)
         return 1;

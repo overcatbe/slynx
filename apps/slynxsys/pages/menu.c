@@ -440,7 +440,7 @@ static void ask_icon(int row)
     snprintf(ICON_FOR, sizeof ICON_FOR, "%s", sx_tree_label(M.tree, row));
     char title[160];
     snprintf(title, sizeof title, _("Icon for “%s”"), ICON_FOR);
-    ICON_DLG = sys_dialog_new(title, NULL, 680, 560, icon_gone, NULL);   /* ten icons a row */
+    ICON_DLG = sys_dialog_new(title, NULL, 510, 420, icon_gone, NULL);   /* ten icons a row */
     SysForm *f = sys_dialog_form(ICON_DLG);
     SxWindow *win = form_window(f);
     form_text(f, N_("Shown in the menu when “Icons in the menu” is on. Apply saves it."));
@@ -650,7 +650,7 @@ static void build(SysForm *f)
     sx_widget_on_change(M.fold, on_tick, NULL);
     sx_fold_on_open(M.fold, on_open, NULL);
     sx_fold_on_drag(M.fold, on_drag, NULL);
-    form_fill(f, M.fold, 400, 0);      /* every header, and as much of the open one as the window has */
+    form_fill(f, M.fold, 300, 0);      /* every header, and as much of the open one as the window has */
     form_column(f, 1);                  /* every program left, your menu right */
     form_heading(f, N_("Your menu"));
     SxWidget *icons = sx_toggle_new(win, _("Icons in the menu"), sx_setting_bool("nav", "icons", 0));
@@ -663,7 +663,7 @@ static void build(SysForm *f)
     sx_tree_nested(M.tree, 1);
     sx_widget_on_change(M.tree, on_tree, NULL);
     sx_tree_on_menu(M.tree, on_menu, NULL);
-    form_fill(f, M.tree, 400, 0);
+    form_fill(f, M.tree, 300, 0);
 }
 
 static int apply(SysForm *f, char *msg, int len)

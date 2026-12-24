@@ -185,11 +185,10 @@ static SxWidget *list_for(SysForm *f, SxWindow *win, int rows)
 {
     SxApp *a = win->app;
     SxWidget *l = sx_list_new(win, NULL, 0, -1);
-    int rh = sx_font_height(a->font) + 2 * sx_px(a, a->theme.spacing);
-    double scale = sx_px(a, 1000) / 1000.0;
+    int rh = sx_font_height(a->font) + 2 * sx_space(a, SX_ROW);
     if (rows < 1)
         rows = 1;
-    form_tall(f, l, (int) (rows * rh / scale) + 4);
+    form_tall(f, l, sx_to_pt(a, rows * rh) + 3);
     return l;
 }
 

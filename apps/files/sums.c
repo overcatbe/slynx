@@ -149,7 +149,7 @@ static void layout(SxWindow *w, void *d)
     if (!s->close)
         return;
     SxApp *a = w->app;
-    int pad = sx_px(a, 16), ch = sx_control_height(a), gap = sx_px(a, 8), y = pad, lw = 0, cw, hh;
+    int pad = sx_pt(a, 12), ch = sx_control_height(a), gap = sx_pt(a, 6), y = pad, lw = 0, cw, hh;
     sx_widget_size(s->title, &cw, &hh);
     sx_widget_place(s->title, pad, y, w->w - 2 * pad, hh);
     y += hh + gap;
@@ -212,7 +212,7 @@ void sums_open(SxApp *app, const char *path)
     const char *b = strrchr(path, '/');
     char title[NAME_MAX + 32];
     snprintf(title, sizeof title, _("Checksums: %s"), b ? b + 1 : path);
-    s->win = sx_window_new(app, title, 960, 330, 560, 300, NULL, layout, s);   /* SHA-256 whole */
+    s->win = sx_window_new(app, title, 720, 247.5, 420, 225, NULL, layout, s);   /* SHA-256 whole */
     XSetTransientForHint(app->dpy, s->win->win, files_window()->win);
     s->title = sx_label_new(s->win, b ? b + 1 : path, SX_LABEL_BOLD);
     for (int i = 0; i < N_SUMS; i++) {
@@ -234,12 +234,12 @@ void sums_open(SxApp *app, const char *path)
     s->win->on_destroy = gone;
     sx_window_relayout(s->win);
     sx_window_focus(s->win, s->entry);
+    s->timer = sx_after(app, 100, tick, s);
     pthread_t th;
     if (pthread_create(&th, NULL, work, s) == 0) {
         pthread_detach(th);
     } else {
         __atomic_store_n(&s->done, -1, __ATOMIC_RELEASE);
-        unref(s);
+        unref(s);                       /* the thread's; the window keeps its own */
     }
-    s->timer = sx_after(app, 100, tick, s);
 }

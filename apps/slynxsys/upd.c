@@ -193,6 +193,8 @@ static int changelog_entry(const char *full, char *out, size_t n)
             char *colon = strstr(l, ":  ");
             if (out && colon)
                 k += (size_t) snprintf(out + k, n - k, "%s", colon + 3);
+            if (out && n && k >= n)
+                k = n - 1;
         }
     }
     fclose(f);

@@ -140,7 +140,7 @@ static Client *LAST_TITLE_CLIENT;
 /* ---- sizes from the theme ---- */
 static int border_px(void)
 {
-    int b = sx_px(A, A->theme.border_width);
+    int b = sx_line_px(A, A->theme.border_width);
     return b > 0 ? b : (A->theme.border_width > 0);
 }
 
@@ -193,7 +193,7 @@ static XftFont *title_font(void)
 
 static int title_px(void)
 {
-    return sx_font_height(title_font()) + 2 * sx_px(A, A->theme.spacing) - sx_px(A, 4);
+    return sx_font_height(title_font()) + 2 * sx_space(A, SX_ROW) - sx_pt(A, 3);
 }
 
 /* touch mode (slynxsys → Appearance → Touch): the edge you resize by is wide enough for a finger.
@@ -206,7 +206,7 @@ static int SNAP;
 
 static int grip_px(void)
 {
-    return sx_px(A, TOUCH ? 24 : 6);
+    return TOUCH ? sx_pt_fixed(A, 18) : sx_pt(A, 4.5);
 }
 
 /* ---- X errors: windows vanish while we talk about them; that's normal for a WM ---- */
@@ -415,7 +415,7 @@ static void read_hints(Client *c)
 {
     XSizeHints sh;
     long supplied;
-    c->min_w = c->min_h = sx_px(A, 60);
+    c->min_w = c->min_h = sx_pt(A, 45);
     if (XGetWMNormalHints(D, c->win, &sh, &supplied) && (sh.flags & PMinSize)) {
         if (sh.min_width > c->min_w)
             c->min_w = sh.min_width;
@@ -545,7 +545,7 @@ static void draw_pin(SxCanvas *cv, const XftColor *ink, const XftColor *fill, co
 static void button_box(Client *c, int which, int *x, int *y, int *w, int *h)
 {
     int s = c->t;
-    *w = s + sx_px(A, 8);
+    *w = s + sx_pt(A, 6);
     *h = s;
     *x = c->w - c->b - which * *w;
     *y = c->b;
@@ -579,8 +579,8 @@ static void draw_frame(Client *c)
                 sx_fill(cv, &hl, bx, by, bw, bh);
             }
             const XftColor *ink = c->hot == which && which == 1 ? &t->fg : focused ? &t->fg : &t->dim;
-            double cx = bx + bw / 2.0, cy = by + bh / 2.0, s = sx_px(A, 5) * grow,
-                   lw = (sx_px(A, 1) > 0 ? sx_px(A, 1) : 1) * (grow > 1 ? grow * 0.9 : 1);
+            double cx = bx + bw / 2.0, cy = by + bh / 2.0, s = sx_pt(A, 3.75) * grow,
+                   lw = sx_stroke(sx_pt(A, 3.75), 0.2) * (grow > 1 ? grow * 0.9 : 1);
             if (which == 1) {
                 sx_line(cv, ink, cx - s, cy - s, cx + s, cy + s, lw * 1.2);
                 sx_line(cv, ink, cx - s, cy + s, cx + s, cy - s, lw * 1.2);
@@ -602,7 +602,7 @@ static void draw_frame(Client *c)
         /* the title, cut short before the buttons */
         int bx, by, bw, bh;
         button_box(c, N_BUTTONS, &bx, &by, &bw, &bh);
-        int pad = sx_px(A, t->padding), tx = c->b + pad;
+        int pad = sx_space(A, SX_TO_LABEL), tx = c->b + pad;
         Client *st[MAX_STACK];
         int ns = stack_of(c, st);
         if ((c->icon || c->letter[0]) && icons_in_titles() && ns < 2) {   /* tiny: as tall as the title's letters */
@@ -612,7 +612,7 @@ static void draw_frame(Client *c)
             else                                /* our letter isn't drawn yet: written, in the text colour */
                 sx_text(cv, tf, focused ? &t->fg : &t->dim, tx + (is - sx_text_width(A, tf, c->letter)) / 2,
                         c->b + (c->t - is) / 2, c->letter);
-            tx += is + sx_px(A, 6);
+            tx += is + sx_pt(A, 4.5);
         }
         int room = bx - pad - tx;
         if (ns > 1) {                   /* a stack: a tab for each, this one's marked */
@@ -622,9 +622,9 @@ static void draw_frame(Client *c)
                 if (!me)
                     sx_fill(cv, &t->bg, x0, c->b, tw, c->t);
                 if (i)
-                    sx_fill(cv, &t->border, x0, c->b, sx_px(A, 1) > 0 ? sx_px(A, 1) : 1, c->t);
+                    sx_fill(cv, &t->border, x0, c->b, sx_pt(A, 0.75) > 0 ? sx_pt(A, 0.75) : 1, c->t);
                 if (me)                 /* the shown one: a line in the accent under it */
-                    sx_fill(cv, &t->accent, x0, c->b + c->t - sx_px(A, 2), tw, sx_px(A, 2));
+                    sx_fill(cv, &t->accent, x0, c->b + c->t - sx_pt(A, 1.5), tw, sx_pt(A, 1.5));
                 int r = tw - 2 * pad;
                 XRectangle cl = { (short) (x0 + pad), (short) c->b, (unsigned short) (r > 0 ? r : 0), (unsigned short) c->t };
                 XftDrawSetClipRectangles(cv->xft, 0, 0, &cl, 1);
@@ -689,7 +689,7 @@ static void keep_reachable(Client *c)
 {
     if (c->fullscreen)
         return;
-    int ax, ay, aw, ah, keep = sx_px(A, 80);
+    int ax, ay, aw, ah, keep = sx_pt(A, 60);
     work_area(&ax, &ay, &aw, &ah);
     if (c->x + c->w < ax + keep)
         c->x = ax + keep - c->w;
@@ -1725,7 +1725,7 @@ static void zone_hint(Client *c, int rx, int ry)
         zone_hint_hide();
         return;
     }
-    int ax, ay, aw, ah, x, y, w, h, t = sx_px(A, 3) > 2 ? sx_px(A, 3) : 3;
+    int ax, ay, aw, ah, x, y, w, h, t = sx_pt(A, 2.25) > 2 ? sx_pt(A, 2.25) : 3;
     mon_area(ZONE_MON(z), &ax, &ay, &aw, &ah);
     tiling_rect(c->desk, ZONE_OF(z), ax, ay, aw, ah, &x, &y, &w, &h);
     int r[4][4] = { { x, y, w, t }, { x, y + h - t, w, t }, { x, y, t, h }, { x + w - t, y, t, h } };
@@ -1978,7 +1978,7 @@ static void tile_new(Client *c, int fresh, Window parent, Atom type)
  * they are, free. One with a template: every window into a zone (a zone gone: picked anew) */
 static void tiling_saved(void)
 {
-    tiling_load();
+    tiling_load(A);
     for (Client *c = CLIENTS; c; c = c->next)
         if (c->zone >= 0 && !tiling_zones(c->desk))
             zone_leave(c, 0);
@@ -2054,8 +2054,9 @@ static void manage(Window w)
     }
     Client *c = calloc(1, sizeof *c);
     static unsigned long BORN;
-    if (c)
-        c->born = ++BORN;
+    if (!c)
+        return;
+    c->born = ++BORN;
     c->win = w;
     c->fx_note = -1;
     c->zone = -1;
@@ -2293,7 +2294,7 @@ static void find_menu(void)
 /* ---- dragging ---- */
 static int edges_at(Client *c, int rx, int ry)
 {
-    int e = 0, g = grip_px() + sx_px(A, 10);    /* corners are generous */
+    int e = 0, g = grip_px() + sx_pt(A, 7.5);    /* corners are generous */
     if (rx < c->x + g)
         e |= E_LEFT;
     else if (rx >= c->x + c->w - g)
@@ -2385,7 +2386,7 @@ static void drag_to(int rx, int ry)
     Client *c = DRAG.c;
     int dx = rx - DRAG.px, dy = ry - DRAG.py;
     if (c->zone >= 0 && DRAG.mode == DRAG_MOVE) {   /* in a zone: it follows, the target lights up */
-        if (!DRAG.moved && abs(dx) < sx_px(A, 8) && abs(dy) < sx_px(A, 8))
+        if (!DRAG.moved && abs(dx) < sx_pt(A, 6) && abs(dy) < sx_pt(A, 6))
             return;
         if (!DRAG.moved && c->maximized) {   /* back to its zone's size first, under the pointer */
             double f = (double) (DRAG.px - c->x) / c->w;
@@ -2404,7 +2405,7 @@ static void drag_to(int rx, int ry)
     if (DRAG.mode == DRAG_MOVE && c->maximized) {
         /* pulling a maximised window away: once the pointer has really moved, it comes back to
          * its own size, under the pointer at the same spot of the title */
-        if (abs(dx) < sx_px(A, 8) && abs(dy) < sx_px(A, 8))
+        if (abs(dx) < sx_pt(A, 6) && abs(dy) < sx_pt(A, 6))
             return;
         double f = (double) (DRAG.px - c->x) / c->w;
         set_maximized(c, 0);
@@ -2575,7 +2576,7 @@ static void on_button_press(XButtonEvent *e)
  * between two is crossed, not snapped at): the top maximises there, a side is its half */
 static void snap(Client *c, int rx, int ry)
 {
-    int edge = sx_px(A, TOUCH ? 12 : 2);     /* a finger stops a little short of the edge */
+    int edge = sx_pt_fixed(A, TOUCH ? 9 : 1.5);     /* a finger stops a little short of the edge */
     if (c->fullscreen || c->maximized || c->zone >= 0)
         return;
     int m = mon_at(rx, ry);
@@ -2872,17 +2873,18 @@ static void sw_draw(void)
     SxTheme *t = &A->theme;
     SxCanvas *cv = &SW.cv;
     sx_canvas_resize(cv, A, SW.win, SW.w, SW.h);
-    sx_rrect_border(cv, &t->bg, &t->border, 0, 0, SW.w, SW.h, sx_px(A, t->radius), 1);
+    sx_rrect_border(cv, &t->bg, &t->border, 0, 0, SW.w, SW.h, sx_line_px(A, t->radius), 1);
     XftFont *f = A->font_small ? A->font_small : A->font;
     for (int i = 0; i < SW.nt; i++) {
         Client *c = SW.c[i];
-        int x = SW.tx0 + i * (SW.tw + SW.gap), y = SW.gap, lw = sx_px(A, 3) > 2 ? sx_px(A, 3) : 3;
+        int x = SW.tx0 + i * (SW.tw + SW.gap), y = SW.gap, lw = sx_pt(A, 2.25) > 2 ? sx_pt(A, 2.25) : 3;
         if (i == SW.sel)
-            sx_rrect(cv, &t->accent, x - lw, y - lw, SW.tw + 2 * lw, SW.th + SW.title_h + 2 * lw, sx_px(A, t->radius));
+            sx_rrect(cv, &t->accent, x - lw, y - lw, SW.tw + 2 * lw, SW.th + SW.title_h + 2 * lw, sx_line_px(A, t->radius));
         XftColor tile;
         sx_color_mix(A, &t->bg, &t->fg, 8, &tile);
         sx_fill(cv, &tile, x, y, SW.tw, SW.th);
-        if (c->minimized || !comp_thumbnail(c->frame, cv->pic, x + 2, y + 2, SW.tw - 4, SW.th - 4)) {
+        int in = sx_pt(A, 1.5);
+        if (c->minimized || !comp_thumbnail(c->frame, cv->pic, x + in, y + in, SW.tw - 2 * in, SW.th - 2 * in)) {
             int is = SW.th / 2;         /* no picture (minimised): its icon, or its letter */
             if (c->icon)
                 sx_image_draw(cv, c->icon, x + (SW.tw - is) / 2, y + (SW.th - is) / 2, is, is);
@@ -2897,12 +2899,12 @@ static void sw_draw(void)
     }
     if (SW.sep)
         sx_fill(cv, &t->border, SW.gap, SW.sep, SW.w - 2 * SW.gap, 1);
-    int fh = sx_font_height(f), pad = sx_px(A, 8), is = 2 * fh;
+    int fh = sx_font_height(f), pad = sx_pt(A, 6), is = 2 * fh;
     for (int k = 0; k < SW.n_lab; k++) {        /* which workspace: a small W2, as in slynxcontrol */
         char ws[16];
         snprintf(ws, sizeof ws, _("W%d"), SW.lab_d[k] + 1);
-        int bh = fh + sx_px(A, 4);
-        sx_rrect(cv, &t->accent, SW.gap, SW.lab_y[k] + (SW.ch - bh) / 2, SW.lab_w, bh, sx_px(A, 4));
+        int bh = fh + sx_pt(A, 3);
+        sx_rrect(cv, &t->accent, SW.gap, SW.lab_y[k] + (SW.ch - bh) / 2, SW.lab_w, bh, sx_pt(A, 3));
         sx_text(cv, f, &t->accent_text, SW.gap + (SW.lab_w - sx_text_width(A, f, ws)) / 2,
                 SW.lab_y[k] + (SW.ch - fh) / 2, ws);
     }
@@ -2911,7 +2913,7 @@ static void sw_draw(void)
         int x = SW.cx[i], y = SW.cy[i], sel = i == SW.sel;
         XftColor chip;
         sx_color_mix(A, &t->bg, &t->fg, 8, &chip);
-        sx_rrect(cv, sel ? &t->accent : &chip, x, y, SW.cw, SW.ch, sx_px(A, t->radius));
+        sx_rrect(cv, sel ? &t->accent : &chip, x, y, SW.cw, SW.ch, sx_line_px(A, t->radius));
         if (c->icon)
             sx_image_draw(cv, c->icon, x + pad, y + (SW.ch - is) / 2, is, is);
         else if (c->letter[0])
@@ -2936,12 +2938,12 @@ static void sw_show(void)
     mon_area(mon_pointer(), &ax, &ay, &aw, &ah);       /* on the monitor you're looking at */
     XftFont *f = A->font_small ? A->font_small : A->font;
     int fh = sx_font_height(f);
-    SW.gap = sx_px(A, 14);
-    SW.title_h = fh + sx_px(A, 8);
+    SW.gap = sx_pt(A, 10.5);
+    SW.title_h = fh + sx_pt(A, 6);
     int room = aw * 9 / 10;
     SW.w = SW.h = SW.sep = 0;
     if (SW.nt) {
-        SW.th = ah / 6 < sx_px(A, 200) ? ah / 6 : sx_px(A, 200);
+        SW.th = ah / 6 < sx_pt(A, 150) ? ah / 6 : sx_pt(A, 150);
         SW.tw = SW.th * 16 / 10;
         if (SW.nt * (SW.tw + SW.gap) + SW.gap > room) {     /* many: smaller tiles, all in one row */
             SW.tw = (room - SW.gap) / SW.nt - SW.gap;
@@ -2954,12 +2956,12 @@ static void sw_show(void)
     if (SW.n > SW.nt) {
         /* the other workspaces: a line each, "W2" and then its windows as chips, all one size (two
          * lines of title); a full line goes on under it; no more than half the screen high */
-        int cg = sx_px(A, 6), pad = sx_px(A, 8);
+        int cg = sx_pt(A, 4.5), pad = sx_pt(A, 6);
         SW.ch = 2 * fh + 2 * pad;
-        SW.cw = sx_px(A, 220);
+        SW.cw = sx_pt(A, 165);
         char ws[16];
         snprintf(ws, sizeof ws, _("W%d"), N_DESKS);
-        SW.lab_w = sx_text_width(A, f, ws) + sx_px(A, 10);
+        SW.lab_w = sx_text_width(A, f, ws) + sx_pt(A, 7.5);
         int x0 = SW.gap + SW.lab_w + SW.gap, most = 0;
         for (int i = SW.nt, run = 0; i < SW.n; i++) {          /* the most chips one workspace has */
             run = i > SW.nt && SW.c[i]->desk == SW.c[i - 1]->desk ? run + 1 : 1;
@@ -3586,7 +3588,7 @@ static void on_key(XKeyEvent *e)
         else if (DRAG.keys && (ks == XK_Return || ks == XK_KP_Enter || ks == XK_space))
             end_drag(0, e->time, "Enter");
         else if (DRAG.keys && (ks == XK_Left || ks == XK_Right || ks == XK_Up || ks == XK_Down)) {
-            int step = e->state & ShiftMask ? 1 : sx_px(A, 10);      /* with Shift: a pixel at a time */
+            int step = e->state & ShiftMask ? 1 : sx_pt(A, 7.5);      /* with Shift: a pixel at a time */
             XWarpPointer(D, None, None, 0, 0, 0, 0, ks == XK_Left ? -step : ks == XK_Right ? step : 0,
                          ks == XK_Up ? -step : ks == XK_Down ? step : 0);
         }
@@ -4086,7 +4088,7 @@ static void theme_saved(void)
     sx_theme_reload(A);
     TSTEP = -1;                         /* the fonts may be new: the title's again */
     media_theme_changed();
-    comp_set_radius(sx_px(A, A->theme.radius));
+    comp_set_radius(sx_line_px(A, A->theme.radius));
     effects_now();
     border_to_comp();
     for (Client *c = CLIENTS; c; c = c->next)
@@ -4112,6 +4114,10 @@ static void theme_saved(void)
         XClearWindow(D, c->frame);
         draw_frame(c);
     }
+    static double em;                   /* another font or scale: the gap between the zones is another too */
+    if (em != A->em)
+        tiling_saved();
+    em = A->em;
     paint_desktop();
     bridge_all(A);                      /* GTK, Qt, fontconfig, Xft follow the theme too */
 }
@@ -4513,7 +4519,7 @@ int main(int argc, char **argv)
         }
     }
     read_n_desks();                     /* before the windows there are are taken in (fewer: the last) */
-    tiling_load();                      /* the workspaces' templates, too */
+    tiling_load(A);                      /* the workspaces' templates, too */
     grab_keys();
     load_keys();
     media_start(A);
@@ -4528,7 +4534,7 @@ int main(int argc, char **argv)
     slow_setting();
     comp_round_query(wants_round);
     comp_client_query(client_of);
-    comp_set_radius(sx_px(A, A->theme.radius));
+    comp_set_radius(sx_line_px(A, A->theme.radius));
     effects_now();
     border_to_comp();
     paint_desktop();                    /* after: the compositor takes the picture */

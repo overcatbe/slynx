@@ -478,7 +478,7 @@ void share_export_open(const Persona *src)
         return;
     char title[200];
     snprintf(title, sizeof title, _("Export %s"), E.p.name);
-    E.d = sys_dialog_new(title, NULL, 560, 520, ex_gone, NULL);
+    E.d = sys_dialog_new(title, NULL, 420, 390, ex_gone, NULL);
     if (!E.d) {
         persona_free(&E.p);
         return;
@@ -850,7 +850,7 @@ static void unzipped(SxApp *app, int code, const char *out, void *data)
         *I.url = 0;
     const char *prompt = text ? strstr(text, "\n\n") : NULL;
     /* the window: its face and name, the start of its prompt, what came with it */
-    I.d = sys_dialog_new(N_("Import a persona"), NULL, 560, 560, im_gone, NULL);
+    I.d = sys_dialog_new(N_("Import a persona"), NULL, 420, 420, im_gone, NULL);
     if (!I.d) {
         free(text);
         rm_tree(I.tmp);
@@ -860,7 +860,7 @@ static void unzipped(SxApp *app, int code, const char *out, void *data)
     SysForm *f = sys_dialog_form(I.d);
     SxWindow *win = form_window(f);
     form_full_width(f);
-    SxWidget *face = face_new(win, 96);
+    SxWidget *face = face_new(win, 72);
     char pic[2400] = "";
     const char *pics[] = { "picture.png", "picture.jpg", "picture.jpeg", "picture.webp" };
     for (int i = 0; i < 4 && !*pic; i++) {
@@ -876,7 +876,7 @@ static void unzipped(SxApp *app, int code, const char *out, void *data)
     SxWidget *tb = sx_textbox_new(win, start, 6);
     sx_textbox_wrap(tb, 1);
     sx_textbox_readonly(tb, 1);
-    form_tall(f, tb, 140);
+    form_tall(f, tb, 105);
     /* what came with it */
     form_heading(f, N_("With it"));
     char line[600], size[32];

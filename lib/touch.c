@@ -292,7 +292,7 @@ int sx_touch_motion(SxWindow *w, XMotionEvent *e)
     SxApp *app = w->app;
     if (app->replay || !app->finger || app->tmode == T_NONE)
         return 0;
-    int dx = e->x_root - app->lp_ev.x_root, dy = e->y_root - app->lp_ev.y_root, far = sx_px(app, 12);
+    int dx = e->x_root - app->lp_ev.x_root, dy = e->y_root - app->lp_ev.y_root, far = sx_pt_fixed(app, 9);
     int moved = dx * dx + dy * dy > far * far;
     switch (app->tmode) {
     case T_ARMED:                       /* moved: a drag or the widget's own business, no menu */

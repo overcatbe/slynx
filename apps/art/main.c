@@ -435,8 +435,8 @@ static void as_layout(SxWindow *w, void *data)
 {
     (void) data;
     SxApp *a = w->app;
-    int pad = sx_px(a, a->theme.padding), ch = sx_control_height(a);
-    int left = 2 * pad, right = w->w - 2 * pad, y = 2 * pad, label = sx_px(a, 80), fx = left + label;
+    int pad = sx_space(a, SX_TO_LABEL), ch = sx_control_height(a);
+    int left = 2 * pad, right = w->w - 2 * pad, y = 2 * pad, label = sx_pt(a, 60), fx = left + label;
     sx_widget_place(D.l_for, left, y, label - pad, ch);
     sx_widget_place(D.forwho, fx, y, right - fx, ch);
     y += ch + pad;
@@ -506,7 +506,7 @@ static void on_save_as(SxWidget *w, void *d)
         sx_window_present(D.win);
         return;
     }
-    D.win = sx_window_new(W.app, _("Save as a look"), 520, 186, 420, 170, background, NULL, NULL);
+    D.win = sx_window_new(W.app, _("Save as a look"), 390, 139.5, 315, 127.5, background, NULL, NULL);
     if (!D.win)
         return;
     const char *items[MAXP + 1] = { _("Your looks") };
@@ -945,11 +945,11 @@ static void layout(SxWindow *w, void *data)
 {
     (void) data;
     SxApp *a = w->app;
-    int pad = sx_px(a, a->theme.padding), ch = sx_control_height(a), x, bw, bh;
+    int pad = sx_space(a, SX_TO_LABEL), ch = sx_control_height(a), x, bw, bh;
     int left = 2 * pad, right = w->w - 2 * pad, top = 2 * pad, label = 0;
     int bottom = w->h - 2 * pad - ch;
-    int col = (right - left) * 34 / 100, least = sx_px(a, 400);
-    col = col < least ? least : col > sx_px(a, 620) ? sx_px(a, 620) : col;
+    int col = (right - left) * 34 / 100, least = sx_pt(a, 300);
+    col = col < least ? least : col > sx_pt(a, 465) ? sx_pt(a, 465) : col;
     /* the bottom row, the whole width */
     x = place_right(W.paint, right, bottom, ch);
     x = place_right(W.stop, x - pad, bottom, ch);
@@ -1032,7 +1032,7 @@ static void layout(SxWindow *w, void *data)
     }
     sx_scroll_content(W.sc, cy);
     /* right: the picture, the earlier ones */
-    int rx = left + col + 2 * pad, sh = sx_px(a, 88);
+    int rx = left + col + 2 * pad, sh = sx_pt(a, 66);
     sx_widget_place(W.view, rx, top, right - rx, end - sh - pad - top);
     sx_widget_place(W.strip, rx, end - sh, right - rx, sh);
 }
@@ -1201,14 +1201,14 @@ int main(int argc, char **argv)
     sx_mkdirs(W.cache, 0700);
     looks_own_home(own, sizeof own);
     snprintf(W.dir, sizeof W.dir, "%s/slynxart", own);
-    int mx, my, mw, mh, ww = 1440, wh = 860;    /* 80 % of the monitor it opens on */
+    int mx, my, mw, mh;
+    double ww = 1080, wh = 645;         /* 80 % of the monitor it opens on */
     sx_pointer_monitor(W.app, &mx, &my, &mw, &mh);
-    double sc = W.app->scale > 0 ? W.app->scale : 1.0;
     if (mw > 0 && mh > 0) {
-        ww = (int) (mw * 0.8 / sc), wh = (int) (mh * 0.8 / sc);
-        ww = ww < 1000 ? 1000 : ww, wh = wh < 640 ? 640 : wh;
+        ww = sx_to_pt(W.app, mw * 0.8), wh = sx_to_pt(W.app, mh * 0.8);
+        ww = ww < 750 ? 750 : ww, wh = wh < 480 ? 480 : wh;
     }
-    W.win = sx_window_new(W.app, "slynxart", ww, wh, 1000, 600, background, NULL, NULL);
+    W.win = sx_window_new(W.app, "slynxart", ww, wh, 750, 450, background, NULL, NULL);
     if (!W.win)
         return 1;
     sx_window_main(W.win);

@@ -170,8 +170,8 @@ static void fl_paint(SxWidget *w, SxCanvas *c)
     Pick *p = l->p;
     SxApp *a = w->win->app;
     SxTheme *t = &a->theme;
-    int rh = fl_row_h(w), pad = sx_px(a, t->padding);
-    sx_rrect(c, &t->surface, w->x, w->y, w->w, w->h, sx_px(a, t->radius));
+    int rh = fl_row_h(w), pad = sx_space(a, SX_TO_LABEL);
+    sx_rrect(c, &t->surface, w->x, w->y, w->w, w->h, sx_line_px(a, t->radius));
     l->rows_shown = w->h / rh;
     if (l->top > p->n_shown - l->rows_shown)
         l->top = p->n_shown - l->rows_shown;
@@ -184,8 +184,8 @@ static void fl_paint(SxWidget *w, SxCanvas *c)
         if (l->top + r == l->sel) {
             XftColor tint;
             sx_color_mix(a, &t->surface, &t->accent, 26, &tint);
-            sx_rrect(c, &tint, w->x + sx_px(a, 2), y + sx_px(a, 1), w->w - sx_px(a, 4), rh - sx_px(a, 2),
-                     sx_px(a, t->radius));
+            sx_rrect(c, &tint, w->x + sx_pt(a, 1.5), y + sx_pt(a, 0.75), w->w - sx_pt(a, 3), rh - sx_pt(a, 1.5),
+                     sx_line_px(a, t->radius));
         }
         XftFont *ff = fl_font(l, fi);
         char note[64] = "";
@@ -261,7 +261,7 @@ static int fl_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
 
 static void fl_size(SxWidget *w, int *width, int *height)
 {
-    *width = sx_px(w->win->app, 300);
+    *width = sx_pt(w->win->app, 225);
     *height = fl_row_h(w) * 10;
 }
 
@@ -398,7 +398,7 @@ static void pick_layout(SxWindow *w, void *data)
 {
     Pick *p = data;
     SxApp *a = w->app;
-    int pad = sx_px(a, 16), gap = sx_px(a, 8), ch = sx_control_height(a), bw, bh;
+    int pad = sx_pt(a, 12), gap = sx_pt(a, 6), ch = sx_control_height(a), bw, bh;
     int y = pad, inner = w->w - 2 * pad;
     sx_widget_place(p->search, pad, y, inner, ch);
     y += ch + gap;
@@ -447,7 +447,7 @@ static void on_choose(SxWidget *w, void *data)
     load_families(p);
     p->shown = calloc((size_t) p->n_fam * 2 + 1, sizeof *p->shown);
     snprintf(p->picked, sizeof p->picked, "%s", fc->family);
-    p->win = sx_window_new(w->win->app, _("Choose a font"), 560, 620, 420, 420, NULL, NULL, p);
+    p->win = sx_window_new(w->win->app, _("Choose a font"), 420, 465, 315, 315, NULL, NULL, p);
     p->search = sx_entry_new(p->win, "", _("Find a font…"));
     sx_entry_search(p->search, 1);
     sx_entry_live(p->search, 1);

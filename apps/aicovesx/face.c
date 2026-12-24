@@ -24,7 +24,7 @@
 
 typedef struct {
     SxWidget base;
-    int size;                       /* pixels at scale 1 */
+    double size;                    /* pt */
     SxImage *im;                    /* the picture, round; NULL: the letter */
     char letter[8];
     int state, badge;
@@ -37,7 +37,7 @@ typedef struct {
 
 enum { RING_THINKING, RING_LOADING, RING_PAINTING, RING_SPEAKING };
 
-static int ring(SxWidget *w) { return sx_px(w->win->app, 5); }
+static int ring(SxWidget *w) { return sx_pt(w->win->app, 3.75); }
 
 /* a colour of the theme ("#rrggbb"), else the default */
 static void ring_spec(const char *name, const char *dflt, char *out, size_t n)
@@ -110,7 +110,7 @@ static void paint(SxWidget *w, SxCanvas *c)
 
 static void size(SxWidget *w, int *width, int *height)
 {
-    *width = *height = sx_px(w->win->app, ((Face *) w)->size);
+    *width = *height = sx_pt(w->win->app, ((Face *) w)->size);
 }
 
 static void press(SxWidget *w, int x, int y, int button)
@@ -143,14 +143,14 @@ static void destroy(SxWidget *w)
 
 static const SxClass FACE = { .name = "portrait", .paint = paint, .size = size, .press = press, .destroy = destroy };
 
-SxWidget *face_new(SxWindow *win, int size_px)
+SxWidget *face_new(SxWindow *win, double size)
 {
     Face *f = calloc(1, sizeof *f);
     if (!f)
         return NULL;
     f->base.cls = &FACE;
     f->base.visible = 1;
-    f->size = size_px;
+    f->size = size;
     sx_window_add(win, &f->base);
     return &f->base;
 }
@@ -195,7 +195,7 @@ void face_set(SxWidget *w, const char *picture, const char *name)
     SxApp *a = w->win->app;
     if (f->im)
         sx_image_free(f->im);
-    int inner = sx_px(a, f->size) - 2 * (ring(w) + 1);
+    int inner = sx_pt(a, f->size) - 2 * (ring(w) + 1);
     f->im = picture && *picture ? face_round_image(a, picture, inner) : NULL;
     *f->letter = 0;
     if (name && *name) {            /* the whole first character (UTF-8) */

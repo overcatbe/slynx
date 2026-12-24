@@ -443,7 +443,7 @@ static void do_show(void)
 {
     if (V.view)
         sys_dialog_close(V.view);       /* another one's: this one's instead */
-    V.view = sys_dialog_new(V.picked, "", 640, 440, view_gone, NULL);
+    V.view = sys_dialog_new(V.picked, "", 480, 330, view_gone, NULL);
     if (!V.view)
         return;
     SysForm *f = sys_dialog_form(V.view);
@@ -582,7 +582,7 @@ static void do_edit(int is_new)
     }
     char title[600];
     snprintf(title, sizeof title, is_new ? _("New password") : _("Edit %s"), V.picked);
-    V.edit = sys_dialog_new(title, "", 680, 560, edit_gone, NULL);
+    V.edit = sys_dialog_new(title, "", 510, 420, edit_gone, NULL);
     if (!V.edit)
         return;
     SysForm *f = sys_dialog_form(V.edit);
@@ -865,7 +865,7 @@ static void build(SysForm *f)
     V.list = sx_list_new(win, NULL, 0, -1);
     sx_widget_on_change(V.list, on_pick, NULL);
     sx_list_on_action(V.list, on_action, NULL);
-    form_fill(f, V.list, 280, 60);
+    form_fill(f, V.list, 210, 45);
 
     form_group(f, G_IMPORT);            /* an import's tick list, in the list's place */
     V.i_say = sx_para_new(win, "", SX_LABEL_NORMAL);
@@ -875,7 +875,7 @@ static void build(SysForm *f)
     SxWidget *ib[] = { V.i_go, V.i_cancel };
     form_line_left(f, ib, 2);
     V.i_fold = sx_fold_new(win);
-    form_fill(f, V.i_fold, 280, 60);
+    form_fill(f, V.i_fold, 210, 45);
     form_group(f, 0);
     groups();
 }

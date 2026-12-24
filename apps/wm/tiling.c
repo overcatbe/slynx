@@ -4,7 +4,7 @@
  *
  *   tiling-2 = 2x2 0.62 0.45                      workspace 2: four zones, dividers at 62 % / 45 %
  *   tiling-2-zone1 = slynxterm.desktop ~/Projects  zone 1: its program, a folder if wanted
- *   tiling-2-gap = 8                               px between the zones and round them (0 none)
+ *   tiling-2-gap-pt = 6                            pt between the zones and round them (0 none)
  *
  * Shapes: halves (left | right), vhalves (top over bottom), thirds (three columns), 2x2.
  * Zones count left to right, then top to bottom. No line: the workspace is free. */
@@ -27,7 +27,7 @@ static void free_desk(TileDesk *t)
     memset(t, 0, sizeof *t);
 }
 
-void tiling_load(void)
+void tiling_load(SxApp *sx)
 {
     SxProgram **all = NULL;
     int n_all = 0;
@@ -58,7 +58,10 @@ void tiling_load(void)
             t->b = b < 0 ? 0.5 : clamp(b, 0.1, 0.9);
         }
         snprintf(key, sizeof key, "tiling-%d-gap", d + 1);
-        t->gap = sx_setting_int("wm", key, 0, 0, 32);
+        int px = sx_setting_int("wm", key, 0, 0, 32);       /* px until 0.5.4 */
+        snprintf(key, sizeof key, "tiling-%d-gap-pt", d + 1);
+        t->gap_pt = sx_setting_int("wm", key, px ? (int) (sx_to_pt(sx, px) + 0.5) : 0, 0, 24);
+        t->gap = sx_pt(sx, t->gap_pt);
         for (int z = 0; z < tiling_zones(d); z++) {
             snprintf(key, sizeof key, "tiling-%d-zone%d", d + 1, z + 1);
             const char *zv = sx_setting_get("wm", key);

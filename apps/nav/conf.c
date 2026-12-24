@@ -6,6 +6,8 @@
  *   shown=firefox.desktop;millerx.desktop;
  *   pinned=millerx.desktop;
  *                                   (both for a slynxnav before [layout] menu=, or a file from one)
+ *   slynx-known=slynxterm.desktop;  (slynx's own programs offered so far: a new one goes into the category
+ *                                   "slynx" by itself, one taken out stays out; ours_add)
  *   [session]
  *   lock=auto
  *   show_lock=true
@@ -26,7 +28,7 @@
  * Older files: [layout] without menu=, its top= on top, then the categories; under them the bottom, [menu]
  * bottom= / bottom-category= (own rows without the @), before that loose= / tools= / session=.
  *
- * Without the file: every program shown, the session actions on. */
+ * Without the file: slynx's own programs in "slynx", the session actions on. */
 #include "nav.h"
 #include <ctype.h>
 #include <stdio.h>
@@ -317,9 +319,55 @@ static void unsorted_menu(Conf *c, SxProgram **apps, int n)
     c->unsorted = 0;
 }
 
+static int in_list(char **v, int n, const char *s)
+{
+    for (int i = 0; i < n; i++)
+        if (!strcmp(v[i], s))
+            return 1;
+    return 0;
+}
+
+/* slynx's own programs (SX_CATEGORIES[0]) into the category "slynx", each once: not one that is somewhere in the menu,
+ * not one that was offered before (then it was taken out). A menu sorted without that category stays as it is; a new
+ * user's gets it. Kept with the next Apply in slynxsys, until then found anew each time */
+static void ours_add(Conf *c, SxProgram **apps, int n)
+{
+    /* a file from before slynx-known=: it could have had these */
+    static const char *const BEFORE[] = {
+        "millersx.desktop", "slynxterm.desktop", "slynxedit.desktop", "slynxview.desktop", "slynxshot.desktop",
+        "slynxsvg.desktop", "slynxtraffic.desktop", "aicovesx.desktop", "slynxvault.desktop", "slynxmail.desktop",
+        "slynxcal.desktop", "slynxdisk.desktop", "slynxmedia.desktop", "slynxvoice.desktop", "slynxart.desktop",
+    };
+    if (!c->has_known && !c->fresh)
+        for (size_t i = 0; i < sizeof BEFORE / sizeof BEFORE[0]; i++)
+            list_add(&c->known, &c->n_known, BEFORE[i]);
+    c->has_known = 1;
+    const char *group = SX_CATEGORIES[0];
+    int g = cat_named(c->cats, c->n_cats, group, strlen(group)), here = c->fresh;
+    for (int i = 0; c->unsorted && !here && i < n; i++)
+        here = conf_is_shown(c, apps[i]->id) && !strcmp(conf_category(c, apps[i]), group);
+    for (int i = 0; i < n; i++) {
+        const char *id = apps[i]->id;
+        if (apps[i]->cat || in_list(c->known, c->n_known, id))
+            continue;
+        list_add(&c->known, &c->n_known, id);
+        if (c->unsorted) {
+            if (here && !conf_is_shown(c, id))
+                list_add(&c->shown, &c->n_shown, id);
+            continue;
+        }
+        int there = in_list(c->menu, c->n_menu, id);
+        for (int j = 0; j < c->n_cats && !there; j++)
+            there = in_list(c->cats[j].ids, c->cats[j].n, id);
+        if (g >= 0 && !there)
+            list_add(&c->cats[g].ids, &c->cats[g].n, id);
+    }
+}
+
 void conf_rows(Conf *c, SxProgram **apps, int n)
 {
     int seen[N_NAV_KEYS] = { 0 };
+    ours_add(c, apps, n);
     if (c->unsorted)
         unsorted_menu(c, apps, n);
     conf_rows_free(c);
@@ -367,7 +415,7 @@ void conf_load(Conf *c)
     sx_config_path("slynx/nav.conf", FILE_READ, sizeof FILE_READ);
     FILE *f = fopen(FILE_READ, "r");
     if (!f) {
-        c->unsorted = 1;
+        c->unsorted = c->fresh = 1;
         old_bottom(c, btop, n_btop, g, ng, old, n_old);    /* as it comes: Tools and Session */
         return;
     }
@@ -394,6 +442,10 @@ void conf_load(Conf *c)
         char *key = sx_trim(l), *val = sx_trim(eq + 1);
         if (!strcmp(group, "menu") && !strcmp(key, "shown")) {
             c->shown = split(val, &c->n_shown);
+        } else if (!strcmp(group, "menu") && !strcmp(key, "slynx-known")) {
+            free_strings(c->known, c->n_known);
+            c->known = split(val, &c->n_known);
+            c->has_known = 1;
         } else if (!strcmp(group, "menu") && !strcmp(key, "pinned")) {
             c->pinned = split(val, &c->n_pinned);
         } else if (!strcmp(group, "menu") && !strcmp(key, "bottom")) {
@@ -617,6 +669,12 @@ int conf_save(const Conf *c)
     fprintf(f, "# slynxnav, the slynx menu (slynxsys → Desktop → slynxnav writes this)\n[menu]\n");
     put_apps(f, "shown", c, 1);
     put_apps(f, "pinned", c, 0);
+    if (c->n_known) {
+        fputs("slynx-known=", f);
+        for (int i = 0; i < c->n_known; i++)
+            put_item(f, c->known[i]);
+        fputc('\n', f);
+    }
     fprintf(f, "\n[categories]\n");
     for (int i = 0; i < c->n_cat; i++)
         fprintf(f, "%s=%s\n", c->cat_id[i], c->cat_name[i]);

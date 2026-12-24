@@ -84,7 +84,7 @@ set: How many | 1 to 8 workspaces | 1
 set: Alt+Tab: windows of all workspaces | on, off | off
 set: Scroll on the desktop changes workspace | on, off | off
 set: Template for, Shape | Free, Halves, Top and bottom, Thirds, 2×2 | Free
-set: Gap | 0 to 32 px between zones | 0
+set: Gap | 0 to 24 pt between zones | 0
 
 Under [Appearance, Screen > page:desktop/appearance/Screen]:
 

@@ -6,7 +6,7 @@
  * colour, with thin lines between them: complementary is a line across, triadic a triangle,
  * analogous three neighbours. The bar is for the dot last touched (it has a ring): how bright.
  *
- *   sx_wheel_new(win)                 the widget (200 px at scale 1, and the bar)
+ *   sx_wheel_new(win)                 the widget (150 pt, and the bar)
  *   sx_wheel_set(w, colors)           the three colours ("#rrggbb"), dots where they are
  *   sx_wheel_moved(w, &which, out)    after its on_change: which dot was moved (0 yours, 1, 2)
  *                                     and its colour now
@@ -21,8 +21,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define GAP 14                          /* between the disc and the bar */
-#define BAR 16                          /* the bar's width */
+#define GAP 10.5                          /* between the disc and the bar */
+#define BAR 12                          /* the bar's width */
 
 typedef struct {
     SxWidget base;
@@ -95,8 +95,8 @@ static uint32_t argb(double r, double g, double b, double alpha)    /* premultip
 static void geometry(SxWidget *w, int *d, double *cx, double *cy, double *ro, int *bx, int *by, int *bw)
 {
     SxApp *a = w->win->app;
-    int gap = sx_px(a, GAP);
-    *bw = sx_px(a, BAR);
+    int gap = sx_pt(a, GAP);
+    *bw = sx_pt(a, BAR);
     *d = w->h < w->w - gap - *bw ? w->h : w->w - gap - *bw;
     *cx = w->x + *d / 2.0;          /* at the left, like every control */
     *cy = w->y + w->h / 2.0;
@@ -182,25 +182,25 @@ static void wheel_paint(SxWidget *w, SxCanvas *c)
         sx_image_draw(c, wh->bar, bx, by, bw, d);
     if (!wh->has)
         return;
-    int my = by + (int) lround((1 - wh->val[k]) * (d - 1)), mh = sx_px(a, 2) > 1 ? sx_px(a, 2) : 2;
-    sx_fill(c, &t->bg, bx - sx_px(a, 3), my - mh, bw + 2 * sx_px(a, 3), 3 * mh);     /* how bright: across */
-    sx_fill(c, &t->fg, bx - sx_px(a, 3), my - mh / 2, bw + 2 * sx_px(a, 3), mh);
+    int my = by + (int) lround((1 - wh->val[k]) * (d - 1)), mh = sx_pt(a, 1.5) > 1 ? sx_pt(a, 1.5) : 2;
+    sx_fill(c, &t->bg, bx - sx_pt(a, 2.25), my - mh, bw + 2 * sx_pt(a, 2.25), 3 * mh);     /* how bright: across */
+    sx_fill(c, &t->fg, bx - sx_pt(a, 2.25), my - mh / 2, bw + 2 * sx_pt(a, 2.25), mh);
     double x[3], y[3];
     for (int i = 0; i < 3; i++)
         dot_at(w, i, &x[i], &y[i]);
     for (int i = 0; i < 3; i++)                 /* the shape: a line, a triangle …, dark edged (the white middle) */
-        sx_line(c, &t->bg, x[i], y[i], x[(i + 1) % 3], y[(i + 1) % 3], sx_px(a, 3));
+        sx_line(c, &t->bg, x[i], y[i], x[(i + 1) % 3], y[(i + 1) % 3], sx_pt(a, 2.25));
     for (int i = 0; i < 3; i++)
-        sx_line(c, &t->fg, x[i], y[i], x[(i + 1) % 3], y[(i + 1) % 3], sx_px(a, 1));
-    double r = sx_px(a, 8);
+        sx_line(c, &t->fg, x[i], y[i], x[(i + 1) % 3], y[(i + 1) % 3], sx_pt(a, 0.75));
+    double r = sx_pt(a, 6);
     for (int i = 2; i >= 0; i--) {              /* yours (the accent) on top, bigger, a thick ring */
         XftColor col;
-        double ri = i ? r : r * 1.3, edge = ri + sx_px(a, i ? 2 : 4);
+        double ri = i ? r : r * 1.3, edge = ri + sx_pt(a, i ? 1.5 : 3);
         if (i == k) {                           /* the bar's: one more ring, apart */
-            sx_circle(c, &t->fg, x[i], y[i], edge + sx_px(a, 5));
-            sx_circle(c, &t->bg, x[i], y[i], edge + sx_px(a, 3));
+            sx_circle(c, &t->fg, x[i], y[i], edge + sx_pt(a, 3.75));
+            sx_circle(c, &t->bg, x[i], y[i], edge + sx_pt(a, 2.25));
         }
-        sx_circle(c, &t->bg, x[i], y[i], edge + sx_px(a, 1));
+        sx_circle(c, &t->bg, x[i], y[i], edge + sx_pt(a, 0.75));
         sx_circle(c, &t->fg, x[i], y[i], edge);
         if (XftColorAllocName(a->dpy, a->visual, a->cmap, wh->col[i], &col)) {
             sx_circle(c, &col, x[i], y[i], ri);
@@ -212,8 +212,8 @@ static void wheel_paint(SxWidget *w, SxCanvas *c)
 static void wheel_size(SxWidget *w, int *width, int *height)
 {
     SxApp *a = w->win->app;
-    *width = sx_px(a, 200) + sx_px(a, GAP) + sx_px(a, BAR);
-    *height = sx_px(a, 200);
+    *width = sx_pt(a, 150) + sx_pt(a, GAP) + sx_pt(a, BAR);
+    *height = sx_pt(a, 150);
 }
 
 static void wheel_drag(SxWidget *w, int x, int y)
@@ -251,13 +251,13 @@ static void wheel_press(SxWidget *w, int x, int y, int button)
     int X = x + w->x, Y = y + w->y;
     wh->which = -1;
     wh->on_bar = 0;
-    if (X >= bx - sx_px(a, 4) && X <= bx + bw + sx_px(a, 4) && Y >= by - sx_px(a, 4) && Y <= by + d + sx_px(a, 4)) {
+    if (X >= bx - sx_pt(a, 3) && X <= bx + bw + sx_pt(a, 3) && Y >= by - sx_pt(a, 3) && Y <= by + d + sx_pt(a, 3)) {
         wh->which = wh->sel;                    /* the bar: the dot last touched */
         wh->on_bar = 1;
         wheel_drag(w, x, y);
         return;
     }
-    double best = sx_px(a, 14), px, py;
+    double best = sx_pt(a, 10.5), px, py;
     for (int i = 0; i < 3; i++) {
         dot_at(w, i, &px, &py);
         double dist = hypot(X - px, Y - py);
@@ -265,7 +265,7 @@ static void wheel_press(SxWidget *w, int x, int y, int button)
             best = dist, wh->which = i;
     }
     if (wh->which < 0) {                        /* on the disc elsewhere: your colour goes there */
-        if (hypot(X - cx, Y - cy) > ro + sx_px(a, 4))
+        if (hypot(X - cx, Y - cy) > ro + sx_pt(a, 3))
             return;
         wh->which = 0;
     }

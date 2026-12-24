@@ -27,11 +27,11 @@ typedef struct {
     SxWidget *label, *control;
     SxWidget *line[MAX_LINE];       /* R_LINE: several controls side by side */
     int n_line;
-    int height;                     /* R_WIDE: this tall (pixels at scale 1); 0 = as it asks */
+    double height;                  /* R_WIDE: this tall (pt); 0 = as it asks */
     int fill_room;                  /* R_WIDE from form_fill: shares what's left down to the window's bottom */
     int (*tall)(SxWidget *w);       /* form_fill_as: what it needs, asked anew each time */
     SxWidget *grip;                 /* form_grow: the bar under it, dragged: its height */
-    int fixed;                      /* form_grow: the height it was dragged to (px at scale 1; 0 growing) */
+    int fixed;                      /* form_grow: the height it was dragged to (1 = SX_STORED pt; 0 growing) */
     int grip_from;                  /* form_grow: its height when the drag began (px) */
     int group;                      /* 0: always there; else shown with its group (form_show_group) */
     int tab;                        /* 0: on every tab; else only on that tab (form_show_tab) */
@@ -43,7 +43,7 @@ typedef struct {
     int flush;                      /* R_LINE from form_line_left: at the page's left edge, not under the labels */
     int col;                        /* 0 the left column, 1 the right (form_column) */
     int per;                        /* R_LINE: this many side by side, then the next line, in columns (form_per_line) */
-    int indent;                     /* form_indent: starts beside a block's icon this wide (px at scale 1), not at the edge */
+    double indent;                  /* form_indent: starts beside a block's icon this wide (pt), not at the edge */
 } Row;
 
 struct SysForm {
@@ -54,7 +54,7 @@ struct SysForm {
     int n, cap_rows;
     void *state;
     int group;                      /* rows added now go into this group */
-    int indent;                     /* rows added now are indented this much (form_indent) */
+    double indent;                  /* rows added now are indented this much (form_indent) */
     int col;                        /* rows added now go into this column (form_column) */
     int tab, shown_tab;             /* rows added now go on this tab; the tab shown (0: all) */
     unsigned long long hidden;      /* the groups not shown, one bit each (1 … 63) */
@@ -344,11 +344,11 @@ void form_title(SysForm *f, SxWidget *icon, SxWidget *const *stack, int n)
         f->rows[f->n - 1].title = 1;
 }
 
-/* the rows added from now on start where the column beside a form_beside block's icon (px wide at
- * scale 1) starts, so nothing is under the icon (slynxbar → Widgets); 0: at the edge again */
-void form_indent(SysForm *f, int icon_px)
+/* the rows added from now on start where the column beside a form_beside block's icon (pt
+ * wide) starts, so nothing is under the icon (slynxbar → Widgets); 0: at the edge again */
+void form_indent(SysForm *f, double icon)
 {
-    f->indent = icon_px;
+    f->indent = icon;
 }
 
 void form_line_left(SysForm *f, SxWidget *const *controls, int n)
@@ -443,8 +443,8 @@ static int has_right(SysForm *f)
     return 0;
 }
 
-/* two columns side by side only when each gets at least this (px at scale 1) */
-#define COL_MIN 340
+/* two columns side by side only when each gets at least this (pt) */
+#define COL_MIN 264
 
 static int has_col(SysForm *f, int col)
 {
@@ -474,19 +474,19 @@ void form_show_tab(SysForm *f, int tab)
     sx_window_relayout(f->win);
 }
 
-void form_tall(SysForm *f, SxWidget *control, int height)
+void form_tall(SysForm *f, SxWidget *control, double height)
 {
     Row *r = add(f, R_WIDE, NULL, control);
     if (r)
         r->height = height;
 }
 
-/* as tall as the window lets it be, leaving `room` (px at scale 1) under it in view; never lower
+/* as tall as the window lets it be, leaving `room` (pt) under it in view; never lower
  * than `least` */
 /* a list as tall as the window lets it be: at least `least`, then what the rows under it leave
  * (measured, not guessed: form_layout lays out twice), never taller than its own rows need.
  * `room` is no longer used (it was a guess of what comes under it) */
-void form_fill(SysForm *f, SxWidget *control, int least, int room)
+void form_fill(SysForm *f, SxWidget *control, double least, double room)
 {
     (void) room;
     Row *r = add(f, R_WIDE, NULL, control);
@@ -509,7 +509,7 @@ void form_fill_as(SysForm *f, SxWidget *control, int (*tall)(SxWidget *w))
 
 /* a list down to the window's bottom however few its rows (folded sections still reach it): at
  * least `least` */
-void form_fill_down(SysForm *f, SxWidget *control, int least)
+void form_fill_down(SysForm *f, SxWidget *control, double least)
 {
     Row *r = add(f, R_WIDE, NULL, control);
     if (r) {
@@ -551,10 +551,10 @@ static void grip_drag(SxWidget *w, int moved, int phase, void *data)
         return;
     }
     SxApp *a = w->win->app;
-    int h = r->grip_from + moved, least = sx_px(a, 60);
+    int h = r->grip_from + moved, least = sx_pt(a, 45);
     if (h < least)
         h = least;
-    r->fixed = (int) ((long) h * 1000 / sx_px(a, 1000));
+    r->fixed = (int) (sx_to_pt(a, h) / SX_STORED);
     sx_window_relayout(w->win);
 }
 
@@ -571,7 +571,7 @@ static void grip_double(SxWidget *w, void *data)
 
 /* a text box: at least `least` tall, plus its share of what's left: down to the window's bottom,
  * and beside a longer column down to that one's end; a bar under it to pull it taller or shorter */
-void form_grow(SysForm *f, SxWidget *control, int least)
+void form_grow(SysForm *f, SxWidget *control, double least)
 {
     Row *r = add(f, R_WIDE, NULL, control);
     if (!r)
@@ -585,7 +585,7 @@ void form_grow(SysForm *f, SxWidget *control, int least)
     r->grip = g;
 }
 
-/* a form_grow box's height as it was dragged before (px at scale 1; 0: growing) */
+/* a form_grow box's height as it was dragged before (1 = SX_STORED pt; 0: growing) */
 void form_grow_size(SysForm *f, SxWidget *control, int height)
 {
     for (int i = 0; i < f->n; i++)
@@ -651,15 +651,15 @@ void form_left_wide(SysForm *f)
 }
 
 /* two columns side by side, each at least COL_MIN; the left's width (the right gets the rest) */
-static int cols_fit(SysForm *f, int width, int pad)
+static int cols_fit(SysForm *f, int width)
 {
-    int room = width - 6 * pad, least = sx_px(f->win->app, COL_MIN);
+    int room = width - sx_space(f->win->app, SX_COLUMNS), least = sx_pt(f->win->app, COL_MIN);
     return has_col(f, 1) && (f->left_wide ? room / 3 >= least : room >= 2 * least);
 }
 
-static int left_w(SysForm *f, int width, int pad)
+static int left_w(SysForm *f, int width)
 {
-    int room = width - 6 * pad;
+    int room = width - sx_space(f->win->app, SX_COLUMNS);
     return f->left_wide ? room * 2 / 3 : room / 2;
 }
 
@@ -744,13 +744,14 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
 {
     f->hungry = 0;
     SxApp *a = f->win->app;
-    int pad = sx_px(a, a->theme.padding), gap = sx_px(a, a->theme.spacing), ch = sx_control_height(a);
+    int pad = sx_space(a, SX_TO_LABEL), gap = sx_space(a, SX_ROW), ch = sx_control_height(a);
+    int side = sx_space(a, SX_BETWEEN), sec = sx_space(a, SX_SECTION);  /* side by side; gap: one under the other */
     int lw = 0, w, h;
     /* R_ITEM: one list = the item rows next to each other (hidden ones don't break it); its
      * columns are as wide as their widest entry, a text column at most a third of the room the
      * list really has: its column's, when the page shows two (not the whole page's: then the row
      * began left of its column, Network's address on top of "eth0") */
-    int two_cols = cols_fit(f, width, pad);
+    int two_cols = cols_fit(f, width);
     for (int i = 0; i < f->n;) {
         if (f->rows[i].kind != R_ITEM) {
             i++;
@@ -758,7 +759,7 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
         }
         int end = i, colw[MAX_LINE] = { 0 }, is_text[MAX_LINE] = { 0 }, what_w = 0;
         int room = !two_cols || f->rows[i].col == 2 ? width
-                 : f->rows[i].col == 0 ? left_w(f, width, pad) : width - 6 * pad - left_w(f, width, pad);
+                 : f->rows[i].col == 0 ? left_w(f, width) : width - sx_space(f->win->app, SX_COLUMNS) - left_w(f, width);
         for (; end < f->n && f->rows[end].kind == R_ITEM; end++) {
             Row *r = &f->rows[end];
             int on = (!r->group || !(f->hidden & 1ull << r->group)) && (!r->tab || !f->shown_tab || r->tab == f->shown_tab);
@@ -788,8 +789,8 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
          * name keeps a quarter of the row; buttons stay whole */
         int used = 0;
         for (int c = 0; c < MAX_LINE; c++)
-            used += colw[c] ? colw[c] + gap : 0;
-        for (int over = used + gap - room * 3 / 4; over > 0;) {
+            used += colw[c] ? colw[c] + side : 0;
+        for (int over = used + side - room * 3 / 4; over > 0;) {
             int widest = -1;
             for (int c = 0; c < MAX_LINE; c++)
                 if (is_text[c] && colw[c] > 0 && (widest < 0 || colw[c] > colw[widest]))
@@ -809,8 +810,8 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
     }
     /* two columns side by side when the tab has a right one and each half gets at least 340 px (the window is 70 % of the screen, minus two sidebars);
      * else one: the right column's rows after the left's */
-    int two = cols_fit(f, width, pad);
-    int full_x = x, full_w = width, col_gap = 6 * pad, bottom = 0, top_y = 2 * pad;
+    int two = cols_fit(f, width);
+    int full_x = x, full_w = width, col_gap = sx_space(f->win->app, SX_COLUMNS), bottom = 0, top_y = 2 * pad;
     static const int ORDER[3] = { 2, 0, 1 };    /* the row across the top first, then the columns */
     for (int o = 0; o < 3; o++) {
         int pass = ORDER[o];
@@ -823,12 +824,12 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
                 if (w > lw)
                     lw = w;
             }
-        lw += 2 * pad;
+        lw += pad + side;
         if (pass == 2) {
             width = full_w;
             x = full_x;
         } else if (two) {
-            int lw0 = left_w(f, full_w, pad);
+            int lw0 = left_w(f, full_w);
             width = pass ? full_w - col_gap - lw0 : lw0;
             x = pass ? full_x + lw0 + col_gap : full_x;
         } else {
@@ -858,22 +859,22 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
             }
             int x_row = x, width_row = width;   /* form_indent: beside a block's icon, put back after the row */
             if (r->indent) {
-                int d = sx_px(a, r->indent) + 6 * pad;
+                int d = sx_pt(a, r->indent) + sx_space(f->win->app, SX_COLUMNS);
                 x += d, width -= d;
             }
             switch (r->kind) {
             case R_HEADING:
                 if (!was_first)
-                    y += 2 * pad;               /* a section starts with some air */
+                    y += sec;                   /* a section starts with some air */
                 sx_widget_size(r->label, &w, &h);
                 if (r->n_line) {                /* its controls right after it */
-                    int rh = h > ch ? h : ch, cx = x + w + 3 * gap;
+                    int rh = h > ch ? h : ch, cx = x + w + side;
                     sx_scroll_place(f->scroll, r->label, x, y + (rh - h) / 2, w, h);
                     for (int k = 0; k < r->n_line; k++) {
                         int cw, chh;
                         sx_widget_size(r->line[k], &cw, &chh);
                         sx_scroll_place(f->scroll, r->line[k], cx, y + (rh - ch) / 2, cw, ch);
-                        cx += cw + gap;
+                        cx += cw + side;
                     }
                     y += rh + pad;
                     break;
@@ -914,10 +915,10 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
                 else
                     sx_widget_size(r->control, &w, &h);
                 if (r->fill_room) {             /* a growing list */
-                    int natural = h, least = sx_px(a, r->height);   /* natural: what its rows need (0: it doesn't say) */
+                    int natural = h, least = sx_pt(a, r->height);   /* natural: what its rows need (0: it doesn't say) */
                     int ex = extra[r->col];
                     if (r->fill_room == 2 && r->fixed) {     /* a text box dragged: as tall as pulled */
-                        h = sx_px(a, r->fixed);
+                        h = sx_pt(a, r->fixed * SX_STORED);
                         n_fill[r->col]--;   /* it takes no share */
                     } else if (r->fill_room == 2) {    /* a text box: never less than least */
                         h = least + (ex > 0 ? ex : 0);
@@ -939,11 +940,11 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
                     }
                     n_fill[r->col]++;
                 } else if (r->height) {
-                    h = sx_px(a, r->height);
+                    h = sx_pt(a, r->height);
                 }
                 sx_scroll_place(f->scroll, r->control, x, y, width, h);
                 if (r->grip) {              /* its bar, right under it */
-                    int gh = sx_px(a, 10);
+                    int gh = sx_pt(a, 7.5);
                     sx_scroll_place(f->scroll, r->grip, x, y + h, width, gh);
                     y += gh;
                 }
@@ -964,8 +965,8 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
                         if (h > rh)
                             rh = h;
                     }
-                    if (r->flush && cw[0] < lw - 2 * gap)
-                        cw[0] = lw - 2 * gap;   /* its own labels first: the controls under the page's */
+                    if (r->flush && cw[0] < lw - side)
+                        cw[0] = lw - side;   /* its own labels first: the controls under the page's */
                     int cx = x + indent;
                     for (int k = 0; k < r->n_line; k++) {
                         if (k && k % r->per == 0) {
@@ -974,7 +975,7 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
                         }
                         sx_widget_size(r->line[k], &w, &h);
                         sx_scroll_place(f->scroll, r->line[k], cx, row_y, w, h > ch ? h : ch);
-                        cx += cw[k % r->per] + 2 * gap;
+                        cx += cw[k % r->per] + side;
                     }
                     if (r->label)
                         sx_scroll_place(f->scroll, r->label, x, y, lw - pad, ch);
@@ -991,18 +992,30 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
                         rh = h;
                     if (!r->line[k]->visible)
                         continue;
-                    total += w + (k ? 2 * gap : 0);
+                    total += w + (k ? side : 0);
                     if (k > 0)
-                        rest += w + 2 * gap;
+                        rest += w + side;
                 }
                 int fits = x + indent + total <= x + width, row_y = y;
                 for (int k = 0; k < r->n_line; k++) {
                     sx_widget_size(r->line[k], &w, &h);
-                    if (!fits && text_first && k == 0 && cx + w + 2 * gap + rest > x + width)
-                        w = x + width - cx - 2 * gap - rest;
+                    if (!fits && text_first && k == 0 && cx + w + side + rest > x + width)
+                        w = x + width - cx - side - rest;
                     if (!fits && !text_first && k > 0 && cx + w > x + width && r->line[k]->visible) {
                         cx = x + indent;        /* the next line */
                         row_y += rh + gap;
+                    }
+                    int rg = !fits && k > 0 ? sx_radio_group(r->line[k]) : -1;
+                    if (rg >= 0 && cx > x + indent && sx_radio_group(r->line[k - 1]) != rg) {
+                        int all = 0, cw, chh;   /* choices of one group stay on one line: the break before the first */
+                        for (int j = k; j < r->n_line && sx_radio_group(r->line[j]) == rg; j++) {
+                            sx_widget_size(r->line[j], &cw, &chh);
+                            all += cw + (j > k ? side : 0);
+                        }
+                        if (cx + all > x + width) {
+                            cx = x + indent;
+                            row_y += rh + gap;
+                        }
                     }
                     if (cx + w > x + width)
                         w = x + width - cx;
@@ -1010,7 +1023,7 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
                         w = 0;
                     sx_scroll_place(f->scroll, r->line[k], cx, row_y, w, h > ch ? h : ch);
                     if (r->line[k]->visible)
-                        cx += w + 2 * gap;
+                        cx += w + side;
                 }
                 if (r->label)
                     sx_scroll_place(f->scroll, r->label, x, y, lw - pad, ch);
@@ -1022,7 +1035,7 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
                  * as the widest button in that column on the whole page, so the rows line up */
                 int rh = ch, right = x + width;
                 if (r->flush) {             /* a table's row: every column from the left, lined up */
-                    int cx = x + r->what_w + 2 * gap;
+                    int cx = x + r->what_w + side;
                     for (int k = 0; k < r->n_line; k++) {
                         int col = r->n_line - 1 - k;
                         sx_widget_size(r->line[k], &w, &h);
@@ -1030,7 +1043,7 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
                             rh = h;
                         int cw = cx + r->colw[col] > x + width ? x + width - cx : r->colw[col];
                         sx_scroll_place(f->scroll, r->line[k], cx, y, cw > 0 ? cw : 0, h > ch ? h : ch);
-                        cx += r->colw[col] + 2 * gap;
+                        cx += r->colw[col] + side;
                     }
                     sx_scroll_place(f->scroll, r->control, x, y, r->what_w, rh);
                     y += rh + gap;
@@ -1043,9 +1056,9 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
                         rh = h;
                     right -= r->colw[col];
                     sx_scroll_place(f->scroll, r->line[k], right, y, r->colw[col], h > ch ? h : ch);
-                    right -= gap;
+                    right -= side;
                 }
-                right -= gap;
+                right -= side;
                 sx_scroll_place(f->scroll, r->control, x, y, right - x > 0 ? right - x : 0, rh);
                 y += rh + gap;
                 break;
@@ -1056,7 +1069,7 @@ static int layout_pass(SysForm *f, int x, int width, const int extra[3], int n_f
                 int lwid, lh, sx2, sy2 = y;
                 sx_widget_size(r->control, &lwid, &lh);
                 sx_scroll_place(f->scroll, r->control, x, y, lwid, lh);
-                sx2 = x + lwid + (r->title ? 2 : 6) * pad;
+                sx2 = x + lwid + (r->title ? side : sx_space(a, SX_COLUMNS));
                 int total = 0, room = x + width - sx2;
                 /* a paragraph in the column wraps to the room it has there (Documentation → Programs) */
 #define BESIDE_SIZE(wd)                                                                           \

@@ -88,7 +88,7 @@ static void oa_layout(SxWindow *w, void *d)
     if (!OA.open)
         return;
     SxApp *a = w->app;
-    int pad = sx_px(a, 12), ch = sx_control_height(a), bw, bh;
+    int pad = sx_pt(a, 9), ch = sx_control_height(a), bw, bh;
     sx_widget_place(OA.field, pad, pad, w->w - 2 * pad, ch);
     int ly = pad + ch + pad / 2, lh = w->h - ly - 2 * pad - ch;
     sx_widget_place(OA.list, pad, ly, w->w - 2 * pad, lh);
@@ -97,7 +97,7 @@ static void oa_layout(SxWindow *w, void *d)
     x -= bw;
     sx_widget_place(OA.open, x, w->h - pad - ch, bw, ch);
     sx_widget_size(OA.cancel, &bw, &bh);
-    x -= bw + sx_px(a, 8);
+    x -= bw + sx_pt(a, 6);
     sx_widget_place(OA.cancel, x, w->h - pad - ch, bw, ch);
 }
 
@@ -142,7 +142,7 @@ static void other(SxMenu *m, int item, void *d)
     const char *b = strrchr(TARGET, '/');
     char title[PATH_MAX + 32];
     snprintf(title, sizeof title, _("Open %s with"), b ? b + 1 : TARGET);
-    OA.win = sx_window_new(files_window()->app, title, 440, 520, 320, 300, NULL, oa_layout, NULL);
+    OA.win = sx_window_new(files_window()->app, title, 330, 390, 240, 225, NULL, oa_layout, NULL);
     XSetTransientForHint(OA.win->app->dpy, OA.win->win, files_window()->win);
     OA.win->on_destroy = oa_gone;
     OA.win->on_key = oa_key;

@@ -96,7 +96,7 @@ typedef struct {
 static int row_h(SxWidget *w)
 {
     SxApp *a = w->win->app;
-    return sx_font_height(a->font) + sx_px(a, a->theme.spacing) + sx_px(a, 2);
+    return sx_font_height(a->font) + sx_space(a, SX_ROW) + sx_pt(a, 1.5);
 }
 
 static int first_group(Tree *t)
@@ -748,16 +748,16 @@ void sx_tree_set_home(SxWidget *w, int row, void *group_data)
 /* ---- drawing ---- */
 static void lock_icon(SxCanvas *c, SxApp *a, const XftColor *col, int x, int y)   /* a small padlock */
 {
-    double s = sx_px(a, 10);
-    sx_rrect(c, col, x, y + s * 0.45, s, s * 0.55, sx_px(a, 1));
-    sx_line(c, col, x + s * 0.25, y + s * 0.45, x + s * 0.25, y + s * 0.15, 1.3);
-    sx_line(c, col, x + s * 0.75, y + s * 0.45, x + s * 0.75, y + s * 0.15, 1.3);
-    sx_line(c, col, x + s * 0.25, y + s * 0.15, x + s * 0.75, y + s * 0.15, 1.3);
+    double s = sx_pt(a, 7.5), lw = sx_stroke(s, 0.13);
+    sx_rrect(c, col, x, y + s * 0.45, s, s * 0.55, sx_pt(a, 0.75));
+    sx_line(c, col, x + s * 0.25, y + s * 0.45, x + s * 0.25, y + s * 0.15, lw);
+    sx_line(c, col, x + s * 0.75, y + s * 0.45, x + s * 0.75, y + s * 0.15, lw);
+    sx_line(c, col, x + s * 0.25, y + s * 0.15, x + s * 0.75, y + s * 0.15, lw);
 }
 
 static int arrow_w(SxApp *a)
 {
-    return 2 * sx_px(a, 4) + sx_px(a, a->theme.spacing);
+    return 2 * sx_pt(a, 3) + sx_space(a, SX_TO_LABEL);
 }
 
 static void paint(SxWidget *w, SxCanvas *c)
@@ -765,12 +765,12 @@ static void paint(SxWidget *w, SxCanvas *c)
     Tree *t = (Tree *) w;
     SxApp *a = w->win->app;
     SxTheme *th = &a->theme;
-    int pad = sx_px(a, th->padding), gap = sx_px(a, th->spacing), rh = row_h(w);
-    int indent = sx_px(a, 22), bw = sx_px(a, 3) > 2 ? sx_px(a, 3) : 2;
+    int pad = sx_space(a, SX_TO_LABEL), gap = sx_space(a, SX_ROW), rh = row_h(w);
+    int indent = sx_pt(a, 16.5), bw = sx_pt(a, 2.25) > 2 ? sx_pt(a, 2.25) : 2;
     build_vis(t);
     XftColor frame;
     sx_color_mix(a, &th->bg, &th->fg, 3, &frame);
-    sx_rrect(c, &frame, w->x, w->y, w->w, w->h, sx_px(a, th->radius));
+    sx_rrect(c, &frame, w->x, w->y, w->w, w->h, sx_line_px(a, th->radius));
     int inner_y = w->y + gap / 2, rows = (w->h - gap) / rh;
     if (rows < 1)
         rows = 1;
@@ -783,13 +783,13 @@ static void paint(SxWidget *w, SxCanvas *c)
     int colw = w->w - 2 * pad;
     if (t->n_vis > rows) {                      /* where we are: a thin bar on the right */
         int track = rows * rh, bh = track * rows / t->n_vis, bt = track * t->top / t->n_vis;
-        if (bh < sx_px(a, 16))
-            bh = sx_px(a, 16);
+        if (bh < sx_pt(a, 12))
+            bh = sx_pt(a, 12);
         if (bt + bh > track)
             bt = track - bh;
-        sx_rrect(c, &th->border, w->x + w->w - bw - sx_px(a, 2), inner_y, bw, track, bw / 2);
-        sx_rrect(c, &th->accent, w->x + w->w - bw - sx_px(a, 2), inner_y + bt, bw, bh, bw / 2);
-        colw -= bw + sx_px(a, 6);
+        sx_rrect(c, &th->border, w->x + w->w - bw - sx_pt(a, 1.5), inner_y, bw, track, bw / 2);
+        sx_rrect(c, &th->accent, w->x + w->w - bw - sx_pt(a, 1.5), inner_y + bt, bw, bh, bw / 2);
+        colw -= bw + sx_pt(a, 4.5);
     }
     sx_canvas_clip(c, w->x, w->y, w->w, w->h);
     for (int r = 0; r < rows && t->top + r < t->n_vis; r++) {
@@ -797,8 +797,8 @@ static void paint(SxWidget *w, SxCanvas *c)
         char fit[300];
         if (v < 0) {                            /* a fixed row: dimmed, a lock in front */
             int x = w->x + pad;
-            lock_icon(c, a, &th->dim, x, y + (rh - sx_px(a, 10)) / 2);
-            int tx = x + sx_px(a, 10) + gap;
+            lock_icon(c, a, &th->dim, x, y + (rh - sx_pt(a, 7.5)) / 2);
+            int tx = x + sx_pt(a, 7.5) + gap;
             sx_text_fit(a, a->font, v == V_TOP ? t->fixed_top : t->fixed_bottom, w->x + pad + colw - tx, fit,
                         sizeof fit);
             sx_text(c, a->font, &th->dim, tx, ty, fit);
@@ -810,27 +810,27 @@ static void paint(SxWidget *w, SxCanvas *c)
             XftColor bar;
             sx_color_mix(a, &th->bg, &th->fg, 7, &bar);
             int bx = t->nested ? x : w->x + pad;
-            sx_rrect(c, &bar, bx - gap / 2, y + sx_px(a, 1), colw - (bx - w->x - pad) + gap, rh - sx_px(a, 2),
-                     sx_px(a, th->radius));
+            sx_rrect(c, &bar, bx - gap / 2, y + sx_pt(a, 0.75), colw - (bx - w->x - pad) + gap, rh - sx_pt(a, 1.5),
+                     sx_line_px(a, th->radius));
         }
         if (v == t->sel || nd->marked) {
             XftColor tint;
             sx_color_mix(a, &th->bg, &th->accent, w->focus ? 24 : 14, &tint);
-            sx_rrect(c, &tint, x - gap / 2, y + sx_px(a, 1), colw - (x - w->x - pad) + gap, rh - sx_px(a, 2),
-                     sx_px(a, th->radius));
+            sx_rrect(c, &tint, x - gap / 2, y + sx_pt(a, 0.75), colw - (x - w->x - pad) + gap, rh - sx_pt(a, 1.5),
+                     sx_line_px(a, th->radius));
         }
         int tx = x, cw = 0, size = nd->group ? group_end(t, v) - v - 1 : 0;
         if (nd->group && t->nested)             /* the items in it, the groups inside not counted */
             for (int i = v + 1; i < group_end(t, v); i++)
                 size -= t->n[i].group || t->n[i].rule;
         if (nd->group) {                        /* ▾ open, ▸ folded */
-            double k = sx_px(a, 4), cx = x + k, cy = y + rh / 2.0;
+            double k = sx_pt(a, 3), cx = x + k, cy = y + rh / 2.0, lw = sx_stroke(k, 0.375);
             if (nd->folded) {
-                sx_line(c, &th->dim, cx - k / 2, cy - k, cx + k / 2, cy, 1.5);
-                sx_line(c, &th->dim, cx + k / 2, cy, cx - k / 2, cy + k, 1.5);
+                sx_line(c, &th->dim, cx - k / 2, cy - k, cx + k / 2, cy, lw);
+                sx_line(c, &th->dim, cx + k / 2, cy, cx - k / 2, cy + k, lw);
             } else {
-                sx_line(c, &th->dim, cx - k, cy - k / 2, cx, cy + k / 2, 1.5);
-                sx_line(c, &th->dim, cx, cy + k / 2, cx + k, cy - k / 2, 1.5);
+                sx_line(c, &th->dim, cx - k, cy - k / 2, cx, cy + k / 2, lw);
+                sx_line(c, &th->dim, cx, cy + k / 2, cx + k, cy - k / 2, lw);
             }
             tx += arrow_w(a);
             char count[48];
@@ -860,15 +860,15 @@ static void paint(SxWidget *w, SxCanvas *c)
         if (r > rows)
             r = rows;
         int y = inner_y + r * rh, x = w->x + pad + t->hint_depth * indent;
-        sx_fill(c, &th->accent, x, y - sx_px(a, 1), w->x + pad + colw - x, sx_px(a, 2) > 1 ? sx_px(a, 2) : 2);
-        sx_circle(c, &th->accent, x, y, sx_px(a, 3));
+        sx_fill(c, &th->accent, x, y - sx_pt(a, 0.75), w->x + pad + colw - x, sx_pt(a, 1.5) > 1 ? sx_pt(a, 1.5) : 2);
+        sx_circle(c, &th->accent, x, y, sx_pt(a, 2.25));
         if (t->hint_label[0]) {
             int lw = sx_text_width(a, a->font_small, t->hint_label) + 2 * gap;
             int ly = y - sx_font_height(a->font_small) - gap;
             if (ly < w->y)
                 ly = y + gap;
             int lx = w->x + pad + colw - lw;
-            sx_rrect(c, &th->accent, lx, ly, lw, sx_font_height(a->font_small) + gap / 2, sx_px(a, th->radius));
+            sx_rrect(c, &th->accent, lx, ly, lw, sx_font_height(a->font_small) + gap / 2, sx_line_px(a, th->radius));
             sx_text(c, a->font_small, &th->accent_text, lx + gap, ly + gap / 4, t->hint_label);
         }
     }
@@ -881,7 +881,7 @@ static void paint(SxWidget *w, SxCanvas *c)
 static int node_at(Tree *t, int y, int *lower)
 {
     SxWidget *w = &t->base;
-    int rh = row_h(w), gy = sx_px(w->win->app, w->win->app->theme.spacing) / 2;
+    int rh = row_h(w), gy = sx_space(w->win->app, SX_ROW) / 2;
     int v = (y - gy) / rh + t->top;
     if (y - gy < 0)
         v = t->top;
@@ -982,8 +982,8 @@ static void press(SxWidget *w, int x, int y, int button)
         t->press_node = n;
         t->press_y = y;
         SxApp *a = w->win->app;
-        int ax = sx_px(a, a->theme.padding) + t->n[n].depth * sx_px(a, 22);
-        t->press_arrow = t->n[n].group && x >= ax - sx_px(a, 4) && x < ax + arrow_w(a);
+        int ax = sx_space(a, SX_TO_LABEL) + t->n[n].depth * sx_pt(a, 16.5);
+        t->press_arrow = t->n[n].group && x >= ax - sx_pt(a, 3) && x < ax + arrow_w(a);
     } else if (button == Button3) {
         t->menu_row = real ? n : -1;
         if (real && !t->n[n].marked)    /* outside what is marked: just this one */
@@ -1006,7 +1006,7 @@ static void drag(SxWidget *w, int x, int y)
         return;
     if (t->locked && t->n[t->press_node].group)            /* locked: groups stay put */
         return;
-    if (!t->dragging && abs(y - t->press_y) < sx_px(w->win->app, 6))
+    if (!t->dragging && abs(y - t->press_y) < sx_pt(w->win->app, 4.5))
         return;
     t->dragging = 1;
     autoscroll(t, y);
@@ -1199,8 +1199,8 @@ static void size(SxWidget *w, int *width, int *height)
     Tree *t = (Tree *) w;
     SxApp *a = w->win->app;
     build_vis(t);
-    *width = sx_px(a, 240);
-    *height = (t->n_vis + !!t->nested > 0 ? t->n_vis + !!t->nested : 1) * row_h(w) + sx_px(a, a->theme.spacing);   /* all its rows */
+    *width = sx_pt(a, 180);
+    *height = (t->n_vis + !!t->nested > 0 ? t->n_vis + !!t->nested : 1) * row_h(w) + sx_space(a, SX_ROW);   /* all its rows */
 }
 
 static void destroy(SxWidget *w)

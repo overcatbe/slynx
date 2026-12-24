@@ -396,7 +396,7 @@ static void new_add(SxWidget *w, void *data)
 static void open_new(void)
 {
     New *n = calloc(1, sizeof *n);
-    n->d = sys_dialog_new(_("New machine"), "", 600, 400, new_gone, n);
+    n->d = sys_dialog_new(_("New machine"), "", 450, 300, new_gone, n);
     if (!n->d) {
         free(n);
         return;
@@ -523,7 +523,7 @@ static void build(SysForm *f)
     P.list = sx_list_new(win, NULL, 0, -1);
     sx_widget_on_change(P.list, on_pick, NULL);
     sx_list_on_action(P.list, on_action, NULL);
-    form_fill(f, P.list, 200, 20);
+    form_fill(f, P.list, 150, 15);
     form_group(f, 0);
 }
 

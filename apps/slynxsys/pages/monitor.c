@@ -103,12 +103,12 @@ static void panel(SxCanvas *c, SxApp *a, int x, int y, int w, int h, const char 
                   const double *v1, const double *v2, double top)
 {
     SxTheme *t = &a->theme;
-    int pad = sx_px(a, 8), lh = sx_font_height(a->font_small);
-    sx_rrect_border(c, &t->surface, &t->border, x, y, w, h, sx_px(a, t->radius), 1);
+    int pad = sx_pt(a, 6), lh = sx_font_height(a->font_small);
+    sx_rrect_border(c, &t->surface, &t->border, x, y, w, h, sx_line_px(a, t->radius), 1);
     sx_text(c, a->font_small, &t->dim, x + pad, y + pad, title);
     int nw = sx_text_width(a, a->font, now);
-    sx_text(c, a->font, &t->fg, x + w - pad - nw, y + pad - sx_px(a, 2), now);
-    int gx = x + pad, gy = y + pad + lh + sx_px(a, 6), gw = w - 2 * pad, gh = h - (gy - y) - pad;
+    sx_text(c, a->font, &t->fg, x + w - pad - nw, y + pad - sx_pt(a, 1.5), now);
+    int gx = x + pad, gy = y + pad + lh + sx_pt(a, 4.5), gw = w - 2 * pad, gh = h - (gy - y) - pad;
     if (gh < 4 || top <= 0)
         return;
     sx_fill(c, &t->border, gx, gy + gh, gw, 1);         /* the floor */
@@ -124,7 +124,7 @@ static void panel(SxCanvas *c, SxApp *a, int x, int y, int w, int h, const char 
             if (a0 > 1) a0 = 1;
             if (a1 > 1) a1 = 1;
             sx_line(c, s ? &t->dim : &t->accent, gx + (start + i - 1) * step, gy + gh - a0 * gh,
-                    gx + (start + i) * step, gy + gh - a1 * gh, sx_px(a, 2));
+                    gx + (start + i) * step, gy + gh - a1 * gh, sx_pt(a, 1.5));
         }
     }
 }
@@ -132,7 +132,7 @@ static void panel(SxCanvas *c, SxApp *a, int x, int y, int w, int h, const char 
 static void graphs_paint(SxWidget *w, SxCanvas *c)
 {
     SxApp *a = w->win->app;
-    int n = 4 + P.n_cards, gap = sx_px(a, 12), cols = w->w > sx_px(a, 900) ? (n > 4 ? 3 : 4) : 2;
+    int n = 4 + P.n_cards, gap = sx_pt(a, 9), cols = w->w > sx_pt(a, 675) ? (n > 4 ? 3 : 4) : 2;
     int rows = (n + cols - 1) / cols;
     int pw = (w->w - (cols - 1) * gap) / cols, ph = (w->h - (rows - 1) * gap) / rows;
     char now[128], b1[32], b2[32];
@@ -184,8 +184,8 @@ static void graphs_size(SxWidget *w, int *width, int *height)
 {
     SxApp *a = w->win->app;
     int n = 4 + P.n_cards, rows = (n + 1) / 2;      /* narrow: two to a row */
-    *width = sx_px(a, 600);
-    *height = sx_px(a, rows * 150);
+    *width = sx_pt(a, 450);
+    *height = sx_pt(a, rows * 112.5);
 }
 
 static const SxClass GRAPHS = { .name = "monitor-graphs", .paint = graphs_paint, .size = graphs_size };
@@ -402,7 +402,7 @@ static void build(SysForm *f)
         int na = gpu_live(all, GPU_MAX), nc = 0;
         for (int i = 0; i < na && nc < GPUS_SHOWN; i++)
             nc += all[i].busy >= 0;
-        form_tall(f, P.graphs, ((4 + nc + 1) / 2) * 150);
+        form_tall(f, P.graphs, ((4 + nc + 1) / 2) * 112.5);
     }
     static SxWidget *to_tasks;              /* the calm list, to find and end things: its own tab */
     to_tasks = sx_button_new(win, _("Task manager…"), SX_BUTTON_NORMAL);
@@ -419,7 +419,7 @@ static void build(SysForm *f)
     sx_widget_on_change(P.list, on_pick, NULL);
     sx_list_on_action(P.list, on_action, NULL);
     sx_list_keep_place(P.list, 1);      /* refreshed every second: where you scrolled to stays */
-    form_fill(f, P.list, 300, 0);
+    form_fill(f, P.list, 225, 0);
     form_text(f, N_("■ ask to stop, ⊘ kill. 100 % = one core"));
 }
 

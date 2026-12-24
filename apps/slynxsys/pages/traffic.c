@@ -55,8 +55,8 @@ static void host_paint(SxWidget *w, SxCanvas *c)
 
 static void host_size(SxWidget *w, int *width, int *height)
 {
-    *width = sx_px(w->win->app, 560);
-    *height = sx_px(w->win->app, 420);
+    *width = sx_pt(w->win->app, 420);
+    *height = sx_pt(w->win->app, 315);
 }
 
 static void host_destroy(SxWidget *w)
@@ -79,7 +79,7 @@ static void build(SysForm *f)
     h->base.cls = &HOST;
     h->base.visible = 1;
     sx_window_add(win, &h->base);
-    form_fill(f, &h->base, 360, 0);
+    form_fill(f, &h->base, 270, 0);
 }
 
 const SysPage page_traffic = {

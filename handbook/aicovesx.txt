@@ -49,7 +49,7 @@ A chat model on another machine that is writing an answer for somebody else isn'
 
 Edit opens a window with Answer, Thinking, Voice (text, seed, speak again, save), Picture (description, paint, save). While it is open, switching, answer again & delete are blocked in this chat.
 
-Pictures are shown with 300 px on the longer side, a click opens them in [slynxview > doc:slynxview]. The icon in the corner opens the prompt, shape, seed, Faces to paint the picture again. If another picture model is busy, AIcoveSX waits its turn.
+Pictures are shown with 225 pt on the longer side, a click opens them in [slynxview > doc:slynxview]. The icon in the corner opens the prompt, shape, seed, Faces to paint the picture again. If another picture model is busy, AIcoveSX waits its turn.
 
 == Long chats
 

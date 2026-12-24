@@ -369,8 +369,8 @@ static void on_enter(SxWidget *w, void *data)
 
 static int panel_height(void)
 {
-    return sx_control_height(A) + 2 * (sx_font_height(A->font_small) + 2) + sx_px(A, 66)
-           + (KBD ? sx_control_height(A) + sx_px(A, 10) : 0);
+    return sx_control_height(A) + 2 * (sx_font_height(A->font_small) + sx_pt(A, 1.5)) + sx_pt(A, 49.5)
+           + (KBD ? sx_control_height(A) + sx_pt(A, 7.5) : 0);
 }
 
 /* ---- the keyboard layouts. In use: X's _XKB_RULES_NAMES (rules, model, layouts, variants,
@@ -704,11 +704,11 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
     else
         desktop(c, w->w, w->h);
     /* no box: the field is a line to write on, its ink standing out from what's behind it */
-    int pw = sx_px(A, 360), ph = panel_height();
+    int pw = sx_pt(A, 270), ph = panel_height();
     int px = MX + (MW - pw) / 2, py = MY + (MH - ph) / 2;
     contrast_ink(c, px, py, pw, ph);
     if (FORTUNE && !PAD->visible) {     /* a block in the middle third, under the line (not under the board) */
-        int lh = sx_font_height(A->font), widest = 0, y = py + ph + sx_px(A, 24);
+        int lh = sx_font_height(A->font), widest = 0, y = py + ph + sx_pt(A, 18);
         for (const char *l = FORTUNE; *l;) {
             int n = (int) strcspn(l, "\n"), tw = sx_text_width_n(A, A->font, l, n);
             if (tw > widest)
@@ -727,19 +727,19 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
 static void layout(SxWindow *w, void *data)
 {
     (void) data;
-    int pw = sx_px(A, 360), ph = panel_height(), pad = sx_px(A, 20);
+    int pw = sx_pt(A, 270), ph = panel_height(), pad = sx_pt(A, 15);
     (void) w;
     int px = MX + (MW - pw) / 2, py = MY + (MH - ph) / 2, ch = sx_control_height(A);
-    int lh = sx_font_height(A->font_small) + 2;
+    int lh = sx_font_height(A->font_small) + sx_pt(A, 1.5);
     sx_widget_place(FIELD, px + pad, py + pad, pw - 2 * pad - 2 * ch, ch);
     sx_widget_place(EYE, px + pw - pad - 2 * ch, py + pad, ch, ch);
     sx_widget_place(KEYS, px + pw - pad - ch, py + pad, ch, ch);
     if (PAD->visible) {                     /* the board: along the bottom of the main monitor */
-        int bh = sx_px(A, osk_height(&OB, osk_row_px(sx_setting_get("osk", "size"))));
+        int bh = sx_pt_fixed(A, osk_height(&OB, osk_row_pt(sx_setting_get("osk", "size"))));
         sx_widget_place(PAD, MX, MY + MH - bh, MW, bh);
         osk_layout(&OB, MW, bh);
     }
-    int dw = sx_px(A, 44), gap = sx_px(A, 14), n = 0, up = MY + MH - sx_px(A, 36) - dw, x;
+    int dw = sx_pt(A, 33), gap = sx_pt(A, 10.5), n = 0, up = MY + MH - sx_pt(A, 27) - dw, x;
     for (int i = 0; i < N_DO; i++)
         n += DO[i] != NULL;
     x = MX + (MW - n * dw - (n - 1) * gap) / 2;
@@ -753,10 +753,10 @@ static void layout(SxWindow *w, void *data)
         sx_widget_size(SURE, &sw, &sh);
         sx_widget_place(SURE, MX + (MW - sw) / 2, up - ch - gap, sw, ch);
     }
-    sx_widget_place(SAY, px + pad, py + pad + ch + sx_px(A, 10), pw - 2 * pad, lh);
-    sx_widget_place(CAPS, px + pad, py + pad + ch + sx_px(A, 16) + lh, pw - 2 * pad, lh);
+    sx_widget_place(SAY, px + pad, py + pad + ch + sx_pt(A, 7.5), pw - 2 * pad, lh);
+    sx_widget_place(CAPS, px + pad, py + pad + ch + sx_pt(A, 12) + lh, pw - 2 * pad, lh);
     if (KBD)                                /* the layouts, the line's width */
-        sx_widget_place(KBD, px + pad, py + pad + ch + sx_px(A, 26) + 2 * lh, pw - 2 * pad, ch);
+        sx_widget_place(KBD, px + pad, py + pad + ch + sx_pt(A, 19.5) + 2 * lh, pw - 2 * pad, ch);
 }
 
 /* keyboard and mouse to us, the mouse kept inside our window */
@@ -962,7 +962,7 @@ static void eye_paint(SxWidget *w, SxCanvas *c)
     if (SHOWN || w->hover) {
         XftColor bg;
         sx_color_mix(A, &A->theme.surface, &A->theme.accent, SHOWN ? 60 : 25, &bg);
-        sx_rrect(c, &bg, w->x, w->y, w->w, w->h, sx_px(A, A->theme.radius));
+        sx_rrect(c, &bg, w->x, w->y, w->w, w->h, sx_line_px(A, A->theme.radius));
     }
     if (icon)
         sx_image_draw(c, icon, w->x + (w->w - s) / 2, w->y + (w->h - s) / 2, s, s);
@@ -1136,7 +1136,7 @@ static void keys_paint(SxWidget *w, SxCanvas *c)
     if (PAD->visible || w->hover) {
         XftColor bg;
         sx_color_mix(A, &A->theme.surface, &A->theme.accent, PAD->visible ? 60 : 25, &bg);
-        sx_rrect(c, &bg, w->x, w->y, w->w, w->h, sx_px(A, A->theme.radius));
+        sx_rrect(c, &bg, w->x, w->y, w->w, w->h, sx_line_px(A, A->theme.radius));
     }
     if (icon)
         sx_image_draw(c, icon, w->x + (w->w - s) / 2, w->y + (w->h - s) / 2, s, s);
@@ -1293,7 +1293,7 @@ static int fortune_take(const char *out)
     t[k] = 0;
     lines++;
     int ph = panel_height();
-    int room = MH - ((MH - ph) / 2 + ph + sx_px(A, 24)) - sx_px(A, 24);
+    int room = MH - ((MH - ph) / 2 + ph + sx_pt(A, 18)) - sx_pt(A, 18);
     if (!k || lines * sx_font_height(A->font) > room) {
         free(t);
         return 0;

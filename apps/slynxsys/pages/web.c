@@ -534,7 +534,7 @@ static void build_srv(SysForm *f, SxWindow *win, Srv *s, int tab, int g_picked, 
     form_group(f, 0);
     s->list = sx_list_new(win, NULL, 0, -1);
     sx_list_on_action(s->list, on_srv_action, NULL);
-    form_fill(f, s->list, 160, 40);
+    form_fill(f, s->list, 120, 30);
 
     form_column(f, 1);
     form_heading(f, N_("Installed"));
@@ -549,7 +549,7 @@ static void build_srv(SysForm *f, SxWindow *win, Srv *s, int tab, int g_picked, 
     form_heading(f, N_("Files"));
     s->files = sx_list_new(win, NULL, 0, -1);
     sx_list_on_action(s->files, on_srv_action, NULL);
-    form_fill(f, s->files, 160, 40);
+    form_fill(f, s->files, 120, 30);
     form_column(f, 0);
 
     SxWidget *all[] = { s->start, s->stop, s->reload, s->restart, s->logs, s->boot_c };
@@ -620,7 +620,7 @@ static void build(SysForm *f)
     D.list = sx_list_new(win, NULL, 0, -1);
     sx_widget_on_change(D.list, on_pick, NULL);
     sx_list_on_action(D.list, on_dev_action, NULL);
-    form_fill(f, D.list, 200, 20);
+    form_fill(f, D.list, 150, 15);
     sx_widget_on_change(D.all_start, on_button, NULL);
     sx_widget_on_change(D.all_stop, on_button, NULL);
     /* Apache, nginx */

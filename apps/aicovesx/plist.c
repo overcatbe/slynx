@@ -30,9 +30,9 @@ typedef struct {
     int press_row, press_y, dragging, drop_at;  /* a row held: where; moved far enough; the gap it goes in */
 } PList;
 
-static int row_h(SxApp *a) { return sx_px(a, 56); }
-static int face_d(SxApp *a) { return sx_px(a, 40); }
-static int pen_box(SxApp *a) { return sx_px(a, 34); }
+static int row_h(SxApp *a) { return sx_pt(a, 42); }
+static int face_d(SxApp *a) { return sx_pt(a, 30); }
+static int pen_box(SxApp *a) { return sx_pt(a, 25.5); }
 
 static void clamp(PList *l)
 {
@@ -48,7 +48,7 @@ static void paint(SxWidget *w, SxCanvas *c)
     PList *l = (PList *) w;
     SxApp *a = w->win->app;
     SxTheme *t = &a->theme;
-    int rh = row_h(a), d = face_d(a), p = sx_px(a, 8);
+    int rh = row_h(a), d = face_d(a), p = sx_pt(a, 6);
     clamp(l);
     sx_canvas_clip(c, w->x, w->y, w->w, w->h);
     for (int i = 0; i < l->n; i++) {
@@ -59,16 +59,16 @@ static void paint(SxWidget *w, SxCanvas *c)
         if (i == l->sel) {
             XftColor soft;
             sx_color_mix(a, &t->sidebar, &t->accent, 18, &soft);
-            sx_rrect(c, &soft, w->x, y + sx_px(a, 2), w->w, rh - sx_px(a, 4), sx_px(a, 8));
+            sx_rrect(c, &soft, w->x, y + sx_pt(a, 1.5), w->w, rh - sx_pt(a, 3), sx_pt(a, 6));
             XftColorFree(a->dpy, a->visual, a->cmap, &soft);
-            sx_fill(c, &t->accent, w->x, y + sx_px(a, 8), sx_px(a, 3), rh - sx_px(a, 22));
+            sx_fill(c, &t->accent, w->x, y + sx_pt(a, 6), sx_pt(a, 2.25), rh - sx_pt(a, 16.5));
         } else if (i == l->hover_row) {
             XftColor soft;
             sx_color_mix(a, &t->sidebar, &t->fg, 6, &soft);
-            sx_rrect(c, &soft, w->x, y + sx_px(a, 2), w->w, rh - sx_px(a, 4), sx_px(a, 8));
+            sx_rrect(c, &soft, w->x, y + sx_pt(a, 1.5), w->w, rh - sx_pt(a, 3), sx_pt(a, 6));
             XftColorFree(a->dpy, a->visual, a->cmap, &soft);
         }
-        int fx = w->x + p + sx_px(a, 4), fy = y + (rh - d) / 2;
+        int fx = w->x + p + sx_pt(a, 3), fy = y + (rh - d) / 2;
         if (!r->im && *r->picture)
             r->im = face_round_image(a, r->picture, d);
         if (r->im) {
@@ -78,21 +78,21 @@ static void paint(SxWidget *w, SxCanvas *c)
             int tw = sx_text_width(a, a->font_bold, r->letter);
             sx_text(c, a->font_bold, &t->dim, fx + (d - tw) / 2, fy + (d - sx_font_height(a->font_bold)) / 2, r->letter);
         }
-        int tx = fx + d + p + sx_px(a, 2), room = w->x + w->w - tx - pen_box(a) - p;
+        int tx = fx + d + p + sx_pt(a, 1.5), room = w->x + w->w - tx - pen_box(a) - p;
         char fit[200];
         sx_text_fit(a, a->font, r->name, room, fit, sizeof fit);
         sx_text(c, a->font, i == l->sel ? &t->fg : &t->dim, tx, y + (rh - sx_font_height(a->font)) / 2, fit);
         if (i == l->hover_row || i == l->sel) {     /* ✎: its window */
             if (!l->pen)
-                l->pen = sx_icon_load(a, "document-edit", sx_px(a, 22));
+                l->pen = sx_icon_load(a, "document-edit", sx_pt(a, 16.5));
             int pb = pen_box(a), px = w->x + w->w - pb - p, py = y + (rh - pb) / 2;
             if (l->pen)
-                sx_image_draw(c, l->pen, px + (pb - sx_px(a, 22)) / 2, py + (pb - sx_px(a, 22)) / 2, sx_px(a, 22),
-                              sx_px(a, 22));
+                sx_image_draw(c, l->pen, px + (pb - sx_pt(a, 16.5)) / 2, py + (pb - sx_pt(a, 16.5)) / 2, sx_pt(a, 16.5),
+                              sx_pt(a, 16.5));
         }
     }
     if (l->dragging) {              /* where it goes: a line in the accent */
-        int ly = w->y + l->drop_at * rh - l->offset, th = sx_px(a, 3);
+        int ly = w->y + l->drop_at * rh - l->offset, th = sx_pt(a, 2.25);
         sx_fill(c, &t->accent, w->x + p, ly - th / 2, w->w - 2 * p, th);
     }
     sx_canvas_unclip(c);
@@ -130,7 +130,7 @@ static void press(SxWidget *w, int x, int y, int button)
     }
     if (button != 1 || r < 0)
         return;
-    int pb = pen_box(a), px = w->w - pb - sx_px(a, 8);
+    int pb = pen_box(a), px = w->w - pb - sx_pt(a, 6);
     if (x >= px && x < px + pb) {   /* ✎ */
         l->sel = r;
         sx_widget_redraw(w);
@@ -150,7 +150,7 @@ static void drag(SxWidget *w, int x, int y)
     if (l->press_row < 0 || !l->move)
         return;
     int rh = row_h(w->win->app);
-    if (!l->dragging && abs(y - l->press_y) < sx_px(w->win->app, 8))
+    if (!l->dragging && abs(y - l->press_y) < sx_pt(w->win->app, 6))
         return;
     l->dragging = 1;
     int at = (y + l->offset + rh / 2) / rh;
@@ -195,8 +195,8 @@ static int scroll(SxWidget *w, int x, int y, int dir)
 
 static void size(SxWidget *w, int *width, int *height)
 {
-    *width = sx_px(w->win->app, 260);
-    *height = sx_px(w->win->app, 200);
+    *width = sx_pt(w->win->app, 195);
+    *height = sx_pt(w->win->app, 150);
 }
 
 static void clear_rows(PList *l)

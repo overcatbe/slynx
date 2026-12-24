@@ -446,7 +446,7 @@ void md_layout(SxApp *a, MdFonts *f, const char *text, int len, int room, MdLayo
                     l->w = right;
             }
             ln->ascent = asc;
-            ln->h = asc + desc + (ln->kind == MD_CODE ? sx_px(a, 2) : 0);
+            ln->h = asc + desc + (ln->kind == MD_CODE ? sx_pt(a, 1.5) : 0);
             if (ln->h < lh && ln->kind != MD_CODE)
                 ln->h = lh;
         }
@@ -466,11 +466,11 @@ void md_paint(SxCanvas *cv, SxApp *a, MdFonts *f, const MdLayout *l, int x, int 
     for (int i = 0; i < l->nln; i++) {
         const MdLine *ln = &l->ln[i];
         if (ln->kind == MD_CODE)
-            sx_fill(cv, &soft, x - sx_px(a, 4), y + ln->top, room + sx_px(a, 8), ln->h);
+            sx_fill(cv, &soft, x - sx_pt(a, 3), y + ln->top, room + sx_pt(a, 6), ln->h);
         else if (ln->kind == MD_RULE)
-            sx_fill(cv, &t->border, x, y + ln->top + ln->h / 2, l->w, sx_px(a, 1) > 0 ? sx_px(a, 1) : 1);
+            sx_fill(cv, &t->border, x, y + ln->top + ln->h / 2, l->w, sx_pt(a, 0.75) > 0 ? sx_pt(a, 0.75) : 1);
         else if (ln->kind == MD_QUOTE)
-            sx_fill(cv, &t->border, x, y + ln->top, sx_px(a, 3), ln->h);
+            sx_fill(cv, &t->border, x, y + ln->top, sx_pt(a, 2.25), ln->h);
     }
     for (int k = 0; k < l->npc; k++) {
         const MdPiece *pc = &l->pc[k];
@@ -479,7 +479,7 @@ void md_paint(SxCanvas *cv, SxApp *a, MdFonts *f, const MdLayout *l, int x, int 
         int px = x + pc->x, py = y + ln->top + (ln->ascent - ft->ascent);
         int pw = sx_text_measure(a, ft, l->shown + pc->s, pc->n);
         if ((pc->style & ST_CODE) && ln->kind != MD_CODE)
-            sx_rrect(cv, &soft, px - sx_px(a, 2), y + ln->top, pw + sx_px(a, 4), ln->h, sx_px(a, 4));
+            sx_rrect(cv, &soft, px - sx_pt(a, 1.5), y + ln->top, pw + sx_pt(a, 3), ln->h, sx_pt(a, 3));
         int b = from > pc->s ? from : pc->s, e = to < pc->s + pc->n ? to : pc->s + pc->n;
         if (marked && b < e) {
             int bx = px + sx_text_measure(a, ft, l->shown + pc->s, b - pc->s);
@@ -488,7 +488,7 @@ void md_paint(SxCanvas *cv, SxApp *a, MdFonts *f, const MdLayout *l, int x, int 
         const XftColor *col = pc->style & ST_LINK ? &t->accent : pc->style & ST_DIM ? &t->dim : fg;
         sx_text_draw(cv, ft, col, px, py, l->shown + pc->s, pc->n);
         if (pc->style & ST_STRIKE)
-            sx_fill(cv, col, px, py + ft->ascent * 2 / 3, pw, sx_px(a, 1) > 0 ? sx_px(a, 1) : 1);
+            sx_fill(cv, col, px, py + ft->ascent * 2 / 3, pw, sx_pt(a, 0.75) > 0 ? sx_pt(a, 0.75) : 1);
     }
     XftColorFree(a->dpy, a->visual, a->cmap, &soft);
 }

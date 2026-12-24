@@ -186,7 +186,7 @@ static void build(SysForm *f)
     P.list = sx_list_new(win, NULL, 0, -1);
     sx_widget_on_change(P.list, on_pick, NULL);
     sx_list_on_action(P.list, on_action, NULL);
-    form_fill(f, P.list, 300, 70);
+    form_fill(f, P.list, 225, 52.5);
     form_text(f, N_("Needs root's password. Can't tell: state unknown"));
 }
 

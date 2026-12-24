@@ -408,7 +408,7 @@ void conn_dialog_open(const NetConn *c)
     const char *about = cd->vpn ? N_("This VPN's settings. NetworkManager keeps them; Save hands them over.")
                                 : N_("Its address on the network (IPv4): given by the router (automatic), or a "
                                      "fixed one you choose. Extra name servers (DNS) go with either.");
-    cd->d = sys_dialog_new(title, about, cd->vpn ? 760 : 640, cd->vpn ? 820 : 460, gone, cd);
+    cd->d = sys_dialog_new(title, about, cd->vpn ? 570 : 480, cd->vpn ? 615 : 345, gone, cd);
     if (!cd->d) {
         free(cd);
         return;

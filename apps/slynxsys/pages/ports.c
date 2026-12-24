@@ -254,7 +254,7 @@ static void build(SysForm *f)
     sx_list_headers(P.list, HEAD, 6);
     sx_list_on_sort(P.list, on_sort, NULL);
     sx_widget_on_change(P.list, on_pick, NULL);
-    form_fill(f, P.list, 300, 130);
+    form_fill(f, P.list, 225, 97.5);
     form_group(f, 1);
     P.title = sx_label_new(win, "", SX_LABEL_HEADING);
     form_wide(f, P.title);

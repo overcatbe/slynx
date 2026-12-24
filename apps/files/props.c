@@ -471,17 +471,17 @@ static void tree_layout(SxWindow *w, void *d)
     if (!t->change)
         return;
     SxApp *a = w->app;
-    int pad = sx_px(a, 16), lh = sx_control_height(a), kw = sx_px(a, 110), nw = sx_px(a, 80),
-        gap = sx_px(a, 12), y = pad, cw = w->w - 2 * pad;
+    int pad = sx_pt(a, 12), lh = sx_control_height(a), kw = sx_pt(a, 82.5), nw = sx_pt(a, 60),
+        gap = sx_pt(a, 9), y = pad, cw = w->w - 2 * pad;
     sx_widget_place(t->head, pad, y, cw, lh);
-    y += lh + sx_px(a, 8);
+    y += lh + sx_pt(a, 6);
     for (int i = 0; i < 2; i++) {
         sx_widget_place(t->tick[i], pad, y, kw, lh);
         sx_widget_place(t->num[i], pad + kw, y, nw, lh);
         sx_widget_place(t->letters[i], pad + kw + nw + gap, y, cw - kw - nw - gap, lh);
-        y += lh + sx_px(a, 4);
+        y += lh + sx_pt(a, 3);
     }
-    y += sx_px(a, 6);
+    y += sx_pt(a, 4.5);
     sx_widget_place(t->count, pad, y, cw, lh);
     y += lh;
     if (t->root) {
@@ -498,7 +498,7 @@ static void tree_layout(SxWindow *w, void *d)
     x -= bw;
     sx_widget_place(t->change, x, w->h - pad - lh, bw, lh);
     sx_widget_size(t->cancel, &bw, &bh);
-    x -= bw + sx_px(a, 8);
+    x -= bw + sx_pt(a, 6);
     sx_widget_place(t->cancel, x, w->h - pad - lh, bw, lh);
 }
 
@@ -560,7 +560,7 @@ static void tree_open(SxWidget *wd, void *d)
     t->w.count_only = 1, t->w.alive = &t->alive;
     snprintf(t->w.path, sizeof t->w.path, "%s", t->path);
     int root = geteuid() == 0;
-    t->win = sx_window_new(a, _("Permissions inside"), 560, root ? 370 : 350, 480, 330, NULL, tree_layout, t);
+    t->win = sx_window_new(a, _("Permissions inside"), 420, root ? 277.5 : 262.5, 360, 247.5, NULL, tree_layout, t);
     XSetTransientForHint(a->dpy, t->win->win, p->win->win);
     char line[400];
     /* TRANSLATORS: the heading of the "Everything inside…" window; %s is the folder's name */
@@ -611,21 +611,21 @@ static void layout(SxWindow *w, void *d)
     if (!p->close)                      /* sx_window_new lays out before the widgets exist */
         return;
     SxApp *a = w->app;
-    int pad = sx_px(a, 16), lh = sx_control_height(a), kw = sx_px(a, 110), y = pad;
+    int pad = sx_pt(a, 12), lh = sx_control_height(a), kw = sx_pt(a, 82.5), y = pad;
     for (int i = 0; i < ROWS; i++) {
         sx_widget_place(p->key[i], pad, y, kw, lh);
         sx_widget_place(p->val[i], pad + kw, y, w->w - 2 * pad - kw, lh);
         y += lh;
     }
-    y += sx_px(a, 10);
+    y += sx_pt(a, 7.5);
     int cw = (w->w - 2 * pad - kw) / 3;
     for (int r = 0; r < 3; r++) {
         sx_widget_place(p->who[r], pad, y, kw, lh);
         for (int c = 0; c < 3; c++)
             sx_widget_place(p->perm[r][c], pad + kw + c * cw, y, cw, lh);
-        y += lh + sx_px(a, 4);
+        y += lh + sx_pt(a, 3);
     }
-    int ow = sx_px(a, 80), gap = sx_px(a, 12);
+    int ow = sx_pt(a, 60), gap = sx_pt(a, 9);
     sx_widget_place(p->octal, pad + kw, y, ow, lh);
     sx_widget_place(p->letters, pad + kw + ow + gap, y, w->w - 2 * pad - kw - ow - gap, lh);
     int bw, bh;
@@ -664,7 +664,7 @@ void props_open(SxApp *a, char **paths, int n)
     p->paths = paths, p->n = n, p->alive = 1;
     struct stat ds;                     /* one real folder: room for "Everything inside…" under the number */
     int folder = n == 1 && lstat(paths[0], &ds) == 0 && S_ISDIR(ds.st_mode);
-    p->win = sx_window_new(a, _("Properties"), 640, folder ? 570 : 520, 520, folder ? 530 : 480, NULL, layout, p);
+    p->win = sx_window_new(a, _("Properties"), 480, folder ? 427.5 : 390, 390, folder ? 397.5 : 360, NULL, layout, p);
     XSetTransientForHint(a->dpy, p->win->win, files_window()->win);
     /* TRANSLATORS: row names in the Properties window (Size: how big; Where: the folder it's in; Free: room on its disk) */
     static const char *KEYS[ROWS] = { N_("Name"), N_("Kind"), N_("Size"), N_("Where"), N_("Modified"), N_("Accessed"),

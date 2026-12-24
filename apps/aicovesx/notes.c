@@ -537,9 +537,12 @@ static void look_starts(const Look *k)          /* three sentences and more in a
         size_t s = i + (end ? 0 : quote_mark(k->text + i)), n = 0;
         if (!end && isupper((unsigned char) k->text[s])) {
             n = 1;
-            for (size_t a; islower((unsigned char) k->text[s + n]) || (a = apostrophe(k->text + s + n)); n += a ? a : 1)
-                if (islower((unsigned char) k->text[s + n]))
-                    a = 0;
+            for (;;) {
+                size_t a = islower((unsigned char) k->text[s + n]) ? 1 : apostrophe(k->text + s + n);
+                if (!a)
+                    break;
+                n += a;
+            }
         }
         if (!end && !line && !n)
             continue;

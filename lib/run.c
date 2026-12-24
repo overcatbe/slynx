@@ -147,7 +147,11 @@ static void middle(char *const argv[], const int in[2], int out_w, int code_w, c
     pid_t p = pipe2(rel, O_CLOEXEC) == 0 ? fork() : -1;
     if (p == 0) {
         int nul = open("/dev/null", O_RDWR);
-        dup2(in[0] >= 0 ? in[0] : nul, 0);
+        int from = in[0] >= 0 ? in[0] : nul;
+        if (from >= 0)
+            dup2(from, 0);
+        else
+            close(0);
         dup2(rel[1], 1);
         if (flags & SX_RUN_STDERR)
             dup2(rel[1], 2);

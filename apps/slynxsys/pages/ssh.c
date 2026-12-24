@@ -380,6 +380,16 @@ static void on_remove(SxWidget *w, void *data)
     read_auth();
 }
 
+/* the key's code stands in the line as a word of its own, not as a part of a longer one */
+static int has_key(const char *line, const char *body)
+{
+    size_t n = strlen(body);
+    for (const char *p = line; (p = strstr(p, body)); p++)
+        if ((p == line || isspace((unsigned char) p[-1])) && (!p[n] || isspace((unsigned char) p[n])))
+            return 1;
+    return 0;
+}
+
 static void on_add(SxWidget *w, void *data)
 {
     (void) w; (void) data;
@@ -395,7 +405,7 @@ static void on_add(SxWidget *w, void *data)
     if (strchr(k, '\n') || strchr(k, '\r'))
         return;
     for (int i = 0; i < P.n_auth; i++)
-        if (strstr(P.auth[i], body)) {
+        if (has_key(P.auth[i], body)) {
             sys_status(_("That key may log in here already."));
             return;
         }
@@ -647,7 +657,7 @@ typedef struct {
 static void qr_size(SxWidget *w, int *width, int *height)
 {
     Qr *q = (Qr *) w;
-    *width = *height = (q->n + 8) * sx_px(w->win->app, 5);
+    *width = *height = (q->n + 8) * sx_pt(w->win->app, 3.75);
 }
 
 static void qr_paint(SxWidget *w, SxCanvas *c)
@@ -822,7 +832,7 @@ static void code_new_done(SxApp *a, int code, const char *out, void *d)
     if (C.d)
         sys_dialog_close(C.d);
     C.d = sys_dialog_new(N_("Phone code"), _("For SSH logins with a password: the password and the code from your phone."),
-                         600, 760, code_gone, NULL);
+                         450, 570, code_gone, NULL);
     SysForm *f = sys_dialog_form(C.d);
     SxWindow *win = form_window(f);
     form_text(f, _("1. Scan with your authenticator app"));
@@ -1043,7 +1053,7 @@ static void build(SysForm *f)
     form_heading(f, N_("Your keys"));
     P.keys_list = sx_list_new(win, NULL, 0, -1);
     sx_widget_on_change(P.keys_list, on_pick_key, NULL);
-    form_fill(f, P.keys_list, 120, 0);
+    form_fill(f, P.keys_list, 90, 0);
     P.key_fp = sx_label_new(win, "", SX_LABEL_DIM);
     P.copy = sx_button_new(win, _("Copy public key"), SX_BUTTON_NORMAL);
     sx_widget_disable(P.copy, 1);
@@ -1074,7 +1084,7 @@ static void build(SysForm *f)
     form_heading(f, N_("May log in here"));
     P.auth_list = sx_list_new(win, NULL, 0, -1);
     sx_widget_on_change(P.auth_list, on_pick_auth, NULL);
-    form_fill(f, P.auth_list, 90, 0);
+    form_fill(f, P.auth_list, 67.5, 0);
     P.add_entry = sx_entry_new(win, "", _("Paste a public key (ssh-ed25519 AAAA… name)"));
     P.add = sx_button_new(win, _("Add"), SX_BUTTON_NORMAL);
     P.remove = sx_button_new(win, _("Remove"), SX_BUTTON_DANGER);

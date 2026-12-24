@@ -1165,7 +1165,7 @@ static void iw_layout(SxWindow *w, void *d)
 {
     (void) d;
     SxApp *a = w->app;
-    int pad = sx_px(a, 10), ch = sx_control_height(a), tw = w->w - 2 * pad;
+    int pad = sx_pt(a, 7.5), ch = sx_control_height(a), tw = w->w - 2 * pad;
     int sh = sx_para_height(IW.say, tw);
     sx_widget_place(IW.say, pad, pad, tw, sh);
     int top = pad + sh + pad, bottom = w->h - pad - ch - pad;
@@ -1196,7 +1196,7 @@ static void iw_show(const char *file, int photos)
 {
     if (IW.win)
         sx_window_close(IW.win);
-    IW.win = sx_window_new(mail_app(), _("Import contacts"), 620, 640, 420, 360, iw_paint, NULL, NULL);
+    IW.win = sx_window_new(mail_app(), _("Import contacts"), 465, 480, 315, 270, iw_paint, NULL, NULL);
     IW.win->on_destroy = iw_gone;
     IW.say = sx_para_new(IW.win, "", SX_LABEL_NORMAL);
     IW.fold = sx_fold_new(IW.win);
@@ -1482,7 +1482,7 @@ static void dw_layout(SxWindow *w, void *d)
 {
     (void) d;
     SxApp *a = w->app;
-    int pad = sx_px(a, 10), ch = sx_control_height(a), tw = w->w - 2 * pad;
+    int pad = sx_pt(a, 7.5), ch = sx_control_height(a), tw = w->w - 2 * pad;
     int sh = sx_para_height(DW.say, tw);
     sx_widget_place(DW.say, pad, pad, tw, sh);
     int y = pad + sh + pad, lh = (w->h - y - ch - 3 * pad) * 2 / 5;
@@ -1514,7 +1514,7 @@ static void cw_dups(SxWidget *w, void *d)
         XRaiseWindow(mail_app()->dpy, DW.win->win);
         return;
     }
-    DW.win = sx_window_new(mail_app(), _("Duplicates"), 760, 620, 520, 420, iw_paint, NULL, NULL);
+    DW.win = sx_window_new(mail_app(), _("Duplicates"), 570, 465, 390, 315, iw_paint, NULL, NULL);
     DW.win->on_destroy = dw_gone;
     DW.say = sx_para_new(DW.win, "", SX_LABEL_NORMAL);
     DW.list = sx_list_new(DW.win, NULL, 0, -1);
@@ -1538,7 +1538,7 @@ static void cw_layout(SxWindow *w, void *d)
 {
     (void) d;
     SxApp *a = w->app;
-    int pad = sx_px(a, 10), ch = sx_control_height(a), tw = w->w - 2 * pad, x = w->w - pad, bw, bh;
+    int pad = sx_pt(a, 7.5), ch = sx_control_height(a), tw = w->w - 2 * pad, x = w->w - pad, bw, bh;
     int locked = !B.open && book_how() != SX_BOOK_NONE;
     sx_widget_disable(CW.search, locked);
     SxWidget *right[] = { CW.b_export, CW.b_import, CW.b_new };
@@ -1554,12 +1554,12 @@ static void cw_layout(SxWindow *w, void *d)
         sx_widget_place(CW.b_dups, x - dups_w, pad, dups_w, ch);
         x -= dups_w + pad;
     } else
-        sx_widget_place(CW.b_dups, -sx_px(a, 5000), 0, 10, 10);
-    sx_widget_place(CW.search, pad, pad, x - pad > sx_px(a, 120) ? x - pad : sx_px(a, 120), ch);
+        sx_widget_place(CW.b_dups, -sx_pt(a, 3750), 0, 10, 10);
+    sx_widget_place(CW.search, pad, pad, x - pad > sx_pt(a, 90) ? x - pad : sx_pt(a, 90), ch);
     int nw, nh;
     sx_widget_size(CW.note, &nw, &nh);
     sx_widget_place(CW.note, pad, w->h - pad - nh, tw, nh);
-    int top = pad + ch + pad, off = -sx_px(a, 5000);
+    int top = pad + ch + pad, off = -sx_pt(a, 3750);
     if (locked) {
         int wh = sx_para_height(CW.why, tw);
         sx_widget_place(CW.why, pad, top + pad, tw, wh);
@@ -1567,7 +1567,7 @@ static void cw_layout(SxWindow *w, void *d)
         if (book_how() == SX_BOOK_PASSWORD) {
             int ow;
             sx_widget_size(CW.b_open, &ow, &bh);
-            int fw = sx_px(a, 300) < tw - ow - pad ? sx_px(a, 300) : tw - ow - pad;
+            int fw = sx_pt(a, 225) < tw - ow - pad ? sx_pt(a, 225) : tw - ow - pad;
             sx_widget_place(CW.pw, pad, y, fw, ch);
             sx_widget_place(CW.b_open, pad + fw + pad / 2, y, ow, ch);
         } else {
@@ -1618,7 +1618,7 @@ void contacts_open(void)
     }
     CW.said[0] = 0;
     book_quiet();
-    CW.win = sx_window_new(mail_app(), _("Contacts"), 720, 640, 460, 360, iw_paint, NULL, NULL);
+    CW.win = sx_window_new(mail_app(), _("Contacts"), 540, 480, 345, 270, iw_paint, NULL, NULL);
     CW.win->on_destroy = cw_gone;
     CW.win->on_key = cw_key;
     CW.search = sx_entry_new(CW.win, "", _("Search"));
@@ -1771,7 +1771,7 @@ static void ew_layout(SxWindow *w, void *d)
 {
     (void) d;
     SxApp *a = w->app;
-    int pad = sx_px(a, 10), ch = sx_control_height(a), gap = pad / 2, lw = 0, bw, bh;
+    int pad = sx_pt(a, 7.5), ch = sx_control_height(a), gap = pad / 2, lw = 0, bw, bh;
     for (int k = 0; k < 8; k++) {
         int x, h;
         sx_widget_size(EW.lab[k], &x, &h);
@@ -1782,7 +1782,7 @@ static void ew_layout(SxWindow *w, void *d)
     sx_widget_size(EW.say, &bw, &sh);
     int bottom = w->h - pad - ch - pad - sh - gap;
     sx_scroll_area(EW.scroll, 0, 0, w->w, bottom);
-    int fx = pad + lw + pad, width = w->w - 2 * pad - sx_px(a, 12);   /* room for the scroll bar */
+    int fx = pad + lw + pad, width = w->w - 2 * pad - sx_pt(a, 9);   /* room for the scroll bar */
     int fw = width - lw - pad, y = pad, k = 0;
     SxWidget *top[] = { EW.name, EW.given, EW.family, EW.org, EW.title };
     for (int i = 0; i < 5; i++, k++) {
@@ -1792,7 +1792,7 @@ static void ew_layout(SxWindow *w, void *d)
         sx_scroll_place(EW.scroll, top[i], fx, y, fw, ch);
         y += ch + gap;
     }
-    int tw = sx_px(a, 110);                 /* the type's dropdown */
+    int tw = sx_pt(a, 82.5);                 /* the type's dropdown */
     for (int kind = 0; kind < K_KINDS; kind++) {
         y += pad;
         int hw, hh, aw;
@@ -1819,7 +1819,7 @@ static void ew_layout(SxWindow *w, void *d)
             }
             sx_scroll_place(EW.scroll, l->e[0], x, y, right - x, ch);   /* street */
             y += ch + gap;
-            int cw = sx_px(a, 90), rest = right - x - cw - gap, half = (right - x - gap) / 2;
+            int cw = sx_pt(a, 67.5), rest = right - x - cw - gap, half = (right - x - gap) / 2;
             sx_scroll_place(EW.scroll, l->e[1], x, y, cw, ch);           /* postal code, city */
             sx_scroll_place(EW.scroll, l->e[2], x + cw + gap, y, rest, ch);
             y += ch + gap;
@@ -1834,7 +1834,7 @@ static void ew_layout(SxWindow *w, void *d)
         int x, h;
         sx_widget_size(EW.lab[k], &x, &h);
         sx_scroll_place(EW.scroll, EW.lab[k], pad, y + (ch - h) / 2, x, h);
-        sx_scroll_place(EW.scroll, dates[i], fx, y, fw < sx_px(a, 220) ? fw : sx_px(a, 220), ch);
+        sx_scroll_place(EW.scroll, dates[i], fx, y, fw < sx_pt(a, 165) ? fw : sx_pt(a, 165), ch);
         y += ch + gap;
     }
     int x, h;
@@ -2341,7 +2341,7 @@ static void edit_open(int card, const char *addr, const char *name)
     char shown[512] = "";
     if (c)
         sx_card_name(c, shown, sizeof shown);
-    EW.win = sx_window_new(mail_app(), c ? shown : _("A new contact"), 600, 720, 460, 420, ew_paint, NULL, NULL);
+    EW.win = sx_window_new(mail_app(), c ? shown : _("A new contact"), 450, 540, 345, 315, ew_paint, NULL, NULL);
     EW.win->on_destroy = ew_gone;
     EW.win->on_close = ew_close;
     EW.scroll = sx_scroll_new(EW.win);
@@ -2441,7 +2441,7 @@ static void edit_open(int card, const char *addr, const char *name)
     ew_tags_shown();
     EW.note = sx_textbox_new(EW.win, note, 4);
     sx_textbox_wrap(EW.note, 1);
-    EW.note_h = sx_textbox_row_height(EW.note) * 4 + 2 * sx_px(mail_app(), 6);
+    EW.note_h = sx_textbox_row_height(EW.note) * 4 + 2 * sx_pt(mail_app(), 4.5);
     EW.say = sx_label_new(EW.win, "", SX_LABEL_DIM);
     EW.b_save = sx_button_new(EW.win, _("Save"), SX_BUTTON_ACCENT);
     sx_widget_on_change(EW.b_save, ew_save, NULL);

@@ -1,7 +1,8 @@
 slynx (0.5.4) unstable; urgency=medium
 
-  * Everything was too large on ordinary monitors: padding, spacing and
-    slynxsys's columns go by the monitor's DPI now. Scale also 0.5x, 0.75x.
+  * Everything was too large on ordinary monitors: the scale goes by the
+    monitor's DPI now. Scale also 0.5x, 0.75x. GTK & Qt programs have a
+    scale of their own, off by default.
   * slynxnav: the whole menu in any order, with separators.
   * More in docs/changes.md.
 

@@ -48,7 +48,7 @@ static const char *const OURS[] = {
     "millersx.desktop", "slynxterm.desktop", "slynxedit.desktop", "slynxview.desktop", "slynxshot.desktop",
     "slynxsvg.desktop", "slynxtraffic.desktop", "aicovesx.desktop", "slynxvault.desktop", "slynxmail.desktop",
     "slynxcal.desktop", "slynxdisk.desktop", "slynxmedia.desktop", "slynxvoice.desktop",
-    "slynxart.desktop",
+    "slynxart.desktop", "aichatsx.desktop",
 };
 
 static int is_ours(const char *id)

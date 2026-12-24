@@ -434,6 +434,7 @@ int xkb_check(const char *name, const char *text, char *msg, int len)
     if (!sx_fits(cmd, "setxkbmap -I%s -layout %s -print 2>%s | xkbcomp -w 1 -I%s -xkm - -o %s/x.xkm 2>>%s",
                  qd, qn, qo, qd, qd, qo)) {  /* a cut command would run something else */
         snprintf(msg, len, "%s", _("The layout's folder has too long a path to check it."));
+        unlink(file), rmdir(sym), rmdir(dir);
         return 0;
     }
     int st = system(cmd);

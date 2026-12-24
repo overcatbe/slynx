@@ -177,7 +177,7 @@ static void chat_marked(SxWidget *w, void *d);
 
 /* ---- an icon alone (the general bar): no frame, a soft square under it on hover, a tip ---- */
 /* the size buttons draw their icons at (the font's height and 2), so they look the same */
-static int icon_px(SxApp *a) { return sx_font_height(a->font) + sx_px(a, 8); }
+static int icon_px(SxApp *a) { return sx_font_height(a->font) + sx_pt(a, 6); }
 
 typedef struct {
     SxWidget base;
@@ -189,11 +189,11 @@ typedef struct {
     int menu;                       /* a word of a menu bar (the top, the persona's), its icon in front */
 } Icon;
 
-#define MENU_ICON 18                /* a menu bar word's icon, px at scale 1 (as slynxsys's sidebar) */
-#define MENU_PAD 12                 /* room left and right of a menu bar word, px at scale 1 */
+#define MENU_ICON 13.5                /* a menu bar word's icon, pt (as slynxsys's sidebar) */
+#define MENU_PAD 9                 /* room left and right of a menu bar word, pt */
 
 /* the room between an icon and its name, and round them both */
-static int icon_gap(SxApp *a) { return sx_px(a, 6); }
+static int icon_gap(SxApp *a) { return sx_pt(a, 4.5); }
 
 static void icon_paint(SxWidget *w, SxCanvas *c)
 {
@@ -206,11 +206,11 @@ static void icon_paint(SxWidget *w, SxCanvas *c)
             sx_fill(c, &soft, w->x, w->y, w->w, w->h);
             XftColorFree(a->dpy, a->visual, a->cmap, &soft);
         }
-        int tx = w->x + sx_px(a, MENU_PAD);
+        int tx = w->x + sx_pt(a, MENU_PAD);
         if (i->im) {                /* its icon in front */
-            int isz = sx_px(a, MENU_ICON);
+            int isz = sx_pt(a, MENU_ICON);
             sx_image_draw(c, i->im, tx, w->y + (w->h - isz) / 2, isz, isz);
-            tx += isz + sx_px(a, 8);
+            tx += isz + sx_pt(a, 6);
         }
         if (!i->bare || !i->im)
             sx_text(c, a->font, &a->theme.fg, tx, w->y + (w->h - sx_font_height(a->font)) / 2, i->label);
@@ -219,13 +219,13 @@ static void icon_paint(SxWidget *w, SxCanvas *c)
     if (i->framed) {
         XftColor fill;
         sx_color_mix(a, &a->theme.surface, &a->theme.accent, w->pressed ? 30 : w->hover ? 15 : 0, &fill);
-        sx_rrect_border(c, &fill, &a->theme.border, w->x, w->y, w->w, w->h, sx_px(a, a->theme.radius),
-                        sx_px(a, 1));
+        sx_rrect_border(c, &fill, &a->theme.border, w->x, w->y, w->w, w->h, sx_line_px(a, a->theme.radius),
+                        sx_pt(a, 0.75));
         XftColorFree(a->dpy, a->visual, a->cmap, &fill);
     } else if (w->hover || w->pressed) {
         XftColor soft;
         sx_color_mix(a, &a->theme.bg, &a->theme.accent, w->pressed ? 35 : 20, &soft);
-        sx_rrect(c, &soft, w->x, w->y, w->w, w->h, sx_px(a, 4));
+        sx_rrect(c, &soft, w->x, w->y, w->w, w->h, sx_pt(a, 3));
         XftColorFree(a->dpy, a->visual, a->cmap, &soft);
     }
     int s = icon_px(a);
@@ -244,12 +244,12 @@ static void icon_size(SxWidget *w, int *width, int *height)
 {
     SxApp *a = w->win->app;
     Icon *i = (Icon *) w;
-    *width = *height = i->framed ? sx_control_height(a) + sx_px(a, 6) : icon_px(a) + sx_px(a, 4);
+    *width = *height = i->framed ? sx_control_height(a) + sx_pt(a, 4.5) : icon_px(a) + sx_pt(a, 3);
     if (i->menu) {
-        *width = sx_text_width(a, a->font, i->label) + 2 * sx_px(a, MENU_PAD)
-                 + (i->im ? sx_px(a, MENU_ICON) + sx_px(a, 8) : 0);
+        *width = sx_text_width(a, a->font, i->label) + 2 * sx_pt(a, MENU_PAD)
+                 + (i->im ? sx_pt(a, MENU_ICON) + sx_pt(a, 6) : 0);
         if (i->bare && i->im)
-            *width = sx_px(a, MENU_ICON) + 2 * sx_px(a, MENU_PAD);
+            *width = sx_pt(a, MENU_ICON) + 2 * sx_pt(a, MENU_PAD);
         *height = sx_control_height(a);
         return;
     }
@@ -300,7 +300,7 @@ static void pill_paint(SxWidget *w, SxCanvas *c)
     } else {
         XftColor soft;
         sx_color_mix(a, &t->bg, &t->surface, w->hover ? 100 : 60, &soft);
-        sx_rrect_border(c, &soft, &t->border, w->x, w->y, w->w, w->h, r, sx_px(a, 1));
+        sx_rrect_border(c, &soft, &t->border, w->x, w->y, w->w, w->h, r, sx_pt(a, 0.75));
         XftColorFree(a->dpy, a->visual, a->cmap, &soft);
     }
     int tw = sx_text_width(a, a->font_small, b->text);
@@ -311,8 +311,8 @@ static void pill_paint(SxWidget *w, SxCanvas *c)
 static void pill_size(SxWidget *w, int *width, int *height)
 {
     SxApp *a = w->win->app;
-    *width = sx_text_width(a, a->font_small, ((Pill *) w)->text) + sx_px(a, 24);
-    *height = sx_font_height(a->font_small) + sx_px(a, 10);
+    *width = sx_text_width(a, a->font_small, ((Pill *) w)->text) + sx_pt(a, 18);
+    *height = sx_font_height(a->font_small) + sx_pt(a, 7.5);
 }
 
 static void pill_release(SxWidget *w, int x, int y, int inside)
@@ -365,13 +365,13 @@ static void meter_paint(SxWidget *w, SxCanvas *c)
     SxTheme *t = &a->theme;
     if (!m->have_orange)
         m->have_orange = XftColorAllocName(a->dpy, a->visual, a->cmap, "#d08a20", &m->orange);
-    sx_rrect_border(c, &t->surface, &t->border, w->x, w->y, w->w, w->h, sx_px(a, 4), sx_px(a, 1));
+    sx_rrect_border(c, &t->surface, &t->border, w->x, w->y, w->w, w->h, sx_pt(a, 3), sx_pt(a, 0.75));
     double share = m->n_ctx > 0 ? (double) m->used / m->n_ctx : 0;
     int fw = (int) ((w->w - 2) * (share > 1 ? 1 : share));
     if (fw > 0) {                   /* softer than the accent itself, so the words on it stay readable */
         XftColor fill;
         sx_color_mix(a, &t->surface, share >= LC_TRIGGER && m->have_orange ? &m->orange : &t->accent, 55, &fill);
-        sx_rrect(c, &fill, w->x + 1, w->y + 1, fw, w->h - 2, sx_px(a, 3));
+        sx_rrect(c, &fill, w->x + 1, w->y + 1, fw, w->h - 2, sx_pt(a, 2.25));
         XftColorFree(a->dpy, a->visual, a->cmap, &fill);
     }
     char u[32], n[32], text[120];
@@ -385,8 +385,8 @@ static void meter_paint(SxWidget *w, SxCanvas *c)
 
 static void meter_size(SxWidget *w, int *width, int *height)
 {
-    *width = sx_px(w->win->app, 230);
-    *height = sx_px(w->win->app, 18);
+    *width = sx_pt(w->win->app, 172.5);
+    *height = sx_pt(w->win->app, 13.5);
 }
 
 static void meter_motion(SxWidget *w, int x, int y)
@@ -453,7 +453,7 @@ static void grip_drag(SxWidget *w, int moved, int phase, void *data)
     if (strip)                          /* the strip: in whole rows */
         log_set_rows(A.log, (h + log_row_height(A.log) / 2) / log_row_height(A.log));
     else
-        A.input_h = h > sx_px(w->win->app, 40) ? h : sx_px(w->win->app, 40);
+        A.input_h = h > sx_pt(w->win->app, 30) ? h : sx_pt(w->win->app, 30);
     sx_window_relayout(w->win);
 }
 
@@ -495,9 +495,9 @@ static SxWidget *menu_item(SxWindow *win, const char *icon, const char *label, c
     i->base.cls = &ICON;
     i->base.visible = 1;
     i->menu = 1;
-    i->im = sx_icon_load_ours(win->app, icon, sx_px(win->app, MENU_ICON));
+    i->im = sx_icon_load_ours(win->app, icon, sx_pt(win->app, MENU_ICON));
     if (!i->im)
-        i->im = sx_icon_load(win->app, icon, sx_px(win->app, MENU_ICON));
+        i->im = sx_icon_load(win->app, icon, sx_pt(win->app, MENU_ICON));
     snprintf(i->label, sizeof i->label, "%s", label);
     snprintf(i->tip, sizeof i->tip, "%s", tip);
     sx_window_add(win, &i->base);
@@ -551,8 +551,8 @@ static const SxClass MIC = { .name = "mic", .paint = icon_paint, .size = icon_si
 /* slynxsys's dialog.c (the persona window) asks for the app this way */
 SxApp *sys_app(void) { return A.app; }
 
-static int column_w(void) { return sx_px(A.app, 280); }
-static int pad(void) { return sx_px(A.app, A.app->theme.padding > 0 ? A.app->theme.padding : 8); }
+static int column_w(void) { return sx_pt(A.app, 210); }
+static int pad(void) { return sx_space(A.app, SX_TO_LABEL); }
 
 /* ---- the header: who, and on what ---- */
 /* the dropdown's entries: ours (0 … nl-1), then other machines' (nl …) */
@@ -2120,7 +2120,7 @@ static void mw_open(int who, SxWidget *chat, int i, int tab)
         sys_dialog_close(MW.d);
     char title[200];
     snprintf(title, sizeof title, _("Message: %s"), p->name);
-    MW.d = sys_dialog_new(title, NULL, 760, 660, mw_gone, NULL);
+    MW.d = sys_dialog_new(title, NULL, 570, 495, mw_gone, NULL);
     if (!MW.d)
         return;
     MW.open = 1;
@@ -2143,7 +2143,7 @@ static void mw_open(int who, SxWidget *chat, int i, int tab)
     form_tab(f, MW_ANSWER);
     MW.answer = sx_textbox_new(win, chat_text(chat, i), 14);
     sx_textbox_wrap(MW.answer, 1);
-    form_grow(f, MW.answer, 260);
+    form_grow(f, MW.answer, 195);
     SxWidget *sa = sx_button_new(win, _("Save"), SX_BUTTON_ACCENT);
     sx_widget_on_change(sa, mw_save_answer, NULL);
     form_line_left(f, &sa, 1);
@@ -2154,7 +2154,7 @@ static void mw_open(int who, SxWidget *chat, int i, int tab)
         form_text(f, N_("No thinking"));
     MW.think = sx_textbox_new(win, th, 14);
     sx_textbox_wrap(MW.think, 1);
-    form_grow(f, MW.think, 260);
+    form_grow(f, MW.think, 195);
     SxWidget *st = sx_button_new(win, _("Save"), SX_BUTTON_NORMAL);
     sx_widget_on_change(st, mw_save_think, NULL);
     form_line_left(f, &st, 1);
@@ -2172,7 +2172,7 @@ static void mw_open(int who, SxWidget *chat, int i, int tab)
     MW.vtext = sx_textbox_new(win, spoken ? spoken : "", 7);
     free(spoken);
     sx_textbox_wrap(MW.vtext, 1);
-    form_tall(f, MW.vtext, 150);
+    form_tall(f, MW.vtext, 112.5);
     char seed[32] = "";
     long was = made_seed(chat, i);
     if (was >= 0)
@@ -2193,7 +2193,7 @@ static void mw_open(int who, SxWidget *chat, int i, int tab)
     free(rec);
     sx_textbox_readonly(MW.pieces, 1);
     sx_textbox_wrap(MW.pieces, 1);
-    form_grow(f, MW.pieces, 120);
+    form_grow(f, MW.pieces, 90);
     /* Picture */
     form_tab(f, MW_PIC);
     const char *made = MW.pic >= 0 ? chat_made(chat, MW.pic) : "";
@@ -2207,7 +2207,7 @@ static void mw_open(int who, SxWidget *chat, int i, int tab)
         SxWidget *desc = sx_textbox_new(win, asked, 8);
         sx_textbox_readonly(desc, 1);
         sx_textbox_wrap(desc, 1);
-        form_grow(f, desc, 160);
+        form_grow(f, desc, 120);
     }
     sx_json_free(pm);
     if (MW.pic < 0) {
@@ -2510,7 +2510,7 @@ static void msg_action(SxWidget *w, int i, int action, void *data)
             const char *digest = NULL;
             chat_summary(w, NULL, &digest, NULL);
             snprintf(e->digest, sizeof e->digest, "%s", digest ? digest : "");
-            e->d = sys_dialog_new(N_("Edit the summary"), NULL, 640, 420, edit_msg_gone, e);
+            e->d = sys_dialog_new(N_("Edit the summary"), NULL, 480, 315, edit_msg_gone, e);
             if (!e->d) {
                 free(e);
                 return;
@@ -2519,7 +2519,7 @@ static void msg_action(SxWidget *w, int i, int action, void *data)
             form_full_width(f);
             e->text = sx_textbox_new(form_window(f), sum, 12);
             sx_textbox_wrap(e->text, 1);
-            form_tall(f, e->text, 300);
+            form_tall(f, e->text, 225);
             sys_dialog_button(e->d, N_("Save"), SX_BUTTON_ACCENT, edit_msg_save);
             sys_dialog_ready(e->d);
             sys_dialog_asks(e->d, NULL);
@@ -2555,7 +2555,7 @@ static void msg_action(SxWidget *w, int i, int action, void *data)
         e->who = who;
         e->i = i;
         e->id = chat_id(w, i);
-        e->d = sys_dialog_new(N_("Message"), NULL, 640, 420, edit_msg_gone, e);
+        e->d = sys_dialog_new(N_("Message"), NULL, 480, 315, edit_msg_gone, e);
         if (!e->d) {
             free(e);
             return;
@@ -2564,7 +2564,7 @@ static void msg_action(SxWidget *w, int i, int action, void *data)
         form_full_width(f);
         e->text = sx_textbox_new(form_window(f), text, 12);
         sx_textbox_wrap(e->text, 1);
-        form_tall(f, e->text, 300);
+        form_tall(f, e->text, 225);
         sys_dialog_button(e->d, N_("Save"), SX_BUTTON_ACCENT, edit_msg_save);
         sys_dialog_ready(e->d);
         sys_dialog_asks(e->d, NULL);
@@ -5163,7 +5163,7 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
     return 0;
 }
 
-#define PORTRAIT 110                /* the portrait, pixels at scale 1 */
+#define PORTRAIT 82.5                /* the portrait, pt */
 
 /* the general bar at the top: its height */
 static int top_bar_h(void) { return sx_control_height(A.app); }   /* a menu bar: as tall as a control */
@@ -5175,18 +5175,18 @@ static void layout(SxWindow *w, void *d)
         return;
     int p = pad(), ch = sx_control_height(A.app), gh = top_bar_h();
     int lh = log_height(A.log), H = w->h - lh;      /* the strip at the bottom; the rest above it */
-    if (H < gh + sx_px(A.app, 200)) {   /* never so tall that the chat goes */
-        log_set_rows(A.log, (w->h - gh - sx_px(A.app, 200)) / log_row_height(A.log));
+    if (H < gh + sx_pt(A.app, 150)) {   /* never so tall that the chat goes */
+        log_set_rows(A.log, (w->h - gh - sx_pt(A.app, 150)) / log_row_height(A.log));
         lh = log_height(A.log);
         H = w->h - lh;
     }
     sx_widget_place(A.log, 0, H, w->w, lh);
-    sx_widget_place(A.log_grip, 0, H - sx_px(A.app, 4), w->w, sx_px(A.app, 8));
+    sx_widget_place(A.log_grip, 0, H - sx_pt(A.app, 3), w->w, sx_pt(A.app, 6));
     /* the general bar: personas left, slynxsys's AI settings right */
     int bw, bh;                     /* its icons fill it: no padding but their own 2 px */
     {                               /* from the left, each as wide as its icon and word */
         SxWidget *top[] = { A.menu, A.writing, A.agent, A.settings, A.stopall };
-        int tx = p - sx_px(A.app, MENU_PAD);    /* the first icon in line with what's under it */
+        int tx = p - sx_pt(A.app, MENU_PAD);    /* the first icon in line with what's under it */
         if (tx < 0)
             tx = 0;
         for (int i = 0; i < (int) (sizeof top / sizeof top[0]); i++) {
@@ -5206,7 +5206,7 @@ static void layout(SxWindow *w, void *d)
         sx_widget_place(A.list, p, gh + p, lw, H - gh - 4 * p - 2 * ch);
     }
     /* the persona: the portrait at the right; its name and buttons, its model under them */
-    int y0 = gh + p, ps = sx_px(A.app, PORTRAIT), px = w->w - p - ps;
+    int y0 = gh + p, ps = sx_pt(A.app, PORTRAIT), px = w->w - p - ps;
     sx_widget_place(A.portrait, px, y0, ps, ps);
     int side = px - p;              /* a row ends before the portrait; under it, at the window's edge */
 #define ROW_END(y) ((y) < y0 + ps + p / 2 ? side : w->w - p)
@@ -5216,15 +5216,15 @@ static void layout(SxWindow *w, void *d)
         data = history_chat_data(&A.p[A.cur], A.files[A.cur], 0);
     sx_widget_size(A.title, &tw, &th);
     int most = side - x - (data ? ch + p : 0);
-    if (A.chat_title && A.chat_title->visible && most > sx_px(A.app, 200))
-        most -= sx_px(A.app, 100);  /* a long name leaves the title its place */
+    if (A.chat_title && A.chat_title->visible && most > sx_pt(A.app, 150))
+        most -= sx_pt(A.app, 75);  /* a long name leaves the title its place */
     if (tw > most)
         tw = most > 0 ? most : 0;
     sx_widget_place(A.title, x, y + (ch - th) / 2, tw, th);
     if (A.chat_title && A.chat_title->visible) {
         int cx = x + tw + p, cw = side - cx - (data ? ch + p : 0);
-        if (cw > sx_px(A.app, 420))
-            cw = sx_px(A.app, 420);
+        if (cw > sx_pt(A.app, 315))
+            cw = sx_pt(A.app, 315);
         if (cw < 0)
             cw = 0;
         sx_widget_place(A.chat_title, cx, y, cw, ch);
@@ -5235,7 +5235,7 @@ static void layout(SxWindow *w, void *d)
     SxWidget *btn[] = { A.edit, A.fresh, A.del, A.hist, A.clock, A.know };
     sx_widget_show(A.del, A.np && A.chosen && *A.files[A.cur]);     /* once the chat has a file */
     for (int bare = 0; A.chosen && bare < 2; bare++) {
-        int left = x - sx_px(A.app, MENU_PAD), tx = left, lines = 1;    /* the first icon in line with the name */
+        int left = x - sx_pt(A.app, MENU_PAD), tx = left, lines = 1;    /* the first icon in line with the name */
         y = y0 + ch + p / 2;
         for (int i = 0; i < 6; i++) {
             ((Icon *) btn[i])->bare = bare;
@@ -5257,22 +5257,22 @@ static void layout(SxWindow *w, void *d)
     int my = y + ch + p / 2, mh = sx_font_height(A.app->font_small);
     int dw, dh, mbw, mbh, mw, mh2, smw, smh;
     sx_widget_size(A.mdrop, &dw, &dh);
-    if (dw < sx_px(A.app, 260))
-        dw = sx_px(A.app, 260);
+    if (dw < sx_pt(A.app, 195))
+        dw = sx_pt(A.app, 195);
     sx_widget_size(A.mbutton, &mbw, &mbh);
-    if (mbw < sx_px(A.app, 80))
-        mbw = sx_px(A.app, 80);
+    if (mbw < sx_pt(A.app, 60))
+        mbw = sx_pt(A.app, 60);
     if (x + dw + p + mbw > ROW_END(my))
         dw = ROW_END(my) - p - mbw - x;
-    if (dw < sx_px(A.app, 140))
-        dw = sx_px(A.app, 140);
+    if (dw < sx_pt(A.app, 105))
+        dw = sx_pt(A.app, 105);
     sx_widget_place(A.mdrop, x, my, dw, ch);
     sx_widget_place(A.mbutton, x + dw + p, my, mbw, ch);
     sx_widget_size(A.meter, &mw, &mh2);
     sx_widget_size(A.summarise, &smw, &smh);
     int lx = x + dw + p + mbw + p, ly = my;
     /* (measured with the two there or not: the chat doesn't jump when they come) */
-    if (lx + sx_px(A.app, 160) + p + mw + p + smw > ROW_END(my)) {
+    if (lx + sx_pt(A.app, 120) + p + mw + p + smw > ROW_END(my)) {
         if (A.meter->visible || A.summarise->visible || A.model_says)
             ly += ch + p;
         lx = x;
@@ -5284,7 +5284,7 @@ static void layout(SxWindow *w, void *d)
         rx -= p;
     }
     if (A.meter->visible) {
-        int least = sx_px(A.app, 80);
+        int least = sx_pt(A.app, 60);
         if (mw > rx - lx)
             mw = rx - lx > least ? rx - lx : least;
         rx -= mw;
@@ -5297,12 +5297,12 @@ static void layout(SxWindow *w, void *d)
     if (top < y0 + ps + p)
         top = y0 + ps + p;
     A.head_y = top;                 /* the line under it all, then the chat (paint) */
-    top += sx_px(A.app, 1);
+    top += sx_pt(A.app, 0.75);
     int iw, ih, sw, sh;
     sx_widget_size(A.input, &iw, &ih);          /* its 3 rows */
     sx_widget_size(A.send, &sw, &sh);
-    if (sw < sx_px(A.app, 90))
-        sw = sx_px(A.app, 90);
+    if (sw < sx_pt(A.app, 67.5))
+        sw = sx_pt(A.app, 67.5);
     /* the bottom row: the chat's tools, its length, style and mode left, 🎤 📎 Send right; the field the
      * whole width above it. Not enough room: the tools on lines of their own above the rest, in a tiny
      * window the lists too */
@@ -5317,7 +5317,7 @@ static void layout(SxWindow *w, void *d)
     sx_widget_place(A.mic, right, ry + (ch - mh2) / 2, mw, mh2);
     right -= p;                     /* so far the tools and lists may go */
     SxWidget *drop[] = { A.len_drop, A.style_drop, A.mode_drop };
-    int drops = A.mode_drop->visible ? 3 : 2, ddw = sx_px(A.app, 130), fw = sx_px(A.app, 110);
+    int drops = A.mode_drop->visible ? 3 : 2, ddw = sx_pt(A.app, 97.5), fw = sx_pt(A.app, 82.5);
     int tool_w[4], tool_h[4], all = 0;
     for (int k = 0; k < 4; k++) {   /* Pictures and Voice with where they're made beside them */
         sx_widget_size(A.tool_btn[k], &tool_w[k], &tool_h[k]);
@@ -5330,7 +5330,7 @@ static void layout(SxWindow *w, void *d)
     int one = x + all + p + drops * (ddw + p) - p <= right, line = 0, own = 0;
     if (!one) {                     /* the lists narrower, or on a line of their own too */
         int beside = (right - x - (drops - 1) * p) / drops, alone = (rw - (drops - 1) * p) / drops;
-        own = beside < sx_px(A.app, 84);
+        own = beside < sx_pt(A.app, 63);
         int fits = own ? alone : beside;
         ddw = ddw > fits ? fits : ddw;
     }
@@ -5366,10 +5366,10 @@ static void layout(SxWindow *w, void *d)
             want = A.input_h;
         else if (A.input_h && rows <= 3)
             want = A.input_h;       /* dragged smaller than 3 rows */
-        int most = H - p - (top + sx_px(A.app, 80));
-        ih = want < most ? want : most > sx_px(A.app, 40) ? most : sx_px(A.app, 40);
+        int most = H - p - (top + sx_pt(A.app, 60));
+        ih = want < most ? want : most > sx_pt(A.app, 30) ? most : sx_pt(A.app, 30);
     }
-    int iy = H - p - ih, gp = sx_px(A.app, 8);
+    int iy = H - p - ih, gp = sx_pt(A.app, 6);
     sx_widget_place(A.input, x, iy, rw, ih);
     if (A.attach_lbl->visible) {    /* the picture going along: above the field, the chat gives way */
         int aw, ah;
@@ -5393,7 +5393,7 @@ static void paint(SxWindow *w, SxCanvas *c, void *d)
     if (A.bar)
         sx_fill(c, &t->sidebar, 0, gh, column_w(), H - gh);
     /* a thin line under the menu bar (as slynxedit's), and one under the persona's rows */
-    int line = sx_px(A.app, 1), left = A.bar ? column_w() : 0;
+    int line = sx_pt(A.app, 0.75), left = A.bar ? column_w() : 0;
     sx_fill(c, &t->border, 0, gh, w->w, line);
     if (A.np && A.chosen && A.head_y)
         sx_fill(c, &t->border, left, A.head_y, w->w - left, line);
@@ -5555,11 +5555,7 @@ int main(int argc, char **argv)
     A.chats = calloc((size_t) (A.np ? A.np : 1), sizeof *A.chats);
     for (int i = 0; i < A.np; i++)
         A.names[i] = A.p[i].name;
-    /* 1243 x 1529 (as on a 2560 x 1600 screen), never bigger than the monitor it opens on */
-    int k = sx_px(A.app, 1000), ww = 1243, wh = 1529, mx, my, mw, mh;
-    sx_pointer_monitor(A.app, &mx, &my, &mw, &mh);
-    int sw = mw * 1000 / k, sh = (mh - 40) * 1000 / k;
-    A.win = sx_window_new(A.app, "AIcoveSX", ww < sw ? ww : sw, wh < sh ? wh : sh, 560, 380, paint, layout, NULL);
+    A.win = sx_window_new(A.app, "AIcoveSX", 932, 1147, 420, 285, paint, layout, NULL);
     sx_window_main(A.win);
     A.win->on_key = on_key;
     A.files = calloc((size_t) (A.np ? A.np : 1), sizeof *A.files);
@@ -5626,7 +5622,7 @@ int main(int argc, char **argv)
     A.answer_model = -1;
     static const char *const NONE[] = { "" };
     A.mdrop = sx_dropdown_new(A.win, NONE, 0, -1);
-    sx_dropdown_cap(A.mdrop, 320);  /* one long name mustn't take the row */
+    sx_dropdown_cap(A.mdrop, 240);  /* one long name mustn't take the row */
     sx_widget_on_change(A.mdrop, mdrop_changed, NULL);
     A.mbutton = sx_button_new(A.win, _("Start"), SX_BUTTON_NORMAL);
     sx_widget_on_change(A.mbutton, mbutton_clicked, NULL);

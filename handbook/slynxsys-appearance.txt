@@ -6,11 +6,12 @@ Themes, colours, icons are described under [Themes > doc:themes], Workspaces und
 
 == Fonts
 
-Fonts for slynx's programs, in every desktop. In a slynx session GTK & Qt programs get them too, through fontconfig, Xft, their own settings. They belong to the user, not to the theme. pt sizes grow with the scale, px sizes don't.
+Fonts for slynx's programs, in every desktop. In a slynx session GTK & Qt programs get them too, through fontconfig, Xft, their own settings. They belong to the user, not to the theme. pt & px sizes grow with the scale.
 
 set: Normal | any installed font | sans-serif, 11 pt
 set: Headings | any installed font | sans-serif, 14 pt, bold
 set: Size | of title bars: Normal, Bigger, Biggest | Normal
+set: px without the scale | on, off; for bitmap fonts, which look right only at their own size | off
 set: Smooth edges (antialiasing) | on, off | on
 set: Hinting | None, Slight, Medium, Full | Slight
 set: Subpixel order | None, RGB, BGR, Vertical RGB, Vertical BGR | None
@@ -25,7 +26,8 @@ set: On | each screen | on
 set: Main screen | shows slynxbar | the one X reports
 set: Mode | resolution & refresh rate | the current one
 set: Rotation | Normal, Left, Upside down, Right | Normal
-set: Scale | Auto (from Xft.dpi, 96 is 1×), 0.5×, 0.75×, 1×, 1.25×, √2×, 1.5×, 1.75×, 2×; the screen's, not part of the theme | Auto
+set: Scale | Auto (by the main monitor's DPI: 96 is 1×, on a laptop's panel 125, in quarters; Xft.dpi if set), 0.5×, 0.75×, 1×, 1.25×, √2×, 1.5×, 1.75×, 2×; the screen's, not part of the theme | Auto
+set: Other programs | Xft/DPI sent to GTK, Qt & browsers: Off (sends none), Same as slynx, 0.5×, 0.75×, 1×, 1.25×, √2×, 1.5×, 1.75×, 2× | Off
 set: Colour temperature | 2500 K (warm) to 6500 K (neutral), for all screens, by hand; also a widget of [slynxbar > doc:slynxbar] | 6500 K
 
 Edge snapping, full screen, the frame rate limit: see [slynx-wm > doc:slynx-wm].
@@ -47,9 +49,9 @@ set: Locale | any installed locale | the system's
 set: slynx speaks | As the locale, or a language of slynx | As the locale, else English
 set: Dates | In the locale's language, In slynx's language; only if they differ | In the locale's language
 
-slynx comes in English, German, Greek, Spanish. More languages… downloads the fun languages from GitHub: Pirate, Pirate salty, Wizard, Wienerisch, LOLCAT, USS Enterprise. Import… takes a .po or .mo file. Both are checked with msgfmt before they are used.
+slynx comes in English (UK), English (US), German, Greek, Spanish. As the locale, an American system gets English (US), every other English one English (UK). More languages… downloads the fun languages from GitHub: Pirate, Pirate salty, Wizard, Wienerisch, LOLCAT, USS Enterprise. Import… takes a .po or .mo file. Both are checked with msgfmt before they are used.
 
-Time zone: the zone of the whole computer, such as Europe/Athens. The time there is shown below the field. Apply needs the root password. Open slynx programs change at once, others after a restart.
+Time zone: the zone of the whole computer, such as Europe/Athens. The open list has a search field. The time there is shown below. Apply needs the root password. Open slynx programs change at once, others after a restart.
 
 == Files
 

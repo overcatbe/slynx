@@ -452,7 +452,7 @@ static int read_mozilla(const SavedSource *s, const char *primary, SavedLogin *o
     int klen = 0, r = nss_key(s->dir, primary ? primary : "", key, &klen, msg, len);
     if (r <= 0) {
         if (r < 0)
-            snprintf(msg, len, "%s", *primary ? _("That isn't its primary password.") : _("It has a primary password."));
+            snprintf(msg, len, "%s", primary && *primary ? _("That isn't its primary password.") : _("It has a primary password."));
         return r;
     }
     char p[700];

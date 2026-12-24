@@ -24,11 +24,11 @@ static void track(SxWidget *w, int *x0, int *x1)
 {
     SxApp *a = w->win->app;
     /* the same room for the value on every slider, so sliders under each other line up */
-    int knob = sx_px(a, 8);
+    int knob = sx_pt(a, 6);
     *x0 = w->x + knob;
     *x1 = w->x + w->w - knob;
     if (!((Slider *) w)->quiet)
-        *x1 -= sx_text_width(a, a->font, "-8888 ms") + sx_px(a, a->theme.spacing);
+        *x1 -= sx_text_width(a, a->font, "-8888 ms") + sx_space(a, SX_TO_LABEL);
     if (*x1 <= *x0)
         *x1 = *x0 + 1;
 }
@@ -40,7 +40,7 @@ static void slider_paint(SxWidget *w, SxCanvas *c)
     SxTheme *t = &a->theme;
     int x0, x1;
     track(w, &x0, &x1);
-    int cy = w->y + w->h / 2, th = sx_px(a, 4) > 2 ? sx_px(a, 4) : 2;
+    int cy = w->y + w->h / 2, th = sx_pt(a, 3) > 2 ? sx_pt(a, 3) : 2;
     double f = s->max > s->min ? (double) (s->value - s->min) / (s->max - s->min) : 0;
     int kx = x0 + (int) ((x1 - x0) * f);
     sx_rrect(c, &t->border, x0, cy - th / 2, x1 - x0, th, th / 2);
@@ -48,12 +48,12 @@ static void slider_paint(SxWidget *w, SxCanvas *c)
     sx_state_color(w, &t->accent, &acc);
     sx_rrect(c, w->disabled ? &t->disabled : &acc, x0, cy - th / 2, kx - x0, th, th / 2);
     sx_state_color(w, &t->fg, &knob);
-    double kr = sx_px(a, 8);
+    double kr = sx_pt(a, 6);
     sx_circle(c, w->disabled ? &t->disabled : &knob, kx, cy, kr);
     char val[48];
     snprintf(val, sizeof val, "%d %s", s->value, s->unit);
     if (!s->quiet)
-        sx_text(c, a->font, &t->dim, x1 + (int) kr + sx_px(a, t->spacing), w->y + (w->h - sx_font_height(a->font)) / 2,
+        sx_text(c, a->font, &t->dim, x1 + (int) kr + sx_space(a, SX_TO_LABEL), w->y + (w->h - sx_font_height(a->font)) / 2,
                 val);
     sx_focus_ring(w, c, x0 - (int) kr, cy - (int) kr, x1 - x0 + 2 * (int) kr, 2 * (int) kr);
 }
@@ -61,7 +61,7 @@ static void slider_paint(SxWidget *w, SxCanvas *c)
 static void slider_size(SxWidget *w, int *width, int *height)
 {
     SxApp *a = w->win->app;
-    *width = sx_px(a, 240);
+    *width = sx_pt(a, 180);
     *height = sx_control_height(a);
 }
 
@@ -154,10 +154,12 @@ void sx_slider_set(SxWidget *w, int value)
 }
 
 /* ---- text field ------------------------------------------------------------------------- */
-#define ENTRY_MAX 1024
+#define ENTRY_MAX 1024              /* what a field holds, with its end */
+#define ENTRY_ROOM 4096             /* the most one can be given (sx_entry_room) */
 typedef struct {
     SxWidget base;
-    char text[ENTRY_MAX];
+    char text[ENTRY_ROOM];
+    int most;               /* ENTRY_MAX, or more */
     char placeholder[128];
     int cursor;             /* a byte offset, always at the start of a character */
     int anchor;             /* the selection's other end (= cursor: nothing selected) */
@@ -165,6 +167,7 @@ typedef struct {
     int live;               /* on_change after every edit (a search field), not only on Enter */
     int chars;              /* how wide it likes to be, in characters (0: the usual width) */
     int digits;             /* takes only 0 … 9 (a number) */
+    double step;            /* 0: by one; else by that, and it takes a point */
     int spin, smin, smax;   /* ▲▼ on the right side: one up / one down, kept between smin and smax */
     int hot;                /* the arrow under the mouse: 1 ▲, 2 ▼; 3 the × */
     int clearable;          /* sx_entry_clearable: a × at the right end while there's text */
@@ -202,7 +205,7 @@ static int shown_w(Entry *e, SxApp *a, int bytes)
 /* the room the ▲▼ take on the right */
 static int spin_w(SxApp *a)
 {
-    return sx_px(a, 18);
+    return sx_pt(a, 13.5);
 }
 
 /* what's kept free on the right: the ▲▼, or the × (only while there's text to empty) */
@@ -210,14 +213,14 @@ static int right_w(Entry *e, SxApp *a)
 {
     if (e->spin)
         return spin_w(a);
-    return e->clearable && e->text[0] ? sx_px(a, 24) : 0;
+    return e->clearable && e->text[0] ? sx_pt(a, 18) : 0;
 }
 
 /* what's kept free on the left: the lupe of a search field */
 static int left_w(Entry *e, SxApp *a)
 {
     int least = 17;         /* the lupe is never smaller than 4 px round (paint): a scale under 1 */
-    return !e->search ? 0 : sx_px(a, 20) > least ? sx_px(a, 20) : least;
+    return !e->search ? 0 : sx_pt(a, 15) > least ? sx_pt(a, 15) : least;
 }
 
 /* UTF-8: the bytes 10xxxxxx continue a character, so step over them */
@@ -244,7 +247,7 @@ static int next_char(const char *s, int i)
 
 static int inner_pad(SxApp *a)
 {
-    return sx_px(a, a->theme.spacing);
+    return sx_space(a, SX_TO_LABEL);
 }
 
 /* keep the cursor inside the visible part, and no empty room after the text's end (text that got
@@ -285,8 +288,8 @@ static int sel_delete(Entry *e)             /* 1: something was selected (and is
 static void insert_text(Entry *e, const char *t)
 {
     int n = (int) strlen(e->text), len = (int) strlen(t);
-    if (n + len >= ENTRY_MAX)
-        len = ENTRY_MAX - 1 - n;
+    if (n + len >= e->most)
+        len = e->most - 1 - n;
     while (len > 0 && ((unsigned char) t[len] & 0xC0) == 0x80)
         len--;                      /* never half a character */
     if (len <= 0)
@@ -335,9 +338,9 @@ static void pasted(const char *text, void *data)
     PASTE_TO = NULL;
     if (!e || !text)
         return;
-    char one[ENTRY_MAX];                /* one line: a field has no line breaks */
+    char one[ENTRY_ROOM];               /* one line: a field has no line breaks */
     int k = 0;
-    for (const char *p = text; *p && k < ENTRY_MAX - 1; p++)
+    for (const char *p = text; *p && k < ENTRY_ROOM - 1; p++)
         one[k++] = *p == '\n' || *p == '\r' || *p == '\t' ? ' ' : *p;
     one[k] = 0;
     if (!PASTE_KEEPS)
@@ -380,7 +383,7 @@ static void entry_paint(SxWidget *w, SxCanvas *c)
     Entry *e = (Entry *) w;
     SxApp *a = w->win->app;
     SxTheme *t = &a->theme;
-    int r = sx_px(a, t->radius), bw = sx_px(a, t->border_width) > 0 ? sx_px(a, t->border_width) : 1;
+    int r = sx_line_px(a, t->radius), bw = sx_line_px(a, t->border_width) > 0 ? sx_line_px(a, t->border_width) : 1;
     XftColor fill;
     sx_state_color(w, &t->surface, &fill);
     if (w->focus)
@@ -388,7 +391,7 @@ static void entry_paint(SxWidget *w, SxCanvas *c)
     const XftColor *fg = e->line ? &e->ink : &t->fg, *caret = e->line ? &e->ink : &t->focus,
                    *dim = e->line ? &e->ink : &t->dim;
     if (e->line) {                  /* no box: the line it's written on */
-        int lw = sx_px(a, 2) > 0 ? sx_px(a, 2) : 1;
+        int lw = sx_pt(a, 1.5) > 0 ? sx_pt(a, 1.5) : 1;
         sx_fill(c, &e->ink, w->x, w->y + w->h - lw, w->w, lw);
     } else {
         sx_rrect_border(c, &fill, w->focus ? &t->focus : &t->border, w->x, w->y, w->w, w->h, r, bw);
@@ -419,7 +422,7 @@ static void entry_paint(SxWidget *w, SxCanvas *c)
     if (!e->text[0] && (!w->focus || e->line))   /* on a line the placeholder stays till you type */
         sx_text(c, a->font, dim, w->x + lp, ty, e->placeholder);
     else if (e->secret) {
-        char dots[ENTRY_MAX * 3 + 1];
+        char dots[ENTRY_ROOM * 3 + 1];
         int k = 0;
         for (int i = 0; e->text[i] && k + 3 < (int) sizeof dots; i++)
             if (((unsigned char) e->text[i] & 0xC0) != 0x80)
@@ -434,10 +437,10 @@ static void entry_paint(SxWidget *w, SxCanvas *c)
                 w->y + (w->h - sx_font_height(a->font_small)) / 2, caps);
     if (w->focus) {
         int cx = w->x + lp - e->scroll + shown_w(e, a, e->cursor);
-        sx_fill(c, caret, cx, ty, sx_px(a, 2) > 0 ? sx_px(a, 2) : 1, sx_font_height(a->font));
+        sx_fill(c, caret, cx, ty, sx_pt(a, 1.5) > 0 ? sx_pt(a, 1.5) : 1, sx_font_height(a->font));
     }
     if (e->search) {                    /* the lupe: a ring and its handle, quiet */
-        double r = sx_px(a, 4) > 3 ? sx_px(a, 4) : 4, lw = sx_px(a, 1) > 0 ? sx_px(a, 1) * 1.5 : 1.5;
+        double r = sx_pt(a, 3) > 3 ? sx_pt(a, 3) : 4, lw = sx_stroke(r, 0.375);
         double cx = w->x + pad + r + lw, cy = w->y + w->h / 2.0 - r * 0.3;
         const XftColor *ink = w->disabled ? &t->disabled : dim;
         sx_circle(c, ink, cx, cy, r + lw / 2);
@@ -445,8 +448,8 @@ static void entry_paint(SxWidget *w, SxCanvas *c)
         sx_line(c, ink, cx + r * 0.7, cy + r * 0.7, cx + r * 1.7, cy + r * 1.7, lw * 1.3);
     }
     if (!e->spin && sw) {               /* ×: empty it; brighter under the mouse */
-        double cx = w->x + w->w - sw / 2.0, cy = w->y + w->h / 2.0, s = sx_px(a, 4) > 3 ? sx_px(a, 4) : 4;
-        double lw = sx_px(a, 1) > 0 ? sx_px(a, 1) * 1.4 : 1.4;
+        double cx = w->x + w->w - sw / 2.0, cy = w->y + w->h / 2.0, s = sx_pt(a, 3) > 3 ? sx_pt(a, 3) : 4;
+        double lw = sx_stroke(s, 0.35);
         const XftColor *ink = w->disabled ? &t->disabled : w->hover && e->hot == 3 ? fg : dim;
         sx_line(c, ink, cx - s, cy - s, cx + s, cy + s, lw);
         sx_line(c, ink, cx - s, cy + s, cx + s, cy - s, lw);
@@ -455,7 +458,7 @@ static void entry_paint(SxWidget *w, SxCanvas *c)
         /* ▲ over ▼, behind a thin line; the one under the mouse a little brighter */
         int sx = w->x + w->w - sw;
         sx_fill(c, &t->border, sx, w->y + bw, 1, w->h - 2 * bw);
-        double cx = sx + sw / 2.0, s = sx_px(a, 3) > 2 ? sx_px(a, 3) : 3, lw = sx_px(a, 1) > 0 ? sx_px(a, 1) : 1;
+        double cx = sx + sw / 2.0, s = sx_pt(a, 2.25) > 2 ? sx_pt(a, 2.25) : 3, lw = sx_stroke(s, 1 / 3.0);
         double up = w->y + w->h / 4.0 + s / 3, down = w->y + 3 * w->h / 4.0 - s / 3;
         const XftColor *ink = w->disabled ? &t->disabled : &t->dim;
         sx_line(c, w->hover && e->hot == 1 ? &t->fg : ink, cx - s, up + s / 2, cx, up - s / 2, lw * 1.3);
@@ -468,12 +471,12 @@ static void entry_paint(SxWidget *w, SxCanvas *c)
 /* one step up or down, kept inside the range; tells at once (live or not) */
 static void spin_step(Entry *e, int d)
 {
-    int v = e->text[0] ? atoi(e->text) + d : e->smin;
+    double v = !e->text[0] ? e->smin : e->step > 0 ? atof(e->text) + d * e->step : atoi(e->text) + d;
     if (v < e->smin)
         v = e->smin;
     if (v > e->smax)
         v = e->smax;
-    snprintf(e->text, sizeof e->text, "%d", v);
+    snprintf(e->text, sizeof e->text, "%g", v);
     e->cursor = e->anchor = (int) strlen(e->text);
     sx_widget_redraw(&e->base);
     sx_widget_changed(&e->base);
@@ -494,7 +497,7 @@ static void entry_size(SxWidget *w, int *width, int *height)
 {
     SxApp *a = w->win->app;
     Entry *e = (Entry *) w;
-    *width = e->chars ? e->chars * sx_text_width(a, a->font, "0") + 2 * inner_pad(a) + sx_px(a, 2) : sx_px(a, 240);
+    *width = e->chars ? e->chars * sx_text_width(a, a->font, "0") + 2 * inner_pad(a) + sx_pt(a, 1.5) : sx_pt(a, 180);
     if (e->spin)
         *width += spin_w(a);
     *height = sx_control_height(a);
@@ -598,7 +601,7 @@ static int entry_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
             return 1;
         case XK_c: case XK_C: case XK_x: case XK_X:
             if (from != to && !e->secret && !e->sealed) {         /* a password never goes to the clipboard */
-                char t[ENTRY_MAX];
+                char t[ENTRY_ROOM];
                 snprintf(t, sizeof t, "%.*s", to - from, e->text + from);
                 sx_clip_set(w->win->app, t, 0);
                 if ((ks == XK_x || ks == XK_X) && sel_delete(e)) {
@@ -674,7 +677,7 @@ static int entry_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
         int len = (int) strlen(text);
         if (!len || (unsigned char) text[0] < 0x20 || text[0] == 0x7f || (state & (ControlMask | Mod1Mask)))
             return 0;
-        if (e->digits && (len != 1 || text[0] < '0' || text[0] > '9'))
+        if (e->digits && (len != 1 || ((text[0] < '0' || text[0] > '9') && !(e->step > 0 && text[0] == '.' && !strchr(e->text, '.')))))
             return 1;                   /* a number field: other keys do nothing */
         sel_delete(e);                  /* typing replaces what's selected */
         insert_text(e, text);
@@ -732,6 +735,11 @@ void sx_entry_spin(SxWidget *w, int min, int max)
     sx_window_relayout(w->win);
 }
 
+void sx_entry_step(SxWidget *w, double step)
+{
+    ((Entry *) w)->step = step;
+}
+
 static const SxClass ENTRY = { .name = "entry", .paint = entry_paint, .size = entry_size, .press = entry_press,
                                .drag = entry_drag, .key = entry_key, .motion = entry_motion,
                                .destroy = entry_destroy };
@@ -747,11 +755,17 @@ SxWidget *sx_entry_new(SxWindow *win, const char *text, const char *placeholder)
 {
     Entry *e = calloc(1, sizeof *e);
     e->base.cls = &ENTRY;
+    e->most = ENTRY_MAX;
     e->base.visible = e->base.focusable = 1;
     snprintf(e->placeholder, sizeof e->placeholder, "%s", placeholder ? placeholder : "");
     sx_window_add(win, &e->base);
     sx_entry_set(&e->base, text);
     return &e->base;
+}
+
+void sx_entry_room(SxWidget *w, int bytes)
+{
+    ((Entry *) w)->most = bytes < ENTRY_MAX ? ENTRY_MAX : bytes > ENTRY_ROOM ? ENTRY_ROOM : bytes;
 }
 
 const char *sx_entry_get(SxWidget *w)
@@ -798,7 +812,7 @@ void sx_entry_set(SxWidget *w, const char *text)
     Entry *e = (Entry *) w;
     if (e->secret)                      /* a password goes for good, not just behind the new text */
         explicit_bzero(e->text, sizeof e->text);
-    snprintf(e->text, sizeof e->text, "%s", text ? text : "");
+    snprintf(e->text, (size_t) e->most, "%s", text ? text : "");
     e->cursor = e->anchor = (int) strlen(e->text);
     e->scroll = 0;
     sx_widget_redraw(w);

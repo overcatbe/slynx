@@ -8,7 +8,7 @@
 
 enum { FACE_QUIET, FACE_THINKING, FACE_WRITING, FACE_LOADING, FACE_PAINTING, FACE_SPEAKING };
 
-SxWidget *face_new(SxWindow *win, int size);            /* size: pixels at scale 1 */
+SxWidget *face_new(SxWindow *win, double size);         /* size: pt */
 void face_set(SxWidget *w, const char *picture, const char *name);   /* picture "" or NULL: the letter */
 void face_state(SxWidget *w, int state);                /* FACE_*: the ring */
 /* ↓ in its corner: an answer is ready further down; a click on it calls on_change */

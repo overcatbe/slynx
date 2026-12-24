@@ -45,7 +45,7 @@
 
 #define DETAILS 10
 #define ARCHIVE_LINES 1000          /* an archive's list shows that many names */
-#define TILE SET.tile               /* a gallery tile's wish size (px at scale 1, slynxsys); 3 across at least */
+#define TILE SET.tile               /* a gallery tile's wish size (pt, slynxsys); 3 across at least */
 #define GALLERY_DELAY 150           /* ms: stepping through folders with the keys loads nothing */
 #define MEDIA_TIMEOUT 8000
 
@@ -85,6 +85,8 @@ typedef struct {
     char detail[DETAILS][2][300];   /* label, value */
     int n_detail;
     XftFont *mono;
+    int mono_own;                   /* opened here, not the theme's normal one */
+    unsigned fonts_seen;            /* the fonts_serial it was opened at */
     /* the job */
     int job;
     pid_t pid;
@@ -553,7 +555,7 @@ static void work_type(Prev *p, FILE *out)
 
 static int tile_size(Prev *p)
 {
-    int s = p->tw > 0 ? p->tw : sx_px(p->base.win->app, TILE);
+    int s = p->tw > 0 ? p->tw : sx_pt(p->base.win->app, TILE);
     return s;
 }
 
@@ -629,7 +631,7 @@ static void job_line(Prev *p, char *l)
     case 'M':
         add_detail(p, _("Type"), l + 1);
         if (!p->text)
-            p->icon = icon_for(a, l + 1, icon_by_name(p->path), sx_px(a, 128));
+            p->icon = icon_for(a, l + 1, icon_by_name(p->path), sx_pt(a, 96));
         break;
     case 'T': {
         int i = atoi(l + 1), temp = 0;
@@ -862,15 +864,15 @@ static void gallery_paint(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
 {
     SxApp *a = p->base.win->app;
     SxTheme *t = &a->theme;
-    int gap = sx_px(a, 6), want = sx_px(a, TILE);
+    int gap = sx_pt(a, 4.5), want = sx_pt(a, TILE);
     int cols = (bw + gap) / (want + gap);
     if (cols < 3)
         cols = 3;
     int tw = (bw - (cols - 1) * gap) / cols;
-    if (tw < 16)
+    if (tw < sx_pt(a, 12))
         return;
     XftFont *f = a->font_small ? a->font_small : a->font;
-    int nh = SET.names ? sx_font_height(f) + sx_px(a, 4) : 0, rh = tw + nh + gap;
+    int nh = SET.names ? sx_font_height(f) + sx_pt(a, 3) : 0, rh = tw + nh + gap;
     p->cols = cols, p->tw = tw, p->rows_h = rh;
     p->gx = x, p->gy = y, p->gw = bw, p->gh = bh;
     int rows = (p->n_tile + cols - 1) / cols, content = rows * rh - gap;
@@ -902,7 +904,7 @@ static void gallery_paint(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
         if (i == p->sel || marked) {    /* marked: stronger, as in the columns */
             XftColor m;
             sx_color_mix(a, &t->bg, &t->accent, marked ? 60 : 35, &m);
-            sx_fill(c, &m, tx - sx_px(a, 2), ty - sx_px(a, 2), tw + sx_px(a, 4), tw + nh + sx_px(a, 2));
+            sx_fill(c, &m, tx - sx_pt(a, 1.5), ty - sx_pt(a, 1.5), tw + sx_pt(a, 3), tw + nh + sx_pt(a, 1.5));
         }
         if (tl->state == T_READY && !tl->img && tl->thumb)
             tl->img = sx_pic_load(a, tl->thumb, tw);
@@ -926,7 +928,7 @@ static void gallery_paint(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
             char fit[NAME_MAX + 8];
             sx_text_fit_middle(a, f, tl->name, tw, fit, sizeof fit);   /* the ending stays */
             int lw = sx_text_width(a, f, fit);
-            sx_text(c, f, i == p->sel || marked ? &t->fg : &t->dim, tx + (tw - lw) / 2, ty + tw + sx_px(a, 2), fit);
+            sx_text(c, f, i == p->sel || marked ? &t->fg : &t->dim, tx + (tw - lw) / 2, ty + tw + sx_pt(a, 1.5), fit);
         }
     }
     for (int k = 0; k < n_marked; k++)
@@ -936,7 +938,7 @@ static void gallery_paint(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
     /* a thin bar on the right when there's more */
     if (content > bh) {
         int th = bh * bh / content, ty = y + (bh - th) * p->top / (content - bh);
-        sx_fill(c, &t->border, x + bw + sx_px(a, 4), ty, sx_px(a, 3), th);
+        sx_fill(c, &t->border, x + bw + sx_pt(a, 3), ty, sx_pt(a, 2.25), th);
     }
 }
 
@@ -971,7 +973,7 @@ static void list_paint(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
     SxApp *a = p->base.win->app;
     SxTheme *t = &a->theme;
     XftFont *f = a->font;
-    int pad = sx_px(a, 8), rh = sx_font_height(f) + 2 * sx_px(a, 4), is = sx_px(a, 16);
+    int pad = sx_pt(a, 6), rh = sx_font_height(f) + 2 * sx_pt(a, 3), is = sx_pt(a, 12);
     /* the columns: Name takes what's left; when the pane is narrow, Owner goes first, then
      * Permissions, Type, Modified and Size (from the right) */
     /* TRANSLATORS: the headers of the Details list in the preview */
@@ -979,7 +981,7 @@ static void list_paint(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
     int by[6] = { SORT_NAME, SORT_SIZE, SORT_TYPE, SORT_DATE, -1, -1 };
     int want[6] = { 0 };
     want[1] = sx_text_width(a, f, "999.9 MB");
-    want[2] = sx_px(a, 140);
+    want[2] = sx_pt(a, 105);
     want[3] = sx_text_width(a, f, "2026-12-31 23:59");
     want[4] = sx_text_width(a, f, "-rwxrwxrwx");
     want[5] = sx_text_width(a, f, "user");
@@ -997,7 +999,7 @@ static void list_paint(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
     }
     /* a narrow pane: Owner gives way first, then Permissions, Type, Modified, Size */
     static const int give_way[5] = { 5, 4, 2, 3, 1 };
-    int shown[6] = { 1, 1, 1, 1, 1, 1 }, name_min = sx_px(a, 140);
+    int shown[6] = { 1, 1, 1, 1, 1, 1 }, name_min = sx_pt(a, 105);
     for (int g = 0;; g++) {
         int used = 0;
         for (int k = 1; k < 6; k++)
@@ -1029,7 +1031,7 @@ static void list_paint(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
         char h[96], fit[96];
         snprintf(h, sizeof h, "%s%s", title[k], by[k] == p->fsort.by ? (down ? " ▼" : " ▲") : "");
         sx_text_fit(a, f, h, p->hw[j] - pad, fit, sizeof fit);
-        sx_text(c, f, by[k] == p->fsort.by ? &t->fg : &t->dim, p->hx[j] + pad / 2, y + sx_px(a, 4), fit);
+        sx_text(c, f, by[k] == p->fsort.by ? &t->fg : &t->dim, p->hx[j] + pad / 2, y + sx_pt(a, 3), fit);
     }
     sx_fill(c, &t->border, x, y + rh - 1, bw, 1);
     int ly = y + rh, lh = bh - rh;
@@ -1045,7 +1047,7 @@ static void list_paint(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
     int n_marked = files_marked_names(p->path, &marked_names);
     for (int i = p->top / rh; i < p->n_tile && i * rh - p->top < lh; i++) {
         Tile *tl = &p->tile[i];
-        int ry = ly + i * rh - p->top, ty = ry + sx_px(a, 4);
+        int ry = ly + i * rh - p->top, ty = ry + sx_pt(a, 3);
         int marked = 0;
         for (int k = 0; k < n_marked; k++)
             if (!strcmp(marked_names[k], tl->name))
@@ -1095,7 +1097,7 @@ static void list_paint(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
     sx_canvas_unclip(c);
     if (content > lh) {                 /* a thin bar on the right when there's more */
         int th = lh * lh / content, by2 = ly + (lh - th) * p->top / (content - lh);
-        sx_fill(c, &t->border, x + bw + sx_px(a, 4), by2, sx_px(a, 3), th);
+        sx_fill(c, &t->border, x + bw + sx_pt(a, 3), by2, sx_pt(a, 2.25), th);
     }
 }
 
@@ -1125,7 +1127,7 @@ static int gallery_at(Prev *p, int wx, int wy)
 {
     if (!p->cols || !p->rows_h || wx < p->gx || wy < p->gy || wx >= p->gx + p->gw || wy >= p->gy + p->gh)
         return -1;
-    int gap = sx_px(p->base.win->app, 6);
+    int gap = sx_pt(p->base.win->app, 4.5);
     int col = (wx - p->gx) / (p->tw + gap), r = (wy - p->gy + p->top) / p->rows_h;
     if (col >= p->cols || (wx - p->gx) % (p->tw + gap) > p->tw)
         return -1;
@@ -1266,20 +1268,20 @@ void preview_show(SxWidget *w, const char *path)
          * file's owner or nobody does it). Text stays: our own code reads it. */
         int root_guard = geteuid() == 0 && S_ISREG(st.st_mode) && kind == SX_PIC_NONE && is_archive(path);
         if (root_guard) {
-            p->icon = icon_for(a, NULL, byname, sx_px(a, 128));
+            p->icon = icon_for(a, NULL, byname, sx_pt(a, 96));
         } else if (kind == SX_PIC_OWN) {
             p->picture = 1;
         } else if (kind != SX_PIC_NONE) {
-            p->icon = icon_for(a, NULL, byname, sx_px(a, 128));    /* until the picture's there */
+            p->icon = icon_for(a, NULL, byname, sx_pt(a, 96));    /* until the picture's there */
             job_start(p, JOB_MEDIA, work_media);
         } else if (S_ISREG(st.st_mode) && is_archive(path)) {
-            p->icon = icon_for(a, NULL, "package-x-generic", sx_px(a, 128));
+            p->icon = icon_for(a, NULL, "package-x-generic", sx_pt(a, 96));
             job_start(p, JOB_ARCHIVE, work_archive);
         } else if (S_ISREG(st.st_mode) && st.st_size > 0 && (p->text = read_text(path, st.st_size))) {
             p->text_len = strlen(p->text);
             p->box_new = 1;
         } else {
-            p->icon = icon_for(a, NULL, byname, sx_px(a, 128));
+            p->icon = icon_for(a, NULL, byname, sx_pt(a, 96));
             if (S_ISREG(st.st_mode))
                 job_start(p, JOB_TYPE, work_type);
         }
@@ -1414,7 +1416,7 @@ static int folder_bar(Prev *p, SxCanvas *c, int x, int y, int room)
 {
     SxApp *a = p->base.win->app;
     SxTheme *t = &a->theme;
-    int bh = sx_control_height(a), in = sx_px(a, 12), fh = sx_font_height(a->font), bx = x;
+    int bh = sx_control_height(a), in = sx_pt(a, 9), fh = sx_font_height(a->font), bx = x;
     /* TRANSLATORS: the bar on top of a folder's preview: its files as thumbnails, or as a list */
     const char *lab[2] = { _("Gallery"), _("Details") };
     for (int k = 0; k < 2; k++) {
@@ -1475,9 +1477,27 @@ static void bar_pick(Prev *p, int k)
 static void paint_pane(Prev *p, SxCanvas *c);
 
 /* the pane; the text box hidden when it showed no text */
+/* the theme's font-mono, at the size it is now */
+static void mono_open(Prev *p, SxApp *a)
+{
+    const char *mono = sx_theme_get("font-mono");
+    XftFont *was = p->mono_own ? p->mono : NULL;
+    p->fonts_seen = a->fonts_serial;
+    p->mono = sx_font_open(a, mono && *mono ? mono : "monospace:size=10");
+    p->mono_own = p->mono != NULL;
+    if (!p->mono)
+        p->mono = a->font;
+    if (p->box)
+        sx_textbox_font(p->box, p->mono);
+    if (was)
+        XftFontClose(a->dpy, was);
+}
+
 static void paint(SxWidget *w, SxCanvas *c)
 {
     Prev *p = (Prev *) w;
+    if (p->fonts_seen != w->win->app->fonts_serial)
+        mono_open(p, w->win->app);      /* the fonts changed (slynxsys) */
     p->box_wanted = 0;
     paint_pane(p, c);
     if (!p->box_wanted && p->box->visible)
@@ -1493,7 +1513,7 @@ static void paint_pane(Prev *p, SxCanvas *c)
     sx_fill(c, p->sizing ? &t->accent : &t->border, w->x, w->y, 1, w->h);   /* the edge to drag */
     if (!p->has)
         return;
-    int pad = sx_px(a, 16), x = w->x + pad, room = w->w - 2 * pad, y = w->y + pad;
+    int pad = sx_pt(a, 12), x = w->x + pad, room = w->w - 2 * pad, y = w->y + pad;
     if (p->is_dir)                  /* Gallery | Details for all folders, its own order, ✕ (as millerX) */
         y = folder_bar(p, c, x, y, room) + pad;
     /* the name */
@@ -1505,7 +1525,7 @@ static void paint_pane(Prev *p, SxCanvas *c)
     /* the details at the bottom; in a short panel right under the name instead, never over it (the
      * Gallery | Details bar and the name were drawn over in a small window: brobr), and the lines
      * that don't fit below are left out */
-    int lh = sx_font_height(a->font) + sx_px(a, 4);
+    int lh = sx_font_height(a->font) + sx_pt(a, 3);
     int dy = w->y + w->h - pad - p->n_detail * lh, lw = 0;
     if (dy < y + pad / 2)
         dy = y + pad / 2;
@@ -1523,36 +1543,36 @@ static void paint_pane(Prev *p, SxCanvas *c)
         /* TRANSLATORS: a button beside a folder's size: count it (not counted by itself), or all of it
          * (a huge folder stopped at the limit, or disks mounted inside left out) */
         const char *bl = p->count_want == 3 ? _("Stop") : p->count_want == 2 ? _("Count all") : _("Count");
-        int in = sx_px(a, 8), bw = btn ? sx_text_width(a, a->font, bl) + 2 * in : 0;
+        int in = sx_pt(a, 6), bw = btn ? sx_text_width(a, a->font, bl) + 2 * in : 0;
         if (btn)
             vroom -= bw + pad / 2;
         sx_text_fit(a, a->font, p->detail[i][1], vroom, fit, sizeof fit);
         sx_text(c, a->font, &t->fg, x + lw + pad, dy + i * lh, fit);
         if (btn && vroom > 0) {     /* the button at the row's right end: it stays put while the
                                      * count grows (Stop would run away from the mouse) */
-            int bx = x + room - bw, by = dy + i * lh - sx_px(a, 2);
-            int bh = sx_font_height(a->font) + sx_px(a, 4);
+            int bx = x + room - bw, by = dy + i * lh - sx_pt(a, 1.5);
+            int bh = sx_font_height(a->font) + sx_pt(a, 3);
             XftColor fill;
             sx_color_mix(a, &t->bg, &t->accent, 22, &fill);
             sx_fill(c, &fill, bx, by, bw, bh);
             rect_line(c, &t->border, bx, by, bw, bh);
-            sx_text(c, a->font, &t->fg, bx + in, by + sx_px(a, 2), bl);
+            sx_text(c, a->font, &t->fg, bx + in, by + sx_pt(a, 1.5), bl);
             p->count_btn[0] = bx, p->count_btn[1] = by, p->count_btn[2] = bw, p->count_btn[3] = bh;
         }
     }
     int bottom = dy - pad;
     int bw = room, bh = bottom - y;
-    if (bh < 20)
+    if (bh < sx_pt(a, 15))
         return;
     /* a folder: its gallery */
     if (p->is_dir) {
         if (p->n_tile && p->details)
-            list_paint(p, c, x, y, bw - sx_px(a, 10), bh);
+            list_paint(p, c, x, y, bw - sx_pt(a, 7.5), bh);
         else if (p->n_tile)
-            gallery_paint(p, c, x, y, bw - sx_px(a, 10), bh);
+            gallery_paint(p, c, x, y, bw - sx_pt(a, 7.5), bh);
         else if (!p->gallery_timer) {
-            SxImage *fi = icon_for(a, NULL, "folder", sx_px(a, 128));
-            int is = sx_px(a, 128) < bh ? sx_px(a, 128) : bh;
+            SxImage *fi = icon_for(a, NULL, "folder", sx_pt(a, 96));
+            int is = sx_pt(a, 96) < bh ? sx_pt(a, 96) : bh;
             if (fi)
                 sx_image_draw(c, fi, x + (bw - is) / 2, y + (bh - is) / 2, is, is);
         }
@@ -1568,7 +1588,7 @@ static void paint_pane(Prev *p, SxCanvas *c)
             p->img_box = box;
             if (!p->img) {          /* unreadable: the icon and the details */
                 p->picture = 0;
-                p->icon = icon_for(a, NULL, "image-x-generic", sx_px(a, 128));
+                p->icon = icon_for(a, NULL, "image-x-generic", sx_pt(a, 96));
             }
         }
     }
@@ -1584,7 +1604,7 @@ static void paint_pane(Prev *p, SxCanvas *c)
     /* text, or an archive's list (its icon small above it) */
     if (p->text) {
         if (p->job == JOB_ARCHIVE || (p->icon && !p->picture)) {
-            int is = sx_px(a, 48);
+            int is = sx_pt(a, 36);
             if (p->icon)
                 sx_image_draw(c, p->icon, x, y, is, is);
             y += is + pad / 2;
@@ -1596,7 +1616,7 @@ static void paint_pane(Prev *p, SxCanvas *c)
     }
     /* the type's icon, big */
     if (p->icon) {
-        int is = sx_px(a, 128) < bh ? sx_px(a, 128) : bh;
+        int is = sx_pt(a, 96) < bh ? sx_pt(a, 96) : bh;
         sx_image_draw(c, p->icon, x + (bw - is) / 2, y + (bh - is) / 2, is, is);
     }
 }
@@ -1649,7 +1669,7 @@ static void press(SxWidget *w, int x, int y, int button)
         sx_widget_redraw(w);
         return;
     }
-    if (button == 1 && x < sx_px(w->win->app, 6)) {    /* its left edge: drag it; twice: as it was */
+    if (button == 1 && x < sx_pt(w->win->app, 4.5)) {    /* its left edge: drag it; twice: as it was */
         struct timeval now;
         gettimeofday(&now, NULL);
         long ms = (now.tv_sec - p->edge_click.tv_sec) * 1000 + (now.tv_usec - p->edge_click.tv_usec) / 1000;
@@ -1781,7 +1801,7 @@ static void drag(SxWidget *w, int x, int y)
     }
     if (!p->is_dir || p->press_tile < 0 || p->press_tile >= p->n_tile || p->dragged)
         return;
-    if (abs(x - p->press_x) + abs(y - p->press_y) < sx_px(w->win->app, 8))
+    if (abs(x - p->press_x) + abs(y - p->press_y) < sx_pt(w->win->app, 6))
         return;
     p->dragged = 1;
     char **v;
@@ -1922,10 +1942,7 @@ SxWidget *preview_new(SxWindow *win)
     p->press_tile = -1;
     p->base.focusable = 1;              /* the gallery takes the keys after a click */
     sx_pic_tmp_init();
-    const char *mono = sx_theme_get("font-mono");
-    p->mono = sx_font_open(win->app, mono && *mono ? mono : "monospace:size=10");
-    if (!p->mono)
-        p->mono = win->app->font;
+    mono_open(p, win->app);
     sx_window_add(win, &p->base);
     p->box = sx_textbox_new(win, "", 1);   /* after the pane: drawn over it, gets the mouse first */
     sx_textbox_readonly(p->box, 1);
@@ -1969,9 +1986,9 @@ void preview_many(SxWidget *w, char *const *paths, int n)
     count_remember(p, paths, n);
     add_detail(p, _("Size"), far ? "" : _("… counting"));
     p->count_want = far;
-    p->icon = icon_for(w->win->app, NULL, "edit-select-all", sx_px(w->win->app, 128));
+    p->icon = icon_for(w->win->app, NULL, "edit-select-all", sx_pt(w->win->app, 96));
     if (!p->icon)
-        p->icon = icon_for(w->win->app, NULL, "folder", sx_px(w->win->app, 128));
+        p->icon = icon_for(w->win->app, NULL, "folder", sx_pt(w->win->app, 96));
     if (!far)
         count_start(p, paths, n, 1);
     sx_widget_redraw(w);

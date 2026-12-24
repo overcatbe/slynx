@@ -2,12 +2,11 @@
  * Copyright (C) 2026 overcatbe */
 /* Desktop → Appearance → Language & locale: the time zone, the whole computer's.
  *
- * It's what /etc/localtime links to; the names come from the tz database (zone.tab, and UTC). Another one
- * can be typed too ("Etc/GMT+2") if its file is there. Under it: the time in that zone now. Apply hands it
+ * It's what /etc/localtime links to; the names come from the tz database (zone.tab, and UTC), and the computer's
+ * own when it's another one ("Etc/GMT+2"). The open list has a search field (libslynx: every long dropdown). Under it: the time in that zone now. Apply hands it
  * to slynx-roothelper (timezone.c there), which asks for root's password; then every open slynx program
  * takes the new zone, other programs when they start again. */
 #include "../sys.h"
-#include <ctype.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,7 +18,9 @@
 
 static struct {
     SysForm *form;
-    SxWidget *field, *now;
+    SxWidget *pick, *now;
+    char **zone;                    /* the list's zones, as the tz database writes them */
+    int n;
     char was[128];                  /* the computer's, "" when /etc/localtime isn't a link into ZONES */
     char wanted[128];               /* being set */
     pid_t pid;
@@ -38,66 +39,75 @@ static void read_zone(void)
         snprintf(Z.was, sizeof Z.was, "%s", p + strlen("zoneinfo/"));
 }
 
-/* as slynx-roothelper checks it, which decides */
-static int zone_there(const char *z)
-{
-    char p[300];
-    if (!isupper((unsigned char) *z) || strlen(z) > 64 || strstr(z, ".."))
-        return 0;
-    snprintf(p, sizeof p, ZONES "%s", z);
-    FILE *f = fopen(p, "rb");
-    char magic[4] = "";
-    int ok = f && fread(magic, 1, 4, f) == 4 && !memcmp(magic, "TZif", 4);
-    if (f)
-        fclose(f);
-    return ok;
-}
-
 static int by_name(const void *a, const void *b)
 {
-    return strcmp(*(char *const *) a, *(char *const *) b);
+    const char *x = *(char *const *) a, *y = *(char *const *) b;
+    int ux = !strcmp(x, "UTC"), uy = !strcmp(y, "UTC");
+    return ux || uy ? uy - ux : strcmp(x, y);
 }
 
-/* zone.tab's third column, by name, and UTC */
-static int zones(char ***out)
+/* the zones to pick: zone.tab's third column, UTC first, and the computer's own if it isn't among them */
+static void read_zones(void)
 {
-    static char **list;
-    static int n;
-    if (!list) {
-        int max = 700;
-        list = calloc((size_t) max, sizeof *list);
-        FILE *f = list ? fopen(ZONES "zone.tab", "re") : NULL;
-        char l[512], name[128];
-        if (list)
-            list[n++] = strdup("UTC");
-        while (f && n < max && fgets(l, sizeof l, f))
-            if (*l != '#' && sscanf(l, "%*s %*s %127s", name) == 1)
-                list[n++] = strdup(name);
-        if (f)
-            fclose(f);
-        if (n)
-            qsort(list, (size_t) n, sizeof *list, by_name);
+    for (int i = 0; i < Z.n; i++)
+        free(Z.zone[i]);
+    free(Z.zone);
+    Z.n = 0;
+    int max = 800, own = 0;
+    Z.zone = calloc((size_t) max, sizeof *Z.zone);
+    if (!Z.zone)
+        return;
+    Z.zone[Z.n++] = strdup("UTC");
+    FILE *f = fopen(ZONES "zone.tab", "re");
+    char l[512], name[128];
+    while (f && Z.n < max - 1 && fgets(l, sizeof l, f))
+        if (*l != '#' && sscanf(l, "%*s %*s %127s", name) == 1)
+            Z.zone[Z.n++] = strdup(name);
+    if (f)
+        fclose(f);
+    for (int i = 0; i < Z.n; i++)
+        own |= !strcmp(Z.zone[i], Z.was);
+    if (!own && Z.was[0])
+        Z.zone[Z.n++] = strdup(Z.was);
+    qsort(Z.zone, (size_t) Z.n, sizeof *Z.zone, by_name);
+}
+
+/* "America/New_York" as people read it: "America / New York" */
+static char *readable(const char *zone)
+{
+    char *s = malloc(3 * strlen(zone) + 1), *o = s;
+    for (const char *p = zone; s && *p; p++) {
+        if (*p == '/')
+            o += sprintf(o, " / ");
+        else
+            *o++ = *p == '_' ? ' ' : *p;
     }
-    *out = list;
-    return n;
+    if (s)
+        *o = 0;
+    return s;
 }
 
-static void typed(char *out, size_t n)
+static int index_of(const char *zone)
 {
-    const char *t = Z.field ? sx_entry_get(Z.field) : "";
-    while (*t == ' ')
-        t++;
-    snprintf(out, n, "%s", t);
-    for (size_t l = strlen(out); l && out[l - 1] == ' ';)
-        out[--l] = 0;
+    for (int i = 0; i < Z.n; i++)
+        if (!strcmp(Z.zone[i], zone))
+            return i;
+    return -1;
 }
 
-/* the time in the zone typed */
+/* the one picked; "" none */
+static const char *picked(void)
+{
+    int i = Z.pick ? sx_dropdown_get(Z.pick) : -1;
+    return i >= 0 && i < Z.n ? Z.zone[i] : "";
+}
+
+/* the time in the zone picked */
 static void show_now(void)
 {
-    char z[128], line[200] = "";
-    typed(z, sizeof z);
-    if (zone_there(z)) {
+    const char *z = picked();
+    char line[200] = "";
+    if (*z) {
         const char *old = getenv("TZ");
         char *keep = old ? strdup(old) : NULL, when[32], off[16];
         time_t t = time(NULL);
@@ -115,26 +125,20 @@ static void show_now(void)
         free(keep);
         /* TRANSLATORS: the time in the time zone picked, and how far it is from UTC: "Now 19:12 there, UTC+0200" */
         snprintf(line, sizeof line, _("Now %s there, UTC%s"), when, off);
-    } else if (*z) {
-        snprintf(line, sizeof line, "%s", _("There is no such time zone."));
     }
     sx_label_set(Z.now, line);
 }
 
 int timezone_changed(void)
 {
-    char z[128];
-    if (!Z.form || !Z.field)
-        return 0;
-    typed(z, sizeof z);
-    return strcmp(z, Z.was) != 0;
+    return Z.form && *picked() && strcmp(picked(), Z.was) != 0;
 }
 
 void timezone_revert(void)
 {
-    if (!Z.form || !Z.field || !timezone_changed())
+    if (!timezone_changed())
         return;
-    sx_entry_set(Z.field, Z.was);
+    sx_dropdown_set(Z.pick, index_of(Z.was));
     show_now();
 }
 
@@ -166,15 +170,11 @@ int timezone_apply(char *msg, int len)
 {
     if (!timezone_changed())
         return 1;
-    typed(Z.wanted, sizeof Z.wanted);
-    if (!zone_there(Z.wanted)) {
-        snprintf(msg, (size_t) len, "%s", _("There is no such time zone."));
-        return 0;
-    }
     if (Z.pid) {
         snprintf(msg, (size_t) len, "%s", _("Still busy with the last one."));
         return 0;
     }
+    snprintf(Z.wanted, sizeof Z.wanted, "%s", picked());
     const char *args[] = { "timezone", Z.wanted, NULL };
     Z.pid = sys_root(args, NULL, zone_done, NULL);
     if (Z.pid < 0) {
@@ -194,26 +194,25 @@ int timezone_busy(void)
 void timezone_gone(void)
 {
     Z.form = NULL;
-    Z.field = Z.now = NULL;
+    Z.pick = Z.now = NULL;
 }
 
 void timezone_build(SysForm *f)
 {
     SxWindow *win = form_window(f);
-    char **list;
-    int n = zones(&list);
     Z.form = f;
     read_zone();
+    read_zones();
     form_heading(f, N_("Time zone"));
-    Z.field = sx_entry_new(win, Z.was, _("a time zone"));
-    sx_entry_chars(Z.field, 34);
-    sx_entry_live(Z.field, 1);
-    sx_widget_on_change(Z.field, on_zone, NULL);
-    form_line(f, N_("Zone"), &Z.field, 1);
-    if (n > 0) {
-        SxSuggest *sg = sx_suggest_new(win, (const char *const *) list, n);
-        sx_suggest_attach(sg, Z.field, NULL, NULL);
-    }
+    char **names = calloc((size_t) Z.n + 1, sizeof *names);
+    for (int i = 0; names && i < Z.n; i++)
+        names[i] = readable(Z.zone[i]);
+    Z.pick = sx_dropdown_new(win, (const char *const *) names, names ? Z.n : 0, index_of(Z.was));
+    for (int i = 0; names && i < Z.n; i++)
+        free(names[i]);
+    free(names);
+    sx_widget_on_change(Z.pick, on_zone, NULL);
+    form_row(f, N_("Zone"), Z.pick);
     Z.now = sx_label_new(win, "", SX_LABEL_DIM);
     form_line_left(f, &Z.now, 1);
     show_now();

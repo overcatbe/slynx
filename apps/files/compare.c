@@ -52,7 +52,7 @@ static void diff_layout(SxWindow *w, void *data)
     if (!d->close)                      /* sx_window_new lays out once before they're there */
         return;
     SxApp *a = w->app;
-    int pad = sx_px(a, 8), ch = sx_control_height(a), bh = ch + 2 * pad, x = w->w - pad;
+    int pad = sx_pt(a, 6), ch = sx_control_height(a), bh = ch + 2 * pad, x = w->w - pad;
     sx_widget_place(d->code, 0, 0, w->w, w->h - bh);
     SxWidget *b[3] = { d->close, d->save, d->swap };
     for (int i = 0; i < 3; i++) {
@@ -177,7 +177,7 @@ static void show_diff(SxApp *a, const char *x, const char *y)
     Diff *d = calloc(1, sizeof *d);
     d->x = strdup(x);
     d->y = strdup(y);
-    d->win = sx_window_new(a, title, 900, 620, 400, 300, NULL, diff_layout, d);
+    d->win = sx_window_new(a, title, 675, 465, 300, 225, NULL, diff_layout, d);
     d->win->on_destroy = diff_gone;
     d->code = sx_code_new(d->win);
     sx_code_lang(d->code, "differences.diff");

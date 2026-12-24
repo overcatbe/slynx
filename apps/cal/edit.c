@@ -386,7 +386,7 @@ static void layout(SxWindow *w, void *d)
 {
     (void) d;
     SxApp *a = w->app;
-    int pad = sx_px(a, 10), ch = sx_control_height(a), lw = 0, bw, bh;
+    int pad = sx_pt(a, 7.5), ch = sx_control_height(a), lw = 0, bw, bh;
     for (int i = 0; i < N_LAB; i++) {
         sx_widget_size(E.lab[i], &bw, &bh);
         if (bw > lw)
@@ -398,10 +398,10 @@ static void layout(SxWindow *w, void *d)
     sx_widget_place(E.title, fx, y, fw, ch);
     y += ch + pad / 2;
     ROW(L_LIST);
-    sx_widget_place(E.list, fx, y, fw < sx_px(a, 260) ? fw : sx_px(a, 260), ch);
+    sx_widget_place(E.list, fx, y, fw < sx_pt(a, 195) ? fw : sx_pt(a, 195), ch);
     y += ch + pad / 2;
     ROW(L_DATE);
-    int dw = sx_px(a, 130);
+    int dw = sx_pt(a, 97.5);
     sx_widget_place(E.date, fx, y, dw, ch);
     sx_widget_size(E.wday, &bw, &bh);
     sx_widget_place(E.wday, fx + dw + pad, y + (ch - bh) / 2, bw, bh);
@@ -409,7 +409,7 @@ static void layout(SxWindow *w, void *d)
     ROW(L_FROM);
     sx_widget_size(E.allday, &bw, &bh);
     sx_widget_place(E.allday, fx, y + (ch - bh) / 2, bw, bh);
-    int tx = fx + bw + pad, tw = sx_px(a, 80);
+    int tx = fx + bw + pad, tw = sx_pt(a, 60);
     sx_widget_place(E.from, tx, y, tw, ch);
     sx_widget_size(E.dash, &bw, &bh);
     sx_widget_place(E.dash, tx + tw + pad / 2, y + (ch - bh) / 2, bw, bh);
@@ -419,7 +419,7 @@ static void layout(SxWindow *w, void *d)
     sx_widget_place(E.last, fx, y, dw, ch);
     y += ch + pad / 2;
     ROW(L_REPEAT);
-    sx_widget_place(E.repeat, fx, y, sx_px(a, 220) < fw ? sx_px(a, 220) : fw, ch);
+    sx_widget_place(E.repeat, fx, y, sx_pt(a, 165) < fw ? sx_pt(a, 165) : fw, ch);
     sx_widget_size(E.count, &bw, &bh);
     y += ch + pad / 2;
     sx_widget_place(E.count, fx, y + (ch - bh) / 2, bw, bh);
@@ -476,8 +476,8 @@ void edit_open(SxApp *a, SxWindow *parent, int list, const CalKey *key, long day
     }
     E.li = from;
     E.odd = e && e->odd;
-    E.win = sx_window_new(a, e ? _("A date") : _("A new date"), sx_px(a, 560), sx_px(a, 560), sx_px(a, 460),
-                          sx_px(a, 460), paint, NULL, NULL);
+    E.win = sx_window_new(a, e ? _("A date") : _("A new date"), 420, 420, 345,
+                          345, paint, NULL, NULL);
     if (!E.win)
         return;
     E.win->on_destroy = gone;

@@ -785,8 +785,8 @@ static void cw_layout(SxWindow *w, void *d)
     if (!c->go)
         return;
     SxApp *a = w->app;
-    int pad = sx_px(a, 16), lh = sx_control_height(a), kw = sx_px(a, 120), gap = sx_px(a, 8),
-        cw = w->w - 2 * pad, y = pad, fw = sx_px(a, 130), bw, bh;
+    int pad = sx_pt(a, 12), lh = sx_control_height(a), kw = sx_pt(a, 90), gap = sx_pt(a, 6),
+        cw = w->w - 2 * pad, y = pad, fw = sx_pt(a, 97.5), bw, bh;
     sx_widget_place(c->lead, pad, y, cw, lh);
     y += lh + gap;
     sx_widget_place(c->name, pad, y, cw - fw - gap, lh);
@@ -798,7 +798,7 @@ static void cw_layout(SxWindow *w, void *d)
     sx_widget_place(c->choose, pad + cw - bw, y, bw, lh);
     y += lh + gap;
     SxWidget *k[4] = { c->k_level, c->k_pw, c->k_rep, c->k_enc }, *v[4] = { c->level, c->pw, c->rep, c->enc };
-    int vw[4] = { sx_px(a, 160), cw - kw, cw - kw, sx_px(a, 160) };
+    int vw[4] = { sx_pt(a, 120), cw - kw, cw - kw, sx_pt(a, 120) };
     for (int i = 0; i < 4; i++) {
         sx_widget_place(k[i], pad, y, kw, lh);
         sx_widget_place(v[i], pad + kw, y, vw[i], lh);
@@ -840,7 +840,7 @@ void arc_compress(char **paths, int n)
     c->id = NEXT_ID++;
     dir_of(paths[0], c->dir, sizeof c->dir);
     c->next = OPEN, OPEN = c;
-    c->win = sx_window_new(a, _("Compress"), 600, 440, 520, 420, NULL, cw_layout, c);
+    c->win = sx_window_new(a, _("Compress"), 450, 330, 390, 315, NULL, cw_layout, c);
     XSetTransientForHint(a->dpy, c->win->win, parent->win);
     char name[NAME_MAX + 1], t[NAME_MAX + 200];
     if (n == 1) {

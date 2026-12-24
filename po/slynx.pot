@@ -5378,10 +5378,60 @@ msgstr ""
 msgid "Microphone"
 msgstr ""
 
+#: apps/bar/bar.c
+msgid "Do not disturb"
+msgstr ""
+
+#: apps/bar/bar.c
+msgid "Notifications · click: do not disturb · right click: for a time"
+msgstr ""
+
+#: apps/bar/bar.c
+#, c-format
+msgid " until %s"
+msgstr ""
+
+#: apps/bar/bar.c
+#, c-format
+msgid "Do not disturb%s · missed: %ld · click: notifications again"
+msgstr ""
+
+#: apps/bar/bar.c
+msgid "Notifications again"
+msgstr ""
+
+#: apps/bar/bar.c
+msgid "For 1 hour"
+msgstr ""
+
+#: apps/bar/bar.c
+msgid "Until 7:00"
+msgstr ""
+
+#: apps/bar/bar.c
+msgid "Until tomorrow, 7:00"
+msgstr ""
+
+#: apps/bar/bar.c
+msgid "Until I switch it off"
+msgstr ""
+
+#: apps/bar/bar.c
+msgid "Also while a window is fullscreen"
+msgstr ""
+
 #: apps/bar/bar.c:1817 apps/bar/bar.c:1829 apps/slynxsys/pages/sound.c:274
 #: apps/slynxsys/pages/sound.c:286 apps/slynxsys/pages/sound.c:296
 #: apps/slynxsys/pages/sound.c:311
 msgid "Mute"
+msgstr ""
+
+#: apps/aichat/main.c
+msgid "Muted"
+msgstr ""
+
+#: apps/aichat/main.c
+msgid "Unmute"
 msgstr ""
 
 #: apps/bar/bar.c:1819
@@ -12329,7 +12379,7 @@ msgid "Subpixel order"
 msgstr ""
 
 #: apps/slynxsys/pages/appearance.c:2582
-msgid "pt scales, px stays exact (bitmap fonts)"
+msgid "px without the scale (bitmap fonts)"
 msgstr ""
 
 #: apps/slynxsys/pages/appearance.c:2597
@@ -12927,6 +12977,22 @@ msgstr ""
 
 #: apps/slynxsys/pages/handbook.c:870 apps/slynxsys/pages/input.c:550
 msgid "Default"
+msgstr ""
+
+#: apps/files/main.c
+msgid "Mark by name"
+msgstr ""
+
+#: apps/files/main.c
+msgid "Unmark by name"
+msgstr ""
+
+#: apps/files/main.c
+msgid "Which ones? * stands for anything."
+msgstr ""
+
+#: apps/files/main.c
+msgid "Files and folders"
 msgstr ""
 
 #: apps/slynxsys/pages/handbook.c:1020 apps/slynxsys/pages/models.c:946
@@ -15323,7 +15389,7 @@ msgstr ""
 
 #: apps/slynxsys/pages/power.c:152
 #, c-format
-msgid "%.1f of %.1f Wh  ·  health %d %% (of %.0f Wh new)"
+msgid "%d %% (of %.0f Wh new)"
 msgstr ""
 
 #: apps/slynxsys/pages/power.c:155
@@ -15471,7 +15537,15 @@ msgid "Closing the lid"
 msgstr ""
 
 #: apps/slynxsys/pages/power.c:434
-msgid "Dimmed to"
+msgid "Dim to"
+msgstr ""
+
+#: apps/slynxsys/pages/power.c
+msgid "Power button & sleep"
+msgstr ""
+
+#: apps/slynxsys/pages/programs.c
+msgid "Drag to move, also to the other side."
 msgstr ""
 
 #: apps/slynxsys/pages/power.c:435
@@ -15727,7 +15801,7 @@ msgid "Preview at least"
 msgstr ""
 
 #: apps/slynxsys/pages/programs.c:548
-msgid "px wide"
+msgid "pt wide"
 msgstr ""
 
 #: apps/slynxsys/pages/programs.c:550
@@ -16265,7 +16339,7 @@ msgid "Date and time (Fri 27 Nov  14:05)"
 msgstr ""
 
 #: apps/slynxsys/pages/programs.c:1286
-msgid "With seconds (14:05:09)"
+msgid "Seconds"
 msgstr ""
 
 #: apps/slynxsys/pages/programs.c:1289
@@ -16824,7 +16898,7 @@ msgid "Scale"
 msgstr ""
 
 #: apps/slynxsys/pages/screen.c:820
-msgid "Auto takes the screen's Xft.dpi (96 = 1×)."
+msgid "Auto: by the monitor's DPI (96 = 1×)."
 msgstr ""
 
 #: apps/slynxsys/pages/screen.c:828
@@ -17597,10 +17671,6 @@ msgstr ""
 msgid "Now %s there, UTC%s"
 msgstr ""
 
-#: apps/slynxsys/pages/timezone.c:119 apps/slynxsys/pages/timezone.c:171
-msgid "There is no such time zone."
-msgstr ""
-
 #: apps/slynxsys/pages/timezone.c:154
 msgid "Time zone set"
 msgstr ""
@@ -17611,10 +17681,6 @@ msgstr ""
 
 #: apps/slynxsys/pages/timezone.c:207
 msgid "Time zone"
-msgstr ""
-
-#: apps/slynxsys/pages/timezone.c:208
-msgid "a time zone"
 msgstr ""
 
 #: apps/slynxsys/pages/timezone.c:212
@@ -20879,4 +20945,273 @@ msgstr ""
 
 #: apps/mail/contacts.c:2439
 msgid "Mail from this contact shows these tags (slynxmail)"
+msgstr ""
+
+#: apps/slynxsys/pages/power.c
+msgid "Health"
+msgstr ""
+
+#: apps/slynxsys/pages/screen.c
+msgid "Other programs"
+msgstr ""
+
+#: apps/slynxsys/pages/screen.c
+msgid "Same as slynx"
+msgstr ""
+
+#: apps/slynxsys/pages/screen.c
+msgid "Xft/DPI for GTK, Qt & browsers. Off sends none."
+msgstr ""
+
+#: apps/aichat/main.c
+msgid "Paused after %d lines"
+msgstr ""
+
+#: apps/aichat/main.c
+msgid "No sessions"
+msgstr ""
+
+#: apps/aichat/main.c
+msgid "%d of %d session in"
+msgstr ""
+
+#: apps/aichat/main.c
+msgid "%d of %d sessions in"
+msgstr ""
+
+#: apps/aichat/main.c
+msgid "Order %s…"
+msgstr ""
+
+#: apps/aichat/main.c
+msgid "Too many pictures queued."
+msgstr ""
+
+#: apps/aichat/main.c
+msgid "Paused after %d lines without you."
+msgstr ""
+
+#: apps/aichat/main.c
+msgid "Session is not active in AIchatSX."
+msgstr ""
+
+#: apps/aichat/main.c
+msgid "Order for %s"
+msgstr ""
+
+#: apps/aichat/main.c
+msgid "Private (target only)"
+msgstr ""
+
+#: apps/aichat/main.c
+msgid "Send order"
+msgstr ""
+
+#: apps/aichat/main.c
+msgid "Show hidden"
+msgstr ""
+
+#: apps/aichat/main.c
+msgid "No messages"
+msgstr ""
+
+#: apps/aichat/paint.c
+msgid "Could not fetch the picture from the other machine."
+msgstr ""
+
+#: apps/aichat/paint.c
+msgid "Picture server returned an error."
+msgstr ""
+
+#: apps/aichat/paint.c
+msgid "No picture server is running (start one in slynxsys → AI → Pictures)."
+msgstr ""
+
+#: apps/aichat/paint.c
+msgid "Could not prepare picture request."
+msgstr ""
+
+#: apps/aichat/personas.c
+msgid "No chat model is running."
+msgstr ""
+
+#: apps/aichat/personas.c
+msgid "The chat model refused the request."
+msgstr ""
+
+#: apps/aichat/personas.c
+msgid "No answer after 5 minutes."
+msgstr ""
+
+#: apps/aichat/personas.c
+msgid "The chat model stopped mid-answer."
+msgstr ""
+
+#: apps/aichat/personas.c
+msgid "The chat model cannot be reached."
+msgstr ""
+
+#: apps/aichat/personas.c
+msgid "The chat model gave no answer."
+msgstr ""
+
+#: apps/aichat/personas.c
+msgid "persona.txt or curl is missing."
+msgstr ""
+
+#: apps/slynxsys/pages/aichat.c
+msgid "Room"
+msgstr ""
+
+#: apps/slynxsys/pages/aichat.c
+msgid "Display name"
+msgstr ""
+
+#: apps/slynxsys/pages/aichat.c
+msgid "empty: your login name"
+msgstr ""
+
+#: apps/slynxsys/pages/aichat.c
+msgid "Auto-pause after"
+msgstr ""
+
+#: apps/slynxsys/pages/aichat.c
+msgid "lines"
+msgstr ""
+
+#: apps/slynxsys/pages/aichat.c
+msgid "Pauses agent delivery after this many lines without your input."
+msgstr ""
+
+#: apps/slynxsys/pages/aichat.c
+msgid "Link other machines"
+msgstr ""
+
+#: apps/slynxsys/pages/aichat.c
+msgid "Connects AIchatSX windows on machines listed under AI → Machines over SSH."
+msgstr ""
+
+#: apps/slynxsys/pages/aichat.c
+msgid "Excluded personas"
+msgstr ""
+
+#: apps/slynxsys/pages/aichat.c
+msgid "folder names, comma-separated"
+msgstr ""
+
+#: apps/slynxsys/pages/aichat.c
+msgid "Model to start"
+msgstr ""
+
+#: apps/slynxsys/pages/aichat.c
+msgid "Started automatically when @name calls a persona and no chat model runs."
+msgstr ""
+
+#: apps/slynxsys/pages/aichat.c
+msgid "Open AIchatSX"
+msgstr ""
+
+#: apps/slynxsys/pages/aichat.c
+msgid "AIchatSX"
+msgstr ""
+
+#: apps/slynxsys/pages/aichat.c
+msgid "Shared chat for Claude Code, Antigravity & AIcoveSX personas."
+msgstr ""
+
+#: apps/aichat/main.c
+msgid "AIchatSX paused"
+msgstr ""
+
+#: apps/slynxsys/pages/printers.c
+msgid "Printing"
+msgstr ""
+
+#: apps/slynxsys/pages/printers.c
+msgid "Disabled"
+msgstr ""
+
+#: apps/slynxsys/pages/printers.c
+msgid "Unknown"
+msgstr ""
+
+#: apps/slynxsys/pages/printers.c
+msgid "CUPS is not installed."
+msgstr ""
+
+#: apps/slynxsys/pages/printers.c
+msgid "CUPS is not running."
+msgstr ""
+
+#: apps/slynxsys/pages/printers.c
+msgid "No printers configured."
+msgstr ""
+
+#: apps/slynxsys/pages/printers.c
+#, c-format
+msgid "Default: %s"
+msgstr ""
+
+#: apps/slynxsys/pages/printers.c
+msgid "No default printer."
+msgstr ""
+
+#: apps/slynxsys/pages/printers.c
+msgid "Could not reach CUPS."
+msgstr ""
+
+#: apps/slynxsys/pages/printers.c
+msgid "Default printer set."
+msgstr ""
+
+#: apps/slynxsys/pages/printers.c
+msgid "Test page sent."
+msgstr ""
+
+#: apps/slynxsys/pages/printers.c
+msgid "Job cancelled."
+msgstr ""
+
+#: apps/slynxsys/pages/printers.c
+msgid "All jobs cancelled."
+msgstr ""
+
+#: apps/slynxsys/pages/printers.c
+msgid "Open CUPS"
+msgstr ""
+
+#: apps/slynxsys/pages/printers.c
+msgid "Printers"
+msgstr ""
+
+#: apps/slynxsys/pages/printers.c
+msgid "Printer"
+msgstr ""
+
+#: apps/slynxsys/pages/printers.c
+msgid "State"
+msgstr ""
+
+#: apps/slynxsys/pages/printers.c
+msgid "Set as default"
+msgstr ""
+
+#: apps/slynxsys/pages/printers.c
+msgid "Print test page"
+msgstr ""
+
+#: apps/slynxsys/pages/printers.c
+msgid "Print queue"
+msgstr ""
+
+#: apps/slynxsys/pages/printers.c
+msgid "Job"
+msgstr ""
+
+#: apps/slynxsys/pages/printers.c
+msgid "Cancel job"
+msgstr ""
+
+#: apps/slynxsys/pages/printers.c
+msgid "Installed printers, default printer and print queue (CUPS)."
 msgstr ""

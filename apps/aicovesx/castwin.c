@@ -88,7 +88,7 @@ static void layout(SxWindow *w, void *d)
     if (!C.names)
         return;
     SxApp *a = w->app;
-    int p = sx_px(a, a->theme.padding > 0 ? a->theme.padding : 8), ch = sx_control_height(a), bw, bh;
+    int p = sx_space(a, SX_TO_LABEL), ch = sx_control_height(a), bw, bh;
     int ah = 0;
     for (int i = 0; i < 2; i++) {
         int h = sx_para_height(C.about[i], w->w - 2 * p);
@@ -154,7 +154,7 @@ static void place_beside(SxWindow *beside, int w)
 {
     SxApp *a = beside->app;
     Window child;
-    int x, y, mx, my, mw, mh, gap = sx_px(a, 8);
+    int x, y, mx, my, mw, mh, gap = sx_pt(a, 6);
     long e[4];
     if (!XTranslateCoordinates(a->dpy, beside->win, a->root, 0, 0, &x, &y, &child))
         return;
@@ -188,7 +188,7 @@ void cast_window(SxWindow *beside, void (*answer)(const char *labels, void *data
         return;
     }
     SxApp *app = beside->app;
-    C.win = sx_window_new_hidden(app, _("Cast…"), 300, 480, 240, 260, paint, layout, NULL);
+    C.win = sx_window_new_hidden(app, _("Cast…"), 225, 360, 180, 195, paint, layout, NULL);
     if (!C.win)
         return;
     C.win->on_destroy = gone;
@@ -203,7 +203,7 @@ void cast_window(SxWindow *beside, void (*answer)(const char *labels, void *data
     C.names = sx_button_new(C.win, _("By names"), SX_BUTTON_NORMAL);
     sx_widget_tip(C.names, _("No pick: whoever is named in the chapter"));
     sx_widget_on_change(C.names, by_names, NULL);
-    place_beside(beside, sx_px(app, 300));
+    place_beside(beside, sx_pt(app, 225));
 }
 
 int cast_is_open(void)

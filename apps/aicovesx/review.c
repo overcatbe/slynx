@@ -268,7 +268,7 @@ static void fill(void)
             break;
         }
         char fit[600];                          /* with … where the list ends */
-        int room = R.list->w - 2 * sx_px(R.app, 16);
+        int room = R.list->w - 2 * sx_pt(R.app, 12);
         sx_text_fit(R.app, R.app->font, items[n], room > 0 ? room : 9999, fit, sizeof fit);
         free(items[n]);
         if (!(items[n] = strdup(fit)))
@@ -878,8 +878,8 @@ void review_place(int x, int y, int w, int h)
     if (!R.win)
         return;
     SxApp *a = R.app;
-    int p = sx_px(a, a->theme.padding > 0 ? a->theme.padding : 8), ch = sx_control_height(a), bw, bh, bottom = y + h;
-    int sh = sx_font_height(a->font_small) + sx_px(a, 4), bx = x;
+    int p = sx_space(a, SX_TO_LABEL), ch = sx_control_height(a), bw, bh, bottom = y + h;
+    int sh = sx_font_height(a->font_small) + sx_pt(a, 3), bx = x;
     SxWidget *top[] = { R.check, review_busy() ? R.stop : R.review, R.slop };
     for (int i = 0; i < 3; i++) {
         sx_widget_size(top[i], &bw, &bh);
@@ -907,8 +907,8 @@ void review_place(int x, int y, int w, int h)
     int fy = bottom - rows * ch - (rows - 1) * (p / 2);
     int room = fy - p / 2 - y, vh = room * 2 / 5;
     int was = R.list->w;
-    sx_widget_place(R.list, x, y, w, room - vh - p / 2 > 40 ? room - vh - p / 2 : 40);
-    sx_widget_place(R.view, x, fy - p / 2 - vh, w, vh > 30 ? vh : 30);
+    sx_widget_place(R.list, x, y, w, room - vh - p / 2 > sx_pt(a, 30) ? room - vh - p / 2 : sx_pt(a, 30));
+    sx_widget_place(R.view, x, fy - p / 2 - vh, w, vh > sx_pt(a, 22.5) ? vh : sx_pt(a, 22.5));
     bx = x;
     for (int i = 0; i < 5; i++) {
         sx_widget_size(foot[i], &bw, &bh);

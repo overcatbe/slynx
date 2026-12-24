@@ -68,7 +68,7 @@ static Seen *seen_of(const HwSensor *x)
 /* ---- the bars: one widget, drawn here ---- */
 static int row_h(SxApp *a)
 {
-    return sx_font_height(a->font) + 2 * sx_px(a, a->theme.spacing);
+    return sx_font_height(a->font) + 2 * sx_space(a, SX_ROW);
 }
 
 static int n_rows(void)                 /* a chip's heading row, then its sensors */
@@ -82,7 +82,7 @@ static int n_rows(void)                 /* a chip's heading row, then its sensor
 static void bars_size(SxWidget *w, int *width, int *height)
 {
     SxApp *a = w->win->app;
-    *width = sx_px(a, 400);
+    *width = sx_pt(a, 300);
     *height = (n_rows() > 0 ? n_rows() : 1) * row_h(a);
 }
 
@@ -90,11 +90,11 @@ static void bars_paint(SxWidget *w, SxCanvas *c)
 {
     SxApp *a = w->win->app;
     SxTheme *t = &a->theme;
-    int rh = row_h(a), gap = sx_px(a, t->spacing), y = w->y;
-    int label_w = w->w * 28 / 100, value_w = sx_px(a, 250), bar_x = w->x + label_w + gap;
-    int bar_w = w->w - label_w - value_w - 2 * gap, bar_h = sx_px(a, 10);
-    if (bar_w < sx_px(a, 60))
-        bar_w = sx_px(a, 60);
+    int rh = row_h(a), gap = sx_space(a, SX_TO_LABEL), y = w->y;
+    int label_w = w->w * 28 / 100, value_w = sx_pt(a, 187.5), bar_x = w->x + label_w + gap;
+    int bar_w = w->w - label_w - value_w - 2 * gap, bar_h = sx_pt(a, 7.5);
+    if (bar_w < sx_pt(a, 45))
+        bar_w = sx_pt(a, 45);
     XftColor yellow, track;
     sx_color_mix(a, &t->ok, &t->danger, 50, &yellow);
     sx_color_mix(a, &t->bg, &t->fg, 10, &track);
@@ -142,7 +142,7 @@ static void bars_paint(SxWidget *w, SxCanvas *c)
         if (!x->fan) {                  /* where critical is: a thin mark */
             int crit = x->crit > 0 ? x->crit : 100;
             int mx = bar_x + (int) ((double) (crit - bottom) / (top - bottom) * bar_w);
-            sx_fill(c, &t->danger, mx, by - sx_px(a, 3), sx_px(a, 2), bar_h + sx_px(a, 6));
+            sx_fill(c, &t->danger, mx, by - sx_pt(a, 2.25), sx_pt(a, 1.5), bar_h + sx_pt(a, 4.5));
         }
         /* the number, its limit, what was seen */
         char v[80], range[48] = "";
@@ -156,7 +156,7 @@ static void bars_paint(SxWidget *w, SxCanvas *c)
             snprintf(range, sizeof range, "   %d–%d", sn->lo, sn->hi);
         int vx = bar_x + bar_w + gap;
         sx_text(c, a->font, &t->fg, vx, y + ty, v);
-        sx_text(c, a->font_small, &t->dim, vx + sx_text_width(a, a->font, v), y + ty + sx_px(a, 2), range);
+        sx_text(c, a->font_small, &t->dim, vx + sx_text_width(a, a->font, v), y + ty + sx_pt(a, 1.5), range);
         y += rh;
     }
 }

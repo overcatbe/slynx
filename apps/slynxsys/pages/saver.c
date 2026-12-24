@@ -58,13 +58,13 @@ enum { G_PICTURES = 1, G_FORTUNE, G_COMMAND, G_COLOURS };   /* rows shown only f
 
 static void pv_paint(SxWidget *w, SxCanvas *c)
 {
-    sx_rrect(c, &w->win->app->theme.surface, w->x, w->y, w->w, w->h, sx_px(w->win->app, 4));   /* under it */
+    sx_rrect(c, &w->win->app->theme.surface, w->x, w->y, w->w, w->h, sx_pt(w->win->app, 3));   /* under it */
 }
 
 static void pv_size(SxWidget *w, int *width, int *height)
 {
-    *width = sx_px(w->win->app, 320);
-    *height = sx_px(w->win->app, 180);
+    *width = sx_pt(w->win->app, 240);
+    *height = sx_pt(w->win->app, 135);
 }
 
 static void pv_stop(Preview *p)

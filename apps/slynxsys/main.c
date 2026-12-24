@@ -63,9 +63,9 @@ static void alert_paint(SxWidget *w, SxCanvas *c)
     XftColor yellow, tint;
     sx_color_mix(a, &t->ok, &t->danger, 50, &yellow);
     sx_color_mix(a, &t->bg, &yellow, w->hover ? 34 : 22, &tint);
-    int r = sx_px(a, 4), pad = sx_px(a, t->padding);
+    int r = sx_pt(a, 3), pad = sx_space(a, SX_TO_LABEL);
     sx_rrect(c, &tint, w->x, w->y, w->w, w->h, r);
-    sx_fill(c, &yellow, w->x, w->y + r, sx_px(a, 3), w->h - 2 * r);
+    sx_fill(c, &yellow, w->x, w->y + r, sx_pt(a, 2.25), w->h - 2 * r);
     char fit[512];
     sx_text_fit(a, a->font, al->text, w->w - 3 * pad, fit, sizeof fit);
     sx_text(c, a->font, &t->fg, w->x + 2 * pad, w->y + (w->h - sx_font_height(a->font)) / 2, fit);
@@ -74,7 +74,7 @@ static void alert_paint(SxWidget *w, SxCanvas *c)
 static void alert_size(SxWidget *w, int *width, int *height)
 {
     SxApp *a = w->win->app;
-    *width = sx_text_width(a, a->font, ((Alert *) w)->text) + 3 * sx_px(a, a->theme.padding);
+    *width = sx_text_width(a, a->font, ((Alert *) w)->text) + 3 * sx_space(a, SX_TO_LABEL);
     *height = sx_control_height(a);
 }
 
@@ -150,35 +150,33 @@ void sys_keyring_marks(void)
 static char TAB_WANTED[WANTED_MAX];
 static int EMBEDDED;
 
-/* the sidebar and a group's column: by the monitor's pixels per inch, but at least as wide as the longest name (or
- * least), at most 230 px */
+/* the sidebar and a group's column: as wide as the longest name (or least), at most 176 pt */
 static int names_width(SxWidget *names, int least)
 {
     SxApp *a = names->win->app;
-    int w, h, by_dpi = sx_px(a, sx_dpi_size(a, 230)), most = sx_px(a, 230);
+    int w, h, most = sx_pt(a, 176);
     sx_widget_size(names, &w, &h);
-    w += sx_px(a, 16);                  /* the › at the right end */
+    w += sx_pt(a, 18);                  /* the › at the right end */
     w = w > least ? w : least;
-    w = w > by_dpi ? w : by_dpi;
     return w < most ? w : most;
 }
 
 static int side_width(Sys *s)
 {
     SxApp *a = s->win->app;
-    return names_width(s->sidebar, sx_text_width(a, a->font, _("Search settings…")) + sx_px(a, 22) +
-                                       2 * sx_px(a, a->theme.padding) + 2 * sx_px(a, a->theme.spacing));
+    return names_width(s->sidebar, sx_text_width(a, a->font, _("Search settings…")) + sx_pt(a, 16.5) +
+                                       2 * sx_space(a, SX_TO_LABEL) + 2 * sx_space(a, SX_TO_LABEL));
 }
 
 static int col_width(Sys *s)            /* the Handbook's names are long, they wrap: all of it */
 {
-    return s->book_col ? sx_px(s->win->app, 230) : names_width(s->group_col, 0);
+    return s->book_col ? sx_pt(s->win->app, 176) : names_width(s->group_col, 0);
 }
 
 /* the strip at the bottom: status on the left, Revert and Apply on the right */
 static int bar_height(SxApp *a)
 {
-    return sx_control_height(a) + 2 * sx_px(a, a->theme.padding);
+    return sx_control_height(a) + 2 * sx_space(a, SX_TO_LABEL);
 }
 
 /* a page's icon (tools/icons/draw.py, NAV): slynxsys-<the last part of its id>; NULL for a page
@@ -225,7 +223,7 @@ static void watermark(SxWindow *w, SxCanvas *c, int left)
         return;
     int area_w = w->w - left, area_h = w->h - bar_height(a);
     int size = (area_w < area_h ? area_w : area_h) * 45 / 100;
-    if (size < sx_px(a, 64))
+    if (size < sx_pt(a, 48))
         return;
     if (!im || strcmp(have, name) || have_size != size) {      /* a new page or a new size: drawn anew */
         sx_image_free(im);
@@ -236,7 +234,7 @@ static void watermark(SxWindow *w, SxCanvas *c, int left)
     if (!im)
         return;
     sx_canvas_clip(c, left, 0, area_w, area_h);
-    int margin = 3 * sx_px(a, a->theme.padding);
+    int margin = 3 * sx_space(a, SX_TO_LABEL);
     sx_image_draw_faded(c, im, w->w - size - margin, area_h - size - margin, size, size, WATERMARK_PCT);
     sx_canvas_unclip(c);
 }
@@ -263,7 +261,7 @@ static void layout(SxWindow *w, void *data)
 {
     Sys *s = data;
     SxApp *a = w->app;
-    int pad = sx_px(a, a->theme.padding), ch = sx_control_height(a), side = side_width(s);
+    int pad = sx_space(a, SX_TO_LABEL), ch = sx_control_height(a), side = side_width(s);
     int bar = bar_height(a), bw, bh;
 
     sx_widget_place(s->search, pad, pad, side - 2 * pad, ch);
@@ -295,7 +293,7 @@ static void layout(SxWindow *w, void *data)
         sx_scroll_area(s->col_scroll, 0, 0, 0, 0);
         sx_scroll_content(s->col_scroll, 0);
     }
-    int x = side + 1 + col + 3 * pad, right = w->w - 3 * pad;
+    int x = side + 1 + col + sx_space(a, SX_EDGE), right = w->w - sx_space(a, SX_EDGE);
     SxWidget *header = s->form ? form_get_header(s->form) : NULL;
     int top;                        /* tabs and page: the whole width of the window */
     int ty = 2 * pad;
@@ -338,7 +336,7 @@ static void layout(SxWindow *w, void *data)
     int width = right - x;
     if (PAGES[s->page]->side_column && !(s->form && form_page(s->form)->wide))   /* Security, Server: the page in the
                                                                              * left 2/3, the right 1/3 free */
-        width = (width - 6 * pad) * 2 / 3;
+        width = (width - sx_space(a, SX_COLUMNS)) * 2 / 3;
     if (s->form) {
         form_view_height(s->form, w->h - bar - top);
         form_layout(s->form, x, width);
@@ -346,7 +344,7 @@ static void layout(SxWindow *w, void *data)
 
     int by = w->h - bar + pad;
     sx_widget_size(s->apply, &bw, &bh);
-    int ax = w->w - 3 * pad - bw;
+    int ax = w->w - sx_space(a, SX_EDGE) - bw;
     sx_widget_place(s->apply, ax, by, bw, ch);
     int aw = bw;
     sx_widget_size(s->revert, &bw, &bh);
@@ -416,7 +414,7 @@ static void book_column(Sys *s, const char *page)
     }
     int k = sys_handbook_column(s->group_col, page), h = 0;
     sx_sidebar_set(s->group_col, k);    /* -1, the first page: a heading, so none */
-    int y = sx_sidebar_item_y(s->group_col, k, &h), room = s->win->h - 3 * sx_px(s->win->app, s->win->app->theme.padding);
+    int y = sx_sidebar_item_y(s->group_col, k, &h), room = s->win->h - 3 * sx_space(s->win->app, SX_TO_LABEL);
     if (is_new)
         sx_scroll_to(s->col_scroll, 0);
     if (y >= 0 && (y < s->col_scroll->offset || y + h > s->col_scroll->offset + room)) {
@@ -1098,13 +1096,9 @@ int main(int argc, char **argv)
     }
     static Sys s;
     s.page = -1;
-    /* 70 % of the screen's width, 60 % of its height (wide, on any resolution),
-     * never under the smallest it can be; the WM puts it in the middle. sx_window_new wants sizes
-     * as at scale 1: the pixels back through the scale */
-    int mx, my, mw, mh;                     /* the monitor it opens on (the pointer's), not all of them */
-    sx_pointer_monitor(app, &mx, &my, &mw, &mh);
-    int k = sx_px(app, 1000), ww = mw * 70 / 100 * 1000 / k, wh = mh * 60 / 100 * 1000 / k;
-    s.win = sx_window_new(app, "slynxsys", ww > 900 ? ww : 900, wh > 520 ? wh : 520, 900, 520, paint, NULL, &s);   /* layout: once the widgets are there */
+    double ww, wh;                             /* the WM puts it in the middle */
+    sx_big_window(app, &ww, &wh);
+    s.win = sx_window_new(app, "slynxsys", ww, wh, 675, 390, paint, NULL, &s);   /* layout: once the widgets are there */
     s.search = sx_entry_new(s.win, "", _("Search settings…"));
     sx_entry_search(s.search, 1);
     sx_window_main(s.win);

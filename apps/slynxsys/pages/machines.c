@@ -674,7 +674,7 @@ static void on_add(SxWidget *w, void *d)
     static unsigned gens;
     memset(&W, 0, sizeof W);
     W.gen = ++gens;
-    W.d = sys_dialog_new(N_("Add a machine"), NULL, 580, 480, wiz_gone, NULL);
+    W.d = sys_dialog_new(N_("Add a machine"), NULL, 435, 360, wiz_gone, NULL);
     SysForm *f = sys_dialog_form(W.d);
     SxWindow *win = form_window(f);
     form_text(f, _("Another computer on your network, not this one (a GPU box, another PC). slynx connects to "
@@ -723,7 +723,7 @@ static void build(SysForm *f)
     P.list = sx_list_new(win, NULL, 0, -1);
     sx_widget_on_change(P.list, on_pick, NULL);
     sx_list_on_action(P.list, on_action, NULL);
-    form_fill(f, P.list, 160, 140);
+    form_fill(f, P.list, 120, 105);
     P.details = sx_para_new(win, "", SX_LABEL_NORMAL);
     form_wide(f, P.details);
     form_group(f, 0);

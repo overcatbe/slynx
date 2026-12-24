@@ -221,7 +221,7 @@ void tool_window_open(const Tool *t, const Tool *all, int n, void (*done)(void))
     snprintf(title, sizeof title, "%s", t ? t->title : "");
     w->d = sys_dialog_new(t ? N_("Edit tool") : N_("New tool"),
                           t ? title : _("Something you start and stop here: a local site, a server, a tunnel, an AI helper …"),
-                          720, 760, gone, w);
+                          540, 570, gone, w);
     if (!w->d) {
         free(w);
         return;

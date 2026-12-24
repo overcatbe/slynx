@@ -180,7 +180,7 @@ static SxImage *draw(Cake *k, int d)
     uint32_t *px = calloc((size_t) d * (size_t) d, 4);
     if (!px)
         return NULL;
-    double mid = d / 2.0, gap = sx_px(a, 2) / 2.0;
+    double mid = d / 2.0, gap = sx_pt(a, 1.5) / 2.0;
     for (int y = 0; y < d; y++)
         for (int x = 0; x < d; x++) {
             double cover, dist;
@@ -232,7 +232,7 @@ static void paint(SxWidget *w, SxCanvas *c)
 
 static void size(SxWidget *w, int *width, int *height)
 {
-    *width = *height = sx_px(w->win->app, 320);
+    *width = *height = sx_pt(w->win->app, 240);
 }
 
 enum { NOWHERE = -2, MIDDLE = -1 };

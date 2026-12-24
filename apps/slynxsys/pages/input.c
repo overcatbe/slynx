@@ -464,7 +464,7 @@ static void add_menu(void)
     ADD_MENU = layout_menu(w, NULL);
     int rx, ry;
     Window child;
-    XTranslateCoordinates(a->dpy, w->win->win, a->root, w->x, w->y + w->h + sx_px(a, 2), &rx, &ry, &child);
+    XTranslateCoordinates(a->dpy, w->win->win, a->root, w->x, w->y + w->h + sx_pt(a, 1.5), &rx, &ry, &child);
     sx_menu_popup(ADD_MENU, rx, ry, 0);
 }
 

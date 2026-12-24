@@ -219,7 +219,7 @@ int sx_fold_height(SxWidget *w)
 {
     Fold *f = (Fold *) w;
     SxApp *a = w->win->app;
-    int gap = sx_px(a, a->theme.spacing), hh = sx_font_height(a->font) + gap + sx_px(a, 6), ih = sx_font_height(a->font) + gap;
+    int gap = sx_space(a, SX_ROW), hh = sx_font_height(a->font) + gap + sx_pt(a, 4.5), ih = sx_font_height(a->font) + gap;
     int h = 0;
     for (int s = 0; s < f->n_sec; s++) {
         if (!section_shows(f, s))
@@ -243,7 +243,7 @@ static void tick_box(SxWidget *w, SxCanvas *c, int x, int y, int s, int state)
 {
     SxApp *a = w->win->app;
     SxTheme *t = &a->theme;
-    int r = sx_px(a, t->radius);
+    int r = sx_line_px(a, t->radius);
     if (state) {
         sx_rrect(c, &t->accent, x, y, s, s, r);
         double lw = s * 0.14;
@@ -254,7 +254,7 @@ static void tick_box(SxWidget *w, SxCanvas *c, int x, int y, int s, int state)
             sx_line(c, &t->accent_text, x + s * 0.25, y + s * 0.5, x + s * 0.75, y + s * 0.5, lw);
         }
     } else {
-        sx_rrect_border(c, &t->surface, &t->border, x, y, s, s, r, sx_px(a, t->border_width));
+        sx_rrect_border(c, &t->surface, &t->border, x, y, s, s, r, sx_line_px(a, t->border_width));
     }
 }
 
@@ -264,8 +264,8 @@ static void paint(SxWidget *w, SxCanvas *c)
     SxApp *a = w->win->app;
     SxTheme *t = &a->theme;
     f->n_rects = 0;
-    int pad = sx_px(a, t->padding), gap = sx_px(a, t->spacing), box = sx_px(a, 16);
-    int hh = sx_font_height(a->font) + gap + sx_px(a, 6);   /* a header */
+    int pad = sx_space(a, SX_TO_LABEL), gap = sx_space(a, SX_ROW), box = sx_pt(a, 12), words = sx_space(a, SX_TO_LABEL);
+    int hh = sx_font_height(a->font) + gap + sx_pt(a, 4.5);   /* a header */
     int ih = sx_font_height(a->font) + gap;              /* an item */
     int y = w->y, bottom = w->y + w->h;
     for (int s = 0; s < f->n_sec && y + hh <= bottom; s++) {
@@ -275,10 +275,10 @@ static void paint(SxWidget *w, SxCanvas *c)
         /* the header: box, name, how many, and ▸ / ▾ */
         XftColor bar;
         sx_color_mix(a, &t->bg, &t->fg, open ? 6 : 3, &bar);
-        sx_rrect(c, &bar, w->x, y, w->w, hh - sx_px(a, 2), sx_px(a, t->radius));
-        int bx = w->x + gap, by = y + (hh - sx_px(a, 2) - box) / 2;
+        sx_rrect(c, &bar, w->x, y, w->w, hh - sx_pt(a, 1.5), sx_line_px(a, t->radius));
+        int bx = w->x + gap, by = y + (hh - sx_pt(a, 1.5) - box) / 2;
         tick_box(w, c, bx, by, box, section_state(f, s));
-        add_rect(f, R_BOX, -1 - s, bx - gap, y, box + 2 * gap, hh);
+        add_rect(f, R_BOX, -1 - s, bx - gap, y, box + gap + words, hh);
         int on = 0, n = 0;
         for (int i = 0; i < f->n_it; i++)
             if (f->it[i].section == s)
@@ -288,12 +288,12 @@ static void paint(SxWidget *w, SxCanvas *c)
             marked |= f->it[i].section == s && f->it[i].mark;
         char head[192];
         snprintf(head, sizeof head, "%s%s", marked ? "★ " : "", f->sec[s].label);
-        int ty = y + (hh - sx_px(a, 2) - sx_font_height(a->font)) / 2;
-        sx_text(c, a->font, &t->fg, bx + box + gap, ty, head);
+        int ty = y + (hh - sx_pt(a, 1.5) - sx_font_height(a->font)) / 2;
+        sx_text(c, a->font, &t->fg, bx + box + words, ty, head);
         char count[32];
         snprintf(count, sizeof count, "%d / %d", on, n);
         int cw = sx_text_width(a, a->font_small, count);
-        double cx = w->x + w->w - pad, cy = y + (hh - sx_px(a, 2)) / 2.0, k = sx_px(a, 4), lw = 1.5;
+        double cx = w->x + w->w - pad, cy = y + (hh - sx_pt(a, 1.5)) / 2.0, k = sx_pt(a, 3), lw = sx_stroke(k, 0.375);
         sx_text(c, a->font_small, &t->dim, (int) cx - cw - 3 * (int) k,
                 (int) cy - sx_font_height(a->font_small) / 2, count);
         if (open) {
@@ -339,15 +339,15 @@ static void paint(SxWidget *w, SxCanvas *c)
         int items_bottom = y + rows * ih;
         add_rect(f, R_AREA, s, w->x, y, w->w, items_bottom - y);
         if (m > rows) {                 /* where we are: a thin bar on the right */
-            int bw = sx_px(a, 3) > 2 ? sx_px(a, 3) : 2, track = items_bottom - y;
+            int bw = sx_pt(a, 2.25) > 2 ? sx_pt(a, 2.25) : 2, track = items_bottom - y;
             int th = track * rows / m, tt = track * sc->top / m;
-            if (th < sx_px(a, 16))
-                th = sx_px(a, 16);
+            if (th < sx_pt(a, 12))
+                th = sx_pt(a, 12);
             if (tt + th > track)
                 tt = track - th;
-            sx_rrect(c, &t->border, w->x + w->w - bw - sx_px(a, 2), y, bw, track, bw / 2);
-            sx_rrect(c, &t->accent, w->x + w->w - bw - sx_px(a, 2), y + tt, bw, th, bw / 2);
-            colw -= bw + sx_px(a, 6);
+            sx_rrect(c, &t->border, w->x + w->w - bw - sx_pt(a, 1.5), y, bw, track, bw / 2);
+            sx_rrect(c, &t->accent, w->x + w->w - bw - sx_pt(a, 1.5), y + tt, bw, th, bw / 2);
+            colw -= bw + sx_pt(a, 4.5);
         }
         sx_canvas_clip(c, w->x, y, w->w, items_bottom - y);
         for (int row = 0; row < rows; row++) {
@@ -356,14 +356,14 @@ static void paint(SxWidget *w, SxCanvas *c)
             if (i == f->sel) {
                 XftColor tint;
                 sx_color_mix(a, &t->bg, &t->accent, 18, &tint);
-                sx_rrect(c, &tint, ix - gap / 2, iy, colw - gap, ih, sx_px(a, t->radius));
+                sx_rrect(c, &tint, ix - gap / 2, iy, colw - gap, ih, sx_line_px(a, t->radius));
             }
             tick_box(w, c, ix, iy + (ih - box) / 2, box, f->it[i].checked ? 2 : 0);
             add_rect(f, R_BOX, i, ix - gap / 2, iy, box + gap, ih);
-            sx_canvas_clip(c, ix + box + gap, iy, colw - box - 2 * gap, ih);
+            sx_canvas_clip(c, ix + box + words, iy, colw - box - words - gap, ih);
             char name[300];
             snprintf(name, sizeof name, "%s%s", f->it[i].mark ? "★ " : "", f->it[i].label);
-            sx_text(c, a->font, &t->fg, ix + box + gap, iy + (ih - sx_font_height(a->font)) / 2, name);
+            sx_text(c, a->font, &t->fg, ix + box + words, iy + (ih - sx_font_height(a->font)) / 2, name);
             sx_canvas_unclip(c);
             add_rect(f, R_NAME, i, ix + box + gap / 2, iy, colw - box - gap, ih);
             if (i != f->sel && row < rows - 1) {    /* a line between the items */
@@ -450,7 +450,7 @@ static void drag(SxWidget *w, int x, int y)
     if (!f->on_drag || f->drag_item < 0)
         return;
     x += w->x, y += w->y;
-    int far = sx_px(w->win->app, 6);
+    int far = sx_pt(w->win->app, 4.5);
     if (!f->dragging && abs(x - f->drag_x) < far && abs(y - f->drag_y) < far)
         return;
     f->dragging = 1;

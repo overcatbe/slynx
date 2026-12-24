@@ -4,6 +4,8 @@
 #define _GNU_SOURCE                    /* program_invocation_short_name */
 #include <errno.h>
 #include "slynx.h"
+#include <X11/Xatom.h>
+#include <X11/extensions/Xrandr.h>
 #include <unistd.h>
 #include <limits.h>
 #include <dirent.h>
@@ -26,12 +28,66 @@ static int XKB_EVENT = -1;                          /* XKB's events: their type 
 void sx_window_flush(SxWindow *w);
 void sx_window_destroy(SxWindow *w);
 
-/* What the desktop says the screen's dpi is (the Xft.dpi resource, set by xrdb or an XSETTINGS
- * daemon), divided by 96. Nothing set = 1. We never guess from the monitor's physical size:
- * plenty of people run a sharp screen unscaled on purpose. */
-static double desktop_scale(Display *dpy)
+/* The scale on Auto. The sizes in slynx are for an ordinary monitor, 96 DPI, at 1; the DPI of the main monitor
+ * against that is the scale, for everything: letters, icons, gaps, columns. A laptop's panel is closer to the eye:
+ * 125 is ordinary there (as KDE has it). In quarters, rounded down, 1 to 3. A desktop that sets Xft.dpi has
+ * decided already: that. Your own Scale (slynxsys) wins over both. */
+#define DPI_MONITOR 96.0
+#define DPI_PANEL 125.0
+static double DPI_SCALE = 1;
+
+static int built_in(SxApp *app, const XRRMonitorInfo *m)
 {
-    double scale = 1;
+    int in = 0;
+    char *name = XGetAtomName(app->dpy, m->name);
+    if (name) {
+        in = !strncmp(name, "eDP", 3) || !strncmp(name, "LVDS", 4) || !strncmp(name, "DSI", 3);
+        XFree(name);
+    }
+    Atom type = XInternAtom(app->dpy, "ConnectorType", True), panel = XInternAtom(app->dpy, "Panel", True);
+    for (int i = 0; !in && type && panel && i < m->noutput; i++) {      /* a driver that names it DP-1 */
+        Atom t;
+        int format;
+        unsigned long n, after;
+        unsigned char *v = NULL;
+        if (XRRGetOutputProperty(app->dpy, m->outputs[i], type, 0, 1, False, False, XA_ATOM, &t, &format, &n, &after,
+                                 &v) == Success && v && t == XA_ATOM && format == 32 && n == 1)
+            in = *(Atom *) v == panel;
+        if (v)
+            XFree(v);
+    }
+    return in;
+}
+
+/* some monitors give their aspect ratio as their size (160 x 90 mm), or centimetres as millimetres (53 x 30): then
+ * it's unknown. Only a built-in panel is really smaller than 200 mm (8") along the diagonal */
+static int real_mm(int w, int h, int panel)
+{
+    return w > 0 && h > 0 && !(w == 160 && (h == 90 || h == 100)) && !(w == 16 && (h == 9 || h == 10)) &&
+           (panel || hypot(w, h) >= 200);
+}
+
+void sx_dpi_read(SxApp *app)
+{
+    int ev, er, n = 0, k = 0;
+    XRRMonitorInfo *m = XRRQueryExtension(app->dpy, &ev, &er) ? XRRGetMonitors(app->dpy, app->root, True, &n) : NULL;
+    DPI_SCALE = 1;
+    for (int i = 0; m && i < n; i++)
+        if (m[i].primary)
+            k = i;
+    int panel = m && n > 0 && built_in(app, &m[k]);
+    if (m && n > 0 && real_mm(m[k].mwidth, m[k].mheight, panel)) {     /* along the diagonal: turned is the same */
+        double dpi = hypot(m[k].width, m[k].height) * 25.4 / hypot(m[k].mwidth, m[k].mheight);
+        double s = floor(dpi / (panel ? DPI_PANEL : DPI_MONITOR) * 4) / 4;
+        DPI_SCALE = s < 1 ? 1 : s > 3 ? 3 : s;
+    }
+    if (m)
+        XRRFreeMonitors(m);
+}
+
+static double auto_scale(Display *dpy)
+{
+    double scale = DPI_SCALE;
     char *rms = XResourceManagerString(dpy);
     if (!rms)
         return scale;
@@ -46,6 +102,48 @@ static double desktop_scale(Display *dpy)
     }
     XrmDestroyDatabase(db);
     return scale;
+}
+
+/* pixels on this screen for one pt: the normal font's size there, against the one the sizes are drawn for */
+static double per_pt(const SxApp *app)
+{
+    return app->em > 0 ? app->em / SX_PT_FONT : app->scale * 96 / 72;
+}
+
+int sx_pt(SxApp *app, double pt)
+{
+    if (fabs(pt) <= 0.75)               /* a hairline stays one */
+        return sx_pt_fixed(app, pt);
+    return (int) lround(pt * per_pt(app));
+}
+
+double sx_to_pt(SxApp *app, double px)
+{
+    return px / per_pt(app);
+}
+
+int sx_pt_fixed(SxApp *app, double pt)
+{
+    return (int) lround(pt * app->scale * 96 / 72);
+}
+
+int sx_line_px(SxApp *app, int px)
+{
+    return (int) lround(px * app->scale);
+}
+
+double sx_stroke(double size, double part)
+{
+    return fmax(1, size * part);
+}
+
+int sx_space(SxApp *app, int which)
+{
+    static const struct { char vertical; double times; } S[] = {
+        [SX_ROW] = { 1, 1 }, [SX_TO_LABEL] = { 0, 1 }, [SX_INSIDE] = { 0, 1.5 }, [SX_BETWEEN] = { 0, 2 },
+        [SX_SECTION] = { 1, 10.0 / 3 }, [SX_EDGE] = { 0, 3 }, [SX_COLUMNS] = { 0, 6 } };
+    double pt = S[which].vertical ? app->theme.spacing : app->theme.padding;
+    return (int) lround(pt * S[which].times * per_pt(app));     /* rounded once, on the screen's pixels */
 }
 
 /* A font as the theme says: at the scale, and drawn the way font-antialias / font-hinting /
@@ -71,10 +169,24 @@ void sx_font_name(SxApp *app, const char *spec, char *out, size_t n)
              aa ? "true" : "false", hint ? "true" : "false", hint, RGBA_FC[rgba]);
 }
 
+void sx_font_spec(SxApp *app, const char *spec, char *out, size_t n)
+{
+    static const char KEY[] = ":pixelsize=";
+    const char *p = strstr(spec, KEY);
+    if (!p || sx_theme_bool("font-px-exact", 0)) {
+        snprintf(out, n, "%s", spec);
+        return;
+    }
+    char *end;
+    double px = strtod(p + sizeof KEY - 1, &end);
+    snprintf(out, n, "%.*s%s%d%s", (int) (p - spec), spec, KEY, (int) lround(px * app->scale), end);
+}
+
 XftFont *sx_font_open(SxApp *app, const char *spec)
 {
-    char name[640];
-    sx_font_name(app, spec, name, sizeof name);
+    char name[640], sized[400];
+    sx_font_spec(app, spec, sized, sizeof sized);
+    sx_font_name(app, sized, name, sizeof name);
     return XftFontOpenName(app->dpy, app->screen, name);
 }
 
@@ -86,31 +198,35 @@ static XftFont *open_font(SxApp *app, const char *spec)
     return f;
 }
 
+/* what moves the layout besides the fonts: the gaps, the borders, the corners */
+static void layout_sizes(SxApp *app, int out[4])
+{
+    out[0] = sx_space(app, SX_COLUMNS), out[1] = sx_space(app, SX_SECTION);
+    out[2] = app->theme.border_width, out[3] = app->theme.radius;
+}
+
 /* the scale and the fonts, from the theme as it is now */
 void sx_app_apply_theme(SxApp *app)
 {
     app->theme_serial++;
-    app->scale = app->theme.scale > 0 ? app->theme.scale : desktop_scale(app->dpy);
+    app->scale = app->theme.scale > 0 ? app->theme.scale : auto_scale(app->dpy);
     /* the fonts again only when they (or the scale) changed: a colour needs no new fonts, and
      * opening three is what made dragging the colour wheel slow */
     static char was[5][256];
     char drawn[256];                    /* how fonts are drawn: also a reason to open them again */
-    snprintf(drawn, sizeof drawn, "%s|%s|%s|%s", sx_theme_get("font-antialias") ? sx_theme_get("font-antialias") : "",
+    snprintf(drawn, sizeof drawn, "%d|%s|%s|%s|%s", sx_theme_bool("font-px-exact", 0), sx_theme_get("font-antialias") ? sx_theme_get("font-antialias") : "",
              sx_theme_get("font-hinting") ? sx_theme_get("font-hinting") : "",
              sx_theme_get("font-subpixel") ? sx_theme_get("font-subpixel") : "",
              sx_theme_get("font-fallback") ? sx_theme_get("font-fallback") : "");
     static double was_scale;
     static int was_sizes[4] = { -1, -1, -1, -1 };
-    const SxTheme *t = &app->theme;
-    int sizes[4] = { t->padding, t->spacing, t->border_width, t->radius };
+    SxTheme *t = &app->theme;
     const char *mono = sx_theme_get("font-mono");
     int fonts_same = app->font && was_scale == app->scale && !strcmp(was[0], t->font) &&
                      !strcmp(was[1], t->font_heading) && !strcmp(was[2], t->font_small) && !strcmp(was[3], drawn) &&
                      !strcmp(was[4], mono ? mono : "");
     if (!fonts_same)
         app->fonts_serial++;            /* programs with fonts of their own (slynxterm …) open them again */
-    int same = fonts_same && !memcmp(sizes, was_sizes, sizeof sizes);
-    memcpy(was_sizes, sizes, sizeof sizes);
     snprintf(was[0], sizeof was[0], "%s", app->theme.font);
     snprintf(was[1], sizeof was[1], "%s", app->theme.font_heading);
     snprintf(was[2], sizeof was[2], "%s", app->theme.font_small);
@@ -118,6 +234,10 @@ void sx_app_apply_theme(SxApp *app)
     snprintf(was[4], sizeof was[4], "%s", mono ? mono : "");
     was_scale = app->scale;
     if (fonts_same) {
+        int sizes[4], same;
+        layout_sizes(app, sizes);
+        same = !memcmp(sizes, was_sizes, sizeof sizes);
+        memcpy(was_sizes, sizes, sizeof sizes);
         for (int i = 0; i < app->n_windows; i++) {
             if (!same)
                 sx_window_relayout(app->windows[i]);   /* padding, spacing … changed */
@@ -132,9 +252,11 @@ void sx_app_apply_theme(SxApp *app)
         XftFontClose(app->dpy, app->font_bold);
         sx_text_fonts_changed(app->dpy);    /* what was remembered was for the old fonts */
     }
-    /* "size=" fonts grow with the dpi we hand fontconfig; "pixelsize=" fonts (bitmap ones like
-     * Terminus) stay exactly the size you asked for */
+    /* "size=" fonts grow with the dpi we hand fontconfig, "pixelsize=" ones by sx_font_spec */
     app->font = open_font(app, app->theme.font);
+    if (FcPatternGetDouble(app->font->pattern, FC_PIXEL_SIZE, 0, &app->em) != FcResultMatch || app->em <= 0)
+        app->em = SX_PT_FONT * app->scale * 96 / 72;
+    layout_sizes(app, was_sizes);
     app->font_heading = open_font(app, app->theme.font_heading);
     app->font_small = open_font(app, app->theme.font_small);
     char bold[300];
@@ -230,7 +352,7 @@ void sx_language_resolved(char *out, size_t n)
     for (const char *c = l; ok && *c; c++)          /* de, de_AT, el, sr@latin, pirate-salty: nothing else */
         ok = (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || *c == '_' || *c == '@' || *c == '-';
     if (ok) {
-        snprintf(out, n, "%s", l);
+        snprintf(out, n, "%s", !strcmp(l, "en") ? "en_GB" : l);
         return;
     }
     char loc[64];
@@ -241,11 +363,17 @@ void sx_language_resolved(char *out, size_t n)
             e = getenv("LANG");
         snprintf(loc, sizeof loc, "%s", e ? e : "");
     }
-    char want[32];
+    char full[32], want[32];
+    snprintf(full, sizeof full, "%.*s", (int) strcspn(loc, ".@"), loc);
     snprintf(want, sizeof want, "%.*s", (int) strcspn(loc, "_.@"), loc);
     char found[64][32];
     int nf = sx_languages(found, 64);
-    snprintf(out, n, "en");             /* slynx hasn't got it: English */
+    snprintf(out, n, "en_GB");          /* slynx hasn't got it: English (UK) */
+    for (int i = 0; i < nf; i++)
+        if (*full && !strcmp(found[i], full)) {
+            snprintf(out, n, "%s", full);
+            return;
+        }
     for (int i = 0; i < nf; i++)
         if (*want && !strcmp(found[i], want))
             snprintf(out, n, "%s", want);
@@ -310,7 +438,7 @@ const char *sx_language_code(void)
 {
     static char code[32];
     sx_language_init();
-    if (*LANG_CHOSEN && strcmp(LANG_CHOSEN, "en"))
+    if (*LANG_CHOSEN && strcmp(LANG_CHOSEN, "en") && strcmp(LANG_CHOSEN, "en_GB") && strcmp(LANG_CHOSEN, "en_US"))
         snprintf(code, sizeof code, "%s", LANG_CHOSEN);
     else if (*LANG_CHOSEN)
         code[0] = 0;
@@ -420,11 +548,6 @@ void sx_close(SxApp *app)
         XCloseIM(app->im);
     XCloseDisplay(app->dpy);        /* frees the colours and everything else we had on the server */
     free(app);
-}
-
-int sx_px(SxApp *app, int px)
-{
-    return (int) lround(px * app->scale);
 }
 
 /* One loop for all windows: take an event, hand it to its window, then draw what changed and

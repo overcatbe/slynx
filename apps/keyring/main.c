@@ -361,7 +361,7 @@ static struct {
 static void ask_layout(SxWindow *w, void *data)
 {
     (void) data;
-    int pad = sx_px(A, 18), ch = sx_control_height(A), gap = sx_px(A, 10), bw, bh, y = pad;
+    int pad = sx_pt(A, 13.5), ch = sx_control_height(A), gap = sx_pt(A, 7.5), bw, bh, y = pad;
     int th = sx_para_height(W.text, w->w - 2 * pad);
     sx_widget_place(W.text, pad, y, w->w - 2 * pad, th);
     y += th + gap;
@@ -430,7 +430,7 @@ static void ask(void)
     if (W.win || !A)
         return;
     W.creating = !kr_exists();
-    W.win = sx_window_new(A, _("slynx-keyring"), 440, W.creating ? 250 : 200, 380, 180, NULL, NULL, NULL);
+    W.win = sx_window_new(A, _("slynx-keyring"), 330, W.creating ? 187.5 : 150, 285, 135, NULL, NULL, NULL);
     W.text = sx_para_new(W.win, W.creating
                                     ? _("A program wants to keep a secret, and there is no keyring yet. Choose its "
                                         "password: best the one you log in with, then it opens by itself at login.")

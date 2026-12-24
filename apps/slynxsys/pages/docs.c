@@ -12,7 +12,7 @@
 typedef struct {
     SxWidget base;
     char name[64];
-    int px;
+    double pt;
     SxImage *im;
 } ProgIcon;
 
@@ -20,7 +20,7 @@ static void prog_icon_paint(SxWidget *w, SxCanvas *c)
 {
     ProgIcon *p = (ProgIcon *) w;
     SxApp *a = w->win->app;
-    int sz = sx_px(a, p->px);
+    int sz = sx_pt(a, p->pt);
     if (!p->im)
         p->im = sx_icon_load_ours(a, p->name, sz);
     if (!p->im) {                       /* no icon of its own yet: its letter */
@@ -32,7 +32,7 @@ static void prog_icon_paint(SxWidget *w, SxCanvas *c)
 
 static void prog_icon_size(SxWidget *w, int *width, int *height)
 {
-    *width = *height = sx_px(w->win->app, ((ProgIcon *) w)->px);
+    *width = *height = sx_pt(w->win->app, ((ProgIcon *) w)->pt);
 }
 
 static void prog_icon_destroy(SxWidget *w)
@@ -43,20 +43,20 @@ static void prog_icon_destroy(SxWidget *w)
 static const SxClass PROG_ICON = { .name = "program icon", .paint = prog_icon_paint, .size = prog_icon_size,
                                    .destroy = prog_icon_destroy };
 
-static SxWidget *prog_icon(SxWindow *win, const char *name, int px)
+static SxWidget *prog_icon(SxWindow *win, const char *name, double pt)
 {
     ProgIcon *p = calloc(1, sizeof *p);
     p->base.cls = &PROG_ICON;
     p->base.visible = 1;
     snprintf(p->name, sizeof p->name, "%s", name);
-    p->px = px;
+    p->pt = pt;
     sx_window_add(win, &p->base);
     return &p->base;
 }
 
-SxWidget *sys_icon_new(SxWindow *win, const char *name, int px)
+SxWidget *sys_icon_new(SxWindow *win, const char *name, double pt)
 {
-    return prog_icon(win, name, px);
+    return prog_icon(win, name, pt);
 }
 
 
@@ -133,7 +133,7 @@ typedef struct {
 static int icon_cell_h(SxApp *a)
 {
     XftFont *small = a->font_small ? a->font_small : a->font;
-    return sx_px(a, 32) + sx_font_height(small) + 3 * sx_px(a, a->theme.spacing);
+    return sx_pt(a, 24) + sx_font_height(small) + 3 * sx_space(a, SX_ROW);
 }
 
 static void grid_paint(SxWidget *w, SxCanvas *c)
@@ -141,15 +141,15 @@ static void grid_paint(SxWidget *w, SxCanvas *c)
     IconGrid *g = (IconGrid *) w;
     SxApp *a = w->win->app;
     XftFont *small = a->font_small ? a->font_small : a->font;
-    int cw = w->w / ICON_COLS, ch = icon_cell_h(a), px = sx_px(a, 32), sp = sx_px(a, a->theme.spacing);
+    int cw = w->w / ICON_COLS, ch = icon_cell_h(a), px = sx_pt(a, 24), sp = sx_space(a, SX_ROW);
     for (int i = 0; i < g->n; i++) {
         int x = w->x + (i % ICON_COLS) * cw, y = w->y + (i / ICON_COLS) * ch;
         int chosen = g->now && !strcmp(g->now, g->names[i]), at = g->pick && i == g->at && (w->hover || w->focus);
         if (at)
-            sx_rrect(c, &a->theme.surface, x, y, cw, ch, sx_px(a, a->theme.radius));
+            sx_rrect(c, &a->theme.surface, x, y, cw, ch, sx_line_px(a, a->theme.radius));
         if (chosen || (at && w->focus))
             sx_rrect_border(c, at ? &a->theme.surface : &a->theme.bg, chosen ? &a->theme.accent : &a->theme.focus, x, y,
-                            cw, ch, sx_px(a, a->theme.radius), sx_px(a, 2));
+                            cw, ch, sx_line_px(a, a->theme.radius), sx_pt(a, 1.5));
         if (g->img[i])
             sx_image_draw(c, g->img[i], x + (cw - px) / 2, y + sp, px, px);
         char fit[256];
@@ -161,7 +161,7 @@ static void grid_paint(SxWidget *w, SxCanvas *c)
 static void grid_size(SxWidget *w, int *width, int *height)
 {
     IconGrid *g = (IconGrid *) w;
-    *width = sx_px(w->win->app, 600);
+    *width = sx_pt(w->win->app, 450);
     *height = (g->n + ICON_COLS - 1) / ICON_COLS * icon_cell_h(w->win->app);
 }
 
@@ -270,7 +270,7 @@ static SxWidget *icon_grid(SxWindow *win, const char *theme_dir, const char *sub
         snprintf(path, sizeof path, "%s/%s", dir, list[i]->d_name);
         *strrchr(list[i]->d_name, '.') = 0;
         if (has_prefix(list[i]->d_name, prefixes)) {
-            g->img[k] = sx_image_load(win->app, path, sx_px(win->app, 32));
+            g->img[k] = sx_image_load(win->app, path, sx_pt(win->app, 24));
             g->names[k++] = strdup(list[i]->d_name);
         }
         free(list[i]);
@@ -372,7 +372,7 @@ void icon_window(const char *cls, const char *name, const char *id)
     sx_program_icon_key(id, PICK.key[1], sizeof PICK.key[1]);
     const char *now = sx_setting_get(SX_PROGRAM_ICONS, PICK.key[0]);
     snprintf(PICK.now, sizeof PICK.now, "%s", now ? now : "");
-    PICK.dlg = sys_dialog_new(title, NULL, 760, 600, NULL, NULL);
+    PICK.dlg = sys_dialog_new(title, NULL, 570, 450, NULL, NULL);
     icon_parts(sys_dialog_form(PICK.dlg), icon_picked, PICK.now);
     sys_dialog_button(PICK.dlg, _("As it comes"), SX_BUTTON_NORMAL, icon_as_it_comes);
     sys_dialog_ready(PICK.dlg);         /* in the middle (slynx-wm): by the mouse, on a bar, its foot was behind it */

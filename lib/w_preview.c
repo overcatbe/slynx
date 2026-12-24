@@ -58,7 +58,7 @@ static void paint(SxWidget *w, SxCanvas *c)
     XftColor accent_text;
     XftColorAllocName(d, a->visual, a->cmap, lum > 0.55 ? "#101014" : "#ffffff", &accent_text);
     const char *rv = get(pv, "radius");
-    int r = sx_px(a, rv ? atoi(rv) : 3), u = sx_px(a, 1) > 0 ? sx_px(a, 1) : 1;
+    int r = sx_line_px(a, rv ? atoi(rv) : 3), u = sx_pt(a, 0.75) > 0 ? sx_pt(a, 0.75) : 1;
     sx_canvas_clip(c, w->x, w->y, w->w, w->h);
 
     /* the desktop */
@@ -101,13 +101,13 @@ static void paint(SxWidget *w, SxCanvas *c)
     }
 
     /* a window, left of the middle: the wallpaper stays in view on the right */
-    int big = w->h > sx_px(a, 380);    /* a large preview: the usual font, not the small one */
+    int big = w->h > sx_pt(a, 285);    /* a large preview: the usual font, not the small one */
     XftFont *f = big ? a->font : a->font_small, *hf = big ? a->font_heading : a->font;
-    int fh = sx_font_height(f), pad = sx_px(a, big ? 9 : 7);
+    int fh = sx_font_height(f), pad = sx_pt(a, big ? 6.75 : 5.25);
     int wx = w->x + w->w * 7 / 100, wy = w->y + w->h * 11 / 100, ww = w->w * 63 / 100, wh = w->h * 78 / 100;
     const char *ts = sx_theme_get("title-size");   /* yours (Appearance → Fonts), in every theme */
     double grow = ts && !strcmp(ts, "biggest") ? 1.6 : ts && !strcmp(ts, "bigger") ? 1.3 : 1.0;
-    int th = (int) ((fh + pad + sx_px(a, 2)) * grow);
+    int th = (int) ((fh + pad + sx_pt(a, 1.5)) * grow);
     {                               /* its shadow, when the theme has them: like slynx-wm's, small */
         const char *sv = get(pv, "shadows");
         if (sv && (!strcasecmp(sv, "on") || !strcasecmp(sv, "yes") || !strcasecmp(sv, "true") ||
@@ -115,7 +115,7 @@ static void paint(SxWidget *w, SxCanvas *c)
             /* rings a pixel apart, the inner ones darker: together they fade out from the window's
              * edge the way slynx-wm's does (smoothstep, to nothing), corners rounded off by leaving
              * them out. dark(e): how dark it is e pixels out. */
-            int R = sx_px(a, 12) > 3 ? sx_px(a, 12) : 3, dy = sx_px(a, 3);
+            int R = sx_pt(a, 9) > 3 ? sx_pt(a, 9) : 3, dy = sx_pt(a, 2.25);
             int x0 = wx - u, y0 = wy - u + dy, x1 = wx + ww + u, y1 = wy + wh + u + dy;
             for (int e = R; e >= 1; e--) {
                 double t0 = 1 - (double) (e - 1) / R, t1 = 1 - (double) e / R;
@@ -163,7 +163,7 @@ static void paint(SxWidget *w, SxCanvas *c)
     }
     sx_text(c, f, &fg, tx, wy + (th - fh) / 2, "slynxsys");
     {
-        int bw = th + sx_px(a, 4);
+        int bw = th + sx_pt(a, 3);
         double s = th / 5.0, lw = u * 1.0;
         for (int which = 1; which <= 4; which++) {
             double cx = wx + ww - which * bw + bw / 2.0, cy = wy + th / 2.0;
@@ -198,12 +198,12 @@ static void paint(SxWidget *w, SxCanvas *c)
             XftColor tint;
             sx_color_mix(a, &sidebar, &accent, 16, &tint);
             sx_fill(c, &tint, wx, iy, sb, rowh);
-            sx_fill(c, &accent, wx, iy, sx_px(a, 3), rowh);
+            sx_fill(c, &accent, wx, iy, sx_pt(a, 2.25), rowh);
         }
-        sx_text(c, f, i == 0 ? &fg : &dim, wx + pad + sx_px(a, 2), iy + (rowh - fh) / 2, items[i]);
+        sx_text(c, f, i == 0 ? &fg : &dim, wx + pad + sx_pt(a, 1.5), iy + (rowh - fh) / 2, items[i]);
     }
     /* the page: a heading and a hint, a field with the focus, a switch, a list, its buttons */
-    int px = wx + sb + pad + sx_px(a, 2), py = wy + th + pad, pw = wx + ww - pad - px;
+    int px = wx + sb + pad + sx_pt(a, 1.5), py = wy + th + pad, pw = wx + ww - pad - px;
     sx_text(c, hf, &fg, px, py, _("Appearance"));
     py += sx_font_height(hf) + pad / 3;
     sx_text(c, f, &dim, px, py, _("quieter text, a hint"));
@@ -227,7 +227,7 @@ static void paint(SxWidget *w, SxCanvas *c)
             XftColor tint;
             sx_color_mix(a, &bg, &accent, 16, &tint);
             sx_fill(c, &tint, px, py, pw, rowh);
-            sx_fill(c, &accent, px, py, sx_px(a, 2), rowh);
+            sx_fill(c, &accent, px, py, sx_pt(a, 1.5), rowh);
         } else {
             XftColor line;
             sx_color_mix(a, &bg, &border, 60, &line);
@@ -255,8 +255,8 @@ static void paint(SxWidget *w, SxCanvas *c)
 
 static void size(SxWidget *w, int *width, int *height)
 {
-    *width = sx_px(w->win->app, 480);           /* a screen, small: 16:10 */
-    *height = sx_px(w->win->app, 300);
+    *width = sx_pt(w->win->app, 360);           /* a screen, small: 16:10 */
+    *height = sx_pt(w->win->app, 225);
 }
 
 static void destroy(SxWidget *w)

@@ -152,7 +152,7 @@ static void win_paint(SxWindow *win, SxCanvas *c, void *data)
 /* ---- where: along the bottom of the main monitor, above a bar there that keeps its room ---- */
 static int height(void)
 {
-    return sx_px(K.a, osk_height(&K.b, osk_row_px(sx_setting_get(P, "size"))));
+    return sx_pt_fixed(K.a, osk_height(&K.b, osk_row_pt(sx_setting_get(P, "size"))));
 }
 
 /* how much a bar keeps at the screen's bottom along the main monitor (its own strut), 0 none */
@@ -294,10 +294,9 @@ int main(void)
         K.xkb_event = 0;
 
     /* a dock before anyone sees it (slynx-wm frames no dock), never focused: keys go elsewhere */
-    int k1000 = sx_px(K.a, 1000);
     int mx, my, mw, mh;
     sx_main_monitor(K.a, &mx, &my, &mw, &mh);
-    K.win = sx_window_new_hidden(K.a, "slynxkbd", mw * 1000 / k1000, height() * 1000 / k1000, 10, 10, win_paint,
+    K.win = sx_window_new_hidden(K.a, "slynxkbd", sx_to_pt(K.a, mw), sx_to_pt(K.a, height()), 7.5, 7.5, win_paint,
                                  layout, NULL);
     if (!K.win)
         return 1;

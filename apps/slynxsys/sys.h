@@ -51,7 +51,7 @@ void form_start_yourself(SysForm *f);               /* …that nothing starts th
 void form_until_logout(SysForm *f);                 /* …that it's only set again at login in slynx */
 void form_row(SysForm *f, const char *label, SxWidget *control);   /* label left, control right */
 void form_wide(SysForm *f, SxWidget *control);      /* a control the whole width (a table, a list) */
-void form_tall(SysForm *f, SxWidget *control, int height);   /* the same, this tall (px at scale 1) */
+void form_tall(SysForm *f, SxWidget *control, double height);    /* the same, this tall (pt) */
 void form_line(SysForm *f, const char *label, SxWidget *const *controls, int n);  /* several, side by side */
 void form_line_left(SysForm *f, SxWidget *const *controls, int n);  /* side by side from the left edge */
 /* a list's row: what (a label) on the left, the buttons on the right, lined up with the rows
@@ -72,6 +72,7 @@ void form_column(SysForm *f, int col);              /* FORM_TOP: a row across bo
 void form_per_line(SysForm *f, int n);              /* the line just added: n side by side, then the next line */
 /* a number bound to the theme, its field only (for a line of your own, form_line_left) */
 SxWidget *form_theme_number_field(SysForm *f, const char *var, int min, int max);
+SxWidget *form_theme_pt_field(SysForm *f, const char *var, int min, int max);    /* a length in pt, halves too */
 SxWidget *form_theme_text_field(SysForm *f, const char *var, const char *placeholder);  /* for form_line */
 int form_theme_color_parts(SysForm *f, const char *var, SxWidget *out[2]);   /* field + box, for a grid */
 int form_theme_choice_parts(SysForm *f, const char *var, const char *const *values, const char *const *names,
@@ -89,18 +90,18 @@ void form_full_width(SysForm *f);
 void form_left_wide(SysForm *f);                    /* two columns: the left 2/3, the right 1/3 */
 void form_pair(SysForm *f, const char *key, const char *what);   /* the key bold, what it does beside it */
 /* a list as tall as the window allows (with `room` left under it), at least `least` px */
-void form_fill(SysForm *f, SxWidget *control, int least, int room);
+void form_fill(SysForm *f, SxWidget *control, double least, double room);
 void form_fill_as(SysForm *f, SxWidget *control, int (*tall)(SxWidget *w));  /* …only what it needs (tall) */
-void form_fill_down(SysForm *f, SxWidget *control, int least);   /* …always to the bottom, folded or not */
+void form_fill_down(SysForm *f, SxWidget *control, double least);   /* …always to the bottom, folded or not */
 void form_view_height(SysForm *f, int h);           /* main.c: the page's visible height */
-void form_grow(SysForm *f, SxWidget *control, int least);   /* a text box: least, plus what's left */
+void form_grow(SysForm *f, SxWidget *control, double least);   /* a text box: least, plus what's left */
 void form_grow_height(SysForm *f, int h);
 /* a number setting: a slider (into *slider) and the box it returns (read it with sx_entry_get, set
  * it with form_knob_set); the box empty: not set, the slider resting at `rest`; cb after a change */
 SxWidget *form_knob(SysForm *f, double min, double max, double step, double rest, SxCallback cb, void *data,
                     SxWidget **slider);
 void form_knob_set(SxWidget *box, const char *text);
-/* a form_grow box: the height it was dragged to before (px at scale 1; 0 growing), and told when
+/* a form_grow box: the height it was dragged to before (1 = SX_STORED pt; 0 growing), and told when
  * it's dragged anew (0: double-clicked back to growing) */
 void form_grow_size(SysForm *f, SxWidget *control, int height);
 void form_on_resize(SysForm *f, void (*cb)(SxWidget *control, int height, void *data), void *data);
@@ -208,17 +209,17 @@ extern const int N_PAGES;
 
 /* ---- a window of its own for one thing's settings (dialog.c) ---- */
 typedef struct SysDialog SysDialog;
-/* gone: called when it closes (forget the pointer then); sizes in pixels at scale 1 */
-SysDialog *sys_dialog_new(const char *title, const char *about, int width, int height,
+/* gone: called when it closes (forget the pointer then); sizes in pt */
+SysDialog *sys_dialog_new(const char *title, const char *about, double width, double height,
                           void (*gone)(SysDialog *d, void *data), void *data);
 SysForm *sys_dialog_form(SysDialog *d);             /* build into it with the form_* calls */
 void *sys_dialog_data(SysDialog *d);
 /* a button in the strip at the bottom, from the right; cb gets the dialog as its data */
 SxWidget *sys_dialog_button(SysDialog *d, const char *text, int style, void (*cb)(SxWidget *w, void *data));
 
-/* one of slynx's own icons as a widget, px tall at scale 1 (its letter if there is none): the
+/* one of slynx's own icons as a widget, pt tall (its letter if there is none): the
  * blocks of Documentation → Programs and of slynxbar → Widgets (pages/docs.c) */
-SxWidget *sys_icon_new(SxWindow *win, const char *name, int px);
+SxWidget *sys_icon_new(SxWindow *win, const char *name, double pt);
 /* a name in the heading font as there: a slynx program's own part ("cal" of "Clock/slynxcal") in
  * the accent, the rest plain */
 SxWidget *sys_name_new(SxWindow *win, const char *name);
@@ -226,7 +227,7 @@ SxWidget *sys_name_new(SxWindow *win, const char *name);
 struct AiTested;
 void aicheck_tint(SxWidget *list, int row, int level);      /* aicheck_line's: 1 the accent, 2 danger, 0 none */
 void form_ai_server(SysForm *f, const char *program, const struct AiTested *tested);
-void form_indent(SysForm *f, int icon_px);          /* rows beside a block's icon, not under it */
+void form_indent(SysForm *f, double icon);          /* rows beside a block's icon, not under it */
 void sys_dialog_ready(SysDialog *d);                /* built: lay it out and show it */
 void sys_dialog_status(SysDialog *d, const char *text);
 void sys_dialog_raise(SysDialog *d);                /* already open: to the front */

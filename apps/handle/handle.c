@@ -34,7 +34,7 @@ static Atom atom(const char *name)
 
 static int size(void)
 {
-    return sx_px(H.a, 52);              /* a fingertip, with room around it */
+    return sx_pt_fixed(H.a, 39);              /* a fingertip, with room around it */
 }
 
 /* the on-screen keyboard's top edge while it shows (slynxkbd says so), else the screen's bottom */
@@ -59,7 +59,7 @@ static int bottom(void)
 static void place(void)
 {
     int sw = DisplayWidth(H.a->dpy, H.a->screen), sh = bottom(), s = size();
-    int gap = sx_px(H.a, 12);
+    int gap = sx_pt_fixed(H.a, 9);
     const char *corner = sx_setting_get("touch", "handle");
     int left = corner && !strcmp(corner, "bottom-left");
     sx_window_move(H.win, left ? gap : sw - s - gap, sh - s - gap, s, s);
@@ -96,7 +96,7 @@ static void paint(SxWidget *w, SxCanvas *c)
     SxApp *a = w->win->app;
     double r = w->w / 2.0;
     sx_circle(c, &a->theme.border, w->x + r, w->y + r, r);
-    sx_circle(c, w->pressed ? &a->theme.accent : &a->theme.surface, w->x + r, w->y + r, r - sx_px(a, 2));
+    sx_circle(c, w->pressed ? &a->theme.accent : &a->theme.surface, w->x + r, w->y + r, r - sx_pt(a, 1.5));
     if (H.icon) {
         int is = w->w * 5 / 8;
         sx_image_draw(c, H.icon, w->x + (w->w - is) / 2, w->y + (w->h - is) / 2, is, is);
@@ -214,7 +214,7 @@ int main(void)
     Atom me = atom("_SLYNX_HANDLE");
     if (XGetSelectionOwner(H.a->dpy, me) != None)
         return 0;                       /* one is there already */
-    int s = size();
+    double s = sx_to_pt(H.a, size());
     H.win = sx_window_new(H.a, "slynxhandle", s, s, s, s, win_paint, layout, NULL);
     XSetSelectionOwner(H.a->dpy, me, H.win->win, CurrentTime);
     Atom dock = atom("_NET_WM_WINDOW_TYPE_DOCK");

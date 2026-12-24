@@ -867,7 +867,7 @@ static void refresh_picture(void)
 
 static void fit(SxWidget *w)
 {
-    double pad = sx_px(A, 24);
+    double pad = sx_pt(A, 18);
     double k = fmin((w->w - 2 * pad) / VB[2], (w->h - 2 * pad) / VB[3]);
     if (k < 1)
         k = 1;
@@ -960,7 +960,7 @@ static void canvas_paint(SxWidget *w, SxCanvas *c)
                     px = x, py = y;
                 }
                 if (handles_shown(u, k)) {
-                    double r = sx_px(A, 4);
+                    double r = sx_pt(A, 3);
                     sx_line(c, &t->accent, scr_x(p->x), scr_y(p->y), scr_x(n->c1x), scr_y(n->c1y), 1);
                     sx_line(c, &t->accent, scr_x(n->x), scr_y(n->y), scr_x(n->c2x), scr_y(n->c2y), 1);
                     sx_circle(c, &t->accent, scr_x(n->c1x), scr_y(n->c1y), r);
@@ -968,7 +968,7 @@ static void canvas_paint(SxWidget *w, SxCanvas *c)
                 }
             }
         }
-    int s = sx_px(A, 7);
+    int s = sx_pt(A, 5.25);
     for (int i = 0; i < NSH; i++)
         for (int j = 0; j < SH[i].ns; j++)
             for (int k = 0; k < SH[i].s[j].nn; k++) {
@@ -987,7 +987,7 @@ static void canvas_paint(SxWidget *w, SxCanvas *c)
 /* the point at x, y (screen): 1 found */
 static int point_at(double x, double y, int *si, int *ui, int *ki)
 {
-    double best = sx_px(A, 9);
+    double best = sx_pt(A, 6.75);
     int found = 0;
     for (int i = 0; i < NSH; i++)
         for (int j = 0; j < SH[i].ns; j++)
@@ -1002,7 +1002,7 @@ static int point_at(double x, double y, int *si, int *ui, int *ki)
 
 static int handle_at(double x, double y, int *si, int *ui, int *ki, int *which)
 {
-    double best = sx_px(A, 8);
+    double best = sx_pt(A, 6);
     int found = 0;
     for (int i = 0; i < NSH; i++)
         for (int j = 0; j < SH[i].ns; j++)
@@ -1022,7 +1022,7 @@ static int handle_at(double x, double y, int *si, int *ui, int *ki, int *which)
 /* the line (or curve) at x, y (screen): its path, the point it goes into, how far along it */
 static int line_at(double x, double y, int *si, int *ui, int *ki, double *tt)
 {
-    double best = sx_px(A, 6);
+    double best = sx_pt(A, 4.5);
     int found = 0;
     for (int i = 0; i < NSH; i++)
         for (int j = 0; j < SH[i].ns; j++) {
@@ -1160,7 +1160,7 @@ static void canvas_drag(SxWidget *w, int x, int y)
 {
     double sx = w->x + x, sy = w->y + y;
     double dx = (sx - OX) / K + VB[0], dy = (sy - OY) / K + VB[1];
-    if (G.mode == 4 && hypot(sx - G.x0, sy - G.y0) > sx_px(A, 4))
+    if (G.mode == 4 && hypot(sx - G.x0, sy - G.y0) > sx_pt(A, 3))
         G.mode = 3;
     if (G.mode == 3) {
         G.x1 = sx, G.y1 = sy;
@@ -1855,7 +1855,7 @@ static void layout(SxWindow *w, void *data)
     (void) data;
     if (!CANVAS || !SAY || !FIELD || !D_WIDTH)   /* sx_window_new lays out before the widgets exist */
         return;
-    int pad = sx_px(A, 10), ch = sx_control_height(A), lh = sx_font_height(A->font_small) + sx_px(A, 10);
+    int pad = sx_pt(A, 7.5), ch = sx_control_height(A), lh = sx_font_height(A->font_small) + sx_pt(A, 7.5);
     int x = pad, y = pad, bw, bh;
     SxWidget *row[] = { B_NEW, B_OPEN, B_SAVE, B_SAVEAS, NULL, T_FILL, T_LINE, D_WIDTH };
     for (size_t i = 0; i < sizeof row / sizeof row[0]; i++) {
@@ -1873,7 +1873,7 @@ static void layout(SxWindow *w, void *data)
         top += ch + pad;
     }
     sx_widget_place(CANVAS, 0, top, w->w, w->h - lh - top);
-    sx_widget_place(SAY, pad, w->h - lh + sx_px(A, 4), w->w - 2 * pad, lh - sx_px(A, 6));
+    sx_widget_place(SAY, pad, w->h - lh + sx_pt(A, 3), w->w - 2 * pad, lh - sx_pt(A, 4.5));
 }
 
 static const SxClass CANVAS_CLASS = { .name = "svg canvas", .paint = canvas_paint, .press = canvas_press,
@@ -1890,7 +1890,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "slynxsvg: no X display\n");
         return 1;
     }
-    W = sx_window_new(A, "slynxsvg", sx_px(A, 960), sx_px(A, 800), sx_px(A, 520), sx_px(A, 360), NULL, layout, NULL);
+    W = sx_window_new(A, "slynxsvg", 720, 600, 390, 270, NULL, layout, NULL);
     B_NEW = sx_button_new(W, _("New"), SX_BUTTON_NORMAL);
     B_OPEN = sx_button_new(W, _("Open…"), SX_BUTTON_NORMAL);
     B_SAVE = sx_button_new(W, _("Save"), SX_BUTTON_ACCENT);

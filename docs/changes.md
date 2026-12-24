@@ -7,20 +7,48 @@ The downloads, with the full lists, are on the
 
 ### New
 
+- AIchatSX: a shared chat window for Claude Code, Antigravity (Gemini) & AIcoveSX personas, on one machine or several. Nobody takes part without your tick.
 - AIcoveSX: a persona with access to files looks at pictures in the allowed folders by itself, with a model with eyes. The chat shows what it looks at.
 - slynxnav: the whole menu in any order: programs, categories, slynxsys, Run… to Shut down, Show all, Nav settings… are one list in slynxsys → Programs → slynxnav (SCerovec). The menu's own rows can't be removed.
 - slynxnav: separators, right click → Add separator, also inside a category (random_guy).
+- slynxnav: slynx's own programs are in the menu from the start, in the category slynx. A new one, as AIchatSX now, goes there by itself; one taken out or moved stays that way.
+- Languages: English (UK) (`en_GB`) and English (US) (`en_US`); Auto picks `en_US` for `en_US` locales, and "Dates: In slynx's language" falls back to an installed locale for every language.
+- millerSX: Space or Insert marks & goes one down, + and - mark and unmark by name (*.jpg), * turns the marks round, as in Midnight Commander (SCerovec). A bar at the edge shows what is marked; the marks stay while moving in the column.
+- Do not disturb: a bell for slynxbar (off as it comes), a switch in slynxcontrol; for 1 hour, until the morning, or while a window is fullscreen. Critical notifications still show, the history keeps all.
+- slynxsys → System → Printers: lists CUPS printers, sets the default printer, sends a test page, manages the print queue & opens CUPS (`localhost:631`).
+- Two Christmas wallpapers in the colours of every theme: christmas.svg, the lynx in the snow, and bethlehem.svg, the three wise men on their way to the stable (slynxsys → Appearance → Desktop → Wallpaper). Merry Christmas!
 - Scale: 0.5×, 0.75×, for large monitors with few pixels per inch.
 
 ### Fixed
 
-- Everything was too large on monitors with fewer pixels per inch than a sharp laptop. Padding, spacing & the columns of slynxsys go by the monitor's DPI now: 12 & 8 px at 215 DPI, 6 & 4 px at 100. A theme's own numbers win.
+- slynxcal: no crash when an imported calendar's list can't be made (disk full, folder not writable).
+- Everything was too large on ordinary monitors: slynx was drawn for a sharp laptop and didn't know the monitor's DPI. The sizes are for 96 DPI now, and Scale on Auto goes by the monitor's DPI (125 is 1× on a laptop's panel): letters, icons, gaps, columns. A sharp panel gets larger letters than before; Scale 1× in slynxsys → Appearance → Screen keeps them small.
+- Scale on Auto: 1× on a monitor that reports centimetres as millimetres. Before, everything was up to 3× as large.
+- Scale for other programs (slynxsys → Appearance → Screen → Other programs): Off by default, or Same as slynx / 0.5× to 2× (Xft/DPI for GTK, Qt & browsers).
+- slynxsys, slynxmedia, AIcoveSX's Writing open at the size their pages need, at most 90 % of the monitor. No window opens larger than the monitor.
+- Every gap has a size of its own (rows, labels, buttons, controls, headings, page edge, columns), all from Padding & Spacing.
+- Every size is in pt & follows the normal font, in every program: gaps, ticks, switches, arrows, icons, fields, columns, title bars, windows. Drawn for 11 pt. Only borders, hairlines & corners are px; the on-screen keyboard & the touch handle go by the scale alone. slynxbar's Size, millerSX's columns & the gap between zones are set in pt.
+- slynxsys → Appearance → Language & locale: the time zone is picked from a list, no longer typed. Every dropdown with 20 items or more has a search field when open.
+- slynxvoice: the settings scroll when the window is too low for them. slynxsys → Power: the battery's health has a row of its own.
+- The lines of arrows, ×, the magnifier & the title bar's buttons are as thick as the icon is large, alike in every program. The gap between zones follows a new font or scale at once.
+- A changed terminal font shows at once in the preview in slynxsys, in slynxedit, millerSX's preview, AIcoveSX's log.
+- slynxsvg, slynxdisk, slynxcal & Send by Bluetooth no longer open too large at a scale over 1×.
+- Fonts in px grow with the scale, as those in pt; slynxsys → Appearance → Fonts → px without the scale for bitmap fonts. The small font always follows the normal one.
+- slynxsys: choices that belong together (pt, px) stay on one line; the font sample has a box of its own.
 - slynxbar: the clock's digits stand still in a font whose digits aren't equally wide (SCerovec).
+- slynxbar's clock: seconds are a tick of their own, with the time alone or with the date (emidevices, random_guy).
+- slynxbar: a workspace with windows is bright, with a line under its number (random_guy).
+- slynxsys → System → Power: dimming is hidden without a backlight, where nothing could be dimmed. Dim to is beside the brightness, "More" is Power button & sleep (random_guy).
+- The date in slynxbar & slynxcontrol follows the locale for dates: its language, day or month first. Before, always English, day first (emidevices, random_guy).
 - slynxsys by keyboard: ↑ ↓ no longer stop after one step in the second column, → goes into it, ← back; areas with one have a ›. ↑ ↓ scroll a page, in every slynx program (emidevices).
 - slynxedit by keyboard: ↑ ↓ move in the folder, Enter opens. Before, every step opened a file (emidevices).
 - AIcoveSX: a picture in the chat no longer counts as hundreds of thousands of tokens when a tool (web search, files) is used in the same answer; the persona stopped using its tools too early.
 - slynxsys → Programs → slynxnav: "Your menu" gets taller when a category opens, instead of scrolling in a small box.
 - Search fields: the magnifier no longer covers the text at a scale under 1×.
+- millerSX: with one file marked and another one current, Delete & Rename took the current one.
+- slynxsys → AI → Chat, a model's settings: other options are no longer cut when saved, up to 4094 characters. Longer ones stay in the file as they are, with a message.
+- slynxsys, VPN settings: very long ones are no longer cut when saved.
+- Checks for full buffers, missing memory & a missing /dev/null in slynx-wm, slynxsys, millerSX, AIcoveSX, slynx-roothelper.
 
 ### Tested with
 

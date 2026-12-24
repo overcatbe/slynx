@@ -23,7 +23,7 @@ typedef struct {
 
 static int title_pad(SxApp *a)
 {
-    return sx_px(a, 10);
+    return sx_pt(a, 7.5);
 }
 
 /* title i's x and width inside the bar */
@@ -65,7 +65,7 @@ static void paint(SxWidget *w, SxCanvas *c)
         if (i == hot) {
             XftColor hl;
             sx_color_mix(a, &t->bg, &t->fg, m->open == i ? t->pressed : t->hover, &hl);
-            sx_rrect(c, &hl, w->x + tx, w->y, tw, w->h, sx_px(a, t->radius));
+            sx_rrect(c, &hl, w->x + tx, w->y, tw, w->h, sx_line_px(a, t->radius));
         }
         sx_text(c, a->font, &t->fg, w->x + tx + title_pad(a), w->y + (w->h - sx_font_height(a->font)) / 2,
                 sx_tr(m->title[i]));

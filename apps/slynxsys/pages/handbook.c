@@ -240,7 +240,7 @@ static int words_lines(SxApp *a, Words *t, int x0, int y0, int width, SxCanvas *
                 const XftColor *col = k >= 0 ? &a->theme.accent : t->face == FACE_DIM ? &a->theme.dim : &a->theme.fg;
                 sx_text_n(c, f, col, x, y, q, (int) (r - q));
                 if (k >= 0) {
-                    sx_fill(c, col, x, y + lh - sx_px(a, 2), pw, k == t->hot ? sx_px(a, 2) : 1);
+                    sx_fill(c, col, x, y + lh - sx_pt(a, 1.5), pw, k == t->hot ? sx_pt(a, 1.5) : 1);
                     if (t->n_hits < HITS_MAX)
                         t->hit[t->n_hits++] = (Hit) { x, y, pw, lh, k };
                 }
@@ -365,7 +365,7 @@ typedef struct {
 static void table_columns(Table *t, int width, int x[3], int w[3])
 {
     SxApp *a = t->base.win->app;
-    int gap = sx_px(a, 18), nat[3] = { 0 };
+    int gap = sx_pt(a, 13.5), nat[3] = { 0 };
     for (int i = 0; i < t->rows * t->cols; i++) {
         int n = words_width(a, &t->cell[i]);
         nat[i % t->cols] = n > nat[i % t->cols] ? n : nat[i % t->cols];
@@ -381,7 +381,7 @@ static int table_rows(Table *t, int width, SxCanvas *c)
 {
     SxWidget *wd = &t->base;
     SxApp *a = wd->win->app;
-    int x[3], w[3], pad = sx_px(a, 4), y = 0;
+    int x[3], w[3], pad = sx_pt(a, 3), y = 0;
     table_columns(t, width, x, w);
     for (int r = 0; r < t->rows; r++) {
         int tall = 0;
@@ -413,7 +413,7 @@ static int table_height(SxWidget *w, int width)
 
 static void table_size(SxWidget *w, int *width, int *height)
 {
-    *width = sx_px(w->win->app, 400);
+    *width = sx_pt(w->win->app, 300);
     *height = table_rows((Table *) w, w->w > 0 ? w->w : 100000, NULL);
 }
 
@@ -510,9 +510,9 @@ static int chips_layout(SxWidget *w, int width, int *bx, int *by, int *bw)
 {
     Chips *r = (Chips *) w;
     SxApp *a = w->win->app;
-    int gap = sx_px(a, 6), h = sx_font_height(a->font) + sx_px(a, 10), x = 0, y = 0;
+    int gap = sx_pt(a, 4.5), h = sx_font_height(a->font) + sx_pt(a, 7.5), x = 0, y = 0;
     for (int i = 0; i < r->n; i++) {
-        int cw = sx_text_width(a, a->font, r->name[i]) + 2 * sx_px(a, 10);
+        int cw = sx_text_width(a, a->font, r->name[i]) + 2 * sx_pt(a, 7.5);
         if (x > 0 && x + cw > width)
             x = 0, y += h + gap;
         if (bx)
@@ -527,14 +527,14 @@ static void chips_paint(SxWidget *w, SxCanvas *c)
     Chips *r = (Chips *) w;
     SxApp *a = w->win->app;
     SxTheme *t = &a->theme;
-    int bx[SECTIONS_MAX], by[SECTIONS_MAX], bw[SECTIONS_MAX], h = sx_font_height(a->font) + sx_px(a, 10);
+    int bx[SECTIONS_MAX], by[SECTIONS_MAX], bw[SECTIONS_MAX], h = sx_font_height(a->font) + sx_pt(a, 7.5);
     chips_layout(w, w->w, bx, by, bw);
     for (int i = 0; i < r->n; i++) {
         int on = i == r->hot && w->hover;
         XftColor back;
         sx_color_mix(a, &t->bg, &t->fg, on ? 2 * t->hover : t->hover, &back);
-        sx_rrect(c, &back, w->x + bx[i], w->y + by[i], bw[i], h, sx_px(a, t->radius));
-        sx_text(c, a->font, on ? &t->accent : &t->fg, w->x + bx[i] + sx_px(a, 10), w->y + by[i] + sx_px(a, 5), r->name[i]);
+        sx_rrect(c, &back, w->x + bx[i], w->y + by[i], bw[i], h, sx_line_px(a, t->radius));
+        sx_text(c, a->font, on ? &t->accent : &t->fg, w->x + bx[i] + sx_pt(a, 7.5), w->y + by[i] + sx_pt(a, 3.75), r->name[i]);
     }
 }
 
@@ -545,14 +545,14 @@ static int chips_height(SxWidget *w, int width)
 
 static void chips_size(SxWidget *w, int *width, int *height)
 {
-    *width = sx_px(w->win->app, 300);
+    *width = sx_pt(w->win->app, 225);
     *height = chips_layout(w, w->w > 0 ? w->w : 100000, NULL, NULL, NULL);
 }
 
 static int chip_at(SxWidget *w, int x, int y)
 {
     Chips *r = (Chips *) w;
-    int bx[SECTIONS_MAX], by[SECTIONS_MAX], bw[SECTIONS_MAX], h = sx_font_height(w->win->app->font) + sx_px(w->win->app, 10);
+    int bx[SECTIONS_MAX], by[SECTIONS_MAX], bw[SECTIONS_MAX], h = sx_font_height(w->win->app->font) + sx_pt(w->win->app, 7.5);
     chips_layout(w, w->w, bx, by, bw);
     for (int i = 0; i < r->n; i++)
         if (x >= bx[i] && x < bx[i] + bw[i] && y >= by[i] && y < by[i] + h)
@@ -573,7 +573,7 @@ static void scroll_to(SxWidget *to)
 {
     if (!to || !to->scroll)
         return;
-    sx_scroll_to(to->scroll, to->cy - 2 * sx_px(to->win->app, to->win->app->theme.padding));
+    sx_scroll_to(to->scroll, to->cy - 2 * sx_space(to->win->app, SX_TO_LABEL));
     sx_window_redraw(to->win);
 }
 
@@ -614,13 +614,13 @@ typedef struct {
 } Programs;
 
 #define PROGRAMS_ROW 6                  /* side by side, at most */
-#define PROGRAMS_ICON 56
+#define PROGRAMS_ICON 42
 static int programs_cell(SxApp *a, int width, int *cw, int *ch)     /* how many side by side */
 {
-    int k = width / sx_px(a, 140);
+    int k = width / sx_pt(a, 105);
     k = k < 1 ? 1 : k > PROGRAMS_ROW ? PROGRAMS_ROW : k;
     *cw = width / k;
-    *ch = sx_px(a, PROGRAMS_ICON) + sx_font_height(a->font) + 3 * sx_px(a, 14);
+    *ch = sx_pt(a, PROGRAMS_ICON) + sx_font_height(a->font) + 3 * sx_pt(a, 10.5);
     return k;
 }
 
@@ -630,12 +630,12 @@ static void programs_paint(SxWidget *w, SxCanvas *c)
     SxApp *a = w->win->app;
     SxTheme *t = &a->theme;
     XftFont *font = a->font;
-    int cw, ch, k = programs_cell(a, w->w, &cw, &ch), px = sx_px(a, PROGRAMS_ICON), pad = sx_px(a, 14);
+    int cw, ch, k = programs_cell(a, w->w, &cw, &ch), px = sx_pt(a, PROGRAMS_ICON), pad = sx_pt(a, 10.5);
     for (int i = 0; i < g->n; i++) {
         int x = w->x + i % k * cw, y = w->y + i / k * ch;
         const char *name = g->p[i]->name;
         if (i == g->hot && w->hover)
-            sx_rrect(c, &t->surface, x, y, cw, ch, sx_px(a, t->radius));
+            sx_rrect(c, &t->surface, x, y, cw, ch, sx_line_px(a, t->radius));
         if (!g->im[i])
             g->im[i] = sx_icon_load_ours(a, name, px);
         if (!g->im[i]) {                /* no icon of its own: its letter */
@@ -659,7 +659,7 @@ static int programs_height(SxWidget *w, int width)
 
 static void programs_size(SxWidget *w, int *width, int *height)
 {
-    *width = sx_px(w->win->app, 400);
+    *width = sx_pt(w->win->app, 300);
     *height = programs_height(w, w->w > 0 ? w->w : *width);
 }
 
@@ -834,7 +834,7 @@ static void build_page(SysForm *f, const HbPage *pg)
     else if (!strncmp(pg->id, "slynxsys-", 9))
         snprintf(icon, sizeof icon, "%.50s", pg->id);
     if (*icon) {
-        form_title(f, sys_icon_new(win, icon, 96), title, 2);
+        form_title(f, sys_icon_new(win, icon, 72), title, 2);
     } else {
         form_wide(f, title[0]);
         form_wide(f, title[1]);
@@ -1082,7 +1082,7 @@ static void build_first(SysForm *f)
     form_wide(f, S.none);
     S.list = sx_list_new(win, NULL, 0, -1);
     sx_widget_on_change(S.list, on_found, NULL);
-    form_fill_down(f, S.list, 240);
+    form_fill_down(f, S.list, 180);
     form_group(f, 0);
     search();
 }

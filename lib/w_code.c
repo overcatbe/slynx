@@ -79,6 +79,7 @@ typedef struct {
     int show_ws;                    /* spaces as ·, tabs as → (quiet) */
     int wrap;                       /* long lines go on in the next row (no sideways scrolling) */
     int top_row;                    /* wrapping: the view starts this many rows down into line top */
+    unsigned fonts_seen;            /* the fonts_serial its font was opened at */
     int zoom;                       /* points more (or less) than the theme's font-mono */
     SxCodeMark *marks;              /* sx_code_marks: ranges shown otherwise, moved with every edit */
     int readonly;                   /* sx_code_readonly: looked at, selected, copied; not changed */
@@ -1019,7 +1020,7 @@ static void colour_of(SxApp *a, const SxTheme *t, const XftColor *kc, int kind, 
 /* ---- the scroll bar: only when there's more than fits ---- */
 static int sb_width(SxWidget *w)
 {
-    return sx_px(w->win->app, 10);
+    return sx_pt(w->win->app, 7.5);
 }
 
 static int sb_shown(Code *c)
@@ -1031,7 +1032,7 @@ static int sb_shown(Code *c)
 static void sb_thumb(Code *c, int *ty, int *th)
 {
     SxWidget *w = &c->base;
-    int h = w->h, r = rows(c), least = sx_px(w->win->app, 28), n = all_rows(c);
+    int h = w->h, r = rows(c), least = sx_pt(w->win->app, 21), n = all_rows(c);
     *th = n > 0 ? (int) ((long) h * r / n) : h;
     if (*th < least)
         *th = least;
@@ -1070,8 +1071,12 @@ static int rcol(const int *st, int n, int col, int want_row)
     return want_row ? row : x;
 }
 
+static void open_font(Code *c, int points);
+
 static void paint(SxWidget *w, SxCanvas *cv)
 {
+    if (((Code *) w)->fonts_seen != w->win->app->fonts_serial)
+        open_font((Code *) w, ((Code *) w)->zoom);    /* the fonts changed (slynxsys) */
     Code *c = (Code *) w;
     SxApp *a = w->win->app;
     SxTheme tt;
@@ -1184,7 +1189,7 @@ static void paint(SxWidget *w, SxCanvas *cv)
                 kinds[k] = (unsigned char) (MK_BASE + m->kind + (i == c->cur_mark ? 8 : 0));
         }
         if (marked) {
-            int bw2 = sx_px(a, 3) > 2 ? sx_px(a, 3) : 2, fy = y < w->y ? w->y : y;
+            int bw2 = sx_pt(a, 2.25) > 2 ? sx_pt(a, 2.25) : 2, fy = y < w->y ? w->y : y;
             int more = lined == 2 ? c->cw / 2 - 1 : 0;      /* towards the text: the numbers stay whole */
             if (lined)
                 bw2 += bw2 / 3;
@@ -1231,11 +1236,11 @@ static void paint(SxWidget *w, SxCanvas *cv)
                     colour_of(a, t, term ? kc : NULL, kind, &col_k);
                 sx_text_draw(cv, c->font, &col_k, px, RY(col) + base0, c->line[l] + b, e - b);
                 if (mk == SX_MARK_OLD) {        /* old: a thin line through it */
-                    int sw = sx_px(a, 1) > 0 ? sx_px(a, 1) : 1;
+                    int sw = sx_pt(a, 0.75) > 0 ? sx_pt(a, 0.75) : 1;
                     sx_fill(cv, now ? &t->accent : &t->dim, px, RY(col) + c->lh / 2, cols * c->cw, sw);
                 }
                 if (mk == SX_MARK_NOTE) {       /* a note: a dotted line under it */
-                    int sw = sx_px(a, 2) > 0 ? sx_px(a, 2) : 1;
+                    int sw = sx_pt(a, 1.5) > 0 ? sx_pt(a, 1.5) : 1;
                     for (int dx = 0; dx < cols * c->cw; dx += 3 * sw)
                         sx_fill(cv, now ? &t->accent : &t->focus, px + dx, RY(col) + c->lh - sw - 1, sw * 2, sw);
                 }
@@ -1277,7 +1282,7 @@ static void paint(SxWidget *w, SxCanvas *cv)
         /* the cursor */
         if (l == c->cl && w->focus) {
             int k = column(c, l, c->cc);
-            sx_fill(cv, &t->accent, RX(k), RY(k) + 1, sx_px(a, 2), c->lh - 2);
+            sx_fill(cv, &t->accent, RX(k), RY(k) + 1, sx_pt(a, 1.5), c->lh - 2);
         }
         sx_canvas_unclip(cv);
     }
@@ -1290,7 +1295,7 @@ static void paint(SxWidget *w, SxCanvas *cv)
         sx_color_mix(a, &t->sidebar, &t->fg, 4, &track);
         sx_color_mix(a, &t->sidebar, &t->fg, c->sb_drag ? 45 : 25, &thumb);
         sx_fill(cv, &track, w->x + w->w - bw, w->y, bw, w->h);
-        sx_rrect(cv, &thumb, w->x + w->w - bw + sx_px(a, 2), w->y + ty, bw - sx_px(a, 4), th, sx_px(a, 3));
+        sx_rrect(cv, &thumb, w->x + w->w - bw + sx_pt(a, 1.5), w->y + ty, bw - sx_pt(a, 3), th, sx_pt(a, 2.25));
     }
 }
 
@@ -2212,13 +2217,14 @@ SxWidget *sx_code_new(SxWindow *win)
     c->base.focusable = 1;
     SxApp *a = win->app;
     const char *mono = sx_theme_get("font-mono");
+    c->fonts_seen = a->fonts_serial;
     c->font = sx_font_open(a, mono && *mono ? mono : "monospace:size=11");
     if (!c->font)
         c->font = a->font;
     c->cw = sx_text_measure(a, c->font, "M", 1);
     if (c->cw < 1)
         c->cw = 8;
-    c->lh = c->font->height + sx_px(a, 2);
+    c->lh = c->font->height + sx_pt(a, 1.5);
     c->tab = 4;
     c->spaces = 1;
     reserve(c, 1);
@@ -2517,36 +2523,48 @@ void sx_code_show_space(SxWidget *w, int on)
     sx_widget_redraw(w);
 }
 
-/* bigger or smaller than the theme's font-mono, in points (Ctrl+plus / minus in slynxedit) */
-void sx_code_zoom(SxWidget *w, int points)
+/* the theme's font-mono and the zoom, opened at the size it is now */
+static void open_font(Code *c, int points)
 {
-    Code *c = (Code *) w;
-    SxApp *a = w->win->app;
+    SxApp *a = c->base.win->app;
+    c->fonts_seen = a->fonts_serial;
     const char *mono = sx_theme_get("font-mono");
     char spec[300];
     snprintf(spec, sizeof spec, "%s", mono && *mono ? mono : "monospace:size=11");
-    double size = 11;
-    char *sz = strstr(spec, ":size=");
-    if (sz) {
-        size = atof(sz + 6);
-        char *end = strchr(sz + 1, ':');
-        memmove(sz, end ? end : sz + strlen(sz), strlen(end ? end : sz + strlen(sz)) + 1);
+    c->zoom = 0;
+    if (points) {                       /* none: as the theme says it, pt or px */
+        double size = 11;
+        char *sz = strstr(spec, ":size=");
+        if (sz) {
+            size = atof(sz + 6);
+            char *end = strchr(sz + 1, ':');
+            memmove(sz, end ? end : sz + strlen(sz), strlen(end ? end : sz + strlen(sz)) + 1);
+        }
+        double want = size + points;
+        if (want < 6)
+            want = 6;
+        if (want > 48)
+            want = 48;
+        c->zoom = (int) (want - size);
+        snprintf(spec + strlen(spec), sizeof spec - strlen(spec), ":size=%g", want);
     }
-    double want = size + points;
-    if (want < 6)
-        want = 6;
-    if (want > 48)
-        want = 48;
-    c->zoom = (int) (want - size);
-    snprintf(spec + strlen(spec), sizeof spec - strlen(spec), ":size=%g", want);
     XftFont *f = sx_font_open(a, spec);
     if (!f)
         return;
+    if (c->font && c->font != a->font)
+        XftFontClose(a->dpy, c->font);
     c->font = f;
     c->cw = sx_text_measure(a, c->font, "M", 1);
     if (c->cw < 1)
         c->cw = 8;
-    c->lh = c->font->height + sx_px(a, 2);
+    c->lh = c->font->height + sx_pt(a, 1.5);
+}
+
+/* bigger or smaller than the theme's font-mono, in points (Ctrl+plus / minus in slynxedit) */
+void sx_code_zoom(SxWidget *w, int points)
+{
+    Code *c = (Code *) w;
+    open_font(c, points);
     follow(c);
     sx_widget_redraw(w);
 }

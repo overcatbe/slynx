@@ -5509,11 +5509,61 @@ msgstr "σε χρήση από %s"
 msgid "Microphone"
 msgstr "Μικρόφωνο"
 
+#: apps/bar/bar.c
+msgid "Do not disturb"
+msgstr "Μην ενοχλείτε"
+
+#: apps/bar/bar.c
+msgid "Notifications · click: do not disturb · right click: for a time"
+msgstr "Ειδοποιήσεις · κλικ: μην ενοχλείτε · δεξί κλικ: για ορισμένο χρόνο"
+
+#: apps/bar/bar.c
+#, c-format
+msgid " until %s"
+msgstr " έως %s"
+
+#: apps/bar/bar.c
+#, c-format
+msgid "Do not disturb%s · missed: %ld · click: notifications again"
+msgstr "Μην ενοχλείτε%s · χαμένες: %ld · κλικ: ξανά ειδοποιήσεις"
+
+#: apps/bar/bar.c
+msgid "Notifications again"
+msgstr "Ξανά ειδοποιήσεις"
+
+#: apps/bar/bar.c
+msgid "For 1 hour"
+msgstr "Για 1 ώρα"
+
+#: apps/bar/bar.c
+msgid "Until 7:00"
+msgstr "Έως τις 7:00"
+
+#: apps/bar/bar.c
+msgid "Until tomorrow, 7:00"
+msgstr "Έως αύριο, 7:00"
+
+#: apps/bar/bar.c
+msgid "Until I switch it off"
+msgstr "Μέχρι να το απενεργοποιήσω"
+
+#: apps/bar/bar.c
+msgid "Also while a window is fullscreen"
+msgstr "Και όσο ένα παράθυρο είναι σε πλήρη οθόνη"
+
 #: apps/bar/bar.c:1817 apps/bar/bar.c:1829 apps/slynxsys/pages/sound.c:274
 #: apps/slynxsys/pages/sound.c:286 apps/slynxsys/pages/sound.c:296
 #: apps/slynxsys/pages/sound.c:311
 msgid "Mute"
 msgstr "Σίγαση"
+
+#: apps/aichat/main.c
+msgid "Muted"
+msgstr "Σε σίγαση"
+
+#: apps/aichat/main.c
+msgid "Unmute"
+msgstr "Κατάργηση σίγασης"
 
 #: apps/bar/bar.c:1819
 msgid "Sound settings …"
@@ -12764,8 +12814,8 @@ msgid "Subpixel order"
 msgstr "Σειρά υποεικονοστοιχείων"
 
 #: apps/slynxsys/pages/appearance.c:2582
-msgid "pt scales, px stays exact (bitmap fonts)"
-msgstr "τα pt κλιμακώνονται, τα px μένουν ακριβή (γραμματοσειρές bitmap)"
+msgid "px without the scale (bitmap fonts)"
+msgstr "px χωρίς κλίμακα (γραμματοσειρές bitmap)"
 
 #: apps/slynxsys/pages/appearance.c:2597
 msgid "Touch screen"
@@ -13385,6 +13435,22 @@ msgstr "Πιθανές τιμές"
 #: apps/slynxsys/pages/handbook.c:870 apps/slynxsys/pages/input.c:550
 msgid "Default"
 msgstr "Προεπιλογή"
+
+#: apps/files/main.c
+msgid "Mark by name"
+msgstr "Σήμανση κατά όνομα"
+
+#: apps/files/main.c
+msgid "Unmark by name"
+msgstr "Αφαίρεση σήμανσης κατά όνομα"
+
+#: apps/files/main.c
+msgid "Which ones? * stands for anything."
+msgstr "Ποια; Το * σημαίνει οτιδήποτε."
+
+#: apps/files/main.c
+msgid "Files and folders"
+msgstr "Αρχεία και φάκελοι"
 
 #: apps/slynxsys/pages/handbook.c:1020 apps/slynxsys/pages/models.c:946
 #, c-format
@@ -15860,8 +15926,8 @@ msgstr "με μπαταρία"
 
 #: apps/slynxsys/pages/power.c:152
 #, c-format
-msgid "%.1f of %.1f Wh  ·  health %d %% (of %.0f Wh new)"
-msgstr "%.1f από %.1f Wh  ·  υγεία %d %% (από %.0f Wh καινούργια)"
+msgid "%d %% (of %.0f Wh new)"
+msgstr "%d %% (από %.0f Wh καινούργια)"
 
 #: apps/slynxsys/pages/power.c:155
 #, c-format
@@ -16008,8 +16074,16 @@ msgid "Closing the lid"
 msgstr "Κλείσιμο του καπακιού"
 
 #: apps/slynxsys/pages/power.c:434
-msgid "Dimmed to"
+msgid "Dim to"
 msgstr "Χαμήλωμα στο"
+
+#: apps/slynxsys/pages/power.c
+msgid "Power button & sleep"
+msgstr "Κουμπί λειτουργίας & αναστολή"
+
+#: apps/slynxsys/pages/programs.c
+msgid "Drag to move, also to the other side."
+msgstr "Σύρετε για μετακίνηση, και στην άλλη πλευρά."
 
 #: apps/slynxsys/pages/power.c:435
 msgid "ask what to do"
@@ -16273,8 +16347,8 @@ msgid "Preview at least"
 msgstr "Προεπισκόπηση τουλάχιστον"
 
 #: apps/slynxsys/pages/programs.c:548
-msgid "px wide"
-msgstr "px πλάτος"
+msgid "pt wide"
+msgstr "pt πλάτος"
 
 #: apps/slynxsys/pages/programs.c:550
 msgid "Unleash"
@@ -16815,8 +16889,8 @@ msgid "Date and time (Fri 27 Nov  14:05)"
 msgstr "Ημερομηνία και ώρα (Παρ 27 Νοε  14:05)"
 
 #: apps/slynxsys/pages/programs.c:1286
-msgid "With seconds (14:05:09)"
-msgstr "Με δευτερόλεπτα (14:05:09)"
+msgid "Seconds"
+msgstr "Δευτερόλεπτα"
 
 #: apps/slynxsys/pages/programs.c:1289
 msgid "12 hours"
@@ -17378,8 +17452,8 @@ msgid "Scale"
 msgstr "Κλίμακα"
 
 #: apps/slynxsys/pages/screen.c:820
-msgid "Auto takes the screen's Xft.dpi (96 = 1×)."
-msgstr "Το Αυτόματο παίρνει το Xft.dpi της οθόνης (96 = 1×)."
+msgid "Auto: by the monitor's DPI (96 = 1×)."
+msgstr "Αυτόματο: ανάλογα με τα DPI της οθόνης (96 = 1×)."
 
 #: apps/slynxsys/pages/screen.c:828
 msgid "Left warmer, right neutral. Also as a widget for slynxbar."
@@ -18189,10 +18263,6 @@ msgstr "Αποθηκεύτηκε: κάθε slynxterm το παίρνει τώρ�
 msgid "Now %s there, UTC%s"
 msgstr "Εκεί η ώρα είναι %s, UTC%s"
 
-#: apps/slynxsys/pages/timezone.c:119 apps/slynxsys/pages/timezone.c:171
-msgid "There is no such time zone."
-msgstr "Δεν υπάρχει τέτοια ζώνη ώρας."
-
 #: apps/slynxsys/pages/timezone.c:154
 msgid "Time zone set"
 msgstr "Η ζώνη ώρας ορίστηκε"
@@ -18204,10 +18274,6 @@ msgstr "Η ζώνη ώρας δεν ορίστηκε"
 #: apps/slynxsys/pages/timezone.c:207
 msgid "Time zone"
 msgstr "Ζώνη ώρας"
-
-#: apps/slynxsys/pages/timezone.c:208
-msgid "a time zone"
-msgstr "μια ζώνη ώρας"
 
 #: apps/slynxsys/pages/timezone.c:212
 msgid "Zone"
@@ -23213,3 +23279,272 @@ msgstr "Τα μηνύματα από αυτή την επαφή δείχνουν
 
 #~ msgid "auto: meld, kdiff3, kompare, diffuse, else slynxedit"
 #~ msgstr "auto: meld, kdiff3, kompare, diffuse, αλλιώς slynxedit"
+
+#: apps/slynxsys/pages/power.c
+msgid "Health"
+msgstr "Υγεία"
+
+#: apps/slynxsys/pages/screen.c
+msgid "Other programs"
+msgstr "Άλλα προγράμματα"
+
+#: apps/slynxsys/pages/screen.c
+msgid "Same as slynx"
+msgstr "Όπως το slynx"
+
+#: apps/slynxsys/pages/screen.c
+msgid "Xft/DPI for GTK, Qt & browsers. Off sends none."
+msgstr "Xft/DPI για GTK, Qt & περιηγητές. Το Κλειστό δεν στέλνει."
+
+#: apps/aichat/main.c
+msgid "Paused after %d lines"
+msgstr "Σε παύση μετά από %d γραμμές"
+
+#: apps/aichat/main.c
+msgid "No sessions"
+msgstr "Καμία συνεδρία"
+
+#: apps/aichat/main.c
+msgid "%d of %d session in"
+msgstr "%d από %d συνεδρία μέσα"
+
+#: apps/aichat/main.c
+msgid "%d of %d sessions in"
+msgstr "%d από %d συνεδρίες μέσα"
+
+#: apps/aichat/main.c
+msgid "Order %s…"
+msgstr "Εντολή σε %s…"
+
+#: apps/aichat/main.c
+msgid "Too many pictures queued."
+msgstr "Πάρα πολλές εικόνες στην ουρά."
+
+#: apps/aichat/main.c
+msgid "Paused after %d lines without you."
+msgstr "Σε παύση μετά από %d γραμμές χωρίς εσένα."
+
+#: apps/aichat/main.c
+msgid "Session is not active in AIchatSX."
+msgstr "Η συνεδρία δεν είναι ενεργή στο AIchatSX."
+
+#: apps/aichat/main.c
+msgid "Order for %s"
+msgstr "Εντολή για %s"
+
+#: apps/aichat/main.c
+msgid "Private (target only)"
+msgstr "Ιδιωτικό (μόνο στόχος)"
+
+#: apps/aichat/main.c
+msgid "Send order"
+msgstr "Αποστολή εντολής"
+
+#: apps/aichat/main.c
+msgid "Show hidden"
+msgstr "Εμφάνιση κρυφών"
+
+#: apps/aichat/main.c
+msgid "No messages"
+msgstr "Κανένα μήνυμα"
+
+#: apps/aichat/paint.c
+msgid "Could not fetch the picture from the other machine."
+msgstr "Δεν ήταν δυνατή η λήψη της εικόνας από τον άλλο υπολογιστή."
+
+#: apps/aichat/paint.c
+msgid "Picture server returned an error."
+msgstr "Ο διακομιστής εικόνων επέστρεψε σφάλμα."
+
+#: apps/aichat/paint.c
+msgid "No picture server is running (start one in slynxsys → AI → Pictures)."
+msgstr "Δεν τρέχει διακομιστής εικόνων (ξεκίνησε έναν στο slynxsys → AI → Εικόνες)."
+
+#: apps/aichat/paint.c
+msgid "Could not prepare picture request."
+msgstr "Δεν ήταν δυνατή η προετοιμασία του αιτήματος εικόνας."
+
+#: apps/aichat/personas.c
+msgid "No chat model is running."
+msgstr "Δεν τρέχει μοντέλο συνομιλίας."
+
+#: apps/aichat/personas.c
+msgid "The chat model refused the request."
+msgstr "Το μοντέλο συνομιλίας απέρριψε το αίτημα."
+
+#: apps/aichat/personas.c
+msgid "No answer after 5 minutes."
+msgstr "Καμία απάντηση μετά από 5 λεπτά."
+
+#: apps/aichat/personas.c
+msgid "The chat model stopped mid-answer."
+msgstr "Το μοντέλο συνομιλίας σταμάτησε στη μέση της απάντησης."
+
+#: apps/aichat/personas.c
+msgid "The chat model cannot be reached."
+msgstr "Το μοντέλο συνομιλίας δεν είναι προσβάσιμο."
+
+#: apps/aichat/personas.c
+msgid "The chat model gave no answer."
+msgstr "Το μοντέλο συνομιλίας δεν έδωσε απάντηση."
+
+#: apps/aichat/personas.c
+msgid "persona.txt or curl is missing."
+msgstr "Λείπει το persona.txt ή το curl."
+
+#: apps/slynxsys/pages/aichat.c
+msgid "Room"
+msgstr "Δωμάτιο"
+
+#: apps/slynxsys/pages/aichat.c
+msgid "Display name"
+msgstr "Εμφανιζόμενο όνομα"
+
+#: apps/slynxsys/pages/aichat.c
+msgid "empty: your login name"
+msgstr "κενό: το όνομα χρήστη σου"
+
+#: apps/slynxsys/pages/aichat.c
+msgid "Auto-pause after"
+msgstr "Αυτόματη παύση μετά από"
+
+#: apps/slynxsys/pages/aichat.c
+msgid "lines"
+msgstr "γραμμές"
+
+#: apps/slynxsys/pages/aichat.c
+msgid "Pauses agent delivery after this many lines without your input."
+msgstr "Σταματά την παράδοση σε πράκτορες μετά από τόσες γραμμές χωρίς δική σου είσοδο."
+
+#: apps/slynxsys/pages/aichat.c
+msgid "Link other machines"
+msgstr "Σύνδεση άλλων μηχανημάτων"
+
+#: apps/slynxsys/pages/aichat.c
+msgid "Connects AIchatSX windows on machines listed under AI → Machines over SSH."
+msgstr "Συνδέει παράθυρα AIchatSX σε μηχανήματα υπό AI → Μηχανήματα μέσω SSH."
+
+#: apps/slynxsys/pages/aichat.c
+msgid "Excluded personas"
+msgstr "Εξαιρούμενες περσόνες"
+
+#: apps/slynxsys/pages/aichat.c
+msgid "folder names, comma-separated"
+msgstr "ονόματα φακέλων, χωρισμένα με κόμμα"
+
+#: apps/slynxsys/pages/aichat.c
+msgid "Model to start"
+msgstr "Μοντέλο προς εκκίνηση"
+
+#: apps/slynxsys/pages/aichat.c
+msgid "Started automatically when @name calls a persona and no chat model runs."
+msgstr "Ξεκινά αυτόματα όταν το @name καλεί μια περσόνα και δεν τρέχει μοντέλο."
+
+#: apps/slynxsys/pages/aichat.c
+msgid "Open AIchatSX"
+msgstr "Άνοιγμα AIchatSX"
+
+#: apps/slynxsys/pages/aichat.c
+msgid "AIchatSX"
+msgstr "AIchatSX"
+
+#: apps/slynxsys/pages/aichat.c
+msgid "Shared chat for Claude Code, Antigravity & AIcoveSX personas."
+msgstr "Κοινή συνομιλία για Claude Code, Antigravity & personas του AIcoveSX."
+
+#: apps/aichat/main.c
+msgid "AIchatSX paused"
+msgstr "AIchatSX σε παύση"
+
+#: apps/slynxsys/pages/printers.c
+msgid "Printing"
+msgstr "Εκτυπώνει"
+
+#: apps/slynxsys/pages/printers.c
+msgid "Disabled"
+msgstr "Απενεργοποιημένος"
+
+#: apps/slynxsys/pages/printers.c
+msgid "Unknown"
+msgstr "Άγνωστο"
+
+#: apps/slynxsys/pages/printers.c
+msgid "CUPS is not installed."
+msgstr "Το CUPS δεν είναι εγκατεστημένο."
+
+#: apps/slynxsys/pages/printers.c
+msgid "CUPS is not running."
+msgstr "Το CUPS δεν εκτελείται."
+
+#: apps/slynxsys/pages/printers.c
+msgid "No printers configured."
+msgstr "Δεν έχουν ρυθμιστεί εκτυπωτές."
+
+#: apps/slynxsys/pages/printers.c
+#, c-format
+msgid "Default: %s"
+msgstr "Προεπιλογή: %s"
+
+#: apps/slynxsys/pages/printers.c
+msgid "No default printer."
+msgstr "Κανένας προεπιλεγμένος εκτυπωτής."
+
+#: apps/slynxsys/pages/printers.c
+msgid "Could not reach CUPS."
+msgstr "Δεν ήταν δυνατή η επικοινωνία με το CUPS."
+
+#: apps/slynxsys/pages/printers.c
+msgid "Default printer set."
+msgstr "Ο προεπιλεγμένος εκτυπωτής ορίστηκε."
+
+#: apps/slynxsys/pages/printers.c
+msgid "Test page sent."
+msgstr "Η δοκιμαστική σελίδα στάλθηκε."
+
+#: apps/slynxsys/pages/printers.c
+msgid "Job cancelled."
+msgstr "Η εργασία ακυρώθηκε."
+
+#: apps/slynxsys/pages/printers.c
+msgid "All jobs cancelled."
+msgstr "Όλες οι εργασίες ακυρώθηκαν."
+
+#: apps/slynxsys/pages/printers.c
+msgid "Open CUPS"
+msgstr "Άνοιγμα CUPS"
+
+#: apps/slynxsys/pages/printers.c
+msgid "Printers"
+msgstr "Εκτυπωτές"
+
+#: apps/slynxsys/pages/printers.c
+msgid "Printer"
+msgstr "Εκτυπωτής"
+
+#: apps/slynxsys/pages/printers.c
+msgid "State"
+msgstr "Κατάσταση"
+
+#: apps/slynxsys/pages/printers.c
+msgid "Set as default"
+msgstr "Ορισμός ως προεπιλογή"
+
+#: apps/slynxsys/pages/printers.c
+msgid "Print test page"
+msgstr "Εκτύπωση δοκιμαστικής σελίδας"
+
+#: apps/slynxsys/pages/printers.c
+msgid "Print queue"
+msgstr "Ουρά εκτύπωσης"
+
+#: apps/slynxsys/pages/printers.c
+msgid "Job"
+msgstr "Εργασία"
+
+#: apps/slynxsys/pages/printers.c
+msgid "Cancel job"
+msgstr "Ακύρωση εργασίας"
+
+#: apps/slynxsys/pages/printers.c
+msgid "Installed printers, default printer and print queue (CUPS)."
+msgstr "Εγκατεστημένοι εκτυπωτές, προεπιλεγμένος εκτυπωτής και ουρά εκτύπωσης (CUPS)."

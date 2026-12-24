@@ -203,9 +203,9 @@ int llama_launchers_load(Launcher *l, int max)
         memset(x, 0, sizeof *x);
         const char *b = strrchr(g.gl_pathv[i], '/') + 1;
         snprintf(x->id, sizeof x->id, "%.*s", (int) (strlen(b) - 4), b);
-        char line[1400], k[32], v[1300];
+        char line[LLAMA_OPTIONS + 300], k[32], v[LLAMA_OPTIONS + 100];
         while (fgets(line, sizeof line, f)) {
-            if (sscanf(line, "%31[a-z_]: %1299[^\n]", k, v) != 2)
+            if (sscanf(line, "%31[a-z_]: %4195[^\n]", k, v) != 2)
                 continue;
             if (!strcmp(k, "name"))
                 snprintf(x->name, sizeof x->name, "%.127s", v);
@@ -220,7 +220,7 @@ int llama_launchers_load(Launcher *l, int max)
             else if (!strcmp(k, "gpu_layers"))
                 snprintf(x->layers, sizeof x->layers, "%.31s", v);
             else if (!strcmp(k, "options"))
-                snprintf(x->options, sizeof x->options, "%.1199s", v);
+                snprintf(x->options, sizeof x->options, "%.*s", LLAMA_OPTIONS - 1, v);
         }
         fclose(f);
         if (!*x->name)
@@ -349,16 +349,16 @@ static int fit_room_model(const char *model, const char *eyes, char *msg, int le
 
 /* ---- the command line ---- */
 typedef struct {
-    char *v[160];
+    char *v[LLAMA_OPTIONS / 2 + 100];   /* the options' words, and ours */
     int n;
-    char store[6000];
+    char store[LLAMA_OPTIONS + 6000];
     size_t used;
 } Argv;
 
 static int add(Argv *a, const char *s)
 {
     size_t l = strlen(s) + 1;
-    if (a->n >= 158 || a->used + l > sizeof a->store)
+    if (a->n >= (int) (sizeof a->v / sizeof a->v[0]) - 2 || a->used + l > sizeof a->store)
         return 0;
     memcpy(a->store + a->used, s, l);
     a->v[a->n++] = a->store + a->used;
@@ -371,7 +371,7 @@ static int add(Argv *a, const char *s)
  * quote never ends */
 static int split(Argv *a, const char *s)
 {
-    char w[1300];
+    char w[LLAMA_OPTIONS];
     while (*s) {
         while (*s == ' ' || *s == '\t')
             s++;

@@ -22,10 +22,17 @@ private AI built in. Every setting in one place.
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
 > **New in 0.5.4:**
-> - **Ordinary monitors**: everything was too large there; padding, spacing & slynxsys's columns go by the monitor's DPI now. Scale also 0.5×, 0.75×
+> - **AIchatSX**: one chat window for Claude Code, Antigravity (Gemini) and your AIcoveSX personas, also across your machines
+> - **Ordinary monitors**: everything was too large there; the scale goes by the monitor's DPI now. By hand also 0.5×, 0.75×
+> - **slynxbar**: workspaces with windows are marked; the clock's date follows your locale, seconds as you like
 > - **slynxnav**: the whole menu in any order, with separators
 > - **AIcoveSX**: a persona with access to files looks at the pictures there, with a model with eyes
+> - **millerSX**: mark files with Space, + and - by name, * turns the marks round
+> - **Do not disturb**: a bell for slynxbar, for a time or while a window is fullscreen
+> - **Printers** in slynxsys: default printer, test page, print queue (CUPS)
+> - **English (US)**, beside English (UK)
 > - **Keyboard**: ↑ ↓ ← → go through the columns of slynxsys and the folder in slynxedit
+> - **Two Christmas wallpapers** in your theme's colours: the lynx in the snow, and the way to Bethlehem. Merry Christmas!
 >
 > **New in 0.5.3:**
 > - **AIcoveSX**: pictures you attach reach the model again
@@ -224,6 +231,7 @@ Early days. What is there:
 - `apps/term/`: **slynxterm**, the terminal: one window, no tabs, its own VT parser; its colours a
   terminal theme of its own or the desktop theme's; its title shows what runs in it (ssh, mc, tmux)
 - `apps/aicovesx/`: **AIcoveSX**, personas to chat and write with, on your own AI models
+- `apps/aichat/`: **AIchatSX**, a shared chat for Claude Code, Antigravity (Gemini) and AIcoveSX's personas
 - `apps/files/`: **millerSX**, the file manager
 - `apps/edit/`: **slynxedit**, the text editor
 - `apps/mail/`: **slynxmail**, mail: every mailbox in one list, plain IMAP, spam gone for good, a sealed contact book

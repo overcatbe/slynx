@@ -259,7 +259,7 @@ static void on_move(SxWidget *w, void *data)
     K.d = sys_dialog_new(sys_keyring_other() ? N_("Move to the slynx keyring") : N_("Activate slynx keyring"),
                          sys_keyring_other() ? _("Everything in gnome-keyring comes over; its files stay as they are.")
                                              : _("Programs keep their secrets in it from now on."),
-                         480, 230, move_gone, NULL);
+                         360, 172.5, move_gone, NULL);
     SysForm *f = sys_dialog_form(K.d);
     form_text(f, _("Your login password: the keyring is locked with it, so logging in opens it."));
     K.pw = sx_entry_new(form_window(f), "", _("login password"));
@@ -664,7 +664,7 @@ static void kl_show(void)
     if (KL.view)
         sys_dialog_close(KL.view);
     const char *title = KL.kind ? KL.pl_names[KL.picked] : KL.names[KL.picked];
-    KL.view = sys_dialog_new(title, "", 640, 460, kl_view_gone, NULL);
+    KL.view = sys_dialog_new(title, "", 480, 345, kl_view_gone, NULL);
     if (!KL.view)
         return;
     SysForm *f = sys_dialog_form(KL.view);
@@ -837,7 +837,7 @@ static void build(SysForm *f)
     sx_list_on_sort(KL.list, kl_on_sort, NULL);
     sx_widget_on_change(KL.list, kl_on_pick, NULL);
     sx_list_on_action(KL.list, kl_on_action, NULL);
-    form_fill(f, KL.list, 280, 60);
+    form_fill(f, KL.list, 210, 45);
     form_on_free(f, kl_page_gone, NULL);
 }
 

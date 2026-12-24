@@ -214,24 +214,9 @@ static int open_as_caller(const char *path)
     return fd;
 }
 
-static int write_image(const char *img, const char *dev)
+/* 0: all of it is on the stick, read back and the same */
+static int copy_image(int in, int out, long long total, char *buf, char *back)
 {
-    if (check_target(dev))
-        return 1;
-    int in = open_as_caller(img);
-    if (in < 0)
-        return fail("The image can't be read: %s.", strerror(errno));
-    int out = open(dev, O_RDWR | O_CLOEXEC | (TEST ? 0 : O_EXCL));
-    if (out < 0)
-        return open_failed();
-    long long total = size_of(in), room = size_of(out);
-    if (total <= 0)
-        return fail("The image is empty.");
-    if (!TEST && total > room)
-        return fail("The image (%lld MB) is bigger than the stick (%lld MB).", total / 1000000, room / 1000000);
-    char *buf = malloc(CHUNK), *back = malloc(CHUNK);
-    if (!buf || !back)
-        return fail("No memory.");
     say("phase:writing");
     say("t:%lld", total);
     long long done = 0, since_sync = 0;
@@ -282,10 +267,45 @@ static int write_image(const char *img, const char *dev)
         done += a;
         say("p:%lld", done);
     }
-    close(out);
-    close(in);
-    say("done");
     return 0;
+}
+
+static int write_image(const char *img, const char *dev)
+{
+    if (check_target(dev))
+        return 1;
+    int in = open_as_caller(img), out = -1, bad = 1;
+    char *buf = NULL, *back = NULL;
+    if (in < 0)
+        return fail("The image can't be read: %s.", strerror(errno));
+    out = open(dev, O_RDWR | O_CLOEXEC | (TEST ? 0 : O_EXCL));
+    if (out < 0) {
+        open_failed();
+        goto end;
+    }
+    long long total = size_of(in), room = size_of(out);
+    if (total <= 0) {
+        fail("The image is empty.");
+        goto end;
+    }
+    if (!TEST && total > room) {
+        fail("The image (%lld MB) is bigger than the stick (%lld MB).", total / 1000000, room / 1000000);
+        goto end;
+    }
+    buf = malloc(CHUNK), back = malloc(CHUNK);
+    if (!buf || !back)
+        fail("No memory.");
+    else
+        bad = copy_image(in, out, total, buf, back);
+end:
+    free(buf);
+    free(back);
+    if (out >= 0)
+        close(out);
+    close(in);
+    if (!bad)
+        say("done");
+    return bad;
 }
 
 /* ---- format ---- */

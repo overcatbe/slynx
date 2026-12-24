@@ -11,7 +11,8 @@
 
 static const char *const WORDS[L_KINDS] = { "menu", "app", "drawer", "windows", "tray", "workspaces",
                                             "network", "sound", "clipboard", "clock", "battery", "keyboard", "music",
-                                            "onscreen-keyboard", "bluetooth", "lock-keys", "colour-temperature" };
+                                            "onscreen-keyboard", "bluetooth", "lock-keys", "colour-temperature",
+                                            "do-not-disturb" };
 
 const char *layout_word(int kind)
 {

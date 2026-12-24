@@ -26,7 +26,8 @@
 #define MAX_GET 16
 
 static const struct { const char *code, *name; } KNOWN[] = {
-    { "en", "English" }, { "de", "Deutsch" }, { "el", "Ελληνικά" }, { "es", "Español" },
+    { "en_GB", "English (UK)" }, { "en", "English (UK)" }, { "en_US", "English (US)" },
+    { "de", "Deutsch" }, { "el", "Ελληνικά" }, { "es", "Español" },
     { "pirate", "Pirate" },
     { "pirate-salty", "Pirate (salty)" }, { "wizard", "Wizard" }, { "wienerisch", "Wienerisch" },
     { "lolcat", "LOLCAT" }, { "enterprise", "USS Enterprise" },
@@ -307,64 +308,128 @@ int locales_installed(char ***out)
 
 /* the locale for dates when they're in slynx's language: that language in the locale's country if
  * there is one (de_AT), English: en_GB (European order), else the language's first */
-static void dates_locale(const char *lang, const char *loc, char *out, size_t n)
+/* first installed UTF-8 locale for a 2-letter language (prefers de_DE, es_ES … when present) */
+static int first_locale_for(const char *lang, char *out, size_t n)
 {
+    size_t l = strlen(lang);
+    if (!l || l > 8)
+        return 0;
+    char same[32];
+    if (!strcmp(lang, "el") && locale_exists("el_GR.UTF-8")) {
+        snprintf(out, n, "el_GR.UTF-8");
+        return 1;
+    }
+    if (l == 2) {
+        snprintf(same, sizeof same, "%s_%c%c.UTF-8", lang,
+                 (char) (lang[0] >= 'a' && lang[0] <= 'z' ? lang[0] - 'a' + 'A' : lang[0]),
+                 (char) (lang[1] >= 'a' && lang[1] <= 'z' ? lang[1] - 'a' + 'A' : lang[1]));
+        if (locale_exists(same)) {
+            snprintf(out, n, "%s", same);
+            return 1;
+        }
+    }
+    char *argv[] = { "locale", "-a", NULL }, *text = NULL;
+    if (sx_run(argv, NULL, NULL, 0, &text) != 0 || !text) {
+        sx_run_free(text);
+        return 0;
+    }
+    char line[256];
+    int ok = 0;
+    for (const char *p = text; !ok && sx_next_line(&p, line, sizeof line);) {
+        size_t len = strlen(line);
+        if (len <= l + 6 || strncmp(line, lang, l) || line[l] != '_' || strcmp(line + len - 5, ".utf8") || strchr(line, ' '))
+            continue;
+        snprintf(out, n, "%.*s.UTF-8", (int) (len - 5), line);
+        ok = locale_exists(out);
+    }
+    sx_run_free(text);
+    return ok;
+}
+
+/* the locale for dates when they're in slynx's language: that language in the locale's country if
+ * there is one (de_AT), en/en_GB → en_GB (European order), en_US → en_US, wienerisch → de_AT,
+ * else the language's first installed UTF-8 locale. 1: found a glibc locale for lang; 0: none */
+static int dates_locale(const char *lang, const char *loc, char *out, size_t n)
+{
+    const char *eff = !strcmp(lang, "en") ? "en_GB" : !strcmp(lang, "wienerisch") ? "de_AT" : lang;
     char terr[16] = "", try[64];
     const char *u = strchr(loc, '_');
     if (u)
         snprintf(terr, sizeof terr, "%.*s", (int) strcspn(u + 1, ".@"), u + 1);
     snprintf(out, n, "%s", loc);
-    snprintf(try, sizeof try, "%s_%s.UTF-8", lang, terr);
+    if (strchr(eff, '_')) {
+        snprintf(try, sizeof try, "%s.UTF-8", eff);
+        if (locale_exists(try)) {
+            snprintf(out, n, "%s", try);
+            return 1;
+        }
+        if (!strcmp(eff, "en_GB")) {
+            static const char *const EN[] = { "en_IE.UTF-8", "en_US.UTF-8" };
+            for (size_t i = 0; i < 2; i++)
+                if (locale_exists(EN[i])) {
+                    snprintf(out, n, "%s", EN[i]);
+                    return 1;
+                }
+        }
+        char base[16];
+        snprintf(base, sizeof base, "%.*s", (int) strcspn(eff, "_"), eff);
+        return first_locale_for(base, out, n);
+    }
+    snprintf(try, sizeof try, "%s_%s.UTF-8", eff, terr);
     if (*terr && locale_exists(try)) {
         snprintf(out, n, "%s", try);
-        return;
+        return 1;
     }
-    if (!strcmp(lang, "en")) {
-        static const char *const EN[] = { "en_GB.UTF-8", "en_IE.UTF-8", "en_US.UTF-8" };
-        for (size_t i = 0; i < 3; i++)
-            if (locale_exists(EN[i])) {
-                snprintf(out, n, "%s", EN[i]);
-                return;
-            }
-    }
+    return first_locale_for(eff, out, n);
+}
+
+/* the system's LANG, normalised to .UTF-8 */
+static void system_locale(char *out, size_t n)
+{
+    const char *e = getenv("LANG");
+    snprintf(out, n, "%s", e ? e : "");
+    char *u = strstr(out, ".utf8");
+    if (u)
+        snprintf(u, n - (size_t) (u - out), ".UTF-8");
 }
 
 /* the shell lines slynx-session runs at login: the locale's formats for every program in it */
 int languages_env(void)
 {
-    char lang[32], loc[64];
+    char lang[32], loc[64], base[64], target[64];
     sx_language_resolved(lang, sizeof lang);
     sx_locale_chosen(loc, sizeof loc);
     printf("export LANGUAGE='%s'\n", lang);
-    if (!*loc || !locale_exists(loc))
-        return 0;
-    static const char *const CATS[] = { "LC_NUMERIC", "LC_MONETARY", "LC_PAPER", "LC_NAME", "LC_ADDRESS",
-                                        "LC_TELEPHONE", "LC_MEASUREMENT", "LC_IDENTIFICATION" };
-    for (size_t i = 0; i < sizeof CATS / sizeof CATS[0]; i++)
-        printf("export %s='%s'\n", CATS[i], loc);
-    char time_loc[64];
-    snprintf(time_loc, sizeof time_loc, "%s", loc);
+    int have = *loc && locale_exists(loc);
+    if (have) {
+        static const char *const CATS[] = { "LC_NUMERIC", "LC_MONETARY", "LC_PAPER", "LC_NAME", "LC_ADDRESS",
+                                            "LC_TELEPHONE", "LC_MEASUREMENT", "LC_IDENTIFICATION" };
+        for (size_t i = 0; i < sizeof CATS / sizeof CATS[0]; i++)
+            printf("export %s='%s'\n", CATS[i], loc);
+        snprintf(base, sizeof base, "%s", loc);
+    } else {
+        system_locale(base, sizeof base);
+    }
     const char *d = sx_setting_get("language", "dates");
-    size_t ll = strcspn(loc, "_.@");
-    if (d && !strcmp(d, "lang") && (strlen(lang) != ll || strncmp(lang, loc, ll)))
-        dates_locale(lang, loc, time_loc, sizeof time_loc);
-    printf("export LC_TIME='%s'\n", time_loc);
-    const char *m = getenv("LANG");     /* no real locale for the messages: gettext would stay silent */
-    if (!m || !*m || !strcmp(m, "C") || !strcmp(m, "POSIX"))
-        printf("export LC_MESSAGES='%s'\n", loc);
+    if (d && !strcmp(d, "lang") && *base && dates_locale(lang, base, target, sizeof target))
+        printf("export LC_TIME='%s'\n", target);
+    else if (have)
+        printf("export LC_TIME='%s'\n", loc);
+    if (have) {
+        const char *m = getenv("LANG"); /* no real locale for the messages: gettext would stay silent */
+        if (!m || !*m || !strcmp(m, "C") || !strcmp(m, "POSIX"))
+            printf("export LC_MESSAGES='%s'\n", loc);
+    }
     return 0;
 }
 
 /* do the locale's and slynx's languages differ? (then the dates' choice matters) */
 int languages_differ(void)
 {
-    char lang[32], loc[64];
+    char lang[32], loc[64], target[64];
     sx_language_resolved(lang, sizeof lang);
     sx_locale_chosen(loc, sizeof loc);
-    if (!*loc || !locale_exists(loc)) {    /* none, or not installed: the system's */
-        const char *e = getenv("LANG");
-        snprintf(loc, sizeof loc, "%s", e ? e : "");
-    }
-    size_t ll = strcspn(loc, "_.@");
-    return *loc && (strlen(lang) != ll || strncmp(lang, loc, ll));
+    if (!*loc || !locale_exists(loc))      /* none, or not installed: the system's */
+        system_locale(loc, sizeof loc);
+    return *loc && dates_locale(lang, loc, target, sizeof target) && strcmp(target, loc) != 0;
 }

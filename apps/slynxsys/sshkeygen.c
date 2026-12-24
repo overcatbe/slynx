@@ -337,12 +337,20 @@ typedef struct {
     char lines[16][64];
     int n;
     XftFont *font;
+    unsigned seen;                  /* the fonts_serial it was opened at */
 } Art;
 
 static XftFont *art_font(Art *a)
 {
-    if (!a->font)
-        a->font = sx_font_open(a->base.win->app, sx_theme_get("font-mono"));
+    SxApp *app = a->base.win->app;
+    if (a->font && a->seen != app->fonts_serial) {
+        XftFontClose(app->dpy, a->font);
+        a->font = NULL;
+    }
+    if (!a->font) {
+        a->seen = app->fonts_serial;
+        a->font = sx_font_open(app, sx_theme_get("font-mono"));
+    }
     return a->font;
 }
 
@@ -435,7 +443,7 @@ static void made_open(const char *pub, const char *out, const char *agent_said)
 {
     Made *m = calloc(1, sizeof *m);
     snprintf(m->pub, sizeof m->pub, "%s", pub);
-    m->d = sys_dialog_new(N_("Your new key"), "", 560, 620, made_gone, m);
+    m->d = sys_dialog_new(N_("Your new key"), "", 420, 465, made_gone, m);
     if (!m->d) {
         free(m);
         return;
@@ -833,7 +841,7 @@ void sshkey_new_open(void (*done)(const char *pub))
     New *n = calloc(1, sizeof *n);
     n->done = done;
     n->d = sys_dialog_new(N_("New SSH key"), _("A key of your own, to log in to servers and GitHub without a password."),
-                          640, 720, new_gone, n);
+                          480, 540, new_gone, n);
     if (!n->d) {
         free(n);
         return;
@@ -1108,7 +1116,7 @@ void sshkey_pass_open(const char *pub, void (*done)(const char *pub))
     char title[300], name[PATH_MAX];
     tilde(p->priv, name, sizeof name);
     snprintf(title, sizeof title, _("The key: %s"), name);
-    p->d = sys_dialog_new(N_("Change passphrase"), "", 600, 480, pass_gone, p);
+    p->d = sys_dialog_new(N_("Change passphrase"), "", 450, 360, pass_gone, p);
     if (!p->d) {
         free(p);
         return;

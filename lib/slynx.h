@@ -5,6 +5,7 @@
 #ifndef SLYNX_H
 #define SLYNX_H
 
+#include <time.h>
 #include <X11/Xlib.h>
 #include <stdint.h>
 #include <X11/Xutil.h>
@@ -33,8 +34,8 @@ typedef struct {
     XftColor selection, selection_text;     /* selected text in browsers and GTK programs (apps/bridges/gtk.c) */
     /* fonts: fontconfig names */
     char font[256], font_heading[256], font_small[256];
-    /* shape and space, in pixels at scale 1 */
-    int radius, border_width, padding, spacing;
+    int radius, border_width;               /* px (sx_line_px) */
+    double padding, spacing;                /* pt: every gap comes from these two (sx_space) */
     int hover, pressed;                     /* percent a colour changes on hover / when pressed */
     int bevel;                              /* 3D look: how strong, in percent; 0 flat (the default) */
     double scale;                           /* 0 = auto */
@@ -56,6 +57,7 @@ struct SxApp {
     XRenderPictFormat *argb_format;
     int argb_windows;               /* sx_use_argb: this program's windows are see-through-able */
     double scale;                   /* the factor in use: 1 = 96 dpi */
+    double em;                      /* the normal font's size, pixels on this screen: every size goes by it (sx_pt) */
     SxTheme theme;
     XftFont *font, *font_heading, *font_small, *font_bold;   /* the theme's fonts, at the scale; bold: the normal one */
     Atom wm_delete;                 /* the window manager's "please close" */
@@ -157,8 +159,29 @@ int sx_argb_visual(SxApp *app);             /* find the 32-bit visual with alpha
 int sx_use_argb(SxApp *app);                /* windows made from now on can be see-through; 0 = can't */
 unsigned long sx_argb_pixel(const XftColor *c);   /* a colour as a pixel of a 32-bit window */
 void sx_close(SxApp *app);
-int sx_px(SxApp *app, int px);              /* pixels at scale 1 → pixels on this screen */
-int sx_dpi_size(SxApp *app, int px);        /* less on a monitor with fewer pixels per inch, never more (theme.c); then sx_px */
+/* every size in slynx is in pt, drawn for the normal font at SX_PT_FONT pt: on this screen it goes by the monitor's scale and
+ * by the normal font, so the whole UI keeps its proportions at any font size */
+#define SX_PT_FONT 11.0
+#define SX_STORED 0.75                      /* widths kept in settings files (a column's, a side's) count 96 to the inch: this many pt each */
+int sx_pt(SxApp *app, double pt);           /* pt → pixels on this screen */
+double sx_to_pt(SxApp *app, double px);     /* and back */
+int sx_pt_fixed(SxApp *app, double pt);     /* by the scale alone, whatever the font: what a finger has to hit */
+int sx_line_px(SxApp *app, int px);         /* a border, a corner's radius: px, by the scale alone */
+double sx_stroke(double size, double part); /* how thick a small icon's lines are (an arrow, a ×): a part of its size, never under 1 px */
+/* every gap by what it is for, in pixels on this screen. From the theme's two: Spacing moves what is one under the
+ * other (row, section), Padding what is side by side. In pt, as sx_pt */
+enum { SX_ROW,              /* 4.5  above and below the letters: rows, buttons, fields */
+       SX_TO_LABEL,         /* 6    a box, a dot and its words; the edge inside a list or field */
+       SX_INSIDE,           /* 9    left and right in buttons and tabs */
+       SX_BETWEEN,          /* 12   two controls in a line; a name and its control */
+       SX_SECTION,          /* 15   before a heading */
+       SX_EDGE,             /* 18   the page's edge */
+       SX_COLUMNS };        /* 36   two columns */
+int sx_space(SxApp *app, int which);
+double sx_theme_pt(const char *name);       /* "padding", "spacing" in pt, whatever the theme says it in */
+void sx_font_spec(SxApp *app, const char *spec, char *out, size_t n);    /* "pixelsize=" by the scale (font-px-exact: as it is) */
+void sx_dpi_read(SxApp *app);               /* the main monitor's DPI, for the scale on Auto */
+void sx_big_window(SxApp *app, double *w, double *h);   /* a big program's first size on this monitor, pt */
 XftFont *sx_font_open(SxApp *app, const char *spec);   /* a fontconfig name, at the scale, drawn as the theme says */
 void sx_font_name(SxApp *app, const char *spec, char *out, size_t n);   /* the full name sx_font_open opens */
 /* touch (touch.c): sx_finger is 1 while a pointer event from a finger is handled */
@@ -492,12 +515,14 @@ void sx_sample_set_font(SxWidget *w, const char *spec);    /* a fontconfig name 
 
 SxWidget *sx_check_new(SxWindow *win, const char *text, int on);
 SxWidget *sx_radio_new(SxWindow *win, const char *text, int group, int on);   /* same group: one of them */
+int sx_radio_group(SxWidget *w);         /* its group; -1: not a radio button */
 SxWidget *sx_toggle_new(SxWindow *win, const char *text, int on);             /* a switch; get/set as a check */
 SxWidget *sx_fold_header_new(SxWindow *win, const char *text, int open);     /* ▸ an accordion's header */
 SxWidget *sx_fold_heading_new(SxWindow *win, const char *text, int open);    /* ▾ a section's heading, a line under it */
 int sx_check_get(SxWidget *w);
 void sx_check_set(SxWidget *w, int on);
 void sx_check_set_text(SxWidget *w, const char *text);
+void sx_check_on_menu(SxWidget *w, SxCallback cb, void *data);  /* a right click: its own menu */
 
 SxWidget *sx_slider_new(SxWindow *win, int min, int max, int value, const char *unit);
 int sx_slider_get(SxWidget *w);
@@ -612,6 +637,7 @@ SxWidget *sx_entry_new(SxWindow *win, const char *text, const char *placeholder)
 void sx_entry_placeholder(SxWidget *w, const char *text);    /* another one */
 const char *sx_entry_get(SxWidget *w);
 void sx_entry_set(SxWidget *w, const char *text);
+void sx_entry_room(SxWidget *w, int bytes);     /* it holds this many with its end, not 1024; at most 4096. Before its text is set */
 void sx_entry_select(SxWidget *w, int from, int to);   /* bytes; to -1: the end. Typing replaces it */
 void sx_entry_secret(SxWidget *w, int on);  /* a password: dots shown, one per character; "Caps Lock" in it when that's on */
 void sx_entry_no_caps(SxWidget *w);         /* a password that says Caps Lock its own way (slynxlock) */
@@ -623,6 +649,7 @@ void sx_entry_search(SxWidget *w, int on);      /* a search field: a quiet lupe 
 void sx_entry_chars(SxWidget *w, int chars);    /* as wide as this many characters */
 void sx_entry_digits(SxWidget *w, int on);      /* only 0 … 9 can be typed (a number) */
 void sx_entry_spin(SxWidget *w, int min, int max);  /* a number with ▲▼ on the side (and ↑ ↓ keys) */
+void sx_entry_step(SxWidget *w, double step);       /* it steps by that: 0.05 */
 
 /* a tooltip (tip.c): text shown by the pointer once it rests half a second in the box (x, y, w, h:
  * in owner's window); it goes when the pointer leaves the box or the widget. One at a time. */
@@ -826,7 +853,7 @@ int sx_dropdown_get(SxWidget *w);
 void sx_dropdown_set(SxWidget *w, int selected);
 void sx_dropdown_set_items(SxWidget *w, const char *const *items, int n, int selected);
 void sx_dropdown_label(SxWidget *w, const char *text);  /* what it's for, shown while the first ("None") is chosen */
-void sx_dropdown_cap(SxWidget *w, int px);      /* closed no wider than px (at scale 1); open, its names are whole */
+void sx_dropdown_cap(SxWidget *w, double pt);   /* closed no wider than pt; open, its names are whole */
 void sx_dropdown_dot(SxWidget *w, int item);    /* a green dot before item's name while it's the chosen one (it runs); -1 none */
 struct SxMenu;
 /* a long choice in groups: instead of its list, a menu opens under it (one with fly-outs), made
@@ -1045,13 +1072,13 @@ struct SxWindow {
 /* popups: a dropdown's list takes everything; a menu shares the mouse with its submenus */
 enum { SX_POPUP_NONE, SX_POPUP_LIST, SX_POPUP_MENU, SX_POPUP_SUBMENU, SX_POPUP_BUBBLE };
 
-/* width, height, min sizes in pixels at scale 1 */
+/* width, height, min sizes in pt */
 /* the program's main window: closed, the program ends. sx_window_close on it asks the others' on_close first (a mail
  * half written); one that stays open keeps the main one open too */
 void sx_window_main(SxWindow *w);
-SxWindow *sx_window_new(SxApp *app, const char *title, int width, int height, int min_w, int min_h,
+SxWindow *sx_window_new(SxApp *app, const char *title, double width, double height, double min_w, double min_h,
                         SxPaint paint, SxLayout layout, void *data);
-SxWindow *sx_window_new_hidden(SxApp *app, const char *title, int width, int height, int min_w, int min_h,
+SxWindow *sx_window_new_hidden(SxApp *app, const char *title, double width, double height, double min_w, double min_h,
                                SxPaint paint, SxLayout layout, void *data);   /* not shown yet */
 SxWindow *sx_popup_new(SxApp *app, int x, int y, int width, int height, SxPaint paint, SxLayout layout,
                        void *data);   /* x, y, sizes in real pixels; kept on its monitor, off the edge */
@@ -1097,8 +1124,21 @@ int sx_control_height(SxApp *app);          /* a button's, a field's height */
 void sx_state_color(SxWidget *w, const XftColor *base, XftColor *out);   /* base, lighter on hover, … */
 void sx_focus_ring(SxWidget *w, SxCanvas *c, int x, int y, int width, int height);
 
+/* ---- do not disturb (quiet.c): slynxnote shows critical bubbles only ---- */
+long sx_quiet(void);                        /* 0 no, 1 until switched off, else until then (seconds since 1970) */
+int sx_quiet_set(SxApp *app, long until);   /* the same; the count begins anew */
+long sx_quiet_missed(SxApp *app);           /* how many came meanwhile */
+void sx_quiet_miss(SxApp *app);             /* one more (slynxnote) */
+int sx_front_fullscreen(SxApp *app);        /* the window in front is fullscreen and seen */
+
 /* a program's own settings: ~/.config/slynx/<prog>, set in slynxsys (settings.c) */
 int sx_hours12(void);                         /* the clock in 12 hours (cal: 12-hours = on | off; before: hours = 12) */
+/* a date without its year as the locale's dates are written (LC_TIME): day or month first, "5." or "5"; as a
+ * strftime format. SHORT: Thu 5 Nov, LONG: Thursday, 5 November, DIGITS: 05.11 */
+enum { SX_DATE_SHORT, SX_DATE_LONG, SX_DATE_DIGITS };
+void sx_date_format(char *out, size_t n, int which);
+/* strftime, with AM and PM also where the locale has no words for them (German, French) */
+size_t sx_strftime(char *out, size_t n, const char *fmt, const struct tm *tm);
 const char *sx_setting_get(const char *prog, const char *key);   /* NULL: not set; good until the next
                                                                     settings call: copy it to keep it */
 int sx_setting_bool(const char *prog, const char *key, int dflt);

@@ -12,10 +12,10 @@
 /* the settings (~/.config/slynx/miller, slynxsys → Programs → millerSX), read on the main
  * thread at start and at every Apply (main.c), only read elsewhere: the workers use them too */
 typedef struct {
-    int column_width;               /* px at scale 1 */
+    int column_width;               /* pt */
     int thumbs;                     /* 0 always, 1 local disks only, 2 never */
     int sizes;                      /* a folder's size counted by itself: the same three (else a Count button) */
-    int tile;                       /* a gallery tile's wish size, px at scale 1 */
+    int tile;                       /* a gallery tile's wish size, pt */
     int names;                      /* names under thumbnails */
     int ffmpeg, pdftoppm;           /* may use them */
     int folder_details;             /* folders show their files as a list with details, not a gallery (the
