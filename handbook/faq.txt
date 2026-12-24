@@ -22,6 +22,9 @@ With slynx-clean, then the package. See [Files > doc:files].
 == What does the AI need?
 A graphics card with 8 GB or a laptop with 16 GB of memory for small models. Without starting a model nothing of it runs.
 
+== Why does AI → Pictures list Z-Image, but not FLUX or another picture model?
+Every generator needs its own files & settings: VAE, text encoder, steps, CFG. slynx has them prepared for Z-Image, Qwen-Image & FLUX.2 dev, the others aren't listed. A model is listed only if its VAE & text encoder are in the image models folder too. They are found by name. FLUX.2 dev: flux2 or flux-2 in the model's name, the VAE renamed from ae.safetensors to flux2-vae.safetensors, Mistral Small 3.2 as the text encoder.
+
 == Does slynx go online?
 Never by itself. See [Security > doc:security].
 
