@@ -22,7 +22,7 @@ The downloads, with the full lists, are on the
 ### Fixed
 
 - slynxcal: no crash when an imported calendar's list can't be made (disk full, folder not writable).
-- Everything was too large on ordinary monitors: slynx was drawn for a sharp laptop and didn't know the monitor's DPI. The sizes are for 96 DPI now, and Scale on Auto goes by the monitor's DPI (125 is 1× on a laptop's panel): letters, icons, gaps, columns. A sharp panel gets larger letters than before; Scale 1× in slynxsys → Appearance → Screen keeps them small.
+- Everything was too large on ordinary monitors (2560×1080): slynx didn't know the monitor's DPI. The sizes are for 96 DPI now, and Scale on Auto goes by the monitor's DPI (125 is 1× on a laptop's panel): letters, icons, gaps, columns. A sharp panel gets larger letters than before; Scale 1× in slynxsys → Appearance → Screen keeps them small.
 - Scale on Auto: 1× on a monitor that reports centimetres as millimetres. Before, everything was up to 3× as large.
 - Scale for other programs (slynxsys → Appearance → Screen → Other programs): Off by default, or Same as slynx / 0.5× to 2× (Xft/DPI for GTK, Qt & browsers).
 - slynxsys, slynxmedia, AIcoveSX's Writing open at the size their pages need, at most 90 % of the monitor. No window opens larger than the monitor.
