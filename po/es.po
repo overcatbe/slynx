@@ -12786,10 +12786,6 @@ msgstr ""
 "Mantener: menú. Mantener + mover: arrastrar. Tirador: tocar slynxcontrol, "
 "mantener slynxbar"
 
-#: apps/slynxsys/pages/appearance.c:2624
-msgid "a locale"
-msgstr "una configuración regional"
-
 #: apps/slynxsys/pages/appearance.c:2626
 msgid "Locale"
 msgstr "Configuración regional"
@@ -23434,3 +23430,8 @@ msgstr "Cancelar trabajo"
 #: apps/slynxsys/pages/printers.c
 msgid "Installed printers, default printer and print queue (CUPS)."
 msgstr "Impresoras instaladas, impresora predeterminada y cola de impresión (CUPS)."
+
+#: apps/nav/main.c
+#, c-format
+msgid "Couldn't do that: %s"
+msgstr "No se pudo hacer: %s"

@@ -3,6 +3,18 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.5.5
+
+### Fixed
+
+- slynxnav, Ctrl+Alt+Delete: Restart, Shut down, Suspend, Hibernate work with systemd too (Manjaro, Arch, Fedora, Debian). If one is refused, a message says why.
+- slynxsys → Appearance → Language & locale: the locale is picked from a list, no longer typed.
+- slynxsys, slynx speaks: English set before 0.5.4 is shown as English (UK), not as "As the locale".
+
+### Tested with
+
+- The AI servers' versions are those of 0.5.1.
+
 ## 0.5.4
 
 ### New

@@ -1,3 +1,11 @@
+slynx (0.5.5) unstable; urgency=medium
+
+  * slynxnav: Restart, Shut down, Suspend, Hibernate work with systemd too.
+  * slynxsys: the locale is picked from a list.
+  * More in docs/changes.md.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Thu, 24 Dec 2026 10:35:00 +0200
+
 slynx (0.5.4) unstable; urgency=medium
 
   * Everything was too large on ordinary monitors: the scale goes by the

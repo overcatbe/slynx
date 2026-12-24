@@ -267,42 +267,47 @@ static void locale_label(const char *code, char *out, size_t n)
         freelocale(l);
 }
 
-/* "en_US.UTF-8" (or en_US.utf8, as LANG may say it) as the field shows it */
-void locale_label_of(const char *code, char *out, size_t n)
+/* The locales to pick from: those of slynx's own languages, and the one set or the system's when that's
+ * another one (de_AT, sr_RS), so nobody loses theirs. The setting's value is the code; one kept as a
+ * label before ("Greek, Greece (el_GR.UTF-8)") stays as it is. *dflt: the system's. values, names: 7 */
+int locales_list(const char **values, const char **names, const char **dflt)
 {
-    char c[128];
-    snprintf(c, sizeof c, "%s", code);
-    char *u = strstr(c, ".utf8");
-    if (u)
-        snprintf(u, sizeof c - (size_t) (u - c), ".UTF-8");
-    locale_label(c, out, n);
-}
-
-/* every UTF-8 locale installed, as labels (malloc'd), for the field's suggestions */
-int locales_installed(char ***out)
-{
-    char *argv[] = { "locale", "-a", NULL }, *text = NULL;
-    *out = NULL;
-    if (sx_run(argv, NULL, NULL, 0, &text) != 0 || !text) {
-        sx_run_free(text);
-        return 0;
+    static const char *const OWN[][2] = { { "en_GB.UTF-8", "en_GB" }, { "en_US.UTF-8", "en_US" }, { "de_DE.UTF-8", "de" },
+                                          { "el_GR.UTF-8", "el" }, { "es_ES.UTF-8", "es" } };
+    static char kept[160], code[2][128], label[2][512];
+    const char *set = sx_setting_get("language", "locale"), *sys = getenv("LANG");
+    int n = 0, at[2] = { -1, -1 };
+    snprintf(kept, sizeof kept, "%s", set ? set : "");
+    sx_locale_chosen(code[0], sizeof code[0]);              /* [0] the one set, [1] the system's */
+    snprintf(code[1], sizeof code[1], "%s", sys && *sys ? sys : "C");
+    for (int i = 0; i < 2; i++) {
+        char *u = strstr(code[i], ".utf8");
+        if (u)
+            snprintf(u, sizeof code[i] - (size_t) (u - code[i]), ".UTF-8");
     }
-    int n = 0, cap = 0;
-    char line[256];
-    for (const char *p = text; sx_next_line(&p, line, sizeof line);) {
-        size_t len = strlen(line);
-        if (len < 6 || strcmp(line + len - 5, ".utf8") || strchr(line, ' '))
+    for (size_t k = 0; k < sizeof OWN / sizeof OWN[0]; k++) {
+        int mine = !strcmp(OWN[k][0], code[0]);
+        if (!mine && strcmp(OWN[k][0], code[1]) && !locale_exists(OWN[k][0]))
             continue;
-        char code[128], label[256];
-        snprintf(code, sizeof code, "%.*s.UTF-8", (int) (len - 5), line);
-        locale_label(code, label, sizeof label);
-        if (n == cap) {
-            cap = cap ? cap * 2 : 64;
-            *out = realloc(*out, sizeof **out * (size_t) cap);
-        }
-        (*out)[n++] = strdup(label);
+        for (int i = 0; i < 2; i++)
+            if (!strcmp(OWN[k][0], code[i]))
+                at[i] = n;
+        values[n] = mine ? kept : OWN[k][0], names[n++] = language_name(OWN[k][1]);
     }
-    sx_run_free(text);
+    for (int i = 0; i < 2; i++) {
+        if (at[i] >= 0 || !*code[i])
+            continue;
+        if (i && !strcmp(code[0], code[1])) {
+            at[1] = at[0];
+            continue;
+        }
+        locale_label(code[i], label[i], sizeof label[i]);
+        at[i] = n;
+        values[n] = i ? code[1] : kept, names[n++] = label[i];
+    }
+    if (!*code[0] && *kept)             /* "system", or nonsense: the system's is what counts */
+        values[at[1]] = kept;
+    *dflt = values[at[1]];
     return n;
 }
 

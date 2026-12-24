@@ -21,6 +21,10 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.5.5:**
+> - **Manjaro, Arch, Fedora, Debian**: Restart, Shut down, Suspend in the menu work there too
+> - **Locale**: picked from a list, no longer typed
+>
 > **New in 0.5.4:**
 > - **AIchatSX**: one chat window for Claude Code, Antigravity (Gemini) and your AIcoveSX personas, also across your machines
 > - **Ordinary monitors**: everything was too large there; the scale goes by the monitor's DPI now. By hand also 0.5×, 0.75×

@@ -12847,10 +12847,6 @@ msgstr ""
 "Κράτημα: μενού. Κράτημα + κίνηση: σύρσιμο. Λαβή: άγγιγμα slynxcontrol, "
 "κράτημα slynxbar"
 
-#: apps/slynxsys/pages/appearance.c:2624
-msgid "a locale"
-msgstr "μια περιοχή"
-
 #: apps/slynxsys/pages/appearance.c:2626
 msgid "Locale"
 msgstr "Περιοχή"
@@ -23548,3 +23544,8 @@ msgstr "Ακύρωση εργασίας"
 #: apps/slynxsys/pages/printers.c
 msgid "Installed printers, default printer and print queue (CUPS)."
 msgstr "Εγκατεστημένοι εκτυπωτές, προεπιλεγμένος εκτυπωτής και ουρά εκτύπωσης (CUPS)."
+
+#: apps/nav/main.c
+#, c-format
+msgid "Couldn't do that: %s"
+msgstr "Δεν έγινε: %s"

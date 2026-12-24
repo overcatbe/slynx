@@ -79,31 +79,88 @@ static const char *ACTION_ASK[N_ACTIONS] = {
     N_("Shut the computer down now?"),
 };
 
-/* can this machine sleep that way? logind's CanSuspend / CanHibernate ("yes", or "challenge":
- * it will ask for a password). Hibernate needs swap and resume set up: without them it says "no"
- * and the entry isn't shown, so nobody clicks into nothing. No logind: no. */
-static int logind_can(const char *method)
+/* ---- the login service, on the system bus: systemd's logind, or elogind without systemd. The same name and
+ * calls on both; their loginctl isn't the same (systemd's has no poweroff, reboot, suspend, hibernate) ---- */
+#define LOGIN1 "org.freedesktop.login1"
+#define LOGIN1_WAIT 300000              /* ms: polkit may ask for a password first */
+
+static DBusMessage *login1_call(const char *method, int ask, int ms, DBusError *e)
 {
-    DBusError e;
-    dbus_error_init(&e);
-    DBusConnection *sys = dbus_bus_get(DBUS_BUS_SYSTEM, &e);
-    if (!sys) {
-        dbus_error_free(&e);
-        return 0;
-    }
-    DBusMessage *m = dbus_message_new_method_call("org.freedesktop.login1", "/org/freedesktop/login1",
-                                                  "org.freedesktop.login1.Manager", method);
-    DBusMessage *r = m ? dbus_connection_send_with_reply_and_block(sys, m, 1000, &e) : NULL;
+    DBusConnection *sys = dbus_bus_get(DBUS_BUS_SYSTEM, e);
+    if (!sys)
+        return NULL;
+    dbus_connection_set_exit_on_disconnect(sys, FALSE);
+    DBusMessage *m = dbus_message_new_method_call(LOGIN1, "/org/freedesktop/login1", LOGIN1 ".Manager", method);
+    dbus_bool_t yes = TRUE;             /* PowerOff …: it may ask for a password */
+    DBusMessage *r = NULL;
+    if (m && (!ask || dbus_message_append_args(m, DBUS_TYPE_BOOLEAN, &yes, DBUS_TYPE_INVALID)))
+        r = dbus_connection_send_with_reply_and_block(sys, m, ms, e);
     if (m)
         dbus_message_unref(m);
+    dbus_connection_unref(sys);
+    return r;
+}
+
+/* can this machine do that? CanPowerOff, CanReboot, CanSuspend, CanHibernate: "no" or "na" and the entry isn't
+ * shown, so nobody clicks into nothing (hibernate needs swap and resume set up); "yes", "challenge" (it will
+ * ask for a password) and the like: shown. No login service: no */
+static int login1_can(const char *method)
+{
+    char can[32];
+    snprintf(can, sizeof can, "Can%s", method);
+    DBusError e;
+    dbus_error_init(&e);
+    DBusMessage *r = login1_call(can, 0, 1000, &e);
     const char *v = NULL;
     int yes = r && dbus_message_get_args(r, &e, DBUS_TYPE_STRING, &v, DBUS_TYPE_INVALID) && v &&
-              (!strcmp(v, "yes") || !strcmp(v, "challenge"));
+              strcmp(v, "no") && strcmp(v, "na");
     if (r)
         dbus_message_unref(r);
     dbus_error_free(&e);
-    dbus_connection_unref(sys);
     return yes;
+}
+
+/* slynxnav --login1 PowerOff | Reboot | Suspend | Hibernate: a process of its own, the menu is closed by then.
+ * A no is said */
+static void login1_do(const char *method)
+{
+    static const char *const M[] = { "PowerOff", "Reboot", "Suspend", "Hibernate" };
+    size_t k = 0;
+    while (k < sizeof M / sizeof M[0] && strcmp(method, M[k]))
+        k++;
+    if (k == sizeof M / sizeof M[0])
+        return;
+    DBusError e;
+    dbus_error_init(&e);
+    DBusMessage *r = login1_call(M[k], 1, LOGIN1_WAIT, &e);
+    if (r) {
+        dbus_message_unref(r);
+        return;
+    }
+    fprintf(stderr, "slynxnav: %s: %s\n", M[k], e.message ? e.message : "?");
+    /* going down the bus may be gone before it answers: that's no no */
+    if (!dbus_error_has_name(&e, DBUS_ERROR_NO_REPLY) && !dbus_error_has_name(&e, DBUS_ERROR_DISCONNECTED)) {
+        char msg[600];
+        snprintf(msg, sizeof msg, _("Couldn't do that: %s"), e.message ? e.message : "?");
+        const char *B[] = { _("Close") };
+        SxAskOpts o = { 0 };
+        sx_ask_full(A, NULL, _("Session"), msg, B, 1, &o, NULL, NULL);
+        sx_main(A);
+    }
+    dbus_error_free(&e);
+}
+
+/* the command that does it: this program again; NULL if the machine can't */
+static char *login1_command(const char *method)
+{
+    char self[3900], q[4100], cmd[4200];
+    ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1);
+    if (!login1_can(method))
+        return NULL;
+    if (n > 0)
+        self[n] = 0;
+    snprintf(cmd, sizeof cmd, "%s --login1 %s", n > 0 && access(self, X_OK) == 0 ? sx_sh_quote(self, q, sizeof q) : "slynxnav", method);
+    return strdup(cmd);
 }
 
 /* the command for an action: your own, or what this system has; NULL if nothing fits */
@@ -139,13 +196,13 @@ static char *session_command(int act)
         }
         return NULL;
     case ACT_SUSPEND:       /* slynx-power locks the screen first (PrepareForSleep) */
-        return sx_in_path("loginctl") && logind_can("CanSuspend") ? strdup("loginctl suspend") : NULL;
+        return login1_command("Suspend");
     case ACT_HIBERNATE:
-        return sx_in_path("loginctl") && logind_can("CanHibernate") ? strdup("loginctl hibernate") : NULL;
+        return login1_command("Hibernate");
     case ACT_REBOOT:
-        return sx_in_path("loginctl") ? strdup("loginctl reboot") : NULL;
+        return login1_command("Reboot");
     case ACT_POWEROFF:
-        return sx_in_path("loginctl") ? strdup("loginctl poweroff") : NULL;
+        return login1_command("PowerOff");
     }
     return NULL;
 }
@@ -977,6 +1034,8 @@ int main(int argc, char **argv)
             open_files();
         else if (!strcmp(argv[1], "--session"))
             session_box();
+        else if (!strcmp(argv[1], "--login1") && argc == 3)
+            login1_do(argv[2]);         /* (from the menu: login1_command) */
         else if (!strcmp(argv[1], "--lock")) {
             char *cmd = session_command(ACT_LOCK);
             if (cmd)

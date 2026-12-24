@@ -27,7 +27,7 @@ Right-click any session checkbox or message and choose Order to send a GUI-only 
 
 == Personas & machines
 
-Mention @name to call an installed AIcoveSX persona on the local chat model; "@name picture: ..." requests a picture from the running picture server configured in [slynxsys → AI → Pictures > page:ai/pictures]. Machines listed under [slynxsys → AI → Machines > page:ai/machines] link automatically over SSH when AIchatSX is open on both sides.
+Mention @name to call an installed AIcoveSX persona on the local chat model; "@name picture: ..." requests a picture from the running picture server configured in [slynxsys → AI → Pictures > page:ai/pictures]. Machines link over SSH while AIchatSX is open on both. Each needs the other one in its own list: [slynxsys → AI → Machines > page:ai/machines].
 
 set: Display name | name shown for your messages | login name
 set: Auto-pause after | lines without your input before delivery pauses | 50

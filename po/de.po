@@ -12816,10 +12816,6 @@ msgstr ""
 "Halten: Menü. Halten + bewegen: ziehen. Griff: tippen slynxcontrol, halten "
 "slynxbar"
 
-#: apps/slynxsys/pages/appearance.c:2624
-msgid "a locale"
-msgstr "eine Region"
-
 #: apps/slynxsys/pages/appearance.c:2626
 msgid "Locale"
 msgstr "Region"
@@ -23477,3 +23473,8 @@ msgstr "Auftrag abbrechen"
 #: apps/slynxsys/pages/printers.c
 msgid "Installed printers, default printer and print queue (CUPS)."
 msgstr "Installierte Drucker, Standarddrucker und Warteschlange (CUPS)."
+
+#: apps/nav/main.c
+#, c-format
+msgid "Couldn't do that: %s"
+msgstr "Das ging nicht: %s"

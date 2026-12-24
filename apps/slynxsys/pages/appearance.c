@@ -1652,8 +1652,7 @@ int screen_changed(void);              /* screen.c: the screens were changed, no
 const char *language_name(const char *code);
 void languages_more(SxWidget *w, void *data);
 void languages_import(SxWidget *w, void *data);
-int locales_installed(char ***out);
-void locale_label_of(const char *code, char *out, size_t n);
+int locales_list(const char **values, const char **names, const char **dflt);
 /* workspaces.c: the Workspaces tab (how many, the tiling templates) */
 void workspaces_build(SysForm *f);
 int workspaces_changed(void);
@@ -2611,30 +2610,20 @@ static void build(SysForm *f)
     form_tab(f, TAB_LANGUAGE);
     form_heading(f, N_("Language & locale"));
     {
-        /* the locale: its formats (dates, paper, units, money, phone, address) for the whole
-         * session; typed or picked from the installed ones ("Greek, Greece (el_GR.UTF-8)") */
-        static char **LOCALES;
-        static int N_LOCALES;
-        if (!LOCALES)
-            N_LOCALES = locales_installed(&LOCALES);
-        /* nothing chosen: the field shows the locale you're on now (LANG), written only if changed */
-        const char *sys = getenv("LANG");
-        static char now[160];
-        locale_label_of(sys && *sys ? sys : "C", now, sizeof now);
-        SxWidget *loc = form_setting_text_field(f, "language", "locale", N_("a locale"), now);
-        sx_entry_chars(loc, 46);       /* "American English, United States (en_US.UTF-8)" whole */
-        form_line(f, N_("Locale"), &loc, 1);
+        /* the locale: its formats (dates, paper, units, money, phone, address) for the whole session;
+         * nothing chosen: the one you're on now (LANG), written only if changed */
+        static const char *locs[7], *loc_names[7];
+        const char *loc_now;
+        int nl = locales_list(locs, loc_names, &loc_now);
+        form_setting_dropdown(f, N_("Locale"), "language", "locale", locs, loc_names, nl, loc_now);
         form_slynx_only(f);             /* the session sets it; the language under it: everywhere */
-        if (N_LOCALES) {
-            SxSuggest *sg = sx_suggest_new(win, (const char *const *) LOCALES, N_LOCALES);
-            sx_suggest_attach(sg, loc, NULL, NULL);
-        }
         /* the language: the locale's if slynx speaks it, else English; or one of them by hand */
         static char found[32][32];
         static const char *langs[36], *names[36];
         int n = 0;
         langs[n] = "auto", names[n++] = N_("As the locale (else English)");
-        langs[n] = "en_GB", names[n++] = "English (UK)";
+        const char *speaks = sx_setting_get("language", "lang");        /* "en": English (UK), as kept before 0.5.4 */
+        langs[n] = speaks && !strcmp(speaks, "en") ? "en" : "en_GB", names[n++] = "English (UK)";
         int nf = sx_languages(found, 32);
         for (int i = 0; i < nf && n < 36; i++)
             if (strcmp(found[i], "en") && strcmp(found[i], "en_GB")) {

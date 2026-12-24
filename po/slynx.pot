@@ -12410,10 +12410,6 @@ msgstr ""
 msgid "Hold: menu. Hold + move: drag. Handle: tap slynxcontrol, hold slynxbar"
 msgstr ""
 
-#: apps/slynxsys/pages/appearance.c:2624
-msgid "a locale"
-msgstr ""
-
 #: apps/slynxsys/pages/appearance.c:2626
 msgid "Locale"
 msgstr ""
@@ -21214,4 +21210,9 @@ msgstr ""
 
 #: apps/slynxsys/pages/printers.c
 msgid "Installed printers, default printer and print queue (CUPS)."
+msgstr ""
+
+#: apps/nav/main.c
+#, c-format
+msgid "Couldn't do that: %s"
 msgstr ""

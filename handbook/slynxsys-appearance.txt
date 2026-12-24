@@ -45,7 +45,7 @@ Tap: click. Swipe: scroll. Hold: context menu. Hold & move: drag.
 
 The locale sets the format of dates, numbers, paper, units, currency in all programs. The language of slynx can differ from it. Changes take effect at the next login.
 
-set: Locale | any installed locale | the system's
+set: Locale | English (UK), English (US), German, Greek, Spanish; the system's too, if another one | the system's
 set: slynx speaks | As the locale, or a language of slynx | As the locale, else English
 set: Dates | In the locale's language, In slynx's language; only if they differ | In the locale's language
 
