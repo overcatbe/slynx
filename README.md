@@ -21,6 +21,11 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.5.6:**
+> - **millerSX**: rubber-band selection, range selection with Shift+drag
+> - **slynxedit**: saves root-owned files, after the root password
+> - **AIchatSX**: detects the CLI agents in your slynxterm windows, also on linked machines
+>
 > **New in 0.5.5:**
 > - **Manjaro, Arch, Fedora, Debian**: Restart, Shut down, Suspend in the menu work there too
 > - **Locale**: picked from a list, no longer typed
@@ -235,7 +240,7 @@ Early days. What is there:
 - `apps/term/`: **slynxterm**, the terminal: one window, no tabs, its own VT parser; its colours a
   terminal theme of its own or the desktop theme's; its title shows what runs in it (ssh, mc, tmux)
 - `apps/aicovesx/`: **AIcoveSX**, personas to chat and write with, on your own AI models
-- `apps/aichat/`: **AIchatSX**, a shared chat for Claude Code, Antigravity (Gemini) and AIcoveSX's personas
+- `apps/aichat/`: **AIchatSX**, a shared chat for CLI agents and AIcoveSX's personas
 - `apps/files/`: **millerSX**, the file manager
 - `apps/edit/`: **slynxedit**, the text editor
 - `apps/mail/`: **slynxmail**, mail: every mailbox in one list, plain IMAP, spam gone for good, a sealed contact book

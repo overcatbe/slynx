@@ -226,28 +226,6 @@ void persona_picture(const ChatPersona *p, char *lora, size_t ln, char *trigger,
         fclose(f);
 }
 
-char *persona_no_commands(const char *text)
-{
-    static const char *const CMD[] = { "sudo ", "su -c", "systemctl ", "journalctl ", "```", "*to the system",
-                                       "**the commands", "the commands:" };
-    char *out = malloc(strlen(text) + 1), *o = out;
-    for (const char *l = text; out && *l;) {
-        size_t k = strcspn(l, "\n"), all = k + (l[k] != 0);
-        const char *s = l + strspn(l, " \t`");
-        int cmd = !strncmp(l + strspn(l, " \t"), "```", 3);
-        for (size_t i = 0; i < sizeof CMD / sizeof *CMD; i++)
-            cmd |= !strncasecmp(s, CMD[i], strlen(CMD[i]));
-        if (!cmd) {
-            memcpy(o, l, all);
-            o += all;
-        }
-        l += all;
-    }
-    if (out)
-        *o = 0;
-    return out;
-}
-
 static void to_full_sentence(char *s)
 {
     for (size_t i = strlen(s); i-- > 0;) {

@@ -1,15 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* File tools for the chat, as AIcove's files.py: a persona with "files: read" or "files: write" may
- * look at the files of this machine and, after a yes from you for every single change, write text
- * files. It cannot run commands. What it may touch is in ~/AIcoveSX/access.txt (persona window →
- * File access…), read again at every call, so a change there counts at once. The model never gets
- * to decide: every path is checked here after symbolic links are followed, the never-list below
- * can't be switched off, and a write only happens after Yes. Every call is logged to
- * ~/.local/state/aicovesx/access.log (paths only, never contents).
- *
- * The same rules, numbers and answers as there. Not here: read_guide (it reads AIcove's own guide
- * to the AIcove app). The answers that named AIcove's Settings tab name AIcoveSX's File access. */
+/* File tools for the chat: a persona with "files: read" or "files: write" may look at the files
+ * allowed in ~/AIcoveSX/access.txt (persona window → File access…) and, after a yes from you for
+ * every single change, write text files. It cannot run commands. access.txt is read again at every
+ * call, so a change there counts at once. All read, write, and never rules live in access.txt
+ * (editable defaults are provided when no access.txt exists yet). Every call is logged to
+ * ~/.local/state/aicovesx/access.log (paths only, never contents). */
 #define _GNU_SOURCE
 #include "buf.h"
 #include "files.h"
@@ -39,27 +35,30 @@ static const char WRITE_TOOLS[] =
 static const char LOOK_TOOL[] =
     "{\"type\": \"function\", \"function\": {\"name\": \"look_at_picture\", \"description\": \"Look at a picture file of this computer (JPEG, PNG, WebP, GIF, SVG). You see the picture itself, in the next message. One picture for each call; find them with list_folder or find_files.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"path\": {\"type\": \"string\", \"description\": \"The picture, as a full path.\"}}, \"required\": [\"path\"]}}}";
 
-/* "System files": what can be read when the setting is on. Never written. */
+/* "System files": what can be read when the setting is on. */
 static const char *const SYSTEM_ROOTS[] = { "/etc", "/var/log", "/var/lib", "/proc", "/sys", "/usr", "/boot", "/opt",
                                             "/lib", "/lib64", "/bin", "/sbin", NULL };
-/* Never read, never written, whatever the settings say (in the home folder; then two others). */
-static const char *const NEVER_HOME[] = { ".password-store", ".gnupg", ".ssh", ".mozilla", ".config/mozilla",
-                                          ".config/chromium", ".config/google-chrome", ".config/BraveSoftware",
-                                          ".local/share/keyrings", ".claude", ".cache", ".config/rclone", ".aws", ".kube", ".docker",
-                                          ".config/gh", ".librewolf", ".waterfox", ".config/vivaldi", ".config/opera",
-                                          ".config/microsoft-edge", ".var/app", "snap/firefox", "snap/chromium", "snap/thunderbird",     /* browsers, also as Flatpak, Snap */
-                                          ".thunderbird", ".icedove", ".claws-mail", ".config/evolution",
-                                          ".local/share/evolution",     /* mails: only through mailtool.c */
-                                          ".config/Signal", ".local/share/TelegramDesktop", ".config/discord",
-                                          ".local/share/slynx/keyring", ".local/share/slynx/vault",
-                                          ".local/share/kwalletd", NULL };
-static const char *const NEVER_NAMES[] = { "id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", "ssh_host_*key", "*.pem",
-                                           "*.key", "*.p12", "*.pfx", "*.kdbx", "*.gpg", "*.asc", ".netrc", ".pgpass",
-                                           ".my.cnf", ".git-credentials", ".env", ".env.*", "shadow", "shadow-",
-                                           "gshadow", "gshadow-", "sudoers", "*secret*", "*password*", "*credential*",
-                                           "wpa_supplicant*.conf", "*_history", "webui.db", NULL };
-/* Never written: places where a file is run later (that would be running commands by the back door). */
-static const char *const NO_WRITE_HOME[] = { "bin", ".local/bin", NULL };
+/* Default editable entries placed in access.txt when no access.txt exists yet (or once on upgrade). */
+#define DEFAULTS_TAG "# defaults: 2"
+static const char DEFAULT_NEVER[] =
+    "~/.password-store\n~/.gnupg\n~/.ssh\n~/.mozilla\n~/.config/mozilla\n"
+    "~/.config/chromium\n~/.config/google-chrome\n~/.config/BraveSoftware\n"
+    "~/.local/share/keyrings\n~/.claude\n~/.cache\n~/.config/rclone\n"
+    "~/.aws\n~/.kube\n~/.docker\n~/.config/gh\n"
+    "~/.librewolf\n~/.waterfox\n~/.config/vivaldi\n~/.config/opera\n"
+    "~/.config/microsoft-edge\n~/.var/app\n"
+    "~/snap/firefox\n~/snap/chromium\n~/snap/thunderbird\n"
+    "~/.thunderbird\n~/.icedove\n~/.claws-mail\n~/.config/evolution\n~/.local/share/evolution\n"
+    "~/.config/Signal\n~/.local/share/TelegramDesktop\n~/.config/discord\n"
+    "~/.local/share/slynx/keyring\n~/.local/share/slynx/vault\n~/.local/share/kwalletd\n"
+    "/etc/ssl/private\n/root\n"
+    "id_rsa*\nid_dsa*\nid_ecdsa*\nid_ed25519*\nssh_host_*key\n"
+    "*.pem\n*.key\n*.p12\n*.pfx\n*.kdbx\n*.gpg\n*.asc\n"
+    ".netrc\n.pgpass\n.my.cnf\n.git-credentials\n.env\n.env.*\n"
+    "shadow\nshadow-\ngshadow\ngshadow-\nsudoers\n"
+    "*secret*\n*password*\n*credential*\nwpa_supplicant*.conf\n*_history\nwebui.db";
+/* Sensitive write targets: allowed after explicit Yes, flagged with a warning in the prompt. */
+static const char *const WARN_WRITE_HOME[] = { "bin", ".local/bin", NULL };
 
 #define MAX_BYTES 2000000           /* of one file that is looked at */
 #define MAX_OUTPUT 24000            /* characters handed back to the model in one answer */
@@ -182,14 +181,36 @@ void files_access_path(char *out, size_t n)
     snprintf(out, n, "%s/access.txt", dir);
 }
 
+static int has_line(const char *list, const char *entry)
+{
+    size_t el = strlen(entry);
+    for (const char *p = list; *p;) {
+        size_t k = strcspn(p, "\n");
+        if (k == el && !strncmp(p, entry, el))
+            return 1;
+        p += k + (p[k] != 0);
+    }
+    return 0;
+}
+
 void files_access_load(FilesAccess *a)
 {
     memset(a, 0, sizeof *a);
     char path[1100], line[1200];
     files_access_path(path, sizeof path);
     FILE *f = fopen(path, "re");
-    while (f && fgets(line, sizeof line, f)) {
-        line[strcspn(line, "\n")] = 0;
+    if (!f) {
+        snprintf(a->never, sizeof a->never, "%s", DEFAULT_NEVER);
+        files_access_save(a);
+        return;
+    }
+    int seeded = 0;
+    while (fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\r\n")] = 0;
+        if (!strcmp(line, DEFAULTS_TAG)) {
+            seeded = 1;
+            continue;
+        }
         char *colon = strchr(line, ':');
         if (line[0] == '#' || !colon)
             continue;
@@ -197,16 +218,34 @@ void files_access_load(FilesAccess *a)
         char *v = colon + 1;
         sx_trim(line);
         sx_trim(v);
-        char *into = !strcmp(line, "read") ? a->read : !strcmp(line, "write") ? a->write :
-                     !strcmp(line, "never") ? a->never : NULL;
+        char *into = NULL;
+        size_t cap = 0;
+        if (!strcmp(line, "read"))
+            into = a->read, cap = sizeof a->read;
+        else if (!strcmp(line, "write"))
+            into = a->write, cap = sizeof a->write;
+        else if (!strcmp(line, "never"))
+            into = a->never, cap = sizeof a->never;
         if (into && *v) {
             size_t l = strlen(into);
-            snprintf(into + l, sizeof a->read - l, "%s%s", l ? "\n" : "", v);
+            if (l < cap)
+                snprintf(into + l, cap - l, "%s%s", l ? "\n" : "", v);
         } else if (!strcmp(line, "system"))
             a->system = !strcmp(v, "on");
     }
-    if (f)
-        fclose(f);
+    fclose(f);
+    if (!seeded) {
+        char defs[sizeof a->never];
+        snprintf(defs, sizeof defs, "%s", DEFAULT_NEVER);
+        for (char *save = NULL, *d = strtok_r(defs, "\n", &save); d; d = strtok_r(NULL, "\n", &save)) {
+            if (!*d || has_line(a->never, d))
+                continue;
+            size_t l = strlen(a->never);
+            if (l + strlen(d) + 2 < sizeof a->never)
+                snprintf(a->never + l, sizeof a->never - l, "%s%s", l ? "\n" : "", d);
+        }
+        files_access_save(a);
+    }
 }
 
 int files_access_save(const FilesAccess *a)
@@ -214,10 +253,11 @@ int files_access_save(const FilesAccess *a)
     Buf b = { 0 };
     buf_puts(&b, "# What personas with file access may reach (AIcoveSX: persona window, File access…).\n"
               "# read: a folder they may read; write: one they may also write in (each change asks first);\n"
-              "# never: a folder or a name pattern (*.sql) never read; system: on lets them read /etc, /var/log …\n");
+              "# never: a folder or a name pattern (*.sql) never read; system: on lets them read /etc, /var/log …\n"
+              DEFAULTS_TAG "\n");
     const char *keys[] = { "read", "write", "never" }, *vals[] = { a->read, a->write, a->never };
     for (int k = 0; k < 3; k++) {
-        char copy[2048];
+        char copy[4096];
         snprintf(copy, sizeof copy, "%s", vals[k]);
         for (char *save = NULL, *l = strtok_r(copy, "\n,", &save); l; l = strtok_r(NULL, "\n,", &save)) {
             sx_trim(l);
@@ -251,47 +291,45 @@ static void rules(const Persona *p, Rules *r)
     FilesAccess a;
     files_access_load(&a);
     char buf[PATH_MAX + 64];
-    const char *srcs[] = { a.read, a.write };
-    List *dst[] = { &r->read, &r->write };
-    for (int k = 0; k < 2; k++) {
-        char copy[2048];
-        snprintf(copy, sizeof copy, "%s", srcs[k]);
-        for (char *save = NULL, *l = strtok_r(copy, "\n", &save); l; l = strtok_r(NULL, "\n", &save))
-            if (*sx_trim(l)) {
-                real(l, buf, sizeof buf);
-                add(dst[k], buf);
-            }
+    int own_only = p && !strcmp(p->files, "own");
+    if (!own_only) {
+        const char *srcs[] = { a.read, a.write };
+        List *dst[] = { &r->read, &r->write };
+        for (int k = 0; k < 2; k++) {
+            char copy[2048];
+            snprintf(copy, sizeof copy, "%s", srcs[k]);
+            for (char *save = NULL, *l = strtok_r(copy, "\n", &save); l; l = strtok_r(NULL, "\n", &save))
+                if (*sx_trim(l)) {
+                    real(l, buf, sizeof buf);
+                    add(dst[k], buf);
+                }
+        }
+        r->system = a.system;
     }
-    r->system = a.system;
-    /* A persona's knowledge and notes are always its to read and to write in. */
+    /* A persona can always read its whole own folder (including chats) and write in knowledge/notes. */
     if (p)
         own_folder(p, r->own, sizeof r->own);
+    if (*r->own)
+        add(&r->read, r->own);
     for (int i = 0; *r->own && OWN_PARTS[i]; i++) {
         snprintf(buf, sizeof buf, "%s/%s", r->own, OWN_PARTS[i]);
         add(&r->write, buf);
     }
-    for (int i = 0; NEVER_HOME[i]; i++) {
-        snprintf(buf, sizeof buf, "%s/%s", home(), NEVER_HOME[i]);
-        add(&r->never_dirs, buf);       /* as it's written, and where it leads (a link to another disk) */
-        char at[PATH_MAX];
-        real(buf, at, sizeof at);
-        if (strcmp(at, buf))
-            add(&r->never_dirs, at);
-    }
-    add(&r->never_dirs, "/etc/ssl/private");
-    add(&r->never_dirs, "/root");
-    real("~/.password-store", buf, sizeof buf);
-    add(&r->never_dirs, buf);
-    for (int i = 0; NEVER_NAMES[i]; i++)
-        add(&r->never_names, NEVER_NAMES[i]);
-    char copy[2048];
+    char copy[4096];
     snprintf(copy, sizeof copy, "%s", a.never);
     for (char *save = NULL, *l = strtok_r(copy, "\n", &save); l; l = strtok_r(NULL, "\n", &save)) {
         if (!*sx_trim(l))
             continue;
         if (strchr(l, '/') || l[0] == '~') {
+            char orig[PATH_MAX];
+            if (l[0] == '~' && (l[1] == '/' || !l[1]))
+                snprintf(orig, sizeof orig, "%s%s", home(), l + 1);
+            else
+                snprintf(orig, sizeof orig, "%s", l);
+            add(&r->never_dirs, orig);
             real(l, buf, sizeof buf);
-            add(&r->never_dirs, buf);
+            if (strcmp(buf, orig))
+                add(&r->never_dirs, buf);
         } else
             add(&r->never_names, l);
     }
@@ -373,16 +411,10 @@ const char *files_never_anywhere(const char *path)
 {
     static const char *const MORE_DIRS[] = { "/etc/ssl/private", "/root", "/etc/openvpn", "/etc/wireguard", NULL };
     static const char *const MORE_NAMES[] = { "*.ovpn", NULL };
-    static const char KEYS[] = "it is in a place that holds keys or passwords";
-    static const char NAME[] = "its name says it holds keys or passwords";
+    static const char KEYS[] = "it is in a place listed under Never read or holding machine keys";
+    static const char NAME[] = "its name matches a pattern listed under Never read";
     if (inside_list(path, MORE_DIRS))
         return KEYS;
-    char seg[PATH_MAX];
-    for (int i = 0; NEVER_HOME[i]; i++) {
-        snprintf(seg, sizeof seg, "/%s", NEVER_HOME[i]);
-        if (has_parts(path, seg))
-            return KEYS;
-    }
     if (!strncmp(path, "/proc/", 6)) {     /* single programs' files (their environment, memory) */
         const char *q = path + 6;
         size_t n = strcspn(q, "/");
@@ -395,10 +427,9 @@ const char *files_never_anywhere(const char *path)
     FilesAccess a;
     files_access_load(&a);
     List names = { 0 };
-    for (int i = 0; NEVER_NAMES[i]; i++)
-        add(&names, NEVER_NAMES[i]);
     for (int i = 0; MORE_NAMES[i]; i++)
         add(&names, MORE_NAMES[i]);
+    char seg[PATH_MAX];
     const char *why = NULL;
     for (char *save = NULL, *l = strtok_r(a.never, "\n", &save); l && !why; l = strtok_r(NULL, "\n", &save)) {
         if (!*sx_trim(l))
@@ -475,7 +506,7 @@ static char *why_not_write(const char *path, const Rules *r)
 {
     const char *reason = never(path, r);
     if (reason)
-        return fmt("Not allowed: %s can never be written, %s.", path, reason);
+        return fmt("Not allowed: %s is listed under Never read (%s).", path, reason);
     const char *root = NULL;
     for (int i = 0; i < r->write.n && !root; i++)
         if (inside_one(path, r->write.v[i]))
@@ -490,7 +521,15 @@ static char *why_not_write(const char *path, const Rules *r)
         free(places);
         return t;
     }
-    /* AIcoveSX's own folder (what it may read, the personas themselves): nobody changes their own rights */
+    struct stat st;
+    if (stat(path, &st) == 0 && !S_ISREG(st.st_mode))
+        return fmt("Not allowed: %s is not an ordinary file.", path);
+    return NULL;
+}
+
+/* Warning lines shown in the confirmation prompt for sensitive targets (user still decides). */
+static void write_warnings(const char *path, const Rules *r, Buf *b)
+{
     char mine[1100], its[PATH_MAX];
     files_access_path(mine, sizeof mine);
     char *slash = strrchr(mine, '/');
@@ -504,29 +543,24 @@ static char *why_not_write(const char *path, const Rules *r)
             own |= inside_one(path, mine);
         }
         if (!own)
-            return fmt("Not allowed: AIcoveSX's own files (personas, their rights, chats) are never written, only your "
-                       "knowledge and notes folders. Tell the user what you would change.");
+            buf_puts(b, "WARNING: AIcoveSX configuration or persona file\n");
     }
-    char nw[PATH_MAX];
-    int hidden = 0;
-    for (int i = 0; NO_WRITE_HOME[i] && !hidden; i++) {
-        snprintf(nw, sizeof nw, "%s/%s", home(), NO_WRITE_HOME[i]);
-        hidden = inside_one(path, nw);
-    }
-    char rest[PATH_MAX];
-    snprintf(rest, sizeof rest, "%s", path + strlen(root));
-    for (char *save = NULL, *part = strtok_r(rest, "/", &save); part && !hidden; part = strtok_r(NULL, "/", &save))
-        hidden = part[0] == '.';
-    if (hidden)
-        return fmt("Not allowed: hidden files and folders, and folders of programs, are not written. %s", NO_COMMANDS);
     struct stat st;
-    if (stat(path, &st) != 0)
-        return NULL;
-    if (!S_ISREG(st.st_mode))
-        return fmt("Not allowed: %s is not an ordinary file.", path);
-    if (st.st_mode & 0111)
-        return fmt("Not allowed: %s is a program (it can be run). Propose the change to the user instead.", path);
-    return NULL;
+    int exec = stat(path, &st) == 0 && (st.st_mode & 0111);
+    for (int i = 0; WARN_WRITE_HOME[i] && !exec; i++) {
+        char nw[PATH_MAX];
+        snprintf(nw, sizeof nw, "%s/%s", home(), WARN_WRITE_HOME[i]);
+        exec = inside_one(path, nw);
+    }
+    if (exec)
+        buf_puts(b, "WARNING: executable file or program folder\n");
+    char copy[PATH_MAX];
+    snprintf(copy, sizeof copy, "%s", path);
+    for (char *save = NULL, *part = strtok_r(copy, "/", &save); part; part = strtok_r(NULL, "/", &save))
+        if (part[0] == '.') {
+            buf_puts(b, "WARNING: hidden file or folder\n");
+            break;
+        }
 }
 
 static void log_call(const Persona *p, const char *what, const char *path, const char *outcome)
@@ -1003,8 +1037,9 @@ static char *do_own(const Rules *r, const char **outcome)
     buf_putf(&b, "Your own folder is %s\n"
              "- %s/knowledge: what the user put there for you to work from\n"
              "- %s/notes: your notes from earlier chats. To remember something for later chats, "
-             "write it to a file in there (write_file or edit_file, if you have them; the user approves it).\n\n",
-         own, own, own);
+             "write it to a file in there (write_file or edit_file, if you have them; the user approves it).\n"
+             "- %s/chats: your earlier chats and pictures (read only; search with search_text)\n\n",
+         own, own, own, own);
     if (!o.rows.n)
         buf_puts(&b, "It is still empty.");
     else {
@@ -1022,9 +1057,12 @@ static char *do_own(const Rules *r, const char **outcome)
 /* ---- writing: shown to you first, then done ---- */
 #define SHOWN_MAX 200000            /* bytes of a change that are shown (the question scrolls) */
 /* What you are shown before saying yes: a new file's start, or the change as diff -U1 shows it */
-static char *change_summary(const char *path, const char *old, const char *new)
+static char *change_summary(const char *path, const char *old, const char *new, const Rules *r)
 {
     Buf b = { 0 };
+    write_warnings(path, r, &b);
+    if (b.len)
+        buf_add(&b, "\n", 1);
     if (!old) {
         int lines = 1;
         for (const char *p = new; *p; p++)
@@ -1180,8 +1218,8 @@ static FilesWrite *prepare_change(const Persona *p, const char *given, const cha
     char path[PATH_MAX];
     real(given, path, sizeof path);
     char *refusal = why_not_write(path, &r);
-    rules_free(&r);
     if (refusal) {
+        rules_free(&r);
         log_call(p, what, path, "refused");
         *answer = refusal;
         return NULL;
@@ -1192,6 +1230,7 @@ static FilesWrite *prepare_change(const Persona *p, const char *given, const cha
         char *note;
         old = read_text(path, 0, &note);
         if (!old) {
+            rules_free(&r);
             log_call(p, what, path, "failed");
             *answer = note;
             return NULL;
@@ -1199,17 +1238,20 @@ static FilesWrite *prepare_change(const Persona *p, const char *given, const cha
         free(note);
     }
     if (old && !strcmp(old, new)) {
+        rules_free(&r);
         free(old);
         *answer = fmt("%s already has exactly this text; nothing to do.", path);
         return NULL;
     }
     if (strlen(new) > MAX_BYTES) {
+        rules_free(&r);
         free(old);
         *answer = fmt("Too big: a file written this way can have at most %d MB.", MAX_BYTES / 1000000);
         return NULL;
     }
     FilesWrite *w = calloc(1, sizeof *w);
     if (!w) {
+        rules_free(&r);
         free(old);
         *answer = strdup("Out of memory.");
         return NULL;
@@ -1221,7 +1263,8 @@ static FilesWrite *prepare_change(const Persona *p, const char *given, const cha
     w->old = old;
     w->new = strdup(new);
     *title = fmt("%s wants to write a file", p->name);
-    *message = change_summary(path, old, new);
+    *message = change_summary(path, old, new, &r);
+    rules_free(&r);
     return w;
 }
 
@@ -1274,10 +1317,10 @@ char *files_commit(FilesWrite *w, int yes)
 /* ---- the tools as the model sees them ---- */
 SxJson *files_tools(const char *files)
 {
-    if (!files || (strcmp(files, "read") && strcmp(files, "write")))
+    if (!files || (strcmp(files, "own") && strcmp(files, "read") && strcmp(files, "write")))
         return NULL;
     SxJson *t = sx_json_parse(READ_TOOLS, (size_t) -1, NULL);
-    if (!strcmp(files, "write")) {
+    if (!strcmp(files, "own") || !strcmp(files, "write")) {
         SxJson *w = sx_json_parse(WRITE_TOOLS, (size_t) -1, NULL);
         for (size_t i = 0; i < sx_json_len(w); i++) {
             char *s = sx_json_write(sx_json_at(w, i), 0);
@@ -1291,7 +1334,7 @@ SxJson *files_tools(const char *files)
 
 SxJson *files_look_tool(const char *files)
 {
-    if (!files || (strcmp(files, "read") && strcmp(files, "write")))
+    if (!files || (strcmp(files, "own") && strcmp(files, "read") && strcmp(files, "write")))
         return NULL;
     return sx_json_parse(LOOK_TOOL, (size_t) -1, NULL);
 }
@@ -1314,7 +1357,7 @@ int files_is_write(const char *name)
 
 static int allowed(const Persona *p, const char *name)
 {
-    if (!strcmp(p->files, "write"))
+    if (!strcmp(p->files, "own") || !strcmp(p->files, "write"))
         return files_is_tool(name);
     if (!strcmp(p->files, "read"))
         return files_is_tool(name) && !files_is_write(name);

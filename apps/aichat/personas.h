@@ -15,5 +15,4 @@ int persona_ask(SxApp *app, const ChatPersona *p, const char *chat,
 void persona_picture(const ChatPersona *p, char *lora, size_t ln, char *trigger, size_t tn,
                      char *looks, size_t kn);
 const char *persona_words(const char *text);
-char *persona_no_commands(const char *text);
 #endif

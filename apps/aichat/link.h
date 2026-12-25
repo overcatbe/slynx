@@ -6,7 +6,8 @@
 #include "slynx.h"
 
 const char *link_here(void);                /* local short hostname */
-void link_start(SxApp *app, void (*changed)(void), void (*got)(const char *peer, const char *json));
+void link_start(SxApp *app, void (*changed)(void), void (*got)(const char *peer, const char *json),
+                void (*subscribed)(void));
 void link_reload(void);                     /* re-read slynxsys → AI → Machines */
 int link_subscribe(int fd);                 /* incoming aichatsx --stream subscriber */
 void link_send(SxJson *line);               /* takes ownership of line */

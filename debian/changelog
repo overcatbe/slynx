@@ -1,3 +1,12 @@
+slynx (0.5.6) unstable; urgency=medium
+
+  * millerSX: rubber-band selection, range selection with Shift+drag.
+  * slynxedit: saves root-owned files, after the root password.
+  * AIchatSX: detects CLI agents in slynxterm, also on linked machines.
+  * More in docs/changes.md.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Fri, 25 Dec 2026 10:57:58 +0200
+
 slynx (0.5.5) unstable; urgency=medium
 
   * slynxnav: Restart, Shut down, Suspend, Hibernate work with systemd too.

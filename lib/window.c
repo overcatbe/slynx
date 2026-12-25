@@ -432,10 +432,85 @@ static int others_stay(SxWindow *w)
     return 0;
 }
 
+static struct {
+    SxWidget *wd;
+    int top, bottom;
+    int x, y;
+    int timer;
+} DRAG_REP;
+
+static void drag_rep_stop(SxWidget *wd)
+{
+    if (!DRAG_REP.wd || (wd && DRAG_REP.wd != wd))
+        return;
+    if (DRAG_REP.timer && DRAG_REP.wd->win && DRAG_REP.wd->win->app)
+        sx_after_cancel(DRAG_REP.wd->win->app, DRAG_REP.timer);
+    memset(&DRAG_REP, 0, sizeof DRAG_REP);
+}
+
+static void drag_rep_tick(SxApp *app, void *data)
+{
+    (void) data;
+    DRAG_REP.timer = 0;
+    SxWidget *wd = DRAG_REP.wd;
+    if (!wd || !wd->win || wd->win->closing || wd->win->grab != wd || !wd->cls->drag) {
+        drag_rep_stop(NULL);
+        return;
+    }
+    SxWindow *w = wd->win;
+    Window r, ch;
+    int rx, ry, wx = 0, wy = 0;
+    unsigned mask = 0;
+    if (!XQueryPointer(app->dpy, w->win, &r, &ch, &rx, &ry, &wx, &wy, &mask) || !(mask & Button1Mask)) {
+        drag_rep_stop(NULL);
+        w->grab = NULL;
+        wd->pressed = 0;
+        if (wd->cls->release)
+            wd->cls->release(wd, wx - wd->x, wy - wd->y, 0);
+        w->dirty = 1;
+        return;
+    }
+    DRAG_REP.x = wx - wd->x;
+    DRAG_REP.y = wy - wd->y;
+    if (DRAG_REP.y < DRAG_REP.top || DRAG_REP.y >= DRAG_REP.bottom) {
+        wd->cls->drag(wd, DRAG_REP.x, DRAG_REP.y);
+        if (DRAG_REP.wd == wd && wd->win == w && !w->closing && w->grab == wd && !DRAG_REP.timer)
+            DRAG_REP.timer = sx_after(app, 50, drag_rep_tick, NULL);
+    }
+}
+
+void sx_drag_repeat(SxWidget *wd, int top, int bottom)
+{
+    if (!wd || !wd->win || wd->win->closing || wd->win->grab != wd || !wd->cls->drag)
+        return;
+    if (DRAG_REP.wd && DRAG_REP.wd != wd)
+        drag_rep_stop(NULL);
+    DRAG_REP.wd = wd;
+    DRAG_REP.top = top;
+    DRAG_REP.bottom = bottom;
+    SxWindow *w = wd->win;
+    Window r, ch;
+    int rx, ry, wx = 0, wy = 0;
+    unsigned mask = 0;
+    if (XQueryPointer(w->app->dpy, w->win, &r, &ch, &rx, &ry, &wx, &wy, &mask) && (mask & Button1Mask)) {
+        DRAG_REP.x = wx - wd->x;
+        DRAG_REP.y = wy - wd->y;
+        if ((DRAG_REP.y < top || DRAG_REP.y >= bottom) && !DRAG_REP.timer)
+            DRAG_REP.timer = sx_after(w->app, 50, drag_rep_tick, NULL);
+    }
+}
+
+void sx_drag_repeat_stop(SxWidget *wd)
+{
+    drag_rep_stop(wd);
+}
+
 void sx_window_close(SxWindow *w)
 {
     if (w == w->app->main_win && !w->closing && others_stay(w))
         return;
+    if (DRAG_REP.wd && DRAG_REP.wd->win == w)
+        drag_rep_stop(NULL);
     w->closing = 1;
 }
 
@@ -515,6 +590,7 @@ void sx_window_focus(SxWindow *w, SxWidget *wd)
 void sx_widget_destroy(SxWidget *wd)
 {
     SxWindow *w = wd->win;
+    drag_rep_stop(wd);
     sx_tip_forget(wd);
     if (w) {
         for (int i = 0; i < w->n_widgets; i++)
@@ -694,6 +770,7 @@ void sx_window_event(SxWindow *w, XEvent *ev)
             w->bar_drag = NULL;
             if (w->grab) {
                 SxWidget *wd = w->grab;
+                drag_rep_stop(wd);
                 w->grab = NULL;
                 wd->pressed = 0;
                 if (wd->cls->release)
@@ -712,8 +789,20 @@ void sx_window_event(SxWindow *w, XEvent *ev)
             break;
         }
         if (w->grab) {
+            int wx = x - w->grab->x, wy = y - w->grab->y;
             if (w->grab->cls->drag)
-                w->grab->cls->drag(w->grab, x - w->grab->x, y - w->grab->y);
+                w->grab->cls->drag(w->grab, wx, wy);
+            if (w->grab && DRAG_REP.wd == w->grab) {
+                DRAG_REP.x = wx;
+                DRAG_REP.y = wy;
+                int out = wy < DRAG_REP.top || wy >= DRAG_REP.bottom;
+                if (out && !DRAG_REP.timer)
+                    DRAG_REP.timer = sx_after(app, 50, drag_rep_tick, NULL);
+                else if (!out && DRAG_REP.timer) {
+                    sx_after_cancel(app, DRAG_REP.timer);
+                    DRAG_REP.timer = 0;
+                }
+            }
         } else {
             SxWidget *wd = widget_at(w, x, y);
             set_hover(w, wd);
@@ -829,6 +918,7 @@ void sx_window_event(SxWindow *w, XEvent *ev)
             SxWidget *wd = w->grab;
             int x = ev->xbutton.x - wd->x, y = ev->xbutton.y - wd->y;
             int inside = x >= 0 && y >= 0 && x < wd->w && y < wd->h;
+            drag_rep_stop(wd);
             w->grab = NULL;
             wd->pressed = 0;
             if (wd->cls->release)

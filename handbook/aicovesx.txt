@@ -6,7 +6,7 @@ Chat program for AI personas that run on local models: with web search, pictures
 
 == The window
 
-- Menu bar: Personas (show or hide the list), Writing, All jobs, Settings, Stop all; on the right Never write
+- Menu bar: Personas (show or hide the list), Writing, All jobs, Settings, Stop all; on the right File access & Never write
 - AI persona, row 1: name, title of the chat, folder of the chat
 - Row 2: Edit, New chat, Delete, Chats, Jobs, Knowledge
 - Row 3: model, Start or Stop, what is running, context, Summarise. A green dot marks the selected model if it is running
@@ -76,12 +76,12 @@ persona-settings.txt contains the sentences all AI personas get in addition to t
 
 An AI persona has no access to files, machines or mails until the user allows it.
 
-set: Files | no access; read; read, and write after a question each time | no access
+set: Files | no access; own folder only (read own folder & chats, write knowledge & notes); read; read, and write after a question each time | no access
 set: Mail | No access, Newest 100, Newest 200 | No access
 set: Machines | this machine, hosts from ~/.ssh/config | none
 set: May | Look only; Look, and commands after your yes: each one is confirmed | Look only
 
-File access… sets the folders for all AI personas. With a model with eyes the persona also looks at pictures there, one at a time; the chat shows each one. Always blocked are keys, password stores, the folders of browsers, mail programs, chat programs, the logins of rclone, the data of [slynx-keyring > doc:slynx-keyring] & [slynxvault > doc:slynxvault], also if a link leads there. Never read takes more folders, or patterns for names such as *.sql. System files allows reading /etc, /var/log, /usr & others; they are never written. The AIcoveSX folder is never written either, except the AI persona's own knowledge & notes.
+File access… sets the folders for all AI personas in ~/AIcoveSX/access.txt. With a model with eyes the persona also looks at pictures there, one at a time; the chat shows each one. Never read holds editable folders and filename patterns (e.g. ~/.ssh, *.key) excluded from reading and writing; the default entries are written into access.txt at the first start and added once to a file from before 0.5.6. An entry removed afterwards stays removed. System files allows reading /etc, /var/log, /usr & others. Every write asks for confirmation first and shows a warning when targeting executables, hidden files, or AIcoveSX's own configuration files.
 
 The question before a write or a command shows all of it & starts on No. Commands never run as root. Other machines are reached with a key of its own, created with Make its key.
 

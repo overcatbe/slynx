@@ -6,6 +6,8 @@
 #include "tools.h"
 #include <ctype.h>
 #include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <signal.h>
 #include <stdio.h>
@@ -13,6 +15,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 #define FOLDER "aichatsx-pictures"
@@ -186,20 +189,22 @@ static void next_one(void)
     int wide = has_word(j->what, "wide") || has_word(j->what, "landscape");
     snprintf(ask.shape, sizeof ask.shape, "%s", wide ? "wide" : "portrait");
     snprintf(ask.desc, sizeof ask.desc, "%s", j->what);
-    char lora[PATH_MAX] = "", trigger[128] = "", looks[600] = "";
-    persona_picture(&j->who, lora, sizeof lora, trigger, sizeof trigger, looks, sizeof looks);
-    if (in_it(&j->who, j->what, trigger)) {
-        snprintf(ask.person, sizeof ask.person, "%s", looks);
-        if (*lora) {
-            snprintf(ask.lora[0].file, sizeof ask.lora[0].file, "%.*s", (int) (sizeof ask.lora[0].file - 1), lora);
-            snprintf(ask.lora[0].trigger, sizeof ask.lora[0].trigger, "%s", trigger);
-            ask.lora[0].strength = 1.0;
-            ask.n_loras = 1;
+    char home[PATH_MAX] = "", url[400];
+    if (*j->who.id) {
+        char lora[PATH_MAX] = "", trigger[128] = "", looks[600] = "";
+        persona_picture(&j->who, lora, sizeof lora, trigger, sizeof trigger, looks, sizeof looks);
+        if (in_it(&j->who, j->what, trigger)) {
+            snprintf(ask.person, sizeof ask.person, "%s", looks);
+            if (*lora) {
+                snprintf(ask.lora[0].file, sizeof ask.lora[0].file, "%.*s", (int) (sizeof ask.lora[0].file - 1), lora);
+                snprintf(ask.lora[0].trigger, sizeof ask.lora[0].trigger, "%s", trigger);
+                ask.lora[0].strength = 1.0;
+                ask.n_loras = 1;
+            }
         }
+        const char *h = getenv("HOME");
+        snprintf(home, sizeof home, "%s/AIcoveSX/personas/%s", h ? h : "", j->who.id);
     }
-    char home[PATH_MAX], url[400];
-    const char *h = getenv("HOME");
-    snprintf(home, sizeof home, "%s/AIcoveSX/personas/%s", h ? h : "", j->who.id);
     PaintPut put[PAINT_LORAS];
     int n_put = 0;
     char *body = paint_request(&ask, &tool, addr, home, PAINT_PLAIN, url, sizeof url, put, &n_put);
@@ -233,6 +238,106 @@ int paint_ask(const ChatPersona *p, const char *what)
     snprintf(Q[NQ++].what, sizeof Q->what, "%s", what);
     next_one();
     return 1;
+}
+
+static const char *pic_ext(const unsigned char *h, size_t n)
+{
+    if (n >= 8 && !memcmp(h, "\x89PNG\r\n\x1a\n", 8))
+        return "png";
+    if (n >= 3 && h[0] == 0xff && h[1] == 0xd8 && h[2] == 0xff)
+        return "jpg";
+    if (n >= 12 && !memcmp(h, "RIFF", 4) && !memcmp(h + 8, "WEBP", 4))
+        return "webp";
+    if (n >= 6 && (!memcmp(h, "GIF87a", 6) || !memcmp(h, "GIF89a", 6)))
+        return "gif";
+    if (n >= 2 && h[0] == 'B' && h[1] == 'M')
+        return "bmp";
+    return NULL;
+}
+
+int paint_attach(const char *src, char *full, size_t fn, char *rel, size_t rn, char *err, size_t en)
+{
+    if (!*DIR_) {
+        snprintf(err, en, "%s", _("Picture folder is unavailable."));
+        return -1;
+    }
+    struct stat st;
+    if (!src || *src != '/' || stat(src, &st) != 0 || !S_ISREG(st.st_mode)) {
+        snprintf(err, en, "%s", _("Image file not found."));
+        return -1;
+    }
+    if (st.st_size <= 0 || st.st_size > 25 * 1024 * 1024) {
+        snprintf(err, en, "%s", _("Image file must be between 1 byte and 25 MB."));
+        return -1;
+    }
+    int in = open(src, O_RDONLY | O_CLOEXEC);
+    if (in < 0) {
+        snprintf(err, en, "%s", _("Cannot open image file."));
+        return -1;
+    }
+    unsigned char hdr[16];
+    ssize_t hn = read(in, hdr, sizeof hdr);
+    const char *ext = hn > 0 ? pic_ext(hdr, (size_t) hn) : NULL;
+    if (!ext) {
+        close(in);
+        snprintf(err, en, "%s", _("Not a supported image file (PNG, JPEG, WebP, GIF, BMP)."));
+        return -1;
+    }
+    char pdir[260];
+    snprintf(pdir, sizeof pdir, "%s/pictures", DIR_);
+    mkdir(pdir, 0700);
+    int out = -1;
+    for (int tries = 0; tries < 16 && out < 0; tries++) {
+        snprintf(rel, rn, "pictures/%ld-%08x.%s", (long) time(NULL), arc4random(), ext);
+        if (snprintf(full, fn, "%s/%s", DIR_, rel) >= (int) fn)
+            break;
+        out = open(full, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+    }
+    if (out < 0) {
+        close(in);
+        snprintf(err, en, "%s", _("Cannot store image file."));
+        return -1;
+    }
+    unsigned char buf[16384];
+    int ok = 1;
+    for (ssize_t left = hn, off = 0; left > 0 && ok;) {
+        ssize_t w = write(out, hdr + off, (size_t) left);
+        if (w < 0 && errno == EINTR)
+            continue;
+        if (w <= 0)
+            ok = 0;
+        else
+            off += w, left -= w;
+    }
+    while (ok) {
+        ssize_t got = read(in, buf, sizeof buf);
+        if (got < 0 && errno == EINTR)
+            continue;
+        if (got < 0) {
+            ok = 0;
+            break;
+        }
+        if (got == 0)
+            break;
+        for (ssize_t left = got, off = 0; left > 0 && ok;) {
+            ssize_t w = write(out, buf + off, (size_t) left);
+            if (w < 0 && errno == EINTR)
+                continue;
+            if (w <= 0)
+                ok = 0;
+            else
+                off += w, left -= w;
+        }
+    }
+    close(in);
+    if (close(out) != 0)
+        ok = 0;
+    if (!ok) {
+        unlink(full);
+        snprintf(err, en, "%s", _("Failed to copy image file."));
+        return -1;
+    }
+    return 0;
 }
 
 static int safe_rel(const char *rel)

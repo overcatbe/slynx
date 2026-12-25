@@ -49,6 +49,7 @@ key: Middle click on a folder | new window
 key: Shift+wheel, tilt the wheel | scroll the columns sideways
 key: Drag the edge of a column | change its width; a double click resets it
 key: Drag files | Ctrl copies, Shift moves, both link, Alt or the right button asks
+key: Drag from empty space, Shift+drag | mark files in columns, Gallery, or Details; Ctrl adds to existing marks; Esc cancels and restores previous marks
 
 == Toolbar
 

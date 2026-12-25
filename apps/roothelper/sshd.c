@@ -108,6 +108,22 @@ char *rh_slurp(const char *path, size_t max)
     return b;
 }
 
+int rh_write_all(int fd, const void *buf, size_t n)
+{
+    const unsigned char *p = buf;
+    while (n > 0) {
+        ssize_t k = write(fd, p, n);
+        if (k < 0) {
+            if (errno == EINTR)
+                continue;
+            return 0;
+        }
+        p += (size_t) k;
+        n -= (size_t) k;
+    }
+    return 1;
+}
+
 /* written beside and renamed over: the file is either the old or the new one, never half */
 int rh_put(const char *path, const char *text, mode_t mode)
 {
@@ -116,7 +132,7 @@ int rh_put(const char *path, const char *text, mode_t mode)
     unlink(tmp);
     int fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, mode);
     size_t n = strlen(text);
-    int ok = fd >= 0 && fchmod(fd, mode) == 0 && write(fd, text, n) == (ssize_t) n && fsync(fd) == 0;
+    int ok = fd >= 0 && fchmod(fd, mode) == 0 && rh_write_all(fd, text, n) && fsync(fd) == 0;
     if (fd >= 0)
         close(fd);
     if (!ok || rename(tmp, path) != 0) {

@@ -205,6 +205,7 @@ int sx_dbus_watch(SxApp *app, struct DBusConnection *c, void (*lost)(SxApp *app)
  * listening for such lines (got: without its line end; may be changed); 0: another one does, or it can't */
 int sx_one_ask(const char *name, const char *line);
 int sx_one_listen(SxApp *app, const char *name, void (*got)(char *line));
+int sx_runtime_path(char *out, size_t n, const char *name); /* $XDG_RUNTIME_DIR/<name> or /run/user/<uid>/<name> */
 /* tray.c: the program's icon in the tray. The texts are asked for when a tray wants them (good until the
  * next call) */
 typedef struct {
@@ -1103,6 +1104,8 @@ void sx_set_title(SxApp *app, Window win, const char *utf8);
 void sx_title_of(Display *dpy, Window win, char *out, size_t n);    /* "" when it has none */
 void sx_window_redraw(SxWindow *w);         /* painted again after the current event */
 unsigned sx_pointer_mods(SxWindow *w);       /* Shift, Ctrl … (X's mask) held right now: a widget's press doesn't bring them */
+void sx_drag_repeat(SxWidget *w, int top, int bottom); /* repeat cls->drag every 50 ms while button 1 is held outside [top, bottom) */
+void sx_drag_repeat_stop(SxWidget *w);
 int sx_esc_closes(SxWindow *w, KeySym ks, unsigned state, void *data);     /* an on_key: Esc closes the window */
 void sx_window_flush(SxWindow *w);          /* painted now, if something changed (before a slow step) */
 void sx_window_relayout(SxWindow *w);

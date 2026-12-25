@@ -590,11 +590,25 @@ static void claim(Text *t)
  * further: dragging past the edge scrolls) */
 static int at_point(Text *t, int x, int y)
 {
-    int lh = line_h(t), dy = y - pad(t);
-    int row = dy < 0 ? -1 : dy / lh;
-    if (row >= visible_rows(t))
-        row = visible_rows(t);
-    return at_x(t, t->top + row, x - pad(t) + t->left);
+    int lh = line_h(t), p = pad(t), dy = y - p, vr = visible_rows(t);
+    int row;
+    if (dy < 0) {
+        int step = 1 + (-dy) / (lh * 3 > 0 ? lh * 3 : 1);
+        if (vr > 0 && step > vr)
+            step = vr;
+        row = -step;
+    } else if (y >= t->base.h - p) {
+        int over = y - (t->base.h - p);
+        int step = 1 + over / (lh * 3 > 0 ? lh * 3 : 1);
+        if (vr > 0 && step > vr)
+            step = vr;
+        row = vr - 1 + step;
+    } else {
+        row = dy / (lh > 0 ? lh : 1);
+        if (row >= vr)
+            row = vr - 1;
+    }
+    return at_x(t, t->top + row, x - p + t->left);
 }
 
 static void middle_pasted(const char *text, void *data);
@@ -649,6 +663,7 @@ static void press(SxWidget *w, int x, int y, int button)
     t->cursor = t->anchor = at;         /* a click: the cursor here, nothing selected; dragging selects */
     t->selecting = 1;
     t->want_x = -1;
+    sx_drag_repeat(w, pad(t), w->h - pad(t));
     sx_widget_redraw(w);
 }
 
@@ -681,6 +696,7 @@ static void release(SxWidget *w, int x, int y, int inside)
 {
     (void) y;
     Text *t = (Text *) w;
+    sx_drag_repeat_stop(w);
     if (t->selecting) {
         t->selecting = 0;
         claim(t);

@@ -202,7 +202,8 @@ static const char *read_head(const char *text, Persona *p, PersonaSettings *s, B
                 snprintf(p->voice_server, sizeof p->voice_server, "%s", value);
                 used = 1;
             } else if (p && !strcmp(key, "files")) {
-                snprintf(p->files, sizeof p->files, "%s", !strcmp(value, "read") || !strcmp(value, "write") ? value : "");
+                snprintf(p->files, sizeof p->files, "%s",
+                         !strcmp(value, "own") || !strcmp(value, "read") || !strcmp(value, "write") ? value : "");
                 used = 1;
             } else if (p && !strcmp(key, "mail")) {
                 int n = atoi(value);

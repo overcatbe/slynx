@@ -75,6 +75,7 @@ static struct {
     int mic_on;                     /* held: recording */
     SxWidget *agent;                /* the agent: every persona's jobs */
     SxWidget *writing;              /* ✎: the Writing window */
+    SxWidget *access;               /* shared File access… dialog (~/AIcoveSX/access.txt) */
     SxWidget *never;                /* ⛔: the words no persona may use */
     SxWidget *clock;                /* the clock: the chosen persona's jobs */
     int chosen;                     /* a persona has been chosen (at the start: nobody) */
@@ -4598,6 +4599,12 @@ static void know_clicked(SxWidget *w, void *d)
     knowledge_window(A.app, &A.p[A.cur], "millersx");     /* its files, Add… (millerSX picks), the trash */
 }
 
+static void access_clicked(SxWidget *w, void *d)
+{
+    (void) w; (void) d;
+    editor_access_open();
+}
+
 static void never_clicked(SxWidget *w, void *d)
 {
     (void) w; (void) d;
@@ -5196,6 +5203,7 @@ static void layout(SxWindow *w, void *d)
         }
     }
     sx_widget_place(A.never, w->w - p - gh, 0, gh, gh);
+    sx_widget_place(A.access, w->w - p - 2 * gh - sx_pt(A.app, 4), 0, gh, gh);
     /* the persona list, under the general bar, when it's open */
     int cw = A.bar ? column_w() : 0, x = cw + p, rw = w->w - x - p;
     if (A.bar) {                    /* under the list: + New, then Import… | Export… */
@@ -5586,6 +5594,8 @@ int main(int argc, char **argv)
     A.writing = menu_item(A.win, "accessories-text-editor", _("Writing"), _("Stories, chapter by chapter"));
     sx_widget_on_change(A.writing, writing_clicked, NULL);
     voices_on_change(voices_changed);
+    A.access = icon_new(A.win, "folder", _("File access…"));
+    sx_widget_on_change(A.access, access_clicked, NULL);
     A.never = icon_new(A.win, "action-unavailable", _("Never write"));
     sx_widget_on_change(A.never, never_clicked, NULL);
     sx_widget_on_change(A.agent, agent_clicked, NULL);

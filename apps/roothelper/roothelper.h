@@ -14,11 +14,13 @@ int keyring_pam(int argc, char **argv);    /* pam.c: the login opens the slynx k
 int framecap(int argc, char **argv);       /* framecap.c: Xorg loads slynxcap, or not */
 int timezone_set(int argc, char **argv);   /* timezone.c: the computer's time zone */
 int xkb_layout(int argc, char **argv);     /* xkb.c: your own keyboard layout in X's folder */
+int file_save(int argc, char **argv);      /* file.c: slynxedit saves one file over a private pipe */
 
 /* sshd.c, for the others too: a small file into memory (NULL: not there); one written beside
  * and renamed over, never half */
 #include <stddef.h>
 #include <sys/types.h>
 char *rh_slurp(const char *path, size_t max);
+int rh_write_all(int fd, const void *buf, size_t n);
 int rh_put(const char *path, const char *text, mode_t mode);
 #endif

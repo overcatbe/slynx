@@ -2,10 +2,13 @@
  * Copyright (C) 2026 overcatbe */
 #define _GNU_SOURCE
 #include "hub.h"
+#include <dirent.h>
 #include <errno.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/prctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/time.h>
@@ -18,19 +21,6 @@
 static HubAsked ASKED;
 static HubWait WAITED;
 static HubStream STREAMED;
-
-static int runtime(char *out, size_t n, const char *name)
-{
-    const char *run = getenv("XDG_RUNTIME_DIR");
-    if (run && *run == '/')
-        return snprintf(out, n, "%s/%s", run, name) < (int) n;
-    char fb[64];
-    struct stat st;
-    snprintf(fb, sizeof fb, "/run/user/%u", (unsigned) getuid());
-    if (stat(fb, &st) == 0 && S_ISDIR(st.st_mode) && st.st_uid == getuid() && (st.st_mode & 077) == 0)
-        return snprintf(out, n, "%s/%s", fb, name) < (int) n;
-    return 0;
-}
 
 static int reach(const char *path, int timeout_s)
 {
@@ -161,7 +151,7 @@ static void asked(SxApp *app, void *data)
                 }
             } else {
                 int ok = 0;
-                char *answer = ASKED(what, pid, id, sx_json_str_or(sx_json_get(j, "text"), ""), &ok);
+                char *answer = ASKED(what, id, sx_json_str_or(sx_json_get(j, "text"), ""), &ok);
                 put_all(fd, ok ? "1" : "0", 1);
                 if (answer)
                     put_all(fd, answer, strlen(answer));
@@ -179,7 +169,7 @@ int hub_listen(SxApp *app, HubAsked a, HubWait w, HubStream s)
 {
     static int fd;
     struct sockaddr_un at = { .sun_family = AF_UNIX };
-    if (!runtime(at.sun_path, sizeof at.sun_path, SOCK_NAME))
+    if (!sx_runtime_path(at.sun_path, sizeof at.sun_path, SOCK_NAME))
         return 0;
     int there = reach(at.sun_path, 2);
     if (there >= 0) {
@@ -199,25 +189,31 @@ int hub_listen(SxApp *app, HubAsked a, HubWait w, HubStream s)
     return ok && sx_watch(app, fd, asked, &fd);
 }
 
-/* Claude Code session PID from CLAUDE_CODE_MESSAGING_SOCKET */
-static int claude_pid(void)
-{
-    const char *s = getenv("CLAUDE_CODE_MESSAGING_SOCKET"), *b = s ? strrchr(s, '/') : NULL;
-    return b ? atoi(b + 1) : 0;
-}
-
-static const char *env_id(const char *override)
+/* Session ID: explicit --id, else $AICHATSX_ID, else $ANTIGRAVITY_CONVERSATION_ID,
+ * else the enclosing slynxterm PID ("term-<pid>"), else "pid-<ppid>". */
+static const char *resolve_id(const char *override, char *buf, size_t n)
 {
     if (override && *override)
         return override;
-    const char *a = getenv("ANTIGRAVITY_CONVERSATION_ID");
-    return a && *a ? a : "";
+    const char *v = getenv("AICHATSX_ID");
+    if (v && *v)
+        return v;
+    v = getenv("ANTIGRAVITY_CONVERSATION_ID");
+    if (v && *v)
+        return v;
+    int tp = hub_term_for((int) getpid());
+    if (tp > 0) {
+        snprintf(buf, n, "term-%d", tp);
+        return buf;
+    }
+    snprintf(buf, n, "pid-%d", (int) getppid());
+    return buf;
 }
 
 int hub_ask(const char *what, const char *id, const char *text, char **answer)
 {
-    char path[108];
-    int fd = runtime(path, sizeof path, SOCK_NAME) ? reach(path, 2) : -1, done = -1;
+    char path[108], idbuf[48];
+    int fd = sx_runtime_path(path, sizeof path, SOCK_NAME) ? reach(path, 2) : -1, done = -1;
     *answer = NULL;
     if (fd < 0)
         return -1;
@@ -225,8 +221,7 @@ int hub_ask(const char *what, const char *id, const char *text, char **answer)
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
     SxJson *j = sx_json_new_object();
     sx_json_set(j, "do", sx_json_new_string(what));
-    sx_json_set(j, "pid", sx_json_new_int(claude_pid()));
-    const char *sid = env_id(id);
+    const char *sid = resolve_id(id, idbuf, sizeof idbuf);
     if (*sid)
         sx_json_set(j, "id", sx_json_new_string(sid));
     sx_json_set(j, "text", sx_json_new_string(text ? text : ""));
@@ -247,38 +242,48 @@ int hub_ask(const char *what, const char *id, const char *text, char **answer)
 
 int hub_wait(const char *id, const char *name, char **out)
 {
-    char path[108];
+    char path[108], idbuf[48];
     *out = NULL;
-    int fd = runtime(path, sizeof path, SOCK_NAME) ? reach(path, 0) : -1;
-    if (fd < 0)
+    pid_t parent = getppid();
+    prctl(PR_SET_PDEATHSIG, SIGTERM);
+    if (getppid() != parent)
         return -1;
-    SxJson *j = sx_json_new_object();
-    sx_json_set(j, "do", sx_json_new_string("wait"));
-    const char *sid = env_id(id);
-    char fallback[32];
-    if (!*sid) {
-        snprintf(fallback, sizeof fallback, "pid-%d", (int) getppid());
-        sid = fallback;
+    int term_pid = hub_term_for((int) getpid());
+    const char *sid = resolve_id(id, idbuf, sizeof idbuf);
+    for (;;) {
+        if (getppid() != parent || (parent > 1 && kill(parent, 0) != 0))
+            return -1;
+        if (term_pid > 0 && kill(term_pid, 0) != 0)
+            return -1;
+        int fd = sx_runtime_path(path, sizeof path, SOCK_NAME) ? reach(path, 0) : -1;
+        if (fd >= 0) {
+            SxJson *j = sx_json_new_object();
+            sx_json_set(j, "do", sx_json_new_string("wait"));
+            sx_json_set(j, "id", sx_json_new_string(sid));
+            sx_json_set(j, "name", sx_json_new_string(name && *name ? name : ""));
+            sx_json_set(j, "pid", sx_json_new_int((int) parent));
+            char *line = sx_json_write(j, 0);
+            int ok = line && put_all(fd, line, strlen(line)) && put_all(fd, "\n", 1);
+            free(line);
+            sx_json_free(j);
+            if (ok) {
+                char *got = take(fd, 0);
+                close(fd);
+                if (got && got[0] == '\x04') {
+                    free(got);
+                    return 0;
+                }
+                if (got && *got) {
+                    *out = got;
+                    return 1;
+                }
+                free(got);
+            } else {
+                close(fd);
+            }
+        }
+        sleep(2);
     }
-    sx_json_set(j, "id", sx_json_new_string(sid));
-    sx_json_set(j, "name", sx_json_new_string(name && *name ? name : "Gemini"));
-    sx_json_set(j, "pid", sx_json_new_int((int) getppid()));
-    char *line = sx_json_write(j, 0);
-    int ok = line && put_all(fd, line, strlen(line)) && put_all(fd, "\n", 1);
-    free(line);
-    sx_json_free(j);
-    if (!ok) {
-        close(fd);
-        return -1;
-    }
-    char *got = take(fd, 0);
-    close(fd);
-    if (got && *got) {
-        *out = got;
-        return 1;
-    }
-    free(got);
-    return 0;
 }
 
 int hub_wait_push(SxApp *app, int *fd, const char *text)
@@ -295,10 +300,23 @@ int hub_wait_push(SxApp *app, int *fd, const char *text)
     return ok;
 }
 
+void hub_wait_stop(SxApp *app, int *fd)
+{
+    if (!fd || *fd < 0)
+        return;
+    int f = *fd;
+    *fd = -1;
+    sx_unwatch(app, f);
+    struct timeval tv = { 1, 0 };
+    setsockopt(f, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+    (void) put_all(f, "\x04", 1);
+    close(f);
+}
+
 int hub_stream_open(void)
 {
     char path[108];
-    int fd = runtime(path, sizeof path, SOCK_NAME) ? reach(path, 2) : -1;
+    int fd = sx_runtime_path(path, sizeof path, SOCK_NAME) ? reach(path, 2) : -1;
     if (fd < 0)
         return -1;
     static const char REQ[] = "{\"do\":\"stream\"}\n";
@@ -312,32 +330,126 @@ int hub_stream_open(void)
     return fd;
 }
 
-int hub_inbox(int pid, char *out, size_t n)
+static int term_sock(int term_pid, char *out, size_t n)
 {
     char name[64];
     struct stat st;
-    snprintf(name, sizeof name, "cc-socks/%d.sock", pid);
-    if (runtime(out, n, name) && stat(out, &st) == 0 && S_ISSOCK(st.st_mode))
-        return 1;
-    return snprintf(out, n, "/tmp/cc-socks-%u/%d.sock", (unsigned) getuid(), pid) < (int) n && stat(out, &st) == 0 &&
-           S_ISSOCK(st.st_mode) && st.st_uid == getuid();
+    snprintf(name, sizeof name, "slynxterm/%d.sock", term_pid);
+    return sx_runtime_path(out, n, name) && stat(out, &st) == 0 && S_ISSOCK(st.st_mode) && st.st_uid == getuid();
 }
 
-int hub_deliver(int pid, const char *text)
+int hub_term_for(int pid)
 {
     char path[108];
-    int fd = hub_inbox(pid, path, sizeof path) ? reach(path, 2) : -1;
+    for (int i = 0; pid > 1 && i < 24; i++, pid = hub_parent(pid))
+        if (term_sock(pid, path, sizeof path))
+            return pid;
+    return 0;
+}
+
+int hub_terms(int *pids, int max)
+{
+    char dir[96], path[108];
+    if (max <= 0 || !sx_runtime_path(dir, sizeof dir, "slynxterm"))
+        return 0;
+    DIR *d = opendir(dir);
+    if (!d)
+        return 0;
+    int n = 0;
+    struct dirent *e;
+    while (n < max && (e = readdir(d))) {
+        size_t l = strlen(e->d_name);
+        if (l < 6 || strcmp(e->d_name + l - 5, ".sock") != 0)
+            continue;
+        char *end = NULL;
+        long pid = strtol(e->d_name, &end, 10);
+        if (!end || strcmp(end, ".sock") != 0 || pid <= 1)
+            continue;
+        if (!term_sock((int) pid, path, sizeof path) || kill((pid_t) pid, 0) != 0)
+            continue;
+        pids[n++] = (int) pid;
+    }
+    closedir(d);
+    return n;
+}
+
+static int is_shell_name(const char *comm)
+{
+    static const char *const SHELLS[] = { "sh", "bash", "zsh", "fish", "dash", "ksh", "mksh", "ash",
+                                          "csh", "tcsh", "login", NULL };
+    if (*comm == '-')
+        comm++;
+    for (int i = 0; SHELLS[i]; i++)
+        if (!strcmp(comm, SHELLS[i]))
+            return 1;
+    return 0;
+}
+
+/* Check slynxterm's foreground process group via /proc/<child>/stat tpgid.
+ * Returns 1 when a non-shell program runs in the foreground, 0 when only a shell runs (or none). */
+int hub_term_has_agent(int term_pid)
+{
+    if (term_pid <= 0)
+        return 0;
+    DIR *d = opendir("/proc");
+    if (!d)
+        return 0;
+    int tpgid = 0;
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        char *end = NULL;
+        long pid = strtol(e->d_name, &end, 10);
+        if (!end || *end || pid <= 1)
+            continue;
+        char path[64], line[512];
+        snprintf(path, sizeof path, "/proc/%ld/stat", pid);
+        FILE *f = fopen(path, "re");
+        if (!f)
+            continue;
+        int ppid = 0, pgrp = 0, tty = 0, fg = 0;
+        if (fgets(line, sizeof line, f)) {
+            char *rp = strrchr(line, ')');
+            if (rp && sscanf(rp + 1, " %*c %d %d %*d %d %d", &ppid, &pgrp, &tty, &fg) == 4 &&
+                ppid == term_pid && tty != 0 && fg > 0) {
+                tpgid = fg;
+                fclose(f);
+                break;
+            }
+        }
+        fclose(f);
+    }
+    closedir(d);
+    if (tpgid <= 0)
+        return 0;
+    char cpath[64], comm[64] = "";
+    snprintf(cpath, sizeof cpath, "/proc/%d/comm", tpgid);
+    FILE *cf = fopen(cpath, "re");
+    if (!cf)
+        return 0;
+    if (!fgets(comm, sizeof comm, cf))
+        *comm = 0;
+    fclose(cf);
+    comm[strcspn(comm, "\r\n")] = 0;
+    return *comm && !is_shell_name(comm);
+}
+
+int hub_term_send(int term_pid, const char *text)
+{
+    char path[108];
+    if (term_pid <= 0 || !text || !*text || !term_sock(term_pid, path, sizeof path))
+        return 0;
+    int fd = reach(path, 2);
     if (fd < 0)
         return 0;
-    SxJson *j = sx_json_new_object(), *m = sx_json_new_object();
-    sx_json_set(m, "role", sx_json_new_string("user"));
-    sx_json_set(m, "content", sx_json_new_string(text));
-    sx_json_set(j, "type", sx_json_new_string("user"));
-    sx_json_set(j, "message", m);
-    char *line = sx_json_write(j, 0);
-    int ok = line && put_all(fd, line, strlen(line)) && put_all(fd, "\n", 1);
-    free(line);
-    sx_json_free(j);
+    int ok = put_all(fd, text, strlen(text)) && shutdown(fd, SHUT_WR) == 0;
+    char reply = 0;
+    if (ok) {
+        ssize_t k;
+        do {
+            k = recv(fd, &reply, 1, 0);
+        } while (k < 0 && errno == EINTR);
+        ok = k == 1 && reply == '1';
+    }
     close(fd);
     return ok;
 }

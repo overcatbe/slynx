@@ -919,6 +919,8 @@ static void list_press(SxWidget *w, int x, int y, int button)
         }
         l->anchor = row;
         l->press_row = l->multi && row >= 0 && row < l->n ? row : -1;
+        if (l->press_row >= 0)
+            sx_drag_repeat(w, hh, w->h);
         list_choose(w, row, 1);
     } else if (button == Button3 && l->on_menu) {   /* picked quietly (no on_change), then asked */
         if (row >= 0 && row < l->n) {
@@ -949,11 +951,15 @@ static void list_drag(SxWidget *w, int x, int y)
         return;
     }
     if (l->press_row >= 0 && !l->bar_drag && l->n) {    /* dragged over rows: from the first to here picked */
-        int hh = head_h(l), rh = row_height(w->win->app);
-        if (y < hh && l->top > 0)           /* past an edge: the list goes along */
-            l->top--;
-        else if (y > w->h && l->top + rows_shown(l) < l->n)
-            l->top++;
+        int hh = head_h(l), rh = row_height(w->win->app), rs = rows_shown(l);
+        if (y < hh && l->top > 0) {         /* past an edge: the list goes along, faster further out */
+            int step = 1 + (hh - y) / (rh * 2 > 0 ? rh * 2 : 1);
+            l->top = l->top > step ? l->top - step : 0;
+        } else if (y >= w->h && l->top + rs < l->n) {
+            int step = 1 + (y - w->h) / (rh * 2 > 0 ? rh * 2 : 1);
+            int max = l->n - rs;
+            l->top = l->top + step < max ? l->top + step : max;
+        }
         int row = l->top + (y - hh < 0 ? -1 : (y - hh) / rh);
         if (row < 0)
             row = 0;
@@ -979,6 +985,7 @@ static void list_release(SxWidget *w, int x, int y, int inside)
 {
     (void) y; (void) inside;
     List *l = (List *) w;
+    sx_drag_repeat_stop(w);
     l->press_row = -1;
     if (l->col_drag >= 0) {             /* let go: kept for the next time */
         l->col_drag = -1;

@@ -62,7 +62,7 @@ static void build(SysForm *f)
 
 const SysPage page_aichat = {
     .area = N_("AI"), .name = N_("AIchatSX"), .id = "ai/aichat",
-    .words = "aichat aichatsx room agents claude gemini personas pause link machines order",
-    .about = N_("Shared chat for Claude Code, Antigravity & AIcoveSX personas."),
+    .words = "aichat aichatsx room agents personas pause link machines order",
+    .about = N_("Shared chat for CLI agents & AIcoveSX personas."),
     .build = build, .load = form_theme_load, .apply = form_theme_apply,
 };

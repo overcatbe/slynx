@@ -9,9 +9,23 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/un.h>
 #include <unistd.h>
+
+int sx_runtime_path(char *out, size_t n, const char *name)
+{
+    const char *run = getenv("XDG_RUNTIME_DIR");
+    if (run && *run == '/')
+        return snprintf(out, n, "%s/%s", run, name) < (int) n;
+    char fb[64];
+    struct stat st;
+    snprintf(fb, sizeof fb, "/run/user/%u", (unsigned) getuid());
+    if (stat(fb, &st) == 0 && S_ISDIR(st.st_mode) && st.st_uid == getuid() && (st.st_mode & 077) == 0)
+        return snprintf(out, n, "%s/%s", fb, name) < (int) n;
+    return 0;
+}
 
 static int one_path(const char *name, struct sockaddr_un *a)
 {

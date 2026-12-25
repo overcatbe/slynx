@@ -1,5 +1,5 @@
 project('slynx', 'c',
-  version : '0.5.5',
+  version : '0.5.6',
   license : 'GPL-3.0-or-later',
   meson_version : '>= 0.60',
   default_options : ['c_std=gnu11', 'warning_level=2', 'b_pie=true'])
@@ -116,7 +116,7 @@ slynxsys_exe = executable('slynxsys', 'apps/slynxsys/main.c', 'apps/slynxsys/for
 # everything slynx needs root for, in one program: slynx-roothelper, through pkexec; polkit tells its jobs
 # apart by the first argument (data/polkit/org.slynx.root.policy)
 slynx_roothelper_exe = executable('slynx-roothelper', 'apps/roothelper/main.c', 'apps/roothelper/power.c', 'apps/roothelper/proc.c',
-  'apps/roothelper/cifs.c', 'apps/roothelper/sshd.c', 'apps/roothelper/pam.c', 'apps/roothelper/framecap.c', 'apps/roothelper/timezone.c', 'apps/roothelper/xkb.c', 'apps/totp/totp.c',
+  'apps/roothelper/cifs.c', 'apps/roothelper/sshd.c', 'apps/roothelper/pam.c', 'apps/roothelper/framecap.c', 'apps/roothelper/timezone.c', 'apps/roothelper/xkb.c', 'apps/roothelper/file.c', 'apps/totp/totp.c',
   'apps/roothelper/disk.c', 'apps/slynxsys/svcroot.c', 'apps/slynxsys/svc.c', 'apps/slynxsys/browsers.c',
   'apps/slynxsys/fw.c', 'lib/json.c', include_directories : include_directories('lib'),
   dependencies : [dependency('libparted'), dependency('libcrypto')], install : true,
@@ -163,7 +163,8 @@ millersx_exe = executable('millersx', 'apps/files/main.c', 'apps/files/actions.c
 # "Show in folder" for browsers: D-Bus starts millersx --dbus (apps/files/fm1.c), for whoever chose millerSX for
 # folders (lib/apps.c) and in a slynx session (tools/slynx-session); nothing is installed for everybody
 # the code editor: a folder, tabs, colours by language from the theme (apps/edit)
-slynxedit_exe = executable('slynxedit', 'apps/edit/main.c', dependencies : [slynx], install : true)
+slynxedit_exe = executable('slynxedit', 'apps/edit/main.c',
+  c_args : ['-DLIBEXECDIR="' + libexecdir + '"'], dependencies : [slynx], install : true)
 # slynxmail: your mail, simple (apps/mail); Thunderbird's import reads its passwords with slynxsys's reader
 slynxmail_exe = executable('slynxmail', 'apps/mail/main.c', 'apps/mail/imap.c', 'apps/mail/net.c', 'apps/mail/mime.c',
   'apps/mail/store.c', 'apps/mail/account.c', 'apps/mail/smtp.c', 'apps/mail/compose.c', 'apps/mail/html.c', 'apps/mail/contacts.c', 'apps/mail/tray.c', 'apps/mail/ai.c', 'apps/slynxsys/savedpw.c',
@@ -182,7 +183,7 @@ slynx_wm_exe = executable('slynx-wm', 'apps/wm/wm.c', 'apps/wm/plug.c', 'apps/wm
   'apps/bridges/util.c', 'apps/bridges/theirs.c', 'apps/bridges/gtk.c', 'apps/bridges/qt.c', 'apps/bridges/icons.c', 'apps/bridges/xsettings.c',
   dependencies : [slynx, dependency('xcomposite'), dependency('xdamage'), dependency('xfixes'),
                   dependency('xpresent'), dependency('xext'), dependency('xtst'), dependency('xrandr')], install : true)
-slynxterm_exe = executable('slynxterm', 'apps/term/term.c', dependencies : slynx, install : true)
+slynxterm_exe = executable('slynxterm', 'apps/term/term.c', 'apps/term/order.c', dependencies : slynx, install : true)
 slynxcontrol_exe = executable('slynxcontrol', 'apps/control/control.c', 'apps/control/tray.c', 'apps/control/launchers.c',
   'apps/nav/conf.c', 'apps/bar/status.c', 'apps/slynxsys/net.c',     # the bar's status: told, not polled
   include_directories : include_directories('apps/nav', 'apps/bar', 'apps/slynxsys'),

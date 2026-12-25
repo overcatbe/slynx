@@ -21,6 +21,7 @@
  *                                         computer's time zone (timezone.c)
  *   xkb-layout put|remove NAME            slynxsys → Input: your own keyboard layout in X's
  *                                         folder, where setxkbmap finds it (xkb.c)
+ *   file-save PATH                        slynxedit: save one file over a private pipe (file.c)
  *   service ACT NAME, browser …, firewall …, wireguard …, ports, updates refresh
  *                                         slynxsys (../slynxsys/svcroot.c) */
 #include "roothelper.h"
@@ -49,6 +50,8 @@ int main(int argc, char **argv)
         return timezone_set(argc, argv);
     if (argc >= 2 && !strcmp(argv[1], "xkb-layout"))
         return xkb_layout(argc, argv);
+    if (argc >= 2 && !strcmp(argv[1], "file-save"))
+        return file_save(argc, argv);
     if (argc >= 2)
         return sys_root(argc, argv);
     fprintf(stderr, "use: slynx-roothelper charge-limit | charge-limit-boot | disk-write | disk-format | service | browser | firewall | "

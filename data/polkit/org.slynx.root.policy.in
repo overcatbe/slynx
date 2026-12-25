@@ -207,4 +207,17 @@
     <annotate key="org.freedesktop.policykit.exec.path">@LIBEXECDIR@/slynx-roothelper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">updates</annotate>
   </action>
+  <!-- slynxedit: save a file that needs root; password every time (no keep), held only for that
+       tab's private pipe up to 5 minutes idle or until the tab closes -->
+  <action id="org.slynx.root.file-save">
+    <description>Save a file as root in slynxedit</description>
+    <message>Root password needed.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@LIBEXECDIR@/slynx-roothelper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">file-save</annotate>
+  </action>
 </policyconfig>

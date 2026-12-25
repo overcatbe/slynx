@@ -101,6 +101,10 @@ typedef struct {
     size_t git_len;
     int press_keep;                 /* it was on a marked one: the marks stay if it becomes a drag */
     int anchor;                     /* Shift+arrows: where the range began (-1: not yet) */
+    int sel_mode;                   /* 1: rubber-band from empty space; 2: Shift+drag range */
+    int sel_active;                 /* 1: past the 6 pt threshold */
+    int sel_add;                    /* 1: Ctrl held at press (add to previous marks) */
+    int sel_x0, sel_y0, sel_x1, sel_y1; /* rubber-band corners in content coordinates */
 } Col;
 
 static struct {
@@ -987,6 +991,25 @@ static void col_paint(SxWidget *w, SxCanvas *cv)
     }
     if (DROPHL.col == c && DROPHL.row < 0)
         drop_frame(cv, a, w->x, w->y, w->w - 1, w->h, 0);
+    if (c->sel_mode == 1 && c->sel_active) {
+        int rx0 = w->x + (c->sel_x0 < c->sel_x1 ? c->sel_x0 : c->sel_x1);
+        int rx1 = w->x + (c->sel_x0 > c->sel_x1 ? c->sel_x0 : c->sel_x1);
+        int cy0 = c->sel_y0 < c->sel_y1 ? c->sel_y0 : c->sel_y1;
+        int cy1 = c->sel_y0 > c->sel_y1 ? c->sel_y0 : c->sel_y1;
+        int ry0 = w->y + sb + cy0 - c->top * rh;
+        int ry1 = w->y + sb + cy1 - c->top * rh;
+        if (rx0 < w->x) rx0 = w->x;
+        if (rx1 > w->x + w->w - 2) rx1 = w->x + w->w - 2;
+        if (ry0 < w->y + sb) ry0 = w->y + sb;
+        if (ry1 > w->y + w->h - 1) ry1 = w->y + w->h - 1;
+        int rw = rx1 - rx0 + 1, rh_box = ry1 - ry0 + 1, bpx = sx_pt(a, 1) > 1 ? sx_pt(a, 1) : 1;
+        if (rw > 1 && rh_box > 1) {
+            sx_fill(cv, &t->accent, rx0, ry0, rw, bpx);
+            sx_fill(cv, &t->accent, rx0, ry1 - bpx + 1, rw, bpx);
+            sx_fill(cv, &t->accent, rx0, ry0, bpx, rh_box);
+            sx_fill(cv, &t->accent, rx1 - bpx + 1, ry0, bpx, rh_box);
+        }
+    }
     if (bar) {                              /* the thumb: a thin rounded line */
         int ty, th, tw = sx_pt(a, 3.75);
         vbar_thumb(c, &ty, &th);
@@ -1723,6 +1746,39 @@ static Col *col_of(const char *folder)
     return NULL;
 }
 
+static int cmp_str_ptr(const void *a, const void *b)
+{
+    return strcmp(*(const char *const *) a, *(const char *const *) b);
+}
+
+void files_mark_set(const char *folder, char *const *names, int n)
+{
+    Col *c = col_of(folder);
+    if (!c)
+        return;
+    KEEP = 0;
+    const char **sorted = NULL;
+    if (n > 0) {
+        sorted = malloc(sizeof *sorted * (size_t) n);
+        if (sorted) {
+            for (int i = 0; i < n; i++)
+                sorted[i] = names[i];
+            qsort(sorted, (size_t) n, sizeof *sorted, cmp_str_ptr);
+        }
+    }
+    for (int i = 0; i < c->n; i++) {
+        int hit = 0;
+        if (sorted && n > 0) {
+            const char *key = c->e[i].name;
+            hit = bsearch(&key, sorted, (size_t) n, sizeof *sorted, cmp_str_ptr) != NULL;
+        }
+        c->e[i].mark = hit;
+    }
+    free(sorted);
+    sx_widget_redraw(&c->base);
+    show_state();
+}
+
 void files_mark_name(const char *folder, const char *name, int how)
 {
     Col *c = col_of(folder);
@@ -1888,8 +1944,9 @@ static void col_press(SxWidget *w, int x, int y, int button)
         }
         return;
     }
-    y -= bar_h(c);
-    int ci = col_index(c), row = c->top + y / row_h(w->win->app);
+    int wy = y, sb = bar_h(c), rh = row_h(w->win->app);
+    y -= sb;
+    int ci = col_index(c), row = c->top + y / rh;
     if (ci >= 0 && row >= c->n && button == 3) {   /* the empty space: this folder's menu */
         c->sel = -1;
         M.ac = ci;
@@ -1900,6 +1957,31 @@ static void col_press(SxWidget *w, int x, int y, int button)
         show_state();
         sx_window_relayout(M.win);
         context_menu(0);
+        return;
+    }
+    if (ci >= 0 && row >= c->n && button == 1) {   /* empty space: click clears marks, drag draws a frame */
+        unsigned mods = sx_pointer_mods(M.win);
+        int ctrl = (mods & ControlMask) != 0;
+        held_clear();
+        if (ci != M.ac)
+            clear_marks();
+        M.ac = ci;
+        sx_window_focus(M.win, w);
+        if (!c->n) {
+            if (!ctrl)
+                clear_marks();
+            show_state();
+            return;
+        }
+        for (int i = 0; i < c->n; i++)
+            c->e[i].was = c->e[i].mark;
+        c->sel_mode = 1;
+        c->sel_active = 0;
+        c->sel_add = ctrl;
+        c->press_x = x;
+        c->press_y = wy;
+        c->sel_x0 = c->sel_x1 = x;
+        c->sel_y0 = c->sel_y1 = y + c->top * rh;
         return;
     }
     if (ci < 0 || row >= c->n)
@@ -1916,18 +1998,28 @@ static void col_press(SxWidget *w, int x, int y, int button)
     if (button != 1 && button != 3)
         return;
     unsigned mods = sx_pointer_mods(M.win);
-    if (button == 1 && (mods & (ControlMask | ShiftMask))) {
+    if (button == 1 && (mods & ShiftMask)) {
+        /* Shift+click acts on release (avoids shifting columns under the pointer); dragging >= 6 pt
+         * marks the range from the pressed row to the row under the pointer. */
+        held_clear();
+        int ctrl = (mods & ControlMask) != 0;
+        for (int i = 0; i < c->n; i++)
+            c->e[i].was = ci == M.ac ? c->e[i].mark : 0;
+        c->sel_mode = 2;
+        c->sel_active = 0;
+        c->sel_add = ctrl;
+        c->press_row = row;
+        c->press_x = x;
+        c->press_y = wy;
+        sx_window_focus(M.win, w);
+        return;
+    }
+    if (button == 1 && (mods & ControlMask)) {
         if (ci != M.ac)                 /* several only within one column */
             clear_marks();
-        if (mods & ShiftMask) {         /* from the picked one to here */
-            int from = c->sel >= 0 ? c->sel : row, a = from < row ? from : row, b = from < row ? row : from;
-            for (int i = a; i <= b; i++)
-                c->e[i].mark = 1;
-        } else {                        /* this one in or out; the picked one joins the first time */
-            if (c->sel >= 0 && c->sel != row && !marked_count())
-                c->e[c->sel].mark = 1;
-            c->e[row].mark = !c->e[row].mark;
-        }
+        if (c->sel >= 0 && c->sel != row && !marked_count())
+            c->e[c->sel].mark = 1;
+        c->e[row].mark = !c->e[row].mark;
         pick(ci, row);
         return;
     }
@@ -2006,10 +2098,69 @@ static int shift_held(void)
 
 static void col_drag(SxWidget *w, int x, int y)
 {
-    (void) y;
     Col *c = (Col *) w;
     if (c->vgrab >= 0) {
         vbar_to(c, y - c->vgrab);
+        return;
+    }
+    if (c->sel_mode && c->n > 0) {
+        int sb = bar_h(c), rh = row_h(M.app);
+        if (!c->sel_active) {
+            if (abs(x - c->press_x) + abs(y - c->press_y) < sx_pt(M.app, 6))
+                return;
+            c->sel_active = 1;
+            int ci = col_index(c);
+            if (ci >= 0 && ci != M.ac) {
+                clear_marks();
+                M.ac = ci;
+            }
+            sx_drag_repeat(w, sb, w->h);
+        }
+        int vis = (w->h - sb) / (rh > 0 ? rh : 1);
+        if (vis < 1)
+            vis = 1;
+        int max_top = c->n > vis ? c->n - vis : 0;
+        if (y < sb && c->top > 0) {
+            int step = 1 + (sb - y) / (rh * 2 > 0 ? rh * 2 : 1);
+            c->top = c->top > step ? c->top - step : 0;
+            c->follow = 0;
+        } else if (y >= w->h && c->top < max_top) {
+            int step = 1 + (y - w->h) / (rh * 2 > 0 ? rh * 2 : 1);
+            c->top = c->top + step < max_top ? c->top + step : max_top;
+            c->follow = 0;
+        }
+        int cy = y;
+        if (cy < sb)
+            cy = sb;
+        if (w->h > sb && cy >= w->h)
+            cy = w->h - 1;
+        if (c->sel_mode == 1) {
+            c->sel_x1 = x;
+            c->sel_y1 = (cy - sb) + c->top * rh;
+            int y0 = c->sel_y0 < c->sel_y1 ? c->sel_y0 : c->sel_y1;
+            int y1 = c->sel_y0 > c->sel_y1 ? c->sel_y0 : c->sel_y1;
+            for (int i = 0; i < c->n; i++) {
+                int in = (i + 1) * rh > y0 && i * rh < y1;
+                c->e[i].mark = c->sel_add ? (c->e[i].was || in) : in;
+            }
+        } else {
+            int dy = cy - sb;
+            int row = c->top + (dy < 0 ? 0 : dy / (rh > 0 ? rh : 1));
+            if (row < 0)
+                row = 0;
+            if (row >= c->n)
+                row = c->n - 1;
+            int prow = c->press_row < c->n ? c->press_row : c->n - 1;
+            if (prow < 0)
+                prow = 0;
+            int a = prow < row ? prow : row, b = prow < row ? row : prow;
+            for (int i = 0; i < c->n; i++) {
+                int in = i >= a && i <= b;
+                c->e[i].mark = c->sel_add ? (c->e[i].was || in) : in;
+            }
+        }
+        sx_widget_redraw(w);
+        show_state();
         return;
     }
     if (c->pressed && !c->sizing) {     /* far enough from where it went down: the files go along */
@@ -2054,6 +2205,34 @@ static void col_release(SxWidget *w, int x, int y, int inside)
 {
     (void) x; (void) y; (void) inside;
     Col *c = (Col *) w;
+    sx_drag_repeat_stop(w);
+    if (c->sel_mode) {
+        int mode = c->sel_mode, active = c->sel_active, add = c->sel_add, prow = c->press_row;
+        c->sel_mode = c->sel_active = 0;
+        if (!active) {
+            if (mode == 1) {
+                if (!add)
+                    clear_marks();
+                sx_widget_redraw(w);
+                show_state();
+            } else if (mode == 2 && inside) {
+                int ci = col_index(c);
+                if (ci >= 0 && prow >= 0 && prow < c->n) {
+                    if (ci != M.ac)
+                        clear_marks();
+                    int from = c->sel >= 0 ? c->sel : prow;
+                    int a = from < prow ? from : prow, b = from < prow ? prow : from;
+                    for (int i = a; i <= b; i++)
+                        c->e[i].mark = 1;
+                    pick(ci, prow);
+                }
+            }
+        } else {
+            sx_widget_redraw(w);
+            show_state();
+        }
+        return;
+    }
     if (c->left_wait) {                 /* Unleashed: no drag came of it, so it was a click */
         c->left_wait = 0;
         c->pressed = c->press_keep = 0;
@@ -3028,6 +3207,22 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *data)
 {
     (void) w; (void) data;
     int ctrl = state & ControlMask, alt = state & Mod1Mask;
+    if (ks == XK_Escape) {
+        if (M.preview && preview_cancel_drag(M.preview))
+            return 1;
+        for (int i = 0; i < M.n; i++) {
+            Col *c = M.col[i];
+            if (!c->sel_mode)
+                continue;
+            for (int k = 0; k < c->n; k++)
+                c->e[k].mark = c->e[k].was;
+            c->sel_mode = c->sel_active = 0;
+            sx_drag_repeat_stop(&c->base);
+            sx_widget_redraw(&c->base);
+            show_state();
+            return 1;
+        }
+    }
     if (search_key(ks, state))
         return 1;
     if (M.win->focus == M.where && ks == XK_Escape) {   /* the location: back to the columns */

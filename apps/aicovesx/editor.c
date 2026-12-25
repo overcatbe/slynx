@@ -476,7 +476,7 @@ static void fill(Editor *e)
         sx_check_set(e->tags, p->sound_tags);
     }
     sx_dropdown_set(e->mail, p->mail <= 0 ? 0 : p->mail <= 100 ? 1 : 2);
-    sx_dropdown_set(e->files, !strcmp(p->files, "read") ? 1 : !strcmp(p->files, "write") ? 2 : 0);
+    sx_dropdown_set(e->files, !strcmp(p->files, "own") ? 1 : !strcmp(p->files, "read") ? 2 : !strcmp(p->files, "write") ? 3 : 0);
     sx_dropdown_set(e->mcommands, p->machine_commands ? 1 : 0);
     for (int m = 0; m < N_MEMORY; m++) {
         char *t = persona_memory_read(p, m);
@@ -631,7 +631,7 @@ static int save(Editor *e)
     if (mk != (p.mail <= 0 ? 0 : p.mail <= 100 ? 1 : 2))
         p.mail = mk == 1 ? 100 : mk == 2 ? 200 : 0;
     int fk = sx_dropdown_get(e->files);
-    snprintf(p.files, sizeof p.files, "%s", fk == 1 ? "read" : fk == 2 ? "write" : "");
+    snprintf(p.files, sizeof p.files, "%s", fk == 1 ? "own" : fk == 2 ? "read" : fk == 3 ? "write" : "");
     char *prompt = strdup(sx_textbox_get(e->prompt));
     p.prompt = prompt ? prompt : (char *) "";
     sx_trim(p.prompt);
@@ -1645,12 +1645,17 @@ static void access_open(SxWidget *w, void *data)
     form_wide(f, a->system);
     form_text(f, N_("Read only, no commands"));
     form_heading(f, N_("Never read"));
-    form_text(f, N_("Always blocked: keys, password stores, browsers, mail programs, chats"));
+    form_text(f, N_("Folders or filename patterns (one per line, e.g. ~/.ssh, *.key) never read or written"));
     a->never = sx_textbox_new(win, fa.never, 3);
     form_tall(f, a->never, 52.5);
     sys_dialog_button(a->d, N_("Save"), SX_BUTTON_ACCENT, access_save);
     sys_dialog_ready(a->d);
     sys_dialog_asks(a->d, NULL);
+}
+
+void editor_access_open(void)
+{
+    access_open(NULL, NULL);
 }
 
 /* its own folder: knowledge and notes made, then opened */
@@ -1689,9 +1694,10 @@ static void build(Editor *e)
     form_line(f, _("Picture"), pic_line, 3);
     {                               /* this machine's files (as AIcove's persona page) */
         const char *items[] = { _("No access to the files of this machine"),
+                                _("Own folder only (read own folder & chats, write knowledge & notes after asking)"),
                                 _("May read files (what File access allows)"),
                                 _("May read files, and write after asking you each time") };
-        e->files = sx_dropdown_new(win, items, 3, 0);
+        e->files = sx_dropdown_new(win, items, 4, 0);
         sx_widget_on_change(e->files, touched, e);
         form_row(f, _("Files"), e->files);
         SxWidget *access = sx_button_new(win, _("File access…"), SX_BUTTON_NORMAL);

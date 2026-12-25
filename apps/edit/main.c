@@ -65,13 +65,20 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 #include <X11/keysym.h>
 #include <X11/Xatom.h>
 
+#ifndef LIBEXECDIR
+#define LIBEXECDIR "/usr/local/libexec"
+#endif
+
 #define MAX_OPEN 24
 #define MAX_TREE 4000
 #define MAX_OPENDIRS 256
+
+typedef struct RootSave RootSave;
 
 typedef struct {
     char path[PATH_MAX];
@@ -88,6 +95,8 @@ typedef struct {
     int pane;                       /* side by side: its column, 0 left, 1 right (its tabs above it) */
     int counted, words, words_sel;  /* its words (the selection's: words_sel), once counted */
     size_t sel_from, sel_to;        /* the selection when they were counted */
+    unsigned edit_gen;              /* bumped on every edit or format change (for async root save) */
+    RootSave *rs;                   /* private root-save pipe for this tab's file (up to 5 min idle) */
 } Doc;
 enum { ENC_UTF8, ENC_LATIN1 };
 
@@ -171,6 +180,8 @@ static struct {
     int cmp_timer;                  /* typed in one of them: compared again soon */
     int count_timer, count_typed;   /* the words at the bottom: the count to come; typed since */
     SxWidget *status2;              /* side by side: the bottom line's right half (the right file's) */
+    pid_t reap_pids[16];            /* exited or abandoned pkexec children, reaped in watch() */
+    int n_reap;
 } E;
 
 /* ---- settings: its own file (~/.config/slynx/edit), set in slynxsys → Programs → slynxedit ---- */
@@ -563,9 +574,13 @@ static char *read_file(const char *path, size_t *len)
 }
 
 static void status(const char *msg);
+static void status_at(int k, const char *msg);
 static void count_in(int ms);
 static void show_doc(int i);
 static void fill_tabs(void);
+static int doc_with(const SxWidget *code);
+static void close_now(int i);
+static void quit_continue(void);
 
 static void set_title(void)
 {
@@ -583,6 +598,9 @@ static void compare_soon(void);
 static void on_code(SxWidget *w, void *d)
 {
     (void) d;
+    int idx = doc_with(w);
+    if (idx >= 0)
+        E.doc[idx].edit_gen++;
     if (E.cmp[0] && (w == E.cmp[0] || w == E.cmp[1]))
         compare_soon();
     E.count_typed = 1;                  /* the words: counted once the typing stops (shown as they were till then) */
@@ -625,6 +643,7 @@ static int open_file(const char *path)
         return 0;
     }
     Doc *d = &E.doc[E.n_doc];
+    memset(d, 0, sizeof *d);
     snprintf(d->path, sizeof d->path, "%s", real);
     d->pane = E.split && E.cur >= 0 && E.cur < E.n_doc ? E.doc[E.cur].pane : 0;
     d->hand_lang = 0;
@@ -652,7 +671,6 @@ static int open_file(const char *path)
 
 static void bar_show(int what);
 
-static int doc_with(const SxWidget *code);
 static void pick(const char *mode);
 
 /* the umask, for a new file's mode (mkstemp makes 0600) */
@@ -663,10 +681,380 @@ static mode_t current_umask(void)
     return m;
 }
 
-static int save_doc(int i)
+/* ---- saving root-owned files: one private slynx-roothelper pipe per tab, 5 min idle ---- */
+struct RootSave {
+    SxWidget *code;                 /* tab this pipe belongs to (found via doc_with) */
+    char path[PATH_MAX];            /* exact path locked by the running helper */
+    pid_t pid;                      /* pkexec child */
+    int to_fd, from_fd;             /* pipes to helper stdin and from helper stdout */
+    int ready;                      /* 1 once helper printed READY */
+    int busy;                       /* 1 while waiting for OK/ERR */
+    int had_ok;                     /* 1 after at least one OK (EOF later = idle timeout) */
+    int after;                      /* 0 none, 1 close tab after save, 2 continue quit save-all */
+    int save_as_mode;               /* 1 triggered from Save as (d->path updates on OK) */
+    unsigned save_gen;              /* d->edit_gen at snapshot time */
+    int resave;                     /* Ctrl+S pressed again after edits while busy */
+    char *pending;                  /* "SAVE N\n<bytes>" being pumped to to_fd */
+    size_t pend_len, pend_off;
+    int pump_timer;                 /* sx_after id when to_fd hit EAGAIN */
+    char reply[256];
+    size_t reply_len;
+    long long last_use;             /* for evicting oldest idle pipe if sx_watch is full */
+};
+
+static int save_doc_opts(int i, int after, const char *target_path);
+
+static void reap_later(pid_t pid)
+{
+    if (pid <= 0)
+        return;
+    if (waitpid(pid, NULL, WNOHANG) == pid)
+        return;
+    if (E.n_reap < (int) (sizeof E.reap_pids / sizeof E.reap_pids[0]))
+        E.reap_pids[E.n_reap++] = pid;
+}
+
+static void reap_poll(void)
+{
+    for (int i = 0; i < E.n_reap;) {
+        if (waitpid(E.reap_pids[i], NULL, WNOHANG) != 0)
+            E.reap_pids[i] = E.reap_pids[--E.n_reap];
+        else
+            i++;
+    }
+}
+
+static void root_save_free(RootSave *rs, int reap)
+{
+    if (!rs)
+        return;
+    if (rs->pump_timer)
+        sx_after_cancel(E.app, rs->pump_timer);
+    free(rs->pending);
+    if (rs->from_fd >= 0) {
+        sx_unwatch(E.app, rs->from_fd);
+        close(rs->from_fd);
+    }
+    if (rs->to_fd >= 0)
+        close(rs->to_fd);
+    if (reap && rs->pid > 0)
+        reap_later(rs->pid);
+    free(rs);
+}
+
+static void root_save_stop(Doc *d)
+{
+    if (!d || !d->rs)
+        return;
+    RootSave *rs = d->rs;
+    d->rs = NULL;
+    root_save_free(rs, 1);
+}
+
+static void root_save_pump(RootSave *rs);
+
+static void root_save_pump_cb(SxApp *app, void *data)
+{
+    (void) app;
+    RootSave *rs = data;
+    rs->pump_timer = 0;
+    root_save_pump(rs);
+}
+
+static void root_save_pump(RootSave *rs)
+{
+    while (rs->pending && rs->pend_off < rs->pend_len) {
+        ssize_t k = write(rs->to_fd, rs->pending + rs->pend_off, rs->pend_len - rs->pend_off);
+        if (k > 0) {
+            rs->pend_off += (size_t) k;
+        } else if (k < 0 && errno == EINTR) {
+            continue;
+        } else if (k < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+            if (!rs->pump_timer)
+                rs->pump_timer = sx_after(E.app, 5, root_save_pump_cb, rs);
+            return;
+        } else {
+            /* pipe broke (helper timed out or exited); EOF on from_fd cleans up or retries */
+            free(rs->pending);
+            rs->pending = NULL;
+            rs->pend_len = rs->pend_off = 0;
+            return;
+        }
+    }
+    free(rs->pending);
+    rs->pending = NULL;
+    rs->pend_len = rs->pend_off = 0;
+}
+
+static int root_save_queue(RootSave *rs, const char *disk, size_t dl)
+{
+    char hdr[64];
+    int hl = snprintf(hdr, sizeof hdr, "SAVE %zu\n", dl);
+    if (hl <= 0 || hl >= (int) sizeof hdr)
+        return 0;
+    char *buf = malloc((size_t) hl + dl);
+    if (!buf)
+        return 0;
+    memcpy(buf, hdr, (size_t) hl);
+    if (dl)
+        memcpy(buf + hl, disk, dl);
+    free(rs->pending);
+    rs->pending = buf;
+    rs->pend_len = (size_t) hl + dl;
+    rs->pend_off = 0;
+    rs->busy = 1;
+    rs->last_use = sx_now_ms();
+    return 1;
+}
+
+static void root_save_ready(SxApp *app, void *data)
+{
+    (void) app;
+    RootSave *rs = data;
+    for (;;) {
+        if (rs->reply_len + 1 >= sizeof rs->reply)
+            rs->reply_len = 0;
+        ssize_t k = read(rs->from_fd, rs->reply + rs->reply_len, sizeof rs->reply - 1 - rs->reply_len);
+        if (k > 0) {
+            rs->reply_len += (size_t) k;
+            rs->reply[rs->reply_len] = 0;
+            char *nl;
+            while ((nl = strchr(rs->reply, '\n'))) {
+                /* take the line out of the buffer first: acting on it may return early or free rs */
+                char line[sizeof rs->reply];
+                size_t ll = (size_t) (nl - rs->reply);
+                memcpy(line, rs->reply, ll);
+                line[ll] = 0;
+                rs->reply_len -= ll + 1;
+                memmove(rs->reply, nl + 1, rs->reply_len + 1);
+                int i = doc_with(rs->code);
+                if (!strcmp(line, "READY")) {
+                    rs->ready = 1;
+                    if (i >= 0)
+                        status_at(i, _("Saving as root…"));
+                    root_save_pump(rs);
+                } else if (!strcmp(line, "OK")) {
+                    rs->busy = 0;
+                    rs->had_ok = 1;
+                    rs->last_use = sx_now_ms();
+                    if (i >= 0) {
+                        Doc *d = &E.doc[i];
+                        if (rs->save_as_mode) {
+                            snprintf(d->path, sizeof d->path, "%s", rs->path);
+                            if (!d->hand_lang)
+                                sx_code_lang(d->code, d->path);
+                            bar_show(0);
+                            fill_tree();
+                            save_state();
+                            rs->save_as_mode = 0;
+                        }
+                        stamp(d);
+                        int edited = d->edit_gen != rs->save_gen;
+                        int want_resave = rs->resave;
+                        int after = rs->after;
+                        rs->resave = 0;
+                        rs->after = 0;
+                        if (!edited) {
+                            sx_code_saved(d->code);
+                            d->fmt_dirty = 0;
+                            char m[PATH_MAX + 64];
+                            snprintf(m, sizeof m, _("Saved %s (root)."), doc_name(i));
+                            status_at(i, m);
+                            fill_tabs();
+                            set_title();
+                            if (after == 1) {
+                                close_now(i);       /* frees rs */
+                                return;
+                            }
+                            if (after == 2) {
+                                quit_continue();
+                                return;
+                            }
+                        } else {
+                            fill_tabs();
+                            set_title();
+                            if (want_resave) {
+                                save_doc_opts(i, after, NULL);
+                                return;
+                            }
+                            char m[PATH_MAX + 96];
+                            snprintf(m, sizeof m, _("Saved %s (root); newer changes not saved yet."), doc_name(i));
+                            status_at(i, m);
+                        }
+                    }
+                } else if (!strncmp(line, "ERR ", 4)) {
+                    rs->busy = 0;
+                    rs->resave = 0;
+                    rs->after = 0;
+                    rs->save_as_mode = 0;
+                    if (i >= 0) {
+                        char m[PATH_MAX + 200];
+                        snprintf(m, sizeof m, _("Couldn't save %s: %s."), rs->path, line + 4);
+                        status_at(i, m);
+                    }
+                }
+            }
+            continue;
+        }
+        if (k < 0 && errno == EINTR)
+            continue;
+        if (k < 0 && (errno == EAGAIN || errno == EWOULDBLOCK))
+            return;
+        /* EOF or hard read error: helper or pkexec exited */
+        int st = 0, code = -1;
+        pid_t r = 0;
+        for (int tries = 0; tries < 20; tries++) {
+            r = waitpid(rs->pid, &st, WNOHANG);
+            if (r != 0)
+                break;
+            struct timespec ts = { 0, 5000000 };     /* 5 ms */
+            nanosleep(&ts, NULL);
+        }
+        if (r == rs->pid && WIFEXITED(st))
+            code = WEXITSTATUS(st);
+        int i = doc_with(rs->code);
+        int was_busy = rs->busy, was_ready = rs->ready, had_ok = rs->had_ok;
+        int after = rs->after, save_as_mode = rs->save_as_mode;
+        char target[PATH_MAX];
+        snprintf(target, sizeof target, "%s", rs->path);
+        if (i >= 0 && E.doc[i].rs == rs)
+            E.doc[i].rs = NULL;
+        root_save_free(rs, r != rs->pid);
+        if (i < 0 || !was_busy)
+            return;
+        if (had_ok) {
+            /* helper timed out right as Ctrl+S fired: start a fresh root prompt */
+            save_doc_opts(i, after, save_as_mode ? target : NULL);
+            return;
+        }
+        char m[PATH_MAX + 80];
+        if (!was_ready && code == 126)
+            snprintf(m, sizeof m, "%s", _("Root save cancelled."));
+        else if (!was_ready && code == 127)
+            snprintf(m, sizeof m, "%s", _("Root save not allowed (or no polkit agent is running)."));
+        else
+            snprintf(m, sizeof m, _("Couldn't save %s as root."), target);
+        status_at(i, m);
+        return;
+    }
+}
+
+static void root_save_evict_idle(void)
+{
+    int pick_i = -1;
+    long long oldest = 0;
+    for (int i = 0; i < E.n_doc; i++)
+        if (E.doc[i].rs && !E.doc[i].rs->busy && (pick_i < 0 || E.doc[i].rs->last_use < oldest))
+            pick_i = i, oldest = E.doc[i].rs->last_use;
+    if (pick_i >= 0)
+        root_save_stop(&E.doc[pick_i]);
+}
+
+/* 2: root save in flight; 0: couldn't start */
+static int root_save_start(int i, const char *dest, const char *disk, size_t dl, unsigned gen,
+                           int after, int save_as_mode)
 {
     Doc *d = &E.doc[i];
-    if (!*d->path) {                        /* a new one: where to, first (millerSX chooses) */
+    if (d->rs && d->rs->busy) {
+        if (!strcmp(d->rs->path, dest)) {
+            if (gen != d->rs->save_gen)
+                d->rs->resave = 1;
+            if (after)
+                d->rs->after = after;
+            status_at(i, d->rs->ready ? _("Saving as root…") : _("Root password needed…"));
+            return 2;
+        }
+        status_at(i, _("Wait for the current root save to finish."));
+        return 0;
+    }
+    if (d->rs && strcmp(d->rs->path, dest) != 0)
+        root_save_stop(d);
+    if (d->rs && d->rs->ready) {
+        d->rs->after = after;
+        d->rs->save_as_mode = save_as_mode;
+        d->rs->save_gen = gen;
+        d->rs->resave = 0;
+        if (!root_save_queue(d->rs, disk, dl))
+            return 0;
+        status_at(i, _("Saving as root…"));
+        root_save_pump(d->rs);
+        return 2;
+    }
+    char helper[PATH_MAX], pkexec[PATH_MAX];
+    snprintf(helper, sizeof helper, "%s/slynx-roothelper", LIBEXECDIR);
+    if (!sx_which("pkexec", pkexec, sizeof pkexec)) {
+        status_at(i, _("Saving as root needs polkit (pkexec), which isn't installed."));
+        return 0;
+    }
+    if (access("/usr/share/polkit-1/actions/org.slynx.root.policy", R_OK) != 0) {
+        status_at(i, _("Saving as root needs slynx's polkit rule (org.slynx.root.policy): install slynx."));
+        return 0;
+    }
+    if (access(helper, X_OK) != 0) {
+        status_at(i, _("Saving as root needs slynx installed (meson install)."));
+        return 0;
+    }
+    int in[2], out[2];
+    if (pipe2(in, O_CLOEXEC) != 0)
+        return 0;
+    if (pipe2(out, O_CLOEXEC) != 0) {
+        close(in[0]), close(in[1]);
+        return 0;
+    }
+    RootSave *rs = calloc(1, sizeof *rs);
+    if (!rs) {
+        close(in[0]), close(in[1]), close(out[0]), close(out[1]);
+        return 0;
+    }
+    rs->code = d->code;
+    snprintf(rs->path, sizeof rs->path, "%s", dest);
+    rs->to_fd = in[1];
+    rs->from_fd = out[0];
+    rs->after = after;
+    rs->save_as_mode = save_as_mode;
+    rs->save_gen = gen;
+    if (!root_save_queue(rs, disk, dl)) {
+        close(in[0]), close(out[1]);
+        root_save_free(rs, 0);
+        return 0;
+    }
+    pid_t pid = fork();
+    if (pid < 0) {
+        close(in[0]), close(out[1]);
+        root_save_free(rs, 0);
+        return 0;
+    }
+    if (pid == 0) {
+        dup2(in[0], 0);
+        dup2(out[1], 1);
+        sx_close_from(3);
+        char *argv[] = { pkexec, helper, "file-save", (char *) dest, NULL };
+        execv(pkexec, argv);
+        _exit(127);
+    }
+    close(in[0]);
+    close(out[1]);
+    rs->pid = pid;
+    fcntl(rs->to_fd, F_SETFL, fcntl(rs->to_fd, F_GETFL) | O_NONBLOCK);
+    fcntl(rs->from_fd, F_SETFL, fcntl(rs->from_fd, F_GETFL) | O_NONBLOCK);
+    if (!sx_watch(E.app, rs->from_fd, root_save_ready, rs)) {
+        root_save_evict_idle();
+        if (!sx_watch(E.app, rs->from_fd, root_save_ready, rs)) {
+            root_save_free(rs, 1);
+            return 0;
+        }
+    }
+    d->rs = rs;
+    status_at(i, _("Root password needed…"));
+    return 2;
+}
+
+/* 1: saved; 2: root save started asynchronously; 0: not saved */
+static int save_doc_opts(int i, int after, const char *target_path)
+{
+    Doc *d = &E.doc[i];
+    const char *dest = target_path ? target_path : d->path;
+    if (!*dest) {                           /* a new one: where to, first (millerSX chooses) */
         show_doc(i);
         if (sx_in_path("millersx"))
             pick("save");
@@ -674,10 +1062,12 @@ static int save_doc(int i)
             bar_show(3);
         return 0;
     }
-    size_t pl = strlen(d->path);        /* trailing spaces away (Markdown keeps them: two are a break) */
-    if (E.trim && !(pl > 3 && !strcmp(d->path + pl - 3, ".md")))
+    size_t pl = strlen(dest);           /* trailing spaces away (Markdown keeps them: two are a break) */
+    if (E.trim && !(pl > 3 && !strcmp(dest + pl - 3, ".md")))
         sx_code_trim(d->code);
+    unsigned gen = d->edit_gen;
     char *text = sx_code_get(d->code), tmp[PATH_MAX + 32];
+    size_t dl = 0;
     {                                   /* as the file wants it: its encoding, its line endings, a last line end */
         size_t tl = strlen(text);
         if (tl && text[tl - 1] != '\n') {
@@ -687,7 +1077,6 @@ static int save_doc(int i)
                 text[tl] = '\n', text[tl + 1] = 0;
             }
         }
-        size_t dl = 0;
         char *disk = to_disk(d, text, &dl);
         free(text);
         if (!disk) {
@@ -698,14 +1087,19 @@ static int save_doc(int i)
             return 0;
         }
         text = disk;
-        text[dl] = 0;                   /* (Latin-1 has no zero bytes: strlen is its length) */
+    }
+    if (geteuid() != 0 && d->rs && (d->rs->busy || !strcmp(d->rs->path, dest))) {
+        int r = root_save_start(i, dest, text, dl, gen, after, target_path != NULL);
+        free(text);
+        return r;
     }
     /* a new file of its own beside it (mkstemp: O_EXCL, a name nobody could plant a link at;
      * security review: "x.slynxedit~" made in advance as a link to ~/.bashrc was written through) */
-    snprintf(tmp, sizeof tmp, "%s.slynxedit~XXXXXX", d->path);
+    snprintf(tmp, sizeof tmp, "%s.slynxedit~XXXXXX", dest);
     struct stat st;
-    int had = stat(d->path, &st) == 0;
-    int fd = mkostemp(tmp, O_CLOEXEC), kept = 1;
+    int had = stat(dest, &st) == 0;
+    errno = 0;
+    int fd = mkostemp(tmp, O_CLOEXEC), kept = 1, err = fd < 0 ? errno : 0;
     struct stat now;
     if (fd >= 0 && had && fstat(fd, &now) == 0 && (now.st_uid != st.st_uid || now.st_gid != st.st_gid)) {
         /* its owner and group as they were (root editing somebody's file); not allowed: the group alone */
@@ -715,20 +1109,38 @@ static int save_doc(int i)
     }
     /* (another owner's setuid or setgid bit isn't taken along) */
     if (fd >= 0 && fchmod(fd, had ? (st.st_mode & (kept ? 07777 : 0777)) : (0666 & ~current_umask())) != 0) {
+        err = errno;
         close(fd);
         unlink(tmp);
         fd = -1;
     }
-    size_t n = strlen(text);
-    int ok = fd >= 0 && write(fd, text, n) == (ssize_t) n;
-    if (fd >= 0)
-        ok &= fsync(fd) == 0 && close(fd) == 0;
-    ok = ok && rename(tmp, d->path) == 0;
+    int ok = fd >= 0 && write(fd, text, dl) == (ssize_t) dl;
+    if (fd >= 0 && !ok)
+        err = errno;
+    if (fd >= 0) {
+        int f_ok = fsync(fd) == 0;
+        int c_ok = close(fd) == 0;
+        if (ok && (!f_ok || !c_ok)) {
+            ok = 0;
+            err = errno;
+        }
+    }
+    if (ok && rename(tmp, dest) != 0) {
+        ok = 0;
+        err = errno;
+    }
     if (!ok)
         unlink(tmp);
+    if (!ok && geteuid() != 0 && (err == EACCES || err == EPERM)) {
+        int r = root_save_start(i, dest, text, dl, gen, after, target_path != NULL);
+        free(text);
+        return r;
+    }
     free(text);
     char m[PATH_MAX + 64];
     if (ok) {
+        if (target_path)
+            snprintf(d->path, sizeof d->path, "%s", target_path);
         sx_code_saved(d->code);
         d->fmt_dirty = 0;
         stamp(d);
@@ -737,12 +1149,17 @@ static int save_doc(int i)
         else
             snprintf(m, sizeof m, "%s", _("Saved, but the file's owner or group couldn't be kept."));
     } else {
-        snprintf(m, sizeof m, _("Couldn't save %s."), d->path);
+        snprintf(m, sizeof m, _("Couldn't save %s."), dest);
     }
     status(m);
     fill_tabs();
     set_title();
     return ok;
+}
+
+static int save_doc(int i)
+{
+    return save_doc_opts(i, 0, NULL) == 1;
 }
 
 /* the disk's version into the editor; 0 it can't be read */
@@ -769,11 +1186,12 @@ static int reload_doc(int i)
 static void watch(SxApp *app, void *data)
 {
     (void) data;
+    reap_poll();
     int any = 0;
     for (int i = 0; i < E.n_doc; i++) {
         Doc *d = &E.doc[i];
         struct stat st;
-        if (!*d->path || stat(d->path, &st) != 0)
+        if (!*d->path || (d->rs && d->rs->busy) || stat(d->path, &st) != 0)
             continue;               /* new, gone, or being replaced: next time */
         if (st.st_mtim.tv_sec == d->mtime && st.st_mtim.tv_nsec == d->mtime_ns && st.st_size == d->size)
             continue;
@@ -1043,6 +1461,7 @@ static void on_format(SxMenu *m, int item, void *data)
     if (d->enc == was_enc && d->crlf == was_crlf)
         return;
     d->fmt_dirty = 1;
+    d->edit_gen++;
     char m2[200];
     if (what < 2)
         snprintf(m2, sizeof m2, _("Saved as %s from now on (Ctrl+S)."), enc_name(d->enc));
@@ -1556,23 +1975,19 @@ static void save_as(const char *typed)
     }
     E.save_armed[0] = 0;
     Doc *d = &E.doc[E.cur];
-    char was[PATH_MAX];
-    snprintf(was, sizeof was, "%s", d->path);
-    snprintf(d->path, sizeof d->path, "%s", path);
-    if (save_doc(E.cur)) {
+    int r = save_doc_opts(E.cur, 0, path);
+    if (r == 1) {
+        if (d->rs && strcmp(d->rs->path, path) != 0)
+            root_save_stop(d);
         if (!d->hand_lang)
             sx_code_lang(d->code, path);    /* colours for its (new) kind, unless chosen by hand */
         bar_show(0);
         fill_tree();
         save_state();
-    } else {
-        snprintf(d->path, sizeof d->path, "%s", was);
     }
 }
 
 /* Close asks on the button itself (a message alone went unseen): "Close without saving?" */
-static void close_now(int i);
-
 static SxWidget *ASKING;                    /* the text the question is about (tabs move meanwhile; new ones have no path) */
 
 static void close_answer(int button, void *data)
@@ -1584,7 +1999,7 @@ static void close_answer(int button, void *data)
         return;
     if (button == 1)                        /* Close without saving */
         close_now(i);
-    else if (button == 2 && save_doc(i))    /* Save (a new file: asks where first, stays open) */
+    else if (button == 2 && save_doc_opts(i, 1, NULL) == 1)    /* Save (a new file: asks where; root save closes on OK) */
         close_now(i);
 }
 
@@ -1609,9 +2024,11 @@ static void close_doc(int i)
 
 static void close_now(int i)
 {
+    root_save_stop(&E.doc[i]);
     sx_widget_destroy(E.doc[i].code);
     memmove(&E.doc[i], &E.doc[i + 1], sizeof E.doc[0] * (size_t) (E.n_doc - i - 1));
     E.n_doc--;
+    memset(&E.doc[E.n_doc], 0, sizeof E.doc[0]);
     int *ixs[] = { &E.cur, &E.left, &E.right };   /* the files after it moved up by one */
     for (int k = 0; k < 3; k++)
         *ixs[k] = *ixs[k] > i ? *ixs[k] - 1 : *ixs[k] == i ? -1 : *ixs[k];
@@ -1984,6 +2401,7 @@ static void rename_answer(int button, const char *text, void *data)
     size_t ol = strlen(T_PATH);         /* open tabs inside it (or it) follow the new name */
     for (int i = 0; i < E.n_doc; i++)
         if (!strncmp(E.doc[i].path, T_PATH, ol) && (E.doc[i].path[ol] == '/' || !E.doc[i].path[ol])) {
+            root_save_stop(&E.doc[i]);
             char np[PATH_MAX];
             snprintf(np, sizeof np, "%s%s", to, E.doc[i].path + ol);
             snprintf(E.doc[i].path, sizeof E.doc[i].path, "%s", np);
@@ -2240,14 +2658,26 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
     return 0;
 }
 
+static void quit_continue(void)
+{
+    for (int i = 0; i < E.n_doc; i++)
+        if (doc_dirty(i)) {
+            int r = save_doc_opts(i, 2, NULL);
+            if (r != 1)
+                return;
+        }
+    save_state();
+    sx_window_close(E.win);
+}
+
 static void quit_answer(int button, void *data)
 {
     (void) data;
     E.closing_armed = 0;
-    if (button == 2)                        /* Save all: those that can be (a new one asks where) */
-        for (int i = 0; i < E.n_doc; i++)
-            if (doc_dirty(i) && !save_doc(i))
-                return;
+    if (button == 2) {                      /* Save all: those that can be (a new one asks where; root save resumes) */
+        quit_continue();
+        return;
+    }
     if (button == 0)
         return;
     save_state();
@@ -3690,7 +4120,10 @@ int main(int argc, char **argv)
         if (E.n_change && !E.cmp_rough)
             change_show(0);
     }
+    signal(SIGPIPE, SIG_IGN);
     sx_main(a);
+    for (int i = 0; i < E.n_doc; i++)
+        root_save_stop(&E.doc[i]);
     if (E.term_pid > 0)                     /* its terminal ends with it */
         kill(E.term_pid, SIGTERM);
     sx_close(a);

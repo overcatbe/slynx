@@ -3174,6 +3174,30 @@ static void show_menu(void)
     sx_menu_popup_at_pointer(MENU, 1);
 }
 
+/* ---- direct input from AIchatSX (order.c) ---- */
+void term_order_start(SxApp *app, int (*inject)(const char *text, size_t len));
+void term_order_stop(SxApp *app);
+
+static void order_cr(SxApp *a, void *data)
+{
+    (void) a; (void) data;
+    if (!HELD)
+        send("\r", 1);
+}
+
+static int order_inject(const char *text, size_t len)
+{
+    if (HELD || T.pty < 0)
+        return 0;
+    while (len > 0 && (text[len - 1] == '\n' || text[len - 1] == '\r'))
+        len--;
+    if (!len)
+        return 0;
+    paste_text(text, len);
+    sx_after(T.app, 50, order_cr, NULL);
+    return 1;
+}
+
 /* ---- start ---- */
 
 /* where a new terminal starts unless a folder is asked for (-d): slynxsys → slynxterm → Features →
@@ -3300,8 +3324,10 @@ int main(int argc, char **argv)
         return 1;
     }
     sx_watch(a, T.pty, on_pty, NULL);
+    term_order_start(a, order_inject);
     sx_after(a, 1000, title_tick, NULL);
     sx_main(a);
+    term_order_stop(a);
     if (T.child > 0)
         kill(T.child, SIGHUP);
     sx_close(a);

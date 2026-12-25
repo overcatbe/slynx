@@ -27,7 +27,7 @@ char *files_commit(FilesWrite *w, int yes);     /* frees w; what the model gets 
 
 /* where they may read and write: ~/AIcoveSX/access.txt, one "read: ~/Documents" a line */
 typedef struct {
-    char read[2048], write[2048], never[2048];  /* a line each */
+    char read[2048], write[2048], never[4096];  /* a line each */
     int system;
 } FilesAccess;
 void files_access_load(FilesAccess *a);

@@ -1922,14 +1922,23 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
 /* ---- the mouse ---- */
 static void place_at(Code *c, int x, int y, int *l, int *col)
 {
+    int dy = 0;
+    if (c->lh > 0)
+        dy = y >= 0 ? y / c->lh : -((-y + c->lh - 1) / c->lh);
     if (c->wrap) {                      /* which line's which row */
-        int row = (c->lh ? y / c->lh : 0) + c->top_row, ln = c->top, st[MAX_ROWS], n;
+        int row = dy + c->top_row, ln = c->top, st[MAX_ROWS], n;
+        while (ln > 0 && row < 0)
+            row += line_rows(c, --ln);
+        if (row < 0)
+            row = 0;
         while (ln < c->n - 1 && row >= line_rows(c, ln))
             row -= line_rows(c, ln++);
         *l = ln;
         n = row_starts(c, ln, st);
         if (row >= n)
             row = n - 1;
+        if (row < 0)
+            row = 0;
         int xc = (x - gutter(c) + c->cw / 2) / (c->cw ? c->cw : 1);
         if (xc < 0)
             xc = 0;
@@ -1938,7 +1947,7 @@ static void place_at(Code *c, int x, int y, int *l, int *col)
         *col = byte_at(c, ln, want > end ? end : want);
         return;
     }
-    *l = c->top + (c->lh ? y / c->lh : 0);
+    *l = c->top + dy;
     if (*l >= c->n)
         *l = c->n - 1;
     if (*l < 0)
@@ -2085,6 +2094,7 @@ static void press(SxWidget *w, int x, int y, int button)
         XQueryPointer(w->win->app->dpy, w->win->win, &r, &ch, &rx, &ry, &wx, &wy, &mask);
         shift = (mask & ShiftMask) != 0;
         move_to(c, l, col, shift);
+        sx_drag_repeat(w, 0, w->h);
     }
     c->want = column(c, c->cl, c->cc);
 }
@@ -2108,6 +2118,7 @@ static void release(SxWidget *w, int x, int y, int inside)
 {
     (void) x; (void) y; (void) inside;
     Code *c = (Code *) w;
+    sx_drag_repeat_stop(w);
     if (c->sb_drag) {
         c->sb_drag = 0;
         sx_widget_redraw(w);

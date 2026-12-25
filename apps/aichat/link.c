@@ -41,6 +41,7 @@ static int N_SUB;
 static SxApp *APP;
 static void (*CHANGED)(void);
 static void (*GOT)(const char *peer, const char *json);
+static void (*SUBSCRIBED)(void);
 
 const char *link_here(void)
 {
@@ -75,6 +76,8 @@ static void drop(Pc *p)
     p->in = p->out = -1;
     p->ssh = 0;
     p->up = 0;
+    if (was && GOT)
+        GOT(p->name, NULL);
     if (was && CHANGED)
         CHANGED();
 }
@@ -199,6 +202,8 @@ int link_subscribe(int fd)
     if (!sx_watch(APP, fd, sub_ready, (void *) (intptr_t) fd))
         return 0;
     SUB[N_SUB++] = fd;
+    if (SUBSCRIBED)
+        SUBSCRIBED();
     return 1;
 }
 
@@ -232,11 +237,13 @@ void link_reload(void)
         CHANGED();
 }
 
-void link_start(SxApp *app, void (*changed)(void), void (*got)(const char *peer, const char *json))
+void link_start(SxApp *app, void (*changed)(void), void (*got)(const char *peer, const char *json),
+                void (*subscribed)(void))
 {
     APP = app;
     CHANGED = changed;
     GOT = got;
+    SUBSCRIBED = subscribed;
     signal(SIGPIPE, SIG_IGN);
     link_reload();
 }
@@ -275,6 +282,7 @@ void link_stop(void)
 {
     CHANGED = NULL;
     GOT = NULL;
+    SUBSCRIBED = NULL;
     while (N_SUB)
         sub_drop(N_SUB - 1);
     for (int i = 0; i < N_PC; i++)

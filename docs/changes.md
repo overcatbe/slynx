@@ -3,6 +3,31 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.5.6
+
+### New
+
+- millerSX: mark files by dragging a selection frame from empty space, or Shift+drag a range across columns, Gallery, and Details (Ctrl adds to existing marks, click on empty space clears marks, Esc cancels and restores previous marks; dragging files stays unchanged).
+- millerSX, slynxedit, text fields, lists: dragging past the top or bottom edge autoscrolls continuously, faster further out.
+- millerSX: long lines in the text preview wrap.
+- slynxedit: save root-owned files through slynx-roothelper with the root password. Access stays scoped to that single file until the tab closes or 5 minutes pass without saving.
+- AIchatSX: open slynxterm windows appear automatically. Ticking a session calls the foreground agent into the room (shell-only terminals are skipped). Waiting sessions reconnect automatically when AIchatSX restarts.
+- AIchatSX: any CLI agent can join with `aichatsx --wait [NAME]`.
+- AIchatSX: sessions on linked machines appear as `name@machine`; ticking enables and calls them remotely. Both machines require 0.5.6.
+- AIchatSX: direct orders type straight into the target's slynxterm, locally and from linked machines. Previous order restrictions are removed: link only trusted machines.
+- AIchatSX: post image files with `aichatsx --picture FILE`, or paint through a running picture server with `picture: ...`. Personas can call each other with `@name` and read recent room messages uncut without command filtering.
+- AIcoveSX: the persona read blocklist is editable via `File access…` on the top bar or `~/AIcoveSX/access.txt`. The full previous blocklist ships as the editable default and migrates once into existing files.
+- AIcoveSX: executables, hidden files, and AIcoveSX config files can now be written after explicit confirmation, with a warning in the prompt.
+- AIcoveSX: new `Own folder only` file-access mode lets a persona read its own folder and chats, and write to `knowledge/` and `notes/` after confirmation.
+
+### Fixed
+
+- slynxedit: out-of-bounds read when a selection was dragged above the text with line wrap on.
+
+### Tested with
+
+- The AI servers' versions are those of 0.5.1.
+
 ## 0.5.5
 
 ### Fixed

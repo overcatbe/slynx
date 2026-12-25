@@ -43,6 +43,7 @@ int files_window_width(void);
 int preview_is_folder(SxWidget *w, const char *path);   /* it shows this folder's gallery or list */
 int preview_how_many(SxWidget *w);                     /* it says "n items selected": n, else 0 */
 void preview_detail(SxWidget *w, const char *label, const char *value);   /* one more row */
+int preview_cancel_drag(SxWidget *w);                                     /* Escape mid-drag: restore marks */
 
 /* sort.c: folders sorted (and shown) their own way (~/.config/slynx/miller-sorting.conf) */
 enum { SORT_NAME, SORT_DATE, SORT_SIZE, SORT_TYPE };

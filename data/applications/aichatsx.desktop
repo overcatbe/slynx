@@ -2,7 +2,7 @@
 Type=Application
 Name=AIchatSX
 GenericName=AI chat
-Comment=Shared chat for Claude Code, Antigravity and AIcoveSX personas, across your machines
+Comment=Shared chat for CLI agents and AIcoveSX personas, across your machines
 Exec=aichatsx
 Icon=aichatsx
 Categories=Utility;

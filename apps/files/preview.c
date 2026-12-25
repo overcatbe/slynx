@@ -67,6 +67,7 @@ typedef struct {
     int link;
     char *owner;
     char *desc;                     /* its type in words, found when the row is first shown */
+    int was;                        /* marked before a drag-selection started */
 } Tile;
 
 typedef struct {
@@ -107,6 +108,10 @@ typedef struct {
     struct timeval last_click;
     int last_tile;
     int press_tile, press_x, press_y, dragged;  /* button 1 down on a tile: a drag may start */
+    int sel_mode;                   /* 1: rubber-band from empty space; 2: Shift+drag range */
+    int sel_active;                 /* 1: past the 6 pt threshold */
+    int sel_add;                    /* 1: Ctrl held at press (add to previous marks) */
+    int sel_x0, sel_y0, sel_x1, sel_y1; /* rubber-band corners in content coordinates relative to (gx, gy) */
     SxWidget *box;                  /* text, an archive's list: shown in it (read-only, monospace) */
     int box_new;                    /* the text changed: into the box at the next paint */
     int box_wanted;                 /* this paint showed the box */
@@ -860,6 +865,36 @@ static void gallery_restart(SxApp *a, void *d)
     job_start(p, JOB_GALLERY, work_gallery);
 }
 
+static int cmp_tile_str(const void *a, const void *b)
+{
+    return strcmp(*(const char *const *) a, *(const char *const *) b);
+}
+
+static void draw_sel_frame(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
+{
+    if (p->sel_mode != 1 || !p->sel_active)
+        return;
+    SxApp *a = p->base.win->app;
+    SxTheme *t = &a->theme;
+    int rx0 = x + (p->sel_x0 < p->sel_x1 ? p->sel_x0 : p->sel_x1);
+    int rx1 = x + (p->sel_x0 > p->sel_x1 ? p->sel_x0 : p->sel_x1);
+    int cy0 = p->sel_y0 < p->sel_y1 ? p->sel_y0 : p->sel_y1;
+    int cy1 = p->sel_y0 > p->sel_y1 ? p->sel_y0 : p->sel_y1;
+    int ry0 = y + cy0 - p->top;
+    int ry1 = y + cy1 - p->top;
+    if (rx0 < x) rx0 = x;
+    if (rx1 > x + bw - 1) rx1 = x + bw - 1;
+    if (ry0 < y) ry0 = y;
+    if (ry1 > y + bh - 1) ry1 = y + bh - 1;
+    int rw = rx1 - rx0 + 1, rh_box = ry1 - ry0 + 1, bpx = sx_pt(a, 1) > 1 ? sx_pt(a, 1) : 1;
+    if (rw > 1 && rh_box > 1) {
+        sx_fill(c, &t->accent, rx0, ry0, rw, bpx);
+        sx_fill(c, &t->accent, rx0, ry1 - bpx + 1, rw, bpx);
+        sx_fill(c, &t->accent, rx0, ry0, bpx, rh_box);
+        sx_fill(c, &t->accent, rx1 - bpx + 1, ry0, bpx, rh_box);
+    }
+}
+
 static void gallery_paint(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
 {
     SxApp *a = p->base.win->app;
@@ -882,8 +917,10 @@ static void gallery_paint(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
         p->top = 0;
     sx_canvas_clip(c, x, y, bw, bh);
     int first_row = p->top / rh, last_row = (p->top + bh) / rh;
-    char **marked_names;                /* the marked ones (few): asked once a paint */
+    char **marked_names;                /* the marked ones: sorted once per paint for O(log M) lookup */
     int n_marked = files_marked_names(p->path, &marked_names);
+    if (n_marked > 1)
+        qsort(marked_names, (size_t) n_marked, sizeof *marked_names, cmp_tile_str);
     for (int i = 0; i < p->n_tile; i++) {
         int r = i / cols, col = i % cols;
         Tile *tl = &p->tile[i];
@@ -897,10 +934,8 @@ static void gallery_paint(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
         if (r < first_row || r > last_row)
             continue;
         int tx = x + col * (tw + gap), ty = y + r * rh - p->top;
-        int marked = 0;
-        for (int k = 0; k < n_marked; k++)
-            if (!strcmp(marked_names[k], tl->name))
-                marked = 1;
+        int marked = n_marked > 0 &&
+                     bsearch(&tl->name, marked_names, (size_t) n_marked, sizeof *marked_names, cmp_tile_str) != NULL;
         if (i == p->sel || marked) {    /* marked: stronger, as in the columns */
             XftColor m;
             sx_color_mix(a, &t->bg, &t->accent, marked ? 60 : 35, &m);
@@ -934,6 +969,7 @@ static void gallery_paint(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
     for (int k = 0; k < n_marked; k++)
         free(marked_names[k]);
     free(marked_names);
+    draw_sel_frame(p, c, x, y, bw, bh);
     sx_canvas_unclip(c);
     /* a thin bar on the right when there's more */
     if (content > bh) {
@@ -1045,13 +1081,13 @@ static void list_paint(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
     sx_canvas_clip(c, x, ly, bw, lh);
     char **marked_names;
     int n_marked = files_marked_names(p->path, &marked_names);
+    if (n_marked > 1)
+        qsort(marked_names, (size_t) n_marked, sizeof *marked_names, cmp_tile_str);
     for (int i = p->top / rh; i < p->n_tile && i * rh - p->top < lh; i++) {
         Tile *tl = &p->tile[i];
         int ry = ly + i * rh - p->top, ty = ry + sx_pt(a, 3);
-        int marked = 0;
-        for (int k = 0; k < n_marked; k++)
-            if (!strcmp(marked_names[k], tl->name))
-                marked = 1;
+        int marked = n_marked > 0 &&
+                     bsearch(&tl->name, marked_names, (size_t) n_marked, sizeof *marked_names, cmp_tile_str) != NULL;
         if (i == p->sel || marked) {
             XftColor m;
             sx_color_mix(a, &t->bg, &t->accent, marked ? 60 : 35, &m);
@@ -1094,6 +1130,7 @@ static void list_paint(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
     for (int k = 0; k < n_marked; k++)
         free(marked_names[k]);
     free(marked_names);
+    draw_sel_frame(p, c, x, ly, bw, lh);
     sx_canvas_unclip(c);
     if (content > lh) {                 /* a thin bar on the right when there's more */
         int th = lh * lh / content, by2 = ly + (lh - th) * p->top / (content - lh);
@@ -1149,6 +1186,9 @@ static void clear(Prev *p)
     if (p->restart_timer)
         sx_after_cancel(p->base.win->app, p->restart_timer);
     p->gallery_timer = p->restart_timer = 0;
+    p->sel_mode = p->sel_active = 0;
+    p->press_tile = -1;
+    sx_drag_repeat_stop(&p->base);
     gallery_clear(p);
     if (p->img)
         sx_image_free(p->img);
@@ -1389,6 +1429,7 @@ static void box_show(Prev *p, int x, int y, int bw, int bh)
     p->box_wanted = 1;
     if (p->box_new) {
         char *t = box_text(p->text);
+        sx_textbox_wrap(p->box, !is_archive(p->path));    /* paragraphs go on in the next row; an archive has a name per row */
         sx_textbox_set(p->box, t ? t : "");
         free(t);
         p->box_new = 0;
@@ -1652,6 +1693,68 @@ static void open_tile(Prev *p, int i)
         files_open_path(full);
 }
 
+static void snapshot_marks(Prev *p)
+{
+    char **mv;
+    int n = files_marked_names(p->path, &mv);
+    if (n > 1)
+        qsort(mv, (size_t) n, sizeof *mv, cmp_tile_str);
+    for (int k = 0; k < p->n_tile; k++)
+        p->tile[k].was = n > 0 && bsearch(&p->tile[k].name, mv, (size_t) n, sizeof *mv, cmp_tile_str) != NULL;
+    for (int k = 0; k < n; k++)
+        free(mv[k]);
+    free(mv);
+}
+
+static void apply_was_marks(Prev *p)
+{
+    char **names = p->n_tile ? malloc(sizeof *names * (size_t) p->n_tile) : NULL;
+    int n = 0;
+    for (int k = 0; names && k < p->n_tile; k++)
+        if (p->tile[k].was)
+            names[n++] = p->tile[k].name;
+    files_mark_set(p->path, names, n);
+    free(names);
+}
+
+int preview_cancel_drag(SxWidget *w)
+{
+    Prev *p = (Prev *) w;
+    if (!p->sel_mode)
+        return 0;
+    p->sel_mode = p->sel_active = 0;
+    p->press_tile = -1;
+    sx_drag_repeat_stop(w);
+    apply_was_marks(p);
+    sx_widget_redraw(w);
+    return 1;
+}
+
+static int gallery_at_clamped(Prev *p, int wx, int wy)
+{
+    if (!p->cols || !p->rows_h || !p->n_tile)
+        return -1;
+    int gap = p->details ? 0 : sx_pt(p->base.win->app, 4.5);
+    int cx = wx - p->gx;
+    if (cx < 0)
+        cx = 0;
+    if (cx >= p->gw)
+        cx = p->gw > 0 ? p->gw - 1 : 0;
+    int cy = wy - p->gy + p->top;
+    if (cy < 0)
+        cy = 0;
+    int col = p->details ? 0 : cx / (p->tw + gap > 0 ? p->tw + gap : 1);
+    if (col >= p->cols)
+        col = p->cols - 1;
+    int r = cy / p->rows_h;
+    int i = r * p->cols + col;
+    if (i < 0)
+        i = 0;
+    if (i >= p->n_tile)
+        i = p->n_tile - 1;
+    return i;
+}
+
 static void press(SxWidget *w, int x, int y, int button)
 {
     Prev *p = (Prev *) w;
@@ -1711,29 +1814,48 @@ static void press(SxWidget *w, int x, int y, int button)
         files_gallery_menu(p->path, i >= 0 ? p->tile[i].name : NULL);
         return;
     }
-    if (i < 0)
-        return;
     unsigned mods = 0;
     {
         Window r, ch;
         int rx, ry, wx, wy;
         XQueryPointer(w->win->app->dpy, w->win->win, &r, &ch, &rx, &ry, &wx, &wy, &mods);
     }
-    if (mods & (ControlMask | ShiftMask)) {    /* several, as in the columns: their marks */
-        if (mods & ShiftMask) {         /* from the one clicked before to here */
-            int from = p->sel >= 0 ? p->sel : i, a = from < i ? from : i, b = from < i ? i : from;
-            for (int k = a; k <= b; k++)
-                files_mark_name(p->path, p->tile[k].name, 1);
-        } else {                        /* this one in or out; the one clicked before joins the first time */
-            char **v;
-            int n = files_marked_names(p->path, &v);
-            for (int k = 0; k < n; k++)
-                free(v[k]);
-            free(v);
-            if (!n && p->sel >= 0 && p->sel != i)
-                files_mark_name(p->path, p->tile[p->sel].name, 1);
-            files_mark_name(p->path, p->tile[i].name, -1);
+    if (i < 0) {                    /* empty space inside gallery/Details: click clears, drag draws frame */
+        int ax2 = w->x + x, ay2 = w->y + y;
+        if (p->cols && p->rows_h && ax2 >= p->gx && ax2 < p->gx + p->gw && ay2 >= p->gy && ay2 < p->gy + p->gh) {
+            snapshot_marks(p);
+            p->sel_mode = 1;
+            p->sel_active = 0;
+            p->sel_add = (mods & ControlMask) != 0;
+            p->press_tile = -1;
+            p->press_x = x;
+            p->press_y = y;
+            p->sel_x0 = p->sel_x1 = ax2 - p->gx;
+            p->sel_y0 = p->sel_y1 = ay2 - p->gy + p->top;
+            sx_window_focus(w->win, w);
         }
+        return;
+    }
+    if (mods & ShiftMask) {         /* Shift+click acts on release; Shift+drag marks range from pressed tile */
+        snapshot_marks(p);
+        p->sel_mode = 2;
+        p->sel_active = 0;
+        p->sel_add = (mods & ControlMask) != 0;
+        p->press_tile = i;
+        p->press_x = x;
+        p->press_y = y;
+        sx_window_focus(w->win, w);
+        return;
+    }
+    if (mods & ControlMask) {       /* Ctrl+click: toggle this one; previous joins the first time */
+        char **v;
+        int n = files_marked_names(p->path, &v);
+        for (int k = 0; k < n; k++)
+            free(v[k]);
+        free(v);
+        if (!n && p->sel >= 0 && p->sel != i)
+            files_mark_name(p->path, p->tile[p->sel].name, 1);
+        files_mark_name(p->path, p->tile[i].name, -1);
         p->sel = i;
         p->last_tile = -1;
         sx_widget_redraw(w);
@@ -1799,6 +1921,70 @@ static void drag(SxWidget *w, int x, int y)
         files_preview_width(files_window_width() - (w->x + x));
         return;
     }
+    if (p->is_dir && p->sel_mode && p->n_tile > 0 && p->cols > 0 && p->rows_h > 0) {
+        if (!p->sel_active) {
+            if (abs(x - p->press_x) + abs(y - p->press_y) < sx_pt(w->win->app, 6))
+                return;
+            p->sel_active = 1;
+            sx_drag_repeat(w, p->gy - w->y, p->gy + p->gh - w->y);
+        }
+        int ax = w->x + x, ay = w->y + y;
+        int gap = p->details ? 0 : sx_pt(w->win->app, 4.5);
+        int rows = (p->n_tile + p->cols - 1) / p->cols;
+        int content = rows * p->rows_h - gap;
+        int max_top = content > p->gh ? content - p->gh : 0;
+        if (ay < p->gy && p->top > 0) {
+            int step = sx_pt(w->win->app, 12) + (p->gy - ay) / 2;
+            p->top = p->top > step ? p->top - step : 0;
+        } else if (ay >= p->gy + p->gh && p->top < max_top) {
+            int step = sx_pt(w->win->app, 12) + (ay - (p->gy + p->gh)) / 2;
+            p->top = p->top + step < max_top ? p->top + step : max_top;
+        }
+        int cx = ax, cy = ay;
+        if (cx < p->gx)
+            cx = p->gx;
+        if (p->gw > 0 && cx >= p->gx + p->gw)
+            cx = p->gx + p->gw - 1;
+        if (cy < p->gy)
+            cy = p->gy;
+        if (p->gh > 0 && cy >= p->gy + p->gh)
+            cy = p->gy + p->gh - 1;
+        char **names = malloc(sizeof *names * (size_t) p->n_tile);
+        int n = 0;
+        if (p->sel_mode == 1) {
+            p->sel_x1 = cx - p->gx;
+            p->sel_y1 = cy - p->gy + p->top;
+            int x0 = p->sel_x0 < p->sel_x1 ? p->sel_x0 : p->sel_x1;
+            int x1 = p->sel_x0 > p->sel_x1 ? p->sel_x0 : p->sel_x1;
+            int y0 = p->sel_y0 < p->sel_y1 ? p->sel_y0 : p->sel_y1;
+            int y1 = p->sel_y0 > p->sel_y1 ? p->sel_y0 : p->sel_y1;
+            for (int k = 0; names && k < p->n_tile; k++) {
+                int r = k / p->cols, col = k % p->cols;
+                int tx0 = p->details ? 0 : col * (p->tw + gap);
+                int tx1 = p->details ? p->gw : tx0 + p->tw;
+                int ty0 = r * p->rows_h;
+                int ty1 = ty0 + p->rows_h - gap;
+                int in = tx1 > x0 && tx0 < x1 && ty1 > y0 && ty0 < y1;
+                if (in || (p->sel_add && p->tile[k].was))
+                    names[n++] = p->tile[k].name;
+            }
+        } else {
+            int cur = gallery_at_clamped(p, cx, cy);
+            int pt = p->press_tile >= 0 && p->press_tile < p->n_tile ? p->press_tile : cur;
+            int a = pt < cur ? pt : cur, b = pt < cur ? cur : pt;
+            for (int k = 0; names && k < p->n_tile; k++) {
+                int in = k >= a && k <= b;
+                if (in || (p->sel_add && p->tile[k].was))
+                    names[n++] = p->tile[k].name;
+            }
+        }
+        if (names) {
+            files_mark_set(p->path, names, n);
+            free(names);
+        }
+        sx_widget_redraw(w);
+        return;
+    }
     if (!p->is_dir || p->press_tile < 0 || p->press_tile >= p->n_tile || p->dragged)
         return;
     if (abs(x - p->press_x) + abs(y - p->press_y) < sx_pt(w->win->app, 6))
@@ -1816,8 +2002,39 @@ static void drag(SxWidget *w, int x, int y)
 static void release(SxWidget *w, int x, int y, int inside)
 {
     (void) x; (void) y; (void) inside;
-    ((Prev *) w)->press_tile = -1;
-    ((Prev *) w)->sizing = 0;
+    Prev *p = (Prev *) w;
+    sx_drag_repeat_stop(w);
+    if (p->sel_mode) {
+        int mode = p->sel_mode, active = p->sel_active, add = p->sel_add, pt = p->press_tile;
+        p->sel_mode = p->sel_active = 0;
+        p->press_tile = -1;
+        if (!active) {
+            if (mode == 1) {
+                if (!add) {
+                    files_clear_marks_in(p->path);
+                    p->sel = -1;
+                }
+            } else if (mode == 2 && inside && pt >= 0 && pt < p->n_tile) {
+                int from = p->sel >= 0 ? p->sel : pt;
+                int a = from < pt ? from : pt, b = from < pt ? pt : from;
+                char **names = malloc(sizeof *names * (size_t) p->n_tile);
+                int n = 0;
+                for (int k = 0; names && k < p->n_tile; k++)
+                    if (p->tile[k].was || (k >= a && k <= b))
+                        names[n++] = p->tile[k].name;
+                if (names) {
+                    files_mark_set(p->path, names, n);
+                    free(names);
+                }
+                p->sel = pt;
+                p->last_tile = -1;
+            }
+        }
+        sx_widget_redraw(w);
+        return;
+    }
+    p->press_tile = -1;
+    p->sizing = 0;
 }
 
 /* the gallery's tile in view (after the keys moved to it) */
@@ -1850,7 +2067,9 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
     case XK_Down: to = i + (p->cols ? p->cols : 1); break;
     case XK_Home: to = 0; break;
     case XK_End: to = p->n_tile - 1; break;
-    case XK_Escape:                     /* back to the columns */
+    case XK_Escape:                     /* cancel drag-select, else back to the columns */
+        if (preview_cancel_drag(w))
+            return 1;
         files_clear_marks_in(p->path);
         p->sel = -1;
         sx_widget_redraw(w);
@@ -1905,6 +2124,9 @@ int preview_resort(SxWidget *w)
     if (p->restart_timer)
         sx_after_cancel(a, p->restart_timer);
     p->gallery_timer = p->restart_timer = 0;
+    p->sel_mode = p->sel_active = 0;
+    p->press_tile = -1;
+    sx_drag_repeat_stop(&p->base);
     gallery_clear(p);
     p->top = 0;
     gallery_start(a, p);

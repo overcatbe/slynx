@@ -9,5 +9,6 @@ void paint_start(SxApp *app, void (*done)(const char *who, const char *file, con
 void paint_stop(void);
 int paint_order(char *text, char *what, size_t n);
 int paint_ask(const ChatPersona *p, const char *what);
+int paint_attach(const char *src, char *full, size_t fn, char *rel, size_t rn, char *err, size_t en);
 void paint_fetch(const char *pc, const char *rel, const char *who);
 #endif

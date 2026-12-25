@@ -139,6 +139,7 @@ void files_gallery_pick(const char *folder, const char *name);   /* shown picked
 /* the gallery marks several (Ctrl, Shift click): the same marks the folder's column has.
  * how: 1 marked, 0 not, -1 the other way round; files_marked_names: the marked ones (malloc'd) */
 void files_mark_name(const char *folder, const char *name, int how);
+void files_mark_set(const char *folder, char *const *names, int n);
 void files_clear_marks_in(const char *folder);
 int files_marked_names(const char *folder, char ***out);
 void files_preview(const char *path);              /* show this on the right (NULL: nothing) */
