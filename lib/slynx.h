@@ -784,6 +784,7 @@ void sx_color_hex(const XftColor *c, char out[8]);                 /* "#rrggbb" 
 XftColor sx_color_rgb(SxApp *app, uint32_t rgb);                   /* 0xrrggbb */
 int sx_color_parts(const char *hex, double *r, double *g, double *b);   /* "#rrggbb" → 0 to 1 each; 0: isn't one */
 int sx_color_hue(const char *hex, double *hue);                    /* palette.c: 0 = not #rrggbb */
+double sx_color_distance(const char *a, const char *b);              /* how different they look: 0 the same, about 0.3 two clear colours */
 int sx_color_stand_out(const char *hex, const char *bg, double ratio, char out[8]);  /* lighter/darker until it reads */
 int sx_color_at_hue(const char *hex, double hue, char out[8]);      /* same S and L, another hue */
 

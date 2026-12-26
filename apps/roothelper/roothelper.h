@@ -15,6 +15,8 @@ int framecap(int argc, char **argv);       /* framecap.c: Xorg loads slynxcap, o
 int timezone_set(int argc, char **argv);   /* timezone.c: the computer's time zone */
 int xkb_layout(int argc, char **argv);     /* xkb.c: your own keyboard layout in X's folder */
 int network(int argc, char **argv);        /* net.c: slynx-net or NetworkManager */
+int user_groups(int argc, char **argv);    /* user.c: the asking user's groups */
+int user_expiry(int argc, char **argv);    /* user.c: until when password and account are good */
 int file_save(int argc, char **argv);      /* file.c: slynxedit saves one file over a private pipe */
 
 /* sshd.c, for the others too: a small file into memory (NULL: not there); one written beside

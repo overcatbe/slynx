@@ -16,6 +16,7 @@
 #include "input.h"
 #include "xkb.h"
 #include "slynx.h"
+#include "pointer.h"
 #include <stdio.h>                      /* before XKBrules.h, which needs FILE */
 #include <X11/XKBlib.h>
 #include <X11/extensions/XKBrules.h>
@@ -197,6 +198,24 @@ void input_apply(Display *dpy, const Input *in)
     input_apply_layout(dpy, in);
     input_apply_keyboard(dpy, in);
     input_apply_pointers(in);
+    if (*in->pointer || in->pointer_size)       /* none chosen: the one from ~/.Xresources stays */
+        input_apply_pointer(dpy, in);
+}
+
+/* at once over the desktop, in slynxsys and in programs that start from now on; the window manager and GTK
+ * programs follow when it's kept (the settings' message) */
+void input_apply_pointer(Display *dpy, const Input *in)
+{
+    char theme[80];
+    int size = in->pointer_size;
+    snprintf(theme, sizeof theme, "%s", in->pointer);
+    sx_pointer_fill(theme, sizeof theme, &size);
+    sx_pointer_use(dpy, theme, size);
+    sx_pointer_tell(dpy, theme, size);
+    Cursor c = XCreateFontCursor(dpy, 68);      /* XC_left_ptr */
+    XDefineCursor(dpy, DefaultRootWindow(dpy), c);
+    XFreeCursor(dpy, c);                        /* the server keeps it while a window has it */
+    XFlush(dpy);
 }
 
 /* ---- the file ---- */
@@ -233,6 +252,8 @@ int input_load(Input *in)
         else if (!strcmp(key, "natural")) in->natural = on;
         else if (!strcmp(key, "touchpad-speed")) in->touchpad_speed = atoi(val);
         else if (!strcmp(key, "numlock")) in->numlock = !strcmp(val, "on") ? 1 : !strcmp(val, "off") ? 2 : 0;
+        else if (!strcmp(key, "pointer-theme")) snprintf(in->pointer, sizeof in->pointer, "%.79s", val);
+        else if (!strcmp(key, "pointer-size")) in->pointer_size = atoi(val);
         else if (!strcmp(key, "capslock")) in->capslock = !strcmp(val, "on") ? 1 : !strcmp(val, "off") ? 2 : 0;
     }
     fclose(f);
@@ -258,10 +279,13 @@ int input_save(const Input *in)
                "natural        = %s\n"
                "touchpad-speed = %d\n"
                "numlock        = %s\n"
-               "capslock       = %s\n",
+               "capslock       = %s\n"
+               "pointer-theme  = %s\n"
+               "pointer-size   = %d\n",
             in->layout, in->repeat_delay, in->repeat_rate, in->mouse_speed, in->touchpad ? "on" : "off",
             in->tap ? "on" : "off", in->natural ? "on" : "off", in->touchpad_speed,
             in->numlock == 1 ? "on" : in->numlock == 2 ? "off" : "default",
-            in->capslock == 1 ? "on" : in->capslock == 2 ? "off" : "default");
+            in->capslock == 1 ? "on" : in->capslock == 2 ? "off" : "default",
+            *in->pointer ? in->pointer : "-", in->pointer_size);
     return fclose(f) == 0 && rename(tmp, p) == 0;
 }

@@ -34,6 +34,7 @@ extern const SysPage page_programs;     /* programs.c: Desktop → Programs (a g
 extern const SysPage page_startup;      /* programs.c: System → Startup (a group) */
 
 /* ---- System ---- */
+extern const SysPage page_user;         /* user.c */
 extern const SysPage page_sound;        /* sound.c */
 extern const SysPage page_network;      /* network.c */
 extern const SysPage page_power;        /* power.c */
@@ -96,13 +97,13 @@ static const SysTab SERVER_TABS[] = { TAB(N_("Web"), page_web), TAB(N_("WireGuar
 static const SysTab DOC_TABS[] = { TAB(N_("Handbook"), page_handbook), TAB(N_("All keys"), page_doc_keys),
                                    TAB(N_("Icons"), page_doc_icons), TAB(N_("About slynx"), page_doc_about) };
 #define N(a) (int) (sizeof a / sizeof a[0])
-static const SysTab SYSTEM_TABS[] = { TAB(N_("Input"), page_input), TAB(N_("Keys"), page_keys), TAB(N_("Sound"), page_sound), TAB(N_("Network"), page_network),
+static const SysTab SYSTEM_TABS[] = { TAB(N_("User"), page_user), TAB(N_("Input"), page_input), TAB(N_("Keys"), page_keys), TAB(N_("Sound"), page_sound), TAB(N_("Network"), page_network),
                                       TAB(N_("Power"), page_power), TAB(N_("Hardware"), page_hardware), TAB(N_("Printers"), page_printers), TAB(N_("Disks"), page_disks), TAB(N_("Frame rate limit"), page_framecap),
                                       TAB(N_("Sensors"), page_sensors), TAB(N_("Monitor"), page_monitor), TAB(N_("Task manager"), page_tasks),
                                       TAB(N_("Startup"), page_startup) };
 static const SysPage page_system = { .area = N_("System"), .name = N_("System"), .id = "system",
                                      .words = "system machine hardware",
-                                     .about = "The machine: keyboard and mouse, sound, network, power, startup.",
+                                     .about = "User and machine: keyboard and mouse, sound, network, power, startup.",
                                      .tabs = SYSTEM_TABS, .n_tabs = N(SYSTEM_TABS) };
 static const SysPage page_ai = { .area = N_("AI"), .name = N_("AI"), .id = "ai", .words = "ai artificial intelligence llm",
                                  .about = "Local AI on this machine: models, pictures, voice, search.",

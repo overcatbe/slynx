@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 11:15+0200\n"
+"POT-Creation-Date: 2026-12-26 12:13+0200\n"
 "PO-Revision-Date: 2026-11-28\n"
 "Last-Translator: slynx\n"
 "Language-Team: German\n"
@@ -107,7 +107,8 @@ msgstr "(kein Titel)"
 #: apps/slynxsys/pages/menu.c:301 apps/slynxsys/pages/menu.c:493
 #: apps/slynxsys/pages/models.c:583 apps/slynxsys/pages/monitor.c:363
 #: apps/slynxsys/pages/network.c:309 apps/slynxsys/pages/network.c:788
-#: apps/slynxsys/pages/network.c:802 apps/slynxsys/pages/programs.c:117
+#: apps/slynxsys/pages/network.c:802 apps/slynxsys/pages/user.c:420
+#: apps/slynxsys/pages/user.c:530 apps/slynxsys/pages/programs.c:117
 #: apps/slynxsys/pages/programs.c:501 apps/slynxsys/pages/programs.c:1642
 #: apps/slynxsys/pages/ssh.c:851 apps/slynxsys/pages/terminal.c:483
 #: apps/slynxsys/pages/terminal.c:627 apps/slynxsys/pages/tools.c:104
@@ -177,7 +178,7 @@ msgstr "Diesen Tag"
 #: apps/aicovesx/writewin.c:1894 apps/files/ops.c:1111 apps/files/ops.c:1138
 #: apps/files/trash.c:490 apps/media/edit_ui.c:2376 apps/media/edit_ui.c:2408
 #: apps/slynxsys/pages/appearance.c:1625 apps/slynxsys/pages/appearance.c:2137
-#: apps/slynxsys/pages/input.c:64 apps/slynxsys/pages/keyring.c:368
+#: apps/slynxsys/pages/input.c:69 apps/slynxsys/pages/keyring.c:368
 #: apps/slynxsys/pages/keyring.c:381 apps/slynxsys/pages/keyring.c:732
 #: apps/slynxsys/pages/vault.c:36 apps/slynxsys/pages/vault.c:642
 #: apps/slynxsys/pages/models.c:216 apps/slynxsys/pages/models.c:583
@@ -370,7 +371,7 @@ msgid "Today"
 msgstr "Heute"
 
 #: apps/cal/year.c:1553 apps/files/main.c:4753 apps/slynxsys/pages/disks.c:64
-#: apps/slynxsys/pages/terminal.c:793
+#: apps/slynxsys/pages/user.c:683 apps/slynxsys/pages/terminal.c:793
 msgid "Home"
 msgstr "Persönlicher Ordner"
 
@@ -455,6 +456,7 @@ msgstr "Ohne Speichern schließen"
 #: apps/slynxsys/ovpndlg.c:1033 apps/slynxsys/pages/appearance.c:1140
 #: apps/slynxsys/pages/appearance.c:1161 apps/slynxsys/pages/appearance.c:2349
 #: apps/slynxsys/pages/vault.c:606 apps/slynxsys/pages/models.c:1586
+#: apps/slynxsys/pages/user.c:671 apps/slynxsys/pages/user.c:716
 #: apps/slynxsys/pages/programs.c:1035 apps/slynxsys/pages/terminal.c:483
 #: apps/slynxsys/pages/updates.c:661 apps/slynxsys/tooldlg.c:319
 #: apps/slynxsys/actiondlg.c:138 apps/slynxsys/xkbdlg.c:134
@@ -670,8 +672,8 @@ msgstr "ISO oder .img"
 #: apps/files/archive.c:866 apps/slynxsys/bind.c:653
 #: apps/slynxsys/ovpndlg.c:968 apps/slynxsys/pages/appearance.c:781
 #: apps/slynxsys/pages/appearance.c:2439 apps/slynxsys/pages/appearance.c:2444
-#: apps/slynxsys/pages/programs.c:1045 apps/slynxsys/sshkeygen.c:878
-#: apps/slynxsys/tooldlg.c:277
+#: apps/slynxsys/pages/user.c:656 apps/slynxsys/pages/programs.c:1045
+#: apps/slynxsys/sshkeygen.c:878 apps/slynxsys/tooldlg.c:277
 msgid "Choose…"
 msgstr "Wählen…"
 
@@ -708,67 +710,67 @@ msgstr "%s malt gerade für jemand anderen, %d vor diesem"
 msgid "The picture server is painting, %d before this one"
 msgstr "Der Bildserver malt gerade, %d vor diesem"
 
-#: apps/aicovesx/chat.c:288 apps/aicovesx/main.c:2139 apps/aicovesx/main.c:4457
+#: apps/aicovesx/chat.c:290 apps/aicovesx/main.c:2139 apps/aicovesx/main.c:4457
 #: apps/aicovesx/main.c:5663 apps/aicovesx/persona.c:61
 msgid "Thinking"
 msgstr "Nachdenken"
 
-#: apps/aicovesx/chat.c:595
+#: apps/aicovesx/chat.c:602
 msgid "▾ Story so far"
 msgstr "▾ Bisherige Geschichte"
 
-#: apps/aicovesx/chat.c:595
+#: apps/aicovesx/chat.c:602
 msgid "▸ Story so far"
 msgstr "▸ Bisherige Geschichte"
 
 #. TRANSLATORS: an older summary looked at: which of how many
-#: apps/aicovesx/chat.c:601
+#: apps/aicovesx/chat.c:608
 #, c-format
 msgid " — an older one (%d of %d), not in use"
 msgstr " — eine ältere (%d von %d), nicht in Gebrauch"
 
 #. TRANSLATORS: the persona; how many messages the summary covers
-#: apps/aicovesx/chat.c:604
+#: apps/aicovesx/chat.c:611
 #, c-format
 msgid " — what %s knows of the first %d messages%s"
 msgstr " — was %s von den ersten %d Nachrichten weiß%s"
 
-#: apps/aicovesx/chat.c:605
+#: apps/aicovesx/chat.c:612
 msgid " (edited by you)"
 msgstr " (von dir bearbeitet)"
 
 #. TRANSLATORS: the persona; a story you started yourself, covering no messages yet
-#: apps/aicovesx/chat.c:608
+#: apps/aicovesx/chat.c:615
 #, c-format
 msgid " — what %s knows, from you"
 msgstr " — was %s weiß, von dir"
 
-#: apps/aicovesx/chat.c:637
+#: apps/aicovesx/chat.c:644
 msgid "edit"
 msgstr "bearbeiten"
 
-#: apps/aicovesx/chat.c:638
+#: apps/aicovesx/chat.c:645
 msgid "drop"
 msgstr "verwerfen"
 
-#: apps/aicovesx/chat.c:641
+#: apps/aicovesx/chat.c:648
 msgid "◀ older"
 msgstr "◀ älter"
 
-#: apps/aicovesx/chat.c:643
+#: apps/aicovesx/chat.c:650
 msgid "newer ▶"
 msgstr "neuer ▶"
 
-#: apps/aicovesx/chat.c:652
+#: apps/aicovesx/chat.c:659
 #, c-format
 msgid "— above this line %s sees only the summary —"
 msgstr "— oberhalb dieser Linie sieht %s nur die Zusammenfassung —"
 
-#: apps/aicovesx/chat.c:981 apps/aicovesx/chat.c:1044
+#: apps/aicovesx/chat.c:988 apps/aicovesx/chat.c:1059
 msgid "(a picture that isn't there any more)"
 msgstr "(ein Bild, das nicht mehr da ist)"
 
-#: apps/aicovesx/chat.c:1323 apps/aicovesx/log.c:326 apps/aicovesx/main.c:5042
+#: apps/aicovesx/chat.c:1338 apps/aicovesx/log.c:326 apps/aicovesx/main.c:5042
 #: apps/files/sums.c:221 apps/slynxsys/pages/docs.c:402
 #: apps/slynxsys/pages/keyring.c:381 apps/slynxsys/pages/keyring.c:681
 #: apps/slynxsys/pages/programs.c:1035 apps/term/term.c:3166
@@ -776,40 +778,40 @@ msgstr "(ein Bild, das nicht mehr da ist)"
 msgid "Copy"
 msgstr "Kopieren"
 
-#: apps/aicovesx/chat.c:1327
+#: apps/aicovesx/chat.c:1342
 msgid "Copy picture"
 msgstr "Bild kopieren"
 
-#: apps/aicovesx/chat.c:1329
+#: apps/aicovesx/chat.c:1344
 msgid "Copy this message"
 msgstr "Diese Nachricht kopieren"
 
-#: apps/aicovesx/chat.c:1332
+#: apps/aicovesx/chat.c:1347
 msgid "Copy the whole chat"
 msgstr "Den ganzen Chat kopieren"
 
-#: apps/aicovesx/chat.c:1338
+#: apps/aicovesx/chat.c:1353
 #, c-format
 msgid "Remember: %s"
 msgstr "Merk dir: %s"
 
-#: apps/aicovesx/chat.c:1341
+#: apps/aicovesx/chat.c:1356
 msgid "Add to this chat's story"
 msgstr "Zur Geschichte dieses Chats"
 
-#: apps/aicovesx/chat.c:1345
+#: apps/aicovesx/chat.c:1360
 msgid "Speak again"
 msgstr "Noch einmal sprechen"
 
-#: apps/aicovesx/chat.c:1346
+#: apps/aicovesx/chat.c:1361
 msgid "Voice text…"
 msgstr "Stimmtext…"
 
-#: apps/aicovesx/chat.c:1348
+#: apps/aicovesx/chat.c:1363
 msgid "Show its sound"
 msgstr "Seinen Ton zeigen"
 
-#: apps/aicovesx/chat.c:1349
+#: apps/aicovesx/chat.c:1364
 msgid "Copy sound path"
 msgstr "Pfad des Tons kopieren"
 
@@ -821,7 +823,7 @@ msgstr "Name und Bild"
 #: apps/aicovesx/main.c:4457 apps/aicovesx/main.c:5663
 #: apps/media/edit_ui.c:3284 apps/slynxsys/pages/machines.c:156
 #: apps/slynxsys/pages/aidefaults.c:122 apps/slynxsys/pages/aihelp.c:667
-#: apps/slynxsys/pages/defaults.c:82 apps/slynxsys/pages/pages.c:83
+#: apps/slynxsys/pages/defaults.c:82 apps/slynxsys/pages/pages.c:84
 #: apps/slynxsys/pages/saver.c:31 apps/slynxsys/pages/aicheck.c:161
 msgid "Pictures"
 msgstr "Bilder"
@@ -831,7 +833,7 @@ msgstr "Bilder"
 #: apps/aicovesx/main.c:2139 apps/aicovesx/main.c:4457
 #: apps/aicovesx/main.c:5663 apps/slynxsys/pages/machines.c:156
 #: apps/slynxsys/pages/aidefaults.c:122 apps/slynxsys/pages/aihelp.c:673
-#: apps/slynxsys/pages/pages.c:84 apps/slynxsys/pages/aicheck.c:162
+#: apps/slynxsys/pages/pages.c:85 apps/slynxsys/pages/aicheck.c:162
 msgid "Voice"
 msgstr "Stimme"
 
@@ -853,7 +855,7 @@ msgstr "Arbeitsspeicher"
 
 #. TRANSLATORS: AI → Machines: other computers slynx uses
 #: apps/aicovesx/editor.c:45 apps/slynxsys/pages/machines.c:777
-#: apps/slynxsys/pages/pages.c:82
+#: apps/slynxsys/pages/pages.c:83
 msgid "Machines"
 msgstr "Rechner"
 
@@ -886,6 +888,7 @@ msgid "None"
 msgstr "Keine"
 
 #: apps/aicovesx/editor.c:279 apps/slynxsys/pages/aihelp.c:365
+#: apps/slynxsys/pages/user.c:312
 msgid "slynxart isn't installed."
 msgstr "slynxart ist nicht installiert."
 
@@ -924,7 +927,7 @@ msgstr "Alle Modelle"
 #: apps/aicovesx/editor.c:670 apps/slynxsys/ovpndlg.c:869
 #: apps/slynxsys/net.c:861 apps/slynxsys/net.c:977 apps/slynxsys/net.c:980
 #: apps/slynxsys/netsx.c:361 apps/slynxsys/pages/menu.c:634
-#: apps/slynxsys/pages/models.c:1386
+#: apps/slynxsys/pages/models.c:1386 apps/slynxsys/pages/user.c:360
 msgid "Saved."
 msgstr "Gespeichert."
 
@@ -1046,12 +1049,12 @@ msgstr "Kopiere das LoRA in ihren Ordner …"
 #: apps/aicovesx/editor.c:1563 apps/aicovesx/editor.c:1594
 #: apps/aicovesx/editor.c:1750 apps/media/edit_ui.c:2425
 #: apps/slynxsys/ovpndlg.c:972 apps/slynxsys/pages/workspaces.c:468
-#: apps/slynxsys/pages/autostart.c:331 apps/slynxsys/pages/input.c:534
-#: apps/slynxsys/pages/ssh.c:356 apps/slynxsys/pages/ssh.c:373
-#: apps/slynxsys/pages/ssh.c:890 apps/slynxsys/pages/ssh.c:1090
-#: apps/slynxsys/pages/ssh.c:1125 apps/slynxsys/pages/tools.c:104
-#: apps/slynxsys/pages/tools.c:106 apps/slynxsys/pages/tools.c:228
-#: apps/mail/main.c:3042
+#: apps/slynxsys/pages/autostart.c:331 apps/slynxsys/pages/input.c:564
+#: apps/slynxsys/pages/user.c:657 apps/slynxsys/pages/ssh.c:356
+#: apps/slynxsys/pages/ssh.c:373 apps/slynxsys/pages/ssh.c:890
+#: apps/slynxsys/pages/ssh.c:1090 apps/slynxsys/pages/ssh.c:1125
+#: apps/slynxsys/pages/tools.c:104 apps/slynxsys/pages/tools.c:106
+#: apps/slynxsys/pages/tools.c:228 apps/mail/main.c:3042
 msgid "Remove"
 msgstr "Entfernen"
 
@@ -1129,12 +1132,12 @@ msgstr "sein Name"
 #: apps/slynxsys/pages/machines.c:684 apps/slynxsys/pages/tasks.c:351
 #: apps/slynxsys/ovpndlg.c:116 apps/slynxsys/pages/keyring.c:835
 #: apps/slynxsys/pages/vault.c:593 apps/slynxsys/pages/models.c:1547
-#: apps/slynxsys/pages/network.c:782 apps/slynxsys/pages/programs.c:952
-#: apps/slynxsys/pages/remote.c:435 apps/slynxsys/pages/updates.c:742
-#: apps/slynxsys/pages/wireguard.c:334 apps/slynxsys/sshkeygen.c:874
-#: apps/slynxsys/tooldlg.c:253 apps/slynxsys/actiondlg.c:124
-#: apps/slynxsys/xkbdlg.c:211 apps/mail/main.c:3078 apps/mail/contacts.c:1642
-#: apps/mail/contacts.c:2353
+#: apps/slynxsys/pages/network.c:782 apps/slynxsys/pages/user.c:665
+#: apps/slynxsys/pages/programs.c:952 apps/slynxsys/pages/remote.c:435
+#: apps/slynxsys/pages/updates.c:742 apps/slynxsys/pages/wireguard.c:334
+#: apps/slynxsys/sshkeygen.c:874 apps/slynxsys/tooldlg.c:253
+#: apps/slynxsys/actiondlg.c:124 apps/slynxsys/xkbdlg.c:211
+#: apps/mail/main.c:3078 apps/mail/contacts.c:1642 apps/mail/contacts.c:2353
 msgid "Name"
 msgstr "Name"
 
@@ -1145,7 +1148,8 @@ msgstr "Kein Bild"
 #: apps/aicovesx/editor.c:1694 apps/aicovesx/share.c:495
 #: apps/aicovesx/main.c:2139 apps/aicovesx/picwin.c:147 apps/media/main.c:2214
 #: apps/media/edit_media.c:189 apps/slynxsys/pages/appearance.c:775
-#: apps/slynxsys/pages/appearance.c:2430 apps/slynxsys/pages/programs.c:1041
+#: apps/slynxsys/pages/appearance.c:2430 apps/slynxsys/pages/user.c:661
+#: apps/slynxsys/pages/programs.c:1041
 msgid "Picture"
 msgstr "Bild"
 
@@ -1350,14 +1354,14 @@ msgid "Not set"
 msgstr "Nicht festgelegt"
 
 #: apps/aicovesx/editor.c:1890 apps/media/main.c:2226
-#: apps/slynxsys/pages/input.c:550 apps/slynxsys/pages/input.c:567
+#: apps/slynxsys/pages/input.c:580 apps/slynxsys/pages/input.c:606
 #: apps/slynxsys/pages/network.c:105 apps/slynxsys/pages/screen.c:789
 msgid "On"
 msgstr "An"
 
 #. TRANSLATORS: Bluetooth is off / on
 #: apps/aicovesx/editor.c:1890 apps/art/main.c:1094 apps/aicovesx/picwin.c:207
-#: apps/media/main.c:2215 apps/slynxsys/pages/input.c:550
+#: apps/media/main.c:2215 apps/slynxsys/pages/input.c:580
 #: apps/slynxsys/pages/network.c:105 apps/slynxsys/pages/programs.c:942
 #: apps/slynxsys/pages/programs.c:2001 apps/slynxsys/pages/screen.c:826
 msgid "Off"
@@ -1372,7 +1376,7 @@ msgid "Persona"
 msgstr "Persona"
 
 #: apps/aicovesx/editor.c:1947 apps/aicovesx/jobwin.c:793 apps/files/git.c:544
-#: apps/slynxsys/main.c:1134 lib/w_preview.c:245 lib/w_preview.c:249
+#: apps/slynxsys/main.c:1136 lib/w_preview.c:245 lib/w_preview.c:249
 msgid "Revert"
 msgstr "Zurücksetzen"
 
@@ -1631,7 +1635,7 @@ msgstr "Chats mit %s"
 
 #: apps/aicovesx/history.c:1211 apps/aicovesx/jobwin.c:829 apps/art/pics.c:148
 #: apps/bar/bar.c:2428 apps/files/main.c:855
-#: apps/slynxsys/pages/appearance.c:2118 apps/slynxsys/pages/input.c:521
+#: apps/slynxsys/pages/appearance.c:2118 apps/slynxsys/pages/input.c:551
 msgid "Empty"
 msgstr "Leer"
 
@@ -1875,7 +1879,7 @@ msgstr "%d h"
 msgid "Every"
 msgstr "Jeder"
 
-#: apps/aicovesx/jobwin.c:768 apps/slynxsys/pages/pages.c:94
+#: apps/aicovesx/jobwin.c:768 apps/slynxsys/pages/pages.c:95
 #: apps/slynxsys/pages/web.c:633
 msgid "Web"
 msgstr "Web"
@@ -2218,7 +2222,7 @@ msgid "In tokens, 3000 ≈ 2 min"
 msgstr "In Token, 3000 ≈ 2 min"
 
 #: apps/voice/main.c:135 apps/slynxsys/pages/hardware.c:224
-#: apps/slynxsys/pages/input.c:562 apps/slynxsys/pages/input.c:574
+#: apps/slynxsys/pages/input.c:592 apps/slynxsys/pages/input.c:613
 #: apps/slynxsys/pages/models.c:1558
 msgid "Speed"
 msgstr "Geschwindigkeit"
@@ -2556,7 +2560,7 @@ msgstr "Transkript des Clips"
 
 #: apps/voice/main.c:2137 apps/slynxsys/pages/machines.c:157
 #: apps/slynxsys/pages/aidefaults.c:123 apps/slynxsys/pages/aihelp.c:686
-#: apps/slynxsys/pages/pages.c:84 apps/slynxsys/pages/aicheck.c:162
+#: apps/slynxsys/pages/pages.c:85 apps/slynxsys/pages/aicheck.c:162
 msgid "Listen"
 msgstr "Zuhören"
 
@@ -3799,7 +3803,7 @@ msgstr "Deine Personas: Liste zeigen oder verbergen"
 #: apps/aicovesx/main.c:5590 apps/media/main.c:1836 apps/media/main.c:2292
 #: apps/media/main.c:2315 apps/media/edit_ui.c:2375 apps/media/edit_ui.c:2407
 #: apps/slynxsys/pages/appearance.c:2129 apps/slynxsys/pages/appearance.c:2335
-#: apps/slynxsys/pages/autostart.c:334 apps/slynxsys/pages/input.c:513
+#: apps/slynxsys/pages/autostart.c:334 apps/slynxsys/pages/input.c:543
 #: apps/slynxsys/pages/vault.c:36 apps/slynxsys/pages/vault.c:464
 #: apps/slynxsys/pages/programs.c:535 apps/slynxsys/pages/tools.c:227
 #: apps/slynxsys/pages/updates.c:728
@@ -3838,7 +3842,7 @@ msgstr "Jobs"
 msgid "This persona's jobs"
 msgstr "Aufgaben dieser Persona"
 
-#: apps/aicovesx/main.c:5605 apps/slynxsys/main.c:1138
+#: apps/aicovesx/main.c:5605 apps/slynxsys/main.c:1140
 #: apps/slynxsys/pages/web.c:617
 msgid "Stop all"
 msgstr "Alle stoppen"
@@ -4025,7 +4029,7 @@ msgid "Plot"
 msgstr "Handlung"
 
 #: apps/aicovesx/memwin.c:234 apps/aicovesx/writewin.c:1726
-#: apps/slynxsys/pages/appearance.c:2095
+#: apps/slynxsys/pages/appearance.c:2095 apps/slynxsys/pages/user.c:467
 msgid "Saved"
 msgstr "Gespeichert"
 
@@ -4944,7 +4948,7 @@ msgid "other"
 msgstr "andere"
 
 #: apps/aicovesx/notes.c:182 apps/aicovesx/review.c:941
-#: apps/slynxsys/pages/pages.c:81 apps/slynxsys/pages/aicheck.c:325
+#: apps/slynxsys/pages/pages.c:82 apps/slynxsys/pages/aicheck.c:325
 #: apps/slynxsys/xkbdlg.c:135
 msgid "Check"
 msgstr "Prüfen"
@@ -5468,7 +5472,7 @@ msgstr[1] "%d weitere Starter"
 
 #. TRANSLATORS: a small badge on a window card: workspace number (W2 = workspace 2)
 #: apps/bar/bar.c:1072 apps/bar/bar.c:1177 apps/control/control.c:222
-#: apps/control/control.c:405 apps/wm/wm.c:2905 apps/wm/wm.c:2963
+#: apps/control/control.c:405 apps/wm/wm.c:2906 apps/wm/wm.c:2964
 #, c-format
 msgid "W%d"
 msgstr "A%d"
@@ -5679,7 +5683,7 @@ msgstr "%.120s hat nicht geantwortet."
 msgid "Not sent: %.250s"
 msgstr "Nicht gesendet: %.250s"
 
-#: apps/btsend/btsend.c:218
+#: apps/btsend/btsend.c:218 apps/slynxsys/pages/user.c:350
 msgid "no reason given"
 msgstr "kein Grund genannt"
 
@@ -6816,8 +6820,8 @@ msgstr "Entpacken"
 #: apps/slynxsys/ovpndlg.c:89 apps/slynxsys/ovpndlg.c:138
 #: apps/slynxsys/pages/keyring.c:683 apps/slynxsys/pages/vault.c:455
 #: apps/slynxsys/pages/vault.c:599 apps/slynxsys/pages/network.c:786
-#: apps/mail/main.c:2356 apps/mail/main.c:3094 apps/mail/main.c:3107
-#: apps/mail/contacts.c:1648
+#: apps/slynxsys/pages/user.c:691 apps/mail/main.c:2356 apps/mail/main.c:3094
+#: apps/mail/main.c:3107 apps/mail/contacts.c:1648
 msgid "Password"
 msgstr "Passwort"
 
@@ -7955,7 +7959,7 @@ msgstr "Ein Ordner oder eine Datei, dann Eingabe"
 #: apps/files/main.c:4766 apps/slynxsys/pages/machines.c:156
 #: apps/slynxsys/pages/aidefaults.c:123 apps/slynxsys/pages/aihelp.c:679
 #: apps/slynxsys/pages/network.c:99 apps/slynxsys/pages/network.c:879
-#: apps/slynxsys/pages/pages.c:85 apps/mail/main.c:1535
+#: apps/slynxsys/pages/pages.c:86 apps/mail/main.c:1535
 #: apps/mail/contacts.c:1624
 msgid "Search"
 msgstr "Suchen"
@@ -9144,7 +9148,8 @@ msgstr "Das Passwort von %s:"
 #: apps/keyring/polagent.c:405 apps/mount/mount.c:585 apps/shot/shot.c:594
 #: apps/shot/shot.c:1289 apps/slynxsys/askpass.c:81
 #: apps/slynxsys/pages/autostart.c:342 apps/slynxsys/pages/network.c:403
-#: apps/slynxsys/pages/network.c:645 lib/w_font.c:466
+#: apps/slynxsys/pages/network.c:645 apps/slynxsys/pages/user.c:420
+#: lib/w_font.c:466
 msgid "OK"
 msgstr "OK"
 
@@ -9651,7 +9656,7 @@ msgstr "Akku leer"
 msgid "Going to sleep now, so nothing is lost."
 msgstr "Gehe jetzt in den Ruhezustand, damit nichts verloren geht."
 
-#: apps/power/main.c:776 apps/slynxsys/pages/pages.c:100
+#: apps/power/main.c:776 apps/slynxsys/pages/pages.c:101
 #: apps/slynxsys/pages/power.c:464
 msgid "Power"
 msgstr "Energie"
@@ -10306,7 +10311,7 @@ msgid "Large"
 msgstr "Groß"
 
 #: apps/media/main.c:2258 apps/media/edit_media.c:189 apps/media/edit_ui.c:2436
-#: apps/slynxsys/pages/pages.c:99 apps/slynxsys/pages/programs.c:1353
+#: apps/slynxsys/pages/pages.c:100 apps/slynxsys/pages/programs.c:1353
 #: apps/slynxsys/pages/sound.c:363
 msgid "Sound"
 msgstr "Ton"
@@ -10951,7 +10956,8 @@ msgstr "Seite"
 
 #: apps/slynxsys/savedwin.c:250 apps/slynxsys/pages/machines.c:689
 #: apps/slynxsys/pages/keyring.c:685 apps/slynxsys/pages/vault.c:457
-#: apps/slynxsys/pages/vault.c:601 apps/slynxsys/pages/remote.c:437
+#: apps/slynxsys/pages/vault.c:601 apps/slynxsys/pages/user.c:739
+#: apps/slynxsys/pages/pages.c:100 apps/slynxsys/pages/remote.c:437
 #: apps/slynxsys/sshkeygen.c:927
 msgid "User"
 msgstr "Benutzer"
@@ -11034,7 +11040,7 @@ msgid "This computer: what it has is there without this list."
 msgstr "Dieser Rechner: Was er hat, ist auch ohne diese Liste da."
 
 #: apps/slynxsys/pages/machines.c:156 apps/slynxsys/pages/aidefaults.c:120
-#: apps/slynxsys/pages/models.c:1655 apps/slynxsys/pages/pages.c:83
+#: apps/slynxsys/pages/models.c:1655 apps/slynxsys/pages/pages.c:84
 #: apps/slynxsys/pages/aicheck.c:161
 msgid "Chat"
 msgstr "Chat"
@@ -11277,7 +11283,7 @@ msgstr "Rechner…"
 #: apps/slynxsys/pages/aihelp.c:667 apps/slynxsys/pages/aihelp.c:673
 #: apps/slynxsys/pages/aihelp.c:679 apps/slynxsys/pages/aihelp.c:686
 #: apps/slynxsys/pages/models.c:1655 apps/slynxsys/pages/aichat.c:66
-#: apps/slynxsys/pages/pages.c:107 apps/slynxsys/pages/aicheck.c:325
+#: apps/slynxsys/pages/pages.c:108 apps/slynxsys/pages/aicheck.c:325
 #: lib/apps.c:33
 msgid "AI"
 msgstr "KI"
@@ -11381,8 +11387,9 @@ msgstr "Zum Beenden aufgefordert"
 
 #: apps/slynxsys/pages/tasks.c:405 apps/slynxsys/pages/keyring.c:180
 #: apps/slynxsys/pages/monitor.c:335 apps/slynxsys/pages/network.c:660
-#: apps/slynxsys/pages/power.c:238 apps/slynxsys/pages/ssh.c:633
-#: apps/slynxsys/pages/ssh.c:876 apps/traffic/main.c:375
+#: apps/slynxsys/pages/user.c:487 apps/slynxsys/pages/power.c:238
+#: apps/slynxsys/pages/ssh.c:633 apps/slynxsys/pages/ssh.c:876
+#: apps/traffic/main.c:375
 msgid "Root password needed …"
 msgstr "root-Passwort benötigt …"
 
@@ -11448,16 +11455,17 @@ msgstr "■ bitten zu beenden, ⊘ kill, × alle mit dem Namen. 100 % = ein Kern
 #: apps/slynxsys/pages/tasks.c:535 apps/slynxsys/pages/autostart.c:464
 #: apps/slynxsys/pages/framecap.c:267 apps/slynxsys/pages/hardware.c:219
 #: apps/slynxsys/pages/hardware.c:258 apps/slynxsys/pages/disks.c:646
-#: apps/slynxsys/pages/input.c:609 apps/slynxsys/pages/keys.c:626
+#: apps/slynxsys/pages/input.c:652 apps/slynxsys/pages/keys.c:626
 #: apps/slynxsys/pages/monitor.c:427 apps/slynxsys/pages/network.c:928
-#: apps/slynxsys/pages/pages.c:103 apps/slynxsys/pages/power.c:464
-#: apps/slynxsys/pages/printers.c:373 apps/slynxsys/pages/programs.c:2329
-#: apps/slynxsys/pages/sensors.c:223 apps/slynxsys/pages/services.c:194
-#: apps/slynxsys/pages/sound.c:363 lib/apps.c:34 lib/w_preview.c:194
+#: apps/slynxsys/pages/user.c:739 apps/slynxsys/pages/pages.c:104
+#: apps/slynxsys/pages/power.c:464 apps/slynxsys/pages/printers.c:373
+#: apps/slynxsys/pages/programs.c:2329 apps/slynxsys/pages/sensors.c:223
+#: apps/slynxsys/pages/services.c:194 apps/slynxsys/pages/sound.c:363
+#: lib/apps.c:34 lib/w_preview.c:194
 msgid "System"
 msgstr "System"
 
-#: apps/slynxsys/pages/tasks.c:535 apps/slynxsys/pages/pages.c:101
+#: apps/slynxsys/pages/tasks.c:535 apps/slynxsys/pages/pages.c:102
 msgid "Task manager"
 msgstr "Task-Manager"
 
@@ -11531,7 +11539,7 @@ msgid "tun (the usual)"
 msgstr "tun (üblich)"
 
 #: apps/slynxsys/conndlg.c:58 apps/slynxsys/ovpndlg.c:75
-#: apps/slynxsys/pages/pages.c:114 apps/slynxsys/pages/remote.c:531
+#: apps/slynxsys/pages/pages.c:115 apps/slynxsys/pages/remote.c:531
 #: apps/slynxsys/pages/web.c:633 apps/slynxsys/pages/wireguard.c:428
 #: apps/mail/main.c:3082 apps/mail/main.c:3098
 msgid "Server"
@@ -11558,7 +11566,7 @@ msgid "Login with"
 msgstr "Anmelden mit"
 
 #: apps/slynxsys/conndlg.c:61 apps/slynxsys/conndlg.c:428
-#: apps/slynxsys/ovpndlg.c:82
+#: apps/slynxsys/ovpndlg.c:82 apps/slynxsys/pages/user.c:676
 msgid "Login"
 msgstr "Anmeldung"
 
@@ -11598,7 +11606,7 @@ msgstr "Chiffre"
 
 #: apps/slynxsys/conndlg.c:68 apps/slynxsys/pages/traffic.c:86
 #: apps/slynxsys/pages/browsers.c:264 apps/slynxsys/pages/firewall.c:332
-#: apps/slynxsys/pages/keyring.c:845 apps/slynxsys/pages/pages.c:110
+#: apps/slynxsys/pages/keyring.c:845 apps/slynxsys/pages/pages.c:111
 #: apps/slynxsys/pages/ports.c:269 apps/slynxsys/pages/programs.c:1168
 #: apps/slynxsys/pages/ssh.c:1145 apps/slynxsys/pages/updates.c:752
 #: lib/w_preview.c:194
@@ -11838,7 +11846,8 @@ msgstr "je nach Route"
 
 #: apps/slynxsys/ovpndlg.c:67 apps/slynxsys/ovpndlg.c:129
 #: apps/slynxsys/pages/aidefaults.c:133 apps/slynxsys/pages/disks.c:623
-#: apps/slynxsys/pages/power.c:47 apps/slynxsys/pages/power.c:453
+#: apps/slynxsys/pages/user.c:539 apps/slynxsys/pages/power.c:47
+#: apps/slynxsys/pages/power.c:453
 msgid "never"
 msgstr "nie"
 
@@ -12214,7 +12223,7 @@ msgid "No keyring: passwords aren't kept. Switch it on here →"
 msgstr ""
 "Kein Schlüsselbund: Passwörter werden nicht behalten. Hier einschalten →"
 
-#: apps/slynxsys/main.c:167 apps/slynxsys/main.c:1102
+#: apps/slynxsys/main.c:167 apps/slynxsys/main.c:1104
 msgid "Search settings…"
 msgstr "Einstellungen suchen …"
 
@@ -12235,15 +12244,15 @@ msgstr ""
 "%s: keine Berechtigung (das Passwortfenster wurde geschlossen, oder pkexec "
 "fehlt)."
 
-#: apps/slynxsys/main.c:1135 lib/w_preview.c:241 lib/w_preview.c:244
+#: apps/slynxsys/main.c:1137 lib/w_preview.c:241 lib/w_preview.c:244
 msgid "Apply"
 msgstr "Übernehmen"
 
-#: apps/slynxsys/main.c:1139
+#: apps/slynxsys/main.c:1141
 msgid "Stop model + helpers"
 msgstr "Modell + Helfer stoppen"
 
-#: apps/slynxsys/main.c:1155
+#: apps/slynxsys/main.c:1157
 msgid ""
 "Saved. Programs you open from now on speak the new language; open ones after "
 "a restart."
@@ -12434,7 +12443,7 @@ msgstr "Jetzt belegt: %.1f von %.1f GB."
 msgid "%s takes %.1f GB"
 msgstr "%s braucht %.1f GB"
 
-#: apps/slynxsys/pages/aidefaults.c:179 apps/slynxsys/pages/pages.c:81
+#: apps/slynxsys/pages/aidefaults.c:179 apps/slynxsys/pages/pages.c:82
 #: apps/slynxsys/pages/programs.c:2292
 msgid "Defaults"
 msgstr "Standards"
@@ -12861,7 +12870,7 @@ msgstr "„%s“ ist jetzt das Thema."
 msgid "Couldn't use \"%s\"."
 msgstr "„%s“ konnte nicht benutzt werden."
 
-#: apps/slynxsys/pages/appearance.c:1627 apps/slynxsys/pages/input.c:514
+#: apps/slynxsys/pages/appearance.c:1627 apps/slynxsys/pages/input.c:544
 #: apps/slynxsys/tooldlg.c:169 apps/slynxsys/actiondlg.c:72
 msgid "Really delete?"
 msgstr "Wirklich löschen?"
@@ -12998,7 +13007,7 @@ msgid "Minimise on focus loss"
 msgstr "Bei Fokusverlust minimieren"
 
 #: apps/slynxsys/pages/appearance.c:2294 apps/slynxsys/pages/framecap.c:267
-#: apps/slynxsys/pages/pages.c:100
+#: apps/slynxsys/pages/pages.c:101
 msgid "Frame rate limit"
 msgstr "Bildratenbegrenzung"
 
@@ -13250,7 +13259,7 @@ msgid "Restart programs. KDE: Settings → Theme → slynx"
 msgstr "Programme neu starten. KDE: Einstellungen → Design → slynx"
 
 #: apps/slynxsys/pages/appearance.c:2521 apps/slynxsys/pages/docs.c:423
-#: apps/slynxsys/pages/pages.c:97
+#: apps/slynxsys/pages/pages.c:98
 msgid "Icons"
 msgstr "Symbole"
 
@@ -13514,7 +13523,7 @@ msgstr "Programme starten beim Anmelden. Tabs: Super+Bild auf / Bild ab"
 msgid "Remove template …"
 msgstr "Vorlage entfernen …"
 
-#: apps/slynxsys/pages/traffic.c:86 apps/slynxsys/pages/pages.c:88
+#: apps/slynxsys/pages/traffic.c:86 apps/slynxsys/pages/pages.c:89
 msgid "Traffic"
 msgstr "Verkehr"
 
@@ -13663,7 +13672,7 @@ msgstr "; die laufenden wurden beendet"
 msgid "Saved: it starts at your next login."
 msgstr "Gespeichert: Es startet bei deiner nächsten Anmeldung."
 
-#: apps/slynxsys/pages/autostart.c:464 apps/slynxsys/pages/pages.c:102
+#: apps/slynxsys/pages/autostart.c:464 apps/slynxsys/pages/pages.c:103
 #: apps/slynxsys/pages/programs.c:2329
 msgid "Startup"
 msgstr "Autostart"
@@ -13685,7 +13694,7 @@ msgstr "Keine Erweiterungen gefunden"
 msgid "Find… (a name, a browser, \"system\")"
 msgstr "Suchen … (ein Name, ein Browser, \"system\")"
 
-#: apps/slynxsys/pages/browsers.c:264 apps/slynxsys/pages/pages.c:87
+#: apps/slynxsys/pages/browsers.c:264 apps/slynxsys/pages/pages.c:88
 msgid "Browsers"
 msgstr "Browser"
 
@@ -13808,6 +13817,7 @@ msgid "Saved: a double click opens them so now."
 msgstr "Gespeichert: Ein Doppelklick öffnet sie jetzt so."
 
 #: apps/slynxsys/pages/defaults.c:445 apps/slynxsys/pages/framecap.c:235
+#: apps/slynxsys/pages/user.c:441 apps/slynxsys/pages/user.c:508
 msgid "Nothing changed."
 msgstr "Nichts geändert."
 
@@ -13922,11 +13932,11 @@ msgstr[1] "Dieser Build ist %d Änderungen nach %s."
 
 #: apps/slynxsys/pages/docs.c:416 apps/slynxsys/pages/docs.c:423
 #: apps/slynxsys/pages/handbook.c:1153 apps/slynxsys/pages/handbook.c:1160
-#: apps/slynxsys/pages/pages.c:117
+#: apps/slynxsys/pages/pages.c:118
 msgid "Documentation"
 msgstr "Dokumentation"
 
-#: apps/slynxsys/pages/docs.c:416 apps/slynxsys/pages/pages.c:97
+#: apps/slynxsys/pages/docs.c:416 apps/slynxsys/pages/pages.c:98
 msgid "About slynx"
 msgstr "Über slynx"
 
@@ -13946,7 +13956,8 @@ msgstr "Einstellung"
 msgid "What it can be"
 msgstr "Mögliche Werte"
 
-#: apps/slynxsys/pages/handbook.c:870 apps/slynxsys/pages/input.c:550
+#: apps/slynxsys/pages/handbook.c:870 apps/slynxsys/pages/input.c:242
+#: apps/slynxsys/pages/input.c:580 apps/slynxsys/pages/input.c:595
 #: apps/slynxsys/pages/aichat.c:26
 msgid "Default"
 msgstr "Standard"
@@ -13960,12 +13971,12 @@ msgstr "Im Handbuch suchen…"
 msgid "The Handbook isn't installed (%s)."
 msgstr "Das Handbuch ist nicht installiert (%s)."
 
-#: apps/slynxsys/pages/handbook.c:1153 apps/slynxsys/pages/pages.c:96
+#: apps/slynxsys/pages/handbook.c:1153 apps/slynxsys/pages/pages.c:97
 #: apps/slynxsys/pages/aicheck.c:248
 msgid "Handbook"
 msgstr "Handbuch"
 
-#: apps/slynxsys/pages/handbook.c:1160 apps/slynxsys/pages/pages.c:96
+#: apps/slynxsys/pages/handbook.c:1160 apps/slynxsys/pages/pages.c:97
 msgid "All keys"
 msgstr "Alle Tasten"
 
@@ -14064,7 +14075,7 @@ msgstr "Wer darf sich verbinden"
 msgid "Another port: tcp 8080 or udp 5000, then Enter"
 msgstr "Ein weiterer Port: tcp 8080 oder udp 5000, dann Enter"
 
-#: apps/slynxsys/pages/firewall.c:332 apps/slynxsys/pages/pages.c:87
+#: apps/slynxsys/pages/firewall.c:332 apps/slynxsys/pages/pages.c:88
 msgid "Firewall"
 msgstr "Firewall"
 
@@ -14131,7 +14142,7 @@ msgstr ""
 "\n"
 "Dann hier einschalten und neu anmelden."
 
-#: apps/slynxsys/pages/framecap.c:242 apps/slynxsys/pages/input.c:124
+#: apps/slynxsys/pages/framecap.c:242 apps/slynxsys/pages/input.c:129
 #: apps/slynxsys/pages/timezone.c:182 apps/slynxsys/xkbdlg.c:106
 msgid "Couldn't ask for the root password."
 msgstr "Das root-Passwort konnte nicht abgefragt werden."
@@ -14188,7 +14199,8 @@ msgid "%d °C"
 msgstr "%d °C"
 
 #: apps/slynxsys/pages/hardware.c:102 apps/slynxsys/pages/hardware.c:134
-#: apps/slynxsys/pages/hardware.c:135
+#: apps/slynxsys/pages/hardware.c:135 apps/slynxsys/pages/user.c:597
+#: apps/slynxsys/pages/user.c:636
 #, c-format
 msgid "not told"
 msgstr "nicht angegeben"
@@ -14282,11 +14294,11 @@ msgid "Who holds graphics memory"
 msgstr "Wer Grafikspeicher belegt"
 
 #: apps/slynxsys/pages/hardware.c:251 apps/slynxsys/pages/disks.c:646
-#: apps/slynxsys/pages/pages.c:100
+#: apps/slynxsys/pages/pages.c:101
 msgid "Disks"
 msgstr "Laufwerke"
 
-#: apps/slynxsys/pages/hardware.c:258 apps/slynxsys/pages/pages.c:100
+#: apps/slynxsys/pages/hardware.c:258 apps/slynxsys/pages/pages.c:101
 msgid "Hardware"
 msgstr "Hardware"
 
@@ -14416,136 +14428,148 @@ msgstr "Warnen, wenn ein Laufwerk"
 msgid "Last access"
 msgstr "Letzter Zugriff"
 
-#: apps/slynxsys/pages/input.c:59
+#: apps/slynxsys/pages/input.c:64
 #, c-format
 msgid "%s (not in X's folder yet: Edit, then Save)"
 msgstr "%s (noch nicht in X' Ordner: Bearbeiten, dann Speichern)"
 
-#: apps/slynxsys/pages/input.c:63
+#: apps/slynxsys/pages/input.c:68
 #, c-format
 msgid "Delete %s?"
 msgstr "%s löschen?"
 
-#: apps/slynxsys/pages/input.c:81 apps/slynxsys/pages/input.c:110
+#: apps/slynxsys/pages/input.c:86 apps/slynxsys/pages/input.c:115
 #, c-format
 msgid "%s deleted."
 msgstr "%s gelöscht."
 
-#: apps/slynxsys/pages/input.c:83
+#: apps/slynxsys/pages/input.c:88
 msgid "Not deleted"
 msgstr "Nicht gelöscht"
 
-#: apps/slynxsys/pages/input.c:104
+#: apps/slynxsys/pages/input.c:109
 #, c-format
 msgid "Press \"Delete %s?\" to delete its file."
 msgstr "Drücke \"%s löschen?\", um die Datei zu löschen."
 
-#: apps/slynxsys/pages/input.c:110 apps/slynxsys/pages/tools.c:92
+#: apps/slynxsys/pages/input.c:115 apps/slynxsys/pages/tools.c:92
 #, c-format
 msgid "Couldn't delete %s."
 msgstr "%s konnte nicht gelöscht werden."
 
-#: apps/slynxsys/pages/input.c:116
+#: apps/slynxsys/pages/input.c:121
 msgid "Still deleting the last one."
 msgstr "Lösche noch das letzte."
 
-#: apps/slynxsys/pages/input.c:126
+#: apps/slynxsys/pages/input.c:131
 msgid "Deleting from X's folder … (root password needed)"
 msgstr "Lösche aus X' Ordner … (Root-Passwort nötig)"
 
-#: apps/slynxsys/pages/input.c:212
+#: apps/slynxsys/pages/input.c:217
 #, c-format
 msgid "%s (missing)"
 msgstr "%s (fehlt)"
 
-#: apps/slynxsys/pages/input.c:501 apps/slynxsys/pages/programs.c:1355
+#: apps/slynxsys/pages/input.c:531 apps/slynxsys/pages/programs.c:1355
 msgid "Keyboard"
 msgstr "Tastatur"
 
-#: apps/slynxsys/pages/input.c:501 apps/slynxsys/pages/terminal.c:824
+#: apps/slynxsys/pages/input.c:531 apps/slynxsys/pages/terminal.c:824
 msgid "Mouse"
 msgstr "Maus"
 
-#: apps/slynxsys/pages/input.c:501
+#: apps/slynxsys/pages/input.c:531
 msgid "Touchpad"
 msgstr "Touchpad"
 
-#: apps/slynxsys/pages/input.c:509
+#: apps/slynxsys/pages/input.c:539
 msgid "Your own layouts"
 msgstr "Deine eigenen Belegungen"
 
-#: apps/slynxsys/pages/input.c:523 apps/slynxsys/pages/remote.c:512
+#: apps/slynxsys/pages/input.c:553 apps/slynxsys/pages/remote.c:512
 #: apps/slynxsys/pages/remote.c:519 apps/slynxsys/pages/web.c:609
 #: apps/slynxsys/pages/wireguard.c:407 apps/slynxsys/pages/wireguard.c:416
 msgid "Create new"
 msgstr "Neu anlegen"
 
-#: apps/slynxsys/pages/input.c:526
+#: apps/slynxsys/pages/input.c:556
 msgid "Active layouts"
 msgstr "Aktive Layouts"
 
-#: apps/slynxsys/pages/input.c:532 apps/slynxsys/pages/programs.c:957
+#: apps/slynxsys/pages/input.c:562 apps/slynxsys/pages/programs.c:957
 msgid "↑"
 msgstr "↑"
 
-#: apps/slynxsys/pages/input.c:533 apps/slynxsys/pages/programs.c:958
+#: apps/slynxsys/pages/input.c:563 apps/slynxsys/pages/programs.c:958
 msgid "↓"
 msgstr "↓"
 
-#: apps/slynxsys/pages/input.c:541
+#: apps/slynxsys/pages/input.c:571
 msgid "Add a layout"
 msgstr "Belegung hinzufügen"
 
-#: apps/slynxsys/pages/input.c:545
+#: apps/slynxsys/pages/input.c:575
 msgid "Typing"
 msgstr "Tippen"
 
-#: apps/slynxsys/pages/input.c:547
+#: apps/slynxsys/pages/input.c:577
 msgid "Repeat after"
 msgstr "Wiederholen nach"
 
-#: apps/slynxsys/pages/input.c:549
+#: apps/slynxsys/pages/input.c:579
 msgid "Repeat speed"
 msgstr "Wiederholrate"
 
-#: apps/slynxsys/pages/input.c:553
+#: apps/slynxsys/pages/input.c:583
 msgid "Num Lock at login"
 msgstr "Num-Lock bei der Anmeldung"
 
-#: apps/slynxsys/pages/input.c:556
+#: apps/slynxsys/pages/input.c:586
 msgid "Caps Lock at login"
 msgstr "Feststelltaste bei der Anmeldung"
 
-#: apps/slynxsys/pages/input.c:557
+#: apps/slynxsys/pages/input.c:587
 msgid "try it here"
 msgstr "hier ausprobieren"
 
-#: apps/slynxsys/pages/input.c:563
+#: apps/slynxsys/pages/input.c:593
 msgid "-100 slow, 0 default, 100 fast"
 msgstr "-100 langsam, 0 Standard, 100 schnell"
 
-#: apps/slynxsys/pages/input.c:568
+#: apps/slynxsys/pages/input.c:599
+msgid "Pointer"
+msgstr "Zeiger"
+
+#: apps/slynxsys/pages/input.c:601
+msgid "Pointer size"
+msgstr "Zeigergröße"
+
+#: apps/slynxsys/pages/input.c:602
+msgid "Running programs follow when they are started again"
+msgstr "Laufende Programme übernehmen die Änderung nach einem Neustart"
+
+#: apps/slynxsys/pages/input.c:607
 msgid "Tap to click"
 msgstr "Tippen zum Klicken"
 
-#: apps/slynxsys/pages/input.c:569
+#: apps/slynxsys/pages/input.c:608
 msgid "Natural scrolling"
 msgstr "Natürliches Scrollen"
 
-#: apps/slynxsys/pages/input.c:576
+#: apps/slynxsys/pages/input.c:615
 msgid "No touchpad here."
 msgstr "Hier gibt es kein Touchpad."
 
-#: apps/slynxsys/pages/input.c:603
+#: apps/slynxsys/pages/input.c:646
 msgid "Kept in ~/.config/slynx/input, and set again at every login."
 msgstr ""
 "Gespeichert in ~/.config/slynx/input und bei jeder Anmeldung neu gesetzt."
 
-#: apps/slynxsys/pages/input.c:604
+#: apps/slynxsys/pages/input.c:647
 msgid "Couldn't write ~/.config/slynx/input."
 msgstr "~/.config/slynx/input konnte nicht geschrieben werden."
 
-#: apps/slynxsys/pages/input.c:609 apps/slynxsys/pages/pages.c:99
+#: apps/slynxsys/pages/input.c:652 apps/slynxsys/pages/pages.c:100
 #: apps/slynxsys/pages/sound.c:277
 msgid "Input"
 msgstr "Eingabe"
@@ -14817,7 +14841,7 @@ msgstr "Leer oder gesperrt"
 msgid "Find… (a part of the name)"
 msgstr "Suchen … (ein Teil des Namens)"
 
-#: apps/slynxsys/pages/keyring.c:845 apps/slynxsys/pages/pages.c:91
+#: apps/slynxsys/pages/keyring.c:845 apps/slynxsys/pages/pages.c:92
 msgid "Passwords & keyring"
 msgstr "Passwörter & Schlüsselbund"
 
@@ -15310,7 +15334,7 @@ msgstr "Esc"
 msgid "back as it was"
 msgstr "zurück, wie es war"
 
-#: apps/slynxsys/pages/keys.c:626 apps/slynxsys/pages/pages.c:99
+#: apps/slynxsys/pages/keys.c:626 apps/slynxsys/pages/pages.c:100
 #: apps/slynxsys/pages/programs.c:1029 apps/slynxsys/pages/programs.c:1073
 msgid "Keys"
 msgstr "Tasten"
@@ -15880,7 +15904,7 @@ msgstr "Modelle suchen …"
 msgid "~/models: where downloads go, searched first"
 msgstr "~/models: wohin Downloads gehen, wird zuerst durchsucht"
 
-#: apps/slynxsys/pages/aichat.c:46
+#: apps/slynxsys/pages/aichat.c:46 apps/slynxsys/pages/user.c:643
 msgid "Room"
 msgstr "Raum"
 
@@ -15949,7 +15973,7 @@ msgstr ""
 msgid "Open AIchatSX"
 msgstr "AIchatSX öffnen"
 
-#: apps/slynxsys/pages/aichat.c:66 apps/slynxsys/pages/pages.c:83
+#: apps/slynxsys/pages/aichat.c:66 apps/slynxsys/pages/pages.c:84
 msgid "AIchatSX"
 msgstr "AIchatSX"
 
@@ -16010,7 +16034,7 @@ msgstr "Nach Name"
 msgid "■ ask to stop, ⊘ kill. 100 % = one core"
 msgstr "■ bitten zu beenden, ⊘ kill. 100 % = ein Kern"
 
-#: apps/slynxsys/pages/monitor.c:427 apps/slynxsys/pages/pages.c:101
+#: apps/slynxsys/pages/monitor.c:427 apps/slynxsys/pages/pages.c:102
 msgid "Monitor"
 msgstr "Monitor"
 
@@ -16211,7 +16235,7 @@ msgstr "Verbinde mit %s …"
 msgid "Password for %s"
 msgstr "Passwort für %s"
 
-#: apps/slynxsys/pages/network.c:631
+#: apps/slynxsys/pages/network.c:631 apps/slynxsys/pages/user.c:467
 msgid "Not changed"
 msgstr "Nicht geändert"
 
@@ -16361,41 +16385,314 @@ msgstr "Eine Bluetooth-Maus oder Tastatur geht auch aus."
 msgid "Bluetooth is off: switch it on, then Search."
 msgstr "Bluetooth ist aus: schalte es ein, dann Suchen."
 
-#: apps/slynxsys/pages/network.c:928 apps/slynxsys/pages/pages.c:99
+#: apps/slynxsys/pages/network.c:928 apps/slynxsys/pages/pages.c:100
 #: apps/slynxsys/pages/programs.c:631 apps/slynxsys/pages/programs.c:1352
 msgid "Network"
 msgstr "Netzwerk"
+
+#: apps/slynxsys/pages/user.c:32 apps/slynxsys/pages/user.c:52
+msgid "may read the system's logs"
+msgstr "darf die Systemprotokolle lesen"
+
+#: apps/slynxsys/pages/user.c:33
+msgid "sound devices without a sound server"
+msgstr "Audiogeräte ohne Soundserver"
+
+#: apps/slynxsys/pages/user.c:34 apps/slynxsys/pages/user.c:45
+msgid "CD & DVD drives"
+msgstr "CD- & DVD-Laufwerke"
+
+#: apps/slynxsys/pages/user.c:35 apps/slynxsys/pages/user.c:54
+msgid "serial ports, modems"
+msgstr "serielle Anschlüsse, Modems"
+
+#: apps/slynxsys/pages/user.c:36
+msgid "raw access to all disks, as good as root"
+msgstr "direkter Plattenzugriff, gleichwertig mit root"
+
+#: apps/slynxsys/pages/user.c:37
+msgid "containers, as good as root"
+msgstr "Container, gleichwertig mit root"
+
+#: apps/slynxsys/pages/user.c:38
+msgid "floppy drives"
+msgstr "Diskettenlaufwerke"
+
+#: apps/slynxsys/pages/user.c:39
+msgid "may read keyboard & mouse of all programs"
+msgstr "darf Tastatur & Maus aller Programme mitlesen"
+
+#: apps/slynxsys/pages/user.c:40
+msgid "virtual machines at full speed"
+msgstr "virtuelle Maschinen mit voller Geschwindigkeit"
+
+#: apps/slynxsys/pages/user.c:41
+msgid "may manage virtual machines"
+msgstr "darf virtuelle Maschinen verwalten"
+
+#: apps/slynxsys/pages/user.c:42
+msgid "printers"
+msgstr "Drucker"
+
+#: apps/slynxsys/pages/user.c:43
+msgid "may set up printers"
+msgstr "darf Drucker einrichten"
+
+#: apps/slynxsys/pages/user.c:44
+msgid "may change the network"
+msgstr "darf das Netzwerk ändern"
+
+#: apps/slynxsys/pages/user.c:46
+msgid "USB sticks & other plugged-in devices"
+msgstr "USB-Sticks & andere angesteckte Geräte"
+
+#: apps/slynxsys/pages/user.c:47
+msgid "suspend & shut down"
+msgstr "Bereitschaft & Herunterfahren"
+
+#: apps/slynxsys/pages/user.c:48
+msgid "computing on the graphics card"
+msgstr "Berechnungen auf der Grafikkarte"
+
+#: apps/slynxsys/pages/user.c:49
+msgid "scanners"
+msgstr "Scanner"
+
+#: apps/slynxsys/pages/user.c:50
+msgid "removable disks"
+msgstr "Wechseldatenträger"
+
+#: apps/slynxsys/pages/user.c:51 apps/slynxsys/pages/user.c:57
+msgid "administrator: may become root"
+msgstr "Administrator: darf root werden"
+
+#: apps/slynxsys/pages/user.c:53
+msgid "tape drives"
+msgstr "Bandlaufwerke"
+
+#: apps/slynxsys/pages/user.c:55
+msgid "VirtualBox: USB devices"
+msgstr "VirtualBox: USB-Geräte"
+
+#: apps/slynxsys/pages/user.c:56
+msgid "graphics card, webcams"
+msgstr "Grafikkarte, Webcams"
+
+#: apps/slynxsys/pages/user.c:58
+msgid "may record network traffic"
+msgstr "darf Netzwerkverkehr aufzeichnen"
+
+#: apps/slynxsys/pages/user.c:292
+msgid "Picture saved."
+msgstr "Bild gespeichert."
+
+#: apps/slynxsys/pages/user.c:294
+#, c-format
+msgid "%s can't be read as a picture."
+msgstr "%s lässt sich nicht als Bild lesen."
+
+#: apps/slynxsys/pages/user.c:317
+msgid "Paint & save the picture in slynxart, then Choose…"
+msgstr "Bild in slynxart malen & speichern, danach Wählen…"
+
+#: apps/slynxsys/pages/user.c:333
+msgid "Picture in the trash."
+msgstr "Bild im Papierkorb."
+
+#: apps/slynxsys/pages/user.c:333
+msgid "There is no picture."
+msgstr "Es gibt kein Bild."
+
+#: apps/slynxsys/pages/user.c:350
+#, c-format
+msgid "Not changed: %s"
+msgstr "Nicht geändert: %s"
+
+#: apps/slynxsys/pages/user.c:360
+msgid "Shell changed, from the next login on."
+msgstr "Shell geändert, ab der nächsten Anmeldung."
+
+#: apps/slynxsys/pages/user.c:413
+msgid "One moment …"
+msgstr "Einen Moment …"
+
+#: apps/slynxsys/pages/user.c:423
+msgid "Your password"
+msgstr "Dein Passwort"
+
+#: apps/slynxsys/pages/user.c:423
+msgid "To change your shell."
+msgstr "Um deine Shell zu ändern."
+
+#: apps/slynxsys/pages/user.c:423
+msgid "To change your name & numbers."
+msgstr "Um deinen Namen & deine Nummern zu ändern."
+
+#: apps/slynxsys/pages/user.c:436
+msgid ""
+"No comma, colon or = in these fields: they separate them in /etc/passwd."
+msgstr ""
+"Kein Komma, Doppelpunkt oder = in diesen Feldern: Sie trennen sie in /etc/"
+"passwd."
+
+#: apps/slynxsys/pages/user.c:457
+msgid "Enter closes this window"
+msgstr "Enter schließt dieses Fenster"
+
+#: apps/slynxsys/pages/user.c:467
+msgid "Groups changed, from the next login on"
+msgstr "Gruppen geändert, ab der nächsten Anmeldung"
+
+#: apps/slynxsys/pages/user.c:476
+msgid ""
+"Saved. Your password is older than that: the next login asks for a new one."
+msgstr ""
+"Gespeichert. Dein Passwort ist älter: Die nächste Anmeldung verlangt ein "
+"neues."
+
+#: apps/slynxsys/pages/user.c:530
+msgid "Leave the group"
+msgstr "Gruppe verlassen"
+
+#: apps/slynxsys/pages/user.c:531
+#, c-format
+msgid ""
+"Without %s you may no longer become root with your own password, for example "
+"through sudo."
+msgstr ""
+"Ohne %s kannst du mit deinem eigenen Passwort eventuell nicht mehr root "
+"werden, zum Beispiel über sudo."
+
+#: apps/slynxsys/pages/user.c:532
+msgid "Leave the administrators?"
+msgstr "Die Administratoren verlassen?"
+
+#: apps/slynxsys/pages/user.c:539
+msgid "after a year"
+msgstr "nach einem Jahr"
+
+#: apps/slynxsys/pages/user.c:539
+msgid "after 180 days"
+msgstr "nach 180 Tagen"
+
+#: apps/slynxsys/pages/user.c:539
+msgid "after 90 days"
+msgstr "nach 90 Tagen"
+
+#: apps/slynxsys/pages/user.c:564
+msgid "A day after today, as 2027-12-31; empty: never."
+msgstr "Ein Tag nach heute, wie 2027-12-31; leer: nie."
+
+#: apps/slynxsys/pages/user.c:595
+#, c-format
+msgid "changed on %s"
+msgstr "geändert am %s"
+
+#: apps/slynxsys/pages/user.c:609
+#, c-format
+msgid "after %d days"
+msgstr "nach %d Tagen"
+
+#: apps/slynxsys/pages/user.c:643
+msgid "Full name"
+msgstr "Vollständiger Name"
+
+#: apps/slynxsys/pages/user.c:643
+msgid "Work phone"
+msgstr "Telefon (Arbeit)"
+
+#: apps/slynxsys/pages/user.c:643
+msgid "Home phone"
+msgstr "Telefon (privat)"
+
+#: apps/slynxsys/pages/user.c:656
+msgid "Paint…"
+msgstr "Malen…"
+
+#: apps/slynxsys/pages/user.c:663
+msgid "For AIchatSX & login screens (~/.face)"
+msgstr "Für AIchatSX & Anmeldebildschirme (~/.face)"
+
+#: apps/slynxsys/pages/user.c:674
+msgid "Readable by every program & user on this PC"
+msgstr "Lesbar für alle Programme & Benutzer auf diesem PC"
+
+#: apps/slynxsys/pages/user.c:678
+msgid "Login name"
+msgstr "Anmeldename"
+
+#: apps/slynxsys/pages/user.c:680
+msgid "primary group"
+msgstr "primäre Gruppe"
+
+#: apps/slynxsys/pages/user.c:681
+msgid "User ID"
+msgstr "Benutzer-ID"
+
+#: apps/slynxsys/pages/user.c:686
+msgid "Shell"
+msgstr "Shell"
+
+#: apps/slynxsys/pages/user.c:688
+msgid "Change…"
+msgstr "Ändern…"
+
+#: apps/slynxsys/pages/user.c:694
+msgid "Password expires"
+msgstr "Passwort läuft ab"
+
+#: apps/slynxsys/pages/user.c:695
+msgid "never (or 2027-12-31)"
+msgstr "nie (oder 2027-12-31)"
+
+#: apps/slynxsys/pages/user.c:698
+msgid "Account expires"
+msgstr "Konto läuft ab"
+
+#: apps/slynxsys/pages/user.c:699
+msgid "Last logins"
+msgstr "Letzte Anmeldungen"
+
+#: apps/slynxsys/pages/user.c:706
+msgid "Groups"
+msgstr "Gruppen"
+
+#: apps/slynxsys/pages/user.c:719
+msgid "Takes effect at the next login. Groups of system services aren't listed"
+msgstr ""
+"Wirkt ab der nächsten Anmeldung. Gruppen von Systemdiensten sind nicht "
+"aufgeführt"
 
 #: apps/slynxsys/pages/pages.c:12
 msgid "What will be here"
 msgstr "Was hier kommen wird"
 
-#: apps/slynxsys/pages/pages.c:86 apps/slynxsys/pages/ports.c:269
+#: apps/slynxsys/pages/pages.c:87 apps/slynxsys/pages/ports.c:269
 msgid "Open ports"
 msgstr "Offene Ports"
 
-#: apps/slynxsys/pages/pages.c:86 apps/slynxsys/pages/ssh.c:1145
+#: apps/slynxsys/pages/pages.c:87 apps/slynxsys/pages/ssh.c:1145
 msgid "SSH"
 msgstr "SSH"
 
-#: apps/slynxsys/pages/pages.c:89 apps/slynxsys/pages/updates.c:752
+#: apps/slynxsys/pages/pages.c:90 apps/slynxsys/pages/updates.c:752
 msgid "Updates"
 msgstr "Updates"
 
-#: apps/slynxsys/pages/pages.c:94 apps/slynxsys/pages/wireguard.c:428
+#: apps/slynxsys/pages/pages.c:95 apps/slynxsys/pages/wireguard.c:428
 msgid "WireGuard"
 msgstr "WireGuard"
 
-#: apps/slynxsys/pages/pages.c:95 apps/slynxsys/pages/remote.c:531
+#: apps/slynxsys/pages/pages.c:96 apps/slynxsys/pages/remote.c:531
 msgid "Remote machines"
 msgstr "Entfernte Rechner"
 
-#: apps/slynxsys/pages/pages.c:100 apps/slynxsys/pages/printers.c:343
+#: apps/slynxsys/pages/pages.c:101 apps/slynxsys/pages/printers.c:343
 #: apps/slynxsys/pages/printers.c:373
 msgid "Printers"
 msgstr "Drucker"
 
-#: apps/slynxsys/pages/pages.c:101 apps/slynxsys/pages/sensors.c:223
+#: apps/slynxsys/pages/pages.c:102 apps/slynxsys/pages/sensors.c:223
 msgid "Sensors"
 msgstr "Sensoren"
 
@@ -22403,6 +22700,7 @@ msgstr "1985-04-12, oder 04-12"
 #: apps/mail/contacts.c:2439
 msgid "Mail from this contact shows these tags (slynxmail)"
 msgstr "Mails von diesem Kontakt zeigen diese Tags (slynxmail)"
+
 
 #, c-format
 #~ msgid "Paused after %d lines"

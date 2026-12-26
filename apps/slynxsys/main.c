@@ -850,9 +850,9 @@ void sys_restart(const char *page, const char *said)
 /* ---- root jobs: slynx-roothelper through pkexec, for every page (one place) ---- */
 pid_t sys_root(const char *const args[], const char *input, SxRunDone done, void *data)
 {
-    const char *argv[16] = { "pkexec", LIBEXECDIR "/slynx-roothelper" };
+    const char *argv[64] = { "pkexec", LIBEXECDIR "/slynx-roothelper" };     /* User: up to 41 */
     int n = 2;
-    for (int i = 0; args[i] && n < 15; i++)
+    for (int i = 0; args[i] && n < 63; i++)
         argv[n++] = args[i];
     argv[n] = NULL;
     return sx_run_async(sys_app(), (char *const *) argv, input, NULL, SX_RUN_STDERR, done, data);
@@ -951,8 +951,10 @@ static int apply_saved(void)
     XkbUseExtension(d, &maj, &min);     /* the keyboard settings go through XKB */
     Input in;
     input_read(d, &in);
-    if (input_load(&in))
+    if (input_load(&in)) {
         input_apply(d, &in);            /* keyboard, mouse, touchpad (Desktop → Input) */
+        sx_settings_tell(app, "input"); /* the window manager's pointers */
+    }
     input_apply_numlock(d, &in);        /* Num Lock and Caps Lock at login: on, off, or as they come */
     bridge_fontconfig();                /* how text is drawn, for every program */
     bridge_xft();

@@ -126,6 +126,7 @@ apps/slynxsys/pages/models.c
 apps/slynxsys/pages/aichat.c
 apps/slynxsys/pages/monitor.c
 apps/slynxsys/pages/network.c
+apps/slynxsys/pages/user.c
 apps/slynxsys/pages/pages.c
 apps/slynxsys/pages/ports.c
 apps/slynxsys/pages/power.c

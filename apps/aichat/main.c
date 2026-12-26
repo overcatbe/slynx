@@ -26,14 +26,17 @@
 #include <X11/Xatom.h>
 #include <X11/keysym.h>
 #include <ctype.h>
+#include <dirent.h>
 #include <errno.h>
 #include <limits.h>
+#include <math.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -402,6 +405,135 @@ static void pause_tell(int room, const char *but_id)
     }
 }
 
+/* ---- faces: faces/NAME.png of the settings, a persona's own picture, else the first letter ---- */
+#define MOST_FACES 64
+static struct Face {
+    char who[96], path[PATH_MAX];       /* name@machine; "" a letter */
+    ChatFace face;
+    struct timespec saved;
+    int size;
+} *FACE[MOST_FACES];                    /* each stays where it is: messages point to it */
+static int N_FACES;
+
+/* of several the .png: that's the one slynxsys → System → User writes */
+static int face_in(const char *dir, const char *name, char *out, size_t n)
+{
+    DIR *d = opendir(dir);
+    size_t k = strlen(name);
+    int found = 0;
+    char p[PATH_MAX];
+    for (struct dirent *e; d && found < 2 && (e = readdir(d));) {
+        const char *end = e->d_name + k;
+        if (*e->d_name == '.' || strncasecmp(e->d_name, name, k) || *end != '.' || strchr(end + 1, '.') ||
+            (found && strcasecmp(end, ".png")) || (size_t) snprintf(p, sizeof p, "%s/%s", dir, e->d_name) >= sizeof p || !sx_pic_is_picture(p))
+            continue;
+        snprintf(out, n, "%s", p);
+        found = strcasecmp(end, ".png") ? 1 : 2;
+    }
+    if (d)
+        closedir(d);
+    return found != 0;
+}
+
+static int face_path(const char *name, const char *pc, char *out, size_t n)
+{
+    char dir[PATH_MAX - 300];
+    const char *home = getenv("HOME");
+    sx_config_path("slynx/faces", dir, sizeof dir);
+    if (*name && !strchr(name, '/') && face_in(dir, name, out, n))
+        return 1;
+    const char *login = getenv("USER");         /* the user under another name (AIchatSX: Display name) */
+    if (!strcmp(name, C.user) && login && *login && !strchr(login, '/') && face_in(dir, login, out, n))
+        return 1;
+    for (int i = 0; i < C.n_mine && !strcasecmp(pc, link_here()); i++)
+        if (!strcmp(C.mine[i].name, name)) {
+            snprintf(dir, sizeof dir, "%s/AIcoveSX/personas/%s", home ? home : "", C.mine[i].id);
+            return face_in(dir, "picture", out, n);
+        }
+    return 0;
+}
+
+/* a picture as a disc d wide, its middle; NULL: can't be read */
+static SxImage *disc(const char *path, int d)
+{
+    int w = 0, h = 0;
+    uint32_t *px = sx_pic_pixels(path, 512, &w, &h), *out = NULL;
+    int side = w < h ? w : h, x0 = (w - side) / 2, y0 = (h - side) / 2;
+    if (px && side > 0 && d > 0 && (out = malloc((size_t) d * (size_t) d * 4)))
+        for (int y = 0; y < d; y++)
+            for (int x = 0; x < d; x++) {
+                /* the mean of what falls onto this dot */
+                int ax = x0 + x * side / d, bx = x0 + (x + 1) * side / d, ay = y0 + y * side / d, by = y0 + (y + 1) * side / d;
+                long r = 0, g = 0, b = 0, k = 0;
+                bx = bx > ax ? bx : ax + 1, by = by > ay ? by : ay + 1;
+                for (int j = ay; j < by; j++)
+                    for (int i = ax; i < bx; i++, k++) {
+                        uint32_t p = px[(size_t) j * (size_t) w + (size_t) i];
+                        r += p >> 16 & 0xff, g += p >> 8 & 0xff, b += p & 0xff;
+                    }
+                double in = d / 2.0 + 0.5 - hypot(x + 0.5 - d / 2.0, y + 0.5 - d / 2.0);     /* a soft rim */
+                uint32_t a = in <= 0 ? 0 : in >= 1 ? 255 : (uint32_t) (in * 255);
+                out[(size_t) y * (size_t) d + (size_t) x] = a << 24 | (uint32_t) (r / k) << 16 | (uint32_t) (g / k) << 8 | (uint32_t) (b / k);
+            }
+    SxImage *im = out ? sx_image_new(C.app, out, d, d) : NULL;
+    free(px);
+    free(out);
+    return im;
+}
+
+/* its picture read when it's new, another file or another size; 1: it looks different now */
+static int face_look(struct Face *f)
+{
+    char name[96], path[PATH_MAX] = "";
+    struct stat st = { 0 };
+    int d = chat_face_size(C.app);
+    snprintf(name, sizeof name, "%s", f->who);
+    char *at = strrchr(name, '@');
+    if (at)
+        *at++ = 0;
+    if (!face_path(name, at ? at : "", path, sizeof path) || stat(path, &st) != 0)
+        *path = 0;
+    if (!strcmp(path, f->path) && f->size == d && st.st_mtim.tv_sec == f->saved.tv_sec && st.st_mtim.tv_nsec == f->saved.tv_nsec)
+        return 0;
+    SxImage *old = f->face.im;
+    f->face.im = *path ? disc(path, d) : NULL;
+    if (old)
+        sx_image_free(old);
+    snprintf(f->path, sizeof f->path, "%s", path);
+    f->saved = st.st_mtim;
+    f->size = d;
+    return 1;
+}
+
+static const ChatFace *face_of(const char *who)
+{
+    for (int i = 0; i < N_FACES; i++)
+        if (!strcmp(FACE[i]->who, who))
+            return &FACE[i]->face;
+    struct Face *f = N_FACES < MOST_FACES ? calloc(1, sizeof *f) : NULL;
+    if (!f)
+        return NULL;
+    FACE[N_FACES++] = f;
+    snprintf(f->who, sizeof f->who, "%s", who);
+    size_t k = 1;
+    while (((unsigned char) who[k] & 0xc0) == 0x80 && k < sizeof f->face.letter - 1)
+        k++;
+    snprintf(f->face.letter, sizeof f->face.letter, "%.*s", (int) k, who);
+    if (k == 1)
+        *f->face.letter = (char) toupper((unsigned char) *f->face.letter);
+    face_look(f);
+    return &f->face;
+}
+
+static void faces_look(void)
+{
+    int any = 0;
+    for (int i = 0; i < N_FACES; i++)
+        any |= face_look(FACE[i]);
+    for (int i = 0; any && i < C.n_rooms; i++)
+        sx_widget_redraw(C.room[i].view);
+}
+
 static void line_add(Room *r, int pid, const char *sid, const char *name, const char *pc, int shade,
                      const char *target, int is_order, int is_private, const char *text)
 {
@@ -435,6 +567,7 @@ static void line_add(Room *r, int pid, const char *sid, const char *name, const 
     else
         snprintf(head, sizeof head, "%s  %s", l->name, l->at);
     l->msg = chat_add_from(r->view, head, shade, text);
+    chat_set_face(r->view, l->msg, face_of(l->name));
     room_news(r);
 }
 
@@ -567,19 +700,29 @@ static struct Far {
     long last;
 } FAR[SHADES - 1];
 
+/* the one that looks least like those in use and the user's; all in use: any */
 static int free_shade(void)
 {
-    int left[SHADES], n = 0;
+    char hex[SHADES][8];
+    int used[SHADES] = { 1 }, best = 0;
+    double far = -1;
+    for (int s = 0; s < SHADES; s++)
+        sx_tag_colour(C.app, s, hex[s]);
+    for (int i = 0; i < SHADES - 1; i++)
+        if (*FAR[i].name)
+            used[FAR[i].shade] = 1;
+    for (int i = 0; i < C.ns; i++)
+        used[C.s[i].shade] = 1;
     for (int s = 1; s < SHADES; s++) {
-        int taken = 0;
-        for (int i = 0; i < SHADES - 1; i++)
-            taken |= *FAR[i].name && FAR[i].shade == s;
-        for (int i = 0; i < C.ns; i++)
-            taken |= C.s[i].shade == s;
-        if (!taken)
-            left[n++] = s;
+        double near = 10;
+        for (int o = 0; o < SHADES; o++) {
+            double d = used[o] ? sx_color_distance(hex[s], hex[o]) : 10;
+            near = d < near ? d : near;
+        }
+        if (!used[s] && near > far)
+            far = near, best = s;
     }
-    return n ? left[arc4random_uniform((unsigned) n)] : 1 + (int) arc4random_uniform(SHADES - 1);
+    return best ? best : 1 + (int) arc4random_uniform(SHADES - 1);
 }
 
 static int far_shade(const char *name, const char *pc)
@@ -1666,6 +1809,7 @@ static void look(SxApp *a, void *d)
     discover_terms();
     prune_waited();
     personas_look();
+    faces_look();
     sx_after(a, LOOK_MS, look, d);
 }
 
@@ -2316,24 +2460,31 @@ static void head_clicked(SxWidget *w, int i, void *d)
     XFree(win);
 }
 
-/* ---- a persona's right-click: "Picture…" starts its picture order in the input line ---- */
-static char PICTURE_LINE[240];
+/* ---- a persona's right-click: "Message…" and "Picture…" start a line to it in the input ---- */
+static char MESSAGE_LINE[140], PICTURE_LINE[240];
 
 static void picture_line(const ChatPersona *p, const char *pc)
 {
+    snprintf(MESSAGE_LINE, sizeof MESSAGE_LINE, "@%s@%s ", p->id, pc);
     /* its name again: only then its looks and LoRA are used (paint.c in_it) */
     snprintf(PICTURE_LINE, sizeof PICTURE_LINE, "@%s@%s picture: %.*s ", p->id, pc, (int) strcspn(p->name, " "), p->name);
 }
 
-static void menu_picture_cb(SxMenu *m, int item, void *d)
+static void menu_line_cb(SxMenu *m, int item, void *line)
 {
-    (void) m, (void) item, (void) d;
+    (void) m, (void) item;
     const char *text = sx_textbox_get(C.input);
     size_t n = strlen(text);
     char t[250];
-    snprintf(t, sizeof t, "%s%s", n && text[n - 1] != '\n' ? "\n" : "", PICTURE_LINE);     /* an order starts its line */
+    snprintf(t, sizeof t, "%s%s", n && text[n - 1] != '\n' ? "\n" : "", (const char *) line);     /* an order starts its line */
     sx_textbox_replace_bytes(C.input, n, n, t);
     sx_window_focus(C.win, C.input);
+}
+
+static void menu_lines(SxMenu *m)
+{
+    sx_menu_add(m, "Message…", menu_line_cb, MESSAGE_LINE);
+    sx_menu_add(m, "Picture…", menu_line_cb, PICTURE_LINE);
 }
 
 static void persona_menu(SxWidget *w, void *d)
@@ -2344,14 +2495,14 @@ static void persona_menu(SxWidget *w, void *d)
             continue;
         picture_line(&C.in[i].p, link_here());
         SxMenu *m = sx_menu_new(C.app);
-        sx_menu_add(m, "Picture…", menu_picture_cb, NULL);
+        menu_lines(m);
         sx_menu_on_done(m, menu_free_cb, NULL);
         sx_menu_popup_at_pointer(m, 1);
         return;
     }
 }
 
-/* who wrote a line (name@machine) is a persona, here or linked: PICTURE_LINE is its */
+/* who wrote a line (name@machine) is a persona, here or linked: the two lines are for it */
 static int picture_of(const char *who)
 {
     char full[140];
@@ -2424,7 +2575,7 @@ static void msg_context(SxWidget *w, int i, SxMenu *m, void *d)
     MENU_LOCAL = session_by_full(MENU_TARGET) != NULL;
     sx_menu_add_separator(m);
     if (!MENU_LOCAL && !far_by_full(MENU_TARGET) && picture_of(MENU_TARGET)) {      /* an order reaches sessions only */
-        sx_menu_add(m, "Picture…", menu_picture_cb, NULL);
+        menu_lines(m);
         return;
     }
     char label[128];

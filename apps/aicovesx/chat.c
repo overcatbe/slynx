@@ -43,6 +43,7 @@ typedef struct {
     Lines tl;                       /* its lines (while open) */
     int think_hw;                   /* the fold's line: its width */
     char *head;                     /* a participant's: who and when, NULL none (chat_add_from) */
+    const ChatFace *face;           /* in front of it, NULL none */
     int shade;                      /* …and which shade: sx_tag_colour's */
     SxImage *im;                    /* a picture: as shown (loaded the first time it's drawn) */
     int marks;                      /* 👍 👎 ★ done on it (1 << CHAT_A_UP …) */
@@ -291,13 +292,18 @@ static void think_label(const Msg *m, char *out, size_t n)
 
 static int think_line_h(SxApp *a) { return sx_font_height(a->font_small) + sx_pt(a, 3); }
 
+int chat_face_size(SxApp *a) { return sx_font_height(a->font_bold) + sx_pt(a, 3); }
+
+/* the room it takes, the gap to the name with it */
+static int face_w(SxApp *a, const Msg *m) { return m->head && m->face ? chat_face_size(a) + sx_pt(a, 4.5) : 0; }
+
 /* how tall the fold is (0: no thinking); its lines wrapped, its line measured */
 static int think_height(Chat *c, Msg *m)
 {
     SxApp *a = c->base.win->app;
     if (m->head) {                  /* who and when, in the fold's place */
-        m->think_hw = sx_text_width(a, a->font_bold, m->head);
-        return sx_font_height(a->font_bold) + sx_pt(a, 3);
+        m->think_hw = face_w(a, m) + sx_text_width(a, a->font_bold, m->head);
+        return sx_font_height(a->font_bold) + sx_pt(a, m->face ? 6 : 3);
     }
     if (!m->think_len)
         return 0;
@@ -1015,9 +1021,17 @@ static void chat_paint(SxWidget *w, SxCanvas *cv)
                     sx_text(cv, f, &t->dim, bx + p, y + p, "…");
                 int th = m->who == CHAT_MODEL ? think_height(c, m) : 0;
                 if (m->head) {
-                    sx_text(cv, a->font_bold, &name, bx + p, y + p, m->head);
+                    int fw = face_w(a, m), d = chat_face_size(a), ty = y + p + (fw ? (d - sx_font_height(a->font_bold)) / 2 : 0);
+                    if (fw && m->face->im)
+                        sx_image_draw(cv, m->face->im, bx + p, y + p, d, d);
+                    else if (fw) {
+                        int lw = sx_text_width(a, a->font_bold, m->face->letter);
+                        sx_circle(cv, &name, bx + p + d / 2.0, y + p + d / 2.0, d / 2.0);
+                        sx_text(cv, a->font_bold, &t->bg, bx + p + (d - lw) / 2, ty, m->face->letter);
+                    }
+                    sx_text(cv, a->font_bold, &name, bx + p + fw, ty, m->head);
                     if (w->hover && i == c->hot_head)
-                        sx_fill(cv, &name, bx + p, y + p + sx_font_height(a->font_bold), m->think_hw, sx_pt(a, 0.75));
+                        sx_fill(cv, &name, bx + p + fw, ty + sx_font_height(a->font_bold), m->think_hw - fw, sx_pt(a, 0.75));
                 } else if (th) {            /* its thinking: the fold, dim */
                     char label[80];
                     think_label(m, label, sizeof label);
@@ -1506,6 +1520,15 @@ int chat_add_from(SxWidget *w, const char *head, int shade, const char *text)
         ((Chat *) w)->m[i].shade = shade;
     }
     return i;
+}
+
+void chat_set_face(SxWidget *w, int i, const ChatFace *face)
+{
+    Chat *c = (Chat *) w;
+    if (i < 0 || i >= c->n)
+        return;
+    c->m[i].face = face;
+    sx_widget_redraw(w);
 }
 
 void chat_on_head(SxWidget *w, void (*cb)(SxWidget *w, int i, void *data), void *data)

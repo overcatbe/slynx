@@ -11,8 +11,10 @@
  *                      or Adwaita-dark when the window colour is dark)
  *   Gtk/FontName       the theme's font, as GTK writes it ("Terminus 12")
  *   Xft/Antialias, Xft/Hinting, Xft/HintStyle, Xft/RGBA     how text is drawn
+ *   Gtk/CursorThemeName, Gtk/CursorThemeSize               the pointer, if one is chosen
  *   Xft/DPI            optional (display/other-scale: off, same, or a factor): 96 × scale, in 1/1024 */
 #include "bridges.h"
+#include "pointer.h"
 #include <math.h>
 #include <X11/Xatom.h>
 #include <stdio.h>
@@ -105,6 +107,11 @@ void bridge_xsettings_update(SxApp *a)
     const char *os = sx_setting_get("display", "other-scale");
     double dpi_scale = !os || !*os || !strcmp(os, "off") ? 0 : !strcmp(os, "same") ? a->scale : atof(os);
     int scaled = dpi_scale > 0, n = 7 + scaled;     /* the entries below: as many */
+    char pointer[80];
+    int psize;
+    sx_pointer_get(pointer, sizeof pointer, &psize);
+    sx_pointer_fill(pointer, sizeof pointer, &psize);
+    n += 2 * (psize > 0);
 
     Buf b = { 0 };
     /* the byte order of this machine, which put32 writes in: 0 LSBFirst, 1 MSBFirst */
@@ -122,6 +129,10 @@ void bridge_xsettings_update(SxApp *a)
     set_str(&b, "Xft/RGBA", RGBA[pick(sx_theme_get("font-subpixel"), RGBA, 5, 0)]);
     if (scaled)
         set_int(&b, "Xft/DPI", (int) lround(dpi_scale * 96 * 1024));
+    if (psize) {
+        set_str(&b, "Gtk/CursorThemeName", pointer);
+        set_int(&b, "Gtk/CursorThemeSize", psize);
+    }
     XChangeProperty(D, OWNER, SETTINGS, SETTINGS, 8, PropModeReplace, b.b, (int) b.len);
     XFlush(D);
     free(b.b);

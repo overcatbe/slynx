@@ -13,6 +13,8 @@ typedef struct {
     int touchpad_speed;
     int numlock;                        /* at login: 0 as it comes (Default), 1 on, 2 off */
     int capslock;                       /* the same for Caps Lock */
+    char pointer[80];                   /* the pointer's theme, its folder; "" the system's */
+    int pointer_size;                   /* px; 0 the system's */
 } Input;
 
 void input_read(Display *dpy, Input *in);      /* what X has now */
@@ -22,6 +24,7 @@ void input_apply(Display *dpy, const Input *in);
 void input_apply_layout(Display *dpy, const Input *in);
 void input_apply_keyboard(Display *dpy, const Input *in);
 void input_apply_pointers(const Input *in);
+void input_apply_pointer(Display *dpy, const Input *in);   /* how it looks: theme and size (lib/pointer.h) */
 void input_apply_numlock(Display *dpy, const Input *in);   /* at login only: Num Lock and Caps Lock */
 
 #endif

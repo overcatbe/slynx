@@ -24,6 +24,7 @@
 #include "plug.h"
 #include "../bridges/bridges.h"
 #include "slynx.h"
+#include "pointer.h"
 #include <X11/Xatom.h>
 #include <X11/cursorfont.h>
 #include <X11/keysym.h>
@@ -4433,6 +4434,34 @@ static long wm_state(Window w)
     return st;
 }
 
+/* the pointers as slynxsys has them; again when that changed: everything that shows one gets the new one */
+static void pointers(void)
+{
+    static const unsigned SHAPES[9] = { XC_top_left_corner, XC_top_side, XC_top_right_corner, XC_left_side,
+                                        XC_bottom_right_corner, XC_right_side, XC_bottom_left_corner,
+                                        XC_bottom_side, XC_bottom_right_corner };
+    char theme[80];
+    int size;
+    Cursor old[11] = { CUR_NORMAL, CUR_MOVE };
+    memcpy(old + 2, CUR_SIZE, sizeof CUR_SIZE);
+    sx_pointer_get(theme, sizeof theme, &size);
+    sx_pointer_fill(theme, sizeof theme, &size);
+    if (*theme || old[0])                       /* nothing chosen, at the start: X's own, untouched */
+        sx_pointer_use(D, theme, size);
+    CUR_NORMAL = XCreateFontCursor(D, XC_left_ptr);
+    CUR_MOVE = XCreateFontCursor(D, XC_fleur);
+    for (int i = 0; i < 9; i++)
+        CUR_SIZE[i] = XCreateFontCursor(D, SHAPES[i]);
+    XDefineCursor(D, ROOT, CUR_NORMAL);
+    for (Client *c = CLIENTS; c; c = c->next) {
+        XDefineCursor(D, c->frame, CUR_NORMAL);
+        XDefineCursor(D, c->grip, CUR_SIZE[8]);
+    }
+    for (int i = 0; i < 11; i++)
+        if (old[i])
+            XFreeCursor(D, old[i]);
+}
+
 int main(int argc, char **argv)
 {
     srand((unsigned) time(NULL) ^ (unsigned) getpid());   /* the slideshow's pictures: another order each login */
@@ -4482,14 +4511,7 @@ int main(int argc, char **argv)
 
     for (int i = 0; i < N_ATOMS; i++)
         AT[i] = XInternAtom(D, ATOM_NAMES[i], False);
-    CUR_NORMAL = XCreateFontCursor(D, XC_left_ptr);
-    CUR_MOVE = XCreateFontCursor(D, XC_fleur);
-    static const unsigned SHAPES[9] = { XC_top_left_corner, XC_top_side, XC_top_right_corner, XC_left_side,
-                                        XC_bottom_right_corner, XC_right_side, XC_bottom_left_corner,
-                                        XC_bottom_side, XC_bottom_right_corner };
-    for (int i = 0; i < 9; i++)
-        CUR_SIZE[i] = XCreateFontCursor(D, SHAPES[i]);
-    XDefineCursor(D, ROOT, CUR_NORMAL);
+    pointers();
 
     /* say who we are (EWMH): a small hidden window carries our name */
     Window check = XCreateSimpleWindow(D, ROOT, -1, -1, 1, 1, 0, 0, 0);
@@ -4635,6 +4657,10 @@ int main(int argc, char **argv)
                 }
                 if (!strcmp(prog, "temperature"))
                     sx_temperature_show(D, sx_temperature());
+                if (!strcmp(prog, "input")) {   /* another pointer, or another size */
+                    pointers();
+                    bridge_xsettings_update(A);
+                }
                 if (!strcmp(prog, "keys"))
                     load_keys();            /* slynxsys → Keys saved */
                 if (!strcmp(prog, SX_PROGRAM_ICONS))

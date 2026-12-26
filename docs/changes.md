@@ -3,6 +3,23 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.5.8
+
+### New
+
+- slynxsys, System → User: picture, full name, room, phone numbers, shell, password, groups, password & account expiry.
+- slynxsys, System → Input: cursor theme & size (nocreazexy80).
+- AIchatSX: right-click a persona's checkbox or message → Message… inserts @name@machine into the input line.
+- AIchatSX: avatars, otherwise the first letter of the name. Personas use their picture from AIcoveSX.
+
+### Changed
+
+- AIchatSX: new participants get the free colour with the largest visual distance to those in use. Colours were random before & could be nearly identical.
+
+### Tested with
+
+- The AI servers' versions are those of 0.5.1.
+
 ## 0.5.7
 
 ### New

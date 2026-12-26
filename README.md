@@ -21,6 +21,11 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.5.8:**
+> - **User page**: picture, name, phone numbers, shell, password, groups, password & account expiry
+> - **Mouse pointer**: cursor theme & size
+> - **AIchatSX**: avatars, Message… to a persona, distinct colours
+>
 > **New in 0.5.7:**
 > - **slynx-net**: slynx's own network manager, without GLib: cable, Wi-Fi, OpenVPN, WireGuard, DNS for each domain. Off by default, experimental
 > - **OpenVPN**: all options in one window, with slynx-net

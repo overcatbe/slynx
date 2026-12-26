@@ -39,6 +39,28 @@
     <annotate key="org.freedesktop.policykit.exec.path">@LIBEXECDIR@/slynx-roothelper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">network</annotate>
   </action>
+  <action id="org.slynx.root.user-groups">
+    <description>Change the groups of the user who asks</description>
+    <message>Root password needed.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@LIBEXECDIR@/slynx-roothelper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">user-groups</annotate>
+  </action>
+  <action id="org.slynx.root.user-expiry">
+    <description>Set when the password or account of the user who asks expires</description>
+    <message>Root password needed.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@LIBEXECDIR@/slynx-roothelper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">user-expiry</annotate>
+  </action>
   <action id="org.slynx.root.disk">
     <description>Write an image onto a USB stick or SD card</description>
     <message>Root password needed.</message>

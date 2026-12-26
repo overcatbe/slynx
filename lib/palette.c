@@ -285,3 +285,28 @@ int sx_color_parts(const char *hex, double *r, double *g, double *b)
     *r = (v >> 16 & 0xff) / 255.0, *g = (v >> 8 & 0xff) / 255.0, *b = (v & 0xff) / 255.0;
     return 1;
 }
+
+/* OKLab (Björn Ottosson): as far apart in there as they look */
+static int oklab(const char *hex, double o[3])
+{
+    double c[3];
+    if (!sx_color_parts(hex, &c[0], &c[1], &c[2]))
+        return 0;
+    for (int i = 0; i < 3; i++)
+        c[i] = c[i] <= 0.04045 ? c[i] / 12.92 : pow((c[i] + 0.055) / 1.055, 2.4);
+    double l = cbrt(0.4122214708 * c[0] + 0.5363325363 * c[1] + 0.0514459929 * c[2]),
+           m = cbrt(0.2119034982 * c[0] + 0.6806995451 * c[1] + 0.1073969566 * c[2]),
+           s = cbrt(0.0883024619 * c[0] + 0.2817188376 * c[1] + 0.6299787005 * c[2]);
+    o[0] = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+    o[1] = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+    o[2] = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+    return 1;
+}
+
+double sx_color_distance(const char *a, const char *b)
+{
+    double x[3], y[3];
+    if (!oklab(a, x) || !oklab(b, y))
+        return 0;
+    return sqrt((x[0] - y[0]) * (x[0] - y[0]) + (x[1] - y[1]) * (x[1] - y[1]) + (x[2] - y[2]) * (x[2] - y[2]));
+}

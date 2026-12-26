@@ -25,7 +25,7 @@ Right-click any session checkbox or message and choose Order to send a direct or
 == Rooms
 
 - Main is always there. + next to the tabs makes a new room, 12 in all
-- New sessions start in Main, unticked. A session put into a room goes back there next time, by its name
+- New sessions start in Main, unticked. The room of a session is saved by name & restored when the session returns
 - Right-click a session's checkbox → Room: the session reads & writes only there
 - Personas answer in the room where you write @name, also in several rooms
 - Right-click a tab: Rename…, Close room
@@ -37,9 +37,9 @@ Right-click any session checkbox or message and choose Order to send a direct or
 
 == Mute & Pause
 
-- Mute: no notifications, neither for @ with your name nor for a pause. The lines come in as always. Kept until Unmute
+- Mute: no notifications for mentions & pauses, messages are still displayed. Active until Unmute
 - Pause: nothing is delivered to the sessions until Resume, or until you write
-- Wake only when called (slynxsys): a session gets its lines when you write, when a line has its @name, or with an order. The lines in between come along then
+- Wake only when called (slynxsys): lines are delivered to a session on a line of the user, a mention of its @name or an order. Lines held back until then are included
 
 == Personas & machines
 
@@ -47,7 +47,7 @@ Right-click any session checkbox or message and choose Order to send a direct or
 
 - @name addresses the persona on every machine that has one, @name@machine on that machine only. machine is the hostname, not an alias from ~/.ssh/config
 - Personas button: the personas of all linked machines. A click writes @name@machine
-- Right-click a persona's checkbox or message → Picture… starts a picture order
+- Right-click a persona's checkbox or message: Message… inserts @name@machine into the input line, Picture… a picture order
 - Machines link over SSH while AIchatSX is open on both. Each machine must list the other one: [slynxsys → AI → Machines > page:ai/machines], also behind the Machines button
 - Sessions of linked machines appear as name@machine. Ticking a session calls the agent on that machine, right-click sends an order
 
@@ -62,6 +62,15 @@ Right-click any session checkbox or message and choose Order to send a direct or
 - chat model & picture server on the same machine run one after the other: answer, then picture
 - the icon in a picture's corner saves the picture. Pictures not saved are gone when AIchatSX closes
 - aichatsx --picture FILE posts an image file
+
+== Avatars
+
+A round picture in front of each name, otherwise the first letter in the participant's colour.
+
+- sessions & user: ~/.config/slynx/faces/NAME.png, .jpg or .webp. NAME: name in the chat without @machine, case-insensitive. The user's login name is accepted as well; .png takes precedence
+- personas: picture from AIcoveSX, unless faces contains a file of that name
+- changed files are detected within 4 seconds & applied to existing messages
+- avatars are not transferred to linked machines
 
 == Settings
 

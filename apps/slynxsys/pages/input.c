@@ -9,6 +9,7 @@
 #include "../input.h"
 #include "../xkb.h"
 #include "../xkbdlg.h"
+#include "pointer.h"
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,6 +28,10 @@ static struct {
     SysForm *form;
     Input in;
     SxWidget *tabs, *delay, *rate, *mspeed, *tp_on, *tp_tap, *tp_nat, *tspeed;
+    SxWidget *ptr, *psize;
+    SxPointerTheme themes[64];
+    const char *theme_names[65];
+    int n_themes;
     SxWidget *numlock[3];               /* Num Lock at login: Default, On, Off (Input.numlock 0 1 2) */
     SxWidget *capslock[3];              /* Caps Lock at login: the same (Input.capslock) */
     /* the layouts: rows, one layout name each */
@@ -233,8 +238,26 @@ static Display *dpy(void)
 }
 
 /* the controls show P.in */
+static const int SIZES[] = { 0, 16, 24, 32, 40, 48, 64, 80, 96 };
+static const char *const SIZE_N[] = { N_("Default"), "16 px", "24 px", "32 px", "40 px", "48 px", "64 px", "80 px", "96 px" };
+#define N_SIZES ((int) (sizeof SIZES / sizeof SIZES[0]))
+
+static void show_pointer(void)
+{
+    int at = 0, sz = 0;
+    for (int k = 0; k < P.n_themes; k++)
+        if (!strcmp(P.themes[k].folder, P.in.pointer))
+            at = k + 1;
+    for (int k = 1; k < N_SIZES; k++)       /* a size of one's own in the file: the nearest below */
+        if (P.in.pointer_size >= SIZES[k])
+            sz = k;
+    sx_dropdown_set(P.ptr, at);
+    sx_dropdown_set(P.psize, sz);
+}
+
 static void show(void)
 {
+    show_pointer();
     split();
     show_rows();
     show_own();
@@ -294,6 +317,13 @@ static void on_change(SxWidget *w, void *data)
             if (w == P.capslock[k] && sx_check_get(w))
                 P.in.capslock = k;
         }
+    } else if (w == P.ptr || w == P.psize) {
+        int k = sx_dropdown_get(P.ptr);
+        if (w == P.ptr)
+            snprintf(P.in.pointer, sizeof P.in.pointer, "%s", k > 0 && k <= P.n_themes ? P.themes[k - 1].folder : "");
+        else
+            P.in.pointer_size = SIZES[sx_dropdown_get(P.psize)];
+        input_apply_pointer(dpy(), &P.in);
     } else if (w == P.delay || w == P.rate) {
         P.in.repeat_delay = sx_slider_get(P.delay);
         P.in.repeat_rate = sx_slider_get(P.rate);
@@ -561,6 +591,15 @@ static void build(SysForm *f)
     P.mspeed = sx_slider_new(win, -100, 100, 0, "");
     form_row(f, N_("Speed"), P.mspeed);
     form_text(f, N_("-100 slow, 0 default, 100 fast"));
+    P.n_themes = sx_pointer_themes(P.themes, 64);
+    P.theme_names[0] = N_("Default");
+    for (int k = 0; k < P.n_themes; k++)
+        P.theme_names[k + 1] = P.themes[k].name;
+    P.ptr = sx_dropdown_new(win, P.theme_names, P.n_themes + 1, 0);
+    form_row(f, N_("Pointer"), P.ptr);
+    P.psize = sx_dropdown_new(win, SIZE_N, N_SIZES, 0);
+    form_row(f, N_("Pointer size"), P.psize);
+    form_text(f, N_("Running programs follow when they are started again"));
 
     form_tab(f, TAB_TOUCHPAD);
     if (P.in.has_touchpad) {
@@ -577,7 +616,7 @@ static void build(SysForm *f)
     }
     form_tab(f, 0);
 
-    SxWidget *live[] = { P.delay, P.rate, P.mspeed, P.tp_on, P.tp_tap, P.tp_nat, P.tspeed, P.numlock[0], P.numlock[1],
+    SxWidget *live[] = { P.delay, P.rate, P.mspeed, P.ptr, P.psize, P.tp_on, P.tp_tap, P.tp_nat, P.tspeed, P.numlock[0], P.numlock[1],
                          P.numlock[2], P.capslock[0], P.capslock[1], P.capslock[2] };
     for (size_t i = 0; i < sizeof live / sizeof live[0]; i++)
         if (live[i])
@@ -590,8 +629,10 @@ static void load(SysForm *f)
     int reverting = form_dirty(f);
     input_read(dpy(), &P.in);
     input_load(&P.in);
-    if (reverting)
+    if (reverting) {
         input_apply(dpy(), &P.in);
+        input_apply_pointer(dpy(), &P.in);      /* also back to none */
+    }
     show();
     form_show_tab(f, TAB);
 }
@@ -600,6 +641,8 @@ static int apply(SysForm *f, char *msg, int len)
 {
     (void) f;
     int ok = input_save(&P.in);
+    if (ok)
+        sx_settings_tell(sys_app(), "input");   /* the window manager's pointers, GTK's */
     snprintf(msg, (size_t) len, "%s", ok ? _("Kept in ~/.config/slynx/input, and set again at every login.")
                                           : _("Couldn't write ~/.config/slynx/input."));
     return ok;
