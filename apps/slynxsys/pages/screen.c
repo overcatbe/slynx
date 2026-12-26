@@ -619,6 +619,7 @@ static void save(void)
 {
     char path[1100];
     sx_config_path("slynx/screen", path, sizeof path);
+    sx_mkdirs_for(path, 0755);
     FILE *f = fopen(path, "w");
     if (!f)
         return;

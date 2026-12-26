@@ -45,11 +45,18 @@ static void of(char *out, size_t n, long long used, long long total)
 }
 
 /* the processor's own temperature: k10temp's or zenpower's Tctl (AMD; zenpower, the out-of-tree
- * driver some Ryzen owners use instead: SCerovec, LQ), else its Tdie; coretemp's Package (Intel) */
+ * driver some Ryzen owners use instead: SCerovec, LQ), else its Tdie; coretemp's Package (Intel);
+ * an ARM chip's: the warmest of its core and package zones (bigcore0_thermal, cpu_thermal …) */
 static int cpu_temp(const HwSensor *s, int n)
 {
-    int tdie = -1;
+    static const char *const ZONES[] = { "cpu", "bigcore", "littlecore", "package" };
+    int tdie = -1, zone = -1;
     for (int i = 0; i < n; i++) {
+        size_t len = strlen(s[i].chip);
+        if (!s[i].fan && len > 8 && !strcmp(s[i].chip + len - 8, "_thermal"))
+            for (size_t k = 0; k < sizeof ZONES / sizeof ZONES[0]; k++)
+                if (!strncmp(s[i].chip, ZONES[k], strlen(ZONES[k])) && s[i].value > zone)
+                    zone = s[i].value;
         if (s[i].fan || (strcmp(s[i].chip, "k10temp") && strcmp(s[i].chip, "coretemp") && strcmp(s[i].chip, "zenpower")))
             continue;
         if (!strcmp(s[i].label, "Tctl") || !strncmp(s[i].label, "Package", 7) || !*s[i].label)
@@ -57,7 +64,7 @@ static int cpu_temp(const HwSensor *s, int n)
         if (!strcmp(s[i].label, "Tdie") && tdie < 0)
             tdie = s[i].value;
     }
-    return tdie;
+    return tdie >= 0 ? tdie : zone;
 }
 
 static void fill(void)

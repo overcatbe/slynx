@@ -9,9 +9,14 @@
  * - Right-click any session checkbox or message to send a direct order (`Order for <name@host>`),
  *   locally or across linked machines, optionally private (target only). When the target runs in
  *   slynxterm, the order goes straight into that terminal's input as if typed there.
- * - Installed AIcoveSX personas can be called with @name (and @name picture: ...).
+ * - Installed AIcoveSX personas can be called with @name (and @name picture: ...), on every machine that has
+ *   one of that name, or with @name@machine on that one only.
  * - Other machines from slynxsys → AI → Machines link automatically via ssh.
- * - No history on disk: closing the window purges the room. */
+ * - Rooms, one tab each: a session, a persona and a line belong to one of them, and a line never leaves it.
+ *   Only the user puts a session into a room. Between machines a room is its name; the first one is "" there
+ *   (and in the settings), and what's said in another one goes under keys 0.5.6 doesn't know ("said",
+ *   "room_picture", "room_paused"), or it would show it in its only room.
+ * - No history on disk: closing the window purges the rooms. */
 #define _GNU_SOURCE
 #include "chat.h"
 #include "hub.h"
@@ -20,6 +25,7 @@
 #include "personas.h"
 #include <X11/Xatom.h>
 #include <X11/keysym.h>
+#include <ctype.h>
 #include <errno.h>
 #include <limits.h>
 #include <signal.h>
@@ -34,10 +40,24 @@
 #define SHADES 10                   /* sx_tag_colour's; 0, the accent, is the user's */
 #define MAX_SESSIONS 16
 #define MAX_FAR 32
-#define PERSONAS_IN 8
+#define PERSONAS_IN 24
+#define MAX_FAR_PERSONAS 200
+#define MAX_ROOMS 12
+#define ROOM_NAME 40
 #define LOOK_MS 4000
 
 typedef struct {
+    int id;                         /* never used twice in a run: lines and sessions carry it */
+    char name[ROOM_NAME];           /* "" the first one */
+    SxWidget *view;
+    long long made;                 /* when it got its name: seconds since 1970, by the clock of who made it */
+    int paused, alone;
+    long long paused_at;            /* when paused or resumed last; 0: never */
+    long long said_at, cleared_at;  /* its newest line, the last Clear */
+} Room;
+
+typedef struct {
+    int room;
     int pid;                        /* waiting session's parent PID; 0: user or remote */
     char sid[80];                   /* sender session id ("" for user/remote/persona) */
     char name[96], at[8];           /* name@host, HH:MM */
@@ -48,6 +68,7 @@ typedef struct {
 } Line;
 
 typedef struct {
+    int room;
     int pid;                        /* waiting session's parent PID */
     int term_pid;                   /* ancestor slynxterm PID for direct order PTY delivery, or 0 */
     char id[80];                    /* session ID (--id, $AICHATSX_ID, terminal, or pid) */
@@ -59,6 +80,7 @@ typedef struct {
     int told;                       /* intro already sent */
     int auto_term;                  /* 1: auto-discovered slynxterm (name tracks window title) */
     int hidden;                     /* hidden from checkbox bar for this run */
+    int drop, order_drop;           /* lines_drop: how many of the seen ones went */
     int call_pending;               /* 1: delayed tick-to-call timer already scheduled */
     long long called_at;            /* sx_now_ms() when tick invited this terminal to join */
     SxWidget *tick;
@@ -66,9 +88,14 @@ typedef struct {
 
 typedef struct {
     char peer[64], pc[64], name[64];
-    int on;
+    int on, room;
     SxWidget *tick;
 } FarSession;
+
+typedef struct {
+    char peer[64], pc[64];
+    ChatPersona p;                  /* id: what follows the @ */
+} FarPersona;
 
 typedef struct {
     SxWindow *win;
@@ -80,24 +107,33 @@ typedef struct {
 static struct {
     SxApp *app;
     SxWindow *win;
-    SxWidget *state, *show_hid, *mute, *pause, *clear, *view, *grip, *input, *send;
+    SxWidget *tabs, *more, *machines, *personas, *state, *show_hid, *mute, *pause, *clear, *grip, *input, *send;
     int input_h, grip_from;
-    int paused, alone;
+    Room room[MAX_ROOMS];
+    int n_rooms, open, last_room;   /* open: its index; last_room: the last id given */
     Line *l;
     int n, cap;
     Session s[MAX_SESSIONS];
     int ns;
     FarSession far[MAX_FAR];
     int n_far;
+    FarPersona far_p[MAX_FAR_PERSONAS];
+    int n_far_p;
+    ChatPersona mine[MOST_PERSONAS];    /* this machine's, as the others know them */
+    int n_mine;
     char self[PATH_MAX];
     char user[64];
     struct InRoom {
         ChatPersona p;
+        int room;
         SxWidget *tick;
     } in[PERSONAS_IN];
     int n_in;
-    ChatPersona called[PERSONAS_IN];
-    int n_called;
+    struct Called {
+        ChatPersona p;
+        int room, by_user, painted;     /* painted: the line that called it was a picture order */
+    } called[PERSONAS_IN];
+    int n_called, asking, asked_by_user, asked_painted;     /* asking: the room of the persona that's answering */
     OrderDlg ord;
     int left_terms[MAX_SESSIONS];   /* slynxterm PIDs that ran --leave (don't re-add automatically) */
     int n_left;
@@ -130,29 +166,90 @@ static int hidden_count(void)
 {
     int h = 0;
     for (int i = 0; i < C.ns; i++)
-        h += C.s[i].hidden != 0;
+        h += C.s[i].hidden && C.s[i].room == C.room[C.open].id;
     return h;
+}
+
+/* ---- rooms ---- */
+static Room *room_by_id(int id)
+{
+    for (int i = 0; i < C.n_rooms; i++)
+        if (C.room[i].id == id)
+            return &C.room[i];
+    return NULL;
+}
+
+static Room *room_by_name(const char *name)
+{
+    for (int i = 0; i < C.n_rooms; i++)
+        if (!strcasecmp(C.room[i].name, name))
+            return &C.room[i];
+    return NULL;
+}
+
+static const char *room_label(const Room *r)
+{
+    return *r->name ? r->name : "Main";
+}
+
+static int room_paused(int id)
+{
+    const Room *r = room_by_id(id);
+    return !r || r->paused;
+}
+
+static void pause_put(Room *r, int on)
+{
+    if (r->paused != on)
+        r->paused_at = time(NULL);
+    r->paused = on;
+    if (!on)
+        r->alone = 0;
+}
+
+static void room_note(int id, const char *text)
+{
+    Room *r = room_by_id(id);
+    if (!r)
+        return;
+    chat_add(r->view, CHAT_INFO, text);
+    chat_to_end(r->view);
+}
+
+/* something new in a room that isn't open: the mark on its tab */
+static void room_news(const Room *r)
+{
+    int i = (int) (r - C.room);
+    if (i != C.open && C.tabs)
+        sx_tabs_mark(C.tabs, i, 1);
 }
 
 static void state_show(void)
 {
     char t[240], up[120];
-    int lim = pause_limit();
-    if (C.paused && C.alone >= lim)
-        snprintf(t, sizeof t, _("Paused after %d lines"), C.alone);
-    else if (C.paused)
-        snprintf(t, sizeof t, "%s", _("Paused"));
-    else if (!C.ns)
-        snprintf(t, sizeof t, "%s", _("No sessions"));
-    else {
-        int in = 0;
-        for (int i = 0; i < C.ns; i++)
-            in += !C.s[i].hidden && sx_check_get(C.s[i].tick) != 0;
-        snprintf(t, sizeof t, in == 1 && C.ns == 1 ? _("%d of %d session in") : _("%d of %d sessions in"), in, C.ns);
+    int lim = pause_limit(), in = 0, all = 0;
+    const Room *r = &C.room[C.open];
+    for (int i = 0; i < C.ns; i++) {
+        int here = C.s[i].room == r->id;
+        all += here;
+        in += here && !C.s[i].hidden && sx_check_get(C.s[i].tick) != 0;
+        sx_widget_show(C.s[i].tick, here && !C.s[i].hidden);
     }
+    for (int i = 0; i < C.n_far; i++)
+        sx_widget_show(C.far[i].tick, C.far[i].room == r->id);
+    for (int i = 0; i < C.n_in; i++)
+        sx_widget_show(C.in[i].tick, C.in[i].room == r->id);
+    if (r->paused && r->alone >= lim)
+        snprintf(t, sizeof t, "Paused after %d lines", r->alone);
+    else if (r->paused)
+        snprintf(t, sizeof t, "%s", "Paused");
+    else if (!all)
+        snprintf(t, sizeof t, "%s", "No sessions");
+    else
+        snprintf(t, sizeof t, in == 1 && all == 1 ? "%d of %d session in" : "%d of %d sessions in", in, all);
     if (muted()) {
         size_t k = strlen(t);
-        snprintf(t + k, sizeof t - k, "  ·  %s", _("Muted"));
+        snprintf(t + k, sizeof t - k, "  ·  %s", "Muted");
     }
     if (link_up(up, sizeof up)) {
         size_t k = strlen(t);
@@ -160,10 +257,10 @@ static void state_show(void)
             snprintf(t + k, sizeof t - k, "  ·  %s", up);
     }
     sx_label_set(C.state, t);
-    sx_button_set_text(C.mute, muted() ? _("Unmute") : _("Mute"));
+    sx_button_set_text(C.mute, muted() ? "Unmute" : "Mute");
     sx_button_set_kind(C.mute, muted() ? SX_BUTTON_ACCENT : SX_BUTTON_NORMAL);
-    sx_button_set_text(C.pause, C.paused ? _("Resume") : _("Pause"));
-    sx_button_set_kind(C.pause, C.paused ? SX_BUTTON_ACCENT : SX_BUTTON_NORMAL);
+    sx_button_set_text(C.pause, r->paused ? "Resume" : "Pause");
+    sx_button_set_kind(C.pause, r->paused ? SX_BUTTON_ACCENT : SX_BUTTON_NORMAL);
     sx_widget_show(C.show_hid, hidden_count() > 0);
     sx_window_relayout(C.win);
 }
@@ -193,12 +290,38 @@ static int same_sender(const Line *l, const Session *s)
     return *l->sid && !strcmp(l->sid, s->id);
 }
 
+/* @name or @name@here, not @names and not @name@otherpc */
+static int calls(const char *text, const char *name)
+{
+    size_t k = strlen(name), h = strlen(link_here());
+    for (const char *s = text; (s = strchr(s, '@')); s++) {
+        if ((s > text && isalnum((unsigned char) s[-1])) || strncasecmp(s + 1, name, k))
+            continue;
+        const char *e = s + 1 + k;
+        if (*e == '@' && isalnum((unsigned char) e[1])) {
+            if (strncasecmp(e + 1, link_here(), h))
+                continue;
+            e += 1 + h;
+        }
+        if (!isalnum((unsigned char) *e) && *e != '_' && (*e != '-' || !isalnum((unsigned char) e[1])))
+            return 1;
+    }
+    return 0;
+}
+
+static int by_user(const Line *l)
+{
+    size_t k = strlen(C.user);
+    return !*l->sid && !strncasecmp(l->name, C.user, k) && l->name[k] == '@';
+}
+
 static void deliver(void)
 {
-    if (C.paused)
-        return;
+    int calm = sx_setting_bool("aichat", "wake-on-call", 0);
     for (int i = 0; i < C.ns; i++) {
         Session *s = &C.s[i];
+        if (room_paused(s->room))
+            continue;
         if (s->hidden || !sx_check_get(s->tick)) {
             s->seen = C.n;
             s->order_seen = C.n;
@@ -220,7 +343,7 @@ static void deliver(void)
             continue;                   /* busy; will get missed room lines when --wait reconnects */
         char *out = NULL;
         size_t n = 0;
-        int any = 0;
+        int any = 0, wake = !calm;
         FILE *f = open_memstream(&out, &n);
         if (!f)
             return;
@@ -232,10 +355,11 @@ static void deliver(void)
             int for_me = l->is_order && *l->target && !strcasecmp(l->target, me);
             if (for_me && l->term_sent)
                 continue;               /* already typed directly into slynxterm */
-            if (l->is_private && !for_me)
+            if (!for_me && (l->is_private || l->room != s->room))
                 continue;
             fputc('\n', f);
             line_put(f, l);
+            wake |= for_me || by_user(l) || calls(l->text, s->name);
             if (for_me) {
                 fprintf(f, "\n=== DIRECT ORDER FROM %s ===\n"
                            "Target: %s\n"
@@ -245,33 +369,40 @@ static void deliver(void)
             }
             any = 1;
         }
+        const Room *in = room_by_id(s->room);
+        if (!s->told && in && *in->name)
+            fprintf(f, "\n(You are in the room \"%s\": you read and write only there.)\n", in->name);
         if (!s->told)
             fprintf(f, "\n(AIchatSX is %s's shared room; you are \"%s\". Answer only when relevant: %s --say \"text\". "
                        "Post an image file: %s --picture FILE, or write \"picture: ...\" to paint if a picture server runs. "
                        "Full room: %s --read. Unsure: mention @%s. Direct orders from %s go to your terminal. "
-                       "Installed AIcoveSX personas answer @name.)\n",
+                       "Installed AIcoveSX personas answer @name, @name@machine only that machine's.)\n",
                     C.user, me, C.self, C.self, C.self, C.user, C.user);
+        if (!s->told && calm)
+            fprintf(f, "(Agents are woken only by @name and by %s's lines; the lines in between come along then.)\n", C.user);
         fclose(f);
         if (!any)
             s->seen = C.n;
+        else if (!wake)
+            ;                           /* kept for the next line that calls it */
         else if (session_send(s, out))
             s->seen = C.n, s->told = 1;
         free(out);
     }
 }
 
-static void pause_tell(const char *but_id)
+static void pause_tell(int room, const char *but_id)
 {
     for (int i = 0; i < C.ns; i++) {
         Session *s = &C.s[i];
         int skip = but_id && *but_id && !strcmp(s->id, but_id);
-        if (!skip && s->told && !s->hidden && sx_check_get(s->tick))
+        if (!skip && s->room == room && s->told && !s->hidden && sx_check_get(s->tick))
             session_send(s, "AIchatSX:\n\nPaused. Nothing is delivered until the user writes or resumes. "
                             "Do not send more lines.\n");
     }
 }
 
-static void line_add(int pid, const char *sid, const char *name, const char *pc, int shade,
+static void line_add(Room *r, int pid, const char *sid, const char *name, const char *pc, int shade,
                      const char *target, int is_order, int is_private, const char *text)
 {
     if (C.n == C.cap) {
@@ -284,6 +415,8 @@ static void line_add(int pid, const char *sid, const char *name, const char *pc,
     Line *l = &C.l[C.n];
     memset(l, 0, sizeof *l);
     time_t now = time(NULL);
+    l->room = r->id;
+    r->said_at = now;
     l->pid = pid;
     if (sid)
         snprintf(l->sid, sizeof l->sid, "%s", sid);
@@ -301,7 +434,8 @@ static void line_add(int pid, const char *sid, const char *name, const char *pc,
         snprintf(head, sizeof head, "%s → %s%s  %s", l->name, l->target, is_private ? " (private)" : "", l->at);
     else
         snprintf(head, sizeof head, "%s  %s", l->name, l->at);
-    l->msg = chat_add_from(C.view, head, shade, text);
+    l->msg = chat_add_from(r->view, head, shade, text);
+    room_news(r);
 }
 
 /* ---- sessions ---- */
@@ -470,6 +604,16 @@ static int far_shade(const char *name, const char *pc)
     return shade;
 }
 
+static void room_into(SxJson *j, const Room *r)
+{
+    char t[24];
+    if (!*r->name)
+        return;
+    snprintf(t, sizeof t, "%lld", r->made);
+    sx_json_set(j, "room", sx_json_new_string(r->name));
+    sx_json_set(j, "room_made", sx_json_new_string(t));
+}
+
 static void roster_send(void)
 {
     SxJson *j = sx_json_new_object(), *arr = sx_json_new_array();
@@ -480,9 +624,20 @@ static void roster_send(void)
         SxJson *one = sx_json_new_object();
         sx_json_set(one, "name", sx_json_new_string(C.s[i].name));
         sx_json_set(one, "on", sx_json_new_bool(sx_check_get(C.s[i].tick) != 0));
+        const Room *r = room_by_id(C.s[i].room);
+        if (r)
+            room_into(one, r);
         sx_json_push(arr, one);
     }
     sx_json_set(j, "sessions", arr);
+    arr = sx_json_new_array();
+    for (int i = 0; i < C.n_mine; i++) {
+        SxJson *one = sx_json_new_object();
+        sx_json_set(one, "id", sx_json_new_string(C.mine[i].id));
+        sx_json_set(one, "name", sx_json_new_string(C.mine[i].name));
+        sx_json_push(arr, one);
+    }
+    sx_json_set(j, "personas", arr);
     link_send(j);
 }
 
@@ -511,9 +666,8 @@ static void call_after(SxApp *app, void *data)
         return;
     if (!hub_term_has_agent(s->term_pid)) {
         char m[160];
-        snprintf(m, sizeof m, "%s: %s", s->name, _("No agent is running in this terminal."));
-        chat_add(C.view, CHAT_INFO, m);
-        chat_to_end(C.view);
+        snprintf(m, sizeof m, "%s: %s", s->name, "No agent is running in this terminal.");
+        room_note(s->room, m);
         return;
     }
     char call[256];
@@ -557,6 +711,518 @@ static void ticked(SxWidget *w, void *d)
     roster_send();
 }
 
+/* ---- rooms: made, renamed, closed, a session put into one ---- */
+static int OWN_SAVES;                   /* our own saves, not yet heard of again (on_settings) */
+static void own_save(void)
+{
+    OWN_SAVES += sx_settings_save(C.app, "aichat") != 0;
+}
+
+static void head_clicked(SxWidget *w, int i, void *d);
+static void msg_context(SxWidget *w, int i, SxMenu *m, void *d);
+static void picture_save(SxWidget *w, const char *file, void *d);
+static void tabs_fill(void);
+static void name_clean(const char *in, char *out, size_t n);
+
+/* a room's name: as a session's, without "|" (between the names in the settings); 0: none is left, or it's
+ * the first one's */
+static int room_name(const char *in, char *out, size_t n)
+{
+    name_clean(in, out, n);
+    for (char *p = out; *p; p++)
+        if (*p == '|')
+            *p = ' ';
+    sx_trim(out);
+    size_t k = strlen(out), at = k;     /* cut in the middle of a letter: that letter away */
+    while (at && ((unsigned char) out[at - 1] & 0xc0) == 0x80)
+        at--;
+    if (at && (unsigned char) out[at - 1] >= 0xc0) {
+        unsigned char c = (unsigned char) out[at - 1];
+        if (k - at + 1 < (size_t) (c >= 0xf0 ? 4 : c >= 0xe0 ? 3 : 2))
+            out[at - 1] = 0;
+    }
+    return *out != 0;
+}
+
+/* closed and renamed rooms: a machine that missed it still has the old one, and must not bring it back */
+#define MAX_GONE 24
+static struct Gone {
+    char name[ROOM_NAME], to[ROOM_NAME];    /* to: its new name, "" closed */
+    long long at;
+} GONE[MAX_GONE];
+static int N_GONE;
+
+static struct Gone *gone_find(const char *name)
+{
+    for (int i = 0; i < N_GONE; i++)
+        if (!strcasecmp(GONE[i].name, name))
+            return &GONE[i];
+    return NULL;
+}
+
+static void gone_drop(const char *name)
+{
+    struct Gone *g = gone_find(name);
+    if (g)
+        memmove(g, g + 1, sizeof *g * (size_t) (--N_GONE - (g - GONE)));
+}
+
+static void gone_add(const char *name, const char *to, long long at)
+{
+    char was[ROOM_NAME];
+    snprintf(was, sizeof was, "%s", name);  /* (name may lie in GONE) */
+    gone_drop(was);
+    if (N_GONE == MAX_GONE)
+        memmove(GONE, GONE + 1, sizeof *GONE * (size_t) --N_GONE);
+    struct Gone *g = &GONE[N_GONE++];
+    snprintf(g->name, sizeof g->name, "%s", was);
+    snprintf(g->to, sizeof g->to, "%s", to);
+    g->at = at;
+}
+
+/* now, but after that name went, also when the clocks differ */
+static long long now_after(const char *name)
+{
+    const struct Gone *g = gone_find(name);
+    long long now = time(NULL);
+    return g && g->at >= now ? g->at + 1 : now;
+}
+
+/* the views of closed rooms, empty, for the next ones: a message's menu may be open and still hold one */
+static SxWidget *SPARE[MAX_ROOMS];
+static int N_SPARE;
+
+static Room *room_add(const char *name, long long made)
+{
+    if (C.n_rooms == MAX_ROOMS)
+        return NULL;
+    Room *r = &C.room[C.n_rooms++];
+    memset(r, 0, sizeof *r);
+    r->id = ++C.last_room;
+    snprintf(r->name, sizeof r->name, "%s", name);
+    r->made = made;
+    gone_drop(name);
+    r->view = N_SPARE ? SPARE[--N_SPARE] : chat_new(C.win, "No messages");
+    chat_on_head(r->view, head_clicked, NULL);
+    chat_on_context(r->view, msg_context, NULL);
+    chat_on_picture(r->view, picture_save, NULL);
+    chat_picture_icon(r->view, "document-save");
+    sx_widget_show(r->view, C.n_rooms - 1 == C.open);
+    return r;
+}
+
+static void rooms_save(void)
+{
+    char all[MAX_ROOMS * (ROOM_NAME + 24)] = "", gone[MAX_GONE * (2 * ROOM_NAME + 24)] = "";
+    size_t k = 0;
+    for (int i = 1; i < C.n_rooms; i++)
+        k += (size_t) snprintf(all + k, sizeof all - k, "%s%s|%lld", i > 1 ? "|" : "", C.room[i].name, C.room[i].made);
+    k = 0;
+    for (int i = 0; i < N_GONE; i++)
+        k += (size_t) snprintf(gone + k, sizeof gone - k, "%s%s|%s|%lld", i ? "|" : "", GONE[i].name, GONE[i].to, GONE[i].at);
+    if (*gone)
+        sx_setting_put("aichat", "rooms-gone", gone);
+    else
+        sx_setting_remove("aichat", "rooms-gone");
+    if (*all)
+        sx_setting_put("aichat", "rooms", all);
+    else
+        sx_setting_remove("aichat", "rooms");
+    own_save();
+}
+
+static void rooms_load(void)
+{
+    const char *v = sx_setting_get("aichat", "rooms");
+    char *all = strdup(v ? v : ""), *rest = all, name[ROOM_NAME];
+    for (char *one, *made; all && (one = strsep(&rest, "|")) && (made = strsep(&rest, "|"));)
+        if (room_name(one, name, sizeof name) && !room_by_name(name))
+            room_add(name, atoll(made));
+    free(all);
+    v = sx_setting_get("aichat", "rooms-gone");
+    rest = all = strdup(v ? v : "");
+    for (char *one, *to, *at; all && (one = strsep(&rest, "|")) && (to = strsep(&rest, "|")) && (at = strsep(&rest, "|"));)
+        if (room_name(one, name, sizeof name) && !room_by_name(name)) {
+            char new[ROOM_NAME];
+            room_name(to, new, sizeof new);
+            gone_add(name, new, atoll(at));
+        }
+    free(all);
+}
+
+static void room_tell(const char *what, const char *name, const char *to, long long at)
+{
+    char t[24];
+    snprintf(t, sizeof t, "%lld", at);
+    SxJson *j = sx_json_new_object();
+    sx_json_set(j, "pc", sx_json_new_string(link_here()));
+    sx_json_set(j, what, sx_json_new_string(name));
+    sx_json_set(j, "at", sx_json_new_string(t));
+    if (to)
+        sx_json_set(j, "to", sx_json_new_string(to));
+    link_send(j);
+}
+
+/* another machine's room: ours of that name, made when there's none; NULL: no name, or too many */
+static Room *room_far(const SxJson *j)
+{
+    const char *raw = sx_json_str(sx_json_get(j, "room")), *m = sx_json_str(sx_json_get(j, "room_made"));
+    long long made = m ? atoll(m) : 0;
+    char name[ROOM_NAME];
+    if (!raw || !*raw)
+        return &C.room[0];
+    if (!room_name(raw, name, sizeof name))
+        return NULL;
+    Room *r;
+    for (int hop = 0; !(r = room_by_name(name)) && hop < 8; hop++) {
+        const struct Gone *g = gone_find(name);
+        if (!g || made > g->at)
+            break;                      /* never heard of it, or made again since */
+        room_tell(*g->to ? "room_rename" : "room_close", g->name, *g->to ? g->to : NULL, g->at);
+        if (!*g->to)
+            return NULL;
+        made = g->at;
+        snprintf(name, sizeof name, "%s", g->to);
+    }
+    if (!r && (r = room_add(name, made))) {
+        tabs_fill();
+        rooms_save();
+    } else if (r && made > r->made) {
+        r->made = made;
+        rooms_save();
+    }
+    return r;
+}
+
+/* which room a session was put into, by its name: "Ann|work|Bob|games". out "": the first one, or unknown */
+static void put_get(const char *who, char *out, size_t n)
+{
+    const char *v = sx_setting_get("aichat", "session-rooms");
+    char *all = strdup(v ? v : ""), *rest = all, *name, *room;
+    *out = 0;
+    while (all && (name = strsep(&rest, "|")) && (room = strsep(&rest, "|")))
+        if (!strcmp(name, who))
+            snprintf(out, n, "%s", room);
+    free(all);
+}
+
+/* who NULL: only the names of rooms that are gone or renamed (from → to, to "" gone) */
+static void put_set(const char *who, const char *to, const char *from)
+{
+    const char *v = sx_setting_get("aichat", "session-rooms");
+    char *all = strdup(v ? v : ""), *rest = all, *name, *room, *out = NULL;
+    size_t n = 0;
+    FILE *f = all ? open_memstream(&out, &n) : NULL;
+    if (!f) {
+        free(all);
+        return;
+    }
+    int k = 0;
+    if (who && *to && !strchr(who, '|'))
+        k = fprintf(f, "%s|%s", who, to) > 0;
+    while ((name = strsep(&rest, "|")) && (room = strsep(&rest, "|"))) {
+        if (who ? !strcmp(name, who) : !strcasecmp(room, from) && !*to)
+            continue;
+        if (k++ >= 40)                  /* the ones put somewhere last */
+            break;
+        fprintf(f, "%s%s|%s", k > 1 ? "|" : "", name, !who && !strcasecmp(room, from) ? to : room);
+    }
+    fclose(f);
+    if (out && *out)
+        sx_setting_put("aichat", "session-rooms", out);
+    else
+        sx_setting_remove("aichat", "session-rooms");
+    free(out);
+    free(all);
+}
+
+static void room_show(int i)
+{
+    C.open = i;
+    for (int k = 0; k < C.n_rooms; k++)
+        sx_widget_show(C.room[k].view, k == i);
+    sx_tabs_set(C.tabs, i);
+    sx_tabs_mark(C.tabs, i, 0);
+    state_show();
+    sx_window_focus(C.win, C.input);
+}
+
+/* a session of this machine into a room: from now on it reads that one, and nothing of what waited for it */
+static void session_put(Session *s, Room *r, int keep)
+{
+    if (s->room == r->id)
+        return;
+    s->room = r->id;
+    s->seen = s->order_seen = C.n;
+    s->told = 0;
+    if (keep && !s->auto_term) {
+        put_set(s->name, r->name, NULL);
+        own_save();
+    }
+    state_show();
+    roster_send();
+}
+
+static int ASK_ROOM;                    /* the room a question is about; 0: a new one */
+
+/* a room's picture files: gone with its messages (before chat_clear, the view has their names) */
+static void pictures_drop(SxWidget *view)
+{
+    for (int i = 0; i < chat_count(view); i++)
+        if (chat_who(view, i) == CHAT_PICTURE)
+            unlink(chat_text(view, i));
+}
+
+static void lines_drop(int room)
+{
+    int to = 0;
+    for (int i = 0; i < C.n; i++) {
+        if (C.l[i].room != room) {
+            C.l[to++] = C.l[i];
+            continue;
+        }
+        free(C.l[i].text);
+        for (int k = 0; k < C.ns; k++) {        /* i counts from the old start: to + what's dropped so far */
+            C.s[k].drop += i < C.s[k].seen;
+            C.s[k].order_drop += i < C.s[k].order_seen;
+        }
+    }
+    C.n = to;
+    for (int k = 0; k < C.ns; k++) {
+        C.s[k].seen -= C.s[k].drop;
+        C.s[k].order_seen -= C.s[k].order_drop;
+        C.s[k].drop = C.s[k].order_drop = 0;
+    }
+}
+
+/* its sessions go to the first room, unticked: nobody hears a room the user didn't put them into.
+ * into: the room it became, when that is there already; they stay ticked */
+static void room_close(int i, long long at, Room *into)
+{
+    if (i < 1 || i >= C.n_rooms)
+        return;
+    int id = C.room[i].id;
+    char name[ROOM_NAME], new[ROOM_NAME];
+    snprintf(name, sizeof name, "%s", C.room[i].name);
+    snprintf(new, sizeof new, "%s", into ? into->name : "");
+    int to = into ? into->id : C.room[0].id;
+    lines_drop(id);
+    for (int k = 0; k < C.ns; k++)
+        if (C.s[k].room == id) {
+            C.s[k].room = to;
+            C.s[k].seen = C.s[k].order_seen = C.n;
+            C.s[k].told = 0;
+            if (!into)
+                sx_check_set(C.s[k].tick, 0);
+        }
+    for (int k = 0; k < C.n_far; k++)
+        if (C.far[k].room == id)
+            C.far[k].room = to;
+    for (int k = C.n_in - 1; k >= 0; k--)
+        if (C.in[k].room == id) {
+            sx_widget_destroy(C.in[k].tick);
+            memmove(&C.in[k], &C.in[k + 1], sizeof C.in[0] * (size_t) (--C.n_in - k));
+        }
+    for (int k = C.n_called - 1; k >= 0; k--)
+        if (C.called[k].room == id)
+            memmove(&C.called[k], &C.called[k + 1], sizeof C.called[0] * (size_t) (--C.n_called - k));
+    pictures_drop(C.room[i].view);
+    chat_clear(C.room[i].view);
+    sx_widget_show(C.room[i].view, 0);
+    SPARE[N_SPARE++] = C.room[i].view;
+    memmove(&C.room[i], &C.room[i + 1], sizeof C.room[0] * (size_t) (--C.n_rooms - i));
+    if (C.open >= i)
+        C.open--;
+    gone_add(name, new, at);
+    put_set(NULL, new, name);
+    rooms_save();
+    tabs_fill();
+    room_show(C.open);
+    roster_send();
+}
+
+/* its messages gone. A new id: what is still on its way to the old one, an answer or a picture, finds no room */
+static void room_clear(Room *r)
+{
+    int old = r->id, id = ++C.last_room;
+    pictures_drop(r->view);
+    chat_clear(r->view);
+    lines_drop(old);
+    for (int k = 0; k < C.ns; k++)
+        if (C.s[k].room == old)
+            C.s[k].room = id;
+    for (int k = 0; k < C.n_far; k++)
+        if (C.far[k].room == old)
+            C.far[k].room = id;
+    for (int k = 0; k < C.n_in; k++)
+        if (C.in[k].room == old)
+            C.in[k].room = id;
+    for (int k = C.n_called - 1; k >= 0; k--)
+        if (C.called[k].room == old)
+            memmove(&C.called[k], &C.called[k + 1], sizeof C.called[0] * (size_t) (--C.n_called - k));
+    if (ASK_ROOM == old)
+        ASK_ROOM = id;
+    r->id = id;
+    r->alone = 0;
+    r->cleared_at = time(NULL);
+}
+
+static void room_rename(Room *r, const char *name, long long at)
+{
+    put_set(NULL, name, r->name);
+    gone_add(r->name, name, at);
+    gone_drop(name);
+    r->made = at;
+    snprintf(r->name, sizeof r->name, "%s", name);
+    rooms_save();
+    tabs_fill();
+    state_show();
+}
+
+static char ASK_WHO[96];                /* … for this session (name@host), "" none */
+static int ASK_LOCAL;
+static void put_there(const char *who, int local, Room *r);
+
+static void room_named(int button, const char *text, void *d)
+{
+    (void) d;
+    char name[ROOM_NAME], old[ROOM_NAME];
+    if (button != 1 || !room_name(text, name, sizeof name) || !strcasecmp(name, "Main"))
+        return;
+    Room *r = room_by_name(name), *was = ASK_ROOM ? room_by_id(ASK_ROOM) : NULL;
+    if (ASK_ROOM) {
+        if (!was || (r && r != was) || !strcmp(was->name, name))
+            return;
+        snprintf(old, sizeof old, "%s", was->name);
+        long long at = now_after(name);
+        room_rename(was, name, at);
+        room_tell("room_rename", old, name, at);
+        return;
+    }
+    if (!r && (r = room_add(name, now_after(name)))) {
+        tabs_fill();
+        rooms_save();
+    }
+    if (!r)
+        return;
+    if (*ASK_WHO)
+        put_there(ASK_WHO, ASK_LOCAL, r);
+    else
+        room_show((int) (r - C.room));
+}
+
+static void room_ask(int id, const char *who, int local)
+{
+    const char *buttons[] = { "Cancel", id ? "Rename" : "Create" };
+    const Room *r = id ? room_by_id(id) : NULL;
+    ASK_ROOM = id;
+    ASK_LOCAL = local;
+    snprintf(ASK_WHO, sizeof ASK_WHO, "%s", who);
+    sx_ask_text(C.app, C.win, id ? "Rename room" : "New room", "Name:", r ? r->name : "", -1, buttons, 2,
+                room_named, NULL);
+}
+
+static void machines_clicked(SxWidget *w, void *d)
+{
+    (void) w, (void) d;
+    char *const argv[] = { "slynxsys", "--page", "ai/machines", NULL };
+    sx_spawn(argv, NULL);
+}
+
+static void more_clicked(SxWidget *w, void *d)
+{
+    (void) w, (void) d;
+    room_ask(0, "", 1);
+}
+
+static void close_answer(int button, void *d)
+{
+    (void) d;
+    Room *r = room_by_id(ASK_ROOM);
+    if (button != 1 || !r || r == C.room)
+        return;
+    char name[ROOM_NAME];
+    snprintf(name, sizeof name, "%s", r->name);
+    long long at = time(NULL);
+    if (at < r->made)
+        at = r->made;                   /* made by a clock ahead of ours */
+    room_close((int) (r - C.room), at, NULL);
+    room_tell("room_close", name, NULL, at);
+}
+
+static void tab_close(SxWidget *w, int i, void *d)
+{
+    (void) w, (void) d;
+    if (i < 1 || i >= C.n_rooms)
+        return;
+    const char *buttons[] = { "Cancel", "Close room" };
+    char q[200];
+    ASK_ROOM = C.room[i].id;
+    snprintf(q, sizeof q, "Close %s on all linked machines? Its messages are deleted.", C.room[i].name);
+    sx_ask(C.app, C.win, "Close room", q, buttons, 2, close_answer, NULL);
+}
+
+static void menu_free_cb(SxMenu *m, void *d);
+
+static void tab_rename_cb(SxMenu *m, int item, void *d)
+{
+    (void) m, (void) item;
+    room_ask((int) (intptr_t) d, "", 1);
+}
+
+static void tab_close_cb(SxMenu *m, int item, void *d)
+{
+    (void) m, (void) item;
+    Room *r = room_by_id((int) (intptr_t) d);
+    if (r)
+        tab_close(NULL, (int) (r - C.room), NULL);
+}
+
+static void tab_menu(SxWidget *w, int i, void *d)
+{
+    (void) w, (void) d;
+    if (i < 1 || i >= C.n_rooms)
+        return;
+    void *id = (void *) (intptr_t) C.room[i].id;
+    SxMenu *m = sx_menu_new(C.app);
+    sx_menu_add(m, "Rename…", tab_rename_cb, id);
+    sx_menu_add(m, "Close room", tab_close_cb, id);
+    sx_menu_on_done(m, menu_free_cb, NULL);
+    sx_menu_popup_at_pointer(m, 1);
+}
+
+static void tab_chosen(SxWidget *w, void *d)
+{
+    (void) d;
+    room_show(sx_tabs_get(w));
+}
+
+static void tabs_fill(void)
+{
+    const char *names[MAX_ROOMS];
+    int marks[MAX_ROOMS] = { 0 };
+    static int had[MAX_ROOMS], n_had;
+    for (int i = 0; i < C.n_rooms; i++) {
+        names[i] = room_label(&C.room[i]);
+        for (int k = 0; C.tabs && k < n_had; k++)
+            if (had[k] == C.room[i].id)
+                marks[i] = sx_tabs_marked(C.tabs, k);
+    }
+    if (C.tabs)
+        sx_widget_destroy(C.tabs);
+    C.tabs = sx_tabs_new(C.win, names, C.n_rooms, C.open);
+    sx_widget_on_change(C.tabs, tab_chosen, NULL);
+    sx_tabs_closable(C.tabs, tab_close, NULL);
+    sx_tabs_keep(C.tabs, 0);
+    sx_tabs_on_menu(C.tabs, tab_menu, NULL);
+    for (int i = 0; i < C.n_rooms; i++) {
+        sx_tabs_mark(C.tabs, i, marks[i] && i != C.open);
+        had[i] = C.room[i].id;
+    }
+    n_had = C.n_rooms;
+    sx_window_relayout(C.win);
+}
+
 static void menu_free_cb(SxMenu *m, void *d);
 static char MENU_TARGET[96];
 static int MENU_LOCAL;
@@ -580,6 +1246,62 @@ static void far_ticked(SxWidget *w, void *d)
     }
 }
 
+static FarSession *far_by_full(const char *who)
+{
+    char fn[140];
+    for (int i = 0; i < C.n_far; i++) {
+        snprintf(fn, sizeof fn, "%.50s@%.40s", C.far[i].name, C.far[i].pc);
+        if (!strcasecmp(fn, who))
+            return &C.far[i];
+    }
+    return NULL;
+}
+
+/* a session into a room; one of another machine: that machine does it, and its list says so */
+static void put_there(const char *who, int local, Room *r)
+{
+    if (local) {
+        Session *s = session_by_full(who);
+        if (s)
+            session_put(s, r, 1);
+        return;
+    }
+    const FarSession *f = far_by_full(who);
+    if (!f)
+        return;
+    SxJson *j = sx_json_new_object();
+    sx_json_set(j, "pc", sx_json_new_string(link_here()));
+    sx_json_set(j, "target_pc", sx_json_new_string(f->pc));
+    sx_json_set(j, "room_session", sx_json_new_string(f->name));
+    room_into(j, r);
+    link_send(j);
+}
+
+static void menu_room_cb(SxMenu *m, int item, void *d)
+{
+    (void) m, (void) item;
+    Room *r = room_by_id((int) (intptr_t) d);
+    if (r)
+        put_there(MENU_TARGET, MENU_LOCAL, r);
+}
+
+static void menu_new_room_cb(SxMenu *m, int item, void *d)
+{
+    (void) m, (void) item, (void) d;
+    room_ask(0, MENU_TARGET, MENU_LOCAL);
+}
+
+static void room_menu(SxMenu *m, int now)
+{
+    SxMenu *sub = sx_menu_new(C.app);
+    for (int i = 0; i < C.n_rooms; i++)
+        sx_menu_add_check(sub, room_label(&C.room[i]), C.room[i].id == now, menu_room_cb,
+                          (void *) (intptr_t) C.room[i].id);
+    sx_menu_add_separator(sub);
+    sx_menu_add(sub, "New room…", menu_new_room_cb, NULL);
+    sx_menu_add_sub(m, "Room", sub);
+}
+
 static void far_menu(SxWidget *w, void *d)
 {
     (void) d;
@@ -593,17 +1315,49 @@ static void far_menu(SxWidget *w, void *d)
     MENU_LOCAL = 0;
     SxMenu *m = sx_menu_new(C.app);
     char label[128];
-    snprintf(label, sizeof label, _("Order %s…"), MENU_TARGET);
+    snprintf(label, sizeof label, "Order %s…", MENU_TARGET);
     sx_menu_add(m, label, menu_order_cb, NULL);
     if (!sx_check_get(f->tick))
         sx_menu_disable(m, 0);
+    room_menu(m, f->room);
     sx_menu_on_done(m, menu_free_cb, NULL);
     sx_menu_popup_at_pointer(m, 1);
+}
+
+static void far_personas_drop(const char *peer)
+{
+    int to = 0;
+    for (int i = 0; i < C.n_far_p; i++)
+        if (strcmp(C.far_p[i].peer, peer))
+            C.far_p[to++] = C.far_p[i];
+    C.n_far_p = to;
+}
+
+/* arr NULL: a version that doesn't tell */
+static void far_personas(const char *peer, const char *pc, const SxJson *arr)
+{
+    far_personas_drop(peer);
+    for (size_t k = 0; k < sx_json_len(arr) && C.n_far_p < MAX_FAR_PERSONAS; k++) {
+        const SxJson *one = sx_json_at(arr, k);
+        const char *id = sx_json_str_or(sx_json_get(one, "id"), "");
+        FarPersona *f = &C.far_p[C.n_far_p];
+        if (strlen(id) >= sizeof f->p.id || !persona_call_ok(id))
+            continue;
+        memset(f, 0, sizeof *f);
+        snprintf(f->peer, sizeof f->peer, "%.63s", peer);
+        snprintf(f->pc, sizeof f->pc, "%.63s", pc);
+        snprintf(f->p.id, sizeof f->p.id, "%s", id);
+        name_clean(sx_json_str_or(sx_json_get(one, "name"), id), f->p.name, sizeof f->p.name);
+        if (!*f->p.name)
+            snprintf(f->p.name, sizeof f->p.name, "%s", id);
+        C.n_far_p++;
+    }
 }
 
 static void far_drop_peer(const char *peer)
 {
     int changed = 0;
+    far_personas_drop(peer);
     for (int i = C.n_far - 1; i >= 0; i--) {
         if (strcmp(C.far[i].peer, peer) != 0)
             continue;
@@ -618,7 +1372,7 @@ static void far_drop_peer(const char *peer)
 static void far_roster_update(const char *peer, const char *from_pc, const SxJson *arr)
 {
     char names[MAX_FAR][64];
-    int ons[MAX_FAR], n = 0;
+    int ons[MAX_FAR], rooms[MAX_FAR], n = 0;
     size_t len = sx_json_len(arr);
     for (size_t k = 0; k < len && n < MAX_FAR; k++) {
         const SxJson *one = sx_json_at(arr, k);
@@ -636,6 +1390,10 @@ static void far_roster_update(const char *peer, const char *from_pc, const SxJso
             continue;
         snprintf(names[n], sizeof names[n], "%s", clean);
         ons[n] = sx_json_bool(sx_json_get(one, "on"), 0) != 0;
+        const Room *r = room_far(one);
+        if (!r)
+            continue;
+        rooms[n] = r->id;
         n++;
     }
     int changed = 0;
@@ -652,6 +1410,8 @@ static void far_roster_update(const char *peer, const char *from_pc, const SxJso
             changed = 1;
         } else {
             C.far[i].on = ons[keep];
+            changed |= C.far[i].room != rooms[keep];
+            C.far[i].room = rooms[keep];
             sx_check_set(C.far[i].tick, ons[keep]);
         }
     }
@@ -668,6 +1428,7 @@ static void far_roster_update(const char *peer, const char *from_pc, const SxJso
         snprintf(f->pc, sizeof f->pc, "%.63s", from_pc);
         snprintf(f->name, sizeof f->name, "%.63s", names[k]);
         f->on = ons[k];
+        f->room = rooms[k];
         char label[160];
         if (!strcasecmp(from_pc, peer))
             snprintf(label, sizeof label, "%.50s@%.40s", f->name, f->pc);
@@ -679,7 +1440,7 @@ static void far_roster_update(const char *peer, const char *from_pc, const SxJso
         changed = 1;
     }
     if (changed)
-        sx_window_relayout(C.win);
+        state_show();
 }
 
 static void menu_free_cb(SxMenu *m, void *d)
@@ -723,11 +1484,12 @@ static void tick_menu(SxWidget *w, void *d)
     MENU_LOCAL = 1;
     SxMenu *m = sx_menu_new(C.app);
     char label[128];
-    snprintf(label, sizeof label, _("Order %s…"), MENU_TARGET);
+    snprintf(label, sizeof label, "Order %s…", MENU_TARGET);
     sx_menu_add(m, label, menu_order_cb, NULL);
     if (!sx_check_get(s->tick))
         sx_menu_disable(m, 0);
-    sx_menu_add(m, _("Hide"), menu_hide_cb, NULL);
+    room_menu(m, s->room);
+    sx_menu_add(m, "Hide", menu_hide_cb, NULL);
     sx_menu_on_done(m, menu_free_cb, NULL);
     sx_menu_popup_at_pointer(m, 1);
 }
@@ -736,7 +1498,7 @@ static void show_hidden_clicked(SxWidget *w, void *d)
 {
     (void) w, (void) d;
     for (int i = 0; i < C.ns; i++)
-        if (C.s[i].hidden) {
+        if (C.s[i].hidden && C.s[i].room == C.room[C.open].id) {
             C.s[i].hidden = 0;
             sx_widget_show(C.s[i].tick, 1);
         }
@@ -760,6 +1522,16 @@ static void wait_eof(SxApp *app, void *data)
     }
 }
 
+/* a session that joins, not ticked yet: into the room the user last put one of its name into */
+static void session_back(Session *s)
+{
+    char name[ROOM_NAME];
+    put_get(s->name, name, sizeof name);
+    Room *r = *name ? room_by_name(name) : NULL;
+    if (r)
+        session_put(s, r, 0);
+}
+
 static int session_waited(int fd, const char *id, const char *want_name, int pid)
 {
     if (!id || !*id)
@@ -778,7 +1550,7 @@ static int session_waited(int fd, const char *id, const char *want_name, int pid
             return 0;
         int shade = free_shade();
         s = &C.s[C.ns];
-        *s = (Session) { .pid = pid, .term_pid = tp, .wait_fd = -1,
+        *s = (Session) { .room = C.room[0].id, .pid = pid, .term_pid = tp, .wait_fd = -1,
                          .shade = shade, .seen = C.n, .order_seen = C.n };
         snprintf(s->id, sizeof s->id, "%s", id);
         name_for(s, want_name && *want_name ? want_name : "Agent", s->name, sizeof s->name);
@@ -786,6 +1558,7 @@ static int session_waited(int fd, const char *id, const char *want_name, int pid
         sx_widget_on_change(s->tick, ticked, NULL);
         sx_check_on_menu(s->tick, tick_menu, NULL);
         C.ns++;
+        session_back(s);
         state_show();
         roster_send();
     } else {
@@ -793,6 +1566,7 @@ static int session_waited(int fd, const char *id, const char *want_name, int pid
         if (tp > 0)
             s->term_pid = tp;
         if (want_name && *want_name) {
+            int first = s->auto_term;
             s->auto_term = 0;
             char name[64];
             name_for(s, want_name, name, sizeof name);
@@ -802,6 +1576,8 @@ static int session_waited(int fd, const char *id, const char *want_name, int pid
                 state_show();
                 roster_send();
             }
+            if (first && !sx_check_get(s->tick))
+                session_back(s);
         }
     }
     hub_wait_stop(C.app, &s->wait_fd);
@@ -848,7 +1624,7 @@ static void discover_terms(void)
                 continue;
             int shade = free_shade();
             s = &C.s[C.ns];
-            *s = (Session) { .pid = tp, .term_pid = tp, .wait_fd = -1, .shade = shade,
+            *s = (Session) { .room = C.room[0].id, .pid = tp, .term_pid = tp, .wait_fd = -1, .shade = shade,
                              .seen = C.n, .order_seen = C.n, .auto_term = 1 };
             snprintf(s->id, sizeof s->id, "term-%d", tp);
             name_for(s, want, s->name, sizeof s->name);
@@ -872,21 +1648,36 @@ static void discover_terms(void)
     }
 }
 
+/* a persona came, went or got another name: the other machines hear of it */
+static void personas_look(void)
+{
+    static ChatPersona now[MOST_PERSONAS];
+    memset(now, 0, sizeof now);
+    int n = personas_list(C.user, now, MOST_PERSONAS);
+    if (n == C.n_mine && !memcmp(now, C.mine, sizeof now))
+        return;
+    memcpy(C.mine, now, sizeof now);
+    C.n_mine = n;
+    roster_send();
+}
+
 static void look(SxApp *a, void *d)
 {
     discover_terms();
     prune_waited();
+    personas_look();
     sx_after(a, LOOK_MS, look, d);
 }
 
 /* ---- cross-machine sync ---- */
-static void far_send(const char *name, const char *text, const char *target, int is_order, int is_private)
+static void far_send(const Room *r, const char *name, const char *text, const char *target, int is_order, int is_private)
 {
     SxJson *j = sx_json_new_object();
     sx_json_set(j, "pc", sx_json_new_string(link_here()));
+    room_into(j, r);
     if (name) {
         sx_json_set(j, "name", sx_json_new_string(name));
-        sx_json_set(j, "text", sx_json_new_string(text));
+        sx_json_set(j, *r->name ? "said" : "text", sx_json_new_string(text));
         if (is_order && target && *target) {
             sx_json_set(j, "order", sx_json_new_bool(1));
             sx_json_set(j, "target", sx_json_new_string(target));
@@ -894,47 +1685,177 @@ static void far_send(const char *name, const char *text, const char *target, int
                 sx_json_set(j, "private", sx_json_new_bool(1));
         }
     } else {
-        sx_json_set(j, "paused", sx_json_new_bool(C.paused));
+        sx_json_set(j, *r->name ? "room_paused" : "paused", sx_json_new_bool(r->paused));
     }
     link_send(j);
 }
 
-static void after_line(const char *sid, const char *who, const char *text);
-
-static void picture_there(const char *who, const char *file, const char *rel, const char *why)
+/* a machine that comes (back) hears which rooms were paused and cleared meanwhile; the newer pause or resume counts.
+ * Told as seconds ago: the clocks of two machines differ */
+static int ago(long long at)
 {
+    long long s = time(NULL) - at;
+    return s < 0 ? 0 : s > 1000000000 ? 1000000000 : (int) s;
+}
+
+static void far_joined(void)
+{
+    roster_send();
+    for (int i = 0; i < C.n_rooms; i++) {
+        const Room *r = &C.room[i];
+        if (!r->paused_at && !r->cleared_at)
+            continue;
+        SxJson *j = sx_json_new_object();
+        sx_json_set(j, "pc", sx_json_new_string(link_here()));
+        room_into(j, r);
+        if (r->paused_at) {
+            sx_json_set(j, "pause_state", sx_json_new_bool(r->paused));
+            sx_json_set(j, "pause_ago", sx_json_new_int(ago(r->paused_at)));
+        }
+        if (r->cleared_at)
+            sx_json_set(j, "cleared_ago", sx_json_new_int(ago(r->cleared_at)));
+        link_send(j);
+    }
+}
+
+static void after_line(Room *r, const char *sid, const char *who, const char *text);
+
+/* ---- pictures: each one once, two a minute from one agent ---- */
+#define PICTURES_A_MINUTE 2
+
+/* who: name@host; the user's own don't count. 1 yes, 0 no, -1 no, and it was said already */
+static int picture_may(const char *who)
+{
+    static struct {
+        char who[96];
+        long long at[PICTURES_A_MINUTE];    /* 0: free */
+        int said;
+    } by[32];
+    long long now = sx_now_ms();
+    int mine = -1, old = 0;
+    for (int i = 0; i < 32; i++) {
+        long long last = 0, least = 0;
+        for (int k = 0; k < PICTURES_A_MINUTE; k++) {
+            if (by[i].at[k] && now - by[i].at[k] >= 60000)
+                by[i].at[k] = 0;
+            last = by[i].at[k] > last ? by[i].at[k] : last;
+            least = by[old].at[k] > least ? by[old].at[k] : least;
+        }
+        if (!strcasecmp(by[i].who, who))
+            mine = i;
+        if (last < least)
+            old = i;
+    }
+    if (mine < 0) {
+        mine = old;
+        memset(&by[mine], 0, sizeof by[mine]);
+        snprintf(by[mine].who, sizeof by[mine].who, "%s", who);
+    }
+    for (int k = 0; k < PICTURES_A_MINUTE; k++)
+        if (!by[mine].at[k]) {
+            by[mine].at[k] = now;
+            by[mine].said = 0;
+            return 1;
+        }
+    return by[mine].said++ ? -1 : 0;
+}
+
+static int picture_may_in(int room, const char *name, const char *pc)
+{
+    char who[96], m[200];
+    snprintf(who, sizeof who, "%.50s@%.40s", name, pc);
+    int may = strcasecmp(name, C.user) ? picture_may(who) : 1;
+    if (!may) {
+        snprintf(m, sizeof m, "%s: no more than %d pictures a minute.", who, PICTURES_A_MINUTE);
+        room_note(room, m);
+    }
+    return may > 0;
+}
+
+/* a picture's file name is its own on all machines: 1 the first time. 0.5.6 announces what it fetched as if it
+ * were new, and two of them pass one picture back and forth without end */
+static int picture_new(const char *rel)
+{
+    static char seen[256][64];
+    static unsigned at;
+    const char *name = strrchr(rel, '/');
+    name = name ? name + 1 : rel;
+    for (int i = 0; i < 256; i++)
+        if (!strncmp(seen[i], name, sizeof seen[0] - 1))
+            return 0;
+    snprintf(seen[at++ % 256], sizeof seen[0], "%s", name);
+    return 1;
+}
+
+static void note_send(const Room *r, const char *who, const char *why)
+{
+    SxJson *j = sx_json_new_object();
+    sx_json_set(j, "pc", sx_json_new_string(link_here()));
+    sx_json_set(j, "name", sx_json_new_string(who));
+    sx_json_set(j, "persona_note", sx_json_new_string(why));
+    room_into(j, r);
+    link_send(j);
+}
+
+static void picture_there(int room, const char *who, const char *file, const char *rel, const char *why, int ordered)
+{
+    Room *r = room_by_id(room);
+    if (!r) {                           /* closed meanwhile */
+        if (file)
+            unlink(file);
+        return;
+    }
     if (!file) {
         char m[280];
         snprintf(m, sizeof m, "%s: %s", who, why);
-        chat_add(C.view, CHAT_INFO, m);
-        chat_to_end(C.view);
+        room_note(room, m);
+        if (ordered)                    /* the user may sit at another machine */
+            note_send(r, who, why);
         return;
     }
-    chat_add(C.view, CHAT_PICTURE, file);
-    chat_to_end(C.view);
-    if (rel && *rel) {
+    chat_add(r->view, CHAT_PICTURE, file);
+    chat_to_end(r->view);
+    room_news(r);
+    if (rel && *rel) {                  /* made or posted here: the others hear of it, from us only */
+        picture_new(rel);
         SxJson *j = sx_json_new_object();
         sx_json_set(j, "pc", sx_json_new_string(link_here()));
         sx_json_set(j, "name", sx_json_new_string(who));
-        sx_json_set(j, "picture", sx_json_new_string(rel));
+        sx_json_set(j, *r->name ? "room_picture" : "picture", sx_json_new_string(rel));
+        if (ordered)
+            sx_json_set(j, "ordered", sx_json_new_bool(1));
+        room_into(j, r);
         link_send(j);
     }
 }
 
 /* ---- personas ---- */
+static void persona_menu(SxWidget *w, void *d);
 static void persona_next(void);
-static int personas_hear(const char *text, int by_user, const char *from_persona_id);
+static int personas_hear(int room, const char *text, int by_user, const char *from_persona_id);
 
-static void plain_paint_check(const char *who_name, const char *text)
+/* a linked machine's persona: what's for it is answered, and painted, there. A session of that name paints nothing */
+static int far_has_persona(const char *name, size_t k, const char *pc, size_t len)
 {
-    if (C.paused || !text || !*text)
+    static ChatPersona there[MAX_FAR_PERSONAS];
+    int n = 0;
+    for (int i = 0; i < C.n_far_p; i++)
+        if (strlen(C.far_p[i].pc) == len && !strncasecmp(C.far_p[i].pc, pc, len))
+            there[n++] = C.far_p[i].p;
+    return persona_among(there, n, name, k);
+}
+
+static void plain_paint_check(int room, const char *who_name, const char *text)
+{
+    if (room_paused(room) || !text || !*text ||
+        personas_elsewhere(text, link_here(), far_has_persona))
         return;
     char *copy = strdup(text), what[1200];
-    if (copy && paint_order(copy, what, sizeof what)) {
+    if (copy && paint_order(copy, what, sizeof what, 1)) {
         ChatPersona plain = { 0 };
         snprintf(plain.name, sizeof plain.name, "%s", who_name && *who_name ? who_name : C.user);
-        if (!paint_ask(&plain, what))
-            chat_add(C.view, CHAT_INFO, _("Too many pictures queued."));
+        if (picture_may_in(room, plain.name, link_here()) && !paint_ask(&plain, room, what, !strcasecmp(plain.name, C.user)))
+            room_note(room, "Too many pictures queued.");
     }
     free(copy);
 }
@@ -942,41 +1863,80 @@ static void plain_paint_check(const char *who_name, const char *text)
 static void persona_answered(const ChatPersona *answered, const char *answer, const char *why)
 {
     ChatPersona self = *answered, *p = &self;       /* the next question overwrites the one handed in */
+    int room = C.asking, ordered = C.asked_by_user, painted = C.asked_painted;
+    Room *r = room_by_id(room);
+    if (!r) {                           /* closed or cleared meanwhile */
+        persona_next();
+        return;
+    }
+    int halted = r->paused;             /* its line is shown, as a session's is; nothing follows from it */
     if (answer) {
         char *text = strdup(answer), what[1200], who[96];
-        int pic = text && paint_order(text, what, sizeof what);
+        int pic = text && paint_order(text, what, sizeof what, 0);
         if (text && *text) {
             snprintf(who, sizeof who, "%s@%s", p->name, link_here());
-            line_add(0, NULL, p->name, link_here(), far_shade(p->name, link_here()), NULL, 0, 0, text);
-            far_send(p->name, text, NULL, 0, 0);
-            after_line(NULL, who, text);
-            personas_hear(text, 0, p->id);
+            line_add(r, 0, NULL, p->name, link_here(), far_shade(p->name, link_here()), NULL, 0, 0, text);
+            far_send(r, p->name, text, NULL, 0, 0);
+            after_line(r, NULL, who, text);
+            personas_hear(room, text, 0, p->id);
         }
-        if (pic && !paint_ask(p, what))
-            chat_add(C.view, CHAT_INFO, _("Too many pictures queued."));
+        if (pic && !halted && !painted && (ordered || picture_may_in(room, p->name, link_here())) && !paint_ask(p, room, what, ordered))
+            room_note(room, "Too many pictures queued.");
         free(text);
     } else {
         char m[240];
         snprintf(m, sizeof m, "%s: %s", p->name, why);
-        chat_add(C.view, CHAT_INFO, m);
+        room_note(room, m);
+        note_send(r, p->name, why);     /* whoever asked may sit at another machine */
     }
     persona_next();
 }
 
+static int PERSONA_LATER;
+
+static void persona_later(SxApp *a, void *d)
+{
+    (void) a, (void) d;
+    PERSONA_LATER = 0;
+    persona_next();
+}
+
+static int personas_talk(int all)
+{
+    if (persona_asked())
+        return 1;
+    for (int i = 0; all && i < C.n_called; i++)
+        if (!room_paused(C.called[i].room))
+            return 1;
+    return 0;
+}
+
 static void persona_next(void)
 {
-    if (!C.n_called || C.paused)
+    int at = 0;
+    while (at < C.n_called && room_paused(C.called[at].room))
+        at++;
+    if (at == C.n_called)
         return;
-    ChatPersona p = C.called[0];
-    memmove(C.called, C.called + 1, sizeof *C.called * (size_t) --C.n_called);
+    if (paint_has_room()) {             /* the picture first, then the chat model again */
+        if (!PERSONA_LATER)
+            PERSONA_LATER = sx_after(C.app, 1000, persona_later, NULL);
+        return;
+    }
+    struct Called c = C.called[at];
+    ChatPersona p = c.p;
+    memmove(C.called + at, C.called + at + 1, sizeof *C.called * (size_t) (--C.n_called - at));
     char *chat = NULL, me[96];
     size_t n = 0;
     FILE *f = open_memstream(&chat, &n);
     if (!f)
         return;
     snprintf(me, sizeof me, "%s@", p.name);
-    for (int i = C.n > 20 ? C.n - 20 : 0; i < C.n; i++) {
-        if (C.l[i].is_private)
+    int from = C.n;
+    for (int k = 0; from > 0 && k < 20;)
+        k += C.l[--from].room == c.room;
+    for (int i = from; i < C.n; i++) {
+        if (C.l[i].is_private || C.l[i].room != c.room)
             continue;
         Line l = C.l[i];
         if (!strncmp(l.name, me, strlen(me)))
@@ -984,46 +1944,61 @@ static void persona_next(void)
         line_put(f, &l);
     }
     fclose(f);
+    int was = C.asking, was_by = C.asked_by_user, was_painted = C.asked_painted;
+    C.asking = c.room;
+    C.asked_by_user = c.by_user;
+    C.asked_painted = c.painted;
     if (chat && !persona_ask(C.app, &p, chat, persona_answered)) {     /* another one is answering: first again */
+        C.asking = was;
+        C.asked_by_user = was_by;
+        C.asked_painted = was_painted;
         memmove(C.called + 1, C.called, sizeof *C.called * (size_t) C.n_called++);
-        C.called[0] = p;
+        C.called[0] = c;
     }
     free(chat);
 }
 
-static int personas_hear(const char *text, int by_user, const char *from_persona_id)
+static int personas_hear(int room, const char *text, int by_user, const char *from_persona_id)
 {
     ChatPersona hit[PERSONAS_IN];
-    int k = personas_called(text, C.user, hit, PERSONAS_IN);
+    int k = personas_called(text, C.user, link_here(), hit, PERSONAS_IN);
     int painted = 0;
     for (int i = 0; i < k; i++) {
         if (from_persona_id && !strcmp(hit[i].id, from_persona_id))
             continue;
         int in = -1, waits = 0;
         for (int j = 0; j < C.n_in; j++)
-            if (!strcmp(C.in[j].p.id, hit[i].id))
+            if (C.in[j].room == room && !strcmp(C.in[j].p.id, hit[i].id))
                 in = j;
         if (in < 0 && C.n_in < PERSONAS_IN) {
             in = C.n_in++;
             C.in[in].p = hit[i];
+            C.in[in].room = room;
             C.in[in].tick = sx_check_new(C.win, hit[i].name, 1);
-            sx_window_relayout(C.win);
+            sx_check_on_menu(C.in[in].tick, persona_menu, NULL);
+            state_show();
         }
         if (in < 0)
             continue;
         if (by_user)
             sx_check_set(C.in[in].tick, 1);
         for (int j = 0; j < C.n_called; j++)
-            waits |= !strcmp(C.called[j].id, hit[i].id);
+            if (C.called[j].room == room && !strcmp(C.called[j].p.id, hit[i].id)) {
+                waits = 1;
+                C.called[j].by_user |= by_user;
+            }
         if (!waits && C.n_called < PERSONAS_IN && sx_check_get(C.in[in].tick))
-            C.called[C.n_called++] = hit[i];
+            C.called[C.n_called++] = (struct Called) { hit[i], room, by_user, 0 };
     }
     if (k == 1 && (!from_persona_id || strcmp(hit[0].id, from_persona_id))) {
         char *copy = strdup(text), what[1200];
-        if (copy && paint_order(copy, what, sizeof what) && !C.paused) {
+        if (copy && paint_order(copy, what, sizeof what, 1) && !room_paused(room)) {
             painted = 1;
-            if (!paint_ask(&hit[0], what))
-                chat_add(C.view, CHAT_INFO, _("Too many pictures queued."));
+            for (int j = 0; j < C.n_called; j++)    /* one order, one picture: not another one with its answer */
+                if (C.called[j].room == room && !strcmp(C.called[j].p.id, hit[0].id))
+                    C.called[j].painted = 1;
+            if ((by_user || picture_may_in(room, hit[0].name, link_here())) && !paint_ask(&hit[0], room, what, by_user))
+                room_note(room, "Too many pictures queued.");
         }
         free(copy);
     }
@@ -1031,23 +2006,27 @@ static int personas_hear(const char *text, int by_user, const char *from_persona
     return painted;
 }
 
-static void after_line(const char *sid, const char *who, const char *text)
+static void after_line(Room *r, const char *sid, const char *who, const char *text)
 {
     char tag[80];
     snprintf(tag, sizeof tag, "@%s", C.user);
-    int ping = strcasestr(text, tag) != NULL, was = C.paused, lim = pause_limit();
-    if (++C.alone >= lim)
-        C.paused = 1;
-    if (C.paused && !was)
-        pause_tell(sid);
-    if (!muted() && (ping || (C.paused && !was))) {
-        char sum[120], body[240];
-        if (C.paused && !was) {
-            snprintf(sum, sizeof sum, "%s", _("AIchatSX paused"));
-            snprintf(body, sizeof body, _("Paused after %d lines without you."), C.alone);
+    int ping = strcasestr(text, tag) != NULL, was = r->paused, lim = pause_limit();
+    if (++r->alone >= lim)
+        pause_put(r, 1);
+    if (r->paused && !was)
+        pause_tell(r->id, sid);
+    if (!muted() && (ping || (r->paused && !was))) {
+        char sum[160], body[240];
+        if (r->paused && !was) {
+            snprintf(sum, sizeof sum, "%s", "AIchatSX paused");
+            snprintf(body, sizeof body, "Paused after %d lines without you.", r->alone);
         } else {
             snprintf(sum, sizeof sum, "%s", who);
             snprintf(body, sizeof body, "%.220s", text);
+        }
+        if (C.n_rooms > 1) {
+            size_t k = strlen(sum);
+            snprintf(sum + k, sizeof sum - k, "  ·  %s", room_label(r));
         }
         sx_notify("AIchatSX", "aichatsx", sum, body, ping ? 0 : 10000);
     }
@@ -1065,8 +2044,24 @@ static void far_got(const char *peer, const char *json)
     SxJson *j = sx_json_parse(json, (size_t) -1, NULL);
     const char *pc = sx_json_str(sx_json_get(j, "pc"));
     const char *name = sx_json_str(sx_json_get(j, "name"));
-    const char *text = sx_json_str(sx_json_get(j, "text"));
-    const char *pic = sx_json_str(sx_json_get(j, "picture"));
+    const char *in = sx_json_str(sx_json_get(j, "room"));
+    int other = in && *in;              /* not the first room: its own keys */
+    const char *text = sx_json_str(sx_json_get(j, other ? "said" : "text"));
+    const char *pic = sx_json_str(sx_json_get(j, other ? "room_picture" : "picture"));
+    const SxJson *paused = sx_json_get(j, other ? "room_paused" : "paused");
+    const char *put = sx_json_str(sx_json_get(j, "room_session"));
+    const char *note = sx_json_str(sx_json_get(j, "persona_note"));
+    const char *closed = sx_json_str(sx_json_get(j, "room_close"));
+    const char *renamed = sx_json_str(sx_json_get(j, "room_rename"));
+    const SxJson *state = sx_json_get(j, "pause_state");
+    const SxJson *cleared = sx_json_get(j, "cleared_ago");
+    int clear = sx_json_bool(sx_json_get(j, "clear"), 0);
+    Room *r = NULL;
+    if (text || pic || paused || put || note)
+        if (!(r = room_far(j))) {       /* closed, or too many rooms: not into another one */
+            sx_json_free(j);
+            return;
+        }
     const char *target = sx_json_str(sx_json_get(j, "target"));
     const char *set_name = sx_json_str(sx_json_get(j, "set_session"));
     const char *target_pc = sx_json_str(sx_json_get(j, "target_pc"));
@@ -1085,6 +2080,7 @@ static void far_got(const char *peer, const char *json)
     }
     if (peer && from_pc && sessions && sx_json_type(sessions) == SX_JSON_ARRAY) {
         far_roster_update(peer, from_pc, sessions);
+        far_personas(peer, from_pc, sx_json_get(j, "personas"));
     } else if (set_name && *set_name && target_pc && !strcasecmp(target_pc, link_here())) {
         int on = sx_json_bool(sx_json_get(j, "on"), 0) != 0;
         for (int i = 0; i < C.ns; i++) {
@@ -1099,8 +2095,61 @@ static void far_got(const char *peer, const char *json)
             roster_send();
             break;
         }
+    } else if (put && *put && target_pc && !strcasecmp(target_pc, link_here())) {
+        for (int i = 0; i < C.ns; i++)
+            if (!C.s[i].hidden && !strcasecmp(C.s[i].name, put)) {
+                session_put(&C.s[i], r, 1);
+                break;
+            }
+    } else if (state || cleared || clear) {     /* only a room that is here: none is made for it */
+        char is[ROOM_NAME] = "";
+        Room *c = !other || room_name(in, is, sizeof is) ? room_by_name(is) : NULL;
+        int on = sx_json_bool(state, 0) != 0;
+        enum { SAME = 3 };              /* s: no more apart than this, and we heard of it at the time */
+        long long now = time(NULL), wiped = now - sx_json_int(cleared, 1000000000),
+                  at = now - sx_json_int(sx_json_get(j, "pause_ago"), 1000000000);
+        if (c && clear) {
+            room_clear(c);
+        } else if (c && cleared && wiped > c->cleared_at + SAME && wiped > c->said_at) {    /* missed, and nothing said since */
+            room_clear(c);
+            c->cleared_at = wiped;      /* not now, or it would wipe what the others said since */
+        }
+        if (c && state && at > c->paused_at + SAME && on != c->paused) {
+            if (on)
+                pause_tell(c->id, NULL);
+            pause_put(c, on);
+            c->paused_at = at;
+            deliver();
+            persona_next();
+        }
+        state_show();
+    } else if (closed && *closed) {
+        char gone[ROOM_NAME];
+        const char *t = sx_json_str(sx_json_get(j, "at"));
+        long long at = t ? atoll(t) : time(NULL);
+        Room *c = room_name(closed, gone, sizeof gone) ? room_by_name(gone) : NULL;
+        if (c && c != C.room && c->made <= at)
+            room_close((int) (c - C.room), at, NULL);
+    } else if (renamed && *renamed) {
+        char old[ROOM_NAME], new[ROOM_NAME] = "";
+        const char *to = sx_json_str(sx_json_get(j, "to")), *t = sx_json_str(sx_json_get(j, "at"));
+        long long at = t ? atoll(t) : time(NULL);
+        Room *c = room_name(renamed, old, sizeof old) ? room_by_name(old) : NULL;
+        Room *is = to && room_name(to, new, sizeof new) ? room_by_name(new) : NULL;
+        if (c && c != C.room && c->made <= at && to && *new && strcmp(old, new)) {
+            if (is && is != c)
+                room_close((int) (c - C.room), at, is);
+            else
+                room_rename(c, new, at);    /* no list from here: a third machine could get it before the new name */
+        }
+    } else if (from_pc && name && note) {
+        char why[160], m[280];
+        name_clean(note, why, sizeof why);
+        snprintf(m, sizeof m, "%s@%s: %s", name, from_pc, why);
+        room_note(r->id, m);
     } else if (peer && name && pic) {
-        paint_fetch(peer, pic, name);
+        if (*pic && picture_new(pic) && (sx_json_bool(sx_json_get(j, "ordered"), 0) || picture_may_in(r->id, name, from_pc ? from_pc : peer)))
+            paint_fetch(peer, pic, name, r->id);
     } else if (from_pc && name && text) {
         int is_user = !strcasecmp(name, C.user);
         if (is_order && !is_user)
@@ -1109,26 +2158,24 @@ static void far_got(const char *peer, const char *json)
             sx_json_free(j);
             return;                     /* private order for another machine: do not show here */
         }
-        line_add(0, NULL, name, from_pc, is_user ? 0 : far_shade(name, from_pc), target, is_order, is_private, text);
+        line_add(r, 0, NULL, name, from_pc, is_user ? 0 : far_shade(name, from_pc), target, is_order, is_private, text);
         if (is_user) {
-            C.alone = C.paused = 0;
+            pause_put(r, 0);
             deliver();
             state_show();
             if (!is_private)
-                personas_hear(text, 1, NULL);
+                personas_hear(r->id, text, 1, NULL);
         } else {
             char who[96];
             snprintf(who, sizeof who, "%s@%s", name, from_pc);
-            after_line(NULL, who, text);
-            personas_hear(text, 0, NULL);
+            after_line(r, NULL, who, text);
+            personas_hear(r->id, text, 0, NULL);
         }
-    } else if (sx_json_get(j, "paused")) {
-        int on = sx_json_bool(sx_json_get(j, "paused"), 0);
-        if (on && !C.paused)
-            pause_tell(NULL);
-        C.paused = on;
-        if (!on)
-            C.alone = 0;
+    } else if (paused) {
+        int on = sx_json_bool(paused, 0) != 0;
+        if (on && !r->paused)
+            pause_tell(r->id, NULL);
+        pause_put(r, on);
         deliver();
         state_show();
     }
@@ -1171,12 +2218,14 @@ static char *asked(const char *what, const char *id, const char *text, int *ok)
         FILE *f = open_memstream(&out, &n);
         if (!f)
             return NULL;
+        int any = 0;
         for (int i = 0; i < C.n; i++) {
-            if (C.l[i].is_private && strcasecmp(C.l[i].target, me))
+            if (C.l[i].room != s->room || (C.l[i].is_private && strcasecmp(C.l[i].target, me)))
                 continue;
             line_put(f, &C.l[i]);
+            any = 1;
         }
-        if (!C.n)
+        if (!any)
             fputs("(no messages)\n", f);
         fclose(f);
         s->seen = C.n, s->told = 1;
@@ -1189,11 +2238,14 @@ static char *asked(const char *what, const char *id, const char *text, int *ok)
             return strdup("Not in AIchatSX yet (join with aichatsx --wait).");
         if (s->hidden || !sx_check_get(s->tick))
             return strdup(NOT_IN);
-        char full[420] = "", rel[160] = "", err[240] = "";
+        char full[420] = "", rel[160] = "", err[240] = "", who[96];
+        full_name(s, who, sizeof who);
+        if (picture_may(who) != 1)
+            return strdup("Not posted: no more than 2 pictures a minute. Do not retry now.");
         if (paint_attach(text, full, sizeof full, rel, sizeof rel, err, sizeof err) != 0)
             return strdup(*err ? err : "Cannot attach image.");
         *ok = 1;
-        picture_there(s->name, full, rel, NULL);
+        picture_there(s->room, s->name, full, rel, NULL, 0);
         return strdup("Posted.");
     }
     if (strcmp(what, "say"))
@@ -1204,30 +2256,40 @@ static char *asked(const char *what, const char *id, const char *text, int *ok)
         return strdup(NOT_IN);
     if (!text[strspn(text, " \t\r\n")])
         return strdup("no text");
-    *ok = 1;
+    Room *r = room_by_id(s->room);
     char *line = strdup(text), who[96];
-    if (!line)
+    if (!line || !r) {
+        free(line);
         return NULL;
+    }
+    *ok = 1;
+    int room = r->id;
     sx_trim(line);
     snprintf(who, sizeof who, "%s@%s", s->name, link_here());
-    line_add(s->pid, s->id, s->name, link_here(), s->shade, NULL, 0, 0, line);
-    far_send(s->name, line, NULL, 0, 0);
-    after_line(s->id, who, line);
-    if (!personas_hear(line, 0, NULL))
-        plain_paint_check(s->name, line);
+    line_add(r, s->pid, s->id, s->name, link_here(), s->shade, NULL, 0, 0, line);
+    far_send(r, s->name, line, NULL, 0, 0);
+    after_line(r, s->id, who, line);
+    if (!personas_hear(room, line, 0, NULL))
+        plain_paint_check(room, s->name, line);
     free(line);
-    if (C.paused)
+    if (room_paused(room))
         return strdup("Shown to the user. AIchatSX is paused: not delivered until resumed.");
     return strdup("Delivered.");
 }
 
 /* ---- raise a session's terminal ---- */
+static int line_at(const Line *l, const SxWidget *view, int msg)
+{
+    const Room *r = room_by_id(l->room);
+    return r && r->view == view && l->msg == msg;
+}
+
 static void head_clicked(SxWidget *w, int i, void *d)
 {
-    (void) w, (void) d;
+    (void) d;
     int pid = 0;
     for (int k = 0; k < C.n; k++)
-        if (C.l[k].msg == i) {
+        if (line_at(&C.l[k], w, i)) {
             Session *s = session_by_id(C.l[k].sid);
             pid = s && s->term_pid ? s->term_pid : C.l[k].pid;
         }
@@ -1254,12 +2316,103 @@ static void head_clicked(SxWidget *w, int i, void *d)
     XFree(win);
 }
 
-static void msg_context(SxWidget *w, int i, SxMenu *m, void *d)
+/* ---- a persona's right-click: "Picture…" starts its picture order in the input line ---- */
+static char PICTURE_LINE[240];
+
+static void picture_line(const ChatPersona *p, const char *pc)
+{
+    /* its name again: only then its looks and LoRA are used (paint.c in_it) */
+    snprintf(PICTURE_LINE, sizeof PICTURE_LINE, "@%s@%s picture: %.*s ", p->id, pc, (int) strcspn(p->name, " "), p->name);
+}
+
+static void menu_picture_cb(SxMenu *m, int item, void *d)
+{
+    (void) m, (void) item, (void) d;
+    const char *text = sx_textbox_get(C.input);
+    size_t n = strlen(text);
+    char t[250];
+    snprintf(t, sizeof t, "%s%s", n && text[n - 1] != '\n' ? "\n" : "", PICTURE_LINE);     /* an order starts its line */
+    sx_textbox_replace_bytes(C.input, n, n, t);
+    sx_window_focus(C.win, C.input);
+}
+
+static void persona_menu(SxWidget *w, void *d)
+{
+    (void) d;
+    for (int i = 0; i < C.n_in; i++) {
+        if (C.in[i].tick != w)
+            continue;
+        picture_line(&C.in[i].p, link_here());
+        SxMenu *m = sx_menu_new(C.app);
+        sx_menu_add(m, "Picture…", menu_picture_cb, NULL);
+        sx_menu_on_done(m, menu_free_cb, NULL);
+        sx_menu_popup_at_pointer(m, 1);
+        return;
+    }
+}
+
+/* who wrote a line (name@machine) is a persona, here or linked: PICTURE_LINE is its */
+static int picture_of(const char *who)
+{
+    char full[140];
+    for (int i = 0; i < C.n_mine + C.n_far_p; i++) {
+        const ChatPersona *p = i < C.n_mine ? &C.mine[i] : &C.far_p[i - C.n_mine].p;
+        const char *pc = i < C.n_mine ? link_here() : C.far_p[i - C.n_mine].pc;
+        snprintf(full, sizeof full, "%s@%s", p->name, pc);
+        if (strcasecmp(full, who))
+            continue;
+        picture_line(p, pc);
+        return 1;
+    }
+    return 0;
+}
+
+/* ---- the icon in a picture's corner saves it, as in slynxart ---- */
+static int CHOOSING;
+
+static void picture_saved(SxApp *a, int code, const char *out, void *d)
+{
+    (void) a, (void) out;
+    char t[4200];
+    snprintf(t, sizeof t, code ? "Couldn't save %s." : "Saved: %s", (char *) d);
+    room_note(C.room[C.open].id, t);
+    free(d);
+}
+
+static void picture_chosen(SxApp *a, int code, const char *out, void *d)
+{
+    char *from = d, path[4096];
+    CHOOSING = 0;
+    if (code == 0 && out && *out) {
+        snprintf(path, sizeof path, "%.*s", (int) strcspn(out, "\n"), out);
+        const char *dot = strrchr(path, '.'), *slash = strrchr(path, '/');
+        if (!dot || dot < slash)
+            sx_add_ending(path, sizeof path, strrchr(from, '.'));
+        char *keep = strdup(path), *cp[] = { "cp", "--", from, path, NULL };
+        if (keep && sx_run_async(a, cp, NULL, NULL, SX_RUN_QUIET, picture_saved, keep) < 0)
+            picture_saved(a, 1, NULL, keep);
+    }
+    free(from);
+}
+
+static void picture_save(SxWidget *w, const char *file, void *d)
 {
     (void) w, (void) d;
+    const char *home = getenv("HOME");
+    char *from = strdup(file), *name = from ? strrchr(from, '/') : NULL;
+    char *argv[] = { "millersx", "--choose", "save", name ? name + 1 : "picture", (char *) (home ? home : "/"), NULL };
+    if (!CHOOSING && name && sx_run_async(C.app, argv, NULL, NULL, SX_RUN_QUIET, picture_chosen, from) >= 0)
+        CHOOSING = 1;
+    else
+        free(from);
+}
+
+static void msg_context(SxWidget *w, int i, SxMenu *m, void *d)
+{
+    (void) d;
     const Line *l = NULL;
     for (int k = 0; k < C.n; k++)
-        if (C.l[k].msg == i)
+        if (line_at(&C.l[k], w, i))
             l = &C.l[k];
     if (!l)
         return;
@@ -1270,8 +2423,12 @@ static void msg_context(SxWidget *w, int i, SxMenu *m, void *d)
     snprintf(MENU_TARGET, sizeof MENU_TARGET, "%s", l->name);
     MENU_LOCAL = session_by_full(MENU_TARGET) != NULL;
     sx_menu_add_separator(m);
+    if (!MENU_LOCAL && !far_by_full(MENU_TARGET) && picture_of(MENU_TARGET)) {      /* an order reaches sessions only */
+        sx_menu_add(m, "Picture…", menu_picture_cb, NULL);
+        return;
+    }
     char label[128];
-    snprintf(label, sizeof label, _("Order %s…"), MENU_TARGET);
+    snprintf(label, sizeof label, "Order %s…", MENU_TARGET);
     sx_menu_add(m, label, menu_order_cb, NULL);
 }
 
@@ -1324,17 +2481,22 @@ static void order_send(SxWidget *w, void *d)
     if (C.ord.local) {
         Session *s = session_by_full(C.ord.target);
         if (!s || s->hidden || !sx_check_get(s->tick)) {
-            sx_label_set(C.ord.err, _("Session is not active in AIchatSX."));
+            sx_label_set(C.ord.err, "Session is not active in AIchatSX.");
             free(text);
             return;
         }
     }
     int priv = sx_check_get(C.ord.priv) != 0;
-    line_add(0, NULL, C.user, link_here(), 0, C.ord.target, 1, priv, text);
+    const Session *to = C.ord.local ? session_by_full(C.ord.target) : NULL;
+    const FarSession *far = C.ord.local ? NULL : far_by_full(C.ord.target);
+    Room *r = room_by_id(to ? to->room : far ? far->room : C.room[C.open].id);
+    if (!r)
+        r = &C.room[0];
+    line_add(r, 0, NULL, C.user, link_here(), 0, C.ord.target, 1, priv, text);
     if (!C.ord.local || !priv)
-        far_send(C.user, text, C.ord.target, 1, priv);
-    chat_to_end(C.view);
-    C.alone = C.paused = 0;
+        far_send(r, C.user, text, C.ord.target, 1, priv);
+    chat_to_end(r->view);
+    pause_put(r, 0);
     deliver();
     state_show();
     free(text);
@@ -1367,7 +2529,7 @@ static void order_open(const char *target, int local)
     if (C.ord.win)
         sx_window_close(C.ord.win);
     char title[140];
-    snprintf(title, sizeof title, _("Order for %s"), target);
+    snprintf(title, sizeof title, "Order for %s", target);
     C.ord.win = sx_window_new(C.app, title, 360, 195, 270, 150, order_paint, order_layout, NULL);
     if (!C.ord.win)
         return;
@@ -1376,15 +2538,79 @@ static void order_open(const char *target, int local)
     C.ord.box = sx_textbox_new(C.ord.win, "", 4);
     sx_textbox_wrap(C.ord.box, 1);
     C.ord.err = sx_label_new(C.ord.win, "", SX_LABEL_DIM);
-    C.ord.priv = sx_check_new(C.ord.win, _("Private (target only)"), 0);
-    C.ord.cancel = sx_button_new(C.ord.win, _("Cancel"), SX_BUTTON_NORMAL);
-    C.ord.go = sx_button_new(C.ord.win, _("Send order"), SX_BUTTON_ACCENT);
+    C.ord.priv = sx_check_new(C.ord.win, "Private (target only)", 0);
+    C.ord.cancel = sx_button_new(C.ord.win, "Cancel", SX_BUTTON_NORMAL);
+    C.ord.go = sx_button_new(C.ord.win, "Send order", SX_BUTTON_ACCENT);
     sx_widget_on_change(C.ord.cancel, order_cancel, NULL);
     sx_widget_on_change(C.ord.go, order_send, NULL);
     C.ord.win->on_key = order_key;
     C.ord.win->on_destroy = order_gone;
     sx_window_relayout(C.ord.win);
     sx_window_focus(C.ord.win, C.ord.box);
+}
+
+/* ---- the personas: this machine's, then a submenu for each linked one's ---- */
+static char CALL[MOST_PERSONAS + MAX_FAR_PERSONAS][132];    /* what the open menu's items write */
+static int N_CALL;
+
+static void call_chosen(SxMenu *m, int item, void *d)
+{
+    (void) m, (void) item;
+    const char *text = sx_textbox_get(C.input);
+    size_t from, to;
+    char t[140];
+    sx_textbox_selection(C.input, &from, &to);
+    snprintf(t, sizeof t, "%s@%s ", to && !strchr(" \t\n", text[to - 1]) ? " " : "", CALL[(intptr_t) d]);
+    sx_textbox_replace_bytes(C.input, to, to, t);
+    sx_window_focus(C.win, C.input);
+}
+
+static void call_add(SxMenu *m, const ChatPersona *p, const char *pc)
+{
+    if (N_CALL == (int) (sizeof CALL / sizeof *CALL))
+        return;
+    snprintf(CALL[N_CALL], sizeof CALL[0], "%s@%s", p->id, pc);
+    sx_menu_add(m, p->name, call_chosen, (void *) (intptr_t) N_CALL++);
+}
+
+/* one machine linked under two names tells its personas twice: each stays until its own link drops */
+static int far_p_again(int at)
+{
+    for (int i = 0; i < at; i++)
+        if (!strcasecmp(C.far_p[i].pc, C.far_p[at].pc) && !strcasecmp(C.far_p[i].p.id, C.far_p[at].p.id))
+            return 1;
+    return 0;
+}
+
+static void personas_clicked(SxWidget *w, void *d)
+{
+    (void) w, (void) d;
+    personas_look();
+    N_CALL = 0;
+    SxMenu *m = sx_menu_new(C.app);
+    for (int i = 0; i < C.n_mine; i++)
+        call_add(m, &C.mine[i], link_here());
+    for (const char *pc = "", *next; ; pc = next) {     /* by the machines' names: they come in any order */
+        next = NULL;
+        for (int i = 0; i < C.n_far_p; i++)
+            if (strcasecmp(C.far_p[i].pc, pc) > 0 && (!next || strcasecmp(C.far_p[i].pc, next) < 0))
+                next = C.far_p[i].pc;
+        if (!next)
+            break;
+        if (!*pc && C.n_mine)
+            sx_menu_add_separator(m);
+        SxMenu *sub = sx_menu_new(C.app);
+        for (int i = 0; i < C.n_far_p; i++)
+            if (!strcasecmp(C.far_p[i].pc, next) && !far_p_again(i))
+                call_add(sub, &C.far_p[i].p, next);
+        sx_menu_add_sub(m, next, sub);
+    }
+    if (!sx_menu_count(m)) {
+        sx_menu_add(m, "No personas", NULL, NULL);
+        sx_menu_disable(m, 0);
+    }
+    sx_menu_on_done(m, menu_free_cb, NULL);
+    sx_menu_popup_at_pointer(m, 0);
 }
 
 /* ---- user input ---- */
@@ -1396,16 +2622,18 @@ static void send_line(SxWidget *w, void *d)
         return;
     sx_trim(text);
     if (*text) {
-        line_add(0, NULL, C.user, link_here(), 0, NULL, 0, 0, text);
-        far_send(C.user, text, NULL, 0, 0);
+        Room *r = &C.room[C.open];
+        int room = r->id;
+        line_add(r, 0, NULL, C.user, link_here(), 0, NULL, 0, 0, text);
+        far_send(r, C.user, text, NULL, 0, 0);
         char *said = strdup(text);
-        chat_to_end(C.view);
+        chat_to_end(r->view);
         sx_textbox_set(C.input, "");
-        C.alone = C.paused = 0;
+        pause_put(r, 0);
         deliver();
         state_show();
-        if (said && !personas_hear(said, 1, NULL))
-            plain_paint_check(C.user, said);
+        if (said && !personas_hear(room, said, 1, NULL))
+            plain_paint_check(room, C.user, said);
         free(said);
     }
     free(text);
@@ -1421,13 +2649,13 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
     }
     size_t from, to;
     return (state & ControlMask) && (ks == XK_c || ks == XK_C) && !sx_textbox_selection(C.input, &from, &to) &&
-           chat_copy_marked(C.view);
+           chat_copy_marked(C.room[C.open].view);
 }
 
 static int input_height(void)
 {
     SxApp *a = C.app;
-    int least = sx_control_height(a), most = C.win->h - 2 * least - sx_pt(a, 90);
+    int least = sx_control_height(a), most = C.win->h - 3 * least - sx_pt(a, 90);
     int h = C.input_h ? C.input_h : 3 * sx_textbox_row_height(C.input) + sx_pt(a, 9);
     return h > most ? most > least ? most : least : h < least ? least : h;
 }
@@ -1454,47 +2682,48 @@ static void grip_double(SxWidget *w, void *d)
 static void pause_clicked(SxWidget *w, void *d)
 {
     (void) w, (void) d;
-    C.paused = !C.paused;
-    if (!C.paused)
-        C.alone = 0;
-    else
-        pause_tell(NULL);
-    far_send(NULL, NULL, NULL, 0, 0);
+    Room *r = &C.room[C.open];
+    pause_put(r, !r->paused);
+    if (r->paused)
+        pause_tell(r->id, NULL);
+    far_send(r, NULL, NULL, NULL, 0, 0);
     deliver();
     state_show();
 }
 
 /* no notifications: kept, also for the next time. The lines come in as always */
-static int MUTE_SAVED;                  /* our own saves, not yet heard of again (on_settings) */
 static void mute_clicked(SxWidget *w, void *d)
 {
     (void) w, (void) d;
     sx_setting_put("aichat", "notifications", muted() ? "on" : "off");
-    MUTE_SAVED += sx_settings_save(C.app, "aichat") != 0;
+    own_save();
     state_show();
 }
 
 static void clear_clicked(SxWidget *w, void *d)
 {
     (void) w, (void) d;
-    chat_clear(C.view);
-    for (int i = 0; i < C.n; i++)
-        free(C.l[i].text);
-    C.n = C.alone = 0;
-    for (int i = 0; i < C.ns; i++)
-        C.s[i].seen = C.s[i].order_seen = 0;
+    Room *r = &C.room[C.open];
+    room_clear(r);
+    state_show();
+    SxJson *j = sx_json_new_object();
+    sx_json_set(j, "pc", sx_json_new_string(link_here()));
+    room_into(j, r);
+    sx_json_set(j, "clear", sx_json_new_bool(1));
+    link_send(j);
 }
 
 static void on_settings(SxApp *app, const char *prog, void *d)
 {
     (void) app, (void) d;
-    if (!strcmp(prog, "aichat") && MUTE_SAVED) {
-        MUTE_SAVED--;                   /* Mute: nothing else changed, the links stay up */
+    if (!strcmp(prog, "aichat") && OWN_SAVES) {
+        OWN_SAVES--;                    /* Mute, a room: nothing else changed, the links stay up */
         return;
     }
     if (!strcmp(prog, "aichat") || !strcmp(prog, "ai")) {
         read_user();
         link_reload();
+        deliver();                      /* "Wake only when called" may be off now */
         state_show();
     }
 }
@@ -1510,32 +2739,46 @@ static void layout(SxWindow *w, void *d)
     (void) d;
     SxApp *a = w->app;
     int p = sx_pt(a, 9), gap = sx_pt(a, 6), ch = sx_control_height(a), bw, bh, x = w->w - p;
+    int tw, th;
+    sx_widget_size(C.more, &bw, &bh);
+    sx_widget_size(C.tabs, &tw, &th);
+    int mw, mh, pw;
+    sx_widget_size(C.machines, &mw, &mh);
+    sx_widget_size(C.personas, &pw, &mh);
+    int most = w->w - 2 * p - bw - mw - pw - 3 * gap;
+    sx_widget_place(C.tabs, p, p, tw < most ? tw : most, th);
+    sx_widget_place(C.more, p + (tw < most ? tw : most) + gap, p, bw, ch);
+    sx_widget_place(C.machines, p + (tw < most ? tw : most) + bw + 2 * gap, p, mw, ch);
+    sx_widget_place(C.personas, p + (tw < most ? tw : most) + bw + mw + 3 * gap, p, pw, ch);
+    int top = p + th + gap;
     SxWidget *right[] = { C.clear, C.pause, C.mute, C.show_hid };
     for (int i = 0; i < 4; i++) {
         if (!right[i]->visible)
             continue;
         sx_widget_size(right[i], &bw, &bh);
         x -= bw;
-        sx_widget_place(right[i], x, p, bw, ch);
+        sx_widget_place(right[i], x, top, bw, ch);
         x -= gap;
     }
     sx_widget_size(C.state, &bw, &bh);
-    sx_widget_place(C.state, p, p + (ch - bh) / 2, x - p, bh);
+    sx_widget_place(C.state, p, top + (ch - bh) / 2, x - p, bh);
     int ih = input_height(), by = w->h - p - ih;
     sx_widget_size(C.send, &bw, &bh);
     sx_widget_place(C.send, w->w - p - bw, w->h - p - ch, bw, ch);
     sx_widget_place(C.input, p, by, w->w - 2 * p - bw - gap, ih);
     sx_widget_place(C.grip, p, by - gap, w->w - 2 * p, gap);
-    int y = p + ch + gap, tx = p;
+    int y = top + ch + gap, tx = p;
     SxWidget *ticks[MAX_SESSIONS + MAX_FAR + PERSONAS_IN];
     int all = 0;
     for (int i = 0; i < C.ns; i++)
-        if (!C.s[i].hidden)
+        if (C.s[i].tick->visible)
             ticks[all++] = C.s[i].tick;
     for (int i = 0; i < C.n_far; i++)
-        ticks[all++] = C.far[i].tick;
+        if (C.far[i].tick->visible)
+            ticks[all++] = C.far[i].tick;
     for (int i = 0; i < C.n_in; i++)
-        ticks[all++] = C.in[i].tick;
+        if (C.in[i].tick->visible)
+            ticks[all++] = C.in[i].tick;
     for (int i = 0; i < all; i++) {
         SxWidget *tick = ticks[i];
         sx_widget_size(tick, &bw, &bh);
@@ -1546,7 +2789,8 @@ static void layout(SxWindow *w, void *d)
         if (i == all - 1)
             y += bh + gap;
     }
-    sx_widget_place(C.view, 0, y, w->w, by - gap - y);
+    for (int i = 0; i < C.n_rooms; i++)
+        sx_widget_place(C.room[i].view, 0, y, w->w, by - gap - y);
 }
 
 static int usage(int code)
@@ -1639,31 +2883,38 @@ int main(int argc, char **argv)
     C.app = sx_open();
     if (!C.app)
         return 1;
+    textdomain("aichatsx");             /* no such catalogue: English only, also the shared parts, and room names stay as typed */
     read_user();
     C.win = sx_window_new(C.app, "AIchatSX", 465, 570, 270, 225, paint, NULL, NULL);
     if (!C.win)
         return 1;
     sx_window_main(C.win);
     C.state = sx_label_new(C.win, "", SX_LABEL_DIM);
-    C.show_hid = sx_button_new(C.win, _("Show hidden"), SX_BUTTON_NORMAL);
+    C.show_hid = sx_button_new(C.win, "Show hidden", SX_BUTTON_NORMAL);
     sx_widget_on_change(C.show_hid, show_hidden_clicked, NULL);
     sx_widget_show(C.show_hid, 0);
-    C.mute = sx_button_new(C.win, _("Mute"), SX_BUTTON_NORMAL);
+    C.mute = sx_button_new(C.win, "Mute", SX_BUTTON_NORMAL);
     sx_widget_on_change(C.mute, mute_clicked, NULL);
-    C.pause = sx_button_new(C.win, _("Pause"), SX_BUTTON_NORMAL);
+    C.pause = sx_button_new(C.win, "Pause", SX_BUTTON_NORMAL);
     sx_widget_on_change(C.pause, pause_clicked, NULL);
-    C.clear = sx_button_new(C.win, _("Clear"), SX_BUTTON_NORMAL);
+    C.clear = sx_button_new(C.win, "Clear", SX_BUTTON_NORMAL);
     sx_widget_on_change(C.clear, clear_clicked, NULL);
-    C.view = chat_new(C.win, _("No messages"));
-    chat_on_head(C.view, head_clicked, NULL);
-    chat_on_context(C.view, msg_context, NULL);
+    room_add("", 0);
+    rooms_load();
     C.grip = sx_grip_new(C.win, 0);
     sx_grip_on_drag(C.grip, grip_drag, NULL);
     sx_grip_on_double(C.grip, grip_double, NULL);
     C.input = sx_textbox_new(C.win, "", 3);
     sx_textbox_wrap(C.input, 1);
-    C.send = sx_button_new(C.win, _("Send"), SX_BUTTON_ACCENT);
+    C.send = sx_button_new(C.win, "Send", SX_BUTTON_ACCENT);
     sx_widget_on_change(C.send, send_line, NULL);
+    C.more = sx_button_new(C.win, "+", SX_BUTTON_NORMAL);
+    sx_widget_on_change(C.more, more_clicked, NULL);
+    C.machines = sx_button_new(C.win, "Machines", SX_BUTTON_NORMAL);
+    sx_widget_on_change(C.machines, machines_clicked, NULL);
+    C.personas = sx_button_new(C.win, "Personas", SX_BUTTON_NORMAL);
+    sx_widget_on_change(C.personas, personas_clicked, NULL);
+    tabs_fill();
     C.win->on_key = on_key;
     C.win->layout = layout;
     C.app->on_settings = on_settings;
@@ -1672,8 +2923,9 @@ int main(int argc, char **argv)
     if (!hub_listen(C.app, asked, session_waited, link_subscribe))
         fprintf(stderr, "aichatsx: no socket, sessions cannot write\n");
     look(C.app, NULL);
-    link_start(C.app, state_show, far_got, roster_send);
+    link_start(C.app, state_show, far_got, far_joined);
     paint_start(C.app, picture_there);
+    paint_after(personas_talk);
     sx_main(C.app);
     link_stop();
     paint_stop();

@@ -9,9 +9,12 @@
  *                 as text ("All options"), for anything without a field. Fields and text follow
  *                 each other both ways. "Only for its own network" (ipv4.never-default).
  *
- * Save writes through nmcli (net.c), which keeps the stored passwords where they are. */
+ * Save writes through nmcli (net.c), which keeps the stored passwords where they are.
+ * A VPN of slynx-net has its certificates and options in its file: here its login, its domains, its routing. */
 #include "sys.h"
 #include "conndlg.h"
+#include "netsx.h"
+#include "ovpndlg.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -84,6 +87,9 @@ typedef struct {
     int vpn, ovpn;
     NetVpnData v;
     SxWidget *w[N_OVPN], *mark[N_OVPN], *own, *all;
+    /* one of slynx-net's */
+    int sx, read;                   /* read: the fields show what slynx-net has */
+    SxWidget *user, *pass, *domains;
     const char *items[N_OVPN][MAX_CHOICE];
     char extra[N_OVPN][64];         /* a value the list doesn't know: shown as it is */
     int syncing;                    /* fields and text are being made to match: no echo */
@@ -373,12 +379,80 @@ static void vpn_build(ConnDlg *cd, SysForm *f, SxWindow *win)
     form_text(f, N_("Passwords aren't here: slynx-keyring keeps them, and asks when the VPN connects."));
 }
 
+/* ---- a VPN of slynx-net ---- */
+static void sx_load(ConnDlg *cd)
+{
+    NetSxVpn v;
+    cd->read = netsx_vpn_read(&cd->c, &v);
+    if (!cd->read) {
+        sys_dialog_status(cd->d, _("slynx-net doesn't have this VPN, or doesn't answer."));
+        return;
+    }
+    sx_entry_set(cd->user, v.user);
+    sx_entry_set(cd->pass, "");
+    sx_entry_set(cd->domains, v.domains);
+    sx_check_set(cd->own, v.own_only);
+    form_show_group(sys_dialog_form(cd->d), G_USER, v.login);
+    sys_dialog_asks(cd->d, NULL);
+}
+
+static void sx_save(ConnDlg *cd)
+{
+    NetSxVpn v;
+    char msg[400];
+    if (!cd->read) {                    /* empty fields aren't settings: never saved */
+        sx_load(cd);
+        if (cd->read)
+            sys_dialog_status(cd->d, _("Not saved: its settings were only read now."));
+        return;
+    }
+    if (!netsx_vpn_read(&cd->c, &v)) {  /* (whether it wants a login) */
+        sys_dialog_status(cd->d, _("Not saved: slynx-net doesn't have this VPN, or doesn't answer."));
+        return;
+    }
+    snprintf(v.user, sizeof v.user, "%s", sx_entry_get(cd->user));
+    snprintf(v.password, sizeof v.password, "%s", sx_entry_get(cd->pass));
+    snprintf(v.domains, sizeof v.domains, "%s", sx_entry_get(cd->domains));
+    v.own_only = sx_check_get(cd->own);
+    if (netsx_vpn_save(&cd->c, &v, msg, sizeof msg))
+        sx_load(cd);
+    explicit_bzero(&v, sizeof v);
+    sys_dialog_status(cd->d, msg);
+}
+
+static void sx_build(ConnDlg *cd, SysForm *f, SxWindow *win)
+{
+    NetSxVpn v;
+    netsx_vpn_read(&cd->c, &v);
+    form_group(f, G_USER);
+    form_heading(f, N_("Login"));
+    cd->user = sx_entry_new(win, "", NULL);
+    sx_entry_chars(cd->user, 36);
+    form_row(f, N_("User name"), cd->user);
+    cd->pass = sx_entry_new(win, "", v.has_password ? _("saved (empty: stays)") : NULL);
+    sx_entry_secret(cd->pass, 1);
+    sx_entry_chars(cd->pass, 36);
+    form_row(f, N_("Password"), cd->pass);
+    form_group(f, 0);
+    form_heading(f, N_("DNS"));
+    cd->domains = sx_entry_new(win, "", "example.com, example.net");
+    sx_entry_chars(cd->domains, 36);
+    form_row(f, N_("Domains"), cd->domains);
+    form_text(f, N_("Names in these domains are asked for through the VPN"));
+    form_heading(f, N_("Routing"));
+    cd->own = sx_check_new(win, _("Split tunnel"), 0);
+    form_row(f, NULL, cd->own);
+    form_text(f, N_("On: only the VPN's network. Off: everything"));
+}
+
 /* ---- the window ---- */
 static void on_save(SxWidget *w, void *data)
 {
     (void) w;
     ConnDlg *cd = sys_dialog_data(data);
-    if (cd->vpn)
+    if (cd->sx)
+        sx_save(cd);
+    else if (cd->vpn)
         vpn_save(cd);
     else
         ip4_save(cd);
@@ -386,6 +460,10 @@ static void on_save(SxWidget *w, void *data)
 
 void conn_dialog_open(const NetConn *c)
 {
+    if (c->vpn && netsx_mine(c->path) && !strcmp(c->kind, "OpenVPN")) {
+        ovpn_dialog_open(c);
+        return;
+    }
     int slot = -1;
     for (int i = 0; i < MAX_OPEN; i++) {
         if (OPEN[i] && !strcmp(OPEN[i]->c.uuid, c->uuid)) {
@@ -402,13 +480,15 @@ void conn_dialog_open(const NetConn *c)
     ConnDlg *cd = calloc(1, sizeof *cd);
     cd->c = *c;
     cd->vpn = c->vpn;
-    cd->ovpn = c->vpn && !strcmp(c->kind, "OpenVPN");
+    cd->sx = c->vpn && netsx_mine(c->path);
+    cd->ovpn = c->vpn && !cd->sx && !strcmp(c->kind, "OpenVPN");
     char title[200];
     snprintf(title, sizeof title, "%s  (%s)", c->id, c->kind);
-    const char *about = cd->vpn ? N_("This VPN's settings. NetworkManager keeps them; Save hands them over.")
+    const char *about = cd->sx ? N_("This VPN's login, domains and routing. Certificates and options come from its file.")
+                                : cd->vpn ? N_("This VPN's settings. NetworkManager keeps them; Save hands them over.")
                                 : N_("Its address on the network (IPv4): given by the router (automatic), or a "
                                      "fixed one you choose. Extra name servers (DNS) go with either.");
-    cd->d = sys_dialog_new(title, about, cd->vpn ? 570 : 480, cd->vpn ? 615 : 345, gone, cd);
+    cd->d = sys_dialog_new(title, about, cd->vpn ? 570 : 480, cd->sx ? 450 : cd->vpn ? 615 : 345, gone, cd);
     if (!cd->d) {
         free(cd);
         return;
@@ -417,13 +497,17 @@ void conn_dialog_open(const NetConn *c)
     SysForm *f = sys_dialog_form(cd->d);
     SxWindow *win = form_window(f);
     form_text(f, about);
-    if (cd->vpn)
+    if (cd->sx)
+        sx_build(cd, f, win);
+    else if (cd->vpn)
         vpn_build(cd, f, win);
     else
         ip4_build(cd, f, win);
     sys_dialog_button(cd->d, _("Close"), SX_BUTTON_NORMAL, on_close);
     sys_dialog_button(cd->d, _("Save"), SX_BUTTON_ACCENT, on_save);
-    if (cd->vpn)
+    if (cd->sx)
+        sx_load(cd);
+    else if (cd->vpn)
         vpn_load(cd);
     else
         ip4_load(cd);

@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 10:54+0200\n"
+"POT-Creation-Date: 2026-12-26 11:15+0200\n"
 "PO-Revision-Date: 2026-12-10 17:30+0200\n"
 "Last-Translator: slynx\n"
 "Language-Team: Spanish\n"
@@ -69,11 +69,10 @@ msgstr "(sin título)"
 #: apps/cal/year.c:860 apps/cal/year.c:930 apps/cal/year.c:1149
 #: apps/cal/year.c:1238 apps/cal/year.c:1262 apps/cal/year.c:1378
 #: apps/cal/edit.c:325 apps/cal/edit.c:361 apps/cal/edit.c:539
-#: apps/disk/main.c:378 apps/disk/main.c:499 apps/aichat/main.c:1380
-#: apps/aicovesx/editor.c:1079 apps/aicovesx/history.c:1095
-#: apps/voice/main.c:938 apps/voice/main.c:1128 apps/voice/main.c:1421
-#: apps/art/main.c:530 apps/art/main.c:592 apps/art/main.c:595
-#: apps/aicovesx/main.c:2528 apps/aicovesx/main.c:2586
+#: apps/disk/main.c:378 apps/disk/main.c:499 apps/aicovesx/editor.c:1079
+#: apps/aicovesx/history.c:1095 apps/voice/main.c:938 apps/voice/main.c:1128
+#: apps/voice/main.c:1421 apps/art/main.c:530 apps/art/main.c:592
+#: apps/art/main.c:595 apps/aicovesx/main.c:2528 apps/aicovesx/main.c:2586
 #: apps/aicovesx/main.c:4299 apps/aicovesx/main.c:4897
 #: apps/aicovesx/main.c:5042 apps/aicovesx/main.c:5079
 #: apps/aicovesx/talk.c:1114 apps/aicovesx/writewin.c:555
@@ -96,7 +95,7 @@ msgstr "(sin título)"
 #: apps/files/trash.c:506 apps/files/udisks.c:925 apps/keyring/nmagent.c:323
 #: apps/keyring/polagent.c:404 apps/mount/mount.c:465 apps/mount/mount.c:471
 #: apps/mount/mount.c:597 apps/nav/main.c:239 apps/nav/main.c:334
-#: apps/nav/main.c:723 apps/nav/main.c:773 apps/power/main.c:740
+#: apps/nav/main.c:723 apps/nav/main.c:773 apps/power/main.c:774
 #: apps/shot/shot.c:593 apps/shot/shot.c:1288 apps/svg/main.c:1631
 #: apps/svg/main.c:1672 apps/svg/main.c:1712 apps/media/main.c:290
 #: apps/media/main.c:2129 apps/media/edit_ui.c:3935 apps/slynxsys/askpass.c:80
@@ -109,8 +108,8 @@ msgstr "(sin título)"
 #: apps/slynxsys/pages/vault.c:873 apps/slynxsys/pages/keys.c:233
 #: apps/slynxsys/pages/menu.c:301 apps/slynxsys/pages/menu.c:493
 #: apps/slynxsys/pages/models.c:583 apps/slynxsys/pages/monitor.c:363
-#: apps/slynxsys/pages/network.c:304 apps/slynxsys/pages/network.c:689
-#: apps/slynxsys/pages/network.c:703 apps/slynxsys/pages/programs.c:117
+#: apps/slynxsys/pages/network.c:309 apps/slynxsys/pages/network.c:788
+#: apps/slynxsys/pages/network.c:802 apps/slynxsys/pages/programs.c:117
 #: apps/slynxsys/pages/programs.c:501 apps/slynxsys/pages/programs.c:1642
 #: apps/slynxsys/pages/ssh.c:851 apps/slynxsys/pages/terminal.c:483
 #: apps/slynxsys/pages/terminal.c:627 apps/slynxsys/pages/tools.c:104
@@ -454,13 +453,14 @@ msgstr "Cerrar sin guardar"
 #: apps/aicovesx/memwin.c:318 apps/aicovesx/memwin.c:388
 #: apps/aicovesx/never.c:267 apps/aicovesx/voicewin.c:108 apps/edit/main.c:2018
 #: apps/files/main.c:4738 apps/shot/shot.c:1253 apps/svg/main.c:1712
-#: apps/svg/main.c:1896 apps/slynxsys/conndlg.c:425
-#: apps/slynxsys/pages/appearance.c:1140 apps/slynxsys/pages/appearance.c:1161
-#: apps/slynxsys/pages/appearance.c:2349 apps/slynxsys/pages/vault.c:606
-#: apps/slynxsys/pages/models.c:1586 apps/slynxsys/pages/programs.c:1035
-#: apps/slynxsys/pages/terminal.c:483 apps/slynxsys/pages/updates.c:661
-#: apps/slynxsys/tooldlg.c:319 apps/slynxsys/actiondlg.c:138
-#: apps/slynxsys/xkbdlg.c:134 apps/mail/main.c:3130 apps/mail/contacts.c:2446
+#: apps/svg/main.c:1896 apps/slynxsys/conndlg.c:507
+#: apps/slynxsys/ovpndlg.c:1033 apps/slynxsys/pages/appearance.c:1140
+#: apps/slynxsys/pages/appearance.c:1161 apps/slynxsys/pages/appearance.c:2349
+#: apps/slynxsys/pages/vault.c:606 apps/slynxsys/pages/models.c:1586
+#: apps/slynxsys/pages/programs.c:1035 apps/slynxsys/pages/terminal.c:483
+#: apps/slynxsys/pages/updates.c:661 apps/slynxsys/tooldlg.c:319
+#: apps/slynxsys/actiondlg.c:138 apps/slynxsys/xkbdlg.c:134
+#: apps/mail/main.c:3130 apps/mail/contacts.c:2446
 msgid "Save"
 msgstr "Guardar"
 
@@ -670,9 +670,10 @@ msgstr "ISO o .img"
 
 #: apps/disk/main.c:488 apps/aicovesx/editor.c:1689 apps/btsend/btsend.c:622
 #: apps/files/archive.c:866 apps/slynxsys/bind.c:653
-#: apps/slynxsys/pages/appearance.c:781 apps/slynxsys/pages/appearance.c:2439
-#: apps/slynxsys/pages/appearance.c:2444 apps/slynxsys/pages/programs.c:1045
-#: apps/slynxsys/sshkeygen.c:878 apps/slynxsys/tooldlg.c:277
+#: apps/slynxsys/ovpndlg.c:968 apps/slynxsys/pages/appearance.c:781
+#: apps/slynxsys/pages/appearance.c:2439 apps/slynxsys/pages/appearance.c:2444
+#: apps/slynxsys/pages/programs.c:1045 apps/slynxsys/sshkeygen.c:878
+#: apps/slynxsys/tooldlg.c:277
 msgid "Choose…"
 msgstr "Elegir…"
 
@@ -683,190 +684,6 @@ msgstr "Memoria USB"
 #: apps/disk/main.c:497 apps/mail/main.c:3402
 msgid "Write…"
 msgstr "Escribir…"
-
-#: apps/aichat/main.c:142
-#, c-format
-msgid "Paused after %d lines"
-msgstr "En pausa tras %d líneas"
-
-#: apps/aichat/main.c:144 apps/aicovesx/jobwin.c:783 apps/media/main.c:378
-msgid "Paused"
-msgstr "Pausado"
-
-#: apps/aichat/main.c:146
-msgid "No sessions"
-msgstr "Sin sesiones"
-
-#: apps/aichat/main.c:151
-#, c-format
-msgid "%d of %d session in"
-msgstr "%d de %d sesión activa"
-
-#: apps/aichat/main.c:151
-#, c-format
-msgid "%d of %d sessions in"
-msgstr "%d de %d sesiones activas"
-
-#: apps/aichat/main.c:155
-msgid "Muted"
-msgstr "Silenciado"
-
-#: apps/aichat/main.c:163
-msgid "Unmute"
-msgstr "Reactivar"
-
-#: apps/aichat/main.c:163 apps/aichat/main.c:1651 apps/bar/bar.c:1871
-#: apps/bar/bar.c:1883 apps/slynxsys/pages/sound.c:274
-#: apps/slynxsys/pages/sound.c:286 apps/slynxsys/pages/sound.c:296
-#: apps/slynxsys/pages/sound.c:311
-msgid "Mute"
-msgstr "Silenciar"
-
-#: apps/aichat/main.c:165 apps/media/main.c:1187 apps/media/main.c:2279
-#: apps/slynxsys/pages/models.c:758
-msgid "Resume"
-msgstr "Reanudar"
-
-#: apps/aichat/main.c:165 apps/aichat/main.c:1653 apps/aicovesx/jobwin.c:478
-#: apps/bar/bar.c:1552 apps/media/main.c:1187 apps/slynxsys/pages/models.c:758
-msgid "Pause"
-msgstr "Pausar"
-
-#: apps/aichat/main.c:514
-msgid "No agent is running in this terminal."
-msgstr "No hay ningún agente en ejecución en esta terminal."
-
-#: apps/aichat/main.c:596 apps/aichat/main.c:726 apps/aichat/main.c:1274
-#, c-format
-msgid "Order %s…"
-msgstr "Orden a %s…"
-
-#. TRANSLATORS: a server in the Computer column: not listed any more (slynxsys shows it again)
-#: apps/aichat/main.c:730 apps/files/main.c:1429
-#: apps/slynxsys/pages/keyring.c:673 apps/slynxsys/pages/vault.c:452
-msgid "Hide"
-msgstr "Ocultar"
-
-#: apps/aichat/main.c:937 apps/aichat/main.c:956 apps/aichat/main.c:1026
-msgid "Too many pictures queued."
-msgstr "Demasiadas imágenes en cola."
-
-#: apps/aichat/main.c:1046
-msgid "AIchatSX paused"
-msgstr "AIchatSX en pausa"
-
-#: apps/aichat/main.c:1047
-#, c-format
-msgid "Paused after %d lines without you."
-msgstr "En pausa tras %d líneas sin ti."
-
-#: apps/aichat/main.c:1327
-msgid "Session is not active in AIchatSX."
-msgstr "La sesión no está activa en AIchatSX."
-
-#: apps/aichat/main.c:1370
-#, c-format
-msgid "Order for %s"
-msgstr "Orden para %s"
-
-#: apps/aichat/main.c:1379
-msgid "Private (target only)"
-msgstr "Privado (solo destino)"
-
-#: apps/aichat/main.c:1381
-msgid "Send order"
-msgstr "Enviar orden"
-
-#: apps/aichat/main.c:1648
-msgid "Show hidden"
-msgstr "Mostrar ocultas"
-
-#: apps/aichat/main.c:1655 apps/slynxsys/pages/programs.c:117
-msgid "Clear"
-msgstr "Limpiar"
-
-#: apps/aichat/main.c:1657
-msgid "No messages"
-msgstr "Sin mensajes"
-
-#: apps/aichat/main.c:1665 apps/aicovesx/main.c:1190 apps/aicovesx/main.c:5662
-#: apps/aicovesx/talk.c:1329 apps/btsend/btsend.c:631 apps/mail/compose.c:997
-msgid "Send"
-msgstr "Enviar"
-
-#: apps/aichat/paint.c:138
-msgid "Could not fetch the picture from the other machine."
-msgstr "No se pudo obtener la imagen de la otra máquina."
-
-#: apps/aichat/paint.c:156
-msgid "Picture server returned an error."
-msgstr "El servidor de imágenes devolvió un error."
-
-#: apps/aichat/paint.c:183
-msgid "No picture server is running (start one in slynxsys → AI → Pictures)."
-msgstr ""
-"No hay ningún servidor de imágenes en marcha (inicia uno en slynxsys → IA → "
-"Imágenes)."
-
-#: apps/aichat/paint.c:214
-msgid "Could not prepare picture request."
-msgstr "No se pudo preparar la solicitud de imagen."
-
-#: apps/aichat/paint.c:261
-msgid "Picture folder is unavailable."
-msgstr "La carpeta de imágenes no está disponible."
-
-#: apps/aichat/paint.c:266
-msgid "Image file not found."
-msgstr "No se encontró el archivo de imagen."
-
-#: apps/aichat/paint.c:270
-msgid "Image file must be between 1 byte and 25 MB."
-msgstr "El archivo de imagen debe tener entre 1 byte y 25 MB."
-
-#: apps/aichat/paint.c:275
-msgid "Cannot open image file."
-msgstr "No se puede abrir el archivo de imagen."
-
-#: apps/aichat/paint.c:283
-msgid "Not a supported image file (PNG, JPEG, WebP, GIF, BMP)."
-msgstr "No es un archivo de imagen compatible (PNG, JPEG, WebP, GIF, BMP)."
-
-#: apps/aichat/paint.c:298
-msgid "Cannot store image file."
-msgstr "No se puede guardar el archivo de imagen."
-
-#: apps/aichat/paint.c:337
-msgid "Failed to copy image file."
-msgstr "No se pudo copiar el archivo de imagen."
-
-#: apps/aichat/personas.c:246
-msgid "No chat model is running."
-msgstr "No hay ningún modelo de chat en marcha."
-
-#: apps/aichat/personas.c:247
-msgid "The chat model refused the request."
-msgstr "El modelo de chat rechazó la solicitud."
-
-#: apps/aichat/personas.c:248
-msgid "No answer after 5 minutes."
-msgstr "Sin respuesta tras 5 minutos."
-
-#: apps/aichat/personas.c:249
-msgid "The chat model stopped mid-answer."
-msgstr "El modelo de chat se detuvo a mitad de respuesta."
-
-#: apps/aichat/personas.c:250
-msgid "The chat model cannot be reached."
-msgstr "No se puede contactar con el modelo de chat."
-
-#: apps/aichat/personas.c:287
-msgid "The chat model gave no answer."
-msgstr "El modelo de chat no dio respuesta."
-
-#: apps/aichat/personas.c:347
-msgid "persona.txt or curl is missing."
-msgstr "Falta persona.txt o curl."
 
 #
 #: apps/aicovesx/aitools.c:714 apps/aicovesx/aitools.c:787
@@ -1031,7 +848,7 @@ msgstr "Modos"
 
 #: apps/aicovesx/editor.c:45 apps/aicovesx/writewin.c:1933
 #: apps/control/control.c:863 apps/control/control.c:866
-#: apps/slynxsys/pages/tasks.c:351 apps/slynxsys/pages/hardware.c:221
+#: apps/slynxsys/pages/tasks.c:351 apps/slynxsys/pages/hardware.c:228
 #: apps/slynxsys/pages/models.c:1551
 msgid "Memory"
 msgstr "Memoria"
@@ -1043,7 +860,7 @@ msgid "Machines"
 msgstr "Máquinas"
 
 #: apps/aicovesx/editor.c:45 apps/aicovesx/jobwin.c:781 apps/art/main.c:1073
-#: apps/slynxsys/pages/hardware.c:215
+#: apps/slynxsys/pages/hardware.c:222
 msgid "Model"
 msgstr "Modelo"
 
@@ -1106,8 +923,9 @@ msgstr "número"
 msgid "all models"
 msgstr "todos los modelos"
 
-#: apps/aicovesx/editor.c:670 apps/slynxsys/net.c:836 apps/slynxsys/net.c:948
-#: apps/slynxsys/net.c:951 apps/slynxsys/pages/menu.c:634
+#: apps/aicovesx/editor.c:670 apps/slynxsys/ovpndlg.c:869
+#: apps/slynxsys/net.c:861 apps/slynxsys/net.c:977 apps/slynxsys/net.c:980
+#: apps/slynxsys/netsx.c:361 apps/slynxsys/pages/menu.c:634
 #: apps/slynxsys/pages/models.c:1386
 msgid "Saved."
 msgstr "Guardado."
@@ -1229,12 +1047,13 @@ msgstr "Copiando el LoRA en su carpeta …"
 
 #: apps/aicovesx/editor.c:1563 apps/aicovesx/editor.c:1594
 #: apps/aicovesx/editor.c:1750 apps/media/edit_ui.c:2425
-#: apps/slynxsys/pages/workspaces.c:468 apps/slynxsys/pages/autostart.c:331
-#: apps/slynxsys/pages/input.c:534 apps/slynxsys/pages/ssh.c:356
-#: apps/slynxsys/pages/ssh.c:373 apps/slynxsys/pages/ssh.c:890
-#: apps/slynxsys/pages/ssh.c:1090 apps/slynxsys/pages/ssh.c:1125
-#: apps/slynxsys/pages/tools.c:104 apps/slynxsys/pages/tools.c:106
-#: apps/slynxsys/pages/tools.c:228 apps/mail/main.c:3042
+#: apps/slynxsys/ovpndlg.c:972 apps/slynxsys/pages/workspaces.c:468
+#: apps/slynxsys/pages/autostart.c:331 apps/slynxsys/pages/input.c:534
+#: apps/slynxsys/pages/ssh.c:356 apps/slynxsys/pages/ssh.c:373
+#: apps/slynxsys/pages/ssh.c:890 apps/slynxsys/pages/ssh.c:1090
+#: apps/slynxsys/pages/ssh.c:1125 apps/slynxsys/pages/tools.c:104
+#: apps/slynxsys/pages/tools.c:106 apps/slynxsys/pages/tools.c:228
+#: apps/mail/main.c:3042
 msgid "Remove"
 msgstr "Eliminar"
 
@@ -1310,13 +1129,14 @@ msgstr "su nombre"
 #: apps/files/main.c:4807 apps/files/preview.c:1016 apps/files/props.c:670
 #: apps/nav/main.c:331 apps/media/main.c:2303 apps/media/edit_ui.c:3917
 #: apps/slynxsys/pages/machines.c:684 apps/slynxsys/pages/tasks.c:351
-#: apps/slynxsys/pages/keyring.c:835 apps/slynxsys/pages/vault.c:593
-#: apps/slynxsys/pages/models.c:1547 apps/slynxsys/pages/network.c:683
-#: apps/slynxsys/pages/programs.c:952 apps/slynxsys/pages/remote.c:435
-#: apps/slynxsys/pages/updates.c:742 apps/slynxsys/pages/wireguard.c:334
-#: apps/slynxsys/sshkeygen.c:874 apps/slynxsys/tooldlg.c:253
-#: apps/slynxsys/actiondlg.c:124 apps/slynxsys/xkbdlg.c:211
-#: apps/mail/main.c:3078 apps/mail/contacts.c:1642 apps/mail/contacts.c:2353
+#: apps/slynxsys/ovpndlg.c:116 apps/slynxsys/pages/keyring.c:835
+#: apps/slynxsys/pages/vault.c:593 apps/slynxsys/pages/models.c:1547
+#: apps/slynxsys/pages/network.c:782 apps/slynxsys/pages/programs.c:952
+#: apps/slynxsys/pages/remote.c:435 apps/slynxsys/pages/updates.c:742
+#: apps/slynxsys/pages/wireguard.c:334 apps/slynxsys/sshkeygen.c:874
+#: apps/slynxsys/tooldlg.c:253 apps/slynxsys/actiondlg.c:124
+#: apps/slynxsys/xkbdlg.c:211 apps/mail/main.c:3078 apps/mail/contacts.c:1642
+#: apps/mail/contacts.c:2353
 msgid "Name"
 msgstr "Nombre"
 
@@ -1461,7 +1281,7 @@ msgid "New mode…"
 msgstr "Nuevo modo…"
 
 #: apps/aicovesx/editor.c:1810 apps/aicovesx/main.c:5683
-#: apps/slynxsys/pages/screen.c:797
+#: apps/slynxsys/pages/screen.c:798
 msgid "Mode"
 msgstr "Modo"
 
@@ -1473,7 +1293,7 @@ msgstr "Un recuerdo por línea."
 msgid "Looks by itself, commands ask first. Never root"
 msgstr "Mira por sí sola, los comandos preguntan antes. Nunca root"
 
-#: apps/aicovesx/editor.c:1842 apps/slynxsys/pages/hardware.c:208
+#: apps/aicovesx/editor.c:1842 apps/slynxsys/pages/hardware.c:215
 msgid "This machine"
 msgstr "Esta máquina"
 
@@ -1533,15 +1353,15 @@ msgstr "No establecido"
 
 #: apps/aicovesx/editor.c:1890 apps/media/main.c:2226
 #: apps/slynxsys/pages/input.c:550 apps/slynxsys/pages/input.c:567
-#: apps/slynxsys/pages/network.c:100 apps/slynxsys/pages/screen.c:788
+#: apps/slynxsys/pages/network.c:105 apps/slynxsys/pages/screen.c:789
 msgid "On"
 msgstr "Encendido"
 
 #. TRANSLATORS: Bluetooth is off / on
 #: apps/aicovesx/editor.c:1890 apps/art/main.c:1094 apps/aicovesx/picwin.c:207
 #: apps/media/main.c:2215 apps/slynxsys/pages/input.c:550
-#: apps/slynxsys/pages/network.c:100 apps/slynxsys/pages/programs.c:942
-#: apps/slynxsys/pages/programs.c:2001 apps/slynxsys/pages/screen.c:825
+#: apps/slynxsys/pages/network.c:105 apps/slynxsys/pages/programs.c:942
+#: apps/slynxsys/pages/programs.c:2001 apps/slynxsys/pages/screen.c:826
 msgid "Off"
 msgstr "Apagado"
 
@@ -1964,11 +1784,16 @@ msgstr "Ejecutar ahora"
 msgid "Go on"
 msgstr "Continuar"
 
+#: apps/aicovesx/jobwin.c:478 apps/bar/bar.c:1552 apps/media/main.c:1187
+#: apps/slynxsys/pages/models.c:758
+msgid "Pause"
+msgstr "Pausar"
+
 #: apps/aicovesx/jobwin.c:478 apps/aicovesx/jobwin.c:837
 #: apps/aicovesx/main.c:5592 apps/control/control.c:1236
 #: apps/slynxsys/pages/handbook.c:716 apps/slynxsys/pages/handbook.c:826
 #: apps/slynxsys/pages/firewall.c:300 apps/slynxsys/pages/vault.c:818
-#: apps/slynxsys/pages/models.c:216 apps/slynxsys/pages/network.c:725
+#: apps/slynxsys/pages/models.c:216 apps/slynxsys/pages/network.c:824
 #: lib/apps.c:34
 msgid "Settings"
 msgstr "Ajustes"
@@ -2073,6 +1898,10 @@ msgid ""
 msgstr ""
 "Se inicia cuando no hay ninguno en ejecución. Si ya hay uno funcionando, se "
 "usa tal cual, nunca se detiene para un trabajo."
+
+#: apps/aicovesx/jobwin.c:783 apps/media/main.c:378
+msgid "Paused"
+msgstr "Pausado"
 
 #: apps/aicovesx/jobwin.c:786
 msgid "Task"
@@ -2190,8 +2019,9 @@ msgstr "%s no pudo ir a la papelera."
 msgid "Knowledge of %s"
 msgstr "Conocimiento de %s"
 
-#: apps/aicovesx/knowwin.c:315 apps/slynxsys/pages/aihelp.c:104
-#: apps/slynxsys/pages/disks.c:339 apps/slynxsys/pages/models.c:217
+#: apps/aicovesx/knowwin.c:315 apps/slynxsys/ovpndlg.c:1031
+#: apps/slynxsys/pages/aihelp.c:104 apps/slynxsys/pages/disks.c:339
+#: apps/slynxsys/pages/models.c:217
 msgid "Open folder"
 msgstr "Abrir carpeta"
 
@@ -2201,14 +2031,15 @@ msgstr "Abrir carpeta"
 #: apps/keyring/main.c:350 apps/nav/main.c:145 apps/nav/main.c:1003
 #: apps/media/edit_ui.c:2651 apps/media/edit_ui.c:3050
 #: apps/media/edit_ui.c:3517 apps/slynxsys/savedwin.c:255
-#: apps/slynxsys/conndlg.c:424 apps/slynxsys/dialog.c:239
-#: apps/slynxsys/pages/models.c:1143 apps/slynxsys/pages/models.c:1585
-#: apps/slynxsys/pages/remote.c:440 apps/slynxsys/pages/updates.c:660
-#: apps/slynxsys/pages/wireguard.c:344 apps/slynxsys/sshkeygen.c:472
-#: apps/slynxsys/sshkeygen.c:949 apps/slynxsys/sshkeygen.c:1156
-#: apps/slynxsys/tooldlg.c:318 apps/slynxsys/actiondlg.c:137
-#: apps/slynxsys/pages/aicheck.c:247 apps/slynxsys/xkbdlg.c:133
-#: apps/slynxsys/xkbdlg.c:214 apps/mail/compose.c:755
+#: apps/slynxsys/conndlg.c:506 apps/slynxsys/ovpndlg.c:1032
+#: apps/slynxsys/dialog.c:239 apps/slynxsys/pages/models.c:1143
+#: apps/slynxsys/pages/models.c:1585 apps/slynxsys/pages/remote.c:440
+#: apps/slynxsys/pages/updates.c:660 apps/slynxsys/pages/wireguard.c:344
+#: apps/slynxsys/sshkeygen.c:472 apps/slynxsys/sshkeygen.c:949
+#: apps/slynxsys/sshkeygen.c:1156 apps/slynxsys/tooldlg.c:318
+#: apps/slynxsys/actiondlg.c:137 apps/slynxsys/pages/aicheck.c:247
+#: apps/slynxsys/xkbdlg.c:133 apps/slynxsys/xkbdlg.c:214
+#: apps/mail/compose.c:755
 msgid "Close"
 msgstr "Cerrar"
 
@@ -2340,7 +2171,7 @@ msgid "Crying and more"
 msgstr "Llanto y más"
 
 #: apps/voice/main.c:124 apps/aicovesx/persona.c:64
-#: apps/slynxsys/pages/hardware.c:220 apps/slynxsys/pages/models.c:1166
+#: apps/slynxsys/pages/hardware.c:227 apps/slynxsys/pages/models.c:1166
 msgid "Temperature"
 msgstr "Temperatura"
 
@@ -2388,7 +2219,7 @@ msgstr "Longitud máxima"
 msgid "In tokens, 3000 ≈ 2 min"
 msgstr "En tokens, 3000 ≈ 2 min"
 
-#: apps/voice/main.c:135 apps/slynxsys/pages/hardware.c:217
+#: apps/voice/main.c:135 apps/slynxsys/pages/hardware.c:224
 #: apps/slynxsys/pages/input.c:562 apps/slynxsys/pages/input.c:574
 #: apps/slynxsys/pages/models.c:1558
 msgid "Speed"
@@ -3047,7 +2878,7 @@ msgstr "Suave"
 
 #: apps/art/main.c:1094 apps/aicovesx/picwin.c:207 apps/files/archive.c:565
 #: apps/slynxsys/pages/appearance.c:2563 apps/slynxsys/pages/appearance.c:2567
-#: apps/slynxsys/pages/programs.c:2082 apps/slynxsys/pages/screen.c:798
+#: apps/slynxsys/pages/programs.c:2082 apps/slynxsys/pages/screen.c:799
 msgid "Normal"
 msgstr "Normal"
 
@@ -3394,6 +3225,11 @@ msgstr "Deteniendo %s"
 msgid "Heard: in the field, Send when it's right"
 msgstr "Escuchado: en el campo, enviar cuando sea correcto"
 
+#: apps/aicovesx/main.c:1190 apps/aicovesx/main.c:5662
+#: apps/aicovesx/talk.c:1329 apps/btsend/btsend.c:631 apps/mail/compose.c:997
+msgid "Send"
+msgstr "Enviar"
+
 #: apps/aicovesx/main.c:1385
 #, c-format
 msgid "The model didn't get the picture: %s can't be read."
@@ -3644,7 +3480,7 @@ msgstr "(no vista)"
 
 #: apps/aicovesx/main.c:2914 apps/aicovesx/main.c:2939
 #: apps/aicovesx/main.c:2982 apps/aicovesx/writewin.c:1913
-#: apps/slynxsys/pages/network.c:400 apps/slynxsys/pages/ssh.c:422
+#: apps/slynxsys/pages/network.c:405 apps/slynxsys/pages/ssh.c:422
 msgid "No"
 msgstr "No"
 
@@ -3951,7 +3787,7 @@ msgstr "el modelo no pudo iniciarse (la ventana de chat indica el porqué)"
 msgid "Untitled chat (a title: type, Enter)"
 msgstr "Chat sin título (un título: escribe, Enter)"
 
-#: apps/aicovesx/main.c:5588 apps/slynxsys/pages/aichat.c:53
+#: apps/aicovesx/main.c:5588 apps/slynxsys/pages/aichat.c:55
 msgid "Personas"
 msgstr "Personas"
 
@@ -4676,6 +4512,7 @@ msgid "not saved yet: within a minute, or Ctrl+S"
 msgstr "aún no guardado: en menos de un minuto, o Ctrl+S"
 
 #: apps/aicovesx/writewin.c:330 apps/svg/main.c:1589
+#: apps/slynxsys/ovpndlg.c:239
 msgid "saved"
 msgstr "guardado"
 
@@ -4724,7 +4561,7 @@ msgstr "¿Aceptar los %d cambios?"
 msgid "Decline all %d changes?"
 msgstr "¿Rechazar los %d cambios?"
 
-#: apps/aicovesx/writewin.c:581 apps/slynxsys/pages/network.c:401
+#: apps/aicovesx/writewin.c:581 apps/slynxsys/pages/network.c:406
 msgid "Yes"
 msgstr "Sí"
 
@@ -4736,7 +4573,7 @@ msgstr "Aceptar todo"
 msgid "No to all"
 msgstr "No a todo"
 
-#: apps/aicovesx/writewin.c:681 apps/slynxsys/net.c:418
+#: apps/aicovesx/writewin.c:681 apps/slynxsys/net.c:425
 #: apps/slynxsys/passio.c:285
 #, c-format
 msgid "Can't read %s."
@@ -4749,10 +4586,10 @@ msgstr "Volver al borrador"
 #: apps/aicovesx/writewin.c:696 apps/aicovesx/writewin.c:1900
 #: apps/aicovesx/review.c:949 apps/slynxsys/pages/firewall.c:243
 #: apps/slynxsys/pages/framecap.c:220 apps/slynxsys/pages/keyring.c:153
-#: apps/slynxsys/pages/services.c:103 apps/slynxsys/pages/ssh.c:569
-#: apps/slynxsys/pages/ssh.c:750 apps/slynxsys/pages/ssh.c:810
-#: apps/slynxsys/pages/ssh.c:1136 apps/slynxsys/pages/web.c:356
-#: apps/slynxsys/pages/wireguard.c:134
+#: apps/slynxsys/pages/network.c:631 apps/slynxsys/pages/services.c:103
+#: apps/slynxsys/pages/ssh.c:569 apps/slynxsys/pages/ssh.c:750
+#: apps/slynxsys/pages/ssh.c:810 apps/slynxsys/pages/ssh.c:1136
+#: apps/slynxsys/pages/web.c:356 apps/slynxsys/pages/wireguard.c:134
 msgid "Done"
 msgstr "Hecho"
 
@@ -5201,7 +5038,7 @@ msgstr ""
 "Este giro aparece %d veces en el capítulo. Una vez es estilo, después es "
 "costumbre."
 
-#: apps/aicovesx/review.c:212 apps/slynxsys/pages/network.c:456
+#: apps/aicovesx/review.c:212 apps/slynxsys/pages/network.c:493
 msgid "open"
 msgstr "abierto"
 
@@ -5437,7 +5274,8 @@ msgid "Connected: %s%s · right click: VPNs"
 msgstr "Conectado: %s%s · clic derecho: VPNs"
 
 #: apps/bar/bar.c:518 apps/control/control.c:709
-#: apps/slynxsys/pages/machines.c:552 apps/slynxsys/pages/network.c:294
+#: apps/slynxsys/pages/machines.c:552 apps/slynxsys/pages/network.c:299
+#: apps/slynxsys/pages/network.c:615
 #, c-format
 msgid "Connecting …"
 msgstr "Conectando …"
@@ -5694,12 +5532,18 @@ msgstr "en uso por %s"
 msgid "Microphone"
 msgstr "Micrófono"
 
+#: apps/bar/bar.c:1871 apps/bar/bar.c:1883 apps/slynxsys/pages/sound.c:274
+#: apps/slynxsys/pages/sound.c:286 apps/slynxsys/pages/sound.c:296
+#: apps/slynxsys/pages/sound.c:311
+msgid "Mute"
+msgstr "Silenciar"
+
 #: apps/bar/bar.c:1873
 msgid "Sound settings …"
 msgstr "Ajustes de sonido …"
 
 #: apps/bar/bar.c:1972 apps/slynxsys/pages/programs.c:1360
-#: apps/slynxsys/pages/screen.c:829
+#: apps/slynxsys/pages/screen.c:830
 msgid "Colour temperature"
 msgstr "Temperatura de color"
 
@@ -5712,7 +5556,7 @@ msgid "Screen settings …"
 msgstr "Ajustes de pantalla …"
 
 #: apps/bar/bar.c:2032 apps/bar/bar.c:2038 apps/bar/bar.c:2188
-#: apps/btsend/btsend.c:267 apps/slynxsys/pages/network.c:650
+#: apps/btsend/btsend.c:267 apps/slynxsys/pages/network.c:749
 #: apps/slynxsys/pages/programs.c:1354
 msgid "Bluetooth"
 msgstr "Bluetooth"
@@ -5743,7 +5587,7 @@ msgstr "Enviar un archivo …"
 msgid "Bluetooth settings …"
 msgstr "Configuración de Bluetooth …"
 
-#: apps/bar/bar.c:2244 apps/slynxsys/pages/network.c:768
+#: apps/bar/bar.c:2244 apps/slynxsys/pages/network.c:878
 msgid "Bluetooth on"
 msgstr "Bluetooth activado"
 
@@ -5791,7 +5635,7 @@ msgstr "00:00"
 msgid " · connected"
 msgstr " · conectado"
 
-#: apps/btsend/btsend.c:121 apps/slynxsys/pages/network.c:766
+#: apps/btsend/btsend.c:121 apps/slynxsys/pages/network.c:876
 msgid "No Bluetooth here, or bluetoothd isn't running."
 msgstr "No hay Bluetooth aquí, o bluetoothd no se está ejecutando."
 
@@ -6141,6 +5985,7 @@ msgid "Couldn't save %s as root."
 msgstr "No se pudo guardar %s como root."
 
 #: apps/edit/main.c:964 apps/edit/main.c:1048 apps/files/root.c:60
+#: apps/slynxsys/ovpndlg.c:916
 msgid "Root password needed…"
 msgstr "Se necesita la contraseña de root…"
 
@@ -6241,7 +6086,7 @@ msgid "By its name"
 msgstr "Por su nombre"
 
 #: apps/edit/main.c:1487 apps/slynxsys/pages/appearance.c:2467
-#: apps/slynxsys/pages/appearance.c:2553 apps/slynxsys/pages/screen.c:833
+#: apps/slynxsys/pages/appearance.c:2553 apps/slynxsys/pages/screen.c:834
 #: apps/slynxsys/pages/terminal.c:694
 msgid "Colours"
 msgstr "Colores"
@@ -6961,10 +6806,12 @@ msgid "Extract"
 msgstr "Extraer"
 
 #: apps/files/archive.c:310 apps/files/archive.c:871 apps/keyring/nmagent.c:123
-#: apps/slynxsys/savedwin.c:250 apps/slynxsys/pages/keyring.c:683
-#: apps/slynxsys/pages/vault.c:455 apps/slynxsys/pages/vault.c:599
-#: apps/slynxsys/pages/network.c:687 apps/mail/main.c:2356
-#: apps/mail/main.c:3094 apps/mail/main.c:3107 apps/mail/contacts.c:1648
+#: apps/slynxsys/savedwin.c:250 apps/slynxsys/conndlg.c:435
+#: apps/slynxsys/ovpndlg.c:89 apps/slynxsys/ovpndlg.c:138
+#: apps/slynxsys/pages/keyring.c:683 apps/slynxsys/pages/vault.c:455
+#: apps/slynxsys/pages/vault.c:599 apps/slynxsys/pages/network.c:786
+#: apps/mail/main.c:2356 apps/mail/main.c:3094 apps/mail/main.c:3107
+#: apps/mail/contacts.c:1648
 msgid "Password"
 msgstr "Contraseña"
 
@@ -7070,7 +6917,8 @@ msgstr[1] "Empaqueta estos %d en un archivo:"
 msgid "Save in"
 msgstr "Guardar en"
 
-#: apps/files/archive.c:868 apps/slynxsys/conndlg.c:71
+#: apps/files/archive.c:868 apps/slynxsys/conndlg.c:74
+#: apps/slynxsys/ovpndlg.c:130
 msgid "Compression"
 msgstr "Compresión"
 
@@ -7082,7 +6930,8 @@ msgstr "ninguna: un zip normal"
 msgid "Repeat"
 msgstr "Repetir"
 
-#: apps/files/archive.c:881 apps/mail/main.c:3085 apps/mail/main.c:3101
+#: apps/files/archive.c:881 apps/slynxsys/ovpndlg.c:101 apps/mail/main.c:3085
+#: apps/mail/main.c:3101
 msgid "Encryption"
 msgstr "Cifrado"
 
@@ -7365,8 +7214,8 @@ msgid "encrypted"
 msgstr "cifrado"
 
 #. TRANSLATORS: a server in the Computer column while ssh still tries to reach it
-#: apps/files/main.c:929 apps/slynxsys/net.c:667
-#: apps/slynxsys/pages/network.c:463
+#: apps/files/main.c:929 apps/slynxsys/net.c:686
+#: apps/slynxsys/pages/network.c:500
 msgid "connecting…"
 msgstr "conectando…"
 
@@ -7380,7 +7229,7 @@ msgstr "● conectado"
 msgid "network"
 msgstr "red"
 
-#: apps/files/main.c:937 apps/slynxsys/net.c:670
+#: apps/files/main.c:937 apps/slynxsys/net.c:689
 msgid "not connected"
 msgstr "no conectado"
 
@@ -7431,12 +7280,18 @@ msgstr ""
 #: apps/files/main.c:1427 apps/files/main.c:4041 apps/keyring/nmagent.c:324
 #: apps/mount/mount.c:465 apps/mount/mount.c:471 apps/mount/mount.c:472
 #: apps/mount/mount.c:597 apps/slynxsys/pages/machines.c:698
-#: apps/slynxsys/pages/network.c:124 apps/slynxsys/pages/network.c:459
-#: apps/slynxsys/pages/network.c:473 apps/slynxsys/pages/network.c:688
-#: apps/slynxsys/pages/network.c:702 apps/slynxsys/pages/network.c:713
-#: apps/mail/main.c:2354
+#: apps/slynxsys/pages/network.c:129 apps/slynxsys/pages/network.c:477
+#: apps/slynxsys/pages/network.c:496 apps/slynxsys/pages/network.c:510
+#: apps/slynxsys/pages/network.c:787 apps/slynxsys/pages/network.c:801
+#: apps/slynxsys/pages/network.c:812 apps/mail/main.c:2354
 msgid "Connect"
 msgstr "Conectar"
+
+#. TRANSLATORS: a server in the Computer column: not listed any more (slynxsys shows it again)
+#: apps/files/main.c:1429 apps/slynxsys/pages/keyring.c:673
+#: apps/slynxsys/pages/vault.c:452
+msgid "Hide"
+msgstr "Ocultar"
 
 #: apps/files/main.c:1431 apps/files/main.c:3877
 msgid "Mount"
@@ -7458,9 +7313,10 @@ msgstr "Desmontar"
 msgid "Safe to remove"
 msgstr "Seguro para extraer"
 
-#: apps/files/main.c:1450 apps/slynxsys/pages/network.c:124
-#: apps/slynxsys/pages/network.c:459 apps/slynxsys/pages/network.c:473
-#: apps/slynxsys/pages/network.c:724 apps/slynxsys/pages/network.c:753
+#: apps/files/main.c:1450 apps/slynxsys/pages/network.c:129
+#: apps/slynxsys/pages/network.c:477 apps/slynxsys/pages/network.c:496
+#: apps/slynxsys/pages/network.c:510 apps/slynxsys/pages/network.c:823
+#: apps/slynxsys/pages/network.c:853
 msgid "Disconnect"
 msgstr "Desconectar"
 
@@ -7493,7 +7349,7 @@ msgstr "Más antiguo primero"
 #: apps/media/edit_ui.c:3905 apps/slynxsys/pages/appearance.c:2570
 #: apps/slynxsys/pages/printers.c:358 apps/slynxsys/pages/programs.c:575
 #: apps/slynxsys/pages/programs.c:1092 apps/slynxsys/pages/programs.c:1796
-#: apps/slynxsys/pages/screen.c:818
+#: apps/slynxsys/pages/screen.c:819
 msgid "Size"
 msgstr "Tamaño"
 
@@ -7968,8 +7824,8 @@ msgstr ""
 "funcionan tal cual, smb://server/share, o rsh://server (sin cifrado: solo en "
 "redes de confianza))."
 
-#: apps/files/main.c:4066 apps/slynxsys/pages/network.c:510
-#: apps/slynxsys/pages/network.c:574
+#: apps/files/main.c:4066 apps/slynxsys/pages/network.c:549
+#: apps/slynxsys/pages/network.c:613
 msgid "Disconnected."
 msgstr "Desconectado."
 
@@ -8090,7 +7946,7 @@ msgstr "Una carpeta o archivo, luego Enter"
 
 #: apps/files/main.c:4766 apps/slynxsys/pages/machines.c:156
 #: apps/slynxsys/pages/aidefaults.c:123 apps/slynxsys/pages/aihelp.c:679
-#: apps/slynxsys/pages/network.c:94 apps/slynxsys/pages/network.c:769
+#: apps/slynxsys/pages/network.c:99 apps/slynxsys/pages/network.c:879
 #: apps/slynxsys/pages/pages.c:85 apps/mail/main.c:1535
 #: apps/mail/contacts.c:1624
 msgid "Search"
@@ -8885,16 +8741,16 @@ msgstr "Todo lo que hay dentro…"
 msgid "The root window closed."
 msgstr "La ventana root se cerró."
 
-#: apps/files/root.c:36
+#: apps/files/root.c:36 apps/slynxsys/ovpndlg.c:904
 msgid "Open as root: cancelled."
 msgstr "Abrir como root: cancelado."
 
-#: apps/files/root.c:37
+#: apps/files/root.c:37 apps/slynxsys/ovpndlg.c:905
 msgid "Open as root: not allowed (or no polkit agent is running)."
 msgstr ""
 "Abrir como root: no permitido (o no hay ningún agente polkit ejecutándose)."
 
-#: apps/files/root.c:38
+#: apps/files/root.c:38 apps/slynxsys/ovpndlg.c:905 apps/slynxsys/ovpndlg.c:914
 msgid "Open as root didn't work."
 msgstr "No se pudo abrir como root."
 
@@ -9276,8 +9132,8 @@ msgstr "La contraseña de %s:"
 
 #: apps/keyring/polagent.c:405 apps/mount/mount.c:585 apps/shot/shot.c:594
 #: apps/shot/shot.c:1289 apps/slynxsys/askpass.c:81
-#: apps/slynxsys/pages/autostart.c:342 apps/slynxsys/pages/network.c:398
-#: lib/w_font.c:466
+#: apps/slynxsys/pages/autostart.c:342 apps/slynxsys/pages/network.c:403
+#: apps/slynxsys/pages/network.c:645 lib/w_font.c:466
 msgid "OK"
 msgstr "OK"
 
@@ -9313,18 +9169,18 @@ msgstr "¿APAGAR? LO QUE NO GUARDASTE SE PIERDE"
 msgid "RESTART? WHAT U DIDNT SAVE IZ GONE"
 msgstr "¿REINICIAR? LO QUE NO GUARDASTE SE PIERDE"
 
-#: apps/lock/main.c:1073 apps/power/main.c:740
+#: apps/lock/main.c:1073 apps/power/main.c:774
 msgid "Sleep"
 msgstr "Suspender"
 
 #: apps/lock/main.c:1073 apps/nav/main.c:76 apps/nav/conf.c:87
-#: apps/power/main.c:740 apps/slynxsys/pages/services.c:70
+#: apps/power/main.c:774 apps/slynxsys/pages/services.c:70
 #: apps/slynxsys/pages/web.c:524
 msgid "Restart"
 msgstr "Reiniciar"
 
 #: apps/lock/main.c:1073 apps/nav/main.c:76 apps/nav/conf.c:87
-#: apps/power/main.c:740
+#: apps/power/main.c:774
 msgid "Shut down"
 msgstr "Apagar"
 
@@ -9736,25 +9592,25 @@ msgstr "Cambiar icono…"
 msgid "Close it, open nothing (a right click too)"
 msgstr "Cerrar sin abrir nada (también con clic derecho)"
 
-#: apps/power/main.c:588
+#: apps/power/main.c:600
 #, c-format
 msgid "%d %%, charging"
 msgstr "%d %%, cargando"
 
-#: apps/power/main.c:590
+#: apps/power/main.c:602
 #, c-format
 msgid "%d %%, about %d h %02d min left"
 msgstr "%d %%, quedan aprox. %d h %02d min"
 
-#: apps/power/main.c:594 apps/slynxsys/pages/power.c:411
+#: apps/power/main.c:606 apps/slynxsys/pages/power.c:411
 msgid "Plugged in"
 msgstr "Conectado"
 
-#: apps/power/main.c:594 apps/slynxsys/pages/power.c:411
+#: apps/power/main.c:606 apps/slynxsys/pages/power.c:411
 msgid "On battery"
 msgstr "Con batería"
 
-#: apps/power/main.c:602
+#: apps/power/main.c:614
 #, c-format
 msgid ""
 "%d %% left. Plug the charger in soon; it goes to sleep by itself at the very "
@@ -9762,29 +9618,29 @@ msgid ""
 msgstr ""
 "Queda un %d %%. Conecta el cargador pronto; se suspenderá solo al terminar."
 
-#: apps/power/main.c:603
+#: apps/power/main.c:615
 #, c-format
 msgid "%d %% left. Plug the charger in soon."
 msgstr "Queda un %d %%. Conecta el cargador pronto."
 
-#: apps/power/main.c:604
+#: apps/power/main.c:616
 msgid "Battery low"
 msgstr "Batería baja"
 
-#: apps/power/main.c:609
+#: apps/power/main.c:621
 msgid "Battery empty"
 msgstr "Batería agotada"
 
-#: apps/power/main.c:609
+#: apps/power/main.c:621
 msgid "Going to sleep now, so nothing is lost."
 msgstr "Entrando en suspensión ahora para no perder nada."
 
-#: apps/power/main.c:742 apps/slynxsys/pages/pages.c:100
+#: apps/power/main.c:776 apps/slynxsys/pages/pages.c:100
 #: apps/slynxsys/pages/power.c:464
 msgid "Power"
 msgstr "Energía"
 
-#: apps/power/main.c:742
+#: apps/power/main.c:776
 msgid "What now?"
 msgstr "¿Qué ahora?"
 
@@ -10217,6 +10073,11 @@ msgstr "Aún no se ha guardado nada."
 msgid "It's recording: Edit after it's saved."
 msgstr "Está grabando: Editar, cuando esté guardado."
 
+#: apps/media/main.c:1187 apps/media/main.c:2279
+#: apps/slynxsys/pages/models.c:758
+msgid "Resume"
+msgstr "Reanudar"
+
 #: apps/media/main.c:1191
 msgid "No video encoder works with this ffmpeg: only sound can be recorded."
 msgstr ""
@@ -10370,7 +10231,7 @@ msgid "It's still recording. Stop and save it, then close?"
 msgstr "Sigue grabando. ¿Parar, guardar y luego cerrar?"
 
 #: apps/media/main.c:2215 apps/slynxsys/pages/appearance.c:2335
-#: apps/slynxsys/pages/power.c:395 apps/slynxsys/pages/screen.c:777
+#: apps/slynxsys/pages/power.c:395 apps/slynxsys/pages/screen.c:778
 msgid "Screen"
 msgstr "Pantalla"
 
@@ -11336,8 +11197,9 @@ msgstr "un nombre corto: gpubox"
 msgid "the other machine: 192.168.1.50 or box.local"
 msgstr "el otro ordenador: 192.168.1.50 o box.local"
 
-#: apps/slynxsys/pages/machines.c:686 apps/slynxsys/conndlg.c:144
-#: apps/slynxsys/conndlg.c:148 apps/slynxsys/pages/keyring.c:687
+#: apps/slynxsys/pages/machines.c:686 apps/slynxsys/conndlg.c:150
+#: apps/slynxsys/conndlg.c:154 apps/slynxsys/ovpndlg.c:75
+#: apps/slynxsys/ovpndlg.c:135 apps/slynxsys/pages/keyring.c:687
 #: apps/slynxsys/pages/vault.c:459 apps/slynxsys/pages/vault.c:603
 #: apps/slynxsys/pages/remote.c:436 apps/slynxsys/pages/wireguard.c:335
 #: apps/slynxsys/pages/wireguard.c:339 apps/slynxsys/tooldlg.c:283
@@ -11392,7 +11254,7 @@ msgstr "Máquinas…"
 #: apps/slynxsys/pages/machines.c:775 apps/slynxsys/pages/aidefaults.c:179
 #: apps/slynxsys/pages/aihelp.c:667 apps/slynxsys/pages/aihelp.c:673
 #: apps/slynxsys/pages/aihelp.c:679 apps/slynxsys/pages/aihelp.c:686
-#: apps/slynxsys/pages/models.c:1655 apps/slynxsys/pages/aichat.c:64
+#: apps/slynxsys/pages/models.c:1655 apps/slynxsys/pages/aichat.c:66
 #: apps/slynxsys/pages/pages.c:107 apps/slynxsys/pages/aicheck.c:325
 #: lib/apps.c:33
 msgid "AI"
@@ -11495,9 +11357,9 @@ msgid "Asked to end"
 msgstr "Finalización solicitada"
 
 #: apps/slynxsys/pages/tasks.c:405 apps/slynxsys/pages/keyring.c:180
-#: apps/slynxsys/pages/monitor.c:335 apps/slynxsys/pages/power.c:238
-#: apps/slynxsys/pages/ssh.c:633 apps/slynxsys/pages/ssh.c:876
-#: apps/traffic/main.c:375
+#: apps/slynxsys/pages/monitor.c:335 apps/slynxsys/pages/network.c:660
+#: apps/slynxsys/pages/power.c:238 apps/slynxsys/pages/ssh.c:633
+#: apps/slynxsys/pages/ssh.c:876 apps/traffic/main.c:375
 msgid "Root password needed …"
 msgstr "Se necesita la contraseña de root …"
 
@@ -11561,10 +11423,10 @@ msgid "■ ask to stop, ⊘ kill, × all with that name. 100 % = one core"
 msgstr "■ pedir que termine, ⊘ kill, × todos con ese nombre. 100 % = un núcleo"
 
 #: apps/slynxsys/pages/tasks.c:535 apps/slynxsys/pages/autostart.c:464
-#: apps/slynxsys/pages/framecap.c:267 apps/slynxsys/pages/hardware.c:212
-#: apps/slynxsys/pages/hardware.c:251 apps/slynxsys/pages/disks.c:646
+#: apps/slynxsys/pages/framecap.c:267 apps/slynxsys/pages/hardware.c:219
+#: apps/slynxsys/pages/hardware.c:258 apps/slynxsys/pages/disks.c:646
 #: apps/slynxsys/pages/input.c:609 apps/slynxsys/pages/keys.c:626
-#: apps/slynxsys/pages/monitor.c:427 apps/slynxsys/pages/network.c:818
+#: apps/slynxsys/pages/monitor.c:427 apps/slynxsys/pages/network.c:928
 #: apps/slynxsys/pages/pages.c:103 apps/slynxsys/pages/power.c:464
 #: apps/slynxsys/pages/printers.c:373 apps/slynxsys/pages/programs.c:2329
 #: apps/slynxsys/pages/sensors.c:223 apps/slynxsys/pages/services.c:194
@@ -11581,7 +11443,7 @@ msgstr "Gestor de tareas"
 msgid "from %s"
 msgstr "de %s"
 
-#: apps/slynxsys/bind.c:527 apps/slynxsys/pages/network.c:242
+#: apps/slynxsys/bind.c:527 apps/slynxsys/pages/network.c:247
 msgid "Couldn't write a settings file."
 msgstr "No se pudo escribir el archivo de configuración."
 
@@ -11602,105 +11464,116 @@ msgstr "Guardado: cada programa slynx cambia ahora."
 msgid "Bluetooth isn't there (bluetoothd not running?)"
 msgstr "Bluetooth no está disponible (¿no se ejecuta bluetoothd?)"
 
-#: apps/slynxsys/conndlg.c:38
+#: apps/slynxsys/conndlg.c:41 apps/slynxsys/ovpndlg.c:44
 msgid "Certificates"
 msgstr "Certificados"
 
-#: apps/slynxsys/conndlg.c:38
+#: apps/slynxsys/conndlg.c:41 apps/slynxsys/ovpndlg.c:44
 msgid "User name and password"
 msgstr "Nombre de usuario y contraseña"
 
-#: apps/slynxsys/conndlg.c:38
+#: apps/slynxsys/conndlg.c:41 apps/slynxsys/ovpndlg.c:44
 msgid "Password and certificates"
 msgstr "Contraseña y certificados"
 
-#: apps/slynxsys/conndlg.c:39 apps/slynxsys/conndlg.c:63
+#: apps/slynxsys/conndlg.c:42 apps/slynxsys/conndlg.c:66
+#: apps/slynxsys/ovpndlg.c:90 apps/slynxsys/ovpndlg.c:818
 msgid "Static key"
 msgstr "Clave estática"
 
-#: apps/slynxsys/conndlg.c:41 apps/slynxsys/conndlg.c:49
-#: apps/slynxsys/pages/appearance.c:2438 apps/slynxsys/pages/hardware.c:105
-#: apps/slynxsys/pages/hardware.c:124 apps/slynxsys/pages/keys.c:552
+#: apps/slynxsys/conndlg.c:44 apps/slynxsys/conndlg.c:52
+#: apps/slynxsys/ovpndlg.c:48 apps/slynxsys/ovpndlg.c:57
+#: apps/slynxsys/ovpndlg.c:69 apps/slynxsys/ovpndlg.c:232
+#: apps/slynxsys/pages/appearance.c:2438 apps/slynxsys/pages/hardware.c:112
+#: apps/slynxsys/pages/hardware.c:131 apps/slynxsys/pages/keys.c:552
 #: apps/slynxsys/pages/models.c:1413 apps/slynxsys/pages/web.c:183
 #: apps/slynxsys/xkb.c:35
 msgid "none"
 msgstr "ninguno"
 
-#: apps/slynxsys/conndlg.c:44
+#: apps/slynxsys/conndlg.c:47
 msgid "the server's (default)"
 msgstr "el del servidor (por defecto)"
 
-#: apps/slynxsys/conndlg.c:47
+#: apps/slynxsys/conndlg.c:50
 msgid "the default"
 msgstr "el predeterminado"
 
-#: apps/slynxsys/conndlg.c:49
+#: apps/slynxsys/conndlg.c:52 apps/slynxsys/ovpndlg.c:65
 msgid "none, but the server may"
 msgstr "ninguno, pero el servidor puede"
 
-#: apps/slynxsys/conndlg.c:51
+#: apps/slynxsys/conndlg.c:54
 msgid "tun (the usual)"
 msgstr "tun (el habitual)"
 
-#: apps/slynxsys/conndlg.c:55 apps/slynxsys/pages/pages.c:114
-#: apps/slynxsys/pages/remote.c:531 apps/slynxsys/pages/web.c:633
-#: apps/slynxsys/pages/wireguard.c:428 apps/mail/main.c:3082
-#: apps/mail/main.c:3098
+#: apps/slynxsys/conndlg.c:58 apps/slynxsys/ovpndlg.c:75
+#: apps/slynxsys/pages/pages.c:114 apps/slynxsys/pages/remote.c:531
+#: apps/slynxsys/pages/web.c:633 apps/slynxsys/pages/wireguard.c:428
+#: apps/mail/main.c:3082 apps/mail/main.c:3098
 msgid "Server"
 msgstr "Servidor"
 
-#: apps/slynxsys/conndlg.c:55
+#: apps/slynxsys/conndlg.c:58
 msgid "vpn.example.com (several: a, b)"
 msgstr "vpn.example.com (varios: a, b)"
 
 #. TRANSLATORS: the port the SSH server listens on
-#: apps/slynxsys/conndlg.c:56 apps/slynxsys/pages/firewall.c:313
+#: apps/slynxsys/conndlg.c:59 apps/slynxsys/ovpndlg.c:76
+#: apps/slynxsys/ovpndlg.c:136 apps/slynxsys/pages/firewall.c:313
 #: apps/slynxsys/pages/ports.c:253 apps/slynxsys/pages/remote.c:438
 #: apps/slynxsys/pages/ssh.c:228 apps/mail/main.c:3083 apps/mail/main.c:3099
 msgid "Port"
 msgstr "Puerto"
 
-#: apps/slynxsys/conndlg.c:57
+#: apps/slynxsys/conndlg.c:60
 msgid "Use TCP (instead of UDP)"
 msgstr "Usar TCP (en lugar de UDP)"
 
-#: apps/slynxsys/conndlg.c:58
+#: apps/slynxsys/conndlg.c:61 apps/slynxsys/ovpndlg.c:82
 msgid "Login with"
 msgstr "Iniciar sesión con"
 
-#: apps/slynxsys/conndlg.c:58
+#: apps/slynxsys/conndlg.c:61 apps/slynxsys/conndlg.c:428
+#: apps/slynxsys/ovpndlg.c:82
 msgid "Login"
 msgstr "Iniciar sesión"
 
-#: apps/slynxsys/conndlg.c:59
+#: apps/slynxsys/conndlg.c:62 apps/slynxsys/ovpndlg.c:83
+#: apps/slynxsys/ovpndlg.c:817
 msgid "CA certificate"
 msgstr "Certificado CA"
 
-#: apps/slynxsys/conndlg.c:59
+#: apps/slynxsys/conndlg.c:62
 msgid "the server's CA: ca.crt"
 msgstr "la CA del servidor: ca.crt"
 
-#: apps/slynxsys/conndlg.c:60
+#: apps/slynxsys/conndlg.c:63 apps/slynxsys/ovpndlg.c:84
+#: apps/slynxsys/ovpndlg.c:817
 msgid "Your certificate"
 msgstr "Tu certificado"
 
-#: apps/slynxsys/conndlg.c:61
+#: apps/slynxsys/conndlg.c:64 apps/slynxsys/ovpndlg.c:85
+#: apps/slynxsys/ovpndlg.c:818
 msgid "Your key"
 msgstr "Tu clave"
 
-#: apps/slynxsys/conndlg.c:62 apps/mail/main.c:3090 apps/mail/main.c:3103
+#: apps/slynxsys/conndlg.c:65 apps/slynxsys/conndlg.c:431
+#: apps/slynxsys/ovpndlg.c:88 apps/slynxsys/ovpndlg.c:137 apps/mail/main.c:3090
+#: apps/mail/main.c:3103
 msgid "User name"
 msgstr "Nombre de usuario"
 
-#: apps/slynxsys/conndlg.c:64 apps/slynxsys/conndlg.c:68
+#: apps/slynxsys/conndlg.c:67 apps/slynxsys/conndlg.c:71
+#: apps/slynxsys/ovpndlg.c:91 apps/slynxsys/ovpndlg.c:111
 msgid "Its direction"
 msgstr "Su dirección"
 
-#: apps/slynxsys/conndlg.c:65
+#: apps/slynxsys/conndlg.c:68
 msgid "Cipher"
 msgstr "Cifrado"
 
-#: apps/slynxsys/conndlg.c:65 apps/slynxsys/pages/traffic.c:86
+#: apps/slynxsys/conndlg.c:68 apps/slynxsys/pages/traffic.c:86
 #: apps/slynxsys/pages/browsers.c:264 apps/slynxsys/pages/firewall.c:332
 #: apps/slynxsys/pages/keyring.c:845 apps/slynxsys/pages/pages.c:110
 #: apps/slynxsys/pages/ports.c:269 apps/slynxsys/pages/programs.c:1168
@@ -11709,87 +11582,87 @@ msgstr "Cifrado"
 msgid "Security"
 msgstr "Seguridad"
 
-#: apps/slynxsys/conndlg.c:67
+#: apps/slynxsys/conndlg.c:70
 msgid "TLS auth key"
 msgstr "Clave de autenticación TLS"
 
-#: apps/slynxsys/conndlg.c:69
+#: apps/slynxsys/conndlg.c:72
 msgid "TLS crypt key"
 msgstr "Clave de cifrado TLS"
 
-#: apps/slynxsys/conndlg.c:70
+#: apps/slynxsys/conndlg.c:73
 msgid "Make sure it is the server (its certificate says so)"
 msgstr "Asegúrate de que es el servidor (su certificado lo indica)"
 
-#: apps/slynxsys/conndlg.c:71
+#: apps/slynxsys/conndlg.c:74 apps/slynxsys/ovpndlg.c:121
 msgid "Connection"
 msgstr "Conexión"
 
-#: apps/slynxsys/conndlg.c:72
+#: apps/slynxsys/conndlg.c:75 apps/slynxsys/ovpndlg.c:121
 msgid "Device"
 msgstr "Dispositivo"
 
-#: apps/slynxsys/conndlg.c:145
+#: apps/slynxsys/conndlg.c:151
 msgid "Automatic (DHCP)"
 msgstr "Automático (DHCP)"
 
-#: apps/slynxsys/conndlg.c:145
+#: apps/slynxsys/conndlg.c:151
 msgid "Fixed address"
 msgstr "Dirección fija"
 
-#: apps/slynxsys/conndlg.c:150
+#: apps/slynxsys/conndlg.c:156
 msgid "192.168.1.20/24"
 msgstr "192.168.1.20/24"
 
-#: apps/slynxsys/conndlg.c:152
+#: apps/slynxsys/conndlg.c:158
 msgid "IP address"
 msgstr "Dirección IP"
 
-#: apps/slynxsys/conndlg.c:153
+#: apps/slynxsys/conndlg.c:159
 msgid "192.168.1.1 (the router)"
 msgstr "192.168.1.1 (el router)"
 
-#: apps/slynxsys/conndlg.c:155
+#: apps/slynxsys/conndlg.c:161
 msgid "Gateway"
 msgstr "Puerta de enlace"
 
-#: apps/slynxsys/conndlg.c:157
+#: apps/slynxsys/conndlg.c:163
 msgid "e.g. 1.1.1.1, 9.9.9.9 (empty: the router's)"
 msgstr "ej. 1.1.1.1, 9.9.9.9 (vacío: la del router)"
 
-#: apps/slynxsys/conndlg.c:159
+#: apps/slynxsys/conndlg.c:165 apps/slynxsys/conndlg.c:437
 msgid "DNS"
 msgstr "DNS"
 
-#: apps/slynxsys/conndlg.c:161
+#: apps/slynxsys/conndlg.c:167
 msgid "Saving reconnects"
 msgstr "Guardar reconecta"
 
-#: apps/slynxsys/conndlg.c:220 apps/slynxsys/pages/web.c:211
+#: apps/slynxsys/conndlg.c:226 apps/slynxsys/pages/web.c:211
 msgid "not found"
 msgstr "no encontrado"
 
-#: apps/slynxsys/conndlg.c:363
+#: apps/slynxsys/conndlg.c:369 apps/slynxsys/conndlg.c:442
 msgid "Routing"
 msgstr "Enrutamiento"
 
-#: apps/slynxsys/conndlg.c:364
+#: apps/slynxsys/conndlg.c:370 apps/slynxsys/conndlg.c:443
 msgid "Split tunnel"
 msgstr "Túnel dividido"
 
-#: apps/slynxsys/conndlg.c:367
+#: apps/slynxsys/conndlg.c:373 apps/slynxsys/conndlg.c:445
 msgid "On: only the VPN's network. Off: everything"
 msgstr "Sí: solo la red de la VPN. No: todo"
 
-#: apps/slynxsys/conndlg.c:368
+#: apps/slynxsys/conndlg.c:374
 msgid "All options"
 msgstr "Todas las opciones"
 
-#: apps/slynxsys/conndlg.c:369
+#: apps/slynxsys/conndlg.c:375
 msgid "key = value, one per line"
 msgstr "clave = valor, uno por línea"
 
-#: apps/slynxsys/conndlg.c:373
+#: apps/slynxsys/conndlg.c:379
 msgid ""
 "Passwords aren't here: slynx-keyring keeps them, and asks when the VPN "
 "connects."
@@ -11797,15 +11670,47 @@ msgstr ""
 "Las contraseñas no están aquí: slynx-keyring las guarda y las pide cuando la "
 "VPN se conecta."
 
-#: apps/slynxsys/conndlg.c:399
+#: apps/slynxsys/conndlg.c:388 apps/slynxsys/ovpndlg.c:771
+msgid "slynx-net doesn't have this VPN, or doesn't answer."
+msgstr "slynx-net no tiene esta VPN o no responde."
+
+#: apps/slynxsys/conndlg.c:406 apps/slynxsys/ovpndlg.c:836
+msgid "Not saved: its settings were only read now."
+msgstr "No se ha guardado: sus ajustes acaban de leerse."
+
+#: apps/slynxsys/conndlg.c:410
+msgid "Not saved: slynx-net doesn't have this VPN, or doesn't answer."
+msgstr "No se ha guardado: slynx-net no tiene esta VPN o no responde."
+
+#: apps/slynxsys/conndlg.c:432 apps/slynxsys/ovpndlg.c:795
+msgid "saved (empty: stays)"
+msgstr "guardada (vacío: no cambia)"
+
+#: apps/slynxsys/conndlg.c:440 apps/slynxsys/ovpndlg.c:97
+msgid "Domains"
+msgstr "Dominios"
+
+#: apps/slynxsys/conndlg.c:441
+msgid "Names in these domains are asked for through the VPN"
+msgstr "Los nombres de estos dominios se resuelven a través de la VPN"
+
+#: apps/slynxsys/conndlg.c:477 apps/slynxsys/ovpndlg.c:1011
 msgid "Eight settings windows are open: close one first."
 msgstr "Hay ocho ventanas de ajustes abiertas: cierra una primero."
 
-#: apps/slynxsys/conndlg.c:408
+#: apps/slynxsys/conndlg.c:487
+msgid ""
+"This VPN's login, domains and routing. Certificates and options come from "
+"its file."
+msgstr ""
+"Inicio de sesión, dominios y rutas de esta VPN. Los certificados y las "
+"opciones vienen de su archivo."
+
+#: apps/slynxsys/conndlg.c:488
 msgid "This VPN's settings. NetworkManager keeps them; Save hands them over."
 msgstr "Ajustes de esta VPN. NetworkManager los guarda; Save los entrega."
 
-#: apps/slynxsys/conndlg.c:409
+#: apps/slynxsys/conndlg.c:489
 msgid ""
 "Its address on the network (IPv4): given by the router (automatic), or a "
 "fixed one you choose. Extra name servers (DNS) go with either."
@@ -11813,6 +11718,389 @@ msgstr ""
 "Su dirección en la red (IPv4): la da el router (automática) o una fija que "
 "tú elijas. Los servidores de nombres adicionales (DNS) se aplican en ambos "
 "casos."
+
+#: apps/slynxsys/ovpndlg.c:44
+msgid "Static key (outdated)"
+msgstr "Clave estática (obsoleta)"
+
+#: apps/slynxsys/ovpndlg.c:46
+msgid "UDP (default)"
+msgstr "UDP (predeterminado)"
+
+#: apps/slynxsys/ovpndlg.c:46
+msgid "UDP, IPv4 only"
+msgstr "UDP, solo IPv4"
+
+#: apps/slynxsys/ovpndlg.c:46
+msgid "TCP, IPv4 only"
+msgstr "TCP, solo IPv4"
+
+#: apps/slynxsys/ovpndlg.c:46
+msgid "UDP, IPv6 only"
+msgstr "UDP, solo IPv6"
+
+#: apps/slynxsys/ovpndlg.c:46
+msgid "TCP, IPv6 only"
+msgstr "TCP, solo IPv6"
+
+#: apps/slynxsys/ovpndlg.c:50 apps/slynxsys/ovpndlg.c:65
+msgid "none (default)"
+msgstr "ninguno (predeterminado)"
+
+#: apps/slynxsys/ovpndlg.c:50
+msgid "BF-CBC (weak)"
+msgstr "BF-CBC (débil)"
+
+#: apps/slynxsys/ovpndlg.c:52
+msgid "SHA1 (default)"
+msgstr "SHA1 (predeterminado)"
+
+#: apps/slynxsys/ovpndlg.c:52
+msgid "MD5 (weak)"
+msgstr "MD5 (débil)"
+
+#: apps/slynxsys/ovpndlg.c:54
+msgid "1.2 (default)"
+msgstr "1.2 (predeterminado)"
+
+#: apps/slynxsys/ovpndlg.c:55
+msgid "the highest (default)"
+msgstr "la más alta (predeterminado)"
+
+#: apps/slynxsys/ovpndlg.c:59
+msgid "is its common name"
+msgstr "es su nombre común (CN)"
+
+#: apps/slynxsys/ovpndlg.c:59
+msgid "its common name begins so"
+msgstr "así empieza su nombre común (CN)"
+
+#: apps/slynxsys/ovpndlg.c:59
+msgid "is its whole subject"
+msgstr "es su sujeto completo"
+
+#: apps/slynxsys/ovpndlg.c:61
+msgid "not checked (default)"
+msgstr "sin comprobar (predeterminado)"
+
+#: apps/slynxsys/ovpndlg.c:61
+msgid "a server's"
+msgstr "de un servidor"
+
+#: apps/slynxsys/ovpndlg.c:61
+msgid "a client's"
+msgstr "de un cliente"
+
+#: apps/slynxsys/ovpndlg.c:63
+msgid "tun (default)"
+msgstr "tun (predeterminado)"
+
+#: apps/slynxsys/ovpndlg.c:65
+msgid "asks the server to stop"
+msgstr "pide al servidor que deje de usarla"
+
+#: apps/slynxsys/ovpndlg.c:67
+msgid "the system's (default)"
+msgstr "la del sistema (predeterminado)"
+
+#: apps/slynxsys/ovpndlg.c:67
+msgid "always"
+msgstr "siempre"
+
+#: apps/slynxsys/ovpndlg.c:67
+msgid "by route"
+msgstr "según la ruta"
+
+#: apps/slynxsys/ovpndlg.c:67 apps/slynxsys/ovpndlg.c:129
+#: apps/slynxsys/pages/aidefaults.c:133 apps/slynxsys/pages/disks.c:623
+#: apps/slynxsys/pages/power.c:47 apps/slynxsys/pages/power.c:453
+msgid "never"
+msgstr "nunca"
+
+#: apps/slynxsys/ovpndlg.c:77 apps/slynxsys/pages/firewall.c:311
+#: apps/slynxsys/pages/ports.c:253
+msgid "Protocol"
+msgstr "Protocolo"
+
+#: apps/slynxsys/ovpndlg.c:78
+msgid "Several addresses: in random order"
+msgstr "Varias direcciones: orden aleatorio"
+
+#: apps/slynxsys/ovpndlg.c:79
+msgid "Random name before the address, against DNS caches"
+msgstr "Nombre aleatorio delante, contra cachés DNS"
+
+#: apps/slynxsys/ovpndlg.c:80
+msgid "Next address after"
+msgstr "Siguiente dirección tras"
+
+#: apps/slynxsys/ovpndlg.c:80 apps/slynxsys/ovpndlg.c:128
+msgid "120 s"
+msgstr "120 s"
+
+#: apps/slynxsys/ovpndlg.c:86
+msgid "Password of the key"
+msgstr "Contraseña de la clave"
+
+#: apps/slynxsys/ovpndlg.c:86
+msgid "empty: it has none"
+msgstr "vacío: no tiene"
+
+#: apps/slynxsys/ovpndlg.c:87
+msgid "Intermediate certificates"
+msgstr "Certificados intermedios"
+
+#: apps/slynxsys/ovpndlg.c:92
+msgid "Your address in the VPN"
+msgstr "Tu dirección en la VPN"
+
+#: apps/slynxsys/ovpndlg.c:93
+msgid "The server's"
+msgstr "La del servidor"
+
+#: apps/slynxsys/ovpndlg.c:95
+msgid "Split tunnel: only the networks of the VPN"
+msgstr "Túnel dividido: solo las redes de la VPN"
+
+#: apps/slynxsys/ovpndlg.c:95
+msgid "Routing and DNS"
+msgstr "Rutas y DNS"
+
+#: apps/slynxsys/ovpndlg.c:96
+msgid "More networks"
+msgstr "Más redes"
+
+#: apps/slynxsys/ovpndlg.c:98
+msgid "Name servers"
+msgstr "Servidores de nombres"
+
+#: apps/slynxsys/ovpndlg.c:98
+msgid "the VPN's own"
+msgstr "los de la VPN"
+
+#: apps/slynxsys/ovpndlg.c:99
+msgid "The server may send names as routes"
+msgstr "El servidor puede enviar nombres como rutas"
+
+#: apps/slynxsys/ovpndlg.c:101
+msgid "Ciphers"
+msgstr "Cifrados"
+
+#: apps/slynxsys/ovpndlg.c:102
+msgid "For old servers"
+msgstr "Para servidores antiguos"
+
+#: apps/slynxsys/ovpndlg.c:103
+msgid "Cipher (outdated)"
+msgstr "Cifrado (obsoleto)"
+
+#: apps/slynxsys/ovpndlg.c:105
+msgid "TLS at least"
+msgstr "TLS como mínimo"
+
+#: apps/slynxsys/ovpndlg.c:106
+msgid "If this PC has no such TLS: its highest"
+msgstr "Si no lo tiene: su TLS más alto"
+
+#: apps/slynxsys/ovpndlg.c:107
+msgid "TLS at most"
+msgstr "TLS como máximo"
+
+#: apps/slynxsys/ovpndlg.c:108
+msgid "TLS ciphers"
+msgstr "Cifrados TLS"
+
+#: apps/slynxsys/ovpndlg.c:108
+msgid "OpenSSL's own"
+msgstr "los de OpenSSL"
+
+#: apps/slynxsys/ovpndlg.c:109
+msgid "Extra key"
+msgstr "Clave adicional"
+
+#: apps/slynxsys/ovpndlg.c:110
+msgid "Its file"
+msgstr "Su archivo"
+
+#: apps/slynxsys/ovpndlg.c:112
+msgid "New keys every"
+msgstr "Claves nuevas cada"
+
+#: apps/slynxsys/ovpndlg.c:112
+msgid "3600 s"
+msgstr "3600 s"
+
+#: apps/slynxsys/ovpndlg.c:114
+msgid "Certificate type"
+msgstr "Tipo de certificado"
+
+#: apps/slynxsys/ovpndlg.c:114
+msgid "Check of the server"
+msgstr "Comprobación del servidor"
+
+#: apps/slynxsys/ovpndlg.c:115
+msgid "Netscape type (outdated)"
+msgstr "Tipo Netscape (obsoleto)"
+
+#: apps/slynxsys/ovpndlg.c:116 apps/slynxsys/pages/aicheck.c:92
+msgid "not checked"
+msgstr "sin comprobar"
+
+#: apps/slynxsys/ovpndlg.c:117
+msgid "The name"
+msgstr "El nombre"
+
+#: apps/slynxsys/ovpndlg.c:118
+msgid "Revoked certificates"
+msgstr "Certificados revocados"
+
+#: apps/slynxsys/ovpndlg.c:119
+msgid "… or their folder"
+msgstr "… o su carpeta"
+
+#: apps/slynxsys/ovpndlg.c:119
+msgid "/etc/vpn/revoked"
+msgstr "/etc/vpn/revoked"
+
+#: apps/slynxsys/ovpndlg.c:122
+msgid "Its name"
+msgstr "Su nombre"
+
+#: apps/slynxsys/ovpndlg.c:122
+msgid "the next free one"
+msgstr "el siguiente libre"
+
+#: apps/slynxsys/ovpndlg.c:124
+msgid "UDP packets at most"
+msgstr "Paquetes UDP como máximo"
+
+#: apps/slynxsys/ovpndlg.c:124
+msgid "not split"
+msgstr "sin dividir"
+
+#: apps/slynxsys/ovpndlg.c:125
+msgid "TCP segments (MSS)"
+msgstr "Segmentos TCP (MSS)"
+
+#: apps/slynxsys/ovpndlg.c:126
+msgid "Path MTU discovery"
+msgstr "Descubrimiento de MTU"
+
+#: apps/slynxsys/ovpndlg.c:127
+msgid "Ping every"
+msgstr "Ping cada"
+
+#: apps/slynxsys/ovpndlg.c:127
+msgid "the server's"
+msgstr "la del servidor"
+
+#: apps/slynxsys/ovpndlg.c:128
+msgid "No answer: again after"
+msgstr "Sin respuesta: reintentar tras"
+
+#: apps/slynxsys/ovpndlg.c:129
+msgid "No answer: end after"
+msgstr "Sin respuesta: terminar tras"
+
+#: apps/slynxsys/ovpndlg.c:131
+msgid "The server may change its address"
+msgstr "El servidor puede cambiar de dirección"
+
+#: apps/slynxsys/ovpndlg.c:132
+msgid "Tell the server about this PC"
+msgstr "Enviar al servidor datos de este PC"
+
+#: apps/slynxsys/ovpndlg.c:134
+msgid "Proxy"
+msgstr "Proxy"
+
+#: apps/slynxsys/ovpndlg.c:137
+msgid "empty: none needed"
+msgstr "vacío: no hace falta"
+
+#: apps/slynxsys/ovpndlg.c:218
+#, c-format
+msgid "%s, expired %s"
+msgstr "%s, caducó el %s"
+
+#: apps/slynxsys/ovpndlg.c:218
+#, c-format
+msgid "%s, not valid yet, until %s"
+msgstr "%s, aún no es válido, hasta %s"
+
+#: apps/slynxsys/ovpndlg.c:218
+#, c-format
+msgid "%s, until %s"
+msgstr "%s, hasta %s"
+
+#: apps/slynxsys/ovpndlg.c:239
+msgid "chosen, not saved yet"
+msgstr "elegido, aún sin guardar"
+
+#: apps/slynxsys/ovpndlg.c:239
+msgid "can't be read"
+msgstr "no se puede leer"
+
+#: apps/slynxsys/ovpndlg.c:318
+#, c-format
+msgid "%s has nothing for \"%s\"."
+msgstr "%s no tiene nada para «%s»."
+
+#: apps/slynxsys/ovpndlg.c:587
+msgid "Save removes your key from slynx-net."
+msgstr "Guardar elimina tu clave de slynx-net."
+
+#: apps/slynxsys/ovpndlg.c:813
+#, c-format
+msgid "Not saved: \"%s\" doesn't fit in %s."
+msgstr "No se ha guardado: «%s» no encaja en %s."
+
+#: apps/slynxsys/ovpndlg.c:816
+msgid "Not saved: the server's address is missing."
+msgstr "No se ha guardado: falta la dirección del servidor."
+
+#: apps/slynxsys/ovpndlg.c:823
+#, c-format
+msgid "Not saved: %s is missing."
+msgstr "No se ha guardado: falta %s."
+
+#: apps/slynxsys/ovpndlg.c:825
+#, c-format
+msgid "Not saved: the file for %s is missing."
+msgstr "No se ha guardado: falta el archivo para %s."
+
+#: apps/slynxsys/ovpndlg.c:827
+msgid "Not saved: the proxy's address is missing."
+msgstr "No se ha guardado: falta la dirección del proxy."
+
+#: apps/slynxsys/ovpndlg.c:869 apps/slynxsys/netsx.c:361
+msgid "Saved. It counts from the next connect on."
+msgstr "Guardado. Vale a partir de la próxima conexión."
+
+#: apps/slynxsys/ovpndlg.c:873
+#, c-format
+msgid "Not saved: %.500s"
+msgstr "No se ha guardado: %.500s"
+
+#: apps/slynxsys/ovpndlg.c:894
+msgid "Saved. Connecting …"
+msgstr "Guardado. Conectando…"
+
+#: apps/slynxsys/ovpndlg.c:945
+msgid "As text"
+msgstr "Como texto"
+
+#: apps/slynxsys/ovpndlg.c:946
+msgid ""
+"Everything, also what has no field. Certificates and keys stay with slynx-"
+"net."
+msgstr ""
+"Todo, también lo que no tiene campo. Los certificados y las claves se quedan "
+"en slynx-net."
+
+#: apps/slynxsys/ovpndlg.c:1035
+msgid "Save & reconnect"
+msgstr "Guardar y reconectar"
 
 #: apps/slynxsys/dialog.c:96 apps/mail/contacts.c:2022
 msgid "What you changed here isn't saved."
@@ -11934,99 +12222,126 @@ msgstr ""
 "Guardado. Los programas que abras a partir de ahora hablan el nuevo idioma; "
 "los abiertos, tras reiniciarlos."
 
-#: apps/slynxsys/net.c:401
+#: apps/slynxsys/net.c:408
 msgid "nmcli isn't installed (it comes with NetworkManager)."
 msgstr "nmcli no está instalado (viene con NetworkManager)."
 
-#: apps/slynxsys/net.c:422
+#: apps/slynxsys/net.c:431
 msgid "Imported."
 msgstr "Importado."
 
-#: apps/slynxsys/net.c:422
+#: apps/slynxsys/net.c:431
 msgid "nmcli couldn't import it."
 msgstr "nmcli no pudo importarlo."
 
-#: apps/slynxsys/net.c:531
+#: apps/slynxsys/net.c:542
 msgid "NetworkManager doesn't answer."
 msgstr "NetworkManager no responde."
 
-#: apps/slynxsys/net.c:540
+#: apps/slynxsys/net.c:553
 msgid "No system bus."
 msgstr "No hay bus del sistema."
 
-#: apps/slynxsys/net.c:568 apps/slynxsys/net.c:634 apps/slynxsys/net.c:679
-#: apps/slynxsys/pages/network.c:677
+#: apps/slynxsys/net.c:583 apps/slynxsys/net.c:651 apps/slynxsys/net.c:698
+#: apps/slynxsys/netsx.c:268 apps/slynxsys/netsx.c:312
+#: apps/slynxsys/pages/network.c:776
 msgid "No Wi-Fi here."
 msgstr "No hay Wi-Fi aquí."
 
-#: apps/slynxsys/net.c:666 apps/slynxsys/pages/network.c:111
-#: apps/slynxsys/pages/network.c:463
+#: apps/slynxsys/net.c:685 apps/slynxsys/pages/network.c:116
+#: apps/slynxsys/pages/network.c:500
 msgid "connected"
 msgstr "conectado"
 
-#: apps/slynxsys/net.c:668 apps/slynxsys/pages/network.c:463
+#: apps/slynxsys/net.c:687 apps/slynxsys/pages/network.c:500
 msgid "disconnecting…"
 msgstr "desconectando…"
 
-#: apps/slynxsys/net.c:669
+#: apps/slynxsys/net.c:688
 msgid "failed"
 msgstr "fallido"
 
-#: apps/slynxsys/net.c:671
+#: apps/slynxsys/net.c:690
 msgid "unavailable"
 msgstr "no disponible"
 
-#: apps/slynxsys/net.c:672
+#: apps/slynxsys/net.c:691
 msgid "not managed"
 msgstr "no gestionado"
 
-#: apps/slynxsys/net.c:673
+#: apps/slynxsys/net.c:692
 msgid "unknown"
 msgstr "desconocido"
 
-#: apps/slynxsys/net.c:681
+#: apps/slynxsys/net.c:700
 msgid "A network's name has 1 to 32 characters."
 msgstr "El nombre de una red tiene de 1 a 32 caracteres."
 
-#: apps/slynxsys/net.c:814
+#: apps/slynxsys/net.c:828 apps/slynxsys/net.c:958
+msgid "Not with slynx-net yet."
+msgstr "Todavía no con slynx-net."
+
+#: apps/slynxsys/net.c:839
 #, c-format
 msgid "\"%s\" is no IPv4 address (DNS)."
 msgstr "\"%s\" no es una dirección IPv4 (DNS)."
 
-#: apps/slynxsys/net.c:821
+#: apps/slynxsys/net.c:846
 msgid "The address should look like 192.168.1.20/24."
 msgstr "La dirección debería ser algo como 192.168.1.20/24."
 
-#: apps/slynxsys/net.c:824
+#: apps/slynxsys/net.c:849
 msgid "The part after / is 1 … 32 (24 at home, mostly)."
 msgstr "La parte después de / es 1 … 32 (24 en casa, normalmente)."
 
-#: apps/slynxsys/net.c:827
+#: apps/slynxsys/net.c:852
 msgid "The gateway should look like 192.168.1.1."
 msgstr "La puerta de enlace debería ser algo como 192.168.1.1."
 
-#: apps/slynxsys/net.c:836 apps/slynxsys/net.c:948
+#: apps/slynxsys/net.c:861 apps/slynxsys/net.c:977
 msgid "nmcli couldn't save it."
 msgstr "nmcli no pudo guardarlo."
 
-#: apps/slynxsys/net.c:844 apps/slynxsys/net.c:846
+#: apps/slynxsys/net.c:869 apps/slynxsys/net.c:871
 msgid "Saved, and connected again with it."
 msgstr "Guardado, y conectado de nuevo con él."
 
-#: apps/slynxsys/net.c:844
+#: apps/slynxsys/net.c:869
 msgid "Saved; connecting again failed."
 msgstr "Guardado; falló al conectar de nuevo."
 
-#: apps/slynxsys/net.c:848
+#: apps/slynxsys/net.c:873
 msgid "Saved: it takes effect the next time it connects."
 msgstr "Guardado: surtirá efecto la próxima vez que se conecte."
 
-#: apps/slynxsys/net.c:950
+#: apps/slynxsys/net.c:979
 msgid "Saved: it takes effect when it connects again."
 msgstr "Guardado: surtirá efecto cuando se conecte de nuevo."
 
+#: apps/slynxsys/netsx.c:106
+msgid "slynx-net doesn't answer."
+msgstr "slynx-net no responde."
+
+#: apps/slynxsys/netsx.c:162 apps/slynxsys/pages/network.c:470
+msgid "Cable"
+msgstr "Cable"
+
+#: apps/slynxsys/netsx.c:198 apps/slynxsys/pages/network.c:470
+#: apps/slynxsys/pages/network.c:764 apps/slynxsys/pages/sensors.c:42
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+#: apps/slynxsys/netsx.c:391
+#, c-format
+msgid "Imported as %.*s. User, password and domains: Settings."
+msgstr "Importada como %.*s. Usuario, contraseña y dominios: Ajustes."
+
+#: apps/slynxsys/netsx.c:394
+msgid "slynx-net couldn't import it."
+msgstr "slynx-net no pudo importar el archivo."
+
 #: apps/slynxsys/pages/aidefaults.c:73 apps/slynxsys/pages/aidefaults.c:96
-#: apps/slynxsys/pages/aidefaults.c:144 apps/slynxsys/pages/screen.c:821
+#: apps/slynxsys/pages/aidefaults.c:144 apps/slynxsys/pages/screen.c:822
 msgid "Auto"
 msgstr "Auto"
 
@@ -12050,11 +12365,6 @@ msgstr "después de 30 minutos"
 #: apps/slynxsys/pages/aidefaults.c:133
 msgid "after an hour"
 msgstr "después de una hora"
-
-#: apps/slynxsys/pages/aidefaults.c:133 apps/slynxsys/pages/disks.c:623
-#: apps/slynxsys/pages/power.c:47 apps/slynxsys/pages/power.c:453
-msgid "never"
-msgstr "nunca"
 
 #: apps/slynxsys/pages/aidefaults.c:134
 msgid "Stop when idle"
@@ -12609,7 +12919,7 @@ msgstr "No se pudo escribir ~/.config/slynx/session."
 msgid "slynx's colours in other desktops too"
 msgstr "Los colores de slynx también en otros escritorios"
 
-#: apps/slynxsys/pages/appearance.c:2126 apps/slynxsys/pages/hardware.c:222
+#: apps/slynxsys/pages/appearance.c:2126 apps/slynxsys/pages/hardware.c:229
 msgid "In use"
 msgstr "En uso"
 
@@ -13693,7 +14003,7 @@ msgid "Not done"
 msgstr "No realizado"
 
 #: apps/slynxsys/pages/firewall.c:252 apps/slynxsys/pages/models.c:459
-#: apps/slynxsys/pages/network.c:151
+#: apps/slynxsys/pages/network.c:156
 #, c-format
 msgid "Done."
 msgstr "Hecho."
@@ -13714,10 +14024,6 @@ msgstr "Responder pings"
 #: apps/slynxsys/pages/firewall.c:309
 msgid "Allowed in"
 msgstr "Permitido de entrada"
-
-#: apps/slynxsys/pages/firewall.c:311 apps/slynxsys/pages/ports.c:253
-msgid "Protocol"
-msgstr "Protocolo"
 
 #: apps/slynxsys/pages/firewall.c:312 apps/slynxsys/pages/ports.c:253
 msgid "Used for"
@@ -13813,148 +14119,148 @@ msgstr "Muy experimental: compílalo y úsalo bajo tu propio riesgo."
 msgid "%s of %s   (%lld%%)"
 msgstr "%s de %s   (%lld%%)"
 
-#: apps/slynxsys/pages/hardware.c:70
+#: apps/slynxsys/pages/hardware.c:77
 #, c-format
 msgid "%s   ·   BIOS %s from %s"
 msgstr "%s   ·   BIOS %s de %s"
 
-#: apps/slynxsys/pages/hardware.c:72
+#: apps/slynxsys/pages/hardware.c:79
 #, c-format
 msgid "%s   ·   kernel %s"
 msgstr "%s   ·   kernel %s"
 
-#: apps/slynxsys/pages/hardware.c:76
+#: apps/slynxsys/pages/hardware.c:83
 #, c-format
 msgid "%ld day, %ld h %ld min"
 msgid_plural "%ld days, %ld h %ld min"
 msgstr[0] "%ld día, %ld h %ld min"
 msgstr[1] "%ld días, %ld h %ld min"
 
-#: apps/slynxsys/pages/hardware.c:78
+#: apps/slynxsys/pages/hardware.c:85
 #, c-format
 msgid "%ld h %ld min"
 msgstr "%ld h %ld min"
 
-#: apps/slynxsys/pages/hardware.c:81
+#: apps/slynxsys/pages/hardware.c:88
 #, c-format
 msgid "%d cores, %d threads"
 msgstr "%d núcleos, %d hilos"
 
-#: apps/slynxsys/pages/hardware.c:84
+#: apps/slynxsys/pages/hardware.c:91
 #, c-format
 msgid "%d MHz now   ·   up to %d MHz"
 msgstr "%d MHz ahora   ·   hasta %d MHz"
 
-#: apps/slynxsys/pages/hardware.c:86
+#: apps/slynxsys/pages/hardware.c:93
 #, c-format
 msgid "%d MHz"
 msgstr "%d MHz"
 
-#: apps/slynxsys/pages/hardware.c:95 apps/slynxsys/pages/hardware.c:132
+#: apps/slynxsys/pages/hardware.c:102 apps/slynxsys/pages/hardware.c:139
 #, c-format
 msgid "%d °C"
 msgstr "%d °C"
 
-#: apps/slynxsys/pages/hardware.c:95 apps/slynxsys/pages/hardware.c:127
-#: apps/slynxsys/pages/hardware.c:128
+#: apps/slynxsys/pages/hardware.c:102 apps/slynxsys/pages/hardware.c:134
+#: apps/slynxsys/pages/hardware.c:135
 #, c-format
 msgid "not told"
 msgstr "no indicado"
 
-#: apps/slynxsys/pages/hardware.c:100
+#: apps/slynxsys/pages/hardware.c:107
 #, c-format
 msgid "%s free for programs"
 msgstr "%s libre para programas"
 
-#: apps/slynxsys/pages/hardware.c:119
+#: apps/slynxsys/pages/hardware.c:126
 msgid "the system's memory"
 msgstr "la memoria del sistema"
 
-#: apps/slynxsys/pages/hardware.c:133
+#: apps/slynxsys/pages/hardware.c:140
 #, c-format
 msgid "busy %s   ·   %s"
 msgstr "ocupado %s   ·   %s"
 
 #. TRANSLATORS: a list row (graphics memory of one program); the tabs separate its columns, keep them
-#: apps/slynxsys/pages/hardware.c:143
+#: apps/slynxsys/pages/hardware.c:150
 #, c-format
 msgid "%s\town %s\tshared %s"
 msgstr "%s\town %s\tcompartido %s"
 
 #. TRANSLATORS: a list row (a mounted disk); the tabs separate its columns, keep them
-#: apps/slynxsys/pages/hardware.c:164
+#: apps/slynxsys/pages/hardware.c:171
 #, c-format
 msgid "%s\t%s free\tof %s\t%s\t%s"
 msgstr "%s\t%s libre\tof %s\t%s\t%s"
 
-#: apps/slynxsys/pages/hardware.c:209
+#: apps/slynxsys/pages/hardware.c:216
 msgid "Machine"
 msgstr "Máquina"
 
 #. TRANSLATORS: the mainboard
-#: apps/slynxsys/pages/hardware.c:211 apps/slynxsys/pages/sensors.c:41
+#: apps/slynxsys/pages/hardware.c:218 apps/slynxsys/pages/sensors.c:41
 msgid "Board"
 msgstr "Placa"
 
-#: apps/slynxsys/pages/hardware.c:213
+#: apps/slynxsys/pages/hardware.c:220
 msgid "Running for"
 msgstr "En ejecución para"
 
-#: apps/slynxsys/pages/hardware.c:214 apps/slynxsys/pages/sensors.c:39
+#: apps/slynxsys/pages/hardware.c:221 apps/slynxsys/pages/sensors.c:39
 msgid "Processor"
 msgstr "Procesador"
 
-#: apps/slynxsys/pages/hardware.c:216
+#: apps/slynxsys/pages/hardware.c:223
 msgid "Cores"
 msgstr "Núcleos"
 
 #. TRANSLATORS: how busy the processor is
-#: apps/slynxsys/pages/hardware.c:219
+#: apps/slynxsys/pages/hardware.c:226
 msgid "Load"
 msgstr "Carga"
 
-#: apps/slynxsys/pages/hardware.c:223 apps/slynxsys/pages/programs.c:2149
+#: apps/slynxsys/pages/hardware.c:230 apps/slynxsys/pages/programs.c:2149
 msgid "Available"
 msgstr "Disponible"
 
-#: apps/slynxsys/pages/hardware.c:224
+#: apps/slynxsys/pages/hardware.c:231
 msgid "Swap"
 msgstr "Swap"
 
-#: apps/slynxsys/pages/hardware.c:225 apps/slynxsys/pages/sensors.c:40
+#: apps/slynxsys/pages/hardware.c:232 apps/slynxsys/pages/sensors.c:40
 #: lib/apps.c:33
 msgid "Graphics"
 msgstr "Gráficos"
 
 #. TRANSLATORS: the graphics card
-#: apps/slynxsys/pages/hardware.c:229
+#: apps/slynxsys/pages/hardware.c:236
 msgid "Card"
 msgstr "Tarjeta"
 
-#: apps/slynxsys/pages/hardware.c:230
+#: apps/slynxsys/pages/hardware.c:237
 msgid "Own memory"
 msgstr "Memoria propia"
 
-#: apps/slynxsys/pages/hardware.c:231
+#: apps/slynxsys/pages/hardware.c:238
 msgid "Shared memory"
 msgstr "Memoria compartida"
 
 #. TRANSLATORS: the graphics card right now: how busy, how warm
-#: apps/slynxsys/pages/hardware.c:233 apps/slynxsys/pages/power.c:381
+#: apps/slynxsys/pages/hardware.c:240 apps/slynxsys/pages/power.c:381
 #: apps/slynxsys/pages/power.c:384
 msgid "Now"
 msgstr "Ahora"
 
-#: apps/slynxsys/pages/hardware.c:242
+#: apps/slynxsys/pages/hardware.c:249
 msgid "Who holds graphics memory"
 msgstr "Quién usa la memoria de gráficos"
 
-#: apps/slynxsys/pages/hardware.c:244 apps/slynxsys/pages/disks.c:646
+#: apps/slynxsys/pages/hardware.c:251 apps/slynxsys/pages/disks.c:646
 #: apps/slynxsys/pages/pages.c:100
 msgid "Disks"
 msgstr "Discos"
 
-#: apps/slynxsys/pages/hardware.c:251 apps/slynxsys/pages/pages.c:100
+#: apps/slynxsys/pages/hardware.c:258 apps/slynxsys/pages/pages.c:100
 msgid "Hardware"
 msgstr "Hardware"
 
@@ -15253,7 +15559,7 @@ msgid_plural "%d found. Choose one to see its files."
 msgstr[0] "%d encontrado. Elige uno para ver sus archivos."
 msgstr[1] "%d encontrados. Elige uno para ver sus archivos."
 
-#: apps/slynxsys/pages/models.c:962 apps/slynxsys/pages/network.c:100
+#: apps/slynxsys/pages/models.c:962 apps/slynxsys/pages/network.c:105
 msgid "Searching …"
 msgstr "Buscando …"
 
@@ -15571,42 +15877,54 @@ msgid "Pauses agent delivery after this many lines without your input."
 msgstr "Pausa la entrega a agentes tras estas líneas sin tu intervención."
 
 #: apps/slynxsys/pages/aichat.c:50
+msgid "Wake only when called"
+msgstr "Despertar solo al llamar"
+
+#: apps/slynxsys/pages/aichat.c:51
+msgid ""
+"Agents get new lines only when you write or a line has their @name. The "
+"lines in between come along then."
+msgstr ""
+"Los agentes reciben líneas nuevas solo cuando escribes tú o una línea lleva "
+"su @nombre. Entonces llegan también las líneas intermedias."
+
+#: apps/slynxsys/pages/aichat.c:52
 msgid "Link other machines"
 msgstr "Enlazar otras máquinas"
 
-#: apps/slynxsys/pages/aichat.c:51
+#: apps/slynxsys/pages/aichat.c:53
 msgid ""
 "Connects AIchatSX windows on machines listed under AI → Machines over SSH."
 msgstr "Conecta ventanas de AIchatSX en las máquinas de IA → Máquinas por SSH."
 
-#: apps/slynxsys/pages/aichat.c:54
+#: apps/slynxsys/pages/aichat.c:56
 msgid "Excluded personas"
 msgstr "Personas excluidas"
 
-#: apps/slynxsys/pages/aichat.c:54
+#: apps/slynxsys/pages/aichat.c:56
 msgid "folder names, comma-separated"
 msgstr "nombres de carpeta, separados por comas"
 
-#: apps/slynxsys/pages/aichat.c:55
+#: apps/slynxsys/pages/aichat.c:57
 msgid "Model to start"
 msgstr "Modelo a iniciar"
 
-#: apps/slynxsys/pages/aichat.c:56
+#: apps/slynxsys/pages/aichat.c:58
 msgid ""
 "Started automatically when @name calls a persona and no chat model runs."
 msgstr ""
 "Se inicia automáticamente cuando @name llama a una persona y no corre ningún "
 "modelo."
 
-#: apps/slynxsys/pages/aichat.c:58
+#: apps/slynxsys/pages/aichat.c:60
 msgid "Open AIchatSX"
 msgstr "Abrir AIchatSX"
 
-#: apps/slynxsys/pages/aichat.c:64 apps/slynxsys/pages/pages.c:83
+#: apps/slynxsys/pages/aichat.c:66 apps/slynxsys/pages/pages.c:83
 msgid "AIchatSX"
 msgstr "AIchatSX"
 
-#: apps/slynxsys/pages/aichat.c:66
+#: apps/slynxsys/pages/aichat.c:68
 msgid "Shared chat for CLI agents & AIcoveSX personas."
 msgstr "Chat compartido para agentes CLI y personas de AIcoveSX."
 
@@ -15667,332 +15985,355 @@ msgstr "■ pedir que termine, ⊘ kill. 100 % = un núcleo"
 msgid "Monitor"
 msgstr "Monitorizar"
 
-#: apps/slynxsys/pages/network.c:67
+#: apps/slynxsys/pages/network.c:72
 msgid "headphones / speaker"
 msgstr "auriculares / altavoz"
 
-#: apps/slynxsys/pages/network.c:69
+#: apps/slynxsys/pages/network.c:74
 msgid "keyboard"
 msgstr "teclado"
 
-#: apps/slynxsys/pages/network.c:71
+#: apps/slynxsys/pages/network.c:76
 msgid "mouse"
 msgstr "ratón"
 
-#: apps/slynxsys/pages/network.c:73
+#: apps/slynxsys/pages/network.c:78
 msgid "phone"
 msgstr "teléfono"
 
-#: apps/slynxsys/pages/network.c:75
+#: apps/slynxsys/pages/network.c:80
 msgid "computer"
 msgstr "ordenador"
 
-#: apps/slynxsys/pages/network.c:77
+#: apps/slynxsys/pages/network.c:82
 msgid "game controller"
 msgstr "mando de juego"
 
-#: apps/slynxsys/pages/network.c:94
+#: apps/slynxsys/pages/network.c:99
 msgid "Stop searching"
 msgstr "Detener búsqueda"
 
-#: apps/slynxsys/pages/network.c:101
+#: apps/slynxsys/pages/network.c:106
 msgid "   ·   1 connected"
 msgstr "   ·   1 conectado"
 
-#: apps/slynxsys/pages/network.c:101
+#: apps/slynxsys/pages/network.c:106
 msgid "   ·   several connected"
 msgstr "   ·   varios conectados"
 
-#: apps/slynxsys/pages/network.c:108
+#: apps/slynxsys/pages/network.c:113
 #, c-format
 msgid "battery %d%%"
 msgstr "batería %d%%"
 
-#: apps/slynxsys/pages/network.c:111
+#: apps/slynxsys/pages/network.c:116
 msgid "blocked"
 msgstr "bloqueado"
 
-#: apps/slynxsys/pages/network.c:111
+#: apps/slynxsys/pages/network.c:116
 msgid "paired"
 msgstr "emparejado"
 
-#: apps/slynxsys/pages/network.c:111
+#: apps/slynxsys/pages/network.c:116
 msgid "found nearby"
 msgstr "encontrado cerca"
 
-#: apps/slynxsys/pages/network.c:112
+#: apps/slynxsys/pages/network.c:117
 msgid "   connects by itself"
 msgstr "   se conecta solo"
 
-#: apps/slynxsys/pages/network.c:124
+#: apps/slynxsys/pages/network.c:129
 msgid "Pair"
 msgstr "Emparejar"
 
-#: apps/slynxsys/pages/network.c:125
+#: apps/slynxsys/pages/network.c:130
 msgid "Unblock"
 msgstr "Desbloquear"
 
-#: apps/slynxsys/pages/network.c:125 apps/mail/contacts.c:925
+#: apps/slynxsys/pages/network.c:130 apps/mail/contacts.c:925
 #: apps/mail/contacts.c:928
 msgid "Block"
 msgstr "Bloquear"
 
-#: apps/slynxsys/pages/network.c:127 apps/slynxsys/pages/network.c:304
-#: apps/slynxsys/pages/network.c:474 apps/slynxsys/pages/programs.c:160
+#: apps/slynxsys/pages/network.c:132 apps/slynxsys/pages/network.c:309
+#: apps/slynxsys/pages/network.c:512 apps/slynxsys/pages/programs.c:160
 msgid "Forget"
 msgstr "Olvidar"
 
-#: apps/slynxsys/pages/network.c:151
+#: apps/slynxsys/pages/network.c:156
 #, c-format
 msgid "Not done: %.250s"
 msgstr "No terminado: %.250s"
 
-#: apps/slynxsys/pages/network.c:151
+#: apps/slynxsys/pages/network.c:156
 msgid "Bluetooth said no"
 msgstr "Bluetooth dijo que no"
 
-#: apps/slynxsys/pages/network.c:233
+#: apps/slynxsys/pages/network.c:238
 msgid "Visible for 3 minutes, then by itself not."
 msgstr "Visible durante 3 minutos, luego dejará de estarlo automáticamente."
 
-#: apps/slynxsys/pages/network.c:233
+#: apps/slynxsys/pages/network.c:238
 msgid "Not visible."
 msgstr "No es visible."
 
-#: apps/slynxsys/pages/network.c:247
+#: apps/slynxsys/pages/network.c:252
 msgid "On the bar, beside the network."
 msgstr "En la barra, junto a la red."
 
-#: apps/slynxsys/pages/network.c:247
+#: apps/slynxsys/pages/network.c:252
 msgid "Off every bar."
 msgstr "Quitado de todas las barras."
 
-#: apps/slynxsys/pages/network.c:279
+#: apps/slynxsys/pages/network.c:284
 msgid "Bluetooth is still busy with the last one: a moment."
 msgstr "Bluetooth sigue ocupado con el anterior: un momento."
 
-#: apps/slynxsys/pages/network.c:285
+#: apps/slynxsys/pages/network.c:290
 msgid "Bluetooth is off."
 msgstr "Bluetooth está apagado."
 
-#: apps/slynxsys/pages/network.c:287
+#: apps/slynxsys/pages/network.c:292
 msgid "It's blocked: unblock it first."
 msgstr "Está bloqueado: desbloquéalo primero."
 
-#: apps/slynxsys/pages/network.c:290
+#: apps/slynxsys/pages/network.c:295
 msgid "Pairing … (the device may show a code)"
 msgstr "Emparejando … (el dispositivo puede mostrar un código)"
 
-#: apps/slynxsys/pages/network.c:294
+#: apps/slynxsys/pages/network.c:299
 msgid "Disconnecting …"
 msgstr "Desconectando …"
 
-#: apps/slynxsys/pages/network.c:301
+#: apps/slynxsys/pages/network.c:306
 msgid "Unblocking …"
 msgstr "Desbloqueando …"
 
-#: apps/slynxsys/pages/network.c:301
+#: apps/slynxsys/pages/network.c:306
 msgid "Blocking: it stays paired, but may not connect."
 msgstr "Bloqueando: se mantiene emparejado, pero puede que no conecte."
 
-#: apps/slynxsys/pages/network.c:306
+#: apps/slynxsys/pages/network.c:311
 #, c-format
 msgid "Forget %.200s? To use it again it has to be paired anew."
 msgstr ""
 "¿Olvidar %.200s? Para usarlo de nuevo tendrás que emparejarlo otra vez."
 
-#: apps/slynxsys/pages/network.c:307
+#: apps/slynxsys/pages/network.c:312
 msgid "Forget device"
 msgstr "Olvidar dispositivo"
 
-#: apps/slynxsys/pages/network.c:367
+#: apps/slynxsys/pages/network.c:372
 #, c-format
 msgid "Does %s show the code %s?"
 msgstr "¿Muestra %s el código %s?"
 
-#: apps/slynxsys/pages/network.c:370
+#: apps/slynxsys/pages/network.c:375
 #, c-format
 msgid "The PIN for %s (often 0000 or 1234, or what its manual says):"
 msgstr "El PIN para %s (a menudo 0000 o 1234, o lo que diga su manual):"
 
-#: apps/slynxsys/pages/network.c:373
+#: apps/slynxsys/pages/network.c:378
 #, c-format
 msgid "The number %s shows:"
 msgstr "El número %s muestra:"
 
-#: apps/slynxsys/pages/network.c:376
+#: apps/slynxsys/pages/network.c:381
 #, c-format
 msgid "May %s connect?"
 msgstr "¿Puede conectarse %s?"
 
-#: apps/slynxsys/pages/network.c:379
+#: apps/slynxsys/pages/network.c:384
 #, c-format
 msgid "Type %s on %s, then Enter there."
 msgstr "Escribe %s en %s, luego pulsa Enter allí."
 
-#: apps/slynxsys/pages/network.c:394 apps/slynxsys/sshkeygen.c:930
+#: apps/slynxsys/pages/network.c:399 apps/slynxsys/sshkeygen.c:930
 msgid "PIN"
 msgstr "PIN"
 
-#: apps/slynxsys/pages/network.c:394
+#: apps/slynxsys/pages/network.c:399
 msgid "the number"
 msgstr "el número"
 
-#: apps/slynxsys/pages/network.c:401
+#: apps/slynxsys/pages/network.c:406
 msgid "Allow"
 msgstr "Permitir"
 
-#: apps/slynxsys/pages/network.c:436 apps/slynxsys/pages/network.c:665
-#: apps/slynxsys/pages/sensors.c:42
-msgid "Wi-Fi"
-msgstr "Wi-Fi"
-
-#: apps/slynxsys/pages/network.c:436
-msgid "Cable"
-msgstr "Cable"
-
-#: apps/slynxsys/pages/network.c:456
+#: apps/slynxsys/pages/network.c:493
 msgid "secured"
 msgstr "seguro"
 
-#: apps/slynxsys/pages/network.c:457
+#: apps/slynxsys/pages/network.c:494
 msgid "  ·  saved"
 msgstr "  ·  guardado"
 
-#: apps/slynxsys/pages/network.c:474 apps/slynxsys/pages/network.c:726
+#: apps/slynxsys/pages/network.c:512 apps/slynxsys/pages/network.c:825
 msgid "Really forget?"
 msgstr "¿Olvidar de verdad?"
 
-#: apps/slynxsys/pages/network.c:495 apps/slynxsys/pages/network.c:557
+#: apps/slynxsys/pages/network.c:534 apps/slynxsys/pages/network.c:596
 #, c-format
 msgid "Connecting to %s …"
 msgstr "Conectando a %s …"
 
-#: apps/slynxsys/pages/network.c:514
+#: apps/slynxsys/pages/network.c:553
 #, c-format
 msgid "Password for %s"
 msgstr "Contraseña para %s"
 
-#: apps/slynxsys/pages/network.c:583
+#: apps/slynxsys/pages/network.c:631
+msgid "Not changed"
+msgstr "Sin cambios"
+
+#: apps/slynxsys/pages/network.c:646
+msgid "Taken over from NetworkManager"
+msgstr "Tomado de NetworkManager"
+
+#: apps/slynxsys/pages/network.c:660
+msgid "Root password needed … then up to a minute without network"
+msgstr "Se necesita la contraseña de root… después, hasta un minuto sin red"
+
+#: apps/slynxsys/pages/network.c:682
 msgid "Wi-Fi is on."
 msgstr "Wi-Fi está encendido."
 
-#: apps/slynxsys/pages/network.c:583
+#: apps/slynxsys/pages/network.c:682
 msgid "Wi-Fi is off."
 msgstr "Wi-Fi está apagado."
 
-#: apps/slynxsys/pages/network.c:591
+#: apps/slynxsys/pages/network.c:690
 msgid "Looking for networks … they show up in a few seconds."
 msgstr "Buscando redes … aparecerán en unos segundos."
 
-#: apps/slynxsys/pages/network.c:606
+#: apps/slynxsys/pages/network.c:705
 #, c-format
 msgid "%s disconnected."
 msgstr "%s se ha desconectado."
 
-#: apps/slynxsys/pages/network.c:610
+#: apps/slynxsys/pages/network.c:709
 #, c-format
 msgid "Connecting %s …"
 msgstr "Conectando %s …"
 
-#: apps/slynxsys/pages/network.c:618
+#: apps/slynxsys/pages/network.c:717
 msgid "Press \"Really forget?\" to delete it, with its saved password."
 msgstr ""
 "Pulsa \"¿De verdad quieres olvidarla?\" para borrarla junto con su "
 "contraseña guardada."
 
-#: apps/slynxsys/pages/network.c:620
+#: apps/slynxsys/pages/network.c:719
 #, c-format
 msgid "%s forgotten."
 msgstr "%s olvidado."
 
-#: apps/slynxsys/pages/network.c:650
+#: apps/slynxsys/pages/network.c:749
 msgid "Connections"
 msgstr "Conexiones"
 
-#: apps/slynxsys/pages/network.c:662
+#: apps/slynxsys/pages/network.c:761
 msgid "NetworkManager not running (/etc/rc.d/rc.networkmanager)"
 msgstr "NetworkManager no está en marcha (/etc/rc.d/rc.networkmanager)"
 
-#: apps/slynxsys/pages/network.c:666
+#: apps/slynxsys/pages/network.c:765
 msgid "Wi-Fi on"
 msgstr "Wi-Fi activado"
 
-#: apps/slynxsys/pages/network.c:668
+#: apps/slynxsys/pages/network.c:767
 msgid "Look for networks"
 msgstr "Buscar redes"
 
-#: apps/slynxsys/pages/network.c:670
+#: apps/slynxsys/pages/network.c:769
 msgid "Hidden network…"
 msgstr "Red oculta…"
 
-#: apps/slynxsys/pages/network.c:675
+#: apps/slynxsys/pages/network.c:774
 msgid "Wi-Fi is switched off by the hardware (a switch, or the airplane key)."
 msgstr ""
 "El Wi-Fi está desactivado por hardware (un interruptor o la tecla de modo "
 "avión)."
 
-#: apps/slynxsys/pages/network.c:680
+#: apps/slynxsys/pages/network.c:779
 msgid "Exact name. No password: open"
 msgstr "Nombre exacto. Sin contraseña: abierta"
 
-#: apps/slynxsys/pages/network.c:681
+#: apps/slynxsys/pages/network.c:780
 msgid "the network's name"
 msgstr "el nombre de la red"
 
-#: apps/slynxsys/pages/network.c:684
+#: apps/slynxsys/pages/network.c:783
 msgid "its password (Enter connects)"
 msgstr "su contraseña (Enter para conectar)"
 
-#: apps/slynxsys/pages/network.c:699
+#: apps/slynxsys/pages/network.c:798
 msgid "the network's password (Enter connects)"
 msgstr "la contraseña de la red (Enter para conectar)"
 
-#: apps/slynxsys/pages/network.c:719
+#: apps/slynxsys/pages/network.c:818
 msgid "Saved connections"
 msgstr "Conexiones guardadas"
 
-#: apps/slynxsys/pages/network.c:733
+#: apps/slynxsys/pages/network.c:832
 msgid "No saved connections yet."
 msgstr "Aún no hay conexiones guardadas."
 
-#: apps/slynxsys/pages/network.c:737
+#: apps/slynxsys/pages/network.c:836
 msgid "an .ovpn file, e.g. ~/Downloads/work.ovpn (Enter imports)"
 msgstr "un archivo .ovpn, ej. ~/Downloads/work.ovpn (Enter para importar)"
 
-#: apps/slynxsys/pages/network.c:740
+#: apps/slynxsys/pages/network.c:839
 msgid "Import OpenVPN"
 msgstr "Importar OpenVPN"
 
-#: apps/slynxsys/pages/network.c:745
+#: apps/slynxsys/pages/network.c:845
 msgid "VPN passwords: slynx-keyring"
 msgstr "Contraseñas de VPN: slynx-keyring"
 
-#: apps/slynxsys/pages/network.c:747
+#: apps/slynxsys/pages/network.c:847
 msgid "Devices"
 msgstr "Dispositivos"
 
-#: apps/slynxsys/pages/network.c:770
+#: apps/slynxsys/pages/network.c:860
+msgid "Network service"
+msgstr "Servicio de red"
+
+#: apps/slynxsys/pages/network.c:863 apps/slynxsys/pages/power.c:389
+msgid "Also at boot"
+msgstr "También al arrancar"
+
+#: apps/slynxsys/pages/network.c:866
+msgid "Run by"
+msgstr "Gestionado por"
+
+#: apps/slynxsys/pages/network.c:867
+msgid ""
+"slynx-net: until the restart, unless also at boot. No network after a "
+"minute: back to NetworkManager"
+msgstr ""
+"slynx-net: hasta el reinicio, salvo que también esté al arrancar. Sin red "
+"tras un minuto: vuelta a NetworkManager"
+
+#: apps/slynxsys/pages/network.c:880
 msgid "Visible to others (3 minutes)"
 msgstr "Visible para otros (3 minutos)"
 
-#: apps/slynxsys/pages/network.c:781
+#: apps/slynxsys/pages/network.c:891
 msgid "Show on the bar"
 msgstr "Mostrar en la barra"
 
-#: apps/slynxsys/pages/network.c:784
+#: apps/slynxsys/pages/network.c:894
 msgid "Off at login"
 msgstr "Desactivado al iniciar sesión"
 
-#: apps/slynxsys/pages/network.c:785
+#: apps/slynxsys/pages/network.c:895
 msgid "A Bluetooth mouse or keyboard goes off too."
 msgstr "Un ratón o teclado Bluetooth también se apaga."
 
-#: apps/slynxsys/pages/network.c:807
+#: apps/slynxsys/pages/network.c:917
 msgid "Bluetooth is off: switch it on, then Search."
 msgstr "Bluetooth está apagado: enciéndelo y luego pulsa Buscar."
 
-#: apps/slynxsys/pages/network.c:818 apps/slynxsys/pages/pages.c:99
+#: apps/slynxsys/pages/network.c:928 apps/slynxsys/pages/pages.c:99
 #: apps/slynxsys/pages/programs.c:631 apps/slynxsys/pages/programs.c:1352
 msgid "Network"
 msgstr "Red"
@@ -16246,10 +16587,6 @@ msgstr "100 % (completa)"
 msgid "Charge up to"
 msgstr "Cargar hasta"
 
-#: apps/slynxsys/pages/power.c:389
-msgid "Also at boot"
-msgstr "También al arrancar"
-
 #: apps/slynxsys/pages/power.c:392
 msgid "20 to 80 % ages slowest"
 msgstr "De 20 a 80 % envejece más despacio"
@@ -16294,6 +16631,10 @@ msgstr "suspensión"
 msgid "lock, screen off"
 msgstr "bloqueo, pantalla apagada"
 
+#: apps/slynxsys/pages/power.c:434 apps/slynxsys/pages/power.c:444
+msgid "shut down"
+msgstr "apagar"
+
 #: apps/slynxsys/pages/power.c:437
 msgid "Closing the lid"
 msgstr "Cerrando la tapa"
@@ -16305,10 +16646,6 @@ msgstr "Botón de encendido y suspensión"
 #: apps/slynxsys/pages/power.c:444
 msgid "ask what to do"
 msgstr "preguntar qué hacer"
-
-#: apps/slynxsys/pages/power.c:444
-msgid "shut down"
-msgstr "apagar"
 
 #: apps/slynxsys/pages/power.c:446
 msgid "Power button"
@@ -16542,6 +16879,10 @@ msgstr "Ahora: %.0f MB"
 #, c-format
 msgid "Now: %lld KB"
 msgstr "Ahora: %lld KB"
+
+#: apps/slynxsys/pages/programs.c:117
+msgid "Clear"
+msgstr "Limpiar"
 
 #: apps/slynxsys/pages/programs.c:118
 msgid "Clear the thumbnails"
@@ -17325,12 +17666,12 @@ msgid "New drawer…"
 msgstr "Nuevo cajón…"
 
 #: apps/slynxsys/pages/programs.c:1688 apps/slynxsys/pages/programs.c:2254
-#: apps/slynxsys/pages/screen.c:798
+#: apps/slynxsys/pages/screen.c:799
 msgid "Left"
 msgstr "Izquierda"
 
 #: apps/slynxsys/pages/programs.c:1688 apps/slynxsys/pages/programs.c:2254
-#: apps/slynxsys/pages/screen.c:798
+#: apps/slynxsys/pages/screen.c:799
 msgid "Right"
 msgstr "Derecha"
 
@@ -17673,111 +18014,111 @@ msgstr "  (la suya propia)"
 msgid "main"
 msgstr "principal"
 
-#: apps/slynxsys/pages/screen.c:646 apps/slynxsys/pages/screen.c:740
+#: apps/slynxsys/pages/screen.c:647 apps/slynxsys/pages/screen.c:741
 msgid "The screen went back to how it was."
 msgstr "La pantalla volvió a su estado anterior."
 
-#: apps/slynxsys/pages/screen.c:651
+#: apps/slynxsys/pages/screen.c:652
 #, c-format
 msgid "Reverting in %d s."
 msgid_plural "Reverting in %d s."
 msgstr[0] "Revirtiendo en %d s."
 msgstr[1] "Revirtiendo en %d s."
 
-#: apps/slynxsys/pages/screen.c:665
+#: apps/slynxsys/pages/screen.c:666
 msgid "Kept, and set again at every login."
 msgstr "Mantenido, y configurado de nuevo en cada inicio de sesión."
 
-#: apps/slynxsys/pages/screen.c:703
+#: apps/slynxsys/pages/screen.c:704
 msgid "At least one screen stays on."
 msgstr "Al menos una pantalla se queda encendida."
 
-#: apps/slynxsys/pages/screen.c:720
+#: apps/slynxsys/pages/screen.c:721
 msgid "xrandr couldn't set it; nothing changed."
 msgstr "xrandr no pudo configurarlo; no ha cambiado nada."
 
-#: apps/slynxsys/pages/screen.c:727
+#: apps/slynxsys/pages/screen.c:728
 msgid "The screen changed. Keep it, or it goes back by itself."
 msgstr ""
 "La pantalla ha cambiado. Mantén este ajuste o volverá atrás automáticamente."
 
-#: apps/slynxsys/pages/screen.c:777
+#: apps/slynxsys/pages/screen.c:778
 msgid "Screens"
 msgstr "Pantallas"
 
-#: apps/slynxsys/pages/screen.c:789
+#: apps/slynxsys/pages/screen.c:790
 msgid "Main screen"
 msgstr "Pantalla principal"
 
-#: apps/slynxsys/pages/screen.c:798
+#: apps/slynxsys/pages/screen.c:799
 msgid "Upside down"
 msgstr "Boca abajo"
 
-#: apps/slynxsys/pages/screen.c:803
+#: apps/slynxsys/pages/screen.c:804
 msgid "Rotation"
 msgstr "Rotación"
 
-#: apps/slynxsys/pages/screen.c:807
+#: apps/slynxsys/pages/screen.c:808
 msgid "XRandR shows no connected screen here."
 msgstr "XRandR no muestra ninguna pantalla conectada aquí."
 
-#: apps/slynxsys/pages/screen.c:809
+#: apps/slynxsys/pages/screen.c:810
 msgid "Keep these settings"
 msgstr "Conservar esta configuración"
 
-#: apps/slynxsys/pages/screen.c:821 apps/slynxsys/pages/screen.c:825
+#: apps/slynxsys/pages/screen.c:822 apps/slynxsys/pages/screen.c:826
 msgid "0.5×"
 msgstr "0.5×"
 
-#: apps/slynxsys/pages/screen.c:821 apps/slynxsys/pages/screen.c:825
+#: apps/slynxsys/pages/screen.c:822 apps/slynxsys/pages/screen.c:826
 msgid "0.75×"
 msgstr "0.75×"
 
-#: apps/slynxsys/pages/screen.c:821 apps/slynxsys/pages/screen.c:825
+#: apps/slynxsys/pages/screen.c:822 apps/slynxsys/pages/screen.c:826
 msgid "1×"
 msgstr "1×"
 
-#: apps/slynxsys/pages/screen.c:821 apps/slynxsys/pages/screen.c:825
+#: apps/slynxsys/pages/screen.c:822 apps/slynxsys/pages/screen.c:826
 msgid "1.25×"
 msgstr "1.25×"
 
-#: apps/slynxsys/pages/screen.c:821 apps/slynxsys/pages/screen.c:825
+#: apps/slynxsys/pages/screen.c:822 apps/slynxsys/pages/screen.c:826
 msgid "√2×"
 msgstr "√2×"
 
-#: apps/slynxsys/pages/screen.c:821 apps/slynxsys/pages/screen.c:825
+#: apps/slynxsys/pages/screen.c:822 apps/slynxsys/pages/screen.c:826
 msgid "1.5×"
 msgstr "1.5×"
 
-#: apps/slynxsys/pages/screen.c:821 apps/slynxsys/pages/screen.c:825
+#: apps/slynxsys/pages/screen.c:822 apps/slynxsys/pages/screen.c:826
 msgid "1.75×"
 msgstr "1.75×"
 
-#: apps/slynxsys/pages/screen.c:821 apps/slynxsys/pages/screen.c:825
+#: apps/slynxsys/pages/screen.c:822 apps/slynxsys/pages/screen.c:826
 msgid "2×"
 msgstr "2×"
 
-#: apps/slynxsys/pages/screen.c:822
+#: apps/slynxsys/pages/screen.c:823
 msgid "Scale"
 msgstr "Escala"
 
-#: apps/slynxsys/pages/screen.c:823
+#: apps/slynxsys/pages/screen.c:824
 msgid "Auto: by the monitor's DPI (96 = 1×)."
 msgstr "Auto: según los DPI del monitor (96 = 1×)."
 
-#: apps/slynxsys/pages/screen.c:825
+#: apps/slynxsys/pages/screen.c:826
 msgid "Same as slynx"
 msgstr "Igual que slynx"
 
-#: apps/slynxsys/pages/screen.c:826
+#: apps/slynxsys/pages/screen.c:827
 msgid "Other programs"
 msgstr "Otros programas"
 
-#: apps/slynxsys/pages/screen.c:827
+#: apps/slynxsys/pages/screen.c:828
 msgid "Xft/DPI for GTK, Qt & browsers. Off sends none."
 msgstr "Xft/DPI para GTK, Qt y navegadores. No envía ninguno en Desactivado."
 
-#: apps/slynxsys/pages/screen.c:835
+#: apps/slynxsys/pages/screen.c:836
 msgid "Left warmer, right neutral. Also as a widget for slynxbar."
 msgstr ""
 "Izquierda más cálida, derecha neutra. También como widget para slynxbar."
@@ -20077,10 +20418,6 @@ msgstr "antigüedad desconocida"
 msgid "newer"
 msgstr "más nuevo"
 
-#: apps/slynxsys/pages/aicheck.c:92
-msgid "not checked"
-msgstr "sin comprobar"
-
 #: apps/slynxsys/pages/aicheck.c:113
 msgid "Check this one"
 msgstr "Comprobar este"
@@ -20563,7 +20900,7 @@ msgstr "Ningún llavero aceptó la clave de la libreta de contactos."
 msgid "The contact book can't be written."
 msgstr "La libreta de contactos no se puede escribir."
 
-#: lib/gpu.c:187
+#: lib/gpu.c:220
 #, c-format
 msgid "%s graphics"
 msgstr "gráficos %s"
@@ -22035,6 +22372,120 @@ msgstr "1985-04-12, o 04-12"
 #: apps/mail/contacts.c:2439
 msgid "Mail from this contact shows these tags (slynxmail)"
 msgstr "El correo de este contacto muestra estas etiquetas (slynxmail)"
+
+#, c-format
+#~ msgid "Paused after %d lines"
+#~ msgstr "En pausa tras %d líneas"
+
+#~ msgid "No sessions"
+#~ msgstr "Sin sesiones"
+
+#, c-format
+#~ msgid "%d of %d session in"
+#~ msgstr "%d de %d sesión activa"
+
+#, c-format
+#~ msgid "%d of %d sessions in"
+#~ msgstr "%d de %d sesiones activas"
+
+#~ msgid "Muted"
+#~ msgstr "Silenciado"
+
+#~ msgid "Unmute"
+#~ msgstr "Reactivar"
+
+#~ msgid "No agent is running in this terminal."
+#~ msgstr "No hay ningún agente en ejecución en esta terminal."
+
+#, c-format
+#~ msgid "Order %s…"
+#~ msgstr "Orden a %s…"
+
+#~ msgid "Too many pictures queued."
+#~ msgstr "Demasiadas imágenes en cola."
+
+#~ msgid "AIchatSX paused"
+#~ msgstr "AIchatSX en pausa"
+
+#, c-format
+#~ msgid "Paused after %d lines without you."
+#~ msgstr "En pausa tras %d líneas sin ti."
+
+#~ msgid "Session is not active in AIchatSX."
+#~ msgstr "La sesión no está activa en AIchatSX."
+
+#, c-format
+#~ msgid "Order for %s"
+#~ msgstr "Orden para %s"
+
+#~ msgid "Private (target only)"
+#~ msgstr "Privado (solo destino)"
+
+#~ msgid "Send order"
+#~ msgstr "Enviar orden"
+
+#~ msgid "Show hidden"
+#~ msgstr "Mostrar ocultas"
+
+#~ msgid "No messages"
+#~ msgstr "Sin mensajes"
+
+#~ msgid "Could not fetch the picture from the other machine."
+#~ msgstr "No se pudo obtener la imagen de la otra máquina."
+
+#~ msgid "Picture server returned an error."
+#~ msgstr "El servidor de imágenes devolvió un error."
+
+#~ msgid ""
+#~ "No picture server is running (start one in slynxsys → AI → Pictures)."
+#~ msgstr ""
+#~ "No hay ningún servidor de imágenes en marcha (inicia uno en slynxsys → IA "
+#~ "→ Imágenes)."
+
+#~ msgid "Could not prepare picture request."
+#~ msgstr "No se pudo preparar la solicitud de imagen."
+
+#~ msgid "Picture folder is unavailable."
+#~ msgstr "La carpeta de imágenes no está disponible."
+
+#~ msgid "Image file not found."
+#~ msgstr "No se encontró el archivo de imagen."
+
+#~ msgid "Image file must be between 1 byte and 25 MB."
+#~ msgstr "El archivo de imagen debe tener entre 1 byte y 25 MB."
+
+#~ msgid "Cannot open image file."
+#~ msgstr "No se puede abrir el archivo de imagen."
+
+#~ msgid "Not a supported image file (PNG, JPEG, WebP, GIF, BMP)."
+#~ msgstr "No es un archivo de imagen compatible (PNG, JPEG, WebP, GIF, BMP)."
+
+#~ msgid "Cannot store image file."
+#~ msgstr "No se puede guardar el archivo de imagen."
+
+#~ msgid "Failed to copy image file."
+#~ msgstr "No se pudo copiar el archivo de imagen."
+
+#~ msgid "No chat model is running."
+#~ msgstr "No hay ningún modelo de chat en marcha."
+
+#~ msgid "The chat model refused the request."
+#~ msgstr "El modelo de chat rechazó la solicitud."
+
+#~ msgid "No answer after 5 minutes."
+#~ msgstr "Sin respuesta tras 5 minutos."
+
+#~ msgid "The chat model stopped mid-answer."
+#~ msgstr "El modelo de chat se detuvo a mitad de respuesta."
+
+#~ msgid "The chat model cannot be reached."
+#~ msgstr "No se puede contactar con el modelo de chat."
+
+#~ msgid "The chat model gave no answer."
+#~ msgstr "El modelo de chat no dio respuesta."
+
+#~ msgid "persona.txt or curl is missing."
+#~ msgstr "Falta persona.txt o curl."
 
 #~ msgid ""
 #~ "Always blocked: keys, password stores, browsers, mail programs, chats"

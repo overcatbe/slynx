@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# slynx-net runs the network instead of NetworkManager, on systems with systemd. Enabled and disabled
+# by slynxsys → Network → Also at boot. On Slackware: rc.slynx-net instead.
+[Unit]
+Description=slynx: slynx-net runs the network
+After=NetworkManager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=@BINDIR@/slynx-net --take-over --boot
+# no ExecStop: it would start NetworkManager while the machine shuts down
+
+[Install]
+WantedBy=multi-user.target

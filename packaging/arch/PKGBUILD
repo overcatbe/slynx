@@ -1,6 +1,6 @@
 # Maintainer: overcatbe <1771834+overcatbe@users.noreply.github.com>
 pkgname=slynx
-pkgver=0.5.6
+pkgver=0.5.7
 pkgrel=1
 pkgdesc="Light X11 desktop with its own toolkit: window manager, settings, file manager, terminal and more"
 arch=('x86_64' 'aarch64')
@@ -13,7 +13,12 @@ depends=('libx11' 'libxi' 'libxft' 'libxrender' 'fontconfig' 'libxcomposite' 'li
 makedepends=('meson' 'ninja' 'gettext' 'openssl-3')
 optdepends=('nftables: the firewall (slynxsys → Security → Firewall)'
             'openssh: SSH keys, remote machines'
-            'sshfs: sftp:// network places in millerSX')
+            'sshfs: sftp:// network places in millerSX'
+            'dhcpcd: slynx-net, instead of NetworkManager'
+            'wpa_supplicant: slynx-net, Wi-Fi'
+            'dnsmasq: slynx-net, DNS'
+            'openvpn: slynx-net, OpenVPN'
+            'wireguard-tools: slynx-net, WireGuard')
 options=('!debug')
 install=slynx.install
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")

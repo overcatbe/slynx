@@ -14,6 +14,7 @@ int keyring_pam(int argc, char **argv);    /* pam.c: the login opens the slynx k
 int framecap(int argc, char **argv);       /* framecap.c: Xorg loads slynxcap, or not */
 int timezone_set(int argc, char **argv);   /* timezone.c: the computer's time zone */
 int xkb_layout(int argc, char **argv);     /* xkb.c: your own keyboard layout in X's folder */
+int network(int argc, char **argv);        /* net.c: slynx-net or NetworkManager */
 int file_save(int argc, char **argv);      /* file.c: slynxedit saves one file over a private pipe */
 
 /* sshd.c, for the others too: a small file into memory (NULL: not there); one written beside

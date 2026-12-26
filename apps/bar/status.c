@@ -21,14 +21,17 @@
  * net.c (bar.c), so it is the same as on the Network page. */
 #define _GNU_SOURCE
 #include "status.h"
+#include "../slynxsys/netsx.h"
 #include <X11/Xatom.h>
 #include <X11/extensions/Xfixes.h>
 #include <dbus/dbus.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <pulse/pulseaudio.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <unistd.h>
 
 #define NM "org.freedesktop.NetworkManager"
@@ -144,10 +147,47 @@ static int is_vpn(const char *type)
     return !strcmp(type, "vpn") || !strcmp(type, "wireguard");
 }
 
+static int NET_FD = -1;                 /* slynx-net tells its changes here */
+static int NET_SX;                      /* the last picture came from slynx-net */
+
+/* the same from slynx-net; 0: it doesn't run the network */
+static int read_slynx_net(BarNet *n)
+{
+    static Net all;
+    NET_SX = netsx_read(&all);
+    if (!NET_SX)
+        return 0;
+    const NetDev *main_dev = NULL;
+    n->nm = 1;
+    for (int i = 0; i < all.n_dev; i++) {
+        const NetDev *d = &all.dev[i];
+        if (d->state == 100 && (!main_dev || d->type < main_dev->type))     /* a cable before Wi-Fi */
+            main_dev = d;
+        else if (d->state >= 40 && d->state < 100 && !main_dev)
+            n->kind = NET_CONNECTING;
+    }
+    for (int i = 0; i < all.n_conn && !n->vpn; i++)
+        if (all.conn[i].vpn && all.conn[i].state == 2) {
+            n->vpn = 1;
+            snprintf(n->vpn_name, sizeof n->vpn_name, "%s", all.conn[i].id);
+        }
+    if (!main_dev)
+        return 1;
+    n->kind = main_dev->type == 2 ? NET_WIFI : NET_CABLE;
+    snprintf(n->name, sizeof n->name, "%s", main_dev->connection);
+    snprintf(n->iface, sizeof n->iface, "%s", main_dev->iface);
+    for (int i = 0; i < all.n_ap && n->kind == NET_WIFI; i++)
+        if (all.ap[i].active)
+            n->strength = all.ap[i].strength;
+    return 1;
+}
+
 static void read_net(BarNet *n)
 {
     memset(n, 0, sizeof *n);
     ACTIVE_AP[0] = 0;
+    if (read_slynx_net(n))
+        return;
     DBusMessage *r = getall(NM_PATH, NM);
     if (!r)
         return;                         /* no NetworkManager: nothing we can say */
@@ -226,6 +266,18 @@ static void drain(void)
             ;
 }
 
+#define FIND_MS 10000                       /* nobody runs the network: is slynx-net there now? */
+static void net_find(SxApp *a, void *data);
+static int FINDING;
+
+static void find_later(void)
+{
+    if (NET_FD < 0 && (!NET.nm || NET_SX) && !FINDING) {    /* NetworkManager tells when it goes; slynx-net without a watch: asked */
+        FINDING = 1;
+        sx_after(APP, FIND_MS, net_find, NULL);
+    }
+}
+
 static void net_tick(SxApp *a, void *data)
 {
     (void) a; (void) data;
@@ -234,6 +286,7 @@ static void net_tick(SxApp *a, void *data)
     read_net(&n);
     int changed = memcmp(&n, &NET, sizeof n) != 0;
     NET = n;
+    find_later();
     drain();
     if (changed && CHANGED)
         CHANGED();
@@ -276,16 +329,54 @@ static void sys_lost(SxApp *a)
 {
     (void) a;
     SYS = NULL;
-    memset(&NET, 0, sizeof NET);
+    read_net(&NET);
+    find_later();
     if (CHANGED)
         CHANGED();
 }
 
+static void on_slynx_net(SxApp *a, void *data)
+{
+    char b[64];
+    (void) data;
+    ssize_t k = recv(NET_FD, b, sizeof b, MSG_DONTWAIT);
+    if (k == 0 || (k < 0 && errno != EAGAIN && errno != EINTR)) {
+        sx_unwatch(a, NET_FD);
+        close(NET_FD);
+        NET_FD = -1;
+    }
+    net_soon();
+}
+
+static void net_find(SxApp *a, void *data)
+{
+    (void) data;
+    FINDING = 0;
+    if (NET_FD >= 0)
+        return;
+    if ((NET_FD = netsx_watch()) >= 0 && !sx_watch(a, NET_FD, on_slynx_net, NULL)) {
+        close(NET_FD);
+        NET_FD = -1;
+    }
+    if (NET_FD >= 0 || NET_SX)
+        net_soon();
+    else
+        find_later();
+}
+
 static void net_start(void)
 {
+    NET_FD = netsx_watch();
+    if (NET_FD >= 0 && !sx_watch(APP, NET_FD, on_slynx_net, NULL)) {
+        close(NET_FD);
+        NET_FD = -1;
+    }
     SYS = dbus_bus_get(DBUS_BUS_SYSTEM, NULL);  /* shared: net.c's calls (the VPN menu) use it too */
-    if (!SYS)
+    if (!SYS) {
+        read_net(&NET);
+        find_later();
         return;
+    }
     dbus_connection_set_exit_on_disconnect(SYS, FALSE);
     dbus_bus_add_match(SYS, "type='signal',sender='" NM "'", NULL);
     dbus_bus_add_match(SYS, "type='signal',sender='org.freedesktop.DBus',member='NameOwnerChanged',arg0='" NM "'",
@@ -293,6 +384,7 @@ static void net_start(void)
     dbus_connection_add_filter(SYS, on_signal, NULL, NULL);
     sx_dbus_watch(APP, SYS, sys_lost);
     read_net(&NET);
+    find_later();
     drain();
 }
 

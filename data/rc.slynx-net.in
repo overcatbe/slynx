@@ -1,0 +1,26 @@
+#!/bin/sh
+# slynx-net runs the network instead of NetworkManager.
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 overcatbe
+#
+# On at boot while this file is executable (off unless you switch it on: slynxsys → Network → Also at
+# boot). rc.local runs it (the slynx install adds the line). NetworkManager starts before, as always:
+# slynx-net takes over from it. In the background, so the boot doesn't wait.
+
+NET=@BINDIR@/slynx-net
+
+case "$1" in
+  start)
+    if [ -x "$NET" ]; then
+      echo "Starting slynx-net."
+      "$NET" --take-over --boot >> /var/log/slynx-net.log 2>&1 &
+    fi
+    ;;
+  stop)
+    [ -x "$NET" ] && "$NET" --give-back
+    ;;
+  *)
+    echo "usage: $0 start|stop"
+    exit 1
+    ;;
+esac

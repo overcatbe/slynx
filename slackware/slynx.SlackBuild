@@ -10,7 +10,7 @@
 cd $(dirname $0) ; CWD=$(pwd)
 
 PRGNAM=slynx
-VERSION=${VERSION:-0.5.6}
+VERSION=${VERSION:-0.5.7}
 BUILD=${BUILD:-1}
 TAG=${TAG:-_SBo}
 PKGTYPE=${PKGTYPE:-tgz}
@@ -80,6 +80,10 @@ fi
 # the same for the battery's charge limit at boot
 if [ -e $PKG/etc/rc.d/rc.slynx-charge-limit ]; then
   mv $PKG/etc/rc.d/rc.slynx-charge-limit $PKG/etc/rc.d/rc.slynx-charge-limit.new
+fi
+# and for slynx-net at boot
+if [ -e $PKG/etc/rc.d/rc.slynx-net ]; then
+  mv $PKG/etc/rc.d/rc.slynx-net $PKG/etc/rc.d/rc.slynx-net.new
 fi
 # nothing for systemd on Slackware
 rm -rf $PKG/etc/systemd

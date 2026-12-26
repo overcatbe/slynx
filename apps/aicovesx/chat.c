@@ -84,6 +84,7 @@ typedef struct {
     void (*on_remember)(SxWidget *w, int i, int which, void *data);
     void *remember_data;
     int remember_first;             /* the menu's first Remember item */
+    const char *picture_icon;       /* the icon in a picture's corner; NULL the pencil */
     int hover_msg;                  /* the message under the mouse, -1 none */
     int hot_head;                   /* the message whose who-and-when line it's on, -1 none */
     void (*on_head)(SxWidget *w, int i, void *data);   /* a click on that line */
@@ -973,7 +974,7 @@ static void chat_paint(SxWidget *w, SxCanvas *cv)
                     if (!looked_at(m))
                         sx_rrect(cv, &t->surface, ix, iy, ib, ib, sx_pt(a, 4.5));
                     if (!c->edit_icon)
-                        c->edit_icon = sx_icon_load(a, "document-edit", sx_pt(a, 18));
+                        c->edit_icon = sx_icon_load(a, c->picture_icon ? c->picture_icon : "document-edit", sx_pt(a, 18));
                     if (c->edit_icon && !looked_at(m))
                         sx_image_draw(cv, c->edit_icon, ix + (ib - sx_pt(a, 18)) / 2, iy + (ib - sx_pt(a, 18)) / 2,
                                       sx_pt(a, 18), sx_pt(a, 18));
@@ -1512,6 +1513,8 @@ void chat_on_head(SxWidget *w, void (*cb)(SxWidget *w, int i, void *data), void 
     ((Chat *) w)->on_head = cb;
     ((Chat *) w)->head_data = data;
 }
+
+void chat_picture_icon(SxWidget *w, const char *icon) { ((Chat *) w)->picture_icon = icon; }
 
 void chat_on_context(SxWidget *w, void (*cb)(SxWidget *w, int i, SxMenu *menu, void *data), void *data)
 {

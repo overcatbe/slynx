@@ -189,8 +189,39 @@ int hub_listen(SxApp *app, HubAsked a, HubWait w, HubStream s)
     return ok && sx_watch(app, fd, asked, &fd);
 }
 
+/* the agent's own process: above the shells and helpers it starts for one command. In a terminal without an
+ * agent that would be the terminal, shared by all its windows: the uppermost shell then */
+static int agent_pid(void)
+{
+    static const char *const SHORT[] = { "sh", "bash", "dash", "zsh", "ksh", "mksh", "fish", "tcsh", "csh", "busybox", "env",
+                                         "timeout", "nohup", "setsid", "nice", "stdbuf" };
+    int pid = (int) getppid(), last = pid, tty = 0;
+    for (int hops = 0; pid > 1 && hops < 20; hops++) {
+        char path[64], line[512] = "", *e;
+        int up = 0, t = 0, is = 0;
+        snprintf(path, sizeof path, "/proc/%d/stat", pid);
+        FILE *f = fopen(path, "re");
+        if (f && !fgets(line, sizeof line, f))
+            *line = 0;
+        if (f)
+            fclose(f);
+        char *name = strchr(line, '(');
+        if (!name || !(e = strrchr(line, ')')) || sscanf(e + 1, " %*c %d %*d %*d %d", &up, &t) != 2)
+            return last;
+        *e = 0;
+        for (size_t i = 0; i < sizeof SHORT / sizeof SHORT[0]; i++)
+            is |= !strcmp(name + 1, SHORT[i]);
+        if (!is)
+            return tty && t != tty ? last : pid;
+        tty = t;
+        last = pid;
+        pid = up;
+    }
+    return last;
+}
+
 /* Session ID: explicit --id, else $AICHATSX_ID, else $ANTIGRAVITY_CONVERSATION_ID,
- * else the enclosing slynxterm PID ("term-<pid>"), else "pid-<ppid>". */
+ * else the enclosing slynxterm PID ("term-<pid>"), else the agent's ("pid-<pid>"). */
 static const char *resolve_id(const char *override, char *buf, size_t n)
 {
     if (override && *override)
@@ -206,7 +237,7 @@ static const char *resolve_id(const char *override, char *buf, size_t n)
         snprintf(buf, n, "term-%d", tp);
         return buf;
     }
-    snprintf(buf, n, "pid-%d", (int) getppid());
+    snprintf(buf, n, "pid-%d", agent_pid());
     return buf;
 }
 

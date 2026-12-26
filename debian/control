@@ -16,6 +16,7 @@ Package: slynx
 Architecture: any
 Depends: ${shlibs:Depends}, ${misc:Depends}, dbus, x11-xserver-utils, polkitd, pkexec
 Recommends: nftables, openssh-client, sshfs
+Suggests: dhcpcd-base, wpasupplicant, dnsmasq-base, openvpn, wireguard-tools
 Description: light X11 desktop with its own toolkit
  slynx is a desktop for X11 written in C with its own small toolkit: the window
  manager and compositor slynx-wm, the settings program slynxsys, the file manager

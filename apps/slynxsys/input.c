@@ -243,6 +243,7 @@ int input_save(const Input *in)
 {
     char p[1024], tmp[1100];
     path(p, sizeof p);
+    sx_mkdirs_for(p, 0755);
     snprintf(tmp, sizeof tmp, "%s.new", p);
     FILE *f = fopen(tmp, "w");
     if (!f)

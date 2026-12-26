@@ -84,11 +84,11 @@ static void notify(const char *summary, const char *body, int urgent)
     sx_notify_full(&n);
 }
 
-/* ---- elogind ---- */
-static void login_call(const char *method, int interactive)
+/* ---- elogind ---- (1: it said yes) */
+static int login_call(const char *method, int interactive)
 {
     if (!SYS)
-        return;
+        return 0;
     DBusMessage *m = dbus_message_new_method_call(LOGIN, LOGIN_PATH, LOGIN ".Manager", method);
     dbus_bool_t ask = interactive ? TRUE : FALSE;
     dbus_message_append_args(m, DBUS_TYPE_BOOLEAN, &ask, DBUS_TYPE_INVALID);
@@ -96,12 +96,13 @@ static void login_call(const char *method, int interactive)
     dbus_error_init(&e);
     DBusMessage *r = dbus_connection_send_with_reply_and_block(SYS, m, 5000, &e);
     dbus_message_unref(m);
-    if (r)
+    if (r) {
         dbus_message_unref(r);
-    else {
-        fprintf(stderr, "slynx-power: %s: %s\n", method, e.message);
-        dbus_error_free(&e);
+        return 1;
     }
+    fprintf(stderr, "slynx-power: %s: %s\n", method, e.message);
+    dbus_error_free(&e);
+    return 0;
 }
 
 /* an inhibitor: "what" (handle-lid-switch:handle-power-key, or sleep), mode block or delay */
@@ -578,9 +579,20 @@ static void disks_tick(SxApp *app, void *data)
 }
 
 /* ---- the battery ---- */
+/* whose times count; while that isn't known yet, the ones from before */
+static int where_now(int has, const Battery *b)
+{
+    static int where = PW_AC;
+    if (!has)
+        where = PW_AC;
+    else if (!b->unsure)
+        where = b->plugged ? PW_AC : PW_BAT;
+    return where;
+}
+
 static void battery_tick(Battery *b)
 {
-    if (!b->present)
+    if (!b->present || b->unsure)
         return;
     if (WAS_PLUGGED >= 0 && b->plugged != WAS_PLUGGED) {
         char body[160] = "";
@@ -679,26 +691,48 @@ static void tick(SxApp *app, void *data)
         battery_tick(&b);
         charge_limit(&b);
     }
-    idle_tick(has && !b.plugged ? PW_BAT : PW_AC);
+    idle_tick(where_now(has, &b));
     sx_after(A, TICK_MS, tick, NULL);
 }
 
-/* ---- the lid ---- */
+/* ---- the lid ----
+ * Shutting down waits LID_OFF_MS: opened again by then, nothing happens. No password question from
+ * elogind (nobody sees it now): if it says no, the screen is locked and off instead */
+#define LID_OFF_MS 10000
+static int LID_TIMER;
+
+static void lid_lock(void)              /* as XFCE does: locked, the screen dark, the computer awake */
+{
+    lock_and_wait(2000);                /* the lock up first */
+    screen_off();
+}
+
+static void lid_off(SxApp *app, void *data)
+{
+    (void) app; (void) data;
+    LID_TIMER = 0;
+    if (lid_closed() && !login_call("PowerOff", 0))     /* asked again: only a lid closed now counts */
+        lid_lock();
+}
+
 static void lid_changed(int closed)
 {
     if (closed == LID_CLOSED)
         return;
     LID_CLOSED = closed;
+    if (LID_TIMER) {
+        sx_after_cancel(A, LID_TIMER);
+        LID_TIMER = 0;
+    }
     if (!closed)
         return;
     Battery b;
-    int where = battery_read(&b) && !b.plugged ? PW_BAT : PW_AC;
+    int has = battery_read(&b);
+    int where = where_now(has, &b);
     switch (C.lid[where]) {
     case LID_SLEEP: go_to_sleep(); break;
-    case LID_LOCK:                      /* as XFCE does: locked, the screen dark, the computer awake */
-        lock_and_wait(2000);            /* the lock up first */
-        screen_off();
-        break;
+    case LID_LOCK: lid_lock(); break;
+    case LID_OFF: LID_TIMER = sx_after(A, LID_OFF_MS, lid_off, NULL); break;
     default: break;
     }
 }

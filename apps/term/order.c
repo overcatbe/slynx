@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
 /* Direct input socket for slynxterm: $XDG_RUNTIME_DIR/slynxterm/<pid>.sock (mode 0600).
- * Accepts UTF-8 text from AIchatSX (verified by SO_PEERCRED UID + /proc/<pid>/exe == aichatsx)
+ * Accepts UTF-8 text from AIchatSX (SO_PEERCRED UID, and its program is the aichatsx beside this slynxterm)
  * and hands it to slynxterm's PTY input handler as if typed by the user. */
 #define _GNU_SOURCE
 #include "slynx.h"
@@ -22,21 +22,33 @@ static int SOCK_FD = -1;
 static char SOCK_PATH[108];
 static int (*INJECT)(const char *text, size_t len);
 
-static int peer_is_aichatsx(int pid)
+/* a program's file; 1, 2 replaced since it started (an update), 0 unknown */
+static int exe_of(const char *link, char exe[PATH_MAX])
 {
-    if (pid <= 0)
-        return 0;
-    char link[64], exe[PATH_MAX];
-    snprintf(link, sizeof link, "/proc/%d/exe", pid);
-    ssize_t n = readlink(link, exe, sizeof exe - 1);
+    ssize_t n = readlink(link, exe, PATH_MAX - 1);
     if (n <= 0)
         return 0;
     exe[n] = 0;
-    char *del = strstr(exe, " (deleted)");
-    if (del && del[10] == 0)
-        *del = 0;
-    const char *base = strrchr(exe, '/');
-    return base && !strcmp(base + 1, "aichatsx");
+    if (n > 10 && !strcmp(exe + n - 10, " (deleted)")) {
+        exe[n - 10] = 0;
+        return 2;
+    }
+    return 1;
+}
+
+/* the aichatsx installed beside us, not any program of that name */
+static int peer_is_aichatsx(int pid)
+{
+    char link[64], exe[PATH_MAX], own[PATH_MAX], want[PATH_MAX + 16];
+    struct stat a, b;
+    snprintf(link, sizeof link, "/proc/%d/exe", pid);
+    int is = pid > 0 ? exe_of(link, exe) : 0;
+    if (!is || !exe_of("/proc/self/exe", own))
+        return 0;
+    snprintf(want, sizeof want, "%.*s/aichatsx", (int) (strrchr(own, '/') - own), own);
+    if (is == 2)
+        return !strcmp(exe, want);
+    return stat(link, &a) == 0 && stat(want, &b) == 0 && a.st_dev == b.st_dev && a.st_ino == b.st_ino;
 }
 
 static void on_order_accept(SxApp *app, void *data)

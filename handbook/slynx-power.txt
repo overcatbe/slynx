@@ -8,6 +8,10 @@ Background service, started with the session. Sleep, restart, shut down go throu
 
 Screensaver, dim, screen off, lock, sleep: each after its own time, separate for mains & battery. Not while the active window is fullscreen or a program inhibits it, such as a video player (org.freedesktop.ScreenSaver).
 
+Some firmware reports no charger although one is plugged in. A battery that charges, or gives no power for 10 seconds, therefore counts as plugged in.
+
+Shut down for the lid waits 10 seconds; opening the lid again cancels. Unsaved work is lost. If logind refuses, for example because a program holds off the shutdown, the screen is locked and turned off instead.
+
 If another program holds the keyboard when it is time to lock, such as an open menu, slynx-power tries again until the screen is locked. This applies to the lid & sleep too: if it couldn't lock before, it does so after waking up.
 
 == Notifications
@@ -32,7 +36,7 @@ set: Dim the screen after | 1 minute to 3 hours | plugged in: never, battery: 3 
 set: Screen off after | 1 minute to 3 hours | plugged in: 1 hour, battery: 5 minutes
 set: Lock after | 1 minute to 3 hours | plugged in: 1 hour, battery: 5 minutes
 set: Sleep after | 1 minute to 3 hours | plugged in: never, battery: 15 minutes
-set: Closing the lid | sleep; lock, screen off; nothing | sleep
+set: Closing the lid | sleep; lock, screen off; nothing; shut down | sleep
 set: Dim to | 10 to 70 % of the brightness; only with a backlight, as dimming itself | 30 %
 set: Power button | ask what to do, sleep, shut down | ask what to do
 set: Battery low: a warning at | 5 to 25 % | 10 %

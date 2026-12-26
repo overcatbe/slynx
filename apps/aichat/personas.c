@@ -16,7 +16,6 @@
 
 #define SERVER "http://127.0.0.1:8080"
 #define MOST_TOKENS 1200
-#define MOST_PERSONAS 100
 
 static int BUSY;
 static ChatPersona WHOSE;
@@ -96,43 +95,106 @@ static int all_there(ChatPersona *all, const char *user_name)
 
 static size_t word_len(const char *s) { return strcspn(s, " -_\t"); }
 
-int personas_called(const char *text, const char *user_name, ChatPersona *out, int max)
+/* what can follow an @: letters, digits, - and _, neither of these two at the end */
+static size_t call_len(const char *s)
+{
+    size_t k = 0;
+    while (isalnum((unsigned char) s[k]) || s[k] == '-' || s[k] == '_' || (s[k] & 0x80))
+        k++;
+    while (k && (s[k - 1] == '-' || s[k - 1] == '_'))
+        k--;
+    return k;
+}
+
+int persona_call_ok(const char *call)
+{
+    size_t k = call_len(call);
+    return k && !call[k];
+}
+
+static const ChatPersona *who_is(const ChatPersona *all, int n, const char *s, size_t k)
+{
+    for (int i = 0; i < n; i++)
+        if (strlen(all[i].id) == k && !strncasecmp(all[i].id, s, k))
+            return &all[i];
+    for (int i = 0; i < n; i++)
+        if ((word_len(all[i].id) == k && !strncasecmp(all[i].id, s, k)) ||
+            (word_len(all[i].name) == k && !strncasecmp(all[i].name, s, k)))
+            return &all[i];
+    for (int i = 0; i < n && k >= 4; i++)
+        if (!strncasecmp(all[i].id, s, k))
+            return &all[i];
+    return NULL;
+}
+
+/* "@name@machine" is for that machine's only, "@name" for each one's. after: what follows the name */
+static int for_here(const char *after, const char *here)
+{
+    size_t k = *after == '@' ? call_len(after + 1) : 0;
+    return !k || (strlen(here) == k && !strncasecmp(after + 1, here, k));
+}
+
+/* the next @name in text: where the name starts, *k long; *at goes on behind it. NULL: none left */
+static const char *next_call(const char *text, const char **at, size_t *k)
+{
+    for (const char *s = *at; (s = strchr(s, '@'));) {
+        int inside = s > text && (isalnum((unsigned char) s[-1]) || strchr("._-", s[-1]));
+        s++;
+        if (inside || !(*k = call_len(s)))
+            continue;
+        *at = s + *k + (s[*k] == '@');  /* its machine isn't a name */
+        return s;
+    }
+    return NULL;
+}
+
+int persona_among(const ChatPersona *all, int n, const char *name, size_t k)
+{
+    return who_is(all, n, name, k) != NULL;
+}
+
+int personas_elsewhere(const char *text, const char *here, int (*has)(const char *name, size_t k, const char *pc, size_t len))
+{
+    size_t k;
+    for (const char *at = text, *s; (s = next_call(text, &at, &k));)
+        if (!for_here(s + k, here) && has(s, k, s + k + 1, call_len(s + k + 1)))
+            return 1;
+    return 0;
+}
+
+int personas_called(const char *text, const char *user_name, const char *here, ChatPersona *out, int max)
 {
     int n = 0, there = -1;
     ChatPersona *all = NULL;
-    for (const char *s = text; (s = strchr(s, '@')) && n < max;) {
-        size_t k = 0;
-        int inside = s > text && (isalnum((unsigned char) s[-1]) || strchr("._-", s[-1]));
-        s++;
-        if (inside)
-            continue;
-        while (isalnum((unsigned char) s[k]) || s[k] == '-' || s[k] == '_' || (s[k] & 0x80))
-            k++;
-        while (k && (s[k - 1] == '-' || s[k - 1] == '_'))
-            k--;
-        if (!k)
+    size_t k;
+    for (const char *at = text, *s; n < max && (s = next_call(text, &at, &k));) {
+        if (!for_here(s + k, here))
             continue;
         if (there < 0) {
             all = calloc(MOST_PERSONAS, sizeof *all);
             there = all ? all_there(all, user_name) : 0;
         }
-        const ChatPersona *hit = NULL;
-        for (int i = 0; i < there && !hit; i++)
-            if (strlen(all[i].id) == k && !strncasecmp(all[i].id, s, k))
-                hit = &all[i];
-        for (int i = 0; i < there && !hit; i++)
-            if ((word_len(all[i].id) == k && !strncasecmp(all[i].id, s, k)) ||
-                (word_len(all[i].name) == k && !strncasecmp(all[i].name, s, k)))
-                hit = &all[i];
-        for (int i = 0; i < there && !hit && k >= 4; i++)
-            if (!strncasecmp(all[i].id, s, k))
-                hit = &all[i];
+        const ChatPersona *hit = who_is(all, there, s, k);
         int twice = 0;
         for (int i = 0; hit && i < n; i++)
             twice |= !strcmp(out[i].id, hit->id);
         if (hit && !twice)
             out[n++] = *hit;
-        s += k;
+    }
+    free(all);
+    return n;
+}
+
+int personas_list(const char *user_name, ChatPersona *out, int max)
+{
+    ChatPersona *all = calloc(MOST_PERSONAS, sizeof *all);
+    int there = all ? all_there(all, user_name) : 0, n = 0;
+    for (int i = 0; i < there && n < max; i++) {
+        size_t k = call_len(all[i].id);
+        if (!k || who_is(all, there, all[i].id, k) != &all[i])
+            continue;                   /* a folder's name no @ can call */
+        out[n] = all[i];
+        out[n++].id[k] = 0;
     }
     free(all);
     return n;
@@ -162,6 +224,12 @@ const char *persona_words(const char *text)
     }
     return text;
 }
+
+/* behind each persona's own prompt */
+#define IN_THE_ROOM \
+    "\n\nYou are in a chat room with other people. Write one message, only your own words, without a time or a name in front.\n" \
+    "You can send a picture. When somebody asks for one, write a line of its own that starts with \"picture:\", followed by " \
+    "what the picture shows, in English. Name yourself in that line if you are in the picture.\n"
 
 static char *prompt_read(const char *id, SxJson *req)
 {
@@ -193,8 +261,10 @@ static char *prompt_read(const char *id, SxJson *req)
                     sx_json_set(req, KEYS[i], sx_json_new_double(d));
             }
     }
-    if (o)
+    if (o) {
+        fputs(IN_THE_ROOM, o);
         fclose(o);
+    }
     if (f)
         fclose(f);
     free(line);
@@ -243,11 +313,11 @@ static void to_full_sentence(char *s)
 
 static const char *why_not(int code)
 {
-    return code == 7 ? _("No chat model is running.")
-         : code == 22 ? _("The chat model refused the request.")
-         : code == 28 ? _("No answer after 5 minutes.")
-         : code == 52 || code == 56 || code == 18 ? _("The chat model stopped mid-answer.")
-         : _("The chat model cannot be reached.");
+    return code == 7 ? "No chat model is running."
+         : code == 22 ? "The chat model refused the request."
+         : code == 28 ? "No answer after 5 minutes."
+         : code == 52 || code == 56 || code == 18 ? "The chat model stopped mid-answer."
+         : "The chat model cannot be reached.";
 }
 
 static char *without_head(char *s)
@@ -284,10 +354,12 @@ static void answered(SxApp *a, int code, const char *out, void *d)
     if (words && *words)
         DONE(&WHOSE, words, NULL);
     else
-        DONE(&WHOSE, NULL, code ? why_not(code) : _("The chat model gave no answer."));
+        DONE(&WHOSE, NULL, code ? why_not(code) : "The chat model gave no answer.");
     free(say);
     sx_json_free(j);
 }
+
+int persona_asked(void) { return BUSY; }
 
 /* the model started when none runs: the one chosen for AIchatSX, else the default (AI → Defaults), else the first.
  * Only one that is here, on this machine: the server asked is this machine's */
@@ -344,7 +416,7 @@ int persona_ask(SxApp *app, const ChatPersona *p, const char *chat,
     llama_used();
     BUSY = body && prompt && sx_run_async(app, argv, body, NULL, SX_RUN_QUIET, answered, NULL) >= 0;
     if (!BUSY)
-        done(&WHOSE, NULL, _("persona.txt or curl is missing."));
+        done(&WHOSE, NULL, "persona.txt or curl is missing.");
     free(prompt);
     free(body);
     sx_json_free(req);

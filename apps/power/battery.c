@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 static int read_line(const char *dir, const char *name, char *out, size_t n)
@@ -37,6 +38,51 @@ static long read_num(const char *dir, const char *name, long fallback)
 {
     char s[64];
     return read_line(dir, name, s, sizeof s) ? atol(s) : fallback;
+}
+
+static long long clock_ms(clockid_t which)
+{
+    struct timespec t;
+    clock_gettime(which, &t);
+    return (long long) t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
+/* "Not plugged in, discharging", but nothing flows out: a running laptop can't do that on battery. The
+ * charger is in, only the firmware missed it (seen on an HP OMEN 16). Not believed at once: just
+ * unplugged, some batteries say 0 for a moment too. And not from a battery that always says 0: if its
+ * energy falls meanwhile, its 0 counts no more.
+ * 1 the charger is in, -1 not known yet, 0 on battery. power in µW, -1 unknown */
+#define STILL_MS (10 * 1000)
+#define STILL_READS 3
+#define STILL_GAP_MS (120 * 1000)           /* no reading for so long: from the start again */
+#define STILL_BASE_MS (30 * 60 * 1000)      /* 1 % in half an hour: less than any laptop needs, more than an idle battery loses */
+static int nothing_flows(long power, long energy, long full)
+{
+    static struct { int reads, wrong; long long since, last, slept, base_at; long base; } S;
+    long long now = clock_ms(CLOCK_MONOTONIC), slept = clock_ms(CLOCK_BOOTTIME) - now;
+    if (S.wrong || power < 0 || power >= 100000) {
+        S.reads = 0;
+        return 0;
+    }
+    if (S.reads && (slept - S.slept > 1000 || now - S.last > STILL_GAP_MS))
+        S.reads = 0;                    /* asleep in between: the charger may have gone */
+    if (!S.reads) {
+        S.since = S.base_at = now;
+        S.base = energy;
+    }
+    S.last = now;
+    S.slept = slept;
+    if (S.reads < STILL_READS)
+        S.reads++;
+    if (energy >= 0 && full > 0 && S.base - energy >= full / 100) {
+        S.wrong = 1;
+        return 0;
+    }
+    if (energy > S.base || now - S.base_at > STILL_BASE_MS) {
+        S.base = energy;
+        S.base_at = now;
+    }
+    return S.reads >= STILL_READS && now - S.since >= STILL_MS ? 1 : -1;
 }
 
 int battery_read(Battery *b)
@@ -97,6 +143,12 @@ int battery_read(Battery *b)
     b->full_wh = full >= 0 ? full * scale : 0;
     b->design_wh = design >= 0 ? design * scale : 0;
     b->watts = power > 0 ? power * 1e-6 : 0;
+    /* full on a charger the firmware misses: "Full" or "Not charging" then, still "not plugged in" */
+    int idle = !strcmp(status, "Discharging") || b->full || !strcmp(status, "Not charging");
+    int still = nothing_flows(!b->plugged && idle ? power : -1, now, full);
+    if (b->charging || still > 0)       /* whatever the mains says */
+        b->plugged = 1;
+    b->unsure = still < 0;
     if (b->percent < 0)
         b->percent = b->full_wh > 0 ? (int) (100 * b->now_wh / b->full_wh + 0.5) : 0;
     b->limit = (int) read_num(bat, "charge_control_end_threshold", 0);

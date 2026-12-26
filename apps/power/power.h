@@ -7,7 +7,7 @@
 
 /* ---- the settings: minutes, 0 = never; one set plugged in, one on battery ---- */
 enum { PW_AC, PW_BAT };
-enum { LID_SLEEP, LID_LOCK, LID_NOTHING };
+enum { LID_SLEEP, LID_LOCK, LID_NOTHING, LID_OFF };
 enum { BTN_ASK, BTN_SLEEP, BTN_OFF };
 
 typedef struct {
@@ -31,6 +31,7 @@ const char *power_conf_path(void);
 typedef struct {
     int present;                            /* there is a battery */
     int plugged;                            /* on mains power */
+    int unsure;                             /* plugged isn't known yet: ask again in some seconds */
     int percent;                            /* charge */
     int charging, full;
     double now_wh, full_wh, design_wh;      /* energy: now, when full, when new */

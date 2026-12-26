@@ -1,5 +1,5 @@
 project('slynx', 'c',
-  version : '0.5.6',
+  version : '0.5.7',
   license : 'GPL-3.0-or-later',
   meson_version : '>= 0.60',
   default_options : ['c_std=gnu11', 'warning_level=2', 'b_pie=true'])
@@ -101,29 +101,31 @@ slynx = declare_dependency(link_with : libslynx, include_directories : inc,
   dependencies : [x11, xi, xft, xrender, fontconfig, xcomposite, libpng, dependency('libjpeg'), dependency('libwebp'), m])
 
 libexecdir = get_option('prefix') / get_option('libexecdir')
-slynxsys_exe = executable('slynxsys', 'apps/slynxsys/main.c', 'apps/slynxsys/form.c', 'apps/slynxsys/dialog.c', 'apps/slynxsys/conndlg.c', 'apps/slynxsys/pages/pages.c', 'apps/slynxsys/pages/machines.c', 'apps/slynxsys/askpass.c',
+slynxsys_exe = executable('slynxsys', 'apps/slynxsys/main.c', 'apps/slynxsys/form.c', 'apps/slynxsys/dialog.c', 'apps/slynxsys/conndlg.c', 'apps/slynxsys/ovpndlg.c', 'apps/slynxsys/ovpntext.c', 'apps/slynxsys/pages/pages.c', 'apps/slynxsys/pages/machines.c', 'apps/slynxsys/askpass.c',
   'apps/slynxsys/bind.c', 'apps/slynxsys/pages/screen.c', 'apps/slynxsys/pages/timezone.c', 'apps/slynxsys/pages/workspaces.c', 'apps/slynxsys/pages/traffic.c', 'apps/slynxsys/pages/framecap.c', 'apps/slynxsys/pages/languages.c', 'apps/wm/tiling.c', 'apps/slynxsys/pages/terminal.c', 'apps/slynxsys/pages/saver.c',
   'apps/slynxsys/pages/appearance.c', 'apps/slynxsys/pages/menu.c', 'apps/slynxsys/pages/input.c', 'apps/slynxsys/pages/keys.c', 'apps/slynxsys/pages/autostart.c',
   'apps/slynxsys/input.c', 'apps/slynxsys/xkb.c', 'apps/slynxsys/xkbdlg.c', 'apps/slynxsys/actiondlg.c', 'apps/files/actions.c', 'apps/slynxsys/pages/sound.c', 'apps/slynxsys/sound.c',
-  'apps/slynxsys/pages/network.c', 'apps/slynxsys/net.c', 'apps/slynxsys/pages/power.c', 'apps/slynxsys/pages/keyring.c', 'apps/slynxsys/pages/vault.c', 'apps/slynxsys/pass.c', 'apps/slynxsys/passio.c', 'apps/slynxsys/savedpw.c', 'apps/slynxsys/savedwin.c', 'apps/vault/vault.c', 'apps/vault/import.c', 'apps/slynxsys/guard.c', 'apps/slynxsys/upd.c', 'apps/slynxsys/fw.c', 'apps/slynxsys/webdet.c', 'apps/slynxsys/bt.c', 'apps/slynxsys/pages/hardware.c', 'apps/slynxsys/pages/printers.c', 'apps/slynxsys/pages/disks.c', 'apps/slynxsys/dusage.c', 'apps/slynxsys/pages/sensors.c', 'apps/slynxsys/pages/monitor.c', 'apps/slynxsys/pages/tasks.c', 'apps/slynxsys/pages/models.c', 'apps/slynxsys/pages/aichat.c', 'apps/slynxsys/llama.c', 'apps/slynxsys/remote.c', 'apps/slynxsys/pages/aidefaults.c', 'apps/slynxsys/pages/aihelp.c', 'apps/slynxsys/pages/updates.c', 'apps/slynxsys/pages/firewall.c', 'apps/slynxsys/pages/web.c', 'apps/slynxsys/pages/wireguard.c', 'apps/slynxsys/pages/remote.c', 'apps/slynxsys/pages/docs.c', 'apps/slynxsys/pages/handbook.c', 'apps/slynxsys/browsers.c', 'apps/slynxsys/pages/browsers.c', 'apps/slynxsys/ports.c', 'apps/slynxsys/pages/ports.c', 'apps/slynxsys/pages/ssh.c', 'apps/slynxsys/sshkeygen.c', 'apps/slynxsys/pages/tools.c', 'apps/slynxsys/pages/programs.c', 'apps/slynxsys/pages/defaults.c', 'apps/slynxsys/tools.c', 'apps/slynxsys/gpufit.c', 'apps/slynxsys/aiservers.c', 'apps/slynxsys/aicheck.c', 'apps/slynxsys/aiwhy.c', 'apps/slynxsys/pages/aicheck.c', 'apps/art/paint.c', 'apps/slynxsys/tooldlg.c', 'apps/slynxsys/pages/services.c', 'apps/slynxsys/svc.c', 'apps/power/powerconf.c', 'apps/power/battery.c', 'apps/slynxsys/pages/control.c',
+  'apps/slynxsys/pages/network.c', 'apps/slynxsys/net.c', 'apps/slynxsys/netsx.c', 'apps/slynxsys/pages/power.c', 'apps/slynxsys/pages/keyring.c', 'apps/slynxsys/pages/vault.c', 'apps/slynxsys/pass.c', 'apps/slynxsys/passio.c', 'apps/slynxsys/savedpw.c', 'apps/slynxsys/savedwin.c', 'apps/vault/vault.c', 'apps/vault/import.c', 'apps/slynxsys/guard.c', 'apps/slynxsys/upd.c', 'apps/slynxsys/fw.c', 'apps/slynxsys/webdet.c', 'apps/slynxsys/bt.c', 'apps/slynxsys/pages/hardware.c', 'apps/slynxsys/pages/printers.c', 'apps/slynxsys/pages/disks.c', 'apps/slynxsys/dusage.c', 'apps/slynxsys/pages/sensors.c', 'apps/slynxsys/pages/monitor.c', 'apps/slynxsys/pages/tasks.c', 'apps/slynxsys/pages/models.c', 'apps/slynxsys/pages/aichat.c', 'apps/slynxsys/llama.c', 'apps/slynxsys/remote.c', 'apps/slynxsys/pages/aidefaults.c', 'apps/slynxsys/pages/aihelp.c', 'apps/slynxsys/pages/updates.c', 'apps/slynxsys/pages/firewall.c', 'apps/slynxsys/pages/web.c', 'apps/slynxsys/pages/wireguard.c', 'apps/slynxsys/pages/remote.c', 'apps/slynxsys/pages/docs.c', 'apps/slynxsys/pages/handbook.c', 'apps/slynxsys/browsers.c', 'apps/slynxsys/pages/browsers.c', 'apps/slynxsys/ports.c', 'apps/slynxsys/pages/ports.c', 'apps/slynxsys/pages/ssh.c', 'apps/slynxsys/sshkeygen.c', 'apps/slynxsys/pages/tools.c', 'apps/slynxsys/pages/programs.c', 'apps/slynxsys/pages/defaults.c', 'apps/slynxsys/tools.c', 'apps/slynxsys/gpufit.c', 'apps/slynxsys/aiservers.c', 'apps/slynxsys/aicheck.c', 'apps/slynxsys/aiwhy.c', 'apps/slynxsys/pages/aicheck.c', 'apps/art/paint.c', 'apps/slynxsys/tooldlg.c', 'apps/slynxsys/pages/services.c', 'apps/slynxsys/svc.c', 'apps/power/powerconf.c', 'apps/power/battery.c', 'apps/slynxsys/pages/control.c',
   'apps/control/launchers.c', 'apps/bar/layout.c', 'apps/files/trust.c', 'apps/totp/totp.c',
   'apps/bridges/xft.c', 'apps/bridges/fontconfig.c', 'apps/bridges/util.c', 'apps/bridges/theirs.c',
   'apps/bridges/gtk.c', 'apps/bridges/qt.c', 'apps/bridges/icons.c', 'apps/bridges/xsettings.c', 'apps/nav/conf.c',
   include_directories : include_directories('apps/nav', 'apps/control', 'apps/power', 'apps/bar', 'apps/slynxsys', 'apps/vault'),
-  c_args : ['-DLIBEXECDIR="' + libexecdir + '"'],
+  c_args : ['-DLIBEXECDIR="' + libexecdir + '"', '-DSLYNX_BINDIR="' + (get_option('prefix') / get_option('bindir')) + '"'],
   dependencies : [slynx, dependency('xrandr'), dependency('xkbfile'), dependency('libpulse'), dependency('dbus-1'),
                   dependency('sqlite3'), dependency('libcrypto'), dependency('libqrencode')], install : true)
 # everything slynx needs root for, in one program: slynx-roothelper, through pkexec; polkit tells its jobs
 # apart by the first argument (data/polkit/org.slynx.root.policy)
 slynx_roothelper_exe = executable('slynx-roothelper', 'apps/roothelper/main.c', 'apps/roothelper/power.c', 'apps/roothelper/proc.c',
-  'apps/roothelper/cifs.c', 'apps/roothelper/sshd.c', 'apps/roothelper/pam.c', 'apps/roothelper/framecap.c', 'apps/roothelper/timezone.c', 'apps/roothelper/xkb.c', 'apps/roothelper/file.c', 'apps/totp/totp.c',
+  'apps/roothelper/cifs.c', 'apps/roothelper/sshd.c', 'apps/roothelper/pam.c', 'apps/roothelper/framecap.c', 'apps/roothelper/timezone.c', 'apps/roothelper/xkb.c', 'apps/roothelper/file.c', 'apps/roothelper/net.c', 'apps/totp/totp.c',
   'apps/roothelper/disk.c', 'apps/slynxsys/svcroot.c', 'apps/slynxsys/svc.c', 'apps/slynxsys/browsers.c',
   'apps/slynxsys/fw.c', 'lib/json.c', include_directories : include_directories('lib'),
   dependencies : [dependency('libparted'), dependency('libcrypto')], install : true,
-  c_args : ['-DLIBEXECDIR="' + libexecdir + '"', '-DPAMDIR="' + (get_option('prefix') / get_option('libdir') / 'security') + '"'],
+  c_args : ['-DLIBEXECDIR="' + libexecdir + '"', '-DBINDIR="' + (get_option('prefix') / get_option('bindir')) + '"', '-DPAMDIR="' + (get_option('prefix') / get_option('libdir') / 'security') + '"'],
   install_dir : get_option('libexecdir'))
 configure_file(input : 'data/polkit/org.slynx.root.policy.in', output : 'org.slynx.root.policy',
   configuration : { 'LIBEXECDIR' : libexecdir }, install : true, install_dir : '/usr/share/polkit-1/actions')
+# slynx's network manager (apps/net), root: runs only where it's switched on (slynxsys → Network)
+slynx_net_exe = executable('slynx-net', 'apps/net/netd.c', 'apps/net/wifi.c', 'apps/net/dns.c', 'apps/net/vpn.c', 'apps/net/switch.c', 'apps/net/vpnedit.c', 'apps/net/gone.c', 'lib/json.c', include_directories : include_directories('lib'), install : true)
 # the traffic guard (apps/guard): slynx-guardd watches every new outgoing connection (root, through
 # pkexec: data/polkit/org.slynx.guard.policy); slynxtraffic shows who talks to where
 slynx_guardd_exe = executable('slynx-guardd', 'apps/guard/guardd.c', 'apps/guard/look.c',
@@ -146,6 +148,11 @@ charge_rc = configure_file(input : 'data/rc.slynx-charge-limit.in', output : 'rc
   configuration : { 'LIBEXECDIR' : libexecdir })
 charge_unit = configure_file(input : 'data/slynx-charge-limit.service.in', output : 'slynx-charge-limit.service',
   configuration : { 'LIBEXECDIR' : libexecdir }, install : units_dir != '', install_dir : units_dir)
+# slynx-net at boot (slynxsys → Network → Also at boot): the same, through tools/net-boot
+net_rc = configure_file(input : 'data/rc.slynx-net.in', output : 'rc.slynx-net',
+  configuration : { 'BINDIR' : get_option('prefix') / get_option('bindir') })
+net_unit = configure_file(input : 'data/slynx-net.service.in', output : 'slynx-net.service',
+  configuration : { 'BINDIR' : get_option('prefix') / get_option('bindir') }, install : units_dir != '', install_dir : units_dir)
 # Debian/Ubuntu: the keyring's PAM lines through pam-auth-update (tools/pam-profile; elsewhere nothing)
 pam_profile = configure_file(input : 'data/pam-configs/slynx-keyring.in', output : 'slynx-keyring.pam-config',
   configuration : { 'PAMDIR' : get_option('prefix') / get_option('libdir') / 'security' })
@@ -185,7 +192,7 @@ slynx_wm_exe = executable('slynx-wm', 'apps/wm/wm.c', 'apps/wm/plug.c', 'apps/wm
                   dependency('xpresent'), dependency('xext'), dependency('xtst'), dependency('xrandr')], install : true)
 slynxterm_exe = executable('slynxterm', 'apps/term/term.c', 'apps/term/order.c', dependencies : slynx, install : true)
 slynxcontrol_exe = executable('slynxcontrol', 'apps/control/control.c', 'apps/control/tray.c', 'apps/control/launchers.c',
-  'apps/nav/conf.c', 'apps/bar/status.c', 'apps/slynxsys/net.c',     # the bar's status: told, not polled
+  'apps/nav/conf.c', 'apps/bar/status.c', 'apps/slynxsys/net.c', 'apps/slynxsys/netsx.c',     # the bar's status: told, not polled
   include_directories : include_directories('apps/nav', 'apps/bar', 'apps/slynxsys'),
   dependencies : [slynx, dependency('dbus-1'), dependency('libpulse'), dependency('threads'), dependency('xfixes'), m],
   install : true)
@@ -215,7 +222,7 @@ slynx_power_exe = executable('slynx-power', 'apps/power/main.c', 'apps/power/pow
 slynxbar_exe = executable('slynxbar', 'apps/bar/bar.c', 'apps/bar/status.c', 'apps/bar/music.c', 'apps/bar/layout.c', 'apps/control/tray.c',
   'apps/power/battery.c',             # the battery: slynx-power's own reading
   'apps/control/launchers.c', 'apps/nav/conf.c',
-  'apps/slynxsys/net.c',              # the VPNs, up and down: the Network page's own code
+  'apps/slynxsys/net.c', 'apps/slynxsys/netsx.c',              # the VPNs, up and down: the Network page's own code
   'apps/slynxsys/bt.c',               # Bluetooth: the Network page's own BlueZ code (no agent here)
   include_directories : include_directories('apps/nav', 'apps/control', 'apps/slynxsys', 'apps/power'),
   dependencies : [slynx, dependency('dbus-1'), dependency('libpulse'), dependency('threads'), dependency('xfixes'), m],
@@ -335,6 +342,7 @@ meson.add_install_script('tools/post-install')
 if get_option('init') == 'auto'         # a package (-Dinit=systemd) has its units and turns them on itself
   meson.add_install_script('tools/guard-boot', guard_rc, guard_unit, firewall_unit)
   meson.add_install_script('tools/charge-boot', charge_rc, charge_unit)
+  meson.add_install_script('tools/net-boot', net_rc, net_unit)
 endif
 if keyring
   meson.add_install_script('tools/pam-profile', pam_profile)
@@ -343,7 +351,7 @@ endif
 # the rule, checked: no GNOME, KDE or Wayland library in slynx's own programs (meson test)
 test('no GNOME, KDE or Wayland', find_program('tools/check-deps'),
   args : [slynx_wm_exe, slynxsys_exe, slynxterm_exe, slynxcontrol_exe, slynxnav_exe, slynxnote_exe, slynx_keyring_exe, slynx_power_exe, slynxlock_exe, slynxbar_exe, slynxhandle_exe, slynxsvg_exe,
-          millersx_exe, slynxedit_exe, slynxshot_exe, slynxview_exe, slynxtraffic_exe, aicovesx_exe, aichatsx_exe, slynx_roothelper_exe, slynx_guardd_exe,
+          millersx_exe, slynxedit_exe, slynxshot_exe, slynxview_exe, slynxtraffic_exe, aicovesx_exe, aichatsx_exe, slynx_roothelper_exe, slynx_guardd_exe, slynx_net_exe,
           keyring_pam, pam_slynx_totp_mod])
 
 # slynx's logo (tools/icons/logo.py): for the README, the website, slides

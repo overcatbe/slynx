@@ -14,6 +14,9 @@
 #include "../sys.h"
 #include "../net.h"
 #include "../conndlg.h"
+#include "../netsx.h"
+#include <sys/stat.h>
+#include <unistd.h>
 #include "../bt.h"
 #include "layout.h"                     /* "Show on the bar": the bars' layouts (apps/bar/layout.c) */
 #include <strings.h>
@@ -26,7 +29,7 @@ enum {
     G_AP = G_DEV + NET_MAX_DEV,                         /* G_AP … G_AP + NET_MAX_AP - 1 */
     G_PASS = G_AP + NET_MAX_AP, G_HWOFF, G_NOWIFI,
     G_CONN,                                             /* G_CONN … G_CONN + NET_MAX_CONN - 1 */
-    G_NOCONN = G_CONN + NET_MAX_CONN, G_HIDDEN,
+    G_NOCONN = G_CONN + NET_MAX_CONN, G_HIDDEN, G_KEYRING, G_BY,
     G_BT_NONE, G_BT, G_BT_PICKED
 };
 enum { TAB_CONN = 1, TAB_BT };
@@ -36,6 +39,7 @@ static struct {
     SysForm *form;
     unsigned token;             /* form_token: still this page? (sys_form_is) */
     Net n;
+    SxWidget *by, *by_boot;         /* who runs the network */
     SxWidget *dev_name[NET_MAX_DEV], *dev_state[NET_MAX_DEV], *dev_addr[NET_MAX_DEV], *dev_off[NET_MAX_DEV];
     SxWidget *wifi, *scan, *hidden;
     SxWidget *ap_label[NET_MAX_AP], *ap_btn[NET_MAX_AP];
@@ -57,6 +61,7 @@ static struct {
     char bt_text[BT_MAX][300], picked_path[128];
     const char *bt_rows[BT_MAX];
 } P;
+static int BY_BUSY, BY_TO;              /* the network is changing hands: to slynx-net 1, NetworkManager 0 */
 
 static int TAB = TAB_CONN;
 
@@ -419,10 +424,39 @@ static void say(int ok, const char *done, const char *err)
     sys_status(msg);
 }
 
+/* ---- who runs the network: slynx-roothelper network, at once ---- */
+#define NET_RC "/etc/rc.d/rc.slynx-net"
+#define NET_UNIT "slynx-net.service"
+
+static int by_boot(void)
+{
+    struct stat st;
+    if (access("/run/systemd/system", F_OK) == 0)
+        return access("/etc/systemd/system/multi-user.target.wants/" NET_UNIT, F_OK) == 0;
+    return stat(NET_RC, &st) == 0 && (st.st_mode & 0111);
+}
+
+static void by_show(void)
+{
+    int on = netsx_on();
+    form_show_group(P.form, G_BY, sx_in_path("slynx-net"));
+    if (BY_BUSY) {                      /* (the page may be a new one meanwhile) */
+        sx_dropdown_set(P.by, BY_TO);
+        sx_widget_disable(P.by, 1);
+        sx_widget_disable(P.by_boot, 1);
+        return;
+    }
+    sx_dropdown_set(P.by, on);
+    sx_check_set(P.by_boot, by_boot());
+    sx_widget_disable(P.by, 0);
+    sx_widget_disable(P.by_boot, !on && !by_boot());        /* first tried, then kept */
+}
+
 static void show(void)
 {
     SysForm *f = P.form;
     int ok = net_read(&P.n);
+    by_show();
     form_show_group(f, G_NONM, !ok);
     form_show_group(f, G_NM, ok);
     char line[400];
@@ -438,7 +472,10 @@ static void show(void)
         sx_label_set(P.dev_state[k], net_state_text(d->state));
         snprintf(line, sizeof line, "%s%s%s", d->address, *d->address && *d->connection ? "   " : "", d->connection);
         sx_label_set(P.dev_addr[k], line);
-        sx_widget_show(P.dev_off[k], d->state == 100);
+        /* a card slynx-net was told to leave alone has no saved connection to bring it back by */
+        int back = netsx_mine(d->path) && d->state == 30 && d->type == 1;
+        sx_button_set_text(P.dev_off[k], back ? _("Connect") : _("Disconnect"));
+        sx_widget_show(P.dev_off[k], d->state == 100 || back);
     }
     sx_check_set(P.wifi, P.n.wifi_on);
     int has_wifi = *P.n.wifi_dev != 0;
@@ -471,9 +508,11 @@ static void show(void)
         snprintf(line, sizeof line, "%s   %s%s%s", c->id, c->kind, *STATE[st] ? "   " : "", sx_tr(STATE[st]));
         sx_label_set(P.c_label[k], line);
         sx_button_set_text(P.c_up[k], st == 1 || st == 2 ? _("Disconnect") : _("Connect"));
+        sx_widget_disable(P.c_set[k], netsx_mine(c->path) && !c->vpn);      /* slynx-net has none for a Wi-Fi yet */
         sx_button_set_text(P.c_forget[k], !strcmp(P.forget_uuid, c->uuid) ? _("Really forget?") : _("Forget"));
     }
     form_show_group(f, G_NOCONN, ok && P.n.n_conn == 0);
+    form_show_group(f, G_KEYRING, ok && !(P.n.n_dev && netsx_mine(P.n.dev[0].path)));     /* slynx-net keeps them itself */
     sx_window_relayout(form_window(f));     /* the form keeps what's on the other tab hidden */
 }
 
@@ -570,9 +609,69 @@ static void on_dev(SxWidget *w, void *data)
     (void) w;
     int k = (int) (long) data;
     char err[300];
-    if (k < P.n.n_dev)
+    if (k < P.n.n_dev && P.n.dev[k].state == 100)
         say(net_disconnect(&P.n.dev[k], err, sizeof err), _("Disconnected."), err);
+    else if (k < P.n.n_dev && netsx_mine(P.n.dev[k].path))
+        say(netsx_card_up(&P.n.dev[k], err, sizeof err), _("Connecting …"), err);
     show();
+}
+
+static void notes_read(int button, void *data)
+{
+    (void) button, (void) data;
+}
+
+static void by_done(SxApp *a, int code, const char *out, void *data)
+{
+    (void) data;
+    BY_BUSY = 0;
+    if (!sys_form_is(P.form, P.token))
+        return;
+    char msg[500];
+    sys_root_said(code, out, _("Done"), _("Not changed"), msg, sizeof msg);
+    sys_status(msg);
+    show();
+    /* what wasn't taken over, one line each; its last two lines are the sum and who runs the network now */
+    char text[1500];
+    snprintf(text, sizeof text, "%s", out);
+    for (int i = 0; i < 2 && !code; i++) {
+        char *e = text + strlen(text);
+        while (e > text && e[-1] == '\n')
+            *--e = 0;
+        e = strrchr(text, '\n');
+        *(e ? e : text) = 0;
+    }
+    if (!code && *text) {
+        const char *const OK[] = { _("OK") };
+        sx_ask(a, form_window(P.form), _("Taken over from NetworkManager"), text, OK, 1, notes_read, NULL);
+    }
+}
+
+static void by_change(const char *what)
+{
+    const char *args[] = { "network", what, NULL };
+    if (BY_BUSY)
+        return;
+    if (sys_root(args, NULL, by_done, NULL) > 0) {
+        BY_BUSY = 1;
+        BY_TO = *what == 'b' ? netsx_on() : *what == 's';
+        sx_widget_disable(P.by, 1);
+        sx_widget_disable(P.by_boot, 1);
+        sys_status(*what == 'b' ? _("Root password needed …") : _("Root password needed … then up to a minute without network"));
+    } else
+        show();
+}
+
+static void on_by(SxWidget *w, void *data)
+{
+    (void) data;
+    by_change(sx_dropdown_get(w) ? "slynx-net" : "networkmanager");
+}
+
+static void on_by_boot(SxWidget *w, void *data)
+{
+    (void) data;
+    by_change(sx_check_get(w) ? "boot-on" : "boot-off");
 }
 
 static void on_wifi(SxWidget *w, void *data)
@@ -742,6 +841,7 @@ static void build(SysForm *f)
     sx_widget_on_change(P.ovpn_go, on_import, NULL);
     SxWidget *imp[] = { P.ovpn, P.ovpn_go };
     form_line(f, NULL, imp, 2);
+    form_group(f, G_KEYRING);
     form_text(f, N_("VPN passwords: slynx-keyring"));
     form_group(f, G_NM);
     form_heading(f, N_("Devices"));
@@ -755,6 +855,16 @@ static void build(SysForm *f)
         SxWidget *cols[] = { P.dev_state[k], P.dev_addr[k], P.dev_off[k] };
         form_item(f, P.dev_name[k], cols, 3);
     }
+    form_group(f, G_BY);
+    static const char *const BY[] = { "NetworkManager", "slynx-net" };
+    form_heading(f, N_("Network service"));
+    P.by = sx_dropdown_new(win, BY, 2, 0);
+    sx_widget_on_change(P.by, on_by, NULL);
+    P.by_boot = sx_check_new(win, _("Also at boot"), 0);
+    sx_widget_on_change(P.by_boot, on_by_boot, NULL);
+    SxWidget *bl[] = { P.by, P.by_boot };
+    form_line(f, N_("Run by"), bl, 2);
+    form_text(f, N_("slynx-net: until the restart, unless also at boot. No network after a minute: back to NetworkManager"));
     form_group(f, G_NM);
     form_gap(f);
     form_group(f, 0);

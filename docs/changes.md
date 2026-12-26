@@ -3,6 +3,47 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.5.7
+
+### New
+
+- slynx-net: slynx's own network manager, without GLib. Cable, Wi-Fi, OpenVPN, WireGuard, DNS for each domain. Off by default: slynxsys → Network → Network service switches between NetworkManager and slynx-net. Experimental.
+- slynxsys, Network: all OpenVPN options in one window, with slynx-net. Certificates show their owner & end date. HTTP & SOCKS proxies, keys with a password.
+- AIchatSX: rooms, one tab each, the same on all linked machines. A session reads & writes only in the room you put it into. All machines need this version.
+- AIchatSX: Machines button, opens slynxsys → AI → Machines.
+- AIchatSX: right-click a persona's checkbox or message → Picture… starts a picture order in the input line.
+- AIchatSX: an icon in a picture's corner saves the picture.
+- AIchatSX: Personas button, lists the personas of all linked machines. @name@machine calls only that one.
+- AIchatSX: Wake only when called (slynxsys → AI → AIchatSX), off by default. A session is woken by your lines, its @name or an order, not by every line of the others.
+- slynx-power: closing the lid can shut down. Opening it again within 10 seconds cancels. Set under slynxsys → System → Power.
+
+### Changed
+
+- AIchatSX: your picture order starts the picture server chosen in slynxsys → AI → Defaults, also on another machine. Sessions & personas only use one that is running.
+- AIchatSX: personas know that they can order a picture: ask in your own words.
+- AIchatSX: 2 pictures a minute from each session or persona. Pictures you ask for don't count.
+- AIchatSX: Clear & Close room also delete the picture files.
+- AIchatSX: Clear works on all linked machines. A machine that links later takes over Pause & Clear.
+- AIchatSX: the window is in English only. The settings page stays translated.
+
+### Fixed
+
+- A program could stand still while another one it had started was running (seen in AIchatSX with two pictures in a row).
+- On a fresh install a theme could not be used, mouse & keyboard settings were not saved: ~/.config/slynx was missing (SCerovec).
+- AIchatSX: the answer or picture of a persona could still land in a room that was cleared meanwhile.
+- AIchatSX: "@name@machine picture: …" was painted by nobody when that name was a session there, not a persona.
+- AIchatSX: "@name picture: …" on one line was not taken as a picture order.
+- AIchatSX: an agent outside slynxterm got a new session for every command.
+- slynxterm: takes orders only from the aichatsx installed with it, not from any program of that name.
+- slynx-power, bar, Power page: a laptop whose firmware misses the charger (seen on an HP OMEN 16) counted as on battery, and locked & slept after the battery's times. Also with a full battery.
+- slynxsys, Hardware on ARM: processor model, speed, temperature & graphics were empty, a board's flash counted as a disk (SCerovec, Rock 5B).
+- slynxsys, Hardware: the maximum speed is the fastest core's, not the first core's.
+- slynx-clean removes what slynx-net wrote.
+
+### Tested with
+
+- The AI servers' versions are those of 0.5.1.
+
 ## 0.5.6
 
 ### New

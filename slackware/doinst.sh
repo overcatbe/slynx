@@ -52,6 +52,16 @@ if [ ! -L etc/rc.d/rc.local ] && ! grep -q "rc.slynx-charge-limit" etc/rc.d/rc.l
   printf '\n# the battery'"'"'s charge limit, set by slynx (on while rc.slynx-charge-limit is executable)\nif [ -x /etc/rc.d/rc.slynx-charge-limit ]; then\n  /etc/rc.d/rc.slynx-charge-limit start\nfi\n' >> etc/rc.d/rc.local
 fi
 
+# slynx-net at boot (slynxsys → Network → Also at boot): the same way
+[ -e etc/rc.d/rc.slynx-net.new ] && preserve_perms etc/rc.d/rc.slynx-net.new
+if [ ! -L etc/rc.d/rc.local ] && ! grep -q "rc.slynx-net" etc/rc.d/rc.local 2>/dev/null; then
+  if [ ! -e etc/rc.d/rc.local ]; then
+    printf '#!/bin/sh\n' > etc/rc.d/rc.local
+    chmod 755 etc/rc.d/rc.local
+  fi
+  printf '\n# slynx-net runs the network (on while rc.slynx-net is executable)\nif [ -x /etc/rc.d/rc.slynx-net ]; then\n  /etc/rc.d/rc.slynx-net start\nfi\n' >> etc/rc.d/rc.local
+fi
+
 # slynx's own rc.firewall from before the rename calls slynxsys-root, which is gone (the firewall
 # stayed off at boot): ours (the "# slynx firewall" line) gets the new name, its mode kept;
 # someone else's is left alone

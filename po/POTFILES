@@ -3,9 +3,6 @@ apps/cal/year.c
 apps/cal/edit.c
 apps/cal/store.c
 apps/disk/main.c
-apps/aichat/main.c
-apps/aichat/paint.c
-apps/aichat/personas.c
 apps/aicovesx/aitools.c
 apps/aicovesx/chat.c
 apps/aicovesx/editor.c
@@ -98,10 +95,12 @@ apps/slynxsys/pages/tasks.c
 apps/slynxsys/bind.c
 apps/slynxsys/bt.c
 apps/slynxsys/conndlg.c
+apps/slynxsys/ovpndlg.c
 apps/slynxsys/dialog.c
 apps/slynxsys/llama.c
 apps/slynxsys/main.c
 apps/slynxsys/net.c
+apps/slynxsys/netsx.c
 apps/slynxsys/pages/aidefaults.c
 apps/slynxsys/pages/aihelp.c
 apps/slynxsys/pages/appearance.c

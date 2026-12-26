@@ -12,7 +12,7 @@
 
 typedef struct {
     char name[200];
-    char vendor[16];                /* AMD, NVIDIA, Intel */
+    char vendor[16];                /* AMD, NVIDIA, Intel; a GPU inside an ARM chip: its driver */
     long long vram_total, vram_used;    /* bytes; total 0: not told */
     long long gtt_total, gtt_used;      /* shared memory (AMD's GTT) */
     int busy, temp;                 /* percent, °C; -1 not told */

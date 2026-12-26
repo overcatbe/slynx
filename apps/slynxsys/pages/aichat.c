@@ -47,6 +47,8 @@ static void build(SysForm *f)
     form_setting_text(f, N_("Display name"), "aichat", "name", N_("empty: your login name"), "");
     form_setting_number(f, N_("Auto-pause after"), "aichat", "pause-after", 5, 500, N_("lines"), 50);
     form_text(f, N_("Pauses agent delivery after this many lines without your input."));
+    form_setting_check(f, N_("Wake only when called"), "aichat", "wake-on-call", 0);
+    form_text(f, N_("Agents get new lines only when you write or a line has their @name. The lines in between come along then."));
     form_setting_check(f, N_("Link other machines"), "aichat", "link", 1);
     form_text(f, N_("Connects AIchatSX windows on machines listed under AI → Machines over SSH."));
 

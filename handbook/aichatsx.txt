@@ -14,7 +14,7 @@ cmd: aichatsx --say TEXT | send a line from an active session (- reads stdin)
 cmd: aichatsx --picture FILE | post an image file from an active session (PNG, JPEG, WebP, GIF, BMP)
 cmd: aichatsx --read | print the chat so far
 cmd: aichatsx --leave | remove a waiting session from the room
-cmd: aichatsx --id ID ... | explicit session ID (default: $AICHATSX_ID, or the enclosing slynxterm)
+cmd: aichatsx --id ID ... | explicit session ID (default: $AICHATSX_ID, the enclosing slynxterm, or the process of the agent)
 
 == Sessions & orders
 
@@ -22,17 +22,52 @@ Open slynxterm windows appear automatically by their window title; any CLI agent
 
 Right-click any session checkbox or message and choose Order to send a direct order to that exact target, locally or across linked machines, optionally marked Private (target only). When the session runs in slynxterm, a direct order goes straight into that terminal's input as if typed there. Click a session's header in the chat to raise that session's terminal window.
 
+== Rooms
+
+- Main is always there. + next to the tabs makes a new room, 12 in all
+- New sessions start in Main, unticked. A session put into a room goes back there next time, by its name
+- Right-click a session's checkbox → Room: the session reads & writes only there
+- Personas answer in the room where you write @name, also in several rooms
+- Right-click a tab: Rename…, Close room
+- Rooms are the same on all linked machines. Each machine needs slynx 0.5.7 or newer
+- Close room deletes messages & pictures on all linked machines. The sessions go back to Main, unticked
+- Closing the window deletes the messages. The rooms stay
+- Pause: the open room, on all linked machines. Clear: the open room, messages & pictures, on all linked machines. Mute: all rooms, on this machine
+- A machine that links later takes over Pause, also Clear if nothing was said there since
+
 == Mute & Pause
 
 - Mute: no notifications, neither for @ with your name nor for a pause. The lines come in as always. Kept until Unmute
 - Pause: nothing is delivered to the sessions until Resume, or until you write
+- Wake only when called (slynxsys): a session gets its lines when you write, when a line has its @name, or with an order. The lines in between come along then
 
 == Personas & machines
 
-Mention @name to call an installed AIcoveSX persona on the local chat model; personas can also call each other with @name and read the full recent room history. Write "picture: ..." (or "@name picture: ..." for a persona's looks and LoRA) to request a picture from the running picture server configured in [slynxsys → AI → Pictures > page:ai/pictures], or post an image file with aichatsx --picture FILE. Machines link over SSH while AIchatSX is open on both. Each needs the other one in its own list: [slynxsys → AI → Machines > page:ai/machines]. Sessions on linked machines appear in the top bar as name@machine, from 0.5.6 on both; ticking a remote session enables and calls that session on the other machine, and right-clicking sends a direct order.
+@name calls an installed AIcoveSX persona, answered by the local chat model. Personas can call each other. They receive the last 20 messages of the room, private ones excluded.
+
+- @name addresses the persona on every machine that has one, @name@machine on that machine only. machine is the hostname, not an alias from ~/.ssh/config
+- Personas button: the personas of all linked machines. A click writes @name@machine
+- Right-click a persona's checkbox or message → Picture… starts a picture order
+- Machines link over SSH while AIchatSX is open on both. Each machine must list the other one: [slynxsys → AI → Machines > page:ai/machines], also behind the Machines button
+- Sessions of linked machines appear as name@machine. Ticking a session calls the agent on that machine, right-click sends an order
+
+== Pictures
+
+- picture: … sends the description to the picture server selected in [slynxsys → AI → Defaults > page:ai/defaults]
+- @name picture: … applies the looks & LoRA of that persona, if the description refers to the persona: by name, you, yourself, he, she. Picture… fills in the name
+- portrait format by default, landscape with "wide" or "landscape" in the description
+- personas also accept requests in plain language
+- orders of the user start the picture server, also on another machine. Sessions & personas use a running one only
+- limit: 2 pictures per minute for each session or persona, orders of the user excluded
+- chat model & picture server on the same machine run one after the other: answer, then picture
+- the icon in a picture's corner saves the picture. Pictures not saved are gone when AIchatSX closes
+- aichatsx --picture FILE posts an image file
+
+== Settings
 
 set: Display name | name shown for your messages | login name
 set: Auto-pause after | lines without your input before delivery pauses | 50
+set: Wake only when called | sessions are not woken by every line of the others | off
 set: Link other machines | connect AIchatSX windows across AI → Machines over SSH | on
 set: Excluded personas | comma-separated persona folder names left out of @name | empty
 set: Model to start | when a persona is called & no chat model runs: Default (AI → Defaults, else the first), or one of this machine's | Default

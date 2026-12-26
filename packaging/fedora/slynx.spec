@@ -4,7 +4,7 @@
 # Slackware and Arch (handbook/slynx-keyring.txt). The traffic guard and the firewall come as systemd units,
 # off until switched on.
 Name:           slynx
-Version:        0.5.6
+Version:        0.5.7
 Release:        1%{?dist}
 Summary:        Light X11 desktop with its own toolkit: window manager, settings, file manager, terminal and more
 License:        GPL-3.0-or-later
@@ -52,6 +52,11 @@ Requires:       xrdb
 Recommends:     nftables
 Recommends:     openssh-clients
 Recommends:     fuse-sshfs
+Suggests:       dhcpcd
+Suggests:       wpa_supplicant
+Suggests:       dnsmasq
+Suggests:       openvpn
+Suggests:       wireguard-tools
 
 %description
 slynx is a whole desktop for X11, written in C on Xlib: its own toolkit, window manager
@@ -74,7 +79,7 @@ the login screen.
 %meson_test
 
 %post
-%systemd_post slynx-guard.service slynx-firewall.service slynx-charge-limit.service
+%systemd_post slynx-guard.service slynx-firewall.service slynx-charge-limit.service slynx-net.service
 if [ "$1" -eq 1 ]; then
     echo "slynx: pick \"slynx\" at the login screen."
     echo "       The traffic guard (slynxtraffic) is off until you switch it on: systemctl enable --now slynx-guard"
@@ -82,10 +87,10 @@ if [ "$1" -eq 1 ]; then
 fi
 
 %preun
-%systemd_preun slynx-guard.service slynx-firewall.service slynx-charge-limit.service
+%systemd_preun slynx-guard.service slynx-firewall.service slynx-charge-limit.service slynx-net.service
 
 %postun
-%systemd_postun slynx-guard.service slynx-firewall.service slynx-charge-limit.service
+%systemd_postun slynx-guard.service slynx-firewall.service slynx-charge-limit.service slynx-net.service
 
 %files -f %{name}.lang
 %license COPYING
@@ -101,6 +106,7 @@ fi
 %{_libexecdir}/slynx-guardd
 %{_libexecdir}/slynx-roothelper
 %{_unitdir}/slynx-charge-limit.service
+%{_unitdir}/slynx-net.service
 %{_unitdir}/slynx-firewall.service
 %{_unitdir}/slynx-guard.service
 %{_datadir}/applications/*.desktop
@@ -113,6 +119,9 @@ fi
 %{_datadir}/xsessions/slynx.desktop
 
 %changelog
+* Sat Dec 26 2026 overcatbe <1771834+overcatbe@users.noreply.github.com> - 0.5.7-1
+- slynx 0.5.7 (docs/changes.md)
+
 * Fri Dec 25 2026 overcatbe <1771834+overcatbe@users.noreply.github.com> - 0.5.6-1
 - slynx 0.5.6 (docs/changes.md)
 

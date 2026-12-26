@@ -567,8 +567,14 @@ int sx_watch(SxApp *app, int fd, void (*ready)(SxApp *app, void *data), void *da
     return 1;
 }
 
+/* what select() said, while the watched ones are gone through. One that leaves takes its mark along: its number may
+ * be a new one's at once, and that isn't to be read before it speaks */
+static fd_set *READY;
+
 void sx_unwatch(SxApp *app, int fd)
 {
+    if (READY && fd >= 0 && fd < FD_SETSIZE)
+        FD_CLR(fd, READY);
     for (int i = 0; i < app->n_watch; i++)
         if (app->watch[i].fd == fd) {
             app->watch[i] = app->watch[--app->n_watch];
@@ -674,11 +680,15 @@ static int wait_for_x(SxApp *app)
         if (select(top + 1, &rd, NULL, NULL, wait) < 0)
             continue;
         int any = 0;
+        fd_set *outer = READY;          /* (a callback may wait in here itself) */
+        READY = &rd;
         for (int i = 0; i < app->n_watch; i++)
             if (FD_ISSET(app->watch[i].fd, &rd) && app->watch[i].ready) {
+                FD_CLR(app->watch[i].fd, &rd);
                 app->watch[i].ready(app, app->watch[i].data);
                 any = 1;
             }
+        READY = outer;
         if (any)
             for (int i = 0; i < app->n_windows; i++)
                 sx_window_flush(app->windows[i]);

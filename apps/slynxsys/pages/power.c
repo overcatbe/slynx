@@ -431,8 +431,8 @@ static void build(SysForm *f)
         form_row(f, N_("Lock after"), P.lock[k]);
         P.sleep[k] = dropdown(win, P.min_names, N_MIN);
         form_row(f, N_("Sleep after"), P.sleep[k]);
-        static const char *const LID[] = { N_("sleep"), N_("lock, screen off"), N_("nothing") };
-        P.lid[k] = dropdown(win, LID, 3);
+        static const char *const LID[] = { N_("sleep"), N_("lock, screen off"), N_("nothing"), N_("shut down") };
+        P.lid[k] = dropdown(win, LID, 4);
         form_group(f, k == 0 ? G_LID : G_BAT);     /* no lid: nothing about closing it */
         form_row(f, N_("Closing the lid"), P.lid[k]);
         form_group(f, 0);

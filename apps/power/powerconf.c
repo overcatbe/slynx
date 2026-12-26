@@ -7,7 +7,7 @@
  *   bat-dim = 3     bat-off = 5      bat-lock = 5      bat-sleep = 15     on battery
  *   dim-to = 30     (% of the brightness it had)
  *   login-light = 20                 (the brightness at each login, %; 0 = left as it is)
- *   ac-lid = sleep  bat-lid = sleep  (sleep, lock, nothing)
+ *   ac-lid = sleep  bat-lid = sleep  (sleep, lock, nothing, off)
  *   power-button = ask               (ask, sleep, off)
  *   low-warn = 10   low-sleep = 5    (battery %)
  *   lock-sleep = yes                 (lock before every sleep)
@@ -35,7 +35,7 @@ void power_conf_defaults(PowerConf *c)
                        .lock_sleep = 1 };
 }
 
-static const char *const LID[] = { "sleep", "lock", "nothing" };
+static const char *const LID[] = { "sleep", "lock", "nothing", "off" };
 static const char *const BTN[] = { "ask", "sleep", "off" };
 
 static int word(const char *v, const char *const *words, int n, int fallback)
@@ -70,9 +70,9 @@ void power_conf_load(PowerConf *c)
             if (!strcmp(key, I[i].name))
                 *I[i].at = n < 0 ? 0 : n;
         if (!strcmp(key, "ac-lid"))
-            c->lid[PW_AC] = word(val, LID, 3, LID_SLEEP);
+            c->lid[PW_AC] = word(val, LID, 4, LID_SLEEP);
         else if (!strcmp(key, "bat-lid"))
-            c->lid[PW_BAT] = word(val, LID, 3, LID_SLEEP);
+            c->lid[PW_BAT] = word(val, LID, 4, LID_SLEEP);
         else if (!strcmp(key, "power-button"))
             c->button = word(val, BTN, 3, BTN_ASK);
         else if (!strcmp(key, "lock-sleep"))

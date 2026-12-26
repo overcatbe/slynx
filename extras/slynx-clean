@@ -26,11 +26,12 @@
 #   Never touched: mimeapps.list, gtk-3.0/bookmarks, ~/.config/xkb, user-dirs.dirs and your home
 #   folders (your choices, used by other desktops too).
 # System: rc.slynx-guard and its blocks in rc.local / rc.local_shutdown, the guard's log, the battery's charge
-#   limit at boot (rc.slynx-charge-limit, its block in rc.local), slynx's
+#   limit at boot (rc.slynx-charge-limit, its block in rc.local), slynx-net at boot (rc.slynx-net, its
+#   block in rc.local) and its log, slynx's
 #   rc.firewall (its firewall can't load without slynx), the systemd units, slynx's SSH settings
 #   (sshd_slynx.conf, its Include line, the phone code line in /etc/pam.d/sshd), the keyring's PAM
 #   lines, slynx.json in the browsers' policies. With --own: /etc/slynx (the firewall's rules, the
-#   phone codes) and /etc/slynx-guard (the never list).
+#   phone codes, the networks and VPNs of slynx-net) and /etc/slynx-guard (the never list).
 #   Never touched: /etc/wireguard (your tunnels).
 
 DO=0
@@ -270,7 +271,25 @@ clean_system() {
                 END { while (blank > 0) { print ""; blank-- } }' "$f" | rewrite "$f"
         fi
     fi
-    for f in $R/var/log/slynx-guard.log $R/var/log/slynx-guard.log.old; do
+    # slynx-net at boot: its script, its block in rc.local
+    f=$R/etc/rc.d/rc.slynx-net
+    if [ -f "$f" ] && [ ! -L "$f" ] && grep -q 'slynx-net runs the network' "$f"; then
+        say "$f"
+        [ $DO = 1 ] && rm -f "$f"
+    fi
+    f=$R/etc/rc.d/rc.local
+    if [ -f "$f" ] && [ ! -L "$f" ] && grep -q '^# slynx-net runs the network' "$f"; then
+        say "slynx-net's block in $f"
+        if [ $DO = 1 ]; then
+            awk '
+                !skip && $0 == "" { blank++; next }
+                /^# slynx-net runs the network/ { blank = 0; skip = 1; next }
+                skip { if ($0 == "fi") skip = 0; next }
+                { while (blank > 0) { print ""; blank-- } print }
+                END { while (blank > 0) { print ""; blank-- } }' "$f" | rewrite "$f"
+        fi
+    fi
+    for f in $R/var/log/slynx-guard.log $R/var/log/slynx-guard.log.old $R/var/log/slynx-net.log; do
         if [ -f "$f" ]; then
             say "$f"
             [ $DO = 1 ] && rm -f "$f"
@@ -281,7 +300,7 @@ clean_system() {
         say "$f (slynx's; its firewall can't load without slynx)"
         [ $DO = 1 ] && rm -f "$f"
     fi
-    for u in slynx-guard.service slynx-firewall.service slynx-charge-limit.service; do
+    for u in slynx-guard.service slynx-firewall.service slynx-charge-limit.service slynx-net.service; do
         f="$R/etc/systemd/system/$u"
         if [ -f "$f" ]; then
             say "$f"
@@ -338,7 +357,7 @@ clean_system() {
     if [ $OWN = 1 ]; then
         for d in $R/etc/slynx $R/etc/slynx-guard; do
             if [ -e "$d" ]; then
-                say "$d (slynx's own: the firewall's rules and phone codes, the charge limit, the never list)"
+                say "$d (slynx's own: the firewall's rules and phone codes, the charge limit, the networks and VPNs of slynx-net, the never list)"
                 [ $DO = 1 ] && rm -rf -- "$d"
             fi
         done

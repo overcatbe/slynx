@@ -1,0 +1,83 @@
+name: slynx-net
+what: network manager
+settings: page:system/network
+
+Root daemon for Ethernet, Wi-Fi, VPN & DNS, replaces NetworkManager while selected. Written in C, without GLib. Experimental: tested on Slackware-current only, not on Debian, Fedora, Arch.
+
+== Switch on & off
+
+[slynxsys, System, Network > page:system/network]: Network service → Run by. Requires the root password & interrupts the network for up to one minute.
+
+- Wi-Fi networks & OpenVPN connections are imported from NetworkManager, its own files are not modified
+- without a connection after 60 seconds, NetworkManager is restored
+- without Also at boot, NetworkManager is active again after a reboot
+
+== Requirements
+
+- dhcpcd, wpa_supplicant, dnsmasq
+- openvpn for OpenVPN, wireguard-tools for WireGuard
+- membership in the group netdev to change settings
+
+== Not supported yet
+
+- static addresses
+- 802.1X (WPA-Enterprise)
+- import of WireGuard connections from NetworkManager; their .conf files can be imported
+- /etc/resolv.conf as a symbolic link (systemd-resolved)
+- automatic connection of a VPN
+
+The change is refused with a message if an interface has a static address or resolv.conf is a symbolic link.
+
+== DNS
+
+Split DNS through dnsmasq on 127.0.0.1: queries for the domains of a VPN go to its name servers, all others to the name servers from DHCP.
+
+== Link loss
+
+8 seconds after an interface loses its address, the TCP connections bound to that address are closed, so programs reconnect immediately. OpenVPN connections using the address are restarted.
+
+== OpenVPN
+
+Import OpenVPN reads an .ovpn file including the certificate & key files referenced there. Settings lists all options in one window.
+
+- fields & As text are synchronised; options without a field appear in the text only
+- certificates are shown with common name & expiry date, Choose… replaces a certificate or key
+- certificates & keys are replaced by (kept by slynx-net) in the text
+- directives that execute programs or read files as root (up, plugin, auth files) are rejected by name
+- a changed server or CA, or a weaker server verification, requires the password again
+- Split tunnel routes only the networks of the VPN through the tunnel. Off: default route through the VPN
+
+Open folder opens /etc/slynx/net in millerSX as root, after the root password.
+
+== WireGuard
+
+Settings: domains & Split tunnel. PreUp, PostUp, PreDown, PostDown & SaveConfig are removed on import.
+
+== Security
+
+The socket is readable by all users; changes are accepted from root & members of netdev only. Passwords & private keys are never returned through the socket. They are stored unencrypted in files with mode 0600, owned by root, as the daemon needs them before login.
+
+== Commands
+
+cmd: slynx-net --status | interfaces & name servers
+cmd: slynx-net --up CARD, --down CARD | enable, disable an interface
+cmd: slynx-net --scan CARD | search for Wi-Fi networks
+cmd: slynx-net --networks CARD | networks found & saved
+cmd: slynx-net --join CARD NAME | connect to a Wi-Fi network, reads the password from stdin
+cmd: slynx-net --leave CARD | disconnect, the interface stays enabled
+cmd: slynx-net --forget CARD NAME | delete a saved network
+cmd: slynx-net --vpns | saved VPNs & their state
+cmd: slynx-net --vpn-up NAME, --vpn-down NAME, --vpn-forget NAME | connect, disconnect, delete
+cmd: slynx-net --vpn-import FILE [--replace] [--all] [DOMAIN ...] | import an OpenVPN or WireGuard file; --all: default route through the VPN
+cmd: slynx-net --take-over, --give-back | from, to NetworkManager; as root
+
+== Settings
+
+set: Run by | NetworkManager, slynx-net | NetworkManager
+set: Also at boot | start slynx-net at boot | off
+
+== Files
+
+file: /etc/slynx/net/ | saved networks & VPNs, mode 0600
+file: /run/slynx-net/ | runtime state
+file: /var/log/slynx-net.log | log

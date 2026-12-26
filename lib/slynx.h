@@ -870,6 +870,8 @@ void sx_tabs_set(SxWidget *w, int selected);
 void sx_tabs_closable(SxWidget *w, void (*on_close)(SxWidget *w, int i, void *data), void *data);
 void sx_tabs_on_menu(SxWidget *w, void (*on_menu)(SxWidget *w, int i, void *data), void *data);   /* a right click on tab i */
 void sx_tabs_mark(SxWidget *w, int i, int on);
+int sx_tabs_marked(SxWidget *w, int i);
+void sx_tabs_keep(SxWidget *w, int i);      /* tab i has no ×, the others close */
 /* a tab dragged and let go: i, the tab it landed on (-1 off the row), the screen point */
 void sx_tabs_on_drop(SxWidget *w, void (*on_drop)(SxWidget *w, int i, int to, int root_x, int root_y, void *data),
                      void *data);

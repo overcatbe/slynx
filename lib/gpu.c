@@ -8,6 +8,8 @@
  *   NVIDIA   nvidia-smi --query-gpu (name, memory, load, temperature), and its programs
  *            (--query-compute-apps)
  *   Intel    the name; its memory is the system's
+ *   ARM      a GPU inside the chip, not on PCI (Mali, VideoCore): known by its driver (device/uevent);
+ *            its memory is the system's
  *   names    lspci -mm for the card's slot
  *   who      /proc/<pid>/fdinfo: every program with the card open says how much of its memory it
  *            holds (drm-total-vram / -gtt, or drm-memory-* on older kernels), once per client;
@@ -79,6 +81,33 @@ static void pci_name(const char *dev, char *out, size_t n)
         }
     }
     sx_run_free(said);
+}
+
+/* a GPU inside an ARM chip, by its driver. The display part is a card of its own without a GPU
+ * (rockchip-drm, vc4-drm): not one of these */
+static int soc_gpu(const char *dev, Gpu *x)
+{
+    static const struct { const char *driver, *name; } SOC[] = {
+        { "panthor", "ARM Mali" }, { "panfrost", "ARM Mali" }, { "lima", "ARM Mali" }, { "v3d", "Broadcom VideoCore" },
+    };
+    char p[300], l[200], driver[32] = "";
+    snprintf(p, sizeof p, "%s/uevent", dev);
+    FILE *f = fopen(p, "r");
+    if (!f)
+        return 0;
+    while (fgets(l, sizeof l, f))
+        if (sscanf(l, "DRIVER=%31s", driver) == 1)
+            break;
+    fclose(f);
+    for (size_t i = 0; i < sizeof SOC / sizeof SOC[0]; i++)
+        if (!strcmp(driver, SOC[i].driver)) {
+            memset(x, 0, sizeof *x);
+            snprintf(x->name, sizeof x->name, "%s", SOC[i].name);
+            snprintf(x->vendor, sizeof x->vendor, "%s", SOC[i].driver);
+            x->busy = x->temp = -1;
+            return 1;
+        }
+    return 0;
 }
 
 static int nvidia(Gpu *g, int max)
@@ -162,6 +191,10 @@ static int read_cards(Gpu *g, int max, int live)
             }
             if (vendor == 0x10de) {
                 have_nvidia = 1;            /* nvidia-smi says more */
+                continue;
+            }
+            if (vendor < 0 && soc_gpu(d, &g[n])) {
+                n++;
                 continue;
             }
             if (vendor != 0x1002 && vendor != 0x8086)

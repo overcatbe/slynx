@@ -449,6 +449,7 @@ ACTIONS = {
     'dialog-password': 'M3 11 H13 V21 H3 Z M6.5 14.5 H9.5 V17.5 H6.5 Z M13 16 H29 M24 16 V21 M28 16 V20',  # copy password
     'avatar-default': circle(16, 10, 5) + ' M5 29 V24 L10 18 H22 L27 24 V29',          # copy user (a head is round)
     'document-edit': 'M5 27 L7 20 L20 7 L25 12 L12 25 Z M17 10 L22 15 M7 20 L12 25',
+    'document-save': 'M16 4 V20 M10 14 L16 20 L22 14 M5 21 V27 H27 V21',                              # save a picture: down, into a tray
     'dialog-information': 'M4 4 H28 V28 H4 Z M16 14 V23 M16 9 V10',                     # details
     'view-refresh': 'M5 15 V9 H25 M21 5 L25 9 L21 13 M27 17 V23 H7 M11 19 L7 23 L11 27',  # sync, restart
     'text-x-log': PAGE + LINES,                                                         # a log

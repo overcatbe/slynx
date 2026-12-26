@@ -5,7 +5,9 @@
  *   machine   /sys/class/dmi/id: sys_vendor, product_name, board_name, bios_version, bios_date
  *   system    /etc/os-release (or /etc/slackware-version), uname, /proc/uptime
  *   CPU       /proc/cpuinfo (model, threads, cores = distinct physical/core ids, MHz now),
- *             cpufreq's cpuinfo_max_freq, the load from /proc/stat between two calls
+ *             cpufreq's cpuinfo_max_freq (the fastest core's), the load from /proc/stat between two
+ *             calls. ARM has no model name and no MHz there: the core's number (CPU implementer,
+ *             CPU part) looked up in ARM_CORES, and cpufreq's scaling_cur_freq
  *   memory    /proc/meminfo: MemTotal, MemAvailable, SwapTotal, SwapFree
  *   disks     /sys/block (size, model, rotational), the mounted ones from /proc/mounts with statvfs
  *   sensors   every hwmon: temp*_input (with its label) and fan*_input */
@@ -41,6 +43,70 @@ static long long read_ll(const char *path)
     char b[64];
     read_line(path, b, sizeof b);
     return *b ? atoll(b) : -1;
+}
+
+/* ---- ARM: the cores by number (the kernel's arch/arm64/include/asm/cputype.h) ---- */
+static const struct { int imp; const char *name; } ARM_MAKERS[] = {
+    { 0x41, "ARM" }, { 0x42, "Broadcom" }, { 0x43, "Cavium" }, { 0x46, "Fujitsu" }, { 0x48, "HiSilicon" },
+    { 0x4e, "NVIDIA" }, { 0x50, "APM" }, { 0x51, "Qualcomm" }, { 0x61, "Apple" }, { 0x6d, "Microsoft" },
+    { 0xc0, "Ampere" },
+};
+static const struct { int imp, part; const char *name; } ARM_CORES[] = {
+    { 0x41, 0xd03, "Cortex-A53" }, { 0x41, 0xd04, "Cortex-A35" }, { 0x41, 0xd05, "Cortex-A55" },
+    { 0x41, 0xd07, "Cortex-A57" }, { 0x41, 0xd08, "Cortex-A72" }, { 0x41, 0xd09, "Cortex-A73" },
+    { 0x41, 0xd0a, "Cortex-A75" }, { 0x41, 0xd0b, "Cortex-A76" }, { 0x41, 0xd0c, "Neoverse N1" },
+    { 0x41, 0xd0d, "Cortex-A77" }, { 0x41, 0xd40, "Neoverse V1" }, { 0x41, 0xd41, "Cortex-A78" },
+    { 0x41, 0xd44, "Cortex-X1" }, { 0x41, 0xd46, "Cortex-A510" }, { 0x41, 0xd47, "Cortex-A710" },
+    { 0x41, 0xd48, "Cortex-X2" }, { 0x41, 0xd49, "Neoverse N2" }, { 0x41, 0xd4b, "Cortex-A78C" },
+    { 0x41, 0xd4c, "Cortex-X1C" }, { 0x41, 0xd4d, "Cortex-A715" }, { 0x41, 0xd4e, "Cortex-X3" },
+    { 0x41, 0xd4f, "Neoverse V2" }, { 0x41, 0xd80, "Cortex-A520" }, { 0x41, 0xd81, "Cortex-A720" },
+    { 0x41, 0xd82, "Cortex-X4" }, { 0x41, 0xd84, "Neoverse V3" }, { 0x41, 0xd85, "Cortex-X925" },
+    { 0x41, 0xd87, "Cortex-A725" }, { 0x41, 0xd8e, "Neoverse N3" },
+    { 0x51, 0x001, "Oryon" }, { 0xc0, 0xac3, "Ampere-1" }, { 0xc0, 0xac4, "Ampere-1A" },
+};
+
+typedef struct { int imp, part, count; long long max; } ArmKind;     /* max: kHz, 0: not told */
+
+static long long cpufreq(int cpu, const char *what)
+{
+    char p[120];
+    snprintf(p, sizeof p, "/sys/devices/system/cpu/cpu%d/cpufreq/%s", cpu, what);
+    return read_ll(p);
+}
+
+static int by_speed(const void *a, const void *b)
+{
+    const ArmKind *x = a, *y = b;
+    return x->max < y->max ? 1 : x->max > y->max ? -1 : y->part - x->part;
+}
+
+/* "4× Cortex-A76 + 4× Cortex-A55", the fastest first */
+static void arm_name(ArmKind *k, int n, char *out, size_t size)
+{
+    qsort(k, (size_t) n, sizeof *k, by_speed);
+    size_t len = 0;
+    *out = 0;
+    for (int i = 0; i < n && len < size; i++) {
+        const char *core = NULL, *maker = NULL;
+        for (size_t j = 0; j < sizeof ARM_CORES / sizeof ARM_CORES[0]; j++)
+            if (ARM_CORES[j].imp == k[i].imp && ARM_CORES[j].part == k[i].part)
+                core = ARM_CORES[j].name;
+        for (size_t j = 0; j < sizeof ARM_MAKERS / sizeof ARM_MAKERS[0]; j++)
+            if (ARM_MAKERS[j].imp == k[i].imp)
+                maker = ARM_MAKERS[j].name;
+        char num[64];
+        if (!core) {                    /* not in the table: its numbers, so the line can be added */
+            if (maker)
+                snprintf(num, sizeof num, "%s 0x%03x", maker, (unsigned) k[i].part);
+            else
+                snprintf(num, sizeof num, "0x%02x 0x%03x", (unsigned) k[i].imp, (unsigned) k[i].part);
+            core = num;
+        }
+        int w = snprintf(out + len, size - len, "%s%d× %s", i ? " + " : "", k[i].count, core);
+        if (w < 0 || (size_t) w >= size - len)
+            break;
+        len += (size_t) w;
+    }
 }
 
 void hw_read(HwInfo *h)
@@ -88,6 +154,9 @@ void hw_read(HwInfo *h)
     int n_seen = 0;
     double mhz_sum = 0;
     int mhz_n = 0;
+    ArmKind arm[8];
+    int n_arm = 0, cpu = -1, imp = -1;
+    long long fastest = 0, now = 0;
     if (f) {
         while (fgets(l, sizeof l, f)) {
             char *c = strchr(l, ':');
@@ -99,8 +168,28 @@ void hw_read(HwInfo *h)
             v[strcspn(v, "\n")] = 0;
             if (!strncmp(l, "model name", 10) && !*h->cpu)
                 snprintf(h->cpu, sizeof h->cpu, "%s", v);
-            else if (!strncmp(l, "processor", 9))
+            else if (!strncmp(l, "processor", 9)) {
                 h->threads++;
+                cpu = atoi(v);
+                imp = -1;
+                long long mx = cpufreq(cpu, "cpuinfo_max_freq");
+                if (mx > fastest)
+                    fastest = mx;
+            } else if (!strncmp(l, "CPU implementer", 15))
+                imp = (int) strtol(v, NULL, 0);
+            else if (!strncmp(l, "CPU part", 8) && imp >= 0) {
+                int part = (int) strtol(v, NULL, 0), k = 0;
+                while (k < n_arm && (arm[k].imp != imp || arm[k].part != part))
+                    k++;
+                if (k == n_arm && n_arm < (int) (sizeof arm / sizeof arm[0]))
+                    arm[n_arm++] = (ArmKind) { .imp = imp, .part = part };
+                if (k < n_arm) {
+                    long long mx = cpufreq(cpu, "cpuinfo_max_freq");
+                    arm[k].count++;
+                    if (mx > arm[k].max)
+                        arm[k].max = mx;
+                }
+            }
             else if (!strncmp(l, "physical id", 11))
                 phys = atoi(v);
             else if (!strncmp(l, "core id", 7) && n_seen < 512) {
@@ -119,9 +208,15 @@ void hw_read(HwInfo *h)
         fclose(f);
     }
     h->cores = n_seen ? n_seen : h->threads;
-    h->mhz_now = mhz_n ? (int) (mhz_sum / mhz_n) : 0;
-    long long mx = read_ll("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq");
-    h->mhz_max = mx > 0 ? (int) (mx / 1000) : 0;
+    if (!*h->cpu && n_arm)
+        arm_name(arm, n_arm, h->cpu, sizeof h->cpu);
+    for (int i = 0; !mhz_n && i <= cpu; i++) {      /* no "cpu MHz": the fastest core now */
+        long long v = cpufreq(i, "scaling_cur_freq");
+        if (v > now)
+            now = v;
+    }
+    h->mhz_now = mhz_n ? (int) (mhz_sum / mhz_n) : (int) (now / 1000);
+    h->mhz_max = (int) (fastest / 1000);
     /* load since the last call */
     h->load = -1;
     f = fopen("/proc/stat", "r");
@@ -167,7 +262,8 @@ int hw_disks(HwDisk *d, int max)
     while ((e = readdir(dir)) && n < max) {
         const char *b = e->d_name;
         if (b[0] == '.' || !strncmp(b, "loop", 4) || !strncmp(b, "ram", 3) || !strncmp(b, "zram", 4) ||
-            !strncmp(b, "dm-", 3) || !strncmp(b, "sr", 2))
+            !strncmp(b, "dm-", 3) || !strncmp(b, "sr", 2) || !strncmp(b, "mtdblock", 8) ||
+            (!strncmp(b, "mmcblk", 6) && strstr(b, "boot")))    /* mtdblock, mmcblk0boot0: the board's flash */
             continue;
         char p[300];
         snprintf(p, sizeof p, "/sys/block/%s/size", b);

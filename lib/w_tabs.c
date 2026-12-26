@@ -32,7 +32,7 @@ typedef struct {
     int n, selected, hot;
     int off;                        /* scrolled this far (pixels) when they don't all fit */
     int closable, hot_x;            /* × on each; the mouse is on the hot tab's × */
-    unsigned char marked[MAX_TABS];
+    unsigned char marked[MAX_TABS], kept[MAX_TABS];
     void (*on_close)(SxWidget *w, int i, void *data);
     void *close_data;
     void (*on_menu)(SxWidget *w, int i, void *data);    /* a right click on a tab */
@@ -182,7 +182,7 @@ static void paint(SxWidget *w, SxCanvas *c)
             }
             if (t->marked[i] && !on_x) {
                 sx_circle(c, ink, cx, cy, s * 0.8);
-            } else if (i == t->selected || i == t->hot || t->marked[i]) {   /* on the others: quiet until near */
+            } else if (!t->kept[i] && (i == t->selected || i == t->hot || t->marked[i])) {   /* on the others: quiet until near */
                 sx_line(c, on_x ? &th->fg : &th->dim, cx - s, cy - s, cx + s, cy + s, lw);
                 sx_line(c, on_x ? &th->fg : &th->dim, cx - s, cy + s, cx + s, cy - s, lw);
             }
@@ -247,7 +247,7 @@ static void choose(SxWidget *w, int i)
 static int on_x(SxWidget *w, int i, int x)
 {
     Tabs *t = (Tabs *) w;
-    if (!t->closable || i < 0)
+    if (!t->closable || i < 0 || t->kept[i])
         return 0;
     int tx = -t->off;
     for (int k = 0; k < i; k++)
@@ -261,7 +261,7 @@ static void press(SxWidget *w, int x, int y, int button)
     (void) y;
     Tabs *t = (Tabs *) w;
     int i = tab_at(w, x);
-    if (t->closable && i >= 0 && t->on_close && (button == Button2 || (button == Button1 && on_x(w, i, x)))) {
+    if (t->closable && i >= 0 && !t->kept[i] && t->on_close && (button == Button2 || (button == Button1 && on_x(w, i, x)))) {
         t->on_close(w, i, t->close_data);
         return;
     }
@@ -393,6 +393,21 @@ void sx_tabs_mark(SxWidget *w, int i, int on)
     Tabs *t = (Tabs *) w;
     if (i >= 0 && i < t->n && t->marked[i] != on) {
         t->marked[i] = (unsigned char) on;
+        sx_widget_redraw(w);
+    }
+}
+
+int sx_tabs_marked(SxWidget *w, int i)
+{
+    Tabs *t = (Tabs *) w;
+    return i >= 0 && i < t->n && t->marked[i];
+}
+
+void sx_tabs_keep(SxWidget *w, int i)
+{
+    Tabs *t = (Tabs *) w;
+    if (i >= 0 && i < t->n) {
+        t->kept[i] = 1;
         sx_widget_redraw(w);
     }
 }

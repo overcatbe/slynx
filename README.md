@@ -21,6 +21,14 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.5.7:**
+> - **slynx-net**: slynx's own network manager, without GLib: cable, Wi-Fi, OpenVPN, WireGuard, DNS for each domain. Off by default, experimental
+> - **OpenVPN**: all options in one window, with slynx-net
+> - **AIchatSX**: rooms as tabs, the same on all linked machines; pictures from your personas
+> - **slynx-power**: closing the lid can shut down
+> - **Fresh install**: themes, mouse & keyboard settings are saved there too (thanks, SCerovec)
+> - **ARM boards**: processor, speed, temperature & graphics on the Hardware page
+>
 > **New in 0.5.6:**
 > - **millerSX**: rubber-band selection, range selection with Shift+drag
 > - **slynxedit**: saves root-owned files, after the root password
@@ -259,6 +267,7 @@ Early days. What is there:
 - `apps/saver/`: **slynxsaver**, the screensaver
 - `apps/kbd/`: **slynxkbd**, the on-screen keyboard
 - `apps/power/`: **slynx-power**, the power key, lid and battery
+- `apps/net/`: **slynx-net**, the network manager (off by default)
 - `apps/keyring/`: **slynx-keyring**, the password keyring (Secret Service), with its PAM module
 - `apps/guard/` + `apps/traffic/`: **slynx-guardd** and **slynxtraffic**, the traffic guard
 - `apps/roothelper/`: **slynx-roothelper**, the one program that does root jobs for slynx
@@ -331,6 +340,8 @@ What it talks to while running (a full Slackware install has them all):
 
 - `elogind`, `polkit`, `dbus`: the session, power, root jobs
 - `NetworkManager`, `bluez`: the network and Bluetooth pages
+- instead of NetworkManager, if you choose slynx-net: `dhcpcd`, `wpa_supplicant`, `dnsmasq`; for VPNs `openvpn`,
+  `wireguard-tools`
 - `pipewire` + `wireplumber` (or PulseAudio): sound
 - `nftables`: the firewall and the traffic guard
 - `udisks2`: USB sticks and disks in millerSX

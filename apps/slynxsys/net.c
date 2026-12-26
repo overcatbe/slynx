@@ -16,8 +16,9 @@
  *
  * VPN: the saved connections of type vpn or wireguard, up or down (ActivateConnection on no
  * device, DeactivateConnection); an .ovpn file comes in through nmcli, NetworkManager's own tool
- * (we only run it). Their passwords: slynx-keyring is NetworkManager's agent (nmagent.c). */
+ * (we only run it). Where slynx-net runs the network, all of it goes there instead (netsx.c). Their passwords: slynx-keyring is NetworkManager's agent (nmagent.c). */
 #include "net.h"
+#include "netsx.h"
 #include "slynx.h"
 #include <dbus/dbus.h>
 #include <stdarg.h>
@@ -364,6 +365,8 @@ static void read_conns(Net *n)
 
 int net_conn_up(const NetConn *v, char *err, int len)
 {
+    if (netsx_mine(v->path))
+        return netsx_conn("up", v, err, len);
     DBusError e;
     dbus_error_init(&e);
     const char *conn = v->path, *none = "/";
@@ -374,6 +377,8 @@ int net_conn_up(const NetConn *v, char *err, int len)
 
 int net_conn_down(const NetConn *v, char *err, int len)
 {
+    if (netsx_mine(v->path))
+        return netsx_conn("down", v, err, len);
     if (!*v->active)
         return 1;
     DBusError e;
@@ -385,6 +390,8 @@ int net_conn_down(const NetConn *v, char *err, int len)
 
 int net_conn_forget(const NetConn *c, char *err, int len)
 {
+    if (netsx_mine(c->path))
+        return netsx_conn("forget", c, err, len);
     DBusError e;
     dbus_error_init(&e);
     DBusMessage *r = call(c->path, NM ".Settings.Connection", "Delete", &e, DBUS_TYPE_INVALID);
@@ -418,6 +425,8 @@ int net_import_ovpn(const char *file, char *msg, int len)
         snprintf(msg, (size_t) len, _("Can't read %s."), path);
         return 0;
     }
+    if (netsx_on())
+        return netsx_import(path, msg, len);
     char *argv[] = { "nmcli", "connection", "import", "type", "openvpn", "file", path, NULL };
     return nmcli(argv, msg, len, _("Imported."), _("nmcli couldn't import it."));
 }
@@ -429,6 +438,8 @@ static int by_strength(const void *a, const void *b)
 
 int net_read(Net *n)
 {
+    if (netsx_read(n))
+        return 1;
     memset(n, 0, sizeof *n);
     Props nm;
     if (!props(&nm, NM_PATH, NM))
@@ -535,6 +546,8 @@ static int done(DBusMessage *r, DBusError *e, char *err, int len)
 
 int net_wifi_enable(int on, char *err, int len)
 {
+    if (netsx_on())
+        return netsx_wifi_enable(on, err, len);
     DBusConnection *c = bus();
     if (!c)
         return snprintf(err, (size_t) len, "%s", _("No system bus.")), 0;
@@ -564,6 +577,8 @@ static void empty_dict(DBusMessageIter *it)
 
 int net_scan(const Net *n, char *err, int len)
 {
+    if (netsx_mine(n->wifi_dev))
+        return netsx_scan(n->wifi_dev, err, len);
     if (!*n->wifi_dev)
         return snprintf(err, (size_t) len, "%s", _("No Wi-Fi here.")), 0;
     DBusMessage *m = dbus_message_new_method_call(NM, n->wifi_dev, NM ".Device.Wireless", "RequestScan");
@@ -630,6 +645,8 @@ static void psk_settings(DBusMessageIter *it, const char *password, const char *
 
 int net_connect(const Net *n, const NetAp *ap, const char *password, char *err, int len)
 {
+    if (netsx_mine(n->wifi_dev))
+        return netsx_join(n->wifi_dev, ap->path, ap->ssid, password, err, len);
     if (!*n->wifi_dev)
         return snprintf(err, (size_t) len, "%s", _("No Wi-Fi here.")), 0;
     DBusError e;
@@ -655,6 +672,8 @@ int net_connect(const Net *n, const NetAp *ap, const char *password, char *err, 
 
 int net_disconnect(const NetDev *d, char *err, int len)
 {
+    if (netsx_mine(d->path))
+        return netsx_disconnect(d, err, len);
     DBusError e;
     dbus_error_init(&e);
     DBusMessage *r = call(d->path, NM ".Device", "Disconnect", &e, DBUS_TYPE_INVALID);
@@ -679,6 +698,8 @@ int net_connect_hidden(const Net *n, const char *ssid, const char *password, cha
         return snprintf(err, (size_t) len, "%s", _("No Wi-Fi here.")), 0;
     if (!ssid || !*ssid || strlen(ssid) > 32)
         return snprintf(err, (size_t) len, "%s", _("A network's name has 1 to 32 characters.")), 0;
+    if (netsx_mine(n->wifi_dev))
+        return netsx_join(n->wifi_dev, NULL, ssid, password, err, len);
     DBusError e;
     dbus_error_init(&e);
     const char *dev = n->wifi_dev, *specific = "/";
@@ -721,6 +742,8 @@ static void ip_text(uint32_t be, char *out, size_t n)  /* NetworkManager's u: th
 int net_ip4_read(const NetConn *c, NetIp4 *ip)
 {
     memset(ip, 0, sizeof *ip);
+    if (netsx_mine(c->path))            /* no D-Bus path: libdbus would end the program */
+        return 0;
     DBusMessage *s = call(c->path, NM ".Settings.Connection", "GetSettings", NULL, DBUS_TYPE_INVALID);
     DBusMessageIter it, groups, g, inner, e, var;
     if (!s)
@@ -801,6 +824,8 @@ static int valid_ip(const char *s)
 
 int net_ip4_save(const NetConn *c, const NetIp4 *ip, char *msg, int len)
 {
+    if (netsx_mine(c->path))
+        return snprintf(msg, (size_t) len, "%s", _("Not with slynx-net yet.")), 0;
     char addr[64] = "", dns[220] = "";
     /* the DNS list as nmcli wants it: "1.1.1.1 9.9.9.9" (we let people type commas too) */
     size_t at = 0;
@@ -881,6 +906,8 @@ void net_kv_set(NetVpnData *v, const char *key, const char *value)
 int net_vpn_read(const NetConn *c, NetVpnData *v)
 {
     memset(v, 0, sizeof *v);
+    if (netsx_mine(c->path))
+        return 0;
     DBusMessage *s = call(c->path, NM ".Settings.Connection", "GetSettings", NULL, DBUS_TYPE_INVALID);
     DBusMessageIter it, groups, g, inner, e, var;
     if (!s)
@@ -927,6 +954,8 @@ int net_vpn_read(const NetConn *c, NetVpnData *v)
 
 int net_vpn_save(const NetConn *c, const NetVpnData *v, char *msg, int len)
 {
+    if (netsx_mine(c->path))
+        return snprintf(msg, (size_t) len, "%s", _("Not with slynx-net yet.")), 0;
     /* nmcli's form: "key1 = value1, key2 = value2"; a comma or backslash in a value escaped */
     static char data[NET_MAX_KV * (sizeof(NetKV) + sizeof v->kv[0].value + 8)];   /* every character escaped */
     size_t at = 0;

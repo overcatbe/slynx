@@ -168,6 +168,7 @@ static int write_fonts(void)
 {
     char path[1024], tmp[1100];
     fonts_path(path, sizeof path);
+    sx_mkdirs_for(path, 0755);
     snprintf(tmp, sizeof tmp, "%s.%d", path, (int) getpid());
     FILE *f = fopen(tmp, "w");
     if (!f)
@@ -577,13 +578,7 @@ int sx_theme_save(SxApp *app)
     (void) app;
     char path[1024], tmp[1100];
     theme_path(path, sizeof path);
-    char dir[1024];
-    snprintf(dir, sizeof dir, "%s", path);
-    char *slash = strrchr(dir, '/');
-    if (slash) {
-        *slash = 0;
-        mkdir(dir, 0755);           /* ~/.config/slynx, if it isn't there yet */
-    }
+    sx_mkdirs_for(path, 0755);      /* ~/.config/slynx, if it isn't there yet */
     int done[MAX_VARS] = { 0 };
     snprintf(tmp, sizeof tmp, "%s.new", path);
     FILE *out = fopen(tmp, "w");
@@ -903,6 +898,7 @@ int sx_theme_write_clean(const char *from, const char *to)
     char tmp[1300];
     if (!sx_fits(tmp, "%s.new", to))
         return 0;
+    sx_mkdirs_for(to, 0755);        /* a fresh account has no ~/.config/slynx */
     FILE *out = fopen(tmp, "w");
     if (!out)
         return 0;
